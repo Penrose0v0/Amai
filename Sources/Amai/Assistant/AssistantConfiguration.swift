@@ -87,23 +87,27 @@ struct AssistantConfiguration: Codable, Equatable {
     var memoryCategories: [MemoryCategory]
     var cloudAcknowledged: Bool
     var chatHotKey: HotKeyBinding
+    /// 你输入给助手的内容是否也经过本地的 L4 检测（凭据替换、"绝不发给云端"的行换成说明）。默认开启（2026-11-27 确认）。
+    /// 只针对用户亲手输入的内容；屏幕上下文与检索到的记忆始终经过检测，不受这个开关影响。
+    var screenUserInput: Bool
 
     /// 默认可读分区：综合、工作、目标与每日记录。健康与财务需要用户自己勾选。
     static let defaultCategories: [MemoryCategory] = [.general, .work, .goals, .daily]
 
     static let `default` = AssistantConfiguration(
         agent: nil, memoryCategories: defaultCategories, cloudAcknowledged: false,
-        chatHotKey: .chatDefault
+        chatHotKey: .chatDefault, screenUserInput: true
     )
 
     init(
         agent: AssistantModelChoice?, memoryCategories: [MemoryCategory],
-        cloudAcknowledged: Bool, chatHotKey: HotKeyBinding
+        cloudAcknowledged: Bool, chatHotKey: HotKeyBinding, screenUserInput: Bool = true
     ) {
         self.agent = agent
         self.memoryCategories = memoryCategories
         self.cloudAcknowledged = cloudAcknowledged
         self.chatHotKey = chatHotKey
+        self.screenUserInput = screenUserInput
     }
 
     var access: MemoryAccess { MemoryAccess(categories: Set(memoryCategories)) }
@@ -112,7 +116,7 @@ struct AssistantConfiguration: Codable, Equatable {
     var usesCloud: Bool { agent?.isCloud == true }
 
     private enum CodingKeys: String, CodingKey {
-        case agent, memoryCategories, cloudAcknowledged, chatHotKey
+        case agent, memoryCategories, cloudAcknowledged, chatHotKey, screenUserInput
     }
 
     /// 缺字段补默认值；不认识的分区名忽略。
@@ -124,6 +128,7 @@ struct AssistantConfiguration: Codable, Equatable {
         memoryCategories = names.map { $0.compactMap(MemoryCategory.init(rawValue:)) } ?? d.memoryCategories
         cloudAcknowledged = (try? c.decodeIfPresent(Bool.self, forKey: .cloudAcknowledged)) ?? false
         chatHotKey = (try? c.decodeIfPresent(HotKeyBinding.self, forKey: .chatHotKey)) ?? d.chatHotKey
+        screenUserInput = (try? c.decodeIfPresent(Bool.self, forKey: .screenUserInput)) ?? d.screenUserInput
     }
 }
 

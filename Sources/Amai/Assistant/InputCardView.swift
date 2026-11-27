@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 聊天输入行（移植自 Eira）：左侧"带上屏幕"开关、胶囊形输入框、发送 / 停止按钮。
+/// 聊天输入行（移植自 Eira）：左侧"带上屏幕"开关（持久，见 `ChatViewModel.attachScreen`）、胶囊形输入框、发送 / 停止按钮。
 /// Eira 的"+"是附加图片；Amai 里换成"随这条消息带上当前屏幕"，截图由感知层按隐私策略获取。
 ///
 /// The field and buttons share one look: a translucent fill plus a top-lit rim
@@ -56,7 +56,11 @@ struct InputCardView: View {
                 )
         }
         .buttonStyle(.plain)
-        .help(viewModel.attachScreen ? String(localized: "这条消息会带上当前窗口的截图。点击取消。") : String(localized: "随这条消息带上当前窗口的截图"))
+        .help(viewModel.attachScreen
+            ? String(localized: "已开启：每条消息都会带上当前窗口的截图（发出前遮住密码、密钥等内容）。点击关闭。")
+            : String(localized: "开启后，每条消息都会带上当前窗口的截图"))
+        .accessibilityLabel(String(localized: "带上屏幕"))
+        .accessibilityValue(viewModel.attachScreen ? String(localized: "已开启") : String(localized: "已关闭"))
     }
 
     @ViewBuilder

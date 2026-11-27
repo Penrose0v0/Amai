@@ -194,7 +194,7 @@ struct ConsolidationModelSections: View {
             }
         }
         if model.chatGPTStatus?.signedIn == true {
-            Section("模型") {
+            Section {
                 LabeledContent("模型") {
                     HStack(spacing: 10) {
                         if chatGPTModels.isEmpty {
@@ -212,6 +212,11 @@ struct ConsolidationModelSections: View {
                         Button("刷新") { loadChatGPTModels() }.disabled(busy)
                     }
                 }
+                Picker("推理强度", selection: $draft.chatgptReasoningEffort) {
+                    ForEach(OpenAIClient.reasoningEfforts, id: \.self) { Text($0.isEmpty ? String(localized: "不发送") : $0).tag($0) }
+                }
+            } footer: {
+                Text("推荐：GPT-6.2 Sol，推理强度 low（按官方定位暂定，尚未经 Amai 专项评测）。隐私分类、活动记录与长期记忆都使用这里选择的模型。")
             }
         }
     }
@@ -238,7 +243,7 @@ struct ConsolidationModelSections: View {
             Text("仅限个人使用：在本机以只生成文字的方式调用你已登录的 Claude Code。")
                 .help("Amai 启动 claude -p，不启用任何工具，不加载你的全局配置与插件，也不读取或保存你的登录凭据。Anthropic 未对第三方应用以这种方式调用 Claude Code 作出明确许可，向他人分发包含此功能的版本前需要取得 Anthropic 的书面确认。")
         }
-        Section("模型") {
+        Section {
             if customClaudeModel {
                 TextField("模型 ID", text: $draft.claudeCodeModel, prompt: Text("例如 claude-opus-5-5"))
             } else {
@@ -250,6 +255,8 @@ struct ConsolidationModelSections: View {
                 }
             }
             Toggle("使用完整模型 ID", isOn: $customClaudeModel)
+        } footer: {
+            Text("推荐：sonnet。隐私分类、活动记录与长期记忆都使用这里选择的模型。")
         }
     }
 
@@ -367,7 +374,10 @@ struct ConsolidationModelSections: View {
             switch await model.chatGPTModels() {
             case .success(let models):
                 chatGPTModels = models
-                if draft.chatgptModel.isEmpty, let first = models.first { draft.chatgptModel = first.slug }
+                if draft.chatgptModel.isEmpty, let first = models.first {
+                    let recommended = models.first { $0.slug == ConsolidationModelConfiguration.recommendedChatGPTModel }
+                    draft.chatgptModel = (recommended ?? first).slug
+                }
                 if models.isEmpty { message = String(localized: "没有可用的模型") }
             case .failure(let error):
                 message = String(localized: "获取模型列表失败：\(error.description)")

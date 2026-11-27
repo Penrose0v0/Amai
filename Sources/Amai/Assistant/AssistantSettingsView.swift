@@ -178,6 +178,14 @@ struct AssistantModelSections: View {
             }
 
             Section {
+                Toggle("检查我输入的内容", isOn: $draft.screenUserInput)
+            } header: {
+                Text("隐私")
+            } footer: {
+                Text("开启时，你输入给助手的内容也会先在本机检查：密钥、令牌一类会被替换，含有密码、验证码等字样的行不会发给模型。屏幕上的文字和检索到的记忆无论这里怎么设置都会检查。")
+            }
+
+            Section {
                 LabeledContent {
                     Button("保存并应用") { save() }
                         .disabled(!dirty)

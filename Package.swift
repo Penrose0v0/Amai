@@ -4,16 +4,24 @@ import PackageDescription
 // 依赖方向在包层面强制：
 //   AmaiCore ← AmaiPerception / AmaiExtraction / AmaiMemory ← Amai（App）
 // 三个层 target 互不依赖，只依赖 AmaiCore 的数据契约。见 docs/architecture.md §8。
+// 重构中（docs/refactor-plan.md）：AmaiCore ← AmaiStore ← AmaiBridge；两者不依赖感知层的实现、抽取层与任何模型。
+// AmaiAgent（Agent 运行时核心）只依赖 AmaiCore。
 // 模型运行时 AmaiInference 只依赖 AmaiCore，被抽取层与 App 使用。
 let package = Package(
     name: "Amai",
-    platforms: [.macOS(.v15)],
+    // iOS 目前只有 AmaiCore 与 AmaiMemory 可用（供 Apps/AmaiIOSPoC 验证下游流程）；其余 target 仍只面向 macOS。
+    platforms: [.macOS(.v15), .iOS(.v18)],
     products: [
+        .library(name: "AmaiCore", targets: ["AmaiCore"]),
+        .library(name: "AmaiMemory", targets: ["AmaiMemory"]),
         .executable(name: "Amai", targets: ["Amai"]),
         .executable(name: "amai-memory", targets: ["AmaiMemoryCLI"]),
         .executable(name: "amai-extraction", targets: ["AmaiExtractionCLI"]),
         .executable(name: "amai-mcp", targets: ["AmaiMCPServer"]),
         .executable(name: "amai-bench", targets: ["AmaiBenchmarkCLI"]),
+        .executable(name: "amai-store", targets: ["AmaiStoreCLI"]),
+        .executable(name: "amai-agent", targets: ["AmaiAgentCLI"]),
+        .executable(name: "amai-agent-relay", targets: ["AmaiAgentRelay"]),
     ],
     dependencies: [
         // 记忆层派生索引（SQLite + FTS5）。ADR-0002。
@@ -30,7 +38,8 @@ let package = Package(
         .package(url: "https://github.com/ml-explore/mlx-swift", from: "0.32.3"),
         .package(url: "https://github.com/huggingface/swift-huggingface", from: "0.9.0"),
         .package(url: "https://github.com/huggingface/swift-transformers", from: "1.3.0"),
-        // 只读 MCP Server 的协议实现（官方 Swift SDK，ADR-0008）。只有 AmaiMCP 依赖它，App 不链接。
+        // MCP 协议实现（官方 Swift SDK，ADR-0008）。AmaiMCP（对外的只读接口）与 AmaiAgentMCP（记忆生成的内部入口）依赖它；
+        // App 经 AmaiAgentMCP 链接（Claude Code 作为记忆生成引擎时，内部入口在 App 进程里）。
         .package(url: "https://github.com/modelcontextprotocol/swift-sdk", exact: "0.12.1"),
     ],
     targets: [
@@ -66,6 +75,36 @@ let package = Package(
             dependencies: ["AmaiCore", "AmaiInference"]
         ),
 
+        // 主数据库（ADR-0014）：感知数据、活动记录、长期记忆、来源关联、隐私等级与授权的存储；检索、保留与删除。
+        // 唯一直接读写主数据库的模块；不依赖任何模型。P1 只有感知数据部分。
+        .target(
+            name: "AmaiStore",
+            dependencies: [
+                "AmaiCore",
+                .product(name: "GRDB", package: "GRDB.swift"),
+            ]
+        ),
+
+        // Bridge（ADR-0013）：把感知批次脱敏、去重后写入主数据库。未脱敏的数据到这里为止。
+        // 只面向 AmaiCore 的契约（PerceptionReading、TextRecognizer），不依赖感知层的实现与任何模型。
+        .target(
+            name: "AmaiBridge",
+            dependencies: ["AmaiCore", "AmaiStore"]
+        ),
+
+        // L0–L3 隐私分类（ADR-0015，2026-11-27 第三次调整）：分类器接口、标准与提示词、Memory 层与下游 API 共用的按需分类服务。
+        // Bridge 不做 LLM 分类；分类在 Memory 层生成活动记录时、以及下游 Agent 读到未分类数据时进行。
+        .target(name: "AmaiPrivacy", dependencies: ["AmaiCore", "AmaiStore", "AmaiCloud"]),
+
+        // Agent 运行时核心（ADR-0013，refactor-plan §5.5）：工具目录与参数校验、宿主强制的预算与访问主体、
+        // 工具结果的"不可信数据"封装、`AgentExecutor` 协议、建在 `ChatModel` 上的原生循环、脚本化的假执行器。
+        // 只依赖 AmaiCore：工具的具体内容与运行记录的持久化由上层装配。
+        .target(name: "AmaiAgent", dependencies: ["AmaiCore"]),
+
+        // 记忆生成 Agent 的工具与任务（ADR-0013）：把主数据库的读写接口包装成 Agent 工具，
+        // 记录每次运行读到过什么等级的内容（等级继承的依据）。运行时本身在 AmaiAgent。
+        .target(name: "AmaiMemoryAgent", dependencies: ["AmaiCore", "AmaiAgent", "AmaiStore"]),
+
         // 记忆层：Markdown 存储、写入规则、派生索引、检索。
         .target(
             name: "AmaiMemory",
@@ -73,6 +112,13 @@ let package = Package(
                 "AmaiCore",
                 .product(name: "GRDB", package: "GRDB.swift"),
             ]
+        ),
+
+        // 记忆迁移（重构 §9）：把 Markdown 记忆导入主数据库、从主数据库导出 Markdown、往返校验与归档恢复。
+        // 单独成 target：AmaiMemory 仍不依赖主数据库（iOS 原型只链接 AmaiMemory）。
+        .target(
+            name: "AmaiMemoryMigration",
+            dependencies: ["AmaiCore", "AmaiMemory", "AmaiStore", .product(name: "GRDB", package: "GRDB.swift")]
         ),
 
         // 记忆整理评测：用合成场景测量路由召回、准确率、遗漏、错误归属、跨天矛盾与过时处理。
@@ -97,13 +143,19 @@ let package = Package(
             dependencies: [
                 "AmaiCore", "AmaiPerception", "AmaiInference", "AmaiExtraction", "AmaiMemory", "AmaiMemoryEval",
                 "AmaiAssistant", "AmaiQAEval",
+                // 新管线（感知 → Bridge → 主数据库 → 记忆生成 Agent → Markdown 导出）的对照评测。
+                "AmaiStore", "AmaiBridge", "AmaiAgent", "AmaiAgentMCP", "AmaiMemoryAgent", "AmaiMemoryMigration",
+                // 记忆生成时"读到才分类"的消耗（--read-classification）。
+                "AmaiPrivacy", "AmaiCloud",
             ]
         ),
 
-        // 记忆窗口的 SwiftUI 视图（只读浏览、检索、来源查看）。通过回调与 App 交互，便于在测试中渲染检查。
+        // 记忆窗口的 SwiftUI 视图（只读浏览、检索、来源查看），以及感知数据的浏览、隐私等级调整与授权设置；
+        // 主数据库里记忆与活动的管理页与导出（依赖 AmaiMemoryMigration 的 Markdown / JSON 导出器）。
+        // 通过回调与 App 交互，便于在测试中渲染检查。
         .target(
             name: "AmaiMemoryUI",
-            dependencies: ["AmaiCore", "AmaiMemory"]
+            dependencies: ["AmaiCore", "AmaiMemory", "AmaiStore", "AmaiMemoryMigration"]
         ),
 
         // 云端文本模型客户端（Anthropic / OpenAI）与钥匙串。只用于记忆整理（ADR-0004）。
@@ -123,7 +175,44 @@ let package = Package(
             name: "Amai",
             dependencies: [
                 "AmaiCore", "AmaiPerception", "AmaiInference", "AmaiExtraction", "AmaiMemory", "AmaiMemoryEval",
-                "AmaiMemoryUI", "AmaiCloud", "AmaiAssistant",
+                "AmaiMemoryUI", "AmaiCloud", "AmaiAssistant", "AmaiStore", "AmaiBridge", "AmaiPrivacy",
+                // 记忆生成任务的定时运行（P5 影子模式，默认关闭）。
+                "AmaiAgent", "AmaiAgentMCP", "AmaiMemoryAgent",
+                // 切换之后把主数据库定期导出为 Markdown（ADR-0014）。
+                "AmaiMemoryMigration",
+            ]
+        ),
+
+        // CLI 类 Agent Runtime（Claude Code）与这次运行的内部 MCP 入口（方案 §5.6）。与对外的 amai-mcp 分开。
+        .target(
+            name: "AmaiAgentMCP",
+            dependencies: ["AmaiCore", "AmaiAgent", .product(name: "MCP", package: "swift-sdk")]
+        ),
+
+        // amai-agent：记忆生成 Agent 的影子运行（只在隔离的数据库上；只输出数量）。
+        .executableTarget(
+            name: "AmaiAgentCLI",
+            dependencies: [
+                "AmaiCore", "AmaiStore", "AmaiBridge", "AmaiAgent", "AmaiAgentMCP", "AmaiMemoryAgent", "AmaiInference", "AmaiPrivacyEval", "AmaiPrivacy",
+            ]
+        ),
+
+        // amai-agent-relay：内部 MCP 入口的 stdio 转接进程，由 Claude Code 启动。随 App 打包在 Contents/MacOS。
+        .executableTarget(name: "AmaiAgentRelay", dependencies: ["AmaiAgentMCP"]),
+
+        // E11：异步 L0–L3 隐私分类器的评测（合成数据集、指标、规则基线、Apple Foundation Models 的适配）。
+        // 驱动 Bridge 的正式分类流程（PrivacyClassificationWorker）；只在开发时由 amai-store / amai-agent 调用，App 不链接。
+        .target(name: "AmaiPrivacyEval", dependencies: ["AmaiCore", "AmaiStore", "AmaiBridge", "AmaiPrivacy"]),
+
+        // amai-store：开发用命令行，查看与检索主数据库里的感知数据；fts-eval 子命令做全文检索的对照验证（E10）；
+        // privacy-class-eval 做 L0–L3 分类器的评测（E11：规则基线、Claude Code、Apple Foundation Models）。
+        .executableTarget(
+            name: "AmaiStoreCLI",
+            dependencies: [
+                "AmaiCore", "AmaiStore", "AmaiBridge", "AmaiPerception", "AmaiCloud", "AmaiPrivacyEval", "AmaiPrivacy", "AmaiMemoryMigration",
+                // memory-switch：归档目录的约定（AmaiMemory）与影子数据的合并（AmaiMemoryAgent）。
+                "AmaiMemory", "AmaiMemoryAgent",
+                .product(name: "GRDB", package: "GRDB.swift"),
             ]
         ),
 
@@ -145,7 +234,7 @@ let package = Package(
         // App 内部（今后的 Eira Assistant）直接调用 AmaiMemory 的 MemoryAPI。
         .target(
             name: "AmaiMCP",
-            dependencies: ["AmaiCore", "AmaiMemory", .product(name: "MCP", package: "swift-sdk")]
+            dependencies: ["AmaiCore", "AmaiMemory", "AmaiStore", "AmaiPrivacy", "AmaiCloud", .product(name: "MCP", package: "swift-sdk")]
         ),
 
         // amai-bench：统一 Quality Benchmark 的命令行（run / compare / report）。
@@ -161,14 +250,21 @@ let package = Package(
         ),
 
         .testTarget(name: "AmaiCoreTests", dependencies: ["AmaiCore"]),
+        .testTarget(name: "AmaiStoreTests", dependencies: ["AmaiStore"]),
+        .testTarget(name: "AmaiAgentTests", dependencies: ["AmaiAgent", "AmaiCore"]),
+        .testTarget(name: "AmaiMemoryAgentTests", dependencies: ["AmaiMemoryAgent", "AmaiAgent", "AmaiStore", "AmaiCore"]),
+        .testTarget(name: "AmaiBridgeTests", dependencies: ["AmaiBridge", "AmaiStore", "AmaiPerception"]),
+        .testTarget(name: "AmaiPrivacyTests", dependencies: ["AmaiPrivacy", "AmaiPrivacyEval", "AmaiBridge", "AmaiStore", "AmaiCloud"]),
         .testTarget(name: "AmaiPerceptionTests", dependencies: ["AmaiPerception"]),
         .testTarget(name: "AmaiExtractionTests", dependencies: ["AmaiExtraction"]),
         .testTarget(name: "AmaiInferenceTests", dependencies: ["AmaiMemory", "AmaiInference"]),
         .testTarget(name: "AmaiAssistantTests", dependencies: ["AmaiAssistant", "AmaiMemory"]),
-        .testTarget(name: "AmaiMemoryTests", dependencies: ["AmaiMemory", "AmaiMemoryEval", "AmaiMemoryUI"]),
+        .testTarget(name: "AmaiMemoryTests", dependencies: ["AmaiMemory", "AmaiMemoryEval", "AmaiMemoryUI", "AmaiStore", "AmaiMemoryMigration"]),
+        .testTarget(name: "AmaiAgentMCPTests", dependencies: ["AmaiAgentMCP", "AmaiAgent", "AmaiCore", .product(name: "MCP", package: "swift-sdk")]),
+        .testTarget(name: "AmaiMemoryMigrationTests", dependencies: ["AmaiMemoryMigration", "AmaiMemory", "AmaiStore"]),
         .testTarget(name: "AmaiCloudTests", dependencies: ["AmaiCloud"]),
         .testTarget(name: "AmaiQAEvalTests", dependencies: ["AmaiQAEval", "AmaiAssistant", "AmaiMemory"]),
-        .testTarget(name: "AmaiBenchmarkTests", dependencies: ["AmaiBenchmark", "AmaiQAEval", "AmaiPerception"]),
-        .testTarget(name: "AmaiMCPTests", dependencies: ["AmaiMCP", "AmaiMemory", .product(name: "MCP", package: "swift-sdk")]),
+        .testTarget(name: "AmaiBenchmarkTests", dependencies: ["AmaiBenchmark", "AmaiQAEval", "AmaiPerception", "AmaiBridge", "AmaiStore", "AmaiAgent", "AmaiMemoryEval"]),
+        .testTarget(name: "AmaiMCPTests", dependencies: ["AmaiMCP", "AmaiMemory", "AmaiStore", "AmaiPrivacy", .product(name: "MCP", package: "swift-sdk")]),
     ]
 )

@@ -1,4 +1,5 @@
 import AmaiAssistant
+import AmaiBridge
 import AmaiCloud
 import AmaiExtraction
 import AmaiMemory
@@ -8,9 +9,12 @@ import Foundation
 import Observation
 // 只按需导入：AmaiCore 的 `Observation` 类型会与 @Observable 宏依赖的 Observation 模块同名冲突。
 import enum AmaiCore.AmaiLog
+import struct AmaiCore.ChatImage
 import protocol AmaiCore.ChatModel
 import struct AmaiCore.FocusSnapshot
+import struct AmaiCore.GatedChatModel
 import enum AmaiCore.MemoryLanguage
+import struct AmaiCore.PrivacyContext
 
 /// 内置助手在 App 里的装配点：按配置创建模型与对话会话，持有聊天面板与全局快捷键。
 /// 不含业务逻辑：问答流水线在 AmaiAssistant，屏幕读取在 AmaiPerception，模型在 AmaiInference / AmaiCloud。
@@ -123,11 +127,23 @@ final class AssistantController {
             root: environment.memoryRoot, index: environment.memoryIndex, access: configuration.access,
             embedder: environment.embedder
         )
-        chatModel = model
+        // 外发闸门（ADR-0015）：屏幕上下文、记忆与（默认）用户的输入在 ContextBuilder 里逐段处理；
+        // 这里再管 system 与截图。截图先识别文字、涂黑凭据与 L4 的行，前台是密码管理器时整张不发——
+        // 本机模型也一样（L4 本机模型也不能读）。截图只在用户打开"带上屏幕"时附上，这个开关就是截图的授权，
+        // 不需要另外打开全局的图像授权。
+        let live = environment.live
+        let recognizer = VisionTextRecognizer()
+        let gated = GatedChatModel(model, screensMessageText: false, imageFilter: { image in
+            let focus = await live?.focus()
+            let context = PrivacyContext(appName: focus?.appName, bundleId: focus?.bundleId, windowTitle: focus?.windowTitle)
+            guard let jpeg = await EgressImageScreening.screen(jpeg: image.jpeg, recognizer: recognizer, context: context) else { return nil }
+            return ChatImage(jpeg: jpeg, perceptualHash: jpeg == image.jpeg ? image.perceptualHash : nil)
+        })
+        chatModel = gated
         keepResident(choice.source.mode == .local ? choice.localModelTag : nil)
         session = AssistantSession(
-            model: model, memory: memory, live: environment.live,
-            builder: ContextBuilder(language: languageName)
+            model: gated, memory: memory, live: environment.live,
+            builder: ContextBuilder(language: languageName, screensUserInput: configuration.screenUserInput)
         )
         log.info("assistant ready: \(model.identifier, privacy: .public), off-device=\(model.sendsDataOffDevice), categories=\(self.configuration.memoryCategories.count)")
     }

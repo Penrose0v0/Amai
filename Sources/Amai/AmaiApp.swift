@@ -30,7 +30,10 @@ struct AmaiApp: App {
         }
 
         Window("Amai", id: "main") {
-            MemoryBrowserView(env: model.memoryBrowserEnvironment, controller: model.memoryBrowser) { day in
+            MemoryBrowserView(
+                env: model.memoryBrowserEnvironment, controller: model.memoryBrowser, observations: model.observationBrowser,
+                memoryItems: model.memoryItems, activityRecords: model.activityRecords
+            ) { day in
                 ActivityTimelineView(model: model, day: day)
             }
             .background(SettingsRequestListener(model: model))

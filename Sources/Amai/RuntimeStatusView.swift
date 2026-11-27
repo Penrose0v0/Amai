@@ -16,6 +16,7 @@ struct RuntimeStatusView: View {
                 }
             }
             captureSection
+            observationSection
             extractionSection
             memorySection
             consolidationSection
@@ -52,6 +53,25 @@ struct RuntimeStatusView: View {
                 LabeledContent("屏幕录制权限", value: s.screenRecordingGranted ? "已授权" : "未授权")
             } else {
                 Text("正在启动…")
+            }
+        }
+    }
+
+    // MARK: - 感知数据
+
+    /// 主数据库里的感知数据。它不依赖"屏幕理解"是否正常：模型没装或出错时这里照常增长。
+    @ViewBuilder
+    private var observationSection: some View {
+        if let s = model.observationStatistics {
+            Section("感知数据") {
+                LabeledContent("已保存", value: String(localized: "记录 \(s.observations) 条 · 文字 \(s.contents) 份"))
+                    .help("每次截图一条记录；画面不变时多条记录共用同一份文字。")
+                if let bytes = s.fileBytes {
+                    LabeledContent("占用空间", value: ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file))
+                }
+                if let latest = s.latest {
+                    LabeledContent("最新一条", value: latest.formatted(date: .abbreviated, time: .standard))
+                }
             }
         }
     }

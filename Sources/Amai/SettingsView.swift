@@ -1,15 +1,16 @@
 import AmaiCore
+import AmaiMemoryUI
 import AmaiPerception
 import AppKit
 import SwiftUI
 
 /// 设置窗口的标签页。菜单中的"查看运行状态…"会直接打开运行状态页。
 enum SettingsTab: String, CaseIterable {
-    case general, perception, model, assistant, status, advanced
+    case general, perception, model, assistant, privacy, status, advanced
     static let storageKey = "settings.tab"
 }
 
-/// 原生"设置"窗口（⌘,）：通用、感知、模型、助手、运行状态、高级。
+/// 原生"设置"窗口（⌘,）：通用、感知、模型、助手、隐私、运行状态、高级。
 /// 每页使用 grouped Form：Section 有标题，设置行统一为左侧名称、右侧值或操作。
 struct SettingsView: View {
     let model: AppModel
@@ -29,6 +30,9 @@ struct SettingsView: View {
             AssistantSettingsView(model: model)
                 .tabItem { Label("助手", systemImage: "sparkles") }
                 .tag(SettingsTab.assistant.rawValue)
+            PrivacySettingsView(model: model.privacySettings)
+                .tabItem { Label("隐私", systemImage: "hand.raised") }
+                .tag(SettingsTab.privacy.rawValue)
             RuntimeStatusView(model: model)
                 .tabItem { Label("运行状态", systemImage: "gauge.with.dots.needle.33percent") }
                 .tag(SettingsTab.status.rawValue)
@@ -192,7 +196,7 @@ private struct PerceptionSettingsView: View {
 
 // MARK: - 模型
 
-/// 屏幕理解（本地 VLM）与记忆整理（本地或云端来源）放在同一页的两个 Section 中。
+/// 屏幕理解（本地 VLM）、记忆整理（本地或云端来源）与新的记忆生成（实验，沿用记忆整理的模型）放在同一页。
 private struct ModelSettingsTab: View {
     let model: AppModel
 
@@ -200,6 +204,7 @@ private struct ModelSettingsTab: View {
         Form {
             LocalModelSection(model: model)
             ConsolidationModelSections(model: model)
+            MemoryGenerationSection(model: model)
         }
         .formStyle(.grouped)
     }

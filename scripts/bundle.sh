@@ -10,6 +10,8 @@
 #   ./scripts/bundle.sh release    # release
 #   AMAI_APP_DIR=.build/preview/Amai.app ./scripts/bundle.sh
 #                                  # 打到其他位置（开发预览）：不替换、也不退出正在运行的 Amai
+#   AMAI_SWIFT_FLAGS="--build-system native" ./scripts/bundle.sh
+#                                  # 给 swift build 传额外参数
 #
 set -euo pipefail
 
@@ -20,10 +22,14 @@ APP_NAME="Amai"
 DEFAULT_APP_DIR=".build/${APP_NAME}.app"
 APP_DIR="${AMAI_APP_DIR:-${DEFAULT_APP_DIR}}"
 
-echo "→ swift build -c ${CONFIG}"
-swift build -c "${CONFIG}"
+# 额外的 swift build 参数。没有安装 Metal 工具链时，Swift 6.4 默认的构建系统会在 mlx 的 .metal 文件上失败，
+# 这时用：AMAI_SWIFT_FLAGS="--build-system native" ./scripts/bundle.sh
+read -r -a SWIFT_FLAGS <<< "${AMAI_SWIFT_FLAGS:-}"
 
-BIN_DIR="$(swift build -c "${CONFIG}" --show-bin-path)"
+echo "→ swift build -c ${CONFIG} ${SWIFT_FLAGS[*]:-}"
+swift build -c "${CONFIG}" ${SWIFT_FLAGS[@]+"${SWIFT_FLAGS[@]}"}
+
+BIN_DIR="$(swift build -c "${CONFIG}" ${SWIFT_FLAGS[@]+"${SWIFT_FLAGS[@]}"} --show-bin-path)"
 EXEC_PATH="${BIN_DIR}/${APP_NAME}"
 
 if [ ! -f "${EXEC_PATH}" ]; then
@@ -52,6 +58,8 @@ mkdir -p "${APP_DIR}/Contents/Resources"
 cp "${EXEC_PATH}" "${APP_DIR}/Contents/MacOS/${APP_NAME}"
 # 只读 MCP Server（ADR-0008）：外部 Agent 以 stdio 启动它，路径固定在 App 内。
 cp "${BIN_DIR}/amai-mcp" "${APP_DIR}/Contents/MacOS/amai-mcp"
+# 记忆生成以 Claude Code 为引擎时的内部 MCP 转接进程（只在一次运行期间由 claude -p 启动，不出现在任何用户可见的 MCP 配置里）。
+cp "${BIN_DIR}/amai-agent-relay" "${APP_DIR}/Contents/MacOS/amai-agent-relay"
 cp Resources/Info.plist "${APP_DIR}/Contents/Info.plist"
 
 if [ -f Resources/AppIcon.icns ]; then
@@ -105,10 +113,11 @@ mkdir -p "${APP_DIR}/Contents/Frameworks"
 xcrun swift-stdlib-tool --copy \
     --scan-executable "${APP_DIR}/Contents/MacOS/${APP_NAME}" \
     --scan-executable "${APP_DIR}/Contents/MacOS/amai-mcp" \
+    --scan-executable "${APP_DIR}/Contents/MacOS/amai-agent-relay" \
     --platform macosx \
     --destination "${APP_DIR}/Contents/Frameworks"
 
-for exe in "${APP_NAME}" amai-mcp; do
+for exe in "${APP_NAME}" amai-mcp amai-agent-relay; do
     install_name_tool -add_rpath "@executable_path/../Frameworks" \
         "${APP_DIR}/Contents/MacOS/${exe}" 2>/dev/null || true
     otool -l "${APP_DIR}/Contents/MacOS/${exe}" \
@@ -147,6 +156,7 @@ while IFS= read -r item; do
 done < <(find "${APP_DIR}" -depth \
     \( -name "*.bundle" -o -name "*.dylib" -o -name "*.framework" -o -name "*.metallib" \))
 codesign --force --sign "${SIGN_ARG}" "${APP_DIR}/Contents/MacOS/amai-mcp"
+codesign --force --sign "${SIGN_ARG}" "${APP_DIR}/Contents/MacOS/amai-agent-relay"
 codesign --force --sign "${SIGN_ARG}" "${APP_DIR}"
 
 echo "✓ Built ${APP_DIR}"

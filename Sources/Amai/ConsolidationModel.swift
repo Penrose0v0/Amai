@@ -4,95 +4,19 @@ import AmaiExtraction
 import AmaiMemory
 import Foundation
 
-/// 记忆整理使用的模型（ADR-0004 / ADR-0005）。保存在 `config.json` 的 `consolidationModel` 字段；
-/// API Key 与 ChatGPT 令牌不在这里，只存钥匙串。抽取层不受此配置影响，始终本地。
-struct ConsolidationModelConfiguration: Codable, Equatable {
-    enum Mode: String, Codable, CaseIterable {
-        /// 本机 MLX 模型（默认，不联网）。
-        case local
-        /// Anthropic / OpenAI API Key（ADR-0004）。
-        case apiKey
-        /// ChatGPT 订阅额度，经官方 Sign in with ChatGPT（ADR-0005）。
-        case chatgptPlan
-        /// Claude 订阅额度，经本机已登录的 Claude Code CLI（ADR-0005）。
-        case claudeCode
-
-        var isCloud: Bool { self != .local }
-
-        var title: String {
-            switch self {
-            case .local: String(localized: "本地模型（不联网）")
-            case .apiKey: "API Key（Anthropic / OpenAI）"
-            case .chatgptPlan: String(localized: "ChatGPT 订阅")
-            case .claudeCode: String(localized: "Claude 订阅（本机 Claude Code）")
-            }
-        }
-
-        /// 兼容 ADR-0004 的旧值 `cloud`。
-        init(from decoder: any Decoder) throws {
-            let raw = try decoder.singleValueContainer().decode(String.self)
-            self = raw == "cloud" ? .apiKey : (Mode(rawValue: raw) ?? .local)
+/// 记忆整理模型的界面文字（配置本身在 AmaiCloud）。
+extension ConsolidationModelConfiguration.Mode {
+    var title: String {
+        switch self {
+        case .local: String(localized: "本地模型（不联网）")
+        case .apiKey: "API Key（Anthropic / OpenAI）"
+        case .chatgptPlan: String(localized: "ChatGPT 订阅")
+        case .claudeCode: String(localized: "Claude 订阅（本机 Claude Code）")
         }
     }
+}
 
-    var mode: Mode = .local
-    var provider: CloudProvider = .anthropic
-    var anthropicModel = AnthropicClient.defaultModel
-    var anthropicEffort = "high"
-    var openaiModel = ""
-    /// 空字符串表示不发送 reasoning_effort（非推理模型不接受该参数）。
-    var openaiReasoningEffort = ""
-    var openaiBaseURL = OpenAIClient.defaultBaseURL.absoluteString
-    /// ChatGPT 订阅模型的 slug（来自 `GET /v1/models`）。
-    var chatgptModel = ""
-    var claudeCodeModel = ClaudeCodeClient.defaultModel
-    /// Claude Code 程序路径；为空时自动查找。
-    var claudeCodePath = ""
-
-    static let `default` = ConsolidationModelConfiguration()
-
-    init() {}
-
-    private enum CodingKeys: String, CodingKey {
-        case mode, provider, anthropicModel, anthropicEffort, openaiModel, openaiReasoningEffort, openaiBaseURL
-        case chatgptModel, claudeCodeModel, claudeCodePath
-    }
-
-    /// 缺字段补默认值，未知取值回退默认，避免一处写错导致整份配置失效。
-    init(from decoder: any Decoder) throws {
-        let c = try decoder.container(keyedBy: CodingKeys.self)
-        let d = Self.default
-        mode = (try? c.decodeIfPresent(Mode.self, forKey: .mode)) ?? d.mode
-        provider = (try? c.decodeIfPresent(CloudProvider.self, forKey: .provider)) ?? d.provider
-        anthropicModel = (try? c.decodeIfPresent(String.self, forKey: .anthropicModel)) ?? d.anthropicModel
-        anthropicEffort = (try? c.decodeIfPresent(String.self, forKey: .anthropicEffort)) ?? d.anthropicEffort
-        openaiModel = (try? c.decodeIfPresent(String.self, forKey: .openaiModel)) ?? d.openaiModel
-        openaiReasoningEffort = (try? c.decodeIfPresent(String.self, forKey: .openaiReasoningEffort)) ?? d.openaiReasoningEffort
-        openaiBaseURL = (try? c.decodeIfPresent(String.self, forKey: .openaiBaseURL)) ?? d.openaiBaseURL
-        chatgptModel = (try? c.decodeIfPresent(String.self, forKey: .chatgptModel)) ?? d.chatgptModel
-        claudeCodeModel = (try? c.decodeIfPresent(String.self, forKey: .claudeCodeModel)) ?? d.claudeCodeModel
-        claudeCodePath = (try? c.decodeIfPresent(String.self, forKey: .claudeCodePath)) ?? d.claudeCodePath
-    }
-
-    /// API Key 模式的客户端。Key 缺失时客户端在调用时报错。
-    func apiKeyClient(apiKey: String?) -> any CloudTextClient {
-        switch provider {
-        case .anthropic:
-            return AnthropicClient(
-                apiKey: apiKey ?? "",
-                model: anthropicModel.trimmingCharacters(in: .whitespaces),
-                effort: anthropicEffort.isEmpty ? nil : anthropicEffort
-            )
-        case .openai:
-            return OpenAIClient(
-                apiKey: apiKey ?? "",
-                model: openaiModel.trimmingCharacters(in: .whitespaces),
-                reasoningEffort: openaiReasoningEffort.isEmpty ? nil : openaiReasoningEffort,
-                baseURL: URL(string: openaiBaseURL.trimmingCharacters(in: .whitespaces)) ?? OpenAIClient.defaultBaseURL
-            )
-        }
-    }
-
+extension ConsolidationModelConfiguration {
     /// 数据发往的服务名称，用于隐私确认。
     var serviceName: String {
         switch mode {
@@ -105,7 +29,8 @@ struct ConsolidationModelConfiguration: Codable, Equatable {
 }
 
 /// 云端模式：把 AmaiCloud 的客户端接到记忆层接口上。
-/// 发送前对全部文本再做一次凭据脱敏；日志只记录 token 用量，不记录内容。
+/// 发送前经过外发闸门（ADR-0015）：system 是固定的指令，只做凭据替换；user 部分是记录与记忆（数据），
+/// 再逐行做本地 L4 检测，命中的行不发。日志只记录 token 用量，不记录内容。
 struct CloudLanguageModel: MemoryLanguageModel {
     let client: any CloudTextClient
     private let log = AmaiLog.logger("memory.cloud")
@@ -114,8 +39,8 @@ struct CloudLanguageModel: MemoryLanguageModel {
 
     func complete(system: String, user: String, maxTokens: Int, schema: OutputSchema?) async throws -> String {
         let request = CloudRequest(
-            system: SecretRedactor.redact(system).text,
-            user: SecretRedactor.redact(user).text,
+            system: try EgressGate.standard.screen(system).text,
+            user: try EgressGate.standard.screenData(user).text,
             maxTokens: maxTokens,
             schemaName: schema?.name,
             schemaJSON: schema?.json
@@ -154,7 +79,7 @@ enum ConsolidationModelFactory {
         case .apiKey:
             return .success(config.apiKeyClient(apiKey: context.keychain.apiKey(for: config.provider)))
         case .chatgptPlan:
-            return .success(ChatGPTPlanClient(session: context.chatGPT, model: config.chatgptModel))
+            return .success(ChatGPTPlanClient(session: context.chatGPT, model: config.chatgptModel, reasoningEffort: config.chatgptReasoningEffort))
         case .claudeCode:
             guard let exe = ClaudeCodeLocator.locate(configured: config.claudeCodePath) else {
                 return .failure(.toolNotFound(config.claudeCodePath.isEmpty ? String(localized: "未在常见位置找到 claude，请在设置中指定路径") : config.claudeCodePath))

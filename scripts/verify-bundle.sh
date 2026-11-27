@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 #
 # 检查组装好的 Amai.app 是否完整、可分发（由 release.sh 调用，也可单独运行）：
-#   - 可执行文件（Amai、amai-mcp）、MLX metallib、界面翻译、SwiftPM 资源 bundle、Swift 运行库都在；
+#   - 可执行文件（Amai、amai-mcp、amai-agent-relay）、MLX metallib、界面翻译、SwiftPM 资源 bundle、Swift 运行库都在；
 #   - 架构为 arm64，链接的动态库与 rpath 不指向本机开发路径；
 #   - 代码签名完整有效；
-#   - amai-mcp 能完成 MCP 握手并列出三个工具，版本号与 App 一致（使用临时的关闭状态配置，不读取任何记忆）。
+#   - amai-mcp 能完成 MCP 握手并列出五个工具，版本号与 App 一致（使用临时的关闭状态配置，不读取任何记忆）；
+#   - amai-agent-relay 缺参数时报用法、连不上套接字时以失败退出（不连接任何真实的运行）。
 #
 # 用法：
 #   ./scripts/verify-bundle.sh <Amai.app> [期望的版本号]
@@ -29,7 +30,7 @@ else
     ok "version ${VERSION}"
 fi
 
-for exe in Amai amai-mcp; do
+for exe in Amai amai-mcp amai-agent-relay; do
     if [ -x "${MACOS}/${exe}" ]; then
         archs="$(lipo -archs "${MACOS}/${exe}")"
         [ "${archs}" = "arm64" ] && ok "${exe} (${archs})" || fail "${exe} architectures: ${archs}"
@@ -66,7 +67,7 @@ done
 ok "${bundles} resource bundle(s)"
 
 # 动态库：只允许系统路径、@rpath（指向 Contents/Frameworks）与可执行文件相对路径。
-for exe in Amai amai-mcp; do
+for exe in Amai amai-mcp amai-agent-relay; do
     bad="$(otool -L "${MACOS}/${exe}" | tail -n +2 | awk '{print $1}' \
         | grep -vE '^(/usr/lib/|/System/Library/|@rpath/|@executable_path/)' || true)"
     [ -z "${bad}" ] && ok "${exe} links only system and bundled libraries" || fail "${exe} links outside the bundle: ${bad}"
@@ -77,7 +78,7 @@ for exe in Amai amai-mcp; do
         ok "${exe} rpaths: $(echo "${rpaths}" | tr '\n' ' ')"
     fi
 done
-for lib in $(otool -L "${MACOS}/Amai" "${MACOS}/amai-mcp" | awk '/@rpath\//{print $1}' | sort -u); do
+for lib in $(otool -L "${MACOS}/Amai" "${MACOS}/amai-mcp" "${MACOS}/amai-agent-relay" | awk '/@rpath\//{print $1}' | sort -u); do
     name="${lib#@rpath/}"
     if [ -e "${APP}/Contents/Frameworks/${name}" ] || [ -e "/usr/lib/swift/${name}" ]; then
         :
@@ -93,6 +94,18 @@ else
     fail "code signature invalid"
 fi
 codesign --verify --strict "${MACOS}/amai-mcp" 2>/dev/null && ok "amai-mcp signed" || fail "amai-mcp signature invalid"
+codesign --verify --strict "${MACOS}/amai-agent-relay" 2>/dev/null && ok "amai-agent-relay signed" || fail "amai-agent-relay signature invalid"
+
+# amai-agent-relay 冒烟测试：缺参数退出码 2；套接字不存在时退出码 1（不会挂住，也不碰任何真实的运行）。
+relay_status=0
+"${MACOS}/amai-agent-relay" >/dev/null 2>&1 </dev/null || relay_status=$?
+missing_status=0
+"${MACOS}/amai-agent-relay" "/nonexistent/amai-verify.sock" token >/dev/null 2>&1 </dev/null || missing_status=$?
+if [ "${relay_status}" = 2 ] && [ "${missing_status}" = 1 ]; then
+    ok "amai-agent-relay usage and connection failure exit codes"
+else
+    fail "amai-agent-relay exit codes ${relay_status} / ${missing_status}, expected 2 / 1"
+fi
 
 # amai-mcp 冒烟测试：临时配置为关闭状态，记忆目录为空的临时目录。
 TMP="$(mktemp -d -t amai-verify)"
@@ -136,11 +149,11 @@ try:
 finally:
     proc.kill()
 assert info["name"] == "amai" and info["version"] == version, info
-assert tools == ["search_memory", "get_timeline", "get_memory"], tools
+assert tools == ["search_memory", "get_timeline", "get_memory", "search_observations", "get_observation"], tools
 assert call["isError"] and "turned off" in call["content"][0]["text"], call
 EOF
 then
-    ok "amai-mcp handshake, 3 tools, version ${VERSION}, disabled by default"
+    ok "amai-mcp handshake, 5 tools, version ${VERSION}, disabled by default"
 else
     fail "amai-mcp smoke test failed"
 fi

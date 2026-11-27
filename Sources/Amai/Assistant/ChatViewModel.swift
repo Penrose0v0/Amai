@@ -41,8 +41,13 @@ final class ChatViewModel {
     var input = ""
     var isStreaming = false
     var errorBanner: String?
-    /// 随下一条消息带上当前窗口的截图。发送后自动关闭。
-    var attachScreen = false
+    /// "带上屏幕"：开启时每条消息都带上当前窗口的截图（发出前做 L4 检测与凭据遮挡）。
+    /// 是持久的开关：默认关闭；发送消息、新建对话、关闭面板、重启 App 都保持用户最后一次的选择。
+    /// 用户开启它即是对截图的授权，不需要另外打开全局的图像授权（2026-11-27 确认）。
+    var attachScreen: Bool = UserDefaults.standard.bool(forKey: ChatViewModel.attachScreenKey) {
+        didSet { UserDefaults.standard.set(attachScreen, forKey: ChatViewModel.attachScreenKey) }
+    }
+    private static let attachScreenKey = "Amai.ChatWindow.AttachScreen"
     /// 面板打开时读到的焦点（应用、窗口、是否有选区），用于顶部的"正在看…"提示。
     private(set) var focus: FocusSnapshot?
     /// 上一轮实际带给模型的上下文摘要。
@@ -131,7 +136,6 @@ final class ChatViewModel {
         currentSessionId = UUID()
         input = ""
         errorBanner = nil
-        attachScreen = false
         lastContext = nil
         handedOverFocus = nil
         lastTurnFocus = nil
@@ -216,7 +220,6 @@ final class ChatViewModel {
         options.includeMemory = includeMemory
         lastTurnFocus = handedOverFocus
         lastTurnIncludesMemory = includeMemory
-        attachScreen = false
         handedOverFocus = nil
 
         let user = ChatItem(role: .user, content: text)
