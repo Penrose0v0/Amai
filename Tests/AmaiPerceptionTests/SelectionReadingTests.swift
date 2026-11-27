@@ -63,11 +63,13 @@ struct SelectionReadingTests {
         let quick = await BlockingCall.value(within: .milliseconds(500), fallback: 0) { 1 }
         #expect(quick == 1)
         let start = ContinuousClock.now
-        let slow = await BlockingCall.value(within: .milliseconds(100), fallback: 0) {
-            Thread.sleep(forTimeInterval: 0.6)
+        // 用单独的队列：共用的辅助功能队列被占住 3 秒，会让同时运行的其他测试（选区复制等）超时。
+        let slow = await BlockingCall.value(within: .milliseconds(100), fallback: 0, on: DispatchQueue(label: "test.blocking")) {
+            Thread.sleep(forTimeInterval: 3)
             return 1
         }
         #expect(slow == 0)
-        #expect(ContinuousClock.now - start < .milliseconds(500))
+        // 时限 0.1 秒、调用要 3 秒：远早于调用结束就返回。余量留给并行测试的负载。
+        #expect(ContinuousClock.now - start < .seconds(2))
     }
 }

@@ -32,7 +32,11 @@ public struct VisionTextRecognizer: TextRecognizer {
             let lines = observations.compactMap { obs -> OCRLine? in
                 guard let candidate = obs.topCandidates(1).first else { return nil }
                 let text = candidate.string.trimmingCharacters(in: .whitespacesAndNewlines)
-                return text.isEmpty ? nil : OCRLine(text: text, confidence: candidate.confidence)
+                guard !text.isEmpty else { return nil }
+                // Vision 的归一化坐标原点在左下角，换成左上角。
+                let b = obs.boundingBox
+                let box = OCRBox(x: b.minX, y: 1 - b.maxY, width: b.width, height: b.height)
+                return OCRLine(text: text, confidence: candidate.confidence, box: box)
             }
             return OCRResult(lines: lines)
         }.value
