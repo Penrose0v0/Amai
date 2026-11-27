@@ -75,11 +75,18 @@ public struct SyntheticCorpus: Sendable {
     }
 
     /// 写出语料并解析题目。题目引用的片段找不到、或"不存在的词"其实存在时报错（数据集本身有问题）。
-    public static func build(corpus corpusURL: URL, questions questionsURL: URL, at root: URL) async throws -> SyntheticCorpus {
+    ///
+    /// - Parameter transform: 写出之后、建证据目录之前对记忆目录做的变换，返回实际使用的目录。
+    ///   新管线用它把语料导入主数据库再导出成 Markdown（`NewPipelineCorpus.roundTrip`），题目按文字在导出的目录里重新定位。
+    public static func build(
+        corpus corpusURL: URL, questions questionsURL: URL, at written: URL,
+        transform: (@Sendable (URL, TimeZone) async throws -> URL)? = nil
+    ) async throws -> SyntheticCorpus {
         let spec = try decoder().decode(SyntheticCorpusSpec.self, from: Data(contentsOf: corpusURL))
         let qa = try decoder().decode(SyntheticQASpec.self, from: Data(contentsOf: questionsURL))
         let timeZone = TimeZone(identifier: spec.timeZone) ?? .current
-        try await write(spec, to: root, timeZone: timeZone)
+        try await write(spec, to: written, timeZone: timeZone)
+        let root = try await transform?(written, timeZone) ?? written
         let catalog = try EvidenceCatalog.build(root: root, timeZone: timeZone)
 
         func resolve(_ snippet: String, item: String) throws -> [QAEvidence] {

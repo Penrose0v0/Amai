@@ -42,6 +42,27 @@ public enum TextMetrics {
         }.count
     }
 
+    /// `needle` 与 `haystack` 中任意一段子串的最小编辑距离（Sellers 算法，半全局对齐）。
+    /// 用来判断一行文字是否"近似地"出现在识别结果里：OCR 把"·"认成"•"之类的个别字符错误不应算作信息丢失。
+    public static func bestSubstringDistance(_ needle: [Character], _ haystack: [Character]) -> Int {
+        if needle.isEmpty { return 0 }
+        if haystack.isEmpty { return needle.count }
+        // 列 = needle 的前缀长度；在 haystack 上滑动，起点免费（第 0 行全为 0）。
+        var previous = Array(0...needle.count)
+        var current = [Int](repeating: 0, count: needle.count + 1)
+        var best = previous[needle.count]
+        for h in haystack {
+            current[0] = 0
+            for i in 1...needle.count {
+                current[i] = needle[i - 1] == h ? previous[i - 1] : 1 + min(previous[i - 1], previous[i], current[i - 1])
+            }
+            best = min(best, current[needle.count])
+            if best == 0 { return 0 }
+            swap(&previous, &current)
+        }
+        return best
+    }
+
     /// 关键词是否出现（与 QA 评测相同的归一化：只保留字母数字、小写）。
     public static func contains(_ text: String, _ anchor: String) -> Bool {
         let n = anchorNormalize(anchor)

@@ -64,6 +64,18 @@ public struct BenchmarkContext: Sendable {
     /// 真实记忆问答评测的工作目录（docs/qa-eval.md）：只读取其中的汇总计数。
     public var qaWorkdir: URL?
     public var log: @Sendable (String) -> Void
+    /// 被测的管线（见 `BenchmarkPipeline`）。默认是旧管线，与引入对照评测之前的行为相同。
+    public var pipeline: BenchmarkPipeline = .legacy
+    /// 新管线的记忆生成引擎；nil 时依赖它的部分记为跳过。
+    public var engine: GenerationEngine?
+    /// Claude Code 的转接进程（`[amai-bench 的路径, "mcp-relay"]`）。
+    public var relay: [String] = []
+    /// 只跑这些记忆场景（按名字）；nil 为全部。用于先小规模确认能出结果。
+    public var scenarioFilter: Set<String>?
+    /// 覆盖 `GenerationPlanner` 单次增量运行的最长跨度；nil 用正式的默认值（2 小时）。
+    public var incrementalSpan: TimeInterval?
+    /// 记忆生成时对读到的未分类感知数据做隐私分类（与 App 相同：同一个模型、按顺序输出的 p4.1）。只支持 Claude Code 引擎。
+    public var readClassification = false
     let scratchRoot: URL
 
     public init(fixtures: URL, runDirectory: URL, models: BenchmarkModels, qaWorkdir: URL?, log: @escaping @Sendable (String) -> Void) {

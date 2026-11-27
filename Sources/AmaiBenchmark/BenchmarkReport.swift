@@ -97,7 +97,8 @@ public enum BenchmarkReport {
 
     public static func comparisonMarkdown(base: BenchmarkRun, new: BenchmarkRun, comparisons: [MetricComparison]) -> String {
         func describe(_ r: BenchmarkRun) -> String {
-            "`\(r.runId)`（\(r.label)，代码 `\(r.gitCommit?.prefix(8) ?? "?")`\(r.gitDirty == true ? "，有未提交改动" : "")）"
+            // 新旧管线对照时两边的管线与引擎要写明（旧结果没有这两项，按旧管线处理）。
+            "`\(r.runId)`（\(r.label)，管线 \(r.options["pipeline"] ?? "legacy")\(r.options["engine"].map { $0 == "none" ? "" : "·\($0)" } ?? "")，代码 `\(r.gitCommit?.prefix(8) ?? "?")`\(r.gitDirty == true ? "，有未提交改动" : "")）"
         }
         var lines = [
             "# Benchmark 对比",

@@ -20,9 +20,14 @@ struct PreparedCorpus {
 
     static func prepare(_ ctx: BenchmarkContext, scratch: String) async throws -> PreparedCorpus {
         let root = ctx.scratch(scratch)
+        // 新管线：语料先经主数据库往返（导入 → 导出 Markdown）。
+        let roundTrip: @Sendable (URL, TimeZone) async throws -> URL = { written, tz in
+            try await NewPipelineCorpus.roundTrip(written, work: root.appendingPathComponent("new", isDirectory: true), timeZone: tz)
+        }
         let corpus = try await SyntheticCorpus.build(
             corpus: ctx.fixture("synthetic-memory.json"), questions: ctx.fixture("synthetic-qa.json"),
-            at: root.appendingPathComponent("memory", isDirectory: true)
+            at: root.appendingPathComponent("memory", isDirectory: true),
+            transform: ctx.pipeline == .new ? roundTrip : nil
         )
         let index = MemoryIndex(
             root: corpus.root, database: try MemoryIndexDatabase(path: root.appendingPathComponent("index.sqlite").path),
@@ -73,6 +78,10 @@ public enum RetrievalSuite {
             result.models["embedder"] = embedderName
             if prepared.embedder == nil {
                 result.notes.append("没有向量模型：hybrid 与 pipeline 退回纯关键词检索，与 keyword 相同")
+            }
+            if ctx.pipeline == .new {
+                result.title = "记忆检索（新管线：主数据库往返）"
+                result.notes.append("新管线：同一份语料经 MemoryImporter 导入主数据库、MemoryExporter 导出成 Markdown，再走同一套检索（助手与切换前的 MCP 仍读 Markdown）。测的是主数据库作为真相之后检索是否不变；主数据库自身的 FTS 检索不在这里。")
             }
             ctx.log("检索：\(corpus.retrievalDataset.items.count) 道题，证据条目 \(corpus.catalog.units.count) 条，向量块 \(prepared.embedded)")
             let runner = QARetrievalRunner(
@@ -164,6 +173,10 @@ public enum QASuite {
             let prepared = try await PreparedCorpus.prepare(ctx, scratch: "qa")
             let dataset = prepared.corpus.qaDataset
             result.datasets = prepared.datasets(ctx)
+            if ctx.pipeline == .new {
+                result.title = "AI 问答（新管线：主数据库往返）"
+                result.notes.append("新管线：语料经主数据库往返（导入 → 导出 Markdown）后作答，作答与 Judge 与旧管线相同。")
+            }
             result.models = ["answer": answerTag, "judge": judgeTag, "embedder": prepared.embedder?.identifier ?? "none (keyword only)"]
 
             ctx.log("问答：\(dataset.items.count) 道题，作答 \(answerTag)")

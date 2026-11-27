@@ -26,6 +26,7 @@ public enum EndToEndSuite {
     }
 
     public static func run(_ ctx: BenchmarkContext) async -> SuiteResult {
+        if ctx.pipeline == .new { return await runNew(ctx) }
         let title = "端到端"
         guard let vision = ctx.models.vision else { return .skipped(id, title, reason: "没有可用的视觉模型（抽取）") }
         guard let memoryTag = ctx.models.memory else { return .skipped(id, title, reason: "没有可用的记忆整理模型") }
@@ -95,38 +96,9 @@ public enum EndToEndSuite {
 
             // 4. 检索与作答
             ctx.log("端到端：作答（\(answerTag)）与评分（\(judgeTag)）")
-            let index = MemoryIndex(root: memoryRoot, database: try MemoryIndexDatabase(path: work.appendingPathComponent("index.sqlite").path), timeZone: tz)
-            try await index.refresh()
-            var embedder: MLXTextEmbedder?
-            if let tag = ctx.models.embedder {
-                let e = MLXTextEmbedder(modelTag: tag)
-                if e.isAvailable {
-                    while try await index.embedPending(using: e) > 0 {}
-                    embedder = e
-                }
-            }
-            let dataset = qaDataset(script, digest: SyntheticCorpus.digest(memoryRoot))
-            let api = MemoryAPI(root: memoryRoot, index: index, access: MemoryAccess(categories: Set(BenchmarkDefaults.assistantCategories)), embedder: embedder, timeZone: tz)
-            let chat = MLXChatModel(modelTag: answerTag)
-            let session = AssistantSession(
-                model: chat, memory: api, live: nil, builder: ContextBuilder(language: BenchmarkDefaults.answerLanguage),
-                clock: QAFixedClock(date: script.day.addingTimeInterval(18 * 3600))
-            )
-            var answers: [QAAnswer] = []
-            try await QARunner(dataset: dataset, session: session).run(record: { answers.append($0) })
-            await MLXModelProvider(modelTag: answerTag).unload(reason: "benchmark e2e answering finished")
-            await embedder?.unload()
-            let judge = MLXTextChatModel(modelTag: judgeTag)
-            var judgments: [QAJudgment] = []
-            await QAJudge(model: judge).judgeAll(dataset: dataset, answers: Dictionary(answers.map { ($0.item, $0) }, uniquingKeysWith: { _, b in b })) {
-                judgments.append($0)
-            }
-            await judge.unload()
-            let records = QAReport.records(dataset: dataset, answers: answers, judgments: judgments)
-            let summary = QAReport.summary(dataset: dataset, records: records, answerer: chat.identifier, judge: judge.identifier, embedder: embedder?.identifier ?? "none", notes: [])
-            // 证据召回按原文指纹计算，而端到端的"证据"是脚本里的屏幕文字，模型会改写，指纹对不上：不报告。
-            result.metrics += QASuite.metrics(summary, records: records, prefix: "e2e.qa")
-                .filter { !$0.id.hasSuffix("evidenceRecall") && !$0.id.hasSuffix("correctWhenFullyRecalled") }
+            let qa = try await answerAndJudge(script, memoryRoot: memoryRoot, work: work, answerTag: answerTag, judgeTag: judgeTag, embedderTag: ctx.models.embedder)
+            let answers = qa.answers, judgments = qa.judgments
+            result.metrics += qa.metrics
 
             // 5. 信息漏斗与隐私
             let ocrText = observations.filter { $0.kind == .fact }.map(\.content).joined(separator: "\n")
@@ -165,7 +137,7 @@ public enum EndToEndSuite {
                 f.timeZone = tz
                 return "- \(f.string(from: s.timeRange.start))–\(f.string(from: s.timeRange.end)) [\(s.category.rawValue)] \(s.title)（\(s.provider)，conf \(String(format: "%.2f", s.confidence))）\n  \(s.summary)"
             }.joined(separator: "\n") + "\n")
-            try ctx.writeDetail("e2e-qa-records.jsonl", text: try BenchmarkFiles.lines(records))
+            try ctx.writeDetail("e2e-qa-records.jsonl", text: try BenchmarkFiles.lines(qa.records))
             try ctx.writeDetail("e2e-memory.md", text: memoryText)
             result.details = ["details/e2e-funnel.json", "details/e2e-segments.md", "details/e2e-qa-records.jsonl", "details/e2e-memory.md"]
             result.notes.append("一小时的合成活动，规模小：每个比例的分母只有个位数到几十，适合发现退化，不适合精确比较。")
@@ -177,9 +149,84 @@ public enum EndToEndSuite {
         return result
     }
 
+    // MARK: - QA
+
+    struct QAStage {
+        var answers: [QAAnswer]
+        var judgments: [QAJudgment]
+        var records: [QARecord]
+        var metrics: [Metric]
+    }
+
+    /// 记忆目录 → 索引（关键词，有向量模型时补算向量）→ 助手作答 → 独立 Judge。两条管线共用：新管线传入导出的 Markdown。
+    static func answerAndJudge(
+        _ script: ActivityScript, memoryRoot: URL, work: URL, answerTag: String, judgeTag: String, embedderTag: String?
+    ) async throws -> QAStage {
+        let tz = script.tz
+        let index = MemoryIndex(root: memoryRoot, database: try MemoryIndexDatabase(path: work.appendingPathComponent("index.sqlite").path), timeZone: tz)
+        try await index.refresh()
+        var embedder: MLXTextEmbedder?
+        if let tag = embedderTag {
+            let e = MLXTextEmbedder(modelTag: tag)
+            if e.isAvailable {
+                while try await index.embedPending(using: e) > 0 {}
+                embedder = e
+            }
+        }
+        let dataset = qaDataset(script, digest: SyntheticCorpus.digest(memoryRoot))
+        let api = MemoryAPI(root: memoryRoot, index: index, access: MemoryAccess(categories: Set(BenchmarkDefaults.assistantCategories)), embedder: embedder, timeZone: tz)
+        let chat = MLXChatModel(modelTag: answerTag)
+        let session = AssistantSession(
+            model: chat, memory: api, live: nil, builder: ContextBuilder(language: BenchmarkDefaults.answerLanguage),
+            clock: QAFixedClock(date: script.day.addingTimeInterval(18 * 3600))
+        )
+        var answers: [QAAnswer] = []
+        try await QARunner(dataset: dataset, session: session).run(record: { answers.append($0) })
+        await MLXModelProvider(modelTag: answerTag).unload(reason: "benchmark e2e answering finished")
+        await embedder?.unload()
+        let judge = MLXTextChatModel(modelTag: judgeTag)
+        var judgments: [QAJudgment] = []
+        await QAJudge(model: judge).judgeAll(dataset: dataset, answers: Dictionary(answers.map { ($0.item, $0) }, uniquingKeysWith: { _, b in b })) {
+            judgments.append($0)
+        }
+        await judge.unload()
+        let records = QAReport.records(dataset: dataset, answers: answers, judgments: judgments)
+        let summary = QAReport.summary(dataset: dataset, records: records, answerer: chat.identifier, judge: judge.identifier, embedder: embedder?.identifier ?? "none", notes: [])
+        // 证据召回按原文指纹计算，而端到端的"证据"是脚本里的屏幕文字，模型会改写，指纹对不上：不报告。
+        let metrics = QASuite.metrics(summary, records: records, prefix: "e2e.qa")
+            .filter { !$0.id.hasSuffix("evidenceRecall") && !$0.id.hasSuffix("correctWhenFullyRecalled") }
+        return QAStage(answers: answers, judgments: judgments, records: records, metrics: metrics)
+    }
+
     // MARK: - Extraction metrics
 
     static func extractionMetrics(script: ActivityScript, segments: [ActivitySegment], observations: [Observation], status: ExtractionStatus, seconds: Double) -> [Metric] {
+        var m = timelineMetrics(script: script, segments: segments)
+        m.append(ocrMetric(script: script, observations: observations.filter { $0.kind == .fact && $0.provider == "vision-ocr" }.map { ($0.timeRange.start, $0.content) }))
+        m += [
+            Metric(id: "e2e.extraction.seconds", name: "抽取耗时（一小时活动）", value: seconds, unit: .seconds, direction: .lowerIsBetter, groundTruth: .measured),
+            Metric(id: "e2e.extraction.segments", name: "片段数", value: Double(segments.count), unit: .count, direction: .info, groundTruth: .measured),
+            Metric(id: "e2e.extraction.fallbackBatches", name: "兜底窗口数（模型失败）", value: Double(status.fallbackBatches), unit: .count, direction: .lowerIsBetter, groundTruth: .measured),
+        ]
+        return m
+    }
+
+    /// 抽取 / 入库中的 OCR：与当时屏幕上的文字比较。
+    static func ocrMetric(script: ActivityScript, observations: [(time: Date, text: String)]) -> Metric {
+        var errors = 0, length = 0
+        for o in observations {
+            guard let state = script.state(at: o.time) else { continue }
+            let e = TextMetrics.characterErrors(reference: state.spec.visibleText.joined(separator: "\n"), hypothesis: o.text)
+            errors += e.errors
+            length += e.length
+        }
+        return Metric(id: "e2e.ocr.cer", name: "抽取中的 OCR 字符错误率", value: length == 0 ? nil : Double(errors) / Double(length),
+                      numerator: Double(errors), denominator: Double(length), unit: .ratio, direction: .lowerIsBetter, groundTruth: .synthetic,
+                      note: "含脱敏替换与存储截断的影响")
+    }
+
+    /// 时间线：活动（旧：片段；新：活动记录）与脚本活动的对应。
+    static func timelineMetrics(script: ActivityScript, segments: [ActivitySegment]) -> [Metric] {
         let policy = ExclusionListPolicy.defaultExcludedBundleIds
         // 有屏幕内容、用户在场、时长足以成段（≥ 3 分钟，抽取会把更短的片段并入相邻片段）的活动。
         let scored = script.activities.filter { a in
@@ -210,14 +257,6 @@ public enum EndToEndSuite {
             let covering = segments.filter { overlap($0.timeRange, r) >= r.duration * 0.5 }
             return covering.contains { $0.category == .idle }
         }.count
-        // 抽取中的 OCR：与当时屏幕上的文字比较。
-        var errors = 0, length = 0
-        for o in observations where o.kind == .fact && o.provider == "vision-ocr" {
-            guard let state = script.state(at: o.timeRange.start) else { continue }
-            let e = TextMetrics.characterErrors(reference: state.spec.visibleText.joined(separator: "\n"), hypothesis: o.content)
-            errors += e.errors
-            length += e.length
-        }
         return [
             .ratio("e2e.timeline.activityMatch", "时间线准确率（活动与片段 IoU ≥ 0.5）", matched, scored.count, direction: .higherIsBetter, gt: .synthetic,
                    note: "只评价 ≥ 3 分钟、用户在场、应采集的活动"),
@@ -227,12 +266,6 @@ public enum EndToEndSuite {
             .ratio("e2e.timeline.category", "片段类别与期望一致", categoryHit, categoryTotal, direction: .higherIsBetter, gt: .synthetic,
                    note: "类别是人工给出的期望，有主观成分"),
             .ratio("e2e.timeline.idle", "离开时段识别为 idle", idleHit, idle.count, direction: .higherIsBetter, gt: .synthetic),
-            Metric(id: "e2e.ocr.cer", name: "抽取中的 OCR 字符错误率", value: length == 0 ? nil : Double(errors) / Double(length),
-                   numerator: Double(errors), denominator: Double(length), unit: .ratio, direction: .lowerIsBetter, groundTruth: .synthetic,
-                   note: "含脱敏替换与存储截断的影响"),
-            Metric(id: "e2e.extraction.seconds", name: "抽取耗时（一小时活动）", value: seconds, unit: .seconds, direction: .lowerIsBetter, groundTruth: .measured),
-            Metric(id: "e2e.extraction.segments", name: "片段数", value: Double(segments.count), unit: .count, direction: .info, groundTruth: .measured),
-            Metric(id: "e2e.extraction.fallbackBatches", name: "兜底窗口数（模型失败）", value: Double(status.fallbackBatches), unit: .count, direction: .lowerIsBetter, groundTruth: .measured),
         ]
     }
 

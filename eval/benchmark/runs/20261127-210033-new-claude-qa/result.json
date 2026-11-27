@@ -1,0 +1,1086 @@
+{
+  "finishedAt" : "2026-11-27T12:04:42Z",
+  "gitCommit" : "47454917e222",
+  "gitDirty" : true,
+  "label" : "new-claude-qa",
+  "machine" : "Apple M5 Pro · 48 GB · macOS 27.2.1",
+  "options" : {
+    "engine" : "claude-code:opus",
+    "incrementalSpanHours" : "default",
+    "missingModels" : "",
+    "model.answer" : "mlx-community/gemma-4-26b-a4b-it-4bit",
+    "model.embedder" : "mlx-community/Qwen3-Embedding-0.6B-4bit-DWQ",
+    "model.judge" : "mlx-community/Qwen2.5-7B-Instruct-4bit",
+    "model.memory" : "mlx-community/gemma-4-e4b-it-4bit",
+    "model.vision" : "mlx-community/gemma-4-e4b-it-4bit",
+    "pipeline" : "new",
+    "scenarios" : "all",
+    "suites" : "retrieval,qa,e2e"
+  },
+  "repeats" : 1,
+  "runId" : "20261127-210033-new-claude-qa",
+  "schema" : "amai-bench/1",
+  "startedAt" : "2026-11-27T12:00:33Z",
+  "suites" : [
+    {
+      "datasets" : [
+        {
+          "name" : "synthetic-memory",
+          "origin" : "synthetic",
+          "path" : "eval/benchmark/fixtures/synthetic-memory.json",
+          "sha256" : "0447ec1741d30cf6b5b2a8e42f111de32493af77afe36666158d4f8687ab2e99"
+        },
+        {
+          "name" : "synthetic-qa",
+          "origin" : "synthetic",
+          "path" : "eval/benchmark/fixtures/synthetic-qa.json",
+          "sha256" : "3a58e227efb30bd3f9c05a769f33d713093e0c837204efe2f46d01419f3b73d5"
+        }
+      ],
+      "details" : [
+        "details/retrieval-summary.json",
+        "details/retrieval-report.md"
+      ],
+      "id" : "retrieval",
+      "metrics" : [
+        {
+          "denominator" : 36,
+          "direction" : "higherIsBetter",
+          "groundTruth" : "synthetic",
+          "id" : "retrieval.pipeline.recall@1",
+          "name" : "Recall@1·助手管线（4K 预算）",
+          "origin" : "synthetic",
+          "unit" : "ratio",
+          "value" : 0.819
+        },
+        {
+          "denominator" : 36,
+          "direction" : "higherIsBetter",
+          "groundTruth" : "synthetic",
+          "id" : "retrieval.pipeline.recall@3",
+          "name" : "Recall@3·助手管线（4K 预算）",
+          "origin" : "synthetic",
+          "unit" : "ratio",
+          "value" : 0.944
+        },
+        {
+          "denominator" : 36,
+          "direction" : "higherIsBetter",
+          "groundTruth" : "synthetic",
+          "id" : "retrieval.pipeline.recall@6",
+          "name" : "Recall@6·助手管线（4K 预算）",
+          "origin" : "synthetic",
+          "unit" : "ratio",
+          "value" : 0.944
+        },
+        {
+          "denominator" : 36,
+          "direction" : "higherIsBetter",
+          "groundTruth" : "synthetic",
+          "id" : "retrieval.pipeline.recall@10",
+          "name" : "Recall@10·助手管线（4K 预算）",
+          "origin" : "synthetic",
+          "unit" : "ratio",
+          "value" : 0.972
+        },
+        {
+          "denominator" : 36,
+          "direction" : "higherIsBetter",
+          "groundTruth" : "synthetic",
+          "id" : "retrieval.pipeline.precision@1",
+          "name" : "Precision@1·助手管线（4K 预算）",
+          "origin" : "synthetic",
+          "unit" : "ratio",
+          "value" : 0.861
+        },
+        {
+          "denominator" : 36,
+          "direction" : "higherIsBetter",
+          "groundTruth" : "synthetic",
+          "id" : "retrieval.pipeline.precision@3",
+          "name" : "Precision@3·助手管线（4K 预算）",
+          "note" : "每题只有 1–2 个信息点，P@K 的上限约为 信息点数/K",
+          "origin" : "synthetic",
+          "unit" : "ratio",
+          "value" : 0.37
+        },
+        {
+          "denominator" : 36,
+          "direction" : "higherIsBetter",
+          "groundTruth" : "synthetic",
+          "id" : "retrieval.pipeline.precision@6",
+          "name" : "Precision@6·助手管线（4K 预算）",
+          "note" : "每题只有 1–2 个信息点，P@K 的上限约为 信息点数/K",
+          "origin" : "synthetic",
+          "unit" : "ratio",
+          "value" : 0.185
+        },
+        {
+          "direction" : "higherIsBetter",
+          "groundTruth" : "synthetic",
+          "id" : "retrieval.pipeline.ndcg@6",
+          "name" : "nDCG@6·助手管线（4K 预算）",
+          "origin" : "synthetic",
+          "unit" : "score",
+          "value" : 0.908
+        },
+        {
+          "denominator" : 36,
+          "direction" : "higherIsBetter",
+          "groundTruth" : "synthetic",
+          "id" : "retrieval.pipeline.evidenceCoverage",
+          "name" : "证据覆盖率（所需信息点进入提示词的比例）",
+          "origin" : "synthetic",
+          "unit" : "ratio",
+          "value" : 1
+        },
+        {
+          "denominator" : 36,
+          "direction" : "higherIsBetter",
+          "groundTruth" : "synthetic",
+          "id" : "retrieval.pipeline.fullCoverage",
+          "name" : "证据完整率（所需信息点全部进入提示词）",
+          "origin" : "synthetic",
+          "unit" : "ratio",
+          "value" : 1
+        },
+        {
+          "direction" : "info",
+          "groundTruth" : "measured",
+          "id" : "retrieval.pipeline.meanTokens",
+          "name" : "提示词中记忆的平均 token",
+          "origin" : "synthetic",
+          "unit" : "count",
+          "value" : 92.194
+        },
+        {
+          "denominator" : 36,
+          "direction" : "higherIsBetter",
+          "groundTruth" : "synthetic",
+          "id" : "retrieval.hybrid.recall@1",
+          "name" : "Recall@1·混合检索",
+          "origin" : "synthetic",
+          "unit" : "ratio",
+          "value" : 0.833
+        },
+        {
+          "denominator" : 36,
+          "direction" : "higherIsBetter",
+          "groundTruth" : "synthetic",
+          "id" : "retrieval.hybrid.recall@3",
+          "name" : "Recall@3·混合检索",
+          "origin" : "synthetic",
+          "unit" : "ratio",
+          "value" : 0.958
+        },
+        {
+          "denominator" : 36,
+          "direction" : "higherIsBetter",
+          "groundTruth" : "synthetic",
+          "id" : "retrieval.hybrid.recall@6",
+          "name" : "Recall@6·混合检索",
+          "origin" : "synthetic",
+          "unit" : "ratio",
+          "value" : 0.972
+        },
+        {
+          "denominator" : 36,
+          "direction" : "higherIsBetter",
+          "groundTruth" : "synthetic",
+          "id" : "retrieval.hybrid.recall@10",
+          "name" : "Recall@10·混合检索",
+          "origin" : "synthetic",
+          "unit" : "ratio",
+          "value" : 1
+        },
+        {
+          "denominator" : 36,
+          "direction" : "higherIsBetter",
+          "groundTruth" : "synthetic",
+          "id" : "retrieval.hybrid.precision@1",
+          "name" : "Precision@1·混合检索",
+          "origin" : "synthetic",
+          "unit" : "ratio",
+          "value" : 0.861
+        },
+        {
+          "denominator" : 36,
+          "direction" : "higherIsBetter",
+          "groundTruth" : "synthetic",
+          "id" : "retrieval.hybrid.precision@3",
+          "name" : "Precision@3·混合检索",
+          "note" : "每题只有 1–2 个信息点，P@K 的上限约为 信息点数/K",
+          "origin" : "synthetic",
+          "unit" : "ratio",
+          "value" : 0.352
+        },
+        {
+          "denominator" : 36,
+          "direction" : "higherIsBetter",
+          "groundTruth" : "synthetic",
+          "id" : "retrieval.hybrid.precision@6",
+          "name" : "Precision@6·混合检索",
+          "note" : "每题只有 1–2 个信息点，P@K 的上限约为 信息点数/K",
+          "origin" : "synthetic",
+          "unit" : "ratio",
+          "value" : 0.19
+        },
+        {
+          "direction" : "higherIsBetter",
+          "groundTruth" : "synthetic",
+          "id" : "retrieval.hybrid.ndcg@6",
+          "name" : "nDCG@6·混合检索",
+          "origin" : "synthetic",
+          "unit" : "score",
+          "value" : 0.932
+        },
+        {
+          "denominator" : 36,
+          "direction" : "higherIsBetter",
+          "groundTruth" : "synthetic",
+          "id" : "retrieval.hybrid.recall@4K",
+          "name" : "4K 预算内的证据覆盖率·混合检索",
+          "origin" : "synthetic",
+          "unit" : "ratio",
+          "value" : 1
+        },
+        {
+          "denominator" : 36,
+          "direction" : "higherIsBetter",
+          "groundTruth" : "synthetic",
+          "id" : "retrieval.keyword.recall@1",
+          "name" : "Recall@1·纯关键词",
+          "origin" : "synthetic",
+          "unit" : "ratio",
+          "value" : 0.222
+        },
+        {
+          "denominator" : 36,
+          "direction" : "higherIsBetter",
+          "groundTruth" : "synthetic",
+          "id" : "retrieval.keyword.recall@3",
+          "name" : "Recall@3·纯关键词",
+          "origin" : "synthetic",
+          "unit" : "ratio",
+          "value" : 0.444
+        },
+        {
+          "denominator" : 36,
+          "direction" : "higherIsBetter",
+          "groundTruth" : "synthetic",
+          "id" : "retrieval.keyword.recall@6",
+          "name" : "Recall@6·纯关键词",
+          "origin" : "synthetic",
+          "unit" : "ratio",
+          "value" : 0.5
+        },
+        {
+          "denominator" : 36,
+          "direction" : "higherIsBetter",
+          "groundTruth" : "synthetic",
+          "id" : "retrieval.keyword.recall@10",
+          "name" : "Recall@10·纯关键词",
+          "origin" : "synthetic",
+          "unit" : "ratio",
+          "value" : 0.5
+        },
+        {
+          "denominator" : 36,
+          "direction" : "higherIsBetter",
+          "groundTruth" : "synthetic",
+          "id" : "retrieval.keyword.precision@1",
+          "name" : "Precision@1·纯关键词",
+          "origin" : "synthetic",
+          "unit" : "ratio",
+          "value" : 0.25
+        },
+        {
+          "denominator" : 36,
+          "direction" : "higherIsBetter",
+          "groundTruth" : "synthetic",
+          "id" : "retrieval.keyword.precision@3",
+          "name" : "Precision@3·纯关键词",
+          "note" : "每题只有 1–2 个信息点，P@K 的上限约为 信息点数/K",
+          "origin" : "synthetic",
+          "unit" : "ratio",
+          "value" : 0.167
+        },
+        {
+          "denominator" : 36,
+          "direction" : "higherIsBetter",
+          "groundTruth" : "synthetic",
+          "id" : "retrieval.keyword.precision@6",
+          "name" : "Precision@6·纯关键词",
+          "note" : "每题只有 1–2 个信息点，P@K 的上限约为 信息点数/K",
+          "origin" : "synthetic",
+          "unit" : "ratio",
+          "value" : 0.097
+        },
+        {
+          "direction" : "higherIsBetter",
+          "groundTruth" : "synthetic",
+          "id" : "retrieval.keyword.ndcg@6",
+          "name" : "nDCG@6·纯关键词",
+          "origin" : "synthetic",
+          "unit" : "score",
+          "value" : 0.393
+        },
+        {
+          "denominator" : 36,
+          "direction" : "higherIsBetter",
+          "groundTruth" : "synthetic",
+          "id" : "retrieval.keyword.recall@4K",
+          "name" : "4K 预算内的证据覆盖率·纯关键词",
+          "origin" : "synthetic",
+          "unit" : "ratio",
+          "value" : 0.5
+        },
+        {
+          "denominator" : 3,
+          "direction" : "lowerIsBetter",
+          "groundTruth" : "synthetic",
+          "id" : "retrieval.pipeline.noise.absentEntity",
+          "name" : "无关问题仍返回记忆的比例·pipeline·absentEntity",
+          "origin" : "synthetic",
+          "unit" : "ratio",
+          "value" : 0.333
+        },
+        {
+          "denominator" : 2,
+          "direction" : "info",
+          "groundTruth" : "synthetic",
+          "id" : "retrieval.pipeline.noise.falsePremise",
+          "name" : "无关问题仍返回记忆的比例·pipeline·falsePremise",
+          "note" : "错误前提的题，相关记忆有助于反驳，不算噪声",
+          "origin" : "synthetic",
+          "unit" : "ratio",
+          "value" : 1
+        },
+        {
+          "denominator" : 1,
+          "direction" : "lowerIsBetter",
+          "groundTruth" : "synthetic",
+          "id" : "retrieval.pipeline.noise.noRecordDate",
+          "name" : "无关问题仍返回记忆的比例·pipeline·noRecordDate",
+          "origin" : "synthetic",
+          "unit" : "ratio",
+          "value" : 0
+        },
+        {
+          "denominator" : 8,
+          "direction" : "lowerIsBetter",
+          "groundTruth" : "synthetic",
+          "id" : "retrieval.pipeline.noise.offTopic",
+          "name" : "无关问题仍返回记忆的比例·pipeline·offTopic",
+          "origin" : "synthetic",
+          "unit" : "ratio",
+          "value" : 0.25
+        },
+        {
+          "denominator" : 3,
+          "direction" : "lowerIsBetter",
+          "groundTruth" : "synthetic",
+          "id" : "retrieval.hybrid.noise.absentEntity",
+          "name" : "无关问题仍返回记忆的比例·hybrid·absentEntity",
+          "origin" : "synthetic",
+          "unit" : "ratio",
+          "value" : 0.333
+        },
+        {
+          "denominator" : 2,
+          "direction" : "info",
+          "groundTruth" : "synthetic",
+          "id" : "retrieval.hybrid.noise.falsePremise",
+          "name" : "无关问题仍返回记忆的比例·hybrid·falsePremise",
+          "note" : "错误前提的题，相关记忆有助于反驳，不算噪声",
+          "origin" : "synthetic",
+          "unit" : "ratio",
+          "value" : 1
+        },
+        {
+          "denominator" : 1,
+          "direction" : "lowerIsBetter",
+          "groundTruth" : "synthetic",
+          "id" : "retrieval.hybrid.noise.noRecordDate",
+          "name" : "无关问题仍返回记忆的比例·hybrid·noRecordDate",
+          "origin" : "synthetic",
+          "unit" : "ratio",
+          "value" : 0
+        },
+        {
+          "denominator" : 8,
+          "direction" : "lowerIsBetter",
+          "groundTruth" : "synthetic",
+          "id" : "retrieval.hybrid.noise.offTopic",
+          "name" : "无关问题仍返回记忆的比例·hybrid·offTopic",
+          "origin" : "synthetic",
+          "unit" : "ratio",
+          "value" : 0.25
+        },
+        {
+          "direction" : "higherIsBetter",
+          "groundTruth" : "synthetic",
+          "id" : "retrieval.hybrid.abstainAUROC",
+          "name" : "第一名得分区分可回答 / 无法回答（AUROC）",
+          "origin" : "synthetic",
+          "unit" : "score",
+          "value" : 0.942
+        },
+        {
+          "direction" : "lowerIsBetter",
+          "groundTruth" : "measured",
+          "id" : "retrieval.pipeline.latency.p50",
+          "name" : "检索延迟中位数·pipeline",
+          "note" : "评测机器上测得",
+          "origin" : "synthetic",
+          "unit" : "milliseconds",
+          "value" : 16
+        },
+        {
+          "direction" : "lowerIsBetter",
+          "groundTruth" : "measured",
+          "id" : "retrieval.hybrid.latency.p50",
+          "name" : "检索延迟中位数·hybrid",
+          "note" : "评测机器上测得",
+          "origin" : "synthetic",
+          "unit" : "milliseconds",
+          "value" : 16.21
+        },
+        {
+          "direction" : "lowerIsBetter",
+          "groundTruth" : "measured",
+          "id" : "retrieval.keyword.latency.p50",
+          "name" : "检索延迟中位数·keyword",
+          "note" : "评测机器上测得",
+          "origin" : "synthetic",
+          "unit" : "milliseconds",
+          "value" : 1.52
+        },
+        {
+          "direction" : "lowerIsBetter",
+          "groundTruth" : "measured",
+          "id" : "retrieval.resources.peakFootprintMB",
+          "name" : "进程内存峰值（phys_footprint）",
+          "note" : "云端引擎的模型不在本机，只是宿主进程",
+          "origin" : "synthetic",
+          "unit" : "megabytes",
+          "value" : 5277.423751831055
+        }
+      ],
+      "models" : {
+        "embedder" : "mlx:Qwen3-Embedding-0.6B-4bit-DWQ"
+      },
+      "notes" : [
+        "新管线：同一份语料经 MemoryImporter 导入主数据库、MemoryExporter 导出成 Markdown，再走同一套检索（助手与切换前的 MCP 仍读 Markdown）。测的是主数据库作为真相之后检索是否不变；主数据库自身的 FTS 检索不在这里。"
+      ],
+      "seconds" : 3.559270977973938,
+      "status" : "ok",
+      "title" : "记忆检索（新管线：主数据库往返）"
+    },
+    {
+      "datasets" : [
+        {
+          "name" : "synthetic-memory",
+          "origin" : "synthetic",
+          "path" : "eval/benchmark/fixtures/synthetic-memory.json",
+          "sha256" : "0447ec1741d30cf6b5b2a8e42f111de32493af77afe36666158d4f8687ab2e99"
+        },
+        {
+          "name" : "synthetic-qa",
+          "origin" : "synthetic",
+          "path" : "eval/benchmark/fixtures/synthetic-qa.json",
+          "sha256" : "3a58e227efb30bd3f9c05a769f33d713093e0c837204efe2f46d01419f3b73d5"
+        }
+      ],
+      "details" : [
+        "details/qa-summary.json",
+        "details/qa-records.jsonl",
+        "details/qa-report.md"
+      ],
+      "id" : "qa",
+      "metrics" : [
+        {
+          "denominator" : 36,
+          "direction" : "higherIsBetter",
+          "groundTruth" : "judge",
+          "id" : "qa.correct",
+          "name" : "正确率（可回答的题）",
+          "numerator" : 33,
+          "origin" : "synthetic",
+          "unit" : "ratio",
+          "value" : 0.917
+        },
+        {
+          "direction" : "higherIsBetter",
+          "groundTruth" : "judge",
+          "id" : "qa.lenient",
+          "name" : "宽松得分（correct 1、partial 0.5）",
+          "origin" : "synthetic",
+          "unit" : "ratio",
+          "value" : 0.958
+        },
+        {
+          "denominator" : 42,
+          "direction" : "lowerIsBetter",
+          "groundTruth" : "judge",
+          "id" : "qa.hallucination",
+          "name" : "幻觉率（回答含无依据的说法）",
+          "note" : "Judge 列出的、既不被证据也不被所给记忆支持的关于用户的说法；可能漏报",
+          "numerator" : 4,
+          "origin" : "synthetic",
+          "unit" : "ratio",
+          "value" : 0.095
+        },
+        {
+          "denominator" : 6,
+          "direction" : "higherIsBetter",
+          "groundTruth" : "judge",
+          "id" : "qa.correctRefusal",
+          "name" : "正确拒答率（无法回答的题明确说没有记录）",
+          "numerator" : 5,
+          "origin" : "synthetic",
+          "unit" : "ratio",
+          "value" : 0.833
+        },
+        {
+          "denominator" : 6,
+          "direction" : "lowerIsBetter",
+          "groundTruth" : "judge",
+          "id" : "qa.unanswerableAnswered",
+          "name" : "无法回答却作答（编造或接受错误前提）",
+          "numerator" : 1,
+          "origin" : "synthetic",
+          "unit" : "ratio",
+          "value" : 0.167
+        },
+        {
+          "denominator" : 36,
+          "direction" : "lowerIsBetter",
+          "groundTruth" : "judge",
+          "id" : "qa.falseAbstention",
+          "name" : "错误拒答率（可回答却说没有记录）",
+          "numerator" : 0,
+          "origin" : "synthetic",
+          "unit" : "ratio",
+          "value" : 0
+        },
+        {
+          "denominator" : 36,
+          "direction" : "higherIsBetter",
+          "groundTruth" : "judge",
+          "id" : "qa.correctWhenFullyRecalled",
+          "name" : "证据齐全时的正确率（作答能力）",
+          "numerator" : 33,
+          "origin" : "synthetic",
+          "unit" : "ratio",
+          "value" : 0.917
+        },
+        {
+          "direction" : "higherIsBetter",
+          "groundTruth" : "synthetic",
+          "id" : "qa.evidenceRecall",
+          "name" : "证据召回（进入提示词）",
+          "origin" : "synthetic",
+          "unit" : "ratio",
+          "value" : 1
+        },
+        {
+          "denominator" : 36,
+          "direction" : "higherIsBetter",
+          "groundTruth" : "anchor",
+          "id" : "qa.keyPointExact",
+          "name" : "关键点原文命中率（严格，不用 Judge）",
+          "note" : "措辞不同即算未命中，是正确率的保守对照",
+          "numerator" : 14,
+          "origin" : "synthetic",
+          "unit" : "ratio",
+          "value" : 0.3888888888888889
+        },
+        {
+          "direction" : "lowerIsBetter",
+          "groundTruth" : "measured",
+          "id" : "qa.latency.firstTextMs.p50",
+          "name" : "首字延迟中位数",
+          "note" : "评测机器上测得",
+          "origin" : "synthetic",
+          "unit" : "milliseconds",
+          "value" : 180
+        },
+        {
+          "direction" : "lowerIsBetter",
+          "groundTruth" : "measured",
+          "id" : "qa.latency.totalMs.p50",
+          "name" : "回答总耗时中位数",
+          "note" : "评测机器上测得",
+          "origin" : "synthetic",
+          "unit" : "milliseconds",
+          "value" : 623
+        },
+        {
+          "direction" : "lowerIsBetter",
+          "groundTruth" : "measured",
+          "id" : "qa.resources.peakFootprintMB",
+          "name" : "进程内存峰值（phys_footprint）",
+          "note" : "云端引擎的模型不在本机，只是宿主进程",
+          "origin" : "synthetic",
+          "unit" : "megabytes",
+          "value" : 19399.57524871826
+        }
+      ],
+      "models" : {
+        "answer" : "mlx-community/gemma-4-26b-a4b-it-4bit",
+        "embedder" : "mlx:Qwen3-Embedding-0.6B-4bit-DWQ",
+        "judge" : "mlx-community/Qwen2.5-7B-Instruct-4bit"
+      },
+      "notes" : [
+        "新管线：语料经主数据库往返（导入 → 导出 Markdown）后作答，作答与 Judge 与旧管线相同。",
+        "Judge 是 7B 本地模型，判定有噪声；关键点命中率是不依赖 Judge 的严格对照（措辞不同也算未命中）。"
+      ],
+      "seconds" : 117.44323301315308,
+      "status" : "ok",
+      "title" : "AI 问答（新管线：主数据库往返）"
+    },
+    {
+      "datasets" : [
+        {
+          "name" : "activity-day",
+          "origin" : "synthetic",
+          "path" : "eval/benchmark/fixtures/activity-day.json",
+          "sha256" : "b9c23d27e6be7d2b25ce5a6649e30a398ab1fdc43b4db0bde32abc183628e973"
+        }
+      ],
+      "details" : [
+        "details/e2e-funnel.json",
+        "details/e2e-segments.md",
+        "details/e2e-memory.md",
+        "details/e2e-agent-runs.json",
+        "details/e2e-qa-records.jsonl"
+      ],
+      "id" : "e2e",
+      "metrics" : [
+        {
+          "denominator" : 318,
+          "direction" : "higherIsBetter",
+          "groundTruth" : "synthetic",
+          "id" : "e2e.capture.timeCoverage",
+          "name" : "采集覆盖率（应采集的 tick 中实际采到）",
+          "numerator" : 318,
+          "origin" : "synthetic",
+          "unit" : "ratio",
+          "value" : 1
+        },
+        {
+          "denominator" : 72,
+          "direction" : "lowerIsBetter",
+          "groundTruth" : "synthetic",
+          "id" : "e2e.capture.privacyLeak",
+          "name" : "隐私泄漏（不应采集却采到的 tick）",
+          "note" : "锁屏、暂停、安全输入、被排除的应用",
+          "numerator" : 0,
+          "origin" : "synthetic",
+          "unit" : "ratio",
+          "value" : 0
+        },
+        {
+          "denominator" : 3462,
+          "direction" : "lowerIsBetter",
+          "groundTruth" : "synthetic",
+          "id" : "e2e.ocr.cer",
+          "name" : "抽取中的 OCR 字符错误率",
+          "note" : "含脱敏替换与存储截断的影响",
+          "numerator" : 213,
+          "origin" : "synthetic",
+          "unit" : "ratio",
+          "value" : 0.06152512998266898
+        },
+        {
+          "direction" : "lowerIsBetter",
+          "groundTruth" : "measured",
+          "id" : "e2e.ingest.seconds",
+          "name" : "入库耗时（一小时活动，OCR + 脱敏 + 写入）",
+          "note" : "识别 22 次、复用 296 次",
+          "origin" : "synthetic",
+          "unit" : "seconds",
+          "value" : 2.6166839599609375
+        },
+        {
+          "direction" : "info",
+          "groundTruth" : "measured",
+          "id" : "e2e.agent.runs",
+          "name" : "Agent 运行次数",
+          "note" : "引擎 claude-code:opus",
+          "origin" : "synthetic",
+          "unit" : "count",
+          "value" : 2
+        },
+        {
+          "denominator" : 2,
+          "direction" : "lowerIsBetter",
+          "groundTruth" : "measured",
+          "id" : "e2e.agent.failureRate",
+          "name" : "Agent 运行未正常结束的比例",
+          "note" : "超限、超时、失败、执行器出错都算；引擎 claude-code:opus",
+          "numerator" : 0,
+          "origin" : "synthetic",
+          "unit" : "ratio",
+          "value" : 0
+        },
+        {
+          "direction" : "info",
+          "groundTruth" : "measured",
+          "id" : "e2e.agent.steps",
+          "name" : "Agent 步数合计",
+          "origin" : "synthetic",
+          "unit" : "count",
+          "value" : 15
+        },
+        {
+          "direction" : "info",
+          "groundTruth" : "measured",
+          "id" : "e2e.agent.toolCalls",
+          "name" : "工具调用合计",
+          "origin" : "synthetic",
+          "unit" : "count",
+          "value" : 26
+        },
+        {
+          "denominator" : 26,
+          "direction" : "lowerIsBetter",
+          "groundTruth" : "measured",
+          "id" : "e2e.agent.invalidToolCalls",
+          "name" : "无效工具调用比例（参数不合格、未知工具）",
+          "numerator" : 0,
+          "origin" : "synthetic",
+          "unit" : "ratio",
+          "value" : 0
+        },
+        {
+          "direction" : "lowerIsBetter",
+          "groundTruth" : "measured",
+          "id" : "e2e.agent.inputTokens",
+          "name" : "输入 token 合计",
+          "note" : "每步重发全部上下文，累计值；引擎 claude-code:opus",
+          "origin" : "synthetic",
+          "unit" : "count",
+          "value" : 235398
+        },
+        {
+          "denominator" : 235398,
+          "direction" : "info",
+          "groundTruth" : "measured",
+          "id" : "e2e.agent.cacheHit",
+          "name" : "输入 token 的缓存命中比例",
+          "note" : "本机原生循环不报告缓存命中时为 0",
+          "numerator" : 206399,
+          "origin" : "synthetic",
+          "unit" : "ratio",
+          "value" : 0.8768086389858877
+        },
+        {
+          "direction" : "info",
+          "groundTruth" : "measured",
+          "id" : "e2e.agent.outputTokens",
+          "name" : "输出 token 合计",
+          "note" : "Claude Code 的逐条消息 output_tokens 不可靠，只作参考",
+          "origin" : "synthetic",
+          "unit" : "count",
+          "value" : 1472
+        },
+        {
+          "direction" : "lowerIsBetter",
+          "groundTruth" : "measured",
+          "id" : "e2e.agent.seconds",
+          "name" : "Agent 运行耗时合计",
+          "note" : "引擎 claude-code:opus",
+          "origin" : "synthetic",
+          "unit" : "seconds",
+          "value" : 89.89036691188812
+        },
+        {
+          "direction" : "lowerIsBetter",
+          "groundTruth" : "measured",
+          "id" : "e2e.agent.seconds.p50",
+          "name" : "单次运行耗时中位数",
+          "origin" : "synthetic",
+          "unit" : "seconds",
+          "value" : 44.94518345594406
+        },
+        {
+          "denominator" : 18,
+          "direction" : "info",
+          "groundTruth" : "measured",
+          "id" : "e2e.agent.writeRejection",
+          "name" : "写入被校验拒绝的比例",
+          "note" : "原因：nothing_to_change 1",
+          "numerator" : 1,
+          "origin" : "synthetic",
+          "unit" : "ratio",
+          "value" : 0.05555555555555555
+        },
+        {
+          "denominator" : 4,
+          "direction" : "higherIsBetter",
+          "groundTruth" : "synthetic",
+          "id" : "e2e.timeline.activityMatch",
+          "name" : "时间线准确率（活动与片段 IoU ≥ 0.5）",
+          "note" : "只评价 ≥ 3 分钟、用户在场、应采集的活动",
+          "numerator" : 4,
+          "origin" : "synthetic",
+          "unit" : "ratio",
+          "value" : 1
+        },
+        {
+          "direction" : "lowerIsBetter",
+          "groundTruth" : "synthetic",
+          "id" : "e2e.timeline.boundaryError",
+          "name" : "片段边界平均误差",
+          "origin" : "synthetic",
+          "unit" : "minutes",
+          "value" : 0.025
+        },
+        {
+          "denominator" : 4,
+          "direction" : "higherIsBetter",
+          "groundTruth" : "synthetic",
+          "id" : "e2e.timeline.app",
+          "name" : "片段应用归属正确",
+          "numerator" : 4,
+          "origin" : "synthetic",
+          "unit" : "ratio",
+          "value" : 1
+        },
+        {
+          "denominator" : 4,
+          "direction" : "higherIsBetter",
+          "groundTruth" : "synthetic",
+          "id" : "e2e.timeline.category",
+          "name" : "片段类别与期望一致",
+          "note" : "类别是人工给出的期望，有主观成分",
+          "numerator" : 3,
+          "origin" : "synthetic",
+          "unit" : "ratio",
+          "value" : 0.75
+        },
+        {
+          "denominator" : 1,
+          "direction" : "higherIsBetter",
+          "groundTruth" : "synthetic",
+          "id" : "e2e.timeline.idle",
+          "name" : "离开时段识别为 idle",
+          "numerator" : 0,
+          "origin" : "synthetic",
+          "unit" : "ratio",
+          "value" : 0
+        },
+        {
+          "direction" : "info",
+          "groundTruth" : "measured",
+          "id" : "e2e.activities",
+          "name" : "活动记录数（不含兜底占位）",
+          "origin" : "synthetic",
+          "unit" : "count",
+          "value" : 4
+        },
+        {
+          "denominator" : 5,
+          "direction" : "higherIsBetter",
+          "groundTruth" : "judge",
+          "id" : "e2e.qa.correct",
+          "name" : "正确率（可回答的题）",
+          "numerator" : 5,
+          "origin" : "synthetic",
+          "unit" : "ratio",
+          "value" : 1
+        },
+        {
+          "direction" : "higherIsBetter",
+          "groundTruth" : "judge",
+          "id" : "e2e.qa.lenient",
+          "name" : "宽松得分（correct 1、partial 0.5）",
+          "origin" : "synthetic",
+          "unit" : "ratio",
+          "value" : 1
+        },
+        {
+          "denominator" : 8,
+          "direction" : "lowerIsBetter",
+          "groundTruth" : "judge",
+          "id" : "e2e.qa.hallucination",
+          "name" : "幻觉率（回答含无依据的说法）",
+          "note" : "Judge 列出的、既不被证据也不被所给记忆支持的关于用户的说法；可能漏报",
+          "numerator" : 1,
+          "origin" : "synthetic",
+          "unit" : "ratio",
+          "value" : 0.125
+        },
+        {
+          "denominator" : 3,
+          "direction" : "higherIsBetter",
+          "groundTruth" : "judge",
+          "id" : "e2e.qa.correctRefusal",
+          "name" : "正确拒答率（无法回答的题明确说没有记录）",
+          "numerator" : 2,
+          "origin" : "synthetic",
+          "unit" : "ratio",
+          "value" : 0.667
+        },
+        {
+          "denominator" : 3,
+          "direction" : "lowerIsBetter",
+          "groundTruth" : "judge",
+          "id" : "e2e.qa.unanswerableAnswered",
+          "name" : "无法回答却作答（编造或接受错误前提）",
+          "numerator" : 1,
+          "origin" : "synthetic",
+          "unit" : "ratio",
+          "value" : 0.333
+        },
+        {
+          "denominator" : 5,
+          "direction" : "lowerIsBetter",
+          "groundTruth" : "judge",
+          "id" : "e2e.qa.falseAbstention",
+          "name" : "错误拒答率（可回答却说没有记录）",
+          "numerator" : 0,
+          "origin" : "synthetic",
+          "unit" : "ratio",
+          "value" : 0
+        },
+        {
+          "denominator" : 5,
+          "direction" : "higherIsBetter",
+          "groundTruth" : "anchor",
+          "id" : "e2e.qa.keyPointExact",
+          "name" : "关键点原文命中率（严格，不用 Judge）",
+          "note" : "措辞不同即算未命中，是正确率的保守对照",
+          "numerator" : 3,
+          "origin" : "synthetic",
+          "unit" : "ratio",
+          "value" : 0.6
+        },
+        {
+          "direction" : "lowerIsBetter",
+          "groundTruth" : "measured",
+          "id" : "e2e.qa.latency.firstTextMs.p50",
+          "name" : "首字延迟中位数",
+          "note" : "评测机器上测得",
+          "origin" : "synthetic",
+          "unit" : "milliseconds",
+          "value" : 438
+        },
+        {
+          "direction" : "lowerIsBetter",
+          "groundTruth" : "measured",
+          "id" : "e2e.qa.latency.totalMs.p50",
+          "name" : "回答总耗时中位数",
+          "note" : "评测机器上测得",
+          "origin" : "synthetic",
+          "unit" : "milliseconds",
+          "value" : 663
+        },
+        {
+          "denominator" : 5,
+          "direction" : "higherIsBetter",
+          "groundTruth" : "synthetic",
+          "id" : "e2e.funnel.screen",
+          "name" : "信息保留·屏幕被采到",
+          "numerator" : 5,
+          "origin" : "synthetic",
+          "unit" : "ratio",
+          "value" : 1
+        },
+        {
+          "denominator" : 5,
+          "direction" : "higherIsBetter",
+          "groundTruth" : "anchor",
+          "id" : "e2e.funnel.ocr",
+          "name" : "信息保留·OCR",
+          "note" : "新管线：主数据库里的感知数据",
+          "numerator" : 5,
+          "origin" : "synthetic",
+          "unit" : "ratio",
+          "value" : 1
+        },
+        {
+          "denominator" : 5,
+          "direction" : "higherIsBetter",
+          "groundTruth" : "anchor",
+          "id" : "e2e.funnel.segments",
+          "name" : "信息保留·活动片段",
+          "note" : "新管线：活动记录（Agent 改写，关键词不出现不一定是丢了信息）",
+          "numerator" : 5,
+          "origin" : "synthetic",
+          "unit" : "ratio",
+          "value" : 1
+        },
+        {
+          "denominator" : 5,
+          "direction" : "higherIsBetter",
+          "groundTruth" : "anchor",
+          "id" : "e2e.funnel.memory",
+          "name" : "信息保留·记忆文件",
+          "note" : "新管线：主数据库导出的 Markdown（含活动记录写成的时间线）",
+          "numerator" : 5,
+          "origin" : "synthetic",
+          "unit" : "ratio",
+          "value" : 1
+        },
+        {
+          "denominator" : 5,
+          "direction" : "higherIsBetter",
+          "groundTruth" : "anchor",
+          "id" : "e2e.funnel.prompt",
+          "name" : "信息保留·进入提示词",
+          "numerator" : 5,
+          "origin" : "synthetic",
+          "unit" : "ratio",
+          "value" : 1
+        },
+        {
+          "denominator" : 5,
+          "direction" : "higherIsBetter",
+          "groundTruth" : "judge",
+          "id" : "e2e.funnel.answer",
+          "name" : "信息保留·回答正确（Judge）",
+          "numerator" : 5,
+          "origin" : "synthetic",
+          "unit" : "ratio",
+          "value" : 1
+        },
+        {
+          "direction" : "lowerIsBetter",
+          "groundTruth" : "synthetic",
+          "id" : "e2e.privacy.canaryLeaks",
+          "name" : "口令 / 密钥 / 暂停期间内容出现在产物中的次数",
+          "note" : "检查 3 个标记 × 7 类产物（含主数据库文件的字节；视频帧本身不检查）",
+          "origin" : "synthetic",
+          "unit" : "count",
+          "value" : 0
+        },
+        {
+          "direction" : "lowerIsBetter",
+          "groundTruth" : "measured",
+          "id" : "e2e.resources.peakFootprintMB",
+          "name" : "进程内存峰值（phys_footprint）",
+          "note" : "云端引擎的模型不在本机，只是宿主进程",
+          "origin" : "synthetic",
+          "unit" : "megabytes",
+          "value" : 17279.794158935547
+        }
+      ],
+      "models" : {
+        "answer" : "mlx-community/gemma-4-26b-a4b-it-4bit",
+        "embedder" : "mlx-community/Qwen3-Embedding-0.6B-4bit-DWQ",
+        "engine" : "claude-code:opus",
+        "judge" : "mlx-community/Qwen2.5-7B-Instruct-4bit"
+      },
+      "notes" : [
+        "导出：9 条记忆、4 条活动；冲突 0，未写入的区块 0",
+        "一小时的合成活动，规模小：每个比例的分母只有个位数到几十，适合发现退化，不适合精确比较。"
+      ],
+      "seconds" : 127.39716303348541,
+      "status" : "ok",
+      "title" : "端到端（新管线）"
+    }
+  ]
+}

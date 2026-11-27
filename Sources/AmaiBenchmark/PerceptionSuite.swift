@@ -21,6 +21,14 @@ public enum PerceptionSuite {
             result.metrics += coverageMetrics(trace, script: script)
             result.metrics += streamDedupMetrics(trace)
 
+            // 感知完整性：同一份原始缓冲经被测管线保存之后还留着多少脚本信息（旧：抽取的 OCR 观察；新：主数据库）。
+            ctx.log("感知：完整性（\(ctx.pipeline.rawValue) 管线）")
+            let retention = try await PerceptionRetention.run(ctx, script: script, trace: trace)
+            result.metrics += retention.metrics
+            result.notes += retention.notes
+            try ctx.writeDetail("perception-retention.json", retention.items)
+            result.details.append("details/perception-retention.json")
+
             ctx.log("感知：画面去重（成对标注）")
             let ocr = VisionTextRecognizer()
             let pairs = await pairwiseDedup(ocr: ocr)

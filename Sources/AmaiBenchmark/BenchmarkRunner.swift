@@ -11,7 +11,9 @@ public enum BenchmarkRunner {
         let git = gitState()
         var run = BenchmarkRun(
             runId: ctx.runDirectory.lastPathComponent, label: label, startedAt: started, gitCommit: git.commit, gitDirty: git.dirty,
-            machine: machine(), repeats: repeats, options: options.merging(ctx.models.description.mapKeys { "model.\($0)" }) { a, _ in a }
+            machine: machine(), repeats: repeats,
+            options: options.merging(ctx.models.description.mapKeys { "model.\($0)" }) { a, _ in a }
+                .merging(["pipeline": ctx.pipeline.rawValue, "engine": ctx.engine?.label ?? "none"]) { a, _ in a }
         )
         defer { ctx.cleanup() }
         for id in allSuites where suites.contains(id) {
@@ -20,7 +22,18 @@ public enum BenchmarkRunner {
             var results: [SuiteResult] = []
             for i in 0..<times {
                 if times > 1 { ctx.log("── \(id) 第 \(i + 1)/\(times) 次") }
-                let r = await runSuite(id, ctx)
+                let sampler = FootprintSampler()
+                sampler.start()
+                var r = await runSuite(id, ctx)
+                let peak = sampler.stop()
+                if r.status != .skipped {
+                    // 进程内存峰值（含 MLX 的统一内存）。各组顺序运行，但前一组释放的内存不一定立刻还给系统：只作数量级参考。
+                    r.metrics.append(Metric(
+                        id: "\(id).resources.peakFootprintMB", name: "进程内存峰值（phys_footprint）", value: peak, unit: .megabytes,
+                        direction: .lowerIsBetter, groundTruth: .measured,
+                        note: ctx.engine?.sendsDataOffDevice == true && ctx.pipeline == .new ? "云端引擎的模型不在本机，只是宿主进程" : "含本机模型的权重与缓存"
+                    ))
+                }
                 results.append(r)
                 if r.status == .skipped { break }
             }

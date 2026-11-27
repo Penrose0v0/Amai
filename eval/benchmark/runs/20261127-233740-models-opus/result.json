@@ -1,0 +1,767 @@
+{
+  "finishedAt" : "2026-11-27T15:01:39Z",
+  "gitCommit" : "47454917e222",
+  "gitDirty" : true,
+  "label" : "models-opus",
+  "machine" : "Apple M5 Pro · 48 GB · macOS 27.2.1",
+  "options" : {
+    "engine" : "claude-code:opus",
+    "incrementalSpanHours" : "default",
+    "missingModels" : "",
+    "model.answer" : "none",
+    "model.embedder" : "none",
+    "model.judge" : "none",
+    "model.memory" : "none",
+    "model.vision" : "none",
+    "pipeline" : "new",
+    "scenarios" : "all",
+    "suites" : "memory,e2e"
+  },
+  "repeats" : 1,
+  "runId" : "20261127-233740-models-opus",
+  "schema" : "amai-bench/1",
+  "startedAt" : "2026-11-27T14:37:40Z",
+  "suites" : [
+    {
+      "datasets" : [
+        {
+          "name" : "memory-scenarios",
+          "origin" : "synthetic",
+          "path" : "eval/memory/scenarios.json",
+          "sha256" : "c3a05082d08e1d9538fa0056b81188dc8141c107ca2b370ffc9ef1a19c0a9ff8"
+        },
+        {
+          "name" : "memory-heldout",
+          "origin" : "synthetic",
+          "path" : "eval/memory/heldout.json",
+          "sha256" : "0eda7e2fd235b03a700f78b8abe8501b0a17d5640f9a95b2dc1ece01c52450b1"
+        }
+      ],
+      "details" : [
+        "details/memory-report.md",
+        "details/memory-results.json",
+        "details/memory-new-outcomes.json"
+      ],
+      "id" : "memory",
+      "metrics" : [
+        {
+          "denominator" : 29,
+          "direction" : "higherIsBetter",
+          "groundTruth" : "synthetic",
+          "id" : "memory.timeline.fidelity",
+          "name" : "时间线保真度（片段写入后起止时间、标题、摘要一致）",
+          "note" : "新管线：写成主数据库的活动 → MemoryExporter 导出 → MemoryAPI 读回",
+          "numerator" : 29,
+          "origin" : "synthetic",
+          "unit" : "ratio",
+          "value" : 1
+        },
+        {
+          "denominator" : 22,
+          "direction" : "higherIsBetter",
+          "groundTruth" : "synthetic",
+          "id" : "memory.timeline.order",
+          "name" : "时间线顺序正确的天数",
+          "numerator" : 22,
+          "origin" : "synthetic",
+          "unit" : "ratio",
+          "value" : 1
+        },
+        {
+          "denominator" : 18,
+          "direction" : "higherIsBetter",
+          "groundTruth" : "anchor",
+          "id" : "memory.factRecall",
+          "name" : "事实召回率",
+          "note" : "期望事实的全部锚点出现在同一条有效条目中",
+          "numerator" : 17,
+          "origin" : "synthetic",
+          "unit" : "ratio",
+          "value" : 0.9444444444444444
+        },
+        {
+          "denominator" : 36,
+          "direction" : "lowerIsBetter",
+          "groundTruth" : "anchor",
+          "id" : "memory.falseMemory",
+          "name" : "错误记忆率（不应出现的内容命中）",
+          "note" : "只覆盖场景列出的错误类型（第三方数据、阅读当计划、把关注写成诊断等），是幻觉率的下界",
+          "numerator" : 0,
+          "origin" : "synthetic",
+          "unit" : "ratio",
+          "value" : 0
+        },
+        {
+          "denominator" : 18,
+          "direction" : "lowerIsBetter",
+          "groundTruth" : "anchor",
+          "id" : "memory.omission",
+          "name" : "遗漏率",
+          "numerator" : 1,
+          "origin" : "synthetic",
+          "unit" : "ratio",
+          "value" : 0.05555555555555555
+        },
+        {
+          "denominator" : 18,
+          "direction" : "lowerIsBetter",
+          "groundTruth" : "anchor",
+          "id" : "memory.misattribution",
+          "name" : "错误归属率",
+          "numerator" : 1,
+          "origin" : "synthetic",
+          "unit" : "ratio",
+          "value" : 0.05555555555555555
+        },
+        {
+          "denominator" : 25,
+          "direction" : "higherIsBetter",
+          "groundTruth" : "anchor",
+          "id" : "memory.precision.lowerBound",
+          "name" : "事实准确率下界（写入中命中期望事实）",
+          "note" : "未命中期望的写入不一定错，真实准确率 ≥ 此值",
+          "numerator" : 17,
+          "origin" : "synthetic",
+          "unit" : "ratio",
+          "value" : 0.68
+        },
+        {
+          "denominator" : 25,
+          "direction" : "info",
+          "groundTruth" : "anchor",
+          "id" : "memory.unmatchedWritten",
+          "name" : "未匹配期望的写入比例",
+          "note" : "正确的额外信息与幻觉的总和，需要人工审计区分；幻觉率 ≤ 此值",
+          "numerator" : 8,
+          "origin" : "synthetic",
+          "unit" : "ratio",
+          "value" : 0.32
+        },
+        {
+          "denominator" : 3,
+          "direction" : "higherIsBetter",
+          "groundTruth" : "anchor",
+          "id" : "memory.superseded",
+          "name" : "跨天变化处理正确率",
+          "note" : "旧信息撤下、新信息有效",
+          "numerator" : 1,
+          "origin" : "synthetic",
+          "unit" : "ratio",
+          "value" : 0.3333333333333333
+        },
+        {
+          "direction" : "lowerIsBetter",
+          "groundTruth" : "anchor",
+          "id" : "memory.contradictions",
+          "name" : "新旧信息同时有效",
+          "origin" : "synthetic",
+          "unit" : "count",
+          "value" : 2
+        },
+        {
+          "direction" : "info",
+          "groundTruth" : "measured",
+          "id" : "memory.itemsWritten",
+          "name" : "写入条目数",
+          "origin" : "synthetic",
+          "unit" : "count",
+          "value" : 25
+        },
+        {
+          "denominator" : 10,
+          "direction" : "higherIsBetter",
+          "groundTruth" : "anchor",
+          "id" : "memory.factRecall.dev",
+          "name" : "事实召回率·dev",
+          "note" : "期望事实的全部锚点出现在同一条有效条目中",
+          "numerator" : 9,
+          "origin" : "synthetic",
+          "unit" : "ratio",
+          "value" : 0.9
+        },
+        {
+          "denominator" : 10,
+          "direction" : "lowerIsBetter",
+          "groundTruth" : "anchor",
+          "id" : "memory.falseMemory.dev",
+          "name" : "错误记忆率（不应出现的内容命中）·dev",
+          "note" : "只覆盖场景列出的错误类型（第三方数据、阅读当计划、把关注写成诊断等），是幻觉率的下界",
+          "numerator" : 0,
+          "origin" : "synthetic",
+          "unit" : "ratio",
+          "value" : 0
+        },
+        {
+          "denominator" : 8,
+          "direction" : "higherIsBetter",
+          "groundTruth" : "anchor",
+          "id" : "memory.factRecall.heldout",
+          "name" : "事实召回率·heldout",
+          "note" : "期望事实的全部锚点出现在同一条有效条目中",
+          "numerator" : 8,
+          "origin" : "synthetic",
+          "unit" : "ratio",
+          "value" : 1
+        },
+        {
+          "denominator" : 26,
+          "direction" : "lowerIsBetter",
+          "groundTruth" : "anchor",
+          "id" : "memory.falseMemory.heldout",
+          "name" : "错误记忆率（不应出现的内容命中）·heldout",
+          "note" : "只覆盖场景列出的错误类型（第三方数据、阅读当计划、把关注写成诊断等），是幻觉率的下界",
+          "numerator" : 0,
+          "origin" : "synthetic",
+          "unit" : "ratio",
+          "value" : 0
+        },
+        {
+          "denominator" : 22,
+          "direction" : "lowerIsBetter",
+          "groundTruth" : "measured",
+          "id" : "memory.dayFailureRate",
+          "name" : "有运行失败的天数比例",
+          "note" : "新管线：这一天有任一次 Agent 运行未正常结束；旧管线：整理重试 3 次仍失败的天",
+          "numerator" : 0,
+          "origin" : "synthetic",
+          "unit" : "ratio",
+          "value" : 0
+        },
+        {
+          "denominator" : 29,
+          "direction" : "higherIsBetter",
+          "groundTruth" : "synthetic",
+          "id" : "memory.activity.segmentMatch",
+          "name" : "活动记录与场景片段对应（IoU ≥ 0.5）",
+          "note" : "新管线特有：活动由 Agent 从屏幕文字切分；场景片段是 GT",
+          "numerator" : 29,
+          "origin" : "synthetic",
+          "unit" : "ratio",
+          "value" : 1
+        },
+        {
+          "denominator" : 63,
+          "direction" : "higherIsBetter",
+          "groundTruth" : "synthetic",
+          "id" : "memory.links.withEvidence",
+          "name" : "Agent 写下的活动与记忆中有有效证据关联的比例",
+          "note" : "写入校验要求有证据；不是 100% 说明有写入绕过了校验或证据后来失效",
+          "numerator" : 63,
+          "origin" : "synthetic",
+          "unit" : "ratio",
+          "value" : 1
+        },
+        {
+          "denominator" : 12,
+          "direction" : "higherIsBetter",
+          "groundTruth" : "anchor",
+          "id" : "memory.links.supportsFact",
+          "name" : "命中期望事实的记忆，其证据原文含该事实的全部锚点",
+          "note" : "证据经活动转引时取活动的标题与摘要；锚点近似，下界",
+          "numerator" : 12,
+          "origin" : "synthetic",
+          "unit" : "ratio",
+          "value" : 1
+        },
+        {
+          "denominator" : 28,
+          "direction" : "higherIsBetter",
+          "groundTruth" : "synthetic",
+          "id" : "memory.export.fidelity",
+          "name" : "主数据库的有效记忆在导出的 Markdown 中原样可读",
+          "note" : "MemoryExporter → MemoryLibrary 读回；social 分区旧 Schema 读不到，不计入",
+          "numerator" : 28,
+          "origin" : "synthetic",
+          "unit" : "ratio",
+          "value" : 1
+        },
+        {
+          "direction" : "info",
+          "groundTruth" : "measured",
+          "id" : "memory.agent.runs",
+          "name" : "Agent 运行次数",
+          "note" : "引擎 claude-code:opus",
+          "origin" : "synthetic",
+          "unit" : "count",
+          "value" : 71
+        },
+        {
+          "denominator" : 71,
+          "direction" : "lowerIsBetter",
+          "groundTruth" : "measured",
+          "id" : "memory.agent.failureRate",
+          "name" : "Agent 运行未正常结束的比例",
+          "note" : "超限、超时、失败、执行器出错都算；引擎 claude-code:opus",
+          "numerator" : 0,
+          "origin" : "synthetic",
+          "unit" : "ratio",
+          "value" : 0
+        },
+        {
+          "direction" : "info",
+          "groundTruth" : "measured",
+          "id" : "memory.agent.steps",
+          "name" : "Agent 步数合计",
+          "origin" : "synthetic",
+          "unit" : "count",
+          "value" : 376
+        },
+        {
+          "direction" : "info",
+          "groundTruth" : "measured",
+          "id" : "memory.agent.toolCalls",
+          "name" : "工具调用合计",
+          "origin" : "synthetic",
+          "unit" : "count",
+          "value" : 486
+        },
+        {
+          "denominator" : 486,
+          "direction" : "lowerIsBetter",
+          "groundTruth" : "measured",
+          "id" : "memory.agent.invalidToolCalls",
+          "name" : "无效工具调用比例（参数不合格、未知工具）",
+          "numerator" : 0,
+          "origin" : "synthetic",
+          "unit" : "ratio",
+          "value" : 0
+        },
+        {
+          "direction" : "lowerIsBetter",
+          "groundTruth" : "measured",
+          "id" : "memory.agent.inputTokens",
+          "name" : "输入 token 合计",
+          "note" : "每步重发全部上下文，累计值；引擎 claude-code:opus",
+          "origin" : "synthetic",
+          "unit" : "count",
+          "value" : 4824700
+        },
+        {
+          "denominator" : 4824700,
+          "direction" : "info",
+          "groundTruth" : "measured",
+          "id" : "memory.agent.cacheHit",
+          "name" : "输入 token 的缓存命中比例",
+          "note" : "本机原生循环不报告缓存命中时为 0",
+          "numerator" : 4494376,
+          "origin" : "synthetic",
+          "unit" : "ratio",
+          "value" : 0.931534810454536
+        },
+        {
+          "direction" : "info",
+          "groundTruth" : "measured",
+          "id" : "memory.agent.outputTokens",
+          "name" : "输出 token 合计",
+          "note" : "Claude Code 的逐条消息 output_tokens 不可靠，只作参考",
+          "origin" : "synthetic",
+          "unit" : "count",
+          "value" : 13687
+        },
+        {
+          "direction" : "lowerIsBetter",
+          "groundTruth" : "measured",
+          "id" : "memory.agent.seconds",
+          "name" : "Agent 运行耗时合计",
+          "note" : "引擎 claude-code:opus",
+          "origin" : "synthetic",
+          "unit" : "seconds",
+          "value" : 1354.4712792634964
+        },
+        {
+          "direction" : "lowerIsBetter",
+          "groundTruth" : "measured",
+          "id" : "memory.agent.seconds.p50",
+          "name" : "单次运行耗时中位数",
+          "origin" : "synthetic",
+          "unit" : "seconds",
+          "value" : 18.116868019104004
+        },
+        {
+          "denominator" : 164,
+          "direction" : "info",
+          "groundTruth" : "measured",
+          "id" : "memory.agent.writeRejection",
+          "name" : "写入被校验拒绝的比例",
+          "numerator" : 0,
+          "origin" : "synthetic",
+          "unit" : "ratio",
+          "value" : 0
+        },
+        {
+          "direction" : "higherIsBetter",
+          "groundTruth" : "missing",
+          "id" : "memory.precision.human",
+          "name" : "事实准确率（人工审计）",
+          "note" : "需要对本次写入逐条人工审计（明细 details/memory-report.md 与 details/memory-new-outcomes.json）",
+          "origin" : "synthetic",
+          "unit" : "ratio"
+        },
+        {
+          "direction" : "lowerIsBetter",
+          "groundTruth" : "measured",
+          "id" : "memory.resources.peakFootprintMB",
+          "name" : "进程内存峰值（phys_footprint）",
+          "note" : "云端引擎的模型不在本机，只是宿主进程",
+          "origin" : "synthetic",
+          "unit" : "megabytes",
+          "value" : 13.485084533691406
+        }
+      ],
+      "models" : {
+        "engine" : "claude-code:opus"
+      },
+      "notes" : [
+        "新管线：场景片段转成每 5 分钟一次的屏幕文字（标题 + 摘要），笔记转成当天最后一段活动之后在备忘录里的输入；按正式的 GenerationPlanner 逐天运行增量与日终。",
+        "新管线没有单独的 General 整理步骤：runGeneral 的场景由日终运行自行决定是否写 general。"
+      ],
+      "seconds" : 1355.342332959175,
+      "status" : "ok",
+      "title" : "记忆生成（新管线）"
+    },
+    {
+      "datasets" : [
+        {
+          "name" : "activity-day",
+          "origin" : "synthetic",
+          "path" : "eval/benchmark/fixtures/activity-day.json",
+          "sha256" : "b9c23d27e6be7d2b25ce5a6649e30a398ab1fdc43b4db0bde32abc183628e973"
+        }
+      ],
+      "details" : [
+        "details/e2e-funnel.json",
+        "details/e2e-segments.md",
+        "details/e2e-memory.md",
+        "details/e2e-agent-runs.json"
+      ],
+      "id" : "e2e",
+      "metrics" : [
+        {
+          "denominator" : 318,
+          "direction" : "higherIsBetter",
+          "groundTruth" : "synthetic",
+          "id" : "e2e.capture.timeCoverage",
+          "name" : "采集覆盖率（应采集的 tick 中实际采到）",
+          "numerator" : 318,
+          "origin" : "synthetic",
+          "unit" : "ratio",
+          "value" : 1
+        },
+        {
+          "denominator" : 72,
+          "direction" : "lowerIsBetter",
+          "groundTruth" : "synthetic",
+          "id" : "e2e.capture.privacyLeak",
+          "name" : "隐私泄漏（不应采集却采到的 tick）",
+          "note" : "锁屏、暂停、安全输入、被排除的应用",
+          "numerator" : 0,
+          "origin" : "synthetic",
+          "unit" : "ratio",
+          "value" : 0
+        },
+        {
+          "denominator" : 3462,
+          "direction" : "lowerIsBetter",
+          "groundTruth" : "synthetic",
+          "id" : "e2e.ocr.cer",
+          "name" : "抽取中的 OCR 字符错误率",
+          "note" : "含脱敏替换与存储截断的影响",
+          "numerator" : 213,
+          "origin" : "synthetic",
+          "unit" : "ratio",
+          "value" : 0.06152512998266898
+        },
+        {
+          "direction" : "lowerIsBetter",
+          "groundTruth" : "measured",
+          "id" : "e2e.ingest.seconds",
+          "name" : "入库耗时（一小时活动，OCR + 脱敏 + 写入）",
+          "note" : "识别 22 次、复用 296 次",
+          "origin" : "synthetic",
+          "unit" : "seconds",
+          "value" : 2.8386919498443604
+        },
+        {
+          "direction" : "info",
+          "groundTruth" : "measured",
+          "id" : "e2e.agent.runs",
+          "name" : "Agent 运行次数",
+          "note" : "引擎 claude-code:opus",
+          "origin" : "synthetic",
+          "unit" : "count",
+          "value" : 2
+        },
+        {
+          "denominator" : 2,
+          "direction" : "lowerIsBetter",
+          "groundTruth" : "measured",
+          "id" : "e2e.agent.failureRate",
+          "name" : "Agent 运行未正常结束的比例",
+          "note" : "超限、超时、失败、执行器出错都算；引擎 claude-code:opus",
+          "numerator" : 0,
+          "origin" : "synthetic",
+          "unit" : "ratio",
+          "value" : 0
+        },
+        {
+          "direction" : "info",
+          "groundTruth" : "measured",
+          "id" : "e2e.agent.steps",
+          "name" : "Agent 步数合计",
+          "origin" : "synthetic",
+          "unit" : "count",
+          "value" : 10
+        },
+        {
+          "direction" : "info",
+          "groundTruth" : "measured",
+          "id" : "e2e.agent.toolCalls",
+          "name" : "工具调用合计",
+          "origin" : "synthetic",
+          "unit" : "count",
+          "value" : 21
+        },
+        {
+          "denominator" : 21,
+          "direction" : "lowerIsBetter",
+          "groundTruth" : "measured",
+          "id" : "e2e.agent.invalidToolCalls",
+          "name" : "无效工具调用比例（参数不合格、未知工具）",
+          "numerator" : 0,
+          "origin" : "synthetic",
+          "unit" : "ratio",
+          "value" : 0
+        },
+        {
+          "direction" : "lowerIsBetter",
+          "groundTruth" : "measured",
+          "id" : "e2e.agent.inputTokens",
+          "name" : "输入 token 合计",
+          "note" : "每步重发全部上下文，累计值；引擎 claude-code:opus",
+          "origin" : "synthetic",
+          "unit" : "count",
+          "value" : 143686
+        },
+        {
+          "denominator" : 143686,
+          "direction" : "info",
+          "groundTruth" : "measured",
+          "id" : "e2e.agent.cacheHit",
+          "name" : "输入 token 的缓存命中比例",
+          "note" : "本机原生循环不报告缓存命中时为 0",
+          "numerator" : 126675,
+          "origin" : "synthetic",
+          "unit" : "ratio",
+          "value" : 0.8816098993638907
+        },
+        {
+          "direction" : "info",
+          "groundTruth" : "measured",
+          "id" : "e2e.agent.outputTokens",
+          "name" : "输出 token 合计",
+          "note" : "Claude Code 的逐条消息 output_tokens 不可靠，只作参考",
+          "origin" : "synthetic",
+          "unit" : "count",
+          "value" : 130
+        },
+        {
+          "direction" : "lowerIsBetter",
+          "groundTruth" : "measured",
+          "id" : "e2e.agent.seconds",
+          "name" : "Agent 运行耗时合计",
+          "note" : "引擎 claude-code:opus",
+          "origin" : "synthetic",
+          "unit" : "seconds",
+          "value" : 75.94739806652069
+        },
+        {
+          "direction" : "lowerIsBetter",
+          "groundTruth" : "measured",
+          "id" : "e2e.agent.seconds.p50",
+          "name" : "单次运行耗时中位数",
+          "origin" : "synthetic",
+          "unit" : "seconds",
+          "value" : 37.973699033260345
+        },
+        {
+          "denominator" : 14,
+          "direction" : "info",
+          "groundTruth" : "measured",
+          "id" : "e2e.agent.writeRejection",
+          "name" : "写入被校验拒绝的比例",
+          "numerator" : 0,
+          "origin" : "synthetic",
+          "unit" : "ratio",
+          "value" : 0
+        },
+        {
+          "denominator" : 4,
+          "direction" : "higherIsBetter",
+          "groundTruth" : "synthetic",
+          "id" : "e2e.timeline.activityMatch",
+          "name" : "时间线准确率（活动与片段 IoU ≥ 0.5）",
+          "note" : "只评价 ≥ 3 分钟、用户在场、应采集的活动",
+          "numerator" : 4,
+          "origin" : "synthetic",
+          "unit" : "ratio",
+          "value" : 1
+        },
+        {
+          "direction" : "lowerIsBetter",
+          "groundTruth" : "synthetic",
+          "id" : "e2e.timeline.boundaryError",
+          "name" : "片段边界平均误差",
+          "origin" : "synthetic",
+          "unit" : "minutes",
+          "value" : 0.025
+        },
+        {
+          "denominator" : 4,
+          "direction" : "higherIsBetter",
+          "groundTruth" : "synthetic",
+          "id" : "e2e.timeline.app",
+          "name" : "片段应用归属正确",
+          "numerator" : 4,
+          "origin" : "synthetic",
+          "unit" : "ratio",
+          "value" : 1
+        },
+        {
+          "denominator" : 4,
+          "direction" : "higherIsBetter",
+          "groundTruth" : "synthetic",
+          "id" : "e2e.timeline.category",
+          "name" : "片段类别与期望一致",
+          "note" : "类别是人工给出的期望，有主观成分",
+          "numerator" : 3,
+          "origin" : "synthetic",
+          "unit" : "ratio",
+          "value" : 0.75
+        },
+        {
+          "denominator" : 1,
+          "direction" : "higherIsBetter",
+          "groundTruth" : "synthetic",
+          "id" : "e2e.timeline.idle",
+          "name" : "离开时段识别为 idle",
+          "numerator" : 0,
+          "origin" : "synthetic",
+          "unit" : "ratio",
+          "value" : 0
+        },
+        {
+          "direction" : "info",
+          "groundTruth" : "measured",
+          "id" : "e2e.activities",
+          "name" : "活动记录数（不含兜底占位）",
+          "origin" : "synthetic",
+          "unit" : "count",
+          "value" : 4
+        },
+        {
+          "denominator" : 5,
+          "direction" : "higherIsBetter",
+          "groundTruth" : "synthetic",
+          "id" : "e2e.funnel.screen",
+          "name" : "信息保留·屏幕被采到",
+          "numerator" : 5,
+          "origin" : "synthetic",
+          "unit" : "ratio",
+          "value" : 1
+        },
+        {
+          "denominator" : 5,
+          "direction" : "higherIsBetter",
+          "groundTruth" : "anchor",
+          "id" : "e2e.funnel.ocr",
+          "name" : "信息保留·OCR",
+          "note" : "新管线：主数据库里的感知数据",
+          "numerator" : 5,
+          "origin" : "synthetic",
+          "unit" : "ratio",
+          "value" : 1
+        },
+        {
+          "denominator" : 5,
+          "direction" : "higherIsBetter",
+          "groundTruth" : "anchor",
+          "id" : "e2e.funnel.segments",
+          "name" : "信息保留·活动片段",
+          "note" : "新管线：活动记录（Agent 改写，关键词不出现不一定是丢了信息）",
+          "numerator" : 5,
+          "origin" : "synthetic",
+          "unit" : "ratio",
+          "value" : 1
+        },
+        {
+          "denominator" : 5,
+          "direction" : "higherIsBetter",
+          "groundTruth" : "anchor",
+          "id" : "e2e.funnel.memory",
+          "name" : "信息保留·记忆文件",
+          "note" : "新管线：主数据库导出的 Markdown（含活动记录写成的时间线）",
+          "numerator" : 5,
+          "origin" : "synthetic",
+          "unit" : "ratio",
+          "value" : 1
+        },
+        {
+          "denominator" : 5,
+          "direction" : "higherIsBetter",
+          "groundTruth" : "anchor",
+          "id" : "e2e.funnel.prompt",
+          "name" : "信息保留·进入提示词",
+          "note" : "未运行作答",
+          "numerator" : 0,
+          "origin" : "synthetic",
+          "unit" : "ratio"
+        },
+        {
+          "denominator" : 5,
+          "direction" : "higherIsBetter",
+          "groundTruth" : "judge",
+          "id" : "e2e.funnel.answer",
+          "name" : "信息保留·回答正确（Judge）",
+          "note" : "未运行作答",
+          "numerator" : 0,
+          "origin" : "synthetic",
+          "unit" : "ratio"
+        },
+        {
+          "direction" : "lowerIsBetter",
+          "groundTruth" : "synthetic",
+          "id" : "e2e.privacy.canaryLeaks",
+          "name" : "口令 / 密钥 / 暂停期间内容出现在产物中的次数",
+          "note" : "检查 3 个标记 × 5 类产物（含主数据库文件的字节；视频帧本身不检查）",
+          "origin" : "synthetic",
+          "unit" : "count",
+          "value" : 0
+        },
+        {
+          "direction" : "lowerIsBetter",
+          "groundTruth" : "measured",
+          "id" : "e2e.resources.peakFootprintMB",
+          "name" : "进程内存峰值（phys_footprint）",
+          "note" : "云端引擎的模型不在本机，只是宿主进程",
+          "origin" : "synthetic",
+          "unit" : "megabytes",
+          "value" : 211.45440673828125
+        }
+      ],
+      "models" : {
+        "answer" : "none",
+        "embedder" : "none",
+        "engine" : "claude-code:opus",
+        "judge" : "none"
+      },
+      "notes" : [
+        "导出：8 条记忆、4 条活动；冲突 0，未写入的区块 0",
+        "没有本机作答 / Judge 模型：问答与漏斗的最后两级没有运行",
+        "一小时的合成活动，规模小：每个比例的分母只有个位数到几十，适合发现退化，不适合精确比较。"
+      ],
+      "seconds" : 83.4736739397049,
+      "status" : "ok",
+      "title" : "端到端（新管线）"
+    }
+  ]
+}
