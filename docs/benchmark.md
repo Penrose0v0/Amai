@@ -21,7 +21,7 @@
 - **不把缺失的 GT 当成真实数据**。例如记忆整理的"事实准确率"只能给出锚点下界，真正的准确率需要逐条人工审计，报告里列为缺失；真实记忆的检索只有临时 GT 时标为临时 GT，不作结论。
 - **优先复用**：记忆生成复用 `AmaiMemoryEval` 与 `eval/memory` 的 17 个场景；检索与问答把合成语料构造成 `QADataset`，直接走 `QARetrievalRunner`、`QARunner`、`QAJudge`、`QAReport`（与 `amai-memory qa-eval` 完全相同的管线与指标定义）；真实记忆的结果从 `qa-eval` 工作目录导入。
 - **被测的是正式代码**：采集用真实的 `ScreenCapturer`、`RawSpool`、`FrameStore`（设备由脚本模拟）；抽取用真实的 `ExtractionPipeline`、Vision OCR 与本地视觉模型；记忆用 `MemoryStore` 与 `Consolidator`；问答用 `AssistantSession`。
-- **隐私**：全部是本机模型，不向外部服务发送任何数据。合成数据之外，只读取 `--qa-workdir` 里的汇总计数（不含记忆正文）。临时文件在系统临时目录中，运行结束删除。
+- **隐私**：缺省全部是本机模型，不向外部服务发送任何数据；唯一的例外是新管线显式选 `--engine claude`，记忆生成经用户本机的 Claude Code 把**合成**数据发给 Anthropic。合成数据之外，只读取 `--qa-workdir` 里的汇总计数（不含记忆正文）。临时文件在系统临时目录中，运行结束删除。
 
 ## 运行
 
@@ -94,6 +94,42 @@ $B report eval/benchmark/runs/<目录>                       # 按 result.json �
 ### 真实记忆（real，导入）
 
 给出 `--qa-workdir` 时，读取 `amai-memory qa-eval` 工作目录里的 `summary.json` 与 `retrieval/summary*.json`，指标 id 以 `real.` 开头，数据来源标为 real。不重新运行：真实记忆的题目由出题模型写成、判定由本地 Judge 给出（标为模型 Judge）；检索在人工 GT 导入之前只有临时 GT。
+
+## 新旧管线对照（`--pipeline legacy|new`）
+
+重构期间（docs/refactor-plan.md §10.3、E8）用同一批合成场景、同一套评分分别跑旧管线与新管线，再用 `compare` 并排比较。
+
+| | 旧管线（`legacy`，缺省） | 新管线（`new`） |
+|---|---|---|
+| 采集 | `ScreenCapturer` + 原始缓冲（相同代码） | 相同 |
+| 感知数据 | `ExtractionPipeline` 的 OCR 观察（按批选帧） | `LegacySpoolFeeder` → `ObservationBridge` → 主数据库（逐帧，画面不变时复用） |
+| 活动 / 记忆 | 视觉模型切分 + `Consolidator`（本机 MLX） | `MemoryGenerationTask`，由正式的 `GenerationPlanner` 安排增量与日终；引擎 `--engine claude`（Claude Code，`--engine-model` 缺省 opus）或 `--engine mlx`（`NativeLoopExecutor`，缺省 Gemma 4 26B） |
+| 读给评分 / 助手 | Markdown | 主数据库；`MemoryExporter` 导出的 Markdown |
+
+**怎样接到同一套评分上**
+
+- 指标 id 相同 = 同一口径。只在一边有意义的指标只在那一边出现（`compare` 列为缺值）：旧管线的类别路由、结构化输出不合格、抽取耗时；新管线的 `*.agent.*`（运行次数、未正常结束的比例、步数、工具调用、无效调用、输入 / 缓存命中 / 输出 token、耗时、写入被拒绝的比例与原因）、活动记录与场景片段的对应、证据关联、导出保真。
+- **感知完整性**（`perception.retention.*`，两边都不需要生成模型）：同一份原始缓冲，看保存下来的感知内容还留着脚本里多少信息。信息项是每个应采集活动的每个屏幕版本**新出现的**行（不含空行与含口令的行）；与保存的某条文字近似匹配（编辑距离 ≤ 行长 10%）即算留下，另报原样留下的严格对照。分全部、被采到的版本、短暂（< 1 个采集间隔）三档；另有问答锚点、口令检查（含存储文件的字节）、存储占用、识别次数、耗时。旧管线这一项把视觉模型换成固定输出的存根：它不影响选哪些帧、OCR 与存什么。
+- **记忆生成**：`MemorySuite` 的 17 个场景。场景片段 → 片段时间内每 5 分钟一次的窗口采集（屏幕文字是片段的标题与摘要，信息量与旧管线拿到的片段相同）；"我的笔记" → 当天最后一段活动之后在备忘录里的输入（新管线不读 daily 笔记，只能从屏幕文字判断是用户写的）；已有记忆文件经 `MemoryImporter` 导入。按天喂数据、按天跑 planner，运行看不到"未来"的数据。评分读主数据库里 `active` 的记忆（含 social），口径逐行对应 `MemoryEvaluation.score`（`AnchorScoring`），指标由与旧管线同一段代码（`MemorySuite.metrics`）生成。时间线保真改为：片段写成活动 → 导出 → `MemoryAPI` 读回。
+- **检索与问答**：同一份语料经主数据库往返（导入 → 导出 Markdown）之后走同一套检索与问答。测的是"主数据库成为真相之后，助手读到的东西是否不变"；主数据库自身的 FTS 检索（对外 MCP 在切换后使用）不在这里，需要一个以 `QARetrievalSystem` 之外的系统接入 `QARetrievalReport` 的入口。
+- **端到端**：同一个 `activity-day.json`。时间线用活动记录代替片段；漏斗的"OCR"一级是主数据库，"活动片段"一级是活动记录，"记忆文件"一级是导出的 Markdown。作答与 Judge 仍是本机模型，没有时这两步跳过。
+- **资源与稳定性**：每组都有 `<组>.resources.peakFootprintMB`（进程 phys_footprint 峰值，含 MLX 的统一内存；Claude Code 的模型不在本机）。重复运行用 `--repeat N`，`compare` 用重复的标准差判断差异是否可能是噪声。
+
+```sh
+B=.build/debug/amai-bench   # 不用本机模型时 debug 构建即可；用 MLX 时按上文用 release 构建并放好 mlx.metallib
+# 不需要生成模型（两边）
+$B run --suites perception,retrieval --no-models --embedder none --label offline-legacy
+$B run --suites perception,retrieval --no-models --embedder none --pipeline new --label offline-new
+# 新管线 · Claude Code（合成数据发给 Anthropic；先小规模）
+$B run --suites memory --pipeline new --engine claude --no-models --embedder none --scenarios health-self-versus-third-party --label smoke
+$B run --suites perception,memory,retrieval,e2e --pipeline new --engine claude --no-models --embedder none --label new-claude
+# 对照
+$B compare eval/benchmark/runs/<旧管线> eval/benchmark/runs/<新管线> --output compare.md
+```
+
+- `--engine claude` 只在 Benchmark 自己生成的合成数据上运行（临时目录里的数据库带 `SYNTHETIC` 标记）；amai-bench 自己提供 Claude Code 需要的转接进程（`amai-bench mcp-relay`）。
+- `--scenarios a,b` 只跑部分场景，数据集摘要随之不同，与完整运行自动不可比。`--incremental-span-hours` 覆盖单次增量的最长跨度（缺省与 App 相同，2 小时）。
+- 局限：锚点评分只给上下界（同上）；场景片段换成屏幕文字是人为的，真实屏幕的噪声、多窗口、短暂切换都没有；新管线没有单独的 General 整理；`AnchorScoring` 是 `MemoryEvaluation.score` 的副本，后者改为 public 之后应直接调用。
 
 ## 版本间比较
 

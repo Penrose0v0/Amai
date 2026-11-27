@@ -1,6 +1,6 @@
 # 0001 · 以 Markdown 文件作为长期记忆的主要存储
 
-- 状态：Accepted（由 AGENTS.md 确认，此处作为正式记录）
+- 状态：**Superseded by [0014](0014-sqlite-primary-store.md)**（2026-11-26 用户决定：三层数据以 SQLite 为主存储，Markdown 改为导出）。在活动与记忆迁入主数据库并完成切换之前，现有 Markdown 记忆仍是真相，本文描述的行为继续有效。原状态：Accepted（由 AGENTS.md 确认）
 - 日期：2026-10-19
 
 ## 背景

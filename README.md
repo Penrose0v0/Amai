@@ -292,6 +292,7 @@ swift test                   # tests that don't need MLX model weights
 ./scripts/bundle.sh          # assemble .build/Amai.app (with mlx.metallib, signed)
 open .build/Amai.app         # run (menu bar app)
 ./scripts/memory-preview.sh  # open the main window on synthetic sample data only
+swift run amai-store stats   # inspect the observation store (search / get / fts-eval)
 ```
 
 `swift run` can't reach MLX inference because SwiftPM doesn't compile the Metal kernels. Use `bundle.sh`.

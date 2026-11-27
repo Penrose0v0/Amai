@@ -1,6 +1,8 @@
 # Amai 系统架构
 
 > 状态：草案（2026-10-19）。描述整体架构、模块职责、数据契约与进程模型。技术栈选型见 [decisions/0002-tech-stack.md](decisions/0002-tech-stack.md)（提案中，待确认）。本文档尽量保持与具体语言无关，待技术栈确认后补充实现层细节。
+>
+> **重构进行中（2026-11-26）**：底层架构正在按 [refactor-plan.md](refactor-plan.md) 分阶段重构（ADR-0013 / 0014 / 0015）。本文描述的是当前仍在运行的实现；已落地的新模块见 §2.7，其余章节在对应阶段完成时更新。
 
 ## 1. 总览
 
@@ -195,6 +197,38 @@ App 中的 `AssistantController` 负责装配：按 `config.json` 的 `assistant
 
 统一 Quality Benchmark `AmaiBenchmark`（开发用，`amai-bench`，见 `docs/benchmark.md`）：用合成数据与脚本化的设备活动驱动各层的正式代码（采集器、抽取管线、记忆整理、问答管线），复用 `AmaiMemoryEval` 与 `AmaiQAEval` 的评分，每个指标标明 Ground Truth 来源，支持重复运行与版本间对比。依赖所有层，但 App 不链接它。
 
+### 2.7 重构中已落地的模块（2026-11-27，ADR-0013 / 0014 / 0015）
+
+与上面的管线并行运行，旧管线的行为不变（例外见下面"外发闸门"与"Health / Finance"）。进度与实测数字见 [refactor-plan.md](refactor-plan.md) §13。
+
+```text
+事件触发 ──▶ ScreenCapturer ──┬─▶ RawSpool ──▶ LegacySpoolFeeder ──┐            （来源 spool，缺省）
+（定时兜底）  截图 + 窗口排除   │   （旧缓冲）    按水位读取、逐帧识别    ├─▶ ObservationBridge ──▶ AmaiStore（主数据库）
+                              └─▶ 窗口清单 · 逐窗口识别 · AX ───────┘    脱敏 → L4 检测 → 去重     感知数据 · 活动 · 记忆
+                                  （来源 windows，批次直接推送）                                    · 笔记 · 来源关联 · 图像
+                                                                                                      ▲
+                       记忆生成 Agent（AmaiMemoryAgent）· 对外 MCP · 界面 · amai-store ────────────────┘ 每次读取都带访问主体
+```
+
+- **事件触发**（`AmaiPerception/Trigger/`）：零权限地轮询系统的事件计数（不读键值），识别点击、输入停顿、滚动停止、应用切换，经调度后请求一次截图；没有事件时定时兜底。
+- **窗口级采集**（`AmaiPerception/Windows/`）：窗口清单、窗口级排除（被排除的窗口在截图上涂黑，旧缓冲里的画面也是）、逐窗口的变化检测、AX 整树读取（按应用分档的预算），批次经提取队列识别后交给 Bridge。数据来源由 `observations.source` 选择（`spool` 缺省 / `windows`），切换时的衔接见 `ObservationSourceHandoff`。
+- **`AmaiStore`**：主数据库 `store/amai.sqlite`，不可重建（版本化迁移 `v1-observations` / `v2-derived` / `v3-images`）。
+  - 感知数据：`capture`、`observation`（显示器、窗口或应用级的面）、`context`、内容块 `block`（文字识别的行与 AX 节点，按"上下文 + 文字 + 位置"去重）。
+  - 派生数据：活动 `activity`、长期记忆 `memory`（含历史版本）、笔记 `note`、来源关联 `link`、Agent 运行与写入审计；记忆迁移的台账（文件版式、对应关系、导出哈希）。
+  - 图像：单张 HEIC（`blob` + `<store>/blobs/`），只接受经过永久脱敏的图像（`RedactedImage`）；读取时按访问主体动态遮挡；用户删除、到期清理、孤儿清扫、规则升级后的回扫接口。**尚未接到采集路径。**
+  - **隐私等级标在内容块、元数据字段与每条派生数据上**。L4 由本地规则在入库前检测；L0–L3 由记忆生成的模型给出（只能首次分类与升级，存储层强制）或用户调整。每个读取接口都要求访问主体：用户本人读全部；Amai 自己的引擎读 L4 之外的全部，含未分类；下游 Agent 必须有授权记录，只读已分类且不超过上限的内容。
+- **`AmaiBridge`**：`ObservationBridge`（脱敏、逐块 L4 检测、批次与 AX 入库）、`LegacySpoolFeeder`、`RuleCloudProhibitionDetector` 已移到 `AmaiCore`；`PermanentRedaction`（落盘前永久脱敏）、`EgressImageScreening`（截图外发前的遮挡）。
+- **外发闸门**（`AmaiCore.EgressGate`、`GatedChatModel`）：凭据替换 + 数据段逐行 L4 检测，失败即不发。已接入助手（屏幕上下文、记忆块、用户输入——后者可在设置中关闭——与截图）与旧整理管线的云端调用。
+- **`AmaiAgent`**：Agent 运行时（预算、参数校验、工具串行、访问主体、写入审计、原生循环、脚本化执行器）。
+- **`AmaiMemoryAgent`**：记忆生成 Agent 的工具目录（感知数据、活动、记忆的读写与 `classify_content`）、`MemoryWriter`（全部写入校验）、`MemoryGenerationTask`（一次运行的入口）、规划与提示词。**尚未接入 App 的定时任务。**
+- **`AmaiMemoryMigration`**：Markdown 记忆导入主数据库、导出 Markdown、往返校验、归档与恢复。单独成 target，`AmaiMemory` 不依赖主数据库（iOS 原型只链接 `AmaiMemory`）。
+- **对外 MCP**：`search_observations` / `get_observation`；`search_memory` / `get_timeline` / `get_memory` 已有主数据库后端与 `get_evidence`，切换之前缺省仍读 Markdown（见 [mcp.md](mcp.md)）。
+- **界面**：感知数据浏览（检索、详情、逐块调整等级、删除时间段）与隐私设置页。
+- **Health / Finance**（D25）：新旧两条整理路径都取消了"只引用用户本人原话"的限制，按证据、归属与时效判断；旧管线的"医学诊断"小节仍要求用户本人的陈述。
+- 感知链路不依赖任何模型：本地模型没装、抽取出错时感知文本照常保存并可检索。
+
+尚未落地：图像接入采集路径、记忆生成任务的定时运行与影子运行、记忆的编辑界面、旧管线的切换。
+
 ### 2.5 横切模块
 
 | 模块 | 职责 |
@@ -254,6 +288,7 @@ MemoryItem（系统区块中的一条记忆，见 memory.md §3.2）
 ├── config.json                 配置
 ├── raw/                        RawSpool：按日目录，events.jsonl + HEVC 分段 / 音频块；72 小时 TTL + 2 GB 容量上限
 ├── extracted/                  抽取结果（Observation / ActivitySegment），结构化存储，可清理
+├── store/                      主数据库 amai.sqlite（感知数据；不可重建，见 §2.7）
 ├── index/                      记忆派生索引 memory.sqlite（可删除重建）与同步水位线 memory-sync.json
 └── logs/                       结构化日志（不含内容字段）
 
@@ -298,6 +333,8 @@ MemoryItem（系统区块中的一条记忆，见 memory.md §3.2）
 
 - 单个 Swift Package：`AmaiCore` ← `AmaiPerception` / `AmaiExtraction` / `AmaiMemory` ← `Amai`（App）。三个层 target 互不依赖，只依赖 `AmaiCore`。
 - 模型运行时 `AmaiInference` 只依赖 `AmaiCore`，被抽取层与 App 使用；`AmaiCloud` 只依赖 `AmaiCore`；`AmaiAssistant` 依赖 `AmaiCore` 与 `AmaiMemory`（只读 `MemoryAPI`），不依赖感知层、抽取层和具体的模型实现（ADR-0010）。
+- 重构中的新模块：`AmaiStore` 依赖 `AmaiCore` 与 GRDB；`AmaiBridge` 依赖 `AmaiCore` 与 `AmaiStore`，只面向 `AmaiCore` 的契约（`PerceptionReading`、`TextRecognizer`），不依赖感知层的实现、抽取层与任何模型。 `AmaiAgent` 只依赖 `AmaiCore`；`AmaiMemoryAgent` 依赖 `AmaiAgent` 与 `AmaiStore`；`AmaiMCP` 增加了对 `AmaiStore` 的依赖（只读打开）。 `AmaiMemoryMigration` 依赖 `AmaiMemory` 与 `AmaiStore`（迁移需要的 `AmaiMemory` 内部函数以 `package` 开放）。
+- iOS（探索中）：包声明了 iOS 18，目前只有 `AmaiCore` 与 `AmaiMemory` 以库的形式提供给 `Apps/AmaiIOSPoC`（屏幕感知 PoC，见 `references/ios-screen-capture.md`）；其余 target 仍只面向 macOS，跨平台拆分尚未开始。
 - `swift build` 编译；`scripts/bundle.sh` 组装 `.app`（含 MLX metallib、`amai-mcp`、Swift 运行库、签名）；`swift test` 运行不依赖 MLX 权重的测试。
 - 分发：`scripts/release.sh` 以 Release 配置组装到 `.build/dist/Amai.app`、用 `scripts/verify-bundle.sh` 检查后打包，经 GitHub Releases 与 Homebrew Cask（`Penrose0v0/tap/amai`）分发；版本号唯一来源是 `Resources/Info.plist`。见 `docs/release.md`。
 - 日志统一用 `os.Logger`，subsystem `com.amai.app`，category 为模块名；内容字段一律不记录。
