@@ -36,6 +36,8 @@ public struct CloudResponse: Sendable, Equatable {
     public let model: String
     public let inputTokens: Int
     public let outputTokens: Int
+    /// 命中缓存的输入 token（包含在 `inputTokens` 里）。不报告的后端为 0。
+    public var cachedInputTokens: Int = 0
 }
 
 /// 错误信息中绝不包含 API Key 或请求内容。

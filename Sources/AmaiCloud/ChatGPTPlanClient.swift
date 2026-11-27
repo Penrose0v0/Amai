@@ -10,6 +10,8 @@ import os
 public struct ChatGPTPlanClient: CloudTextClient {
     public let session: ChatGPTSession
     public let model: String
+    /// Responses API 的 `reasoning.effort`（low / medium / high……）；空字符串表示不发送，用模型自己的默认值。
+    public let reasoningEffort: String
     public let http: URLSession
     public let sleep: @Sendable (TimeInterval) async -> Void
     public let timeout: TimeInterval
@@ -19,12 +21,14 @@ public struct ChatGPTPlanClient: CloudTextClient {
     public init(
         session: ChatGPTSession,
         model: String,
+        reasoningEffort: String = "",
         http: URLSession = .shared,
         sleep: @escaping @Sendable (TimeInterval) async -> Void = { try? await Task.sleep(for: .seconds($0)) },
         timeout: TimeInterval = 300
     ) {
         self.session = session
         self.model = model
+        self.reasoningEffort = reasoningEffort
         self.http = http
         self.sleep = sleep
         self.timeout = timeout
@@ -82,6 +86,7 @@ public struct ChatGPTPlanClient: CloudTextClient {
             "store": false,
             "stream": true,
         ]
+        if !reasoningEffort.isEmpty { body["reasoning"] = ["effort": reasoningEffort] }
         if includeSchema, let schemaJSON = request.schemaJSON,
            let schema = try? JSONSerialization.jsonObject(with: Data(schemaJSON.utf8)) {
             body["text"] = ["format": [

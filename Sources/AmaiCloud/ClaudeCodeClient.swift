@@ -337,15 +337,15 @@ public struct ClaudeCodeClient: CloudTextClient {
         } else {
             throw CloudError.invalidResponse
         }
-        var input = 0, output = 0
+        var input = 0, output = 0, cached = 0
         var usedModel = model
         if let usage = obj["modelUsage"] as? [String: [String: Any]], let first = usage.first {
             usedModel = first.key
-            input = (first.value["inputTokens"] as? Int ?? 0) + (first.value["cacheCreationInputTokens"] as? Int ?? 0)
-                + (first.value["cacheReadInputTokens"] as? Int ?? 0)
+            cached = first.value["cacheReadInputTokens"] as? Int ?? 0
+            input = (first.value["inputTokens"] as? Int ?? 0) + (first.value["cacheCreationInputTokens"] as? Int ?? 0) + cached
             output = first.value["outputTokens"] as? Int ?? 0
         }
-        return CloudResponse(text: text, model: usedModel, inputTokens: input, outputTokens: output)
+        return CloudResponse(text: text, model: usedModel, inputTokens: input, outputTokens: output, cachedInputTokens: cached)
     }
 
     /// 根据错误文字归类；只保留简短片段，不包含请求内容。

@@ -13,7 +13,7 @@ extension ChatGPTPlanClient: ChatModel {
     public func stream(_ request: ChatRequest) -> AsyncThrowingStream<ChatEvent, Error> {
         CloudChat.stream { continuation in
             guard !model.trimmingCharacters(in: .whitespaces).isEmpty else { throw CloudError.missingModel(.openai) }
-            let body = try JSONSerialization.data(withJSONObject: Self.chatBody(request, model: model))
+            let body = try JSONSerialization.data(withJSONObject: Self.chatBody(request, model: model, reasoningEffort: reasoningEffort))
             var token = try await session.accessTokenForInference()
             var refreshed = false
             while true {
@@ -53,7 +53,7 @@ extension ChatGPTPlanClient: ChatModel {
         }
     }
 
-    static func chatBody(_ request: ChatRequest, model: String) -> [String: Any] {
+    static func chatBody(_ request: ChatRequest, model: String, reasoningEffort: String = "") -> [String: Any] {
         var input: [[String: Any]] = []
         var pendingImages: [ChatImage] = []
         func imageItems(_ images: [ChatImage]) -> [[String: Any]] {
@@ -92,6 +92,7 @@ extension ChatGPTPlanClient: ChatModel {
             "store": false,
             "stream": true,
         ]
+        if !reasoningEffort.isEmpty { body["reasoning"] = ["effort": reasoningEffort] }
         if !request.tools.isEmpty {
             body["tools"] = request.tools.map { tool in
                 ["type": "function", "name": tool.name, "description": tool.description, "parameters": CloudChat.schema(tool)] as [String: Any]
