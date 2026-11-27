@@ -69,13 +69,13 @@ struct AmaiMCPServerTests {
         content.compactMap { if case .text(let t, _, _) = $0 { t } else { nil } }.joined()
     }
 
-    @Test("lists three read-only tools")
+    @Test("lists five read-only tools")
     func listTools() async throws {
         let f = try Fixture(enabled: true)
         defer { f.cleanup() }
         let client = try await connect(f)
         let tools = try await client.listTools().tools
-        #expect(tools.map(\.name) == ["search_memory", "get_timeline", "get_memory"])
+        #expect(tools.map(\.name) == ["search_memory", "get_timeline", "get_memory", "search_observations", "get_observation"])
         #expect(tools.allSatisfy { $0.annotations.readOnlyHint == true && $0.annotations.openWorldHint == false })
     }
 
@@ -213,7 +213,7 @@ struct AmaiMCPServerTests {
         let client = Client(name: "amai-tests", version: "1")
         let initialized = try await client.connect(transport: transport)
         #expect(initialized.serverInfo.name == "amai")
-        #expect(try await client.listTools().tools.count == 3)
+        #expect(try await client.listTools().tools.count == 5)
         let timeline = try await client.callTool(name: "get_timeline", arguments: ["date": "2026-10-19"])
         let day = try JSONDecoder().decode(DayTimeline.self, from: Data(text(timeline.content).utf8))
         #expect(day.entries.map(\.title) == ["实现同步队列"])
