@@ -132,6 +132,38 @@
         }
       }
     },
+    "%@ 将能读取「%@」里标为 L2 的内容，例如证件号、账户、健康和薪资信息。它读到的内容会离开这台 Mac，发送给它背后的服务；发出去之后无法收回。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ will be able to read content marked L2 in “%2$@”, such as ID numbers, accounts, health and salary information. What it reads leaves this Mac and is sent to the service behind it; once sent, it can't be taken back."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ は「%2$@」のうち L2 とされた内容（身分証の番号、口座、健康、給与など）を読めるようになります。読み取られた内容はこの Mac の外に出て、その背後のサービスに送信されます。送信された内容は取り戻せません。"
+          }
+        }
+      }
+    },
+    "%@ 被替换（%@）· 当时在「%@」· %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ replaced (%@) · then in “%@” · %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ に置き換え（%@）・当時は「%@」・%@"
+          }
+        }
+      }
+    },
     "%@: 下载完成但权重不完整": {
       "localizations": {
         "en": {
@@ -148,6 +180,38 @@
         }
       }
     },
+    "%@（尚未生效）": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (not in effect yet)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@（未適用）"
+          }
+        }
+      }
+    },
+    "%@，Agent %lld 次、占位时间线 %lld 次，连续失败 %lld 次": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@, agent %lld, placeholder timeline %lld, consecutive failures %lld"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@、エージェント %lld 回、仮のタイムライン %lld 回、連続失敗 %lld 回"
+          }
+        }
+      }
+    },
     "%@：请检查授权或接口配置": {
       "localizations": {
         "en": {
@@ -160,6 +224,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@：認証または API の設定を確認してください"
+          }
+        }
+      }
+    },
+    "%lld 个": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 個"
           }
         }
       }
@@ -208,6 +288,54 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$lld 時間 %2$lld 分"
+          }
+        }
+      }
+    },
+    "%lld 条": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 件"
+          }
+        }
+      }
+    },
+    "%lld 条记忆、%lld 条活动、%lld 条笔记": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld memories, %lld activities, %lld notes"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "記憶 %lld 件、アクティビティ %lld 件、メモ %lld 件"
+          }
+        }
+      }
+    },
+    "%lld 次": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld×"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 回"
           }
         }
       }
@@ -442,6 +570,22 @@
         }
       }
     },
+    "Amai 保存屏幕上的文字之后，会按时间显示在这里。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Once Amai saves text from your screen, it appears here in time order."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amai が画面のテキストを保存すると、ここに時刻順で表示されます。"
+          }
+        }
+      }
+    },
     "Amai 启动 claude -p，不启用任何工具，不加载你的全局配置与插件，也不读取或保存你的登录凭据。Anthropic 未对第三方应用以这种方式调用 Claude Code 作出明确许可，向他人分发包含此功能的版本前需要取得 Anthropic 的书面确认。": {
       "localizations": {
         "en": {
@@ -502,6 +646,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "Amai は記録を一時停止中"
+          }
+        }
+      }
+    },
+    "Amai 整理出的长期记忆与你自己写下的记忆会按小节显示在这里。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Long-term memories Amai assembled and memories you wrote yourself appear here, grouped by section."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amai が整理した長期記憶と、あなたが書いた記憶がセクションごとにここに表示されます。"
+          }
+        }
+      }
+    },
+    "Amai 整理生成": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Assembled by Amai"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amai が整理"
           }
         }
       }
@@ -586,6 +762,22 @@
         }
       }
     },
+    "Amai 用记忆生成引擎把感知数据整理成活动记录和记忆。引擎是本机模型，或者你在模型设置里选定的云端模型：选定云端模型，就表示允许它处理除 L4 以外的全部内容，包括未分类的内容。L4 的内容绝不会发送给云端模型。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amai uses its memory generation engine to turn observations into activity records and memory. The engine is a model on this Mac, or the cloud model you chose in the model settings: choosing a cloud model allows it to process everything except L4, including unclassified content. L4 content is never sent to a cloud model."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amai は記憶生成エンジンで観測データを活動記録と記憶に整理します。エンジンはこの Mac 上のモデルか、モデル設定で選んだクラウドモデルです。クラウドモデルを選ぶと、未分類の内容も含め、L4 以外のすべての内容の処理を許可したことになります。L4 の内容がクラウドモデルに送信されることはありません。"
+          }
+        }
+      }
+    },
     "Amai 的总结": {
       "localizations": {
         "en": {
@@ -618,6 +810,22 @@
         }
       }
     },
+    "Amai 的记忆生成": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amai's Memory Generation"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amai の記憶生成"
+          }
+        }
+      }
+    },
     "Amai 等待屏幕录制权限": {
       "localizations": {
         "en": {
@@ -630,6 +838,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Amai は画面収録の許可を待っています"
+          }
+        }
+      }
+    },
+    "Amai 自己的记忆生成（本机模型，或你选定的云端模型）会处理除 L4 以外的全部内容，包括未分类的内容。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amai's own memory generation (a model on this Mac, or the cloud model you chose) processes everything except L4, including unclassified content."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amai 自身の記憶生成（この Mac 上のモデル、または選んだクラウドモデル）は、未分類の内容も含め、L4 以外のすべての内容を処理します。"
           }
         }
       }
@@ -915,6 +1139,118 @@
         }
       }
     },
+    "L0 可分享": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L0 Shareable"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L0 共有可"
+          }
+        }
+      }
+    },
+    "L1 个人": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L1 Personal"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L1 個人"
+          }
+        }
+      }
+    },
+    "L2 敏感": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L2 Sensitive"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L2 センシティブ"
+          }
+        }
+      }
+    },
+    "L2 是敏感内容，例如证件号、账户、健康和薪资信息。保存时会再向你确认一次。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L2 is sensitive content such as ID numbers, accounts, health and salary information. You'll be asked to confirm once more when saving."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L2 は、身分証の番号、口座、健康、給与などのセンシティブな内容です。保存するときにもう一度確認します。"
+          }
+        }
+      }
+    },
+    "L3 受限": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L3 Restricted"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L3 制限付き"
+          }
+        }
+      }
+    },
+    "L4 仅本机": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L4 This Mac Only"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L4 この Mac のみ"
+          }
+        }
+      }
+    },
+    "MCP 客户端": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MCP client"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MCP クライアント"
+          }
+        }
+      }
+    },
     "Manage usage": {
       "shouldTranslate": false
     },
@@ -1013,6 +1349,22 @@
     "·": {
       "shouldTranslate": false
     },
+    "……以及另外 %lld 项": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "…and %lld more"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "…ほか %lld 件"
+          }
+        }
+      }
+    },
     "⚠︎ %@": {
       "localizations": {
         "en": {
@@ -1093,6 +1445,22 @@
         }
       }
     },
+    "「用了这个应用」和窗口标题各有自己的等级，都标在「应用 + 窗口标题」这一组上：调整只影响这个应用在这个窗口标题下的记录。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“This app was used” and the window title each have their own level, and both belong to this app + window title pair: a change only affects records of this app under this window title."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「このアプリを使った」という事実とウィンドウタイトルには、それぞれレベルがあります。どちらも「アプリ + ウィンドウタイトル」の組に付くため、変更はこのアプリのこのウィンドウタイトルの記録だけに反映されます。"
+          }
+        }
+      }
+    },
     "上一个窗口耗时": {
       "localizations": {
         "en": {
@@ -1157,6 +1525,22 @@
         }
       }
     },
+    "上次导出之后，这个文件在别处被修改过。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This file was changed elsewhere since the last export."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "前回の書き出し以降、このファイルは別の場所で変更されています。"
+          }
+        }
+      }
+    },
     "上次截图": {
       "localizations": {
         "en": {
@@ -1201,6 +1585,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "前回のエラー"
+          }
+        }
+      }
+    },
+    "上限 %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Up to %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上限 %@"
+          }
+        }
+      }
+    },
+    "上限最高是 L2，开放 L2 需要你单独确认。未分类、L3 和 L4 的内容不会开放给任何外部 Agent。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The limit can be L2 at most, and opening L2 needs your separate confirmation. Unclassified, L3 and L4 content is never available to external agents."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上限は最高で L2 までで、L2 の開示には別途確認が必要です。未分類、L3、L4 の内容は外部エージェントに開示されません。"
           }
         }
       }
@@ -1269,6 +1685,38 @@
         }
       }
     },
+    "不会开放给任何外部 Agent。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Never available to external agents."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "外部エージェントには開示されません。"
+          }
+        }
+      }
+    },
+    "不会开放给任何外部 Agent，也不能授权。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Never available to external agents, and access can't be granted."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "外部エージェントには開示されず、アクセスを許可することもできません。"
+          }
+        }
+      }
+    },
     "不会记录": {
       "localizations": {
         "en": {
@@ -1317,6 +1765,38 @@
         }
       }
     },
+    "不含图像": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No images"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "画像なし"
+          }
+        }
+      }
+    },
+    "不填表示不属于任何小节": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leave empty for no section"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "空欄ならどのセクションにも属しません"
+          }
+        }
+      }
+    },
     "不支持的请求参数": {
       "localizations": {
         "en": {
@@ -1329,6 +1809,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "サポートされていないリクエストパラメータ"
+          }
+        }
+      }
+    },
+    "不能导出到 Amai 正在使用的记忆目录，请选择其他文件夹。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can't export into the memory folder Amai is using. Choose another folder."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amai が使用中の記憶フォルダには書き出せません。別のフォルダを選んでください。"
           }
         }
       }
@@ -1398,6 +1894,102 @@
         }
       }
     },
+    "为这一天写一条笔记": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Write a note for this day"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この日のメモを書く"
+          }
+        }
+      }
+    },
+    "为这个 Agent 添加范围…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add a Scope for This Agent…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このエージェントに範囲を追加…"
+          }
+        }
+      }
+    },
+    "主数据库": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Main database"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "メインデータベース"
+          }
+        }
+      }
+    },
+    "主数据库无法打开。原文件已原样保留，没有被删除或重建。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The main database can't be opened. The original file has been left as is, not deleted or recreated."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "メインデータベースを開けません。元のファイルはそのまま残してあり、削除も作り直しもしていません。"
+          }
+        }
+      }
+    },
+    "主数据库没有打开（感知数据的保存已在配置文件中关闭）。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The main database isn't open (saving observations is turned off in the configuration file)."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "メインデータベースが開かれていません（設定ファイルで画面の記録の保存がオフになっています）。"
+          }
+        }
+      }
+    },
+    "主数据库没有接受这次修改。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The main database didn't accept this change."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "メインデータベースがこの変更を受け付けませんでした。"
+          }
+        }
+      }
+    },
     "事实": {
       "localizations": {
         "en": {
@@ -1426,6 +2018,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "クラウド"
+          }
+        }
+      }
+    },
+    "云端模型 · %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cloud model · %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "クラウドモデル · %@"
           }
         }
       }
@@ -1495,6 +2103,54 @@
         }
       }
     },
+    "从": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "From"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "開始"
+          }
+        }
+      }
+    },
+    "从 Markdown 记忆导入": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Imported from Markdown memory"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Markdown の記憶から取り込み"
+          }
+        }
+      }
+    },
+    "从已显示的结果里出现过的应用中选择": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose from apps that appear in the results shown so far"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "表示済みの結果に出てきたアプリから選びます"
+          }
+        }
+      }
+    },
     "会删除：这段时间的截图视频与索引、抽取出的观察和活动片段，以及 daily 时间线区块中的对应条目。daily 中区块外你手写的内容不受影响。与时间段有重叠的视频分段会整段删除。": {
       "localizations": {
         "en": {
@@ -1543,6 +2199,38 @@
         }
       }
     },
+    "你写的": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Written by you"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "あなたが作成"
+          }
+        }
+      }
+    },
+    "你可以调高或调低。你设定的等级不会再随来源变化；L4 表示绝不发给云端模型，只有你能设定。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can raise or lower it. A level you set no longer follows its sources; L4 means never sent to cloud models, and only you can set it."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上げることも下げることもできます。あなたが設定したレベルは出典に応じて変わらなくなります。L4 はクラウドのモデルに決して送らないことを意味し、設定できるのはあなただけです。"
+          }
+        }
+      }
+    },
     "你在浏览器中取消了授权": {
       "localizations": {
         "en": {
@@ -1555,6 +2243,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "ブラウザで認証をキャンセルしました"
+          }
+        }
+      }
+    },
+    "你改过": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edited by you"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "あなたが編集"
+          }
+        }
+      }
+    },
+    "你确认过": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirmed by you"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "あなたが確認"
           }
         }
       }
@@ -1703,6 +2423,70 @@
         }
       }
     },
+    "保存之前已经隐去 %lld 处密码、密钥等凭据。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Credentials such as passwords or keys removed before saving: %lld."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存前に、パスワードやキーなどの認証情報を %lld か所伏せました。"
+          }
+        }
+      }
+    },
+    "保存之后，早于 %lld 天的感知文本会被自动删除，删除后无法恢复。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "After saving, observation text is kept for %lld day(s); anything older is deleted automatically and can't be recovered."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存すると、%lld 日より前の観測テキストは自動的に削除され、元に戻せません。"
+          }
+        }
+      }
+    },
+    "保存之后，这条活动受你的保护：之后的整理不会改写或删除它。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "After saving, this activity is protected by you: later runs won't rewrite or delete it."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存すると、このアクティビティはあなたが保護するものになり、以後の整理で書き換えや削除はされません。"
+          }
+        }
+      }
+    },
+    "保存之后，这条记忆受你的保护；修改前的版本留在历史版本里。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "After saving, this memory is protected by you; the previous version stays in its history."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存すると、この記憶はあなたが保護するものになります。変更前の版は履歴に残ります。"
+          }
+        }
+      }
+    },
     "保存在 macOS 钥匙串中。": {
       "localizations": {
         "en": {
@@ -1715,6 +2499,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "macOS のキーチェーンに保存されます。"
+          }
+        }
+      }
+    },
+    "保存并删除更早的文本": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save and Delete Older Text"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存して古いテキストを削除"
           }
         }
       }
@@ -1751,6 +2551,86 @@
         }
       }
     },
+    "保留天数": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Days to keep"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保持日数"
+          }
+        }
+      }
+    },
+    "保留天数至少是 1 天。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep text for at least 1 day."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保持日数は 1 日以上にしてください。"
+          }
+        }
+      }
+    },
+    "保留期限": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retention"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保持期間"
+          }
+        }
+      }
+    },
+    "保留期限没有保存：%@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The retention setting wasn't saved: %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保持期間を保存できませんでした：%@"
+          }
+        }
+      }
+    },
+    "修改": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "編集"
+          }
+        }
+      }
+    },
     "修改配置文件或更换本地模型后使用。": {
       "localizations": {
         "en": {
@@ -1763,6 +2643,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "設定ファイルを編集したり、ローカルモデルを変更したりしたあとに使います。"
+          }
+        }
+      }
+    },
+    "值": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Value"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "値"
           }
         }
       }
@@ -1795,6 +2691,86 @@
           "stringUnit": {
             "state": "translated",
             "value": "健康"
+          }
+        }
+      }
+    },
+    "允许图像": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Images allowed"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "画像を許可"
+          }
+        }
+      }
+    },
+    "允许把图像发给云端引擎": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow sending images to the cloud engine"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "クラウドのエンジンへの画像の送信を許可"
+          }
+        }
+      }
+    },
+    "允许读取 L2": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow L2"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L2 を許可"
+          }
+        }
+      }
+    },
+    "允许读取图像": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow reading images"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "画像の読み取りを許可"
+          }
+        }
+      }
+    },
+    "允许这个外部 Agent 读取 L2 敏感内容？": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Let this external agent read L2 sensitive content?"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この外部エージェントに L2 のセンシティブな内容の読み取りを許可しますか？"
           }
         }
       }
@@ -1863,6 +2839,22 @@
         }
       }
     },
+    "全部分区": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All categories"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "すべての分野"
+          }
+        }
+      }
+    },
     "全部删除…": {
       "localizations": {
         "en": {
@@ -1879,6 +2871,38 @@
         }
       }
     },
+    "全部应用": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All Apps"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "すべてのアプリ"
+          }
+        }
+      }
+    },
+    "共 %lld 条": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld items"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全 %lld 件"
+          }
+        }
+      }
+    },
     "关键帧（%lld）": {
       "localizations": {
         "en": {
@@ -1891,6 +2915,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "キーフレーム（%lld）"
+          }
+        }
+      }
+    },
+    "关键证据": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Key evidence"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主な根拠"
           }
         }
       }
@@ -1939,6 +2979,102 @@
           "stringUnit": {
             "state": "translated",
             "value": "その他"
+          }
+        }
+      }
+    },
+    "其他外部 Agent": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Other external agent"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "その他の外部エージェント"
+          }
+        }
+      }
+    },
+    "其他记录": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Other Records"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "その他の記録"
+          }
+        }
+      }
+    },
+    "内容刚保存时都是未分类的，等级由 Amai 的记忆生成在整理时标上。在那之前不会开放给外部 Agent。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Content is unclassified when first saved; Amai's memory generation assigns a level while organizing it. Until then it isn't available to external agents."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存された直後の内容はすべて未分類で、レベルは Amai の記憶生成が整理するときに付けます。それまでは外部エージェントに開示されません。"
+          }
+        }
+      }
+    },
+    "内容块": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Blocks"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ブロック"
+          }
+        }
+      }
+    },
+    "内容块按「应用 + 窗口标题 + 位置」去重。调整一个块的等级，会作用于同一个应用、同一个窗口标题下这段文字的每一次出现，而不只是这一次截图。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Blocks are de-duplicated by app + window title + position. Changing a block’s level applies to every time this text appeared in the same app under the same window title, not just to this capture."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ブロックは「アプリ + ウィンドウタイトル + 位置」で重複をまとめています。あるブロックのレベルを変えると、今回のキャプチャだけでなく、同じアプリ・同じウィンドウタイトルでこのテキストが現れたすべての回に反映されます。"
+          }
+        }
+      }
+    },
+    "写一条你自己的记忆": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Write a memory of your own"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自分で記憶を書く"
           }
         }
       }
@@ -2023,6 +3159,22 @@
         }
       }
     },
+    "分区": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Category"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "分野"
+          }
+        }
+      }
+    },
     "分区累计更新": {
       "localizations": {
         "en": {
@@ -2039,6 +3191,22 @@
         }
       }
     },
+    "分类": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Category"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "分類"
+          }
+        }
+      }
+    },
     "分辨率高度 %lld 不在允许范围 %@": {
       "localizations": {
         "en": {
@@ -2051,6 +3219,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "解像度の高さ %1$lld は許容範囲 %2$@ にありません"
+          }
+        }
+      }
+    },
+    "切换之前只能预览，不能修改。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Before switching, you can only preview, not change."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "切り替えるまではプレビューのみで、変更はできません。"
+          }
+        }
+      }
+    },
+    "切换之前，你的记忆仍以 Markdown 为准，这里是导入后的预览。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Until you switch, your memories still live in Markdown; this is a preview of the imported data."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "切り替えるまでは、記憶の正本は引き続き Markdown です。これは取り込んだデータのプレビューです。"
           }
         }
       }
@@ -2087,6 +3287,38 @@
         }
       }
     },
+    "删除…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "削除…"
+          }
+        }
+      }
+    },
+    "删除一段时间内保存的全部感知数据": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete all observations saved in a time range"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "指定した期間に保存された観測データをすべて削除します"
+          }
+        }
+      }
+    },
     "删除全部对话记录？": {
       "localizations": {
         "en": {
@@ -2115,6 +3347,70 @@
           "stringUnit": {
             "state": "translated",
             "value": "元の動画セグメントを %lld 個削除"
+          }
+        }
+      }
+    },
+    "删除后无法恢复。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This can't be undone."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "削除すると元に戻せません。"
+          }
+        }
+      }
+    },
+    "删除后无法恢复，这段时间之后也不会再被补录。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This can't be undone, and this range won't be filled in again later."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "削除すると元に戻せません。この期間があとから補完されることもありません。"
+          }
+        }
+      }
+    },
+    "删除感知数据": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete Observations"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "観測データを削除"
+          }
+        }
+      }
+    },
+    "删除感知数据 %lld 条": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deleted %lld observations"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "観測データを %lld 件削除"
           }
         }
       }
@@ -2167,6 +3463,54 @@
         }
       }
     },
+    "删除的是这段时间内所有应用和窗口的屏幕文字、窗口标题和应用记录，而不只是你选中的那一条。同样的文字如果在这段时间之外也出现过，那些记录会保留。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This deletes the screen text, window titles and app records of every app and window in this range, not just the one you selected. If the same text also appeared outside this range, those records are kept."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選択した 1 件だけでなく、この期間のすべてのアプリとウィンドウについて、画面のテキスト、ウィンドウタイトル、アプリの記録を削除します。同じテキストがこの期間の外にも現れていた場合、そちらの記録は残ります。"
+          }
+        }
+      }
+    },
+    "删除范围": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What to delete"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "削除する範囲"
+          }
+        }
+      }
+    },
+    "删除这个字段": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete this field"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このフィールドを削除"
+          }
+        }
+      }
+    },
     "删除这个对话？": {
       "localizations": {
         "en": {
@@ -2199,6 +3543,86 @@
         }
       }
     },
+    "删除这条感知数据所在的时间段": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete the time range this observation belongs to"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この観測データが含まれる期間を削除します"
+          }
+        }
+      }
+    },
+    "删除这条活动记录后无法恢复。引用它的记忆会保留，它们指向这条活动的来源会标为「来源已删除」。它依据的感知数据不会被删除，之后的整理可能再次生成类似的活动；要连同依据一起删除，请到「感知数据」里删除那段时间。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deleting this activity can't be undone. Memories that cite it are kept, and their link to it is marked “source deleted”. The screen observations it was based on are not deleted, so a later run may create a similar activity; to delete those too, delete that time range in Observations."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このアクティビティを削除すると元に戻せません。これを引用している記憶は残り、そのリンクは「出典が削除済み」になります。根拠となった画面の記録は削除されないため、以後の整理で似たアクティビティが再び作られることがあります。根拠ごと削除するには「画面の記録」でその時間帯を削除してください。"
+          }
+        }
+      }
+    },
+    "删除这条笔记后无法恢复。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deleting this note can't be undone."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このメモを削除すると元に戻せません。"
+          }
+        }
+      }
+    },
+    "删除这条记忆？": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete this memory?"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この記憶を削除しますか？"
+          }
+        }
+      }
+    },
+    "到": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "終了"
+          }
+        }
+      }
+    },
     "刷新": {
       "localizations": {
         "en": {
@@ -2227,6 +3651,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "前の日"
+          }
+        }
+      }
+    },
+    "加载更多": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Load More"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "さらに読み込む"
           }
         }
       }
@@ -2295,6 +3735,22 @@
         }
       }
     },
+    "占用空间": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Storage used"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用容量"
+          }
+        }
+      }
+    },
     "占约 %lld GB 内存": {
       "localizations": {
         "en": {
@@ -2307,6 +3763,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "メモリ約 %lld GB"
+          }
+        }
+      }
+    },
+    "历史版本": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "History"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "履歴"
+          }
+        }
+      }
+    },
+    "历史版本没有读出来：%@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't read the history: %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "履歴を読み込めませんでした：%@"
           }
         }
       }
@@ -2425,6 +3913,54 @@
         }
       }
     },
+    "受你的保护": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Protected by you"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "あなたが保護"
+          }
+        }
+      }
+    },
+    "受你的保护（%@）：Amai 不会自动改写、合并、撤下或删除它。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Protected by you (%@): Amai won't rewrite, merge, retire or delete it on its own."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "あなたが保護（%@）：Amai が自動で書き換え・統合・取り下げ・削除することはありません。"
+          }
+        }
+      }
+    },
+    "受你的保护：之后的整理只能延长它的时间、补充来源，不会改写或删除它。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Protected by you: later runs can only extend its time and add sources; they won't rewrite or delete it."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "あなたが保護：以後の整理では時間の延長と出典の追加だけが行われ、書き換えや削除はされません。"
+          }
+        }
+      }
+    },
     "变更记录（%lld）": {
       "localizations": {
         "en": {
@@ -2437,6 +3973,150 @@
           "stringUnit": {
             "state": "translated",
             "value": "変更履歴（%lld）"
+          }
+        }
+      }
+    },
+    "另有 %lld 条证据没有显示。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld more evidence items aren't shown."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ほかに %lld 件の根拠は表示されていません。"
+          }
+        }
+      }
+    },
+    "只保留一段时间": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep for a limited time"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一定期間だけ保持"
+          }
+        }
+      }
+    },
+    "只删除这一刻": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only this moment"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この時点だけ"
+          }
+        }
+      }
+    },
+    "可以换一个关键词或应用，或者扩大时间范围。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Try a different keyword or app, or widen the time range."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "キーワードやアプリを変えるか、期間を広げてみてください。"
+          }
+        }
+      }
+    },
+    "可以换一个关键词，或者切换到全部分区。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Try another keyword, or switch to all categories."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "別のキーワードを試すか、すべての分野に切り替えてください。"
+          }
+        }
+      }
+    },
+    "同一分区里已经有一条文字完全相同的记忆。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A memory with exactly the same text already exists in this category."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同じ分野に全く同じテキストの記憶がすでにあります。"
+          }
+        }
+      }
+    },
+    "同一分区里已经有一条文字完全相同的记忆，没有新建；已为你选中它。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A memory with exactly the same text already exists in this category, so nothing new was created; it has been selected for you."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同じ分野に全く同じテキストの記憶がすでにあるため、新規作成しませんでした。その記憶を選択しました。"
+          }
+        }
+      }
+    },
+    "同样的内容在 %@ 之间出现了 %lld 次，这里显示的是最近的一次。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The same content appeared %2$lld times during %1$@. This is the most recent one."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同じ内容が %1$@ の間に %2$lld 回現れました。ここに表示しているのは最新の 1 回です。"
+          }
+        }
+      }
+    },
+    "同样的内容在这段时间里出现的次数": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "How many times the same content appeared in this period"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この期間に同じ内容が現れた回数"
           }
         }
       }
@@ -2457,6 +4137,38 @@
         }
       }
     },
+    "名称": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Name"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "名前"
+          }
+        }
+      }
+    },
+    "名称就是启动 amai-mcp 时 --client 后面的名字。名称对不上的客户端读不到任何数据。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The name is the one that follows --client when amai-mcp is started. A client whose name doesn't match can't read any data."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "名前は amai-mcp を起動するときの --client に続く名前です。名前が一致しないクライアントはデータを一切読めません。"
+          }
+        }
+      }
+    },
     "后一天": {
       "localizations": {
         "en": {
@@ -2469,6 +4181,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "次の日"
+          }
+        }
+      }
+    },
+    "后面的结果没有读出来：%@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't load more results: %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "続きの結果を読み込めませんでした：%@"
           }
         }
       }
@@ -2505,6 +4233,22 @@
         }
       }
     },
+    "回填范围 %lld 小时必须在 0 到 72 之间": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Backfill range of %lld hours must be between 0 and 72"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "バックフィル範囲 %lld 時間は 0〜72 の範囲にしてください"
+          }
+        }
+      }
+    },
     "回调服务已取消": {
       "localizations": {
         "en": {
@@ -2517,6 +4261,86 @@
           "stringUnit": {
             "state": "translated",
             "value": "コールバックサービスがキャンセルされました"
+          }
+        }
+      }
+    },
+    "图像": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Images"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "画像"
+          }
+        }
+      }
+    },
+    "图像入库之后，可以在这里单独设置它的保留期限。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Once images are saved, their retention can be set here separately."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "画像の保存が始まると、ここで保持期間を個別に指定できます。"
+          }
+        }
+      }
+    },
+    "图像尚未保存": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Images aren't saved yet"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "画像はまだ保存していません"
+          }
+        }
+      }
+    },
+    "图像授权默认关闭。图像目前还没有保存，这一项要到图像入库之后才起作用。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Image access is off by default. Images aren't saved yet, so this only takes effect once they are."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "画像へのアクセスは既定でオフです。画像はまだ保存していないため、この項目は保存が始まってから有効になります。"
+          }
+        }
+      }
+    },
+    "图像默认不发给云端引擎。图像目前还没有保存，这个开关要到图像入库之后才起作用。引擎使用本机模型时，内容不会离开这台 Mac。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Images aren't sent to a cloud engine by default. Images aren't saved yet, so this switch only takes effect once they are. When the engine is a model on this Mac, nothing leaves this Mac."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "既定では、画像はクラウドのエンジンに送信されません。画像はまだ保存していないため、このスイッチは保存が始まってから有効になります。エンジンがこの Mac 上のモデルの場合、内容がこの Mac の外に出ることはありません。"
           }
         }
       }
@@ -2537,6 +4361,54 @@
         }
       }
     },
+    "在左侧选择一条，查看它的全部内容块和隐私等级。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Select one on the left to see all of its blocks and their privacy levels."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "左側で 1 件選ぶと、すべてのブロックとプライバシーレベルを確認できます。"
+          }
+        }
+      }
+    },
+    "在左侧选择一条，查看它的来源、隐私等级、证据与历史版本。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Select one on the left to see its sources, privacy level, evidence and history."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "左で一つ選ぶと、出典、プライバシーレベル、根拠、履歴を確認できます。"
+          }
+        }
+      }
+    },
+    "在左侧选择一条，查看详情、隐私等级与证据。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Select one on the left to see details, privacy level and evidence."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "左で一つ選ぶと、詳細、プライバシーレベル、根拠を確認できます。"
+          }
+        }
+      }
+    },
     "在左侧选择要查看的内容": {
       "localizations": {
         "en": {
@@ -2549,6 +4421,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "左側から表示する内容を選んでください"
+          }
+        }
+      }
+    },
+    "在最近 7 天里查找": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search the Last 7 Days"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "過去 7 日間を検索"
           }
         }
       }
@@ -2729,6 +4617,134 @@
         }
       }
     },
+    "外部 Agent": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "External agent"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "外部エージェント"
+          }
+        }
+      }
+    },
+    "外部 Agent 的上限最高是 L2：L3 和 L4 的内容不能授权。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The limit for external agents is L2 at most: L3 and L4 content can't be granted."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "外部エージェントの上限は最高で L2 です。L3 と L4 の内容は許可できません。"
+          }
+        }
+      }
+    },
+    "外部 Agent 的访问授权": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Access for External Agents"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "外部エージェントのアクセス許可"
+          }
+        }
+      }
+    },
+    "外部 Agent 获得授权后可以读取。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "External agents can read it once you grant access."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "外部エージェントは、アクセスを許可すると読めます。"
+          }
+        }
+      }
+    },
+    "外部 Agent 获得授权后可以读取，这是它们默认的上限。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "External agents can read it once you grant access. This is their default limit."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "外部エージェントは、アクセスを許可すると読めます。外部エージェントの既定の上限です。"
+          }
+        }
+      }
+    },
+    "外部 Agent 需要你另外确认之后才能读取。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "External agents can read it only after you confirm separately."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "外部エージェントは、別途確認したあとでのみ読めます。"
+          }
+        }
+      }
+    },
+    "外部 Agent（MCP 客户端等）只有在这里有授权记录时才能读取数据，而且只能读到不超过上限的内容。等级不等于授权：一条数据标成 L1，只说明它最多可以开放到 L1。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "An external agent (an MCP client or the like) can read data only if it has a grant here, and only content at or below the grant's limit. A level is not a grant: marking data L1 only means it may be shared up to L1."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "外部エージェント（MCP クライアントなど）は、ここにアクセス許可がある場合にだけ、上限以下の内容を読めます。レベルはアクセス許可ではありません。データが L1 であることは、L1 まで開示できるという意味にすぎません。"
+          }
+        }
+      }
+    },
+    "天": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "days"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "日"
+          }
+        }
+      }
+    },
     "失去焦点时自动关闭。点击固定（保持打开直到按 ESC 或关闭）。": {
       "localizations": {
         "en": {
@@ -2789,6 +4805,86 @@
           "stringUnit": {
             "state": "translated",
             "value": "娯楽"
+          }
+        }
+      }
+    },
+    "存储概况": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Storage"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ストレージ"
+          }
+        }
+      }
+    },
+    "它依据的内容已被你删除，这里只留下了关联的记录。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What it was based on has been deleted by you; only the link record remains."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "根拠となった内容はあなたが削除しました。リンクの記録だけが残っています。"
+          }
+        }
+      }
+    },
+    "它依据的内容已超过保留期限，这里只留下了关联的记录。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What it was based on is past its retention period; only the link record remains."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "根拠となった内容は保存期間を過ぎています。リンクの記録だけが残っています。"
+          }
+        }
+      }
+    },
+    "它可能刚被删除。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "It may have just been deleted."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "削除されたばかりかもしれません。"
+          }
+        }
+      }
+    },
+    "它可能已被删除，或者超过了保留期限。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "It may have been deleted, or it passed the retention period."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "削除されたか、保持期間を過ぎた可能性があります。"
           }
         }
       }
@@ -2940,6 +5036,166 @@
         }
       }
     },
+    "导出": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Export"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "書き出す"
+          }
+        }
+      }
+    },
+    "导出为 JSON…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Export as JSON…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "JSON として書き出す…"
+          }
+        }
+      }
+    },
+    "导出为 Markdown…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Export as Markdown…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Markdown として書き出す…"
+          }
+        }
+      }
+    },
+    "导出没有完成": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Export didn't finish"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "書き出しが完了しませんでした"
+          }
+        }
+      }
+    },
+    "导出的是导入后的预览；切换之前，你的记忆仍以 Markdown 记忆目录为准。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This is an export of the imported preview; until you switch, your memories live in the Markdown memory folder."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "取り込んだプレビューを書き出しました。切り替えるまでは、記憶の正本は Markdown の記憶フォルダです。"
+          }
+        }
+      }
+    },
+    "将删除 %@ 之间的全部感知数据，不少于 %lld 条。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All observations during %1$@ will be deleted: at least %2$lld."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ の間の観測データをすべて削除します（%2$lld 件以上）。"
+          }
+        }
+      }
+    },
+    "将删除 %@ 之间的全部感知数据，共 %lld 条。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All observations during %1$@ will be deleted: %2$lld in total."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ の間の観測データをすべて削除します（計 %2$lld 件）。"
+          }
+        }
+      }
+    },
+    "将删除 %@ 这一刻的全部感知数据，不少于 %lld 条。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All observations captured at %1$@ will be deleted: at least %2$lld."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ の時点の観測データをすべて削除します（%2$lld 件以上）。"
+          }
+        }
+      }
+    },
+    "将删除 %@ 这一刻的全部感知数据，共 %lld 条。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All observations captured at %1$@ will be deleted: %2$lld in total."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ の時点の観測データをすべて削除します（計 %2$lld 件）。"
+          }
+        }
+      }
+    },
+    "小节": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Section"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "セクション"
+          }
+        }
+      }
+    },
     "尚无": {
       "localizations": {
         "en": {
@@ -2984,6 +5240,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "まだ更新していません"
+          }
+        }
+      }
+    },
+    "尚未生效": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not in effect yet"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未適用"
           }
         }
       }
@@ -3080,6 +5352,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "画面収録の許可"
+          }
+        }
+      }
+    },
+    "屏幕文字片段": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Screen text"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "画面の文字"
+          }
+        }
+      }
+    },
+    "屏幕文字（%lld 块）": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Screen Text (blocks: %lld)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "画面のテキスト（%lld ブロック）"
           }
         }
       }
@@ -3192,6 +5496,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ API キーを削除しました"
+          }
+        }
+      }
+    },
+    "已删除 %lld 条感知数据，以及 %lld 个不再被引用的内容块。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deleted observations: %1$lld. Blocks no longer referenced and removed with them: %2$lld."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "観測データ %1$lld 件と、参照されなくなったブロック %2$lld 個を削除しました。"
+          }
+        }
+      }
+    },
+    "已合并": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Merged"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "統合済み"
           }
         }
       }
@@ -3324,6 +5660,38 @@
         }
       }
     },
+    "已导出为 JSON": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exported as JSON"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "JSON として書き出しました"
+          }
+        }
+      }
+    },
+    "已导出为 Markdown": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exported as Markdown"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Markdown として書き出しました"
+          }
+        }
+      }
+    },
     "已应用：%@": {
       "localizations": {
         "en": {
@@ -3336,6 +5704,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "適用しました：%@"
+          }
+        }
+      }
+    },
+    "已开启": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "オン"
+          }
+        }
+      }
+    },
+    "已开启：每条消息都会带上当前窗口的截图（发出前遮住密码、密钥等内容）。点击关闭。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On: every message includes a screenshot of the current window (passwords, keys and the like are blacked out before it is sent). Click to turn off."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "オン：すべてのメッセージに現在のウインドウのスクリーンショットを添付します（送信前にパスワードやキーなどを黒く塗りつぶします）。クリックでオフ。"
           }
         }
       }
@@ -3372,6 +5772,38 @@
         }
       }
     },
+    "已撤下": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retired"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "取り下げ済み"
+          }
+        }
+      }
+    },
+    "已显示全部 %lld 条结果": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All results shown (%lld)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 件すべてを表示しました"
+          }
+        }
+      }
+    },
     "已暂停": {
       "localizations": {
         "en": {
@@ -3401,6 +5833,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "置き換えました"
+          }
+        }
+      }
+    },
+    "已替换 %lld 个文件，原来的版本另存在：": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Replaced %lld files. The originals were saved to:"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 個のファイルを置き換えました。元の版の保存先："
           }
         }
       }
@@ -3449,6 +5897,54 @@
           "stringUnit": {
             "state": "translated",
             "value": "ChatGPT にログインしました"
+          }
+        }
+      }
+    },
+    "已确认发送范围。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sending scope confirmed."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "送信範囲を確認済みです。"
+          }
+        }
+      }
+    },
+    "已确认开放 L2": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L2 confirmed"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L2 の開示を確認済み"
+          }
+        }
+      }
+    },
+    "已确认：%@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirmed: %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "確認済み：%@"
           }
         }
       }
@@ -3529,6 +6025,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ を選択しました。再起動後に有効になります"
+          }
+        }
+      }
+    },
+    "带上屏幕": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Include screen"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "画面を添付"
           }
         }
       }
@@ -3630,6 +6142,22 @@
         }
       }
     },
+    "应用": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "App"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アプリ"
+          }
+        }
+      }
+    },
     "应用切换": {
       "localizations": {
         "en": {
@@ -3694,6 +6222,54 @@
         }
       }
     },
+    "开启后，每条消息都会带上当前窗口的截图": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When on, every message includes a screenshot of the current window"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "オンにすると、すべてのメッセージに現在のウインドウのスクリーンショットを添付します"
+          }
+        }
+      }
+    },
+    "开启新的记忆生成（影子模式）": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn on the new memory generation (shadow mode)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新しい記憶生成をオンにする（シャドーモード）"
+          }
+        }
+      }
+    },
+    "开启时，你输入给助手的内容也会先在本机检查：密钥、令牌一类会被替换，含有密码、验证码等字样的行不会发给模型。屏幕上的文字和检索到的记忆无论这里怎么设置都会检查。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When on, what you type to the assistant is checked on this Mac first: keys and tokens are replaced, and lines that mention passwords, verification codes and the like are not sent to the model. Screen text and retrieved memories are always checked, whatever this is set to."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "オンにすると、アシスタントに入力した内容もまずこの Mac でチェックされます。キーやトークンは置き換えられ、パスワードや認証コードなどの語を含む行はモデルに送られません。画面上の文字と検索された記憶は、この設定にかかわらず常にチェックされます。"
+          }
+        }
+      }
+    },
     "开始": {
       "localizations": {
         "en": {
@@ -3742,6 +6318,22 @@
         }
       }
     },
+    "引擎": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Engine"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "エンジン"
+          }
+        }
+      }
+    },
     "当前应用在隐私排除范围内，未读取屏幕": {
       "localizations": {
         "en": {
@@ -3754,6 +6346,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "このアプリはプライバシー除外の対象のため、画面を読み取っていません"
+          }
+        }
+      }
+    },
+    "当前引擎": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Current engine"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "現在のエンジン"
           }
         }
       }
@@ -3916,6 +6524,118 @@
           "stringUnit": {
             "state": "translated",
             "value": "キャプチャ"
+          }
+        }
+      }
+    },
+    "感知数据": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Observations"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "観測データ"
+          }
+        }
+      }
+    },
+    "感知数据的保存已关闭": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saving Observations Is Off"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "観測データの保存はオフです"
+          }
+        }
+      }
+    },
+    "感知数据的保存已在配置文件中关闭，数据库没有打开。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saving observations is turned off in the configuration file, so the database is not open."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "観測データの保存は設定ファイルでオフになっており、データベースは開かれていません。"
+          }
+        }
+      }
+    },
+    "感知数据的数据库无法打开。原文件已原样保留，没有被删除或重建。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The observation database couldn't be opened. The original file has been left untouched; it was not deleted or rebuilt."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "観測データのデータベースを開けません。元のファイルはそのまま残しており、削除も再作成もしていません。"
+          }
+        }
+      }
+    },
+    "感知数据的数据库无法打开，屏幕文字暂时不会保存。原文件已原样保留": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The observation database could not be opened, so screen text is not being saved for now. The original file has been left untouched"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "観測データのデータベースを開けないため、画面のテキストは一時的に保存されません。元のファイルはそのまま残しています"
+          }
+        }
+      }
+    },
+    "感知文本": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Observation text"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "観測テキスト"
+          }
+        }
+      }
+    },
+    "感知文本的保留天数 %lld 不能小于 1": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Observation text retention of %lld days must be at least 1"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "観測テキストの保持日数 %lld は 1 以上にしてください"
           }
         }
       }
@@ -4240,6 +6960,86 @@
         }
       }
     },
+    "找不到这条证据，它可能刚被删除。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Can't find this evidence; it may have just been deleted."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この根拠が見つかりません。削除されたばかりかもしれません。"
+          }
+        }
+      }
+    },
+    "把 L2 开放给外部 Agent 需要你单独确认，这条授权没有保存。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opening L2 to an external agent needs your separate confirmation. This grant was not saved."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "外部エージェントに L2 を開示するには、別途確認が必要です。このアクセス許可は保存されていません。"
+          }
+        }
+      }
+    },
+    "把主数据库里的记忆、活动与笔记导出到你选择的文件夹。导出只写本地文件，不会发送到任何地方。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Export the memories, activities and notes in the main database to a folder you choose. Export only writes local files and sends nothing anywhere."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "メインデータベースの記憶・アクティビティ・メモを、選んだフォルダに書き出します。書き出しはローカルのファイルだけで、どこにも送信しません。"
+          }
+        }
+      }
+    },
+    "把屏幕文字发给云端引擎？": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send screen text to the cloud engine?"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "画面の文字をクラウドのエンジンに送りますか？"
+          }
+        }
+      }
+    },
+    "把这一条的全部内容块、应用和窗口标题设为同一个等级": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set every block, the app and the window title of this observation to one level"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この観測データのすべてのブロック、アプリ、ウィンドウタイトルを同じレベルにします"
+          }
+        }
+      }
+    },
     "抽取中": {
       "localizations": {
         "en": {
@@ -4317,6 +7117,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ で会話を開きます。テキストを選択して %@ を押すと、翻訳・推敲・解説ができます。"
+          }
+        }
+      }
+    },
+    "按应用名称筛选，输入名称的一部分即可": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Filter by app name; part of the name is enough"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アプリ名で絞り込みます。名前の一部を入力するだけで構いません"
+          }
+        }
+      }
+    },
+    "按规则生成": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Generated by rule"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ルールで生成"
           }
         }
       }
@@ -4546,6 +7378,54 @@
         }
       }
     },
+    "推荐：GPT-6.2 Sol，推理强度 low（按官方定位暂定，尚未经 Amai 专项评测）。隐私分类、活动记录与长期记忆都使用这里选择的模型。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recommended: GPT-6.2 Sol with low reasoning effort (provisional, based on OpenAI's positioning; not yet evaluated for Amai). Privacy classification, activity records and long-term memory all use the model chosen here."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "推奨：GPT-6.2 Sol、推論強度 low（公式の位置づけに基づく暫定。Amai での評価は未実施）。プライバシー分類・活動記録・長期記憶はすべてここで選んだモデルを使います。"
+          }
+        }
+      }
+    },
+    "推荐：sonnet。隐私分类、活动记录与长期记忆都使用这里选择的模型。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recommended: sonnet. Privacy classification, activity records and long-term memory all use the model chosen here."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "推奨：sonnet。プライバシー分類・活動記録・長期記憶はすべてここで選んだモデルを使います。"
+          }
+        }
+      }
+    },
+    "推迟的文字识别没能补上：原始画面已超过保留期限。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The postponed text recognition couldn't be completed: the original frame is past its retention period."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "後回しにした文字認識を完了できませんでした：元の画面が保存期間を過ぎています。"
+          }
+        }
+      }
+    },
     "提供商": {
       "localizations": {
         "en": {
@@ -4558,6 +7438,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "プロバイダ"
+          }
+        }
+      }
+    },
+    "搜索屏幕文字": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search screen text"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "画面のテキストを検索"
           }
         }
       }
@@ -4590,6 +7486,134 @@
           "stringUnit": {
             "state": "translated",
             "value": "記憶を検索"
+          }
+        }
+      }
+    },
+    "摘要": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Summary"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "概要"
+          }
+        }
+      }
+    },
+    "撤下": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retire"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "取り下げ"
+          }
+        }
+      }
+    },
+    "撤销": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revoke"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "取り消す"
+          }
+        }
+      }
+    },
+    "撤销之后，这个 Agent 在这个范围什么都读不到": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "After revoking, this agent can't read anything in this scope"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "取り消すと、このエージェントはこの範囲で何も読めなくなります"
+          }
+        }
+      }
+    },
+    "操作没有完成（%@）。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The operation didn't complete (%@)."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "操作を完了できませんでした（%@）。"
+          }
+        }
+      }
+    },
+    "收起": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hide"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "閉じる"
+          }
+        }
+      }
+    },
+    "数据库大小": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Database size"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "データベースのサイズ"
+          }
+        }
+      }
+    },
+    "整条设为": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set All To"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全体を変更"
           }
         }
       }
@@ -4722,6 +7746,118 @@
         }
       }
     },
+    "文件里有每一条的隐私等级与来源标识，不含感知数据的原文。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The file contains each item's privacy level and source identifiers, but no screen text."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ファイルには各項目のプライバシーレベルと出典の識別子が含まれ、画面の文字は含まれません。"
+          }
+        }
+      }
+    },
+    "文字": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Text"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "テキスト"
+          }
+        }
+      }
+    },
+    "文字不能为空。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Text can't be empty."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "テキストを空にはできません。"
+          }
+        }
+      }
+    },
+    "文字识别推迟到了之后（省电或正在使用助手时）。画面还在原始缓冲里，稍后会补上文字。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Text recognition was postponed (power saving or the assistant was in use). The frame is still in the raw buffer and the text will be filled in later."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文字認識を後回しにしました（省電力中、またはアシスタント使用中）。画面はまだ元のバッファにあり、後で文字が補われます。"
+          }
+        }
+      }
+    },
+    "文字识别的占用比例必须大于 0 且不超过 1": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The text recognition duty cycle must be greater than 0 and at most 1"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文字認識の稼働率は 0 より大きく 1 以下にしてください"
+          }
+        }
+      }
+    },
+    "文字超出了存储上限，后面的部分没有保存。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The text exceeded the storage limit; the rest was not saved."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "テキストが保存の上限を超えたため、以降の部分は保存されていません。"
+          }
+        }
+      }
+    },
+    "新写入或更新 %lld 个文件，%lld 个文件内容没有变化。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wrote or updated %lld files; %lld files were unchanged."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 個のファイルを書き込みまたは更新し、%lld 個は変更なしでした。"
+          }
+        }
+      }
+    },
     "新建对话 (⌘N)": {
       "localizations": {
         "en": {
@@ -4734,6 +7870,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "新しい会話 (⌘N)"
+          }
+        }
+      }
+    },
+    "新建笔记": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New note"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新しいメモ"
+          }
+        }
+      }
+    },
+    "新建记忆": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New memory"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新しい記憶"
           }
         }
       }
@@ -4754,6 +7922,22 @@
         }
       }
     },
+    "无法统计这段时间内的感知数据：%@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't count the observations in this range: %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この期間の観測データを集計できませんでした：%@"
+          }
+        }
+      }
+    },
     "无法解析服务端响应": {
       "localizations": {
         "en": {
@@ -4770,6 +7954,38 @@
         }
       }
     },
+    "无法读取保留期限：%@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't read the retention setting: %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保持期間を読み込めませんでした：%@"
+          }
+        }
+      }
+    },
+    "无法读取图像设置：%@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't read the image setting: %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "画像の設定を読み込めませんでした：%@"
+          }
+        }
+      }
+    },
     "无法读取已有文件 %@，为避免覆盖已停止写入": {
       "localizations": {
         "en": {
@@ -4782,6 +7998,102 @@
           "stringUnit": {
             "state": "translated",
             "value": "既存のファイル %@ を読み込めないため、上書きを避けて書き込みを停止しました"
+          }
+        }
+      }
+    },
+    "无法读取感知数据": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't Read Observations"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "観測データを読み込めません"
+          }
+        }
+      }
+    },
+    "无法读取授权：%@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't read the grants: %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アクセス許可を読み込めませんでした：%@"
+          }
+        }
+      }
+    },
+    "无法读取活动记录": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Can't read activities"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アクティビティを読み込めません"
+          }
+        }
+      }
+    },
+    "无法读取记忆": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Can't read memories"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "記憶を読み込めません"
+          }
+        }
+      }
+    },
+    "无法读取这条感知数据": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't Read This Observation"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この観測データを読み込めません"
+          }
+        }
+      }
+    },
+    "无法读取这条记忆": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Can't read this memory"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この記憶を読み込めません"
           }
         }
       }
@@ -4850,6 +8162,22 @@
         }
       }
     },
+    "日终摘要": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Daily summary"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 日のまとめ"
+          }
+        }
+      }
+    },
     "日终摘要已整理至": {
       "localizations": {
         "en": {
@@ -4862,6 +8190,54 @@
           "stringUnit": {
             "state": "translated",
             "value": "1 日のまとめ（整理済みの最終日）"
+          }
+        }
+      }
+    },
+    "日终摘要由系统生成，不在这里编辑。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Daily summaries are generated and can't be edited here."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 日のまとめはシステムが生成するため、ここでは編集できません。"
+          }
+        }
+      }
+    },
+    "旧版时间线导入": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Imported from the old timeline"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "旧タイムラインから取り込み"
+          }
+        }
+      }
+    },
+    "时间": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Time"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "時間"
           }
         }
       }
@@ -4894,6 +8270,54 @@
           "stringUnit": {
             "state": "translated",
             "value": "タイムラインと 1 日のまとめ"
+          }
+        }
+      }
+    },
+    "时间范围": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Time range"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "期間"
+          }
+        }
+      }
+    },
+    "时间跨度": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Time span"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "記録期間"
+          }
+        }
+      }
+    },
+    "昨天": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yesterday"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "昨日"
           }
         }
       }
@@ -5022,6 +8446,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "アップデート"
+          }
+        }
+      }
+    },
+    "更新于": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Updated"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更新"
           }
         }
       }
@@ -5177,6 +8617,22 @@
         }
       }
     },
+    "替换这些文件（先另存原来的版本）": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Replace these files (save the originals first)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "これらのファイルを置き換える（元のファイルを先に保存）"
+          }
+        }
+      }
+    },
     "最多 %lld 小时 · %@": {
       "localizations": {
         "en": {
@@ -5193,6 +8649,102 @@
         }
       }
     },
+    "最新一条": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Latest"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最新"
+          }
+        }
+      }
+    },
+    "最近 7 天": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last 7 Days"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "過去 7 日間"
+          }
+        }
+      }
+    },
+    "最近一次": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last run"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "前回"
+          }
+        }
+      }
+    },
+    "有 %lld 个文件只写了你的手写内容：其中的区块标记或代码块没有合上，加上 Amai 整理的部分会改变整个文件的读法。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld files got only your handwritten content: their block markers or code blocks aren't closed, so adding Amai's sections would change how the whole file reads."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 個のファイルには手書きの内容だけを書き込みました。区切りやコードブロックが閉じていないため、Amai の整理部分を加えるとファイル全体の読まれ方が変わってしまいます。"
+          }
+        }
+      }
+    },
+    "有 %lld 个文件没有覆盖：": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld files were not overwritten:"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 個のファイルは上書きしませんでした："
+          }
+        }
+      }
+    },
+    "有两个字段用了同一个名字。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Two fields have the same name."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同じ名前のフィールドが二つあります。"
+          }
+        }
+      }
+    },
     "有什么想问的？": {
       "localizations": {
         "en": {
@@ -5205,6 +8757,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "何を聞きたいですか？"
+          }
+        }
+      }
+    },
+    "有效": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Active"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "有効"
           }
         }
       }
@@ -5253,6 +8821,70 @@
           "stringUnit": {
             "state": "translated",
             "value": "サブスクリプションでログインしていません"
+          }
+        }
+      }
+    },
+    "未分小节": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No section"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "セクションなし"
+          }
+        }
+      }
+    },
+    "未分类": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unclassified"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未分類"
+          }
+        }
+      }
+    },
+    "未分类、L3 和 L4 的内容不会开放给外部 Agent，所以上限最高只到 L2。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unclassified, L3 and L4 content is never available to external agents, so the limit goes up to L2 only."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未分類、L3、L4 の内容は外部エージェントに開示されないため、上限は L2 までです。"
+          }
+        }
+      }
+    },
+    "未分类是内容刚保存时的正常状态：它不会开放给外部 Agent（MCP 客户端等），Amai 自己的记忆生成会处理它，并在整理时标上等级。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unclassified is the normal state of newly saved content: it isn't available to external agents (MCP clients and the like), while Amai's own memory generation processes it and assigns a level as it organizes."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未分類は、保存された直後の内容の通常の状態です。外部エージェント（MCP クライアントなど）には開示されず、Amai 自身の記憶生成が処理して、整理の際にレベルを付けます。"
           }
         }
       }
@@ -5401,6 +9033,22 @@
         }
       }
     },
+    "未知应用": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unknown app"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不明なアプリ"
+          }
+        }
+      }
+    },
     "未能确认撤销授权，请到 ChatGPT 设置中断开 Amai。本地令牌已清除。": {
       "localizations": {
         "en": {
@@ -5541,6 +9189,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "ローカル · %@"
+          }
+        }
+      }
+    },
+    "本地检测": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Local check"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ローカル判定"
           }
         }
       }
@@ -5721,6 +9385,22 @@
         }
       }
     },
+    "本地规则": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Local rule"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ローカルルール"
+          }
+        }
+      }
+    },
     "本地错误：%@": {
       "localizations": {
         "en": {
@@ -5785,6 +9465,22 @@
         }
       }
     },
+    "本机模型": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Model on this Mac"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この Mac 上のモデル"
+          }
+        }
+      }
+    },
     "本次整理会删除 %@ 中过多已有记忆，已拒绝": {
       "localizations": {
         "en": {
@@ -5833,6 +9529,70 @@
         }
       }
     },
+    "来源已删除": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Source deleted"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "出典が削除済み"
+          }
+        }
+      }
+    },
+    "来源已过期": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Source expired"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "出典が期限切れ"
+          }
+        }
+      }
+    },
+    "来源日期": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Source dates"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "出典の日付"
+          }
+        }
+      }
+    },
+    "查看": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "View"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "表示"
+          }
+        }
+      }
+    },
     "查看 %@ 的记录": {
       "localizations": {
         "en": {
@@ -5861,6 +9621,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "過去の会話を表示"
+          }
+        }
+      }
+    },
+    "查看历史版本": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show history"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "履歴を表示"
           }
         }
       }
@@ -5909,6 +9685,54 @@
           "stringUnit": {
             "state": "translated",
             "value": "動作状況を見る…"
+          }
+        }
+      }
+    },
+    "标识": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Identifier"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "識別子"
+          }
+        }
+      }
+    },
+    "标题": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Title"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "タイトル"
+          }
+        }
+      }
+    },
+    "检查我输入的内容": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check what I type"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "入力内容をチェックする"
           }
         }
       }
@@ -6057,6 +9881,22 @@
         }
       }
     },
+    "模型未能判断": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The model couldn't decide"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "モデルは判定できませんでした"
+          }
+        }
+      }
+    },
     "模型返回的内容无法解析（%@）": {
       "localizations": {
         "en": {
@@ -6117,6 +9957,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "起動中…"
+          }
+        }
+      }
+    },
+    "正在导出…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exporting…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "書き出し中…"
           }
         }
       }
@@ -6217,6 +10073,22 @@
         }
       }
     },
+    "正在统计这段时间内的感知数据…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Counting observations in this range…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この期間の観測データを集計中…"
+          }
+        }
+      }
+    },
     "正在记录": {
       "localizations": {
         "en": {
@@ -6229,6 +10101,54 @@
           "stringUnit": {
             "state": "translated",
             "value": "記録中"
+          }
+        }
+      }
+    },
+    "正在读取感知数据…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading observations…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "観測データを読み込み中…"
+          }
+        }
+      }
+    },
+    "正在读取活动记录…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading activities…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アクティビティを読み込み中…"
+          }
+        }
+      }
+    },
+    "正在读取记忆…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading memories…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "記憶を読み込み中…"
           }
         }
       }
@@ -6383,6 +10303,86 @@
         }
       }
     },
+    "每次修改都会留下修改前的版本，只有你能查看。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Every change keeps the version before it. Only you can see them."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "変更のたびに変更前の版が残ります。見られるのはあなただけです。"
+          }
+        }
+      }
+    },
+    "每次截图一条记录；画面不变时多条记录共用同一份文字。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "One record per screenshot. When the screen has not changed, records share the same text."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スクリーンショットごとに 1 件の記録。画面が変わらない間は同じテキストを共有します。"
+          }
+        }
+      }
+    },
+    "永久保留": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep forever"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無期限に保持"
+          }
+        }
+      }
+    },
+    "永久删除": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete Permanently"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "完全に削除"
+          }
+        }
+      }
+    },
+    "永久删除这段时间的感知数据？": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Permanently delete the observations in this range?"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この期間の観測データを完全に削除しますか？"
+          }
+        }
+      }
+    },
     "沟通": {
       "localizations": {
         "en": {
@@ -6395,6 +10395,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "連絡"
+          }
+        }
+      }
+    },
+    "没有删除：%@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nothing was deleted: %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "削除できませんでした：%@"
           }
         }
       }
@@ -6432,6 +10448,86 @@
         }
       }
     },
+    "没有屏幕文字": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No screen text"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "画面のテキストなし"
+          }
+        }
+      }
+    },
+    "没有找到符合条件的感知数据": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No Matching Observations"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一致する観測データはありません"
+          }
+        }
+      }
+    },
+    "没有找到符合条件的记忆": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No matching memories"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一致する記憶はありません"
+          }
+        }
+      }
+    },
+    "没有摘要": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No summary"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "概要なし"
+          }
+        }
+      }
+    },
+    "没有撤销：%@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The grant wasn't revoked: %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "取り消せませんでした：%@"
+          }
+        }
+      }
+    },
     "没有活动数据": {
       "localizations": {
         "en": {
@@ -6444,6 +10540,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "活動データがありません"
+          }
+        }
+      }
+    },
+    "没有记录": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "None recorded"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "記録なし"
+          }
+        }
+      }
+    },
+    "没有记录来源关联。从旧的 Markdown 记忆导入的条目只有来源日期。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No source links recorded. Entries imported from the old Markdown memory only have source dates."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "出典のリンクが記録されていません。旧 Markdown の記憶から取り込んだ項目には出典の日付しかありません。"
           }
         }
       }
@@ -6465,6 +10593,22 @@
         }
       }
     },
+    "没有读取这些数据的授权。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "There is no grant to read this data."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このデータを読むためのアクセス許可がありません。"
+          }
+        }
+      }
+    },
     "没有辅助功能权限，无法替换。结果已复制到剪贴板。": {
       "extractionState": "stale",
       "localizations": {
@@ -6478,6 +10622,54 @@
           "stringUnit": {
             "state": "translated",
             "value": "アクセシビリティの許可がないため置き換えできません。結果をクリップボードにコピーしました。"
+          }
+        }
+      }
+    },
+    "活动": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Activity"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アクティビティ"
+          }
+        }
+      }
+    },
+    "活动记录": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Activity records"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "活動記録"
+          }
+        }
+      }
+    },
+    "活动（%lld）": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Activities (%lld)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アクティビティ（%lld）"
           }
         }
       }
@@ -6527,6 +10719,54 @@
           "stringUnit": {
             "state": "translated",
             "value": "選択範囲を推敲"
+          }
+        }
+      }
+    },
+    "添加字段": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add field"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "フィールドを追加"
+          }
+        }
+      }
+    },
+    "添加授权…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add Grant…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アクセス許可を追加…"
+          }
+        }
+      }
+    },
+    "清除关键词": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clear keywords"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "キーワードを消去"
           }
         }
       }
@@ -6627,6 +10867,22 @@
         }
       }
     },
+    "用户设定": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set by you"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自分で指定"
+          }
+        }
+      }
+    },
     "用结果替换原来选中的文字 (⌘↩)": {
       "extractionState": "stale",
       "localizations": {
@@ -6660,6 +10916,22 @@
         }
       }
     },
+    "由 Agent 读取主数据库里的感知数据，写下活动记录与长期记忆。切换之前现有的 Markdown 记忆仍是准的，这里的结果只保存在主数据库里用来对照，不会改动记忆文件。引擎沿用「记忆整理」选的模型；选择云端引擎后，L4（密码、密钥、密码管理器）以外的屏幕文字可能发给它。没有可用的模型时，只按屏幕记录写无模型的占位时间线。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "An agent reads the observations in the main database and writes activities and long-term memories. Until you switch, your existing Markdown memory stays authoritative; these results are kept only in the main database for comparison and don't change your memory files. The engine is the model chosen for memory consolidation; with a cloud engine, screen text other than L4 (passwords, keys, password managers) may be sent to it. Without a usable model, only a model-free placeholder timeline is written from the screen records."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "エージェントがメインデータベースの画面の記録を読み、アクティビティと長期記憶を書きます。切り替えるまでは既存の Markdown の記憶が正本で、ここでの結果は比較用にメインデータベースにだけ保存され、記憶ファイルは変更しません。エンジンは「記憶の整理」で選んだモデルを使います。クラウドのエンジンを選ぶと、L4（パスワード、キー、パスワードマネージャー）以外の画面の文字が送られる可能性があります。使えるモデルがないときは、画面の記録からモデルを使わない仮のタイムラインだけを書きます。"
+          }
+        }
+      }
+    },
     "由 Amai 根据每日记录自动维护。直接在文件中修改这部分会在下次整理时被覆盖，需要保留的内容请写在这部分之外。": {
       "localizations": {
         "en": {
@@ -6672,6 +10944,54 @@
           "stringUnit": {
             "state": "translated",
             "value": "Amai が日々の記録から自動で管理します。ファイルのこの部分を編集しても次回の整理で上書きされるため、残したい内容はこの部分の外に書いてください。"
+          }
+        }
+      }
+    },
+    "由来": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Origin"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "由来"
+          }
+        }
+      }
+    },
+    "由模型分类": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Classified by the model"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "モデルが分類"
+          }
+        }
+      }
+    },
+    "由这些数据生成、将一并删除的内容（%lld）": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Derived from this data and deleted with it (%lld)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このデータから作られ、一緒に削除される内容（%lld）"
           }
         }
       }
@@ -6837,6 +11157,38 @@
         }
       }
     },
+    "目前不保存截图，这里只有当时识别出来的屏幕文字。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Screenshots aren't saved yet; only the screen text recognized at the time is shown here."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "現在スクリーンショットは保存していません。ここにあるのは、その時に認識した画面のテキストだけです。"
+          }
+        }
+      }
+    },
+    "目前只有感知数据的授权由数据库强制执行。活动记录与记忆还没有迁入主数据库，这两类范围的授权要到迁移完成后才生效；在那之前，MCP 客户端能读哪些记忆分区仍由配置文件里的 mcp 设置决定。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "For now only grants for observations are enforced by the database. Activity records and memory haven’t moved into the main database yet, so grants for those scopes take effect only after that migration; until then, the mcp settings in the configuration file still decide which memory categories MCP clients can read."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "現在、データベースが強制するのは観測データのアクセス許可だけです。活動記録と記憶はまだメインデータベースに移行していないため、これらの範囲の許可は移行後に有効になります。それまでは、MCP クライアントが読める記憶の分野は設定ファイルの mcp 設定で決まります。"
+          }
+        }
+      }
+    },
     "目标": {
       "localizations": {
         "en": {
@@ -6901,6 +11253,54 @@
         }
       }
     },
+    "确认": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirm"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "確認"
+          }
+        }
+      }
+    },
+    "确认删除？": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete?"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "削除しますか？"
+          }
+        }
+      }
+    },
+    "确认发送范围…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirm sending scope…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "送信範囲を確認…"
+          }
+        }
+      }
+    },
     "确认并应用": {
       "localizations": {
         "en": {
@@ -6929,6 +11329,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "オンにする"
+          }
+        }
+      }
+    },
+    "确认这条记忆是对的。确认过的记忆，Amai 不会自动改写、合并、撤下或删除。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirm that this memory is right. Amai never rewrites, merges, retires or deletes a confirmed memory on its own."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この記憶が正しいことを確認します。確認した記憶を Amai が自動で書き換え・統合・取り下げ・削除することはありません。"
+          }
+        }
+      }
+    },
+    "社交": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Social"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ソーシャル"
           }
         }
       }
@@ -6997,6 +11429,22 @@
         }
       }
     },
+    "窗口信息": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Window"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ウィンドウ情報"
+          }
+        }
+      }
+    },
     "窗口处理失败（第 %lld 次）：%@": {
       "localizations": {
         "en": {
@@ -7009,6 +11457,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "ウィンドウの処理に失敗しました（%1$lld 回目）：%2$@"
+          }
+        }
+      }
+    },
+    "窗口标题": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Window title"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ウィンドウタイトル"
           }
         }
       }
@@ -7061,6 +11525,54 @@
         }
       }
     },
+    "笔记": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Note"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "メモ"
+          }
+        }
+      }
+    },
+    "笔记按你写下的原样保存，只有你能修改。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notes are kept exactly as you wrote them; only you can change them."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "メモは書いたとおりに保存され、変更できるのはあなただけです。"
+          }
+        }
+      }
+    },
+    "笔记（%lld）": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notes (%lld)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "メモ（%lld）"
+          }
+        }
+      }
+    },
     "等待浏览器授权…": {
       "localizations": {
         "en": {
@@ -7109,6 +11621,86 @@
         }
       }
     },
+    "等级上限": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Highest level"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "レベルの上限"
+          }
+        }
+      }
+    },
+    "等级只决定内容最多可以开放给谁；没有授权记录的外部 Agent 什么都读不到。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A level only sets how far content may be shared. An external agent without a grant can't read anything."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "レベルが決めるのは、内容をどこまで開示できるかだけです。アクセス許可のない外部エージェントは何も読めません。"
+          }
+        }
+      }
+    },
+    "等级没有修改：%@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The level wasn't changed: %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "レベルを変更できませんでした：%@"
+          }
+        }
+      }
+    },
+    "等级说明": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "About Levels"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "レベルについて"
+          }
+        }
+      }
+    },
+    "类型": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Type"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "種類"
+          }
+        }
+      }
+    },
     "粘贴 API Key": {
       "localizations": {
         "en": {
@@ -7137,6 +11729,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "システム"
+          }
+        }
+      }
+    },
+    "系统生成": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Generated"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "システム生成"
           }
         }
       }
@@ -7221,6 +11829,22 @@
         }
       }
     },
+    "结束时间不能早于开始时间。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The end time can't be earlier than the start time."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "終了時刻を開始時刻より前にはできません。"
+          }
+        }
+      }
+    },
     "结束时间必须晚于开始时间": {
       "localizations": {
         "en": {
@@ -7233,6 +11857,54 @@
           "stringUnit": {
             "state": "translated",
             "value": "終了時刻は開始時刻より後にしてください"
+          }
+        }
+      }
+    },
+    "结构化字段": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Structured fields"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "構造化フィールド"
+          }
+        }
+      }
+    },
+    "绝不发送给云端模型，也不会开放给任何外部 Agent，只在这台 Mac 上处理。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Never sent to a cloud model and never available to external agents. It is processed only on this Mac."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "クラウドモデルには決して送信されず、外部エージェントにも開示されません。この Mac 上でのみ処理されます。"
+          }
+        }
+      }
+    },
+    "继承自来源": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inherited from its source"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "元データから継承"
           }
         }
       }
@@ -7365,6 +12037,86 @@
         }
       }
     },
+    "编辑": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "編集"
+          }
+        }
+      }
+    },
+    "编辑活动": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit activity"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アクティビティを編集"
+          }
+        }
+      }
+    },
+    "编辑笔记": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit note"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "メモを編集"
+          }
+        }
+      }
+    },
+    "编辑记忆": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit memory"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "記憶を編集"
+          }
+        }
+      }
+    },
+    "缩短感知文本的保留期限？": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shorten the retention of observation text?"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "観測テキストの保持期間を短くしますか？"
+          }
+        }
+      }
+    },
     "缺少屏幕录制权限": {
       "localizations": {
         "en": {
@@ -7393,6 +12145,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "ネットワークエラー：%@"
+          }
+        }
+      }
+    },
+    "置信度": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confidence"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "確信度"
           }
         }
       }
@@ -7446,6 +12214,22 @@
         }
       }
     },
+    "自动分类": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Classified automatically"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自動分類"
+          }
+        }
+      }
+    },
     "自动跳过": {
       "localizations": {
         "en": {
@@ -7458,6 +12242,54 @@
           "stringUnit": {
             "state": "translated",
             "value": "自動でスキップ"
+          }
+        }
+      }
+    },
+    "自定义": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Custom"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "カスタム"
+          }
+        }
+      }
+    },
+    "自定义时间范围": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Custom time range"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "期間を指定"
+          }
+        }
+      }
+    },
+    "范围": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scope"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "範囲"
           }
         }
       }
@@ -7490,6 +12322,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "メニューバー"
+          }
+        }
+      }
+    },
+    "覆盖范围": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Coverage"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "範囲"
           }
         }
       }
@@ -7575,6 +12423,22 @@
         }
       }
     },
+    "记录 %lld 条 · 文字 %lld 份": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld records · %lld unique texts"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "記録 %lld 件 · テキスト %lld 件"
+          }
+        }
+      }
+    },
     "记忆": {
       "localizations": {
         "en": {
@@ -7587,6 +12451,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "記憶"
+          }
+        }
+      }
+    },
+    "记忆 · %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Memory · %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "記憶 · %@"
           }
         }
       }
@@ -7687,6 +12567,22 @@
         }
       }
     },
+    "记忆条目": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Memory entries"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "記憶の項目"
+          }
+        }
+      }
+    },
     "记忆来源": {
       "localizations": {
         "en": {
@@ -7715,6 +12611,54 @@
           "stringUnit": {
             "state": "translated",
             "value": "記憶の検索"
+          }
+        }
+      }
+    },
+    "记忆生成会检索并读取感知数据：除 L4（密码、密钥、密码管理器的内容）之外，屏幕上的文字、窗口标题与应用名都可能发送给 %@。截图只有在「隐私」里允许把图像发给云端引擎时才会发送。随时可以在这里关闭，或改回本机模型。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Memory generation searches and reads your observations: apart from L4 (passwords, keys, password manager content), screen text, window titles and app names may be sent to %@. Screenshots are sent only if you allow images for the cloud engine in Privacy. You can turn this off here or switch back to a local model at any time."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "記憶生成は画面の記録を検索して読みます。L4（パスワード、キー、パスワードマネージャーの内容）を除き、画面の文字、ウインドウのタイトル、アプリ名が %@ に送られる可能性があります。スクリーンショットは「プライバシー」でクラウドのエンジンへの画像送信を許可した場合にだけ送られます。ここでいつでもオフにするか、ローカルモデルに戻せます。"
+          }
+        }
+      }
+    },
+    "记忆生成的首次回溯范围 %lld 小时必须在 0 到 168 之间": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The initial look-back of %lld hours for memory generation must be between 0 and 168"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "記憶生成の初回の遡り範囲 %lld 時間は 0 から 168 の間でなければなりません"
+          }
+        }
+      }
+    },
+    "记忆生成（实验）": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Memory generation (experimental)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "記憶生成（試験的）"
           }
         }
       }
@@ -7847,6 +12791,38 @@
         }
       }
     },
+    "证据": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Evidence"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "根拠"
+          }
+        }
+      }
+    },
+    "证据没有读出来：%@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't read the evidence: %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "根拠を読み込めませんでした：%@"
+          }
+        }
+      }
+    },
     "诊断": {
       "localizations": {
         "en": {
@@ -7939,6 +12915,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "ターミナルで claude を実行してから /login を実行してください。"
+          }
+        }
+      }
+    },
+    "请填写 Agent 的名称，名称里不能有空格。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter the agent's name. It can't contain spaces."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "エージェントの名前を入力してください。空白は使えません。"
           }
         }
       }
@@ -8184,6 +13176,22 @@
         }
       }
     },
+    "超过期限的感知文本会在后台自动删除，删除后无法恢复。文本与图像的期限分别设置。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Observation text past its retention period is deleted automatically in the background and can't be recovered. Text and images have separate retention periods."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保持期間を過ぎた観測テキストはバックグラウンドで自動的に削除され、元に戻せません。テキストと画像の保持期間は別々に指定します。"
+          }
+        }
+      }
+    },
     "跟随系统": {
       "localizations": {
         "en": {
@@ -8196,6 +13204,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "システムに合わせる"
+          }
+        }
+      }
+    },
+    "跳到这条证据": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Go to this evidence"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この根拠へ移動"
           }
         }
       }
@@ -8264,6 +13288,22 @@
         }
       }
     },
+    "迁移时的初值": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Initial value from migration"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移行時の初期値"
+          }
+        }
+      }
+    },
     "运行中": {
       "localizations": {
         "en": {
@@ -8292,6 +13332,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "動作状況"
+          }
+        }
+      }
+    },
+    "还原": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revert"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "元に戻す"
+          }
+        }
+      }
+    },
+    "还有其他来源、会保留的内容（%lld）": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kept because it has other sources (%lld)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ほかの出典があるため残る内容（%lld）"
           }
         }
       }
@@ -8340,6 +13412,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "ローカルモデルがまだダウンロードされていません。「モデル」タブの画面理解でダウンロードできます。"
+          }
+        }
+      }
+    },
+    "还没有任何授权：外部 Agent 现在读不到任何数据。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "There are no grants yet: external agents can't read any data right now."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アクセス許可はまだありません。現在、外部エージェントはデータを一切読めません。"
           }
         }
       }
@@ -8408,6 +13496,22 @@
         }
       }
     },
+    "这一天没有活动记录。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No activities on this day."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この日のアクティビティはありません。"
+          }
+        }
+      }
+    },
     "这一天没有活动记录，或者还没有整理。": {
       "localizations": {
         "en": {
@@ -8468,6 +13572,150 @@
           "stringUnit": {
             "state": "translated",
             "value": "この日の 1 日のまとめはまだありません"
+          }
+        }
+      }
+    },
+    "这一天还没有笔记。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No notes on this day yet."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この日のメモはまだありません。"
+          }
+        }
+      }
+    },
+    "这一条受用户修改保护，不能由自动流程修改。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This item is protected by the user and can't be changed by an automatic process."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この項目はユーザーが保護しているため、自動処理では変更できません。"
+          }
+        }
+      }
+    },
+    "这一条已经不存在，可能刚被删除。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This item no longer exists; it may have just been deleted."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この項目はもうありません。削除されたばかりかもしれません。"
+          }
+        }
+      }
+    },
+    "这一次文字识别失败，没有保存屏幕文字。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Text recognition failed this time, so no screen text was saved."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この回は文字認識に失敗したため、画面のテキストは保存されていません。"
+          }
+        }
+      }
+    },
+    "这一次的画面里没有识别出文字。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No text was recognized on the screen this time."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この回の画面からは文字を認識できませんでした。"
+          }
+        }
+      }
+    },
+    "这一次跳过了文字识别，没有保存屏幕文字。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Text recognition was skipped this time, so no screen text was saved."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この回は文字認識をスキップしたため、画面のテキストは保存されていません。"
+          }
+        }
+      }
+    },
+    "这个 Agent 在这个范围已经有授权了，请直接修改那一条。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This agent already has a grant for this scope. Edit that one instead."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このエージェントには、この範囲のアクセス許可がすでにあります。そちらを編集してください。"
+          }
+        }
+      }
+    },
+    "这个 Agent 能读到不超过上限的内容。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This agent can read content at or below the limit."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このエージェントは上限以下の内容を読めます。"
+          }
+        }
+      }
+    },
+    "这个云端模型还没有确认发送范围：确认之前不会把屏幕文字发给它，只按屏幕记录写无模型的占位时间线。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The sending scope for this cloud model hasn't been confirmed: until it is, no screen text is sent to it and only a model-free placeholder timeline is written from the screen records."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このクラウドモデルの送信範囲はまだ確認されていません。確認するまで画面の文字は送られず、画面の記録からモデルを使わない仮のタイムラインだけを書きます。"
           }
         }
       }
@@ -8538,6 +13786,22 @@
         }
       }
     },
+    "这个范围的授权尚未生效：对应的数据还没有迁入主数据库。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grants for this scope aren't in effect yet: its data hasn't moved into the main database."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この範囲のアクセス許可はまだ有効ではありません。対応するデータがメインデータベースに移行していないためです。"
+          }
+        }
+      }
+    },
     "这些操作平时会自动进行，通常不需要手动执行。": {
       "localizations": {
         "en": {
@@ -8550,6 +13814,86 @@
           "stringUnit": {
             "state": "translated",
             "value": "これらは通常自動で行われるため、手動で実行する必要はほとんどありません。"
+          }
+        }
+      }
+    },
+    "这些记录不属于外部 Agent，在这里只能查看。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "These records don't belong to external agents and can only be viewed here."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "これらの記録は外部エージェントのものではないため、ここでは表示のみです。"
+          }
+        }
+      }
+    },
+    "这是一条应用切换记录：只记下了当时在前台的应用，没有屏幕文字。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This is an app-switch record: only the frontmost app was noted, with no screen text."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "これはアプリ切り替えの記録です。その時点で最前面にあったアプリだけを記録しており、画面のテキストはありません。"
+          }
+        }
+      }
+    },
+    "这条感知数据已不存在": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This Observation No Longer Exists"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この観測データはもうありません"
+          }
+        }
+      }
+    },
+    "这条授权不被允许，没有保存。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This grant isn't allowed and was not saved."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このアクセス許可は認められないため、保存されていません。"
+          }
+        }
+      }
+    },
+    "这条活动的开始时间改到了 %@，已移到那一天。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This activity now starts on %@ and has been moved to that day."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このアクティビティの開始日を %@ に変更し、その日に移動しました。"
           }
         }
       }
@@ -8570,6 +13914,230 @@
         }
       }
     },
+    "这条记录不属于外部 Agent，或者写法无法识别，不能在这里撤销。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This record doesn't belong to an external agent, or its form isn't recognized, so it can't be revoked here."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この記録は外部エージェントのものではないか、認識できない形式のため、ここでは取り消せません。"
+          }
+        }
+      }
+    },
+    "这条记忆、此前被合并进它的 %lld 条旧条目和 %lld 个历史版本会一起删除，无法恢复。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This memory, the %lld older entries merged into it and %lld history versions will be deleted. This can't be undone."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この記憶と、これに統合された古い項目 %lld 件、履歴 %lld 版が削除されます。元に戻せません。"
+          }
+        }
+      }
+    },
+    "这条记忆、此前被合并进它的旧条目和它的全部历史版本会一起删除，无法恢复。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This memory, the older entries merged into it and all of its history will be deleted. This can't be undone."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この記憶と、これに統合された古い項目、すべての履歴が削除されます。元に戻せません。"
+          }
+        }
+      }
+    },
+    "这条记忆不再有效：不再出现在记忆里，历史版本保留。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This memory is no longer valid: it stops appearing in your memories; its history is kept."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この記憶は無効になります：記憶には表示されなくなり、履歴は残ります。"
+          }
+        }
+      }
+    },
+    "这条记忆已不存在": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This memory no longer exists"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この記憶はもうありません"
+          }
+        }
+      }
+    },
+    "这条记忆已经被合并进另一条，请修改保留下来的那条。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This memory was merged into another one; edit the one that was kept."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この記憶は別の記憶に統合されています。残っている方を編集してください。"
+          }
+        }
+      }
+    },
+    "这条记忆由 Amai 整理，之后的整理可以改写、合并或撤下它。你编辑或确认之后，它就受你的保护。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amai assembled this memory; later runs may rewrite, merge or retire it. Once you edit or confirm it, it is protected by you."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この記憶は Amai が整理したもので、以後の整理で書き換え・統合・取り下げられることがあります。編集または確認すると、あなたが保護する記憶になります。"
+          }
+        }
+      }
+    },
+    "这条记忆还没有被修改过。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This memory has not been changed yet."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この記憶はまだ変更されていません。"
+          }
+        }
+      }
+    },
+    "这次要写的内容放在导出文件夹的 .conflicts 里，可以先比较两个版本。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The content that would have been written is in .conflicts inside the export folder, so you can compare the two versions first."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "書き込む予定だった内容は書き出し先の .conflicts にあるので、先に二つの版を比べられます。"
+          }
+        }
+      }
+    },
+    "这段内容出现的整个时间段（共 %lld 次）": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The whole period this content appeared (%lld×)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この内容が現れていた期間全体（%lld 回）"
+          }
+        }
+      }
+    },
+    "这段文字已经不在任何一条感知数据里。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This text is no longer in any observation."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このテキストはどの画面の記録にも含まれていません。"
+          }
+        }
+      }
+    },
+    "这段时间内没有已保存的感知数据。已经记下这段时间，之后不会再写入。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "There were no saved observations in this range. The range has been recorded, and nothing will be saved for it later."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この期間に保存済みの観測データはありませんでした。この期間を記録したため、あとから保存されることはありません。"
+          }
+        }
+      }
+    },
+    "这段时间内目前没有已保存的感知数据。继续删除会记下这段时间：还没有处理完的画面之后也不会写入。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No observations are saved for this range yet. If you continue, the range is recorded as deleted, so screens that haven't been processed yet won't be saved later either."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この期間に保存済みの観測データはまだありません。このまま削除すると、この期間が削除済みとして記録され、未処理の画面もあとから保存されなくなります。"
+          }
+        }
+      }
+    },
+    "这段时间没有感知数据": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No Observations in This Period"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この期間の観測データはありません"
+          }
+        }
+      }
+    },
     "这里只能浏览记忆文件。": {
       "localizations": {
         "en": {
@@ -8582,6 +14150,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "ここでは記憶ファイルだけを閲覧できます。"
+          }
+        }
+      }
+    },
+    "这里还没有记忆": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No memories yet"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "まだ記憶がありません"
+          }
+        }
+      }
+    },
+    "这项设置没有保存：%@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This setting wasn't saved: %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この設定を保存できませんでした：%@"
           }
         }
       }
@@ -8732,6 +14332,54 @@
         }
       }
     },
+    "选择一条感知数据": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Select an Observation"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "観測データを選択"
+          }
+        }
+      }
+    },
+    "选择一条活动或笔记": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Select an activity or note"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アクティビティまたはメモを選択"
+          }
+        }
+      }
+    },
+    "选择一条记忆": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Select a memory"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "記憶を選択"
+          }
+        }
+      }
+    },
     "选择屏幕理解模型": {
       "localizations": {
         "en": {
@@ -8808,6 +14456,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "この Mac でログイン済みの Claude Code を通じて呼び出し、サブスクリプションの利用枠を使います。"
+          }
+        }
+      }
+    },
+    "那里已经有一个不是由导出生成的同名文件。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A file with the same name that wasn't created by an export is already there."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "書き出しで作られたものではない同名のファイルがすでにあります。"
+          }
+        }
+      }
+    },
+    "那里的文件读不出来。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The file there can't be read."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "そこにあるファイルを読み込めません。"
           }
         }
       }
@@ -8956,6 +14636,22 @@
         }
       }
     },
+    "重新检索": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search Again"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "再検索"
+          }
+        }
+      }
+    },
     "重新生成": {
       "localizations": {
         "en": {
@@ -8968,6 +14664,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "再生成"
+          }
+        }
+      }
+    },
+    "重试": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Try Again"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "再試行"
           }
         }
       }
@@ -9085,6 +14797,22 @@
         }
       }
     },
+    "隐私等级": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Privacy Levels"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プライバシーレベル"
+          }
+        }
+      }
+    },
     "需要屏幕录制权限才能记录。在系统设置中允许后，需要重新启动 Amai 才会生效": {
       "localizations": {
         "en": {
@@ -9129,6 +14857,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "ログインが必要です：%@"
+          }
+        }
+      }
+    },
+    "预览是只读的：新建、编辑、确认、撤下、删除与调整等级都要等你确认切换之后才能使用。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The preview is read-only: creating, editing, confirming, retiring, deleting and changing levels become available after you confirm the switch."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プレビューは読み取り専用です。新規作成・編集・確認・取り下げ・削除・レベル変更は、切り替えを確認した後に使えます。"
           }
         }
       }
@@ -9209,6 +14953,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "プレビューモードでは記憶整理の設定は表示されません。"
+          }
+        }
+      }
+    },
+    "预设规则": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preset rule"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "既定のルール"
           }
         }
       }
@@ -9369,6 +15129,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "（モデルから回答がありませんでした）"
+          }
+        }
+      }
+    },
+    "（没有标题）": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "(No title)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "（タイトルなし）"
           }
         }
       }
