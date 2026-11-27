@@ -1,0 +1,93 @@
+{
+  "batchFirstReadMs" : 76.599999999999994,
+  "excludedRegionRects" : 0,
+  "experiment" : "E3-accessibility",
+  "generousLimits" : {
+    "elementTimeoutMs" : 200,
+    "maxNodes" : 50000,
+    "maxVisited" : 200000,
+    "totalBudgetMs" : 3000
+  },
+  "keptWindows" : 1,
+  "productionLimits" : {
+    "elementTimeoutMs" : 200,
+    "maxNodes" : 5000,
+    "maxVisited" : 15000,
+    "totalBudgetMs" : 250
+  },
+  "screenCaptureAvailable" : true,
+  "timestamp" : "2026-11-26T15:27:54Z",
+  "windows" : [
+    {
+      "axTerms" : 738,
+      "axTermsUnfiltered" : 877,
+      "category" : "browser",
+      "generousAll" : {
+        "available" : true,
+        "duplicateSegmentFraction" : 0.55200000000000005,
+        "elapsedMs" : 93,
+        "hasUnlocatedSecureField" : false,
+        "maxDepth" : 34,
+        "nodes" : 978,
+        "nodesWithoutFrame" : 0,
+        "secureFields" : 0,
+        "textChars" : 4823,
+        "textSegments" : 444,
+        "truncations" : [
+
+        ],
+        "visited" : 978,
+        "wallMs" : 93.299999999999997
+      },
+      "generousVisible" : {
+        "available" : true,
+        "duplicateSegmentFraction" : 0.40699999999999997,
+        "elapsedMs" : 117,
+        "hasUnlocatedSecureField" : false,
+        "maxDepth" : 34,
+        "nodes" : 502,
+        "nodesWithoutFrame" : 0,
+        "secureFields" : 0,
+        "textChars" : 3432,
+        "textSegments" : 248,
+        "truncations" : [
+
+        ],
+        "visited" : 798,
+        "wallMs" : 118
+      },
+      "index" : 0,
+      "isFocused" : true,
+      "production" : {
+        "firstMs" : 76.599999999999994,
+        "maxMs" : 76.599999999999994,
+        "nodes" : 502,
+        "p50Ms" : 63,
+        "p95Ms" : 76.599999999999994,
+        "reads" : 12,
+        "truncatedReads" : 0,
+        "truncations" : [
+
+        ],
+        "unavailableReads" : 0
+      },
+      "visibleFraction" : 1,
+      "vsOCR1080" : {
+        "axTermsInOCR" : 0.248,
+        "ocrChars" : 416,
+        "ocrLines" : 41,
+        "ocrTerms" : 199,
+        "ocrTermsInAX" : 0.92000000000000004,
+        "unfilteredAXTermsInOCR" : 0.20899999999999999
+      },
+      "vsOCRnative" : {
+        "axTermsInOCR" : 0.252,
+        "ocrChars" : 419,
+        "ocrLines" : 44,
+        "ocrTerms" : 202,
+        "ocrTermsInAX" : 0.92100000000000004,
+        "unfilteredAXTermsInOCR" : 0.21299999999999999
+      }
+    }
+  ]
+}

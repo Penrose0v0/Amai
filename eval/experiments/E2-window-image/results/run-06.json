@@ -1,0 +1,395 @@
+{
+  "conditions" : [
+    {
+      "condition" : "1080",
+      "displayCaptureMs" : 138,
+      "displays" : [
+        {
+          "assignMs" : 0.045999999999999999,
+          "blackoutMs" : 0,
+          "fullChars" : 531,
+          "fullLines" : 40,
+          "fullOCRMs" : 230.5,
+          "linesStraddlingWindows" : 0,
+          "pixels" : [
+            1662,
+            1080
+          ],
+          "repeatLineJaccard" : 1,
+          "unassignedLines" : 0
+        }
+      ],
+      "hiddenWindowsCapturedByM3" : [
+
+      ],
+      "layoutChangedDuringCapture" : false,
+      "totalMs" : {
+        "m1_fullScreenOCRAndAssign" : 230.59999999999999,
+        "m2_cropAndOCRPerWindow" : 235,
+        "m3_captureAndOCRPerWindow" : 267.19999999999999
+      },
+      "windows" : [
+        {
+          "category" : "browser",
+          "cropSizeScaling" : [
+            {
+              "areaFraction" : 0.5,
+              "chars" : 392,
+              "lines" : 37,
+              "ocrMs" : 181,
+              "pixels" : [
+                832,
+                1044
+              ],
+              "referenceChars" : 230,
+              "referenceLines" : 25,
+              "referenceLinesFound" : 0.59999999999999998,
+              "referenceTermsFound" : 0.93899999999999995
+            },
+            {
+              "areaFraction" : 0.25,
+              "chars" : 181,
+              "lines" : 18,
+              "ocrMs" : 105.5,
+              "pixels" : [
+                832,
+                523
+              ],
+              "referenceChars" : 113,
+              "referenceLines" : 12,
+              "referenceLinesFound" : 0.66700000000000004,
+              "referenceTermsFound" : 0.97399999999999998
+            },
+            {
+              "areaFraction" : 0.125,
+              "chars" : 88,
+              "lines" : 11,
+              "ocrMs" : 73.099999999999994,
+              "pixels" : [
+                416,
+                523
+              ],
+              "referenceChars" : 88,
+              "referenceLines" : 10,
+              "referenceLinesFound" : 0.59999999999999998,
+              "referenceTermsFound" : 0.97299999999999998
+            },
+            {
+              "areaFraction" : 0.0625,
+              "chars" : 39,
+              "lines" : 4,
+              "ocrMs" : 43.799999999999997,
+              "pixels" : [
+                416,
+                262
+              ],
+              "referenceChars" : 42,
+              "referenceLines" : 4,
+              "referenceLinesFound" : 0.5,
+              "referenceTermsFound" : 0.81799999999999995
+            }
+          ],
+          "framePoints" : [
+            1512,
+            949
+          ],
+          "index" : 0,
+          "isFocused" : true,
+          "m1" : {
+            "chars" : 531,
+            "lines" : 40,
+            "meanConfidence" : 0.60999999999999999
+          },
+          "m1_vs_m2" : {
+            "lineJaccard" : 0.48999999999999999,
+            "M1LinesInM2" : 0.65800000000000003,
+            "M1TermsInM2" : 0.96999999999999997,
+            "M2LinesInM1" : 0.65800000000000003,
+            "M2TermsInM1" : 0.98299999999999998,
+            "termJaccard" : 0.95399999999999996
+          },
+          "m2" : {
+            "chars" : 529,
+            "cropMs" : 0.01,
+            "cropPixels" : [
+              1662,
+              1044
+            ],
+            "lines" : 39,
+            "meanConfidence" : 0.61799999999999999,
+            "ocrMs" : 235
+          },
+          "m2_vs_m3" : {
+            "lineJaccard" : 0.47099999999999997,
+            "M2LinesInM3" : 0.63200000000000001,
+            "M2TermsInM3" : 0.96599999999999997,
+            "M3LinesInM2" : 0.64900000000000002,
+            "M3TermsInM2" : 0.97399999999999998,
+            "termJaccard" : 0.94099999999999995
+          },
+          "m3" : {
+            "captureMs" : 35.5,
+            "chars" : 528,
+            "charsOutsideVisibleRegion" : 0,
+            "hiddenCharFraction" : 0,
+            "lines" : 38,
+            "linesOutsideVisibleRegion" : 0,
+            "meanConfidence" : 0.67100000000000004,
+            "ocrMs" : 231.69999999999999,
+            "pixels" : [
+              1662,
+              1042
+            ]
+          },
+          "simulatedOcclusion" : {
+            "hiddenCharFractionIfCapturedWhole" : 0.151,
+            "linesStraddlingBoundary" : 0,
+            "m1" : {
+              "chars" : 447,
+              "lines" : 40,
+              "meanConfidence" : 0.60999999999999999
+            },
+            "m1_vs_reference" : {
+              "lineJaccard" : 0.44,
+              "M1LinesInRef" : 0.57899999999999996,
+              "M1TermsInRef" : 0.90200000000000002,
+              "RefLinesInM1" : 0.64700000000000002,
+              "RefTermsInM1" : 0.91600000000000004,
+              "termJaccard" : 0.83299999999999996
+            },
+            "m1Ms" : 263.80000000000001,
+            "m2" : {
+              "chars" : 449,
+              "lines" : 36,
+              "meanConfidence" : 0.64400000000000002
+            },
+            "m2_vs_reference" : {
+              "lineJaccard" : 0.32100000000000001,
+              "M2LinesInRef" : 0.47199999999999998,
+              "M2TermsInRef" : 0.90000000000000002,
+              "RefLinesInM2" : 0.5,
+              "RefTermsInM2" : 0.89500000000000002,
+              "termJaccard" : 0.81399999999999995
+            },
+            "m2Ms" : 202.09999999999999,
+            "occludedAreaFraction" : 0.33000000000000002,
+            "referenceChars" : 451,
+            "referenceLines" : 36
+          },
+          "visibleFraction" : 1,
+          "zOrder" : 0
+        }
+      ]
+    },
+    {
+      "condition" : "native",
+      "displayCaptureMs" : 65.799999999999997,
+      "displays" : [
+        {
+          "assignMs" : 0.031,
+          "blackoutMs" : 0,
+          "fullChars" : 541,
+          "fullLines" : 43,
+          "fullOCRMs" : 243.5,
+          "linesStraddlingWindows" : 0,
+          "pixels" : [
+            3024,
+            1964
+          ],
+          "repeatLineJaccard" : 1,
+          "unassignedLines" : 0
+        }
+      ],
+      "hiddenWindowsCapturedByM3" : [
+
+      ],
+      "layoutChangedDuringCapture" : false,
+      "totalMs" : {
+        "m1_fullScreenOCRAndAssign" : 243.5,
+        "m2_cropAndOCRPerWindow" : 229.80000000000001,
+        "m3_captureAndOCRPerWindow" : 273.60000000000002
+      },
+      "windows" : [
+        {
+          "category" : "browser",
+          "cropSizeScaling" : [
+            {
+              "areaFraction" : 0.5,
+              "chars" : 390,
+              "lines" : 41,
+              "ocrMs" : 191.69999999999999,
+              "pixels" : [
+                1512,
+                1898
+              ],
+              "referenceChars" : 234,
+              "referenceLines" : 27,
+              "referenceLinesFound" : 0.76000000000000001,
+              "referenceTermsFound" : 0.96399999999999997
+            },
+            {
+              "areaFraction" : 0.25,
+              "chars" : 181,
+              "lines" : 19,
+              "ocrMs" : 123.90000000000001,
+              "pixels" : [
+                1512,
+                949
+              ],
+              "referenceChars" : 118,
+              "referenceLines" : 14,
+              "referenceLinesFound" : 0.75,
+              "referenceTermsFound" : 0.92700000000000005
+            },
+            {
+              "areaFraction" : 0.125,
+              "chars" : 91,
+              "lines" : 12,
+              "ocrMs" : 93.900000000000006,
+              "pixels" : [
+                756,
+                949
+              ],
+              "referenceChars" : 92,
+              "referenceLines" : 12,
+              "referenceLinesFound" : 0.80000000000000004,
+              "referenceTermsFound" : 0.89700000000000002
+            },
+            {
+              "areaFraction" : 0.0625,
+              "chars" : 43,
+              "lines" : 4,
+              "ocrMs" : 57.600000000000001,
+              "pixels" : [
+                756,
+                475
+              ],
+              "referenceChars" : 45,
+              "referenceLines" : 5,
+              "referenceLinesFound" : 0.5,
+              "referenceTermsFound" : 0.91700000000000004
+            }
+          ],
+          "framePoints" : [
+            1512,
+            949
+          ],
+          "index" : 0,
+          "isFocused" : true,
+          "m1" : {
+            "chars" : 541,
+            "lines" : 43,
+            "meanConfidence" : 0.59799999999999998
+          },
+          "m1_vs_m2" : {
+            "lineJaccard" : 0.58299999999999996,
+            "M1LinesInM2" : 0.71799999999999997,
+            "M1TermsInM2" : 0.98299999999999998,
+            "M2LinesInM1" : 0.75700000000000001,
+            "M2TermsInM1" : 0.996,
+            "termJaccard" : 0.97899999999999998
+          },
+          "m2" : {
+            "chars" : 533,
+            "cropMs" : 0.01,
+            "cropPixels" : [
+              3024,
+              1898
+            ],
+            "lines" : 40,
+            "meanConfidence" : 0.65000000000000002,
+            "ocrMs" : 229.80000000000001
+          },
+          "m2_vs_m3" : {
+            "lineJaccard" : 1,
+            "M2LinesInM3" : 1,
+            "M2TermsInM3" : 0.996,
+            "M3LinesInM2" : 1,
+            "M3TermsInM2" : 1,
+            "termJaccard" : 0.996
+          },
+          "m3" : {
+            "captureMs" : 36.600000000000001,
+            "chars" : 532,
+            "charsOutsideVisibleRegion" : 0,
+            "hiddenCharFraction" : 0,
+            "lines" : 39,
+            "linesOutsideVisibleRegion" : 0,
+            "meanConfidence" : 0.65900000000000003,
+            "ocrMs" : 237,
+            "pixels" : [
+              3024,
+              1898
+            ]
+          },
+          "simulatedOcclusion" : {
+            "hiddenCharFractionIfCapturedWhole" : 0.14999999999999999,
+            "linesStraddlingBoundary" : 0,
+            "m1" : {
+              "chars" : 451,
+              "lines" : 38,
+              "meanConfidence" : 0.65000000000000002
+            },
+            "m1_vs_reference" : {
+              "lineJaccard" : 0.61399999999999999,
+              "M1LinesInRef" : 0.75,
+              "M1TermsInRef" : 0.92700000000000005,
+              "RefLinesInM1" : 0.77100000000000002,
+              "RefTermsInM1" : 0.94699999999999995,
+              "termJaccard" : 0.88200000000000001
+            },
+            "m1Ms" : 283.60000000000002,
+            "m2" : {
+              "chars" : 455,
+              "lines" : 37,
+              "meanConfidence" : 0.66500000000000004
+            },
+            "m2_vs_reference" : {
+              "lineJaccard" : 0.47899999999999998,
+              "M2LinesInRef" : 0.63900000000000001,
+              "M2TermsInRef" : 0.92200000000000004,
+              "RefLinesInM2" : 0.65700000000000003,
+              "RefTermsInM2" : 0.93700000000000006,
+              "termJaccard" : 0.86799999999999999
+            },
+            "m2Ms" : 212.19999999999999,
+            "occludedAreaFraction" : 0.33000000000000002,
+            "referenceChars" : 460,
+            "referenceLines" : 38
+          },
+          "visibleFraction" : 1,
+          "zOrder" : 0
+        }
+      ]
+    }
+  ],
+  "experiment" : "E2-window-image",
+  "layout" : {
+    "displayPoints" : [
+      [
+        1512,
+        982
+      ]
+    ],
+    "displays" : 1,
+    "displayScale" : [
+      2
+    ],
+    "excludedAreaFractionOfDisplays" : 0,
+    "excludedRegionRects" : 0,
+    "inventoryMs" : 10.65,
+    "keptWindows" : 1,
+    "rawNormalLayerWindows" : 2,
+    "rawUpperLayerWindows" : 5,
+    "rawWindows" : 8,
+    "upperLayerWindowsCoveringHalfADisplay" : 0,
+    "visibleFractions" : [
+      1
+    ],
+    "visibleRegionRectCounts" : [
+      1
+    ]
+  },
+  "repeats" : 3,
+  "timestamp" : "2026-11-26T15:31:07Z"
+}

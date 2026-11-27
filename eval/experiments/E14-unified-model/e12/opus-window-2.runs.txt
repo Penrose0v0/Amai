@@ -1,0 +1,8 @@
+status completed · steps 5 · tool calls 5
+tokens in 58620 / out 95
+status completed · steps 6 · tool calls 11
+tokens in 85232 / out 572
+status completed · steps 9 · tool calls 19
+tokens in 191298 / out 202
+status completed · steps 8 · tool calls 12
+tokens in 128215 / out 85

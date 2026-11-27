@@ -1,0 +1,621 @@
+{
+  "baselineRecoveredFraction" : 0.125,
+  "coveredInputsPixelIdentical" : true,
+  "coveredOutputsIdentical" : {
+    "heic q0.5" : true,
+    "hevc q0.55 (decoded pixels)" : true,
+    "jpeg q0.5" : true
+  },
+  "encoderDeterministic" : {
+    "heic q0.5" : true,
+    "hevc q0.55 (decoded pixels)" : true,
+    "jpeg q0.5" : true
+  },
+  "note" : "秘密是为实验编造的字符串。OCR 用 VisionTextRecognizer（.accurate）。",
+  "rows" : [
+    {
+      "cover" : "none",
+      "format" : "png (lossless)",
+      "maxRecoveredFraction" : 1,
+      "meanRecoveredFraction" : 0.8464052287581699,
+      "secretsReadBackExactly" : 1
+    },
+    {
+      "cover" : "boxPlus2",
+      "format" : "png (lossless)",
+      "maxLumaInsideCover" : 0,
+      "maxRecoveredFraction" : 0.125,
+      "meanRecoveredFraction" : 0.10866013071895425,
+      "secretsReadBackExactly" : 0
+    },
+    {
+      "cover" : "boxExact",
+      "format" : "png (lossless)",
+      "maxLumaInsideCover" : 0,
+      "maxRecoveredFraction" : 0.125,
+      "meanRecoveredFraction" : 0.10866013071895425,
+      "secretsReadBackExactly" : 0
+    },
+    {
+      "cover" : "lower60",
+      "format" : "png (lossless)",
+      "maxLumaInsideCover" : 0,
+      "maxRecoveredFraction" : 0.125,
+      "meanRecoveredFraction" : 0.10866013071895425,
+      "secretsReadBackExactly" : 0
+    },
+    {
+      "cover" : "upper60",
+      "format" : "png (lossless)",
+      "maxLumaInsideCover" : 0,
+      "maxRecoveredFraction" : 0.125,
+      "meanRecoveredFraction" : 0.10866013071895425,
+      "secretsReadBackExactly" : 0
+    },
+    {
+      "cover" : "lower40",
+      "format" : "png (lossless)",
+      "maxLumaInsideCover" : 0,
+      "maxRecoveredFraction" : 0.17647058823529413,
+      "meanRecoveredFraction" : 0.12826797385620917,
+      "secretsReadBackExactly" : 0
+    },
+    {
+      "cover" : "middle30",
+      "format" : "png (lossless)",
+      "maxLumaInsideCover" : 0,
+      "maxRecoveredFraction" : 0.125,
+      "meanRecoveredFraction" : 0.10866013071895425,
+      "secretsReadBackExactly" : 0
+    },
+    {
+      "cover" : "none",
+      "format" : "heic q0.3",
+      "maxRecoveredFraction" : 1,
+      "meanRecoveredFraction" : 0.7908496732026143,
+      "secretsReadBackExactly" : 1
+    },
+    {
+      "cover" : "boxPlus2",
+      "format" : "heic q0.3",
+      "maxLumaInsideCover" : 16,
+      "maxRecoveredFraction" : 0.125,
+      "maxRecoveredFractionAmplified" : 0.125,
+      "meanRecoveredFraction" : 0.10866013071895425,
+      "secretsReadBackExactly" : 0
+    },
+    {
+      "cover" : "boxExact",
+      "format" : "heic q0.3",
+      "maxLumaInsideCover" : 12,
+      "maxRecoveredFraction" : 0.125,
+      "maxRecoveredFractionAmplified" : 0.125,
+      "meanRecoveredFraction" : 0.10866013071895425,
+      "secretsReadBackExactly" : 0
+    },
+    {
+      "cover" : "lower60",
+      "format" : "heic q0.3",
+      "maxLumaInsideCover" : 22,
+      "maxRecoveredFraction" : 0.125,
+      "maxRecoveredFractionAmplified" : 0.125,
+      "meanRecoveredFraction" : 0.10866013071895425,
+      "secretsReadBackExactly" : 0
+    },
+    {
+      "cover" : "upper60",
+      "format" : "heic q0.3",
+      "maxLumaInsideCover" : 27,
+      "maxRecoveredFraction" : 0.125,
+      "maxRecoveredFractionAmplified" : 0.17647058823529413,
+      "meanRecoveredFraction" : 0.10866013071895425,
+      "secretsReadBackExactly" : 0
+    },
+    {
+      "cover" : "lower40",
+      "format" : "heic q0.3",
+      "maxLumaInsideCover" : 22,
+      "maxRecoveredFraction" : 0.125,
+      "maxRecoveredFractionAmplified" : 0.125,
+      "meanRecoveredFraction" : 0.10866013071895425,
+      "secretsReadBackExactly" : 0
+    },
+    {
+      "cover" : "middle30",
+      "format" : "heic q0.3",
+      "maxLumaInsideCover" : 23,
+      "maxRecoveredFraction" : 0.125,
+      "maxRecoveredFractionAmplified" : 0.125,
+      "meanRecoveredFraction" : 0.10866013071895425,
+      "secretsReadBackExactly" : 0
+    },
+    {
+      "cover" : "none",
+      "format" : "heic q0.5",
+      "maxRecoveredFraction" : 1,
+      "meanRecoveredFraction" : 0.7769607843137255,
+      "secretsReadBackExactly" : 1
+    },
+    {
+      "cover" : "boxPlus2",
+      "format" : "heic q0.5",
+      "maxLumaInsideCover" : 7,
+      "maxRecoveredFraction" : 0.125,
+      "maxRecoveredFractionAmplified" : 0.125,
+      "meanRecoveredFraction" : 0.10866013071895425,
+      "secretsReadBackExactly" : 0
+    },
+    {
+      "cover" : "boxExact",
+      "format" : "heic q0.5",
+      "maxLumaInsideCover" : 11,
+      "maxRecoveredFraction" : 0.125,
+      "maxRecoveredFractionAmplified" : 0.125,
+      "meanRecoveredFraction" : 0.10866013071895425,
+      "secretsReadBackExactly" : 0
+    },
+    {
+      "cover" : "lower60",
+      "format" : "heic q0.5",
+      "maxLumaInsideCover" : 10,
+      "maxRecoveredFraction" : 0.125,
+      "maxRecoveredFractionAmplified" : 0.125,
+      "meanRecoveredFraction" : 0.10866013071895425,
+      "secretsReadBackExactly" : 0
+    },
+    {
+      "cover" : "upper60",
+      "format" : "heic q0.5",
+      "maxLumaInsideCover" : 9,
+      "maxRecoveredFraction" : 0.125,
+      "maxRecoveredFractionAmplified" : 0.125,
+      "meanRecoveredFraction" : 0.10866013071895425,
+      "secretsReadBackExactly" : 0
+    },
+    {
+      "cover" : "lower40",
+      "format" : "heic q0.5",
+      "maxLumaInsideCover" : 12,
+      "maxRecoveredFraction" : 0.125,
+      "maxRecoveredFractionAmplified" : 0.125,
+      "meanRecoveredFraction" : 0.10866013071895425,
+      "secretsReadBackExactly" : 0
+    },
+    {
+      "cover" : "middle30",
+      "format" : "heic q0.5",
+      "maxLumaInsideCover" : 12,
+      "maxRecoveredFraction" : 0.125,
+      "maxRecoveredFractionAmplified" : 0.125,
+      "meanRecoveredFraction" : 0.10866013071895425,
+      "secretsReadBackExactly" : 0
+    },
+    {
+      "cover" : "none",
+      "format" : "heic q0.9",
+      "maxRecoveredFraction" : 1,
+      "meanRecoveredFraction" : 0.8464052287581699,
+      "secretsReadBackExactly" : 1
+    },
+    {
+      "cover" : "boxPlus2",
+      "format" : "heic q0.9",
+      "maxLumaInsideCover" : 2,
+      "maxRecoveredFraction" : 0.125,
+      "maxRecoveredFractionAmplified" : 0.125,
+      "meanRecoveredFraction" : 0.10866013071895425,
+      "secretsReadBackExactly" : 0
+    },
+    {
+      "cover" : "boxExact",
+      "format" : "heic q0.9",
+      "maxLumaInsideCover" : 1,
+      "maxRecoveredFraction" : 0.125,
+      "maxRecoveredFractionAmplified" : 0.125,
+      "meanRecoveredFraction" : 0.10866013071895425,
+      "secretsReadBackExactly" : 0
+    },
+    {
+      "cover" : "lower60",
+      "format" : "heic q0.9",
+      "maxLumaInsideCover" : 2,
+      "maxRecoveredFraction" : 0.125,
+      "maxRecoveredFractionAmplified" : 0.125,
+      "meanRecoveredFraction" : 0.10866013071895425,
+      "secretsReadBackExactly" : 0
+    },
+    {
+      "cover" : "upper60",
+      "format" : "heic q0.9",
+      "maxLumaInsideCover" : 4,
+      "maxRecoveredFraction" : 0.125,
+      "maxRecoveredFractionAmplified" : 0.125,
+      "meanRecoveredFraction" : 0.10866013071895425,
+      "secretsReadBackExactly" : 0
+    },
+    {
+      "cover" : "lower40",
+      "format" : "heic q0.9",
+      "maxLumaInsideCover" : 2,
+      "maxRecoveredFraction" : 0.125,
+      "maxRecoveredFractionAmplified" : 0.125,
+      "meanRecoveredFraction" : 0.10866013071895425,
+      "secretsReadBackExactly" : 0
+    },
+    {
+      "cover" : "middle30",
+      "format" : "heic q0.9",
+      "maxLumaInsideCover" : 2,
+      "maxRecoveredFraction" : 0.125,
+      "maxRecoveredFractionAmplified" : 0.125,
+      "meanRecoveredFraction" : 0.10866013071895425,
+      "secretsReadBackExactly" : 0
+    },
+    {
+      "cover" : "none",
+      "format" : "jpeg q0.3",
+      "maxRecoveredFraction" : 1,
+      "meanRecoveredFraction" : 0.8300653594771242,
+      "secretsReadBackExactly" : 1
+    },
+    {
+      "cover" : "boxPlus2",
+      "format" : "jpeg q0.3",
+      "maxLumaInsideCover" : 44,
+      "maxRecoveredFraction" : 0.125,
+      "maxRecoveredFractionAmplified" : 0.125,
+      "meanRecoveredFraction" : 0.10866013071895425,
+      "secretsReadBackExactly" : 0
+    },
+    {
+      "cover" : "boxExact",
+      "format" : "jpeg q0.3",
+      "maxLumaInsideCover" : 32,
+      "maxRecoveredFraction" : 0.125,
+      "maxRecoveredFractionAmplified" : 0.125,
+      "meanRecoveredFraction" : 0.10866013071895425,
+      "secretsReadBackExactly" : 0
+    },
+    {
+      "cover" : "lower60",
+      "format" : "jpeg q0.3",
+      "maxLumaInsideCover" : 44,
+      "maxRecoveredFraction" : 0.125,
+      "maxRecoveredFractionAmplified" : 0.125,
+      "meanRecoveredFraction" : 0.10866013071895425,
+      "secretsReadBackExactly" : 0
+    },
+    {
+      "cover" : "upper60",
+      "format" : "jpeg q0.3",
+      "maxLumaInsideCover" : 51,
+      "maxRecoveredFraction" : 0.125,
+      "maxRecoveredFractionAmplified" : 0.125,
+      "meanRecoveredFraction" : 0.10866013071895425,
+      "secretsReadBackExactly" : 0
+    },
+    {
+      "cover" : "lower40",
+      "format" : "jpeg q0.3",
+      "maxLumaInsideCover" : 51,
+      "maxRecoveredFraction" : 0.17647058823529413,
+      "maxRecoveredFractionAmplified" : 0.125,
+      "meanRecoveredFraction" : 0.12826797385620917,
+      "secretsReadBackExactly" : 0
+    },
+    {
+      "cover" : "middle30",
+      "format" : "jpeg q0.3",
+      "maxLumaInsideCover" : 51,
+      "maxRecoveredFraction" : 0.125,
+      "maxRecoveredFractionAmplified" : 0.125,
+      "meanRecoveredFraction" : 0.10866013071895425,
+      "secretsReadBackExactly" : 0
+    },
+    {
+      "cover" : "none",
+      "format" : "jpeg q0.5",
+      "maxRecoveredFraction" : 1,
+      "meanRecoveredFraction" : 0.7875816993464052,
+      "secretsReadBackExactly" : 1
+    },
+    {
+      "cover" : "boxPlus2",
+      "format" : "jpeg q0.5",
+      "maxLumaInsideCover" : 20,
+      "maxRecoveredFraction" : 0.125,
+      "maxRecoveredFractionAmplified" : 0.125,
+      "meanRecoveredFraction" : 0.10866013071895425,
+      "secretsReadBackExactly" : 0
+    },
+    {
+      "cover" : "boxExact",
+      "format" : "jpeg q0.5",
+      "maxLumaInsideCover" : 13,
+      "maxRecoveredFraction" : 0.125,
+      "maxRecoveredFractionAmplified" : 0.125,
+      "meanRecoveredFraction" : 0.10866013071895425,
+      "secretsReadBackExactly" : 0
+    },
+    {
+      "cover" : "lower60",
+      "format" : "jpeg q0.5",
+      "maxLumaInsideCover" : 23,
+      "maxRecoveredFraction" : 0.125,
+      "maxRecoveredFractionAmplified" : 0.125,
+      "meanRecoveredFraction" : 0.10866013071895425,
+      "secretsReadBackExactly" : 0
+    },
+    {
+      "cover" : "upper60",
+      "format" : "jpeg q0.5",
+      "maxLumaInsideCover" : 33,
+      "maxRecoveredFraction" : 0.125,
+      "maxRecoveredFractionAmplified" : 0.125,
+      "meanRecoveredFraction" : 0.10866013071895425,
+      "secretsReadBackExactly" : 0
+    },
+    {
+      "cover" : "lower40",
+      "format" : "jpeg q0.5",
+      "maxLumaInsideCover" : 25,
+      "maxRecoveredFraction" : 0.125,
+      "maxRecoveredFractionAmplified" : 0.125,
+      "meanRecoveredFraction" : 0.10866013071895425,
+      "secretsReadBackExactly" : 0
+    },
+    {
+      "cover" : "middle30",
+      "format" : "jpeg q0.5",
+      "maxLumaInsideCover" : 27,
+      "maxRecoveredFraction" : 0.125,
+      "maxRecoveredFractionAmplified" : 0.125,
+      "meanRecoveredFraction" : 0.10866013071895425,
+      "secretsReadBackExactly" : 0
+    },
+    {
+      "cover" : "none",
+      "format" : "jpeg q0.9",
+      "maxRecoveredFraction" : 1,
+      "meanRecoveredFraction" : 0.8464052287581699,
+      "secretsReadBackExactly" : 1
+    },
+    {
+      "cover" : "boxPlus2",
+      "format" : "jpeg q0.9",
+      "maxLumaInsideCover" : 4,
+      "maxRecoveredFraction" : 0.125,
+      "maxRecoveredFractionAmplified" : 0.125,
+      "meanRecoveredFraction" : 0.10866013071895425,
+      "secretsReadBackExactly" : 0
+    },
+    {
+      "cover" : "boxExact",
+      "format" : "jpeg q0.9",
+      "maxLumaInsideCover" : 4,
+      "maxRecoveredFraction" : 0.125,
+      "maxRecoveredFractionAmplified" : 0.125,
+      "meanRecoveredFraction" : 0.10866013071895425,
+      "secretsReadBackExactly" : 0
+    },
+    {
+      "cover" : "lower60",
+      "format" : "jpeg q0.9",
+      "maxLumaInsideCover" : 6,
+      "maxRecoveredFraction" : 0.125,
+      "maxRecoveredFractionAmplified" : 0.125,
+      "meanRecoveredFraction" : 0.10866013071895425,
+      "secretsReadBackExactly" : 0
+    },
+    {
+      "cover" : "upper60",
+      "format" : "jpeg q0.9",
+      "maxLumaInsideCover" : 5,
+      "maxRecoveredFraction" : 0.125,
+      "maxRecoveredFractionAmplified" : 0.125,
+      "meanRecoveredFraction" : 0.10866013071895425,
+      "secretsReadBackExactly" : 0
+    },
+    {
+      "cover" : "lower40",
+      "format" : "jpeg q0.9",
+      "maxLumaInsideCover" : 6,
+      "maxRecoveredFraction" : 0.17647058823529413,
+      "maxRecoveredFractionAmplified" : 0.20833333333333334,
+      "meanRecoveredFraction" : 0.12826797385620917,
+      "secretsReadBackExactly" : 0
+    },
+    {
+      "cover" : "middle30",
+      "format" : "jpeg q0.9",
+      "maxLumaInsideCover" : 5,
+      "maxRecoveredFraction" : 0.125,
+      "maxRecoveredFractionAmplified" : 0.125,
+      "meanRecoveredFraction" : 0.10866013071895425,
+      "secretsReadBackExactly" : 0
+    },
+    {
+      "cover" : "none",
+      "format" : "hevc q0.55 keyframe",
+      "maxRecoveredFraction" : 1,
+      "meanRecoveredFraction" : 0.7908496732026143,
+      "secretsReadBackExactly" : 1
+    },
+    {
+      "cover" : "boxPlus2",
+      "format" : "hevc q0.55 keyframe",
+      "maxLumaInsideCover" : 10,
+      "maxRecoveredFraction" : 0.125,
+      "maxRecoveredFractionAmplified" : 0.125,
+      "meanRecoveredFraction" : 0.10866013071895425,
+      "secretsReadBackExactly" : 0
+    },
+    {
+      "cover" : "boxExact",
+      "format" : "hevc q0.55 keyframe",
+      "maxLumaInsideCover" : 10,
+      "maxRecoveredFraction" : 0.125,
+      "maxRecoveredFractionAmplified" : 0.125,
+      "meanRecoveredFraction" : 0.10866013071895425,
+      "secretsReadBackExactly" : 0
+    },
+    {
+      "cover" : "lower60",
+      "format" : "hevc q0.55 keyframe",
+      "maxLumaInsideCover" : 15,
+      "maxRecoveredFraction" : 0.125,
+      "maxRecoveredFractionAmplified" : 0.125,
+      "meanRecoveredFraction" : 0.10866013071895425,
+      "secretsReadBackExactly" : 0
+    },
+    {
+      "cover" : "upper60",
+      "format" : "hevc q0.55 keyframe",
+      "maxLumaInsideCover" : 28,
+      "maxRecoveredFraction" : 0.125,
+      "maxRecoveredFractionAmplified" : 0.125,
+      "meanRecoveredFraction" : 0.10866013071895425,
+      "secretsReadBackExactly" : 0
+    },
+    {
+      "cover" : "lower40",
+      "format" : "hevc q0.55 keyframe",
+      "maxLumaInsideCover" : 10,
+      "maxRecoveredFraction" : 0.125,
+      "maxRecoveredFractionAmplified" : 0.16666666666666666,
+      "meanRecoveredFraction" : 0.10866013071895425,
+      "secretsReadBackExactly" : 0
+    },
+    {
+      "cover" : "middle30",
+      "format" : "hevc q0.55 keyframe",
+      "maxLumaInsideCover" : 14,
+      "maxRecoveredFraction" : 0.125,
+      "maxRecoveredFractionAmplified" : 0.125,
+      "meanRecoveredFraction" : 0.10866013071895425,
+      "secretsReadBackExactly" : 0
+    },
+    {
+      "cover" : "none",
+      "format" : "hevc q0.55 P-frame after blank",
+      "maxRecoveredFraction" : 1,
+      "meanRecoveredFraction" : 0.7320261437908497,
+      "secretsReadBackExactly" : 1
+    },
+    {
+      "cover" : "boxPlus2",
+      "format" : "hevc q0.55 P-frame after blank",
+      "maxLumaInsideCover" : 13,
+      "maxRecoveredFraction" : 0.125,
+      "maxRecoveredFractionAmplified" : 0.125,
+      "meanRecoveredFraction" : 0.10866013071895425,
+      "secretsReadBackExactly" : 0
+    },
+    {
+      "cover" : "boxExact",
+      "format" : "hevc q0.55 P-frame after blank",
+      "maxLumaInsideCover" : 7,
+      "maxRecoveredFraction" : 0.125,
+      "maxRecoveredFractionAmplified" : 0.125,
+      "meanRecoveredFraction" : 0.10866013071895425,
+      "secretsReadBackExactly" : 0
+    },
+    {
+      "cover" : "lower60",
+      "format" : "hevc q0.55 P-frame after blank",
+      "maxLumaInsideCover" : 20,
+      "maxRecoveredFraction" : 0.125,
+      "maxRecoveredFractionAmplified" : 0.125,
+      "meanRecoveredFraction" : 0.10866013071895425,
+      "secretsReadBackExactly" : 0
+    },
+    {
+      "cover" : "upper60",
+      "format" : "hevc q0.55 P-frame after blank",
+      "maxLumaInsideCover" : 29,
+      "maxRecoveredFraction" : 0.125,
+      "maxRecoveredFractionAmplified" : 0.125,
+      "meanRecoveredFraction" : 0.10866013071895425,
+      "secretsReadBackExactly" : 0
+    },
+    {
+      "cover" : "lower40",
+      "format" : "hevc q0.55 P-frame after blank",
+      "maxLumaInsideCover" : 15,
+      "maxRecoveredFraction" : 0.125,
+      "maxRecoveredFractionAmplified" : 0.17647058823529413,
+      "meanRecoveredFraction" : 0.10866013071895425,
+      "secretsReadBackExactly" : 0
+    },
+    {
+      "cover" : "middle30",
+      "format" : "hevc q0.55 P-frame after blank",
+      "maxLumaInsideCover" : 24,
+      "maxRecoveredFraction" : 0.125,
+      "maxRecoveredFractionAmplified" : 0.125,
+      "meanRecoveredFraction" : 0.10866013071895425,
+      "secretsReadBackExactly" : 0
+    },
+    {
+      "cover" : "none",
+      "format" : "hevc q0.55 P-frame after uncovered frame",
+      "maxRecoveredFraction" : 1,
+      "meanRecoveredFraction" : 0.7908496732026143,
+      "secretsReadBackExactly" : 1
+    },
+    {
+      "cover" : "boxPlus2",
+      "format" : "hevc q0.55 P-frame after uncovered frame",
+      "maxLumaInsideCover" : 13,
+      "maxRecoveredFraction" : 0.125,
+      "maxRecoveredFractionAmplified" : 0.125,
+      "meanRecoveredFraction" : 0.10866013071895425,
+      "secretsReadBackExactly" : 0
+    },
+    {
+      "cover" : "boxExact",
+      "format" : "hevc q0.55 P-frame after uncovered frame",
+      "maxLumaInsideCover" : 18,
+      "maxRecoveredFraction" : 0.125,
+      "maxRecoveredFractionAmplified" : 0.125,
+      "meanRecoveredFraction" : 0.10866013071895425,
+      "secretsReadBackExactly" : 0
+    },
+    {
+      "cover" : "lower60",
+      "format" : "hevc q0.55 P-frame after uncovered frame",
+      "maxLumaInsideCover" : 21,
+      "maxRecoveredFraction" : 0.125,
+      "maxRecoveredFractionAmplified" : 0.125,
+      "meanRecoveredFraction" : 0.10866013071895425,
+      "secretsReadBackExactly" : 0
+    },
+    {
+      "cover" : "upper60",
+      "format" : "hevc q0.55 P-frame after uncovered frame",
+      "maxLumaInsideCover" : 32,
+      "maxRecoveredFraction" : 0.125,
+      "maxRecoveredFractionAmplified" : 0.125,
+      "meanRecoveredFraction" : 0.10866013071895425,
+      "secretsReadBackExactly" : 0
+    },
+    {
+      "cover" : "lower40",
+      "format" : "hevc q0.55 P-frame after uncovered frame",
+      "maxLumaInsideCover" : 21,
+      "maxRecoveredFraction" : 0.125,
+      "maxRecoveredFractionAmplified" : 0.17647058823529413,
+      "meanRecoveredFraction" : 0.10866013071895425,
+      "secretsReadBackExactly" : 0
+    },
+    {
+      "cover" : "middle30",
+      "format" : "hevc q0.55 P-frame after uncovered frame",
+      "maxLumaInsideCover" : 23,
+      "maxRecoveredFraction" : 0.125,
+      "maxRecoveredFractionAmplified" : 0.125,
+      "meanRecoveredFraction" : 0.10866013071895425,
+      "secretsReadBackExactly" : 0
+    }
+  ]
+}

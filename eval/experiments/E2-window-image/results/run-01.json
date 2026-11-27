@@ -1,0 +1,279 @@
+{
+  "conditions" : [
+    {
+      "condition" : "1080",
+      "displayCaptureMs" : 159.5,
+      "displays" : [
+        {
+          "assignMs" : 0.050000000000000003,
+          "blackoutMs" : 0,
+          "fullChars" : 156,
+          "fullLines" : 12,
+          "fullOCRMs" : 121.09999999999999,
+          "linesStraddlingWindows" : 0,
+          "pixels" : [
+            1662,
+            1080
+          ],
+          "repeatLineJaccard" : 1,
+          "unassignedLines" : 1
+        }
+      ],
+      "hiddenWindowsCapturedByM3" : [
+
+      ],
+      "layoutChangedDuringCapture" : false,
+      "totalMs" : {
+        "m1_fullScreenOCRAndAssign" : 121.2,
+        "m2_cropAndOCRPerWindow" : 115.40000000000001,
+        "m3_captureAndOCRPerWindow" : 150
+      },
+      "windows" : [
+        {
+          "category" : "browser",
+          "framePoints" : [
+            1512,
+            949
+          ],
+          "index" : 0,
+          "isFocused" : false,
+          "m1" : {
+            "chars" : 151,
+            "lines" : 11,
+            "meanConfidence" : 0.44500000000000001
+          },
+          "m1_vs_m2" : {
+            "lineJaccard" : 1,
+            "M1LinesInM2" : 1,
+            "M1TermsInM2" : 0.95699999999999996,
+            "M2LinesInM1" : 1,
+            "M2TermsInM1" : 1,
+            "termJaccard" : 0.95699999999999996
+          },
+          "m2" : {
+            "chars" : 150,
+            "cropMs" : 0.02,
+            "cropPixels" : [
+              1662,
+              1044
+            ],
+            "lines" : 10,
+            "meanConfidence" : 0.44,
+            "ocrMs" : 115.40000000000001
+          },
+          "m2_vs_m3" : {
+            "lineJaccard" : 0.53800000000000003,
+            "M2LinesInM3" : 0.69999999999999996,
+            "M2TermsInM3" : 1,
+            "M3LinesInM2" : 0.69999999999999996,
+            "M3TermsInM2" : 1,
+            "termJaccard" : 1
+          },
+          "m3" : {
+            "captureMs" : 40.700000000000003,
+            "chars" : 150,
+            "charsOutsideVisibleRegion" : 0,
+            "hiddenCharFraction" : 0,
+            "lines" : 10,
+            "linesOutsideVisibleRegion" : 0,
+            "meanConfidence" : 0.41999999999999998,
+            "ocrMs" : 109.40000000000001,
+            "pixels" : [
+              1662,
+              1042
+            ]
+          },
+          "simulatedOcclusion" : {
+            "hiddenCharFractionIfCapturedWhole" : 0,
+            "linesStraddlingBoundary" : 0,
+            "m1" : {
+              "chars" : 153,
+              "lines" : 11,
+              "meanConfidence" : 0.39100000000000001
+            },
+            "m1_vs_reference" : {
+              "lineJaccard" : 0.81799999999999995,
+              "M1LinesInRef" : 0.90000000000000002,
+              "M1TermsInRef" : 1,
+              "RefLinesInM1" : 0.90000000000000002,
+              "RefTermsInM1" : 1,
+              "termJaccard" : 1
+            },
+            "m1Ms" : 141.80000000000001,
+            "m2" : {
+              "chars" : 149,
+              "lines" : 10,
+              "meanConfidence" : 0.41999999999999998
+            },
+            "m2_vs_reference" : {
+              "lineJaccard" : 0.53800000000000003,
+              "M2LinesInRef" : 0.69999999999999996,
+              "M2TermsInRef" : 0.95499999999999996,
+              "RefLinesInM2" : 0.69999999999999996,
+              "RefTermsInM2" : 0.91300000000000003,
+              "termJaccard" : 0.875
+            },
+            "m2Ms" : 108,
+            "occludedAreaFraction" : 0.33000000000000002,
+            "referenceChars" : 151,
+            "referenceLines" : 11
+          },
+          "visibleFraction" : 1,
+          "zOrder" : 0
+        }
+      ]
+    },
+    {
+      "condition" : "native",
+      "displayCaptureMs" : 75.900000000000006,
+      "displays" : [
+        {
+          "assignMs" : 0.017000000000000001,
+          "blackoutMs" : 0,
+          "fullChars" : 156,
+          "fullLines" : 11,
+          "fullOCRMs" : 136.40000000000001,
+          "linesStraddlingWindows" : 0,
+          "pixels" : [
+            3024,
+            1964
+          ],
+          "repeatLineJaccard" : 1,
+          "unassignedLines" : 1
+        }
+      ],
+      "hiddenWindowsCapturedByM3" : [
+
+      ],
+      "layoutChangedDuringCapture" : false,
+      "totalMs" : {
+        "m1_fullScreenOCRAndAssign" : 136.40000000000001,
+        "m2_cropAndOCRPerWindow" : 133.19999999999999,
+        "m3_captureAndOCRPerWindow" : 173.59999999999999
+      },
+      "windows" : [
+        {
+          "category" : "browser",
+          "framePoints" : [
+            1512,
+            949
+          ],
+          "index" : 0,
+          "isFocused" : false,
+          "m1" : {
+            "chars" : 151,
+            "lines" : 10,
+            "meanConfidence" : 0.46999999999999997
+          },
+          "m1_vs_m2" : {
+            "lineJaccard" : 0.81799999999999995,
+            "M1LinesInM2" : 0.90000000000000002,
+            "M1TermsInM2" : 0.91300000000000003,
+            "M2LinesInM1" : 0.90000000000000002,
+            "M2TermsInM1" : 0.91300000000000003,
+            "termJaccard" : 0.83999999999999997
+          },
+          "m2" : {
+            "chars" : 151,
+            "cropMs" : 0.01,
+            "cropPixels" : [
+              3024,
+              1898
+            ],
+            "lines" : 11,
+            "meanConfidence" : 0.56399999999999995,
+            "ocrMs" : 133.19999999999999
+          },
+          "m2_vs_m3" : {
+            "lineJaccard" : 0.81799999999999995,
+            "M2LinesInM3" : 0.90000000000000002,
+            "M2TermsInM3" : 1,
+            "M3LinesInM2" : 0.90000000000000002,
+            "M3TermsInM2" : 1,
+            "termJaccard" : 1
+          },
+          "m3" : {
+            "captureMs" : 40.399999999999999,
+            "chars" : 152,
+            "charsOutsideVisibleRegion" : 0,
+            "hiddenCharFraction" : 0,
+            "lines" : 11,
+            "linesOutsideVisibleRegion" : 0,
+            "meanConfidence" : 0.56399999999999995,
+            "ocrMs" : 133.19999999999999,
+            "pixels" : [
+              3024,
+              1898
+            ]
+          },
+          "simulatedOcclusion" : {
+            "hiddenCharFractionIfCapturedWhole" : 0,
+            "linesStraddlingBoundary" : 0,
+            "m1" : {
+              "chars" : 150,
+              "lines" : 10,
+              "meanConfidence" : 0.46999999999999997
+            },
+            "m1_vs_reference" : {
+              "lineJaccard" : 0.66700000000000004,
+              "M1LinesInRef" : 0.80000000000000004,
+              "M1TermsInRef" : 0.95499999999999996,
+              "RefLinesInM1" : 0.80000000000000004,
+              "RefTermsInM1" : 0.91300000000000003,
+              "termJaccard" : 0.875
+            },
+            "m1Ms" : 163.80000000000001,
+            "m2" : {
+              "chars" : 151,
+              "lines" : 11,
+              "meanConfidence" : 0.5
+            },
+            "m2_vs_reference" : {
+              "lineJaccard" : 0.81799999999999995,
+              "M2LinesInRef" : 0.90000000000000002,
+              "M2TermsInRef" : 0.91300000000000003,
+              "RefLinesInM2" : 0.90000000000000002,
+              "RefTermsInM2" : 0.91300000000000003,
+              "termJaccard" : 0.83999999999999997
+            },
+            "m2Ms" : 126.90000000000001,
+            "occludedAreaFraction" : 0.33000000000000002,
+            "referenceChars" : 151,
+            "referenceLines" : 10
+          },
+          "visibleFraction" : 1,
+          "zOrder" : 0
+        }
+      ]
+    }
+  ],
+  "experiment" : "E2-window-image",
+  "layout" : {
+    "displayPoints" : [
+      [
+        1512,
+        982
+      ]
+    ],
+    "displays" : 1,
+    "displayScale" : [
+      2
+    ],
+    "excludedAreaFractionOfDisplays" : 0,
+    "excludedRegionRects" : 0,
+    "inventoryMs" : 12.130000000000001,
+    "keptWindows" : 1,
+    "rawNormalLayerWindows" : 2,
+    "rawUpperLayerWindows" : 5,
+    "rawWindows" : 8,
+    "upperLayerWindowsCoveringHalfADisplay" : 0,
+    "visibleFractions" : [
+      1
+    ],
+    "visibleRegionRectCounts" : [
+      1
+    ]
+  },
+  "repeats" : 3,
+  "timestamp" : "2026-11-26T15:12:25Z"
+}

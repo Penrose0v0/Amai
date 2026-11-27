@@ -1,0 +1,159 @@
+{
+  "batchFirstReadMs" : 45.200000000000003,
+  "excludedRegionRects" : 0,
+  "experiment" : "E3-accessibility",
+  "generousLimits" : {
+    "elementTimeoutMs" : 200,
+    "maxNodes" : 50000,
+    "maxVisited" : 200000,
+    "totalBudgetMs" : 3000
+  },
+  "keptWindows" : 1,
+  "productionLimits" : {
+    "elementTimeoutMs" : 200,
+    "maxNodes" : 5000,
+    "maxVisited" : 15000,
+    "totalBudgetMs" : 250
+  },
+  "screenCaptureAvailable" : true,
+  "timestamp" : "2026-11-26T15:35:52Z",
+  "windows" : [
+    {
+      "axTerms" : 349,
+      "axTermsNoScrollClip" : 349,
+      "axTermsUnfiltered" : 524,
+      "category" : "browser",
+      "generousAll" : {
+        "available" : true,
+        "duplicateSegmentFraction" : 0.372,
+        "elapsedMs" : 19,
+        "hasUnlocatedSecureField" : false,
+        "maxDepth" : 23,
+        "nodes" : 301,
+        "nodesWithoutFrame" : 0,
+        "secureFields" : 0,
+        "textChars" : 2046,
+        "textSegments" : 156,
+        "truncations" : [
+
+        ],
+        "visited" : 301,
+        "wallMs" : 19.899999999999999
+      },
+      "generousVisible" : {
+        "available" : true,
+        "duplicateSegmentFraction" : 0.35299999999999998,
+        "elapsedMs" : 19,
+        "hasUnlocatedSecureField" : false,
+        "maxDepth" : 23,
+        "nodes" : 225,
+        "nodesWithoutFrame" : 0,
+        "secureFields" : 0,
+        "textChars" : 1474,
+        "textSegments" : 119,
+        "truncations" : [
+
+        ],
+        "visited" : 301,
+        "wallMs" : 19.399999999999999
+      },
+      "generousVisibleNoScrollClip" : {
+        "available" : true,
+        "duplicateSegmentFraction" : 0.35299999999999998,
+        "elapsedMs" : 18,
+        "hasUnlocatedSecureField" : false,
+        "maxDepth" : 23,
+        "nodes" : 225,
+        "nodesWithoutFrame" : 0,
+        "secureFields" : 0,
+        "textChars" : 1474,
+        "textSegments" : 119,
+        "truncations" : [
+
+        ],
+        "visited" : 301,
+        "wallMs" : 18.300000000000001
+      },
+      "index" : 0,
+      "isFocused" : true,
+      "production" : {
+        "firstMs" : 45.200000000000003,
+        "maxMs" : 45.200000000000003,
+        "nodes" : 225,
+        "p50Ms" : 18.600000000000001,
+        "p95Ms" : 45.200000000000003,
+        "reads" : 12,
+        "truncatedReads" : 0,
+        "truncations" : [
+
+        ],
+        "unavailableReads" : 0
+      },
+      "visibleFraction" : 1,
+      "vsOCR1080" : {
+        "axTermsInOCR" : 0.79900000000000004,
+        "bySource" : {
+          "description" : {
+            "inOCR" : 0.60099999999999998,
+            "ocrTermsCovered" : 0.34100000000000003,
+            "terms" : 168
+          },
+          "otherValue" : {
+            "inOCR" : 1,
+            "ocrTermsCovered" : 0.027,
+            "terms" : 8
+          },
+          "staticTextValue" : {
+            "inOCR" : 0.90000000000000002,
+            "ocrTermsCovered" : 0.91600000000000004,
+            "terms" : 301
+          },
+          "title" : {
+            "inOCR" : 0.67400000000000004,
+            "ocrTermsCovered" : 0.41199999999999998,
+            "terms" : 181
+          }
+        },
+        "noScrollClipAXTermsInOCR" : 0.79900000000000004,
+        "ocrChars" : 859,
+        "ocrLines" : 59,
+        "ocrTerms" : 296,
+        "ocrTermsInAX" : 0.94299999999999995,
+        "ocrTermsInNoScrollClipAX" : 0.94299999999999995,
+        "unfilteredAXTermsInOCR" : 0.53200000000000003
+      },
+      "vsOCRnative" : {
+        "axTermsInOCR" : 0.80200000000000005,
+        "bySource" : {
+          "description" : {
+            "inOCR" : 0.60099999999999998,
+            "ocrTermsCovered" : 0.34399999999999997,
+            "terms" : 168
+          },
+          "otherValue" : {
+            "inOCR" : 1,
+            "ocrTermsCovered" : 0.027,
+            "terms" : 8
+          },
+          "staticTextValue" : {
+            "inOCR" : 0.90400000000000003,
+            "ocrTermsCovered" : 0.92500000000000004,
+            "terms" : 301
+          },
+          "title" : {
+            "inOCR" : 0.67400000000000004,
+            "ocrTermsCovered" : 0.41499999999999998,
+            "terms" : 181
+          }
+        },
+        "noScrollClipAXTermsInOCR" : 0.80200000000000005,
+        "ocrChars" : 858,
+        "ocrLines" : 57,
+        "ocrTerms" : 294,
+        "ocrTermsInAX" : 0.95199999999999996,
+        "ocrTermsInNoScrollClipAX" : 0.95199999999999996,
+        "unfilteredAXTermsInOCR" : 0.53400000000000003
+      }
+    }
+  ]
+}

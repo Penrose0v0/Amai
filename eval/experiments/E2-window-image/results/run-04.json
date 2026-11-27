@@ -1,0 +1,395 @@
+{
+  "conditions" : [
+    {
+      "condition" : "1080",
+      "displayCaptureMs" : 154.40000000000001,
+      "displays" : [
+        {
+          "assignMs" : 0.058000000000000003,
+          "blackoutMs" : 0,
+          "fullChars" : 613,
+          "fullLines" : 37,
+          "fullOCRMs" : 294.10000000000002,
+          "linesStraddlingWindows" : 0,
+          "pixels" : [
+            1662,
+            1080
+          ],
+          "repeatLineJaccard" : 1,
+          "unassignedLines" : 1
+        }
+      ],
+      "hiddenWindowsCapturedByM3" : [
+
+      ],
+      "layoutChangedDuringCapture" : false,
+      "totalMs" : {
+        "m1_fullScreenOCRAndAssign" : 294.19999999999999,
+        "m2_cropAndOCRPerWindow" : 296.10000000000002,
+        "m3_captureAndOCRPerWindow" : 335.89999999999998
+      },
+      "windows" : [
+        {
+          "category" : "browser",
+          "cropSizeScaling" : [
+            {
+              "areaFraction" : 0.5,
+              "chars" : 391,
+              "lines" : 36,
+              "ocrMs" : 189.90000000000001,
+              "pixels" : [
+                832,
+                1044
+              ],
+              "referenceChars" : 223,
+              "referenceLines" : 24,
+              "referenceLinesFound" : 0.69599999999999995,
+              "referenceTermsFound" : 0.95099999999999996
+            },
+            {
+              "areaFraction" : 0.25,
+              "chars" : 179,
+              "lines" : 17,
+              "ocrMs" : 107.8,
+              "pixels" : [
+                832,
+                523
+              ],
+              "referenceChars" : 111,
+              "referenceLines" : 12,
+              "referenceLinesFound" : 0.72699999999999998,
+              "referenceTermsFound" : 0.97099999999999997
+            },
+            {
+              "areaFraction" : 0.125,
+              "chars" : 93,
+              "lines" : 12,
+              "ocrMs" : 92.900000000000006,
+              "pixels" : [
+                416,
+                523
+              ],
+              "referenceChars" : 93,
+              "referenceLines" : 10,
+              "referenceLinesFound" : 0.69999999999999996,
+              "referenceTermsFound" : 1
+            },
+            {
+              "areaFraction" : 0.0625,
+              "chars" : 43,
+              "lines" : 4,
+              "ocrMs" : 51,
+              "pixels" : [
+                416,
+                262
+              ],
+              "referenceChars" : 43,
+              "referenceLines" : 4,
+              "referenceLinesFound" : 0.5,
+              "referenceTermsFound" : 0.90900000000000003
+            }
+          ],
+          "framePoints" : [
+            1512,
+            949
+          ],
+          "index" : 0,
+          "isFocused" : true,
+          "m1" : {
+            "chars" : 608,
+            "lines" : 36,
+            "meanConfidence" : 0.66700000000000004
+          },
+          "m1_vs_m2" : {
+            "lineJaccard" : 0.52200000000000002,
+            "M1LinesInM2" : 0.68600000000000005,
+            "M1TermsInM2" : 0.97999999999999998,
+            "M2LinesInM1" : 0.68600000000000005,
+            "M2TermsInM1" : 0.97999999999999998,
+            "termJaccard" : 0.96099999999999997
+          },
+          "m2" : {
+            "chars" : 606,
+            "cropMs" : 0.02,
+            "cropPixels" : [
+              1662,
+              1044
+            ],
+            "lines" : 36,
+            "meanConfidence" : 0.63300000000000001,
+            "ocrMs" : 296
+          },
+          "m2_vs_m3" : {
+            "lineJaccard" : 0.36499999999999999,
+            "M2LinesInM3" : 0.54300000000000004,
+            "M2TermsInM3" : 0.97999999999999998,
+            "M3LinesInM2" : 0.52800000000000002,
+            "M3TermsInM2" : 0.97099999999999997,
+            "termJaccard" : 0.95199999999999996
+          },
+          "m3" : {
+            "captureMs" : 39.299999999999997,
+            "chars" : 606,
+            "charsOutsideVisibleRegion" : 0,
+            "hiddenCharFraction" : 0,
+            "lines" : 37,
+            "linesOutsideVisibleRegion" : 0,
+            "meanConfidence" : 0.65100000000000002,
+            "ocrMs" : 296.60000000000002,
+            "pixels" : [
+              1662,
+              1042
+            ]
+          },
+          "simulatedOcclusion" : {
+            "hiddenCharFractionIfCapturedWhole" : 0.46500000000000002,
+            "linesStraddlingBoundary" : 0,
+            "m1" : {
+              "chars" : 417,
+              "lines" : 36,
+              "meanConfidence" : 0.68899999999999995
+            },
+            "m1_vs_reference" : {
+              "lineJaccard" : 0.56399999999999995,
+              "M1LinesInRef" : 0.64700000000000002,
+              "M1TermsInRef" : 0.82599999999999996,
+              "RefLinesInM1" : 0.81499999999999995,
+              "RefTermsInM1" : 0.99399999999999999,
+              "termJaccard" : 0.82199999999999995
+            },
+            "m1Ms" : 325.80000000000001,
+            "m2" : {
+              "chars" : 414,
+              "lines" : 34,
+              "meanConfidence" : 0.67100000000000004
+            },
+            "m2_vs_reference" : {
+              "lineJaccard" : 0.57899999999999996,
+              "M2LinesInRef" : 0.66700000000000004,
+              "M2TermsInRef" : 0.81899999999999995,
+              "RefLinesInM2" : 0.81499999999999995,
+              "RefTermsInM2" : 0.97599999999999998,
+              "termJaccard" : 0.80300000000000005
+            },
+            "m2Ms" : 212.19999999999999,
+            "occludedAreaFraction" : 0.33000000000000002,
+            "referenceChars" : 325,
+            "referenceLines" : 28
+          },
+          "visibleFraction" : 1,
+          "zOrder" : 0
+        }
+      ]
+    },
+    {
+      "condition" : "native",
+      "displayCaptureMs" : 78.799999999999997,
+      "displays" : [
+        {
+          "assignMs" : 0.050000000000000003,
+          "blackoutMs" : 0,
+          "fullChars" : 636,
+          "fullLines" : 76,
+          "fullOCRMs" : 340.60000000000002,
+          "linesStraddlingWindows" : 0,
+          "pixels" : [
+            3024,
+            1964
+          ],
+          "repeatLineJaccard" : 1,
+          "unassignedLines" : 1
+        }
+      ],
+      "hiddenWindowsCapturedByM3" : [
+
+      ],
+      "layoutChangedDuringCapture" : false,
+      "totalMs" : {
+        "m1_fullScreenOCRAndAssign" : 340.69999999999999,
+        "m2_cropAndOCRPerWindow" : 320.10000000000002,
+        "m3_captureAndOCRPerWindow" : 400
+      },
+      "windows" : [
+        {
+          "category" : "browser",
+          "cropSizeScaling" : [
+            {
+              "areaFraction" : 0.5,
+              "chars" : 365,
+              "lines" : 39,
+              "ocrMs" : 225.80000000000001,
+              "pixels" : [
+                1512,
+                1898
+              ],
+              "referenceChars" : 269,
+              "referenceLines" : 26,
+              "referenceLinesFound" : 0.78300000000000003,
+              "referenceTermsFound" : 0.875
+            },
+            {
+              "areaFraction" : 0.25,
+              "chars" : 228,
+              "lines" : 29,
+              "ocrMs" : 159.19999999999999,
+              "pixels" : [
+                1512,
+                949
+              ],
+              "referenceChars" : 183,
+              "referenceLines" : 18,
+              "referenceLinesFound" : 1,
+              "referenceTermsFound" : 0.93300000000000005
+            },
+            {
+              "areaFraction" : 0.125,
+              "chars" : 47,
+              "lines" : 9,
+              "ocrMs" : 107,
+              "pixels" : [
+                756,
+                949
+              ],
+              "referenceChars" : 19,
+              "referenceLines" : 5,
+              "referenceLinesFound" : 1,
+              "referenceTermsFound" : 1
+            },
+            {
+              "areaFraction" : 0.0625,
+              "chars" : 35,
+              "lines" : 3,
+              "ocrMs" : 77.599999999999994,
+              "pixels" : [
+                756,
+                475
+              ],
+              "referenceChars" : 13,
+              "referenceLines" : 2,
+              "referenceLinesFound" : 1,
+              "referenceTermsFound" : 0.66700000000000004
+            }
+          ],
+          "framePoints" : [
+            1512,
+            949
+          ],
+          "index" : 0,
+          "isFocused" : true,
+          "m1" : {
+            "chars" : 631,
+            "lines" : 75,
+            "meanConfidence" : 0.65300000000000002
+          },
+          "m1_vs_m2" : {
+            "lineJaccard" : 0.53800000000000003,
+            "M1LinesInM2" : 0.70999999999999996,
+            "M1TermsInM2" : 0.93799999999999994,
+            "M2LinesInM1" : 0.68999999999999995,
+            "M2TermsInM1" : 0.879,
+            "termJaccard" : 0.82999999999999996
+          },
+          "m2" : {
+            "chars" : 649,
+            "cropMs" : 0.01,
+            "cropPixels" : [
+              3024,
+              1898
+            ],
+            "lines" : 79,
+            "meanConfidence" : 0.63800000000000001,
+            "ocrMs" : 320.10000000000002
+          },
+          "m2_vs_m3" : {
+            "lineJaccard" : 0.72099999999999997,
+            "M2LinesInM3" : 0.873,
+            "M2TermsInM3" : 0.92100000000000004,
+            "M3LinesInM2" : 0.80500000000000005,
+            "M3TermsInM2" : 0.89800000000000002,
+            "termJaccard" : 0.83299999999999996
+          },
+          "m3" : {
+            "captureMs" : 44.299999999999997,
+            "chars" : 731,
+            "charsOutsideVisibleRegion" : 0,
+            "hiddenCharFraction" : 0,
+            "lines" : 85,
+            "linesOutsideVisibleRegion" : 0,
+            "meanConfidence" : 0.627,
+            "ocrMs" : 355.69999999999999,
+            "pixels" : [
+              3024,
+              1898
+            ]
+          },
+          "simulatedOcclusion" : {
+            "hiddenCharFractionIfCapturedWhole" : 0.48799999999999999,
+            "linesStraddlingBoundary" : 0,
+            "m1" : {
+              "chars" : 331,
+              "lines" : 45,
+              "meanConfidence" : 0.65300000000000002
+            },
+            "m1_vs_reference" : {
+              "lineJaccard" : 0.65900000000000003,
+              "M1LinesInRef" : 0.76300000000000001,
+              "M1TermsInRef" : 0.88100000000000001,
+              "RefLinesInM1" : 0.82899999999999996,
+              "RefTermsInM1" : 0.96699999999999997,
+              "termJaccard" : 0.85599999999999998
+            },
+            "m1Ms" : 284.10000000000002,
+            "m2" : {
+              "chars" : 360,
+              "lines" : 45,
+              "meanConfidence" : 0.64700000000000002
+            },
+            "m2_vs_reference" : {
+              "lineJaccard" : 0.63600000000000001,
+              "M2LinesInRef" : 0.75700000000000001,
+              "M2TermsInRef" : 0.74299999999999999,
+              "RefLinesInM2" : 0.80000000000000004,
+              "RefTermsInM2" : 0.91300000000000003,
+              "termJaccard" : 0.69399999999999995
+            },
+            "m2Ms" : 231.19999999999999,
+            "occludedAreaFraction" : 0.33000000000000002,
+            "referenceChars" : 323,
+            "referenceLines" : 40
+          },
+          "visibleFraction" : 1,
+          "zOrder" : 0
+        }
+      ]
+    }
+  ],
+  "experiment" : "E2-window-image",
+  "layout" : {
+    "displayPoints" : [
+      [
+        1512,
+        982
+      ]
+    ],
+    "displays" : 1,
+    "displayScale" : [
+      2
+    ],
+    "excludedAreaFractionOfDisplays" : 0,
+    "excludedRegionRects" : 0,
+    "inventoryMs" : 11.369999999999999,
+    "keptWindows" : 1,
+    "rawNormalLayerWindows" : 2,
+    "rawUpperLayerWindows" : 7,
+    "rawWindows" : 10,
+    "upperLayerWindowsCoveringHalfADisplay" : 0,
+    "visibleFractions" : [
+      1
+    ],
+    "visibleRegionRectCounts" : [
+      1
+    ]
+  },
+  "repeats" : 3,
+  "timestamp" : "2026-11-26T15:25:02Z"
+}

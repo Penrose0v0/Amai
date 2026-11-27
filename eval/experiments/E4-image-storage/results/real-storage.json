@@ -1,0 +1,339 @@
+{
+  "activeDisplayHours" : 42.83027777777778,
+  "activeHoursWallClock" : 31.569444444444443,
+  "calendarDaysCovered" : 4,
+  "captureIntervalSeconds" : {
+    "max" : 30,
+    "mean" : 10.462591177492184,
+    "min" : 10,
+    "n" : 14395,
+    "p50" : 10,
+    "p95" : 11
+  },
+  "dedup" : {
+    "captureFlagDuplicateOfPrevious" : 0.7814003931403782,
+    "decodedFingerprintSameAsAnchor" : 0.49711922998712127,
+    "decodedFingerprintSameAsPrevious" : 0.5011861994170678,
+    "decodedLayoutHashEqualPrevious" : 0.5624618721615943,
+    "decodedLayoutHashGlobalDuplicate" : 0.5899816986375652,
+    "decodedPixelExactGlobalDuplicate" : 0.11712871958245785,
+    "decodedPixelExactSameAsPrevious" : 0.11224835626652206
+  },
+  "dimensions" : {
+    "1662x1080" : 10830,
+    "2580x1080" : 3923
+  },
+  "formats" : [
+    {
+      "bytesAllFrames" : 1073681390,
+      "bytesDedupAnchoredFingerprint" : 551399559,
+      "bytesDedupCaptureFlag" : 229650810,
+      "bytesDedupPixelExact" : 952142625,
+      "bytesPerFrame" : {
+        "max" : 204743,
+        "mean" : 72777.15651054023,
+        "min" : 4076,
+        "n" : 14753,
+        "p50" : 69031,
+        "p95" : 126935.39999999997
+      },
+      "bytesPerFrameAll" : 72777.15651054023,
+      "bytesPerHourAll" : 34010145.21777387,
+      "bytesPerHourDedupCaptureFlag" : 7274464.725032996,
+      "bytesPerHourDedupPixelExact" : 30160259.128904533,
+      "encodeFailures" : 0,
+      "format" : "heic",
+      "quality" : 0.3
+    },
+    {
+      "bytesAllFrames" : 1419871498,
+      "bytesDedupAnchoredFingerprint" : 734988531,
+      "bytesDedupCaptureFlag" : 303902850,
+      "bytesDedupPixelExact" : 1260932178,
+      "bytesPerFrame" : {
+        "max" : 275444,
+        "mean" : 96242.8996136379,
+        "min" : 4629,
+        "n" : 14753,
+        "p50" : 90838,
+        "p95" : 163975
+      },
+      "bytesPerFrameAll" : 96242.8996136379,
+      "bytesPerHourAll" : 44976131.92080951,
+      "bytesPerHourDedupCaptureFlag" : 9626487.109546855,
+      "bytesPerHourDedupPixelExact" : 39941538.41443027,
+      "encodeFailures" : 0,
+      "format" : "heic",
+      "quality" : 0.5
+    },
+    {
+      "bytesAllFrames" : 1796701795,
+      "bytesDedupAnchoredFingerprint" : 936067928,
+      "bytesDedupCaptureFlag" : 385612093,
+      "bytesDedupPixelExact" : 1597148928,
+      "bytesPerFrame" : {
+        "max" : 363626,
+        "mean" : 121785.52124991527,
+        "min" : 5182,
+        "n" : 14753,
+        "p50" : 115038,
+        "p95" : 204270.39999999997
+      },
+      "bytesPerFrameAll" : 121785.52124991527,
+      "bytesPerHourAll" : 56912683.34359877,
+      "bytesPerHourDedupCaptureFlag" : 12214725.339199297,
+      "bytesPerHourDedupPixelExact" : 50591607.04619446,
+      "encodeFailures" : 0,
+      "format" : "heic",
+      "quality" : 0.7
+    },
+    {
+      "bytesAllFrames" : 2959083935,
+      "bytesDedupAnchoredFingerprint" : 1538060043,
+      "bytesDedupCaptureFlag" : 633917452,
+      "bytesDedupPixelExact" : 2629291147,
+      "bytesPerFrame" : {
+        "max" : 582164,
+        "mean" : 200575.06507151088,
+        "min" : 6704,
+        "n" : 14753,
+        "p50" : 189652,
+        "p95" : 339373.59999999986
+      },
+      "bytesPerFrameAll" : 200575.06507151088,
+      "bytesPerHourAll" : 93732531.15706116,
+      "bytesPerHourDedupCaptureFlag" : 20080095.267927848,
+      "bytesPerHourDedupPixelExact" : 83285949.22305323,
+      "encodeFailures" : 0,
+      "format" : "heic",
+      "quality" : 0.9
+    },
+    {
+      "bytesAllFrames" : 1725190215,
+      "bytesDedupAnchoredFingerprint" : 892149503,
+      "bytesDedupCaptureFlag" : 377315982,
+      "bytesDedupPixelExact" : 1530414542,
+      "bytesPerFrame" : {
+        "max" : 264110,
+        "mean" : 116938.26442079576,
+        "min" : 33859,
+        "n" : 14753,
+        "p50" : 109148,
+        "p95" : 184828.1999999999
+      },
+      "bytesPerFrameAll" : 116938.26442079576,
+      "bytesPerHourAll" : 54647468.3150022,
+      "bytesPerHourDedupCaptureFlag" : 11951936.077430708,
+      "bytesPerHourDedupPixelExact" : 48477715.36471624,
+      "encodeFailures" : 0,
+      "format" : "jpeg",
+      "quality" : 0.3
+    },
+    {
+      "bytesAllFrames" : 2664116106,
+      "bytesDedupAnchoredFingerprint" : 1378063199,
+      "bytesDedupCaptureFlag" : 581598575,
+      "bytesDedupPixelExact" : 2363806491,
+      "bytesPerFrame" : {
+        "max" : 427762,
+        "mean" : 180581.31268216635,
+        "min" : 37779,
+        "n" : 14753,
+        "p50" : 169514,
+        "p95" : 290078
+      },
+      "bytesPerFrameAll" : 180581.31268216635,
+      "bytesPerHourAll" : 84389071.54949406,
+      "bytesPerHourDedupCaptureFlag" : 18422832.11614606,
+      "bytesPerHourDedupPixelExact" : 74876404.46634404,
+      "encodeFailures" : 0,
+      "format" : "jpeg",
+      "quality" : 0.5
+    },
+    {
+      "bytesAllFrames" : 4010841693,
+      "bytesDedupAnchoredFingerprint" : 2078907862,
+      "bytesDedupCaptureFlag" : 877272656,
+      "bytesDedupPixelExact" : 3559937982,
+      "bytesPerFrame" : {
+        "max" : 653660,
+        "mean" : 271866.1758964278,
+        "min" : 45431,
+        "n" : 14753,
+        "p50" : 254833,
+        "p95" : 439543
+      },
+      "bytesPerFrameAll" : 271866.1758964278,
+      "bytesPerHourAll" : 127048219.04795425,
+      "bytesPerHourDedupCaptureFlag" : 27788663.1025077,
+      "bytesPerHourDedupPixelExact" : 112765303.433348,
+      "encodeFailures" : 0,
+      "format" : "jpeg",
+      "quality" : 0.7
+    },
+    {
+      "bytesAllFrames" : 5455181002,
+      "bytesDedupAnchoredFingerprint" : 2828701644,
+      "bytesDedupCaptureFlag" : 1193056051,
+      "bytesDedupPixelExact" : 4842088432,
+      "bytesPerFrame" : {
+        "max" : 888724,
+        "mean" : 369767.5728326442,
+        "min" : 52787,
+        "n" : 14753,
+        "p50" : 346230,
+        "p95" : 594097.6
+      },
+      "bytesPerFrameAll" : 369767.5728326442,
+      "bytesPerHourAll" : 172799398.21557415,
+      "bytesPerHourDedupCaptureFlag" : 37791480.71799384,
+      "bytesPerHourDedupPixelExact" : 153378956.05103388,
+      "encodeFailures" : 0,
+      "format" : "jpeg",
+      "quality" : 0.9
+    }
+  ],
+  "frames" : 14753,
+  "framesByDisplayCount" : [
+    10830,
+    3923
+  ],
+  "framesPerActiveHour" : 467.31896172459307,
+  "framesPerSegment" : {
+    "max" : 59,
+    "mean" : 53.64727272727273,
+    "min" : 1,
+    "n" : 275,
+    "p50" : 59,
+    "p95" : 59
+  },
+  "hevc" : [
+    {
+      "bytes" : 201522217,
+      "bytesPerCapturedFrame" : 13659.744933233918,
+      "bytesPerHour" : 6383457.819621646,
+      "encodedFrames" : 14753,
+      "files" : 296,
+      "variant" : {
+        "keyFrameInterval" : 30,
+        "maxFrames" : 600,
+        "name" : "regen-default(seg<=60,gop30,q0.55)",
+        "quality" : 0.55,
+        "skipDuplicates" : false
+      }
+    },
+    {
+      "bytes" : 200210459,
+      "bytesPerCapturedFrame" : 13570.830271809124,
+      "bytesPerHour" : 6341906.312362517,
+      "encodedFrames" : 14753,
+      "files" : 521,
+      "variant" : {
+        "keyFrameInterval" : 30,
+        "maxFrames" : 30,
+        "name" : "seg30\/gop30",
+        "quality" : 0.55,
+        "skipDuplicates" : false
+      }
+    },
+    {
+      "bytes" : 248506787,
+      "bytesPerCapturedFrame" : 16844.491764386905,
+      "bytesPerHour" : 7871750.402111747,
+      "encodedFrames" : 14753,
+      "files" : 1273,
+      "variant" : {
+        "keyFrameInterval" : 12,
+        "maxFrames" : 12,
+        "name" : "seg12\/gop12",
+        "quality" : 0.55,
+        "skipDuplicates" : false
+      }
+    },
+    {
+      "bytes" : 326956445,
+      "bytesPerCapturedFrame" : 22162.031112316137,
+      "bytesPerHour" : 10356737.369115707,
+      "encodedFrames" : 14753,
+      "files" : 2535,
+      "variant" : {
+        "keyFrameInterval" : 6,
+        "maxFrames" : 6,
+        "name" : "seg6\/gop6",
+        "quality" : 0.55,
+        "skipDuplicates" : false
+      }
+    },
+    {
+      "bytes" : 1079861101,
+      "bytesPerCapturedFrame" : 73196.03477258862,
+      "bytesPerHour" : 34205894.972283326,
+      "encodedFrames" : 14753,
+      "files" : 14753,
+      "variant" : {
+        "keyFrameInterval" : 1,
+        "maxFrames" : 1,
+        "name" : "seg1(all-intra)",
+        "quality" : 0.55,
+        "skipDuplicates" : false
+      }
+    },
+    {
+      "bytes" : 145127117,
+      "bytesPerCapturedFrame" : 9837.125804921034,
+      "bytesPerHour" : 4597075.4175098995,
+      "encodedFrames" : 3419,
+      "files" : 275,
+      "variant" : {
+        "keyFrameInterval" : 30,
+        "maxFrames" : 600,
+        "name" : "default+skipdup",
+        "quality" : 0.55,
+        "skipDuplicates" : true
+      }
+    },
+    {
+      "bytes" : 145173667,
+      "bytesPerCapturedFrame" : 9840.281095370434,
+      "bytesPerHour" : 4598549.944566652,
+      "encodedFrames" : 3419,
+      "files" : 307,
+      "variant" : {
+        "keyFrameInterval" : 30,
+        "maxFrames" : 30,
+        "name" : "seg30\/gop30+skipdup",
+        "quality" : 0.55,
+        "skipDuplicates" : true
+      }
+    },
+    {
+      "bytes" : 158847446,
+      "bytesPerCapturedFrame" : 10767.128448451162,
+      "bytesPerHour" : 5031683.287285526,
+      "encodedFrames" : 3419,
+      "files" : 723,
+      "variant" : {
+        "keyFrameInterval" : 6,
+        "maxFrames" : 6,
+        "name" : "seg6\/gop6+skipdup",
+        "quality" : 0.55,
+        "skipDuplicates" : true
+      }
+    }
+  ],
+  "note" : "HEIC\/JPEG 与各 HEVC 变体都是从原 HEVC 分段的解码结果重新编码（二次有损）；originalHEVC* 是磁盘上原分段的真实字节数。",
+  "originalBytesPerActiveHour" : 6750068.610646723,
+  "originalBytesPerFrame" : 14444.242933640615,
+  "originalBytesPerSegment" : {
+    "max" : 3895793,
+    "mean" : 774894.24,
+    "min" : 53552,
+    "n" : 275,
+    "p50" : 496542,
+    "p95" : 2288467.7
+  },
+  "originalHEVCBytes" : 213095916,
+  "segments" : 275,
+  "segmentsFrameCountMismatch" : 1,
+  "segmentsMissing" : 0
+}

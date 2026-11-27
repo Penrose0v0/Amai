@@ -1,0 +1,342 @@
+{
+  "dimension" : "1662x1080",
+  "frames" : 347,
+  "hashing" : {
+    "ScreenFingerprint (dHash + 128x128 grid) (ms)" : {
+      "max" : 8.00925,
+      "mean" : 4.465036402298852,
+      "min" : 3.72375,
+      "n" : 87,
+      "p50" : 3.901209,
+      "p95" : 5.6435921
+    },
+    "sha256 of BGRA pixels (ms)" : {
+      "max" : 5.547041,
+      "mean" : 3.8472121839080464,
+      "min" : 3.037458,
+      "n" : 87,
+      "p50" : 3.284167,
+      "p95" : 5.038384
+    },
+    "sha256 of encoded HEIC file (ms)" : {
+      "max" : 0.098708,
+      "mean" : 0.05494736781609196,
+      "min" : 0.024958,
+      "n" : 87,
+      "p50" : 0.052125,
+      "p95" : 0.0804918
+    }
+  },
+  "hevcReadByPositionInGOP" : {
+    "pos 0 (keyframe)" : {
+      "max" : 16.239834,
+      "mean" : 8.976586333333332,
+      "min" : 5.404292,
+      "n" : 15,
+      "p50" : 7.591209,
+      "p95" : 16.0348796
+    },
+    "pos 1-9" : {
+      "max" : 26.20175,
+      "mean" : 11.68888363846154,
+      "min" : 5.301625,
+      "n" : 130,
+      "p50" : 10.270833,
+      "p95" : 17.81391005
+    },
+    "pos 10-19" : {
+      "max" : 36.996375,
+      "mean" : 13.994723181818177,
+      "min" : 8.470084,
+      "n" : 143,
+      "p50" : 13.178291,
+      "p95" : 20.1458744
+    },
+    "pos 20-29" : {
+      "max" : 36.130708,
+      "mean" : 18.187006009009007,
+      "min" : 11.79675,
+      "n" : 111,
+      "p50" : 17.277709,
+      "p95" : 26.245146
+    }
+  },
+  "masking" : {
+    "JPEG q0.85 re-encode for return (ms)" : {
+      "max" : 8.321583,
+      "mean" : 5.246987988505746,
+      "min" : 2.736167,
+      "n" : 87,
+      "p50" : 4.6105,
+      "p95" : 7.610833100000001
+    },
+    "draw 5 solid rects on decoded frame (ms)" : {
+      "max" : 12.566625,
+      "mean" : 1.9195761264367819,
+      "min" : 1.204542,
+      "n" : 87,
+      "p50" : 1.516875,
+      "p95" : 2.3596162
+    }
+  },
+  "note" : "读取都是文件已在系统页缓存里的情况（文件刚写入或刚复制）；没有做清空页缓存的冷读（需要管理员权限）。firstCallMs 是进程内该路径的第一次调用，含框架初始化。",
+  "read" : [
+    {
+      "firstCallMs" : 8.568333,
+      "ms" : {
+        "max" : 36.996375,
+        "mean" : 14.22106954887218,
+        "min" : 5.301625,
+        "n" : 399,
+        "p50" : 13.802917,
+        "p95" : 24.37412909999999
+      },
+      "name" : "hevc original segments, random frame (FrameStore.image)",
+      "reads" : 399
+    },
+    {
+      "firstCallMs" : 11.507625,
+      "ms" : {
+        "max" : 29.759167,
+        "mean" : 12.391367145161288,
+        "min" : 5.294958,
+        "n" : 372,
+        "p50" : 12.393229000000002,
+        "p95" : 18.30570785
+      },
+      "name" : "hevc original segments, sequential frames (FrameStore.image per frame)",
+      "reads" : 372
+    },
+    {
+      "ms" : {
+        "max" : 2.16669275,
+        "mean" : 1.12726979315633,
+        "min" : 1.0373629830508475,
+        "n" : 28,
+        "p50" : 1.0611634830508474,
+        "p95" : 1.33998085
+      },
+      "name" : "hevc original segments, whole-segment sequential decode (AVAssetReader), per frame",
+      "reads" : 28
+    },
+    {
+      "firstCallMs" : 16.9025,
+      "ms" : {
+        "max" : 28.025625,
+        "mean" : 10.65965608695652,
+        "min" : 4.614584,
+        "n" : 299,
+        "p50" : 10.030417,
+        "p95" : 17.657367
+      },
+      "name" : "hevc default (FrameStore, gop30, q0.55), random frame",
+      "reads" : 299
+    },
+    {
+      "firstCallMs" : 6.184625,
+      "ms" : {
+        "max" : 16.67175,
+        "mean" : 6.762148267558529,
+        "min" : 4.385541,
+        "n" : 299,
+        "p50" : 6.467542,
+        "p95" : 9.203162499999994
+      },
+      "name" : "hevc seg6\/gop6 (FrameStore, q0.55), random frame",
+      "reads" : 299
+    },
+    {
+      "firstCallMs" : 16.628833,
+      "ms" : {
+        "max" : 106.760958,
+        "mean" : 16.927053210702333,
+        "min" : 11.857208,
+        "n" : 299,
+        "p50" : 14.969708,
+        "p95" : 21.610574699999997
+      },
+      "name" : "heic q0.5, random file",
+      "reads" : 299
+    },
+    {
+      "ms" : {
+        "max" : 77.568625,
+        "mean" : 17.079393129682998,
+        "min" : 11.639375,
+        "n" : 347,
+        "p50" : 15.684416,
+        "p95" : 25.449658199999988
+      },
+      "name" : "heic q0.5, sequential files",
+      "reads" : 347
+    },
+    {
+      "firstCallMs" : 20.986,
+      "ms" : {
+        "max" : 35.885666,
+        "mean" : 18.395053250836124,
+        "min" : 11.301666,
+        "n" : 299,
+        "p50" : 17.210584,
+        "p95" : 25.87142889999999
+      },
+      "name" : "heic q0.7, random file",
+      "reads" : 299
+    },
+    {
+      "ms" : {
+        "max" : 26.981708,
+        "mean" : 16.9435911354467,
+        "min" : 11.064375,
+        "n" : 347,
+        "p50" : 16.047292,
+        "p95" : 24.6077668
+      },
+      "name" : "heic q0.7, sequential files",
+      "reads" : 347
+    },
+    {
+      "firstCallMs" : 4.224125,
+      "ms" : {
+        "max" : 7.156084,
+        "mean" : 4.366106474916387,
+        "min" : 3.301542,
+        "n" : 299,
+        "p50" : 3.885166,
+        "p95" : 6.047916999999999
+      },
+      "name" : "jpeg q0.7, random file",
+      "reads" : 299
+    },
+    {
+      "ms" : {
+        "max" : 7.61025,
+        "mean" : 4.640287795389046,
+        "min" : 3.066167,
+        "n" : 347,
+        "p50" : 4.249125,
+        "p95" : 6.810637599999999
+      },
+      "name" : "jpeg q0.7, sequential files",
+      "reads" : 347
+    },
+    {
+      "firstCallMs" : 3.603541,
+      "ms" : {
+        "max" : 5.922042,
+        "mean" : 4.101007759197326,
+        "min" : 3.155625,
+        "n" : 299,
+        "p50" : 3.705541,
+        "p95" : 5.6962003
+      },
+      "name" : "jpeg q0.9, random file",
+      "reads" : 299
+    },
+    {
+      "ms" : {
+        "max" : 5.946417,
+        "mean" : 4.259014887608067,
+        "min" : 3.102334,
+        "n" : 347,
+        "p50" : 3.895458,
+        "p95" : 5.7303957
+      },
+      "name" : "jpeg q0.9, sequential files",
+      "reads" : 347
+    }
+  ],
+  "source" : "real frames (6 segments, decoded from HEVC)",
+  "write" : [
+    {
+      "bytesPerFrame" : 13788.371757925072,
+      "cpuMsPerFrame" : 2.639587896253602,
+      "frames" : 347,
+      "name" : "hevc default (FrameStore, gop30, q0.55)",
+      "perFrameMs" : {
+        "max" : 91.501834,
+        "mean" : 4.913901449567723,
+        "min" : 1.136292,
+        "n" : 347,
+        "p50" : 1.832584,
+        "p95" : 23.1570252
+      },
+      "wallMsPerFrame" : 5.040553556195965
+    },
+    {
+      "bytesPerFrame" : 22652.5878962536,
+      "cpuMsPerFrame" : 5.8732795389048995,
+      "frames" : 347,
+      "name" : "hevc seg6\/gop6 (FrameStore, q0.55)",
+      "perFrameMs" : {
+        "max" : 135.995542,
+        "mean" : 12.098467089337174,
+        "min" : 1.561458,
+        "n" : 347,
+        "p50" : 3.111417,
+        "p95" : 53.2541207
+      },
+      "wallMsPerFrame" : 12.169914985590779
+    },
+    {
+      "bytesPerFrame" : 100321.37175792507,
+      "cpuMsPerFrame" : 7.746469740634005,
+      "frames" : 347,
+      "name" : "heic q0.5 (encode + atomic write)",
+      "perFrameMs" : {
+        "max" : 76.983667,
+        "mean" : 21.954282792507197,
+        "min" : 16.886167,
+        "n" : 347,
+        "p50" : 19.524958,
+        "p95" : 33.16111229999998
+      },
+      "wallMsPerFrame" : 21.95714793371758
+    },
+    {
+      "bytesPerFrame" : 125467.65417867435,
+      "cpuMsPerFrame" : 6.793083573487034,
+      "frames" : 347,
+      "name" : "heic q0.7 (encode + atomic write)",
+      "perFrameMs" : {
+        "max" : 66.222334,
+        "mean" : 19.832063605187315,
+        "min" : 16.915833,
+        "n" : 347,
+        "p50" : 18.105709,
+        "p95" : 23.51725
+      },
+      "wallMsPerFrame" : 19.83444476368876
+    },
+    {
+      "bytesPerFrame" : 277392.41786743514,
+      "cpuMsPerFrame" : 4.292634005763689,
+      "frames" : 347,
+      "name" : "jpeg q0.7 (encode + atomic write)",
+      "perFrameMs" : {
+        "max" : 9.381792,
+        "mean" : 4.401137688760809,
+        "min" : 1.867166,
+        "n" : 347,
+        "p50" : 3.827542,
+        "p95" : 6.4478330999999995
+      },
+      "wallMsPerFrame" : 4.402331412103746
+    },
+    {
+      "bytesPerFrame" : 375138.00576368877,
+      "cpuMsPerFrame" : 4.954074927953896,
+      "frames" : 347,
+      "name" : "jpeg q0.9 (encode + atomic write)",
+      "perFrameMs" : {
+        "max" : 9.962417,
+        "mean" : 5.04051476080692,
+        "min" : 1.9305,
+        "n" : 347,
+        "p50" : 4.4715,
+        "p95" : 7.5166876999999985
+      },
+      "wallMsPerFrame" : 5.0418362161383286
+    }
+  ]
+}

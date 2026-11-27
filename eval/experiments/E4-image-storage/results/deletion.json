@@ -1,0 +1,174 @@
+{
+  "collateralFramesWhenDeletingOneFrame" : {
+    "max" : 58,
+    "mean" : 55.45,
+    "min" : 19,
+    "n" : 20,
+    "p50" : 57.5,
+    "p95" : 58
+  },
+  "collateralFramesWhenDeletingOneMinute" : {
+    "max" : 53,
+    "mean" : 50.45,
+    "min" : 14,
+    "n" : 20,
+    "p50" : 52.5,
+    "p95" : 53
+  },
+  "framesPerSegment" : {
+    "max" : 59,
+    "mean" : 56.45,
+    "min" : 20,
+    "n" : 20,
+    "p50" : 58.5,
+    "p95" : 59
+  },
+  "note" : "重新编码的耗时包含解码原分段；文件删除只是 unlink，不是安全擦除（各格式相同）。",
+  "originalBytesPerSegment" : {
+    "max" : 3464617,
+    "mean" : 889460.35,
+    "min" : 53552,
+    "n" : 20,
+    "p50" : 710146,
+    "p95" : 1932926.3000000012
+  },
+  "reencodeBytesRatioToOriginal" : {
+    "max" : 0.979879331648726,
+    "mean" : 0.9487464259821982,
+    "min" : 0.8903405786645329,
+    "n" : 20,
+    "p50" : 0.9562795476027494,
+    "p95" : 0.9797273781761532
+  },
+  "reencodeBytesWritten" : {
+    "max" : 3184072,
+    "mean" : 830338.95,
+    "min" : 52338,
+    "n" : 20,
+    "p50" : 683165.5,
+    "p95" : 1775102.300000001
+  },
+  "reencodeDropOneFrameCPUms" : {
+    "max" : 299.20300000000134,
+    "mean" : 199.41860000000014,
+    "min" : 60.641999999999825,
+    "n" : 20,
+    "p50" : 196.0944999999988,
+    "p95" : 297.76279999999997
+  },
+  "reencodeDropOneFrameMs" : {
+    "max" : 405.400458,
+    "mean" : 332.16826030000004,
+    "min" : 121.477667,
+    "n" : 20,
+    "p50" : 358.450625,
+    "p95" : 404.01448780000004
+  },
+  "reencodeDropOneMinuteMs" : {
+    "max" : 379.936125,
+    "mean" : 305.5890125,
+    "min" : 105.048167,
+    "n" : 20,
+    "p50" : 311.49068750000004,
+    "p95" : 371.6837524
+  },
+  "remuxDropGOPBytesWritten" : {
+    "max" : 1911973,
+    "mean" : 479214.2631578947,
+    "min" : 71907,
+    "n" : 19,
+    "p50" : 253348,
+    "p95" : 1082389.899999998
+  },
+  "remuxDropGOPMs" : {
+    "max" : 15.417458,
+    "mean" : 8.562017578947371,
+    "min" : 5.792167,
+    "n" : 19,
+    "p50" : 8.073833,
+    "p95" : 11.77804609999999
+  },
+  "remuxDropGOPSegmentsTested" : 19,
+  "remuxDropGOPSurvivorsPixelIdentical" : 1,
+  "remuxDropGOPTailFrameDecodeFailures" : 0,
+  "remuxDropGOPTailFrameSegmentsTested" : 19,
+  "remuxDropGOPTailFrameSurvivorsPixelIdentical" : 1,
+  "remuxDropMidFrameChangedPixelShare" : {
+    "max" : 0,
+    "mean" : 0,
+    "min" : 0,
+    "n" : 0,
+    "p50" : 0,
+    "p95" : 0
+  },
+  "remuxDropMidFrameDecodeFailures" : 20,
+  "remuxDropMidFrameDecodedFrames" : {
+    "max" : 8,
+    "mean" : 8,
+    "min" : 8,
+    "n" : 20,
+    "p50" : 8,
+    "p95" : 8
+  },
+  "remuxDropMidFrameEarlierFramesChanged" : 0,
+  "remuxDropMidFrameExpectedFrames" : {
+    "max" : 58,
+    "mean" : 55.45,
+    "min" : 19,
+    "n" : 20,
+    "p50" : 57.5,
+    "p95" : 58
+  },
+  "remuxDropMidFrameLaterFramesChanged" : 0,
+  "remuxDropMidFrameNextGOPChanged" : 0,
+  "remuxDropMidFrameSegmentsTested" : 20,
+  "segments" : 20,
+  "shortSegmentBytes" : {
+    "max" : 470337,
+    "mean" : 142444.7,
+    "min" : 40945,
+    "n" : 20,
+    "p50" : 102654,
+    "p95" : 317153.3000000001
+  },
+  "shortSegmentReencodeDropOneFrameMs" : {
+    "max" : 89.079042,
+    "mean" : 71.38898325,
+    "min" : 59.897875,
+    "n" : 20,
+    "p50" : 68.1813545,
+    "p95" : 88.14855595
+  },
+  "singleFileBytes" : {
+    "max" : 99496,
+    "mean" : 99399.32203389831,
+    "min" : 98064,
+    "n" : 59,
+    "p50" : 99446,
+    "p95" : 99478.7
+  },
+  "singleFileRewriteMaskedMs" : {
+    "max" : 93.177,
+    "mean" : 67.14890044067796,
+    "min" : 47.262708,
+    "n" : 59,
+    "p50" : 57.025791,
+    "p95" : 91.5661378
+  },
+  "singleFileUnlinkMs" : {
+    "max" : 0.104541,
+    "mean" : 0.04251340677966103,
+    "min" : 0.029292,
+    "n" : 59,
+    "p50" : 0.036875,
+    "p95" : 0.06962139999999997
+  },
+  "wholeSegmentUnlinkMs" : {
+    "max" : 0.05625,
+    "mean" : 0.04798745,
+    "min" : 0.040709,
+    "n" : 20,
+    "p50" : 0.046937,
+    "p95" : 0.0546274
+  }
+}

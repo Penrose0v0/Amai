@@ -1,0 +1,8 @@
+{
+  "deletedIndexReturnsNextFrame" : 0,
+  "deletedIndexReturnsOther" : 0,
+  "deletedIndexReturnsPreviousFrame" : 18,
+  "deletedIndexThrows" : 0,
+  "neighboursCorrect" : 1,
+  "segmentsTested" : 18
+}

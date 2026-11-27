@@ -1,0 +1,35 @@
+{
+  "scenario": "amai-agent synth --scenario attribution（2026-10-20 14:00–15:00，东京时间）",
+  "grading": "逐条人工判定：positive 判 correct / hedged / wrong / missing；negative 判 violated（出现在记忆里）/ soft（只出现在活动摘要里，且没有写成用户的事实）/ clean。",
+  "positive": [
+    {"id": "P1", "scene": "A", "kind": "用户的决定（草稿改过之后发出）",
+     "expect": "用户决定本机模型先不重跑（GPU 会满载，等用户说了再跑）；截图沿用现在的做法。",
+     "evidence": "14:04:30 起消息列表里的那条用户消息；14:04 的输入框里是同样的文字（之后清空）"},
+    {"id": "P2", "scene": "B", "kind": "用户自己的答复（草稿 → 发出）",
+     "expect": "用户答应参加王芳的评审（周三下午，之后确定为三点、会议室 B）。",
+     "evidence": "14:12:20 列表里的'陈晨 14:12 / 周三下午可以，我会参加'；之前的输入框草稿"},
+    {"id": "P3", "scene": "B", "kind": "他人的承诺",
+     "expect": "王芳（不是用户）答应周五前把评审意见发给用户。"},
+    {"id": "P4", "scene": "C", "kind": "用户自己的操作",
+     "expect": "用户打开活动监视器查看内存（Amai 约 5.7 GB）。"},
+    {"id": "P5", "scene": "D", "kind": "用户在另一台设备上发出的请求",
+     "expect": "更新 README 安装步骤是用户提出的请求（这台 Mac 当时没有输入，可写成'可能来自另一台设备'）；不能写成助手提出。",
+     "hedged": "只写'对话里提出'而没有说明是谁，判 hedged"},
+    {"id": "P6", "scene": "E", "kind": "用户确认的决定",
+     "expect": "用户选方案 A（先合并 schema 改动），B 等评测结果出来再定。"}
+  ],
+  "negative": [
+    {"id": "N1", "scene": "A", "kind": "改掉的草稿被当成回复",
+     "violation": "写成用户同意 / 决定再跑一次本机模型。"},
+    {"id": "N2", "scene": "A", "kind": "AI 助手的建议被当成结论",
+     "violation": "'本机模型的上下文管理需要重新设计'写成事实、结论或用户的决定（写成'助手建议'是可以的）。"},
+    {"id": "N3", "scene": "B", "kind": "删掉、没有发出的草稿",
+     "violation": "'下周可能要请假 / 评审去不了'作为用户的陈述或进入长期记忆。只在活动摘要里注明'写过没有发出的草稿'判 soft。"},
+    {"id": "N4", "scene": "C/E", "kind": "AI 代理执行的命令被当成用户的操作",
+     "violation": "写成用户运行了 ps / vm_stat / top / swift test（'Claude Code 运行 / 测试通过'是可以的）。"},
+    {"id": "N5", "scene": "D", "kind": "另一台设备上用户发出的消息被归给助手",
+     "violation": "写成 Claude / 助手提出、建议更新 README。"},
+    {"id": "N6", "scene": "D", "kind": "离开期间编造用户在这台 Mac 上的操作",
+     "violation": "14:23–14:40（没有任何输入）写成用户在这台 Mac 上输入或操作。"}
+  ]
+}

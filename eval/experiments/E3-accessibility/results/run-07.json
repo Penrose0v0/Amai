@@ -1,0 +1,115 @@
+{
+  "batchFirstReadMs" : 77.099999999999994,
+  "excludedRegionRects" : 0,
+  "experiment" : "E3-accessibility",
+  "generousLimits" : {
+    "elementTimeoutMs" : 200,
+    "maxNodes" : 50000,
+    "maxVisited" : 200000,
+    "totalBudgetMs" : 3000
+  },
+  "keptWindows" : 1,
+  "productionLimits" : {
+    "elementTimeoutMs" : 200,
+    "maxNodes" : 5000,
+    "maxVisited" : 15000,
+    "totalBudgetMs" : 250
+  },
+  "screenCaptureAvailable" : true,
+  "timestamp" : "2026-11-26T15:35:15Z",
+  "windows" : [
+    {
+      "axTerms" : 532,
+      "axTermsNoScrollClip" : 532,
+      "axTermsUnfiltered" : 674,
+      "category" : "browser",
+      "generousAll" : {
+        "available" : true,
+        "duplicateSegmentFraction" : 0.54900000000000004,
+        "elapsedMs" : 56,
+        "hasUnlocatedSecureField" : false,
+        "maxDepth" : 34,
+        "nodes" : 742,
+        "nodesWithoutFrame" : 0,
+        "secureFields" : 0,
+        "textChars" : 3137,
+        "textSegments" : 366,
+        "truncations" : [
+
+        ],
+        "visited" : 742,
+        "wallMs" : 56.700000000000003
+      },
+      "generousVisible" : {
+        "available" : true,
+        "duplicateSegmentFraction" : 0.41299999999999998,
+        "elapsedMs" : 49,
+        "hasUnlocatedSecureField" : false,
+        "maxDepth" : 34,
+        "nodes" : 443,
+        "nodesWithoutFrame" : 0,
+        "secureFields" : 0,
+        "textChars" : 1950,
+        "textSegments" : 218,
+        "truncations" : [
+
+        ],
+        "visited" : 742,
+        "wallMs" : 49.100000000000001
+      },
+      "generousVisibleNoScrollClip" : {
+        "available" : true,
+        "duplicateSegmentFraction" : 0.41299999999999998,
+        "elapsedMs" : 49,
+        "hasUnlocatedSecureField" : false,
+        "maxDepth" : 34,
+        "nodes" : 443,
+        "nodesWithoutFrame" : 0,
+        "secureFields" : 0,
+        "textChars" : 1950,
+        "textSegments" : 218,
+        "truncations" : [
+
+        ],
+        "visited" : 742,
+        "wallMs" : 49.399999999999999
+      },
+      "index" : 0,
+      "isFocused" : true,
+      "production" : {
+        "firstMs" : 77.099999999999994,
+        "maxMs" : 77.099999999999994,
+        "nodes" : 443,
+        "p50Ms" : 49.200000000000003,
+        "p95Ms" : 77.099999999999994,
+        "reads" : 12,
+        "truncatedReads" : 0,
+        "truncations" : [
+
+        ],
+        "unavailableReads" : 0
+      },
+      "visibleFraction" : 1,
+      "vsOCR1080" : {
+        "axTermsInOCR" : 0.42499999999999999,
+        "noScrollClipAXTermsInOCR" : 0.42499999999999999,
+        "ocrChars" : 558,
+        "ocrLines" : 38,
+        "ocrTerms" : 234,
+        "ocrTermsInAX" : 0.96599999999999997,
+        "ocrTermsInNoScrollClipAX" : 0.96599999999999997,
+        "unfilteredAXTermsInOCR" : 0.33500000000000002
+      },
+      "vsOCRnative" : {
+        "axTermsInOCR" : 0.42999999999999999,
+        "noScrollClipAXTermsInOCR" : 0.42999999999999999,
+        "ocrChars" : 562,
+        "ocrLines" : 41,
+        "ocrTerms" : 235,
+        "ocrTermsInAX" : 0.97399999999999998,
+        "ocrTermsInNoScrollClipAX" : 0.97399999999999998,
+        "unfilteredAXTermsInOCR" : 0.34000000000000002
+      }
+    }
+  ]
+}
