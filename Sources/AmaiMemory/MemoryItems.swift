@@ -77,7 +77,7 @@ public enum MemoryItems {
         }.joined(separator: "\n\n")
     }
 
-    static func line(_ item: MemoryItem) -> String {
+    package static func line(_ item: MemoryItem) -> String {
         var fields: [String: String] = item.attributes
         fields.removeValue(forKey: "src")
         fields.removeValue(forKey: Self.legacyKindKey)
@@ -89,7 +89,7 @@ public enum MemoryItems {
     }
 
     /// `键:值` 列表，按键排序；值中的空白、`%` 与注释符号做百分号编码，保证能原样读回。
-    static func tags(_ fields: [String: String]) -> String {
+    package static func tags(_ fields: [String: String]) -> String {
         fields.filter { isKey($0.key) && !$0.value.isEmpty }
             .sorted { $0.key < $1.key }
             .map { "\($0.key):\(encode($0.value))" }
@@ -111,7 +111,7 @@ public enum MemoryItems {
         return out
     }
 
-    static func isKey(_ key: String) -> Bool {
+    package static func isKey(_ key: String) -> Bool {
         !key.isEmpty && key.allSatisfy { $0.isASCII && ($0.isLowercase || $0 == "_") }
     }
 
@@ -153,7 +153,7 @@ public enum MemoryItems {
     }
 
     /// 早期版本记录依据类型的字段名。读取时丢弃，不进入 `attributes`，也不再写出。
-    static let legacyKindKey = "kind"
+    package static let legacyKindKey = "kind"
 
     /// 从区块正文解析条目（渲染的逆过程）。带旧 `kind:` 字段的条目照常读入，只是忽略该字段。
     public static func parse(_ body: String) -> [MemoryItem] {

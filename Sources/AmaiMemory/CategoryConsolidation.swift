@@ -82,7 +82,7 @@ struct CategoryPolicy: Sendable {
         case .health:
             CategoryPolicy(
                 category: .health, language: lang, sectionList: MemorySchema.healthSectionList,
-                historyOnUpdate: true, requiresUserStatement: true, requiresSelf: true,
+                historyOnUpdate: true, requiresUserStatement: false, requiresSelf: true,
                 guidance: lang.pick(
                     """
                     - 只记录用户本人的健康信息。屏幕上出现的他人信息、新闻、科普文章、商品介绍都不是用户的数据：subject 填 third_party，系统会丢弃。无法确定是谁的，subject 填 unclear。
@@ -107,7 +107,7 @@ struct CategoryPolicy: Sendable {
         case .finance:
             CategoryPolicy(
                 category: .finance, language: lang, sectionList: MemorySchema.financeSectionList,
-                historyOnUpdate: true, requiresUserStatement: true, requiresSelf: true,
+                historyOnUpdate: true, requiresUserStatement: false, requiresSelf: true,
                 guidance: lang.pick(
                     """
                     - 只记录用户本人的财务信息。屏幕上的商品价格、他人账户、新闻里的金额都不是用户的数据：subject 填 third_party。
@@ -390,7 +390,12 @@ struct CategoryUpdater {
         var attributes: [String: String] = [:]
         switch policy.category {
         case .health:
-            // 医学诊断与其他健康条目一样只收用户本人原话（上面已校验）；诊断措辞不得出现在其他小节。
+            // 2026-11-27：Health / Finance 不再整体要求用户本人原话（分区与证据来源正交）。
+            // 只有"医学诊断"这一小节仍然要求：它按定义只收用户说过的、由医生给出的诊断（AGENTS.md：区分用户陈述、模型推断与专业医疗结论），
+            // 从屏幕内容推断出的"可能有某病"不能进这里。诊断措辞也不得出现在其他小节。
+            if MemorySchema.sectionKey(section, in: MemorySchema.healthSectionList) == "diagnoses", !d.restsOnUserStatements {
+                reject(op, "医学诊断只收用户本人说过的、由医生给出的诊断"); return nil
+            }
             if MemorySchema.sectionKey(section, in: MemorySchema.healthSectionList) != "diagnoses",
                Self.diagnosisPattern.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil {
                 reject(op, "诊断性措辞只能出现在「医学诊断」"); return nil

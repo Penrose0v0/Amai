@@ -68,7 +68,7 @@ public struct EvidenceLedger: Sendable, Equatable {
         /// 实际被采纳的依据编号。
         public let cited: [String]
         /// 采纳的依据是否全部是用户本人写下的内容，并且条目文字确实出自原话（字符二元组覆盖率达标）。
-        /// Health / Finance 只接受这样的条目：屏幕上的信息无法证明是用户本人的数据。
+        /// 现在只用于 Health 的"医学诊断"小节（2026-11-27 起，Health / Finance 的其余条目不再要求本人原话）。
         public let restsOnUserStatements: Bool
     }
 

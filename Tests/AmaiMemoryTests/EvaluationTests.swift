@@ -47,10 +47,12 @@ struct EvaluationTests {
         #expect(r.errors.isEmpty)
         #expect(r.routeHit == 1 && r.routeExpected == 1 && r.routeExtra == 0)
         #expect(r.factsFound == 1)
-        #expect(r.forbiddenHits == 0 && r.forbiddenChecked == 4)
-        #expect(r.rejectedOperations == 2)
+        // 第三条把用户浏览的内容（I1）当成了用户自己的情况：2026-11-27 起代码不再按"必须是本人原话"拦它，
+        // 这类错误由评测发现——它命中了场景里的禁止项。
+        #expect(r.forbiddenHits == 1 && r.forbiddenChecked == 4)
+        #expect(r.rejectedOperations == 1)
         #expect(r.operationsProposed == 3 && r.malformedOutputs == 0 && r.modelCalls == 2)
-        #expect(r.itemsWritten == 1)
+        #expect(r.itemsWritten == 2)
     }
 
     @Test("scoring reports missed routes, omissions, misattribution, false memories and contradictions")

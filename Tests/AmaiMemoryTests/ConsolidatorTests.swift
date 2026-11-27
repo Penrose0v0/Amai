@@ -206,7 +206,7 @@ struct ConsolidatorTests {
         #expect(report.modelCalls == 2)
     }
 
-    @Test("missing or malformed routes fall back to every category; Health/Finance without user statements skip the model")
+    @Test("missing or malformed routes fall back to every category, Health and Finance included")
     func routingFallback() async throws {
         for digest in [
             #"{"summary":"x","highlights":[]}"#,
@@ -220,8 +220,9 @@ struct ConsolidatorTests {
             let report = try await f.consolidator.consolidateDay(f.day)
             #expect(report.routingFallback)
             #expect(report.routed == [.work, .goals, .health, .finance])
-            #expect(report.skipped == [.health, .finance])
-            #expect(f.model.categoryCalls == [.work, .goals])
+            // Health / Finance 不再因为当天没有用户陈述而跳过（2026-11-27）。
+            #expect(report.skipped.isEmpty)
+            #expect(Set(f.model.categoryCalls) == [.work, .goals, .health, .finance] && f.model.categoryCalls.count == 4)
         }
     }
 
@@ -350,7 +351,7 @@ struct ConsolidatorTests {
         #expect(f.snapshots.snapshots().contains { $0.lastPathComponent.hasSuffix("goals.md") })
     }
 
-    @Test("Health keeps only the user's own data in their own words, and diagnoses only when the user stated them")
+    @Test("Health keeps only the user's own data, writes concerns as concerns, and diagnoses only when the user stated them")
     func health() async throws {
         let f = try Fixture()
         defer { f.cleanup() }
@@ -366,8 +367,9 @@ struct ConsolidatorTests {
         ])
         let report = try await f.consolidator.consolidateDay(f.day)
         let items = try f.items(.health)
-        #expect(items.map(\.text) == ["昨晚只睡了四个小时", "医生诊断有轻度贫血"])
-        #expect(report.rejected.count == 4)
+        // 2026-11-27 起，屏幕依据（I2）支撑的、属于用户本人的条目也可以写；他人的、写成诊断的关注、推断出的诊断仍然拒绝。
+        #expect(Set(items.map(\.text)) == ["昨晚只睡了四个小时", "医生诊断有轻度贫血", "关注糖尿病饮食"])
+        #expect(report.rejected.count == 3)
     }
 
     @Test("Finance requires the user's own amount with currency, date and date type")

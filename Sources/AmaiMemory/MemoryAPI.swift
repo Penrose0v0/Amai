@@ -272,7 +272,7 @@ public struct MemoryAPI: Sendable {
     )
 
     /// 解析时间线区块：`- HH:MM–HH:MM [低置信标记]标题 <!-- seg:… conf:… -->`，下一行缩进的是摘要。
-    static func parseTimeline(_ body: String) -> [TimelineEntry] {
+    package static func parseTimeline(_ body: String) -> [TimelineEntry] {
         var entries: [TimelineEntry] = []
         var current: (start: String, end: String, title: String, conf: Double?, low: Bool, summary: [String])?
         func flush() {

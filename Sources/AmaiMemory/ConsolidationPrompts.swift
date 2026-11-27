@@ -86,9 +86,9 @@ enum Prompts {
                         "\n- rename_project：プロジェクト名の変更。project に ID、text に新しい名前（本当に名前が変わったときだけ）。")
             : ""
         let subject = policy.requiresSelf
-            ? lang.pick("\n本分区的 add / update 必须填 subject：self（用户本人的数据）、third_party（他人的）或 unclear（无法确定）。只有 self 会被写入。\n本分区的条目只能引用用户本人写下的内容（S、U），并且要忠于原话；引用了其他依据或加入原话里没有的内容，条目会被丢弃。",
-                        "\nIn this category, add / update must set subject: self (the user's own data), third_party (someone else's) or unclear (cannot tell). Only self is written.\nEntries in this category may cite only what the user wrote themselves (S, U) and must stay faithful to their words; an entry that cites other evidence or adds anything not in their words is discarded.",
-                        "\nこの分野の add / update では subject を必ず指定する：self（ユーザー本人のデータ）、third_party（他人のもの）、unclear（判断できない）。書き込まれるのは self だけ。\nこの分野の項目が引用できるのはユーザー本人が書いた内容（S、U）だけで、本人の言葉に忠実でなければならない。ほかの根拠を引用したり、元の言葉にない内容を加えたりした項目は破棄される。")
+            ? lang.pick("\n本分区的 add / update 必须填 subject：self（用户本人的数据）、third_party（他人的）或 unclear（无法确定）。只有 self 会被写入：用户读到的文章、搜索结果、别人的消息说的不是用户本人。",
+                        "\nIn this category, add / update must set subject: self (the user's own data), third_party (someone else's) or unclear (cannot tell). Only self is written: articles the user read, search results and other people's messages are not about the user.",
+                        "\nこの分野の add / update では subject を必ず指定する：self（ユーザー本人のデータ）、third_party（他人のもの）、unclear（判断できない）。書き込まれるのは self だけ。ユーザーが読んだ記事、検索結果、他人のメッセージはユーザー本人のことではない。")
             : ""
         let format = #"{"operations":[{"op":"add","item":"","items":[],"section":"","project":"","text":"…","evidence":["S1"],"subject":"","amount":"","currency":"","date":"","date_type":"","reason":""}]}"#
         return lang.pick(

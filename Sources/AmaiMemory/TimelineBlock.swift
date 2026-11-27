@@ -77,7 +77,7 @@ public enum TimelineBlock {
             .joined(separator: "\n")
     }
 
-    static func line(for segment: ActivitySegment, timeZone: TimeZone, language: MemoryLanguage = .zhHans) -> String {
+    package static func line(for segment: ActivitySegment, timeZone: TimeZone, language: MemoryLanguage = .zhHans) -> String {
         let time = "\(hhmm(segment.timeRange.start, timeZone))–\(hhmm(segment.timeRange.end, timeZone))"
         let tag = isLowConfidence(segment) ? lowConfidenceTag(language) : ""
         let title = sanitize(segment.title)

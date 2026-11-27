@@ -86,9 +86,14 @@ public enum MemoryDirectory {
     }
 
     /// 默认记忆根目录（2026-10-20 用户确认）：`~/.amai/memory`，可在配置中修改。
+    /// iOS 没有用户主目录，记忆放在 App 自己的 Application Support 里（与其他设备上的记忆相互独立）。
     public static var defaultRootURL: URL {
+        #if os(macOS)
         FileManager.default.homeDirectoryForCurrentUser
             .appendingPathComponent(".amai/memory", isDirectory: true)
+        #else
+        URL.applicationSupportDirectory.appendingPathComponent("Amai/memory", isDirectory: true)
+        #endif
     }
 
     /// 创建目录结构，不创建任何文件。文件在首次需要写入时才生成。
