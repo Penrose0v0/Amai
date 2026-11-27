@@ -1,0 +1,264 @@
+import AmaiAgent
+import AmaiCore
+import AmaiStore
+import Foundation
+
+/// 记忆生成的定时运行（P5 影子模式，ADR-0013）：按 `GenerationPlanner` 决定何时跑增量、何时跑日终，游标存在主数据库。
+///
+/// - 有引擎时跑 `MemoryGenerationTask`；没有可用的模型时跑无模型的兜底时间线（`FallbackTimeline`）。两者的游标分开：
+///   兜底时间线写过的时段，之后有了模型仍会被 Agent 处理（它的运行会清掉被正式活动覆盖的占位）。
+/// - 只有 `MemoryGenerationOutcome.advancesCursor`（模型自己正常结束）时推进游标；其他结局下次得到同一段时间，
+///   连续失败后按 `failureBackoff` 退避，不反复调用一个出错的引擎。
+/// - 能否做重活由调用方给出（与旧管线共用的判断：省电档、用户正在用助手时不跑）。兜底时间线不调用模型、很便宜，不受它限制。
+/// - 第一次运行（没有游标）时从 `initialBackfill` 之前开始，不回头处理全部历史。
+/// - 取消 = `stop()`：进行中的运行以 `cancelled` 结束并写完运行记录，游标不动。
+///
+/// 这里只调度，不读任何内容：读内容的是那次运行，它带着执行器决定的访问主体。
+public actor MemoryGenerationScheduler {
+    public enum Engine: Sendable {
+        /// 用这个执行器跑记忆生成 Agent。
+        case agent(any AgentExecutor)
+        /// 没有可用的模型（未安装、未配置、未确认云端发送范围……）：跑兜底时间线。附原因（只给日志与状态显示）。
+        case fallback(reason: String)
+    }
+
+    public struct Dependencies: Sendable {
+        public var database: AmaiDatabase
+        public var language: @Sendable () async -> MemoryLanguage
+        public var timeZone: TimeZone
+        /// 每次运行前取一次：设置改了（换模型、确认发送范围）之后下一次运行就用新的。
+        public var engine: @Sendable () async -> Engine
+        public var shouldRun: @Sendable () -> Bool
+        /// 感知数据已经入库到的时刻（供数水位）。`windows` 来源是"现在"，`spool` 来源是旧缓冲供数的游标。
+        public var ingestedUntil: @Sendable () async throws -> Date
+        public var clock: any AmaiClock
+        /// 运行中读到的未分类感知数据怎样做 L0–L3 分类（ADR-0015，2026-11-28：只分类实际读到的，不预先分类整段时间）。
+        /// 每次运行前取一次（用户可能换了模型、撤销了授权）；nil 表示这次不自动分类。失败不影响运行：
+        /// 引擎本来就能读未分类的内容，没分好的只是暂时不对下游开放。
+        public var readClassification: (@Sendable () async -> ReadClassification?)?
+
+        public init(
+            database: AmaiDatabase, language: @escaping @Sendable () async -> MemoryLanguage, timeZone: TimeZone = .current,
+            engine: @escaping @Sendable () async -> Engine, shouldRun: @escaping @Sendable () -> Bool = { true },
+            ingestedUntil: @escaping @Sendable () async throws -> Date, clock: any AmaiClock = SystemClock(),
+            readClassification: (@Sendable () async -> ReadClassification?)? = nil
+        ) {
+            self.readClassification = readClassification
+            self.database = database
+            self.language = language
+            self.timeZone = timeZone
+            self.engine = engine
+            self.shouldRun = shouldRun
+            self.ingestedUntil = ingestedUntil
+            self.clock = clock
+        }
+    }
+
+    public struct Options: Sendable {
+        /// 没有要跑的时多久再看一次（秒）。
+        public var interval: TimeInterval = 120
+        /// 运行失败（非正常结束）之后多久内不再调用引擎（秒）。
+        public var failureBackoff: TimeInterval = 30 * 60
+        /// 第一次运行时往回处理多久。
+        public var initialBackfill: TimeInterval = 24 * 3600
+        public var planner = GenerationPlanner.Configuration()
+        public var task = MemoryGenerationTask.Configuration()
+
+        public init() {}
+    }
+
+    /// 一次 `runOnce` 的结局。只有数量与状态，不含内容。
+    public enum Tick: Sendable, Equatable {
+        /// 没有到该跑的时候（数据不够、还没稳定、已入库的都处理完了）。
+        case idle
+        /// 该跑了，但现在不允许做重活。
+        case deferred
+        /// 上次失败后的退避期内。
+        case backingOff(until: Date)
+        /// 跑了一次 Agent。`advanced` 表示游标推进了。
+        case agentRun(mode: GenerationMode, status: String, advanced: Bool)
+        /// 写了兜底时间线（或跳过了兜底时间线不需要的日终）。
+        case fallback(mode: GenerationMode)
+        /// 存储出错（读游标、写运行记录）。
+        case failed(errorType: String)
+    }
+
+    public struct Status: Sendable, Equatable {
+        public var lastTick: Tick?
+        public var lastRunAt: Date?
+        public var consecutiveFailures = 0
+        public var agentRuns = 0
+        public var fallbackRuns = 0
+
+        public init() {}
+    }
+
+    public static let incrementalCursor = "memory-generation.incremental"
+    public static let dayCloseCursor = "memory-generation.day-close"
+    public static let fallbackIncrementalCursor = "memory-generation.fallback.incremental"
+    public static let fallbackDayCloseCursor = "memory-generation.fallback.day-close"
+
+    private let deps: Dependencies
+    private let options: Options
+    private var loop: Task<Void, Never>?
+    private var backoffUntil: Date?
+    public private(set) var status = Status()
+    private let log = AmaiLog.logger("memory-agent.schedule")
+
+    public init(dependencies: Dependencies, options: Options = Options()) {
+        self.deps = dependencies
+        self.options = options
+    }
+
+    public func start() {
+        guard loop == nil else { return }
+        loop = Task { [weak self] in
+            while !Task.isCancelled {
+                guard let self else { return }
+                let tick = await self.runOnce()
+                // 刚跑完一段：积压时紧接着看下一段（每段都有自己的预算）；否则按间隔再看。
+                let ran: Bool = switch tick {
+                case .agentRun(_, _, let advanced): advanced
+                case .fallback: true
+                default: false
+                }
+                try? await Task.sleep(for: .seconds(ran ? 1 : self.options.interval))
+            }
+        }
+    }
+
+    /// 停止。进行中的运行被取消（执行器以 `cancelled` 结束、运行记录照常写完），游标不动。
+    public func stop() async {
+        let running = loop
+        loop?.cancel()
+        loop = nil
+        await running?.value
+    }
+
+    @discardableResult
+    public func runOnce() async -> Tick {
+        let tick: Tick
+        do {
+            tick = try await plan()
+        } catch is CancellationError {
+            tick = .idle
+        } catch {
+            tick = .failed(errorType: String(describing: type(of: error)))
+            log.error("memory generation schedule failed: \(String(describing: type(of: error)), privacy: .public)")
+        }
+        status.lastTick = tick
+        return tick
+    }
+
+    private func plan() async throws -> Tick {
+        let engine = await deps.engine()
+        let fallback: Bool = if case .fallback = engine { true } else { false }
+        let names = fallback
+            ? (Self.fallbackIncrementalCursor, Self.fallbackDayCloseCursor)
+            : (Self.incrementalCursor, Self.dayCloseCursor)
+        let now = deps.clock.now()
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = deps.timeZone
+        let planner = GenerationPlanner(configuration: options.planner, calendar: calendar)
+        let db = deps.database
+
+        var incremental = try await db.cursor(names.0)
+        var dayClose = try await db.cursor(names.1)
+        if incremental == nil || dayClose == nil {
+            // 第一次：从回填范围的起点开始；那一天之前的日子视为已经做过日终（不回头整理全部历史）。
+            let start = now.addingTimeInterval(-options.initialBackfill)
+            if incremental == nil {
+                try await db.setCursor(names.0, to: start, now: now)
+                incremental = start
+            }
+            if dayClose == nil {
+                let day = calendar.startOfDay(for: start)
+                try await db.setCursor(names.1, to: day, now: now)
+                dayClose = day
+            }
+        }
+        var ingested = try await deps.ingestedUntil()
+        // 还在等事后识别的感知数据缺着文字：不越过它。
+        if let pending = try await db.earliestPendingDeferredRecognition() { ingested = min(ingested, pending) }
+        let nextIncremental = try await db.firstCaptureTime(atOrAfter: incremental!)
+        let nextDayClose = try await db.firstCaptureTime(atOrAfter: dayClose!)
+        guard let run = planner.nextRun(
+            now: now, incrementalCursor: incremental, dayCloseCursor: dayClose, ingestedUntil: ingested,
+            nextAfterIncremental: nextIncremental, nextAfterDayClose: nextDayClose
+        ) else { return .idle }
+        let cursor = run.mode == .incremental ? names.0 : names.1
+
+        switch engine {
+        case .fallback(let reason):
+            // 日终对兜底时间线没有意义：只推进游标。
+            if run.mode == .incremental {
+                let timeline = FallbackTimeline(database: db, language: await deps.language(), timeZone: deps.timeZone)
+                let report = try await timeline.fill(from: run.start, to: run.end)
+                log.info("fallback timeline (\(reason, privacy: .public)): created \(report.created), unchanged \(report.unchanged), removed \(report.removed), covered \(report.covered)")
+            }
+            try await db.setCursor(cursor, to: run.end, now: deps.clock.now())
+            status.fallbackRuns += 1
+            status.lastRunAt = deps.clock.now()
+            return .fallback(mode: run.mode)
+        case .agent(let executor):
+            if let until = backoffUntil, now < until { return .backingOff(until: until) }
+            guard deps.shouldRun() else { return .deferred }
+            var configuration = options.task
+            configuration.readClassification = await deps.readClassification?()
+            let task = MemoryGenerationTask(
+                database: db, executor: executor, language: await deps.language(), timeZone: deps.timeZone,
+                configuration: configuration
+            )
+            let outcome = try await task.run(run)
+            status.agentRuns += 1
+            status.lastRunAt = deps.clock.now()
+            let record = outcome.result.record
+            // 逐步的结构只有数量：每步的 token 与工具调用的结局。
+            let rejectedCalls = record.stepTrace.reduce(0) { $0 + $1.toolCalls.filter { $0.outcome != .ok }.count }
+            log.info(
+                "memory generation \(run.mode.rawValue, privacy: .public) run \(outcome.runID, privacy: .public): \(outcome.result.status.rawValue, privacy: .public), steps \(record.steps), tool calls \(record.toolCalls) (not ok \(rejectedCalls)), tokens \(record.usage.inputTokens)/\(record.usage.outputTokens), writes \(outcome.writesAccepted)/\(outcome.writesRejected)"
+            )
+            if outcome.advancesCursor {
+                try await db.setCursor(cursor, to: run.end, now: deps.clock.now())
+                status.consecutiveFailures = 0
+                backoffUntil = nil
+            } else if outcome.result.status != .cancelled {
+                status.consecutiveFailures += 1
+                backoffUntil = deps.clock.now().addingTimeInterval(options.failureBackoff)
+            }
+            return .agentRun(mode: run.mode, status: outcome.result.status.rawValue, advanced: outcome.advancesCursor)
+        }
+    }
+}
+
+/// 云端引擎的授权记录（ADR-0015：用户的选择即授权）怎样与设置保持一致。
+///
+/// 只有同时满足下面三条时，存储层才有这个云端引擎的授权记录：记忆生成已开启；用户为记忆整理选的是这个云端模型；
+/// 用户在设置里对**这一个**模型确认过发送范围（换了模型要重新确认）。其余情况撤销已有的引擎授权——
+/// 包括之前确认过、后来换掉的那个。本机引擎不需要授权记录。
+public enum CloudEngineGrant {
+    /// 应当持有引擎授权的主体名；nil 表示不应有任何云端引擎授权。
+    public static func desiredPrincipal(
+        generationEnabled: Bool, engineSendsDataOffDevice: Bool, principalName: String?, confirmedPrincipal: String?
+    ) -> String? {
+        guard generationEnabled, engineSendsDataOffDevice, let principalName, !principalName.isEmpty,
+              principalName == confirmedPrincipal else { return nil }
+        return principalName
+    }
+
+    /// 让存储里的引擎授权与 `desired` 一致：写下（或刷新图像开关）desired 的授权，撤销其他云端引擎的授权。
+    /// 返回撤销的主体名。
+    @discardableResult
+    public static func sync(_ database: AmaiDatabase, desired: String?, allowsImages: Bool) async throws -> [String] {
+        let prefix = AccessPrincipal.cloudEngine("").identifier
+        var revoked: [String] = []
+        for grant in try await database.grants() where grant.scope == AccessScope.engine.storageValue && grant.principal.hasPrefix(prefix) {
+            let name = String(grant.principal.dropFirst(prefix.count))
+            guard name != desired else { continue }
+            try await database.revokeCloudEngine(name)
+            revoked.append(name)
+        }
+        if let desired { try await database.authorizeCloudEngine(desired, allowsImages: allowsImages) }
+        return revoked
+    }
+}

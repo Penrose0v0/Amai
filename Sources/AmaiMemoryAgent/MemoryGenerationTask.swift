@@ -1,0 +1,207 @@
+import AmaiAgent
+import AmaiCore
+import AmaiStore
+import CryptoKit
+import Foundation
+import os
+
+/// 一次记忆生成运行的结果。
+public struct MemoryGenerationOutcome: Sendable {
+    /// `agent_run.id`：运行记录、审计记录与这次运行写入的数据（`origin = agent:<id>`）都按它关联。
+    public let runID: String
+    public let run: GenerationRun
+    /// 执行器给出的结果（状态、步数、用量、工具调用统计）。
+    public let result: AgentResult
+    /// 被接受 / 被拒绝的写入次数（进入了 `MemoryWriter` 校验的那些）。
+    public let writesAccepted: Int
+    public let writesRejected: Int
+
+    /// 只有模型自己正常结束（`completed`）时才可以把对应的游标推进到 `run.end`。
+    ///
+    /// 其他状态（超限、超时、取消、失败）下游标不动，下次会得到同一段时间。这次已经写入的活动与记忆**保留**——
+    /// 它们各自都通过了校验，丢掉只会浪费已经做完的部分。重跑时：
+    /// - 模型按提示先查已有的记录，延续或更新它们；
+    /// - 即使它不查、原样再写一遍：与已有活动大段重叠的新活动被拒绝，文字相同的记忆并入已有的那条，
+    ///   近似相同的被拒绝——不会出现重复的条目。
+    /// - 做不到的部分：模型换了一种切分方式（重叠不到阈值）或换了一种说法（相似度不到阈值）时，校验认不出是同一件事。
+    public var advancesCursor: Bool { result.status == .completed }
+}
+
+/// 把一次记忆生成运行串起来（ADR-0013）：运行记录 → 工具目录 → 提示词 → 执行器 → 收尾。
+///
+/// 这里只管"跑一次"。什么时候跑、跑哪一段由 `GenerationPlanner` 的调用方决定，游标的读写也在调用方：
+/// 按 `MemoryGenerationOutcome.advancesCursor` 决定是否推进。
+public struct MemoryGenerationTask: Sendable {
+    public struct Configuration: Sendable {
+        /// 各模式的预算。**初值，待评测**：需要用真实模型的影子运行来定（方案 §11 E8）。
+        /// 增量运行覆盖至多两小时的数据，日终运行覆盖一整天并且要通读活动、对照已有记忆，所以给得更多。
+        public var incrementalBudgets = AgentBudgets(maxSteps: 40, maxTokens: 600_000, maxWallClock: .seconds(10 * 60))
+        public var dayCloseBudgets = AgentBudgets(maxSteps: 80, maxTokens: 1_500_000, maxWallClock: .seconds(30 * 60))
+        public var policy = MemoryPolicy()
+        /// 工具目录的组成。再加一组工具时在这里追加。
+        public var toolGroups = GenerationTools.standardGroups
+        /// 读到的未分类感知数据怎样分类（ADR-0015，2026-11-28）。nil：不自动分类，由模型用 `classify_content` 定级（评测默认如此）。
+        public var readClassification: ReadClassification?
+        /// 运行结束时最多等多久，让这次运行读到的数据分类完（秒）。超时的部分之后照常写回。
+        public var readClassificationDrain: TimeInterval = 120
+
+        public init() {}
+
+        public func budgets(for mode: GenerationMode) -> AgentBudgets {
+            switch mode {
+            case .incremental: incrementalBudgets
+            case .dayClose: dayCloseBudgets
+            }
+        }
+    }
+
+    public let database: AmaiDatabase
+    public let executor: any AgentExecutor
+    public let language: MemoryLanguage
+    public let timeZone: TimeZone
+    public var configuration: Configuration
+    private let logger = AmaiLog.logger("memory-agent")
+
+    public init(
+        database: AmaiDatabase, executor: any AgentExecutor, language: MemoryLanguage,
+        timeZone: TimeZone = .current, configuration: Configuration = Configuration()
+    ) {
+        self.database = database
+        self.executor = executor
+        self.language = language
+        self.timeZone = timeZone
+        self.configuration = configuration
+    }
+
+    /// 跑一次。结束状态都在返回值里；只有存储层出错（运行记录写不进去）或工具定义不合格时才抛错。
+    ///
+    /// 取消 = 取消调用它的 Task：执行器以 `cancelled` 结束，这里照常等最后一次写入收尾、写完运行记录再返回。
+    public func run(_ run: GenerationRun, onEvent: AgentEventHandler? = nil) async throws -> MemoryGenerationOutcome {
+        // 运行记录要在执行器开始之前登记，所以标识由这里生成，再交给宿主：两边的标识一致。
+        let runUUID = UUID()
+        let runID = runUUID.uuidString
+        let ledger = RunReadLedger()
+        let evidence = RunEvidenceIndex()
+        let scope = RunScope(id: runID, mode: run.mode, start: run.start, end: run.end, model: executor.modelIdentifier)
+        let readClassifier = configuration.readClassification.map(RunReadClassifier.init)
+        let writer = MemoryWriter(
+            database: database, run: scope, evidence: evidence, language: language, timeZone: timeZone, policy: configuration.policy,
+            suggestsClassification: readClassifier == nil
+        )
+        let catalog = try GenerationTools.catalog(
+            GenerationToolEnvironment(
+                database: database, ledger: ledger, evidence: evidence, writer: writer,
+                timeZone: timeZone, language: language, policy: configuration.policy, readClassifier: readClassifier
+            ),
+            groups: configuration.toolGroups
+        )
+        let request = AgentRunRequest(
+            systemPrompt: GenerationPrompts.system(language: language, autoClassifiesReads: readClassifier != nil),
+            task: GenerationPrompts.task(for: run, timeZone: timeZone),
+            tools: catalog,
+            budgets: configuration.budgets(for: run.mode),
+            runID: runUUID
+        )
+        try await database.beginRun(AgentRunStart(
+            id: runID, mode: run.mode.rawValue, rangeStart: run.start, rangeEnd: run.end,
+            executor: executor.identifier, model: executor.modelIdentifier,
+            promptDigest: Self.digest(request.effectiveSystemPrompt), toolsDigest: catalog.digest
+        ))
+        logger.info("generation run started mode=\(run.mode.rawValue, privacy: .public) tools=\(catalog.tools.count)")
+
+        let result = await executor.run(request, onEvent: onEvent)
+
+        // 收尾不受取消影响：这次调用可能正是因为被取消才走到这里，运行记录仍然要写完。
+        let database = database
+        let drain = configuration.readClassificationDrain
+        let outcome = try await Task { () -> MemoryGenerationOutcome in
+            await readClassifier?.drain(timeout: drain)
+            // 宿主在超时或取消时不等工具返回；最后一次写入可能还在提交。等它结束，运行记录才与数据一致。
+            await writer.quiesce()
+            // 没有进入 `MemoryWriter` 的写入调用（参数不合格、运行停止之后才提交）也记入审计。
+            // 它们排在这次运行其余记录的后面，不是发生的先后：审计表没有序号列。
+            let writeTools = Dictionary(uniqueKeysWithValues: catalog.tools.filter { $0.access == .write }.map { ($0.name, $0) })
+            for write in result.record.writes where !write.accepted {
+                guard writeTools[write.tool] != nil, let reason = write.rejectReason, Self.hostOnlyReasons.contains(reason) else { continue }
+                let (kind, operation) = Self.auditTarget(tool: write.tool)
+                try await database.recordRunWrite(runId: runID, AgentRunWrite(
+                    targetKind: kind, targetId: nil, operation: operation, accepted: false, rejectReason: reason
+                ))
+            }
+            let read = await ledger.disclosure
+            try await database.finishRun(id: runID, AgentRunFinish(
+                status: Self.storeStatus(result.status), steps: result.steps,
+                inputTokens: result.usage.inputTokens, outputTokens: result.usage.outputTokens,
+                read: PrivacyFloor(level: read.maxLevel, unclassified: read.includesUnclassified),
+                // 只有类别与类型名，不含内容。
+                error: result.record.failure?.rawValue ?? result.record.errorType
+            ))
+            if result.status == .completed {
+                // 兜底时间线的占位：被这次运行写下的正式活动大段覆盖的，清掉；Agent 没有描述的时段保留占位。
+                // 清理失败不影响这次运行的结果。
+                do {
+                    try await Self.clearCoveredPlaceholders(in: run, database: database)
+                    // 空闲与隐私暂停的时段由规则写下（Agent 只描述在做的事）；被正式活动大段覆盖的不写。
+                    _ = try await FallbackTimeline(database: database, language: language, timeZone: timeZone)
+                        .fill(from: run.start, to: run.end, origins: FallbackTimeline.ruleOrigins)
+                } catch {
+                    logger.error("could not update rule placeholders: \(String(describing: type(of: error)), privacy: .public)")
+                }
+            }
+            return MemoryGenerationOutcome(
+                runID: runID, run: run, result: result,
+                writesAccepted: await writer.acceptedCount, writesRejected: await writer.rejectedCount
+            )
+        }.value
+        logger.info(
+            "generation run finished mode=\(run.mode.rawValue, privacy: .public) status=\(result.status.rawValue, privacy: .public) steps=\(result.steps) accepted=\(outcome.writesAccepted) rejected=\(outcome.writesRejected)"
+        )
+        return outcome
+    }
+
+    static func clearCoveredPlaceholders(in run: GenerationRun, database: AmaiDatabase) async throws {
+        var query = ActivityQuery()
+        query.from = run.start
+        query.to = run.end
+        query.limit = 2000
+        let activities = try await database.searchActivities(query, as: .owner)
+        let formal = activities.filter { !FallbackTimeline.isPlaceholder($0) }
+        for placeholder in activities where FallbackTimeline.isPlaceholder(placeholder) {
+            let covered = formal.contains {
+                FallbackTimeline.overlapFraction(placeholder.start, placeholder.end, $0.start, $0.end) >= 0.5
+            }
+            if covered { try await database.deleteActivity(id: placeholder.id, by: .system(placeholder.origin)) }
+        }
+    }
+
+    /// 宿主拒绝、工具的处理函数没有运行的情况。超时、取消、工具抛错时处理函数运行过，`MemoryWriter` 已经自己记了审计。
+    static let hostOnlyReasons: Set<String> = ["invalid_arguments", "refused"]
+
+    static func auditTarget(tool: String) -> (kind: String, operation: String) {
+        switch tool {
+        case "upsert_activity": ("activity", "upsert")
+        case "create_memory": ("memory", "create")
+        case "update_memory": ("memory", "update")
+        case "merge_memories": ("memory", "merge")
+        case "retire_memory": ("memory", "retire")
+        case "classify_content": ("classification", "classify")
+        default: ("tool", tool)
+        }
+    }
+
+    static func storeStatus(_ status: AmaiAgent.AgentRunStatus) -> AmaiStore.AgentRunStatus {
+        switch status {
+        case .completed: .completed
+        case .maxSteps: .maxSteps
+        case .budget: .budget
+        case .timeout: .timeout
+        case .cancelled: .cancelled
+        case .failed: .failed
+        }
+    }
+
+    /// 与宿主运行记录里的 `promptDigest` 同一种算法（实际系统提示的 SHA-256）。
+    static func digest(_ text: String) -> String {
+        SHA256.hash(data: Data(text.utf8)).map { String(format: "%02x", $0) }.joined()
+    }
+}
