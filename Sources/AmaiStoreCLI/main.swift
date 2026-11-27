@@ -1,0 +1,310 @@
+import AmaiBridge
+import AmaiPrivacy
+import AmaiPrivacyEval
+import AmaiCore
+import AmaiPerception
+import AmaiStore
+import Foundation
+
+// amai-store：开发用命令行，查看与检索主数据库里的感知数据。以用户本人的身份读取（AccessPrincipal.owner）。
+//
+//   amai-store stats
+//   amai-store search <关键词> [--app <名称>] [--bundle <id>] [--hours <最近多少小时>] [--limit <n>] [--any]
+//   amai-store get <感知数据 id>
+//   amai-store grants                       列出授权
+//   amai-store grant --principal mcp:<客户端名> --scope observation --level 1 [--confirm-sensitive] [--images]
+//   amai-store revoke --principal … --scope …
+//                                           授权 / 撤销某个外部主体（云端模型、MCP 客户端）读取某一层数据的上限
+//   amai-store memory-migrate-dry-run --memory <记忆目录> [--extracted <目录>] --out <新的空目录> [--export-to <新的空目录>]
+//                                           记忆迁移的演练（refactor-plan §9.1 阶段 C）：只读源目录，在 --out 里导入、再导入（幂等）、
+//                                           往返校验；只输出数量、种类、文件与行号，不打印记忆内容
+//   amai-store memory-switch plan --memory <记忆目录> [--extracted <目录>] [--store <目录>] --work <新的空目录>
+//   amai-store memory-switch execute --memory <记忆目录> [--extracted <目录>] [--store <目录>] --confirm
+//   amai-store memory-switch rollback [--store <目录>] [--memory <记忆目录> --restore-archive <归档>]
+//                                           记忆从 Markdown 切换到主数据库（refactor-plan §9.1 阶段 D）：plan 在副本上演练切换与回滚，
+//                                           execute 在真实目录上执行（Amai 须已退出、用户确认后），rollback 退回 Markdown 为真相
+//   amai-store privacy-class-stats [--hours <n>]
+//                                           按需隐私分类的概况（触发次数、延迟、token、失败率），按触发来源分组；只有数量
+//   amai-store fts-eval [--docs <n>]        全文检索的对照验证（E10），只用合成语料，不读取任何真实数据
+//   amai-store privacy-eval                 本地 L4 检测的评测（E9），只用合成样本
+//   amai-store privacy-class-eval --classifier rules|claude|apple|apple-status [--model haiku|sonnet|opus]
+//                   [--windows-per-batch n] [--blocks-per-batch n] [--context-blocks n] [--max-chars n] [--no-reasons]
+//                   [--max-attempts n] [--windows n] [--json <输出>] [--list-errors] [--dump <jsonl>] [--items <jsonl>] [--no-schema]
+//                                           [--format refs|ordered|hier] [--prompt p3|p4] [--split dev|test|all] [--test-gold <csv>]
+//                                           异步 L0–L3 分类器的评测（E11），只用合成数据集；claude 会把合成数据发给 Anthropic，
+//                                           apple 占用本机神经引擎（先征得同意）。本机 MLX 模型见 amai-agent privacy-class-eval
+//   amai-store soak --root <隔离目录> [--minutes <n>] [--trigger events|timer] [--source spool|windows]
+//                   [--recognition-height <像素>] [--defer-recognition]
+//                                           真实环境验证：在隔离目录里用真实屏幕跑一遍新的采集与入库路径，只输出统计。
+//                                           --source windows 走窗口级的路径（逐窗口识别与辅助功能，批次直接入库）
+//                                           --defer-recognition（只用于 windows）：采集期间不做文字识别（模拟省电 / 助手占用），
+//                                           停止后由事后识别从旧原始缓冲补上
+//   amai-store ingest --store <目录> [--raw <目录>] [--hours <n>]
+//                                           真实环境验证：把原始缓冲里最近 n 小时的画面写入指定目录的数据库。
+//                                           原始缓冲只读；只输出数量与耗时，不输出任何内容
+//
+// 通用参数：--store <目录>（默认 ~/Library/Application Support/Amai/store）
+
+var arguments = Array(CommandLine.arguments.dropFirst())
+
+@MainActor func option(_ name: String) -> String? {
+    guard let index = arguments.firstIndex(of: name), index + 1 < arguments.count else { return nil }
+    let value = arguments[index + 1]
+    arguments.removeSubrange(index...index + 1)
+    return value
+}
+
+@MainActor func flag(_ name: String) -> Bool {
+    guard let index = arguments.firstIndex(of: name) else { return false }
+    arguments.remove(at: index)
+    return true
+}
+
+func fail(_ message: String) -> Never {
+    FileHandle.standardError.write(Data((message + "\n").utf8))
+    exit(1)
+}
+
+func openStore(_ path: String?) throws -> AmaiDatabase {
+    let directory = try path.map { URL(fileURLWithPath: ($0 as NSString).expandingTildeInPath, isDirectory: true) }
+        ?? AmaiPaths.standard().store
+    // 只读工具：数据库不存在时不替用户创建一个空的。
+    guard FileManager.default.fileExists(atPath: directory.appendingPathComponent(AmaiDatabase.databaseFileName).path) else {
+        fail("没有找到主数据库：\(directory.path)")
+    }
+    return try AmaiDatabase(directory: directory)
+}
+
+let storePath = option("--store")
+let command = arguments.first
+arguments = Array(arguments.dropFirst())
+let timeFormat = Date.FormatStyle(date: .numeric, time: .standard)
+
+do {
+    switch command {
+    case "memory-migrate-dry-run":
+        func path(_ flag: String) -> URL? {
+            arguments.firstIndex(of: flag).flatMap { arguments.indices.contains($0 + 1) ? arguments[$0 + 1] : nil }
+                .map { URL(fileURLWithPath: ($0 as NSString).expandingTildeInPath, isDirectory: true) }
+        }
+        guard let memory = path("--memory"), let out = path("--out") else { fail("需要 --memory <记忆目录> 与 --out <新的空目录>") }
+        try await MemoryMigrateCommand.run(memory: memory, extracted: path("--extracted"), out: out, exportTo: path("--export-to"))
+    case "memory-switch":
+        func path(_ flag: String) -> URL? {
+            arguments.firstIndex(of: flag).flatMap { arguments.indices.contains($0 + 1) ? arguments[$0 + 1] : nil }
+                .map { URL(fileURLWithPath: ($0 as NSString).expandingTildeInPath, isDirectory: true) }
+        }
+        let support = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/Amai", isDirectory: true)
+        let store = path("--store") ?? support.appendingPathComponent("store", isDirectory: true)
+        let mode = arguments.first ?? ""
+        switch mode {
+        case "plan":
+            guard let memory = path("--memory"), let work = path("--work") else { fail("需要 --memory <记忆目录> 与 --work <新的空目录>") }
+            try await MemorySwitchCommand.plan(.init(memory: memory, extracted: path("--extracted"), store: store), work: work)
+        case "execute":
+            guard let memory = path("--memory") else { fail("需要 --memory <记忆目录>") }
+            guard arguments.contains("--confirm") else { fail("正式切换需要 --confirm（先用 plan 在副本上演练，并经用户确认）") }
+            guard !MemorySwitchCommand.appIsRunning() else { fail("请先退出 Amai") }
+            let archiveRoot = support.appendingPathComponent("switch-archive-\(MemorySwitchCommand.stamp())", isDirectory: true)
+            try await MemorySwitchCommand.execute(.init(memory: memory, extracted: path("--extracted"), store: store), archiveRoot: archiveRoot)
+        case "rollback":
+            guard !MemorySwitchCommand.appIsRunning() else { fail("请先退出 Amai") }
+            try await MemorySwitchCommand.rollback(store: store, memory: path("--memory"), restoreArchive: path("--restore-archive"))
+        default:
+            fail("用法：amai-store memory-switch plan|execute|rollback …")
+        }
+    case "privacy-class-stats":
+        let hours = arguments.firstIndex(of: "--hours").flatMap { arguments.indices.contains($0 + 1) ? Double(arguments[$0 + 1]) : nil } ?? 24
+        let stats = try await openStore(storePath).privacyClassificationStats(since: Date().addingTimeInterval(-hours * 3600))
+        print("最近 \(Int(hours)) 小时的按需隐私分类：")
+        if stats.groups.isEmpty { print("  （没有记录）") }
+        for g in stats.groups {
+            let failureRate = g.events - g.skipped > 0 ? 100 * Double(g.failed + g.partial) / Double(g.events - g.skipped) : 0
+            print("  \(g.trigger)：\(g.events) 次（失败 \(g.failed)、部分 \(g.partial)、未调用 \(g.skipped)，失败率 \(String(format: "%.1f%%", failureRate))）")
+            print("    条目：请求 \(g.requested)，分好 \(g.classified)；等待已有分类的上下文 \(g.joined)")
+            print("    延迟：p50 \(g.latencyP50) ms，p95 \(g.latencyP95) ms；token：输入 \(g.inputTokens)（缓存命中 \(g.cachedInputTokens)），输出 \(g.outputTokens)")
+        }
+    case "stats":
+        let s = try await openStore(storePath).statistics()
+        print("采集批次        \(s.captures)（其中被隐私策略跳过 \(s.skippedCaptures)）")
+        print("感知数据        \(s.observations)（有文字 \(s.observationsWithText)；等待事后识别 \(s.deferredObservations)，需识别 \(s.deferredRecognitions) 次）")
+        print("上下文          \(s.contexts)（应用 + 窗口标题的组合）")
+        print("提取结果        \(s.contents) 份（去重后）")
+        print("内容块          \(s.blocks) 个，\(s.blockBytes) 字节；引用 \(s.blockReferences) 次")
+        print("内容块等级      L0 \(s.blocksByLevel[0]) · L1 \(s.blocksByLevel[1]) · L2 \(s.blocksByLevel[2]) · L3 \(s.blocksByLevel[3]) · L4 \(s.blocksByLevel[4]) · 未分类 \(s.unclassifiedBlocks)")
+        print("全文索引        \(s.indexBytes.map { "\($0) 字节" } ?? "未知")")
+        print("数据库文件      \(s.fileBytes.map { "\($0) 字节" } ?? "未知")")
+        if let first = s.earliest, let last = s.latest {
+            print("时间范围        \(first.formatted(timeFormat)) – \(last.formatted(timeFormat))")
+            if s.observationsWithText > 0, s.blockReferences > 0 {
+                print("提取结果去重率  \(String(format: "%.1f%%", 100 * (1 - Double(s.contents) / Double(s.observationsWithText))))")
+                print("内容块去重率    \(String(format: "%.1f%%", 100 * (1 - Double(s.blocks) / Double(s.blockReferences))))")
+            }
+        }
+
+    case "search":
+        var query = ObservationQuery()
+        query.appName = option("--app")
+        if let bundle = option("--bundle") { query.bundleIds = [bundle] }
+        if let hours = option("--hours").flatMap(Double.init) { query.from = Date().addingTimeInterval(-hours * 3600) }
+        if let limit = option("--limit").flatMap(Int.init) { query.limit = limit }
+        if flag("--any") { query.match = .any }
+        let keywords = arguments.joined(separator: " ")
+        query.keywords = keywords.isEmpty ? nil : keywords
+        let hits = try await openStore(storePath).searchObservations(query, as: .owner)
+        if hits.isEmpty { print("没有结果") }
+        for hit in hits {
+            let span = hit.count > 1
+                ? "\(hit.firstSeen.formatted(timeFormat)) – \(hit.lastSeen.formatted(timeFormat))（\(hit.count) 次）"
+                : hit.lastSeen.formatted(timeFormat)
+            print("\(span)  \(hit.appName ?? "-")\(hit.windowTitle.map { " · \($0)" } ?? "")  [\(hit.id)]")
+            if !hit.excerpt.isEmpty { print("    \(hit.excerpt)") }
+        }
+
+    case "overview":
+        // 与记忆生成 Agent 拿到的同一份概览（本机引擎的视角：L4 之外的全部）。用于调查概览选了什么、漏了什么。
+        guard let fromText = option("--from"), let toText = option("--to"),
+              let from = parseLocalTime(fromText), let to = parseLocalTime(toText), to > from
+        else { fail("用法：amai-store overview --store <目录> --from \"YYYY-MM-DD HH:MM\" --to \"YYYY-MM-DD HH:MM\" [--chars N]") }
+        let chars = option("--chars").flatMap(Int.init) ?? 6000
+        let overview = try await openStore(storePath).perceptionOverview(from: from, to: to, budget: .characters(chars), as: .onDevice("overview-cli"))
+        print(overview.rendered(timeZone: .current))
+
+    case "get":
+        guard let id = arguments.first else { fail("用法：amai-store get <id>") }
+        guard let detail = try await openStore(storePath).observation(id: id, as: .owner) else { fail("没有这条感知数据") }
+        print("时间      \(detail.wallTime.formatted(timeFormat))")
+        print("触发      \(detail.triggerKind)")
+        print("范围      \(detail.scope)\(detail.displayId.map { "（显示器 \($0)）" } ?? "")")
+        print("应用      \(detail.appName ?? "-")  \(detail.bundleId ?? "")")
+        if let title = detail.windowTitle { print("窗口      \(title)") }
+        print("文字状态  \(detail.ocrState)，脱敏 \(detail.redactionCount) 处，规则版本 \(detail.redactionVersion)")
+        if detail.scope == "window" {
+            print("辅助功能  \(detail.axState)，\(detail.axBlocks.count) 个内容块\(detail.axTruncated ? "（已截短）" : "")")
+            if let frame = detail.frame {
+                print("位置      \(Int(frame.minX)),\(Int(frame.minY)) \(Int(frame.width))×\(Int(frame.height))；次序 \(detail.zOrder ?? 0)；可见 \(String(format: "%.0f%%", 100 * (detail.visibleFraction ?? 0)))")
+            }
+        }
+        print("")
+        for block in detail.blocks {
+            print("[\(block.privacyLevel.map { "L\($0.rawValue)" } ?? "--")] \(block.text)")
+        }
+        if !detail.axBlocks.isEmpty {
+            print("\n—— 辅助功能 ——")
+            for block in detail.axBlocks {
+                print("[\(block.privacyLevel.map { "L\($0.rawValue)" } ?? "--")] \(block.text)")
+            }
+        }
+
+    case "ingest":
+        // 真实环境验证：从原始缓冲（只读）读取最近一段时间的画面，走与应用相同的供数流程，写入指定的数据库目录。
+        guard let target = storePath else { fail("ingest 需要用 --store 指定目标目录（不会写入默认的主数据库）") }
+        try await IngestVerification.run(
+            rawPath: option("--raw"), storeDirectory: URL(fileURLWithPath: (target as NSString).expandingTildeInPath, isDirectory: true),
+            hours: option("--hours").flatMap(Double.init) ?? 2
+        )
+
+    case "grants":
+        let grants = try await openStore(storePath).grants()
+        if grants.isEmpty { print("没有任何授权：外部主体（云端模型、MCP 客户端）读不到任何数据。") }
+        for grant in grants {
+            print("\(grant.principal)  \(grant.scope)  上限 L\(grant.maxLevel.rawValue)\(grant.sensitiveConfirmed ? "（已额外授权 L2）" : "")\(grant.allowsImages ? "  含图像" : "")")
+        }
+
+    case "grant", "revoke":
+        // 主体写法：mcp:<客户端名>（下游 Agent），或 engine:<名称>（Amai 自己的云端引擎）。
+        let usage = "用法：amai-store grant --principal mcp:<客户端名> --scope <observation|activity|memory:分区> --level <0|1|2> [--confirm-sensitive] [--images]\n      amai-store grant --principal engine:<名称> [--images]"
+        guard let name = option("--principal") else { fail(usage) }
+        let store = try openStore(storePath)
+        // engine:<名称> 是 Amai 自己的云端引擎（记忆生成或助手用的云端模型）：整体授权，不分范围与等级。
+        if name.hasPrefix("engine:") {
+            let engine = String(name.dropFirst(7))
+            if command == "revoke" {
+                try await store.revokeCloudEngine(engine)
+                print("已撤销云端引擎 \(engine) 的授权")
+            } else {
+                let images = flag("--images")
+                try await store.authorizeCloudEngine(engine, allowsImages: images)
+                print("已授权云端引擎 \(engine) 处理 L4 之外的全部内容\(images ? "（含图像）" : "（不含图像）")")
+            }
+            break
+        }
+        guard let scopeName = option("--scope") else { fail(usage) }
+        let principal = AccessPrincipal.external(name)
+        let scope: AccessScope = scopeName == "observation" ? .observation
+            : scopeName == "activity" ? .activity
+            : scopeName.hasPrefix("memory:") ? .memory(String(scopeName.dropFirst(7)))
+            : { fail("--scope 必须是 observation、activity 或 memory:<分区>") }()
+        if command == "revoke" {
+            try await store.removeGrant(principal: principal, scope: scope)
+            print("已撤销 \(principal.identifier) 在 \(scope.storageValue) 的授权")
+        } else {
+            guard let level = option("--level").flatMap(Int.init).flatMap(PrivacyLevel.init(rawValue:)) else { fail("--level 必须是 0、1 或 2") }
+            do {
+                try await store.setGrant(
+                    principal: principal, scope: scope, maxLevel: level,
+                    sensitiveConfirmed: flag("--confirm-sensitive"), allowsImages: flag("--images")
+                )
+                print("已授权 \(principal.identifier) 读取 \(scope.storageValue) 中已分类的内容，上限 L\(level.rawValue)")
+            } catch StoreError.invalidGrant {
+                fail("这个授权不被允许：L3 与 L4 不对任何下游 Agent 开放；授予 L2 需要加 --confirm-sensitive")
+            }
+        }
+
+    case "soak":
+        guard let root = option("--root") else { fail("soak 需要用 --root 指定一个隔离的数据目录（不要指向正在使用的应用数据目录）") }
+        try await SoakVerification.run(
+            root: URL(fileURLWithPath: (root as NSString).expandingTildeInPath, isDirectory: true),
+            minutes: option("--minutes").flatMap(Double.init) ?? 3,
+            trigger: option("--trigger").flatMap(ScreenCaptureConfiguration.Trigger.init(rawValue:)) ?? .events,
+            source: option("--source").flatMap(ObservationConfiguration.Source.init(rawValue:)) ?? .spool,
+            recognitionHeight: option("--recognition-height").flatMap(Int.init),
+            deferRecognition: flag("--defer-recognition")
+        )
+
+    case "privacy-eval":
+        PrivacyEvaluation.run()
+
+    case "privacy-class-eval":
+        var parsed = PrivacyClassEvalCommand.Arguments()
+        parsed.classifier = option("--classifier") ?? "rules"
+        parsed.model = option("--model")
+        parsed.jsonPath = option("--json")
+        if let n = option("--windows-per-batch").flatMap(Int.init) { parsed.configuration.worker.windowsPerBatch = n }
+        if let n = option("--blocks-per-batch").flatMap(Int.init) { parsed.configuration.worker.blocksPerBatch = n }
+        if let n = option("--context-blocks").flatMap(Int.init) { parsed.configuration.worker.contextBlocksPerWindow = n }
+        if let n = option("--max-attempts").flatMap(Int.init) { parsed.configuration.worker.maxAttempts = n }
+        if let n = option("--windows").flatMap(Int.init) { parsed.configuration.windowLimit = n }
+        if let n = option("--max-chars").flatMap(Int.init) { parsed.classifierOptions.maxCharactersPerBlock = n }
+        if flag("--no-reasons") { parsed.classifierOptions.includeReasons = false }
+        parsed.listErrors = flag("--list-errors")
+        parsed.dumpPath = option("--dump")
+        parsed.itemsPath = option("--items")
+        parsed.noSchema = flag("--no-schema")
+        if let f = option("--format").flatMap(PrivacyClassifierEvaluation.Format.init(rawValue:)) { parsed.format = f }
+        if let p = option("--prompt") { parsed.prompt = p }
+        parsed.split = option("--split")
+        parsed.testGoldPath = option("--test-gold")
+        try await PrivacyClassEvalCommand.run(parsed)
+
+    case "fts-eval":
+        try await FullTextEvaluation.run(documents: option("--docs").flatMap(Int.init) ?? 3000)
+
+    default:
+        fail("用法：amai-store <stats | search | get | grants | grant | revoke | ingest | soak | privacy-eval | privacy-class-eval | fts-eval> [--store <目录>]")
+    }
+} catch {
+    fail("失败：\(error)")
+}
+
+func parseLocalTime(_ text: String) -> Date? {
+    let formatter = DateFormatter()
+    formatter.locale = Locale(identifier: "en_US_POSIX")
+    formatter.timeZone = .current
+    for pattern in ["yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd HH:mm"] {
+        formatter.dateFormat = pattern
+        if let date = formatter.date(from: text) { return date }
+    }
+    return nil
+}
+
