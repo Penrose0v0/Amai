@@ -65,7 +65,9 @@ public enum SecretRedactor {
         // 连接串里的密码 `scheme://user:password@host`：只换密码，用户名与主机保留（判断连的是哪里仍有用）。
         // scheme 最长 `schemeMaxLength` 个字符（postgresql、mongodb+srv 等都很短）：不设上界时每个单词开头都会扫到
         // 连续字符的末尾去找 `://`，长的连字符文本耗时随长度平方增长。
-        (#"(\b[A-Za-z][A-Za-z0-9+.\-]{0,\#(schemeMaxLength - 1)}://[^\s:/@]+:)[^\s/@]+(@)"#, false, "$1" + placeholderTemplate + "$2"),
+        // 开头不用 `\b`：汉字、假名也算单词字符，紧跟在中日文后面的连接串（"数据库：postgres://…" 去掉冒号的写法）
+        // 与前一个字之间没有单词边界，会整条漏掉。改成"前面不是 ASCII 字母数字"。
+        (#"(\#(start)[A-Za-z][A-Za-z0-9+.\-]{0,\#(schemeMaxLength - 1)}://[^\s:/@]+:)[^\s/@]+(@)"#, false, "$1" + placeholderTemplate + "$2"),
     ].compactMap { (pattern: String, caseInsensitive: Bool, template: String?) -> Rule? in
         guard let regex = try? NSRegularExpression(pattern: pattern, options: caseInsensitive ? [.caseInsensitive] : []) else {
             assertionFailure("invalid redaction pattern: \(pattern)")
@@ -74,7 +76,8 @@ public enum SecretRedactor {
         return Rule(regex: regex, template: template ?? placeholderTemplate)
     }
 
-    private static let cardCandidate = try! NSRegularExpression(pattern: #"\b(?:\d[ \-]?){13,19}\b"#)
+    /// 两端不用 `\b`，理由同连接串规则：卡号紧跟中日文（"卡号6222…"）时没有单词边界。
+    private static let cardCandidate = try! NSRegularExpression(pattern: #"(?<![A-Za-z0-9])(?:\d[ \-]?){12,18}\d(?![A-Za-z0-9])"#)
 
     /// 返回脱敏后的文本与替换次数。
     public static func redact(_ text: String) -> (text: String, count: Int) {
@@ -99,6 +102,130 @@ public enum SecretRedactor {
             }
         }
         return (result, count)
+    }
+
+    // MARK: - 图像遮挡用的定位
+
+    /// 原文里会被 `redact` 替换掉的范围（秘密本身；规则保留的键名、用户名、主机不在其中）。
+    /// 每条规则都在原文上独立匹配，重叠的范围合并。用于把文本规则的命中映射回图像上的位置。
+    public static func secretRanges(in text: String) -> [Range<String.Index>] {
+        var ranges: [Range<String.Index>] = []
+        let whole = NSRange(text.startIndex..., in: text)
+        for rule in rules {
+            let keepsGroups = rule.template != placeholderTemplate
+            for match in rule.regex.matches(in: text, range: whole) {
+                guard keepsGroups else {
+                    if let r = Range(match.range, in: text) { ranges.append(r) }
+                    continue
+                }
+                // 模板保留了捕获组（键名、连接串的用户名与主机）：秘密是整段匹配里捕获组之外的部分。
+                var cursor = match.range.location
+                let end = match.range.location + match.range.length
+                for group in 1..<match.numberOfRanges {
+                    let kept = match.range(at: group)
+                    guard kept.location != NSNotFound else { continue }
+                    if kept.location > cursor, let r = Range(NSRange(location: cursor, length: kept.location - cursor), in: text) {
+                        ranges.append(r)
+                    }
+                    cursor = max(cursor, kept.location + kept.length)
+                }
+                if end > cursor, let r = Range(NSRange(location: cursor, length: end - cursor), in: text) { ranges.append(r) }
+            }
+        }
+        for match in cardCandidate.matches(in: text, range: whole) {
+            guard let r = Range(match.range, in: text) else { continue }
+            let digits = text[r].filter(\.isNumber)
+            if digits.count >= 13, luhnValid(digits) { ranges.append(r) }
+        }
+        ranges.sort { $0.lowerBound < $1.lowerBound }
+        var merged: [Range<String.Index>] = []
+        for range in ranges {
+            if let last = merged.last, range.lowerBound <= last.upperBound {
+                merged[merged.count - 1] = last.lowerBound..<max(last.upperBound, range.upperBound)
+            } else {
+                merged.append(range)
+            }
+        }
+        return merged
+    }
+
+    /// 像是随机生成的长串：连续 20 个以上的字母数字（含 `_ - + =`），字母与数字都不少于 3 个，
+    /// 并且大小写混排或长度达到 32。密钥被 OCR 读错前缀、漏了规则时，主体通常仍是这个样子。
+    /// 哈希、UUID、Base64 片段也会命中——只用于决定图像上要不要遮，不用于改写文字。
+    private static let randomLooking = try! NSRegularExpression(pattern: #"[A-Za-z0-9_\-+=]{20,}"#)
+
+    static func looksRandom(_ token: Substring) -> Bool {
+        var digits = 0, lower = 0, upper = 0
+        for scalar in token.unicodeScalars {
+            switch scalar.value {
+            case 48...57: digits += 1
+            case 97...122: lower += 1
+            case 65...90: upper += 1
+            default: break
+            }
+        }
+        guard digits >= 3, lower + upper >= 3 else { return false }
+        return (lower >= 2 && upper >= 2) || token.count >= 32
+    }
+
+    /// 这一行的开头像是上一行密钥折下来的后半截：连续 6 个以上的密钥字符，并且含数字或大小写混排。
+    static func looksLikeContinuation(_ line: String) -> Bool {
+        let head = line.drop(while: \.isWhitespace).prefix { ch in
+            ch.isASCII && (ch.isLetter || ch.isNumber || "_-+=/.".contains(ch))
+        }
+        guard head.count >= 6 else { return false }
+        let hasDigit = head.contains(where: \.isNumber)
+        let hasLower = head.contains(where: \.isLowercase), hasUpper = head.contains(where: \.isUppercase)
+        return hasDigit || (hasLower && hasUpper)
+    }
+
+    /// 图像永久脱敏时需要**整行涂黑**的行（下标对应 `lines`）。比文本脱敏更宽：
+    /// - 规则命中的行（跨行的密钥涉及的每一行）；
+    /// - 命中一直延伸到行尾时，连同下一行（窗口里折行的密钥，后半截在下一行）；
+    /// - `includingRandomLooking` 时，含有"像随机串"的行：OCR 把密钥的前缀读错后规则认不出来，但图像里它仍然完整可读。
+    /// 整行而不是只遮命中的那一段：OCR 在密钥中间插入空格或读错字符时，只遮一段会把另一半留在外面（E5）。
+    public static func linesToMask(_ lines: [String], includingRandomLooking: Bool = true) -> Set<Int> {
+        guard !lines.isEmpty else { return [] }
+        // 逐行拼接并记下每一行在拼接文本里的位置（按 UTF-16 偏移）。不用字符数去推算：
+        // 行尾的 `\r` 会与分隔的 `\n` 合成一个字符，之后的位置就全错了。行内的换行符换成空格，保证一行不被拆开。
+        var joinedText = ""
+        var offsets: [(start: Int, end: Int)] = []
+        for (index, line) in lines.enumerated() {
+            if index > 0 { joinedText += "\n" }
+            let clean = line.replacingOccurrences(of: "\r", with: " ").replacingOccurrences(of: "\n", with: " ")
+            let start = joinedText.utf16.count
+            joinedText += clean
+            offsets.append((start, joinedText.utf16.count))
+        }
+        let joined = joinedText
+        let bounds: [Range<String.Index>] = offsets.map { offset in
+            String.Index(utf16Offset: offset.start, in: joined)..<String.Index(utf16Offset: offset.end, in: joined)
+        }
+        var result = Set<Int>()
+        for range in secretRanges(in: joined) {
+            for (index, line) in bounds.enumerated() where range.lowerBound < line.upperBound && range.upperBound > line.lowerBound {
+                result.insert(index)
+                // 命中在这一行结束，而且后面只剩空白：密钥可能折到了下一行。只在下一行的开头确实像密钥的后半截时才牵连它
+                //（E5 第二轮：不加这个条件时，被牵连的 235 行里只有 45 行真的含密钥；加上之后漏遮的数量不变，误遮的普通句子从 190 行降到 18 行）。
+                if range.upperBound <= line.upperBound, index + 1 < lines.count,
+                   joined[range.upperBound..<line.upperBound].allSatisfy(\.isWhitespace),
+                   looksLikeContinuation(lines[index + 1]) {
+                    result.insert(index + 1)
+                }
+            }
+        }
+        if includingRandomLooking {
+            for (index, line) in lines.enumerated() where !result.contains(index) {
+                let whole = NSRange(line.startIndex..., in: line)
+                for match in randomLooking.matches(in: line, range: whole) {
+                    if let r = Range(match.range, in: line), looksRandom(line[r]) {
+                        result.insert(index)
+                        break
+                    }
+                }
+            }
+        }
+        return result
     }
 
     static func luhnValid<S: StringProtocol>(_ digits: S) -> Bool {

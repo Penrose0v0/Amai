@@ -20,6 +20,61 @@ struct SecretRedactorTests {
         }
     }
 
+    /// 汉字、假名也算"单词字符"：规则两端若用 `\\b`，紧跟在中日文后面的卡号与连接串就没有边界可匹配（E5 实验发现）。
+    @Test("redacts secrets that directly follow Chinese or Japanese text")
+    func adjacentToCJK() {
+        #expect(SecretRedactor.redact("卡号4111111111111111已绑定").text == "卡号[已脱敏]已绑定")
+        #expect(SecretRedactor.redact("カード番号4111 1111 1111 1111です").count == 1)
+        #expect(SecretRedactor.redact("数据库postgres://admin:s3cretPass@db.internal/app").text == "数据库postgres://admin:[已脱敏]@db.internal/app")
+        // 夹在字母数字中间的长数字仍然不算卡号。
+        #expect(SecretRedactor.redact("id=a4111111111111111b").count == 0)
+        // 卡号后面的空格不被吞掉。
+        #expect(SecretRedactor.redact("4111 1111 1111 1111 到期 12/28").text == "[已脱敏] 到期 12/28")
+    }
+
+    @Test("secret ranges locate exactly what redact replaces")
+    func ranges() {
+        let text = "export KEY=sk-ant-api03-AbCdEfGhIjKlMnOpQrStUvWx 然后 postgres://admin:s3cretPass@db.internal/app 卡号4111111111111111"
+        let ranges = SecretRedactor.secretRanges(in: text)
+        #expect(ranges.map { String(text[$0]) } == ["sk-ant-api03-AbCdEfGhIjKlMnOpQrStUvWx", "s3cretPass", "4111111111111111"])
+        // 把这些范围换成占位符，结果与 redact 一致。
+        var rebuilt = text
+        for range in ranges.reversed() { rebuilt.replaceSubrange(range, with: SecretRedactor.placeholder) }
+        #expect(rebuilt == SecretRedactor.redact(text).text)
+        #expect(SecretRedactor.secretRanges(in: "普通的一句话，没有密钥").isEmpty)
+        // 键名保留，只有值是秘密。
+        let aws = "aws_secret_access_key = wJalrXUtnFEMIK7MDENGbPxRfiCYEXAMPLEKEYab"
+        #expect(SecretRedactor.secretRanges(in: aws).map { String(aws[$0]) } == ["wJalrXUtnFEMIK7MDENGbPxRfiCYEXAMPLEKEYab"])
+    }
+
+    /// 图像遮挡按整行决定，并且比文本规则更宽（E5：OCR 读错前缀、窗口里折行的密钥）。
+    @Test("lines to mask cover rule hits, wrapped tails and random-looking tokens")
+    func linesToMask() {
+        let lines = [
+            "# 配置",
+            "ANTHROPIC_API_KEY=sk-ant-api03-AbCdEfGhIjKlMnOpQrStUvWx",
+            "Yz0123456789continued",
+            "普通的一行说明文字",
+            // 前缀被读错（规则认不出），但主体仍像随机串。
+            "token: 5k-ant-apiO3 QwErTy12AsDf34ZxCv56UiOp78",
+            "commit 9fceb02d0ae598e95dc970b74767f19372d61af8",
+            "let captureFrameIntervalSeconds = 10",
+        ]
+        #expect(SecretRedactor.linesToMask(lines) == [1, 2, 4, 5])
+        // 不含"像随机串"的启发式时，只遮规则命中的行与它折到下一行的部分。
+        #expect(SecretRedactor.linesToMask(lines, includingRandomLooking: false) == [1, 2])
+        // 密钥单独成行、下一行是普通句子：不牵连。
+        #expect(SecretRedactor.linesToMask(["KEY=sk-ant-api03-AbCdEfGhIjKlMnOpQrStUvWx", "然后重启服务", "restart the service"], includingRandomLooking: false) == [0])
+        // 密钥在行中间、后面还有别的字：不牵连下一行。
+        #expect(SecretRedactor.linesToMask(["key sk-ant-api03-AbCdEfGhIjKlMnOpQrStUvWx 已失效", "下一行"], includingRandomLooking: false) == [0])
+        // 多行的 PEM：每一行都遮。
+        let pem = ["-----BEGIN RSA PRIVATE KEY-----", "MIIEowIBAAKCAQEAxyzABCDEFGHIJKLMNOP", "QRSTUVWXYZabcdefghijklmnopqrstuv", "-----END RSA PRIVATE KEY-----", "之后"]
+        #expect(SecretRedactor.linesToMask(pem, includingRandomLooking: false).isSuperset(of: [0, 1, 2, 3]))
+        #expect(SecretRedactor.linesToMask([]).isEmpty)
+        // 行尾带回车（之后的 AX 文本可能有）：位置不能错位，更不能越界。
+        #expect(SecretRedactor.linesToMask(["第一行\r", "KEY=sk-ant-api03-AbCdEfGhIjKlMnOpQrStUvWx\r", "最后一行\r"], includingRandomLooking: false) == [1])
+    }
+
     @Test("redacts Luhn-valid card numbers only")
     func cards() {
         #expect(SecretRedactor.redact("卡号 4111 1111 1111 1111").count == 1)

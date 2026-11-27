@@ -81,6 +81,8 @@ public struct PerceptionMetadata: Codable, Sendable, Equatable {
     public var imageHash: String?
     /// 与同一显示器上一帧的哈希距离（0–64），表示画面变化程度。该屏的第一帧为 nil。
     public var changeDistance: Int?
+    /// 这次截图的触发原因（`CaptureTrigger.Kind` 的原始值）。旧数据没有这个字段，视为定时触发。
+    public var trigger: String?
 
     /// 来自焦点屏，或无法区分（单屏 / 旧数据）。
     public var isOnFocusDisplay: Bool {
@@ -100,7 +102,8 @@ public struct PerceptionMetadata: Codable, Sendable, Equatable {
         duplicateOf: UUID? = nil,
         frameIndex: Int? = nil,
         imageHash: String? = nil,
-        changeDistance: Int? = nil
+        changeDistance: Int? = nil,
+        trigger: String? = nil
     ) {
         self.app = app
         self.bundleId = bundleId
@@ -114,5 +117,6 @@ public struct PerceptionMetadata: Codable, Sendable, Equatable {
         self.frameIndex = frameIndex
         self.imageHash = imageHash
         self.changeDistance = changeDistance
+        self.trigger = trigger
     }
 }

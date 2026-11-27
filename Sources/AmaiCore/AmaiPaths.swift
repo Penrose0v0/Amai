@@ -24,6 +24,8 @@ public struct AmaiPaths: Sendable, Equatable {
     public var raw: URL { root.appendingPathComponent("raw", isDirectory: true) }
     /// 抽取结果（Observation / ActivitySegment）。
     public var extracted: URL { root.appendingPathComponent("extracted", isDirectory: true) }
+    /// 主数据库（ADR-0014）：感知数据等不可重建的数据。目录在首次打开数据库时创建。
+    public var store: URL { root.appendingPathComponent("store", isDirectory: true) }
     /// 记忆派生索引，可删除重建。
     public var index: URL { root.appendingPathComponent("index", isDirectory: true) }
     public var logs: URL { root.appendingPathComponent("logs", isDirectory: true) }
