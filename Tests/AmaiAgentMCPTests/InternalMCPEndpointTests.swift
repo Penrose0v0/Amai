@@ -108,4 +108,32 @@ struct InternalMCPEndpointTests {
         #expect(usages == [ChatUsage(inputTokens: 5010, outputTokens: 40, cachedInputTokens: 0), ChatUsage(inputTokens: 5302, outputTokens: 20, cachedInputTokens: 5000)])
         #expect(parser.resultSubtype == "success")
     }
+
+    /// 时间线只记结构：工具名、子类型、状态码；工具出错的原因只取白名单里的词（参数名与校验类别），不带内容。
+    @Test func theTimelineKeepsStructureButNoContent() throws {
+        var parser = ClaudeCodeExecutor.StreamParser(allowedWords: ClaudeCodeExecutor.diagnosticWords(try Self.catalog()))
+        let lines = [
+            #"{"type":"system","subtype":"api_retry","attempt":2,"max_retries":10,"retry_delay_ms":4000,"error_status":529,"error":"overloaded"}"#,
+            #"{"type":"assistant","message":{"id":"msg_abcdef","content":[{"type":"tool_use","name":"mcp__amai__save","input":{"evidence":["屏幕上的秘密"]}}],"stop_reason":"tool_use"}}"#,
+            #"{"type":"user","message":{"content":[{"type":"tool_result","is_error":true,"content":"InputValidationError: save failed: The parameter `evidence` is too_big (maxItems 40). 屏幕上的秘密 alice@example.com"}]}}"#,
+            #"{"type":"tool_progress"}"#,
+            #"{"type":"something_new","secret":"x"}"#,
+        ]
+        var traces: [String] = []
+        var progress = 0
+        for line in lines {
+            for event in parser.consume(line) {
+                if case .trace(let kind, let detail) = event { traces.append(kind + " " + (detail ?? "")) }
+                if case .toolProgress = event { progress += 1 }
+            }
+        }
+        #expect(traces == [
+            "stream.system subtype=api_retry attempt=2 max_retries=10 retry_delay_ms=4000 error_status=529 error=overloaded",
+            "stream.assistant msg=abcdef tool_use:save stop=tool_use",
+            "stream.user tool_results=1 errors=1 reason=InputValidationError,save,evidence,too_big,maxItems",
+            "stream.other something_new",
+        ])
+        #expect(progress == 1)
+        #expect(!traces.joined().contains("秘密") && !traces.joined().contains("alice"))
+    }
 }

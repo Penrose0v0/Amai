@@ -122,7 +122,7 @@ public struct ClaudeCodeExecutor: AgentExecutor {
         }
         defer { stallMonitor.cancel() }
 
-        var parser = StreamParser()
+        var parser = StreamParser(allowedWords: Self.diagnosticWords(request.tools))
         var stop: AgentStop?
         var undelivered = false
         var lastText = ""
@@ -192,6 +192,25 @@ public struct ClaudeCodeExecutor: AgentExecutor {
     static let stallReportInterval: Duration = .seconds(60)
 
 
+    /// 校验错误里常见的类别词，加上这次运行全部工具的名称与参数名。
+    static let validationWords: Set<String> = [
+        "InputValidationError", "required", "too_big", "too_small", "invalid_type", "invalid_enum_value", "invalid_string",
+        "maxItems", "minItems", "maxLength", "minLength", "maximum", "minimum", "enum", "expected", "received",
+        "string", "number", "integer", "array", "object", "boolean", "undefined", "null", "unrecognized_keys",
+    ]
+
+    static func diagnosticWords(_ catalog: ToolCatalog) -> Set<String> {
+        var words = validationWords
+        for tool in catalog.tools {
+            words.insert(tool.name)
+            guard let schema = try? JSONSerialization.jsonObject(with: Data(tool.parametersJSON.utf8)) as? [String: Any],
+                  let properties = schema["properties"] as? [String: Any]
+            else { continue }
+            words.formUnion(properties.keys)
+        }
+        return words
+    }
+
     static func environment(executable: URL, parent: [String: String] = ProcessInfo.processInfo.environment) -> [String: String] {
         var env: [String: String] = [:]
         for key in ["HOME", "USER", "LOGNAME", "TMPDIR", "LANG"] {
@@ -209,6 +228,8 @@ public struct ClaudeCodeExecutor: AgentExecutor {
         /// `toolProgress`：CLI 还在等某个工具的结果（每隔一段时间报告一次）。不进时间线，免得淹没其他事件。
         enum Event { case newMessage, text(String), result, toolProgress, trace(String, String?) }
 
+        /// 工具出错时，错误文字里可以进时间线的词：工具的参数名与校验类别（见 `diagnosticWords`）。其余一律不记。
+        var allowedWords: Set<String> = []
         private var currentId: String?
         private var currentUsage: ChatUsage?
         private var committed: ChatUsage?
@@ -249,8 +270,12 @@ public struct ClaudeCodeExecutor: AgentExecutor {
                 // CLI 把工具结果作为 user 消息回传给模型：说明 CLI 收到了内部 MCP 入口的回复。
                 let content = (object["message"] as? [String: Any])?["content"] as? [[String: Any]] ?? []
                 let results = content.filter { $0["type"] as? String == "tool_result" }
-                let errors = results.filter { $0["is_error"] as? Bool == true }.count
-                return [.trace("stream.user", "tool_results=\(results.count) errors=\(errors)")]
+                let failed = results.filter { $0["is_error"] as? Bool == true }
+                var detail = "tool_results=\(results.count) errors=\(failed.count)"
+                // 出错的原因（多半是 CLI 自己按 schema 拒绝了参数，调用没有到达 Amai）：只取白名单里的词。
+                let words = failed.flatMap { Self.words(in: Self.text(of: $0["content"]), allowed: allowedWords) }
+                if !words.isEmpty { detail += " reason=" + words.joined(separator: ",") }
+                return [.trace("stream.user", detail)]
             case "system":
                 let subtype = object["subtype"] as? String ?? "?"
                 var parts = ["subtype=\(subtype)"]
@@ -276,6 +301,23 @@ public struct ClaudeCodeExecutor: AgentExecutor {
         }
 
         /// `mcp__amai__get_overview` → `get_overview`。
+        static func text(of content: Any?) -> String {
+            if let text = content as? String { return text }
+            let blocks = content as? [[String: Any]] ?? []
+            return blocks.compactMap { $0["text"] as? String }.joined(separator: " ")
+        }
+
+        /// 按出现顺序取出白名单里的词（去重，最多 12 个）。
+        static func words(in text: String, allowed: Set<String>) -> [String] {
+            var seen: [String] = []
+            for token in text.split(whereSeparator: { !($0.isLetter && $0.isASCII) && $0 != "_" }) {
+                let word = String(token)
+                if allowed.contains(word), !seen.contains(word) { seen.append(word) }
+                if seen.count >= 12 { break }
+            }
+            return seen
+        }
+
         /// 只保留小写字母、数字与下划线（目录里的工具名都是这种形式），其他的记为占位名，免得模型编造的名称带出内容。
         static func toolName(_ name: String) -> String {
             let bare = name.hasPrefix("mcp__amai__") ? String(name.dropFirst("mcp__amai__".count)) : name
