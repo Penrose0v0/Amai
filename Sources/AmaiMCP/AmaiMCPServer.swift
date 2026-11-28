@@ -289,7 +289,8 @@ public actor AmaiMCPServer {
                 var candidates = query
                 candidates.limit = min(100, query.limit * 2)
                 let ids = try await database.searchObservations(candidates, as: .owner).map(\.id)
-                await classifyOnDemand(observations: ids, tool: name)
+                // 检索只返回摘录：每个窗口这次最多分 40 块（实测一次检索命中大窗口时要分 500 多块、等 40 秒）。
+                await classifyOnDemand(observations: ids, tool: name, pendingBlocksPerContext: 40)
             }
             let hits = try await database.searchObservations(query, as: principal)
             return try Self.success(["results": hits.map { hit in
@@ -337,9 +338,11 @@ public actor AmaiMCPServer {
     }
 
     /// 按需分类这些感知数据里未分类的内容。
-    private func classifyOnDemand(observations ids: [String], tool: String) async {
+    private func classifyOnDemand(observations ids: [String], tool: String, pendingBlocksPerContext: Int? = nil) async {
         guard !ids.isEmpty else { return }
-        await onDemandClassification()?.classify(observations: ids, trigger: "downstream:\(tool)", principal: principal.identifier)
+        await onDemandClassification()?.classify(
+            observations: ids, trigger: "downstream:\(tool)", principal: principal.identifier, pendingBlocksPerContext: pendingBlocksPerContext
+        )
     }
 
     /// 按需分类这些派生数据（记忆、活动、笔记）里未分类的，包括从 Markdown 导入的旧记忆。

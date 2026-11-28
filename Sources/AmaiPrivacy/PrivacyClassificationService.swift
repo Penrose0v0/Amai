@@ -82,8 +82,10 @@ public actor PrivacyClassificationService {
 
     /// 检索命中、被读取的感知数据：下游 API 即将交付的，或记忆生成 Agent 读到的。`principal` 是请求的主体（只用于记录）。
     @discardableResult
-    public func classify(observations ids: [String], trigger: String, principal: String?) async -> Outcome {
-        await run(trigger: trigger, principal: principal, restriction: .observations(ids)) { store in
+    /// - Parameter pendingBlocksPerContext: 每个上下文这次最多分多少块（缺省用 `Options` 的上限）。检索只返回摘录，
+    ///   给一个较小的值可以缩短下游等待；没分到的块不交付，读全文时再分。
+    public func classify(observations ids: [String], trigger: String, principal: String?, pendingBlocksPerContext: Int? = nil) async -> Outcome {
+        await run(trigger: trigger, principal: principal, restriction: .observations(ids), pendingBlocksPerContext: pendingBlocksPerContext) { store in
             try await store.unclassifiedContextIds(observations: ids)
         }
     }
@@ -206,7 +208,7 @@ public actor PrivacyClassificationService {
     // MARK: - 实现
 
     private func run(
-        trigger: String, principal: String?, restriction: PrivacyBlockRestriction,
+        trigger: String, principal: String?, restriction: PrivacyBlockRestriction, pendingBlocksPerContext: Int? = nil,
         pending: @escaping @Sendable (AmaiDatabase) async throws -> [Int64]
     ) async -> Outcome {
         let started = DispatchTime.now().uptimeNanoseconds
@@ -263,7 +265,9 @@ public actor PrivacyClassificationService {
         let waits = joined.compactMap { inFlight[$0] }
         let counter = Counter()
         if !mine.isEmpty {
-            let store = store, options = options, worker = classifier.classifier
+            var options = options
+            if let limit = pendingBlocksPerContext { options.maxPendingBlocksPerContext = max(1, min(limit, options.maxPendingBlocksPerContext)) }
+            let store = store, worker = classifier.classifier
             let task = Task<Void, Never> {
                 await Self.work(contexts: mine, restriction: restriction, store: store, classifier: worker, options: options, counter: counter)
             }
