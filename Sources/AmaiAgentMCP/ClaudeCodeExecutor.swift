@@ -276,6 +276,8 @@ public struct ClaudeCodeExecutor: AgentExecutor {
                 // 出错的原因（多半是 CLI 自己按 schema 拒绝了参数，调用没有到达 Amai）：只取白名单里的词。
                 let words = failed.flatMap { Self.words(in: Self.text(of: $0["content"]), allowed: allowedWords) }
                 if !words.isEmpty { detail += " reason=" + words.joined(separator: ",") }
+                // 错误文字的形状：白名单里的词原样，其余的词、数字、文字都换成占位符，只留标点与结构。
+                if let first = failed.first { detail += " shape=" + Self.shape(of: Self.text(of: first["content"]), allowed: allowedWords) }
                 return [.trace("stream.user", detail)]
             case "system":
                 let subtype = object["subtype"] as? String ?? "?"
@@ -318,6 +320,41 @@ public struct ClaudeCodeExecutor: AgentExecutor {
                 if seen.count >= 16 { break }
             }
             return seen
+        }
+
+        /// 错误文字的形状（前 300 个字符）：白名单里的词原样保留（小写），其他 ASCII 词记为 `w`，数字串记为 `9`，
+        /// 其他文字（中日文等）每串记为 `字`，空白压成一个空格，标点保留。看得出错误的结构，看不出内容。
+        static func shape(of text: String, allowed: Set<String>) -> String {
+            let allowed = Set(allowed.map { $0.lowercased() })
+            var out = ""
+            var word = ""
+            var kind = 0  // 0 无，1 ASCII 词，2 数字，3 其他文字
+            func flush() {
+                switch kind {
+                case 1: out += allowed.contains(word.lowercased()) ? word.lowercased() : "w"
+                case 2: out += "9"
+                case 3: out += "字"
+                default: break
+                }
+                word = ""
+                kind = 0
+            }
+            for character in text.prefix(300) {
+                let next: Int
+                if character.isASCII, character.isLetter || character == "_" { next = 1 }
+                else if character.isASCII, character.isNumber { next = character.isNumber && kind == 1 ? 1 : 2 }
+                else if character.isLetter || character.isNumber { next = 3 }
+                else { next = 0 }
+                if next != kind { flush() }
+                if next == 0 {
+                    if character.isWhitespace { if !out.hasSuffix(" ") { out += " " } } else { out.append(character) }
+                } else {
+                    kind = next
+                    word.append(character)
+                }
+            }
+            flush()
+            return out.replacingOccurrences(of: "\n", with: " ")
         }
 
         /// 只保留小写字母、数字与下划线（目录里的工具名都是这种形式），其他的记为占位名，免得模型编造的名称带出内容。
