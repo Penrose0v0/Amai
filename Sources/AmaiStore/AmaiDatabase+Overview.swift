@@ -304,14 +304,24 @@ extension AmaiDatabase {
                 """,
             arguments: [String(decoding: try JSONEncoder().encode(Array(Set(observations))), as: UTF8.self)]
         )
+        // 画面不变时每次感知都是同一对内容（真实数据：两小时 3604 条感知数据只有 1085 份不同的辅助功能内容），
+        // 同一对内容的结果相同：按这一对缓存，每份内容只读一次。
+        struct Pair: Hashable { let ax: Int64, text: Int64? }
+        var computed: [Pair: Set<Int64>] = [:]
         for row in rows {
-            let ax = try Self.blocks(of: row["ax_content_id"], in: db).filter { visibility.allows($0.privacyLevel?.rawValue) }
-            guard ax.contains(where: \.isEditable) else { continue }
-            let text = try (row["text_content_id"] as Int64?).map { try Self.blocks(of: $0, in: db) } ?? []
-            let boxes = DraftGeometry.inputBoxes(in: ax)
-            let ids = (ax + text.filter { visibility.allows($0.privacyLevel?.rawValue) })
-                .filter { DraftGeometry.isDraft($0, inputBoxes: boxes) }.map(\.id)
-            if !ids.isEmpty { drafts[row["id"], default: []].formUnion(ids) }
+            let pair = Pair(ax: row["ax_content_id"], text: row["text_content_id"])
+            if computed[pair] == nil {
+                let ax = try Self.blocks(of: pair.ax, in: db).filter { visibility.allows($0.privacyLevel?.rawValue) }
+                if ax.contains(where: \.isEditable) {
+                    let text = try pair.text.map { try Self.blocks(of: $0, in: db) } ?? []
+                    let boxes = DraftGeometry.inputBoxes(in: ax)
+                    computed[pair] = Set((ax + text.filter { visibility.allows($0.privacyLevel?.rawValue) })
+                        .filter { DraftGeometry.isDraft($0, inputBoxes: boxes) }.map(\.id))
+                } else {
+                    computed[pair] = []
+                }
+            }
+            if let ids = computed[pair], !ids.isEmpty { drafts[row["id"], default: []].formUnion(ids) }
         }
         return drafts
     }
