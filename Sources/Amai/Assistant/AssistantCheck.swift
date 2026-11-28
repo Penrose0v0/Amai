@@ -2,6 +2,7 @@ import AmaiAssistant
 import AmaiExtraction
 import AmaiMemory
 import AmaiPerception
+import class AmaiStore.AmaiDatabase
 import AppKit
 import Foundation
 import enum AmaiCore.LiveContextError
@@ -11,7 +12,10 @@ import struct AmaiCore.ChatRequest
 
 /// 开发用的助手端到端检查（与 `--inference-check` 同一类：隔离预览模式下运行，不影响正在运行的 Amai）。
 ///
-///   Amai --memory-preview <目录> --assistant-check <输出目录> [--assistant-model <标签>]
+///   Amai --memory-preview <目录> --assistant-check <输出目录> [--assistant-model <标签>] [--assistant-store <主数据库目录>]
+///
+/// 给出 `--assistant-store` 时助手从那个主数据库检索（`DatabaseMemorySource`，切换之后的正式路径），
+/// 不读预览目录里的记忆；数据库用合成记忆导入（`amai-store memory-migrate-dry-run --out`）。
 ///
 /// 用预览目录里的合成记忆和一个本地模型，走真实的装配路径（AssistantController → AssistantSession → MLX）：
 /// 记忆问答（后端检索与来源，不经过工具调用）、追问（KV cache 复用），以及真实的交互式屏幕读取。
@@ -19,7 +23,7 @@ import struct AmaiCore.ChatRequest
 /// 结果写到 `assistant.json`，并截下聊天面板。屏幕读取只记录尺寸与耗时，不保存截图和文字。
 @MainActor
 enum AssistantCheck {
-    static func run(model: AppModel, output: URL, modelTag: String?) async {
+    static func run(model: AppModel, output: URL, modelTag: String?, storeDirectory: URL? = nil) async {
         try? FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
         let tag = modelTag ?? LocalInferenceBackend.defaultModelTag
         var result: [String: Any] = ["model": tag, "installed": LocalInferenceBackend.isInstalled(tag: tag)]
@@ -38,10 +42,15 @@ enum AssistantCheck {
         var configuration = AssistantConfiguration.default
         configuration.agent = .local(tag)
         configuration.memoryCategories = MemoryCategory.allCases
+        let database = storeDirectory.flatMap { try? AmaiDatabase(directory: $0) }
+        let recallIndex = database == nil ? nil : (try? MemoryIndexDatabase(path: output.appendingPathComponent("recall.sqlite").path))
+            .map { MemoryIndex(root: model.memoryRoot, database: $0) }
+        result["memorySource"] = database == nil ? "markdown" : "database"
         let controller = AssistantController(
             configuration: configuration,
             environment: .init(
                 live: live, memoryRoot: model.memoryRoot, memoryIndex: model.memoryIndex,
+                database: database, recallIndex: recallIndex,
                 embedder: model.memoryEmbedder, keychain: model.keychain, chatGPT: model.chatGPT,
                 claudeWorkdir: output.appendingPathComponent("claude"),
                 storeURL: output.appendingPathComponent("assistant.sqlite"),
@@ -74,7 +83,17 @@ enum AssistantCheck {
 
         // 2. 记忆索引：混合检索需要的向量（合成记忆，量很小）。
         var memory: [String: Any] = ["embedderInstalled": model.memoryEmbedder.isAvailable]
-        if let index = model.memoryIndex {
+        if let database, let recallIndex {
+            // 主数据库来源：与助手共用同一个检索索引，先把记录同步进去、算好向量。
+            let started = Date()
+            let source = DatabaseMemorySource(
+                database: database, principal: .onDevice("assistant"), categories: configuration.access.categories,
+                index: recallIndex, embedder: model.memoryEmbedder
+            )
+            memory["synced"] = (try? await source.sync(force: true))?.indexed ?? 0
+            memory["embedded"] = (try? await source.embedPending()) ?? 0
+            memory["indexMs"] = Int(Date().timeIntervalSince(started) * 1000)
+        } else if let index = model.memoryIndex {
             let started = Date()
             _ = try? await index.refresh()
             memory["embedded"] = (try? await index.embedPending(using: model.memoryEmbedder)) ?? 0

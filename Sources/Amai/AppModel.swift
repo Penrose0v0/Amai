@@ -528,7 +528,8 @@ final class AppModel {
         if isMemoryPreview, let i = args.firstIndex(of: "--assistant-check"), i + 1 < args.count {
             let output = URL(fileURLWithPath: args[i + 1], isDirectory: true)
             let tag = args.firstIndex(of: "--assistant-model").flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil }
-            Task { await AssistantCheck.run(model: self, output: output, modelTag: tag) }
+            let store = args.firstIndex(of: "--assistant-store").flatMap { $0 + 1 < args.count ? URL(fileURLWithPath: args[$0 + 1], isDirectory: true) : nil }
+            Task { await AssistantCheck.run(model: self, output: output, modelTag: tag, storeDirectory: store) }
         }
         // 开发用：用合成场景评测记忆整理，只在临时目录中运行，不读写真实记忆。
         // open .build/Amai.app --args --memory-eval <scenarios.json> --eval-output <目录> [--eval-local]
