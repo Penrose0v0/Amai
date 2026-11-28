@@ -197,6 +197,7 @@ public struct ClaudeCodeExecutor: AgentExecutor {
         "InputValidationError", "required", "too_big", "too_small", "invalid_type", "invalid_enum_value", "invalid_string",
         "maxItems", "minItems", "maxLength", "minLength", "maximum", "minimum", "enum", "expected", "received",
         "string", "number", "integer", "array", "object", "boolean", "undefined", "null", "unrecognized_keys",
+        "missing", "invalid", "unexpected", "type", "format", "length", "items", "long", "short", "exceeds",
     ]
 
     static func diagnosticWords(_ catalog: ToolCatalog) -> Set<String> {
@@ -307,13 +308,14 @@ public struct ClaudeCodeExecutor: AgentExecutor {
             return blocks.compactMap { $0["text"] as? String }.joined(separator: " ")
         }
 
-        /// 按出现顺序取出白名单里的词（去重，最多 12 个）。
+        /// 按出现顺序取出白名单里的词（不分大小写，记成小写；去重，最多 16 个）。
         static func words(in text: String, allowed: Set<String>) -> [String] {
+            let allowed = Set(allowed.map { $0.lowercased() })
             var seen: [String] = []
             for token in text.split(whereSeparator: { !($0.isLetter && $0.isASCII) && $0 != "_" }) {
-                let word = String(token)
+                let word = token.lowercased()
                 if allowed.contains(word), !seen.contains(word) { seen.append(word) }
-                if seen.count >= 12 { break }
+                if seen.count >= 16 { break }
             }
             return seen
         }
