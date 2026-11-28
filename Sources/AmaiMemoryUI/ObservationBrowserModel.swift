@@ -20,6 +20,8 @@ public struct ObservationBrowserEnvironment: Sendable {
     public var erase: @Sendable (_ from: Date, _ to: Date) async throws -> EraseReport
     /// 删除前预览"将受影响的派生内容"（活动记录、记忆）。联动删除由另一部分实现；为 nil 时界面不显示这一栏。
     public var derivedImpact: (@Sendable (_ from: Date, _ to: Date) async throws -> ObservationEraseImpact)?
+    /// 读这条感知数据保存的截图（已脱敏）。为 nil 时界面不显示截图。
+    public var image: (@Sendable (_ id: String, _ maxHeight: Int) async throws -> ObservationImage?)?
     public var now: @Sendable () -> Date
 
     public init(
@@ -30,6 +32,7 @@ public struct ObservationBrowserEnvironment: Sendable {
         setObservationPrivacy: @escaping @Sendable (_ observationId: String, PrivacyLevel) async throws -> Void,
         erase: @escaping @Sendable (_ from: Date, _ to: Date) async throws -> EraseReport,
         derivedImpact: (@Sendable (_ from: Date, _ to: Date) async throws -> ObservationEraseImpact)? = nil,
+        image: (@Sendable (_ id: String, _ maxHeight: Int) async throws -> ObservationImage?)? = nil,
         now: @escaping @Sendable () -> Date = { Date() }
     ) {
         self.search = search
@@ -39,6 +42,7 @@ public struct ObservationBrowserEnvironment: Sendable {
         self.setObservationPrivacy = setObservationPrivacy
         self.erase = erase
         self.derivedImpact = derivedImpact
+        self.image = image
         self.now = now
     }
 
@@ -52,7 +56,8 @@ public struct ObservationBrowserEnvironment: Sendable {
                 _ = try await database.setContextPrivacy(observationId: id, field: field, level: level, basis: .user)
             },
             setObservationPrivacy: { id, level in try await database.setObservationPrivacy(id: id, level: level, basis: .user) },
-            erase: { from, to in try await database.erase(from: from, to: to).report }
+            erase: { from, to in try await database.erase(from: from, to: to).report },
+            image: { id, maxHeight in try await database.observationImage(id: id, as: .owner, maxHeight: maxHeight) }
         )
     }
 
@@ -207,6 +212,8 @@ public final class ObservationBrowserModel {
     public private(set) var erase: ObservationEraseFlow?
 
     private let env: ObservationBrowserEnvironment
+    /// 详情栏读截图用。
+    var imageLoader: (@Sendable (_ id: String, _ maxHeight: Int) async throws -> ObservationImage?)? { env.image }
     private let pageSize: Int
     private let calendar: Calendar
     private var activeQuery: ObservationQuery?

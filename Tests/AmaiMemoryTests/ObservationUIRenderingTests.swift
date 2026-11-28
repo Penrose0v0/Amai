@@ -48,8 +48,8 @@ struct ObservationUIRenderingTests {
         #expect(texts.shows("内容块按「应用 + 窗口标题 + 位置」去重"))
         #expect(texts.shows("而不只是这一次截图"))
         #expect(texts.shows("出现了 3 次"))
-        // 不假设有截图。
-        #expect(texts.shows("目前不保存截图"))
+        // 截图异步读取；不再出现切换前"目前不保存截图"的说明。
+        #expect(!texts.shows("目前不保存截图"))
         // 这是正常状态，不应出现出错或空状态的文案。
         #expect(!texts.shows("无法读取感知数据"))
         #expect(!texts.shows("这段时间没有感知数据"))

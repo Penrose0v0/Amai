@@ -142,12 +142,9 @@ struct ObservationDetailView: View {
         return lines
     }
 
-    /// 截图的位置。主数据库目前不保存图像（方案 §4.3）；图像入库之后，在这里显示按访问主体遮挡过的截图。
-    /// 现在只如实说明，不放任何图像。
+    /// 这条感知数据保存的截图（已永久脱敏）。点击放大。
     private var screenshotSlot: some View {
-        Label("目前不保存截图，这里只有当时识别出来的屏幕文字。", systemImage: "photo")
-            .font(.callout)
-            .foregroundStyle(.secondary)
+        ObservationScreenshot(load: model.imageLoader, observationId: detail.id)
     }
 
     // MARK: 窗口信息
@@ -270,5 +267,87 @@ struct ObservationBlockRow: View {
             }
         }
         .padding(.vertical, 6)
+    }
+}
+
+/// 一条感知数据的截图：读取中、图像、或没有图像的原因。
+struct ObservationScreenshot: View {
+    let load: (@Sendable (_ id: String, _ maxHeight: Int) async throws -> ObservationImage?)?
+    let observationId: String
+
+    private enum Phase {
+        case loading
+        case image(NSImage)
+        case message(String)
+    }
+
+    @State private var phase = Phase.loading
+    @State private var enlarged = false
+
+    var body: some View {
+        if load == nil {
+            // 没有图像来源（测试、主数据库不可用）：不假设有截图。
+            Label("这里只显示识别出来的屏幕文字。", systemImage: "photo")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+        } else {
+            loaded
+        }
+    }
+
+    private var loaded: some View {
+        Group {
+            switch phase {
+            case .loading:
+                ProgressView().controlSize(.small)
+            case .image(let image):
+                Image(nsImage: image)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(maxHeight: 360, alignment: .leading)
+                    .clipShape(RoundedRectangle(cornerRadius: 6))
+                    .overlay(RoundedRectangle(cornerRadius: 6).stroke(.quaternary))
+                    .onTapGesture { enlarged = true }
+                    .help("点击放大")
+            case .message(let text):
+                Label(text, systemImage: "photo")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .task(id: observationId) { await reload() }
+        .sheet(isPresented: $enlarged) {
+            VStack {
+                if case .image(let image) = phase {
+                    Image(nsImage: image).resizable().scaledToFit()
+                }
+                Button("关闭") { enlarged = false }.keyboardShortcut(.cancelAction)
+            }
+            .padding()
+            .frame(minWidth: 800, minHeight: 520)
+        }
+    }
+
+    private func reload() async {
+        guard let load else { return }
+        phase = .loading
+        do {
+            switch try await load(observationId, 1440) {
+            case .image(let image, _, _):
+                phase = .image(NSImage(cgImage: image, size: .zero))
+            case .unavailable(.withheld):
+                phase = .message(String(localized: "这张截图没能完成脱敏，所以没有保存。"))
+            case .unavailable(.expired), .unavailable(.fileMissing):
+                phase = .message(String(localized: "截图已超过保留期限，已删除。"))
+            case .unavailable(.unreadable):
+                phase = .message(String(localized: "截图文件损坏，无法显示。"))
+            case .unavailable(.none), nil:
+                phase = .message(String(localized: "这一条没有保存截图。"))
+            case .denied:
+                phase = .message(String(localized: "无法显示截图。"))
+            }
+        } catch {
+            phase = .message(String(localized: "无法显示截图。"))
+        }
     }
 }

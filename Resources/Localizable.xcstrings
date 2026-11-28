@@ -6784,6 +6784,38 @@
         }
       }
     },
+    "截图已超过保留期限，已删除。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The screenshot passed its retention period and was deleted."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スクリーンショットは保存期間を過ぎたため削除されました。"
+          }
+        }
+      }
+    },
+    "截图文件损坏，无法显示。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The screenshot file is damaged and can't be shown."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スクリーンショットのファイルが破損しているため表示できません。"
+          }
+        }
+      }
+    },
     "截图连续失败": {
       "localizations": {
         "en": {
@@ -7982,6 +8014,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "新しい記憶"
+          }
+        }
+      }
+    },
+    "无法显示截图。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The screenshot can't be shown."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スクリーンショットを表示できません。"
           }
         }
       }
@@ -10899,6 +10947,22 @@
         }
       }
     },
+    "点击放大": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Click to enlarge"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "クリックで拡大"
+          }
+        }
+      }
+    },
     "状态": {
       "localizations": {
         "en": {
@@ -11249,22 +11313,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "ログイン時に ChatGPT プランの利用が許可されませんでした。もう一度ログインして許可してください"
-          }
-        }
-      }
-    },
-    "目前不保存截图，这里只有当时识别出来的屏幕文字。": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Screenshots aren't saved yet; only the screen text recognized at the time is shown here."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "現在スクリーンショットは保存していません。ここにあるのは、その時に認識した画面のテキストだけです。"
           }
         }
       }
@@ -13720,6 +13768,22 @@
         }
       }
     },
+    "这一条没有保存截图。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No screenshot was saved for this entry."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この項目のスクリーンショットは保存されていません。"
+          }
+        }
+      }
+    },
     "这一次文字识别失败，没有保存屏幕文字。": {
       "localizations": {
         "en": {
@@ -13926,6 +13990,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "これらの記録は外部エージェントのものではないため、ここでは表示のみです。"
+          }
+        }
+      }
+    },
+    "这张截图没能完成脱敏，所以没有保存。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This screenshot could not be redacted, so it was not saved."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このスクリーンショットはマスク処理を完了できなかったため、保存されていません。"
           }
         }
       }
@@ -14246,6 +14326,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "この期間の観測データはありません"
+          }
+        }
+      }
+    },
+    "这里只显示识别出来的屏幕文字。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only the recognized screen text is shown here."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ここには認識された画面上の文字だけを表示します。"
           }
         }
       }
