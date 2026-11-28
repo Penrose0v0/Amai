@@ -85,6 +85,8 @@ public struct AgentRunRecord: Sendable, Equatable, Codable {
     public var writes: [AgentWriteAudit]
     /// 逐步的结构记录：每一轮的 token 用量与这一轮里每次工具调用的结局与结果大小。只有数量，不含内容。
     public var stepTrace: [AgentStepTrace] = []
+    /// 执行器与宿主按时间顺序记下的诊断事件（子进程、流、内部 MCP、工具的开始与结束、长时间无进展）。只有结构信息，不含内容。
+    public var executorTrace: [AgentTraceEvent] = []
 
     /// 无效工具调用的总数：不存在的工具 + 各工具参数不合格的次数。
     public var invalidToolCalls: Int {
@@ -117,3 +119,18 @@ public struct AgentStepTrace: Sendable, Equatable, Codable {
     }
 }
 
+
+/// 一条诊断事件。`kind` 是固定的事件名（如 `process.launched`、`stream.assistant`、`tool.end`），
+/// `detail` 只放工具名、状态、次数、HTTP 状态码这类结构信息——**不得**放提示词、工具参数、工具结果、模型输出或 stderr 的内容。
+public struct AgentTraceEvent: Sendable, Equatable, Codable {
+    /// 距运行开始的毫秒数（单调时钟）。
+    public var ms: Int
+    public var kind: String
+    public var detail: String?
+
+    public init(ms: Int, kind: String, detail: String? = nil) {
+        self.ms = ms
+        self.kind = kind
+        self.detail = detail
+    }
+}

@@ -136,7 +136,7 @@ public final class AmaiDatabase: Sendable {
     // MARK: - Schema
 
     /// 当前 schema 的迁移名，供测试核对。新增迁移只能追加，已发布的迁移不得修改。
-    static let migrationNames = ["v1-observations", "v2-derived", "v3-images", "v4-classification-cache"]
+    static let migrationNames = ["v1-observations", "v2-derived", "v3-images", "v4-classification-cache", "v5-run-diagnostics"]
 
     static var migrator: DatabaseMigrator {
         var migrator = DatabaseMigrator()
@@ -477,6 +477,11 @@ public final class AmaiDatabase: Sendable {
         // 按需分类的缓存命中（2026-11-28）：衡量后台消耗时要区分缓存命中的输入 token。
         migrator.registerMigration("v4-classification-cache") { db in
             try db.execute(sql: "ALTER TABLE privacy_classification_event ADD COLUMN cached_input_tokens INTEGER NOT NULL DEFAULT 0")
+        }
+        // 运行的诊断记录（2026-11-28）：执行器、内部 MCP 与工具的事件时间线（JSON，只有结构信息，不含内容），
+        // 用来定位卡住、超时的运行。
+        migrator.registerMigration("v5-run-diagnostics") { db in
+            try db.execute(sql: "ALTER TABLE agent_run ADD COLUMN diagnostics TEXT")
         }
         return migrator
     }

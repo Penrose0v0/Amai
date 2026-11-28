@@ -53,6 +53,17 @@ public actor AgentRunHost {
     }
     private nonisolated let cancellation = OSAllocatedUnfairLock(initialState: Cancellation())
 
+    /// 诊断事件。执行器的读取线程、内部 MCP 入口与宿主自己都会写，所以放在锁里而不是 actor 状态里。
+    private struct TraceState: Sendable {
+        var events: [AgentTraceEvent] = []
+        var dropped = 0
+        var lastAt: ContinuousClock.Instant
+        var lastKind = "run.started"
+    }
+    private nonisolated let traceState: OSAllocatedUnfairLock<TraceState>
+    /// 一次运行最多保留的诊断事件数；超出的只计数（`trace.dropped`）。
+    static let maxTraceEvents = 600
+
     private var stopped: AgentStop?
     private var result: AgentResult?
     private var steps = 0
@@ -88,9 +99,10 @@ public actor AgentRunHost {
         startedAt = Date()
         startInstant = ContinuousClock.now
         deadline = startInstant.advanced(by: request.budgets.maxWallClock)
+        traceState = OSAllocatedUnfairLock(initialState: TraceState(lastAt: startInstant))
 
         for name in request.tools.names { toolStats[name] = ToolCallStats() }
-        logger.info(
+        logger.notice(
             "run started executor=\(executor.identifier, privacy: .public) model=\(executor.modelIdentifier, privacy: .public) tools=\(request.tools.tools.count) maxSteps=\(request.budgets.maxSteps) maxTokens=\(request.budgets.maxTokens)"
         )
         onEvent?(.started(AgentRunStart(
@@ -181,6 +193,35 @@ public actor AgentRunHost {
     /// 写入类工具超时之后最多再等多久它自己结束。等的时候仍占着工具槽：下一个写入不会与它交错。
     static let writeSettleLimit: Duration = .seconds(2)
 
+    // MARK: 诊断
+
+    /// 记下一条诊断事件（同时写进日志，notice 级会落盘）。可以从任何线程调用。
+    /// `detail` 只能放结构信息（工具名、状态、次数、状态码），见 `AgentTraceEvent`。
+    public nonisolated func trace(_ kind: String, _ detail: String? = nil) {
+        let now = ContinuousClock.now
+        let ms = Int((now - startInstant).seconds * 1000)
+        traceState.withLock { state in
+            state.lastAt = now
+            state.lastKind = kind
+            if state.events.count < Self.maxTraceEvents {
+                state.events.append(AgentTraceEvent(ms: ms, kind: kind, detail: detail))
+            } else {
+                state.dropped += 1
+            }
+        }
+        logger.notice("trace run=\(self.runID.uuidString.prefix(8), privacy: .public) +\(ms)ms \(kind, privacy: .public) \(detail ?? "", privacy: .public)")
+    }
+
+    /// 距上一条诊断事件过了多久，以及那条事件是什么。执行器用它判断"长时间没有进展"时在等什么。
+    public nonisolated var sinceLastTrace: (seconds: Double, kind: String) {
+        traceState.withLock { ((ContinuousClock.now - $0.lastAt).seconds, $0.lastKind) }
+    }
+
+    /// 当前是否有工具在执行、几个在排队。只用于诊断。
+    public var toolSlotState: (running: Bool, waiting: Int) {
+        (toolRunning, toolWaiters.count)
+    }
+
     // MARK: 工具调用
 
     /// 执行一次工具调用。**从不抛错**：无效的调用、工具的失败、超时都变成给模型看的结果。
@@ -190,6 +231,8 @@ public actor AgentRunHost {
     ///   - name: 模型给出的工具名（可能不存在）。
     ///   - argumentsJSON: 模型给出的参数文本（可能不是合法的 JSON）。
     public func invoke(id: String, name: String, argumentsJSON: String) async -> ToolInvocation {
+        let queued = toolRunning
+        if queued { trace("tool.queued", catalog.tool(named: name)?.name ?? AgentEvent.unknownToolName) }
         await acquireToolSlot()
         defer { releaseToolSlot() }
 
@@ -241,6 +284,7 @@ public actor AgentRunHost {
         )
         let handler = tool.handler
         let started = ContinuousClock.now
+        trace("tool.start", tool.name)
         // 写入类工具：超时时调用被取消，但写入可能已经过了提交点。等它一小会儿，按真实结果记录与回复，
         // 宿主的审计因此与存储层一致；等不到时才记为超时。
         let outcome = await runBounded(
@@ -325,9 +369,15 @@ public actor AgentRunHost {
             writes: writes,
             stepTrace: stepTrace
         )
-        let finished = AgentResult(summary: summary, record: record)
+        var finishedRecord = record
+        let (events, dropped) = traceState.withLock { ($0.events, $0.dropped) }
+        finishedRecord.executorTrace = events
+        if dropped > 0 {
+            finishedRecord.executorTrace.append(AgentTraceEvent(ms: Int(elapsed.seconds * 1000), kind: "trace.dropped", detail: "\(dropped)"))
+        }
+        let finished = AgentResult(summary: summary, record: finishedRecord)
         result = finished
-        logger.info(
+        logger.notice(
             "run finished status=\(final.status.rawValue, privacy: .public) failure=\(final.failure?.rawValue ?? "-", privacy: .public) steps=\(self.steps) toolCalls=\(self.toolCalls) invalid=\(record.invalidToolCalls) tokens=\(self.usage.totalTokens) ms=\(Int(elapsed.seconds * 1000))"
         )
         onEvent?(.finished(finished))
@@ -392,6 +442,7 @@ public actor AgentRunHost {
 
         let name = tool?.name ?? AgentEvent.unknownToolName
         let milliseconds = started.map { Int((ContinuousClock.now - $0).seconds * 1000) } ?? 0
+        trace("tool.end", "\(name) \(outcome.rawValue) \(milliseconds)ms chars=\(rendered.text.count)")
         logger.info(
             "tool call tool=\(name, privacy: .public) outcome=\(outcome.rawValue, privacy: .public) ms=\(milliseconds) truncated=\(rendered.truncated)"
         )

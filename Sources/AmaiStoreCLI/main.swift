@@ -27,6 +27,9 @@ import Foundation
 //                                           execute 在真实目录上执行（Amai 须已退出、用户确认后），rollback 退回 Markdown 为真相
 //   amai-store privacy-class-stats [--hours <n>]
 //                                           按需隐私分类的概况（触发次数、延迟、token、失败率），按触发来源分组；只有数量
+//   amai-store runs [--limit <n>] [--events]
+//                                           最近的记忆生成运行：状态、步数、token、耗时；--events 另外列出诊断时间线
+//                                           （执行器、内部 MCP、工具的事件，只有结构信息）
 //   amai-store fts-eval [--docs <n>]        全文检索的对照验证（E10），只用合成语料，不读取任何真实数据
 //   amai-store privacy-eval                 本地 L4 检测的评测（E9），只用合成样本
 //   amai-store privacy-class-eval --classifier rules|claude|apple|apple-status [--model haiku|sonnet|opus]
@@ -134,6 +137,22 @@ do {
             print("  \(g.trigger)：\(g.events) 次（失败 \(g.failed)、部分 \(g.partial)、未调用 \(g.skipped)，失败率 \(String(format: "%.1f%%", failureRate))）")
             print("    条目：请求 \(g.requested)，分好 \(g.classified)；等待已有分类的上下文 \(g.joined)")
             print("    延迟：p50 \(g.latencyP50) ms，p95 \(g.latencyP95) ms；token：输入 \(g.inputTokens)（缓存命中 \(g.cachedInputTokens)），输出 \(g.outputTokens)")
+        }
+    case "runs":
+        let limit = arguments.firstIndex(of: "--limit").flatMap { arguments.indices.contains($0 + 1) ? Int(arguments[$0 + 1]) : nil } ?? 10
+        let runs = try await openStore(storePath).recentAgentRuns(limit: limit, as: .owner)
+        let formatter = DateFormatter()
+        formatter.dateFormat = "MM-dd HH:mm:ss"
+        for run in runs {
+            let range = [run.rangeStart, run.rangeEnd].map { $0.map(formatter.string(from:)) ?? "?" }.joined(separator: " – ")
+            let seconds = run.finishedAt.map { Int($0.timeIntervalSince(run.startedAt)) }.map { "\($0) s" } ?? "进行中"
+            print("\(formatter.string(from: run.startedAt))  \(run.mode)  [\(range)]  \(run.status.rawValue)  步数 \(run.steps)  token \(run.inputTokens)/\(run.outputTokens)  \(seconds)\(run.error.map { "  \($0)" } ?? "")")
+            guard arguments.contains("--events"), let text = run.diagnostics,
+                  let object = try? JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any]
+            else { continue }
+            for event in object["events"] as? [[String: Any]] ?? [] {
+                print("    +\(event["ms"] as? Int ?? 0)ms \(event["kind"] as? String ?? "?") \(event["detail"] as? String ?? "")")
+            }
         }
     case "stats":
         let s = try await openStore(storePath).statistics()

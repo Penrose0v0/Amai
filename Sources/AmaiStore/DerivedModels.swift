@@ -537,10 +537,12 @@ public struct AgentRunFinish: Sendable, Equatable {
     public var read: PrivacyFloor
     /// 失败的类别或状态说明。不得包含屏幕文字、记忆内容或模型输出。
     public var error: String?
+    /// 诊断记录（JSON）：逐步用量、工具调用与执行器事件的时间线。与 `error` 相同，不得包含内容。
+    public var diagnostics: String?
 
     public init(
         status: AgentRunStatus, steps: Int = 0, inputTokens: Int = 0, outputTokens: Int = 0,
-        read: PrivacyFloor = .none, error: String? = nil
+        read: PrivacyFloor = .none, error: String? = nil, diagnostics: String? = nil
     ) {
         self.status = status
         self.steps = steps
@@ -548,6 +550,7 @@ public struct AgentRunFinish: Sendable, Equatable {
         self.outputTokens = outputTokens
         self.read = read
         self.error = error
+        self.diagnostics = diagnostics
     }
 }
 
@@ -568,6 +571,7 @@ public struct AgentRunRecord: Sendable, Equatable, Identifiable {
     public let startedAt: Date
     public let finishedAt: Date?
     public let error: String?
+    public var diagnostics: String? = nil
 }
 
 /// 一次写入类操作的结果：接受了，还是被拒绝以及原因。

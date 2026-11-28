@@ -1,10 +1,12 @@
 import AmaiAgent
 import AmaiAgentMCP
+import AmaiCloud
 import AmaiCore
 #if canImport(AmaiInference)
 import AmaiInference
 #endif
 import AmaiMemoryAgent
+import AmaiPrivacy
 import AmaiStore
 import Foundation
 
@@ -15,7 +17,8 @@ import Foundation
 //                                          attribution 是 E12 归属与状态判断的场景（两种感知能力各一份）
 //   amai-agent shadow --store <目录> --from <时间> --to <时间> [--mode incremental|day_close]
 //                     [--executor mlx|claude] [--model <MLX 模型标签 | claude 的模型名>] [--language zh|en|ja]
-//                     [--max-steps N] [--trace] [--allow-real-data]
+//                     [--max-steps N] [--trace] [--allow-real-data] [--read-classification]
+//                                          --read-classification：与 App 相同，运行中读到的未分类数据交给同一个 Claude 模型分类
 //   amai-agent privacy-class-eval --model <MLX 模型标签> [--text-model] [--windows-per-batch n] [--blocks-per-batch n] …
 //                                           E11：本机 MLX 模型做 L0–L3 分类的评测（只用合成数据集；占用 GPU，先征得同意）
 //   amai-agent mcp-relay <套接字> <令牌>    内部 MCP 入口的转接进程（由 claude -p 启动，不直接使用）
@@ -162,6 +165,23 @@ func shadow(_ arguments: [String]) async {
         configuration.incrementalBudgets.maxSteps = steps
         configuration.dayCloseBudgets.maxSteps = steps
     }
+    if arguments.contains("--read-classification") {
+        guard useClaude else { fail("--read-classification 只配合 --executor claude") }
+        var config = ConsolidationModelConfiguration()
+        config.mode = .claudeCode
+        config.claudeCodeModel = value("--model", in: arguments) ?? "opus"
+        guard case .available(let resolved) = MemoryEngineClassifierFactory.make(config, context: .init(keychain: KeychainStore())) else {
+            fail("分类器不可用")
+        }
+        if let name = resolved.principalName {
+            do { try await database.authorizeCloudEngine(name) } catch { fail("写不进分类器的授权：\(type(of: error))") }
+        }
+        let service = PrivacyClassificationService(store: database) { .available(resolved) }
+        configuration.readClassification = ReadClassification(
+            observations: { await service.classify(observations: $0, trigger: "memory-agent:read", principal: nil) },
+            blocks: { await service.classify(blocks: $0, trigger: "memory-agent:overview") }
+        )
+    }
     let task = MemoryGenerationTask(database: database, executor: executor, language: language, configuration: configuration)
     let before = (try? await database.derivedStatistics()) ?? DerivedStatistics()
     let started = Date()
@@ -198,6 +218,10 @@ func shadow(_ arguments: [String]) async {
                 "\(call.tool) \(call.outcome.rawValue)\(call.rejectReason.map { "(\($0))" } ?? "") \(call.resultCharacters)c"
             }.joined(separator: "; ")
             lines.append("  #\(step.step) in \(step.inputTokens) / cached \(step.cachedInputTokens) / out \(step.outputTokens) · \(tools.isEmpty ? "（没有工具调用）" : tools)")
+        }
+        if !record.executorTrace.isEmpty {
+            lines.append("events（执行器、内部 MCP 与工具的时间线；只有结构信息）：")
+            lines += record.executorTrace.map { "  +\($0.ms)ms \($0.kind) \($0.detail ?? "")" }
         }
         if let model {
             lines.append("calls（工具名与参数的键；不含值）：")

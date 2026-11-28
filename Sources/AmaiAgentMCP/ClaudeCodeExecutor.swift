@@ -1,6 +1,7 @@
 import AmaiAgent
 import AmaiCore
 import Foundation
+import os
 
 /// Claude Code CLI（`claude -p`）作为 Agent Runtime（方案 §5.6）。
 ///
@@ -18,6 +19,9 @@ public struct ClaudeCodeExecutor: AgentExecutor {
     public let principalName: String
     /// 转接进程：可执行文件与它的子命令（`[<可执行文件>, "mcp-relay"]`）。CLI 以 stdio 启动它。
     public let relay: [String]
+    /// 全部调用都已回复之后，CLI 仍在等工具结果超过这么久，就认为回复没有送达。
+    /// CLI 约每 30 秒报告一次 `tool_progress`，所以实际在 120–150 秒之间判定。
+    public var undeliveredReplyLimit: Duration = .seconds(120)
 
     public init(executable: URL, model: String, relay: [String], principalName: String = "claude-code") {
         self.executable = executable
@@ -74,11 +78,18 @@ public struct ClaudeCodeExecutor: AgentExecutor {
         do {
             try process.run()
         } catch {
+            host.trace("process.launch_failed")
             return await host.finish(.failed, failure: .executorError, errorType: "ProcessLaunch")
         }
-        // stderr 一直读掉丢弃（不含在任何记录里）：写满管道的缓冲区会让子进程卡住。
+        host.trace("process.launched", "pid=\(process.processIdentifier) model=\(model)")
+        // stderr 一直读掉（内容不进任何记录，只计字节数）：写满管道的缓冲区会让子进程卡住。
+        let stderrBytes = OSAllocatedUnfairLock(initialState: 0)
         let drain = Thread {
-            while !stderr.fileHandleForReading.availableData.isEmpty {}
+            while true {
+                let chunk = stderr.fileHandleForReading.availableData
+                if chunk.isEmpty { break }
+                stderrBytes.withLock { $0 += chunk.count }
+            }
         }
         drain.start()
         stdin.fileHandleForWriting.write(Data(request.task.utf8))
@@ -88,42 +99,84 @@ public struct ClaudeCodeExecutor: AgentExecutor {
         let deadline = await host.remainingWallClock
         let watchdog = Task {
             try? await Task.sleep(for: deadline)
-            if !Task.isCancelled, process.isRunning { process.terminate() }
+            if !Task.isCancelled, process.isRunning {
+                host.trace("watchdog.terminate", "wallclock")
+                process.terminate()
+            }
         }
         defer { watchdog.cancel() }
+        // 长时间没有任何进展（流里没有新事件、宿主也没有记下事件）时，每分钟记一次在等什么：
+        // 上一条事件是什么、有没有工具在执行或排队、子进程是否还活着、stderr 有多少字节。
+        let stallMonitor = Task {
+            while !Task.isCancelled {
+                try? await Task.sleep(for: Self.stallReportInterval)
+                if Task.isCancelled { break }
+                let (seconds, kind) = host.sinceLastTrace
+                guard seconds >= Self.stallReportInterval.secondsValue - 1 else { continue }
+                let slot = await host.toolSlotState
+                host.trace(
+                    "stall",
+                    "idle=\(Int(seconds))s after=\(kind) toolRunning=\(slot.running) queued=\(slot.waiting) alive=\(process.isRunning) stderrBytes=\(stderrBytes.withLock { $0 })"
+                )
+            }
+        }
+        defer { stallMonitor.cancel() }
 
         var parser = StreamParser()
         var stop: AgentStop?
+        var undelivered = false
         var lastText = ""
         do {
             for try await line in stdout.fileHandleForReading.bytes.lines {
-                if Task.isCancelled { process.terminate(); break }
+                if Task.isCancelled { host.trace("process.terminate", "cancelled"); process.terminate(); break }
                 for event in parser.consume(line) {
                     switch event {
                     case .newMessage:
                         if let previous = parser.takeCommittedUsage() { await host.recordUsage(previous) }
                         if let refused = await host.beginStep() {
                             stop = refused
+                            host.trace("process.terminate", "host_stop=\(refused.status.rawValue)")
                             process.terminate()
                         }
                     case .text(let text):
                         lastText = text
                     case .result:
                         break
+                    case .toolProgress:
+                        // 内部入口已经回复了全部调用、没有工具在执行，CLI 却还在等工具结果：回复没有送达
+                        //（2026-11-28 的交错写入就是这样）。不再等到墙钟上限，结束并记为执行器故障。
+                        let (seconds, kind) = host.sinceLastTrace
+                        guard kind == "mcp.call_replied", seconds >= undeliveredReplyLimit.secondsValue else { break }
+                        let slot = await host.toolSlotState
+                        guard !slot.running, slot.waiting == 0 else { break }
+                        host.trace("process.terminate", "tool results not delivered for \(Int(seconds))s")
+                        undelivered = true
+                        process.terminate()
+                    case .trace(let kind, let detail):
+                        host.trace(kind, detail)
                     }
                 }
-                if stop != nil { break }
+                if stop != nil || undelivered { break }
             }
-        } catch {}
+            host.trace("stream.eof")
+        } catch {
+            host.trace("stream.error", String(describing: type(of: error)))
+        }
         if let last = parser.takeFinalUsage() { await host.recordUsage(last) }
         // 输出结束后最多等 10 秒；还没退出就强制结束。
         if !(await exited.wait(timeout: .seconds(10))) {
+            host.trace("process.kill", "no exit 10s after eof")
             if process.isRunning { kill(process.processIdentifier, SIGKILL) }
             _ = await exited.wait(timeout: .seconds(5))
         }
+        host.trace(
+            "process.exited",
+            process.isRunning ? "still running" : "status=\(process.terminationStatus) reason=\(process.terminationReason == .uncaughtSignal ? "signal" : "exit") stderrBytes=\(stderrBytes.withLock { $0 })"
+        )
 
         if Task.isCancelled { return await host.finish(.cancelled, summary: lastText) }
         if let stop { return await host.finish(stop, summary: lastText) }
+        if undelivered { return await host.finish(.failed, failure: .executorError, errorType: "ToolResultNotDelivered", summary: lastText) }
         if let refused = await host.checkpoint() { return await host.finish(refused, summary: lastText) }
         switch parser.resultSubtype {
         case "success":
@@ -134,6 +187,10 @@ public struct ClaudeCodeExecutor: AgentExecutor {
             return await host.finish(.failed, failure: .modelError, errorType: parser.resultSubtype ?? "NoResult", summary: lastText)
         }
     }
+
+    /// 多久没有进展就记一次 `stall`。
+    static let stallReportInterval: Duration = .seconds(60)
+
 
     static func environment(executable: URL, parent: [String: String] = ProcessInfo.processInfo.environment) -> [String: String] {
         var env: [String: String] = [:]
@@ -148,7 +205,9 @@ public struct ClaudeCodeExecutor: AgentExecutor {
     /// `--output-format stream-json` 的解析。同一条 assistant 消息可能分成几行（每个内容块一行），按消息 id 合并；
     /// 用量取这条消息最后报告的值。Anthropic 的 `input_tokens` 不含缓存部分：输入合计 = input + cache_creation + cache_read。
     struct StreamParser {
-        enum Event { case newMessage, text(String), result }
+        /// `trace`：只用于诊断的结构信息（事件种类、工具名、子类型、状态码），见 `AgentTraceEvent`。
+        /// `toolProgress`：CLI 还在等某个工具的结果（每隔一段时间报告一次）。不进时间线，免得淹没其他事件。
+        enum Event { case newMessage, text(String), result, toolProgress, trace(String, String?) }
 
         private var currentId: String?
         private var currentUsage: ChatUsage?
@@ -172,16 +231,56 @@ public struct ClaudeCodeExecutor: AgentExecutor {
                     events.append(.newMessage)
                 }
                 if let usage = message["usage"] as? [String: Any] { currentUsage = Self.usage(usage) }
-                for block in message["content"] as? [[String: Any]] ?? [] where block["type"] as? String == "text" {
-                    if let text = block["text"] as? String, !text.isEmpty { events.append(.text(text)) }
+                var blocks: [String] = []
+                for block in message["content"] as? [[String: Any]] ?? [] {
+                    let blockType = block["type"] as? String ?? "?"
+                    if blockType == "text", let text = block["text"] as? String, !text.isEmpty { events.append(.text(text)) }
+                    // 工具名来自目录（mcp__amai__<工具>），不是模型自由输出的内容；其他块只记类型。
+                    if blockType == "tool_use", let name = block["name"] as? String {
+                        blocks.append("tool_use:" + Self.toolName(name))
+                    } else {
+                        blocks.append(blockType)
+                    }
                 }
+                let stopReason = message["stop_reason"] as? String
+                events.append(.trace("stream.assistant", "msg=\(id.suffix(6)) \(blocks.joined(separator: ","))\(stopReason.map { " stop=\($0)" } ?? "")"))
                 return events
+            case "user":
+                // CLI 把工具结果作为 user 消息回传给模型：说明 CLI 收到了内部 MCP 入口的回复。
+                let content = (object["message"] as? [String: Any])?["content"] as? [[String: Any]] ?? []
+                let results = content.filter { $0["type"] as? String == "tool_result" }
+                let errors = results.filter { $0["is_error"] as? Bool == true }.count
+                return [.trace("stream.user", "tool_results=\(results.count) errors=\(errors)")]
+            case "system":
+                let subtype = object["subtype"] as? String ?? "?"
+                var parts = ["subtype=\(subtype)"]
+                // api_retry：CLI 正在重试 API 请求（过载、限流、鉴权、网络）。只记次数、状态码与错误类别。
+                for key in ["attempt", "max_retries", "retry_delay_ms", "error_status"] {
+                    if let value = object[key] as? Int { parts.append("\(key)=\(value)") }
+                }
+                if let error = object["error"] as? String, error.count <= 48 { parts.append("error=\(error)") }
+                if subtype == "init", let servers = object["mcp_servers"] as? [[String: Any]] {
+                    parts.append("mcp=" + servers.map { "\($0["name"] as? String ?? "?"):\($0["status"] as? String ?? "?")" }.joined(separator: ","))
+                }
+                return [.trace("stream.system", parts.joined(separator: " "))]
             case "result":
                 resultSubtype = object["subtype"] as? String
-                return [.result]
+                let isError = object["is_error"] as? Bool ?? false
+                let turns = object["num_turns"] as? Int
+                return [.result, .trace("stream.result", "subtype=\(resultSubtype ?? "?") is_error=\(isError)\(turns.map { " turns=\($0)" } ?? "")")]
+            case "tool_progress":
+                return [.toolProgress]
             default:
-                return []
+                return [.trace("stream.other", String(type.prefix(32)))]
             }
+        }
+
+        /// `mcp__amai__get_overview` → `get_overview`。
+        /// 只保留小写字母、数字与下划线（目录里的工具名都是这种形式），其他的记为占位名，免得模型编造的名称带出内容。
+        static func toolName(_ name: String) -> String {
+            let bare = name.hasPrefix("mcp__amai__") ? String(name.dropFirst("mcp__amai__".count)) : name
+            let plain = (1...48).contains(bare.utf8.count) && bare.utf8.allSatisfy { (0x61...0x7A).contains($0) || (0x30...0x39).contains($0) || $0 == 0x5F }
+            return plain ? bare : AgentEvent.unknownToolName
         }
 
         mutating func takeCommittedUsage() -> ChatUsage? {
@@ -243,3 +342,7 @@ final class ProcessExit: @unchecked Sendable {
     }
 }
 
+
+extension Duration {
+    var secondsValue: Double { Double(components.seconds) + Double(components.attoseconds) / 1e18 }
+}

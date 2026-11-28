@@ -1,3 +1,4 @@
+import AmaiAgentMCP
 import AmaiCore
 import AmaiMCP
 import Foundation
@@ -43,7 +44,7 @@ let amai = AmaiMCPServer(
 let server = await amai.makeServer()
 await amai.register(on: server)
 do {
-    try await server.start(transport: StdioTransport())
+    try await server.start(transport: SerializedTransport(StdioTransport()))
     await server.waitUntilCompleted()
 } catch {
     FileHandle.standardError.write(Data("amai-mcp: \(error)\n".utf8))

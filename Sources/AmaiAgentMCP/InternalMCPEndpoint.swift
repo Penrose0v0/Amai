@@ -60,32 +60,51 @@ public final class InternalMCPEndpoint: @unchecked Sendable {
         let accepted = AcceptResult()
         let thread = Thread {
             let connection = accept(listener, nil, nil)
-            guard connection >= 0 else { return accepted.finish(nil) }
+            guard connection >= 0 else {
+                host.trace("mcp.accept_failed", "errno=\(errno)")
+                return accepted.finish(nil)
+            }
             guard Self.readLine(connection) == token else {
+                host.trace("mcp.token_rejected")
                 close(connection)
                 return accepted.finish(nil)
             }
+            host.trace("mcp.connected")
             accepted.finish(connection)
         }
         thread.start()
         acceptTask = Task.detached { [weak self] in
             guard let connection = await accepted.value() else { return }
-            let transport = StdioTransport(
+            // 发送缓冲调大：工具结果常有几十 KB（中文转义后更大），默认的套接字缓冲区要分很多次写。
+            var bufferSize: Int32 = 1 << 20
+            setsockopt(connection, SOL_SOCKET, SO_SNDBUF, &bufferSize, socklen_t(MemoryLayout<Int32>.size))
+            // 串行发送：并行调用的两条回复不能交错（见 `SerializedTransport`）。
+            let transport = SerializedTransport(StdioTransport(
                 input: FileDescriptor(rawValue: connection), output: FileDescriptor(rawValue: dup(connection))
-            )
+            ))
             let server = Server(
                 name: "amai-internal", version: "1",
                 capabilities: .init(tools: .init(listChanged: false))
             )
             let tools = Self.tools(host.catalog)
-            await server.withMethodHandler(ListTools.self) { _ in .init(tools: tools) }
+            await server.withMethodHandler(ListTools.self) { _ in
+                host.trace("mcp.list_tools", "\(tools.count)")
+                return .init(tools: tools)
+            }
             await server.withMethodHandler(CallTool.self) { params in
-                await Self.call(params, host: host)
+                // 收到与回复分开记：两者之间是宿主的排队与工具执行；回复之后 CLI 没有动静，问题就在 CLI 或转接一侧。
+                // 工具名由模型给出：目录里没有的记为占位名。
+                let name = host.catalog.tool(named: params.name)?.name ?? AgentEvent.unknownToolName
+                host.trace("mcp.call_received", name)
+                let result = await Self.call(params, host: host)
+                host.trace("mcp.call_replied", name)
+                return result
             }
             do {
                 try await server.start(transport: transport)
                 self?.lock.withLock { self?.server = server }
             } catch {
+                host.trace("mcp.server_start_failed", String(describing: type(of: error)))
                 close(connection)
             }
         }

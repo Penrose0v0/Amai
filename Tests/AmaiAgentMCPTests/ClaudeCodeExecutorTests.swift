@@ -69,4 +69,41 @@ struct ClaudeCodeExecutorTests {
             .run(try Self.request(steps: 5))
         #expect(result.status == .failed && result.record.failure == .executorError)
     }
+
+    /// 内部入口已经回复了工具调用，CLI 却一直报告"还在等工具"（回复没有送达，2026-11-28 的卡死）：
+    /// 执行器在限时之后结束子进程，记为执行器故障，而不是等到墙钟上限。时间线里有完整的经过。
+    @Test func anUndeliveredToolResultEndsTheRunEarly() async throws {
+        guard FileManager.default.isExecutableFile(atPath: "/usr/bin/python3") else { return }
+        // 假的 CLI：从 --mcp-config 里取出套接字与令牌，像转接进程一样连上内部入口，完成一次真实的工具调用，
+        // 然后假装没有收到结果——只输出 tool_progress。
+        let client = """
+            import json, socket, sys, time
+            config = json.loads(sys.argv[sys.argv.index("--mcp-config") + 1])["mcpServers"]["amai"]["args"]
+            s = socket.socket(socket.AF_UNIX); s.connect(config[-2]); f = s.makefile("rwb")
+            def send(m): f.write((json.dumps(m) + "\\n").encode()); f.flush()
+            f.write((config[-1] + "\\n").encode())  # 令牌
+            send({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-03-26", "capabilities": {}, "clientInfo": {"name": "fake", "version": "1"}}})
+            f.readline()
+            send({"jsonrpc": "2.0", "method": "notifications/initialized"})
+            print(json.dumps({"type": "assistant", "message": {"id": "m1", "content": [{"type": "tool_use", "name": "mcp__amai__noop"}], "usage": {"input_tokens": 10, "output_tokens": 2}}}), flush=True)
+            send({"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "noop", "arguments": {}}})
+            f.readline()
+            for _ in range(200):
+                print(json.dumps({"type": "tool_progress"}), flush=True); time.sleep(0.2)
+            """
+        let clientURL = FileManager.default.temporaryDirectory.appendingPathComponent("fake-claude-\(UUID().uuidString).py")
+        try client.write(to: clientURL, atomically: true, encoding: .utf8)
+        defer { try? FileManager.default.removeItem(at: clientURL) }
+        let fake = try Self.script("exec /usr/bin/python3 \(clientURL.path) \"$@\"\n")
+        defer { try? FileManager.default.removeItem(at: fake) }
+        var executor = ClaudeCodeExecutor(executable: fake, model: "test", relay: ["/usr/bin/true"])
+        executor.undeliveredReplyLimit = .seconds(2)
+        let started = ContinuousClock.now
+        let result = await executor.run(try Self.request(steps: 5))
+        #expect(result.status == .failed && result.record.failure == .executorError)
+        #expect(ContinuousClock.now - started < .seconds(20))
+        let kinds = result.record.executorTrace.map(\.kind)
+        #expect(kinds.contains("mcp.call_replied") && kinds.contains("process.terminate") && kinds.contains("process.exited"))
+        #expect(result.record.toolStats["noop"]?.calls == 1)
+    }
 }

@@ -107,7 +107,7 @@ public struct MemoryGenerationTask: Sendable {
             executor: executor.identifier, model: executor.modelIdentifier,
             promptDigest: Self.digest(request.effectiveSystemPrompt), toolsDigest: catalog.digest
         ))
-        logger.info("generation run started mode=\(run.mode.rawValue, privacy: .public) tools=\(catalog.tools.count)")
+        logger.notice("generation run started mode=\(run.mode.rawValue, privacy: .public) tools=\(catalog.tools.count)")
 
         let result = await executor.run(request, onEvent: onEvent)
 
@@ -134,7 +134,8 @@ public struct MemoryGenerationTask: Sendable {
                 inputTokens: result.usage.inputTokens, outputTokens: result.usage.outputTokens,
                 read: PrivacyFloor(level: read.maxLevel, unclassified: read.includesUnclassified),
                 // 只有类别与类型名，不含内容。
-                error: result.record.failure?.rawValue ?? result.record.errorType
+                error: result.record.failure?.rawValue ?? result.record.errorType,
+                diagnostics: Self.diagnostics(result.record, drainedClassification: await readClassifier?.requests)
             ))
             if result.status == .completed {
                 // 兜底时间线的占位：被这次运行写下的正式活动大段覆盖的，清掉；Agent 没有描述的时段保留占位。
@@ -153,10 +154,37 @@ public struct MemoryGenerationTask: Sendable {
                 writesAccepted: await writer.acceptedCount, writesRejected: await writer.rejectedCount
             )
         }.value
-        logger.info(
+        logger.notice(
             "generation run finished mode=\(run.mode.rawValue, privacy: .public) status=\(result.status.rawValue, privacy: .public) steps=\(result.steps) accepted=\(outcome.writesAccepted) rejected=\(outcome.writesRejected)"
         )
         return outcome
+    }
+
+    /// 写进 `agent_run.diagnostics` 的 JSON：逐步用量与工具调用、执行器事件时间线、工具统计。只有结构信息（见 `AgentTraceEvent`）。
+    struct Diagnostics: Codable {
+        var durationSeconds: Double
+        var toolCalls: Int
+        var toolStats: [String: ToolCallStats]
+        var modelRetries: Int
+        var stalledRounds: Int
+        var cachedInputTokens: Int
+        /// 这次运行发出的读后分类请求次数（合并后的批次）。
+        var classificationRequests: Int?
+        var steps: [AgentStepTrace]
+        var events: [AgentTraceEvent]
+    }
+
+    static func diagnostics(_ record: AmaiAgent.AgentRunRecord, drainedClassification: Int?) -> String? {
+        let value = Diagnostics(
+            durationSeconds: (record.durationSeconds * 10).rounded() / 10, toolCalls: record.toolCalls,
+            toolStats: record.toolStats.filter { $0.value.calls > 0 },
+            modelRetries: record.modelRetries, stalledRounds: record.stalledRounds,
+            cachedInputTokens: record.usage.cachedInputTokens, classificationRequests: drainedClassification,
+            steps: record.stepTrace, events: record.executorTrace
+        )
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        return (try? encoder.encode(value)).map { String(decoding: $0, as: UTF8.self) }
     }
 
     static func clearCoveredPlaceholders(in run: GenerationRun, database: AmaiDatabase) async throws {

@@ -34,12 +34,13 @@ extension AmaiDatabase {
             try db.execute(
                 sql: """
                     UPDATE agent_run SET status = ?, steps = ?, input_tokens = ?, output_tokens = ?,
-                        read_max_level = ?, read_unclassified = ?, finished_at = ?, error = ?
+                        read_max_level = ?, read_unclassified = ?, finished_at = ?, error = ?, diagnostics = ?
                     WHERE id = ?
                     """,
                 arguments: [
                     result.status.rawValue, result.steps, result.inputTokens, result.outputTokens,
-                    result.read.level?.rawValue, result.read.unclassified, now.timeIntervalSince1970, result.error, id,
+                    result.read.level?.rawValue, result.read.unclassified, now.timeIntervalSince1970, result.error,
+                    result.diagnostics, id,
                 ]
             )
             guard db.changesCount > 0 else { throw StoreError.notFound(kind: "agent_run", id: id) }
@@ -69,25 +70,36 @@ extension AmaiDatabase {
     public func agentRun(id: String, as principal: AccessPrincipal) async throws -> AgentRunRecord? {
         try Self.requireOwner(principal, scope: "agent_run")
         return try await writer.read { db in
-            try Row.fetchOne(db, sql: "SELECT * FROM agent_run WHERE id = ?", arguments: [id]).map { row in
-                AgentRunRecord(
-                    id: row["id"], mode: row["mode"],
-                    rangeStart: (row["range_start"] as Double?).map(Date.init(timeIntervalSince1970:)),
-                    rangeEnd: (row["range_end"] as Double?).map(Date.init(timeIntervalSince1970:)),
-                    executor: row["executor"], model: row["model"],
-                    promptDigest: row["prompt_digest"], toolsDigest: row["tools_digest"],
-                    status: AgentRunStatus(rawValue: row["status"]) ?? .failed,
-                    steps: row["steps"], inputTokens: row["input_tokens"], outputTokens: row["output_tokens"],
-                    read: PrivacyFloor(
-                        level: (row["read_max_level"] as Int?).flatMap(PrivacyLevel.init(rawValue:)),
-                        unclassified: row["read_unclassified"]
-                    ),
-                    startedAt: Date(timeIntervalSince1970: row["started_at"]),
-                    finishedAt: (row["finished_at"] as Double?).map(Date.init(timeIntervalSince1970:)),
-                    error: row["error"]
-                )
-            }
+            try Row.fetchOne(db, sql: "SELECT * FROM agent_run WHERE id = ?", arguments: [id]).map(Self.agentRunRecord)
         }
+    }
+
+    /// 最近的运行记录（按开始时间倒序）。
+    public func recentAgentRuns(limit: Int, as principal: AccessPrincipal) async throws -> [AgentRunRecord] {
+        try Self.requireOwner(principal, scope: "agent_run")
+        return try await writer.read { db in
+            try Row.fetchAll(db, sql: "SELECT * FROM agent_run ORDER BY started_at DESC LIMIT ?", arguments: [limit]).map(Self.agentRunRecord)
+        }
+    }
+
+    static func agentRunRecord(_ row: Row) -> AgentRunRecord {
+        AgentRunRecord(
+            id: row["id"], mode: row["mode"],
+            rangeStart: (row["range_start"] as Double?).map(Date.init(timeIntervalSince1970:)),
+            rangeEnd: (row["range_end"] as Double?).map(Date.init(timeIntervalSince1970:)),
+            executor: row["executor"], model: row["model"],
+            promptDigest: row["prompt_digest"], toolsDigest: row["tools_digest"],
+            status: AgentRunStatus(rawValue: row["status"]) ?? .failed,
+            steps: row["steps"], inputTokens: row["input_tokens"], outputTokens: row["output_tokens"],
+            read: PrivacyFloor(
+                level: (row["read_max_level"] as Int?).flatMap(PrivacyLevel.init(rawValue:)),
+                unclassified: row["read_unclassified"]
+            ),
+            startedAt: Date(timeIntervalSince1970: row["started_at"]),
+            finishedAt: (row["finished_at"] as Double?).map(Date.init(timeIntervalSince1970:)),
+            error: row["error"],
+            diagnostics: row["diagnostics"]
+        )
     }
 
     /// 一次运行写了什么：它的全部写入类操作，按发生的先后。

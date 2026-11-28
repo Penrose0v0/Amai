@@ -194,6 +194,7 @@ let package = Package(
             name: "AmaiAgentCLI",
             dependencies: [
                 "AmaiCore", "AmaiStore", "AmaiBridge", "AmaiAgent", "AmaiAgentMCP", "AmaiMemoryAgent", "AmaiInference", "AmaiPrivacyEval", "AmaiPrivacy",
+                "AmaiCloud",
             ]
         ),
 
@@ -246,7 +247,7 @@ let package = Package(
         // amai-mcp：由外部 Agent（Claude Desktop、Atd 等）以 stdio 启动。随 App 打包在 Contents/MacOS。
         .executableTarget(
             name: "AmaiMCPServer",
-            dependencies: ["AmaiMCP"]
+            dependencies: ["AmaiMCP", "AmaiAgentMCP"]
         ),
 
         .testTarget(name: "AmaiCoreTests", dependencies: ["AmaiCore"]),
