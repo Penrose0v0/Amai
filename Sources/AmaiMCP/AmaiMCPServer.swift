@@ -289,8 +289,15 @@ public actor AmaiMCPServer {
                 var candidates = query
                 candidates.limit = min(100, query.limit * 2)
                 let ids = try await database.searchObservations(candidates, as: .owner).map(\.id)
-                // 检索只返回摘录：每个窗口这次最多分 40 块（实测一次检索命中大窗口时要分 500 多块、等 40 秒）。
-                await classifyOnDemand(observations: ids, tool: name, pendingBlocksPerContext: 40)
+                if let keywords = query.keywords, !keywords.isEmpty {
+                    // 有关键词：下游要看得见命中的块，这条结果才能交付；摘录以命中的行为中心向两边取。所以只分命中的块与相邻的块
+                    //（连同它们所在上下文的应用与标题）。按窗口限量时命中的块常常排不进去：实测下游只拿到 27% 的结果（2026-11-28）。
+                    let matched = try await database.pendingBlocksMatching(keywords, inObservations: ids, neighbors: 2, limit: 400)
+                    await classifyOnDemand(blocks: matched, tool: name)
+                } else {
+                    // 没有关键词（按时间、应用、标题找）：摘录取开头的内容。每个窗口这次最多分 40 块（大窗口要分 500 多块）。
+                    await classifyOnDemand(observations: ids, tool: name, pendingBlocksPerContext: 40)
+                }
             }
             let hits = try await database.searchObservations(query, as: principal)
             return try Self.success(["results": hits.map { hit in
@@ -343,6 +350,12 @@ public actor AmaiMCPServer {
         await onDemandClassification()?.classify(
             observations: ids, trigger: "downstream:\(tool)", principal: principal.identifier, pendingBlocksPerContext: pendingBlocksPerContext
         )
+    }
+
+    /// 按需分类这些内容块里未分类的（以及它们所在上下文的应用、标题）。
+    private func classifyOnDemand(blocks ids: [Int64], tool: String) async {
+        guard !ids.isEmpty else { return }
+        await onDemandClassification()?.classify(blocks: ids, trigger: "downstream:\(tool)", principal: principal.identifier)
     }
 
     /// 按需分类这些派生数据（记忆、活动、笔记）里未分类的，包括从 Markdown 导入的旧记忆。

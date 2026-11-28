@@ -12,11 +12,14 @@ public enum PrivacyBlockRestriction: Sendable, Equatable {
     case blocks([Int64])
 
     func blockCondition() -> (String, StatementArguments) {
+        // 块与感知数据属于同一个上下文。写成不相关的行值 IN：子查询只算一次（这些感知数据里的几百个块）。
+        // 原来的相关子查询（`WHERE o.context_id = b.context_id`）对上下文里每个未分类的块都把整个上下文的感知数据扫一遍：
+        // 真实数据（84 个上下文、20 万个块）上 40 条感知数据要 30 秒，现在是毫秒级，结果相同（2026-11-28）。
         let inContents = { (observationFilter: String) in
             """
-            b.id IN (SELECT cb.block_id FROM content_block cb JOIN observation o
-                     ON cb.content_id = o.text_content_id OR cb.content_id = o.ax_content_id
-                     WHERE o.context_id = b.context_id AND \(observationFilter))
+            (b.id, b.context_id) IN (SELECT cb.block_id, o.context_id FROM observation o
+                                     JOIN content_block cb ON cb.content_id IN (o.text_content_id, o.ax_content_id)
+                                     WHERE \(observationFilter))
             """
         }
         switch self {
@@ -146,6 +149,38 @@ extension AmaiDatabase {
             observationFilter: "o.id IN (\(ids.map { _ in "?" }.joined(separator: ",")))", arguments: StatementArguments(ids),
             restriction: restriction
         )
+    }
+
+    /// 这些感知数据里**命中关键词**、还没有等级的块（按用户本人的视角，只给按需分类用，结果不交给外部主体）。
+    ///
+    /// 下游检索要求关键词命中一个它看得见的块（`searchObservations`），所以检索前先把这些块分好，结果才能交付；
+    /// 按窗口限量分类时，命中的块常常不在前几十块里（2026-11-28 实测：每个窗口限 40 块时下游只拿到 27% 的结果）。
+    /// 任意一个短语命中即可。`neighbors` 另外带上同一份内容里与命中的块标识相差不超过这么多的块（摘录以命中的行为中心向两边取），
+    /// 已有等级的不重复。最多 `limit` 个，按块的标识排序。
+    public func pendingBlocksMatching(_ keywords: String, inObservations ids: [String], neighbors: Int = 0, limit: Int) async throws -> [Int64] {
+        guard !ids.isEmpty, limit > 0 else { return [] }
+        let phrases = SearchTerms.queryPhrases(keywords)
+        guard !phrases.isEmpty else { return [] }
+        return try await writer.read { db in
+            try Int64.fetchAll(
+                db,
+                sql: """
+                    WITH candidate AS (
+                        SELECT DISTINCT cb.content_id, b.id, b.privacy_level, b.privacy_basis FROM observation o
+                        JOIN content_block cb ON cb.content_id IN (o.text_content_id, o.ax_content_id)
+                        JOIN block b ON b.id = cb.block_id AND b.context_id = o.context_id
+                        WHERE o.id IN (\(ids.map { _ in "?" }.joined(separator: ",")))
+                    ), matched AS (
+                        SELECT content_id, id FROM candidate WHERE id IN (SELECT rowid FROM block_fts WHERE block_fts MATCH ?)
+                    )
+                    SELECT DISTINCT b.id FROM candidate b
+                    WHERE \(Self.blockPendingSQL)
+                      AND EXISTS (SELECT 1 FROM matched m WHERE m.content_id = b.content_id AND ABS(m.id - b.id) <= ?)
+                    ORDER BY b.id LIMIT ?
+                    """,
+                arguments: StatementArguments(ids) + [Self.matchExpression(phrases, match: .any), max(0, neighbors), limit]
+            )
+        }
     }
 
     /// 这些内容块所在、还有未分类内容（这些块本身，或上下文的应用、标题）的上下文：记忆生成 Agent 在概览里看到的摘录。

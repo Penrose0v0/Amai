@@ -75,6 +75,23 @@ struct OnDemandClassificationTests {
         return try await database.privacyClassificationStats(since: .distantPast)
     }
 
+    /// MCP 关键词检索前要分的块：给出的感知数据里命中关键词、还没有等级的块，加上同一份内容里相邻的块；别的感知数据里命中的不算。
+    @Test func pendingBlocksMatchingFindsTheHitAndItsNeighbours() async throws {
+        let (database, bridge) = try await Self.setup()
+        let lines = (0..<10).map { $0 == 5 ? "Zephyr rollout checklist" : "line \($0) of the meeting notes" }
+        let a = try await Self.ingest(bridge, title: "notes", lines: lines, at: 0)
+        _ = try await Self.ingest(bridge, title: "other window", lines: ["Zephyr in another window"], at: 60)
+        let hit = try await database.pendingBlocksMatching("Zephyr", inObservations: [a], limit: 100)
+        #expect(hit.count == 1)
+        let around = try await database.pendingBlocksMatching("Zephyr", inObservations: [a], neighbors: 2, limit: 100)
+        #expect(around.count == 5 && around.contains(hit[0]))
+        #expect(around.max()! - around.min()! == 4)
+        #expect(try await database.pendingBlocksMatching("nothing-like-this", inObservations: [a], neighbors: 2, limit: 100).isEmpty)
+        // 分好之后不再返回。
+        _ = await Self.service(database, Fake(), principal: nil).classify(blocks: around, trigger: "test")
+        #expect(try await database.pendingBlocksMatching("Zephyr", inObservations: [a], neighbors: 2, limit: 100).isEmpty)
+    }
+
     @Test func aCloudClassifierIsNotCalledWithoutTheUsersAuthorization() async throws {
         let (database, bridge) = try await Self.setup()
         let id = try await Self.ingest(bridge, title: "plan", lines: ["周五之前把报告发给王老师"], at: 0)
