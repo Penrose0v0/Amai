@@ -1,0 +1,4 @@
+activities=2 matched_gold=1/6 avg_min=60 coverage_min=119
+      0–   85  实现 Orbit 按比例计费 prorate 并修复测试、编写计费设计文档  (182 chars)
+     85–  119  评审货币取整 PR #482 并记录 Orbit 周会纪要  (170 chars)
+runs=1 steps=5 tokens_in=68354 out=346 statuses=completed

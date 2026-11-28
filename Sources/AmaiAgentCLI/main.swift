@@ -12,7 +12,7 @@ import Foundation
 
 // amai-agent：记忆生成 Agent 的影子运行（重构 P5、E8）。
 //
-//   amai-agent synth --store <新目录> [--scenario attribution --variant ocr|window]
+//   amai-agent synth --store <新目录> [--scenario attribution --variant ocr|window | --scenario session]
 //                                          合成的一个上午（不含任何真实数据），经与真实采集相同的脱敏与 L4 检测写入；
 //                                          attribution 是 E12 归属与状态判断的场景（两种感知能力各一份）
 //   amai-agent shadow --store <目录> --from <时间> --to <时间> [--mode incremental|day_close]
@@ -249,6 +249,18 @@ func synth(_ arguments: [String]) async {
     let store = URL(fileURLWithPath: (storeText as NSString).expandingTildeInPath, isDirectory: true)
     if isProductionStore(store) { fail("拒绝写进正式数据目录") }
     if FileManager.default.fileExists(atPath: store.appendingPathComponent("amai.sqlite").path) { fail("\(store.path) 里已经有数据库") }
+    if value("--scenario", in: arguments) == "session" {
+        // 时间线粒度：同一个项目连续两小时、六件具体的事（期望的切分见 SyntheticSession.gold）。
+        do {
+            let built = try await SyntheticSession.build(at: store)
+            print("synthetic store \(store.path) · scenario session")
+            print("captures \(built.captures) · observations \(built.observations)")
+            print("range 2026-10-20T14:00:00+09:00 – 2026-10-20T16:00:00+09:00")
+        } catch {
+            fail("写入失败：\(error)")
+        }
+        return
+    }
     if value("--scenario", in: arguments) == "attribution" {
         // E11：归属与状态判断。--variant ocr（整屏识别，旧缓冲的能力）| window（窗口级 + 辅助功能 + 键盘时间）。
         guard let variant = SyntheticAttribution.Variant(rawValue: value("--variant", in: arguments) ?? "") else {

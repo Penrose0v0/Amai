@@ -1,0 +1,8 @@
+activities=6 matched_gold=6/6 avg_min=20 coverage_min=120
+      0–   30  在 billing.ts 中实现按比例计费 prorate 函数  (71 chars)
+     30–   45  运行并修复计费测试（月中升级按比例）  (86 chars)
+     45–   60  查阅 Stripe API 的 Prorations 文档  (68 chars)
+     60–   85  撰写 billing-design.md 的按比例计费规则  (69 chars)
+     85–  100  审阅 PR #482（货币取整）  (79 chars)
+    100–  120  记录 Orbit 周会 10/20 笔记  (68 chars)
+runs=1 steps=3 tokens_in=41225 out=517 statuses=completed
