@@ -342,3 +342,51 @@ extension AmaiDatabase {
         return known.max()
     }
 }
+
+// MARK: - 按时间段列出图像
+
+extension AmaiDatabase {
+    /// 这段时间里保存了图像的感知数据，按时间排序，均匀抽取至多 `limit` 条。
+    /// 有焦点窗口的画面时只取它们（那是用户在看的东西），没有时才取其他窗口与整屏。
+    /// 只列出主体至少能看到应用或标题的；能不能真的取到图像（涂黑、拒绝）仍由 `observationImage(id:as:)` 决定。
+    public func observationFrames(from: Date, to: Date, limit: Int, as principal: AccessPrincipal) async throws -> [ObservationFrame] {
+        guard limit > 0, to >= from else { return [] }
+        let frames: [ObservationFrame] = try await writer.read { db in
+            let visibility = try Self.visibility(for: principal, scope: .observation, in: db)
+            // 没有图像授权的主体连"哪些时刻有图"也不告诉。
+            guard try Self.imagesAllowed(for: principal, in: db) else { return [] }
+            let app = visibility.condition("x.app_level")
+            let title = visibility.condition("x.title_level")
+            let rows = try Row.fetchAll(
+                db,
+                sql: """
+                    SELECT o.id, o.wall_time, o.is_focused,
+                           CASE WHEN \(app.sql) THEN x.app_name END AS app_name,
+                           CASE WHEN \(title.sql) THEN x.window_title END AS window_title
+                    FROM observation o
+                    JOIN context x ON x.id = o.context_id
+                    WHERE o.image_blob_id IS NOT NULL AND o.wall_time >= ? AND o.wall_time <= ?
+                      AND (\(app.sql) OR (x.window_title IS NOT NULL AND \(title.sql)))
+                    ORDER BY o.wall_time
+                    """,
+                arguments: app.arguments + title.arguments + [from.timeIntervalSince1970, to.timeIntervalSince1970]
+                    + app.arguments + title.arguments
+            )
+            return rows.map {
+                ObservationFrame(
+                    id: $0["id"], time: Date(timeIntervalSince1970: $0["wall_time"]),
+                    appName: $0["app_name"], windowTitle: $0["window_title"], isFocused: $0["is_focused"]
+                )
+            }
+        }
+        let focused = frames.filter(\.isFocused)
+        return Self.evenlySampled(focused.isEmpty ? frames : focused, limit: limit)
+    }
+
+    static func evenlySampled<T>(_ items: [T], limit: Int) -> [T] {
+        guard items.count > limit else { return items }
+        if limit == 1 { return [items[items.count / 2]] }
+        let step = Double(items.count - 1) / Double(limit - 1)
+        return (0..<limit).map { items[Int((Double($0) * step).rounded())] }
+    }
+}

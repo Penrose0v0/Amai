@@ -131,7 +131,7 @@ Memory Schema v1（ADR-0006）：每个分区一个 Markdown 文件；`MemoryLib
   - 判断新用户：`amai.onboardingCompleted` 未设置且从未记录过采集状态（`amai.captureIntent`）。引导出现之前就用过 Amai 的用户直接视为已完成。
   - 隔离预览可截图检查每一步：`--memory-preview <目录> --onboarding-tour <输出目录>`（预览中授权、下载、改界面语言与完成都不生效）。
 - **主窗口**（菜单"打开 Amai"，2026-11-03 统一）：左侧"日常回顾"（时间线、每日总结）与"长期记忆"（综合、工作、健康、财务、目标）。
-  - 时间线：按日期纵向展示活动片段（时间、分类色条、标题、摘要、第一张关键帧），点击后在右侧查看全部关键帧、观察并可删除；底部有处理状态与"删除时间段"。只读取抽取层已有的片段与关键帧（`ActivityTimelineView`，在 App 中注入）。
+  - 时间线：按日期纵向展示活动（时间、分类色条、标题、摘要、一张截图），点击后在右侧查看这段时间的截图并可删除；底部有"删除时间段"。记忆切换到主数据库之后（ADR-0014）读主数据库的活动，截图是感知数据保存的已脱敏图像，按时间段对应（`DatabaseTimelineView`，`AmaiDatabase.observationFrames`）；切换之前与隔离预览读抽取层的片段与关键帧（`ActivityTimelineView` 内的旧视图）。
   - 每日总结：当天 daily 的日终摘要与手写笔记。
   - 长期记忆：按分区渲染 Markdown；来源日期可跳到当天时间线。
   - 记忆视图在 `AmaiMemoryUI`，只通过 `MemoryLibrary` 与回调工作，只读。原独立的活动检查器已移除。

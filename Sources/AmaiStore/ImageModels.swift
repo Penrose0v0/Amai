@@ -178,3 +178,21 @@ public enum ImageReplaceOutcome: Sendable, Equatable {
     case staleVersion
     case noBlobStore
 }
+
+/// 一段时间里保存了图像的一条感知数据（时间线的缩略图与关键帧用）。只有标识与位置，图像本身仍经 `observationImage(id:as:)` 读取。
+/// 应用名与标题按访问主体过滤：看不到时为 nil。
+public struct ObservationFrame: Sendable, Equatable, Identifiable {
+    public let id: String
+    public let time: Date
+    public let appName: String?
+    public let windowTitle: String?
+    public let isFocused: Bool
+
+    public init(id: String, time: Date, appName: String?, windowTitle: String?, isFocused: Bool) {
+        self.id = id
+        self.time = time
+        self.appName = appName
+        self.windowTitle = windowTitle
+        self.isFocused = isFocused
+    }
+}

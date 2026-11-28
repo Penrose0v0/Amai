@@ -1492,6 +1492,49 @@ final class AppModel {
     }
 
 
+    // MARK: - 时间线（主数据库）
+
+    /// 切换之后（ADR-0014）时间线读主数据库的活动与感知数据的图像；之前与隔离预览仍读旧抽取层的片段。
+    var timelineReadsDatabase: Bool { memoryTruthIsDatabase && observationStore != nil }
+
+    func activities(on day: Date) async -> [ActivityRecord] {
+        guard let observationStore else { return [] }
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd"
+        var query = ActivityQuery()
+        query.day = formatter.string(from: day)
+        query.limit = 1000
+        do {
+            return try await observationStore.searchActivities(query, as: .owner).sorted { $0.start < $1.start }
+        } catch {
+            AmaiLog.logger("app").error("timeline activities failed: \(String(describing: type(of: error)), privacy: .public)")
+            return []
+        }
+    }
+
+    /// 这段时间里保存了截图的感知数据，均匀抽取至多 `limit` 张。
+    func frames(from start: Date, to end: Date, limit: Int) async -> [ObservationFrame] {
+        (try? await observationStore?.observationFrames(from: start, to: end, limit: limit, as: .owner)) ?? []
+    }
+
+    func image(ofObservation id: String, maxHeight: Int) async -> NSImage? {
+        guard case .image(let image, _, _) = try? await observationStore?.observationImage(id: id, as: .owner, maxHeight: maxHeight) else {
+            return nil
+        }
+        return NSImage(cgImage: image, size: .zero)
+    }
+
+    /// 用户在时间线上删除一条活动。引用它的记忆保留（关联标为来源已删除）；Markdown 导出在下一次导出时更新。
+    func deleteActivity(id: String) async -> Bool {
+        do {
+            return try await observationStore?.deleteActivity(id: id, by: .user) ?? false
+        } catch {
+            AmaiLog.logger("app").error("timeline delete activity failed: \(String(describing: type(of: error)), privacy: .public)")
+            return false
+        }
+    }
+
     func thumbnail(for evidence: Evidence, maxHeight: Int = 360) async -> NSImage? {
         guard let reader else { return nil }
         if case .available(let data) = await reader.frame(for: evidence, maxHeight: maxHeight) {

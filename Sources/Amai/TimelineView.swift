@@ -3,10 +3,25 @@ import AmaiExtraction
 import AmaiMemory
 import SwiftUI
 
-/// 主窗口「时间线」页：按日期展示活动片段（Dayflow 风格的纵向时间线）。
+/// 主窗口「时间线」页。记忆切换到主数据库之后（ADR-0014）读主数据库的活动与截图（`DatabaseTimelineView`）；
+/// 切换之前与隔离预览读旧抽取层的片段（`LegacyTimelineView`）。
+struct ActivityTimelineView: View {
+    let model: AppModel
+    let day: Date
+
+    var body: some View {
+        if model.timelineReadsDatabase {
+            DatabaseTimelineView(model: model, day: day)
+        } else {
+            LegacyTimelineView(model: model, day: day)
+        }
+    }
+}
+
+/// 旧抽取层的时间线：按日期展示活动片段（Dayflow 风格的纵向时间线）。
 /// 每段显示时间、分类、标题、摘要与第一张关键帧；点击后在右侧查看全部关键帧、观察，并可删除。
 /// 只读取抽取层已有的片段与关键帧，不改变处理流程。
-struct ActivityTimelineView: View {
+private struct LegacyTimelineView: View {
     let model: AppModel
     let day: Date
 
@@ -181,7 +196,7 @@ extension ActivityCategory {
     }
 }
 
-private struct EraseRangeSheet: View {
+struct EraseRangeSheet: View {
     let model: AppModel
     let onDone: () -> Void
     @Environment(\.dismiss) private var dismiss
@@ -201,7 +216,9 @@ private struct EraseRangeSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("删除时间段内的数据").font(.headline)
-            Text("会删除：这段时间的截图视频与索引、抽取出的观察和活动片段，以及 daily 时间线区块中的对应条目。daily 中区块外你手写的内容不受影响。与时间段有重叠的视频分段会整段删除。")
+            Text(model.timelineReadsDatabase
+                ? String(localized: "会删除：这段时间的原始录屏、感知数据（截图与屏幕文字），以及只以这些数据为依据的活动记录与记忆；还有别的依据的会保留。与时间段有重叠的录屏分段会整段删除。")
+                : String(localized: "会删除：这段时间的截图视频与索引、抽取出的观察和活动片段，以及 daily 时间线区块中的对应条目。daily 中区块外你手写的内容不受影响。与时间段有重叠的视频分段会整段删除。"))
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -265,7 +282,7 @@ struct ExtractionStatusLine: View {
     }
 }
 
-private struct CategoryBadge: View {
+struct CategoryBadge: View {
     let category: ActivityCategory
 
     var body: some View {
