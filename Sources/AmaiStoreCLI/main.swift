@@ -30,6 +30,11 @@ import Foundation
 //   amai-store runs [--limit <n>] [--events]
 //                                           最近的记忆生成运行：状态、步数、token、耗时；--events 另外列出诊断时间线
 //                                           （执行器、内部 MCP、工具的事件，只有结构信息）
+//   amai-store assistant-data-check --memory <记忆目录> [--day YYYY-MM-DD]
+//                                           切换之后助手读到的时间线与长期记忆是否跟得上主数据库（只输出数量与时间）
+//   amai-store mcp-coverage-eval --store <副本目录> --terms <词表文件> [--cap <n>|none] [--matched] [--level 1|2]
+//                                           MCP 屏幕检索的覆盖率：用本机规则分类器（不外发）走"候选 → 按需分类 → 按下游权限检索"，
+//                                           与用户本人能看到的结果比较。只能用在副本上；只输出汇总数字，不输出词与内容
 //   amai-store fts-eval [--docs <n>]        全文检索的对照验证（E10），只用合成语料，不读取任何真实数据
 //   amai-store privacy-eval                 本地 L4 检测的评测（E9），只用合成样本
 //   amai-store privacy-class-eval --classifier rules|claude|apple|apple-status [--model haiku|sonnet|opus]
@@ -154,6 +159,13 @@ do {
                 print("    +\(event["ms"] as? Int ?? 0)ms \(event["kind"] as? String ?? "?") \(event["detail"] as? String ?? "")")
             }
         }
+    case "assistant-data-check":
+        try await AssistantDataCheck.run(store: storePath, memory: option("--memory"), day: option("--day"))
+    case "mcp-coverage-eval":
+        try await MCPCoverageEval.run(
+            store: storePath, terms: option("--terms"), cap: option("--cap"), matched: flag("--matched"),
+            level: option("--level").flatMap(Int.init).flatMap(PrivacyLevel.init(rawValue:)) ?? .sensitive
+        )
     case "stats":
         let s = try await openStore(storePath).statistics()
         print("采集批次        \(s.captures)（其中被隐私策略跳过 \(s.skippedCaptures)）")
