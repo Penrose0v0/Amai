@@ -198,7 +198,8 @@ struct AmaiMCPServerTests {
 
         let process = Process()
         process.executableURL = binary
-        process.arguments = ["--config", f.config.path]
+        // 主数据库指向测试目录里不存在的位置：子进程不得打开用户的正式数据库（缺省路径）。
+        process.arguments = ["--config", f.config.path, "--store", f.config.deletingLastPathComponent().appendingPathComponent("no-store").path]
         let toServer = Pipe(), fromServer = Pipe()
         process.standardInput = toServer
         process.standardOutput = fromServer

@@ -13,6 +13,14 @@ import MCP
 public enum MCPMemorySource: String, Sendable {
     case markdown
     case database
+
+    /// 跟随记忆的真相（ADR-0014）：主数据库里有正式切换的标记时读主数据库，否则读 Markdown。打不开数据库时读 Markdown。
+    public static func following(store directory: URL?) -> MCPMemorySource {
+        guard let directory, let database = try? AmaiDatabase.openReadOnly(directory: directory),
+              ((try? database.memoryTruthSwitchedAt()) ?? nil) != nil
+        else { return .markdown }
+        return .database
+    }
 }
 
 extension AmaiMCPServer {

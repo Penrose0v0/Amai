@@ -12,6 +12,18 @@ struct MCPDatabaseMemoryTests {
     static let day = "2026-10-19"
     static let principal = AccessPrincipal.external("mcp:claude-desktop")
 
+    /// 缺省的来源跟随记忆的真相：正式切换之前读 Markdown，之后读主数据库；没有数据库时读 Markdown。
+    @Test func theDefaultSourceFollowsTheMemoryTruth() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("amai-mcp-truth-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        #expect(MCPMemorySource.following(store: directory) == .markdown)
+        #expect(MCPMemorySource.following(store: nil) == .markdown)
+        let database = try AmaiDatabase(directory: directory)
+        #expect(MCPMemorySource.following(store: directory) == .markdown)
+        try await database.markMemoryTruthDatabase(at: Date())
+        #expect(MCPMemorySource.following(store: directory) == .database)
+    }
+
     struct Seeded {
         let database: AmaiDatabase
         let planning: String
