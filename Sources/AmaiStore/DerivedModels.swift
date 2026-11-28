@@ -379,7 +379,7 @@ public enum EvidenceTarget: Sendable, Hashable {
     /// `block.id`
     case block(Int64)
 
-    var kind: String {
+    public var kind: String {
         switch self {
         case .activity: "activity"
         case .observation: "observation"
@@ -387,14 +387,14 @@ public enum EvidenceTarget: Sendable, Hashable {
         }
     }
 
-    var storageId: String {
+    public var storageId: String {
         switch self {
         case .activity(let id), .observation(let id): id
         case .block(let id): String(id)
         }
     }
 
-    init?(kind: String, storageId: String) {
+    public init?(kind: String, storageId: String) {
         switch kind {
         case "activity": self = .activity(storageId)
         case "observation": self = .observation(storageId)

@@ -19,9 +19,10 @@ import Foundation
 ///   6. 在数据库里记下"数据库是真相"；
 ///   7. 导出一次 Markdown（被外部修改过的文件不覆盖，记为冲突）。
 ///   之后启动 Amai：不再启动旧整理与旧同步，记忆生成的结果定期导出到记忆目录。
-/// - `rollback`：要求 Amai 已退出。清掉"数据库是真相"的标记（旧整理在下次启动时恢复，读的是最后一次导出的 Markdown，
-///   切换后新产生的记忆都在里面）；`--restore-archive <归档>` 时另外把记忆目录恢复成切换前的归档
-///   （当前的记忆目录先整个改名保留，不删除）。
+/// - `rollback`：要求 Amai 已退出。先强制导出最后一次 Markdown 与 JSON（失败或有内容写不进去就不回滚），
+///   再清掉"数据库是真相"的标记（旧整理在下次启动时恢复，读的是这次导出的 Markdown）；`--restore-archive <归档>` 时
+///   另外把记忆目录恢复成切换前的归档（当前的记忆目录先整个改名保留，不删除）。
+/// - `restore-shadow --file <归档>`：把切换时移除的影子活动原样恢复。
 enum MemorySwitchCommand {
     struct Paths {
         var memory: URL
@@ -76,9 +77,13 @@ enum MemorySwitchCommand {
 
         print("")
         print("回滚演练（副本上）：")
+        // 切换后模拟一条新记忆（只在副本里），确认回滚前的强制导出把它写进了 Markdown。
         let database = try AmaiDatabase(directory: copy.store)
-        let cleared = try await database.clearMemoryTruthDatabase()
-        print("  清除标记：\(cleared ? "完成" : "没有标记")；Markdown 重新成为真相，旧整理下次启动时恢复")
+        let marker = "回滚演练用的记忆 \(UUID().uuidString.prefix(8))"
+        _ = try await database.createMemory(MemoryWrite(category: "general", section: nil, text: marker, privacy: .fixed(PrivacyVerdict(level: .personal, basis: .user))), by: .user)
+        try await rollback(store: copy.store, memory: copy.memory, restoreArchive: nil, acceptConflicts: false)
+        let exported = (try? String(contentsOf: copy.memory.appendingPathComponent("general.md"), encoding: .utf8))?.contains(marker) ?? false
+        print("  切换后新增的记忆在回滚前的导出里：\(exported ? "是" : "**否**")；标记已清除：\(try database.memoryTruthSwitchedAt() == nil ? "是" : "**否**")")
         let archives = (try? fm.contentsOfDirectory(at: copy.memory.appendingPathComponent(MemoryDirectory.archiveDirectory), includingPropertiesForKeys: nil)) ?? []
         if let archive = archives.first(where: { $0.hasDirectoryPath && $0.lastPathComponent.hasPrefix("pre-sqlite-") }) {
             let restored = work.appendingPathComponent("memory-restored", isDirectory: true)
@@ -135,9 +140,12 @@ enum MemorySwitchCommand {
         }
 
         let plan = try await ShadowReconciliation.plan(database: database)
-        let outcome = try await ShadowReconciliation.apply(plan, database: database)
-        print("5. 影子数据：记忆 保留 \(plan.keptMemories.count)、与旧记忆重复而撤下 \(outcome.retiredMemories)；"
-            + "活动 保留 \(plan.keptActivities.count)、旧时间线已覆盖而删除 \(outcome.deletedActivities)；用户改过而不动 \(plan.userProtected)；跳过 \(outcome.skipped)")
+        let shadowArchive = archiveRoot.appendingPathComponent("shadow-activities-removed.json")
+        let outcome = try await ShadowReconciliation.apply(plan, database: database, archive: shadowArchive)
+        print("5. 影子数据：记忆 保留 \(plan.keptMemories.count)、与旧记忆重复而撤下 \(outcome.retiredMemories)（status = retired，可恢复）；"
+            + "活动 保留 \(plan.keptActivities.count)、被保留的记忆引用而保留 \(plan.referencedActivities.count)、"
+            + "旧时间线已覆盖而归档后移除 \(outcome.deletedActivities)；用户改过而不动 \(plan.userProtected)；跳过 \(outcome.skipped)")
+        print("   移除的活动完整归档在 \(shadowArchive.path)，可用 memory-switch restore-shadow 原样恢复")
 
         try await database.markMemoryTruthDatabase()
         print("6. 数据库成为记忆的真相。")
@@ -149,16 +157,41 @@ enum MemorySwitchCommand {
 
     // MARK: - rollback
 
-    static func rollback(store: URL, memory: URL?, restoreArchive: URL?) async throws {
+    /// 回滚。先强制做最后一次导出：切换后新产生的记忆写进 Markdown（旧整理恢复后读的就是它），
+    /// 并把整个数据库导出成 JSON；导出失败、或有内容没能写进记忆目录（冲突、没能加上系统区块）时**不回滚**，
+    /// 除非带 `--accept-conflicts`（那些内容另存在 `.conflicts/` 与 JSON 里）。
+    static func rollback(store: URL, memory: URL, restoreArchive: URL?, acceptConflicts: Bool) async throws {
         let database = try AmaiDatabase(directory: store)
-        let cleared = try await database.clearMemoryTruthDatabase()
-        print(cleared ? "已清除标记：Markdown 重新成为真相，下次启动 Amai 时旧整理恢复。" : "没有切换的标记，Markdown 本来就是真相。")
-        guard let restoreArchive, let memory else { return }
+        guard try database.memoryTruthSwitchedAt() != nil else {
+            print("没有切换的标记，Markdown 本来就是真相。")
+            return
+        }
+        let support = store.deletingLastPathComponent()
+        let archiveRoot = support.appendingPathComponent("rollback-archive-\(stamp())", isDirectory: true)
+        try FileManager.default.createDirectory(at: archiveRoot, withIntermediateDirectories: true)
+        let json = try await MemoryJSONExporter(database: database).write(to: archiveRoot)
+        print("1. 数据库的记忆与活动导出为 JSON：\(archiveRoot.path)（\(json.memories) 条记忆、\(json.activities) 条活动）")
+        let export = try await MemoryExporter(
+            database: database, root: memory, language: .default, ledger: MemoryMigrationLedger(database: database)
+        ).run()
+        print("2. 最后一次导出 Markdown：写入 \(export.written.count) 个文件，没变 \(export.unchanged.count)，冲突 \(export.conflicts.count)，没能加上系统区块 \(export.suppressedBlocks.count)")
+        let unsaved = export.conflicts.filter { $0.pending == nil }
+        if !export.conflicts.isEmpty || !export.suppressedBlocks.isEmpty {
+            for conflict in export.conflicts { print("   冲突：\(conflict.path)（数据库的版本在 \(conflict.pending?.path ?? "没能另存")）") }
+            for path in export.suppressedBlocks { print("   只写了手写内容：\(path)") }
+            guard acceptConflicts, unsaved.isEmpty else {
+                print("**没有回滚**：上面的文件里有数据库的内容没能写进记忆目录。处理之后重试，或确认后加 --accept-conflicts。")
+                return
+            }
+        }
+        try await database.clearMemoryTruthDatabase()
+        print("3. 已清除标记：Markdown 重新成为真相，下次启动 Amai 时旧整理恢复。")
+        guard let restoreArchive else { return }
         let fm = FileManager.default
         let kept = memory.deletingLastPathComponent().appendingPathComponent(memory.lastPathComponent + ".after-switch-" + stamp())
         try fm.moveItem(at: memory, to: kept)
         let report = try MemoryMigrationArchive.restore(archive: restoreArchive, to: memory)
-        print("记忆目录已恢复为切换前的归档（\(report.files) 个文件，哈希核对通过）；切换后的目录保留在 \(kept.path)。")
+        print("4. 记忆目录已恢复为切换前的归档（\(report.files) 个文件，哈希核对通过）；切换后的目录（含最后一次导出）保留在 \(kept.path)。")
     }
 
     // MARK: -

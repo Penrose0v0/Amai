@@ -44,7 +44,9 @@ import Testing
         #expect(Set(plan.overlappedActivities.map(\.id)) == [overlapped, idle])
         #expect(plan.keptActivities == [uncovered])
 
-        let outcome = try await ShadowReconciliation.apply(plan, database: store)
+        let archive = FileManager.default.temporaryDirectory.appendingPathComponent("shadow-\(UUID().uuidString).json")
+        defer { try? FileManager.default.removeItem(at: archive) }
+        let outcome = try await ShadowReconciliation.apply(plan, database: store, archive: archive)
         #expect(outcome.retiredMemories == 1 && outcome.deletedActivities == 2 && outcome.skipped == 0)
         #expect(try await store.memory(id: duplicate, as: .owner)?.status == .retired)
         #expect(try await store.memory(id: legacy, as: .owner)?.status == .active)
@@ -56,6 +58,31 @@ import Testing
         // 再算一次：没有剩下要处理的。
         let again = try await ShadowReconciliation.plan(database: store)
         #expect(again.duplicateMemories.isEmpty && again.overlappedActivities.isEmpty)
+        // 移除的活动可以从归档原样恢复；归档不会被覆盖。
+        #expect(try await ShadowReconciliation.restore(archive: archive, database: store) == 2)
+        let back = try #require(try await store.activity(id: overlapped, as: .owner))
+        #expect(back.title == "影子：写迁移方案" && back.origin == "agent:r1")
+        #expect(try await ShadowReconciliation.restore(archive: archive, database: store) == 0)
+        await #expect(throws: (any Error).self) { try await ShadowReconciliation.apply(plan, database: store, archive: archive) }
+    }
+
+    /// 被保留的记忆引用着的影子活动不移除（证据链不断）。
+    @Test func activitiesCitedByKeptMemoriesStay() async throws {
+        let store = try AmaiDatabase.inMemory()
+        _ = try await store.upsertActivity(
+            ActivityWrite(day: "2026-10-19", start: Fixture.at(0), end: Fixture.at(60), title: "旧时间线", summary: "", category: "work", privacy: Self.personal),
+            by: .system("legacy:extraction")
+        )
+        let shadow = try #require(try await store.upsertActivity(
+            ActivityWrite(day: "2026-10-19", start: Fixture.at(5), end: Fixture.at(50), title: "影子", summary: "", category: "work", privacy: Self.privacy(Self.agentRun("r1"))),
+            by: Self.agentRun("r1")
+        ).id)
+        _ = try await store.createMemory(
+            MemoryWrite(category: "work", section: "Amai", text: "只有影子记下的新事实", privacy: Self.privacy(Self.agentRun("r1"))),
+            links: [LinkWrite(.activity(shadow))], by: Self.agentRun("r1")
+        )
+        let plan = try await ShadowReconciliation.plan(database: store)
+        #expect(plan.referencedActivities == [shadow] && plan.overlappedActivities.isEmpty)
     }
 
     @Test func theTruthFlagLivesInTheDatabaseAndCanBeCleared() async throws {

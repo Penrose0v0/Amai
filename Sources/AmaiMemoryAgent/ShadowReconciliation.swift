@@ -1,3 +1,4 @@
+import AmaiCore
 import AmaiStore
 import Foundation
 
@@ -10,9 +11,10 @@ import Foundation
 /// - **长期记忆**：影子记忆与某条旧记忆（导入的或用户的）文字相同或近似相同（与写入校验同一个判断与阈值）时撤下影子那条
 ///   （`status = retired`，行与历史保留，可以恢复）；其余的影子记忆保留——它们是旧管线没有记下的新信息，不能遗漏。
 ///   语义相同、措辞不同的重复认不出来，留给之后的日终运行用 `merge_memories` 合并（Agent 只能合并它自己写的条目）。
-/// - **活动**：旧时间线覆盖的时段以旧时间线为准——与某条旧活动重叠达到影子活动自身长度一半的影子活动与规则占位被删除；
-///   旧时间线没有覆盖的时段（旧抽取没跟上、旧管线没处理的时间）保留影子活动。
-/// - 删除与撤下之前，调用方先把数据库备份、把影子数据导出成 JSON（`amai-store memory-switch execute` 负责）。
+/// - **活动**：旧时间线覆盖的时段以旧时间线为准——与某条旧活动重叠达到影子活动自身长度一半的影子活动与规则占位，
+///   先**完整归档**（字段、等级与证据关联写进归档文件，`restore(archive:)` 可以原样恢复），再从时间线上移除；
+///   被保留的记忆引用着的影子活动不移除（证据链不断）。旧时间线没有覆盖的时段保留影子活动。
+/// - 撤下与移除之前，调用方还会把整个数据库备份（`amai-store memory-switch execute` 负责）。
 public enum ShadowReconciliation {
     public struct Decision: Sendable, Equatable {
         public let id: String
@@ -25,6 +27,8 @@ public enum ShadowReconciliation {
         public var keptMemories: [String] = []
         public var overlappedActivities: [Decision] = []
         public var keptActivities: [String] = []
+        /// 与旧时间线重叠、但被保留的记忆引用着的影子活动（不移除）。
+        public var referencedActivities: [String] = []
         /// 用户改过、因而不动的影子条目（记忆与活动合计）。
         public var userProtected = 0
     }
@@ -65,6 +69,7 @@ public enum ShadowReconciliation {
         query.limit = 100_000
         let activities = try await database.searchActivities(query, as: .owner)
         let legacyActivities = activities.filter { legacyActivityOrigins.contains($0.origin) || $0.userEditedAt != nil }
+        let retiring = Set(plan.duplicateMemories.map(\.id))
         for activity in activities where isShadow(activity.origin) {
             if activity.userEditedAt != nil {
                 plan.userProtected += 1
@@ -73,6 +78,13 @@ public enum ShadowReconciliation {
             if let match = legacyActivities.first(where: {
                 FallbackTimeline.overlapFraction(activity.start, activity.end, $0.start, $0.end) >= 0.5
             }) {
+                // 有效记忆（不算这次要撤下的）引用着它：保留，免得记忆的证据失效。
+                let referenced = try await database.references(to: .activity(activity.id), as: .owner)
+                    .contains { if case .memory(let id) = $0.source { !retiring.contains(id) } else { false } }
+                if referenced {
+                    plan.referencedActivities.append(activity.id)
+                    continue
+                }
                 plan.overlappedActivities.append(Decision(id: activity.id, legacyId: match.id))
             } else {
                 plan.keptActivities.append(activity.id)
@@ -81,7 +93,57 @@ public enum ShadowReconciliation {
         return plan
     }
 
-    public static func apply(_ plan: Plan, database: AmaiDatabase) async throws -> Outcome {
+    /// 一条被移除的影子活动的完整记录：足够原样恢复（标识、字段、等级下限、证据关联、来源）。
+    public struct ArchivedActivity: Codable, Sendable, Equatable {
+        public struct Link: Codable, Sendable, Equatable {
+            public var kind: String
+            public var id: String
+            public var role: String
+        }
+
+        public var id: String
+        public var day: String
+        public var start: Date
+        public var end: Date
+        public var title: String
+        public var summary: String
+        public var category: String
+        public var apps: [String]
+        public var confidence: Double?
+        public var origin: String
+        public var privacyLevel: Int?
+        public var links: [Link]
+        /// 与它重叠、取代它的旧活动。
+        public var replacedBy: String
+    }
+
+    public struct Archive: Codable, Sendable, Equatable {
+        public var format = "amai-shadow-activities"
+        public var version = 1
+        public var createdAt: Date
+        public var activities: [ArchivedActivity]
+    }
+
+    /// 先把要移除的活动完整写进 `archive`（已存在则拒绝覆盖），写成功之后才撤下与移除。
+    public static func apply(_ plan: Plan, database: AmaiDatabase, archive: URL, now: Date = Date()) async throws -> Outcome {
+        var archived: [ArchivedActivity] = []
+        for decision in plan.overlappedActivities {
+            guard let record = try await database.activity(id: decision.id, as: .owner) else { continue }
+            let links = try await database.evidence(of: .activity(decision.id), as: .owner)?.links ?? []
+            archived.append(ArchivedActivity(
+                id: record.id, day: record.day, start: record.start, end: record.end, title: record.title, summary: record.summary,
+                category: record.category, apps: record.apps, confidence: record.confidence, origin: record.origin,
+                privacyLevel: record.privacyLevel?.rawValue,
+                links: links.filter { $0.state == .valid }.map { .init(kind: $0.target.kind, id: $0.target.storageId, role: $0.role.rawValue) },
+                replacedBy: decision.legacyId
+            ))
+        }
+        guard !FileManager.default.fileExists(atPath: archive.path) else { throw CocoaError(.fileWriteFileExists) }
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        try encoder.encode(Archive(createdAt: now, activities: archived)).write(to: archive, options: .withoutOverwriting)
+
         var outcome = Outcome()
         for decision in plan.duplicateMemories {
             do {
@@ -98,6 +160,33 @@ public enum ShadowReconciliation {
             }
         }
         return outcome
+    }
+
+    /// 把归档里的活动原样恢复（标识不变；已经存在的跳过）。返回恢复的条数。
+    @discardableResult
+    public static func restore(archive: URL, database: AmaiDatabase) async throws -> Int {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let content = try decoder.decode(Archive.self, from: Data(contentsOf: archive))
+        var restored = 0
+        for item in content.activities {
+            if try await database.activity(id: item.id, as: .owner) != nil { continue }
+            let author: WriteAuthor = item.origin.hasPrefix("agent:") ? .agent(run: String(item.origin.dropFirst(6))) : .system(item.origin)
+            let links = item.links.compactMap { link -> LinkWrite? in
+                guard let target = EvidenceTarget(kind: link.kind, storageId: link.id) else { return nil }
+                return LinkWrite(target, role: LinkRole(rawValue: link.role) ?? .key)
+            }
+            _ = try await database.upsertActivity(
+                ActivityWrite(
+                    id: item.id, day: item.day, start: item.start, end: item.end, title: item.title, summary: item.summary,
+                    category: item.category, apps: item.apps, confidence: item.confidence, status: .closed,
+                    privacy: .inherited(floor: PrivacyFloor(level: item.privacyLevel.flatMap(PrivacyLevel.init(rawValue:))))
+                ),
+                links: links, by: author
+            )
+            restored += 1
+        }
+        return restored
     }
 
     static func allActiveMemories(_ database: AmaiDatabase) async throws -> [MemoryRecord] {

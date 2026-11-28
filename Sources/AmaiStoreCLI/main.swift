@@ -3,6 +3,7 @@ import AmaiPrivacy
 import AmaiPrivacyEval
 import AmaiCore
 import AmaiPerception
+import AmaiMemoryAgent
 import AmaiStore
 import Foundation
 
@@ -20,7 +21,8 @@ import Foundation
 //                                           往返校验；只输出数量、种类、文件与行号，不打印记忆内容
 //   amai-store memory-switch plan --memory <记忆目录> [--extracted <目录>] [--store <目录>] --work <新的空目录>
 //   amai-store memory-switch execute --memory <记忆目录> [--extracted <目录>] [--store <目录>] --confirm
-//   amai-store memory-switch rollback [--store <目录>] [--memory <记忆目录> --restore-archive <归档>]
+//   amai-store memory-switch rollback --memory <记忆目录> [--store <目录>] [--restore-archive <归档>] [--accept-conflicts]
+//   amai-store memory-switch restore-shadow --file <shadow-activities-removed.json> [--store <目录>]
 //                                           记忆从 Markdown 切换到主数据库（refactor-plan §9.1 阶段 D）：plan 在副本上演练切换与回滚，
 //                                           execute 在真实目录上执行（Amai 须已退出、用户确认后），rollback 退回 Markdown 为真相
 //   amai-store privacy-class-stats [--hours <n>]
@@ -109,9 +111,18 @@ do {
             try await MemorySwitchCommand.execute(.init(memory: memory, extracted: path("--extracted"), store: store), archiveRoot: archiveRoot)
         case "rollback":
             guard !MemorySwitchCommand.appIsRunning() else { fail("请先退出 Amai") }
-            try await MemorySwitchCommand.rollback(store: store, memory: path("--memory"), restoreArchive: path("--restore-archive"))
+            guard let memory = path("--memory") else { fail("需要 --memory <记忆目录>（回滚前要做最后一次导出）") }
+            try await MemorySwitchCommand.rollback(
+                store: store, memory: memory, restoreArchive: path("--restore-archive"), acceptConflicts: arguments.contains("--accept-conflicts")
+            )
+        case "restore-shadow":
+            guard let file = arguments.firstIndex(of: "--file").flatMap({ arguments.indices.contains($0 + 1) ? arguments[$0 + 1] : nil }) else {
+                fail("需要 --file <shadow-activities-removed.json>")
+            }
+            let count = try await ShadowReconciliation.restore(archive: URL(fileURLWithPath: (file as NSString).expandingTildeInPath), database: AmaiDatabase(directory: store))
+            print("恢复了 \(count) 条活动。")
         default:
-            fail("用法：amai-store memory-switch plan|execute|rollback …")
+            fail("用法：amai-store memory-switch plan|execute|rollback|restore-shadow …")
         }
     case "privacy-class-stats":
         let hours = arguments.firstIndex(of: "--hours").flatMap { arguments.indices.contains($0 + 1) ? Double(arguments[$0 + 1]) : nil } ?? 24
