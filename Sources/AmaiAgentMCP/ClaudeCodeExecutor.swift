@@ -198,6 +198,8 @@ public struct ClaudeCodeExecutor: AgentExecutor {
         "maxItems", "minItems", "maxLength", "minLength", "maximum", "minimum", "enum", "expected", "received",
         "string", "number", "integer", "array", "object", "boolean", "undefined", "null", "unrecognized_keys",
         "missing", "invalid", "unexpected", "type", "format", "length", "items", "long", "short", "exceeds",
+        // CLI 解析工具参数失败时的说明（"JSON parse failed"，模型给的参数不是合法的 JSON）。
+        "json", "parse", "parsed", "failed", "valid", "you", "sent", "first", "bytes",
     ]
 
     static func diagnosticWords(_ catalog: ToolCatalog) -> Set<String> {

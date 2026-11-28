@@ -260,7 +260,18 @@ open .build/Amai.app --args --memory-eval <scenarios.json> --eval-output <目录
 | 接口 | 用途 | 粒度 | 机制 |
 |---|---|---|---|
 | `MemoryIndex.retrieve` | 记忆浏览窗口里的查找 | `##` section | FTS5 trigram，把查询当成一个短语；不足 3 个字符改用子串匹配 |
-| `MemoryIndex.search` → `MemoryAPI.search` | 助手问答、MCP 的 `search_memory` | 条目 | 关键词（BM25）+ 语义向量的混合检索（ADR-0011） |
+| `MemoryIndex.search` → `MemoryAPI.search` | 隔离预览与评测里的助手问答；切换之前 MCP 的 `search_memory` | 条目 | 关键词（BM25）+ 语义向量的混合检索（ADR-0011） |
+| `MemoryIndex.syncRecords` + `search` → `DatabaseMemorySource` | 切换之后（2026-11-28 起）助手问答 | 一条记忆 / 一条活动 | 同样的混合检索，输入是主数据库的记录；命中后按助手的访问主体回主数据库重新读取 |
+
+**助手从主数据库检索**（2026-11-28，`AmaiAssistant.DatabaseMemorySource`）：
+
+- 长期记忆与活动按内容哈希增量同步进助手自己的检索索引（`index/assistant-recall.sqlite`，可随时删除重建），向量照旧按（模型，内容哈希）复用。
+- 索引只是缓存。每条命中都按标识回主数据库、以助手的访问主体（本机 `onDevice("assistant")`，云端 `cloudEngine(<模型>)`）重新读取：删掉的、撤下的、无权读的不返回；文字、隐私等级、依据（关联的活动）以数据库为准。
+- 提示词里 L2 / L3 的条目标为 sensitive / restricted；记忆后面附上依据的活动（日期、时间、标题，最多 2 条）。
+- 时间线直接按天读活动与当天的笔记（日终摘要、用户手写），包括空闲 / 离开的时段。
+- 屏幕文字：按问题里的检索词找感知数据，只保留摘录命中至少两个检索词的，最多 3 段，作为优先级最低的一节。
+- 云端助手需要引擎授权：用户确认过使用云端模型后，它的授权与记忆生成引擎的并存（不含图像），换掉或停用时撤销。
+- 隔离预览没有主数据库，仍读记忆目录（`MemoryAPI`）。
 
 ### 6.2 混合检索（2026-11-18 已实现）
 

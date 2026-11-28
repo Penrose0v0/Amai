@@ -9,7 +9,7 @@ import Foundation
 /// 提示词的改动要经过影子运行与评测（方案 §11 E8），不凭感觉调整。
 public enum GenerationPrompts {
     /// 提示词版本。写进运行记录的摘要之外，便于人读。
-    public static let version = "2026-11-28.1"
+    public static let version = "2026-11-28.2"
 
     static let manualClassificationRule = "写入之后，用 classify_content 给你引用的、还没有等级的内容块定级；你只能首次定级或调高，调低只能由用户操作。"
     static let autoClassificationRule = "你读到的感知数据由 Amai 自动定级，不需要你逐条定级；只有你确信某个内容块或窗口的等级应当更高时，才用 classify_content 调高（只能调高，调低只能由用户操作）。"
@@ -39,7 +39,8 @@ public enum GenerationPrompts {
         4. 每次写入都要给出证据：引用具体的内容块 [b:…]、感知数据 [o:…] 或活动记录 [a:…]。没有证据的内容不要写。\
         标识原样取自读取工具的结果（写成 "b:123"，不带方括号也可以）；内容块要是这次运行里读到过的（概览或 get_observation），\
         没读过的，把它所在的感知数据（o:…）一起列上。含有你读不到内容的感知数据不能整条引用，改为引用具体的内容块。\
-        时间一律写本地时间 YYYY-MM-DD HH:MM:SS（也接受 YYYY-MM-DD）。
+        时间一律写本地时间 YYYY-MM-DD HH:MM:SS（也接受 YYYY-MM-DD）。\
+        写入的文字（标题、摘要、记忆）里不要用英文双引号 "，需要引号时用「」或“”：英文双引号常常没有转义，整个调用的参数会因此无法解析。
         5. 工具拒绝你的写入时会说明原因。按原因修正；同一个被拒绝的写入不要原样重试。
         6. 做完后用一两句话说明你做了什么，然后结束。没有值得写的内容就直接说明并结束——这是正常的结果。
 

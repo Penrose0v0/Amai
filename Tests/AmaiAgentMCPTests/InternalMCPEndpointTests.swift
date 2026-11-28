@@ -130,7 +130,7 @@ struct InternalMCPEndpointTests {
         #expect(traces == [
             "stream.system subtype=api_retry attempt=2 max_retries=10 retry_delay_ms=4000 error_status=529 error=overloaded",
             "stream.assistant msg=abcdef tool_use:save stop=tool_use",
-            "stream.user tool_results=1 errors=1 reason=inputvalidationerror,save,evidence,too_big,maxitems shape=inputvalidationerror: save w: w w `evidence` w too_big (maxitems 9). 字 w@w.w",
+            "stream.user tool_results=1 errors=1 reason=inputvalidationerror,save,failed,evidence,too_big,maxitems shape=inputvalidationerror: save failed: w w `evidence` w too_big (maxitems 9). 字 w@w.w",
             "stream.other something_new",
         ])
         #expect(progress == 1)
