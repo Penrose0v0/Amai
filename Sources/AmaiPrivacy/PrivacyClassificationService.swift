@@ -41,6 +41,10 @@ public actor PrivacyClassificationService {
         public var maxPendingBlocksPerContext = 120
         /// 同时进行的批次。
         public var concurrency = 3
+        /// 有多个批次时先单独做第一批，再并发做其余的：第一批写下系统提示（分类标准，约 4000 token）的缓存，
+        /// 其余批次才能命中。同时开始时它们都在第一批写完缓存之前发出，全部错过（2026-11-28 实测）。
+        /// 代价是多等一批的时间，所以只用于后台（记忆生成读到的数据）；下游 Agent 在等的请求不用。
+        public var warmCacheFirst = false
         public var batchTimeout: TimeInterval = 60
         /// 整个请求的上限：下游 Agent 在等，超时的部分不交付。
         public var requestTimeout: TimeInterval = 90
@@ -267,6 +271,7 @@ public actor PrivacyClassificationService {
         if !mine.isEmpty {
             var options = options
             if let limit = pendingBlocksPerContext { options.maxPendingBlocksPerContext = max(1, min(limit, options.maxPendingBlocksPerContext)) }
+            if trigger.hasPrefix("memory-agent") { options.warmCacheFirst = true }
             let store = store, worker = classifier.classifier
             let task = Task<Void, Never> {
                 await Self.work(contexts: mine, restriction: restriction, store: store, classifier: worker, options: options, counter: counter)
@@ -341,8 +346,13 @@ public actor PrivacyClassificationService {
                 await counter.fail((error as? PrivacyClassificationError)?.kind ?? String(describing: type(of: error)))
             }
         }
+        var first = 0
+        if options.warmCacheFirst, batches.count > 1 {
+            await classifyBatch(batches[0], retrySplit: true)
+            first = 1
+        }
         await withTaskGroup(of: Void.self) { group in
-            var next = 0
+            var next = first
             func add() {
                 guard next < batches.count else { return }
                 let batch = batches[next]

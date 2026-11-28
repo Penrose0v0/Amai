@@ -57,6 +57,8 @@ struct OrderedPrivacyClassifierTests {
         let result = try await classifier.classify(Self.batch)
         #expect(result.levels == [.app(context: 7): .personal, .block(101): .sensitive, .block(102): .personal, .block(103): .shareable])
         #expect(classifier.identifier == "scripted#p4.1-ordered")
+        // 用量里的缓存命中也带出来（之前漏了，分类记录里一直是 0）。
+        #expect(result.usage == ChatUsage(inputTokens: 10, outputTokens: 5, cachedInputTokens: 4))
     }
 
     @Test func hierarchicalAsksSensitivityFirstThenSplitsEachGroup() async throws {

@@ -254,6 +254,8 @@ public struct OrderedPrivacyClassifier: PrivacyClassifying {
             if let used {
                 usage.inputTokens += used.inputTokens
                 usage.outputTokens += used.outputTokens
+                // 缓存命中也要累加：之前漏了，分类记录里的缓存命中因此一直是 0（2026-11-28）。
+                usage.cachedInputTokens += used.cachedInputTokens
             }
             return (text, rendered.targets)
         }

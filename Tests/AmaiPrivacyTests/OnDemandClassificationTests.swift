@@ -75,6 +75,39 @@ struct OnDemandClassificationTests {
         return try await database.privacyClassificationStats(since: .distantPast)
     }
 
+    /// 记录同时进行的批次数：第一批进行期间是否有别的批次开始。
+    final class Overlap: PrivacyClassifying, @unchecked Sendable {
+        let identifier = "overlap"
+        private let lock = NSLock()
+        private var active = 0, calls = 0
+        private(set) var firstRanAlone = true
+        func classify(_ batch: PrivacyClassificationBatch) async throws -> PrivacyClassificationResult {
+            let isFirst = lock.withLock { () -> Bool in
+                calls += 1
+                active += 1
+                if calls > 1, active > 1, calls == 2 { firstRanAlone = false }
+                return calls == 1
+            }
+            try await Task.sleep(for: isFirst ? .milliseconds(150) : .milliseconds(20))
+            lock.withLock { active -= 1 }
+            return PrivacyClassificationResult(levels: Dictionary(uniqueKeysWithValues: batch.targets.map { ($0, .personal) }))
+        }
+        var callCount: Int { lock.withLock { calls } }
+    }
+
+    /// 记忆生成读到的数据：有多个批次时先单独做第一批（写下系统提示的缓存），其余的再并发；下游请求照旧并发。
+    @Test func backgroundRequestsWarmTheCacheWithTheFirstBatch() async throws {
+        for (trigger, alone) in [("memory-agent:overview", true), ("downstream:search_observations", false)] {
+            let (database, bridge) = try await Self.setup()
+            let id = try await Self.ingest(bridge, title: "notes", lines: (0..<100).map { "line \($0) of a long page" }, at: 0)
+            let overlap = Overlap()
+            let service = PrivacyClassificationService(store: database) { .available(.init(classifier: overlap, principalName: nil)) }
+            _ = await service.classify(observations: [id], trigger: trigger, principal: nil)
+            #expect(overlap.callCount == 3)
+            #expect(overlap.firstRanAlone == alone, "\(trigger)")
+        }
+    }
+
     /// MCP 关键词检索前要分的块：给出的感知数据里命中关键词、还没有等级的块，加上同一份内容里相邻的块；别的感知数据里命中的不算。
     @Test func pendingBlocksMatchingFindsTheHitAndItsNeighbours() async throws {
         let (database, bridge) = try await Self.setup()

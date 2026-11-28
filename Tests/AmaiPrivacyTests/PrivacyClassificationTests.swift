@@ -85,7 +85,7 @@ struct PrivacyClassificationTests {
             let text = reply(request)
             return AsyncThrowingStream { continuation in
                 continuation.yield(.text(text))
-                continuation.yield(.finished(ChatUsage(inputTokens: 10, outputTokens: 5)))
+                continuation.yield(.finished(ChatUsage(inputTokens: 10, outputTokens: 5, cachedInputTokens: 4)))
                 continuation.finish()
             }
         }
