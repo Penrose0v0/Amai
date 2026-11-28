@@ -102,6 +102,10 @@ public actor MemoryGenerationScheduler {
     private let options: Options
     private var loop: Task<Void, Never>?
     private var backoffUntil: Date?
+    /// 上一次记进日志的决策（只在决策的种类变化时记一条，免得每两分钟一条）。
+    private var lastLogged: String?
+    /// 这一次 `plan` 看到的时间（游标、已入库到、最早的数据），决策为 idle 时记进日志。只有时间，没有内容。
+    private var lastInputs = ""
     public private(set) var status = Status()
     private let log = AmaiLog.logger("memory-agent.schedule")
 
@@ -147,7 +151,23 @@ public actor MemoryGenerationScheduler {
             log.error("memory generation schedule failed: \(String(describing: type(of: error)), privacy: .public)")
         }
         status.lastTick = tick
+        logDecision(tick)
         return tick
+    }
+
+    /// 调度决策写进日志（notice，会落盘）：只在种类变化时写。2026-11-28 重启后不再运行时，info 级日志没有留下任何线索。
+    private func logDecision(_ tick: Tick) {
+        let kind: String = switch tick {
+        case .idle: "idle"
+        case .deferred: "deferred"
+        case .backingOff: "backingOff"
+        case .agentRun: "agentRun"
+        case .fallback: "fallback"
+        case .failed: "failed"
+        }
+        guard kind != lastLogged else { return }
+        lastLogged = kind
+        log.notice("schedule decision \(kind, privacy: .public) \(kind == "idle" ? self.lastInputs : "", privacy: .public)")
     }
 
     private func plan() async throws -> Tick {
@@ -182,6 +202,8 @@ public actor MemoryGenerationScheduler {
         if let pending = try await db.earliestPendingDeferredRecognition() { ingested = min(ingested, pending) }
         let nextIncremental = try await db.firstCaptureTime(atOrAfter: incremental!)
         let nextDayClose = try await db.firstCaptureTime(atOrAfter: dayClose!)
+        let stamp = { (date: Date?) in date.map { ISO8601DateFormatter().string(from: $0) } ?? "-" }
+        lastInputs = "incremental=\(stamp(incremental)) ingested=\(stamp(ingested)) nextData=\(stamp(nextIncremental))"
         guard let run = planner.nextRun(
             now: now, incrementalCursor: incremental, dayCloseCursor: dayClose, ingestedUntil: ingested,
             nextAfterIncremental: nextIncremental, nextAfterDayClose: nextDayClose

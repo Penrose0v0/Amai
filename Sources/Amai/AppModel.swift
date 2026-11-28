@@ -465,6 +465,7 @@ final class AppModel {
                     ingestedUntil: { [weak self] in
                         // 已经入库到哪里：旧缓冲供数看它的水位；窗口级采集是实时的，但切换前留下的旧缓冲还没读完时看旧缓冲的水位。
                         if source == .windows, await self?.isDrainingSpool() != true { return Date() }
+                        if source == .windows { AmaiLog.logger("memory-agent.schedule").notice("ingested-until waits for the legacy spool drain") }
                         return try await observationStore.cursor(LegacySpoolFeeder.cursorName) ?? .distantPast
                     },
                     // 只分类运行中实际读到的感知数据（ADR-0015，2026-11-28）。没有可用的分类器（本机模式）时不自动分类，
