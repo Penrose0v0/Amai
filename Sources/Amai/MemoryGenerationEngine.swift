@@ -93,13 +93,14 @@ extension MemoryGenerationEngineFactory {
 
     /// 让存储层的云端引擎授权与设置一致（`CloudEngineGrant`）。返回撤销的主体名。
     @discardableResult
+    /// - Parameter assistant: 用户确认过使用云端模型的助手的引擎名（同样要能读主数据库）；本机助手或未确认时为 nil。
     static func syncGrant(
-        _ database: AmaiDatabase, enabled: Bool, cloudEngine: String?, confirmed: String?, allowsImages: Bool
+        _ database: AmaiDatabase, enabled: Bool, cloudEngine: String?, confirmed: String?, allowsImages: Bool, assistant: String? = nil
     ) async throws -> [String] {
         let desired = CloudEngineGrant.desiredPrincipal(
             generationEnabled: enabled, engineSendsDataOffDevice: cloudEngine != nil,
             principalName: cloudEngine, confirmedPrincipal: confirmed
         )
-        return try await CloudEngineGrant.sync(database, desired: desired, allowsImages: allowsImages)
+        return try await CloudEngineGrant.sync(database, desired: desired, keeping: Set([assistant].compactMap { $0 }), allowsImages: allowsImages)
     }
 }

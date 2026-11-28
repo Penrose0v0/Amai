@@ -12,6 +12,8 @@ import enum AmaiCore.AmaiLog
 import struct AmaiCore.ChatImage
 import protocol AmaiCore.ChatModel
 import struct AmaiCore.FocusSnapshot
+import enum AmaiCore.AccessPrincipal
+import class AmaiStore.AmaiDatabase
 import struct AmaiCore.GatedChatModel
 import enum AmaiCore.MemoryLanguage
 import struct AmaiCore.PrivacyContext
@@ -24,7 +26,12 @@ final class AssistantController {
     struct Environment {
         var live: LiveContextReader?
         var memoryRoot: URL
+        /// 记忆目录的索引：隔离预览与切换之前（Markdown 是真相）用。
         var memoryIndex: MemoryIndex?
+        /// 主数据库：有它时助手从主数据库检索（`DatabaseMemorySource`），不再读记忆目录。
+        var database: AmaiDatabase? = nil
+        /// 主数据库来源的检索索引（可重建的缓存，与记忆目录的索引分开存放）。
+        var recallIndex: MemoryIndex? = nil
         /// 记忆语义检索用的向量模型；没有下载时检索只用关键词。
         var embedder: MLXTextEmbedder?
         var keychain: KeychainStore
@@ -54,6 +61,10 @@ final class AssistantController {
     @ObservationIgnored private var embedding: Task<Void, Never>?
     /// 设为常驻的本地对话模型。换模型时把旧的恢复为空闲卸载。
     @ObservationIgnored private var residentModelTag: String?
+    /// 主数据库来源（有主数据库时）。
+    @ObservationIgnored private var databaseSource: DatabaseMemorySource?
+    /// 用户确认过使用的云端模型：助手以 `cloudEngine(<它>)` 读主数据库，需要一条引擎授权（`AppModel` 同步）。
+    private(set) var cloudPrincipal: String?
 
     init(configuration: AssistantConfiguration, environment: Environment) {
         self.configuration = configuration
@@ -107,6 +118,7 @@ final class AssistantController {
         session = nil
         chatModel = nil
         setupMessage = nil
+        cloudPrincipal = nil
         guard let choice = configuration.agent else { return }
         if configuration.usesCloud, !configuration.cloudAcknowledged {
             setupMessage = String(localized: "所选模型在云端运行。请先在设置的「助手」中确认发送范围。")
@@ -123,10 +135,25 @@ final class AssistantController {
             setupMessage = error.description
             return
         }
-        let memory = MemoryAPI(
-            root: environment.memoryRoot, index: environment.memoryIndex, access: configuration.access,
-            embedder: environment.embedder
-        )
+        // 记忆来源：有主数据库时直接从主数据库检索（按助手的访问主体，隐私等级与来源关联由存储层给出）；
+        // 隔离预览没有主数据库，读记忆目录。
+        let memory: any AssistantMemorySource
+        cloudPrincipal = model.sendsDataOffDevice ? model.identifier : nil
+        if let database = environment.database, let recallIndex = environment.recallIndex {
+            let source = DatabaseMemorySource(
+                database: database,
+                principal: model.sendsDataOffDevice ? .cloudEngine(model.identifier) : .onDevice("assistant"),
+                categories: configuration.access.categories, index: recallIndex, embedder: environment.embedder
+            )
+            databaseSource = source
+            memory = source
+        } else {
+            databaseSource = nil
+            memory = MemoryAPI(
+                root: environment.memoryRoot, index: environment.memoryIndex, access: configuration.access,
+                embedder: environment.embedder
+            )
+        }
         // 外发闸门（ADR-0015）：屏幕上下文、记忆与（默认）用户的输入在 ContextBuilder 里逐段处理；
         // 这里再管 system 与截图。截图先识别文字、涂黑凭据与 L4 的行，前台是密码管理器时整张不发——
         // 本机模型也一样（L4 本机模型也不能读）。截图只在用户打开"带上屏幕"时附上，这个开关就是截图的授权，
@@ -142,7 +169,7 @@ final class AssistantController {
         chatModel = gated
         keepResident(choice.source.mode == .local ? choice.localModelTag : nil)
         session = AssistantSession(
-            model: gated, memory: memory, live: environment.live,
+            model: gated, memorySource: memory, live: environment.live,
             builder: ContextBuilder(language: languageName, screensUserInput: configuration.screenUserInput)
         )
         log.info("assistant ready: \(model.identifier, privacy: .public), off-device=\(model.sendsDataOffDevice), categories=\(self.configuration.memoryCategories.count)")
@@ -178,12 +205,22 @@ final class AssistantController {
 
     /// 给还没有向量的记忆块补算向量。后台优先级：与对话抢闸门时让对话先走。同一时间只跑一个。
     private func embedPendingMemory() {
-        guard embedding == nil, let index = environment.memoryIndex, let embedder = environment.embedder,
+        guard embedding == nil, let embedder = environment.embedder,
               embedder.isAvailable, !configuration.memoryCategories.isEmpty
         else { return }
+        let databaseSource = databaseSource
+        let index = environment.memoryIndex
+        guard databaseSource != nil || index != nil else { return }
         embedding = Task(priority: .utility) { [weak self] in
-            _ = try? await index.refresh()
-            let count = (try? await index.embedPending(using: embedder)) ?? 0
+            let count: Int
+            if let databaseSource {
+                count = (try? await databaseSource.embedPending()) ?? 0
+            } else if let index {
+                _ = try? await index.refresh()
+                count = (try? await index.embedPending(using: embedder)) ?? 0
+            } else {
+                count = 0
+            }
             if count > 0 { AmaiLog.logger("assistant").info("embedded \(count) memory chunks") }
             self?.embedding = nil
         }

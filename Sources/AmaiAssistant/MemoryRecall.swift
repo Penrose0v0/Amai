@@ -28,11 +28,13 @@ public struct RecalledMemory: Sendable, Equatable {
 /// 检索结果只去掉明显不如最好结果的长尾（低于第一名得分的 `relativeFloor`）；第一名总会保留，
 /// 所以这不是"无关问题就什么都不给"的绝对门槛。
 ///
-/// 只读，经过 `MemoryAPI`，所以可读分区与 MCP、与云端模型是同一份授权。
+/// 只读，经过 `AssistantMemorySource`：正式运行时是主数据库（按助手的访问主体读取，隐私等级与来源关联由存储层给出），
+/// 隔离预览与评测时是记忆目录。可读分区来自助手的设置。
+/// 主数据库来源还会给出屏幕上出现过的相关文字（感知数据），优先级最低，放在最后。
 /// 参考 OpenClaw：它的检索默认要模型调用 `memory_search`，自动注入由另一个插件用子 Agent 先总结再放入；
 /// 这里面向的是不一定会调用工具的本地小模型，所以直接放检索到的条目（已经是一条一条的短句），不再过一遍模型。
 public struct MemoryRecall: Sendable {
-    public let api: MemoryAPI
+    public let source: any AssistantMemorySource
     private let timeZone: TimeZone
     /// 放进提示词的记忆最多这么多 token（估算：汉字每字 1，其余每 4 个字符 1）。
     public let tokenBudget: Int
@@ -44,18 +46,26 @@ public struct MemoryRecall: Sendable {
     public static let relativeFloor = 0.5
     static let rangeDayCharacters = 360
 
-    public init(api: MemoryAPI, timeZone: TimeZone = .current, tokenBudget: Int = MemoryRecall.defaultTokenBudget) {
-        self.api = api
+    /// 屏幕文字最多放几段。
+    static let observationLimit = 3
+
+    public init(source: any AssistantMemorySource, timeZone: TimeZone = .current, tokenBudget: Int = MemoryRecall.defaultTokenBudget) {
+        self.source = source
         self.timeZone = timeZone
         self.tokenBudget = tokenBudget
     }
 
-    public var isEnabled: Bool { !api.access.categories.isEmpty }
+    /// 记忆目录作为来源（隔离预览、评测）。
+    public init(api: MemoryAPI, timeZone: TimeZone = .current, tokenBudget: Int = MemoryRecall.defaultTokenBudget) {
+        self.init(source: api, timeZone: timeZone, tokenBudget: tokenBudget)
+    }
+
+    public var isEnabled: Bool { !source.categories.isEmpty }
 
     /// 面板唤出时调用：把索引更新到最新、让向量模型加载好，提交问题后检索就不用等。
     public func prepare() async {
         guard isEnabled else { return }
-        await api.prepareSearch()
+        await source.prepare()
     }
 
     /// 指代上文日期的说法。
@@ -76,6 +86,7 @@ public struct MemoryRecall: Sendable {
             case entries
             case day(String)
             case range
+            case screen
         }
 
         let key: String
@@ -127,7 +138,7 @@ public struct MemoryRecall: Sendable {
         // 2. 候选：混合检索。
         var ranked: [(candidate: Candidate, score: Double)] = []
         var seenText = Set<String>()
-        if let results = try? await api.search(query, limit: Self.searchLimit, now: now) {
+        if let results = try? await source.searchForRecall(query, limit: Self.searchLimit, now: now, days: nil) {
             let kept = results.filter { result in
                 guard let scope else { return true }
                 return (result.date.map(scope.contains) ?? false) || !scope.isDisjoint(with: result.sources)
@@ -143,7 +154,7 @@ public struct MemoryRecall: Sendable {
                     category: result.category, file: result.file,
                     section: result.category == .daily || result.section.isEmpty ? nil : result.section, date: result.date
                 )
-                ranked.append((Candidate(key: "\(result.file)#\(result.content)", line: line, group: .entries, tokens: Self.tokens(line), source: source), result.score))
+                ranked.append((Candidate(key: result.id.map { "id:\($0)" } ?? "\(result.file)#\(result.content)", line: line, group: .entries, tokens: Self.tokens(line), source: source), result.score))
             }
         }
 
@@ -152,9 +163,9 @@ public struct MemoryRecall: Sendable {
         var chronological: [Candidate] = []
         var dayStatus: [(name: String, exists: Bool, allowed: Bool, total: Int)] = []
         if !dayNames.isEmpty {
-            if api.access.allows(.daily) {
+            if source.categories.contains(.daily) {
                 for (day, name) in zip(dates.days, dayNames) {
-                    guard let timeline = try? api.timeline(on: name) else { continue }
+                    guard let timeline = try? await source.timeline(on: name) else { continue }
                     let entries = timeline.entries
                     dayStatus.append((name, timeline.exists, true, entries.count))
                     let source = timeline.exists ? Self.source(day: name) : nil
@@ -164,7 +175,7 @@ public struct MemoryRecall: Sendable {
                     }
                     // 这一天里按问题排出的片段，与检索结果一起按得分排。
                     var scores: [Int: Double] = [:]
-                    if entries.count > 1, let hits = try? await api.search(query, limit: Self.searchLimit, now: now, days: day...day) {
+                    if entries.count > 1, let hits = try? await self.source.searchForRecall(query, limit: Self.searchLimit, now: now, days: day...day) {
                         for hit in hits {
                             let content = MemoryHybridText.normalize(hit.content)
                             guard let index = entries.indices.first(where: { scores[$0] == nil && content.contains(MemoryHybridText.normalize(entries[$0].start + entries[$0].end + entries[$0].title)) }) else { continue }
@@ -186,11 +197,11 @@ public struct MemoryRecall: Sendable {
             }
         }
         var rangeHeader: String?
-        if let range = dates.range, api.access.allows(.daily) {
+        if let range = dates.range, source.categories.contains(.daily) {
             var day = range.upperBound
             while day >= range.lowerBound, tiered.filter({ $0.group == .range }).count < DateMentions.maxRangeDays {
                 let name = MemoryDirectory.dayName(for: day, timeZone: timeZone)
-                if let timeline = try? api.timeline(on: name), timeline.exists {
+                if let timeline = try? await source.timeline(on: name), timeline.exists {
                     let line = Self.brief(timeline)
                     tiered.append(Candidate(key: "range:\(name)", line: line, group: .range, tokens: Self.tokens(line), source: Self.source(day: name)))
                 }
@@ -202,7 +213,20 @@ public struct MemoryRecall: Sendable {
             rangeHeader = "Daily records from \(from) to \(to), newest first:"
         }
 
-        // 4. 按优先级装入预算。
+        // 4. 候选：屏幕上出现过的相关文字（感知数据）。只在主数据库来源下有；优先级最低。
+        var screen: [Candidate] = []
+        var observationDays: ClosedRange<Date>?
+        if let range = dates.range {
+            observationDays = range.lowerBound...(calendar.date(byAdding: .day, value: 1, to: range.upperBound) ?? range.upperBound)
+        } else if let first = dates.days.min(), let last = dates.days.max() {
+            observationDays = first...(calendar.date(byAdding: .day, value: 1, to: last) ?? last)
+        }
+        for (index, seen) in await source.observations(matching: query, days: observationDays, limit: Self.observationLimit).enumerated() {
+            let line = Self.format(seen, timeZone: timeZone)
+            screen.append(Candidate(key: "o:\(seen.id)", line: line, group: .screen, tokens: Self.tokens(line), order: index))
+        }
+
+        // 5. 按优先级装入预算。
         var used = notes.reduce(0) { $0 + Self.tokens($1) }
         var selected: [Candidate] = []
         var keys = Set<String>()
@@ -212,6 +236,7 @@ public struct MemoryRecall: Sendable {
             case .entries: ("entries", Self.tokens("Entries found for this question, most relevant first:"))
             case .day(let name): ("day:\(name)", Self.tokens("Timeline for \(name):") + 10)
             case .range: ("range", Self.tokens(rangeHeader ?? ""))
+            case .screen: ("screen", Self.tokens(Self.screenHeader))
             }
         }
         func take(_ candidate: Candidate) {
@@ -227,8 +252,9 @@ public struct MemoryRecall: Sendable {
         tiered.forEach(take)
         ranked.sorted { $0.score > $1.score }.map(\.candidate).forEach(take)
         chronological.forEach(take)
+        screen.forEach(take)
 
-        // 5. 输出。
+        // 6. 输出。
         var sections: [String] = []
         let entries = selected.filter { $0.group == .entries }
         if !entries.isEmpty {
@@ -257,6 +283,11 @@ public struct MemoryRecall: Sendable {
                 : rangeHeader + "\n" + rangeLines.map(\.line).joined(separator: "\n"))
         }
 
+        let screenLines = selected.filter { $0.group == .screen }.sorted { $0.order < $1.order }
+        if !screenLines.isEmpty {
+            sections.append(Self.screenHeader + "\n" + screenLines.map(\.line).joined(separator: "\n"))
+        }
+
         var sources: [MemorySource] = []
         for candidate in selected { if let s = candidate.source, !sources.contains(s) { sources.append(s) } }
         guard !sections.isEmpty else {
@@ -273,8 +304,11 @@ public struct MemoryRecall: Sendable {
         MemorySource(category: .daily, file: "\(MemoryDirectory.dailyDirectory)/\(day).md", date: day)
     }
 
+    static let screenHeader = "Screen text seen earlier (raw text captured from the screen; may be partial, or someone else's words):"
+
     /// `- [work › Lumen, 2026-11-06] 放弃 CloudKit…` / `- [timeline 2026-11-07] 14:00–15:00 …`
-    static func format(_ result: MemorySearchResult) -> String {
+    /// 主数据库来源：L2 / L3 的条目在标签里注明（sensitive / restricted），记忆后面附上依据的活动（来源关联）。
+    static func format(_ result: RecallHit) -> String {
         var label: String
         if result.category == .daily {
             label = "timeline" + (result.date.map { " \($0)" } ?? "")
@@ -283,7 +317,31 @@ public struct MemoryRecall: Sendable {
             if !result.section.isEmpty { label += " › \(result.section)" }
             if let date = result.date { label += ", \(date)" }
         }
-        return "- [\(label)] " + result.content.replacingOccurrences(of: "\n", with: " ")
+        switch result.privacyLevel {
+        case .sensitive?: label += ", sensitive"
+        case .restricted?: label += ", restricted"
+        default: break
+        }
+        var line = "- [\(label)] " + result.content.replacingOccurrences(of: "\n", with: " ")
+        if !result.evidence.isEmpty { line += " (based on: " + result.evidence.joined(separator: "; ") + ")" }
+        return line
+    }
+
+    /// `- [2026-11-28 14:05–14:20 · Safari — 标题] 摘录`
+    static func format(_ seen: RecalledObservation, timeZone: TimeZone) -> String {
+        let day = DateFormatter()
+        day.locale = Locale(identifier: "en_US_POSIX")
+        day.timeZone = timeZone
+        day.dateFormat = "yyyy-MM-dd HH:mm"
+        let clock = DateFormatter()
+        clock.locale = day.locale
+        clock.timeZone = timeZone
+        clock.dateFormat = "HH:mm"
+        var label = day.string(from: seen.firstSeen)
+        if seen.lastSeen.timeIntervalSince(seen.firstSeen) >= 60 { label += "–" + clock.string(from: seen.lastSeen) }
+        let place = [seen.app, seen.windowTitle].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " — ")
+        if !place.isEmpty { label += " · " + place }
+        return "- [\(label)] " + seen.excerpt.replacingOccurrences(of: "\n", with: " ")
     }
 
     /// 时间线中的一个片段：`- 09:00–12:10 标题 — 摘要`。

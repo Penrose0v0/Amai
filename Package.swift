@@ -167,7 +167,8 @@ let package = Package(
         // 不依赖感知层、抽取层和具体的模型实现，这些由 App 装配。
         .target(
             name: "AmaiAssistant",
-            dependencies: ["AmaiCore", "AmaiMemory", .product(name: "GRDB", package: "GRDB.swift")]
+            // AmaiStore：助手从主数据库检索（ADR-0014 之后）。
+            dependencies: ["AmaiCore", "AmaiMemory", "AmaiStore", .product(name: "GRDB", package: "GRDB.swift")]
         ),
 
         // 菜单栏应用。只通过各层公开接口工作，不含业务逻辑。
@@ -213,6 +214,8 @@ let package = Package(
                 "AmaiCore", "AmaiStore", "AmaiBridge", "AmaiPerception", "AmaiCloud", "AmaiPrivacyEval", "AmaiPrivacy", "AmaiMemoryMigration",
                 // memory-switch：归档目录的约定（AmaiMemory）与影子数据的合并（AmaiMemoryAgent）。
                 "AmaiMemory", "AmaiMemoryAgent",
+                // assistant-data-check：助手的主数据库来源。
+                "AmaiAssistant",
                 .product(name: "GRDB", package: "GRDB.swift"),
             ]
         ),
@@ -259,7 +262,7 @@ let package = Package(
         .testTarget(name: "AmaiPerceptionTests", dependencies: ["AmaiPerception"]),
         .testTarget(name: "AmaiExtractionTests", dependencies: ["AmaiExtraction"]),
         .testTarget(name: "AmaiInferenceTests", dependencies: ["AmaiMemory", "AmaiInference"]),
-        .testTarget(name: "AmaiAssistantTests", dependencies: ["AmaiAssistant", "AmaiMemory"]),
+        .testTarget(name: "AmaiAssistantTests", dependencies: ["AmaiAssistant", "AmaiMemory", "AmaiStore", "AmaiBridge"]),
         .testTarget(name: "AmaiMemoryTests", dependencies: ["AmaiMemory", "AmaiMemoryEval", "AmaiMemoryUI", "AmaiStore", "AmaiMemoryMigration"]),
         .testTarget(name: "AmaiAgentMCPTests", dependencies: ["AmaiAgentMCP", "AmaiAgent", "AmaiCore", .product(name: "MCP", package: "swift-sdk")]),
         .testTarget(name: "AmaiMemoryMigrationTests", dependencies: ["AmaiMemoryMigration", "AmaiMemory", "AmaiStore"]),

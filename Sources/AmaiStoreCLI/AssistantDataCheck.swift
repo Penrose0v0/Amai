@@ -1,3 +1,4 @@
+import AmaiAssistant
 import AmaiCore
 import AmaiMemory
 import AmaiStore
@@ -53,6 +54,40 @@ enum AssistantDataCheck {
             let current = found[record.category] ?? (0, 0)
             found[record.category] = (current.hit + (hit ? 1 : 0), current.total + 1)
         }
-        print("长期记忆：数据库有效 \(memories.count) 条；助手检索得到（按分区）：" + found.sorted { $0.key < $1.key }.map { "\($0.key) \($0.value.hit)/\($0.value.total)" }.joined(separator: "，"))
+        print("长期记忆（Markdown 导出）：数据库有效 \(memories.count) 条；检索得到（按分区）：" + found.sorted { $0.key < $1.key }.map { "\($0.key) \($0.value.hit)/\($0.value.total)" }.joined(separator: "，"))
+
+        // 主数据库来源（切换之后助手实际使用的路径）：同样的检索，按本机助手的访问主体读取。只用关键词（不加载向量模型）。
+        let recallIndex = MemoryIndex(root: root, database: try MemoryIndexDatabase(path: indexDirectory.appendingPathComponent("recall.sqlite").path))
+        let source = DatabaseMemorySource(
+            database: database, principal: .onDevice("assistant"), categories: Set(MemoryCategory.allCases), index: recallIndex, embedder: nil
+        )
+        let started = Date()
+        let synced = try await source.sync(force: true)
+        print("主数据库来源：同步 \(synced.indexed) 条记录，用时 \(Int(Date().timeIntervalSince(started) * 1000)) ms")
+        let dbTimeline = try await source.timeline(on: dayName)
+        print("  时间线 \(dayName)：\(dbTimeline.entries.count) 条（数据库当天活动 \(activities.count) 条，含时间线不显示的空闲 / 离开）")
+        var dbFound: [String: (hit: Int, total: Int)] = [:]
+        var withEvidence = 0, withLevel = 0
+        var latencies: [Int] = []
+        for record in memories {
+            let probe = String(record.text.prefix(12))
+            let t0 = Date()
+            let hits = (try? await source.searchForRecall(probe, limit: 50, now: Date(), days: nil)) ?? []
+            latencies.append(Int(Date().timeIntervalSince(t0) * 1000))
+            let hit = hits.first { $0.id == record.id }
+            if let hit {
+                if !hit.evidence.isEmpty { withEvidence += 1 }
+                if hit.privacyLevel != nil { withLevel += 1 }
+            }
+            let current = dbFound[record.category] ?? (0, 0)
+            dbFound[record.category] = (current.hit + (hit != nil ? 1 : 0), current.total + 1)
+        }
+        latencies.sort()
+        print("  长期记忆检索得到（按分区）：" + dbFound.sorted { $0.key < $1.key }.map { "\($0.key) \($0.value.hit)/\($0.value.total)" }.joined(separator: "，")
+              + "；其中带隐私等级 \(withLevel) 条、带依据 \(withEvidence) 条；每次检索 p50 \(latencies.isEmpty ? 0 : latencies[latencies.count / 2]) ms")
+        for question in ["Amai 的记忆数据库", "Claude Code 的 MCP 工具", "今天的测试结果 passed"] {
+            let seen = await source.observations(matching: question, days: nil, limit: 3)
+            print("  屏幕文字（示例问题 \(question.count) 字）：\(seen.count) 段")
+        }
     }
 }

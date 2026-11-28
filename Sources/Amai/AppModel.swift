@@ -428,6 +428,10 @@ final class AppModel {
                     live: coordinator?.live,
                     memoryRoot: config.memory.rootURL,
                     memoryIndex: memoryIndex,
+                    // 切换之后助手从主数据库检索（ADR-0014）；检索索引是它自己的、可重建的缓存。切换之前仍读记忆目录。
+                    database: memoryTruthIsDatabase ? observationStore : nil,
+                    recallIndex: memoryTruthIsDatabase ? (try? MemoryIndexDatabase(path: paths.index.appendingPathComponent("assistant-recall.sqlite").path))
+                        .map { MemoryIndex(root: config.memory.rootURL, database: $0) } : nil,
                     embedder: memoryEmbedder,
                     keychain: keychain,
                     chatGPT: chatGPT,
@@ -904,7 +908,8 @@ final class AppModel {
         do {
             let revoked = try await MemoryGenerationEngineFactory.syncGrant(
                 observationStore, enabled: settings.enabled, cloudEngine: memoryGenerationCloudEngine?.principal,
-                confirmed: settings.confirmedCloudEngine, allowsImages: configuration.observations.cloudEngineImages
+                confirmed: settings.confirmedCloudEngine, allowsImages: configuration.observations.cloudEngineImages,
+                assistant: assistant?.cloudPrincipal
             )
             if !revoked.isEmpty { AmaiLog.logger("app").info("revoked \(revoked.count) cloud engine grant(s)") }
             memoryGenerationError = nil
@@ -941,6 +946,8 @@ final class AppModel {
         }
         configuration = updated
         assistant?.apply(new)
+        // 助手换成（或不再用）云端模型时，它读主数据库的引擎授权跟着变。
+        Task { await self.syncMemoryGeneration() }
         return nil
     }
 

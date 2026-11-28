@@ -102,6 +102,15 @@ public struct TimelineEntry: Codable, Sendable, Equatable {
     public let summary: String
     public let confidence: Double?
     public let lowConfidence: Bool
+
+    public init(start: String, end: String, title: String, summary: String, confidence: Double?, lowConfidence: Bool) {
+        self.start = start
+        self.end = end
+        self.title = title
+        self.summary = summary
+        self.confidence = confidence
+        self.lowConfidence = lowConfidence
+    }
 }
 
 public struct DayTimeline: Codable, Sendable, Equatable {
@@ -113,6 +122,14 @@ public struct DayTimeline: Codable, Sendable, Equatable {
     public let summary: String?
     /// 用户在系统区块外手写的内容。
     public let userNotes: String
+
+    public init(date: String, exists: Bool, entries: [TimelineEntry], summary: String?, userNotes: String) {
+        self.date = date
+        self.exists = exists
+        self.entries = entries
+        self.summary = summary
+        self.userNotes = userNotes
+    }
 }
 
 // MARK: - API

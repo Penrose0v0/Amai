@@ -281,4 +281,18 @@ import Testing
         #expect(try await store.grants().isEmpty)
         await #expect(throws: (any Error).self) { try await store.observation(id: "obs-1", as: .cloudEngine("anthropic:model")) }
     }
+
+    /// 用户确认过的云端助手也是 Amai 自己的引擎：它的授权与记忆生成的并存（不含图像），换掉或停用时撤销。
+    @Test func aConfirmedCloudAssistantKeepsItsGrant() async throws {
+        let store = try await Self.seeded()
+        try await CloudEngineGrant.sync(store, desired: "claude-code:sonnet", keeping: ["chatgpt:gpt"], allowsImages: true)
+        #expect(Set(try await store.grants().map(\.principal)) == ["engine:claude-code:sonnet", "engine:chatgpt:gpt"])
+        #expect(try await store.grants().first { $0.principal == "engine:chatgpt:gpt" }?.allowsImages == false)
+        // 记忆生成停用、助手仍用云端：只剩助手的。
+        let revoked = try await CloudEngineGrant.sync(store, desired: nil, keeping: ["chatgpt:gpt"], allowsImages: false)
+        #expect(revoked == ["claude-code:sonnet"])
+        #expect(try await store.grants().map(\.principal) == ["engine:chatgpt:gpt"])
+        try await CloudEngineGrant.sync(store, desired: nil, keeping: [], allowsImages: false)
+        #expect(try await store.grants().isEmpty)
+    }
 }

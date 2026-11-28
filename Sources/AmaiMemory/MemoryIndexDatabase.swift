@@ -87,6 +87,12 @@ public final class MemoryIndexDatabase: Sendable {
             // 已有的索引里没有块：清掉文件记录，让下一次 refresh 把所有文件重新索引一遍。
             try db.execute(sql: "DELETE FROM file_meta")
         }
+        // 来自主数据库的记录（助手的检索，2026-11-28）：块带上记录的标识（`m:<记忆>`、`a:<活动>`）。
+        // Markdown 来源的块 ref 为 NULL。
+        migrator.registerMigration("v3-record-ref") { db in
+            try db.execute(sql: "ALTER TABLE chunk ADD COLUMN ref TEXT")
+            try db.execute(sql: "CREATE INDEX chunk_ref ON chunk(ref)")
+        }
         return migrator
     }
 }

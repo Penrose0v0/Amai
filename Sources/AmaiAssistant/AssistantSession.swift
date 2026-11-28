@@ -98,9 +98,22 @@ public actor AssistantSession {
     /// 每次 `prepare` 或发送都加一：较早的 `prepare` 醒来后发现自己过期，就不再往下做。
     private var generation = 0
 
+    /// 记忆目录作为来源（隔离预览、评测）。
     public init(
         model: any ChatModel,
         memory: MemoryAPI?,
+        live: (any LiveContextReading)?,
+        builder: ContextBuilder,
+        configuration: Configuration = Configuration(),
+        clock: any AmaiClock = SystemClock()
+    ) {
+        self.init(model: model, memorySource: memory, live: live, builder: builder, configuration: configuration, clock: clock)
+    }
+
+    /// - Parameter memorySource: 记忆从哪里检索。正式运行时是主数据库（`DatabaseMemorySource`）。
+    public init(
+        model: any ChatModel,
+        memorySource: (any AssistantMemorySource)?,
         live: (any LiveContextReading)?,
         builder: ContextBuilder,
         configuration: Configuration = Configuration(),
@@ -111,7 +124,7 @@ public actor AssistantSession {
         self.builder = builder
         self.configuration = configuration
         self.clock = clock
-        let recall = memory.map { MemoryRecall(api: $0, timeZone: builder.timeZone, tokenBudget: configuration.memoryTokenBudget) }
+        let recall = memorySource.map { MemoryRecall(source: $0, timeZone: builder.timeZone, tokenBudget: configuration.memoryTokenBudget) }
         self.recall = recall?.isEnabled == true ? recall : nil
         self.system = builder.systemPrompt(hasMemory: self.recall != nil)
     }

@@ -18,6 +18,8 @@ public struct MemoryChunkHit: Sendable, Equatable {
     public let vectorScore: Double?
     /// 关键词得分（0…1）；关键词没有命中时为 nil。
     public let keywordScore: Double?
+    /// 来自主数据库的记录的标识（`MemoryIndex.syncRecords`）；Markdown 来源为 nil。
+    public var ref: String? = nil
 }
 
 /// 混合检索的参数。默认值取自 OpenClaw 的 memory search（`src/agents/memory-search.ts`）：
@@ -121,7 +123,7 @@ extension MemoryIndex {
             return MemoryChunkHit(
                 id: row.id, file: row.file, category: MemoryCategory(file: row.file), heading: row.heading,
                 content: row.content, day: row.day, score: item.score,
-                vectorScore: item.candidate.vector, keywordScore: item.candidate.keyword
+                vectorScore: item.candidate.vector, keywordScore: item.candidate.keyword, ref: row.ref
             )
         }
     }
@@ -184,6 +186,7 @@ extension MemoryIndex {
         let content: String
         let day: Date?
         let terms: String
+        let ref: String?
 
         init(_ row: Row) {
             id = row["id"]
@@ -192,6 +195,7 @@ extension MemoryIndex {
             content = row["content"]
             day = row["day"]
             terms = row["terms"]
+            ref = row["ref"]
         }
     }
 
@@ -232,7 +236,7 @@ extension MemoryIndex {
         let extra = filter(options)
         let rows = try db.writer.read { db in
             try Row.fetchAll(db, sql: """
-                SELECT c.id, c.file, c.heading, c.content, c.day, c.terms, bm25(chunk_fts) AS rank
+                SELECT c.id, c.file, c.heading, c.content, c.day, c.terms, c.ref, bm25(chunk_fts) AS rank
                 FROM chunk_fts JOIN chunk c ON c.id = chunk_fts.rowid
                 WHERE chunk_fts MATCH ?\(extra.sql)
                 ORDER BY rank LIMIT ?
@@ -283,7 +287,7 @@ extension MemoryIndex {
         let byId = Dictionary(uniqueKeysWithValues: top.map { ($0.0, $0.1) })
         let rows = try db.writer.read { db in
             try Row.fetchAll(db, sql: """
-                SELECT id, file, heading, content, day, terms FROM chunk
+                SELECT id, file, heading, content, day, terms, ref FROM chunk
                 WHERE id IN (\(top.map { String($0.0) }.joined(separator: ",")))
                 """)
         }

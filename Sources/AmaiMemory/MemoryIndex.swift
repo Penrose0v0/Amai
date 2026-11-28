@@ -34,6 +34,12 @@ public actor MemoryIndex {
         public var indexed = 0
         public var removed = 0
         public var unchanged = 0
+
+        public init(indexed: Int = 0, removed: Int = 0, unchanged: Int = 0) {
+            self.indexed = indexed
+            self.removed = removed
+            self.unchanged = unchanged
+        }
     }
 
     @discardableResult
@@ -79,6 +85,70 @@ public actor MemoryIndex {
                 try db.execute(sql: "DELETE FROM embedding WHERE hash NOT IN (SELECT hash FROM chunk)")
             }
             log.info("index refresh: \(result.indexed) indexed, \(result.removed) removed")
+        }
+        return result
+    }
+
+    /// 一条来自主数据库的记录（长期记忆、活动），作为一个块进入索引。
+    public struct IndexedRecord: Sendable, Equatable {
+        /// 记录的标识，检索结果原样带回（`MemoryChunkHit.ref`），调用方据此回主数据库读取。
+        public var ref: String
+        /// 分区对应的路径（`work.md`、`daily/2026-11-28.md`）：分区与日期范围的过滤沿用 Markdown 的规则。
+        public var file: String
+        public var heading: String
+        public var content: String
+        /// 活动所在的日期（当天 00:00）；长期记忆为 nil。
+        public var day: Date?
+
+        public init(ref: String, file: String, heading: String, content: String, day: Date? = nil) {
+            self.ref = ref
+            self.file = file
+            self.heading = heading
+            self.content = content
+            self.day = day
+        }
+    }
+
+    /// 让索引里来自主数据库的块与 `records` 一致：内容没变的保留（向量按内容哈希复用），变了的重建，不在其中的删除。
+    ///
+    /// 索引只是检索用的缓存：调用方拿到结果后要回主数据库按访问主体重新读取，不能把这里的文字当作真相。
+    /// 同一个索引不要同时用 `refresh()` 索引 Markdown（两者各管各的块，但没有必要混在一起）。
+    @discardableResult
+    public func syncRecords(_ records: [IndexedRecord]) throws -> RefreshResult {
+        var result = RefreshResult()
+        let known: [String: String] = try db.writer.read { db in
+            var map: [String: String] = [:]
+            for row in try Row.fetchAll(db, sql: "SELECT ref, hash FROM chunk WHERE ref IS NOT NULL") { map[row["ref"]] = row["hash"] }
+            return map
+        }
+        var wanted: [String: (IndexedRecord, String)] = [:]
+        for record in records {
+            let text = MemoryChunker.embeddingText(heading: record.heading, content: record.content)
+            wanted[record.ref] = (record, MemoryChunker.hash(text) + "|" + record.file)
+        }
+        try db.writer.write { db in
+            for (ref, hash) in known where wanted[ref].map({ $0.1 != hash }) ?? true {
+                try db.execute(sql: "DELETE FROM chunk WHERE ref = ?", arguments: [ref])
+                if wanted[ref] == nil { result.removed += 1 }
+            }
+            for (ref, (record, hash)) in wanted {
+                if known[ref] == hash {
+                    result.unchanged += 1
+                    continue
+                }
+                let text = MemoryChunker.embeddingText(heading: record.heading, content: record.content)
+                try db.execute(
+                    sql: "INSERT INTO chunk (file, heading, position, content, day, terms, hash, ref) VALUES (?, ?, 0, ?, ?, ?, ?, ?)",
+                    arguments: [
+                        record.file, record.heading, record.content, record.day,
+                        MemoryTerms.indexTerms(text).joined(separator: " "), hash, ref,
+                    ]
+                )
+                result.indexed += 1
+            }
+            if result.indexed > 0 || result.removed > 0 {
+                try db.execute(sql: "DELETE FROM embedding WHERE hash NOT IN (SELECT hash FROM chunk)")
+            }
         }
         return result
     }
