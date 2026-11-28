@@ -149,7 +149,7 @@ import Testing
         let (store, blocks) = try await seeded()
         let session = try await Session(store, cloud: cloud)
         func activity(_ evidence: [String]) -> [String: Any] {
-            ["start": Fixture.time(5), "end": Fixture.time(30), "title": "整理评审会议纪要", "category": "work", "privacy_level": 1, "evidence": evidence]
+            ["start": Fixture.time(5), "end": Fixture.time(30), "title": "整理评审会议纪要", "privacy_level": 1, "evidence": evidence]
         }
         let before = try await DerivedCounts(store)
         // 整条感知数据都读不到。
@@ -173,7 +173,7 @@ import Testing
         let (store, blocks) = try await seeded()
         let session = try await Session(store)
         func activity(_ start: Double, _ evidence: [String]) -> [String: Any] {
-            ["start": Fixture.time(start), "end": Fixture.time(start + 10), "title": "整理评审会议纪要", "category": "work", "privacy_level": 1, "evidence": evidence]
+            ["start": Fixture.time(start), "end": Fixture.time(start + 10), "title": "整理评审会议纪要", "privacy_level": 1, "evidence": evidence]
         }
         try await session.expectAccepted(await session.call("upsert_activity", activity(5, ["o:obs-mixed", "b:\(blocks[0])"])))
         _ = try await store.setBlockPrivacy(ids: [blocks[0]], level: .cloudProhibited, basis: .user)
@@ -202,7 +202,7 @@ import Testing
         try await session.expectRejected(await session.call("merge_memories", ["keep": other, "merge": [hidden]]), "not_found")
         try await session.expectRejected(await session.call("merge_memories", ["keep": hidden, "merge": [other]]), "not_found")
         try await session.expectRejected(await session.call("upsert_activity", [
-            "id": hiddenActivity, "start": Fixture.time(40), "end": Fixture.time(50), "title": "改写读不到的活动", "category": "work", "privacy_level": 1,
+            "id": hiddenActivity, "start": Fixture.time(40), "end": Fixture.time(50), "title": "改写读不到的活动", "privacy_level": 1,
         ]), "not_found")
         #expect(try await store.memory(id: hidden, as: .owner)?.text == "一条 L4 的记忆")
         #expect(try await store.activity(id: hiddenActivity, as: .owner)?.title == "一条 L4 的活动")
@@ -225,7 +225,7 @@ import Testing
     }
 
     private func activity(level: Int, block: Int64, start: Double = 5) -> [String: Any] {
-        ["start": Fixture.time(start), "end": Fixture.time(start + 10), "title": "整理项目资料", "category": "work",
+        ["start": Fixture.time(start), "end": Fixture.time(start + 10), "title": "整理项目资料",
          "privacy_level": level, "evidence": ["o:obs-levels", "b:\(block)"]]
     }
 
@@ -431,7 +431,7 @@ import Testing
         _ = try await store.setBlockPrivacy(ids: [blocks[0]], level: .shareable, basis: .auto(version: "test"))
         let session = try await Session(store)
         let activity = try activityID(in: await session.call("upsert_activity", [
-            "start": Fixture.time(5), "end": Fixture.time(30), "title": "整理周会纪要", "category": "work", "privacy_level": 0,
+            "start": Fixture.time(5), "end": Fixture.time(30), "title": "整理周会纪要", "privacy_level": 0,
             "evidence": ["o:obs-new", "b:\(blocks[0])"],
         ]))
         #expect(try await store.activity(id: activity, as: .owner)?.privacyLevel == .shareable)

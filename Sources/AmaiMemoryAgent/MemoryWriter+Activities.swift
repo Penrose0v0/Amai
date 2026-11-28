@@ -16,7 +16,7 @@ extension MemoryWriter {
             let level = try declaredLevel(draft.privacyLevel)
             let title = try checkedText(draft.title, field: "title", limit: policy.maxActivityTitleLength)
             let summary = try checkedText(draft.summary, field: "summary", limit: policy.maxActivitySummaryLength, allowEmpty: true)
-            guard ActivityCategory(rawValue: draft.category) != nil else {
+            if let category = draft.category, ActivityCategory(rawValue: category) == nil {
                 let allowed = ActivityCategory.allCases.map(\.rawValue).joined(separator: "、")
                 throw WriteRejection("unknown_activity_category", "category 必须是以下之一：\(allowed)。")
             }
@@ -42,7 +42,8 @@ extension MemoryWriter {
             for bundle in cited.bundleIds where !apps.contains(bundle) { apps.append(bundle) }
             let write = ActivityWrite(
                 id: existing?.id, day: Self.day(of: start, in: timeZone), start: start, end: end,
-                title: title, summary: summary, category: draft.category, apps: apps, confidence: existing?.confidence,
+                title: title, summary: summary,
+                category: draft.category ?? existing?.category ?? ActivityCategory.other.rawValue, apps: apps, confidence: existing?.confidence,
                 status: draft.status ?? existing?.status ?? .closed, privacy: .inherited(floor: Self.floor(level))
             )
             let database = database

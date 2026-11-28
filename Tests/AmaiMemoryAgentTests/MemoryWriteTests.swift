@@ -74,7 +74,7 @@ import Testing
         let store = try await seeded()
         let session = try await Session(store)
         let activity = try activityID(in: await session.call("upsert_activity", [
-            "start": Fixture.time(5), "end": Fixture.time(30), "title": "评审主数据库选型", "category": "work",
+            "start": Fixture.time(5), "end": Fixture.time(30), "title": "评审主数据库选型",
             "privacy_level": 1, "evidence": ["o:obs-adr"],
         ]))
         let result = await session.call("create_memory", memory("Amai 的主数据库选型已经评审通过", evidence: ["a:\(activity)"]))

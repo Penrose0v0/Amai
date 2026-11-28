@@ -80,7 +80,7 @@ import Testing
         ]), "evidence_kind_not_allowed")
         // 正式的活动与占位大段重叠也可以写。
         try await session.expectAccepted(await session.call("upsert_activity", [
-            "start": Fixture.time(0), "end": Fixture.time(20), "title": "编写数据迁移方案", "category": "work", "privacy_level": 1,
+            "start": Fixture.time(0), "end": Fixture.time(20), "title": "编写数据迁移方案", "privacy_level": 1,
             "evidence": ["o:obs-3"],
         ]))
         // 兜底时间线再跑一次：被正式活动覆盖的段不再写占位。
@@ -94,7 +94,7 @@ import Testing
         let executor = ScriptedExecutor(principalName: "tester") { round, _ in
             guard round == 0 else { return .finish("写了一条活动。") }
             return .calls([.init("upsert_activity", argumentsJSON: Fixture.json([
-                "start": Fixture.time(0), "end": Fixture.time(20), "title": "编写数据迁移方案", "category": "work", "privacy_level": 1,
+                "start": Fixture.time(0), "end": Fixture.time(20), "title": "编写数据迁移方案", "privacy_level": 1,
                 "evidence": ["o:obs-3"],
             ]))])
         }

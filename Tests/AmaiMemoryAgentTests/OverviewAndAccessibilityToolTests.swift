@@ -43,7 +43,7 @@ import Testing
         let block = String(match.output.1)
         // 概览给出的内容块不需要再给出它所在的感知数据。
         try await session.expectAccepted(await session.call("upsert_activity", [
-            "start": Fixture.time(9), "end": Fixture.time(13), "title": "修改重构方案的数据迁移一节", "category": "work",
+            "start": Fixture.time(9), "end": Fixture.time(13), "title": "修改重构方案的数据迁移一节",
             "privacy_level": 1, "evidence": ["b:\(block)"],
         ]))
         // 参数校验。
@@ -67,7 +67,7 @@ import Testing
             "evidence": ["b:\(axVisible)"],
         ]))
         try await session.expectRejected(await session.call("upsert_activity", [
-            "start": Fixture.time(9), "end": Fixture.time(13), "title": "查看检查清单", "category": "work",
+            "start": Fixture.time(9), "end": Fixture.time(13), "title": "查看检查清单",
             "privacy_level": 1, "evidence": ["o:obs-0", "b:\(axHidden)"],
         ]), "evidence_unverified")
     }

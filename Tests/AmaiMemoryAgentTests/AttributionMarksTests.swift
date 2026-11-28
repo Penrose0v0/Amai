@@ -131,7 +131,7 @@ import Testing
         }
         // 活动记录可以提到草稿。
         try await session.expectAccepted(await session.call("upsert_activity", [
-            "start": Fixture.time(9), "end": Fixture.time(11), "title": "回复王芳的评审邀请（写了草稿，没有发出）", "category": "communication",
+            "start": Fixture.time(9), "end": Fixture.time(11), "title": "回复王芳的评审邀请（写了草稿，没有发出）",
             "privacy_level": 1, "evidence": ["b:\(axDraft)"],
         ]))
         try await session.expectAccepted(await session.call("create_memory", [

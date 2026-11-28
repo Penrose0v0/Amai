@@ -99,7 +99,8 @@ struct MemoryManagementRenderingTests {
         #expect(texts.contains("实现截图采集"))
         #expect(texts.contains("阅读东京天气"))
         #expect(texts.contains("在 Xcode 里写 captureFrame"))
-        #expect(texts.contains("coding"))
+        // 活动不显示主题分类。
+        #expect(!texts.contains("coding"))
         #expect(texts.contains("82%"))
         #expect(texts.contains("感知数据"))
         #expect(texts.shows("Xcode — AmaiDatabase.swift — Amai"))

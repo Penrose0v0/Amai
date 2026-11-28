@@ -146,11 +146,14 @@ struct ActivityRow: View {
                 Text(Self.timeText(record, locale: locale))
                     .font(.caption.monospacedDigit())
                     .foregroundStyle(.secondary)
-                Text(MemoryLabels.activityCategoryName(record.category))
-                    .font(.caption2)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 1)
-                    .background(.quaternary, in: Capsule())
+                // 活动不按主题分类，只标出空闲时段。
+                if record.category == "idle" {
+                    Text(MemoryLabels.activityCategoryName(record.category))
+                        .font(.caption2)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 1)
+                        .background(.quaternary, in: Capsule())
+                }
                 PrivacyLevelBadge(level: record.privacyLevel)
                 if record.userEditedAt != nil || record.origin == WriteAuthor.user.storageValue {
                     Image(systemName: "lock.fill")
@@ -252,7 +255,6 @@ struct ActivityDetailView: View {
                             .textSelection(.enabled)
                             .fixedSize(horizontal: false, vertical: true)
                     }
-                    MemoryFactRow(label: String(localized: "分类")) { Text(MemoryLabels.activityCategoryName(record.category)) }
                     if !record.apps.isEmpty {
                         MemoryFactRow(label: String(localized: "应用")) { Text(record.apps.joined(separator: "、")) }
                     }

@@ -18,7 +18,7 @@ struct DatabaseTimelineView: View {
     @State private var loaded = false
 
     private var visible: [ActivityRecord] {
-        showIdle ? activities : activities.filter { $0.category != ActivityCategory.idle.rawValue && !$0.origin.hasPrefix("rule:") }
+        showIdle ? activities : activities.filter { !$0.isIdle && !$0.origin.hasPrefix("rule:") }
     }
 
     var body: some View {
@@ -98,7 +98,7 @@ struct DatabaseTimelineView: View {
 }
 
 extension ActivityRecord {
-    var timelineCategory: ActivityCategory { ActivityCategory(rawValue: category) ?? .other }
+    var isIdle: Bool { category == ActivityCategory.idle.rawValue }
 
     var durationText: String {
         let minutes = Int((end.timeIntervalSince(start) / 60).rounded())
@@ -123,8 +123,9 @@ private struct DatabaseTimelineRow: View {
             }
             .frame(width: 52, alignment: .trailing)
 
+            // 活动不按主题分类（2026-11-28）：色条只区分空闲。
             RoundedRectangle(cornerRadius: 2)
-                .fill(activity.timelineCategory.color)
+                .fill(activity.isIdle ? Color.gray : Color.accentColor)
                 .frame(width: 4)
 
             VStack(alignment: .leading, spacing: 4) {
@@ -132,7 +133,7 @@ private struct DatabaseTimelineRow: View {
                     Text(activity.title.isEmpty ? String(localized: "（没有标题）") : activity.title)
                         .font(.headline)
                         .lineLimit(2)
-                    CategoryBadge(category: activity.timelineCategory)
+                    if activity.isIdle { CategoryBadge(category: .idle) }
                 }
                 if !activity.summary.isEmpty {
                     Text(activity.summary)
@@ -233,7 +234,7 @@ private struct DatabaseActivityDetail: View {
             }
             if !activity.summary.isEmpty { Text(activity.summary).textSelection(.enabled) }
             HStack(spacing: 10) {
-                CategoryBadge(category: activity.timelineCategory)
+                if activity.isIdle { CategoryBadge(category: .idle) }
                 Text("\(activity.start.formatted(date: .abbreviated, time: .shortened)) – \(activity.end.formatted(date: .omitted, time: .shortened))")
                 Text(activity.durationText)
             }

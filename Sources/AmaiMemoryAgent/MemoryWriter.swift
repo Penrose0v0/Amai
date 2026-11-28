@@ -69,14 +69,16 @@ public struct ActivityDraft: Sendable, Equatable {
     public var end: Date?
     public var title: String
     public var summary: String
-    public var category: String
+    /// 活动不再按主题分类（用户决定，2026-11-28）：Agent 的工具不再提供这一项，nil 时更新保持原值、新建记为 `other`。
+    /// 给出时仍须是 `ActivityCategory` 之一（规则写的空闲时段用 `idle`）。
+    public var category: String?
     /// nil：新建时为 closed，更新时保持原状。
     public var status: ActivityStatus?
     public var privacyLevel: Int
     public var evidence: [String]
 
     public init(
-        id: String? = nil, start: Date?, end: Date?, title: String, summary: String = "", category: String,
+        id: String? = nil, start: Date?, end: Date?, title: String, summary: String = "", category: String? = nil,
         status: ActivityStatus? = nil, privacyLevel: Int, evidence: [String] = []
     ) {
         self.id = id

@@ -23,7 +23,7 @@ import Testing
     ) -> [String: Any] {
         var arguments: [String: Any] = [
             "start": Fixture.time(start), "end": Fixture.time(end), "title": title, "summary": summary,
-            "category": "work", "privacy_level": level,
+            "privacy_level": level,
         ]
         if let evidence { arguments["evidence"] = evidence }
         return arguments.merging(extra) { _, new in new }
@@ -267,7 +267,7 @@ import Testing
         // 超出参数定义的长度：宿主在校验参数时就拒绝，工具没有执行。
         let huge = await session.call("upsert_activity", activity(summary: String(repeating: "啊", count: 5000)))
         #expect(huge.outcome == .invalidArguments)
-        // 分类只能是固定的取值。
+        // 活动不再有主题分类：多给的 category 字段在参数校验时就被拒绝。
         let category = await session.call("upsert_activity", activity(extra: ["category": "gaming"]))
         #expect(category.outcome == .invalidArguments)
         #expect(try await DerivedCounts(store) == before)

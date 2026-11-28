@@ -62,12 +62,12 @@ private struct Morning {
                 return .calls([
                     .init("upsert_activity", argumentsJSON: Fixture.json([
                         "start": Fixture.time(5), "end": Fixture.time(40), "title": "实现 MemoryWriter 的写入校验",
-                        "summary": "在 MemoryWriter.swift 里写带校验的写入，规定每条记忆都要有证据", "category": "work", "privacy_level": 1,
+                        "summary": "在 MemoryWriter.swift 里写带校验的写入，规定每条记忆都要有证据", "privacy_level": 1,
                         "evidence": ["o:obs-code", "b:\(code[0])", "b:\(code[1])"],
                     ])),
                     .init("upsert_activity", argumentsJSON: Fixture.json([
                         "start": Fixture.time(45), "end": Fixture.time(60), "title": "与李雷沟通评审安排",
-                        "summary": "李雷在消息里答应周五之前发来评审意见", "category": "communication", "privacy_level": 2,
+                        "summary": "李雷在消息里答应周五之前发来评审意见", "privacy_level": 2,
                         "evidence": ["o:obs-chat", "b:\(chat[0])"],
                     ])),
                 ])
@@ -107,7 +107,7 @@ private struct Morning {
         let activities = try await store.searchActivities(ActivityQuery(), as: .owner).sorted { $0.start < $1.start }
         #expect(activities.map(\.title) == ["实现 MemoryWriter 的写入校验", "与李雷沟通评审安排"])
         #expect(activities.map(\.start) == [Fixture.at(5), Fixture.at(45)] && activities.map(\.end) == [Fixture.at(40), Fixture.at(60)])
-        #expect(activities.map(\.category) == ["work", "communication"])
+        #expect(activities.map(\.category) == ["other", "other"])  // 活动不再按主题分类
         #expect(activities.map(\.apps) == [["com.apple.dt.Xcode"], ["com.apple.MobileSMS"]])
         #expect(activities.allSatisfy { $0.origin == author && $0.day == "2026-10-19" && $0.privacyBasis == .inherited })
         // 等级：模型声明的等级与（定级之后的）证据取高。
@@ -181,7 +181,7 @@ private struct Morning {
         #expect(audit.contains(AgentRunWrite(targetKind: "classification", targetId: nil, operation: "classify", accepted: true)))
         let memory = try #require(try await store.searchMemories(MemoryQuery(), as: .owner).first)
         // 记忆的证据指向第一次运行写下的那条活动。
-        #expect(try await store.evidence(of: .memory(memory.id), as: .owner)?.links.map(\.target).contains(.activity(firstActivities.first { $0.category == "communication" }!.id)) == true)
+        #expect(try await store.evidence(of: .memory(memory.id), as: .owner)?.links.map(\.target).contains(.activity(firstActivities.first { $0.title == "与李雷沟通评审安排" }!.id)) == true)
 
         // 第三次（例如游标没有写成功）：仍然没有重复，记忆的写入并入已有的那条。
         let links = try await DerivedCounts(store).links
@@ -200,7 +200,7 @@ private struct Morning {
         let executor = ScriptedExecutor(principalName: "tester") { round, _ in
             if round == 0 {
                 return .calls([.init("upsert_activity", argumentsJSON: Fixture.json([
-                    "start": Fixture.time(5), "end": Fixture.time(40), "title": "实现 MemoryWriter 的写入校验", "category": "work",
+                    "start": Fixture.time(5), "end": Fixture.time(40), "title": "实现 MemoryWriter 的写入校验",
                     "privacy_level": 1, "evidence": ["o:obs-code"],
                 ]))])
             }

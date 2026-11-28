@@ -145,7 +145,7 @@ struct PipelineComparisonTests {
                     let ref = "o:\(match.output.1)"
                     return .calls([
                         .init("upsert_activity", argumentsJSON: """
-                            {"start":"2026-10-05 09:30:00","end":"2026-10-05 10:30:00","title":"实现 Lumen 的离线同步","category":"work","privacy_level":1,"evidence":["\(ref)"]}
+                            {"start":"2026-10-05 09:30:00","end":"2026-10-05 10:30:00","title":"实现 Lumen 的离线同步","privacy_level":1,"evidence":["\(ref)"]}
                             """),
                         .init("create_memory", argumentsJSON: """
                             {"category":"work","section":"Lumen","text":"Lumen 决定放弃 CloudKit","privacy_level":1,"evidence":["\(ref)"]}

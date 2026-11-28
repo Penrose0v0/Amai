@@ -8,8 +8,6 @@ import Foundation
 /// 读取与 `ObservationTools` 同样的做法：带着这次运行的访问主体去查，把披露内容的等级记到 `RunReadLedger`。
 /// 写入只负责把参数变成 `ActivityDraft`，校验与写入都在 `MemoryWriter`。
 public enum ActivityTools {
-    static let categories = ActivityCategory.allCases.map(\.rawValue)
-    private static var categoryEnum: String { categories.map { "\"\($0)\"" }.joined(separator: ",") }
 
     public static func make(_ environment: GenerationToolEnvironment) throws(ToolDefinitionError) -> [AgentTool] {
         let database = environment.database
@@ -20,8 +18,8 @@ public enum ActivityTools {
             try AgentTool(
                 name: "search_activities",
                 description: """
-                    检索活动记录（用户在什么时间做了什么）。可以按时间范围、关键词、分类任意组合；结果从新到旧。\
-                    每条以 [a:标识] 开头，后面是起止时间、分类、状态（"进行中"的可以继续延续）、隐私等级，以及它是否由用户创建或修改过。\
+                    检索活动记录（用户在什么时间做了什么）。可以按时间范围、关键词任意组合；结果从新到旧。\
+                    每条以 [a:标识] 开头，后面是起止时间、状态（"进行中"的可以继续延续）、隐私等级，以及它是否由用户创建或修改过。\
                     摘要较长时只显示开头，全文用 get_activity 读取。结果只包含你有权读取的活动。
                     """,
                 parametersJSON: """
@@ -30,7 +28,6 @@ public enum ActivityTools {
                       "to":{"type":"string","maxLength":40,"description":"结束时间。\(ObservationTools.timeDescription)"},
                       "keywords":{"type":"string","maxLength":200,"description":"在标题与摘要里找的词，空格分隔。"},
                       "match":{"type":"string","enum":["all","any"],"description":"多个词之间取交集（all，默认）还是并集（any）。"},
-                      "category":{"type":"string","enum":[\(categoryEnum)],"description":"只看这个分类。"},
                       "limit":{"type":"integer","minimum":1,"maximum":50,"description":"最多返回多少条，默认 20。"},
                       "offset":{"type":"integer","minimum":0,"maximum":10000,"description":"跳过前多少条（翻页）。"}
                     }}
@@ -40,7 +37,6 @@ public enum ActivityTools {
                 var query = ActivityQuery()
                 query.keywords = arguments.string("keywords")
                 query.match = arguments.string("match") == "any" ? .any : .all
-                if let category = arguments.string("category") { query.categories = [category] }
                 query.limit = arguments.int("limit") ?? 20
                 query.offset = arguments.int("offset") ?? 0
                 switch ToolText.time(arguments, "from", timeZone: timeZone, upperBound: false) {
@@ -104,18 +100,17 @@ public enum ActivityTools {
                 name: "upsert_activity",
                 description: """
                     新建或更新一条活动记录。写之前先用 search_activities 看这段时间是否已有记录：同一件事在延续，就在 id 里给出它的标识来更新（标识不变）；\
-                    不给 id 表示新建。更新时要给出完整的新内容（时间范围、标题、摘要、分类），不是只给变化的部分。\
+                    不给 id 表示新建。更新时要给出完整的新内容（时间范围、标题、摘要），不是只给变化的部分。\
                     新建必须有证据。时间范围要落在本次运行的时间段附近，不能与已有的另一条活动大段重叠。\
                     用户修改过的活动只接受时间范围的延长与新的证据。被拒绝时会说明原因与怎么改。
                     """,
                 parametersJSON: """
-                    {"type":"object","required":["start","end","title","category","privacy_level"],"properties":{
+                    {"type":"object","required":["start","end","title","privacy_level"],"properties":{
                       "id":{"type":"string","minLength":1,"maxLength":64,"description":"要更新的活动的标识（[a:…] 中的部分）。新建时不要给。"},
                       "start":{"type":"string","maxLength":40,"description":"开始时间。\(ObservationTools.timeDescription)"},
                       "end":{"type":"string","maxLength":40,"description":"结束时间。\(ObservationTools.timeDescription)"},
                       "title":{"type":"string","minLength":1,"maxLength":400,"description":"一句话说明在做什么，具体到项目、文档、对象。最多 \(environment.policy.maxActivityTitleLength) 个字符。"},
                       "summary":{"type":"string","maxLength":4000,"description":"做了什么、涉及什么、得到什么结果；保留名称、数字、期限。最多 \(environment.policy.maxActivitySummaryLength) 个字符。不要照抄屏幕文字。"},
-                      "category":{"type":"string","enum":[\(categoryEnum)]},
                       "status":{"type":"string","enum":["open","closed"],"description":"open：到本次运行结束时还在继续，下一次运行可以延续它。closed：已经结束（新建时的默认值）。"},
                       \(ToolText.privacyLevelProperty),
                       \(ToolText.evidenceProperty("内容块 b:…、感知数据 o:…"))
@@ -129,7 +124,6 @@ public enum ActivityTools {
                     start: arguments.string("start").flatMap { ObservationTools.parse($0, timeZone: timeZone) },
                     end: arguments.string("end").flatMap { ObservationTools.parse($0, timeZone: timeZone, endOfDay: true) },
                     title: arguments.string("title") ?? "", summary: arguments.string("summary") ?? "",
-                    category: arguments.string("category") ?? "",
                     status: arguments.string("status").flatMap(ActivityStatus.init(rawValue:)),
                     privacyLevel: arguments.int("privacy_level") ?? -1,
                     evidence: arguments.strings("evidence") ?? []
@@ -146,11 +140,10 @@ public enum ActivityTools {
         return UUID(uuidString: id)?.uuidString
     }
 
-    /// 一条活动的抬头：标识、时间、分类、状态、等级，以及用户是否动过它。
+    /// 一条活动的抬头：标识、时间、状态、等级，以及用户是否动过它。
     static func header(_ record: ActivityRecord, timeZone: TimeZone) -> String {
         var parts = [
             "[a:\(record.id)] \(ObservationTools.format(record.start, timeZone: timeZone)) – \(ObservationTools.format(record.end, timeZone: timeZone))",
-            record.category,
             record.status == .open ? "进行中" : "已结束",
             ToolText.level(record.privacyLevel),
         ]

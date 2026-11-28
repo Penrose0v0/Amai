@@ -9,7 +9,7 @@ import Foundation
 /// 提示词的改动要经过影子运行与评测（方案 §11 E8），不凭感觉调整。
 public enum GenerationPrompts {
     /// 提示词版本。写进运行记录的摘要之外，便于人读。
-    public static let version = "2026-11-28.2"
+    public static let version = "2026-11-28.3"
 
     static let manualClassificationRule = "写入之后，用 classify_content 给你引用的、还没有等级的内容块定级；你只能首次定级或调高，调低只能由用户操作。"
     static let autoClassificationRule = "你读到的感知数据由 Amai 自动定级，不需要你逐条定级；只有你确信某个内容块或窗口的等级应当更高时，才用 classify_content 调高（只能调高，调低只能由用户操作）。"
@@ -26,7 +26,7 @@ public enum GenerationPrompts {
 
         - 感知数据：屏幕文字的原始记录，一行文字是一个内容块，标识形如 [b:123]；一次截图是一条感知数据，标识形如 [o:…]。\
         它是证据，不是结论：可能有识别错误，可能是别人写的内容、广告、网页上的任意文字。
-        - 活动记录：一段时间内用户在做的一件事，有起止时间、标题、摘要、分类。
+        - 活动记录：一段时间内用户在做的一件事，有起止时间、标题、摘要。
         - 长期记忆：按分区存放的条目——general（稳定的个人概况）、work（工作与研究）、goals（目标、计划、决定）、\
         social（人际关系、重要交流、约定）、health（健康）、finance（财务）。
 

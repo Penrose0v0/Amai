@@ -491,7 +491,7 @@ AgentResult      { status, steps, usage, summary }
 | `get_observation(id, parts)` | 全文 / AX / 布局，分页 | 读 |
 | `get_observation_image(id)` | 返回图像（Runtime 支持时） | 读 |
 | `search_activities(range, keywords)`、`get_activity(id)` | | 读 |
-| `upsert_activity(id?, range, title, summary, category, evidence)` | 返回稳定 ID | 写 |
+| `upsert_activity(id?, range, title, summary, evidence)`（2026-11-28 起不再有 `category`，见 §14.5） | 返回稳定 ID | 写 |
 | `search_memories(query, categories)`、`get_memory(id)` | 复用 `MemoryAPI` 的检索 | 读 |
 | `create_memory` / `update_memory` / `merge_memories` / `retire_memory` | 经 `MemoryWriter` 校验；必须带来源 | 写 |
 | `get_memory_evidence(memoryId)` | 关联的活动与感知数据 | 读 |
@@ -1840,3 +1840,11 @@ Runtime 调研中已核实、会影响 E8 结论的事实：
 - `windows` 来源下，`DeferredRecognizer` 补做文字识别时要从这批录屏里取画面（`frame(payloadRef:frameIndex:)`）。
 - 录屏是原始缓冲，受 72 小时、2 GB 的上限约束（`spool.maxAge` / `maxBytes`），不会永久保存。
 - 要减少它，得先让事后识别改用别的画面来源。这算新的设计，记在 14.4。
+
+**活动不再按主题分类（2026-11-28 晚，用户决定）。**
+- Agent 的 `upsert_activity` 去掉了 `category` 参数，多给会在参数校验时被拒绝。`search_activities` 也去掉了分类筛选，结果里不再列分类。
+- prompt 版本更新为 `2026-11-28.3`。
+- 数据库的 `activity.category` 列保留，不改表、不动已有数据：
+  - Agent 新建的活动记为 `other`，更新时保持原值；
+  - 规则写的空闲时段仍是 `idle`，界面和 Markdown 导出靠它隐藏空闲。
+- 时间线页与「活动记录」页不再显示分类；只有空闲时段标「空闲」，色条也只区分空闲与否。
