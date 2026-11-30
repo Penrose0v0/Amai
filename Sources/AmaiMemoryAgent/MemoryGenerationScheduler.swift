@@ -79,6 +79,8 @@ public actor MemoryGenerationScheduler {
         case agentRun(mode: GenerationMode, status: String, advanced: Bool)
         /// 写了兜底时间线（或跳过了兜底时间线不需要的日终）。
         case fallback(mode: GenerationMode)
+        /// 这段时间没有采到任何内容（暂停、只有被隐私策略跳过的采集）：没有调用模型，只由规则写下空白时段，游标推进。
+        case nothingToDescribe(mode: GenerationMode)
         /// 存储出错（读游标、写运行记录）。
         case failed(errorType: String)
     }
@@ -123,7 +125,7 @@ public actor MemoryGenerationScheduler {
                 // 刚跑完一段：积压时紧接着看下一段（每段都有自己的预算）；否则按间隔再看。
                 let ran: Bool = switch tick {
                 case .agentRun(_, _, let advanced): advanced
-                case .fallback: true
+                case .fallback, .nothingToDescribe: true
                 default: false
                 }
                 try? await Task.sleep(for: .seconds(ran ? 1 : self.options.interval))
@@ -163,6 +165,7 @@ public actor MemoryGenerationScheduler {
         case .backingOff: "backingOff"
         case .agentRun: "agentRun"
         case .fallback: "fallback"
+        case .nothingToDescribe: "nothingToDescribe"
         case .failed: "failed"
         }
         guard kind != lastLogged else { return }
@@ -224,6 +227,15 @@ public actor MemoryGenerationScheduler {
             return .fallback(mode: run.mode)
         case .agent(let executor):
             if let until = backoffUntil, now < until { return .backingOff(until: until) }
+            // 没有可描述的内容就不调用模型（2026-11-30：暂停的 7.5 小时里每 20 分钟一次空跑，每次约 2.2 万输入 token）。
+            // 空白时段与一次正常完成的运行一样由规则写下。不调用模型，所以不受 shouldRun 限制。
+            if try await !db.hasRecordedContent(from: run.start, to: run.end) {
+                let report = try await FallbackTimeline(database: db, language: await deps.language(), timeZone: deps.timeZone)
+                    .fill(from: run.start, to: run.end, origins: FallbackTimeline.ruleOrigins)
+                try await db.setCursor(cursor, to: run.end, now: deps.clock.now())
+                log.info("memory generation \(run.mode.rawValue, privacy: .public): nothing recorded, model not called; rule placeholders created \(report.created), removed \(report.removed)")
+                return .nothingToDescribe(mode: run.mode)
+            }
             guard deps.shouldRun() else { return .deferred }
             var configuration = options.task
             configuration.readClassification = await deps.readClassification?()

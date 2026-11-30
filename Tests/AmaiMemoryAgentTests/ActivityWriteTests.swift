@@ -186,6 +186,8 @@ import Testing
         let cases: [([String: Any], String)] = [
             (activity(start: 30, end: 30), "invalid_time_range"),
             (activity(start: 30, end: 5), "invalid_time_range"),
+            // 不到一分钟（起止只差 30 秒）。
+            (activity(start: 30, end: 30.5), "too_short"),
             (activity(extra: ["start": "上周三下午"]), "invalid_time"),
             // 结束在运行范围之后：那段时间的数据还没有稳定。
             (activity(start: 100, end: 150), "outside_run_range"),

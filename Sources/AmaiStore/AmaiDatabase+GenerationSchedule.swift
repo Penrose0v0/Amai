@@ -15,6 +15,24 @@ extension AmaiDatabase {
         }
     }
 
+    /// [from, to) 里有没有真正采到内容的采集：没有被暂停或隐私策略跳过，并且至少留下了一条感知数据。
+    /// 记忆生成用它判断一段时间值不值得调用模型（2026-11-30：暂停的几个小时里每 20 分钟一次空跑）。
+    public func hasRecordedContent(from: Date, to: Date) async throws -> Bool {
+        try await writer.read { db in
+            try Bool.fetchOne(
+                db,
+                sql: """
+                    SELECT EXISTS(
+                        SELECT 1 FROM capture c
+                        WHERE c.wall_time >= ? AND c.wall_time < ? AND c.skip_reason IS NULL
+                          AND EXISTS(SELECT 1 FROM observation o WHERE o.capture_id = c.id)
+                    )
+                    """,
+                arguments: [from.timeIntervalSince1970, to.timeIntervalSince1970]
+            ) ?? false
+        }
+    }
+
     /// 最早一条还在等事后识别的感知数据的时间；没有为 nil。
     /// 那之后的感知数据还缺文字：记忆生成不应越过它，否则补上的文字永远不会被处理。
     public func earliestPendingDeferredRecognition() async throws -> Date? {

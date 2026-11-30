@@ -124,6 +124,41 @@ import Testing
         #expect(try await activities(store).count == after.count)
     }
 
+    /// 暂停按原因命名；一次次增量运行接续写下的暂停并成一条，而不是每 20 分钟一条（2026-11-30）。
+    @Test func consecutivePausedSlicesMergeIntoOneEntry() async throws {
+        let store = try AmaiDatabase.inMemory()
+        for minute in stride(from: 0.0, through: 40, by: 1) {
+            _ = try await store.write(CaptureWrite(
+                id: "pause-\(minute)", wallTime: Fixture.at(minute), monoTime: UInt64(minute * 60 * 1e9) + 1,
+                triggerKind: "timer", skipReason: "userPaused", origin: "test"
+            ))
+        }
+        let timeline = FallbackTimeline(database: store, language: .zhHans, timeZone: Fixture.utc)
+        _ = try await timeline.fill(from: Fixture.base, to: Fixture.at(20.5), origins: FallbackTimeline.ruleOrigins)
+        _ = try await timeline.fill(from: Fixture.at(20.5), to: Fixture.at(40.5), origins: FallbackTimeline.ruleOrigins)
+        let written = try await activities(store)
+        #expect(written.count == 1)
+        let paused = try #require(written.first)
+        #expect(paused.title == "已暂停记录")
+        #expect(paused.start == Fixture.base)
+        #expect(paused.end >= Fixture.at(40))
+    }
+
+    /// 空闲占位让给正式活动：重叠的部分切掉，不再与活动重叠几分钟。
+    @Test func idlePlaceholdersAreTrimmedAroundFormalActivities() async throws {
+        let store = try await seeded()
+        _ = try await store.upsertActivity(
+            ActivityWrite(day: MemoryWriter.day(of: Fixture.at(25), in: Fixture.utc), start: Fixture.at(25), end: Fixture.at(34),
+                          title: "看视频", summary: "", category: "other", privacy: .inherited(floor: .none)),
+            by: .user
+        )
+        _ = try await FallbackTimeline(database: store, language: .zhHans, timeZone: Fixture.utc)
+            .fill(from: Fixture.base, to: Fixture.at(60), origins: FallbackTimeline.ruleOrigins)
+        let idle = try await activities(store).filter { $0.origin == FallbackTimeline.idleOrigin }
+        #expect(!idle.isEmpty)
+        #expect(idle.allSatisfy { $0.start >= Fixture.at(34) })
+    }
+
     @Test func aUserEditedPlaceholderBelongsToTheUser() async throws {
         let store = try await seeded()
         _ = try await FallbackTimeline(database: store, language: .zhHans, timeZone: Fixture.utc).fill(from: Fixture.base, to: Fixture.at(60))

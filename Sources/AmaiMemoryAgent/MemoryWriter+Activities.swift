@@ -84,9 +84,15 @@ extension MemoryWriter {
     /// - 不能写到运行结束之后——那段时间的数据还没有稳定，或者还没有发生；
     /// - 可以早于运行开始一段：之前开始、现在还在继续的活动要能延续；
     /// - 不能再早：增量运行不应改写很久以前的活动。更新已有的活动时，它原来的范围也要在这个范围内。
+    static let minimumActivityDuration: TimeInterval = 60
+
     func checkActivityRange(start: Date, end: Date, existing: ActivityRecord?) throws {
         guard end > start else {
             throw WriteRejection("invalid_time_range", "end 必须晚于 start。")
+        }
+        // 不到一分钟的活动在时间线上只是一道噪声（2026-11-28 出现过起止相同的"空闲"）。
+        guard end.timeIntervalSince(start) >= Self.minimumActivityDuration else {
+            throw WriteRejection("too_short", "活动至少要一分钟。这么短的事并入相邻的活动，或者不记。")
         }
         let earliest = run.start.addingTimeInterval(-policy.activityLookback)
         let window = "\(ObservationTools.format(earliest, timeZone: timeZone)) 到 \(ObservationTools.format(run.end, timeZone: timeZone))"

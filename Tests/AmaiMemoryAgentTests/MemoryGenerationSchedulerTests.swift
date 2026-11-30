@@ -164,6 +164,32 @@ import Testing
         #expect(blocks.value.count < 41)
     }
 
+    /// 暂停期间只有不含内容的占位采集：不调用模型，由规则写下"已暂停记录"，游标照常推进（2026-11-30 的空跑）。
+    @Test func aPausedSliceDoesNotCallTheModel() async throws {
+        let store = try AmaiDatabase.inMemory()
+        for minute in stride(from: 0.0, through: 40, by: 1) {
+            _ = try await store.write(CaptureWrite(
+                id: "pause-\(minute)", wallTime: Fixture.at(minute), monoTime: UInt64(minute * 60 * 1e9) + 1,
+                triggerKind: "timer", skipReason: "userPaused", origin: "test"
+            ))
+        }
+        let clock = Clock(Fixture.at(41))
+        let runs = Box(0)
+        let executor = Self.finishing(runs)
+        let scheduler = Self.scheduler(store, clock: clock, engine: { .agent(executor) }, shouldRun: { false })
+
+        // 不调用模型，所以不受"现在能不能做重活"的限制。
+        #expect(await scheduler.runOnce() == .nothingToDescribe(mode: .incremental))
+        #expect(runs.value == 0)
+        #expect(try await store.cursor(MemoryGenerationScheduler.incrementalCursor) == Fixture.at(38))
+        var query = ActivityQuery()
+        query.limit = 10
+        let written = try await store.searchActivities(query, as: .owner)
+        #expect(written.count == 1)
+        #expect(written.first?.title == "已暂停记录")
+        #expect(written.first?.origin == FallbackTimeline.privacyOrigin)
+    }
+
     @Test func aFailedRunLeavesTheCursorAndBacksOff() async throws {
         let store = try await Self.seeded()
         let clock = Clock(Fixture.at(41))
