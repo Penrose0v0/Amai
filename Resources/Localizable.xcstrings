@@ -714,22 +714,6 @@
         }
       }
     },
-    "Amai 未在记录": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Amai is not recording"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Amai は記録していません"
-          }
-        }
-      }
-    },
     "Amai 正在启动…": {
       "localizations": {
         "en": {
@@ -9061,22 +9045,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "よく使われる場所に claude が見つかりません。設定でパスを指定してください"
-          }
-        }
-      }
-    },
-    "未在记录": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Not recording"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "記録していません"
           }
         }
       }

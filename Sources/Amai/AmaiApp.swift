@@ -72,9 +72,9 @@ struct AmaiApp: App {
         if !model.issues.isEmpty { return .warning }
         switch model.status?.state {
         case .running: return .recording
-        case .paused: return .paused
+        // 未在采集（引导刚完成、退出途中）与暂停对用户没有区别：都是"现在不记录"，用同一个图标。
+        case .paused, .stopped, nil: return .paused
         case .permissionMissing, .error: return .warning
-        case .stopped, nil: return .stopped
         }
     }
 }
@@ -100,20 +100,19 @@ private struct WindowRequestListener: ViewModifier {
 }
 
 /// 菜单栏图标：Amai 的符号（小写 a，圆环中的圆点是一只眼睛），按采集状态变化——
-/// 记录中是实心圆点，暂停时圆点变成一道短横且整体变淡（60%），停止时没有圆点且更淡（40%）。
+/// 记录中是实心圆点，暂停时圆点变成一道短横且整体变淡（60%）。
 /// 需要用户处理的问题沿用系统的警告符号，不属于品牌图形。
 ///
 /// 有新版本时换成固定的蓝色：菜单栏中的模板图片会忽略着色，所以改用非模板的图片（与 Eira 相同的做法）。
 private struct MenuBarIcon: View {
     enum Kind {
-        case recording, paused, stopped, warning
+        case recording, paused, warning
 
         /// 主 bundle 中的模板图片（Resources/MenuBar，由 scripts/bundle.sh 复制）；警告没有自绘图形。
         var resource: String? {
             switch self {
             case .recording: "MenuBarRecording"
             case .paused: "MenuBarPaused"
-            case .stopped: "MenuBarStopped"
             case .warning: nil
             }
         }
@@ -123,7 +122,6 @@ private struct MenuBarIcon: View {
             switch self {
             case .recording: "record.circle"
             case .paused: "pause.circle"
-            case .stopped: "circle.dotted"
             case .warning: "exclamationmark.triangle"
             }
         }
@@ -269,19 +267,19 @@ private struct MenuContent: View {
         if model.startupError != nil { return String(localized: "Amai 无法启动") }
         switch model.status?.state {
         case .running, .error: return String(localized: "Amai 正在记录")
-        case .paused: return String(localized: "Amai 已暂停记录")
+        case .paused, .stopped: return String(localized: "Amai 已暂停记录")
         case .permissionMissing: return String(localized: "Amai 等待屏幕录制权限")
-        case .stopped: return String(localized: "Amai 未在记录")
         case nil: return String(localized: "Amai 正在启动…")
         }
     }
 
     /// 暂停期间仍保留时间线上的"已暂停"占位；真正停止只在退出时发生。
+    /// 对用户只有"记录 / 暂停"两种状态：采集没在运行时同样显示"继续记录"，点了就开始。
     @ViewBuilder
     private var recordingControl: some View {
         switch model.status?.state {
         case .stopped:
-            Button("开始记录") { model.start() }
+            Button("继续记录") { model.start() }
         case .paused:
             Button("继续记录") { model.resume() }
         case .running, .error, .permissionMissing:

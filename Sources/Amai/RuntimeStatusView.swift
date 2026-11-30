@@ -146,9 +146,8 @@ struct RuntimeStatusView: View {
 
     private func label(_ state: PerceptionState) -> String {
         switch state {
-        case .stopped: String(localized: "未在记录")
         case .running: String(localized: "正在记录")
-        case .paused: String(localized: "已暂停")
+        case .paused, .stopped: String(localized: "已暂停")
         case .permissionMissing: String(localized: "缺少屏幕录制权限")
         case .error: String(localized: "截图连续失败")
         }

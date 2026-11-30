@@ -113,10 +113,9 @@ private struct GeneralSettingsView: View {
     private var recordingState: String {
         switch model.status?.state {
         case .running: String(localized: "正在记录")
-        case .paused: String(localized: "已暂停")
+        case .paused, .stopped: String(localized: "已暂停")
         case .permissionMissing: String(localized: "缺少屏幕录制权限")
         case .error: String(localized: "截图出错，正在重试")
-        case .stopped: String(localized: "未在记录")
         case nil: String(localized: "正在启动")
         }
     }
@@ -125,7 +124,7 @@ private struct GeneralSettingsView: View {
     private var recordingButton: some View {
         switch model.status?.state {
         case .paused: Button("继续") { model.resume() }
-        case .stopped: Button("开始") { model.start() }
+        case .stopped: Button("继续") { model.start() }
         case nil: Button("暂停") {}.disabled(true)
         default: Button("暂停") { model.pause() }
         }
