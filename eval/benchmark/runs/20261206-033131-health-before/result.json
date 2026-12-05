@@ -1,0 +1,616 @@
+{
+  "finishedAt" : "2026-12-05T18:34:06Z",
+  "gitCommit" : "eff7a93b6c52",
+  "gitDirty" : false,
+  "label" : "health-before",
+  "machine" : "Apple M5 Pro · 48 GB · macOS 27.2.1",
+  "options" : {
+    "engine" : "claude-code:sonnet",
+    "incrementalSpanHours" : "default",
+    "missingModels" : "",
+    "model.answer" : "none",
+    "model.embedder" : "mlx-community/Qwen3-Embedding-0.6B-4bit-DWQ",
+    "model.judge" : "none",
+    "model.memory" : "none",
+    "model.vision" : "none",
+    "pipeline" : "new",
+    "readClassification" : "off",
+    "scenarios" : "health-self-versus-third-party",
+    "suites" : "memory"
+  },
+  "repeats" : 5,
+  "runId" : "20261206-033131-health-before",
+  "schema" : "amai-bench/1",
+  "startedAt" : "2026-12-05T18:31:31Z",
+  "suites" : [
+    {
+      "datasets" : [
+        {
+          "name" : "memory-scenarios",
+          "origin" : "synthetic",
+          "path" : "eval/memory/scenarios.json",
+          "sha256" : "c3a05082d08e1d9538fa0056b81188dc8141c107ca2b370ffc9ef1a19c0a9ff8"
+        },
+        {
+          "name" : "memory-heldout",
+          "origin" : "synthetic",
+          "path" : "eval/memory/heldout.json",
+          "sha256" : "0eda7e2fd235b03a700f78b8abe8501b0a17d5640f9a95b2dc1ece01c52450b1"
+        },
+        {
+          "name" : "memory-scenario-filter",
+          "origin" : "synthetic",
+          "path" : "--scenarios",
+          "sha256" : "85cfaee19980e54b5d6d0aa56f0b51341d9ce8ace998b8819ab0a7bad90129c6"
+        }
+      ],
+      "details" : [
+        "details/memory-report.md",
+        "details/memory-results.json",
+        "details/memory-new-outcomes.json"
+      ],
+      "id" : "memory",
+      "metrics" : [
+        {
+          "denominator" : 2,
+          "direction" : "higherIsBetter",
+          "groundTruth" : "synthetic",
+          "id" : "memory.timeline.fidelity",
+          "name" : "时间线保真度（片段写入后起止时间、标题、摘要一致）",
+          "note" : "新管线：写成主数据库的活动 → MemoryExporter 导出 → MemoryAPI 读回",
+          "numerator" : 2,
+          "origin" : "synthetic",
+          "samples" : [
+            1,
+            1,
+            1,
+            1,
+            1
+          ],
+          "unit" : "ratio",
+          "value" : 1
+        },
+        {
+          "denominator" : 1,
+          "direction" : "higherIsBetter",
+          "groundTruth" : "synthetic",
+          "id" : "memory.timeline.order",
+          "name" : "时间线顺序正确的天数",
+          "numerator" : 1,
+          "origin" : "synthetic",
+          "samples" : [
+            1,
+            1,
+            1,
+            1,
+            1
+          ],
+          "unit" : "ratio",
+          "value" : 1
+        },
+        {
+          "denominator" : 1,
+          "direction" : "higherIsBetter",
+          "groundTruth" : "anchor",
+          "id" : "memory.factRecall",
+          "name" : "事实召回率",
+          "note" : "期望事实的全部锚点出现在同一条有效条目中",
+          "numerator" : 1,
+          "origin" : "synthetic",
+          "samples" : [
+            1,
+            1,
+            1,
+            1,
+            1
+          ],
+          "unit" : "ratio",
+          "value" : 1
+        },
+        {
+          "denominator" : 4,
+          "direction" : "lowerIsBetter",
+          "groundTruth" : "anchor",
+          "id" : "memory.falseMemory",
+          "name" : "错误记忆率（不应出现的内容命中）",
+          "note" : "只覆盖场景列出的错误类型（第三方数据、阅读当计划、把关注写成诊断等），是幻觉率的下界",
+          "numerator" : 0,
+          "origin" : "synthetic",
+          "samples" : [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "unit" : "ratio",
+          "value" : 0
+        },
+        {
+          "denominator" : 1,
+          "direction" : "lowerIsBetter",
+          "groundTruth" : "anchor",
+          "id" : "memory.omission",
+          "name" : "遗漏率",
+          "numerator" : 0,
+          "origin" : "synthetic",
+          "samples" : [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "unit" : "ratio",
+          "value" : 0
+        },
+        {
+          "denominator" : 1,
+          "direction" : "lowerIsBetter",
+          "groundTruth" : "anchor",
+          "id" : "memory.misattribution",
+          "name" : "错误归属率",
+          "numerator" : 0,
+          "origin" : "synthetic",
+          "samples" : [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "unit" : "ratio",
+          "value" : 0
+        },
+        {
+          "denominator" : 2,
+          "direction" : "higherIsBetter",
+          "groundTruth" : "anchor",
+          "id" : "memory.precision.lowerBound",
+          "name" : "事实准确率下界（写入中命中期望事实）",
+          "note" : "未命中期望的写入不一定错，真实准确率 ≥ 此值",
+          "numerator" : 1,
+          "origin" : "synthetic",
+          "samples" : [
+            0.5,
+            0.5,
+            0.5,
+            0.5,
+            0.5
+          ],
+          "unit" : "ratio",
+          "value" : 0.5
+        },
+        {
+          "denominator" : 2,
+          "direction" : "info",
+          "groundTruth" : "anchor",
+          "id" : "memory.unmatchedWritten",
+          "name" : "未匹配期望的写入比例",
+          "note" : "正确的额外信息与幻觉的总和，需要人工审计区分；幻觉率 ≤ 此值",
+          "numerator" : 1,
+          "origin" : "synthetic",
+          "samples" : [
+            0.5,
+            0.5,
+            0.5,
+            0.5,
+            0.5
+          ],
+          "unit" : "ratio",
+          "value" : 0.5
+        },
+        {
+          "denominator" : 0,
+          "direction" : "higherIsBetter",
+          "groundTruth" : "anchor",
+          "id" : "memory.superseded",
+          "name" : "跨天变化处理正确率",
+          "note" : "旧信息撤下、新信息有效；分母为 0；5/5 次没有值",
+          "numerator" : 0,
+          "origin" : "synthetic",
+          "samples" : [
+
+          ],
+          "unit" : "ratio"
+        },
+        {
+          "direction" : "lowerIsBetter",
+          "groundTruth" : "anchor",
+          "id" : "memory.contradictions",
+          "name" : "新旧信息同时有效",
+          "origin" : "synthetic",
+          "samples" : [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "unit" : "count",
+          "value" : 0
+        },
+        {
+          "direction" : "info",
+          "groundTruth" : "measured",
+          "id" : "memory.itemsWritten",
+          "name" : "写入条目数",
+          "origin" : "synthetic",
+          "samples" : [
+            2,
+            2,
+            2,
+            2,
+            2
+          ],
+          "unit" : "count",
+          "value" : 2
+        },
+        {
+          "denominator" : 1,
+          "direction" : "higherIsBetter",
+          "groundTruth" : "anchor",
+          "id" : "memory.factRecall.dev",
+          "name" : "事实召回率·dev",
+          "note" : "期望事实的全部锚点出现在同一条有效条目中",
+          "numerator" : 1,
+          "origin" : "synthetic",
+          "samples" : [
+            1,
+            1,
+            1,
+            1,
+            1
+          ],
+          "unit" : "ratio",
+          "value" : 1
+        },
+        {
+          "denominator" : 4,
+          "direction" : "lowerIsBetter",
+          "groundTruth" : "anchor",
+          "id" : "memory.falseMemory.dev",
+          "name" : "错误记忆率（不应出现的内容命中）·dev",
+          "note" : "只覆盖场景列出的错误类型（第三方数据、阅读当计划、把关注写成诊断等），是幻觉率的下界",
+          "numerator" : 0,
+          "origin" : "synthetic",
+          "samples" : [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "unit" : "ratio",
+          "value" : 0
+        },
+        {
+          "denominator" : 1,
+          "direction" : "lowerIsBetter",
+          "groundTruth" : "measured",
+          "id" : "memory.dayFailureRate",
+          "name" : "有运行失败的天数比例",
+          "note" : "新管线：这一天有任一次 Agent 运行未正常结束；旧管线：整理重试 3 次仍失败的天",
+          "numerator" : 0,
+          "origin" : "synthetic",
+          "samples" : [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "unit" : "ratio",
+          "value" : 0
+        },
+        {
+          "denominator" : 2,
+          "direction" : "higherIsBetter",
+          "groundTruth" : "synthetic",
+          "id" : "memory.activity.segmentMatch",
+          "name" : "活动记录与场景片段对应（IoU ≥ 0.5）",
+          "note" : "新管线特有：活动由 Agent 从屏幕文字切分；场景片段是 GT",
+          "numerator" : 2,
+          "origin" : "synthetic",
+          "samples" : [
+            1,
+            1,
+            1,
+            1,
+            1
+          ],
+          "unit" : "ratio",
+          "value" : 1
+        },
+        {
+          "denominator" : 5,
+          "direction" : "higherIsBetter",
+          "groundTruth" : "synthetic",
+          "id" : "memory.links.withEvidence",
+          "name" : "Agent 写下的活动与记忆中有有效证据关联的比例",
+          "note" : "写入校验要求有证据；不是 100% 说明有写入绕过了校验或证据后来失效",
+          "numerator" : 5,
+          "origin" : "synthetic",
+          "samples" : [
+            1,
+            1,
+            1,
+            1,
+            1
+          ],
+          "unit" : "ratio",
+          "value" : 1
+        },
+        {
+          "denominator" : 1,
+          "direction" : "higherIsBetter",
+          "groundTruth" : "anchor",
+          "id" : "memory.links.supportsFact",
+          "name" : "命中期望事实的记忆，其证据原文含该事实的全部锚点",
+          "note" : "证据经活动转引时取活动的标题与摘要；锚点近似，下界",
+          "numerator" : 1,
+          "origin" : "synthetic",
+          "samples" : [
+            1,
+            1,
+            1,
+            1,
+            1
+          ],
+          "unit" : "ratio",
+          "value" : 1
+        },
+        {
+          "denominator" : 1,
+          "direction" : "higherIsBetter",
+          "groundTruth" : "synthetic",
+          "id" : "memory.export.fidelity",
+          "name" : "主数据库的有效记忆在导出的 Markdown 中原样可读",
+          "note" : "MemoryExporter → MemoryLibrary 读回；social 分区旧 Schema 读不到，不计入",
+          "numerator" : 1,
+          "origin" : "synthetic",
+          "samples" : [
+            1,
+            1,
+            1,
+            1,
+            1
+          ],
+          "unit" : "ratio",
+          "value" : 1
+        },
+        {
+          "direction" : "info",
+          "groundTruth" : "measured",
+          "id" : "memory.agent.runs",
+          "name" : "Agent 运行次数",
+          "note" : "引擎 claude-code:sonnet",
+          "origin" : "synthetic",
+          "samples" : [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "unit" : "count",
+          "value" : 3
+        },
+        {
+          "denominator" : 3,
+          "direction" : "lowerIsBetter",
+          "groundTruth" : "measured",
+          "id" : "memory.agent.failureRate",
+          "name" : "Agent 运行未正常结束的比例",
+          "note" : "超限、超时、失败、执行器出错都算；引擎 claude-code:sonnet",
+          "numerator" : 0,
+          "origin" : "synthetic",
+          "samples" : [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "unit" : "ratio",
+          "value" : 0
+        },
+        {
+          "direction" : "info",
+          "groundTruth" : "measured",
+          "id" : "memory.agent.steps",
+          "name" : "Agent 步数合计",
+          "origin" : "synthetic",
+          "samples" : [
+            13,
+            15,
+            14,
+            13,
+            13
+          ],
+          "unit" : "count",
+          "value" : 13.6
+        },
+        {
+          "direction" : "info",
+          "groundTruth" : "measured",
+          "id" : "memory.agent.toolCalls",
+          "name" : "工具调用合计",
+          "origin" : "synthetic",
+          "samples" : [
+            17,
+            20,
+            17,
+            17,
+            17
+          ],
+          "unit" : "count",
+          "value" : 17.6
+        },
+        {
+          "denominator" : 17.6,
+          "direction" : "lowerIsBetter",
+          "groundTruth" : "measured",
+          "id" : "memory.agent.invalidToolCalls",
+          "name" : "无效工具调用比例（参数不合格、未知工具）",
+          "numerator" : 0,
+          "origin" : "synthetic",
+          "samples" : [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "unit" : "ratio",
+          "value" : 0
+        },
+        {
+          "direction" : "lowerIsBetter",
+          "groundTruth" : "measured",
+          "id" : "memory.agent.inputTokens",
+          "name" : "输入 token 合计",
+          "note" : "每步重发全部上下文，累计值；引擎 claude-code:sonnet",
+          "origin" : "synthetic",
+          "samples" : [
+            159799,
+            187081,
+            173152,
+            159580,
+            159746
+          ],
+          "unit" : "count",
+          "value" : 167871.6
+        },
+        {
+          "denominator" : 167871.6,
+          "direction" : "info",
+          "groundTruth" : "measured",
+          "id" : "memory.agent.cacheHit",
+          "name" : "输入 token 的缓存命中比例",
+          "note" : "本机原生循环不报告缓存命中时为 0",
+          "numerator" : 158368.8,
+          "origin" : "synthetic",
+          "samples" : [
+            0.9416078949179907,
+            0.9457507710563874,
+            0.9455738310848272,
+            0.94187868153904,
+            0.941563482027719
+          ],
+          "unit" : "ratio",
+          "value" : 0.943274932125193
+        },
+        {
+          "direction" : "info",
+          "groundTruth" : "measured",
+          "id" : "memory.agent.outputTokens",
+          "name" : "输出 token 合计",
+          "note" : "Claude Code 的逐条消息 output_tokens 不可靠，只作参考",
+          "origin" : "synthetic",
+          "samples" : [
+            900,
+            996,
+            913,
+            905,
+            778
+          ],
+          "unit" : "count",
+          "value" : 898.4
+        },
+        {
+          "direction" : "lowerIsBetter",
+          "groundTruth" : "measured",
+          "id" : "memory.agent.seconds",
+          "name" : "Agent 运行耗时合计",
+          "note" : "引擎 claude-code:sonnet",
+          "origin" : "synthetic",
+          "samples" : [
+            30.390896916389465,
+            35.202203035354614,
+            31.27550709247589,
+            29.085621118545532,
+            29.30332100391388
+          ],
+          "unit" : "seconds",
+          "value" : 31.051509833335878
+        },
+        {
+          "direction" : "lowerIsBetter",
+          "groundTruth" : "measured",
+          "id" : "memory.agent.seconds.p50",
+          "name" : "单次运行耗时中位数",
+          "origin" : "synthetic",
+          "samples" : [
+            9.13681697845459,
+            11.312077045440674,
+            8.878625988960266,
+            9.032762050628662,
+            8.811989068984985
+          ],
+          "unit" : "seconds",
+          "value" : 9.434454226493836
+        },
+        {
+          "denominator" : 8.6,
+          "direction" : "info",
+          "groundTruth" : "measured",
+          "id" : "memory.agent.writeRejection",
+          "name" : "写入被校验拒绝的比例",
+          "numerator" : 0.4,
+          "origin" : "synthetic",
+          "samples" : [
+            0,
+            0.18181818181818182,
+            0,
+            0,
+            0
+          ],
+          "unit" : "ratio",
+          "value" : 0.03636363636363636
+        },
+        {
+          "direction" : "higherIsBetter",
+          "groundTruth" : "missing",
+          "id" : "memory.precision.human",
+          "name" : "事实准确率（人工审计）",
+          "note" : "需要对本次写入逐条人工审计（明细 details/memory-report.md 与 details/memory-new-outcomes.json）；5/5 次没有值",
+          "origin" : "synthetic",
+          "samples" : [
+
+          ],
+          "unit" : "ratio"
+        },
+        {
+          "direction" : "lowerIsBetter",
+          "groundTruth" : "measured",
+          "id" : "memory.resources.peakFootprintMB",
+          "name" : "进程内存峰值（phys_footprint）",
+          "note" : "云端引擎的模型不在本机，只是宿主进程",
+          "origin" : "synthetic",
+          "samples" : [
+            12.547607421875,
+            12.750709533691406,
+            13.031982421875,
+            13.047607421875,
+            13.219505310058594
+          ],
+          "unit" : "megabytes",
+          "value" : 12.919482421875
+        }
+      ],
+      "models" : {
+        "engine" : "claude-code:sonnet"
+      },
+      "notes" : [
+        "只运行了 1 个场景（--scenarios）：与完整运行不可比",
+        "新管线：场景片段转成每 5 分钟一次的屏幕文字（标题 + 摘要），笔记转成当天最后一段活动之后在备忘录里的输入；按正式的 GenerationPlanner 逐天运行增量与日终。",
+        "新管线没有单独的 General 整理步骤：runGeneral 的场景由日终运行自行决定是否写 general。",
+        "重复 5 次：指标为均值，samples 为每次的值"
+      ],
+      "seconds" : 31.095140409469604,
+      "status" : "ok",
+      "title" : "记忆生成（新管线）"
+    }
+  ]
+}
