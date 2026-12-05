@@ -80,10 +80,13 @@ public struct ObservationEraseImpact: Sendable, Equatable {
     public var removed: [String]
     /// 还有其他证据支持、会保留的条目（标题）。
     public var retained: [String]
+    /// 来源全部在被删范围内、名下也没有任何记忆、将一并删除的人物档案（名称）。用户建过或改过的档案不在其中。
+    public var removedPeople: [String]
 
-    public init(removed: [String] = [], retained: [String] = []) {
+    public init(removed: [String] = [], retained: [String] = [], removedPeople: [String] = []) {
         self.removed = removed
         self.retained = retained
+        self.removedPeople = removedPeople
     }
 }
 

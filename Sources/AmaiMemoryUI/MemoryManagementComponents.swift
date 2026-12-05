@@ -102,12 +102,14 @@ struct DerivedPrivacyRow: View {
 struct EvidenceSection: View {
     let phase: EvidencePhase
     let canOpen: Bool
+    /// 人物页自己有一节的标题，不需要这里再写一遍"证据"。
+    var showsTitle = true
     let open: (EvidenceItem) -> Void
     @Environment(\.locale) private var locale
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("证据").font(.headline)
+            if showsTitle { Text("证据").font(.headline) }
             switch phase {
             case .none:
                 EmptyView()

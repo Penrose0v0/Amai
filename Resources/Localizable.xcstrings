@@ -84,6 +84,22 @@
         }
       }
     },
+    "%@ Amai 修改之前": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Before Amai's change on %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ に Amai が変更する前"
+          }
+        }
+      }
+    },
     "%@ · 间隔 %@": {
       "localizations": {
         "en": {
@@ -148,6 +164,22 @@
         }
       }
     },
+    "%@ 你修改之前": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Before your change on %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ にあなたが変更する前"
+          }
+        }
+      }
+    },
     "%@ 将能读取「%@」里标为 L2 的内容，例如证件号、账户、健康和薪资信息。它读到的内容会离开这台 Mac，发送给它背后的服务；发出去之后无法收回。": {
       "localizations": {
         "en": {
@@ -192,6 +224,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@：ダウンロードは完了しましたが、重みが不完全です"
+          }
+        }
+      }
+    },
+    "%@（%@）": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ (%2$@)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@（%2$@）"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$@（%2$@）"
           }
         }
       }
@@ -340,6 +394,28 @@
         }
       }
     },
+    "%lld 条记忆 · 最近 %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld memories · latest %2$@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "記憶 %1$lld 件 · 最新 %2$@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$lld 条记忆 · 最近 %2$@"
+          }
+        }
+      }
+    },
     "%lld 条记忆、%lld 条活动、%lld 条笔记": {
       "localizations": {
         "en": {
@@ -432,6 +508,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$lld（うち画面の重複 %2$lld）"
+          }
+        }
+      }
+    },
+    "1 条记忆 · 最近 %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 memory · latest %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "記憶 1 件 · 最新 %@"
           }
         }
       }
@@ -602,6 +694,22 @@
         }
       }
     },
+    "Amai 会让记忆生成所用的模型读一遍已有的记忆，为其中提到的人建立档案并关联。用的是你为记忆生成选定的模型——它可能是你已经授权的云端模型，这时记忆的文字会发送给它。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amai will have the model used for memory generation read through your existing memories, create profiles for the people they mention and link them. It uses the model you chose for memory generation — that may be a cloud model you have already authorized, in which case the text of your memories is sent to it."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amai は、記憶の生成に使っているモデルに既存の記憶を読ませ、そこに出てくる人のプロフィールを作って関連付けます。使うのは記憶の生成用に選んだモデルです。すでに許可しているクラウドモデルの場合、記憶の文章がそのモデルに送られます。"
+          }
+        }
+      }
+    },
     "Amai 会记录什么": {
       "localizations": {
         "en": {
@@ -760,6 +868,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Amai が整理した記憶"
+          }
+        }
+      }
+    },
+    "Amai 整理记忆时会记下你提到的人，并把和他们有关的记忆归在一起。你也可以自己新建。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When Amai organizes your memories it notes the people you mention and gathers the memories about each of them. You can also add someone yourself."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amai は記憶を整理するときに、出てきた人を書きとめ、その人に関する記憶をまとめます。自分で追加することもできます。"
           }
         }
       }
@@ -1463,6 +1587,22 @@
         }
       }
     },
+    "、": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": ", "
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "、"
+          }
+        }
+      }
+    },
     "。注意：尚未保存 %@ API Key，整理会失败。": {
       "localizations": {
         "en": {
@@ -1507,6 +1647,50 @@
           "stringUnit": {
             "state": "translated",
             "value": "。注意：モデルが選択されていません。"
+          }
+        }
+      }
+    },
+    "「%@」会恢复成一份独立的档案，连同它原来的名称、别名、信息与关联的记忆。合并之后新关联到「%@」的记忆留在这里。撤销之后，Amai 不会再建议合并这两份档案。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%1$@” becomes a separate profile again, with its original name, aliases, details and linked memories. Memories linked to “%2$@” after the merge stay here. Once undone, Amai won't suggest merging these two profiles again."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%1$@」は、元の名前・別名・情報・関連付けられた記憶とともに、独立したプロフィールに戻ります。統合のあとで「%2$@」に関連付けた記憶はこちらに残ります。取り消したあと、Amai がこの 2 つの統合を再び提案することはありません。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "new",
+            "value": "「%1$@」会恢复成一份独立的档案，连同它原来的名称、别名、信息与关联的记忆。合并之后新关联到「%2$@」的记忆留在这里。撤销之后，Amai 不会再建议合并这两份档案。"
+          }
+        }
+      }
+    },
+    "「%@」和「%@」可能是同一个人": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%1$@” and “%2$@” may be the same person"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%1$@」と「%2$@」は同じ人かもしれません"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "new",
+            "value": "「%1$@」和「%2$@」可能是同一个人"
           }
         }
       }
@@ -1911,6 +2095,22 @@
         }
       }
     },
+    "不是同一个人": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not the same person"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "別の人"
+          }
+        }
+      }
+    },
     "不能导出到 Amai 正在使用的记忆目录，请选择其他文件夹。": {
       "localizations": {
         "en": {
@@ -1939,6 +2139,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "記録しない"
+          }
+        }
+      }
+    },
+    "与你的关系": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Relationship with you"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "あなたとの関係"
           }
         }
       }
@@ -2189,6 +2405,22 @@
         }
       }
     },
+    "人物": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "People"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "人物"
+          }
+        }
+      }
+    },
     "仅限个人使用：在本机以只生成文字的方式调用你已登录的 Claude Code。": {
       "localizations": {
         "en": {
@@ -2302,6 +2534,22 @@
         }
       }
     },
+    "从已有的记忆里识别人物？": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Identify people in existing memories?"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "既存の記憶から人物を見つけますか？"
+          }
+        }
+      }
+    },
     "会删除：这段时间的原始录屏、感知数据（截图与屏幕文字），以及只以这些数据为依据的活动记录与记忆；还有别的依据的会保留。与时间段有重叠的录屏分段会整段删除。": {
       "extractionState": "stale",
       "localizations": {
@@ -2411,6 +2659,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "ブラウザで認証をキャンセルしました"
+          }
+        }
+      }
+    },
+    "你建的": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Created by you"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "あなたが作成"
+          }
+        }
+      }
+    },
+    "你建的档案受你的保护：Amai 可以为它关联记忆，但不会改写或删除它。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A profile you create is protected by you: Amai may link memories to it but won't rewrite or delete it."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自分で作ったプロフィールはあなたが保護します。Amai は記憶を関連付けることはあっても、書き換えや削除はしません。"
           }
         }
       }
@@ -2623,6 +2903,22 @@
         }
       }
     },
+    "保存之后，这份档案受你的保护；修改之前的样子留在档案的修改记录里。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "After saving, this profile is protected by you; what it looked like before stays in its change history."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存すると、このプロフィールはあなたが保護するものになります。変更前の内容は変更履歴に残ります。"
+          }
+        }
+      }
+    },
     "保存之后，这条活动受你的保护：之后的整理不会改写或删除它。": {
       "localizations": {
         "en": {
@@ -2779,6 +3075,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "保持期間を保存できませんでした：%@"
+          }
+        }
+      }
+    },
+    "信息的项数太多了，最多 20 项。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Too many details; the limit is 20."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "情報の項目が多すぎます。20 項目までです。"
           }
         }
       }
@@ -3073,6 +3385,22 @@
         }
       }
     },
+    "关系": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Relationship"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "関係"
+          }
+        }
+      }
+    },
     "关键帧（%lld）": {
       "localizations": {
         "en": {
@@ -3165,6 +3493,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "その他"
+          }
+        }
+      }
+    },
+    "其他信息": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Other details"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "その他の情報"
+          }
+        }
+      }
+    },
+    "其他关联记忆": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Other linked memories"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "そのほかの関連する記憶"
           }
         }
       }
@@ -3506,6 +3866,22 @@
         }
       }
     },
+    "删除「%@」的档案？": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete the profile of “%@”?"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%@」のプロフィールを削除しますか？"
+          }
+        }
+      }
+    },
     "删除一段时间内保存的全部感知数据": {
       "extractionState": "stale",
       "localizations": {
@@ -3716,6 +4092,38 @@
         }
       }
     },
+    "删除这一项": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete this detail"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この項目を削除"
+          }
+        }
+      }
+    },
+    "删除这个别名": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete this alias"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この別名を削除"
+          }
+        }
+      }
+    },
     "删除这个字段": {
       "localizations": {
         "en": {
@@ -3875,6 +4283,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "この記憶を削除しますか？"
+          }
+        }
+      }
+    },
+    "别名": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aliases"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "別名"
+          }
+        }
+      }
+    },
+    "别名太多了，最多 20 个。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Too many aliases; the limit is 20."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "別名が多すぎます。20 個までです。"
           }
         }
       }
@@ -4201,6 +4641,22 @@
         }
       }
     },
+    "又名 %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Also known as %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "別名：%@"
+          }
+        }
+      }
+    },
     "发送 (⌘↩)": {
       "localizations": {
         "en": {
@@ -4261,6 +4717,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "あなたが保護（%@）：Amai が自動で書き換え・統合・取り下げ・削除することはありません。"
+          }
+        }
+      }
+    },
+    "受你的保护（%@）：Amai 不会自动改写或删除这份档案。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Protected by you (%@): Amai won't rewrite or delete this profile on its own."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "あなたが保護（%@）：Amai が自動でこのプロフィールを書き換えたり削除したりすることはありません。"
           }
         }
       }
@@ -4345,6 +4817,22 @@
         }
       }
     },
+    "只在这些数据里出现过、将一并删除的人物档案（%lld）": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Profiles of people seen only in this data, deleted with it (%lld)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このデータにしか出てこず、一緒に削除される人物のプロフィール（%lld）"
+          }
+        }
+      }
+    },
     "只看某一个应用的屏幕记录。菜单里是已显示的结果中出现过的应用。": {
       "localizations": {
         "en": {
@@ -4422,6 +4910,134 @@
           "stringUnit": {
             "state": "translated",
             "value": "別のキーワードを試すか、すべての記憶から探してください。"
+          }
+        }
+      }
+    },
+    "合并": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Merge"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "統合"
+          }
+        }
+      }
+    },
+    "合并…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Merge…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "統合…"
+          }
+        }
+      }
+    },
+    "合并之后只剩一份档案：另一份的名称与别名成为它的别名，它没有的信息会补上，两边关联的记忆与来源合在一起。合并可以撤销——在保留下来的那份档案的“合并记录”里。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "After merging there is one profile: the other one's name and aliases become its aliases, details it lacks are filled in, and the memories and sources linked to both are shown together. A merge can be undone — under “Merge history” on the profile that is kept."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "統合すると、プロフィールは 1 つになります。もう一方の名前と別名はその別名になり、足りない情報は補われ、両方に関連付けられていた記憶と出どころはまとめて表示されます。統合は取り消せます。残したプロフィールの「統合の履歴」から行えます。"
+          }
+        }
+      }
+    },
+    "合并之后的名称": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Name after merging"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "統合後の名前"
+          }
+        }
+      }
+    },
+    "合并其他人物": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Merge with another person"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ほかの人物と統合"
+          }
+        }
+      }
+    },
+    "合并其他人物…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Merge with another person…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ほかの人物と統合…"
+          }
+        }
+      }
+    },
+    "合并记录": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Merge history"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "統合の履歴"
+          }
+        }
+      }
+    },
+    "合并，名称用「%@」": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Merge and keep the name “%@”"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "統合して、名前は「%@」にする"
           }
         }
       }
@@ -4556,6 +5172,22 @@
         }
       }
     },
+    "名称不能为空。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The name can't be empty."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "名前を空にはできません。"
+          }
+        }
+      }
+    },
     "名称就是启动 amai-mcp 时 --client 后面的名字。名称对不上的客户端读不到任何数据。": {
       "localizations": {
         "en": {
@@ -4568,6 +5200,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "名前は amai-mcp を起動するときの --client に続く名前です。名前が一致しないクライアントはデータを一切読めません。"
+          }
+        }
+      }
+    },
+    "名称或别名太长了，请控制在 120 个字以内。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The name or an alias is too long; keep it within 120 characters."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "名前または別名が長すぎます。120 文字以内にしてください。"
           }
         }
       }
@@ -4632,6 +5280,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "応答ストリームが response.completed より前に終了しました"
+          }
+        }
+      }
+    },
+    "回到人物列表": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back to people"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "人物の一覧に戻る"
           }
         }
       }
@@ -4997,6 +5661,22 @@
         }
       }
     },
+    "基本信息": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Details"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "基本情報"
+          }
+        }
+      }
+    },
     "处理中": {
       "localizations": {
         "en": {
@@ -5073,6 +5753,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "未処理の活動を処理"
+          }
+        }
+      }
+    },
+    "备注": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notes"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "メモ"
           }
         }
       }
@@ -5781,6 +6477,22 @@
         }
       }
     },
+    "尚未关联人物": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not linked to a person yet"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "人物に関連付けられていない記憶"
+          }
+        }
+      }
+    },
     "尚未整理": {
       "localizations": {
         "en": {
@@ -6396,6 +7108,38 @@
         }
       }
     },
+    "已并入另一份档案": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Another profile was merged in"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "別のプロフィールを統合済み"
+          }
+        }
+      }
+    },
+    "已并入：%@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Merged in: %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "統合済み：%@"
+          }
+        }
+      }
+    },
     "已应用：%@": {
       "localizations": {
         "en": {
@@ -6653,6 +7397,22 @@
         }
       }
     },
+    "已经为 %lld 条社交记忆关联了人物。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Social memories newly linked to people: %lld."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ソーシャルの記憶 %lld 件を人物に関連付けました。"
+          }
+        }
+      }
+    },
     "已经可以开始记录。": {
       "localizations": {
         "en": {
@@ -6665,6 +7425,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "記録を始められます。"
+          }
+        }
+      }
+    },
+    "已经有一份同名的档案。同名不代表是同一个人：保存之后会是两份独立的档案。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "There is already a profile with this name. The same name doesn't mean the same person: after saving there will be two separate profiles."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同じ名前のプロフィールがすでにあります。同じ名前でも同じ人とは限りません。保存すると、別々の 2 つのプロフィールになります。"
           }
         }
       }
@@ -7018,6 +7794,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "記録を開始して再起動"
+          }
+        }
+      }
+    },
+    "开始识别": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "開始"
           }
         }
       }
@@ -7685,6 +8477,22 @@
         }
       }
     },
+    "所在地": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Location"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "所在地"
+          }
+        }
+      }
+    },
     "所选模型在云端运行。请先在设置的「助手」中确认发送范围。": {
       "localizations": {
         "en": {
@@ -7829,6 +8637,22 @@
         }
       }
     },
+    "打开这个人的页面": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open this person's page"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この人のページを開く"
+          }
+        }
+      }
+    },
     "找不到程序：%@": {
       "localizations": {
         "en": {
@@ -7857,6 +8681,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "この根拠が見つかりません。削除されたばかりかもしれません。"
+          }
+        }
+      }
+    },
+    "找到 %lld 位人物": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld people found"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "人物が %lld 人見つかりました"
           }
         }
       }
@@ -7893,6 +8733,22 @@
         }
       }
     },
+    "找到 1 位人物": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 person found"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "人物が 1 人見つかりました"
+          }
+        }
+      }
+    },
     "技术细节": {
       "localizations": {
         "en": {
@@ -7921,6 +8777,50 @@
           "stringUnit": {
             "state": "translated",
             "value": "外部エージェントに L2 を開示するには、別途確認が必要です。このアクセス許可は保存されていません。"
+          }
+        }
+      }
+    },
+    "把「%@」和「%@」合并为一个人。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Merge “%1$@” and “%2$@” into one person."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%1$@」と「%2$@」を 1 人に統合します。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "new",
+            "value": "把「%1$@」和「%2$@」合并为一个人。"
+          }
+        }
+      }
+    },
+    "把「%@」和「%@」合并为一个人？": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Merge “%1$@” and “%2$@” into one person?"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%1$@」と「%2$@」を 1 人に統合しますか？"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "new",
+            "value": "把「%1$@」和「%2$@」合并为一个人？"
           }
         }
       }
@@ -8051,6 +8951,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ で会話を開きます。テキストを選択して %@ を押すと、翻訳・推敲・解説ができます。"
+          }
+        }
+      }
+    },
+    "按名称、别名或信息筛选": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Filter by name, alias or details"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "名前・別名・情報で絞り込む"
           }
         }
       }
@@ -8394,6 +9310,22 @@
         }
       }
     },
+    "搜索人物与记忆": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search people and memories"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "人物と記憶を検索"
+          }
+        }
+      }
+    },
     "搜索屏幕文字": {
       "localizations": {
         "en": {
@@ -8506,6 +9438,22 @@
         }
       }
     },
+    "撤销与「%@」的合并？": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Undo the merge with “%@”?"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%@」との統合を取り消しますか？"
+          }
+        }
+      }
+    },
     "撤销之后，这个 Agent 在这个范围什么都读不到": {
       "localizations": {
         "en": {
@@ -8518,6 +9466,54 @@
           "stringUnit": {
             "state": "translated",
             "value": "取り消すと、このエージェントはこの範囲で何も読めなくなります"
+          }
+        }
+      }
+    },
+    "撤销合并": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Undo merge"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "統合を取り消す"
+          }
+        }
+      }
+    },
+    "撤销合并…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Undo merge…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "統合を取り消す…"
+          }
+        }
+      }
+    },
+    "撤销这次合并？": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Undo this merge?"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この統合を取り消しますか？"
           }
         }
       }
@@ -8871,6 +9867,70 @@
           "stringUnit": {
             "state": "translated",
             "value": "追加"
+          }
+        }
+      }
+    },
+    "新建": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新規"
+          }
+        }
+      }
+    },
+    "新建一条记忆或一份人物档案": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add a memory or a person"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "記憶または人物を追加"
+          }
+        }
+      }
+    },
+    "新建人物": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New person"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新しい人物"
+          }
+        }
+      }
+    },
+    "新建人物…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New person…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新しい人物…"
           }
         }
       }
@@ -9914,6 +10974,38 @@
         }
       }
     },
+    "有 %lld 条社交记忆还没有关联到人物": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Social memories not yet linked to a person: %lld"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "人物に関連付けられていないソーシャルの記憶：%lld 件"
+          }
+        }
+      }
+    },
+    "有一项信息太长了，请控制在 400 个字以内。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "One of the details is too long; keep it within 400 characters."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "長すぎる項目があります。400 文字以内にしてください。"
+          }
+        }
+      }
+    },
     "有两个字段用了同一个名字。": {
       "localizations": {
         "en": {
@@ -10698,6 +11790,22 @@
         }
       }
     },
+    "机构": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Organization"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "所属"
+          }
+        }
+      }
+    },
     "权限": {
       "localizations": {
         "en": {
@@ -10774,6 +11882,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "出典の日付"
+          }
+        }
+      }
+    },
+    "来源证据": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sources"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "出どころ"
           }
         }
       }
@@ -10950,6 +12074,54 @@
           "stringUnit": {
             "state": "translated",
             "value": "タイトル"
+          }
+        }
+      }
+    },
+    "档案的修改记录 · %lld 次": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Profile changes · %lld"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プロフィールの変更履歴 · %lld 回"
+          }
+        }
+      }
+    },
+    "档案连同它的修改记录与合并记录会被删除，无法恢复。关联的 %lld 条记忆会保留，只是不再关联到这个人。Amai 之后不会自己再用这个名称建立档案。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The profile is deleted together with its change history and merge history, and this cannot be undone. The linked memories (%lld) are kept; they just stop being linked to this person. Amai won't create a profile with this name on its own again."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プロフィールは、変更履歴と統合の履歴ごと削除され、元に戻せません。関連付けられていた記憶 %lld 件は残り、この人との関連付けだけがなくなります。今後、Amai がこの名前のプロフィールを自分から作ることはありません。"
+          }
+        }
+      }
+    },
+    "档案连同它的修改记录与合并记录会被删除，无法恢复。记忆不受影响。Amai 之后不会自己再用这个名称建立档案。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The profile is deleted together with its change history and merge history, and this cannot be undone. Your memories are not affected. Amai won't create a profile with this name on its own again."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プロフィールは、変更履歴と統合の履歴ごと削除され、元に戻せません。記憶には影響しません。今後、Amai がこの名前のプロフィールを自分から作ることはありません。"
           }
         }
       }
@@ -11158,6 +12330,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Amai へようこそ"
+          }
+        }
+      }
+    },
+    "正在从已有的记忆里识别人物…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Identifying people in existing memories…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "既存の記憶から人物を見つけています…"
           }
         }
       }
@@ -11701,6 +12889,22 @@
         }
       }
     },
+    "没有其他人物。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "There are no other people."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ほかの人物はいません。"
+          }
+        }
+      }
+    },
     "没有删除：%@": {
       "localizations": {
         "en": {
@@ -11762,6 +12966,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "画面のテキストなし"
+          }
+        }
+      }
+    },
+    "没有找到符合条件的人物或记忆": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No matching people or memories"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一致する人物や記憶はありません"
           }
         }
       }
@@ -11860,6 +13080,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "活動データがありません"
+          }
+        }
+      }
+    },
+    "没有符合的人物。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No matching people."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一致する人物はいません。"
           }
         }
       }
@@ -12056,6 +13292,54 @@
           "stringUnit": {
             "state": "translated",
             "value": "選択範囲を推敲"
+          }
+        }
+      }
+    },
+    "添加一项": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add detail"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "項目を追加"
+          }
+        }
+      }
+    },
+    "添加人物": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add person"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "人物を追加"
+          }
+        }
+      }
+    },
+    "添加别名": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add alias"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "別名を追加"
           }
         }
       }
@@ -12558,6 +13842,38 @@
         }
       }
     },
+    "相关人物": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "People"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "関連する人物"
+          }
+        }
+      }
+    },
+    "相关项目": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Related projects"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "関連するプロジェクト"
+          }
+        }
+      }
+    },
     "省电": {
       "localizations": {
         "en": {
@@ -13055,6 +14371,22 @@
         }
       }
     },
+    "筛选": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Filter"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "絞り込み"
+          }
+        }
+      }
+    },
     "类型": {
       "localizations": {
         "en": {
@@ -13179,6 +14511,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "累計の書き込み"
+          }
+        }
+      }
+    },
+    "约定": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Commitments"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "約束"
           }
         }
       }
@@ -13423,6 +14771,22 @@
         }
       }
     },
+    "编辑人物": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit person"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "人物を編集"
+          }
+        }
+      }
+    },
     "编辑活动": {
       "localizations": {
         "en": {
@@ -13584,6 +14948,38 @@
         }
       }
     },
+    "职务": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Role"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "役職"
+          }
+        }
+      }
+    },
+    "联系方式": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contact"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "連絡先"
+          }
+        }
+      }
+    },
     "脱敏规则版本": {
       "localizations": {
         "en": {
@@ -13712,6 +15108,22 @@
         }
       }
     },
+    "被并入的那份档案": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The merged profile"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "統合されたプロフィール"
+          }
+        }
+      }
+    },
     "覆盖范围": {
       "localizations": {
         "en": {
@@ -13777,6 +15189,54 @@
         }
       }
     },
+    "解除关联": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unlink"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "関連付けを解除"
+          }
+        }
+      }
+    },
+    "解除关联…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unlink…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "関連付けを解除…"
+          }
+        }
+      }
+    },
+    "解除这条记忆与「%@」的关联？": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unlink this memory from “%@”?"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この記憶と「%@」の関連付けを解除しますか？"
+          }
+        }
+      }
+    },
     "触发方式": {
       "localizations": {
         "en": {
@@ -13805,6 +15265,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "サブスクリプションの利用枠を使い切りました"
+          }
+        }
+      }
+    },
+    "让记忆生成所用的模型从已有的记忆里识别人物": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Have the model used for memory generation identify people in your existing memories"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "記憶の生成に使っているモデルに、既存の記憶から人物を見つけさせます"
           }
         }
       }
@@ -14013,6 +15489,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@に記憶を更新"
+          }
+        }
+      }
+    },
+    "记忆本身会保留，只是不再出现在「%@」的页面上。Amai 之后不会自己再把它关联回去；你随时可以在这条记忆的详情里重新关联。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The memory itself is kept; it just no longer appears on the page of “%@”. Amai won't link it back on its own; you can link it again at any time from the memory's details."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "記憶そのものは残り、「%@」のページに表示されなくなるだけです。今後、Amai が自分から関連付け直すことはありません。この記憶の詳細から、いつでも関連付け直せます。"
           }
         }
       }
@@ -14286,6 +15778,54 @@
           "stringUnit": {
             "state": "translated",
             "value": "根拠を読み込めませんでした：%@"
+          }
+        }
+      }
+    },
+    "识别人物…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Identify people…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "人物を見つける…"
+          }
+        }
+      }
+    },
+    "识别完成，没有找到可以关联的人物。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Done. No people to link were found."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "完了しました。関連付けられる人物は見つかりませんでした。"
+          }
+        }
+      }
+    },
+    "识别没有完成：%@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't finish identifying people: %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "人物を見つける処理を完了できませんでした：%@"
           }
         }
       }
@@ -14915,6 +16455,38 @@
         }
       }
     },
+    "还没有人物档案。Amai 整理记忆时会记下其中提到的人；你也可以用右上角的“+”自己新建。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No profiles yet. When Amai organizes your memories it notes the people they mention; you can also add someone with the “+” at the top right."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プロフィールはまだありません。Amai は記憶を整理するときに、出てきた人を書きとめます。右上の「+」から自分で追加することもできます。"
+          }
+        }
+      }
+    },
+    "还没有人物，也没有社交记忆": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No people or social memories yet"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "人物もソーシャルの記憶もまだありません"
+          }
+        }
+      }
+    },
     "还没有任何授权：外部 Agent 现在读不到任何数据。": {
       "localizations": {
         "en": {
@@ -14927,6 +16499,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "アクセス許可はまだありません。現在、外部エージェントはデータを一切読めません。"
+          }
+        }
+      }
+    },
+    "还没有关联的记忆": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No linked memories yet"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "関連付けられた記憶はまだありません"
+          }
+        }
+      }
+    },
+    "还没有关联的记忆。打开任意一条记忆，可以在详情的“相关人物”里把它关联到这个人。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No linked memories yet. Open any memory and link it to this person under “People” in its details."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "関連付けられた記憶はまだありません。記憶を開くと、詳細の「関連する人物」からこの人に関連付けられます。"
           }
         }
       }
@@ -15333,6 +16937,22 @@
         }
       }
     },
+    "这两份档案是不同的人。之后不会再提出这条建议。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "These two profiles are different people. This suggestion won't be made again."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この 2 つのプロフィールは別の人です。今後、この提案は表示されません。"
+          }
+        }
+      }
+    },
     "这个 Agent 在这个范围已经有授权了，请直接修改那一条。": {
       "localizations": {
         "en": {
@@ -15377,6 +16997,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "このクラウドモデルの送信範囲はまだ確認されていません。確認するまで画面の文字は送られず、画面の記録からモデルを使わない仮のタイムラインだけを書きます。"
+          }
+        }
+      }
+    },
+    "这个人的另一种称呼": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Another name for this person"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この人の別の呼び方"
           }
         }
       }
@@ -15491,6 +17127,54 @@
           "stringUnit": {
             "state": "translated",
             "value": "これらの記録は外部エージェントのものではないため、ここでは表示のみです。"
+          }
+        }
+      }
+    },
+    "这些记忆还没有关联到任何人。打开一条记忆，可以在详情里为它关联人物。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "These memories aren't linked to anyone yet. Open a memory to link people to it in its details."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "これらの記憶は、まだだれにも関連付けられていません。記憶を開くと、詳細から人物を関連付けられます。"
+          }
+        }
+      }
+    },
+    "这份档案已经并入另一份，请修改保留下来的那份。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This profile has been merged into another one; edit the one that was kept."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このプロフィールは別のプロフィールに統合されています。残っているほうを編集してください。"
+          }
+        }
+      }
+    },
+    "这份档案的名称与信息依据的是下面这些内容。每条记忆另有自己的证据，在记忆的详情里。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The name and details in this profile are based on the items below. Each memory has its own evidence, shown in the memory's details."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このプロフィールの名前と情報は、下の内容をもとにしています。それぞれの記憶の根拠は、記憶の詳細にあります。"
           }
         }
       }
@@ -15717,6 +17401,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "この記憶は Amai が整理したもので、以後の整理で書き換え・統合・取り下げられることがあります。編集または確認すると、あなたが保護する記憶になります。"
+          }
+        }
+      }
+    },
+    "这条记忆还没有关联到人物。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This memory isn't linked to anyone yet."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この記憶は、まだ人物に関連付けられていません。"
           }
         }
       }
@@ -16127,6 +17827,22 @@
         }
       }
     },
+    "选出和「%@」是同一个人的另一份档案。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose the other profile that is the same person as “%@”."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%@」と同じ人の、もう 1 つのプロフィールを選んでください。"
+          }
+        }
+      }
+    },
     "选区已经变化，没有替换。结果已复制到剪贴板。": {
       "extractionState": "stale",
       "localizations": {
@@ -16533,6 +18249,38 @@
         }
       }
     },
+    "重新选择": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose again"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選び直す"
+          }
+        }
+      }
+    },
+    "重要交流": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Key conversations"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重要なやりとり"
+          }
+        }
+      }
+    },
     "重试": {
       "localizations": {
         "en": {
@@ -16545,6 +18293,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "再試行"
+          }
+        }
+      }
+    },
+    "重试…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Try again…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "再試行…"
           }
         }
       }
@@ -16835,6 +18599,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "プレビューモードでは記憶整理の設定は表示されません。"
+          }
+        }
+      }
+    },
+    "预览里没有可用的模型。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No model is available in the preview."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プレビューでは使えるモデルがありません。"
           }
         }
       }

@@ -100,9 +100,10 @@ struct MemoryManagementRenderingTests {
         #expect(texts.shows("我的笔记") && texts.shows("这里是我自己写的项目笔记"))
         #expect(texts.shows("决策") && texts.shows("改用自建同步服务"))
 
-        // 社交：按小节（数据里没有人物的字段，不按人物聚合）。
+        // 社交：按人物。这里还没有任何人物档案，两条记忆都在"尚未关联人物"里，仍然按小节列出（人物的呈现见 `PeopleUITests`）。
         await model.show(category: "social")
         texts = ObservationUIRender.texts(of: MemoryPageView(model: model), size: Self.page)
+        #expect(texts.shows("尚未关联人物"))
         #expect(texts.shows("关系") && texts.shows("约定"))
         #expect(texts.shows("小林是大学同学"))
 

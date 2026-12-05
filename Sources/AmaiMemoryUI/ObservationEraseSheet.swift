@@ -141,6 +141,15 @@ struct ObservationEraseSheet: View {
                 Text("……以及另外 \(impact.removed.count - Self.impactLimit) 项").foregroundStyle(.secondary)
             }
         }
+        if !impact.removedPeople.isEmpty {
+            Text("只在这些数据里出现过、将一并删除的人物档案（\(impact.removedPeople.count)）").fontWeight(.medium)
+            ForEach(Array(impact.removedPeople.prefix(Self.impactLimit).enumerated()), id: \.offset) { _, name in
+                Text(verbatim: "· \(name)").lineLimit(1)
+            }
+            if impact.removedPeople.count > Self.impactLimit {
+                Text("……以及另外 \(impact.removedPeople.count - Self.impactLimit) 项").foregroundStyle(.secondary)
+            }
+        }
         if !impact.retained.isEmpty {
             Text("还有其他来源、会保留的内容（\(impact.retained.count)）").fontWeight(.medium)
             ForEach(Array(impact.retained.prefix(Self.impactLimit).enumerated()), id: \.offset) { _, title in
