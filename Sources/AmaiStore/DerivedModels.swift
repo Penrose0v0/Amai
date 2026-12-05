@@ -235,6 +235,14 @@ public struct MemoryChange: Sendable, Equatable {
 }
 
 public struct MemoryQuery: Sendable, Equatable {
+    /// 不带关键词时结果的顺序。带关键词时一律按相关度。
+    public enum Order: Sendable, Equatable {
+        /// 按分区、小节与小节内的顺序（默认）。
+        case structure
+        /// 按最近一次内容变化的时间，新的在前（界面上的"最近的变化"）。
+        case recentlyUpdated
+    }
+
     /// 空表示全部分区。下游 Agent 只会得到有授权的分区；一个都没有授权时抛 `StoreError.accessDenied`。
     public var categories: [String] = []
     /// 小节名，精确匹配；nil 表示不限。
@@ -242,6 +250,7 @@ public struct MemoryQuery: Sendable, Equatable {
     public var statuses: Set<MemoryStatus> = [.active]
     public var keywords: String?
     public var match: ObservationQuery.Match = .all
+    public var order: Order = .structure
     public var limit = 50
     public var offset = 0
 

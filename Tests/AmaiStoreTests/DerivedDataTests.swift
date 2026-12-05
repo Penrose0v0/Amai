@@ -482,6 +482,34 @@ func expectProtected(_ id: String, _ body: () async throws -> Void, sourceLocati
         #expect(try await searchMemories(store) { $0.limit = 2; $0.offset = 3 }.count == 1)
     }
 
+    /// 界面上"最近的变化"：按最近一次内容变化的时间，新的在前；带关键词时仍按相关度。
+    @Test func canBeOrderedByMostRecentChange() async throws {
+        let store = try AmaiDatabase.inMemory()
+        let base = Date(timeIntervalSince1970: 1_790_000_000)
+        func add(_ text: String, category: String, at offset: TimeInterval) async throws -> String {
+            try await store.createMemory(
+                MemoryWrite(category: category, section: "s", text: text, privacy: .inherited(floor: PrivacyFloor(level: .personal))),
+                by: agent, now: base.addingTimeInterval(offset)
+            ).id
+        }
+        let first = try await add("最早写下的一条", category: "work", at: 0)
+        let second = try await add("第二条", category: "general", at: 10)
+        let third = try await add("第三条", category: "work", at: 20)
+        // 默认仍是分区、小节与小节内的顺序。
+        #expect(try await searchMemories(store).map(\.id) == [second, first, third])
+        #expect(try await searchMemories(store) { $0.order = .recentlyUpdated }.map(\.id) == [third, second, first])
+
+        // 改写与撤下都算变化；确认不算。
+        try await store.updateMemory(id: first, MemoryChange(text: "最早写下的一条，后来改过"), by: agent, now: base.addingTimeInterval(30))
+        try await store.confirmMemory(id: second, now: base.addingTimeInterval(40))
+        try await store.retireMemory(id: second, by: .user, now: base.addingTimeInterval(50))
+        #expect(try await searchMemories(store) { $0.order = .recentlyUpdated }.map(\.id) == [first, third])
+        #expect(try await searchMemories(store) { $0.order = .recentlyUpdated; $0.statuses = [.active, .retired] }.map(\.id)
+            == [second, first, third])
+        #expect(try await searchMemories(store) { $0.order = .recentlyUpdated; $0.limit = 1; $0.offset = 1 }.map(\.id) == [third])
+        #expect(try await searchMemories(store) { $0.order = .recentlyUpdated; $0.keywords = "第三条" }.map(\.id) == [third])
+    }
+
     @Test func invalidMemoriesAreRejected() async throws {
         let store = try AmaiDatabase.inMemory()
         func rejected(_ write: MemoryWrite, by author: WriteAuthor = agent) async -> Bool {

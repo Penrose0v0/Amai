@@ -280,7 +280,7 @@ extension AmaiDatabase {
 
     /// 按分区、小节、状态、关键词检索记忆；默认只返回有效（active）的。
     ///
-    /// 带关键词时按相关度排序，否则按分区、小节与小节内的顺序。下游 Agent 跨多个分区时只得到有授权的分区，
+    /// 带关键词时按相关度排序，否则按 `query.order`（默认是分区、小节与小节内的顺序）。下游 Agent 跨多个分区时只得到有授权的分区，
     /// 一个都没有授权时抛 `StoreError.accessDenied`，并且只读得到已分类、不超过上限的记忆。
     /// Amai 自己的引擎读得到 L4 之外的全部（包括未分类的）；L4 只有用户本人可见。
     public func searchMemories(_ query: MemoryQuery, as principal: AccessPrincipal) async throws -> [MemoryRecord] {
@@ -321,9 +321,13 @@ extension AmaiDatabase {
                     ORDER BY memory_fts.rank, m.seq LIMIT ? OFFSET ?
                     """
             } else {
+                let order = switch query.order {
+                case .structure: "m.category, m.section IS NOT NULL, m.section, m.position, m.seq"
+                case .recentlyUpdated: "m.updated_at DESC, m.seq DESC"
+                }
                 sql = """
                     SELECT m.* FROM memory m WHERE \(conditions.joined(separator: " AND "))
-                    ORDER BY m.category, m.section IS NOT NULL, m.section, m.position, m.seq LIMIT ? OFFSET ?
+                    ORDER BY \(order) LIMIT ? OFFSET ?
                     """
             }
             arguments += [query.limit, max(0, query.offset)]
