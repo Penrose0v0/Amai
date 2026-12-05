@@ -11,7 +11,7 @@ public struct JSONExportReport: Sendable, Equatable {
     public let bytes: Int
 }
 
-/// 把主数据库里的全部有效记忆、活动与笔记导出为一个 JSON 文件（refactor-plan §7 D4/D5）。
+/// 把主数据库里的全部有效记忆、活动、笔记与人物档案导出为一个 JSON 文件（refactor-plan §7 D4/D5）。
 ///
 /// - 以用户本人的身份读取（`AccessPrincipal.owner`）：导出的是用户自己的数据，包含全部等级。
 /// - 每条带等级与等级的由来、写入者（`origin`）、来源日期，以及来源关联的**标识**（指向哪条活动、感知数据或内容块，
@@ -110,11 +110,22 @@ public struct MemoryJSONExporter: Sendable {
 
         let notes = try await database.allNotes(as: .owner)
 
+        // 人物档案（ADR-0016）：档案本身、它关联的有效记忆的标识、档案的来源。按标识排序，输出稳定。
+        var people: [Person] = []
+        for overview in try await database.peopleOverview(as: .owner).sorted(by: { $0.person.id < $1.person.id }) {
+            let linked = (try await database.memories(ofPerson: overview.person.id, as: .owner) ?? [])
+                .filter { $0.status == .active }.map(\.id).sorted()
+            people.append(Person(
+                overview.person, memories: linked, evidence: try await database.personSources(id: overview.person.id, as: .owner)
+            ))
+        }
+
         return Document(
             format: Self.formatName, version: Self.formatVersion, exportedAt: now,
             memories: memories.map { Memory($0, evidence: links[.memory($0.id)] ?? []) },
             activities: activities.map { Activity($0, evidence: links[.activity($0.id)] ?? []) },
-            notes: notes.map(Note.init)
+            notes: notes.map(Note.init),
+            people: people
         )
     }
 
@@ -127,6 +138,60 @@ public struct MemoryJSONExporter: Sendable {
         let memories: [Memory]
         let activities: [Activity]
         let notes: [Note]
+        /// 人物档案。2026-12-06 加入；之前导出的文件没有这个键。
+        let people: [Person]
+    }
+
+    /// 一份人物档案：身份信息、关联的有效记忆（标识，指向 `memories` 里的条目）与档案自己的来源。
+    struct Person: Encodable {
+        let id: String
+        let name: String
+        let aliases: [String]
+        let attributes: [String: String]
+        /// 并入这份档案的旧档案的标识。
+        let mergedIds: [String]
+        let origin: String
+        let userEditedAt: Date?
+        let privacy: Privacy
+        let createdAt: Date
+        let updatedAt: Date
+        let memories: [String]
+        let evidence: [Evidence]
+
+        init(_ record: PersonRecord, memories: [String], evidence: [EvidenceLink]) {
+            id = record.id
+            name = record.displayName
+            aliases = record.aliases
+            attributes = record.attributes
+            mergedIds = record.mergedIds
+            origin = record.origin
+            userEditedAt = record.userEditedAt
+            privacy = Privacy(record.privacyLevel, record.privacyBasis)
+            createdAt = record.createdAt
+            updatedAt = record.updatedAt
+            self.memories = memories
+            self.evidence = evidence.map(Evidence.init)
+        }
+
+        func encode(to encoder: any Encoder) throws {
+            var c = encoder.container(keyedBy: CodingKeys.self)
+            try c.encode(id, forKey: .id)
+            try c.encode(name, forKey: .name)
+            try c.encode(aliases, forKey: .aliases)
+            try c.encode(attributes, forKey: .attributes)
+            try c.encode(mergedIds, forKey: .mergedIds)
+            try c.encode(origin, forKey: .origin)
+            try c.encode(userEditedAt, forKey: .userEditedAt)
+            try c.encode(privacy, forKey: .privacy)
+            try c.encode(createdAt, forKey: .createdAt)
+            try c.encode(updatedAt, forKey: .updatedAt)
+            try c.encode(memories, forKey: .memories)
+            try c.encode(evidence, forKey: .evidence)
+        }
+
+        enum CodingKeys: String, CodingKey {
+            case id, name, aliases, attributes, mergedIds, origin, userEditedAt, privacy, createdAt, updatedAt, memories, evidence
+        }
     }
 
     /// 等级与它的由来。`level` 为 null 表示未分类；显式写出，不省略。
