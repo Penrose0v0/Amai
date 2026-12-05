@@ -310,7 +310,7 @@ Sources/
 ├── AmaiInference/     Local model runtime (mlx-swift-lm): loading, shared weights, scheduling, chat cache, embeddings
 ├── AmaiExtraction/    Frame selection, observations, batching, activity segmentation
 ├── AmaiMemory/        Markdown store, consolidation, index (GRDB / SQLite FTS5 + vectors), read-only Memory API
-├── AmaiMemoryUI/      Timeline and memory browser views
+├── AmaiMemoryUI/      Main window: Activity, Memory, Screen History
 ├── AmaiCloud/         Optional cloud and subscription clients for memory organization and the assistant
 ├── AmaiAssistant/     Assistant without UI: context assembly, memory recall, conversation store
 ├── AmaiMCP/           MCP tools on top of the Memory API

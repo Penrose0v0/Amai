@@ -309,7 +309,7 @@ Sources/
 ├── AmaiInference/     本地模型运行时（mlx-swift-lm）：加载、权重共享、调度、对话缓存、向量模型
 ├── AmaiExtraction/    帧筛选、观察抽取、分批、活动切分
 ├── AmaiMemory/        Markdown 存储、整理、索引（GRDB / SQLite FTS5 + 向量）、只读 Memory API
-├── AmaiMemoryUI/      时间线与记忆浏览界面
+├── AmaiMemoryUI/      主窗口界面：活动、记忆、屏幕记录
 ├── AmaiCloud/         记忆整理与助手可选的云端与订阅客户端
 ├── AmaiAssistant/     助手（不含界面）：上下文组装、记忆检索、对话记录
 ├── AmaiMCP/           基于 Memory API 的 MCP 工具

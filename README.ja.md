@@ -309,7 +309,7 @@ Sources/
 ├── AmaiInference/     ローカルモデルのランタイム（mlx-swift-lm）：読み込み、重みの共有、スケジューリング、会話のキャッシュ、埋め込み
 ├── AmaiExtraction/    フレームの選別、観察の抽出、バッチ処理、活動の区切り
 ├── AmaiMemory/        Markdown の保存、整理、インデックス（GRDB / SQLite FTS5 + ベクトル）、読み取り専用の Memory API
-├── AmaiMemoryUI/      タイムラインと記憶ブラウザの画面
+├── AmaiMemoryUI/      メインウインドウ：アクティビティ、記憶、画面の記録
 ├── AmaiCloud/         記憶の整理とアシスタントに使う任意のクラウド／サブスクリプションのクライアント
 ├── AmaiAssistant/     アシスタント（画面なし）：文脈の組み立て、記憶の検索、会話の保存
 ├── AmaiMCP/           Memory API の上に構築した MCP ツール

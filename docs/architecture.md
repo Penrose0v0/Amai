@@ -130,11 +130,19 @@ Memory Schema v1（ADR-0006）：每个分区一个 Markdown 文件；`MemoryLib
   - 完成前不采集：菜单只有"继续设置…"与"退出"；点"开始记录"才写入采集意图并开始。新授予的屏幕录制权限或改选的模型需要重启才生效时，完成时自动重启一次，重启后按采集意图开始记录。
   - 判断新用户：`amai.onboardingCompleted` 未设置且从未记录过采集状态（`amai.captureIntent`）。引导出现之前就用过 Amai 的用户直接视为已完成。
   - 隔离预览可截图检查每一步：`--memory-preview <目录> --onboarding-tour <输出目录>`（预览中授权、下载、改界面语言与完成都不生效）。
-- **主窗口**（菜单"打开 Amai"，2026-11-03 统一）：左侧"日常回顾"（时间线、每日总结）与"长期记忆"（综合、工作、健康、财务、目标）。
-  - 时间线：按日期纵向展示活动（时间、分类色条、标题、摘要、一张截图），点击后在右侧查看这段时间的截图并可删除；底部有"删除时间段"。记忆切换到主数据库之后（ADR-0014）读主数据库的活动，截图是感知数据保存的已脱敏图像，按时间段对应（`DatabaseTimelineView`，`AmaiDatabase.observationFrames`）；切换之前与隔离预览读抽取层的片段与关键帧（`ActivityTimelineView` 内的旧视图）。
-  - 每日总结：当天 daily 的日终摘要与手写笔记。
-  - 长期记忆：按分区渲染 Markdown；来源日期可跳到当天时间线。
-  - 记忆视图在 `AmaiMemoryUI`，只通过 `MemoryLibrary` 与回调工作，只读。原独立的活动检查器已移除。
+- **主窗口**（菜单"打开 Amai"，2026-12-05 重新设计）：没有侧栏，窗口顶部中央一个三段的导航，对应三层信息——
+  **活动**（你做了什么）、**记忆**（Amai 从你的活动里了解到了什么）、**屏幕记录**（Amai 实际看到了什么）。默认打开「记忆」。
+  数据都来自主数据库，不读 Markdown 记忆；界面上不出现"主数据库""记忆条目"之类的内部概念。
+  - 工具栏只有一层：中间是导航（⌘1 / ⌘2 / ⌘3），右侧是当前页的一两个操作、"更多"菜单（导出 Markdown / JSON、删除时间段）与搜索框。搜索框搜的是当前页的内容。
+  - 详情在右侧的 Inspector 里，点一条才出现，关掉后内容区恢复完整宽度。
+  - **活动**（`ActivityDayView`）：一天一页。顶部固定的日期（前一天、后一天、回到今天、点日期选一天），下面是这一天的总结（有才显示，不会为了填这一块调用模型）、按时间排列的活动（时间、标题、摘要、应用、一张这段时间的截图；离开与暂停的时段是很轻的一行）、你写的笔记。不显示活动分类与颜色。Inspector 里有这段时间的截图、证据、隐私等级、编辑与删除。这一天没有活动时说明原因：没有屏幕记录、已暂停记录、还没整理完、记忆生成没有开启是四种不同的画面（`DayStatus`）。
+  - **记忆**（`MemoryPageView`）：内容区是居中的阅读栏，顶部一排分类：全部 / 综合 / 工作 / 社交 / 目标 / 健康 / 财务。各分类按内容的性质排版（`MemoryOrganizer`，只用已有的分区、小节、状态、时间与结构化字段，不调用模型、不推断实体）：全部是最近新增、更新、撤下的记忆（更新的带上改动之前的文字）；综合是档案式的小节；工作按项目（小节名即项目名）；目标把已完成与已撤下的归进"历史"，不显示完成百分比；社交、健康、财务按小节，已撤下的归进"历史"，财务条目单独列出金额与日期。**社交没有按人物聚合**：数据里没有"这一条说的是谁"的字段。分类里用户手写的笔记显示在最上面（只读）。
+  - **屏幕记录**（`ScreenHistoryView`）：时间范围与应用筛选；没有关键词时是按时间分组的缩略图（同一天按小时，跨天按日期），有关键词时是带摘录的列表。没有截图的记录在缩略图的位置显示文字摘录并标明原因（没保存、没能脱敏、已过期、损坏）。Inspector 里是大图、屏幕文字与逐块的等级调整；识别状态、辅助功能读到的文字、各种标识收在最下面的"技术细节"里。页面按"时间 → 一组记录 → 一条记录"组织，以后加入其他设备或感知方式时多一个筛选项即可；这一版只有屏幕。
+  - 路由集中在 `MainWindowModel`：证据跳转（记忆 → 活动 / 屏幕记录）、助手回答里的来源（某个分类，或某一天的活动）、活动页发起的时间段删除（走屏幕记录的删除流程：先预览、再单独确认，删完各页重新读取）、工具栏的搜索框。
+  - 视图都在 `AmaiMemoryUI`，状态与操作在三个视图模型里（`ActivityPageModel`、`MemoryPageModel`、`ObservationBrowserModel`），存储操作以闭包注入（`MemoryManagementEnvironment`、`ObservationBrowserEnvironment`）；视图不直接接触数据库。
+  - **还没有切换到主数据库的安装**（`AppModel.memoryTruthIsDatabase == false`）仍用旧窗口 `MemoryBrowserView`：侧栏的时间线、每日总结与五个 Markdown 分区（加上屏幕记录页）。那里 Markdown 仍是记忆的真相、活动只在旧抽取层的存储里，换成新窗口会让这些用户看不到自己的数据。所有安装切换之后，旧窗口与 App 里的旧时间线（`TimelineView.swift`）可以一起删除。
+  - 截图（隔离预览里的合成数据，`docs/assets/main-window/`）：[记忆 · 全部](assets/main-window/memory-all.png)、[记忆 · 综合](assets/main-window/memory-general.png)、[记忆 · 工作与详情](assets/main-window/memory-work-inspector.png)、[记忆 · 目标](assets/main-window/memory-goals.png)、[活动](assets/main-window/activity-day.png)、[活动 · 详情](assets/main-window/activity-inspector.png)、[活动 · 还没整理完](assets/main-window/activity-not-processed.png)、[屏幕记录](assets/main-window/screen-history.png)、[屏幕记录 · 详情](assets/main-window/screen-history-inspector.png)、[屏幕记录 · 检索](assets/main-window/screen-history-search.png)、[深色外观](assets/main-window/memory-all-dark.png)、[英文 · 深色](assets/main-window/activity-inspector-en-dark.png)。
+  - 隔离预览（`--memory-preview <目录>`）打开的是新窗口：在预览目录里建一个独立的主数据库并写入合成数据（`PreviewDatabaseSeed`，全部是编出来的内容，包含各种边界情况）。`--memory-preview-tour <输出目录>` 依次截取三个页面、各记忆分类、Inspector、空状态与不同窗口大小（`MainWindowTour`；`--tour-appearance light|dark`、`--tour-only <前缀>`），`--tour-only flow` 在真实窗口里走查证据跳转、助手引用跳转、编辑、删除与隐私调整并把结果记进 `tour.log`。`--preview-recording paused|generation-off` 用来看活动页的另外两种状态；`--memory-preview-legacy` 不建库，用来检查旧窗口。
 - **运行状态**：采集、抽取、记忆、整理的详细指标在"设置 → 运行状态"；菜单中出现异常时的"查看运行状态…"直接打开该页。
 - 不包含业务逻辑；通过各层公开接口工作。
 
@@ -223,11 +231,11 @@ App 中的 `AssistantController` 负责装配：按 `config.json` 的 `assistant
 - **`AmaiMemoryAgent`**：记忆生成 Agent 的工具目录（感知数据、活动、记忆的读写与 `classify_content`）、`MemoryWriter`（全部写入校验）、`MemoryGenerationTask`（一次运行的入口）、规划与提示词。**尚未接入 App 的定时任务。**
 - **`AmaiMemoryMigration`**：Markdown 记忆导入主数据库、导出 Markdown、往返校验、归档与恢复。单独成 target，`AmaiMemory` 不依赖主数据库（iOS 原型只链接 `AmaiMemory`）。
 - **对外 MCP**：`search_observations` / `get_observation`；`search_memory` / `get_timeline` / `get_memory` 已有主数据库后端与 `get_evidence`，切换之前缺省仍读 Markdown（见 [mcp.md](mcp.md)）。
-- **界面**：感知数据浏览（检索、详情、逐块调整等级、删除时间段）与隐私设置页。
+- **界面**：主窗口的活动、记忆、屏幕记录三个页面（见 §2.4「主窗口」）与隐私设置页。
 - **Health / Finance**（D25）：新旧两条整理路径都取消了"只引用用户本人原话"的限制，按证据、归属与时效判断；旧管线的"医学诊断"小节仍要求用户本人的陈述。
 - 感知链路不依赖任何模型：本地模型没装、抽取出错时感知文本照常保存并可检索。
 
-尚未落地：图像接入采集路径、记忆生成任务的定时运行与影子运行、记忆的编辑界面、旧管线的切换。
+（上面这一段写于 P1 结束时；图像入库、记忆生成的定时运行、记忆的编辑界面与切换已在之后的阶段落地，见 refactor-plan.md §13。）
 
 ### 2.5 横切模块
 
@@ -358,7 +366,7 @@ MemoryItem（系统区块中的一条记忆，见 memory.md §3.2）
 - 文字集中在 `Resources/Localizable.xcstrings`（String Catalog）。SwiftUI 文本字面量会自动查找翻译；代码中拼出来的字符串使用 `String(localized:)`。记忆内容、提示词与语言自称（"简体中文"等）不走界面本地化。
 - `./scripts/localize.sh` 让编译器提取全部可本地化字符串（含插值占位符）并同步到 String Catalog，已有翻译保留，最后统一回仓库的 JSON 格式。新增界面文字后运行它，再补英文与日文翻译。
 - 品牌名与 OpenAI 规定的英文按钮文字（"Continue with ChatGPT"、"Manage usage" 等）标为 `shouldTranslate: false`，各语言相同。同一中文在不同位置含义不同、日文需要不同译法时，用带 `defaultValue` 的独立键（例如时间线的离开类别 `timeline.category.idle`：日文「離席」，运行状态的"空闲"为「待機中」）。
-- `Tests/AmaiCoreTests/LocalizationTests.swift` 检查每个需翻译的键都有英文与日文译文、占位符一致、日文中没有简体字，以及三种语言的权限说明齐全。界面排版用隔离预览检查：`--memory-preview <目录> --memory-preview-tour <输出目录> -AppleLanguages '(ja)'`（`--onboarding-tour` 同理）。
+- `Tests/AmaiCoreTests/LocalizationTests.swift` 检查每个需翻译的键都有英文与日文译文、占位符一致、日文中没有简体字，以及三种语言的权限说明齐全。界面排版用隔离预览检查：`--memory-preview <目录> --memory-preview-tour <输出目录> -AppleLanguages '(ja)'`（`--onboarding-tour` 同理；合成数据的语言跟随界面语言）。
 - 日期与时间一律用系统格式化（`formatted(...)`），随界面语言显示；界面语言设置识别带地区的标签（`ja-JP`、`en-GB` 等）。
 - `scripts/bundle.sh` 把 String Catalog 编译成各语言的 `.lproj` 放进 App 主 bundle，权限说明的翻译在 `Resources/InfoPlist/*.lproj`；`Info.plist` 声明 `CFBundleLocalizations`。
 

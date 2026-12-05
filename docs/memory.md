@@ -129,9 +129,9 @@ daily 时间线使用行尾 `seg:` / `conf:` / `src:` 注释（见 3.3），条�
 
 `MemoryAPI`（ADR-0008，已实现）建立在 `MemoryLibrary` 与 `MemoryIndex` 之上，是给 Agent 用的统一只读接口：`search(query, limit)`（混合检索，见 §6.2；结果是条目粒度，长期记忆的命中带来源日期，每条带相关度）、`timeline(on:)`（解析 daily 的时间线区块与日终摘要）、`memory(category, topic?)`（按小节返回条目与手写内容），每个调用先经过 `MemoryAccess` 的分区授权。只读 MCP Server `amai-mcp` 把它暴露给外部 Agent（`docs/mcp.md`）；内置助手直接调用 `MemoryAPI`，不经过 MCP。
 
-**主窗口中的长期记忆（Memory Browser，已实现）**：菜单"打开 Amai"进入，与"日常回顾"（时间线、每日总结）在同一窗口。长期记忆分为综合 / 工作 / 健康 / 财务 / 目标五个分区，右侧渲染对应文件：用户手写部分用 Foundation 原生 Markdown 解析渲染（标题、列表、引用、链接；HTML 注释不显示），系统区块按小节列出条目，每条显示来源日期，点开日期可看当天日终摘要、跳到当天时间线或打开当天记录；变更记录默认折叠。搜索覆盖五个分区与每日记录（先增量刷新索引），每日记录的结果跳到当天时间线或每日总结。工具栏可用默认编辑器打开原文件、在访达中显示记忆文件夹。窗口打开期间每 2 秒检查文件修改时间，外部编辑后自动刷新。只读，不修改记忆。界面为简体中文，Markdown 原文不翻译。
+**主窗口中的记忆（2026-12-05 重新设计）**：记忆切换到主数据库之后，主窗口的「记忆」页直接读主数据库（`MemoryPageView` / `MemoryPageModel`），不再渲染 Markdown 文件。顶部是分类（全部 / 综合 / 工作 / 社交 / 目标 / 健康 / 财务），各分类的排版见 [architecture.md](architecture.md) §2.4；点一条记忆在右侧打开详情：来源日期、结构化字段、由来、隐私等级（可调整）、是否受你的保护、证据（可跳到对应的活动或屏幕记录）与历史版本，以及新建、编辑、确认、撤下、删除。分类里用户手写的笔记（导入时系统区块之外的内容）显示在最上面，目前只读。搜索按当前分类检索（"全部"里检索全部分类）。Markdown 与 JSON 导出在"更多"菜单里。还没有切换的安装仍是旧的 Markdown 浏览窗口（五个分区渲染对应文件、来源日期跳到当天时间线、搜索覆盖分区与每日记录、外部编辑后自动刷新、只读）。
 
-开发时可用 `./scripts/memory-preview.sh` 以隔离预览模式打开记忆窗口：使用 `samples/memory-preview/` 中的合成示例与 `samples/timeline-preview/` 中的合成时间线片段（每次复制到新的临时目录），不读写真实记忆、配置与钥匙串，不启动采集、抽取、同步、整理或模型调用，也不影响正在运行的 Amai。
+开发时可用 `./scripts/memory-preview.sh` 以隔离预览模式打开主窗口：在新的临时目录里建一个独立的主数据库并写入合成数据（`PreviewDatabaseSeed`），不读写真实记忆、配置与钥匙串，不启动采集、抽取、同步、整理或模型调用，也不影响正在运行的 Amai。`samples/memory-preview/` 与 `samples/timeline-preview/` 仍复制进预览目录，供助手检查（`--assistant-check`）与旧窗口（`--memory-preview-legacy`）使用。
 
 ### 3.6 旧布局迁移（Schema v1）
 
