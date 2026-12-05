@@ -66,6 +66,19 @@ public struct MemoryManagementEnvironment: Sendable {
 
     public var now: @Sendable () -> Date
 
+    // 活动页的截图、检索与状态。都是可选的：没有提供时（主数据库不可用、测试里不关心）界面不显示对应的内容，
+    // 不会把"没有提供"表现成"没有数据"。
+    /// 按关键词检索全部日期的活动，新的在前。
+    public var searchActivities: (@Sendable (_ keywords: String) async throws -> [ActivityRecord])? = nil
+    /// 这段时间里保存了截图的屏幕记录，均匀抽取至多 `limit` 条。
+    public var frames: (@Sendable (_ from: Date, _ to: Date, _ limit: Int) async throws -> [ObservationFrame])? = nil
+    /// 读一条屏幕记录保存的截图（已脱敏）。
+    public var image: (@Sendable (_ observationId: String, _ maxHeight: Int) async throws -> ObservationImage?)? = nil
+    /// 这段时间里最新一条屏幕记录的时刻；没有时为 nil。用来判断"有屏幕记录、还没整理成活动"。
+    public var latestObservation: (@Sendable (_ from: Date, _ to: Date) async throws -> Date?)? = nil
+    /// 采集与记忆生成的运行状态，由 App 提供。为 nil 时活动页只按数据本身判断。
+    public var recordingStatus: (@Sendable () async -> RecordingStatus?)? = nil
+
     /// 真实实现：包一层主数据库。
     /// - Parameters:
     ///   - markdownLanguage: Markdown 导出的标题与小节用哪种语言写出（与记忆语言设置相同）。
@@ -75,7 +88,7 @@ public struct MemoryManagementEnvironment: Sendable {
         _ database: AmaiDatabase, isPreview: Bool, markdownLanguage: MemoryLanguage, timeZone: TimeZone = .current,
         reservedExportDirectories: [URL] = [], openEvidence: (@MainActor @Sendable (EvidenceDestination) -> Void)? = nil
     ) -> MemoryManagementEnvironment {
-        MemoryManagementEnvironment(
+        var env = MemoryManagementEnvironment(
             isPreview: isPreview,
             searchMemories: { try await database.searchMemories($0, as: .owner) },
             memory: { try await database.memory(id: $0, as: .owner) },
@@ -140,6 +153,23 @@ public struct MemoryManagementEnvironment: Sendable {
             reservedExportDirectories: reservedExportDirectories,
             now: { Date() }
         )
+        env.searchActivities = { keywords in
+            var query = ActivityQuery()
+            query.keywords = keywords
+            query.limit = 100
+            return try await database.searchActivities(query, as: .owner)
+        }
+        env.frames = { from, to, limit in try await database.observationFrames(from: from, to: to, limit: limit, as: .owner) }
+        env.image = { id, maxHeight in try await database.observationImage(id: id, as: .owner, maxHeight: maxHeight) }
+        env.latestObservation = { from, to in
+            var query = ObservationQuery()
+            query.from = from
+            query.to = to
+            query.limit = 1
+            // 检索结果按末次出现时间从新到旧。
+            return try await database.searchObservations(query, as: .owner).first?.lastSeen
+        }
+        return env
     }
 
     /// 主数据库没有打开时使用：每个操作都报同一个错误，界面显示"不可用"而不是"没有数据"。
@@ -158,6 +188,24 @@ public struct MemoryManagementEnvironment: Sendable {
             exportMarkdown: { _, _ in throw reason }, exportJSON: { _ in throw reason }, reservedExportDirectories: [],
             now: { Date() }
         )
+    }
+}
+
+// MARK: - 运行状态
+
+/// 活动页用来区分"没有活动""已暂停记录""还没整理完"的运行状态。只有状态，没有内容。
+public struct RecordingStatus: Sendable, Equatable {
+    /// 现在没有在记录屏幕（用户暂停，或采集没有运行）。
+    public var isPaused: Bool
+    /// 记忆生成是否开启：关闭时屏幕记录不会被整理成活动。
+    public var generationEnabled: Bool
+    /// 记忆生成已经整理到的时刻；不知道时为 nil。
+    public var processedUntil: Date?
+
+    public init(isPaused: Bool, generationEnabled: Bool, processedUntil: Date? = nil) {
+        self.isPaused = isPaused
+        self.generationEnabled = generationEnabled
+        self.processedUntil = processedUntil
     }
 }
 
@@ -300,9 +348,9 @@ public enum MemoryUIError: Error, Equatable, Sendable {
     public var message: String {
         switch self {
         case .storeDisabled:
-            String(localized: "主数据库没有打开（感知数据的保存已在配置文件中关闭）。")
+            String(localized: "屏幕记录的保存已在配置文件中关闭，这里暂时没有内容可以显示。")
         case .storeUnusable:
-            String(localized: "主数据库无法打开。原文件已原样保留，没有被删除或重建。")
+            String(localized: "Amai 的数据文件无法打开。原文件已原样保留，没有被删除或重建。")
         case .accessDenied:
             String(localized: "没有读取这些数据的授权。")
         case .readOnly:
@@ -310,7 +358,7 @@ public enum MemoryUIError: Error, Equatable, Sendable {
         case .notFound:
             String(localized: "这一条已经不存在，可能刚被删除。")
         case .duplicateText:
-            String(localized: "同一分区里已经有一条文字完全相同的记忆。")
+            String(localized: "同一分类里已经有一条文字完全相同的记忆。")
         case .emptyText:
             String(localized: "文字不能为空。")
         case .duplicateField:
@@ -324,7 +372,7 @@ public enum MemoryUIError: Error, Equatable, Sendable {
         case .reservedDirectory:
             String(localized: "不能导出到 Amai 正在使用的记忆目录，请选择其他文件夹。")
         case .rejected:
-            String(localized: "主数据库没有接受这次修改。")
+            String(localized: "这次修改没有被接受。")
         case .failed(let kind):
             String(localized: "操作没有完成（\(kind)）。")
         }
@@ -438,7 +486,7 @@ enum MemoryLabels {
     static func targetKind(_ target: EvidenceTarget) -> String {
         switch target {
         case .activity: String(localized: "活动")
-        case .observation: String(localized: "感知数据")
+        case .observation: String(localized: "屏幕记录")
         case .block: String(localized: "屏幕文字片段")
         }
     }

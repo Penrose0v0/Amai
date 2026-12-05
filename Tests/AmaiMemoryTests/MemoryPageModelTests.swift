@@ -9,25 +9,62 @@ private typealias Scene = MemoryUIScene
 @Suite("Memory page · browsing, detail and evidence")
 @MainActor
 struct MemoryPageBrowsingTests {
-    @Test("active memories are listed by category and section; retired and merged ones are not")
+    @Test("the page opens on All with recent changes; a category lists its active memories, retired ones and notes apart")
     func browse() async throws {
         let scene = try await Scene.make()
+        _ = try await scene.database.createNote(
+            scope: .category("goals"), body: "我自己写的目标笔记\n", privacy: PrivacyVerdict(level: .personal, basis: .user), by: .user
+        )
         let model = scene.memoryModel()
         #expect(model.phase == .idle)
         await model.refreshIfNeeded()
         #expect(model.phase == .loaded)
-        #expect(model.category == "general")
-        #expect(model.memories.map(\.id) == [scene.m2])
-        #expect(model.sections.map(\.section) == ["个人偏好"])
+        // 默认是"全部"：最近的变化，新的在前，包括已撤下的；被合并掉的不在。
+        #expect(model.category == nil)
+        #expect(model.memories.map(\.id) == [scene.m4, scene.m3, scene.m2, scene.m1])
+        #expect(model.retired.isEmpty && model.notes.isEmpty)
+        #expect(model.memories.map(MemoryOrganizer.change) == [.retired, .added, .added, .updated])
 
+        await model.show(category: "general")
+        #expect(model.memories.map(\.id) == [scene.m2])
         await model.show(category: "work")
         #expect(model.memories.map(\.id) == [scene.m1])
 
+        // 分类页：有效的记忆、已撤下的记忆与手写的笔记分开。
+        await model.show(category: "goals")
+        #expect(model.memories.isEmpty)
+        #expect(model.retired.map(\.id) == [scene.m4])
+        #expect(model.notes.map(\.body) == ["我自己写的目标笔记\n"])
+
+        // 检索只看有效的记忆，不带历史与笔记。
+        model.keywords = "跑步"
+        await model.load()
+        #expect(model.memories.isEmpty && model.retired.isEmpty && model.notes.isEmpty)
+        #expect(model.isSearchResult)
+        await model.clearSearch()
+        #expect(!model.isSearchResult && model.retired.count == 1)
+    }
+
+    @Test("switching the category closes the detail; the previous version of an updated memory is read on demand")
+    func categoryAndPreviousVersion() async throws {
+        let scene = try await Scene.make()
+        let model = scene.memoryModel()
+        await model.show(category: "finance")
+        await model.select(scene.m3)
+        model.beginEdit()
+        model.editor?.text = "11 月工资 31000 元"
+        await model.saveEditor()
+        #expect(model.selection == scene.m3)
+
         await model.show(category: nil)
-        #expect(Set(model.memories.map(\.id)) == [scene.m1, scene.m2, scene.m3])
-        #expect(!model.memories.contains { $0.id == scene.m4 || $0.id == scene.m5 })
-        // 分组保持存储层的顺序：分区、小节。
-        #expect(model.sections.map(\.id) == ["finance|收入", "general|个人偏好", "work|Amai"])
+        #expect(model.selection == nil)
+        #expect(model.memories.first?.id == scene.m3)
+        #expect(model.previousVersions.isEmpty)
+        await model.loadPreviousVersion(of: scene.m3)
+        #expect(model.previousVersions[scene.m3]?.text == "11 月工资 30000 元")
+        // 重新读取之后缓存作废。
+        await model.load()
+        #expect(model.previousVersions.isEmpty)
     }
 
     @Test("keyword search finds memories across categories")
@@ -185,7 +222,7 @@ struct MemoryPageWritingTests {
     func edit() async throws {
         let scene = try await Scene.make()
         let model = scene.memoryModel()
-        await model.load()
+        await model.show(category: "general")
         await model.select(scene.m2)
         model.beginEdit()
         #expect(model.editor?.mode == .edit(id: scene.m2))
@@ -208,7 +245,7 @@ struct MemoryPageWritingTests {
         #expect(edited.userEditedAt != nil && edited.isUserProtected)
         #expect(MemoryLabels.protectionReasons(edited) == ["你改过"])
         #expect(try await scene.database.memoryRevisions(id: scene.m2, as: .owner).map(\.section) == ["个人偏好"])
-        #expect(model.sections.map(\.section) == ["作息"])
+        #expect(model.memories.map(\.section) == ["作息"])
     }
 
     @Test("editor validation: empty text, duplicate field names and duplicate memories keep the draft open")
@@ -241,7 +278,7 @@ struct MemoryPageWritingTests {
         #expect(model.editor?.error == .duplicateText)
         #expect(model.editor?.isSaving == false)
         #expect(try await scene.memory(scene.m1)?.text == "正在开发 Amai 的截图采集")
-        #expect(model.editor?.error?.message == "同一分区里已经有一条文字完全相同的记忆。")
+        #expect(model.editor?.error?.message == "同一分类里已经有一条文字完全相同的记忆。")
     }
 
     @Test("confirming protects the memory from automatic rewrites")
@@ -264,10 +301,11 @@ struct MemoryPageWritingTests {
     func retire() async throws {
         let scene = try await Scene.make()
         let model = scene.memoryModel()
-        await model.load()
+        await model.show(category: "general")
         await model.select(scene.m2)
         await model.retireSelected()
         #expect(model.memories.isEmpty)
+        #expect(model.retired.map(\.id) == [scene.m2])
         #expect(model.selectedMemory?.status == .retired)
         #expect(try await scene.database.memoryRevisions(id: scene.m2, as: .owner).map(\.status) == [.active])
         // 撤下之后不能再编辑、确认或撤下。
@@ -338,7 +376,7 @@ struct MemoryPageGuardTests {
         let model = scene.memoryModel(isPreview: true)
         #expect(model.isReadOnly)
         await model.show(category: nil)
-        #expect(model.memories.count == 3)
+        #expect(model.memories.count == 4)
         await model.select(scene.m1)
         // 浏览、证据与历史版本照常可用。
         guard case .loaded(let items, _) = model.evidence else { throw ObservationUITestFailure() }

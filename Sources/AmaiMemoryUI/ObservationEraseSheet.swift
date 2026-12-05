@@ -12,7 +12,7 @@ struct ObservationEraseSheet: View {
     var body: some View {
         if let flow = model.erase {
             VStack(alignment: .leading, spacing: 14) {
-                Text("删除感知数据").font(.headline)
+                Text("删除屏幕记录").font(.headline)
                 if let report = flow.report {
                     finished(report)
                 } else {
@@ -39,7 +39,7 @@ struct ObservationEraseSheet: View {
             .frame(width: 520)
             .interactiveDismissDisabled(flow.isErasing)
             .confirmationDialog(
-                "永久删除这段时间的感知数据？",
+                "永久删除这段时间的屏幕记录？",
                 isPresented: Binding(get: { model.erase?.awaitingConfirmation == true }, set: { if !$0 { model.cancelEraseConfirmation() } }),
                 titleVisibility: .visible
             ) {
@@ -98,12 +98,12 @@ struct ObservationEraseSheet: View {
             case .loading:
                 HStack(spacing: 8) {
                     ProgressView().controlSize(.small)
-                    Text("正在统计这段时间内的感知数据…")
+                    Text("正在统计这段时间内的屏幕记录…")
                 }
             case .invalidRange:
                 Text("结束时间必须晚于开始时间").foregroundStyle(.orange)
             case .failed(let error):
-                Text("无法统计这段时间内的感知数据：\(error.message)")
+                Text("无法统计这段时间内的屏幕记录：\(error.message)")
                     .foregroundStyle(.orange)
                     .fixedSize(horizontal: false, vertical: true)
             case .ready(let count, let isLowerBound, let impact):
@@ -111,7 +111,7 @@ struct ObservationEraseSheet: View {
                     .fontWeight(.semibold)
                     .fixedSize(horizontal: false, vertical: true)
                 if count == 0, !isLowerBound {
-                    Text("这段时间内目前没有已保存的感知数据。继续删除会记下这段时间：还没有处理完的画面之后也不会写入。")
+                    Text("这段时间内目前没有已保存的屏幕记录。继续删除会记下这段时间：还没有处理完的画面之后也不会写入。")
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 if let impact { impactList(impact) }
@@ -183,12 +183,12 @@ struct ObservationEraseSheet: View {
         let range = rangeText(flow, locale: locale)
         if flow.scope == .moment {
             return isLowerBound
-                ? String(localized: "将删除 \(range) 这一刻的全部感知数据，不少于 \(count) 条。")
-                : String(localized: "将删除 \(range) 这一刻的全部感知数据，共 \(count) 条。")
+                ? String(localized: "将删除 \(range) 这一刻的全部屏幕记录，不少于 \(count) 条。")
+                : String(localized: "将删除 \(range) 这一刻的全部屏幕记录，共 \(count) 条。")
         }
         return isLowerBound
-            ? String(localized: "将删除 \(range) 之间的全部感知数据，不少于 \(count) 条。")
-            : String(localized: "将删除 \(range) 之间的全部感知数据，共 \(count) 条。")
+            ? String(localized: "将删除 \(range) 之间的全部屏幕记录，不少于 \(count) 条。")
+            : String(localized: "将删除 \(range) 之间的全部屏幕记录，共 \(count) 条。")
     }
 
     static func confirmationMessage(_ flow: ObservationEraseFlow, locale: Locale) -> String {
@@ -198,8 +198,8 @@ struct ObservationEraseSheet: View {
 
     static func resultLine(_ report: EraseReport) -> String {
         report.observations == 0
-            ? String(localized: "这段时间内没有已保存的感知数据。已经记下这段时间，之后不会再写入。")
-            : String(localized: "已删除 \(report.observations) 条感知数据，以及 \(report.blocks) 个不再被引用的内容块。")
+            ? String(localized: "这段时间内没有已保存的屏幕记录。已经记下这段时间，之后不会再写入。")
+            : String(localized: "已删除 \(report.observations) 条屏幕记录，以及 \(report.blocks) 个不再被引用的内容块。")
     }
 
     static func instant(_ date: Date, locale: Locale, timeZone: TimeZone = .current) -> String {

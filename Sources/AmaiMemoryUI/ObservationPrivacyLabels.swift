@@ -134,9 +134,9 @@ public enum ObservationUIError: Error, Equatable, Sendable {
     public var message: String {
         switch self {
         case .storeDisabled:
-            String(localized: "感知数据的保存已在配置文件中关闭，数据库没有打开。")
+            String(localized: "屏幕记录的保存已在配置文件中关闭。")
         case .storeUnusable:
-            String(localized: "感知数据的数据库无法打开。原文件已原样保留，没有被删除或重建。")
+            String(localized: "屏幕记录的数据文件无法打开。原文件已原样保留，没有被删除或重建。")
         case .accessDenied:
             String(localized: "没有读取这些数据的授权。")
         case .failed(let kind):

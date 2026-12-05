@@ -6,7 +6,7 @@ import SwiftUI
 
 /// 菜单栏应用入口（docs/architecture.md §2.4）。
 ///
-/// 主界面是统一窗口：日常回顾（时间线、每日总结）与长期记忆（五个分区）。
+/// 主界面是一个窗口，顶部三个页面：活动、记忆、屏幕记录（`MainWindowView`，读主数据库）。
 /// 菜单面向普通用户，只保留：状态与上次记忆更新时间、暂停 / 继续、打开 Amai（主窗口）、立即同步、
 /// 设置、退出。详细指标在"设置 → 运行状态"里，维护操作在设置的"高级"里。
 /// 正常运行时只显示一行状态；出现异常时才列出具体问题和建议操作。
@@ -30,14 +30,9 @@ struct AmaiApp: App {
         }
 
         Window("Amai", id: "main") {
-            MemoryBrowserView(
-                env: model.memoryBrowserEnvironment, controller: model.memoryBrowser, observations: model.observationBrowser,
-                memoryItems: model.memoryItems, activityRecords: model.activityRecords
-            ) { day in
-                ActivityTimelineView(model: model, day: day)
-            }
-            .background(SettingsRequestListener(model: model))
-            .followsInterfaceLanguage()
+            MainWindowContent(model: model)
+                .background(SettingsRequestListener(model: model))
+                .followsInterfaceLanguage()
         }
         .defaultSize(width: 1100, height: 720)
         // 隔离预览模式（--memory-preview）启动后直接打开主窗口。
@@ -75,6 +70,26 @@ struct AmaiApp: App {
         // 未在采集（引导刚完成、退出途中）与暂停对用户没有区别：都是"现在不记录"，用同一个图标。
         case .paused, .stopped, nil: return .paused
         case .permissionMissing, .error: return .warning
+        }
+    }
+}
+
+/// 主窗口的内容。记忆已经切换到主数据库时是新的三页窗口（活动、记忆、屏幕记录），读主数据库；
+/// 还没有切换的安装里 Markdown 仍是真相，继续用旧的 Markdown 浏览窗口。
+private struct MainWindowContent: View {
+    let model: AppModel
+
+    var body: some View {
+        if model.isPreparingPreview {
+            ProgressView().frame(minWidth: 760, minHeight: 520)
+        } else if let main = model.mainWindow {
+            MainWindowView(model: main)
+        } else {
+            MemoryBrowserView(
+                env: model.memoryBrowserEnvironment, controller: model.memoryBrowser, observations: model.observationBrowser
+            ) { day in
+                ActivityTimelineView(model: model, day: day)
+            }
         }
     }
 }
@@ -300,9 +315,9 @@ private struct MenuContent: View {
         }
     }
 
-    /// 主窗口，每次从菜单打开都回到「综合」；打开记忆文件夹的入口在窗口工具栏与设置里。
+    /// 主窗口，每次从菜单打开都回到默认页面（「记忆」）。
     private func showMain() {
-        model.memoryBrowser.showDefault()
+        model.showDefaultPage()
         openWindow(id: "main")
         NSApp.activate(ignoringOtherApps: true)
     }

@@ -4,28 +4,7 @@ import AmaiStore
 import SwiftUI
 import UniformTypeIdentifiers
 
-// 记忆页与活动页共用的小组件：只读预览的说明、操作结果的提示、证据列表、导出。
-
-/// 切换之前页面顶部的说明：这里是导入后的预览，Markdown 仍是真相。
-struct MemoryPreviewBanner: View {
-    var body: some View {
-        Label {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(MemoryLabels.previewNotice).font(.callout.weight(.medium))
-                Text(MemoryLabels.previewDetail)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-            .fixedSize(horizontal: false, vertical: true)
-        } icon: {
-            Image(systemName: "eye")
-        }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.accentColor.opacity(0.10))
-    }
-}
+// 记忆页与活动页共用的小组件：操作结果的提示、证据列表、导出。
 
 /// 操作失败的说明或成功后的提示。
 struct MemoryActionMessage: View {
@@ -193,7 +172,7 @@ struct EvidenceSection: View {
         case .activity(let record)?:
             Text(record.title.isEmpty ? String(localized: "（没有标题）") : record.title)
                 .font(.callout)
-            Text(ActivityRow.timeText(record, locale: locale))
+            Text(ActivityText.timeRange(record, locale: locale))
                 .font(.caption.monospacedDigit())
                 .foregroundStyle(.secondary)
         case .observation(let observation)?:
@@ -213,11 +192,11 @@ struct EvidenceSection: View {
                 .font(.callout)
                 .lineLimit(3)
             if let time = block.wallTime {
-                Text("\(Self.observationTitle(block.appName, block.windowTitle)) · \(time.formatted(Date.FormatStyle(date: .abbreviated, time: .standard, locale: locale)))")
+                Text(verbatim: "\(Self.observationTitle(block.appName, block.windowTitle)) · \(time.formatted(Date.FormatStyle(date: .abbreviated, time: .standard, locale: locale)))")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             } else {
-                Text("这段文字已经不在任何一条感知数据里。")
+                Text("这段文字已经不在任何一条屏幕记录里。")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -246,41 +225,54 @@ struct EvidenceSection: View {
 
 // MARK: - 导出
 
-/// 工具栏上的导出菜单：选目录，再导出 Markdown 或 JSON；结果在弹出的面板里显示。
-struct MemoryExportMenu: View {
-    @Bindable var model: MemoryExportModel
-    @State private var pending: Format?
-    @State private var choosing = false
+enum MemoryExportFormat: Sendable {
+    case markdown, json
+}
 
-    enum Format { case markdown, json }
+/// "更多"菜单里的两个导出项。选了之后由 `memoryExport(_:request:)` 接手：选目录、导出、显示结果。
+struct MemoryExportButtons: View {
+    let request: (MemoryExportFormat) -> Void
 
     var body: some View {
-        Menu {
-            Button("导出为 Markdown…") { choose(.markdown) }
-            Button("导出为 JSON…") { choose(.json) }
-        } label: {
-            Label("导出", systemImage: "square.and.arrow.up")
-        }
-        .fixedSize()
-        .disabled(model.isExporting)
-        .help("把主数据库里的记忆、活动与笔记导出到你选择的文件夹。导出只写本地文件，不会发送到任何地方。")
-        .fileImporter(isPresented: $choosing, allowedContentTypes: [.folder]) { result in
-            guard case .success(let url) = result, let format = pending else { return }
-            Task {
-                switch format {
-                case .markdown: await model.exportMarkdown(to: url)
-                case .json: await model.exportJSON(to: url)
+        Button("导出为 Markdown…") { request(.markdown) }
+        Button("导出为 JSON…") { request(.json) }
+    }
+}
+
+/// 导出的流程：选目录，再导出 Markdown 或 JSON；结果在弹出的面板里显示。导出只写本地文件，不会发送到任何地方。
+private struct MemoryExportPresenter: ViewModifier {
+    @Bindable var model: MemoryExportModel
+    @Binding var request: MemoryExportFormat?
+    @State private var format: MemoryExportFormat?
+    @State private var choosing = false
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: request) {
+                guard let requested = request else { return }
+                request = nil
+                guard !model.isExporting else { return }
+                format = requested
+                choosing = true
+            }
+            .fileImporter(isPresented: $choosing, allowedContentTypes: [.folder]) { result in
+                guard case .success(let url) = result, let format else { return }
+                Task {
+                    switch format {
+                    case .markdown: await model.exportMarkdown(to: url)
+                    case .json: await model.exportJSON(to: url)
+                    }
                 }
             }
-        }
-        .sheet(isPresented: Binding(get: { model.phase != .idle }, set: { if !$0 { model.reset() } })) {
-            MemoryExportResultView(model: model)
-        }
+            .sheet(isPresented: Binding(get: { model.phase != .idle }, set: { if !$0 { model.reset() } })) {
+                MemoryExportResultView(model: model)
+            }
     }
+}
 
-    private func choose(_ format: Format) {
-        pending = format
-        choosing = true
+extension View {
+    func memoryExport(_ model: MemoryExportModel, request: Binding<MemoryExportFormat?>) -> some View {
+        modifier(MemoryExportPresenter(model: model, request: request))
     }
 }
 
@@ -304,7 +296,7 @@ struct MemoryExportResultView: View {
                 Text(report.file.path)
                     .font(.caption.monospaced())
                     .textSelection(.enabled)
-                Text("文件里有每一条的隐私等级与来源标识，不含感知数据的原文。")
+                Text("文件里有每一条的隐私等级与来源标识，不含屏幕记录的原文。")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             case .markdown(let report, let directory):
@@ -340,7 +332,7 @@ struct MemoryExportResultView: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text("已替换 \(report.replaced.count) 个文件，原来的版本另存在：").font(.callout)
                 ForEach(report.replaced, id: \.path) { replacement in
-                    Text("\(replacement.path) → \(replacement.userCopy.lastPathComponent)")
+                    Text(verbatim: "\(replacement.path) → \(replacement.userCopy.lastPathComponent)")
                         .font(.caption.monospaced())
                 }
             }

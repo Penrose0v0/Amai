@@ -1,5 +1,6 @@
 import AmaiCore
 import AmaiMemory
+import AmaiStore
 import AppKit
 import Foundation
 import SwiftUI
@@ -8,44 +9,140 @@ import Testing
 
 private typealias Scene = MemoryUIScene
 
-/// 记忆页与活动页的渲染检查：用合成数据离屏排版，再从辅助功能树里读出界面上的文字（`ObservationUIRender`）。
+/// 主窗口、记忆页与活动页的渲染检查：用合成数据离屏排版，再从辅助功能树里读出界面上的文字（`ObservationUIRender`）。
 ///
+/// 列表里的一行是一个按钮，辅助功能把一行里的文字合成一个标签，所以对行内文字用"包含"（`shows`）检查。
 /// 这些测试能说明视图能构建和排版、关键文案出现在界面上；**不能**说明界面在真机上好看、不截断、不重叠——
-/// 没有人看过渲染结果。弹出的面板（编辑、确认删除、导出结果）在离屏窗口里不会呈现，所以单独渲染它们的内容视图。
+/// 这要在隔离预览里目视检查（`MainWindowTour`）。弹出的面板（编辑、确认删除、导出结果）与右侧的 Inspector 在离屏窗口里不一定呈现，所以单独渲染它们的内容视图。
 @Suite("Memory management UI rendering", .serialized)
 @MainActor
 struct MemoryManagementRenderingTests {
-    @Test("the memory page shows entries, sections, levels, basis, protection and evidence with dead links marked")
+    static let page = CGSize(width: 1100, height: 900)
+    static let inspector = CGSize(width: 400, height: 1400)
+
+    @Test("the memory page lists recent changes; the inspector shows levels, basis, protection and evidence with dead links marked")
     func memoryPage() async throws {
         let scene = try await Scene.make()
         let model = scene.memoryModel(opened: EvidenceProbe())
         await model.show(category: nil)
         await model.select(scene.m1)
-        let texts = ObservationUIRender.texts(of: DatabaseMemoryView(model: model), size: CGSize(width: 1100, height: 900))
+        let page = ObservationUIRender.texts(of: MemoryPageView(model: model), size: Self.page)
 
-        #expect(texts.contains("正在开发 Amai 的截图采集"))
-        #expect(texts.contains("喜欢在早上写代码"))
-        #expect(texts.contains("11 月工资 30000 元"))
-        #expect(texts.shows("个人偏好"))
-        #expect(texts.shows("Amai"))
-        #expect(texts.contains(PrivacyLabels.name(.personal)))
-        #expect(texts.contains(PrivacyLabels.name(.sensitive)))
-        #expect(texts.contains("继承自来源"))
-        #expect(texts.shows("Amai 整理生成"))
-        #expect(texts.shows("之后的整理可以改写、合并或撤下它"))
+        // 分类导航与"全部"里的最近变化（包括已撤下的那条）。
+        for name in ["全部", "综合", "工作", "社交", "目标", "健康", "财务"] { #expect(page.contains(name)) }
+        #expect(page.shows("正在开发 Amai 的截图采集"))
+        #expect(page.shows("喜欢在早上写代码"))
+        #expect(page.shows("11 月工资 30000 元"))
+        #expect(page.shows("每天跑步 5 公里"))
+        #expect(page.shows("工作 · Amai"))
+        #expect(page.shows("综合 · 个人偏好"))
+        #expect(page.shows("已撤下 · 目标"))
+        // 较高的等级才写在行上；财务条目把金额单独列出。
+        #expect(page.shows(PrivacyLabels.name(.sensitive)))
+        #expect(!page.shows(PrivacyLabels.name(.personal)))
+        #expect(page.shows("30,000 CNY"))
+        // 不向用户暴露内部概念。
+        #expect(!page.shows("主数据库"))
+        #expect(!page.shows("记忆条目"))
+        #expect(!page.shows("这里是导入后的预览"))
+        #expect(!page.shows("无法读取记忆"))
+
+        let detail = ObservationUIRender.texts(of: MemoryInspector(model: model), size: Self.inspector)
+        #expect(detail.contains("正在开发 Amai 的截图采集"))
+        // 等级继承自关键证据里最高的那个；详情里总是写出等级与它的由来。
+        let level = try #require(try await scene.memory(scene.m1)?.privacyLevel)
+        #expect(detail.shows(PrivacyLabels.name(level)))
+        #expect(detail.contains("继承自来源"))
+        #expect(detail.shows("Amai 整理生成"))
+        #expect(detail.shows("之后的整理可以改写、合并或撤下它"))
         // 证据：活动、屏幕文字片段、失效的关联。
-        #expect(texts.contains("证据"))
-        #expect(texts.contains("实现截图采集"))
-        #expect(texts.contains("func captureFrame() 实现截图"))
-        #expect(texts.contains("来源已删除"))
-        #expect(texts.contains("关键证据"))
-        #expect(texts.shows("它依据的内容已被你删除"))
-        #expect(texts.contains("查看"))
-        #expect(texts.contains("查看历史版本"))
-        #expect(texts.contains("新建记忆"))
-        #expect(texts.contains("编辑") && texts.contains("确认") && texts.contains("撤下"))
-        #expect(!texts.shows("这里是导入后的预览"))
+        #expect(detail.contains("证据"))
+        #expect(detail.contains("实现截图采集"))
+        #expect(detail.contains("func captureFrame() 实现截图"))
+        #expect(detail.contains("来源已删除"))
+        #expect(detail.contains("关键证据"))
+        #expect(detail.shows("它依据的内容已被你删除"))
+        #expect(detail.contains("查看"))
+        #expect(detail.contains("查看历史版本"))
+        #expect(detail.contains("编辑") && detail.contains("确认") && detail.contains("撤下"))
+        #expect(detail.contains("关闭详情"))
+    }
+
+    @Test("each category is laid out by its own structure")
+    func categoryLayouts() async throws {
+        let scene = try await Scene.make()
+        let database = scene.database
+        let level = DerivedPrivacy.inherited(floor: PrivacyFloor(level: .personal))
+        for (category, section, text) in [
+            ("general", "基本信息", "住在东京"), ("general", "Preferences", "prefers dark mode"),
+            ("work", "Lumen", "〔决策〕改用自建同步服务"), ("social", "关系", "小林是大学同学"), ("social", "约定", "周五和小林吃饭"),
+            ("goals", "长期目标", "三年内读完博士"), ("goals", "已完成", "通过了日语 N2"), ("health", "运动与饮食", "每周游泳两次"),
+        ] {
+            _ = try await database.createMemory(MemoryWrite(category: category, section: section, text: text, privacy: level), by: Scene.run)
+        }
+        _ = try await database.createNote(
+            scope: .category("work"), body: "这里是我自己写的项目笔记。", privacy: PrivacyVerdict(level: .personal, basis: .user), by: .user
+        )
+        let model = scene.memoryModel()
+
+        // 综合：档案式的小节，推荐小节按推荐顺序、用界面语言显示。
+        await model.show(category: "general")
+        var texts = ObservationUIRender.texts(of: MemoryPageView(model: model), size: Self.page)
+        #expect(texts.shows("基本信息") && texts.shows("个人偏好"))
+        #expect(texts.shows("住在东京") && texts.shows("prefers dark mode") && texts.shows("喜欢在早上写代码"))
+        #expect(!texts.shows("Preferences"))
+
+        // 工作：按项目；手写的笔记在最上面；条目开头的标签单独排版。
+        await model.show(category: "work")
+        texts = ObservationUIRender.texts(of: MemoryPageView(model: model), size: Self.page)
+        #expect(texts.shows("Lumen") && texts.shows("Amai"))
+        #expect(texts.shows("最近更新于"))
+        #expect(texts.shows("我的笔记") && texts.shows("这里是我自己写的项目笔记"))
+        #expect(texts.shows("决策") && texts.shows("改用自建同步服务"))
+
+        // 社交：按小节（数据里没有人物的字段，不按人物聚合）。
+        await model.show(category: "social")
+        texts = ObservationUIRender.texts(of: MemoryPageView(model: model), size: Self.page)
+        #expect(texts.shows("关系") && texts.shows("约定"))
+        #expect(texts.shows("小林是大学同学"))
+
+        // 目标：现在的目标在前，已完成与已撤下的归在"历史"里；没有进度百分比。
+        await model.show(category: "goals")
+        texts = ObservationUIRender.texts(of: MemoryPageView(model: model), size: Self.page)
+        #expect(texts.shows("长期目标") && texts.shows("三年内读完博士"))
+        #expect(texts.shows("历史") && texts.shows("已完成") && texts.shows("通过了日语 N2"))
+        #expect(texts.shows("已撤下") && texts.shows("每天跑步 5 公里"))
+        #expect(!texts.shows("%"))
+
+        // 财务：金额与小节。
+        await model.show(category: "finance")
+        texts = ObservationUIRender.texts(of: MemoryPageView(model: model), size: Self.page)
+        #expect(texts.shows("收入") && texts.shows("30,000 CNY"))
+
+        // 没有内容的分类是空状态，不是错误。
+        _ = try await database.deleteMemory(id: try #require(model.memories.first?.id), by: .user)
+        await model.load()
+        texts = ObservationUIRender.texts(of: MemoryPageView(model: model), size: Self.page)
+        #expect(texts.shows("「财务」里还没有记忆"))
         #expect(!texts.shows("无法读取记忆"))
+    }
+
+    @Test("a keyword search shows where each result lives and offers to search everything")
+    func memorySearch() async throws {
+        let scene = try await Scene.make()
+        let model = scene.memoryModel()
+        await model.show(category: "work")
+        model.keywords = "截图"
+        await model.load()
+        var texts = ObservationUIRender.texts(of: MemoryPageView(model: model), size: Self.page)
+        #expect(texts.shows("在「工作」里找到 1 条"))
+        #expect(texts.shows("在全部记忆里查找"))
+        #expect(texts.shows("工作 · Amai"))
+
+        model.keywords = "没有这个词"
+        await model.load()
+        texts = ObservationUIRender.texts(of: MemoryPageView(model: model), size: Self.page)
+        #expect(texts.shows("没有找到符合条件的记忆"))
     }
 
     @Test("a memory written by the user shows its protection, fields and revisions")
@@ -58,14 +155,21 @@ struct MemoryManagementRenderingTests {
         model.editor?.text = "11 月工资 31000 元"
         await model.saveEditor()
         await model.showRevisions()
-        let texts = ObservationUIRender.texts(of: DatabaseMemoryView(model: model), size: CGSize(width: 1100, height: 900))
+        let texts = ObservationUIRender.texts(of: MemoryInspector(model: model), size: Self.inspector)
         #expect(texts.shows("受你的保护（你写的、你改过）"))
-        #expect(texts.shows("amount：30000"))
-        #expect(texts.shows("currency：CNY"))
-        #expect(texts.contains("用户设定"))
-        #expect(texts.contains("11 月工资 30000 元"))
+        #expect(texts.shows("amount: 30000"))
+        #expect(texts.shows("currency: CNY"))
+        #expect(texts.shows("用户设定"))
+        #expect(texts.shows("11 月工资 30000 元"))
         #expect(texts.shows("被替换（你写的）"))
         #expect(texts.shows("没有记录来源关联"))
+
+        // "全部"里这条是一次更新，带上改动之前的文字。
+        await model.show(category: nil)
+        await model.loadPreviousVersion(of: scene.m3)
+        let page = ObservationUIRender.texts(of: MemoryPageView(model: model), size: Self.page)
+        #expect(page.shows("更新 · 财务 · 收入"))
+        #expect(page.shows("此前：11 月工资 30000 元"))
     }
 
     @Test("before the switch the memory page explains that it is a read-only preview")
@@ -74,38 +178,75 @@ struct MemoryManagementRenderingTests {
         let model = scene.memoryModel(isPreview: true)
         await model.load()
         await model.select(scene.m2)
-        let texts = ObservationUIRender.texts(of: DatabaseMemoryView(model: model), size: CGSize(width: 1100, height: 900))
-        #expect(texts.contains("切换之前，你的记忆仍以 Markdown 为准，这里是导入后的预览。"))
-        #expect(texts.shows("预览是只读的"))
-        #expect(texts.contains("迁移时的初值"))
-        #expect(texts.contains("2026-10-17"))
+        let page = ObservationUIRender.texts(of: MemoryPageView(model: model), size: Self.page)
+        #expect(page.shows("切换之前，你的记忆仍以 Markdown 为准，这里是导入后的预览。"))
+        #expect(page.shows("预览是只读的"))
+        let texts = ObservationUIRender.texts(of: MemoryInspector(model: model), size: Self.inspector)
+        #expect(texts.shows("迁移时的初值"))
+        #expect(texts.shows("2026-10-17"))
         #expect(texts.shows("从 Markdown 记忆导入"))
         // 只读时等级是标签，不是菜单，也没有"你可以调高或调低"的说明。
         #expect(!texts.shows("你可以调高或调低"))
     }
 
-    @Test("the activity page shows activities, the digest apart from notes, and the activity's evidence")
+    @Test("the activity page shows the day's summary, the timeline and notes on one page; the inspector shows evidence")
     func activityPage() async throws {
         let scene = try await Scene.make()
         let model = scene.activityModel(opened: EvidenceProbe())
         await model.load()
         await model.select(.activity(scene.a1))
-        let texts = ObservationUIRender.texts(of: ActivityPageView(model: model), size: CGSize(width: 1100, height: 900))
-        #expect(texts.contains("日终摘要"))
-        #expect(texts.shows("活跃 6 小时"))
-        #expect(texts.shows("活动（2）"))
-        #expect(texts.shows("笔记（1）"))
-        #expect(texts.shows("今天和小林约了周五吃饭"))
-        #expect(texts.contains("实现截图采集"))
-        #expect(texts.contains("阅读东京天气"))
-        #expect(texts.contains("在 Xcode 里写 captureFrame"))
-        // 活动不显示主题分类。
-        #expect(!texts.contains("coding"))
-        #expect(texts.contains("82%"))
-        #expect(texts.contains("感知数据"))
-        #expect(texts.shows("Xcode — AmaiDatabase.swift — Amai"))
-        #expect(texts.contains("新建笔记"))
-        #expect(!texts.shows("这里是导入后的预览"))
+        let page = ObservationUIRender.texts(of: ActivityDayView(model: model), size: Self.page)
+        // 日期：前后翻天、回到今天。
+        #expect(page.shows("前一天") && page.shows("后一天") && page.shows("今天"))
+        #expect(page.shows("今天 · "))
+        // 总结、时间线、笔记在同一页。
+        #expect(page.shows("这一天的总结"))
+        #expect(page.shows("活跃 6 小时"))
+        #expect(page.shows("实现截图采集"))
+        #expect(page.shows("阅读东京天气"))
+        #expect(page.shows("在 Xcode 里写 captureFrame"))
+        #expect(page.shows("笔记"))
+        #expect(page.shows("今天和小林约了周五吃饭"))
+        #expect(page.shows("新建笔记"))
+        #expect(page.shows("30 分钟"))
+        // 活动不显示主题分类，也不出现内部概念。
+        #expect(!page.shows("coding") && !page.shows("browsing"))
+        #expect(!page.shows("主数据库") && !page.shows("活动记录"))
+        #expect(!page.shows("这里是导入后的预览"))
+
+        let detail = ObservationUIRender.texts(of: ActivityInspector(model: model, openScreenHistory: { _, _ in }), size: Self.inspector)
+        #expect(detail.contains("实现截图采集"))
+        #expect(detail.contains("82%"))
+        #expect(detail.contains("屏幕记录"))
+        #expect(detail.shows("Xcode — AmaiDatabase.swift — Amai"))
+        #expect(detail.contains("编辑") && detail.contains("删除…"))
+        #expect(detail.shows("由 Amai 根据屏幕内容整理"))
+        #expect(detail.contains("在屏幕记录中查看这段时间"))
+    }
+
+    @Test("a day without activities says why: nothing recorded, paused, not processed yet, or generation off")
+    func dayStates() async throws {
+        #expect(DayEmptyView.text(status: nil, isToday: true).title == "今天还没有活动")
+        #expect(DayEmptyView.text(status: nil, isToday: false).title == "这一天没有活动")
+        #expect(DayEmptyView.text(status: .paused, isToday: true).title == "记录已暂停")
+        #expect(DayEmptyView.text(status: .pending(since: nil), isToday: true).offersScreenHistory)
+        #expect(DayEmptyView.text(status: .generationOff, isToday: false).detail.contains("记忆生成没有开启"))
+
+        // 昨天：有屏幕记录（Notes，10:00），没有活动，也没有总结——不为了填这一块去生成。
+        let scene = try await Scene.make()
+        let model = scene.activityModel()
+        await model.shiftDay(by: -1)
+        var texts = ObservationUIRender.texts(of: ActivityDayView(model: model, openScreenHistory: { _, _ in }), size: Self.page)
+        #expect(texts.shows("还没有整理完"))
+        #expect(texts.shows("查看屏幕记录"))
+        #expect(!texts.shows("这一天的总结"))
+        #expect(texts.shows("昨天 · "))
+
+        // 两天前：什么都没有。
+        await model.shiftDay(by: -1)
+        texts = ObservationUIRender.texts(of: ActivityDayView(model: model), size: Self.page)
+        #expect(texts.shows("这一天没有活动"))
+        #expect(!texts.shows("还没有整理完"))
     }
 
     @Test("a selected note and the preview banner on the activity page")
@@ -114,10 +255,11 @@ struct MemoryManagementRenderingTests {
         let model = scene.activityModel(isPreview: true)
         await model.load()
         await model.select(.note(scene.digest))
-        let texts = ObservationUIRender.texts(of: ActivityPageView(model: model), size: CGSize(width: 1100, height: 900))
-        #expect(texts.contains("切换之前，你的记忆仍以 Markdown 为准，这里是导入后的预览。"))
-        #expect(texts.shows("日终摘要由系统生成"))
-        #expect(texts.contains("系统生成"))
+        let page = ObservationUIRender.texts(of: ActivityDayView(model: model), size: Self.page)
+        #expect(page.shows("切换之前，你的记忆仍以 Markdown 为准，这里是导入后的预览。"))
+        let texts = ObservationUIRender.texts(of: ActivityInspector(model: model, openScreenHistory: nil), size: Self.inspector)
+        #expect(texts.shows("总结由 Amai 生成"))
+        #expect(texts.shows("系统生成"))
     }
 
     @Test("the editors and the export result render their content")
@@ -158,47 +300,41 @@ struct MemoryManagementRenderingTests {
     func failures() async throws {
         let memories = MemoryPageModel(env: .unavailable(.unusable, isPreview: false))
         await memories.load()
-        var texts = ObservationUIRender.texts(of: DatabaseMemoryView(model: memories))
+        var texts = ObservationUIRender.texts(of: MemoryPageView(model: memories))
         #expect(texts.contains("无法读取记忆"))
-        #expect(texts.shows("主数据库无法打开"))
+        #expect(texts.shows("数据文件无法打开"))
         #expect(texts.contains("重试"))
 
         let activities = ActivityPageModel(env: .unavailable(.disabled, isPreview: true), calendar: Scene.calendar)
         await activities.load()
-        texts = ObservationUIRender.texts(of: ActivityPageView(model: activities))
-        #expect(texts.contains("无法读取活动记录"))
-        #expect(texts.shows("主数据库没有打开"))
+        texts = ObservationUIRender.texts(of: ActivityDayView(model: activities))
+        #expect(texts.contains("无法读取活动"))
+        #expect(texts.shows("屏幕记录的保存已在配置文件中关闭"))
         #expect(!texts.contains("重试"))
     }
 
-    @Test("the main window lists the two pages in the sidebar and shows the selected one")
-    func sidebar() async throws {
+    @Test("the main window has three pages at the top, opens on Memory and has no sidebar entries")
+    func mainWindow() async throws {
         let scene = try await Scene.make()
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("amai-ui-\(UUID().uuidString)", isDirectory: true)
-        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: root) }
-        let env = MemoryBrowserEnvironment(
-            library: MemoryLibrary(root: root, index: nil, timeZone: Scene.calendar.timeZone),
-            search: { _ in [] }, openFile: { _ in }, reveal: { _ in }
+        let main = MainWindowModel(
+            activity: scene.activityModel(), memory: scene.memoryModel(), screen: ObservationUIFixture.model(scene.database)
         )
-        let memories = scene.memoryModel()
-        await memories.load()
-        let controller = MemoryBrowserController(selection: .memoryItems)
-        let view = MemoryBrowserView(
-            env: env, controller: controller, memoryItems: memories, activityRecords: scene.activityModel()
-        ) { _ in NoTimelineView() }
-        let texts = ObservationUIRender.texts(of: view, size: CGSize(width: 1200, height: 800))
-        #expect(texts.contains("主数据库"))
-        #expect(texts.contains("记忆条目"))
-        #expect(texts.contains("活动记录"))
-        #expect(texts.contains("喜欢在早上写代码"))
+        #expect(main.page == .memory)
+        #expect(MainPage.allCases.map(\.title) == ["活动", "记忆", "屏幕记录"])
+        await main.memory.load()
+        var texts = ObservationUIRender.texts(of: MainWindowView(model: main), size: CGSize(width: 1200, height: 800))
+        #expect(texts.shows("喜欢在早上写代码"))
+        #expect(texts.shows("新建记忆") || texts.shows("全部"))
+        for old in ["主数据库", "记忆条目", "活动记录", "长期记忆", "日常回顾", "每日总结", "在编辑器中打开"] { #expect(!texts.shows(old)) }
 
-        // 不传模型时侧栏没有这两项（App 未装配、主数据库未启用）。
-        let plain = ObservationUIRender.texts(
-            of: MemoryBrowserView(env: env, controller: MemoryBrowserController(selection: .timeline)) { _ in NoTimelineView() },
-            size: CGSize(width: 1200, height: 800)
-        )
-        #expect(!plain.contains("记忆条目"))
-        #expect(!plain.contains("主数据库"))
+        main.page = .activity
+        await main.activity.load()
+        texts = ObservationUIRender.texts(of: MainWindowView(model: main), size: CGSize(width: 1200, height: 800))
+        #expect(texts.shows("实现截图采集"))
+
+        main.page = .screen
+        await main.screen.search()
+        texts = ObservationUIRender.texts(of: MainWindowView(model: main), size: CGSize(width: 1200, height: 800))
+        #expect(texts.shows("AmaiDatabase.swift — Amai"))
     }
 }

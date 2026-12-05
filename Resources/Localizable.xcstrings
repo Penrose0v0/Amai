@@ -132,6 +132,22 @@
         }
       }
     },
+    "%@ 之后的屏幕记录还没有整理成活动，Amai 每隔一段时间整理一次。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Screen records after %@ haven't been turned into activities yet. Amai processes them every so often."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 以降の画面の記録は、まだアクティビティにまとめられていません。Amai は一定の間隔で整理します。"
+          }
+        }
+      }
+    },
     "%@ 将能读取「%@」里标为 L2 的内容，例如证件号、账户、健康和薪资信息。它读到的内容会离开这台 Mac，发送给它背后的服务；发出去之后无法收回。": {
       "localizations": {
         "en": {
@@ -272,6 +288,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld 台"
+          }
+        }
+      }
+    },
+    "%lld 小时": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld hr"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 時間"
           }
         }
       }
@@ -490,6 +522,22 @@
     "Amai": {
       "shouldTranslate": false
     },
+    "Amai 会从你的活动里了解你，把值得长期记住的内容整理在这里。你也可以自己写一条。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amai learns about you from your activities and keeps what's worth remembering here. You can also write a memory yourself."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amai はあなたのアクティビティからあなたのことを理解し、長く覚えておく価値のある内容をここにまとめます。自分で書き加えることもできます。"
+          }
+        }
+      }
+    },
     "Amai 会先退出，用 Homebrew 安装新版本后自动重新打开，通常一分钟内完成。这段时间不会记录屏幕，记忆与设置保持不变。": {
       "localizations": {
         "en": {
@@ -538,6 +586,22 @@
         }
       }
     },
+    "Amai 会把屏幕记录整理成活动，按时间显示在这里。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amai turns screen records into activities and shows them here in order."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amai は画面の記録をアクティビティにまとめ、時間順にここへ表示します。"
+          }
+        }
+      }
+    },
     "Amai 会记录什么": {
       "localizations": {
         "en": {
@@ -571,6 +635,7 @@
       }
     },
     "Amai 保存屏幕上的文字之后，会按时间显示在这里。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -651,6 +716,7 @@
       }
     },
     "Amai 整理出的长期记忆与你自己写下的记忆会按小节显示在这里。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -778,6 +844,22 @@
         }
       }
     },
+    "Amai 的数据文件无法打开。原文件已原样保留，没有被删除或重建。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amai's data file couldn't be opened. The original file was left untouched; nothing was deleted or rebuilt."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amai のデータファイルを開けませんでした。元のファイルはそのまま残っており、削除も再作成もしていません。"
+          }
+        }
+      }
+    },
     "Amai 的记忆整理请求会使用你的 ChatGPT 套餐额度。可以在 ChatGPT 设置中查看和管理用量。这与 Amai 自身的任何收费无关。": {
       "localizations": {
         "en": {
@@ -838,6 +920,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Amai 自身の記憶生成（この Mac 上のモデル、または選んだクラウドモデル）は、未分類の内容も含め、L4 以外のすべての内容を処理します。"
+          }
+        }
+      }
+    },
+    "Amai 记录屏幕之后，截图与屏幕上的文字会按时间显示在这里。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Once Amai records your screen, screenshots and on-screen text appear here in order."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amai が画面を記録すると、スクリーンショットと画面上の文字が時間順にここへ表示されます。"
           }
         }
       }
@@ -1429,6 +1527,22 @@
         }
       }
     },
+    "「%@」里还没有记忆": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No memories in “%@” yet"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%@」にはまだ記憶がありません"
+          }
+        }
+      }
+    },
     "「用了这个应用」和窗口标题各有自己的等级，都标在「应用 + 窗口标题」这一组上：调整只影响这个应用在这个窗口标题下的记录。": {
       "localizations": {
         "en": {
@@ -1911,6 +2025,7 @@
       }
     },
     "主数据库": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1927,6 +2042,7 @@
       }
     },
     "主数据库无法打开。原文件已原样保留，没有被删除或重建。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1943,6 +2059,7 @@
       }
     },
     "主数据库没有打开（感知数据的保存已在配置文件中关闭）。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1959,6 +2076,7 @@
       }
     },
     "主数据库没有接受这次修改。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1970,6 +2088,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "メインデータベースがこの変更を受け付けませんでした。"
+          }
+        }
+      }
+    },
+    "之后的屏幕记录没有整理成活动：记忆生成没有开启。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Later screen records weren't turned into activities: memory generation is off."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "これ以降の画面の記録はアクティビティにまとめられていません。記憶の生成がオフになっています。"
           }
         }
       }
@@ -2087,6 +2221,38 @@
         }
       }
     },
+    "今天还没有活动": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No activities yet today"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "今日のアクティビティはまだありません"
+          }
+        }
+      }
+    },
+    "今天还没有活动。在菜单栏的 Amai 菜单里继续记录后，新的活动会出现在这里。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No activities yet today. Resume recording from the Amai menu in the menu bar and new activities will appear here."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "今日のアクティビティはまだありません。メニューバーの Amai メニューから記録を再開すると、新しいアクティビティがここに表示されます。"
+          }
+        }
+      }
+    },
     "从": {
       "localizations": {
         "en": {
@@ -2120,6 +2286,7 @@
       }
     },
     "从已显示的结果里出现过的应用中选择": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -2136,6 +2303,7 @@
       }
     },
     "会删除：这段时间的原始录屏、感知数据（截图与屏幕文字），以及只以这些数据为依据的活动记录与记忆；还有别的依据的会保留。与时间段有重叠的录屏分段会整段删除。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -2840,6 +3008,7 @@
       }
     },
     "全部分区": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -2888,6 +3057,7 @@
       }
     },
     "共 %lld 条": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -2963,6 +3133,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "閉じる (esc)"
+          }
+        }
+      }
+    },
+    "关闭详情": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Close Details"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "詳細を閉じる"
           }
         }
       }
@@ -3059,6 +3245,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "ブロックは「アプリ + ウィンドウタイトル + 位置」で重複をまとめています。あるブロックのレベルを変えると、今回のキャプチャだけでなく、同じアプリ・同じウィンドウタイトルでこのテキストが現れたすべての回に反映されます。"
+          }
+        }
+      }
+    },
+    "内容块标识": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Block IDs"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ブロック ID"
           }
         }
       }
@@ -3160,6 +3362,7 @@
       }
     },
     "分区": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -3304,6 +3507,7 @@
       }
     },
     "删除一段时间内保存的全部感知数据": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -3383,7 +3587,24 @@
         }
       }
     },
+    "删除屏幕记录": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete Screen Records"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "画面の記録を削除"
+          }
+        }
+      }
+    },
     "删除感知数据": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -3543,7 +3764,24 @@
         }
       }
     },
+    "删除这条屏幕记录所在的时间段": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete the time range this screen record belongs to"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この画面の記録が含まれる期間を削除します"
+          }
+        }
+      }
+    },
     "删除这条感知数据所在的时间段": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -3559,7 +3797,24 @@
         }
       }
     },
+    "删除这条活动后无法恢复。引用它的记忆会保留，它们指向这条活动的来源会标为「来源已删除」。它依据的屏幕记录不会被删除，之后的整理可能再次生成类似的活动；要连同依据一起删除，请使用「删除时间段」。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deleting this activity can't be undone. Memories that cite it are kept, and their link to it is marked “source deleted”. The screen records it was based on are not deleted, so a later run may create a similar activity; to delete those too, use Delete Time Range."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このアクティビティを削除すると元に戻せません。これを引用している記憶は残り、そのリンクは「出典が削除済み」になります。根拠となった画面の記録は削除されないため、以後の整理で似たアクティビティが再び作られることがあります。根拠ごと削除するには「期間を削除」を使ってください。"
+          }
+        }
+      }
+    },
     "删除这条活动记录后无法恢复。引用它的记忆会保留，它们指向这条活动的来源会标为「来源已删除」。它依据的感知数据不会被删除，之后的整理可能再次生成类似的活动；要连同依据一起删除，请到「感知数据」里删除那段时间。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -3576,6 +3831,7 @@
       }
     },
     "删除这条活动记录？": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -3783,6 +4039,38 @@
         }
       }
     },
+    "历史": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "History"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "履歴"
+          }
+        }
+      }
+    },
+    "历史 · 已撤下 %lld 条": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "History · %lld retired"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "履歴 · 取り下げ済み %lld 件"
+          }
+        }
+      }
+    },
     "历史版本": {
       "localizations": {
         "en": {
@@ -3859,6 +4147,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "元データのバッファ"
+          }
+        }
+      }
+    },
+    "原始画面": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Raw frame"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "元の画面"
           }
         }
       }
@@ -4041,6 +4345,38 @@
         }
       }
     },
+    "只看某一个应用的屏幕记录。菜单里是已显示的结果中出现过的应用。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show screen records from one app only. The menu lists apps that have appeared in the results so far."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 つのアプリの画面の記録だけを表示します。メニューには、これまでの結果に出てきたアプリが並びます。"
+          }
+        }
+      }
+    },
+    "可以换一个关键词。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Try a different keyword."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "別のキーワードを試してください。"
+          }
+        }
+      }
+    },
     "可以换一个关键词或应用，或者扩大时间范围。": {
       "localizations": {
         "en": {
@@ -4058,6 +4394,7 @@
       }
     },
     "可以换一个关键词，或者切换到全部分区。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -4073,7 +4410,24 @@
         }
       }
     },
+    "可以换一个关键词，或者在全部记忆里查找。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Try a different keyword, or search all memories."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "別のキーワードを試すか、すべての記憶から探してください。"
+          }
+        }
+      }
+    },
     "同一分区里已经有一条文字完全相同的记忆。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -4090,6 +4444,7 @@
       }
     },
     "同一分区里已经有一条文字完全相同的记忆，没有新建；已为你选中它。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -4101,6 +4456,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "同じ分野に全く同じテキストの記憶がすでにあるため、新規作成しませんでした。その記憶を選択しました。"
+          }
+        }
+      }
+    },
+    "同一分类里已经有一条文字完全相同的记忆。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This category already has a memory with exactly the same text."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このカテゴリには、まったく同じ文面の記憶がすでにあります。"
+          }
+        }
+      }
+    },
+    "同一分类里已经有一条文字完全相同的记忆，没有新建；已为你选中它。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This category already has a memory with exactly the same text, so nothing new was created; the existing one is selected."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このカテゴリにはまったく同じ文面の記憶がすでにあるため、新しくは作成しませんでした。既存の記憶を選択しています。"
           }
         }
       }
@@ -4249,6 +4636,22 @@
         }
       }
     },
+    "回到今天": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back to today"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "今日に戻る"
+          }
+        }
+      }
+    },
     "回填范围 %lld 小时必须在 0 到 72 之间": {
       "localizations": {
         "en": {
@@ -4361,6 +4764,28 @@
         }
       }
     },
+    "在「%@」里找到 %lld 条": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%2$lld found in “%1$@”"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%1$@」で %2$lld 件見つかりました"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "new",
+            "value": "在「%1$@」里找到 %2$lld 条"
+          }
+        }
+      }
+    },
     "在任意应用里选中文字后打开对话，可以翻译、润色、解释，或带着这段文字提问。": {
       "localizations": {
         "en": {
@@ -4377,7 +4802,40 @@
         }
       }
     },
+    "在全部记忆里查找": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search All Memories"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "すべての記憶から探す"
+          }
+        }
+      }
+    },
+    "在屏幕记录中查看这段时间": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show This Period in Screen History"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この時間帯を画面の記録で見る"
+          }
+        }
+      }
+    },
     "在左侧选择一条，查看它的全部内容块和隐私等级。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -4394,6 +4852,7 @@
       }
     },
     "在左侧选择一条，查看它的来源、隐私等级、证据与历史版本。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -4410,6 +4869,7 @@
       }
     },
     "在左侧选择一条，查看详情、隐私等级与证据。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -5053,6 +5513,7 @@
       }
     },
     "导出": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -5132,7 +5593,52 @@
         }
       }
     },
+    "将删除 %@ 之间的全部屏幕记录，不少于 %lld 条。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All screen records during %1$@ will be deleted: at least %2$lld."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ の間の画面の記録をすべて削除します（%2$lld 件以上）。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "new",
+            "value": "将删除 %1$@ 之间的全部屏幕记录，不少于 %2$lld 条。"
+          }
+        }
+      }
+    },
+    "将删除 %@ 之间的全部屏幕记录，共 %lld 条。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All screen records during %1$@ will be deleted: %2$lld in total."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ の間の画面の記録をすべて削除します（計 %2$lld 件）。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "new",
+            "value": "将删除 %1$@ 之间的全部屏幕记录，共 %2$lld 条。"
+          }
+        }
+      }
+    },
     "将删除 %@ 之间的全部感知数据，不少于 %lld 条。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -5149,6 +5655,7 @@
       }
     },
     "将删除 %@ 之间的全部感知数据，共 %lld 条。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -5164,7 +5671,52 @@
         }
       }
     },
+    "将删除 %@ 这一刻的全部屏幕记录，不少于 %lld 条。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All screen records captured at %1$@ will be deleted: at least %2$lld."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ の時点の画面の記録をすべて削除します（%2$lld 件以上）。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "new",
+            "value": "将删除 %1$@ 这一刻的全部屏幕记录，不少于 %2$lld 条。"
+          }
+        }
+      }
+    },
+    "将删除 %@ 这一刻的全部屏幕记录，共 %lld 条。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All screen records captured at %1$@ will be deleted: %2$lld in total."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ の時点の画面の記録をすべて削除します（計 %2$lld 件）。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "new",
+            "value": "将删除 %1$@ 这一刻的全部屏幕记录，共 %2$lld 条。"
+          }
+        }
+      }
+    },
     "将删除 %@ 这一刻的全部感知数据，不少于 %lld 条。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -5181,6 +5733,7 @@
       }
     },
     "将删除 %@ 这一刻的全部感知数据，共 %lld 条。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -5436,6 +5989,102 @@
         }
       }
     },
+    "屏幕记录": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Screen History"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "画面の記録"
+          }
+        }
+      }
+    },
+    "屏幕记录没有整理成活动": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Screen Records Weren't Turned into Activities"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "画面の記録がアクティビティにまとめられていません"
+          }
+        }
+      }
+    },
+    "屏幕记录的保存已关闭": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saving Screen Records Is Off"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "画面の記録の保存はオフです"
+          }
+        }
+      }
+    },
+    "屏幕记录的保存已在配置文件中关闭。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saving screen records is turned off in the configuration file."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "設定ファイルで画面の記録の保存がオフになっています。"
+          }
+        }
+      }
+    },
+    "屏幕记录的保存已在配置文件中关闭，这里暂时没有内容可以显示。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saving screen records is turned off in the configuration file, so there is nothing to show here for now."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "設定ファイルで画面の記録の保存がオフになっているため、いまはここに表示できる内容がありません。"
+          }
+        }
+      }
+    },
+    "屏幕记录的数据文件无法打开。原文件已原样保留，没有被删除或重建。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The screen record data file couldn't be opened. The original file was left untouched; nothing was deleted or rebuilt."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "画面の記録のデータファイルを開けませんでした。元のファイルはそのまま残っており、削除も再作成もしていません。"
+          }
+        }
+      }
+    },
     "屏幕采集": {
       "localizations": {
         "en": {
@@ -5516,7 +6165,30 @@
         }
       }
     },
+    "已删除 %lld 条屏幕记录，以及 %lld 个不再被引用的内容块。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deleted %1$lld screen records and %2$lld text blocks that were no longer referenced."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "画面の記録 %1$lld 件と、参照されなくなったテキストブロック %2$lld 個を削除しました。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "new",
+            "value": "已删除 %1$lld 条屏幕记录，以及 %2$lld 个不再被引用的内容块。"
+          }
+        }
+      }
+    },
     "已删除 %lld 条感知数据，以及 %lld 个不再被引用的内容块。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -5672,6 +6344,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "インストール済み"
+          }
+        }
+      }
+    },
+    "已完成": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Completed"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "達成済み"
           }
         }
       }
@@ -6351,6 +7039,7 @@
       }
     },
     "引用它的记忆会保留。截图与屏幕文字不受影响，要一并删除请使用“删除时间段”。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -6544,6 +7233,38 @@
         }
       }
     },
+    "总结": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Summary"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "まとめ"
+          }
+        }
+      }
+    },
+    "总结由 Amai 生成，不在这里编辑。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The summary is written by Amai and can't be edited here."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "まとめは Amai が生成したもので、ここでは編集できません。"
+          }
+        }
+      }
+    },
     "感知": {
       "localizations": {
         "en": {
@@ -6577,6 +7298,7 @@
       }
     },
     "感知数据的保存已关闭": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -6593,6 +7315,7 @@
       }
     },
     "感知数据的保存已在配置文件中关闭，数据库没有打开。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -6609,6 +7332,7 @@
       }
     },
     "感知数据的数据库无法打开。原文件已原样保留，没有被删除或重建。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -6752,6 +7476,22 @@
         }
       }
     },
+    "截图": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Screenshots"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スクリーンショット"
+          }
+        }
+      }
+    },
     "截图出错，正在重试": {
       "localizations": {
         "en": {
@@ -6764,6 +7504,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "スクリーンショットのエラー、再試行中"
+          }
+        }
+      }
+    },
+    "截图已损坏": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Screenshot damaged"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スクリーンショット破損"
           }
         }
       }
@@ -6784,6 +7540,22 @@
         }
       }
     },
+    "截图已过期": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Screenshot expired"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スクリーンショット期限切れ"
+          }
+        }
+      }
+    },
     "截图文件损坏，无法显示。": {
       "localizations": {
         "en": {
@@ -6796,6 +7568,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "スクリーンショットのファイルが破損しているため表示できません。"
+          }
+        }
+      }
+    },
+    "截图未保存": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Screenshot withheld"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スクリーンショット未保存"
           }
         }
       }
@@ -6865,6 +7653,7 @@
       }
     },
     "截图（%lld）": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -6876,6 +7665,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "スクリーンショット（%lld）"
+          }
+        }
+      }
+    },
+    "截至 %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "As of %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 時点"
           }
         }
       }
@@ -7056,6 +7861,54 @@
         }
       }
     },
+    "找到 %lld 条活动": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld activities found"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アクティビティが %lld 件見つかりました"
+          }
+        }
+      }
+    },
+    "找到 %lld 条记忆": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld memories found"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "記憶が %lld 件見つかりました"
+          }
+        }
+      }
+    },
+    "技术细节": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Technical Details"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "技術的な詳細"
+          }
+        }
+      }
+    },
     "把 L2 开放给外部 Agent 需要你单独确认，这条授权没有保存。": {
       "localizations": {
         "en": {
@@ -7073,6 +7926,7 @@
       }
     },
     "把主数据库里的记忆、活动与笔记导出到你选择的文件夹。导出只写本地文件，不会发送到任何地方。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -7202,6 +8056,7 @@
       }
     },
     "按应用名称筛选，输入名称的一部分即可": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -7411,6 +8266,7 @@
       }
     },
     "推断结果：由模型根据屏幕内容生成，可能有误。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -7550,6 +8406,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "画面のテキストを検索"
+          }
+        }
+      }
+    },
+    "搜索活动": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search Activities"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アクティビティを検索"
           }
         }
       }
@@ -7842,7 +8714,24 @@
         }
       }
     },
+    "文件里有每一条的隐私等级与来源标识，不含屏幕记录的原文。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The file includes each item's privacy level and source identifiers, but not the original text of screen records."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ファイルには各項目のプライバシーレベルと出典の識別子が含まれますが、画面の記録の原文は含まれません。"
+          }
+        }
+      }
+    },
     "文件里有每一条的隐私等级与来源标识，不含感知数据的原文。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -7886,6 +8775,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "テキストを空にはできません。"
+          }
+        }
+      }
+    },
+    "文字识别": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Text recognition"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文字認識"
           }
         }
       }
@@ -7954,6 +8859,22 @@
         }
       }
     },
+    "新增": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "追加"
+          }
+        }
+      }
+    },
     "新建对话 (⌘N)": {
       "localizations": {
         "en": {
@@ -8002,6 +8923,22 @@
         }
       }
     },
+    "无法显示截图": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Screenshot unavailable"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スクリーンショットを表示できません"
+          }
+        }
+      }
+    },
     "无法显示截图。": {
       "localizations": {
         "en": {
@@ -8014,6 +8951,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "スクリーンショットを表示できません。"
+          }
+        }
+      }
+    },
+    "无法检索活动": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't Search Activities"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アクティビティを検索できません"
           }
         }
       }
@@ -8034,7 +8987,24 @@
         }
       }
     },
+    "无法统计这段时间内的屏幕记录：%@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't count the screen records in this period: %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この期間の画面の記録を集計できませんでした：%@"
+          }
+        }
+      }
+    },
     "无法统计这段时间内的感知数据：%@": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -8098,6 +9068,22 @@
         }
       }
     },
+    "无法读取屏幕记录": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't Load Screen Records"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "画面の記録を読み込めません"
+          }
+        }
+      }
+    },
     "无法读取已有文件 %@，为避免覆盖已停止写入": {
       "localizations": {
         "en": {
@@ -8115,6 +9101,7 @@
       }
     },
     "无法读取感知数据": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -8146,7 +9133,24 @@
         }
       }
     },
+    "无法读取活动": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't Load Activities"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アクティビティを読み込めません"
+          }
+        }
+      }
+    },
     "无法读取活动记录": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -8178,7 +9182,24 @@
         }
       }
     },
+    "无法读取这条屏幕记录": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't Load This Screen Record"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この画面の記録を読み込めません"
+          }
+        }
+      }
+    },
     "无法读取这条感知数据": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -8275,6 +9296,7 @@
       }
     },
     "日终摘要": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -8307,6 +9329,7 @@
       }
     },
     "日终摘要由系统生成，不在这里编辑。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -8339,6 +9362,7 @@
       }
     },
     "时间": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -8387,6 +9411,7 @@
       }
     },
     "时间范围": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -8542,6 +9567,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "記録を一時停止"
+          }
+        }
+      }
+    },
+    "更多": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "More"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "その他"
+          }
+        }
+      }
+    },
+    "更多操作": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "More actions"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "その他の操作"
           }
         }
       }
@@ -8809,6 +9866,22 @@
         }
       }
     },
+    "最近更新于 %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last updated %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最終更新：%@"
+          }
+        }
+      }
+    },
     "有 %lld 个文件只写了你的手写内容：其中的区块标记或代码块没有合上，加上 Amai 整理的部分会改变整个文件的读法。": {
       "localizations": {
         "en": {
@@ -8937,6 +10010,22 @@
         }
       }
     },
+    "未保存截图": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No screenshot"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スクリーンショットなし"
+          }
+        }
+      }
+    },
     "未分小节": {
       "localizations": {
         "en": {
@@ -9045,6 +10134,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "よく使われる場所に claude が見つかりません。設定でパスを指定してください"
+          }
+        }
+      }
+    },
+    "未归入项目": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No Project"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プロジェクト未分類"
           }
         }
       }
@@ -9673,6 +10778,22 @@
         }
       }
     },
+    "来自应用的界面结构，可能包括屏幕上看不到的部分。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Read from the app's interface structure; it may include parts that weren't visible on screen."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アプリの画面構造から読み取った文字で、画面に見えていない部分が含まれることがあります。"
+          }
+        }
+      }
+    },
     "查看": {
       "localizations": {
         "en": {
@@ -9733,6 +10854,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "履歴を表示"
+          }
+        }
+      }
+    },
+    "查看屏幕记录": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show Screen History"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "画面の記録を見る"
           }
         }
       }
@@ -10169,7 +11306,24 @@
         }
       }
     },
+    "正在统计这段时间内的屏幕记录…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Counting the screen records in this period…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この期間の画面の記録を集計しています…"
+          }
+        }
+      }
+    },
     "正在统计这段时间内的感知数据…": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -10218,6 +11372,7 @@
       }
     },
     "正在读取感知数据…": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -10234,6 +11389,7 @@
       }
     },
     "正在读取活动记录…": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -10250,6 +11406,7 @@
       }
     },
     "正在读取记忆…": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -10261,6 +11418,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "記憶を読み込み中…"
+          }
+        }
+      }
+    },
+    "此前：%@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Before: %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "変更前：%@"
           }
         }
       }
@@ -10479,7 +11652,24 @@
         }
       }
     },
+    "永久删除这段时间的屏幕记录？": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Permanently delete the screen records from this period?"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この期間の画面の記録を完全に削除しますか？"
+          }
+        }
+      }
+    },
     "永久删除这段时间的感知数据？": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -10576,7 +11766,24 @@
         }
       }
     },
+    "没有找到符合条件的屏幕记录": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No Matching Screen Records"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "該当する画面の記録が見つかりません"
+          }
+        }
+      }
+    },
     "没有找到符合条件的感知数据": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -10609,6 +11816,7 @@
       }
     },
     "没有摘要": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -10771,6 +11979,7 @@
       }
     },
     "活动（%lld）": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -10782,6 +11991,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "アクティビティ（%lld）"
+          }
+        }
+      }
+    },
+    "活动：你做了什么。记忆：Amai 了解到了什么。屏幕记录：Amai 实际看到了什么。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Activity: what you did. Memory: what Amai has learned. Screen History: what Amai actually saw."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アクティビティ：あなたがしたこと。記憶：Amai が理解したこと。画面の記録：Amai が実際に見たもの。"
           }
         }
       }
@@ -11056,6 +12281,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "エージェントがメインデータベースの画面の記録を読み、アクティビティと長期記憶を書きます。切り替えるまでは既存の Markdown の記憶が正本で、ここでの結果は比較用にメインデータベースにだけ保存され、記憶ファイルは変更しません。エンジンは「記憶の整理」で選んだモデルを使います。クラウドのエンジンを選ぶと、L4（パスワード、キー、パスワードマネージャー）以外の画面の文字が送られる可能性があります。使えるモデルがないときは、画面の記録からモデルを使わない仮のタイムラインだけを書きます。"
+          }
+        }
+      }
+    },
+    "由 Amai 根据屏幕内容整理，可能有误。你编辑之后，它就受你的保护。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Written by Amai from what was on screen; it may be wrong. Once you edit it, it is protected by you."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amai が画面の内容からまとめたもので、誤りを含むことがあります。あなたが編集すると、以後はあなたの保護下に置かれます。"
           }
         }
       }
@@ -11589,6 +12830,22 @@
         }
       }
     },
+    "窗口范围": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Window frame"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ウインドウの範囲"
+          }
+        }
+      }
+    },
     "立即同步": {
       "localizations": {
         "en": {
@@ -11670,6 +12927,7 @@
       }
     },
     "笔记（%lld）": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -12326,6 +13584,22 @@
         }
       }
     },
+    "脱敏规则版本": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Redaction version"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "マスキング規則のバージョン"
+          }
+        }
+      }
+    },
     "自动分类": {
       "localizations": {
         "en": {
@@ -12503,6 +13777,22 @@
         }
       }
     },
+    "触发方式": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trigger"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "トリガー"
+          }
+        }
+      }
+    },
     "订阅额度已用尽": {
       "localizations": {
         "en": {
@@ -12547,6 +13837,54 @@
           "stringUnit": {
             "state": "translated",
             "value": "記録 %lld 件 · テキスト %lld 件"
+          }
+        }
+      }
+    },
+    "记录已暂停": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recording Paused"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "記録は一時停止中です"
+          }
+        }
+      }
+    },
+    "记录已暂停。继续记录后，新的活动会出现在这里。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recording is paused. New activities will appear here once you resume."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "記録は一時停止中です。再開すると、新しいアクティビティがここに表示されます。"
+          }
+        }
+      }
+    },
+    "记录标识": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Record ID"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "記録 ID"
           }
         }
       }
@@ -12680,6 +14018,7 @@
       }
     },
     "记忆条目": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -12739,6 +14078,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "記憶生成は画面の記録を検索して読みます。L4（パスワード、キー、パスワードマネージャーの内容）を除き、画面の文字、ウインドウのタイトル、アプリ名が %@ に送られる可能性があります。スクリーンショットは「プライバシー」でクラウドのエンジンへの画像送信を許可した場合にだけ送られます。ここでいつでもオフにするか、ローカルモデルに戻せます。"
+          }
+        }
+      }
+    },
+    "记忆生成引擎的授权没有更新：%@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The memory generation engine's authorization wasn't updated: %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "記憶生成エンジンの許可を更新できませんでした：%@"
           }
         }
       }
@@ -13368,6 +14723,22 @@
         }
       }
     },
+    "辅助功能读到的文字（%lld 块）": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Text Read via Accessibility (%lld blocks)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アクセシビリティで読み取った文字（%lld ブロック）"
+          }
+        }
+      }
+    },
     "输入密码时、密码管理器等被排除的应用、暂停期间。": {
       "localizations": {
         "en": {
@@ -13412,6 +14783,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "移行時の初期値"
+          }
+        }
+      }
+    },
+    "过去 7 天": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Past 7 Days"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "過去 7 日間"
           }
         }
       }
@@ -13560,6 +14947,38 @@
         }
       }
     },
+    "还没有整理完": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not Processed Yet"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "まだ整理が終わっていません"
+          }
+        }
+      }
+    },
+    "还没有记忆": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No Memories Yet"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "まだ記憶がありません"
+          }
+        }
+      }
+    },
     "还没有设置账户：请先在「模型」页的记忆整理里填写 API Key 或登录。": {
       "localizations": {
         "en": {
@@ -13592,6 +15011,54 @@
         }
       }
     },
+    "这一天有屏幕记录，但记忆生成没有开启。在设置里开启后，Amai 会把屏幕记录整理成活动与记忆。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "There are screen records for this day, but memory generation is off. Turn it on in Settings and Amai will turn screen records into activities and memories."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この日には画面の記録がありますが、記憶の生成がオフになっています。設定でオンにすると、Amai が画面の記録をアクティビティと記憶にまとめます。"
+          }
+        }
+      }
+    },
+    "这一天没有屏幕记录，或者记录已经超过保留期限。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "There are no screen records for this day, or they are past the retention period."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この日の画面の記録がないか、保存期間を過ぎています。"
+          }
+        }
+      }
+    },
+    "这一天没有活动": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No Activities on This Day"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この日のアクティビティはありません"
+          }
+        }
+      }
+    },
     "这一天没有活动记录": {
       "localizations": {
         "en": {
@@ -13609,6 +15076,7 @@
       }
     },
     "这一天没有活动记录。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -13636,6 +15104,54 @@
           "stringUnit": {
             "state": "translated",
             "value": "この日は活動記録がないか、まだ整理されていません。"
+          }
+        }
+      }
+    },
+    "这一天的屏幕记录还没有整理成活动。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This day's screen records haven't been turned into activities yet."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この日の画面の記録は、まだアクティビティにまとめられていません。"
+          }
+        }
+      }
+    },
+    "这一天的屏幕记录还没有整理成活动。Amai 每隔一段时间整理一次，稍后再来看。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This day's screen records haven't been turned into activities yet. Amai processes them every so often; check back later."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この日の画面の記録は、まだアクティビティにまとめられていません。Amai は一定の間隔で整理しますので、しばらくしてからご覧ください。"
+          }
+        }
+      }
+    },
+    "这一天的总结": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Summary of the Day"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この日のまとめ"
           }
         }
       }
@@ -13689,6 +15205,7 @@
       }
     },
     "这一天还没有笔记。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -13700,6 +15217,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "この日のメモはまだありません。"
+          }
+        }
+      }
+    },
+    "这一天还没有笔记。笔记按你写下的原样保存，只有你能修改。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No notes for this day yet. Notes are saved exactly as you write them, and only you can change them."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この日のメモはまだありません。メモは書いたとおりに保存され、変更できるのはあなただけです。"
           }
         }
       }
@@ -13994,7 +15527,24 @@
         }
       }
     },
+    "这条屏幕记录已不存在": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This Screen Record No Longer Exists"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この画面の記録はもう存在しません"
+          }
+        }
+      }
+    },
     "这条感知数据已不存在": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -14043,6 +15593,7 @@
       }
     },
     "这条消息会带上当前窗口的截图。点击取消。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -14186,6 +15737,22 @@
         }
       }
     },
+    "这次修改没有被接受。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This change wasn't accepted."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この変更は受け付けられませんでした。"
+          }
+        }
+      }
+    },
     "这次要写的内容放在导出文件夹的 .conflicts 里，可以先比较两个版本。": {
       "localizations": {
         "en": {
@@ -14218,7 +15785,24 @@
         }
       }
     },
+    "这段文字已经不在任何一条屏幕记录里。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This text is no longer part of any screen record."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この文字は、もうどの画面の記録にも含まれていません。"
+          }
+        }
+      }
+    },
     "这段文字已经不在任何一条感知数据里。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -14234,7 +15818,24 @@
         }
       }
     },
+    "这段时间内没有已保存的屏幕记录。已经记下这段时间，之后不会再写入。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "There were no saved screen records in this period. The period has been noted, so nothing will be written into it later."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この期間に保存済みの画面の記録はありませんでした。この期間は記録済みのため、以後ここに書き込まれることはありません。"
+          }
+        }
+      }
+    },
     "这段时间内没有已保存的感知数据。已经记下这段时间，之后不会再写入。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -14250,7 +15851,24 @@
         }
       }
     },
+    "这段时间内目前没有已保存的屏幕记录。继续删除会记下这段时间：还没有处理完的画面之后也不会写入。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "There are no saved screen records in this period right now. If you continue, the period is noted: frames still being processed won't be written later either."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この期間には、いまのところ保存済みの画面の記録がありません。このまま削除するとこの期間が記録され、処理中の画面も以後書き込まれません。"
+          }
+        }
+      }
+    },
     "这段时间内目前没有已保存的感知数据。继续删除会记下这段时间：还没有处理完的画面之后也不会写入。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -14282,7 +15900,24 @@
         }
       }
     },
+    "这段时间没有屏幕记录": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No Screen Records in This Period"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この期間の画面の記録はありません"
+          }
+        }
+      }
+    },
     "这段时间没有感知数据": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -14331,6 +15966,7 @@
       }
     },
     "这里还没有记忆": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -14509,6 +16145,7 @@
       }
     },
     "选择一条感知数据": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -14525,6 +16162,7 @@
       }
     },
     "选择一条活动或笔记": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -14541,6 +16179,7 @@
       }
     },
     "选择一条记忆": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -14568,6 +16207,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "画面理解モデルを選ぶ"
+          }
+        }
+      }
+    },
+    "选择日期": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a date"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "日付を選択"
           }
         }
       }
@@ -14732,6 +16387,22 @@
         }
       }
     },
+    "采集批次": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Capture"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "キャプチャ"
+          }
+        }
+      }
+    },
     "重新启动": {
       "localizations": {
         "en": {
@@ -14765,6 +16436,7 @@
       }
     },
     "重新启动后生效": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -14813,6 +16485,7 @@
       }
     },
     "重新检索": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -14840,6 +16513,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "再生成"
+          }
+        }
+      }
+    },
+    "重新读取这段时间的屏幕记录": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reload the screen records for this period"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この期間の画面の記録を読み込み直します"
           }
         }
       }
@@ -14942,6 +16631,7 @@
       }
     },
     "随这条消息带上当前窗口的截图": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -15033,6 +16723,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "ログインが必要です：%@"
+          }
+        }
+      }
+    },
+    "页面": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Page"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ページ"
           }
         }
       }

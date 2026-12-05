@@ -115,8 +115,23 @@ final class AppModel {
     /// 开发用的隔离预览模式（`--memory-preview <目录>`）：只打开记忆窗口浏览该目录下的 memory/，
     /// 时间线读取 support/extracted/ 中的合成片段。
     let isMemoryPreview: Bool
+    /// 隔离预览正在往它自己的主数据库里写合成数据；写完之前主窗口只显示进度。
+    private(set) var isPreparingPreview = false
 
     private enum PreviewMode: Error { case ready }
+
+    /// 隔离预览：第一次在这个目录里打开时写入合成数据。同一个目录再次打开时沿用上次的内容（包括在预览里做的修改）。
+    private func preparePreviewDatabase(_ database: AmaiDatabase) async {
+        defer { isPreparingPreview = false }
+        do {
+            guard try database.memoryTruthSwitchedAt() == nil else { return }
+            let language = Locale.preferredLanguages.first.flatMap(MemoryLanguage.init(languageTag:)) ?? .default
+            try await PreviewDatabaseSeed.populate(database, language: PreviewDatabaseSeed.Language(rawValue: language.rawValue) ?? .zhHans)
+            try await database.markMemoryTruthDatabase()
+        } catch {
+            AmaiLog.logger("app").error("preview seed failed: \(String(describing: error), privacy: .public)")
+        }
+    }
 
     private static func memoryPreviewDirectory() -> URL? {
         let args = CommandLine.arguments
@@ -166,8 +181,13 @@ final class AppModel {
                     root: config.memory.rootURL,
                     database: try MemoryIndexDatabase(path: resolved.index.appendingPathComponent("memory.sqlite").path)
                 )
-                // 只读取预览目录中已有的合成片段供时间线展示；没有抽取流水线写入。
+                // 只读取预览目录中已有的合成片段供旧时间线展示；没有抽取流水线写入。
                 store = try ExtractionStore(root: resolved.extracted)
+                // 主窗口读主数据库：预览目录里建一个独立的库，稍后写入合成数据（`PreviewDatabaseSeed`）。
+                // `--memory-preview-legacy` 不建库，用来检查还没有切换时的旧窗口（Markdown 样本与合成时间线片段）。
+                if !CommandLine.arguments.contains("--memory-preview-legacy") {
+                    observationStore = try AmaiDatabase(directory: resolved.store)
+                }
                 throw PreviewMode.ready
             }
             let resolved = try AmaiPaths.standard()
@@ -323,7 +343,10 @@ final class AppModel {
         }
         // 记忆的真相（ADR-0014，切换由 `amai-store memory-switch execute` 在用户确认后执行，标记在数据库里）。
         // 切换之后旧的抽取、同步与整理都不再启动：它们只为写 Markdown 记忆服务，而 Markdown 现在是数据库的导出。
-        let truthIsDatabase = ((try? observationStore?.memoryTruthSwitchedAt()) ?? nil) != nil
+        // 隔离预览里的库只有合成数据，直接当作已经切换。
+        let truthIsDatabase = preview != nil
+            ? observationStore != nil
+            : ((try? observationStore?.memoryTruthSwitchedAt()) ?? nil) != nil
         if truthIsDatabase {
             pipeline = nil
             memorySync = nil
@@ -357,6 +380,7 @@ final class AppModel {
         self.modelTag = config.extraction.modelTag
         self.modelInstalled = LocalInferenceBackend.isInstalled(tag: config.extraction.modelTag)
         self.isMemoryPreview = preview != nil
+        self.isPreparingPreview = preview != nil && observationStore != nil
         self.showsOnboarding = preview == nil
             ? startupError == nil && Self.needsOnboarding()
             : CommandLine.arguments.contains("--onboarding-tour")
@@ -388,8 +412,12 @@ final class AppModel {
         if truthIsDatabase, preview == nil, let observationStore {
             startMemoryExport(observationStore, root: config.memory.rootURL, language: config.memory.language)
         }
-        if let observationStore {
+        // 预览里的库不做后台维护：按保留期限清理会把合成数据里"很久以前"的那几条删掉。
+        if let observationStore, preview == nil {
             startObservationMaintenance(observationStore, bridge: observationBridge, retentionDays: config.observations.textRetentionDays)
+        }
+        if preview != nil, let observationStore {
+            Task { await self.preparePreviewDatabase(observationStore) }
         }
         // 迁移失败时不启动整理：整理会写 general.md / work.md，而旧文件还没搬完。
         if let consolidator, migrationError == nil {
@@ -767,8 +795,21 @@ final class AppModel {
 
     // MARK: - Memory browser
 
-    /// 主窗口的界面状态（当前页面、日期、搜索等）。从菜单打开主窗口时重置为「综合」。
+    /// 主窗口（记忆已经切换到主数据库时）：活动、记忆、屏幕记录三个页面与它们之间的跳转。
+    /// 还没有切换的安装为 nil，主窗口仍是旧的 Markdown 浏览窗口（`memoryBrowser`）。
+    @ObservationIgnored private(set) lazy var mainWindow: MainWindowModel? = {
+        guard memoryTruthIsDatabase, let activityRecords, let memoryItems, let observationBrowser else { return nil }
+        return MainWindowModel(activity: activityRecords, memory: memoryItems, screen: observationBrowser)
+    }()
+
+    /// 旧主窗口的界面状态（当前页面、日期、搜索等）。只在还没有切换到主数据库时使用。
     let memoryBrowser = MemoryBrowserController()
+
+    /// 从菜单打开主窗口：回到默认页面（新窗口是「记忆」，旧窗口是「综合」）。
+    func showDefaultPage() {
+        mainWindow?.showDefault()
+        memoryBrowser.showDefault()
+    }
 
     /// 记忆窗口使用的只读接口（与今后的外部 Agent 接入共用）。
     var memoryLibrary: MemoryLibrary {
@@ -952,9 +993,17 @@ final class AppModel {
         return nil
     }
 
-    /// 助手回答里的记忆来源被点击：在主窗口打开对应的分区或那一天的时间线。
+    /// 助手回答里的记忆来源被点击：在主窗口打开对应的分类，或那一天的活动。
     func openMemorySource(_ source: MemorySource) {
-        if source.category == .daily, let date = source.date {
+        if let mainWindow {
+            Task {
+                if source.category == .daily, let date = source.date {
+                    await mainWindow.showActivity(day: date)
+                } else {
+                    await mainWindow.showMemory(category: source.category == .daily ? nil : source.category.rawValue)
+                }
+            }
+        } else if source.category == .daily, let date = source.date {
             memoryBrowser.show(.timeline, dayName: date)
         } else {
             memoryBrowser.clearSearch()
@@ -1250,9 +1299,9 @@ final class AppModel {
 
     // MARK: - Observation browser & privacy settings
 
-    /// 主窗口"感知数据"页的模型。隔离预览模式下没有这一页。
+    /// 主窗口"屏幕记录"页的模型。隔离预览里只有带合成数据库时才有（`--memory-preview-legacy` 没有）。
     @ObservationIgnored private(set) lazy var observationBrowser: ObservationBrowserModel? = {
-        guard !isMemoryPreview else { return nil }
+        if isMemoryPreview, observationStore == nil { return nil }
         guard let database = observationStore else {
             return ObservationBrowserModel(env: .unavailable(configuration.observations.enabled ? .unusable : .disabled))
         }
@@ -1292,43 +1341,53 @@ final class AppModel {
         }
     }
 
-    /// 主数据库里的记忆与活动（P6）。切换之前（重构 §9 第 5 步，需用户确认）只读预览：
-    /// 记忆仍以 Markdown 为准，这里显示的是导入后的影子数据。隔离预览模式下没有这两页。
+    /// 主数据库是不是记忆的真相（ADR-0014 的切换是否已经执行）。为真时主窗口是 `MainWindowView`，读主数据库；
+    /// 否则记忆仍以 Markdown 为准，主窗口是旧的 Markdown 浏览窗口。
     let memoryTruthIsDatabase: Bool
 
     @ObservationIgnored private(set) lazy var memoryManagementEnvironment: MemoryManagementEnvironment? = {
-        guard !isMemoryPreview else { return nil }
+        if isMemoryPreview, observationStore == nil { return nil }
         guard let database = observationStore else {
             return .unavailable(configuration.observations.enabled ? .unusable : .disabled, isPreview: true)
         }
-        return .database(
+        var env = MemoryManagementEnvironment.database(
             database, isPreview: !memoryTruthIsDatabase, markdownLanguage: memoryLanguage,
             reservedExportDirectories: [memoryRoot],
             openEvidence: { [weak self] destination in self?.openEvidence(destination) }
         )
+        env.recordingStatus = { [weak self] in await self?.recordingStatus() }
+        return env
     }()
 
     @ObservationIgnored private(set) lazy var memoryItems: MemoryPageModel? = memoryManagementEnvironment.map { MemoryPageModel(env: $0) }
     @ObservationIgnored private(set) lazy var activityRecords: ActivityPageModel? = memoryManagementEnvironment.map { ActivityPageModel(env: $0) }
 
-    /// 从记忆或活动的证据跳到对应的活动或感知数据。
+    /// 从记忆或活动的证据跳到对应的活动或屏幕记录。
     private func openEvidence(_ destination: EvidenceDestination) {
-        switch destination {
-        case .activity(let id, let day):
-            memoryBrowser.selection = .activityRecords
-            if let activityRecords { Task { await activityRecords.show(activityId: id, day: day) } }
-        case .observation(let id, let wallTime):
-            guard let observationBrowser else { return }
-            memoryBrowser.selection = .observations
-            observationBrowser.timeRange = .custom
-            observationBrowser.customStart = wallTime.addingTimeInterval(-60)
-            observationBrowser.customEnd = wallTime.addingTimeInterval(60)
-            // search() 会清掉不在结果里的选择，所以先检索再选中。
-            Task {
-                await observationBrowser.search()
-                await observationBrowser.select(id)
-            }
+        guard let mainWindow else { return }
+        Task { await mainWindow.open(destination) }
+    }
+
+    /// 活动页用来区分"已暂停记录""还没整理完""记忆生成没有开启"的运行状态。只有状态与时刻。
+    private func recordingStatus() async -> RecordingStatus? {
+        if isMemoryPreview {
+            // 预览里没有采集与记忆生成：默认当作在正常运行；`--preview-recording paused|generation-off` 用来检查另外两种状态。
+            let args = CommandLine.arguments
+            let mode = args.firstIndex(of: "--preview-recording").flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil }
+            return RecordingStatus(isPaused: mode == "paused", generationEnabled: mode != "generation-off")
         }
+        guard let observationStore else { return nil }
+        let isPaused: Bool
+        switch status?.state {
+        case .paused, .stopped, .permissionMissing: isPaused = true
+        // 还在启动时不下结论。
+        case .running, .error, nil: isPaused = false
+        }
+        var processed: Date?
+        for cursor in [MemoryGenerationRunner.incrementalCursor, MemoryGenerationRunner.fallbackIncrementalCursor] {
+            if let time = try? await observationStore.cursor(cursor) { processed = max(processed ?? time, time) }
+        }
+        return RecordingStatus(isPaused: isPaused, generationEnabled: configuration.memoryGeneration.enabled, processedUntil: processed)
     }
 
     private func eraseFromBrowser(from start: Date, to end: Date) async throws -> EraseReport {
@@ -1491,49 +1550,6 @@ final class AppModel {
         try? await memorySync?.rewrite(day: segment.timeRange.start)
     }
 
-
-    // MARK: - 时间线（主数据库）
-
-    /// 切换之后（ADR-0014）时间线读主数据库的活动与感知数据的图像；之前与隔离预览仍读旧抽取层的片段。
-    var timelineReadsDatabase: Bool { memoryTruthIsDatabase && observationStore != nil }
-
-    func activities(on day: Date) async -> [ActivityRecord] {
-        guard let observationStore else { return [] }
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = "yyyy-MM-dd"
-        var query = ActivityQuery()
-        query.day = formatter.string(from: day)
-        query.limit = 1000
-        do {
-            return try await observationStore.searchActivities(query, as: .owner).sorted { $0.start < $1.start }
-        } catch {
-            AmaiLog.logger("app").error("timeline activities failed: \(String(describing: type(of: error)), privacy: .public)")
-            return []
-        }
-    }
-
-    /// 这段时间里保存了截图的感知数据，均匀抽取至多 `limit` 张。
-    func frames(from start: Date, to end: Date, limit: Int) async -> [ObservationFrame] {
-        (try? await observationStore?.observationFrames(from: start, to: end, limit: limit, as: .owner)) ?? []
-    }
-
-    func image(ofObservation id: String, maxHeight: Int) async -> NSImage? {
-        guard case .image(let image, _, _) = try? await observationStore?.observationImage(id: id, as: .owner, maxHeight: maxHeight) else {
-            return nil
-        }
-        return NSImage(cgImage: image, size: .zero)
-    }
-
-    /// 用户在时间线上删除一条活动。引用它的记忆保留（关联标为来源已删除）；Markdown 导出在下一次导出时更新。
-    func deleteActivity(id: String) async -> Bool {
-        do {
-            return try await observationStore?.deleteActivity(id: id, by: .user) ?? false
-        } catch {
-            AmaiLog.logger("app").error("timeline delete activity failed: \(String(describing: type(of: error)), privacy: .public)")
-            return false
-        }
-    }
 
     func thumbnail(for evidence: Evidence, maxHeight: Int = 360) async -> NSImage? {
         guard let reader else { return nil }

@@ -4,11 +4,23 @@ import AmaiMemoryUI
 import AppKit
 import Foundation
 
-/// 开发用：在隔离预览模式（`--memory-preview <目录> --memory-preview-tour <输出目录>`）中依次切换记忆窗口的状态并截图，
-/// 用于在真机上检查完整窗口。只截取本应用自己的记忆窗口，只读写预览目录中的合成数据。
+/// 开发用：在隔离预览模式（`--memory-preview <目录> --memory-preview-tour <输出目录>`）中依次切换主窗口的状态并截图，
+/// 用于在真机上检查完整窗口。只截取本应用自己的窗口，只读写预览目录中的合成数据。
+/// 新主窗口的流程在 `MainWindowTour`；这里还留着旧主窗口（`--memory-preview-legacy`）的流程与几项发布前检查。
 @MainActor
 enum MemoryPreviewTour {
     static func run(model: AppModel, output: URL) async {
+        // 等合成数据写完、主窗口的模型就绪。
+        for _ in 0..<120 where model.isPreparingPreview { try? await Task.sleep(for: .milliseconds(250)) }
+        if let main = model.mainWindow {
+            await MainWindowTour.run(model: model, main: main, output: output)
+        } else {
+            await runLegacy(model: model, output: output)
+        }
+    }
+
+    /// 旧主窗口（`--memory-preview-legacy`）的截图流程。
+    private static func runLegacy(model: AppModel, output: URL) async {
         let fm = FileManager.default
         try? fm.createDirectory(at: output, withIntermediateDirectories: true)
         var log: [String] = []

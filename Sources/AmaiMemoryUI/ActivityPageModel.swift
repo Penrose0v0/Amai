@@ -46,11 +46,21 @@ public enum DayDeletionPrompt: Sendable, Equatable {
     public var message: String {
         switch self {
         case .activity:
-            String(localized: "删除这条活动记录后无法恢复。引用它的记忆会保留，它们指向这条活动的来源会标为「来源已删除」。它依据的感知数据不会被删除，之后的整理可能再次生成类似的活动；要连同依据一起删除，请到「感知数据」里删除那段时间。")
+            String(localized: "删除这条活动后无法恢复。引用它的记忆会保留，它们指向这条活动的来源会标为「来源已删除」。它依据的屏幕记录不会被删除，之后的整理可能再次生成类似的活动；要连同依据一起删除，请使用「删除时间段」。")
         case .note:
             String(localized: "删除这条笔记后无法恢复。")
         }
     }
+}
+
+/// 这一天除了活动之外需要告诉用户的情况：为什么这里没有（或还没有）活动。
+public enum DayStatus: Sendable, Equatable {
+    /// 现在没有在记录屏幕。只在看今天时给出。
+    case paused
+    /// 这一天有屏幕记录还没有整理成活动。`since` 是最后一条活动结束的时刻；一条活动都没有时为 nil。
+    case pending(since: Date?)
+    /// 这一天有屏幕记录，但记忆生成没有开启，所以不会整理成活动。
+    case generationOff
 }
 
 /// 活动页的状态与操作：按日期列出主数据库里的活动，当天的日终摘要与用户笔记分开显示；
@@ -73,8 +83,18 @@ public final class ActivityPageModel {
     /// 当天用户写下的笔记（含从旧 daily 文件导入的手写内容）。
     public private(set) var userNotes: [NoteRecord] = []
 
+    /// 这一天为什么没有（或还没有）活动；没有需要说明的情况时为 nil。随 `load()` 更新。
+    public private(set) var dayStatus: DayStatus?
+
     public private(set) var selection: DayItem?
     public private(set) var evidence = EvidencePhase.none
+
+    /// 检索框里的关键词，由界面直接编辑；调用 `search()` 后生效。
+    public var keywords = ""
+    /// 非 nil 时显示检索结果（全部日期的活动，新的在前），而不是某一天。
+    public private(set) var searchResults: [ActivityRecord]?
+    public private(set) var searchError: MemoryUIError?
+    public private(set) var isSearching = false
 
     public private(set) var isWorking = false
     public private(set) var actionError: MemoryUIError?
@@ -89,6 +109,7 @@ public final class ActivityPageModel {
     private let env: MemoryManagementEnvironment
     private let calendar: Calendar
     private var generation = 0
+    private var searchGeneration = 0
 
     public init(env: MemoryManagementEnvironment, calendar: Calendar = .current) {
         self.env = env
@@ -101,6 +122,16 @@ public final class ActivityPageModel {
     public var canOpenEvidence: Bool { env.openEvidence != nil }
     public var dayKey: String { MemoryLabels.dayKey(day, calendar: calendar) }
     public var isToday: Bool { calendar.isDate(day, inSameDayAs: env.now()) }
+    public var canSearch: Bool { env.searchActivities != nil }
+    /// 活动的截图：这段时间里有截图的屏幕记录，以及读图。没有提供时界面不显示截图。
+    var frameLoader: (@Sendable (_ from: Date, _ to: Date, _ limit: Int) async throws -> [ObservationFrame])? { env.frames }
+    var imageLoader: ScreenshotLoader? { env.image }
+    var displayCalendar: Calendar { calendar }
+    var currentTime: Date { env.now() }
+
+    /// 最后一条活动结束之后多久还有屏幕记录，才算"还没整理完"。记忆生成按屏幕记录的时刻写活动的起止，
+    /// 两者本来就差不到一两分钟。
+    static let pendingSlack: TimeInterval = 180
 
     public var selectedActivity: ActivityRecord? {
         guard case .activity(let id) = selection else { return nil }
@@ -120,11 +151,18 @@ public final class ActivityPageModel {
 
     public func setDay(_ date: Date) async {
         let target = calendar.startOfDay(for: date)
-        guard target != day else { return }
+        guard target != day else {
+            if phase == .idle { await load() }
+            return
+        }
         day = target
         selection = nil
         evidence = .none
         await load()
+    }
+
+    public func goToToday() async {
+        await setDay(env.now())
     }
 
     /// 前后翻天；不翻到今天之后。
@@ -136,6 +174,7 @@ public final class ActivityPageModel {
 
     /// 跳到某天（yyyy-MM-dd）的某条活动。供 App 实现证据跳转。
     public func show(activityId: String, day key: String) async {
+        clearSearch()
         if let date = MemoryLabels.day(fromKey: key, calendar: calendar), date != day {
             day = date
             selection = nil
@@ -155,9 +194,13 @@ public final class ActivityPageModel {
             let records = try await env.activities(key)
             let notes = try await env.notes(.day(key))
             guard current == generation else { return }
-            activities = records.sorted { ($0.start, $0.id) < ($1.start, $1.id) }
+            let sorted = records.sorted { ($0.start, $0.id) < ($1.start, $1.id) }
+            let status = await resolveDayStatus(lastActivityEnd: sorted.map(\.end).max())
+            guard current == generation else { return }
+            activities = sorted
             digests = notes.filter(\.isDayDigest)
             userNotes = notes.filter { !$0.isDayDigest }
+            dayStatus = status
             phase = .loaded
             if let selection, !contains(selection) {
                 self.selection = nil
@@ -168,8 +211,60 @@ public final class ActivityPageModel {
             activities = []
             digests = []
             userNotes = []
+            dayStatus = nil
             phase = .failed(MemoryUIError(error))
         }
+    }
+
+    /// 这一天有没有还没整理成活动的屏幕记录、现在是不是暂停着。只读状态与时刻，不读内容；
+    /// 查不出来（没有提供、读取失败）时不下结论，返回 nil。
+    private func resolveDayStatus(lastActivityEnd: Date?) async -> DayStatus? {
+        let now = env.now()
+        let end = min(calendar.date(byAdding: .day, value: 1, to: day) ?? day.addingTimeInterval(86_400), now)
+        let status = await env.recordingStatus?()
+        if end > day, let latest = (try? await env.latestObservation?(day, end)) ?? nil {
+            let uncovered = latest.timeIntervalSince(lastActivityEnd ?? day) > Self.pendingSlack
+            // 记忆生成已经整理过这一刻（那段屏幕记录没有形成活动，例如太短）：不算待整理。
+            let processed = status?.processedUntil.map { $0 >= latest } ?? false
+            if uncovered, status?.generationEnabled == false { return .generationOff }
+            if uncovered, !processed { return .pending(since: lastActivityEnd) }
+        }
+        if isToday, status?.isPaused == true { return .paused }
+        return nil
+    }
+
+    // MARK: 检索
+
+    /// 按关键词检索全部日期的活动。关键词为空时回到按天浏览。
+    public func search() async {
+        let trimmed = keywords.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, let searchActivities = env.searchActivities else {
+            clearSearch()
+            return
+        }
+        // 与按天读取分开计数：一次检索不应让正在进行的读取被当成过期的丢掉。
+        searchGeneration += 1
+        let current = searchGeneration
+        isSearching = true
+        defer { if current == searchGeneration { isSearching = false } }
+        do {
+            let found = try await searchActivities(trimmed)
+            guard current == searchGeneration else { return }
+            searchResults = found
+            searchError = nil
+        } catch {
+            guard current == searchGeneration else { return }
+            searchResults = []
+            searchError = MemoryUIError(error)
+        }
+    }
+
+    public func clearSearch() {
+        searchGeneration += 1
+        isSearching = false
+        keywords = ""
+        searchResults = nil
+        searchError = nil
     }
 
     private func contains(_ item: DayItem) -> Bool {

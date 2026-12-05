@@ -2,7 +2,11 @@ import AmaiMemory
 import Observation
 import SwiftUI
 
-/// Amai 主窗口：日常回顾（时间线、每日总结）与长期记忆（五个分区）。
+/// **旧主窗口**（记忆切换到主数据库之前使用）：日常回顾（时间线、每日总结）与长期记忆（五个 Markdown 分区）。
+///
+/// 记忆切换到主数据库之后（ADR-0014）主窗口是 `MainWindowView`，不再经过这里。保留它是因为还没有切换的安装里
+/// Markdown 仍是记忆的真相、活动只在旧抽取层的存储里：换成新窗口会让这些用户看不到自己的记忆与时间线。
+/// 所有安装都切换之后，这个文件连同 App 里的旧时间线可以一起删除。
 ///
 /// - 长期记忆：渲染对应 Markdown。用户手写的内容原样渲染，系统区块按小节列出条目，
 ///   每条带来源日期（点开可看当天摘要、跳到当天时间线）；
@@ -14,23 +18,17 @@ import SwiftUI
 public struct MemoryBrowserView<Timeline: View>: View {
     let env: MemoryBrowserEnvironment
     @Bindable var controller: MemoryBrowserController
-    /// 感知数据浏览页的模型；为 nil 时侧栏不显示这一项（隔离预览、主数据库未启用）。
+    /// 屏幕记录页的模型；为 nil 时侧栏不显示这一项（主数据库未启用）。
     let observations: ObservationBrowserModel?
-    /// 主数据库里的记忆与活动（P6）；为 nil 时侧栏不显示对应的页面。
-    let memoryItems: MemoryPageModel?
-    let activityRecords: ActivityPageModel?
     let timeline: (Date) -> Timeline
 
     public init(
         env: MemoryBrowserEnvironment, controller: MemoryBrowserController, observations: ObservationBrowserModel? = nil,
-        memoryItems: MemoryPageModel? = nil, activityRecords: ActivityPageModel? = nil,
         @ViewBuilder timeline: @escaping (Date) -> Timeline
     ) {
         self.env = env
         self.controller = controller
         self.observations = observations
-        self.memoryItems = memoryItems
-        self.activityRecords = activityRecords
         self.timeline = timeline
     }
 
@@ -44,22 +42,12 @@ public struct MemoryBrowserView<Timeline: View>: View {
                     Label("时间线", systemImage: "clock").tag(BrowserPage.timeline)
                     Label("每日总结", systemImage: "doc.text").tag(BrowserPage.dailySummary)
                     if observations != nil {
-                        Label("感知数据", systemImage: "text.viewfinder").tag(BrowserPage.observations)
+                        Label("屏幕记录", systemImage: "text.viewfinder").tag(BrowserPage.observations)
                     }
                 }
                 Section("长期记忆") {
                     ForEach(MemoryCategory.documents, id: \.self) { category in
                         Label(category.localizedName, systemImage: category.symbol).tag(BrowserPage.category(category))
-                    }
-                }
-                if memoryItems != nil || activityRecords != nil {
-                    Section("主数据库") {
-                        if memoryItems != nil {
-                            Label("记忆条目", systemImage: "list.bullet.rectangle").tag(BrowserPage.memoryItems)
-                        }
-                        if activityRecords != nil {
-                            Label("活动记录", systemImage: "calendar.day.timeline.left").tag(BrowserPage.activityRecords)
-                        }
                     }
                 }
             }
@@ -75,11 +63,7 @@ public struct MemoryBrowserView<Timeline: View>: View {
                     case .dailySummary:
                         DailySummaryView(env: env, day: controller.day)
                     case .observations:
-                        if let observations { ObservationBrowserView(model: observations) }
-                    case .memoryItems:
-                        if let memoryItems { DatabaseMemoryView(model: memoryItems) }
-                    case .activityRecords:
-                        if let activityRecords { ActivityPageView(model: activityRecords) }
+                        if let observations { ScreenHistoryView(model: observations, embedsSearchField: true) }
                     case .category(let category):
                         if let document {
                             MemoryDocumentView(env: env, document: document)
@@ -141,9 +125,7 @@ public struct MemoryBrowserView<Timeline: View>: View {
         switch controller.selection {
         case .timeline: return String(localized: "时间线")
         case .dailySummary: return String(localized: "每日总结")
-        case .observations: return String(localized: "感知数据")
-        case .memoryItems: return String(localized: "记忆条目")
-        case .activityRecords: return String(localized: "活动记录")
+        case .observations: return String(localized: "屏幕记录")
         case .category(let c): return c.localizedName
         case nil: return "Amai"
         }
@@ -190,22 +172,18 @@ public struct NoTimelineView: View {
     }
 }
 
-/// 主窗口左侧的页面。
+/// 旧主窗口左侧的页面。
 public enum BrowserPage: Hashable, Sendable {
     case timeline
     case dailySummary
-    /// 屏幕感知数据的检索与查看（主数据库）。
+    /// 屏幕记录的检索与查看（主数据库）。
     case observations
-    /// 主数据库里的长期记忆：浏览、检索、编辑、证据与历史版本（P6）。
-    case memoryItems
-    /// 主数据库里的活动记录与当天的笔记、日终摘要（P6）。
-    case activityRecords
     case category(MemoryCategory)
 
     var isDaily: Bool { self == .timeline || self == .dailySummary }
 }
 
-/// 主窗口的界面状态。由 App 持有，可以从外部切换页面、日期或发起搜索。
+/// 旧主窗口的界面状态。由 App 持有，可以从外部切换页面、日期或发起搜索。
 @MainActor
 @Observable
 public final class MemoryBrowserController {

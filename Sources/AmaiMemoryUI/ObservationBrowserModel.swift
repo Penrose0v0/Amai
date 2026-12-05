@@ -212,8 +212,8 @@ public final class ObservationBrowserModel {
     public private(set) var erase: ObservationEraseFlow?
 
     private let env: ObservationBrowserEnvironment
-    /// 详情栏读截图用。
-    var imageLoader: (@Sendable (_ id: String, _ maxHeight: Int) async throws -> ObservationImage?)? { env.image }
+    /// 缩略图与详情读截图用。
+    var imageLoader: ScreenshotLoader? { env.image }
     private let pageSize: Int
     private let calendar: Calendar
     private var activeQuery: ObservationQuery?
@@ -221,6 +221,8 @@ public final class ObservationBrowserModel {
     private var searchGeneration = 0
     private var previewGeneration = 0
     private var lastSearchAt: Date?
+    /// 证据跳转定位到的那一条：它不在结果列表里时，重新检索也不清掉对它的选择。用户选了别的就作废。
+    private var pinnedSelection: String?
 
     /// 删除预览里统计数量时，每页与最多的页数。超过后只给出下限。
     static let countPageSize = 200
@@ -282,7 +284,7 @@ public final class ObservationBrowserModel {
             nextOffset = 0
             append(page)
             phase = .loaded
-            if let selection, !hits.contains(where: { $0.id == selection }) { await select(nil) }
+            if let selection, selection != pinnedSelection, !hits.contains(where: { $0.id == selection }) { await select(nil) }
         } catch {
             guard generation == searchGeneration else { return }
             // 出错时不保留旧结果，也不显示成空列表。
@@ -348,9 +350,54 @@ public final class ObservationBrowserModel {
         )
     }
 
+    // MARK: 从别的页面跳转过来
+
+    /// 显示某一天的屏幕记录（活动页的"查看屏幕记录"）。今天、昨天用对应的范围，其余用那一天的自定义范围。
+    public func show(day: Date) async {
+        let start = calendar.startOfDay(for: day)
+        let today = calendar.startOfDay(for: env.now())
+        keywords = ""
+        appFilter = ""
+        if start == today {
+            timeRange = .today
+        } else if let yesterday = calendar.date(byAdding: .day, value: -1, to: today), start == yesterday {
+            timeRange = .yesterday
+        } else {
+            timeRange = .custom
+            customStart = start
+            customEnd = (calendar.date(byAdding: .day, value: 1, to: start) ?? start.addingTimeInterval(86_400)).addingTimeInterval(-1)
+        }
+        await search()
+    }
+
+    /// 定位到一条屏幕记录（证据跳转）：把范围收到它被记录的那一刻前后一分钟，检索后选中它。
+    /// `search()` 会清掉不在结果里的选择，所以先检索再选中；它已经不存在时详情显示"已不存在"。
+    public func show(observationId: String, at wallTime: Date) async {
+        keywords = ""
+        appFilter = ""
+        timeRange = .custom
+        customStart = wallTime.addingTimeInterval(-60)
+        customEnd = wallTime.addingTimeInterval(60)
+        await search()
+        // 同样的内容连续出现时结果里只有那一组最新的一条：要定位的这一条可能不在列表里，但仍然要能看它的详情。
+        pinnedSelection = observationId
+        await select(observationId)
+    }
+
+    /// 显示一段时间里的屏幕记录（活动详情里的"在屏幕记录中查看这段时间"）。
+    public func show(from start: Date, to end: Date) async {
+        keywords = ""
+        appFilter = ""
+        timeRange = .custom
+        customStart = min(start, end)
+        customEnd = max(start, end)
+        await search()
+    }
+
     // MARK: 详情
 
     public func select(_ id: ObservationHit.ID?) async {
+        if id != pinnedSelection { pinnedSelection = nil }
         guard id != selection else { return }
         selection = id
         privacyError = nil
@@ -431,6 +478,13 @@ public final class ObservationBrowserModel {
                 customStart: now.addingTimeInterval(-3600), customEnd: now
             )
         }
+        await refreshErasePreview()
+    }
+
+    /// 从别的页面（活动页的"删除时间段"）开始删除流程：直接从给定的自定义范围开始，不看这一页当前选中了什么。
+    public func beginErase(from start: Date, to end: Date) async {
+        guard erase == nil else { return }
+        erase = ObservationEraseFlow(scope: .custom, moment: nil, span: nil, spanCount: 0, customStart: start, customEnd: end)
         await refreshErasePreview()
     }
 
