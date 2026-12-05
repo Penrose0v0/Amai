@@ -25,6 +25,8 @@ enum PageLayout {
 /// 页面的滚动区域：内容居中，宽度不超过阅读栏。
 struct PageScroll<Content: View>: View {
     var maxWidth: CGFloat = PageLayout.readingWidth
+    /// 整块内容（含上下留白）的标识：用 `ScrollViewReader` 滚回最顶端时以它为目标。
+    var topAnchor: String?
     @ViewBuilder let content: Content
 
     var body: some View {
@@ -35,6 +37,7 @@ struct PageScroll<Content: View>: View {
                 .padding(.top, 20)
                 .padding(.bottom, 40)
                 .frame(maxWidth: .infinity)
+                .id(topAnchor ?? "page-content")
         }
     }
 }

@@ -122,9 +122,8 @@ public struct ActivityDayView: View {
                 // 内容滚到日期下面时才出现的一条细线：没有滚动时不需要分隔。
                 Divider().opacity(scrolled ? 1 : 0)
                 ScrollViewReader { proxy in
-                    PageScroll {
+                    PageScroll(topAnchor: Self.topAnchor) {
                         VStack(alignment: .leading, spacing: 24) {
-                            Color.clear.frame(height: 0).id(Self.topAnchor)
                             day
                         }
                         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { contentWidth = $0 }

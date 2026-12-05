@@ -1,3 +1,5 @@
+import AmaiAssistant
+import AmaiMemory
 import AmaiMemoryUI
 import AmaiStore
 import AppKit
@@ -8,7 +10,8 @@ import Foundation
 /// 由 `--memory-preview <目录> --memory-preview-tour <输出目录>` 触发（`MemoryPreviewTour.run`）。只截取本应用自己的窗口，
 /// 只读写预览目录里的合成数据。可选参数：
 /// - `--tour-appearance light|dark`：固定外观（默认跟随系统）；
-/// - `--tour-only <前缀>`：只截名字以它开头的画面（例如 `memory`、`activity`、`screen`、`size`）。
+/// - `--tour-only <前缀>`：只截名字以它开头的画面（例如 `memory`、`activity`、`screen`、`flow`、`size`）。
+///   `flow` 是功能走查：在真实窗口里走一遍证据跳转、助手引用跳转、编辑、删除与隐私调整，逐项把结果记进 tour.log。
 @MainActor
 enum MainWindowTour {
     static func run(model: AppModel, main: MainWindowModel, output: URL) async {
@@ -177,6 +180,136 @@ enum MainWindowTour {
             await main.screen.beginErase()
             await shot("screen-07-erase", settle: 1500)
             main.screen.endErase()
+        }
+
+        // MARK: 功能走查
+
+        // 在真实窗口里把几条跨页的路径与写入操作走一遍，结果记进日志（"flow ✓ / ✗"）。只改预览目录里的合成数据。
+        if wanted("flow") {
+            func check(_ name: String, _ passed: Bool) {
+                log.append("flow \(passed ? "✓" : "✗") \(name)")
+            }
+            main.page = .memory
+            await main.memory.show(category: "work")
+
+            // 证据跳转：记忆 → 活动，记忆 → 屏幕记录。
+            var jumpedToActivity = false, jumpedToScreen = false
+            for record in main.memory.memories where !(jumpedToActivity && jumpedToScreen) {
+                main.page = .memory
+                await main.memory.select(record.id)
+                guard case .loaded(let items, _) = main.memory.evidence else { continue }
+                for item in items {
+                    guard let destination = item.destination else { continue }
+                    switch destination {
+                    case .activity(let id, _) where !jumpedToActivity:
+                        main.memory.open(item)
+                        try? await Task.sleep(for: .milliseconds(1500))
+                        jumpedToActivity = main.page == .activity && main.activity.selection == .activity(id)
+                        await shot("flow-00-evidence-activity", settle: 1500)
+                    case .observation(let id, _) where !jumpedToScreen:
+                        main.memory.open(item)
+                        try? await Task.sleep(for: .milliseconds(1500))
+                        jumpedToScreen = main.page == .screen && main.screen.selection == id
+                        await shot("flow-01-evidence-screen", settle: 1500)
+                    default: break
+                    }
+                }
+            }
+            check("证据跳转到活动并选中", jumpedToActivity)
+            check("证据跳转到屏幕记录并选中", jumpedToScreen)
+            await main.screen.select(nil)
+            await main.activity.select(nil)
+
+            // 助手引用跳转：某个分类；某一天。
+            model.openMemorySource(MemorySource(category: .work, file: "work.md"))
+            try? await Task.sleep(for: .milliseconds(1200))
+            check("助手引用打开记忆的工作分类", main.page == .memory && main.memory.category == "work")
+            let yesterday = MemoryDirectory.dayName(for: day(1), timeZone: .current)
+            model.openMemorySource(MemorySource(category: .daily, file: "daily/\(yesterday).md", date: yesterday))
+            try? await Task.sleep(for: .milliseconds(1500))
+            check("助手引用打开那一天的活动", main.page == .activity && main.activity.dayKey == yesterday)
+            await shot("flow-02-citation-day", settle: 1500)
+
+            // 活动：编辑后受用户保护；删除。
+            if let record = main.activity.activities.first(where: { !$0.origin.hasPrefix("rule:") && $0.userEditedAt == nil }) {
+                await main.activity.select(.activity(record.id))
+                main.activity.beginEditActivity()
+                main.activity.activityEditor?.title = record.title + " ✎"
+                await main.activity.saveActivityEditor()
+                let edited = main.activity.activities.first { $0.id == record.id }
+                check("编辑活动后标题更新并受保护", edited?.title.hasSuffix("✎") == true && edited?.userEditedAt != nil)
+                await main.activity.setActivityLevel(.sensitive)
+                check("调整活动的隐私等级", main.activity.activities.first { $0.id == record.id }?.privacyLevel == .sensitive)
+                await shot("flow-03-activity-edited")
+                main.activity.requestDeleteSelection()
+                await shot("flow-04-activity-delete-confirm")
+                await main.activity.confirmDeletion()
+                check("删除活动", !main.activity.activities.contains { $0.id == record.id } && main.activity.selection == nil)
+            }
+            main.activity.beginNewNote()
+            main.activity.noteEditor?.body = "走查时写的一条笔记"
+            await main.activity.saveNoteEditor()
+            check("新建笔记", main.activity.userNotes.contains { $0.body == "走查时写的一条笔记" })
+            await main.activity.select(nil)
+
+            // 记忆：新建、编辑、确认、调整等级、撤下、删除。
+            main.page = .memory
+            await main.memory.show(category: "goals")
+            main.memory.beginCreate()
+            main.memory.editor?.text = "走查时新建的一条目标"
+            await main.memory.saveEditor()
+            let createdId = main.memory.selection
+            check("新建记忆并选中", main.memory.selectedMemory?.text == "走查时新建的一条目标")
+            main.memory.beginEdit()
+            main.memory.editor?.text = "走查时新建并改过的一条目标"
+            await main.memory.saveEditor()
+            await main.memory.showRevisions()
+            if case .loaded(let revisions) = main.memory.revisions {
+                check("编辑记忆留下历史版本", revisions.count == 1 && main.memory.selectedMemory?.userEditedAt != nil)
+            } else {
+                check("编辑记忆留下历史版本", false)
+            }
+            await main.memory.setLevel(.restricted)
+            check("调整记忆的隐私等级", main.memory.selectedMemory?.privacyLevel == .restricted)
+            await shot("flow-05-memory-edited")
+            if let other = main.memory.memories.first(where: { $0.id != createdId && $0.confirmedAt == nil }) {
+                await main.memory.select(other.id)
+                await main.memory.confirmSelected()
+                check("确认记忆后受保护", main.memory.selectedMemory?.confirmedAt != nil)
+                await main.memory.retireSelected()
+                check("撤下的记忆进入历史", main.memory.retired.contains { $0.id == other.id } && !main.memory.memories.contains { $0.id == other.id })
+            }
+            if let createdId {
+                await main.memory.select(createdId)
+                await main.memory.requestDeleteSelected()
+                await shot("flow-06-memory-delete-confirm")
+                await main.memory.confirmDeletion()
+                check("删除记忆", !main.memory.memories.contains { $0.id == createdId } && main.memory.selection == nil)
+            }
+            await shot("flow-07-goals-after")
+
+            // 屏幕记录：调整一个内容块的等级；删除这一刻。
+            main.page = .screen
+            main.screen.timeRange = .yesterday
+            await main.screen.search()
+            if let hit = main.screen.hits.first(where: { $0.count == 1 && !$0.excerpt.isEmpty }) {
+                await main.screen.select(hit.id)
+                if case .loaded(let detail) = main.screen.detail, let block = detail.blocks.first {
+                    await main.screen.setBlockLevel(block.id, to: .restricted)
+                    if case .loaded(let after) = main.screen.detail {
+                        check("调整屏幕文字的隐私等级", after.blocks.first?.privacyLevel == .restricted && after.blocks.first?.privacyBasis == .user)
+                    }
+                }
+                let before = main.screen.hits.count
+                await main.screen.beginErase()
+                await shot("flow-08-screen-erase", settle: 1500)
+                main.screen.requestEraseConfirmation()
+                await main.screen.confirmErase()
+                let report = main.screen.erase?.report
+                main.screen.endErase()
+                try? await Task.sleep(for: .milliseconds(800))
+                check("删除一条屏幕记录所在的时刻", report?.observations == 1 && main.screen.hits.count == before - 1)
+            }
         }
 
         // MARK: 窗口大小
