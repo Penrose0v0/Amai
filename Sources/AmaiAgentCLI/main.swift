@@ -164,6 +164,7 @@ func shadow(_ arguments: [String]) async {
     if let steps = value("--max-steps", in: arguments).flatMap(Int.init) {
         configuration.incrementalBudgets.maxSteps = steps
         configuration.dayCloseBudgets.maxSteps = steps
+        configuration.peopleBudgets.maxSteps = steps
     }
     if arguments.contains("--read-classification") {
         guard useClaude else { fail("--read-classification 只配合 --executor claude") }
@@ -203,7 +204,12 @@ func shadow(_ arguments: [String]) async {
         "tokens in \(record.usage.inputTokens) / out \(record.usage.outputTokens)",
         "writes accepted \(outcome.writesAccepted) · rejected \(outcome.writesRejected)",
         "activities \(before.activities) → \(after.activities) · memories \(before.memories) → \(after.memories) · links \(before.links) → \(after.links)",
+        "people \(before.people) → \(after.people) · person links \(before.personLinks) → \(after.personLinks)",
     ]
+    // 只在合成数据库上打印内容：人物、关联与合并建议。
+    if arguments.contains("--print-people"), synthetic {
+        lines += (try? await SyntheticPeople.report(database)) ?? ["（读不出人物）"]
+    }
     if !reasons.isEmpty {
         lines.append("rejections " + reasons.sorted { $0.value > $1.value }.map { "\($0.key)=\($0.value)" }.joined(separator: " "))
     }
@@ -256,6 +262,18 @@ func synth(_ arguments: [String]) async {
             print("synthetic store \(store.path) · scenario session")
             print("captures \(built.captures) · observations \(built.observations)")
             print("range 2026-10-20T14:00:00+09:00 – 2026-10-20T16:00:00+09:00")
+        } catch {
+            fail("写入失败：\(error)")
+        }
+        return
+    }
+    if value("--scenario", in: arguments) == "people" {
+        // ADR-0016：一批没有证据关联的已有记忆，用来检验"识别人物"运行（期望的结果见 SyntheticPeople）。
+        do {
+            let count = try await SyntheticPeople.build(at: store)
+            print("synthetic store \(store.path) · scenario people")
+            print("memories \(count)")
+            print("run with: amai-agent shadow --store … --mode people --from '2026-10-19 09:00' --to '2026-10-19 09:01' --executor claude --print-people")
         } catch {
             fail("写入失败：\(error)")
         }

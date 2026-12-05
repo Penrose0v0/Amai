@@ -9,7 +9,7 @@ import Foundation
 /// 提示词的改动要经过影子运行与评测（方案 §11 E8），不凭感觉调整。
 public enum GenerationPrompts {
     /// 提示词版本。写进运行记录的摘要之外，便于人读。
-    public static let version = "2026-12-06.1"
+    public static let version = "2026-12-06.2"
 
     static let manualClassificationRule = "写入之后，用 classify_content 给你引用的、还没有等级的内容块定级；你只能首次定级或调高，调低只能由用户操作。"
     static let autoClassificationRule = "你读到的感知数据由 Amai 自动定级，不需要你逐条定级；只有你确信某个内容块或窗口的等级应当更高时，才用 classify_content 调高（只能调高，调低只能由用户操作）。"
@@ -120,13 +120,18 @@ public enum GenerationPrompts {
                 本次是**人物识别运行**。不处理新的感知数据；任务是把已有的长期记忆关联到人物档案。\
                 这次运行没有写活动、写记忆的工具：不要试图新建、改写、合并或撤下任何记忆。
                 1. 用 search_person 看已有哪些人物档案。
-                2. 用 search_memories（categories 先给 social，unlinked_only 为 true，翻页读完）找出还没有关联人物的记忆；\
-                再看其他分区里明显涉及具体的人的记忆。
-                3. 对每条涉及具体的人的记忆：是已有档案的人，用 link_person_memory 关联；\
-                是还没有档案、并且与用户有实际关系或交流的人，用 create_person 新建（把这条记忆写在 memories 里作为依据）；\
-                判断不了说的是谁、或只是内容里出现的人，跳过。同一个人的几条记忆可以一次关联。
-                4. 需要核实身份时，用 get_memory_evidence 与 get_observation 回到证据查看。许多较早的记忆没有证据，只能依据记忆本身的文字——拿不准就跳过，不要猜。
-                5. 发现两份档案很可能是同一个人，用 merge_person 提出建议（给出具体依据），不要自己把记忆挪过去。
+                2. 用 search_memories（categories 给 social，unlinked_only 为 true，翻页读完）找出还没有关联人物的社交记忆。
+                3. 逐条判断它说的是谁：是已有档案的人，用 link_person_memory 关联；\
+                是还没有档案、并且与用户有实际关系或交流的人，用 create_person 新建（把提到他的记忆写在 memories 里作为依据）；\
+                判断不了说的是谁、或只是内容里出现的人，跳过。同一个人的几条记忆一次关联。
+                4. **同名的要分清**：名字相同而机构、身份、场合都对不上的，是另一个人——符合建档条件就另建一份，\
+                在 distinct_from 里列出同名的档案；不要因为同名就跳过，更不要关联到同名的那一份上。
+                5. **其他分区也要看**：对每一个人物（原有的与这次新建的），用 search_memories 按他的名称与别名检索\
+                （keywords 给名称与别名，match 为 any，unlinked_only 为 true，不限分区），\
+                把确实说的是这个人的记忆关联上——work、goals、health、finance 里常有。只是名字碰巧相同的不要关联。
+                6. 需要核实身份时，用 get_memory_evidence 与 get_observation 回到证据查看。许多较早的记忆没有证据，\
+                只能依据记忆本身的文字——拿不准就跳过，不要猜。
+                7. 发现两份档案很可能是同一个人，用 merge_person 提出建议（给出具体依据），不要自己把记忆挪过去。
                 做完后用一两句话说明：关联了多少条、新建了多少人、跳过了多少条以及主要原因。
                 """
         case .incremental:
