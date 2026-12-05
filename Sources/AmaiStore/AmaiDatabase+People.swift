@@ -177,13 +177,48 @@ extension AmaiDatabase {
             // 改了显示名称而没有给别名：旧名称留作别名，按旧名称仍然找得到这个人。
             var aliasInput = change.aliases ?? oldAliases
             if change.aliases == nil, PersonName.key(name) != PersonName.key(oldName) { aliasInput.append(oldName) }
+            var attributeInput = try change.attributes.map(Self.validatedAttributes) ?? oldAttributes
+
+            // 整份替换（界面的编辑器）给出的是合并之后看到的别名与属性。其中由并入的旧档案带来的部分留在旧档案自己的行里，
+            // 不抄进这一行——否则撤销合并之后它们还留在这份档案上；被去掉的从旧档案里一并去掉。
+            // 旧档案的名称始终是别名：要去掉它只能撤销合并。
+            var memberUpdates: [(id: String, aliases: String, attributes: String)] = []
+            let members = (change.aliases != nil || change.attributes != nil) ? Array(try Self.familyRows(of: id, in: db).dropFirst()) : []
+            if !members.isEmpty {
+                let keptAliasKeys = Set((change.aliases ?? []).map(PersonName.key))
+                var inheritedAliasKeys = Set<String>()
+                var inheritedAttributes: [String: String] = [:]
+                for member in members {
+                    var memberAliases = Self.decodeJSON([String].self, from: member["aliases"], default: [])
+                    var memberAttributes = Self.decodeJSON([String: String].self, from: member["attributes"], default: [:])
+                    inheritedAliasKeys.insert(PersonName.key(member["display_name"]))
+                    if change.aliases != nil { memberAliases.removeAll { !keptAliasKeys.contains(PersonName.key($0)) } }
+                    inheritedAliasKeys.formUnion(memberAliases.map(PersonName.key))
+                    if change.attributes != nil {
+                        for (key, value) in memberAttributes where oldAttributes[key] == nil {
+                            if attributeInput[key] == nil {
+                                memberAttributes[key] = nil
+                            } else if inheritedAttributes[key] == nil {
+                                inheritedAttributes[key] = value
+                            }
+                        }
+                    }
+                    let encoded = (try Self.encodeJSON(memberAliases), try Self.encodeJSON(memberAttributes))
+                    if encoded.0 != (member["aliases"] as String) || encoded.1 != (member["attributes"] as String) {
+                        memberUpdates.append((member["id"], encoded.0, encoded.1))
+                    }
+                }
+                if change.aliases != nil { aliasInput.removeAll { inheritedAliasKeys.contains(PersonName.key($0)) } }
+                for (key, value) in inheritedAttributes where attributeInput[key] == value { attributeInput[key] = nil }
+            }
+
             let aliases = try Self.validatedAliases(aliasInput + change.addAliases, displayName: name)
-            var attributeInput = change.attributes ?? oldAttributes
             for (key, value) in change.mergeAttributes {
                 attributeInput[key.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()] = value
             }
             let attributes = try Self.validatedAttributes(attributeInput)
             let contentChanged = !Self.identical(name, oldName) || aliases != oldAliases || attributes != oldAttributes
+                || !memberUpdates.isEmpty
             if contentChanged {
                 if !author.isUser, let reason = Self.personProtectionReason(row) {
                     throw StoreError.userProtected(id: id, reason: "person \(id) \(reason) and cannot be rewritten")
@@ -201,6 +236,11 @@ extension AmaiDatabase {
                 )
                 if author.isUser {
                     try db.execute(sql: "UPDATE person SET user_edited_at = ? WHERE id = ?", arguments: [timestamp, id])
+                }
+                for member in memberUpdates {
+                    try db.execute(
+                        sql: "UPDATE person SET aliases = ?, attributes = ? WHERE id = ?", arguments: [member.aliases, member.attributes, member.id]
+                    )
                 }
                 try Self.reindexPerson(id: id, in: db)
             }

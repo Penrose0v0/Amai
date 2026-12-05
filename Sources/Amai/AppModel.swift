@@ -969,6 +969,25 @@ final class AppModel {
         return memoryGenerationError
     }
 
+    /// 用户在社交页发起：让记忆生成的模型把已有的记忆关联到人物（ADR-0016）。成功返回 nil，否则返回给用户看的说明。
+    ///
+    /// 用的是记忆生成的同一个引擎：记忆生成没有开启时不运行（云端引擎的授权也只在开启时存在）。
+    func identifyPeople() async -> String? {
+        guard !isMemoryPreview, configuration.memoryGeneration.enabled, let memoryGeneration else {
+            return String(localized: "记忆生成没有开启。在设置里开启之后才能识别人物。")
+        }
+        switch await memoryGeneration.identifyPeople() {
+        case .finished(let completed, _, _, _):
+            return completed ? nil : String(localized: "这次识别没有做完，已经关联的部分保留着。可以再运行一次继续。")
+        case .busy:
+            return String(localized: "Amai 正在整理记忆，稍后再试。")
+        case .unavailable:
+            return String(localized: "记忆生成的模型现在不可用。请在设置里检查模型。")
+        case .failed:
+            return String(localized: "识别人物没有成功。")
+        }
+    }
+
     /// 按需分类的分类器：Memory 层配置的模型（`MemoryEngineClassifierFactory`）。本机模型下没有合格的本地分类器，不可用。
     func privacyClassifierAvailability() -> PrivacyClassificationService.Availability {
         MemoryEngineClassifierFactory.make(consolidationModel, context: .init(keychain: keychain, chatGPT: chatGPT))
@@ -1358,8 +1377,12 @@ final class AppModel {
         )
         env.recordingStatus = { [weak self] in await self?.recordingStatus() }
         // 人物的读写（`env.people`）由 `MemoryManagementEnvironment.database` 包好，一律以用户本人的身份。
-        // "识别人物"（`env.people?.identify`）要交给记忆生成的 Agent 去跑，真实环境里还没有接上：留空时界面不显示这个入口。
-        if isMemoryPreview { env.people?.identify = Self.previewIdentify() }
+        // "识别人物"（`env.people?.identify`）交给记忆生成的 Agent 去跑（`identifyPeople`）；隔离预览里是一个不调用模型的替身。
+        if isMemoryPreview {
+            env.people?.identify = Self.previewIdentify()
+        } else {
+            env.people?.identify = { [weak self] in await self?.identifyPeople() }
+        }
         return env
     }()
 

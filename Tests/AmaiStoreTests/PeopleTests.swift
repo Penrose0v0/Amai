@@ -343,6 +343,35 @@ private func isUserProtected(_ body: () async throws -> Void) async -> Bool {
         #expect(try await s.store.memoryIds(of: s.merged.id) == [s.shared])
     }
 
+    /// 合并之后在编辑器里整份保存：旧档案带来的别名与属性不会被抄进保留的那份，去掉的别名真的去掉；撤销合并后两边各归各。
+    @Test func editingAMergedProfileDoesNotCopyWhatTheOldProfileBrought() async throws {
+        let s = try await Self.scene()
+        let record = try await s.store.mergePeople(keeping: s.kept.id, merging: s.merged.id, by: .user)
+        let shown = try #require(try await s.store.person(id: s.kept.id, as: .owner))
+        #expect(shown.aliases == ["Kate", "刘老师"])
+        // 编辑器拿到的是合并后的样子：去掉"刘老师"，加一个"K. Liu"，改关系，机构原样保留。
+        var attributes = shown.attributes
+        attributes[PersonAttribute.relationship] = "论文导师"
+        try await s.store.updatePerson(id: s.kept.id, PersonChange(aliases: ["Kate", "K. Liu"], attributes: attributes), by: .user)
+        let edited = try #require(try await s.store.person(id: s.kept.id, as: .owner))
+        #expect(edited.aliases == ["K. Liu", "Kate"])
+        #expect(edited.attributes == [PersonAttribute.relationship: "论文导师", PersonAttribute.organization: "东都大学"])
+        // 再原样保存一次：没有变化。
+        #expect(try await s.store.updatePerson(id: s.kept.id, PersonChange(aliases: edited.aliases, attributes: edited.attributes), by: .user) == false)
+        // 去掉一个旧档案带来的属性。
+        try await s.store.updatePerson(id: s.kept.id, PersonChange(attributes: [PersonAttribute.relationship: "论文导师"]), by: .user)
+        #expect(try await s.store.person(id: s.kept.id, as: .owner)?.attributes == [PersonAttribute.relationship: "论文导师"])
+
+        try await s.store.undoPersonMerge(id: record.id)
+        let kept = try #require(try await s.store.person(id: s.kept.id, as: .owner))
+        let restored = try #require(try await s.store.person(id: s.merged.id, as: .owner))
+        #expect(kept.aliases == ["K. Liu"])
+        #expect(kept.attributes == [PersonAttribute.relationship: "论文导师"])
+        #expect(restored.displayName == "Kate")
+        #expect(restored.aliases.isEmpty)
+        #expect(restored.attributes.isEmpty)
+    }
+
     /// 被并入的那份等级更高时，保留的那份抬到同样的等级。
     @Test func mergingNeverLowersTheLevel() async throws {
         let store = try AmaiDatabase.inMemory()
