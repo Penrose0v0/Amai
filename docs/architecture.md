@@ -229,6 +229,7 @@ App 中的 `AssistantController` 负责装配：按 `config.json` 的 `assistant
 - **外发闸门**（`AmaiCore.EgressGate`、`GatedChatModel`）：凭据替换 + 数据段逐行 L4 检测，失败即不发。已接入助手（屏幕上下文、记忆块、用户输入——后者可在设置中关闭——与截图）与旧整理管线的云端调用。
 - **`AmaiAgent`**：Agent 运行时（预算、参数校验、工具串行、访问主体、写入审计、原生循环、脚本化执行器）。
 - **`AmaiMemoryAgent`**：记忆生成 Agent 的工具目录（感知数据、活动、记忆的读写与 `classify_content`）、`MemoryWriter`（全部写入校验）、`MemoryGenerationTask`（一次运行的入口）、规划与提示词。**尚未接入 App 的定时任务。**
+- **人物（ADR-0016，2026-12-06）**：`AmaiStore` 里人物是一级对象（`person` 等七张表，迁移 `v6-people` 只新增表）：稳定标识、别名、属性，与任何分区的记忆多对多关联；不按名字去重，合并只有用户能做并且可以撤销，档案归在社交分区的授权下并有自己的等级。`AmaiMemoryAgent` 增加人物工具（`search_person`、`get_person`、`create_person`、`update_person`、`link_person_memory`、`unlink_person_memory`、`merge_person`）与由用户发起的"识别人物"运行（`GenerationMode.people`，工具只有读记忆、读证据与读写人物）。对外 MCP 与内置助手不暴露人物。
 - **`AmaiMemoryMigration`**：Markdown 记忆导入主数据库、导出 Markdown、往返校验、归档与恢复。单独成 target，`AmaiMemory` 不依赖主数据库（iOS 原型只链接 `AmaiMemory`）。
 - **对外 MCP**：`search_observations` / `get_observation`；`search_memory` / `get_timeline` / `get_memory` 已有主数据库后端与 `get_evidence`，切换之前缺省仍读 Markdown（见 [mcp.md](mcp.md)）。
 - **界面**：主窗口的活动、记忆、屏幕记录三个页面（见 §2.4「主窗口」）与隐私设置页。

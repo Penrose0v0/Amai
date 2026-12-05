@@ -36,3 +36,4 @@
 | [0013](0013-observation-first-architecture.md) | 感知数据独立于理解：新的模块划分与数据流 | Accepted（分阶段实现，见 refactor-plan.md） |
 | [0014](0014-sqlite-primary-store.md) | SQLite 作为三层数据的主存储，Markdown 改为可读导出 | Accepted（感知数据 P1；活动与记忆 P4 迁入） |
 | [0015](0015-privacy-levels-and-egress.md) | 隐私分级、后端强制的访问控制与外发边界 | Accepted（自动分类算法未定） |
+| [0016](0016-people-as-first-class-records.md) | 人物作为一级数据对象，社交记忆按人物组织 | Accepted（提示词与工具改动未经真实模型评测） |
