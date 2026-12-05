@@ -14,6 +14,8 @@ struct SourceLoss {
     private(set) var affected = Set<DerivedRef>()
     /// 被改了状态的关联数。
     private(set) var links = 0
+    /// 有来源证据被改了状态的人物档案。
+    private(set) var affectedPeople = Set<String>()
 
     init(state: LinkState) {
         self.state = state
@@ -23,6 +25,18 @@ struct SourceLoss {
     mutating func invalidateLinks(
         toKind kind: String, where condition: String, arguments: StatementArguments, in db: Database
     ) throws {
+        // 人物档案的来源证据（`person_source` 的列名与 `link` 相同，条件原样可用）。档案的等级保持失效前的值：不重新计算。
+        let people = try String.fetchAll(
+            db, sql: "SELECT DISTINCT person_id FROM person_source WHERE to_kind = ? AND state = 'valid' AND \(condition)",
+            arguments: [kind] + arguments
+        )
+        if !people.isEmpty {
+            affectedPeople.formUnion(people)
+            try db.execute(
+                sql: "UPDATE person_source SET state = ? WHERE to_kind = ? AND state = 'valid' AND \(condition)",
+                arguments: [state.rawValue, kind] + arguments
+            )
+        }
         let rows = try Row.fetchAll(
             db,
             sql: "SELECT from_kind, from_id, to_id, role FROM link WHERE to_kind = ? AND state = 'valid' AND \(condition)",
@@ -132,6 +146,8 @@ extension AmaiDatabase {
             case .memory: preview.retainedMemories.append(item)
             }
         }
+        // 记忆删完之后再看人物：只来自被删内容、名下也不再有记忆的档案一并删除。
+        preview.deletedPeople = try removeUnsupportedPeople(loss.affectedPeople, in: db)
     }
 
     /// 过期不删除派生数据：受影响的都保留，只统计数量。
@@ -154,6 +170,7 @@ extension AmaiDatabase {
         result.deletedMemories = preview.deletedMemories.count
         result.retainedActivities = preview.retainedActivities.count
         result.retainedMemories = preview.retainedMemories.count
+        result.deletedPeople = preview.deletedPeople.count
         return result
     }
 
@@ -176,6 +193,7 @@ extension AmaiDatabase {
     static func optimizeDerivedIndexes(in db: Database) throws {
         try db.execute(sql: "INSERT INTO activity_fts (activity_fts) VALUES ('optimize')")
         try db.execute(sql: "INSERT INTO memory_fts (memory_fts) VALUES ('optimize')")
+        try db.execute(sql: "INSERT INTO person_fts (person_fts) VALUES ('optimize')")
     }
 
     /// 用户删除活动、记忆或笔记之后：压实全文索引并截断 WAL，让被删的内容不再留在文件里（做法同 `scrubDeletedContent`）。
@@ -214,6 +232,8 @@ extension AmaiDatabase {
             }
             stats.unclassifiedActivities = try count("SELECT COUNT(*) FROM activity WHERE privacy_level IS NULL")
             stats.unclassifiedMemories = try count("SELECT COUNT(*) FROM memory WHERE status = 'active' AND privacy_level IS NULL")
+            stats.people = try count("SELECT COUNT(*) FROM person WHERE status = 'active'")
+            stats.personLinks = try count("SELECT COUNT(*) FROM person_memory WHERE state = 'linked'")
             return stats
         }
     }

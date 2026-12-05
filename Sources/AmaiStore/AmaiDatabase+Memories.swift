@@ -245,6 +245,15 @@ extension AmaiDatabase {
                     arguments: ["kept": keeping, "other": id]
                 )
                 try db.execute(sql: "DELETE FROM link WHERE from_kind = 'memory' AND from_id = ?", arguments: [id])
+                // 与人物的关联同样并到保留的那条上；保留的那条已经有同一个人的行（包括用户解除过的）时以它为准。
+                try db.execute(
+                    sql: """
+                        INSERT OR IGNORE INTO person_memory (person_id, memory_id, state, created_by, created_at)
+                        SELECT person_id, :kept, state, created_by, created_at FROM person_memory WHERE memory_id = :other
+                        """,
+                    arguments: ["kept": keeping, "other": id]
+                )
+                try db.execute(sql: "DELETE FROM person_memory WHERE memory_id = ?", arguments: [id])
                 try db.execute(
                     sql: "UPDATE memory SET status = 'merged', merged_into = ?, updated_at = ? WHERE id = ?",
                     arguments: [keeping, timestamp, id]

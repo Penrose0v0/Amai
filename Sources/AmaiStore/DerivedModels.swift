@@ -461,6 +461,8 @@ public struct DerivedErasure: Sendable, Equatable {
     /// 失去了一部分证据但保留下来的活动与记忆。
     public var retainedActivities = 0
     public var retainedMemories = 0
+    /// 只来自被删内容、因而一并删除的人物档案（只在用户主动删除时发生）。
+    public var deletedPeople = 0
 
     public init() {}
 }
@@ -495,6 +497,8 @@ public struct ErasePreview: Sendable, Equatable {
     public var deletedMemories: [Item] = []
     public var retainedActivities: [Item] = []
     public var retainedMemories: [Item] = []
+    /// 将被一并删除的人物档案（标识与名称）：全部来源都在被删的时间段里，名下也没有保留下来的记忆。
+    public var deletedPeople: [Item] = []
 
     public init() {}
 }
@@ -621,6 +625,9 @@ public struct DerivedStatistics: Sendable, Equatable {
     /// 没有等级的派生数据：对下游 Agent 不可见。
     public var unclassifiedActivities = 0
     public var unclassifiedMemories = 0
+    /// 有效的人物档案数，与它们同记忆之间的有效关联数。
+    public var people = 0
+    public var personLinks = 0
 
     public init() {}
 }

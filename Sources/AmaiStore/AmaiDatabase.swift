@@ -136,7 +136,7 @@ public final class AmaiDatabase: Sendable {
     // MARK: - Schema
 
     /// 当前 schema 的迁移名，供测试核对。新增迁移只能追加，已发布的迁移不得修改。
-    static let migrationNames = ["v1-observations", "v2-derived", "v3-images", "v4-classification-cache", "v5-run-diagnostics"]
+    static let migrationNames = ["v1-observations", "v2-derived", "v3-images", "v4-classification-cache", "v5-run-diagnostics", "v6-people"]
 
     static var migrator: DatabaseMigrator {
         var migrator = DatabaseMigrator()
@@ -482,6 +482,10 @@ public final class AmaiDatabase: Sendable {
         // 用来定位卡住、超时的运行。
         migrator.registerMigration("v5-run-diagnostics") { db in
             try db.execute(sql: "ALTER TABLE agent_run ADD COLUMN diagnostics TEXT")
+        }
+        // 人物（ADR-0016，2026-12-06）：人物档案、人物与记忆的关联、档案的来源、合并记录。只新增表，不改动已有的任何对象。
+        migrator.registerMigration("v6-people") { db in
+            try db.execute(sql: Self.peopleSchemaSQL)
         }
         return migrator
     }
