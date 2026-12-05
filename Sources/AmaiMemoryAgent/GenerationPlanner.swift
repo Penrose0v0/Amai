@@ -1,11 +1,13 @@
 import Foundation
 
-/// 记忆生成的两种运行模式（ADR-0013）：同一个 Agent、同一套工具与访问权限，侧重点不同。
+/// 记忆生成的运行模式（ADR-0013）：同一个 Agent、同样的访问权限，侧重点不同。前两种由定时计划安排，第三种由用户发起。
 public enum GenerationMode: String, Sendable, Codable, CaseIterable {
     /// 增量：处理最近一段时间的感知数据，主要维护活动记录；长期记忆只在有明确依据时写。
     case incremental
     /// 日终：覆盖完整的一天，主要生成、更新与合并长期记忆。
     case dayClose = "day_close"
+    /// 识别人物（ADR-0016）：不处理新的感知数据，把已有的长期记忆关联到人物档案。不在定时计划里，由用户在界面上发起。
+    case people
 }
 
 /// 一次待执行的运行。

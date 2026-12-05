@@ -109,6 +109,9 @@ public actor MemoryGenerationScheduler {
     /// 这一次 `plan` 看到的时间（游标、已入库到、最早的数据），决策为 idle 时记进日志。只有时间，没有内容。
     private var lastInputs = ""
     public private(set) var status = Status()
+    /// 有一次 Agent 运行正在进行（定时的，或用户发起的"识别人物"）。同一时间只跑一个：
+    /// actor 在等待执行器时可以重入，另一条路径不能趁机再启动一个。
+    private var agentBusy = false
     private let log = AmaiLog.logger("memory-agent.schedule")
 
     public init(dependencies: Dependencies, options: Options = Options()) {
@@ -155,6 +158,55 @@ public actor MemoryGenerationScheduler {
         status.lastTick = tick
         logDecision(tick)
         return tick
+    }
+
+    // MARK: - 识别人物（用户发起）
+
+    /// 一次"识别人物"运行的结局。只有状态与数量，不含内容。
+    public enum PeopleIdentification: Sendable, Equatable {
+        /// 运行结束。`completed` 为 false 表示中途停下（超限、超时、取消、失败）：已经写下的关联保留，可以再运行一次继续。
+        case finished(completed: Bool, status: String, accepted: Int, rejected: Int)
+        /// 另一次记忆生成运行正在进行，稍后再试。
+        case busy
+        /// 没有可用的模型（未开启、未安装、未确认云端发送范围）。
+        case unavailable(reason: String)
+        case failed(errorType: String)
+    }
+
+    /// 把已有的长期记忆关联到人物档案（ADR-0016）。由用户在界面上发起，不在定时计划里，也不动任何游标。
+    ///
+    /// 用的是记忆生成的同一个引擎与同样的访问权限；没有引擎时不运行（兜底时间线与人物无关）。
+    /// 用户明确要求的操作，不受"能否做重活"的限制；但不与另一次 Agent 运行同时进行。
+    public func identifyPeople() async -> PeopleIdentification {
+        guard !agentBusy else { return .busy }
+        guard case .agent(let executor) = await deps.engine() else {
+            if case .fallback(let reason) = await deps.engine() { return .unavailable(reason: reason) }
+            return .unavailable(reason: "no engine")
+        }
+        agentBusy = true
+        defer { agentBusy = false }
+        let now = deps.clock.now()
+        var configuration = options.task
+        configuration.readClassification = await deps.readClassification?()
+        let task = MemoryGenerationTask(
+            database: deps.database, executor: executor, language: await deps.language(), timeZone: deps.timeZone,
+            configuration: configuration
+        )
+        do {
+            let outcome = try await task.run(GenerationRun(mode: .people, start: now, end: now))
+            status.agentRuns += 1
+            status.lastRunAt = deps.clock.now()
+            log.notice(
+                "people identification run \(outcome.runID, privacy: .public): \(outcome.result.status.rawValue, privacy: .public), steps \(outcome.result.steps), accepted \(outcome.writesAccepted), rejected \(outcome.writesRejected)"
+            )
+            return .finished(
+                completed: outcome.result.status == .completed, status: outcome.result.status.rawValue,
+                accepted: outcome.writesAccepted, rejected: outcome.writesRejected
+            )
+        } catch {
+            log.error("people identification failed: \(String(describing: type(of: error)), privacy: .public)")
+            return .failed(errorType: String(describing: type(of: error)))
+        }
     }
 
     /// 调度决策写进日志（notice，会落盘）：只在种类变化时写。2026-11-28 重启后不再运行时，info 级日志没有留下任何线索。
@@ -237,12 +289,16 @@ public actor MemoryGenerationScheduler {
                 return .nothingToDescribe(mode: run.mode)
             }
             guard deps.shouldRun() else { return .deferred }
+            // 用户发起的"识别人物"正在进行：等它结束。
+            guard !agentBusy else { return .deferred }
             var configuration = options.task
             configuration.readClassification = await deps.readClassification?()
             let task = MemoryGenerationTask(
                 database: db, executor: executor, language: await deps.language(), timeZone: deps.timeZone,
                 configuration: configuration
             )
+            agentBusy = true
+            defer { agentBusy = false }
             let outcome = try await task.run(run)
             status.agentRuns += 1
             status.lastRunAt = deps.clock.now()

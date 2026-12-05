@@ -157,6 +157,7 @@ struct GenerationDriver {
                 switch run.mode {
                 case .incremental: cursors.incremental = run.end
                 case .dayClose: cursors.dayClose = run.end
+                case .people: break
                 }
             }
         }

@@ -280,10 +280,16 @@ private struct Morning {
             "search_activities", "get_activity", "upsert_activity",
             "search_memories", "get_memory", "get_memory_evidence",
             "create_memory", "update_memory", "merge_memories", "retire_memory",
+            "search_person", "get_person",
+            "create_person", "update_person", "link_person_memory", "unlink_person_memory", "merge_person",
             "classify_content",
         ])
         let writes = session.catalog.tools.filter { $0.access == .write }.map(\.name)
-        #expect(writes == ["upsert_activity", "create_memory", "update_memory", "merge_memories", "retire_memory", "classify_content"])
+        #expect(writes == [
+            "upsert_activity", "create_memory", "update_memory", "merge_memories", "retire_memory",
+            "create_person", "update_person", "link_person_memory", "unlink_person_memory", "merge_person",
+            "classify_content",
+        ])
 
         // 模拟之后加入的一组工具。
         let overview: GenerationTools.Group = { _ in
@@ -293,7 +299,7 @@ private struct Morning {
             GenerationToolEnvironment(database: morning.store, ledger: session.ledger, evidence: session.evidence, writer: session.writer, timeZone: Fixture.utc, language: .zhHans),
             groups: GenerationTools.standardGroups + [overview]
         )
-        #expect(extended.names.last == "get_observation_image" && extended.names.count == 15)
+        #expect(extended.names.last == "get_observation_image" && extended.names.count == 22)
         #expect(MemorySections.categories == AmaiDatabase.memoryCategories)
     }
 }

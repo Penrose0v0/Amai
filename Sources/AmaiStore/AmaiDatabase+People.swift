@@ -177,8 +177,12 @@ extension AmaiDatabase {
             // 改了显示名称而没有给别名：旧名称留作别名，按旧名称仍然找得到这个人。
             var aliasInput = change.aliases ?? oldAliases
             if change.aliases == nil, PersonName.key(name) != PersonName.key(oldName) { aliasInput.append(oldName) }
-            let aliases = try Self.validatedAliases(aliasInput, displayName: name)
-            let attributes = try change.attributes.map(Self.validatedAttributes) ?? oldAttributes
+            let aliases = try Self.validatedAliases(aliasInput + change.addAliases, displayName: name)
+            var attributeInput = change.attributes ?? oldAttributes
+            for (key, value) in change.mergeAttributes {
+                attributeInput[key.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()] = value
+            }
+            let attributes = try Self.validatedAttributes(attributeInput)
             let contentChanged = !Self.identical(name, oldName) || aliases != oldAliases || attributes != oldAttributes
             if contentChanged {
                 if !author.isUser, let reason = Self.personProtectionReason(row) {

@@ -27,18 +27,31 @@ public struct PersonWrite: Sendable, Equatable {
     }
 }
 
-/// 对一份人物档案的修改。没有给出的字段保持不变；给出的别名与属性是修改后的完整内容（不是增量）。
+/// 对一份人物档案的修改。没有给出的字段保持不变。
+///
+/// 别名与属性各有两种给法：`aliases` / `attributes` 是修改后的完整内容（界面的编辑器用）；
+/// `addAliases` / `mergeAttributes` 是增量（Agent 用：遇到新的称呼加一个别名、补一个属性，不必先读出再整份写回）。
+/// 两种都给时先替换、再叠加增量。
 public struct PersonChange: Sendable, Equatable {
     public var displayName: String?
     public var aliases: [String]?
     public var attributes: [String: String]?
+    /// 在现有别名之后追加（已有的不重复）。
+    public var addAliases: [String]
+    /// 写入或覆盖这些键，其余的键不动；值为空表示去掉这个键。
+    public var mergeAttributes: [String: String]
     /// 非用户的改写并入档案的下限（等级只升不降）；用户自己的修改不改变等级。
     public var floor: PrivacyFloor
 
-    public init(displayName: String? = nil, aliases: [String]? = nil, attributes: [String: String]? = nil, floor: PrivacyFloor = .none) {
+    public init(
+        displayName: String? = nil, aliases: [String]? = nil, attributes: [String: String]? = nil,
+        addAliases: [String] = [], mergeAttributes: [String: String] = [:], floor: PrivacyFloor = .none
+    ) {
         self.displayName = displayName
         self.aliases = aliases
         self.attributes = attributes
+        self.addAliases = addAliases
+        self.mergeAttributes = mergeAttributes
         self.floor = floor
     }
 }

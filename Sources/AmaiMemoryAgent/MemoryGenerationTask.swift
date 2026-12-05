@@ -37,6 +37,10 @@ public struct MemoryGenerationTask: Sendable {
         /// 增量运行覆盖至多两小时的数据，日终运行覆盖一整天并且要通读活动、对照已有记忆，所以给得更多。
         public var incrementalBudgets = AgentBudgets(maxSteps: 40, maxTokens: 600_000, maxWallClock: .seconds(10 * 60))
         public var dayCloseBudgets = AgentBudgets(maxSteps: 80, maxTokens: 1_500_000, maxWallClock: .seconds(30 * 60))
+        /// "识别人物"运行：通读已有的记忆并逐条关联，步数多、每步的结果小。**初值，待评测。**
+        public var peopleBudgets = AgentBudgets(maxSteps: 120, maxTokens: 1_500_000, maxWallClock: .seconds(30 * 60))
+        /// "识别人物"运行一次最多新建多少个人物（平常的运行见 `MemoryPolicy.maxNewPeoplePerRun`）。
+        public var maxNewPeoplePerIdentification = 60
         public var policy = MemoryPolicy()
         /// 工具目录的组成。再加一组工具时在这里追加。
         public var toolGroups = GenerationTools.standardGroups
@@ -51,6 +55,7 @@ public struct MemoryGenerationTask: Sendable {
             switch mode {
             case .incremental: incrementalBudgets
             case .dayClose: dayCloseBudgets
+            case .people: peopleBudgets
             }
         }
     }
@@ -84,16 +89,19 @@ public struct MemoryGenerationTask: Sendable {
         let evidence = RunEvidenceIndex()
         let scope = RunScope(id: runID, mode: run.mode, start: run.start, end: run.end, model: executor.modelIdentifier)
         let readClassifier = configuration.readClassification.map(RunReadClassifier.init)
+        var policy = configuration.policy
+        if run.mode == .people { policy.maxNewPeoplePerRun = configuration.maxNewPeoplePerIdentification }
         let writer = MemoryWriter(
-            database: database, run: scope, evidence: evidence, language: language, timeZone: timeZone, policy: configuration.policy,
+            database: database, run: scope, evidence: evidence, language: language, timeZone: timeZone, policy: policy,
             suggestsClassification: readClassifier == nil
         )
         let catalog = try GenerationTools.catalog(
             GenerationToolEnvironment(
                 database: database, ledger: ledger, evidence: evidence, writer: writer,
-                timeZone: timeZone, language: language, policy: configuration.policy, readClassifier: readClassifier
+                timeZone: timeZone, language: language, policy: policy, readClassifier: readClassifier
             ),
-            groups: configuration.toolGroups
+            groups: configuration.toolGroups,
+            only: run.mode == .people ? PersonTools.identificationToolNames : nil
         )
         let request = AgentRunRequest(
             systemPrompt: GenerationPrompts.system(language: language, autoClassifiesReads: readClassifier != nil),
@@ -137,7 +145,8 @@ public struct MemoryGenerationTask: Sendable {
                 error: result.record.failure?.rawValue ?? result.record.errorType,
                 diagnostics: Self.diagnostics(result.record, drainedClassification: await readClassifier?.requests)
             ))
-            if result.status == .completed {
+            // "识别人物"不写活动，也不对应一段时间：不碰时间线上的占位。
+            if result.status == .completed, run.mode != .people {
                 // 兜底时间线的占位：被这次运行写下的正式活动大段覆盖的，清掉；Agent 没有描述的时段保留占位。
                 // 清理失败不影响这次运行的结果。
                 do {
@@ -213,6 +222,11 @@ public struct MemoryGenerationTask: Sendable {
         case "merge_memories": ("memory", "merge")
         case "retire_memory": ("memory", "retire")
         case "classify_content": ("classification", "classify")
+        case "create_person": ("person", "create")
+        case "update_person": ("person", "update")
+        case "link_person_memory": ("person", "link")
+        case "unlink_person_memory": ("person", "unlink")
+        case "merge_person": ("person", "propose_merge")
         default: ("tool", tool)
         }
     }

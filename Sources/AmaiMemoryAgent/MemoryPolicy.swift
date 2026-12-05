@@ -55,6 +55,20 @@ public struct MemoryPolicy: Sendable, Equatable {
     /// `classify_content` 一次调用最多处理的条数；更多的分批调用。
     public var maxClassificationsPerCall = 50
 
+    // 人物档案（ADR-0016）。**初值，待评测。**
+    /// 名称与每个别名的最大长度（字符）。
+    public var maxPersonNameLength = 60
+    /// 一次调用最多给出的别名数。
+    public var maxPersonAliasesPerCall = 8
+    /// 每个属性（关系、机构、职务、所在地、备注）的最大长度。
+    public var maxPersonAttributeLength = 80
+    /// 一次运行最多新建的人物数：防止模型把屏幕上出现的每个名字都建成档案。"识别人物"运行另给上限。
+    public var maxNewPeoplePerRun = 8
+    /// 合并建议的理由的最大长度。
+    public var maxMergeReasonLength = 200
+    /// `link_person_memory` 一次最多关联的记忆数。
+    public var maxPersonLinksPerCall = 20
+
     public init() {}
 }
 

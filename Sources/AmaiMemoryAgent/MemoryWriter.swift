@@ -200,6 +200,8 @@ public actor MemoryWriter {
     var newProjects: Set<String> = []
     /// 已有的 Work 项目：规范化后的名称 → 实际写法。第一次用到时读取。
     var workProjects: [String: String]?
+    /// 这次运行新建的人物数。
+    var newPeople = 0
 
     public private(set) var acceptedCount = 0
     public private(set) var rejectedCount = 0
@@ -271,6 +273,7 @@ public actor MemoryWriter {
     enum Effect: Sendable {
         case removed(category: String, count: Int)
         case workProject(name: String)
+        case personCreated
     }
 
     /// 一次写入的完整过程：排队 → 校验 → **提交点** → 提交与审计。
@@ -352,6 +355,8 @@ public actor MemoryWriter {
                 workProjects?[key] = name
                 newProjects.insert(key)
             }
+        case .personCreated:
+            newPeople += 1
         }
     }
 

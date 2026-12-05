@@ -44,6 +44,7 @@ public enum GenerationTools {
         observationTools,
         { try ActivityTools.make($0) },
         { try MemoryTools.make($0) },
+        { try PersonTools.make($0) },
         { try ClassificationTools.make($0) },
     ]
 
@@ -55,11 +56,13 @@ public enum GenerationTools {
         )
     }
 
+    /// - Parameter only: 只保留这些名字的工具（"识别人物"运行只读记忆与证据、读写人物）；nil 表示全部。
     public static func catalog(
-        _ environment: GenerationToolEnvironment, groups: [Group] = standardGroups
+        _ environment: GenerationToolEnvironment, groups: [Group] = standardGroups, only: Set<String>? = nil
     ) throws -> ToolCatalog {
         var tools: [AgentTool] = []
         for group in groups { tools += try group(environment) }
+        if let only { tools.removeAll { !only.contains($0.name) } }
         return try ToolCatalog(tools)
     }
 }

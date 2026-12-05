@@ -52,7 +52,8 @@ public enum MemoryTools {
                 name: "search_memories",
                 description: """
                     检索长期记忆。可以按关键词、分区、小节任意组合；带关键词时按相关度排序，否则按分区与小节的顺序。\
-                    每条以 [标识] 开头，后面是分区 / 小节、隐私等级，以及它是否由用户创建、修改或确认过（这样的记忆你不能改写、撤下或合并）。\
+                    每条以 [标识] 开头，后面是分区 / 小节、隐私等级，以及它是否由用户创建、修改或确认过（这样的记忆你不能改写、撤下或合并）；\
+                    已经关联了人物的，末尾列出人物与标识（p:…）。\
                     默认只返回有效的记忆。结果只包含你有权读取的内容。
                     """,
                 parametersJSON: """
@@ -62,6 +63,7 @@ public enum MemoryTools {
                       "categories":{"type":"array","maxItems":6,"items":{"type":"string","enum":[\(categoryEnum)]},"description":"只看这些分区；不给表示全部。"},
                       "section":{"type":"string","maxLength":80,"description":"只看这个小节（名称要完全一致）。"},
                       "include_retired":{"type":"boolean","description":"是否包括已经撤下的记忆，默认不包括。"},
+                      "unlinked_only":{"type":"boolean","description":"只列出还没有关联任何人物的记忆，默认否。"},
                       "limit":{"type":"integer","minimum":1,"maximum":50,"description":"最多返回多少条，默认 20。"},
                       "offset":{"type":"integer","minimum":0,"maximum":10000,"description":"跳过前多少条（翻页）。"}
                     }}
@@ -83,12 +85,45 @@ public enum MemoryTools {
                     return .failure("当前没有读取长期记忆的授权。", code: "access_denied")
                 }
                 guard !records.isEmpty else { return .text("没有符合条件的记忆。") }
-                let entries = records.map { header($0) + "\n  \($0.text)" }
-                let page = ToolText.page(entries, offset: query.offset, limit: query.limit, budget: context.resultCharacterBudget)
+                // 关联的人物：没有读取人物档案的授权时不显示，不影响记忆的检索。
+                let people = (try? await database.people(linkedTo: records.map(\.id), as: context.principal)) ?? [:]
+                func entry(_ record: MemoryRecord) -> String {
+                    header(record) + PersonTools.linkedPeopleNote(people[record.id] ?? []) + "\n  \(record.text)"
+                }
                 var disclosure = Disclosure.nothing
-                for record in records.prefix(page.shown) { disclosure.include(record.privacyLevel) }
+                func disclose(_ record: MemoryRecord) {
+                    disclosure.include(record.privacyLevel)
+                    for person in people[record.id] ?? [] { disclosure.include(person.privacyLevel) }
+                }
+                guard arguments.bool("unlinked_only") == true else {
+                    let page = ToolText.page(records.map(entry), offset: query.offset, limit: query.limit, budget: context.resultCharacterBudget)
+                    records.prefix(page.shown).forEach(disclose)
+                    await ledger.record(disclosure)
+                    return .text(page.text)
+                }
+                // 只列还没有关联人物的。翻页仍按没有过滤的位置算，所以这里自己排版，并告诉模型下一页从哪里开始。
+                var lines: [String] = []
+                var used = 0
+                var next = query.offset + records.count
+                for (index, record) in records.enumerated() where people[record.id] == nil {
+                    let text = entry(record)
+                    if used + text.count > context.resultCharacterBudget - 160, !lines.isEmpty {
+                        next = query.offset + index
+                        break
+                    }
+                    lines.append(text)
+                    used += text.count + 1
+                    disclose(record)
+                }
                 await ledger.record(disclosure)
-                return .text(page.text)
+                let mayHaveMore = next < query.offset + records.count || records.count == query.limit
+                lines.append(
+                    lines.isEmpty
+                        ? "这一页的 \(records.count) 条记忆都已经关联了人物。"
+                        : "（已经关联了人物的没有列出。）"
+                )
+                if mayHaveMore { lines.append("（后面可能还有：用 offset=\(next) 继续。）") }
+                return .text(lines.joined(separator: "\n"))
             },
             try AgentTool(
                 name: "get_memory",
@@ -110,8 +145,11 @@ public enum MemoryTools {
                 guard let record else {
                     return .failure("没有这条记忆，或者你无权读取它。", code: "not_found")
                 }
-                await ledger.record(ToolText.disclosure(record.privacyLevel))
-                var body = header(record)
+                var disclosure = ToolText.disclosure(record.privacyLevel)
+                let people = ((try? await database.people(linkedTo: [record.id], as: context.principal)) ?? [:])[record.id] ?? []
+                for person in people { disclosure.include(person.privacyLevel) }
+                await ledger.record(disclosure)
+                var body = header(record) + PersonTools.linkedPeopleNote(people)
                 if record.id != id { body += "\n（你给的标识已经并入这一条。）" }
                 body += "\n文字：\(record.text)"
                 if !record.attributes.isEmpty {
@@ -245,6 +283,7 @@ public enum MemoryTools {
                     一条记忆只说一件事，是整理后的陈述，不是屏幕文字的副本；必须有证据。\
                     各分区的小节——\(sections)。\
                     social 不记录对他人性格、动机、情绪、关系好坏的判断。finance 提到金额时填 amount、currency、date、date_type。\
+                    记忆涉及已有档案的人时，在 people 里列出他们的标识，新建后立即关联（规则同 link_person_memory）。\
                     已有相同的记忆时不会新建，证据并入已有的那条。被拒绝时会说明原因与怎么改。
                     """,
                 parametersJSON: """
@@ -254,6 +293,7 @@ public enum MemoryTools {
                       "text":{"type":"string","minLength":1,"maxLength":2000,"description":"记忆的文字，一句话说清一件事。最多 \(limit) 个字符。"},
                       \(ToolText.privacyLevelProperty),
                       \(ToolText.evidenceProperty("内容块 b:…、感知数据 o:…、活动记录 a:…")),
+                      "people":{"type":"array","maxItems":6,"items":{"type":"string","minLength":1,"maxLength":64},"description":"这条记忆涉及的人物（p:…），只列已有档案、你确定是同一个人的。"},
                       \(factProperties)
                     }}
                     """,
@@ -264,7 +304,19 @@ public enum MemoryTools {
                     text: arguments.string("text") ?? "", privacyLevel: arguments.int("privacy_level") ?? -1,
                     evidence: arguments.strings("evidence") ?? [], facts: facts(arguments)
                 )
-                return try await writer.createMemory(draft, as: context.principal).toolOutput
+                let outcome = try await writer.createMemory(draft, as: context.principal)
+                // 记忆写好之后再关联人物：各是一次独立的、单独审计的写入；关联被拒绝不影响已经写下的记忆。
+                guard case .accepted(let target, let message) = outcome, let id = target.id,
+                      let people = arguments.strings("people"), !people.isEmpty
+                else { return outcome.toolOutput }
+                var notes: [String] = []
+                for person in people {
+                    switch try await writer.linkPerson(person, memories: [id], as: context.principal) {
+                    case .accepted(_, let note): notes.append(note)
+                    case .rejected(_, let rejection): notes.append("没有关联到 \(person)：\(rejection.message)")
+                    }
+                }
+                return .text(([message] + notes).joined(separator: "\n"), writeTarget: target)
             },
             try AgentTool(
                 name: "update_memory",

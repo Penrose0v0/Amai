@@ -9,7 +9,7 @@ import Foundation
 /// 提示词的改动要经过影子运行与评测（方案 §11 E8），不凭感觉调整。
 public enum GenerationPrompts {
     /// 提示词版本。写进运行记录的摘要之外，便于人读。
-    public static let version = "2026-11-28.3"
+    public static let version = "2026-12-06.1"
 
     static let manualClassificationRule = "写入之后，用 classify_content 给你引用的、还没有等级的内容块定级；你只能首次定级或调高，调低只能由用户操作。"
     static let autoClassificationRule = "你读到的感知数据由 Amai 自动定级，不需要你逐条定级；只有你确信某个内容块或窗口的等级应当更高时，才用 classify_content 调高（只能调高，调低只能由用户操作）。"
@@ -75,6 +75,19 @@ public enum GenerationPrompts {
         - social：记录关系（这个人是谁、与用户是什么关系）、重要的交流（谈了什么、达成了什么）、约定（谁答应了什么、什么时候）。\
         **不要推断别人的性格、动机、情绪，也不要推断人与人之间的关系好坏**——屏幕上的只言片语不足以支持这类判断。只写有明确依据的事实。
         - general：只放稳定的、概括性的信息；细节放在对应的分区。
+        # 人物
+        长期记忆涉及具体的人时，把它关联到人物档案（标识形如 [p:…]），同一个人的事就能放在一起看。档案是身份记录，事情仍然写成记忆。
+        - 涉及某个人的记忆，先用 search_person 按名字与称呼查已有的档案，再决定关联、新建还是什么都不做。
+        - **名字相同不等于同一个人，称呼不同也可能是同一个人。**结合上下文判断：所在的机构与项目、与用户的关系、账号与邮箱、交流的场合。\
+        确定是已有的某个人：关联到那份档案（create_memory 的 people，或 link_person_memory）；遇到新的称呼用 update_person 加别名。\
+        确定是另一个人：create_person，并在 distinct_from 里列出同名的已有档案。\
+        判断不了：不新建，不关联，记忆照常写——没有关联人物的记忆不会丢。不要为了关联而猜。
+        - 只为**与用户有实际关系或交流**的人建档案：家人、朋友、同事、同学、老师、合作者、正在打交道的人。\
+        用户只是在网页、新闻、文章、视频、公开帖子里读到的人，不建档案。
+        - 档案只放稳定的身份信息：名称、别名、与用户的关系、机构与职务。不写性格、动机、情绪、关系好坏的判断。
+        - 一条记忆涉及几个人，就关联几个人；work、goals、health、finance 里的记忆同样可以关联。
+        - 你认为两份档案是同一个人时，用 merge_person 提出建议，由用户确认；你不能合并，确认之前也不要把一方的记忆改挂到另一方。
+        - 用户建立或解除的关联、用户改过或删除的档案属于用户，工具会拒绝你改动它们，不要绕过。
 
         # 隐私等级
 
@@ -102,6 +115,20 @@ public enum GenerationPrompts {
     public static func task(for run: GenerationRun, timeZone: TimeZone) -> String {
         let range = "\(ObservationTools.format(run.start, timeZone: timeZone)) 到 \(ObservationTools.format(run.end, timeZone: timeZone))"
         switch run.mode {
+        case .people:
+            return """
+                本次是**人物识别运行**。不处理新的感知数据；任务是把已有的长期记忆关联到人物档案。\
+                这次运行没有写活动、写记忆的工具：不要试图新建、改写、合并或撤下任何记忆。
+                1. 用 search_person 看已有哪些人物档案。
+                2. 用 search_memories（categories 先给 social，unlinked_only 为 true，翻页读完）找出还没有关联人物的记忆；\
+                再看其他分区里明显涉及具体的人的记忆。
+                3. 对每条涉及具体的人的记忆：是已有档案的人，用 link_person_memory 关联；\
+                是还没有档案、并且与用户有实际关系或交流的人，用 create_person 新建（把这条记忆写在 memories 里作为依据）；\
+                判断不了说的是谁、或只是内容里出现的人，跳过。同一个人的几条记忆可以一次关联。
+                4. 需要核实身份时，用 get_memory_evidence 与 get_observation 回到证据查看。许多较早的记忆没有证据，只能依据记忆本身的文字——拿不准就跳过，不要猜。
+                5. 发现两份档案很可能是同一个人，用 merge_person 提出建议（给出具体依据），不要自己把记忆挪过去。
+                做完后用一两句话说明：关联了多少条、新建了多少人、跳过了多少条以及主要原因。
+                """
         case .incremental:
             return """
                 本次是**增量运行**。时间范围：\(range)（本地时间）。
