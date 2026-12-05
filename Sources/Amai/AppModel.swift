@@ -1315,7 +1315,8 @@ final class AppModel {
             let preview = try await database.previewErase(from: from, to: to, as: .owner)
             return ObservationEraseImpact(
                 removed: (preview.deletedActivities + preview.deletedMemories).map(\.text),
-                retained: (preview.retainedActivities + preview.retainedMemories).map(\.text)
+                retained: (preview.retainedActivities + preview.retainedMemories).map(\.text),
+                removedPeople: preview.deletedPeople.map(\.text)
             )
         }
         return ObservationBrowserModel(env: env)
@@ -1356,8 +1357,22 @@ final class AppModel {
             openEvidence: { [weak self] destination in self?.openEvidence(destination) }
         )
         env.recordingStatus = { [weak self] in await self?.recordingStatus() }
+        // 人物的读写（`env.people`）由 `MemoryManagementEnvironment.database` 包好，一律以用户本人的身份。
+        // "识别人物"（`env.people?.identify`）要交给记忆生成的 Agent 去跑，真实环境里还没有接上：留空时界面不显示这个入口。
+        if isMemoryPreview { env.people?.identify = Self.previewIdentify() }
         return env
     }()
+
+    /// 隔离预览里"识别人物"的替身：不调用任何模型，只等一会儿，让界面的确认、进行中与结果几种状态看得到。
+    /// `--preview-identify fail` 时返回一句失败说明。
+    private static func previewIdentify() -> @Sendable () async -> String? {
+        let fails = CommandLine.arguments.firstIndex(of: "--preview-identify")
+            .flatMap { $0 + 1 < CommandLine.arguments.count ? CommandLine.arguments[$0 + 1] : nil } == "fail"
+        return {
+            try? await Task.sleep(for: .milliseconds(1800))
+            return fails ? String(localized: "预览里没有可用的模型。") : nil
+        }
+    }
 
     @ObservationIgnored private(set) lazy var memoryItems: MemoryPageModel? = memoryManagementEnvironment.map { MemoryPageModel(env: $0) }
     @ObservationIgnored private(set) lazy var activityRecords: ActivityPageModel? = memoryManagementEnvironment.map { ActivityPageModel(env: $0) }

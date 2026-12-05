@@ -10,7 +10,8 @@ import SwiftUI
 /// - 综合：个人档案，小节名在左、内容在右；
 /// - 工作：按项目，最近有变化的项目在前；
 /// - 目标：长期目标、计划、决策，已完成与已撤下的归在"历史"里；不显示完成百分比；
-/// - 社交、健康、财务：按小节，已撤下的归在"历史"里；财务条目把金额与日期单独列出。
+/// - 社交：按人物（`PeopleViews.swift`）——人物列表、待确认的合并建议、还没有关联到人物的记忆；点一个人打开人物页；
+/// - 健康、财务：按小节，已撤下的归在"历史"里；财务条目把金额与日期单独列出。
 ///
 /// 点一条记忆，右侧打开详情（来源、隐私等级、证据、历史版本，以及编辑、确认、撤下、删除）；关掉后恢复完整宽度。
 /// 切换之前（`MemoryPageModel.isReadOnly`）只能预览：顶部有说明，编辑类操作不可用。
@@ -38,13 +39,25 @@ public struct MemoryPageView: View {
         }
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
-                Button {
-                    model.beginCreate()
-                } label: {
-                    Label("新建记忆", systemImage: "plus")
+                if model.showsPeople {
+                    // 社交分类里可以新建的有两样。
+                    Menu {
+                        Button("新建记忆") { model.beginCreate() }
+                        Button("新建人物") { model.beginCreatePerson() }
+                    } label: {
+                        Label("新建", systemImage: "plus")
+                    }
+                    .disabled(model.isReadOnly)
+                    .help(model.isReadOnly ? MemoryLabels.previewDetail : String(localized: "新建一条记忆或一份人物档案"))
+                } else {
+                    Button {
+                        model.beginCreate()
+                    } label: {
+                        Label("新建记忆", systemImage: "plus")
+                    }
+                    .disabled(model.isReadOnly)
+                    .help(model.isReadOnly ? MemoryLabels.previewDetail : String(localized: "写一条你自己的记忆"))
                 }
-                .disabled(model.isReadOnly)
-                .help(model.isReadOnly ? MemoryLabels.previewDetail : String(localized: "写一条你自己的记忆"))
                 Menu {
                     MemoryExportButtons { exportRequest = $0 }
                 } label: {
@@ -69,6 +82,7 @@ public struct MemoryPageView: View {
         } message: { prompt in
             Text(prompt.message)
         }
+        .peoplePresentation(model)
     }
 
     // MARK: 分类
@@ -78,7 +92,11 @@ public struct MemoryPageView: View {
             + MemoryOrganizer.categories.map { (Optional($0), MemoryLabels.categoryName($0)) }
         return HStack(spacing: 8) {
             TabStrip(items: items, selection: model.category) { category in
-                Task { await model.show(category: category) }
+                Task {
+                    // 在人物页上再点一次"社交"：回到人物列表。
+                    if category == model.category, model.people.selectedId != nil { await model.closePerson() }
+                    await model.show(category: category)
+                }
             }
             if model.phase == .loading { ProgressView().controlSize(.small) }
         }
@@ -95,20 +113,19 @@ public struct MemoryPageView: View {
     private var content: some View {
         if case .failed(let error) = model.phase {
             MemoryFailureView(title: String(localized: "无法读取记忆"), error: error) { Task { await model.load() } }
-        } else if model.phase == .loaded || !model.memories.isEmpty {
-            if isEmpty {
-                empty
-            } else {
-                PageScroll {
-                    VStack(alignment: .leading, spacing: 28) {
-                        if model.selection == nil, model.actionError != nil || model.notice != nil {
-                            MemoryActionMessage(error: model.actionError, notice: model.notice)
-                                .padding(.horizontal, PageLayout.rowInset)
-                        }
-                        page
-                        footer
-                    }
-                    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { contentWidth = $0 }
+        } else if model.phase == .loaded || !model.memories.isEmpty || model.people.selectedId != nil {
+            // 人物页盖在列表上面，列表留在原处：返回时还在原来滚到的位置。
+            let person = model.showsPeople ? model.people.selectedId : nil
+            ZStack {
+                listing
+                    .opacity(person == nil ? 1 : 0)
+                    .allowsHitTesting(person == nil)
+                    // 看不见的时候键盘焦点与辅助功能也不该落到它上面。
+                    .disabled(person != nil)
+                    .accessibilityHidden(person != nil)
+                if let person {
+                    PersonPageView(model: model)
+                        .id(person)
                 }
             }
         } else {
@@ -116,14 +133,40 @@ public struct MemoryPageView: View {
         }
     }
 
+    @ViewBuilder
+    private var listing: some View {
+        if isEmpty {
+            empty
+        } else {
+            PageScroll {
+                VStack(alignment: .leading, spacing: 28) {
+                    if model.selection == nil, model.people.selectedId == nil, model.actionError != nil || model.notice != nil {
+                        MemoryActionMessage(error: model.actionError, notice: model.notice)
+                            .padding(.horizontal, PageLayout.rowInset)
+                    }
+                    page
+                    footer
+                }
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { contentWidth = $0 }
+            }
+        }
+    }
+
     private var isEmpty: Bool {
-        model.memories.isEmpty && model.retired.isEmpty && model.notes.isEmpty
+        if model.showsPeople {
+            if model.isSearchResult { return model.memories.isEmpty && model.people.matches.isEmpty }
+            if !model.people.overview.isEmpty { return false }
+        }
+        return model.memories.isEmpty && model.retired.isEmpty && model.notes.isEmpty
     }
 
     @ViewBuilder
     private var page: some View {
         if model.isSearchResult {
-            MemorySearchLayout(model: model)
+            if model.showsPeople, !model.people.matches.isEmpty { PeopleSearchLayout(model: model) }
+            if !model.memories.isEmpty || !model.showsPeople { MemorySearchLayout(model: model) }
+        } else if model.showsPeople {
+            SocialPeopleLayout(model: model, showsRetired: $showsRetired)
         } else if let category = model.category {
             if !model.notes.isEmpty { MemoryNotesBlock(notes: model.notes) }
             switch category {
@@ -133,7 +176,7 @@ public struct MemoryPageView: View {
             default: MemorySectionsLayout(model: model, groups: groups(category))
             }
             if category != "goals", !model.retired.isEmpty {
-                MemoryRetiredBlock(model: model, expanded: $showsRetired)
+                MemoryRetiredBlock(model: model, records: model.retired, expanded: $showsRetired)
             }
         } else {
             MemoryRecentLayout(model: model)
@@ -159,7 +202,10 @@ public struct MemoryPageView: View {
     private var empty: some View {
         if model.isSearchResult {
             ContentUnavailableView {
-                Label("没有找到符合条件的记忆", systemImage: "magnifyingglass")
+                Label(
+                    model.showsPeople ? String(localized: "没有找到符合条件的人物或记忆") : String(localized: "没有找到符合条件的记忆"),
+                    systemImage: "magnifyingglass"
+                )
             } description: {
                 Text(model.category == nil
                      ? String(localized: "可以换一个关键词。")
@@ -168,6 +214,17 @@ public struct MemoryPageView: View {
                 if model.category != nil {
                     Button("在全部记忆里查找") { Task { await model.show(category: nil) } }
                 }
+            }
+        } else if model.showsPeople {
+            ContentUnavailableView {
+                Label("还没有人物，也没有社交记忆", systemImage: "sparkles")
+            } description: {
+                Text("Amai 整理记忆时会记下你提到的人，并把和他们有关的记忆归在一起。你也可以自己新建。")
+            } actions: {
+                Button("新建人物") { model.beginCreatePerson() }
+                    .disabled(model.isReadOnly)
+                Button("新建记忆") { model.beginCreate() }
+                    .disabled(model.isReadOnly)
             }
         } else {
             ContentUnavailableView {
@@ -203,6 +260,8 @@ struct MemoryEntryRow: View {
     var caption = Caption.date
     /// 已撤下、已完成的条目用次要颜色。
     var dimmed = false
+    /// 人物页上的条目：右键可以解除它与这个人的关联。
+    var unlinkFrom: PersonRecord?
     @Environment(\.locale) private var locale
 
     var body: some View {
@@ -225,6 +284,11 @@ struct MemoryEntryRow: View {
                 if let amount = MemoryOrganizer.amount(record) {
                     MemoryAmountView(amount: amount, calendar: model.displayCalendar)
                 }
+            }
+        }
+        .contextMenu {
+            if let person = unlinkFrom, !model.isReadOnly {
+                Button("解除关联…") { model.requestUnlink(person: person, memory: record) }
             }
         }
         .task(id: record.id) {
@@ -511,9 +575,12 @@ struct MemoryNotesBlock: View {
     }
 }
 
-/// 这个分类里已撤下的记忆：默认收起的一行，展开后按撤下的时间从新到旧。
+/// 已撤下的记忆（一个分类里的，或一个人关联的）：默认收起的一行，展开后按撤下的时间从新到旧。
 struct MemoryRetiredBlock: View {
     @Bindable var model: MemoryPageModel
+    let records: [MemoryRecord]
+    /// 人物页上：条目标出所在的分类，右键可以解除关联。
+    var person: PersonRecord?
     @Binding var expanded: Bool
 
     var body: some View {
@@ -527,7 +594,7 @@ struct MemoryRetiredBlock: View {
                     Image(systemName: "chevron.right")
                         .font(.system(size: 10, weight: .semibold))
                         .rotationEffect(.degrees(expanded ? 90 : 0))
-                    Text("历史 · 已撤下 \(model.retired.count) 条")
+                    Text("历史 · 已撤下 \(records.count) 条")
                         .font(.subheadline.weight(.semibold))
                 }
                 .foregroundStyle(.secondary)
@@ -536,7 +603,9 @@ struct MemoryRetiredBlock: View {
             }
             .buttonStyle(.plain)
             if expanded {
-                ForEach(model.retired) { MemoryEntryRow(record: $0, model: model, dimmed: true) }
+                ForEach(records) {
+                    MemoryEntryRow(record: $0, model: model, caption: person == nil ? .date : .location, dimmed: true, unlinkFrom: person)
+                }
             }
         }
     }
@@ -613,6 +682,10 @@ struct MemoryDetailView: View {
             protection
             Divider()
             facts
+            if model.peopleAvailable {
+                Divider()
+                RelatedPeopleSection(model: model, record: record)
+            }
             Divider()
             EvidenceSection(phase: model.evidence, canOpen: model.canOpenEvidence) { model.open($0) }
             Divider()

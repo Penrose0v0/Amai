@@ -97,6 +97,7 @@ public struct MemoryDeletionPrompt: Sendable, Equatable {
 
 /// 记忆页的状态与操作：按分区与小节浏览有效记忆、"全部"里看最近的变化、关键词检索、查看详情、证据与历史版本；
 /// 新建、编辑、确认、撤下、删除、调整隐私等级（切换之前全部不可用，见 `isReadOnly`）。
+/// 社交分类按人物组织：人物列表、人物页、合并建议与关联的增减在 `MemoryPageModel+People.swift`。
 @MainActor
 @Observable
 public final class MemoryPageModel {
@@ -145,11 +146,14 @@ public final class MemoryPageModel {
     public private(set) var revisions = RevisionsPhase.hidden
 
     /// 一次写入正在进行。
-    public private(set) var isWorking = false
+    public internal(set) var isWorking = false
     /// 最近一次操作失败的原因；下一次操作开始时清除。
-    public private(set) var actionError: MemoryUIError?
+    public internal(set) var actionError: MemoryUIError?
     /// 操作成功但需要告诉用户的情况（例如新建时发现已有相同的记忆）。
-    public private(set) var notice: String?
+    public internal(set) var notice: String?
+
+    /// 人物：列表、正在看的人物页、合并建议、档案的草稿与等待确认的操作。没有注入人物的读写时始终是空的。
+    public var people = PeopleState()
 
     /// 非 nil 时正在新建或编辑。界面直接修改它的字段，`saveEditor()` 写入。
     public var editor: MemoryEditor?
@@ -158,7 +162,7 @@ public final class MemoryPageModel {
 
     public let export: MemoryExportModel
 
-    private let env: MemoryManagementEnvironment
+    let env: MemoryManagementEnvironment
     private let pageSize: Int
     private var generation = 0
 
@@ -167,6 +171,9 @@ public final class MemoryPageModel {
 
     /// 分区页里最多列出多少条已撤下的记忆。
     static let retiredLimit = 100
+    /// 按人物组织的社交分类一次读出多少条有效记忆："尚未关联人物"要在全部社交记忆里分出来，不能只看第一页。
+    /// 超过这个数的部分仍然可以"加载更多"。
+    static let socialLimit = 2000
 
     public init(env: MemoryManagementEnvironment, category: String? = nil, pageSize: Int = 200, calendar: Calendar = .current) {
         self.env = env
@@ -206,6 +213,19 @@ public final class MemoryPageModel {
         phase = .loading
         do {
             let page = try await env.searchMemories(query)
+            var loaded = Array(page.prefix(pageSize))
+            var more = page.count > pageSize
+            if env.people != nil, query.categories == ["social"], query.keywords == nil {
+                while more, loaded.count < Self.socialLimit {
+                    var next = query
+                    next.offset = loaded.count
+                    let following = try await env.searchMemories(next)
+                    let known = Set(loaded.map(\.id))
+                    let fresh = following.prefix(pageSize).filter { !known.contains($0.id) }
+                    more = following.count > pageSize && !fresh.isEmpty
+                    loaded += fresh
+                }
+            }
             // 分区页另外读出这个分区里用户手写的笔记与已撤下的记忆；"全部"与检索不需要。
             var categoryNotes: [NoteRecord] = []
             var history: [MemoryRecord] = []
@@ -218,12 +238,14 @@ public final class MemoryPageModel {
                 retiredQuery.limit = Self.retiredLimit
                 history = try await env.searchMemories(retiredQuery)
             }
+            let peopleSnapshot = try await loadPeople(category: query.categories.first, keywords: query.keywords)
             guard current == generation else { return }
             submittedKeywords = query.keywords ?? ""
-            memories = Array(page.prefix(pageSize))
-            hasMore = page.count > pageSize
+            memories = loaded
+            hasMore = more
             retired = history
             notes = categoryNotes
+            apply(peopleSnapshot)
             // 内容可能刚被改过：上一版的缓存整体作废，界面会按需重新读取。
             previousVersions = [:]
             requestedPrevious = []
@@ -235,6 +257,10 @@ public final class MemoryPageModel {
             retired = []
             notes = []
             hasMore = false
+            // 正在看的人物页留着标识：重试成功之后回到那一页，而不是掉回列表。
+            let person = people.selectedId
+            apply(nil)
+            people.selectedId = person
             phase = .failed(MemoryUIError(error))
         }
     }
@@ -264,10 +290,27 @@ public final class MemoryPageModel {
         }
     }
 
-    /// 换一个分区（nil 为"全部"）并重新读取。换了分区就收起详情：它说的是上一个分区里的那一条。
+    /// 换一个分区（nil 为"全部"）并重新读取。换了分区就收起详情：它说的是上一个分区里的那一条；
+    /// 正在看的人物页也一并收起。
     public func show(category: String?) async {
-        if category != self.category { await select(nil) }
+        if category != self.category {
+            await select(nil)
+            people.selectedId = nil
+            people.page = .none
+            // 上一次"识别人物"的结果只留在社交分类里；正在进行的那一次不受影响。
+            if people.identification != .running { people.identification = .idle }
+        }
         self.category = category
+        await load()
+    }
+
+    /// 提交工具栏里的关键词：从人物页回到列表，再按关键词读取（结果里人物在前、记忆在后）。
+    public func submitSearch() async {
+        if !keywords.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, people.selectedId != nil {
+            if selection != nil { await select(nil) }
+            people.selectedId = nil
+            people.page = .none
+        }
         await load()
     }
 
@@ -302,6 +345,7 @@ public final class MemoryPageModel {
         revisions = .hidden
         actionError = nil
         notice = nil
+        people.linked = []
         guard let id else {
             detail = .none
             evidence = .none
@@ -317,6 +361,7 @@ public final class MemoryPageModel {
             guard selection == id else { return }
             if let record {
                 detail = .loaded(record)
+                await reloadLinkedPeople()
                 await reloadEvidence(record.id)
             } else {
                 detail = .missing
@@ -504,6 +549,7 @@ public final class MemoryPageModel {
             detail = .none
             evidence = .none
             revisions = .hidden
+            people.linked = []
             await load()
         } catch {
             actionError = MemoryUIError(error)
@@ -534,7 +580,7 @@ public final class MemoryPageModel {
     }
 
     /// 只读预览里拒绝所有编辑类操作，并说明原因。
-    private func writable() -> Bool {
+    func writable() -> Bool {
         guard !isReadOnly else {
             actionError = .readOnly
             return false

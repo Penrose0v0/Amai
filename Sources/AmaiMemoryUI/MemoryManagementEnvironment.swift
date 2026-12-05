@@ -79,6 +79,9 @@ public struct MemoryManagementEnvironment: Sendable {
     /// 采集与记忆生成的运行状态，由 App 提供。为 nil 时活动页只按数据本身判断。
     public var recordingStatus: (@Sendable () async -> RecordingStatus?)? = nil
 
+    /// 人物（ADR-0016）的读写。为 nil 时社交分类按小节显示，记忆详情里没有"相关人物"。
+    public var people: PeopleEnvironment? = nil
+
     /// 真实实现：包一层主数据库。
     /// - Parameters:
     ///   - markdownLanguage: Markdown 导出的标题与小节用哪种语言写出（与记忆语言设置相同）。
@@ -169,6 +172,7 @@ public struct MemoryManagementEnvironment: Sendable {
             // 检索结果按末次出现时间从新到旧。
             return try await database.searchObservations(query, as: .owner).first?.lastSeen
         }
+        env.people = .database(database)
         return env
     }
 
@@ -315,6 +319,16 @@ public enum MemoryUIError: Error, Equatable, Sendable {
     case userProtected
     /// 导出目录是 Amai 自己的记忆目录。
     case reservedDirectory
+    /// 人物的名称是空的。
+    case personNameEmpty
+    /// 人物的名称或某个别名太长。
+    case personNameTooLong
+    case personTooManyAliases
+    /// 人物的某一项信息太长。
+    case personAttributeTooLong
+    case personTooManyAttributes
+    /// 这份人物档案已经并入另一份。
+    case personMerged
     /// 存储层拒绝了这次写入（其余不合规的情况）。
     case rejected
     /// 其余错误；只保留错误类型的名字，便于反馈问题。
@@ -330,7 +344,19 @@ public enum MemoryUIError: Error, Equatable, Sendable {
         case StoreError.userProtected: self = .userProtected
         case StoreError.invalidWrite(let reason):
             // 存储层的说明只含字段名与标识，按固定的几种说法认出常见的情况。
-            if reason.contains("already has exactly this text") {
+            if reason.contains("person name is empty") {
+                self = .personNameEmpty
+            } else if reason.contains("person name is too long") || reason.contains("an alias is too long") {
+                self = .personNameTooLong
+            } else if reason.contains("too many aliases") {
+                self = .personTooManyAliases
+            } else if reason.contains("a person attribute is too long") {
+                self = .personAttributeTooLong
+            } else if reason.contains("too many person attributes") {
+                self = .personTooManyAttributes
+            } else if reason.hasPrefix("person "), reason.contains("was merged into") {
+                self = .personMerged
+            } else if reason.contains("already has exactly this text") {
                 self = .duplicateText
             } else if reason.contains("text is empty") {
                 self = .emptyText
@@ -371,6 +397,18 @@ public enum MemoryUIError: Error, Equatable, Sendable {
             String(localized: "这一条受用户修改保护，不能由自动流程修改。")
         case .reservedDirectory:
             String(localized: "不能导出到 Amai 正在使用的记忆目录，请选择其他文件夹。")
+        case .personNameEmpty:
+            String(localized: "名称不能为空。")
+        case .personNameTooLong:
+            String(localized: "名称或别名太长了，请控制在 120 个字以内。")
+        case .personTooManyAliases:
+            String(localized: "别名太多了，最多 20 个。")
+        case .personAttributeTooLong:
+            String(localized: "有一项信息太长了，请控制在 400 个字以内。")
+        case .personTooManyAttributes:
+            String(localized: "信息的项数太多了，最多 20 项。")
+        case .personMerged:
+            String(localized: "这份档案已经并入另一份，请修改保留下来的那份。")
         case .rejected:
             String(localized: "这次修改没有被接受。")
         case .failed(let kind):
