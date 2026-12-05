@@ -187,6 +187,28 @@ extension AmaiDatabase {
         }
     }
 
+    /// 此前并入这份档案的旧档案，各自合并之前**自己的**名称、别名与属性（`person(id:)` 会把旧标识换成保留的那份，读不到这些）。
+    /// 按并入的先后。界面在"合并记录"里用它说出被并入的是谁。只有用户本人可读；档案不存在时为空。
+    public func profilesMerged(into id: String, as principal: AccessPrincipal) async throws -> [PersonRecord] {
+        try Self.requireOwner(principal, scope: "person_merge")
+        return try await writer.read { db in
+            guard let kept = try Self.personRow(resolving: id, in: db) else { return [] }
+            return try Self.familyRows(of: kept["id"], in: db).dropFirst().map { row in
+                let name: String = row["display_name"]
+                return PersonRecord(
+                    id: row["id"], displayName: name,
+                    aliases: PersonName.cleanAliases(Self.decodeJSON([String].self, from: row["aliases"], default: []), displayName: name),
+                    attributes: Self.decodeJSON([String: String].self, from: row["attributes"], default: [:]),
+                    status: PersonStatus(rawValue: row["status"]) ?? .merged, mergedInto: row["merged_into"], mergedIds: [],
+                    origin: row["origin"], userEditedAt: (row["user_edited_at"] as Double?).map(Date.init(timeIntervalSince1970:)),
+                    privacyLevel: (row["privacy_level"] as Int?).flatMap(PrivacyLevel.init(rawValue:)),
+                    privacyBasis: (row["privacy_basis"] as String?).flatMap(PrivacyBasis.init(storageValue:)),
+                    createdAt: Date(timeIntervalSince1970: row["created_at"]), updatedAt: Date(timeIntervalSince1970: row["updated_at"])
+                )
+            }
+        }
+    }
+
     /// 这两份档案之间是否有过被用户否决的建议或被撤销的合并（用户认为是不同的人）。不含内容，写入方可以查。
     public func peopleMarkedDistinct(_ a: String, _ b: String) async throws -> Bool {
         let first = Self.canonicalActivityId(a) ?? a

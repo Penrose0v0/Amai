@@ -313,6 +313,26 @@ private func isUserProtected(_ body: () async throws -> Void) async -> Bool {
         #expect(try await store.person(id: b.id, as: .owner)?.aliases == ["丙"])
     }
 
+    /// 合并记录要说出被并入的是谁：旧档案自己的名称、别名与属性读得出来（`person(id:)` 只给保留的那份）。
+    @Test func mergedProfilesKeepTheirOwnNames() async throws {
+        let s = try await Self.scene()
+        #expect(try await s.store.profilesMerged(into: s.kept.id, as: .owner).isEmpty)
+        let record = try await s.store.mergePeople(keeping: s.kept.id, merging: s.merged.id, by: .user)
+        let old = try await s.store.profilesMerged(into: s.kept.id, as: .owner)
+        #expect(old.map(\.id) == [s.merged.id])
+        #expect(old.first?.displayName == "Kate")
+        #expect(old.first?.aliases == ["刘老师"])
+        #expect(old.first?.attributes == [PersonAttribute.organization: "东都大学"])
+        #expect(old.first?.status == .merged && old.first?.mergedInto == s.kept.id)
+        // 用旧标识问，答的也是保留的那份名下的旧档案。
+        #expect(try await s.store.profilesMerged(into: s.merged.id, as: .owner).map(\.id) == [s.merged.id])
+        // 里面有档案的内容：只有用户本人可读。
+        await #expect(throws: StoreError.self) { _ = try await s.store.profilesMerged(into: s.kept.id, as: local) }
+        try await s.store.undoPersonMerge(id: record.id)
+        #expect(try await s.store.profilesMerged(into: s.kept.id, as: .owner).isEmpty)
+        #expect(try await s.store.profilesMerged(into: "no-such-person", as: .owner).isEmpty)
+    }
+
     /// 合并之后用户解除的关联，撤销合并也不会回来。
     @Test func associationsRemovedAfterAMergeStayRemoved() async throws {
         let s = try await Self.scene()
