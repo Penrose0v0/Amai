@@ -10,8 +10,9 @@ import Foundation
 /// 由 `--memory-preview <目录> --memory-preview-tour <输出目录>` 触发（`MemoryPreviewTour.run`）。只截取本应用自己的窗口，
 /// 只读写预览目录里的合成数据。可选参数：
 /// - `--tour-appearance light|dark`：固定外观（默认跟随系统）；
-/// - `--tour-only <前缀>`：只截名字以它开头的画面（例如 `memory`、`activity`、`screen`、`flow`、`size`）。
-///   `flow` 是功能走查：在真实窗口里走一遍证据跳转、助手引用跳转、编辑、删除与隐私调整，逐项把结果记进 tour.log。
+/// - `--tour-only <前缀>`：只截名字以它开头的画面（例如 `memory`、`people`、`activity`、`screen`、`flow`、`size`）。
+///   `flow` 是功能走查：在真实窗口里走一遍证据跳转、助手引用跳转、编辑、删除、隐私调整，以及人物的打开、编辑、
+///   关联与解除、合并与撤销、删除，逐项把结果记进 tour.log。
 @MainActor
 enum MainWindowTour {
     static func run(model: AppModel, main: MainWindowModel, output: URL) async {
@@ -63,6 +64,24 @@ enum MainWindowTour {
         func day(_ offset: Int) -> Date {
             Calendar.current.date(byAdding: .day, value: -offset, to: Calendar.current.startOfDay(for: Date())) ?? Date()
         }
+        /// 把内容区（不含右侧的详情）的滚动视图滚到某个位置（0 顶端，1 底端）：人物页比一屏长。
+        func scroll(_ fraction: CGFloat) async {
+            // 刚换的页面要等排版完成，才知道内容有多长。
+            try? await Task.sleep(for: .milliseconds(600))
+            guard let root = window()?.contentView else { return }
+            func visit(_ view: NSView) {
+                if let scroller = view as? NSScrollView, let document = scroller.documentView,
+                   scroller.convert(scroller.bounds, to: nil).minX < 100, scroller.frame.width > 300 {
+                    let range = max(0, document.frame.height - scroller.contentView.bounds.height)
+                    let y = document.isFlipped ? range * fraction : range * (1 - fraction)
+                    scroller.contentView.scroll(to: NSPoint(x: 0, y: y))
+                    scroller.reflectScrolledClipView(scroller.contentView)
+                }
+                view.subviews.forEach(visit)
+            }
+            visit(root)
+            try? await Task.sleep(for: .milliseconds(300))
+        }
 
         try? await Task.sleep(for: .seconds(2))
         NSApp.activate(ignoringOtherApps: true)
@@ -105,6 +124,103 @@ enum MainWindowTour {
             await main.memory.clearSearch()
 
             // 空的分类与读取失败看不到（合成数据每个分类都有内容）：由渲染测试覆盖。
+        }
+
+        // MARK: 人物
+
+        if wanted("people") {
+            main.page = .memory
+            await main.memory.show(category: "social")
+            await shot("people-00-list")
+            await scroll(1)
+            await shot("people-01-list-unlinked")
+            await scroll(0)
+            if let suggestion = main.memory.people.suggestions.first {
+                main.memory.requestMerge(suggestion)
+                await shot("people-02-merge-suggestion")
+                main.memory.cancelPersonPrompt()
+            }
+
+            // 人物页：在好几个分类里都有记忆、用户改过的那一位。
+            if let person = main.memory.people.overview.first(where: { $0.person.userEditedAt != nil }) {
+                await main.showPerson(id: person.id)
+                await shot("people-03-person")
+                main.memory.people.showsRevisions = true
+                await scroll(1)
+                await shot("people-04-person-bottom")
+                await scroll(0)
+                if let record = main.memory.personPage?.memories.first(where: { $0.category == "social" }) {
+                    await main.memory.select(record.id)
+                    await shot("people-05-person-inspector")
+                    await main.memory.select(nil)
+                }
+                main.memory.beginEditPerson()
+                await shot("people-06-person-editor")
+                main.memory.cancelPersonEditor()
+                main.memory.beginMergePicker()
+                await shot("people-07-merge-picker")
+                if let other = main.memory.mergeCandidates.first {
+                    main.memory.chooseMergeTarget(other.id)
+                    await shot("people-08-merge-picker-name")
+                }
+                main.memory.cancelMergePicker()
+                main.memory.requestDeletePerson()
+                await shot("people-09-delete-confirm")
+                main.memory.cancelPersonPrompt()
+            }
+            // 合并过的那一位：页面最下面有合并记录，可以撤销。
+            if let person = main.memory.people.overview.first(where: { !$0.person.mergedIds.isEmpty }) {
+                await main.showPerson(id: person.id)
+                await scroll(1)
+                await shot("people-10-person-merged")
+                await scroll(0)
+            }
+            await main.memory.closePerson()
+
+            // 别的分类里的记忆详情：相关人物。
+            await main.memory.show(category: "work")
+            let linkedIds = Set(main.memory.people.links.keys)
+            if let record = main.memory.memories.first(where: { linkedIds.contains($0.id) }) {
+                await main.memory.select(record.id)
+                await shot("people-11-memory-inspector")
+                await main.memory.select(nil)
+            }
+
+            // 检索：人物在前，记忆在后。
+            await main.memory.show(category: "social")
+            main.memory.keywords = argument("--people-query") ?? "Mia"
+            await main.memory.submitSearch()
+            await shot("people-12-search")
+            await main.memory.clearSearch()
+
+            // 识别人物：确认、进行中。
+            main.memory.requestIdentifyPeople()
+            await shot("people-13-identify-confirm")
+            if main.memory.people.prompt != nil {
+                let running = Task { await main.memory.confirmPersonPrompt() }
+                await scroll(1)
+                await shot("people-14-identify-running", settle: 500)
+                await running.value
+                await shot("people-15-identify-done")
+                await scroll(0)
+            }
+
+            // 最小窗口：人物列表、人物页、人物页加详情。
+            await resize(760, 520)
+            await shot("people-16-min-list")
+            if let person = main.memory.people.overview.first(where: { $0.person.userEditedAt != nil }) {
+                await main.showPerson(id: person.id)
+                await shot("people-17-min-person")
+                if let record = main.memory.personPage?.memories.first {
+                    await main.memory.select(record.id)
+                    await shot("people-18-min-person-inspector")
+                    await main.memory.select(nil)
+                }
+                await resize(1600, 1000)
+                await shot("people-19-large-person")
+                await main.memory.closePerson()
+            }
+            await resize(1180, 780)
         }
 
         // MARK: 活动
@@ -287,6 +403,140 @@ enum MainWindowTour {
                 check("删除记忆", !main.memory.memories.contains { $0.id == createdId } && main.memory.selection == nil)
             }
             await shot("flow-07-goals-after")
+
+            // 人物：打开、改别名、解除与重新关联、合并与撤销、新建、删除。
+            await main.memory.show(category: "social")
+            let store = model.observationStore
+            func exists(_ memoryId: String) async -> Bool {
+                (try? await store?.memory(id: memoryId, as: .owner)) != nil
+            }
+            // 从别的分类的记忆详情打开人物页。
+            await main.memory.show(category: "work")
+            let linkedMemories = Set(main.memory.people.links.keys)
+            if let record = main.memory.memories.first(where: { linkedMemories.contains($0.id) }) {
+                await main.memory.select(record.id)
+                let linked = main.memory.people.linked
+                check("记忆详情里列出相关人物", !linked.isEmpty)
+                if let person = linked.first {
+                    await main.memory.showPerson(id: person.id)
+                    check(
+                        "从记忆详情打开人物页（切到社交）",
+                        main.memory.category == "social" && main.memory.personPage?.person.id == person.id && main.memory.selection == nil
+                    )
+                    let categories = Set(main.memory.personPage?.memories.map(\.category) ?? [])
+                    check("人物页里有其他分类的记忆", categories.contains("work"))
+                    await shot("flow-10-person-open")
+                }
+            } else {
+                check("记忆详情里列出相关人物", false)
+            }
+            await main.memory.closePerson()
+            check("回到人物列表", main.memory.people.selectedId == nil && main.memory.showsPeople)
+
+            // 改别名：档案从此受用户保护，留下一条修改记录。
+            if let target = main.memory.people.overview.first(where: { !$0.person.isUserProtected && $0.memoryCount > 0 }) {
+                await main.showPerson(id: target.id)
+                let revisionsBefore = main.memory.personPage?.revisions.count ?? 0
+                main.memory.beginEditPerson()
+                main.memory.addPersonAlias()
+                if let index = main.memory.people.editor?.aliases.indices.last {
+                    main.memory.people.editor?.aliases[index].text = "走查时加的别名"
+                }
+                await main.memory.savePersonEditor()
+                let page = main.memory.personPage
+                check(
+                    "编辑别名后档案更新、受保护并留下修改记录",
+                    page?.person.aliases.contains("走查时加的别名") == true && page?.person.isUserProtected == true
+                        && page?.revisions.count == revisionsBefore + 1 && main.memory.people.editor == nil
+                )
+                await main.memory.setPersonLevel(.sensitive)
+                check("调整人物档案的隐私等级", main.memory.personPage?.person.privacyLevel == .sensitive)
+                await shot("flow-11-person-edited")
+
+                // 解除一条社交记忆的关联：它回到"尚未关联人物"；再从它的详情里关联回去。
+                let onlyHere = main.memory.personPage?.memories.first { record in
+                    record.category == "social" && record.status == .active && main.memory.people.links[record.id] == [target.id]
+                }
+                if let record = onlyHere, let person = main.memory.personPage?.person {
+                    main.memory.requestUnlink(person: person, memory: record)
+                    await shot("flow-12-unlink-confirm")
+                    await main.memory.confirmPersonPrompt()
+                    let gone = main.memory.personPage?.memories.contains { $0.id == record.id } == false
+                    await main.memory.closePerson()
+                    check("解除关联后记忆出现在“尚未关联人物”里", gone && main.memory.unlinkedSocial.contains { $0.id == record.id })
+                    await shot("flow-13-unlinked")
+                    await main.memory.select(record.id)
+                    await main.memory.linkSelectedMemory(to: target.id)
+                    check(
+                        "在记忆详情里关联人物",
+                        main.memory.people.linked.contains { $0.id == target.id } && !main.memory.unlinkedSocial.contains { $0.id == record.id }
+                    )
+                    await shot("flow-14-linked-from-inspector")
+                    await main.memory.select(nil)
+                } else {
+                    check("解除关联后记忆出现在“尚未关联人物”里", false)
+                }
+            }
+            await main.memory.closePerson()
+
+            // 确认一条合并建议，再撤销。
+            if let suggestion = main.memory.people.suggestions.first {
+                main.memory.requestMerge(suggestion)
+                await shot("flow-15-merge-confirm")
+                await main.memory.confirmPersonPrompt(keeping: suggestion.kept.id)
+                let ids = Set(main.memory.people.overview.map(\.id))
+                check("确认合并建议后只剩保留的那份", ids.contains(suggestion.kept.id) && !ids.contains(suggestion.merged.id) && main.memory.people.suggestions.isEmpty)
+                // 被并入的旧标识打开的是保留的那份。
+                await main.showPerson(id: suggestion.merged.id)
+                let page = main.memory.personPage
+                check("旧标识跟到保留的档案上", page?.person.id == suggestion.kept.id && page?.person.aliases.contains(suggestion.merged.displayName) == true)
+                await scroll(1)
+                await shot("flow-16-merged")
+                if let entry = page?.merges.first(where: { $0.merge.mergedId == suggestion.merged.id }) {
+                    check("合并记录里写着被并入的名称", entry.name == suggestion.merged.displayName)
+                    main.memory.requestUndoMerge(entry)
+                    await shot("flow-17-undo-confirm")
+                    await main.memory.confirmPersonPrompt()
+                    let after = Set(main.memory.people.overview.map(\.id))
+                    check("撤销合并后两份档案都回来", after.contains(suggestion.kept.id) && after.contains(suggestion.merged.id))
+                } else {
+                    check("合并记录里写着被并入的名称", false)
+                }
+                await scroll(0)
+                await main.memory.closePerson()
+            } else {
+                check("确认合并建议后只剩保留的那份", false)
+            }
+
+            // 新建人物；检索能找到。
+            main.memory.beginCreatePerson()
+            main.memory.people.editor?.name = "走查时新建的人"
+            main.memory.people.editor?.recommended[PersonAttribute.relationship] = "走查"
+            await main.memory.savePersonEditor()
+            check("新建人物并打开它的页面", main.memory.personPage?.person.displayName == "走查时新建的人")
+            await main.memory.closePerson()
+            main.memory.keywords = "走查时新建的人"
+            await main.submitSearch()
+            check("社交分类里检索到人物", main.memory.people.matches.contains { $0.person.displayName == "走查时新建的人" })
+            await main.memory.clearSearch()
+
+            // 删除一个人：档案没了，记忆都还在。
+            if let victim = main.memory.people.overview.first(where: { $0.memoryCount >= 2 }) {
+                await main.showPerson(id: victim.id)
+                let memories = main.memory.personPage?.memories.map(\.id) ?? []
+                main.memory.requestDeletePerson()
+                await shot("flow-18-person-delete-confirm")
+                await main.memory.confirmPersonPrompt()
+                var kept = !memories.isEmpty
+                for id in memories where !(await exists(id)) { kept = false }
+                check(
+                    "删除人物后档案消失、记忆保留",
+                    !main.memory.people.overview.contains { $0.id == victim.id } && main.memory.people.selectedId == nil && kept
+                )
+                await shot("flow-19-after-person-delete")
+            } else {
+                check("删除人物后档案消失、记忆保留", false)
+            }
 
             // 屏幕记录：调整一个内容块的等级；删除这一刻。
             main.page = .screen

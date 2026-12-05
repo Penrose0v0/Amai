@@ -10,6 +10,8 @@ import Foundation
 /// **全部内容都是编出来的**：不读取任何真实数据，不接触真实的数据目录；"截图"是用 CoreGraphics 画的示意图。
 /// 除了常规数据，还特意放进了界面需要处理的各种边界情况（重复画面、没有图像、图像未保存或已过期、超长标题、
 /// 用户改过的活动与记忆、撤下与合并的记忆、来源已删除的证据等），它们的标识以 `preview-` 开头、名字即含义。
+/// 人物（ADR-0016）也是编的：七份档案，其中有两位同名的人、一位有好几个别名的人、一位在好几个分类里都有记忆的人、
+/// 一条待确认的合并建议、一对已经合并的档案、一份用户自己建的与一份用户改过的；另外留了几条没有关联到人物的社交记忆。
 enum PreviewDatabaseSeed {
     enum Language: String, Sendable { case zhHans = "zh-Hans", en, ja }
 
@@ -23,6 +25,7 @@ enum PreviewDatabaseSeed {
         try await seeder.writeActivities()
         try await seeder.writeNotes()
         try await seeder.writeMemories()
+        try await seeder.writePeople()
         // 放在最后：删除会留下墓碑，之后与那一刻重叠的活动就写不进去了。
         try await seeder.eraseOneMoment()
     }
@@ -486,6 +489,113 @@ private struct PreviewSeeder {
         try await database.retireMemory(id: try id("retired-health"), by: run(3.2), now: clock.ago(3.2))
         try await database.retireMemory(id: try id("retired-work"), by: run(11.5), now: clock.ago(11.5))
         try await database.mergeMemories(keeping: try id("protocol"), merging: [try id("protocol-old")], by: run(0.85), now: clock.ago(0.85))
+    }
+
+    // MARK: 人物
+
+    /// 人物档案与它们关联的记忆。名字都是编的；谁关联了哪条记忆是这里直接写下的，不是从文字里认出来的。
+    func writePeople() async throws {
+        func memory(_ key: String) throws -> String { try require(memoryIds, key) }
+        func values(_ attributes: [String: Tri]) -> [String: String] { attributes.mapValues { t($0) } }
+        /// Amai 整理时建的档案：等级是它声明的下限，再与来源证据取高。
+        func found(
+            _ name: Tri, aliases: [Tri] = [], _ attributes: [String: Tri], age: Double, sources: [EvidenceTarget] = [], memories: [String]
+        ) async throws -> PersonRecord {
+            try await database.createPerson(
+                PersonWrite(
+                    displayName: t(name), aliases: aliases.map { t($0) }, attributes: values(attributes),
+                    privacy: .inherited(floor: PrivacyFloor(level: .personal))
+                ),
+                sources: sources, memories: memories, by: run(age), now: clock.ago(age)
+            )
+        }
+        let lab: Tri = ("东都大学 人机交互实验室", "HCI Lab, Toto University", "東都大学 HCI 研究室")
+        let mail = try await blockIds("preview-advisor-mail"), chat = try await blockIds("preview-slack-dm")
+
+        // 导师：好几个称呼，在社交、工作、综合、目标四个分类里都有记忆；用户后来补了一条备注（档案从此受保护）。
+        let sato = try await found(
+            ("佐藤 诚", "Makoto Sato", "佐藤 誠"),
+            aliases: [("佐藤教授", "Prof. Sato", "佐藤先生"), ("佐藤老师", "Sato-sensei", "佐藤教授")],
+            [
+                PersonAttribute.relationship: ("导师", "Advisor", "指導教員"), PersonAttribute.organization: lab,
+                PersonAttribute.role: ("教授", "Professor", "教授"),
+            ],
+            age: 10.5, sources: [.activity(try require(activityIds, "y-mail")), .block(mail[0])],
+            memories: [try memory("sato-relation"), try memory("sato-talk"), try memory("site-deadline"), try memory("key-people"), try memory("uist-plan")]
+        )
+        try await database.updatePerson(
+            id: sato.id,
+            PersonChange(
+                aliases: sato.aliases + ["Sato Makoto"],
+                attributes: sato.attributes.merging([
+                    PersonAttribute.contact: "sato@hci-lab.example",
+                    PersonAttribute.note: t(
+                        "每两周周四下午面谈一次；找他邮件比 Slack 快。", "We meet every other Thursday afternoon; email reaches him faster than Slack.",
+                        "隔週木曜の午後に面談。Slack よりメールのほうが返信が早い。"
+                    ),
+                    "office": t("3 号馆 512 室", "Building 3, Room 512", "3 号館 512 号室"),
+                ]) { _, new in new }
+            ),
+            by: .user, now: clock.ago(2.3)
+        )
+
+        // 合作者：Slack 里的"米娅"，与从邮件签名里记下的"Mia Chen"是两份档案——Amai 建议合并，等用户确认。
+        let mia = try await found(
+            ("米娅", "Mia", "ミア"),
+            [
+                PersonAttribute.relationship: ("Lumen 的合作者", "Collaborator on Lumen", "Lumen の共同開発者"),
+                PersonAttribute.role: ("Android 开发", "Android developer", "Android 開発"),
+            ],
+            age: 6.8, sources: [.block(chat[0])],
+            memories: [try memory("mia-relation"), try memory("mia-promise"), try memory("protocol"), try memory("key-people")]
+        )
+        let miaChen = try await found(
+            ("Mia Chen", "Mia Chen", "Mia Chen"), [PersonAttribute.contact: ("mia.chen@lumen-lab.example", "mia.chen@lumen-lab.example", "mia.chen@lumen-lab.example")],
+            age: 0.5, memories: [try memory("mia-mail")]
+        )
+        _ = try await database.proposePersonMerge(
+            keeping: mia.id, merging: miaChen.id,
+            reason: t(
+                "两份档案都与 Lumen 的 Android 客户端有关；邮件的署名是 Mia Chen，Slack 里的显示名是米娅。",
+                "Both profiles are tied to Lumen's Android client; the emails are signed Mia Chen and the Slack display name is Mia.",
+                "どちらも Lumen の Android クライアントに関わっている。メールの署名は Mia Chen、Slack の表示名はミア。"
+            ),
+            by: run(0.45), now: clock.ago(0.45)
+        )
+
+        // 同实验室的博士生：早先只记了名字的一份旧档案，已经由用户并进来（人物页上可以撤销）。
+        let kenji = try await found(
+            ("高桥 健二", "Kenji Takahashi", "高橋 健二"),
+            [PersonAttribute.relationship: ("同实验室的博士生", "PhD student in the same lab", "同じ研究室の博士課程の学生"), PersonAttribute.organization: lab],
+            age: 8.1, sources: [.activity(try require(activityIds, "d2-chat"))], memories: [try memory("kenji-relation"), try memory("orbit-review")]
+        )
+        let kenjiOld = try await found(("健二", "Kenji", "健二さん"), [:], age: 1.9, memories: [try memory("dinner")])
+        _ = try await database.mergePeople(keeping: kenji.id, merging: kenjiOld.id, by: .user, now: clock.ago(1.2))
+
+        // 用户自己建的一份。
+        _ = try await database.createPerson(
+            PersonWrite(
+                displayName: t("林 悠", "Lin Yu", "林 悠"), aliases: [t("小林", "Lin", "林さん")],
+                attributes: values([
+                    PersonAttribute.relationship: ("大学时的朋友", "Friend from undergraduate days", "学部時代の友人"),
+                    PersonAttribute.location: ("大阪", "Osaka", "大阪"),
+                ]),
+                privacy: .fixed(PrivacyVerdict(level: .personal, basis: .user))
+            ),
+            memories: [try memory("lin-relation"), try memory("dinner")], by: .user, now: clock.ago(16.4)
+        )
+
+        // 两位同名的人：一位是一起做标注的本科生，一位是房东。同名不等于同一个人，各有各的档案与记忆。
+        let tanaka: Tri = ("田中 大辅", "Daisuke Tanaka", "田中 大輔")
+        _ = try await found(
+            tanaka,
+            [
+                PersonAttribute.relationship: ("一起做标注的本科生", "Undergraduate helping with labelling", "ラベリングを手伝っている学部生"),
+                PersonAttribute.organization: lab,
+            ],
+            age: 1.4, memories: [try memory("orbit-review")]
+        )
+        _ = try await found(tanaka, [PersonAttribute.relationship: ("房东", "Landlord", "大家")], age: 9.8, memories: [try memory("rent")])
     }
 
     /// 某个时刻的那次 Agent 运行。同一天创建的记忆来自同一次运行。
@@ -1350,7 +1460,7 @@ extension PreviewSeeder {
             agent("general", healthOverview, ("每周跑步两到三次，最近在留意睡眠时间", "Runs two or three times a week and has been paying attention to sleep lately", "週に 2〜3 回走っていて、最近は睡眠時間を気にしている"), .sensitive, age: 5.5, [observation("preview-running-log")]),
             agent("general", financeOverview, ("收入主要是奖学金和助研津贴，固定支出里房租占比最大", "Income is mainly a scholarship and a research assistant stipend; rent is the largest fixed cost", "収入は主に奨学金と RA の手当で、固定費では家賃がいちばん大きい"), .sensitive, age: 10.1),
             agent("general", goalsOverview, ("毕业后打算直接工作，同时把 Lumen 做成可以长期维护的产品", "Plans to take a job after graduating while turning Lumen into a product that can be maintained for the long run", "修了後は就職するつもりで、Lumen を長く続けられるプロダクトに育てたい"), age: 8.6),
-            agent("general", keyPeople, ("导师佐藤教授每两周面谈一次；Lumen 的合作者米娅负责 Android 端", "Meets advisor Prof. Sato every two weeks; Mia, the collaborator on Lumen, owns the Android client", "指導教員の佐藤先生とは隔週で面談している。Lumen の共同開発者ミアさんは Android 側を担当"), age: 6.7,
+            agent("general", keyPeople, ("导师佐藤教授每两周面谈一次；Lumen 的合作者米娅负责 Android 端", "Meets advisor Prof. Sato every two weeks; Mia, the collaborator on Lumen, owns the Android client", "指導教員の佐藤先生とは隔週で面談している。Lumen の共同開発者ミアさんは Android 側を担当"), age: 6.7, key: "key-people",
                   [block(chat, 0), block(mail, 0)]),
             agent("general", other, ("周末常去神保町逛旧书店", "Often browses the second-hand bookshops in Jimbocho at weekends", "週末はよく神保町の古書店を回る"), .shareable, age: 15.3),
         ]
@@ -1393,13 +1503,15 @@ extension PreviewSeeder {
             // 未分类的一条：模型没有声明等级，也没有关键证据。
             agent("work", orbit, ("\(open)两位标注者意见不一致时的仲裁规则", "\(open)The arbitration rule for when two annotators disagree", "\(open)2 人のアノテーターの判断が食い違ったときの裁定ルール"), nil, age: 2.9, key: "unclassified-work"),
             agent("work", orbit, ("项目原名 Atlas，11 月初改名为 Orbit", "The project was called Atlas until it was renamed Orbit in early November", "プロジェクトは当初 Atlas という名前で、11 月初めに Orbit に改名した"), age: 18.9, key: "orbit-name"),
+            agent("work", orbit, ("第 3 批里需要复核的 23 条由田中和健二分别独立标注", "The 23 sessions in batch 3 that need review are being labelled independently by Tanaka and Kenji", "第 3 バッチの要確認 23 件は、田中さんと健二さんがそれぞれ独立にラベルを付けている"), age: 1.4, key: "orbit-review",
+                  [try activity("d2-chat", .coverage)]),
         ]
 
         // Goals
         list += [
             mine("goals", longTerm, ("把 Lumen 做成能覆盖自己生活开支的独立产品", "Grow Lumen into an independent product that covers living costs", "Lumen を生活費をまかなえる個人プロダクトに育てる"), age: 19.6),
             agent("goals", longTerm, ("在毕业前以第一作者发表一篇顶会论文", "Publish one first-author paper at a top venue before graduating", "修了までに筆頭著者でトップ会議に論文を 1 本通す"), age: 13.2),
-            agent("goals", plans, ("论文改投明年 4 月截稿的 UIST，不再赶 CHI", "Resubmit the paper to UIST, due next April, instead of rushing for CHI", "論文は CHI を見送り、来年 4 月締切の UIST に投稿し直す"), age: 0.88,
+            agent("goals", plans, ("论文改投明年 4 月截稿的 UIST，不再赶 CHI", "Resubmit the paper to UIST, due next April, instead of rushing for CHI", "論文は CHI を見送り、来年 4 月締切の UIST に投稿し直す"), age: 0.88, key: "uist-plan",
                   [try activity("y-mail"), block(mail, 5)]),
             agent("goals", plans, ("12 月前完成 Lumen 同步功能并开始内测", "Finish Lumen's sync feature and start beta testing by December", "12 月までに Lumen の同期機能を仕上げてベータテストを始める"), age: 11.4, [try activity("y-sync", .coverage)]),
             agent("goals", plans, ("每天早上跑步 5 公里", "Run 5 km every morning", "毎朝 5 km 走る"), age: 18.2, key: "retired-goal"),
@@ -1409,19 +1521,24 @@ extension PreviewSeeder {
             agent("goals", decisions, ("把每周五下午固定留给 Lumen，不安排实验室的事", "Friday afternoons are reserved for Lumen, with no lab work scheduled", "毎週金曜の午後は Lumen に充て、研究室の用事は入れない"), age: 4.4),
         ]
 
-        // Social：四个人，出现在关系、重要交流与约定里。
+        // Social：出现在关系、重要交流与约定里的几个人。多数条目在 `writePeople` 里关联到人物；
+        // 提到学妹早纪、房东来信的几条，以及健二的那条提醒，特意没有关联（"尚未关联人物"）。
         list += [
-            agent("social", people, ("米娅是 Lumen 的合作者，负责 Android 客户端，平时在 Slack 上沟通", "Mia is the collaborator on Lumen; she owns the Android client and they talk mostly on Slack", "ミアさんは Lumen の共同開発者で Android クライアントを担当。普段は Slack でやりとりしている"), age: 6.9, [block(chat, 0)]),
-            agent("social", people, ("佐藤教授是导师，邮件回复通常在当天", "Prof. Sato is the advisor and usually answers email the same day", "佐藤先生は指導教員で、メールにはたいていその日のうちに返信がある"), age: 10.6, [try activity("y-mail", .coverage)]),
-            agent("social", people, ("健二是同实验室的博士生，Orbit 的标注方案主要和他讨论", "Kenji is a PhD student in the same lab and the main person to discuss Orbit's labelling scheme with", "健二さんは同じ研究室の博士課程の学生で、Orbit のラベリング方針は主に彼と相談している"), age: 8.2, [try activity("d2-chat")]),
-            mine("social", people, ("小林是大学时的朋友，现在在大阪工作", "Lin is a friend from undergraduate days who now works in Osaka", "林さんは学部時代の友人で、今は大阪で働いている"), age: 16.5),
-            agent("social", talks, ("佐藤教授在邮件里建议把论文的评估部分扩展为两个实验", "Prof. Sato suggested by email that the paper's evaluation be expanded into two studies", "佐藤先生からメールで、論文の評価パートを 2 つの実験に広げるよう提案があった"), age: 0.86,
+            agent("social", people, ("米娅是 Lumen 的合作者，负责 Android 客户端，平时在 Slack 上沟通", "Mia is the collaborator on Lumen; she owns the Android client and they talk mostly on Slack", "ミアさんは Lumen の共同開発者で Android クライアントを担当。普段は Slack でやりとりしている"), age: 6.9, key: "mia-relation", [block(chat, 0)]),
+            agent("social", people, ("佐藤教授是导师，邮件回复通常在当天", "Prof. Sato is the advisor and usually answers email the same day", "佐藤先生は指導教員で、メールにはたいていその日のうちに返信がある"), age: 10.6, key: "sato-relation", [try activity("y-mail", .coverage)]),
+            agent("social", people, ("健二是同实验室的博士生，Orbit 的标注方案主要和他讨论", "Kenji is a PhD student in the same lab and the main person to discuss Orbit's labelling scheme with", "健二さんは同じ研究室の博士課程の学生で、Orbit のラベリング方針は主に彼と相談している"), age: 8.2, key: "kenji-relation", [try activity("d2-chat")]),
+            mine("social", people, ("小林是大学时的朋友，现在在大阪工作", "Lin is a friend from undergraduate days who now works in Osaka", "林さんは学部時代の友人で、今は大阪で働いている"), age: 16.5, key: "lin-relation"),
+            agent("social", people, ("学妹早纪在准备明年的交换申请，偶尔来问选校的事", "Saki, a junior in the lab, is preparing an exchange application for next year and sometimes asks about choosing schools", "後輩の早紀さんは来年の交換留学の出願を準備していて、ときどき学校選びの相談に来る"), age: 4.6),
+            agent("social", talks, ("佐藤教授在邮件里建议把论文的评估部分扩展为两个实验", "Prof. Sato suggested by email that the paper's evaluation be expanded into two studies", "佐藤先生からメールで、論文の評価パートを 2 つの実験に広げるよう提案があった"), age: 0.86, key: "sato-talk",
                   [try activity("y-mail"), block(mail, 3)]),
+            agent("social", talks, ("Mia Chen 在邮件里发来了 Android 测试包的下载链接，说周末前可以试用", "Mia Chen emailed a download link for the Android test build and said it can be tried before the weekend", "Mia Chen さんからメールで Android 版テストビルドのリンクが届いた。週末までに試せるとのこと"), age: 0.5, key: "mia-mail"),
+            agent("social", talks, ("房东来信说 12 月中旬要检修楼里的热水器，当天上午需要有人在家", "The landlord wrote that the building's water heaters will be serviced in mid-December and someone has to be home that morning", "大家さんから、12 月中旬に建物の給湯器を点検するので当日の午前は在宅してほしいと連絡があった"), age: 2.6),
             agent("social", talks, ("健二提醒第 3 批数据里有重复的会话，需要先去重", "Kenji pointed out duplicate sessions in the third batch that need removing first", "健二さんから、第 3 バッチに重複したセッションがあるので先に取り除くよう指摘があった"), age: 1.95,
                   [try activity("d2-chat"), block(lab, 0)]),
             agent("social", promises, ("周五晚上和小林、健二他们吃饭", "Dinner with Lin, Kenji and others on Friday evening", "金曜の夜に林さん、健二さんたちと食事"), age: 1.9, key: "dinner",
                   [try activity("d2-dinner"), observation("preview-dinner")]),
-            agent("social", promises, ("答应米娅周日前把同步协议文档发给她", "Promised Mia the sync protocol document by Sunday", "日曜までに同期プロトコルの文書をミアさんに送ると約束した"), age: 0.93, [block(chat, 4), block(chat, 5, .coverage)]),
+            agent("social", promises, ("答应米娅周日前把同步协议文档发给她", "Promised Mia the sync protocol document by Sunday", "日曜までに同期プロトコルの文書をミアさんに送ると約束した"), age: 0.93, key: "mia-promise", [block(chat, 4), block(chat, 5, .coverage)]),
+            agent("social", promises, ("答应帮早纪看一遍研究计划书，下周三前给意见", "Promised to read Saki's research plan and send comments by next Wednesday", "早紀さんの研究計画書に目を通し、来週水曜までにコメントを返すと約束した"), age: 1.1),
         ]
 
         // Health
@@ -1444,7 +1561,7 @@ extension PreviewSeeder {
         list += [
             imported("finance", income, ("\(day(9)) 收到当月奖学金 144,000 日元〔144000 JPY〕", "Received the monthly scholarship of 144,000 yen on \(day(9)) 〔144000 JPY〕", "\(day(9)) に今月分の奨学金 144,000 円を受け取った〔144000 JPY〕"), .sensitive, age: 8.9, attributes: money(144_000, "txn", day(9))),
             agent("finance", income, ("\(day(4)) 收到助研津贴 62,000 日元〔62000 JPY〕", "Received the research assistant stipend of 62,000 yen on \(day(4)) 〔62000 JPY〕", "\(day(4)) に RA の手当 62,000 円を受け取った〔62000 JPY〕"), .sensitive, age: 3.8, attributes: money(62_000, "txn", day(4))),
-            agent("finance", expenses, ("\(day(10)) 支付下月房租 78,000 日元〔78000 JPY〕", "Paid next month's rent of 78,000 yen on \(day(10)) 〔78000 JPY〕", "\(day(10)) に翌月分の家賃 78,000 円を支払った〔78000 JPY〕"), .sensitive, age: 9.9, attributes: money(78_000, "txn", day(10))),
+            agent("finance", expenses, ("\(day(10)) 支付下月房租 78,000 日元〔78000 JPY〕", "Paid next month's rent of 78,000 yen on \(day(10)) 〔78000 JPY〕", "\(day(10)) に翌月分の家賃 78,000 円を支払った〔78000 JPY〕"), .sensitive, age: 9.9, key: "rent", attributes: money(78_000, "txn", day(10))),
             agent("finance", expenses, ("\(day(6)) 替实验室垫付学会注册费 45,000 日元，下月报销〔45000 JPY〕", "Paid a 45,000 yen conference registration fee for the lab on \(day(6)), to be reimbursed next month 〔45000 JPY〕", "\(day(6)) に研究室の学会参加登録費 45,000 円を立て替えた。来月精算の予定〔45000 JPY〕"), .sensitive, age: 0.78, attributes: money(45_000, "txn", day(6)),
                   [try activity("y-finance"), block(statement, 4)]),
             agent("finance", assets, ("普通存款余额约 412,000 日元（截至 \(day(1))）〔412000 JPY〕", "Savings balance was about 412,000 yen as of \(day(1)) 〔412000 JPY〕", "普通預金の残高は約 412,000 円（\(day(1)) 時点）〔412000 JPY〕"), .restricted, age: 0.77, attributes: money(412_000, "asof", day(1)),
