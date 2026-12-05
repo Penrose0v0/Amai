@@ -4,6 +4,7 @@ import AmaiPrivacyEval
 import AmaiCore
 import AmaiPerception
 import AmaiMemoryAgent
+import AmaiMemoryMigration
 import AmaiStore
 import Foundation
 
@@ -132,6 +133,31 @@ do {
         default:
             fail("用法：amai-store memory-switch plan|execute|rollback|restore-shadow …")
         }
+    case "schema-rollback":
+        // 回退人物功能的迁移（ADR-0016）：换回上一版 App 之前执行，之后上一版的 App 与 amai-mcp 可以照常打开数据库。
+        // 先把数据库整份备份、把人物导出成 JSON，再删掉人物的表。其余数据不动。
+        guard arguments.first == "people" else { fail("用法：amai-store schema-rollback people [--store <目录>] --confirm") }
+        guard arguments.contains("--confirm") else { fail("会删除全部人物档案与关联（先备份并导出）。确认后加 --confirm") }
+        let database = try openStore(storePath)
+        guard let directory = database.directory else { fail("没有数据库目录") }
+        // 正式的数据库：Amai 必须已经退出（它正开着这个文件）。副本上的演练不受限。
+        if directory.standardizedFileURL == (try? AmaiPaths.standard().store.standardizedFileURL), MemorySwitchCommand.appIsRunning() {
+            fail("请先退出 Amai")
+        }
+        guard try await database.appliedMigrations().contains("v6-people") else {
+            print("这个数据库没有人物的表，不需要回退。")
+            break
+        }
+        let archive = directory.deletingLastPathComponent()
+            .appendingPathComponent("people-rollback-\(MemorySwitchCommand.stamp())", isDirectory: true)
+        try FileManager.default.createDirectory(at: archive, withIntermediateDirectories: true)
+        try await database.backup(to: archive.appendingPathComponent("amai-before-people-rollback.sqlite"))
+        let export = try await MemoryJSONExporter(database: database).write(to: archive)
+        print("1. 数据库备份与 JSON 导出（含人物）：\(archive.path)（\(export.memories) 条记忆、\(export.activities) 条活动）")
+        let removed = try await database.removePeopleSchema()
+        print("2. 已删除人物的表：\(removed) 份档案。迁移记录：\(try await database.appliedMigrations().joined(separator: ", "))")
+        print("3. 完整性：\(try await database.integrityProblems().isEmpty ? "正常" : "有问题")")
+        print("现在可以换回上一版 App。再次用新版打开时，人物的表会重新建立（空的）；要恢复人物，用第 1 步的备份替换数据库。")
     case "privacy-class-stats":
         let hours = arguments.firstIndex(of: "--hours").flatMap { arguments.indices.contains($0 + 1) ? Double(arguments[$0 + 1]) : nil } ?? 24
         let stats = try await openStore(storePath).privacyClassificationStats(since: Date().addingTimeInterval(-hours * 3600))

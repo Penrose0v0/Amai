@@ -61,10 +61,11 @@ extension AmaiDatabase {
         ) WITHOUT ROWID;
         CREATE INDEX person_memory_memory ON person_memory(memory_id);
 
-        -- 档案本身（名称、别名、属性）的来源证据。列名与 link 相同：来源被删除或过期时用同一个条件改状态。
+        -- 档案本身（名称、别名、属性）的来源：证据（内容块、感知数据、活动），以及作为新建依据的记忆。
+        -- 列名与 link 相同：来源被删除或过期时用同一个条件改状态。档案的等级不低于有效来源此刻的等级。
         CREATE TABLE person_source (
             person_id TEXT NOT NULL REFERENCES person(id) ON DELETE CASCADE,
-            to_kind TEXT NOT NULL CHECK (to_kind IN ('activity', 'observation', 'block')),
+            to_kind TEXT NOT NULL CHECK (to_kind IN ('activity', 'observation', 'block', 'memory')),
             to_id TEXT NOT NULL,
             state TEXT NOT NULL DEFAULT 'valid' CHECK (state IN ('valid', 'source_deleted', 'source_expired')),
             created_by TEXT NOT NULL,
@@ -135,6 +136,8 @@ extension AmaiDatabase {
             try Self.insertPersonSources(sources, personId: id, by: author, at: timestamp, in: db)
             for memory in memories {
                 _ = try Self.linkPersonMemory(personId: id, memoryId: memory, by: author, at: timestamp, in: db)
+                // 新建时给出的记忆同时是这份档案的依据：它的等级之后变高，档案跟着变高。
+                try Self.insertPersonMemorySource(memory, personId: id, by: author, at: timestamp, in: db)
             }
             switch person.privacy {
             case .fixed(let verdict):
@@ -430,24 +433,23 @@ extension AmaiDatabase {
         return try await writer.read { [searchable, expression] db in
             let visibility = try Self.visibility(for: principal, scope: Self.personScope, in: db)
             guard searchable else { return [] }
-            let level = visibility.condition("p.privacy_level")
-            var arguments = level.arguments
-            let sql: String
+            // 等级在读取时按来源此刻的等级算出（`effectivePersonLevel`），所以先取出全部匹配的档案，再按访问主体过滤与分页。
+            let ids: [String]
             if let expression {
-                arguments += [expression]
-                sql = """
-                    SELECT p.id FROM person_fts JOIN person p ON p.seq = person_fts.rowid
-                    WHERE p.status = 'active' AND \(level.sql) AND person_fts MATCH ?
-                    ORDER BY person_fts.rank, p.seq LIMIT ? OFFSET ?
-                    """
+                ids = try String.fetchAll(
+                    db,
+                    sql: """
+                        SELECT p.id FROM person_fts JOIN person p ON p.seq = person_fts.rowid
+                        WHERE p.status = 'active' AND person_fts MATCH ? ORDER BY person_fts.rank, p.seq
+                        """,
+                    arguments: [expression]
+                )
             } else {
-                sql = """
-                    SELECT p.id FROM person p WHERE p.status = 'active' AND \(level.sql)
-                    ORDER BY p.updated_at DESC, p.seq DESC LIMIT ? OFFSET ?
-                    """
+                ids = try String.fetchAll(db, sql: "SELECT id FROM person WHERE status = 'active' ORDER BY updated_at DESC, seq DESC")
             }
-            arguments += [query.limit, max(0, query.offset)]
-            return try String.fetchAll(db, sql: sql, arguments: arguments).compactMap { try Self.personRecord(resolving: $0, in: db) }
+            return try ids.compactMap { try Self.personRecord(resolving: $0, in: db) }
+                .filter { visibility.allows($0.privacyLevel?.rawValue) }
+                .dropFirst(max(0, query.offset)).prefix(query.limit).map { $0 }
         }
     }
 
@@ -512,10 +514,15 @@ extension AmaiDatabase {
         guard !memoryIds.isEmpty else { return [:] }
         return try await writer.read { db in
             guard let visibility = try Self.visibilityIfGranted(for: principal, scope: Self.personScope, in: db) else { return [:] }
+            let memoryVisibility = try Self.memoryVisibilities(for: principal, categories: Self.memoryCategories, orThrow: false, in: db)
             var result: [String: [PersonRecord]] = [:]
             var cache: [String: PersonRecord?] = [:]
             for memoryId in memoryIds {
-                let owners = try Self.effectiveOwners(ofMemory: memoryId, in: db)
+                // 读不到这条记忆的主体，也不能知道它关联了谁。
+                guard let memory = try Self.memoryRow(resolving: memoryId, in: db),
+                      memoryVisibility[memory["category"] as String]?.allows(memory["privacy_level"]) ?? false
+                else { continue }
+                let owners = try Self.effectiveOwners(ofMemory: memory["id"], in: db)
                 for owner in owners {
                     let record: PersonRecord?
                     if let known = cache[owner] {
@@ -672,7 +679,9 @@ extension AmaiDatabase {
         var aliases = decodeJSON([String].self, from: row["aliases"], default: [])
         var attributes = decodeJSON([String: String].self, from: row["attributes"], default: [:])
         var mergedIds: [String] = []
-        for member in try familyRows(of: id, in: db).dropFirst() {
+        let family = try familyRows(of: id, in: db)
+        let level = try effectivePersonLevel(of: row, family: family, in: db)
+        for member in family.dropFirst() {
             mergedIds.append(member["id"])
             aliases.append(member["display_name"])
             aliases += decodeJSON([String].self, from: member["aliases"], default: [])
@@ -684,7 +693,7 @@ extension AmaiDatabase {
             id: id, displayName: name, aliases: PersonName.cleanAliases(aliases, displayName: name), attributes: attributes,
             status: PersonStatus(rawValue: row["status"]) ?? .active, mergedInto: row["merged_into"], mergedIds: mergedIds,
             origin: row["origin"], userEditedAt: (row["user_edited_at"] as Double?).map(Date.init(timeIntervalSince1970:)),
-            privacyLevel: (row["privacy_level"] as Int?).flatMap(PrivacyLevel.init(rawValue:)),
+            privacyLevel: level.flatMap(PrivacyLevel.init(rawValue:)),
             privacyBasis: (row["privacy_basis"] as String?).flatMap(PrivacyBasis.init(storageValue:)),
             createdAt: Date(timeIntervalSince1970: row["created_at"]), updatedAt: Date(timeIntervalSince1970: row["updated_at"])
         )
@@ -793,34 +802,77 @@ extension AmaiDatabase {
         return added
     }
 
-    /// 档案的等级是继承的时重新计算：写入方声明的等级（下限）与有效来源证据里已有等级的最高者。
-    static func recalculatePersonPrivacy(id: String, in db: Database) throws {
-        guard let row = try Row.fetchOne(db, sql: "SELECT privacy_level, privacy_basis, privacy_floor FROM person WHERE id = ?", arguments: [id]),
-              (row["privacy_basis"] as String?) == PrivacyBasis.inherited.storageValue
-        else { return }
-        var mix = LevelMix(highest: row["privacy_floor"], unclassified: false)
-        mix.add(try personSourceMix(id: id, in: db))
-        if mix.level != (row["privacy_level"] as Int?) {
-            try db.execute(sql: "UPDATE person SET privacy_level = ? WHERE id = ?", arguments: [mix.level, id])
-        }
+    /// 作为新建依据的记忆记为档案的来源（`to_kind = memory`）。被合并掉的记忆换成保留的那条。
+    static func insertPersonMemorySource(
+        _ memoryId: String, personId: String, by author: WriteAuthor, at timestamp: Double, in db: Database
+    ) throws {
+        guard let memory = try memoryRow(resolving: memoryId, in: db) else { throw StoreError.notFound(kind: "memory", id: memoryId) }
+        try db.execute(
+            sql: """
+                INSERT INTO person_source (person_id, to_kind, to_id, state, created_by, created_at) VALUES (?, 'memory', ?, 'valid', ?, ?)
+                ON CONFLICT(person_id, to_kind, to_id) DO UPDATE SET state = 'valid'
+                """,
+            arguments: [personId, memory["id"] as String, author.storageValue, timestamp]
+        )
     }
 
-    static func personSourceMix(id: String, in db: Database) throws -> LevelMix {
+    /// 一份档案此刻的等级（ADR-0016 的隐私规则）。**每次读取时算**，不依赖保存的那一列：
+    /// 来源之后被重新分级（内容块被模型或用户定级、被本地检测标成 L4、作为依据的记忆被调高）时，不需要任何一处记得来通知档案。
+    ///
+    /// - 用户设定的（或规则给定的）等级原样返回：用户的选择不被自动流程改动，也不随来源变化。
+    /// - 继承的：写入方声明过的等级与已失效来源的等级（都记在下限里）、此刻有效的来源的等级、
+    ///   并入它的旧档案的下限与等级，取最高。没有等级的来源不参与；什么依据都没有才是未分类。
+    static func effectivePersonLevel(of row: Row, family: [Row], in db: Database) throws -> Int? {
+        let inherited = PrivacyBasis.inherited.storageValue
+        guard (row["privacy_basis"] as String?) == inherited else { return row["privacy_level"] }
+        var mix = LevelMix(highest: row["privacy_floor"], unclassified: false)
+        for member in family.dropFirst() {
+            mix.add(level: member["privacy_floor"])
+            // 旧档案的等级是用户或规则给定的：它的名称与别名现在显示在这份档案上，等级随之并入。
+            if (member["privacy_basis"] as String?) != inherited { mix.add(level: member["privacy_level"]) }
+        }
+        mix.add(try personSourceMix(ids: family.map { $0["id"] as String }, in: db))
+        return mix.level
+    }
+
+    /// 若干份档案（一份与并入它的旧档案）全部有效来源里已有等级的最高者。
+    static func personSourceMix(ids: [String], in db: Database) throws -> LevelMix {
         var mix = LevelMix()
+        guard !ids.isEmpty else { return mix }
         for source in try Row.fetchAll(
-            db, sql: "SELECT to_kind, to_id FROM person_source WHERE person_id = ? AND state = 'valid'", arguments: [id]
+            db,
+            sql: "SELECT DISTINCT to_kind, to_id FROM person_source WHERE state = 'valid' AND person_id IN (\(placeholders(ids.count)))",
+            arguments: StatementArguments(ids)
         ) {
-            if let target = try targetMix(kind: source["to_kind"], id: source["to_id"], in: db) { mix.add(target) }
+            if let target = try sourceMix(kind: source["to_kind"], id: source["to_id"], in: db) { mix.add(target) }
         }
         return mix
     }
 
-    /// 非用户改写了档案之后：这次声明的等级并入下限，等级只升不降（规则同 `applyRewritePrivacy`）。
-    /// 用户设定过等级的档案，只有在新的等级更高时才被抬高并转为继承。
-    static func raisePersonFloor(id: String, to declared: PrivacyFloor, in db: Database) throws {
-        guard let row = try Row.fetchOne(db, sql: "SELECT privacy_level, privacy_basis, privacy_floor FROM person WHERE id = ?", arguments: [id]) else {
-            return
+    /// 一个来源的等级：证据同 `targetMix`；记忆取它自己的等级。
+    static func sourceMix(kind: String, id: String, in db: Database) throws -> LevelMix? {
+        guard kind == "memory" else { return try targetMix(kind: kind, id: id, in: db) }
+        guard let row = try Row.fetchOne(db, sql: "SELECT privacy_level FROM memory WHERE id = ?", arguments: [id]) else { return nil }
+        var mix = LevelMix()
+        mix.add(level: row["privacy_level"])
+        return mix
+    }
+
+    /// 把保存的那一列更新成此刻算出的等级。读取不依赖它；它只是给统计与排查看的。
+    static func recalculatePersonPrivacy(id: String, in db: Database) throws {
+        guard let row = try Row.fetchOne(db, sql: "SELECT * FROM person WHERE id = ?", arguments: [id]),
+              (row["privacy_basis"] as String?) == PrivacyBasis.inherited.storageValue
+        else { return }
+        let level = try effectivePersonLevel(of: row, family: try familyRows(of: id, in: db), in: db)
+        if level != (row["privacy_level"] as Int?) {
+            try db.execute(sql: "UPDATE person SET privacy_level = ? WHERE id = ?", arguments: [level, id])
         }
+    }
+
+    /// 非用户改写了档案之后：这次声明的等级并入下限，等级只升不降（规则同 `applyRewritePrivacy`）。
+    /// 用户设定过等级的档案，只有在新的等级更高时才被抬高并转为继承；不高于时保持用户设的。
+    static func raisePersonFloor(id: String, to declared: PrivacyFloor, in db: Database) throws {
+        guard let row = try Row.fetchOne(db, sql: "SELECT * FROM person WHERE id = ?", arguments: [id]) else { return }
         var floor = LevelMix(highest: row["privacy_floor"], unclassified: false)
         floor.add(LevelMix(declared))
         let inherited = PrivacyBasis.inherited.storageValue
@@ -830,7 +882,7 @@ extension AmaiDatabase {
             return
         }
         var mix = floor
-        mix.add(try personSourceMix(id: id, in: db))
+        mix.add(try personSourceMix(ids: try familyIds(of: id, in: db), in: db))
         let current: Int? = row["privacy_level"]
         guard !mix.isEmpty, LevelMix.rank(mix.level) > LevelMix.rank(current) else {
             try db.execute(sql: "UPDATE person SET privacy_floor = ? WHERE id = ?", arguments: [floor.level, id])
@@ -841,6 +893,33 @@ extension AmaiDatabase {
             sql: "UPDATE person SET privacy_floor = ?, privacy_basis = ? WHERE id = ?", arguments: [floor.level, inherited, id]
         )
         try recalculatePersonPrivacy(id: id, in: db)
+    }
+
+    /// 把失去的来源的等级并进档案的下限：来源被删除或过期之后，档案的等级保持失效前的值，不因来源消失而降低。
+    static func foldIntoPersonFloor(_ lost: LevelMix, personId: String, in db: Database) throws {
+        guard let level = lost.level else { return }
+        try db.execute(
+            sql: "UPDATE person SET privacy_floor = MAX(COALESCE(privacy_floor, -1), ?) WHERE id = ?", arguments: [level, personId]
+        )
+    }
+
+    /// 一条记忆即将被删除：以它为依据的档案把它的等级并进下限，来源标成已删除。在删除记忆的行之前调用。
+    /// 返回受影响的档案的标识。
+    @discardableResult
+    static func invalidatePersonMemorySources(memoryIds: [String], in db: Database) throws -> Set<String> {
+        guard !memoryIds.isEmpty else { return [] }
+        let scope = "to_kind = 'memory' AND state = 'valid' AND to_id IN (\(placeholders(memoryIds.count)))"
+        var affected = Set<String>()
+        for source in try Row.fetchAll(
+            db, sql: "SELECT person_id, to_id FROM person_source WHERE \(scope)", arguments: StatementArguments(memoryIds)
+        ) {
+            affected.insert(source["person_id"])
+            if let lost = try sourceMix(kind: "memory", id: source["to_id"], in: db) {
+                try foldIntoPersonFloor(lost, personId: source["person_id"], in: db)
+            }
+        }
+        try db.execute(sql: "UPDATE person_source SET state = 'source_deleted' WHERE \(scope)", arguments: StatementArguments(memoryIds))
+        return affected
     }
 
     // MARK: - 内部：用户删除过的名称

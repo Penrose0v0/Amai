@@ -25,12 +25,19 @@ struct SourceLoss {
     mutating func invalidateLinks(
         toKind kind: String, where condition: String, arguments: StatementArguments, in db: Database
     ) throws {
-        // 人物档案的来源证据（`person_source` 的列名与 `link` 相同，条件原样可用）。档案的等级保持失效前的值：不重新计算。
-        let people = try String.fetchAll(
-            db, sql: "SELECT DISTINCT person_id FROM person_source WHERE to_kind = ? AND state = 'valid' AND \(condition)",
+        // 人物档案的来源证据（`person_source` 的列名与 `link` 相同，条件原样可用）。
+        // 失去的来源的等级并进档案的下限：档案的等级保持失效前的值，不因来源消失而降低。
+        let lostSources = try Row.fetchAll(
+            db, sql: "SELECT person_id, to_id FROM person_source WHERE to_kind = ? AND state = 'valid' AND \(condition)",
             arguments: [kind] + arguments
         )
+        let people = Set(lostSources.map { $0["person_id"] as String })
         if !people.isEmpty {
+            for source in lostSources {
+                if let lost = try AmaiDatabase.targetMix(kind: kind, id: source["to_id"], in: db) {
+                    try AmaiDatabase.foldIntoPersonFloor(lost, personId: source["person_id"], in: db)
+                }
+            }
             affectedPeople.formUnion(people)
             try db.execute(
                 sql: "UPDATE person_source SET state = ? WHERE to_kind = ? AND state = 'valid' AND \(condition)",
@@ -80,7 +87,9 @@ extension AmaiDatabase {
     }
 
     /// 删除一条记忆，连同此前合并进它的行（它们保存的是并入它之前的文字）、各自的历史版本、全文索引与发出的关联。
-    static func deleteMemoryRows(id: String, in db: Database) throws {
+    /// 返回以这些记忆为依据的人物档案（它们因此失去了一个来源）。
+    @discardableResult
+    static func deleteMemoryRows(id: String, in db: Database) throws -> Set<String> {
         let family = try Row.fetchAll(
             db,
             sql: """
@@ -91,16 +100,19 @@ extension AmaiDatabase {
                 """,
             arguments: [id]
         )
-        guard !family.isEmpty else { return }
+        guard !family.isEmpty else { return [] }
         for row in family {
             try db.execute(sql: "DELETE FROM link WHERE from_kind = 'memory' AND from_id = ?", arguments: [row["id"] as String])
             try db.execute(sql: "DELETE FROM memory_fts WHERE rowid = ?", arguments: [row["seq"] as Int64])
         }
         // 一条语句删掉整组：merged_into 的外键在语句结束时检查。历史版本随行级联删除。
         let ids = family.map { $0["id"] as String }
+        // 以这些记忆为依据的人物档案：等级并进下限、来源标成已删除（与人物的关联随行级联删除）。
+        let people = try invalidatePersonMemorySources(memoryIds: ids, in: db)
         try db.execute(
             sql: "DELETE FROM memory WHERE id IN (\(ids.map { _ in "?" }.joined(separator: ", ")))", arguments: StatementArguments(ids)
         )
+        return people
     }
 
     // MARK: - 用户主动删除之后的清理
@@ -113,6 +125,8 @@ extension AmaiDatabase {
     /// 被删除与被保留的条目记入 `preview`。
     static func removeUnsupportedDerivedData(after loss: inout SourceLoss, into preview: inout ErasePreview, in db: Database) throws {
         var deleted = Set<DerivedRef>()
+        // 以被删掉的记忆为依据的人物档案：与失去证据的档案一起检查。
+        var peopleLosingMemories = Set<String>()
         var changed = true
         while changed {
             changed = false
@@ -133,7 +147,7 @@ extension AmaiDatabase {
                     try deleteActivityRow(id: id, loss: &loss, in: db)
                 case .memory(let id):
                     if let item = try Self.previewItem(source, in: db) { preview.deletedMemories.append(item) }
-                    try deleteMemoryRows(id: id, in: db)
+                    peopleLosingMemories.formUnion(try deleteMemoryRows(id: id, in: db))
                 }
                 deleted.insert(source)
                 changed = true
@@ -147,7 +161,7 @@ extension AmaiDatabase {
             }
         }
         // 记忆删完之后再看人物：只来自被删内容、名下也不再有记忆的档案一并删除。
-        preview.deletedPeople = try removeUnsupportedPeople(loss.affectedPeople, in: db)
+        preview.deletedPeople = try removeUnsupportedPeople(loss.affectedPeople.union(peopleLosingMemories), in: db)
     }
 
     /// 过期不删除派生数据：受影响的都保留，只统计数量。

@@ -474,6 +474,175 @@ private func isUserProtected(_ body: () async throws -> Void) async -> Bool {
     }
 }
 
+// MARK: - 等级随来源变化
+
+@Suite("People · privacy follows sources") struct PersonPrivacyPropagationTests {
+    /// 来源被重新分级：档案的等级在下一次读取时就跟着变，原来读得到的主体不再读得到。
+    @Test func reclassifiedEvidenceRaisesTheProfile() async throws {
+        let store = try AmaiDatabase.inMemory()
+        _ = try await store.write(capture(0, text: "林溪：下周见"))
+        let block = try #require(try await store.blockIds("o-c-0.0").first)
+        let person = try await store.addPerson("林溪", sources: [.block(block)], privacy: inherited(.shareable))
+        try await store.setGrant(principal: downstream, scope: .memory("social"), maxLevel: .personal)
+        #expect(try await store.person(id: person.id, as: downstream)?.privacyLevel == .shareable)
+
+        // 模型之后把这个内容块定为 L3：下游读不到档案，检索、同名提示、列表里都没有它。
+        try await store.setBlockPrivacy(ids: [block], level: .restricted, basis: .model("test-model"))
+        #expect(try await store.person(id: person.id, as: .owner)?.privacyLevel == .restricted)
+        #expect(try await store.person(id: person.id, as: downstream) == nil)
+        var query = PersonQuery()
+        query.keywords = "林溪"
+        #expect(try await store.searchPeople(query, as: downstream).isEmpty)
+        #expect(try await store.searchPeople(PersonQuery(), as: downstream).isEmpty)
+        #expect(try await store.peopleNamed(["林溪"], as: downstream).isEmpty)
+        #expect(try await store.peopleOverview(as: downstream).isEmpty)
+        #expect(try await store.person(id: person.id, as: local) != nil)
+
+        // 本地检测或用户把它标成"不发给云端"：Amai 自己的引擎也读不到这份档案。
+        try await store.setBlockPrivacy(ids: [block], level: .cloudProhibited, basis: .user)
+        #expect(try await store.person(id: person.id, as: local) == nil)
+        #expect(try await store.searchPeople(PersonQuery(), as: local).isEmpty)
+        #expect(try await store.person(id: person.id, as: .owner)?.privacyLevel == .cloudProhibited)
+
+        // 感知数据的窗口标题被定级，同样算。
+        _ = try await store.write(capture(100, text: "周远：好的", title: "与周远的私聊"))
+        let other = try await store.addPerson("周远", sources: [.observation("o-c-100.0")], privacy: inherited(.shareable))
+        #expect(try await store.person(id: other.id, as: downstream) != nil)
+        _ = try await store.setContextPrivacy(observationId: "o-c-100.0", field: .title, level: .sensitive, basis: .user)
+        #expect(try await store.person(id: other.id, as: downstream) == nil)
+    }
+
+    /// 作为新建依据的记忆被调高：档案跟着变高（"识别人物"建的档案大多只有记忆作依据）。
+    @Test func aRaisedBasisMemoryRaisesTheProfile() async throws {
+        let store = try AmaiDatabase.inMemory()
+        let basis = try await store.addMemory("苏禾是用户的心理咨询师", category: "social", section: "关系", privacy: inherited(.personal))
+        let later = try await store.addMemory("苏禾下周休假", category: "social", section: "重要交流", privacy: inherited(.personal))
+        let person = try await store.addPerson("苏禾", memories: [basis], privacy: inherited(.personal))
+        try await store.linkPersonMemory(personId: person.id, memoryId: later, by: agent)
+        #expect(try await store.person(id: person.id, as: local) != nil)
+
+        // 之后关联的记忆不是档案的依据：它被调高，只是它自己读不到。
+        try await store.setMemoryPrivacy(id: later, level: .cloudProhibited)
+        #expect(try await store.person(id: person.id, as: local)?.privacyLevel == .personal)
+        #expect(try await store.memoryIds(of: person.id, as: local) == [basis])
+
+        // 依据被用户标成"不发给云端"：档案同样不再发给云端。
+        try await store.setMemoryPrivacy(id: basis, level: .cloudProhibited)
+        #expect(try await store.person(id: person.id, as: local) == nil)
+        #expect(try await store.person(id: person.id, as: .owner)?.privacyLevel == .cloudProhibited)
+
+        // 依据被合并进另一条：改为跟着保留的那条。
+        try await store.setMemoryPrivacy(id: basis, level: .personal)
+        let kept = try await store.addMemory("苏禾是用户长期合作的心理咨询师", category: "social", section: "关系", privacy: inherited(.sensitive))
+        try await store.mergeMemories(keeping: kept, merging: [basis], by: .user)
+        #expect(try await store.person(id: person.id, as: .owner)?.privacyLevel == .sensitive)
+    }
+
+    /// 来源被删除或过期之后，档案的等级保持失效前的值——之后再怎么重新计算也不会掉回去。
+    @Test func deletedSourcesNeverLowerTheProfile() async throws {
+        let store = try AmaiDatabase.inMemory()
+        _ = try await store.write(capture(0, text: "林溪的诊断结果", levels: [.sensitive]))
+        _ = try await store.write(capture(10_000, text: "林溪：周四见", levels: [.shareable]))
+        let sensitive = try #require(try await store.blockIds("o-c-0.0").first)
+        let plain = try #require(try await store.blockIds("o-c-10000.0").first)
+        let person = try await store.addPerson("林溪", sources: [.block(sensitive)], privacy: inherited(.shareable))
+        let memory = try await store.addMemory("林溪是研究室同学", category: "social", section: "关系")
+        try await store.linkPersonMemory(personId: person.id, memoryId: memory, by: agent)
+        #expect(try await store.person(id: person.id, as: .owner)?.privacyLevel == .sensitive)
+
+        try await store.erase(from: at(-1), to: at(1))
+        #expect(try await store.personSources(id: person.id, as: .owner).map(\.state) == [.sourceDeleted])
+        #expect(try await store.person(id: person.id, as: .owner)?.privacyLevel == .sensitive)
+        // 补一个等级更低的来源、Agent 再改写一次：仍然不低于失效前的等级。
+        try await store.addPersonSources(id: person.id, [.block(plain)], by: agent)
+        try await store.updatePerson(id: person.id, PersonChange(addAliases: ["小林"], floor: PrivacyFloor(level: .shareable)), by: agent)
+        #expect(try await store.person(id: person.id, as: .owner)?.privacyLevel == .sensitive)
+
+        // 作为依据的记忆被删除：同样并进下限。
+        let basis = try await store.addMemory("周远的住院记录", category: "health", section: "就医", privacy: inherited(.restricted))
+        let other = try await store.addPerson("周远", memories: [basis], privacy: inherited(.personal))
+        #expect(try await store.person(id: other.id, as: .owner)?.privacyLevel == .restricted)
+        try await store.deleteMemory(id: basis, by: .user)
+        #expect(try await store.person(id: other.id, as: .owner)?.privacyLevel == .restricted)
+    }
+
+    /// 用户设定的等级不被自动流程改动：来源变低、来源消失、并入别的档案，都保持用户设的更严格的等级。
+    @Test func aStricterLevelSetByTheUserIsKept() async throws {
+        let store = try AmaiDatabase.inMemory()
+        _ = try await store.write(capture(0, text: "林溪：下周见", levels: [.sensitive]))
+        let block = try #require(try await store.blockIds("o-c-0.0").first)
+        let person = try await store.addPerson("林溪", sources: [.block(block)], privacy: inherited(.personal))
+        let memory = try await store.addMemory("林溪是研究室同学", category: "social", section: "关系")
+        try await store.linkPersonMemory(personId: person.id, memoryId: memory, by: agent)
+        try await store.setPersonPrivacy(id: person.id, level: .restricted)
+
+        try await store.setBlockPrivacy(ids: [block], level: .shareable, basis: .user)
+        #expect(try await store.person(id: person.id, as: .owner)?.privacyLevel == .restricted)
+        try await store.erase(from: at(-1), to: at(1))
+        #expect(try await store.person(id: person.id, as: .owner)?.privacyLevel == .restricted)
+        // Agent 声明更低的等级改写：不生效。
+        try await store.updatePerson(id: person.id, PersonChange(addAliases: ["小林"], floor: PrivacyFloor(level: .shareable)), by: agent)
+        let kept = try #require(try await store.person(id: person.id, as: .owner))
+        #expect(kept.privacyLevel == .restricted)
+        #expect(kept.privacyBasis == .user)
+        // 并入一份等级更低的档案：保持用户设的。并入一份用户设得更严的档案：抬到它的等级。
+        let lower = try await store.addPerson("Lin", privacy: inherited(.shareable))
+        _ = try await store.mergePeople(keeping: person.id, merging: lower.id, by: .user)
+        #expect(try await store.person(id: person.id, as: .owner)?.privacyLevel == .restricted)
+        let secret = try await store.addPerson("L.", privacy: inherited(.personal))
+        try await store.setPersonPrivacy(id: secret.id, level: .cloudProhibited)
+        let open = try await store.addPerson("林同学", privacy: inherited(.personal))
+        _ = try await store.mergePeople(keeping: open.id, merging: secret.id, by: .user)
+        #expect(try await store.person(id: open.id, as: local) == nil)
+    }
+
+    /// 授权被撤销：立即读不到；读不到的记忆关联了谁也不透露。
+    @Test func revokedAccessTakesEffectImmediately() async throws {
+        let store = try AmaiDatabase.inMemory()
+        let person = try await store.addPerson("林溪", privacy: inherited(.personal))
+        let open = try await store.addMemory("林溪是研究室同学", category: "social", section: "关系", privacy: inherited(.personal))
+        let secret = try await store.addMemory("林溪私下说的一件事", category: "social", section: "重要交流", privacy: inherited(.restricted))
+        let health = try await store.addMemory("和林溪一起去体检", category: "health", section: "就医", privacy: inherited(.personal))
+        for memory in [open, secret, health] { try await store.linkPersonMemory(personId: person.id, memoryId: memory, by: agent) }
+        try await store.setGrant(principal: downstream, scope: .memory("social"), maxLevel: .personal)
+        try await store.setGrant(principal: downstream, scope: .memory("health"), maxLevel: .personal)
+        try await store.authorizeCloudEngine("claude")
+
+        // 读不到的记忆（等级超过上限），不透露它关联了谁。
+        let visible = try await store.people(linkedTo: [open, secret, health], as: downstream)
+        #expect(Set(visible.keys) == [open, health])
+        #expect(try await store.memoryIds(of: person.id, as: downstream) == [open, health])
+
+        // 撤销健康分区的授权：那条记忆与它的关联一起消失，档案还在。
+        try await store.removeGrant(principal: downstream, scope: .memory("health"))
+        #expect(Set(try await store.people(linkedTo: [open, secret, health], as: downstream).keys) == [open])
+        #expect(try await store.memoryIds(of: person.id, as: downstream) == [open])
+        // 撤销社交分区的授权：档案与全部关联都读不到。
+        try await store.removeGrant(principal: downstream, scope: .memory("social"))
+        await #expect(throws: StoreError.self) { _ = try await store.person(id: person.id, as: downstream) }
+        await #expect(throws: StoreError.self) { _ = try await store.memories(ofPerson: person.id, as: downstream) }
+        #expect(try await store.people(linkedTo: [open], as: downstream).isEmpty)
+        // 撤销云端引擎：同样立即生效。
+        #expect(try await store.person(id: person.id, as: cloudEngine) != nil)
+        try await store.revokeCloudEngine("claude")
+        await #expect(throws: StoreError.self) { _ = try await store.person(id: person.id, as: cloudEngine) }
+        #expect(try await store.people(linkedTo: [open], as: cloudEngine).isEmpty)
+    }
+
+    /// 删除一段时间：记忆因此被删掉、档案又只以这条记忆为依据时，档案一并删除。
+    @Test func profilesBuiltOnlyOnErasedMemoriesGoWithThem() async throws {
+        let store = try AmaiDatabase.inMemory()
+        _ = try await store.write(capture(0, text: "路人甲：你好"))
+        let block = try #require(try await store.blockIds("o-c-0.0").first)
+        let memory = try await store.addMemory("路人甲打过招呼", category: "social", section: "重要交流", links: [LinkWrite(.block(block))])
+        let person = try await store.addPerson("路人甲", memories: [memory])
+        let outcome = try await store.erase(from: at(-1), to: at(1))
+        #expect(outcome.derived.deletedMemories == 1)
+        #expect(outcome.derived.deletedPeople == 1)
+        #expect(try await store.person(id: person.id, as: .owner) == nil)
+    }
+}
+
 // MARK: - 生命周期
 
 @Suite("People · lifecycle") struct PersonLifecycleTests {
@@ -578,5 +747,46 @@ private func isUserProtected(_ body: () async throws -> Void) async -> Bool {
         #expect(try await reopened.memoryIds(of: person.id) == [memoryId])
         #expect(try await reopened.derivedStatistics().people == 1)
         #expect(try await reopened.derivedStatistics().personLinks == 1)
+    }
+
+    /// 回退：删掉人物的表之后，数据库就是上一版的 schema；其余数据不动；再用新版打开时迁移重新执行。
+    @Test func rollingBackRemovesOnlyThePeopleTables() async throws {
+        let dir = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        var memoryId = ""
+        do {
+            let store = try AmaiDatabase(directory: dir)
+            _ = try await store.write(capture(0, text: "与林溪讨论论文"))
+            let activity = try await store.addActivity(links: [LinkWrite(.observation("o-c-0.0"))])
+            memoryId = try await store.addMemory("林溪是研究室同学", category: "social", section: "关系", links: [LinkWrite(.activity(activity))])
+            let person = try await store.addPerson("林溪", sources: [.observation("o-c-0.0")], memories: [memoryId])
+            let other = try await store.addPerson("Lin")
+            _ = try await store.mergePeople(keeping: person.id, merging: other.id, by: .user)
+            try await store.deletePerson(id: try await store.addPerson("路人").id, by: .user)
+            #expect(try await store.removePeopleSchema() == 2)
+            #expect(try await store.appliedMigrations() == Array(AmaiDatabase.migrationNames.dropLast()))
+            #expect(try await store.integrityProblems().isEmpty)
+            let leftovers = try await store.writer.read { db in
+                try String.fetchAll(db, sql: "SELECT name FROM sqlite_master WHERE name LIKE 'person%'")
+            }
+            #expect(leftovers.isEmpty)
+            #expect(try await store.writer.read { db in try Row.fetchAll(db, sql: "PRAGMA foreign_key_check").isEmpty })
+        }
+        // 上一版的代码打开它：迁移列表正好是它认识的那些，数据都在。
+        do {
+            let old = try AmaiDatabase(directory: dir, migratingUpTo: "v5-run-diagnostics")
+            #expect(try await old.memory(id: memoryId, as: .owner)?.text == "林溪是研究室同学")
+            #expect(try await old.links(of: .memory(memoryId)).count == 1)
+            #expect(try await old.observation(id: "o-c-0.0", as: .owner) != nil)
+            // 上一版照常写入。
+            _ = try await old.addMemory("回退之后写下的一条", category: "work", section: "Atlas")
+        }
+        // 再升级：人物的表是空的，其余数据（包括回退期间写的）都在；不需要回退的数据库不受影响。
+        let again = try AmaiDatabase(directory: dir)
+        #expect(try await again.peopleOverview(as: .owner).isEmpty)
+        #expect(try await again.derivedStatistics().memories == 2)
+        _ = try await again.addPerson("林溪", memories: [memoryId])
+        #expect(try await again.removePeopleSchema() == 1)
+        #expect(try await again.removePeopleSchema() == 0)
     }
 }

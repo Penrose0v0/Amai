@@ -86,6 +86,8 @@ extension AmaiDatabase {
             let kept: String = keptRow["id"]
             let merged: String = mergedRow["id"]
             guard kept != merged else { throw StoreError.invalidWrite("a person cannot be merged into itself") }
+            // 合并之前算好被并入那份此刻的等级（之后它不再是独立的档案）。
+            let mergedLevel = try Self.effectivePersonLevel(of: mergedRow, family: try Self.familyRows(of: merged, in: db), in: db)
             var snapshot = PersonMergeSnapshot()
             snapshot.reparented = try String.fetchAll(db, sql: "SELECT id FROM person WHERE merged_into = ? ORDER BY seq", arguments: [merged])
             // 先让旧档案直接指向最终保留的那份，再改被并入的这一份：读取时只需要一层。
@@ -94,10 +96,13 @@ extension AmaiDatabase {
                 sql: "UPDATE person SET status = 'merged', merged_into = ?, updated_at = ? WHERE id = ?", arguments: [kept, timestamp, merged]
             )
             try db.execute(sql: "UPDATE person SET updated_at = ? WHERE id = ?", arguments: [timestamp, kept])
-            if LevelMix.rank(mergedRow["privacy_level"] as Int?) > LevelMix.rank(keptRow["privacy_level"] as Int?) {
+            // 保留的那份等级是继承的：读取时已经把旧档案的下限、等级与来源并进来。
+            // 是用户（或规则）给定的：旧档案此刻的等级更高时抬到同样的等级——它的名称与别名现在显示在这份档案上。
+            if (keptRow["privacy_basis"] as String?) != PrivacyBasis.inherited.storageValue,
+               LevelMix.rank(mergedLevel) > LevelMix.rank(keptRow["privacy_level"] as Int?) {
                 try db.execute(
                     sql: "UPDATE person SET privacy_level = ?, privacy_basis = COALESCE(privacy_basis, ?) WHERE id = ?",
-                    arguments: [mergedRow["privacy_level"] as Int?, mergedRow["privacy_basis"] as String?, kept]
+                    arguments: [mergedLevel, mergedRow["privacy_basis"] as String?, kept]
                 )
             }
             try Self.reindexPerson(id: kept, in: db)
@@ -241,5 +246,41 @@ extension AmaiDatabase {
             createdAt: Date(timeIntervalSince1970: row["created_at"]),
             resolvedAt: (row["resolved_at"] as Double?).map(Date.init(timeIntervalSince1970:))
         )
+    }
+}
+
+// MARK: - 回退 schema
+
+extension AmaiDatabase {
+    /// 回退人物功能的迁移（`v6-people`）：删掉它新增的七张表与迁移记录，数据库回到上一版的 schema，
+    /// 上一版的 App、`amai-mcp` 与命令行工具可以照常打开它。
+    ///
+    /// **人物档案、关联、来源、合并记录与"用户删除过的名称"都会被删除**；其余的数据（感知数据、活动、记忆、历史版本、
+    /// 笔记、来源关联、授权、游标）一行不动——`v6-people` 只新增表，没有改过任何已有的表。
+    /// 调用方负责先备份并导出人物（`amai-store schema-rollback` 会做）。之后用新版打开时迁移重新执行，得到空的人物表。
+    /// 返回被删除的人物档案数。
+    @discardableResult
+    public func removePeopleSchema() async throws -> Int {
+        let removed = try await writer.write { db -> Int in
+            guard try db.tableExists("person") else { return 0 }
+            let count = try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM person") ?? 0
+            // 先删引用别的表的，再删被引用的。
+            for table in ["person_fts", "person_tombstone", "person_merge", "person_source", "person_memory", "person_revision", "person"] {
+                try db.execute(sql: "DROP TABLE IF EXISTS \(table)")
+            }
+            try db.execute(sql: "DELETE FROM grdb_migrations WHERE identifier = 'v6-people'")
+            return count
+        }
+        // 被删的名称不留在数据库文件与日志里。
+        try await writer.writeWithoutTransaction { db in
+            try db.execute(sql: "VACUUM")
+            _ = try? db.execute(sql: "PRAGMA wal_checkpoint(TRUNCATE)")
+        }
+        return removed
+    }
+
+    /// 已经执行过的迁移，按执行的先后。
+    public func appliedMigrations() async throws -> [String] {
+        try await writer.read { db in try String.fetchAll(db, sql: "SELECT identifier FROM grdb_migrations ORDER BY rowid") }
     }
 }

@@ -254,6 +254,16 @@ extension AmaiDatabase {
                     arguments: ["kept": keeping, "other": id]
                 )
                 try db.execute(sql: "DELETE FROM person_memory WHERE memory_id = ?", arguments: [id])
+                // 以被并入的那条为依据的人物档案，改为以保留的那条为依据。
+                try db.execute(
+                    sql: """
+                        INSERT OR IGNORE INTO person_source (person_id, to_kind, to_id, state, created_by, created_at)
+                        SELECT person_id, 'memory', :kept, state, created_by, created_at FROM person_source
+                        WHERE to_kind = 'memory' AND to_id = :other
+                        """,
+                    arguments: ["kept": keeping, "other": id]
+                )
+                try db.execute(sql: "DELETE FROM person_source WHERE to_kind = 'memory' AND to_id = ?", arguments: [id])
                 try db.execute(
                     sql: "UPDATE memory SET status = 'merged', merged_into = ?, updated_at = ? WHERE id = ?",
                     arguments: [keeping, timestamp, id]
