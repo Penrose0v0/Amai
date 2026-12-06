@@ -4,6 +4,8 @@
 
 代码：`Sources/AmaiQAEval`（逻辑，有单元测试）、`amai-memory qa-eval`（入口）、`AmaiInference/MLXTextChatModel`（纯文本 Judge 模型的加载）。
 
+> v0.3.0 起（ADR-0017）记忆目录是主数据库的 Markdown 导出，应用里的助手改为从主数据库检索（`DatabaseMemorySource`，memory.md §6.1）。本评测仍以记忆目录的只读副本为输入，经 `MemoryAPI` 走同样的混合检索与问答流水线：它衡量的是这条流水线在导出的 Markdown 上的表现，不包含只存在于主数据库里的信息（证据关联、隐私等级过滤、屏幕文字摘录）。主数据库来源上还没有对应的评测。
+
 合成数据上的同一套问答与检索指标，以及感知、记忆生成与端到端评测，见统一 Quality Benchmark（`docs/benchmark.md`）；`amai-bench run --qa-workdir <工作目录>` 会把这里的汇总导入统一报告。
 
 ## 流程

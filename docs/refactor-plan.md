@@ -1768,6 +1768,14 @@ Runtime 调研中已核实、会影响 E8 结论的事实：
 - 空闲时段被并进相邻活动（切换前就有）。
 - 重启后最多等十几分钟才开始下一次运行（已补调度日志，原因待确认）。
 
+### 2026-12-06 补记：分阶段切换的工具在 v0.3.0 产品化为应用内升级（ADR-0017）
+
+- 本节记录的切换（§9.1 阶段 D）是开发者用命令行 `amai-store memory-switch execute` 在自己的实例上做的；应用按数据库里的标记在两套管线之间选择。
+- v0.3.0 起应用只运行新架构，不再按标记选择管线；全新安装建库时直接写下标记。v0.2.1 的用户由应用内迁移（`AmaiUpgrade.UpgradeMigration`）完成同样的步骤：备份 → 临时库里演练并往返校验 → 导入 → 完整性校验 → 合并影子数据与对齐游标 → 写标记 → 导出，失败或中断时回滚到迁移前。复用的是这里验证过的导入器、往返校验与归档（`AmaiMemoryMigration`、`ShadowReconciliation`）。
+- §9 的原则（不自动删除任何已有数据、先校验后切换、保留回滚路径）不变。旧数据由用户在设置里删除。§9.1 里"MCP 的旧授权换算"没有实现，v0.3.0 决定不做（[mcp.md](mcp.md)）。
+- `amai-store memory-switch`（plan / execute / rollback / restore-shadow）保留为开发与事后回滚的工具；`execute` 改为走同一个 `UpgradeMigration`。
+- 状态：截至 2026-12-06 应用内迁移与升级窗口的代码已并入发布分支，三种安装情形下的验证尚未完成，见 [roadmap.md](roadmap.md)「v0.3.0 发布准备」；决策见 [decisions/0017-single-architecture-and-in-app-upgrade.md](decisions/0017-single-architecture-and-in-app-upgrade.md)。
+
 ## 14. 重构总结（2026-11-28）
 
 ### 14.1 成果

@@ -20,7 +20,7 @@
 
 - **不把缺失的 GT 当成真实数据**。例如记忆整理的"事实准确率"只能给出锚点下界，真正的准确率需要逐条人工审计，报告里列为缺失；真实记忆的检索只有临时 GT 时标为临时 GT，不作结论。
 - **优先复用**：记忆生成复用 `AmaiMemoryEval` 与 `eval/memory` 的 17 个场景；检索与问答把合成语料构造成 `QADataset`，直接走 `QARetrievalRunner`、`QARunner`、`QAJudge`、`QAReport`（与 `amai-memory qa-eval` 完全相同的管线与指标定义）；真实记忆的结果从 `qa-eval` 工作目录导入。
-- **被测的是正式代码**：采集用真实的 `ScreenCapturer`、`RawSpool`、`FrameStore`（设备由脚本模拟）；抽取用真实的 `ExtractionPipeline`、Vision OCR 与本地视觉模型；记忆用 `MemoryStore` 与 `Consolidator`；问答用 `AssistantSession`。
+- **被测的是包里的实现代码，不是替身**：采集用真实的 `ScreenCapturer`、`RawSpool`、`FrameStore`（设备由脚本模拟）；旧管线（`--pipeline legacy`）的抽取用 `ExtractionPipeline`、Vision OCR 与本地视觉模型，记忆用 `MemoryStore` 与 `Consolidator`；新管线（`--pipeline new`）用 Bridge、主数据库与记忆生成 Agent；问答用 `AssistantSession`。v0.3.0 起应用只运行新管线（ADR-0017），旧管线的代码只为这里的基线保留。
 - **隐私**：缺省全部是本机模型，不向外部服务发送任何数据；唯一的例外是新管线显式选 `--engine claude`，记忆生成经用户本机的 Claude Code 把**合成**数据发给 Anthropic。合成数据之外，只读取 `--qa-workdir` 里的汇总计数（不含记忆正文）。临时文件在系统临时目录中，运行结束删除。
 
 ## 运行
@@ -97,7 +97,7 @@ $B report eval/benchmark/runs/<目录>                       # 按 result.json �
 
 ## 新旧管线对照（`--pipeline legacy|new`）
 
-重构期间（docs/refactor-plan.md §10.3、E8）用同一批合成场景、同一套评分分别跑旧管线与新管线，再用 `compare` 并排比较。
+重构期间（docs/refactor-plan.md §10.3、E8）用同一批合成场景、同一套评分分别跑旧管线与新管线，再用 `compare` 并排比较。旧管线是 v0.2.1 及更早版本的运行路径，现在只作为对照基线；`--pipeline` 的缺省值仍是 `legacy`，评测 v0.3.0 的运行路径要显式加 `--pipeline new`。
 
 | | 旧管线（`legacy`，缺省） | 新管线（`new`） |
 |---|---|---|

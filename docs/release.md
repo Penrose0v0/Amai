@@ -5,7 +5,7 @@ Amai 通过 GitHub Releases 分发预构建的 `Amai.app`，用户用 Homebrew C
 ```bash
 brew install --cask Penrose0v0/tap/amai     # 安装
 brew upgrade --cask amai                    # 更新
-brew uninstall --cask amai                  # 卸载（记忆文件保留）
+brew uninstall --cask amai                  # 卸载（数据保留；--zap 会删除主数据库，见「卸载时删除与保留的数据」）
 ```
 
 要求：Apple Silicon、macOS 15+。
@@ -19,7 +19,9 @@ brew uninstall --cask amai                  # 卸载（记忆文件保留）
 | `packaging/homebrew/amai.rb.template` | cask 模板；`release.sh` 填入版本与 sha256 |
 | `scripts/release.sh` | Release 构建、检查、打包、生成 cask 与发布说明，打印发布命令；**不发布** |
 | `scripts/verify-bundle.sh` | 检查 App 是否完整可分发 |
+| `scripts/verify-instance.sh` | 在隔离环境里验证全新安装与升级（见「安装与升级的验证」） |
 | `scripts/set-version.sh` | 设置版本号 |
+| `docs/releases/vX.Y.Z.md` | 手写的发布说明（可选）。存在时 `release.sh` 原样使用它，否则由上一个 tag 以来的提交记录生成 |
 
 ## 发布一个版本
 
@@ -37,19 +39,75 @@ brew uninstall --cask amai                  # 卸载（记忆文件保留）
    ```
 
    - App 组装在 `.build/dist/Amai.app`，不退出、不替换正在运行的开发版，不读写用户数据。
-   - 依次执行 `bundle.sh release`（MLX metallib、`amai-mcp`、界面翻译、SwiftPM 资源 bundle、Swift 运行库、签名）→ `verify-bundle.sh` → `ditto` 打包。
-   - 产出 `dist/Amai-X.Y.Z.zip`、`dist/amai.rb`、`dist/RELEASE_NOTES-X.Y.Z.md`（`dist/` 不提交）。
+   - 依次执行 `bundle.sh release`（MLX metallib、`amai-mcp`、`amai-agent-relay`、界面翻译、SwiftPM 资源 bundle、Swift 运行库、签名）→ `verify-bundle.sh` → `ditto` 打包。
+   - 产出 `dist/Amai-X.Y.Z.zip`、`dist/amai.rb`、`dist/RELEASE_NOTES-X.Y.Z.md`（`dist/` 不提交）。发布说明取自 `docs/releases/vX.Y.Z.md`（有的话；v0.3.0 有），否则列出提交记录。
 
 3. 按脚本最后打印的命令发布：推送 tag → `gh release create` 上传 zip → 把 `dist/amai.rb` 复制到 tap 仓库的 `Casks/amai.rb` 并推送。
 
 ## verify-bundle.sh 检查的内容
 
-- 版本号与预期一致；`Amai`、`amai-mcp` 为 arm64；
+- 版本号与预期一致；`Amai`、`amai-mcp`、`amai-agent-relay` 为 arm64；
 - `mlx.metallib` 在可执行文件旁边（MLX 在那里查找）；
 - `zh-Hans` / `en` / `ja` 的界面翻译与权限说明；SwiftPM 资源 bundle 都有 Info.plist；
 - 动态库只链接系统库与 `Contents/Frameworks`，rpath 不含 Xcode 或 `/Users/` 路径；
 - 代码签名完整有效（`codesign --verify --strict --deep`）；
-- `amai-mcp` 能完成 MCP 握手、列出三个工具、版本号与 App 一致，默认关闭（使用临时配置，不读取任何记忆）。
+- `amai-mcp` 能完成 MCP 握手、列出五个工具（`search_memory`、`get_timeline`、`get_memory`、`search_observations`、`get_observation`）、版本号与 App 一致，默认关闭（使用临时配置，不读取任何记忆）。
+
+## 安装与升级的验证
+
+v0.3.0 起启动时按安装状态分三条路（ADR-0017，architecture.md §2.8），发布前三种情形都要在隔离环境里走一遍，不碰正式安装的数据：
+
+| 情形 | 起点 | 应当看到 |
+|---|---|---|
+| 全新安装 | 空的替身主目录 | 出现首次使用引导，没有升级窗口；启动时主数据库已建、真相标记已写（先于第一次 Markdown 导出）；点"开始记录"之前不采集 |
+| 从 v0.2.1 升级 | `fixture` 写入的 v0.2.1 格式数据（Markdown 记忆、`extracted/`、不含新段落的 `config.json`） | 只有升级窗口，不采集；迁移后记忆、活动、笔记的数量与源数据对得上，备份与归档都在，源文件未被改动；记忆生成在确认模型之前是关闭的 |
+| 已经迁移过的安装升级 | 主数据库里已有真相标记的替身主目录（上一情形完成后的同一个目录；用 `amai-store memory-switch` 切换过的开发实例属于这种情形） | 直接正常启动，不出现升级窗口；Markdown 导出照常更新 |
+
+另外在第二种情形里检查失败与中断：迁移途中强制退出后再启动，应当先恢复到迁移前的状态再继续。
+
+引导是否出现由偏好设置决定（`amai.onboardingCompleted`，或记录过采集状态 `amai.captureIntent`）：真实的升级用户已经有采集状态，升级后不会看到引导；隔离实例的偏好设置一开始是空的，迁移之后会看到引导。要模拟已经用过的用户，写 `amai.onboardingCompleted`（`defaults write com.amai.app.verify amai.onboardingCompleted -bool true`），不要写 `amai.captureIntent`（见下面的注意事项）。
+
+`scripts/verify-instance.sh` 提供隔离的实例：
+
+- 验证用的包另取标识符 `com.amai.app.verify`：偏好设置、屏幕录制授权与钥匙串前缀都与正式安装分开（只换主目录不够，偏好设置不跟着主目录走，隔离实例会读到正式安装的"已完成引导、正在记录"）。
+- **不要让隔离实例开始记录**：从终端直接启动的进程会沿用终端自己的屏幕录制授权。验证时不要给隔离实例设置"正在记录"的状态（偏好设置 `amai.captureIntent`），也不要在它的引导里点「开始记录」——没有这个状态它不会开始采集。
+- 数据目录与记忆目录经 `CFFIXED_USER_HOME` 指到替身主目录。
+
+```bash
+AMAI_APP_DIR=.build/preview/Amai.app ./scripts/bundle.sh       # 先打一个包（不替换日常运行的开发版）
+./scripts/verify-instance.sh build                              # 复制成 .build/verify/Amai.app 并改标识符、重新 ad-hoc 签名
+H=$(mktemp -d)
+./scripts/verify-instance.sh fixture "$H" zh                    # 可选：写入 v0.2.1 格式的合成数据（zh | en | ja）；全新安装跳过这一步
+./scripts/verify-instance.sh run "$H"                           # 在替身主目录里启动（前台）
+./scripts/verify-instance.sh state "$H"                         # 只打印数量：标记、各表行数、记忆文件数、备份与迁移日志
+./scripts/verify-instance.sh defaults read                      # 隔离实例自己的偏好设置；另有 defaults write <键> <值> 与 defaults reset
+```
+
+`run` 后面的参数原样传给 App。下面三个参数**只在变体包里生效**（包标识符形如 `com.amai.app.*`，正式的包忽略它们；`Sources/Amai/VerifyRun.swift`）：
+
+| 参数 | 作用 |
+|---|---|
+| `--verify-report <目录>` | 启动几秒后把这次启动的状态写成 `report.txt`（安装状态、是否显示引导或升级窗口、采集与记忆生成的状态、数据库里的数量与标记；没有任何内容），截下本应用自己打开的窗口，然后退出 |
+| `--verify-migrate` | 处在"需要迁移"状态时，像用户点了「备份并迁移」一样执行迁移，把结果（数量、是否恢复、诊断信息）写进报告 |
+| `--verify-finish-later` | 迁移成功后像用户选了「稍后设置」一样走完升级窗口，不重新启动，直接退出 |
+
+v0.3.0 的验证记录在 roadmap.md「v0.3.0 发布准备」。在真实数据的副本上演练时，副本的配置里必须先把 `memoryGeneration.enabled` 设为 `false`、`memory.root` 设为 `~/.amai/memory`（否则隔离实例会用配置里的云端模型处理真实数据，或把导出写进真实的记忆目录），并且只输出数量与哈希，用完立即删除。
+
+## 从 0.2.x 升级到 0.3.0
+
+- **第一次启动会迁移数据**。0.2.x 的记忆是 Markdown 文件；0.3.0 把记忆、活动与屏幕记录放进本机的主数据库（`~/Library/Application Support/Amai/store/`）。升级后第一次启动只出现升级窗口：说明变化 → 备份并迁移 → 权限 → 确认记忆模型 → 重新启动。迁移完成之前不记录屏幕。
+- **迁移不删除旧数据**：旧的记忆归档（`<记忆目录>/.archive/pre-sqlite-<时间>/`）、`extracted/`、`snapshots/`、升级备份（`upgrade-backup-<时间>/`）都留在磁盘上，占用会增加；确认新版本正常后在「设置 → 高级」里删除。
+- **失败时**：提交点（写下真相标记）之前任何一步失败或被中断，主数据库恢复到迁移前的状态，记忆目录（除新增的归档外）、`extracted/` 与配置文件不被改动，仍可继续使用 0.2.x。等待迁移期间应用启动时也不重写 `config.json`。
+- **重新确认记忆模型**：新架构下记忆模型直接读取屏幕记录。选用云端模型时，屏幕文字（凭据与密码管理器里的内容除外）会发送给该服务，比 0.2.x 的范围（活动摘要与记忆文本）大。迁移后记忆生成先关闭，确认后才开启；跳过则只保存屏幕记录。
+- **隐私默认值的变化**：屏幕文字默认一直保留，脱敏后的画面默认保留 30 天（0.2.x 只把截图保留在 72 小时的缓冲里）。
+- **MCP**：0.2.x 的 `mcp.categories` 不换算成新的授权。升级后外部客户端读不到记忆，要在「设置 → 隐私」里按客户端重新授权（[mcp.md](mcp.md)）。
+- **模型**：0.2.x 的"屏幕理解模型"一步不再存在；`extraction.modelTag` 现在只表示记忆模型选"本地模型"时用的模型。记忆模型的四种来源在界面上并列。验证范围：截至 2026-12-06，记忆生成在真实数据上长期运行过的只有 Claude 订阅（Claude Code，Sonnet）；本地模型、API Key、ChatGPT 订阅的路径已实现，发布前的最后一轮验证会实际运行它们，结果尚未产生。发布说明里按实际结果如实写明。
+
+### 降级回 0.2.1
+
+- 迁移提交之前：什么都不用撤销，直接装回 0.2.1 即可。
+- 迁移成功之后：仍可以装回 0.2.1。它读记忆目录里导出的 Markdown，忽略 `store/`。注意两点：0.2.1 会把 `config.json` 重写成不含新段落（`observations`、`memoryGeneration` 等）的样子；降级期间 0.2.1 对 Markdown 的改动，再次升级时**不会**被导入——那时真相标记已经存在，这些文件被当作与导出冲突的外部修改（保留在原处，数据库里的版本另存到 `.conflicts/`）。
+- 开发者的事后回滚工具：`amai-store memory-switch rollback`（要求应用已退出；不随 App 分发）。
 
 ## 发布前的推理检查
 
@@ -96,15 +154,34 @@ cat <输出目录>/assistant.json
 - 其他副本（开发构建 `.build/Amai.app`、手动下载）不能原地升级，点击后打开下载页面。
 - 在预览中查看效果：`--memory-preview <目录> --preview-update 0.2.0`；`--menubar-tour <输出目录>` 截取菜单栏图标。
 
+## 隔离预览的启动参数
+
+都要与 `--memory-preview <目录>` 一起用（`./scripts/memory-preview.sh` 会建临时目录并补上它）；预览不读写真实数据、配置与钥匙串，不启动采集、记忆生成或模型调用。
+
+| 参数 | 用途 |
+|---|---|
+| `--memory-preview-tour <输出目录>`、`--tour-appearance light\|dark`、`--tour-only <前缀>` | 截取主窗口各页面；`--tour-only flow` 走查交互，`--tour-only people` 只截人物相关画面 |
+| `--preview-scale empty\|large`、`--preview-recording paused\|generation-off`、`--preview-identify fail` | 换合成数据的规模、活动页的状态、识别人物失败的样子 |
+| `--onboarding-tour <输出目录>`、`--upgrade-tour <输出目录>` | 截取首次使用引导的每一步；截取升级窗口的每一步与迁移的各种结果（只摆状态，不执行迁移） |
+| `-preview-model-source local\|apiKey\|chatgptPlan\|claudeCode`、`-preview-claude ok\|loggedOut\|missing` | 模型页直接选中一个来源、给出 Claude Code 的检测结果（单连字符的"键 值"写法） |
+| `--menubar-tour <输出目录>`、`--preview-update <版本>` | 菜单栏图标与"有新版本"的菜单 |
+| `--inference-check …`、`--assistant-check …` | 见上面两节 |
+
+v0.3.0 删除的参数：`--memory-preview-legacy`（旧窗口）、`--consolidate-today`、`--update-general`、`--memory-eval`（旧整理与它的评测；评测改用 `amai-memory eval` 与 `amai-bench`）。
+
 ## 签名与公证
 
 - 签名身份与开发构建相同（`bundle.sh`：`AMAI_SIGN_IDENTITY` → Apple Development → 自签名 → ad-hoc）。签名身份保持不变，用户升级后屏幕录制授权与钥匙串授权才能继续有效。
 - 签名信息（证书名称、团队 ID）会随 App 分发，任何人都可以用 `codesign -dvv` 看到。
 - 目前**没有公证**：Gatekeeper 会拦截带隔离属性的 App。cask 在安装后用 `postflight_steps` 去掉隔离属性；手动下载 zip 的用户需要执行 `xattr -dr com.apple.quarantine /Applications/Amai.app`。
 
-## 卸载时保留的数据
+## 卸载时删除与保留的数据
 
-- `brew uninstall` 只删除 App；cask 的 `uninstall quit` 会先退出 Amai，让录制正常收尾。
-- `brew uninstall --zap` 另外删除 `~/Library/Application Support/Amai`（配置、原始缓冲、索引）与偏好设置。
-- 记忆目录（默认 `~/.amai/memory`）是用户自己的笔记，任何卸载方式都**不会删除**。
-- 下载的本地模型在 Hugging Face 缓存中，与其他应用共用，也不会删除。
+| 命令 | 删除 | 保留 |
+|---|---|---|
+| `brew uninstall --cask amai` | App（cask 的 `uninstall quit` 会先退出 Amai，让录制正常收尾） | 全部数据 |
+| `brew uninstall --zap --cask amai` | 另外把 `~/Library/Application Support/Amai` 移到废纸篓——**包括主数据库：屏幕记录、活动记录与记忆**，以及配置、原始缓冲、索引、助手的对话记录、升级前的备份——和缓存、偏好设置 | 记忆目录（默认 `~/.amai/memory`）里的 Markdown 导出 |
+
+- v0.3.0 起记忆的真相在主数据库里，`--zap` 会把它移走；这与 0.2.x 不同（那时记忆就是 `~/.amai/memory` 里的文件，任何卸载方式都不删）。
+- `--zap` 之后记忆目录里留下的是最后一次 Markdown 导出。以后重新安装时，应用会把它当作待迁移的旧数据，经升级流程重新导入；屏幕记录、证据关联、隐私等级与人物档案不在 Markdown 里，无法恢复。
+- 下载的本地模型在 Hugging Face 缓存中，与其他应用共用，不会删除。

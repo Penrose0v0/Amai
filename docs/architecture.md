@@ -1,45 +1,39 @@
 # Amai 系统架构
 
-> 状态：草案（2026-10-19）。描述整体架构、模块职责、数据契约与进程模型。技术栈选型见 [decisions/0002-tech-stack.md](decisions/0002-tech-stack.md)（提案中，待确认）。本文档尽量保持与具体语言无关，待技术栈确认后补充实现层细节。
+> 状态：草案（2026-10-19 初版；2026-12-06 按 ADR-0017 更新）。描述整体架构、模块职责、数据契约与进程模型。技术栈选型见 [decisions/0002-tech-stack.md](decisions/0002-tech-stack.md)。
 >
-> **重构进行中（2026-11-26）**：底层架构正在按 [refactor-plan.md](refactor-plan.md) 分阶段重构（ADR-0013 / 0014 / 0015）。本文描述的是当前仍在运行的实现；已落地的新模块见 §2.7，其余章节在对应阶段完成时更新。
+> **v0.3.0 起应用只运行一套架构（ADR-0017）**：窗口级感知 → Bridge → SQLite 主数据库 → 记忆生成 Agent，Markdown 是导出。这套架构来自 2026-11 的底层重构（ADR-0013 / 0014 / 0015；过程、实验与实测数字见 [refactor-plan.md](refactor-plan.md)）。v0.2.1 及更早的管线（整屏截图 → 本地视觉模型抽取 → 同步与整理写 Markdown → Markdown 浏览窗口）不再由应用创建，相关模块只留给开发工具（§2.2）；旧版用户的数据经应用内迁移进入主数据库（§2.8）。
 
 ## 1. 总览
 
 ```text
-┌──────────────────────────────────────────────────────────────┐
-│                         App Shell（菜单栏应用）                 │
-│   状态显示 · 启停控制 · 权限引导 · 设置 · 检查器（最小）          │
-└───────────────┬──────────────────────────────┬───────────────┘
-                │ 控制                          │ 读取
-┌───────────────▼───────────┐  ┌───────────────▼───────────────┐
-│       Perception 感知层    │  │          Memory 记忆层          │
-│  ScreenCapture            │  │  MemoryStore（Markdown）        │
-│  AudioCapture             │  │  MemoryWriter（写入规则）        │
-│  InteractionCapture       │  │  MemoryIndex（派生索引）         │
-│  → PerceptionEvent        │  │  Consolidator（整理/摘要）       │
-│  → RawSpool（短期缓冲）    │  │  Retrieval（检索接口）           │
-└───────────────┬───────────┘  └───────────────▲───────────────┘
-                │ PerceptionEvent               │ ActivitySegment / Observation
-┌───────────────▼──────────────────────────────┴───────────────┐
-│                      Extraction 抽取层                        │
-│  OCR · ASR · 窗口上下文解析 · 时间窗口聚合 · 活动识别            │
-│  ModelProvider（本地 / 外部，可替换）                           │
-│  → Observation · ActivitySegment                              │
-└──────────────────────────────────────────────────────────────┘
-                 横切：Config · PrivacyPolicy · Storage · Logging · Clock
+Perception 感知层                   Bridge                    AmaiStore 主数据库（SQLite）
+事件触发（定时兜底）                 凭据脱敏                   感知数据 · 活动记录 · 长期记忆 · 笔记 · 人物
+截图 · 窗口清单 · 窗口级排除   ──▶  逐块 L4 检测       ──▶   来源关联 · 脱敏后的图像 · 隐私等级与授权
+逐窗口文字识别 · 辅助功能读取        按内容去重
+原始缓冲（短期，未脱敏）             图像永久脱敏
+                                                                  ▲ 工具读写              │ 每 10 分钟
+                                                        记忆生成 Agent（记忆模型）         ▼
+                                                                                   Markdown 导出（记忆目录）
+
+读取方（每次读取都带访问主体）：主窗口（用户本人）· 内置助手 · 对外 MCP（按客户端授权）
+横切：Config · PrivacyPolicy · PowerProfile · EgressGate（外发闸门）· Logging · Clock
 ```
 
-数据单向流动：**感知 → 抽取 → 记忆**。上层不反向调用下层内部实现；App Shell 通过各层的公开接口控制与读取。
+- **主干不含任何模型**：触发 → 采集 → 文字识别与辅助功能读取 → Bridge → 主数据库。记忆模型没选、没装或出错时，屏幕记录照常保存并可检索（ADR-0013）。
+- **记忆生成挂在主干之后**：记忆生成 Agent 用用户选定的记忆模型读感知数据，写活动记录与长期记忆；写入全部经代码校验。
+- **主数据库是唯一的真相**（ADR-0014）；Markdown 是每 10 分钟更新一次的可读导出，不被读回——直接改导出的文件不会改变记忆，被外部改过的文件不覆盖、记为冲突。
+- **读取都带访问主体**（ADR-0015）：用户本人读全部；Amai 自己的引擎读 L4 之外的全部；外部 Agent 必须有授权记录。
+- AGENTS.md 的三层职责在这里的对应：感知层 = `AmaiPerception`（含不依赖模型的确定性提取）+ `AmaiBridge`；"把感知数据变成活动记录"（抽取）与长期记忆的生成、维护由同一个记忆生成 Agent 完成（ADR-0013 第 6 条），数据都在 `AmaiStore`。
 
 内置助手（ADR-0010，2026-11-18）在这条后台流水线旁边，是只读的使用方：
 
 ```text
 用户（快捷键） → 助手面板（App）
                     │
-            AmaiAssistant：Agent 循环 · 上下文组装 · 工具
-              │ ChatModel            │ LiveContextReading        │ MemoryAPI（只读）
-   AmaiInference（本地 MLX）   AmaiPerception（交互式读取）      AmaiMemory
+            AmaiAssistant：上下文组装 · 记忆检索 · 会话存储
+              │ ChatModel            │ LiveContextReading        │ AssistantMemorySource（只读）
+   AmaiInference（本地 MLX）   AmaiPerception（交互式读取）      主数据库（按助手的访问主体读取）
    AmaiCloud（云端来源）       与后台采集共用截图 / OCR / AX / 隐私策略
 ```
 
@@ -51,88 +45,80 @@
 
 | 模块 | 输入 | 输出 | 职责 |
 |---|---|---|---|
-| ScreenCapture | 系统屏幕 | `PerceptionEvent(kind: .screenFrame)` | **定时截图**（Dayflow 风格）：ScreenCaptureKit 单帧截图，固定间隔（默认 10 秒，可配置，按电源档位拉长）；**每个 tick 截取所有已连接的显示器**（省电档同样全部截取，只拉长间隔）；每帧附显示器编号、焦点屏（前台应用面积最大的窗口所在显示器，取不到时用鼠标所在显示器；只用窗口几何，不读窗口标题）、前台应用元数据、"距上次输入秒数"、dHash 与同屏上一帧的哈希距离；去重按显示器独立进行，用 `AmaiCore.ScreenFingerprint`（dHash 判版式 + 128×128 灰度网格判文字变化，macOS / iOS 共用）比较，画面与同屏上一帧相同时标记 `duplicateOf` 供抽取层跳过，但帧仍然编码；版式不变、只换了文字的画面不算重复；显示器断开时收尾其分段并清除去重状态 |
-| FrameStore | 截图帧 | HEVC/MP4 分段 + 帧号 | 每块显示器一个写入中的分段（`<时间戳>_d<显示器>.mp4`），帧按顺序追加（第 N 帧在第 N 秒），每段 600 帧或 600 秒或尺寸变化时轮换；写入中为 `.part`，完成后改名 `.mp4`；相邻相似帧由编码器压缩，磁盘增长约为逐帧 JPEG 的 1/3（Dayflow 实测约 10 MB / 小时） |
-| AudioCapture | 系统音频、麦克风 | `PerceptionEvent(kind: .audioChunk)` | 按语音活动切块；静音跳过；来源标记（system / mic）；两者独立开关 |
-| InteractionCapture | 键鼠事件、焦点变化 | `PerceptionEvent(kind: .interaction)` | 空闲时长（无需权限）、应用 / 窗口切换；可选的活动强度统计（按键次数、鼠标移动、滚动，需输入监控权限）；**不记录按键内容** |
-| PermissionMonitor | 系统权限状态 | 权限状态事件 | 检测屏幕录制、麦克风、辅助功能 / 输入监控权限变化并通知；不信任 preflight 结果，以实际采集成功与否为准 |
-| RawSpool | PerceptionEvent | 落盘的原始缓冲 | 按日目录，`events.jsonl` 索引一行一个事件，payload 为视频分段或其他块文件；容量 / 时间双上限；容量清理删最旧的 payload 文件但保留索引行；供抽取层消费 |
+| 事件触发（`Trigger/`） | 系统事件计数、应用切换 | 截图请求 | 零权限地轮询系统的事件计数（不读键值），识别点击、输入停顿、滚动停止、应用切换，经调度后请求一次截图；没有任何事件时按固定间隔兜底（默认 10 秒，可配置，按电源档位拉长）。`screen.trigger` 可改回只按固定间隔（`timer`） |
+| ScreenCapture | 系统屏幕 | `PerceptionEvent(kind: .screenFrame)`、窗口批次 | ScreenCaptureKit 单帧截图，**每次截取所有已连接的显示器**（省电档同样全部截取，只拉长间隔）；每帧附显示器编号、焦点屏（前台应用面积最大的窗口所在显示器，取不到时用鼠标所在显示器；只用窗口几何）、前台应用元数据、"距上次输入秒数"；去重按显示器独立进行，用 `AmaiCore.ScreenFingerprint`（dHash 判版式 + 128×128 灰度网格判文字变化，macOS / iOS 共用）比较；显示器断开时收尾其分段并清除去重状态 |
+| 窗口级采集（`Windows/`） | 截图、窗口清单、AX | 窗口批次（`CaptureBatch`） | 窗口清单与窗口级排除（被排除的窗口在截图上涂黑，原始缓冲里的画面也是）、逐窗口的变化检测（没变的窗口沿用上一次的识别结果）、逐窗口文字识别（Apple Vision）、辅助功能整树读取（按应用分档的预算；没有辅助功能权限时只靠文字识别）。批次直接推给下游（Bridge）。省电档、用户正在用助手或识别积压时不当场识别，记为待事后识别 |
+| FrameStore | 截图帧 | HEVC/MP4 分段 + 帧号 | 原始缓冲里的整屏画面：每块显示器一个写入中的分段（`<时间戳>_d<显示器>.mp4`），每段 600 帧或 600 秒或尺寸变化时轮换；写入中为 `.part`，完成后改名 `.mp4` |
+| AudioCapture（未实现） | 系统音频、麦克风 | `PerceptionEvent(kind: .audioChunk)` | 按语音活动切块；静音跳过；来源标记（system / mic）；两者独立开关 |
+| InteractionCapture | 焦点变化、空闲时长 | `PerceptionEvent(kind: .interaction)` | 空闲时长（无需权限）、应用 / 窗口切换；**不记录按键内容** |
+| 权限（`ScreenRecordingPermission`、`AccessibilityReader`） | 系统权限状态 | 授权状态 | 屏幕录制（必需）与辅助功能（可选）的状态与申请；不信任 preflight 结果，以实际采集成功与否为准 |
+| RawSpool | PerceptionEvent | 落盘的原始缓冲 | 按日目录，`events.jsonl` 索引一行一个事件，payload 为视频分段；72 小时 / 2 GB 双上限（可配置），到期自动删除。**未脱敏，只短期保留**：供事后识别（`DeferredRecognizer`）取画面，升级时读完旧版留下的画面（`LegacySpoolFeeder`）。它不是屏幕记录的存储——屏幕记录在主数据库 |
 
 设计约束：
-- 不做 OCR、不做语义理解。空闲判定也不在感知层做，只记录"距上次输入秒数"供抽取层使用。
-- 每个采集器可独立启停，缺少某个权限时其余模态继续工作。
-- 采集器必须响应 `PrivacyPolicy` 的"跳过"信号（安全输入、排除应用、用户暂停），并且 **fail-closed**：排除规则无法确认已生效时宁可丢帧。
-- 采集参数（截图间隔、图像质量、是否暂停音频）由 `PowerProfile` 统一下发，采集器只订阅。
-- 时间戳使用单调时钟 + 墙钟双记录，便于跨模态对齐。
+- 可以做**不依赖模型推断的确定性提取**（文字识别、读取 AX 树，ADR-0013）；不做语义理解，不调用任何生成模型。空闲判定也不在感知层做，只记录"距上次输入秒数"。
+- 每个采集器可独立启停，缺少某个权限时其余继续工作。
+- 采集器必须响应 `PrivacyPolicy` 的"跳过"信号（安全输入、排除应用与窗口、用户暂停），并且 **fail-closed**：排除规则无法确认已生效时宁可丢帧。
+- 采集参数（截图间隔、是否当场识别）由 `PowerProfile` 与"能否做重活"的判断统一下发。
+- 时间戳使用单调时钟 + 墙钟双记录。
 
-参考依据：Dayflow 验证了 ScreenCaptureKit 单帧截图模式低侵入且不触发系统录屏指示器（[references/dayflow.md](references/dayflow.md)）。Screenpipe 的事件驱动配对捕获 + AX 文本优先方案（[references/screenpipe.md](references/screenpipe.md)）冗余更少但复杂度更高，按 ADR-0002 作为 M6 之后的优化方向，不进入 MVP。
+参考依据：Dayflow 验证了 ScreenCaptureKit 单帧截图模式低侵入且不触发系统录屏指示器（[references/dayflow.md](references/dayflow.md)）；事件驱动采集 + AX 文本参考 Screenpipe（[references/screenpipe.md](references/screenpipe.md)），触发方式、AX 预算与识别分辨率的实验依据见 refactor-plan.md §11（E1–E3）。
 
-### 2.2 Extraction（抽取层）
+### 2.2 Extraction（抽取）
 
-| 模块 | 输入 | 输出 | 职责 |
-|---|---|---|---|
-| Batcher | PerceptionEvent | `ExtractionBatch` | 处理窗口：目标 15 分钟，相邻截图间隔超过 2 分钟即切开，仍在增长的窗口留到下一轮。窗口只是处理单位，不等于一个活动 |
-| IdleClassifier / 隐私规则 | 窗口 | 规则片段 | 以键鼠输入为主：九成帧键鼠空闲超过 60 秒，**且焦点屏**八成帧画面重复，才判为离开（焦点屏在播视频不算离开）；副屏画面变化不参与判定，只作为独立信息写进片段摘要；全为隐私跳过的窗口记为"隐私跳过"。规则片段不调用模型，相邻同类自动合并 |
-| FrameSelector | 窗口内的帧 | 选中帧（默认最多 15） | 首帧、末帧、应用切换帧优先；只丢弃"画面重复、无键鼠输入、同一应用"的帧；超限时均匀采样。多屏时先在各屏之间分配总预算（仍最多 15）：每屏保底 1 帧，其余按 0.5×焦点时长占比 + 0.3×焦点屏键鼠活动占比 + 0.2×画面变化占比分配，避免播放视频的副屏占掉预算；键鼠输入只归属焦点屏 |
-| ScreenUnderstanding | 选中帧 | 每帧两条 `Observation` | **事实**：感知元数据 + Apple Vision OCR 文本（落盘前凭据脱敏）；**推断**：本地 VLM 的 1–2 句画面描述。都带证据引用（事件 id、视频分段、帧号）。原始帧已过期时只产出元数据事实 |
-| ActivitySegmenter | 观察时间线 + 上一个片段 | `ActivitySegment`（可多个） | 纯文本调用模型输出 JSON；校验后裁剪到窗口、消除重叠；第一个片段可声明延续上一个片段，沿用其 id 跨窗口合并。多屏时所有屏幕合起来只产出一份活动记录：时间线中每帧标注 `[屏幕N·焦点]` / `[屏幕N·副屏]`，副屏帧不标前台应用，并附一行各屏焦点时长与画面变化概况 |
-| AudioUnderstanding（未实现） | audioChunk 事件 | `Observation` | 本地 ASR；以观察的形式并入同一时间线 |
-| ModelProvider | 提示 / 图像 / 音频 | 模型输出 | 抽象接口；MVP 实现为 mlx-swift-lm 嵌入式本地 VLM（Gemma 4）；外部实现可替换；记录数据外发边界。提示词分 cacheable / dynamic 两段以复用 KV cache（Eira 经验） |
-| WorkingContext | 近期 ActivitySegment | 短期上下文 | 抽取层的短期工作记忆，有容量上限，不持久化为长期记忆 |
+v0.3.0 起应用里没有独立的、基于模型的抽取层（ADR-0013、ADR-0017）：
 
-流水线（`ExtractionPipeline`）每 60 秒检查一次就绪窗口，每轮最多处理 4 个：
+- **确定性提取**（文字识别、辅助功能读取）在感知层完成（§2.1），经 Bridge 入库（§2.7）。
+- **语义抽取**（这段时间在做什么）由记忆生成 Agent 在增量运行里完成，产出主数据库里的活动记录（§2.3）。没有可用的模型时，只按屏幕记录写不经模型的占位时间线（`FallbackTimeline`）。
 
-- **增量**：`extracted/state.json` 的水位线记录已处理到的最后事件，重启后从断点继续。一批的观察、片段与新水位线经预写日志 `pending-commit.json` 一起提交（`ExtractionStore.commit`），中途退出后由日志补完，同一批不会写两遍。
-- **等待**：窗口内有帧所在的视频分段仍在写入时，整窗推迟到下一轮。
-- **失败**：同一窗口失败 3 次后按前台应用连续段写入低置信度兜底片段（`fallback:metadata`），流程不卡住；帧描述在重试间缓存，不重复推理。模型未安装不算失败，流水线停在原地等待。
-- **节流**：电源档位为 saver / paused 时推迟，插电后追赶；手动"立即处理"忽略档位。
-- **存储**：`extracted/YYYY-MM-DD/observations.jsonl` 与 `segments.json`；片段按 id 覆盖更新，观察按 id 去重，`updatedAt` 供记忆层增量读取。读不出的 `segments.json` 移到 `segments.corrupt-<时间>.json` 保留，不被覆盖。
+**旧抽取层 `AmaiExtraction`（仅开发工具）**：v0.2.1 及更早用它把原始缓冲里的整屏画面变成活动片段——`Batcher`（15 分钟窗口）→ `FrameSelector`（每窗口最多 15 帧）→ `ScreenUnderstanding`（OCR 事实 + 本地 VLM 推断）→ `ActivitySegmenter`，结果写在 `extracted/<日期>/`。应用不再创建、也不再链接它；模块留在包里，供 `amai-bench` 的旧管线基线（[benchmark.md](benchmark.md)）与 `amai-extraction eval` 使用。旧版留下的 `extracted/` 由升级迁移只读导入（§2.8），之后由用户决定是否删除。
 
-设计约束：
-- 任一模态缺失时流水线仍可运行。
-- 增量处理：已处理的事件标记进度，重启后从断点继续。
-- 每条输出必须带时间范围、来源事件引用、`kind: fact | inference`、置信度、生成它的 provider 标识。
-- 不组织跨事件的长期关系，不直接写 Markdown。
+### 2.3 Memory（记忆）
 
-### 2.3 Memory（记忆层）
+详见 [memory.md](memory.md)。记忆由四个模块组成：
 
-详见 [memory.md](memory.md)。本层对外暴露：
-
-| 接口 | 说明 |
+| 模块 | 职责 |
 |---|---|
-| `ingest(ActivitySegment)` | 接收抽取结果，按写入规则决定写入哪些文件、以何种形式 |
-| `retrieve(query, categories, limit)` | 根据问题返回相关记忆片段及来源，按分区（general / work / health / finance / goals / daily）过滤 |
-| `consolidate(trigger)` | 日终 / 周期性整理：daily 摘要、分区文件更新、general 刷新 |
-| `delete(timeRange | entryId)` | 删除指定时间段或条目的派生记忆 |
-| `reindex()` | 从 Markdown 重建派生索引 |
+| `AmaiStore` | 主数据库 `store/amai.sqlite`：活动记录、长期记忆（含历史版本）、笔记、人物、来源关联、隐私等级与授权、Agent 运行与写入审计；检索、保留与删除（§2.7） |
+| `AmaiMemoryAgent` | 记忆生成：工具目录、`MemoryWriter`（全部写入校验）、`MemoryGenerationTask`（一次运行）、`GenerationPlanner` / `MemoryGenerationScheduler`（增量与日终的调度，游标在主数据库） |
+| `AmaiMemoryMigration` | Markdown 与主数据库之间的导入、导出（Markdown / JSON）、往返校验、归档与恢复。应用用它做定期导出，升级迁移用它导入 |
+| `AmaiMemory` | Markdown 的格式类型与读写（`MemoryLibrary`、`MemoryAPI`、`SchemaMigration`、`MemoryIndex`）。运行时用在：导出的格式、助手自己的检索索引（`MemoryIndex`，输入是主数据库的记录）、迁移之前的 MCP 来源、iOS 原型。不依赖主数据库 |
 
-M3 实现（`AmaiMemory`）：`MemoryStore` 写 daily 时间线区块；`MemoryIndex` 负责 trigram 全文索引与 `retrieve`（浏览窗口的查找），以及条目粒度的混合检索 `search`（关键词 + 语义向量，ADR-0011，见 `memory.md` §6）；`MemorySync` 每 60 秒以片段 `updatedAt` 为水位线同步有更新的日期并刷新索引。记忆层通过 `SegmentSource` 协议读取片段，由 App 用抽取层的存储实现，记忆层不依赖抽取层。开发用命令行：`swift run amai-memory search <查询>`。
+运行时的行为：
 
-Memory Schema v1（ADR-0006）：每个分区一个 Markdown 文件；`MemoryLibrary` 是统一只读接口（按分区读文档与系统条目、读 daily、按分区检索），Browser 与今后的外部 Agent 接入都复用它；`SchemaMigration` 在启动时把旧布局无损迁移到 v1，归档在记忆目录的 `.archive/`。
+- **增量运行**：约每 20 分钟一次，把新的屏幕记录整理成活动记录；长期记忆只在有明确依据时写。这段时间没有采到内容（暂停、全被隐私策略跳过）时不调用模型，只由规则写下空白时段。
+- **日终运行**：覆盖完整的一天，生成、更新与合并长期记忆。
+- **引擎**是用户选的记忆模型（四种来源，`MemoryGenerationEngineFactory`）：本地模型走 `NativeLoopExecutor(MLXChatModel)`，Claude 订阅走 `ClaudeCodeExecutor`（经 App 内的 `amai-agent-relay`），API Key 与 ChatGPT 订阅走 `NativeLoopExecutor(GatedChatModel(云端 ChatModel))`。云端引擎只有在用户确认过发送范围之后才有读取主数据库的授权；未确认时不调用，只写占位时间线。
+- **调度的约束**：省电档、用户正在用助手时整批推迟；运行失败后退避 30 分钟；云端失败不改用其他模型。
+- **导出**：`MemoryExporter` 每 10 分钟把主数据库导出到记忆目录（没有变化的文件不重写；被外部修改过的文件不覆盖，数据库里的版本另存到 `.conflicts/`）。
+- **用户的操作**（新建、编辑、确认、撤下、删除、调整隐私等级、人物的合并与关联）在主窗口里进行，经 `MemoryManagementEnvironment` 以用户本人的身份写入主数据库；用户改过的内容 Agent 不能改写。
 
-分区整理（ADR-0006 阶段 2）：`Consolidator` 先做日终摘要与类别路由，再只对路由到的分区调用整理器；整理器通过 `SegmentSource.observations(on:)` 读取抽取层的 `fact` 观察（只用应用名与时间，不读屏幕文字），与片段推断、用户手写内容一起构成依据清单（`EvidenceLedger`）；模型只能引用依据编号，条目的来源日期由代码根据引用推导（`CategoryUpdater`）。条目不记录依据类型（ADR-0009）。评测工具 `AmaiMemoryEval` 只在开发时使用（`amai-memory eval`、App 的 `--memory-eval`），在临时目录中运行。
+**旧的 Markdown 整理（仅开发工具）**：`AmaiMemory` 里的 `MemoryStore`（daily 时间线区块）、`MemorySync`、`Consolidator`（日终摘要、类别路由、分区整理，ADR-0003 / ADR-0006）与评测 `AmaiMemoryEval` 是 v0.2.1 的记忆管线，应用不再创建；保留给 `amai-bench` 的旧管线基线与 `amai-memory eval`。它们的规则见 memory.md 附录 A。
 
 设计约束：
-- Markdown 是唯一真相来源，索引可随时删除重建。
-- 用户外部编辑 Markdown 必须被尊重（文件监听 + 重新索引，而非覆盖）。
+- 所有不可重建的数据（含来源关联与隐私等级）在主数据库里；全文索引、向量、助手的检索索引都可删除重建，不是任何信息的唯一来源。
+- 导出的 Markdown 被外部修改时不覆盖。
 
 ### 2.4 App Shell
 
-- **菜单栏**（面向普通用户，2026-10-22 简化）：运行状态与上次记忆更新时间；暂停 / 继续记录；打开 Amai（主窗口）；立即同步（处理积压活动并同步记忆）；设置；退出。正常运行时只显示一行状态，出现异常（缺权限、截图连续失败、模型不可用、记忆写入或整理出错、配置无效）时才列出问题与建议操作，图标同时变为警示。有新版本时图标变蓝，菜单最上方出现「更新到 vX」（见 [release.md](release.md)「应用内更新」）。
-- **设置窗口**（原生 ⌘,，2026-11-04 重构；2026-11-18 增加「助手」）：顶部六个标签，均为 grouped Form，设置行统一为左侧名称、右侧值或操作。
-  - 通用：记录状态与暂停 / 继续、界面语言与记忆语言（见 memory.md §3.7）、记忆存储位置。
-  - 感知：截图间隔、显示器、原始截图保留，屏幕录制权限，隐私（密码输入跳过、排除的应用）。采集参数与排除名单仍在配置文件中修改，这里只读展示。
-  - 模型：屏幕理解（本地模型选择、下载、资源需求）与记忆整理（来源选择，只显示当前来源的配置）。
-  - 助手：Agent 模型（无默认值）、可读取的记忆分区、快捷键、辅助功能权限、对话记录删除。选用云端模型时确认一次发送范围。
-  - 运行状态：采集、屏幕理解、记忆同步、记忆整理的详细指标。
-  - 高级：手动维护（处理积压活动、同步记忆、整理今日记忆、更新综合档案）、文件、诊断（重新启动、重新显示首次使用引导）。
-- **首次使用引导**（2026-11-06）：新用户首次启动时打开，六步——语言（界面语言、记忆语言）→ 会记录什么（截图间隔与原始截图保留、不记录的情形、Markdown 记忆、云端边界）→ 屏幕录制授权（静默轮询授权状态）→ 屏幕理解模型（复用设置中的选择与下载）→ 记忆整理模型（复用设置中的来源配置；不预选来源，用户选定并"保存并应用"成功后才能继续）→ 助手（2026-11-18；选 Agent 模型与可读分区，可跳过，跳过则助手不可用）→ 开始记录。
-  - 完成前不采集：菜单只有"继续设置…"与"退出"；点"开始记录"才写入采集意图并开始。新授予的屏幕录制权限或改选的模型需要重启才生效时，完成时自动重启一次，重启后按采集意图开始记录。
-  - 判断新用户：`amai.onboardingCompleted` 未设置且从未记录过采集状态（`amai.captureIntent`）。引导出现之前就用过 Amai 的用户直接视为已完成。
+- **菜单栏**（面向普通用户）：一行运行状态与"记忆整理到 …"（记忆生成没有开启时显示"记忆生成未开启"）；暂停 / 继续记录；打开 Amai（主窗口）；问 Amai；设置；退出。正常运行时只显示状态，出现异常（缺权限、截图连续失败、本地模型没下载、记忆模型没确认发送范围或不可用、生成记忆连续失败、配置无效、主数据库打不开）时才列出问题与建议操作，图标同时变为警示。有新版本时图标变蓝，菜单最上方出现「更新到 vX」（见 [release.md](release.md)「应用内更新」）。引导或升级没有完成时，菜单只有"继续设置…"/"继续升级…"与退出。
+- **设置窗口**（原生 ⌘,）：顶部七个标签，均为 grouped Form。
+  - 通用：记录状态与暂停 / 继续、界面语言与记忆语言（见 memory.md §3.7）、Markdown 导出的位置与上次导出时间。
+  - 感知：采集间隔、显示器、原始缓冲的上限，屏幕录制与辅助功能权限，不记录的内容（密码输入、排除的应用）。采集参数与排除名单在配置文件中修改，这里只读展示。
+  - 模型：记忆生成的开关与状态；记忆模型（四种来源并列：本地模型、API Key、ChatGPT 订阅、Claude 订阅，只显示当前来源的配置，不标注倾向性标签）；本地模型列表（下载大小、内存占用、是否超过本机内存；下载与选用）。保存云端来源时，如果还没有对这个模型确认过发送范围，确认与保存是同一步。
+  - 助手：Agent 模型（无默认值）、可读取的记忆分区、语义检索模型、快捷键、辅助功能权限、对话记录删除。选用云端模型时确认一次发送范围。
+  - 隐私：记忆生成引擎与"是否允许把图像发给云端引擎"；外部 Agent 的访问授权（按客户端、按范围、带等级上限，感知数据、活动与记忆的授权都由主数据库强制执行）；感知文本的保留期限与图像的实际保留期限；存储概况。
+  - 运行状态：屏幕采集、感知数据、记忆生成、Markdown 导出的详细指标；菜单中出现异常时的"查看运行状态…"直接打开该页。
+  - 高级：文件（Markdown 导出、数据文件夹、配置文件）；升级前的数据（只在确实留有旧数据时出现：显示占用、在访达中显示、确认后删除，见 §2.8）；诊断（重新启动、重新显示首次使用引导）。
+- **首次使用引导**（2026-12-06 按 ADR-0017 重写）：全新安装首次启动时打开，六步——语言（界面语言、记忆语言）→ 会记录什么、数据去向 → 权限（屏幕录制必需、辅助功能可选）→ 记忆模型 → 助手（可选）→ 开始记录。
+  - 记忆模型一步与设置里是同一个组件：四种来源并列、不预选；选定并"保存并应用"（云端来源同时确认发送范围）后记忆生成开启，或选"稍后设置"——只保存屏幕记录、不生成记忆，之后在设置的「模型」里选。
+  - 完成前不采集：菜单只有"继续设置…"与"退出"；点"开始记录"才写入采集意图并开始。新授予的屏幕录制权限或改选的本地模型需要重启才生效时，完成时自动重启一次。
+  - 判断新用户：`amai.onboardingCompleted` 未设置且从未记录过采集状态（`amai.captureIntent`）。有旧版数据等待迁移的安装先走升级窗口，不显示引导。
   - 隔离预览可截图检查每一步：`--memory-preview <目录> --onboarding-tour <输出目录>`（预览中授权、下载、改界面语言与完成都不生效）。
+  - 引导完成之前不生成记忆，菜单里也不提示模型相关的问题。
+- **升级窗口**（`UpgradeView` / `UpgradeController`）：从 v0.2.1 及更早升级后第一次启动时出现，五步——这次升级改了什么 → 备份并迁移 → 权限 → 确认记忆模型 → 重新启动。流程与失败处理见 §2.8。隔离预览里用 `--memory-preview <目录> --upgrade-tour <输出目录>` 截取每一步与迁移的各种结果（只摆状态，不执行迁移）。
 - **主窗口**（菜单"打开 Amai"，2026-12-05 重新设计）：没有侧栏，窗口顶部中央一个三段的导航，对应三层信息——
   **活动**（你做了什么）、**记忆**（Amai 从你的活动里了解到了什么）、**屏幕记录**（Amai 实际看到了什么）。默认打开「记忆」。
-  数据都来自主数据库，不读 Markdown 记忆；界面上不出现"主数据库""记忆条目"之类的内部概念。
+  数据都来自主数据库，不读导出的 Markdown；界面上不出现"主数据库""记忆条目"之类的内部概念。
   - 工具栏只有一层：中间是导航（⌘1 / ⌘2 / ⌘3），右侧是当前页的一两个操作、"更多"菜单（导出 Markdown / JSON、删除时间段）与搜索框。搜索框搜的是当前页的内容。
   - **三个页面同一种排版**（约定写在 `MainWindowStyle.swift` 开头，2026-12-06 统一）：浅灰的底（`Surface.canvas`）一直铺到工具栏下面，窗口从上到下是同一种底色；内容是同宽的一栏（`PageLayout.boardWidth`，窄窗口换成窄边距），由白色的卡片（`Card`）组成；页面顶部的一条（记忆的分类、活动的日期、屏幕记录的时间范围）都用 `PageBar`。分类与时间范围是 `TabStrip`：放不下时先换成紧凑的间距，还放不下（最小窗口开着详情、文字较长的语言）换成一个以当前项为标题的菜单，任何宽度下每一项都点得到（[英文 · 深色 · 最小窗口](assets/main-window/min-window-en-dark.png)）。
   - **方向键**在三个页面上都能移动选择（`arrowKeyNavigation`）：内容区可以获得键盘焦点，点了一行或页面刚出现时焦点落在内容区；焦点在搜索框里时方向键仍归搜索框。记忆页的先后由各行自己报上来（`RowOrderKey`），所以跟着分组、折叠与分栏走；屏幕记录的缩略图左右是前后一张、上下是上一排下一排。移到屏幕外的一条会滚进来。
@@ -157,10 +143,8 @@ Memory Schema v1（ADR-0006）：每个分区一个 Markdown 文件；`MemoryLib
   - **屏幕记录**（`ScreenHistoryView`，[截图](assets/main-window/screen-history.png)、[详情](assets/main-window/screen-history-inspector.png)、[检索](assets/main-window/screen-history-search.png)）：时间范围与应用筛选；没有关键词时是按时间分组的缩略图（同一天按小时，跨天按日期），一张缩略图是一张小卡片；有关键词时是一张卡片里带摘录的列表。没有截图的记录在缩略图的位置显示文字摘录并标明原因（没保存、没能脱敏、已过期、损坏）。Inspector 里是大图、屏幕文字与逐块的等级调整；识别状态、辅助功能读到的文字、各种标识收在最下面的"技术细节"里。页面按"时间 → 一组记录 → 一条记录"组织，以后加入其他设备或感知方式时多一个筛选项即可；这一版只有屏幕。
   - 路由集中在 `MainWindowModel`：证据跳转（记忆 → 活动 / 屏幕记录）、助手回答里的来源（某个分类，或某一天的活动）、活动页发起的时间段删除（走屏幕记录的删除流程：先预览、再单独确认，删完各页重新读取）、工具栏的搜索框。
   - 视图都在 `AmaiMemoryUI`，状态与操作在三个视图模型里（`ActivityPageModel`、`MemoryPageModel`、`ObservationBrowserModel`），存储操作以闭包注入（`MemoryManagementEnvironment`、`ObservationBrowserEnvironment`）；视图不直接接触数据库。
-  - **还没有切换到主数据库的安装**（`AppModel.memoryTruthIsDatabase == false`）仍用旧窗口 `MemoryBrowserView`：侧栏的时间线、每日总结与五个 Markdown 分区（加上屏幕记录页）。那里 Markdown 仍是记忆的真相、活动只在旧抽取层的存储里，换成新窗口会让这些用户看不到自己的数据。所有安装切换之后，旧窗口与 App 里的旧时间线（`TimelineView.swift`）可以一起删除。
   - 截图都来自隔离预览里的合成数据（`docs/assets/main-window/`）；另有[活动详情 · 英文 · 深色](assets/main-window/activity-inspector-en-dark.png)。
-  - 隔离预览（`--memory-preview <目录>`）打开的是新窗口：在预览目录里建一个独立的主数据库并写入合成数据（`PreviewDatabaseSeed`，全部是编出来的内容，包含各种边界情况）。`--memory-preview-tour <输出目录>` 依次截取三个页面、各记忆分类、Inspector、空状态与不同窗口大小（`MainWindowTour`；`--tour-appearance light|dark`、`--tour-only <前缀>`），`--tour-only flow` 在真实窗口里走查证据跳转、助手引用跳转、编辑、删除与隐私调整并把结果记进 `tour.log`。`--preview-recording paused|generation-off` 用来看活动页的另外两种状态；`--memory-preview-legacy` 不建库，用来检查旧窗口。`--preview-scale empty|large` 换成空库或数据很多的合成数据（几百条记忆、十几个项目、几十份人物档案），用来检查空状态与大量数据下的排版；`--tour-only flow` 还会检查 Inspector 的连续开合与三个页面的方向键（往窗口发真实的按键）。
-- **运行状态**：采集、抽取、记忆、整理的详细指标在"设置 → 运行状态"；菜单中出现异常时的"查看运行状态…"直接打开该页。
+  - 隔离预览（`--memory-preview <目录>`）：在预览目录里建一个独立的主数据库并写入合成数据（`PreviewDatabaseSeed`，全部是编出来的内容，包含各种边界情况）。`--memory-preview-tour <输出目录>` 依次截取三个页面、各记忆分类、Inspector、空状态与不同窗口大小（`MainWindowTour`；`--tour-appearance light|dark`、`--tour-only <前缀>`），`--tour-only flow` 在真实窗口里走查证据跳转、助手引用跳转、编辑、删除与隐私调整并把结果记进 `tour.log`。`--preview-recording paused|generation-off` 用来看活动页的另外两种状态。`--preview-scale empty|large` 换成空库或数据很多的合成数据（几百条记忆、十几个项目、几十份人物档案），用来检查空状态与大量数据下的排版；`--tour-only flow` 还会检查 Inspector 的连续开合与三个页面的方向键（往窗口发真实的按键）。预览里的设置窗口只有模型页：`-preview-model-source local|apiKey|chatgptPlan|claudeCode` 直接选中一个来源，`-preview-claude ok|loggedOut|missing` 给出 Claude Code 的检测结果（预览不启动外部程序、不读钥匙串）。
 - 不包含业务逻辑；通过各层公开接口工作。
 
 ### 2.6 模型运行时与内置助手（ADR-0010、ADR-0011，2026-11-18）
@@ -169,9 +153,9 @@ Memory Schema v1（ADR-0006）：每个分区一个 Markdown 文件；`MemoryLib
 
 | 模块 | 职责 |
 |---|---|
-| `LocalModelRuntime` / `LocalModelHost` | 每个本地模型标签在进程内只有一个持有者；抽取、整理、Agent 选了同一个模型时共用一份权重。按需加载、空闲 5 分钟卸载、内存压力卸载（用户刚对话过时暂缓）。助手的本地对话模型例外（参考 Eira）：启动时后台预加载并常驻，只在 critical 内存压力时释放；向量模型随之常驻 |
+| `LocalModelRuntime` / `LocalModelHost` | 每个本地模型标签在进程内只有一个持有者；记忆生成与助手选了同一个模型时共用一份权重。按需加载、空闲 5 分钟卸载、内存压力卸载（用户刚对话过时暂缓）。助手的本地对话模型例外（参考 Eira）：启动时后台预加载并常驻，只在 critical 内存压力时释放；向量模型随之常驻 |
 | `InferenceGate` | 本机推理的串行闸门，交互式请求先于后台请求出队。后台任务在开始一批工作前检查最近是否有交互式请求，有则推迟 |
-| `MLXModelProvider` | 单次调用（抽取、整理），每次新建会话 |
+| `MLXModelProvider` | 单次调用，每次新建会话。应用里不再有调用方（旧的抽取与整理用它），留给开发工具 |
 | `MLXChatModel` | 对话：流式、跨轮复用 KV cache；`prepare` 可以在用户提交之前把已确定的前缀算进缓存。一次性请求（快速操作）不读写对话的缓存 |
 | 前缀缓存（`LocalModelHost`） | 纯文字、不带工具的对话请求：自己持有 KV cache 与 token 账本，按 token 比较只处理新增部分。预填充做在上一轮缓存的副本上，作废时不需要回退（Gemma 的滑动窗口层超过窗口后不能回退）。带图片或工具的请求交给 mlx-swift-lm 的 `ChatSession` |
 | `MLXTextEmbedder` | 记忆语义检索用的向量模型（Qwen3-Embedding-0.6B 4bit，可选下载）。经过同一个闸门：问题的向量按交互式优先级，批量补算按后台优先级 |
@@ -188,8 +172,8 @@ Memory Schema v1（ADR-0006）：每个分区一个 Markdown 文件；`MemoryLib
 | `AccessibilityReader` | 窗口标题、选中文字（只读）。只在交互时查询，不监听键盘与选区。读取顺序：`AXSelectedText` → Web Text Marker → `AXSelectedTextRange` + `AXStringForRange` → `AXValue` 截取；焦点控件读不到时搜索子控件（前 20 个）与父控件（10 层）；Chromium / Electron 在 Amai 面板拿着键盘时不报告焦点控件，只剩焦点窗口，此时在窗口内有限搜索网页区域（24 层、400 个节点，包括嵌在网页里的 webview，如 VS Code 的扩展面板）读文档选区。单条消息 250 ms 超时、整次读取 800 ms 时限，应用无响应即放弃。密码框与安全输入时拒绝 |
 | `SystemSelectionCopier` | 只在聊天快捷键打开面板之前、且辅助功能读不到选区时调用：只在菜单栏"拷贝"可用时执行它（菜单可用是"有选区"的证据；不发送任何按键）；剪贴板先完整快照、读完立即恢复，只认复制后变化了的剪贴板内容 |
 | `TargetAppTracker` | 记住最近一个不是 Amai 自己的前台应用 |
-| `VisionTextRecognizer` | Apple Vision OCR。契约 `TextRecognizer` 在 AmaiCore，后台抽取与交互式读取用同一个实现 |
-| OCR 结果复用 | 画面哈希与上一次识别时基本相同、且在 90 秒内，直接返回上次的文字。OCR 只在助手面板唤出时进行，不在后台持续做 |
+| `VisionTextRecognizer` | Apple Vision OCR。契约 `TextRecognizer` 在 AmaiCore，后台采集（逐窗口识别、事后识别）与交互式读取用同一个实现 |
+| OCR 结果复用 | 画面哈希与上一次识别时基本相同、且在 90 秒内，直接返回上次的文字。交互式读取的 OCR 只在助手面板唤出时进行（后台采集的逐窗口识别是另一条路径，见 §2.1） |
 
 Amai 自己的窗口从所有截图里抠掉（含后台采集）。用户暂停后台采集时交互式读取仍可用，但最近状态清空并停止积累。
 
@@ -208,7 +192,7 @@ system（固定） → 历史（只追加） → <context> 屏幕上下文 → <
 | 模块 | 职责 |
 |---|---|
 | `AssistantSession` | 一段对话：每轮调用模型一次，消息只追加，出错或取消时撤回这一轮。`prepare()` 在面板唤出时并行地预热模型、准备记忆索引、读屏幕并 OCR，然后把屏幕上下文预填充进模型的缓存；提交时确认屏幕没变就沿用 |
-| `MemoryRecall` | 调用模型之前检索记忆：问题里的日期取那几天的时间线（逐条作为候选），加上混合检索的结果，按 token 预算（默认 4K）依优先级选取并去重（ADR-0012）；限定日期时结果只保留那几天的；给过的条目不重复给。只经过 `MemoryAPI` |
+| `MemoryRecall` | 调用模型之前检索记忆：问题里的日期取那几天的时间线（逐条作为候选），加上混合检索的结果，按 token 预算（默认 4K）依优先级选取并去重（ADR-0012）；限定日期时结果只保留那几天的；给过的条目不重复给。只经过 `AssistantMemorySource`：应用里是 `DatabaseMemorySource`（从主数据库检索，按助手的访问主体重新读取，见 memory.md §6.1），隔离预览与问答评测里是 Markdown 上的 `MemoryAPI` |
 | `DateMentions` | 用规则认出问题里的日期（中英日；单独的某天与一段时间） |
 | `ContextBuilder` | 固定的 system；`<context>` 块（时间、应用 / 窗口、选区、屏幕文字、最近状态）；整条 user 消息的排列。屏幕文字没变不重复，最近状态只带新的 |
 | `ScreenLook` | 用户打开"带上屏幕"时取截图，随消息直接发给模型（现有来源都能看图） |
@@ -220,55 +204,80 @@ App 中的 `AssistantController` 负责装配：按 `config.json` 的 `assistant
 
 问答评测 `AmaiQAEval`（开发用，`amai-memory qa-eval`，见 `docs/qa-eval.md`）：在真实记忆的只读副本上出题，让题目经过同一个 `AssistantSession`（不读屏幕、时钟固定），再由独立的本地模型按固定的评分规则判定。只依赖 AmaiCore、AmaiMemory 与 AmaiAssistant；Judge 用的纯文本模型由 `AmaiInference/MLXTextChatModel` 加载，不进入 App 的模型登记。
 
-统一 Quality Benchmark `AmaiBenchmark`（开发用，`amai-bench`，见 `docs/benchmark.md`）：用合成数据与脚本化的设备活动驱动各层的正式代码（采集器、抽取管线、记忆整理、问答管线），复用 `AmaiMemoryEval` 与 `AmaiQAEval` 的评分，每个指标标明 Ground Truth 来源，支持重复运行与版本间对比。依赖所有层，但 App 不链接它。
+统一 Quality Benchmark `AmaiBenchmark`（开发用，`amai-bench`，见 `docs/benchmark.md`）：用合成数据与脚本化的设备活动驱动包里的实现代码（采集器、旧管线的抽取与整理作为基线、新管线的 Bridge 与记忆生成、问答管线），复用 `AmaiMemoryEval` 与 `AmaiQAEval` 的评分，每个指标标明 Ground Truth 来源，支持重复运行与版本间对比。依赖所有层，但 App 不链接它。
 
-### 2.7 重构中已落地的模块（2026-11-27，ADR-0013 / 0014 / 0015）
+### 2.7 主数据库、Bridge 与记忆生成（ADR-0013 / 0014 / 0015 / 0016）
 
-与上面的管线并行运行，旧管线的行为不变（例外见下面"外发闸门"与"Health / Finance"）。进度与实测数字见 [refactor-plan.md](refactor-plan.md) §13。
+这是应用运行的唯一一条管线（ADR-0017）。分阶段落地的过程与实测数字见 [refactor-plan.md](refactor-plan.md) §13–§14。
 
 ```text
-事件触发 ──▶ ScreenCapturer ──┬─▶ RawSpool ──▶ LegacySpoolFeeder ──┐            （来源 spool，缺省）
-（定时兜底）  截图 + 窗口排除   │   （旧缓冲）    按水位读取、逐帧识别    ├─▶ ObservationBridge ──▶ AmaiStore（主数据库）
-                              └─▶ 窗口清单 · 逐窗口识别 · AX ───────┘    脱敏 → L4 检测 → 去重     感知数据 · 活动 · 记忆
-                                  （来源 windows，批次直接推送）                                    · 笔记 · 来源关联 · 图像
-                                                                                                      ▲
-                       记忆生成 Agent（AmaiMemoryAgent）· 对外 MCP · 界面 · amai-store ────────────────┘ 每次读取都带访问主体
+事件触发 ──▶ ScreenCapturer ──┬─▶ 窗口清单 · 逐窗口识别 · AX ──（批次）──▶ ObservationBridge ──▶ AmaiStore（主数据库）
+（定时兜底）  截图 + 窗口排除   │                                         脱敏 → L4 检测 → 去重     感知数据 · 活动 · 记忆
+                              └─▶ RawSpool（短期原始缓冲）                图像永久脱敏后入库          · 笔记 · 人物 · 来源关联 · 图像
+                                    └─▶ DeferredRecognizer（事后识别）──────────┘                         ▲
+                                                                                                        │ 每次读取都带访问主体
+                       记忆生成 Agent（AmaiMemoryAgent）· 对外 MCP · 内置助手 · 主窗口 · amai-store ──────┘
 ```
 
-- **事件触发**（`AmaiPerception/Trigger/`）：零权限地轮询系统的事件计数（不读键值），识别点击、输入停顿、滚动停止、应用切换，经调度后请求一次截图；没有事件时定时兜底。
-- **窗口级采集**（`AmaiPerception/Windows/`）：窗口清单、窗口级排除（被排除的窗口在截图上涂黑，旧缓冲里的画面也是）、逐窗口的变化检测、AX 整树读取（按应用分档的预算），批次经提取队列识别后交给 Bridge。数据来源由 `observations.source` 选择（`spool` 缺省 / `windows`），切换时的衔接见 `ObservationSourceHandoff`。
-- **`AmaiStore`**：主数据库 `store/amai.sqlite`，不可重建（版本化迁移 `v1-observations` / `v2-derived` / `v3-images`）。
-  - 感知数据：`capture`、`observation`（显示器、窗口或应用级的面）、`context`、内容块 `block`（文字识别的行与 AX 节点，按"上下文 + 文字 + 位置"去重）。
-  - 派生数据：活动 `activity`、长期记忆 `memory`（含历史版本）、笔记 `note`、来源关联 `link`、Agent 运行与写入审计；记忆迁移的台账（文件版式、对应关系、导出哈希）。
-  - 图像：单张 HEIC（`blob` + `<store>/blobs/`），只接受经过永久脱敏的图像（`RedactedImage`）；读取时按访问主体动态遮挡；用户删除、到期清理、孤儿清扫、规则升级后的回扫接口。**尚未接到采集路径。**
-  - **隐私等级标在内容块、元数据字段与每条派生数据上**。L4 由本地规则在入库前检测；L0–L3 由记忆生成的模型给出（只能首次分类与升级，存储层强制）或用户调整。每个读取接口都要求访问主体：用户本人读全部；Amai 自己的引擎读 L4 之外的全部，含未分类；下游 Agent 必须有授权记录，只读已分类且不超过上限的内容。
-- **`AmaiBridge`**：`ObservationBridge`（脱敏、逐块 L4 检测、批次与 AX 入库）、`LegacySpoolFeeder`、`RuleCloudProhibitionDetector` 已移到 `AmaiCore`；`PermanentRedaction`（落盘前永久脱敏）、`EgressImageScreening`（截图外发前的遮挡）。
-- **外发闸门**（`AmaiCore.EgressGate`、`GatedChatModel`）：凭据替换 + 数据段逐行 L4 检测，失败即不发。已接入助手（屏幕上下文、记忆块、用户输入——后者可在设置中关闭——与截图）与旧整理管线的云端调用。
-- **`AmaiAgent`**：Agent 运行时（预算、参数校验、工具串行、访问主体、写入审计、原生循环、脚本化执行器）。
-- **`AmaiMemoryAgent`**：记忆生成 Agent 的工具目录（感知数据、活动、记忆的读写与 `classify_content`）、`MemoryWriter`（全部写入校验）、`MemoryGenerationTask`（一次运行的入口）、规划与提示词。**尚未接入 App 的定时任务。**
+- **感知到入库**：采集器把窗口批次直接推给 `WindowBatchIngest` → `ObservationBridge`：凭据脱敏、逐块 L4 检测、按内容去重后写入主数据库；画面在有界队列里永久脱敏（`PermanentRedaction`）后以单张 HEIC 入库。当场没识别的窗口由 `DeferredRecognizer` 在允许做重活时从原始缓冲补做识别，走同一条入库路径。
+- **`AmaiStore`**：主数据库 `store/amai.sqlite`，不可重建，版本化迁移（最新为 `v6-people`）。
+  - 感知数据：`capture`、`observation`（显示器、窗口或应用级的面）、`context`、内容块 `block`（文字识别的行与 AX 节点，按"上下文 + 文字 + 位置"去重）。文本默认永久保留，可在「隐私」里改成只保留一段时间。
+  - 派生数据：活动 `activity`、长期记忆 `memory`（含历史版本）、笔记 `note`、人物（`person` 等）、来源关联 `link`、Agent 运行与写入审计；记忆迁移的台账（文件版式、对应关系、导出哈希）。
+  - 图像：单张 HEIC（`blob` + `store/blobs/`），只接受经过永久脱敏的图像（`RedactedImage`）；读取时按访问主体动态遮挡；默认保留 30 天（`observations.imageRetentionDays`），到期清理、用户删除、孤儿清扫。
+  - **隐私等级标在内容块、元数据字段与每条派生数据上**。L4 由本地规则在入库前检测；L0–L3 由记忆模型给出（只能首次分类与升级，存储层强制）或用户调整。每个读取接口都要求访问主体：用户本人读全部；Amai 自己的引擎读 L4 之外的全部，含未分类；下游 Agent 必须有授权记录，只读已分类且不超过上限的内容。
+  - "数据库是记忆的真相"的标记（`cursor` 表的 `memory.truth.database`）存在数据库自己里：全新安装建库时写下，旧版用户由升级迁移在校验通过后写下（§2.8）。
+- **`AmaiBridge`**：`ObservationBridge`、`WindowBatchIngest`、`DeferredRecognizer`、`PermanentRedaction`（落盘前永久脱敏）、`EgressImageScreening`（截图外发前的遮挡）、`LegacySpoolFeeder`（只在升级后读完旧版留在原始缓冲里的整屏画面，以及开发工具）。L4 的规则检测 `RuleCloudProhibitionDetector` 在 `AmaiCore`。
+- **按需隐私分类（`AmaiPrivacy`）**：Bridge 不做 LLM 分类。记忆生成每次运行对实际读到的感知数据分类；对外 MCP 命中未分类内容时先分类再交付（[mcp.md](mcp.md)）。分类用记忆模型，云端模型只在它有引擎授权时调用；记忆模型是本地模型时不自动分类，由 Agent 用 `classify_content` 定级。
+- **外发闸门**（`AmaiCore.EgressGate`、`GatedChatModel`）：凭据替换 + 数据段逐行 L4 检测，失败即不发。接在助手（屏幕上下文、记忆块、用户输入——后者可在设置中关闭——与截图）与记忆生成的原生循环（本地、API Key、ChatGPT 订阅）上；Claude 订阅经内部 MCP 入口读取，由存储层按访问主体过滤 L4。
+- **`AmaiAgent`**：Agent 运行时（预算、参数校验、工具串行、访问主体、写入审计、原生循环、脚本化执行器）。`AmaiAgentMCP`：Claude Code 作为执行器时的内部 MCP 入口，转接进程 `amai-agent-relay` 随 App 打包。
+- **`AmaiMemoryAgent`**：见 §2.3。工具目录包括感知数据的概览与检索、活动与记忆的读写、`classify_content` 与人物工具。
 - **人物（ADR-0016，2026-12-06）**：`AmaiStore` 里人物是一级对象（`person` 等七张表，迁移 `v6-people` 只新增表）：稳定标识、别名、属性，与任何分区的记忆多对多关联；不按名字去重，合并只有用户能做并且可以撤销，档案归在社交分区的授权下并有自己的等级。`AmaiMemoryAgent` 增加人物工具（`search_person`、`get_person`、`create_person`、`update_person`、`link_person_memory`、`unlink_person_memory`、`merge_person`）与由用户发起的"识别人物"运行（`GenerationMode.people`，工具只有读记忆、读证据与读写人物）。对外 MCP 与内置助手不暴露人物。
-- **`AmaiMemoryMigration`**：Markdown 记忆导入主数据库、导出 Markdown、往返校验、归档与恢复。单独成 target，`AmaiMemory` 不依赖主数据库（iOS 原型只链接 `AmaiMemory`）。
-- **对外 MCP**：`search_observations` / `get_observation`；`search_memory` / `get_timeline` / `get_memory` 已有主数据库后端与 `get_evidence`，切换之前缺省仍读 Markdown（见 [mcp.md](mcp.md)）。
-- **界面**：主窗口的活动、记忆、屏幕记录三个页面（见 §2.4「主窗口」）与隐私设置页。
-- **Health / Finance**（D25）：新旧两条整理路径都取消了"只引用用户本人原话"的限制，按证据、归属与时效判断；旧管线的"医学诊断"小节仍要求用户本人的陈述。
-- 感知链路不依赖任何模型：本地模型没装、抽取出错时感知文本照常保存并可检索。
+- **对外 MCP**：`amai-mcp` 跟随数据库里的真相标记，标记写下之后从主数据库读取活动与记忆，权限按客户端的授权记录判断；屏幕文字经 `search_observations` / `get_observation`（见 [mcp.md](mcp.md)）。
+- **界面**：主窗口的活动、记忆、屏幕记录三个页面（§2.4「主窗口」）与隐私设置页。
+- **Health / Finance**（refactor-plan §7 D25）：不设"只引用用户本人原话"的类别级限制，按证据、归属与时效判断。
 
-（上面这一段写于 P1 结束时；图像入库、记忆生成的定时运行、记忆的编辑界面与切换已在之后的阶段落地，见 refactor-plan.md §13。）
+### 2.8 安装状态与升级（ADR-0017，模块 `AmaiUpgrade`）
+
+**启动时判定安装状态**（`InstallationState`，`AppModel.init`），只看主数据库里的标记与磁盘上有没有旧数据：
+
+| 状态 | 条件 | 启动时做什么 |
+|---|---|---|
+| 全新 `fresh` | 没有标记，也没有旧数据 | 建库后**立即**写下标记，然后才启动其余流程（先于第一次 Markdown 导出：否则导出写下文件后崩溃，下次启动会把导出当成待迁移的旧记忆） |
+| 需要迁移 `needsMigration` | 没有标记，但记忆目录里有 Markdown 文件或 `extracted/` 里有片段文件；或迁移日志显示上一次迁移被中断 | 不采集、不建库，不启动记忆生成、导出与助手（新版本检查照常），只显示升级窗口 |
+| 已在新架构 `current` | 标记已写 | 正常启动 |
+| 主数据库不可用 `databaseUnusable` | 数据库文件存在但打不开或读不出标记 | 不当作全新安装，也不在它上面迁移；原文件原样保留，菜单与主窗口报告错误 |
+
+**应用内迁移**（`UpgradeMigration`，升级窗口的第二步；代码已并入发布分支，三种安装情形下的验证尚未完成，状态见 [roadmap.md](roadmap.md)「v0.3.0 发布准备」）。迁移日志在 `<Application Support>/Amai/upgrade-journal.json`，每一步开始之前写入，进程在任何一步被杀掉都能恢复：
+
+1. **预检**：没有迁移过、记忆目录可读、磁盘空间够；旧布局的记忆目录先迁到 Schema v1（`SchemaMigration`）。记忆目录里不归迁移管的文件（不是分区文件也不是 daily 的文件，以及符号链接）会列给用户，确认后才继续——这些文件不迁入，也不改动或删除。
+2. **备份**：`upgrade-backup-<时间>/`（配置文件副本、已有主数据库的快照、记忆目录与 `extracted/` 的逐文件 SHA-256 清单）；记忆目录归档到 `<记忆目录>/.archive/pre-sqlite-<时间>/`。
+3. **演练**：在全新的临时库里导入并逐条往返校验（`MemoryMigrationVerifier`）。发现阻止迁移的差异时到此为止，正式库不动。
+4. **导入**正式库。
+5. **完整性校验**：`quick_check`、数量与演练一致、源文件哈希未变。
+6. **合并与对齐**：合并影子数据（`ShadowReconciliation`）；把记忆生成的游标对齐到导入的旧时间线末尾，避免重新处理已经整理过的日子。
+7. **写标记**（提交点）。
+8. **导出 Markdown**。
+
+- **失败与中断**：提交点之前任何一步失败或进程被中断，主数据库恢复到迁移前的状态（恢复快照，或删除迁移创建的库）；源数据（记忆目录除新增的归档外、`extracted/`、配置文件）不被改动，旧版本仍可直接读取——等待迁移的安装启动时也不按新格式重写 `config.json`。被中断的迁移在下次启动时先恢复再继续。提交点之后不回滚，未完成的导出在下次启动第一次导出之前补做。
+- **失败时用户的出路**：重试、复制诊断信息（只有步骤、数量、错误类型、文件名与行号，不含记忆内容）、查看备份、下载旧版本或退出。迁移成功之前不记录屏幕。
+- **迁移之后**：记忆生成先关闭；用户在升级窗口里确认记忆模型（预先选中原来的来源；云端模型同时确认新的发送范围）后才开启，选"稍后设置"则只保存屏幕记录。完成后重新启动一次，旧版留在原始缓冲里、还没入库的整屏画面由 `LegacySpoolFeeder` 读完（只读到窗口级采集开始的时刻为止，往回最多 `observations.backfillHours`，默认 24 小时）。
+- **不删除旧数据**：`extracted/`、`snapshots/`、记忆归档、升级备份与旧的 Markdown 索引留在磁盘上。`UpgradeRemnants` 列出它们的占用，用户在「设置 → 高级」确认后删除；在主窗口里删除一段时间的记录不会改动这些副本。
+- **开发与事后回滚**：`amai-store memory-switch plan|execute|rollback|restore-shadow`（命令行，要求应用已退出）保留；其中 `execute` 走的是同一个 `UpgradeMigration`。
 
 ### 2.5 横切模块
 
 | 模块 | 职责 |
 |---|---|
-| Config | 采集模态开关、采样参数、排除列表、Provider 配置、存储路径、TTL；本地文件持久化 |
+| Config | `config.json`（`ConfigStore`）：采集参数与排除列表、记忆目录与记忆语言、记忆模型（键名 `consolidationModel` 为兼容保留）、本地模型（`extraction.modelTag`，键名来自旧架构，其余两个字段只为旧版本兼容而原样读写）、`observations`（保留期限、是否保存图像等；`source` 与 `enabled` 不再被应用读取，固定为窗口级采集、总是入库）、`memoryGeneration`（开关、确认过发送范围的云端引擎、首次回溯范围；文件里没有 `enabled` 时按开启处理，引导与升级流程会显式写入）、`assistant`、`mcp`。缺字段补默认值、未知键忽略；JSON 损坏或值非法时回退默认值并提示 |
 | PrivacyPolicy | 统一判定"当前是否应采集 / 当前数据是否可外发"：安全输入状态、排除应用 / 窗口、无痕窗口、用户暂停、外发开关 |
-| PowerProfile | 根据电源（电池 / 插电）、电量、热状态、低电量模式决定采集档位（例如 Performance / Balanced / Saver / Paused），以广播方式下发给采集与抽取；重计算优先在插电时执行 |
+| PowerProfile | 根据电源（电池 / 插电）、电量、热状态、低电量模式决定采集档位（例如 Performance / Balanced / Saver / Paused），以广播方式下发给采集；文字识别、记忆生成等重活在省电档与用户使用助手时推迟 |
 | Storage | 目录布局与生命周期（见第 4 节） |
 | Logging | 结构化日志；**禁止**记录 OCR 文本、转录文本、窗口标题等内容字段；只记录计数、耗时、错误 |
 | Clock | 可注入的时间源，便于测试与回放 |
 
 ## 3. 数据契约
 
-以下为概念定义，字段名在实现时保持一致。
+主数据库里三层数据的表与字段见 §2.7 与 refactor-plan.md §4；窗口批次的契约是 `AmaiCore.CaptureBatch`。下面是 `AmaiCore` 里的概念定义：`PerceptionEvent` 仍是原始缓冲的索引格式；`Observation` 与 `ActivitySegment` 是旧抽取层（§2.2）的输出格式，应用运行时不再产生，升级迁移与开发工具仍读它们。
 
 ```text
 PerceptionEvent
@@ -307,75 +316,106 @@ MemoryItem（系统区块中的一条记忆，见 memory.md §3.2）
   text, sources（来源日期）, section, attributes（结构化字段）
 ```
 
-## 4. 存储布局（提案）
+## 4. 存储布局
 
 ```text
 ~/Library/Application Support/Amai/
 ├── config.json                 配置
-├── raw/                        RawSpool：按日目录，events.jsonl + HEVC 分段 / 音频块；72 小时 TTL + 2 GB 容量上限
-├── extracted/                  抽取结果（Observation / ActivitySegment），结构化存储，可清理
-├── store/                      主数据库 amai.sqlite（感知数据；不可重建，见 §2.7）
-├── index/                      记忆派生索引 memory.sqlite（可删除重建）与同步水位线 memory-sync.json
-└── logs/                       结构化日志（不含内容字段）
+├── store/                      主数据库 amai.sqlite 与脱敏后的图像 blobs/：屏幕记录、活动、记忆、笔记、人物、授权。不可重建
+├── raw/                        原始缓冲：按日目录，events.jsonl + HEVC 分段；未脱敏，72 小时 + 2 GB 上限，到期自动删除
+├── index/                      可重建的索引与本地状态：助手的检索索引 assistant-recall.sqlite、对话记录 assistant.sqlite
+├── claude-cli/                 调用 Claude Code 时的工作目录
+├── logs/                       结构化日志（不含内容字段）
+├── upgrade-journal.json        升级迁移的日志（只有步骤与数量）
+│
+│  以下只在从 v0.2.1 及更早升级的安装上存在，迁移后不再读写，由用户在「设置 → 高级」里删除：
+├── extracted/                  旧抽取层的结果（全新安装上是一个空目录）
+├── snapshots/                  旧整理的改写前快照
+├── upgrade-backup-<时间>/      升级前的备份（配置副本、数据库快照、哈希清单）
+└── index/memory.sqlite 等      旧 Markdown 记忆的索引与同步、整理状态
 
-<记忆目录，默认 ~/.amai/memory/，可配置>    Markdown 长期记忆，用户可直接编辑（2026-10-20 用户确认）
+<记忆目录，默认 ~/.amai/memory/，可配置>    Markdown 导出，每 10 分钟更新；.conflicts/ 是被外部改过而没有覆盖的文件对应的数据库版本，
+                                            .archive/ 是迁移前的归档（升级的安装）
 ```
 
-记忆目录与应用内部数据分离，强调"记忆属于用户"。路径可配置。
+- 主数据库在 Application Support 里，记忆目录里的 Markdown 是导出：卸载时 `brew uninstall --zap` 会删除前者、保留后者（见 [release.md](release.md)）。
+- 记忆目录的路径可配置（`memory.root`）。
 
-## 5. 进程与并发模型（提案）
+## 5. 进程与并发模型
 
-- MVP 采用**单进程**菜单栏应用：采集、抽取、记忆在同一进程内以独立任务运行。理由：简单、权限只需申请一次、便于调试。
-- 抽取与整理任务在后台队列执行，不阻塞采集与 UI。
-- 各队列有容量上限；超限时按策略丢弃最旧的低价值数据（如重复帧）并记录计数。
-- 模型推理调用必须带超时与取消；失败时事件保留在 spool 中稍后重试，达到重试上限后标记并跳过。
+- **单进程**菜单栏应用：采集、Bridge 入库、记忆生成的调度、导出与助手在同一进程内以独立任务运行。例外是两个随 App 打包的短命进程：`amai-mcp`（外部 Agent 以 stdio 启动）与 `amai-agent-relay`（记忆模型是 Claude 订阅时由 Claude Code 启动，转接到 App 进程里的内部 MCP 入口）。
+- 文字识别、图像脱敏、记忆生成与导出在后台任务里执行，不阻塞采集与 UI。
+- 各队列有容量上限（未脱敏的画面只在有界队列里）；识别跟不上时记为待事后识别，不丢窗口记录。
+- 模型调用带预算、超时与取消；记忆生成失败时游标不动，退避后重试同一段时间。
 - 后续如需将采集拆为独立 daemon（例如为了崩溃隔离或登录即启动），作为单独的架构决策处理。
 
 ## 6. 错误与恢复
 
 | 场景 | 行为 |
 |---|---|
-| 权限被撤销 | 对应采集器停止，状态显示"权限缺失"，其余模态继续 |
-| 显示器 / 音频设备变化 | 采集器重新枚举设备并恢复 |
-| 模型不可用（本地服务未启动、外部 API 失败） | 抽取暂停并退避重试，原始数据保留在 TTL 内；状态可见 |
-| 进程崩溃 / 重启 | 从 spool 与进度标记恢复，不重复处理 |
-| 磁盘空间不足 | 停止采集，提示用户；不删除记忆文件 |
-| 用户外部修改记忆文件 | 监听变化并重新索引；整理时以文件内容为准 |
+| 屏幕录制权限缺失或被撤销 | 不记录，菜单提示并给出授权入口；已有的记录仍可查看 |
+| 没有辅助功能权限 | 只靠文字识别记录；助手读不到选区 |
+| 显示器变化 | 采集器重新枚举显示器，断开的显示器收尾其分段 |
+| 记忆模型不可用（本地模型没下载、云端没确认发送范围、调用失败） | 屏幕记录照常保存；只写不经模型的占位时间线，菜单与运行状态页说明原因；云端失败不改用其他模型，稍后重试 |
+| 进程崩溃 / 重启 | 先恢复写入中的视频分段，再恢复采集；记忆生成从游标继续；被中断的升级迁移先恢复现场（§2.8） |
+| 主数据库打不开 | 不记录、不迁移，原文件原样保留并报告（§2.8） |
+| 用户在外部修改了导出的 Markdown | 不覆盖该文件，数据库里的版本另存到 `.conflicts/`；修改不会进入记忆 |
 
 ## 7. 模块边界检查清单
 
 实现或评审代码时逐条确认：
 
-- [ ] 感知层没有引入 OCR / 模型 / Markdown 相关依赖。
-- [ ] 抽取层没有直接读写记忆目录，也不依赖感知层（只通过 AmaiCore 的 `PerceptionReading` 读取）。
-- [ ] 记忆层不依赖任何采集或模型实现。
-- [ ] 任何外部网络调用与外部程序调用（`claude -p`）都只发生在 `AmaiCloud`，只用于记忆整理与内置助手，且仅在用户在设置中确认开启云端来源后发生（ADR-0004 / ADR-0005 / ADR-0010）；抽取层没有网络调用。
+- [ ] 感知层只做确定性提取（文字识别、AX），没有引入生成模型、主数据库或 Markdown 相关依赖。
+- [ ] `AmaiBridge` 只面向 `AmaiCore` 的契约，不依赖感知层的实现与任何模型；未脱敏的数据不越过 Bridge。
+- [ ] 只有 `AmaiStore` 直接读写主数据库；每个读取接口都带访问主体。
+- [ ] App 不链接 `AmaiExtraction` 与 `AmaiMemoryEval`（ADR-0017）。
+- [ ] 外部网络调用与外部程序调用（`claude`）只用于记忆生成、按需隐私分类与内置助手，且仅在用户确认过该云端来源的发送范围之后发生（ADR-0004 / 0005 / 0010 / 0015）；发给云端的内容经过外发闸门或存储层的 L4 过滤。
 - [ ] 交互式屏幕读取经过与后台采集相同的隐私策略；助手只读记忆，可读分区由 `assistant.memoryCategories` 决定。
 - [ ] 不读取、不保存其他程序的凭据（Claude Code、Codex 等）；ChatGPT 令牌只经官方 SIWC 获得并存钥匙串。
 - [ ] 日志中不存在内容字段。
 - [ ] 所有队列 / 缓冲有上限。
 
-## 8. 实现层约定（ADR-0002 确认后）
+## 8. 实现层约定
 
-- 单个 Swift Package：`AmaiCore` ← `AmaiPerception` / `AmaiExtraction` / `AmaiMemory` ← `Amai`（App）。三个层 target 互不依赖，只依赖 `AmaiCore`。
-- 模型运行时 `AmaiInference` 只依赖 `AmaiCore`，被抽取层与 App 使用；`AmaiCloud` 只依赖 `AmaiCore`；`AmaiAssistant` 依赖 `AmaiCore` 与 `AmaiMemory`（只读 `MemoryAPI`），不依赖感知层、抽取层和具体的模型实现（ADR-0010）。
-- 重构中的新模块：`AmaiStore` 依赖 `AmaiCore` 与 GRDB；`AmaiBridge` 依赖 `AmaiCore` 与 `AmaiStore`，只面向 `AmaiCore` 的契约（`PerceptionReading`、`TextRecognizer`），不依赖感知层的实现、抽取层与任何模型。 `AmaiAgent` 只依赖 `AmaiCore`；`AmaiMemoryAgent` 依赖 `AmaiAgent` 与 `AmaiStore`；`AmaiMCP` 增加了对 `AmaiStore` 的依赖（只读打开）。 `AmaiMemoryMigration` 依赖 `AmaiMemory` 与 `AmaiStore`（迁移需要的 `AmaiMemory` 内部函数以 `package` 开放）。
+单个 Swift Package，依赖方向在包层面强制（`Package.swift`）。
+
+| Target | 职责 | 依赖（包内） | App 是否链接 |
+|---|---|---|---|
+| `AmaiCore` | 数据契约、时钟、日志、路径、外发闸门、L4 规则检测 | — | 是 |
+| `AmaiPerception` | 采集、触发、窗口级采集、确定性提取、原始缓冲、隐私策略、交互式读取 | Core | 是 |
+| `AmaiInference` | 本地模型运行时（MLX） | Core | 是 |
+| `AmaiStore` | 主数据库 | Core（GRDB） | 是 |
+| `AmaiBridge` | 脱敏、去重、入库、事后识别 | Core、Store | 是 |
+| `AmaiPrivacy` | L0–L3 按需分类 | Core、Store、Cloud | 是 |
+| `AmaiAgent` / `AmaiAgentMCP` | Agent 运行时；Claude Code 的内部 MCP 入口 | Core（/ Agent、MCP SDK） | 是 |
+| `AmaiMemoryAgent` | 记忆生成的工具、任务与调度 | Core、Agent、Store | 是 |
+| `AmaiMemory` | Markdown 格式与读写、检索索引 | Core（GRDB） | 是 |
+| `AmaiMemoryMigration` | Markdown ↔ 主数据库的导入、导出、校验、归档 | Core、Memory、Store | 是 |
+| `AmaiUpgrade` | 安装状态判定、应用内迁移、升级后遗留数据的清理 | Core、Memory、Store、MemoryMigration、MemoryAgent | 是（`amai-store` 共用） |
+| `AmaiMemoryUI` | 主窗口三个页面与隐私设置页 | Core、Memory、Store、MemoryMigration | 是 |
+| `AmaiCloud` | 云端与订阅来源的客户端、钥匙串 | Core | 是 |
+| `AmaiAssistant` | 助手的逻辑（不含界面） | Core、Memory、Store | 是 |
+| `AmaiMCP` / `AmaiMCPServer` | 对外只读 MCP（`amai-mcp`） | Core、Memory、Store、Privacy、Cloud、AgentMCP | 否（独立可执行文件，随 App 打包） |
+| `AmaiAgentRelay` | `amai-agent-relay` | AgentMCP | 否（独立可执行文件，随 App 打包） |
+| `AmaiExtraction` | 旧抽取层（§2.2） | Core、Inference | 否，仅开发工具 |
+| `AmaiMemoryEval`、`AmaiQAEval`、`AmaiBenchmark`、`AmaiPrivacyEval` | 评测 | — | 否，仅开发工具 |
+| `amai-store`、`amai-memory`、`amai-extraction`、`amai-bench`、`amai-agent` | 开发用命令行 | — | 不随 App 分发 |
+
 - iOS（探索中）：包声明了 iOS 18，目前只有 `AmaiCore` 与 `AmaiMemory` 以库的形式提供给 `Apps/AmaiIOSPoC`（屏幕感知 PoC，见 `references/ios-screen-capture.md`）；其余 target 仍只面向 macOS，跨平台拆分尚未开始。
-- `swift build` 编译；`scripts/bundle.sh` 组装 `.app`（含 MLX metallib、`amai-mcp`、Swift 运行库、签名）；`swift test` 运行不依赖 MLX 权重的测试。
-- 分发：`scripts/release.sh` 以 Release 配置组装到 `.build/dist/Amai.app`、用 `scripts/verify-bundle.sh` 检查后打包，经 GitHub Releases 与 Homebrew Cask（`Penrose0v0/tap/amai`）分发；版本号唯一来源是 `Resources/Info.plist`。见 `docs/release.md`。
+- `swift build` 编译；`scripts/bundle.sh` 组装 `.app`（含 MLX metallib、`amai-mcp`、`amai-agent-relay`、Swift 运行库、签名）；`swift test` 运行不依赖 MLX 权重的测试。
+- 分发：`scripts/release.sh` 以 Release 配置组装到 `.build/dist/Amai.app`、用 `scripts/verify-bundle.sh` 检查后打包，经 GitHub Releases 与 Homebrew Cask（`Penrose0v0/tap/amai`）分发；版本号唯一来源是 `Resources/Info.plist`。安装与升级用 `scripts/verify-instance.sh` 在隔离环境里验证。见 `docs/release.md`。
 - 日志统一用 `os.Logger`，subsystem `com.amai.app`，category 为模块名；内容字段一律不记录。
-- 外部接口（ADR-0008）：`AmaiMCP`（依赖 `AmaiMemory` 与官方 MCP Swift SDK）把 `AmaiMemory` 的只读 `MemoryAPI` 暴露为 MCP Tools；可执行文件 `amai-mcp`（`AmaiMCPServer`）由外部 Agent 以 stdio 启动，随 App 打包在 `Contents/MacOS`。它是独立的短命进程，只读 Markdown，用自己的内存索引，不与 App 通信、不读写 App 的数据库；开关与可读分区在 `config.json` 的 `mcp` 段，每次调用重新读取。App 本体不链接 MCP SDK，App 内部需要读记忆时直接用 `MemoryAPI`。接入说明见 `docs/mcp.md`。
+- 外部接口（ADR-0008、ADR-0015）：可执行文件 `amai-mcp`（`AmaiMCPServer`）由外部 Agent 以 stdio 启动，是独立的短命进程，不与 App 通信；总开关在 `config.json` 的 `mcp.enabled`，每次调用重新读取。数据库里有真相标记时从主数据库读取，权限按客户端的授权记录判断，并可为按需分类写回等级；没有标记（旧版数据尚未迁移）时只读 Markdown，按 `mcp.categories` 开放分区。接入说明见 `docs/mcp.md`。
 
 ## 9. 待确认事项
 
-- 活动片段的时间窗口与分类体系的定稿。
-- 音频采集是否进入 MVP 第一阶段，还是在屏幕流水线稳定后加入（roadmap 倾向后者）。
+- 音频采集的时机与范围（roadmap 的 M5，未开始）。
+- 原始缓冲的去留：事后识别改用别的画面来源之后，可以不再写整屏录屏（refactor-plan.md §14.4）。
 
-## 10. 后续方向（不在 MVP）
+## 10. 后续方向（不承诺）
 
-- 连续活动理解：参考无障碍电影自动解说（Audio Description）领域的方法改进时序理解，替代"逐帧描述 + 文本归纳"的两步法。
-- 音频观察并入活动时间线；KV cache 复用降低每帧推理成本。
-- 事件驱动截图 + 辅助功能文本优先（Screenpipe 路线），用于降低冗余采集与 OCR / VLM 成本。
+- 音频观察并入活动时间线。
+- 实时识别的触发与沿用策略（减少重复识别，降低采集时的 CPU 占用）。
 - 独立采集 daemon（崩溃隔离、登录即启动）。
 
 ## 界面本地化（2026-11-05）
@@ -383,7 +423,7 @@ MemoryItem（系统区块中的一条记忆，见 memory.md §3.2）
 - 界面语言：简体中文（源语言）、English、日本語，或跟随系统。设置写入本应用偏好的 `AppleLanguages`，与 macOS 系统设置中"按 App 设置语言"是同一个设置，选择后立即生效、不需要重启：启动时主 bundle 被换成 `InterfaceLanguageBundle`，所有文字查找（`String(localized:)` 实测走非公开的 `_localizedStringForKey:value:table:localizations:`，公开入口也一并转发）转到所选语言的 `.lproj`；各界面入口套 `followsInterfaceLanguage()`，语言变化时以新 locale 重建。系统将来不再经过这些入口时，退化为按启动语言显示（需重启），不会出错。与记忆语言相互独立。
 - 文字集中在 `Resources/Localizable.xcstrings`（String Catalog）。SwiftUI 文本字面量会自动查找翻译；代码中拼出来的字符串使用 `String(localized:)`。记忆内容、提示词与语言自称（"简体中文"等）不走界面本地化。
 - `./scripts/localize.sh` 让编译器提取全部可本地化字符串（含插值占位符）并同步到 String Catalog，已有翻译保留，最后统一回仓库的 JSON 格式。新增界面文字后运行它，再补英文与日文翻译。
-- 品牌名与 OpenAI 规定的英文按钮文字（"Continue with ChatGPT"、"Manage usage" 等）标为 `shouldTranslate: false`，各语言相同。同一中文在不同位置含义不同、日文需要不同译法时，用带 `defaultValue` 的独立键（例如时间线的离开类别 `timeline.category.idle`：日文「離席」，运行状态的"空闲"为「待機中」）。
+- 品牌名与 OpenAI 规定的英文按钮文字（"Continue with ChatGPT"、"Manage usage" 等）标为 `shouldTranslate: false`，各语言相同。同一中文在不同位置含义不同、日文需要不同译法时，用带 `defaultValue` 的独立键（旧时间线视图用过这种键；该视图随 ADR-0017 删除后，目前代码里没有这样的键）。
 - `Tests/AmaiCoreTests/LocalizationTests.swift` 检查每个需翻译的键都有英文与日文译文、占位符一致、日文中没有简体字，以及三种语言的权限说明齐全。界面排版用隔离预览检查：`--memory-preview <目录> --memory-preview-tour <输出目录> -AppleLanguages '(ja)'`（`--onboarding-tour` 同理；合成数据的语言跟随界面语言）。
 - 日期与时间一律用系统格式化（`formatted(...)`），随界面语言显示；界面语言设置识别带地区的标签（`ja-JP`、`en-GB` 等）。
 - `scripts/bundle.sh` 把 String Catalog 编译成各语言的 `.lproj` 放进 App 主 bundle，权限说明的翻译在 `Resources/InfoPlist/*.lproj`；`Info.plist` 声明 `CFBundleLocalizations`。
