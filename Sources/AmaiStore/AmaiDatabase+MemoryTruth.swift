@@ -50,4 +50,10 @@ extension AmaiDatabase {
             try db.execute(sql: "VACUUM INTO ?", arguments: [file.path])
         }
     }
+
+    /// 关闭全部连接。升级迁移在回滚时要替换数据库文件：替换之前不能还有连接开着，
+    /// 否则旧连接会继续往已经被换掉的文件（和它的 WAL）里读写。关闭之后这个对象不能再用。
+    package func close() throws {
+        try writer.close()
+    }
 }

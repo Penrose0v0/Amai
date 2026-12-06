@@ -115,7 +115,8 @@ public struct MemoryImporter: Sendable {
     private let timeZone: TimeZone
     private let log = AmaiLog.logger("memory.import")
     /// 测试用：每次写数据库之前调用（参数是这是第几次写），抛错即模拟中途失败。
-    var beforeWrite: (@Sendable (Int) throws -> Void)?
+    /// 包内可见：升级迁移（AmaiUpgrade）的故障注入测试要在导入中途打断它。
+    package var beforeWrite: (@Sendable (Int) throws -> Void)?
 
     static let legacyAuthor = WriteAuthor.system("legacy:extraction")
 
