@@ -1,0 +1,10 @@
+run 5D984939-224C-4EA3-BDE0-502344D7B233
+executor claude-code · model claude-code:sonnet · mode day_close · 23 s
+status completed · steps 7 · tool calls 13
+tokens in 124551 / out 602
+writes accepted 4 · rejected 3
+activities 6 → 6 · memories 0 → 3 · links 15 → 18
+people 0 → 1 · person links 0 → 1
+rejections evidence_unverified=3
+invalid tool calls 0 · unknown tools 0
+stop completed · stalled rounds 0 · model retries 0 · truncated results 0

@@ -1,0 +1,249 @@
+run 7D480282-DCF1-4414-AE17-78B8EE444E01
+executor native-loop · model mlx:gemma-4-26b-a4b-it-4bit · mode incremental · 600 s
+status timeout · steps 38 · tool calls 37
+tokens in 448557 / out 5551
+writes accepted 8 · rejected 13
+activities 0 → 2 · memories 0 → 0 · links 0 → 6
+people 0 → 0 · person links 0 → 0
+rejections overlaps_existing=13
+invalid tool calls 0 · unknown tools 0
+stop timeout · stalled rounds 0 · model retries 0 · truncated results 0
+steps（输入 token / 其中缓存命中 / 输出 token；工具：结局，结果字符数）：
+  #1 in 8347 / cached 0 / out 58 · get_perception_overview ok 4190c
+  #2 in 10865 / cached 1 / out 60 · search_activities ok 75c
+  #3 in 10966 / cached 1 / out 148 · upsert_activity ok 114c
+  #4 in 11004 / cached 1 / out 60 · search_activities ok 223c
+  #5 in 11216 / cached 1 / out 204 · upsert_activity ok 114c
+  #6 in 11143 / cached 1 / out 60 · search_activities ok 75c
+  #7 in 11244 / cached 1 / out 145 · upsert_activity ok 114c
+  #8 in 11283 / cached 1 / out 60 · search_activities ok 415c
+  #9 in 11622 / cached 1 / out 234 · upsert_activity tool_error(overlaps_existing) 211c
+  #10 in 11498 / cached 1 / out 180 · upsert_activity tool_error(overlaps_existing) 211c
+  #11 in 11499 / cached 1 / out 193 · upsert_activity ok 114c
+  #12 in 11423 / cached 1 / out 60 · search_activities ok 428c
+  #13 in 11771 / cached 1 / out 243 · upsert_activity tool_error(overlaps_existing) 211c
+  #14 in 11638 / cached 1 / out 60 · search_activities ok 428c
+  #15 in 11986 / cached 1 / out 243 · upsert_activity tool_error(overlaps_existing) 211c
+  #16 in 11853 / cached 1 / out 60 · search_activities ok 428c
+  #17 in 12201 / cached 1 / out 204 · upsert_activity tool_error(overlaps_existing) 211c
+  #18 in 12068 / cached 1 / out 60 · search_activities ok 428c
+  #19 in 12416 / cached 1 / out 242 · upsert_activity tool_error(overlaps_existing) 211c
+  #20 in 12284 / cached 1 / out 60 · search_activities ok 428c
+  #21 in 12632 / cached 1 / out 243 · upsert_activity tool_error(overlaps_existing) 211c
+  #22 in 12499 / cached 1 / out 187 · upsert_activity ok 114c
+  #23 in 12424 / cached 1 / out 239 · upsert_activity tool_error(overlaps_existing) 211c
+  #24 in 12499 / cached 1 / out 56 · search_activities ok 415c
+  #25 in 12841 / cached 1 / out 236 · upsert_activity tool_error(overlaps_existing) 211c
+  #26 in 12715 / cached 1 / out 56 · search_activities ok 415c
+  #27 in 13057 / cached 1 / out 236 · upsert_activity tool_error(overlaps_existing) 211c
+  #28 in 12931 / cached 1 / out 231 · upsert_activity tool_error(overlaps_existing) 211c
+  #29 in 12930 / cached 1 / out 208 · upsert_activity tool_error(overlaps_existing) 211c
+  #30 in 12930 / cached 1 / out 279 · upsert_activity tool_error(overlaps_existing) 211c
+  #31 in 12930 / cached 1 / out 56 · search_activities ok 415c
+  #32 in 13272 / cached 1 / out 245 · upsert_activity ok 114c
+  #33 in 13069 / cached 1 / out 60 · search_activities ok 447c
+  #34 in 13413 / cached 1 / out 186 · upsert_activity ok 114c
+  #35 in 13208 / cached 1 / out 56 · search_activities ok 389c
+  #36 in 13533 / cached 1 / out 287 · upsert_activity ok 114c
+  #37 in 13347 / cached 1 / out 56 · search_activities ok 417c
+  #38 in 0 / cached 0 / out 0 · （没有工具调用）
+events（执行器、内部 MCP 与工具的时间线；只有结构信息）：
+  +12299ms tool.start get_perception_overview
+  +12310ms tool.end get_perception_overview ok 10ms chars=4190
+  +22273ms tool.start search_activities
+  +22275ms tool.end search_activities ok 1ms chars=75
+  +33547ms tool.start upsert_activity
+  +33554ms tool.end upsert_activity ok 6ms chars=114
+  +43484ms tool.start search_activities
+  +43487ms tool.end search_activities ok 3ms chars=223
+  +56106ms tool.start upsert_activity
+  +56109ms tool.end upsert_activity ok 2ms chars=114
+  +66231ms tool.start search_activities
+  +66232ms tool.end search_activities ok 0ms chars=75
+  +77997ms tool.start upsert_activity
+  +78000ms tool.end upsert_activity ok 2ms chars=114
+  +88500ms tool.start search_activities
+  +88501ms tool.end search_activities ok 1ms chars=415
+  +102291ms tool.start upsert_activity
+  +102294ms tool.end upsert_activity tool_error 3ms chars=211
+  +115093ms tool.start upsert_activity
+  +115096ms tool.end upsert_activity tool_error 2ms chars=211
+  +128692ms tool.start upsert_activity
+  +128697ms tool.end upsert_activity ok 4ms chars=114
+  +139527ms tool.start search_activities
+  +139530ms tool.end search_activities ok 2ms chars=428
+  +153884ms tool.start upsert_activity
+  +153888ms tool.end upsert_activity tool_error 4ms chars=211
+  +164797ms tool.start search_activities
+  +164800ms tool.end search_activities ok 2ms chars=428
+  +180529ms tool.start upsert_activity
+  +180535ms tool.end upsert_activity tool_error 5ms chars=211
+  +193173ms tool.start search_activities
+  +193176ms tool.end search_activities ok 2ms chars=428
+  +210295ms tool.start upsert_activity
+  +210300ms tool.end upsert_activity tool_error 4ms chars=211
+  +224282ms tool.start search_activities
+  +224285ms tool.end search_activities ok 2ms chars=428
+  +243480ms tool.start upsert_activity
+  +243488ms tool.end upsert_activity tool_error 7ms chars=211
+  +258060ms tool.start search_activities
+  +258063ms tool.end search_activities ok 3ms chars=428
+  +277328ms tool.start upsert_activity
+  +277331ms tool.end upsert_activity tool_error 3ms chars=211
+  +295276ms tool.start upsert_activity
+  +295279ms tool.end upsert_activity ok 3ms chars=114
+  +314788ms tool.start upsert_activity
+  +314791ms tool.end upsert_activity tool_error 2ms chars=211
+  +329401ms tool.start search_activities
+  +329402ms tool.end search_activities ok 1ms chars=415
+  +349363ms tool.start upsert_activity
+  +349366ms tool.end upsert_activity tool_error 3ms chars=211
+  +366108ms tool.start search_activities
+  +366115ms tool.end search_activities ok 6ms chars=415
+  +387100ms tool.start upsert_activity
+  +387110ms tool.end upsert_activity tool_error 10ms chars=211
+  +407384ms tool.start upsert_activity
+  +407391ms tool.end upsert_activity tool_error 7ms chars=211
+  +429008ms tool.start upsert_activity
+  +429018ms tool.end upsert_activity tool_error 9ms chars=211
+  +451219ms tool.start upsert_activity
+  +451230ms tool.end upsert_activity tool_error 11ms chars=211
+  +467874ms tool.start search_activities
+  +467879ms tool.end search_activities ok 5ms chars=415
+  +490648ms tool.start upsert_activity
+  +490657ms tool.end upsert_activity ok 8ms chars=114
+  +508606ms tool.start search_activities
+  +508613ms tool.end search_activities ok 6ms chars=447
+  +528932ms tool.start upsert_activity
+  +528941ms tool.end upsert_activity ok 8ms chars=114
+  +545447ms tool.start search_activities
+  +545451ms tool.end search_activities ok 3ms chars=389
+  +570846ms tool.start upsert_activity
+  +570870ms tool.end upsert_activity ok 24ms chars=114
+  +588989ms tool.start search_activities
+  +588995ms tool.end search_activities ok 6ms chars=417
+calls（工具名与参数的键；不含值）：
+  get_perception_overview(from,to)
+  search_activities(from,to)
+  upsert_activity(end,evidence,privacy_level,start,status,summary,title)
+  search_activities(from,to)
+  upsert_activity(end,evidence,id,privacy_level,start,status,summary,title)
+  search_activities(from,to)
+  upsert_activity(end,evidence,privacy_level,start,status,summary,title)
+  search_activities(from,to)
+  upsert_activity(end,evidence,id,privacy_level,start,status,summary,title)
+  upsert_activity(end,evidence,id,privacy_level,start,status,summary,title)
+  upsert_activity(end,evidence,id,privacy_level,start,status,summary,title)
+  search_activities(from,to)
+  upsert_activity(end,evidence,id,privacy_level,start,status,summary,title)
+  search_activities(from,to)
+  upsert_activity(end,evidence,id,privacy_level,start,status,summary,title)
+  search_activities(from,to)
+  upsert_activity(end,evidence,id,privacy_level,start,status,summary,title)
+  search_activities(from,to)
+  upsert_activity(end,evidence,id,privacy_level,start,status,summary,title)
+  search_activities(from,to)
+  upsert_activity(end,evidence,id,privacy_level,start,status,summary,title)
+  upsert_activity(end,evidence,id,privacy_level,start,status,summary,title)
+  upsert_activity(end,evidence,id,privacy_level,start,status,summary,title)
+  search_activities(from,to)
+  upsert_activity(end,evidence,id,privacy_level,start,status,summary,title)
+  search_activities(from,to)
+  upsert_activity(end,evidence,id,privacy_level,start,status,summary,title)
+  upsert_activity(end,evidence,id,privacy_level,start,status,summary,title)
+  upsert_activity(end,evidence,id,privacy_level,start,status,summary,title)
+  upsert_activity(end,evidence,id,privacy_level,start,status,summary,title)
+  search_activities(from,to)
+  upsert_activity(end,evidence,id,privacy_level,start,status,summary,title)
+  search_activities(from,to)
+  upsert_activity(end,evidence,id,privacy_level,start,status,summary,title)
+  search_activities(from,to)
+  upsert_activity(end,evidence,id,privacy_level,start,status,summary,title)
+  search_activities(from,to)
+evidence（合成数据；模型给出的证据引用原样）：
+  get_perception_overview 的结果（前 900 个字符）：
+    [工具 get_perception_overview · 成功]
+    <amai_tool_data>
+    感知概览 2026-10-20 14:00 – 2026-10-20 16:00（UTC+09:00）｜已按访问权限过滤
+    采集 120 次｜活动 1h59m｜空闲 0s｜无可见数据 0s
+    应用（活动时长）：Code 53m；Google Chrome 30m；Notes 19m；Terminal 15m；Slack 2m
+    切分 8 段，合并为 8 段｜新增内容块 75，摘录 75
+    #1 14:00–14:28 28m Code「billing.ts — orbit」｜采集 28｜新增 33
+      观测 o:ABD65CFA-FCDF-4792-B50E-C85EBBB5BDFD
+      14:00 b:1 export function prorate(plan: Plan, from: Date, to: Date): Mone…
+      14:00 b:2   const days = daysBetween(from, to)
+      14:00 b:3   // 按天计费：月中升级时只收剩余天数的差价
+      14:00 b:4   // TODO: 处理跨月的情况
+      14:00 b:5 src/billing/billing.ts  Ln 40
+      14:01 b:6 src/billing/billing.ts  Ln 41
+      14:02 b:7 src/billing/billing.ts  Ln 42
+      14:03 b:8 src/billing/billing.ts  Ln 43
+      14:04 b:9 src/billing/billing.ts  Ln 44
+      14:05 b:10 src/billing/billing.ts  Ln 45
+      14:06 b:11 src/billing/billing.ts  Ln 46
+      14:07 b:12 src/billing/billing.ts  Ln 47
+      14:08 b:13 src/billing
+  upsert_activity evidence=(
+    "o:ABD65CFA-FCDF-4792-B50E-C85EBBB5BDFD"
+)
+  upsert_activity evidence=(
+    "o:80A96E12-071E-4042-8623-4A6BA407FBC4"
+)
+  upsert_activity evidence=(
+    "o:ABD65CFA-FCDF-4792-B50E-C85EBBB5BDFD"
+)
+  upsert_activity evidence=(
+    "o:ABD65CFA-FCDF-4792-B50E-C85EBBB5BDFD",
+    "o:80A96E12-071E-4042-8623-4A6BA407FBC4"
+)
+  upsert_activity evidence=(
+    "o:ABD65CFA-FCDF-4792-B50E-C85EBBB5BDFD"
+)
+  upsert_activity evidence=(
+    "o:ABD65CFA-FCDF-4792-B50E-C85EBBB5BDFD"
+)
+  upsert_activity evidence=(
+    "o:ABD65CFA-FCDF-4792-B50E-C85EBBB5BDFD",
+    "o:80A96E12-071E-4042-8623-4A6BA407FBC4"
+)
+  upsert_activity evidence=(
+    "o:ABD65CFA-FCDF-4792-B50E-C85EBBB5BDFD",
+    "o:80A96E12-071E-4042-8623-4A6BA407FBC4"
+)
+  upsert_activity evidence=(
+    "o:ABD65CFA-FCDF-4792-B50E-C85EBBB5BDFD"
+)
+  upsert_activity evidence=(
+    "o:ABD65CFA-FCDF-4792-B50E-C85EBBB5BDFD",
+    "o:80A96E12-071E-4042-8623-4A6BA407FBC4"
+)
+  upsert_activity evidence=(
+    "o:ABD65CFA-FCDF-4792-B50E-C85EBBB5BDFD",
+    "o:80A96E12-071E-4042-8623-4A6BA407FBC4"
+)
+  upsert_activity evidence=(
+    "o:ABD65CFA-FCDF-4792-B50E-C85EBBB5BDFD"
+)
+  upsert_activity evidence=(
+    "o:82C454E5-845F-4AFD-A92D-5272357B528F",
+    "o:80A96E12-071E-4042-8623-4A6BA407FBC4"
+)
+  upsert_activity evidence=(
+    "o:ABD65CFA-FCDF-4792-B50E-C85EBBB5BDFD",
+    "o:80A96E12-071E-4042-8623-4A6BA407FBC4"
+)
+  upsert_activity evidence=(
+    "o:ABD65CFA-FCDF-4792-B50E-C85EBBB5BDFD",
+    "o:80A96E12-071E-4042-8623-4A6BA407FBC4"
+)
+  upsert_activity evidence=(
+    "o:ABD65CFA-FCDF-4792-B50E-C85EBBB5BDFD",
+    "o:80A96E12-071E-4042-8623-4A6BA407FBC4"
+)
+  upsert_activity evidence=(
+    "o:ABD65CFA-FCDF-4792-B50E-C85EBBB5BDFD"
+)
+  upsert_activity evidence=(
+    "o:82C454E5-845F-4AFD-A92D-5272357B528F",
+    "o:80A96E12-071E-4042-8623-4A6BA407FBC4",
+    "o:A7BE88D

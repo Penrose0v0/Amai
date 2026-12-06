@@ -1,0 +1,9 @@
+run C87F509F-5EF7-4556-82D6-B97203D610BD
+executor claude-code · model claude-code:sonnet · mode incremental · 14 s
+status completed · steps 3 · tool calls 7
+tokens in 51473 / out 485
+writes accepted 5 · rejected 0
+activities 0 → 6 · memories 0 → 0 · links 0 → 15
+people 0 → 0 · person links 0 → 0
+invalid tool calls 0 · unknown tools 0
+stop completed · stalled rounds 0 · model retries 0 · truncated results 0

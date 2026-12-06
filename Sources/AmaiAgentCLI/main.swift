@@ -225,10 +225,15 @@ func shadow(_ arguments: [String]) async {
     var reasons: [String: Int] = [:]
     for write in writes where !write.accepted { reasons[write.rejectReason ?? "rejected", default: 0] += 1 }
     let record = outcome.result.record
+    // 执行器正常结束、但任务没做完时，把原因（稳定的代码）写在状态后面。
+    let incompleteNote: String =
+        if outcome.result.status == .completed, case .incomplete(let reason) = outcome.completion {
+            "（模型自己结束了，但没有做完：\(reason.rawValue)）"
+        } else { "" }
     var lines = [
         "run \(outcome.runID)",
         "executor \(executor.identifier) · model \(executor.modelIdentifier) · mode \(mode.rawValue) · \(Int(Date().timeIntervalSince(started))) s",
-        "status \(outcome.statusLabel)\(outcome.statusLabel == outcome.result.status.rawValue ? "" : "（模型自己结束了，但没有做完：\(outcome.completion)）") · steps \(record.steps) · tool calls \(record.toolCalls)",
+        "status \(outcome.statusLabel)\(incompleteNote) · steps \(record.steps) · tool calls \(record.toolCalls)",
         "tokens in \(record.usage.inputTokens) / out \(record.usage.outputTokens)",
         "writes accepted \(outcome.writesAccepted) · rejected \(outcome.writesRejected)",
         "activities \(before.activities) → \(after.activities) · memories \(before.memories) → \(after.memories) · links \(before.links) → \(after.links)",
