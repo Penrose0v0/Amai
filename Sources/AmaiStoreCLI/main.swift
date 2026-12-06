@@ -106,7 +106,9 @@ do {
                 .map { URL(fileURLWithPath: ($0 as NSString).expandingTildeInPath, isDirectory: true) }
         }
         let support = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/Amai", isDirectory: true)
-        let store = path("--store") ?? support.appendingPathComponent("store", isDirectory: true)
+        // `--store` 已经在上面作为通用参数取走了（`storePath`），这里再从 `arguments` 里找是找不到的。
+        let store = storePath.map { URL(fileURLWithPath: ($0 as NSString).expandingTildeInPath, isDirectory: true) }
+            ?? support.appendingPathComponent("store", isDirectory: true)
         let mode = arguments.first ?? ""
         switch mode {
         case "plan":
