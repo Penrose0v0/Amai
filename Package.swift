@@ -158,8 +158,7 @@ let package = Package(
         ),
 
         // 主窗口的 SwiftUI 视图：活动、记忆、屏幕记录三个页面与它们的视图模型（读主数据库），隐私设置页，
-        // 导出（依赖 AmaiMemoryMigration 的 Markdown / JSON 导出器）；以及还没有切换到主数据库时使用的旧 Markdown 浏览窗口。
-        // 通过回调与 App 交互，便于在测试中渲染检查。
+        // 导出（依赖 AmaiMemoryMigration 的 Markdown / JSON 导出器）。通过回调与 App 交互，便于在测试中渲染检查。
         .target(
             name: "AmaiMemoryUI",
             dependencies: ["AmaiCore", "AmaiMemory", "AmaiStore", "AmaiMemoryMigration"]

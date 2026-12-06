@@ -1246,6 +1246,8 @@ final class AppModel {
             database, loadTextRetentionDays: loadRetention, saveTextRetentionDays: saveRetention,
             memoryEngine: engine, loadCloudEngineImages: loadImages, saveCloudEngineImages: saveImages
         )
+        // 活动记录与记忆都在主数据库里：这两类范围的授权同样由后端执行（`amai-mcp` 读主数据库）。
+        env.derivedScopesEnforced = true
         let observations = configuration.observations
         env.imageRetention = !observations.storesImages ? .notStored : observations.imageRetentionDays.map { .days($0) } ?? .forever
         return PrivacySettingsModel(env: env)
