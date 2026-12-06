@@ -205,6 +205,12 @@ final class AppModel {
             // 安装状态。有旧版数据还没迁移、或主数据库打不开时到此为止：不采集、不建库、不启动任何后台流程。
             let upgrade = UpgradePaths(paths: resolved, memory: config.memory.rootURL)
             upgradePaths = upgrade
+            // 上一次迁移在途中被打断（退出或崩溃）：数据库可能停在半路，先不打开它，直接进入升级流程，
+            // 由 `UpgradeController` 把现场恢复干净之后再迁移。
+            if UpgradeMigration.lastRun(paths: upgrade)?.state == .interrupted {
+                installation = .needsMigration(LegacyData.scan(memory: upgrade.memory, extracted: upgrade.extracted))
+                throw Startup.awaitingUpgrade
+            }
             let detected = InstallationState.detect(upgrade)
             installation = detected.state
             switch detected.state {
@@ -281,8 +287,8 @@ final class AppModel {
             AmaiLog.logger("app").error("startup failed: \(String(describing: error), privacy: .public)")
         }
         self.installation = installation
-        if case .needsMigration(let legacy) = installation, let upgradePaths, let paths {
-            self.upgrade = UpgradeController(paths: upgradePaths, configURL: paths.config, legacy: legacy, language: config.memory.language)
+        if case .needsMigration(let legacy) = installation, let upgradePaths {
+            self.upgrade = UpgradeController(paths: upgradePaths, legacy: legacy, language: config.memory.language)
         } else {
             self.upgrade = nil
         }

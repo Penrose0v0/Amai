@@ -128,8 +128,8 @@ struct OnboardingView: View {
 
 // MARK: - Pages
 
-/// 每页统一的标题与说明。
-private struct PageHeader: View {
+/// 每页统一的标题与说明（引导与升级窗口共用）。
+struct PageHeader: View {
     let title: LocalizedStringKey
     let subtitle: LocalizedStringKey
 
@@ -190,8 +190,8 @@ private struct WelcomePage: View {
     }
 }
 
-/// 图标、标题、说明的一行（"会记录什么"与"准备好了"两页共用）。
-private struct InfoRow: View {
+/// 图标、标题、说明的一行（引导与升级窗口的说明页共用）。
+struct InfoRow: View {
     let symbol: String
     let title: LocalizedStringKey
     let detail: LocalizedStringKey
@@ -238,40 +238,51 @@ private struct PrivacyPage: View {
 private struct PermissionPage: View {
     let model: AppModel
 
-    private var screenGranted: Bool { model.onboarding.screenRecordingGranted }
-    private var accessibilityGranted: Bool { model.onboarding.accessibilityGranted }
-
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             PageHeader(title: "授权", subtitle: "Amai 需要屏幕录制权限才能看到屏幕上的内容。两项权限都可以随时在系统设置中撤销。")
-            Form {
-                Section {
-                    row(
-                        "屏幕录制", granted: screenGranted, required: true,
-                        request: { model.requestScreenRecording() }, settings: { model.openSystemSettings() }
-                    )
-                } header: {
-                    Text("必需")
-                } footer: {
-                    Text(screenGranted
-                         ? "已经可以开始记录。"
-                         : "点「授权」后，在系统设置的「屏幕与系统音频录制」里打开 Amai 的开关，再回到这里。系统可能提示需要重新打开 Amai，可以选择「稍后」，完成引导时 Amai 会自动重新启动。")
-                }
-                Section {
-                    row(
-                        "辅助功能", granted: accessibilityGranted, required: false,
-                        request: { model.requestAccessibility() }, settings: { model.openAccessibilitySettings() }
-                    )
-                } header: {
-                    Text("可选")
-                } footer: {
-                    Text("有了它，Amai 可以直接读取窗口里的文字（例如网页的标题、地址和正文），记录更完整；助手也用它读取你选中的文字。没有它，Amai 只靠识别屏幕画面上的文字，照常可以记录。")
-                }
-            }
-            .formStyle(.grouped)
-            .scrollDisabled(true)
+            PermissionForm(
+                model: model, screenGranted: model.onboarding.screenRecordingGranted,
+                accessibilityGranted: model.onboarding.accessibilityGranted
+            )
             Spacer()
         }
+    }
+}
+
+/// 两项权限的状态与授权入口：屏幕录制（必需）、辅助功能（可选）。引导与升级窗口共用；授权状态由调用方轮询后传入。
+struct PermissionForm: View {
+    let model: AppModel
+    let screenGranted: Bool
+    let accessibilityGranted: Bool
+
+    var body: some View {
+        Form {
+            Section {
+                row(
+                    "屏幕录制", granted: screenGranted, required: true,
+                    request: { model.requestScreenRecording() }, settings: { model.openSystemSettings() }
+                )
+            } header: {
+                Text("必需")
+            } footer: {
+                Text(screenGranted
+                     ? "已经可以记录。"
+                     : "点「授权」后，在系统设置的「屏幕与系统音频录制」里打开 Amai 的开关，再回到这里。系统可能提示需要重新打开 Amai，可以选择「稍后」，完成设置时 Amai 会自动重新启动。")
+            }
+            Section {
+                row(
+                    "辅助功能", granted: accessibilityGranted, required: false,
+                    request: { model.requestAccessibility() }, settings: { model.openAccessibilitySettings() }
+                )
+            } header: {
+                Text("可选")
+            } footer: {
+                Text("有了它，Amai 可以直接读取窗口里的文字（例如网页的标题、地址和正文），记录更完整；助手也用它读取你选中的文字。没有它，Amai 只靠识别屏幕画面上的文字，照常可以记录。")
+            }
+        }
+        .formStyle(.grouped)
+        .scrollDisabled(true)
     }
 
     private func row(

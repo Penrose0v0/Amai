@@ -64,7 +64,8 @@ struct AmaiApp: App {
                 if model.isMemoryPreview {
                     Form {
                         MemoryGenerationSection(model: model)
-                        MemoryModelSections(model: model)
+                        MemoryModelSections(model: model, showsLocalModels: false)
+                        LocalModelSection(model: model)
                     }
                     .formStyle(.grouped)
                     .frame(width: 620, height: 560)

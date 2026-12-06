@@ -58,7 +58,7 @@ private struct ModelChoiceEditor: View {
                 EmptyView()
             case .local:
                 if installed.isEmpty {
-                    Text("还没有下载本地模型。可以在「模型」页的屏幕理解里下载。")
+                    Text("还没有下载本地模型。可以在「模型」页的本地模型里下载。")
                         .foregroundStyle(.secondary)
                 } else {
                     Picker("模型", selection: Binding(
@@ -69,8 +69,8 @@ private struct ModelChoiceEditor: View {
                             Text(verbatim: "\(option.displayName) · \(String(localized: "占约 \(option.memoryGB) GB 内存"))").tag(option.tag)
                         }
                     }
-                    if current.localModelTag == model.modelTag {
-                        Text("与屏幕理解是同一个模型，共用一份权重，不额外占用内存。")
+                    if current.localModelTag == model.modelTag, model.consolidationModel.mode == .local {
+                        Text("与记忆模型是同一个模型，共用一份权重，不额外占用内存。")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
@@ -97,7 +97,7 @@ private struct ModelChoiceEditor: View {
     private func accountNote(_ configured: Bool) -> some View {
         Text(configured
              ? String(localized: "使用「模型」页里已设置的账户。")
-             : String(localized: "还没有设置账户：请先在「模型」页的记忆整理里填写 API Key 或登录。"))
+             : String(localized: "还没有设置账户：请先在「模型」页的记忆模型里填写 API Key 或登录。"))
             .font(.caption)
             .foregroundStyle(configured ? Color.secondary : Color.orange)
     }

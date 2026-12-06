@@ -215,14 +215,15 @@ private struct PerceptionSettingsView: View {
 
 // MARK: - 模型
 
-/// 记忆模型（四种来源）与记忆生成的开关、状态。本地模型的下载与选择在「本地模型」这个来源下面。
+/// 记忆生成的开关与状态、记忆模型（四种来源），以及本地模型的下载与选择（记忆模型选「本地模型」时用它，助手也可以用）。
 private struct ModelSettingsTab: View {
     let model: AppModel
 
     var body: some View {
         Form {
             MemoryGenerationSection(model: model)
-            MemoryModelSections(model: model)
+            MemoryModelSections(model: model, showsLocalModels: false)
+            LocalModelSection(model: model)
         }
         .formStyle(.grouped)
     }

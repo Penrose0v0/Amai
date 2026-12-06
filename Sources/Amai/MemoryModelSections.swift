@@ -12,6 +12,8 @@ struct MemoryModelSections: View {
     var requiresChoice = false
     /// 应用时同时开启记忆生成（引导与升级流程：选好模型就是要用它生成记忆）。设置页里开关单独控制。
     var enablesGeneration = false
+    /// 来源选「本地模型」时是否在这里列出本地模型。设置的模型页另有常驻的本地模型列表（助手也用它下载模型），传 false。
+    var showsLocalModels = true
     var onApplied: () -> Void = {}
 
     @State private var draft = ConsolidationModelConfiguration.default
@@ -87,7 +89,8 @@ struct MemoryModelSections: View {
     private var modeSections: some View {
         Group {
             switch draft.mode {
-            case .local: LocalModelSection(model: model)
+            case .local:
+                if showsLocalModels { LocalModelSection(model: model) }
             case .apiKey: apiKeySections
             case .chatgptPlan: chatGPTSections
             case .claudeCode: claudeSections
@@ -115,7 +118,9 @@ struct MemoryModelSections: View {
                     Text("生成记忆时，屏幕上的文字、窗口标题与应用名，以及已有的活动记录与记忆，会发送给 \(draft.serviceName)。密码、密钥与密码管理器里的内容不会发送。")
                         .help(Self.privacyNote(draft))
                 } else {
-                    Text("使用上面选定的本地模型。所有内容都在这台 Mac 上处理，不会发送到任何服务。")
+                    Text(showsLocalModels
+                         ? "使用上面选定的本地模型。所有内容都在这台 Mac 上处理，不会发送到任何服务。"
+                         : "使用下面「本地模型」里选定的模型。所有内容都在这台 Mac 上处理，不会发送到任何服务。")
                 }
             }
         }
