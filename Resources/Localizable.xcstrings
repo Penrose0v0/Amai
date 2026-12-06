@@ -14719,6 +14719,7 @@
       }
     },
     "每 %lld 秒看一次屏幕上的窗口，记下应用名、窗口标题和窗口里的文字，并保存一张涂掉敏感内容的画面。文字默认一直保留，画面默认保留 30 天。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -14730,6 +14731,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld 秒ごとに画面上のウィンドウを確認し、アプリ名、ウィンドウタイトル、ウィンドウ内の文字を記録して、センシティブな内容を塗りつぶした画面の画像を保存します。既定では文字は無期限に、画像は 30 日間保持されます。"
+          }
+        }
+      }
+    },
+    "每 %lld 秒看一次屏幕上的窗口，记下应用名、窗口标题和窗口里的文字，并保存一张涂掉敏感内容的画面。文字默认一直保留，画面默认保留 30 天。没有涂掉的原始画面只在临时缓冲里保留最多 %lld 小时，用来补做文字识别。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Every %1$lld seconds, Amai looks at the windows on screen, notes the app name, the window title and the text in the window, and saves an image of the screen with sensitive content blacked out. By default text is kept indefinitely and images for 30 days. The original frames that have not been blacked out stay only in a temporary buffer for up to %2$lld hours, so that text recognition can be caught up later."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld 秒ごとに画面上のウィンドウを確認し、アプリ名、ウィンドウタイトル、ウィンドウ内の文字を記録して、センシティブな内容を塗りつぶした画面の画像を保存します。既定では文字は無期限に、画像は 30 日間保持されます。塗りつぶしていない元の画面は、文字認識をあとから補うために、一時的なバッファに最長 %2$lld 時間だけ保持されます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "new",
+            "value": "每 %1$lld 秒看一次屏幕上的窗口，记下应用名、窗口标题和窗口里的文字，并保存一张涂掉敏感内容的画面。文字默认一直保留，画面默认保留 30 天。没有涂掉的原始画面只在临时缓冲里保留最多 %2$lld 小时，用来补做文字识别。"
           }
         }
       }

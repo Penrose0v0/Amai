@@ -225,7 +225,7 @@ private struct PrivacyPage: View {
         VStack(alignment: .leading, spacing: 16) {
             PageHeader(title: "Amai 会记录什么", subtitle: "记录的内容保存在这台 Mac 上。你可以随时暂停记录，也可以查看和删除已经记录的内容。")
             VStack(alignment: .leading, spacing: 14) {
-                InfoRow("rectangle.on.rectangle", "屏幕", "每 \(Int(model.perceptionConfiguration.screen.interval)) 秒看一次屏幕上的窗口，记下应用名、窗口标题和窗口里的文字，并保存一张涂掉敏感内容的画面。文字默认一直保留，画面默认保留 30 天。")
+                InfoRow("rectangle.on.rectangle", "屏幕", "每 \(Int(model.perceptionConfiguration.screen.interval)) 秒看一次屏幕上的窗口，记下应用名、窗口标题和窗口里的文字，并保存一张涂掉敏感内容的画面。文字默认一直保留，画面默认保留 30 天。没有涂掉的原始画面只在临时缓冲里保留最多 \(Int(model.perceptionConfiguration.spool.maxAge / 3600)) 小时，用来补做文字识别。")
                 InfoRow("lock", "不会记录", "输入密码时、密码管理器等被排除的应用、浏览器的无痕窗口，以及暂停期间。识别出的密码、密钥等凭据在保存前被涂掉。")
                 InfoRow("brain", "记忆", "Amai 用你在后面选的模型，把屏幕记录整理成活动记录和长期记忆。你可以在主窗口查看、修改、删除，也会导出一份 Markdown。")
                 InfoRow("icloud", "数据去向", "屏幕记录与记忆都保存在本机。只有当你选择云端模型时，生成记忆所需的屏幕文字才会发送给你选的服务；密码、密钥和密码管理器里的内容不会发送。选择本地模型时，没有内容离开这台 Mac。")
