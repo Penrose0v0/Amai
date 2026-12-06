@@ -7,8 +7,13 @@ import Foundation
 import Testing
 @testable import AmaiUpgrade
 
+// 升级迁移的测试。全部是临时目录里的合成数据。
+//
+// 每个套件都是 `.serialized`：一个用例要建几个数据库、跑一到三次完整的迁移，几十个用例同时跑会把
+// 协作线程池占满，拖慢别的套件里按墙上时间断言的测试。
+
 /// 迁移的数量（与路径、时间无关的部分）：用来比较"被打断后重来"与"一次跑完"的结果。
-private struct Counts: Equatable {
+private struct Counts: Equatable, Sendable {
     var memories: Int
     var history: Int
     var notes: Int
@@ -26,12 +31,26 @@ private struct Counts: Equatable {
     }
 }
 
-/// 简体中文示例一次跑完的结果。
+/// 简体中文示例一次跑完的结果。每种现场只算一次：几十个用例都要拿它作对照。
 private func referenceCounts(shadow: Bool = false) async throws -> Counts {
-    let fixture = try UpgradeFixture()
-    try fixture.installSample()
-    if shadow { _ = try await fixture.installShadowDatabase() }
-    return Counts(try await fixture.migration().run())
+    try await ReferenceRuns.shared.counts(shadow: shadow)
+}
+
+private actor ReferenceRuns {
+    static let shared = ReferenceRuns()
+    private var runs: [Bool: Task<Counts, any Error>] = [:]
+
+    func counts(shadow: Bool) async throws -> Counts {
+        if let running = runs[shadow] { return try await running.value }
+        let task = Task {
+            let fixture = try UpgradeFixture()
+            try fixture.installSample()
+            if shadow { _ = try await fixture.installShadowDatabase() }
+            return Counts(try await fixture.migration().run())
+        }
+        runs[shadow] = task
+        return try await task.value
+    }
 }
 
 private func isCurrent(_ state: InstallationState) -> Bool {
@@ -44,7 +63,7 @@ private func needsMigration(_ state: InstallationState) -> Bool {
 
 // MARK: - 正常路径
 
-@Suite("Upgrade migration: the happy path")
+@Suite("Upgrade migration: the happy path", .serialized)
 struct UpgradeMigrationHappyPathTests {
     @Test("synthetic v0.2.1 data in each language migrates, exports and leaves a complete backup", arguments: [
         ("", MemoryLanguage.zhHans), ("-en", .en), ("-ja", .ja),
@@ -367,7 +386,7 @@ struct UpgradeMigrationHappyPathTests {
 
 // MARK: - 失败与撤销
 
-@Suite("Upgrade migration: failures are rolled back")
+@Suite("Upgrade migration: failures are rolled back", .serialized)
 struct UpgradeMigrationRollbackTests {
     /// 提交点之前的每一个注入位置，以及失败时所在的步骤。
     static let faultPoints: [(UpgradeMigration.HookPoint, UpgradeMigration.Step)] = [
@@ -576,7 +595,7 @@ struct UpgradeMigrationRollbackTests {
 
 // MARK: - 进程被杀掉
 
-@Suite("Upgrade migration: recovery after the process is killed")
+@Suite("Upgrade migration: recovery after the process is killed", .serialized)
 struct UpgradeMigrationRecoveryTests {
     enum Expected: Sendable {
         /// 提交点之前：撤销。
@@ -804,7 +823,7 @@ struct UpgradeMigrationRecoveryTests {
 
 // MARK: - 游标对齐
 
-@Suite("Upgrade migration: memory-generation cursors")
+@Suite("Upgrade migration: memory-generation cursors", .serialized)
 struct UpgradeCursorAlignmentTests {
     static let now = UpgradeFixture.date("2026-11-08 09:00")
     static let names = [
