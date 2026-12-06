@@ -267,6 +267,11 @@ func shadow(_ arguments: [String]) async {
             }
         }
     }
+    // 模型结束时说的话：只在合成数据库上给，用来看"没有调用工具就结束"的运行到底说了什么。
+    if arguments.contains("--trace-evidence"), synthetic {
+        lines.append("summary（合成数据；模型结束时的文字，前 600 个字符）：")
+        lines.append("  " + String(outcome.result.summary.prefix(600)).replacingOccurrences(of: "\n", with: "\n  "))
+    }
     print(lines.joined(separator: "\n"))
 }
 

@@ -495,7 +495,13 @@ public actor LocalModelHost {
                     calls.append(converted)
                     continuation.yield(.toolCall(converted))
                 case .rejectedToolCall(let rejected):
-                    log.info("tool call rejected: \(rejected.reason.rawValue, privacy: .public)")
+                    // 上游没能读出来、或按 schema 退回的调用：自己照原文再读一遍（见 `GemmaToolCallText`）。
+                    // 读不出来也要让上层知道模型**试过**调用工具：否则这一轮看起来只是"没有调用工具"，
+                    // 模型得不到任何反馈，运行还可能被当成正常结束。
+                    let converted = Self.recover(rejected)
+                    log.info("tool call rejected upstream: \(rejected.reason.rawValue, privacy: .public), recovered \(converted.name == Self.unreadableToolCallName ? "no" : "yes", privacy: .public)")
+                    calls.append(converted)
+                    continuation.yield(.toolCall(converted))
                 case .info(let info):
                     usage.inputTokens = info.promptTokenCount
                     usage.outputTokens = info.generationTokenCount
@@ -548,6 +554,9 @@ public actor LocalModelHost {
         var params = GenerateParameters()
         params.maxTokens = request.maxTokens
         params.temperature = request.temperature
+        // 让上游按工具的 schema 校验：明确不合 schema 的调用连同原文一起退回来，由 `recover` 照原文重读。
+        // 不这样做的话，上游读错的调用（见 `GemmaToolCallText`）会带着残缺的参数被当作正常调用交上来，原文已经丢了。
+        params.toolCallPolicy.validation = .strict
 
         let key = Self.sessionKey(request)
         let fingerprints = request.messages.map(Self.fingerprint)
@@ -727,7 +736,22 @@ public actor LocalModelHost {
         }
     }
 
-    private static func convert(_ call: ToolCall) -> ChatToolCall {
+    /// 读不出来的工具调用用这个名字交给上层：不是任何工具，宿主会把它记为一次无效调用并告诉模型。
+    static let unreadableToolCallName = "unreadable_tool_call"
+
+    /// 把上游退回的调用照原文重读。原文被截断（超过上游保留的预览长度）或读不出来时，
+    /// 仍然交出一次调用：名字保留（没有名字时用 `unreadableToolCallName`），参数是一段不合法的 JSON——
+    /// 工具宿主会回给模型"参数不是合法的 JSON"，并把它计入无效调用。
+    static func recover(_ rejected: RejectedToolCall) -> ChatToolCall {
+        let id = rejected.callID ?? "call_" + UUID().uuidString.prefix(8).lowercased()
+        if !rejected.isPreviewTruncated, let marker = GemmaToolCallText.marker(forFormat: rejected.format.rawValue),
+           let call = GemmaToolCallText.parse(rejected.rawTextPreview, marker: marker) {
+            return ChatToolCall(id: id, name: call.name, argumentsJSON: call.argumentsJSON)
+        }
+        return ChatToolCall(id: id, name: rejected.toolName ?? unreadableToolCallName, argumentsJSON: "")
+    }
+
+    static func convert(_ call: ToolCall) -> ChatToolCall {
         let encoded = (try? JSONEncoder().encode(call.function.arguments))
             .flatMap { String(data: $0, encoding: .utf8) } ?? "{}"
         // Gemma 写在数组、对象里的字符串，上游解析器没有去掉定界符（见 `GemmaToolArguments`）。

@@ -196,3 +196,86 @@ struct GemmaToolArgumentsTests {
         }
     }
 }
+
+@Suite("Gemma tool-call text")
+struct GemmaToolCallTextTests {
+    private let m = "<|\"|>"
+
+    private func arguments(_ raw: String) throws -> [String: Any] {
+        let call = try #require(GemmaToolCallText.parse(raw))
+        return try #require(try JSONSerialization.jsonObject(with: Data(call.argumentsJSON.utf8)) as? [String: Any])
+    }
+
+    @Test("a plain call: delimited strings, numbers, an array of delimited strings")
+    func plainCall() throws {
+        let raw = "<|tool_call>call:upsert_activity{end:\(m)2026-10-20 14:28:00\(m),evidence:[\(m)o:004599AD-98BB-4B18-B89F-4F2018910753\(m),\(m)b:12\(m)],privacy_level:1,start:\(m)2026-10-20 14:00:00\(m),status:\(m)closed\(m),summary:\(m)在 Code 里写计费逻辑，涉及 {按天}, [比例] 计算。\(m),title:\(m)编写计费逻辑\(m)}<tool_call|>"
+        let call = try #require(GemmaToolCallText.parse(raw))
+        #expect(call.name == "upsert_activity")
+        let args = try arguments(raw)
+        #expect(args["evidence"] as? [String] == ["o:004599AD-98BB-4B18-B89F-4F2018910753", "b:12"])
+        #expect(args["privacy_level"] as? Int == 1)
+        #expect(args["summary"] as? String == "在 Code 里写计费逻辑，涉及 {按天}, [比例] 计算。")
+        #expect(args["end"] as? String == "2026-10-20 14:28:00")
+    }
+
+    /// 2026-12-07 在 Gemma 4 26B 上看到的写法：整个数组外面又包了一层定界符。上游读到第一个内层定界符为止，只剩一个 "["。
+    @Test("an array wrapped in string delimiters is read as the array it is")
+    func stringifiedArray() throws {
+        let raw = "<|tool_call>call:upsert_activity{end:\(m)2026-10-20 14:30:00\(m),evidence:\(m)[\(m)b:36\(m),\(m)b:37\(m),\(m)o:36CD2205-1C19-4A5C-941F-E5073E903A6D\(m)]\(m),privacy_level:1,title:\(m)查看 Slack 消息\(m)}<tool_call|>"
+        let args = try arguments(raw)
+        #expect(args["evidence"] as? [String] == ["b:36", "b:37", "o:36CD2205-1C19-4A5C-941F-E5073E903A6D"])
+        #expect(args["title"] as? String == "查看 Slack 消息")
+        #expect(args["privacy_level"] as? Int == 1)
+    }
+
+    @Test("a string that merely starts with a bracket stays a string")
+    func bracketString() throws {
+        // 标题就是 "["；以及一段以方括号开头的普通文字。
+        let single = try arguments("call:f{title:\(m)[\(m),n:2}")
+        #expect(single["title"] as? String == "[")
+        #expect(single["n"] as? Int == 2)
+        let text = try arguments("call:f{summary:\(m)[草稿] 回复导师, 改时间\(m),n:2}")
+        #expect(text["summary"] as? String == "[草稿] 回复导师, 改时间")
+    }
+
+    @Test("nested objects with bare keys, JSON-quoted strings, booleans and null")
+    func nestedValues() throws {
+        let args = try arguments("call:create_memory{fields:{amount:85000,currency:\(m)JPY\(m),tags:[\(m)rent\(m),\"monthly\"],paid:true,note:null},text:\"含 \\\"引号\\\" 的文字\",ratio:0.5}")
+        let fields = try #require(args["fields"] as? [String: Any])
+        #expect(fields["amount"] as? Int == 85000)
+        #expect(fields["currency"] as? String == "JPY")
+        #expect(fields["tags"] as? [String] == ["rent", "monthly"])
+        #expect(fields["paid"] as? Bool == true)
+        #expect(fields["note"] is NSNull)
+        #expect(args["text"] as? String == "含 \"引号\" 的文字")
+        #expect(args["ratio"] as? Double == 0.5)
+    }
+
+    @Test("identifiers are passed through exactly as written")
+    func identifiersVerbatim() throws {
+        // 读的只是写法，不改内容：写错的标识原样交给工具自己的校验去拒绝。
+        let args = try arguments("call:upsert_activity{evidence:[\(m)b1\(m),\(m)x:??\(m)],id:\(m) a:123 \(m)}")
+        #expect(args["evidence"] as? [String] == ["b1", "x:??"])
+        #expect(args["id"] as? String == " a:123 ")
+    }
+
+    @Test("text that is not a complete call is refused")
+    func malformed() {
+        for raw in [
+            "", "just prose", "call:", "call:f", "call:f{", "call:f{a:}", "call:f{a:\(m)unterminated}",
+            "call:f{a:[1,2}", "call:f{a 1}", "call:f{a:1,}",
+        ] {
+            #expect(GemmaToolCallText.parse(raw) == nil, "\(raw)")
+        }
+    }
+
+    @Test("FunctionGemma's escape marker is read the same way")
+    func otherMarker() throws {
+        let call = try #require(GemmaToolCallText.parse("<start_function_call>call:f{a:<escape>x, y<escape>,b:[<escape>p<escape>]}<end_function_call>", marker: "<escape>"))
+        let args = try #require(try JSONSerialization.jsonObject(with: Data(call.argumentsJSON.utf8)) as? [String: Any])
+        #expect(args["a"] as? String == "x, y")
+        #expect(args["b"] as? [String] == ["p"])
+        #expect(GemmaToolCallText.marker(forFormat: "gemma4") == "<|\"|>")
+        #expect(GemmaToolCallText.marker(forFormat: "json") == nil)
+    }
+}
