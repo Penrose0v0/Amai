@@ -4,7 +4,7 @@ cask "amai" do
 
   url "https://github.com/Penrose0v0/Amai/releases/download/v#{version}/Amai-#{version}.zip"
   name "Amai"
-  desc "Ambient personal AI that turns your screen activity into local Markdown memory"
+  desc "Ambient personal AI that turns your screen activity into private local memory"
   homepage "https://github.com/Penrose0v0/Amai"
 
   depends_on arch: :arm64
@@ -23,8 +23,10 @@ cask "amai" do
   # Quit before upgrading or uninstalling so recording stops cleanly.
   uninstall quit: "com.amai.app"
 
-  # Memory files (~/.amai/memory by default) are the user's own notes and are
-  # never removed by Homebrew, not even by `zap`.
+  # `zap` removes the main database (screen history, activities and memories)
+  # together with the rest of Application Support. The Markdown export
+  # (~/.amai/memory by default) is never removed by Homebrew, not even by `zap`;
+  # a later install imports it again.
   zap trash: [
     "~/Library/Application Support/Amai",
     "~/Library/Caches/com.amai.app",
@@ -36,8 +38,13 @@ cask "amai" do
     Amai lives in the menu bar. Open it once to start onboarding:
       open #{appdir}/Amai.app
 
-    Your memory is stored as Markdown in ~/.amai/memory by default and is kept
-    when Amai is uninstalled.
+    Screen history, activities and memories are stored in a local database
+    under ~/Library/Application Support/Amai. A Markdown export of your memory
+    is kept in ~/.amai/memory by default; both stay when Amai is uninstalled
+    (only `brew uninstall --zap` removes the database).
+
+    Upgrading from 0.2.x: the first launch asks to back up and migrate your
+    existing memory into the database. Nothing is recorded until that is done.
 
     The read-only MCP server for external agents is at:
       #{appdir}/Amai.app/Contents/MacOS/amai-mcp
