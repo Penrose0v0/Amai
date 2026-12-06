@@ -78,6 +78,8 @@ struct AmaiApp: App {
     }
 
     private static func icon(for model: AppModel) -> MenuBarIcon.Kind {
+        // 引导与升级期间还没有开始记录：不是异常，显示"现在不记录"的图标。
+        if model.startupError == nil, model.showsOnboarding || model.upgrade != nil { return .paused }
         if !model.issues.isEmpty { return .warning }
         switch model.status?.state {
         case .running: return .recording

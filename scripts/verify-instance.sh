@@ -14,6 +14,10 @@
 #   ./scripts/verify-instance.sh defaults write <键> <值> | read | reset   # 隔离实例自己的偏好设置
 #   ./scripts/verify-instance.sh state <替身主目录>         # 只打印数量：标记、各表行数、记忆文件数
 #
+# 注意：从终端直接启动的进程会沿用终端自己的屏幕录制授权。验证时不要给隔离实例设置"正在记录"的状态
+#（amai.captureIntent），也不要在它的引导里点「开始记录」：没有这个状态它不会开始采集。
+# 应用内的 --verify-report / --verify-migrate / --verify-finish-later 参数见 Sources/Amai/VerifyRun.swift。
+#
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -21,7 +25,7 @@ cd "$(dirname "$0")/.."
 APP=".build/verify/Amai.app"
 BUNDLE_ID="com.amai.app.verify"
 
-usage() { sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'; exit 1; }
+usage() { sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//'; exit 1; }
 
 case "${1:-}" in
 build)
@@ -82,7 +86,7 @@ state)
     HOME_DIR="${2:?缺少替身主目录}"
     SUPPORT="${HOME_DIR}/Library/Application Support/Amai"
     DB="${SUPPORT}/store/amai.sqlite"
-    echo "记忆文件：$(find "${HOME_DIR}/.amai/memory" -name '*.md' -not -path '*/.*' 2>/dev/null | wc -l | tr -d ' ') 个；抽取结果：$(find "${SUPPORT}/extracted" -name segments.json 2>/dev/null | wc -l | tr -d ' ') 天"
+    echo "记忆文件：$(find "${HOME_DIR}/.amai/memory" -name '*.md' -not -path '*/.archive/*' -not -path '*/.conflicts/*' 2>/dev/null | wc -l | tr -d ' ') 个；抽取结果：$(find "${SUPPORT}/extracted" -name segments.json 2>/dev/null | wc -l | tr -d ' ') 天"
     echo "备份：$(ls -d "${SUPPORT}"/upgrade-backup-* 2>/dev/null | wc -l | tr -d ' ') 个；迁移日志：$([ -f "${SUPPORT}/upgrade-journal.json" ] && echo 有 || echo 无)"
     if [ -f "${DB}" ]; then
         echo "主数据库：有"

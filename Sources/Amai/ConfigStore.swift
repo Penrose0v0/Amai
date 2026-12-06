@@ -154,7 +154,8 @@ struct MemoryGenerationConfiguration: Codable, Equatable {
 
 /// `config.json` 的读写。
 /// - 文件不存在：写入默认值。
-/// - 缺字段 / 多字段：各配置类型的解码器补默认值、忽略未知键，加载后按当前格式重写文件。
+/// - 缺字段 / 多字段：各配置类型的解码器补默认值、忽略未知键；`rewrite` 为 true 时加载后按当前格式重写文件。
+///   启动时先不重写：旧版数据还没迁移的安装，配置文件要保持旧版本写下的样子，直到迁移成功（见 `AppModel.init`）。
 /// - JSON 损坏或值非法：不静默接受，回退默认值并返回简短错误供 UI 提示。
 enum ConfigStore {
     struct LoadResult {
@@ -162,7 +163,7 @@ enum ConfigStore {
         var error: String?
     }
 
-    static func load(from url: URL) -> LoadResult {
+    static func load(from url: URL, rewrite: Bool = true) -> LoadResult {
         guard let data = try? Data(contentsOf: url) else {
             try? save(.default, to: url)
             return LoadResult(configuration: .default, error: nil)
@@ -178,7 +179,7 @@ enum ConfigStore {
         } catch {
             return LoadResult(configuration: .default, error: String(localized: "配置值非法（\(describe(error))），已使用默认值"))
         }
-        try? save(config, to: url)
+        if rewrite { try? save(config, to: url) }
         return LoadResult(configuration: config, error: nil)
     }
 

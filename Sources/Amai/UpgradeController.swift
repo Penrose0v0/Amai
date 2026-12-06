@@ -39,6 +39,8 @@ final class UpgradeController {
         /// 记忆文件夹里不归迁移管的文件（相对路径）。不为空时，这次失败只是在等用户确认：
         /// 这些文件不会被迁入，也不会被改动或删除。
         var unmanagedFiles: [String] = []
+        /// 校验没通过时出问题的位置（"文件:行号"，没有内容）：用户可以自己打开文件检查、改好后重试。
+        var locations: [String] = []
     }
 
     let paths: UpgradePaths
@@ -141,9 +143,12 @@ final class UpgradeController {
                 log.error("upgrade migration failed at \(failure.step.rawValue, privacy: .public), restored: \(failure.restored)")
                 var unmanaged: [String] = []
                 if case .unmanagedFiles(let files) = failure.reason { unmanaged = files }
+                var locations: [String] = []
+                if case .verificationBlocked = failure.reason { locations = Self.blockedLocations(in: failure.diagnostics) }
                 phase = .failed(Failure(
                     message: Self.describe(failure), restored: failure.restored,
-                    diagnostics: failure.diagnostics, backupDirectory: failure.backupDirectory, unmanagedFiles: unmanaged
+                    diagnostics: failure.diagnostics, backupDirectory: failure.backupDirectory,
+                    unmanagedFiles: unmanaged, locations: locations
                 ))
             } catch {
                 log.error("upgrade migration failed: \(String(describing: type(of: error)), privacy: .public)")
@@ -152,6 +157,17 @@ final class UpgradeController {
                     diagnostics: String(describing: type(of: error)), backupDirectory: nil
                 ))
             }
+        }
+    }
+
+    /// 诊断信息里"哪个文件的哪一行没能迁入"的那几行（`blocked:` / `notImported:` 后面是"种类 文件:行号"）。
+    static func blockedLocations(in diagnostics: String) -> [String] {
+        var seen = Set<String>()
+        return diagnostics.split(separator: "\n").compactMap { line -> String? in
+            guard line.hasPrefix("blocked: ") || line.hasPrefix("notImported: "),
+                  let location = line.split(separator: " ").last.map(String.init), seen.insert(location).inserted
+            else { return nil }
+            return location
         }
     }
 
@@ -164,7 +180,7 @@ final class UpgradeController {
         case .sourceUnreadable:
             return String(localized: "记忆文件夹读不了。请检查它是否还在原来的位置、Amai 是否有权限读取，然后重试。")
         case .verificationBlocked(let count):
-            return String(localized: "有 \(count) 处记忆内容没能原样迁入新的存储，为了不丢内容，迁移停了下来。请把诊断信息发给开发者。")
+            return String(localized: "有 \(count) 处记忆内容没能原样迁入新的存储，为了不丢内容，迁移停了下来。可以打开下面的文件检查（例如文件不是 UTF-8 编码、被别的程序改坏了），改好后重试；不确定怎么改时，请把诊断信息发给开发者。")
         case .importMismatch, .integrityCheckFailed:
             return String(localized: "迁入的数据没有通过完整性校验，迁移停了下来。可以重试；仍然失败时请把诊断信息发给开发者。")
         case .sourceChanged:
@@ -180,6 +196,13 @@ final class UpgradeController {
         case .underlying:
             return String(localized: "迁移过程中出错了。可以重试；仍然失败时请把诊断信息发给开发者。")
         }
+    }
+
+    /// 隔离预览的截图流程用：直接摆出某一步、某种迁移结果。不执行任何迁移。
+    func showForPreview(step: Step, phase: Phase, memoryModel: OnboardingState.ModelDecision = .undecided) {
+        self.step = step
+        self.phase = phase
+        self.memoryModel = memoryModel
     }
 
     func copyDiagnostics() {

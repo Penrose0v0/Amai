@@ -1,6 +1,7 @@
 import AmaiInference
 import AmaiMemory
 import AmaiMemoryUI
+import AmaiUpgrade
 import AppKit
 import Foundation
 
@@ -142,6 +143,63 @@ enum MemoryPreviewTour {
             try? p.run()
             p.waitUntilExit()
             log.append("\(step)：\(p.terminationStatus == 0 ? "ok" : "截图失败 \(p.terminationStatus)") \(Int(w.frame.width))×\(Int(w.frame.height))")
+        }
+        try? log.joined(separator: "\n").write(to: output.appendingPathComponent("tour.log"), atomically: true, encoding: .utf8)
+        NSApp.terminate(nil)
+    }
+
+    /// 升级窗口的每一步与迁移的各种结果（`--memory-preview <目录> --upgrade-tour <输出目录>`）。只摆状态，不执行迁移。
+    static func runUpgrade(upgrade: UpgradeController, output: URL) async {
+        try? FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
+        var log: [String] = []
+        try? await Task.sleep(for: .seconds(2))
+        // `Summary` 没有公开的构造方法，从它的 JSON 形式解码一份合成的结果。
+        let backup = upgrade.paths.support.appendingPathComponent("upgrade-backup-20261207-101500", isDirectory: true)
+        let summaryJSON: [String: Any] = [
+            "memories": 121, "history": 14, "notes": 38, "activities": 1152,
+            "backupDirectory": backup.absoluteString, "memoryArchive": backup.absoluteString,
+            "exportConflicts": 1, "exportPending": false, "allowedDifferences": 0, "unmanagedFiles": 0,
+            "retiredShadowMemories": 0, "removedShadowActivities": 0, "completedAt": 0, "duration": 12,
+        ]
+        let summary = (try? JSONSerialization.data(withJSONObject: summaryJSON))
+            .flatMap { try? JSONDecoder().decode(UpgradeMigration.Summary.self, from: $0) }
+        var states: [(String, UpgradeController.Step, UpgradeController.Phase, OnboardingState.ModelDecision)] = [
+            ("0-changes", .changes, .idle, .undecided),
+            ("1-migration-idle", .migration, .idle, .undecided),
+            ("2-migration-running", .migration, .running(.importing), .undecided),
+            ("4-migration-failed", .migration, .failed(.init(
+                message: String(localized: "磁盘空间不够：迁移需要约 \("1.2 GB")，现在只有 \("300 MB") 可用。腾出空间后重试。"),
+                restored: true, diagnostics: "step=preflight", backupDirectory: nil
+            )), .undecided),
+            ("5-migration-unmanaged", .migration, .failed(.init(
+                message: String(localized: "记忆文件夹里有 \(2) 个不是 Amai 写的文件。它们不会被迁入新的存储，也不会被改动或删除，迁移之后原样留在记忆文件夹里。"),
+                restored: true, diagnostics: "", backupDirectory: nil, unmanagedFiles: ["notes/reading-list.md", "todo.md"]
+            )), .undecided),
+        ]
+        if let summary {
+            states.insert(("3-migration-succeeded", .migration, .succeeded(summary), .undecided), at: 3)
+            states += [
+                ("6-permission", .permission, .succeeded(summary), .undecided),
+                ("7-memory-model", .memoryModel, .succeeded(summary), .undecided),
+                ("8-done", .done, .succeeded(summary), .applied),
+                ("9-done-later", .done, .succeeded(summary), .later),
+            ]
+        } else {
+            log.append("合成的迁移结果没有解码出来")
+        }
+        for (name, step, phase, decision) in states {
+            upgrade.showForPreview(step: step, phase: phase, memoryModel: decision)
+            try? await Task.sleep(for: .milliseconds(900))
+            guard let w = NSApp.windows.first(where: { $0.identifier?.rawValue.contains("upgrade") == true && $0.isVisible }) else {
+                log.append("\(name)：找不到升级窗口 \(NSApp.windows.map { $0.identifier?.rawValue ?? "-" })")
+                continue
+            }
+            let p = Process()
+            p.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+            p.arguments = ["-x", "-o", "-l\(w.windowNumber)", output.appendingPathComponent("\(name).png").path]
+            try? p.run()
+            p.waitUntilExit()
+            log.append("\(name)：\(p.terminationStatus == 0 ? "ok" : "截图失败 \(p.terminationStatus)") \(Int(w.frame.width))×\(Int(w.frame.height))")
         }
         try? log.joined(separator: "\n").write(to: output.appendingPathComponent("tour.log"), atomically: true, encoding: .utf8)
         NSApp.terminate(nil)

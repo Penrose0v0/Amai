@@ -284,6 +284,19 @@ private struct MigrationPage: View {
             } icon: {
                 Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
             }
+            if !failure.locations.isEmpty {
+                VStack(alignment: .leading, spacing: 3) {
+                    ForEach(failure.locations.prefix(6), id: \.self) { location in
+                        Text(verbatim: location).font(.callout.monospaced()).lineLimit(1).truncationMode(.middle)
+                    }
+                    if failure.locations.count > 6 {
+                        Text("……还有 \(failure.locations.count - 6) 处").foregroundStyle(.secondary)
+                    }
+                }
+                .padding(10)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 8))
+            }
             HStack(spacing: 10) {
                 Button("重试") { start() }
                     .buttonStyle(.borderedProminent)
@@ -291,6 +304,9 @@ private struct MigrationPage: View {
                 Button("复制诊断信息") { upgrade.copyDiagnostics() }
                     .help("只包含步骤、数量、错误类型与文件名，不包含任何记忆内容。")
                 Button("显示备份") { upgrade.revealBackup() }
+                if !failure.locations.isEmpty {
+                    Button("显示记忆文件夹") { model.openMemoryFolder() }
+                }
             }
             VStack(alignment: .leading, spacing: 6) {
                 Text("在迁移成功之前，Amai 不会记录屏幕。想继续使用以前的版本，可以下载旧版本安装：你的数据仍是旧版本可以直接读取的样子。")

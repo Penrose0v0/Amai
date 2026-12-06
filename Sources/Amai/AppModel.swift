@@ -191,13 +191,12 @@ final class AppModel {
             }
             let resolved = try AmaiPaths.standard()
             try resolved.ensureDirectories()
-            let loaded = ConfigStore.load(from: resolved.config)
+            // 先只读不写：还不知道这份安装要不要迁移。等待迁移的安装在迁移成功之前，磁盘上的一切都保持旧版本可以直接使用的样子。
+            let loaded = ConfigStore.load(from: resolved.config, rewrite: false)
             config = loaded.configuration
             configWarning = loaded.error
-            // 首次启动：记忆语言按系统首选语言设定一次并保存，之后不再跟随系统。配置读取出错时不写，避免覆盖原文件。
-            if !config.memory.languageIsExplicit, loaded.error == nil {
+            if !config.memory.languageIsExplicit {
                 config.memory.language = MemoryLanguage.initial(preferredLanguages: Locale.preferredLanguages)
-                try? ConfigStore.save(config, to: resolved.config)
             }
             paths = resolved
             claudeWorkdir = resolved.root.appendingPathComponent("claude-cli", isDirectory: true)
@@ -218,6 +217,9 @@ final class AppModel {
             case .databaseUnusable: throw Startup.databaseUnusable
             case .fresh, .current: break
             }
+            // 按当前格式重写配置文件（补上新增的段；首次启动时记下按系统首选语言定的记忆语言，之后不再跟随系统）。
+            // 配置读取出错时不写，避免覆盖原文件。
+            if loaded.error == nil { try? ConfigStore.save(config, to: resolved.config) }
             let database = try detected.database ?? AmaiDatabase(directory: resolved.store)
             // 全新安装：数据库从一开始就是记忆的真相。必须先于任何会写记忆目录的流程（见该方法的说明）。
             try database.markMemoryTruthDatabaseIfUnset()
@@ -287,7 +289,14 @@ final class AppModel {
             AmaiLog.logger("app").error("startup failed: \(String(describing: error), privacy: .public)")
         }
         self.installation = installation
-        if case .needsMigration(let legacy) = installation, let upgradePaths {
+        if let preview, CommandLine.arguments.contains("--upgrade-tour") {
+            // 隔离预览里检查升级窗口：路径都在预览目录里，截图流程只摆状态，不执行迁移。
+            let support = AmaiPaths(root: preview.appendingPathComponent("support", isDirectory: true))
+            self.upgrade = UpgradeController(
+                paths: UpgradePaths(paths: support, memory: config.memory.rootURL),
+                legacy: LegacyData(memoryFiles: 37, extractedDays: 42), language: config.memory.language
+            )
+        } else if case .needsMigration(let legacy) = installation, let upgradePaths {
             self.upgrade = UpgradeController(paths: upgradePaths, legacy: legacy, language: config.memory.language)
         } else {
             self.upgrade = nil
@@ -423,6 +432,9 @@ final class AppModel {
             updates.showAvailableForPreview(CommandLine.arguments[i + 1])
         }
 
+        // 发布前的隔离验证（只在变体包里生效）。
+        VerifyRun.runIfRequested(model: self)
+
         let args = CommandLine.arguments
         if isMemoryPreview, let i = args.firstIndex(of: "--memory-preview-tour"), i + 1 < args.count {
             let output = URL(fileURLWithPath: args[i + 1], isDirectory: true)
@@ -435,6 +447,10 @@ final class AppModel {
         if isMemoryPreview, let i = args.firstIndex(of: "--onboarding-tour"), i + 1 < args.count {
             let output = URL(fileURLWithPath: args[i + 1], isDirectory: true)
             Task { await MemoryPreviewTour.runOnboarding(model: self, output: output) }
+        }
+        if isMemoryPreview, let upgrade, let i = args.firstIndex(of: "--upgrade-tour"), i + 1 < args.count {
+            let output = URL(fileURLWithPath: args[i + 1], isDirectory: true)
+            Task { await MemoryPreviewTour.runUpgrade(upgrade: upgrade, output: output) }
         }
         if isMemoryPreview, let i = args.firstIndex(of: "--inference-check"), i + 1 < args.count {
             let output = URL(fileURLWithPath: args[i + 1], isDirectory: true)
@@ -633,6 +649,7 @@ final class AppModel {
         guard !isMemoryPreview else { return }
         UserDefaults.standard.set(true, forKey: Self.onboardingCompletedKey)
         assistant?.registerHotKeys()
+        Task { await syncMemoryGeneration() }
         if onboardingNeedsRelaunch {
             if captureIntent == nil { captureIntent = .running }
             relaunch()
@@ -802,10 +819,12 @@ final class AppModel {
             memoryGenerationError = String(localized: "记忆生成引擎的授权没有更新：\(String(describing: type(of: error)))")
             AmaiLog.logger("app").error("cloud engine grant sync failed: \(String(describing: type(of: error)), privacy: .public)")
         }
-        if settings.enabled, !memoryGenerationRunning {
+        // 引导完成之前不生成记忆：用户还没有选模型，也还没有同意开始记录。完成引导时再同步一次。
+        let shouldRun = settings.enabled && !showsOnboarding
+        if shouldRun, !memoryGenerationRunning {
             memoryGenerationRunning = true
             await scheduler.start()
-        } else if !settings.enabled, memoryGenerationRunning {
+        } else if !shouldRun, memoryGenerationRunning {
             memoryGenerationRunning = false
             await scheduler.stop()
         }
@@ -1409,8 +1428,8 @@ final class AppModel {
                 break
             }
         }
-        // 记忆生成：只在开启时提示。没开启不是异常（活动页会说明），不占菜单。
-        if let generation = memoryGenerationState, generation.enabled {
+        // 记忆生成：只在开启时提示。没开启不是异常（活动页会说明），不占菜单。引导期间还没有选模型，也不提示。
+        if let generation = memoryGenerationState, generation.enabled, !showsOnboarding {
             switch generation.engine {
             case .localModelMissing:
                 list.append(AppIssue(id: "model", message: String(localized: "本地模型还没有下载，暂时无法生成记忆"), action: .openModelSettings))
