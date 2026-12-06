@@ -45,7 +45,7 @@ final class AppModel {
     /// 当前的记忆模型配置。修改通过 `applyConsolidationModel` 进行。
     /// （类型名与配置键 `consolidationModel` 来自旧架构的"记忆整理"，为兼容已有配置文件保留。）
     private(set) var consolidationModel: ConsolidationModelConfiguration
-    let keychain = KeychainStore()
+    let keychain = KeychainStore(servicePrefix: AppModel.keychainServicePrefix)
     /// ChatGPT 订阅会话（SIWC）。令牌在钥匙串中，由会话自己管理刷新。
     let chatGPT: ChatGPTSession
     private(set) var chatGPTStatus: ChatGPTSession.Status?
@@ -81,6 +81,7 @@ final class AppModel {
     let upgrade: UpgradeController?
 
     private let paths: AmaiPaths?
+    private let upgradePaths: UpgradePaths?
     private let coordinator: PerceptionCoordinator?
     /// 原始缓冲的读取：事后识别与升级时读完旧缓冲在用。
     private let reader: (any PerceptionReading)?
@@ -136,6 +137,13 @@ final class AppModel {
         }
     }
 
+    /// 钥匙串条目的前缀。正式的包固定是 `com.amai.app`；发布前在隔离环境里验证安装与升级用的变体包
+    ///（包标识符形如 `com.amai.app.verify`，见 `scripts/verify-instance.sh`）用自己的前缀，不读写正式安装保存的 API Key 与登录令牌。
+    private static let keychainServicePrefix: String = {
+        let identifier = Bundle.main.bundleIdentifier ?? ""
+        return identifier.hasPrefix("com.amai.app.") ? identifier : "com.amai.app"
+    }()
+
     private static func memoryPreviewDirectory() -> URL? {
         let args = CommandLine.arguments
         guard let i = args.firstIndex(of: "--memory-preview"), i + 1 < args.count else { return nil }
@@ -154,7 +162,7 @@ final class AppModel {
         var spoolDrainOptions = LegacySpoolFeeder.Options()
         // 能否做重活（省电档、用户正在用助手时不做）。各条后台流程共用；初始化失败或预览时为 nil。
         var heavyWork: (@Sendable () -> Bool)?
-        let keychain = KeychainStore()
+        let keychain = KeychainStore(servicePrefix: Self.keychainServicePrefix)
         // 浏览器授权：用系统默认浏览器打开 OpenAI 授权页。预览模式不读钥匙串。
         let chatGPT = ChatGPTSession(store: Self.memoryPreviewDirectory() == nil ? keychain : InMemorySecretStore(), openURL: { url in
             await MainActor.run { _ = NSWorkspace.shared.open(url) }
@@ -279,6 +287,7 @@ final class AppModel {
             self.upgrade = nil
         }
         self.paths = paths
+        self.upgradePaths = upgradePaths
         self.coordinator = coordinator
         self.reader = reader
         self.memoryIndex = memoryIndex
@@ -1071,26 +1080,13 @@ final class AppModel {
         }
     }
 
-    /// 删除时间段内的全部数据：原始缓冲里的视频分段、主数据库里的感知数据，以及只以它们为证据的活动记录与记忆
-    ///（docs/memory.md §7）。下一次 Markdown 导出会把这些内容从记忆目录里去掉。
-    /// 升级前的备份与旧数据（`UpgradeRemnants`）是另外保留的副本，不在这里删除，由用户在设置里处理。
-    func eraseData(from start: Date, to end: Date) async -> String {
-        guard end > start else { return String(localized: "结束时间必须晚于开始时间") }
-        var notes: [String] = []
-        do {
-            _ = try await eraseEverything(from: start, to: end, notes: &notes)
-            return notes.joined(separator: "，")
-        } catch {
-            return String(localized: "删除未完成：\(String(describing: error))。") + notes.joined(separator: "，")
-        }
-    }
-
-    /// 删除一个时间段在所有存储里的数据。返回主数据库的删除结果。
+    /// 删除一个时间段在所有存储里的数据：原始缓冲里的视频分段、主数据库里的感知数据，以及只以它们为证据的活动记录与记忆
+    ///（docs/memory.md §7）。下一次 Markdown 导出会把这些内容从记忆目录里去掉。返回主数据库的删除结果。
+    /// 升级前的备份与旧数据（`UpgradeRemnants`）是另外保留的副本，不在这里删除，由用户在设置的「高级」里处理。
     @discardableResult
-    private func eraseEverything(from start: Date, to end: Date, notes: inout [String]) async throws -> EraseReport {
+    private func eraseEverything(from start: Date, to end: Date) async throws -> EraseReport {
         if let coordinator {
-            let files = try await coordinator.erase(from: start, to: end)
-            notes.append(String(localized: "删除原始视频分段 \(files) 个"))
+            _ = try await coordinator.erase(from: start, to: end)
         }
         var report = EraseReport()
         if let observationStore {
@@ -1109,9 +1105,24 @@ final class AppModel {
             // 等待事后识别的记录随感知数据一起删除；正在进行的那次识别完成时找不到它们，不会写回。
             let erased = try await observationStore.erase(from: start, to: end)
             report = erased.report
-            notes.append(String(localized: "删除感知数据 \(erased.observations) 条"))
         }
         return report
+    }
+
+    // MARK: - Data left over from before the upgrade
+
+    /// 升级前的旧数据与备份（`UpgradeRemnants`）。只在已经处于新架构时列出；数目录大小放到后台做。
+    func upgradeRemnants() async -> [UpgradeRemnants.Item] {
+        guard let upgradePaths, upgrade == nil, !isMemoryPreview else { return [] }
+        return await Task.detached(priority: .utility) { UpgradeRemnants.scan(upgradePaths) }.value
+    }
+
+    /// 用户确认后删除。返回没能删掉的项目。
+    func removeUpgradeRemnants(_ items: [UpgradeRemnants.Item]) async -> [UpgradeRemnants.Item] {
+        guard let upgradePaths, upgrade == nil, !isMemoryPreview else { return items }
+        let failed = await Task.detached(priority: .utility) { UpgradeRemnants.remove(items, from: upgradePaths) }.value
+        AmaiLog.logger("app").notice("removed \(items.count - failed.count) pre-upgrade item(s), \(failed.count) failed")
+        return failed
     }
 
     // MARK: - Observation browser & privacy settings
@@ -1224,8 +1235,7 @@ final class AppModel {
     }
 
     private func eraseFromBrowser(from start: Date, to end: Date) async throws -> EraseReport {
-        var notes: [String] = []
-        return try await eraseEverything(from: start, to: end, notes: &notes)
+        try await eraseEverything(from: start, to: end)
     }
 
     /// 设置窗口"隐私"页的模型。

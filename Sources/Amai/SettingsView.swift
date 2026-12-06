@@ -1,6 +1,7 @@
 import AmaiCore
 import AmaiMemoryUI
 import AmaiPerception
+import AmaiUpgrade
 import AppKit
 import SwiftUI
 
@@ -229,10 +230,14 @@ private struct ModelSettingsTab: View {
 
 // MARK: - 高级
 
-/// 文件与诊断。
+/// 文件、升级前留下的数据与诊断。
 private struct AdvancedSettingsView: View {
     let model: AppModel
     @Environment(\.openWindow) private var openWindow
+    @State private var remnants: [UpgradeRemnants.Item] = []
+    @State private var confirmRemoval = false
+    @State private var removing = false
+    @State private var removalMessage: String?
 
     var body: some View {
         Form {
@@ -241,6 +246,31 @@ private struct AdvancedSettingsView: View {
                 LabeledContent("数据文件夹") { Button("在访达中显示") { model.revealDataFolder() } }
                     .help("主数据库、屏幕记录的图像、原始缓冲与升级前的备份都在这里。")
                 LabeledContent("配置文件") { Button("在访达中显示") { model.revealConfig() } }
+            }
+
+            // 只在确实留有旧数据时出现（全新安装没有这一段）。
+            if !remnants.isEmpty || removalMessage != nil {
+                Section {
+                    LabeledContent("旧版数据与备份") {
+                        HStack(spacing: 10) {
+                            Text(remnants.isEmpty
+                                 ? String(localized: "没有")
+                                 : ByteCountFormatter.string(fromByteCount: remnants.reduce(0) { $0 + $1.bytes }, countStyle: .file))
+                                .foregroundStyle(.secondary)
+                            if !remnants.isEmpty {
+                                Button("在访达中显示") { NSWorkspace.shared.activateFileViewerSelecting(remnants.map(\.url)) }
+                                Button("删除…", role: .destructive) { confirmRemoval = true }.disabled(removing)
+                            }
+                        }
+                    }
+                    if let removalMessage {
+                        Text(removalMessage).foregroundStyle(.secondary)
+                    }
+                } header: {
+                    Text("升级前的数据")
+                } footer: {
+                    Text("从旧版本升级时保留下来的记忆、活动记录与备份的副本。在主窗口里删除记录不会改动这些副本。确认新版本使用正常之后可以在这里删除；删除后无法再用它们回到旧版本的数据。")
+                }
             }
 
             Section("诊断") {
@@ -255,5 +285,22 @@ private struct AdvancedSettingsView: View {
             }
         }
         .formStyle(.grouped)
+        .task { remnants = await model.upgradeRemnants() }
+        .confirmationDialog("删除升级前的旧版数据与备份？", isPresented: $confirmRemoval) {
+            Button("删除", role: .destructive) {
+                removing = true
+                Task {
+                    let failed = await model.removeUpgradeRemnants(remnants)
+                    remnants = await model.upgradeRemnants()
+                    removalMessage = failed.isEmpty
+                        ? String(localized: "已删除。")
+                        : String(localized: "有 \(failed.count) 项没能删除，可以在访达中手动处理。")
+                    removing = false
+                }
+            }
+            Button("取消", role: .cancel) {}
+        } message: {
+            Text("现在的记忆、活动记录与屏幕记录不受影响。这一步无法撤销。")
+        }
     }
 }
