@@ -47,6 +47,8 @@ public struct LegacyData: Sendable, Equatable {
     public static func scan(memory: URL, extracted: URL) -> LegacyData {
         let fm = FileManager.default
         var files = 0
+        // 记忆目录本身可以是一个符号链接（比如指到同步盘里）：按 URL 枚举不会跟过去，会把它看成空的。
+        let memory = memory.resolvingSymlinksInPath()
         if let enumerator = fm.enumerator(at: memory, includingPropertiesForKeys: [.isRegularFileKey], options: [.skipsHiddenFiles]) {
             for case let url as URL in enumerator where url.pathExtension == "md" {
                 if (try? url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true { files += 1 }
