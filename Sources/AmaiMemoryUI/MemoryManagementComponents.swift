@@ -60,7 +60,8 @@ struct MemoryFactRow<Content: View>: View {
     }
 }
 
-/// 等级：标签（可调整时是菜单）与由来。
+/// 等级：标签（可调整时是菜单）、由来，以及一句"这个等级会开放给谁"。
+/// 怎么调、调了之后会怎样，写在悬停提示里：每次打开详情都读一遍那段话没有必要。
 struct DerivedPrivacyRow: View {
     let level: PrivacyLevel?
     let basis: PrivacyBasis?
@@ -73,6 +74,7 @@ struct DerivedPrivacyRow: View {
                 HStack(spacing: 8) {
                     if editable {
                         PrivacyLevelMenu(level: level, disabled: false, onSelect: onSelect)
+                            .help("你可以调高或调低。你设定的等级不会再随来源变化；L4 表示绝不发给云端模型，只有你能设定。")
                     } else {
                         PrivacyLevelBadge(level: level)
                     }
@@ -85,14 +87,8 @@ struct DerivedPrivacyRow: View {
                 }
                 Text(PrivacyLabels.audience(level))
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.tertiary)
                     .fixedSize(horizontal: false, vertical: true)
-                if editable {
-                    Text("你可以调高或调低。你设定的等级不会再随来源变化；L4 表示绝不发给云端模型，只有你能设定。")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
             }
         }
     }
@@ -108,8 +104,8 @@ struct EvidenceSection: View {
     @Environment(\.locale) private var locale
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            if showsTitle { Text("证据").font(.headline) }
+        VStack(alignment: .leading, spacing: 10) {
+            if showsTitle { InspectorHeading(String(localized: "证据")) }
             switch phase {
             case .none:
                 EmptyView()
@@ -128,7 +124,6 @@ struct EvidenceSection: View {
                 }
                 ForEach(items) { item in
                     row(item)
-                    Divider()
                 }
                 if hidden > 0 {
                     Text("另有 \(hidden) 条证据没有显示。")
@@ -165,7 +160,6 @@ struct EvidenceSection: View {
                     .help("跳到这条证据")
             }
         }
-        .padding(.vertical, 2)
     }
 
     @ViewBuilder

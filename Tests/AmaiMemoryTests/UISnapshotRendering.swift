@@ -45,7 +45,7 @@ struct UISnapshotRendering {
         let scene = try await MemoryUIScene.make()
         let memory = scene.memoryModel()
         await memory.load()
-        save(MemoryPageView(model: memory), "memory-all")
+        save(MemoryPageView(model: memory), "memory-general")
         await memory.show(category: "work")
         await memory.select(scene.m1)
         save(MemoryPageView(model: memory), "memory-work")

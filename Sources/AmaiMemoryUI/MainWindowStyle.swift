@@ -6,14 +6,22 @@ import SwiftUI
 // 主窗口三个页面共用的排版与小组件。
 //
 // 视觉上的约定（改一处时请保持一致）：
-// - 内容优先：阅读栏居中、宽度有上限；用留白与字体层级分组，不用嵌套的卡片与背景块；
-// - 分隔线只用在两类内容之间，不用在每一行之间；
-// - 强调色只用系统强调色，不按分类着色；选中与悬停用同一种很浅的底色；
-// - 明暗两种外观都只用语义颜色（primary / secondary / tertiary 与系统背景）。
+// - 内容优先：阅读栏居中、宽度有上限；
+// - 记忆页是两层：浅灰的底（`Surface.canvas`）上放白色的卡片（`Card`），一张卡片是一组内容（一个小节、一个项目、一个人）。
+//   卡片不嵌套、不加阴影；卡片里的条目靠留白分开，不在每一行之间画分隔线；
+// - 活动与屏幕记录是时间流，仍然直接排在窗口背景上，用留白与字体层级分组；
+// - 强调色只用系统强调色，不按分类、不按人着色；选中与悬停用同一种很浅的底色；
+// - 明暗两种外观都只用语义颜色（primary / secondary / tertiary）与这里定义的两种底色。
 
 enum PageLayout {
     /// 阅读栏的最大宽度：一行中文约 45 个字，英文约 90 个字符。
     static let readingWidth: CGFloat = 760
+    /// 记忆页的最大宽度：比阅读栏宽一些，宽度够时卡片可以排成两栏。
+    static let boardWidth: CGFloat = 900
+    /// 卡片排成两栏所需的最小内容宽度。
+    static let twoColumnWidth: CGFloat = 640
+    /// 两张卡片之间、两栏之间的间距。
+    static let cardSpacing: CGFloat = 14
     static let horizontalPadding: CGFloat = 32
     /// 可选中的一行在文字之外留出的内边距：选中底色比文字宽一圈，文字仍与标题左对齐。
     static let rowInset: CGFloat = 12
@@ -39,6 +47,183 @@ struct PageScroll<Content: View>: View {
                 .frame(maxWidth: .infinity)
                 .id(topAnchor ?? "page-content")
         }
+    }
+}
+
+// MARK: - 底色与卡片
+
+/// 记忆页的两种底色。只有这两种是自己定义的颜色，其余都用语义颜色。
+enum Surface {
+    /// 页面的底：很浅的灰（深色外观下是接近窗口背景的深灰）。
+    static let canvas = dynamic(light: NSColor(white: 0.955, alpha: 1), dark: NSColor(white: 0.115, alpha: 1))
+    /// 卡片的底：白（深色外观下比页面亮一档）。
+    static let card = dynamic(light: .white, dark: NSColor(white: 0.17, alpha: 1))
+    /// 卡片的描边：一条很细的线，让卡片在两种外观下都有清楚的边界。
+    static let cardBorder = Color.primary.opacity(0.07)
+    /// 卡片里再分出来的一小块（数字、人物名片上的头像）的底。
+    static let well = Color.primary.opacity(0.045)
+
+    private static func dynamic(light: NSColor, dark: NSColor) -> Color {
+        Color(nsColor: NSColor(name: nil) { appearance in
+            appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? dark : light
+        })
+    }
+}
+
+/// 一张卡片：一组内容的容器。里面的可选中条目自带内边距，所以卡片自己的内边距很小（`padding`）；
+/// 放纯文字时用 `Card(padding: 16)`。
+struct Card<Content: View>: View {
+    var padding: CGFloat = 6
+    @ViewBuilder let content: Content
+
+    static var radius: CGFloat { 14 }
+
+    var body: some View {
+        content
+            .padding(padding)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Surface.card, in: RoundedRectangle(cornerRadius: Self.radius, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: Self.radius, style: .continuous)
+                    .strokeBorder(Surface.cardBorder, lineWidth: 1)
+            }
+    }
+}
+
+/// 卡片顶部的标题：可选的图标、标题、一句很轻的说明（条数、日期），右侧是可选的操作。
+/// 与卡片里的条目左对齐（都缩进 `CardLayout.inset`）。
+struct CardHeader<Trailing: View>: View {
+    let title: String
+    var symbol: String?
+    var detail: String?
+    /// 项目、人物这样的"实体"用大一号的标题。
+    var prominent = false
+    @ViewBuilder var trailing: Trailing
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 7) {
+            if let symbol {
+                Image(systemName: symbol)
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(.secondary)
+                    // 图标的高矮不一：固定成同一个高度，并排的两张卡片标题才对得齐。
+                    .frame(width: 16, height: 12)
+                    .accessibilityHidden(true)
+            }
+            Text(title)
+                .font(prominent ? .title3.weight(.semibold) : .headline)
+                .lineLimit(2)
+            if let detail {
+                Text(detail)
+                    .font(.caption)
+                    .foregroundStyle(.tertiary)
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 8)
+            trailing
+        }
+        .padding(.horizontal, CardLayout.inset)
+        .padding(.top, 9)
+        .padding(.bottom, 5)
+    }
+}
+
+extension CardHeader where Trailing == EmptyView {
+    init(_ title: String, symbol: String? = nil, detail: String? = nil, prominent: Bool = false) {
+        self.init(title: title, symbol: symbol, detail: detail, prominent: prominent) { EmptyView() }
+    }
+}
+
+enum CardLayout {
+    /// 卡片里的文字离卡片内缘的距离（卡片自己的内边距之外）。
+    static let inset: CGFloat = 10
+    static let rowVertical: CGFloat = 7
+    static let rowRadius: CGFloat = 8
+}
+
+/// 卡片底部"显示全部 N 条 / 收起"这样的一行，以及页面上"已撤下 N 条"这样的展开行。
+struct DisclosureLine: View {
+    let title: String
+    let expanded: Bool
+    let toggle: () -> Void
+
+    var body: some View {
+        Button {
+            withAnimation(.easeInOut(duration: 0.15)) { toggle() }
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 9, weight: .semibold))
+                    .rotationEffect(.degrees(expanded ? 90 : 0))
+                Text(title)
+                    .font(.subheadline.weight(.medium))
+            }
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, CardLayout.inset)
+            .padding(.vertical, 6)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(expanded ? .isSelected : [])
+    }
+}
+
+/// 条目开头的标签（〔决策〕〔待解决〕）与状态这样的小标记：中性的胶囊，不着色。
+struct TagChip: View {
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .font(.caption.weight(.medium))
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 1.5)
+            .background(Color.primary.opacity(0.06), in: Capsule())
+            .fixedSize()
+    }
+}
+
+/// 把几组内容排成两栏（宽度够时）或一栏。两栏时按顺序把每一组放进当时较矮的那一栏：
+/// 大体保持原来的先后，两栏的高度也不会差太多。高度是估的（`weight`），不需要先排一遍版。
+struct CardColumns<Item: Identifiable, Content: View>: View {
+    let items: [Item]
+    let twoColumns: Bool
+    let weight: (Item) -> Double
+    @ViewBuilder let content: (Item) -> Content
+
+    var body: some View {
+        if twoColumns, items.count > 1 {
+            let columns = Self.split(items, weight: weight)
+            HStack(alignment: .top, spacing: PageLayout.cardSpacing) {
+                column(columns.0)
+                column(columns.1)
+            }
+        } else {
+            column(items)
+        }
+    }
+
+    private func column(_ items: [Item]) -> some View {
+        VStack(alignment: .leading, spacing: PageLayout.cardSpacing) {
+            ForEach(items) { content($0) }
+        }
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+    }
+
+    static func split(_ items: [Item], weight: (Item) -> Double) -> ([Item], [Item]) {
+        var left: [Item] = [], right: [Item] = []
+        var leftHeight = 0.0, rightHeight = 0.0
+        for item in items {
+            if leftHeight <= rightHeight {
+                left.append(item)
+                leftHeight += weight(item)
+            } else {
+                right.append(item)
+                rightHeight += weight(item)
+            }
+        }
+        return (left, right)
     }
 }
 
@@ -89,18 +274,21 @@ struct MinorHeader: View {
 /// 可以点开详情的一行：悬停与选中用同一种浅底色，不加边框。
 struct SelectableRow<Content: View>: View {
     let isSelected: Bool
+    /// 卡片里的条目用紧凑的内边距（`CardLayout`）。
+    var compact = false
     let action: () -> Void
     @ViewBuilder let content: Content
     @State private var hovering = false
 
     var body: some View {
+        let radius = compact ? CardLayout.rowRadius : 10
         Button(action: action) {
             content
-                .padding(.horizontal, PageLayout.rowInset)
-                .padding(.vertical, 10)
+                .padding(.horizontal, compact ? CardLayout.inset : PageLayout.rowInset)
+                .padding(.vertical, compact ? CardLayout.rowVertical : 10)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(fill, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .background(fill, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
+                .contentShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
@@ -117,15 +305,18 @@ struct SelectableRow<Content: View>: View {
 struct TabStrip<Value: Hashable>: View {
     let items: [(value: Value, title: String)]
     let selection: Value
+    /// 放在浅灰的底上时（记忆页），选中的那一项是一枚白色的胶囊，和卡片是同一层。
+    var raised = false
     let select: (Value) -> Void
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 2) {
+            HStack(spacing: raised ? 4 : 2) {
                 ForEach(items, id: \.value) { item in
-                    TabStripItem(title: item.title, isSelected: item.value == selection) { select(item.value) }
+                    TabStripItem(title: item.title, isSelected: item.value == selection, raised: raised) { select(item.value) }
                 }
             }
+            .padding(.vertical, 1)
         }
     }
 }
@@ -133,26 +324,32 @@ struct TabStrip<Value: Hashable>: View {
 private struct TabStripItem: View {
     let title: String
     let isSelected: Bool
+    let raised: Bool
     let action: () -> Void
     @State private var hovering = false
 
     var body: some View {
         Button(action: action) {
             Text(title)
-                .font(.callout.weight(isSelected ? .semibold : .regular))
+                .font((raised ? Font.body : Font.callout).weight(isSelected ? .semibold : .regular))
                 .foregroundStyle(isSelected ? .primary : .secondary)
                 .lineLimit(1)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 5)
-                .background(
-                    isSelected ? Color.primary.opacity(0.09) : (hovering ? Color.primary.opacity(0.04) : .clear),
-                    in: Capsule()
-                )
+                .padding(.horizontal, raised ? 14 : 12)
+                .padding(.vertical, raised ? 6 : 5)
+                .background(fill, in: Capsule())
+                .overlay {
+                    if raised, isSelected { Capsule().strokeBorder(Surface.cardBorder, lineWidth: 1) }
+                }
                 .contentShape(Capsule())
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
         .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    private var fill: Color {
+        if isSelected { return raised ? Surface.card : Color.primary.opacity(0.09) }
+        return hovering ? Color.primary.opacity(raised ? 0.05 : 0.04) : .clear
     }
 }
 
@@ -254,17 +451,43 @@ extension View {
     }
 }
 
-/// Inspector 里的一节：小标题加内容。
-struct InspectorSection<Content: View>: View {
+/// Inspector 里的一节：小标题（可选的操作在右）加内容。
+struct InspectorSection<Trailing: View, Content: View>: View {
     let title: String
+    @ViewBuilder var trailing: Trailing
     @ViewBuilder let content: Content
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(title).font(.headline)
+            HStack(alignment: .firstTextBaseline) {
+                InspectorHeading(title)
+                Spacer(minLength: 8)
+                trailing
+            }
             content
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+extension InspectorSection where Trailing == EmptyView {
+    init(title: String, @ViewBuilder content: () -> Content) {
+        self.init(title: title, trailing: { EmptyView() }, content: content)
+    }
+}
+
+/// Inspector 里一节的小标题：比正文轻，靠留白而不是分隔线把各节分开。
+struct InspectorHeading: View {
+    let title: String
+
+    init(_ title: String) {
+        self.title = title
+    }
+
+    var body: some View {
+        Text(title)
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(.secondary)
     }
 }
 

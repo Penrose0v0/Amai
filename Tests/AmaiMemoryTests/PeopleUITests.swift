@@ -175,13 +175,13 @@ struct PeopleBrowsingTests {
         #expect(model.category == "social" && model.people.overview.count == 4)
     }
 
-    @Test("searching in the social category finds people first, then memories")
+    @Test("searching finds people first, then memories, in whichever category it starts")
     func search() async throws {
         let scene = try await PeopleScene.make()
         let main = MainWindowModel(
             activity: scene.base.activityModel(), memory: scene.model(), screen: ObservationUIFixture.model(scene.database)
         )
-        #expect(main.searchPrompt == "搜索记忆")
+        #expect(main.searchPrompt == "搜索人物与记忆")
         await main.showPerson(id: scene.advisor.id)
         #expect(main.page == .memory && main.memory.personPage?.person.id == scene.advisor.id)
         #expect(main.searchPrompt == "搜索人物与记忆")
@@ -196,13 +196,14 @@ struct PeopleBrowsingTests {
         main.searchText = "陈晓"
         await main.submitSearch()
         #expect(Set(main.memory.people.matches.map(\.id)) == [scene.advisor.id, scene.dentist.id])
-        #expect(Set(main.memory.memories.map(\.id)) == [scene.relation, scene.talk, scene.promise, scene.custom])
+        // 记忆不限分类：社交里的四条都在。
+        #expect(Set(main.memory.memories.map(\.id)).isSuperset(of: [scene.relation, scene.talk, scene.promise, scene.custom]))
         // 检索结果里的人带着关联记忆的数量。
         #expect(main.memory.people.matches.first { $0.id == scene.advisor.id }?.memoryCount == 6)
 
-        // 别的分类里的检索不找人物。
+        // 换到别的分类，检索的范围不变：人物照样找得到。
         await main.memory.show(category: "work")
-        #expect(main.memory.people.matches.isEmpty)
+        #expect(Set(main.memory.people.matches.map(\.id)) == [scene.advisor.id, scene.dentist.id])
         await main.memory.clearSearch()
         await main.showMemory(category: "social")
         #expect(!main.memory.isSearchResult && main.memory.unlinkedSocial.map(\.id) == [scene.loose])
@@ -509,6 +510,7 @@ struct PeopleRenderingTests {
         await model.showPerson(id: scene.advisor.id)
         model.people.showsRevisions = true
         model.people.showsHistory = true
+        model.people.showsEvidence = true
         var texts = ObservationUIRender.texts(of: MemoryPageView(model: model), size: Self.page)
         #expect(texts.shows("陈晓") && texts.shows("又名 陈老师"))
         #expect(texts.shows("回到人物列表") || texts.shows("人物"))
@@ -523,7 +525,7 @@ struct PeopleRenderingTests {
         #expect(texts.shows("相关项目") && texts.shows("Amai") && texts.shows("正在开发 Amai 的截图采集"))
         #expect(texts.shows("其他关联记忆") && texts.shows("财务 · 收入") && texts.shows("社交 · 饭局"))
         #expect(texts.shows("历史 · 已撤下 1 条") && texts.shows("每天跑步 5 公里"))
-        #expect(texts.shows("来源证据") && texts.shows("每条记忆另有自己的证据") && texts.shows("实现截图采集"))
+        #expect(texts.shows("档案记录") && texts.shows("来源证据 · ") && texts.shows("每条记忆另有自己的证据") && texts.shows("实现截图采集"))
         #expect(texts.shows("档案的修改记录 · 1 次") && texts.shows("你修改之前"))
         // 列表页的内容被人物页盖住，不再读得到。
         #expect(!texts.shows("尚未关联人物"))
@@ -664,7 +666,7 @@ struct PeopleRenderingTests {
         await model.submitSearch()
         let texts = ObservationUIRender.texts(of: MemoryPageView(model: model), size: Self.page)
         #expect(texts.shows("找到 2 位人物") && texts.shows("牙医") && texts.shows("导师 · 东都大学"))
-        #expect(texts.shows("在「社交」里找到 4 条") && texts.shows("陈晓建议把实验拆成两篇"))
+        #expect(texts.shows("条记忆") && texts.shows("社交") && texts.shows("陈晓建议把实验拆成两篇"))
         #expect(!texts.shows("尚未关联人物"))
     }
 

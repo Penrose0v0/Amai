@@ -20,27 +20,41 @@ struct MemoryManagementRenderingTests {
     static let page = CGSize(width: 1100, height: 900)
     static let inspector = CGSize(width: 400, height: 1400)
 
-    @Test("the memory page lists recent changes; the inspector shows levels, basis, protection and evidence with dead links marked")
+    @Test("the memory page opens on the profile with six categories; the inspector shows levels, basis, protection and evidence with dead links marked")
     func memoryPage() async throws {
         let scene = try await Scene.make()
         let model = scene.memoryModel(opened: EvidenceProbe())
-        await model.show(category: nil)
-        await model.select(scene.m1)
-        let page = ObservationUIRender.texts(of: MemoryPageView(model: model), size: Self.page)
+        await model.load()
+        var page = ObservationUIRender.texts(of: MemoryPageView(model: model), size: Self.page)
 
-        // 分类导航与"全部"里的最近变化（包括已撤下的那条）。
-        for name in ["全部", "综合", "工作", "社交", "目标", "健康", "财务"] { #expect(page.contains(name)) }
-        #expect(page.shows("正在开发 Amai 的截图采集"))
-        #expect(page.shows("喜欢在早上写代码"))
-        #expect(page.shows("11 月工资 30000 元"))
+        // 六个分类，没有"全部"；默认是综合。
+        for name in ["综合", "工作", "社交", "目标", "健康", "财务"] { #expect(page.contains(name)) }
+        #expect(!page.contains("全部"))
+        #expect(page.shows("个人偏好") && page.shows("喜欢在早上写代码"))
+        #expect(!page.shows("正在开发 Amai 的截图采集"))
+
+        // 财务：金额单独列出；列表里只标出不对外开放的等级（L3、L4），L2 及以下在详情里。
+        await model.show(category: "finance")
+        page = ObservationUIRender.texts(of: MemoryPageView(model: model), size: Self.page)
+        #expect(page.shows("11 月工资 30000 元") && page.shows("30,000 CNY"))
+        #expect(!page.shows(PrivacyLabels.name(.sensitive)) && !page.shows(PrivacyLabels.name(.personal)))
+        try await scene.database.setMemoryPrivacy(id: scene.m3, level: .restricted)
+        await model.load()
+        page = ObservationUIRender.texts(of: MemoryPageView(model: model), size: Self.page)
+        #expect(page.shows(PrivacyLabels.name(.restricted)))
+
+        // 目标：已撤下的收在页面最下面，点开才列出。
+        await model.show(category: "goals")
+        page = ObservationUIRender.texts(of: MemoryPageView(model: model), size: Self.page)
+        #expect(page.shows("历史 · 已撤下 1 条") && !page.shows("每天跑步 5 公里"))
+        model.toggleExpanded("retired")
+        page = ObservationUIRender.texts(of: MemoryPageView(model: model), size: Self.page)
         #expect(page.shows("每天跑步 5 公里"))
-        #expect(page.shows("工作 · Amai"))
-        #expect(page.shows("综合 · 个人偏好"))
-        #expect(page.shows("已撤下 · 目标"))
-        // 较高的等级才写在行上；财务条目把金额单独列出。
-        #expect(page.shows(PrivacyLabels.name(.sensitive)))
-        #expect(!page.shows(PrivacyLabels.name(.personal)))
-        #expect(page.shows("30,000 CNY"))
+
+        await model.show(category: "work")
+        await model.select(scene.m1)
+        page = ObservationUIRender.texts(of: MemoryPageView(model: model), size: Self.page)
+        #expect(page.shows("Amai") && page.shows("正在开发 Amai 的截图采集"))
         // 不向用户暴露内部概念。
         #expect(!page.shows("主数据库"))
         #expect(!page.shows("记忆条目"))
@@ -64,7 +78,9 @@ struct MemoryManagementRenderingTests {
         #expect(detail.shows("它依据的内容已被你删除"))
         #expect(detail.contains("查看"))
         #expect(detail.contains("查看历史版本"))
-        #expect(detail.contains("编辑") && detail.contains("确认") && detail.contains("撤下"))
+        // 撤下与删除在"更多"菜单里，离屏渲染读不到菜单里的项目：只检查直接放着的两个按钮。
+        #expect(detail.contains("编辑") && detail.contains("确认"))
+        #expect(detail.contains("详细信息") && detail.shows("工作 · Amai"))
         #expect(detail.contains("关闭详情"))
     }
 
@@ -107,12 +123,15 @@ struct MemoryManagementRenderingTests {
         #expect(texts.shows("关系") && texts.shows("约定"))
         #expect(texts.shows("小林是大学同学"))
 
-        // 目标：现在的目标在前，已完成与已撤下的归在"历史"里；没有进度百分比。
+        // 目标：现在的目标在前，已完成的单独一张卡片，已撤下的收在"历史"里（点开才列出）；没有进度百分比。
         await model.show(category: "goals")
         texts = ObservationUIRender.texts(of: MemoryPageView(model: model), size: Self.page)
         #expect(texts.shows("长期目标") && texts.shows("三年内读完博士"))
-        #expect(texts.shows("历史") && texts.shows("已完成") && texts.shows("通过了日语 N2"))
-        #expect(texts.shows("已撤下") && texts.shows("每天跑步 5 公里"))
+        #expect(texts.shows("已完成") && texts.shows("通过了日语 N2"))
+        #expect(texts.shows("历史 · 已撤下 1 条") && !texts.shows("每天跑步 5 公里"))
+        model.toggleExpanded("retired")
+        texts = ObservationUIRender.texts(of: MemoryPageView(model: model), size: Self.page)
+        #expect(texts.shows("每天跑步 5 公里"))
         #expect(!texts.shows("%"))
 
         // 财务：金额与小节。
@@ -128,7 +147,7 @@ struct MemoryManagementRenderingTests {
         #expect(!texts.shows("无法读取记忆"))
     }
 
-    @Test("a keyword search shows where each result lives and offers to search everything")
+    @Test("a keyword search covers every category and groups the results by category")
     func memorySearch() async throws {
         let scene = try await Scene.make()
         let model = scene.memoryModel()
@@ -136,14 +155,19 @@ struct MemoryManagementRenderingTests {
         model.keywords = "截图"
         await model.load()
         var texts = ObservationUIRender.texts(of: MemoryPageView(model: model), size: Self.page)
-        #expect(texts.shows("在「工作」里找到 1 条"))
-        #expect(texts.shows("在全部记忆里查找"))
-        #expect(texts.shows("工作 · Amai"))
+        #expect(texts.shows("找到 1 条记忆"))
+        #expect(texts.shows("正在开发 Amai 的截图采集") && texts.shows("Amai"))
+
+        // 别的分类里的结果也找得到：标出分类与小节。
+        model.keywords = "工资"
+        await model.load()
+        texts = ObservationUIRender.texts(of: MemoryPageView(model: model), size: Self.page)
+        #expect(texts.shows("找到 1 条记忆") && texts.shows("财务") && texts.shows("收入") && texts.shows("11 月工资 30000 元"))
 
         model.keywords = "没有这个词"
         await model.load()
         texts = ObservationUIRender.texts(of: MemoryPageView(model: model), size: Self.page)
-        #expect(texts.shows("没有找到符合条件的记忆"))
+        #expect(texts.shows("没有找到符合条件的人物或记忆"))
     }
 
     @Test("a memory written by the user shows its protection, fields and revisions")
@@ -164,13 +188,6 @@ struct MemoryManagementRenderingTests {
         #expect(texts.shows("11 月工资 30000 元"))
         #expect(texts.shows("被替换（你写的）"))
         #expect(texts.shows("没有记录来源关联"))
-
-        // "全部"里这条是一次更新，带上改动之前的文字。
-        await model.show(category: nil)
-        await model.loadPreviousVersion(of: scene.m3)
-        let page = ObservationUIRender.texts(of: MemoryPageView(model: model), size: Self.page)
-        #expect(page.shows("更新 · 财务 · 收入"))
-        #expect(page.shows("此前：11 月工资 30000 元"))
     }
 
     @Test("before the switch the memory page explains that it is a read-only preview")
@@ -325,7 +342,7 @@ struct MemoryManagementRenderingTests {
         await main.memory.load()
         var texts = ObservationUIRender.texts(of: MainWindowView(model: main), size: CGSize(width: 1200, height: 800))
         #expect(texts.shows("喜欢在早上写代码"))
-        #expect(texts.shows("新建记忆") || texts.shows("全部"))
+        #expect(texts.shows("综合") && !texts.shows("全部"))
         for old in ["主数据库", "记忆条目", "活动记录", "长期记忆", "日常回顾", "每日总结", "在编辑器中打开"] { #expect(!texts.shows(old)) }
 
         main.page = .activity

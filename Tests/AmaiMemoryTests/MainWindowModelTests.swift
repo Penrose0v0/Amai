@@ -51,22 +51,6 @@ struct MemoryOrganizerTests {
         #expect(groups.map { $0.memories.map(\.id) } == [["l2", "l1"], ["o2", "old"], ["loose"]])
     }
 
-    @Test("recent changes are split into today, yesterday, the past week and earlier months")
-    func recent() {
-        let calendar = Scene.calendar
-        let records = [
-            memory("today", "work", "A", created: -3600), memory("edited", "work", "A", created: -40 * 86_400, updated: -7200),
-            memory("yesterday", "goals", nil, status: .retired, created: -5 * 86_400, updated: -20 * 3600),
-            memory("week", "health", nil, created: -4 * 86_400), memory("month", "general", nil, created: -40 * 86_400),
-        ]
-        let groups = MemoryOrganizer.recent(records, now: Scene.now, calendar: calendar)
-        #expect(groups.map { $0.memories.map(\.id) } == [["today", "edited"], ["yesterday"], ["week"], ["month"]])
-        #expect(groups.prefix(3).map(\.period) == [.today, .yesterday, .lastWeek])
-        guard case .month(let start) = groups[3].period else { Issue.record("expected a month"); return }
-        #expect(calendar.isDate(start, equalTo: Scene.time(-40 * 86_400), toGranularity: .month))
-        #expect(records.map(MemoryOrganizer.change) == [.added, .updated, .retired, .added, .added])
-    }
-
     @Test("a leading tag is split off; ordinary brackets are not; finance fields are read as written")
     func entries() {
         #expect(MemoryOrganizer.leadingTag("〔决策〕放弃 CloudKit").tag == "决策")
@@ -239,8 +223,11 @@ struct MainWindowModelTests {
         await main.showMemory(category: "work")
         #expect(main.page == .memory && main.memory.category == "work" && !main.memory.isSearchResult)
         #expect(main.memory.memories.map(\.id) == [scene.m1])
+        // 认不出的分类回到默认的"综合"。
         await main.showMemory(category: "daily")
-        #expect(main.memory.category == nil)
+        #expect(main.memory.category == "general")
+        await main.showMemory(category: nil)
+        #expect(main.memory.category == "general")
     }
 
     @Test("the toolbar search field searches the page being shown")
@@ -248,7 +235,7 @@ struct MainWindowModelTests {
         let scene = try await Scene.make()
         let main = main(scene)
         await main.memory.load()
-        #expect(main.searchPrompt == "搜索记忆")
+        #expect(main.searchPrompt == "搜索人物与记忆")
         main.searchText = "工资"
         await main.submitSearch()
         #expect(main.memory.memories.map(\.id) == [scene.m3])

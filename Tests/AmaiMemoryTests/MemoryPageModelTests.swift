@@ -19,14 +19,12 @@ struct MemoryPageBrowsingTests {
         #expect(model.phase == .idle)
         await model.refreshIfNeeded()
         #expect(model.phase == .loaded)
-        // 默认是"全部"：最近的变化，新的在前，包括已撤下的；被合并掉的不在。
-        #expect(model.category == nil)
-        #expect(model.memories.map(\.id) == [scene.m4, scene.m3, scene.m2, scene.m1])
-        #expect(model.retired.isEmpty && model.notes.isEmpty)
-        #expect(model.memories.map(MemoryOrganizer.change) == [.retired, .added, .added, .updated])
-
-        await model.show(category: "general")
+        // 默认是"综合"：没有"全部"这个分类。
+        #expect(model.category == "general")
         #expect(model.memories.map(\.id) == [scene.m2])
+        #expect(model.retired.isEmpty && model.notes.isEmpty)
+        #expect(MemoryOrganizer.categories == ["general", "work", "social", "goals", "health", "finance"])
+
         await model.show(category: "work")
         #expect(model.memories.map(\.id) == [scene.m1])
 
@@ -45,8 +43,8 @@ struct MemoryPageBrowsingTests {
         #expect(!model.isSearchResult && model.retired.count == 1)
     }
 
-    @Test("switching the category closes the detail; the previous version of an updated memory is read on demand")
-    func categoryAndPreviousVersion() async throws {
+    @Test("switching the category closes the detail and collapses what was expanded")
+    func switchingCategory() async throws {
         let scene = try await Scene.make()
         let model = scene.memoryModel()
         await model.show(category: "finance")
@@ -55,25 +53,27 @@ struct MemoryPageBrowsingTests {
         model.editor?.text = "11 月工资 31000 元"
         await model.saveEditor()
         #expect(model.selection == scene.m3)
+        model.toggleExpanded("retired")
+        #expect(model.isExpanded("retired"))
 
-        await model.show(category: nil)
+        // 重新读取同一个分类：展开的状态留着。
+        await model.show(category: "finance")
+        #expect(model.selection == scene.m3 && model.isExpanded("retired"))
+
+        await model.show(category: "work")
         #expect(model.selection == nil)
-        #expect(model.memories.first?.id == scene.m3)
-        #expect(model.previousVersions.isEmpty)
-        await model.loadPreviousVersion(of: scene.m3)
-        #expect(model.previousVersions[scene.m3]?.text == "11 月工资 30000 元")
-        // 重新读取之后缓存作废。
-        await model.load()
-        #expect(model.previousVersions.isEmpty)
+        #expect(model.expanded.isEmpty)
+        #expect(model.memories.map(\.id) == [scene.m1])
     }
 
-    @Test("keyword search finds memories across categories")
+    @Test("keyword search finds memories in every category, whichever category is shown")
     func keywords() async throws {
         let scene = try await Scene.make()
         let model = scene.memoryModel()
-        model.category = nil
+        // 在综合里搜，找到的是工作里的那条。
         model.keywords = "  截图采集 "
         await model.load()
+        #expect(model.category == "general" && model.isSearchResult)
         #expect(model.memories.map(\.id) == [scene.m1])
         #expect(model.submittedKeywords == "截图采集")
 
@@ -84,6 +84,16 @@ struct MemoryPageBrowsingTests {
         model.keywords = "不存在的词语"
         await model.load()
         #expect(model.memories.isEmpty && model.phase == .loaded)
+
+        // 清掉关键词回到当前分类。
+        await model.clearSearch()
+        #expect(!model.isSearchResult && model.memories.map(\.id) == [scene.m2])
+
+        // 结果按分类分组：当前分类在最前面，其余按页面上的顺序。
+        var records: [MemoryRecord] = []
+        for id in [scene.m3, scene.m1, scene.m2] { records.append(try #require(try await scene.memory(id))) }
+        #expect(MemoryOrganizer.searchGroups(records, current: "work").map(\.id) == ["work", "general", "finance"])
+        #expect(MemoryOrganizer.searchGroups(records, current: "social").map(\.id) == ["general", "work", "finance"])
     }
 
     @Test("the detail shows source days, fields, level, basis, protection and the evidence with dead links marked")
@@ -91,7 +101,7 @@ struct MemoryPageBrowsingTests {
         let scene = try await Scene.make()
         let probe = EvidenceProbe()
         let model = scene.memoryModel(opened: probe)
-        await model.show(category: nil)
+        await model.show(category: "finance")
 
         await model.select(scene.m3)
         let m3 = try #require(model.selectedMemory)
@@ -375,8 +385,8 @@ struct MemoryPageGuardTests {
         let scene = try await Scene.make()
         let model = scene.memoryModel(isPreview: true)
         #expect(model.isReadOnly)
-        await model.show(category: nil)
-        #expect(model.memories.count == 4)
+        await model.show(category: "work")
+        #expect(model.memories.count == 1)
         await model.select(scene.m1)
         // 浏览、证据与历史版本照常可用。
         guard case .loaded(let items, _) = model.evidence else { throw ObservationUITestFailure() }

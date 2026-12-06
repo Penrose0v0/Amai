@@ -61,15 +61,16 @@ extension MemoryPageModel {
                 guard merge.keptId != merge.mergedId, let kept = byId[merge.keptId], let merged = byId[merge.mergedId] else { continue }
                 snapshot.suggestions.append(PersonMergeSuggestion(merge: merge, kept: kept.person, merged: merged.person))
             }
-            if let keywords {
-                snapshot.matches = try await source.search(keywords).map { person in
-                    byId[person.id] ?? PersonOverview(person: person, memoryCount: 0, lastMemoryAt: nil)
-                }
-            }
             if let id = people.selectedId, let page = try await loadPersonPage(id, source: source) {
                 // 被并入别的档案之后，旧标识读到的是保留的那份：跟过去。
                 snapshot.selectedId = page.person.id
                 snapshot.page = page
+            }
+        }
+        // 检索不限分区，人物也一样：在哪个分类里搜都能找到人。
+        if let keywords {
+            snapshot.matches = try await source.search(keywords).map { person in
+                byId[person.id] ?? PersonOverview(person: person, memoryCount: 0, lastMemoryAt: nil)
             }
         }
         return snapshot
@@ -127,6 +128,7 @@ extension MemoryPageModel {
             people.page = .loading
             people.showsHistory = false
             people.showsRevisions = false
+            people.showsEvidence = false
         }
         await load()
         if people.selectedId == nil, phase == .loaded { actionError = .notFound }

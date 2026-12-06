@@ -95,7 +95,7 @@ public struct MemoryDeletionPrompt: Sendable, Equatable {
     }
 }
 
-/// 记忆页的状态与操作：按分区与小节浏览有效记忆、"全部"里看最近的变化、关键词检索、查看详情、证据与历史版本；
+/// 记忆页的状态与操作：按分区与小节浏览有效记忆、关键词检索（总是在所有分区里找）、查看详情、证据与历史版本；
 /// 新建、编辑、确认、撤下、删除、调整隐私等级（切换之前全部不可用，见 `isReadOnly`）。
 /// 社交分类按人物组织：人物列表、人物页、合并建议与关联的增减在 `MemoryPageModel+People.swift`。
 @MainActor
@@ -119,22 +119,19 @@ public final class MemoryPageModel {
         case failed(MemoryUIError)
     }
 
-    /// 当前分区；nil 表示"全部"。改动后调用 `load()`（或直接用 `show(category:)`）。
-    public var category: String?
+    /// 当前分区（综合、工作、社交、目标、健康、财务之一）。改动后调用 `load()`（或直接用 `show(category:)`）。
+    public var category: String
     public var keywords = ""
 
     public private(set) var phase = Phase.idle
     /// 当前页的记忆。
-    /// - 某个分区：有效（active）的记忆，按小节与小节内的顺序；
-    /// - "全部"：有效的与已撤下的，按最近一次内容变化的时间从新到旧（最近的变化）；
-    /// - 有关键词时：有效的记忆，按相关度。
+    /// - 没有关键词：当前分区里有效（active）的记忆，按小节与小节内的顺序；
+    /// - 有关键词时：所有分区里有效的记忆，按相关度。没有"全部"这个分区之后，搜索框是跨分区找东西的入口。
     public private(set) var memories: [MemoryRecord] = []
-    /// 当前分区里已撤下的记忆（历史），新的在前。"全部"与检索时为空。
+    /// 当前分区里已撤下的记忆（历史），新的在前。检索时为空。
     public private(set) var retired: [MemoryRecord] = []
-    /// 当前分区里用户手写的笔记（旧 Markdown 记忆里系统区块之外的内容）。"全部"与检索时为空。
+    /// 当前分区里用户手写的笔记（旧 Markdown 记忆里系统区块之外的内容）。检索时为空。
     public private(set) var notes: [NoteRecord] = []
-    /// 最近一次修改之前的版本，按记忆标识。界面在"最近的变化"里按需读取（`loadPreviousVersion`）。
-    public private(set) var previousVersions: [String: MemoryRevision] = [:]
     public private(set) var hasMore = false
     public private(set) var isLoadingMore = false
     /// 当前结果对应的关键词（空表示没有关键词）。
@@ -152,6 +149,10 @@ public final class MemoryPageModel {
     /// 操作成功但需要告诉用户的情况（例如新建时发现已有相同的记忆）。
     public internal(set) var notice: String?
 
+    /// 页面上展开了的折叠内容（一个项目的全部条目、已撤下的记忆、详情里的历史版本之外的各处），按各处自己的键。
+    /// 只是界面状态：换分区时清空。放在这里而不是视图里，是为了换页回来时还在，也便于在预览与测试里摆出各种状态。
+    public var expanded: Set<String> = []
+
     /// 人物：列表、正在看的人物页、合并建议、档案的草稿与等待确认的操作。没有注入人物的读写时始终是空的。
     public var people = PeopleState()
 
@@ -167,7 +168,6 @@ public final class MemoryPageModel {
     private var generation = 0
 
     private let calendar: Calendar
-    private var requestedPrevious: Set<String> = []
 
     /// 分区页里最多列出多少条已撤下的记忆。
     static let retiredLimit = 100
@@ -175,7 +175,10 @@ public final class MemoryPageModel {
     /// 超过这个数的部分仍然可以"加载更多"。
     static let socialLimit = 2000
 
-    public init(env: MemoryManagementEnvironment, category: String? = nil, pageSize: Int = 200, calendar: Calendar = .current) {
+    /// 打开记忆页时的分区：综合。
+    public static let defaultCategory = "general"
+
+    public init(env: MemoryManagementEnvironment, category: String = MemoryPageModel.defaultCategory, pageSize: Int = 200, calendar: Calendar = .current) {
         self.env = env
         self.category = category
         self.pageSize = max(1, pageSize)
@@ -226,10 +229,10 @@ public final class MemoryPageModel {
                     loaded += fresh
                 }
             }
-            // 分区页另外读出这个分区里用户手写的笔记与已撤下的记忆；"全部"与检索不需要。
+            // 分区页另外读出这个分区里用户手写的笔记与已撤下的记忆；检索不需要。
             var categoryNotes: [NoteRecord] = []
             var history: [MemoryRecord] = []
-            if let category, query.keywords == nil {
+            if query.keywords == nil {
                 categoryNotes = try await env.notes(.category(category))
                 var retiredQuery = MemoryQuery()
                 retiredQuery.categories = [category]
@@ -238,7 +241,7 @@ public final class MemoryPageModel {
                 retiredQuery.limit = Self.retiredLimit
                 history = try await env.searchMemories(retiredQuery)
             }
-            let peopleSnapshot = try await loadPeople(category: query.categories.first, keywords: query.keywords)
+            let peopleSnapshot = try await loadPeople(category: category, keywords: query.keywords)
             guard current == generation else { return }
             submittedKeywords = query.keywords ?? ""
             memories = loaded
@@ -246,9 +249,6 @@ public final class MemoryPageModel {
             retired = history
             notes = categoryNotes
             apply(peopleSnapshot)
-            // 内容可能刚被改过：上一版的缓存整体作废，界面会按需重新读取。
-            previousVersions = [:]
-            requestedPrevious = []
             phase = .loaded
         } catch {
             guard current == generation else { return }
@@ -263,14 +263,6 @@ public final class MemoryPageModel {
             people.selectedId = person
             phase = .failed(MemoryUIError(error))
         }
-    }
-
-    /// 读出一条记忆最近一次修改之前的版本（"最近的变化"里显示改动之前的文字）。每条只读一次；读不出来就不显示。
-    public func loadPreviousVersion(of id: String) async {
-        guard requestedPrevious.insert(id).inserted else { return }
-        let current = generation
-        guard let last = try? await env.memoryRevisions(id).last, current == generation else { return }
-        previousVersions[id] = last
     }
 
     public func loadMore() async {
@@ -290,13 +282,14 @@ public final class MemoryPageModel {
         }
     }
 
-    /// 换一个分区（nil 为"全部"）并重新读取。换了分区就收起详情：它说的是上一个分区里的那一条；
-    /// 正在看的人物页也一并收起。
-    public func show(category: String?) async {
+    /// 换一个分区并重新读取。换了分区就收起详情：它说的是上一个分区里的那一条；
+    /// 正在看的人物页与展开了的内容也一并收起。
+    public func show(category: String) async {
         if category != self.category {
             await select(nil)
             people.selectedId = nil
             people.page = .none
+            expanded = []
             // 上一次"识别人物"的结果只留在社交分类里；正在进行的那一次不受影响。
             if people.identification != .running { people.identification = .idle }
         }
@@ -321,17 +314,21 @@ public final class MemoryPageModel {
         await load()
     }
 
+    public func isExpanded(_ key: String) -> Bool {
+        expanded.contains(key)
+    }
+
+    public func toggleExpanded(_ key: String) {
+        if expanded.contains(key) { expanded.remove(key) } else { expanded.insert(key) }
+    }
+
     private func makeQuery(offset: Int) -> MemoryQuery {
         var query = MemoryQuery()
-        if let category { query.categories = [category] }
         let trimmed = keywords.trimmingCharacters(in: .whitespacesAndNewlines)
         query.keywords = trimmed.isEmpty ? nil : trimmed
+        // 检索不限分区；浏览只看当前分区。
+        if query.keywords == nil { query.categories = [category] }
         query.statuses = [.active]
-        if category == nil, query.keywords == nil {
-            // "全部"是最近的变化：新增、改写与撤下都算。
-            query.statuses = [.active, .retired]
-            query.order = .recentlyUpdated
-        }
         query.limit = pageSize + 1
         query.offset = offset
         return query
@@ -410,10 +407,10 @@ public final class MemoryPageModel {
 
     // MARK: 新建与编辑
 
-    /// 开始新建一条用户自己写的记忆，放在当前分区（全部分区时放在综合）。
+    /// 开始新建一条用户自己写的记忆，放在当前分区。
     public func beginCreate() {
         guard writable() else { return }
-        editor = MemoryEditor(creatingIn: category ?? "general")
+        editor = MemoryEditor(creatingIn: category)
     }
 
     public func beginEdit() {
@@ -462,7 +459,8 @@ public final class MemoryPageModel {
                     privacy: .fixed(PrivacyVerdict(level: draft.level, basis: .user))
                 ))
                 editor = nil
-                if draft.category != category, category != nil { category = draft.category }
+                if draft.category != category { category = draft.category }
+                keywords = ""
                 await load()
                 selection = nil
                 await select(creation.id)

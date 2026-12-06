@@ -179,8 +179,9 @@ public struct PeopleState: Sendable, Equatable {
     /// 详情里选中的那条记忆关联的人物。
     public internal(set) var linked: [PersonRecord] = []
 
-    /// 人物页上两处默认收起的内容是否展开：已撤下的记忆、档案的修改记录。换一个人时收起。
+    /// 人物页上三处默认收起的内容是否展开：已撤下的记忆、档案的来源证据、档案的修改记录。换一个人时收起。
     public var showsHistory = false
+    public var showsEvidence = false
     public var showsRevisions = false
 
     public var editor: PersonEditor?

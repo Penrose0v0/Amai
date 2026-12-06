@@ -144,7 +144,7 @@ struct ObservationDetailView: View {
     private var blocks: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text("屏幕文字（\(detail.blocks.count) 块）").font(.headline)
+                Text("屏幕文字（\(detail.blocks.count) 块）").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
                 Spacer()
                 Menu("整条设为") {
                     ForEach(PrivacyLabels.assignable, id: \.self) { level in
@@ -193,7 +193,7 @@ struct ObservationDetailView: View {
 
     private var metadata: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("窗口信息").font(.headline)
+            Text("窗口信息").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
             VStack(spacing: 0) {
                 metadataRow(
                     String(localized: "应用"),

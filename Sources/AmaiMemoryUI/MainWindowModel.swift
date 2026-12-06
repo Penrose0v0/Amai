@@ -71,12 +71,12 @@ public final class MainWindowModel {
         }
     }
 
-    /// 打开记忆页的某个分类（nil 为"全部"）。认不出的分类按"全部"。
+    /// 打开记忆页的某个分类。没有给或认不出的分类按默认的"综合"。
     public func showMemory(category: String?) async {
         page = .memory
         let known = category.flatMap { MemoryOrganizer.categories.contains($0) ? $0 : nil }
         memory.keywords = ""
-        await memory.show(category: known)
+        await memory.show(category: known ?? MemoryPageModel.defaultCategory)
     }
 
     /// 打开一个人的人物页（记忆页的社交分类里）。标识是被并入的旧档案时打开保留的那份。
@@ -134,7 +134,7 @@ public final class MainWindowModel {
     public var searchPrompt: String {
         switch page {
         case .activity: String(localized: "搜索活动")
-        case .memory: memory.showsPeople ? String(localized: "搜索人物与记忆") : String(localized: "搜索记忆")
+        case .memory: memory.peopleAvailable ? String(localized: "搜索人物与记忆") : String(localized: "搜索记忆")
         case .screen: String(localized: "搜索屏幕文字")
         }
     }

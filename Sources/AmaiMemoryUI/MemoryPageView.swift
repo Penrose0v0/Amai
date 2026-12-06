@@ -4,23 +4,23 @@ import SwiftUI
 
 /// 记忆页：Amai 从你的活动里了解到了什么。
 ///
-/// 内容区默认占满宽度（居中的阅读栏），顶部一排分类：全部 / 综合 / 工作 / 社交 / 目标 / 健康 / 财务。
-/// 不同的分类按内容的性质排版（`MemoryOrganizer`）：
-/// - 全部：最近新增、更新或撤下的记忆，按时间分段；改写过的带上改动之前的文字；
-/// - 综合：个人档案，小节名在左、内容在右；
-/// - 工作：按项目，最近有变化的项目在前；
-/// - 目标：长期目标、计划、决策，已完成与已撤下的归在"历史"里；不显示完成百分比；
-/// - 社交：按人物（`PeopleViews.swift`）——人物列表、待确认的合并建议、还没有关联到人物的记忆；点一个人打开人物页；
-/// - 健康、财务：按小节，已撤下的归在"历史"里；财务条目把金额与日期单独列出。
+/// 顶部一排分类：综合 / 工作 / 社交 / 目标 / 健康 / 财务，默认是综合。页面是浅灰的底上放白色的卡片，
+/// 一张卡片是一组内容；不同的分类按内容的性质排版（`MemoryCategoryLayouts.swift`、`PeopleViews.swift`）：
+/// - 综合：个人信息页——"当前状态"在最上面，其余小节各一张卡片，宽度够时排成两栏；
+/// - 工作：一个项目一张卡片，最近有变化的项目在前；条目多的项目只先显示最近的几条；
+/// - 社交：按人物——人物名片在前，合并建议与还没有关联到人物的记忆在后面的"待整理"里；点一个人打开人物页；
+/// - 目标：长期目标在最上面，计划与决策并排，已完成的单独一张，已撤下的收起；不显示完成百分比；
+/// - 健康：按小节的卡片，每条带日期；
+/// - 财务：按小节；有截至日的金额（余额、资产）排成数字，其余的是一笔一笔的记录，金额在右。
 ///
-/// 点一条记忆，右侧打开详情（来源、隐私等级、证据、历史版本，以及编辑、确认、撤下、删除）；关掉后恢复完整宽度。
+/// 点一条记忆，右侧打开详情（`MemoryInspectorView.swift`）；关掉后恢复完整宽度。
+/// 搜索总是在所有分类里找（人物也一样），结果按分类分组，当前分类的排在前面。
 /// 切换之前（`MemoryPageModel.isReadOnly`）只能预览：顶部有说明，编辑类操作不可用。
 /// 所有状态与操作都在 `MemoryPageModel` 里，这里只负责呈现。
 public struct MemoryPageView: View {
     @Bindable var model: MemoryPageModel
     @State private var exportRequest: MemoryExportFormat?
-    @State private var showsRetired = false
-    @State private var contentWidth: CGFloat = PageLayout.readingWidth
+    @State private var contentWidth: CGFloat = PageLayout.boardWidth
     @Environment(\.locale) private var locale
 
     public init(model: MemoryPageModel) {
@@ -34,6 +34,7 @@ public struct MemoryPageView: View {
             content
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+        .background(Surface.canvas)
         .selectionInspector(isPresented: model.selection != nil, deselect: { Task { await model.select(nil) } }) {
             MemoryInspector(model: model)
         }
@@ -68,7 +69,6 @@ public struct MemoryPageView: View {
         }
         .memoryExport(model.export, request: $exportRequest)
         .task { await model.refreshIfNeeded() }
-        .onChange(of: model.category) { showsRetired = false }
         .sheet(isPresented: Binding(get: { model.editor != nil }, set: { if !$0 { model.cancelEditor() } })) {
             MemoryEditorView(model: model)
         }
@@ -88,10 +88,9 @@ public struct MemoryPageView: View {
     // MARK: 分类
 
     private var categoryBar: some View {
-        let items: [(value: String?, title: String)] = [(nil, String(localized: "全部"))]
-            + MemoryOrganizer.categories.map { (Optional($0), MemoryLabels.categoryName($0)) }
+        let items = MemoryOrganizer.categories.map { (value: $0, title: MemoryLabels.categoryName($0)) }
         return HStack(spacing: 8) {
-            TabStrip(items: items, selection: model.category) { category in
+            TabStrip(items: items, selection: model.category, raised: true) { category in
                 Task {
                     // 在人物页上再点一次"社交"：回到人物列表。
                     if category == model.category, model.people.selectedId != nil { await model.closePerson() }
@@ -100,10 +99,10 @@ public struct MemoryPageView: View {
             }
             if model.phase == .loading { ProgressView().controlSize(.small) }
         }
-        .frame(maxWidth: PageLayout.readingWidth, alignment: .leading)
+        .frame(maxWidth: PageLayout.boardWidth, alignment: .leading)
         .padding(.horizontal, PageLayout.horizontalPadding)
-        .padding(.top, 10)
-        .padding(.bottom, 4)
+        .padding(.top, 12)
+        .padding(.bottom, 2)
         .frame(maxWidth: .infinity)
     }
 
@@ -138,11 +137,11 @@ public struct MemoryPageView: View {
         if isEmpty {
             empty
         } else {
-            PageScroll {
-                VStack(alignment: .leading, spacing: 28) {
+            PageScroll(maxWidth: PageLayout.boardWidth) {
+                VStack(alignment: .leading, spacing: PageLayout.cardSpacing) {
                     if model.selection == nil, model.people.selectedId == nil, model.actionError != nil || model.notice != nil {
                         MemoryActionMessage(error: model.actionError, notice: model.notice)
-                            .padding(.horizontal, PageLayout.rowInset)
+                            .padding(.horizontal, BoardLayout.inset)
                     }
                     page
                     footer
@@ -153,33 +152,33 @@ public struct MemoryPageView: View {
     }
 
     private var isEmpty: Bool {
-        if model.showsPeople {
-            if model.isSearchResult { return model.memories.isEmpty && model.people.matches.isEmpty }
-            if !model.people.overview.isEmpty { return false }
-        }
+        if model.isSearchResult { return model.memories.isEmpty && model.people.matches.isEmpty }
+        if model.showsPeople, !model.people.overview.isEmpty { return false }
         return model.memories.isEmpty && model.retired.isEmpty && model.notes.isEmpty
     }
+
+    private var twoColumns: Bool { contentWidth >= PageLayout.twoColumnWidth }
 
     @ViewBuilder
     private var page: some View {
         if model.isSearchResult {
-            if model.showsPeople, !model.people.matches.isEmpty { PeopleSearchLayout(model: model) }
-            if !model.memories.isEmpty || !model.showsPeople { MemorySearchLayout(model: model) }
+            if !model.people.matches.isEmpty { PeopleSearchLayout(model: model) }
+            if !model.memories.isEmpty { MemorySearchLayout(model: model) }
         } else if model.showsPeople {
-            SocialPeopleLayout(model: model, showsRetired: $showsRetired)
-        } else if let category = model.category {
+            SocialPeopleLayout(model: model)
+        } else {
+            let category = model.category
             if !model.notes.isEmpty { MemoryNotesBlock(notes: model.notes) }
             switch category {
-            case "general": MemoryProfileLayout(model: model, groups: groups(category), wide: contentWidth >= 600)
+            case "general": MemoryProfileLayout(model: model, groups: groups(category), twoColumns: twoColumns)
             case "work": MemoryProjectsLayout(model: model, groups: MemoryOrganizer.projects(model.memories))
-            case "goals": MemoryGoalsLayout(model: model, groups: groups(category))
-            default: MemorySectionsLayout(model: model, groups: groups(category))
+            case "goals": MemoryGoalsLayout(model: model, groups: groups(category), twoColumns: twoColumns)
+            case "finance": MemoryFinanceLayout(model: model, groups: groups(category))
+            default: MemorySectionsLayout(model: model, category: category, groups: groups(category), twoColumns: twoColumns)
             }
-            if category != "goals", !model.retired.isEmpty {
-                MemoryRetiredBlock(model: model, records: model.retired, expanded: $showsRetired)
+            if !model.retired.isEmpty {
+                MemoryRetiredBlock(model: model, records: model.retired, expanded: model.expansion("retired"))
             }
-        } else {
-            MemoryRecentLayout(model: model)
         }
     }
 
@@ -194,7 +193,7 @@ public struct MemoryPageView: View {
         } else if model.hasMore {
             Button("加载更多") { Task { await model.loadMore() } }
                 .buttonStyle(.link)
-                .padding(.horizontal, PageLayout.rowInset)
+                .padding(.horizontal, BoardLayout.inset)
         }
     }
 
@@ -203,21 +202,15 @@ public struct MemoryPageView: View {
         if model.isSearchResult {
             ContentUnavailableView {
                 Label(
-                    model.showsPeople ? String(localized: "没有找到符合条件的人物或记忆") : String(localized: "没有找到符合条件的记忆"),
+                    model.peopleAvailable ? String(localized: "没有找到符合条件的人物或记忆") : String(localized: "没有找到符合条件的记忆"),
                     systemImage: "magnifyingglass"
                 )
             } description: {
-                Text(model.category == nil
-                     ? String(localized: "可以换一个关键词。")
-                     : String(localized: "可以换一个关键词，或者在全部记忆里查找。"))
-            } actions: {
-                if model.category != nil {
-                    Button("在全部记忆里查找") { Task { await model.show(category: nil) } }
-                }
+                Text("可以换一个关键词。")
             }
         } else if model.showsPeople {
             ContentUnavailableView {
-                Label("还没有人物，也没有社交记忆", systemImage: "sparkles")
+                Label("还没有人物，也没有社交记忆", systemImage: "person.2")
             } description: {
                 Text("Amai 整理记忆时会记下你提到的人，并把和他们有关的记忆归在一起。你也可以自己新建。")
             } actions: {
@@ -229,8 +222,8 @@ public struct MemoryPageView: View {
         } else {
             ContentUnavailableView {
                 Label(
-                    model.category.map { String(localized: "「\(MemoryLabels.categoryName($0))」里还没有记忆") } ?? String(localized: "还没有记忆"),
-                    systemImage: "sparkles"
+                    String(localized: "「\(MemoryLabels.categoryName(model.category))」里还没有记忆"),
+                    systemImage: MemoryLabels.categorySymbol(model.category)
                 )
             } description: {
                 Text("Amai 会从你的活动里了解你，把值得长期记住的内容整理在这里。你也可以自己写一条。")
@@ -242,22 +235,68 @@ public struct MemoryPageView: View {
     }
 }
 
+extension MemoryPageModel {
+    /// 一处折叠内容的展开状态，包成绑定交给视图。
+    func expansion(_ key: String) -> Binding<Bool> {
+        Binding(get: { self.isExpanded(key) }, set: { open in
+            if open { self.expanded.insert(key) } else { self.expanded.remove(key) }
+        })
+    }
+}
+
+/// 记忆页上卡片之外的文字（分组标题、提示）离内容左缘的距离：与卡片的圆角错开一点，不贴着边。
+enum BoardLayout {
+    static let inset: CGFloat = 4
+}
+
+/// 页面上一组卡片的标题（"人物""待整理"）。
+struct BoardHeading: View {
+    let title: String
+    var detail: String?
+    /// 次要的一组（管理类的内容）用小一号、次要颜色的标题。
+    var minor = false
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(title)
+                .font(minor ? .subheadline.weight(.semibold) : .title3.weight(.semibold))
+                .foregroundStyle(minor ? .secondary : .primary)
+            if let detail {
+                Text(detail)
+                    .font(.callout)
+                    .foregroundStyle(.tertiary)
+            }
+        }
+        .padding(.horizontal, BoardLayout.inset)
+    }
+}
+
 // MARK: - 一条记忆
 
-/// 列表里的一条记忆：正文，下面一行很轻的说明（位置、变化、日期、受保护、较高的隐私等级），财务条目右侧是金额。
+/// 卡片里的一条记忆：正文在左（开头的标签单独排成一枚小标记），右侧是很轻的说明——日期、受保护、不对外开放的隐私等级；
+/// 财务条目右侧是金额。需要标出所在位置时（检索结果、人物页），位置写在正文下面。
 struct MemoryEntryRow: View {
     enum Caption {
+        /// 不写日期（综合里的个人信息）。
+        case none
         /// 分类页里：日期。
         case date
-        /// 检索结果里：分类与小节。
+        /// 人物页里：分类与小节。
         case location
-        /// "全部"里：发生了什么、在哪个分类，以及改动之前的文字。
-        case change
+        /// 检索结果里（已经按分类分了组）：小节。
+        case section
+    }
+
+    enum Style {
+        case regular
+        /// 一页里最要紧的那一组（当前状态、长期目标）：字大一号。
+        case lead
     }
 
     let record: MemoryRecord
     @Bindable var model: MemoryPageModel
     var caption = Caption.date
+    var style = Style.regular
     /// 已撤下、已完成的条目用次要颜色。
     var dimmed = false
     /// 人物页上的条目：右键可以解除它与这个人的关联。
@@ -265,24 +304,28 @@ struct MemoryEntryRow: View {
     @Environment(\.locale) private var locale
 
     var body: some View {
-        SelectableRow(isSelected: model.selection == record.id) {
+        SelectableRow(isSelected: model.selection == record.id, compact: true) {
             Task { await model.select(model.selection == record.id ? nil : record.id) }
         } content: {
-            HStack(alignment: .firstTextBaseline, spacing: 16) {
-                VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                VStack(alignment: .leading, spacing: 3) {
                     text
-                    if caption == .change, MemoryOrganizer.change(record) == .updated,
-                       let previous = model.previousVersions[record.id], !MemoryPageModel.identical(previous.text, record.text) {
-                        Text("此前：\(previous.text)")
-                            .font(.callout)
+                    if let place = Self.place(record, caption: caption, locale: locale) {
+                        Text(place)
+                            .font(.caption)
                             .foregroundStyle(.tertiary)
-                            .lineLimit(2)
+                            .lineLimit(1)
                     }
-                    meta
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 if let amount = MemoryOrganizer.amount(record) {
-                    MemoryAmountView(amount: amount, calendar: model.displayCalendar)
+                    // 有金额的条目：日期、等级与受保护的标记都写在金额下面，金额一列才对得齐。
+                    MemoryAmountView(
+                        amount: amount, now: model.currentTime, calendar: model.displayCalendar,
+                        note: Self.levelNote(record), locked: record.isUserProtected
+                    )
+                } else {
+                    meta
                 }
             }
         }
@@ -291,562 +334,128 @@ struct MemoryEntryRow: View {
                 Button("解除关联…") { model.requestUnlink(person: person, memory: record) }
             }
         }
-        .task(id: record.id) {
-            if caption == .change, MemoryOrganizer.change(record) == .updated { await model.loadPreviousVersion(of: record.id) }
-        }
     }
 
     private var text: some View {
         let parts = MemoryOrganizer.leadingTag(MemoryOrganizer.listText(record))
-        let tag = parts.tag.map { Text(verbatim: "\($0)  ").font(.callout.weight(.semibold)).foregroundStyle(.secondary) } ?? Text(verbatim: "")
-        return (tag + Text(parts.body))
-            .foregroundStyle(dimmed || record.status != .active ? .secondary : .primary)
-            .lineSpacing(3)
-            .lineLimit(8)
-            .multilineTextAlignment(.leading)
-            .fixedSize(horizontal: false, vertical: true)
+        return HStack(alignment: .firstTextBaseline, spacing: 7) {
+            if let tag = parts.tag { TagChip(text: tag) }
+            Text(parts.body)
+                .font(style == .lead ? .title3 : .body)
+                .foregroundStyle(dimmed || record.status != .active ? .secondary : .primary)
+                .lineSpacing(style == .lead ? 4 : 3)
+                .lineLimit(8)
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+        }
     }
 
+    /// 右侧的说明。
+    @ViewBuilder
     private var meta: some View {
-        HStack(spacing: 6) {
-            Text(Self.captionText(record, caption: caption, model: model, locale: locale))
-                .lineLimit(1)
-            if record.isUserProtected {
-                Image(systemName: "lock.fill")
-                    .font(.system(size: 9))
-                    .help(String(localized: "受你的保护"))
-                    .accessibilityLabel(Text("受你的保护"))
+        let label = Self.metaText(record, caption: caption, model: model, locale: locale)
+        if !label.isEmpty || record.isUserProtected {
+            HStack(spacing: 5) {
+                if record.isUserProtected {
+                    Image(systemName: "lock.fill")
+                        .font(.system(size: 9))
+                        .help(String(localized: "受你的保护"))
+                        .accessibilityLabel(Text("受你的保护"))
+                }
+                if !label.isEmpty {
+                    Text(label).lineLimit(1)
+                }
             }
+            .font(.caption)
+            .foregroundStyle(.tertiary)
+            .fixedSize()
         }
-        .font(.caption)
-        .foregroundStyle(.tertiary)
     }
 
-    /// 说明行的文字。等级只在 L2 及以上时写出来：多数记忆是 L0 / L1，每行都标一遍只是噪音；完整的等级在详情里。
-    static func captionText(_ record: MemoryRecord, caption: Caption, model: MemoryPageModel, locale: Locale) -> String {
+    /// 列表里只标出不对外开放的等级（L3 受限、L4 仅本机）：健康、财务里几乎每条都是 L2，每行标一遍只是噪音。
+    /// 完整的等级在详情里。
+    static func levelNote(_ record: MemoryRecord) -> String? {
+        guard let level = record.privacyLevel, level.rawValue >= 3 else { return nil }
+        return PrivacyLabels.name(level)
+    }
+
+    static func metaText(_ record: MemoryRecord, caption: Caption, model: MemoryPageModel, locale: Locale) -> String {
         var parts: [String] = []
-        let calendar = model.displayCalendar
-        switch caption {
-        case .date:
+        if let note = levelNote(record) { parts.append(note) }
+        if caption == .date {
+            let calendar = model.displayCalendar
             parts.append(DayText.monthDay(MemoryOrganizer.day(of: record, calendar: calendar), now: model.currentTime, calendar: calendar, locale: locale))
-        case .location:
-            parts.append(location(record, locale: locale))
-        case .change:
-            parts.append(changeName(MemoryOrganizer.change(record)))
-            parts.append(location(record, locale: locale))
-            if DayText.relativeName(record.updatedAt, now: model.currentTime, calendar: calendar) == nil {
-                parts.append(DayText.monthDay(record.updatedAt, now: model.currentTime, calendar: calendar, locale: locale))
-            }
         }
-        if let level = record.privacyLevel, level.rawValue >= 2 { parts.append(PrivacyLabels.name(level)) }
         return parts.joined(separator: " · ")
+    }
+
+    /// 正文下面标出的位置；不需要标时为 nil。
+    static func place(_ record: MemoryRecord, caption: Caption, locale: Locale) -> String? {
+        switch caption {
+        case .location: location(record, locale: locale)
+        case .section: sectionName(record, locale: locale)
+        case .none, .date: nil
+        }
     }
 
     /// "工作 · Lumen"：分类与小节（推荐小节用界面语言）。
     static func location(_ record: MemoryRecord, locale: Locale) -> String {
         let category = MemoryLabels.categoryName(record.category)
-        guard let section = record.section else { return category }
-        let language = MemoryOrganizer.language(for: locale)
-        let known = MemoryOrganizer.knownSections(record.category).first { $0.names.contains(section) }
-        return "\(category) · \(known?.name(language) ?? section)"
+        guard let section = sectionName(record, locale: locale) else { return category }
+        return "\(category) · \(section)"
     }
 
-    static func changeName(_ change: MemoryOrganizer.Change) -> String {
-        switch change {
-        case .added: String(localized: "新增")
-        case .updated: String(localized: "更新")
-        case .retired: String(localized: "已撤下")
-        }
+    /// 小节的名称（推荐小节用界面语言）；不属于任何小节时为 nil。
+    static func sectionName(_ record: MemoryRecord, locale: Locale) -> String? {
+        guard let section = record.section else { return nil }
+        let language = MemoryOrganizer.language(for: locale)
+        let known = MemoryOrganizer.knownSections(record.category).first { $0.names.contains(section) }
+        return known?.name(language) ?? section
     }
 }
 
-/// 财务条目右侧的金额与日期。
+/// 财务条目右侧的金额；下面一行是日期，以及需要标出的等级与受保护的标记。
 struct MemoryAmountView: View {
     let amount: MemoryOrganizer.Amount
+    let now: Date
     let calendar: Calendar
+    var note: String?
+    var locked = false
     @Environment(\.locale) private var locale
 
     var body: some View {
-        VStack(alignment: .trailing, spacing: 3) {
+        let caption = Self.caption(amount, note: note, now: now, calendar: calendar, locale: locale)
+        VStack(alignment: .trailing, spacing: 2) {
             Text(verbatim: [amount.amount, amount.currency].compactMap { $0 }.joined(separator: " "))
-                .font(.callout.monospacedDigit().weight(.medium))
+                .font(.body.monospacedDigit().weight(.medium))
                 .lineLimit(1)
-            if let date = amount.date {
-                Text(dateText(date))
-                    .font(.caption.monospacedDigit())
-                    .foregroundStyle(.tertiary)
-                    .lineLimit(1)
+            if !caption.isEmpty || locked {
+                HStack(spacing: 5) {
+                    if locked {
+                        Image(systemName: "lock.fill")
+                            .font(.system(size: 9))
+                            .help(String(localized: "受你的保护"))
+                            .accessibilityLabel(Text("受你的保护"))
+                    }
+                    if !caption.isEmpty { Text(caption).lineLimit(1) }
+                }
+                .font(.caption.monospacedDigit())
+                .foregroundStyle(.tertiary)
             }
         }
         .fixedSize()
     }
 
-    private func dateText(_ key: String) -> String {
+    static func caption(_ amount: MemoryOrganizer.Amount, note: String?, now: Date, calendar: Calendar, locale: Locale) -> String {
+        [note, amount.date.map { dateText($0, isAsOf: amount.isAsOf, now: now, calendar: calendar, locale: locale) }]
+            .compactMap { $0 }.joined(separator: " · ")
+    }
+
+    /// "11月27日"（不是今年时带年份）；余额这样的截至日写成"截至 12月5日"。
+    static func dateText(_ key: String, isAsOf: Bool, now: Date, calendar: Calendar, locale: Locale) -> String {
         guard let day = MemoryLabels.day(fromKey: key, calendar: calendar) else { return key }
-        let text = day.formatted(Date.FormatStyle(date: .abbreviated, time: .omitted, locale: locale))
-        return amount.isAsOf ? String(localized: "截至 \(text)") : text
-    }
-}
-
-// MARK: - 各分类的排版
-
-/// 全部：最近的变化，按时间分段。
-struct MemoryRecentLayout: View {
-    @Bindable var model: MemoryPageModel
-    @Environment(\.locale) private var locale
-
-    var body: some View {
-        let groups = MemoryOrganizer.recent(model.memories, now: model.currentTime, calendar: model.displayCalendar)
-        ForEach(groups) { group in
-            VStack(alignment: .leading, spacing: 4) {
-                GroupHeader(title(group.period))
-                    .padding(.bottom, 2)
-                ForEach(group.memories) { record in
-                    MemoryEntryRow(record: record, model: model, caption: .change)
-                }
-            }
-        }
-    }
-
-    private func title(_ period: MemoryOrganizer.Period) -> String {
-        switch period {
-        case .today: return String(localized: "今天")
-        case .yesterday: return String(localized: "昨天")
-        case .lastWeek: return String(localized: "过去 7 天")
-        case .month(let start):
-            let calendar = model.displayCalendar
-            return start.formatted(Date.FormatStyle(locale: locale, calendar: calendar, timeZone: calendar.timeZone).year().month(.wide))
-        }
-    }
-}
-
-/// 综合：个人档案。宽度够时小节名在左、内容在右；窄时小节名在上。
-struct MemoryProfileLayout: View {
-    @Bindable var model: MemoryPageModel
-    let groups: [MemoryOrganizer.Group]
-    let wide: Bool
-
-    static let labelWidth: CGFloat = 132
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            ForEach(Array(groups.enumerated()), id: \.element.id) { index, group in
-                if index > 0 { Divider().padding(.horizontal, PageLayout.rowInset) }
-                if wide {
-                    HStack(alignment: .top, spacing: 4) {
-                        Text(group.title ?? String(localized: "其他"))
-                            .font(.callout.weight(.semibold))
-                            .foregroundStyle(.secondary)
-                            .frame(width: Self.labelWidth, alignment: .leading)
-                            .padding(.leading, PageLayout.rowInset)
-                            .padding(.top, 11)
-                        rows(group)
-                    }
-                } else {
-                    VStack(alignment: .leading, spacing: 2) {
-                        MinorHeader(group.title ?? String(localized: "其他"))
-                        rows(group)
-                    }
-                }
-            }
-        }
-    }
-
-    private func rows(_ group: MemoryOrganizer.Group) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            ForEach(group.memories) { MemoryEntryRow(record: $0, model: model) }
-        }
-    }
-}
-
-/// 工作：按项目。
-struct MemoryProjectsLayout: View {
-    @Bindable var model: MemoryPageModel
-    let groups: [MemoryOrganizer.Group]
-    @Environment(\.locale) private var locale
-
-    var body: some View {
-        ForEach(groups) { group in
-            VStack(alignment: .leading, spacing: 2) {
-                GroupHeader(group.title ?? String(localized: "未归入项目"))
-                if let latest = group.memories.first?.updatedAt {
-                    Text("最近更新于 \(DayText.monthDay(latest, now: model.currentTime, calendar: model.displayCalendar, locale: locale))")
-                        .font(.caption)
-                        .foregroundStyle(.tertiary)
-                        .padding(.horizontal, PageLayout.rowInset)
-                        .padding(.bottom, 4)
-                }
-                ForEach(group.memories) { MemoryEntryRow(record: $0, model: model) }
-            }
-        }
-    }
-}
-
-/// 目标：现在的目标、计划与决策在前；已完成与已撤下的归在"历史"里。不显示完成百分比——数据里没有，也不去推断。
-struct MemoryGoalsLayout: View {
-    @Bindable var model: MemoryPageModel
-    let groups: [MemoryOrganizer.Group]
-
-    var body: some View {
-        let current = groups.filter { $0.key != "done" }
-        let done = groups.first { $0.key == "done" }
-        ForEach(current) { group in
-            VStack(alignment: .leading, spacing: 2) {
-                GroupHeader(group.title ?? String(localized: "其他"))
-                    .padding(.bottom, 2)
-                ForEach(group.memories) { MemoryEntryRow(record: $0, model: model) }
-            }
-        }
-        if done != nil || !model.retired.isEmpty {
-            VStack(alignment: .leading, spacing: 10) {
-                Divider().padding(.horizontal, PageLayout.rowInset)
-                GroupHeader(String(localized: "历史"))
-                if let done {
-                    VStack(alignment: .leading, spacing: 2) {
-                        MinorHeader(done.title ?? String(localized: "已完成"))
-                        ForEach(done.memories) { MemoryEntryRow(record: $0, model: model, dimmed: true) }
-                    }
-                }
-                if !model.retired.isEmpty {
-                    VStack(alignment: .leading, spacing: 2) {
-                        MinorHeader(String(localized: "已撤下"))
-                        ForEach(model.retired) { MemoryEntryRow(record: $0, model: model, dimmed: true) }
-                    }
-                }
-            }
-        }
-    }
-}
-
-/// 社交、健康、财务：按小节。
-struct MemorySectionsLayout: View {
-    @Bindable var model: MemoryPageModel
-    let groups: [MemoryOrganizer.Group]
-
-    var body: some View {
-        ForEach(groups) { group in
-            VStack(alignment: .leading, spacing: 2) {
-                GroupHeader(group.title ?? String(localized: "其他"))
-                    .padding(.bottom, 2)
-                ForEach(group.memories) { MemoryEntryRow(record: $0, model: model) }
-            }
-        }
-    }
-}
-
-/// 检索结果：按相关度，每条标出所在的分类与小节。
-struct MemorySearchLayout: View {
-    @Bindable var model: MemoryPageModel
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            HStack(alignment: .firstTextBaseline, spacing: 10) {
-                MinorHeader(
-                    model.category.map { String(localized: "在「\(MemoryLabels.categoryName($0))」里找到 \(model.memories.count) 条") }
-                        ?? String(localized: "找到 \(model.memories.count) 条记忆")
-                )
-                if model.category != nil {
-                    Button("在全部记忆里查找") { Task { await model.show(category: nil) } }
-                        .buttonStyle(.link)
-                        .font(.subheadline)
-                }
-            }
-            .padding(.bottom, 8)
-            ForEach(model.memories) { MemoryEntryRow(record: $0, model: model, caption: .location) }
-        }
-    }
-}
-
-/// 这个分类里你自己写下的笔记（旧 Markdown 记忆里 Amai 整理的部分之外的内容）。原样显示，Amai 不会改动。
-struct MemoryNotesBlock: View {
-    let notes: [NoteRecord]
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            MinorHeader(String(localized: "我的笔记"))
-            ForEach(notes) { note in
-                MarkdownView(note.body.trimmingCharacters(in: .whitespacesAndNewlines))
-                    .padding(.horizontal, PageLayout.rowInset)
-            }
-            Divider()
-                .padding(.horizontal, PageLayout.rowInset)
-                .padding(.top, 12)
-        }
-    }
-}
-
-/// 已撤下的记忆（一个分类里的，或一个人关联的）：默认收起的一行，展开后按撤下的时间从新到旧。
-struct MemoryRetiredBlock: View {
-    @Bindable var model: MemoryPageModel
-    let records: [MemoryRecord]
-    /// 人物页上：条目标出所在的分类，右键可以解除关联。
-    var person: PersonRecord?
-    @Binding var expanded: Bool
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Divider().padding(.horizontal, PageLayout.rowInset).padding(.bottom, 8)
-            // 不用 DisclosureGroup：它在 macOS 上会把内容额外缩进，与上面的条目对不齐。
-            Button {
-                withAnimation(.easeInOut(duration: 0.15)) { expanded.toggle() }
-            } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 10, weight: .semibold))
-                        .rotationEffect(.degrees(expanded ? 90 : 0))
-                    Text("历史 · 已撤下 \(records.count) 条")
-                        .font(.subheadline.weight(.semibold))
-                }
-                .foregroundStyle(.secondary)
-                .padding(.horizontal, PageLayout.rowInset)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            if expanded {
-                ForEach(records) {
-                    MemoryEntryRow(record: $0, model: model, caption: person == nil ? .date : .location, dimmed: true, unlinkFrom: person)
-                }
-            }
-        }
-    }
-}
-
-// MARK: - 详情
-
-/// 右侧的详情：选中的那条记忆。
-struct MemoryInspector: View {
-    @Bindable var model: MemoryPageModel
-
-    var body: some View {
-        InspectorScaffold(title: String(localized: "记忆"), close: { Task { await model.select(nil) } }) {
-            switch model.detail {
-            case .none:
-                EmptyView()
-            case .loading:
-                ProgressView().frame(maxWidth: .infinity).padding(.top, 40)
-            case .missing:
-                MemoryInspectorMessage(symbol: "trash", title: String(localized: "这条记忆已不存在"), detail: String(localized: "它可能刚被删除。"))
-            case .failed(let error):
-                MemoryInspectorMessage(symbol: "exclamationmark.triangle", title: String(localized: "无法读取这条记忆"), detail: error.message)
-            case .loaded(let record):
-                MemoryDetailView(model: model, record: record)
-                    .id(record.id)
-            }
-        }
-    }
-}
-
-struct MemoryInspectorMessage: View {
-    let symbol: String
-    let title: String
-    let detail: String
-
-    var body: some View {
-        VStack(spacing: 6) {
-            Image(systemName: symbol)
-                .font(.title2)
-                .foregroundStyle(.tertiary)
-            Text(title).font(.headline)
-            Text(detail)
-                .font(.callout)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.top, 40)
-    }
-}
-
-struct MemoryDetailView: View {
-    @Bindable var model: MemoryPageModel
-    let record: MemoryRecord
-    @Environment(\.locale) private var locale
-
-    private var editable: Bool { !model.isReadOnly && !model.isWorking }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            VStack(alignment: .leading, spacing: 6) {
-                Text(headline)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                Text(record.text)
-                    .font(.title3)
-                    .lineSpacing(3)
-                    .textSelection(.enabled)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            actions
-            MemoryActionMessage(error: model.actionError, notice: model.notice)
-            protection
-            Divider()
-            facts
-            if model.peopleAvailable {
-                Divider()
-                RelatedPeopleSection(model: model, record: record)
-            }
-            Divider()
-            EvidenceSection(phase: model.evidence, canOpen: model.canOpenEvidence) { model.open($0) }
-            Divider()
-            history
-        }
-    }
-
-    /// "工作 · Lumen"，不再有效时加上状态。
-    private var headline: String {
-        let location = MemoryEntryRow.location(record, locale: locale)
-        return record.status == .active ? location : "\(location) · \(MemoryLabels.status(record.status))"
-    }
-
-    /// 四个操作。详情栏窄、文字长（英文、日文）时排成两行，不截断按钮上的字。
-    private var actions: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 8) {
-                edit
-                confirm
-                retire
-                delete
-                if model.isWorking { ProgressView().controlSize(.small) }
-            }
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 8) {
-                    edit
-                    confirm
-                    if model.isWorking { ProgressView().controlSize(.small) }
-                }
-                HStack(spacing: 8) {
-                    retire
-                    delete
-                }
-            }
-        }
-    }
-
-    private var edit: some View {
-        Button("编辑") { model.beginEdit() }
-            .disabled(!editable || record.status != .active)
-    }
-
-    private var confirm: some View {
-        Button("确认") { Task { await model.confirmSelected() } }
-            .disabled(!editable || record.status != .active || record.confirmedAt != nil)
-            .help("确认这条记忆是对的。确认过的记忆，Amai 不会自动改写、合并、撤下或删除。")
-    }
-
-    private var retire: some View {
-        Button("撤下") { Task { await model.retireSelected() } }
-            .disabled(!editable || record.status != .active)
-            .help("这条记忆不再有效：不再出现在记忆里，历史版本保留。")
-    }
-
-    private var delete: some View {
-        Button("删除…", role: .destructive) { Task { await model.requestDeleteSelected() } }
-            .disabled(!editable)
-    }
-
-    private var facts: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            DerivedPrivacyRow(level: record.privacyLevel, basis: record.privacyBasis, editable: editable) { level in
-                Task { await model.setLevel(level) }
-            }
-            MemoryFactRow(label: String(localized: "来源日期")) {
-                Text(record.sourceDays.isEmpty ? String(localized: "没有记录") : record.sourceDays.joined(separator: "、"))
-                    .textSelection(.enabled)
-            }
-            if !record.attributes.isEmpty {
-                MemoryFactRow(label: String(localized: "结构化字段")) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        ForEach(record.attributes.keys.sorted(), id: \.self) { key in
-                            // 字段名与值是数据里的原样写法，不随界面语言变化。
-                            Text(verbatim: "\(key): \(record.attributes[key] ?? "")").textSelection(.enabled)
-                        }
-                    }
-                }
-            }
-            MemoryFactRow(label: String(localized: "由来")) {
-                Text(MemoryLabels.origin(record.origin))
-            }
-            MemoryFactRow(label: String(localized: "更新于")) {
-                Text(record.updatedAt.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened, locale: locale)))
-            }
-        }
-    }
-
-    @ViewBuilder
-    private var protection: some View {
-        let reasons = MemoryLabels.protectionReasons(record)
-        if reasons.isEmpty {
-            Text("这条记忆由 Amai 整理，之后的整理可以改写、合并或撤下它。你编辑或确认之后，它就受你的保护。")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-        } else {
-            Label {
-                Text("受你的保护（\(reasons.joined(separator: "、"))）：Amai 不会自动改写、合并、撤下或删除它。")
-                    .fixedSize(horizontal: false, vertical: true)
-            } icon: {
-                Image(systemName: "lock.fill")
-            }
-            .font(.callout)
-        }
-    }
-
-    @ViewBuilder
-    private var history: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text("历史版本").font(.headline)
-                Spacer()
-                if model.revisions == .hidden {
-                    Button("查看历史版本") { Task { await model.showRevisions() } }
-                        .buttonStyle(.link)
-                } else {
-                    Button("收起") { model.hideRevisions() }
-                        .buttonStyle(.link)
-                }
-            }
-            switch model.revisions {
-            case .hidden:
-                Text("每次修改都会留下修改前的版本，只有你能查看。")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            case .loading:
-                ProgressView().controlSize(.small)
-            case .failed(let error):
-                Text("历史版本没有读出来：\(error.message)")
-                    .font(.callout)
-                    .foregroundStyle(.orange)
-            case .loaded(let revisions):
-                if revisions.isEmpty {
-                    Text("这条记忆还没有被修改过。")
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                } else {
-                    ForEach(Array(revisions.enumerated().reversed()), id: \.offset) { _, revision in
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(revision.text)
-                                .font(.callout)
-                                .textSelection(.enabled)
-                                .fixedSize(horizontal: false, vertical: true)
-                            Text(Self.revisionCaption(revision, locale: locale))
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                        Divider()
-                    }
-                }
-            }
-        }
-    }
-
-    /// "某时由谁替换掉的"：历史版本记下的是修改之前的内容，时间与写入者是把它替换掉的那次修改。
-    static func revisionCaption(_ revision: MemoryRevision, locale: Locale) -> String {
-        let time = revision.changedAt.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened, locale: locale))
-        let author = MemoryLabels.origin(revision.changedBy)
-        let section = revision.section ?? String(localized: "未分小节")
-        return String(localized: "\(time) 被替换（\(author)）· 当时在「\(section)」· \(MemoryLabels.status(revision.status))")
+        let text = DayText.monthDay(day, now: now, calendar: calendar, locale: locale)
+        return isAsOf ? String(localized: "截至 \(text)") : text
     }
 }
 

@@ -3,7 +3,7 @@ import AmaiMemory
 import AmaiStore
 import Foundation
 
-/// 记忆页的内容组织：把一页记忆排成"最近的变化"、档案式的小节、按项目、按目标的状态。
+/// 记忆页的内容组织：把一个分类的记忆排成档案式的小节、按项目、按目标的状态。
 ///
 /// 只用主数据库里已有的字段（分区、小节、状态、创建与更新时间、结构化字段），不调用模型，也不推断实体：
 /// - 工作按项目，是因为工作分区的小节名就是项目名；
@@ -110,53 +110,79 @@ enum MemoryOrganizer {
         }
     }
 
-    // MARK: 最近的变化
+    // MARK: 卡片
 
-    /// 一条记忆最近发生了什么。只看状态与两个时间：没有被改过的是"新增"，改过的是"更新"，撤下的是"已撤下"。
-    enum Change: Equatable {
-        case added, updated, retired
-    }
-
-    static func change(_ record: MemoryRecord) -> Change {
-        if record.status == .retired { return .retired }
-        // 创建时两个时间写的是同一个值；之后每次改写、换小节、合并都会更新 updatedAt。
-        return record.updatedAt > record.createdAt ? .updated : .added
-    }
-
-    enum Period: Hashable {
-        case today, yesterday, lastWeek
-        /// 更早的按月：这个月的第一天。
-        case month(Date)
-    }
-
-    struct RecentGroup: Identifiable, Equatable {
-        let period: Period
-        let memories: [MemoryRecord]
-        var id: Period { period }
-    }
-
-    /// 把按更新时间从新到旧排好的记忆分成：今天、昨天、过去 7 天、更早的各个月。保持传入的顺序。
-    static func recent(_ memories: [MemoryRecord], now: Date, calendar: Calendar) -> [RecentGroup] {
-        let today = calendar.startOfDay(for: now)
-        let yesterday = calendar.date(byAdding: .day, value: -1, to: today) ?? today.addingTimeInterval(-86_400)
-        let weekAgo = calendar.date(byAdding: .day, value: -6, to: today) ?? today.addingTimeInterval(-6 * 86_400)
-        var order: [Period] = []
-        var buckets: [Period: [MemoryRecord]] = [:]
-        for record in memories {
-            let period: Period
-            if record.updatedAt >= today {
-                period = .today
-            } else if record.updatedAt >= yesterday {
-                period = .yesterday
-            } else if record.updatedAt >= weekAgo {
-                period = .lastWeek
-            } else {
-                period = .month(calendar.dateInterval(of: .month, for: record.updatedAt)?.start ?? record.updatedAt)
-            }
-            if buckets[period] == nil { order.append(period) }
-            buckets[period, default: []].append(record)
+    /// 小节卡片标题前的图标：只给推荐小节配，自定义的小节与项目没有图标。只是帮人扫读，不表达任何状态。
+    static func symbol(category: String, key: String?) -> String? {
+        switch (category, key) {
+        case ("general", "basics"): "person.text.rectangle"
+        case ("general", "education"): "graduationcap"
+        case ("general", "preferences"): "slider.horizontal.3"
+        case ("general", "status"): "sparkle"
+        case ("general", "work"): "briefcase"
+        case ("general", "health"): "heart"
+        case ("general", "finance"): "banknote"
+        case ("general", "goals"): "target"
+        case ("general", "relationships"): "person.2"
+        case ("goals", "long-term"): "flag"
+        case ("goals", "plans"): "calendar"
+        case ("goals", "decisions"): "arrow.triangle.branch"
+        case ("goals", "done"): "checkmark.circle"
+        case ("health", "metrics"): "waveform.path.ecg"
+        case ("health", "concerns"): "stethoscope"
+        case ("health", "exercise-diet"): "figure.run"
+        case ("health", "changes"): "arrow.up.right"
+        case ("health", "diagnoses"): "cross.case"
+        case ("finance", "income"): "arrow.down.left"
+        case ("finance", "expenses"): "arrow.up.right"
+        case ("finance", "assets"): "building.columns"
+        case ("finance", "investments"): "chart.line.uptrend.xyaxis"
+        case ("finance", "decisions"): "arrow.triangle.branch"
+        case ("social", "relationships"): "person.2"
+        case ("social", "conversations"): "bubble.left.and.bubble.right"
+        case ("social", "commitments"): "calendar"
+        default: nil
         }
-        return order.map { RecentGroup(period: $0, memories: buckets[$0] ?? []) }
+    }
+
+    /// 综合里的几个"概况"小节各自对应的分类：卡片标题右侧给一个去那个分类的入口。
+    static func overviewTarget(generalSection key: String?) -> String? {
+        switch key {
+        case "work": "work"
+        case "health": "health"
+        case "finance": "finance"
+        case "goals": "goals"
+        case "relationships": "social"
+        default: nil
+        }
+    }
+
+    /// 一组记忆排成卡片大约有多高（任意单位，只用来把卡片分到两栏里）：标题加上每条按字数估的行数。
+    static func weight(_ memories: [MemoryRecord], charactersPerLine: Int = 26) -> Double {
+        memories.reduce(2.0) { total, record in
+            // 中日文一个字占的宽度大约是拉丁字母的两倍。
+            let width = record.text.unicodeScalars.reduce(0.0) { $0 + ($1.value > 0x2E7F ? 1.0 : 0.5) }
+            return total + 0.6 + (width / Double(charactersPerLine)).rounded(.up)
+        }
+    }
+
+    /// 检索结果按分类分组：当前分类在最前面，其余按页面顶部分类的顺序；组内保持传入的顺序（相关度）。
+    static func searchGroups(_ memories: [MemoryRecord], current: String) -> [Group] {
+        let order = [current] + categories.filter { $0 != current }
+        let buckets = Dictionary(grouping: memories, by: \.category)
+        let known = order.compactMap { category in buckets[category].map { Group(id: category, key: nil, title: nil, memories: $0) } }
+        // 认不出的分类（数据里不该有）排在最后，一条都不丢。
+        let rest = buckets.keys.filter { !order.contains($0) }.sorted().map { Group(id: $0, key: nil, title: nil, memories: buckets[$0] ?? []) }
+        return known + rest
+    }
+
+    /// 财务小节里的条目分成两种：有截至日金额的是"现在有多少"（余额、资产），其余的是一笔一笔的记录。
+    static func balances(_ memories: [MemoryRecord]) -> (balances: [MemoryRecord], entries: [MemoryRecord]) {
+        var balances: [MemoryRecord] = [], entries: [MemoryRecord] = []
+        for record in memories {
+            if amount(record)?.isAsOf == true { balances.append(record) } else { entries.append(record) }
+        }
+        return (balances, entries)
     }
 
     // MARK: 条目

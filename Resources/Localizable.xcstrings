@@ -314,6 +314,22 @@
         }
       }
     },
+    "%lld 位": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld people"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 人"
+          }
+        }
+      }
+    },
     "%lld 分钟": {
       "localizations": {
         "en": {
@@ -512,6 +528,38 @@
         }
       }
     },
+    "1 位": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 person"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 人"
+          }
+        }
+      }
+    },
+    "1 条": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 件"
+          }
+        }
+      }
+    },
     "1 条记忆 · 最近 %@": {
       "localizations": {
         "en": {
@@ -613,6 +661,38 @@
     },
     "Amai": {
       "shouldTranslate": false
+    },
+    "Amai 不会自动改写、合并、撤下或删除它。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amai won't rewrite, merge, retire or delete it on its own."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amai が自動で書き換え・統合・取り下げ・削除することはありません。"
+          }
+        }
+      }
+    },
+    "Amai 不会自动改写或删除这份档案。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amai won't rewrite or delete this profile on its own."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amai が自動でこのプロフィールを書き換えたり削除したりすることはありません。"
+          }
+        }
+      }
     },
     "Amai 会从你的活动里了解你，把值得长期记住的内容整理在这里。你也可以自己写一条。": {
       "localizations": {
@@ -2743,6 +2823,22 @@
         }
       }
     },
+    "你编辑或确认之后，它就受你的保护。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Once you edit or confirm it, it is protected by you."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "編集または確認すると、あなたが保護する記憶になります。"
+          }
+        }
+      }
+    },
     "使用「模型」页里已设置的账户。": {
       "localizations": {
         "en": {
@@ -4496,6 +4592,7 @@
       }
     },
     "历史": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -4721,7 +4818,24 @@
         }
       }
     },
+    "受你的保护（%@）": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Protected by you (%@)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "あなたが保護（%@）"
+          }
+        }
+      }
+    },
     "受你的保护（%@）：Amai 不会自动改写、合并、撤下或删除它。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -4738,6 +4852,7 @@
       }
     },
     "受你的保护（%@）：Amai 不会自动改写或删除这份档案。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -4915,6 +5030,7 @@
       }
     },
     "可以换一个关键词，或者在全部记忆里查找。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -5445,6 +5561,7 @@
       }
     },
     "在「%@」里找到 %lld 条": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -5483,6 +5600,7 @@
       }
     },
     "在全部记忆里查找": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -7077,6 +7195,7 @@
       }
     },
     "已完成": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -7975,6 +8094,22 @@
         }
       }
     },
+    "待整理": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To review"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要確認"
+          }
+        }
+      }
+    },
     "必填，你账户可用的模型 ID": {
       "localizations": {
         "en": {
@@ -8665,6 +8800,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "この人のページを開く"
+          }
+        }
+      }
+    },
+    "打开这个分类": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open this category"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この分類を開く"
           }
         }
       }
@@ -9438,6 +9589,22 @@
         }
       }
     },
+    "撤下或删除这条记忆": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retire or delete this memory"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この記憶を取り下げる・削除する"
+          }
+        }
+      }
+    },
     "撤销": {
       "localizations": {
         "en": {
@@ -9872,6 +10039,7 @@
       }
     },
     "新增": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -10531,6 +10699,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "昨日"
+          }
+        }
+      }
+    },
+    "显示全部 %lld 条": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show all %lld"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 件すべて表示"
           }
         }
       }
@@ -11903,6 +12087,7 @@
       }
     },
     "来源证据": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -11914,6 +12099,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "出どころ"
+          }
+        }
+      }
+    },
+    "来源证据 · %lld 条": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sources · %lld"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "出どころ · %lld 件"
           }
         }
       }
@@ -12106,6 +12307,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "プロフィールの変更履歴 · %lld 回"
+          }
+        }
+      }
+    },
+    "档案记录": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Profile records"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プロフィールの記録"
           }
         }
       }
@@ -12627,6 +12844,7 @@
       }
     },
     "此前：%@": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -13117,6 +13335,7 @@
       }
     },
     "没有记录": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -13581,6 +13800,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "エージェントがメインデータベースの画面の記録を読み、アクティビティと長期記憶を書きます。切り替えるまでは既存の Markdown の記憶が正本で、ここでの結果は比較用にメインデータベースにだけ保存され、記憶ファイルは変更しません。エンジンは「記憶の整理」で選んだモデルを使います。クラウドのエンジンを選ぶと、L4（パスワード、キー、パスワードマネージャー）以外の画面の文字が送られる可能性があります。使えるモデルがないときは、画面の記録からモデルを使わない仮のタイムラインだけを書きます。"
+          }
+        }
+      }
+    },
+    "由 Amai 整理，之后的整理可以改写、合并或撤下它。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Assembled by Amai; later runs may rewrite, merge or retire it."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amai が整理した記憶です。以後の整理で書き換え・統合・取り下げられることがあります。"
           }
         }
       }
@@ -15910,6 +16145,22 @@
         }
       }
     },
+    "详细信息": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Details"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "詳細"
+          }
+        }
+      }
+    },
     "语义检索模型": {
       "localizations": {
         "en": {
@@ -16392,6 +16643,7 @@
       }
     },
     "过去 7 天": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -16632,6 +16884,7 @@
       }
     },
     "还没有记忆": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -17454,6 +17707,7 @@
       }
     },
     "这条记忆由 Amai 整理，之后的整理可以改写、合并或撤下它。你编辑或确认之后，它就受你的保护。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {

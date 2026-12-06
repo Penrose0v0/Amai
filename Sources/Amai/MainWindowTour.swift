@@ -87,17 +87,30 @@ enum MainWindowTour {
         NSApp.activate(ignoringOtherApps: true)
         window()?.makeKeyAndOrderFront(nil)
         await resize(1180, 780)
-        log.append("初始页面：\(main.page.rawValue)，分类：\(main.memory.category ?? "全部")")
+        log.append("初始页面：\(main.page.rawValue)，分类：\(main.memory.category)")
 
         // MARK: 记忆
 
         if wanted("memory") {
             main.page = .memory
-            await main.memory.show(category: nil)
-            await shot("memory-00-all")
-            for (index, category) in ["general", "work", "social", "goals", "health", "finance"].enumerated() {
+            let categories = ["general", "work", "social", "goals", "health", "finance"]
+            for (index, category) in categories.enumerated() {
                 await main.memory.show(category: category)
                 await shot("memory-0\(index + 1)-\(category)")
+            }
+            // 比一屏长的几页：再截一张下半部分。
+            for category in ["general", "work", "goals", "finance"] {
+                await main.memory.show(category: category)
+                if category == "goals" { main.memory.expanded.insert("retired") }
+                await scroll(1)
+                await shot("memory-07-\(category)-bottom")
+                await scroll(0)
+            }
+            // 工作：展开一个条目多的项目。
+            await main.memory.show(category: "work")
+            if let project = main.memory.memories.compactMap(\.section).first {
+                main.memory.expanded.insert("project:project:\(project)")
+                await shot("memory-08-work-expanded")
             }
 
             // 详情：一条由 Amai 整理、带证据的工作记忆。
@@ -107,17 +120,21 @@ enum MainWindowTour {
                 await shot("memory-10-inspector")
             }
             // 历史版本：一条你改过的记忆。
-            await main.memory.show(category: nil)
-            if let edited = main.memory.memories.first(where: { $0.userEditedAt != nil && $0.status == .active }) {
+            for category in categories {
+                await main.memory.show(category: category)
+                guard let edited = main.memory.memories.first(where: { $0.userEditedAt != nil && $0.status == .active }) else { continue }
                 await main.memory.select(edited.id)
                 await main.memory.showRevisions()
                 await shot("memory-11-history")
                 main.memory.beginEdit()
                 await shot("memory-12-editor")
                 main.memory.cancelEditor()
+                break
             }
             await main.memory.select(nil)
 
+            // 检索：所有分类，按分类分组，当前分类在前。
+            await main.memory.show(category: "work")
             main.memory.keywords = argument("--memory-preview-query") ?? "Lumen"
             await main.memory.load()
             await shot("memory-13-search")
@@ -146,6 +163,7 @@ enum MainWindowTour {
                 await main.showPerson(id: person.id)
                 await shot("people-03-person")
                 main.memory.people.showsRevisions = true
+                main.memory.people.showsEvidence = true
                 await scroll(1)
                 await shot("people-04-person-bottom")
                 await scroll(0)
@@ -582,8 +600,10 @@ enum MainWindowTour {
             main.page = .activity
             await shot("size-05-large-activity", settle: 1800)
             main.page = .memory
-            await main.memory.show(category: nil)
+            await main.memory.show(category: "general")
             await shot("size-06-large-memory")
+            await main.memory.show(category: "work")
+            await shot("size-07-large-work")
             await resize(1180, 780)
         }
 
