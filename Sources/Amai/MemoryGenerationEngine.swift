@@ -11,7 +11,7 @@ import Foundation
 ///
 /// | 记忆整理的来源 | 执行器 | 访问主体 |
 /// |---|---|---|
-/// | 本机模型 | `NativeLoopExecutor(MLXChatModel)`，后台优先级，与抽取共用已加载的权重 | `onDevice`，不需要授权 |
+/// | 本机模型 | `NativeLoopExecutor(MLXChatModel)`，后台优先级，与助手共用已加载的权重（同一个模型标签时） | `onDevice`，不需要授权 |
 /// | Claude 订阅 | `ClaudeCodeExecutor`，转接进程是 App 里的 `amai-agent-relay` | `cloudEngine("claude-code:<模型>")` |
 /// | API Key / ChatGPT 订阅 | `NativeLoopExecutor(GatedChatModel(云端 ChatModel))` | `cloudEngine(<模型标识>)` |
 ///

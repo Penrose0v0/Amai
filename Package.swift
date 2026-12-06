@@ -1,12 +1,11 @@
 // swift-tools-version: 6.0
 import PackageDescription
 
-// 依赖方向在包层面强制：
-//   AmaiCore ← AmaiPerception / AmaiExtraction / AmaiMemory ← Amai（App）
-// 三个层 target 互不依赖，只依赖 AmaiCore 的数据契约。见 docs/architecture.md §8。
-// 重构中（docs/refactor-plan.md）：AmaiCore ← AmaiStore ← AmaiBridge；两者不依赖感知层的实现、抽取层与任何模型。
-// AmaiAgent（Agent 运行时核心）只依赖 AmaiCore。
-// 模型运行时 AmaiInference 只依赖 AmaiCore，被抽取层与 App 使用。
+// 依赖方向在包层面强制（docs/architecture.md §8）：
+//   AmaiCore ← AmaiPerception / AmaiStore ← AmaiBridge ← Amai（App）；各层只依赖 AmaiCore 的数据契约。
+//   AmaiStore 与 AmaiBridge 不依赖感知层的实现与任何模型。AmaiAgent（Agent 运行时核心）只依赖 AmaiCore。
+//   模型运行时 AmaiInference 只依赖 AmaiCore。
+// v0.3.0 起（ADR-0017）App 只运行新架构：AmaiExtraction（旧的抽取层）与 AmaiMemory 里的旧整理只被开发用的评测工具链接。
 let package = Package(
     name: "Amai",
     // iOS 目前只有 AmaiCore 与 AmaiMemory 可用（供 Apps/AmaiIOSPoC 验证下游流程）；其余 target 仍只面向 macOS。
@@ -76,7 +75,7 @@ let package = Package(
         ),
 
         // 主数据库（ADR-0014）：感知数据、活动记录、长期记忆、来源关联、隐私等级与授权的存储；检索、保留与删除。
-        // 唯一直接读写主数据库的模块；不依赖任何模型。P1 只有感知数据部分。
+        // 唯一直接读写主数据库的模块；不依赖任何模型。感知数据、活动记录、长期记忆与人物都在这里。
         .target(
             name: "AmaiStore",
             dependencies: [
@@ -129,7 +128,7 @@ let package = Package(
         ),
 
         // 记忆整理评测：用合成场景测量路由召回、准确率、遗漏、错误归属、跨天矛盾与过时处理。
-        // 只在开发时由 App 的 --memory-eval 启动参数调用，不参与正常运行。
+        // 评的是旧的 Markdown 整理（基线）；只在开发时由 amai-memory / amai-bench 调用，App 不链接。
         .target(
             name: "AmaiMemoryEval",
             dependencies: ["AmaiCore", "AmaiMemory"]
@@ -164,7 +163,7 @@ let package = Package(
             dependencies: ["AmaiCore", "AmaiMemory", "AmaiStore", "AmaiMemoryMigration"]
         ),
 
-        // 云端文本模型客户端（Anthropic / OpenAI）与钥匙串。只用于记忆整理（ADR-0004）。
+        // 云端文本模型客户端（Anthropic / OpenAI）与钥匙串。记忆模型与助手使用（ADR-0004、ADR-0010）。
         // 只依赖 AmaiCore 的对话契约（ChatModel），不依赖任何层；由 App 适配到记忆层的 MemoryLanguageModel。
         .target(name: "AmaiCloud", dependencies: ["AmaiCore"]),
 

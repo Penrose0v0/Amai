@@ -21,7 +21,7 @@
 
 | 编号 | 标题 | 状态 |
 |---|---|---|
-| [0001](0001-markdown-memory.md) | 以 Markdown 文件作为长期记忆的主要存储 | Superseded by 0014（切换完成前现有 Markdown 记忆仍是真相） |
+| [0001](0001-markdown-memory.md) | 以 Markdown 文件作为长期记忆的主要存储 | Superseded by 0014（v0.3.0 起主数据库是真相，旧数据经应用内迁移进入，见 0017） |
 | [0002](0002-tech-stack.md) | macOS MVP 技术栈 | Accepted（触发方式与 OCR 的归属由 0013 修订） |
 | [0003](0003-memory-consolidation.md) | 记忆整理（M4）：日终摘要、work 专题与 summary | Accepted（文件布局由 0006 取代；数据流由 0013 取代，切换完成后生效） |
 | [0004](0004-cloud-model-provider.md) | 记忆整理可切换到云端 API 大模型（Anthropic / OpenAI） | Accepted（云端的使用范围由 0010 扩大到助手） |
@@ -34,7 +34,7 @@
 | [0011](0011-assistant-qa-pipeline.md) | 问答管线：后端检索记忆、混合检索、面板唤出时预填充 | Accepted（检索条数与截断由 0012 取代） |
 | [0012](0012-budgeted-memory-recall.md) | 记忆检索：按 token 预算选取、修正融合与日期解析 | Accepted（性能结论待人工 GT） |
 | [0013](0013-observation-first-architecture.md) | 感知数据独立于理解：新的模块划分与数据流 | Accepted（分阶段实现，见 refactor-plan.md） |
-| [0014](0014-sqlite-primary-store.md) | SQLite 作为三层数据的主存储，Markdown 改为可读导出 | Accepted（感知数据 P1；活动与记忆 P4 迁入） |
+| [0014](0014-sqlite-primary-store.md) | SQLite 作为三层数据的主存储，Markdown 改为可读导出 | Accepted（v0.3.0 起对所有安装生效，见 0017） |
 | [0015](0015-privacy-levels-and-egress.md) | 隐私分级、后端强制的访问控制与外发边界 | Accepted（自动分类算法未定） |
 | [0016](0016-people-as-first-class-records.md) | 人物作为一级数据对象，社交记忆按人物组织 | Accepted（提示词与工具改动未经真实模型评测） |
 | [0017](0017-single-architecture-and-in-app-upgrade.md) | v0.3.0 起只运行新架构，旧版数据经应用内迁移进入主数据库 | Accepted |
