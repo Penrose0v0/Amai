@@ -794,7 +794,7 @@ enum OverviewBuilder {
                    plans[chosen].references.count < parameters.maxObservationRefs,
                    let extra = pickers[chosen].next(timeline), extra.gain >= parameters.minReferenceGain,
                    let observation = timeline.steps[extra.step].observationId {
-                    let cost = budget.units(of: " " + observation)
+                    let cost = budget.units(of: " " + OverviewText.observationRef(observation))
                     if used + cost <= limit {
                         used += cost
                         plans[chosen].references.append(extra.step)

@@ -39,7 +39,7 @@ import Testing
         let overview = await session.call("get_perception_overview", ["from": Fixture.time(0), "to": Fixture.time(30)])
         #expect(overview.outcome == .ok)
         #expect(overview.text.contains("Xcode") && overview.text.contains("重构方案"))
-        let match = try #require(overview.text.firstMatch(of: #/b(\d+) /#))
+        let match = try #require(overview.text.firstMatch(of: #/b:(\d+) /#))
         let block = String(match.output.1)
         // 概览给出的内容块不需要再给出它所在的感知数据。
         try await session.expectAccepted(await session.call("upsert_activity", [
@@ -50,6 +50,29 @@ import Testing
         #expect(await session.call("get_perception_overview", ["from": Fixture.time(30), "to": Fixture.time(0)]).outcome == .toolError)
         #expect(await session.call("get_perception_overview", ["from": "2026-10-01", "to": "2026-10-19"]).outcome == .toolError)
         #expect(await session.call("get_perception_overview", ["from": "上周"]).outcome == .invalidArguments)
+    }
+
+    /// 概览里的标识就是引用证据时要写的样子：照抄即可，不需要在 `b12` 与 `b:12` 之间换算（2026-12-07，E17）。
+    @Test func theOverviewWritesIdentifiersExactlyAsTheyAreCited() async throws {
+        let store = try await seeded()
+        let session = try await Session(store)
+        let overview = await session.call("get_perception_overview", ["from": Fixture.time(0), "to": Fixture.time(30)])
+        #expect(overview.outcome == .ok)
+        // 每一条摘录以 `时:分 b:数字 ` 开头，感知数据写成 `o:标识`；没有不带冒号的写法。
+        let blocks = overview.text.matches(of: #/\d\d:\d\d (b:\d+) /#).map { String($0.output.1) }
+        let observations = overview.text.matches(of: #/观测 ((?:o:[A-Za-z0-9._-]+ ?)+)/#)
+            .flatMap { $0.output.1.split(separator: " ").map(String.init) }
+        #expect(!blocks.isEmpty && !observations.isEmpty)
+        #expect(overview.text.firstMatch(of: #/\d\d:\d\d b\d/#) == nil)
+        for reference in blocks + observations {
+            #expect(EvidenceRef(parsing: reference) != nil, "\(reference)")
+            #expect(EvidenceRef(parsing: reference)?.label == reference, "\(reference)")
+        }
+        // 原样抄进证据就能写入：内容块与感知数据各一次。
+        try await session.expectAccepted(await session.call("upsert_activity", [
+            "start": Fixture.time(9), "end": Fixture.time(13), "title": "修改重构方案的数据迁移一节",
+            "privacy_level": 1, "evidence": [blocks[0], observations[0]],
+        ]))
     }
 
     @Test func accessibilityBlocksAreReadAndCitedLikeRecognizedText() async throws {

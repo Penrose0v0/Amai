@@ -5,7 +5,8 @@ import Foundation
 ///
 /// 解析是严格的：前缀必须是这三个之一，标识必须符合各自的形状。写错的引用直接拒绝，不去猜它想指什么——
 /// 猜对了只是省一次重试，猜错了就是一条指向无关内容的证据。只接受几种不改变所指对象的写法差异：
-/// 连着方括号抄过来（`[b:123]`）、冒号后带空格（`b: 123`）、全角冒号、前缀大写，以及概览里的写法 `b123`（本机模型照抄概览时常见）。
+/// 连着方括号抄过来（`[b:123]`）、冒号后带空格（`b: 123`）、全角冒号、前缀大写，以及漏了冒号的 `b123`。
+/// 所有读取工具给出的标识都已经是引用时要写的样子（`b:123`、`o:…`、`a:…`）；这几种差异只是抄写时的走样。
 public enum EvidenceRef: Sendable, Hashable {
     case block(Int64)
     case observation(String)
@@ -26,7 +27,7 @@ public enum EvidenceRef: Sendable, Hashable {
             // 冒号后的空格：`b: 123` → `b:123`。
             text = String(text.prefix(2)) + text.dropFirst(2).trimmingCharacters(in: .whitespaces)
         } else if text.first == "b", text.count > 1, text.dropFirst().unicodeScalars.allSatisfy({ ("0"..."9").contains($0) }) {
-            // 概览里的内容块写成 `b123`。
+            // 漏了冒号：`b123`。
             text = "b:" + text.dropFirst()
         }
         guard text.count > 2, text.count <= Self.maxObservationIdLength + 2 else { return nil }

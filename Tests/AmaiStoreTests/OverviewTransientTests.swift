@@ -136,7 +136,7 @@ private func overview(
         #expect(result.segments.map(\.contexts) == plain.segments.map(\.contexts))
         #expect(result.segments.map(\.observationIds) == plain.segments.map(\.observationIds))
         #expect(result.segments.map(\.newBlockCount) == plain.segments.map(\.newBlockCount))
-        #expect(result.rendered(timeZone: TimeZone(secondsFromGMT: 0)!).contains("  后台 微信「窗口」 观测 chat-"))
+        #expect(result.rendered(timeZone: TimeZone(secondsFromGMT: 0)!).contains("  后台 微信「窗口」 观测 o:chat-"))
         #expect(OverviewBudget.characters(3000).cost(of: result.rendered()) <= 3000)
         // 整屏采集没有后台窗口。
         #expect(plain.segments.allSatisfy { $0.backgroundWindows.isEmpty })
@@ -235,7 +235,7 @@ private func overview(
         #expect(plain.map(\.isDraft) == [false, false])
         #expect(drafted.first { $0.blockId == 2 }?.isDraft == true)
         let rendered = build(["o-chat": [2]], count: 1).rendered(timeZone: TimeZone(secondsFromGMT: 0)!)
-        #expect(rendered.contains(" b2 〔输入框〕好的，我明天上午 10 点前把海报发给你"))
+        #expect(rendered.contains(" b:2 〔输入框〕好的，我明天上午 10 点前把海报发给你"))
         #expect(budget.cost(of: rendered) <= budget.limit)
     }
 }

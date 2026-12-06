@@ -182,7 +182,8 @@ public struct PerceptionOverview: Sendable, Equatable {
     public let statistics: Statistics
 
     /// 给模型看的紧凑文本。格式稳定：开头四行是范围与统计，之后每段一行段头（`#段号 时间 时长 窗口｜采集｜新增`），
-    /// 活动段下面缩进给出 `观测 <感知数据 id>` 与若干行 `时:分 b<内容块 id> 文字`。
+    /// 活动段下面缩进给出 `观测 o:<感知数据 id>` 与若干行 `时:分 b:<内容块 id> 文字`。
+    /// 标识的写法（`o:…`、`b:…`）就是引用证据时要写的样子，与其他读取工具的结果一致：模型照抄即可。
     /// 长度不超过 `budget`，与时区无关（时间的写法定宽）。
     public func rendered(timeZone: TimeZone = .current) -> String {
         let style = OverviewText.Style(from: from, to: to, timeZone: timeZone)
@@ -293,12 +294,12 @@ enum OverviewText {
         return clipped(label, maxNameScalars)
     }
 
-    /// `  后台 微信「张伟」 观测 <id>｜新增 3`：没有焦点的可见窗口，下一行是它的一行摘录。
+    /// `  后台 微信「张伟」 观测 o:<id>｜新增 3`：没有焦点的可见窗口，下一行是它的一行摘录。
     static func backgroundLine(_ window: PerceptionOverview.BackgroundWindow) -> String {
         let context = PerceptionOverview.ContextShare(
             appName: window.appName, bundleId: window.bundleId, windowTitle: window.windowTitle, seconds: 0, captureCount: 0
         )
-        return "  后台 \(contextLabel(context)) 观测 \(window.observationId)｜新增 \(window.newBlockCount)\n"
+        return "  后台 \(contextLabel(context)) 观测 \(observationRef(window.observationId))｜新增 \(window.newBlockCount)\n"
     }
 
     /// 输入框里的行（草稿）在文字前带的标记；与 `get_observation` 的写法一致。
@@ -306,12 +307,17 @@ enum OverviewText {
 
     static func draftMark(_ isDraft: Bool) -> String { isDraft ? draftMarkText : "" }
 
+    /// 感知数据与内容块在概览里的写法：与证据引用的写法相同（`o:<标识>`、`b:<数字>`）。
+    /// 以前概览写成"观测 <标识>"与 `b12`，而引用要写成 `o:…`、`b:12`；小模型会把概览里的样子原样抄进证据（2026-12-07，E17）。
+    static func observationRef(_ id: String) -> String { "o:\(id)" }
+    static func blockRef(_ id: Int64) -> String { "b:\(id)" }
+
     static func observationLine(_ ids: [String]) -> String {
-        "  观测 " + ids.joined(separator: " ") + "\n"
+        "  观测 " + ids.map(observationRef).joined(separator: " ") + "\n"
     }
 
     static func excerptPrefix(time date: Date, blockId: Int64, style: Style) -> String {
-        "  \(time(date, style)) b\(blockId) "
+        "  \(time(date, style)) \(blockRef(blockId)) "
     }
 
     private static func gapLabel(_ isFiltered: Bool) -> String {

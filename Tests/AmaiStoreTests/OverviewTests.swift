@@ -98,7 +98,7 @@ private func shape(_ overview: PerceptionOverview) -> [String] {
 }
 
 private func withoutBlockIds(_ text: String) -> String {
-    text.replacing(#/ b\d+ /#, with: " b# ")
+    text.replacing(#/ b:\d+ /#, with: " b:# ")
 }
 
 @Suite struct OverviewSegmentationTests {
@@ -406,10 +406,10 @@ private func withoutBlockIds(_ text: String) -> String {
             "应用（活动时长）：Safari 30s",
             "切分 1 段，合并为 1 段｜新增内容块 3，摘录 3",
             "#1 03:00–03:00 30s Safari「文档」｜采集 2｜新增 3",
-            "  观测 o-0",
-            "  03:00 b1 第一行内容",
-            "  03:00 b2 第二行  带换行",
-            "  03:00 b3 第三行内容",
+            "  观测 o:o-0",
+            "  03:00 b:1 第一行内容",
+            "  03:00 b:2 第二行  带换行",
+            "  03:00 b:3 第三行内容",
             "",
         ].joined(separator: "\n"))
     }
