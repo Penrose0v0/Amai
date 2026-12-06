@@ -37,6 +37,7 @@
       }
     },
     "%@\n尚未在 Amai 中验证抽取效果，可以使用，但结果可能不如已验证的模型。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -53,6 +54,7 @@
       }
     },
     "%@\n请先安装 Claude Code，或在下方指定 claude 程序路径。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -117,6 +119,7 @@
       }
     },
     "%@ – %@": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -267,6 +270,7 @@
       }
     },
     "%@，Agent %lld 次、占位时间线 %lld 次，连续失败 %lld 次": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -513,6 +517,7 @@
       }
     },
     "%lld月%lld日": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -743,6 +748,7 @@
       }
     },
     "Amai 会在整理每日记录后自动写入。你也可以自己创建 %@ 并在里面书写。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -759,6 +765,7 @@
       }
     },
     "Amai 会在第二天凌晨 4 点后整理今天的记录。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -855,7 +862,24 @@
         }
       }
     },
+    "Amai 升级了": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amai has been upgraded"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amai がアップグレードされました"
+          }
+        }
+      }
+    },
     "Amai 启动 claude -p，不启用任何工具，不加载你的全局配置与插件，也不读取或保存你的登录凭据。Anthropic 未对第三方应用以这种方式调用 Claude Code 作出明确许可，向他人分发包含此功能的版本前需要取得 Anthropic 的书面确认。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -871,7 +895,24 @@
         }
       }
     },
+    "Amai 启动 claude -p：关闭它自带的全部工具，只接入 Amai 自己的记忆工具；不加载你的全局配置与插件，也不读取或保存你的登录凭据。Anthropic 未对第三方应用以这种方式调用 Claude Code 作出明确许可，向他人分发包含此功能的版本前需要取得 Anthropic 的书面确认。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amai runs claude -p with all of its built-in tools turned off and only Amai's own memory tools connected. It doesn't load your global settings or plugins, and never reads or stores your login credentials. Anthropic has not explicitly permitted third-party apps to call Claude Code this way; get written confirmation from Anthropic before distributing a build with this feature."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amai は claude -p を起動します。標準で備わっているツールはすべてオフにし、Amai 独自の記憶ツールだけを接続します。グローバル設定やプラグインは読み込まず、ログイン情報の読み取りや保存もしません。Anthropic はサードパーティアプリがこの方法で Claude Code を呼び出すことを明示的に許可していないため、この機能を含むバージョンを他人に配布する前に Anthropic の書面による確認が必要です。"
+          }
+        }
+      }
+    },
     "Amai 在后台记下你在电脑上做的事，并在本机整理成可以随时查看的时间线和长期记忆。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -883,6 +924,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "Amai はバックグラウンドで Mac での作業を記録し、この Mac 上でいつでも見返せるタイムラインと長期記憶に整理します。"
+          }
+        }
+      }
+    },
+    "Amai 在后台记下你在电脑上做的事，整理成可以随时查看的活动记录和长期记忆。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amai notes what you do on your Mac in the background and organizes it into activity records and long-term memory you can look at any time."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amai はバックグラウンドで Mac での作業を記録し、いつでも見返せる活動記録と長期記憶に整理します。"
+          }
+        }
+      }
+    },
+    "Amai 大约每 20 分钟把新的屏幕记录整理成活动记录，每天结束后整理成长期记忆。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "About every 20 minutes, Amai turns new screen records into activity records, and at the end of each day into long-term memory."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amai は約 20 分ごとに新しい画面の記録を活動記録にまとめ、1 日の終わりに長期記憶にまとめます。"
           }
         }
       }
@@ -953,6 +1026,7 @@
       }
     },
     "Amai 整理的记忆": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1048,6 +1122,38 @@
         }
       }
     },
+    "Amai 生成记忆的请求会使用你的 ChatGPT 套餐额度。可以在 ChatGPT 设置中查看和管理用量。这与 Amai 自身的任何收费无关。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amai's memory generation requests use your ChatGPT plan. You can view and manage usage in ChatGPT settings. This is unrelated to any charges from Amai itself."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amai の記憶生成のリクエストは ChatGPT プランの利用枠を使います。利用状況は ChatGPT の設定で確認・管理できます。Amai 自体の料金とは関係ありません。"
+          }
+        }
+      }
+    },
+    "Amai 用你在后面选的模型，把屏幕记录整理成活动记录和长期记忆。你可以在主窗口查看、修改、删除，也会导出一份 Markdown。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amai uses the model you choose in a later step to turn screen records into activity records and long-term memory. You can view, edit and delete them in the main window, and they are also exported as Markdown."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amai は、このあと選ぶモデルを使って、画面の記録を活動記録と長期記憶にまとめます。メインウィンドウで表示・編集・削除でき、Markdown としても書き出されます。"
+          }
+        }
+      }
+    },
     "Amai 用记忆生成引擎把感知数据整理成活动记录和记忆。引擎是本机模型，或者你在模型设置里选定的云端模型：选定云端模型，就表示允许它处理除 L4 以外的全部内容，包括未分类的内容。L4 的内容绝不会发送给云端模型。": {
       "localizations": {
         "en": {
@@ -1064,7 +1170,24 @@
         }
       }
     },
+    "Amai 用这个模型把屏幕记录整理成活动记录与长期记忆，并给内容划分隐私等级。屏幕记录本身不经过模型，没有选模型时也照常保存。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amai uses this model to turn screen records into activity records and long-term memory, and to assign privacy levels to content. Screen records themselves don't go through a model and are saved as usual even when no model is chosen."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amai はこのモデルを使って、画面の記録を活動記録と長期記憶にまとめ、内容にプライバシーレベルを付けます。画面の記録そのものはモデルを通らず、モデルを選んでいなくても通常どおり保存されます。"
+          }
+        }
+      }
+    },
     "Amai 的总结": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1097,6 +1220,7 @@
       }
     },
     "Amai 的记忆整理请求会使用你的 ChatGPT 套餐额度。可以在 ChatGPT 设置中查看和管理用量。这与 Amai 自身的任何收费无关。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1160,6 +1284,22 @@
         }
       }
     },
+    "Amai 要先把以前的记忆迁移到新的存储。请在菜单栏的 Amai 菜单里选择「继续升级…」。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amai first needs to migrate your earlier memories to the new storage. Choose “Continue Upgrade…” from the Amai menu in the menu bar."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amai は、まず以前の記憶を新しいストレージに移行する必要があります。メニューバーの Amai メニューから「アップグレードを続ける…」を選んでください。"
+          }
+        }
+      }
+    },
     "Amai 记录屏幕之后，截图与屏幕上的文字会按时间显示在这里。": {
       "localizations": {
         "en": {
@@ -1177,6 +1317,7 @@
       }
     },
     "Amai 记录屏幕活动后，会在这里按时间显示。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1209,6 +1350,7 @@
       }
     },
     "Amai 长期在后台运行，推荐常驻内存不超过本机三分之一的模型。下载只连接 Hugging Face。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1224,7 +1366,56 @@
         }
       }
     },
+    "Amai 长期在后台运行，模型占用的内存越小，对其他应用的影响越小。下载只连接 Hugging Face。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amai runs in the background for long periods; the less memory a model uses, the less it affects other apps. Downloads connect only to Hugging Face."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amai は長時間バックグラウンドで動作するため、モデルが使うメモリが小さいほど、ほかのアプリへの影響も小さくなります。ダウンロードで接続するのは Hugging Face だけです。"
+          }
+        }
+      }
+    },
+    "Amai 需要先完成升级": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amai needs to finish upgrading first"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amai は先にアップグレードを完了する必要があります"
+          }
+        }
+      }
+    },
+    "Amai 需要屏幕录制权限才能看到屏幕上的内容。两项权限都可以随时在系统设置中撤销。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amai needs Screen Recording permission to see what's on your screen. You can revoke either permission in System Settings at any time."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "画面の内容を見るには画面収録の許可が必要です。どちらの許可も、システム設定からいつでも取り消せます。"
+          }
+        }
+      }
+    },
     "Amai 需要屏幕录制权限才能看到屏幕上的内容。可以随时在系统设置中撤销。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1236,6 +1427,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "画面の内容を見るには画面収録の許可が必要です。システム設定からいつでも取り消せます。"
+          }
+        }
+      }
+    },
+    "Amai 需要重新启动一次。重新启动后按你原来的状态继续记录。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amai needs to restart once. After restarting, recording continues in the state it was in before."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amai を一度再起動する必要があります。再起動後は、元の状態のまま記録を続けます。"
           }
         }
       }
@@ -1356,6 +1563,7 @@
       }
     },
     "Claude Code 当前的登录方式是 %@，调用不会使用订阅额度。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1367,6 +1575,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Claude Code の現在のログイン方法は %@ のため、呼び出しにサブスクリプションの利用枠は使われません。"
+          }
+        }
+      }
+    },
+    "Claude Code 当前的登录方式是 %@，调用不会使用订阅额度。要使用订阅，请在终端运行 claude 并执行 /login。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Claude Code is currently signed in with %@, so calls won't use your subscription. To use a subscription, run claude in Terminal and use /login."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Claude Code の現在のログイン方法は %@ のため、呼び出しにサブスクリプションの利用枠は使われません。サブスクリプションを使うには、ターミナルで claude を実行し、/login を実行してください。"
           }
         }
       }
@@ -1383,6 +1607,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Claude Code が %lld 秒以上応答しません"
+          }
+        }
+      }
+    },
+    "Claude Code 还没有登录。请在终端运行 claude，执行 /login 并完成登录，然后点「重新检测」。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Claude Code isn't signed in yet. Run claude in Terminal, use /login to sign in, then click “Check Again”."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Claude Code はまだログインしていません。ターミナルで claude を実行し、/login でログインを完了してから「再確認」をクリックしてください。"
           }
         }
       }
@@ -1572,6 +1812,22 @@
     "Manage usage": {
       "shouldTranslate": false
     },
+    "Markdown 导出": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Markdown export"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Markdown の書き出し"
+          }
+        }
+      }
+    },
     "OpenAI 兼容接口（API Key）": {
       "localizations": {
         "en": {
@@ -1611,6 +1867,7 @@
       "shouldTranslate": false
     },
     "daily 时间线中的对应条目会一并移除。原始截图在保留期结束后自动清理；需要立即删除请使用“删除时间段”。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1643,6 +1900,7 @@
       }
     },
     "timeline.category.idle": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1664,9 +1922,6 @@
         }
       }
     },
-    "·": {
-      "shouldTranslate": false
-    },
     "……以及另外 %lld 项": {
       "localizations": {
         "en": {
@@ -1679,6 +1934,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "…ほか %lld 件"
+          }
+        }
+      }
+    },
+    "……还有 %lld 个": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "…and %lld more"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "…ほか %lld 個"
+          }
+        }
+      }
+    },
+    "……还有 %lld 处": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "…and %lld more"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "…ほか %lld か所"
           }
         }
       }
@@ -1716,6 +2003,7 @@
       }
     },
     "。注意：尚未保存 %@ API Key，整理会失败。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1731,7 +2019,24 @@
         }
       }
     },
+    "。注意：尚未保存 %@ API Key，暂时无法生成记忆。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": ". Note: no %@ API Key is saved yet, so memories can't be generated for now."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "。注意：%@ API キーがまだ保存されていないため、いまは記憶を生成できません。"
+          }
+        }
+      }
+    },
     "。注意：尚未登录 ChatGPT，整理会失败。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1743,6 +2048,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "。注意：ChatGPT にログインしていないため、整理は失敗します。"
+          }
+        }
+      }
+    },
+    "。注意：尚未登录 ChatGPT，暂时无法生成记忆。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": ". Note: not signed in to ChatGPT yet, so memories can't be generated for now."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "。注意：ChatGPT にまだログインしていないため、いまは記憶を生成できません。"
           }
         }
       }
@@ -1855,7 +2176,24 @@
         }
       }
     },
+    "一直保留": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kept indefinitely"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無期限に保持"
+          }
+        }
+      }
+    },
     "上一个窗口耗时": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1887,6 +2225,22 @@
         }
       }
     },
+    "上一次升级中断后留下的现场没能恢复。备份都还在，请不要删除数据文件夹里的任何内容。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The state left behind by the last interrupted upgrade couldn't be recovered. The backups are all still there; please don't delete anything in the data folder."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "前回のアップグレードが中断されたあとに残った状態を復旧できませんでした。バックアップはすべて残っています。データフォルダの中身は何も削除しないでください。"
+          }
+        }
+      }
+    },
     "上一步": {
       "localizations": {
         "en": {
@@ -1904,6 +2258,7 @@
       }
     },
     "上次同步": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1915,6 +2270,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "前回の同期"
+          }
+        }
+      }
+    },
+    "上次导出": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last export"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "前回の書き出し"
           }
         }
       }
@@ -1952,6 +2323,7 @@
       }
     },
     "上次更新": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -2031,6 +2403,22 @@
         }
       }
     },
+    "下一步 Amai 会先备份，再把以前的记忆和活动记录迁到新的存储。完成之前不会记录屏幕。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In the next step, Amai first makes a backup, then migrates your earlier memories and activity records to the new storage. The screen isn't recorded until this is finished."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "次のステップで、Amai はまずバックアップを取り、そのあと以前の記憶と活動記録を新しいストレージに移行します。完了するまで画面は記録されません。"
+          }
+        }
+      }
+    },
     "下载": {
       "localizations": {
         "en": {
@@ -2059,6 +2447,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "ダウンロードに失敗しました：%@"
+          }
+        }
+      }
+    },
+    "下载旧版本…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Download Previous Version…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "以前のバージョンをダウンロード…"
           }
         }
       }
@@ -2123,6 +2527,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "記録しないもの"
+          }
+        }
+      }
+    },
+    "不保存屏幕画面": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Screen images not saved"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "画面の画像を保存しない"
           }
         }
       }
@@ -2255,6 +2675,22 @@
         }
       }
     },
+    "不记录的内容": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What isn't recorded"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "記録しない内容"
+          }
+        }
+      }
+    },
     "与你的关系": {
       "localizations": {
         "en": {
@@ -2272,6 +2708,7 @@
       }
     },
     "与屏幕理解是同一个模型，共用一份权重，不额外占用内存。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -2283,6 +2720,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "画面理解と同じモデルです。重みを共有するため、追加のメモリは使いません。"
+          }
+        }
+      }
+    },
+    "与记忆模型是同一个模型，共用一份权重，不额外占用内存。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Same model as the memory model: the weights are shared, so it uses no extra memory."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "記憶モデルと同じモデルです。重みを共有するため、追加のメモリは使いません。"
           }
         }
       }
@@ -2369,6 +2822,22 @@
         }
       }
     },
+    "主数据库、屏幕记录的图像、原始缓冲与升级前的备份都在这里。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The main database, screen record images, the raw buffer and the backups from before the upgrade are all here."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "メインデータベース、画面の記録の画像、元データのバッファ、アップグレード前のバックアップはすべてここにあります。"
+          }
+        }
+      }
+    },
     "主数据库无法打开。原文件已原样保留，没有被删除或重建。": {
       "extractionState": "stale",
       "localizations": {
@@ -2382,6 +2851,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "メインデータベースを開けません。元のファイルはそのまま残してあり、削除も作り直しもしていません。"
+          }
+        }
+      }
+    },
+    "主数据库无法打开，Amai 暂时不能记录。原文件已原样保留，请查看运行状态或重新启动": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The main database couldn't be opened, so Amai can't record for now. The original file was left untouched; view the status or restart"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "メインデータベースを開けないため、Amai はいま記録できません。元のファイルはそのまま残っています。動作状況を確認するか、再起動してください"
           }
         }
       }
@@ -2420,6 +2905,22 @@
         }
       }
     },
+    "主窗口": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Main window"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "メインウィンドウ"
+          }
+        }
+      }
+    },
     "之后的屏幕记录没有整理成活动：记忆生成没有开启。": {
       "localizations": {
         "en": {
@@ -2437,6 +2938,7 @@
       }
     },
     "事实": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -2453,6 +2955,7 @@
       }
     },
     "云端": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -2534,6 +3037,7 @@
       }
     },
     "仅限个人使用：在本机以只生成文字的方式调用你已登录的 Claude Code。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -2545,6 +3049,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "個人利用のみ：この Mac でログイン済みの Claude Code を、テキスト生成だけの用途で呼び出します。"
+          }
+        }
+      }
+    },
+    "仅限个人使用：在本机调用你已登录的 Claude Code，只允许它使用 Amai 提供的记忆工具。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Personal use only: calls the Claude Code you're signed in to on this Mac, and lets it use only the memory tools Amai provides."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "個人利用のみ：この Mac でログイン済みの Claude Code を呼び出し、Amai が提供する記憶ツールだけを使わせます。"
           }
         }
       }
@@ -2662,6 +3182,70 @@
         }
       }
     },
+    "从旧版本升级时保留下来的记忆、活动记录与备份的副本。在主窗口里删除记录不会改动这些副本。确认新版本使用正常之后可以在这里删除；删除后无法再用它们回到旧版本的数据。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copies of the memories, activity records and backups kept when you upgraded from the previous version. Deleting records in the main window doesn't change these copies. Once you've confirmed the new version works properly, you can delete them here; after that, they can no longer be used to go back to the previous version's data."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "以前のバージョンからアップグレードしたときに残した、記憶・活動記録・バックアップのコピーです。メインウィンドウで記録を削除しても、これらのコピーは変更されません。新しいバージョンが正常に使えることを確認したら、ここで削除できます。削除すると、これらを使って以前のバージョンのデータに戻ることはできなくなります。"
+          }
+        }
+      }
+    },
+    "以前 Amai 定时截图，由本机模型看图写出活动记录，截图只保留几天。现在它直接记下每个窗口里的文字，并保存一张涂掉敏感内容的画面：文字默认一直保留，画面默认保留 30 天，可以在主窗口的「屏幕记录」页查看和删除。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Before, Amai took screenshots at intervals, a model on this Mac looked at them to write activity records, and screenshots were kept for only a few days. Now it notes the text in each window directly and saves an image of the screen with sensitive content blacked out: by default text is kept indefinitely and images for 30 days, and you can view and delete them on the Screen History page of the main window."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "これまで Amai は定期的にスクリーンショットを撮り、この Mac 上のモデルがそれを見て活動記録を書いていました。スクリーンショットの保持は数日だけでした。現在は、各ウィンドウ内の文字を直接記録し、センシティブな内容を塗りつぶした画面の画像を保存します。既定では文字は無期限に、画像は 30 日間保持され、メインウィンドウの「画面の記録」ページで表示・削除できます。"
+          }
+        }
+      }
+    },
+    "以前的记忆和活动记录已经在新的存储里了。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your earlier memories and activity records are now in the new storage."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "以前の記憶と活動記録は、新しいストレージに入っています。"
+          }
+        }
+      }
+    },
+    "以前，云端模型只会收到活动摘要和记忆的文字。现在，记忆模型直接读取屏幕记录来写活动与记忆：如果选的是云端模型，屏幕上的文字会发送给它，密码、密钥和密码管理器里的内容除外。后面会请你重新确认用哪个模型。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Before, a cloud model received only activity summaries and the text of memories. Now the memory model reads screen records directly to write activities and memories: if you choose a cloud model, on-screen text is sent to it, except for passwords, keys and password manager content. A later step asks you to confirm again which model to use."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "これまで、クラウドモデルが受け取るのはアクティビティの要約と記憶の文章だけでした。現在は、記憶モデルが画面の記録を直接読んでアクティビティと記憶を書きます。クラウドモデルを選んだ場合、画面上の文字がそのモデルに送信されます。ただし、パスワード、キー、パスワードマネージャーの内容は除きます。このあと、どのモデルを使うかをあらためて確認していただきます。"
+          }
+        }
+      }
+    },
     "会删除：这段时间的原始录屏、感知数据（截图与屏幕文字），以及只以这些数据为依据的活动记录与记忆；还有别的依据的会保留。与时间段有重叠的录屏分段会整段删除。": {
       "extractionState": "stale",
       "localizations": {
@@ -2680,6 +3264,7 @@
       }
     },
     "会删除：这段时间的截图视频与索引、抽取出的观察和活动片段，以及 daily 时间线区块中的对应条目。daily 中区块外你手写的内容不受影响。与时间段有重叠的视频分段会整段删除。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -2712,6 +3297,7 @@
       }
     },
     "低置信度，内容可能不准确": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -2823,6 +3409,38 @@
         }
       }
     },
+    "你的数据": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your data"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "あなたのデータ"
+          }
+        }
+      }
+    },
+    "你的数据已经恢复到升级前的状态，没有丢失。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your data has been restored to its state before the upgrade; nothing was lost."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "データはアップグレード前の状態に復元されました。失われたものはありません。"
+          }
+        }
+      }
+    },
     "你确认过": {
       "localizations": {
         "en": {
@@ -2867,6 +3485,54 @@
           "stringUnit": {
             "state": "translated",
             "value": "「モデル」タブで設定したアカウントを使います。"
+          }
+        }
+      }
+    },
+    "使用上面选定的本地模型。所有内容都在这台 Mac 上处理，不会发送到任何服务。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uses the local model selected above. Everything is processed on this Mac and nothing is sent to any service."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上で選んだローカルモデルを使います。すべての内容はこの Mac 上で処理され、どのサービスにも送信されません。"
+          }
+        }
+      }
+    },
+    "使用下面「本地模型」里选定的模型。所有内容都在这台 Mac 上处理，不会发送到任何服务。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uses the model selected under “Local model” below. Everything is processed on this Mac and nothing is sent to any service."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下の「ローカルモデル」で選んだモデルを使います。すべての内容はこの Mac 上で処理され、どのサービスにも送信されません。"
+          }
+        }
+      }
+    },
+    "使用中": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "in use"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用中"
           }
         }
       }
@@ -2920,6 +3586,7 @@
       }
     },
     "使用屏幕理解所选的本地模型，两者共用同一份已加载的模型，不额外占用内存。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -2984,6 +3651,7 @@
       }
     },
     "保存为 Markdown 文件，你可以直接阅读、修改或删除。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -3139,6 +3807,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "設定を保存できませんでした：%@"
+          }
+        }
+      }
+    },
+    "保留 %lld 天": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kept for %lld days"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 日間保持"
           }
         }
       }
@@ -3530,6 +4214,7 @@
       }
     },
     "关键帧（%lld）": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -3834,6 +4519,7 @@
       }
     },
     "出错，将重试": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -3867,6 +4553,7 @@
       }
     },
     "分区累计更新": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -3962,6 +4649,22 @@
         }
       }
     },
+    "初始化没有完成。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Initialization didn't finish."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "初期化が完了しませんでした。"
+          }
+        }
+      }
+    },
     "删除": {
       "localizations": {
         "en": {
@@ -4043,7 +4746,24 @@
         }
       }
     },
+    "删除升级前的旧版数据与备份？": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete the previous version's data and backups from before the upgrade?"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アップグレード前の旧バージョンのデータとバックアップを削除しますか？"
+          }
+        }
+      }
+    },
     "删除原始视频分段 %lld 个": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -4125,6 +4845,7 @@
       }
     },
     "删除感知数据 %lld 条": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -4157,6 +4878,7 @@
       }
     },
     "删除时间段内的数据": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -4173,6 +4895,7 @@
       }
     },
     "删除未完成：%@。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -4285,6 +5008,7 @@
       }
     },
     "删除这个活动片段及其观察？": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -4575,6 +5299,86 @@
         }
       }
     },
+    "升级 Amai": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Upgrade Amai"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amai をアップグレード"
+          }
+        }
+      }
+    },
+    "升级前的备份": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Backup from before the upgrade"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アップグレード前のバックアップ"
+          }
+        }
+      }
+    },
+    "升级前的备份留在这台 Mac 上。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The backup from before the upgrade stays on this Mac."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アップグレード前のバックアップはこの Mac に残ります。"
+          }
+        }
+      }
+    },
+    "升级前的数据": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Data from before the upgrade"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アップグレード前のデータ"
+          }
+        }
+      }
+    },
+    "升级完成": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Upgrade complete"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アップグレードが完了しました"
+          }
+        }
+      }
+    },
     "占用空间": {
       "localizations": {
         "en": {
@@ -4673,6 +5477,7 @@
       }
     },
     "原始截图保留": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -4689,6 +5494,7 @@
       }
     },
     "原始数据": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -4732,6 +5538,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "元の画面"
+          }
+        }
+      }
+    },
+    "原始缓冲": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Raw buffer"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "元データのバッファ"
           }
         }
       }
@@ -4901,6 +5723,7 @@
       }
     },
     "变更记录（%lld）": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -4960,6 +5783,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "この時点だけ"
+          }
+        }
+      }
+    },
+    "只包含步骤、数量、错误类型与文件名，不包含任何记忆内容。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contains only steps, counts, error types and file names, and no memory content at all."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "含まれるのはステップ、件数、エラーの種類、ファイル名だけで、記憶の内容は一切含まれません。"
           }
         }
       }
@@ -5058,6 +5897,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "別のキーワードを試すか、すべての記憶から探してください。"
+          }
+        }
+      }
+    },
+    "可选": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Optional"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "任意"
           }
         }
       }
@@ -5289,6 +6144,7 @@
       }
     },
     "同步记忆": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -5513,6 +6369,7 @@
       }
     },
     "图像入库之后，可以在这里单独设置它的保留期限。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -5529,6 +6386,7 @@
       }
     },
     "图像尚未保存": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -5545,6 +6403,7 @@
       }
     },
     "图像授权默认关闭。图像目前还没有保存，这一项要到图像入库之后才起作用。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -5560,7 +6419,24 @@
         }
       }
     },
+    "图像授权默认关闭。开启后，这个 Agent 可以读取脱敏后的屏幕画面。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Image access is off by default. When on, this agent can read redacted screen images."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "画像の許可は既定でオフです。オンにすると、このエージェントはマスク処理した画面の画像を読めます。"
+          }
+        }
+      }
+    },
     "图像默认不发给云端引擎。图像目前还没有保存，这个开关要到图像入库之后才起作用。引擎使用本机模型时，内容不会离开这台 Mac。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -5572,6 +6448,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "既定では、画像はクラウドのエンジンに送信されません。画像はまだ保存していないため、このスイッチは保存が始まってから有効になります。エンジンがこの Mac 上のモデルの場合、内容がこの Mac の外に出ることはありません。"
+          }
+        }
+      }
+    },
+    "图像默认不发给云端引擎，开启后生成记忆时可以附上脱敏后的屏幕画面。引擎使用本机模型时，内容不会离开这台 Mac。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Images aren't sent to the cloud engine by default. When on, redacted screen images can be attached when generating memories. When the engine uses a model on this Mac, content doesn't leave this Mac."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "既定では、画像はクラウドのエンジンに送信されません。オンにすると、記憶の生成時にマスク処理した画面の画像を添付できます。エンジンがこの Mac 上のモデルを使う場合、内容はこの Mac の外に出ません。"
           }
         }
       }
@@ -5628,6 +6520,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "すべての記憶から探す"
+          }
+        }
+      }
+    },
+    "在副本上试迁移并逐条核对": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Run a trial migration on a copy and check it item by item"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "コピーで移行を試し、1 件ずつ照合"
           }
         }
       }
@@ -5700,6 +6608,7 @@
       }
     },
     "在左侧选择要查看的内容": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -5748,6 +6657,7 @@
       }
     },
     "在系统设置中打开 Amai 的开关后回到这里。系统可能提示需要重新打开 Amai，可以选择「稍后」，完成引导时 Amai 会自动重新启动。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -5764,6 +6674,7 @@
       }
     },
     "在编辑器中打开": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -5811,6 +6722,22 @@
         }
       }
     },
+    "在迁移成功之前，Amai 不会记录屏幕。想继续使用以前的版本，可以下载旧版本安装：你的数据仍是旧版本可以直接读取的样子。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Until the migration succeeds, Amai won't record the screen. To keep using the previous version, you can download and install it: your data is still in a form the previous version can read directly."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移行が成功するまで、Amai は画面を記録しません。以前のバージョンを使い続けたい場合は、以前のバージョンをダウンロードしてインストールできます。データは、以前のバージョンがそのまま読める状態のままです。"
+          }
+        }
+      }
+    },
     "基本信息": {
       "localizations": {
         "en": {
@@ -5828,6 +6755,7 @@
       }
     },
     "处理中": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -5844,6 +6772,7 @@
       }
     },
     "处理失败，将重试": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -5860,6 +6789,7 @@
       }
     },
     "处理屏幕活动时出错，稍后会自动重试": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -5876,6 +6806,7 @@
       }
     },
     "处理的时间窗口、生成的活动片段、由模型描述的截图，以及模型失败时用元数据兜底的窗口数。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -5892,6 +6823,7 @@
       }
     },
     "处理积压活动": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -5903,6 +6835,54 @@
           "stringUnit": {
             "state": "translated",
             "value": "未処理の活動を処理"
+          }
+        }
+      }
+    },
+    "备份和旧版的数据都留在这台 Mac 上。确认新版本使用正常之后，可以在设置的「高级」里删除。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The backup and the previous version's data both stay on this Mac. Once you've confirmed the new version works properly, you can delete them in Settings → Advanced."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "バックアップと旧バージョンのデータは、どちらもこの Mac に残ります。新しいバージョンが正常に使えることを確認したら、設定の「詳細」で削除できます。"
+          }
+        }
+      }
+    },
+    "备份并迁移": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back Up and Migrate"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "バックアップして移行"
+          }
+        }
+      }
+    },
+    "备份现有的记忆与设置": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back up existing memories and settings"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "現在の記憶と設定をバックアップ"
           }
         }
       }
@@ -5935,6 +6915,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "コピー"
+          }
+        }
+      }
+    },
+    "复制诊断信息": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy Diagnostics"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "診断情報をコピー"
           }
         }
       }
@@ -6375,6 +7371,22 @@
         }
       }
     },
+    "导出 Markdown": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Export Markdown"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Markdown を書き出す"
+          }
+        }
+      }
+    },
     "导出为 JSON…": {
       "localizations": {
         "en": {
@@ -6644,6 +7656,7 @@
       }
     },
     "尚未整理": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -6660,6 +7673,7 @@
       }
     },
     "尚未更新": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -6820,6 +7834,7 @@
       }
     },
     "屏幕理解": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -6836,6 +7851,7 @@
       }
     },
     "屏幕理解模型把截图理解成活动记录，始终在本机运行。下载后才能使用，大模型需要几分钟。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -6847,6 +7863,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "画面理解モデルはスクリーンショットをアクティビティの記録に変換し、常にこの Mac 上で動きます。使う前にダウンロードが必要で、大きなモデルは数分かかります。"
+          }
+        }
+      }
+    },
+    "屏幕画面的保留期限在配置文件里修改（observations.imageRetentionDays），重新启动后生效。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Change how long screen images are kept in the configuration file (observations.imageRetentionDays); the change takes effect after restart."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "画面の画像の保持期間は設定ファイル（observations.imageRetentionDays）で変更し、再起動後に有効になります。"
           }
         }
       }
@@ -6863,6 +7895,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "画面の記録"
+          }
+        }
+      }
+    },
+    "屏幕记录与记忆都保存在本机。只有当你选择云端模型时，生成记忆所需的屏幕文字才会发送给你选的服务；密码、密钥和密码管理器里的内容不会发送。选择本地模型时，没有内容离开这台 Mac。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Screen records and memories are both stored on this Mac. Only if you choose a cloud model is the screen text needed to generate memories sent to the service you chose; passwords, keys and password manager content are not sent. With a local model, nothing leaves this Mac."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "画面の記録と記憶は、どちらもこの Mac に保存されます。クラウドモデルを選んだ場合にのみ、記憶の生成に必要な画面の文字が、選んだサービスに送信されます。パスワード、キー、パスワードマネージャーの内容は送信されません。ローカルモデルを選んだ場合、この Mac の外に出る内容はありません。"
           }
         }
       }
@@ -7066,6 +8114,22 @@
         }
       }
     },
+    "已删除。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deleted."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "削除しました。"
+          }
+        }
+      }
+    },
     "已合并": {
       "localizations": {
         "en": {
@@ -7147,6 +8211,7 @@
       }
     },
     "已处理至": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -7163,6 +8228,7 @@
       }
     },
     "已处理至 %@": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -7387,6 +8453,22 @@
         }
       }
     },
+    "已整理到": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Processed up to"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "整理済みの時点"
+          }
+        }
+      }
+    },
     "已显示全部 %lld 条结果": {
       "localizations": {
         "en": {
@@ -7501,6 +8583,7 @@
       }
     },
     "已确认发送范围。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -7565,6 +8648,7 @@
       }
     },
     "已经可以开始记录。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -7576,6 +8660,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "記録を始められます。"
+          }
+        }
+      }
+    },
+    "已经可以记录。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ready to record."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "記録できる状態です。"
           }
         }
       }
@@ -7613,6 +8713,7 @@
       }
     },
     "已过期": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -7694,6 +8795,7 @@
       }
     },
     "帧 %lld/%lld": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -7710,6 +8812,7 @@
       }
     },
     "平时每分钟自动同步一次。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -7726,6 +8829,7 @@
       }
     },
     "平时每分钟自动处理一次。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -7742,6 +8846,7 @@
       }
     },
     "平时每周自动更新一次。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -7806,6 +8911,7 @@
       }
     },
     "应用未正确初始化": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -7822,6 +8928,7 @@
       }
     },
     "应用：%@": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -7838,6 +8945,7 @@
       }
     },
     "开启云端整理？": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -7849,6 +8957,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "クラウドでの整理をオンにしますか？"
+          }
+        }
+      }
+    },
+    "开启后，Amai 大约每 20 分钟用下面的记忆模型把新的屏幕记录整理成活动记录，每天结束后整理成长期记忆。关闭后只保存屏幕记录，不调用任何模型。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When on, Amai uses the memory model below to turn new screen records into activity records about every 20 minutes, and into long-term memory at the end of each day. When off, only screen records are saved and no model is called."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "オンにすると、Amai は下の記憶モデルを使って、約 20 分ごとに新しい画面の記録を活動記録にまとめ、1 日の終わりに長期記憶にまとめます。オフにすると、画面の記録だけを保存し、モデルは一切呼び出しません。"
           }
         }
       }
@@ -7870,6 +8994,7 @@
       }
     },
     "开启新的记忆生成（影子模式）": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -7933,6 +9058,22 @@
         }
       }
     },
+    "开始记录后，Amai 大约每 20 分钟把新的屏幕记录整理成活动记录，每天结束后整理成长期记忆，分在综合、工作、社交、健康、财务、目标几类里。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Once recording starts, Amai turns new screen records into activity records about every 20 minutes, and at the end of each day into long-term memory, sorted into the categories General, Work, Social, Health, Finance and Goals."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "記録を始めると、Amai は約 20 分ごとに新しい画面の記録を活動記録にまとめ、1 日の終わりに長期記憶にまとめて、総合・仕事・ソーシャル・健康・財務・目標のカテゴリに分けます。"
+          }
+        }
+      }
+    },
     "开始记录并重新启动": {
       "localizations": {
         "en": {
@@ -7966,6 +9107,7 @@
       }
     },
     "引擎": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -7977,6 +9119,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "エンジン"
+          }
+        }
+      }
+    },
+    "引擎授权": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Engine authorization"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "エンジンの許可"
           }
         }
       }
@@ -8046,6 +9204,22 @@
         }
       }
     },
+    "当前的记忆模型（%@）还没有确认发送范围：确认之前不会把屏幕文字发给它，只按屏幕记录写不经模型的占位时间线。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The sending scope for the current memory model (%@) hasn't been confirmed: until it is, no screen text is sent to it and only a model-free placeholder timeline is written from the screen records."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "現在の記憶モデル（%@）の送信範囲はまだ確認されていません。確認するまで画面の文字は送られず、画面の記録からモデルを使わない仮のタイムラインだけを書きます。"
+          }
+        }
+      }
+    },
     "当前订阅套餐不能用于此功能": {
       "localizations": {
         "en": {
@@ -8063,6 +9237,7 @@
       }
     },
     "影响 %lld 天的抽取结果": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -8079,6 +9254,7 @@
       }
     },
     "待处理窗口": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -8095,6 +9271,7 @@
       }
     },
     "待处理窗口 %lld": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -8138,6 +9315,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "必須：アカウントで使えるモデル ID"
+          }
+        }
+      }
+    },
+    "必需": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Required"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "必須"
           }
         }
       }
@@ -8308,6 +9501,7 @@
       }
     },
     "感知数据的数据库无法打开，屏幕文字暂时不会保存。原文件已原样保留": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -8580,6 +9774,7 @@
       }
     },
     "截图间隔": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -8677,6 +9872,7 @@
       }
     },
     "手动维护": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -8708,7 +9904,24 @@
         }
       }
     },
+    "打开 Amai 可以看到三个页面：活动、记忆、屏幕记录。以前的记忆和每天的活动都在里面。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Amai to see three pages: Activity, Memory and Screen History. Your earlier memories and each day's activities are all there."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amai を開くと、アクティビティ、記憶、画面の記録の 3 つのページがあります。以前の記憶と日々のアクティビティは、すべてそこにあります。"
+          }
+        }
+      }
+    },
     "打开 Amai 查看每天做了什么。活动整理会在记录开始几分钟后出现。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -8720,6 +9933,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Amai を開くと毎日の作業を確認できます。アクティビティは記録開始の数分後に表示されます。"
+          }
+        }
+      }
+    },
+    "打开 Amai 的「屏幕记录」页，可以按时间和应用查看、搜索、删除记录下来的内容。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Amai's Screen History page to view, search and delete what was recorded, by time and by app."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amai の「画面の記録」ページを開くと、記録された内容を時間やアプリごとに表示・検索・削除できます。"
           }
         }
       }
@@ -8773,6 +10002,7 @@
       }
     },
     "打开当天的记录": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -8784,6 +10014,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "その日の記録を開く"
+          }
+        }
+      }
+    },
+    "打开模型设置…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Model Settings…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "モデル設定を開く…"
           }
         }
       }
@@ -8864,6 +10110,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "この根拠が見つかりません。削除されたばかりかもしれません。"
+          }
+        }
+      }
+    },
+    "找到 %lld 个记忆文件、%lld 天的活动记录。Amai 会按下面的顺序处理，任何一步出问题都会停下来，并把数据恢复成现在的样子。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Found %1$lld memory files and %2$lld days of activity records. Amai works through the steps below in order; if any step goes wrong, it stops and restores your data to the way it is now."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "記憶ファイル %1$lld 個と %2$lld 日分の活動記録が見つかりました。Amai は下の順に処理します。どのステップで問題が起きても、そこで処理を止め、データを現在の状態に戻します。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "new",
+            "value": "找到 %1$lld 个记忆文件、%2$lld 天的活动记录。Amai 会按下面的顺序处理，任何一步出问题都会停下来，并把数据恢复成现在的样子。"
           }
         }
       }
@@ -9025,7 +10293,24 @@
         }
       }
     },
+    "把屏幕文字发给 %@？": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send screen text to %@?"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "画面の文字を %@ に送信しますか？"
+          }
+        }
+      }
+    },
     "把屏幕文字发给云端引擎？": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -9058,6 +10343,7 @@
       }
     },
     "抽取中": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -9074,6 +10360,7 @@
       }
     },
     "抽取已关闭": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -9090,6 +10377,7 @@
       }
     },
     "抽取空闲": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -9268,6 +10556,7 @@
       }
     },
     "授权屏幕录制": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -9349,6 +10638,7 @@
       }
     },
     "推断": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -9382,6 +10672,7 @@
       }
     },
     "推断结果：由模型根据截图生成，可能有误。ID %@": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -9414,6 +10705,7 @@
       }
     },
     "推荐": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -9430,6 +10722,7 @@
       }
     },
     "推荐：GPT-6.2 Sol，推理强度 low（按官方定位暂定，尚未经 Amai 专项评测）。隐私分类、活动记录与长期记忆都使用这里选择的模型。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -9446,6 +10739,7 @@
       }
     },
     "推荐：sonnet。隐私分类、活动记录与长期记忆都使用这里选择的模型。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -9542,6 +10836,7 @@
       }
     },
     "搜索结果": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -9749,6 +11044,38 @@
         }
       }
     },
+    "数据去向": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Where your data goes"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "データの行き先"
+          }
+        }
+      }
+    },
+    "数据已经迁移过了。请重新启动 Amai。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The data has already been migrated. Please restart Amai."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "データはすでに移行済みです。Amai を再起動してください。"
+          }
+        }
+      }
+    },
     "数据库大小": {
       "localizations": {
         "en": {
@@ -9761,6 +11088,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "データベースのサイズ"
+          }
+        }
+      }
+    },
+    "数据文件夹": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Data folder"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "データフォルダ"
+          }
+        }
+      }
+    },
+    "数据没能自动恢复到升级前的状态。备份都还在，请不要删除数据文件夹里的任何内容。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your data couldn't be restored automatically to its state before the upgrade. The backups are all still there; please don't delete anything in the data folder."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "データをアップグレード前の状態に自動で復元できませんでした。バックアップはすべて残っています。データフォルダの中身は何も削除しないでください。"
           }
         }
       }
@@ -9814,6 +11173,7 @@
       }
     },
     "整理中": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -9830,6 +11190,7 @@
       }
     },
     "整理今日记忆": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -9846,6 +11207,7 @@
       }
     },
     "整理方式": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -9862,6 +11224,7 @@
       }
     },
     "整理时会把记忆相关的文本发送给 %@，不发送截图与屏幕文字。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -10179,6 +11542,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "新しい記憶"
+          }
+        }
+      }
+    },
+    "新的数据库没能建立或打开。可以重试；仍然失败时请把诊断信息发给开发者。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The new database couldn't be created or opened. You can try again; if it still fails, please send the diagnostics to the developer."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新しいデータベースを作成できないか、開けませんでした。再試行できます。それでも失敗する場合は、診断情報を開発者に送ってください。"
+          }
+        }
+      }
+    },
+    "新的记录方式可以用到辅助功能权限，它是可选的。屏幕录制权限沿用你以前的授权。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The new way of recording can make use of Accessibility permission, which is optional. Screen Recording permission carries over from what you granted before."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新しい記録方式ではアクセシビリティの許可を利用できます。これは任意です。画面収録の許可は、以前の許可をそのまま引き継ぎます。"
           }
         }
       }
@@ -10524,6 +11919,7 @@
       }
     },
     "日常回顾": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -10540,6 +11936,7 @@
       }
     },
     "日期 %lld · 文件变更 %lld": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -10573,6 +11970,7 @@
       }
     },
     "日终摘要已整理至": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -10601,6 +11999,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "1 日のまとめはシステムが生成するため、ここでは編集できません。"
+          }
+        }
+      }
+    },
+    "旧版数据与备份": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Previous version's data and backups"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "旧バージョンのデータとバックアップ"
           }
         }
       }
@@ -10639,6 +12053,7 @@
       }
     },
     "时间线": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -10655,6 +12070,7 @@
       }
     },
     "时间线与每日总结": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -10767,7 +12183,24 @@
         }
       }
     },
+    "显示备份": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show Backup"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "バックアップを表示"
+          }
+        }
+      }
+    },
     "显示空闲与跳过": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -10779,6 +12212,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "離席とスキップを表示"
+          }
+        }
+      }
+    },
+    "显示记忆文件夹": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show Memory Folder"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "記憶フォルダを表示"
           }
         }
       }
@@ -10832,6 +12281,7 @@
       }
     },
     "暂停期间不截图，也不处理屏幕活动。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -10843,6 +12293,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "一時停止中はスクリーンショットを撮らず、画面の活動も処理しません。"
+          }
+        }
+      }
+    },
+    "暂停期间不记录屏幕；已经记录的内容照常整理成记忆。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The screen isn't recorded while paused; what has already been recorded is still turned into memories as usual."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一時停止中は画面を記録しません。すでに記録した内容は、通常どおり記憶にまとめられます。"
           }
         }
       }
@@ -10928,6 +12394,7 @@
       }
     },
     "更新于 %@": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -11014,6 +12481,7 @@
       }
     },
     "更新综合档案": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -11143,6 +12611,7 @@
       }
     },
     "最近一次": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -11154,6 +12623,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "前回"
+          }
+        }
+      }
+    },
+    "最近一次运行": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last run"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "前回の実行"
           }
         }
       }
@@ -11170,6 +12655,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "最終更新：%@"
+          }
+        }
+      }
+    },
+    "有 %lld 个 Markdown 文件在迁移期间被改动过，没有覆盖；数据库里的版本另存在记忆文件夹的 .conflicts 里。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld Markdown files were changed during the migration and were not overwritten; the versions from the database were saved separately in .conflicts inside the memory folder."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 個の Markdown ファイルが移行中に変更されていたため、上書きしませんでした。データベース側の版は、記憶フォルダの .conflicts に別途保存しています。"
           }
         }
       }
@@ -11206,6 +12707,22 @@
         }
       }
     },
+    "有 %lld 处记忆内容没能原样迁入新的存储，为了不丢内容，迁移停了下来。可以打开下面的文件检查（例如文件不是 UTF-8 编码、被别的程序改坏了），改好后重试；不确定怎么改时，请把诊断信息发给开发者。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Memory content in %lld places couldn't be migrated into the new storage unchanged, so the migration stopped to avoid losing content. You can open the files below to check them (for example, a file isn't UTF-8 encoded or was damaged by another program), fix them and try again; if you're not sure how to fix them, please send the diagnostics to the developer."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "記憶の内容のうち %lld か所を、そのままの形で新しいストレージに移行できませんでした。内容を失わないよう、移行を停止しました。下のファイルを開いて確認し（たとえば、ファイルが UTF-8 エンコードでない、ほかのプログラムによって壊れている、など）、修正してから再試行できます。直し方がわからない場合は、診断情報を開発者に送ってください。"
+          }
+        }
+      }
+    },
     "有 %lld 条社交记忆还没有关联到人物": {
       "localizations": {
         "en": {
@@ -11218,6 +12735,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "人物に関連付けられていないソーシャルの記憶：%lld 件"
+          }
+        }
+      }
+    },
+    "有 %lld 项没能删除，可以在访达中手动处理。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld items couldn't be deleted; you can deal with them manually in Finder."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 項目を削除できませんでした。Finder で手動で対応できます。"
           }
         }
       }
@@ -11254,6 +12787,38 @@
         }
       }
     },
+    "有了它，Amai 可以直接读取窗口里的文字（例如网页的标题、地址和正文），记录更完整；助手也用它读取你选中的文字。没有它，Amai 只靠识别屏幕画面上的文字，照常可以记录。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "With it, Amai can read the text in windows directly (for example a web page's title, address and body), so records are more complete; the assistant also uses it to read text you select. Without it, Amai relies only on recognizing text in the screen image, and can still record as usual."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この許可があると、Amai はウィンドウ内の文字（たとえば Web ページのタイトル、アドレス、本文）を直接読み取れるため、記録がより完全になります。アシスタントも、選択したテキストの読み取りにこれを使います。許可がない場合、Amai は画面の画像の文字認識だけに頼りますが、通常どおり記録できます。"
+          }
+        }
+      }
+    },
+    "有了它，Amai 可以直接读取窗口里的文字，记录更完整；助手也用它读取你选中的文字。没有它，只靠识别屏幕画面上的文字。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "With it, Amai can read the text in windows directly, so records are more complete; the assistant also uses it to read text you select. Without it, Amai relies only on recognizing text in the screen image."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この許可があると、Amai はウィンドウ内の文字を直接読み取れるため、記録がより完全になります。アシスタントも、選択したテキストの読み取りにこれを使います。許可がない場合は、画面の画像の文字認識だけに頼ります。"
+          }
+        }
+      }
+    },
     "有什么想问的？": {
       "localizations": {
         "en": {
@@ -11266,6 +12831,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "何を聞きたいですか？"
+          }
+        }
+      }
+    },
+    "有几个文件不会被迁移": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A few files won't be migrated"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "いくつかのファイルは移行されません"
           }
         }
       }
@@ -11462,6 +13043,22 @@
         }
       }
     },
+    "未开启": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Off"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "オフ"
+          }
+        }
+      }
+    },
     "未归入项目": {
       "localizations": {
         "en": {
@@ -11526,6 +13123,22 @@
         }
       }
     },
+    "未授权（可选）": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not allowed (optional)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未許可（任意）"
+          }
+        }
+      }
+    },
     "未登录": {
       "localizations": {
         "en": {
@@ -11586,6 +13199,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "認証の取り消しを確認できませんでした。ChatGPT の設定で Amai の接続を解除してください。ローカルのトークンは消去しました。"
+          }
+        }
+      }
+    },
+    "未脱敏的原始画面只在这个临时缓冲里短暂保留，用来在省电或忙碌时事后补做文字识别；超过时间或容量上限自动删除。屏幕记录、活动记录与记忆不受影响，它们的保留期限在「隐私」里设置。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unredacted raw frames are kept only briefly in this temporary buffer, so that text recognition can be done afterwards when Amai is saving power or busy; they are deleted automatically once past the time or size limit. Screen records, activity records and memories aren't affected; their retention is set in Privacy."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "マスク処理前の元の画面は、この一時的なバッファに短時間だけ保持されます。省電力中や処理が混み合っているときに、あとから文字認識を行うためのものです。時間または容量の上限を超えると自動的に削除されます。画面の記録、活動記録、記憶には影響しません。これらの保持期間は「プライバシー」で設定します。"
           }
         }
       }
@@ -11687,6 +13316,7 @@
       }
     },
     "未验证": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -11751,6 +13381,7 @@
       }
     },
     "本地模型不可用": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -11815,6 +13446,7 @@
       }
     },
     "本地模型未安装，无法整理屏幕活动": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -11858,6 +13490,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "ローカルモデルで生成できませんでした。もう一度お試しください。"
+          }
+        }
+      }
+    },
+    "本地模型还没有下载": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Local model not downloaded yet"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ローカルモデルが未ダウンロードです"
+          }
+        }
+      }
+    },
+    "本地模型还没有下载，暂时无法生成记忆": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The local model isn't downloaded yet, so memories can't be generated for now"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ローカルモデルがまだダウンロードされていないため、いまは記憶を生成できません"
           }
         }
       }
@@ -11974,7 +13638,24 @@
         }
       }
     },
+    "本机内存约 %lld GB。模型只在本机运行，屏幕记录与记忆不会离开这台 Mac。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This Mac has about %lld GB of memory. The model runs only on this Mac; screen records and memories don't leave this Mac."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この Mac のメモリは約 %lld GB です。モデルはこの Mac 上でのみ動作し、画面の記録と記憶はこの Mac の外に出ません。"
+          }
+        }
+      }
+    },
     "本机内存约 %lld GB，推荐 %@。模型只在本机运行，截图与屏幕文字不会离开这台 Mac。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -12002,6 +13683,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "この Mac 上のモデル"
+          }
+        }
+      }
+    },
+    "本次启动累计": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Since launch"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "今回の起動からの累計"
           }
         }
       }
@@ -12184,6 +13881,7 @@
       }
     },
     "查看 %@ 的记录": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -12248,6 +13946,7 @@
       }
     },
     "查看当天时间线": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -12264,6 +13963,7 @@
       }
     },
     "查看时间线": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -12323,6 +14023,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "タイトル"
+          }
+        }
+      }
+    },
+    "校验完整性": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verify integrity"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "整合性を検証"
           }
         }
       }
@@ -12408,6 +14124,7 @@
       }
     },
     "检测到安全输入（例如密码框）时不截图。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -12419,6 +14136,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "安全な入力（パスワード欄など）を検出している間はスクリーンショットを撮りません。"
+          }
+        }
+      }
+    },
+    "检测到安全输入（例如密码框）时不记录。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nothing is recorded while secure input (such as a password field) is detected."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "安全な入力（パスワード欄など）を検出している間は記録しません。"
           }
         }
       }
@@ -12563,6 +14296,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "モデルは判定できませんでした"
+          }
+        }
+      }
+    },
+    "模型运行 %lld 次 · 占位时间线 %lld 次": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Model runs: %1$lld · placeholder timeline: %2$lld"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "モデル実行 %1$lld 回 · 仮のタイムライン %2$lld 回"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "new",
+            "value": "模型运行 %1$lld 次 · 占位时间线 %2$lld 次"
           }
         }
       }
@@ -12875,6 +14630,22 @@
         }
       }
     },
+    "正在迁移": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Migrating"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移行中"
+          }
+        }
+      }
+    },
     "此前：%@": {
       "extractionState": "stale",
       "localizations": {
@@ -12925,6 +14696,7 @@
       }
     },
     "每 %lld 秒截一次图，由本机模型理解后生成活动记录。原始截图最多保留 %lld 小时。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -12946,7 +14718,40 @@
         }
       }
     },
+    "每 %lld 秒看一次屏幕上的窗口，记下应用名、窗口标题和窗口里的文字，并保存一张涂掉敏感内容的画面。文字默认一直保留，画面默认保留 30 天。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Every %lld seconds, Amai looks at the windows on screen, notes the app name, the window title and the text in the window, and saves an image of the screen with sensitive content blacked out. By default text is kept indefinitely and images for 30 days."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 秒ごとに画面上のウィンドウを確認し、アプリ名、ウィンドウタイトル、ウィンドウ内の文字を記録して、センシティブな内容を塗りつぶした画面の画像を保存します。既定では文字は無期限に、画像は 30 日間保持されます。"
+          }
+        }
+      }
+    },
+    "每个窗口每次采集一条记录；画面不变时多条记录共用同一份文字。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Each window produces one record per capture; when the screen doesn't change, multiple records share the same text."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ウィンドウごとに、1 回のキャプチャで 1 件の記録を作ります。画面が変わらないときは、複数の記録が同じテキストを共有します。"
+          }
+        }
+      }
+    },
     "每个窗口的帧数 %lld 必须在 1 到 40 之间": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -12963,6 +14768,7 @@
       }
     },
     "每天凌晨 4 点后，Amai 会把前一天的记录整理进综合、工作、健康、财务、目标五个分区。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -12979,6 +14785,7 @@
       }
     },
     "每日总结": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -13011,6 +14818,7 @@
       }
     },
     "每日记录 · ": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -13059,6 +14867,7 @@
       }
     },
     "每次截图一条记录；画面不变时多条记录共用同一份文字。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -13155,6 +14964,22 @@
         }
       }
     },
+    "没有": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "None"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "なし"
+          }
+        }
+      }
+    },
     "没有其他人物。": {
       "localizations": {
         "en": {
@@ -13220,6 +15045,22 @@
         }
       }
     },
+    "没有可用的模型时，只按屏幕记录写不经模型的占位时间线。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Without a usable model, only a model-free placeholder timeline is written from the screen records."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使えるモデルがないときは、画面の記録からモデルを使わない仮のタイムラインだけを書きます。"
+          }
+        }
+      }
+    },
     "没有屏幕文字": {
       "localizations": {
         "en": {
@@ -13232,6 +15073,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "画面のテキストなし"
+          }
+        }
+      }
+    },
+    "没有找到 Claude Code。请先安装 Claude Code 并用 Claude 订阅登录，然后点「重新检测」；装在不常见的位置时，在下面填写 claude 程序的路径。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Claude Code wasn't found. Install Claude Code and sign in with a Claude subscription, then click “Check Again”; if it's installed in an unusual location, enter the path to the claude program below."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Claude Code が見つかりません。まず Claude Code をインストールして Claude サブスクリプションでログインし、「再確認」をクリックしてください。一般的でない場所にインストールした場合は、下に claude プログラムのパスを入力してください。"
           }
         }
       }
@@ -13335,6 +15192,7 @@
       }
     },
     "没有活动数据": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -13461,6 +15319,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "アクティビティ"
+          }
+        }
+      }
+    },
+    "活动与记忆": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Activity and memory"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アクティビティと記憶"
           }
         }
       }
@@ -13675,6 +15549,22 @@
         }
       }
     },
+    "点「授权」后，在系统设置的「屏幕与系统音频录制」里打开 Amai 的开关，再回到这里。系统可能提示需要重新打开 Amai，可以选择「稍后」，完成设置时 Amai 会自动重新启动。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "After clicking “Allow”, turn on Amai under “Screen & System Audio Recording” in System Settings, then come back here. If macOS says Amai needs to be reopened, you can choose “Later” — Amai restarts automatically when you finish setup."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「許可する…」をクリックしたあと、システム設定の「画面収録とシステムオーディオ録音」で Amai をオンにしてから、ここに戻ってください。Amai を再度開くよう求められたら「後で」を選んでも構いません。設定を終えると Amai が自動で再起動します。"
+          }
+        }
+      }
+    },
     "点击刷新获取可用模型": {
       "localizations": {
         "en": {
@@ -13723,7 +15613,24 @@
         }
       }
     },
+    "现在的记忆、活动记录与屏幕记录不受影响。这一步无法撤销。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your current memories, activity records and screen records are not affected. This step cannot be undone."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "現在の記憶、活動記録、画面の記録には影響しません。この操作は取り消せません。"
+          }
+        }
+      }
+    },
     "生成今天的日终摘要并整理各分区；平时在第二天凌晨 4 点后自动整理。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -13739,7 +15646,72 @@
         }
       }
     },
+    "生成活动记录与记忆": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Generate activity records and memories"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "活動記録と記憶を生成"
+          }
+        }
+      }
+    },
+    "生成记忆时，Amai 会让 %@ 的模型检索并读取这台 Mac 上保存的屏幕记录：屏幕上的文字、窗口标题与应用名，以及已有的活动记录与记忆，都可能发送给它。\n不会发送：密码、密钥、令牌等凭据，以及密码管理器里的内容。截图只有在「隐私」里允许把图像发给云端模型时才会发送。\n数据按该服务的数据政策处理。云端调用失败时不会改用其他模型，稍后自动重试。随时可以在设置里改回本地模型或关闭记忆生成。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When generating memories, Amai has %@'s model search and read the screen records stored on this Mac: on-screen text, window titles and app names, as well as existing activity records and memories, may all be sent to it.\nNot sent: credentials such as passwords, keys and tokens, and password manager content. Screenshots are sent only if you allow sending images to the cloud model in Privacy.\nData is handled under that service's data policy. If a cloud call fails, Amai doesn't switch to another model; it retries automatically later. You can switch back to a local model or turn off memory generation in Settings at any time."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "記憶を生成するとき、Amai は %@ のモデルに、この Mac に保存されている画面の記録を検索して読み取らせます。画面上の文字、ウィンドウタイトル、アプリ名、および既存の活動記録と記憶が、いずれもそのモデルに送信される可能性があります。\n送信されないもの：パスワード、キー、トークンなどの認証情報と、パスワードマネージャーの内容。スクリーンショットは、「プライバシー」でクラウドモデルへの画像の送信を許可した場合にのみ送信されます。\nデータは、そのサービスのデータポリシーに従って扱われます。クラウドの呼び出しに失敗しても、ほかのモデルに切り替えることはなく、あとで自動的に再試行します。設定で、いつでもローカルモデルに戻したり、記憶生成をオフにしたりできます。"
+          }
+        }
+      }
+    },
+    "生成记忆时，屏幕上的文字、窗口标题与应用名，以及已有的活动记录与记忆，会发送给 %@。密码、密钥与密码管理器里的内容不会发送。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When generating memories, on-screen text, window titles and app names, as well as existing activity records and memories, are sent to %@. Passwords, keys and password manager content are not sent."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "記憶を生成するとき、画面上の文字、ウィンドウタイトル、アプリ名、および既存の活動記録と記憶が %@ に送信されます。パスワード、キー、パスワードマネージャーの内容は送信されません。"
+          }
+        }
+      }
+    },
+    "生成记忆连续失败，稍后会自动重试": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Memory generation keeps failing; will retry automatically"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "記憶の生成が連続で失敗しています。あとで自動的に再試行します"
+          }
+        }
+      }
+    },
     "用于日终摘要、各分区记忆与综合档案的整理。屏幕理解始终在本机进行。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -13805,6 +15777,7 @@
       }
     },
     "用默认的 Markdown 编辑器打开这个文件": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -13821,6 +15794,7 @@
       }
     },
     "由 Agent 读取主数据库里的感知数据，写下活动记录与长期记忆。切换之前现有的 Markdown 记忆仍是准的，这里的结果只保存在主数据库里用来对照，不会改动记忆文件。引擎沿用「记忆整理」选的模型；选择云端引擎后，L4（密码、密钥、密码管理器）以外的屏幕文字可能发给它。没有可用的模型时，只按屏幕记录写无模型的占位时间线。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -13869,6 +15843,7 @@
       }
     },
     "由 Amai 根据每日记录自动维护。直接在文件中修改这部分会在下次整理时被覆盖，需要保留的内容请写在这部分之外。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -13965,6 +15940,7 @@
       }
     },
     "电池模式，暂缓处理": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -13997,6 +15973,7 @@
       }
     },
     "电源节流，稍后处理": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -14270,6 +16247,7 @@
       }
     },
     "确认开启": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -14281,6 +16259,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "オンにする"
+          }
+        }
+      }
+    },
+    "确认记忆模型": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirm the memory model"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "記憶モデルを確認"
           }
         }
       }
@@ -14297,6 +16291,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "この記憶が正しいことを確認します。確認した記憶を Amai が自動で書き換え・統合・取り下げ・削除することはありません。"
+          }
+        }
+      }
+    },
+    "磁盘空间不够：迁移需要约 %@，现在只有 %@ 可用。腾出空间后重试。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not enough disk space: the migration needs about %1$@, but only %2$@ is available. Free up space and try again."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ディスクの空き容量が足りません。移行には約 %1$@ が必要ですが、現在使えるのは %2$@ だけです。空き容量を確保してから再試行してください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "new",
+            "value": "磁盘空间不够：迁移需要约 %1$@，现在只有 %2$@ 可用。腾出空间后重试。"
           }
         }
       }
@@ -14349,6 +16365,22 @@
         }
       }
     },
+    "稍后设置": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set Up Later"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "あとで設定"
+          }
+        }
+      }
+    },
     "空闲": {
       "localizations": {
         "en": {
@@ -14366,6 +16398,7 @@
       }
     },
     "窗口 %lld · 片段 %lld · 描述帧 %lld · 兜底 %lld": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -14446,6 +16479,7 @@
       }
     },
     "立即同步": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -14462,6 +16496,7 @@
       }
     },
     "立即执行": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -14574,7 +16609,24 @@
         }
       }
     },
+    "等待确认发送范围": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting for sending scope confirmation"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "送信範囲の確認待ち"
+          }
+        }
+      }
+    },
     "等待视频分段写完": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -14767,6 +16819,7 @@
       }
     },
     "累计": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -14783,6 +16836,7 @@
       }
     },
     "累计写入": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -14926,6 +16980,22 @@
         }
       }
     },
+    "继续升级…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continue Upgrade…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アップグレードを続ける…"
+          }
+        }
+      }
+    },
     "继续记录": {
       "localizations": {
         "en": {
@@ -14958,6 +17028,22 @@
         }
       }
     },
+    "继续迁移": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continue Migration"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移行を続ける"
+          }
+        }
+      }
+    },
     "综合": {
       "localizations": {
         "en": {
@@ -14975,6 +17061,7 @@
       }
     },
     "综合档案上次更新": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -15183,6 +17270,7 @@
       }
     },
     "置信度 %@": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -15424,6 +17512,7 @@
       }
     },
     "观察（%lld）": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -15648,6 +17737,22 @@
         }
       }
     },
+    "记录的内容保存在这台 Mac 上。你可以随时暂停记录，也可以查看和删除已经记录的内容。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What's recorded is stored on this Mac. You can pause recording at any time, and view and delete what has already been recorded."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "記録した内容はこの Mac に保存されます。いつでも記録を一時停止でき、記録済みの内容を表示・削除することもできます。"
+          }
+        }
+      }
+    },
     "记忆": {
       "localizations": {
         "en": {
@@ -15680,7 +17785,56 @@
         }
       }
     },
+    "记忆从 Markdown 文件搬进这台 Mac 上的数据库，在主窗口里查看、修改和删除。原来的文件夹继续保留，变成一份自动更新的 Markdown 导出。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Memories move from Markdown files into a database on this Mac, and you view, edit and delete them in the main window. The original folder is kept and becomes an automatically updated Markdown export."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "記憶は Markdown ファイルからこの Mac 上のデータベースに移り、メインウィンドウで表示・編集・削除します。元のフォルダはそのまま残り、自動で更新される Markdown の書き出しになります。"
+          }
+        }
+      }
+    },
+    "记忆保存在主数据库里，每 10 分钟导出一次到记忆文件夹；没有变化的文件不重写。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Memories are stored in the main database and exported to the memory folder every 10 minutes; unchanged files aren't rewritten."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "記憶はメインデータベースに保存され、10 分ごとに記憶フォルダへ書き出されます。変更のないファイルは書き直しません。"
+          }
+        }
+      }
+    },
+    "记忆保存在这台 Mac 的数据库里，在主窗口查看、修改与删除。这个文件夹是它的 Markdown 导出，每 10 分钟更新一次；直接改这里的文件不会改变记忆。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Memories are stored in a database on this Mac; view, edit and delete them in the main window. This folder is their Markdown export, updated every 10 minutes; editing the files here directly doesn't change your memories."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "記憶はこの Mac のデータベースに保存され、メインウィンドウで表示・編集・削除します。このフォルダはその Markdown の書き出しで、10 分ごとに更新されます。ここのファイルを直接編集しても、記憶は変わりません。"
+          }
+        }
+      }
+    },
     "记忆同步": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -15697,6 +17851,7 @@
       }
     },
     "记忆存储": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -15713,6 +17868,7 @@
       }
     },
     "记忆整理": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -15728,7 +17884,24 @@
         }
       }
     },
+    "记忆整理到 %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Memory processed up to %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "記憶は %@ まで整理済み"
+          }
+        }
+      }
+    },
     "记忆整理模型负责写日终摘要和各分区的长期记忆。可以用本机的屏幕理解模型，也可以用云端模型。选好后点「保存并应用」，之后可以在设置中修改。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -15745,6 +17918,7 @@
       }
     },
     "记忆文件夹": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -15760,7 +17934,40 @@
         }
       }
     },
+    "记忆文件夹读不了。请检查它是否还在原来的位置、Amai 是否有权限读取，然后重试。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The memory folder can't be read. Check that it's still in its original location and that Amai has permission to read it, then try again."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "記憶フォルダを読み取れません。元の場所にあるか、Amai に読み取りの権限があるかを確認してから、再試行してください。"
+          }
+        }
+      }
+    },
+    "记忆文件夹里有 %lld 个不是 Amai 写的文件。它们不会被迁入新的存储，也不会被改动或删除，迁移之后原样留在记忆文件夹里。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The memory folder contains %lld files that Amai didn't write. They won't be migrated into the new storage, and they won't be changed or deleted; after the migration they stay in the memory folder as they are."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "記憶フォルダには、Amai が書いたものではないファイルが %lld 個あります。これらは新しいストレージには移行されず、変更も削除もされません。移行後も、そのまま記憶フォルダに残ります。"
+          }
+        }
+      }
+    },
     "记忆更新于 %@": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -15841,7 +18048,136 @@
         }
       }
     },
+    "记忆模型": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Memory model"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "記憶モデル"
+          }
+        }
+      }
+    },
+    "记忆模型不可用": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Memory model unavailable"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "記憶モデルを使えません"
+          }
+        }
+      }
+    },
+    "记忆模型把屏幕记录整理成活动记录和长期记忆。选一个来源，按提示完成设置后点「保存并应用」。现在不想决定可以点「稍后设置」，Amai 会先只保存屏幕记录。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The memory model turns screen records into activity records and long-term memory. Choose a source, follow the prompts to finish setting it up, then click “Save and Apply”. If you don't want to decide now, click “Set Up Later” and Amai will only save screen records for the time being."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "記憶モデルは、画面の記録を活動記録と長期記憶にまとめます。提供元を 1 つ選び、案内に従って設定を済ませてから「保存して適用」をクリックしてください。いま決めたくない場合は「あとで設定」をクリックすると、Amai は当面、画面の記録だけを保存します。"
+          }
+        }
+      }
+    },
+    "记忆模型现在不可用，暂时无法生成记忆": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The memory model isn't available right now, so memories can't be generated for now"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "記憶モデルが現在利用できないため、いまは記憶を生成できません"
+          }
+        }
+      }
+    },
+    "记忆模型现在直接读取屏幕记录来写活动记录和长期记忆。下面是你原来的选择，可以保留，也可以改选，然后点「保存并应用」。现在不想决定可以点「稍后设置」，Amai 会先只保存屏幕记录。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The memory model now reads screen records directly to write activity records and long-term memory. Below is your previous choice; keep it or choose a different one, then click “Save and Apply”. If you don't want to decide now, click “Set Up Later” and Amai will only save screen records for the time being."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "記憶モデルは、画面の記録を直接読んで活動記録と長期記憶を書くようになりました。下はこれまでの選択です。そのままにするか、別のものを選んでから「保存して適用」をクリックしてください。いま決めたくない場合は「あとで設定」をクリックすると、Amai は当面、画面の記録だけを保存します。"
+          }
+        }
+      }
+    },
+    "记忆模型读到的内容": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What the memory model reads"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "記憶モデルが読む内容"
+          }
+        }
+      }
+    },
+    "记忆模型还没有确认发送范围，暂时无法生成记忆": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The memory model's sending scope hasn't been confirmed yet, so memories can't be generated for now"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "記憶モデルの送信範囲がまだ確認されていないため、いまは記憶を生成できません"
+          }
+        }
+      }
+    },
+    "记忆生成": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Memory generation"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "記憶生成"
+          }
+        }
+      }
+    },
     "记忆生成会检索并读取感知数据：除 L4（密码、密钥、密码管理器的内容）之外，屏幕上的文字、窗口标题与应用名都可能发送给 %@。截图只有在「隐私」里允许把图像发给云端引擎时才会发送。随时可以在这里关闭，或改回本机模型。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -15869,6 +18205,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "記憶生成エンジンの許可を更新できませんでした：%@"
+          }
+        }
+      }
+    },
+    "记忆生成未开启": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Memory generation is off"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "記憶生成はオフです"
           }
         }
       }
@@ -15922,6 +18274,7 @@
       }
     },
     "记忆生成（实验）": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -16018,6 +18371,7 @@
       }
     },
     "记忆迁移未完成，旧文件已原样保留：%@": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -16225,6 +18579,22 @@
         }
       }
     },
+    "请不要退出 Amai。数据多的时候需要几分钟。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Please don't quit Amai. With a lot of data, this takes a few minutes."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amai を終了しないでください。データが多い場合は数分かかります。"
+          }
+        }
+      }
+    },
     "请先下载 %@。": {
       "localizations": {
         "en": {
@@ -16258,6 +18628,7 @@
       }
     },
     "请在终端运行 claude，然后执行 /login。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -16515,6 +18886,7 @@
       }
     },
     "超过时间或容量上限的原始截图会自动删除；活动记录与记忆不受影响。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -16627,6 +18999,7 @@
       }
     },
     "输入密码时、密码管理器等被排除的应用、暂停期间。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -16638,6 +19011,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "パスワード入力中、パスワード管理アプリなどの除外アプリ、一時停止中。"
+          }
+        }
+      }
+    },
+    "输入密码时、密码管理器等被排除的应用、浏览器的无痕窗口，以及暂停期间。识别出的密码、密钥等凭据在保存前被涂掉。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "While you type a password, in excluded apps such as password managers, in private browser windows, and while paused. Credentials that are recognized, such as passwords and keys, are blacked out before saving."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "パスワード入力中、パスワードマネージャーなどの除外アプリ、ブラウザのプライベートウィンドウ、および一時停止中。検出されたパスワードやキーなどの認証情報は、保存前に塗りつぶされます。"
           }
         }
       }
@@ -16658,6 +19047,76 @@
         }
       }
     },
+    "迁入了 %lld 条记忆、%lld 条活动记录、%lld 段你手写的笔记。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Migrated %1$lld memories, %2$lld activity records and %3$lld notes you wrote by hand."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "記憶 %1$lld 件、活動記録 %2$lld 件、あなたが手書きしたメモ %3$lld 件を移行しました。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "new",
+            "value": "迁入了 %1$lld 条记忆、%2$lld 条活动记录、%3$lld 段你手写的笔记。"
+          }
+        }
+      }
+    },
+    "迁入新的存储": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Migrate into the new storage"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新しいストレージに移行"
+          }
+        }
+      }
+    },
+    "迁入的数据没有通过完整性校验，迁移停了下来。可以重试；仍然失败时请把诊断信息发给开发者。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The migrated data didn't pass the integrity check, so the migration stopped. You can try again; if it still fails, please send the diagnostics to the developer."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移行したデータが整合性の検証を通らなかったため、移行を停止しました。再試行できます。それでも失敗する場合は、診断情報を開発者に送ってください。"
+          }
+        }
+      }
+    },
+    "迁移完成": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Migration complete"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移行が完了しました"
+          }
+        }
+      }
+    },
     "迁移时的初值": {
       "localizations": {
         "en": {
@@ -16670,6 +19129,86 @@
           "stringUnit": {
             "state": "translated",
             "value": "移行時の初期値"
+          }
+        }
+      }
+    },
+    "迁移没有完成": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Migration didn't finish"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移行が完了しませんでした"
+          }
+        }
+      }
+    },
+    "迁移没有完成。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The migration didn't finish."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移行が完了しませんでした。"
+          }
+        }
+      }
+    },
+    "迁移过程中出错了。可以重试；仍然失败时请把诊断信息发给开发者。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Something went wrong during the migration. You can try again; if it still fails, please send the diagnostics to the developer."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移行中にエラーが発生しました。再試行できます。それでも失敗する場合は、診断情報を開発者に送ってください。"
+          }
+        }
+      }
+    },
+    "迁移过程中记忆文件夹里的文件被改动了。请关闭正在编辑这些文件的应用，然后重试。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Files in the memory folder were changed during the migration. Close any app that is editing these files, then try again."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移行中に記憶フォルダ内のファイルが変更されました。これらのファイルを編集中のアプリを閉じてから、再試行してください。"
+          }
+        }
+      }
+    },
+    "迁移还没有开始，你的数据没有任何改动。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The migration hasn't started; none of your data has been changed."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移行はまだ始まっておらず、データは一切変更されていません。"
           }
         }
       }
@@ -16756,6 +19295,7 @@
       }
     },
     "还没有%@记忆": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -16772,6 +19312,7 @@
       }
     },
     "还没有下载所选模型。不下载也可以开始记录，但下载完成之前不会生成活动记录。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -16788,6 +19329,7 @@
       }
     },
     "还没有下载本地模型。可以在「模型」页的屏幕理解里下载。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -16799,6 +19341,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "ローカルモデルがまだダウンロードされていません。「モデル」タブの画面理解でダウンロードできます。"
+          }
+        }
+      }
+    },
+    "还没有下载本地模型。可以在「模型」页的本地模型里下载。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No local model has been downloaded yet. You can download one under Local model in the Model tab."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ローカルモデルがまだダウンロードされていません。「モデル」タブのローカルモデルでダウンロードできます。"
           }
         }
       }
@@ -16899,6 +19457,22 @@
         }
       }
     },
+    "还没有屏幕录制权限。可以先完成设置；授权之前 Amai 不会记录，菜单里会提示你去授权。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Screen Recording permission hasn't been granted yet. You can finish setup first; Amai won't record until you grant it, and the menu will prompt you to do so."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "画面収録の許可がまだありません。先に設定を終えても構いません。許可するまで Amai は記録せず、メニューに許可を求める案内が表示されます。"
+          }
+        }
+      }
+    },
     "还没有整理完": {
       "localizations": {
         "en": {
@@ -16911,6 +19485,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "まだ整理が終わっていません"
+          }
+        }
+      }
+    },
+    "还没有确认记忆模型，Amai 会先只保存屏幕记录。在设置的「模型」里选好之后，才会继续生成活动记录与长期记忆。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The memory model hasn't been confirmed yet, so Amai will only save screen records for now. It resumes generating activity records and long-term memory only after you choose one in Settings → Model."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "記憶モデルがまだ確認されていないため、Amai は当面、画面の記録だけを保存します。活動記録と長期記憶の生成が再開されるのは、設定の「モデル」で選んだあとです。"
           }
         }
       }
@@ -16933,6 +19523,7 @@
       }
     },
     "还没有设置账户：请先在「模型」页的记忆整理里填写 API Key 或登录。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -16944,6 +19535,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "アカウントが未設定です。先に「モデル」タブの記憶の整理で API キーを入力するか、サインインしてください。"
+          }
+        }
+      }
+    },
+    "还没有设置账户：请先在「模型」页的记忆模型里填写 API Key 或登录。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No account set up yet: first enter an API Key or sign in under Memory model in the Model tab."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アカウントがまだ設定されていません。先に「モデル」タブの記憶モデルで API キーを入力するか、ログインしてください。"
           }
         }
       }
@@ -16960,6 +19567,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "エージェントのモデルが未選択です。設定の「アシスタント」で選んでください。"
+          }
+        }
+      }
+    },
+    "还没有选择记忆模型，Amai 会先只保存屏幕记录。在设置的「模型」里选好之后，才会生成活动记录与长期记忆。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No memory model has been chosen yet, so Amai will only save screen records for now. It generates activity records and long-term memory only after you choose one in Settings → Model."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "記憶モデルがまだ選ばれていないため、Amai は当面、画面の記録だけを保存します。活動記録と長期記憶が生成されるのは、設定の「モデル」で選んだあとです。"
           }
         }
       }
@@ -17013,6 +19636,7 @@
       }
     },
     "这一天没有活动记录": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -17046,6 +19670,7 @@
       }
     },
     "这一天没有活动记录，或者还没有整理。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -17110,6 +19735,7 @@
       }
     },
     "这一天的记录文件已不存在。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -17126,6 +19752,7 @@
       }
     },
     "这一天还没有日终摘要。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -17142,6 +19769,7 @@
       }
     },
     "这一天还没有每日总结": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -17335,6 +19963,7 @@
       }
     },
     "这个云端模型还没有确认发送范围：确认之前不会把屏幕文字发给它，只按屏幕记录写无模型的占位时间线。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -17401,6 +20030,7 @@
       }
     },
     "这个文件里还没有内容。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -17432,6 +20062,22 @@
         }
       }
     },
+    "这个版本换了一套记录屏幕和保存记忆的方式。继续之前，请先看一下有什么不同。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This version changes the way Amai records the screen and stores memories. Before continuing, take a look at what's different."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このバージョンでは、画面を記録する仕組みと記憶を保存する仕組みが新しくなりました。続ける前に、何が変わったかをご確認ください。"
+          }
+        }
+      }
+    },
     "这个范围的授权尚未生效：对应的数据还没有迁入主数据库。": {
       "localizations": {
         "en": {
@@ -17449,6 +20095,7 @@
       }
     },
     "这些操作平时会自动进行，通常不需要手动执行。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -18016,6 +20663,7 @@
       }
     },
     "这里只能浏览记忆文件。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -18065,6 +20713,7 @@
       }
     },
     "进度": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -18108,6 +20757,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "接続しました：%1$@、使用量 %2$lld / %3$lld トークン"
+          }
+        }
+      }
+    },
+    "连续失败": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Consecutive failures"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "連続失敗"
           }
         }
       }
@@ -18278,6 +20943,7 @@
       }
     },
     "选择屏幕理解模型": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -18310,6 +20976,7 @@
       }
     },
     "选择本地模型…": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -18326,6 +20993,7 @@
       }
     },
     "选择记忆整理模型": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -18337,6 +21005,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "記憶整理モデルを選ぶ"
+          }
+        }
+      }
+    },
+    "选择记忆模型": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a memory model"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "記憶モデルを選ぶ"
           }
         }
       }
@@ -18481,6 +21165,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "キャプチャ"
+          }
+        }
+      }
+    },
+    "采集间隔": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Capture interval"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "キャプチャの間隔"
           }
         }
       }
@@ -18680,6 +21380,7 @@
       }
     },
     "长期记忆": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -18793,6 +21494,22 @@
         }
       }
     },
+    "隐私分类、活动记录与长期记忆都使用这里选择的模型。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Privacy classification, activity records and long-term memory all use the model chosen here."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プライバシー分類・活動記録・長期記憶はすべてここで選んだモデルを使います。"
+          }
+        }
+      }
+    },
     "隐私等级": {
       "localizations": {
         "en": {
@@ -18805,6 +21522,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "プライバシーレベル"
+          }
+        }
+      }
+    },
+    "需要先完成升级": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finish the upgrade first"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "先にアップグレードを完了してください"
           }
         }
       }
@@ -18890,6 +21623,7 @@
       }
     },
     "预览样本中没有这一天的活动数据。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -18954,6 +21688,7 @@
       }
     },
     "预览模式中不显示记忆整理设置。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -19066,6 +21801,7 @@
       }
     },
     "默认全部在本机处理。只有你在设置中选择云端整理模型后，才会把活动记录与记忆的文字发送给所选服务；截图始终只在本机处理。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -19082,6 +21818,7 @@
       }
     },
     "默认所有处理都在这台 Mac 上进行。你可以随时暂停记录。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -19098,6 +21835,7 @@
       }
     },
     "（无文字）": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -19130,6 +21868,7 @@
       }
     },
     "（未安装）": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
