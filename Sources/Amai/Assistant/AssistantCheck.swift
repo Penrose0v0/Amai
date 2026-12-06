@@ -1,5 +1,5 @@
 import AmaiAssistant
-import AmaiExtraction
+import AmaiInference
 import AmaiMemory
 import AmaiPerception
 import class AmaiStore.AmaiDatabase

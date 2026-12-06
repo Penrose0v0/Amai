@@ -1,7 +1,7 @@
 import AmaiAssistant
 import AmaiBridge
 import AmaiCloud
-import AmaiExtraction
+import AmaiInference
 import AmaiMemory
 import AmaiPerception
 import AppKit

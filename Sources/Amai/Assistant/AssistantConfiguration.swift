@@ -1,6 +1,6 @@
 import AmaiCloud
 import AmaiCore
-import AmaiExtraction
+import AmaiInference
 import AmaiMemory
 import Carbon.HIToolbox
 import Foundation
@@ -147,10 +147,9 @@ enum AssistantModelFactory {
             }
             return .success(MLXChatModel(modelTag: choice.localModelTag))
         }
-        // 云端客户端的构建沿用记忆整理的工厂；这里不需要本地模型，传一个不会被用到的占位。
+        // 云端客户端的构建与记忆模型共用一个工厂。
         let consolidation = ConsolidationModelContext(
-            local: MLXModelProvider(modelTag: choice.localModelTag), keychain: context.keychain,
-            chatGPT: context.chatGPT, claudeWorkdir: context.claudeWorkdir
+            keychain: context.keychain, chatGPT: context.chatGPT, claudeWorkdir: context.claudeWorkdir
         )
         switch ConsolidationModelFactory.client(choice.source, context: consolidation) {
         case .success(let client):

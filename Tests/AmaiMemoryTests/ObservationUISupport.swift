@@ -154,11 +154,13 @@ enum ObservationUIFixture {
     static func settingsEnvironment(
         _ database: AmaiDatabase, retention: RetentionStore = RetentionStore(), engine: MemoryEngineKind? = nil
     ) -> PrivacySettingsEnvironment {
-        .database(
+        var env = PrivacySettingsEnvironment.database(
             database, loadTextRetentionDays: { retention.load() }, saveTextRetentionDays: { try retention.save($0) },
             memoryEngine: { engine },
             loadCloudEngineImages: { retention.engineImages }, saveCloudEngineImages: { try retention.saveEngineImages($0) }
         )
+        env.imageRetention = .days(30)
+        return env
     }
 
     /// 主数据库不可用时的设置环境。

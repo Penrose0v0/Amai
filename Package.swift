@@ -182,12 +182,14 @@ let package = Package(
         .executableTarget(
             name: "Amai",
             dependencies: [
-                "AmaiCore", "AmaiPerception", "AmaiInference", "AmaiExtraction", "AmaiMemory", "AmaiMemoryEval",
+                "AmaiCore", "AmaiPerception", "AmaiInference", "AmaiMemory",
                 "AmaiMemoryUI", "AmaiCloud", "AmaiAssistant", "AmaiStore", "AmaiBridge", "AmaiPrivacy",
-                // 记忆生成任务的定时运行（P5 影子模式，默认关闭）。
+                // 记忆生成任务的定时运行。
                 "AmaiAgent", "AmaiAgentMCP", "AmaiMemoryAgent",
-                // 切换之后把主数据库定期导出为 Markdown（ADR-0014）。
+                // 把主数据库定期导出为 Markdown（ADR-0014）。
                 "AmaiMemoryMigration",
+                // 安装状态的判定与旧版数据的应用内迁移。
+                "AmaiUpgrade",
             ]
         ),
 

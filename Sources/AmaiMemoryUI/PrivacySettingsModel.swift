@@ -40,6 +40,16 @@ public struct PrivacySettingsEnvironment: Sendable {
     /// 活动记录与记忆分区的授权是否已经由后端执行。在这两层数据迁入主数据库之前为 false：
     /// 界面照常管理这些授权，但标明它们尚未生效。
     public var derivedScopesEnforced: Bool
+    /// 屏幕画面（脱敏后的图像）的保留方式。只读展示：期限保存在配置文件里。App 没有提供时不显示这一行。
+    public var imageRetention: ImageRetention?
+
+    /// 屏幕画面的保留方式。
+    public enum ImageRetention: Sendable, Equatable {
+        /// 不保存画面，只保存文字。
+        case notStored
+        case days(Int)
+        case forever
+    }
 
     public init(
         grants: @escaping @Sendable () async throws -> [AccessGrant],
@@ -286,6 +296,9 @@ public final class PrivacySettingsModel {
     public private(set) var isSavingRetention = false
 
     private let env: PrivacySettingsEnvironment
+
+    /// 屏幕画面的保留方式（只读）。
+    public var imageRetention: PrivacySettingsEnvironment.ImageRetention? { env.imageRetention }
 
     public init(env: PrivacySettingsEnvironment) {
         self.env = env

@@ -1,50 +1,49 @@
 // 只按需导入：AmaiCore 的 `Observation` 类型会与 @Observable 宏依赖的 Observation 模块同名冲突。
-import struct AmaiCore.ActivitySegment
 import enum AmaiCore.AmaiLog
 import enum AmaiCore.MemoryLanguage
 import struct AmaiCore.AmaiPaths
-import struct AmaiCore.Evidence
-import enum AmaiCore.FrameAvailability
 import protocol AmaiCore.PerceptionReading
 import struct AmaiCore.PrivacyContext
-import struct AmaiCore.TimeRange
 import AmaiAssistant
 import AmaiBridge
 import AmaiPrivacy
 import AmaiCloud
-import AmaiExtraction
+import AmaiInference
 import AmaiMemory
 import AmaiMemoryUI
 import struct AmaiMemoryAgent.ReadClassification
 import AmaiMemoryMigration
 import AmaiPerception
 import AmaiStore
+import AmaiUpgrade
 import AppKit
 import Foundation
 import Observation
 
 /// 菜单栏与检查器的状态源。只调用各层的公开接口。
+///
+/// v0.3.0 起只有一套架构：窗口级感知 → Bridge → 主数据库 → 记忆生成 Agent，Markdown 是导出。
+/// 启动时先判定安装状态（`InstallationState`）：全新安装直接建库；旧版（v0.2.1 及更早）留下的 Markdown 记忆
+/// 要先经应用内迁移（`UpgradeController`），迁移完成之前不创建采集、主数据库与任何后台流程。
 @MainActor
 @Observable
 final class AppModel {
     private(set) var status: PerceptionStatus?
-    private(set) var extractionStatus: ExtractionStatus?
     private(set) var startupError: String?
-    /// 记忆迁移（Schema v1）失败的原因。失败时旧文件原样保留，暂停记忆整理，daily 同步照常。
-    private(set) var migrationError: String?
     private(set) var configWarning: String?
+    /// 配置中选定的本地模型是否已下载。只在记忆模型的来源是「本地模型」时才有意义。
     private(set) var modelInstalled = true
-    private(set) var memoryStatus: MemorySync.Status?
-    private(set) var consolidationStatus: Consolidator.Status?
     /// 主数据库里感知数据的数量与大小（运行状态窗口显示）。
     private(set) var observationStatistics: StoreStatistics?
-    /// 主数据库打不开的原因。此时屏幕文字不保存，其余功能照常；原数据库文件原样保留。
-    private(set) var observationStoreError: String?
     private var lastObservationScan = Date.distantPast
-    /// 记忆目录中最近一次文件修改的时间（菜单显示"记忆更新于…"）。
+    /// 记忆目录（Markdown 导出）中最近一次文件修改的时间。
     private(set) var lastMemoryUpdate: Date?
     private var lastMemoryScan = Date.distantPast
-    /// 当前整理模型配置。修改通过 `applyConsolidationModel` 进行。
+    /// 记忆生成的运行状态（菜单、运行状态页与问题提示用）。只有状态与时刻。
+    private(set) var memoryGenerationState: MemoryGenerationState?
+    private var lastGenerationScan = Date.distantPast
+    /// 当前的记忆模型配置。修改通过 `applyConsolidationModel` 进行。
+    /// （类型名与配置键 `consolidationModel` 来自旧架构的"记忆整理"，为兼容已有配置文件保留。）
     private(set) var consolidationModel: ConsolidationModelConfiguration
     let keychain = KeychainStore()
     /// ChatGPT 订阅会话（SIWC）。令牌在钥匙串中，由会话自己管理刷新。
@@ -54,7 +53,6 @@ final class AppModel {
     private var configuration: AppConfiguration
     /// 设置界面只读展示用（截图间隔、原始数据保留、排除的应用）。这些项在配置文件中修改，重启后生效。
     var perceptionConfiguration: PerceptionConfiguration { configuration.perception }
-    private let localModel: MLXModelProvider?
     /// 本次启动实际使用的本地模型。设置中改选后写入配置，重启后生效。
     let modelTag: String
     /// 配置中选定的本地模型（可能与 `modelTag` 不同，等待重启）。
@@ -69,7 +67,7 @@ final class AppModel {
     var settingsRequests = 0
     /// 递增时打开主窗口（助手回答里的记忆来源被点击）。
     var mainWindowRequests = 0
-    /// 内置助手（对话面板、全局快捷键）。预览模式与初始化失败时为 nil。
+    /// 内置助手（对话面板、全局快捷键）。预览模式、等待升级与初始化失败时为 nil。
     private(set) var assistant: AssistantController?
     /// 当前的助手配置。修改通过 `applyAssistant` 进行。
     var assistantConfiguration: AssistantConfiguration { configuration.assistant }
@@ -77,48 +75,48 @@ final class AppModel {
     let updates = UpdateController()
     let memoryRoot: URL
 
+    /// 启动时判定的安装状态。预览模式下固定为 `.fresh`。
+    let installation: InstallationState
+    /// 旧版数据的应用内迁移。只在 `installation` 是 `.needsMigration` 时创建。
+    let upgrade: UpgradeController?
+
     private let paths: AmaiPaths?
     private let coordinator: PerceptionCoordinator?
-    let reader: (any PerceptionReading)?
-    let extractionStore: ExtractionStore?
-    private let pipeline: ExtractionPipeline?
-    private let memorySync: MemorySync?
-    private let memoryStore: MemoryStore?
-    private let consolidator: Consolidator?
-    /// 主数据库（ADR-0014）。P1 只保存感知数据；打不开时为 nil。
+    /// 原始缓冲的读取：事后识别与升级时读完旧缓冲在用。
+    private let reader: (any PerceptionReading)?
+    /// 主数据库（ADR-0014）：感知数据、活动记录与长期记忆。等待升级、打不开时为 nil。
     let observationStore: AmaiDatabase?
-    private let observationFeeder: LegacySpoolFeeder?
-    /// 数据来源为 `windows` 时接到感知层的下游（批次由采集器直接推送）：Bridge 入库文字，画面在有界队列里永久脱敏后入库。
-    /// `spool` 时为 nil。
+    /// 接到感知层的下游（批次由采集器直接推送）：Bridge 入库文字，画面在有界队列里永久脱敏后入库。
     private let windowIngest: WindowBatchIngest?
-    /// 切换到 `windows` 之前留在旧原始缓冲里的画面由它读完（读到切换时刻为止）。读完或不需要时为 nil。
+    /// 升级前留在原始缓冲里的整屏画面由它读完（读到升级后第一次启动的时刻为止）。读完或不需要时为 nil。
     private var spoolDrain: LegacySpoolFeeder?
-    /// 事后识别：省电、助手占用或识别积压时推迟的窗口文字，等允许做重活时从旧原始缓冲补上。
+    /// 事后识别：省电、助手占用或识别积压时推迟的窗口文字，等允许做重活时从原始缓冲补上。
     private let deferredRecognizer: DeferredRecognizer?
-    /// 记忆生成任务的定时运行（P5 影子模式）。主数据库可用时创建；只有 `memoryGeneration.enabled` 时运行（默认关闭）。
+    /// 记忆生成任务的定时运行。主数据库可用时创建；只有 `memoryGeneration.enabled` 时运行。
     @ObservationIgnored private var memoryGeneration: MemoryGenerationRunner?
     private var memoryGenerationRunning = false
     /// 最近一次同步引擎授权失败的原因（设置页显示）。
     private(set) var memoryGenerationError: String?
-    /// 按需的 L0–L3 隐私分类（ADR-0015 第三次调整）：记忆生成每次运行前对输入分类，用 Memory 层配置的模型；
+    /// 按需的 L0–L3 隐私分类（ADR-0015 第三次调整）：记忆生成每次运行前对输入分类，用记忆模型；
     /// 云端模型只在它有引擎授权时调用。Bridge 不做 LLM 分类。主数据库可用时创建。
     @ObservationIgnored private var privacyClassification: PrivacyClassificationService?
-    /// 切换之后（数据库是记忆的真相）定期把数据库导出到记忆目录。切换之前为 nil。
+    /// 定期把数据库导出到记忆目录（Markdown 是导出，ADR-0014）。
     @ObservationIgnored private var memoryExportTask: Task<Void, Never>?
     private var retentionTask: Task<Void, Never>?
     private var imageRetentionTask: Task<Void, Never>?
+    /// 隔离预览里助手检查（`--assistant-check`）读合成 Markdown 记忆用的索引。正常运行时为 nil：助手从主数据库检索。
     let memoryIndex: MemoryIndex?
     /// 记忆语义检索用的本地向量模型（可选，用户在「助手」设置里下载后生效）。
     let memoryEmbedder = MLXTextEmbedder()
     private var pollTask: Task<Void, Never>?
 
-    /// 开发用的隔离预览模式（`--memory-preview <目录>`）：只打开记忆窗口浏览该目录下的 memory/，
-    /// 时间线读取 support/extracted/ 中的合成片段。
+    /// 开发用的隔离预览模式（`--memory-preview <目录>`）：只打开主窗口浏览该目录下自己的主数据库（合成数据）。
     let isMemoryPreview: Bool
     /// 隔离预览正在往它自己的主数据库里写合成数据；写完之前主窗口只显示进度。
     private(set) var isPreparingPreview = false
 
-    private enum PreviewMode: Error { case ready }
+    /// 初始化时提前结束的几种情况（不是错误）。
+    private enum Startup: Error { case preview, awaitingUpgrade, databaseUnusable }
 
     /// 隔离预览：第一次在这个目录里打开时写入合成数据。同一个目录再次打开时沿用上次的内容（包括在预览里做的修改）。
     private func preparePreviewDatabase(_ database: AmaiDatabase) async {
@@ -148,22 +146,14 @@ final class AppModel {
         var paths: AmaiPaths?
         var coordinator: PerceptionCoordinator?
         var reader: SpoolReader?
-        var store: ExtractionStore?
-        var pipeline: ExtractionPipeline?
-        var memorySync: MemorySync?
-        var store_: MemoryStore?
         var memoryIndex: MemoryIndex?
-        var consolidator: Consolidator?
-        var localModel: MLXModelProvider?
         var observationStore: AmaiDatabase?
-        var observationFeeder: LegacySpoolFeeder?
         var observationBridge: ObservationBridge?
         var windowIngest: WindowBatchIngest?
         var deferredRecognizer: DeferredRecognizer?
         var spoolDrainOptions = LegacySpoolFeeder.Options()
         // 能否做重活（省电档、用户正在用助手时不做）。各条后台流程共用；初始化失败或预览时为 nil。
         var heavyWork: (@Sendable () -> Bool)?
-        var observationStoreError: String?
         let keychain = KeychainStore()
         // 浏览器授权：用系统默认浏览器打开 OpenAI 授权页。预览模式不读钥匙串。
         let chatGPT = ChatGPTSession(store: Self.memoryPreviewDirectory() == nil ? keychain : InMemorySecretStore(), openURL: { url in
@@ -172,12 +162,13 @@ final class AppModel {
         var claudeWorkdir = FileManager.default.temporaryDirectory.appendingPathComponent("amai-claude-cli")
         var configWarning: String?
         var startupError: String?
-        var migrationError: String?
         var config = AppConfiguration.default
+        var installation = InstallationState.fresh
+        var upgradePaths: UpgradePaths?
         let preview = Self.memoryPreviewDirectory()
         do {
             if let preview {
-                // 隔离预览：只浏览给定目录中的记忆。不读真实配置，不创建采集、抽取、同步、整理与任何模型客户端。
+                // 隔离预览：不读真实配置，不创建采集、记忆生成与任何模型客户端。
                 let resolved = AmaiPaths(root: preview.appendingPathComponent("support", isDirectory: true))
                 try resolved.ensureDirectories()
                 paths = resolved
@@ -186,14 +177,9 @@ final class AppModel {
                     root: config.memory.rootURL,
                     database: try MemoryIndexDatabase(path: resolved.index.appendingPathComponent("memory.sqlite").path)
                 )
-                // 只读取预览目录中已有的合成片段供旧时间线展示；没有抽取流水线写入。
-                store = try ExtractionStore(root: resolved.extracted)
                 // 主窗口读主数据库：预览目录里建一个独立的库，稍后写入合成数据（`PreviewDatabaseSeed`）。
-                // `--memory-preview-legacy` 不建库，用来检查还没有切换时的旧窗口（Markdown 样本与合成时间线片段）。
-                if !CommandLine.arguments.contains("--memory-preview-legacy") {
-                    observationStore = try AmaiDatabase(directory: resolved.store)
-                }
-                throw PreviewMode.ready
+                observationStore = try AmaiDatabase(directory: resolved.store)
+                throw Startup.preview
             }
             let resolved = try AmaiPaths.standard()
             try resolved.ensureDirectories()
@@ -208,16 +194,26 @@ final class AppModel {
             paths = resolved
             claudeWorkdir = resolved.root.appendingPathComponent("claude-cli", isDirectory: true)
 
+            // 安装状态。有旧版数据还没迁移、或主数据库打不开时到此为止：不采集、不建库、不启动任何后台流程。
+            let upgrade = UpgradePaths(paths: resolved, memory: config.memory.rootURL)
+            upgradePaths = upgrade
+            let detected = InstallationState.detect(upgrade)
+            installation = detected.state
+            switch detected.state {
+            case .needsMigration: throw Startup.awaitingUpgrade
+            case .databaseUnusable: throw Startup.databaseUnusable
+            case .fresh, .current: break
+            }
+            let database = try detected.database ?? AmaiDatabase(directory: resolved.store)
+            // 全新安装：数据库从一开始就是记忆的真相。必须先于任何会写记忆目录的流程（见该方法的说明）。
+            try database.markMemoryTruthDatabaseIfUnset()
+            observationStore = database
+
             let perception = try PerceptionCoordinator(paths: resolved, configuration: config.perception)
             coordinator = perception
             let spoolReader = SpoolReader(spool: perception.spool)
             reader = spoolReader
-            let extractedStore = try ExtractionStore(root: resolved.extracted)
-            store = extractedStore
-            // 抽取与记忆整理共用一个本地模型实例，避免重复加载权重。
-            let model = MLXModelProvider(modelTag: config.extraction.modelTag)
-            localModel = model
-            // 电池低于 40%、低电量模式或过热时推迟推理，插电后追赶。
+            // 电池低于 40%、低电量模式或过热时推迟重活，插电后追赶。
             // 用户正在用助手时后台任务也整批推迟：交互式推理优先，不与它争 GPU 和内存。
             let heavyWorkAllowed: @Sendable () -> Bool = { [perception] in
                 if InferenceGate.shared.interactiveRecentlyActive() { return false }
@@ -227,153 +223,68 @@ final class AppModel {
                 }
             }
             heavyWork = heavyWorkAllowed
-            // 感知数据的持久化（ADR-0013）：从原始缓冲读取画面 → 识别文字 → 脱敏 → 主数据库。不经过任何模型：
-            // 模型没装、出错都不影响它；它自己打不开数据库时只是不保存屏幕文字，其余功能照常。
-            if config.observations.enabled {
-                do {
-                    let database = try AmaiDatabase(directory: resolved.store)
-                    observationStore = database
-                    var options = LegacySpoolFeeder.Options()
-                    options.backfill = TimeInterval(config.observations.backfillHours) * 3600
-                    options.dutyCycle = config.observations.ocrDutyCycle
-                    options.storesImages = config.observations.storesImages
-                    let bridge: ObservationBridge
-                    switch config.observations.source {
-                    case .spool:
-                        bridge = ObservationBridge(store: database, origin: LegacySpoolFeeder.origin)
-                        observationFeeder = LegacySpoolFeeder(
-                            dependencies: .init(
-                                reader: spoolReader,
-                                ocr: VisionTextRecognizer(),
-                                bridge: bridge,
-                                store: database,
-                                // 文字识别同样耗电，也会用到 GPU / 神经网络引擎：省电档、用户正在用助手时推迟，
-                                // 画面留在原始缓冲里，之后补上。
-                                shouldRun: heavyWorkAllowed
-                            ),
-                            options: options
-                        )
-                    case .windows:
-                        // 窗口级采集（ADR-0013）：采集时逐窗口识别文字、读辅助功能，批次由感知层直接推给 Bridge。
-                        // 不创建常驻的旧缓冲供数；切换之前留在旧缓冲里的画面在启动时读完（见下方 `spoolDrain`）。
-                        bridge = ObservationBridge(store: database, origin: ObservationBridge.batchOrigin)
-                        var ingestOptions = WindowBatchIngest.Options()
-                        ingestOptions.storesImages = config.observations.storesImages
-                        windowIngest = WindowBatchIngest(bridge: bridge, options: ingestOptions)
-                        spoolDrainOptions = options
-                    }
-                    observationBridge = bridge
-                    // 事后识别：两种来源都启动（`spool` 时补完之前以 `windows` 运行时留下的待识别记录；没有就什么都不做）。
-                    // 与供数共用"能否做重活"的判断。按现在的窗口级排除规则已被排除的窗口不再补识别（规则改后重启生效）。
-                    var deferredOptions = DeferredRecognizer.Options()
-                    deferredOptions.dutyCycle = config.observations.ocrDutyCycle
-                    let windowPolicy = config.perception.exclusions.windowPolicy(
-                        ownBundleIds: Bundle.main.bundleIdentifier.map { [$0] } ?? []
-                    )
-                    deferredRecognizer = DeferredRecognizer(
-                        dependencies: .init(
-                            reader: spoolReader,
-                            ocr: VisionTextRecognizer(),
-                            bridge: bridge,
-                            store: database,
-                            shouldRun: heavyWorkAllowed,
-                            isExcluded: { (context: PrivacyContext) in
-                                windowPolicy.decision(
-                                    isOwnerKnown: true, bundleId: context.bundleId, appName: context.appName, title: context.windowTitle
-                                ) != .allowed
-                            },
-                            // 补做识别后用同一张裁出的画面与它的识别结果永久脱敏、入库（与实时的窗口画面同一条路径）。
-                            storesImages: config.observations.storesImages
-                        ),
-                        options: deferredOptions
-                    )
-                } catch {
-                    observationStoreError = String(localized: "感知数据的数据库无法打开，屏幕文字暂时不会保存。原文件已原样保留")
-                    AmaiLog.logger("app").error("observation store unavailable: \(String(describing: error), privacy: .public)")
-                }
-            }
-            var extractionOptions = ExtractionPipeline.Options()
-            extractionOptions.language = config.memory.language
-            let built = ExtractionPipeline(dependencies: .init(
-                reader: spoolReader,
-                model: model,
-                ocr: VisionTextRecognizer(),
-                store: extractedStore,
-                shouldRun: heavyWorkAllowed
-            ), options: extractionOptions)
-            pipeline = built
 
-            // 先把旧布局（summary.md、work/ 等）迁移到 Schema v1，再启动同步与整理，避免整理读写到一半迁移的文件。
-            do {
-                let migrated = try SchemaMigration(root: config.memory.rootURL).migrate()
-                if !migrated.migrated.isEmpty {
-                    AmaiLog.logger("app").info("memory schema v1 migration: \(migrated.migrated.count) files, \(migrated.itemsCarried) items")
-                }
-            } catch {
-                migrationError = String(localized: "记忆迁移未完成，旧文件已原样保留：\(String(describing: error))")
-                AmaiLog.logger("app").error("memory migration failed: \(String(describing: error), privacy: .public)")
-            }
-            let memoryStore = try MemoryStore(root: config.memory.rootURL, language: config.memory.language)
-            store_ = memoryStore
-            let index = MemoryIndex(
-                root: config.memory.rootURL,
-                database: try MemoryIndexDatabase(path: resolved.index.appendingPathComponent("memory.sqlite").path)
+            // 感知数据的持久化（ADR-0013）：采集时逐窗口识别文字、读辅助功能，批次由感知层直接推给 Bridge，
+            // 脱敏后写入主数据库。不经过任何模型：模型没配、出错都不影响它。
+            let bridge = ObservationBridge(store: database, origin: ObservationBridge.batchOrigin)
+            observationBridge = bridge
+            var ingestOptions = WindowBatchIngest.Options()
+            ingestOptions.storesImages = config.observations.storesImages
+            windowIngest = WindowBatchIngest(bridge: bridge, options: ingestOptions)
+            // 升级前留在原始缓冲里的整屏画面在启动时读完（见 `drainSpool`）。
+            spoolDrainOptions.backfill = TimeInterval(config.observations.backfillHours) * 3600
+            spoolDrainOptions.dutyCycle = config.observations.ocrDutyCycle
+            spoolDrainOptions.storesImages = config.observations.storesImages
+            // 事后识别：文字识别同样耗电，也会用到 GPU / 神经网络引擎，与其他后台流程共用"能否做重活"的判断。
+            // 按现在的窗口级排除规则已被排除的窗口不再补识别（规则改后重启生效）。
+            var deferredOptions = DeferredRecognizer.Options()
+            deferredOptions.dutyCycle = config.observations.ocrDutyCycle
+            let windowPolicy = config.perception.exclusions.windowPolicy(
+                ownBundleIds: Bundle.main.bundleIdentifier.map { [$0] } ?? []
             )
-            memoryIndex = index
-            memorySync = MemorySync(
-                source: ExtractionSegmentSource(store: extractedStore),
-                store: memoryStore,
-                index: index,
-                stateURL: resolved.index.appendingPathComponent("memory-sync.json")
+            deferredRecognizer = DeferredRecognizer(
+                dependencies: .init(
+                    reader: spoolReader,
+                    ocr: VisionTextRecognizer(),
+                    bridge: bridge,
+                    store: database,
+                    shouldRun: heavyWorkAllowed,
+                    isExcluded: { (context: PrivacyContext) in
+                        windowPolicy.decision(
+                            isOwnerKnown: true, bundleId: context.bundleId, appName: context.appName, title: context.windowTitle
+                        ) != .allowed
+                    },
+                    // 补做识别后用同一张裁出的画面与它的识别结果永久脱敏、入库（与实时的窗口画面同一条路径）。
+                    storesImages: config.observations.storesImages
+                ),
+                options: deferredOptions
             )
-            var consolidationOptions = Consolidator.Options()
-            consolidationOptions.language = config.memory.language
-            consolidator = Consolidator(
-                store: memoryStore,
-                source: ExtractionSegmentSource(store: extractedStore),
-                model: ConsolidationModelFactory.make(config.consolidationModel, context: ConsolidationModelContext(
-                    local: model, keychain: keychain, chatGPT: chatGPT,
-                    claudeWorkdir: resolved.root.appendingPathComponent("claude-cli", isDirectory: true)
-                )),
-                snapshots: SnapshotStore(root: resolved.root.appendingPathComponent("snapshots", isDirectory: true)),
-                stateURL: resolved.index.appendingPathComponent("consolidation.json"),
-                options: consolidationOptions,
-                shouldRun: heavyWorkAllowed
-            )
-        } catch PreviewMode.ready {
+        } catch Startup.preview {
             AmaiLog.logger("app").info("memory preview mode")
+        } catch Startup.awaitingUpgrade {
+            AmaiLog.logger("app").notice("legacy data found; waiting for the in-app upgrade before starting any service")
+        } catch Startup.databaseUnusable {
+            startupError = String(localized: "主数据库无法打开，Amai 暂时不能记录。原文件已原样保留，请查看运行状态或重新启动")
+            AmaiLog.logger("app").error("main database exists but cannot be opened")
         } catch {
+            // 出错时不留半套服务：数据库已经打开而采集没建起来的话，也不启动记忆生成与导出。
+            observationStore = nil
             startupError = String(localized: "初始化失败：\(String(describing: error))")
             AmaiLog.logger("app").error("startup failed: \(String(describing: error), privacy: .public)")
         }
-        // 记忆的真相（ADR-0014，切换由 `amai-store memory-switch execute` 在用户确认后执行，标记在数据库里）。
-        // 切换之后旧的抽取、同步与整理都不再启动：它们只为写 Markdown 记忆服务，而 Markdown 现在是数据库的导出。
-        // 隔离预览里的库只有合成数据，直接当作已经切换。
-        let truthIsDatabase = preview != nil
-            ? observationStore != nil
-            : ((try? observationStore?.memoryTruthSwitchedAt()) ?? nil) != nil
-        if truthIsDatabase {
-            pipeline = nil
-            memorySync = nil
-            consolidator = nil
-            AmaiLog.logger("app").info("memory truth is the database; legacy extraction and consolidation are not started")
+        self.installation = installation
+        if case .needsMigration(let legacy) = installation, let upgradePaths, let paths {
+            self.upgrade = UpgradeController(paths: upgradePaths, configURL: paths.config, legacy: legacy, language: config.memory.language)
+        } else {
+            self.upgrade = nil
         }
-        self.memoryTruthIsDatabase = truthIsDatabase
         self.paths = paths
         self.coordinator = coordinator
         self.reader = reader
-        self.extractionStore = store
-        self.pipeline = pipeline
-        self.memorySync = memorySync
-        self.memoryStore = store_
         self.memoryIndex = memoryIndex
-        self.consolidator = consolidator
         self.observationStore = observationStore
-        self.observationFeeder = observationFeeder
         self.windowIngest = windowIngest
         self.deferredRecognizer = deferredRecognizer
-        self.observationStoreError = observationStoreError
-        self.localModel = localModel
         self.chatGPT = chatGPT
         self.claudeWorkdir = claudeWorkdir
         self.configuration = config
@@ -381,41 +292,20 @@ final class AppModel {
         self.memoryRoot = config.memory.rootURL
         self.configWarning = configWarning
         self.startupError = startupError
-        self.migrationError = migrationError
         self.modelTag = config.extraction.modelTag
         self.modelInstalled = LocalInferenceBackend.isInstalled(tag: config.extraction.modelTag)
         self.isMemoryPreview = preview != nil
         self.isPreparingPreview = preview != nil && observationStore != nil
+        // 引导只在服务就绪时出现：等待升级的安装先走升级流程，完成并重新启动之后再判断。
         self.showsOnboarding = preview == nil
-            ? startupError == nil && Self.needsOnboarding()
+            ? startupError == nil && self.upgrade == nil && Self.needsOnboarding()
             : CommandLine.arguments.contains("--onboarding-tour")
 
-        if let pipeline {
-            let extraction = config.extraction
-            Task {
-                await pipeline.apply(extraction)
-                await pipeline.start()
-            }
-        }
-        if let memorySync {
-            Task { await memorySync.start() }
-        }
-        if let observationFeeder, let observationStore {
-            Task {
-                // 之前以 `windows` 运行过：旧缓冲的水位前移到窗口级批次最后写到的时间，那之前的画面不再以整屏形式重复入库。
-                do {
-                    try await ObservationSourceHandoff.beginSpoolSource(store: observationStore)
-                } catch {
-                    AmaiLog.logger("app").error("spool source handoff failed: \(String(describing: type(of: error)), privacy: .public)")
-                }
-                await observationFeeder.start()
-            }
-        }
         if let deferredRecognizer {
             Task { await deferredRecognizer.start() }
         }
-        if truthIsDatabase, preview == nil, let observationStore {
-            startMemoryExport(observationStore, root: config.memory.rootURL, language: config.memory.language)
+        if preview == nil, let observationStore, let upgradePaths {
+            startMemoryExport(observationStore, upgrade: upgradePaths, language: config.memory.language)
         }
         // 预览里的库不做后台维护：按保留期限清理会把合成数据里"很久以前"的那几条删掉。
         if let observationStore, preview == nil {
@@ -424,47 +314,40 @@ final class AppModel {
         if preview != nil, let observationStore {
             Task { await self.preparePreviewDatabase(observationStore) }
         }
-        // 迁移失败时不启动整理：整理会写 general.md / work.md，而旧文件还没搬完。
-        if let consolidator, migrationError == nil {
-            Task { await consolidator.start() }
-        }
         // 先恢复异常退出残留的分段，再恢复采集，避免新分段被误当成残留处理。
-        if let coordinator {
-            let windowSource = windowIngest.flatMap { ingest in observationStore.map { (ingest, $0) } }
-        let attachesImages = config.observations.storesImages
+        if let coordinator, let windowIngest, let observationStore {
+            let attachesImages = config.observations.storesImages
             let spoolReader = reader
             let drainOptions = spoolDrainOptions
             let shouldRecognize = heavyWork ?? { true }
             Task {
                 await coordinator.recoverInterruptedSegments()
+                // 在开始采集之前记下这次启动的时刻，并把批次的下游接到感知层。
+                // 省电、用户正在用助手时不做文字识别，窗口照常入库、记为待事后识别（`DeferredRecognizer` 补上）；辅助功能照常读取。
                 var cutover: Date?
-                if case let (ingest, database)? = windowSource {
-                    // 数据来源为 `windows`：在开始采集之前记下切换时刻，并把批次的下游接到感知层。
-                    // 省电、用户正在用助手时不做文字识别，窗口照常入库、记为待事后识别（`DeferredRecognizer` 补上）；辅助功能照常读取。
-                    do {
-                        cutover = try await ObservationSourceHandoff.beginWindowsSource(store: database)
-                    } catch {
-                        AmaiLog.logger("app").error("windows source handoff failed: \(String(describing: type(of: error)), privacy: .public)")
-                    }
-                    await coordinator.setBatchSink(ingest, shouldRecognize: shouldRecognize, attachesImages: attachesImages)
+                do {
+                    cutover = try await ObservationSourceHandoff.beginWindowsSource(store: observationStore)
+                } catch {
+                    AmaiLog.logger("app").error("windows source handoff failed: \(String(describing: type(of: error)), privacy: .public)")
                 }
+                await coordinator.setBatchSink(windowIngest, shouldRecognize: shouldRecognize, attachesImages: attachesImages)
                 self.restoreCaptureState()
-                if let cutover, let spoolReader, let database = windowSource?.1 {
-                    await self.drainSpool(until: cutover, reader: spoolReader, store: database, options: drainOptions, shouldRun: shouldRecognize)
+                if let cutover, let spoolReader {
+                    await self.drainSpool(until: cutover, reader: spoolReader, store: observationStore, options: drainOptions, shouldRun: shouldRecognize)
                 }
             }
         }
-        if preview == nil, startupError == nil, let paths {
+        if preview == nil, startupError == nil, let paths, let observationStore {
             let assistant = AssistantController(
                 configuration: config.assistant,
                 environment: AssistantController.Environment(
                     live: coordinator?.live,
                     memoryRoot: config.memory.rootURL,
-                    memoryIndex: memoryIndex,
-                    // 切换之后助手从主数据库检索（ADR-0014）；检索索引是它自己的、可重建的缓存。切换之前仍读记忆目录。
-                    database: memoryTruthIsDatabase ? observationStore : nil,
-                    recallIndex: memoryTruthIsDatabase ? (try? MemoryIndexDatabase(path: paths.index.appendingPathComponent("assistant-recall.sqlite").path))
-                        .map { MemoryIndex(root: config.memory.rootURL, database: $0) } : nil,
+                    memoryIndex: nil,
+                    // 助手从主数据库检索（ADR-0014）；检索索引是它自己的、可重建的缓存。
+                    database: observationStore,
+                    recallIndex: (try? MemoryIndexDatabase(path: paths.index.appendingPathComponent("assistant-recall.sqlite").path))
+                        .map { MemoryIndex(root: config.memory.rootURL, database: $0) },
                     embedder: memoryEmbedder,
                     keychain: keychain,
                     chatGPT: chatGPT,
@@ -482,12 +365,10 @@ final class AppModel {
                 Task { await coordinator.startInteractiveTracking() }
             }
         }
-        // 记忆生成任务（P5 影子模式）：只在主数据库可用时创建，按设置决定是否运行（默认关闭）。
-        // 切换之前 Markdown 是真相：它写的活动与记忆只在主数据库里作对照，不被任何对外功能读取。
+        // 记忆生成任务：只在主数据库可用时创建，按设置决定是否运行。
         if preview == nil, startupError == nil, let observationStore {
             var options = MemoryGenerationRunner.Options()
             options.initialBackfill = TimeInterval(config.memoryGeneration.initialBackfillHours) * 3600
-            let source = config.observations.source
             let classification = PrivacyClassificationService(store: observationStore) { [weak self] in
                 await self?.privacyClassifierAvailability() ?? .unavailable("app shutting down")
             }
@@ -497,12 +378,12 @@ final class AppModel {
                     database: observationStore,
                     language: { [weak self] in await self?.memoryLanguage ?? .default },
                     engine: { [weak self] in await self?.memoryGenerationEngine() ?? .fallback(reason: "app shutting down") },
-                    // 与抽取、整理、事后识别共用"能否做重活"的判断（省电档、用户正在用助手时推迟）。
+                    // 与事后识别共用"能否做重活"的判断（省电档、用户正在用助手时推迟）。
                     shouldRun: heavyWork ?? { false },
                     ingestedUntil: { [weak self] in
-                        // 已经入库到哪里：旧缓冲供数看它的水位；窗口级采集是实时的，但切换前留下的旧缓冲还没读完时看旧缓冲的水位。
-                        if source == .windows, await self?.isDrainingSpool() != true { return Date() }
-                        if source == .windows { AmaiLog.logger("memory-agent.schedule").notice("ingested-until waits for the legacy spool drain") }
+                        // 已经入库到哪里：窗口级采集是实时的；升级前留下的旧缓冲还没读完时看旧缓冲的水位。
+                        if await self?.isDrainingSpool() != true { return Date() }
+                        AmaiLog.logger("memory-agent.schedule").notice("ingested-until waits for the legacy spool drain")
                         return try await observationStore.cursor(LegacySpoolFeeder.cursorName) ?? .distantPast
                     },
                     // 只分类运行中实际读到的感知数据（ADR-0015，2026-11-28）。没有可用的分类器（本机模式）时不自动分类，
@@ -527,18 +408,7 @@ final class AppModel {
             updates.showAvailableForPreview(CommandLine.arguments[i + 1])
         }
 
-        // 开发用启动参数：open .build/Amai.app --args --consolidate-today [--update-general]
         let args = CommandLine.arguments
-        if migrationError == nil, args.contains("--consolidate-today") || args.contains("--update-general") {
-            Task { [weak self] in
-                guard let self, let consolidator = self.consolidator, let memorySync = self.memorySync else { return }
-                await memorySync.syncOnce()
-                if args.contains("--consolidate-today") { _ = try? await consolidator.consolidateDay(Date()) }
-                if args.contains("--update-general") { _ = try? await consolidator.updateGeneral() }
-                await memorySync.syncOnce()
-                await self.refresh()
-            }
-        }
         if isMemoryPreview, let i = args.firstIndex(of: "--memory-preview-tour"), i + 1 < args.count {
             let output = URL(fileURLWithPath: args[i + 1], isDirectory: true)
             Task { await MemoryPreviewTour.run(model: self, output: output) }
@@ -564,23 +434,11 @@ final class AppModel {
             let store = args.firstIndex(of: "--assistant-store").flatMap { $0 + 1 < args.count ? URL(fileURLWithPath: args[$0 + 1], isDirectory: true) : nil }
             Task { await AssistantCheck.run(model: self, output: output, modelTag: tag, storeDirectory: store) }
         }
-        // 开发用：用合成场景评测记忆整理，只在临时目录中运行，不读写真实记忆。
-        // open .build/Amai.app --args --memory-eval <scenarios.json> --eval-output <目录> [--eval-local]
-        if let i = args.firstIndex(of: "--memory-eval"), i + 1 < args.count, let context = modelContext {
-            let scenarios = URL(fileURLWithPath: args[i + 1])
-            let output = args.firstIndex(of: "--eval-output").flatMap { $0 + 1 < args.count ? URL(fileURLWithPath: args[$0 + 1]) : nil }
-                ?? FileManager.default.temporaryDirectory.appendingPathComponent("amai-memory-eval")
-            var config = consolidationModel
-            if args.contains("--eval-local") { config.mode = .local }
-            let model = ConsolidationModelFactory.make(config, context: context)
-            Task.detached {
-                await MemoryEvalCommand.run(scenarios: scenarios, output: output, model: model)
-            }
-        }
     }
 
-    /// 切换到 `windows` 之前留在旧原始缓冲里、还没读完的画面：只读到切换时刻为止（之后的画面归窗口级采集），
-    /// 读不了的（分段还在写入、识别失败待重试、不允许做重活）过一会儿再读，直到读完。
+    /// 升级前（旧架构只把整屏画面存进原始缓冲）留在缓冲里、还没入库的画面：只读到这次启动的时刻为止
+    ///（之后的画面归窗口级采集），读不了的（分段还在写入、识别失败待重试、不允许做重活）过一会儿再读，直到读完。
+    /// 全新安装的缓冲是空的，第一轮就结束。
     private func drainSpool(
         until cutover: Date, reader: any PerceptionReading, store: AmaiDatabase,
         options: LegacySpoolFeeder.Options, shouldRun: @escaping @Sendable () -> Bool
@@ -650,7 +508,7 @@ final class AppModel {
         }
     }
 
-    /// 退出、重新启动与升级前共用的收尾：停止记忆生成、整理、同步、抽取与采集。
+    /// 退出、重新启动与升级前共用的收尾：停止记忆生成、分类、事后识别、导出与采集。
     private func stopServices() async {
         // 进行中的记忆生成被取消：以 cancelled 写完运行记录，游标不动，下次启动重跑这一段。
         await memoryGeneration?.stop()
@@ -659,13 +517,9 @@ final class AppModel {
         await privacyClassification?.cancelAll()
         // 进行中的事后识别被取消、不写入；那条记录仍在等待，下次启动后补上。
         await deferredRecognizer?.stop()
-        // 旧缓冲供数（与切换前的读完）：停下后水位停在已写入的位置，下次启动续读。
-        await observationFeeder?.stop()
+        // 旧缓冲的读完：停下后水位停在已写入的位置，下次启动续读。
         await spoolDrain?.stop()
         memoryExportTask?.cancel()
-        await consolidator?.stop()
-        await memorySync?.stop()
-        await pipeline?.stop()
         await coordinator?.stop()
         // 采集停了之后再停图像队列：还没脱敏的画面随之丢弃（文字已经入库，那些感知数据没有图像）。
         await windowIngest?.stop()
@@ -738,7 +592,7 @@ final class AppModel {
     private(set) var showsOnboarding: Bool
     private let screenRecordingGrantedAtLaunch = ScreenRecordingPermission.isGranted()
 
-    /// 引导中的选择有些要重启才生效：新授予的屏幕录制权限、改选的本地模型。界面语言即时生效。
+    /// 引导中的选择有些要重启才生效：新授予的屏幕录制权限、改选的本地模型。界面语言与辅助功能权限即时生效。
     var onboardingNeedsRelaunch: Bool {
         guard !isMemoryPreview else { return false }
         return (onboarding.screenRecordingGranted && !screenRecordingGrantedAtLaunch)
@@ -754,7 +608,7 @@ final class AppModel {
     /// 从设置中重新打开引导。已在记录的用户完成时保持原来的记录状态。
     func reopenOnboarding() {
         onboarding.step = .welcome
-        onboarding.memoryModelApplied = false
+        onboarding.memoryModel = .undecided
         showsOnboarding = true
     }
 
@@ -783,9 +637,23 @@ final class AppModel {
         ScreenRecordingPermission.openSystemSettings()
     }
 
-    func revealRawFolder() {
+    /// 辅助功能权限（可选）：有了它，采集时能直接读取窗口里的文字，助手也能读取选中的文字。
+    /// 系统的提示只在第一次有效，之后要在系统设置里打开开关。
+    func requestAccessibility() {
+        guard !isMemoryPreview else { return }
+        if !AccessibilityReader.requestTrust() {
+            AccessibilityReader.openSystemSettings()
+        }
+    }
+
+    func openAccessibilitySettings() {
+        AccessibilityReader.openSystemSettings()
+    }
+
+    /// 应用的数据文件夹（`~/Library/Application Support/Amai`）。
+    func revealDataFolder() {
         guard let paths else { return }
-        NSWorkspace.shared.activateFileViewerSelecting([paths.raw])
+        NSWorkspace.shared.open(paths.root)
     }
 
     func revealConfig() {
@@ -800,90 +668,41 @@ final class AppModel {
 
     // MARK: - Memory browser
 
-    /// 主窗口（记忆已经切换到主数据库时）：活动、记忆、屏幕记录三个页面与它们之间的跳转。
-    /// 还没有切换的安装为 nil，主窗口仍是旧的 Markdown 浏览窗口（`memoryBrowser`）。
+    /// 主窗口：活动、记忆、屏幕记录三个页面与它们之间的跳转。主数据库不可用（等待升级、启动失败）时为 nil。
     @ObservationIgnored private(set) lazy var mainWindow: MainWindowModel? = {
-        guard memoryTruthIsDatabase, let activityRecords, let memoryItems, let observationBrowser else { return nil }
+        guard let activityRecords, let memoryItems, let observationBrowser else { return nil }
         return MainWindowModel(activity: activityRecords, memory: memoryItems, screen: observationBrowser)
     }()
 
-    /// 旧主窗口的界面状态（当前页面、日期、搜索等）。只在还没有切换到主数据库时使用。
-    let memoryBrowser = MemoryBrowserController()
-
-    /// 从菜单打开主窗口：回到默认页面（新窗口是「记忆」，旧窗口是「综合」）。
+    /// 从菜单打开主窗口：回到默认页面（「记忆」）。
     func showDefaultPage() {
         mainWindow?.showDefault()
-        memoryBrowser.showDefault()
     }
 
-    /// 记忆窗口使用的只读接口（与今后的外部 Agent 接入共用）。
-    var memoryLibrary: MemoryLibrary {
-        MemoryLibrary(root: memoryRoot, index: memoryIndex)
-    }
-
-    var memoryBrowserEnvironment: MemoryBrowserEnvironment {
-        let index = memoryIndex
-        let library = memoryLibrary
-        return MemoryBrowserEnvironment(
-            library: library,
-            search: { query in
-                guard let index else { return [] }
-                // 先增量刷新索引，纳入用户刚在编辑器里做的修改。
-                _ = try? await index.refresh()
-                return (try? await library.search(query, limit: 40)) ?? []
-            },
-            openFile: { [weak self] url in self?.openMemoryFile(url) },
-            reveal: { [weak self] url in self?.revealInFinder(url) }
-        )
-    }
-
-    /// 用默认应用打开记忆文件（Markdown 编辑器）。
-    func openMemoryFile(_ url: URL) {
-        NSWorkspace.shared.open(url)
-    }
-
-    /// 在访达中显示记忆文件或文件夹。
-    func revealInFinder(_ url: URL?) {
-        let target = url.flatMap { FileManager.default.fileExists(atPath: $0.path) ? $0 : nil } ?? memoryRoot
-        NSWorkspace.shared.activateFileViewerSelecting([target])
-    }
-
-    /// 手动整理今天：生成今天的日终摘要并整理路由到的分区（不影响凌晨的正式整理）。
-    func consolidateToday() {
-        guard let consolidator, let memorySync, migrationError == nil else { return }
-        Task {
-            await memorySync.syncOnce()
-            _ = try? await consolidator.consolidateDay(Date())
-            await memorySync.syncOnce()
-            await refresh()
-        }
-    }
-
-    func updateGeneralNow() {
-        guard let consolidator, let memorySync, migrationError == nil else { return }
-        Task {
-            _ = try? await consolidator.updateGeneral()
-            await memorySync.syncOnce()
-            await refresh()
-        }
-    }
-
-    // MARK: - Consolidation model
+    // MARK: - Memory model
 
     var consolidationModelLabel: String {
-        ConsolidationModelFactory.label(consolidationModel, localIdentifier: localModel?.identifier ?? String(localized: "本地模型"))
+        ConsolidationModelFactory.label(consolidationModel, localIdentifier: modelTag)
     }
 
-    private var modelContext: ConsolidationModelContext? {
-        guard let localModel else { return nil }
-        return ConsolidationModelContext(local: localModel, keychain: keychain, chatGPT: chatGPT, claudeWorkdir: claudeWorkdir)
+    private var modelContext: ConsolidationModelContext {
+        ConsolidationModelContext(keychain: keychain, chatGPT: chatGPT, claudeWorkdir: claudeWorkdir)
     }
 
-    /// 保存整理模型配置并立即切换。返回错误说明（成功为 nil）。
-    func applyConsolidationModel(_ new: ConsolidationModelConfiguration) async -> String? {
-        guard let paths, let context = modelContext, let consolidator else { return String(localized: "应用未正确初始化") }
+    /// 保存记忆模型的配置并立即生效。返回错误说明（成功为 nil）。
+    ///
+    /// 只要配置文件可写就能保存：等待升级时（还没有主数据库与记忆生成任务）也可以选模型，重新启动后生效。
+    /// - Parameters:
+    ///   - generation: 同时改写"是否生成记忆"（引导与升级流程在用户选好模型时传 true）；nil 表示不动。
+    ///   - confirmCloudEngine: 用户在同一步里确认了发送范围的云端引擎的主体名。
+    func applyConsolidationModel(
+        _ new: ConsolidationModelConfiguration, generation: Bool? = nil, confirmCloudEngine: String? = nil
+    ) async -> String? {
+        guard let paths, !isMemoryPreview else { return String(localized: "预览模式不能修改设置") }
         var updated = configuration
         updated.consolidationModel = new
+        if let generation { updated.memoryGeneration.enabled = generation }
+        if let confirmCloudEngine { updated.memoryGeneration.confirmedCloudEngine = confirmCloudEngine }
         do {
             try ConfigStore.save(updated, to: paths.config)
         } catch {
@@ -891,14 +710,23 @@ final class AppModel {
         }
         configuration = updated
         consolidationModel = new
-        await consolidator.setModel(ConsolidationModelFactory.make(new, context: context))
-        AmaiLog.logger("app").info("consolidation model switched to \(new.mode.rawValue, privacy: .public)")
-        // 记忆生成沿用这个模型：换掉的云端引擎的授权随之撤销（新的云端模型要重新确认发送范围）。
+        AmaiLog.logger("app").info("memory model switched to \(new.mode.rawValue, privacy: .public)")
+        // 换掉的云端引擎的授权随之撤销（新的云端模型要重新确认发送范围）。
         await syncMemoryGeneration()
+        lastGenerationScan = .distantPast
         return nil
     }
 
-    // MARK: - Memory generation (P5 shadow)
+    /// 给定的配置作为记忆生成引擎时的主体名与服务名（还没保存的选择也能问：引导里先说明发送范围再保存）。本机模型为 nil。
+    func cloudEngine(for config: ConsolidationModelConfiguration) -> (principal: String, service: String)? {
+        guard config.mode.isCloud,
+              let engine = MemoryGenerationEngineFactory.principal(config, context: memoryEngineContext),
+              engine.sendsDataOffDevice
+        else { return nil }
+        return (engine.name, config.serviceName)
+    }
+
+    // MARK: - Memory generation
 
     private var memoryEngineContext: MemoryGenerationEngineFactory.Context {
         MemoryGenerationEngineFactory.Context(
@@ -915,14 +743,8 @@ final class AppModel {
 
     var memoryGenerationConfiguration: MemoryGenerationConfiguration { configuration.memoryGeneration }
 
-    /// 当前的记忆整理模型作为记忆生成引擎时会把内容发往云端：它的主体名（确认用）与服务名（说明用）。本机模型为 nil。
-    var memoryGenerationCloudEngine: (principal: String, service: String)? {
-        guard consolidationModel.mode.isCloud,
-              let engine = MemoryGenerationEngineFactory.principal(consolidationModel, context: memoryEngineContext),
-              engine.sendsDataOffDevice
-        else { return nil }
-        return (engine.name, consolidationModel.serviceName)
-    }
+    /// 当前的记忆模型作为记忆生成引擎时会把内容发往云端：它的主体名（确认用）与服务名（说明用）。本机模型为 nil。
+    var memoryGenerationCloudEngine: (principal: String, service: String)? { cloudEngine(for: consolidationModel) }
 
     /// 最近一次运行的状态（设置页显示）。
     func memoryGenerationStatus() async -> MemoryGenerationRunner.Status? {
@@ -943,10 +765,11 @@ final class AppModel {
             return String(localized: "保存配置失败：\(String(describing: error))")
         }
         configuration = updated
+        lastGenerationScan = .distantPast
         return await syncMemoryGeneration()
     }
 
-    /// 让云端引擎的授权记录与运行状态和设置一致（启动时、改了这一项、记忆整理模型、图像开关之后）。
+    /// 让云端引擎的授权记录与运行状态和设置一致（启动时、改了这一项、记忆模型、图像开关之后）。
     /// 授权只在三条都满足时写下：已开启、选的是这个云端模型、对它确认过发送范围；其余情况撤销（`CloudEngineGrant`）。
     @discardableResult
     private func syncMemoryGeneration() async -> String? {
@@ -1019,20 +842,13 @@ final class AppModel {
 
     /// 助手回答里的记忆来源被点击：在主窗口打开对应的分类，或那一天的活动。
     func openMemorySource(_ source: MemorySource) {
-        if let mainWindow {
-            Task {
-                if source.category == .daily, let date = source.date {
-                    await mainWindow.showActivity(day: date)
-                } else {
-                    await mainWindow.showMemory(category: source.category == .daily ? nil : source.category.rawValue)
-                }
+        guard let mainWindow else { return }
+        Task {
+            if source.category == .daily, let date = source.date {
+                await mainWindow.showActivity(day: date)
+            } else {
+                await mainWindow.showMemory(category: source.category == .daily ? nil : source.category.rawValue)
             }
-        } else if source.category == .daily, let date = source.date {
-            memoryBrowser.show(.timeline, dayName: date)
-        } else {
-            memoryBrowser.clearSearch()
-            memoryBrowser.presentedSource = nil
-            memoryBrowser.selection = .category(source.category)
         }
         mainWindowRequests += 1
     }
@@ -1042,9 +858,6 @@ final class AppModel {
         settingsRequests += 1
     }
 
-    // MARK: - Local model
-
-    /// 保存选定的本地模型。模型实例由抽取与本地整理共用，启动时创建，所以重启后生效。返回错误说明（成功为 nil）。
     // MARK: - Interface language
 
     /// 界面语言。写入本应用偏好中的 AppleLanguages（与系统设置里"按 App 设置语言"是同一个设置），
@@ -1110,7 +923,7 @@ final class AppModel {
     /// 记忆语言（之后新写入或修改的记忆内容使用的语言）。
     var memoryLanguage: MemoryLanguage { configuration.memory.language }
 
-    /// 切换记忆语言：保存到配置，立即对之后的抽取与整理生效；已写入的内容不变。
+    /// 切换记忆语言：保存到配置，对之后生成的活动记录与记忆、以及下一次 Markdown 导出生效；已写入的内容不变。
     func setMemoryLanguage(_ language: MemoryLanguage) -> String? {
         guard let paths, !isMemoryPreview else { return String(localized: "预览模式不能修改设置") }
         guard language != configuration.memory.language else { return nil }
@@ -1122,16 +935,13 @@ final class AppModel {
             return String(localized: "保存配置失败：\(String(describing: error))")
         }
         configuration = updated
-        let (pipeline, consolidator, store) = (pipeline, consolidator, memoryStore)
-        Task {
-            await pipeline?.setLanguage(language)
-            await consolidator?.setLanguage(language)
-            await store?.setLanguage(language)
-        }
         AmaiLog.logger("app").info("memory language set to \(language.rawValue, privacy: .public)")
         return nil
     }
 
+    // MARK: - Local model
+
+    /// 保存选定的本地模型。本次启动用的模型标签在启动时确定，所以重启后生效。返回错误说明（成功为 nil）。
     func selectLocalModel(_ tag: String) -> String? {
         guard let paths, !isMemoryPreview else { return String(localized: "预览模式不能修改设置") }
         var updated = configuration
@@ -1178,7 +988,7 @@ final class AppModel {
 
     /// 用一个极小的请求测试连接，不发送任何记忆内容。
     func testConnection(_ config: ConsolidationModelConfiguration, apiKey: String?) async -> String {
-        guard let context = modelContext else { return String(localized: "应用未正确初始化") }
+        let context = modelContext
         let client: any CloudTextClient
         if config.mode == .apiKey, let key = apiKey, !key.isEmpty {
             client = config.apiKeyClient(apiKey: key)
@@ -1261,17 +1071,9 @@ final class AppModel {
         }
     }
 
-    func syncMemoryNow() {
-        guard let memorySync else { return }
-        Task {
-            await memorySync.syncOnce()
-            await refresh()
-        }
-    }
-
-    /// 删除时间段内的全部数据：原始截图与索引、抽取结果，daily 中对应的时间线条目，
-    /// 以及受影响日期的日终摘要与 daily 快照（docs/memory.md §7）。区块外用户手写的内容不受影响。
-    /// 正在进行的抽取与整理在提交时丢弃落在这段时间内的结果（ExtractionStore 的墓碑、Consolidator.forgetDay）。
+    /// 删除时间段内的全部数据：原始缓冲里的视频分段、主数据库里的感知数据，以及只以它们为证据的活动记录与记忆
+    ///（docs/memory.md §7）。下一次 Markdown 导出会把这些内容从记忆目录里去掉。
+    /// 升级前的备份与旧数据（`UpgradeRemnants`）是另外保留的副本，不在这里删除，由用户在设置里处理。
     func eraseData(from start: Date, to end: Date) async -> String {
         guard end > start else { return String(localized: "结束时间必须晚于开始时间") }
         var notes: [String] = []
@@ -1283,8 +1085,7 @@ final class AppModel {
         }
     }
 
-    /// 删除一个时间段在所有存储里的数据。时间线上的"删除时间段"与感知数据页的删除都走这里：
-    /// 用户删的是"这段时间"，不该出现一处删了、另一处还留着的情况。返回主数据库的删除结果。
+    /// 删除一个时间段在所有存储里的数据。返回主数据库的删除结果。
     @discardableResult
     private func eraseEverything(from start: Date, to end: Date, notes: inout [String]) async throws -> EraseReport {
         if let coordinator {
@@ -1303,7 +1104,6 @@ final class AppModel {
             await privacyClassification?.cancelAll()
             defer { if resumeGeneration { Task { await self.syncMemoryGeneration() } } }
             // 先丢掉供数流程内存里沿用的识别结果、图像队列里还没脱敏的画面，再删库并留下墓碑：正在处理的批次提交时会被丢弃。
-            await observationFeeder?.forget()
             await spoolDrain?.forget()
             await windowIngest?.forget()
             // 等待事后识别的记录随感知数据一起删除；正在进行的那次识别完成时找不到它们，不会写回。
@@ -1311,24 +1111,14 @@ final class AppModel {
             report = erased.report
             notes.append(String(localized: "删除感知数据 \(erased.observations) 条"))
         }
-        let days = try await extractionStore?.deleteData(overlapping: TimeRange(start: start, end: end)) ?? []
-        notes.append(String(localized: "影响 \(days.count) 天的抽取结果"))
-        for day in days { try await consolidator?.forgetDay(day) }
-        if let memorySync {
-            for day in days { try await memorySync.rewrite(day: day) }
-            await memorySync.syncOnce()
-        }
         return report
     }
 
     // MARK: - Observation browser & privacy settings
 
-    /// 主窗口"屏幕记录"页的模型。隔离预览里只有带合成数据库时才有（`--memory-preview-legacy` 没有）。
+    /// 主窗口"屏幕记录"页的模型。主数据库不可用时为 nil。
     @ObservationIgnored private(set) lazy var observationBrowser: ObservationBrowserModel? = {
-        if isMemoryPreview, observationStore == nil { return nil }
-        guard let database = observationStore else {
-            return ObservationBrowserModel(env: .unavailable(configuration.observations.enabled ? .unusable : .disabled))
-        }
+        guard let database = observationStore else { return nil }
         var env = ObservationBrowserEnvironment.database(database)
         env.erase = { [weak self] from, to in
             guard let self else { return EraseReport() }
@@ -1346,15 +1136,22 @@ final class AppModel {
         return ObservationBrowserModel(env: env)
     }()
 
-    /// 切换之后：每 10 分钟把数据库导出到记忆目录一次（没有变化的文件不重写；被外部修改过的文件不覆盖，记为冲突）。
+    /// 每 10 分钟把数据库导出到记忆目录一次（没有变化的文件不重写；被外部修改过的文件不覆盖，记为冲突）。
     /// 导出失败只记日志，数据库里的内容不受影响，下一次再导。
-    private func startMemoryExport(_ database: AmaiDatabase, root: URL, language: MemoryLanguage) {
+    ///
+    /// 第一轮之前先让升级流程收尾：迁移在写下标记之后、第一次导出完成之前被中断的话，那次导出要按迁移的规则补做
+    ///（与导入时逐字节相同的文件直接替换），否则这里的普通导出会把它们全记成冲突。
+    private func startMemoryExport(_ database: AmaiDatabase, upgrade: UpgradePaths, language: MemoryLanguage) {
         let log = AmaiLog.logger("memory.export")
-        memoryExportTask = Task.detached(priority: .utility) {
+        let root = upgrade.memory
+        memoryExportTask = Task.detached(priority: .utility) { [weak self] in
+            await UpgradeController.finishInterruptedUpgrade(paths: upgrade, language: language)
             let ledger = MemoryMigrationLedger(database: database)
             while !Task.isCancelled {
+                // 记忆语言每轮现取：在设置里改了之后，下一次导出就用新的语言。
+                let current = await self?.memoryLanguage ?? language
                 do {
-                    let report = try await MemoryExporter(database: database, root: root, language: language, ledger: ledger).run()
+                    let report = try await MemoryExporter(database: database, root: root, language: current, ledger: ledger).run()
                     if !report.written.isEmpty || !report.conflicts.isEmpty {
                         log.info("memory export: wrote \(report.written.count) files, \(report.conflicts.count) conflicts")
                     }
@@ -1366,17 +1163,10 @@ final class AppModel {
         }
     }
 
-    /// 主数据库是不是记忆的真相（ADR-0014 的切换是否已经执行）。为真时主窗口是 `MainWindowView`，读主数据库；
-    /// 否则记忆仍以 Markdown 为准，主窗口是旧的 Markdown 浏览窗口。
-    let memoryTruthIsDatabase: Bool
-
     @ObservationIgnored private(set) lazy var memoryManagementEnvironment: MemoryManagementEnvironment? = {
-        if isMemoryPreview, observationStore == nil { return nil }
-        guard let database = observationStore else {
-            return .unavailable(configuration.observations.enabled ? .unusable : .disabled, isPreview: true)
-        }
+        guard let database = observationStore else { return nil }
         var env = MemoryManagementEnvironment.database(
-            database, isPreview: !memoryTruthIsDatabase, markdownLanguage: memoryLanguage,
+            database, isPreview: false, markdownLanguage: memoryLanguage,
             reservedExportDirectories: [memoryRoot],
             openEvidence: { [weak self] destination in self?.openEvidence(destination) }
         )
@@ -1447,15 +1237,18 @@ final class AppModel {
         let saveImages: @Sendable (Bool) async throws -> Void = { [weak self] allowed in try await self?.applyCloudEngineImages(allowed) }
         guard let database = observationStore else {
             return PrivacySettingsModel(env: .unavailable(
-                configuration.observations.enabled ? .unusable : .disabled,
+                .unusable,
                 loadTextRetentionDays: loadRetention, saveTextRetentionDays: saveRetention,
                 memoryEngine: engine, loadCloudEngineImages: loadImages, saveCloudEngineImages: saveImages
             ))
         }
-        return PrivacySettingsModel(env: .database(
+        var env = PrivacySettingsEnvironment.database(
             database, loadTextRetentionDays: loadRetention, saveTextRetentionDays: saveRetention,
             memoryEngine: engine, loadCloudEngineImages: loadImages, saveCloudEngineImages: saveImages
-        ))
+        )
+        let observations = configuration.observations
+        env.imageRetention = !observations.storesImages ? .notStored : observations.imageRetentionDays.map { .days($0) } ?? .forever
+        return PrivacySettingsModel(env: env)
     }()
 
     /// 记忆生成用的是本机模型还是云端模型（设置页据此说明数据会不会离开这台 Mac）。
@@ -1562,46 +1355,6 @@ final class AppModel {
         }
     }
 
-    // MARK: - Extraction actions
-
-    /// 手动触发一轮抽取，忽略电源档位限制。
-    func runExtractionNow() {
-        guard let pipeline else { return }
-        Task {
-            _ = await pipeline.runOnce(force: true)
-            await refresh()
-        }
-    }
-
-    func segments(on day: Date) async -> [ActivitySegment] {
-        await extractionStore?.segments(on: day) ?? []
-    }
-
-    func search(_ query: String, endingOn day: Date) async -> [ActivitySegment] {
-        await extractionStore?.search(query, endingOn: day) ?? []
-    }
-
-    func observations(for segment: ActivitySegment) async -> [AmaiCoreObservation] {
-        guard let store = extractionStore else { return [] }
-        return await store.observations(ids: Set(segment.observations), on: segment.timeRange.start)
-            .sorted { $0.timeRange.start < $1.timeRange.start }
-    }
-
-    func deleteSegment(_ segment: ActivitySegment) async {
-        try? await extractionStore?.deleteSegment(id: segment.id, on: segment.timeRange.start)
-        // 片段删除后立即重渲染当天的时间线区块。
-        try? await memorySync?.rewrite(day: segment.timeRange.start)
-    }
-
-
-    func thumbnail(for evidence: Evidence, maxHeight: Int = 360) async -> NSImage? {
-        guard let reader else { return nil }
-        if case .available(let data) = await reader.frame(for: evidence, maxHeight: maxHeight) {
-            return NSImage(data: data)
-        }
-        return nil
-    }
-
     // MARK: - Polling
 
     private func startPolling() {
@@ -1610,16 +1363,6 @@ final class AppModel {
                 await self?.refresh()
                 try? await Task.sleep(for: .seconds(2))
             }
-        }
-    }
-
-    /// 菜单里的"立即同步"：处理积压的活动，再把结果写入记忆。忽略电源节流。
-    func syncNow() {
-        Task {
-            _ = await pipeline?.runOnce(force: true)
-            await memorySync?.syncOnce()
-            lastMemoryScan = .distantPast
-            await refresh()
         }
     }
 
@@ -1632,9 +1375,6 @@ final class AppModel {
         }
         if let warning = configWarning {
             list.append(AppIssue(id: "config", message: warning, action: .revealConfig))
-        }
-        if let observationStoreError {
-            list.append(AppIssue(id: "observations", message: observationStoreError, action: .openStatus))
         }
         if let status {
             switch status.state {
@@ -1651,26 +1391,23 @@ final class AppModel {
                 break
             }
         }
-        if !modelInstalled {
-            list.append(AppIssue(id: "model", message: String(localized: "本地模型未安装，无法整理屏幕活动"), action: .openLocalModels))
-        } else if let e = extractionStatus {
-            switch e.state {
-            case .modelUnavailable:
-                list.append(AppIssue(id: "model", message: e.lastError ?? String(localized: "本地模型不可用"), action: .openLocalModels))
-            case .retrying:
-                list.append(AppIssue(id: "extraction", message: String(localized: "处理屏幕活动时出错，稍后会自动重试"), action: .openStatus))
-            default:
-                break
+        // 记忆生成：只在开启时提示。没开启不是异常（活动页会说明），不占菜单。
+        if let generation = memoryGenerationState, generation.enabled {
+            switch generation.engine {
+            case .localModelMissing:
+                list.append(AppIssue(id: "model", message: String(localized: "本地模型还没有下载，暂时无法生成记忆"), action: .openModelSettings))
+            case .cloudNotConfirmed:
+                list.append(AppIssue(id: "model", message: String(localized: "记忆模型还没有确认发送范围，暂时无法生成记忆"), action: .openModelSettings))
+            case .unavailable:
+                list.append(AppIssue(id: "model", message: String(localized: "记忆模型现在不可用，暂时无法生成记忆"), action: .openModelSettings))
+            case .ready:
+                if generation.consecutiveFailures >= 3 {
+                    list.append(AppIssue(id: "generation", message: String(localized: "生成记忆连续失败，稍后会自动重试"), action: .openStatus))
+                }
             }
         }
-        if let migrationError {
-            list.append(AppIssue(id: "migration", message: migrationError, action: nil))
-        }
-        if let err = memoryStatus?.lastError {
-            list.append(AppIssue(id: "memory", message: err, action: .openStatus))
-        }
-        if let err = consolidationStatus?.lastError {
-            list.append(AppIssue(id: "consolidation", message: err, action: .openSettings))
+        if let memoryGenerationError {
+            list.append(AppIssue(id: "grant", message: memoryGenerationError, action: .openStatus))
         }
         return list
     }
@@ -1693,12 +1430,35 @@ final class AppModel {
         lastMemoryUpdate = newest
     }
 
+    /// 记忆生成的状态：是否开启、引擎是否可用、整理到哪里、最近一次运行。每 10 秒最多读一次。
+    private func scanMemoryGeneration() async {
+        guard let observationStore, let memoryGeneration, Date().timeIntervalSince(lastGenerationScan) > 10 else { return }
+        lastGenerationScan = Date()
+        let settings = configuration.memoryGeneration
+        let engine: MemoryGenerationState.Engine
+        if consolidationModel.mode == .local {
+            engine = modelInstalled ? .ready : .localModelMissing
+        } else if let cloud = memoryGenerationCloudEngine {
+            engine = settings.confirmedCloudEngine == cloud.principal ? .ready : .cloudNotConfirmed
+        } else {
+            // 云端来源建不出引擎（例如找不到 Claude Code）。
+            engine = .unavailable
+        }
+        var processed: Date?
+        for cursor in [MemoryGenerationRunner.incrementalCursor, MemoryGenerationRunner.fallbackIncrementalCursor] {
+            if let time = try? await observationStore.cursor(cursor) { processed = max(processed ?? time, time) }
+        }
+        let run = await memoryGeneration.status
+        memoryGenerationState = MemoryGenerationState(
+            enabled: settings.enabled, engine: engine, processedUntil: processed, lastRunAt: run.lastRunAt,
+            agentRuns: run.agentRuns, fallbackRuns: run.fallbackRuns, consecutiveFailures: run.consecutiveFailures
+        )
+    }
+
     private func refresh() async {
         scanMemoryUpdate()
         if let coordinator { status = await coordinator.status() }
-        if let pipeline { extractionStatus = await pipeline.status }
-        if let memorySync { memoryStatus = await memorySync.status }
-        if let consolidator { consolidationStatus = await consolidator.status }
+        await scanMemoryGeneration()
         // 统计要数表，不必每 2 秒做一次。
         if let observationStore, Date().timeIntervalSince(lastObservationScan) > 30 {
             lastObservationScan = Date()
@@ -1714,7 +1474,7 @@ struct AppIssue: Identifiable, Equatable {
     enum Action: Equatable {
         case grantScreenRecording
         case openSettings
-        case openLocalModels
+        case openModelSettings
         case openStatus
         case revealConfig
         case relaunch
@@ -1723,7 +1483,7 @@ struct AppIssue: Identifiable, Equatable {
             switch self {
             case .grantScreenRecording: String(localized: "打开屏幕录制设置…")
             case .openSettings: String(localized: "打开设置…")
-            case .openLocalModels: String(localized: "选择本地模型…")
+            case .openModelSettings: String(localized: "打开模型设置…")
             case .openStatus: String(localized: "查看运行状态…")
             case .revealConfig: String(localized: "显示配置文件")
             case .relaunch: String(localized: "重新启动 Amai")
@@ -1744,4 +1504,26 @@ struct AppIssue: Identifiable, Equatable {
         self.message = message
         self.actions = actions
     }
+}
+
+/// 记忆生成的运行状态。只有状态与时刻，不含任何内容。
+struct MemoryGenerationState: Equatable {
+    enum Engine: Equatable {
+        case ready
+        /// 来源是本地模型，但选定的模型还没有下载。
+        case localModelMissing
+        /// 来源是云端模型，还没有确认发送范围：确认之前不调用它，只写无模型的占位时间线。
+        case cloudNotConfirmed
+        /// 云端来源建不出引擎（例如找不到 Claude Code）。
+        case unavailable
+    }
+
+    var enabled: Bool
+    var engine: Engine
+    /// 已经整理到的时刻。
+    var processedUntil: Date?
+    var lastRunAt: Date?
+    var agentRuns: Int
+    var fallbackRuns: Int
+    var consecutiveFailures: Int
 }

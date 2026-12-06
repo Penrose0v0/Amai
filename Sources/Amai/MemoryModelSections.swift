@@ -1,12 +1,17 @@
 import AmaiCloud
 import SwiftUI
 
-/// 模型页的「记忆整理」（ADR-0004 / ADR-0005）：本地、API Key、ChatGPT 订阅、Claude 订阅四种来源。
-/// 只显示当前选中来源的配置；从本地切换到云端来源时，先确认会发送哪些数据、发往哪里。
-struct ConsolidationModelSections: View {
+/// 「记忆模型」（ADR-0004 / ADR-0005）：本地模型、API Key、ChatGPT 订阅、Claude 订阅四种来源，平等列出。
+/// 设置的模型页、首次使用引导与升级窗口共用。
+///
+/// 只显示当前选中来源的配置。保存云端来源时，如果还没有对这个模型确认过发送范围，先说明会发送哪些数据、发往哪里；
+/// 确认与保存是同一步（ADR-0015：云端模型只有确认之后才有读取主数据库的授权）。
+struct MemoryModelSections: View {
     let model: AppModel
-    /// 首次使用引导：不预选来源，用户选定并成功应用后才回调 `onApplied`。
+    /// 不预选来源（首次使用引导）：用户选定并成功应用后才回调 `onApplied`。
     var requiresChoice = false
+    /// 应用时同时开启记忆生成（引导与升级流程：选好模型就是要用它生成记忆）。设置页里开关单独控制。
+    var enablesGeneration = false
     var onApplied: () -> Void = {}
 
     @State private var draft = ConsolidationModelConfiguration.default
@@ -38,9 +43,9 @@ struct ConsolidationModelSections: View {
                     ForEach(ConsolidationModelConfiguration.Mode.allCases, id: \.self) { Text($0.title).tag(Optional($0)) }
                 }
             } header: {
-                Text("记忆整理")
+                Text("记忆模型")
             } footer: {
-                Text("用于日终摘要、各分区记忆与综合档案的整理。屏幕理解始终在本机进行。")
+                Text("Amai 用这个模型把屏幕记录整理成活动记录与长期记忆，并给内容划分隐私等级。屏幕记录本身不经过模型，没有选模型时也照常保存。")
             }
 
             if !requiresChoice || chosen {
@@ -49,9 +54,9 @@ struct ConsolidationModelSections: View {
         }
         .onAppear(perform: load)
         .onChange(of: draft.mode) { onModeChange() }
-        .alert("开启云端整理？", isPresented: $confirmCloud) {
+        .alert("把屏幕文字发给 \(draft.serviceName)？", isPresented: $confirmCloud) {
             Button("取消", role: .cancel) {}
-            Button("确认开启") { Task { await apply() } }
+            Button("确认并应用") { Task { await apply(confirming: model.cloudEngine(for: draft)?.principal) } }
         } message: {
             Text(Self.privacyNote(draft))
         }
@@ -63,7 +68,7 @@ struct ConsolidationModelSections: View {
                 Task { await model.markChatGPTWelcomed() }
             }
         } message: {
-            Text("Amai 的记忆整理请求会使用你的 ChatGPT 套餐额度。可以在 ChatGPT 设置中查看和管理用量。这与 Amai 自身的任何收费无关。")
+            Text("Amai 生成记忆的请求会使用你的 ChatGPT 套餐额度。可以在 ChatGPT 设置中查看和管理用量。这与 Amai 自身的任何收费无关。")
         }
     }
 
@@ -82,7 +87,7 @@ struct ConsolidationModelSections: View {
     private var modeSections: some View {
         Group {
             switch draft.mode {
-            case .local: EmptyView()
+            case .local: LocalModelSection(model: model)
             case .apiKey: apiKeySections
             case .chatgptPlan: chatGPTSections
             case .claudeCode: claudeSections
@@ -107,10 +112,10 @@ struct ConsolidationModelSections: View {
                 }
             } footer: {
                 if draft.mode.isCloud {
-                    Text("整理时会把记忆相关的文本发送给 \(draft.serviceName)，不发送截图与屏幕文字。")
+                    Text("生成记忆时，屏幕上的文字、窗口标题与应用名，以及已有的活动记录与记忆，会发送给 \(draft.serviceName)。密码、密钥与密码管理器里的内容不会发送。")
                         .help(Self.privacyNote(draft))
                 } else {
-                    Text("使用屏幕理解所选的本地模型，两者共用同一份已加载的模型，不额外占用内存。")
+                    Text("使用上面选定的本地模型。所有内容都在这台 Mac 上处理，不会发送到任何服务。")
                 }
             }
         }
@@ -216,7 +221,7 @@ struct ConsolidationModelSections: View {
                     ForEach(OpenAIClient.reasoningEfforts, id: \.self) { Text($0.isEmpty ? String(localized: "不发送") : $0).tag($0) }
                 }
             } footer: {
-                Text("推荐：GPT-6.2 Sol，推理强度 low（按官方定位暂定，尚未经 Amai 专项评测）。隐私分类、活动记录与长期记忆都使用这里选择的模型。")
+                Text("隐私分类、活动记录与长期记忆都使用这里选择的模型。")
             }
         }
     }
@@ -232,6 +237,10 @@ struct ConsolidationModelSections: View {
                     Button("重新检测") { loadClaudeStatus() }
                 }
             }
+            // 下一步该做什么直接写出来，不藏在悬停提示里。
+            if let guidance = claudeGuidance {
+                Text(guidance).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
             if case .success(let status) = claudeStatus {
                 LabeledContent("程序", value: "\(status.executable.lastPathComponent) \(status.version)")
                     .help(status.executable.path)
@@ -240,8 +249,8 @@ struct ConsolidationModelSections: View {
         } header: {
             Text("本机 Claude Code")
         } footer: {
-            Text("仅限个人使用：在本机以只生成文字的方式调用你已登录的 Claude Code。")
-                .help("Amai 启动 claude -p，不启用任何工具，不加载你的全局配置与插件，也不读取或保存你的登录凭据。Anthropic 未对第三方应用以这种方式调用 Claude Code 作出明确许可，向他人分发包含此功能的版本前需要取得 Anthropic 的书面确认。")
+            Text("仅限个人使用：在本机调用你已登录的 Claude Code，只允许它使用 Amai 提供的记忆工具。")
+                .help("Amai 启动 claude -p：关闭它自带的全部工具，只接入 Amai 自己的记忆工具；不加载你的全局配置与插件，也不读取或保存你的登录凭据。Anthropic 未对第三方应用以这种方式调用 Claude Code 作出明确许可，向他人分发包含此功能的版本前需要取得 Anthropic 的书面确认。")
         }
         Section {
             if customClaudeModel {
@@ -256,7 +265,23 @@ struct ConsolidationModelSections: View {
             }
             Toggle("使用完整模型 ID", isOn: $customClaudeModel)
         } footer: {
-            Text("推荐：sonnet。隐私分类、活动记录与长期记忆都使用这里选择的模型。")
+            Text("隐私分类、活动记录与长期记忆都使用这里选择的模型。")
+        }
+    }
+
+    /// Claude Code 还不能用时，用户接下来要做的事。可以用时为 nil。
+    private var claudeGuidance: String? {
+        switch claudeStatus {
+        case .none:
+            return nil
+        case .failure:
+            return String(localized: "没有找到 Claude Code。请先安装 Claude Code 并用 Claude 订阅登录，然后点「重新检测」；装在不常见的位置时，在下面填写 claude 程序的路径。")
+        case .success(let status):
+            if status.usesSubscription { return nil }
+            if status.loggedIn {
+                return String(localized: "Claude Code 当前的登录方式是 \(status.authMethod ?? String(localized: "未知"))，调用不会使用订阅额度。要使用订阅，请在终端运行 claude 并执行 /login。")
+            }
+            return String(localized: "Claude Code 还没有登录。请在终端运行 claude，执行 /login 并完成登录，然后点「重新检测」。")
         }
     }
 
@@ -267,34 +292,44 @@ struct ConsolidationModelSections: View {
             Text("正在检测…").foregroundStyle(.secondary)
         case .failure(let error):
             Text("未找到").foregroundStyle(.orange)
-                .help("\(error.description)\n请先安装 Claude Code，或在下方指定 claude 程序路径。")
+                .help(error.description)
         case .success(let status):
             if status.usesSubscription {
                 Text(String(localized: "已用 Claude 订阅登录") + (status.subscriptionType.map { "（\($0)）" } ?? "")).foregroundStyle(.secondary)
             } else if status.loggedIn {
                 Text("未使用订阅登录").foregroundStyle(.orange)
-                    .help("Claude Code 当前的登录方式是 \(status.authMethod ?? String(localized: "未知"))，调用不会使用订阅额度。")
             } else {
                 Text("尚未登录").foregroundStyle(.orange)
-                    .help("请在终端运行 claude，然后执行 /login。")
             }
         }
     }
 
     // MARK: - Privacy
 
+    /// 选择云端模型时会发送什么。保存前的确认、页脚的悬停说明、升级窗口共用这一段。
     static func privacyNote(_ config: ConsolidationModelConfiguration) -> String {
         """
-        开启后，每天整理与每周更新 General 时会把以下文本发送给 \(config.serviceName)：当天活动片段的标题与摘要、所用应用名、你在 daily 中手写的笔记、日终摘要，以及综合、工作、健康、财务、目标五个记忆文件的内容（含你手写的部分）。
-        不会发送：截图、屏幕文字识别（OCR）原文、观察记录和任何原始数据。发送前会自动去掉密钥、令牌、银行卡号等凭据。
-        数据按该服务的数据政策处理。云端调用失败时不会改用其他模型，当天会在下次重试。
+        生成记忆时，Amai 会让 \(config.serviceName) 的模型检索并读取这台 Mac 上保存的屏幕记录：屏幕上的文字、窗口标题与应用名，以及已有的活动记录与记忆，都可能发送给它。
+        不会发送：密码、密钥、令牌等凭据，以及密码管理器里的内容。截图只有在「隐私」里允许把图像发给云端模型时才会发送。
+        数据按该服务的数据政策处理。云端调用失败时不会改用其他模型，稍后自动重试。随时可以在设置里改回本地模型或关闭记忆生成。
         """
     }
 
     // MARK: - Actions
 
+    /// 隔离预览里检查各个来源的页面用：`-preview-model-source local|apiKey|chatgptPlan|claudeCode` 直接选中一个来源，
+    /// `-preview-claude ok|loggedOut|missing` 给出 Claude Code 的检测结果（预览不启动任何外部程序、不读钥匙串）。
+    /// 用 `-键 值` 的写法（进程的参数域）：不带连字符的裸参数会被 AppKit 当成要打开的文件，窗口就不出现了。
+    private static func previewArgument(_ name: String) -> String? {
+        UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)[name] as? String
+    }
+
     private func load() {
         draft = model.consolidationModel
+        if model.isMemoryPreview, let mode = Self.previewArgument("preview-model-source").flatMap(ConsolidationModelConfiguration.Mode.init(rawValue:)) {
+            chosen = true
+            draft.mode = mode
+        }
         customClaudeModel = !ClaudeCodeClient.modelAliases.contains(draft.claudeCodeModel)
         refreshStoredKeys()
         onModeChange()
@@ -316,6 +351,8 @@ struct ConsolidationModelSections: View {
     }
 
     private func refreshStoredKeys() {
+        // 预览模式不读钥匙串。
+        guard !model.isMemoryPreview else { return }
         var keys: [CloudProvider: String] = [:]
         for provider in CloudProvider.allCases {
             if let key = model.keychain.apiKey(for: provider) { keys[provider] = key }
@@ -388,6 +425,15 @@ struct ConsolidationModelSections: View {
 
     private func loadClaudeStatus() {
         claudeStatus = nil
+        if model.isMemoryPreview {
+            let executable = URL(fileURLWithPath: "/usr/local/bin/claude")
+            switch Self.previewArgument("preview-claude") {
+            case "missing": claudeStatus = .failure(.toolNotFound("claude"))
+            case "loggedOut": claudeStatus = .success(ClaudeCodeStatus(executable: executable, version: "0.0.0", loggedIn: false, authMethod: nil, subscriptionType: nil))
+            default: claudeStatus = .success(ClaudeCodeStatus(executable: executable, version: "0.0.0", loggedIn: true, authMethod: "claude.ai", subscriptionType: "pro"))
+            }
+            return
+        }
         let path = draft.claudeCodePath
         Task { claudeStatus = await model.claudeCodeStatus(configuredPath: path) }
     }
@@ -404,25 +450,30 @@ struct ConsolidationModelSections: View {
     }
 
     private func save() {
-        if draft.mode.isCloud && draft.mode != model.consolidationModel.mode {
+        // 云端模型：还没有对这一个模型确认过发送范围时先确认（换了模型要重新确认）。
+        if let engine = model.cloudEngine(for: draft),
+           model.memoryGenerationConfiguration.confirmedCloudEngine != engine.principal {
             confirmCloud = true
         } else {
-            Task { await apply() }
+            Task { await apply(confirming: nil) }
         }
     }
 
-    private func apply() async {
+    private func apply(confirming principal: String?) async {
         busy = true
-        if let error = await model.applyConsolidationModel(draft) {
+        let error = await model.applyConsolidationModel(
+            draft, generation: enablesGeneration ? true : nil, confirmCloudEngine: principal
+        )
+        if let error {
             message = error
         } else {
             onApplied()
             message = String(localized: "已应用：\(model.consolidationModelLabel)")
             switch draft.mode {
             case .apiKey where storedKeys[draft.provider] == nil:
-                message! += String(localized: "。注意：尚未保存 \(draft.provider.displayName) API Key，整理会失败。")
+                message! += String(localized: "。注意：尚未保存 \(draft.provider.displayName) API Key，暂时无法生成记忆。")
             case .chatgptPlan where model.chatGPTStatus?.signedIn != true:
-                message! += String(localized: "。注意：尚未登录 ChatGPT，整理会失败。")
+                message! += String(localized: "。注意：尚未登录 ChatGPT，暂时无法生成记忆。")
             case .chatgptPlan where draft.chatgptModel.isEmpty:
                 message! += String(localized: "。注意：尚未选择模型。")
             default:

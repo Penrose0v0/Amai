@@ -1,16 +1,16 @@
 import AmaiBridge
 import AmaiCloud
 import AmaiCore
-import AmaiExtraction
+import AmaiInference
 import AmaiMemory
 import AmaiPerception
 import Foundation
 
 /// `config.json` 的完整内容：感知层字段在顶层（兼容 M1 的文件格式），
-/// 抽取层在 `extraction` 下，记忆层在 `memory` 下。
+/// 本地模型在 `extraction` 下（旧架构的键名，为兼容保留），记忆层在 `memory` 下。
 struct AppConfiguration: Codable, Equatable {
     var perception: PerceptionConfiguration
-    var extraction: ExtractionConfiguration
+    var extraction: LocalModelConfiguration
     var memory: MemoryConfiguration
     var consolidationModel: ConsolidationModelConfiguration
     /// 只读 MCP Server 的开关与可读分区（ADR-0008）。App 不使用，只负责原样保留；amai-mcp 每次调用时读取。
@@ -19,7 +19,7 @@ struct AppConfiguration: Codable, Equatable {
     var assistant: AssistantConfiguration = .default
     /// 感知数据的持久化（主数据库）：开关、文本保留期限、回填范围。
     var observations: ObservationConfiguration = .default
-    /// 新的记忆生成任务（P5 影子模式）：默认关闭。
+    /// 记忆生成：是否运行、确认过发送范围的云端模型。
     var memoryGeneration: MemoryGenerationConfiguration = .default
 
     static let `default` = AppConfiguration(
@@ -28,7 +28,7 @@ struct AppConfiguration: Codable, Equatable {
 
     init(
         perception: PerceptionConfiguration,
-        extraction: ExtractionConfiguration,
+        extraction: LocalModelConfiguration,
         memory: MemoryConfiguration,
         consolidationModel: ConsolidationModelConfiguration
     ) {
@@ -45,13 +45,16 @@ struct AppConfiguration: Codable, Equatable {
     init(from decoder: any Decoder) throws {
         perception = try PerceptionConfiguration(from: decoder)
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        extraction = try c.decodeIfPresent(ExtractionConfiguration.self, forKey: .extraction) ?? .default
+        extraction = try c.decodeIfPresent(LocalModelConfiguration.self, forKey: .extraction) ?? .default
         memory = try c.decodeIfPresent(MemoryConfiguration.self, forKey: .memory) ?? .default
         consolidationModel = try c.decodeIfPresent(ConsolidationModelConfiguration.self, forKey: .consolidationModel) ?? .default
         mcp = try c.decodeIfPresent(MCPConfiguration.self, forKey: .mcp) ?? .default
         assistant = try c.decodeIfPresent(AssistantConfiguration.self, forKey: .assistant) ?? .default
         observations = try c.decodeIfPresent(ObservationConfiguration.self, forKey: .observations) ?? .default
         memoryGeneration = try c.decodeIfPresent(MemoryGenerationConfiguration.self, forKey: .memoryGeneration) ?? .default
+        // v0.3.0 起只有新架构：感知数据总是入库，来源固定为窗口级采集。旧文件里的取值在下次保存时改写。
+        observations.enabled = true
+        observations.source = .windows
     }
 
     func encode(to encoder: any Encoder) throws {
@@ -77,12 +80,49 @@ struct AppConfiguration: Codable, Equatable {
     }
 }
 
-/// `config.json` 的 `memoryGeneration` 段：记忆生成 Agent 的定时运行（重构 P5 影子模式）。
+/// `config.json` 的 `extraction` 段。键名来自旧架构的抽取层（v0.2.1 及更早用本地视觉模型理解截图）；
+/// v0.3.0 起只剩 `modelTag` 有用：它是「本地模型」这个记忆模型来源使用的模型。
+/// 另外两个字段原样读写，让同一份配置文件在旧版本里仍然有效。
+struct LocalModelConfiguration: Codable, Equatable {
+    var enabled: Bool
+    var modelTag: String
+    var maxFramesPerBatch: Int
+
+    static let `default` = LocalModelConfiguration(enabled: true, modelTag: LocalInferenceBackend.defaultModelTag, maxFramesPerBatch: 15)
+
+    init(enabled: Bool, modelTag: String, maxFramesPerBatch: Int) {
+        self.enabled = enabled
+        self.modelTag = modelTag
+        self.maxFramesPerBatch = maxFramesPerBatch
+    }
+
+    private enum CodingKeys: String, CodingKey { case enabled, modelTag, maxFramesPerBatch }
+
+    init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let d = Self.default
+        enabled = try c.decodeIfPresent(Bool.self, forKey: .enabled) ?? d.enabled
+        modelTag = try c.decodeIfPresent(String.self, forKey: .modelTag) ?? d.modelTag
+        maxFramesPerBatch = try c.decodeIfPresent(Int.self, forKey: .maxFramesPerBatch) ?? d.maxFramesPerBatch
+    }
+
+    enum ValidationError: Error, Equatable {
+        case emptyModelTag
+    }
+
+    func validate() throws {
+        guard !modelTag.trimmingCharacters(in: .whitespaces).isEmpty else { throw ValidationError.emptyModelTag }
+    }
+}
+
+/// `config.json` 的 `memoryGeneration` 段：记忆生成 Agent 的定时运行。
 ///
-/// 切换（§9 第 5 步）之前 Markdown 记忆是真相：这里写进主数据库的活动与记忆只是影子，用来与旧管线对照，
-/// 不被任何对外功能读取。所以默认关闭；开启后引擎沿用「记忆整理」选的模型。
+/// 引擎是「记忆模型」选的那个来源。云端模型只有在用户确认过发送范围之后才会被调用（`confirmedCloudEngine`）；
+/// 没有可用的模型时只按屏幕记录写无模型的占位时间线。
 struct MemoryGenerationConfiguration: Codable, Equatable {
-    var enabled = false
+    /// 是否生成记忆。引导与升级流程在用户选好模型时写为 true、选择"稍后设置"时写为 false；
+    /// 文件里没有这一项时按开启处理（云端模型仍要先确认发送范围）。
+    var enabled = true
     /// 用户在设置里确认过发送范围的云端引擎（访问主体名，例如 `claude-code:opus`、`anthropic:<模型>`）。
     /// 只有它与当前选的云端模型一致时才写引擎授权；换了模型要重新确认。本机模型不需要确认。
     var confirmedCloudEngine: String?
@@ -163,9 +203,7 @@ enum ConfigStore {
             String(localized: "缓冲容量上限不能低于 64 MB")
         case RawSpoolLimits.ValidationError.maxAgeTooShort:
             String(localized: "缓冲保留时间不能短于 10 分钟")
-        case ExtractionConfiguration.ValidationError.maxFramesOutOfRange(let v):
-            String(localized: "每个窗口的帧数 \(v) 必须在 1 到 40 之间")
-        case ExtractionConfiguration.ValidationError.emptyModelTag:
+        case LocalModelConfiguration.ValidationError.emptyModelTag:
             String(localized: "模型名称不能为空")
         case MemoryConfiguration.ValidationError.emptyRoot:
             String(localized: "记忆目录不能为空")

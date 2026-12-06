@@ -1,5 +1,5 @@
 import AmaiCloud
-import AmaiExtraction
+import AmaiInference
 import AmaiMemory
 import AmaiPerception
 import SwiftUI

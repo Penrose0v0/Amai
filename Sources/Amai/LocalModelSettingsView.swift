@@ -1,15 +1,14 @@
-import AmaiExtraction
+import AmaiInference
 import SwiftUI
 
-/// 模型页的「屏幕理解」：屏幕抽取（以及选择"本地"时的记忆整理）使用的 VLM。按本机内存给出推荐，
-/// 未安装的模型可以在这里下载。模型在启动时加载，改选后重启生效。
+/// 「本地模型」这个来源下面的模型列表：记忆模型选"本地模型"时使用。每个模型只列出事实（下载大小、内存占用、
+/// 是否超过本机内存），不标"推荐"之类的倾向性标签；未安装的模型可以在这里下载。
+/// 本次启动用的模型在启动时确定，改选后重启生效。
 struct LocalModelSection: View {
     let model: AppModel
 
     @State private var installed: Set<String> = []
     @State private var message: String?
-
-    private let recommended = LocalModelCatalog.recommended()
 
     var body: some View {
         Section {
@@ -25,10 +24,10 @@ struct LocalModelSection: View {
                 }
             }
         } header: {
-            Text("屏幕理解")
+            Text("本地模型")
         } footer: {
-            Text("本机内存约 \(LocalModelCatalog.machineMemoryGB) GB，推荐 \(recommended.displayName)。模型只在本机运行，截图与屏幕文字不会离开这台 Mac。")
-                .help("Amai 长期在后台运行，推荐常驻内存不超过本机三分之一的模型。下载只连接 Hugging Face。")
+            Text("本机内存约 \(LocalModelCatalog.machineMemoryGB) GB。模型只在本机运行，屏幕记录与记忆不会离开这台 Mac。")
+                .help("Amai 长期在后台运行，模型占用的内存越小，对其他应用的影响越小。下载只连接 Hugging Face。")
         }
         .task(id: model.installedModelsVersion) {
             installed = Set(LocalModelCatalog.all.map(\.tag).filter { LocalInferenceBackend.isInstalled(tag: $0) })
@@ -56,16 +55,14 @@ struct LocalModelSection: View {
         }
         .contentShape(Rectangle())
         .onTapGesture { select(option, installed: isInstalled) }
-        .help(option.verified ? option.tag : String(localized: "\(option.tag)\n尚未在 Amai 中验证抽取效果，可以使用，但结果可能不如已验证的模型。"))
+        .help(option.tag)
     }
 
     /// 资源需求与标记，用一行灰色文字表示。
     private func details(_ option: LocalModelOption) -> String {
         var parts = [String(localized: "下载约 \(option.diskGB) GB"), String(localized: "占约 \(option.memoryGB) GB 内存")]
         if option.memoryGB > LocalModelCatalog.machineMemoryGB { parts[1] += String(localized: "（超过本机内存）") }
-        if option == recommended { parts.append(String(localized: "推荐")) }
-        if model.modelTag == option.tag { parts.append(String(localized: "运行中")) }
-        if !option.verified { parts.append(String(localized: "未验证")) }
+        if model.modelTag == option.tag { parts.append(String(localized: "使用中")) }
         return parts.joined(separator: " · ")
     }
 

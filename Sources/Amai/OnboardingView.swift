@@ -1,26 +1,34 @@
 import enum AmaiCore.MemoryLanguage
 import enum AmaiPerception.ScreenRecordingPermission
+import ApplicationServices
 import Observation
 import SwiftUI
 
-/// 首次启动引导（参考 Eira 的引导）：语言 → 会记录什么 → 屏幕录制权限 → 屏幕理解模型 → 记忆整理模型 → 助手 → 开始记录。
+/// 首次启动引导：语言 → 会记录什么、数据去向 → 权限 → 记忆模型 → 助手 → 开始记录。
 ///
 /// - 引导完成前不采集任何内容；最后一页点"开始记录"才开始。
 /// - 在第一页选择界面语言后立即生效，引导与其他窗口一起换成新语言。
-/// - 新授予的屏幕录制权限与新的界面语言都要重启 Amai 才完全生效，需要时在完成时自动重启。
+/// - 权限页有两项：屏幕录制（必需）与辅助功能（可选，没有它也能记录）。新授予的屏幕录制权限要重启 Amai 才生效，
+///   需要时在完成时自动重启。
+/// - 记忆模型页的四种来源平等列出，不预选；用户可以选一个并应用，也可以"稍后设置"——那样只保存屏幕记录、不生成记忆。
 @MainActor
 @Observable
 final class OnboardingState {
     enum Step: Int, CaseIterable {
-        case welcome, privacy, permission, screenModel, memoryModel, assistant, done
+        case welcome, privacy, permission, memoryModel, assistant, done
+    }
+
+    /// 记忆模型这一步用户做了什么。不替用户默认：选定并应用，或明确选择稍后设置，才能进入下一步。
+    enum ModelDecision {
+        case undecided, applied, later
     }
 
     var step: Step = .welcome
     var screenRecordingGranted = ScreenRecordingPermission.isGranted()
-    /// 记忆整理模型由用户自己选择并应用后才能进入下一步，不替用户默认。
-    var memoryModelApplied = false
+    var accessibilityGranted = AXIsProcessTrusted()
+    var memoryModel: ModelDecision = .undecided
 
-    var canAdvance: Bool { step != .memoryModel || memoryModelApplied }
+    var canAdvance: Bool { step != .memoryModel || memoryModel != .undecided }
 
     func next() {
         if let next = Step(rawValue: step.rawValue + 1) { step = next }
@@ -48,7 +56,6 @@ struct OnboardingView: View {
                 case .welcome: WelcomePage(model: model)
                 case .privacy: PrivacyPage(model: model)
                 case .permission: PermissionPage(model: model)
-                case .screenModel: ScreenModelPage(model: model)
                 case .memoryModel: MemoryModelPage(model: model)
                 case .assistant: AssistantPage(model: model)
                 case .done: DonePage(model: model)
@@ -62,13 +69,14 @@ struct OnboardingView: View {
                 .padding(.horizontal, 28)
                 .padding(.bottom, 20)
         }
-        .frame(width: 580, height: 520)
+        .frame(width: 600, height: 560)
         // 菜单栏应用默认不在前台，引导窗口打开时要主动激活。
         .onAppear { NSApp.activate(ignoringOtherApps: true) }
         .task {
             // 用户常在系统设置里授权后切回来，状态应当自己更新（不触发系统弹窗）。
             while !Task.isCancelled {
                 state.screenRecordingGranted = ScreenRecordingPermission.isGranted()
+                state.accessibilityGranted = AXIsProcessTrusted()
                 try? await Task.sleep(for: .milliseconds(700))
             }
         }
@@ -98,7 +106,17 @@ struct OnboardingView: View {
                     .buttonStyle(.borderedProminent)
                     .keyboardShortcut(.defaultAction)
             } else {
-                // 记忆整理页与助手页里回车留给「保存并应用」。
+                if state.step == .memoryModel, state.memoryModel != .applied {
+                    // 不想现在决定：只保存屏幕记录，不生成记忆，之后在设置里选。
+                    Button("稍后设置") {
+                        Task {
+                            _ = await model.applyMemoryGeneration(enabled: false)
+                            state.memoryModel = .later
+                            state.next()
+                        }
+                    }
+                }
+                // 记忆模型页与助手页里回车留给「保存并应用」。
                 Button("下一步") { state.next() }
                     .buttonStyle(.borderedProminent)
                     .keyboardShortcut(state.step == .memoryModel || state.step == .assistant ? nil : .defaultAction)
@@ -134,7 +152,7 @@ private struct WelcomePage: View {
         VStack(alignment: .leading, spacing: 18) {
             PageHeader(
                 title: "欢迎使用 Amai",
-                subtitle: "Amai 在后台记下你在电脑上做的事，并在本机整理成可以随时查看的时间线和长期记忆。"
+                subtitle: "Amai 在后台记下你在电脑上做的事，整理成可以随时查看的活动记录和长期记忆。"
             )
 
             Form {
@@ -172,23 +190,19 @@ private struct WelcomePage: View {
     }
 }
 
-private struct PrivacyPage: View {
-    let model: AppModel
+/// 图标、标题、说明的一行（"会记录什么"与"准备好了"两页共用）。
+private struct InfoRow: View {
+    let symbol: String
+    let title: LocalizedStringKey
+    let detail: LocalizedStringKey
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            PageHeader(title: "Amai 会记录什么", subtitle: "默认所有处理都在这台 Mac 上进行。你可以随时暂停记录。")
-            VStack(alignment: .leading, spacing: 14) {
-                row("rectangle.on.rectangle", "屏幕", "每 \(Int(model.perceptionConfiguration.screen.interval)) 秒截一次图，由本机模型理解后生成活动记录。原始截图最多保留 \(Int(model.perceptionConfiguration.spool.maxAge / 3600)) 小时。")
-                row("lock", "不会记录", "输入密码时、密码管理器等被排除的应用、暂停期间。")
-                row("doc.text", "记忆", "保存为 Markdown 文件，你可以直接阅读、修改或删除。")
-                row("icloud.slash", "云端", "默认全部在本机处理。只有你在设置中选择云端整理模型后，才会把活动记录与记忆的文字发送给所选服务；截图始终只在本机处理。")
-            }
-            Spacer()
-        }
+    init(_ symbol: String, _ title: LocalizedStringKey, _ detail: LocalizedStringKey) {
+        self.symbol = symbol
+        self.title = title
+        self.detail = detail
     }
 
-    private func row(_ symbol: String, _ title: LocalizedStringKey, _ detail: LocalizedStringKey) -> some View {
+    var body: some View {
         HStack(alignment: .top, spacing: 12) {
             Image(systemName: symbol)
                 .font(.title3)
@@ -204,38 +218,54 @@ private struct PrivacyPage: View {
     }
 }
 
-private struct PermissionPage: View {
+private struct PrivacyPage: View {
     let model: AppModel
-
-    private var granted: Bool { model.onboarding.screenRecordingGranted }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            PageHeader(title: "授权屏幕录制", subtitle: "Amai 需要屏幕录制权限才能看到屏幕上的内容。可以随时在系统设置中撤销。")
+            PageHeader(title: "Amai 会记录什么", subtitle: "记录的内容保存在这台 Mac 上。你可以随时暂停记录，也可以查看和删除已经记录的内容。")
+            VStack(alignment: .leading, spacing: 14) {
+                InfoRow("rectangle.on.rectangle", "屏幕", "每 \(Int(model.perceptionConfiguration.screen.interval)) 秒看一次屏幕上的窗口，记下应用名、窗口标题和窗口里的文字，并保存一张涂掉敏感内容的画面。文字默认一直保留，画面默认保留 30 天。")
+                InfoRow("lock", "不会记录", "输入密码时、密码管理器等被排除的应用、浏览器的无痕窗口，以及暂停期间。识别出的密码、密钥等凭据在保存前被涂掉。")
+                InfoRow("brain", "记忆", "Amai 用你在后面选的模型，把屏幕记录整理成活动记录和长期记忆。你可以在主窗口查看、修改、删除，也会导出一份 Markdown。")
+                InfoRow("icloud", "数据去向", "屏幕记录与记忆都保存在本机。只有当你选择云端模型时，生成记忆所需的屏幕文字才会发送给你选的服务；密码、密钥和密码管理器里的内容不会发送。选择本地模型时，没有内容离开这台 Mac。")
+            }
+            Spacer()
+        }
+    }
+}
+
+private struct PermissionPage: View {
+    let model: AppModel
+
+    private var screenGranted: Bool { model.onboarding.screenRecordingGranted }
+    private var accessibilityGranted: Bool { model.onboarding.accessibilityGranted }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            PageHeader(title: "授权", subtitle: "Amai 需要屏幕录制权限才能看到屏幕上的内容。两项权限都可以随时在系统设置中撤销。")
             Form {
                 Section {
-                    LabeledContent {
-                        HStack(spacing: 10) {
-                            if granted {
-                                Text("已授权").foregroundStyle(.secondary)
-                            } else {
-                                Button("授权") { model.requestScreenRecording() }
-                                    .buttonStyle(.borderedProminent)
-                                Button("系统设置…") { model.openSystemSettings() }
-                            }
-                        }
-                    } label: {
-                        Label {
-                            Text("屏幕录制")
-                        } icon: {
-                            Image(systemName: granted ? "checkmark.circle.fill" : "exclamationmark.circle.fill")
-                                .foregroundStyle(granted ? Color.green : Color.orange)
-                        }
-                    }
+                    row(
+                        "屏幕录制", granted: screenGranted, required: true,
+                        request: { model.requestScreenRecording() }, settings: { model.openSystemSettings() }
+                    )
+                } header: {
+                    Text("必需")
                 } footer: {
-                    Text(granted
+                    Text(screenGranted
                          ? "已经可以开始记录。"
-                         : "在系统设置中打开 Amai 的开关后回到这里。系统可能提示需要重新打开 Amai，可以选择「稍后」，完成引导时 Amai 会自动重新启动。")
+                         : "点「授权」后，在系统设置的「屏幕与系统音频录制」里打开 Amai 的开关，再回到这里。系统可能提示需要重新打开 Amai，可以选择「稍后」，完成引导时 Amai 会自动重新启动。")
+                }
+                Section {
+                    row(
+                        "辅助功能", granted: accessibilityGranted, required: false,
+                        request: { model.requestAccessibility() }, settings: { model.openAccessibilitySettings() }
+                    )
+                } header: {
+                    Text("可选")
+                } footer: {
+                    Text("有了它，Amai 可以直接读取窗口里的文字（例如网页的标题、地址和正文），记录更完整；助手也用它读取你选中的文字。没有它，Amai 只靠识别屏幕画面上的文字，照常可以记录。")
                 }
             }
             .formStyle(.grouped)
@@ -243,43 +273,47 @@ private struct PermissionPage: View {
             Spacer()
         }
     }
-}
 
-private struct ScreenModelPage: View {
-    let model: AppModel
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            PageHeader(title: "选择屏幕理解模型", subtitle: "屏幕理解模型把截图理解成活动记录，始终在本机运行。下载后才能使用，大模型需要几分钟。")
-            Form {
-                LocalModelSection(model: model)
-                if !model.selectedModelInstalled {
-                    Section {
-                        Label("还没有下载所选模型。不下载也可以开始记录，但下载完成之前不会生成活动记录。", systemImage: "info.circle")
-                            .foregroundStyle(.secondary)
+    private func row(
+        _ title: LocalizedStringKey, granted: Bool, required: Bool,
+        request: @escaping () -> Void, settings: @escaping () -> Void
+    ) -> some View {
+        LabeledContent {
+            HStack(spacing: 10) {
+                if granted {
+                    Text("已授权").foregroundStyle(.secondary)
+                } else {
+                    if required {
+                        Button("授权", action: request).buttonStyle(.borderedProminent)
+                    } else {
+                        Button("授权", action: request)
                     }
+                    Button("系统设置…", action: settings)
                 }
             }
-            .formStyle(.grouped)
+        } label: {
+            Label {
+                Text(title)
+            } icon: {
+                Image(systemName: granted ? "checkmark.circle.fill" : (required ? "exclamationmark.circle.fill" : "circle.dashed"))
+                    .foregroundStyle(granted ? Color.green : (required ? Color.orange : Color.secondary))
+            }
         }
     }
 }
 
-/// 与设置中的「记忆整理」相同；改动要点「保存并应用」才生效，不点则保持当前来源（默认本地）。
+/// 与设置中的「记忆模型」是同一个组件。不预选来源；选定后点「保存并应用」，或在窗口底部选「稍后设置」。
 private struct MemoryModelPage: View {
     let model: AppModel
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            PageHeader(title: "选择记忆整理模型", subtitle: "记忆整理模型负责写日终摘要和各分区的长期记忆。可以用本机的屏幕理解模型，也可以用云端模型。选好后点「保存并应用」，之后可以在设置中修改。")
+            PageHeader(title: "选择记忆模型", subtitle: "记忆模型把屏幕记录整理成活动记录和长期记忆。选一个来源，按提示完成设置后点「保存并应用」。现在不想决定可以点「稍后设置」，Amai 会先只保存屏幕记录。")
             Form {
-                // 预览模式不读写钥匙串，与设置窗口一致不显示这一部分。
-                if model.isMemoryPreview {
-                    Section { Text("预览模式中不显示记忆整理设置。").foregroundStyle(.secondary) }
-                } else {
-                    ConsolidationModelSections(model: model, requiresChoice: !model.onboarding.memoryModelApplied) {
-                        model.onboarding.memoryModelApplied = true
-                    }
+                MemoryModelSections(
+                    model: model, requiresChoice: model.onboarding.memoryModel != .applied, enablesGeneration: true
+                ) {
+                    model.onboarding.memoryModel = .applied
                 }
             }
             .formStyle(.grouped)
@@ -313,12 +347,22 @@ private struct DonePage: View {
         VStack(alignment: .leading, spacing: 16) {
             PageHeader(title: "准备好了", subtitle: "Amai 住在菜单栏里，开始记录后会在后台安静运行。")
             VStack(alignment: .leading, spacing: 14) {
-                row("menubar.rectangle", "菜单栏", "点 Amai 图标可以暂停或继续记录、打开 Amai、进入设置。")
-                row("clock", "时间线与每日总结", "打开 Amai 查看每天做了什么。活动整理会在记录开始几分钟后出现。")
-                row("brain", "长期记忆", "每天凌晨 4 点后，Amai 会把前一天的记录整理进综合、工作、健康、财务、目标五个分区。")
-                if let assistant = model.assistant, assistant.isReady {
-                    row("sparkles", "助手", "按 \(assistant.configuration.chatHotKey.title) 打开对话；先选中文字再打开，可以翻译、润色或解释。")
+                InfoRow("menubar.rectangle", "菜单栏", "点 Amai 图标可以暂停或继续记录、打开 Amai、进入设置。")
+                InfoRow("rectangle.stack", "屏幕记录", "打开 Amai 的「屏幕记录」页，可以按时间和应用查看、搜索、删除记录下来的内容。")
+                if model.onboarding.memoryModel == .later {
+                    InfoRow("brain", "活动与记忆", "还没有选择记忆模型，Amai 会先只保存屏幕记录。在设置的「模型」里选好之后，才会生成活动记录与长期记忆。")
+                } else {
+                    InfoRow("brain", "活动与记忆", "开始记录后，Amai 大约每 20 分钟把新的屏幕记录整理成活动记录，每天结束后整理成长期记忆，分在综合、工作、社交、健康、财务、目标几类里。")
                 }
+                if let assistant = model.assistant, assistant.isReady {
+                    InfoRow("sparkles", "助手", "按 \(assistant.configuration.chatHotKey.title) 打开对话；先选中文字再打开，可以翻译、润色或解释。")
+                }
+            }
+            if !model.onboarding.screenRecordingGranted {
+                Label("还没有屏幕录制权限。可以先完成设置；授权之前 Amai 不会记录，菜单里会提示你去授权。", systemImage: "exclamationmark.triangle")
+                    .foregroundStyle(.orange)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 4)
             }
             if model.onboardingNeedsRelaunch {
                 Label("为了让刚才的设置生效，Amai 会重新启动一次。", systemImage: "arrow.clockwise")
@@ -326,21 +370,6 @@ private struct DonePage: View {
                     .padding(.top, 4)
             }
             Spacer()
-        }
-    }
-
-    private func row(_ symbol: String, _ title: LocalizedStringKey, _ detail: LocalizedStringKey) -> some View {
-        HStack(alignment: .top, spacing: 12) {
-            Image(systemName: symbol)
-                .font(.title3)
-                .foregroundStyle(.tint)
-                .frame(width: 28)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(title).font(.headline)
-                Text(detail)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
         }
     }
 }

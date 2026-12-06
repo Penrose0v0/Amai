@@ -236,6 +236,14 @@ public struct ClaudeCodeStatus: Sendable, Equatable {
     public let subscriptionType: String?
 
     public var usesSubscription: Bool { loggedIn && authMethod == "claude.ai" }
+
+    public init(executable: URL, version: String, loggedIn: Bool, authMethod: String?, subscriptionType: String?) {
+        self.executable = executable
+        self.version = version
+        self.loggedIn = loggedIn
+        self.authMethod = authMethod
+        self.subscriptionType = subscriptionType
+    }
 }
 
 // MARK: - Client

@@ -2,7 +2,7 @@ import AmaiAssistant
 import AmaiCloud
 // 只按需导入：AmaiCore 的 `Observation` 类型会与 @Observable 宏依赖的 Observation 模块同名冲突。
 import struct AmaiCore.FocusSnapshot
-import AmaiExtraction
+import AmaiInference
 import AppKit
 import Foundation
 import Observation

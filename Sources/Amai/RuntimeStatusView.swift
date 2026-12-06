@@ -1,10 +1,8 @@
 import AmaiCore
-import AmaiExtraction
-import AmaiMemory
 import AmaiPerception
 import SwiftUI
 
-/// 设置中的"运行状态"：采集、抽取、记忆、整理的详细指标。菜单里只显示简要状态。
+/// 设置中的"运行状态"：采集、感知数据、记忆生成与导出的详细指标。菜单里只显示简要状态。
 struct RuntimeStatusView: View {
     let model: AppModel
 
@@ -17,9 +15,8 @@ struct RuntimeStatusView: View {
             }
             captureSection
             observationSection
-            extractionSection
-            memorySection
-            consolidationSection
+            generationSection
+            exportSection
         }
         .formStyle(.grouped)
     }
@@ -59,13 +56,13 @@ struct RuntimeStatusView: View {
 
     // MARK: - 感知数据
 
-    /// 主数据库里的感知数据。它不依赖"屏幕理解"是否正常：模型没装或出错时这里照常增长。
+    /// 主数据库里的感知数据。它不依赖记忆模型：模型没配或出错时这里照常增长。
     @ViewBuilder
     private var observationSection: some View {
         if let s = model.observationStatistics {
             Section("感知数据") {
                 LabeledContent("已保存", value: String(localized: "记录 \(s.observations) 条 · 文字 \(s.contents) 份"))
-                    .help("每次截图一条记录；画面不变时多条记录共用同一份文字。")
+                    .help("每个窗口每次采集一条记录；画面不变时多条记录共用同一份文字。")
                 if let bytes = s.fileBytes {
                     LabeledContent("占用空间", value: ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file))
                 }
@@ -76,69 +73,42 @@ struct RuntimeStatusView: View {
         }
     }
 
-    // MARK: - 抽取
+    // MARK: - 记忆生成
 
     @ViewBuilder
-    private var extractionSection: some View {
-        Section("屏幕理解") {
-            LabeledContent("模型", value: model.modelTag + (model.modelInstalled ? "" : String(localized: "（未安装）")))
-            if let e = model.extractionStatus {
-                LabeledContent("状态", value: label(e.state))
-                if let until = e.processedUntil {
-                    LabeledContent("已处理至", value: until.formatted(date: .abbreviated, time: .shortened))
+    private var generationSection: some View {
+        Section("记忆生成") {
+            LabeledContent("记忆模型", value: model.consolidationModelLabel)
+            if let g = model.memoryGenerationState {
+                LabeledContent("状态", value: MemoryGenerationSection.label(g))
+                if let until = g.processedUntil {
+                    LabeledContent("已整理到", value: until.formatted(date: .abbreviated, time: .shortened))
                 }
-                LabeledContent("待处理窗口", value: "\(e.pendingBatches)")
-                LabeledContent("累计", value: String(localized: "窗口 \(e.batchesProcessed) · 片段 \(e.segmentsWritten) · 描述帧 \(e.framesDescribed) · 兜底 \(e.fallbackBatches)"))
-                    .help("处理的时间窗口、生成的活动片段、由模型描述的截图，以及模型失败时用元数据兜底的窗口数。")
-                if let seconds = e.lastBatchSeconds {
-                    LabeledContent("上一个窗口耗时", value: String(localized: "\(Int(seconds)) 秒"))
+                if let last = g.lastRunAt {
+                    LabeledContent("最近一次运行", value: last.formatted(date: .abbreviated, time: .standard))
                 }
-                if let done = e.progressDone, let total = e.progressTotal {
-                    LabeledContent("进度", value: String(localized: "帧 \(done + 1)/\(total)"))
-                }
-                if let error = e.lastError {
-                    LabeledContent("上次错误", value: error)
+                LabeledContent("本次启动累计", value: String(localized: "模型运行 \(g.agentRuns) 次 · 占位时间线 \(g.fallbackRuns) 次"))
+                    .help("没有可用的模型时，只按屏幕记录写不经模型的占位时间线。")
+                if g.consecutiveFailures > 0 {
+                    LabeledContent("连续失败", value: "\(g.consecutiveFailures)")
                 }
             }
-        }
-    }
-
-    // MARK: - 记忆
-
-    @ViewBuilder
-    private var memorySection: some View {
-        Section("记忆同步") {
-            if let updated = model.lastMemoryUpdate {
-                LabeledContent("文件上次修改", value: updated.formatted(date: .abbreviated, time: .standard))
-            }
-            if let m = model.memoryStatus {
-                if let last = m.lastSyncAt {
-                    LabeledContent("上次同步", value: last.formatted(date: .omitted, time: .standard))
-                }
-                LabeledContent("累计写入", value: String(localized: "日期 \(m.daysWritten) · 文件变更 \(m.filesChanged)"))
-                if let error = m.lastError {
-                    LabeledContent("上次错误", value: error)
-                }
-            }
-        }
-    }
-
-    @ViewBuilder
-    private var consolidationSection: some View {
-        Section("记忆整理") {
-            LabeledContent("整理方式", value: model.consolidationModelLabel)
-            if let c = model.consolidationStatus {
-                LabeledContent("状态", value: c.running ? String(localized: "整理中") : String(localized: "空闲"))
-                LabeledContent("日终摘要已整理至", value: c.lastDailyDay ?? String(localized: "尚未整理"))
-                LabeledContent("综合档案上次更新", value: c.lastGeneralAt?.formatted(date: .abbreviated, time: .shortened) ?? String(localized: "尚未更新"))
-                LabeledContent("分区累计更新", value: "\(c.categoriesWritten)")
-                if let error = c.lastError {
-                    LabeledContent("上次错误", value: error)
-                }
+            if let error = model.memoryGenerationError {
+                LabeledContent("引擎授权", value: error)
             }
             if model.consolidationModel.mode == .chatgptPlan, let g = model.chatGPTStatus {
                 LabeledContent("ChatGPT", value: g.signedIn ? String(localized: "已登录 \(g.email ?? "")") + (g.planUsageGranted ? " · Using ChatGPT plan" : String(localized: " · 未授予套餐用量")) : String(localized: "未登录"))
             }
+        }
+    }
+
+    // MARK: - 记忆导出
+
+    @ViewBuilder
+    private var exportSection: some View {
+        Section("Markdown 导出") {
+            LabeledContent("文件上次修改", value: model.lastMemoryUpdate?.formatted(date: .abbreviated, time: .standard) ?? String(localized: "尚无"))
+                .help("记忆保存在主数据库里，每 10 分钟导出一次到记忆文件夹；没有变化的文件不重写。")
         }
     }
 
@@ -159,18 +129,6 @@ struct RuntimeStatusView: View {
         case .balanced: String(localized: "平衡")
         case .saver: String(localized: "省电")
         case .paused: String(localized: "暂停")
-        }
-    }
-
-    private func label(_ state: ExtractionState) -> String {
-        switch state {
-        case .idle: String(localized: "空闲")
-        case .running: String(localized: "处理中")
-        case .deferred: String(localized: "电池模式，暂缓处理")
-        case .waitingForFrames: String(localized: "等待视频分段写完")
-        case .modelUnavailable: String(localized: "本地模型不可用")
-        case .retrying: String(localized: "出错，将重试")
-        case .disabled: String(localized: "已关闭")
         }
     }
 }

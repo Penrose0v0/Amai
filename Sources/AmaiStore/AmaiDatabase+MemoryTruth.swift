@@ -2,13 +2,14 @@ import Foundation
 import GRDB
 
 /// 记忆的"真相"在哪里（ADR-0014、refactor-plan §9 第 5 步）：切换之前是 Markdown，切换之后是这个数据库。
+/// v0.3.0 起全新安装建库时就写下标记；旧版用户经应用内迁移（`AmaiUpgrade`）写下。
 ///
 /// 标记存在数据库自己里（`cursor` 表的一行，位置是切换的时刻），而不是配置文件：数据库被换掉、恢复备份时，
 /// 标记跟着数据走，不会出现"配置说数据库是真相、而这个数据库里没有导入过记忆"的情况。
 extension AmaiDatabase {
     public static let memoryTruthCursor = "memory.truth.database"
 
-    /// 切换的时刻；nil 表示还没有切换（Markdown 是真相）。同步读取：App 启动时据此决定启动哪条整理管线。
+    /// 切换的时刻；nil 表示还没有切换。同步读取：App 启动时据此判定安装状态（`InstallationState`）。
     public func memoryTruthSwitchedAt() throws -> Date? {
         try writer.read { db in
             try Double.fetchOne(db, sql: "SELECT position FROM cursor WHERE name = ?", arguments: [Self.memoryTruthCursor])
@@ -16,9 +17,21 @@ extension AmaiDatabase {
         }
     }
 
-    /// 记下"数据库成为真相"。只由切换流程调用（`amai-store memory-switch execute`），用户确认之后。
+    /// 记下"数据库成为真相"。由迁移流程在校验通过之后调用（应用内升级、`amai-store memory-switch execute`）。
     public func markMemoryTruthDatabase(at date: Date = Date()) async throws {
         try await setCursor(Self.memoryTruthCursor, to: date)
+    }
+
+    /// 全新安装：建库之后、启动任何会写记忆目录的流程之前，同步写下标记。已经有标记时不改动它的时刻。
+    ///
+    /// 必须先于第一次 Markdown 导出：否则导出写下文件后、标记写入前崩溃，下次启动会把这些导出当成待迁移的旧记忆。
+    public func markMemoryTruthDatabaseIfUnset(at date: Date = Date()) throws {
+        try writer.write { db in
+            try db.execute(
+                sql: "INSERT INTO cursor (name, position, updated_at) VALUES (?, ?, ?) ON CONFLICT(name) DO NOTHING",
+                arguments: [Self.memoryTruthCursor, date.timeIntervalSince1970, date.timeIntervalSince1970]
+            )
+        }
     }
 
     /// 回滚：Markdown 重新成为真相。返回之前是否处于切换后的状态。

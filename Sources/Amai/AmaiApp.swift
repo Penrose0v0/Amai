@@ -1,5 +1,5 @@
 import AmaiCore
-import AmaiExtraction
+import AmaiInference
 import AmaiMemoryUI
 import AmaiPerception
 import SwiftUI
@@ -7,8 +7,8 @@ import SwiftUI
 /// 菜单栏应用入口（docs/architecture.md §2.4）。
 ///
 /// 主界面是一个窗口，顶部三个页面：活动、记忆、屏幕记录（`MainWindowView`，读主数据库）。
-/// 菜单面向普通用户，只保留：状态与上次记忆更新时间、暂停 / 继续、打开 Amai（主窗口）、立即同步、
-/// 设置、退出。详细指标在"设置 → 运行状态"里，维护操作在设置的"高级"里。
+/// 菜单面向普通用户，只保留：状态与记忆整理到的时刻、暂停 / 继续、打开 Amai（主窗口）、问 Amai、
+/// 设置、退出。详细指标在"设置 → 运行状态"里。
 /// 正常运行时只显示一行状态；出现异常时才列出具体问题和建议操作。
 @main
 struct AmaiApp: App {
@@ -47,14 +47,27 @@ struct AmaiApp: App {
         .restorationBehavior(.disabled)
         .defaultLaunchBehavior(model.showsOnboarding ? .presented : .suppressed)
 
+        // 旧版数据的迁移（从 v0.2.1 及更早升级后的第一次启动）；完成前不记录、不生成记忆。
+        Window("升级 Amai", id: "upgrade") {
+            if let upgrade = model.upgrade {
+                UpgradeView(model: model, upgrade: upgrade)
+                    .followsInterfaceLanguage()
+            }
+        }
+        .windowResizability(.contentSize)
+        .restorationBehavior(.disabled)
+        .defaultLaunchBehavior(model.upgrade != nil ? .presented : .suppressed)
+
         Settings {
-            // 预览模式只显示屏幕理解（只读磁盘上的安装状态，下载与改选被禁用）：
-            // 记忆整理会读写钥匙串中的 API Key。
+            // 预览模式只显示模型页（只读磁盘上的安装状态；下载、改选与保存被禁用，不读写钥匙串）。
             Group {
                 if model.isMemoryPreview {
-                    Form { LocalModelSection(model: model) }
-                        .formStyle(.grouped)
-                        .frame(width: 620, height: 420)
+                    Form {
+                        MemoryGenerationSection(model: model)
+                        MemoryModelSections(model: model)
+                    }
+                    .formStyle(.grouped)
+                    .frame(width: 620, height: 560)
                 } else {
                     SettingsView(model: model)
                 }
@@ -74,8 +87,8 @@ struct AmaiApp: App {
     }
 }
 
-/// 主窗口的内容。记忆已经切换到主数据库时是新的三页窗口（活动、记忆、屏幕记录），读主数据库；
-/// 还没有切换的安装里 Markdown 仍是真相，继续用旧的 Markdown 浏览窗口。
+/// 主窗口的内容：活动、记忆、屏幕记录三个页面，读主数据库。
+/// 主数据库还不可用时（旧版数据等待迁移、启动失败）只说明原因。
 private struct MainWindowContent: View {
     let model: AppModel
 
@@ -84,12 +97,18 @@ private struct MainWindowContent: View {
             ProgressView().frame(minWidth: 760, minHeight: 520)
         } else if let main = model.mainWindow {
             MainWindowView(model: main)
+        } else if model.upgrade != nil {
+            ContentUnavailableView(
+                "需要先完成升级", systemImage: "arrow.triangle.2.circlepath",
+                description: Text("Amai 要先把以前的记忆迁移到新的存储。请在菜单栏的 Amai 菜单里选择「继续升级…」。")
+            )
+            .frame(minWidth: 760, minHeight: 520)
         } else {
-            MemoryBrowserView(
-                env: model.memoryBrowserEnvironment, controller: model.memoryBrowser, observations: model.observationBrowser
-            ) { day in
-                ActivityTimelineView(model: model, day: day)
-            }
+            ContentUnavailableView(
+                "Amai 无法启动", systemImage: "exclamationmark.triangle",
+                description: Text(model.startupError ?? String(localized: "初始化没有完成。"))
+            )
+            .frame(minWidth: 760, minHeight: 520)
         }
     }
 }
@@ -205,6 +224,13 @@ private struct MenuContent: View {
             Divider()
             Button("退出预览") { model.quit() }
                 .keyboardShortcut("q")
+        } else if model.upgrade != nil {
+            Text("Amai 需要先完成升级")
+            Divider()
+            Button("继续升级…") { showUpgrade() }
+            Divider()
+            Button("退出 Amai") { model.quit() }
+                .keyboardShortcut("q")
         } else if model.showsOnboarding {
             Text("Amai 尚未开始记录")
             Divider()
@@ -244,8 +270,12 @@ private struct MenuContent: View {
     private var fullMenu: some View {
         updateRows
         Text(statusTitle)
-        if let updated = model.lastMemoryUpdate {
-            Text("记忆更新于 \(updated.formatted(.relative(presentation: .named)))")
+        if let generation = model.memoryGenerationState {
+            if !generation.enabled {
+                Text("记忆生成未开启")
+            } else if let until = generation.processedUntil {
+                Text("记忆整理到 \(until.formatted(.relative(presentation: .named)))")
+            }
         }
 
         let issues = model.issues
@@ -267,7 +297,6 @@ private struct MenuContent: View {
         if let assistant = model.assistant {
             Button("问 Amai（\(assistant.configuration.chatHotKey.title)）") { assistant.toggleChat() }
         }
-        Button("立即同步") { model.syncNow() }
 
         Divider()
         Button("设置…") { showSettings() }
@@ -308,7 +337,7 @@ private struct MenuContent: View {
         switch action {
         case .grantScreenRecording: model.requestScreenRecording()
         case .openSettings: showSettings()
-        case .openLocalModels: showSettings(tab: .model)
+        case .openModelSettings: showSettings(tab: .model)
         case .openStatus: showSettings(tab: .status)
         case .revealConfig: model.revealConfig()
         case .relaunch: model.relaunch()
@@ -324,6 +353,11 @@ private struct MenuContent: View {
 
     private func showOnboarding() {
         openWindow(id: "onboarding")
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
+    private func showUpgrade() {
+        openWindow(id: "upgrade")
         NSApp.activate(ignoringOtherApps: true)
     }
 

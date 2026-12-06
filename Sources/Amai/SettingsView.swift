@@ -66,7 +66,7 @@ private struct GeneralSettingsView: View {
             } header: {
                 Text("记录")
             } footer: {
-                Text("暂停期间不截图，也不处理屏幕活动。")
+                Text("暂停期间不记录屏幕；已经记录的内容照常整理成记忆。")
             }
 
             Section {
@@ -93,7 +93,7 @@ private struct GeneralSettingsView: View {
                 Text("记忆语言用于之后新写入或修改的活动记录与记忆，已保存的内容保持原样。")
             }
 
-            Section("记忆存储") {
+            Section {
                 LabeledContent("位置") {
                     HStack(spacing: 10) {
                         Text(model.memoryRoot.path(percentEncoded: false))
@@ -104,7 +104,11 @@ private struct GeneralSettingsView: View {
                         Button("在访达中显示") { model.openMemoryFolder() }
                     }
                 }
-                LabeledContent("上次更新", value: model.lastMemoryUpdate?.formatted(date: .abbreviated, time: .shortened) ?? String(localized: "尚无"))
+                LabeledContent("上次导出", value: model.lastMemoryUpdate?.formatted(date: .abbreviated, time: .shortened) ?? String(localized: "尚无"))
+            } header: {
+                Text("Markdown 导出")
+            } footer: {
+                Text("记忆保存在这台 Mac 的数据库里，在主窗口查看、修改与删除。这个文件夹是它的 Markdown 导出，每 10 分钟更新一次；直接改这里的文件不会改变记忆。")
             }
         }
         .formStyle(.grouped)
@@ -133,7 +137,7 @@ private struct GeneralSettingsView: View {
 
 // MARK: - 感知
 
-/// 屏幕采集、权限与隐私。采集参数与排除名单目前在配置文件中修改，这里只读展示，避免放置没有作用的控件。
+/// 屏幕采集、权限与排除规则。采集参数与排除名单目前在配置文件中修改，这里只读展示，避免放置没有作用的控件。
 private struct PerceptionSettingsView: View {
     let model: AppModel
 
@@ -142,11 +146,11 @@ private struct PerceptionSettingsView: View {
     var body: some View {
         Form {
             Section("屏幕采集") {
-                LabeledContent("截图间隔", value: String(localized: "每 \(Int(config.screen.interval)) 秒"))
+                LabeledContent("采集间隔", value: String(localized: "每 \(Int(config.screen.interval)) 秒"))
                     .help("电池供电或低电量时会自动拉长间隔。")
                 LabeledContent("显示器", value: model.status.map { $0.screen.displays > 0 ? String(localized: "全部 \($0.screen.displays) 块") : String(localized: "全部") } ?? String(localized: "全部"))
-                LabeledContent("原始截图保留", value: String(localized: "最多 \(Int(config.spool.maxAge / 3600)) 小时 · \(ByteCountFormatter.string(fromByteCount: config.spool.maxBytes, countStyle: .file))"))
-                    .help("超过时间或容量上限的原始截图会自动删除；活动记录与记忆不受影响。")
+                LabeledContent("原始缓冲", value: String(localized: "最多 \(Int(config.spool.maxAge / 3600)) 小时 · \(ByteCountFormatter.string(fromByteCount: config.spool.maxBytes, countStyle: .file))"))
+                    .help("未脱敏的原始画面只在这个临时缓冲里短暂保留，用来在省电或忙碌时事后补做文字识别；超过时间或容量上限自动删除。屏幕记录、活动记录与记忆不受影响，它们的保留期限在「隐私」里设置。")
             }
 
             Section("权限") {
@@ -159,16 +163,26 @@ private struct PerceptionSettingsView: View {
                         Button("系统设置…") { model.openSystemSettings() }
                     }
                 }
+                LabeledContent("辅助功能") {
+                    HStack(spacing: 10) {
+                        Text(accessibilityGranted ? "已授权" : "未授权（可选）").foregroundStyle(.secondary)
+                        if !accessibilityGranted {
+                            Button("申请权限") { model.requestAccessibility() }
+                        }
+                        Button("系统设置…") { model.openAccessibilitySettings() }
+                    }
+                }
+                .help("有了它，Amai 可以直接读取窗口里的文字，记录更完整；助手也用它读取你选中的文字。没有它，只靠识别屏幕画面上的文字。")
             }
 
             Section {
                 LabeledContent("密码输入", value: String(localized: "自动跳过"))
-                    .help("检测到安全输入（例如密码框）时不截图。")
+                    .help("检测到安全输入（例如密码框）时不记录。")
                 ForEach(excludedApps, id: \.self) { name in
                     LabeledContent(name, value: String(localized: "不记录"))
                 }
             } header: {
-                Text("隐私")
+                Text("不记录的内容")
             } footer: {
                 HStack {
                     Text("排除的应用在配置文件中编辑，重新启动后生效。")
@@ -182,6 +196,11 @@ private struct PerceptionSettingsView: View {
     }
 
     private var granted: Bool { model.status?.screenRecordingGranted ?? false }
+    /// 每次重绘时现查（`model.status` 每两秒刷新一次，足够跟上用户在系统设置里的改动）。
+    private var accessibilityGranted: Bool {
+        _ = model.status
+        return AXIsProcessTrusted()
+    }
 
     /// 排除名单中的应用：能找到的显示应用名，否则显示 bundle id。
     private var excludedApps: [String] {
@@ -195,15 +214,14 @@ private struct PerceptionSettingsView: View {
 
 // MARK: - 模型
 
-/// 屏幕理解（本地 VLM）、记忆整理（本地或云端来源）与新的记忆生成（实验，沿用记忆整理的模型）放在同一页。
+/// 记忆模型（四种来源）与记忆生成的开关、状态。本地模型的下载与选择在「本地模型」这个来源下面。
 private struct ModelSettingsTab: View {
     let model: AppModel
 
     var body: some View {
         Form {
-            LocalModelSection(model: model)
-            ConsolidationModelSections(model: model)
             MemoryGenerationSection(model: model)
+            MemoryModelSections(model: model)
         }
         .formStyle(.grouped)
     }
@@ -211,27 +229,17 @@ private struct ModelSettingsTab: View {
 
 // MARK: - 高级
 
-/// 手动维护（平时自动进行）、文件与诊断。
+/// 文件与诊断。
 private struct AdvancedSettingsView: View {
     let model: AppModel
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         Form {
-            Section {
-                action(String(localized: "处理积压活动"), help: String(localized: "平时每分钟自动处理一次。")) { model.runExtractionNow() }
-                action(String(localized: "同步记忆"), help: String(localized: "平时每分钟自动同步一次。")) { model.syncMemoryNow() }
-                action(String(localized: "整理今日记忆"), help: String(localized: "生成今天的日终摘要并整理各分区；平时在第二天凌晨 4 点后自动整理。")) { model.consolidateToday() }
-                action(String(localized: "更新综合档案"), help: String(localized: "平时每周自动更新一次。")) { model.updateGeneralNow() }
-            } header: {
-                Text("手动维护")
-            } footer: {
-                Text("这些操作平时会自动进行，通常不需要手动执行。")
-            }
-
             Section("文件") {
-                LabeledContent("记忆文件夹") { Button("在访达中显示") { model.openMemoryFolder() } }
-                LabeledContent("原始数据") { Button("在访达中显示") { model.revealRawFolder() } }
+                LabeledContent("Markdown 导出") { Button("在访达中显示") { model.openMemoryFolder() } }
+                LabeledContent("数据文件夹") { Button("在访达中显示") { model.revealDataFolder() } }
+                    .help("主数据库、屏幕记录的图像、原始缓冲与升级前的备份都在这里。")
                 LabeledContent("配置文件") { Button("在访达中显示") { model.revealConfig() } }
             }
 
@@ -247,10 +255,5 @@ private struct AdvancedSettingsView: View {
             }
         }
         .formStyle(.grouped)
-    }
-
-    private func action(_ title: String, help: String, perform: @escaping () -> Void) -> some View {
-        LabeledContent(title) { Button("立即执行", action: perform) }
-            .help(help)
     }
 }

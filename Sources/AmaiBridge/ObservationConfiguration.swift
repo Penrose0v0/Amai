@@ -2,7 +2,8 @@ import Foundation
 
 /// `config.json` 的 `observations` 段：感知数据的持久化（ADR-0013 / 0014）。
 public struct ObservationConfiguration: Codable, Sendable, Equatable {
-    /// 是否把感知数据写入主数据库。关闭后旧管线不受影响。
+    /// 是否把感知数据写入主数据库。v0.3.0 起应用不再读取这一项（只有新架构，感知数据总是入库）；
+    /// 键保留在配置文件里只为兼容旧文件。
     public var enabled: Bool
     /// 感知文本的保留天数；nil 表示永久保留（默认）。图像的期限在图像入库后单独设置。
     public var textRetentionDays: Int?
@@ -12,7 +13,8 @@ public struct ObservationConfiguration: Codable, Sendable, Equatable {
     public var ocrDutyCycle: Double
     /// 是否允许把图像发给用户选定的云端引擎（记忆生成、助手）。默认关闭；图像入库之前这个开关不起作用（ADR-0015）。
     public var cloudEngineImages: Bool
-    /// 感知数据从哪里来。改动后重启生效；切换时的衔接见 `ObservationSourceHandoff`。
+    /// 感知数据从哪里来。v0.3.0 起应用固定使用 `windows`，不再读取这一项；`spool` 只剩开发工具
+    /// 与升级时读完旧缓冲（`ObservationSourceHandoff`）在用。
     public var source: Source
     /// 是否保存画面（永久脱敏之后，单张 HEIC，同屏去重；D2）。
     public var storesImages: Bool
@@ -30,7 +32,7 @@ public struct ObservationConfiguration: Codable, Sendable, Equatable {
         enabled: true, textRetentionDays: nil, backfillHours: 24, ocrDutyCycle: 0.3
     )
 
-    public init(enabled: Bool, textRetentionDays: Int?, backfillHours: Int, ocrDutyCycle: Double, cloudEngineImages: Bool = false, source: Source = .spool) {
+    public init(enabled: Bool, textRetentionDays: Int?, backfillHours: Int, ocrDutyCycle: Double, cloudEngineImages: Bool = false, source: Source = .windows) {
         self.enabled = enabled
         self.textRetentionDays = textRetentionDays
         self.backfillHours = backfillHours

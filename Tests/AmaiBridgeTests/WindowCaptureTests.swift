@@ -1058,10 +1058,12 @@ struct WindowCapturePipelineTests {
         #expect(policy.decision(isOwnerKnown: true, bundleId: "com.1password.1password", title: "x") == .excluded(.excludedApp))
         #expect(policy.decision(isOwnerKnown: true, bundleId: "com.google.Chrome", title: "x (Incognito)") == .allowed)
 
-        #expect(ObservationConfiguration.default.source == .spool)
-        let observations = try JSONDecoder().decode(ObservationConfiguration.self, from: Data(#"{"source":"windows"}"#.utf8))
-        #expect(observations.source == .windows && observations.enabled)
-        #expect(try JSONDecoder().decode(ObservationConfiguration.self, from: Data(#"{"source":"future"}"#.utf8)).source == .spool)
+        // v0.3.0 起默认（也是应用唯一使用的）来源是窗口级采集；旧配置里的 `spool` 仍能解码。
+        #expect(ObservationConfiguration.default.source == .windows)
+        let observations = try JSONDecoder().decode(ObservationConfiguration.self, from: Data(#"{"source":"spool"}"#.utf8))
+        #expect(observations.source == .spool && observations.enabled)
+        #expect(try JSONDecoder().decode(ObservationConfiguration.self, from: Data(#"{"source":"future"}"#.utf8)).source == .windows)
+        #expect(try JSONDecoder().decode(ObservationConfiguration.self, from: Data("{}".utf8)).source == .windows)
         #expect(try JSONDecoder().decode(ObservationConfiguration.self, from: JSONEncoder().encode(observations)) == observations)
     }
 }

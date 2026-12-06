@@ -1,10 +1,8 @@
 import AmaiCloud
 import AmaiCore
-import AmaiExtraction
-import AmaiMemory
 import Foundation
 
-/// 记忆整理模型的界面文字（配置本身在 AmaiCloud）。
+/// 记忆模型来源的界面文字（配置本身在 AmaiCloud；类型名里的 Consolidation 来自旧架构的"记忆整理"，为兼容配置文件保留）。
 extension ConsolidationModelConfiguration.Mode {
     var title: String {
         switch self {
@@ -28,43 +26,8 @@ extension ConsolidationModelConfiguration {
     }
 }
 
-/// 云端模式：把 AmaiCloud 的客户端接到记忆层接口上。
-/// 发送前经过外发闸门（ADR-0015）：system 是固定的指令，只做凭据替换；user 部分是记录与记忆（数据），
-/// 再逐行做本地 L4 检测，命中的行不发。日志只记录 token 用量，不记录内容。
-struct CloudLanguageModel: MemoryLanguageModel {
-    let client: any CloudTextClient
-    private let log = AmaiLog.logger("memory.cloud")
-
-    var identifier: String { client.identifier }
-
-    func complete(system: String, user: String, maxTokens: Int, schema: OutputSchema?) async throws -> String {
-        let request = CloudRequest(
-            system: try EgressGate.standard.screen(system).text,
-            user: try EgressGate.standard.screenData(user).text,
-            maxTokens: maxTokens,
-            schemaName: schema?.name,
-            schemaJSON: schema?.json
-        )
-        let started = Date()
-        let response = try await client.generate(request)
-        log.info("cloud call ok: \(response.inputTokens) in / \(response.outputTokens) out tokens, \(Int(Date().timeIntervalSince(started))) s")
-        return response.text
-    }
-}
-
-/// 某个来源不可用时（例如找不到 Claude Code）的占位实现：调用时报出明确原因。
-struct UnavailableLanguageModel: MemoryLanguageModel {
-    let identifier: String
-    let error: CloudError
-
-    func complete(system: String, user: String, maxTokens: Int, schema: OutputSchema?) async throws -> String {
-        throw error
-    }
-}
-
-/// 构建整理模型需要的共享依赖。
+/// 构建云端客户端需要的共享依赖。
 struct ConsolidationModelContext {
-    let local: any ModelProvider
     let keychain: KeychainStore
     let chatGPT: ChatGPTSession
     /// Claude Code 子进程的专用空工作目录。
@@ -85,16 +48,6 @@ enum ConsolidationModelFactory {
                 return .failure(.toolNotFound(config.claudeCodePath.isEmpty ? String(localized: "未在常见位置找到 claude，请在设置中指定路径") : config.claudeCodePath))
             }
             return .success(ClaudeCodeClient(executable: exe, model: config.claudeCodeModel, workingDirectory: context.claudeWorkdir))
-        }
-    }
-
-    static func make(_ config: ConsolidationModelConfiguration, context: ConsolidationModelContext) -> any MemoryLanguageModel {
-        if config.mode == .local { return LocalLanguageModel(provider: context.local) }
-        switch client(config, context: context) {
-        case .success(let client):
-            return CloudLanguageModel(client: client)
-        case .failure(let error):
-            return UnavailableLanguageModel(identifier: "\(config.mode.rawValue):unavailable", error: error)
         }
     }
 

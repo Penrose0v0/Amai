@@ -276,9 +276,9 @@ struct ObservationUIRenderingTests {
         #expect(texts.shows("不含图像"))
         #expect(texts.shows("尚未生效"))
         #expect(texts.shows("添加授权…"))
-        // 保留期限：图像一项只说明现状。
+        // 保留期限：图像一项只读展示（期限在配置文件里）。
         #expect(texts.shows("只保留一段时间"))
-        #expect(texts.shows("图像尚未保存"))
+        #expect(texts.shows("保留 30 天"))
         // 存储概况。
         #expect(texts.shows("9 条"))
         #expect(texts.shows("10 个"))

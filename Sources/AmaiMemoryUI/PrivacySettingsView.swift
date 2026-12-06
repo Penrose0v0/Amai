@@ -80,7 +80,7 @@ public struct PrivacySettingsView: View {
         } header: {
             Text("Amai 的记忆生成")
         } footer: {
-            Text("图像默认不发给云端引擎。图像目前还没有保存，这个开关要到图像入库之后才起作用。引擎使用本机模型时，内容不会离开这台 Mac。")
+            Text("图像默认不发给云端引擎，开启后生成记忆时可以附上脱敏后的屏幕画面。引擎使用本机模型时，内容不会离开这台 Mac。")
         }
     }
 
@@ -259,13 +259,18 @@ public struct PrivacySettingsView: View {
                     }
                 }
             }
-            // 图像还没有入库：只说明现状，不放能点却不起作用的控件。
-            LabeledContent("图像") {
-                Text("图像尚未保存")
+            // 屏幕画面的期限保存在配置文件里：这里只读展示，不放能点却不起作用的控件。
+            if let retention = model.imageRetention {
+                LabeledContent("图像") {
+                    switch retention {
+                    case .notStored: Text("不保存屏幕画面")
+                    case .days(let days): Text("保留 \(days) 天")
+                    case .forever: Text("一直保留")
+                    }
+                }
+                .foregroundStyle(.secondary)
+                .help("屏幕画面的保留期限在配置文件里修改（observations.imageRetentionDays），重新启动后生效。")
             }
-            .foregroundStyle(.tertiary)
-            .disabled(true)
-            .help("图像入库之后，可以在这里单独设置它的保留期限。")
         } header: {
             Text("保留期限")
         } footer: {
@@ -378,7 +383,7 @@ struct PrivacySettingsGrantEditor: View {
                             }
                             Text("未分类、L3 和 L4 的内容不会开放给外部 Agent，所以上限最高只到 L2。")
                             if draft.scope == .observation {
-                                Text("图像授权默认关闭。图像目前还没有保存，这一项要到图像入库之后才起作用。")
+                                Text("图像授权默认关闭。开启后，这个 Agent 可以读取脱敏后的屏幕画面。")
                             }
                             if !model.isEnforced(draft.scope) {
                                 Text("这个范围的授权尚未生效：对应的数据还没有迁入主数据库。")
