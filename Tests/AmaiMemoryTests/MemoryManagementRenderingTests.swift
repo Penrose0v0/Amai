@@ -33,10 +33,10 @@ struct MemoryManagementRenderingTests {
         #expect(page.shows("个人偏好") && page.shows("喜欢在早上写代码"))
         #expect(!page.shows("正在开发 Amai 的截图采集"))
 
-        // 财务：金额单独列出；列表里只标出不对外开放的等级（L3、L4），L2 及以下在详情里。
+        // 财务：句子里已经写着金额，旁边不再列一遍；列表里只标出不对外开放的等级（L3、L4），L2 及以下在详情里。
         await model.show(category: "finance")
         page = ObservationUIRender.texts(of: MemoryPageView(model: model), size: Self.page)
-        #expect(page.shows("11 月工资 30000 元") && page.shows("30,000 CNY"))
+        #expect(page.shows("11 月工资 30000 元") && !page.shows("30,000 CNY"))
         #expect(!page.shows(PrivacyLabels.name(.sensitive)) && !page.shows(PrivacyLabels.name(.personal)))
         try await scene.database.setMemoryPrivacy(id: scene.m3, level: .restricted)
         await model.load()
@@ -137,10 +137,21 @@ struct MemoryManagementRenderingTests {
         // 财务：金额与小节。
         await model.show(category: "finance")
         texts = ObservationUIRender.texts(of: MemoryPageView(model: model), size: Self.page)
-        #expect(texts.shows("收入") && texts.shows("30,000 CNY"))
+        #expect(texts.shows("收入") && texts.shows("11 月工资 30000 元") && !texts.shows("30,000 CNY"))
+        // 句子里没有写金额的条目：金额与日期由字段补在旁边，写入时补的标注不重复显示。
+        _ = try await database.createMemory(
+            MemoryWrite(
+                category: "finance", section: "支出", text: "垫付学会注册费（交易日 2026-11-30）〔45000 JPY〕",
+                attributes: ["amount": "45000", "cur": "JPY", "txn": "2026-11-30"], privacy: level
+            ), by: Scene.run
+        )
+        await model.load()
+        texts = ObservationUIRender.texts(of: MemoryPageView(model: model), size: Self.page)
+        #expect(texts.shows("垫付学会注册费") && texts.shows("45,000 JPY") && !texts.shows("交易日") && !texts.shows("〔45000"))
 
         // 没有内容的分类是空状态，不是错误。
-        _ = try await database.deleteMemory(id: try #require(model.memories.first?.id), by: .user)
+        #expect(model.memories.count == 2)
+        for record in model.memories { _ = try await database.deleteMemory(id: record.id, by: .user) }
         await model.load()
         texts = ObservationUIRender.texts(of: MemoryPageView(model: model), size: Self.page)
         #expect(texts.shows("「财务」里还没有记忆"))

@@ -83,6 +83,40 @@ enum MainWindowTour {
             try? await Task.sleep(for: .milliseconds(300))
         }
 
+        /// 右侧的详情是不是真的开着（不只是"有选中的条目"）：窗口右半边有没有一个看得见的滚动区域（详情的内容）。
+        func inspectorOpen() -> Bool {
+            guard let target = window(), let root = target.contentView else { return false }
+            let width = target.frame.width
+            var found = false
+            func visit(_ view: NSView) {
+                if let scroller = view as? NSScrollView, !scroller.isHiddenOrHasHiddenAncestor {
+                    let frame = scroller.convert(scroller.bounds, to: nil)
+                    if frame.minX > width * 0.4, frame.maxX <= width + 1, frame.width >= 300, frame.height > 200 { found = true }
+                }
+                view.subviews.forEach(visit)
+            }
+            visit(root)
+            return found
+        }
+        /// 往主窗口发一次按键（方向键）：走的是真实的按键路径，焦点不在内容区时不会有反应。
+        func press(_ keyCode: UInt16, _ scalar: Int) async {
+            guard let target = window(), let unicode = UnicodeScalar(scalar) else { return }
+            let characters = String(Character(unicode))
+            for type in [NSEvent.EventType.keyDown, .keyUp] {
+                if let event = NSEvent.keyEvent(
+                    with: type, location: .zero, modifierFlags: [.function, .numericPad], timestamp: ProcessInfo.processInfo.systemUptime,
+                    windowNumber: target.windowNumber, context: nil, characters: characters, charactersIgnoringModifiers: characters,
+                    isARepeat: false, keyCode: keyCode
+                ) {
+                    NSApp.sendEvent(event)
+                }
+            }
+            try? await Task.sleep(for: .milliseconds(450))
+        }
+        func down() async { await press(125, NSDownArrowFunctionKey) }
+        func up() async { await press(126, NSUpArrowFunctionKey) }
+        func right() async { await press(124, NSRightArrowFunctionKey) }
+
         try? await Task.sleep(for: .seconds(2))
         NSApp.activate(ignoringOtherApps: true)
         window()?.makeKeyAndOrderFront(nil)
@@ -556,6 +590,88 @@ enum MainWindowTour {
                 check("删除人物后档案消失、记忆保留", false)
             }
 
+            // Inspector 的开合：取消选择之后马上再选一条（收起的动画还没结束），选择要留着，详情也要真的开着。
+            main.page = .memory
+            await main.memory.show(category: "work")
+            try? await Task.sleep(for: .milliseconds(900))
+            let workRows = Array(main.memory.memories.prefix(3)).map(\.id)
+            if workRows.count == 3 {
+                await main.memory.select(workRows[0])
+                try? await Task.sleep(for: .milliseconds(900))
+                check("选中一条：详情打开", inspectorOpen())
+                await main.memory.select(nil)
+                await main.memory.select(workRows[1])
+                try? await Task.sleep(for: .milliseconds(1600))
+                check("收起的动画进行中再选一条：选择保留", main.memory.selection == workRows[1])
+                check("收起的动画进行中再选一条：详情打开", inspectorOpen())
+                // 连着开合几次，中间不等动画。
+                for id in workRows + workRows {
+                    await main.memory.select(id)
+                    try? await Task.sleep(for: .milliseconds(60))
+                    await main.memory.select(nil)
+                    try? await Task.sleep(for: .milliseconds(60))
+                }
+                await main.memory.select(workRows[2])
+                try? await Task.sleep(for: .milliseconds(1800))
+                check("连续开合之后：选择保留、详情打开", main.memory.selection == workRows[2] && inspectorOpen())
+                await main.memory.select(nil)
+                try? await Task.sleep(for: .milliseconds(1600))
+                check("取消选择：详情收起", main.memory.selection == nil && !inspectorOpen())
+                // 换分类（会取消选择）之后立刻选中另一条：上一版靠时间窗口处理的那种情况。
+                await main.memory.select(workRows[0])
+                try? await Task.sleep(for: .milliseconds(900))
+                await main.memory.show(category: "goals")
+                if let goal = main.memory.memories.first?.id {
+                    await main.memory.select(goal)
+                    try? await Task.sleep(for: .milliseconds(1600))
+                    check("换分类后立刻选中一条：选择保留、详情打开", main.memory.selection == goal && inspectorOpen())
+                    await main.memory.select(nil)
+                    try? await Task.sleep(for: .milliseconds(1200))
+                }
+            }
+
+            // 方向键：没有选择时按"下"选中第一条，再按移到下一条，"上"回来。三个页面都一样。
+            await main.memory.show(category: "work")
+            try? await Task.sleep(for: .milliseconds(900))
+            await down()
+            let firstMemory = main.memory.selection
+            await down()
+            let secondMemory = main.memory.selection
+            await up()
+            check("记忆页：方向键移动选择", firstMemory != nil && secondMemory != nil && firstMemory != secondMemory && main.memory.selection == firstMemory)
+            await shot("flow-20-arrow-memory")
+            await main.memory.select(nil)
+            await main.memory.show(category: "finance")
+            try? await Task.sleep(for: .milliseconds(900))
+            await down()
+            await down()
+            check("财务页：方向键从余额卡片走到流水", main.memory.selection != nil)
+            await main.memory.select(nil)
+
+            main.page = .activity
+            await main.activity.setDay(day(1))
+            try? await Task.sleep(for: .milliseconds(1500))
+            await down()
+            let firstActivity = main.activity.selection
+            await down()
+            let secondActivity = main.activity.selection
+            await up()
+            check("活动页：方向键移动选择", firstActivity != nil && secondActivity != nil && firstActivity != secondActivity && main.activity.selection == firstActivity)
+            await main.activity.select(nil)
+
+            main.page = .screen
+            main.screen.timeRange = .today
+            await main.screen.search()
+            try? await Task.sleep(for: .milliseconds(1800))
+            await down()
+            let firstShot = main.screen.selection
+            await right()
+            let nextShot = main.screen.selection
+            check("屏幕记录页：方向键移动选择", firstShot != nil && nextShot != nil && firstShot != nextShot)
+            await shot("flow-21-arrow-screen", settle: 1500)
+            await main.screen.select(nil)
+            try? await Task.sleep(for: .milliseconds(900))
+
             // 屏幕记录：调整一个内容块的等级；删除这一刻。
             main.page = .screen
             main.screen.timeRange = .yesterday
@@ -604,10 +720,26 @@ enum MainWindowTour {
             await shot("size-06-large-memory")
             await main.memory.show(category: "work")
             await shot("size-07-large-work")
+            // 最小窗口：三个页面顶部的一条都要放得下（放不下时换成紧凑的间距或菜单，不截断）。
+            await resize(760, 520)
+            for category in ["general", "social"] {
+                await main.memory.show(category: category)
+                await shot("size-08-min-\(category)")
+            }
+            if let record = main.memory.memories.first {
+                await main.memory.select(record.id)
+                await shot("size-09-min-social-inspector")
+                await main.memory.select(nil)
+            }
             await resize(1180, 780)
         }
 
         try? log.joined(separator: "\n").write(to: output.appendingPathComponent("tour.log"), atomically: true, encoding: .utf8)
+        // 还挂着面板时退出会被拦住（空库里删除面板收得慢一拍）：先把面板收掉。
+        if let target = window(), let sheet = target.attachedSheet {
+            target.endSheet(sheet)
+            try? await Task.sleep(for: .milliseconds(600))
+        }
         NSApp.terminate(nil)
     }
 }

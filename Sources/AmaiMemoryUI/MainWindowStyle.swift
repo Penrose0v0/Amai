@@ -7,9 +7,10 @@ import SwiftUI
 //
 // 视觉上的约定（改一处时请保持一致）：
 // - 内容优先：阅读栏居中、宽度有上限；
-// - 记忆页是两层：浅灰的底（`Surface.canvas`）上放白色的卡片（`Card`），一张卡片是一组内容（一个小节、一个项目、一个人）。
-//   卡片不嵌套、不加阴影；卡片里的条目靠留白分开，不在每一行之间画分隔线；
-// - 活动与屏幕记录是时间流，仍然直接排在窗口背景上，用留白与字体层级分组；
+// - 三个页面是同一种两层结构：浅灰的底（`Surface.canvas`，一直铺到工具栏下面）上放白色的卡片（`Card`），
+//   一张卡片是一组内容（一个小节、一个项目、一个人、一天的活动、一张截图）。卡片不嵌套、不加阴影；
+//   卡片里的条目靠留白分开，不在每一行之间画分隔线；
+// - 三个页面的内容同宽（`PageLayout.boardWidth`）、同样的边距；页面顶部的一条（分类、日期、时间范围）都用 `PageBar`；
 // - 强调色只用系统强调色，不按分类、不按人着色；选中与悬停用同一种很浅的底色；
 // - 明暗两种外观都只用语义颜色（primary / secondary / tertiary）与这里定义的两种底色。
 
@@ -23,6 +24,14 @@ enum PageLayout {
     /// 两张卡片之间、两栏之间的间距。
     static let cardSpacing: CGFloat = 14
     static let horizontalPadding: CGFloat = 32
+    /// 内容区很窄时（最小窗口并开着详情）用的边距。
+    static let narrowPadding: CGFloat = 18
+    /// 内容区窄于这个宽度时换成窄边距。
+    static let narrowWidth: CGFloat = 520
+
+    static func padding(forWidth width: CGFloat) -> CGFloat {
+        width < narrowWidth ? narrowPadding : horizontalPadding
+    }
     /// 可选中的一行在文字之外留出的内边距：选中底色比文字宽一圈，文字仍与标题左对齐。
     static let rowInset: CGFloat = 12
     static let inspectorMin: CGFloat = 340
@@ -30,23 +39,48 @@ enum PageLayout {
     static let inspectorMax: CGFloat = 560
 }
 
-/// 页面的滚动区域：内容居中，宽度不超过阅读栏。
+/// 页面的滚动区域：内容居中，三个页面同宽。
 struct PageScroll<Content: View>: View {
-    var maxWidth: CGFloat = PageLayout.readingWidth
+    var maxWidth: CGFloat = PageLayout.boardWidth
     /// 整块内容（含上下留白）的标识：用 `ScrollViewReader` 滚回最顶端时以它为目标。
     var topAnchor: String?
     @ViewBuilder let content: Content
+    @State private var width: CGFloat = 1000
 
     var body: some View {
         ScrollView {
             content
                 .frame(maxWidth: maxWidth, alignment: .leading)
-                .padding(.horizontal, PageLayout.horizontalPadding)
-                .padding(.top, 20)
+                .padding(.horizontal, PageLayout.padding(forWidth: width))
+                .padding(.top, 16)
                 .padding(.bottom, 40)
                 .frame(maxWidth: .infinity)
                 .id(topAnchor ?? "page-content")
         }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+    }
+}
+
+/// 页面顶部的一条（记忆的分类、活动的日期、屏幕记录的时间范围）：与下面的内容同宽、同样的边距。
+struct PageBar<Content: View>: View {
+    @ViewBuilder let content: Content
+    @State private var width: CGFloat = 1000
+
+    var body: some View {
+        content
+            .frame(maxWidth: PageLayout.boardWidth, alignment: .leading)
+            .padding(.horizontal, PageLayout.padding(forWidth: width))
+            .padding(.top, 12)
+            .padding(.bottom, 2)
+            .frame(maxWidth: .infinity)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+    }
+}
+
+extension View {
+    /// 页面的底：三个页面都用它，并一直铺到工具栏下面，窗口从上到下是同一种底色。
+    func pageCanvas() -> some View {
+        background { Surface.canvas.ignoresSafeArea() }
     }
 }
 
@@ -276,6 +310,8 @@ struct SelectableRow<Content: View>: View {
     let isSelected: Bool
     /// 卡片里的条目用紧凑的内边距（`CardLayout`）。
     var compact = false
+    /// 内容比较多的条目（一条活动、一条检索结果）上下多留一些。
+    var verticalPadding: CGFloat?
     let action: () -> Void
     @ViewBuilder let content: Content
     @State private var hovering = false
@@ -285,7 +321,7 @@ struct SelectableRow<Content: View>: View {
         Button(action: action) {
             content
                 .padding(.horizontal, compact ? CardLayout.inset : PageLayout.rowInset)
-                .padding(.vertical, compact ? CardLayout.rowVertical : 10)
+                .padding(.vertical, verticalPadding ?? (compact ? CardLayout.rowVertical : 10))
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(fill, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
                 .contentShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
@@ -302,22 +338,49 @@ struct SelectableRow<Content: View>: View {
 }
 
 /// 一排文字标签（记忆的分类、屏幕记录的时间范围）。比分段控件轻：窗口顶部已经有一个分段控件，这里不再叠一个。
+///
+/// 放不下时不滚动、不截断：先换成紧凑的间距，还放不下（最小窗口开着详情、文字较长的语言）就换成一个菜单，
+/// 菜单的标题是当前选中的那一项。这样每一项在任何宽度下都看得到、点得到。
 struct TabStrip<Value: Hashable>: View {
     let items: [(value: Value, title: String)]
     let selection: Value
-    /// 放在浅灰的底上时（记忆页），选中的那一项是一枚白色的胶囊，和卡片是同一层。
+    /// 放在浅灰的底上时，选中的那一项是一枚白色的胶囊，和卡片是同一层。
     var raised = false
     let select: (Value) -> Void
 
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: raised ? 4 : 2) {
-                ForEach(items, id: \.value) { item in
-                    TabStripItem(title: item.title, isSelected: item.value == selection, raised: raised) { select(item.value) }
+        ViewThatFits(in: .horizontal) {
+            strip(compact: false)
+            strip(compact: true)
+            menu
+        }
+    }
+
+    private func strip(compact: Bool) -> some View {
+        HStack(spacing: compact ? 0 : (raised ? 4 : 2)) {
+            ForEach(items, id: \.value) { item in
+                TabStripItem(title: item.title, isSelected: item.value == selection, raised: raised, compact: compact) { select(item.value) }
+            }
+        }
+        .padding(.vertical, 1)
+        .fixedSize()
+    }
+
+    private var menu: some View {
+        Menu {
+            ForEach(items, id: \.value) { item in
+                Button {
+                    select(item.value)
+                } label: {
+                    if item.value == selection { Label(item.title, systemImage: "checkmark") } else { Text(item.title) }
                 }
             }
-            .padding(.vertical, 1)
+        } label: {
+            Text(items.first { $0.value == selection }?.title ?? "")
+                .fontWeight(.semibold)
         }
+        .fixedSize()
+        .accessibilityLabel(Text(items.first { $0.value == selection }?.title ?? ""))
     }
 }
 
@@ -325,16 +388,17 @@ private struct TabStripItem: View {
     let title: String
     let isSelected: Bool
     let raised: Bool
+    let compact: Bool
     let action: () -> Void
     @State private var hovering = false
 
     var body: some View {
         Button(action: action) {
             Text(title)
-                .font((raised ? Font.body : Font.callout).weight(isSelected ? .semibold : .regular))
+                .font((raised && !compact ? Font.body : Font.callout).weight(isSelected ? .semibold : .regular))
                 .foregroundStyle(isSelected ? .primary : .secondary)
                 .lineLimit(1)
-                .padding(.horizontal, raised ? 14 : 12)
+                .padding(.horizontal, compact ? 9 : (raised ? 14 : 12))
                 .padding(.vertical, raised ? 6 : 5)
                 .background(fill, in: Capsule())
                 .overlay {
@@ -409,45 +473,140 @@ struct InspectorScaffold<Content: View>: View {
 
 /// 按"有没有选中的条目"打开或收起右侧的 Inspector。
 ///
-/// 显示状态单独存一份，不直接把"选中了什么"包成 `Binding` 交给 `inspector`。原因（在隔离预览里实测到的）：
-/// 这一栏收起的动画结束时，系统会把"已收起"写回绑定。如果收起之后马上又选中了一条（换分类后立刻点开另一条），
-/// 这次迟到的写回看起来和"用户自己把这一栏收起"一模一样，会把新的选择清掉。
-/// 所以刚选中条目后的一小段时间里，把"已收起"当作迟到的写回：重新打开，而不是取消选择。
-/// 其余时候的"已收起"是用户自己拖回去或收起的：取消选择，页面恢复完整宽度。
+/// `inspector(isPresented:)` 的绑定是双向的，而且系统写回的时机不直观（在隔离预览与单独的探针里实测，macOS 27）：
+/// - 每次打开或收起的动画结束时，系统都会把"现在的状态"写回绑定一次；
+/// - 收起的动画进行中把绑定设成"打开"会被丢掉，动画结束时写回的仍是"已收起"；
+/// - 用户自己把这一栏拖回去，写回的也是"已收起"。
+/// 所以单看一次"已收起"的写回，分不出它是"我们自己那次收起的完成信号"还是"用户收起的"。把选择直接包成绑定，
+/// 会在"取消选择后马上又选中一条"时被迟到的完成信号清掉新的选择。
+///
+/// 这里不靠时间窗口，而是记住"我们发起了一次收起、还没等到它的完成信号"（`awaitingClose`）：
+/// - 等着完成信号时收到"已收起"：这是我们自己那次收起结束了。如果这期间又有了选择，现在再打开——
+///   先把显示状态对齐成"已收起"，下一轮再设成"打开"，系统才会当成一次新的变化；
+/// - 没在等却收到"已收起"：是用户自己收起的，取消选择，页面恢复完整宽度；
+/// - 收到"已打开"而选择已经没了（打开的动画进行中就取消了选择）：再收起。
 private struct SelectionInspector<Panel: View>: ViewModifier {
-    let hasSelection: Bool
+    /// 现在有没有选中的条目。写回发生在视图更新之外，所以每次都重新读，不用上一次更新时的值。
+    let hasSelection: () -> Bool
     let deselect: () -> Void
     @ViewBuilder let panel: () -> Panel
     @State private var shown = false
-    @State private var selectedAt = Date.distantPast
-
-    /// 选中条目之后多久以内的"已收起"算作上一次收起动画迟到的写回。比系统的收起动画略长。
-    static var settleInterval: TimeInterval { 0.8 }
+    @State private var awaitingClose = false
 
     func body(content: Content) -> some View {
         content
-            .inspector(isPresented: $shown) {
+            .inspector(isPresented: Binding(get: { shown }, set: { settle($0) })) {
                 panel()
                     .inspectorColumnWidth(min: PageLayout.inspectorMin, ideal: PageLayout.inspectorIdeal, max: PageLayout.inspectorMax)
             }
-            .onChange(of: hasSelection, initial: true) {
-                if hasSelection { selectedAt = Date() }
-                shown = hasSelection
-            }
-            .onChange(of: shown) {
-                guard !shown, hasSelection else { return }
-                if Date().timeIntervalSince(selectedAt) < Self.settleInterval {
+            .onChange(of: hasSelection(), initial: true) { _, selected in
+                if selected {
+                    // 收起的动画正在进行时，这一次会被系统丢掉：等它的完成信号（`settle(false)`）再打开。
                     shown = true
-                } else {
-                    deselect()
+                } else if shown {
+                    awaitingClose = true
+                    shown = false
                 }
             }
+    }
+
+    /// 系统写回：一次打开或收起结束了，或者用户自己收起了这一栏。
+    private func settle(_ presented: Bool) {
+        let ours = awaitingClose
+        awaitingClose = false
+        shown = presented
+        let selected = hasSelection()
+        if presented, !selected {
+            Task { @MainActor in
+                guard shown, !hasSelection() else { return }
+                awaitingClose = true
+                shown = false
+            }
+        } else if !presented, selected {
+            if ours {
+                Task { @MainActor in
+                    if hasSelection() { shown = true }
+                }
+            } else {
+                deselect()
+            }
+        }
     }
 }
 
 extension View {
-    func selectionInspector(isPresented: Bool, deselect: @escaping () -> Void, @ViewBuilder panel: @escaping () -> some View) -> some View {
+    func selectionInspector(
+        isPresented: @escaping @autoclosure () -> Bool, deselect: @escaping () -> Void, @ViewBuilder panel: @escaping () -> some View
+    ) -> some View {
         modifier(SelectionInspector(hasSelection: isPresented, deselect: deselect, panel: panel))
+    }
+}
+
+// MARK: - 方向键
+
+/// 列表里的移动方向。
+enum ListMove {
+    case previous, next
+    /// 网格里的上一行、下一行；列表里与前后相同。
+    case up, down
+}
+
+/// 让自绘的列表能用方向键移动选择。
+///
+/// 内容区是可以获得键盘焦点的（不画焦点环）；点了一行（选择变了）或页面刚出现时把焦点放到内容区上，
+/// 之后的方向键交给 `move`。焦点在搜索框或别的输入控件里时，方向键仍归它们：这里只在内容区有焦点时处理。
+/// `move` 返回 false 表示没有可以移动的地方，这次按键照常往上传。
+private struct ArrowKeyNavigation<Token: Equatable>: ViewModifier {
+    /// 选择变化时改变的值：用来在点了一行之后把焦点交给内容区。
+    let selection: Token
+    let move: (ListMove) -> Bool
+    @FocusState private var focused: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .focusable()
+            .focusEffectDisabled()
+            .focused($focused)
+            .onKeyPress(keys: [.upArrow, .downArrow, .leftArrow, .rightArrow]) { press in
+                // 带修饰键的方向键另有用途（⌘← / ⌘→ 是活动页的翻天）。
+                guard press.modifiers.isDisjoint(with: [.command, .option, .control]) else { return .ignored }
+                let direction: ListMove
+                switch press.key {
+                case .upArrow: direction = .up
+                case .downArrow: direction = .down
+                case .leftArrow: direction = .previous
+                default: direction = .next
+                }
+                return move(direction) ? .handled : .ignored
+            }
+            .onChange(of: selection) { focused = true }
+            .onAppear { focused = true }
+    }
+}
+
+extension View {
+    func arrowKeyNavigation<Token: Equatable>(selection: Token, move: @escaping (ListMove) -> Bool) -> some View {
+        modifier(ArrowKeyNavigation(selection: selection, move: move))
+    }
+}
+
+/// 一行在页面上的先后：每一条可选中的行把自己的标识报上来，页面按视图的先后（也就是阅读的先后）收集。
+/// 方向键据此找"上一条 / 下一条"，自然跟着分组、折叠与分栏走，不需要另算一遍顺序。
+struct RowOrderKey: PreferenceKey {
+    static let defaultValue: [String] = []
+
+    static func reduce(value: inout [String], nextValue: () -> [String]) {
+        value.append(contentsOf: nextValue())
+    }
+}
+
+enum ListNavigation {
+    /// 从 `current` 出发移动 `step` 条之后落在哪一条。没有选择时，往后是第一条；到头了不绕回去。没有可去的地方时为 nil。
+    static func target<ID: Equatable>(in order: [ID], from current: ID?, step: Int) -> ID? {
+        guard !order.isEmpty, step != 0 else { return nil }
+        guard let current, let index = order.firstIndex(of: current) else { return step > 0 ? order.first : nil }
+        let next = min(max(index + step, 0), order.count - 1)
+        return next == index ? nil : order[next]
     }
 }
 

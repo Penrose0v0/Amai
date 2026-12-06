@@ -51,6 +51,65 @@ struct MemoryOrganizerTests {
         #expect(groups.map { $0.memories.map(\.id) } == [["l2", "l1"], ["o2", "old"], ["loose"]])
     }
 
+    @Test("a finance entry shows each date and amount once: emphasised in the sentence when written there, listed beside it otherwise")
+    func financeDisplay() throws {
+        let fields = ["amount": "144000", "cur": "JPY", "txn": "2026-11-27"]
+        // 句子里写着日期与金额：旁边什么都不再列，金额在句子里加重。文字一个字不改。
+        let inline = try #require(MemoryOrganizer.financeDisplay(memory("a", "finance", "收入", "2026-11-27 收到当月奖学金 144,000 日元〔144000 JPY〕", attributes: fields)))
+        #expect(inline.text == "2026-11-27 收到当月奖学金 144,000 日元")
+        #expect(inline.amountRange.map { String(inline.text[$0]) } == "144,000")
+        #expect(!inline.showsAmount && !inline.showsDate)
+        // 没有千位分隔的写法也认得出。
+        let raw = try #require(MemoryOrganizer.financeDisplay(memory("b", "finance", "收入", "11 月奖学金 144000 日元", attributes: fields)))
+        #expect(raw.amountRange.map { String(raw.text[$0]) } == "144000" && raw.showsDate)
+        // 句子里没有日期也没有金额（只有写入时补的标注）：都由字段补在旁边。
+        let bare = try #require(MemoryOrganizer.financeDisplay(memory("c", "finance", "收入", "当月奖学金（交易日 2026-11-27）〔144000 JPY〕", attributes: fields)))
+        #expect(bare.text == "当月奖学金" && bare.showsAmount && bare.showsDate)
+        // 开头的标签不算在文字里。
+        let tagged = try #require(MemoryOrganizer.financeDisplay(memory("d", "finance", "收入", "〔待确认〕奖学金 144,000 日元", attributes: fields)))
+        #expect(tagged.text == "奖学金 144,000 日元" && !tagged.showsAmount)
+        // 没有金额字段的条目不是带金额的条目。
+        #expect(MemoryOrganizer.financeDisplay(memory("e", "finance", "财务决策", "不买新设备")) == nil)
+
+        // 数字要作为完整的数出现：更长的数里的一段、小数的一部分都不算。
+        #expect(MemoryOrganizer.numberRange(of: "204", in: "总额 1,204,300 日元") == nil)
+        #expect(MemoryOrganizer.numberRange(of: "300", in: "一共 1300 元") == nil)
+        #expect(MemoryOrganizer.numberRange(of: "30", in: "花了 30.5 元") == nil)
+        #expect(MemoryOrganizer.numberRange(of: "30", in: "花了 30 元。") != nil)
+        #expect(MemoryOrganizer.numberRange(of: "30", in: "先是 130，后来是 30，") .map { "先是 130，后来是 30，".distance(from: "先是 130，后来是 30，".startIndex, to: $0.lowerBound) } == 11)
+        #expect(MemoryOrganizer.numberRange(of: "", in: "没有数字") == nil)
+
+        // 余额与流水分开。
+        let split = MemoryOrganizer.balances([
+            memory("x", "finance", "资产", attributes: ["amount": "1", "asof": "2026-12-01"]),
+            memory("y", "finance", "资产", attributes: ["amount": "2", "txn": "2026-12-01"]), memory("z", "finance", "资产"),
+        ])
+        #expect(split.balances.map(\.id) == ["x"] && split.entries.map(\.id) == ["y", "z"])
+    }
+
+    @Test("arrow keys move through a list without wrapping; a grid moves a row at a time")
+    func navigation() {
+        let order = ["a", "b", "c", "d", "e"]
+        #expect(ListNavigation.target(in: order, from: nil, step: 1) == "a")
+        #expect(ListNavigation.target(in: order, from: nil, step: -1) == nil)
+        #expect(ListNavigation.target(in: order, from: "a", step: 1) == "b")
+        #expect(ListNavigation.target(in: order, from: "b", step: -1) == "a")
+        #expect(ListNavigation.target(in: order, from: "a", step: -1) == nil)
+        #expect(ListNavigation.target(in: order, from: "e", step: 1) == nil)
+        // 一排三张：往下跨一排，最后一排不够时停在最后一张。
+        #expect(ListNavigation.target(in: order, from: "a", step: 3) == "d")
+        #expect(ListNavigation.target(in: order, from: "c", step: 3) == "e")
+        // 选中的那一条已经不在页面上（折叠了、换了页）：从头开始。
+        #expect(ListNavigation.target(in: order, from: "gone", step: 1) == "a")
+        #expect(ListNavigation.target(in: [String](), from: nil, step: 1) == nil)
+
+        // 屏幕记录一排放几张，随内容区的宽度变。
+        #expect(ScreenRecordGrid.columns(forWidth: 1180) == 4)
+        #expect(ScreenRecordGrid.columns(forWidth: 780) == 3)
+        #expect(ScreenRecordGrid.columns(forWidth: 420) == 1)
+        #expect(PageLayout.padding(forWidth: 420) < PageLayout.padding(forWidth: 780))
+    }
+
     @Test("a leading tag is split off; ordinary brackets are not; finance fields are read as written")
     func entries() {
         #expect(MemoryOrganizer.leadingTag("〔决策〕放弃 CloudKit").tag == "决策")
@@ -71,6 +130,13 @@ struct MemoryOrganizerTests {
         #expect(MemoryOrganizer.listText(memory("i", "finance", "支出", "垫付注册费 45,000 日元〔45000 JPY〕", attributes: annotated)) == "垫付注册费 45,000 日元")
         #expect(MemoryOrganizer.listText(memory("j", "finance", "支出", "垫付注册费〔46000 JPY〕", attributes: annotated)) == "垫付注册费〔46000 JPY〕")
         #expect(MemoryOrganizer.listText(memory("k", "finance", "支出", "〔45000 JPY〕", attributes: annotated)) == "〔45000 JPY〕")
+        // 写入时补在末尾的日期标注（三种记忆语言的写法）同样不重复；句子里自己写的日期原样保留。
+        let dated = ["amount": "412000", "cur": "JPY", "asof": "2026-12-05"]
+        #expect(MemoryOrganizer.listText(memory("l", "finance", "资产", "普通存款余额（截至 2026-12-05）〔412000 JPY〕", attributes: dated)) == "普通存款余额")
+        #expect(MemoryOrganizer.listText(memory("m", "finance", "资产", "Savings balance (as of 2026-12-05)〔412000 JPY〕", attributes: dated)) == "Savings balance")
+        #expect(MemoryOrganizer.listText(memory("n", "finance", "资产", "普通預金の残高（2026-12-05 時点）", attributes: dated)) == "普通預金の残高")
+        #expect(MemoryOrganizer.listText(memory("o", "finance", "资产", "截至 2026-12-05 普通存款有 412,000 日元", attributes: dated)) == "截至 2026-12-05 普通存款有 412,000 日元")
+        #expect(MemoryOrganizer.listText(memory("p", "finance", "资产", "普通存款余额（截至 2026-12-04）", attributes: dated)) == "普通存款余额（截至 2026-12-04）")
         #expect(AppIdentity.fallbackName(bundleId: "com.figma.Desktop") == "Figma")
         #expect(AppIdentity.fallbackName(bundleId: "org.example.editor") == "Editor")
 

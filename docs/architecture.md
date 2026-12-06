@@ -133,16 +133,18 @@ Memory Schema v1（ADR-0006）：每个分区一个 Markdown 文件；`MemoryLib
 - **主窗口**（菜单"打开 Amai"，2026-12-05 重新设计）：没有侧栏，窗口顶部中央一个三段的导航，对应三层信息——
   **活动**（你做了什么）、**记忆**（Amai 从你的活动里了解到了什么）、**屏幕记录**（Amai 实际看到了什么）。默认打开「记忆」。
   数据都来自主数据库，不读 Markdown 记忆；界面上不出现"主数据库""记忆条目"之类的内部概念。
-  - 工具栏只有一层：中间是导航（⌘1 / ⌘2 / ⌘3），右侧是当前页的一两个操作、"更多"菜单（导出 Markdown / JSON、删除时间段）与搜索框。搜索框搜的是当前页的内容。三个页面的排版约定写在 `MainWindowStyle.swift` 开头：记忆页是浅灰的底上放卡片，活动与屏幕记录是时间流，直接排在窗口背景上。
-  - 详情在右侧的 Inspector 里，点一条才出现，关掉后内容区恢复完整宽度。
-  - **活动**（`ActivityDayView`）：一天一页。顶部固定的日期（前一天、后一天、回到今天、点日期选一天），下面是这一天的总结（有才显示，不会为了填这一块调用模型）、按时间排列的活动（时间、标题、摘要、应用、一张这段时间的截图；离开与暂停的时段是很轻的一行）、你写的笔记。不显示活动分类与颜色。Inspector 里有这段时间的截图、证据、隐私等级、编辑与删除。这一天没有活动时说明原因：没有屏幕记录、已暂停记录、还没整理完、记忆生成没有开启是四种不同的画面（`DayStatus`）。
+  - 工具栏只有一层：中间是导航（⌘1 / ⌘2 / ⌘3），右侧是当前页的一两个操作、"更多"菜单（导出 Markdown / JSON、删除时间段）与搜索框。搜索框搜的是当前页的内容。
+  - **三个页面同一种排版**（约定写在 `MainWindowStyle.swift` 开头，2026-12-06 统一）：浅灰的底（`Surface.canvas`）一直铺到工具栏下面，窗口从上到下是同一种底色；内容是同宽的一栏（`PageLayout.boardWidth`，窄窗口换成窄边距），由白色的卡片（`Card`）组成；页面顶部的一条（记忆的分类、活动的日期、屏幕记录的时间范围）都用 `PageBar`。分类与时间范围是 `TabStrip`：放不下时先换成紧凑的间距，还放不下（最小窗口开着详情、文字较长的语言）换成一个以当前项为标题的菜单，任何宽度下每一项都点得到（[英文 · 深色 · 最小窗口](assets/main-window/min-window-en-dark.png)）。
+  - **方向键**在三个页面上都能移动选择（`arrowKeyNavigation`）：内容区可以获得键盘焦点，点了一行或页面刚出现时焦点落在内容区；焦点在搜索框里时方向键仍归搜索框。记忆页的先后由各行自己报上来（`RowOrderKey`），所以跟着分组、折叠与分栏走；屏幕记录的缩略图左右是前后一张、上下是上一排下一排。移到屏幕外的一条会滚进来。
+  - 详情在右侧的 Inspector 里，点一条才出现，关掉后内容区恢复完整宽度。三个页面的详情同样的层次：这一条本身与常用操作在上，下面各节（相关的内容、详细信息）靠留白与小标题分开。开合由 `SelectionInspector` 管：系统在每次开合动画结束时把状态写回绑定，收起动画进行中设成"打开"会被丢掉，所以它记住"自己发起了一次收起、还没等到完成信号"，据此区分迟到的完成信号与用户自己收起，不靠时间窗口。
+  - **活动**（`ActivityDayView`，[截图](assets/main-window/activity-day.png)、[详情](assets/main-window/activity-inspector.png)、[还没整理完](assets/main-window/activity-not-processed.png)）：一天一页。顶部固定的日期（前一天、后一天、回到今天、点日期选一天），下面是三张卡片：这一天的总结（有才显示，不会为了填这一块调用模型）、按时间排列的活动（时间、标题、摘要、应用、一张这段时间的截图；离开与暂停的时段是很轻的一行）、你写的笔记。不显示活动分类与颜色。Inspector 里有这段时间的截图、证据、隐私等级、编辑与删除。这一天没有活动时说明原因：没有屏幕记录、已暂停记录、还没整理完、记忆生成没有开启是四种不同的画面（`DayStatus`）。
   - **记忆**（`MemoryPageView`，2026-12-06 重新排版）：顶部一排分类：综合 / 工作 / 社交 / 目标 / 健康 / 财务，默认是综合，没有"全部"。页面是浅灰的底（`Surface.canvas`）上放白色的卡片（`Card`），一张卡片是一组内容；卡片里的条目正文在左，日期、受保护的标记与不对外开放的等级（L3、L4）很轻地写在右侧，L2 及以下只在详情里显示。各分类按内容的性质排版（`MemoryCategoryLayouts.swift` 与 `MemoryOrganizer`，只用已有的分区、小节、状态、时间与结构化字段，不调用模型、不推断实体）：
     - **综合**是个人信息页：用户手写的笔记与"当前状态"（字大一号）在最上面，其余小节各一张卡片，宽度够时排成两栏，不写日期；"工作概况"等概括别的分类的小节，标题右侧有去那个分类的入口（[截图](assets/main-window/memory-general.png)、[深色](assets/main-window/memory-general-dark.png)）。
     - **工作**一个项目一张卡片（小节名即项目名），最近有变化的在前；超过四条的项目只先显示最近三条，"显示全部 N 条"展开（[截图](assets/main-window/memory-work.png)）。条目开头的〔决策〕〔待解决〕排成小标记。
     - **目标**：长期目标在最上面（字大一号），计划、决策与自定义的小节并排，已完成的单独一张、用次要颜色；不显示完成百分比（[截图](assets/main-window/memory-goals.png)）。
     - **健康**按小节的卡片，两栏，每条带日期（[截图](assets/main-window/memory-health.png)）。
-    - **财务**：有截至日金额的条目（余额、资产、持仓）在最上面排成一排数字，其余按小节是一笔一笔的记录，金额与日期在右；不做合计（[截图](assets/main-window/memory-finance.png)）。
-    - 各分类里已撤下的记忆收在页面最下面的"历史 · 已撤下 N 条"里，点开才列出。折叠内容的展开状态在 `MemoryPageModel.expanded`，换分类时清空。
+    - **财务**：有截至日金额的条目（余额、资产、持仓）在最上面各一张卡片，其余按小节是一笔一笔的记录；不做合计（[截图](assets/main-window/memory-finance.png)）。**同一个日期、同一个金额只出现一次，句子不改写**（`MemoryOrganizer.financeDisplay`）：写入时由 Amai 补在末尾的标注（"（截至 日期）""〔金额 币种〕"）不重复显示；句子里自己写着金额的，把那一处加重（余额卡片里放大），旁边不再列一遍；句子里没有的，才由结构化字段补在右侧。详情里始终是完整的原文。
+    - 各分类里已撤下的记忆收在页面最下面的"历史 · 已撤下 N 条"里，点开才列出。条目很多的小节只先显示前 8 条，人物超过二十来位时只先显示 18 张名片，都有"显示全部"（[数据很多时的工作页](assets/main-window/large-work.png)）。折叠内容的展开状态在 `MemoryPageModel.expanded`，换分类时清空。没有内容的分类是居中的空状态（[社交](assets/main-window/empty-social.png)）。
     - **搜索**总是在所有分类里找（人物也一样），结果按分类各一张卡片、当前分类在前，每条标出小节（[截图](assets/main-window/memory-search.png)）。
     - **记忆详情**（`MemoryInspectorView.swift`，[截图](assets/main-window/memory-work-inspector.png)）分三层：这条记忆本身（位置、正文、编辑 / 确认与"更多"里的撤下 / 删除、一行"受不受你的保护"）；它和什么有关（相关人物、证据）；关于这条记录（隐私等级、来源日期、结构化字段、由来、更新时间，以及点开才读的历史版本）。较长的解释放在悬停提示里。
   - **记忆 · 社交按人物组织（ADR-0016，2026-12-06）**：社交分类最上面是人物名片，最近有关联记忆变化的在前；一张名片是名称首字的圆形标记（中性颜色，不按人着色）、名称与别名、关系 · 机构、"N 条记忆 · 最近 <日期>"，没有头像与统计（[截图](assets/main-window/memory-social-people.png)）。
@@ -152,12 +154,12 @@ Memory Schema v1（ADR-0006）：每个分区一个 Markdown 文件；`MemoryLib
     - **任何分类的记忆详情**里都有"相关人物"：一人一行，点开跳到人物页，右侧可以解除关联；标题旁的"+"添加已有的人或新建并关联。工具栏的搜索在任何分类里都同时找人物，人物在前、记忆在后；社交分类的"+"可以新建记忆或新建人物。
     - 界面只呈现存储层给出的关联，不从文字里比对人名。读写经 `MemoryManagementEnvironment.people`（`PeopleEnvironment`）注入，一律以用户本人身份；为 nil 时社交分类退回按小节显示。状态与操作在 `MemoryPageModel+People.swift`，视图在 `PeopleViews.swift`，路由是 `MainWindowModel.showPerson(id:)`。删除时间段的确认面板会列出将一并删除的人物档案。
     - 隔离预览的合成数据里有七份人物档案与四条未关联的社交记忆；`--tour-only people` 截取人物相关的画面，`--tour-only flow` 走查打开、编辑、关联与解除、合并与撤销、新建、删除，`--preview-identify fail` 看识别失败的样子。
-  - **屏幕记录**（`ScreenHistoryView`）：时间范围与应用筛选；没有关键词时是按时间分组的缩略图（同一天按小时，跨天按日期），有关键词时是带摘录的列表。没有截图的记录在缩略图的位置显示文字摘录并标明原因（没保存、没能脱敏、已过期、损坏）。Inspector 里是大图、屏幕文字与逐块的等级调整；识别状态、辅助功能读到的文字、各种标识收在最下面的"技术细节"里。页面按"时间 → 一组记录 → 一条记录"组织，以后加入其他设备或感知方式时多一个筛选项即可；这一版只有屏幕。
+  - **屏幕记录**（`ScreenHistoryView`，[截图](assets/main-window/screen-history.png)、[详情](assets/main-window/screen-history-inspector.png)、[检索](assets/main-window/screen-history-search.png)）：时间范围与应用筛选；没有关键词时是按时间分组的缩略图（同一天按小时，跨天按日期），一张缩略图是一张小卡片；有关键词时是一张卡片里带摘录的列表。没有截图的记录在缩略图的位置显示文字摘录并标明原因（没保存、没能脱敏、已过期、损坏）。Inspector 里是大图、屏幕文字与逐块的等级调整；识别状态、辅助功能读到的文字、各种标识收在最下面的"技术细节"里。页面按"时间 → 一组记录 → 一条记录"组织，以后加入其他设备或感知方式时多一个筛选项即可；这一版只有屏幕。
   - 路由集中在 `MainWindowModel`：证据跳转（记忆 → 活动 / 屏幕记录）、助手回答里的来源（某个分类，或某一天的活动）、活动页发起的时间段删除（走屏幕记录的删除流程：先预览、再单独确认，删完各页重新读取）、工具栏的搜索框。
   - 视图都在 `AmaiMemoryUI`，状态与操作在三个视图模型里（`ActivityPageModel`、`MemoryPageModel`、`ObservationBrowserModel`），存储操作以闭包注入（`MemoryManagementEnvironment`、`ObservationBrowserEnvironment`）；视图不直接接触数据库。
   - **还没有切换到主数据库的安装**（`AppModel.memoryTruthIsDatabase == false`）仍用旧窗口 `MemoryBrowserView`：侧栏的时间线、每日总结与五个 Markdown 分区（加上屏幕记录页）。那里 Markdown 仍是记忆的真相、活动只在旧抽取层的存储里，换成新窗口会让这些用户看不到自己的数据。所有安装切换之后，旧窗口与 App 里的旧时间线（`TimelineView.swift`）可以一起删除。
-  - 其余截图（隔离预览里的合成数据，`docs/assets/main-window/`）：[活动](assets/main-window/activity-day.png)、[活动 · 详情](assets/main-window/activity-inspector.png)、[活动 · 还没整理完](assets/main-window/activity-not-processed.png)、[屏幕记录](assets/main-window/screen-history.png)、[屏幕记录 · 详情](assets/main-window/screen-history-inspector.png)、[屏幕记录 · 检索](assets/main-window/screen-history-search.png)、[英文 · 深色](assets/main-window/activity-inspector-en-dark.png)。
-  - 隔离预览（`--memory-preview <目录>`）打开的是新窗口：在预览目录里建一个独立的主数据库并写入合成数据（`PreviewDatabaseSeed`，全部是编出来的内容，包含各种边界情况）。`--memory-preview-tour <输出目录>` 依次截取三个页面、各记忆分类、Inspector、空状态与不同窗口大小（`MainWindowTour`；`--tour-appearance light|dark`、`--tour-only <前缀>`），`--tour-only flow` 在真实窗口里走查证据跳转、助手引用跳转、编辑、删除与隐私调整并把结果记进 `tour.log`。`--preview-recording paused|generation-off` 用来看活动页的另外两种状态；`--memory-preview-legacy` 不建库，用来检查旧窗口。
+  - 截图都来自隔离预览里的合成数据（`docs/assets/main-window/`）；另有[活动详情 · 英文 · 深色](assets/main-window/activity-inspector-en-dark.png)。
+  - 隔离预览（`--memory-preview <目录>`）打开的是新窗口：在预览目录里建一个独立的主数据库并写入合成数据（`PreviewDatabaseSeed`，全部是编出来的内容，包含各种边界情况）。`--memory-preview-tour <输出目录>` 依次截取三个页面、各记忆分类、Inspector、空状态与不同窗口大小（`MainWindowTour`；`--tour-appearance light|dark`、`--tour-only <前缀>`），`--tour-only flow` 在真实窗口里走查证据跳转、助手引用跳转、编辑、删除与隐私调整并把结果记进 `tour.log`。`--preview-recording paused|generation-off` 用来看活动页的另外两种状态；`--memory-preview-legacy` 不建库，用来检查旧窗口。`--preview-scale empty|large` 换成空库或数据很多的合成数据（几百条记忆、十几个项目、几十份人物档案），用来检查空状态与大量数据下的排版；`--tour-only flow` 还会检查 Inspector 的连续开合与三个页面的方向键（往窗口发真实的按键）。
 - **运行状态**：采集、抽取、记忆、整理的详细指标在"设置 → 运行状态"；菜单中出现异常时的"查看运行状态…"直接打开该页。
 - 不包含业务逻辑；通过各层公开接口工作。
 

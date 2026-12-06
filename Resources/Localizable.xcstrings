@@ -410,6 +410,22 @@
         }
       }
     },
+    "%lld 条记忆": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld memories"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "記憶 %lld 件"
+          }
+        }
+      }
+    },
     "%lld 条记忆 · 最近 %@": {
       "localizations": {
         "en": {
@@ -544,18 +560,18 @@
         }
       }
     },
-    "1 条": {
+    "1 条记忆": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "1"
+            "value": "1 memory"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "1 件"
+            "value": "記憶 1 件"
           }
         }
       }
@@ -10699,6 +10715,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "昨日"
+          }
+        }
+      }
+    },
+    "显示全部 %lld 位": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show all %lld people"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 人すべて表示"
           }
         }
       }

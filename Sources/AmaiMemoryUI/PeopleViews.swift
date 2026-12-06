@@ -19,8 +19,8 @@ struct SocialPeopleLayout: View {
     @Bindable var model: MemoryPageModel
     @Environment(\.locale) private var locale
 
-    /// 有人物时，"尚未关联人物"先只显示这么多条。
-    static let unlinkedPreview = 5
+    /// "尚未关联人物"先只显示这么多条：有人物时它是次要内容，少显示几条；没有人物时它是这一页的主要内容，多显示一些。
+    static func unlinkedPreview(hasPeople: Bool) -> Int { hasPeople ? 5 : 20 }
 
     var body: some View {
         if !model.notes.isEmpty { MemoryNotesBlock(notes: model.notes) }
@@ -31,8 +31,14 @@ struct SocialPeopleLayout: View {
         }
     }
 
+    /// 人物很多时先显示这么多张名片（最近有动静的在前），其余的点"显示全部"。
+    static let peoplePreview = 18
+
     private var people: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        let all = model.people.overview
+        let collapsible = all.count > Self.peoplePreview + 3
+        let expanded = !collapsible || model.isExpanded("people")
+        return VStack(alignment: .leading, spacing: 10) {
             BoardHeading(
                 title: String(localized: "人物"),
                 detail: model.people.overview.isEmpty ? nil : MemoryCountText.people(model.people.overview.count)
@@ -45,13 +51,19 @@ struct SocialPeopleLayout: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             } else {
-                PersonCardGrid(people: model.people.overview, model: model)
+                PersonCardGrid(people: expanded ? all : Array(all.prefix(Self.peoplePreview)), model: model)
+                if collapsible {
+                    DisclosureLine(title: expanded ? String(localized: "收起") : MemoryCountText.showAllPeople(all.count), expanded: expanded) {
+                        model.toggleExpanded("people")
+                    }
+                    .padding(.leading, BoardLayout.inset - CardLayout.inset)
+                }
             }
         }
     }
 
-    /// 需要用户过目的内容：合并建议与没有关联到任何人的社交记忆。后者一条都不能少——没有人物时全部列出，
-    /// 有人物时先显示最近的几条，其余的点开。
+    /// 需要用户过目的内容：合并建议与没有关联到任何人的社交记忆。后者一条都不能少——先显示前面的一部分，
+    /// 其余的点"显示全部"；条数不多时直接全部列出。
     @ViewBuilder
     private var pending: some View {
         let records = model.unlinkedSocial
@@ -71,10 +83,11 @@ struct SocialPeopleLayout: View {
     private func unlinked(_ records: [MemoryRecord]) -> some View {
         let language = MemoryOrganizer.language(for: locale)
         let ordered = MemoryOrganizer.sections(records, category: "social", language: language).flatMap(\.memories)
-        let collapsible = !model.people.overview.isEmpty && ordered.count > Self.unlinkedPreview + 1
-        let hidesSelection = ordered.dropFirst(Self.unlinkedPreview).contains { $0.id == model.selection }
+        let preview = Self.unlinkedPreview(hasPeople: !model.people.overview.isEmpty)
+        let collapsible = ordered.count > preview + 1
+        let hidesSelection = ordered.dropFirst(preview).contains { $0.id == model.selection }
         let expanded = !collapsible || model.isExpanded("unlinked") || hidesSelection
-        let shown = expanded ? ordered : Array(ordered.prefix(Self.unlinkedPreview))
+        let shown = expanded ? ordered : Array(ordered.prefix(preview))
         return Card {
             VStack(alignment: .leading, spacing: 0) {
                 CardHeader(
@@ -354,9 +367,12 @@ struct PersonPageView: View {
         VStack(spacing: 0) {
             backBar
             if let page = model.personPage {
-                PageScroll(maxWidth: PageLayout.boardWidth) {
-                    content(page)
-                        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { contentWidth = $0 }
+                ScrollViewReader { proxy in
+                    PageScroll {
+                        content(page)
+                            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { contentWidth = $0 }
+                    }
+                    .revealsSelection(model.selection, with: proxy)
                 }
             } else {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -384,7 +400,7 @@ struct PersonPageView: View {
         .buttonStyle(.plain)
         .help("回到人物列表")
         .frame(maxWidth: PageLayout.boardWidth, alignment: .leading)
-        .padding(.horizontal, PageLayout.horizontalPadding)
+        .padding(.horizontal, PageLayout.padding(forWidth: contentWidth + 2 * PageLayout.narrowPadding))
         .padding(.top, 6)
         .frame(maxWidth: .infinity)
     }

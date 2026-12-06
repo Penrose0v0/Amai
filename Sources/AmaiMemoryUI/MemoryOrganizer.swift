@@ -223,16 +223,70 @@ enum MemoryOrganizer {
         return Amount(amount: amount, currency: currency, date: date, isAsOf: false)
     }
 
-    /// 列表里显示的正文。财务条目写入时会在末尾补上"〔金额 币种〕"的标注；金额已经单独列在右侧，
-    /// 列表里就不再重复这一段（详情里仍是完整的原文）。只去掉与结构化字段逐字相同的标注。
+    /// 列表里显示的正文。财务条目写入时，Amai 会在末尾补上"（截至 日期）""〔金额 币种〕"这样的标注，保证文字里看得到日期与币种；
+    /// 这些已经在结构化字段里，列表按字段显示，就不再重复这几段（详情里仍是完整的原文，存储的文字不变）。
+    /// 只去掉与结构化字段逐字相同、由写入时补上的标注；用户或模型自己写在句子里的日期与金额原样保留。
     static func listText(_ record: MemoryRecord) -> String {
-        guard let amount = record.attributes["amount"], let currency = record.attributes["cur"] ?? record.attributes["currency"] else {
-            return record.text
+        guard let amount = record.attributes["amount"] else { return record.text }
+        var text = record.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        func dropSuffix(_ suffix: String) -> Bool {
+            guard text.hasSuffix(suffix), text.count > suffix.count else { return false }
+            text = String(text.dropLast(suffix.count)).trimmingCharacters(in: .whitespaces)
+            return true
         }
-        let suffix = "〔\(amount) \(currency)〕"
-        let trimmed = record.text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard trimmed.hasSuffix(suffix), trimmed.count > suffix.count else { return record.text }
-        return String(trimmed.dropLast(suffix.count)).trimmingCharacters(in: .whitespaces)
+        if let currency = record.attributes["cur"] ?? record.attributes["currency"] { _ = dropSuffix("〔\(amount) \(currency)〕") }
+        if let date = record.attributes["asof"] ?? record.attributes["txn"], !date.isEmpty {
+            // 三种记忆语言各自的写法，见 `MemoryWriter.financeEntry`。
+            let annotations = [
+                "（截至 \(date)）", "(as of \(date))", "（\(date) 時点）",
+                "（交易日 \(date)）", "(transaction date \(date))", "（取引日 \(date)）",
+            ]
+            for annotation in annotations where dropSuffix(annotation) { break }
+        }
+        return text
+    }
+
+    /// 一条带金额的财务条目在列表里怎么显示：文字，以及文字里没有说、需要由结构化字段补上的部分。
+    /// 原则是同一个日期、同一个金额只出现一次，而且不改写句子：句子里已经写着金额的，把那一处加重显示；
+    /// 句子里没有的，才在旁边单独列出。
+    struct FinanceDisplay: Equatable {
+        let amount: Amount
+        /// 列表里显示的文字（`listText` 去掉开头的标签之后）。
+        let text: String
+        /// 文字里写着这笔金额的位置；没有写时为 nil。
+        let amountRange: Range<String.Index>?
+        /// 文字里没有写这个日期，需要单独列出。
+        let showsDate: Bool
+
+        /// 文字里没有写金额，需要单独列出。
+        var showsAmount: Bool { amountRange == nil }
+    }
+
+    static func financeDisplay(_ record: MemoryRecord) -> FinanceDisplay? {
+        guard let amount = amount(record), let raw = record.attributes["amount"]?.trimmingCharacters(in: .whitespaces) else { return nil }
+        let text = leadingTag(listText(record)).body
+        let range = [amount.amount, raw].lazy.compactMap { numberRange(of: $0, in: text) }.first
+        let showsDate = amount.date.map { !text.contains($0) } ?? false
+        return FinanceDisplay(amount: amount, text: text, amountRange: range, showsDate: showsDate)
+    }
+
+    /// 一个数字在文字里作为完整的数出现的位置：前后不能紧挨着别的数字（"1,204,300" 里的 "204" 不算）。
+    static func numberRange(of number: String, in text: String) -> Range<String.Index>? {
+        guard !number.isEmpty else { return nil }
+        var start = text.startIndex
+        while let range = text.range(of: number, range: start..<text.endIndex) {
+            let before = range.lowerBound > text.startIndex ? text[text.index(before: range.lowerBound)] : nil
+            let after = range.upperBound < text.endIndex ? text[range.upperBound] : nil
+            let afterNext = after.flatMap { _ in
+                let next = text.index(after: range.upperBound)
+                return next < text.endIndex ? text[next] : nil
+            }
+            let joinedBefore = before.map { $0.isNumber || $0 == "," || $0 == "." } ?? false
+            let joinedAfter = after.map { $0.isNumber || (($0 == "," || $0 == ".") && (afterNext?.isNumber ?? false)) } ?? false
+            if !joinedBefore, !joinedAfter { return range }
+            start = range.upperBound
+        }
+        return nil
     }
 
     /// 一条记忆说的是哪一天：最近的来源日期；没有来源日期时是它最近一次变化的那一天。

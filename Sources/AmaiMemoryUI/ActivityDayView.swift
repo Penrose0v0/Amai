@@ -4,8 +4,10 @@ import SwiftUI
 
 /// 活动页：你做了什么。一天一页——这一天的总结、按时间排列的活动、你写的笔记都在同一页里。
 ///
+/// 排版与另外两页相同（`MainWindowStyle.swift`）：浅灰的底上放卡片——总结一张、这一天的活动一张、笔记一张。
 /// - 顶部是日期：前一天、后一天、回到今天，点日期可以直接选一天；
 /// - 活动按时间从早到晚，每条有时间、标题、摘要、用到的应用与一张这段时间的截图；离开与暂停的时段是很轻的一行；
+/// - 方向键在总结、活动与笔记之间移动选择；
 /// - 点一条活动、笔记或总结，右侧打开详情（截图、证据、隐私等级、编辑与删除）；关掉后页面恢复完整宽度；
 /// - 这一天没有（或还没有）活动时说明原因：没有屏幕记录、已暂停记录、还没整理完、记忆生成没有开启是不同的情况；
 /// - 没有日终总结时不显示总结，也不会为了填这一块去调用模型。
@@ -39,7 +41,15 @@ public struct ActivityDayView: View {
             if model.isReadOnly { MemoryPreviewBanner() }
             content
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .arrowKeyNavigation(selection: model.selection) { direction in
+                    guard model.searchResults == nil else { return false }
+                    let step = direction == .previous || direction == .up ? -1 : 1
+                    guard let target = ListNavigation.target(in: Self.order(model), from: model.selection, step: step) else { return false }
+                    Task { await model.select(target) }
+                    return true
+                }
         }
+        .pageCanvas()
         .selectionInspector(isPresented: model.selection != nil, deselect: { Task { await model.select(nil) } }) {
             ActivityInspector(model: model, openScreenHistory: openScreenHistory)
         }
@@ -95,6 +105,11 @@ public struct ActivityDayView: View {
         }
     }
 
+    /// 这一页上可选中的条目，按从上到下的先后：总结、活动、笔记。
+    static func order(_ model: ActivityPageModel) -> [DayItem] {
+        model.digests.map { .note($0.id) } + model.activities.map { .activity($0.id) } + model.userNotes.map { .note($0.id) }
+    }
+
     /// "删除时间段"的初值：这一天最近的一小时（今天是到现在为止的一小时）。范围由用户在面板里自己调整。
     static func suggestedEraseRange(day: Date, now: Date, calendar: Calendar) -> ClosedRange<Date> {
         let end: Date
@@ -113,20 +128,21 @@ public struct ActivityDayView: View {
         } else {
             VStack(spacing: 0) {
                 // 日期固定在页面顶部，不随内容滚走：往下翻看一天的活动时，仍然知道在看哪一天、也随时能翻天。
-                DayHeader(model: model)
-                    .frame(maxWidth: PageLayout.readingWidth)
-                    .padding(.horizontal, PageLayout.horizontalPadding)
-                    .padding(.top, 14)
-                    .padding(.bottom, 10)
-                    .frame(maxWidth: .infinity)
+                PageBar { DayHeader(model: model) }
+                    .padding(.bottom, 6)
                 // 内容滚到日期下面时才出现的一条细线：没有滚动时不需要分隔。
                 Divider().opacity(scrolled ? 1 : 0)
                 ScrollViewReader { proxy in
                     PageScroll(topAnchor: Self.topAnchor) {
-                        VStack(alignment: .leading, spacing: 24) {
+                        VStack(alignment: .leading, spacing: PageLayout.cardSpacing) {
                             day
                         }
                         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { contentWidth = $0 }
+                    }
+                    .onChange(of: model.selection) { _, selected in
+                        // 方向键移到屏幕外的一条时把它滚进来。
+                        guard let selected else { return }
+                        withAnimation(.easeInOut(duration: 0.15)) { proxy.scrollTo(Self.rowId(selected)) }
                     }
                     .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 4 } action: { _, isScrolled in
                         scrolled = isScrolled
@@ -143,6 +159,14 @@ public struct ActivityDayView: View {
 
     private static let topAnchor = "day-top"
 
+    /// 一条可选中的条目在滚动区域里的标识。
+    static func rowId(_ item: DayItem) -> String {
+        switch item {
+        case .activity(let id): id
+        case .note(let id): "note:\(id)"
+        }
+    }
+
     /// 今天默认停在最新的一条活动上（只在这一天第一次读出来时滚动一次，之后不抢用户的滚动位置）。
     private func scrollToLatest(_ proxy: ScrollViewProxy) {
         guard model.phase == .loaded, model.isToday, scrolledDay != model.day, let last = model.activities.last else { return }
@@ -157,11 +181,16 @@ public struct ActivityDayView: View {
                 .frame(maxWidth: .infinity)
                 .padding(.top, 40)
         } else if model.phase == .loaded || !model.activities.isEmpty {
-            if model.selection == nil { MemoryActionMessage(error: model.actionError, notice: model.notice).padding(.horizontal, PageLayout.rowInset) }
+            if model.selection == nil, model.actionError != nil || model.notice != nil {
+                MemoryActionMessage(error: model.actionError, notice: model.notice).padding(.horizontal, BoardLayout.inset)
+            }
             ForEach(model.digests) { digest in
-                DaySummaryBlock(note: digest, isSelected: model.selection == .note(digest.id)) {
-                    Task { await model.select(.note(digest.id)) }
+                Card {
+                    DaySummaryBlock(note: digest, isSelected: model.selection == .note(digest.id)) {
+                        Task { await model.select(model.selection == .note(digest.id) ? nil : .note(digest.id)) }
+                    }
                 }
+                .id(Self.rowId(.note(digest.id)))
             }
             timeline
             DayNotesSection(model: model)
@@ -177,21 +206,23 @@ public struct ActivityDayView: View {
         if model.activities.isEmpty {
             DayEmptyView(model: model, openScreenHistory: openScreenHistory)
         } else {
-            VStack(alignment: .leading, spacing: 2) {
-                ForEach(model.activities) { record in
-                    Group {
-                        if record.isPlaceholder {
-                            ActivityPlaceholderRow(record: record, model: model)
-                        } else {
-                            ActivityTimelineRow(record: record, model: model, showsThumbnail: contentWidth >= 560)
+            Card {
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(model.activities) { record in
+                        Group {
+                            if record.isPlaceholder {
+                                ActivityPlaceholderRow(record: record, model: model)
+                            } else {
+                                ActivityTimelineRow(record: record, model: model, showsThumbnail: contentWidth >= 560)
+                            }
                         }
+                        .id(record.id)
                     }
-                    .id(record.id)
                 }
-                if let status = model.dayStatus {
-                    QuietNotice(symbol: Self.symbol(status), text: footnote(status))
-                        .padding(.top, 10)
-                }
+            }
+            if let status = model.dayStatus {
+                QuietNotice(symbol: Self.symbol(status), text: footnote(status))
+                    .padding(.horizontal, BoardLayout.inset - PageLayout.rowInset)
             }
         }
     }
@@ -306,7 +337,7 @@ struct DayHeader: View {
             .buttonStyle(.borderless)
             .controlSize(.large)
         }
-        .padding(.horizontal, PageLayout.rowInset)
+        .padding(.horizontal, BoardLayout.inset)
     }
 
     /// "今天 · 星期六"；不是今天、昨天时只有星期。
@@ -326,11 +357,15 @@ struct DaySummaryBlock: View {
     let select: () -> Void
 
     var body: some View {
-        SelectableRow(isSelected: isSelected, action: select) {
+        SelectableRow(isSelected: isSelected, compact: true, verticalPadding: 10, action: select) {
             VStack(alignment: .leading, spacing: 8) {
-                Text("这一天的总结")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.secondary)
+                Label {
+                    Text("这一天的总结")
+                } icon: {
+                    Image(systemName: "text.alignleft")
+                }
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.secondary)
                 MarkdownView(note.body.trimmingCharacters(in: .whitespacesAndNewlines))
                     .textSelection(.disabled)
                     .lineSpacing(3)
@@ -349,7 +384,7 @@ struct ActivityTimelineRow: View {
     @Environment(\.locale) private var locale
 
     var body: some View {
-        SelectableRow(isSelected: model.selection == .activity(record.id)) {
+        SelectableRow(isSelected: model.selection == .activity(record.id), compact: true, verticalPadding: 10) {
             Task { await model.select(model.selection == .activity(record.id) ? nil : .activity(record.id)) }
         } content: {
             HStack(alignment: .top, spacing: 16) {
@@ -420,7 +455,7 @@ struct ActivityPlaceholderRow: View {
     @Environment(\.locale) private var locale
 
     var body: some View {
-        SelectableRow(isSelected: model.selection == .activity(record.id)) {
+        SelectableRow(isSelected: model.selection == .activity(record.id), compact: true, verticalPadding: 10) {
             Task { await model.select(model.selection == .activity(record.id) ? nil : .activity(record.id)) }
         } content: {
             HStack(alignment: .firstTextBaseline, spacing: 16) {
@@ -557,30 +592,33 @@ struct DayNotesSection: View {
     @Bindable var model: ActivityPageModel
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Divider().padding(.horizontal, PageLayout.rowInset).padding(.bottom, 14)
-            GroupHeader(title: String(localized: "笔记")) {
-                Button {
-                    model.beginNewNote()
-                } label: {
-                    Label("新建笔记", systemImage: "plus")
+        Card {
+            VStack(alignment: .leading, spacing: 0) {
+                CardHeader(title: String(localized: "笔记"), symbol: "pencil.line") {
+                    Button {
+                        model.beginNewNote()
+                    } label: {
+                        Label("新建笔记", systemImage: "plus")
+                    }
+                    .buttonStyle(.borderless)
+                    .disabled(model.isReadOnly)
                 }
-                .buttonStyle(.borderless)
-                .disabled(model.isReadOnly)
-            }
-            if model.userNotes.isEmpty {
-                Text("这一天还没有笔记。笔记按你写下的原样保存，只有你能修改。")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    .padding(.horizontal, PageLayout.rowInset)
-                    .padding(.top, 2)
-            }
-            ForEach(model.userNotes) { note in
-                SelectableRow(isSelected: model.selection == .note(note.id)) {
-                    Task { await model.select(model.selection == .note(note.id) ? nil : .note(note.id)) }
-                } content: {
-                    MarkdownView(note.body.trimmingCharacters(in: .whitespacesAndNewlines))
-                        .textSelection(.disabled)
+                if model.userNotes.isEmpty {
+                    Text("这一天还没有笔记。笔记按你写下的原样保存，只有你能修改。")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, CardLayout.inset)
+                        .padding(.top, 2)
+                        .padding(.bottom, 10)
+                }
+                ForEach(model.userNotes) { note in
+                    SelectableRow(isSelected: model.selection == .note(note.id), compact: true, verticalPadding: 9) {
+                        Task { await model.select(model.selection == .note(note.id) ? nil : .note(note.id)) }
+                    } content: {
+                        MarkdownView(note.body.trimmingCharacters(in: .whitespacesAndNewlines))
+                            .textSelection(.disabled)
+                    }
+                    .id(ActivityDayView.rowId(.note(note.id)))
                 }
             }
         }
@@ -602,11 +640,12 @@ struct ActivitySearchResults: View {
             ContentUnavailableView.search(text: model.keywords)
         } else {
             PageScroll {
-                VStack(alignment: .leading, spacing: 2) {
-                    MinorHeader(String(localized: "找到 \(results.count) 条活动"))
-                        .padding(.bottom, 8)
-                    ForEach(results) { record in
-                        SelectableRow(isSelected: false) {
+                VStack(alignment: .leading, spacing: 10) {
+                    BoardHeading(title: String(localized: "找到 \(results.count) 条活动"), minor: true)
+                    Card {
+                      LazyVStack(alignment: .leading, spacing: 0) {
+                        ForEach(results) { record in
+                        SelectableRow(isSelected: false, compact: true, verticalPadding: 9) {
                             Task { await model.show(activityId: record.id, day: record.day) }
                         } content: {
                             VStack(alignment: .leading, spacing: 4) {
@@ -624,6 +663,8 @@ struct ActivitySearchResults: View {
                                 }
                             }
                         }
+                        }
+                      }
                     }
                 }
             }
@@ -675,7 +716,8 @@ struct ActivityDetailView: View {
     private var editable: Bool { !model.isReadOnly && !model.isWorking }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: 22) {
+          VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 6) {
                 Text(record.displayTitle)
                     .font(.title3.weight(.semibold))
@@ -704,39 +746,52 @@ struct ActivityDetailView: View {
                 if model.isWorking { ProgressView().controlSize(.small) }
             }
             MemoryActionMessage(error: model.actionError, notice: model.notice)
-
-            if let frames = model.frameLoader, let images = model.imageLoader {
-                ActivityScreenshots(record: record, frames: frames, images: images, calendar: model.displayCalendar)
-                if let openScreenHistory {
-                    Button("在屏幕记录中查看这段时间") { openScreenHistory(record.start, record.end) }
-                        .buttonStyle(.link)
+            if record.isUserProtected {
+                Label {
+                    Text("受你的保护：之后的整理只能延长它的时间、补充来源，不会改写或删除它。")
+                        .fixedSize(horizontal: false, vertical: true)
+                } icon: {
+                    Image(systemName: "lock.fill")
                 }
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            } else if !record.isPlaceholder {
+                Label {
+                    Text("由 Amai 根据屏幕内容整理，可能有误。你编辑之后，它就受你的保护。")
+                        .fixedSize(horizontal: false, vertical: true)
+                } icon: {
+                    Image(systemName: "sparkles")
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
             }
-
+          }
+            // 与记忆的详情同样的三层：这条活动本身；它和什么有关（截图、证据）；关于这条记录。
             Divider()
-            VStack(alignment: .leading, spacing: 8) {
-                DerivedPrivacyRow(level: record.privacyLevel, basis: record.privacyBasis, editable: editable) { level in
-                    Task { await model.setActivityLevel(level) }
-                }
-                MemoryFactRow(label: String(localized: "由来")) { Text(MemoryLabels.origin(record.origin)) }
-                if let confidence = record.confidence {
-                    MemoryFactRow(label: String(localized: "置信度")) {
-                        Text(confidence.formatted(.percent.precision(.fractionLength(0)).locale(locale)))
+            if let frames = model.frameLoader, let images = model.imageLoader {
+                VStack(alignment: .leading, spacing: 10) {
+                    ActivityScreenshots(record: record, frames: frames, images: images, calendar: model.displayCalendar)
+                    if let openScreenHistory {
+                        Button("在屏幕记录中查看这段时间") { openScreenHistory(record.start, record.end) }
+                            .buttonStyle(.link)
+                            .font(.callout)
                     }
                 }
             }
-            if record.isUserProtected {
-                Label("受你的保护：之后的整理只能延长它的时间、补充来源，不会改写或删除它。", systemImage: "lock.fill")
-                    .font(.callout)
-                    .fixedSize(horizontal: false, vertical: true)
-            } else if !record.isPlaceholder {
-                Text("由 Amai 根据屏幕内容整理，可能有误。你编辑之后，它就受你的保护。")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            Divider()
             EvidenceSection(phase: model.evidence, canOpen: model.canOpenEvidence) { model.open($0) }
+            InspectorSection(title: String(localized: "详细信息")) {
+                VStack(alignment: .leading, spacing: 8) {
+                    DerivedPrivacyRow(level: record.privacyLevel, basis: record.privacyBasis, editable: editable) { level in
+                        Task { await model.setActivityLevel(level) }
+                    }
+                    MemoryFactRow(label: String(localized: "由来")) { Text(MemoryLabels.origin(record.origin)) }
+                    if let confidence = record.confidence {
+                        MemoryFactRow(label: String(localized: "置信度")) {
+                            Text(confidence.formatted(.percent.precision(.fractionLength(0)).locale(locale)))
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -841,15 +896,17 @@ struct NoteDetailView: View {
             }
             MemoryActionMessage(error: model.actionError, notice: model.notice)
             Divider()
-            VStack(alignment: .leading, spacing: 8) {
-                DerivedPrivacyRow(level: note.privacyLevel, basis: note.privacyBasis, editable: editable) { level in
-                    Task { await model.setNoteLevel(level) }
-                }
-                MemoryFactRow(label: String(localized: "由来")) {
-                    Text(note.isDayDigest ? String(localized: "系统生成") : MemoryLabels.origin(note.origin))
-                }
-                MemoryFactRow(label: String(localized: "更新于")) {
-                    Text(note.updatedAt.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened, locale: locale)))
+            InspectorSection(title: String(localized: "详细信息")) {
+                VStack(alignment: .leading, spacing: 8) {
+                    DerivedPrivacyRow(level: note.privacyLevel, basis: note.privacyBasis, editable: editable) { level in
+                        Task { await model.setNoteLevel(level) }
+                    }
+                    MemoryFactRow(label: String(localized: "由来")) {
+                        Text(note.isDayDigest ? String(localized: "系统生成") : MemoryLabels.origin(note.origin))
+                    }
+                    MemoryFactRow(label: String(localized: "更新于")) {
+                        Text(note.updatedAt.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened, locale: locale)))
+                    }
                 }
             }
         }

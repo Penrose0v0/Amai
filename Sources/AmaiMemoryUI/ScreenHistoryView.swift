@@ -4,8 +4,10 @@ import SwiftUI
 
 /// 屏幕记录页：Amai 实际看到了什么。主数据库里保存的屏幕记录——截图、应用、窗口标题与屏幕上的文字。
 ///
+/// 排版与另外两页相同（`MainWindowStyle.swift`）：浅灰的底上放卡片，内容与另外两页同宽。
 /// - 上方一行筛选：时间范围（今天 / 昨天 / 最近 7 天 / 自定义）与应用；关键词在窗口工具栏的搜索框里；
-/// - 没有关键词时是按时间分组的缩略图（同一天按小时，跨天按日期），每张下面是应用、时间与窗口标题；
+/// - 没有关键词时是按时间分组的缩略图（同一天按小时，跨天按日期），一张缩略图是一张小卡片，下面是应用、时间与窗口标题；
+/// - 方向键在缩略图之间移动选择（左右是前后一张，上下是上一排、下一排）；
 ///   没有截图的（没保存、没能脱敏、已过期）在缩略图的位置显示文字摘录并标明原因；
 /// - 有关键词时改成列表，每条带命中处的摘录；
 /// - 点一条，右侧打开详情：大图、屏幕文字、隐私等级的调整与删除；识别状态、辅助功能、标识等技术细节收在详情的最下面。
@@ -19,6 +21,7 @@ public struct ScreenHistoryView: View {
     let embedsSearchField: Bool
     /// 删除流程的面板由这个视图自己呈现。主窗口在最外层统一呈现（活动页也会发起删除），这里就不再呈现一次。
     let presentsEraseSheet: Bool
+    @State private var contentWidth: CGFloat = PageLayout.boardWidth
 
     public init(model: ObservationBrowserModel, embedsSearchField: Bool = false, presentsEraseSheet: Bool = true) {
         self.model = model
@@ -31,7 +34,24 @@ public struct ScreenHistoryView: View {
             ScreenHistoryFilterBar(model: model, embedsSearchField: embedsSearchField)
             content
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { contentWidth = $0 }
+                .arrowKeyNavigation(selection: model.selection) { direction in
+                    // 缩略图一排有几张：上下移动时跨一排。检索结果是一列。
+                    let isGrid = model.submitted?.keywords.isEmpty != false
+                    let row = isGrid ? ScreenRecordGrid.columns(forWidth: contentWidth) : 1
+                    let step: Int
+                    switch direction {
+                    case .previous: step = -1
+                    case .next: step = 1
+                    case .up: step = -row
+                    case .down: step = row
+                    }
+                    guard let target = ListNavigation.target(in: model.hits.map(\.id), from: model.selection, step: step) else { return false }
+                    Task { await model.select(target) }
+                    return true
+                }
         }
+        .pageCanvas()
         .selectionInspector(isPresented: model.selection != nil, deselect: { Task { await model.select(nil) } }) {
             ObservationInspector(model: model)
         }
@@ -89,9 +109,10 @@ struct ScreenHistoryFilterBar: View {
     let embedsSearchField: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        PageBar {
+          VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 10) {
-                TabStrip(items: ObservationTimeRange.allCases.map { ($0, $0.title) }, selection: model.timeRange) { model.timeRange = $0 }
+                TabStrip(items: ObservationTimeRange.allCases.map { ($0, $0.title) }, selection: model.timeRange, raised: true) { model.timeRange = $0 }
                 Spacer(minLength: 8)
                 if model.phase == .loading { ProgressView().controlSize(.small) }
                 if embedsSearchField { searchField }
@@ -103,12 +124,10 @@ struct ScreenHistoryFilterBar: View {
                     DatePicker("到", selection: $model.customEnd)
                 }
                 .fixedSize()
-                .padding(.horizontal, 12)
+                .padding(.horizontal, BoardLayout.inset)
             }
+          }
         }
-        .padding(.horizontal, ScreenRecordGrid.horizontalPadding - 12)
-        .padding(.top, 10)
-        .padding(.bottom, 6)
     }
 
     /// 应用筛选：菜单里只有这次打开以来在结果中出现过的应用，不是全部应用的清单。
@@ -251,26 +270,36 @@ struct ScreenRecordGrid: View {
     @Environment(\.locale) private var locale
     @Environment(\.calendar) private var calendar
 
-    static let horizontalPadding: CGFloat = 28
+    /// 一张缩略图卡片的最小宽度。
+    static let tileMinimum: CGFloat = 196
+
+    /// 内容区这么宽时一排放几张（与 `LazyVGrid` 的自适应列数相同的算法）：方向键上下移动时用。
+    static func columns(forWidth width: CGFloat) -> Int {
+        let inner = min(width - 2 * PageLayout.padding(forWidth: width), PageLayout.boardWidth)
+        return max(1, Int((inner + PageLayout.cardSpacing) / (tileMinimum + PageLayout.cardSpacing)))
+    }
 
     var body: some View {
         let byHour = ScreenRecordGrouping.isSingleDay(model.submitted, calendar: calendar)
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 26) {
-                ForEach(ScreenRecordGrouping.groups(model.hits, byHour: byHour, calendar: calendar)) { group in
-                    VStack(alignment: .leading, spacing: 12) {
-                        Text(title(group.start, byHour: byHour))
-                            .font(.title3.weight(.semibold))
-                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 190, maximum: 300), spacing: 16)], alignment: .leading, spacing: 20) {
-                            ForEach(group.hits) { ScreenRecordTile(hit: $0, model: model) }
+        ScrollViewReader { proxy in
+            PageScroll {
+                LazyVStack(alignment: .leading, spacing: 24) {
+                    ForEach(ScreenRecordGrouping.groups(model.hits, byHour: byHour, calendar: calendar)) { group in
+                        VStack(alignment: .leading, spacing: 10) {
+                            BoardHeading(title: title(group.start, byHour: byHour))
+                            LazyVGrid(
+                                columns: [GridItem(.adaptive(minimum: Self.tileMinimum, maximum: 340), spacing: PageLayout.cardSpacing, alignment: .top)],
+                                alignment: .leading, spacing: PageLayout.cardSpacing
+                            ) {
+                                ForEach(group.hits) { ScreenRecordTile(hit: $0, model: model).id($0.id) }
+                            }
                         }
                     }
+                    ScreenRecordFooter(model: model)
+                        .padding(.horizontal, BoardLayout.inset)
                 }
-                ScreenRecordFooter(model: model)
             }
-            .padding(.horizontal, Self.horizontalPadding)
-            .padding(.top, 10)
-            .padding(.bottom, 32)
+            .revealsSelection(model.selection, with: proxy)
         }
     }
 
@@ -300,7 +329,7 @@ struct ScreenRecordTile: View {
         Button {
             Task { await model.select(isSelected ? nil : hit.id) }
         } label: {
-            VStack(alignment: .leading, spacing: 7) {
+            VStack(alignment: .leading, spacing: 6) {
                 ScreenRecordPreview(hit: hit, loader: model.imageLoader)
                     .overlay(alignment: .bottomTrailing) {
                         if hit.count > 1 {
@@ -315,7 +344,7 @@ struct ScreenRecordTile: View {
                     }
                     .overlay {
                         RoundedRectangle(cornerRadius: 8, style: .continuous)
-                            .strokeBorder(isSelected ? Color.accentColor : Color.primary.opacity(hovering ? 0.22 : 0.10), lineWidth: isSelected ? 2.5 : 1)
+                            .strokeBorder(Color.primary.opacity(0.08), lineWidth: 1)
                     }
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 5) {
@@ -336,9 +365,20 @@ struct ScreenRecordTile: View {
                         .lineLimit(1)
                         .truncationMode(.middle)
                 }
-                .padding(.horizontal, 2)
+                .padding(.horizontal, 4)
+                .padding(.bottom, 3)
             }
-            .contentShape(Rectangle())
+            // 一张缩略图是一张小卡片，与另外两页的卡片同一种底与描边；选中时描边换成强调色。
+            .padding(6)
+            .background(Surface.card, in: RoundedRectangle(cornerRadius: Card<EmptyView>.radius, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: Card<EmptyView>.radius, style: .continuous)
+                    .strokeBorder(
+                        isSelected ? Color.accentColor : (hovering ? Color.primary.opacity(0.2) : Surface.cardBorder),
+                        lineWidth: isSelected ? 2 : 1
+                    )
+            }
+            .contentShape(RoundedRectangle(cornerRadius: Card<EmptyView>.radius, style: .continuous))
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
@@ -415,10 +455,13 @@ struct ScreenRecordList: View {
     @Environment(\.calendar) private var calendar
 
     var body: some View {
-        PageScroll(maxWidth: 860) {
-            LazyVStack(alignment: .leading, spacing: 2) {
+        ScrollViewReader { proxy in
+        PageScroll {
+            VStack(alignment: .leading, spacing: 10) {
+              Card {
+              LazyVStack(alignment: .leading, spacing: 0) {
                 ForEach(model.hits) { hit in
-                    SelectableRow(isSelected: model.selection == hit.id) {
+                    SelectableRow(isSelected: model.selection == hit.id, compact: true, verticalPadding: 9) {
                         Task { await model.select(model.selection == hit.id ? nil : hit.id) }
                     } content: {
                         HStack(alignment: .top, spacing: 14) {
@@ -456,11 +499,15 @@ struct ScreenRecordList: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                         }
                     }
+                    .id(hit.id)
                 }
-                ScreenRecordFooter(model: model)
-                    .padding(.horizontal, PageLayout.rowInset)
-                    .padding(.top, 12)
+              }
+              }
+              ScreenRecordFooter(model: model)
+                  .padding(.horizontal, BoardLayout.inset)
             }
+        }
+        .revealsSelection(model.selection, with: proxy)
         }
     }
 }

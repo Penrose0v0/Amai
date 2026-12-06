@@ -26,8 +26,18 @@ struct MemorySectionCard: View {
     var dimmed = false
     var unlinkFrom: PersonRecord?
     var link: Link?
+    /// 给了键就可以折叠：条目很多的小节只先显示前面的一部分，其余的点"显示全部"。展开状态记在 `MemoryPageModel.expanded` 里。
+    var collapseKey: String?
+
+    /// 可以折叠的小节收起时显示的条数。只多出一两条时不收。
+    static let previewCount = 8
 
     var body: some View {
+        let collapsible = collapseKey != nil && memories.count > Self.previewCount + 2
+        // 选中的那一条在收起的部分里时也展开：详情开着，列表里却找不到它，会让人摸不着头脑。
+        let hidesSelection = collapsible && memories.dropFirst(Self.previewCount).contains { $0.id == model.selection }
+        let expanded = !collapsible || hidesSelection || model.isExpanded(collapseKey ?? "")
+        let shown = expanded ? memories : Array(memories.prefix(Self.previewCount))
         Card {
             VStack(alignment: .leading, spacing: 0) {
                 CardHeader(title: title, symbol: symbol, detail: detail) {
@@ -46,8 +56,14 @@ struct MemorySectionCard: View {
                         .help("打开这个分类")
                     }
                 }
-                ForEach(memories) { record in
+                ForEach(shown) { record in
                     MemoryEntryRow(record: record, model: model, caption: caption, style: style, dimmed: dimmed, unlinkFrom: unlinkFrom)
+                }
+                if collapsible, !hidesSelection, let collapseKey {
+                    DisclosureLine(
+                        title: expanded ? String(localized: "收起") : String(localized: "显示全部 \(memories.count) 条"),
+                        expanded: expanded
+                    ) { model.toggleExpanded(collapseKey) }
                 }
             }
         }
@@ -90,13 +106,19 @@ struct MemoryProfileLayout: View {
                 memories: lead.memories, caption: .none, style: .lead
             )
         }
-        CardColumns(items: rest, twoColumns: twoColumns, weight: { MemoryOrganizer.weight($0.memories) }) { group in
+        CardColumns(items: rest, twoColumns: twoColumns, weight: { Self.weight($0) }) { group in
             MemorySectionCard(
                 model: model, title: group.title ?? String(localized: "其他"),
                 symbol: MemoryOrganizer.symbol(category: "general", key: group.key),
-                memories: group.memories, caption: .none, link: link(group)
+                memories: group.memories, caption: .none, link: link(group), collapseKey: "section:\(group.id)"
             )
         }
+    }
+
+    /// 分栏时估高度只算收起时看得见的那几条。
+    static func weight(_ group: MemoryOrganizer.Group) -> Double {
+        let collapsed = group.memories.count > MemorySectionCard.previewCount + 2
+        return MemoryOrganizer.weight(collapsed ? Array(group.memories.prefix(MemorySectionCard.previewCount)) : group.memories)
     }
 
     /// "工作概况"这样的小节是对另一个分类的概括：给一个去那个分类的入口。
@@ -168,7 +190,7 @@ struct MemoryGoalsLayout: View {
         if let longTerm {
             card(longTerm, style: .lead)
         }
-        CardColumns(items: rest, twoColumns: twoColumns, weight: { MemoryOrganizer.weight($0.memories) }) { card($0) }
+        CardColumns(items: rest, twoColumns: twoColumns, weight: { MemoryProfileLayout.weight($0) }) { card($0) }
         if let done {
             card(done, dimmed: true)
         }
@@ -178,7 +200,7 @@ struct MemoryGoalsLayout: View {
         MemorySectionCard(
             model: model, title: group.title ?? String(localized: "其他"),
             symbol: MemoryOrganizer.symbol(category: "goals", key: group.key),
-            memories: group.memories, style: style, dimmed: dimmed
+            memories: group.memories, style: style, dimmed: dimmed, collapseKey: "section:\(group.id)"
         )
     }
 }
@@ -193,11 +215,11 @@ struct MemorySectionsLayout: View {
     let twoColumns: Bool
 
     var body: some View {
-        CardColumns(items: groups, twoColumns: twoColumns, weight: { MemoryOrganizer.weight($0.memories) }) { group in
+        CardColumns(items: groups, twoColumns: twoColumns, weight: { MemoryProfileLayout.weight($0) }) { group in
             MemorySectionCard(
                 model: model, title: group.title ?? String(localized: "其他"),
                 symbol: MemoryOrganizer.symbol(category: category, key: group.key),
-                memories: group.memories
+                memories: group.memories, collapseKey: "section:\(group.id)"
             )
         }
     }
@@ -205,8 +227,10 @@ struct MemorySectionsLayout: View {
 
 // MARK: - 财务
 
-/// 财务：先是"现在有多少"——各小节里有截至日金额的条目（余额、资产、持仓）排成一排数字；
-/// 然后按小节是一笔一笔的记录，文字在左、金额与日期在右。不做合计：币种与口径可能不同，加起来的数字没有依据。
+/// 财务：先是"现在有多少"——各小节里有截至日金额的条目（余额、资产、持仓）各一张卡片，数字最显眼；
+/// 然后按小节是一笔一笔的记录。同一个日期、同一个金额只出现一次（`MemoryOrganizer.financeDisplay`）：
+/// 句子里已经写着的，把金额那一处加重；句子里没有的，才由结构化字段补在旁边。句子本身不改写。
+/// 不做合计：币种与口径可能不同，加起来的数字没有依据。
 struct MemoryFinanceLayout: View {
     @Bindable var model: MemoryPageModel
     let groups: [MemoryOrganizer.Group]
@@ -239,14 +263,15 @@ struct MemoryFinanceLayout: View {
                 MemorySectionCard(
                     model: model, title: part.group.title ?? String(localized: "其他"),
                     symbol: MemoryOrganizer.symbol(category: "finance", key: part.group.key),
-                    memories: part.split.entries
+                    memories: part.split.entries, collapseKey: "section:\(part.group.id)"
                 )
             }
         }
     }
 }
 
-/// 一个"现在有多少"的数字，自成一张卡片：属于哪个小节、金额、说的是什么、截至哪一天。点开是这条记忆的详情。
+/// 一个"现在有多少"的数字，自成一张卡片：属于哪个小节、数字、说的是什么、截至哪一天。点开是这条记忆的详情。
+/// 句子里写着金额时，卡片就是这句话，金额那一处放大；句子里没有金额时，数字单独一行，下面是这句话。
 struct BalanceTile: View {
     let record: MemoryRecord
     @Bindable var model: MemoryPageModel
@@ -258,12 +283,12 @@ struct BalanceTile: View {
     private var isSelected: Bool { model.selection == record.id }
 
     var body: some View {
-        let amount = MemoryOrganizer.amount(record)
+        let finance = MemoryOrganizer.financeDisplay(record)
         let shape = RoundedRectangle(cornerRadius: Card<EmptyView>.radius, style: .continuous)
         Button {
             Task { await model.select(isSelected ? nil : record.id) }
         } label: {
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 6) {
                     if let symbol {
                         Image(systemName: symbol)
@@ -274,29 +299,12 @@ struct BalanceTile: View {
                         .font(.subheadline.weight(.semibold))
                 }
                 .foregroundStyle(.secondary)
-                HStack(alignment: .firstTextBaseline, spacing: 5) {
-                    Text(verbatim: amount?.amount ?? "")
-                        .font(.system(size: 26, weight: .semibold).monospacedDigit())
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.6)
-                    if let currency = amount?.currency {
-                        Text(verbatim: currency)
-                            .font(.callout.weight(.medium))
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                .padding(.top, 2)
-                Text(MemoryOrganizer.leadingTag(MemoryOrganizer.listText(record)).body)
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(2)
-                    .multilineTextAlignment(.leading)
-                    .fixedSize(horizontal: false, vertical: true)
+                if let finance { statement(finance) }
                 Spacer(minLength: 0)
-                footnote(amount)
+                footnote(finance)
             }
             .padding(16)
-            .frame(maxWidth: .infinity, minHeight: 148, maxHeight: 148, alignment: .topLeading)
+            .frame(maxWidth: .infinity, minHeight: 112, maxHeight: 112, alignment: .topLeading)
             .background(Surface.card, in: shape)
             .background(isSelected ? Color.accentColor.opacity(0.14) : .clear, in: shape)
             .overlay {
@@ -310,11 +318,49 @@ struct BalanceTile: View {
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
         .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .selectableMemory(record.id)
     }
 
-    private func footnote(_ amount: MemoryOrganizer.Amount?) -> some View {
-        let caption = amount.map {
-            MemoryAmountView.caption($0, note: MemoryEntryRow.levelNote(record), now: model.currentTime, calendar: model.displayCalendar, locale: locale)
+    private static let figure = Font.system(size: 24, weight: .semibold).monospacedDigit()
+
+    @ViewBuilder
+    private func statement(_ finance: MemoryOrganizer.FinanceDisplay) -> some View {
+        if let range = finance.amountRange {
+            // 这句话本身就写着金额：原样显示，金额放大。
+            (Text(finance.text[..<range.lowerBound]).foregroundStyle(.secondary)
+                + Text(finance.text[range]).font(Self.figure).foregroundStyle(.primary)
+                + Text(finance.text[range.upperBound...]).foregroundStyle(.secondary))
+                .font(.callout)
+                .lineLimit(3)
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+        } else {
+            HStack(alignment: .firstTextBaseline, spacing: 5) {
+                Text(verbatim: finance.amount.amount)
+                    .font(Self.figure)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                if let currency = finance.amount.currency {
+                    Text(verbatim: currency)
+                        .font(.callout.weight(.medium))
+                        .foregroundStyle(.secondary)
+                }
+            }
+            Text(finance.text)
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .lineLimit(2)
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func footnote(_ finance: MemoryOrganizer.FinanceDisplay?) -> some View {
+        let caption = finance.map {
+            MemoryAmountView.caption(
+                $0.amount, showsDate: $0.showsDate, note: MemoryEntryRow.levelNote(record),
+                now: model.currentTime, calendar: model.displayCalendar, locale: locale
+            )
         } ?? ""
         return HStack(spacing: 5) {
             if record.isUserProtected {
@@ -400,10 +446,15 @@ struct MemoryRetiredBlock: View {
     }
 }
 
-/// "N 条""N 位"：一个的时候单独写（英文里单数与复数的写法不同）。
+/// "N 条记忆""N 位"：一个的时候单独写（英文里单数与复数的写法不同）。写明是"记忆"而不是只有一个数：
+/// 只写"N 条"在英文里译不出一个通用的量词，会只剩一个光秃秃的数字。
 enum MemoryCountText {
     static func items(_ count: Int) -> String {
-        count == 1 ? String(localized: "1 条") : String(localized: "\(count) 条")
+        count == 1 ? String(localized: "1 条记忆") : String(localized: "\(count) 条记忆")
+    }
+
+    static func showAllPeople(_ count: Int) -> String {
+        String(localized: "显示全部 \(count) 位")
     }
 
     static func people(_ count: Int) -> String {

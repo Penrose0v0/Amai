@@ -9,6 +9,7 @@ import SwiftUI
 /// - **屏幕记录**（`ScreenHistoryView`）：Amai 实际看到了什么。
 ///
 /// 工具栏只有一层：中间是导航，右侧是当前页面的一两个操作、"更多"菜单（导出、删除时间段）与搜索框。
+/// 三个页面同一种排版（`MainWindowStyle.swift`）：浅灰的底一直铺到工具栏下面，内容是同宽的一栏卡片。
 /// 详情在右侧的 Inspector 里，点开才出现。数据都来自主数据库，不读 Markdown 记忆。
 public struct MainWindowView: View {
     @Bindable var model: MainWindowModel
@@ -32,6 +33,9 @@ public struct MainWindowView: View {
                 }
             }
             .toolbar(removing: .title)
+            // 工具栏与页面用同一种底色：窗口从上到下是一整块浅灰，卡片与工具栏上的控件都浮在它上面。
+            .containerBackground(Surface.canvas, for: .window)
+            .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
             .searchable(text: $model.searchText, placement: .toolbar, prompt: Text(model.searchPrompt))
             .onSubmit(of: .search) { Task { await model.submitSearch() } }
             .background { shortcuts }

@@ -126,7 +126,12 @@ final class AppModel {
         do {
             guard try database.memoryTruthSwitchedAt() == nil else { return }
             let language = Locale.preferredLanguages.first.flatMap(MemoryLanguage.init(languageTag:)) ?? .default
-            try await PreviewDatabaseSeed.populate(database, language: PreviewDatabaseSeed.Language(rawValue: language.rawValue) ?? .zhHans)
+            // `--preview-scale empty|large`：空库与数据很多时的排版。
+            let args = CommandLine.arguments
+            let scale = args.firstIndex(of: "--preview-scale").flatMap { $0 + 1 < args.count ? PreviewDatabaseSeed.Scale(rawValue: args[$0 + 1]) : nil }
+            try await PreviewDatabaseSeed.populate(
+                database, language: PreviewDatabaseSeed.Language(rawValue: language.rawValue) ?? .zhHans, scale: scale ?? .normal
+            )
             try await database.markMemoryTruthDatabase()
         } catch {
             AmaiLog.logger("app").error("preview seed failed: \(String(describing: error), privacy: .public)")

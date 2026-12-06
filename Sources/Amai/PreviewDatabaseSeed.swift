@@ -17,15 +17,29 @@ enum PreviewDatabaseSeed {
 
     enum SeedError: Error, Equatable { case rejected(String) }
 
+    /// 写多少数据。`--preview-scale empty|large` 用来检查空状态与数据很多时的排版。
+    enum Scale: String, Sendable {
+        /// 平常的那一套。
+        case normal
+        /// 什么都不写：每一页都是空状态。
+        case empty
+        /// 平常的那一套之外，再加几百条记忆与几十份人物档案（十几个项目、有的项目几十条）。
+        case large
+    }
+
     /// 往一个空的主数据库里写入合成的感知数据、活动、记忆、笔记与来源关联。`now` 是"现在"，数据相对它往前排。
     /// `now` 不应晚于真实时间：删除一个时刻（墓碑）只覆盖真实的过去。数据库需要开在目录上（图像要有地方放）。
-    static func populate(_ database: AmaiDatabase, language: Language, now: Date = Date(), calendar: Calendar = .current) async throws {
+    static func populate(
+        _ database: AmaiDatabase, language: Language, scale: Scale = .normal, now: Date = Date(), calendar: Calendar = .current
+    ) async throws {
+        guard scale != .empty else { return }
         var seeder = PreviewSeeder(database: database, language: language, clock: SeedClock(now: now, calendar: calendar))
         try await seeder.writeObservations()
         try await seeder.writeActivities()
         try await seeder.writeNotes()
         try await seeder.writeMemories()
         try await seeder.writePeople()
+        if scale == .large { try await seeder.writeBulk() }
         // 放在最后：删除会留下墓碑，之后与那一刻重叠的活动就写不进去了。
         try await seeder.eraseOneMoment()
     }
@@ -596,6 +610,84 @@ private struct PreviewSeeder {
             age: 1.4, memories: [try memory("orbit-review")]
         )
         _ = try await found(tanaka, [PersonAttribute.relationship: ("房东", "Landlord", "大家")], age: 9.8, memories: [try memory("rent")])
+    }
+
+    // MARK: 大量数据
+
+    /// 检查数据很多时的排版用：十四个项目（最大的四十条）、每个分类几十条、六十条没有关联人物的社交记忆、四十份人物档案。
+    /// 内容是编号的占位句子，没有任何含义。
+    func writeBulk() async throws {
+        let privacy = DerivedPrivacy.inherited(floor: PrivacyFloor(level: .personal))
+        var serial = 0
+        func add(_ category: String, _ section: String?, _ text: Tri, attributes: [String: String] = [:]) async throws -> String {
+            serial += 1
+            let age = 0.3 + Double(serial) * 0.11
+            return try await database.createMemory(
+                MemoryWrite(category: category, section: section, text: t(text), attributes: attributes, privacy: privacy),
+                by: run(age), now: clock.ago(age)
+            ).id
+        }
+        for (project, count) in [40, 24, 16, 12, 9, 7, 6, 5, 4, 3, 3].enumerated() {
+            let name = t("合成项目 \(project + 1)", "Sample project \(project + 1)", "サンプル計画 \(project + 1)")
+            for index in 1...count {
+                let lead = index % 7 == 0 ? t("〔决策〕", "[Decision] ", "〔決定〕") : (index % 11 == 0 ? t("〔待解决〕", "[Open] ", "〔未解決〕") : "")
+                _ = try await add("work", name, (
+                    "\(lead)\(name)的第 \(index) 件事：这是一句用来检查排版的占位文字，长度和平常的记忆差不多",
+                    "\(lead)Item \(index) of \(name): a placeholder sentence about as long as an ordinary memory, used to check layout",
+                    "\(lead)\(name)の \(index) 件目：レイアウト確認用の文章で、ふだんの記憶と同じくらいの長さ"
+                ))
+            }
+        }
+        let general = [t("基本信息", "Basic information", "基本情報"), t("个人偏好", "Preferences", "好み"), t("其他", "Other", "その他")]
+        for index in 1...36 {
+            _ = try await add("general", general[index % general.count], (
+                "占位的个人信息第 \(index) 条\(index % 5 == 0 ? "，这一条特意写得长一些，用来看一张卡片里长短不一的条目排在一起是什么样子" : "")",
+                "Placeholder profile fact \(index)\(index % 5 == 0 ? ", deliberately longer to see how entries of different lengths sit together in one card" : "")",
+                "プロフィールの仮の項目 \(index)\(index % 5 == 0 ? "。長さの違う項目が 1 枚のカードに並んだときの見え方を確かめるため、わざと長くしてある" : "")"
+            ))
+        }
+        let goals = [t("长期目标", "Long-term goals", "長期目標"), t("计划", "Plans", "計画"), t("决策", "Decisions", "決定"), t("已完成", "Completed", "達成済み")]
+        for index in 1...28 {
+            _ = try await add("goals", goals[index % goals.count], ("占位的目标第 \(index) 条", "Placeholder goal \(index)", "仮の目標 \(index)"))
+        }
+        let health = [t("基本指标", "Basic metrics", "基本指標"), t("健康关注", "Health concerns", "気になること"), t("运动与饮食", "Exercise and diet", "運動と食事")]
+        for index in 1...27 {
+            _ = try await add("health", health[index % health.count], ("占位的健康记录第 \(index) 条", "Placeholder health note \(index)", "仮の健康メモ \(index)"))
+        }
+        let expenses = t("支出", "Expenses", "支出"), assets = t("资产", "Assets", "資産")
+        for index in 1...30 {
+            let amount = 1000 + index * 370
+            let date = clock.dayString(clock.day(-(index + 13)))
+            // 一半把金额与日期写在句子里，一半只有写入时补上的标注：两种都要排得整齐。
+            let text: Tri = index % 2 == 0
+                ? ("\(date) 占位的一笔支出 \(amount.formatted(.number.grouping(.automatic))) 日元", "Placeholder expense of \(amount.formatted(.number.grouping(.automatic))) yen on \(date)", "\(date) に仮の支出 \(amount.formatted(.number.grouping(.automatic))) 円")
+                : ("占位的一笔支出第 \(index) 笔（交易日 \(date)）〔\(amount) JPY〕", "Placeholder expense no. \(index) (transaction date \(date))〔\(amount) JPY〕", "仮の支出 \(index) 件目（取引日 \(date)）〔\(amount) JPY〕")
+            _ = try await add("finance", expenses, text, attributes: ["amount": String(amount), "cur": "JPY", "txn": date])
+        }
+        for index in 1...5 {
+            let amount = 50_000 * index + 1234
+            let date = clock.dayString(clock.day(-index))
+            _ = try await add("finance", assets, (
+                "占位的账户 \(index)（截至 \(date)）〔\(amount) JPY〕", "Placeholder account \(index) (as of \(date))〔\(amount) JPY〕", "仮の口座 \(index)（\(date) 時点）〔\(amount) JPY〕"
+            ), attributes: ["amount": String(amount), "cur": "JPY", "asof": date])
+        }
+        let social = [t("关系", "Relationships", "人間関係"), t("重要交流", "Key conversations", "重要なやりとり"), t("约定", "Commitments", "約束")]
+        for index in 1...60 {
+            _ = try await add("social", social[index % social.count], ("占位的社交记忆第 \(index) 条，没有关联到任何人", "Placeholder social memory \(index), not linked to anyone", "仮のソーシャル記憶 \(index)。誰にも関連付けられていない"))
+        }
+        for index in 1...40 {
+            let memory = try await add("social", social[0], ("占位人物 \(index) 是一位虚构的联系人", "Sample person \(index) is a made-up contact", "サンプル人物 \(index) は架空の知り合い"))
+            let age = 1.0 + Double(index) * 0.2
+            _ = try await database.createPerson(
+                PersonWrite(
+                    displayName: t("占位人物 \(index)", "Sample Person \(index)", "サンプル人物 \(index)"),
+                    aliases: index % 4 == 0 ? [t("别名 \(index)", "Alias \(index)", "別名 \(index)")] : [],
+                    attributes: index % 3 == 0 ? [:] : [PersonAttribute.relationship: t("虚构的联系人", "Made-up contact", "架空の知り合い")],
+                    privacy: privacy
+                ),
+                sources: [], memories: [memory], by: run(age), now: clock.ago(age)
+            )
+        }
     }
 
     /// 某个时刻的那次 Agent 运行。同一天创建的记忆来自同一次运行。

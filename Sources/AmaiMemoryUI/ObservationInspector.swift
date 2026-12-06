@@ -44,26 +44,27 @@ struct ObservationDetailView: View {
     private var busy: Bool { model.isApplyingPrivacy }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            ObservationScreenshot(load: model.imageLoader, observationId: detail.id)
-            header
-            notes
-            Button("删除…", role: .destructive) { Task { await model.beginErase() } }
-                .help("删除这条屏幕记录所在的时间段")
-            if let error = model.privacyError {
-                Label {
-                    Text("等级没有修改：\(error.message)")
-                } icon: {
-                    Image(systemName: "exclamationmark.triangle")
+        // 与另外两页的详情同样的层次：这条记录本身在上；下面各节靠留白与小标题分开，只在第一层后面画一条线。
+        VStack(alignment: .leading, spacing: 22) {
+            VStack(alignment: .leading, spacing: 14) {
+                ObservationScreenshot(load: model.imageLoader, observationId: detail.id)
+                header
+                notes
+                Button("删除…", role: .destructive) { Task { await model.beginErase() } }
+                    .help("删除这条屏幕记录所在的时间段")
+                if let error = model.privacyError {
+                    Label {
+                        Text("等级没有修改：\(error.message)")
+                    } icon: {
+                        Image(systemName: "exclamationmark.triangle")
+                    }
+                    .font(.callout)
+                    .foregroundStyle(.orange)
                 }
-                .font(.callout)
-                .foregroundStyle(.orange)
             }
             Divider()
             blocks
-            Divider()
             metadata
-            Divider()
             technical
         }
     }

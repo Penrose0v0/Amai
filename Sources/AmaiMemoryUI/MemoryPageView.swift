@@ -21,6 +21,9 @@ public struct MemoryPageView: View {
     @Bindable var model: MemoryPageModel
     @State private var exportRequest: MemoryExportFormat?
     @State private var contentWidth: CGFloat = PageLayout.boardWidth
+    /// 页面上可选中的条目，按阅读的先后（各行自己报上来）：方向键据此移动选择。
+    @State private var listOrder: [String] = []
+    @State private var personOrder: [String] = []
     @Environment(\.locale) private var locale
 
     public init(model: MemoryPageModel) {
@@ -34,7 +37,7 @@ public struct MemoryPageView: View {
             content
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .background(Surface.canvas)
+        .pageCanvas()
         .selectionInspector(isPresented: model.selection != nil, deselect: { Task { await model.select(nil) } }) {
             MemoryInspector(model: model)
         }
@@ -89,21 +92,18 @@ public struct MemoryPageView: View {
 
     private var categoryBar: some View {
         let items = MemoryOrganizer.categories.map { (value: $0, title: MemoryLabels.categoryName($0)) }
-        return HStack(spacing: 8) {
-            TabStrip(items: items, selection: model.category, raised: true) { category in
-                Task {
-                    // 在人物页上再点一次"社交"：回到人物列表。
-                    if category == model.category, model.people.selectedId != nil { await model.closePerson() }
-                    await model.show(category: category)
+        return PageBar {
+            HStack(spacing: 8) {
+                TabStrip(items: items, selection: model.category, raised: true) { category in
+                    Task {
+                        // 在人物页上再点一次"社交"：回到人物列表。
+                        if category == model.category, model.people.selectedId != nil { await model.closePerson() }
+                        await model.show(category: category)
+                    }
                 }
+                if model.phase == .loading { ProgressView().controlSize(.small) }
             }
-            if model.phase == .loading { ProgressView().controlSize(.small) }
         }
-        .frame(maxWidth: PageLayout.boardWidth, alignment: .leading)
-        .padding(.horizontal, PageLayout.horizontalPadding)
-        .padding(.top, 12)
-        .padding(.bottom, 2)
-        .frame(maxWidth: .infinity)
     }
 
     // MARK: 内容
@@ -117,6 +117,8 @@ public struct MemoryPageView: View {
             let person = model.showsPeople ? model.people.selectedId : nil
             ZStack {
                 listing
+                    // 人物页盖着的时候，方向键走的是人物页上的条目。
+                    .onPreferenceChange(RowOrderKey.self) { listOrder = $0 }
                     .opacity(person == nil ? 1 : 0)
                     .allowsHitTesting(person == nil)
                     // 看不见的时候键盘焦点与辅助功能也不该落到它上面。
@@ -125,7 +127,15 @@ public struct MemoryPageView: View {
                 if let person {
                     PersonPageView(model: model)
                         .id(person)
+                        .onPreferenceChange(RowOrderKey.self) { personOrder = $0 }
                 }
+            }
+            .arrowKeyNavigation(selection: model.selection) { direction in
+                let step = direction == .previous || direction == .up ? -1 : 1
+                let order = person == nil ? listOrder : personOrder
+                guard let target = ListNavigation.target(in: order, from: model.selection, step: step) else { return false }
+                Task { await model.select(target) }
+                return true
             }
         } else {
             ProgressView()
@@ -137,16 +147,19 @@ public struct MemoryPageView: View {
         if isEmpty {
             empty
         } else {
-            PageScroll(maxWidth: PageLayout.boardWidth) {
-                VStack(alignment: .leading, spacing: PageLayout.cardSpacing) {
-                    if model.selection == nil, model.people.selectedId == nil, model.actionError != nil || model.notice != nil {
-                        MemoryActionMessage(error: model.actionError, notice: model.notice)
-                            .padding(.horizontal, BoardLayout.inset)
+            ScrollViewReader { proxy in
+                PageScroll {
+                    VStack(alignment: .leading, spacing: PageLayout.cardSpacing) {
+                        if model.selection == nil, model.people.selectedId == nil, model.actionError != nil || model.notice != nil {
+                            MemoryActionMessage(error: model.actionError, notice: model.notice)
+                                .padding(.horizontal, BoardLayout.inset)
+                        }
+                        page
+                        footer
                     }
-                    page
-                    footer
+                    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { contentWidth = $0 }
                 }
-                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { contentWidth = $0 }
+                .revealsSelection(model.selection, with: proxy)
             }
         }
     }
@@ -244,6 +257,21 @@ extension MemoryPageModel {
     }
 }
 
+extension View {
+    /// 一条可选中的记忆：报上自己在页面上的位置（方向键用），并可以被滚到看得见的地方。
+    func selectableMemory(_ id: String) -> some View {
+        self.id(id).preference(key: RowOrderKey.self, value: [id])
+    }
+
+    /// 选择变了（方向键移到了屏幕外的一条）就把它滚进来。已经看得见时不动。
+    func revealsSelection<ID: Hashable>(_ selection: ID?, with proxy: ScrollViewProxy) -> some View {
+        onChange(of: selection) { _, selected in
+            guard let selected else { return }
+            withAnimation(.easeInOut(duration: 0.15)) { proxy.scrollTo(selected) }
+        }
+    }
+}
+
 /// 记忆页上卡片之外的文字（分组标题、提示）离内容左缘的距离：与卡片的圆角错开一点，不贴着边。
 enum BoardLayout {
     static let inset: CGFloat = 4
@@ -318,10 +346,11 @@ struct MemoryEntryRow: View {
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                if let amount = MemoryOrganizer.amount(record) {
-                    // 有金额的条目：日期、等级与受保护的标记都写在金额下面，金额一列才对得齐。
+                if let finance = MemoryOrganizer.financeDisplay(record) {
+                    // 带金额的财务条目：右侧只列出文字里没有说的——金额、日期各出现一次。
                     MemoryAmountView(
-                        amount: amount, now: model.currentTime, calendar: model.displayCalendar,
+                        amount: finance.amount, now: model.currentTime, calendar: model.displayCalendar,
+                        showsAmount: finance.showsAmount, showsDate: finance.showsDate,
                         note: Self.levelNote(record), locked: record.isUserProtected
                     )
                 } else {
@@ -334,13 +363,14 @@ struct MemoryEntryRow: View {
                 Button("解除关联…") { model.requestUnlink(person: person, memory: record) }
             }
         }
+        .selectableMemory(record.id)
     }
 
     private var text: some View {
         let parts = MemoryOrganizer.leadingTag(MemoryOrganizer.listText(record))
         return HStack(alignment: .firstTextBaseline, spacing: 7) {
             if let tag = parts.tag { TagChip(text: tag) }
-            Text(parts.body)
+            Self.emphasizingAmount(parts.body, record: record)
                 .font(style == .lead ? .title3 : .body)
                 .foregroundStyle(dimmed || record.status != .active ? .secondary : .primary)
                 .lineSpacing(style == .lead ? 4 : 3)
@@ -348,6 +378,16 @@ struct MemoryEntryRow: View {
                 .multilineTextAlignment(.leading)
                 .fixedSize(horizontal: false, vertical: true)
         }
+    }
+
+    /// 正文；财务条目的句子里写着金额时，把那一处加重（不改动文字），一列条目里金额仍然一眼找得到。
+    static func emphasizingAmount(_ body: String, record: MemoryRecord) -> Text {
+        guard let finance = MemoryOrganizer.financeDisplay(record), finance.text == body, let range = finance.amountRange else {
+            return Text(body)
+        }
+        return Text(body[..<range.lowerBound])
+            + Text(body[range]).fontWeight(.semibold).monospacedDigit()
+            + Text(body[range.upperBound...])
     }
 
     /// 右侧的说明。
@@ -414,21 +454,25 @@ struct MemoryEntryRow: View {
     }
 }
 
-/// 财务条目右侧的金额；下面一行是日期，以及需要标出的等级与受保护的标记。
+/// 财务条目右侧：金额与日期里文字没有说的那一部分，以及需要标出的等级与受保护的标记。
 struct MemoryAmountView: View {
     let amount: MemoryOrganizer.Amount
     let now: Date
     let calendar: Calendar
+    var showsAmount = true
+    var showsDate = true
     var note: String?
     var locked = false
     @Environment(\.locale) private var locale
 
     var body: some View {
-        let caption = Self.caption(amount, note: note, now: now, calendar: calendar, locale: locale)
+        let caption = Self.caption(amount, showsDate: showsDate, note: note, now: now, calendar: calendar, locale: locale)
         VStack(alignment: .trailing, spacing: 2) {
-            Text(verbatim: [amount.amount, amount.currency].compactMap { $0 }.joined(separator: " "))
-                .font(.body.monospacedDigit().weight(.medium))
-                .lineLimit(1)
+            if showsAmount {
+                Text(verbatim: [amount.amount, amount.currency].compactMap { $0 }.joined(separator: " "))
+                    .font(.body.monospacedDigit().weight(.medium))
+                    .lineLimit(1)
+            }
             if !caption.isEmpty || locked {
                 HStack(spacing: 5) {
                     if locked {
@@ -446,9 +490,11 @@ struct MemoryAmountView: View {
         .fixedSize()
     }
 
-    static func caption(_ amount: MemoryOrganizer.Amount, note: String?, now: Date, calendar: Calendar, locale: Locale) -> String {
-        [note, amount.date.map { dateText($0, isAsOf: amount.isAsOf, now: now, calendar: calendar, locale: locale) }]
-            .compactMap { $0 }.joined(separator: " · ")
+    static func caption(
+        _ amount: MemoryOrganizer.Amount, showsDate: Bool = true, note: String?, now: Date, calendar: Calendar, locale: Locale
+    ) -> String {
+        let date = showsDate ? amount.date.map { dateText($0, isAsOf: amount.isAsOf, now: now, calendar: calendar, locale: locale) } : nil
+        return [note, date].compactMap { $0 }.joined(separator: " · ")
     }
 
     /// "11月27日"（不是今年时带年份）；余额这样的截至日写成"截至 12月5日"。
