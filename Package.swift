@@ -121,6 +121,13 @@ let package = Package(
             dependencies: ["AmaiCore", "AmaiMemory", "AmaiStore", .product(name: "GRDB", package: "GRDB.swift")]
         ),
 
+        // 升级（v0.3.0）：启动时判定安装状态（全新 / 需要迁移 / 已在新架构），以及旧版用户的应用内数据迁移
+        // （备份、演练与往返校验、导入、完整性校验、失败回滚）。App 与 amai-store 共用。
+        .target(
+            name: "AmaiUpgrade",
+            dependencies: ["AmaiCore", "AmaiMemory", "AmaiStore", "AmaiMemoryMigration", "AmaiMemoryAgent"]
+        ),
+
         // 记忆整理评测：用合成场景测量路由召回、准确率、遗漏、错误归属、跨天矛盾与过时处理。
         // 只在开发时由 App 的 --memory-eval 启动参数调用，不参与正常运行。
         .target(
@@ -266,6 +273,7 @@ let package = Package(
         .testTarget(name: "AmaiMemoryTests", dependencies: ["AmaiMemory", "AmaiMemoryEval", "AmaiMemoryUI", "AmaiStore", "AmaiMemoryMigration"]),
         .testTarget(name: "AmaiAgentMCPTests", dependencies: ["AmaiAgentMCP", "AmaiAgent", "AmaiCore", .product(name: "MCP", package: "swift-sdk")]),
         .testTarget(name: "AmaiMemoryMigrationTests", dependencies: ["AmaiMemoryMigration", "AmaiMemory", "AmaiStore"]),
+        .testTarget(name: "AmaiUpgradeTests", dependencies: ["AmaiUpgrade", "AmaiMemoryMigration", "AmaiMemoryAgent", "AmaiMemory", "AmaiStore"]),
         .testTarget(name: "AmaiCloudTests", dependencies: ["AmaiCloud"]),
         .testTarget(name: "AmaiQAEvalTests", dependencies: ["AmaiQAEval", "AmaiAssistant", "AmaiMemory"]),
         .testTarget(name: "AmaiBenchmarkTests", dependencies: ["AmaiBenchmark", "AmaiQAEval", "AmaiPerception", "AmaiBridge", "AmaiStore", "AmaiAgent", "AmaiMemoryEval"]),
