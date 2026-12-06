@@ -107,16 +107,17 @@ else
     fail "amai-agent-relay exit codes ${relay_status} / ${missing_status}, expected 2 / 1"
 fi
 
-# amai-mcp 冒烟测试：临时配置为关闭状态，记忆目录为空的临时目录。
+# amai-mcp 冒烟测试：临时配置为关闭状态，记忆目录为空的临时目录，主数据库目录也指到临时目录里
+#（不指定的话它会去看本机正式安装的主数据库有没有真相标记：既碰了真实数据，工具列表也会随本机状态变化）。
 TMP="$(mktemp -d -t amai-verify)"
 trap 'rm -rf "${TMP}"' EXIT
 mkdir -p "${TMP}/memory"
 printf '{"memory":{"root":"%s"},"mcp":{"enabled":false}}' "${TMP}/memory" > "${TMP}/config.json"
 # 逐条请求并等待响应：刚复制到新位置的可执行文件第一次运行时，系统扫描可能让启动慢几秒。
-if python3 - "${MACOS}/amai-mcp" "${TMP}/config.json" "${VERSION}" <<'EOF'
+if python3 - "${MACOS}/amai-mcp" "${TMP}/config.json" "${VERSION}" "${TMP}/store" <<'EOF'
 import json, selectors, subprocess, sys, time
-exe, config, version = sys.argv[1:4]
-proc = subprocess.Popen([exe, "--config", config], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+exe, config, version, store = sys.argv[1:5]
+proc = subprocess.Popen([exe, "--config", config, "--store", store], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                         stderr=subprocess.DEVNULL, text=True, bufsize=1)
 sel = selectors.DefaultSelector()
 sel.register(proc.stdout, selectors.EVENT_READ)
