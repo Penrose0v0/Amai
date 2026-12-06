@@ -220,8 +220,8 @@ let package = Package(
             name: "AmaiStoreCLI",
             dependencies: [
                 "AmaiCore", "AmaiStore", "AmaiBridge", "AmaiPerception", "AmaiCloud", "AmaiPrivacyEval", "AmaiPrivacy", "AmaiMemoryMigration",
-                // memory-switch：归档目录的约定（AmaiMemory）与影子数据的合并（AmaiMemoryAgent）。
-                "AmaiMemory", "AmaiMemoryAgent",
+                // memory-switch：归档目录的约定（AmaiMemory）与影子数据的合并（AmaiMemoryAgent）；execute 的步骤在 AmaiUpgrade。
+                "AmaiMemory", "AmaiMemoryAgent", "AmaiUpgrade",
                 // assistant-data-check：助手的主数据库来源。
                 "AmaiAssistant",
                 .product(name: "GRDB", package: "GRDB.swift"),

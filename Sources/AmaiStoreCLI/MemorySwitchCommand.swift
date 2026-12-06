@@ -4,20 +4,25 @@ import AmaiMemoryAgent
 import CryptoKit
 import AmaiMemoryMigration
 import AmaiStore
+import AmaiUpgrade
 import Foundation
 
 /// `amai-store memory-switch plan|execute|rollback`：记忆从 Markdown 切换到主数据库（refactor-plan §9.1 阶段 D）。
 ///
 /// - `plan`：把记忆目录、`extracted/` 与主数据库（`VACUUM INTO` 的一致快照，应用运行时也可以做）复制到 `--work`，
 ///   在副本上执行与 `execute` 完全相同的步骤，再在副本上演练一次回滚。**不改动任何真实数据**；只输出数量与种类。
-/// - `execute`：在真实目录上执行。要求 Amai 已退出，并且带 `--confirm`（用户确认之后）。步骤：
-///   1. 备份主数据库（`VACUUM INTO` 到归档目录）；
-///   2. 归档记忆目录（`<记忆目录>/.archive/pre-sqlite-<时间>/`，逐文件哈希）；
-///   3. 把影子期间 Agent 写下的数据导出成 JSON（归档目录里）；
-///   4. 往返校验（在全新的临时数据库里导入、导出、逐条比对）：有阻止切换的差异就停在这里，正式数据库不动；通过后最后一次导入正式数据库；
-///   5. 合并影子数据（`ShadowReconciliation`：重复的影子记忆撤下、旧时间线覆盖的影子活动删除、用户的内容不动）；
-///   6. 在数据库里记下"数据库是真相"；
-///   7. 导出一次 Markdown（被外部修改过的文件不覆盖，记为冲突）。
+/// - `execute`：在真实目录上执行。要求 Amai 已退出，并且带 `--confirm`（用户确认之后）。步骤与应用内的升级迁移
+///   是同一套（`AmaiUpgrade.UpgradeMigration`）：
+///   1. 检查（没有切换过、磁盘空间）；
+///   2. 备份到 `<数据目录>/upgrade-backup-<时间>/`（主数据库 `VACUUM INTO` 的快照、源文件哈希清单、
+///      影子期间 Agent 写下的数据的 JSON 导出），记忆目录归档到 `<记忆目录>/.archive/pre-sqlite-<时间>/`；
+///   3. 往返校验（在全新的临时数据库里导入、导出、逐条比对）：有阻止切换的差异就停在这里，正式数据库不动；
+///   4. 导入正式数据库，数量与演练一致；
+///   5. 完整性检查，源文件没有在这期间被改过；
+///   6. 合并影子数据（`ShadowReconciliation`：重复的影子记忆撤下、旧时间线覆盖的影子活动删除、用户的内容不动）；
+///   7. 在数据库里记下"数据库是真相"；
+///   8. 导出一次 Markdown（被外部修改过的文件不覆盖，记为冲突）。
+///   第 7 步之前任何一步失败，主数据库恢复成执行之前的样子。
 ///   之后启动 Amai：不再启动旧整理与旧同步，记忆生成的结果定期导出到记忆目录。
 /// - `rollback`：要求 Amai 已退出。先强制导出最后一次 Markdown 与 JSON（失败或有内容写不进去就不回滚），
 ///   再清掉"数据库是真相"的标记（旧整理在下次启动时恢复，读的是这次导出的 Markdown）；`--restore-archive <归档>` 时
@@ -73,7 +78,7 @@ enum MemorySwitchCommand {
         print("副本：\(work.path)（含真实记忆，用完请删除）")
 
         let originalHash = try directoryDigest(paths.memory)
-        guard try await execute(copy, archiveRoot: work.appendingPathComponent("switch-archive", isDirectory: true)) else { return }
+        guard try await execute(copy, support: work) else { return }
 
         print("")
         print("回滚演练（副本上）：")
@@ -97,61 +102,49 @@ enum MemorySwitchCommand {
     // MARK: - execute
 
     /// 返回是否切换成功。
+    ///
+    /// 步骤由 `UpgradeMigration` 执行——与应用内的升级迁移是同一套代码，所以这里也有它的保护：
+    /// 提交之前任何一步失败，主数据库都会恢复成执行之前的样子；备份与迁移日志写在 `support` 下
+    /// （`upgrade-backup-<时间>/`、`upgrade-journal.json`）。这里只负责打印，不打印任何记忆内容。
     @discardableResult
-    static func execute(_ paths: Paths, archiveRoot: URL) async throws -> Bool {
-        let fm = FileManager.default
-        try fm.createDirectory(at: archiveRoot, withIntermediateDirectories: true)
-        let database = try AmaiDatabase(directory: paths.store)
-        if let switched = try database.memoryTruthSwitchedAt() {
-            print("已经切换过（\(switched)），不再执行。")
+    static func execute(_ paths: Paths, support: URL) async throws -> Bool {
+        let upgrade = UpgradePaths(
+            support: support, memory: paths.memory,
+            // 没有给 --extracted：指向一个不存在的目录，导入按"没有旧片段"处理（daily 时间线里的条目按 Markdown 重建）。
+            extracted: paths.extracted ?? support.appendingPathComponent("extracted-not-given-\(UUID().uuidString)", isDirectory: true),
+            store: paths.store, config: support.appendingPathComponent("config.json")
+        )
+        let summary: UpgradeMigration.Summary
+        do {
+            summary = try await UpgradeMigration(paths: upgrade).run { step in print("· \(step.rawValue)") }
+        } catch {
+            let failure: UpgradeMigration.Failure = error
+            if failure.reason == .alreadyMigrated {
+                print("已经切换过，不再执行。")
+                return false
+            }
+            print("**没有切换**：停在 \(failure.step.rawValue)（\(failure.reason)）。Markdown 仍是真相；"
+                + "主数据库\(failure.restored ? "已恢复成执行之前的样子" : "**没能恢复**，下次启动 Amai 时会再试")。")
+            if let backup = failure.backupDirectory { print("备份：\(backup.path)") }
+            if case .unmanagedFiles = failure.reason {
+                print("记忆目录里有不归迁移管的文件（见下）。把它们移出记忆目录之后重试。")
+            }
+            print(failure.diagnostics)
             return false
         }
-
-        let backup = archiveRoot.appendingPathComponent("amai-before-switch.sqlite")
-        try await database.backup(to: backup)
-        print("1. 主数据库备份：\(backup.path)")
-
-        let archive = try MemoryMigrationArchive.archive(root: paths.memory)
-        print("2. 记忆目录归档：\(archive.path)")
-
-        let shadowJSON = archiveRoot.appendingPathComponent("shadow-export", isDirectory: true)
-        let json = try await MemoryJSONExporter(database: database).write(to: shadowJSON)
-        print("3. 切换前数据库里的记忆与活动导出为 JSON：\(shadowJSON.path)（\(json.memories) 条记忆、\(json.activities) 条活动）")
-
-        // 往返校验在一个全新的数据库里做：正式数据库里已经有影子期间 Agent 写的条目，导出会比原文多出它们，
-        // 那不是导入的问题。校验通过之后再用同一个导入器（确定、幂等）导入正式数据库。
-        let verifyStore = try AmaiDatabase(directory: archiveRoot.appendingPathComponent("verify-store", isDirectory: true))
-        let verifyLedger = MemoryMigrationLedger(database: verifyStore)
-        let rehearsal = try await MemoryImporter(root: paths.memory, extracted: paths.extracted, database: verifyStore, ledger: verifyLedger).run()
-        let verification = try await MemoryMigrationVerifier(root: paths.memory, database: verifyStore, ledger: verifyLedger).run()
-        print("4. 往返校验（全新的临时数据库）：阻止切换的差异 \(verification.differences.count)，允许的差异 \(verification.allowed.count)；没有导入的内容 \(rehearsal.notImported.count)")
-        guard verification.canSwitch, rehearsal.notImported.isEmpty else {
-            MemoryMigrateCommand.printDifferences("   阻止切换的差异", verification.differences)
-            print("**没有切换**：先处理上面的差异。Markdown 仍是真相；正式数据库没有改动，备份与归档都保留。")
-            return false
+        print("备份：\(summary.backupDirectory.path)（主数据库的快照、配置、源文件哈希清单、影子数据的 JSON 导出与移除的影子活动）")
+        print("记忆目录归档：\(summary.memoryArchive.path)")
+        print("导入：记忆 \(summary.memories)，变更记录 \(summary.history)，笔记 \(summary.notes)，活动 \(summary.activities)；"
+            + "往返校验允许的差异 \(summary.allowedDifferences)")
+        print("影子数据：与旧记忆重复而撤下 \(summary.retiredShadowMemories)（status = retired，可恢复）；"
+            + "旧时间线已覆盖而归档后移除的活动 \(summary.removedShadowActivities)（可用 memory-switch restore-shadow 原样恢复）")
+        print("数据库成为记忆的真相。")
+        if summary.exportPending {
+            print("导出 Markdown **没有完成**：下次启动 Amai 时补上。")
+        } else {
+            print("导出 Markdown：冲突 \(summary.exportConflicts)（与导入时逐字节相同的文件直接替换；导入之后被改过的不覆盖）")
         }
-        let ledger = MemoryMigrationLedger(database: database)
-        let imported = try await MemoryImporter(root: paths.memory, extracted: paths.extracted, database: database, ledger: ledger).run()
-        print("   最后一次导入（正式数据库）：记忆 新 \(imported.memories.created) / 更新 \(imported.memories.updated) / 删除 \(imported.memories.removed)，"
-            + "活动 新 \(imported.activities.created)，笔记 新 \(imported.notes.created)；没有导入的内容 \(imported.notImported.count)")
-        guard imported.notImported.isEmpty else {
-            print("**没有切换**：正式数据库的导入与演练结果不一致。Markdown 仍是真相；备份与归档都保留。")
-            return false
-        }
-
-        let plan = try await ShadowReconciliation.plan(database: database)
-        let shadowArchive = archiveRoot.appendingPathComponent("shadow-activities-removed.json")
-        let outcome = try await ShadowReconciliation.apply(plan, database: database, archive: shadowArchive)
-        print("5. 影子数据：记忆 保留 \(plan.keptMemories.count)、与旧记忆重复而撤下 \(outcome.retiredMemories)（status = retired，可恢复）；"
-            + "活动 保留 \(plan.keptActivities.count)、被保留的记忆引用而保留 \(plan.referencedActivities.count)、"
-            + "旧时间线已覆盖而归档后移除 \(outcome.deletedActivities)；用户改过而不动 \(plan.userProtected)；跳过 \(outcome.skipped)")
-        print("   移除的活动完整归档在 \(shadowArchive.path)，可用 memory-switch restore-shadow 原样恢复")
-
-        try await database.markMemoryTruthDatabase()
-        print("6. 数据库成为记忆的真相。")
-
-        let export = try await MemoryExporter(database: database, root: paths.memory, language: .default, ledger: ledger).run(replacingImportedSources: true)
-        print("7. 导出 Markdown：写入 \(export.written.count) 个文件，冲突 \(export.conflicts.count)（与导入时逐字节相同的文件直接替换；导入之后被改过的不覆盖）")
+        if let detail = UpgradeMigration.lastRun(paths: upgrade)?.diagnostics { print(detail) }
         return true
     }
 

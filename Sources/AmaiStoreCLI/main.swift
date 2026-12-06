@@ -118,8 +118,10 @@ do {
             guard let memory = path("--memory") else { fail("需要 --memory <记忆目录>") }
             guard arguments.contains("--confirm") else { fail("正式切换需要 --confirm（先用 plan 在副本上演练，并经用户确认）") }
             guard !MemorySwitchCommand.appIsRunning() else { fail("请先退出 Amai") }
-            let archiveRoot = support.appendingPathComponent("switch-archive-\(MemorySwitchCommand.stamp())", isDirectory: true)
-            try await MemorySwitchCommand.execute(.init(memory: memory, extracted: path("--extracted"), store: store), archiveRoot: archiveRoot)
+            // 备份与迁移日志放在数据库目录的上一级（默认就是应用的数据目录），与 rollback 的约定相同。
+            try await MemorySwitchCommand.execute(
+                .init(memory: memory, extracted: path("--extracted"), store: store), support: store.deletingLastPathComponent()
+            )
         case "rollback":
             guard !MemorySwitchCommand.appIsRunning() else { fail("请先退出 Amai") }
             guard let memory = path("--memory") else { fail("需要 --memory <记忆目录>（回滚前要做最后一次导出）") }
