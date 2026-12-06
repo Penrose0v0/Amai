@@ -64,6 +64,11 @@ CASK="${DIST}/amai.rb"
 sed -e "s/__VERSION__/${VERSION}/" -e "s/__SHA256__/${SHA}/" packaging/homebrew/amai.rb.template > "${CASK}"
 
 NOTES="${DIST}/RELEASE_NOTES-${VERSION}.md"
+WRITTEN_NOTES="docs/releases/${TAG}.md"
+if [ -f "${WRITTEN_NOTES}" ]; then
+    # 手写的发布说明（大版本：提交记录太长，也不是给用户看的）。
+    cp "${WRITTEN_NOTES}" "${NOTES}"
+else
 PREVIOUS_TAG="$(git describe --tags --abbrev=0 --match 'v[0-9]*' 2>/dev/null || true)"
 {
     echo "## Amai ${TAG}"
@@ -82,6 +87,7 @@ PREVIOUS_TAG="$(git describe --tags --abbrev=0 --match 'v[0-9]*' 2>/dev/null || 
     echo
     echo "Requires an Apple Silicon Mac with macOS 15 or newer. The app is signed but not notarized; the Homebrew cask removes the quarantine flag after install. If you download the zip manually, run \`xattr -dr com.apple.quarantine /Applications/Amai.app\` before the first launch."
 } > "${NOTES}"
+fi
 
 cat <<EOF
 

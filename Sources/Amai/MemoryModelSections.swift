@@ -313,11 +313,11 @@ struct MemoryModelSections: View {
 
     /// 选择云端模型时会发送什么。保存前的确认、页脚的悬停说明、升级窗口共用这一段。
     static func privacyNote(_ config: ConsolidationModelConfiguration) -> String {
-        """
+        String(localized: """
         生成记忆时，Amai 会让 \(config.serviceName) 的模型检索并读取这台 Mac 上保存的屏幕记录：屏幕上的文字、窗口标题与应用名，以及已有的活动记录与记忆，都可能发送给它。
         不会发送：密码、密钥、令牌等凭据，以及密码管理器里的内容。截图只有在「隐私」里允许把图像发给云端模型时才会发送。
         数据按该服务的数据政策处理。云端调用失败时不会改用其他模型，稍后自动重试。随时可以在设置里改回本地模型或关闭记忆生成。
-        """
+        """)
     }
 
     // MARK: - Actions
