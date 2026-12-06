@@ -231,7 +231,9 @@ final class AppModel {
             reader = spoolReader
             // 电池低于 40%、低电量模式或过热时推迟重活，插电后追赶。
             // 用户正在用助手时后台任务也整批推迟：交互式推理优先，不与它争 GPU 和内存。
+            let verificationOverride = VerifyRun.allowsHeavyWork
             let heavyWorkAllowed: @Sendable () -> Bool = { [perception] in
+                if verificationOverride { return true }
                 if InferenceGate.shared.interactiveRecentlyActive() { return false }
                 switch perception.currentPowerProfile {
                 case .performance, .balanced: return true

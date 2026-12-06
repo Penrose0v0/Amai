@@ -11,10 +11,17 @@ import Foundation
 ///   并截下本应用自己打开的窗口，然后退出。
 /// - 加 `--verify-migrate`：处在"需要迁移"状态时，像用户点了「备份并迁移」一样执行迁移，把结果写进报告。
 /// - 加 `--verify-finish-later`：迁移成功后像用户选了「稍后设置」一样走完升级窗口（不重新启动，直接退出）。
+/// - `--verify-allow-heavy-work`：不看电源档位，允许记忆生成运行。电源档位由采集器在开始记录时才开始监测，
+///   而隔离实例不能开始记录（会录到真实的屏幕）；用合成的屏幕记录验证记忆模型的各个来源时需要它。
 @MainActor
 enum VerifyRun {
-    static var isVariantBundle: Bool {
+    nonisolated static var isVariantBundle: Bool {
         (Bundle.main.bundleIdentifier ?? "").hasPrefix("com.amai.app.")
+    }
+
+    /// 见上面 `--verify-allow-heavy-work` 的说明。正式的包永远是 false。
+    nonisolated static var allowsHeavyWork: Bool {
+        isVariantBundle && CommandLine.arguments.contains("--verify-allow-heavy-work")
     }
 
     static func runIfRequested(model: AppModel) {
