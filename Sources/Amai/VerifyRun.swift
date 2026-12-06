@@ -13,6 +13,7 @@ import Foundation
 /// - 加 `--verify-finish-later`：迁移成功后像用户选了「稍后设置」一样走完升级窗口（不重新启动，直接退出）。
 /// - `--verify-allow-heavy-work`：不看电源档位，允许记忆生成运行。电源档位由采集器在开始记录时才开始监测，
 ///   而隔离实例不能开始记录（会录到真实的屏幕）；用合成的屏幕记录验证记忆模型的各个来源时需要它。
+///   带这个参数时「继续记录」不起作用：这个实例里的内容可能被发给正在验证的云端模型，绝不能混进真实的屏幕内容。
 @MainActor
 enum VerifyRun {
     nonisolated static var isVariantBundle: Bool {

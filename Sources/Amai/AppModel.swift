@@ -510,6 +510,7 @@ final class AppModel {
     }
 
     private func restoreCaptureState() {
+        guard !VerifyRun.allowsHeavyWork else { return }
         guard let coordinator, let intent = captureIntent else { return }
         Task {
             await coordinator.start()
@@ -519,6 +520,8 @@ final class AppModel {
     }
 
     func start() {
+        // 隔离验证记忆模型时不允许开始记录（见 `VerifyRun`）：那个实例会沿用终端的屏幕录制授权。
+        guard !VerifyRun.allowsHeavyWork else { return }
         captureIntent = .running
         Task { await coordinator?.start(); await refresh() }
     }
@@ -529,6 +532,7 @@ final class AppModel {
     }
 
     func resume() {
+        guard !VerifyRun.allowsHeavyWork else { return }
         captureIntent = .running
         Task { await coordinator?.resume(); await refresh() }
     }
