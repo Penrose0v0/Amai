@@ -17,7 +17,8 @@ import Foundation
 //                                          attribution 是 E12 归属与状态判断的场景（两种感知能力各一份）
 //   amai-agent shadow --store <目录> --from <时间> --to <时间> [--mode incremental|day_close]
 //                     [--executor mlx|claude] [--model <MLX 模型标签 | claude 的模型名>] [--language zh|en|ja]
-//                     [--max-steps N] [--trace] [--allow-real-data] [--read-classification]
+//                     [--max-steps N] [--trace] [--trace-evidence] [--allow-real-data] [--read-classification]
+//                                          --trace-evidence：排查用，只在合成数据库上生效，原样列出模型给出的证据引用
 //                                          --read-classification：与 App 相同，运行中读到的未分类数据交给同一个 Claude 模型分类
 //   amai-agent privacy-class-eval --model <MLX 模型标签> [--text-model] [--windows-per-batch n] [--blocks-per-batch n] …
 //                                           E11：本机 MLX 模型做 L0–L3 分类的评测（只用合成数据集；占用 GPU，先征得同意）
@@ -72,6 +73,33 @@ final class TracingChatModel: ChatModel, @unchecked Sendable {
     func stream(_ request: ChatRequest) -> AsyncThrowingStream<ChatEvent, Error> {
         lock.withLock { last = request }
         return base.stream(request)
+    }
+
+    /// 排查证据引用的问题用（只允许在合成数据库上）：每次带 `evidence` 的调用给出的引用原样列出，
+    /// 以及感知概览返回的前几行（模型就是照着它来引用的）。
+    func evidenceTrace() -> [String] {
+        guard let messages = lock.withLock({ last?.messages }) else { return [] }
+        var lines: [String] = []
+        var overviewShown = false
+        var names: [String: String] = [:]
+        for message in messages {
+            switch message.role {
+            case .assistant:
+                for call in message.toolCalls {
+                    names[call.id] = call.name
+                    if let evidence = call.arguments["evidence"] { lines.append("  \(call.name) evidence=\(evidence)") }
+                }
+            case .tool:
+                if !overviewShown, let id = message.toolCallId, names[id] == "get_perception_overview" {
+                    overviewShown = true
+                    lines.append("  get_perception_overview 的结果（前 900 个字符）：")
+                    lines.append("    " + String(message.text.prefix(900)).replacingOccurrences(of: "\n", with: "\n    "))
+                }
+            case .user:
+                break
+            }
+        }
+        return lines
     }
 
     /// 每次工具调用一行：工具名、参数的键（不含值）；参数校验失败时附上问题（字段名与类型，不含值）。
@@ -232,6 +260,11 @@ func shadow(_ arguments: [String]) async {
         if let model {
             lines.append("calls（工具名与参数的键；不含值）：")
             lines += model.trace().map { "  " + $0 }
+            // 证据引用的原样内容：只在合成数据库上给（那里没有任何真实内容）。
+            if arguments.contains("--trace-evidence"), synthetic {
+                lines.append("evidence（合成数据；模型给出的证据引用原样）：")
+                lines += model.evidenceTrace()
+            }
         }
     }
     print(lines.joined(separator: "\n"))

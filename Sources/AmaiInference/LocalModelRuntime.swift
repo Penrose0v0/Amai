@@ -728,8 +728,10 @@ public actor LocalModelHost {
     }
 
     private static func convert(_ call: ToolCall) -> ChatToolCall {
-        let arguments = (try? JSONEncoder().encode(call.function.arguments))
+        let encoded = (try? JSONEncoder().encode(call.function.arguments))
             .flatMap { String(data: $0, encoding: .utf8) } ?? "{}"
+        // Gemma 写在数组、对象里的字符串，上游解析器没有去掉定界符（见 `GemmaToolArguments`）。
+        let arguments = GemmaToolArguments.repairing(encoded)
         // 模型不一定给出调用 id；补一个，供工具结果对应。
         let id = call.id ?? "call_" + UUID().uuidString.prefix(8).lowercased()
         return ChatToolCall(id: id, name: call.function.name, argumentsJSON: arguments)

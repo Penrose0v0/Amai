@@ -141,3 +141,58 @@ struct PrefixCacheTests {
         #expect((try? await embedder.embed([], kind: .query)) == [])
     }
 }
+
+@Suite("Gemma tool-call arguments")
+struct GemmaToolArgumentsTests {
+    private func object(_ json: String) throws -> [String: Any] {
+        try #require(try JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any])
+    }
+
+    private func encode(_ arguments: [String: Any]) throws -> String {
+        String(decoding: try JSONSerialization.data(withJSONObject: arguments), as: UTF8.self)
+    }
+
+    @Test("an array of delimited strings that fell back to raw text becomes an array of strings")
+    func arrayOfStrings() throws {
+        // 上游解析器交回来的样子：evidence 是一整段文字。
+        let raw = try encode([
+            "title": "实现同步队列",
+            "evidence": "[<|\"|>o:86AAAD85-4AA3-47A1-B748-4E0D6DD2DCF3<|\"|>,<|\"|>b:12<|\"|>]",
+            "privacy_level": 1,
+        ])
+        let repaired = try object(GemmaToolArguments.repairing(raw))
+        #expect(repaired["evidence"] as? [String] == ["o:86AAAD85-4AA3-47A1-B748-4E0D6DD2DCF3", "b:12"])
+        #expect(repaired["title"] as? String == "实现同步队列")
+        #expect(repaired["privacy_level"] as? Int == 1)
+    }
+
+    @Test("punctuation inside a delimited string does not break the structure")
+    func punctuationInsideStrings() throws {
+        let raw = try encode(["aliases": "[<|\"|>a, \"b\": [c]<|\"|>, <|\"|>{x:1}<|\"|>]"])
+        let repaired = try object(GemmaToolArguments.repairing(raw))
+        #expect(repaired["aliases"] as? [String] == ["a, \"b\": [c]", "{x:1}"])
+    }
+
+    @Test("an object with bare keys and delimited strings becomes an object")
+    func objectWithBareKeys() throws {
+        let raw = try encode(["fields": "{amount:85000,currency:<|\"|>JPY<|\"|>,tags:[<|\"|>rent<|\"|>]}"])
+        let fields = try #require(try object(GemmaToolArguments.repairing(raw))["fields"] as? [String: Any])
+        #expect(fields["amount"] as? Int == 85000)
+        #expect(fields["currency"] as? String == "JPY")
+        #expect(fields["tags"] as? [String] == ["rent"])
+    }
+
+    @Test("values that are not this dialect are left exactly as they were")
+    func untouched() throws {
+        // 普通字符串、已经是数组的值、没有定界符的方括号文字、配不上对的定界符。
+        for arguments: [String: Any] in [
+            ["summary": "读了 [CRDT] 的文章，{仅此而已}"],
+            ["evidence": ["o:1", "b:2"]],
+            ["note": "[not json at all"],
+            ["evidence": "[<|\"|>o:1<|\"|>,<|\"|>b:2]"],
+        ] {
+            let raw = try encode(arguments)
+            #expect(GemmaToolArguments.repairing(raw) == raw)
+        }
+    }
+}
