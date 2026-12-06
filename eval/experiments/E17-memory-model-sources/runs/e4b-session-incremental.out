@@ -1,0 +1,33 @@
+run 338B6DC4-FCFA-4245-89F0-1A1911A53590
+executor native-loop · model mlx:gemma-4-e4b-it-4bit · mode incremental · 33 s
+status failed · steps 6 · tool calls 6
+tokens in 64231 / out 773
+writes accepted 0 · rejected 1
+activities 0 → 0 · memories 0 → 0 · links 0 → 0
+people 0 → 0 · person links 0 → 0
+rejections invalid_arguments=3 invalid_evidence_ref=1
+invalid tool calls 3 · unknown tools 0
+stop failed (invalid_tool_calls) · stalled rounds 0 · model retries 0 · truncated results 0
+steps（输入 token / 其中缓存命中 / 输出 token；工具：结局，结果字符数）：
+  #1 in 8333 / cached 0 / out 58 · get_perception_overview ok 4099c
+  #2 in 10771 / cached 1 / out 56 · search_activities ok 75c
+  #3 in 10872 / cached 1 / out 281 · upsert_activity tool_error(invalid_evidence_ref) 141c
+  #4 in 11246 / cached 1 / out 150 · upsert_activity invalid_arguments(invalid_arguments) 74c
+  #5 in 11423 / cached 1 / out 112 · upsert_activity invalid_arguments(invalid_arguments) 74c
+  #6 in 11586 / cached 1 / out 116 · upsert_activity invalid_arguments(invalid_arguments) 74c
+events（执行器、内部 MCP 与工具的时间线；只有结构信息）：
+  +6320ms tool.start get_perception_overview
+  +6325ms tool.end get_perception_overview ok 4ms chars=4099
+  +10207ms tool.start search_activities
+  +10209ms tool.end search_activities ok 1ms chars=75
+  +17682ms tool.start upsert_activity
+  +17684ms tool.end upsert_activity tool_error 1ms chars=141
+  +23195ms tool.end upsert_activity invalid_arguments 0ms chars=74
+  +28252ms tool.end upsert_activity invalid_arguments 0ms chars=74
+  +33394ms tool.end upsert_activity invalid_arguments 0ms chars=74
+calls（工具名与参数的键；不含值）：
+  get_perception_overview(from,to)
+  search_activities(from,to)
+  upsert_activity(end,evidence,privacy_level,start,summary,title)
+  upsert_activity(end,evidence,privacy_level,start,summary,title)  ✗ - 字段 evidence[0] 过短：至少 3 个字符
+  upsert_activity(end,evidence,privacy_level,start,summary,title)  ✗ - 字段 evidence[0] 过短：至少 3 个字符

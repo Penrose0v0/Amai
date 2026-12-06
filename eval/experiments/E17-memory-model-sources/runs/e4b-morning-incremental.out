@@ -1,0 +1,82 @@
+run 184BEB48-EE19-4213-B788-4B3F834C70ED
+executor native-loop · model mlx:gemma-4-e4b-it-4bit · mode incremental · 119 s
+status completed · steps 12 · tool calls 19
+tokens in 131599 / out 4782
+writes accepted 0 · rejected 10
+activities 0 → 1 · memories 0 → 0 · links 0 → 0
+people 0 → 0 · person links 0 → 0
+rejections invalid_evidence_ref=5 missing_evidence=5
+invalid tool calls 0 · unknown tools 0
+stop completed · stalled rounds 0 · model retries 0 · truncated results 0
+steps（输入 token / 其中缓存命中 / 输出 token；工具：结局，结果字符数）：
+  #1 in 8333 / cached 0 / out 58 · get_perception_overview ok 2109c
+  #2 in 9899 / cached 1 / out 56 · search_activities ok 75c
+  #3 in 10000 / cached 1 / out 16 · search_memories ok 71c
+  #4 in 10062 / cached 1 / out 15 · search_person ok 69c
+  #5 in 10121 / cached 1 / out 1668 · upsert_activity tool_error(missing_evidence) 118c; upsert_activity tool_error(missing_evidence) 118c; upsert_activity tool_error(missing_evidence) 118c; upsert_activity tool_error(missing_evidence) 118c; upsert_activity tool_error(missing_evidence) 118c
+  #6 in 11053 / cached 1 / out 852 · get_observation ok 369c
+  #7 in 11292 / cached 1 / out 47 · get_observation ok 262c
+  #8 in 11535 / cached 1 / out 45 · get_observation ok 241c
+  #9 in 11755 / cached 1 / out 48 · get_observation ok 228c
+  #10 in 11981 / cached 1 / out 46 · get_observation ok 224c
+  #11 in 12191 / cached 1 / out 721 · upsert_activity tool_error(invalid_evidence_ref) 141c; upsert_activity tool_error(invalid_evidence_ref) 141c; upsert_activity tool_error(invalid_evidence_ref) 141c; upsert_activity tool_error(invalid_evidence_ref) 141c; upsert_activity tool_error(invalid_evidence_ref) 141c
+  #12 in 13377 / cached 1 / out 1210 · （没有工具调用）
+events（执行器、内部 MCP 与工具的时间线；只有结构信息）：
+  +5034ms tool.start get_perception_overview
+  +5038ms tool.end get_perception_overview ok 4ms chars=2109
+  +8775ms tool.start search_activities
+  +8776ms tool.end search_activities ok 1ms chars=75
+  +12138ms tool.start search_memories
+  +12139ms tool.end search_memories ok 0ms chars=71
+  +15446ms tool.start search_person
+  +15448ms tool.end search_person ok 2ms chars=69
+  +44757ms tool.start upsert_activity
+  +44763ms tool.end upsert_activity tool_error 5ms chars=118
+  +44763ms tool.start upsert_activity
+  +44764ms tool.end upsert_activity tool_error 0ms chars=118
+  +44764ms tool.start upsert_activity
+  +44764ms tool.end upsert_activity tool_error 0ms chars=118
+  +44764ms tool.start upsert_activity
+  +44765ms tool.end upsert_activity tool_error 0ms chars=118
+  +44765ms tool.start upsert_activity
+  +44766ms tool.end upsert_activity tool_error 0ms chars=118
+  +61841ms tool.start get_observation
+  +61842ms tool.end get_observation ok 0ms chars=369
+  +66000ms tool.start get_observation
+  +66000ms tool.end get_observation ok 0ms chars=262
+  +70273ms tool.start get_observation
+  +70274ms tool.end get_observation ok 0ms chars=241
+  +74570ms tool.start get_observation
+  +74571ms tool.end get_observation ok 0ms chars=228
+  +79046ms tool.start get_observation
+  +79046ms tool.end get_observation ok 0ms chars=224
+  +94789ms tool.start upsert_activity
+  +94791ms tool.end upsert_activity tool_error 1ms chars=141
+  +94791ms tool.start upsert_activity
+  +94792ms tool.end upsert_activity tool_error 1ms chars=141
+  +94792ms tool.start upsert_activity
+  +94793ms tool.end upsert_activity tool_error 1ms chars=141
+  +94794ms tool.start upsert_activity
+  +94795ms tool.end upsert_activity tool_error 1ms chars=141
+  +94795ms tool.start upsert_activity
+  +94796ms tool.end upsert_activity tool_error 1ms chars=141
+calls（工具名与参数的键；不含值）：
+  get_perception_overview(from,to)
+  search_activities(from,to)
+  search_memories(keywords)
+  search_person(query)
+  upsert_activity(end,privacy_level,start,summary,title)
+  upsert_activity(end,privacy_level,start,summary,title)
+  upsert_activity(end,privacy_level,start,summary,title)
+  upsert_activity(end,privacy_level,start,summary,title)
+  upsert_activity(end,privacy_level,start,summary,title)
+  get_observation(id)
+  get_observation(id)
+  get_observation(id)
+  get_observation(id)
+  get_observation(id)
+  upsert_activity(end,evidence,privacy_level,start,summary,title)
+  upsert_activity(end,evidence,privacy_level,start,summary,title)
+  upsert_activity(end,evidence,privacy_level,start,summary,title)
+  upsert_activity(end,evidence,privacy_level,start,summary,title)
+  upsert_activity(end,evidence,privacy_level,start,summary,title)

@@ -1,0 +1,57 @@
+run 35A61303-D1D4-4EFE-AA00-493D41FAE763
+executor native-loop · model mlx:gemma-4-26b-a4b-it-4bit · mode incremental · 143 s
+status failed · steps 13 · tool calls 12
+tokens in 139875 / out 1944
+writes accepted 0 · rejected 6
+activities 0 → 0 · memories 0 → 0 · links 0 → 0
+people 0 → 0 · person links 0 → 0
+rejections invalid_evidence_ref=6 invalid_arguments=4
+invalid tool calls 4 · unknown tools 0
+stop failed (invalid_tool_calls) · stalled rounds 1 · model retries 0 · truncated results 0
+steps（输入 token / 其中缓存命中 / 输出 token；工具：结局，结果字符数）：
+  #1 in 8337 / cached 0 / out 58 · get_perception_overview ok 2109c
+  #2 in 9899 / cached 1 / out 60 · search_activities ok 75c
+  #3 in 10000 / cached 1 / out 150 · upsert_activity tool_error(invalid_evidence_ref) 141c
+  #4 in 10239 / cached 1 / out 150 · upsert_activity tool_error(invalid_evidence_ref) 141c
+  #5 in 10478 / cached 1 / out 148 · upsert_activity tool_error(invalid_evidence_ref) 141c
+  #6 in 10715 / cached 1 / out 189 · upsert_activity invalid_arguments(invalid_arguments) 74c
+  #7 in 10876 / cached 1 / out 150 · upsert_activity tool_error(invalid_evidence_ref) 141c
+  #8 in 11115 / cached 1 / out 148 · upsert_activity tool_error(invalid_evidence_ref) 141c
+  #9 in 11352 / cached 1 / out 178 · （没有工具调用）
+  #10 in 11419 / cached 0 / out 146 · upsert_activity tool_error(invalid_evidence_ref) 141c
+  #11 in 11654 / cached 1 / out 189 · upsert_activity invalid_arguments(invalid_arguments) 74c
+  #12 in 11815 / cached 1 / out 189 · upsert_activity invalid_arguments(invalid_arguments) 74c
+  #13 in 11976 / cached 1 / out 189 · upsert_activity invalid_arguments(invalid_arguments) 74c
+events（执行器、内部 MCP 与工具的时间线；只有结构信息）：
+  +10879ms tool.start get_perception_overview
+  +10889ms tool.end get_perception_overview ok 10ms chars=2109
+  +19613ms tool.start search_activities
+  +19616ms tool.end search_activities ok 2ms chars=75
+  +29670ms tool.start upsert_activity
+  +29675ms tool.end upsert_activity tool_error 4ms chars=141
+  +39793ms tool.start upsert_activity
+  +39794ms tool.end upsert_activity tool_error 1ms chars=141
+  +50256ms tool.start upsert_activity
+  +50258ms tool.end upsert_activity tool_error 1ms chars=141
+  +61625ms tool.end upsert_activity invalid_arguments 0ms chars=74
+  +72451ms tool.start upsert_activity
+  +72453ms tool.end upsert_activity tool_error 1ms chars=141
+  +83429ms tool.start upsert_activity
+  +83430ms tool.end upsert_activity tool_error 1ms chars=141
+  +106303ms tool.start upsert_activity
+  +106304ms tool.end upsert_activity tool_error 1ms chars=141
+  +118347ms tool.end upsert_activity invalid_arguments 0ms chars=74
+  +130688ms tool.end upsert_activity invalid_arguments 0ms chars=74
+  +143017ms tool.end upsert_activity invalid_arguments 0ms chars=74
+calls（工具名与参数的键；不含值）：
+  get_perception_overview(from,to)
+  search_activities(from,to)
+  upsert_activity(end,evidence,privacy_level,start,status,summary,title)
+  upsert_activity(end,evidence,privacy_level,start,status,summary,title)
+  upsert_activity(end,evidence,privacy_level,start,status,summary,title)
+  upsert_activity(end,evidence,privacy_level,start,status,summary,title)  ✗ - 字段 evidence[0] 过短：至少 3 个字符
+  upsert_activity(end,evidence,privacy_level,start,status,summary,title)
+  upsert_activity(end,evidence,privacy_level,start,status,summary,title)
+  upsert_activity(end,evidence,privacy_level,start,status,summary,title)
+  upsert_activity(end,evidence,privacy_level,start,status,summary,title)  ✗ - 字段 evidence[0] 过短：至少 3 个字符
+  upsert_activity(end,evidence,privacy_level,start,status,summary,title)  ✗ - 字段 evidence[0] 过短：至少 3 个字符
