@@ -526,8 +526,21 @@ struct MemoryMigrationAllowedDifferenceTests {
             .identifierWritten, .legacyKindDropped, .metadataFormatNormalized, .sectionTitleLocalized, .sectionOrderChanged,
             .blockNoteRewritten, .blockLayoutNormalized, .generatedHeadingRewritten, .timelineEntryOnlyInDatabase,
             .timelineBlockAdded, .timelineEntryMetadataRewritten, .timelineEntryFormatNormalized, .timelineOrderChanged,
-            .finalNewlineAdded,
+            .finalNewlineAdded, .emptyFileNotExported,
         ])
+    }
+
+    @Test("an empty source file that the export does not write again is not a loss; a non-empty one is")
+    func emptyFileNotExported() {
+        func kinds(_ original: Data) -> (allowed: [MigrationDifference.Kind], blocking: [MigrationDifference.Kind]) {
+            let report = MemoryMigrationVerifier.compare(
+                original: ["daily/2026-10-21.md": original], exported: [:], timeZone: MigrationFixture.timeZone
+            )
+            return (report.allowed.map(\.kind), report.differences.map(\.kind))
+        }
+        #expect(kinds(Data()) == ([.emptyFileNotExported], []))
+        #expect(kinds(Data(" \n\t\r\n".utf8)) == ([.emptyFileNotExported], []))
+        #expect(kinds(Data("手写的一行\n".utf8)).blocking == [.fileMissing])
     }
 }
 

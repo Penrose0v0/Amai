@@ -157,6 +157,20 @@ struct UpgradeMigrationHappyPathTests {
         try database.close()
     }
 
+    @Test("an empty daily file does not block the migration and is left where it is")
+    func emptyDailyFile() async throws {
+        let fixture = try UpgradeFixture()
+        try fixture.installSample()
+        // 零字节的 daily（例如被别的程序清空）与只有空白的 daily：没有内容可丢，不应让整次迁移停下。
+        try fixture.writeMemory("daily/2026-11-01.md", Data())
+        try fixture.writeMemory("daily/2026-11-02.md", "\n  \n")
+        let summary = try await fixture.migration().run()
+        #expect(summary.memories == 16 && summary.exportConflicts == 0)
+        #expect(isCurrent(fixture.state))
+        #expect(try fixture.readMemory("daily/2026-11-01.md").isEmpty)
+        #expect(try fixture.readMemory("daily/2026-11-02.md") == "\n  \n")
+    }
+
     @Test("an empty or missing memory directory with only extracted/ still migrates", arguments: [true, false])
     func extractedOnly(memoryDirectoryExists: Bool) async throws {
         let fixture = try UpgradeFixture()

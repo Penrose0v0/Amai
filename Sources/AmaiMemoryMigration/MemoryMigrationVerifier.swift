@@ -77,6 +77,8 @@ public struct MigrationDifference: Sendable, Equatable {
         case timelineOrderChanged
         /// 文件原来不以换行结束，导出在它后面加了时间线小节，所以给最后一段用户内容补了一个换行。
         case finalNewlineAdded
+        /// 原文件是空的（零字节或只有空白），导出没有再写它。没有任何内容可丢；原文件留在原处不动。
+        case emptyFileNotExported
 
         /// 不算丢失的差异。
         public var isAllowed: Bool { Self.allowedKinds.contains(self) }
@@ -85,7 +87,7 @@ public struct MigrationDifference: Sendable, Equatable {
             .identifierWritten, .legacyKindDropped, .metadataFormatNormalized, .sectionTitleLocalized, .sectionOrderChanged,
             .blockNoteRewritten, .blockLayoutNormalized, .generatedHeadingRewritten, .timelineEntryOnlyInDatabase,
             .timelineBlockAdded, .timelineEntryMetadataRewritten, .timelineEntryFormatNormalized, .timelineOrderChanged,
-            .finalNewlineAdded,
+            .finalNewlineAdded, .emptyFileNotExported,
         ]
     }
 
@@ -278,7 +280,13 @@ private struct Comparison {
     mutating func compareFile(_ kind: MigrationFileKind, original: Data?, exported: Data?) {
         let file = kind.relativePath
         guard let exported else {
-            add(.fileMissing, file: file)
+            // 空文件（例如被别的程序清空、或建了没写的 daily）没有内容可导入，导出也就不会写它：不算丢失。
+            let whitespace: Set<UInt8> = [0x20, 0x09, 0x0A, 0x0D]
+            if let original, original.allSatisfy(whitespace.contains) {
+                add(.emptyFileNotExported, file: file)
+            } else {
+                add(.fileMissing, file: file)
+            }
             return
         }
         let target = Parts(MigrationDocument.parse(exported, kind: kind, timeZone: timeZone))
