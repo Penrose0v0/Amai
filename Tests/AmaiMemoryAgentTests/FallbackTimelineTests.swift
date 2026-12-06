@@ -92,7 +92,10 @@ import Testing
         let store = try await seeded()
         _ = try await FallbackTimeline(database: store, language: .zhHans, timeZone: Fixture.utc).fill(from: Fixture.base, to: Fixture.at(60))
         let executor = ScriptedExecutor(principalName: "tester") { round, _ in
-            guard round == 0 else { return .finish("写了一条活动。") }
+            if round == 0 {
+                return .calls([.init("get_perception_overview", argumentsJSON: Fixture.json(["from": Fixture.time(0), "to": Fixture.time(60)]))])
+            }
+            guard round == 1 else { return .finish("写了一条活动。") }
             return .calls([.init("upsert_activity", argumentsJSON: Fixture.json([
                 "start": Fixture.time(0), "end": Fixture.time(20), "title": "编写数据迁移方案", "privacy_level": 1,
                 "evidence": ["o:obs-3"],
@@ -111,7 +114,11 @@ import Testing
     /// 没有跑过兜底时间线时，Agent 正常完成的运行也会把空闲与隐私暂停的时段写下（规则活动，不调用模型），但不写活动段的占位。
     @Test func aCompletedRunWritesIdleAndPrivacyGapsByRule() async throws {
         let store = try await seeded()
-        let executor = ScriptedExecutor(principalName: "tester") { _, _ in .finish("没有写活动。") }
+        let executor = ScriptedExecutor(principalName: "tester") { round, _ in
+            round == 0
+                ? .calls([.init("get_perception_overview", argumentsJSON: Fixture.json(["from": Fixture.time(0), "to": Fixture.time(60)]))])
+                : .finish("没有写活动。")
+        }
         let task = MemoryGenerationTask(database: store, executor: executor, language: .zhHans, timeZone: Fixture.utc)
         let outcome = try await task.run(GenerationRun(mode: .incremental, start: Fixture.base, end: Fixture.at(60)))
         #expect(outcome.result.status == .completed)

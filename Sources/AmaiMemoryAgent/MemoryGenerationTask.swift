@@ -5,6 +5,74 @@ import CryptoKit
 import Foundation
 import os
 
+/// 模型自己"正常结束"的一次运行，有没有真的把任务做完。
+///
+/// 执行器只知道模型不再调用工具、说了一段话——说的可以是"已经记完"，也可以是"我接下来打算……"。
+/// 这里只用**这次运行实际做过什么**来判断，不读那段话：
+///
+/// - 没有成功读过这次运行的输入：没法完成任务。输入按运行的种类算——增量运行是这段时间的感知数据
+///   （概览或感知数据的检索、读取），日终运行还包括当天的活动记录，"识别人物"是已有的记忆与人物。只查了别的东西不算。
+/// - 最后一次写入尝试是**没写成的**（参数不合 schema、证据引用写错或没给、时间写错……）：模型想写而没写成就结束了。
+///
+/// 其余情况算完成，包括**一次写入都没有**：读过这段时间之后判断没有值得记的、或已有的记录已经覆盖，是常见而合理的结果
+///（2026-12-07：真实数据上 397 次正常结束的增量运行里有 58 次没有被接受的写入）。写入因为"已经有了"
+/// 或者写入规则本身不允许（与已有活动重叠、近似重复、用户改过、社交推断、条目已满……）而被拒绝，同样是任务做完了的样子——
+/// 那些拒绝说的是"这条不该写"，不是"没写成"。写入校验、证据要求与隐私限制都不因为这里而放宽：这里只决定这次运行算不算完成。
+public enum GenerationCompletion: Sendable, Equatable {
+    case complete
+    case incomplete(Reason)
+
+    public enum Reason: String, Sendable, Equatable {
+        /// 没有成功读过任何输入。
+        case inputNotRead = "input_not_read"
+        /// 最后一次写入尝试没写成，模型没有改对就结束了。
+        case unresolvedWrite = "unresolved_write"
+    }
+
+    public var isComplete: Bool { self == .complete }
+
+    /// "没写成"的拒绝原因：调用本身没有形成一次合格的写入。与之相对的是"这条不该写"（重复、受保护、规则不允许），那些不在这里。
+    static let unformedWriteReasons: Set<String> = [
+        "invalid_arguments", "invalid_evidence_ref", "missing_evidence", "evidence_not_found",
+        "invalid_time", "invalid_time_range", "invalid_privacy_level",
+        "unknown_category", "unknown_section", "unknown_activity_category", "invalid_text", "empty_text",
+    ]
+
+    /// 各种运行的"输入"由哪些读取工具给出。
+    static func inputTools(for mode: GenerationMode) -> Set<String> {
+        let perception: Set<String> = ["get_perception_overview", "search_observations", "get_observation"]
+        switch mode {
+        case .incremental: return perception
+        case .dayClose: return perception.union(["search_activities", "get_activity"])
+        case .people: return ["search_memories", "get_memory", "get_memory_evidence", "search_person", "get_person"]
+        }
+    }
+
+    /// 按这次运行逐步的工具调用来判断。只在执行器报告 `completed` 时有意义。
+    /// - Parameters:
+    ///   - steps: 运行的逐步记录（工具名、结局、拒绝原因；没有任何内容）。
+    ///   - readTools: 工具目录里读取类工具的名字。其余的调用——写入类工具，以及目录里没有的名字（模型编的、或读不出来的调用）——都按写入尝试算。
+    static func assess(steps: [AgentStepTrace], mode: GenerationMode, readTools: Set<String>) -> GenerationCompletion {
+        let calls = steps.flatMap(\.toolCalls)
+        let inputs = inputTools(for: mode)
+        guard calls.contains(where: { inputs.contains($0.tool) && $0.outcome == .ok }) else {
+            return .incomplete(.inputNotRead)
+        }
+        if let last = calls.last(where: { !readTools.contains($0.tool) }), last.outcome != .ok {
+            switch last.outcome {
+            case .invalidArguments, .unknownTool:
+                return .incomplete(.unresolvedWrite)
+            case .toolError:
+                if let reason = last.rejectReason, unformedWriteReasons.contains(reason) { return .incomplete(.unresolvedWrite) }
+            default:
+                // 超时、被拒绝执行、被取消：运行本身不会以 completed 结束，这里不另作判断。
+                break
+            }
+        }
+        return .complete
+    }
+}
+
 /// 一次记忆生成运行的结果。
 public struct MemoryGenerationOutcome: Sendable {
     /// `agent_run.id`：运行记录、审计记录与这次运行写入的数据（`origin = agent:<id>`）都按它关联。
@@ -15,16 +83,27 @@ public struct MemoryGenerationOutcome: Sendable {
     /// 被接受 / 被拒绝的写入次数（进入了 `MemoryWriter` 校验的那些）。
     public let writesAccepted: Int
     public let writesRejected: Int
+    /// 执行器报告 `completed` 时，这次运行是否真的做完了（见 `GenerationCompletion`）。其他状态下是 `.complete`，不参与判断。
+    public let completion: GenerationCompletion
 
-    /// 只有模型自己正常结束（`completed`）时才可以把对应的游标推进到 `run.end`。
+    /// 这次运行算不算做完：模型自己正常结束，并且不是"没读输入"或"没写成就停了"。
+    public var isComplete: Bool { result.status == .completed && completion.isComplete }
+
+    /// 给日志与界面的状态名：执行器的状态；正常结束但没做完时是 `incomplete`。
+    public var statusLabel: String {
+        if result.status == .completed, case .incomplete = completion { return "incomplete" }
+        return result.status.rawValue
+    }
+
+    /// 只有做完了（`isComplete`）才可以把对应的游标推进到 `run.end`。
     ///
-    /// 其他状态（超限、超时、取消、失败）下游标不动，下次会得到同一段时间。这次已经写入的活动与记忆**保留**——
+    /// 其他情况（超限、超时、取消、失败、没做完）下游标不动，下次会得到同一段时间。这次已经写入的活动与记忆**保留**——
     /// 它们各自都通过了校验，丢掉只会浪费已经做完的部分。重跑时：
     /// - 模型按提示先查已有的记录，延续或更新它们；
     /// - 即使它不查、原样再写一遍：与已有活动大段重叠的新活动被拒绝，文字相同的记忆并入已有的那条，
     ///   近似相同的被拒绝——不会出现重复的条目。
     /// - 做不到的部分：模型换了一种切分方式（重叠不到阈值）或换了一种说法（相似度不到阈值）时，校验认不出是同一件事。
-    public var advancesCursor: Bool { result.status == .completed }
+    public var advancesCursor: Bool { isComplete }
 }
 
 /// 把一次记忆生成运行串起来（ADR-0013）：运行记录 → 工具目录 → 提示词 → 执行器 → 收尾。
@@ -137,16 +216,25 @@ public struct MemoryGenerationTask: Sendable {
                 ))
             }
             let read = await ledger.disclosure
+            // 模型自己结束了，不等于任务做完了：没读输入、或者想写没写成就停下的，记为失败，游标不动（见 `GenerationCompletion`）。
+            let completion: GenerationCompletion = result.status == .completed
+                ? GenerationCompletion.assess(
+                    steps: result.record.stepTrace, mode: run.mode,
+                    readTools: Set(catalog.tools.filter { $0.access == .read }.map(\.name))
+                )
+                : .complete
+            var incompleteReason: String?
+            if case .incomplete(let reason) = completion { incompleteReason = "task_incomplete:\(reason.rawValue)" }
             try await database.finishRun(id: runID, AgentRunFinish(
-                status: Self.storeStatus(result.status), steps: result.steps,
+                status: incompleteReason == nil ? Self.storeStatus(result.status) : .failed, steps: result.steps,
                 inputTokens: result.usage.inputTokens, outputTokens: result.usage.outputTokens,
                 read: PrivacyFloor(level: read.maxLevel, unclassified: read.includesUnclassified),
                 // 只有类别与类型名，不含内容。
-                error: result.record.failure?.rawValue ?? result.record.errorType,
+                error: incompleteReason ?? result.record.failure?.rawValue ?? result.record.errorType,
                 diagnostics: Self.diagnostics(result.record, drainedClassification: await readClassifier?.requests)
             ))
-            // "识别人物"不写活动，也不对应一段时间：不碰时间线上的占位。
-            if result.status == .completed, run.mode != .people {
+            // "识别人物"不写活动，也不对应一段时间：不碰时间线上的占位。没做完的运行也不碰：那段时间还要重跑。
+            if result.status == .completed, completion.isComplete, run.mode != .people {
                 // 兜底时间线的占位：被这次运行写下的正式活动大段覆盖的，清掉；Agent 没有描述的时段保留占位。
                 // 清理失败不影响这次运行的结果。
                 do {
@@ -160,11 +248,12 @@ public struct MemoryGenerationTask: Sendable {
             }
             return MemoryGenerationOutcome(
                 runID: runID, run: run, result: result,
-                writesAccepted: await writer.acceptedCount, writesRejected: await writer.rejectedCount
+                writesAccepted: await writer.acceptedCount, writesRejected: await writer.rejectedCount,
+                completion: completion
             )
         }.value
         logger.notice(
-            "generation run finished mode=\(run.mode.rawValue, privacy: .public) status=\(result.status.rawValue, privacy: .public) steps=\(result.steps) accepted=\(outcome.writesAccepted) rejected=\(outcome.writesRejected)"
+            "generation run finished mode=\(run.mode.rawValue, privacy: .public) status=\(outcome.statusLabel, privacy: .public) steps=\(result.steps) accepted=\(outcome.writesAccepted) rejected=\(outcome.writesRejected)"
         )
         return outcome
     }

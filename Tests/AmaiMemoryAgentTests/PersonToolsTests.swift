@@ -360,11 +360,13 @@ private struct Scene {
             by: .importer
         ).id
         let executor = ScriptedExecutor(principalName: "tester") { round, _ in
-            round == 0
-                ? .calls([.init("create_person", argumentsJSON: Fixture.json([
-                    "name": "林溪", "relationship": "研究室同学", "connection": "relationship", "privacy_level": 1, "memories": [memory],
-                ]))])
-                : .finish("done")
+            switch round {
+            case 0: .calls([.init("search_memories", argumentsJSON: Fixture.json(["keywords": "林溪"]))])
+            case 1: .calls([.init("create_person", argumentsJSON: Fixture.json([
+                "name": "林溪", "relationship": "研究室同学", "connection": "relationship", "privacy_level": 1, "memories": [memory],
+            ]))])
+            default: .finish("done")
+            }
         }
         let scheduler = Self.scheduler(store) { .agent(executor) }
         #expect(await scheduler.identifyPeople() == .finished(completed: true, status: "completed", accepted: 1, rejected: 0))

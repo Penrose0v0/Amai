@@ -7,7 +7,7 @@ import Foundation
 ///
 /// - 有引擎时跑 `MemoryGenerationTask`；没有可用的模型时跑无模型的兜底时间线（`FallbackTimeline`）。两者的游标分开：
 ///   兜底时间线写过的时段，之后有了模型仍会被 Agent 处理（它的运行会清掉被正式活动覆盖的占位）。
-/// - 只有 `MemoryGenerationOutcome.advancesCursor`（模型自己正常结束）时推进游标；其他结局下次得到同一段时间，
+/// - 只有 `MemoryGenerationOutcome.advancesCursor`（模型自己正常结束，并且确实做完了，见 `GenerationCompletion`）时推进游标；其他结局下次得到同一段时间，
 ///   连续失败后按 `failureBackoff` 退避，不反复调用一个出错的引擎。
 /// - 能否做重活由调用方给出（与旧管线共用的判断：省电档、用户正在用助手时不跑）。兜底时间线不调用模型、很便宜，不受它限制。
 /// - 第一次运行（没有游标）时从 `initialBackfill` 之前开始，不回头处理全部历史。
@@ -197,10 +197,10 @@ public actor MemoryGenerationScheduler {
             status.agentRuns += 1
             status.lastRunAt = deps.clock.now()
             log.notice(
-                "people identification run \(outcome.runID, privacy: .public): \(outcome.result.status.rawValue, privacy: .public), steps \(outcome.result.steps), accepted \(outcome.writesAccepted), rejected \(outcome.writesRejected)"
+                "people identification run \(outcome.runID, privacy: .public): \(outcome.statusLabel, privacy: .public), steps \(outcome.result.steps), accepted \(outcome.writesAccepted), rejected \(outcome.writesRejected)"
             )
             return .finished(
-                completed: outcome.result.status == .completed, status: outcome.result.status.rawValue,
+                completed: outcome.isComplete, status: outcome.statusLabel,
                 accepted: outcome.writesAccepted, rejected: outcome.writesRejected
             )
         } catch {
@@ -306,7 +306,7 @@ public actor MemoryGenerationScheduler {
             // 逐步的结构只有数量：每步的 token 与工具调用的结局。
             let rejectedCalls = record.stepTrace.reduce(0) { $0 + $1.toolCalls.filter { $0.outcome != .ok }.count }
             log.info(
-                "memory generation \(run.mode.rawValue, privacy: .public) run \(outcome.runID, privacy: .public): \(outcome.result.status.rawValue, privacy: .public), steps \(record.steps), tool calls \(record.toolCalls) (not ok \(rejectedCalls)), tokens \(record.usage.inputTokens)/\(record.usage.outputTokens), writes \(outcome.writesAccepted)/\(outcome.writesRejected)"
+                "memory generation \(run.mode.rawValue, privacy: .public) run \(outcome.runID, privacy: .public): \(outcome.statusLabel, privacy: .public), steps \(record.steps), tool calls \(record.toolCalls) (not ok \(rejectedCalls)), tokens \(record.usage.inputTokens)/\(record.usage.outputTokens), writes \(outcome.writesAccepted)/\(outcome.writesRejected)"
             )
             if outcome.advancesCursor {
                 try await db.setCursor(cursor, to: run.end, now: deps.clock.now())
@@ -316,7 +316,7 @@ public actor MemoryGenerationScheduler {
                 status.consecutiveFailures += 1
                 backoffUntil = deps.clock.now().addingTimeInterval(options.failureBackoff)
             }
-            return .agentRun(mode: run.mode, status: outcome.result.status.rawValue, advanced: outcome.advancesCursor)
+            return .agentRun(mode: run.mode, status: outcome.statusLabel, advanced: outcome.advancesCursor)
         }
     }
 }

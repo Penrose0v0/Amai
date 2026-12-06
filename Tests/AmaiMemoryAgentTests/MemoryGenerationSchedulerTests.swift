@@ -50,11 +50,95 @@ import Testing
         )
     }
 
+    /// 读一遍这段时间的概览就结束，什么都不写：合理的"没有值得记的"。（不读输入就结束的运行不算完成，见 `GenerationCompletion`。）
     static func finishing(_ runs: Box<Int>) -> ScriptedExecutor {
-        ScriptedExecutor(principalName: "tester") { _, _ in
+        ScriptedExecutor(principalName: "tester") { round, _ in
+            guard round == 0 else { return .finish("done") }
             runs.value += 1
-            return .finish("done")
+            return .calls([.init("get_perception_overview", argumentsJSON: Fixture.json(["from": Fixture.time(0), "to": Fixture.time(120)]))])
         }
+    }
+
+    /// 模型自己结束了，但没读输入、或者想写没写成：不算完成，游标不动，运行记录是失败（`GenerationCompletion`）。
+    @Test func aRunThatEndsWithoutDoingTheTaskDoesNotAdvanceTheCursor() async throws {
+        let clock = Clock(Fixture.at(41))
+        func scheduler(_ store: AmaiDatabase, _ executor: ScriptedExecutor) -> MemoryGenerationScheduler {
+            MemoryGenerationScheduler(dependencies: .init(
+                database: store, language: { .zhHans }, timeZone: Fixture.utc, engine: { .agent(executor) },
+                ingestedUntil: { clock.now() }, clock: clock
+            ))
+        }
+        let overview = ScriptedExecutor.Call("get_perception_overview", argumentsJSON: Fixture.json(["from": Fixture.time(0), "to": Fixture.time(120)]))
+
+        // 1. 一个工具都没调用，说了一句"我接下来打算……"就结束。
+        var store = try await Self.seeded()
+        var result = await scheduler(store, ScriptedExecutor(principalName: "tester") { _, _ in .finish("我将根据概览构建活动记录。") }).runOnce()
+        #expect(result == .agentRun(mode: .incremental, status: "incomplete", advanced: false))
+        var run = try #require(try await store.recentAgentRuns(limit: 1, as: .owner).first)
+        #expect(run.status == .failed && run.error == "task_incomplete:input_not_read")
+        let untouched = try await store.cursor(MemoryGenerationScheduler.incrementalCursor)
+
+        // 2. 只查了已有的记忆，没有读这段时间的感知数据。
+        store = try await Self.seeded()
+        result = await scheduler(store, ScriptedExecutor(principalName: "tester") { round, _ in
+            round == 0 ? .calls([.init("search_memories", argumentsJSON: Fixture.json(["keywords": "评审"]))]) : .finish("没有新的内容。")
+        }).runOnce()
+        #expect(result == .agentRun(mode: .incremental, status: "incomplete", advanced: false))
+
+        // 3. 读了输入，写入的证据引用写错（没写成），然后就结束了。
+        store = try await Self.seeded()
+        result = await scheduler(store, ScriptedExecutor(principalName: "tester") { round, _ in
+            switch round {
+            case 0: .calls([overview])
+            case 1: .calls([.init("upsert_activity", argumentsJSON: Fixture.json([
+                "start": Fixture.time(5), "end": Fixture.time(30), "title": "写方案", "privacy_level": 1, "evidence": ["obs??"],
+            ]))])
+            default: .finish("我会换一种引用方式再试。")
+            }
+        }).runOnce()
+        #expect(result == .agentRun(mode: .incremental, status: "incomplete", advanced: false))
+        run = try #require(try await store.recentAgentRuns(limit: 1, as: .owner).first)
+        #expect(run.status == .failed && run.error == "task_incomplete:unresolved_write")
+        #expect(try await store.cursor(MemoryGenerationScheduler.incrementalCursor) == untouched)
+        #expect(try await store.searchActivities(ActivityQuery(), as: .owner).filter { $0.origin.hasPrefix("agent:") }.isEmpty)
+
+        // 4. 写错之后改对了：完成。
+        store = try await Self.seeded()
+        result = await scheduler(store, ScriptedExecutor(principalName: "tester") { round, _ in
+            switch round {
+            case 0: .calls([overview])
+            case 1: .calls([.init("upsert_activity", argumentsJSON: Fixture.json([
+                "start": Fixture.time(5), "end": Fixture.time(30), "title": "写方案", "privacy_level": 1, "evidence": ["obs??"],
+            ]))])
+            case 2: .calls([.init("upsert_activity", argumentsJSON: Fixture.json([
+                "start": Fixture.time(5), "end": Fixture.time(30), "title": "写方案", "privacy_level": 1, "evidence": ["o:obs-5"],
+            ]))])
+            default: .finish("写了一条活动。")
+            }
+        }).runOnce()
+        #expect(result == .agentRun(mode: .incremental, status: "completed", advanced: true))
+
+        // 5. 读了输入，一次写入都没有：合理的"没有值得记的"，算完成。
+        store = try await Self.seeded()
+        result = await scheduler(store, Self.finishing(Box(0))).runOnce()
+        #expect(result == .agentRun(mode: .incremental, status: "completed", advanced: true))
+
+        // 6. 写入因为"这条不该写"被拒绝（与已有的活动重叠），然后结束：也算完成。
+        store = try await Self.seeded()
+        let write = ScriptedExecutor.Call("upsert_activity", argumentsJSON: Fixture.json([
+            "start": Fixture.time(5), "end": Fixture.time(30), "title": "写方案", "privacy_level": 1, "evidence": ["o:obs-5"],
+        ]))
+        result = await scheduler(store, ScriptedExecutor(principalName: "tester") { round, previous in
+            switch round {
+            case 0: .calls([overview])
+            case 1: .calls([write])
+            case 2: .calls([write])
+            default: .finish("已有记录覆盖了这段时间。")
+            }
+        }).runOnce()
+        #expect(result == .agentRun(mode: .incremental, status: "completed", advanced: true))
+        let audit = try await store.runWrites(runId: try #require(try await store.recentAgentRuns(limit: 1, as: .owner).first).id, as: .owner)
+        #expect(audit.last?.accepted == false && audit.last?.rejectReason == "overlaps_existing")
     }
 
     @Test func runsAnIncrementalSliceOnceEnoughSettledDataIsInAndAdvancesTheCursorOnlyOnCompletion() async throws {
@@ -114,7 +198,8 @@ import Testing
         let idle = Box<[String]>([])
         let quiet = MemoryGenerationScheduler(
             dependencies: .init(
-                database: try await Self.seeded(), language: { .zhHans }, timeZone: Fixture.utc, engine: { .agent(Self.finishing(Box(0))) },
+                database: try await Self.seeded(), language: { .zhHans }, timeZone: Fixture.utc,
+                engine: { .agent(ScriptedExecutor(principalName: "tester") { _, _ in .finish("done") }) },
                 ingestedUntil: { clock.now() }, clock: clock,
                 readClassification: { ReadClassification(observations: { idle.value += $0 }, blocks: { _ in idle.value.append("block") }) }
             ),

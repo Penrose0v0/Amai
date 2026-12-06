@@ -228,7 +228,7 @@ func shadow(_ arguments: [String]) async {
     var lines = [
         "run \(outcome.runID)",
         "executor \(executor.identifier) · model \(executor.modelIdentifier) · mode \(mode.rawValue) · \(Int(Date().timeIntervalSince(started))) s",
-        "status \(outcome.result.status.rawValue) · steps \(record.steps) · tool calls \(record.toolCalls)",
+        "status \(outcome.statusLabel)\(outcome.statusLabel == outcome.result.status.rawValue ? "" : "（模型自己结束了，但没有做完：\(outcome.completion)）") · steps \(record.steps) · tool calls \(record.toolCalls)",
         "tokens in \(record.usage.inputTokens) / out \(record.usage.outputTokens)",
         "writes accepted \(outcome.writesAccepted) · rejected \(outcome.writesRejected)",
         "activities \(before.activities) → \(after.activities) · memories \(before.memories) → \(after.memories) · links \(before.links) → \(after.links)",
