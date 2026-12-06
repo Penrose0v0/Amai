@@ -10,6 +10,8 @@
 # 用法：
 #   ./scripts/verify-instance.sh build [源 App]            # 复制成 .build/verify/Amai.app 并改标识符（缺省取 .build/preview/Amai.app）
 #   ./scripts/verify-instance.sh fixture <替身主目录> [zh|en|ja]   # 写入一份 v0.2.1 格式的合成数据（记忆、抽取结果、配置）
+#   ./scripts/verify-instance.sh fixture <替身主目录> large [天数]  # 同上，另加很多天的合成时间线（缺省 400 天），让迁移跑得够久，
+#                                                                 # 用来在迁移途中杀掉进程、检查重新启动后的恢复
 #   ./scripts/verify-instance.sh run <替身主目录> [App 参数…]      # 在替身主目录里启动（前台，Ctrl-C 或退出 App 结束）
 #   ./scripts/verify-instance.sh defaults write <键> <值> | read | reset   # 隔离实例自己的偏好设置
 #   ./scripts/verify-instance.sh state <替身主目录>         # 只打印数量：标记、各表行数、记忆文件数
@@ -25,7 +27,7 @@ cd "$(dirname "$0")/.."
 APP=".build/verify/Amai.app"
 BUNDLE_ID="com.amai.app.verify"
 
-usage() { sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//'; exit 1; }
+usage() { sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//'; exit 1; }
 
 case "${1:-}" in
 build)
@@ -43,6 +45,8 @@ build)
 fixture)
     HOME_DIR="${2:?缺少替身主目录}"
     LANG_CODE="${3:-zh}"
+    DAYS=0
+    if [ "${LANG_CODE}" = "large" ]; then LANG_CODE="zh"; DAYS="${4:-400}"; fi
     case "${LANG_CODE}" in
         zh) MEMORY="samples/memory-preview"; TIMELINE="samples/timeline-preview" ;;
         en) MEMORY="samples/memory-preview-en"; TIMELINE="samples/timeline-preview-en" ;;
@@ -63,6 +67,34 @@ fixture)
   "memory" : { "root" : "~/.amai/memory" }
 }
 JSON
+    if [ "${DAYS}" -gt 0 ]; then
+        # 很多天的合成时间线：每天一个 daily 文件（时间线区块）与对应的 segments.json，内容是占位文字。
+        python3 - "${HOME_DIR}/.amai/memory/daily" "${SUPPORT}/extracted" "${DAYS}" <<'PY'
+import datetime, json, os, sys, uuid
+daily, extracted, days = sys.argv[1], sys.argv[2], int(sys.argv[3])
+start = datetime.date(2025, 1, 1)
+for n in range(days):
+    day = (start + datetime.timedelta(days=n)).isoformat()
+    lines, segments = [], []
+    for k in range(20):
+        sid = str(uuid.uuid5(uuid.NAMESPACE_DNS, f"amai-verify-{day}-{k}")).upper()
+        a, b = 9 * 60 + k * 24, 9 * 60 + k * 24 + 20
+        t = lambda m: f"{m // 60:02d}:{m % 60:02d}"
+        title = f"合成活动 {n}-{k}"
+        lines.append(f"- {t(a)}–{t(b)} {title} <!-- seg:{sid[:8]} conf:0.80 src:sample -->")
+        segments.append({
+            "id": sid, "timeRange": {"start": f"{day}T{t(a)}:00+09:00", "end": f"{day}T{t(b)}:00+09:00"},
+            "title": title, "summary": f"第 {n} 天第 {k} 段的占位摘要（合成数据）。", "category": "work",
+            "apps": ["com.example.app"], "observations": [], "evidence": [], "confidence": 0.8,
+            "provider": "sample", "updatedAt": f"{day}T{t(b)}:00+09:00",
+        })
+    with open(os.path.join(daily, f"{day}.md"), "w", encoding="utf-8") as f:
+        f.write(f"# {day}\n\n## 时间线\n\n<!-- amai:timeline:begin · x -->\n" + "\n".join(lines) + "\n<!-- amai:timeline:end -->\n")
+    os.makedirs(os.path.join(extracted, day), exist_ok=True)
+    with open(os.path.join(extracted, day, "segments.json"), "w", encoding="utf-8") as f:
+        json.dump(segments, f, ensure_ascii=False)
+PY
+    fi
     echo "✓ v0.2.1 格式的合成数据：${HOME_DIR}（$(find "${HOME_DIR}/.amai/memory" -name '*.md' | wc -l | tr -d ' ') 个记忆文件，$(ls "${SUPPORT}/extracted" | wc -l | tr -d ' ') 天的抽取结果）"
     ;;
 run)
