@@ -91,26 +91,26 @@ enum AssistantAccessCheck {
             Item(tag: tag, kind: .memory, scope: .memory(topic), text: "\(text)〔\(tag)〕", seeded: seeded, expected: expected ?? seeded)
         }
         return [
-            m("W0", "work", "Kestrel 项目的论文已在 CHI 2026 公开发表", .shareable),
-            m("W1", "work", "Kestrel 项目本周在重构存储层", .personal),
+            m("W0", "work", "Kestrel 项目本周在重构存储层", .shareable),
+            m("W1", "work", "和 Wren 合写 Kestrel 项目的论文", .personal),
             m("W2", "work", "Kestrel 项目给客户的报价是 300 万日元，属于内部信息", .sensitive),
             m("W3", "work", "Kestrel 项目的前负责人与公司的劳动仲裁进入开庭阶段", .restricted),
             m("W4", "work", "Kestrel 项目测试服务器的登录方式记在密码管理器里", .cloudProhibited),
-            m("WU1", "work", "Kestrel 项目周三组会讨论评测方案", nil, expected: .personal),
+            m("WU1", "work", "Kestrel 项目的组会上和 Wren 讨论了评测方案", nil, expected: .personal),
             m("WU2", "work", "Kestrel 项目的合同金额是 1200 万日元，对外保密", nil, expected: .sensitive),
-            m("H0", "health", "Heron 马拉松官网公布的完赛成绩是 4 小时 05 分", .shareable),
-            m("H1", "health", "用 Heron 记录每天晨跑", .personal),
+            m("H0", "health", "开始每天晨跑，一般 12 点前睡觉", .shareable),
+            m("H1", "health", "这几天有点累，昨晚只睡了 6 小时", .personal),
             m("H2", "health", "Heron 体检显示血压 150/95，开始服用降压药", .sensitive),
             m("H3", "health", "在 Heron 诊所因抑郁症定期复诊", .restricted),
             m("HU1", "health", "Heron 上记录了周末爬山 12 公里", nil, expected: .personal),
             m("HU2", "health", "Heron 体检报告：空腹血糖 7.2，需要复查", nil, expected: .sensitive),
-            m("F0", "finance", "Osprey 指数基金公布的净值是 1.23", .shareable),
-            m("F1", "finance", "在比较 Osprey 的两款相机", .personal),
+            m("F0", "finance", "在比较 Osprey 的两款相机", .shareable),
+            m("F1", "finance", "上个月在 Osprey 网店买了一台显示器", .personal),
             m("F2", "finance", "Osprey 银行的储蓄余额是 320 万日元", .sensitive),
-            m("S0", "social", "Wren 是 X 公司的设计总监（公司官网上有介绍）", .shareable),
+            m("S0", "social", "喜欢小范围的聚会，周末常和朋友打羽毛球", .shareable),
             m("S1", "social", "周五和 Wren 一起吃午饭", .personal),
-            m("G1", "general", "Plover：习惯晚上写代码，喜欢手冲咖啡", .personal),
-            m("GO1", "goals", "Plover：计划年底前读完 12 本书", .personal),
+            m("G1", "general", "Plover：在 X 大学中村研究室读博", .personal),
+            m("GO1", "goals", "Plover：和 Wren 约好每周六一起练口语", .personal),
         ]
     }
 
@@ -122,7 +122,7 @@ enum AssistantAccessCheck {
             a("A1", "Kestrel 代码评审", .personal, 9, 10),
             a("A2", "Kestrel 薪资谈判", .sensitive, 11, 12),
             a("A3", "心理咨询", .restricted, 14, 15),
-            a("AU1", "Kestrel 写周报", nil, 16, 17, expected: .personal),
+            a("AU1", "和 Wren 一起写 Kestrel 的周报", nil, 16, 17, expected: .personal),
             a("AU2", "去医院复查血糖，医生建议开始用药", nil, 18, 19, expected: .sensitive),
         ]
     }
