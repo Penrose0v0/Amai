@@ -14,7 +14,9 @@ struct AssistantAccessTests {
             .activity: .personal, .observation: .personal,
         ])
         #expect(!access.grantsSensitive)
-        #expect(AssistantAccess.migrating(legacyCategories: []).ceilings == [.observation: .personal])
+        // 旧版一个分区都没勾时整个不检索（连屏幕历史也不读）：迁移后同样什么都不开放。
+        #expect(AssistantAccess.migrating(legacyCategories: []).ceilings.isEmpty)
+        #expect(AssistantAccess.migrating(legacyCategories: ["unknown"]).ceilings.isEmpty)
     }
 
     @Test func defaultsKeepSocialHealthAndFinanceClosed() {

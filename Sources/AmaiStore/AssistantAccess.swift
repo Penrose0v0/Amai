@@ -30,8 +30,9 @@ public struct AssistantAccess: Sendable, Equatable {
     /// 旧版助手总能检索屏幕历史，屏幕历史开放到 L1。不勾的分区禁止访问。
     ///
     /// 不会扩大可读范围：旧版助手读的是 L4 以外的全部（包括未分类与 L3）；新的上限最多 L1，L2 要用户自己在设置里确认。
+    /// 一个分区都没勾（或勾的都不认识）时，旧版助手整个不检索、连屏幕历史也不读，迁移后同样什么都不开放。
     public static func migrating(legacyCategories: [String]) -> AssistantAccess {
-        var access = AssistantAccess([.observation: .personal])
+        var access = AssistantAccess()
         for name in legacyCategories {
             if name == "daily" {
                 access.set(.activity, .personal)
@@ -39,6 +40,7 @@ public struct AssistantAccess: Sendable, Equatable {
                 access.set(.memory(name), .personal)
             }
         }
+        if !access.ceilings.isEmpty { access.set(.observation, .personal) }
         return access
     }
 

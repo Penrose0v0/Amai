@@ -38,6 +38,7 @@ public struct AssistantClassification: Sendable {
 ///   再以助手的主体读取。分不好的不交付。候选只用来决定"分类哪些"，内容只经助手的主体交付。
 public actor DatabaseMemorySource: AssistantMemorySource {
     public nonisolated let categories: Set<MemoryCategory>
+    public nonisolated let readsScreenHistory: Bool
     private let database: AmaiDatabase
     private let principal: AccessPrincipal
     private let index: MemoryIndex
@@ -52,14 +53,17 @@ public actor DatabaseMemorySource: AssistantMemorySource {
     /// 每条记忆最多附几条依据。
     static let evidencePerMemory = 2
 
-    /// - Parameter categories: 有授权的记忆主题，以及（活动记录有授权时）`daily`。只用来跳过没有授权的检索；权限由存储层执行。
+    /// - Parameters:
+    ///   - categories: 有授权的记忆主题，以及（活动记录有授权时）`daily`。只用来跳过没有授权的检索；权限由存储层执行。
+    ///   - screenHistory: 屏幕历史是否有授权。同样只用来决定要不要检索。
     public init(
-        database: AmaiDatabase, principal: AccessPrincipal = .assistant, categories: Set<MemoryCategory>, index: MemoryIndex,
-        embedder: (any TextEmbedder)?, classification: AssistantClassification? = nil, timeZone: TimeZone = .current
+        database: AmaiDatabase, principal: AccessPrincipal = .assistant, categories: Set<MemoryCategory>, screenHistory: Bool = true,
+        index: MemoryIndex, embedder: (any TextEmbedder)?, classification: AssistantClassification? = nil, timeZone: TimeZone = .current
     ) {
         self.database = database
         self.principal = principal
         self.categories = categories
+        self.readsScreenHistory = screenHistory
         self.index = index
         self.embedder = embedder
         self.classification = classification

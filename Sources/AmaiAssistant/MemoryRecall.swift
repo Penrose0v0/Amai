@@ -60,7 +60,7 @@ public struct MemoryRecall: Sendable {
         self.init(source: api, timeZone: timeZone, tokenBudget: tokenBudget)
     }
 
-    public var isEnabled: Bool { !source.categories.isEmpty }
+    public var isEnabled: Bool { !source.categories.isEmpty || source.readsScreenHistory }
 
     /// 面板唤出时调用：把索引更新到最新、让向量模型加载好，提交问题后检索就不用等。
     public func prepare() async {

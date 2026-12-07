@@ -7,6 +7,8 @@ import Foundation
 public protocol AssistantMemorySource: Sendable {
     /// 用户允许助手读的分区（设置 → 助手）。
     var categories: Set<MemoryCategory> { get }
+    /// 用户是否允许助手读屏幕历史（感知数据）。只开放了屏幕历史、没有开放任何分区时，检索也要进行。
+    var readsScreenHistory: Bool { get }
     /// 面板唤出时调用：让索引与向量模型准备好，提交问题后检索就不用等。
     func prepare() async
     /// 混合检索（关键词 + 语义）。`days` 给出时只在这几天的活动里找，长期记忆不参与。按得分从高到低。
@@ -78,6 +80,7 @@ public struct RecalledObservation: Sendable, Equatable {
 /// 记忆目录（Markdown）作为来源：隔离预览与评测用。没有感知数据，没有隐私等级与来源关联。
 extension MemoryAPI: AssistantMemorySource {
     public var categories: Set<MemoryCategory> { access.categories }
+    public var readsScreenHistory: Bool { false }
 
     public func prepare() async {
         await prepareSearch()

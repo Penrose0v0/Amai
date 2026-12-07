@@ -62,7 +62,7 @@ struct DatabaseMemorySourceTests {
             var categories = Set(access.memoryCategories.compactMap(MemoryCategory.init(rawValue:)))
             if access.grantsActivity { categories.insert(.daily) }
             return DatabaseMemorySource(
-                database: database, principal: principal, categories: categories,
+                database: database, principal: principal, categories: categories, screenHistory: access.ceiling(.observation) != nil,
                 index: MemoryIndex(root: FileManager.default.temporaryDirectory, database: try MemoryIndexDatabase.inMemory()),
                 embedder: Concepts(), classification: classification, timeZone: DatabaseMemorySourceTests.utc
             )
@@ -262,6 +262,29 @@ struct DatabaseMemorySourceTests {
         // 召回结果里作为最后一节。
         let recalled = try #require(await MemoryRecall(source: source, timeZone: Self.utc).recall(question: "Stripe 的 prorations 是怎么算的", now: Self.at(2000)))
         #expect(recalled.text.contains(MemoryRecall.screenHeader) && recalled.text.contains("Stripe prorations guide"))
+    }
+
+    /// 只开放了屏幕历史、没有开放任何记忆主题与活动记录：检索照常进行，只交付屏幕文字。
+    @Test func screenHistoryAloneStillRecalls() async throws {
+        let fixture = try await Fixture()
+        let bridge = ObservationBridge(store: fixture.database, origin: "test")
+        let ocr = OCRResult(lines: [OCRLine(text: "Stripe prorations guide", confidence: 0.9, box: OCRBox(x: 0.1, y: 0.1, width: 0.5, height: 0.03))])
+        try await bridge.ingest(CaptureBatch(
+            id: CaptureBatch.makeId(at: Self.at(700)), wallTime: Self.at(700), monoTime: UInt64(700 * 60e9) + 1, trigger: CaptureTrigger(.click),
+            surfaces: [CapturedSurface(id: UUID(), scope: .window, windowId: 1, appName: "Safari", bundleId: "com.apple.Safari", windowTitle: "Stripe Docs", isFocused: true, text: .fresh(ocr))]
+        ))
+        for hit in try await fixture.database.searchObservations(ObservationQuery(), as: .owner) {
+            try await fixture.database.setObservationPrivacy(id: hit.id, level: .personal, basis: .model("fake"))
+        }
+        let source = try await fixture.source(access: AssistantAccess([.observation: .personal]))
+        #expect(source.categories.isEmpty && source.readsScreenHistory)
+        let recall = MemoryRecall(source: source, timeZone: Self.utc)
+        #expect(recall.isEnabled)
+        let recalled = try #require(await recall.recall(question: "Stripe 的 prorations 是怎么算的", now: Self.at(2000)))
+        #expect(recalled.text.contains("Stripe prorations guide"))
+        #expect(!recalled.text.contains("CloudKit"))
+        // 什么都没开放时不检索。
+        #expect(!MemoryRecall(source: try await fixture.source(access: AssistantAccess()), timeZone: Self.utc).isEnabled)
     }
 
     @Test func recallFromTheDatabaseIncludesEvidence() async throws {

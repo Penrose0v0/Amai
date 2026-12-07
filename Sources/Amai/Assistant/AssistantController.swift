@@ -138,7 +138,8 @@ final class AssistantController {
         let memory: any AssistantMemorySource
         if let database = environment.database, let recallIndex = environment.recallIndex {
             let source = DatabaseMemorySource(
-                database: database, principal: .assistant, categories: configuration.recallCategories, index: recallIndex,
+                database: database, principal: .assistant, categories: configuration.recallCategories,
+                screenHistory: configuration.memoryAccess.ceiling(.observation) != nil, index: recallIndex,
                 embedder: environment.embedder, classification: environment.classification
             )
             databaseSource = source
