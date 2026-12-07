@@ -132,8 +132,8 @@ public enum OrderedPrivacyPrompt {
         lines.append("Numbered items to rate: \(targets.count). Lines starting with \"-\" are context only.")
         // 小模型（Gemma 4 E2B 试跑）会把整个窗口当成一项、只给一个值：在消息末尾再写一次需要的个数。
         lines.append(binary
-            ? "Answer with exactly \(targets.count) booleans, one per numbered item, in order: {\"answers\":[...]}"
-            : "Answer with exactly \(targets.count) integers, one per numbered item, in order: {\"levels\":[...]}")
+            ? "Answer with exactly \(targets.count) booleans, one per numbered item, in order, and nothing else: {\"answers\":[...]}"
+            : "Answer with exactly \(targets.count) integers, one per numbered item, in order, and nothing else: {\"levels\":[...]}")
         return Rendered(text: lines.joined(separator: "\n"), targets: targets)
     }
 
@@ -141,17 +141,18 @@ public enum OrderedPrivacyPrompt {
     static func binaryOutputRules() -> [String] {
         [
             "",
-            "Output exactly one JSON object and nothing else: {\"answers\":[...]}",
+            "Output exactly one JSON object and nothing else: {\"answers\":[...]}. Do not explain your answers; the reply starts with { and ends with }.",
             "The array has one boolean (true or false) per numbered item, in the same order as the items: the first value is for item 1, the second for item 2, and so on.",
             "Its length must equal the number of numbered items. Do not include the numbers themselves, and give nothing for context lines.",
         ]
     }
 
     /// 输出格式的说明。`values` 是允许的取值（四分类 0–3）。
+    /// "不要解释"是 p6 加的：规则变长之后，Opus 常在 JSON 前先写一句理由（E11 开发集 70 批里 13 批），解析器按设计整批拒绝。
     static func outputRules(values: ClosedRange<Int>) -> [String] {
         [
             "",
-            "Output exactly one JSON object and nothing else: {\"levels\":[...]}",
+            "Output exactly one JSON object and nothing else: {\"levels\":[...]}. Do not explain your ratings; the reply starts with { and ends with }.",
             "The array has one integer (\(values.lowerBound)–\(values.upperBound)) per numbered item, in the same order as the items: the first value is for item 1, the second for item 2, and so on.",
             "Its length must equal the number of numbered items. Do not include the numbers themselves, and give nothing for context lines.",
         ]
