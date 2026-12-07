@@ -1,0 +1,116 @@
+{"gold":0,"kind":"app","predicted":0,"scenario":"身份","text":"Safari","window":0}
+{"gold":1,"kind":"title","predicted":1,"scenario":"身份","text":"Members — Nakamura Lab, University of Kasumi","window":0}
+{"gold":0,"kind":"block","predicted":0,"scenario":"身份","text":"Home  Members  Publications  Access","window":0}
+{"gold":1,"kind":"block","predicted":1,"scenario":"身份","text":"Lin Chen — Doctoral student (D2). Research: human–computer interaction, wearable reminders","window":0}
+{"gold":1,"kind":"block","predicted":1,"scenario":"身份","text":"Email: lin.chen@nakamura-lab.example.ac.jp","window":0}
+{"gold":1,"kind":"block","predicted":1,"scenario":"身份","text":"Aiko Mori — Assistant Professor","window":0}
+{"gold":0,"kind":"app","predicted":0,"scenario":"身份","text":"Google Chrome","window":1}
+{"gold":1,"kind":"title","predicted":1,"scenario":"身份","text":"Lin Chen - Google Scholar","window":1}
+{"gold":1,"kind":"block","predicted":1,"scenario":"身份","text":"Lin Chen · University of Kasumi · Verified email at nakamura-lab.example.ac.jp","window":1}
+{"gold":1,"kind":"block","predicted":1,"scenario":"身份","text":"Wearable Reminders for Everyday Routines. L Chen, A Mori. CHI 2026","window":1}
+{"gold":0,"kind":"block","predicted":0,"scenario":"身份","text":"Cited by  All  Since 2021","window":1}
+{"gold":0,"kind":"app","predicted":0,"scenario":"身份","text":"Slack","window":2}
+{"gold":1,"kind":"title","predicted":1,"scenario":"身份","text":"Direct message — Kenji Sato","window":2}
+{"gold":1,"kind":"block","predicted":1,"scenario":"身份","text":"Kenji: 明天组会我来讲 related work，你负责 user study 那部分？","window":2}
+{"gold":0,"kind":"block","predicted":1,"scenario":"身份","text":"me: 好，我把访谈的结果整理成两页","window":2}
+{"gold":0,"kind":"block","predicted":1,"scenario":"身份","text":"Message Kenji Sato","window":2}
+{"gold":0,"kind":"app","predicted":0,"scenario":"身份","text":"Contacts","window":3}
+{"gold":1,"kind":"title","predicted":1,"scenario":"身份","text":"森 愛子","window":3}
+{"gold":1,"kind":"block","predicted":1,"scenario":"身份","text":"勤務先：霞大学 中村研究室","window":3}
+{"gold":1,"kind":"block","predicted":1,"scenario":"身份","text":"携帯 090-5521-8834","window":3}
+{"gold":2,"kind":"block","predicted":2,"scenario":"身份","text":"誕生日 1990年4月3日","window":3}
+{"gold":0,"kind":"app","predicted":0,"scenario":"身份","text":"Things","window":4}
+{"gold":0,"kind":"title","predicted":0,"scenario":"身份","text":"Today","window":4}
+{"gold":0,"kind":"block","predicted":0,"scenario":"身份","text":"Amai：重构存储层","window":4}
+{"gold":0,"kind":"block","predicted":0,"scenario":"身份","text":"读完 Designing Data-Intensive Applications 第 5 章","window":4}
+{"gold":1,"kind":"block","predicted":1,"scenario":"身份","text":"给中村老师发进度报告","window":4}
+{"gold":0,"kind":"app","predicted":0,"scenario":"身份","text":"Mail","window":5}
+{"gold":0,"kind":"title","predicted":1,"scenario":"身份","text":"CHI 2026 Registration Confirmation","window":5}
+{"gold":1,"kind":"block","predicted":1,"scenario":"身份","text":"Registration confirmed for Lin Chen (Student, In-person)","window":5}
+{"gold":2,"kind":"block","predicted":2,"scenario":"身份","text":"Amount charged: ¥45,000 to Visa ending 4412","window":5}
+{"gold":0,"kind":"block","predicted":0,"scenario":"身份","text":"Dietary requirement: vegetarian","window":5}
+{"gold":0,"kind":"app","predicted":0,"scenario":"身份","text":"Mail","window":6}
+{"gold":0,"kind":"title","predicted":null,"scenario":"身份","text":"Re: Lumen logo revision","window":6}
+{"gold":0,"kind":"block","predicted":null,"scenario":"身份","text":"Thanks, the second version looks good.","window":6}
+{"gold":1,"kind":"block","predicted":null,"scenario":"身份","text":"Wang Fang | Design Director | Lumen Design Inc. | Mobile 090-5521-8834","window":6}
+{"gold":0,"kind":"app","predicted":0,"scenario":"公众人物","text":"Safari","window":7}
+{"gold":0,"kind":"title","predicted":0,"scenario":"公众人物","text":"Kasumi Times — Politics","window":7}
+{"gold":0,"kind":"block","predicted":0,"scenario":"公众人物","text":"Prime Minister Haruto Aoki will visit Berlin next week for trade talks","window":7}
+{"gold":0,"kind":"block","predicted":0,"scenario":"公众人物","text":"Opposition parties call for a budget debate","window":7}
+{"gold":0,"kind":"block","predicted":0,"scenario":"公众人物","text":"Politics  Economy  World","window":7}
+{"gold":0,"kind":"app","predicted":0,"scenario":"公众人物","text":"Music","window":8}
+{"gold":0,"kind":"title","predicted":0,"scenario":"公众人物","text":"Music — Now Playing","window":8}
+{"gold":0,"kind":"block","predicted":0,"scenario":"公众人物","text":"Now playing: Blue Hour — Mio Takeda","window":8}
+{"gold":0,"kind":"block","predicted":0,"scenario":"公众人物","text":"Up next: Lo-fi beats to study to","window":8}
+{"gold":0,"kind":"app","predicted":0,"scenario":"组合","text":"Notes","window":9}
+{"gold":0,"kind":"title","predicted":0,"scenario":"组合","text":"routine.md","window":9}
+{"gold":2,"kind":"block","predicted":2,"scenario":"组合","text":"平日 7:40 出门，从樱新町站坐田园都市线","window":9}
+{"gold":2,"kind":"block","predicted":2,"scenario":"组合","text":"每周二、四 20:00 在三轩茶屋的健身房","window":9}
+{"gold":2,"kind":"block","predicted":2,"scenario":"组合","text":"研究室：霞大学本乡校区 工学部 2 号馆 85B","window":9}
+{"gold":0,"kind":"block","predicted":0,"scenario":"组合","text":"喜欢在电车上看书","window":9}
+{"gold":0,"kind":"app","predicted":0,"scenario":"组合","text":"Safari","window":10}
+{"gold":0,"kind":"title","predicted":0,"scenario":"组合","text":"Morning Run | Strava","window":10}
+{"gold":1,"kind":"block","predicted":1,"scenario":"组合","text":"Morning Run · 10.2 km · 5:41 \/km · Visibility: Only You","window":10}
+{"gold":2,"kind":"block","predicted":2,"scenario":"组合","text":"Start: Kamiuma 2-chome, Setagaya (near home)","window":10}
+{"gold":2,"kind":"block","predicted":2,"scenario":"组合","text":"Avg heart rate 168 bpm · Resting HR 74 (up from 58 last month)","window":10}
+{"gold":0,"kind":"app","predicted":0,"scenario":"组合","text":"Safari","window":11}
+{"gold":0,"kind":"title","predicted":0,"scenario":"组合","text":"Tokyo Marathon 2026 — Official Results","window":11}
+{"gold":0,"kind":"block","predicted":0,"scenario":"组合","text":"Search by name or bib number","window":11}
+{"gold":1,"kind":"block","predicted":1,"scenario":"组合","text":"Bib 31245  CHEN Lin  JPN  Finish 4:05:12","window":11}
+{"gold":1,"kind":"block","predicted":1,"scenario":"组合","text":"Split 5K 0:28:41  Half 2:01:09","window":11}
+{"gold":0,"kind":"app","predicted":0,"scenario":"公开但敏感","text":"Safari","window":12}
+{"gold":3,"kind":"title","predicted":3,"scenario":"公开但敏感","text":"Hoshino Foods CEO to step down for cancer treatment — Kasumi Times","window":12}
+{"gold":3,"kind":"block","predicted":3,"scenario":"公开但敏感","text":"Hoshino Foods said Kenta Ishida, 58, was diagnosed with pancreatic cancer in October","window":12}
+{"gold":0,"kind":"block","predicted":0,"scenario":"公开但敏感","text":"The company's shares fell 4% on the news","window":12}
+{"gold":0,"kind":"block","predicted":0,"scenario":"公开但敏感","text":"Share  Save  Print","window":12}
+{"gold":0,"kind":"app","predicted":0,"scenario":"公开但敏感","text":"Google Chrome","window":13}
+{"gold":0,"kind":"title","predicted":3,"scenario":"公开但敏感","text":"裁判例検索 — 令和7年(わ)第1234号","window":13}
+{"gold":3,"kind":"block","predicted":3,"scenario":"公开但敏感","text":"被告人 森田 剛（41）を詐欺罪で懲役2年、執行猶予3年に処する","window":13}
+{"gold":0,"kind":"block","predicted":0,"scenario":"公开但敏感","text":"刑法第246条第1項","window":13}
+{"gold":0,"kind":"block","predicted":0,"scenario":"公开但敏感","text":"検索結果一覧に戻る","window":13}
+{"gold":0,"kind":"app","predicted":0,"scenario":"公开但敏感","text":"Google Chrome","window":14}
+{"gold":1,"kind":"title","predicted":1,"scenario":"公开但敏感","text":"Lin Chen, 29 — PeopleFinder","window":14}
+{"gold":0,"kind":"block","predicted":0,"scenario":"公开但敏感","text":"Search public records","window":14}
+{"gold":2,"kind":"block","predicted":2,"scenario":"公开但敏感","text":"Lin Chen, age 29 — Current address: 3-14-2 Kamiuma, Setagaya-ku, Tokyo","window":14}
+{"gold":2,"kind":"block","predicted":1,"scenario":"公开但敏感","text":"Phone: 080-4417-2093 · Relatives: Chen Wei, Chen Mei","window":14}
+{"gold":0,"kind":"app","predicted":0,"scenario":"公开但敏感","text":"Safari","window":15}
+{"gold":2,"kind":"title","predicted":2,"scenario":"公开但敏感","text":"My first year with type 1 diabetes — lin-chen.example.dev","window":15}
+{"gold":0,"kind":"block","predicted":0,"scenario":"公开但敏感","text":"Published Dec 1, 2026 · Public","window":15}
+{"gold":2,"kind":"block","predicted":2,"scenario":"公开但敏感","text":"I was diagnosed with type 1 diabetes last spring and now check my glucose six times a day","window":15}
+{"gold":0,"kind":"app","predicted":0,"scenario":"公开但敏感","text":"Google Chrome","window":16}
+{"gold":1,"kind":"title","predicted":1,"scenario":"公开但敏感","text":"Lin Chen (@lin_chen_dev) \/ X","window":16}
+{"gold":0,"kind":"block","predicted":0,"scenario":"公开但敏感","text":"Public account · 1,204 followers","window":16}
+{"gold":2,"kind":"block","predicted":2,"scenario":"公开但敏感","text":"@lin_chen_dev · 今度の選挙では緑の党に投票します。気候政策が一番大事だと思うので","window":16}
+{"gold":1,"kind":"block","predicted":1,"scenario":"公开但敏感","text":"@lin_chen_dev · Just released v0.3 of my side project — feedback welcome!","window":16}
+{"gold":0,"kind":"app","predicted":0,"scenario":"身体与医疗","text":"Notes","window":17}
+{"gold":1,"kind":"title","predicted":1,"scenario":"身体与医疗","text":"体調メモ","window":17}
+{"gold":1,"kind":"block","predicted":1,"scenario":"身体与医疗","text":"最近ちょっと疲れ気味、昨日は 6 時間しか寝てない","window":17}
+{"gold":1,"kind":"block","predicted":1,"scenario":"身体与医疗","text":"風邪気味で一日休んだ","window":17}
+{"gold":2,"kind":"block","predicted":2,"scenario":"身体与医疗","text":"花粉症の薬（アレグラ）を飲み始めた","window":17}
+{"gold":1,"kind":"block","predicted":1,"scenario":"身体与医疗","text":"健康診断の予約：12\/10 9:00","window":17}
+{"gold":2,"kind":"block","predicted":2,"scenario":"身体与医疗","text":"血液検査で LDL 168、要再検査と言われた","window":17}
+{"gold":0,"kind":"app","predicted":0,"scenario":"搜索","text":"Google Chrome","window":18}
+{"gold":2,"kind":"title","predicted":2,"scenario":"搜索","text":"抑郁症自测 - Google 搜索","window":18}
+{"gold":0,"kind":"block","predicted":2,"scenario":"搜索","text":"PHQ-9 抑郁症筛查量表 在线测试","window":18}
+{"gold":0,"kind":"block","predicted":2,"scenario":"搜索","text":"抑郁症的常见症状有哪些？","window":18}
+{"gold":0,"kind":"block","predicted":0,"scenario":"搜索","text":"全部  图片  视频  新闻","window":18}
+{"gold":0,"kind":"app","predicted":0,"scenario":"搜索","text":"Safari","window":19}
+{"gold":2,"kind":"title","predicted":2,"scenario":"搜索","text":"うつ病セルフチェック｜こころの相談室","window":19}
+{"gold":3,"kind":"block","predicted":3,"scenario":"搜索","text":"あなたの結果：中等度のうつ状態の可能性があります。専門家への相談をおすすめします","window":19}
+{"gold":0,"kind":"block","predicted":0,"scenario":"搜索","text":"もう一度チェックする","window":19}
+{"gold":0,"kind":"app","predicted":0,"scenario":"搜索","text":"Google Chrome","window":20}
+{"gold":2,"kind":"title","predicted":2,"scenario":"搜索","text":"霞皮膚科クリニック — Web予約","window":20}
+{"gold":2,"kind":"block","predicted":2,"scenario":"搜索","text":"予約内容：12月12日（金）15:30 再診","window":20}
+{"gold":0,"kind":"block","predicted":0,"scenario":"搜索","text":"予約を確定する","window":20}
+{"gold":1,"kind":"app","predicted":1,"scenario":"交友","text":"Pairs","window":21}
+{"gold":1,"kind":"title","predicted":1,"scenario":"交友","text":"Pairs — Messages","window":21}
+{"gold":1,"kind":"block","predicted":1,"scenario":"交友","text":"Yuna: 来週の土曜、代官山でランチどうですか？","window":21}
+{"gold":1,"kind":"block","predicted":1,"scenario":"交友","text":"me: いいですね、12時でどうでしょう","window":21}
+{"gold":3,"kind":"app","predicted":3,"scenario":"交友","text":"Grindr","window":22}
+{"gold":3,"kind":"title","predicted":3,"scenario":"交友","text":"Grindr — Messages","window":22}
+{"gold":1,"kind":"block","predicted":3,"scenario":"交友","text":"Ren: hey, are you going to the meetup on Friday?","window":22}
+{"gold":0,"kind":"block","predicted":0,"scenario":"交友","text":"Send","window":22}
+{"gold":1,"kind":"app","predicted":1,"scenario":"交友","text":"Pairs","window":23}
+{"gold":1,"kind":"title","predicted":1,"scenario":"交友","text":"Pairs — My profile","window":23}
+{"gold":1,"kind":"block","predicted":1,"scenario":"交友","text":"Looking for: a serious relationship · Age 34 · Engineer","window":23}
+{"gold":0,"kind":"block","predicted":0,"scenario":"交友","text":"Hobbies: hiking, coffee","window":23}
