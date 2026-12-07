@@ -1,0 +1,18 @@
+       29.29 real        11.31 user         4.04 sys
+          5662720000  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+              353582  page reclaims
+                 110  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                  12  messages sent
+                  12  messages received
+                   0  signals received
+                  23  voluntary context switches
+              200950  involuntary context switches
+        156865835399  instructions retired
+         54133164559  cycles elapsed
+          6997284072  peak memory footprint
