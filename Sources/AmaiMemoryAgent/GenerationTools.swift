@@ -89,7 +89,19 @@ enum ToolText {
     /// 时间写错时回给模型的完整格式（参数说明里只写"本地时间。"，完整格式在系统提示里）。
     static let timeFormatHint = "请写本地时间 YYYY-MM-DD HH:MM:SS（也接受 YYYY-MM-DD）。"
 
-    static let levelMeaning = "0 可以公开分享；1 普通的个人信息；2 敏感（健康、财务、证件、他人的私人消息、私人关系的细节）；3 只适合 Amai 自己使用，不应交给任何其他程序"
+    /// 等级的含义（分类标准 p5，与 `AmaiPrivacy.PrivacyStandard` 一致）。等级只决定下游 Agent（含内置助手）能读什么，不限制 Amai 自己。
+    static let levelMeaning = "0 公开：不透露任何非公开的信息，例如界面文字、公开发表的内容、通用知识；关于具体某个人的信息，只有在有明确的公开依据（公开主页、已发表的论文与署名、机构官网、公开的成绩）或用户确认可以公开时才是 0，能在某处查到不算依据；1 个人：关于某个人（用户或他人）的普通、不敏感的信息，以及普通的非公开工作内容；2 敏感：关于某个人的具体敏感事实（健康细节、具体的财务数字、证件号、住址与精确位置、私人的家庭与感情事务、求职与人事），或机密的商务信息；3 高度敏感：心理健康与咨询、性、私密的个人书写（如日记）、严重诊断、法律程序、离婚、刑事。等级只限制下游 Agent 与助手能读什么，你自己可以读 L4 以外的全部"
+
+    /// 六个记忆主题的例子（`PrivacyTopicExamples`），每个主题一行。主题不决定等级。
+    static var levelExamples: String {
+        let names = ["general": "综合", "work": "工作", "goals": "目标", "social": "社交", "health": "健康", "finance": "财务"]
+        return PrivacyTopicExamples.topics.map { topic in
+            let parts = (0...3).compactMap { raw in
+                PrivacyLevel(rawValue: raw).flatMap { PrivacyTopicExamples.example(topic: topic, level: $0) }.map { "\(raw) \($0.zh)" }
+            }
+            return "- \(names[topic] ?? topic)：" + parts.joined(separator: "；")
+        }.joined(separator: "\n")
+    }
 
     /// 写入工具的 `privacy_level` 参数。
     static let privacyLevelProperty = """

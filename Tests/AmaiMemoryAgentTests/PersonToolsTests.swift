@@ -380,3 +380,16 @@ private struct Scene {
         #expect(await unavailable.identifyPeople() == .unavailable(reason: "disabled"))
     }
 }
+
+/// 记忆生成的系统提示里的隐私等级说明（分类标准 p5）：L0 的公开依据与六个主题的例子。
+@Suite("Generation prompt · privacy levels") struct GenerationPromptPrivacyTests {
+    @Test func theSystemPromptStatesP5AndTheTopicExamples() {
+        let prompt = GenerationPrompts.system(language: .zhHans)
+        #expect(prompt.contains("明确的公开依据") && prompt.contains("用户确认可以公开"))
+        #expect(!prompt.contains("他人的私人消息"))
+        for name in ["综合", "工作", "目标", "社交", "健康", "财务"] {
+            #expect(prompt.contains("- \(name)：0 "), "\(name)")
+        }
+        #expect(prompt.contains(PrivacyTopicExamples.example(topic: "finance", level: .sensitive)!.zh))
+    }
+}

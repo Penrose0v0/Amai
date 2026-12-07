@@ -96,7 +96,8 @@ public enum GenerationPrompts {
         # 隐私等级
 
         每次写活动或记忆都要给出 privacy_level：\(ToolText.levelMeaning)。按内容里最敏感的部分定，拿不准时取较高的一档。\
-        等级与分区无关：健康分区里的"开始每天跑步"可以是 1。\
+        等级与分区无关：健康分区里的"开始每天跑步"可以是 1。按主题的例子（看实际透露了什么，不看主题）：
+        \(ToolText.levelExamples)
         \(autoClassifiesReads ? autoClassificationRule : manualClassificationRule)\
         你永远读不到用户标为"不发给云端"的内容，也不要试图推测它们。
 

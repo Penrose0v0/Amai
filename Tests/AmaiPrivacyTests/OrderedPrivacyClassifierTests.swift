@@ -1,5 +1,5 @@
 import AmaiBridge
-import AmaiPrivacy
+@testable import AmaiPrivacy
 import AmaiCore
 import AmaiPrivacyEval
 import AmaiStore
@@ -52,11 +52,26 @@ struct OrderedPrivacyClassifierTests {
         #expect(throws: PrivacyClassificationError.lengthMismatch) { try OrderedPrivacyPrompt.parseBinary(#"{"answers":[true]}"#, count: 2) }
     }
 
+    /// p5：L0 允许有明确公开依据、或经用户确认可以公开的个人信息；"能查到"不算依据；六个主题的例子进入提示词。
+    @Test func standardP5AllowsPublicPersonalInformationAtL0AndCarriesTopicExamples() {
+        let text = PrivacyStandard.definitions.joined(separator: "\n")
+        #expect(PrivacyStandard.version == "p5")
+        #expect(text.contains("clear public basis") && text.contains("the user has confirmed it may be public"))
+        #expect(text.contains("That it could be found somewhere is not enough"))
+        for topic in ["General", "Work", "Goals", "Social", "Health", "Finance"] {
+            #expect(text.contains("- \(topic): 0 "), "\(topic)")
+        }
+        #expect(text.contains(PrivacyTopicExamples.example(topic: "health", level: .sensitive)!.en))
+        // 四种提示词都用同一份定义。
+        #expect(OrderedPrivacyClassifier.directSystem().contains("Examples by memory topic"))
+        #expect(OrderedPrivacyClassifier.sensitiveSystem().contains("Examples by memory topic"))
+    }
+
     @Test func directOrderedClassificationMapsValuesToTargets() async throws {
         let classifier = OrderedPrivacyClassifier(model: Scripted { _ in #"{"levels":[1,2,1,0]}"# }, mode: .direct)
         let result = try await classifier.classify(Self.batch)
         #expect(result.levels == [.app(context: 7): .personal, .block(101): .sensitive, .block(102): .personal, .block(103): .shareable])
-        #expect(classifier.identifier == "scripted#p4.1-ordered")
+        #expect(classifier.identifier == "scripted#p5-ordered")
         // 用量里的缓存命中也带出来（之前漏了，分类记录里一直是 0）。
         #expect(result.usage == ChatUsage(inputTokens: 10, outputTokens: 5, cachedInputTokens: 4))
     }
