@@ -508,7 +508,7 @@ extension AmaiDatabase {
 
 @Suite struct DerivedMigrationTests {
     @Test func migrationsAreAppendedInOrder() {
-        #expect(AmaiDatabase.migrationNames == ["v1-observations", "v2-derived", "v3-images", "v4-classification-cache", "v5-run-diagnostics", "v6-people"])
+        #expect(AmaiDatabase.migrationNames == ["v1-observations", "v2-derived", "v3-images", "v4-classification-cache", "v5-run-diagnostics", "v6-people", "v7-p6-recheck-l0"])
     }
 
     /// 表上的约束是接口校验之外的第二道防线：绕过接口也写不出前后矛盾的行。

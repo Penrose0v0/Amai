@@ -136,7 +136,7 @@ public final class AmaiDatabase: Sendable {
     // MARK: - Schema
 
     /// 当前 schema 的迁移名，供测试核对。新增迁移只能追加，已发布的迁移不得修改。
-    static let migrationNames = ["v1-observations", "v2-derived", "v3-images", "v4-classification-cache", "v5-run-diagnostics", "v6-people"]
+    static let migrationNames = ["v1-observations", "v2-derived", "v3-images", "v4-classification-cache", "v5-run-diagnostics", "v6-people", "v7-p6-recheck-l0"]
 
     static var migrator: DatabaseMigrator {
         var migrator = DatabaseMigrator()
@@ -487,8 +487,34 @@ public final class AmaiDatabase: Sendable {
         migrator.registerMigration("v6-people") { db in
             try db.execute(sql: Self.peopleSchemaSQL)
         }
+        // 分类标准 p6（ADR-0018，2026-12-08）：等级改按伤害定级，删除"有公开依据的个人信息归为 L0"，姓名与所属机构默认 L1。
+        // 旧标准（p4.1、p5、p5.1）下由模型判为 L0 的内容在 p6 下可能偏低，改回未分类：下游读不到未分类的内容，
+        // 用到时按 p6 重新分类。L0 是最低的一级，重新分类只会持平或升高，不会降低任何等级。
+        // 用户设定的等级、从用户设定复用来的等级、本地 L4 检测都不动；Amai 自己的引擎照常读取未分类的内容。
+        migrator.registerMigration("v7-p6-recheck-l0") { db in
+            try db.execute(sql: Self.recheckLegacyLowLevelsSQL)
+        }
         return migrator
     }
+
+    /// `v7-p6-recheck-l0`：旧标准下由模型给出的 L0 改回未分类。
+    /// - 内容块、应用与窗口标题、笔记：依据是 `auto:llm:<分类器>` 的 L0（不含 `auto:llm:reuse-user`，那是沿用用户设定的等级）。
+    /// - 活动、记忆：继承来的 L0（依据 `inherited`）清掉等级与模型声明的下限；依据仍是继承，来源按 p6 分好之后
+    ///   由存储层重新计算，按需分类也会把它们当作未分类处理。
+    /// - 人物：等级在读取时由下限与来源算出（`effectivePersonLevel`），只清掉为 0 的下限。
+    static let recheckLegacyLowLevelsSQL = """
+        UPDATE block SET privacy_level = NULL, privacy_basis = NULL
+            WHERE privacy_level = 0 AND privacy_basis LIKE 'auto:llm:%' AND privacy_basis != 'auto:llm:reuse-user';
+        UPDATE context SET app_level = NULL, app_basis = NULL
+            WHERE app_level = 0 AND app_basis LIKE 'auto:llm:%' AND app_basis != 'auto:llm:reuse-user';
+        UPDATE context SET title_level = NULL, title_basis = NULL
+            WHERE title_level = 0 AND title_basis LIKE 'auto:llm:%' AND title_basis != 'auto:llm:reuse-user';
+        UPDATE note SET privacy_level = NULL, privacy_basis = NULL
+            WHERE privacy_level = 0 AND privacy_basis LIKE 'auto:llm:%' AND privacy_basis != 'auto:llm:reuse-user';
+        UPDATE activity SET privacy_level = NULL, privacy_floor = NULL WHERE privacy_level = 0 AND privacy_basis = 'inherited';
+        UPDATE memory SET privacy_level = NULL, privacy_floor = NULL WHERE privacy_level = 0 AND privacy_basis = 'inherited';
+        UPDATE person SET privacy_floor = NULL WHERE privacy_floor = 0 AND privacy_basis = 'inherited';
+        """
 
     /// 记忆迁移台账的三张表。定义放在这里，是因为主数据库的迁移要建它们；读写在 `AmaiMemoryMigration.MemoryMigrationLedger`。
     public static let memoryMigrationSchemaSQL = """

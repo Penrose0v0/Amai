@@ -412,7 +412,7 @@ struct MemoryEntryRow: View {
         }
     }
 
-    /// 列表里只标出不对外开放的等级（L3 受限、L4 仅本机）：健康、财务里几乎每条都是 L2，每行标一遍只是噪音。
+    /// 列表里只标出不对外开放的等级（L3 极高、L4 受保护）：健康、财务里几乎每条都是 L2，每行标一遍只是噪音。
     /// 完整的等级在详情里。
     static func levelNote(_ record: MemoryRecord) -> String? {
         guard let level = record.privacyLevel, level.rawValue >= 3 else { return nil }

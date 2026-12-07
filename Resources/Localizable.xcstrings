@@ -183,7 +183,24 @@
         }
       }
     },
+    "%@ 将能读取「%@」里标为 L2 的内容，例如医疗信息、证件号、账户和薪资。它读到的内容会离开这台 Mac，发送给它背后的服务；发出去之后无法收回。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ will be able to read content marked L2 in “%2$@”, such as medical information, ID numbers, accounts and salary. What it reads leaves this Mac and is sent to the service behind it; once sent, it can't be taken back."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ は「%2$@」のうち L2 とされた内容（医療の情報、身分証の番号、口座、給与など）を読めるようになります。読み取られた内容はこの Mac の外に出て、その背後のサービスに送信されます。送信された内容は取り戻せません。"
+          }
+        }
+      }
+    },
     "%@ 将能读取「%@」里标为 L2 的内容，例如证件号、账户、健康和薪资信息。它读到的内容会离开这台 Mac，发送给它背后的服务；发出去之后无法收回。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1698,7 +1715,24 @@
         }
       }
     },
+    "L0 低": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L0 Low"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L0 低"
+          }
+        }
+      }
+    },
     "L0 可分享": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1715,6 +1749,7 @@
       }
     },
     "L1 个人": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1730,7 +1765,24 @@
         }
       }
     },
+    "L1 中": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L1 Moderate"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L1 中"
+          }
+        }
+      }
+    },
     "L2 敏感": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1747,6 +1799,7 @@
       }
     },
     "L2 是敏感内容，例如证件号、账户、健康和薪资信息。保存时会再向你确认一次。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1762,7 +1815,40 @@
         }
       }
     },
+    "L2 是高敏感内容，例如医疗信息、证件号、账户和薪资。保存时会再向你确认一次。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L2 is high-sensitivity content such as medical information, ID numbers, accounts and salary. You'll be asked to confirm once more when saving."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L2 は、医療の情報、身分証の番号、口座、給与など、機微度が高い内容です。保存するときにもう一度確認します。"
+          }
+        }
+      }
+    },
+    "L2 高": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L2 High"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L2 高"
+          }
+        }
+      }
+    },
     "L3 受限": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1778,7 +1864,24 @@
         }
       }
     },
+    "L3 极高": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L3 Very high"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L3 非常に高い"
+          }
+        }
+      }
+    },
     "L4 仅本机": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1790,6 +1893,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "L4 この Mac のみ"
+          }
+        }
+      }
+    },
+    "L4 受保护": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L4 Protected"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L4 保護"
           }
         }
       }
@@ -2776,6 +2895,22 @@
         }
       }
     },
+    "中敏感：可能造成有限、可以挽回的伤害，例如姓名、联系方式、所属机构、带时间地点的日程、普通的身体状态。助手和外部 Agent 获得授权后可以读取，这是默认的上限。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Moderate: could cause limited harm that can be undone, such as names, contact details, affiliations, plans with a time and place, and ordinary body states. The assistant and external agents can read it once granted access; this is the default ceiling."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "中：限られた、取り返しのつく害につながりうるもの。氏名、連絡先、所属、日時と場所のある予定、ふだんの体調など。アシスタントと外部エージェントは、許可されれば読み取れます。これが既定の上限です。"
+          }
+        }
+      }
+    },
     "为了让刚才的设置生效，Amai 会重新启动一次。": {
       "localizations": {
         "en": {
@@ -3311,6 +3446,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "場所"
+          }
+        }
+      }
+    },
+    "低敏感：泄露后几乎不会造成伤害，例如偏好、常用工具、自己工作的主题和进度，以及不涉及具体某个人的一般内容。助手和外部 Agent 获得授权后可以读取。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Low: disclosure would cause almost no harm, such as preferences, the tools you use, the topic and progress of your own work, and general content that is not about a specific person. The assistant and external agents can read it once granted access."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "低：漏れてもほとんど害がないもの。好み、よく使うツール、自分の仕事のテーマと進み具合、特定の個人に関わらない一般的な内容など。アシスタントと外部エージェントは、許可されれば読み取れます。"
           }
         }
       }
@@ -4030,6 +4181,7 @@
       }
     },
     "允许助手读取 L2 敏感内容？": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -4041,6 +4193,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "アシスタントに L2 の機微な内容の読み取りを許可しますか？"
+          }
+        }
+      }
+    },
+    "允许助手读取 L2 高敏感内容？": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Let the assistant read L2 (high sensitivity) content?"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アシスタントに L2（機微度が高い）内容の読み取りを許可しますか？"
           }
         }
       }
@@ -4110,6 +4278,7 @@
       }
     },
     "允许这个外部 Agent 读取 L2 敏感内容？": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -4121,6 +4290,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "この外部エージェントに L2 のセンシティブな内容の読み取りを許可しますか？"
+          }
+        }
+      }
+    },
+    "允许这个外部 Agent 读取 L2 高敏感内容？": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Let this external agent read L2 (high sensitivity) content?"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この外部エージェントに L2（機微度が高い）内容の読み取りを許可しますか？"
           }
         }
       }
@@ -4239,6 +4424,7 @@
       }
     },
     "公开的内容，以及有明确公开依据或经你确认可以公开的个人信息。助手和外部 Agent 获得授权后可以读取。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -4449,6 +4635,7 @@
       }
     },
     "具体的敏感事实或机密信息。助手和外部 Agent 需要你另外确认之后才能读取。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -5473,6 +5660,7 @@
       }
     },
     "助手将能读取「%@」里标为 L2 的内容，例如健康细节、具体的财务数字、证件号和私人事务。L3 和 L4 的内容仍然读不到。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -5484,6 +5672,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "アシスタントは「%@」で L2 とされた内容（健康の詳細、具体的な金額、証明書の番号、私的な事柄など）を読み取れるようになります。L3 と L4 の内容は引き続き読み取れません。"
+          }
+        }
+      }
+    },
+    "助手将能读取「%@」里标为 L2 的内容，例如医疗信息、具体的财务数字、证件号和私人事务。L3 和 L4 的内容仍然读不到。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The assistant will be able to read content marked L2 in “%@”, such as medical information, specific financial figures, ID numbers and private matters. L3 and L4 content stays unreadable."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アシスタントは「%@」で L2 とされた内容（医療の情報、具体的な金額、証明書の番号、私的な事柄など）を読み取れるようになります。L3 と L4 の内容は引き続き読み取れません。"
           }
         }
       }
@@ -6283,6 +6487,7 @@
       }
     },
     "同一个主题里，内容透露到什么程度决定等级，主题本身不决定等级。L0 里关于某个人的信息，都有明确的公开依据或经你确认可以公开。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -12522,6 +12727,7 @@
       }
     },
     "普通的个人信息。助手和外部 Agent 获得授权后可以读取，这是默认的上限。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -14167,6 +14373,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "アプリの画面構造から読み取った文字で、画面に見えていない部分が含まれることがあります。"
+          }
+        }
+      }
+    },
+    "极高敏感：可能造成严重且难以挽回的伤害，例如心理健康、性取向、法律与刑事事务。不会开放给助手或任何外部 Agent，也不能授权。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Very high: could cause severe harm that is hard to undo, such as mental health, sexual orientation, and legal or criminal matters. Never opened to the assistant or any external agent, and cannot be granted."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "非常に高い：深刻で取り返しのつきにくい害につながりうるもの。心の健康、性的指向、法律や刑事に関わる事柄など。アシスタントにも外部エージェントにも開放されず、許可することもできません。"
           }
         }
       }
@@ -17083,6 +17305,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "レベルが決めるのは、内容をどこまで開示できるかだけです。アクセス許可のない外部エージェントは何も読めません。"
+          }
+        }
+      }
+    },
+    "等级按内容泄露后可能造成的伤害及其可能性来定。同一个主题里，透露到什么程度决定等级，主题本身不决定等级；信息是否公开也不改变等级。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Levels are set by the harm the content could cause if it got out, and how likely that is. Within a topic, the level depends on how much the content reveals, not on the topic itself; whether the information is public does not change its level either."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "レベルは、内容が漏れたときに起こりうる害とその可能性で決まります。同じトピックの中でも、どこまで明かしているかでレベルが決まり、トピックそのものでは決まりません。情報が公開されているかどうかでもレベルは変わりません。"
           }
         }
       }
@@ -22234,6 +22472,7 @@
       }
     },
     "高度敏感的内容。不会开放给助手或任何外部 Agent，也不能授权。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -22261,6 +22500,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "高パフォーマンス"
+          }
+        }
+      }
+    },
+    "高敏感：可能造成严重伤害，例如医疗信息、具体的财务数字、住址、求职与机密信息。助手和外部 Agent 需要你另外确认之后才能读取。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "High: could cause serious harm, such as medical information, specific financial figures, home address, job search and confidential information. The assistant and external agents can read it only after you confirm separately."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "高：深刻な害につながりうるもの。医療の情報、具体的な金額、住所、転職活動、機密情報など。アシスタントと外部エージェントは、あなたが別途確認した後でのみ読み取れます。"
           }
         }
       }

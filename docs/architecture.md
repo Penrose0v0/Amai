@@ -220,11 +220,11 @@ App 中的 `AssistantController` 负责装配：按 `config.json` 的 `assistant
 ```
 
 - **感知到入库**：采集器把窗口批次直接推给 `WindowBatchIngest` → `ObservationBridge`：凭据脱敏、逐块 L4 检测、按内容去重后写入主数据库；画面在有界队列里永久脱敏（`PermanentRedaction`）后以单张 HEIC 入库。当场没识别的窗口由 `DeferredRecognizer` 在允许做重活时从原始缓冲补做识别，走同一条入库路径。
-- **`AmaiStore`**：主数据库 `store/amai.sqlite`，不可重建，版本化迁移（最新为 `v6-people`）。
+- **`AmaiStore`**：主数据库 `store/amai.sqlite`，不可重建，版本化迁移（最新为 `v7-p6-recheck-l0`：分类标准 p6 的数据迁移，把旧标准下由模型给出的 L0 改回未分类，只改数据，见 ADR-0018）。
   - 感知数据：`capture`、`observation`（显示器、窗口或应用级的面）、`context`、内容块 `block`（文字识别的行与 AX 节点，按"上下文 + 文字 + 位置"去重）。文本默认永久保留，可在「隐私」里改成只保留一段时间。
   - 派生数据：活动 `activity`、长期记忆 `memory`（含历史版本）、笔记 `note`、人物（`person` 等）、来源关联 `link`、Agent 运行与写入审计；记忆迁移的台账（文件版式、对应关系、导出哈希）。
   - 图像：单张 HEIC（`blob` + `store/blobs/`），只接受经过永久脱敏的图像（`RedactedImage`）；读取时按访问主体动态遮挡；默认保留 30 天（`observations.imageRetentionDays`），到期清理、用户删除、孤儿清扫。
-  - **隐私等级标在内容块、元数据字段与每条派生数据上**。L4 由本地规则在入库前检测；L0–L3 由记忆模型给出（只能首次分类与升级，存储层强制）或用户调整。每个读取接口都要求访问主体：用户本人读全部；Amai 自己的引擎读 L4 之外的全部，含未分类；下游 Agent 必须有授权记录，只读已分类且不超过上限的内容。
+  - **隐私等级标在内容块、元数据字段与每条派生数据上**。L4 由本地规则在入库前检测；L0–L3 由记忆模型给出（只能首次分类与升级，存储层强制）或用户调整；含义按分类标准 p6，即合理可预见的伤害及其发生概率（ADR-0018）。每个读取接口都要求访问主体：用户本人读全部；Amai 自己的引擎读 L4 之外的全部，含未分类；下游 Agent 必须有授权记录，只读已分类且不超过上限的内容。
   - "数据库是记忆的真相"的标记（`cursor` 表的 `memory.truth.database`）存在数据库自己里：全新安装建库时写下，旧版用户由升级迁移在校验通过后写下（§2.8）。
 - **`AmaiBridge`**：`ObservationBridge`、`WindowBatchIngest`、`DeferredRecognizer`、`PermanentRedaction`（落盘前永久脱敏）、`EgressImageScreening`（截图外发前的遮挡）、`LegacySpoolFeeder`（只在升级后读完旧版留在原始缓冲里的整屏画面，以及开发工具）。L4 的规则检测 `RuleCloudProhibitionDetector` 在 `AmaiCore`。
 - **按需隐私分类（`AmaiPrivacy`）**：Bridge 不做 LLM 分类。记忆生成每次运行对实际读到的感知数据分类；对外 MCP 命中未分类内容时先分类再交付（[mcp.md](mcp.md)）。分类用记忆模型，云端模型只在它有引擎授权时调用；记忆模型是本地模型时不自动分类，由 Agent 用 `classify_content` 定级。

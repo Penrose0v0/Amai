@@ -388,7 +388,7 @@ struct PrivacySettingsGrantEditor: View {
                     } footer: {
                         VStack(alignment: .leading, spacing: 6) {
                             if draft.maxLevel.rawValue > PrivacyLabels.agentDefaultCeiling {
-                                Text("L2 是敏感内容，例如证件号、账户、健康和薪资信息。保存时会再向你确认一次。")
+                                Text("L2 是高敏感内容，例如医疗信息、证件号、账户和薪资。保存时会再向你确认一次。")
                             } else {
                                 Text("这个 Agent 能读到不超过上限的内容。")
                             }
@@ -431,7 +431,7 @@ struct PrivacySettingsGrantEditor: View {
             .frame(width: 500, height: 600)
             .interactiveDismissDisabled(model.isSaving)
             .confirmationDialog(
-                "允许这个外部 Agent 读取 L2 敏感内容？",
+                "允许这个外部 Agent 读取 L2 高敏感内容？",
                 isPresented: Binding(
                     get: { model.awaitingSensitiveConfirmation }, set: { if !$0 { model.cancelSensitiveConfirmation() } }
                 ),
@@ -448,7 +448,7 @@ struct PrivacySettingsGrantEditor: View {
     /// 把 L2 开放给外部 Agent 的后果，写在单独的确认里。
     static func sensitiveWarning(_ draft: GrantDraft) -> String {
         let identifier = draft.principal?.identifier ?? ""
-        return String(localized: "\(identifier) 将能读取「\(GrantPresentation.scopeName(draft.scope))」里标为 L2 的内容，例如证件号、账户、健康和薪资信息。它读到的内容会离开这台 Mac，发送给它背后的服务；发出去之后无法收回。")
+        return String(localized: "\(identifier) 将能读取「\(GrantPresentation.scopeName(draft.scope))」里标为 L2 的内容，例如医疗信息、证件号、账户和薪资。它读到的内容会离开这台 Mac，发送给它背后的服务；发出去之后无法收回。")
     }
 
     private func binding<Value>(_ keyPath: WritableKeyPath<GrantDraft, Value>, _ draft: GrantDraft) -> Binding<Value> {

@@ -4,7 +4,7 @@ import SwiftUI
 
 /// 隐私等级、等级由来与错误在界面上的写法。感知数据窗口与隐私设置页共用同一套文案，等级的名称与说明只在这里出现。
 ///
-/// 等级按 0–4 的整数处理（L0 Shareable / L1 Personal / L2 Sensitive / L3 Restricted / L4 仅本机），nil 是未分类。
+/// 等级按 0–4 的整数处理（L0 Low / L1 Moderate / L2 High / L3 Very high / L4 Protected，分类标准 p6），nil 是未分类。
 /// 界面从不假设 `PrivacyLevel` 有哪些取值：可选的等级取自 `PrivacyLevel.allCases`，名称与说明按整数查这里的表。
 /// 存储层给 `PrivacyLevel` 加上取值 4 之后，L4 会自动出现在所有调整等级的菜单里，这里不需要改。
 enum PrivacyLabels {
@@ -20,11 +20,11 @@ enum PrivacyLabels {
     /// 等级的名称；nil 是"未分类"。
     static func name(rawValue: Int?) -> String {
         switch rawValue {
-        case 0: String(localized: "L0 可分享")
-        case 1: String(localized: "L1 个人")
-        case 2: String(localized: "L2 敏感")
-        case 3: String(localized: "L3 受限")
-        case 4: String(localized: "L4 仅本机")
+        case 0: String(localized: "L0 低")
+        case 1: String(localized: "L1 中")
+        case 2: String(localized: "L2 高")
+        case 3: String(localized: "L3 极高")
+        case 4: String(localized: "L4 受保护")
         case nil: String(localized: "未分类")
         // 界面还不认识的等级：照实显示编号，不猜它的含义。
         case let other?: "L\(other)"
@@ -37,10 +37,10 @@ enum PrivacyLabels {
     /// 所有等级共同的一点写在 `engineNote`：Amai 自己的记忆生成会处理除 L4 以外的全部内容。
     static func audience(rawValue: Int?) -> String {
         switch rawValue {
-        case 0: String(localized: "公开的内容，以及有明确公开依据或经你确认可以公开的个人信息。助手和外部 Agent 获得授权后可以读取。")
-        case 1: String(localized: "普通的个人信息。助手和外部 Agent 获得授权后可以读取，这是默认的上限。")
-        case 2: String(localized: "具体的敏感事实或机密信息。助手和外部 Agent 需要你另外确认之后才能读取。")
-        case 3: String(localized: "高度敏感的内容。不会开放给助手或任何外部 Agent，也不能授权。")
+        case 0: String(localized: "低敏感：泄露后几乎不会造成伤害，例如偏好、常用工具、自己工作的主题和进度，以及不涉及具体某个人的一般内容。助手和外部 Agent 获得授权后可以读取。")
+        case 1: String(localized: "中敏感：可能造成有限、可以挽回的伤害，例如姓名、联系方式、所属机构、带时间地点的日程、普通的身体状态。助手和外部 Agent 获得授权后可以读取，这是默认的上限。")
+        case 2: String(localized: "高敏感：可能造成严重伤害，例如医疗信息、具体的财务数字、住址、求职与机密信息。助手和外部 Agent 需要你另外确认之后才能读取。")
+        case 3: String(localized: "极高敏感：可能造成严重且难以挽回的伤害，例如心理健康、性取向、法律与刑事事务。不会开放给助手或任何外部 Agent，也不能授权。")
         case 4: String(localized: "绝不发送给云端模型，也不会开放给助手或任何外部 Agent，只在这台 Mac 上处理。")
         case nil: String(localized: "内容刚保存时都是未分类的，等级由 Amai 的记忆模型标上。在那之前不会开放给助手和外部 Agent。")
         default: String(localized: "不会开放给助手或任何外部 Agent。")

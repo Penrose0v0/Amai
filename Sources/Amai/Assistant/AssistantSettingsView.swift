@@ -222,7 +222,7 @@ struct AssistantModelSections: View {
         } message: {
             Text(Self.cloudNote(draft, current: model.assistantConfiguration))
         }
-        .alert("允许助手读取 L2 敏感内容？", isPresented: $confirmSensitive) {
+        .alert("允许助手读取 L2 高敏感内容？", isPresented: $confirmSensitive) {
             Button("取消", role: .cancel) {}
             Button("允许读取 L2") { apply(acknowledged: draft.usesCloud ? model.assistantConfiguration.cloudAcknowledged : false) }
         } message: {
@@ -245,11 +245,11 @@ struct AssistantModelSections: View {
 
     static func levelName(_ level: PrivacyLevel) -> String {
         switch level {
-        case .shareable: String(localized: "L0 可分享")
-        case .personal: String(localized: "L1 个人")
-        case .sensitive: String(localized: "L2 敏感")
-        case .restricted: String(localized: "L3 受限")
-        case .cloudProhibited: String(localized: "L4 仅本机")
+        case .shareable: String(localized: "L0 低")
+        case .personal: String(localized: "L1 中")
+        case .sensitive: String(localized: "L2 高")
+        case .restricted: String(localized: "L3 极高")
+        case .cloudProhibited: String(localized: "L4 受保护")
         }
     }
 
@@ -277,7 +277,7 @@ struct AssistantModelSections: View {
 
     static func sensitiveNote(_ draft: AssistantConfiguration, current: AssistantConfiguration) -> String {
         let names = newlySensitive(draft, current: current).map(scopeName).joined(separator: "、")
-        return String(localized: "助手将能读取「\(names)」里标为 L2 的内容，例如健康细节、具体的财务数字、证件号和私人事务。L3 和 L4 的内容仍然读不到。")
+        return String(localized: "助手将能读取「\(names)」里标为 L2 的内容，例如医疗信息、具体的财务数字、证件号和私人事务。L3 和 L4 的内容仍然读不到。")
     }
 
     static func cloudNote(_ configuration: AssistantConfiguration, current: AssistantConfiguration) -> String {

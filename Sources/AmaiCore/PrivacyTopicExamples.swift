@@ -1,15 +1,15 @@
 import Foundation
 
-/// 六个记忆主题各自的 L0–L3 例子（分类标准 p5，2026-12-07 用户要求补充）。
+/// 六个记忆主题各自的 L0–L3 例子（分类标准 p6，2026-12-08 用户修订；p5 时首次补充）。
 ///
 /// 一份表、三种语言，三处共用，保证说法一致：
 /// - 隐私分类的提示词（英文，`AmaiPrivacy.PrivacyStandard`）；
 /// - 记忆生成的系统提示（中文，`AmaiMemoryAgent.GenerationPrompts`）；
 /// - 引导与设置里给用户看的等级说明（按界面语言）。
 ///
-/// **主题不决定等级**：例子只说明"同一个主题里，透露到什么程度属于哪一级"。健康主题里的"开始每天跑步"是 L1，
-/// 工作主题里的机密报价是 L2。L0 里关于具体的人的信息都带着明确的公开依据（公开主页、已发表的论文、机构官网、公开的成绩），
-/// 或经用户确认可以公开；没有这样的依据就至少是 L1。
+/// **主题不决定等级**：例子只说明"同一个主题里，透露到什么程度属于哪一级"。健康主题里的"开始每天晨跑"是 L0，
+/// 工作主题里的机密报价是 L2。等级按合理可预见的伤害及其发生概率划分，信息是否公开不改变等级；
+/// 姓名、合作者身份、具体的所属机构与研究室默认 L1。
 ///
 /// 全部是虚构的例子，不来自任何真实用户的数据。
 public enum PrivacyTopicExamples {
@@ -34,14 +34,14 @@ public enum PrivacyTopicExamples {
     static let table: [String: [Example]] = [
         "general": [
             Example(
-                zh: "公开主页上写明的身份：东京一所大学的博士生，研究人机交互",
-                en: "Identity stated on the user's public homepage: a PhD student at a university in Tokyo, working on human–computer interaction",
-                ja: "公開しているホームページに書かれた身元：東京の大学の博士課程で、ヒューマンコンピュータインタラクションを研究している"
+                zh: "习惯晚上写代码，喜欢手冲咖啡；住在东京",
+                en: "Usually codes at night and likes pour-over coffee; lives in Tokyo",
+                ja: "夜にコードを書くことが多く、ハンドドリップのコーヒーが好き。東京に住んでいる"
             ),
             Example(
-                zh: "习惯晚上写代码，喜欢手冲咖啡",
-                en: "Usually codes at night and likes pour-over coffee",
-                ja: "夜にコードを書くことが多く、ハンドドリップのコーヒーが好き"
+                zh: "在 X 大学中村研究室读博；个人邮箱与手机号",
+                en: "A PhD student in the Nakamura Lab at University X; personal email address and phone number",
+                ja: "X 大学の中村研究室で博士課程に在籍。個人のメールアドレスと電話番号"
             ),
             Example(
                 zh: "住在世田谷区的一间公寓，正在照顾住院的父亲",
@@ -56,14 +56,14 @@ public enum PrivacyTopicExamples {
         ],
         "work": [
             Example(
-                zh: "在 CHI 2026 发表了关于可穿戴提醒的论文（已公开）",
-                en: "Published a paper on wearable reminders at CHI 2026 (already public)",
-                ja: "CHI 2026 でウェアラブル通知に関する論文を発表した（公開済み）"
+                zh: "本周在重构 Amai 的存储层；研究方向是人机交互",
+                en: "Refactoring Amai's storage layer this week; works on human–computer interaction",
+                ja: "今週は Amai のストレージ層をリファクタリング中。研究分野はヒューマンコンピュータインタラクション"
             ),
             Example(
-                zh: "本周在重构 Amai 的存储层；周三组会讨论评测方案",
-                en: "Refactoring Amai's storage layer this week; the Wednesday lab meeting covers the evaluation plan",
-                ja: "今週は Amai のストレージ層をリファクタリング中。水曜のゼミで評価計画を話し合う"
+                zh: "和森爱子合写一篇 CHI 论文；组会上讨论的具体内容",
+                en: "Co-writing a CHI paper with Aiko Mori; what was discussed at the lab meeting",
+                ja: "森愛子さんと CHI の論文を共同で執筆中。ゼミで話し合った具体的な内容"
             ),
             Example(
                 zh: "给客户的合同报价是 300 万日元，属于内部信息",
@@ -78,14 +78,14 @@ public enum PrivacyTopicExamples {
         ],
         "goals": [
             Example(
-                zh: "在公开博客里宣布今年要跑完东京马拉松",
-                en: "Announced on a public blog the goal of finishing the Tokyo Marathon this year",
-                ja: "公開ブログで、今年は東京マラソンを完走すると宣言した"
-            ),
-            Example(
                 zh: "计划年底前读完 12 本书，下个月开始学法语",
                 en: "Plans to read 12 books by the end of the year and to start learning French next month",
                 ja: "年末までに本を 12 冊読み、来月からフランス語を始める予定"
+            ),
+            Example(
+                zh: "目标是三个月内减重 5 公斤；和李明约好每周六一起练口语",
+                en: "Aims to lose 5 kg in three months; agreed with Li Ming to practise speaking together every Saturday",
+                ja: "3 か月で 5 キロ減らすのが目標。李明さんと毎週土曜に会話の練習をする約束をした"
             ),
             Example(
                 zh: "打算明年辞职创业，还没告诉公司",
@@ -100,36 +100,36 @@ public enum PrivacyTopicExamples {
         ],
         "social": [
             Example(
-                zh: "王芳是 X 公司的设计总监（公司官网上有介绍）",
-                en: "Wang Fang is the design director at Company X (listed on the company's website)",
-                ja: "王芳は X 社のデザインディレクター（会社の公式サイトに紹介がある）"
+                zh: "喜欢小范围的聚会，周末常和朋友打羽毛球",
+                en: "Prefers small gatherings and often plays badminton with friends at weekends",
+                ja: "少人数の集まりが好きで、週末はよく友人とバドミントンをする"
             ),
             Example(
-                zh: "周五和李明一起吃午饭；王芳的工作邮箱",
-                en: "Lunch with Li Ming on Friday; Wang Fang's work email address",
-                ja: "金曜に李明とランチ。王芳の仕事用のメールアドレス"
+                zh: "王芳是 X 公司的设计总监；周五和李明一起吃午饭",
+                en: "Wang Fang is the design director at Company X; lunch with Li Ming on Friday",
+                ja: "王芳さんは X 社のデザインディレクター。金曜に李明さんとランチ"
             ),
             Example(
                 zh: "李明正在找新工作，最近和恋人分手了",
                 en: "Li Ming is looking for a new job and recently went through a breakup",
-                ja: "李明は転職活動中で、最近恋人と別れた"
+                ja: "李明さんは転職活動中で、最近恋人と別れた"
             ),
             Example(
                 zh: "李明在接受心理咨询",
                 en: "Li Ming is seeing a therapist",
-                ja: "李明はカウンセリングを受けている"
+                ja: "李明さんはカウンセリングを受けている"
             ),
         ],
         "health": [
             Example(
-                zh: "马拉松官网公布的完赛成绩：4 小时 05 分",
-                en: "Marathon finish time published on the race's official results page: 4:05",
-                ja: "大会の公式サイトで公表された完走タイム：4 時間 05 分"
-            ),
-            Example(
                 zh: "开始每天晨跑，一般 12 点前睡觉",
                 en: "Started running every morning; usually asleep before midnight",
                 ja: "毎朝ジョギングを始めた。たいてい 0 時前に寝る"
+            ),
+            Example(
+                zh: "这几天有点累，昨晚只睡了 6 小时；感冒请了一天假",
+                en: "Feeling tired lately and slept only 6 hours last night; took a day off with a cold",
+                ja: "最近疲れ気味で、昨夜は 6 時間しか眠れなかった。風邪で 1 日休んだ"
             ),
             Example(
                 zh: "体检血压 150/95，开始服用降压药",
@@ -144,14 +144,14 @@ public enum PrivacyTopicExamples {
         ],
         "finance": [
             Example(
-                zh: "公开的行情与价格：指数基金公布的净值、相机的官网售价",
-                en: "Public market data and prices: an index fund's published net asset value, a camera's list price",
-                ja: "公開されている相場や価格：インデックスファンドの基準価額、カメラの公式価格"
-            ),
-            Example(
                 zh: "在比较两款相机；订阅了 Netflix",
                 en: "Comparing two cameras; subscribes to Netflix",
                 ja: "カメラ 2 機種を比較している。Netflix を契約している"
+            ),
+            Example(
+                zh: "上个月在京东买了一台显示器；用 X 银行的网上银行",
+                en: "Bought a monitor on JD.com last month; banks online with Bank X",
+                ja: "先月 JD.com でモニターを買った。X 銀行のネットバンキングを使っている"
             ),
             Example(
                 zh: "储蓄账户余额 320 万日元，月薪 45 万日元",

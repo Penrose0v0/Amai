@@ -381,11 +381,13 @@ private struct Scene {
     }
 }
 
-/// 记忆生成的系统提示里的隐私等级说明（分类标准 p5）：L0 的公开依据与六个主题的例子。
+/// 记忆生成的系统提示里的隐私等级说明（分类标准 p6）：按伤害定级、公开不改变等级、身份默认 1，以及六个主题的例子。
 @Suite("Generation prompt · privacy levels") struct GenerationPromptPrivacyTests {
-    @Test func theSystemPromptStatesP5AndTheTopicExamples() {
+    @Test func theSystemPromptStatesP6AndTheTopicExamples() {
         let prompt = GenerationPrompts.system(language: .zhHans)
-        #expect(prompt.contains("明确的公开依据") && prompt.contains("用户确认可以公开"))
+        #expect(prompt.contains("合理可预见的伤害") && prompt.contains("信息是否公开不改变等级"))
+        #expect(prompt.contains("具体的所属机构与研究室") && prompt.contains("搜索抑郁症自测"))
+        #expect(!prompt.contains("公开依据"))
         #expect(!prompt.contains("他人的私人消息"))
         for name in ["综合", "工作", "目标", "社交", "健康", "财务"] {
             #expect(prompt.contains("- \(name)：0 "), "\(name)")

@@ -764,7 +764,7 @@ private func isUserProtected(_ body: () async throws -> Void) async -> Bool {
             _ = try await store.mergePeople(keeping: person.id, merging: other.id, by: .user)
             try await store.deletePerson(id: try await store.addPerson("路人").id, by: .user)
             #expect(try await store.removePeopleSchema() == 2)
-            #expect(try await store.appliedMigrations() == Array(AmaiDatabase.migrationNames.dropLast()))
+            #expect(try await store.appliedMigrations() == Array(AmaiDatabase.migrationNames.prefix { $0 != "v6-people" }))
             #expect(try await store.integrityProblems().isEmpty)
             let leftovers = try await store.writer.read { db in
                 try String.fetchAll(db, sql: "SELECT name FROM sqlite_master WHERE name LIKE 'person%'")

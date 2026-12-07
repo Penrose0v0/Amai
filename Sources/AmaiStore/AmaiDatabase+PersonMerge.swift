@@ -258,6 +258,9 @@ extension AmaiDatabase {
     /// **人物档案、关联、来源、合并记录与"用户删除过的名称"都会被删除**；其余的数据（感知数据、活动、记忆、历史版本、
     /// 笔记、来源关联、授权、游标）一行不动——`v6-people` 只新增表，没有改过任何已有的表。
     /// 调用方负责先备份并导出人物（`amai-store schema-rollback` 会做）。之后用新版打开时迁移重新执行，得到空的人物表。
+    ///
+    /// 排在它之后的 `v7-p6-recheck-l0` 只改数据、不改 schema，它的迁移记录一并删除：迁移列表与上一版完全一致
+    /// （`amai-mcp` 要求一致），再升级时它重新执行一次，把回退期间按旧标准写下的 L0 也改回未分类。
     /// 返回被删除的人物档案数。
     @discardableResult
     public func removePeopleSchema() async throws -> Int {
@@ -268,7 +271,7 @@ extension AmaiDatabase {
             for table in ["person_fts", "person_tombstone", "person_merge", "person_source", "person_memory", "person_revision", "person"] {
                 try db.execute(sql: "DROP TABLE IF EXISTS \(table)")
             }
-            try db.execute(sql: "DELETE FROM grdb_migrations WHERE identifier = 'v6-people'")
+            try db.execute(sql: "DELETE FROM grdb_migrations WHERE identifier IN ('v6-people', 'v7-p6-recheck-l0')")
             return count
         }
         // 被删的名称不留在数据库文件与日志里。

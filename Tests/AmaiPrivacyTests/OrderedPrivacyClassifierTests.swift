@@ -52,15 +52,19 @@ struct OrderedPrivacyClassifierTests {
         #expect(throws: PrivacyClassificationError.lengthMismatch) { try OrderedPrivacyPrompt.parseBinary(#"{"answers":[true]}"#, count: 2) }
     }
 
-    /// p5 / p5.1：L0 允许有明确公开依据、或经用户确认可以公开的个人信息；"能查到"不算依据；六个主题的例子进入提示词。
-    @Test func standardP5AllowsPublicPersonalInformationAtL0AndCarriesTopicExamples() {
+    /// p6：按合理可预见的伤害定级，公开与否不改变等级；身份默认 1；普通身体状态与医疗信息分开；标题等没有"最高 1"的限制；
+    /// 六个主题的例子进入提示词。
+    @Test func standardP6RatesByHarmAndCarriesTopicExamples() {
         let text = PrivacyStandard.definitions.joined(separator: "\n")
-        #expect(PrivacyStandard.version == "p5.1")
-        #expect(text.contains("clear public basis") && text.contains("the user has confirmed it may be public"))
-        #expect(text.contains("That it could be found somewhere is not enough"))
-        // p5.1：L0 的开头仍然是"不涉及任何具体的人"，公开依据只是例外（p5 丢掉了这半句，用户自己的活动更容易被判成 0）。
-        #expect(PrivacyStandard.level0.hasPrefix("0 Public: discloses nothing about any specific person and nothing non-public."))
-        #expect(PrivacyStandard.level0.contains("The only exception"))
+        #expect(PrivacyStandard.version == "p6")
+        #expect(PrivacyStandard.level0.hasPrefix("0 Low: disclosing it could not reasonably harm anyone."))
+        #expect(PrivacyStandard.level1.hasPrefix("1 Moderate:") && PrivacyStandard.level2.hasPrefix("2 High:") && PrivacyStandard.level3.hasPrefix("3 Very high:"))
+        #expect(text.contains("Whether information is public or published does not change its level"))
+        #expect(!text.contains("clear public basis") && !text.contains("may be public"))
+        #expect(text.contains("specific organization, lab or team"))
+        #expect(text.contains("with no cap") && !text.contains("it is at most 1"))
+        #expect(text.contains("a search for a depression self-test is 2") && text.contains("a dating app is 1"))
+        #expect(text.contains("a specific body state without a medical context"))
         for topic in ["General", "Work", "Goals", "Social", "Health", "Finance"] {
             #expect(text.contains("- \(topic): 0 "), "\(topic)")
         }
@@ -74,7 +78,7 @@ struct OrderedPrivacyClassifierTests {
         let classifier = OrderedPrivacyClassifier(model: Scripted { _ in #"{"levels":[1,2,1,0]}"# }, mode: .direct)
         let result = try await classifier.classify(Self.batch)
         #expect(result.levels == [.app(context: 7): .personal, .block(101): .sensitive, .block(102): .personal, .block(103): .shareable])
-        #expect(classifier.identifier == "scripted#p5.1-ordered")
+        #expect(classifier.identifier == "scripted#p6-ordered")
         // 用量里的缓存命中也带出来（之前漏了，分类记录里一直是 0）。
         #expect(result.usage == ChatUsage(inputTokens: 10, outputTokens: 5, cachedInputTokens: 4))
     }

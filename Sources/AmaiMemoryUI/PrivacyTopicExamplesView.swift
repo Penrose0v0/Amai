@@ -20,14 +20,14 @@ public struct PrivacyTopicExamplesView: View {
 
     public var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("同一个主题里，内容透露到什么程度决定等级，主题本身不决定等级。L0 里关于某个人的信息，都有明确的公开依据或经你确认可以公开。")
+            Text("等级按内容泄露后可能造成的伤害及其可能性来定。同一个主题里，透露到什么程度决定等级，主题本身不决定等级；信息是否公开也不改变等级。")
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             ForEach(topics, id: \.self) { topic in
                 VStack(alignment: .leading, spacing: 4) {
                     Text(verbatim: Self.topicName(topic)).font(.callout.weight(.semibold))
-                    // 等级一列按最宽的标签对齐，标签不换行（英文的 "L3 Restricted" 比中文长得多）。
+                    // 等级一列按最宽的标签对齐，标签不换行（英文、日文的标签比中文长）。
                     Grid(alignment: .leading, horizontalSpacing: 8, verticalSpacing: 4) {
                         ForEach(0..<4, id: \.self) { raw in
                             if let level = PrivacyLevel(rawValue: raw), let example = PrivacyTopicExamples.example(topic: topic, level: level) {

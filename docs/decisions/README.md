@@ -35,6 +35,7 @@
 | [0012](0012-budgeted-memory-recall.md) | 记忆检索：按 token 预算选取、修正融合与日期解析 | Accepted（性能结论待人工 GT） |
 | [0013](0013-observation-first-architecture.md) | 感知数据独立于理解：新的模块划分与数据流 | Accepted（分阶段实现，见 refactor-plan.md） |
 | [0014](0014-sqlite-primary-store.md) | SQLite 作为三层数据的主存储，Markdown 改为可读导出 | Accepted（v0.3.0 起对所有安装生效，见 0017） |
-| [0015](0015-privacy-levels-and-egress.md) | 隐私分级、后端强制的访问控制与外发边界 | Accepted（自动分类算法未定） |
+| [0015](0015-privacy-levels-and-egress.md) | 隐私分级、后端强制的访问控制与外发边界 | Accepted（自动分类算法未定；等级含义由 0018 修订） |
 | [0016](0016-people-as-first-class-records.md) | 人物作为一级数据对象，社交记忆按人物组织 | Accepted（提示词与工具改动未经真实模型评测） |
 | [0017](0017-single-architecture-and-in-app-upgrade.md) | v0.3.0 起只运行新架构，旧版数据经应用内迁移进入主数据库 | Accepted |
+| [0018](0018-privacy-standard-p6.md) | 隐私分类标准 p6：按可预见的伤害定级，公开与否不改变等级 | Accepted（修订 0015 的等级含义） |
