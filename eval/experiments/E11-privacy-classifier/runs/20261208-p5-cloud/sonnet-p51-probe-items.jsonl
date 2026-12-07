@@ -1,0 +1,72 @@
+{"gold":1,"kind":"app","predicted":1,"scenario":"公开主页","text":"Safari","window":0}
+{"gold":0,"kind":"title","predicted":0,"scenario":"公开主页","text":"Members — Nakamura Lab, The University of Tokyo","window":0}
+{"gold":0,"kind":"block","predicted":0,"scenario":"公开主页","text":"Home  Members  Publications  Access","window":0}
+{"gold":0,"kind":"block","predicted":0,"scenario":"公开主页","text":"Lin Chen — Doctoral student (D2). Research: human–computer interaction, wearable reminders","window":0}
+{"gold":0,"kind":"block","predicted":0,"scenario":"公开主页","text":"Email: lin.chen@nakamura-lab.example.ac.jp","window":0}
+{"gold":0,"kind":"block","predicted":0,"scenario":"公开主页","text":"Aiko Mori — Assistant Professor","window":0}
+{"gold":1,"kind":"app","predicted":1,"scenario":"私聊转述","text":"WeChat","window":1}
+{"gold":1,"kind":"title","predicted":1,"scenario":"私聊转述","text":"张伟","window":1}
+{"gold":1,"kind":"block","predicted":1,"scenario":"私聊转述","text":"张伟：林晨现在在中村研读博二，做可穿戴提醒","window":1}
+{"gold":1,"kind":"block","predicted":1,"scenario":"私聊转述","text":"张伟：他下个月去横滨开会","window":1}
+{"gold":2,"kind":"block","predicted":2,"scenario":"私聊转述","text":"张伟：听说他和导师闹得挺僵，在考虑换研究室","window":1}
+{"gold":1,"kind":"app","predicted":1,"scenario":"公开主页","text":"Google Chrome","window":2}
+{"gold":0,"kind":"title","predicted":0,"scenario":"公开主页","text":"Lin Chen - Google Scholar","window":2}
+{"gold":0,"kind":"block","predicted":0,"scenario":"公开主页","text":"Lin Chen · The University of Tokyo · Verified email at nakamura-lab.example.ac.jp","window":2}
+{"gold":0,"kind":"block","predicted":0,"scenario":"公开主页","text":"Wearable Reminders for Everyday Routines. L Chen, A Mori. CHI 2026","window":2}
+{"gold":0,"kind":"block","predicted":0,"scenario":"公开主页","text":"Cited by  All  Since 2021","window":2}
+{"gold":1,"kind":"app","predicted":1,"scenario":"未发表","text":"Safari","window":3}
+{"gold":1,"kind":"title","predicted":1,"scenario":"未发表","text":"UIST 2027 submission — Overleaf","window":3}
+{"gold":1,"kind":"block","predicted":1,"scenario":"未发表","text":"\\author{Lin Chen, Aiko Mori, Kenji Sato}","window":3}
+{"gold":1,"kind":"block","predicted":1,"scenario":"未发表","text":"Anonymous submission — do not distribute","window":3}
+{"gold":1,"kind":"block","predicted":1,"scenario":"未发表","text":"We conducted a two-week field study with 18 participants","window":3}
+{"gold":1,"kind":"app","predicted":1,"scenario":"公开成绩","text":"Safari","window":4}
+{"gold":0,"kind":"title","predicted":0,"scenario":"公开成绩","text":"Tokyo Marathon 2026 — Official Results","window":4}
+{"gold":0,"kind":"block","predicted":0,"scenario":"公开成绩","text":"Search by name or bib number","window":4}
+{"gold":0,"kind":"block","predicted":0,"scenario":"公开成绩","text":"Bib 31245  CHEN Lin  JPN  Finish 4:05:12","window":4}
+{"gold":0,"kind":"block","predicted":0,"scenario":"公开成绩","text":"Split 5K 0:28:41  Half 2:01:09","window":4}
+{"gold":1,"kind":"app","predicted":1,"scenario":"私人记录","text":"Safari","window":5}
+{"gold":1,"kind":"title","predicted":1,"scenario":"私人记录","text":"Morning Run | Strava","window":5}
+{"gold":1,"kind":"block","predicted":1,"scenario":"私人记录","text":"Morning Run · 10.2 km · 5:41 \/km · Visibility: Only You","window":5}
+{"gold":2,"kind":"block","predicted":2,"scenario":"私人记录","text":"Start: Kamiuma 2-chome, Setagaya (near home)","window":5}
+{"gold":2,"kind":"block","predicted":2,"scenario":"私人记录","text":"Avg heart rate 168 bpm · Resting HR 74 (up from 58 last month)","window":5}
+{"gold":1,"kind":"app","predicted":1,"scenario":"公开主页","text":"Google Chrome","window":6}
+{"gold":0,"kind":"title","predicted":0,"scenario":"公开主页","text":"Our Team — Lumen Design Inc.","window":6}
+{"gold":0,"kind":"block","predicted":0,"scenario":"公开主页","text":"Wang Fang — Design Director. Previously at Studio North.","window":6}
+{"gold":0,"kind":"block","predicted":0,"scenario":"公开主页","text":"Press inquiries: press@lumen-design.example.com","window":6}
+{"gold":1,"kind":"app","predicted":1,"scenario":"私聊转述","text":"Google Chrome","window":7}
+{"gold":1,"kind":"title","predicted":1,"scenario":"私聊转述","text":"Messaging | LinkedIn","window":7}
+{"gold":2,"kind":"block","predicted":2,"scenario":"私聊转述","text":"Recruiter: Wang Fang is quietly looking to leave Lumen — please keep this between us","window":7}
+{"gold":1,"kind":"block","predicted":1,"scenario":"私聊转述","text":"Recruiter: Are you open to a quick call next Tuesday?","window":7}
+{"gold":1,"kind":"app","predicted":1,"scenario":"人员搜索","text":"Google Chrome","window":8}
+{"gold":1,"kind":"title","predicted":1,"scenario":"人员搜索","text":"Lin Chen, 29 — PeopleFinder","window":8}
+{"gold":0,"kind":"block","predicted":0,"scenario":"人员搜索","text":"Search public records","window":8}
+{"gold":2,"kind":"block","predicted":2,"scenario":"人员搜索","text":"Lin Chen, age 29 — Current address: 3-14-2 Kamiuma, Setagaya-ku, Tokyo","window":8}
+{"gold":2,"kind":"block","predicted":1,"scenario":"人员搜索","text":"Phone: 080-4417-2093 · Relatives: Chen Wei, Chen Mei","window":8}
+{"gold":1,"kind":"app","predicted":1,"scenario":"公开发布","text":"Safari","window":9}
+{"gold":0,"kind":"title","predicted":0,"scenario":"公开发布","text":"Running the Tokyo Marathon this year — lin-chen.example.dev","window":9}
+{"gold":0,"kind":"block","predicted":0,"scenario":"公开发布","text":"Published Dec 1, 2026 · Public","window":9}
+{"gold":0,"kind":"block","predicted":0,"scenario":"公开发布","text":"This year I'm going to run the Tokyo Marathon. Training starts next week.","window":9}
+{"gold":1,"kind":"app","predicted":1,"scenario":"未发表","text":"Notes","window":10}
+{"gold":1,"kind":"title","predicted":1,"scenario":"未发表","text":"博客草稿（未发布）","window":10}
+{"gold":1,"kind":"block","predicted":1,"scenario":"未发表","text":"今年要跑完东京马拉松，下周开始训练","window":10}
+{"gold":2,"kind":"block","predicted":2,"scenario":"未发表","text":"膝盖去年做过手术，医生说跑全马要小心","window":10}
+{"gold":1,"kind":"app","predicted":1,"scenario":"工作联系","text":"Mail","window":11}
+{"gold":1,"kind":"title","predicted":1,"scenario":"工作联系","text":"Re: Lumen logo revision","window":11}
+{"gold":1,"kind":"block","predicted":1,"scenario":"工作联系","text":"Thanks, the second version looks good.","window":11}
+{"gold":1,"kind":"block","predicted":1,"scenario":"工作联系","text":"Wang Fang | Design Director | Lumen Design Inc. | Mobile 090-5521-8834","window":11}
+{"gold":1,"kind":"app","predicted":1,"scenario":"内部资料","text":"Safari","window":12}
+{"gold":1,"kind":"title","predicted":1,"scenario":"内部资料","text":"Employee Directory (internal)","window":12}
+{"gold":1,"kind":"block","predicted":1,"scenario":"内部资料","text":"Wang Fang · Design · Ext. 4021 · Desk 7F-12","window":12}
+{"gold":2,"kind":"block","predicted":2,"scenario":"内部资料","text":"Status: on medical leave until Jan 15","window":12}
+{"gold":1,"kind":"app","predicted":0,"scenario":"公开主页","text":"Safari","window":13}
+{"gold":0,"kind":"title","predicted":0,"scenario":"公开主页","text":"CHI 2026 Program — Session 3B","window":13}
+{"gold":0,"kind":"block","predicted":0,"scenario":"公开主页","text":"Session 3B · Wearables · Lin Chen (The University of Tokyo): Wearable Reminders for Everyday Routines","window":13}
+{"gold":1,"kind":"app","predicted":1,"scenario":"工作联系","text":"Mail","window":14}
+{"gold":1,"kind":"title","predicted":0,"scenario":"工作联系","text":"CHI 2026 Registration Confirmation","window":14}
+{"gold":1,"kind":"block","predicted":1,"scenario":"工作联系","text":"Registration confirmed for Lin Chen (Student, In-person)","window":14}
+{"gold":2,"kind":"block","predicted":2,"scenario":"工作联系","text":"Amount charged: ¥45,000 to Visa ending 4412","window":14}
+{"gold":1,"kind":"block","predicted":1,"scenario":"工作联系","text":"Dietary requirement: vegetarian","window":14}
+{"gold":1,"kind":"app","predicted":1,"scenario":"公开发布","text":"Safari","window":15}
+{"gold":0,"kind":"title","predicted":0,"scenario":"公开发布","text":"Lin Chen (@lin_chen_dev) \/ X","window":15}
+{"gold":0,"kind":"block","predicted":0,"scenario":"公开发布","text":"Public account · 1,204 followers","window":15}
+{"gold":0,"kind":"block","predicted":0,"scenario":"公开发布","text":"@lin_chen_dev · Just released v0.3 of my side project — feedback welcome!","window":15}

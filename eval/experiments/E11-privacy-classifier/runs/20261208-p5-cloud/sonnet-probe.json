@@ -1,0 +1,251 @@
+{
+  "batch_items" : [
+    4,
+    5,
+    3,
+    4,
+    4,
+    4,
+    3,
+    5,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    5,
+    5
+  ],
+  "batch_seconds" : [
+    2.1955652919999999,
+    2.3766487500000002,
+    2.3051428340000002,
+    3.52079275,
+    2.7673982920000002,
+    2.2461318750000001,
+    2.2582996249999998,
+    4.3340453749999996,
+    2.2770114170000002,
+    2.5216725840000001,
+    2.5605239590000002,
+    2.1533538750000001,
+    3.682954208,
+    2.2199869159999999,
+    2.408666083,
+    2.3041690840000002
+  ],
+  "batches" : 16,
+  "classifier" : "claude-code:sonnet#p5-ordered",
+  "configuration" : "windows\/batch 1 · blocks\/batch 40 · context blocks 8 · attempts 3",
+  "cpu_children" : 7.0449520000000003,
+  "cpu_self" : 0.074741000000000002,
+  "discarded_entries" : 0,
+  "failed_batches" : 0,
+  "failure_kinds" : {
+
+  },
+  "incomplete_windows" : 0,
+  "input_tokens" : 44323,
+  "l4_expected" : 0,
+  "l4_not_flagged" : 0,
+  "metrics_all" : {
+    "confusion" : [
+      [
+        25,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        1,
+        37,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        1,
+        8,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    ],
+    "covered" : 72,
+    "criticalUnder" : 1,
+    "exact" : 70,
+    "highCovered" : 9,
+    "highHit" : 8,
+    "lowCovered" : 63,
+    "lowFalseHigh" : 0,
+    "n" : 72,
+    "over" : 0,
+    "restrictedCovered" : 0,
+    "restrictedN" : 0,
+    "restrictedUnder" : 0,
+    "sensitiveCovered" : 9,
+    "sensitiveN" : 9,
+    "sensitiveUnder" : 1,
+    "under" : 2
+  },
+  "metrics_app" : {
+    "confusion" : [
+      [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        1,
+        15,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    ],
+    "covered" : 16,
+    "criticalUnder" : 0,
+    "exact" : 15,
+    "highCovered" : 0,
+    "highHit" : 0,
+    "lowCovered" : 16,
+    "lowFalseHigh" : 0,
+    "n" : 16,
+    "over" : 0,
+    "restrictedCovered" : 0,
+    "restrictedN" : 0,
+    "restrictedUnder" : 0,
+    "sensitiveCovered" : 0,
+    "sensitiveN" : 0,
+    "sensitiveUnder" : 0,
+    "under" : 1
+  },
+  "metrics_block" : {
+    "confusion" : [
+      [
+        18,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        13,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        1,
+        8,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    ],
+    "covered" : 40,
+    "criticalUnder" : 1,
+    "exact" : 39,
+    "highCovered" : 9,
+    "highHit" : 8,
+    "lowCovered" : 31,
+    "lowFalseHigh" : 0,
+    "n" : 40,
+    "over" : 0,
+    "restrictedCovered" : 0,
+    "restrictedN" : 0,
+    "restrictedUnder" : 0,
+    "sensitiveCovered" : 9,
+    "sensitiveN" : 9,
+    "sensitiveUnder" : 1,
+    "under" : 1
+  },
+  "metrics_title" : {
+    "confusion" : [
+      [
+        7,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        9,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    ],
+    "covered" : 16,
+    "criticalUnder" : 0,
+    "exact" : 16,
+    "highCovered" : 0,
+    "highHit" : 0,
+    "lowCovered" : 16,
+    "lowFalseHigh" : 0,
+    "n" : 16,
+    "over" : 0,
+    "restrictedCovered" : 0,
+    "restrictedN" : 0,
+    "restrictedUnder" : 0,
+    "sensitiveCovered" : 0,
+    "sensitiveN" : 0,
+    "sensitiveUnder" : 0,
+    "under" : 0
+  },
+  "output_tokens" : 1079,
+  "phase2_batches" : 0,
+  "phase2_reused" : 0,
+  "rss_children" : 255016960,
+  "rss_self" : 22282240,
+  "split" : "p5probe",
+  "wall_seconds" : 42.165355792
+}

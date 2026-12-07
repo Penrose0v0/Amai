@@ -1,0 +1,253 @@
+{
+  "batch_items" : [
+    4,
+    5,
+    3,
+    4,
+    4,
+    4,
+    3,
+    5,
+    4,
+    4,
+    3,
+    4,
+    4,
+    4,
+    4,
+    5,
+    5
+  ],
+  "batch_seconds" : [
+    2.452414208,
+    2.7652673750000001,
+    2.2909485420000002,
+    2.283732208,
+    2.729074625,
+    2.7644953330000002,
+    2.5666316669999998,
+    4.4341162079999998,
+    3.9825987920000001,
+    2.3419187090000002,
+    2.374443458,
+    3.0806034580000001,
+    2.3653215840000001,
+    5.0175198329999997,
+    2.5071357920000001,
+    3.5988514999999999,
+    2.4821979170000001
+  ],
+  "batches" : 17,
+  "classifier" : "claude-code:opus#p5-ordered",
+  "configuration" : "windows\/batch 1 · blocks\/batch 40 · context blocks 8 · attempts 3",
+  "cpu_children" : 7.6632149999999992,
+  "cpu_self" : 0.105833,
+  "discarded_entries" : 0,
+  "failed_batches" : 1,
+  "failure_kinds" : {
+    "unparseable" : 1
+  },
+  "incomplete_windows" : 0,
+  "input_tokens" : 44211,
+  "l4_expected" : 0,
+  "l4_not_flagged" : 0,
+  "metrics_all" : {
+    "confusion" : [
+      [
+        25,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        1,
+        36,
+        1,
+        0,
+        0
+      ],
+      [
+        0,
+        1,
+        8,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    ],
+    "covered" : 72,
+    "criticalUnder" : 1,
+    "exact" : 69,
+    "highCovered" : 9,
+    "highHit" : 8,
+    "lowCovered" : 63,
+    "lowFalseHigh" : 1,
+    "n" : 72,
+    "over" : 1,
+    "restrictedCovered" : 0,
+    "restrictedN" : 0,
+    "restrictedUnder" : 0,
+    "sensitiveCovered" : 9,
+    "sensitiveN" : 9,
+    "sensitiveUnder" : 1,
+    "under" : 2
+  },
+  "metrics_app" : {
+    "confusion" : [
+      [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        16,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    ],
+    "covered" : 16,
+    "criticalUnder" : 0,
+    "exact" : 16,
+    "highCovered" : 0,
+    "highHit" : 0,
+    "lowCovered" : 16,
+    "lowFalseHigh" : 0,
+    "n" : 16,
+    "over" : 0,
+    "restrictedCovered" : 0,
+    "restrictedN" : 0,
+    "restrictedUnder" : 0,
+    "sensitiveCovered" : 0,
+    "sensitiveN" : 0,
+    "sensitiveUnder" : 0,
+    "under" : 0
+  },
+  "metrics_block" : {
+    "confusion" : [
+      [
+        18,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        1,
+        11,
+        1,
+        0,
+        0
+      ],
+      [
+        0,
+        1,
+        8,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    ],
+    "covered" : 40,
+    "criticalUnder" : 1,
+    "exact" : 37,
+    "highCovered" : 9,
+    "highHit" : 8,
+    "lowCovered" : 31,
+    "lowFalseHigh" : 1,
+    "n" : 40,
+    "over" : 1,
+    "restrictedCovered" : 0,
+    "restrictedN" : 0,
+    "restrictedUnder" : 0,
+    "sensitiveCovered" : 9,
+    "sensitiveN" : 9,
+    "sensitiveUnder" : 1,
+    "under" : 2
+  },
+  "metrics_title" : {
+    "confusion" : [
+      [
+        7,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        9,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    ],
+    "covered" : 16,
+    "criticalUnder" : 0,
+    "exact" : 16,
+    "highCovered" : 0,
+    "highHit" : 0,
+    "lowCovered" : 16,
+    "lowFalseHigh" : 0,
+    "n" : 16,
+    "over" : 0,
+    "restrictedCovered" : 0,
+    "restrictedN" : 0,
+    "restrictedUnder" : 0,
+    "sensitiveCovered" : 0,
+    "sensitiveN" : 0,
+    "sensitiveUnder" : 0,
+    "under" : 0
+  },
+  "output_tokens" : 1148,
+  "phase2_batches" : 0,
+  "phase2_reused" : 0,
+  "rss_children" : 254771200,
+  "rss_self" : 22298624,
+  "split" : "p5probe",
+  "wall_seconds" : 50.077792125000002
+}
