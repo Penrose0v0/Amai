@@ -218,9 +218,10 @@ struct ObservationUIGrantTests {
         #expect(model.draft?.scope == .activity)
     }
 
-    @Test("grants for activity records and memory are stored but flagged as not yet enforced")
-    func enforcement() async throws {
+    @Test("grants for a memory topic are stored without images; the assistant's grants are listed separately, read-only")
+    func memoryScopeAndAssistant() async throws {
         let database = try await Fixture.seeded()
+        try await database.syncAssistantGrants(AssistantAccess([.memory("work"): .personal, .observation: .shareable]))
         let model = PrivacySettingsModel(env: Fixture.settingsEnvironment(database))
         await model.load()
         model.beginAdd()
@@ -231,16 +232,13 @@ struct ObservationUIGrantTests {
             $0.allowsImages = true
         }
         await model.saveDraft()
-        let grant = try #require(model.grants.first)
+        let grant = try #require(model.agentGrants.first)
         #expect(grant.scope == "memory:finance")
         #expect(!grant.allowsImages)
-        #expect(!model.isEnforced(grant))
-        #expect(model.isEnforced(.observation))
-        #expect(!model.isEnforced(.activity))
-
-        var env = Fixture.settingsEnvironment(database)
-        env.derivedScopesEnforced = true
-        #expect(PrivacySettingsModel(env: env).isEnforced(.activity))
+        // 助手的授权不算外部 Agent，也不在"其他记录"里；按助手设置里的顺序列出。
+        #expect(model.agentGrants.count == 1)
+        #expect(model.assistantGrants.map(\.scope) == ["memory:work", "observation"])
+        #expect(model.otherGrants.isEmpty)
     }
 
     @Test("only external agents are managed here: other records in the grant table are listed but cannot be edited or revoked")

@@ -254,6 +254,7 @@
       }
     },
     "%@（尚未生效）": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -2484,6 +2485,7 @@
       }
     },
     "不会开放给任何外部 Agent。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -2500,6 +2502,7 @@
       }
     },
     "不会开放给任何外部 Agent，也不能授权。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -2511,6 +2514,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "外部エージェントには開示されず、アクセスを許可することもできません。"
+          }
+        }
+      }
+    },
+    "不会开放给助手或任何外部 Agent。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Never available to the assistant or any external agent."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アシスタントや外部エージェントには公開されません。"
           }
         }
       }
@@ -3554,6 +3573,7 @@
       }
     },
     "使用助手时，以下内容会发送给 %@：你的提问与对话、选中的文字、当前窗口的应用名与屏幕文字、你要求查看屏幕时的截图，以及助手从这些分区检索到的记忆：%@。\n\n只在你使用助手时发送；后台的截图与屏幕理解仍然只在本机进行。之后每次使用不再询问，可以随时在这里改回本地模型。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -3565,6 +3585,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "アシスタントを使うとき、次の内容が %@ に送信されます：質問と会話、選択したテキスト、現在のウインドウのアプリ名と画面上の文字、画面を見るよう頼んだときのスクリーンショット、そして次のカテゴリからアシスタントが検索した記憶：%@。\n\n送信されるのはアシスタントを使っているときだけです。バックグラウンドのスクリーンショットと画面理解は引き続きこの Mac 上だけで行われます。今後は使うたびに確認しません。いつでもここでローカルモデルに戻せます。"
+          }
+        }
+      }
+    },
+    "使用助手时，以下内容会发送给 %@：你的提问与对话、选中的文字、当前窗口的应用名与屏幕文字、你要求查看屏幕时的截图，以及助手从这些范围读到的内容（括号里是等级上限）：%@。\n\n只在你使用助手时发送；后台的截图与屏幕理解仍然只在本机进行。之后每次使用不再询问，可以随时在这里改回本地模型。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When you use the assistant, the following is sent to %@: your questions and the conversation, selected text, the current window's app name and on-screen text, screenshots when you ask it to look at the screen, and what the assistant reads from these areas (the level limit is in parentheses): %@.\n\nThis is sent only while you use the assistant; background capture and screen understanding still stay on this Mac. You will not be asked again each time, and you can switch back to a local model here at any time."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アシスタントを使うと、次の内容が %@ に送信されます：質問と会話、選択したテキスト、現在のウインドウのアプリ名と画面のテキスト、画面を見るよう頼んだときのスクリーンショット、そしてアシスタントがこれらの範囲から読み取った内容（かっこ内はレベルの上限）：%@。\n\n送信されるのはアシスタントを使っているときだけです。バックグラウンドでの画面の記録と理解はこれまでどおりこの Mac の中だけで行われます。以後は毎回確認しません。いつでもここでローカルモデルに戻せます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "new",
+            "value": "使用助手时，以下内容会发送给 %1$@：你的提问与对话、选中的文字、当前窗口的应用名与屏幕文字、你要求查看屏幕时的截图，以及助手从这些范围读到的内容（括号里是等级上限）：%2$@。\n\n只在你使用助手时发送；后台的截图与屏幕理解仍然只在本机进行。之后每次使用不再询问，可以随时在这里改回本地模型。"
           }
         }
       }
@@ -3987,6 +4029,22 @@
         }
       }
     },
+    "允许助手读取 L2 敏感内容？": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Let the assistant read L2 sensitive content?"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アシスタントに L2 の機微な内容の読み取りを許可しますか？"
+          }
+        }
+      }
+    },
     "允许图像": {
       "localizations": {
         "en": {
@@ -4176,6 +4234,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "すべてのアプリ"
+          }
+        }
+      }
+    },
+    "公开的内容，以及有明确公开依据或经你确认可以公开的个人信息。助手和外部 Agent 获得授权后可以读取。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Public content, and personal information with a clear public source or that you have confirmed may be public. The assistant and external agents can read it once granted access."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "公開されている内容と、公開の根拠がはっきりしている、またはあなたが公開してよいと確認した個人の情報。アシスタントと外部エージェントは、許可されれば読み取れます。"
           }
         }
       }
@@ -4374,7 +4448,40 @@
         }
       }
     },
+    "具体的敏感事实或机密信息。助手和外部 Agent 需要你另外确认之后才能读取。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Specific sensitive facts or confidential information. The assistant and external agents can read it only after you confirm separately."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "具体的な機微な事実や機密情報。アシスタントと外部エージェントは、あなたが別途確認した後でのみ読み取れます。"
+          }
+        }
+      }
+    },
+    "内容刚保存时都是未分类的，等级由 Amai 的记忆模型标上。在那之前不会开放给助手和外部 Agent。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Content is unclassified when it is first saved; Amai's memory model assigns the level. Until then it is not available to the assistant or external agents."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "内容は保存された直後は未分類で、レベルは Amai の記憶モデルが付けます。それまではアシスタントや外部エージェントには公開されません。"
+          }
+        }
+      }
+    },
     "内容刚保存时都是未分类的，等级由 Amai 的记忆生成在整理时标上。在那之前不会开放给外部 Agent。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -5252,6 +5359,7 @@
       }
     },
     "助手可以回答关于你过去活动的问题，也可以对任意应用里选中的文字做翻译、润色和解释。选一个模型并决定它能读哪些记忆，点「保存并应用」。不想现在决定可以直接下一步，之后在设置的「助手」里选择。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -5267,7 +5375,40 @@
         }
       }
     },
+    "助手可以回答关于你过去活动的问题，也可以对任意应用里选中的文字做翻译、润色和解释。选一个模型，再为记忆的各个主题、活动记录和屏幕历史选择助手最多能读到哪个隐私等级，点「保存并应用」。展开「各主题的等级示例」可以看到每个等级大致包含什么。不想现在决定可以直接下一步，之后在设置的「助手」里选择。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The assistant can answer questions about what you did, and translate, polish or explain text you select in any app. Choose a model, then choose the highest privacy level the assistant may read for each memory topic, the activity timeline and the screen history, and click “Save and Apply”. Expand “Level examples by topic” to see roughly what each level covers. If you don't want to decide now, just continue and choose later under Assistant in Settings."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アシスタントは、これまでの活動についての質問に答えたり、どのアプリでも選択したテキストを翻訳・推敲・説明したりできます。モデルを選び、記憶の各トピック、活動記録、画面の記録ごとに、アシスタントが読み取れる最も高いプライバシーレベルを選んで「保存して適用」を押してください。「トピック別のレベルの例」を開くと、各レベルにおおよそ何が含まれるかを確認できます。今決めない場合はそのまま次へ進み、あとで設定の「アシスタント」で選べます。"
+          }
+        }
+      }
+    },
+    "助手可以读取的内容": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What the assistant can read"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アシスタントが読み取れる内容"
+          }
+        }
+      }
+    },
     "助手可读取的记忆": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -5279,6 +5420,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "アシスタントが参照できる記憶"
+          }
+        }
+      }
+    },
+    "助手和外部 Agent 用同一套规则：只读得到授权范围里、不超过上限的内容，未分类、L3 和 L4 的内容读不到。在设置的「助手」里修改。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The assistant follows the same rules as external agents: it can read only content within the granted areas and at or below the limit, and never unclassified, L3 or L4 content. Change this under Assistant in Settings."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アシスタントは外部エージェントと同じルールに従います。許可された範囲の上限以下の内容だけを読み取れ、未分類、L3、L4 の内容は読み取れません。設定の「アシスタント」で変更できます。"
+          }
+        }
+      }
+    },
+    "助手和外部 Agent 读不到": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not readable by the assistant or external agents"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アシスタントと外部エージェントは読み取れません"
           }
         }
       }
@@ -5295,6 +5468,54 @@
           "stringUnit": {
             "state": "translated",
             "value": "アシスタントは回答の前にあなたの記憶を検索します。このモデルがあると、質問と記録の言い回しや言語が違っていても見つけられます。ない場合はキーワードのみで検索します。モデルはこの Mac 上でのみ動作します。"
+          }
+        }
+      }
+    },
+    "助手将能读取「%@」里标为 L2 的内容，例如健康细节、具体的财务数字、证件号和私人事务。L3 和 L4 的内容仍然读不到。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The assistant will be able to read content marked L2 in “%@”, such as health details, specific financial figures, ID numbers and private matters. L3 and L4 content stays unreadable."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アシスタントは「%@」で L2 とされた内容（健康の詳細、具体的な金額、証明書の番号、私的な事柄など）を読み取れるようになります。L3 と L4 の内容は引き続き読み取れません。"
+          }
+        }
+      }
+    },
+    "助手现在读不到任何记忆、活动或屏幕历史。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The assistant currently cannot read any memories, activities or screen history."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アシスタントは現在、記憶、活動、画面の記録のいずれも読み取れません。"
+          }
+        }
+      }
+    },
+    "助手的访问授权": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Assistant access"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アシスタントのアクセス許可"
           }
         }
       }
@@ -5917,6 +6138,22 @@
         }
       }
     },
+    "各主题的等级示例": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Level examples by topic"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "トピック別のレベルの例"
+          }
+        }
+      }
+    },
     "合并": {
       "localizations": {
         "en": {
@@ -6041,6 +6278,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "統合して、名前は「%@」にする"
+          }
+        }
+      }
+    },
+    "同一个主题里，内容透露到什么程度决定等级，主题本身不决定等级。L0 里关于某个人的信息，都有明确的公开依据或经你确认可以公开。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Within a topic, the level depends on how much the content reveals, not on the topic itself. Information about a person at L0 always has a clear public source or has been confirmed by you as public."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同じトピックの中でも、レベルは内容がどこまで明かしているかで決まり、トピックそのものでは決まりません。L0 にある個人についての情報は、いずれも公開の根拠がはっきりしているか、あなたが公開してよいと確認したものです。"
           }
         }
       }
@@ -6984,6 +7237,7 @@
       }
     },
     "外部 Agent 获得授权后可以读取。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -7000,6 +7254,7 @@
       }
     },
     "外部 Agent 获得授权后可以读取，这是它们默认的上限。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -7016,6 +7271,7 @@
       }
     },
     "外部 Agent 需要你另外确认之后才能读取。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -7690,6 +7946,7 @@
       }
     },
     "尚未生效": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -7765,6 +8022,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "画面"
+          }
+        }
+      }
+    },
+    "屏幕历史（屏幕上出现过的文字）": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Screen history (text that appeared on screen)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "画面の記録（画面に表示されたテキスト）"
           }
         }
       }
@@ -12248,6 +12521,22 @@
         }
       }
     },
+    "普通的个人信息。助手和外部 Agent 获得授权后可以读取，这是默认的上限。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ordinary personal information. The assistant and external agents can read it once granted access; this is the default limit."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ふつうの個人の情報。アシスタントと外部エージェントは、許可されれば読み取れます。これが既定の上限です。"
+          }
+        }
+      }
+    },
     "暂停": {
       "localizations": {
         "en": {
@@ -12979,7 +13268,24 @@
         }
       }
     },
+    "未分类是内容刚保存时的正常状态：它不会开放给助手和外部 Agent（MCP 客户端等），Amai 自己的记忆生成会处理它，并在整理时标上等级。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unclassified is the normal state of newly saved content: it is not available to the assistant or external agents (MCP clients and others). Amai's own memory generation processes it and assigns a level along the way."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未分類は、保存されたばかりの内容の通常の状態です。アシスタントや外部エージェント（MCP クライアントなど）には公開されません。Amai 自身の記憶生成がこれを処理し、整理の際にレベルを付けます。"
+          }
+        }
+      }
+    },
     "未分类是内容刚保存时的正常状态：它不会开放给外部 Agent（MCP 客户端等），Amai 自己的记忆生成会处理它，并在整理时标上等级。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -12996,6 +13302,7 @@
       }
     },
     "未勾选的分区助手读不到，也不会出现在检索结果里。本地模型与云端模型使用同一份授权。助手只读记忆，不会修改。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -14757,6 +15064,22 @@
         }
       }
     },
+    "每一项选一个等级上限：助手只读得到不超过上限的内容，选「禁止访问」就完全读不到。L3、L4 和还没有分类的内容助手读不到，这与外部 Agent 的规则相同，由 Amai 的数据库执行。还没有分类的内容会在助手用到时先由记忆模型分类（记忆模型是你确认过的云端模型时）。本地模型与云端模型使用同一份授权，助手只读，不会修改。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a level limit for each item: the assistant can read only content at or below the limit, and nothing at all with “No access”. The assistant never reads L3, L4 or not-yet-classified content; these are the same rules as for external agents, enforced by Amai's database. Content that has not been classified yet is first classified by the memory model when the assistant needs it (when the memory model is a cloud model you have confirmed). Local and cloud models share the same access, and the assistant only reads; it never changes anything."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "項目ごとにレベルの上限を選んでください。アシスタントは上限以下の内容だけを読み取れ、「アクセスしない」を選ぶとまったく読み取れません。L3、L4、まだ分類されていない内容はアシスタントには読み取れません。これは外部エージェントと同じルールで、Amai のデータベースが適用します。まだ分類されていない内容は、アシスタントが必要としたときに記憶モデルが先に分類します（記憶モデルがあなたの確認済みのクラウドモデルの場合）。ローカルモデルとクラウドモデルは同じ許可を使い、アシスタントは読み取るだけで変更はしません。"
+          }
+        }
+      }
+    },
     "每个窗口每次采集一条记录；画面不变时多条记录共用同一份文字。": {
       "localizations": {
         "en": {
@@ -14858,6 +15181,7 @@
       }
     },
     "每日记录（时间线与每日总结）": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -15378,6 +15702,22 @@
         }
       }
     },
+    "活动记录（时间线与每日总结）": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Activities (timeline and daily summaries)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "活動記録（タイムラインと日ごとのまとめ）"
+          }
+        }
+      }
+    },
     "活动（%lld）": {
       "extractionState": "stale",
       "localizations": {
@@ -15632,6 +15972,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "状態"
+          }
+        }
+      }
+    },
+    "现在无法设置助手，可以稍后在设置的「助手」里选择。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The assistant can't be set up right now. You can choose it later under Assistant in Settings."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "現在アシスタントを設定できません。あとで設定の「アシスタント」で選べます。"
           }
         }
       }
@@ -16094,6 +16450,7 @@
       }
     },
     "目前只有感知数据的授权由数据库强制执行。活动记录与记忆还没有迁入主数据库，这两类范围的授权要到迁移完成后才生效；在那之前，MCP 客户端能读哪些记忆分区仍由配置文件里的 mcp 设置决定。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -16352,6 +16709,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "ソーシャル"
+          }
+        }
+      }
+    },
+    "禁止访问": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No access"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アクセスしない"
           }
         }
       }
@@ -16681,7 +17054,24 @@
         }
       }
     },
+    "等级只决定内容最多可以开放给谁；助手和外部 Agent 只读得到你授权的范围里、不超过上限的内容。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A level only says how widely the content may be shared at most; the assistant and external agents read only what is within the areas you granted and at or below the limit."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "レベルは内容をどこまで公開してよいかの上限を示すだけです。アシスタントと外部エージェントが読み取れるのは、あなたが許可した範囲の上限以下の内容だけです。"
+          }
+        }
+      }
+    },
     "等级只决定内容最多可以开放给谁；没有授权记录的外部 Agent 什么都读不到。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -16956,6 +17346,7 @@
       }
     },
     "绝不发送给云端模型，也不会开放给任何外部 Agent，只在这台 Mac 上处理。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -16967,6 +17358,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "クラウドモデルには決して送信されず、外部エージェントにも開示されません。この Mac 上でのみ処理されます。"
+          }
+        }
+      }
+    },
+    "绝不发送给云端模型，也不会开放给助手或任何外部 Agent，只在这台 Mac 上处理。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Never sent to a cloud model and never available to the assistant or any external agent; processed only on this Mac."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "クラウドモデルには決して送信されず、アシスタントや外部エージェントにも公開されません。この Mac の中だけで処理されます。"
           }
         }
       }
@@ -19985,6 +20392,22 @@
         }
       }
     },
+    "这个主题的等级示例": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Level examples for this topic"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このトピックのレベルの例"
+          }
+        }
+      }
+    },
     "这个云端模型还没有确认发送范围：确认之前不会把屏幕文字发给它，只按屏幕记录写无模型的占位时间线。": {
       "extractionState": "stale",
       "localizations": {
@@ -20102,6 +20525,7 @@
       }
     },
     "这个范围的授权尚未生效：对应的数据还没有迁入主数据库。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -20134,7 +20558,24 @@
         }
       }
     },
+    "这些记录不属于外部 Agent 或助手，在这里只能查看。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "These records belong to neither an external agent nor the assistant and can only be viewed here."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "これらの記録は外部エージェントにもアシスタントにも属さず、ここでは表示のみできます。"
+          }
+        }
+      }
+    },
     "这些记录不属于外部 Agent，在这里只能查看。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -21695,6 +22136,7 @@
       }
     },
     "预览模式中不显示助手设置。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -21787,6 +22229,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "初回登録で client ID が返されませんでした"
+          }
+        }
+      }
+    },
+    "高度敏感的内容。不会开放给助手或任何外部 Agent，也不能授权。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Highly sensitive content. Never available to the assistant or any external agent, and cannot be granted."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "非常に機微な内容。アシスタントや外部エージェントには公開されず、許可することもできません。"
           }
         }
       }

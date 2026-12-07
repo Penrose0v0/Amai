@@ -34,7 +34,7 @@ W=~/.amai-qa-eval/$(date +%Y%m%d-%H%M)
 
 - **真实记忆只被读取一次**（`prepare` 复制）。副本文件设为 0444、目录 0555，被测管线若尝试写入会直接报错；`run` 前后各校验一次副本摘要。
 - 工作目录不能位于真实记忆目录、`~/Library/Application Support/Amai` 或仓库之内。
-- 索引在工作目录里新建；不打开 App 的索引、会话记录（`assistant.sqlite`），不写配置。`run` 只**读取** `config.json` 里的助手模型、可读分区与记忆语言，使配置与日常一致；配置是云端模型时拒绝运行（除非用 `--answer-model` 指定本地模型）。
+- 索引在工作目录里新建；不打开 App 的索引、会话记录（`assistant.sqlite`），不写配置。`run` 只**读取** `config.json` 里的助手模型、有授权的主题（`assistant.memoryAccess`；旧版是 `memoryCategories`）与记忆语言，使配置与日常一致；配置是云端模型时拒绝运行（除非用 `--answer-model` 指定本地模型）。
 - **出题**：唯一离开本机的步骤。出题模型（Claude Code，`--tools ""`、不保存会话、空工作目录）每个槽位只收到抽样的 1–3 条证据，发送前经 `SecretRedactor` 脱敏。发出的条目数、字符数、脱敏次数记在 `dataset.json` 的 `egress` 与报告里。
 - **作答与评分**完全在本机：被测模型是本地 MLX 模型，Judge 是另一个家族的本地模型。
 - 终端输出与 `summary.json` 只有计数、比例与耗时；记忆正文只出现在工作目录里的 `dataset.json`、`answers.jsonl`、`judgments.jsonl`、`records.jsonl`、`report.md`。

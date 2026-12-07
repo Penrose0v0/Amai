@@ -56,7 +56,9 @@ enum AssistantDataCheck {
         }
         print("长期记忆（Markdown 导出）：数据库有效 \(memories.count) 条；检索得到（按分区）：" + found.sorted { $0.key < $1.key }.map { "\($0.key) \($0.value.hit)/\($0.value.total)" }.joined(separator: "，"))
 
-        // 主数据库来源（切换之后助手实际使用的路径）：同样的检索，按本机助手的访问主体读取。只用关键词（不加载向量模型）。
+        // 主数据库来源（切换之后助手实际使用的路径）：同样的检索，只用关键词（不加载向量模型）。
+        // 用本机引擎的视角（L4 以外的全部）检查检索与时间线是否覆盖得到；助手实际能读多少还取决于它的授权与等级（主体 `assistant`），
+        // 这个检查不写授权表，所以不按助手的主体读。
         let recallIndex = MemoryIndex(root: root, database: try MemoryIndexDatabase(path: indexDirectory.appendingPathComponent("recall.sqlite").path))
         let source = DatabaseMemorySource(
             database: database, principal: .onDevice("assistant"), categories: Set(MemoryCategory.allCases), index: recallIndex, embedder: nil

@@ -37,9 +37,6 @@ public struct PrivacySettingsEnvironment: Sendable {
     /// 是否允许把图像发给云端引擎。默认关闭。
     public var loadCloudEngineImages: @Sendable () async throws -> Bool
     public var saveCloudEngineImages: @Sendable (Bool) async throws -> Void
-    /// 活动记录与记忆分区的授权是否已经由后端执行。在这两层数据迁入主数据库之前为 false：
-    /// 界面照常管理这些授权，但标明它们尚未生效。
-    public var derivedScopesEnforced: Bool
     /// 屏幕画面（脱敏后的图像）的保留方式。只读展示：期限保存在配置文件里。App 没有提供时不显示这一行。
     public var imageRetention: ImageRetention?
 
@@ -60,8 +57,7 @@ public struct PrivacySettingsEnvironment: Sendable {
         saveTextRetentionDays: @escaping @Sendable (Int?) async throws -> Void,
         memoryEngine: @escaping @Sendable () async -> MemoryEngineKind? = { nil },
         loadCloudEngineImages: @escaping @Sendable () async throws -> Bool,
-        saveCloudEngineImages: @escaping @Sendable (Bool) async throws -> Void,
-        derivedScopesEnforced: Bool = false
+        saveCloudEngineImages: @escaping @Sendable (Bool) async throws -> Void
     ) {
         self.grants = grants
         self.setGrant = setGrant
@@ -72,7 +68,6 @@ public struct PrivacySettingsEnvironment: Sendable {
         self.memoryEngine = memoryEngine
         self.loadCloudEngineImages = loadCloudEngineImages
         self.saveCloudEngineImages = saveCloudEngineImages
-        self.derivedScopesEnforced = derivedScopesEnforced
     }
 
     /// 真实实现：授权与统计包一层主数据库。授权规则由数据库保证，这里不重复判断。
@@ -136,12 +131,10 @@ enum GrantPresentation {
         return nil
     }
 
+    /// 可以授权给下游主体的范围；引擎的整体授权（`engine`）与认不出来的写法返回 nil。
     static func scope(_ value: String) -> AccessScope? {
-        switch value {
-        case "observation": return .observation
-        case "activity": return .activity
-        default: return value.hasPrefix("memory:") ? nonEmpty(value.dropFirst(7)).map(AccessScope.memory) : nil
-        }
+        guard let scope = AccessScope(storageValue: value), scope != .engine else { return nil }
+        return scope
     }
 
     private static func nonEmpty(_ text: Substring) -> String? {
@@ -156,7 +149,7 @@ enum GrantPresentation {
         case .observation: String(localized: "感知数据")
         case .activity: String(localized: "活动记录")
         case .memory(let category):
-            String(localized: "记忆 · \(category == "social" ? String(localized: "社交") : (MemoryCategory(rawValue: category)?.localizedName ?? category))")
+            String(localized: "记忆 · \(MemoryCategory(rawValue: category)?.localizedName ?? category)")
         // 云端引擎的整体授权：不在"外部 Agent 的访问授权"里管理，只会出现在只读的"其他记录"里。
         case .engine: String(localized: "Amai 的记忆生成")
         }
@@ -165,6 +158,11 @@ enum GrantPresentation {
     /// 授权表里的这个主体是不是外部 Agent（`external:…`）。只有它们的授权在这个界面里管理。
     static func isAgent(_ identifier: String) -> Bool {
         principal(identifier)?.isExternal == true
+    }
+
+    /// 内置助手的授权（主体 `assistant`）：在「助手」设置里修改，这里只读显示。
+    static func isAssistant(_ identifier: String) -> Bool {
+        identifier == AccessPrincipal.assistant.identifier
     }
 
     /// 外部 Agent 的名称（去掉类别前缀）与类别说明。
@@ -304,15 +302,6 @@ public final class PrivacySettingsModel {
         self.env = env
     }
 
-    /// 活动记录与记忆分区的授权目前只是记录，还没有被执行。
-    public func isEnforced(_ scope: AccessScope) -> Bool {
-        scope == .observation || env.derivedScopesEnforced
-    }
-
-    public func isEnforced(_ grant: AccessGrant) -> Bool {
-        GrantPresentation.scope(grant.scope).map(isEnforced) ?? false
-    }
-
     // MARK: 读取
 
     public func load() async {
@@ -369,9 +358,16 @@ public final class PrivacySettingsModel {
         grants.filter { GrantPresentation.isAgent($0.principal) }
     }
 
-    /// 授权表里不属于外部 Agent 的记录。只显示，不在这里修改。
+    /// 内置助手的授权，按 `AssistantAccess.scopes` 的顺序。只显示，在「助手」设置里修改。
+    public var assistantGrants: [AccessGrant] {
+        let order = AssistantAccess.scopes.map(\.storageValue)
+        return grants.filter { GrantPresentation.isAssistant($0.principal) }
+            .sorted { (order.firstIndex(of: $0.scope) ?? order.count) < (order.firstIndex(of: $1.scope) ?? order.count) }
+    }
+
+    /// 授权表里既不属于外部 Agent、也不属于助手的记录。只显示，不在这里修改。
     public var otherGrants: [AccessGrant] {
-        grants.filter { !GrantPresentation.isAgent($0.principal) }
+        grants.filter { !GrantPresentation.isAgent($0.principal) && !GrantPresentation.isAssistant($0.principal) }
     }
 
     /// 新增授权。`principal` 非 nil 时为已有的主体再加一个范围（标识形如 `external:mcp:claude-desktop`）。

@@ -8,7 +8,7 @@ import SwiftUI
 /// 界面从不假设 `PrivacyLevel` 有哪些取值：可选的等级取自 `PrivacyLevel.allCases`，名称与说明按整数查这里的表。
 /// 存储层给 `PrivacyLevel` 加上取值 4 之后，L4 会自动出现在所有调整等级的菜单里，这里不需要改。
 enum PrivacyLabels {
-    /// 外部 Agent 的等级上限最高到 L2；L3、L4 与未分类的内容不对它们开放。
+    /// 外部 Agent 与助手的等级上限最高到 L2；L3、L4 与未分类的内容不对它们开放。
     static let agentCeiling = 2
     /// 外部 Agent 的默认上限。高于它（即 L2）需要用户单独确认。
     static let agentDefaultCeiling = 1
@@ -37,13 +37,13 @@ enum PrivacyLabels {
     /// 所有等级共同的一点写在 `engineNote`：Amai 自己的记忆生成会处理除 L4 以外的全部内容。
     static func audience(rawValue: Int?) -> String {
         switch rawValue {
-        case 0: String(localized: "外部 Agent 获得授权后可以读取。")
-        case 1: String(localized: "外部 Agent 获得授权后可以读取，这是它们默认的上限。")
-        case 2: String(localized: "外部 Agent 需要你另外确认之后才能读取。")
-        case 3: String(localized: "不会开放给任何外部 Agent，也不能授权。")
-        case 4: String(localized: "绝不发送给云端模型，也不会开放给任何外部 Agent，只在这台 Mac 上处理。")
-        case nil: String(localized: "内容刚保存时都是未分类的，等级由 Amai 的记忆生成在整理时标上。在那之前不会开放给外部 Agent。")
-        default: String(localized: "不会开放给任何外部 Agent。")
+        case 0: String(localized: "公开的内容，以及有明确公开依据或经你确认可以公开的个人信息。助手和外部 Agent 获得授权后可以读取。")
+        case 1: String(localized: "普通的个人信息。助手和外部 Agent 获得授权后可以读取，这是默认的上限。")
+        case 2: String(localized: "具体的敏感事实或机密信息。助手和外部 Agent 需要你另外确认之后才能读取。")
+        case 3: String(localized: "高度敏感的内容。不会开放给助手或任何外部 Agent，也不能授权。")
+        case 4: String(localized: "绝不发送给云端模型，也不会开放给助手或任何外部 Agent，只在这台 Mac 上处理。")
+        case nil: String(localized: "内容刚保存时都是未分类的，等级由 Amai 的记忆模型标上。在那之前不会开放给助手和外部 Agent。")
+        default: String(localized: "不会开放给助手或任何外部 Agent。")
         }
     }
 
@@ -56,7 +56,7 @@ enum PrivacyLabels {
 
     /// 未分类不是异常：这句话用来说明它意味着什么。
     static var unclassifiedNote: String {
-        String(localized: "未分类是内容刚保存时的正常状态：它不会开放给外部 Agent（MCP 客户端等），Amai 自己的记忆生成会处理它，并在整理时标上等级。")
+        String(localized: "未分类是内容刚保存时的正常状态：它不会开放给助手和外部 Agent（MCP 客户端等），Amai 自己的记忆生成会处理它，并在整理时标上等级。")
     }
 
     static func color(rawValue: Int?) -> Color {
@@ -101,7 +101,7 @@ enum PrivacyLabels {
     /// 用户可以设定的等级，从低到高：存储层支持的全部等级。
     static var assignable: [PrivacyLevel] { PrivacyLevel.allCases }
 
-    /// 可以授予外部 Agent 的等级上限。
+    /// 可以授予外部 Agent 与助手的等级上限。
     static var grantable: [PrivacyLevel] { PrivacyLevel.allCases.filter { $0.rawValue <= agentCeiling } }
 }
 
@@ -211,7 +211,7 @@ struct PrivacyLevelLegend: View {
             Text(PrivacyLabels.engineNote)
                 .font(.callout)
                 .fixedSize(horizontal: false, vertical: true)
-            Text("等级只决定内容最多可以开放给谁；没有授权记录的外部 Agent 什么都读不到。")
+            Text("等级只决定内容最多可以开放给谁；助手和外部 Agent 只读得到你授权的范围里、不超过上限的内容。")
                 .font(.callout)
                 .fixedSize(horizontal: false, vertical: true)
         }

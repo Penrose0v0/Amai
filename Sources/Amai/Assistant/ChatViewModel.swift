@@ -194,7 +194,7 @@ final class ChatViewModel {
         (try? assistant.store?.recentSessions(limit: 50)) ?? []
     }
 
-    /// Agent 被重新配置（换模型、改可读分区）：当前对话接到新的会话对象上。
+    /// Agent 被重新配置（换模型、改访问授权）：当前对话接到新的会话对象上。
     func sessionDidChange() {
         let history = Self.history(messages[...])
         cancelStreaming()

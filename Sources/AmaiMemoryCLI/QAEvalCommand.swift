@@ -155,7 +155,7 @@ enum QAEvalCommand {
         var copyVerified: Bool
     }
 
-    /// 只读地取 App 配置里的助手模型、可读分区与记忆语言。不写配置。
+    /// 只读地取 App 配置里的助手模型、有授权的主题与记忆语言。不写配置。
     static func appAssistantSettings() -> (tag: String?, cloud: Bool, categories: [MemoryCategory], language: MemoryLanguage) {
         let url = appSupport.appendingPathComponent("config.json")
         guard let data = try? Data(contentsOf: url),
@@ -165,8 +165,17 @@ enum QAEvalCommand {
         let assistant = root["assistant"] as? [String: Any] ?? [:]
         let agent = assistant["agent"] as? [String: Any]
         let mode = (agent?["source"] as? [String: Any])?["mode"] as? String ?? "local"
-        let categories = (assistant["memoryCategories"] as? [String])?.compactMap(MemoryCategory.init(rawValue:))
-            ?? [.general, .work, .goals, .daily]
+        // 助手的授权（`memoryAccess`：范围 → 等级上限）里有授权的主题，活动记录对应每日记录。Markdown 来源没有等级，只按主题过滤。
+        // 旧版配置是按分区勾选的 `memoryCategories`。
+        let categories: [MemoryCategory]
+        if let access = assistant["memoryAccess"] as? [String: Any] {
+            categories = access.keys.sorted().compactMap { key in
+                key == "activity" ? .daily : key.hasPrefix("memory:") ? MemoryCategory(rawValue: String(key.dropFirst(7))) : nil
+            }
+        } else {
+            categories = (assistant["memoryCategories"] as? [String])?.compactMap(MemoryCategory.init(rawValue:))
+                ?? [.general, .work, .goals, .daily]
+        }
         let language = ((root["memory"] as? [String: Any])?["language"] as? String).flatMap(MemoryLanguage.init(rawValue:)) ?? .default
         return (agent?["localModelTag"] as? String, mode != "local", categories, language)
     }

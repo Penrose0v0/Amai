@@ -3,6 +3,7 @@ import AmaiInference
 import AmaiMemory
 import AmaiPerception
 import class AmaiStore.AmaiDatabase
+import struct AmaiStore.AssistantAccess
 import AppKit
 import Foundation
 import enum AmaiCore.LiveContextError
@@ -41,8 +42,10 @@ enum AssistantCheck {
 
         var configuration = AssistantConfiguration.default
         configuration.agent = .local(tag)
-        configuration.memoryCategories = MemoryCategory.allCases
+        // 合成数据：全部范围开放到 L2，写进这个数据库的授权表（与正式运行相同，权限由存储层执行）。
+        configuration.memoryAccess = AssistantAccess(Dictionary(uniqueKeysWithValues: AssistantAccess.scopes.map { ($0, .sensitive) }))
         let database = storeDirectory.flatMap { try? AmaiDatabase(directory: $0) }
+        if let database { try? await database.syncAssistantGrants(configuration.memoryAccess) }
         let recallIndex = database == nil ? nil : (try? MemoryIndexDatabase(path: output.appendingPathComponent("recall.sqlite").path))
             .map { MemoryIndex(root: model.memoryRoot, database: $0) }
         result["memorySource"] = database == nil ? "markdown" : "database"
@@ -87,7 +90,7 @@ enum AssistantCheck {
             // 主数据库来源：与助手共用同一个检索索引，先把记录同步进去、算好向量。
             let started = Date()
             let source = DatabaseMemorySource(
-                database: database, principal: .onDevice("assistant"), categories: configuration.access.categories,
+                database: database, principal: .assistant, categories: configuration.recallCategories,
                 index: recallIndex, embedder: model.memoryEmbedder
             )
             memory["synced"] = (try? await source.sync(force: true))?.indexed ?? 0

@@ -5,7 +5,7 @@ import AmaiMemory
 import AmaiQAEval
 import Foundation
 
-/// 助手默认可读的分区（与 App 的 AssistantConfiguration.defaultCategories 一致）。
+/// 助手默认有授权的主题（与 App 的默认授权 `AssistantAccess.default` 一致：综合、工作、目标、活动记录）。
 enum BenchmarkDefaults {
     static let assistantCategories: [MemoryCategory] = [.general, .work, .goals, .daily]
     static let answerLanguage = "Chinese"

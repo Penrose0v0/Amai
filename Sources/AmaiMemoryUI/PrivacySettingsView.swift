@@ -2,7 +2,7 @@ import AmaiCore
 import AmaiStore
 import SwiftUI
 
-/// 设置里的"隐私"页：记忆生成引擎能处理什么、外部 Agent 的访问授权、感知数据的保留期限、存储概况。
+/// 设置里的"隐私"页：记忆生成引擎能处理什么、助手与外部 Agent 的访问授权、感知数据的保留期限、存储概况。
 ///
 /// 两类主体分开呈现：
 /// - **Amai 自己的记忆生成引擎**（本机模型，或用户选定的云端模型）：选定云端模型即构成授权，它处理除 L4 以外的全部内容。
@@ -10,6 +10,7 @@ import SwiftUI
 /// - **外部 Agent**（MCP 客户端等）：按范围授权。界面上要讲清楚的规则（由数据库保证，ADR-0015）：
 ///   等级不等于授权，没有授权记录就什么都读不到；上限最高 L2，L2 要经过单独的确认；
 ///   未分类、L3、L4 的内容不对它们开放；图像授权默认关闭。
+/// - **内置助手**：与外部 Agent 同一套规则，授权在「助手」设置里修改，这里只读显示。
 public struct PrivacySettingsView: View {
     @Bindable var model: PrivacySettingsModel
     @Environment(\.locale) private var locale
@@ -21,6 +22,7 @@ public struct PrivacySettingsView: View {
     public var body: some View {
         Form {
             engineSection
+            assistantSection
             grantsOverview
             ForEach(agents, id: \.self) { identifier in
                 agentSection(identifier)
@@ -84,6 +86,29 @@ public struct PrivacySettingsView: View {
         }
     }
 
+    // MARK: 内置助手
+
+    /// 助手的授权：与外部 Agent 同一套规则，在「助手」设置里修改，这里只读显示。
+    private var assistantSection: some View {
+        Section {
+            if case .loaded = model.phase {
+                if model.assistantGrants.isEmpty {
+                    Text("助手现在读不到任何记忆、活动或屏幕历史。")
+                        .foregroundStyle(.secondary)
+                }
+                ForEach(model.assistantGrants, id: \.scope) { grant in
+                    LabeledContent(GrantPresentation.scope(grant.scope).map(GrantPresentation.scopeName) ?? grant.scope) {
+                        PrivacyLevelBadge(level: grant.maxLevel)
+                    }
+                }
+            }
+        } header: {
+            Text("助手的访问授权")
+        } footer: {
+            Text("助手和外部 Agent 用同一套规则：只读得到授权范围里、不超过上限的内容，未分类、L3 和 L4 的内容读不到。在设置的「助手」里修改。")
+        }
+    }
+
     static func engineName(_ engine: MemoryEngineKind) -> String {
         switch engine {
         case .onDevice: String(localized: "本机模型")
@@ -131,12 +156,7 @@ public struct PrivacySettingsView: View {
         } header: {
             Text("外部 Agent 的访问授权")
         } footer: {
-            VStack(alignment: .leading, spacing: 6) {
-                Text("上限最高是 L2，开放 L2 需要你单独确认。未分类、L3 和 L4 的内容不会开放给任何外部 Agent。")
-                if !model.isEnforced(.activity) {
-                    Text("目前只有感知数据的授权由数据库强制执行。活动记录与记忆还没有迁入主数据库，这两类范围的授权要到迁移完成后才生效；在那之前，MCP 客户端能读哪些记忆分区仍由配置文件里的 mcp 设置决定。")
-                }
-            }
+            Text("上限最高是 L2，开放 L2 需要你单独确认。未分类、L3 和 L4 的内容不会开放给任何外部 Agent。")
         }
     }
 
@@ -170,16 +190,7 @@ public struct PrivacySettingsView: View {
             }
         } label: {
             VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 6) {
-                    Text(scope.map(GrantPresentation.scopeName) ?? grant.scope)
-                    if !model.isEnforced(grant) {
-                        Text("尚未生效")
-                            .font(.caption2)
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 1)
-                            .background(.quaternary, in: Capsule())
-                    }
-                }
+                Text(scope.map(GrantPresentation.scopeName) ?? grant.scope)
                 Text(Self.summary(grant))
                     .font(.callout)
                     .foregroundStyle(.secondary)
@@ -201,7 +212,7 @@ public struct PrivacySettingsView: View {
         } header: {
             Text("其他记录")
         } footer: {
-            Text("这些记录不属于外部 Agent，在这里只能查看。")
+            Text("这些记录不属于外部 Agent 或助手，在这里只能查看。")
         }
     }
 
@@ -353,7 +364,7 @@ struct PrivacySettingsGrantEditor: View {
                         if draft.editing == nil {
                             Picker("范围", selection: binding(\.scope, draft)) {
                                 ForEach(GrantPresentation.scopes, id: \.self) { scope in
-                                    Text(Self.scopeTitle(scope, enforced: model.isEnforced(scope))).tag(scope)
+                                    Text(GrantPresentation.scopeName(scope)).tag(scope)
                                 }
                             }
                         } else {
@@ -385,9 +396,14 @@ struct PrivacySettingsGrantEditor: View {
                             if draft.scope == .observation {
                                 Text("图像授权默认关闭。开启后，这个 Agent 可以读取脱敏后的屏幕画面。")
                             }
-                            if !model.isEnforced(draft.scope) {
-                                Text("这个范围的授权尚未生效：对应的数据还没有迁入主数据库。")
-                            }
+                        }
+                    }
+
+                    if case .memory(let topic) = draft.scope {
+                        Section {
+                            PrivacyTopicExamplesView(topics: [topic])
+                        } header: {
+                            Text("这个主题的等级示例")
                         }
                     }
 
@@ -412,7 +428,7 @@ struct PrivacySettingsGrantEditor: View {
                 }
                 .padding(16)
             }
-            .frame(width: 500, height: 520)
+            .frame(width: 500, height: 600)
             .interactiveDismissDisabled(model.isSaving)
             .confirmationDialog(
                 "允许这个外部 Agent 读取 L2 敏感内容？",
@@ -433,11 +449,6 @@ struct PrivacySettingsGrantEditor: View {
     static func sensitiveWarning(_ draft: GrantDraft) -> String {
         let identifier = draft.principal?.identifier ?? ""
         return String(localized: "\(identifier) 将能读取「\(GrantPresentation.scopeName(draft.scope))」里标为 L2 的内容，例如证件号、账户、健康和薪资信息。它读到的内容会离开这台 Mac，发送给它背后的服务；发出去之后无法收回。")
-    }
-
-    static func scopeTitle(_ scope: AccessScope, enforced: Bool) -> String {
-        let name = GrantPresentation.scopeName(scope)
-        return enforced ? name : String(localized: "\(name)（尚未生效）")
     }
 
     private func binding<Value>(_ keyPath: WritableKeyPath<GrantDraft, Value>, _ draft: GrantDraft) -> Binding<Value> {

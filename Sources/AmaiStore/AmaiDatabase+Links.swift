@@ -134,14 +134,14 @@ extension AmaiDatabase {
                       let role = LinkRole(rawValue: row["role"]), let state = LinkState(rawValue: row["state"])
                 else { continue }
                 // 失效的关联没有可以核对等级的终点，不交给下游 Agent。
-                let allowed = state == .valid ? (visible?.contains(target) ?? true) : !principal.isExternal
+                let allowed = state == .valid ? (visible?.contains(target) ?? true) : !principal.isDownstream
                 guard allowed else { continue }
                 links.append(EvidenceLink(
                     target: target, role: role, state: state, createdBy: row["created_by"],
                     createdAt: Date(timeIntervalSince1970: row["created_at"])
                 ))
             }
-            return EvidenceList(links: links, hiddenCount: principal.isExternal ? nil : rows.count - links.count)
+            return EvidenceList(links: links, hiddenCount: principal.isDownstream ? nil : rows.count - links.count)
         }
     }
 
@@ -199,7 +199,7 @@ extension AmaiDatabase {
                 guard let found = EvidenceTarget(kind: row["to_kind"], storageId: row["to_id"]),
                       let role = LinkRole(rawValue: row["role"]), let state = LinkState(rawValue: row["state"])
                 else { return nil }
-                if state != .valid, principal.isExternal { return nil }
+                if state != .valid, principal.isDownstream { return nil }
                 let id: String = row["from_id"]
                 let level: Int? = row["level"]
                 if let category = row["category"] as String? {

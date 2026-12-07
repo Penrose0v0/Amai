@@ -251,10 +251,12 @@ struct ObservationUIRenderingTests {
         try await database.setGrant(principal: .external("mcp:claude-desktop"), scope: .memory("work"), maxLevel: .personal)
         // 授权表里不属于外部 Agent 的记录：Amai 自己的云端引擎的授权。
         try await database.authorizeCloudEngine("summarizer")
+        // 内置助手的授权：与外部 Agent 同一套规则，这里只读显示。
+        try await database.syncAssistantGrants(AssistantAccess([.memory("work"): .personal]))
         let model = PrivacySettingsModel(env: Fixture.settingsEnvironment(database, retention: .init(30), engine: .cloud(name: "Example Cloud")))
         await model.load()
 
-        let texts = ObservationUIRender.texts(of: PrivacySettingsView(model: model), size: CGSize(width: 620, height: 2200), locale: locale)
+        let texts = ObservationUIRender.texts(of: PrivacySettingsView(model: model), size: CGSize(width: 620, height: 2400), locale: locale)
         // 记忆生成引擎：只读说明、当前引擎、图像开关。
         #expect(texts.shows("Amai 的记忆生成"))
         #expect(texts.shows("允许它处理除 L4 以外的全部内容，包括未分类的内容"))
@@ -264,7 +266,12 @@ struct ObservationUIRenderingTests {
         #expect(texts.shows("等级不等于授权"))
         #expect(texts.shows("上限最高是 L2，开放 L2 需要你单独确认"))
         #expect(texts.shows("未分类、L3 和 L4 的内容不会开放给任何外部 Agent"))
-        #expect(texts.shows("目前只有感知数据的授权由数据库强制执行"))
+        // v0.3.0 起活动与记忆都在主数据库里：不再有"尚未生效"的说明。
+        #expect(!texts.shows("目前只有感知数据的授权由数据库强制执行"))
+        // 助手的授权单独一节，只读。
+        #expect(texts.shows("助手的访问授权"))
+        #expect(texts.shows("助手和外部 Agent 用同一套规则"))
+        #expect(!texts.shows("assistant · "))
         // 不属于外部 Agent 的记录只读列出。
         #expect(texts.shows("engine:summarizer"))
         #expect(texts.shows("在这里只能查看"))
@@ -274,7 +281,7 @@ struct ObservationUIRenderingTests {
         #expect(texts.shows("external:mcp:claude-desktop"))
         #expect(texts.shows("已确认开放 L2"))
         #expect(texts.shows("不含图像"))
-        #expect(texts.shows("尚未生效"))
+        #expect(!texts.shows("尚未生效"))
         #expect(texts.shows("添加授权…"))
         // 保留期限：图像一项只读展示（期限在配置文件里）。
         #expect(texts.shows("只保留一段时间"))
@@ -284,6 +291,33 @@ struct ObservationUIRenderingTests {
         #expect(texts.shows("10 个"))
         #expect(texts.contains(PrivacyLabels.name(nil)))
         #expect(!texts.shows("无法读取授权"))
+    }
+
+    @Test("the topic examples show every level for each topic in the interface language, and mark L3 as unreadable", arguments: locales)
+    func topicExamples(locale: String) async throws {
+        let texts = ObservationUIRender.texts(of: PrivacyTopicExamplesView(), size: CGSize(width: 560, height: 1600), locale: locale)
+        let language = MemoryLanguage(languageTag: locale) ?? .zhHans
+        for topic in PrivacyTopicExamples.topics {
+            for level in [PrivacyLevel.shareable, .personal, .sensitive, .restricted] {
+                let example = try #require(PrivacyTopicExamples.example(topic: topic, level: level))
+                #expect(texts.shows(example.text(language)), "\(topic) L\(level.rawValue)")
+            }
+        }
+        #expect(texts.shows("助手和外部 Agent 读不到"))
+        #expect(texts.shows("主题本身不决定等级"))
+    }
+
+    @Test("the grant editor shows the examples of the chosen memory topic")
+    func grantEditorExamples() async throws {
+        let database = try await Fixture.seeded()
+        let model = PrivacySettingsModel(env: Fixture.settingsEnvironment(database))
+        await model.load()
+        model.beginAdd()
+        model.updateDraft { $0.name = "claude-desktop"; $0.scope = .memory("finance") }
+        let texts = ObservationUIRender.texts(of: PrivacySettingsGrantEditor(model: model), size: CGSize(width: 500, height: 900))
+        #expect(texts.shows("这个主题的等级示例"))
+        #expect(texts.shows(PrivacyTopicExamples.example(topic: "finance", level: .sensitive)!.zh))
+        #expect(!texts.shows(PrivacyTopicExamples.example(topic: "health", level: .sensitive)!.zh))
     }
 
     @Test("the storage overview lists one row per level the store reports, including L4 once it exists")

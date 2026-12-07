@@ -337,27 +337,16 @@ public enum CloudEngineGrant {
     }
 
     /// 让存储里的引擎授权与 `desired` 一致：写下（或刷新图像开关）desired 的授权，撤销其他云端引擎的授权。
-    /// 返回撤销的主体名。
+    /// 返回撤销的主体名。助手不借用引擎授权（它是下游主体 `assistant`），这里只有记忆生成引擎。
     @discardableResult
     public static func sync(_ database: AmaiDatabase, desired: String?, allowsImages: Bool) async throws -> [String] {
-        try await sync(database, desired: desired, keeping: [], allowsImages: allowsImages)
-    }
-
-    /// 同上，另外保留 `keeping` 里的引擎（用户确认过使用云端模型的助手，ADR-0015：助手也是 Amai 自己的引擎）。
-    /// 图像开关只作用于 `desired`；`keeping` 里的引擎不含图像。
-    @discardableResult
-    public static func sync(_ database: AmaiDatabase, desired: String?, keeping: Set<String>, allowsImages: Bool) async throws -> [String] {
         let prefix = AccessPrincipal.cloudEngine("").identifier
         var revoked: [String] = []
-        let wanted = keeping.union(desired.map { [$0] } ?? [])
         for grant in try await database.grants() where grant.scope == AccessScope.engine.storageValue && grant.principal.hasPrefix(prefix) {
             let name = String(grant.principal.dropFirst(prefix.count))
-            guard !wanted.contains(name) else { continue }
+            guard name != desired else { continue }
             try await database.revokeCloudEngine(name)
             revoked.append(name)
-        }
-        for name in keeping where name != desired && !name.isEmpty {
-            try await database.authorizeCloudEngine(name, allowsImages: false)
         }
         if let desired { try await database.authorizeCloudEngine(desired, allowsImages: allowsImages) }
         return revoked

@@ -1,8 +1,12 @@
 import AmaiCloud
 import AmaiInference
 import AmaiMemory
+import AmaiMemoryUI
 import AmaiPerception
 import SwiftUI
+import enum AmaiCore.AccessScope
+import enum AmaiCore.PrivacyLevel
+import struct AmaiStore.AssistantAccess
 
 /// 模型来源的选项（界面用）。云端来源与记忆整理相同，账户（API Key、ChatGPT 登录、Claude Code）
 /// 在「模型」页里设置，这里只选来源与模型名。
@@ -135,8 +139,9 @@ private struct ModelChoiceEditor: View {
     }
 }
 
-/// 助手的设置项：Agent 模型、可读取的记忆分区。设置页与首次引导共用。
-/// 改动先停留在草稿里，点"保存并应用"才生效；选用云端模型时在这里确认一次发送范围，之后的调用不再询问。
+/// 助手的设置项：Agent 模型、访问授权（每个范围一个等级上限）、隐私。设置页与首次引导共用。
+/// 改动先停留在草稿里，点"保存并应用"才生效；开放 L2 时单独确认一次；选用云端模型时在这里确认一次发送范围，
+/// 之后的调用不再询问，发送范围变大（新开放的范围、更高的上限、换了服务）时重新确认。
 struct AssistantModelSections: View {
     let model: AppModel
     /// 保存成功后调用（引导用它来放行"下一步"）。
@@ -146,6 +151,8 @@ struct AssistantModelSections: View {
     @State private var loaded = false
     @State private var message: String?
     @State private var confirmCloud = false
+    @State private var confirmSensitive = false
+    @State private var showsExamples = false
 
     private var dirty: Bool { draft != model.assistantConfiguration }
 
@@ -160,21 +167,27 @@ struct AssistantModelSections: View {
             }
 
             Section {
-                ForEach(MemoryCategory.allCases, id: \.self) { category in
-                    Toggle(isOn: Binding(
-                        get: { draft.memoryCategories.contains(category) },
-                        set: { on in
-                            draft.memoryCategories.removeAll { $0 == category }
-                            if on { draft.memoryCategories.append(category) }
-                        }
+                ForEach(AssistantAccess.scopes, id: \.self) { scope in
+                    Picker(selection: Binding(
+                        get: { draft.memoryAccess.ceiling(scope) },
+                        set: { draft.memoryAccess.set(scope, $0) }
                     )) {
-                        Text(verbatim: category == .daily ? String(localized: "每日记录（时间线与每日总结）") : category.localizedName)
+                        Text("禁止访问").tag(PrivacyLevel?.none)
+                        ForEach(AssistantAccess.selectableLevels, id: \.self) { level in
+                            Text(verbatim: Self.levelName(level)).tag(PrivacyLevel?.some(level))
+                        }
+                    } label: {
+                        Text(verbatim: Self.scopeName(scope))
                     }
                 }
+                DisclosureGroup("各主题的等级示例", isExpanded: $showsExamples) {
+                    PrivacyTopicExamplesView()
+                        .padding(.vertical, 4)
+                }
             } header: {
-                Text("助手可读取的记忆")
+                Text("助手可以读取的内容")
             } footer: {
-                Text("未勾选的分区助手读不到，也不会出现在检索结果里。本地模型与云端模型使用同一份授权。助手只读记忆，不会修改。")
+                Text("每一项选一个等级上限：助手只读得到不超过上限的内容，选「禁止访问」就完全读不到。L3、L4 和还没有分类的内容助手读不到，这与外部 Agent 的规则相同，由 Amai 的数据库执行。还没有分类的内容会在助手用到时先由记忆模型分类（记忆模型是你确认过的云端模型时）。本地模型与云端模型使用同一份授权，助手只读，不会修改。")
             }
 
             Section {
@@ -205,7 +218,13 @@ struct AssistantModelSections: View {
             Button("取消", role: .cancel) {}
             Button("确认并应用") { apply(acknowledged: true) }
         } message: {
-            Text(Self.cloudNote(draft))
+            Text(Self.cloudNote(draft, current: model.assistantConfiguration))
+        }
+        .alert("允许助手读取 L2 敏感内容？", isPresented: $confirmSensitive) {
+            Button("取消", role: .cancel) {}
+            Button("允许读取 L2") { apply(acknowledged: draft.usesCloud ? model.assistantConfiguration.cloudAcknowledged : false) }
+        } message: {
+            Text(Self.sensitiveNote(draft, current: model.assistantConfiguration))
         }
     }
 
@@ -222,26 +241,69 @@ struct AssistantModelSections: View {
         return String(localized: "尚未选择 Agent 模型")
     }
 
-    static func cloudNote(_ configuration: AssistantConfiguration) -> String {
+    static func levelName(_ level: PrivacyLevel) -> String {
+        switch level {
+        case .shareable: String(localized: "L0 可分享")
+        case .personal: String(localized: "L1 个人")
+        case .sensitive: String(localized: "L2 敏感")
+        case .restricted: String(localized: "L3 受限")
+        case .cloudProhibited: String(localized: "L4 仅本机")
+        }
+    }
+
+    static func scopeName(_ scope: AccessScope) -> String {
+        switch scope {
+        case .memory(let topic): MemoryCategory(rawValue: topic)?.localizedName ?? topic
+        case .activity: String(localized: "活动记录（时间线与每日总结）")
+        case .observation: String(localized: "屏幕历史（屏幕上出现过的文字）")
+        case .engine: String(localized: "Amai 的记忆生成")
+        }
+    }
+
+    /// 有授权的范围与上限，例如"工作（L1）、财务（L2）"。
+    static func grantedList(_ access: AssistantAccess) -> String {
+        let items = AssistantAccess.scopes.compactMap { scope in
+            access.ceiling(scope).map { String(localized: "\(scopeName(scope))（\(levelName($0))）") }
+        }
+        return items.isEmpty ? String(localized: "（无）") : items.joined(separator: "、")
+    }
+
+    /// 这次保存新开放到 L2 的范围。
+    static func newlySensitive(_ draft: AssistantConfiguration, current: AssistantConfiguration) -> [AccessScope] {
+        AssistantAccess.scopes.filter { draft.memoryAccess.ceiling($0) == .sensitive && current.memoryAccess.ceiling($0) != .sensitive }
+    }
+
+    static func sensitiveNote(_ draft: AssistantConfiguration, current: AssistantConfiguration) -> String {
+        let names = newlySensitive(draft, current: current).map(scopeName).joined(separator: "、")
+        return String(localized: "助手将能读取「\(names)」里标为 L2 的内容，例如健康细节、具体的财务数字、证件号和私人事务。L3 和 L4 的内容仍然读不到。")
+    }
+
+    static func cloudNote(_ configuration: AssistantConfiguration, current: AssistantConfiguration) -> String {
         var services: [String] = []
         for choice in [configuration.agent].compactMap({ $0 }) where choice.isCloud {
             if !services.contains(choice.source.serviceName) { services.append(choice.source.serviceName) }
         }
         let names = services.joined(separator: "、")
-        let categories = MemoryCategory.allCases.filter(configuration.memoryCategories.contains).map(\.localizedName).joined(separator: "、")
-        return String(localized: "使用助手时，以下内容会发送给 \(names)：你的提问与对话、选中的文字、当前窗口的应用名与屏幕文字、你要求查看屏幕时的截图，以及助手从这些分区检索到的记忆：\(categories.isEmpty ? String(localized: "（无）") : categories)。\n\n只在你使用助手时发送；后台的截图与屏幕理解仍然只在本机进行。之后每次使用不再询问，可以随时在这里改回本地模型。")
+        var text = String(localized: "使用助手时，以下内容会发送给 \(names)：你的提问与对话、选中的文字、当前窗口的应用名与屏幕文字、你要求查看屏幕时的截图，以及助手从这些范围读到的内容（括号里是等级上限）：\(grantedList(configuration.memoryAccess))。\n\n只在你使用助手时发送；后台的截图与屏幕理解仍然只在本机进行。之后每次使用不再询问，可以随时在这里改回本地模型。")
+        if !newlySensitive(configuration, current: current).isEmpty {
+            text += "\n\n" + sensitiveNote(configuration, current: current)
+        }
+        return text
     }
 
     private func save() {
-        // 第一次选用云端模型，或云端的发送范围（服务、可读分区）变大时，重新确认一次。
+        // 第一次选用云端模型，或云端的发送范围（服务、可读范围与上限）变大时，重新确认一次（同时说明新开放的 L2）。
+        // 本地模型新开放 L2 时单独确认。
         let current = model.assistantConfiguration
-        let needsConfirmation = draft.usesCloud && (
+        let needsCloudConfirmation = draft.usesCloud && (
             !current.cloudAcknowledged || !current.usesCloud
-                || Set(draft.memoryCategories) != Set(current.memoryCategories)
+                || draft.memoryAccess.widens(from: current.memoryAccess)
                 || draft.agent?.source.serviceName != current.agent?.source.serviceName
         )
-        if needsConfirmation {
+        if needsCloudConfirmation {
             confirmCloud = true
+        } else if !Self.newlySensitive(draft, current: current).isEmpty {
+            confirmSensitive = true
         } else {
             apply(acknowledged: draft.usesCloud ? current.cloudAcknowledged : false)
         }

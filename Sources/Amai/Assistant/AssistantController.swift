@@ -12,7 +12,6 @@ import enum AmaiCore.AmaiLog
 import struct AmaiCore.ChatImage
 import protocol AmaiCore.ChatModel
 import struct AmaiCore.FocusSnapshot
-import enum AmaiCore.AccessPrincipal
 import class AmaiStore.AmaiDatabase
 import struct AmaiCore.GatedChatModel
 import enum AmaiCore.MemoryLanguage
@@ -34,6 +33,8 @@ final class AssistantController {
         var recallIndex: MemoryIndex? = nil
         /// 记忆语义检索用的向量模型；没有下载时检索只用关键词。
         var embedder: MLXTextEmbedder?
+        /// 助手读到未分类内容之前的按需分类（Memory 层的分类服务）；nil 时未分类的内容助手读不到。
+        var classification: AssistantClassification? = nil
         var keychain: KeychainStore
         var chatGPT: ChatGPTSession
         var claudeWorkdir: URL
@@ -63,8 +64,6 @@ final class AssistantController {
     @ObservationIgnored private var residentModelTag: String?
     /// 主数据库来源（有主数据库时）。
     @ObservationIgnored private var databaseSource: DatabaseMemorySource?
-    /// 用户确认过使用的云端模型：助手以 `cloudEngine(<它>)` 读主数据库，需要一条引擎授权（`AppModel` 同步）。
-    private(set) var cloudPrincipal: String?
 
     init(configuration: AssistantConfiguration, environment: Environment) {
         self.configuration = configuration
@@ -118,7 +117,6 @@ final class AssistantController {
         session = nil
         chatModel = nil
         setupMessage = nil
-        cloudPrincipal = nil
         guard let choice = configuration.agent else { return }
         if configuration.usesCloud, !configuration.cloudAcknowledged {
             setupMessage = String(localized: "所选模型在云端运行。请先在设置的「助手」中确认发送范围。")
@@ -135,22 +133,20 @@ final class AssistantController {
             setupMessage = error.description
             return
         }
-        // 记忆来源：有主数据库时直接从主数据库检索（按助手的访问主体，隐私等级与来源关联由存储层给出）；
-        // 隔离预览没有主数据库，读记忆目录。
+        // 记忆来源：有主数据库时直接从主数据库检索。助手是下游主体 `assistant`：每个范围的等级上限记在授权表里
+        //（`AppModel` 在启动与保存时同步），由存储层执行；本机与云端模型同一套授权。隔离预览没有主数据库，读记忆目录。
         let memory: any AssistantMemorySource
-        cloudPrincipal = model.sendsDataOffDevice ? model.identifier : nil
         if let database = environment.database, let recallIndex = environment.recallIndex {
             let source = DatabaseMemorySource(
-                database: database,
-                principal: model.sendsDataOffDevice ? .cloudEngine(model.identifier) : .onDevice("assistant"),
-                categories: configuration.access.categories, index: recallIndex, embedder: environment.embedder
+                database: database, principal: .assistant, categories: configuration.recallCategories, index: recallIndex,
+                embedder: environment.embedder, classification: environment.classification
             )
             databaseSource = source
             memory = source
         } else {
             databaseSource = nil
             memory = MemoryAPI(
-                root: environment.memoryRoot, index: environment.memoryIndex, access: configuration.access,
+                root: environment.memoryRoot, index: environment.memoryIndex, access: configuration.markdownAccess,
                 embedder: environment.embedder
             )
         }
@@ -172,7 +168,7 @@ final class AssistantController {
             model: gated, memorySource: memory, live: environment.live,
             builder: ContextBuilder(language: languageName, screensUserInput: configuration.screenUserInput)
         )
-        log.info("assistant ready: \(model.identifier, privacy: .public), off-device=\(model.sendsDataOffDevice), categories=\(self.configuration.memoryCategories.count)")
+        log.info("assistant ready: \(model.identifier, privacy: .public), off-device=\(model.sendsDataOffDevice), scopes=\(self.configuration.memoryAccess.ceilings.count)")
     }
 
     /// 参考 Eira：助手的本地对话模型常驻后台，启动时就在后台预加载，按下快捷键时不必等 5–15 秒的冷加载。
@@ -206,7 +202,7 @@ final class AssistantController {
     /// 给还没有向量的记忆块补算向量。后台优先级：与对话抢闸门时让对话先走。同一时间只跑一个。
     private func embedPendingMemory() {
         guard embedding == nil, let embedder = environment.embedder,
-              embedder.isAvailable, !configuration.memoryCategories.isEmpty
+              embedder.isAvailable, !configuration.recallCategories.isEmpty
         else { return }
         let databaseSource = databaseSource
         let index = environment.memoryIndex

@@ -20,7 +20,7 @@ public enum PrivacyLevel: Int, Codable, Sendable, Comparable, CaseIterable {
 
     public static func < (a: PrivacyLevel, b: PrivacyLevel) -> Bool { a.rawValue < b.rawValue }
 
-    /// 可以授予下游 Agent（MCP 客户端等）的最高等级：L3 与 L4 不对任何下游 Agent 开放。
+    /// 可以授予下游 Agent（MCP 客户端、内置助手）的最高等级：L3 与 L4 不对任何下游 Agent 开放。
     public static let maxDelegated: PrivacyLevel = .sensitive
     /// 下游 Agent 的默认上限。读取 L2 需要用户的额外授权。
     public static let defaultExternalCeiling: PrivacyLevel = .personal
@@ -64,17 +64,20 @@ public enum PrivacyBasis: Sendable, Equatable {
 /// |---|---|
 /// | `owner` | 全部 |
 /// | `onDevice`、`cloudEngine`（Amai 自己的引擎） | L4 之外的全部，包括尚未分类的内容 |
-/// | `external`（下游 Agent） | 已分类、且等级不超过授权上限的内容（上限最高 L2） |
+/// | `external`（下游 Agent）、`assistant`（内置助手） | 已分类、且等级不超过授权上限的内容（上限最高 L2） |
 public enum AccessPrincipal: Sendable, Equatable, Hashable {
     /// 用户本人（应用界面、用户自己运行的命令行）。可读全部数据。
     case owner
-    /// Amai 自己在本机运行的模型与任务（本机的记忆生成引擎、本机助手）。内容不离开设备。
+    /// Amai 自己在本机运行的模型与任务（本机的记忆生成引擎）。内容不离开设备。
     case onDevice(String)
-    /// 用户选定的云端模型，作为 Amai 自己的记忆生成引擎或助手。用户的选择即授权（存储层要求有对应的授权记录）。
+    /// 用户选定的云端模型，作为 Amai 自己的记忆生成引擎。用户的选择即授权（存储层要求有对应的授权记录）。
     /// 读不到 L4；图像需要单独授权。
     case cloudEngine(String)
     /// 下游 Agent：MCP 客户端等不属于 Amai 自身的使用方。必须按范围授权；读不到未分类、L3、L4 的内容。
     case external(String)
+    /// Amai 的内置助手。与下游 Agent 用同一套访问控制（2026-12-07 用户决定）：按范围授权、只读得到已分类且不超过上限的内容，
+    /// 上限最高 L2，L2 需要确认。不论助手用本机还是云端模型，都是这一个主体；它不是记忆生成引擎，不继承引擎的权限。
+    case assistant
 
     /// 授权表里的主键。
     public var identifier: String {
@@ -83,20 +86,29 @@ public enum AccessPrincipal: Sendable, Equatable, Hashable {
         case .onDevice(let name): "device:\(name)"
         case .cloudEngine(let name): "engine:\(name)"
         case .external(let name): "external:\(name)"
+        case .assistant: "assistant"
         }
     }
 
-    /// 下游 Agent。
+    /// 外部的下游 Agent（MCP 客户端等，`external:…`）。
     public var isExternal: Bool {
         if case .external = self { return true }
         return false
     }
 
-    /// 内容会离开本机。
+    /// 按下游规则访问的主体：外部 Agent 与内置助手。它们必须按范围授权，只读得到已分类、不超过上限（最高 L2）的内容。
+    public var isDownstream: Bool {
+        switch self {
+        case .external, .assistant: true
+        case .owner, .onDevice, .cloudEngine: false
+        }
+    }
+
+    /// 内容可能离开本机。助手可能用云端模型，按会离开处理。
     public var sendsDataOffDevice: Bool {
         switch self {
         case .owner, .onDevice: false
-        case .cloudEngine, .external: true
+        case .cloudEngine, .external, .assistant: true
         }
     }
 }
@@ -116,6 +128,18 @@ public enum AccessScope: Sendable, Equatable, Hashable {
         case .observation: "observation"
         case .activity: "activity"
         case .memory(let category): "memory:\(category)"
+        }
+    }
+
+    /// 从授权表里的写法还原；认不出来（包括 `memory:` 后面为空）时为 nil。
+    public init?(storageValue: String) {
+        switch storageValue {
+        case "engine": self = .engine
+        case "observation": self = .observation
+        case "activity": self = .activity
+        default:
+            guard storageValue.hasPrefix("memory:"), storageValue.count > 7 else { return nil }
+            self = .memory(String(storageValue.dropFirst(7)))
         }
     }
 }

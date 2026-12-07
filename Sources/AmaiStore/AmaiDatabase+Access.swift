@@ -38,7 +38,7 @@ extension AmaiDatabase {
     /// - 用户本人：全部可读；
     /// - Amai 自己的引擎：L4 之外的全部，包括尚未分类的内容。本机的不需要授权记录（内容不离开设备）；
     ///   云端的必须有用户选择它作为引擎时写下的授权记录；
-    /// - 下游 Agent：必须有对应范围的授权记录；只读得到已分类的内容，上限默认不超过 L1，记录了额外授权时不超过 L2。
+    /// - 下游 Agent（外部 Agent 与内置助手）：必须有对应范围的授权记录；只读得到已分类的内容，上限默认不超过 L1，记录了额外授权时不超过 L2。
     static func visibility(for principal: AccessPrincipal, scope: AccessScope, in db: Database) throws -> Visibility {
         switch principal {
         case .owner:
@@ -50,7 +50,7 @@ extension AmaiDatabase {
                 throw StoreError.accessDenied(principal: principal.identifier, scope: AccessScope.engine.storageValue)
             }
             return .engine
-        case .external:
+        case .external, .assistant:
             guard let grant = try grantRow(principal, scope, in: db) else {
                 throw StoreError.accessDenied(principal: principal.identifier, scope: scope.storageValue)
             }
@@ -75,7 +75,7 @@ extension AmaiDatabase {
             return true
         case .cloudEngine:
             return try grantRow(principal, .engine, in: db).map { $0["allows_images"] as Bool } ?? false
-        case .external:
+        case .external, .assistant:
             return try grantRow(principal, .observation, in: db).map { $0["allows_images"] as Bool } ?? false
         }
     }
@@ -93,7 +93,7 @@ extension AmaiDatabase {
         try await removeGrant(principal: .cloudEngine(name), scope: .engine)
     }
 
-    /// 给一个**下游 Agent**设置某个范围的授权。
+    /// 给一个**下游 Agent**（外部 Agent 或内置助手）设置某个范围的授权。
     /// - `sensitiveConfirmed`：授予 L2 时必须为 true（"L2 的外发需要额外授权"）。
     /// - `allowsImages`：图像外发，默认关闭。
     /// 用户本人与本机引擎不需要授权；云端引擎用 `authorizeCloudEngine`。
@@ -101,7 +101,7 @@ extension AmaiDatabase {
         principal: AccessPrincipal, scope: AccessScope, maxLevel: PrivacyLevel,
         sensitiveConfirmed: Bool = false, allowsImages: Bool = false, now: Date = Date()
     ) async throws {
-        guard principal.isExternal else {
+        guard principal.isDownstream else {
             throw StoreError.invalidGrant("grants are for downstream agents; \(principal.identifier) does not take one")
         }
         if scope == .engine {

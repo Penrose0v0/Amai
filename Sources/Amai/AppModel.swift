@@ -4,6 +4,7 @@ import enum AmaiCore.MemoryLanguage
 import struct AmaiCore.AmaiPaths
 import protocol AmaiCore.PerceptionReading
 import struct AmaiCore.PrivacyContext
+import enum AmaiCore.AccessPrincipal
 import AmaiAssistant
 import AmaiBridge
 import AmaiPrivacy
@@ -375,6 +376,7 @@ final class AppModel {
                     recallIndex: (try? MemoryIndexDatabase(path: paths.index.appendingPathComponent("assistant-recall.sqlite").path))
                         .map { MemoryIndex(root: config.memory.rootURL, database: $0) },
                     embedder: memoryEmbedder,
+                    classification: makeAssistantClassification(observationStore),
                     keychain: keychain,
                     chatGPT: chatGPT,
                     claudeWorkdir: claudeWorkdir,
@@ -436,6 +438,7 @@ final class AppModel {
                 }
                 await self.syncMemoryGeneration()
             }
+            Task { await self.syncAssistantAccess() }
         }
         startPolling()
         // 预览模式不联网检查更新；`--preview-update <版本>` 只用来在预览中查看"有新版本"时的菜单栏与菜单。
@@ -827,8 +830,7 @@ final class AppModel {
         do {
             let revoked = try await MemoryGenerationEngineFactory.syncGrant(
                 observationStore, enabled: settings.enabled, cloudEngine: memoryGenerationCloudEngine?.principal,
-                confirmed: settings.confirmedCloudEngine, allowsImages: configuration.observations.cloudEngineImages,
-                assistant: assistant?.cloudPrincipal
+                confirmed: settings.confirmedCloudEngine, allowsImages: configuration.observations.cloudEngineImages
             )
             if !revoked.isEmpty { AmaiLog.logger("app").info("revoked \(revoked.count) cloud engine grant(s)") }
             memoryGenerationError = nil
@@ -867,6 +869,26 @@ final class AppModel {
         }
     }
 
+    /// 助手读到未分类内容之前的按需分类：与对外 MCP 相同，用 Memory 层的分类器，只在用户授权了这个云端模型时调用（ADR-0015）。
+    /// 助手在等回答，单次请求最多等 30 秒；超时、失败的部分保持未分类，助手读不到。
+    private func makeAssistantClassification(_ store: AmaiDatabase) -> AssistantClassification {
+        var options = PrivacyClassificationService.Options()
+        options.requestTimeout = 30
+        let service = PrivacyClassificationService(store: store, options: options) { [weak self] in
+            await self?.privacyClassifierAvailability() ?? .unavailable("app shutting down")
+        }
+        let principal = AccessPrincipal.assistant.identifier
+        return AssistantClassification(
+            isAvailable: { [weak self] in
+                guard case .available(let classifier) = await self?.privacyClassifierAvailability() else { return false }
+                guard let name = classifier.principalName else { return true }
+                return (try? await store.isCloudEngineAuthorized(name)) ?? false
+            },
+            derived: { targets in _ = await service.classify(derived: targets, trigger: "assistant:recall", principal: principal) },
+            blocks: { ids in _ = await service.classify(blocks: ids, trigger: "assistant:recall", principal: principal) }
+        )
+    }
+
     /// 按需分类的分类器：Memory 层配置的模型（`MemoryEngineClassifierFactory`）。本机模型下没有合格的本地分类器，不可用。
     func privacyClassifierAvailability() -> PrivacyClassificationService.Availability {
         MemoryEngineClassifierFactory.make(consolidationModel, context: .init(keychain: keychain, chatGPT: chatGPT))
@@ -886,9 +908,20 @@ final class AppModel {
         }
         configuration = updated
         assistant?.apply(new)
-        // 助手换成（或不再用）云端模型时，它读主数据库的引擎授权跟着变。
-        Task { await self.syncMemoryGeneration() }
+        // 助手的访问授权写进授权表，由存储层执行。
+        Task { await self.syncAssistantAccess() }
         return nil
+    }
+
+    /// 让授权表里助手（主体 `assistant`）的授权与设置一致（启动时、保存助手设置之后）。
+    /// 同步失败时授权表保持原样；助手读不到的内容不会因此变多（没写进去的授权等于没有）。
+    func syncAssistantAccess() async {
+        guard let observationStore, !isMemoryPreview else { return }
+        do {
+            try await observationStore.syncAssistantGrants(configuration.assistant.memoryAccess)
+        } catch {
+            AmaiLog.logger("app").error("assistant grant sync failed: \(String(describing: type(of: error)), privacy: .public)")
+        }
     }
 
     /// 助手回答里的记忆来源被点击：在主窗口打开对应的分类，或那一天的活动。
@@ -1298,8 +1331,6 @@ final class AppModel {
             database, loadTextRetentionDays: loadRetention, saveTextRetentionDays: saveRetention,
             memoryEngine: engine, loadCloudEngineImages: loadImages, saveCloudEngineImages: saveImages
         )
-        // 活动记录与记忆都在主数据库里：这两类范围的授权同样由后端执行（`amai-mcp` 读主数据库）。
-        env.derivedScopesEnforced = true
         let observations = configuration.observations
         env.imageRetention = !observations.storesImages ? .notStored : observations.imageRetentionDays.map { .days($0) } ?? .forever
         return PrivacySettingsModel(env: env)

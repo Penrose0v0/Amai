@@ -332,16 +332,17 @@ private struct MemoryModelPage: View {
     }
 }
 
-/// 助手：选择 Agent 模型与可读取的记忆分区。可以不选直接下一步，助手保持不可用，之后在设置里再选。
+/// 助手：选择 Agent 模型，并为每个范围选择等级上限（与外部 Agent 同一套授权）。可以不选直接下一步，助手保持不可用，之后在设置里再选。
 private struct AssistantPage: View {
     let model: AppModel
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            PageHeader(title: "设置助手（可选）", subtitle: "助手可以回答关于你过去活动的问题，也可以对任意应用里选中的文字做翻译、润色和解释。选一个模型并决定它能读哪些记忆，点「保存并应用」。不想现在决定可以直接下一步，之后在设置的「助手」里选择。")
+            PageHeader(title: "设置助手（可选）", subtitle: "助手可以回答关于你过去活动的问题，也可以对任意应用里选中的文字做翻译、润色和解释。选一个模型，再为记忆的各个主题、活动记录和屏幕历史选择助手最多能读到哪个隐私等级，点「保存并应用」。展开「各主题的等级示例」可以看到每个等级大致包含什么。不想现在决定可以直接下一步，之后在设置的「助手」里选择。")
             Form {
-                if model.isMemoryPreview || model.assistant == nil {
-                    Section { Text("预览模式中不显示助手设置。").foregroundStyle(.secondary) }
+                // 隔离预览也显示（只能看，保存会提示预览模式不能修改设置），供 `--onboarding-tour` 截图检查排版。
+                if model.assistant == nil, !model.isMemoryPreview {
+                    Section { Text("现在无法设置助手，可以稍后在设置的「助手」里选择。").foregroundStyle(.secondary) }
                 } else {
                     AssistantModelSections(model: model)
                 }
