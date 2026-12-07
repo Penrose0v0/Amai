@@ -464,6 +464,10 @@ final class AppModel {
             let output = URL(fileURLWithPath: args[i + 1], isDirectory: true)
             Task { await MemoryPreviewTour.runOnboarding(model: self, output: output) }
         }
+        if isMemoryPreview, let i = args.firstIndex(of: "--settings-tour"), i + 1 < args.count {
+            let output = URL(fileURLWithPath: args[i + 1], isDirectory: true)
+            Task { await MemoryPreviewTour.runSettings(model: self, output: output) }
+        }
         if isMemoryPreview, let upgrade, let i = args.firstIndex(of: "--upgrade-tour"), i + 1 < args.count {
             let output = URL(fileURLWithPath: args[i + 1], isDirectory: true)
             Task { await MemoryPreviewTour.runUpgrade(upgrade: upgrade, output: output) }
@@ -480,6 +484,12 @@ final class AppModel {
             let tag = args.firstIndex(of: "--assistant-model").flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil }
             let store = args.firstIndex(of: "--assistant-store").flatMap { $0 + 1 < args.count ? URL(fileURLWithPath: args[$0 + 1], isDirectory: true) : nil }
             Task { await AssistantCheck.run(model: self, output: output, modelTag: tag, storeDirectory: store) }
+        }
+        // 开发用：助手的访问控制在真实模型（Claude Code）下的检查，只用合成数据，见 AssistantAccessCheck。
+        if isMemoryPreview, let i = args.firstIndex(of: "--assistant-access-check"), i + 1 < args.count {
+            let output = URL(fileURLWithPath: args[i + 1], isDirectory: true)
+            let claude = args.firstIndex(of: "--assistant-access-model").flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil } ?? "sonnet"
+            Task { await AssistantAccessCheck.run(model: self, output: output, claudeModel: claude) }
         }
     }
 
@@ -872,15 +882,22 @@ final class AppModel {
     /// 助手读到未分类内容之前的按需分类：与对外 MCP 相同，用 Memory 层的分类器，只在用户授权了这个云端模型时调用（ADR-0015）。
     /// 助手在等回答，单次请求最多等 30 秒；超时、失败的部分保持未分类，助手读不到。
     private func makeAssistantClassification(_ store: AmaiDatabase) -> AssistantClassification {
-        var options = PrivacyClassificationService.Options()
-        options.requestTimeout = 30
-        let service = PrivacyClassificationService(store: store, options: options) { [weak self] in
+        Self.assistantClassification(store) { [weak self] in
             await self?.privacyClassifierAvailability() ?? .unavailable("app shutting down")
         }
+    }
+
+    /// 同上，分类器由调用方给出（助手的访问检查 `AssistantAccessCheck` 用同一套装配）。
+    static func assistantClassification(
+        _ store: AmaiDatabase, availability: @escaping @Sendable () async -> PrivacyClassificationService.Availability
+    ) -> AssistantClassification {
+        var options = PrivacyClassificationService.Options()
+        options.requestTimeout = 30
+        let service = PrivacyClassificationService(store: store, options: options, resolve: availability)
         let principal = AccessPrincipal.assistant.identifier
         return AssistantClassification(
-            isAvailable: { [weak self] in
-                guard case .available(let classifier) = await self?.privacyClassifierAvailability() else { return false }
+            isAvailable: {
+                guard case .available(let classifier) = await availability() else { return false }
                 guard let name = classifier.principalName else { return true }
                 return (try? await store.isCloudEngineAuthorized(name)) ?? false
             },

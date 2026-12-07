@@ -213,6 +213,8 @@ struct AssistantModelSections: View {
             guard !loaded else { return }
             draft = model.assistantConfiguration
             loaded = true
+            // 截图检查（隔离预览，`-tour-expand-examples YES`）：示例一开始就展开。
+            if model.isMemoryPreview, UserDefaults.standard.bool(forKey: "tour-expand-examples") { showsExamples = true }
         }
         .alert("使用云端模型？", isPresented: $confirmCloud) {
             Button("取消", role: .cancel) {}

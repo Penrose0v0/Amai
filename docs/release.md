@@ -160,6 +160,21 @@ cat <输出目录>/assistant.json
 - 屏幕读取需要屏幕录制权限；窗口标题需要辅助功能权限，没有时相应字段为 false，不算失败。
 - 本地模型的集成测试：把 `mlx.metallib` 复制到 xctest 可执行文件旁，运行 `AMAI_MLX_INTEGRATION=1 swift test --filter "MLXIntegrationTests|EmbedderIntegration|RetrievalEval"`。分别验证对话的缓存复用与预填充（包括多轮工具调用：每一轮只处理新增的 token，接着缓存算的回答与从头算的一致）、向量模型、以及合成记忆库上的检索质量（关键词与混合检索的对比）。
 
+### 助手的访问控制检查（2026-12-08）
+
+```bash
+.build/preview/Amai.app/Contents/MacOS/Amai --memory-preview "$(mktemp -d)" \
+    --assistant-access-check <输出目录> [--assistant-access-model sonnet]
+cat <输出目录>/access.md
+```
+
+- 只用合成数据：旧版配置（`memoryCategories`）经 `ConfigStore` 读取、重写；新建一个合成的主数据库，六个主题、活动、笔记与屏幕文字各有 L0–L4 与未分类的条目，每条带唯一的标记。助手与按需分类都用本机已登录的 Claude Code（合成内容会发给 Anthropic），与 App 同一套装配；不读真实屏幕，不加载向量模型。
+- 分三段提问：分类器未授权、迁移后的授权、提高部分上限之后。每段按数据库里的最终等级算出助手应当读得到的标记，检查发给模型的全部内容里没有越权的标记，并逐条按助手的主体直接读一遍存储层作对照。`access.md` 末尾为"全部通过"才算通过；`<段名>-sent.txt` 是发给模型的原文。
+
+### 设置页截图（2026-12-08）
+
+`--memory-preview <目录> --settings-tour <输出目录> [-tour-expand-examples YES] -AppleLanguages '(en)'`：把助手设置的前半部分（模型、可读取的内容与等级示例、隐私）与隐私设置页放在检查自己的窗口里（与设置窗口同宽），从上到下逐屏截图。`--onboarding-tour` 也逐屏截取能滚动的步骤。不切换设置窗口的标签：预览与正式安装共用偏好设置。
+
 ## 应用内更新（2026-11-18）
 
 参考 Eira：`UpdateController`（App）与 `AppUpdate`（AmaiCore，纯逻辑与测试）。

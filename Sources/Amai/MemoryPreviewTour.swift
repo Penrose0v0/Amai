@@ -4,6 +4,7 @@ import AmaiMemoryUI
 import AmaiUpgrade
 import AppKit
 import Foundation
+import SwiftUI
 
 /// 开发用：在隔离预览模式（`--memory-preview <目录> --memory-preview-tour <输出目录>`）中依次切换主窗口的状态并截图，
 /// 用于在真机上检查完整窗口。只截取本应用自己的窗口，只读写预览目录中的合成数据。
@@ -137,15 +138,81 @@ enum MemoryPreviewTour {
                 log.append("\(step)：找不到引导窗口 \(NSApp.windows.map { $0.identifier?.rawValue ?? "-" })")
                 continue
             }
-            let p = Process()
-            p.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
-            p.arguments = ["-x", "-o", "-l\(w.windowNumber)", output.appendingPathComponent("\(step.rawValue)-\(step).png").path]
-            try? p.run()
-            p.waitUntilExit()
-            log.append("\(step)：\(p.terminationStatus == 0 ? "ok" : "截图失败 \(p.terminationStatus)") \(Int(w.frame.width))×\(Int(w.frame.height))")
+            let pages = await captureScrolling(w, name: "\(step.rawValue)-\(step)", output: output)
+            log.append("\(step)：\(pages) \(Int(w.frame.width))×\(Int(w.frame.height))")
         }
         try? log.joined(separator: "\n").write(to: output.appendingPathComponent("tour.log"), atomically: true, encoding: .utf8)
         NSApp.terminate(nil)
+    }
+
+    /// 设置里与隐私等级有关的两页（`--memory-preview <目录> --settings-tour <输出目录>`）：助手、隐私。
+    /// 加上 `-tour-expand-examples YES` 时助手页的"各主题的等级示例"一开始就展开。每页从上到下逐屏截图。
+    /// 两页放在检查自己的窗口里（与设置窗口同宽），不切换设置窗口的标签：那会写进与正式安装共用的偏好设置。
+    /// 预览模式里保存不生效；为了让隐私页显示助手的授权，把默认的助手授权写进预览的合成数据库。
+    static func runSettings(model: AppModel, output: URL) async {
+        try? FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
+        var log: [String] = []
+        for _ in 0..<120 where model.isPreparingPreview { try? await Task.sleep(for: .milliseconds(250)) }
+        if let store = model.observationStore {
+            try? await store.syncAssistantGrants(model.assistantConfiguration.memoryAccess)
+        }
+        let pages: [(String, AnyView)] = [
+            // 设置的「助手」页在预览模式下只显示"不可用"；这里放它的前半部分（模型、可读取的内容与等级示例、隐私、保存），
+            // 与引导里是同一组视图，放在同样的 grouped Form 里。后面的检索模型、快捷键、权限、记录几节与等级无关。
+            ("assistant", AnyView(Form { AssistantModelSections(model: model) }.formStyle(.grouped))),
+            ("privacy", AnyView(PrivacySettingsView(model: model.privacySettings))),
+        ]
+        for (name, view) in pages {
+            let window = NSWindow(contentViewController: NSHostingController(rootView: view.frame(width: 620, height: 560)))
+            window.identifier = NSUserInterfaceItemIdentifier("settings-tour-\(name)")
+            window.title = name
+            window.makeKeyAndOrderFront(nil)
+            NSApp.activate(ignoringOtherApps: true)
+            try? await Task.sleep(for: .milliseconds(1500))
+            let result = await captureScrolling(window, name: "settings-\(name)", output: output)
+            log.append("\(name)：\(result) \(Int(window.frame.width))×\(Int(window.frame.height))")
+            window.orderOut(nil)
+        }
+        try? log.joined(separator: "\n").write(to: output.appendingPathComponent("tour.log"), atomically: true, encoding: .utf8)
+        NSApp.terminate(nil)
+    }
+
+    /// 截下窗口；窗口里有能滚动的区域时从顶部开始逐屏滚动截图（`<name>-p1.png`、`-p2.png`……，相邻两屏有少量重叠）。
+    /// 返回每一屏的结果。
+    static func captureScrolling(_ window: NSWindow, name: String, output: URL) async -> String {
+        func shot(_ file: String) -> String {
+            let p = Process()
+            p.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+            p.arguments = ["-x", "-o", "-l\(window.windowNumber)", output.appendingPathComponent(file).path]
+            try? p.run()
+            p.waitUntilExit()
+            return p.terminationStatus == 0 ? "ok" : "截图失败 \(p.terminationStatus)"
+        }
+        func scrollViews(_ view: NSView) -> [NSScrollView] {
+            if let scroll = view as? NSScrollView { return [scroll] }
+            return view.subviews.flatMap(scrollViews)
+        }
+        let candidates = window.contentView.map(scrollViews) ?? []
+        guard let scroll = candidates
+            .filter({ ($0.documentView?.frame.height ?? 0) > $0.contentView.bounds.height + 4 && !$0.isHidden })
+            .max(by: { $0.frame.width * $0.frame.height < $1.frame.width * $1.frame.height }),
+            let document = scroll.documentView
+        else { return shot("\(name).png") }
+        let visible = scroll.contentView.bounds.height
+        let total = document.frame.height
+        var offsets: [CGFloat] = []
+        var offset: CGFloat = 0
+        while offset < total - visible { offsets.append(offset); offset += visible * 0.85 }
+        offsets.append(max(0, total - visible))
+        var results: [String] = []
+        for (index, top) in offsets.enumerated() {
+            let y = document.isFlipped ? top : total - visible - top
+            scroll.contentView.scroll(to: NSPoint(x: 0, y: y))
+            scroll.reflectScrolledClipView(scroll.contentView)
+            try? await Task.sleep(for: .milliseconds(500))
+            results.append(shot("\(name)-p\(index + 1).png"))
+        }
+        return "\(results.count) 屏（内容高 \(Int(total))，可见 \(Int(visible))）" + (results.allSatisfy { $0 == "ok" } ? "" : " " + results.joined(separator: ","))
     }
 
     /// 升级窗口的每一步与迁移的各种结果（`--memory-preview <目录> --upgrade-tour <输出目录>`）。只摆状态，不执行迁移。
