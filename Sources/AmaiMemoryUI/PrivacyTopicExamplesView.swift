@@ -27,9 +27,12 @@ public struct PrivacyTopicExamplesView: View {
             ForEach(topics, id: \.self) { topic in
                 VStack(alignment: .leading, spacing: 4) {
                     Text(verbatim: Self.topicName(topic)).font(.callout.weight(.semibold))
-                    ForEach(0..<4, id: \.self) { raw in
-                        if let level = PrivacyLevel(rawValue: raw), let example = PrivacyTopicExamples.example(topic: topic, level: level) {
-                            row(level, example.text(language))
+                    // 等级一列按最宽的标签对齐，标签不换行（英文的 "L3 Restricted" 比中文长得多）。
+                    Grid(alignment: .leading, horizontalSpacing: 8, verticalSpacing: 4) {
+                        ForEach(0..<4, id: \.self) { raw in
+                            if let level = PrivacyLevel(rawValue: raw), let example = PrivacyTopicExamples.example(topic: topic, level: level) {
+                                row(level, example.text(language))
+                            }
                         }
                     }
                 }
@@ -38,9 +41,9 @@ public struct PrivacyTopicExamplesView: View {
     }
 
     private func row(_ level: PrivacyLevel, _ text: String) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
+        GridRow(alignment: .firstTextBaseline) {
             PrivacyLevelBadge(level: level)
-                .frame(width: 74, alignment: .leading)
+                .fixedSize()
             VStack(alignment: .leading, spacing: 1) {
                 Text(verbatim: text)
                     .font(.callout)
