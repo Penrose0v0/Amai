@@ -55,7 +55,7 @@ enum AnchorScoring {
             if let w = writtenItem(item, matchedFact: fact) {
                 written.append(w)
             } else {
-                // 旧 Schema 没有的分区（social）：WrittenItem 表示不了，记在说明里，仍计入写入条数。
+                // 不认识的分区：WrittenItem 表示不了，记在说明里，仍计入写入条数。（social 自 2026-12-07 起是 `MemoryCategory` 的一项。）
                 result.notes.append("[\(item.category)/\(item.section ?? "-")] \(item.text)")
             }
         }

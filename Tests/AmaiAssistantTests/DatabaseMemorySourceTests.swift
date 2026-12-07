@@ -106,6 +106,31 @@ struct DatabaseMemorySourceTests {
         await #expect(throws: (any Error).self) { try await source.timeline(on: Self.day) }
     }
 
+    /// 社交是主数据库的分区之一（v0.2 的 Markdown 布局里没有）：勾选时能检索到，不勾时读不到。
+    @Test func socialMemoriesFollowTheSetting() async throws {
+        let fixture = try await Fixture()
+        let social = try await fixture.database.createMemory(
+            MemoryWrite(category: "social", section: "王芳", text: "王芳是 Lumen 的设计师，每周二一起评审",
+                        privacy: DerivedPrivacy.fixed(PrivacyVerdict(level: .personal, basis: .rule("test")))),
+            by: .importer
+        ).id
+        let granted = try await fixture.source(categories: [.work, .social]).searchForRecall("王芳 评审", limit: 10, now: Self.at(2000), days: nil)
+        let hit = try #require(granted.first { $0.id == social })
+        #expect(hit.category == .social && hit.file == "social.md" && hit.section == "王芳")
+        let withheld = try await fixture.source(categories: [.work]).searchForRecall("王芳 评审", limit: 10, now: Self.at(2000), days: nil)
+        #expect(!withheld.contains { $0.id == social })
+    }
+
+    /// 助手的可读分区要覆盖主数据库的全部分区，否则设置里勾不到、检索时被丢掉。v0.2 的布局（升级迁移用）不变。
+    @Test func everyDatabaseCategoryCanBeGrantedToTheAssistant() {
+        for name in AmaiDatabase.memoryCategories {
+            let category = MemoryCategory(rawValue: name)
+            #expect(category != nil && category?.file == "\(name).md", "\(name)")
+        }
+        #expect(MemoryCategory(file: "social.md") == .social)
+        #expect(!MemoryCategory.documents.contains(.social))
+    }
+
     @Test func timelineComesFromActivities() async throws {
         let fixture = try await Fixture()
         let timeline = try await fixture.source().timeline(on: Self.day)

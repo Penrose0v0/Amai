@@ -45,8 +45,9 @@ struct PipelineComparisonTests {
         #expect(r.forbiddenHits == 1)            // 新闻：不限分区，social 也算
         #expect(r.supersededChecked == 1 && r.supersededHandled == 0 && r.contradictions == 1)
         #expect(r.itemsWritten == 4)             // 不含场景开始前已有的那条
-        #expect(r.written.count == 3)            // social 不能表示为 WrittenItem，记在说明里
-        #expect(r.notes.contains { $0.hasPrefix("[social/") })
+        #expect(r.written.count == 4)            // social 也能表示为 WrittenItem
+        #expect(r.written.contains { $0.category == .social })
+        #expect(!r.notes.contains { $0.hasPrefix("[social/") })
         #expect(r.workProjects == 1 && r.expectedWorkProjects == 1)
         // 指标由与旧管线同一段代码生成。
         let metrics = MemorySuite.metrics(EvalSummary(model: "x", results: [r]), suffix: nil)

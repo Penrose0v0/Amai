@@ -9,9 +9,12 @@ public enum MemoryCategory: String, Sendable, CaseIterable, Codable {
     case health
     case finance
     case goals
+    /// 按人物组织的社交记忆（ADR-0016）。v0.2.x 的 Markdown 布局里没有这个分区，所以不在 `documents` 里；
+    /// 主数据库与 0.3.0 的 Markdown 导出（`social.md`）里有。
+    case social
     case daily
 
-    /// 单文件分区（不含 daily），按 Browser 侧栏顺序。
+    /// v0.2.x 记忆目录里的单文件分区（不含 daily），按 Browser 侧栏顺序。升级迁移与旧版 Markdown 读取用它，不含 social。
     public static let documents: [MemoryCategory] = [.general, .work, .health, .finance, .goals]
 
     /// 单文件分区的相对路径；daily 为 nil。
@@ -27,6 +30,7 @@ public enum MemoryCategory: String, Sendable, CaseIterable, Codable {
         case .health: String(localized: "健康")
         case .finance: String(localized: "财务")
         case .goals: String(localized: "目标")
+        case .social: String(localized: "社交")
         case .daily: String(localized: "每日记录")
         }
     }
@@ -39,6 +43,7 @@ public enum MemoryCategory: String, Sendable, CaseIterable, Codable {
         case .health: "Health"
         case .finance: "Finance"
         case .goals: "Goals"
+        case .social: "Social"
         case .daily: "Daily"
         }
     }
@@ -49,7 +54,8 @@ public enum MemoryCategory: String, Sendable, CaseIterable, Codable {
             self = .daily
             return
         }
-        guard let c = MemoryCategory.documents.first(where: { $0.file == file }) else { return nil }
+        // 检索索引按文件路径标分区：导出的 `social.md` 也要认得（`documents` 不含 social）。
+        guard let c = MemoryCategory.allCases.first(where: { $0.file == file }) else { return nil }
         self = c
     }
 }

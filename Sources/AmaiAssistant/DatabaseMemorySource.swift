@@ -46,7 +46,8 @@ public actor DatabaseMemorySource: AssistantMemorySource {
     public func sync(force: Bool = false, now: Date = Date()) async throws -> MemoryIndex.RefreshResult {
         if !force, let syncedAt, now.timeIntervalSince(syncedAt) < Self.syncInterval { return MemoryIndex.RefreshResult() }
         var records: [MemoryIndex.IndexedRecord] = []
-        let memoryCategories = MemoryCategory.documents.filter(categories.contains).map(\.rawValue)
+        // 主数据库的六个分区（含 social）；`documents` 是 v0.2 的 Markdown 布局，不含 social。
+        let memoryCategories = MemoryCategory.allCases.filter { $0 != .daily && categories.contains($0) }.map(\.rawValue)
         if !memoryCategories.isEmpty {
             var query = MemoryQuery()
             query.categories = memoryCategories

@@ -29,6 +29,8 @@ public enum MemorySchema {
         case .health: lang.pick("健康", "Health", "健康")
         case .finance: lang.pick("财务", "Finance", "財務")
         case .goals: lang.pick("目标", "Goals", "目標")
+        // 与 0.3.0 的 Markdown 导出（`MigrationSchema.title`）一致。
+        case .social: lang.pick("社交", "Social", "ソーシャル")
         case .daily: lang.pick("每日记录", "Daily", "日々の記録")
         }
     }

@@ -129,6 +129,13 @@ struct CategoryPolicy: Sendable {
                     """
                 )
             )
+        case .social:
+            // v0.2 的整理流程不处理 social（它的分区列表里没有，社交记忆由 0.3.0 的记忆生成按人物写入）。
+            // 这里只给只读路径（`MemoryAPI.memory`）一个不带推荐小节的策略。
+            CategoryPolicy(
+                category: .social, language: lang, sectionList: nil, historyOnUpdate: false,
+                requiresUserStatement: false, requiresSelf: false, guidance: ""
+            )
         case .general, .daily:
             CategoryPolicy(
                 category: .general, language: lang, sectionList: MemorySchema.generalSectionList,
