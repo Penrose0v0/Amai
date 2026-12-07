@@ -14,6 +14,8 @@ import Foundation
 /// - `--verify-allow-heavy-work`：不看电源档位，允许记忆生成运行。电源档位由采集器在开始记录时才开始监测，
 ///   而隔离实例不能开始记录（会录到真实的屏幕）；用合成的屏幕记录验证记忆模型的各个来源时需要它。
 ///   带这个参数时「继续记录」不起作用：这个实例里的内容可能被发给正在验证的云端模型，绝不能混进真实的屏幕内容。
+/// - `--verify-open-settings <页>`：启动后打开设置窗口的这一页（`SettingsTab` 的原始值，例如 `model`）。
+///   隔离实例的菜单栏图标与正式安装的一模一样；需要人在这个实例里操作（例如登录某个来源）时，直接把窗口打开。
 @MainActor
 enum VerifyRun {
     nonisolated static var isVariantBundle: Bool {
@@ -27,6 +29,14 @@ enum VerifyRun {
 
     static func runIfRequested(model: AppModel) {
         let args = CommandLine.arguments
+        if isVariantBundle, let i = args.firstIndex(of: "--verify-open-settings"), i + 1 < args.count,
+           let tab = SettingsTab(rawValue: args[i + 1]) {
+            Task {
+                // 打开设置的请求由菜单栏图标的视图监听：等它出现。
+                try? await Task.sleep(for: .seconds(2))
+                model.requestSettings(tab: tab)
+            }
+        }
         guard isVariantBundle, let i = args.firstIndex(of: "--verify-report"), i + 1 < args.count else { return }
         let output = URL(fileURLWithPath: args[i + 1], isDirectory: true)
         Task { await run(model: model, output: output, migrate: args.contains("--verify-migrate"), finishLater: args.contains("--verify-finish-later")) }

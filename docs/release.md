@@ -91,6 +91,7 @@ H=$(mktemp -d)
 | `--verify-migrate` | 处在"需要迁移"状态时，像用户点了「备份并迁移」一样执行迁移，把结果（数量、是否恢复、诊断信息）写进报告 |
 | `--verify-finish-later` | 迁移成功后像用户选了「稍后设置」一样走完升级窗口，不重新启动，直接退出 |
 | `--verify-allow-heavy-work` | 用合成的屏幕记录验证记忆模型的各个来源时用：不看电源档位（它要到开始记录时才开始监测），允许记忆生成运行；同时「继续记录」不起作用，保证这个实例里不会混进真实的屏幕内容（做法见 `eval/experiments/E17-memory-model-sources/`） |
+| `--verify-open-settings <页>` | 启动后打开设置窗口的这一页（`general`、`perception`、`model`、`assistant`、`privacy`、`status`、`advanced`）。隔离实例的菜单栏图标与正式安装的一模一样；需要人在这个实例里操作（例如登录 ChatGPT）时直接把窗口打开 |
 
 v0.3.0 的验证记录在 roadmap.md「v0.3.0 发布准备」。在真实数据的副本上演练时，副本的配置里必须先把 `memoryGeneration.enabled` 设为 `false`、`memory.root` 设为 `~/.amai/memory`（否则隔离实例会用配置里的云端模型处理真实数据，或把导出写进真实的记忆目录），并且只输出数量与哈希，用完立即删除。
 
@@ -157,7 +158,7 @@ cat <输出目录>/assistant.json
 - 语义检索模型没有下载时 `semanticRecall` 会失败（`memory.embedderInstalled` 为 false）；它是可选的，这种情况下只说明走的是关键词检索。
 - 同时截下聊天面板（`chat.png`），只截本应用自己的窗口。
 - 屏幕读取需要屏幕录制权限；窗口标题需要辅助功能权限，没有时相应字段为 false，不算失败。
-- 本地模型的集成测试：把 `mlx.metallib` 复制到 xctest 可执行文件旁，运行 `AMAI_MLX_INTEGRATION=1 swift test --filter "MLXIntegrationTests|EmbedderIntegration|RetrievalEval"`。分别验证对话的缓存复用与预填充、向量模型、以及合成记忆库上的检索质量（关键词与混合检索的对比）。
+- 本地模型的集成测试：把 `mlx.metallib` 复制到 xctest 可执行文件旁，运行 `AMAI_MLX_INTEGRATION=1 swift test --filter "MLXIntegrationTests|EmbedderIntegration|RetrievalEval"`。分别验证对话的缓存复用与预填充（包括多轮工具调用：每一轮只处理新增的 token，接着缓存算的回答与从头算的一致）、向量模型、以及合成记忆库上的检索质量（关键词与混合检索的对比）。
 
 ## 应用内更新（2026-11-18）
 
