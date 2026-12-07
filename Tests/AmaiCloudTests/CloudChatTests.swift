@@ -151,6 +151,8 @@ struct CloudChatParsingTests {
         #expect(input.map { $0["type"] as? String ?? $0["role"] as? String } == ["user", "function_call", "function_call_output"])
         #expect(body["store"] as? Bool == false)
         #expect((body["tools"] as? [[String: Any]])?.first?["name"] as? String == "search_memory")
+        // 可选字段（例如新建时不给的 id）必须能省略：不能交给接口缺省的严格模式。
+        #expect((body["tools"] as? [[String: Any]])?.first?["strict"] as? Bool == false)
     }
 
     @Test("OpenAI chat: truncation and refusal are errors")

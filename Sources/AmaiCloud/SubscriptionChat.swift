@@ -94,8 +94,12 @@ extension ChatGPTPlanClient: ChatModel {
         ]
         if !reasoningEffort.isEmpty { body["reasoning"] = ["effort": reasoningEffort] }
         if !request.tools.isEmpty {
+            // Responses API 的函数工具缺省按严格模式处理：所有字段都必须给出，可选字段无法省略。
+            // 我们的工具用「不给 id」表示新建，严格模式下模型只能给一个空的 id，写入就变成更新、找不到对象。
+            // 参数校验由工具自己完成（与其他来源一致），这里明确关掉严格模式。
             body["tools"] = request.tools.map { tool in
-                ["type": "function", "name": tool.name, "description": tool.description, "parameters": CloudChat.schema(tool)] as [String: Any]
+                ["type": "function", "name": tool.name, "description": tool.description,
+                 "parameters": CloudChat.schema(tool), "strict": false] as [String: Any]
             }
         }
         return body
