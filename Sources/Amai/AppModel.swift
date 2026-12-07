@@ -424,7 +424,18 @@ final class AppModel {
                 ),
                 options: options
             )
-            Task { await self.syncMemoryGeneration() }
+            // 调度器还没开始：此刻之前开始的运行都属于上一次进程。
+            let startup = Date()
+            Task {
+                // 上一次进程在运行途中退出时，运行记录停在 running：先收尾，再开始调度（重跑由游标保证）。
+                do {
+                    let closed = try await observationStore.closeInterruptedRuns(startedBefore: startup)
+                    if closed > 0 { AmaiLog.logger("app").notice("closed \(closed) interrupted generation run(s)") }
+                } catch {
+                    AmaiLog.logger("app").error("could not close interrupted runs: \(String(describing: type(of: error)), privacy: .public)")
+                }
+                await self.syncMemoryGeneration()
+            }
         }
         startPolling()
         // 预览模式不联网检查更新；`--preview-update <版本>` 只用来在预览中查看"有新版本"时的菜单栏与菜单。

@@ -701,6 +701,36 @@ extension AmaiDatabase {
             try await store.recordRunWrite(runId: "run-9", AgentRunWrite(targetKind: "memory", targetId: nil, operation: "create", accepted: true))
         }
     }
+
+    @Test func closesRunsLeftRunningByAnEarlierProcess() async throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("amai-runs-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        do {
+            // 上一次进程：一次运行做完了，另一次在途中退出，只留下开始记录和一条已接受的写入。
+            let store = try AmaiDatabase(directory: dir)
+            try await store.beginRun(AgentRunStart(id: "done", mode: "incremental", executor: "native"), now: at(100))
+            try await store.finishRun(id: "done", AgentRunFinish(status: .completed, steps: 3), now: at(200))
+            try await store.beginRun(AgentRunStart(id: "cut", mode: "incremental", executor: "native"), now: at(300))
+            try await store.recordRunWrite(runId: "cut", AgentRunWrite(targetKind: "activity", targetId: "A-1", operation: "create", accepted: true))
+        }
+        // 重新启动：打开同一个库，调度器开始之前收尾。
+        let store = try AmaiDatabase(directory: dir)
+        #expect(try await store.closeInterruptedRuns(startedBefore: at(1000), now: at(1000)) == 1)
+        let cut = try #require(try await store.agentRun(id: "cut", as: .owner))
+        #expect(cut.status == .failed)
+        #expect(cut.error == AmaiDatabase.interruptedRunError)
+        #expect(cut.finishedAt == at(1000))
+        // 中断前已经被接受的写入仍在审计里；做完的运行不受影响。
+        #expect(try await store.runWrites(runId: "cut", as: .owner).map(\.accepted) == [true])
+        let done = try #require(try await store.agentRun(id: "done", as: .owner))
+        #expect(done.status == .completed && done.finishedAt == at(200) && done.error == nil)
+
+        // 本进程自己发起的运行（开始时刻不早于启动时刻）不收尾；已经收尾的不会再动。
+        try await store.beginRun(AgentRunStart(id: "live", mode: "incremental", executor: "native"), now: at(1000))
+        #expect(try await store.closeInterruptedRuns(startedBefore: at(1000), now: at(1100)) == 0)
+        #expect(try await store.agentRun(id: "live", as: .owner)?.status == .running)
+        #expect(try await store.agentRun(id: "cut", as: .owner)?.finishedAt == at(1000))
+    }
 }
 
 @Suite struct DerivedStatisticsTests {

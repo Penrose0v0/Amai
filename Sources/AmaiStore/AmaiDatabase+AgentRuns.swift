@@ -47,6 +47,27 @@ extension AmaiDatabase {
         }
     }
 
+    /// 运行记录里的 `error`：进程在运行途中退出（崩溃、被强行结束），没来得及写 `finishRun`。
+    public static let interruptedRunError = "interrupted"
+
+    /// 收尾上一次进程留下的、停在 `running` 的运行：记为 `failed`（`error = interrupted`），结束时间取收尾的时刻。
+    /// 只在启动时、调度器开始之前调用；`startedBefore` 取本进程启动的时刻，本进程自己发起的运行不受影响。
+    /// 重试不在这里：记忆生成的游标只在运行做完后前移，中断的那段时间下一次照常重跑；
+    /// 中断前已经被接受的写入保留（每一次都经过校验并记入审计），重跑时模型会读到它们并在其上更新。
+    @discardableResult
+    public func closeInterruptedRuns(startedBefore: Date, now: Date = Date()) async throws -> Int {
+        try await writer.write { db in
+            try db.execute(
+                sql: "UPDATE agent_run SET status = ?, finished_at = ?, error = ? WHERE status = ? AND started_at < ?",
+                arguments: [
+                    AgentRunStatus.failed.rawValue, now.timeIntervalSince1970, Self.interruptedRunError,
+                    AgentRunStatus.running.rawValue, startedBefore.timeIntervalSince1970,
+                ]
+            )
+            return db.changesCount
+        }
+    }
+
     /// 记下一次写入类操作的结果。由执行写入工具的一方调用：上层校验（`MemoryWriter`）的拒绝与存储层的拒绝都记在这里。
     public func recordRunWrite(runId: String, _ write: AgentRunWrite, now: Date = Date()) async throws {
         try await writer.write { db in
