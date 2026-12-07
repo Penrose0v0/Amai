@@ -148,7 +148,7 @@ public enum PrivacyClassifierEvaluation {
         let database = try AmaiDatabase.inMemory()
         let bridge = ObservationBridge(store: database, origin: "e11")
         var windows = PrivacyClassDataset.windows(split: configuration.split)
-        if configuration.split != .dev {
+        if configuration.split == .test || configuration.split == .all {
             // 测试集（以及包含测试集的全部）只用用户的标注：替换代码里的旧等级；用户没有标的条目不计分。
             guard let gold = configuration.testGold else { throw EvaluationError.testGoldRequired }
             windows = windows.map { window in

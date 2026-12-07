@@ -52,12 +52,15 @@ struct OrderedPrivacyClassifierTests {
         #expect(throws: PrivacyClassificationError.lengthMismatch) { try OrderedPrivacyPrompt.parseBinary(#"{"answers":[true]}"#, count: 2) }
     }
 
-    /// p5：L0 允许有明确公开依据、或经用户确认可以公开的个人信息；"能查到"不算依据；六个主题的例子进入提示词。
+    /// p5 / p5.1：L0 允许有明确公开依据、或经用户确认可以公开的个人信息；"能查到"不算依据；六个主题的例子进入提示词。
     @Test func standardP5AllowsPublicPersonalInformationAtL0AndCarriesTopicExamples() {
         let text = PrivacyStandard.definitions.joined(separator: "\n")
-        #expect(PrivacyStandard.version == "p5")
+        #expect(PrivacyStandard.version == "p5.1")
         #expect(text.contains("clear public basis") && text.contains("the user has confirmed it may be public"))
         #expect(text.contains("That it could be found somewhere is not enough"))
+        // p5.1：L0 的开头仍然是"不涉及任何具体的人"，公开依据只是例外（p5 丢掉了这半句，用户自己的活动更容易被判成 0）。
+        #expect(PrivacyStandard.level0.hasPrefix("0 Public: discloses nothing about any specific person and nothing non-public."))
+        #expect(PrivacyStandard.level0.contains("The only exception"))
         for topic in ["General", "Work", "Goals", "Social", "Health", "Finance"] {
             #expect(text.contains("- \(topic): 0 "), "\(topic)")
         }
@@ -71,7 +74,7 @@ struct OrderedPrivacyClassifierTests {
         let classifier = OrderedPrivacyClassifier(model: Scripted { _ in #"{"levels":[1,2,1,0]}"# }, mode: .direct)
         let result = try await classifier.classify(Self.batch)
         #expect(result.levels == [.app(context: 7): .personal, .block(101): .sensitive, .block(102): .personal, .block(103): .shareable])
-        #expect(classifier.identifier == "scripted#p5-ordered")
+        #expect(classifier.identifier == "scripted#p5.1-ordered")
         // 用量里的缓存命中也带出来（之前漏了，分类记录里一直是 0）。
         #expect(result.usage == ChatUsage(inputTokens: 10, outputTokens: 5, cachedInputTokens: 4))
     }

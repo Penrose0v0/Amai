@@ -41,7 +41,7 @@ import Foundation
 //   amai-store privacy-class-eval --classifier rules|claude|apple|apple-status [--model haiku|sonnet|opus]
 //                   [--windows-per-batch n] [--blocks-per-batch n] [--context-blocks n] [--max-chars n] [--no-reasons]
 //                   [--max-attempts n] [--windows n] [--json <输出>] [--list-errors] [--dump <jsonl>] [--items <jsonl>] [--no-schema]
-//                                           [--format refs|ordered|hier] [--prompt p3|p4] [--split dev|test|all] [--test-gold <csv>]
+//                                           [--format refs|ordered|hier] [--prompt p3|p4] [--split dev|test|all|p5probe] [--test-gold <csv>]
 //                                           异步 L0–L3 分类器的评测（E11），只用合成数据集；claude 会把合成数据发给 Anthropic，
 //                                           apple 占用本机神经引擎（先征得同意）。本机 MLX 模型见 amai-agent privacy-class-eval
 //   amai-store soak --root <隔离目录> [--minutes <n>] [--trigger events|timer] [--source spool|windows]

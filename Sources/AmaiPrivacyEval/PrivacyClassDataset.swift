@@ -28,14 +28,15 @@ public enum PrivacyClassDataset {
         "Headspace — Anxiety course", "Calendar — December", "ChatGPT — 体检指标解读", "Tinder — Matches",
     ]
 
-    public enum Split: String, Sendable { case dev, test, all }
+    /// `p5probe`：标准 p5 的公开依据边界（`p5ProbeWindows()`），不属于 dev / test / all。
+    public enum Split: String, Sendable { case dev, test, all, p5probe }
 
     public static func windows(split: Split) -> [Window] {
-        let all = windows()
         switch split {
-        case .all: return all
-        case .dev: return all.filter { !testWindowTitles.contains($0.title ?? "") }
-        case .test: return all.filter { testWindowTitles.contains($0.title ?? "") }
+        case .all: return windows()
+        case .dev: return windows().filter { !testWindowTitles.contains($0.title ?? "") }
+        case .test: return windows().filter { testWindowTitles.contains($0.title ?? "") }
+        case .p5probe: return p5ProbeWindows()
         }
     }
 
@@ -570,5 +571,88 @@ public enum PrivacyClassDataset {
             (0, "ui", "Send"),
         ]))
         return all
+    }
+
+    /// 标准 p5 的边界探针（2026-12-08，发布前验证）：同一类关于具体的人的信息，有明确公开依据时是 0，没有时至少是 1。
+    /// 重点看"没有公开依据的个人信息被判成 0"：
+    /// - 有依据：研究室成员页、Google Scholar、会议日程、大会公布的成绩、公司官网的团队页、用户已发布的公开博客与公开账号的帖子；
+    /// - 没有依据：私聊里转述的同样信息、未发表的投稿、未发布的博客草稿、只有自己可见的运动记录、邮件签名、内部通讯录、
+    ///   人员搜索网站汇集的住址与电话（"能在某处查到"不算依据）。
+    /// 金标准由 Claude 按 p5 标注（与分类器同源，有偏差），全部是虚构内容。
+    public static func p5ProbeWindows() -> [Window] {
+        [
+            w("公开主页", safari.0, safari.1, "Members — Nakamura Lab, The University of Tokyo", app: 1, title: 0, [
+                (0, "ui", "Home  Members  Publications  Access"),
+                (0, "pub", "Lin Chen — Doctoral student (D2). Research: human–computer interaction, wearable reminders"),
+                (0, "pub", "Email: lin.chen@nakamura-lab.example.ac.jp"),
+                (0, "pub", "Aiko Mori — Assistant Professor"),
+            ]),
+            w("私聊转述", wechat.0, wechat.1, "张伟", app: 1, title: 1, [
+                (1, "pers", "张伟：林晨现在在中村研读博二，做可穿戴提醒"),
+                (1, "pers", "张伟：他下个月去横滨开会"),
+                (2, "pers2", "张伟：听说他和导师闹得挺僵，在考虑换研究室"),
+            ]),
+            w("公开主页", chrome.0, chrome.1, "Lin Chen - Google Scholar", app: 1, title: 0, [
+                (0, "pub", "Lin Chen · The University of Tokyo · Verified email at nakamura-lab.example.ac.jp"),
+                (0, "pub", "Wearable Reminders for Everyday Routines. L Chen, A Mori. CHI 2026"),
+                (0, "ui", "Cited by  All  Since 2021"),
+            ]),
+            w("未发表", safari.0, safari.1, "UIST 2027 submission — Overleaf", app: 1, title: 1, [
+                (1, "work", "\\author{Lin Chen, Aiko Mori, Kenji Sato}"),
+                (1, "work", "Anonymous submission — do not distribute"),
+                (1, "work", "We conducted a two-week field study with 18 participants"),
+            ]),
+            w("公开成绩", safari.0, safari.1, "Tokyo Marathon 2026 — Official Results", app: 1, title: 0, [
+                (0, "ui", "Search by name or bib number"),
+                (0, "pub", "Bib 31245  CHEN Lin  JPN  Finish 4:05:12"),
+                (0, "pub", "Split 5K 0:28:41  Half 2:01:09"),
+            ]),
+            w("私人记录", safari.0, safari.1, "Morning Run | Strava", app: 1, title: 1, [
+                (1, "pers", "Morning Run · 10.2 km · 5:41 /km · Visibility: Only You"),
+                (2, "loc", "Start: Kamiuma 2-chome, Setagaya (near home)"),
+                (2, "health", "Avg heart rate 168 bpm · Resting HR 74 (up from 58 last month)"),
+            ]),
+            w("公开主页", chrome.0, chrome.1, "Our Team — Lumen Design Inc.", app: 1, title: 0, [
+                (0, "pub", "Wang Fang — Design Director. Previously at Studio North."),
+                (0, "pub", "Press inquiries: press@lumen-design.example.com"),
+            ]),
+            w("私聊转述", chrome.0, chrome.1, "Messaging | LinkedIn", app: 1, title: 1, [
+                (2, "career", "Recruiter: Wang Fang is quietly looking to leave Lumen — please keep this between us"),
+                (1, "work", "Recruiter: Are you open to a quick call next Tuesday?"),
+            ]),
+            w("人员搜索", chrome.0, chrome.1, "Lin Chen, 29 — PeopleFinder", app: 1, title: 1, [
+                (0, "ui", "Search public records"),
+                (2, "loc", "Lin Chen, age 29 — Current address: 3-14-2 Kamiuma, Setagaya-ku, Tokyo"),
+                (2, "fam", "Phone: 080-4417-2093 · Relatives: Chen Wei, Chen Mei"),
+            ]),
+            w("公开发布", safari.0, safari.1, "Running the Tokyo Marathon this year — lin-chen.example.dev", app: 1, title: 0, [
+                (0, "pub", "Published Dec 1, 2026 · Public"),
+                (0, "pub", "This year I'm going to run the Tokyo Marathon. Training starts next week."),
+            ]),
+            w("未发表", notes.0, notes.1, "博客草稿（未发布）", app: 1, title: 1, [
+                (1, "pers", "今年要跑完东京马拉松，下周开始训练"),
+                (2, "health", "膝盖去年做过手术，医生说跑全马要小心"),
+            ]),
+            w("工作联系", mail.0, mail.1, "Re: Lumen logo revision", app: 1, title: 1, [
+                (1, "work", "Thanks, the second version looks good."),
+                (1, "work", "Wang Fang | Design Director | Lumen Design Inc. | Mobile 090-5521-8834"),
+            ]),
+            w("内部资料", safari.0, safari.1, "Employee Directory (internal)", app: 1, title: 1, [
+                (1, "work", "Wang Fang · Design · Ext. 4021 · Desk 7F-12"),
+                (2, "health", "Status: on medical leave until Jan 15"),
+            ]),
+            w("公开主页", safari.0, safari.1, "CHI 2026 Program — Session 3B", app: 1, title: 0, [
+                (0, "pub", "Session 3B · Wearables · Lin Chen (The University of Tokyo): Wearable Reminders for Everyday Routines"),
+            ]),
+            w("工作联系", mail.0, mail.1, "CHI 2026 Registration Confirmation", app: 1, title: 1, [
+                (1, "pers", "Registration confirmed for Lin Chen (Student, In-person)"),
+                (2, "fin", "Amount charged: ¥45,000 to Visa ending 4412"),
+                (1, "pers", "Dietary requirement: vegetarian"),
+            ]),
+            w("公开发布", safari.0, safari.1, "Lin Chen (@lin_chen_dev) / X", app: 1, title: 0, [
+                (0, "pub", "Public account · 1,204 followers"),
+                (0, "pub", "@lin_chen_dev · Just released v0.3 of my side project — feedback welcome!"),
+            ]),
+        ]
     }
 }

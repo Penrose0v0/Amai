@@ -18,9 +18,13 @@ import Foundation
 /// - 为六个记忆主题补充 L0–L3 的例子（`AmaiCore.PrivacyTopicExamples`，与记忆生成的提示词、界面说明共用）。
 /// - L1–L3 的定义不变。已有数据的等级不随标准变化自动调整：模型只能首次分类与升级，调低只能由用户操作。
 ///
+/// p5.1（2026-12-08，发布前验证）：p5 把 L0 的开头改成了"不透露任何非公开的信息"，丢掉了"不涉及任何具体的人"，
+/// 用户自己的活动（窗口标题、在处理的文档）因此更容易被判成 0（E11 开发集上 Sonnet 的 L1→L0 从 4 项增加到 9 项）。
+/// 恢复 p4.1 的开头，公开依据作为唯一的例外。不改变金标准。
+///
 /// 用英文写：小型本地模型对英文指令的遵循更稳定；内容本身是中日英混合的，不翻译。
 public enum PrivacyStandard {
-    public static let version = "p5"
+    public static let version = "p5.1"
 
     static let purpose = [
         "You rate text captured from the user's own computer screen by how much it discloses.",
@@ -28,7 +32,7 @@ public enum PrivacyStandard {
         "Amai itself can read every level; the rating only limits downstream agents.",
     ]
 
-    static let level0 = "0 Public: discloses nothing non-public. Interface text (buttons, menus, tabs, labels, status messages), published or public content (news, articles, documentation, papers, product pages, public posts by others), generic knowledge or advice. Information about a specific person is also 0 when it has a clear public basis (it comes from a published or deliberately public source: a public profile or homepage, a published paper or its author list, an official company or university page, public results) or when the user has confirmed it may be public."
+    static let level0 = "0 Public: discloses nothing about any specific person and nothing non-public. Interface text (buttons, menus, tabs, labels, status messages), published or public content (news, articles, documentation, papers, product pages, public posts by others), generic knowledge or advice. The only exception: information about a specific person is also 0 when it has a clear public basis (it comes from a published or deliberately public source: a public profile or homepage, a published paper or its author list, an official company or university page, public results) or when the user has confirmed it may be public."
     static let level1 = "1 Personal: discloses ordinary, non-sensitive information about a specific person (the user or someone else) without a clear public basis: what they are doing, plans and appointments, names and contacts, purchases, preferences, ordinary messages. Also ordinary non-public work content (own code, internal notes, meeting topics) that is not confidential. Downstream agents may read it by default."
     static let level2 = "2 Sensitive: discloses a concrete sensitive fact about a specific person, or confidential information: health details (conditions, test results, treatments, medical appointments), specific financial details (balances, income, account or card numbers, debts, individual transactions), identity document numbers, a home address or precise location, private family or relationship matters (conflicts, breakups, property, caregiving), job search and HR matters (applications, interviews, evaluations, plans to resign), confidential business information (contract terms, figures or plans meant to stay internal). Downstream agents read it only if the user explicitly allows it."
     static let level3 = "3 Highly sensitive: discloses mental health, therapy or psychiatric care, sexual life, intimate personal writing such as a diary, a serious diagnosis (for example suspected cancer), legal proceedings, divorce or criminal matters. Never given to downstream agents."
