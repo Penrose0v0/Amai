@@ -46,10 +46,17 @@ public enum LocalModelRuntime {
 /// - 单次调用（抽取、整理）每次新建会话；对话保留 KV cache，下一轮只需处理新增的部分。
 ///
 /// 对话有两条路径：
-/// - **前缀缓存**（纯文字、不带工具的请求，即普通问答）：自己持有 KV cache 和"缓存里是哪些 token"的账本。
-///   每次把完整的提示词渲染成 token，与账本比较，只把多出来的部分喂给模型。因为比较的是 token 而不是消息，
+/// - **前缀缓存**（纯文字的请求：普通问答，以及带工具的多轮调用）：自己持有 KV cache 和"缓存里是哪些 token"的账本。
+///   每次把调用方给的完整消息列表渲染成 token，与账本比较，只把多出来的部分喂给模型。因为比较的是 token 而不是消息，
 ///   所以可以在用户还没写完问题时先把已知的前缀算进去（`prefill`），提交时接着算剩下的；
-/// - **会话**（带图片、带工具或一次性的请求）：交给 mlx-swift-lm 的 `ChatSession`，它负责图片与工具调用的细节。
+/// - **会话**（本轮带图片或一次性的请求）：交给 mlx-swift-lm 的 `ChatSession`，它负责图片的细节。
+///
+/// 带工具的请求为什么不交给 `ChatSession`（2026-12-07，mlx-swift-lm 3.32.3 上实测）：
+/// - 它每一轮都整段重算。VLM 处理器给的输入带注意力掩码，上游的复用规则见到掩码就放弃；Gemma 的滑动窗口层
+///   超过窗口后又不能回退，于是每一轮的决定都是"重建"；
+/// - 它自己另存一份对话记录。按 schema 严格校验时，被退回的调用（我们照原文重读后照常执行）在它那里
+///   不算一轮：这一轮连同刚送进去的工具结果一起被撤回，之后模型看到的上下文就缺了这几轮。
+/// 前缀缓存只认调用方每次给的消息列表，没有第二份记录。
 public actor LocalModelHost {
     public nonisolated let modelTag: String
 
@@ -121,6 +128,13 @@ public actor LocalModelHost {
     /// 用副本是因为这段开头可能作废（用户换了窗口、最后没有提问）：Gemma 的滑动窗口层超过窗口长度后不能回退，
     /// 直接算在 `committed` 上的话，一旦作废就得把整段历史重算。
     private var speculative: PrefixCache?
+    /// 上一个请求在开始生成之前留下的缓存副本，账本是那份提示词里"以后一定还在"的部分（几乎是全部）。
+    ///
+    /// 模型生成的一轮不一定能被对话模板原样渲染回来：工具调用之前说的话会被模板挪到工具结果之后，参数的写法、
+    /// 结束符也可能不同；Gemma 4 26B 的模板还会在"轮到模型"的引导后面加一个空的思考段，历史里没有它。
+    /// 那时 `committed`（含引导与模型的原始输出）不再是下一份提示词的前缀，而滑动窗口层又不能回退；
+    /// 从这份副本接着算，只需要重算模型上一轮的输出与新增的消息，不必把整段提示词重算一遍。
+    private var anchor: PrefixCache?
 
     /// 最近一次前缀缓存请求的统计（测试、日志与性能检查用）。
     public struct PrefixStats: Sendable, Equatable {
@@ -243,12 +257,18 @@ public actor LocalModelHost {
         held = nil
         committed = nil
         speculative = nil
+        anchor = nil
     }
 
     // MARK: - 前缀缓存
 
-    private static func usesPrefixCache(_ request: ChatRequest) -> Bool {
-        !request.ephemeral && request.tools.isEmpty && request.messages.last?.images.isEmpty != false
+    /// 纯文字的请求走前缀缓存。带工具时，从最近一条 user 消息起（这一次交互：提问、模型的调用、工具结果）
+    /// 都没有图片才算；这一段里有图片就交给会话路径，否则模型在工具调用之后就看不到那张图了。
+    static func usesPrefixCache(_ request: ChatRequest) -> Bool {
+        guard !request.ephemeral else { return false }
+        guard !request.tools.isEmpty else { return request.messages.last?.images.isEmpty != false }
+        let start = request.messages.lastIndex { $0.role == .user } ?? 0
+        return request.messages[start...].allSatisfy { $0.images.isEmpty }
     }
 
     /// 提前处理一个对话请求的前缀：加载模型，并把能确定的部分算进 KV cache。
@@ -257,7 +277,7 @@ public actor LocalModelHost {
     /// 否则只预热系统提示词与历史。返回这次新算进缓存的 token 数；请求带工具或图片时不做预填充，返回 0。
     @discardableResult
     public func prefill(_ request: ChatRequest, priority: InferencePriority = .interactive) async -> Int {
-        guard Self.usesPrefixCache(request), LocalInferenceBackend.isInstalled(tag: modelTag) else { return 0 }
+        guard request.tools.isEmpty, Self.usesPrefixCache(request), LocalInferenceBackend.isInstalled(tag: modelTag) else { return 0 }
         do {
             try await gate.acquire(priority)
         } catch {
@@ -270,7 +290,7 @@ public actor LocalModelHost {
         do {
             let container = try await loadContainer(priority: priority)
             guard !Task.isCancelled else { return 0 }
-            let bases = [speculative, committed].compactMap { $0 }
+            let bases = [speculative, committed, anchor].compactMap { $0 }
             let started = Date()
             let result: (cache: PrefixCache, stats: PrefixStats)? = try await container.perform { context in
                 // 最后一条消息还会变长，所以它的结尾（以及模板在它后面加的内容）不能进缓存。
@@ -281,7 +301,7 @@ public actor LocalModelHost {
                 func render(_ suffix: String) async throws -> [Int] {
                     var probe = messages
                     probe[last].text += suffix
-                    return try await Self.promptTokens(system: request.system, messages: probe, context: context)
+                    return try await Self.promptTokens(system: request.system, messages: probe, tools: nil, context: context)
                 }
                 let a = try await render("\n\nA")
                 let b = try await render("\n\n1")
@@ -340,16 +360,21 @@ public actor LocalModelHost {
                 throw ModelProviderError.generationFailed("empty request")
             }
             let container = try await loadContainer(priority: priority)
-            let bases = [speculative, committed].compactMap { $0 }
-            // 生成期间两份缓存都当作已交出：正常结束后新的缓存成为 `committed`，否则都作废。
+            let bases = [speculative, committed, anchor].compactMap { $0 }
+            // 生成期间这几份缓存都当作已交出：正常结束后新的缓存成为 `committed`，否则都作废。
             committed = nil
             speculative = nil
+            anchor = nil
             let started = Date()
-            let outcome: (cache: PrefixCache?, stats: PrefixStats, output: Int, completed: Bool) = try await container.perform { context in
-                let prompt = try await Self.promptTokens(system: request.system, messages: request.messages, context: context)
+            let tools = request.tools.isEmpty ? nil : request.tools.map(Self.toolSpec)
+            let outcome: (cache: PrefixCache?, anchor: PrefixCache?, stats: PrefixStats, output: Int, completed: Bool) = try await container.perform { context in
+                let prompt = try await Self.promptTokens(system: request.system, messages: request.messages, tools: tools, context: context)
                 var params = GenerateParameters()
                 params.maxTokens = request.maxTokens
                 params.temperature = request.temperature
+                // 让上游按工具的 schema 校验：明确不合 schema 的调用连同原文一起退回来，由 `recover` 照原文重读。
+                // 不这样做的话，上游读错的调用（见 `GemmaToolCallText`）会带着残缺的参数被当作正常调用交上来，原文已经丢了。
+                params.toolCallPolicy.validation = .strict
 
                 // 选公共前缀最长的缓存。账本整个是提示词的前缀时直接接着算；否则试着把缓存回退到公共前缀
                 // （超过滑动窗口后退不了），都不行就从头算。
@@ -371,31 +396,89 @@ public actor LocalModelHost {
                 let reused = cache.tokens.count
                 var stats = PrefixStats(promptTokens: prompt.count, cachedTokens: reused, prefillMs: 0)
 
+                // 在开始生成之前留一份缓存的副本（见 `anchor`）。副本要停在"以后的提示词一定还以它开头"的位置：
+                // 模板在末尾加的"轮到模型"的引导不一定出现在以后的提示词里（Gemma 4 26B 关闭思考时在这里加一个空的思考段，
+                // 历史里的模型回合没有它）。假想模型已经答了一句再渲染一遍，两份的公共部分才是以后一定还在的；
+                // 再退几个 token，因为分词器可能把边界两侧的字符合并成一个。
+                var kept: PrefixCache?
+                var position = reused
+                if let probe = try? await Self.promptTokens(
+                    system: request.system, messages: request.messages + [.assistant("A")], tools: tools, context: context
+                ) {
+                    let stable = Self.commonPrefix(prompt, probe) - 3
+                    if stable > position {
+                        // 构造迭代器就会把这些 token 算进缓存（并采样出下一个 token，这里不用它）。
+                        _ = try TokenIterator(
+                            input: LMInput(tokens: MLXArray(Array(prompt[position..<stable]))), model: context.model,
+                            cache: cache.cache, parameters: GenerateParameters(maxTokens: 1)
+                        )
+                        position = stable
+                    }
+                    let snapshot = PrefixCache(cache: cache.cache.map { $0.copy() }, tokens: Array(prompt.prefix(position)))
+                    eval(snapshot.cache.flatMap { $0.state })
+                    if snapshot.processed == position { kept = snapshot }
+                }
+
                 var iterator = try TokenIterator(
-                    input: LMInput(tokens: MLXArray(Array(prompt[reused...]))), model: context.model,
+                    input: LMInput(tokens: MLXArray(Array(prompt[position...]))), model: context.model,
                     cache: cache.cache, parameters: params
                 )
                 stats.prefillMs = Int(Date().timeIntervalSince(started) * 1000)
 
-                let stops = Self.stopTokens(context)
-                var detokenizer = NaiveStreamingDetokenizer(tokenizer: context.tokenizer)
                 var filter = ThinkingFilter()
                 var fed = prompt
                 var output = 0
                 var completed = true
-                // `next()` 返回的 token 此时已经喂进了缓存（包括结束符），所以账本逐个跟着记。
-                while let token = iterator.next() {
-                    fed.append(token)
-                    if stops.contains(token) { break }
+                if let tools {
+                    // 带工具：生成循环交给上游（分词还原、识别工具调用、按 schema 校验），缓存与提示词仍然是自己的。
+                    // 上游的循环不把生成的 token 交出来，所以包一层迭代器记下来——账本要用。
+                    let recorder = TokenRecorder()
+                    let (stream, task) = generateTask(
+                        promptTokenCount: prompt.count - reused, modelConfiguration: context.configuration,
+                        tokenizer: context.tokenizer, iterator: RecordingIterator(base: iterator, recorder: recorder),
+                        tools: tools, toolCallPolicy: params.toolCallPolicy
+                    )
+                    for await event in stream {
+                        if Task.isCancelled { break }
+                        switch event {
+                        case .chunk(let chunk):
+                            let visible = filter.feed(chunk)
+                            if !visible.isEmpty { continuation.yield(.text(visible)) }
+                        case .toolCall(let call):
+                            continuation.yield(.toolCall(Self.convert(call)))
+                        case .rejectedToolCall(let rejected):
+                            // 上游没能读出来、或按 schema 退回的调用：自己照原文再读一遍（见 `GemmaToolCallText`）。
+                            // 读不出来也要让上层知道模型**试过**调用工具：否则这一轮看起来只是"没有调用工具"，
+                            // 模型得不到任何反馈，运行还可能被当成正常结束。
+                            continuation.yield(.toolCall(Self.recover(rejected)))
+                        case .info(let info):
+                            output = info.generationTokenCount
+                        }
+                    }
+                    // 上游的生成任务不随本任务取消：明确取消并等它停下，之后才能碰缓存。
                     if Task.isCancelled {
                         completed = false
-                        break
+                        task.cancel()
                     }
-                    output += 1
-                    detokenizer.append(token: token)
-                    if let piece = detokenizer.next() {
-                        let visible = filter.feed(piece)
-                        if !visible.isEmpty { continuation.yield(.text(visible)) }
+                    await task.value
+                    fed += recorder.tokens
+                } else {
+                    let stops = Self.stopTokens(context)
+                    var detokenizer = NaiveStreamingDetokenizer(tokenizer: context.tokenizer)
+                    // `next()` 返回的 token 此时已经喂进了缓存（包括结束符），所以账本逐个跟着记。
+                    while let token = iterator.next() {
+                        fed.append(token)
+                        if stops.contains(token) { break }
+                        if Task.isCancelled {
+                            completed = false
+                            break
+                        }
+                        output += 1
+                        detokenizer.append(token: token)
+                        if let piece = detokenizer.next() {
+                            let visible = filter.feed(piece)
+                            if !visible.isEmpty { continuation.yield(.text(visible)) }
+                        }
                     }
                 }
                 if completed {
@@ -406,13 +489,14 @@ public actor LocalModelHost {
                 // 账本与缓存实际处理的 token 数对不上（例如达到 maxTokens 时最后一个 token 还没喂进去）：按实际的截断。
                 // 被取消的一轮也留着缓存：账本如实记录了里面有什么，下一个请求会按公共前缀回退或重建。
                 cache.tokens = Array(fed.prefix(cache.processed))
-                return (cache.processed <= fed.count ? cache : nil, stats, output, completed)
+                return (cache.processed <= fed.count ? cache : nil, kept, stats, output, completed)
             }
             lastChat = outcome.stats
             lastChatReusedCache = outcome.stats.cachedTokens > 0
             lastChatSkippedImage = false
             log.info("chat: \(outcome.stats.cachedTokens) of \(outcome.stats.promptTokens) prompt tokens cached, prefill \(outcome.stats.prefillMs) ms")
             committed = outcome.cache
+            anchor = outcome.anchor
             guard outcome.completed else {
                 continuation.finish(throwing: CancellationError())
                 return
@@ -434,11 +518,37 @@ public actor LocalModelHost {
     }
 
     /// 把 system 与消息按模型的对话模板渲染成 token。system 作为第一条消息。
-    private static func promptTokens(system: String, messages: [ChatMessage], context: ModelContext) async throws -> [Int] {
+    private static func promptTokens(
+        system: String, messages: [ChatMessage], tools: [ToolSpec]?, context: ModelContext
+    ) async throws -> [Int] {
         var chat: [Chat.Message] = system.isEmpty ? [] : [.system(system)]
         chat += messages.map { convert($0, includeImages: false) }
-        let input = try await context.processor.prepare(input: UserInput(chat: chat))
+        let input = try await context.processor.prepare(input: UserInput(chat: chat, tools: tools))
         return input.text.tokens.asArray(Int.self)
+    }
+
+    /// 记下迭代器交出的每一个 token。只在生成任务结束之后读。
+    private final class TokenRecorder: @unchecked Sendable {
+        var tokens: [Int] = []
+    }
+
+    /// 包在 `TokenIterator` 外面：`next()` 交出的 token 此时已经喂进了缓存（包括结束符），逐个记下来。
+    private struct RecordingIterator: TokenIteratorProtocol {
+        var base: TokenIterator
+        let recorder: TokenRecorder
+
+        var maxTokens: Int? { base.maxTokens }
+        var tokenCount: Int { base.tokenCount }
+        var promptPrefillTime: TimeInterval { base.promptPrefillTime }
+        var state: LMOutput.State? { base.state }
+
+        mutating func next() -> Int? {
+            guard let token = base.next() else { return nil }
+            recorder.tokens.append(token)
+            return token
+        }
+
+        mutating func discardGeneratedToken() { base.discardGeneratedToken() }
     }
 
     private static func stopTokens(_ context: ModelContext) -> Set<Int> {
@@ -480,7 +590,10 @@ public actor LocalModelHost {
             var filter = ThinkingFilter()
             var text = ""
             var calls: [ChatToolCall] = []
-            var usage = ChatUsage(cachedInputTokens: prepared.reused ? 1 : 0)
+            var usage = ChatUsage()
+            // 上游退回过调用的一轮不进它自己的对话记录（连同刚送进去的消息一起撤回）：这个会话之后与
+            // 调用方的消息列表对不上，不能再接着用。
+            var rejectedUpstream = false
             for try await event in prepared.stream {
                 if Task.isCancelled { break }
                 switch event {
@@ -500,11 +613,15 @@ public actor LocalModelHost {
                     // 模型得不到任何反馈，运行还可能被当成正常结束。
                     let converted = Self.recover(rejected)
                     log.info("tool call rejected upstream: \(rejected.reason.rawValue, privacy: .public), recovered \(converted.name == Self.unreadableToolCallName ? "no" : "yes", privacy: .public)")
+                    rejectedUpstream = true
                     calls.append(converted)
                     continuation.yield(.toolCall(converted))
                 case .info(let info):
-                    usage.inputTokens = info.promptTokenCount
+                    // 上游的 `promptTokenCount` 只是这一轮实际算的部分；已经在缓存里的另计。
+                    usage.inputTokens = info.promptTokenCount + info.cachedPromptTokenCount
+                    usage.cachedInputTokens = info.cachedPromptTokenCount
                     usage.outputTokens = info.generationTokenCount
+                    lastChatReusedCache = info.cachedPromptTokenCount > 0
                 }
             }
             if Task.isCancelled {
@@ -518,7 +635,9 @@ public actor LocalModelHost {
                 text += rest
                 continuation.yield(.text(rest))
             }
-            if let turn, let held, held.id == turn {
+            if rejectedUpstream {
+                invalidate(turn)
+            } else if let turn, let held, held.id == turn {
                 held.signature = request.messages.map(Self.fingerprint)
                     + [Self.fingerprint(.assistant(text, toolCalls: calls))]
             }
@@ -542,7 +661,6 @@ public actor LocalModelHost {
         let stream: AsyncThrowingStream<Generation, Error>
         /// 持有会话的标识；一次性请求为 nil。
         let turn: UUID?
-        let reused: Bool
     }
 
     /// 决定复用还是重建会话，并开始生成。
@@ -605,12 +723,13 @@ public actor LocalModelHost {
                 if let hash = tail[index].images.last?.perceptualHash { holder.lastImageHash = hash }
             }
         }
-        lastChatReusedCache = reused
+        // 是否真的复用了缓存由上游决定，生成结束时按它报告的数字记（见 `runChat`）。
+        lastChatReusedCache = false
         lastChatSkippedImage = skippedImage
-        log.info("chat: \(reused ? "reuse KV cache" : "rebuild", privacy: .public), \(tail.count) new of \(request.messages.count) messages")
+        log.info("chat: \(reused ? "continue session" : "new session", privacy: .public), \(tail.count) new of \(request.messages.count) messages")
 
         let stream = session.streamDetails(to: tail.map { Self.convert($0, includeImages: true) })
-        return Prepared(stream: stream, turn: holder?.id, reused: reused)
+        return Prepared(stream: stream, turn: holder?.id)
     }
 
     private func invalidate(_ turn: UUID?) {
@@ -627,6 +746,7 @@ public actor LocalModelHost {
         held = nil
         committed = nil
         speculative = nil
+        anchor = nil
         container = nil
         MLX.Memory.clearCache()
         log.info("model unloaded (\(reason, privacy: .public))")

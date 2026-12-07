@@ -109,7 +109,8 @@ struct MLXIntegrationTests {
         let next = try await Self.run(model, request(messages))
         let nextStats = await model.prefixStats.chat
         print("prefill: follow-up with a discarded prefill: \(nextStats.cachedTokens) of \(nextStats.promptTokens) cached, answer \(next.text)")
-        #expect(nextStats.cachedTokens >= warmStats.promptTokens)
+        // 余量：模板在提示词末尾加的"轮到模型"的引导不一定出现在历史里（Gemma 4 26B），那几个 token 要重算。
+        #expect(nextStats.cachedTokens >= warmStats.promptTokens - 16)
         #expect(!next.text.isEmpty)
     }
 
@@ -137,5 +138,73 @@ struct MLXIntegrationTests {
         print("answer: \(second.text)")
         #expect(second.text.contains("CHI"))
         #expect(await model.lastRequestReusedCache)
+    }
+
+    /// 多轮工具调用是记忆生成的主要负载：系统提示词与工具定义有几千个 token，每一轮只新增一次调用和它的结果。
+    @Test("tool rounds process only the new tokens, and the answer equals a run from scratch")
+    func toolRoundsExtendTheCache() async throws {
+        try #require(LocalInferenceBackend.isInstalled(tag: Self.tag))
+        let model = MLXChatModel(modelTag: Self.tag)
+        await model.resetConversation()
+        // 带数组参数的工具：Gemma 写的数组会被上游按 schema 退回、再由适配层照原文重读（`GemmaToolCallText`）。
+        // 被退回的一轮也必须留在上下文里。
+        let tools = [
+            ChatToolSpec(
+                name: "search_notes",
+                description: "Search the user's notes. Returns matching notes with their ids.",
+                parametersJSON: #"{"type":"object","properties":{"keywords":{"type":"array","items":{"type":"string"},"description":"Words to search for."}},"required":["keywords"]}"#
+            ),
+            ChatToolSpec(
+                name: "get_note",
+                description: "Read one note by id.",
+                parametersJSON: #"{"type":"object","properties":{"id":{"type":"string","description":"The note id."}},"required":["id"]}"#
+            ),
+        ]
+        let system = "You are Amai. To answer questions about the user's notes, first call search_notes, then call get_note "
+            + "with the id of the best match, then answer in one short sentence. Call one tool at a time.\n"
+            + String(repeating: "Notes are private and stay on this Mac. Never invent a note that the tools did not return. ", count: 120)
+        func request(_ messages: [ChatMessage]) -> ChatRequest {
+            ChatRequest(system: system, tools: tools, messages: messages, maxTokens: 256, temperature: 0)
+        }
+
+        var messages = [ChatMessage.user("What did I write about the Kyoto trip budget?")]
+        let first = try await Self.run(model, request(messages))
+        let firstStats = await model.prefixStats.chat
+        let search = try #require(first.calls.first)
+        #expect(search.name == "search_notes")
+        #expect(search.arguments["keywords"] is [Any])
+        #expect(firstStats.cachedTokens == 0)
+        #expect(firstStats.promptTokens > 2000)
+
+        messages.append(.assistant(first.text, toolCalls: first.calls))
+        messages.append(.tool(#"[{"id":"n-41","title":"Kyoto trip","snippet":"budget and hotels"}]"#, call: search))
+        let second = try await Self.run(model, request(messages))
+        let secondStats = await model.prefixStats.chat
+        // 第一轮的提示词在缓存里（模板在末尾加的"轮到模型"的引导除外，留了几个 token 的余量）；
+        // 这一轮算的只有模型上一轮的输出（至多）和新的工具结果。
+        #expect(secondStats.cachedTokens >= firstStats.promptTokens - 16)
+        #expect(secondStats.promptTokens - secondStats.cachedTokens < 300)
+        #expect(secondStats.prefillMs < firstStats.prefillMs / 2)
+        let read = try #require(second.calls.first)
+        #expect(read.name == "get_note")
+        #expect(read.arguments["id"] as? String == "n-41")
+
+        messages.append(.assistant(second.text, toolCalls: second.calls))
+        messages.append(.tool(#"{"id":"n-41","text":"Kyoto trip: total budget 180,000 yen; hotel near Gion for three nights."}"#, call: read))
+        let third = try await Self.run(model, request(messages))
+        let thirdStats = await model.prefixStats.chat
+        #expect(thirdStats.cachedTokens >= secondStats.promptTokens - 16)
+        #expect(third.text.contains("180"))
+        print("tool rounds: prompt/cached/prefill ms — 1: \(firstStats.promptTokens)/\(firstStats.cachedTokens)/\(firstStats.prefillMs), 2: \(secondStats.promptTokens)/\(secondStats.cachedTokens)/\(secondStats.prefillMs), 3: \(thirdStats.promptTokens)/\(thirdStats.cachedTokens)/\(thirdStats.prefillMs)")
+        print("tool rounds: seconds — 1: \(first.seconds), 2: \(second.seconds), 3: \(third.seconds)")
+
+        // 同样的三轮从头算一遍（不带缓存）：提示词一样长，回答一样（temperature 0）。
+        await model.resetConversation()
+        let cold = try await Self.run(model, request(messages))
+        let coldStats = await model.prefixStats.chat
+        #expect(coldStats.cachedTokens == 0)
+        #expect(coldStats.promptTokens == thirdStats.promptTokens)
+        #expect(cold.text == third.text)
+        print("tool rounds: from scratch \(coldStats.prefillMs) ms, \(cold.seconds) s")
     }
 }

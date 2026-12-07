@@ -133,6 +133,36 @@ struct PrefixCacheTests {
         #expect(LocalModelHost.commonPrefix([7], [8]) == 0)
     }
 
+    @Test("text-only requests, with or without tools, use the prefix cache; an image in the current exchange does not")
+    func routing() {
+        let tool = ChatToolSpec(name: "lookup", description: "Look something up.", parametersJSON: #"{"type":"object","properties":{}}"#)
+        let call = ChatToolCall(id: "c1", name: "lookup", argumentsJSON: "{}")
+        let image = ChatImage(jpeg: Data([0xFF, 0xD8]))
+        func request(_ messages: [ChatMessage], tools: [ChatToolSpec] = [], ephemeral: Bool = false) -> ChatRequest {
+            ChatRequest(system: "s", tools: tools, messages: messages, ephemeral: ephemeral)
+        }
+
+        // 多轮工具调用：全是文字，走前缀缓存。
+        let rounds: [ChatMessage] = [.user("q"), .assistant("", toolCalls: [call]), .tool("result", call: call)]
+        #expect(LocalModelHost.usesPrefixCache(request(rounds, tools: [tool])))
+        #expect(LocalModelHost.usesPrefixCache(request([.user("q")], tools: [tool])))
+        // 一次性请求不碰对话缓存。
+        #expect(!LocalModelHost.usesPrefixCache(request(rounds, tools: [tool], ephemeral: true)))
+
+        // 这一次交互里有图片（提问带图，或工具结果带图）：交给会话路径，工具调用之后模型还要看得到它。
+        let asked: [ChatMessage] = [.user("q", images: [image]), .assistant("", toolCalls: [call]), .tool("result", call: call)]
+        #expect(!LocalModelHost.usesPrefixCache(request(asked, tools: [tool])))
+        let returned: [ChatMessage] = [.user("q"), .assistant("", toolCalls: [call]), .tool("result", call: call, images: [image])]
+        #expect(!LocalModelHost.usesPrefixCache(request(returned, tools: [tool])))
+        // 更早的交互里的图片不算：之后的一轮是纯文字。
+        let earlier = asked + [.assistant("done"), .user("next")]
+        #expect(LocalModelHost.usesPrefixCache(request(earlier, tools: [tool])))
+
+        // 不带工具的请求只看最后一条消息（原有的规则）。
+        #expect(LocalModelHost.usesPrefixCache(request([.user("a", images: [image]), .assistant("b"), .user("c")])))
+        #expect(!LocalModelHost.usesPrefixCache(request([.user("a", images: [image])])))
+    }
+
     @Test("an embedder whose model is not downloaded reports unavailable and refuses to embed")
     func embedderUnavailable() async {
         let embedder = MLXTextEmbedder(modelTag: "amai-tests/not-a-real-embedding-model")
