@@ -7,7 +7,7 @@ import Testing
 
 private let fixtures = URL(fileURLWithPath: #filePath)
     .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-    .appendingPathComponent("eval/benchmark/fixtures", isDirectory: true)
+    .appendingPathComponent("eval/benchmark/datasets/synthetic/legacy", isDirectory: true)
 
 @Suite("Benchmark metrics")
 struct BenchmarkMetricTests {

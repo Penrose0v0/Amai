@@ -47,13 +47,13 @@ fi
 
 if (( ${STEPS[(Ie)legacy]} )); then
   print "== 旧管线完整基线"
-  timed $B/amai-bench run --suites perception,memory,retrieval,qa,e2e --label legacy-full \
+  timed $B/amai-bench legacy run --suites perception,memory,retrieval,qa,e2e --label legacy-full \
     > "$OUT/legacy-full.txt" 2> "$OUT/legacy-full.time" || print -u2 "旧管线基线失败，继续"
 fi
 
 if (( ${STEPS[(Ie)newqa]} )); then
   print "== 新管线检索与问答（Claude Code 生成，合成数据）"
-  timed $B/amai-bench run --suites retrieval,qa,e2e --pipeline new --engine claude --label new-claude-qa \
+  timed $B/amai-bench legacy run --suites retrieval,qa,e2e --pipeline new --engine claude --label new-claude-qa \
     > "$OUT/new-claude-qa.txt" 2> "$OUT/new-claude-qa.time" || print -u2 "新管线问答失败"
 fi
 

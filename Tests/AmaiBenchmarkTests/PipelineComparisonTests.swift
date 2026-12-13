@@ -8,7 +8,7 @@ import Testing
 
 private let repository = URL(fileURLWithPath: #filePath)
     .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-private let fixtures = repository.appendingPathComponent("eval/benchmark/fixtures", isDirectory: true)
+private let fixtures = repository.appendingPathComponent("eval/benchmark/datasets/synthetic/legacy", isDirectory: true)
 
 /// 新旧管线对照评测的不依赖模型的部分：评分口径、信息项、场景转换、主数据库往返，以及用脚本化假执行器走完新管线的一个场景。
 @Suite("Pipeline comparison")

@@ -89,6 +89,9 @@ public struct BenchmarkContext: Sendable {
 
     public func fixture(_ name: String) -> URL { fixtures.appendingPathComponent(name) }
 
+    /// 仓库根目录（`fixtures` 是 eval/benchmark/datasets/synthetic/legacy）。
+    public var repository: URL { fixtures.deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent() }
+
     public func dataset(_ name: String, _ url: URL, origin: DataOrigin = .synthetic) -> DatasetRef {
         let path = url.path.replacingOccurrences(of: FileManager.default.currentDirectoryPath + "/", with: "")
         return DatasetRef(name: name, path: path, sha256: TextMetrics.sha256(file: url), origin: origin)

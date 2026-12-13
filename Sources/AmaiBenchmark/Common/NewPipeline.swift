@@ -89,22 +89,22 @@ struct NewPipelineStore {
 // MARK: - 驱动记忆生成
 
 /// 一次 Agent 运行的结构记录（只有数量）。
-struct AgentRunStat: Codable, Sendable {
-    var label: String
-    var mode: String
-    var status: String
-    var failure: String?
-    var steps: Int
-    var toolCalls: Int
-    var invalidToolCalls: Int
-    var inputTokens: Int
-    var cachedInputTokens: Int
-    var outputTokens: Int
-    var seconds: Double
-    var writesAccepted: Int
-    var writesRejected: Int
-    var rejectReasons: [String: Int]
-    var error: String?
+public struct AgentRunStat: Codable, Sendable {
+    public var label: String
+    public var mode: String
+    public var status: String
+    public var failure: String?
+    public var steps: Int
+    public var toolCalls: Int
+    public var invalidToolCalls: Int
+    public var inputTokens: Int
+    public var cachedInputTokens: Int
+    public var outputTokens: Int
+    public var seconds: Double
+    public var writesAccepted: Int
+    public var writesRejected: Int
+    public var rejectReasons: [String: Int]
+    public var error: String?
 }
 
 /// 按正式的 `GenerationPlanner` 安排运行（增量 + 日终），在数据全部入库之后"追积压"：

@@ -16,7 +16,7 @@ public enum MemorySuite {
     public static func run(_ ctx: BenchmarkContext) async -> SuiteResult {
         let started = Date()
         var result = SuiteResult(id: id, title: "记忆生成")
-        let dev = ctx.fixtures.deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("memory/scenarios.json")
+        let dev = ctx.repository.appendingPathComponent("eval/memory/scenarios.json")
         let heldout = dev.deletingLastPathComponent().appendingPathComponent("heldout.json")
         do {
             let loaded = [("dev", try MemoryEvaluation.load(dev)), ("heldout", try MemoryEvaluation.load(heldout))]

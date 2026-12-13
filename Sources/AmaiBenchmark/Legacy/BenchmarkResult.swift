@@ -42,13 +42,6 @@ public enum DataOrigin: String, Codable, Sendable {
     case real
 }
 
-public enum MetricDirection: String, Codable, Sendable {
-    case higherIsBetter
-    case lowerIsBetter
-    /// 仅供参考（数量、分布），不判断好坏。
-    case info
-}
-
 public enum MetricUnit: String, Codable, Sendable {
     case ratio
     case count
