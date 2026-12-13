@@ -2,30 +2,20 @@ import AmaiBenchmark
 import AmaiInference
 import Foundation
 
-// amai-bench：统一 Quality Benchmark（docs/benchmark.md）。开发用，不随 App 发布。
+// amai-bench：Amai 的统一 Benchmark（docs/benchmark.md）。开发用，不随 App 发布。
 //
-//   amai-bench run [--suites perception,memory,retrieval,qa,e2e,real|all|offline] [--label 名字] [--repeat N]
-//                  [--output eval/benchmark/runs] [--no-models]
-//                  [--vision 标签] [--memory-model 标签] [--answer-model 标签] [--judge 标签] [--embedder 标签|none]
-//                  [--qa-workdir <qa-eval 工作目录>]
-//                  [--pipeline legacy|new] [--engine claude|mlx] [--engine-model 名字] [--scenarios a,b] [--incremental-span-hours H] [--read-classification]
-//   amai-bench compare <基线 result.json 或目录> <新版 result.json 或目录> [--threshold 0.02] [--output 对比.md]
-//   amai-bench report <result.json 或目录>      重新生成 report.md
-//
-// 旧管线与新管线的抽取、整理、作答、Judge 都是本机 MLX 模型。唯一的例外是新管线选 `--engine claude`：记忆生成经用户本机的
-// Claude Code 发给 Anthropic——Benchmark 只在自己生成的合成数据上运行，不读任何真实数据。
-// 合成数据之外，只读取 --qa-workdir 里的汇总计数。
-//   amai-bench mcp-relay <套接字> <令牌>   Claude Code 的内部 MCP 转接进程（由 claude -p 启动，不直接使用）
+// 新版命令（run / report / compare / check / baseline / list / probe）在文件后半部分；
+// `amai-bench legacy …` 是 v0.2.1 的旧管线与旧版评测（结果格式 amai-bench/1），只作对照基线保留。
 
-let usage = """
-用法：
-  amai-bench run [--suites perception,memory,retrieval,qa,e2e,real|all|offline] [--label 名字] [--repeat N]
+let legacyUsage = """
+用法（旧版评测，结果格式 amai-bench/1，写到 eval/benchmark/runs）：
+  amai-bench legacy run [--suites perception,memory,retrieval,qa,e2e,real|all|offline] [--label 名字] [--repeat N]
                  [--output eval/benchmark/runs] [--no-models]
                  [--vision 标签] [--memory-model 标签] [--answer-model 标签] [--judge 标签] [--embedder 标签|none]
                  [--qa-workdir <qa-eval 工作目录>]
                  [--pipeline legacy|new] [--engine claude|mlx] [--engine-model 名字] [--scenarios a,b] [--incremental-span-hours H] [--read-classification]
-  amai-bench compare <基线> <新版> [--threshold 0.02] [--output 对比.md]
-  amai-bench report <result.json 或目录>
+  amai-bench legacy compare <基线> <新版> [--threshold 0.02] [--output 对比.md]
+  amai-bench legacy report <result.json 或目录>
   offline = perception,memory,retrieval（不需要生成模型；memory 只跑时间线检查，retrieval 有向量模型时用它）
 --pipeline new：新管线（感知 → Bridge → 主数据库 → 记忆生成 Agent → 导出 Markdown）；缺省 legacy。
   --engine claude（Claude Code，合成数据发给 Anthropic；--engine-model 缺省 opus）或 mlx（本机，缺省 Gemma 4 26B，占满 GPU）。
@@ -67,12 +57,8 @@ func fail(_ message: String) -> Never {
     exit(2)
 }
 
-guard let command = args.first else {
-    print(usage)
-    exit(1)
-}
-args.removeFirst()
-
+@MainActor
+func runLegacy(_ command: String) async -> Never {
 switch command {
 case "run":
     let suitesArg = option("--suites") ?? "all"
@@ -116,16 +102,16 @@ case "run":
     }
     let checked = models.installedOnly()
     for m in checked.missing { print("注意：模型未下载，相关部分将跳过：\(m)") }
-    guard args.isEmpty else { fail("无法识别的参数：\(args.joined(separator: " "))\n\(usage)") }
+    guard args.isEmpty else { fail("无法识别的参数：\(args.joined(separator: " "))\n\(legacyUsage)") }
 
     let stamp = DateFormatter()
     stamp.locale = Locale(identifier: "en_US_POSIX")
     stamp.dateFormat = "yyyyMMdd-HHmmss"
     let safeLabel = label.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: " ", with: "-")
     let runDirectory = output.appendingPathComponent("\(stamp.string(from: Date()))-\(safeLabel)", isDirectory: true)
-    let fixtures = URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("eval/benchmark/fixtures", isDirectory: true)
+    let fixtures = URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("eval/benchmark/datasets/synthetic/legacy", isDirectory: true)
     guard FileManager.default.fileExists(atPath: fixtures.appendingPathComponent("synthetic-qa.json").path) else {
-        fail("找不到 eval/benchmark/fixtures：请在仓库根目录运行")
+        fail("找不到 eval/benchmark/datasets/synthetic/legacy：请在仓库根目录运行")
     }
     var ctx = BenchmarkContext(
         fixtures: fixtures, runDirectory: runDirectory, models: checked.models, qaWorkdir: qaWorkdir,
@@ -159,7 +145,7 @@ case "run":
 case "compare":
     let threshold = option("--threshold").flatMap(Double.init) ?? 0.02
     let output = option("--output").map(path)
-    guard args.count == 2 else { print(usage); exit(1) }
+    guard args.count == 2 else { print(legacyUsage); exit(1) }
     do {
         let base = try BenchmarkRunner.load(path(args[0]))
         let new = try BenchmarkRunner.load(path(args[1]))
@@ -172,12 +158,8 @@ case "compare":
         fail("\(error)")
     }
 
-case "mcp-relay":
-    guard args.count >= 2 else { fail("用法：amai-bench mcp-relay <套接字> <令牌>") }
-    exit(BenchmarkRelay.run(socketPath: args[0], token: args[1]))
-
 case "report":
-    guard args.count == 1 else { print(usage); exit(1) }
+    guard args.count == 1 else { print(legacyUsage); exit(1) }
     do {
         let url = path(args[0])
         let run = try BenchmarkRunner.load(url)
@@ -187,6 +169,251 @@ case "report":
     } catch {
         fail("\(error)")
     }
+
+default:
+    print(legacyUsage)
+    exit(1)
+}
+exit(0)
+}
+
+// MARK: - 新版（amai-bench/2）
+
+let usage = """
+amai-bench：Amai 的统一 Benchmark（docs/benchmark.md）。四个维度、十五个评价项，被测的是应用正式运行的感知、Bridge、主数据库、记忆生成与助手。
+
+  amai-bench run [--dimension completeness,correctness,efficiency,effectiveness] [--item capture,retention,…] [--scenario workday,crowding,…]
+                 [--label 名字] [--repeat N] [--output eval/benchmark/results] [--baseline <运行目录>|none]
+                 [--engine claude|mlx] [--engine-model 名字] [--incremental-span-minutes 20]
+                 [--qa-model 名字] [--judge-model 名字] [--classifier-model 名字]
+  amai-bench report <运行目录或 result.json>          按 result.json 重新生成 report.md
+  amai-bench compare <基线> <新版> [--output 对比.md]   两次运行的差异
+  amai-bench check <新版> [--baseline <运行目录>]       回归检测：有指标变差或隐私硬性条件不通过时退出码为 4
+  amai-bench baseline [set <运行目录>]                 查看 / 登记当前基线（eval/benchmark/results/baseline.json）
+  amai-bench list [metrics|datasets]                  指标目录、数据集
+  amai-bench probe <场景.json> [--mode perception|direct]   把一个场景跑过采集与入库，打印每个事实的去向
+  amai-bench legacy run|compare|report …              v0.2.1 的旧管线与旧版评测（只作对照基线）
+
+不加 --engine 时只运行不需要模型的部分（感知、Bridge、主数据库、概览、检索、隐私、资源）；记忆与问答相关的指标记为未测。
+--engine claude：记忆生成经本机的 Claude Code，把**合成数据**发给 Anthropic（--engine-model 缺省 sonnet）。
+--engine mlx：本机模型（缺省 Gemma 4 26B），占满 GPU。
+--no-read-classification：记忆生成时不做读后分类（缺省与 App 相同：Agent 读到的未分类内容由同一个模型定级；只有 Claude Code 引擎支持）。
+--qa-model / --judge-model：问答的作答与评分模型；Claude Code 的模型别名（sonnet、opus、haiku），或 mlx:<标签>。只在选了 --engine 时运行。
+--classifier-model：隐私分类器的评测（E11 开发集，约 60 次模型调用）；Claude Code 的模型别名。
+--scenario 里写 memory17：另外运行沿用的 17 个记忆整理场景（锚点评分；耗 token，缺省不跑）；--memory-scenarios a,b 只跑其中几个。
+所有数据库都建在系统临时目录里，运行结束删除；不读取也不写入用户的数据目录。
+"""
+
+@MainActor
+func repositoryRoot() -> URL {
+    let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+    guard FileManager.default.fileExists(atPath: root.appendingPathComponent("eval/benchmark/datasets").path) else {
+        fail("找不到 eval/benchmark/datasets：请在仓库根目录运行")
+    }
+    return root
+}
+
+func qaModel(_ text: String) -> QAOptions.Model {
+    text.hasPrefix("mlx:") ? .mlx(String(text.dropFirst(4))) : .claude(text)
+}
+
+let baselinePointer = "eval/benchmark/results/baseline.json"
+
+struct BaselinePointer: Codable {
+    var runId: String
+    var path: String
+    var note: String?
+}
+
+@MainActor
+func registeredBaseline(_ root: URL) -> URL? {
+    guard let data = try? Data(contentsOf: root.appendingPathComponent(baselinePointer)),
+          let pointer = try? JSONDecoder().decode(BaselinePointer.self, from: data) else { return nil }
+    return root.appendingPathComponent(pointer.path)
+}
+
+guard let command = args.first else {
+    print(usage)
+    exit(1)
+}
+args.removeFirst()
+
+switch command {
+case "run":
+    let root = repositoryRoot()
+    var items = Set(EvalItem.allCases)
+    if let dimensions = option("--dimension") {
+        let wanted = dimensions.split(separator: ",").map(String.init)
+        let unknown = wanted.filter { Dimension(rawValue: $0) == nil }
+        guard unknown.isEmpty else { fail("未知的维度：\(unknown.joined(separator: ", "))") }
+        items = Set(EvalItem.allCases.filter { wanted.contains($0.dimension.rawValue) })
+    }
+    if let list = option("--item") {
+        let wanted = list.split(separator: ",").map(String.init)
+        let unknown = wanted.filter { EvalItem(rawValue: $0) == nil }
+        guard unknown.isEmpty else { fail("未知的评价项：\(unknown.joined(separator: ", "))（可选：\(EvalItem.allCases.map(\.rawValue).joined(separator: ", "))）") }
+        items = Set(wanted.compactMap(EvalItem.init(rawValue:)))
+    }
+    let scenarios = option("--scenario").map { Set($0.split(separator: ",").map(String.init)) }
+    let memoryScenarios = option("--memory-scenarios").map { Set($0.split(separator: ",").map(String.init)) }
+    let label = option("--label") ?? "local"
+    let repeats = option("--repeat").flatMap(Int.init) ?? 1
+    let output = path(option("--output") ?? "eval/benchmark/results")
+    let engineArg = option("--engine"), engineModel = option("--engine-model")
+    let engine: GenerationEngine? = switch engineArg {
+    case nil, "none": nil
+    case "claude": .claudeCode(model: engineModel ?? "sonnet")
+    case "mlx": .mlx(tag: engineModel ?? LocalInferenceBackend.largeModelTag)
+    default: fail("未知的引擎：\(engineArg!)（claude 或 mlx）")
+    }
+    let span = option("--incremental-span-minutes").flatMap(Double.init) ?? 20
+    let qaArg = option("--qa-model"), judgeArg = option("--judge-model")
+    let classifier = option("--classifier-model")
+    let baselineArg = option("--baseline")
+    let noReadClassification = flag("--no-read-classification")
+    guard args.isEmpty else { fail("无法识别的参数：\(args.joined(separator: " "))\n\(usage)") }
+    if qaArg != nil, engine == nil { fail("--qa-model 需要同时选择 --engine：问答评的是记忆生成之后的结果") }
+
+    let stamp = DateFormatter()
+    stamp.locale = Locale(identifier: "en_US_POSIX")
+    stamp.dateFormat = "yyyyMMdd-HHmmss"
+    let safeLabel = label.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: " ", with: "-")
+    let runDirectory = output.appendingPathComponent("\(stamp.string(from: Date()))-\(safeLabel)", isDirectory: true)
+    var options = BenchOptions(repository: root, runDirectory: runDirectory)
+    options.items = items
+    options.scenarios = scenarios
+    options.memoryScenarios = memoryScenarios
+    options.engine = engine
+    options.relay = [URL(fileURLWithPath: CommandLine.arguments[0]).standardizedFileURL.resolvingSymlinksInPath().path, "mcp-relay"]
+    options.incrementalSpan = span * 60
+    options.classifierModel = classifier
+    options.readClassification = !noReadClassification
+    if let qaArg { options.qa = QAOptions(answer: qaModel(qaArg), judge: qaModel(judgeArg ?? "opus")) }
+    options.log = { line in print("  \(line)"); fflush(stdout) }
+    print("→ \(runDirectory.path)")
+    do {
+        var result = try await Bench.run(options, label: label, repeats: repeats, cli: [
+            "items": EvalItem.allCases.filter(items.contains).map(\.rawValue).joined(separator: ","),
+            "scenarios": scenarios.map { $0.sorted().joined(separator: ",") } ?? "all",
+            "engine": engine?.label ?? "none",
+            "incrementalSpanMinutes": String(Int(span)),
+            "qa": options.qa?.label ?? "none",
+            "classifier": classifier.map { "claude-code:\($0)" } ?? "none",
+            "readClassification": engine.map { if case .claudeCode = $0 { return noReadClassification ? "off" : "on" } else { return "off（本机引擎没有合格的分类器）" } } ?? "n/a",
+        ])
+        let baseline = baselineArg == "none" ? nil : (baselineArg.map(path) ?? registeredBaseline(root))
+        if let baseline, let base = try? Bench.load(baseline), base.runId != result.runId {
+            result.comparison = BaselineComparison(baseRunId: base.runId, baseLabel: base.label, baseCommit: base.gitCommit, deltas: BenchCompare.compare(base: base, new: result))
+            try Bench.write(result, to: runDirectory)
+        }
+        print("")
+        let measured = result.measurements.filter { $0.status == .measured }.count
+        print("测量 \(measured)/\(result.measurements.count) 项有数值；失败案例 \(result.failures.count) 条")
+        for g in result.gates {
+            print("隐私硬性条件 · \(result.spec(g.metric)?.name ?? g.metric)：\(g.passed.map { $0 ? "通过" : "不通过" } ?? "未测")（\(g.detail)）")
+        }
+        print("结果：\(runDirectory.appendingPathComponent("result.json").path)\n报告：\(runDirectory.appendingPathComponent("report.md").path)")
+        exit(result.notes.contains { $0.contains("运行失败") } ? 3 : 0)
+    } catch {
+        fail("\(error)")
+    }
+
+case "report":
+    guard args.count == 1 else { print(usage); exit(1) }
+    do {
+        let url = path(args[0])
+        let result = try Bench.load(url)
+        let directory = url.pathExtension == "json" ? url.deletingLastPathComponent() : url
+        try BenchReport.markdown(result).write(to: directory.appendingPathComponent("report.md"), atomically: true, encoding: .utf8)
+        print(directory.appendingPathComponent("report.md").path)
+    } catch {
+        fail("\(error)")
+    }
+
+case "compare":
+    let output = option("--output").map(path)
+    guard args.count == 2 else { print(usage); exit(1) }
+    do {
+        let base = try Bench.load(path(args[0])), new = try Bench.load(path(args[1]))
+        let deltas = BenchCompare.compare(base: base, new: new)
+        let markdown = BenchCompare.markdown(base: base, new: new, deltas: deltas)
+        if let output { try markdown.write(to: output, atomically: true, encoding: .utf8) }
+        print(markdown)
+    } catch {
+        fail("\(error)")
+    }
+
+case "check":
+    let root = repositoryRoot()
+    let baselineArg = option("--baseline")
+    guard args.count == 1 else { print(usage); exit(1) }
+    do {
+        let new = try Bench.load(path(args[0]))
+        guard let baseline = baselineArg.map(path) ?? registeredBaseline(root) else { fail("没有登记基线：用 --baseline 指定，或先运行 amai-bench baseline set <运行目录>") }
+        let base = try Bench.load(baseline)
+        let deltas = BenchCompare.compare(base: base, new: new)
+        print(BenchCompare.markdown(base: base, new: new, deltas: deltas, heading: "# 回归检测"))
+        exit(BenchCompare.hasRegression(deltas, new: new) ? 4 : 0)
+    } catch {
+        fail("\(error)")
+    }
+
+case "baseline":
+    let root = repositoryRoot()
+    if args.first == "set" {
+        guard args.count == 2 else { fail("用法：amai-bench baseline set <运行目录>") }
+        do {
+            let result = try Bench.load(path(args[1]))
+            let relative = "eval/benchmark/results/\(result.runId)"
+            guard FileManager.default.fileExists(atPath: root.appendingPathComponent(relative).appendingPathComponent("result.json").path) else {
+                fail("基线必须是 eval/benchmark/results 下的一次运行")
+            }
+            let pointer = BaselinePointer(runId: result.runId, path: relative, note: "\(result.label)，代码 \(result.gitCommit ?? "?")\(result.gitDirty == true ? "（有未提交改动）" : "")，引擎 \(result.options["engine"] ?? "none")")
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+            try encoder.encode(pointer).write(to: root.appendingPathComponent(baselinePointer))
+            print("基线：\(result.runId)")
+        } catch {
+            fail("\(error)")
+        }
+    } else if let url = registeredBaseline(root), let result = try? Bench.load(url) {
+        print("基线：\(result.runId)（\(result.label)，代码 \(result.gitCommit ?? "?")，引擎 \(result.options["engine"] ?? "none")）")
+    } else {
+        print("还没有登记基线")
+    }
+
+case "list":
+    let root = repositoryRoot()
+    if args.first == "datasets" {
+        let options = BenchOptions(repository: root, runDirectory: root)
+        for (scenario, dataset) in Bench.scenarios(options) {
+            print("\(dataset.kind)\t\(scenario.id)\t\(scenario.facts.count) 个事实\t\(scenario.title)")
+        }
+        let stress = (try? FileManager.default.contentsOfDirectory(atPath: root.appendingPathComponent("eval/benchmark/datasets/stress").path)) ?? []
+        for name in stress.sorted() where name.hasSuffix(".json") { print("stress\t\(name.dropLast(5))") }
+    } else {
+        for dimension in Dimension.allCases {
+            print("\n\(dimension.title)")
+            for item in EvalItem.allCases where item.dimension == dimension {
+                print("  \(item.title)")
+                for spec in MetricCatalog.specs(for: item) { print("    \(spec.id)\t\(spec.name)\(spec.hardGate ? "（硬性条件）" : "")") }
+            }
+        }
+    }
+
+case "probe":
+    let mode = option("--mode") ?? "perception"
+    guard args.count == 1 else { fail("用法：amai-bench probe <场景.json> [--mode perception|direct]") }
+    do { try await ScenarioProbe.run(path(args[0]), mode: mode) } catch { fail("\(error)") }
+
+case "mcp-relay":
+    guard args.count >= 2 else { fail("用法：amai-bench mcp-relay <套接字> <令牌>") }
+    exit(BenchmarkRelay.run(socketPath: args[0], token: args[1]))
+
+case "legacy":
+    guard let sub = args.first else { print(legacyUsage); exit(1) }
+    args.removeFirst()
+    await runLegacy(sub)
 
 default:
     print(usage)
