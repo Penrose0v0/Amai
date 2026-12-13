@@ -323,6 +323,11 @@ public struct MetricWriter: Sendable {
         Measurement(metric: spec.id, variant: variant, status: .notMeasured, note: reason, datasets: datasets, groundTruth: spec.groundTruth, conditions: conditions)
     }
 
+    /// 运行了但失败（与"没有运行"区分：`check` 把它算作不完整）。
+    public func failed(_ reason: String, variant: String? = nil) -> Measurement {
+        Measurement(metric: spec.id, variant: variant, status: .failed, note: reason, datasets: datasets, groundTruth: spec.groundTruth, conditions: conditions)
+    }
+
     public func notApplicable(_ reason: String, variant: String? = nil) -> Measurement {
         Measurement(metric: spec.id, variant: variant, status: .notApplicable, note: reason, datasets: datasets, groundTruth: spec.groundTruth, conditions: conditions)
     }

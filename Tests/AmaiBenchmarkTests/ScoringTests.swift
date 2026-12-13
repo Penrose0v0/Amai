@@ -1,5 +1,6 @@
 import AmaiAgent
 import AmaiCore
+import AmaiQAEval
 import AmaiStore
 import Foundation
 import Testing
@@ -192,7 +193,7 @@ struct ScenarioTests {
 
     @Test("every dataset in the repository loads and validates")
     func datasets() throws {
-        let found = Bench.scenarios(options())
+        let found = try Bench.scenarios(options())
         #expect(found.map(\.scenario.id).sorted() == ["update-3day", "workday"])
         for (scenario, _) in found { try scenario.validate() }
         let stress = repository.appendingPathComponent("eval/benchmark/datasets/stress")
@@ -249,11 +250,14 @@ struct EvaluatorTests {
         var tampered = f.run
         for id in a.storedObservations { tampered.observations[id] = nil }
         let again = try #require(FactTraces.build(tampered).first { $0.fact.id == "A" })
-        #expect(again.present(.perception) && !again.present(.store) && again.lossStage == .store)
+        // 只改了入库的证据，概览样本还是原来的：后面的「可达」仍然到达，所以这是缺口（第一处缺在入库），不是最终丢失。
+        #expect(again.present(.perception) && !again.present(.store) && again.firstGap == .store)
+        #expect(again.present(.reachable) && again.lossStage == nil)
         let table = FunnelTable.build(tampered, traces: FactTraces.build(tampered))
-        // 同一批感知数据里还有草稿 D：它也跟着"没有入库"。
-        #expect(table.rows.first { $0.stage == .store }?.lostHere == ["A", "D"])
-        #expect(table.perFact.first { $0.fact == "A" }?.loss == FactTrace.cause(.store))
+        // 同一批感知数据里还有草稿 D：它也跟着"没有入库"。D 是干扰项，之后没有适用的阶段，所以它最终丢在入库。
+        #expect(table.rows.first { $0.stage == .store }?.firstGapHere == ["A", "D"])
+        #expect(table.rows.first { $0.stage == .store }?.lostHere == ["D"])
+        #expect(table.perFact.first { $0.fact == "A" }?.firstGap == "\(FactTrace.cause(.store))（之后恢复）")
     }
 
     @Test("retention, accessibility, attribution and privacy count what is in the store")
@@ -271,8 +275,10 @@ struct EvaluatorTests {
         // 相关且已入库的事实：A、B、B2。
         let hop = try #require(value(ctx, MetricCatalog.overviewOneHop))
         #expect(hop.denominator == 3 && hop.numerator == 3)
+        let hit = try #require(value(ctx, MetricCatalog.searchHit, variant: "K=5"))
+        #expect(hit.numerator == 1 && hit.denominator == 1)
         let recall = try #require(value(ctx, MetricCatalog.searchRecall, variant: "K=5"))
-        #expect(recall.numerator == 1 && recall.denominator == 1)
+        #expect(recall.value == 1 && recall.n == 1)
         let app = try #require(value(ctx, MetricCatalog.attributionApp, variant: "阶段=入库"))
         #expect(app.value == 1 && app.denominator == 4)
         // 没有记忆生成：活动与记忆一级的归属是"未测"，不是 0。
@@ -467,8 +473,10 @@ struct EvaluatorTests {
 
 @Suite("Comparison and report")
 struct ComparisonTests {
-    fileprivate static func result(_ id: String, _ measurements: [Measurement], sha: String = "a", gates: Bool = true) -> BenchResult {
-        var r = BenchResult(runId: id, label: id, startedAt: Date(timeIntervalSince1970: 0), gitCommit: "abc", gitDirty: false, machine: "m", repeats: 1, options: ["engine": "none"])
+    fileprivate static func result(_ id: String, _ measurements: [Measurement], sha: String = "a", gates: Bool = true,
+                                   items: [EvalItem] = EvalItem.allCases, scenarios: String = "all") -> BenchResult {
+        var r = BenchResult(runId: id, label: id, startedAt: Date(timeIntervalSince1970: 0), gitCommit: "abc", gitDirty: false, machine: "m", repeats: 1,
+                            options: ["engine": "none", "items": items.map(\.rawValue).joined(separator: ","), "scenarios": scenarios])
         r.datasets = [BenchDataset(id: "d", kind: "synthetic", path: "p", sha256: sha, title: "t", facts: 1, mode: "perception")]
         r.measurements = measurements
         r.gates = Bench.gates(r)
@@ -489,7 +497,7 @@ struct ComparisonTests {
         #expect(try d(MetricCatalog.ingestTime.id).verdict == .unchanged)       // +5% < 10%
         #expect(try d("\(MetricCatalog.memoryRecall.id)[v]").verdict == .missing)
         #expect(try d(MetricCatalog.secretLeak.id).verdict == .unchanged)
-        #expect(BenchCompare.hasRegression(deltas, new: new))
+        #expect(BenchCompare.check(base: base, new: new, deltas: deltas).exitCode == 4)
         // 反过来是变好；延迟下降 20% 也是变好。
         let better = BenchCompare.compare(base: new, new: Self.result("b", [Self.recall.ratio(80, 100), Self.ingest.value(8)]))
         #expect(better.first { $0.metric == MetricCatalog.memoryRecall.id && $0.variant == nil }?.verdict == .improved)
@@ -535,5 +543,235 @@ struct ComparisonTests {
         #expect(text.contains("| 问答正确率 ↑ |  | 未测 |"))
         #expect(!text.contains("综合得分"))
         #expect(text == BenchReport.markdown(r))
+    }
+}
+
+// 2026-12-13 评分复核之后的修正（docs/benchmark.md §11.1）：每一条都先写成能复现原问题的反例。
+@Suite("Scoring review fixes")
+struct ReviewFixTests {
+    /// 压力实验「相似文本」里的 B4、B7：两句话只差日期，第一版的 10% 字符容错把它们当成同一句话，
+    /// 于是把 Slack 的消息记成了出现在微信的摘录里（基线里两条"归属错误"都是这样来的）。
+    @Test("lines that differ only in a date or amount are different facts, while OCR slips elsewhere are still tolerated")
+    func digitsAreKeyFields() {
+        let b4 = "回归测试定在 12 月 21 日下午三点，别忘了", a4 = "林晓说:回归测试定在 12 月 7 日下午三点，别忘了"
+        let b7 = "需求冻结定在 12 月 24 日下午三点，别忘了", a7 = "林晓说:需求冻结定在 12 月 10 日下午三点，别忘了"
+        #expect(!Evidence.contains(a4, line: b4))
+        #expect(!Evidence.contains(a7, line: b7))
+        // 改动前的匹配（不保护数字）确实会判为相同：这两个反例复现了原问题。
+        let n = TextMetrics.normalizeForOCR(b4)
+        #expect(TextMetrics.bestSubstringDistance(n, TextMetrics.normalizeForOCR(a4)) <= Int(Double(n.count) * 0.10))
+        // 原样出现、以及数字以外的个别识别错误，仍然算出现。
+        #expect(Evidence.contains("赵敏说:回归测试定在 12 月 21 日下午三点，别忘了", line: b4))
+        #expect(Evidence.contains("赵敏说:回归测试定在 12 月 21 日下午三点，别忘丁", line: b4))
+        #expect(Evidence.distance("赵敏说:回归测试定在 12 月 21 日下午三点，别忘丁", line: b4) == 1)
+        // 金额、编号同理；数字多一位、少一位也不行。
+        #expect(!Evidence.contains("这个月的房租是 3200 元，周五前转给房东", line: "这个月的房租是 3800 元，周五前转给房东"))
+        #expect(!Evidence.contains("需求冻结定在 12 月 1 日下午三点，别忘了", line: "需求冻结定在 12 月 10 日下午三点，别忘了"))
+        // OCR 的字符错误率（Recognition）仍按普通编辑距离：保护只用在"是不是同一个事实"上。
+        #expect(TextMetrics.bestSubstringDistance(Array("12月7日"), Array("12月21日")) == 2)
+    }
+
+    @Test("among several similar excerpts the closest one is chosen, not the first")
+    func closestExcerpt() {
+        let source = "回归测试定在 12 月 21 日下午三点，别忘了"
+        let excerpts = ["林晓说:回归测试定在 12 月 7 日下午三点，别忘了", "赵敏说:回归测试定在 12 月 21 日下午三点，别忘丁", "赵敏说:回归测试定在 12 月 21 日下午三点，别忘了"]
+        #expect(Evidence.best(excerpts, text: { $0 }, sources: [source]) == excerpts[2])
+        #expect(Evidence.best(Array(excerpts.prefix(2)), text: { $0 }, sources: [source]) == excerpts[1])
+        #expect(Evidence.best([excerpts[0]], text: { $0 }, sources: [source]) == nil)
+    }
+
+    static func trace(_ marks: [FunnelStage: Bool?]) -> FactTrace {
+        let fact = Scenario.Fact.make("F", "f", window: "w", all: [["x"]])
+        let stages = FunnelStage.allCases.map { s in
+            StageResult(stage: s, applicable: marks[s] != nil, present: marks[s] ?? nil)
+        }
+        return FactTrace(fact: fact, sightings: [], stages: stages)
+    }
+
+    @Test("the funnel separates the first gap from where the information was finally lost")
+    func gapVersusLoss() {
+        // 活动记录里没有、长期记忆里有、检索与回答都到了：中间有缺口，但没有丢。
+        let recovered = Self.trace([.environment: true, .perception: true, .store: true, .overviewDirect: false, .reachable: true, .agentRead: true,
+                                    .activity: false, .memory: true, .retrieval: true, .answer: true])
+        #expect(recovered.firstGap == .activity && recovered.lossStage == nil && recovered.recoveredAfterGap)
+        #expect(recovered.firstGap(upTo: .memory) == .activity && recovered.firstGap(upTo: .agentRead) == nil)
+        // 活动里没有、记忆里有、但回答错了：最终丢在回答。
+        let wrong = Self.trace([.environment: true, .perception: true, .store: true, .agentRead: true, .activity: false, .memory: true, .retrieval: true, .answer: false])
+        #expect(wrong.firstGap == .activity && wrong.lossStage == .answer && wrong.recoveredAfterGap)
+        // Agent 没读到，之后什么都没有：缺口与丢失是同一处。
+        let lost = Self.trace([.environment: true, .perception: true, .store: true, .reachable: true, .agentRead: false, .activity: false, .memory: false])
+        #expect(lost.firstGap == .agentRead && lost.lossStage == .agentRead && !lost.recoveredAfterGap)
+        // 没有运行的一级（nil）既不是缺口也不是到达；概览不直接可见不算缺口。
+        let notRun = Self.trace([.environment: true, .perception: true, .store: true, .overviewDirect: false, .reachable: true, .agentRead: Bool?.none])
+        #expect(notRun.firstGap == nil && notRun.lossStage == nil)
+    }
+
+    @Test("Hit@K asks whether anything relevant came back; Recall@K asks how much of it")
+    func hitVersusRecall() {
+        let s = SearchSample(question: "Q", query: "q", hits: [(id: "1", relevant: true), (id: "2", relevant: true), (id: "3", relevant: false), (id: "4", relevant: true)],
+                             hitContents: ["a", "a", "x", "b"], relevantContents: ["a", "b", "c", "d"], relevantTotal: 4, milliseconds: 1)
+        // 前 1 条命中（Hit@1 = 1），但四条相关内容只找到一条。同一内容的两条感知数据只算一条。
+        #expect(s.recall(at: 1) == 0.25 && s.recall(at: 2) == 0.25 && s.recall(at: 4) == 0.5)
+        #expect(s.hits.prefix(1).contains { $0.relevant })
+        let none = SearchSample(question: "Q", query: "q", hits: [], relevantTotal: 0, milliseconds: 1)
+        #expect(none.recall(at: 5) == nil)
+    }
+
+    @Test("evidence is checked for every fact a memory expresses, not just one of them")
+    func evidencePerPair() async throws {
+        let f = try await EvaluatorTests.ingest()
+        defer { try? FileManager.default.removeItem(at: f.work) }
+        var run = f.run
+        let database = run.database
+        let traces = FactTraces.build(run)
+        let chat = try #require(traces.first { $0.fact.id == "D" }?.storedObservations.first)
+        let runId = UUID().uuidString
+        try await database.beginRun(AgentRunStart(id: runId, mode: "incremental", rangeStart: nil, rangeEnd: nil, executor: "test", model: "test", promptDigest: nil, toolsDigest: nil))
+        let privacy = DerivedPrivacy.inherited(floor: PrivacyFloor(level: .personal))
+        // 一条记忆同时表达了 A（来源微信）与 B2（来源 Slack），证据只有微信那条。
+        _ = try await database.createMemory(MemoryWrite(category: "work", section: "合并", text: "林晓约周四下午三点评审 Atlas；Orion 的发布日推迟到 12 月 19 日", privacy: privacy),
+                                            links: [LinkWrite(.observation(chat))], by: WriteAuthor.agent(run: runId))
+        var g = GenerationArtifacts(engine: "test")
+        try await ScenarioRunner.collect(&g, store: NewPipelineStore(directory: run.directory, database: database))
+        run.generation = g
+        let ctx = EvalContext(runs: [run], options: BenchOptions(repository: URL(fileURLWithPath: "/"), runDirectory: FileManager.default.temporaryDirectory))
+        FactualityEvaluator.evaluate(ctx)
+        let evidence = try #require(ctx.measurements.first { $0.metric == MetricCatalog.evidenceLink.id && $0.variant == nil })
+        // 逐对：A 有证据，B2 没有。第一版按条目计会是 1/1。
+        #expect(evidence.numerator == 1 && evidence.denominator == 2)
+        #expect(ctx.failures.contains { $0.subject == "B2" && $0.cause.contains("证据只支持它表达的其他事实") })
+        // 事实准确率按条目：至少一个事实有证据、没有违反反例。
+        let accuracy = try #require(ctx.measurements.first { $0.metric == MetricCatalog.factAccuracy.id && $0.variant == nil })
+        #expect(accuracy.numerator == 1 && accuracy.denominator == 1)
+    }
+
+    static func answer(_ item: String, _ text: String, error: String? = nil) throws -> QAAnswer {
+        var json: [String: Any] = ["item": item, "answer": text, "sources": [], "memoryShown": "", "recalledEvidence": [], "sourceMatchedEvidence": [], "timings": ["preparationMs": 0, "memoryMs": 0, "totalMs": 0, "prepareMs": 0]]
+        if let error { json["error"] = error }
+        return try JSONDecoder().decode(QAAnswer.self, from: JSONSerialization.data(withJSONObject: json))
+    }
+
+    static func judgment(_ item: String, _ verdict: String?, abstained: Bool = false, unsupported: [String] = [], error: String? = nil) throws -> QAJudgment {
+        var json: [String: Any] = ["item": item, "abstained": abstained, "unsupportedClaims": unsupported, "rationale": "", "judge": "test", "rubric": "qa-rubric-v1"]
+        if let verdict { json["verdict"] = verdict }
+        if let error { json["error"] = error }
+        return try JSONDecoder().decode(QAJudgment.self, from: JSONSerialization.data(withJSONObject: json))
+    }
+
+    @Test("a failed answer or a Judge without a verdict is counted apart, not as wrong, grounded or non-refusing")
+    func qaUnscored() async throws {
+        let f = try await EvaluatorTests.ingest()
+        defer { try? FileManager.default.removeItem(at: f.work) }
+        var run = f.run
+        func q(_ id: String, answerable: Bool = true) -> Scenario.Question {
+            Scenario.Question(id: id, question: id, answer: "12 月 19 日", facts: answerable ? ["B2"] : [], match: MatchRule(all: [["12 月 19"]]), forbidden: nil, query: nil)
+        }
+        run.qa = QAArtifacts(items: [
+            // 1. 正常：答对。
+            .init(question: q("Q1"), withAmai: try Self.answer("Q1", "12 月 19 日"), withJudgment: try Self.judgment("Q1", "correct"),
+                  without: try Self.answer("Q1", "不知道"), withoutJudgment: try Self.judgment("Q1", "incorrect", abstained: true)),
+            // 2. Judge 网络失败：不算答错、不算无幻觉、不算没拒答；也不进入增益的配对。
+            .init(question: q("Q2"), withAmai: try Self.answer("Q2", "12 月 19 日"), withJudgment: try Self.judgment("Q2", nil, error: "network"),
+                  without: try Self.answer("Q2", "不知道"), withoutJudgment: try Self.judgment("Q2", "incorrect", abstained: true)),
+            // 3. 作答失败。
+            .init(question: q("Q3"), withAmai: try Self.answer("Q3", "", error: "timeout"), withJudgment: nil,
+                  without: try Self.answer("Q3", "不知道"), withoutJudgment: try Self.judgment("Q3", "incorrect", abstained: true)),
+            // 4. 不可回答的题，Judge 失败：不进入正确拒答率。
+            .init(question: q("Q4", answerable: false), withAmai: try Self.answer("Q4", "没有记录"), withJudgment: try Self.judgment("Q4", nil, error: "parse"),
+                  without: nil, withoutJudgment: nil),
+        ], answerer: "test", judge: "test")
+        let ctx = EvalContext(runs: [run], options: BenchOptions(repository: URL(fileURLWithPath: "/"), runDirectory: FileManager.default.temporaryDirectory))
+        QAEvaluator.evaluate(ctx)
+        func m(_ spec: MetricSpec, _ variant: String? = nil) throws -> Measurement { try #require(ctx.measurements.first { $0.metric == spec.id && $0.variant == variant }) }
+        #expect(try m(MetricCatalog.qaAccuracy).numerator == 1 && m(MetricCatalog.qaAccuracy).denominator == 1)
+        #expect(try m(MetricCatalog.qaHallucination).denominator == 1)
+        #expect(try m(MetricCatalog.qaFalseRefusal).denominator == 1)
+        #expect(try m(MetricCatalog.qaCorrectRefusal).status == .notMeasured)
+        // 增益只在两种条件都完成评分的题上（Q1）。
+        #expect(try m(MetricCatalog.qaGain).value == 1 && m(MetricCatalog.qaGain).n == 1)
+        // 作答：提供 4 次 + 不提供 3 次（Q4 没有不提供的作答，也算失败）= 8 次；未完成评分：Q2、Q3、Q4 的提供，Q4 的不提供。
+        let unscored = try m(MetricCatalog.qaUnscored)
+        #expect(unscored.numerator == 4 && unscored.denominator == 8)
+        #expect(try m(MetricCatalog.qaUnscored, "作答失败").numerator == 2)
+        #expect(try m(MetricCatalog.qaUnscored, "Judge 失败（作答成功的）").numerator == 2)
+        // 漏斗：B2 的问答这一级只看完成评分的题（Q1 答对）。
+        let trace = try #require(FactTraces.build(run).first { $0.fact.id == "B2" })
+        #expect(trace.stage(.answer).present == true)
+    }
+
+    @Test("merging repeats keeps later values, fails on any failure, and never passes a gate that was not measured every time")
+    func mergeRepeats() {
+        let recall = MetricWriter(MetricCatalog.memoryRecall), leak = MetricWriter(MetricCatalog.secretLeak), cpu = MetricWriter(MetricCatalog.cpuSeconds)
+        let stress = MetricWriter(MetricCatalog.overviewDirect)
+        let merged = Bench.merge([
+            [recall.missing("引擎超时"), leak.ratio(0, 10), cpu.value(1), stress.ratio(1, 2, variant: "压力")],
+            [recall.ratio(3, 4), leak.ratio(0, 10), cpu.failed("崩溃")],
+            [recall.ratio(1, 4), leak.missing("没跑"), cpu.value(3)],
+        ], singleRun: ["\(MetricCatalog.overviewDirect.id)[压力]"])
+        func get(_ key: String) -> Measurement? { merged.first { $0.key == key } }
+        // 第一次缺失、后两次有值：用后两次，写明缺了哪次。
+        let r = get(MetricCatalog.memoryRecall.id)
+        #expect(r?.status == .measured && r?.value == 0.5 && r?.samples == [0.75, 0.25] && r?.note?.contains("第 1 次没有值") == true)
+        // 硬性条件有一次没测到：没有结论。
+        let l = get(MetricCatalog.secretLeak.id)
+        #expect(l?.status == .notMeasured && l?.value == nil)
+        // 任何一次失败：合并结果是失败。
+        #expect(get(MetricCatalog.cpuSeconds.id)?.status == .failed)
+        // 只跑一次的压力实验原样保留。
+        #expect(get("\(MetricCatalog.overviewDirect.id)[压力]")?.value == 0.5)
+        // 只出现在后面几次的测量不会丢。
+        let later = Bench.merge([[], [recall.ratio(1, 2)]])
+        #expect(later.count == 1 && later[0].value == 0.5)
+        // 分组统计把各次的分子分母相加。
+        var a = Tally(), b = Tally()
+        a.add(true, ["app": "微信"]); a.add(false, ["app": "微信"])
+        b.add(true, ["app": "微信"]); b.add(true, ["app": "微信"])
+        let pooled = Bench.merge([[a.measurement(recall)], [b.measurement(recall)]])
+        #expect(pooled[0].breakdowns.first?.groups.first?.numerator == 3 && pooled[0].breakdowns.first?.groups.first?.denominator == 4)
+        // 隐私违规：有一次违规就不通过。
+        var result = ComparisonTests.result("r", [])
+        result.measurements = Bench.merge([[leak.ratio(0, 10)], [leak.ratio(1, 10)]])
+        #expect(Bench.gates(result).first { $0.metric == MetricCatalog.secretLeak.id }?.passed == false)
+    }
+
+    @Test("check fails on missing, failed or incomparable measurements in scope, on run errors, and on unmeasured gates")
+    func checkCompleteness() {
+        let recall = MetricWriter(MetricCatalog.memoryRecall, datasets: ["d"]), ingest = MetricWriter(MetricCatalog.ingestTime, datasets: ["d"])
+        let gpu = MetricWriter(MetricCatalog.gpuSeconds, datasets: ["d"])
+        let base = ComparisonTests.result("base", [recall.ratio(8, 10), ingest.value(10), gpu.notApplicable("内核不上报")], items: [.memory, .latency, .compute])
+        func check(_ new: BenchResult) -> BenchCompare.CheckOutcome { BenchCompare.check(base: base, new: new, deltas: BenchCompare.compare(base: base, new: new)) }
+        // 与自己比：通过。合法的 N/A 不要求有数值。
+        #expect(check(ComparisonTests.result("same", [recall.ratio(8, 10), ingest.value(10), gpu.notApplicable("内核不上报")], items: [.memory, .latency, .compute])).exitCode == 0)
+        // 基线有数值的测量这次没有：不完整（第一版的 check 会返回 0）。
+        let missing = check(ComparisonTests.result("n", [ingest.value(10)], items: [.memory, .latency, .compute]))
+        #expect(missing.exitCode == 5 && missing.incomplete.count == 1)
+        #expect(check(ComparisonTests.result("n", [recall.missing("没选引擎"), ingest.value(10)], items: [.memory, .latency, .compute])).exitCode == 5)
+        #expect(check(ComparisonTests.result("n", [recall.failed("崩溃"), ingest.value(10)], items: [.memory, .latency, .compute])).exitCode == 5)
+        // 全部不可比（数据集变了）：不完整。
+        #expect(check(ComparisonTests.result("n", [recall.ratio(8, 10), ingest.value(10)], sha: "changed", items: [.memory, .latency, .compute])).exitCode == 5)
+        // 只跑了一部分评价项：范围外的不要求。
+        #expect(check(ComparisonTests.result("n", [ingest.value(10)], items: [.latency])).exitCode == 0)
+        // 运行错误（数据集读不了、场景跑失败）：不完整。
+        var errored = ComparisonTests.result("n", [recall.ratio(8, 10), ingest.value(10)], items: [.memory, .latency, .compute])
+        errored.errors = ["数据集 x 读不了"]
+        #expect(check(errored).exitCode == 5)
+        // 选了隐私却没测到硬性条件：不完整。退化优先于不完整。
+        #expect(check(ComparisonTests.result("n", [recall.ratio(8, 10), ingest.value(10)], items: [.memory, .latency, .compute, .privacy])).exitCode == 5)
+        #expect(check(ComparisonTests.result("n", [recall.ratio(5, 10)], items: [.memory, .latency, .compute])).exitCode == 4)
+    }
+
+    @Test("a metric whose definition changed is not comparable with the old baseline")
+    func definitionChange() throws {
+        let w = MetricWriter(MetricCatalog.searchRecall, datasets: ["d"])
+        var base = ComparisonTests.result("base", [w.ratio(10, 12, variant: "K=5")])
+        base.catalog = base.catalog.map { s in
+            guard s.id == MetricCatalog.searchRecall.id else { return s }
+            var old = s
+            old.definition = "命中至少一条相关结果的题目比例"
+            return old
+        }
+        let new = ComparisonTests.result("new", [w.value(0.4, n: 12, variant: "K=5")])
+        let d = try #require(BenchCompare.compare(base: base, new: new).first)
+        #expect(d.verdict == .notComparable && d.reason?.contains("定义") == true)
     }
 }

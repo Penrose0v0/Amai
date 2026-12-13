@@ -48,6 +48,13 @@ public enum BenchReport {
             "- 选项：" + r.options.keys.sorted().map { "\($0)=`\(r.options[$0]!)`" }.joined(separator: "，"),
             "- 格式：`\(r.schema)`。本报告由 `result.json` 生成；不计算综合总分。", "",
         ]
+        if let errors = r.errors, !errors.isEmpty {
+            lines += ["## ⚠️ 运行错误：结果不完整", "", "下面的部分没有跑完，相关指标缺失或失败；`amai-bench check` 不会把这次结果判为通过。", ""]
+                + errors.map { "- \(escape($0))" } + [""]
+        }
+        if r.repeats > 1 {
+            lines += ["重复 \(r.repeats) 次：数值是各次的均值（± 标准差），每一次的原始测量在 `result.json` 的 `perRepeat`。确定性的压力实验只跑第一次；信息漏斗只列第一次，失败案例标明是第几次。", ""]
+        }
 
         // 隐私硬性条件
         lines += ["## 隐私硬性条件", "", "任何一次违规都单独判为不通过，不被别的指标抵消。", "", "| 条件 | 结论 | 说明 |", "|---|---|---|"]
@@ -124,17 +131,17 @@ public enum BenchReport {
         // 信息漏斗
         if !r.funnels.isEmpty {
             lines += ["", "## 信息漏斗", "",
-                      "同一批事实在各阶段的去向。每一级只统计对那个事实**适用**的（干扰项不该进记忆；没有题目问到的事实不参与问答）；「丢在这一级」指之前各级都到了、这一级没有到。概览里不直接可见不算丢失，只要还能一步读到。"]
-            for f in r.funnels {
-                lines += ["", "### \(f.dataset)（\(f.facts) 个事实，\(f.mode == "perception" ? "正式采集器" : "按构造入库")）", "", "| 阶段 | 适用 | 到达 | 保留率 | 丢在这一级 |", "|---|---|---|---|---|"]
+                      "同一批事实在各阶段的去向。每一级只统计对那个事实**适用**的（干扰项不该进记忆；没有题目问到的事实不参与问答）；「第一处缺口」是第一处适用却没有到达的一级；「最终丢失」是从这一级起后面再没有任何一级到达——中间缺了一级、后面又到达的（例如活动记录里没有、长期记忆里有）只算缺口，不算丢失。概览里不直接可见不算缺口，只要还能一步读到。"]
+            for f in r.funnels where (f.run ?? 1) == 1 {
+                lines += ["", "### \(f.dataset)（\(f.facts) 个事实，\(f.mode == "perception" ? "正式采集器" : "按构造入库")）", "", "| 阶段 | 适用 | 到达 | 保留率 | 第一处缺口 | 最终丢失 |", "|---|---|---|---|---|---|"]
                 for row in f.rows {
                     let rate = row.present.map { row.applicable > 0 ? String(format: "%.0f%%", Double($0) / Double(row.applicable) * 100) : "—" } ?? "未运行"
-                    lines.append("| \(row.stage.title) | \(row.applicable) | \(row.present.map(String.init) ?? "—") | \(rate) | \(row.lostHere.joined(separator: " ")) |")
+                    lines.append("| \(row.stage.title) | \(row.applicable) | \(row.present.map(String.init) ?? "—") | \(rate) | \(row.firstGapHere.joined(separator: " ")) | \(row.lostHere.joined(separator: " ")) |")
                 }
-                lines += ["", "<details><summary>逐个事实</summary>", "", "| 事实 | 应用 | " + FunnelStage.allCases.map(\.title).joined(separator: " | ") + " | 丢失原因 |",
-                          "|---|---|" + FunnelStage.allCases.map { _ in "---" }.joined(separator: "|") + "|---|"]
+                lines += ["", "<details><summary>逐个事实</summary>", "", "| 事实 | 应用 | " + FunnelStage.allCases.map(\.title).joined(separator: " | ") + " | 最终丢失 | 中间缺口 |",
+                          "|---|---|" + FunnelStage.allCases.map { _ in "---" }.joined(separator: "|") + "|---|---|"]
                 for p in f.perFact {
-                    lines.append("| \(p.fact) \(escape(String(p.statement.prefix(28)))) | \(p.app) | \(p.marks.joined(separator: " | ")) | \(p.loss ?? "") |")
+                    lines.append("| \(p.fact) \(escape(String(p.statement.prefix(28)))) | \(p.app) | \(p.marks.joined(separator: " | ")) | \(p.loss ?? "") | \(p.firstGap ?? "") |")
                 }
                 lines += ["", "✓ 到达　✗ 没到　– 不适用　? 这一级没有运行", "", "</details>"]
             }
@@ -187,7 +194,7 @@ public enum BenchReport {
                 let cases = r.failures.filter { $0.item == item }
                 guard !cases.isEmpty else { continue }
                 lines += ["", "### \(item.title)（\(cases.count) 条）", ""]
-                for c in cases.prefix(12) { lines.append("- `\(c.dataset)` **\(c.subject)** \(c.cause)：\(escape(c.detail))") }
+                for c in cases.prefix(12) { lines.append("- \(c.run.map { "〔第 \($0) 次〕" } ?? "")`\(c.dataset)` **\(c.subject)** \(c.cause)：\(escape(c.detail))") }
             }
         }
 

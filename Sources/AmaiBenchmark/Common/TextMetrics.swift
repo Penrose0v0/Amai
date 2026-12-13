@@ -44,17 +44,27 @@ public enum TextMetrics {
 
     /// `needle` 与 `haystack` 中任意一段子串的最小编辑距离（Sellers 算法，半全局对齐）。
     /// 用来判断一行文字是否"近似地"出现在识别结果里：OCR 把"·"认成"•"之类的个别字符错误不应算作信息丢失。
-    public static func bestSubstringDistance(_ needle: [Character], _ haystack: [Character]) -> Int {
+    ///
+    /// `protectDigits`：阿拉伯数字必须原样对齐（数字的替换、插入、删除代价都大于整行长度）。
+    /// 事实的区分字段大多是数字（日期、金额、编号）："12 月 7 日"与"12 月 21 日"只差两个字符，
+    /// 按字符容错会被当成同一句话。只容许数字以外的识别错误，OCR 恰好认错数字时宁可判为没出现。
+    public static func bestSubstringDistance(_ needle: [Character], _ haystack: [Character], protectDigits: Bool = false) -> Int {
         if needle.isEmpty { return 0 }
         if haystack.isEmpty { return needle.count }
+        let blocked = needle.count + 1
+        func cost(_ c: Character) -> Int { protectDigits && c.isASCII && c.isNumber ? blocked : 1 }
         // 列 = needle 的前缀长度；在 haystack 上滑动，起点免费（第 0 行全为 0）。
-        var previous = Array(0...needle.count)
+        var previous = [0]
+        for i in 1...needle.count { previous.append(previous[i - 1] + cost(needle[i - 1])) }
         var current = [Int](repeating: 0, count: needle.count + 1)
         var best = previous[needle.count]
         for h in haystack {
             current[0] = 0
+            let insert = cost(h)
             for i in 1...needle.count {
-                current[i] = needle[i - 1] == h ? previous[i - 1] : 1 + min(previous[i - 1], previous[i], current[i - 1])
+                let n = needle[i - 1]
+                current[i] = n == h ? previous[i - 1]
+                    : min(previous[i - 1] + max(cost(n), insert), previous[i] + insert, current[i - 1] + cost(n))
             }
             best = min(best, current[needle.count])
             if best == 0 { return 0 }

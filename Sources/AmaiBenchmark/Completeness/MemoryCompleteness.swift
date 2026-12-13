@@ -20,8 +20,8 @@ enum MemoryEvaluator {
                     let present = t.present(stage)
                     if stage == .activity { activity.add(present, by) } else { memory.add(present, by) }
                     if !present {
-                        // 丢在哪一级：不一定是记忆生成的问题。
-                        let cause = t.lossStage.map(FactTrace.cause) ?? FactTrace.cause(stage)
+                        // 缺在哪一级：到这一级为止的第一处缺口，不一定是记忆生成的问题。
+                        let cause = FactTrace.cause(t.firstGap(upTo: stage) ?? stage)
                         ctx.add(FailureCase(item: .memory, dataset: run.datasetId, subject: t.fact.id, cause: cause,
                                             detail: "\(t.fact.statement)（\(app)；期望进\(stage == .activity ? "活动记录" : "长期记忆")）"))
                     }

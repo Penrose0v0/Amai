@@ -2,18 +2,29 @@ import Foundation
 
 /// 统一入口：选场景 → 跑正式管线 → 十五个评价项各自从同一批证据里取数 → 汇总成一份 `BenchResult`。
 public enum Bench {
-    /// `datasets/synthetic` 与 `datasets/real-world` 下的共享场景（顶层的 .json，能按 `Scenario` 解码的）。
-    public static func scenarios(_ options: BenchOptions) -> [(scenario: Scenario, dataset: BenchDataset)] {
+    public struct DatasetError: Error, CustomStringConvertible {
+        public var path: String
+        public var reason: String
+        public var description: String { "数据集 \(path) 读不了：\(reason)" }
+    }
+
+    /// `datasets/synthetic` 与 `datasets/real-world` 下的共享场景（顶层的 .json）。
+    /// 读不了或不合格的文件直接报错，不静默跳过：少跑一个场景，结果就不能和基线比。
+    public static func scenarios(_ options: BenchOptions) throws -> [(scenario: Scenario, dataset: BenchDataset)] {
         var out: [(Scenario, BenchDataset)] = []
         for kind in ["synthetic", "real-world"] {
             let directory = options.datasets.appendingPathComponent(kind, isDirectory: true)
             let files = ((try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? [])
                 .filter { $0.pathExtension == "json" }.sorted { $0.lastPathComponent < $1.lastPathComponent }
             for url in files {
-                guard let data = try? Data(contentsOf: url), let scenario = try? JSONDecoder().decode(Scenario.self, from: data) else { continue }
+                let path = "eval/benchmark/datasets/\(kind)/\(url.lastPathComponent)"
+                // 同一目录下不是场景的辅助文件（脱敏误报的句子集）。
+                if url.lastPathComponent == PrivacyEvaluator.benignFile { continue }
+                let scenario: Scenario
+                do { scenario = try Scenario.load(url) } catch { throw DatasetError(path: path, reason: "\(error)") }
                 guard options.wants(scenario: scenario.id) else { continue }
                 out.append((scenario, BenchDataset(
-                    id: scenario.id, kind: kind, path: "eval/benchmark/datasets/\(kind)/\(url.lastPathComponent)", sha256: TextMetrics.sha256(file: url),
+                    id: scenario.id, kind: kind, path: path, sha256: TextMetrics.sha256(file: url),
                     title: scenario.title, facts: scenario.facts.count, mode: "perception"
                 )))
             }
@@ -23,18 +34,21 @@ public enum Bench {
 
     public static func run(_ options: BenchOptions, label: String, repeats: Int, cli: [String: String]) async throws -> BenchResult {
         let git = BenchmarkRunner.gitState()
+        let repeats = max(1, repeats)
         var result = BenchResult(
             runId: options.runDirectory.lastPathComponent, label: label, startedAt: Date(), gitCommit: git.commit, gitDirty: git.dirty,
-            machine: BenchmarkRunner.machine(), repeats: max(1, repeats), options: cli
+            machine: BenchmarkRunner.machine(), repeats: repeats, options: cli
         )
         defer { options.cleanup() }
-        let shared = scenarios(options)
+        let shared = try scenarios(options)
         var perRepeat: [[Measurement]] = []
-        for r in 0..<max(1, repeats) {
+        var singleRun: Set<String> = []
+        var errors: [String] = []
+        for r in 0..<repeats {
             if repeats > 1 { options.log("── 第 \(r + 1)/\(repeats) 次") }
+            let tag: (String) -> String = { repeats > 1 ? "第 \(r + 1) 次：\($0)" : $0 }
             var runs: [ScenarioRun] = []
             for (scenario, _) in shared {
-                try scenario.validate()
                 var o = RunOptions()
                 o.engine = options.engine
                 o.relay = options.relay
@@ -46,41 +60,46 @@ public enum Bench {
                 do {
                     runs.append(try await ScenarioRunner.run(scenario, datasetId: scenario.id, options: o, work: work))
                 } catch {
-                    result.notes.append("场景 \(scenario.id) 运行失败：\(error)")
+                    errors.append(tag("场景 \(scenario.id) 运行失败：\(error)"))
                     options.log("✗ \(scenario.id)：\(error)")
                 }
             }
             let ctx = EvalContext(runs: runs, options: options)
-            await evaluate(ctx, includeStress: r == 0)
+            // 确定性的压力实验只跑第一次（docs/benchmark.md §7.2）；它们的测量合并时原样保留。
+            let stressKeys = await evaluate(ctx, includeStress: r == 0)
+            if r == 0 { singleRun = stressKeys }
             perRepeat.append(ctx.measurements)
+            errors += ctx.errors.map(tag)
+            let run = repeats > 1 ? r + 1 : nil
+            result.failures += ctx.failures.map { var f = $0; f.run = run; return f }
+            result.funnels += runs.map { var f = FunnelTable.build($0, traces: ctx.traces($0)); f.run = run; return f }
+            for note in ctx.notes + runs.flatMap(\.notes) where !result.notes.contains(note) { result.notes.append(note) }
             if r == 0 {
                 result.datasets = shared.map(\.dataset).filter { d in runs.contains { $0.datasetId == d.id } } + ctx.datasets
-                result.funnels = runs.map { FunnelTable.build($0, traces: ctx.traces($0)) }
                 result.confusions = ctx.confusions
                 result.stress = ctx.stress
-                result.failures = ctx.failures
-                result.notes += ctx.notes + runs.flatMap(\.notes)
                 result.resources = runs.flatMap { run in run.resources.map { ResourceRow(dataset: run.datasetId, resources: $0) } }
                 result.details = writeDetails(runs, ctx: ctx, options: options)
             }
             // 每次重复结束都写一次：长时间运行中途中断也保留已完成的部分。
-            result.measurements = merge(perRepeat)
+            result.measurements = merge(perRepeat, singleRun: singleRun, catalog: result.catalog)
+            result.perRepeat = repeats > 1 ? perRepeat : nil
+            result.errors = errors.isEmpty ? nil : errors
             result.gates = gates(result)
             try write(result, to: options.runDirectory)
         }
         if shared.isEmpty, result.stress.isEmpty { result.notes.append("没有找到要运行的场景（--scenario 过滤之后为空）") }
-        if !FileManager.default.fileExists(atPath: options.datasets.appendingPathComponent("real-world").path)
-            || (scenarios(options).filter { $0.dataset.kind == "real-world" }).isEmpty {
+        if (try scenarios(options)).filter({ $0.dataset.kind == "real-world" }).isEmpty {
             result.notes.append("真实场景（real-world）数据集为空：需要用户本人对真实使用片段做脱敏与人工标注（格式见 eval/benchmark/datasets/real-world/README.md）。本次所有结果都来自合成与压力数据。")
         }
         result.finishedAt = Date()
-        result.measurements = merge(perRepeat)
-        result.gates = gates(result)
         try write(result, to: options.runDirectory)
         return result
     }
 
-    static func evaluate(_ ctx: EvalContext, includeStress: Bool) async {
+    /// 跑各评价项；返回只在这一次里跑的压力实验产生的测量（合并重复运行时原样保留）。
+    @discardableResult
+    static func evaluate(_ ctx: EvalContext, includeStress: Bool) async -> Set<String> {
         let o = ctx.options
         if o.wants(.capture) { CaptureEvaluator.evaluate(ctx) }
         if o.wants(.retention) { RetentionEvaluator.evaluate(ctx) }
@@ -97,36 +116,89 @@ public enum Bench {
         if o.wants(.latency) { EfficiencyEvaluator.latency(ctx) }
         if o.wants(.model) { EfficiencyEvaluator.model(ctx) }
         if o.wants(.qa) { QAEvaluator.evaluate(ctx) }
-        if includeStress {
-            await StressSuite.runAll(ctx)
-            await MemoryScenarioSet.evaluate(ctx)
-        }
+        // memory17 用真实模型生成，有随机性：每次重复都跑。
+        await MemoryScenarioSet.evaluate(ctx)
+        guard includeStress else { return [] }
+        let before = Set(ctx.measurements.map(\.key))
+        await StressSuite.runAll(ctx)
+        return Set(ctx.measurements.map(\.key)).subtracting(before)
     }
 
-    /// 重复运行的合并：数值取均值，保留每次的值与标准差；区间是 均值 ± 1.96·标准误。只跑了一次时原样返回。
-    static func merge(_ repeats: [[Measurement]]) -> [Measurement] {
-        guard let first = repeats.first else { return [] }
-        guard repeats.count > 1 else { return first }
-        // 压力实验等只在第一次运行里有的测量原样保留。
-        return first.map { m in
-            let all = repeats.compactMap { $0.first { $0.key == m.key } }
-            let values = all.compactMap(\.value)
-            guard all.count > 1, values.count > 1 else { return m }
-            var out = m
+    /// 重复运行的合并。
+    ///
+    /// - 只在一次里跑的测量（`singleRun`，确定性的压力实验）原样保留。
+    /// - 其余每次都应当有：任何一次失败，合并结果就是失败；有几次没有值时用有值的几次求均值，并写明缺了几次。
+    /// - 隐私硬性条件：任何一次没有测到，合并结果就没有数值（硬性条件记为未测，不是通过）；任何一次有违规，均值就大于 0（不通过）。
+    /// - 数值取均值，保留每次的值与标准差，区间是 均值 ± 1.96·标准误；分组统计把各次的分子分母相加。
+    /// 每一次的原始测量另存在 `BenchResult.perRepeat`。
+    static func merge(_ repeats: [[Measurement]], singleRun: Set<String> = [], catalog: [MetricSpec] = MetricCatalog.all) -> [Measurement] {
+        guard repeats.count > 1 else { return repeats.first ?? [] }
+        var order: [String] = []
+        var byKey: [String: [Int: Measurement]] = [:]
+        for (i, ms) in repeats.enumerated() {
+            for m in ms {
+                if byKey[m.key] == nil { order.append(m.key) }
+                if byKey[m.key]?[i] == nil { byKey[m.key, default: [:]][i] = m }
+            }
+        }
+        return order.map { key in
+            let present = byKey[key]!
+            let first = present[present.keys.min()!]!
+            if singleRun.contains(key) { return first }
+            let spec = catalog.first { $0.id == first.metric }
+            let all = (0..<repeats.count).map { present[$0] }
+            let absent = all.enumerated().filter { $0.element == nil }.map { $0.offset + 1 }
+            if let failed = all.enumerated().first(where: { $0.element?.status == .failed }) {
+                var out = failed.element!
+                out.note = "第 \(failed.offset + 1) 次失败：\(out.note ?? "")"
+                return out
+            }
+            let measured = all.compactMap { $0 }.filter { $0.status == .measured && $0.value != nil }
+            guard var out = measured.first else {
+                var out = first
+                if !absent.isEmpty { out.note = [out.note, "第 \(absent.map(String.init).joined(separator: "、")) 次没有这项测量"].compactMap { $0 }.joined(separator: "；") }
+                return out
+            }
+            let missing = all.enumerated().filter { $0.element == nil || $0.element!.status != .measured || $0.element!.value == nil }.map { $0.offset + 1 }
+            if spec?.hardGate == true, !missing.isEmpty {
+                out.status = .notMeasured
+                out.value = nil
+                out.interval = nil
+                out.note = "第 \(missing.map(String.init).joined(separator: "、")) 次没有测到：硬性条件不能只凭其余几次判为通过"
+                return out
+            }
+            let values = measured.map { $0.value! }
             let mean = values.reduce(0, +) / Double(values.count)
             out.value = mean
             out.samples = values
             out.sd = Stats.standardDeviation(values)
-            if let sd = out.sd {
+            out.interval = out.sd.map { sd in
                 let half = 1.96 * sd / Double(values.count).squareRoot()
-                out.interval = [mean - half, mean + half]
-            }
-            let nums = all.compactMap(\.numerator), dens = all.compactMap(\.denominator)
-            if nums.count == all.count { out.numerator = nums.reduce(0, +) / Double(nums.count) }
-            if dens.count == all.count { out.denominator = dens.reduce(0, +) / Double(dens.count) }
-            out.note = [m.note, "重复 \(values.count) 次的均值；分组统计与分布来自第一次"].compactMap { $0 }.joined(separator: "；")
-            if values.count < all.count { out.note! += "；\(all.count - values.count) 次没有值" }
+                return [mean - half, mean + half]
+            } ?? out.interval
+            let nums = measured.compactMap(\.numerator), dens = measured.compactMap(\.denominator)
+            if nums.count == measured.count { out.numerator = nums.reduce(0, +) / Double(nums.count) }
+            if dens.count == measured.count { out.denominator = dens.reduce(0, +) / Double(dens.count) }
+            out.breakdowns = pooled(measured.map(\.breakdowns), direction: spec?.direction ?? .info) ?? out.breakdowns
+            var note = [first.note, "重复 \(values.count) 次的均值（分子、分母是每次的平均）；分组统计合并了各次的分子分母；分布来自第一次"]
+            if !missing.isEmpty { note.append("第 \(missing.map(String.init).joined(separator: "、")) 次没有值，只用了其余 \(values.count) 次") }
+            out.note = note.compactMap { $0 }.joined(separator: "；")
             return out
+        }
+    }
+
+    /// 各次的分组统计相加（同样的分组维度时）；维度对不上时为 nil。
+    static func pooled(_ runs: [[Breakdown]], direction: MetricDirection) -> [Breakdown]? {
+        guard let first = runs.first, !first.isEmpty, runs.allSatisfy({ $0.map(\.by) == first.map(\.by) }) else { return nil }
+        return first.indices.map { i in
+            var sums: [String: (Double, Double)] = [:]
+            for run in runs {
+                for g in run[i].groups {
+                    let s = sums[g.key] ?? (0, 0)
+                    sums[g.key] = (s.0 + g.numerator, s.1 + g.denominator)
+                }
+            }
+            return Breakdown(by: first[i].by, counts: sums.map { ($0.key, $0.value.0, $0.value.1) }, direction: direction)
         }
     }
 

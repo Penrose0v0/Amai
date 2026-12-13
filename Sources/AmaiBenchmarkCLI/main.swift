@@ -188,7 +188,8 @@ amai-bench：Amai 的统一 Benchmark（docs/benchmark.md）。四个维度、�
                  [--qa-model 名字] [--judge-model 名字] [--classifier-model 名字]
   amai-bench report <运行目录或 result.json>          按 result.json 重新生成 report.md
   amai-bench compare <基线> <新版> [--output 对比.md]   两次运行的差异
-  amai-bench check <新版> [--baseline <运行目录>]       回归检测：有指标变差或隐私硬性条件不通过时退出码为 4
+  amai-bench check <新版> [--baseline <运行目录>]       回归检测：退出码 0 通过；4 有指标变差或隐私硬性条件不通过；
+                                                      5 没有变差但结果不完整（运行错误、基线范围内的测量缺失或失败、与基线不可比）
   amai-bench baseline [set <运行目录>]                 查看 / 登记当前基线（eval/benchmark/results/baseline.json）
   amai-bench list [metrics|datasets]                  指标目录、数据集
   amai-bench probe <场景.json> [--mode perception|direct]   把一个场景跑过采集与入库，打印每个事实的去向
@@ -313,7 +314,8 @@ case "run":
             print("隐私硬性条件 · \(result.spec(g.metric)?.name ?? g.metric)：\(g.passed.map { $0 ? "通过" : "不通过" } ?? "未测")（\(g.detail)）")
         }
         print("结果：\(runDirectory.appendingPathComponent("result.json").path)\n报告：\(runDirectory.appendingPathComponent("report.md").path)")
-        exit(result.notes.contains { $0.contains("运行失败") } ? 3 : 0)
+        if let errors = result.errors { print("运行错误 \(errors.count) 处：结果不完整"); for e in errors { print("  ✗ \(e)") } }
+        exit(result.errors == nil ? 0 : 3)
     } catch {
         fail("\(error)")
     }
@@ -352,8 +354,10 @@ case "check":
         guard let baseline = baselineArg.map(path) ?? registeredBaseline(root) else { fail("没有登记基线：用 --baseline 指定，或先运行 amai-bench baseline set <运行目录>") }
         let base = try Bench.load(baseline)
         let deltas = BenchCompare.compare(base: base, new: new)
+        let outcome = BenchCompare.check(base: base, new: new, deltas: deltas)
         print(BenchCompare.markdown(base: base, new: new, deltas: deltas, heading: "# 回归检测"))
-        exit(BenchCompare.hasRegression(deltas, new: new) ? 4 : 0)
+        print(BenchCompare.checkMarkdown(outcome))
+        exit(outcome.exitCode)
     } catch {
         fail("\(error)")
     }
@@ -386,7 +390,9 @@ case "list":
     let root = repositoryRoot()
     if args.first == "datasets" {
         let options = BenchOptions(repository: root, runDirectory: root)
-        for (scenario, dataset) in Bench.scenarios(options) {
+        let shared: [(scenario: Scenario, dataset: BenchDataset)]
+        do { shared = try Bench.scenarios(options) } catch { fail("\(error)") }
+        for (scenario, dataset) in shared {
             print("\(dataset.kind)\t\(scenario.id)\t\(scenario.facts.count) 个事实\t\(scenario.title)")
         }
         let stress = (try? FileManager.default.contentsOfDirectory(atPath: root.appendingPathComponent("eval/benchmark/datasets/stress").path)) ?? []

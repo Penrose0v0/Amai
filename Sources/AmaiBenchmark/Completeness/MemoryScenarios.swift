@@ -14,15 +14,17 @@ enum MemoryScenarioSet {
         let o = ctx.options
         guard o.scenarios?.contains(id) == true else { return }
         guard let engine = o.engine else {
-            ctx.note("memory17 需要记忆生成引擎（--engine）：没有运行")
+            ctx.error("memory17 需要记忆生成引擎（--engine）：没有运行")
             return
         }
         let dev = o.repository.appendingPathComponent("eval/memory/scenarios.json"), heldout = o.repository.appendingPathComponent("eval/memory/heldout.json")
-        guard let a = try? MemoryEvaluation.load(dev), let b = try? MemoryEvaluation.load(heldout) else {
-            ctx.note("memory17：读不到 eval/memory 下的场景")
+        var scenarios: [EvalScenario]
+        do {
+            scenarios = try MemoryEvaluation.load(dev) + MemoryEvaluation.load(heldout)
+        } catch {
+            ctx.error("memory17：eval/memory 下的场景读不了：\(error)")
             return
         }
-        var scenarios = a + b
         if let only = o.memoryScenarios { scenarios = scenarios.filter { only.contains($0.name) } }
         ctx.add(BenchDataset(id: id, kind: "synthetic", path: "eval/memory/{scenarios,heldout}.json", sha256: TextMetrics.sha256(file: dev) + TextMetrics.sha256(file: heldout),
                              title: "记忆整理场景 \(scenarios.count) 个（锚点期望；每 5 分钟一次的屏幕文字，按构造入库）", facts: scenarios.reduce(0) { $0 + ($1.facts ?? []).count }, mode: "direct"))
@@ -52,7 +54,7 @@ enum MemoryScenarioSet {
                     ctx.add(FailureCase(item: note.contains("不应出现") ? .factuality : (note.contains("仍有效") ? .consistency : .memory), dataset: id, subject: scenario.name, cause: "锚点评分", detail: note))
                 }
             } catch {
-                ctx.note("memory17 的场景 \(scenario.name) 运行失败：\(error)")
+                ctx.error("memory17 的场景 \(scenario.name) 运行失败：\(error)")
             }
         }
         await engine.unload()

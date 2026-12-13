@@ -28,10 +28,16 @@ enum AccessibilityEvaluator {
 
         // 检索。
         let samples = ctx.runs.flatMap { run in run.searches.filter { $0.relevantTotal > 0 }.map { (run.datasetId, $0) } }
+        let searchConditions = "searchObservations，关键词任一命中（match = any）"
         for k in [1, 5, 10] {
-            var recall = Tally()
-            for (dataset, s) in samples { recall.add(s.hits.prefix(k).contains { $0.relevant }, ["scenario": dataset]) }
-            ctx.add(recall.measurement(ctx.writer(MetricCatalog.searchRecall, conditions: "searchObservations，关键词任一命中（match = any）"), variant: "K=\(k)"))
+            var hit = Tally()
+            for (dataset, s) in samples { hit.add(s.hits.prefix(k).contains { $0.relevant }, ["scenario": dataset]) }
+            ctx.add(hit.measurement(ctx.writer(MetricCatalog.searchHit, conditions: searchConditions), variant: "K=\(k)"))
+            let recalls = samples.compactMap { $0.1.recall(at: k) }
+            let relevant = samples.map(\.1.relevantTotal)
+            let m = ctx.writer(MetricCatalog.searchRecall, conditions: searchConditions).samples(recalls, variant: "K=\(k)",
+                note: "每题的相关内容 \(relevant.min() ?? 0)–\(relevant.max() ?? 0) 条（共 \(relevant.reduce(0, +)) 条）；K 小于相关内容数的题，Recall@K 到不了 1")
+            ctx.add(m)
         }
         for (dataset, s) in samples where !s.hits.prefix(10).contains(where: \.relevant) {
             ctx.add(FailureCase(item: .accessibility, dataset: dataset, subject: s.question, cause: "检索前 10 条里没有答案", detail: "检索词「\(s.query)」，返回 \(s.hits.count) 条"))

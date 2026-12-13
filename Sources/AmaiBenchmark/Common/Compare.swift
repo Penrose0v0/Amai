@@ -43,7 +43,10 @@ public enum BenchCompare {
                 continue
             }
             d.delta = y - x
-            if o.groundTruth != n.groundTruth {
+            if let a = base.spec(m.metric), let b = new.spec(m.metric), a.definition != b.definition || a.formula != b.formula || a.unit != b.unit {
+                d.verdict = .notComparable
+                d.reason = "指标的定义或公式变了"
+            } else if o.groundTruth != n.groundTruth {
                 d.verdict = .notComparable
                 d.reason = "Ground Truth 来源不同：\(o.groundTruth.label) → \(n.groundTruth.label)"
             } else if Set(o.datasets) != Set(n.datasets) || n.datasets.contains(where: { oldDigests[$0] != newDigests[$0] }) {
@@ -82,9 +85,66 @@ public enum BenchCompare {
         return out
     }
 
-    /// 回归检测的结论：有变差的指标，或新版本有不通过的硬性条件。
-    public static func hasRegression(_ deltas: [MeasurementDelta], new: BenchResult) -> Bool {
-        deltas.contains { $0.verdict == .regressed } || new.gates.contains { $0.passed == false }
+    /// 回归检测的结论。
+    public struct CheckOutcome: Sendable {
+        /// 变差的指标。
+        public var regressions: [MeasurementDelta]
+        /// 不通过的隐私硬性条件。
+        public var failedGates: [GateResult]
+        /// 让这次检测不能下"没有退化"结论的地方：运行错误、该测而没测到或失败的测量、与基线不可比的测量、未测的硬性条件。
+        public var incomplete: [String]
+
+        public var passed: Bool { regressions.isEmpty && failedGates.isEmpty && incomplete.isEmpty }
+        /// 0 通过；4 有退化或硬性条件不通过；5 没有退化但结果不完整（不能当作通过）。
+        public var exitCode: Int32 { !regressions.isEmpty || !failedGates.isEmpty ? 4 : (incomplete.isEmpty ? 0 : 5) }
+    }
+
+    /// 回归检测。
+    ///
+    /// 「必要的测量」= 基线里有数值、并且落在新运行范围里的测量：评价项在新运行选中的评价项里，
+    /// 用到的数据集都在新运行选中的场景里（没有用 --scenario 过滤时是全部）。
+    /// 合法的 N/A（GPU 时间等）在基线里本来就没有数值，不算必要；基线之后新增的测量也不算。
+    public static func check(base: BenchResult, new: BenchResult, deltas: [MeasurementDelta]) -> CheckOutcome {
+        var incomplete = (new.errors ?? []).map { "运行错误：\($0)" }
+        let items = Set((new.options["items"] ?? "").split(separator: ",").compactMap { EvalItem(rawValue: String($0)) })
+        let scenarios = new.options["scenarios"].flatMap { $0 == "all" ? nil : Set($0.split(separator: ",").map(String.init)) }
+        func inScope(_ m: Measurement) -> Bool {
+            guard let spec = base.spec(m.metric) ?? new.spec(m.metric), items.contains(spec.item) else { return false }
+            return scenarios.map { Set(m.datasets).isSubset(of: $0) } ?? true
+        }
+        let byKey = Dictionary(deltas.map { ($0.key, $0) }, uniquingKeysWith: { a, _ in a })
+        let newByKey = Dictionary(new.measurements.map { ($0.key, $0) }, uniquingKeysWith: { a, _ in a })
+        func name(_ m: Measurement) -> String { "\((new.spec(m.metric) ?? base.spec(m.metric))?.name ?? m.metric)\(m.variant.map { "〔\($0)〕" } ?? "")" }
+        for m in base.measurements where m.status == .measured && inScope(m) {
+            guard let n = newByKey[m.key] else { incomplete.append("\(name(m))：新运行里没有这项测量"); continue }
+            switch n.status {
+            case .measured:
+                if byKey[m.key]?.verdict == .notComparable { incomplete.append("\(name(m))：与基线不可比（\(byKey[m.key]?.reason ?? "")）") }
+            case .failed: incomplete.append("\(name(m))：失败（\(n.note ?? "")）")
+            case .notMeasured, .notApplicable: incomplete.append("\(name(m))：基线有数值，这次没有（\(n.note ?? "")）")
+            }
+        }
+        for n in new.measurements where n.status == .failed && base.measurements.first(where: { $0.key == n.key })?.status != .measured {
+            incomplete.append("\(name(n))：失败（\(n.note ?? "")）")
+        }
+        if items.contains(.privacy) {
+            for g in new.gates where g.passed == nil { incomplete.append("隐私硬性条件 \(new.spec(g.metric)?.name ?? g.metric) 没有测到（\(g.detail)）") }
+        }
+        return CheckOutcome(regressions: deltas.filter { $0.verdict == .regressed }, failedGates: new.gates.filter { $0.passed == false }, incomplete: incomplete)
+    }
+
+    public static func checkMarkdown(_ outcome: CheckOutcome) -> String {
+        var lines = ["## 结论", ""]
+        if outcome.passed {
+            lines.append("✅ 通过：没有指标变差，隐私硬性条件全部通过，基线范围内的测量都完成了。")
+        } else {
+            if !outcome.failedGates.isEmpty { lines.append("❌ 隐私硬性条件不通过：\(outcome.failedGates.map(\.metric).joined(separator: "、"))") }
+            if !outcome.regressions.isEmpty { lines.append("❌ 变差 \(outcome.regressions.count) 项（见上表）") }
+            if !outcome.incomplete.isEmpty {
+                lines += ["⚠️ 结果不完整（\(outcome.incomplete.count) 处）：不能据此判断没有退化", ""] + outcome.incomplete.map { "- \($0)" }
+            }
+        }
+        return lines.joined(separator: "\n") + "\n"
     }
 
     public static func markdown(base: BenchResult, new: BenchResult, deltas: [MeasurementDelta], heading: String = "# Benchmark 对比") -> String {

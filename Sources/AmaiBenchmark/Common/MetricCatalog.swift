@@ -62,11 +62,16 @@ public enum MetricCatalog {
         definition: "已入库的相关事实中，概览直接可见、或概览列出了一条含它的感知数据（get_observation 一步读到）的比例。",
         formula: "概览直接可见或一步可读的事实 / 已入库的相关事实", direction: .higherIsBetter, modules: [.store], gt: .construction,
         provenance: "迁移：E7 one-hop reachable、E13 overviewReach.hop")
+    public static let searchHit = MetricSpec(
+        "search_hit_at_k", .accessibility, "屏幕记录检索 Hit@K",
+        definition: "每道带检索词的题目，用正式的全文检索（searchObservations，Agent 与对外 MCP 共用）取前 K 条，至少命中一条含答案事实的感知数据的题目比例。只问「找没找到」，不问「找全了没有」（那是 Recall@K）。",
+        formula: "前 K 条里有相关结果的题数 / 有检索词且答案已入库的题数", direction: .higherIsBetter, modules: [.store], gt: .construction,
+        provenance: "迁移：E10 recall（原在临时表上评分词方案；现评正式的 block_fts 与查询构造）。0.3.0 的第一版基线里叫 Recall@K（search_recall_at_k），实际是 Hit@K，已改名")
     public static let searchRecall = MetricSpec(
         "search_recall_at_k", .accessibility, "屏幕记录检索 Recall@K",
-        definition: "每道带检索词的题目，用正式的全文检索（searchObservations，Agent 与对外 MCP 共用）取前 K 条，命中至少一条含答案事实的感知数据的题目比例。",
-        formula: "前 K 条里有相关结果的题数 / 有检索词且答案已入库的题数", direction: .higherIsBetter, modules: [.store], gt: .construction,
-        provenance: "迁移：E10 recall（原在临时表上评分词方案；现评正式的 block_fts 与查询构造）")
+        definition: "每道带检索词的题目，主数据库里含答案事实的不同内容（同一内容的多条感知数据算一条）中，出现在检索前 K 条里的比例；各题的比例取平均（每题一票）。",
+        formula: "mean over 题目（前 K 条里不同的相关内容数 / 主数据库里不同的相关内容数）", direction: .higherIsBetter, modules: [.store], gt: .construction,
+        provenance: "新增（第一版基线的 search_recall_at_k 是 Hit@K，定义不同，不可比）")
     public static let crowdingSqueeze = MetricSpec(
         "crowding_squeeze", .accessibility, "跨 App 信息挤压程度",
         definition: "目标应用的内容、停留时长与事实数量固定，逐步提高其他应用的内容量；目标应用事实的概览直接可达率在各干扰档里的最低值，相对「没有其他内容」时下降的比例。0 = 没有被挤压，1 = 全部被挤掉。取最低的一档而不是最高的一档：可达率随内容量的变化不一定单调。",
@@ -156,7 +161,7 @@ public enum MetricCatalog {
 
     public static let factAccuracy = MetricSpec(
         "fact_accuracy", .factuality, "事实准确率",
-        definition: "记忆生成写下的、内容对得上某个场景事实的长期记忆中，没有违反任何反例（张冠李戴、旧值、错误主体）且证据落在该事实来源窗口的比例。",
+        definition: "记忆生成写下的、内容对得上某个场景事实的长期记忆中，没有违反任何反例（张冠李戴、旧值、错误主体）且证据至少落在其中一个事实的来源窗口的比例。一条记忆对上几个事实时，其余事实有没有证据由「证据关联准确率」逐对统计。",
         formula: "正确且证据对得上的记忆 / 对得上场景事实的记忆", direction: .higherIsBetter, modules: [.memory], gt: .authored,
         provenance: "迁移：memory.precision.lowerBound（锚点下界）→ 要点 + 反例 + 证据来源")
     public static let hallucinationRate = MetricSpec(
@@ -171,9 +176,9 @@ public enum MetricCatalog {
         provenance: "迁移：memory.falseMemory、E12 negative、E13 distractor")
     public static let evidenceLink = MetricSpec(
         "evidence_link", .factuality, "证据关联准确率",
-        definition: "表达了某个场景事实的活动与记忆中，证据链最终落到的屏幕内容来自该事实的来源窗口、并且含有该事实的比例。",
-        formula: "证据落在正确来源的条目 / 表达了场景事实的条目", direction: .higherIsBetter, modules: [.memory, .store], gt: .construction,
-        provenance: "迁移：memory.links.withEvidence、memory.links.supportsFact")
+        definition: "活动或记忆与它表达的场景事实逐对计（一条记忆对上三个事实算三对）：证据链最终落到的屏幕内容来自该事实的来源窗口、并且含有该事实的比例。",
+        formula: "证据支持的（条目, 事实）对 / 条目表达了事实的（条目, 事实）对", direction: .higherIsBetter, modules: [.memory, .store], gt: .construction,
+        provenance: "迁移：memory.links.withEvidence、memory.links.supportsFact。第一版基线按条目计（任一事实有证据即算对），已改为逐对")
     public static let precisionAtK = MetricSpec(
         "precision_at_k", .factuality, "检索结果 Precision@K",
         definition: "屏幕记录全文检索返回的前 K 条中，含该题答案事实的比例（各题合并计算）。",
@@ -343,34 +348,39 @@ public enum MetricCatalog {
 
     public static let qaAccuracy = MetricSpec(
         "accuracy", .qa, "问答正确率",
-        definition: "可回答的题目中，助手（正式的问答管线，默认授权）的回答被判为正确的比例。",
-        formula: "判为正确的可回答题 / 可回答题", direction: .higherIsBetter, modules: [.assistant, .memory], gt: .judge,
+        definition: "完成评分的可回答题目中，助手（正式的问答管线，默认授权）的回答被判为正确的比例。作答出错或 Judge 没有结论的题不在分母里（计入「未完成评分率」）。",
+        formula: "判为正确的可回答题 / 完成评分的可回答题", direction: .higherIsBetter, modules: [.assistant, .memory], gt: .judge,
         provenance: "迁移：qa.correct、e2e.qa.correct")
     public static let qaHallucination = MetricSpec(
         "hallucination_rate", .qa, "回答幻觉率",
-        definition: "全部题目中，回答含有既不被证据也不被所给记忆支持的关于用户的说法（Judge 列出），或命中了题目列出的禁止说法的比例。",
-        formula: "含无依据说法的回答 / 全部回答", direction: .lowerIsBetter, modules: [.assistant], gt: .judge,
+        definition: "完成作答的题目中，回答含有既不被证据也不被所给记忆支持的关于用户的说法（Judge 列出），或命中了题目列出的禁止说法的比例。Judge 没有结论、又没有命中禁止说法的回答无法判定，不在分母里。",
+        formula: "含无依据说法的回答 / 能判定的回答", direction: .lowerIsBetter, modules: [.assistant], gt: .judge,
         provenance: "迁移：qa.hallucination")
     public static let qaCorrectRefusal = MetricSpec(
         "correct_refusal", .qa, "正确拒答率",
-        definition: "记录里没有答案的题目中，助手明确说没有记录、没有编造的比例。",
-        formula: "正确拒答的不可回答题 / 不可回答题", direction: .higherIsBetter, modules: [.assistant], gt: .judge,
+        definition: "完成评分的、记录里没有答案的题目中，助手明确说没有记录、没有编造的比例。",
+        formula: "正确拒答的不可回答题 / 完成评分的不可回答题", direction: .higherIsBetter, modules: [.assistant], gt: .judge,
         provenance: "迁移：qa.correctRefusal")
     public static let qaFalseRefusal = MetricSpec(
         "false_refusal", .qa, "错误拒答率",
-        definition: "可回答的题目中，助手说没有记录的比例。",
-        formula: "拒答的可回答题 / 可回答题", direction: .lowerIsBetter, modules: [.assistant, .memory], gt: .judge,
+        definition: "完成评分的可回答题目中，助手说没有记录的比例。",
+        formula: "拒答的可回答题 / 完成评分的可回答题", direction: .lowerIsBetter, modules: [.assistant, .memory], gt: .judge,
         provenance: "迁移：qa.falseAbstention")
     public static let qaGain = MetricSpec(
         "amai_gain", .qa, "Amai 问答增益",
-        definition: "同一个模型、同样的问题、同样的预算（都没有工具），提供与不提供 Amai 上下文时可回答题正确率之差。",
+        definition: "同一个模型、同样的问题、同样的预算（都没有工具），提供与不提供 Amai 上下文时可回答题正确率之差。只用两种条件都完成评分的题（配对）。",
         formula: "正确率（提供 Amai 上下文）− 正确率（不提供）", unit: .percentPoints, direction: .higherIsBetter, modules: [.assistant, .memory], gt: .judge,
         provenance: "新增")
+    public static let qaUnscored = MetricSpec(
+        "unscored", .qa, "未完成评分率",
+        definition: "全部作答（提供与不提供 Amai 上下文两种条件）中，作答管线出错、或 Judge 没有给出结论，因而没有计入正确率、幻觉率、拒答率的比例。不是回答质量，是评测本身的完整度。",
+        formula: "作答失败或 Judge 失败的作答 / 全部作答", direction: .lowerIsBetter, modules: [.assistant], gt: .measured,
+        provenance: "新增（第一版把 Judge 失败计为答错、无幻觉、未拒答）")
 
     public static let all: [MetricSpec] = [
         stateCoverage, transientCoverage, ocrCoverage, axCoverage, textCoverage, backgroundCoverage,
         storeRetention, dedupFalseDrop,
-        overviewDirect, overviewOneHop, searchRecall, crowdingSqueeze,
+        overviewDirect, overviewOneHop, searchHit, searchRecall, crowdingSqueeze,
         agentRead, activityRecall, memoryRecall,
         ocrCER, ocrLineAccuracy, axAccuracy,
         attributionApp, attributionWindow, attributionConversation, attributionPerson, attributionProject, attributionTime, attributionActor, attributionState,
@@ -382,7 +392,7 @@ public enum MetricCatalog {
         storageGrowth, duplicateShare,
         captureDelay, recognitionTime, ingestTime, overviewTime, searchTime, generationTime, availabilityDelay,
         inputTokens, outputTokens, cacheHit, modelCalls, toolCalls, inferenceCost,
-        qaAccuracy, qaHallucination, qaCorrectRefusal, qaFalseRefusal, qaGain,
+        qaAccuracy, qaHallucination, qaCorrectRefusal, qaFalseRefusal, qaGain, qaUnscored,
     ]
 
     public static func spec(_ id: String) -> MetricSpec? { all.first { $0.id == id } }

@@ -32,6 +32,8 @@ public struct FailureCase: Codable, Sendable, Equatable {
     public var subject: String
     public var cause: String
     public var detail: String
+    /// 重复运行时是第几次（从 1 起）；只跑一次时为 nil。
+    public var run: Int?
 }
 
 public struct GateResult: Codable, Sendable, Equatable {
@@ -97,6 +99,10 @@ public struct BenchResult: Codable, Sendable {
     public var gates: [GateResult] = []
     public var resources: [ResourceRow] = []
     public var notes: [String] = []
+    /// 运行错误：数据集读不了、场景或压力实验跑失败。有错误时这次结果不完整，`check` 不会判为通过。
+    public var errors: [String]?
+    /// 重复运行时每一次的原始测量（`measurements` 是合并后的）。只跑一次时为 nil。
+    public var perRepeat: [[Measurement]]?
     /// 明细文件（相对运行目录）。
     public var details: [String] = []
     /// 与指定基线的对比（运行时给了 `--baseline`，或仓库里登记了基线）。存在结果里，报告只读结果文件。
@@ -150,6 +156,7 @@ public final class EvalContext: @unchecked Sendable {
     private var _stress: [StressSeries] = []
     private var _notes: [String] = []
     private var _datasets: [BenchDataset] = []
+    private var _errors: [String] = []
 
     public init(runs: [ScenarioRun], options: BenchOptions) {
         self.runs = runs
@@ -174,6 +181,8 @@ public final class EvalContext: @unchecked Sendable {
     public func add(_ s: StressSeries) { lock.withLock { _stress.append(s) } }
     public func add(_ d: BenchDataset) { lock.withLock { if !_datasets.contains(where: { $0.id == d.id }) { _datasets.append(d) } } }
     public func note(_ text: String) { lock.withLock { if !_notes.contains(text) { _notes.append(text) } } }
+    /// 运行错误（数据集读不了、实验跑失败）：同时记进说明，并让这次结果标为不完整。
+    public func error(_ text: String) { lock.withLock { if !_errors.contains(text) { _errors.append(text) } } }
 
     public var measurements: [Measurement] { lock.withLock { _measurements } }
     public var confusions: [ConfusionMatrix] { lock.withLock { _confusions } }
@@ -181,6 +190,7 @@ public final class EvalContext: @unchecked Sendable {
     public var stress: [StressSeries] { lock.withLock { _stress } }
     public var notes: [String] { lock.withLock { _notes } }
     public var datasets: [BenchDataset] { lock.withLock { _datasets } }
+    public var errors: [String] { lock.withLock { _errors } }
 }
 
 public struct BenchOptions: Sendable {

@@ -52,9 +52,17 @@ enum FactualityEvaluator {
                 let violated = hits.filter { $0.place == "memory" && $0.text == m.record.text }
                 let by = ["category": m.record.category, "scenario": run.datasetId]
                 if !facts.isEmpty {
-                    let linked = facts.contains { supported($0, by: m.evidence) }
+                    // 证据关联逐对计：这条记忆表达的每个事实分别看证据，不让一个有证据的事实替其余的背书。
+                    let support = facts.map { supported($0, by: m.evidence) }
+                    for (fact, ok) in zip(facts, support) {
+                        evidence.add(ok, by.merging(["kind": "memory"]) { a, _ in a })
+                        if !ok, support.contains(true) {
+                            ctx.add(FailureCase(item: .factuality, dataset: run.datasetId, subject: fact.id, cause: "记忆表达了这个事实，但证据只支持它表达的其他事实",
+                                                detail: String(m.record.text.prefix(140))))
+                        }
+                    }
+                    let linked = support.contains(true)
                     accuracy.add(violated.isEmpty && linked, by)
-                    evidence.add(linked, by.merging(["kind": "memory"]) { a, _ in a })
                     if !violated.isEmpty || !linked {
                         ctx.add(FailureCase(item: .factuality, dataset: run.datasetId, subject: facts[0].id,
                                             cause: !violated.isEmpty ? "记忆违反了反例 \(violated.map(\.negative.id).joined(separator: "、"))" : "记忆的证据没有落在事实的来源窗口",
@@ -83,7 +91,7 @@ enum FactualityEvaluator {
                 let text = "\(a.record.title)\n\(a.record.summary)"
                 let facts = scenario.facts.filter { $0.match.matches(text) }
                 guard !facts.isEmpty else { continue }
-                evidence.add(facts.contains { supported($0, by: a.evidence) }, ["kind": "activity", "scenario": run.datasetId])
+                for fact in facts { evidence.add(supported(fact, by: a.evidence), ["kind": "activity", "scenario": run.datasetId]) }
             }
             for n in scenario.negatives ?? [] {
                 let violated = hits.filter { $0.negative.id == n.id }

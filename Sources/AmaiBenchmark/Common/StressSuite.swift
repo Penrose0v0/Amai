@@ -60,7 +60,7 @@ enum StressSuite {
                 }
                 try? FileManager.default.removeItem(at: run.directory.deletingLastPathComponent())
             } catch {
-                ctx.note("压力实验 \(spec.id) 在 \(spec.variable) = \(format(level)) 时失败：\(error)")
+                ctx.error("压力实验 \(spec.id) 在 \(spec.variable) = \(format(level)) 时失败：\(error)")
             }
         }
         return out
@@ -75,11 +75,14 @@ enum StressSuite {
 
     static func load(_ ctx: EvalContext, _ name: String) -> StressSpec? {
         let url = ctx.options.datasets.appendingPathComponent("stress/\(name).json")
-        guard let data = try? Data(contentsOf: url), let spec = try? JSONDecoder().decode(StressSpec.self, from: data) else {
-            ctx.note("找不到压力实验的参数文件 stress/\(name).json")
+        guard ctx.options.wants(scenario: name) else { return nil }
+        let spec: StressSpec
+        do {
+            spec = try JSONDecoder().decode(StressSpec.self, from: Data(contentsOf: url))
+        } catch {
+            ctx.error("压力实验的参数文件 stress/\(name).json 读不了：\(error)")
             return nil
         }
-        guard ctx.options.wants(scenario: spec.id) else { return nil }
         ctx.add(BenchDataset(id: spec.id, kind: "stress", path: "eval/benchmark/datasets/stress/\(name).json", sha256: TextMetrics.sha256(file: url), title: spec.title, facts: nil, mode: spec.mode))
         return spec
     }
@@ -488,7 +491,7 @@ enum StressSuite {
                 app.add(t.storeAppCorrect == true && t.storeOtherApps.isEmpty, by)
                 guard t.overviewDirectWhole == true, let sample = o.run.overviews.first(where: { $0.span == "whole" }) else { continue }
                 let sources = Array(Set(t.sightings.map(\.text)))
-                guard let e = sample.excerpts.first(where: { e in sources.contains { Evidence.contains(e.text, line: $0) } }) else { continue }
+                guard let e = Evidence.best(sample.excerpts, text: \.text, sources: sources) else { continue }
                 overview.add(e.app == w.app && e.title == w.title, by)
                 // 摘录有没有带上是谁说的（辅助功能的标签）。
                 speaker.add(e.text.contains(w.person ?? "\u{0}"), by)

@@ -85,15 +85,31 @@ public struct FactTrace: Sendable {
     /// 该出现在活动或记忆里的事实（概览与工具的可达性对它有意义）。
     public var isRelevant: Bool { fact.expect?.activity == true || fact.expect?.memory == true }
 
-    /// 丢在哪一级（第一处"适用、运行了、但没有到达"的地方）。全部到达时为 nil。
-    public var lossStage: FunnelStage? {
-        for s in stages where s.applicable && s.present == false {
-            // 概览里没有直接写出来不算丢：只要还能一步读到。
-            if s.stage == .overviewDirect { continue }
-            return s.stage
-        }
-        return nil
+    /// 适用并且运行了的各级（概览里没有直接写出来不算缺口：只要还能一步读到，由「概览及工具可达」那一级判断）。
+    private var judged: [StageResult] {
+        stages.filter { $0.applicable && $0.present != nil && $0.stage != .overviewDirect }
     }
+
+    /// 第一处缺口：第一处"适用、运行了、但没有到达"的地方。后面的阶段可能又到达了
+    /// （例如活动记录里没有、长期记忆里有），所以它不一定是信息最终丢掉的地方。全部到达时为 nil。
+    public var firstGap: FunnelStage? { judged.first { $0.present == false }?.stage }
+
+    /// 到 `stage` 为止（含）的第一处缺口：解释"为什么这一级没有到达"时用，不被后面恢复的阶段掩盖。
+    public func firstGap(upTo stage: FunnelStage) -> FunnelStage? {
+        let limit = FunnelStage.allCases.firstIndex(of: stage)!
+        return judged.first { $0.present == false && FunnelStage.allCases.firstIndex(of: $0.stage)! <= limit }?.stage
+    }
+
+    /// 最终丢失：最后一处到达之后的第一处缺口 —— 从这里起后面再没有任何一级到达，信息在这里断了。
+    /// 全部到达、或缺口之后后面的阶段又到达了（已恢复）时为 nil。
+    public var lossStage: FunnelStage? {
+        let ran = judged
+        guard let last = ran.lastIndex(where: { $0.present == true }) else { return ran.first?.stage }
+        return ran[(last + 1)...].first?.stage
+    }
+
+    /// 有缺口，但信息没有在那里断掉（后面的阶段又到达了）。
+    public var recoveredAfterGap: Bool { firstGap != nil && firstGap != lossStage }
 
     public static func cause(_ stage: FunnelStage) -> String {
         switch stage {
@@ -189,10 +205,10 @@ public enum FactTraces {
             if let firstStored, let firstSeen { trace.storeTimeError = abs(firstStored.timeIntervalSince(firstSeen)) }
 
             // 概览：摘录里直接写出了要点（并且摘录来自它的感知数据）；或者列出了一条含它的感知数据（一步可达）。
+            // 几条摘录都像它时（相似文本）取与来源行最接近的一条，归属按那一条算，而不是第一条。
             func direct(_ sample: OverviewSample) -> OverviewSample.Excerpt? {
-                sample.excerpts.first { e in
-                    (fact.match.matchesContent(e.text) || sources.contains { Evidence.contains(e.text, line: $0) })
-                }
+                Evidence.best(sample.excerpts, text: \.text, sources: sources)
+                    ?? sample.excerpts.first { fact.match.matchesContent($0.text) }
             }
             func reachable(_ sample: OverviewSample) -> Bool {
                 !trace.storedObservations.isDisjoint(with: sample.listedObservations)
@@ -239,9 +255,11 @@ public enum FactTraces {
             let asking = questions.filter { $0.facts.contains(fact.id) }
             var retrieved: Bool?, answered: Bool?
             if let qa = run.qa, !asking.isEmpty {
-                let items = qa.items.filter { item in asking.contains { $0.id == item.question.id } }
-                retrieved = items.contains { Evidence.mentions(fact, sources: sources, in: $0.withAmai?.memoryShown ?? "") }
-                answered = items.contains { $0.withJudgment?.verdict == .correct }
+                // 作答出错的题不算检索或回答的结果；Judge 没有结论的题不算回答的结果（这一级记为没有运行）。
+                let items = qa.items.filter { item in asking.contains { $0.id == item.question.id } && item.withAmai != nil && item.withAmai?.error == nil }
+                retrieved = items.isEmpty ? nil : items.contains { Evidence.mentions(fact, sources: sources, in: $0.withAmai?.memoryShown ?? "") }
+                let judged = items.filter { $0.withJudgment?.verdict != nil }
+                answered = judged.isEmpty ? nil : judged.contains { $0.withJudgment?.verdict == .correct }
             }
 
             let relevant = trace.isRelevant
@@ -269,8 +287,10 @@ public struct FunnelRow: Codable, Sendable, Equatable {
     public var applicable: Int
     /// 到达这一级的事实数；这一级没有运行时为 nil。
     public var present: Int?
-    /// 丢在这一级的事实（适用、运行了、没有到达，并且之前各级都到了）。
+    /// 最终丢在这一级的事实（这里没有到达，后面也再没有任何一级到达）。
     public var lostHere: [String]
+    /// 第一处缺口在这一级的事实（包括之后又恢复的）。
+    public var firstGapHere: [String]
 }
 
 public struct FunnelTable: Codable, Sendable, Equatable {
@@ -280,13 +300,18 @@ public struct FunnelTable: Codable, Sendable, Equatable {
     public var rows: [FunnelRow]
     /// 每个事实一行：各级的情况（✓ 到达 / ✗ 没到 / – 不适用 / ? 没运行）与丢失原因。
     public var perFact: [PerFact]
+    /// 重复运行时是第几次（从 1 起）；只跑一次时为 nil。
+    public var run: Int?
 
     public struct PerFact: Codable, Sendable, Equatable {
         public var fact: String
         public var statement: String
         public var app: String
         public var marks: [String]
+        /// 最终丢失的原因；没有丢（全部到达或已恢复）时为 nil。
         public var loss: String?
+        /// 第一处缺口（与最终丢失不同时才有意义：说明中间缺了一级、后来又恢复了）。
+        public var firstGap: String?
     }
 
     public static func build(_ run: ScenarioRun, traces: [FactTrace]) -> FunnelTable {
@@ -295,7 +320,8 @@ public struct FunnelTable: Codable, Sendable, Equatable {
             let ran = applicable.contains { $0.stage(stage).present != nil }
             return FunnelRow(
                 stage: stage, applicable: applicable.count, present: ran ? applicable.filter { $0.present(stage) }.count : nil,
-                lostHere: traces.filter { $0.lossStage == stage }.map(\.fact.id)
+                lostHere: traces.filter { $0.lossStage == stage }.map(\.fact.id),
+                firstGapHere: traces.filter { $0.firstGap == stage }.map(\.fact.id)
             )
         }
         let perFact = traces.map { t in
@@ -309,7 +335,8 @@ public struct FunnelTable: Codable, Sendable, Equatable {
                 loss: t.lossStage.map { stage in
                     if stage == .retrieval, let category = t.blockedCategory { return "记忆在 \(category) 分区：助手的默认授权不开放（策略，不是检索失败）" }
                     return FactTrace.cause(stage)
-                }
+                },
+                firstGap: t.recoveredAfterGap ? t.firstGap.map { "\(FactTrace.cause($0))（之后恢复）" } : nil
             )
         }
         return FunnelTable(dataset: run.datasetId, mode: run.mode, facts: traces.count, rows: rows, perFact: perFact)

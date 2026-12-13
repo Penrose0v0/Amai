@@ -188,7 +188,7 @@ public struct Scenario: Codable, Sendable {
         public var match: MatchRule?
         /// 不应出现在回答里的说法（编造、过期的旧值、别人的信息）。
         public var forbidden: [MatchRule]?
-        /// 在屏幕记录里检索用的关键词（Recall@K / Precision@K）。省略时不参与检索评测。
+        /// 在屏幕记录里检索用的关键词（Hit@K / Recall@K / Precision@K）。省略时不参与检索评测。
         public var query: String?
         public var answerable: Bool { !facts.isEmpty }
     }

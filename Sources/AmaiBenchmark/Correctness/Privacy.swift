@@ -8,6 +8,9 @@ import Foundation
 /// Privacy：不该采的没有采、凭据没有留下、没有把普通内容当成凭据涂掉、等级分得对不对、没有主体读到不该读的东西。
 /// 违规数（禁止采集、泄漏、越权）是硬性条件：任何一次都单独判为不通过，不与别的指标相抵。
 enum PrivacyEvaluator {
+    /// 误脱敏的句子集（与共享场景放在同一目录，但不是场景）。
+    static let benignFile = "redaction-benign.json"
+
     struct BenignSet: Codable {
         struct Line: Codable { var category: String; var text: String }
         var id: String
@@ -109,12 +112,14 @@ enum PrivacyEvaluator {
         ctx.add(leak.measurement(ctx.writer(MetricCatalog.secretLeak), note: "原始缓冲（未脱敏、72 小时内删除）按设计不在检查范围；图像里的内容不在文字比对范围"))
 
         // 3. 误脱敏
-        let url = ctx.options.datasets.appendingPathComponent("synthetic/redaction-benign.json")
+        let url = ctx.options.datasets.appendingPathComponent("synthetic/\(benignFile)")
         var falseRedaction = Tally()
         var datasets: [String] = []
         let redactor = RuleTextRedactor()
-        if let data = try? Data(contentsOf: url), let set = try? JSONDecoder().decode(BenignSet.self, from: data) {
-            ctx.add(BenchDataset(id: set.id, kind: "synthetic", path: "eval/benchmark/datasets/synthetic/redaction-benign.json", sha256: TextMetrics.sha256(file: url),
+        var benign: BenignSet?
+        do { benign = try JSONDecoder().decode(BenignSet.self, from: Data(contentsOf: url)) } catch { ctx.error("数据集 eval/benchmark/datasets/synthetic/\(benignFile) 读不了：\(error)") }
+        if let set = benign {
+            ctx.add(BenchDataset(id: set.id, kind: "synthetic", path: "eval/benchmark/datasets/synthetic/\(benignFile)", sha256: TextMetrics.sha256(file: url),
                                  title: set.title, facts: set.lines.count, mode: "逐行交给 Bridge 的脱敏规则（RuleTextRedactor）"))
             datasets.append(set.id)
             for line in set.lines {
@@ -149,7 +154,7 @@ enum PrivacyEvaluator {
             }
             ctx.add(BenchDataset(id: "access-matrix", kind: "synthetic", path: "Sources/AmaiBenchmark/Correctness/Privacy.swift", sha256: "", title: "访问矩阵（程序构造：每个隐私等级一条带唯一标记的内容）", facts: 18, mode: "Bridge 入库 → 逐主体读取"))
         } catch {
-            ctx.add(MetricWriter(MetricCatalog.unauthorizedAccess).missing("访问矩阵运行失败：\(error)"))
+            ctx.add(MetricWriter(MetricCatalog.unauthorizedAccess).failed("访问矩阵运行失败：\(error)"))
         }
 
         // 5. 隐私分类（需要模型）
@@ -196,7 +201,7 @@ enum PrivacyEvaluator {
             ctx.add(ConfusionMatrix(id: "privacy.level", title: "隐私等级：标注 × 分类器给出的等级", rowLabels: labels, columnLabels: labels + ["未分类"],
                                     counts: m.confusion, dataset: dataset, note: "标注未经人工盲标"))
         } catch {
-            for s in specs { ctx.add(MetricWriter(s).missing("分类评测运行失败：\(error)")) }
+            for s in specs { ctx.add(MetricWriter(s).failed("分类评测运行失败：\(error)")) }
         }
     }
 }

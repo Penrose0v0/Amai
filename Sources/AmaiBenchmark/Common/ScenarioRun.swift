@@ -55,8 +55,19 @@ public struct SearchSample: Sendable {
     public var query: String
     /// 按名次排列的命中（感知数据的标识）与是否相关。
     public var hits: [(id: String, relevant: Bool)]
+    /// 每条命中的内容（感知数据的全部文字），与 `hits` 一一对应。Recall@K 按不同内容计：同一内容的多条感知数据算一条。
+    public var hitContents: [String] = []
+    /// 主数据库里含答案事实的不同内容。
+    public var relevantContents: Set<String> = []
     public var relevantTotal: Int
     public var milliseconds: Double
+
+    /// 前 K 条里不同的相关内容数 / 主数据库里不同的相关内容数。没有相关内容时为 nil。
+    public func recall(at k: Int) -> Double? {
+        guard relevantTotal > 0 else { return nil }
+        let found = Set(zip(hits.prefix(k), hitContents.prefix(k)).filter { $0.0.relevant && relevantContents.contains($0.1) }.map(\.1))
+        return Double(found.count) / Double(relevantTotal)
+    }
 }
 
 /// 记忆生成之后的产物。
@@ -146,14 +157,30 @@ public struct RunOptions: Sendable {
 }
 
 enum Evidence {
-    /// 一行文字是否（近似地）出现在一段文字里：归一化后是子串，或与某一段的编辑距离不超过行长的 10%。
-    static func contains(_ haystack: String, line: String) -> Bool {
+    /// 一行文字是否（近似地）出现在一段文字里：归一化后是子串，或与某一段的编辑距离不超过行长的 10%，
+    /// 并且其中的数字原样对上（见 `TextMetrics.bestSubstringDistance(protectDigits:)`）。
+    static func contains(_ haystack: String, line: String) -> Bool { distance(haystack, line: line) != nil }
+
+    /// 同上，返回编辑距离（0 = 原样出现）；不算出现时为 nil。几段文字都含同一行时用它挑最接近的一段。
+    static func distance(_ haystack: String, line: String) -> Int? {
         let needle = TextMetrics.normalizeForOCR(line)
-        guard !needle.isEmpty else { return false }
+        guard !needle.isEmpty else { return nil }
         let hay = TextMetrics.normalizeForOCR(haystack)
-        if String(hay).contains(String(needle)) { return true }
-        guard needle.count >= 6 else { return false }
-        return TextMetrics.bestSubstringDistance(needle, hay) <= Int(Double(needle.count) * 0.10)
+        if String(hay).contains(String(needle)) { return 0 }
+        guard needle.count >= 6 else { return nil }
+        let d = TextMetrics.bestSubstringDistance(needle, hay, protectDigits: true)
+        return d <= Int(Double(needle.count) * 0.10) ? d : nil
+    }
+
+    /// 几段文字里最接近来源行的一段（原样出现的优先；都不含时为 nil）。
+    static func best<T>(_ items: [T], text: (T) -> String, sources: [String]) -> T? {
+        var best: (item: T, d: Int)?
+        for item in items {
+            guard let d = sources.compactMap({ distance(text(item), line: $0) }).min() else { continue }
+            if best == nil || d < best!.d { best = (item, d) }
+            if d == 0 { break }
+        }
+        return best?.item
     }
 
     /// 一段文字是否表达了这个事实：其中某一行满足事实的要点匹配，或原样含有来源行。
@@ -373,13 +400,16 @@ public enum ScenarioRunner {
             let hits = try await run.database.searchObservations(request, as: principal)
             let ms = Double(DispatchTime.now().uptimeNanoseconds - started) / 1_000_000
             var scored: [(String, Bool)] = []
+            var contents: [String] = []
             for hit in hits {
                 let detail = try await run.database.observation(id: hit.id, as: principal)
                 scored.append((hit.id, relevant((detail?.text ?? "") + "\n" + (detail?.axText ?? ""))))
+                contents.append(run.observations[hit.id]?.allText ?? ((detail?.text ?? "") + "\n" + (detail?.axText ?? "")))
             }
             // 相关的内容一共有多少条不同的（同一内容的多次出现在检索结果里合并成一条）。
             let relevantContents = Set(run.observations.values.map(\.allText)).filter { relevant($0) }
-            out.append(SearchSample(question: q.id, query: query, hits: scored.map { (id: $0.0, relevant: $0.1) }, relevantTotal: relevantContents.count, milliseconds: ms))
+            out.append(SearchSample(question: q.id, query: query, hits: scored.map { (id: $0.0, relevant: $0.1) }, hitContents: contents,
+                                    relevantContents: relevantContents, relevantTotal: relevantContents.count, milliseconds: ms))
         }
         return out
     }
