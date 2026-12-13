@@ -141,6 +141,22 @@ public struct AgentTool: Sendable {
         self.schema = try ToolSchema(json: parametersJSON, tool: name)
     }
 
+    /// 同一个工具，每次调用之后把参数与结果交给 `observer`。定义、校验与处理函数都不变。
+    ///
+    /// 观测用（`amai-bench` 的"Agent 实际读到了什么"）：运行记录按设计只留结构信息（工具名、摘要、字符数），
+    /// 不含内容，评测要在隔离的合成数据上看到结果正文，只能在工具这一层旁听。应用本身不使用它。
+    public typealias Observer = @Sendable (ToolArguments, ToolOutput) async -> Void
+
+    public func observed(by observer: @escaping Observer) -> AgentTool {
+        let inner = handler
+        // 定义与原工具相同，已经通过校验：这里不会失败。
+        return try! AgentTool(name: name, description: description, parametersJSON: parametersJSON, access: access) { arguments, context in
+            let output = try await inner(arguments, context)
+            await observer(arguments, output)
+            return output
+        }
+    }
+
     static func isValidName(_ name: String) -> Bool {
         (1...64).contains(name.utf8.count) && name.unicodeScalars.allSatisfy { scalar in
             scalar.isASCII && (scalar.properties.isAlphabetic || ("0"..."9").contains(scalar) || scalar == "_" || scalar == "-")
