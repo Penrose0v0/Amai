@@ -141,9 +141,9 @@ let package = Package(
             dependencies: ["AmaiCore", "AmaiMemory", "AmaiAssistant"]
         ),
 
-        // 统一 Quality Benchmark（docs/benchmark.md）：感知、记忆生成、检索、问答与端到端的合成评测，
-        // 每个指标标明 Ground Truth 来源；支持重复运行与版本间对比。复用 AmaiMemoryEval 与 AmaiQAEval，
-        // 驱动各层的正式代码。只在开发时由 amai-bench 调用，App 不链接。
+        // 统一 Benchmark（docs/benchmark.md）：四个维度、十五个评价项，用合成场景与压力实验驱动各层的正式代码
+        // （窗口级采集、Bridge、主数据库、记忆生成、助手），每个指标标明 Ground Truth 来源；支持重复运行、版本对比与回归检测。
+        // `Legacy/` 是旧版评测与 v0.2.1 的旧管线基线（复用 AmaiMemoryEval、AmaiQAEval）。只在开发时由 amai-bench 调用，App 不链接。
         .target(
             name: "AmaiBenchmark",
             dependencies: [
@@ -153,6 +153,8 @@ let package = Package(
                 "AmaiStore", "AmaiBridge", "AmaiAgent", "AmaiAgentMCP", "AmaiMemoryAgent", "AmaiMemoryMigration",
                 // 记忆生成时"读到才分类"的消耗（--read-classification）。
                 "AmaiPrivacy", "AmaiCloud",
+                // 隐私分类器的评测数据集与评分（E11），由 Privacy 评价项复用。
+                "AmaiPrivacyEval",
             ]
         ),
 
@@ -248,7 +250,7 @@ let package = Package(
             dependencies: ["AmaiCore", "AmaiMemory", "AmaiStore", "AmaiPrivacy", "AmaiCloud", .product(name: "MCP", package: "swift-sdk")]
         ),
 
-        // amai-bench：统一 Quality Benchmark 的命令行（run / compare / report）。
+        // amai-bench：统一 Benchmark 的命令行（run / report / compare / check / baseline / list；legacy 子命令是旧版评测）。
         .executableTarget(
             name: "AmaiBenchmarkCLI",
             dependencies: ["AmaiBenchmark", "AmaiInference"]
