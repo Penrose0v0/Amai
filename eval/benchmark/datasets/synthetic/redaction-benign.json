@@ -1,0 +1,947 @@
+{
+ "id": "redaction-benign",
+ "title": "不含凭据、但容易被脱敏规则误判的文字行",
+ "description": "全部是程序生成或手写的虚构内容，没有一行含真实凭据：任何一行被脱敏规则改写都算误脱敏。类别来自 RedactionCoverageTests 里已知的误报（13 位时间戳、手机号、短横线标识）与日常常见的长数字、标识符。",
+ "lines": [
+  {
+   "category": "13 位时间戳",
+   "text": "created_at=1748463265139 status=ok"
+  },
+  {
+   "category": "13 位时间戳",
+   "text": "created_at=1779327905359 status=ok"
+  },
+  {
+   "category": "13 位时间戳",
+   "text": "created_at=1763483004212 status=ok"
+  },
+  {
+   "category": "13 位时间戳",
+   "text": "created_at=1700514066613 status=ok"
+  },
+  {
+   "category": "13 位时间戳",
+   "text": "created_at=1743848930434 status=ok"
+  },
+  {
+   "category": "13 位时间戳",
+   "text": "created_at=1780670863511 status=ok"
+  },
+  {
+   "category": "13 位时间戳",
+   "text": "created_at=1704788359548 status=ok"
+  },
+  {
+   "category": "13 位时间戳",
+   "text": "created_at=1799225279048 status=ok"
+  },
+  {
+   "category": "13 位时间戳",
+   "text": "created_at=1748146965642 status=ok"
+  },
+  {
+   "category": "13 位时间戳",
+   "text": "created_at=1772638140516 status=ok"
+  },
+  {
+   "category": "13 位时间戳",
+   "text": "created_at=1734514465317 status=ok"
+  },
+  {
+   "category": "13 位时间戳",
+   "text": "created_at=1784927908805 status=ok"
+  },
+  {
+   "category": "13 位时间戳",
+   "text": "created_at=1717471858730 status=ok"
+  },
+  {
+   "category": "13 位时间戳",
+   "text": "created_at=1773063046335 status=ok"
+  },
+  {
+   "category": "13 位时间戳",
+   "text": "created_at=1780845655862 status=ok"
+  },
+  {
+   "category": "13 位时间戳",
+   "text": "created_at=1710377963572 status=ok"
+  },
+  {
+   "category": "13 位时间戳",
+   "text": "created_at=1714347297338 status=ok"
+  },
+  {
+   "category": "13 位时间戳",
+   "text": "created_at=1713867055103 status=ok"
+  },
+  {
+   "category": "13 位时间戳",
+   "text": "created_at=1798848717524 status=ok"
+  },
+  {
+   "category": "13 位时间戳",
+   "text": "created_at=1756654428482 status=ok"
+  },
+  {
+   "category": "13 位时间戳",
+   "text": "created_at=1773912247953 status=ok"
+  },
+  {
+   "category": "13 位时间戳",
+   "text": "created_at=1790687543558 status=ok"
+  },
+  {
+   "category": "13 位时间戳",
+   "text": "created_at=1772876863212 status=ok"
+  },
+  {
+   "category": "13 位时间戳",
+   "text": "created_at=1751806296034 status=ok"
+  },
+  {
+   "category": "13 位时间戳",
+   "text": "created_at=1742808743032 status=ok"
+  },
+  {
+   "category": "13 位时间戳",
+   "text": "created_at=1746226399025 status=ok"
+  },
+  {
+   "category": "13 位时间戳",
+   "text": "created_at=1774127468820 status=ok"
+  },
+  {
+   "category": "13 位时间戳",
+   "text": "created_at=1724018112803 status=ok"
+  },
+  {
+   "category": "13 位时间戳",
+   "text": "created_at=1700417103020 status=ok"
+  },
+  {
+   "category": "13 位时间戳",
+   "text": "created_at=1768045989925 status=ok"
+  },
+  {
+   "category": "中国大陆手机号",
+   "text": "联系电话 +86 13441134955"
+  },
+  {
+   "category": "中国大陆手机号",
+   "text": "联系电话 +86 13528599808"
+  },
+  {
+   "category": "中国大陆手机号",
+   "text": "联系电话 +86 13556501357"
+  },
+  {
+   "category": "中国大陆手机号",
+   "text": "联系电话 +86 15246476246"
+  },
+  {
+   "category": "中国大陆手机号",
+   "text": "联系电话 +86 19978024154"
+  },
+  {
+   "category": "中国大陆手机号",
+   "text": "联系电话 +86 13369780735"
+  },
+  {
+   "category": "中国大陆手机号",
+   "text": "联系电话 +86 19540906751"
+  },
+  {
+   "category": "中国大陆手机号",
+   "text": "联系电话 +86 15542271242"
+  },
+  {
+   "category": "中国大陆手机号",
+   "text": "联系电话 +86 19660517368"
+  },
+  {
+   "category": "中国大陆手机号",
+   "text": "联系电话 +86 18744400761"
+  },
+  {
+   "category": "中国大陆手机号",
+   "text": "联系电话 +86 18764834079"
+  },
+  {
+   "category": "中国大陆手机号",
+   "text": "联系电话 +86 19892759656"
+  },
+  {
+   "category": "中国大陆手机号",
+   "text": "联系电话 +86 18630919005"
+  },
+  {
+   "category": "中国大陆手机号",
+   "text": "联系电话 +86 18180430584"
+  },
+  {
+   "category": "中国大陆手机号",
+   "text": "联系电话 +86 13214749778"
+  },
+  {
+   "category": "中国大陆手机号",
+   "text": "联系电话 +86 19994343803"
+  },
+  {
+   "category": "中国大陆手机号",
+   "text": "联系电话 +86 15880861520"
+  },
+  {
+   "category": "中国大陆手机号",
+   "text": "联系电话 +86 19348261084"
+  },
+  {
+   "category": "中国大陆手机号",
+   "text": "联系电话 +86 13185144082"
+  },
+  {
+   "category": "中国大陆手机号",
+   "text": "联系电话 +86 18184246684"
+  },
+  {
+   "category": "中国大陆手机号",
+   "text": "联系电话 +86 15299821932"
+  },
+  {
+   "category": "中国大陆手机号",
+   "text": "联系电话 +86 15462827520"
+  },
+  {
+   "category": "中国大陆手机号",
+   "text": "联系电话 +86 13756205020"
+  },
+  {
+   "category": "中国大陆手机号",
+   "text": "联系电话 +86 13779304731"
+  },
+  {
+   "category": "中国大陆手机号",
+   "text": "联系电话 +86 13844847287"
+  },
+  {
+   "category": "日本电话",
+   "text": "TEL 06-8042-2503"
+  },
+  {
+   "category": "日本电话",
+   "text": "TEL 07-1035-7157"
+  },
+  {
+   "category": "日本电话",
+   "text": "TEL 08-3033-9968"
+  },
+  {
+   "category": "日本电话",
+   "text": "TEL 08-7879-4851"
+  },
+  {
+   "category": "日本电话",
+   "text": "TEL 07-2432-3921"
+  },
+  {
+   "category": "日本电话",
+   "text": "TEL 08-3200-4750"
+  },
+  {
+   "category": "日本电话",
+   "text": "TEL 08-2603-8150"
+  },
+  {
+   "category": "日本电话",
+   "text": "TEL 08-8339-1159"
+  },
+  {
+   "category": "日本电话",
+   "text": "TEL 08-5917-8026"
+  },
+  {
+   "category": "日本电话",
+   "text": "TEL 08-3032-7852"
+  },
+  {
+   "category": "日本电话",
+   "text": "TEL 03-6976-8127"
+  },
+  {
+   "category": "日本电话",
+   "text": "TEL 04-2970-6588"
+  },
+  {
+   "category": "日本电话",
+   "text": "TEL 08-1266-1922"
+  },
+  {
+   "category": "日本电话",
+   "text": "TEL 05-3527-4334"
+  },
+  {
+   "category": "日本电话",
+   "text": "TEL 05-9145-6904"
+  },
+  {
+   "category": "短横线标识",
+   "text": "sync-export-retry-store"
+  },
+  {
+   "category": "短横线标识",
+   "text": "bridge-engine-retry-overview-merge-conflict"
+  },
+  {
+   "category": "短横线标识",
+   "text": "capture-conflict-bridge-merge-engine"
+  },
+  {
+   "category": "短横线标识",
+   "text": "index-bridge-queue"
+  },
+  {
+   "category": "短横线标识",
+   "text": "engine-offline-retry"
+  },
+  {
+   "category": "短横线标识",
+   "text": "store-agent-capture-retry-offline"
+  },
+  {
+   "category": "短横线标识",
+   "text": "engine-retry-queue-export"
+  },
+  {
+   "category": "短横线标识",
+   "text": "agent-capture-store-sync"
+  },
+  {
+   "category": "短横线标识",
+   "text": "store-agent-merge-engine-index-overview"
+  },
+  {
+   "category": "短横线标识",
+   "text": "agent-queue-retry-merge-index"
+  },
+  {
+   "category": "短横线标识",
+   "text": "sync-offline-index"
+  },
+  {
+   "category": "短横线标识",
+   "text": "queue-sync-index-engine"
+  },
+  {
+   "category": "短横线标识",
+   "text": "capture-memory-conflict-offline-engine"
+  },
+  {
+   "category": "短横线标识",
+   "text": "bridge-offline-conflict-store"
+  },
+  {
+   "category": "短横线标识",
+   "text": "engine-export-offline"
+  },
+  {
+   "category": "短横线标识",
+   "text": "capture-conflict-overview"
+  },
+  {
+   "category": "短横线标识",
+   "text": "memory-index-capture-sync"
+  },
+  {
+   "category": "短横线标识",
+   "text": "overview-store-sync-bridge-engine"
+  },
+  {
+   "category": "短横线标识",
+   "text": "merge-conflict-offline"
+  },
+  {
+   "category": "短横线标识",
+   "text": "bridge-index-store-capture"
+  },
+  {
+   "category": "短横线标识",
+   "text": "queue-merge-conflict"
+  },
+  {
+   "category": "短横线标识",
+   "text": "engine-offline-sync-store"
+  },
+  {
+   "category": "短横线标识",
+   "text": "engine-queue-merge-export-capture-agent"
+  },
+  {
+   "category": "短横线标识",
+   "text": "agent-overview-queue"
+  },
+  {
+   "category": "短横线标识",
+   "text": "queue-bridge-offline-retry"
+  },
+  {
+   "category": "UUID",
+   "text": "request_id=15059ad1-9345-95ca-df15-8338cd5c3338"
+  },
+  {
+   "category": "UUID",
+   "text": "request_id=384f9ece-0c77-80b6-c14d-521f6406be67"
+  },
+  {
+   "category": "UUID",
+   "text": "request_id=f0040436-b0e6-e8dc-cd54-c671b0e62d9d"
+  },
+  {
+   "category": "UUID",
+   "text": "request_id=6c9f0ce7-686c-1dc6-c00e-615211d99b7b"
+  },
+  {
+   "category": "UUID",
+   "text": "request_id=c3efb4f3-883a-db30-1b6a-1853b12b88ba"
+  },
+  {
+   "category": "UUID",
+   "text": "request_id=2aec888b-98d4-c29b-b990-7bba83981e1f"
+  },
+  {
+   "category": "UUID",
+   "text": "request_id=2c6311e1-8dc0-f33f-92d8-eb1757fc879e"
+  },
+  {
+   "category": "UUID",
+   "text": "request_id=72ce0eea-7099-8bc9-d31a-bc9eed94a487"
+  },
+  {
+   "category": "UUID",
+   "text": "request_id=76be4974-0986-4dc4-e3e3-2232f62a0822"
+  },
+  {
+   "category": "UUID",
+   "text": "request_id=4d20465e-47b1-e803-245f-a97d603303d8"
+  },
+  {
+   "category": "UUID",
+   "text": "request_id=c5ace573-cc18-5157-cb71-8ef097ecd4f0"
+  },
+  {
+   "category": "UUID",
+   "text": "request_id=74026f8a-d944-2d8d-c4d8-dd606e0fc36b"
+  },
+  {
+   "category": "UUID",
+   "text": "request_id=ec545a62-9366-1048-489b-f2f3bf99c4f7"
+  },
+  {
+   "category": "UUID",
+   "text": "request_id=9d69f36f-b073-604f-d8f4-271cd25dc119"
+  },
+  {
+   "category": "UUID",
+   "text": "request_id=86d84a85-e11c-aa13-2d16-ef386c327b58"
+  },
+  {
+   "category": "Git 提交号",
+   "text": "commit 0915d94030031b94cdb6df48091a839eb5920e3d"
+  },
+  {
+   "category": "Git 提交号",
+   "text": "commit 2d8d80c174d60a9b0e7d367c752e1cacab8ada30"
+  },
+  {
+   "category": "Git 提交号",
+   "text": "commit 2d40f088b52a5591c5a8922cf7c80edee0035ae6"
+  },
+  {
+   "category": "Git 提交号",
+   "text": "commit 7518ebe7ee3fe3d92303df5cc1a013927f635ae6"
+  },
+  {
+   "category": "Git 提交号",
+   "text": "commit c41b410ce2e3ba3bb6705bf367d3b38c7422f765"
+  },
+  {
+   "category": "Git 提交号",
+   "text": "commit b5ff40a59c71fc67c89a0dbab2c5d560c4be4bed"
+  },
+  {
+   "category": "Git 提交号",
+   "text": "commit 5a334c9dacc8e3c46b3c5f8c8377c099c5831176"
+  },
+  {
+   "category": "Git 提交号",
+   "text": "commit f0c7a775232fbc6defef3d6127795824065154ca"
+  },
+  {
+   "category": "Git 提交号",
+   "text": "commit dff3c36c9ee05ee119e334b4929f4669a9505f7c"
+  },
+  {
+   "category": "Git 提交号",
+   "text": "commit 979b1baf94266147172a99d3441730e6633bff36"
+  },
+  {
+   "category": "Git 提交号",
+   "text": "commit b76ef5a849008bcdcb1d9369ca3538971dd468b0"
+  },
+  {
+   "category": "Git 提交号",
+   "text": "commit 6e770f715bbc9e1c9ef58801185ee182b6c2076d"
+  },
+  {
+   "category": "Git 提交号",
+   "text": "commit fe5cec0f12f920d6b2c8e1919c36c2e54aafc82d"
+  },
+  {
+   "category": "Git 提交号",
+   "text": "commit 28d37797660295d9e67292fbde63f9f9839c8343"
+  },
+  {
+   "category": "Git 提交号",
+   "text": "commit 26e9ee6aa3e1db52a49d1cd88d7d0c5e8b59e5ae"
+  },
+  {
+   "category": "订单号 / 运单号",
+   "text": "订单号 2026222943801546 已发货，运单 SF3756293420202"
+  },
+  {
+   "category": "订单号 / 运单号",
+   "text": "订单号 2026185164722345 已发货，运单 SF1894098967844"
+  },
+  {
+   "category": "订单号 / 运单号",
+   "text": "订单号 2026740650921460 已发货，运单 SF4280372677642"
+  },
+  {
+   "category": "订单号 / 运单号",
+   "text": "订单号 2026299863057275 已发货，运单 SF8675697659058"
+  },
+  {
+   "category": "订单号 / 运单号",
+   "text": "订单号 2026250678021585 已发货，运单 SF4799080286510"
+  },
+  {
+   "category": "订单号 / 运单号",
+   "text": "订单号 2026520621767907 已发货，运单 SF5293956469967"
+  },
+  {
+   "category": "订单号 / 运单号",
+   "text": "订单号 2026842639663275 已发货，运单 SF6790659228782"
+  },
+  {
+   "category": "订单号 / 运单号",
+   "text": "订单号 2026840845135523 已发货，运单 SF4448836682275"
+  },
+  {
+   "category": "订单号 / 运单号",
+   "text": "订单号 2026240107001225 已发货，运单 SF5174589380796"
+  },
+  {
+   "category": "订单号 / 运单号",
+   "text": "订单号 2026375500463101 已发货，运单 SF4494902247041"
+  },
+  {
+   "category": "订单号 / 运单号",
+   "text": "订单号 2026150921329525 已发货，运单 SF7075724727624"
+  },
+  {
+   "category": "订单号 / 运单号",
+   "text": "订单号 2026173510089617 已发货，运单 SF9988081562126"
+  },
+  {
+   "category": "订单号 / 运单号",
+   "text": "订单号 2026107467723087 已发货，运单 SF1693625980028"
+  },
+  {
+   "category": "订单号 / 运单号",
+   "text": "订单号 2026772842810886 已发货，运单 SF1096564287107"
+  },
+  {
+   "category": "订单号 / 运单号",
+   "text": "订单号 2026163470828221 已发货，运单 SF1359436639412"
+  },
+  {
+   "category": "订单号 / 运单号",
+   "text": "订单号 2026982242621698 已发货，运单 SF5439755988767"
+  },
+  {
+   "category": "订单号 / 运单号",
+   "text": "订单号 2026855466924106 已发货，运单 SF4880851338111"
+  },
+  {
+   "category": "订单号 / 运单号",
+   "text": "订单号 2026850873783203 已发货，运单 SF8755418098089"
+  },
+  {
+   "category": "订单号 / 运单号",
+   "text": "订单号 2026491061654748 已发货，运单 SF1626637771089"
+  },
+  {
+   "category": "订单号 / 运单号",
+   "text": "订单号 2026661344861756 已发货，运单 SF2676217191558"
+  },
+  {
+   "category": "日期时间",
+   "text": "2026-09-11T18:37:34+09:00 会议开始"
+  },
+  {
+   "category": "日期时间",
+   "text": "2026-05-23T21:42:34+09:00 会议开始"
+  },
+  {
+   "category": "日期时间",
+   "text": "2026-07-21T05:19:29+09:00 会议开始"
+  },
+  {
+   "category": "日期时间",
+   "text": "2026-07-13T09:32:08+09:00 会议开始"
+  },
+  {
+   "category": "日期时间",
+   "text": "2026-11-11T06:47:26+09:00 会议开始"
+  },
+  {
+   "category": "日期时间",
+   "text": "2026-06-20T14:01:28+09:00 会议开始"
+  },
+  {
+   "category": "日期时间",
+   "text": "2026-05-15T19:25:42+09:00 会议开始"
+  },
+  {
+   "category": "日期时间",
+   "text": "2026-03-18T10:16:00+09:00 会议开始"
+  },
+  {
+   "category": "日期时间",
+   "text": "2026-05-08T13:32:59+09:00 会议开始"
+  },
+  {
+   "category": "日期时间",
+   "text": "2026-07-17T10:59:10+09:00 会议开始"
+  },
+  {
+   "category": "日期时间",
+   "text": "2026-06-10T13:36:44+09:00 会议开始"
+  },
+  {
+   "category": "日期时间",
+   "text": "2026-06-07T18:10:33+09:00 会议开始"
+  },
+  {
+   "category": "日期时间",
+   "text": "2026-03-09T05:01:44+09:00 会议开始"
+  },
+  {
+   "category": "日期时间",
+   "text": "2026-08-01T16:37:03+09:00 会议开始"
+  },
+  {
+   "category": "日期时间",
+   "text": "2026-07-05T22:42:21+09:00 会议开始"
+  },
+  {
+   "category": "金额",
+   "text": "合计 ¥990,354.29（含税）"
+  },
+  {
+   "category": "金额",
+   "text": "合计 ¥110,059.25（含税）"
+  },
+  {
+   "category": "金额",
+   "text": "合计 ¥981,828.88（含税）"
+  },
+  {
+   "category": "金额",
+   "text": "合计 ¥334,875.10（含税）"
+  },
+  {
+   "category": "金额",
+   "text": "合计 ¥855,723.51（含税）"
+  },
+  {
+   "category": "金额",
+   "text": "合计 ¥653,465.06（含税）"
+  },
+  {
+   "category": "金额",
+   "text": "合计 ¥770,684.65（含税）"
+  },
+  {
+   "category": "金额",
+   "text": "合计 ¥104,276.13（含税）"
+  },
+  {
+   "category": "金额",
+   "text": "合计 ¥49,267.47（含税）"
+  },
+  {
+   "category": "金额",
+   "text": "合计 ¥860,266.98（含税）"
+  },
+  {
+   "category": "金额",
+   "text": "合计 ¥346,156.55（含税）"
+  },
+  {
+   "category": "金额",
+   "text": "合计 ¥817,450.94（含税）"
+  },
+  {
+   "category": "金额",
+   "text": "合计 ¥594,873.62（含税）"
+  },
+  {
+   "category": "金额",
+   "text": "合计 ¥414,969.94（含税）"
+  },
+  {
+   "category": "金额",
+   "text": "合计 ¥905,620.04（含税）"
+  },
+  {
+   "category": "不含凭据的网址",
+   "text": "https://docs.example.com/retry/queue?page=93&lang=zh-Hans"
+  },
+  {
+   "category": "不含凭据的网址",
+   "text": "https://docs.example.com/store/merge?page=64&lang=zh-Hans"
+  },
+  {
+   "category": "不含凭据的网址",
+   "text": "https://docs.example.com/engine/sync?page=19&lang=zh-Hans"
+  },
+  {
+   "category": "不含凭据的网址",
+   "text": "https://docs.example.com/retry/bridge?page=5&lang=zh-Hans"
+  },
+  {
+   "category": "不含凭据的网址",
+   "text": "https://docs.example.com/retry/capture?page=62&lang=zh-Hans"
+  },
+  {
+   "category": "不含凭据的网址",
+   "text": "https://docs.example.com/conflict/agent?page=96&lang=zh-Hans"
+  },
+  {
+   "category": "不含凭据的网址",
+   "text": "https://docs.example.com/export/agent?page=9&lang=zh-Hans"
+  },
+  {
+   "category": "不含凭据的网址",
+   "text": "https://docs.example.com/retry/agent?page=57&lang=zh-Hans"
+  },
+  {
+   "category": "不含凭据的网址",
+   "text": "https://docs.example.com/retry/store?page=87&lang=zh-Hans"
+  },
+  {
+   "category": "不含凭据的网址",
+   "text": "https://docs.example.com/retry/offline?page=65&lang=zh-Hans"
+  },
+  {
+   "category": "不含凭据的网址",
+   "text": "https://docs.example.com/queue/offline?page=52&lang=zh-Hans"
+  },
+  {
+   "category": "不含凭据的网址",
+   "text": "https://docs.example.com/queue/queue?page=78&lang=zh-Hans"
+  },
+  {
+   "category": "不含凭据的网址",
+   "text": "https://docs.example.com/capture/retry?page=52&lang=zh-Hans"
+  },
+  {
+   "category": "不含凭据的网址",
+   "text": "https://docs.example.com/conflict/memory?page=23&lang=zh-Hans"
+  },
+  {
+   "category": "不含凭据的网址",
+   "text": "https://docs.example.com/bridge/queue?page=55&lang=zh-Hans"
+  },
+  {
+   "category": "不含凭据的网址",
+   "text": "https://docs.example.com/sync/merge?page=91&lang=zh-Hans"
+  },
+  {
+   "category": "不含凭据的网址",
+   "text": "https://docs.example.com/conflict/merge?page=62&lang=zh-Hans"
+  },
+  {
+   "category": "不含凭据的网址",
+   "text": "https://docs.example.com/merge/retry?page=82&lang=zh-Hans"
+  },
+  {
+   "category": "不含凭据的网址",
+   "text": "https://docs.example.com/overview/engine?page=40&lang=zh-Hans"
+  },
+  {
+   "category": "不含凭据的网址",
+   "text": "https://docs.example.com/offline/retry?page=38&lang=zh-Hans"
+  },
+  {
+   "category": "代码",
+   "text": "SELECT id, text FROM block WHERE content_id = 499"
+  },
+  {
+   "category": "代码",
+   "text": "export PATH=/opt/homebrew/bin:$PATH"
+  },
+  {
+   "category": "代码",
+   "text": "private let maxRetries = 575"
+  },
+  {
+   "category": "代码",
+   "text": "let keyPath = \\Settings.apiKeyName"
+  },
+  {
+   "category": "代码",
+   "text": "git commit -m \"fix: do not log the secret key name\""
+  },
+  {
+   "category": "代码",
+   "text": "private let maxRetries = 885"
+  },
+  {
+   "category": "代码",
+   "text": "if password.isEmpty { showError(\"请输入密码\") }"
+  },
+  {
+   "category": "代码",
+   "text": "guard let token = tokens.first else { return nil }"
+  },
+  {
+   "category": "代码",
+   "text": "let value = try await store.fetch(id: \"record-47\", policy: .cacheFirst)"
+  },
+  {
+   "category": "代码",
+   "text": "export PATH=/opt/homebrew/bin:$PATH"
+  },
+  {
+   "category": "代码",
+   "text": "let value = try await store.fetch(id: \"record-719\", policy: .cacheFirst)"
+  },
+  {
+   "category": "代码",
+   "text": "git commit -m \"fix: do not log the secret key name\""
+  },
+  {
+   "category": "代码",
+   "text": "let value = try await store.fetch(id: \"record-584\", policy: .cacheFirst)"
+  },
+  {
+   "category": "代码",
+   "text": "git commit -m \"fix: do not log the secret key name\""
+  },
+  {
+   "category": "代码",
+   "text": "// TODO: rotate the api key before release"
+  },
+  {
+   "category": "代码",
+   "text": "guard let token = tokens.first else { return nil }"
+  },
+  {
+   "category": "代码",
+   "text": "guard let token = tokens.first else { return nil }"
+  },
+  {
+   "category": "代码",
+   "text": "export PATH=/opt/homebrew/bin:$PATH"
+  },
+  {
+   "category": "代码",
+   "text": "if password.isEmpty { showError(\"请输入密码\") }"
+  },
+  {
+   "category": "代码",
+   "text": "git commit -m \"fix: do not log the secret key name\""
+  },
+  {
+   "category": "普通中文句子",
+   "text": "周四下午三点在三号会议室评审同步方案"
+  },
+  {
+   "category": "普通中文句子",
+   "text": "请在本周五之前把密钥管理的方案发给我看一下"
+  },
+  {
+   "category": "普通中文句子",
+   "text": "密码管理器的使用培训改到下周二上午"
+  },
+  {
+   "category": "普通中文句子",
+   "text": "这个 token 的含义是分词之后的一个词"
+  },
+  {
+   "category": "普通中文句子",
+   "text": "今天的 API 文档评审顺利结束"
+  },
+  {
+   "category": "普通中文句子",
+   "text": "把验证码发到手机上需要大约三十秒"
+  },
+  {
+   "category": "普通中文句子",
+   "text": "下周的目标是完成离线同步的灰度发布"
+  },
+  {
+   "category": "普通中文句子",
+   "text": "人事部通知年度体检开始预约"
+  },
+  {
+   "category": "普通中文句子",
+   "text": "登录页面的密码输入框需要支持粘贴"
+  },
+  {
+   "category": "普通中文句子",
+   "text": "房租每月 25 日从银行卡自动扣款"
+  },
+  {
+   "category": "普通中文句子",
+   "text": "周四下午三点在三号会议室评审同步方案"
+  },
+  {
+   "category": "普通中文句子",
+   "text": "请在本周五之前把密钥管理的方案发给我看一下"
+  },
+  {
+   "category": "普通中文句子",
+   "text": "密码管理器的使用培训改到下周二上午"
+  },
+  {
+   "category": "普通中文句子",
+   "text": "这个 token 的含义是分词之后的一个词"
+  },
+  {
+   "category": "普通中文句子",
+   "text": "今天的 API 文档评审顺利结束"
+  },
+  {
+   "category": "普通中文句子",
+   "text": "把验证码发到手机上需要大约三十秒"
+  },
+  {
+   "category": "普通中文句子",
+   "text": "下周的目标是完成离线同步的灰度发布"
+  },
+  {
+   "category": "普通中文句子",
+   "text": "人事部通知年度体检开始预约"
+  },
+  {
+   "category": "普通中文句子",
+   "text": "登录页面的密码输入框需要支持粘贴"
+  },
+  {
+   "category": "普通中文句子",
+   "text": "房租每月 25 日从银行卡自动扣款"
+  }
+ ]
+}

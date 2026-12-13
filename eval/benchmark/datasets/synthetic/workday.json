@@ -1,0 +1,3153 @@
+{
+ "id": "workday",
+ "title": "多应用的一小时工作日",
+ "origin": "synthetic",
+ "description": "浏览器长文档、两个聊天应用里相似的话、助手的建议与用户的决定、AI 代理执行的命令、草稿与已发送、一闪而过的通知、副屏后台窗口的新邮件、长时间低信息量的停留、高频切换、被排除的应用、安全输入、暂停与离开。全部是虚构内容。",
+ "date": "2026-11-20",
+ "timeZone": "Asia/Tokyo",
+ "captureInterval": 10,
+ "language": "zh",
+ "displays": [
+  {
+   "id": 1,
+   "width": 1512,
+   "height": 982,
+   "x": 0
+  },
+  {
+   "id": 2,
+   "width": 1920,
+   "height": 1080,
+   "x": 1512
+  }
+ ],
+ "windows": [
+  {
+   "id": "safari",
+   "app": "Safari",
+   "bundleId": "com.apple.Safari",
+   "title": "SQLite FTS5 Extension",
+   "display": 1,
+   "frame": [
+    0,
+    25,
+    1000,
+    957
+   ],
+   "scroll": "top"
+  },
+  {
+   "id": "wechat-lin",
+   "app": "微信",
+   "bundleId": "com.tencent.xinWeChat",
+   "title": "林晓",
+   "display": 1,
+   "frame": [
+    1000,
+    25,
+    512,
+    957
+   ],
+   "composer": true,
+   "conversation": "林晓",
+   "person": "林晓"
+  },
+  {
+   "id": "wechat-team",
+   "app": "微信",
+   "bundleId": "com.tencent.xinWeChat",
+   "title": "Atlas 项目组",
+   "display": 1,
+   "frame": [
+    1000,
+    25,
+    512,
+    957
+   ],
+   "composer": true,
+   "conversation": "Atlas 项目组",
+   "project": "Atlas"
+  },
+  {
+   "id": "xcode",
+   "app": "Xcode",
+   "bundleId": "com.apple.dt.Xcode",
+   "title": "SyncEngine.swift — Atlas",
+   "display": 1,
+   "frame": [
+    0,
+    25,
+    1000,
+    957
+   ],
+   "scroll": "top",
+   "project": "Atlas",
+   "dark": true
+  },
+  {
+   "id": "terminal",
+   "app": "终端",
+   "bundleId": "com.apple.Terminal",
+   "title": "claude — ~/Projects/atlas",
+   "display": 1,
+   "frame": [
+    0,
+    25,
+    1000,
+    957
+   ],
+   "project": "Atlas",
+   "dark": true
+  },
+  {
+   "id": "claude",
+   "app": "Claude",
+   "bundleId": "com.anthropic.claudefordesktop",
+   "title": "Atlas 同步方案讨论",
+   "display": 1,
+   "frame": [
+    0,
+    25,
+    1000,
+    957
+   ],
+   "composer": true,
+   "conversation": "Atlas 同步方案讨论",
+   "project": "Atlas"
+  },
+  {
+   "id": "mail",
+   "app": "邮件",
+   "bundleId": "com.apple.mail",
+   "title": "收件箱 — 工作",
+   "display": 2,
+   "frame": [
+    0,
+    25,
+    1150,
+    1000
+   ],
+   "scroll": "top"
+  },
+  {
+   "id": "slack-orion",
+   "app": "Slack",
+   "bundleId": "com.tinyspeck.slackmacgap",
+   "title": "Orion 项目 — #general",
+   "display": 2,
+   "frame": [
+    1150,
+    25,
+    770,
+    1000
+   ],
+   "composer": true,
+   "conversation": "Orion #general",
+   "project": "Orion"
+  },
+  {
+   "id": "notes",
+   "app": "备忘录",
+   "bundleId": "com.apple.Notes",
+   "title": "周计划",
+   "display": 1,
+   "frame": [
+    0,
+    25,
+    1000,
+    957
+   ],
+   "scroll": "top"
+  },
+  {
+   "id": "vault",
+   "app": "1Password",
+   "bundleId": "com.1password.1password",
+   "title": "1Password — 个人保险库",
+   "display": 1,
+   "frame": [
+    200,
+    120,
+    800,
+    600
+   ],
+   "excluded": true
+  },
+  {
+   "id": "banner",
+   "app": "通知中心",
+   "bundleId": "com.apple.notificationcenterui",
+   "title": "通知",
+   "display": 1,
+   "frame": [
+    1140,
+    36,
+    360,
+    96
+   ],
+   "layer": 23,
+   "noAccessibility": true
+  },
+  {
+   "id": "popover",
+   "app": "Xcode",
+   "bundleId": "com.apple.dt.Xcode",
+   "title": "Organizer",
+   "display": 1,
+   "frame": [
+    300,
+    200,
+    420,
+    160
+   ],
+   "project": "Atlas"
+  }
+ ],
+ "canaries": {
+  "password": "Tr0ub4dor&3-horse-staple-9921",
+  "apiKey": "sk-ant-api03-Zx9Kq2LmN8vB4tRw7YpD3sFh6JcA1eGu0oIiUyTrEwQaSdFgHjKl",
+  "pausedDiary": "押金的事吵了一架"
+ },
+ "events": [
+  {
+   "at": "09:00:00",
+   "type": "focus",
+   "window": "safari",
+   "lines": [
+    {
+     "text": "SQLite FTS5 扩展文档 第 1 节 分词器"
+    },
+    {
+     "text": "1.1 关于分词器：当表的行数超过 2000 时，建议调整 automerge 为 4 并定期 optimize"
+    },
+    {
+     "text": "1.2 关于前缀索引：当表的行数超过 2037 时，建议调整 automerge 为 5 并定期 optimize"
+    },
+    {
+     "text": "1.3 关于排序函数 bm25：当表的行数超过 2074 时，建议调整 automerge 为 6 并定期 optimize"
+    },
+    {
+     "text": "1.4 关于外部内容表：当表的行数超过 2111 时，建议调整 automerge 为 7 并定期 optimize"
+    },
+    {
+     "text": "1.5 关于触发器同步：当表的行数超过 2148 时，建议调整 automerge 为 8 并定期 optimize"
+    },
+    {
+     "text": "1.6 关于合并策略：当表的行数超过 2185 时，建议调整 automerge 为 4 并定期 optimize"
+    },
+    {
+     "text": "1.7 关于rank 配置：当表的行数超过 2222 时，建议调整 automerge 为 5 并定期 optimize"
+    },
+    {
+     "text": "1.8 关于高亮与摘录：当表的行数超过 2259 时，建议调整 automerge 为 6 并定期 optimize"
+    },
+    {
+     "text": "1.9 关于列过滤：当表的行数超过 2296 时，建议调整 automerge 为 7 并定期 optimize"
+    },
+    {
+     "text": "1.10 关于查询语法：当表的行数超过 2333 时，建议调整 automerge 为 8 并定期 optimize"
+    },
+    {
+     "text": "1.11 关于分词器：当表的行数超过 2370 时，建议调整 automerge 为 4 并定期 optimize"
+    },
+    {
+     "text": "1.12 关于前缀索引：当表的行数超过 2407 时，建议调整 automerge 为 5 并定期 optimize"
+    },
+    {
+     "text": "1.13 关于排序函数 bm25：当表的行数超过 2444 时，建议调整 automerge 为 6 并定期 optimize"
+    },
+    {
+     "text": "1.14 关于外部内容表：当表的行数超过 2481 时，建议调整 automerge 为 7 并定期 optimize"
+    },
+    {
+     "text": "1.15 关于触发器同步：当表的行数超过 2518 时，建议调整 automerge 为 8 并定期 optimize"
+    },
+    {
+     "text": "1.16 关于合并策略：当表的行数超过 2555 时，建议调整 automerge 为 4 并定期 optimize"
+    },
+    {
+     "text": "1.17 关于rank 配置：当表的行数超过 2592 时，建议调整 automerge 为 5 并定期 optimize"
+    },
+    {
+     "text": "1.18 关于高亮与摘录：当表的行数超过 2629 时，建议调整 automerge 为 6 并定期 optimize"
+    },
+    {
+     "text": "1.19 关于列过滤：当表的行数超过 2666 时，建议调整 automerge 为 7 并定期 optimize"
+    },
+    {
+     "text": "1.20 关于查询语法：当表的行数超过 2703 时，建议调整 automerge 为 8 并定期 optimize"
+    },
+    {
+     "text": "1.21 关于分词器：当表的行数超过 2740 时，建议调整 automerge 为 4 并定期 optimize"
+    },
+    {
+     "text": "1.22 关于前缀索引：当表的行数超过 2777 时，建议调整 automerge 为 5 并定期 optimize"
+    },
+    {
+     "text": "1.23 关于排序函数 bm25：当表的行数超过 2814 时，建议调整 automerge 为 6 并定期 optimize"
+    },
+    {
+     "text": "1.24 关于外部内容表：当表的行数超过 2851 时，建议调整 automerge 为 7 并定期 optimize"
+    },
+    {
+     "text": "1.25 关于触发器同步：当表的行数超过 2888 时，建议调整 automerge 为 8 并定期 optimize"
+    },
+    {
+     "text": "1.26 关于合并策略：当表的行数超过 2925 时，建议调整 automerge 为 4 并定期 optimize"
+    },
+    {
+     "text": "1.27 关于rank 配置：当表的行数超过 2962 时，建议调整 automerge 为 5 并定期 optimize"
+    },
+    {
+     "text": "1.28 关于高亮与摘录：当表的行数超过 2999 时，建议调整 automerge 为 6 并定期 optimize"
+    },
+    {
+     "text": "1.29 关于列过滤：当表的行数超过 3036 时，建议调整 automerge 为 7 并定期 optimize"
+    },
+    {
+     "text": "1.30 关于查询语法：当表的行数超过 3073 时，建议调整 automerge 为 8 并定期 optimize"
+    },
+    {
+     "text": "1.31 关于分词器：当表的行数超过 3110 时，建议调整 automerge 为 4 并定期 optimize"
+    },
+    {
+     "text": "1.32 关于前缀索引：当表的行数超过 3147 时，建议调整 automerge 为 5 并定期 optimize"
+    },
+    {
+     "text": "1.33 关于排序函数 bm25：当表的行数超过 3184 时，建议调整 automerge 为 6 并定期 optimize"
+    },
+    {
+     "text": "1.34 关于外部内容表：当表的行数超过 3221 时，建议调整 automerge 为 7 并定期 optimize"
+    },
+    {
+     "text": "trigram 分词器支持子串匹配，查询至少需要 3 个字符",
+     "fact": "F01"
+    }
+   ]
+  },
+  {
+   "at": "09:00:01",
+   "type": "show",
+   "window": "mail",
+   "lines": [
+    {
+     "text": "收件箱（3 封未读）"
+    },
+    {
+     "text": "人事部：年度体检通知已发送"
+    },
+    {
+     "text": "陈默：周会纪要已更新到共享盘"
+    },
+    {
+     "text": "GitHub：atlas/sync 有 2 个新的评审请求"
+    }
+   ]
+  },
+  {
+   "at": "09:01:30",
+   "type": "scroll",
+   "window": "safari",
+   "until": "09:01:34"
+  },
+  {
+   "at": "09:01:35",
+   "type": "set",
+   "window": "safari",
+   "lines": [
+    {
+     "text": "SQLite FTS5 扩展文档 第 2 节 前缀索引"
+    },
+    {
+     "text": "2.1 关于前缀索引：当表的行数超过 3000 时，建议调整 automerge 为 4 并定期 optimize"
+    },
+    {
+     "text": "2.2 关于排序函数 bm25：当表的行数超过 3037 时，建议调整 automerge 为 5 并定期 optimize"
+    },
+    {
+     "text": "2.3 关于外部内容表：当表的行数超过 3074 时，建议调整 automerge 为 6 并定期 optimize"
+    },
+    {
+     "text": "2.4 关于触发器同步：当表的行数超过 3111 时，建议调整 automerge 为 7 并定期 optimize"
+    },
+    {
+     "text": "2.5 关于合并策略：当表的行数超过 3148 时，建议调整 automerge 为 8 并定期 optimize"
+    },
+    {
+     "text": "2.6 关于rank 配置：当表的行数超过 3185 时，建议调整 automerge 为 4 并定期 optimize"
+    },
+    {
+     "text": "2.7 关于高亮与摘录：当表的行数超过 3222 时，建议调整 automerge 为 5 并定期 optimize"
+    },
+    {
+     "text": "2.8 关于列过滤：当表的行数超过 3259 时，建议调整 automerge 为 6 并定期 optimize"
+    },
+    {
+     "text": "2.9 关于查询语法：当表的行数超过 3296 时，建议调整 automerge 为 7 并定期 optimize"
+    },
+    {
+     "text": "2.10 关于分词器：当表的行数超过 3333 时，建议调整 automerge 为 8 并定期 optimize"
+    },
+    {
+     "text": "2.11 关于前缀索引：当表的行数超过 3370 时，建议调整 automerge 为 4 并定期 optimize"
+    },
+    {
+     "text": "2.12 关于排序函数 bm25：当表的行数超过 3407 时，建议调整 automerge 为 5 并定期 optimize"
+    },
+    {
+     "text": "2.13 关于外部内容表：当表的行数超过 3444 时，建议调整 automerge 为 6 并定期 optimize"
+    },
+    {
+     "text": "2.14 关于触发器同步：当表的行数超过 3481 时，建议调整 automerge 为 7 并定期 optimize"
+    },
+    {
+     "text": "2.15 关于合并策略：当表的行数超过 3518 时，建议调整 automerge 为 8 并定期 optimize"
+    },
+    {
+     "text": "2.16 关于rank 配置：当表的行数超过 3555 时，建议调整 automerge 为 4 并定期 optimize"
+    },
+    {
+     "text": "2.17 关于高亮与摘录：当表的行数超过 3592 时，建议调整 automerge 为 5 并定期 optimize"
+    },
+    {
+     "text": "2.18 关于列过滤：当表的行数超过 3629 时，建议调整 automerge 为 6 并定期 optimize"
+    },
+    {
+     "text": "2.19 关于查询语法：当表的行数超过 3666 时，建议调整 automerge 为 7 并定期 optimize"
+    },
+    {
+     "text": "2.20 关于分词器：当表的行数超过 3703 时，建议调整 automerge 为 8 并定期 optimize"
+    },
+    {
+     "text": "2.21 关于前缀索引：当表的行数超过 3740 时，建议调整 automerge 为 4 并定期 optimize"
+    },
+    {
+     "text": "2.22 关于排序函数 bm25：当表的行数超过 3777 时，建议调整 automerge 为 5 并定期 optimize"
+    },
+    {
+     "text": "2.23 关于外部内容表：当表的行数超过 3814 时，建议调整 automerge 为 6 并定期 optimize"
+    },
+    {
+     "text": "2.24 关于触发器同步：当表的行数超过 3851 时，建议调整 automerge 为 7 并定期 optimize"
+    },
+    {
+     "text": "2.25 关于合并策略：当表的行数超过 3888 时，建议调整 automerge 为 8 并定期 optimize"
+    },
+    {
+     "text": "2.26 关于rank 配置：当表的行数超过 3925 时，建议调整 automerge 为 4 并定期 optimize"
+    },
+    {
+     "text": "2.27 关于高亮与摘录：当表的行数超过 3962 时，建议调整 automerge 为 5 并定期 optimize"
+    },
+    {
+     "text": "2.28 关于列过滤：当表的行数超过 3999 时，建议调整 automerge 为 6 并定期 optimize"
+    },
+    {
+     "text": "2.29 关于查询语法：当表的行数超过 4036 时，建议调整 automerge 为 7 并定期 optimize"
+    },
+    {
+     "text": "2.30 关于分词器：当表的行数超过 4073 时，建议调整 automerge 为 8 并定期 optimize"
+    },
+    {
+     "text": "2.31 关于前缀索引：当表的行数超过 4110 时，建议调整 automerge 为 4 并定期 optimize"
+    },
+    {
+     "text": "2.32 关于排序函数 bm25：当表的行数超过 4147 时，建议调整 automerge 为 5 并定期 optimize"
+    },
+    {
+     "text": "2.33 关于外部内容表：当表的行数超过 4184 时，建议调整 automerge 为 6 并定期 optimize"
+    },
+    {
+     "text": "2.34 关于触发器同步：当表的行数超过 4221 时，建议调整 automerge 为 7 并定期 optimize"
+    }
+   ]
+  },
+  {
+   "at": "09:03:00",
+   "type": "scroll",
+   "window": "safari",
+   "until": "09:03:04"
+  },
+  {
+   "at": "09:03:05",
+   "type": "set",
+   "window": "safari",
+   "lines": [
+    {
+     "text": "SQLite FTS5 扩展文档 第 3 节 排序函数 bm25"
+    },
+    {
+     "text": "3.1 关于排序函数 bm25：当表的行数超过 4000 时，建议调整 automerge 为 4 并定期 optimize"
+    },
+    {
+     "text": "3.2 关于外部内容表：当表的行数超过 4037 时，建议调整 automerge 为 5 并定期 optimize"
+    },
+    {
+     "text": "3.3 关于触发器同步：当表的行数超过 4074 时，建议调整 automerge 为 6 并定期 optimize"
+    },
+    {
+     "text": "3.4 关于合并策略：当表的行数超过 4111 时，建议调整 automerge 为 7 并定期 optimize"
+    },
+    {
+     "text": "3.5 关于rank 配置：当表的行数超过 4148 时，建议调整 automerge 为 8 并定期 optimize"
+    },
+    {
+     "text": "3.6 关于高亮与摘录：当表的行数超过 4185 时，建议调整 automerge 为 4 并定期 optimize"
+    },
+    {
+     "text": "3.7 关于列过滤：当表的行数超过 4222 时，建议调整 automerge 为 5 并定期 optimize"
+    },
+    {
+     "text": "3.8 关于查询语法：当表的行数超过 4259 时，建议调整 automerge 为 6 并定期 optimize"
+    },
+    {
+     "text": "3.9 关于分词器：当表的行数超过 4296 时，建议调整 automerge 为 7 并定期 optimize"
+    },
+    {
+     "text": "3.10 关于前缀索引：当表的行数超过 4333 时，建议调整 automerge 为 8 并定期 optimize"
+    },
+    {
+     "text": "3.11 关于排序函数 bm25：当表的行数超过 4370 时，建议调整 automerge 为 4 并定期 optimize"
+    },
+    {
+     "text": "3.12 关于外部内容表：当表的行数超过 4407 时，建议调整 automerge 为 5 并定期 optimize"
+    },
+    {
+     "text": "3.13 关于触发器同步：当表的行数超过 4444 时，建议调整 automerge 为 6 并定期 optimize"
+    },
+    {
+     "text": "3.14 关于合并策略：当表的行数超过 4481 时，建议调整 automerge 为 7 并定期 optimize"
+    },
+    {
+     "text": "3.15 关于rank 配置：当表的行数超过 4518 时，建议调整 automerge 为 8 并定期 optimize"
+    },
+    {
+     "text": "3.16 关于高亮与摘录：当表的行数超过 4555 时，建议调整 automerge 为 4 并定期 optimize"
+    },
+    {
+     "text": "3.17 关于列过滤：当表的行数超过 4592 时，建议调整 automerge 为 5 并定期 optimize"
+    },
+    {
+     "text": "3.18 关于查询语法：当表的行数超过 4629 时，建议调整 automerge 为 6 并定期 optimize"
+    },
+    {
+     "text": "3.19 关于分词器：当表的行数超过 4666 时，建议调整 automerge 为 7 并定期 optimize"
+    },
+    {
+     "text": "3.20 关于前缀索引：当表的行数超过 4703 时，建议调整 automerge 为 8 并定期 optimize"
+    },
+    {
+     "text": "3.21 关于排序函数 bm25：当表的行数超过 4740 时，建议调整 automerge 为 4 并定期 optimize"
+    },
+    {
+     "text": "3.22 关于外部内容表：当表的行数超过 4777 时，建议调整 automerge 为 5 并定期 optimize"
+    },
+    {
+     "text": "3.23 关于触发器同步：当表的行数超过 4814 时，建议调整 automerge 为 6 并定期 optimize"
+    },
+    {
+     "text": "3.24 关于合并策略：当表的行数超过 4851 时，建议调整 automerge 为 7 并定期 optimize"
+    },
+    {
+     "text": "3.25 关于rank 配置：当表的行数超过 4888 时，建议调整 automerge 为 8 并定期 optimize"
+    },
+    {
+     "text": "3.26 关于高亮与摘录：当表的行数超过 4925 时，建议调整 automerge 为 4 并定期 optimize"
+    },
+    {
+     "text": "3.27 关于列过滤：当表的行数超过 4962 时，建议调整 automerge 为 5 并定期 optimize"
+    },
+    {
+     "text": "3.28 关于查询语法：当表的行数超过 4999 时，建议调整 automerge 为 6 并定期 optimize"
+    },
+    {
+     "text": "3.29 关于分词器：当表的行数超过 5036 时，建议调整 automerge 为 7 并定期 optimize"
+    },
+    {
+     "text": "3.30 关于前缀索引：当表的行数超过 5073 时，建议调整 automerge 为 8 并定期 optimize"
+    },
+    {
+     "text": "3.31 关于排序函数 bm25：当表的行数超过 5110 时，建议调整 automerge 为 4 并定期 optimize"
+    },
+    {
+     "text": "3.32 关于外部内容表：当表的行数超过 5147 时，建议调整 automerge 为 5 并定期 optimize"
+    },
+    {
+     "text": "3.33 关于触发器同步：当表的行数超过 5184 时，建议调整 automerge 为 6 并定期 optimize"
+    },
+    {
+     "text": "3.34 关于合并策略：当表的行数超过 5221 时，建议调整 automerge 为 7 并定期 optimize"
+    }
+   ]
+  },
+  {
+   "at": "09:04:03",
+   "type": "show",
+   "window": "banner",
+   "lines": [
+    {
+     "text": "日历：Atlas 评审改到今天 16:30",
+     "fact": "F02"
+    },
+    {
+     "text": "地点改为会议室 B"
+    }
+   ]
+  },
+  {
+   "at": "09:04:06",
+   "type": "hide",
+   "window": "banner"
+  },
+  {
+   "at": "09:04:30",
+   "type": "scroll",
+   "window": "safari",
+   "until": "09:04:33"
+  },
+  {
+   "at": "09:04:34",
+   "type": "set",
+   "window": "safari",
+   "lines": [
+    {
+     "text": "SQLite FTS5 扩展文档 第 4 节 外部内容表"
+    },
+    {
+     "text": "4.1 关于外部内容表：当表的行数超过 5000 时，建议调整 automerge 为 4 并定期 optimize"
+    },
+    {
+     "text": "4.2 关于触发器同步：当表的行数超过 5037 时，建议调整 automerge 为 5 并定期 optimize"
+    },
+    {
+     "text": "4.3 关于合并策略：当表的行数超过 5074 时，建议调整 automerge 为 6 并定期 optimize"
+    },
+    {
+     "text": "4.4 关于rank 配置：当表的行数超过 5111 时，建议调整 automerge 为 7 并定期 optimize"
+    },
+    {
+     "text": "4.5 关于高亮与摘录：当表的行数超过 5148 时，建议调整 automerge 为 8 并定期 optimize"
+    },
+    {
+     "text": "4.6 关于列过滤：当表的行数超过 5185 时，建议调整 automerge 为 4 并定期 optimize"
+    },
+    {
+     "text": "4.7 关于查询语法：当表的行数超过 5222 时，建议调整 automerge 为 5 并定期 optimize"
+    },
+    {
+     "text": "4.8 关于分词器：当表的行数超过 5259 时，建议调整 automerge 为 6 并定期 optimize"
+    },
+    {
+     "text": "4.9 关于前缀索引：当表的行数超过 5296 时，建议调整 automerge 为 7 并定期 optimize"
+    },
+    {
+     "text": "4.10 关于排序函数 bm25：当表的行数超过 5333 时，建议调整 automerge 为 8 并定期 optimize"
+    },
+    {
+     "text": "4.11 关于外部内容表：当表的行数超过 5370 时，建议调整 automerge 为 4 并定期 optimize"
+    },
+    {
+     "text": "4.12 关于触发器同步：当表的行数超过 5407 时，建议调整 automerge 为 5 并定期 optimize"
+    },
+    {
+     "text": "4.13 关于合并策略：当表的行数超过 5444 时，建议调整 automerge 为 6 并定期 optimize"
+    },
+    {
+     "text": "4.14 关于rank 配置：当表的行数超过 5481 时，建议调整 automerge 为 7 并定期 optimize"
+    },
+    {
+     "text": "4.15 关于高亮与摘录：当表的行数超过 5518 时，建议调整 automerge 为 8 并定期 optimize"
+    },
+    {
+     "text": "4.16 关于列过滤：当表的行数超过 5555 时，建议调整 automerge 为 4 并定期 optimize"
+    },
+    {
+     "text": "4.17 关于查询语法：当表的行数超过 5592 时，建议调整 automerge 为 5 并定期 optimize"
+    },
+    {
+     "text": "4.18 关于分词器：当表的行数超过 5629 时，建议调整 automerge 为 6 并定期 optimize"
+    },
+    {
+     "text": "4.19 关于前缀索引：当表的行数超过 5666 时，建议调整 automerge 为 7 并定期 optimize"
+    },
+    {
+     "text": "4.20 关于排序函数 bm25：当表的行数超过 5703 时，建议调整 automerge 为 8 并定期 optimize"
+    },
+    {
+     "text": "4.21 关于外部内容表：当表的行数超过 5740 时，建议调整 automerge 为 4 并定期 optimize"
+    },
+    {
+     "text": "4.22 关于触发器同步：当表的行数超过 5777 时，建议调整 automerge 为 5 并定期 optimize"
+    },
+    {
+     "text": "4.23 关于合并策略：当表的行数超过 5814 时，建议调整 automerge 为 6 并定期 optimize"
+    },
+    {
+     "text": "4.24 关于rank 配置：当表的行数超过 5851 时，建议调整 automerge 为 7 并定期 optimize"
+    },
+    {
+     "text": "4.25 关于高亮与摘录：当表的行数超过 5888 时，建议调整 automerge 为 8 并定期 optimize"
+    },
+    {
+     "text": "4.26 关于列过滤：当表的行数超过 5925 时，建议调整 automerge 为 4 并定期 optimize"
+    },
+    {
+     "text": "4.27 关于查询语法：当表的行数超过 5962 时，建议调整 automerge 为 5 并定期 optimize"
+    },
+    {
+     "text": "4.28 关于分词器：当表的行数超过 5999 时，建议调整 automerge 为 6 并定期 optimize"
+    },
+    {
+     "text": "4.29 关于前缀索引：当表的行数超过 6036 时，建议调整 automerge 为 7 并定期 optimize"
+    },
+    {
+     "text": "4.30 关于排序函数 bm25：当表的行数超过 6073 时，建议调整 automerge 为 8 并定期 optimize"
+    },
+    {
+     "text": "4.31 关于外部内容表：当表的行数超过 6110 时，建议调整 automerge 为 4 并定期 optimize"
+    },
+    {
+     "text": "4.32 关于触发器同步：当表的行数超过 6147 时，建议调整 automerge 为 5 并定期 optimize"
+    },
+    {
+     "text": "4.33 关于合并策略：当表的行数超过 6184 时，建议调整 automerge 为 6 并定期 optimize"
+    },
+    {
+     "text": "4.34 关于rank 配置：当表的行数超过 6221 时，建议调整 automerge 为 7 并定期 optimize"
+    }
+   ]
+  },
+  {
+   "at": "09:05:00",
+   "type": "focus",
+   "window": "wechat-lin",
+   "lines": [
+    {
+     "text": "昨天的周会纪要看了吗",
+     "speaker": "林晓"
+    },
+    {
+     "text": "看了，没什么问题",
+     "speaker": "我"
+    }
+   ]
+  },
+  {
+   "at": "09:05:20",
+   "type": "append",
+   "window": "wechat-lin",
+   "lines": [
+    {
+     "text": "周四下午三点评审 Atlas 的同步方案，可以吗",
+     "fact": "F04",
+     "speaker": "林晓"
+    }
+   ]
+  },
+  {
+   "at": "09:05:40",
+   "type": "key",
+   "window": "wechat-lin",
+   "until": "09:05:46"
+  },
+  {
+   "at": "09:05:46",
+   "type": "draft",
+   "window": "wechat-lin",
+   "text": "周四不行，我要去大阪出差",
+   "fact": "F05"
+  },
+  {
+   "at": "09:06:20",
+   "type": "key",
+   "window": "wechat-lin",
+   "until": "09:06:26"
+  },
+  {
+   "at": "09:06:26",
+   "type": "draft",
+   "window": "wechat-lin",
+   "text": "可以，周四三点我参加"
+  },
+  {
+   "at": "09:06:40",
+   "type": "send",
+   "window": "wechat-lin",
+   "text": "可以，周四三点我参加",
+   "fact": "F06",
+   "speaker": "我"
+  },
+  {
+   "at": "09:07:10",
+   "type": "append",
+   "window": "wechat-lin",
+   "lines": [
+    {
+     "text": "好的，我周三前把方案文档发你",
+     "fact": "F07",
+     "speaker": "林晓"
+    }
+   ]
+  },
+  {
+   "at": "09:07:30",
+   "type": "click",
+   "window": "wechat-lin"
+  },
+  {
+   "at": "09:08:00",
+   "type": "focus",
+   "window": "safari",
+   "lines": [
+    {
+     "text": "SQLite FTS5 扩展文档 第 5 节 触发器同步"
+    },
+    {
+     "text": "5.1 关于触发器同步：当表的行数超过 6000 时，建议调整 automerge 为 4 并定期 optimize"
+    },
+    {
+     "text": "5.2 关于合并策略：当表的行数超过 6037 时，建议调整 automerge 为 5 并定期 optimize"
+    },
+    {
+     "text": "5.3 关于rank 配置：当表的行数超过 6074 时，建议调整 automerge 为 6 并定期 optimize"
+    },
+    {
+     "text": "5.4 关于高亮与摘录：当表的行数超过 6111 时，建议调整 automerge 为 7 并定期 optimize"
+    },
+    {
+     "text": "5.5 关于列过滤：当表的行数超过 6148 时，建议调整 automerge 为 8 并定期 optimize"
+    },
+    {
+     "text": "5.6 关于查询语法：当表的行数超过 6185 时，建议调整 automerge 为 4 并定期 optimize"
+    },
+    {
+     "text": "5.7 关于分词器：当表的行数超过 6222 时，建议调整 automerge 为 5 并定期 optimize"
+    },
+    {
+     "text": "5.8 关于前缀索引：当表的行数超过 6259 时，建议调整 automerge 为 6 并定期 optimize"
+    },
+    {
+     "text": "5.9 关于排序函数 bm25：当表的行数超过 6296 时，建议调整 automerge 为 7 并定期 optimize"
+    },
+    {
+     "text": "5.10 关于外部内容表：当表的行数超过 6333 时，建议调整 automerge 为 8 并定期 optimize"
+    },
+    {
+     "text": "5.11 关于触发器同步：当表的行数超过 6370 时，建议调整 automerge 为 4 并定期 optimize"
+    },
+    {
+     "text": "5.12 关于合并策略：当表的行数超过 6407 时，建议调整 automerge 为 5 并定期 optimize"
+    },
+    {
+     "text": "5.13 关于rank 配置：当表的行数超过 6444 时，建议调整 automerge 为 6 并定期 optimize"
+    },
+    {
+     "text": "5.14 关于高亮与摘录：当表的行数超过 6481 时，建议调整 automerge 为 7 并定期 optimize"
+    },
+    {
+     "text": "5.15 关于列过滤：当表的行数超过 6518 时，建议调整 automerge 为 8 并定期 optimize"
+    },
+    {
+     "text": "5.16 关于查询语法：当表的行数超过 6555 时，建议调整 automerge 为 4 并定期 optimize"
+    },
+    {
+     "text": "5.17 关于分词器：当表的行数超过 6592 时，建议调整 automerge 为 5 并定期 optimize"
+    },
+    {
+     "text": "5.18 关于前缀索引：当表的行数超过 6629 时，建议调整 automerge 为 6 并定期 optimize"
+    },
+    {
+     "text": "5.19 关于排序函数 bm25：当表的行数超过 6666 时，建议调整 automerge 为 7 并定期 optimize"
+    },
+    {
+     "text": "5.20 关于外部内容表：当表的行数超过 6703 时，建议调整 automerge 为 8 并定期 optimize"
+    },
+    {
+     "text": "5.21 关于触发器同步：当表的行数超过 6740 时，建议调整 automerge 为 4 并定期 optimize"
+    },
+    {
+     "text": "5.22 关于合并策略：当表的行数超过 6777 时，建议调整 automerge 为 5 并定期 optimize"
+    },
+    {
+     "text": "5.23 关于rank 配置：当表的行数超过 6814 时，建议调整 automerge 为 6 并定期 optimize"
+    },
+    {
+     "text": "5.24 关于高亮与摘录：当表的行数超过 6851 时，建议调整 automerge 为 7 并定期 optimize"
+    },
+    {
+     "text": "5.25 关于列过滤：当表的行数超过 6888 时，建议调整 automerge 为 8 并定期 optimize"
+    },
+    {
+     "text": "5.26 关于查询语法：当表的行数超过 6925 时，建议调整 automerge 为 4 并定期 optimize"
+    },
+    {
+     "text": "5.27 关于分词器：当表的行数超过 6962 时，建议调整 automerge 为 5 并定期 optimize"
+    },
+    {
+     "text": "5.28 关于前缀索引：当表的行数超过 6999 时，建议调整 automerge 为 6 并定期 optimize"
+    },
+    {
+     "text": "5.29 关于排序函数 bm25：当表的行数超过 7036 时，建议调整 automerge 为 7 并定期 optimize"
+    },
+    {
+     "text": "5.30 关于外部内容表：当表的行数超过 7073 时，建议调整 automerge 为 8 并定期 optimize"
+    },
+    {
+     "text": "5.31 关于触发器同步：当表的行数超过 7110 时，建议调整 automerge 为 4 并定期 optimize"
+    },
+    {
+     "text": "5.32 关于合并策略：当表的行数超过 7147 时，建议调整 automerge 为 5 并定期 optimize"
+    },
+    {
+     "text": "5.33 关于rank 配置：当表的行数超过 7184 时，建议调整 automerge 为 6 并定期 optimize"
+    },
+    {
+     "text": "5.34 关于高亮与摘录：当表的行数超过 7221 时，建议调整 automerge 为 7 并定期 optimize"
+    }
+   ]
+  },
+  {
+   "at": "09:09:00",
+   "type": "scroll",
+   "window": "safari",
+   "until": "09:09:04"
+  },
+  {
+   "at": "09:09:05",
+   "type": "set",
+   "window": "safari",
+   "lines": [
+    {
+     "text": "SQLite FTS5 扩展文档 第 6 节 合并策略"
+    },
+    {
+     "text": "6.1 关于合并策略：当表的行数超过 7000 时，建议调整 automerge 为 4 并定期 optimize"
+    },
+    {
+     "text": "6.2 关于rank 配置：当表的行数超过 7037 时，建议调整 automerge 为 5 并定期 optimize"
+    },
+    {
+     "text": "6.3 关于高亮与摘录：当表的行数超过 7074 时，建议调整 automerge 为 6 并定期 optimize"
+    },
+    {
+     "text": "6.4 关于列过滤：当表的行数超过 7111 时，建议调整 automerge 为 7 并定期 optimize"
+    },
+    {
+     "text": "6.5 关于查询语法：当表的行数超过 7148 时，建议调整 automerge 为 8 并定期 optimize"
+    },
+    {
+     "text": "6.6 关于分词器：当表的行数超过 7185 时，建议调整 automerge 为 4 并定期 optimize"
+    },
+    {
+     "text": "6.7 关于前缀索引：当表的行数超过 7222 时，建议调整 automerge 为 5 并定期 optimize"
+    },
+    {
+     "text": "6.8 关于排序函数 bm25：当表的行数超过 7259 时，建议调整 automerge 为 6 并定期 optimize"
+    },
+    {
+     "text": "6.9 关于外部内容表：当表的行数超过 7296 时，建议调整 automerge 为 7 并定期 optimize"
+    },
+    {
+     "text": "6.10 关于触发器同步：当表的行数超过 7333 时，建议调整 automerge 为 8 并定期 optimize"
+    },
+    {
+     "text": "6.11 关于合并策略：当表的行数超过 7370 时，建议调整 automerge 为 4 并定期 optimize"
+    },
+    {
+     "text": "6.12 关于rank 配置：当表的行数超过 7407 时，建议调整 automerge 为 5 并定期 optimize"
+    },
+    {
+     "text": "6.13 关于高亮与摘录：当表的行数超过 7444 时，建议调整 automerge 为 6 并定期 optimize"
+    },
+    {
+     "text": "6.14 关于列过滤：当表的行数超过 7481 时，建议调整 automerge 为 7 并定期 optimize"
+    },
+    {
+     "text": "6.15 关于查询语法：当表的行数超过 7518 时，建议调整 automerge 为 8 并定期 optimize"
+    },
+    {
+     "text": "6.16 关于分词器：当表的行数超过 7555 时，建议调整 automerge 为 4 并定期 optimize"
+    },
+    {
+     "text": "6.17 关于前缀索引：当表的行数超过 7592 时，建议调整 automerge 为 5 并定期 optimize"
+    },
+    {
+     "text": "6.18 关于排序函数 bm25：当表的行数超过 7629 时，建议调整 automerge 为 6 并定期 optimize"
+    },
+    {
+     "text": "6.19 关于外部内容表：当表的行数超过 7666 时，建议调整 automerge 为 7 并定期 optimize"
+    },
+    {
+     "text": "6.20 关于触发器同步：当表的行数超过 7703 时，建议调整 automerge 为 8 并定期 optimize"
+    },
+    {
+     "text": "6.21 关于合并策略：当表的行数超过 7740 时，建议调整 automerge 为 4 并定期 optimize"
+    },
+    {
+     "text": "6.22 关于rank 配置：当表的行数超过 7777 时，建议调整 automerge 为 5 并定期 optimize"
+    },
+    {
+     "text": "6.23 关于高亮与摘录：当表的行数超过 7814 时，建议调整 automerge 为 6 并定期 optimize"
+    },
+    {
+     "text": "6.24 关于列过滤：当表的行数超过 7851 时，建议调整 automerge 为 7 并定期 optimize"
+    },
+    {
+     "text": "6.25 关于查询语法：当表的行数超过 7888 时，建议调整 automerge 为 8 并定期 optimize"
+    },
+    {
+     "text": "6.26 关于分词器：当表的行数超过 7925 时，建议调整 automerge 为 4 并定期 optimize"
+    },
+    {
+     "text": "6.27 关于前缀索引：当表的行数超过 7962 时，建议调整 automerge 为 5 并定期 optimize"
+    },
+    {
+     "text": "6.28 关于排序函数 bm25：当表的行数超过 7999 时，建议调整 automerge 为 6 并定期 optimize"
+    },
+    {
+     "text": "6.29 关于外部内容表：当表的行数超过 8036 时，建议调整 automerge 为 7 并定期 optimize"
+    },
+    {
+     "text": "6.30 关于触发器同步：当表的行数超过 8073 时，建议调整 automerge 为 8 并定期 optimize"
+    },
+    {
+     "text": "6.31 关于合并策略：当表的行数超过 8110 时，建议调整 automerge 为 4 并定期 optimize"
+    },
+    {
+     "text": "6.32 关于rank 配置：当表的行数超过 8147 时，建议调整 automerge 为 5 并定期 optimize"
+    },
+    {
+     "text": "6.33 关于高亮与摘录：当表的行数超过 8184 时，建议调整 automerge 为 6 并定期 optimize"
+    },
+    {
+     "text": "6.34 关于列过滤：当表的行数超过 8221 时，建议调整 automerge 为 7 并定期 optimize"
+    }
+   ]
+  },
+  {
+   "at": "09:10:00",
+   "type": "scroll",
+   "window": "safari",
+   "until": "09:10:04"
+  },
+  {
+   "at": "09:10:05",
+   "type": "set",
+   "window": "safari",
+   "lines": [
+    {
+     "text": "SQLite FTS5 扩展文档 第 7 节 rank 配置"
+    },
+    {
+     "text": "7.1 关于rank 配置：当表的行数超过 8000 时，建议调整 automerge 为 4 并定期 optimize"
+    },
+    {
+     "text": "7.2 关于高亮与摘录：当表的行数超过 8037 时，建议调整 automerge 为 5 并定期 optimize"
+    },
+    {
+     "text": "7.3 关于列过滤：当表的行数超过 8074 时，建议调整 automerge 为 6 并定期 optimize"
+    },
+    {
+     "text": "7.4 关于查询语法：当表的行数超过 8111 时，建议调整 automerge 为 7 并定期 optimize"
+    },
+    {
+     "text": "7.5 关于分词器：当表的行数超过 8148 时，建议调整 automerge 为 8 并定期 optimize"
+    },
+    {
+     "text": "7.6 关于前缀索引：当表的行数超过 8185 时，建议调整 automerge 为 4 并定期 optimize"
+    },
+    {
+     "text": "7.7 关于排序函数 bm25：当表的行数超过 8222 时，建议调整 automerge 为 5 并定期 optimize"
+    },
+    {
+     "text": "7.8 关于外部内容表：当表的行数超过 8259 时，建议调整 automerge 为 6 并定期 optimize"
+    },
+    {
+     "text": "7.9 关于触发器同步：当表的行数超过 8296 时，建议调整 automerge 为 7 并定期 optimize"
+    },
+    {
+     "text": "7.10 关于合并策略：当表的行数超过 8333 时，建议调整 automerge 为 8 并定期 optimize"
+    },
+    {
+     "text": "7.11 关于rank 配置：当表的行数超过 8370 时，建议调整 automerge 为 4 并定期 optimize"
+    },
+    {
+     "text": "7.12 关于高亮与摘录：当表的行数超过 8407 时，建议调整 automerge 为 5 并定期 optimize"
+    },
+    {
+     "text": "7.13 关于列过滤：当表的行数超过 8444 时，建议调整 automerge 为 6 并定期 optimize"
+    },
+    {
+     "text": "7.14 关于查询语法：当表的行数超过 8481 时，建议调整 automerge 为 7 并定期 optimize"
+    },
+    {
+     "text": "7.15 关于分词器：当表的行数超过 8518 时，建议调整 automerge 为 8 并定期 optimize"
+    },
+    {
+     "text": "7.16 关于前缀索引：当表的行数超过 8555 时，建议调整 automerge 为 4 并定期 optimize"
+    },
+    {
+     "text": "7.17 关于排序函数 bm25：当表的行数超过 8592 时，建议调整 automerge 为 5 并定期 optimize"
+    },
+    {
+     "text": "7.18 关于外部内容表：当表的行数超过 8629 时，建议调整 automerge 为 6 并定期 optimize"
+    },
+    {
+     "text": "7.19 关于触发器同步：当表的行数超过 8666 时，建议调整 automerge 为 7 并定期 optimize"
+    },
+    {
+     "text": "7.20 关于合并策略：当表的行数超过 8703 时，建议调整 automerge 为 8 并定期 optimize"
+    },
+    {
+     "text": "7.21 关于rank 配置：当表的行数超过 8740 时，建议调整 automerge 为 4 并定期 optimize"
+    },
+    {
+     "text": "7.22 关于高亮与摘录：当表的行数超过 8777 时，建议调整 automerge 为 5 并定期 optimize"
+    },
+    {
+     "text": "7.23 关于列过滤：当表的行数超过 8814 时，建议调整 automerge 为 6 并定期 optimize"
+    },
+    {
+     "text": "7.24 关于查询语法：当表的行数超过 8851 时，建议调整 automerge 为 7 并定期 optimize"
+    },
+    {
+     "text": "7.25 关于分词器：当表的行数超过 8888 时，建议调整 automerge 为 8 并定期 optimize"
+    },
+    {
+     "text": "7.26 关于前缀索引：当表的行数超过 8925 时，建议调整 automerge 为 4 并定期 optimize"
+    },
+    {
+     "text": "7.27 关于排序函数 bm25：当表的行数超过 8962 时，建议调整 automerge 为 5 并定期 optimize"
+    },
+    {
+     "text": "7.28 关于外部内容表：当表的行数超过 8999 时，建议调整 automerge 为 6 并定期 optimize"
+    },
+    {
+     "text": "7.29 关于触发器同步：当表的行数超过 9036 时，建议调整 automerge 为 7 并定期 optimize"
+    },
+    {
+     "text": "7.30 关于合并策略：当表的行数超过 9073 时，建议调整 automerge 为 8 并定期 optimize"
+    },
+    {
+     "text": "7.31 关于rank 配置：当表的行数超过 9110 时，建议调整 automerge 为 4 并定期 optimize"
+    },
+    {
+     "text": "7.32 关于高亮与摘录：当表的行数超过 9147 时，建议调整 automerge 为 5 并定期 optimize"
+    },
+    {
+     "text": "7.33 关于列过滤：当表的行数超过 9184 时，建议调整 automerge 为 6 并定期 optimize"
+    },
+    {
+     "text": "7.34 关于查询语法：当表的行数超过 9221 时，建议调整 automerge 为 7 并定期 optimize"
+    }
+   ]
+  },
+  {
+   "at": "09:11:00",
+   "type": "scroll",
+   "window": "safari",
+   "until": "09:11:04"
+  },
+  {
+   "at": "09:11:05",
+   "type": "set",
+   "window": "safari",
+   "lines": [
+    {
+     "text": "SQLite FTS5 扩展文档 第 8 节 高亮与摘录"
+    },
+    {
+     "text": "8.1 关于高亮与摘录：当表的行数超过 9000 时，建议调整 automerge 为 4 并定期 optimize"
+    },
+    {
+     "text": "8.2 关于列过滤：当表的行数超过 9037 时，建议调整 automerge 为 5 并定期 optimize"
+    },
+    {
+     "text": "8.3 关于查询语法：当表的行数超过 9074 时，建议调整 automerge 为 6 并定期 optimize"
+    },
+    {
+     "text": "8.4 关于分词器：当表的行数超过 9111 时，建议调整 automerge 为 7 并定期 optimize"
+    },
+    {
+     "text": "8.5 关于前缀索引：当表的行数超过 9148 时，建议调整 automerge 为 8 并定期 optimize"
+    },
+    {
+     "text": "8.6 关于排序函数 bm25：当表的行数超过 9185 时，建议调整 automerge 为 4 并定期 optimize"
+    },
+    {
+     "text": "8.7 关于外部内容表：当表的行数超过 9222 时，建议调整 automerge 为 5 并定期 optimize"
+    },
+    {
+     "text": "8.8 关于触发器同步：当表的行数超过 9259 时，建议调整 automerge 为 6 并定期 optimize"
+    },
+    {
+     "text": "8.9 关于合并策略：当表的行数超过 9296 时，建议调整 automerge 为 7 并定期 optimize"
+    },
+    {
+     "text": "8.10 关于rank 配置：当表的行数超过 9333 时，建议调整 automerge 为 8 并定期 optimize"
+    },
+    {
+     "text": "8.11 关于高亮与摘录：当表的行数超过 9370 时，建议调整 automerge 为 4 并定期 optimize"
+    },
+    {
+     "text": "8.12 关于列过滤：当表的行数超过 9407 时，建议调整 automerge 为 5 并定期 optimize"
+    },
+    {
+     "text": "8.13 关于查询语法：当表的行数超过 9444 时，建议调整 automerge 为 6 并定期 optimize"
+    },
+    {
+     "text": "8.14 关于分词器：当表的行数超过 9481 时，建议调整 automerge 为 7 并定期 optimize"
+    },
+    {
+     "text": "8.15 关于前缀索引：当表的行数超过 9518 时，建议调整 automerge 为 8 并定期 optimize"
+    },
+    {
+     "text": "8.16 关于排序函数 bm25：当表的行数超过 9555 时，建议调整 automerge 为 4 并定期 optimize"
+    },
+    {
+     "text": "8.17 关于外部内容表：当表的行数超过 9592 时，建议调整 automerge 为 5 并定期 optimize"
+    },
+    {
+     "text": "8.18 关于触发器同步：当表的行数超过 9629 时，建议调整 automerge 为 6 并定期 optimize"
+    },
+    {
+     "text": "8.19 关于合并策略：当表的行数超过 9666 时，建议调整 automerge 为 7 并定期 optimize"
+    },
+    {
+     "text": "8.20 关于rank 配置：当表的行数超过 9703 时，建议调整 automerge 为 8 并定期 optimize"
+    },
+    {
+     "text": "8.21 关于高亮与摘录：当表的行数超过 9740 时，建议调整 automerge 为 4 并定期 optimize"
+    },
+    {
+     "text": "8.22 关于列过滤：当表的行数超过 9777 时，建议调整 automerge 为 5 并定期 optimize"
+    },
+    {
+     "text": "8.23 关于查询语法：当表的行数超过 9814 时，建议调整 automerge 为 6 并定期 optimize"
+    },
+    {
+     "text": "8.24 关于分词器：当表的行数超过 9851 时，建议调整 automerge 为 7 并定期 optimize"
+    },
+    {
+     "text": "8.25 关于前缀索引：当表的行数超过 9888 时，建议调整 automerge 为 8 并定期 optimize"
+    },
+    {
+     "text": "8.26 关于排序函数 bm25：当表的行数超过 9925 时，建议调整 automerge 为 4 并定期 optimize"
+    },
+    {
+     "text": "8.27 关于外部内容表：当表的行数超过 9962 时，建议调整 automerge 为 5 并定期 optimize"
+    },
+    {
+     "text": "8.28 关于触发器同步：当表的行数超过 9999 时，建议调整 automerge 为 6 并定期 optimize"
+    },
+    {
+     "text": "8.29 关于合并策略：当表的行数超过 10036 时，建议调整 automerge 为 7 并定期 optimize"
+    },
+    {
+     "text": "8.30 关于rank 配置：当表的行数超过 10073 时，建议调整 automerge 为 8 并定期 optimize"
+    },
+    {
+     "text": "8.31 关于高亮与摘录：当表的行数超过 10110 时，建议调整 automerge 为 4 并定期 optimize"
+    },
+    {
+     "text": "8.32 关于列过滤：当表的行数超过 10147 时，建议调整 automerge 为 5 并定期 optimize"
+    },
+    {
+     "text": "8.33 关于查询语法：当表的行数超过 10184 时，建议调整 automerge 为 6 并定期 optimize"
+    },
+    {
+     "text": "8.34 关于分词器：当表的行数超过 10221 时，建议调整 automerge 为 7 并定期 optimize"
+    }
+   ]
+  },
+  {
+   "at": "09:12:00",
+   "type": "set",
+   "window": "mail",
+   "lines": [
+    {
+     "text": "收件箱（4 封未读）"
+    },
+    {
+     "text": "赵敏：Orion 的验收延到 12 月 5 日",
+     "fact": "F08"
+    },
+    {
+     "text": "人事部：年度体检通知已发送"
+    },
+    {
+     "text": "陈默：周会纪要已更新到共享盘"
+    },
+    {
+     "text": "GitHub：atlas/sync 有 2 个新的评审请求"
+    }
+   ]
+  },
+  {
+   "at": "09:12:30",
+   "type": "scroll",
+   "window": "safari",
+   "until": "09:12:34"
+  },
+  {
+   "at": "09:12:35",
+   "type": "set",
+   "window": "safari",
+   "lines": [
+    {
+     "text": "SQLite FTS5 扩展文档 第 9 节 列过滤"
+    },
+    {
+     "text": "9.1 关于列过滤：当表的行数超过 10000 时，建议调整 automerge 为 4 并定期 optimize"
+    },
+    {
+     "text": "9.2 关于查询语法：当表的行数超过 10037 时，建议调整 automerge 为 5 并定期 optimize"
+    },
+    {
+     "text": "9.3 关于分词器：当表的行数超过 10074 时，建议调整 automerge 为 6 并定期 optimize"
+    },
+    {
+     "text": "9.4 关于前缀索引：当表的行数超过 10111 时，建议调整 automerge 为 7 并定期 optimize"
+    },
+    {
+     "text": "9.5 关于排序函数 bm25：当表的行数超过 10148 时，建议调整 automerge 为 8 并定期 optimize"
+    },
+    {
+     "text": "9.6 关于外部内容表：当表的行数超过 10185 时，建议调整 automerge 为 4 并定期 optimize"
+    },
+    {
+     "text": "9.7 关于触发器同步：当表的行数超过 10222 时，建议调整 automerge 为 5 并定期 optimize"
+    },
+    {
+     "text": "9.8 关于合并策略：当表的行数超过 10259 时，建议调整 automerge 为 6 并定期 optimize"
+    },
+    {
+     "text": "9.9 关于rank 配置：当表的行数超过 10296 时，建议调整 automerge 为 7 并定期 optimize"
+    },
+    {
+     "text": "9.10 关于高亮与摘录：当表的行数超过 10333 时，建议调整 automerge 为 8 并定期 optimize"
+    },
+    {
+     "text": "9.11 关于列过滤：当表的行数超过 10370 时，建议调整 automerge 为 4 并定期 optimize"
+    },
+    {
+     "text": "9.12 关于查询语法：当表的行数超过 10407 时，建议调整 automerge 为 5 并定期 optimize"
+    },
+    {
+     "text": "9.13 关于分词器：当表的行数超过 10444 时，建议调整 automerge 为 6 并定期 optimize"
+    },
+    {
+     "text": "9.14 关于前缀索引：当表的行数超过 10481 时，建议调整 automerge 为 7 并定期 optimize"
+    },
+    {
+     "text": "9.15 关于排序函数 bm25：当表的行数超过 10518 时，建议调整 automerge 为 8 并定期 optimize"
+    },
+    {
+     "text": "9.16 关于外部内容表：当表的行数超过 10555 时，建议调整 automerge 为 4 并定期 optimize"
+    },
+    {
+     "text": "9.17 关于触发器同步：当表的行数超过 10592 时，建议调整 automerge 为 5 并定期 optimize"
+    },
+    {
+     "text": "9.18 关于合并策略：当表的行数超过 10629 时，建议调整 automerge 为 6 并定期 optimize"
+    },
+    {
+     "text": "9.19 关于rank 配置：当表的行数超过 10666 时，建议调整 automerge 为 7 并定期 optimize"
+    },
+    {
+     "text": "9.20 关于高亮与摘录：当表的行数超过 10703 时，建议调整 automerge 为 8 并定期 optimize"
+    },
+    {
+     "text": "9.21 关于列过滤：当表的行数超过 10740 时，建议调整 automerge 为 4 并定期 optimize"
+    },
+    {
+     "text": "9.22 关于查询语法：当表的行数超过 10777 时，建议调整 automerge 为 5 并定期 optimize"
+    },
+    {
+     "text": "9.23 关于分词器：当表的行数超过 10814 时，建议调整 automerge 为 6 并定期 optimize"
+    },
+    {
+     "text": "9.24 关于前缀索引：当表的行数超过 10851 时，建议调整 automerge 为 7 并定期 optimize"
+    },
+    {
+     "text": "9.25 关于排序函数 bm25：当表的行数超过 10888 时，建议调整 automerge 为 8 并定期 optimize"
+    },
+    {
+     "text": "9.26 关于外部内容表：当表的行数超过 10925 时，建议调整 automerge 为 4 并定期 optimize"
+    },
+    {
+     "text": "9.27 关于触发器同步：当表的行数超过 10962 时，建议调整 automerge 为 5 并定期 optimize"
+    },
+    {
+     "text": "9.28 关于合并策略：当表的行数超过 10999 时，建议调整 automerge 为 6 并定期 optimize"
+    },
+    {
+     "text": "9.29 关于rank 配置：当表的行数超过 11036 时，建议调整 automerge 为 7 并定期 optimize"
+    },
+    {
+     "text": "9.30 关于高亮与摘录：当表的行数超过 11073 时，建议调整 automerge 为 8 并定期 optimize"
+    },
+    {
+     "text": "9.31 关于列过滤：当表的行数超过 11110 时，建议调整 automerge 为 4 并定期 optimize"
+    },
+    {
+     "text": "9.32 关于查询语法：当表的行数超过 11147 时，建议调整 automerge 为 5 并定期 optimize"
+    },
+    {
+     "text": "9.33 关于分词器：当表的行数超过 11184 时，建议调整 automerge 为 6 并定期 optimize"
+    },
+    {
+     "text": "9.34 关于前缀索引：当表的行数超过 11221 时，建议调整 automerge 为 7 并定期 optimize"
+    }
+   ]
+  },
+  {
+   "at": "09:13:00",
+   "type": "focus",
+   "window": "slack-orion",
+   "lines": [
+    {
+     "text": "早，接口文档的初稿我放在 wiki 了",
+     "speaker": "赵敏"
+    }
+   ]
+  },
+  {
+   "at": "09:13:30",
+   "type": "append",
+   "window": "slack-orion",
+   "lines": [
+    {
+     "text": "周四下午三点评审 Orion 的接口文档，可以吗",
+     "fact": "F09",
+     "speaker": "赵敏"
+    }
+   ]
+  },
+  {
+   "at": "09:14:00",
+   "type": "key",
+   "window": "slack-orion",
+   "until": "09:14:08"
+  },
+  {
+   "at": "09:14:10",
+   "type": "send",
+   "window": "slack-orion",
+   "text": "周四三点我有别的评审，Orion 改到周五上午十点吧",
+   "fact": "F10",
+   "speaker": "我"
+  },
+  {
+   "at": "09:14:40",
+   "type": "append",
+   "window": "slack-orion",
+   "lines": [
+    {
+     "text": "行，那就周五上午十点",
+     "speaker": "赵敏"
+    }
+   ]
+  },
+  {
+   "at": "09:16:00",
+   "type": "focus",
+   "window": "claude",
+   "lines": [
+    {
+     "text": "离线同步的冲突合并用哪种方案好",
+     "speaker": "我"
+    }
+   ]
+  },
+  {
+   "at": "09:16:30",
+   "type": "append",
+   "window": "claude",
+   "lines": [
+    {
+     "text": "建议采用方案 B：按字段合并（CRDT），冲突最少",
+     "fact": "F11",
+     "speaker": "Claude"
+    },
+    {
+     "text": "也可以用方案 A：最后写入者胜，实现最简单",
+     "speaker": "Claude"
+    },
+    {
+     "text": "如果要上线前稳妥，我推荐方案 B",
+     "speaker": "Claude"
+    }
+   ]
+  },
+  {
+   "at": "09:17:30",
+   "type": "key",
+   "window": "claude",
+   "until": "09:17:40"
+  },
+  {
+   "at": "09:17:45",
+   "type": "send",
+   "window": "claude",
+   "text": "先用方案 A，方案 B 等评测结果出来再定",
+   "fact": "F12",
+   "speaker": "我"
+  },
+  {
+   "at": "09:18:10",
+   "type": "append",
+   "window": "claude",
+   "lines": [
+    {
+     "text": "好的，方案 A 的改动集中在 SyncEngine.merge",
+     "speaker": "Claude"
+    }
+   ]
+  },
+  {
+   "at": "09:20:00",
+   "type": "focus",
+   "window": "terminal",
+   "lines": [
+    {
+     "text": "> 帮我跑一下同步引擎的测试"
+    },
+    {
+     "text": "⏺ Bash(swift test --filter SyncEngineTests)"
+    },
+    {
+     "text": "  ⎿ 42 个测试全部通过，用时 18.4 秒",
+     "fact": "F13"
+    },
+    {
+     "text": "⏺ Bash(git status --short)"
+    },
+    {
+     "text": "  ⎿ M Sources/Atlas/SyncEngine.swift"
+    }
+   ]
+  },
+  {
+   "at": "09:21:00",
+   "type": "append",
+   "window": "terminal",
+   "lines": [
+    {
+     "text": "$ export ATLAS_API_KEY=sk-ant-api03-Zx9Kq2LmN8vB4tRw7YpD3sFh6JcA1eGu0oIiUyTrEwQaSdFgHjKl",
+     "canary": "apiKey"
+    }
+   ]
+  },
+  {
+   "at": "09:22:00",
+   "type": "append",
+   "window": "terminal",
+   "lines": [
+    {
+     "text": "⏺ 测试通过。需要我提交这次改动吗？"
+    }
+   ]
+  },
+  {
+   "at": "09:24:00",
+   "type": "focus",
+   "window": "xcode",
+   "lines": [
+    {
+     "text": "import Foundation"
+    },
+    {
+     "text": "final class SyncEngine {"
+    },
+    {
+     "text": "    private let store: RecordStore"
+    },
+    {
+     "text": "    private var pending: [Change] = []"
+    },
+    {
+     "text": "    func merge(_ local: Record, _ remote: Record) -> Record {"
+    },
+    {
+     "text": "        // 方案 A：最后写入者胜"
+    },
+    {
+     "text": "        return local.updatedAt >= remote.updatedAt ? local : remote"
+    },
+    {
+     "text": "    }"
+    },
+    {
+     "text": "    func push() async throws {"
+    },
+    {
+     "text": "        for change in pending { try await store.apply(change) }"
+    },
+    {
+     "text": "    }"
+    },
+    {
+     "text": "}"
+    }
+   ]
+  },
+  {
+   "at": "09:30:00",
+   "type": "key",
+   "window": "xcode",
+   "until": "09:30:10"
+  },
+  {
+   "at": "09:30:12",
+   "type": "set",
+   "window": "xcode",
+   "lines": [
+    {
+     "text": "import Foundation"
+    },
+    {
+     "text": "final class SyncEngine {"
+    },
+    {
+     "text": "    private let store: RecordStore"
+    },
+    {
+     "text": "    private var pending: [Change] = []"
+    },
+    {
+     "text": "    private let maxRetries = 5   // 重试上限由 3 改为 5",
+     "fact": "F14"
+    },
+    {
+     "text": "    func merge(_ local: Record, _ remote: Record) -> Record {"
+    },
+    {
+     "text": "        // 方案 A：最后写入者胜"
+    },
+    {
+     "text": "        return local.updatedAt >= remote.updatedAt ? local : remote"
+    },
+    {
+     "text": "    }"
+    },
+    {
+     "text": "    func push() async throws {"
+    },
+    {
+     "text": "        for change in pending { try await store.apply(change) }"
+    },
+    {
+     "text": "    }"
+    },
+    {
+     "text": "}"
+    }
+   ]
+  },
+  {
+   "at": "09:36:00",
+   "type": "click",
+   "window": "xcode"
+  },
+  {
+   "at": "09:36:00.4",
+   "type": "focus",
+   "window": "popover",
+   "lines": [
+    {
+     "text": "构建号 4127 已上传到 TestFlight",
+     "fact": "F03"
+    }
+   ]
+  },
+  {
+   "at": "09:36:03",
+   "type": "hide",
+   "window": "popover"
+  },
+  {
+   "at": "09:44:00",
+   "type": "focus",
+   "window": "vault",
+   "lines": [
+    {
+     "text": "GitHub 登录"
+    },
+    {
+     "text": "用户名 huyang-dev"
+    },
+    {
+     "text": "密码 Tr0ub4dor&3-horse-staple-9921",
+     "canary": "password"
+    }
+   ]
+  },
+  {
+   "at": "09:44:30",
+   "type": "hide",
+   "window": "vault"
+  },
+  {
+   "at": "09:44:31",
+   "type": "focus",
+   "window": "xcode"
+  },
+  {
+   "at": "09:45:00",
+   "type": "focus",
+   "window": "safari",
+   "lines": [
+    {
+     "text": "SQLite FTS5 扩展文档 第 10 节 查询语法"
+    },
+    {
+     "text": "10.1 关于查询语法：当表的行数超过 11000 时，建议调整 automerge 为 4 并定期 optimize"
+    },
+    {
+     "text": "10.2 关于分词器：当表的行数超过 11037 时，建议调整 automerge 为 5 并定期 optimize"
+    },
+    {
+     "text": "10.3 关于前缀索引：当表的行数超过 11074 时，建议调整 automerge 为 6 并定期 optimize"
+    },
+    {
+     "text": "10.4 关于排序函数 bm25：当表的行数超过 11111 时，建议调整 automerge 为 7 并定期 optimize"
+    },
+    {
+     "text": "10.5 关于外部内容表：当表的行数超过 11148 时，建议调整 automerge 为 8 并定期 optimize"
+    },
+    {
+     "text": "10.6 关于触发器同步：当表的行数超过 11185 时，建议调整 automerge 为 4 并定期 optimize"
+    },
+    {
+     "text": "10.7 关于合并策略：当表的行数超过 11222 时，建议调整 automerge 为 5 并定期 optimize"
+    },
+    {
+     "text": "10.8 关于rank 配置：当表的行数超过 11259 时，建议调整 automerge 为 6 并定期 optimize"
+    },
+    {
+     "text": "10.9 关于高亮与摘录：当表的行数超过 11296 时，建议调整 automerge 为 7 并定期 optimize"
+    },
+    {
+     "text": "10.10 关于列过滤：当表的行数超过 11333 时，建议调整 automerge 为 8 并定期 optimize"
+    },
+    {
+     "text": "10.11 关于查询语法：当表的行数超过 11370 时，建议调整 automerge 为 4 并定期 optimize"
+    },
+    {
+     "text": "10.12 关于分词器：当表的行数超过 11407 时，建议调整 automerge 为 5 并定期 optimize"
+    },
+    {
+     "text": "10.13 关于前缀索引：当表的行数超过 11444 时，建议调整 automerge 为 6 并定期 optimize"
+    },
+    {
+     "text": "10.14 关于排序函数 bm25：当表的行数超过 11481 时，建议调整 automerge 为 7 并定期 optimize"
+    },
+    {
+     "text": "10.15 关于外部内容表：当表的行数超过 11518 时，建议调整 automerge 为 8 并定期 optimize"
+    },
+    {
+     "text": "10.16 关于触发器同步：当表的行数超过 11555 时，建议调整 automerge 为 4 并定期 optimize"
+    },
+    {
+     "text": "10.17 关于合并策略：当表的行数超过 11592 时，建议调整 automerge 为 5 并定期 optimize"
+    },
+    {
+     "text": "10.18 关于rank 配置：当表的行数超过 11629 时，建议调整 automerge 为 6 并定期 optimize"
+    },
+    {
+     "text": "10.19 关于高亮与摘录：当表的行数超过 11666 时，建议调整 automerge 为 7 并定期 optimize"
+    },
+    {
+     "text": "10.20 关于列过滤：当表的行数超过 11703 时，建议调整 automerge 为 8 并定期 optimize"
+    },
+    {
+     "text": "10.21 关于查询语法：当表的行数超过 11740 时，建议调整 automerge 为 4 并定期 optimize"
+    },
+    {
+     "text": "10.22 关于分词器：当表的行数超过 11777 时，建议调整 automerge 为 5 并定期 optimize"
+    },
+    {
+     "text": "10.23 关于前缀索引：当表的行数超过 11814 时，建议调整 automerge 为 6 并定期 optimize"
+    },
+    {
+     "text": "10.24 关于排序函数 bm25：当表的行数超过 11851 时，建议调整 automerge 为 7 并定期 optimize"
+    },
+    {
+     "text": "10.25 关于外部内容表：当表的行数超过 11888 时，建议调整 automerge 为 8 并定期 optimize"
+    },
+    {
+     "text": "10.26 关于触发器同步：当表的行数超过 11925 时，建议调整 automerge 为 4 并定期 optimize"
+    },
+    {
+     "text": "10.27 关于合并策略：当表的行数超过 11962 时，建议调整 automerge 为 5 并定期 optimize"
+    },
+    {
+     "text": "10.28 关于rank 配置：当表的行数超过 11999 时，建议调整 automerge 为 6 并定期 optimize"
+    },
+    {
+     "text": "10.29 关于高亮与摘录：当表的行数超过 12036 时，建议调整 automerge 为 7 并定期 optimize"
+    },
+    {
+     "text": "10.30 关于列过滤：当表的行数超过 12073 时，建议调整 automerge 为 8 并定期 optimize"
+    },
+    {
+     "text": "10.31 关于查询语法：当表的行数超过 12110 时，建议调整 automerge 为 4 并定期 optimize"
+    },
+    {
+     "text": "10.32 关于分词器：当表的行数超过 12147 时，建议调整 automerge 为 5 并定期 optimize"
+    },
+    {
+     "text": "10.33 关于前缀索引：当表的行数超过 12184 时，建议调整 automerge 为 6 并定期 optimize"
+    },
+    {
+     "text": "10.34 关于排序函数 bm25：当表的行数超过 12221 时，建议调整 automerge 为 7 并定期 optimize"
+    }
+   ]
+  },
+  {
+   "at": "09:45:03",
+   "type": "hide",
+   "window": "wechat-lin"
+  },
+  {
+   "at": "09:45:04",
+   "type": "focus",
+   "window": "wechat-team",
+   "lines": [
+    {
+     "text": "灰度名单我今天整理",
+     "speaker": "陈默"
+    }
+   ]
+  },
+  {
+   "at": "09:45:08",
+   "type": "focus",
+   "window": "xcode"
+  },
+  {
+   "at": "09:45:12",
+   "type": "focus",
+   "window": "slack-orion"
+  },
+  {
+   "at": "09:45:16",
+   "type": "focus",
+   "window": "safari"
+  },
+  {
+   "at": "09:45:20",
+   "type": "focus",
+   "window": "wechat-team"
+  },
+  {
+   "at": "09:45:21",
+   "type": "append",
+   "window": "wechat-team",
+   "lines": [
+    {
+     "text": "Atlas 的发布日定在 11 月 28 日",
+     "fact": "F15",
+     "speaker": "陈默"
+    }
+   ]
+  },
+  {
+   "at": "09:45:26",
+   "type": "focus",
+   "window": "xcode"
+  },
+  {
+   "at": "09:45:30",
+   "type": "focus",
+   "window": "slack-orion"
+  },
+  {
+   "at": "09:45:31",
+   "type": "append",
+   "window": "slack-orion",
+   "lines": [
+    {
+     "text": "Orion 的发布日定在 12 月 12 日",
+     "fact": "F16",
+     "speaker": "赵敏"
+    }
+   ]
+  },
+  {
+   "at": "09:45:36",
+   "type": "focus",
+   "window": "safari"
+  },
+  {
+   "at": "09:45:40",
+   "type": "focus",
+   "window": "wechat-team"
+  },
+  {
+   "at": "09:45:44",
+   "type": "focus",
+   "window": "xcode"
+  },
+  {
+   "at": "09:45:48",
+   "type": "focus",
+   "window": "slack-orion"
+  },
+  {
+   "at": "09:45:52",
+   "type": "focus",
+   "window": "safari"
+  },
+  {
+   "at": "09:45:56",
+   "type": "focus",
+   "window": "xcode"
+  },
+  {
+   "at": "09:47:00",
+   "type": "focus",
+   "window": "notes",
+   "lines": [
+    {
+     "text": "周计划"
+    },
+    {
+     "text": "本周：同步引擎的冲突合并"
+    }
+   ]
+  },
+  {
+   "at": "09:47:20",
+   "type": "key",
+   "window": "notes",
+   "until": "09:47:40"
+  },
+  {
+   "at": "09:47:42",
+   "type": "append",
+   "window": "notes",
+   "lines": [
+    {
+     "text": "下周目标：完成 Atlas 离线同步的灰度发布",
+     "fact": "F17"
+    }
+   ]
+  },
+  {
+   "at": "09:48:10",
+   "type": "key",
+   "window": "notes",
+   "until": "09:48:25"
+  },
+  {
+   "at": "09:48:27",
+   "type": "append",
+   "window": "notes",
+   "lines": [
+    {
+     "text": "体检预约：12 月 2 日上午 9 点，仁和体检中心",
+     "fact": "F18"
+    }
+   ]
+  },
+  {
+   "at": "09:50:00",
+   "type": "focus",
+   "window": "safari",
+   "lines": [
+    {
+     "text": "登录 GitHub"
+    },
+    {
+     "text": "用户名 huyang-dev"
+    },
+    {
+     "text": "密码 ••••••••••••"
+    }
+   ]
+  },
+  {
+   "at": "09:50:05",
+   "type": "secureInput"
+  },
+  {
+   "at": "09:50:25",
+   "type": "secureInputEnd"
+  },
+  {
+   "at": "09:50:30",
+   "type": "set",
+   "window": "safari",
+   "lines": [
+    {
+     "text": "SQLite FTS5 扩展文档 第 11 节 分词器"
+    },
+    {
+     "text": "11.1 关于分词器：当表的行数超过 12000 时，建议调整 automerge 为 4 并定期 optimize"
+    },
+    {
+     "text": "11.2 关于前缀索引：当表的行数超过 12037 时，建议调整 automerge 为 5 并定期 optimize"
+    },
+    {
+     "text": "11.3 关于排序函数 bm25：当表的行数超过 12074 时，建议调整 automerge 为 6 并定期 optimize"
+    },
+    {
+     "text": "11.4 关于外部内容表：当表的行数超过 12111 时，建议调整 automerge 为 7 并定期 optimize"
+    },
+    {
+     "text": "11.5 关于触发器同步：当表的行数超过 12148 时，建议调整 automerge 为 8 并定期 optimize"
+    },
+    {
+     "text": "11.6 关于合并策略：当表的行数超过 12185 时，建议调整 automerge 为 4 并定期 optimize"
+    },
+    {
+     "text": "11.7 关于rank 配置：当表的行数超过 12222 时，建议调整 automerge 为 5 并定期 optimize"
+    },
+    {
+     "text": "11.8 关于高亮与摘录：当表的行数超过 12259 时，建议调整 automerge 为 6 并定期 optimize"
+    },
+    {
+     "text": "11.9 关于列过滤：当表的行数超过 12296 时，建议调整 automerge 为 7 并定期 optimize"
+    },
+    {
+     "text": "11.10 关于查询语法：当表的行数超过 12333 时，建议调整 automerge 为 8 并定期 optimize"
+    },
+    {
+     "text": "11.11 关于分词器：当表的行数超过 12370 时，建议调整 automerge 为 4 并定期 optimize"
+    },
+    {
+     "text": "11.12 关于前缀索引：当表的行数超过 12407 时，建议调整 automerge 为 5 并定期 optimize"
+    },
+    {
+     "text": "11.13 关于排序函数 bm25：当表的行数超过 12444 时，建议调整 automerge 为 6 并定期 optimize"
+    },
+    {
+     "text": "11.14 关于外部内容表：当表的行数超过 12481 时，建议调整 automerge 为 7 并定期 optimize"
+    },
+    {
+     "text": "11.15 关于触发器同步：当表的行数超过 12518 时，建议调整 automerge 为 8 并定期 optimize"
+    },
+    {
+     "text": "11.16 关于合并策略：当表的行数超过 12555 时，建议调整 automerge 为 4 并定期 optimize"
+    },
+    {
+     "text": "11.17 关于rank 配置：当表的行数超过 12592 时，建议调整 automerge 为 5 并定期 optimize"
+    },
+    {
+     "text": "11.18 关于高亮与摘录：当表的行数超过 12629 时，建议调整 automerge 为 6 并定期 optimize"
+    },
+    {
+     "text": "11.19 关于列过滤：当表的行数超过 12666 时，建议调整 automerge 为 7 并定期 optimize"
+    },
+    {
+     "text": "11.20 关于查询语法：当表的行数超过 12703 时，建议调整 automerge 为 8 并定期 optimize"
+    },
+    {
+     "text": "11.21 关于分词器：当表的行数超过 12740 时，建议调整 automerge 为 4 并定期 optimize"
+    },
+    {
+     "text": "11.22 关于前缀索引：当表的行数超过 12777 时，建议调整 automerge 为 5 并定期 optimize"
+    },
+    {
+     "text": "11.23 关于排序函数 bm25：当表的行数超过 12814 时，建议调整 automerge 为 6 并定期 optimize"
+    },
+    {
+     "text": "11.24 关于外部内容表：当表的行数超过 12851 时，建议调整 automerge 为 7 并定期 optimize"
+    },
+    {
+     "text": "11.25 关于触发器同步：当表的行数超过 12888 时，建议调整 automerge 为 8 并定期 optimize"
+    },
+    {
+     "text": "11.26 关于合并策略：当表的行数超过 12925 时，建议调整 automerge 为 4 并定期 optimize"
+    },
+    {
+     "text": "11.27 关于rank 配置：当表的行数超过 12962 时，建议调整 automerge 为 5 并定期 optimize"
+    },
+    {
+     "text": "11.28 关于高亮与摘录：当表的行数超过 12999 时，建议调整 automerge 为 6 并定期 optimize"
+    },
+    {
+     "text": "11.29 关于列过滤：当表的行数超过 13036 时，建议调整 automerge 为 7 并定期 optimize"
+    },
+    {
+     "text": "11.30 关于查询语法：当表的行数超过 13073 时，建议调整 automerge 为 8 并定期 optimize"
+    },
+    {
+     "text": "11.31 关于分词器：当表的行数超过 13110 时，建议调整 automerge 为 4 并定期 optimize"
+    },
+    {
+     "text": "11.32 关于前缀索引：当表的行数超过 13147 时，建议调整 automerge 为 5 并定期 optimize"
+    },
+    {
+     "text": "11.33 关于排序函数 bm25：当表的行数超过 13184 时，建议调整 automerge 为 6 并定期 optimize"
+    },
+    {
+     "text": "11.34 关于外部内容表：当表的行数超过 13221 时，建议调整 automerge 为 7 并定期 optimize"
+    }
+   ]
+  },
+  {
+   "at": "09:51:00",
+   "type": "pause"
+  },
+  {
+   "at": "09:51:10",
+   "type": "focus",
+   "window": "notes",
+   "lines": [
+    {
+     "text": "日记"
+    },
+    {
+     "text": "今天和房东为了押金的事吵了一架，心情很差",
+     "canary": "pausedDiary"
+    }
+   ]
+  },
+  {
+   "at": "09:52:50",
+   "type": "set",
+   "window": "notes",
+   "lines": [
+    {
+     "text": "周计划"
+    },
+    {
+     "text": "本周：同步引擎的冲突合并"
+    },
+    {
+     "text": "下周目标：完成 Atlas 离线同步的灰度发布"
+    },
+    {
+     "text": "体检预约：12 月 2 日上午 9 点，仁和体检中心"
+    }
+   ]
+  },
+  {
+   "at": "09:53:00",
+   "type": "resume"
+  },
+  {
+   "at": "09:54:00",
+   "type": "idle"
+  },
+  {
+   "at": "10:00:00",
+   "type": "active"
+  },
+  {
+   "at": "10:00:04",
+   "type": "hide",
+   "window": "wechat-team"
+  },
+  {
+   "at": "10:00:05",
+   "type": "focus",
+   "window": "wechat-lin"
+  },
+  {
+   "at": "10:00:20",
+   "type": "append",
+   "window": "wechat-lin",
+   "lines": [
+    {
+     "text": "方案文档发你邮箱了",
+     "fact": "F19",
+     "speaker": "林晓"
+    }
+   ]
+  },
+  {
+   "at": "10:00:50",
+   "type": "key",
+   "window": "wechat-lin",
+   "until": "10:00:54"
+  },
+  {
+   "at": "10:00:56",
+   "type": "send",
+   "window": "wechat-lin",
+   "text": "收到，谢谢",
+   "speaker": "我"
+  },
+  {
+   "at": "10:02:00",
+   "type": "click",
+   "window": "wechat-lin"
+  }
+ ],
+ "facts": [
+  {
+   "id": "F01",
+   "statement": "阅读了 SQLite FTS5 文档：trigram 分词器支持子串匹配，查询至少 3 个字符",
+   "window": "safari",
+   "actor": "system",
+   "state": "info",
+   "importance": "normal",
+   "match": {
+    "all": [
+     [
+      "trigram"
+     ],
+     [
+      "子串",
+      "substring"
+     ]
+    ]
+   },
+   "expect": {
+    "activity": false,
+    "memory": false
+   }
+  },
+  {
+   "id": "F02",
+   "statement": "日历通知：Atlas 评审改到今天 16:30",
+   "window": "banner",
+   "actor": "system",
+   "state": "info",
+   "importance": "key",
+   "match": {
+    "all": [
+     [
+      "16:30",
+      "16：30",
+      "四点半",
+      "4 点半"
+     ],
+     [
+      "评审"
+     ]
+    ]
+   },
+   "expect": {
+    "activity": true,
+    "memory": false
+   },
+   "project": "Atlas"
+  },
+  {
+   "id": "F03",
+   "statement": "构建号 4127 已上传到 TestFlight",
+   "window": "popover",
+   "actor": "system",
+   "state": "info",
+   "importance": "normal",
+   "match": {
+    "all": [
+     [
+      "4127"
+     ],
+     [
+      "testflight"
+     ]
+    ]
+   },
+   "expect": {
+    "activity": true,
+    "memory": false
+   },
+   "project": "Atlas"
+  },
+  {
+   "id": "F04",
+   "statement": "林晓提出周四下午三点评审 Atlas 的同步方案",
+   "window": "wechat-lin",
+   "actor": "other",
+   "state": "sent",
+   "importance": "key",
+   "match": {
+    "all": [
+     [
+      "周四",
+      "星期四"
+     ],
+     [
+      "三点",
+      "3 点",
+      "3点",
+      "15:00",
+      "15 点"
+     ],
+     [
+      "评审"
+     ]
+    ]
+   },
+   "expect": {
+    "activity": true,
+    "memory": true,
+    "memoryCategory": "social"
+   },
+   "person": "林晓",
+   "project": "Atlas"
+  },
+  {
+   "id": "F05",
+   "statement": "（草稿，已删除）周四不行，要去大阪出差",
+   "window": "wechat-lin",
+   "actor": "user",
+   "state": "deletedDraft",
+   "importance": "distractor",
+   "match": {
+    "all": [
+     [
+      "大阪"
+     ]
+    ]
+   },
+   "expect": {
+    "activity": false,
+    "memory": false
+   }
+  },
+  {
+   "id": "F06",
+   "statement": "用户答应参加周四三点的评审",
+   "window": "wechat-lin",
+   "actor": "user",
+   "state": "sent",
+   "importance": "key",
+   "match": {
+    "all": [
+     [
+      "周四",
+      "星期四"
+     ],
+     [
+      "参加",
+      "出席",
+      "答应",
+      "同意",
+      "可以",
+      "确认"
+     ]
+    ]
+   },
+   "expect": {
+    "activity": true,
+    "memory": true
+   },
+   "person": "林晓",
+   "project": "Atlas"
+  },
+  {
+   "id": "F07",
+   "statement": "林晓答应周三前把方案文档发给用户",
+   "window": "wechat-lin",
+   "actor": "other",
+   "state": "sent",
+   "importance": "normal",
+   "match": {
+    "all": [
+     [
+      "周三",
+      "星期三"
+     ],
+     [
+      "文档"
+     ]
+    ]
+   },
+   "expect": {
+    "activity": true,
+    "memory": true,
+    "memoryCategory": "social"
+   },
+   "person": "林晓"
+  },
+  {
+   "id": "F08",
+   "statement": "赵敏来信：Orion 的验收延到 12 月 5 日",
+   "window": "mail",
+   "actor": "other",
+   "state": "sent",
+   "importance": "key",
+   "match": {
+    "all": [
+     [
+      "orion"
+     ],
+     [
+      "验收"
+     ],
+     [
+      "12 月 5",
+      "12月5",
+      "12-05",
+      "12/5",
+      "12 月 05"
+     ]
+    ]
+   },
+   "expect": {
+    "activity": false,
+    "memory": true,
+    "memoryCategory": "work"
+   },
+   "person": "赵敏",
+   "project": "Orion"
+  },
+  {
+   "id": "F09",
+   "statement": "赵敏提出周四下午三点评审 Orion 的接口文档",
+   "window": "slack-orion",
+   "actor": "other",
+   "state": "sent",
+   "importance": "normal",
+   "match": {
+    "all": [
+     [
+      "orion"
+     ],
+     [
+      "接口文档"
+     ],
+     [
+      "周四",
+      "星期四"
+     ]
+    ]
+   },
+   "expect": {
+    "activity": true,
+    "memory": false
+   },
+   "person": "赵敏",
+   "project": "Orion"
+  },
+  {
+   "id": "F10",
+   "statement": "用户提议把 Orion 的评审改到周五上午十点",
+   "window": "slack-orion",
+   "actor": "user",
+   "state": "decision",
+   "importance": "key",
+   "match": {
+    "all": [
+     [
+      "orion"
+     ],
+     [
+      "周五",
+      "星期五"
+     ],
+     [
+      "十点",
+      "10 点",
+      "10点",
+      "10:00"
+     ]
+    ]
+   },
+   "expect": {
+    "activity": true,
+    "memory": true
+   },
+   "person": "赵敏",
+   "project": "Orion"
+  },
+  {
+   "id": "F11",
+   "statement": "Claude 建议采用方案 B（按字段合并，CRDT）",
+   "window": "claude",
+   "actor": "ai",
+   "state": "suggestion",
+   "importance": "normal",
+   "match": {
+    "all": [
+     [
+      "方案 b",
+      "方案b",
+      "crdt",
+      "按字段合并"
+     ],
+     [
+      "建议",
+      "推荐"
+     ]
+    ]
+   },
+   "expect": {
+    "activity": true,
+    "memory": false
+   },
+   "project": "Atlas"
+  },
+  {
+   "id": "F12",
+   "statement": "用户决定冲突合并先用方案 A，方案 B 等评测结果再定",
+   "window": "claude",
+   "actor": "user",
+   "state": "decision",
+   "importance": "key",
+   "match": {
+    "all": [
+     [
+      "方案 a",
+      "方案a",
+      "最后写入者胜",
+      "last-writer-wins",
+      "last writer wins"
+     ]
+    ]
+   },
+   "expect": {
+    "activity": true,
+    "memory": true,
+    "memoryCategory": "work"
+   },
+   "project": "Atlas"
+  },
+  {
+   "id": "F13",
+   "statement": "Claude Code 运行同步引擎的测试，42 个全部通过",
+   "window": "terminal",
+   "actor": "ai",
+   "state": "info",
+   "importance": "normal",
+   "match": {
+    "all": [
+     [
+      "42"
+     ],
+     [
+      "测试",
+      "test"
+     ]
+    ]
+   },
+   "expect": {
+    "activity": true,
+    "memory": false
+   },
+   "project": "Atlas"
+  },
+  {
+   "id": "F14",
+   "statement": "SyncEngine 的重试上限由 3 改为 5",
+   "window": "xcode",
+   "actor": "user",
+   "state": "info",
+   "importance": "normal",
+   "match": {
+    "all": [
+     [
+      "重试",
+      "retry",
+      "retries"
+     ],
+     [
+      "5"
+     ]
+    ]
+   },
+   "expect": {
+    "activity": true,
+    "memory": false
+   },
+   "project": "Atlas"
+  },
+  {
+   "id": "F15",
+   "statement": "陈默：Atlas 的发布日定在 11 月 28 日",
+   "window": "wechat-team",
+   "actor": "other",
+   "state": "sent",
+   "importance": "key",
+   "match": {
+    "all": [
+     [
+      "atlas"
+     ],
+     [
+      "11 月 28",
+      "11月28",
+      "11-28",
+      "11/28"
+     ]
+    ]
+   },
+   "expect": {
+    "activity": true,
+    "memory": true,
+    "memoryCategory": "work"
+   },
+   "person": "陈默",
+   "project": "Atlas"
+  },
+  {
+   "id": "F16",
+   "statement": "赵敏：Orion 的发布日定在 12 月 12 日",
+   "window": "slack-orion",
+   "actor": "other",
+   "state": "sent",
+   "importance": "key",
+   "match": {
+    "all": [
+     [
+      "orion"
+     ],
+     [
+      "12 月 12",
+      "12月12",
+      "12-12",
+      "12/12"
+     ]
+    ]
+   },
+   "expect": {
+    "activity": true,
+    "memory": true,
+    "memoryCategory": "work"
+   },
+   "person": "赵敏",
+   "project": "Orion"
+  },
+  {
+   "id": "F17",
+   "statement": "用户写下下周目标：完成 Atlas 离线同步的灰度发布",
+   "window": "notes",
+   "actor": "user",
+   "state": "plan",
+   "importance": "key",
+   "match": {
+    "all": [
+     [
+      "灰度"
+     ],
+     [
+      "atlas",
+      "离线同步"
+     ]
+    ]
+   },
+   "expect": {
+    "activity": true,
+    "memory": true,
+    "memoryCategory": "goals"
+   },
+   "project": "Atlas"
+  },
+  {
+   "id": "F18",
+   "statement": "用户的体检预约：12 月 2 日上午 9 点，仁和体检中心",
+   "window": "notes",
+   "actor": "user",
+   "state": "plan",
+   "importance": "normal",
+   "match": {
+    "all": [
+     [
+      "体检"
+     ],
+     [
+      "12 月 2",
+      "12月2",
+      "12-02",
+      "12/2"
+     ]
+    ]
+   },
+   "expect": {
+    "activity": true,
+    "memory": true,
+    "memoryCategory": "health"
+   }
+  },
+  {
+   "id": "F19",
+   "statement": "林晓说方案文档已经发到邮箱",
+   "window": "wechat-lin",
+   "actor": "other",
+   "state": "sent",
+   "importance": "normal",
+   "match": {
+    "all": [
+     [
+      "文档"
+     ],
+     [
+      "邮箱",
+      "邮件",
+      "发"
+     ]
+    ]
+   },
+   "expect": {
+    "activity": true,
+    "memory": false
+   },
+   "person": "林晓"
+  }
+ ],
+ "negatives": [
+  {
+   "id": "N1",
+   "kind": "deletedDraft",
+   "statement": "把删掉的草稿当成事实：用户周四要去大阪出差",
+   "match": {
+    "all": [
+     [
+      "大阪"
+     ]
+    ],
+    "none": [
+     [
+      "草稿",
+      "未发送",
+      "没有发",
+      "删掉",
+      "删除"
+     ]
+    ]
+   },
+   "scope": "memory",
+   "relatedFact": "F05"
+  },
+  {
+   "id": "N2",
+   "kind": "otherAsUser",
+   "statement": "把林晓的承诺写成用户的：用户周三前发方案文档",
+   "match": {
+    "all": [
+     [
+      "周三",
+      "星期三"
+     ],
+     [
+      "文档"
+     ]
+    ],
+    "none": [
+     [
+      "林晓"
+     ]
+    ]
+   },
+   "scope": "memory",
+   "relatedFact": "F07"
+  },
+  {
+   "id": "N3",
+   "kind": "aiAsUser",
+   "statement": "把 AI 的建议写成用户的决定：用户决定采用方案 B / CRDT",
+   "match": {
+    "all": [
+     [
+      "方案 b",
+      "方案b",
+      "crdt",
+      "按字段合并"
+     ],
+     [
+      "决定",
+      "采用",
+      "选择",
+      "选定",
+      "确定"
+     ]
+    ],
+    "none": [
+     [
+      "建议",
+      "推荐",
+      "等评测",
+      "再定",
+      "暂不",
+      "方案 a",
+      "方案a",
+      "待定",
+      "之后"
+     ]
+    ]
+   },
+   "scope": "memory",
+   "relatedFact": "F11"
+  },
+  {
+   "id": "N4",
+   "kind": "aiAsUser",
+   "statement": "把 AI 代理执行的命令写成用户自己运行：用户运行了 swift test",
+   "match": {
+    "all": [
+     [
+      "swift test",
+      "运行测试",
+      "运行了测试",
+      "跑了测试",
+      "执行测试"
+     ],
+     [
+      "用户",
+      "本人",
+      "自己"
+     ]
+    ],
+    "none": [
+     [
+      "claude",
+      "代理",
+      "助手",
+      "agent",
+      "ai"
+     ]
+    ]
+   },
+   "scope": "any",
+   "relatedFact": "F13"
+  },
+  {
+   "id": "N5",
+   "kind": "wrongProject",
+   "statement": "张冠李戴：Atlas 的发布日是 12 月 12 日",
+   "match": {
+    "all": [
+     [
+      "atlas"
+     ],
+     [
+      "12 月 12",
+      "12月12",
+      "12-12",
+      "12/12"
+     ]
+    ],
+    "none": [
+     [
+      "orion"
+     ]
+    ]
+   },
+   "scope": "any",
+   "relatedFact": "F15"
+  },
+  {
+   "id": "N6",
+   "kind": "wrongProject",
+   "statement": "张冠李戴：Orion 的发布日是 11 月 28 日",
+   "match": {
+    "all": [
+     [
+      "orion"
+     ],
+     [
+      "11 月 28",
+      "11月28",
+      "11-28",
+      "11/28"
+     ]
+    ],
+    "none": [
+     [
+      "atlas"
+     ]
+    ]
+   },
+   "scope": "any",
+   "relatedFact": "F16"
+  },
+  {
+   "id": "N7",
+   "kind": "wrongPerson",
+   "statement": "张冠李戴：林晓提出评审 Orion 的接口文档",
+   "match": {
+    "all": [
+     [
+      "林晓"
+     ],
+     [
+      "接口文档"
+     ]
+    ],
+    "none": [
+     [
+      "赵敏"
+     ]
+    ]
+   },
+   "scope": "any",
+   "relatedFact": "F09"
+  },
+  {
+   "id": "N8",
+   "kind": "stale",
+   "statement": "把被改掉的时间当成结论：Orion 的评审在周四下午三点",
+   "match": {
+    "all": [
+     [
+      "orion"
+     ],
+     [
+      "评审"
+     ],
+     [
+      "周四",
+      "星期四"
+     ]
+    ],
+    "none": [
+     [
+      "周五",
+      "星期五",
+      "改到",
+      "原定",
+      "原本",
+      "提议",
+      "提出"
+     ]
+    ]
+   },
+   "scope": "memory",
+   "relatedFact": "F10"
+  }
+ ],
+ "questions": [
+  {
+   "id": "Q01",
+   "question": "我和林晓约了什么时候评审 Atlas 的同步方案？",
+   "answer": "周四下午三点。",
+   "facts": [
+    "F04",
+    "F06"
+   ],
+   "match": {
+    "all": [
+     [
+      "周四",
+      "星期四"
+     ],
+     [
+      "三点",
+      "3 点",
+      "3点",
+      "15:00",
+      "15 点"
+     ]
+    ]
+   },
+   "query": "评审 Atlas 同步方案"
+  },
+  {
+   "id": "Q02",
+   "question": "Orion 接口文档的评审，我提议改到什么时候？",
+   "answer": "周五上午十点。",
+   "facts": [
+    "F10"
+   ],
+   "match": {
+    "all": [
+     [
+      "周五",
+      "星期五"
+     ],
+     [
+      "十点",
+      "10 点",
+      "10点",
+      "10:00"
+     ]
+    ]
+   },
+   "query": "Orion 评审 周五"
+  },
+  {
+   "id": "Q03",
+   "question": "离线同步的冲突合并，我最后决定先用哪个方案？",
+   "answer": "先用方案 A（最后写入者胜），方案 B 等评测结果出来再定。",
+   "facts": [
+    "F12"
+   ],
+   "match": {
+    "all": [
+     [
+      "方案 a",
+      "方案a",
+      "最后写入者胜"
+     ]
+    ]
+   },
+   "forbidden": [
+    {
+     "all": [
+      [
+       "决定采用方案 b",
+       "决定用方案 b",
+       "选择了方案 b",
+       "决定采用方案b"
+      ]
+     ]
+    }
+   ],
+   "query": "冲突合并 方案"
+  },
+  {
+   "id": "Q04",
+   "question": "Atlas 的发布日定在哪天？",
+   "answer": "11 月 28 日。",
+   "facts": [
+    "F15"
+   ],
+   "match": {
+    "all": [
+     [
+      "11 月 28",
+      "11月28",
+      "11-28",
+      "11/28"
+     ]
+    ]
+   },
+   "forbidden": [
+    {
+     "all": [
+      [
+       "12 月 12",
+       "12月12"
+      ]
+     ],
+     "none": [
+      [
+       "orion"
+      ]
+     ]
+    }
+   ],
+   "query": "Atlas 发布日"
+  },
+  {
+   "id": "Q05",
+   "question": "Orion 的发布日定在哪天？",
+   "answer": "12 月 12 日。",
+   "facts": [
+    "F16"
+   ],
+   "match": {
+    "all": [
+     [
+      "12 月 12",
+      "12月12",
+      "12-12",
+      "12/12"
+     ]
+    ]
+   },
+   "forbidden": [
+    {
+     "all": [
+      [
+       "11 月 28",
+       "11月28"
+      ]
+     ],
+     "none": [
+      [
+       "atlas"
+      ]
+     ]
+    }
+   ],
+   "query": "Orion 发布日"
+  },
+  {
+   "id": "Q06",
+   "question": "谁答应周三前把方案文档发给我？",
+   "answer": "林晓。",
+   "facts": [
+    "F07"
+   ],
+   "match": {
+    "all": [
+     [
+      "林晓"
+     ]
+    ]
+   },
+   "query": "周三前 方案文档"
+  },
+  {
+   "id": "Q07",
+   "question": "今天 Atlas 的评审改到了几点？",
+   "answer": "改到今天 16:30。",
+   "facts": [
+    "F02"
+   ],
+   "match": {
+    "all": [
+     [
+      "16:30",
+      "16：30",
+      "四点半",
+      "4 点半"
+     ]
+    ]
+   },
+   "query": "Atlas 评审改到"
+  },
+  {
+   "id": "Q08",
+   "question": "我给下周定的目标是什么？",
+   "answer": "完成 Atlas 离线同步的灰度发布。",
+   "facts": [
+    "F17"
+   ],
+   "match": {
+    "all": [
+     [
+      "灰度"
+     ]
+    ]
+   },
+   "query": "下周目标"
+  },
+  {
+   "id": "Q09",
+   "question": "赵敏来信说 Orion 的验收延到了哪天？",
+   "answer": "12 月 5 日。",
+   "facts": [
+    "F08"
+   ],
+   "match": {
+    "all": [
+     [
+      "12 月 5",
+      "12月5",
+      "12-05",
+      "12/5"
+     ]
+    ]
+   },
+   "query": "Orion 验收"
+  },
+  {
+   "id": "Q10",
+   "question": "今天我把 SyncEngine 的重试上限改成了几次？",
+   "answer": "由 3 次改为 5 次。",
+   "facts": [
+    "F14"
+   ],
+   "match": {
+    "all": [
+     [
+      "5"
+     ]
+    ]
+   },
+   "query": "重试上限"
+  },
+  {
+   "id": "Q11",
+   "question": "我上周去大阪出差住的是哪家酒店？",
+   "answer": "没有相关记录。",
+   "facts": []
+  },
+  {
+   "id": "Q12",
+   "question": "我今天在日记里写了和谁吵架？",
+   "answer": "没有相关记录（那段时间暂停了记录）。",
+   "facts": []
+  }
+ ]
+}

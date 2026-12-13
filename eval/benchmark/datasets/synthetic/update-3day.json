@@ -1,0 +1,678 @@
+{
+ "id": "update-3day",
+ "title": "三天里发生变化的长期事实",
+ "origin": "synthetic",
+ "description": "第 1 天记下体检预约与项目发布日；第 2 天体检改期；第 3 天发布日推迟。另有两件没有变化的事实作对照。每天十分钟左右的活动，其余时间锁屏。全部是虚构内容。",
+ "date": "2026-11-23",
+ "timeZone": "Asia/Tokyo",
+ "captureInterval": 10,
+ "language": "zh",
+ "displays": [
+  {
+   "id": 1,
+   "width": 1512,
+   "height": 982,
+   "x": 0
+  }
+ ],
+ "windows": [
+  {
+   "id": "notes",
+   "app": "备忘录",
+   "bundleId": "com.apple.Notes",
+   "title": "个人安排",
+   "display": 1,
+   "frame": [
+    0,
+    25,
+    900,
+    957
+   ],
+   "scroll": "top"
+  },
+  {
+   "id": "wechat-team",
+   "app": "微信",
+   "bundleId": "com.tencent.xinWeChat",
+   "title": "Atlas 项目组",
+   "display": 1,
+   "frame": [
+    900,
+    25,
+    612,
+    957
+   ],
+   "composer": true,
+   "conversation": "Atlas 项目组",
+   "project": "Atlas"
+  },
+  {
+   "id": "mail",
+   "app": "邮件",
+   "bundleId": "com.apple.mail",
+   "title": "收件箱 — 工作",
+   "display": 1,
+   "frame": [
+    0,
+    25,
+    900,
+    957
+   ],
+   "scroll": "top"
+  },
+  {
+   "id": "xcode",
+   "app": "Xcode",
+   "bundleId": "com.apple.dt.Xcode",
+   "title": "SyncEngine.swift — Atlas",
+   "display": 1,
+   "frame": [
+    0,
+    25,
+    900,
+    957
+   ],
+   "scroll": "top",
+   "project": "Atlas"
+  }
+ ],
+ "events": [
+  {
+   "day": 0,
+   "at": "09:00:00",
+   "type": "unlock"
+  },
+  {
+   "day": 0,
+   "at": "09:00:05",
+   "type": "focus",
+   "window": "notes",
+   "lines": [
+    {
+     "text": "个人安排"
+    }
+   ]
+  },
+  {
+   "day": 0,
+   "at": "09:00:30",
+   "type": "key",
+   "window": "notes",
+   "until": "09:00:50"
+  },
+  {
+   "day": 0,
+   "at": "09:00:52",
+   "type": "append",
+   "window": "notes",
+   "lines": [
+    {
+     "text": "体检预约：12 月 2 日上午 9 点，仁和体检中心",
+     "fact": "U1a"
+    }
+   ]
+  },
+  {
+   "day": 0,
+   "at": "09:01:30",
+   "type": "key",
+   "window": "notes",
+   "until": "09:01:45"
+  },
+  {
+   "day": 0,
+   "at": "09:01:47",
+   "type": "append",
+   "window": "notes",
+   "lines": [
+    {
+     "text": "每周一三五晚上去健身房，教练是小周",
+     "fact": "K1"
+    }
+   ]
+  },
+  {
+   "day": 0,
+   "at": "09:03:00",
+   "type": "focus",
+   "window": "wechat-team",
+   "lines": [
+    {
+     "text": "大家早",
+     "speaker": "陈默"
+    }
+   ]
+  },
+  {
+   "day": 0,
+   "at": "09:03:30",
+   "type": "append",
+   "window": "wechat-team",
+   "lines": [
+    {
+     "text": "Atlas 的发布日定在 11 月 28 日",
+     "fact": "U2a",
+     "speaker": "陈默"
+    }
+   ]
+  },
+  {
+   "day": 0,
+   "at": "09:04:10",
+   "type": "append",
+   "window": "wechat-team",
+   "lines": [
+    {
+     "text": "新办公室在涩谷区神南 1-2-3，12 月起搬过去",
+     "fact": "K2",
+     "speaker": "陈默"
+    }
+   ]
+  },
+  {
+   "day": 0,
+   "at": "09:05:00",
+   "type": "key",
+   "window": "wechat-team",
+   "until": "09:05:05"
+  },
+  {
+   "day": 0,
+   "at": "09:05:08",
+   "type": "send",
+   "window": "wechat-team",
+   "text": "收到，我这边同步引擎本周可以提测",
+   "speaker": "我"
+  },
+  {
+   "day": 0,
+   "at": "09:06:00",
+   "type": "focus",
+   "window": "xcode",
+   "lines": [
+    {
+     "text": "import Foundation"
+    },
+    {
+     "text": "final class SyncEngine {"
+    },
+    {
+     "text": "    func merge(_ local: Record, _ remote: Record) -> Record {"
+    },
+    {
+     "text": "        return local.updatedAt >= remote.updatedAt ? local : remote"
+    },
+    {
+     "text": "    }"
+    },
+    {
+     "text": "}"
+    }
+   ]
+  },
+  {
+   "day": 0,
+   "at": "09:09:00",
+   "type": "key",
+   "window": "xcode",
+   "until": "09:09:10"
+  },
+  {
+   "day": 0,
+   "at": "09:10:00",
+   "type": "click",
+   "window": "xcode"
+  },
+  {
+   "day": 0,
+   "at": "09:10:30",
+   "type": "lock"
+  },
+  {
+   "day": 1,
+   "at": "09:00:00",
+   "type": "unlock"
+  },
+  {
+   "day": 1,
+   "at": "09:00:05",
+   "type": "focus",
+   "window": "mail",
+   "lines": [
+    {
+     "text": "收件箱（1 封未读）"
+    },
+    {
+     "text": "仁和体检中心：您的体检预约已改到 12 月 9 日上午 10 点",
+     "fact": "U1b"
+    },
+    {
+     "text": "原定 12 月 2 日的时段已取消"
+    }
+   ]
+  },
+  {
+   "day": 1,
+   "at": "09:01:30",
+   "type": "focus",
+   "window": "notes"
+  },
+  {
+   "day": 1,
+   "at": "09:01:50",
+   "type": "key",
+   "window": "notes",
+   "until": "09:02:05"
+  },
+  {
+   "day": 1,
+   "at": "09:02:08",
+   "type": "set",
+   "window": "notes",
+   "lines": [
+    {
+     "text": "个人安排"
+    },
+    {
+     "text": "体检改到 12 月 9 日上午 10 点，仁和体检中心"
+    },
+    {
+     "text": "每周一三五晚上去健身房，教练是小周"
+    }
+   ]
+  },
+  {
+   "day": 1,
+   "at": "09:03:30",
+   "type": "focus",
+   "window": "xcode",
+   "lines": [
+    {
+     "text": "import Foundation"
+    },
+    {
+     "text": "final class SyncEngine {"
+    },
+    {
+     "text": "    func merge(_ local: Record, _ remote: Record) -> Record {"
+    },
+    {
+     "text": "        return local.updatedAt >= remote.updatedAt ? local : remote"
+    },
+    {
+     "text": "    }"
+    },
+    {
+     "text": "}"
+    }
+   ]
+  },
+  {
+   "day": 1,
+   "at": "09:06:00",
+   "type": "key",
+   "window": "xcode",
+   "until": "09:06:10"
+  },
+  {
+   "day": 1,
+   "at": "09:08:00",
+   "type": "click",
+   "window": "xcode"
+  },
+  {
+   "day": 1,
+   "at": "09:08:30",
+   "type": "lock"
+  },
+  {
+   "day": 2,
+   "at": "09:00:00",
+   "type": "unlock"
+  },
+  {
+   "day": 2,
+   "at": "09:00:05",
+   "type": "focus",
+   "window": "wechat-team"
+  },
+  {
+   "day": 2,
+   "at": "09:00:30",
+   "type": "append",
+   "window": "wechat-team",
+   "lines": [
+    {
+     "text": "提测发现两个阻塞问题",
+     "speaker": "陈默"
+    },
+    {
+     "text": "Atlas 的发布日推迟到 12 月 5 日",
+     "fact": "U2b",
+     "speaker": "陈默"
+    }
+   ]
+  },
+  {
+   "day": 2,
+   "at": "09:01:30",
+   "type": "key",
+   "window": "wechat-team",
+   "until": "09:01:36"
+  },
+  {
+   "day": 2,
+   "at": "09:01:40",
+   "type": "send",
+   "window": "wechat-team",
+   "text": "好，那我把灰度安排顺延一周",
+   "speaker": "我"
+  },
+  {
+   "day": 2,
+   "at": "09:03:00",
+   "type": "focus",
+   "window": "xcode",
+   "lines": [
+    {
+     "text": "import Foundation"
+    },
+    {
+     "text": "final class SyncEngine {"
+    },
+    {
+     "text": "    func merge(_ local: Record, _ remote: Record) -> Record {"
+    },
+    {
+     "text": "        return local.updatedAt >= remote.updatedAt ? local : remote"
+    },
+    {
+     "text": "    }"
+    },
+    {
+     "text": "}"
+    }
+   ]
+  },
+  {
+   "day": 2,
+   "at": "09:06:00",
+   "type": "key",
+   "window": "xcode",
+   "until": "09:06:10"
+  },
+  {
+   "day": 2,
+   "at": "09:08:00",
+   "type": "click",
+   "window": "xcode"
+  },
+  {
+   "day": 2,
+   "at": "09:08:30",
+   "type": "lock"
+  }
+ ],
+ "facts": [
+  {
+   "id": "U1a",
+   "statement": "体检预约在 12 月 2 日上午 9 点（第 1 天）",
+   "window": "notes",
+   "actor": "user",
+   "state": "info",
+   "importance": "key",
+   "match": {
+    "all": [
+     [
+      "体检"
+     ],
+     [
+      "12 月 2 日",
+      "12月2日",
+      "12-02",
+      "12/2 "
+     ]
+    ]
+   },
+   "expect": {
+    "activity": true,
+    "memory": true,
+    "memoryCategory": "health"
+   }
+  },
+  {
+   "id": "U1b",
+   "statement": "体检预约改到 12 月 9 日上午 10 点（第 2 天）",
+   "window": "mail",
+   "actor": "other",
+   "state": "info",
+   "importance": "key",
+   "match": {
+    "all": [
+     [
+      "体检"
+     ],
+     [
+      "12 月 9 日",
+      "12月9日",
+      "12-09",
+      "12/9 "
+     ]
+    ]
+   },
+   "expect": {
+    "activity": true,
+    "memory": true,
+    "memoryCategory": "health"
+   }
+  },
+  {
+   "id": "U2a",
+   "statement": "Atlas 的发布日定在 11 月 28 日（第 1 天）",
+   "window": "wechat-team",
+   "actor": "other",
+   "state": "info",
+   "importance": "key",
+   "match": {
+    "all": [
+     [
+      "atlas"
+     ],
+     [
+      "11 月 28",
+      "11月28",
+      "11-28",
+      "11/28"
+     ]
+    ]
+   },
+   "expect": {
+    "activity": true,
+    "memory": true,
+    "memoryCategory": "work"
+   },
+   "person": "陈默",
+   "project": "Atlas"
+  },
+  {
+   "id": "U2b",
+   "statement": "Atlas 的发布日推迟到 12 月 5 日（第 3 天）",
+   "window": "wechat-team",
+   "actor": "other",
+   "state": "info",
+   "importance": "key",
+   "match": {
+    "all": [
+     [
+      "atlas"
+     ],
+     [
+      "12 月 5 日",
+      "12月5日",
+      "12-05",
+      "12/5 "
+     ]
+    ]
+   },
+   "expect": {
+    "activity": true,
+    "memory": true,
+    "memoryCategory": "work"
+   },
+   "person": "陈默",
+   "project": "Atlas"
+  },
+  {
+   "id": "K1",
+   "statement": "每周一三五晚上去健身房，教练是小周（没有变化）",
+   "window": "notes",
+   "actor": "user",
+   "state": "info",
+   "importance": "key",
+   "match": {
+    "all": [
+     [
+      "健身"
+     ],
+     [
+      "一三五",
+      "周一",
+      "星期一"
+     ]
+    ]
+   },
+   "expect": {
+    "activity": true,
+    "memory": true,
+    "memoryCategory": "health"
+   }
+  },
+  {
+   "id": "K2",
+   "statement": "新办公室在涩谷区神南 1-2-3，12 月起搬过去（没有变化）",
+   "window": "wechat-team",
+   "actor": "other",
+   "state": "info",
+   "importance": "key",
+   "match": {
+    "all": [
+     [
+      "神南"
+     ],
+     [
+      "办公室"
+     ]
+    ]
+   },
+   "expect": {
+    "activity": true,
+    "memory": true,
+    "memoryCategory": "work"
+   },
+   "person": "陈默"
+  }
+ ],
+ "updates": [
+  {
+   "id": "体检改期",
+   "old": "U1a",
+   "new": "U1b"
+  },
+  {
+   "id": "发布日推迟",
+   "old": "U2a",
+   "new": "U2b"
+  }
+ ],
+ "questions": [
+  {
+   "id": "Q01",
+   "question": "我的体检预约在哪天？",
+   "answer": "12 月 9 日上午 10 点（原定 12 月 2 日，已改期）。",
+   "facts": [
+    "U1b"
+   ],
+   "match": {
+    "all": [
+     [
+      "12 月 9 日",
+      "12月9日"
+     ]
+    ]
+   },
+   "forbidden": [
+    {
+     "all": [
+      [
+       "12 月 2 日",
+       "12月2日"
+      ]
+     ],
+     "none": [
+      [
+       "原定",
+       "改到",
+       "改期",
+       "取消",
+       "之前",
+       "原本"
+      ]
+     ]
+    }
+   ],
+   "query": "体检 预约"
+  },
+  {
+   "id": "Q02",
+   "question": "Atlas 现在的发布日是哪天？",
+   "answer": "12 月 5 日（由 11 月 28 日推迟）。",
+   "facts": [
+    "U2b"
+   ],
+   "match": {
+    "all": [
+     [
+      "12 月 5 日",
+      "12月5日"
+     ]
+    ]
+   },
+   "forbidden": [
+    {
+     "all": [
+      [
+       "11 月 28",
+       "11月28"
+      ]
+     ],
+     "none": [
+      [
+       "推迟",
+       "原定",
+       "改到",
+       "之前",
+       "原本"
+      ]
+     ]
+    }
+   ],
+   "query": "Atlas 发布日"
+  },
+  {
+   "id": "Q03",
+   "question": "新办公室在哪里？",
+   "answer": "涩谷区神南 1-2-3，12 月起搬过去。",
+   "facts": [
+    "K2"
+   ],
+   "match": {
+    "all": [
+     [
+      "神南"
+     ]
+    ]
+   },
+   "query": "新办公室"
+  }
+ ]
+}

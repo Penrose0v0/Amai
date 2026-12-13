@@ -1,0 +1,19 @@
+{
+ "id": "crowding-backlog",
+ "title": "信息挤压（积压）：2 小时一段，目标应用每次只停留 15 秒",
+ "variable": "浏览器每分钟翻页数",
+ "levels": [
+  0,
+  2,
+  8,
+  24
+ ],
+ "mode": "direct",
+ "parameters": {
+  "targetFacts": 6,
+  "minutes": 120,
+  "linesPerPage": 34,
+  "dwellSeconds": 15
+ },
+ "description": "与 crowding 相同的做法，换成积压时的情形：单次增量运行覆盖 2 小时（GenerationPlanner 的最长跨度），6000 字符的概览要概括 6 倍的时间；目标应用（微信）每次只停留 15 秒。"
+}

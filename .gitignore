@@ -50,3 +50,8 @@ eval/benchmark/runs/*/details/
 
 # 实验的原始模型输出（合成数据；体积大，只留在本机，汇总与指标在各实验的 README / 结果文件里）
 eval/experiments/**/runs/**/*-dump.jsonl
+
+# 新版 Benchmark（amai-bench/2）：运行明细只留在本机；真实场景数据集确认脱敏后再手动加入
+eval/benchmark/results/*/details/
+eval/benchmark/datasets/real-world/*
+!eval/benchmark/datasets/real-world/README.md
