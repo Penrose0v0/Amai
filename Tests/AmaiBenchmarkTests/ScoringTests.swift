@@ -478,6 +478,7 @@ struct ComparisonTests {
         var r = BenchResult(runId: id, label: id, startedAt: Date(timeIntervalSince1970: 0), gitCommit: "abc", gitDirty: false, machine: "m", repeats: 1,
                             options: ["engine": "none", "items": items.map(\.rawValue).joined(separator: ","), "scenarios": scenarios])
         r.datasets = [BenchDataset(id: "d", kind: "synthetic", path: "p", sha256: sha, title: "t", facts: 1, mode: "perception")]
+        r.finishedAt = Date(timeIntervalSince1970: 60)
         r.measurements = measurements
         r.gates = Bench.gates(r)
         return r
@@ -764,6 +765,57 @@ struct ReviewFixTests {
         // 选了隐私却没测到硬性条件：不完整。退化优先于不完整。
         #expect(check(ComparisonTests.result("n", [recall.ratio(8, 10), ingest.value(10)], items: [.memory, .latency, .compute, .privacy])).exitCode == 5)
         #expect(check(ComparisonTests.result("n", [recall.ratio(5, 10)], items: [.memory, .latency, .compute])).exitCode == 4)
+    }
+
+    /// 重复运行的结果：每一次的原始测量 + 按产品的合并规则合并（与 `Bench.run` 相同）。
+    fileprivate static func repeated(_ runs: [[Measurement]], of total: Int, stress: [BenchDataset] = [], finished: Bool = true) -> BenchResult {
+        var r = ComparisonTests.result("new", [], items: [.memory, .latency])
+        r.repeats = total
+        r.perRepeat = runs
+        r.datasets += stress
+        r.measurements = Bench.merge(runs, singleRun: Set(runs.first?.filter { m in m.datasets.allSatisfy { d in stress.contains { $0.id == d } } && !m.datasets.isEmpty }.map(\.key) ?? []))
+        r.gates = Bench.gates(r)
+        if !finished { r.finishedAt = nil }
+        return r
+    }
+
+    @Test("check does not pass when repeats are unfinished or a required metric is missing in any one repeat")
+    func checkRepeats() throws {
+        let recall = MetricWriter(MetricCatalog.memoryRecall, datasets: ["d"]), ingest = MetricWriter(MetricCatalog.ingestTime, datasets: ["d"])
+        let base = ComparisonTests.result("base", [recall.ratio(8, 10), ingest.value(10)], items: [.memory, .latency])
+        func check(_ new: BenchResult) -> BenchCompare.CheckOutcome { BenchCompare.check(base: base, new: new, deltas: BenchCompare.compare(base: base, new: new)) }
+        let full = [recall.ratio(8, 10), ingest.value(10)]
+
+        // 三次都完整：通过。
+        #expect(check(Self.repeated([full, full, full], of: 3)).exitCode == 0)
+
+        // 要求 3 次，只完成了 2 次（中途中断时每次重复结束都会写一次 result.json）：合并值看起来正常，但不完整。
+        let partial = check(Self.repeated([full, full], of: 3, finished: false))
+        #expect(partial.exitCode == 5)
+        #expect(partial.incomplete.contains { $0.contains("2/3") } && partial.incomplete.contains { $0.contains("没有结束") })
+        // 只是没有结束（例如最后一次写入之前中断）也不通过。
+        #expect(check(Self.repeated([full, full, full], of: 3, finished: false)).exitCode == 5)
+
+        // 某一次缺了必要指标：合并后只用其余几次，均值仍有数值、状态仍是"已测"——第一版的 check 会判为通过。
+        let gap = Self.repeated([full, [ingest.value(10)], full], of: 3)
+        let merged = try #require(gap.measurements.first { $0.key == MetricCatalog.memoryRecall.id })
+        #expect(merged.status == .measured && merged.value == 0.8)
+        let outcome = check(gap)
+        #expect(outcome.exitCode == 5 && outcome.incomplete.contains { $0.contains("第 2 次") })
+        // 某一次有这项测量但没有数值（未测、失败）同样不行。
+        #expect(check(Self.repeated([full, [recall.missing("引擎超时"), ingest.value(10)], full], of: 3)).exitCode == 5)
+        // 退化仍然优先于不完整。
+        let worse = [recall.ratio(5, 10), ingest.value(10)]
+        #expect(check(Self.repeated([worse, [ingest.value(10)], worse], of: 3)).exitCode == 4)
+
+        // 范围外的指标、以及按设计只跑第一次的压力实验，不要求每次都有。
+        let stressSet = BenchDataset(id: "crowding", kind: "stress", path: "p", sha256: "s", title: "t", facts: nil, mode: "direct")
+        let squeeze = MetricWriter(MetricCatalog.overviewDirect, datasets: ["crowding"]).ratio(1, 2, variant: "压力")
+        var stressBase = ComparisonTests.result("base", [recall.ratio(8, 10), ingest.value(10), squeeze], items: [.memory, .latency, .accessibility])
+        stressBase.datasets.append(stressSet)
+        var withStress = Self.repeated([full + [squeeze], full, full], of: 3, stress: [stressSet])
+        withStress.options["items"] = "memory,latency,accessibility"
+        #expect(BenchCompare.check(base: stressBase, new: withStress, deltas: BenchCompare.compare(base: stressBase, new: withStress)).exitCode == 0)
     }
 
     @Test("results written before the review still load, and changed metrics are not comparable with them")

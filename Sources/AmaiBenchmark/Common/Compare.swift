@@ -127,6 +127,27 @@ public enum BenchCompare {
         for n in new.measurements where n.status == .failed && base.measurements.first(where: { $0.key == n.key })?.status != .measured {
             incomplete.append("\(name(n))：失败（\(n.note ?? "")）")
         }
+
+        // 重复运行：合并后的均值可以只来自其中几次（缺的那次被跳过），所以要逐次检查。
+        // 运行没有结束、或重复次数不够，都不能判为通过。
+        if new.finishedAt == nil { incomplete.append("运行没有结束（result.json 是中途写下的）") }
+        if new.repeats > 1 {
+            let runs = new.perRepeat ?? []
+            if runs.count < new.repeats { incomplete.append("只完成了 \(runs.count)/\(new.repeats) 次重复运行") }
+            // 确定性的压力实验按设计只在第一次里跑（数据集类别是 stress），不要求每次都有。
+            let stress = Set((new.datasets + base.datasets).filter { $0.kind == "stress" }.map(\.id))
+            func singleRun(_ m: Measurement) -> Bool { !m.datasets.isEmpty && m.datasets.allSatisfy(stress.contains) }
+            let perRun = runs.map { run in Dictionary(run.map { ($0.key, $0) }, uniquingKeysWith: { a, _ in a }) }
+            for m in base.measurements where m.status == .measured && inScope(m) && !singleRun(m) {
+                let missing = perRun.enumerated().filter { _, run in
+                    guard let r = run[m.key] else { return true }
+                    return r.status != .measured || r.value == nil
+                }.map { $0.offset + 1 }
+                if !missing.isEmpty {
+                    incomplete.append("\(name(m))：第 \(missing.map(String.init).joined(separator: "、")) 次运行没有数值（合并结果只来自其余几次）")
+                }
+            }
+        }
         if items.contains(.privacy) {
             for g in new.gates where g.passed == nil { incomplete.append("隐私硬性条件 \(new.spec(g.metric)?.name ?? g.metric) 没有测到（\(g.detail)）") }
         }
