@@ -120,8 +120,9 @@ struct OverviewTimeline: Sendable {
 /// 2. 自底向上合并相邻的段：每次合并代价最小的边界（代价 = 边界强度 × 较短一侧的时长），
 ///    直到没有低于下限的边界、且段头的总开销不超过预算的一部分。预算越小段越粗，但时间不会被丢掉。
 /// 3. 把余下的预算分给各段：先保证每个有新内容的段一行摘录，再按权重加深；
-///    段内的摘录在新增内容的先后顺序上分层，每层取最长的一行。一个段得到的分配里，
-///    隔一次用来多给一个感知数据标识（选还能多覆盖最多新增内容的那次采集）。
+///    段内的摘录在新增内容的先后顺序上分层，每层取得分最高的一行。
+///    一个段得到的分配里，隔一次用来多给一个感知数据标识（选还能多覆盖最多新增内容的那次采集）；
+///    分到摘录的窗口至少有一个自己的标识。段里有几个窗口时，摘录与标识按窗口分组写出。
 enum OverviewBuilder {
     static func build(
         _ timeline: OverviewTimeline, from: Date, to: Date, budget: OverviewBudget, isFiltered: Bool,
@@ -520,18 +521,63 @@ enum OverviewBuilder {
                 skippedSeconds: piece.seconds[Kind.skipped.rawValue], gapSeconds: piece.seconds[Kind.gap.rawValue],
                 skipReasons: ordered(piece.reasons).map { timeline.skipReasons[Int($0.key)] },
                 newBlockCount: novelStart.isEmpty ? 0 : novelStart[piece.hi] - novelStart[piece.lo],
-                excerpts: excerpts, observationIds: observationIds
+                excerpts: excerpts, observationIds: observationIds, groupedByWindow: grouped(piece)
             )
         }
 
-        /// 段头加上必给的一个感知数据标识的开销。合并过程中段号还不知道，按三位数估；分配摘录之前会用实际的值重算。
-        private func headerUnits(_ piece: Piece, id: Int = 999, reference: Int? = nil) -> Int {
-            var units = budget.units(of: OverviewText.header(segment(piece, id: id), isFiltered: isFiltered, style: style))
-            if let step = reference ?? (piece.firstObserved >= 0 ? piece.firstObserved : nil),
-               let observation = timeline.steps[step].observationId {
-                units += budget.units(of: OverviewText.observationLine([label(observation)]))
+        /// 段头加上必给的一个感知数据标识（分组的段还有各窗口的一行）的开销。合并过程中段号还不知道，按三位数估；
+        /// 分配摘录之前会用实际的值重算。
+        private func headerUnits(_ piece: Piece, id: Int = 999) -> Int {
+            let reference = piece.firstObserved >= 0 && timeline.steps[piece.firstObserved].observationId != nil ? [piece.firstObserved] : []
+            return headerLineUnits(piece, id: id) + bodyUnits(of: piece, Plan(piece: -1, lines: [], references: reference))
+        }
+
+        /// 段头这一行的开销。
+        private func headerLineUnits(_ piece: Piece, id: Int) -> Int {
+            budget.units(of: OverviewText.header(segment(piece, id: id), isFiltered: isFiltered, style: style))
+        }
+
+        /// 段里有不止一个窗口：段头只写窗口数，窗口、标识与摘录按窗口分组写出。
+        private func grouped(_ piece: Piece) -> Bool { piece.contexts.count > 1 }
+
+        /// 一个段的摘录与标识按窗口分组：窗口按在段里的时长排，组内的标识按给出的先后、摘录按出现的先后。
+        /// 时长最长的几个窗口（与不分组时段头列出的一样多）总是列出，其余的有标识或摘录时列出。
+        private func groups(of piece: Piece, _ plan: Plan) -> [(context: Int32, seconds: Double, references: [Int], lines: [Int])] {
+            ordered(piece.contexts).enumerated().compactMap { rank, entry in
+                let references = plan.references.filter { timeline.steps[$0].context == entry.key }
+                let lines = plan.lines.filter { timeline.steps[Int(novel[$0].step)].context == entry.key }
+                guard rank < parameters.maxContextsShown || !references.isEmpty || !lines.isEmpty else { return nil }
+                return (entry.key, entry.value.seconds, references, lines)
             }
-            return units
+        }
+
+        private func windowExcerpts(
+            _ group: (context: Int32, seconds: Double, references: [Int], lines: [Int]), excerpts: [PerceptionOverview.Excerpt]
+        ) -> PerceptionOverview.WindowExcerpts {
+            let window = context(group.context)
+            return PerceptionOverview.WindowExcerpts(
+                appName: window.appName, bundleId: window.bundleId, windowTitle: window.windowTitle, seconds: group.seconds,
+                observationIds: group.references.compactMap { timeline.steps[$0].observationId }, excerpts: excerpts
+            )
+        }
+
+        private func context(_ index: Int32) -> OverviewTimeline.Context {
+            index >= 0 ? timeline.contexts[Int(index)] : OverviewTimeline.Context()
+        }
+
+        /// 段头之下的部分（标识与摘录）写出来的开销，与 `PerceptionOverview.rendered` 的写法一致。
+        private func bodyUnits(_ plan: Plan) -> Int { bodyUnits(of: pieces[plan.piece], plan) }
+
+        private func bodyUnits(of piece: Piece, _ plan: Plan) -> Int {
+            let labels = { (steps: [Int]) in steps.compactMap { self.timeline.steps[$0].observationId }.map(self.label) }
+            guard grouped(piece) else {
+                let refs = labels(plan.references)
+                return (refs.isEmpty ? 0 : budget.units(of: OverviewText.observationLine(refs))) + plan.lines.reduce(0) { $0 + lineUnits($1) }
+            }
+            return groups(of: piece, plan).reduce(0) { total, group in
+                total + budget.units(of: OverviewText.windowLine(windowExcerpts(group, excerpts: []), labels: labels(group.references)))
+                    + group.lines.reduce(0) { $0 + lineUnits($1) }
+            }
         }
 
         // MARK: 3. 分配摘录
@@ -557,6 +603,16 @@ enum OverviewBuilder {
                 if let best { return (best.step, best.gain) }
                 defer { fallback = nil }
                 return fallback.map { ($0, 0) }
+            }
+
+            /// 某个窗口里还能多覆盖最多新增内容的那次采集（并列取先出现的）。都覆盖过了也给一个：分到摘录的窗口要有自己的标识。
+            func next(in context: Int32, _ timeline: OverviewTimeline) -> Int? {
+                var best: (step: Int, gain: Int)?
+                for entry in contents where timeline.steps[entry.step].context == context {
+                    let gain = timeline.contents[Int(entry.content)].count { uncovered.contains(timeline.blocks[Int($0)].key) }
+                    if best == nil || gain > best!.gain { best = (entry.step, gain) }
+                }
+                return best?.step
             }
 
             mutating func take(_ step: Int, _ timeline: OverviewTimeline) {
@@ -784,7 +840,7 @@ enum OverviewBuilder {
                     plans[position].references = [first.step]
                     pickers[position].take(first.step, timeline)
                 }
-                used += headerUnits(pieces[order[position]], id: position + 1, reference: plans[position].references.first)
+                used += headerLineUnits(pieces[order[position]], id: position + 1) + bodyUnits(plans[position])
             }
             // 后台窗口在加深摘录之前列出（它们很少，且只有在这里才会出现），总开销不超过预算的 `backgroundShare`。
             // 得分高的先列，并列按时间。
@@ -810,14 +866,18 @@ enum OverviewBuilder {
             struct State {
                 var weight = 0.0
                 var grants = 0
-                var lineUnits = 0
+                /// 这一段段头之下的部分（标识与摘录）目前的开销。
+                var bodyUnits = 0
                 var isFull = false
             }
             var states = order.indices.map { position -> State in
                 let piece = pieces[order[position]]
                 let candidates = novelStart[piece.hi] - novelStart[piece.lo]
                 let seconds = max(piece.seconds[Kind.activity.rawValue], 10)
-                return State(weight: pow(seconds * Double(candidates), parameters.weightExponent), isFull: candidates == 0)
+                return State(
+                    weight: pow(seconds * Double(candidates), parameters.weightExponent), bodyUnits: bodyUnits(plans[position]),
+                    isFull: candidates == 0
+                )
             }
             let limit = budget.unitLimit
             while true {
@@ -834,34 +894,55 @@ enum OverviewBuilder {
                 }
                 guard chosen >= 0 else { break }
                 let piece = pieces[order[chosen]]
-                let range = novelStart[piece.lo]..<novelStart[piece.hi]
+                // 多给的标识：分组写出的段里只给已经有摘录的窗口（只有标识的窗口要多占一行窗口行），其余的段在整段里挑。
+                func extraReference(_ position: Int) -> (step: Int, gain: Int)? {
+                    let plan = plans[position]
+                    guard grouped(pieces[plan.piece]) else { return pickers[position].next(timeline) }
+                    var picker = pickers[position]
+                    let windows = Set(plan.lines.map { timeline.steps[Int(novel[$0].step)].context })
+                    picker.contents = picker.contents.filter { windows.contains(timeline.steps[$0.step].context) }
+                    picker.fallback = nil
+                    return picker.next(timeline)
+                }
+                // 试着用新的方案替换这一段的：放得下就采用，开销按整段重新算（分组写出时多一个窗口就多一行窗口）。
+                func adopt(_ plan: Plan, _ picker: ReferencePicker) -> Bool {
+                    let cost = bodyUnits(plan)
+                    guard used - states[chosen].bodyUnits + cost <= limit else { return false }
+                    used += cost - states[chosen].bodyUnits
+                    states[chosen].bodyUnits = cost
+                    states[chosen].grants += 1
+                    plans[chosen] = plan
+                    pickers[chosen] = picker
+                    return true
+                }
                 if states[chosen].grants % parameters.referenceEvery == parameters.referenceEvery - 1,
                    plans[chosen].references.count < parameters.maxObservationRefs,
-                   let extra = pickers[chosen].next(timeline), extra.gain >= parameters.minReferenceGain,
-                   let observation = timeline.steps[extra.step].observationId {
-                    let cost = budget.units(of: " " + OverviewText.observationRef(label(observation)))
-                    if used + cost <= limit {
-                        used += cost
-                        plans[chosen].references.append(extra.step)
-                        pickers[chosen].take(extra.step, timeline)
-                        states[chosen].grants += 1
-                        continue
-                    }
+                   let extra = extraReference(chosen), extra.gain >= parameters.minReferenceGain,
+                   timeline.steps[extra.step].observationId != nil {
+                    var plan = plans[chosen]
+                    var picker = pickers[chosen]
+                    plan.references.append(extra.step)
+                    picker.take(extra.step, timeline)
+                    if adopt(plan, picker) { continue }
                 }
+                let range = novelStart[piece.lo]..<novelStart[piece.hi]
                 guard plans[chosen].lines.count < range.count else {
                     states[chosen].isFull = true
                     continue
                 }
                 let lines = pick(plans[chosen].lines.count + 1, in: range)
-                let cost = lines.reduce(0) { $0 + lineUnits($1) }
-                if used - states[chosen].lineUnits + cost <= limit {
-                    used += cost - states[chosen].lineUnits
-                    states[chosen].lineUnits = cost
-                    states[chosen].grants += 1
-                    plans[chosen].lines = lines
-                } else {
-                    states[chosen].isFull = true
+                var plan = plans[chosen]
+                var picker = pickers[chosen]
+                plan.lines = lines
+                // 分到摘录的窗口要有自己的标识：模型据此去读那个窗口，而不是同一段里别的窗口。
+                for window in Set(lines.map { timeline.steps[Int(novel[$0].step)].context })
+                    .sorted() where !plan.references.contains(where: { timeline.steps[$0].context == window }) {
+                    if let step = picker.next(in: window, timeline), timeline.steps[step].observationId != nil {
+                        plan.references.append(step)
+                        picker.take(step, timeline)
+                    }
                 }
+                if !adopt(plan, picker) { states[chosen].isFull = true }
             }
             return plans
         }
@@ -898,7 +979,7 @@ enum OverviewBuilder {
         func assemble(_ plans: [Plan], texts: [Int64: String]) -> PerceptionOverview {
             var statistics = statistics(plans.isEmpty ? alive : plans.map(\.piece))
             let segments = plans.enumerated().map { position, plan in
-                let excerpts = plan.lines.compactMap { index -> PerceptionOverview.Excerpt? in
+                func excerpt(_ index: Int) -> PerceptionOverview.Excerpt? {
                     let entry = novel[index]
                     let shownId = shown(line: index).id
                     let step = timeline.steps[Int(entry.step)]
@@ -908,10 +989,18 @@ enum OverviewBuilder {
                         text: OverviewText.clipped(text, parameters.maxLineScalars), isDraft: isDraft(index)
                     )
                 }
+                let made = plan.lines.map { index -> (index: Int, excerpt: PerceptionOverview.Excerpt?) in (index, excerpt(index)) }
+                let excerpts = made.compactMap(\.excerpt)
                 var result = segment(
                     pieces[plan.piece], id: position + 1, excerpts: excerpts,
                     observationIds: plan.references.compactMap { timeline.steps[$0].observationId }
                 )
+                if grouped(pieces[plan.piece]) {
+                    let byIndex = Dictionary(uniqueKeysWithValues: made.compactMap { item in item.excerpt.map { (item.index, $0) } })
+                    result.windows = groups(of: pieces[plan.piece], plan).map { group in
+                        windowExcerpts(group, excerpts: group.lines.compactMap { byIndex[$0] })
+                    }
+                }
                 result.backgroundWindows = plan.background.compactMap { backgroundWindow($0, texts: texts) }
                 return result
             }

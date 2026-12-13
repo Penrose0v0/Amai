@@ -108,6 +108,11 @@ public struct PerceptionOverview: Sendable, Equatable {
         public let excerpts: [Excerpt]
         /// 可以用 `observation(id:as:)` 读取的感知数据：按它们覆盖这一段新增内容的多少选出。
         public let observationIds: [String]
+        /// 段里有不止一个窗口：段头只写窗口数，窗口、时长、标识与摘录按窗口分组写在 `windows` 里。
+        public var groupedByWindow = false
+        /// `groupedByWindow` 时的分组，按窗口在段里的时长排：时长最长的几个窗口（`contexts`）总是列出，其余的窗口有标识或摘录时列出。
+        /// `excerpts` 与 `observationIds` 是各组的全部。不分组的段这里为空：段头已经说明了是哪个窗口。
+        public var windows: [WindowExcerpts] = []
         /// 窗口级采集里没有焦点、但这一段里出现了新文字的可见窗口（例如副屏上来了新消息的聊天窗口）。
         /// 主时间线（切分、窗口列表、新增数、摘录）只看有焦点的面；这些窗口只在这里出现。整屏采集没有这一项。
         public var backgroundWindows: [BackgroundWindow] = []
@@ -124,6 +129,18 @@ public struct PerceptionOverview: Sendable, Equatable {
         public let windowTitle: String?
         public let seconds: TimeInterval
         public let captureCount: Int
+    }
+
+    /// 段里一个窗口的摘录与可以读取的感知数据。
+    public struct WindowExcerpts: Sendable, Equatable {
+        public let appName: String?
+        public let bundleId: String?
+        public let windowTitle: String?
+        /// 这个窗口在段里的时长。
+        public let seconds: TimeInterval
+        public let observationIds: [String]
+        /// 按出现的先后。
+        public let excerpts: [Excerpt]
     }
 
     public struct BackgroundWindow: Sendable, Equatable {
@@ -186,7 +203,8 @@ public struct PerceptionOverview: Sendable, Equatable {
     public func observationLabel(_ id: String) -> String { observationLabels[id] ?? id }
 
     /// 给模型看的紧凑文本。格式稳定：开头四行是范围与统计，之后每段一行段头（`#段号 时间 时长 窗口｜采集｜新增`），
-    /// 活动段下面缩进给出 `观测 o:<感知数据短标识>` 与若干行 `时:分 b:<内容块 id> 文字`。
+    /// 活动段下面缩进给出 `观测 o:<感知数据短标识>` 与若干行 `时:分 b:<内容块 id> 文字`；段里有几个窗口时，
+    /// 先写 `窗口 应用「标题」 观测 o:…` 再写这个窗口的摘录。
     /// 标识的写法（`o:…`、`b:…`）就是引用证据时要写的样子，与其他读取工具的结果一致：模型照抄即可。
     /// 长度不超过 `budget`，与时区无关（时间的写法定宽）。
     public func rendered(timeZone: TimeZone = .current) -> String {
@@ -194,11 +212,19 @@ public struct PerceptionOverview: Sendable, Equatable {
         var lines = [OverviewText.preamble(self, style: style)]
         for segment in segments {
             lines.append(OverviewText.header(segment, isFiltered: isFiltered, style: style))
-            if !segment.observationIds.isEmpty {
-                lines.append(OverviewText.observationLine(segment.observationIds.map(observationLabel)))
+            if !segment.groupedByWindow {
+                if !segment.observationIds.isEmpty {
+                    lines.append(OverviewText.observationLine(segment.observationIds.map(observationLabel)))
+                }
+                for excerpt in segment.excerpts {
+                    lines.append(OverviewText.excerptPrefix(time: excerpt.time, blockId: excerpt.blockId, style: style) + OverviewText.draftMark(excerpt.isDraft) + excerpt.text + "\n")
+                }
             }
-            for excerpt in segment.excerpts {
-                lines.append(OverviewText.excerptPrefix(time: excerpt.time, blockId: excerpt.blockId, style: style) + OverviewText.draftMark(excerpt.isDraft) + excerpt.text + "\n")
+            for window in segment.windows {
+                lines.append(OverviewText.windowLine(window, labels: window.observationIds.map(observationLabel)))
+                for excerpt in window.excerpts {
+                    lines.append(OverviewText.excerptPrefix(time: excerpt.time, blockId: excerpt.blockId, style: style) + OverviewText.draftMark(excerpt.isDraft) + excerpt.text + "\n")
+                }
             }
             for window in segment.backgroundWindows {
                 lines.append(OverviewText.backgroundLine(window, label: observationLabel(window.observationId)))
@@ -277,6 +303,8 @@ enum OverviewText {
     }
 
     private static func contexts(_ segment: PerceptionOverview.Segment) -> String {
+        // 分组的段：窗口与时长写在下面各自的一行里。
+        if segment.groupedByWindow { return "\(segment.contextCount) 个窗口" }
         guard let first = segment.contexts.first else { return "无窗口信息" }
         if segment.contextCount == 1 { return contextLabel(first) }
         var parts = segment.contexts.map { "\(contextLabel($0)) \(duration($0.seconds))" }
@@ -304,6 +332,15 @@ enum OverviewText {
             appName: window.appName, bundleId: window.bundleId, windowTitle: window.windowTitle, seconds: 0, captureCount: 0
         )
         return "  后台 \(contextLabel(context)) 观测 \(observationRef(label))｜新增 \(window.newBlockCount)\n"
+    }
+
+    /// `  窗口 微信「张伟」 1m 观测 o:<短标识> …`：段里有几个窗口时，一个窗口（及其时长）的一行，下面是它的摘录。没有标识时不写"观测"。
+    static func windowLine(_ window: PerceptionOverview.WindowExcerpts, labels: [String]) -> String {
+        let context = PerceptionOverview.ContextShare(
+            appName: window.appName, bundleId: window.bundleId, windowTitle: window.windowTitle, seconds: window.seconds, captureCount: 0
+        )
+        let refs = labels.isEmpty ? "" : " 观测 " + labels.map(observationRef).joined(separator: " ")
+        return "  窗口 \(contextLabel(context)) \(duration(window.seconds))\(refs)\n"
     }
 
     /// 输入框里的行（草稿）在文字前带的标记；与 `get_observation` 的写法一致。
