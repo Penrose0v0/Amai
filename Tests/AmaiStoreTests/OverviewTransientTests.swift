@@ -49,8 +49,11 @@ private func overview(
 }
 
 @Suite struct OverviewTransientTests {
-    /// 在编辑器与终端之间来回切着写代码，中间 20 秒切到聊天窗口看到一条约定：小预算下它被并进一个较长的段，
-    /// 聊天那一行仍然出现在摘录里。关掉 E11 的几项（基线的做法）时它被代码淹没。
+    /// 在编辑器与终端之间来回切着写代码，中间 20 秒切到聊天窗口看到一条约定，小预算下它被并进一个较长的段。
+    ///
+    /// 段内的行按窗口分配（2026-12-13）：停留久、新内容多的窗口先得。所以预算只够这一段写一两行时，行给编辑器与终端；
+    /// 预算够这一段的每个窗口各一行时，聊天窗口里带约定的那一行出现，并且写在聊天窗口自己的分组下、带它自己的标识。
+    /// 只按单行得分、不分窗口（基线）时它被代码淹没。
     @Test func briefWindowInsideALongSegmentIsRepresented() async throws {
         let store = try AmaiDatabase.inMemory()
         var t = 0.0
@@ -64,19 +67,24 @@ private func overview(
             }
             t += 5
         }
-        let result = try await overview(store, 1200, budget: .characters(800))
-        let segment = try #require(result.segments.first { $0.contexts.contains { $0.appName == "Chat" } || $0.contextCount > 3 })
-        #expect(segment.contextCount > 1)
-        #expect(segment.excerpts.contains { $0.text.hasPrefix("下周二") })
-        // 预算宽一些时，段内的标识先覆盖每个窗口：聊天窗口的感知数据也在其中。
-        let wider = try await overview(store, 1200, budget: .characters(2000))
-        #expect(wider.segments.contains { $0.contexts.contains { $0.appName == "Chat" } && $0.observationIds.contains { $0.hasPrefix("chat-") } })
+        let small = try await overview(store, 1200, budget: .characters(800))
+        let merged = try #require(small.segments.first { $0.contexts.contains { $0.appName == "Chat" } })
+        #expect(merged.contextCount > 1)
+        #expect(!merged.excerpts.isEmpty)
+        #expect(merged.windows.first?.appName != "Chat")
+
+        let result = try await overview(store, 1200, budget: .characters(3000))
+        let segment = try #require(result.segments.first { $0.contexts.contains { $0.appName == "Chat" } })
+        let chat = try #require(segment.windows.first { $0.appName == "Chat" })
+        #expect(chat.excerpts.contains { $0.text.hasPrefix("下周二") })
+        #expect(chat.observationIds.contains { $0.hasPrefix("chat-") })
+        #expect(result.rendered().range(of: #"\n  窗口 Chat「窗口」 \d+s 观测 o:chat-"#, options: .regularExpression) != nil)
 
         var off = OverviewParameters()
         off.excerptPerContext = false
         off.cueBonus = 0
         off.referencePerContext = false
-        let baseline = try await overview(store, 1200, budget: .characters(800), parameters: off)
+        let baseline = try await overview(store, 1200, budget: .characters(3000), parameters: off)
         #expect(!baseline.segments.flatMap(\.excerpts).contains { $0.text.hasPrefix("下周二") })
         #expect(baseline.segments.map(\.start) == result.segments.map(\.start))
     }

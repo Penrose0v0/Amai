@@ -27,8 +27,13 @@ struct OverviewParameters: Sendable, Equatable {
     var minReferenceGain = 4
     var maxObservationRefs = 12
     // 以下几项针对"短暂出现的窗口在段内被长时间的工作淹没"（E13，`eval/experiments/E13-transient-information`）。
-    /// 段内每个有新增内容的窗口先各得一行摘录，之后才按新增内容的先后分层加深。
+    /// 段内的摘录按窗口分配（2026-12-13）：每个有新增内容的窗口先各得一行，窗口之间按权重排先后——权重综合窗口在段里的停留时长
+    /// 与新增内容的量（√(停留秒数 × 新增内容的得分之和 / scoreCap)），所以行数不够分给所有窗口时，停留久、新内容多的窗口优先；
+    /// 之后的行按 权重 / (2 × 已得行数 + 1) 轮流加深。窗口内的行按新增内容的先后分层、每层取得分最高的一行。
+    /// false 时整段的新增内容一起分层，不分窗口。
     var excerptPerContext = true
+    /// 计算窗口权重时停留时长的下限（秒）：没有停留时长的窗口（段里最后一次采集）也有一点权重。
+    var minWindowSeconds = 2.0
     /// 摘录得分里，每一类线索（时间、请求与约定，见 `OverviewCues`）加的分。0 表示只看长度。
     var cueBonus = 24
     /// 段内的感知数据标识先覆盖还没有标识的窗口，再按"多覆盖新增内容"加深。
@@ -120,7 +125,7 @@ struct OverviewTimeline: Sendable {
 /// 2. 自底向上合并相邻的段：每次合并代价最小的边界（代价 = 边界强度 × 较短一侧的时长），
 ///    直到没有低于下限的边界、且段头的总开销不超过预算的一部分。预算越小段越粗，但时间不会被丢掉。
 /// 3. 把余下的预算分给各段：先保证每个有新内容的段一行摘录，再按权重加深；
-///    段内的摘录在新增内容的先后顺序上分层，每层取得分最高的一行。
+///    段内的行再按窗口分配（`OverviewParameters.excerptPerContext`），窗口内在新增内容的先后顺序上分层，每层取得分最高的一行。
 ///    一个段得到的分配里，隔一次用来多给一个感知数据标识（选还能多覆盖最多新增内容的那次采集）；
 ///    分到摘录的窗口至少有一个自己的标识。段里有几个窗口时，摘录与标识按窗口分组写出。
 enum OverviewBuilder {
@@ -684,67 +689,91 @@ enum OverviewBuilder {
             return (block.id, Int(block.units))
         }
 
-        /// 段内取 `count` 行。`excerptPerContext` 时先给每个有新增内容的窗口各一行（它得分最高的一行），
-        /// 行数不够分给所有窗口时取得分高的窗口（并列取先出现的）；之后的行按 `layered` 分层，与已选的不重复。
-        private func pick(_ count: Int, in range: Range<Int>) -> [Int] {
-            guard parameters.excerptPerContext, count < range.count else { return layered(count, in: range) }
-            var best: [Int32: Int] = [:]
-            var order: [Int32] = []
-            for index in range where score(index) > 0 {
-                let context = timeline.steps[Int(novel[index].step)].context
-                if let current = best[context] {
-                    if score(index) > score(current) { best[context] = index }
-                } else {
-                    best[context] = index
-                    order.append(context)
-                }
-            }
-            var heads = order.map { best[$0]! }
-            if heads.count >= count {
-                heads = heads.enumerated().sorted { (score($0.element), -$0.offset) > (score($1.element), -$1.offset) }
-                    .prefix(count).map(\.element)
-                return heads.sorted()
-            }
-            // 分层取的行可能与各窗口的那一行重合：逐步加深，直到凑够；多出来的按得分去掉（并列去掉靠后的）。
-            let required = Set(heads)
-            var extra: [Int] = []
-            var depth = count - heads.count
-            while required.count + extra.count < count, depth <= range.count {
-                extra = layered(min(depth, range.count), in: range).filter { !required.contains($0) }
-                depth += 1
-            }
-            extra = extra.sorted { (score($0), -$0) > (score($1), -$1) }.prefix(count - heads.count).map { $0 }
-            return (heads + extra).sorted()
+        /// 段内一个窗口的新增内容与它的权重（见 `OverviewParameters.excerptPerContext`）。只算有得分的内容；一行有得分的都没有的窗口不列。
+        private struct WindowLines {
+            var context: Int32
+            /// `novel` 的下标，按出现的先后。
+            var lines: [Int]
+            var weight: Double
         }
 
-        /// 段内的新增内容里取 `count` 行：按出现的先后分成 `count` 层，每层取得分最高的一行（并列取最早的）。
+        private func windowLines(_ piece: Piece) -> [WindowLines] {
+            var entries: [Int32: (lines: [Int], mass: Int)] = [:]
+            var order: [Int32] = []
+            for index in novelStart[piece.lo]..<novelStart[piece.hi] {
+                let context = timeline.steps[Int(novel[index].step)].context
+                if entries[context] == nil { order.append(context) }
+                entries[context, default: ([], 0)].lines.append(index)
+                entries[context]!.mass += score(index)
+            }
+            let windows = order.compactMap { context -> WindowLines? in
+                let entry = entries[context]!
+                guard entry.mass > 0 else { return nil }
+                let seconds = max(piece.contexts[context]?.seconds ?? 0, parameters.minWindowSeconds)
+                return WindowLines(context: context, lines: entry.lines, weight: (seconds * Double(entry.mass) / Double(parameters.scoreCap)).squareRoot())
+            }
+            // 权重从大到小；并列时先出现的在前（`order` 本来就按出现的先后）。
+            return windows.enumerated().sorted { ($0.element.weight, -$0.offset) > ($1.element.weight, -$1.offset) }.map(\.element)
+        }
+
+        /// 段内取 `count` 行（`novel` 的下标，按出现的先后）。有得分的行不够时返回的少于 `count`。
+        private func pick(_ count: Int, in piece: Piece) -> [Int] {
+            let all = Array(novelStart[piece.lo]..<novelStart[piece.hi])
+            guard parameters.excerptPerContext else { return layered(count, in: all) }
+            let windows = windowLines(piece)
+            var take = [Int](repeating: 0, count: windows.count)
+            var remaining = count
+            // 每个窗口先一行，按权重的先后；之后按 权重 / (2 × 已得行数 + 1) 轮流加深。
+            for index in windows.indices where remaining > 0 {
+                take[index] = 1
+                remaining -= 1
+            }
+            while remaining > 0 {
+                var best = -1
+                var priority = 0.0
+                for index in windows.indices where take[index] < windows[index].lines.count {
+                    let candidate = windows[index].weight / Double(2 * take[index] + 1)
+                    if best < 0 || candidate > priority {
+                        best = index
+                        priority = candidate
+                    }
+                }
+                guard best >= 0 else { break }
+                take[best] += 1
+                remaining -= 1
+            }
+            return windows.indices.flatMap { layered(take[$0], in: windows[$0].lines) }.sorted()
+        }
+
+        /// 在 `lines`（按出现的先后）里取 `count` 行：按先后分成 `count` 层，每层取得分最高的一行（并列取最早的）。
         /// 分层让一个合并了几件事的段里每件事都有机会出现。层的边界按得分的累计值均分而不是按行数：
         /// 一排很短的界面文字加起来只相当于一两行正文，不会单独占掉一层。
-        private func layered(_ count: Int, in range: Range<Int>) -> [Int] {
-            guard count < range.count else { return Array(range) }
-            let total = range.reduce(0) { $0 + score($1) }
-            var bounds = [range.lowerBound]
-            var index = range.lowerBound
+        private func layered(_ count: Int, in lines: [Int]) -> [Int] {
+            guard count > 0 else { return [] }
+            guard count < lines.count else { return lines }
+            let total = lines.reduce(0) { $0 + score($1) }
+            var bounds = [0]
+            var position = 0
             var mass = 0
             for layer in 1..<count {
                 if total == 0 {
-                    index = range.lowerBound + layer * range.count / count
+                    position = layer * lines.count / count
                 } else {
-                    while index < range.upperBound, mass < total * layer / count {
-                        mass += score(index)
-                        index += 1
+                    while position < lines.count, mass < total * layer / count {
+                        mass += score(lines[position])
+                        position += 1
                     }
                 }
                 // 每层至少一行，并给后面的层各留一行。
-                bounds.append(min(max(index, bounds[layer - 1] + 1), range.upperBound - (count - layer)))
+                bounds.append(min(max(position, bounds[layer - 1] + 1), lines.count - (count - layer)))
             }
-            bounds.append(range.upperBound)
+            bounds.append(lines.count)
             return (0..<count).map { layer in
                 var best = bounds[layer]
-                for candidate in bounds[layer]..<bounds[layer + 1] where score(candidate) > score(best) {
+                for candidate in bounds[layer]..<bounds[layer + 1] where score(lines[candidate]) > score(lines[best]) {
                     best = candidate
                 }
-                return best
+                return lines[best]
             }
         }
 
@@ -836,7 +865,13 @@ enum OverviewBuilder {
             let preamble = PerceptionOverview(from: from, to: to, budget: budget, isFiltered: isFiltered, segments: [], statistics: statistics)
             var used = budget.units(of: OverviewText.preamble(preamble, style: style)) + budget.units(of: String(order.count))
             for position in order.indices {
-                if let first = pickers[position].next(timeline) {
+                // 段里有几个窗口时，第一个标识给权重最高的窗口（它的摘录最先写出）。
+                let piece = pieces[order[position]]
+                if grouped(piece), parameters.excerptPerContext, let top = windowLines(piece).first,
+                   let step = pickers[position].next(in: top.context, timeline), timeline.steps[step].observationId != nil {
+                    plans[position].references = [step]
+                    pickers[position].take(step, timeline)
+                } else if let first = pickers[position].next(timeline) {
                     plans[position].references = [first.step]
                     pickers[position].take(first.step, timeline)
                 }
@@ -925,12 +960,11 @@ enum OverviewBuilder {
                     picker.take(extra.step, timeline)
                     if adopt(plan, picker) { continue }
                 }
-                let range = novelStart[piece.lo]..<novelStart[piece.hi]
-                guard plans[chosen].lines.count < range.count else {
+                let lines = pick(plans[chosen].lines.count + 1, in: piece)
+                guard lines.count > plans[chosen].lines.count else {
                     states[chosen].isFull = true
                     continue
                 }
-                let lines = pick(plans[chosen].lines.count + 1, in: range)
                 var plan = plans[chosen]
                 var picker = pickers[chosen]
                 plan.lines = lines

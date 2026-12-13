@@ -3,7 +3,7 @@ import Foundation
 import Testing
 @testable import AmaiStore
 
-// 段内的摘录按窗口组织（2026-12-13）。数据全部是合成的。
+// 段内的摘录按窗口组织、按窗口分配（2026-12-13）。数据全部是合成的。
 
 private func capture(_ t: TimeInterval, app: String, title: String, lines: [String]) -> CaptureWrite {
     CaptureWrite(
@@ -46,6 +46,24 @@ private func overview(_ store: AmaiDatabase, budget: OverviewBudget, parameters:
 }
 
 @Suite struct OverviewWindowTests {
+    /// 行不够分给每个窗口时，停留久、新内容多的窗口先得——即使另一个窗口的单行得分更高。
+    @Test func theMainWindowGetsTheFirstLine() async throws {
+        let store = try await chatWithABriefBrowserVisit()
+        let result = try await overview(store, budget: .characters(800))
+        let segment = try #require(result.segments.first { $0.contextCount > 1 })
+        #expect(segment.windows.first?.appName == "Chat")
+        #expect(segment.windows.first?.excerpts.isEmpty == false)
+
+        // 只按单行得分（不分窗口）时，浏览器 10 秒里的长行占掉名额。
+        var off = OverviewParameters()
+        off.excerptPerContext = false
+        let baseline = try await overview(store, budget: .characters(800), parameters: off)
+        let lines = try #require(baseline.segments.first { $0.contextCount > 1 }).excerpts
+        #expect(lines.contains { $0.text.hasPrefix("浏览器里的长段落") })
+        let windowed = segment.excerpts
+        #expect(windowed.filter { $0.text.hasPrefix("浏览器") }.count <= lines.filter { $0.text.hasPrefix("浏览器") }.count)
+    }
+
     /// 有几个窗口的段按窗口分组写出：每组一行窗口与它自己的标识，下面是这个窗口的摘录。只有一个窗口的段照旧。
     @Test func excerptsAreGroupedByWindowWithTheirOwnIdentifiers() async throws {
         let store = try await chatWithABriefBrowserVisit()
