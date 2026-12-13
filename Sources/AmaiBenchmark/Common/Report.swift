@@ -136,7 +136,7 @@ public enum BenchReport {
                 lines += ["", "### \(f.dataset)（\(f.facts) 个事实，\(f.mode == "perception" ? "正式采集器" : "按构造入库")）", "", "| 阶段 | 适用 | 到达 | 保留率 | 第一处缺口 | 最终丢失 |", "|---|---|---|---|---|---|"]
                 for row in f.rows {
                     let rate = row.present.map { row.applicable > 0 ? String(format: "%.0f%%", Double($0) / Double(row.applicable) * 100) : "—" } ?? "未运行"
-                    lines.append("| \(row.stage.title) | \(row.applicable) | \(row.present.map(String.init) ?? "—") | \(rate) | \(row.firstGapHere.joined(separator: " ")) | \(row.lostHere.joined(separator: " ")) |")
+                    lines.append("| \(row.stage.title) | \(row.applicable) | \(row.present.map(String.init) ?? "—") | \(rate) | \((row.firstGapHere ?? []).joined(separator: " ")) | \(row.lostHere.joined(separator: " ")) |")
                 }
                 lines += ["", "<details><summary>逐个事实</summary>", "", "| 事实 | 应用 | " + FunnelStage.allCases.map(\.title).joined(separator: " | ") + " | 最终丢失 | 中间缺口 |",
                           "|---|---|" + FunnelStage.allCases.map { _ in "---" }.joined(separator: "|") + "|---|---|"]

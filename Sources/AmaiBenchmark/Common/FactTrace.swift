@@ -289,8 +289,8 @@ public struct FunnelRow: Codable, Sendable, Equatable {
     public var present: Int?
     /// 最终丢在这一级的事实（这里没有到达，后面也再没有任何一级到达）。
     public var lostHere: [String]
-    /// 第一处缺口在这一级的事实（包括之后又恢复的）。
-    public var firstGapHere: [String]
+    /// 第一处缺口在这一级的事实（包括之后又恢复的）。2026-12-13 复核之前的结果里没有（读出来是 nil）。
+    public var firstGapHere: [String]?
 }
 
 public struct FunnelTable: Codable, Sendable, Equatable {

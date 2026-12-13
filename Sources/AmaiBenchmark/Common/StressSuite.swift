@@ -151,12 +151,12 @@ enum StressSuite {
             return total > 0 ? Double(sample.excerptCharactersByApp["微信"] ?? 0) / Double(total) : nil
         }
         func blocks(_ o: LevelOutcome) -> Double { Double(o.run.statistics?.blocks ?? 0) }
-        ctx.add(series(spec, columns: ["入库保留", "概览直接可达", "一跳可达", "检索 Recall@5", "目标应用摘录占比", "主数据库内容块"], outcomes) { o in
+        ctx.add(series(spec, columns: ["入库保留", "概览直接可达", "一跳可达", "检索 Hit@5", "目标应用摘录占比", "主数据库内容块"], outcomes) { o in
             [
                 "入库保留": rate(o.traces) { $0.present(.store) },
                 "概览直接可达": rate(o.traces) { $0.overviewDirectWhole },
                 "一跳可达": rate(o.traces) { $0.reachableWhole },
-                "检索 Recall@5": o.run.searches.isEmpty ? nil : Double(o.run.searches.filter { $0.hits.prefix(5).contains { $0.relevant } }.count) / Double(o.run.searches.count),
+                "检索 Hit@5": o.run.searches.isEmpty ? nil : Double(o.run.searches.filter { $0.hits.prefix(5).contains { $0.relevant } }.count) / Double(o.run.searches.count),
                 "目标应用摘录占比": share(o),
                 "主数据库内容块": blocks(o),
             ]

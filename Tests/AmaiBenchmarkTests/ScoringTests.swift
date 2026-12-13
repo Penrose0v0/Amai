@@ -567,6 +567,12 @@ struct ReviewFixTests {
         // 金额、编号同理；数字多一位、少一位也不行。
         #expect(!Evidence.contains("这个月的房租是 3200 元，周五前转给房东", line: "这个月的房租是 3800 元，周五前转给房东"))
         #expect(!Evidence.contains("需求冻结定在 12 月 1 日下午三点，别忘了", line: "需求冻结定在 12 月 10 日下午三点，别忘了"))
+        // 压力实验「短暂信息」：无输入那一组的验证码只和点击那一组差一位，又在同一个窗口里。第一版把点击组采到的行
+        // 当成了无输入组的，于是"焦点窗口·无输入 3 秒起 5/5"——实际是 0/5，要等到定时采集（8 秒档）。
+        let silent = "验证码 5100，3 秒内有效", clicked = "今天的待办\n整理会议纪要\n验证码 5000，3 秒内有效"
+        #expect(!Evidence.contains(clicked, line: silent))
+        let s = TextMetrics.normalizeForOCR(silent)
+        #expect(TextMetrics.bestSubstringDistance(s, TextMetrics.normalizeForOCR(clicked)) <= Int(Double(s.count) * 0.10))
         // OCR 的字符错误率（Recognition）仍按普通编辑距离：保护只用在"是不是同一个事实"上。
         #expect(TextMetrics.bestSubstringDistance(Array("12月7日"), Array("12月21日")) == 2)
     }
@@ -758,6 +764,15 @@ struct ReviewFixTests {
         // 选了隐私却没测到硬性条件：不完整。退化优先于不完整。
         #expect(check(ComparisonTests.result("n", [recall.ratio(8, 10), ingest.value(10)], items: [.memory, .latency, .compute, .privacy])).exitCode == 5)
         #expect(check(ComparisonTests.result("n", [recall.ratio(5, 10)], items: [.memory, .latency, .compute])).exitCode == 4)
+    }
+
+    @Test("results written before the review still load, and changed metrics are not comparable with them")
+    func oldResultsLoad() throws {
+        let old = try Bench.load(repository.appendingPathComponent("eval/benchmark/results/20261213-211010-baseline-0.3.0"))
+        #expect(old.errors == nil && old.perRepeat == nil && old.funnels.allSatisfy { $0.rows.allSatisfy { $0.firstGapHere == nil } })
+        let deltas = BenchCompare.compare(base: old, new: old)
+        #expect(!deltas.contains { $0.verdict == .regressed })
+        _ = BenchReport.markdown(old)
     }
 
     @Test("a metric whose definition changed is not comparable with the old baseline")

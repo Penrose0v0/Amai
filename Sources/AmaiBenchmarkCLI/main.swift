@@ -303,8 +303,17 @@ case "run":
             "readClassification": engine.map { if case .claudeCode = $0 { return noReadClassification ? "off" : "on" } else { return "off（本机引擎没有合格的分类器）" } } ?? "n/a",
         ])
         let baseline = baselineArg == "none" ? nil : (baselineArg.map(path) ?? registeredBaseline(root))
-        if let baseline, let base = try? Bench.load(baseline), base.runId != result.runId {
-            result.comparison = BaselineComparison(baseRunId: base.runId, baseLabel: base.label, baseCommit: base.gitCommit, deltas: BenchCompare.compare(base: base, new: result))
+        if let baseline {
+            // 基线读不了时说出来（并记进结果），不静默地少一段对比。
+            do {
+                let base = try Bench.load(baseline)
+                if base.runId != result.runId {
+                    result.comparison = BaselineComparison(baseRunId: base.runId, baseLabel: base.label, baseCommit: base.gitCommit, deltas: BenchCompare.compare(base: base, new: result))
+                }
+            } catch {
+                print("注意：基线 \(baseline.path) 读不了，结果里没有与基线的对比：\(error)")
+                result.notes.append("基线 \(baseline.lastPathComponent) 读不了，没有写入与基线的对比：\(error)")
+            }
             try Bench.write(result, to: runDirectory)
         }
         print("")
