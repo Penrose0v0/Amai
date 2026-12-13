@@ -10,6 +10,9 @@ import Foundation
 /// - 只有 `MemoryGenerationOutcome.advancesCursor`（模型自己正常结束，并且确实做完了，见 `GenerationCompletion`）时推进游标；其他结局下次得到同一段时间，
 ///   连续失败后按 `failureBackoff` 退避，不反复调用一个出错的引擎。
 /// - 能否做重活由调用方给出（与旧管线共用的判断：省电档、用户正在用助手时不跑）。兜底时间线不调用模型、很便宜，不受它限制。
+/// - 系统睡眠（2026-12-13）：合盖期间系统会短暂地后台唤醒几秒，定时器正好在这时到期；在这几秒里启动的运行随即被睡眠打断，
+///   墙钟上限在睡眠中过期，醒来时被记成超时（12-09 起的 18 次超时全部如此）。所以上一次查看之后系统睡过，这一次就不启动运行；
+///   运行期间系统睡过而没有做完的，不算引擎的失败，不计数也不退避。判断只看时钟（`SystemSleepTime`），不依赖睡眠通知。
 /// - 第一次运行（没有游标）时从 `initialBackfill` 之前开始，不回头处理全部历史。
 /// - 取消 = `stop()`：进行中的运行以 `cancelled` 结束并写完运行记录，游标不动。
 ///
@@ -36,14 +39,18 @@ public actor MemoryGenerationScheduler {
         /// 每次运行前取一次（用户可能换了模型、撤销了授权）；nil 表示这次不自动分类。失败不影响运行：
         /// 引擎本来就能读未分类的内容，没分好的只是暂时不对下游开放。
         public var readClassification: (@Sendable () async -> ReadClassification?)?
+        /// 系统累计睡了多久（秒）。只比较两次读数的差：上一次查看之后、或一次运行期间，系统睡过没有。
+        public var systemSleepTime: @Sendable () -> TimeInterval
 
         public init(
             database: AmaiDatabase, language: @escaping @Sendable () async -> MemoryLanguage, timeZone: TimeZone = .current,
             engine: @escaping @Sendable () async -> Engine, shouldRun: @escaping @Sendable () -> Bool = { true },
             ingestedUntil: @escaping @Sendable () async throws -> Date, clock: any AmaiClock = SystemClock(),
-            readClassification: (@Sendable () async -> ReadClassification?)? = nil
+            readClassification: (@Sendable () async -> ReadClassification?)? = nil,
+            systemSleepTime: @escaping @Sendable () -> TimeInterval = { SystemSleepTime.seconds() }
         ) {
             self.readClassification = readClassification
+            self.systemSleepTime = systemSleepTime
             self.database = database
             self.language = language
             self.timeZone = timeZone
@@ -59,6 +66,8 @@ public actor MemoryGenerationScheduler {
         public var interval: TimeInterval = 120
         /// 运行失败（非正常结束）之后多久内不再调用引擎（秒）。
         public var failureBackoff: TimeInterval = 30 * 60
+        /// 两次读数之间系统睡了至少这么久（秒）才算"睡过"；两次读时钟之间的抖动远小于它。
+        public var sleepTolerance: TimeInterval = 1
         /// 第一次运行时往回处理多久。
         public var initialBackfill: TimeInterval = 24 * 3600
         public var planner = GenerationPlanner.Configuration()
@@ -104,6 +113,8 @@ public actor MemoryGenerationScheduler {
     private let options: Options
     private var loop: Task<Void, Never>?
     private var backoffUntil: Date?
+    /// 上一次查看时系统累计睡了多久。这一次的读数比它大，说明两次查看之间系统睡过——多半是刚醒，也可能只是后台唤醒的几秒。
+    private var sleepSeen: TimeInterval?
     /// 上一次记进日志的决策（只在决策的种类变化时记一条，免得每两分钟一条）。
     private var lastLogged: String?
     /// 这一次 `plan` 看到的时间（游标、已入库到、最早的数据），决策为 idle 时记进日志。只有时间，没有内容。
@@ -232,6 +243,9 @@ public actor MemoryGenerationScheduler {
             ? (Self.fallbackIncrementalCursor, Self.fallbackDayCloseCursor)
             : (Self.incrementalCursor, Self.dayCloseCursor)
         let now = deps.clock.now()
+        let asleepTotal = deps.systemSleepTime()
+        let sleptSinceLastLook = sleepSeen.map { asleepTotal - $0 } ?? 0
+        sleepSeen = asleepTotal
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = deps.timeZone
         let planner = GenerationPlanner(configuration: options.planner, calendar: calendar)
@@ -289,6 +303,12 @@ public actor MemoryGenerationScheduler {
                 return .nothingToDescribe(mode: run.mode)
             }
             guard deps.shouldRun() else { return .deferred }
+            // 上一次查看之后系统睡过：现在可能只是合盖期间几秒钟的后台唤醒，启动的运行会被睡眠打断。
+            // 等到下一次查看（系统在这之间一直醒着）再跑；真的醒来时只晚一个查看间隔。
+            guard sleptSinceLastLook < options.sleepTolerance else {
+                log.notice("memory generation \(run.mode.rawValue, privacy: .public) deferred: system slept \(Int(sleptSinceLastLook))s since the last look")
+                return .deferred
+            }
             // 用户发起的"识别人物"正在进行：等它结束。
             guard !agentBusy else { return .deferred }
             var configuration = options.task
@@ -299,7 +319,9 @@ public actor MemoryGenerationScheduler {
             )
             agentBusy = true
             defer { agentBusy = false }
+            let asleepBeforeRun = deps.systemSleepTime()
             let outcome = try await task.run(run)
+            let sleptDuringRun = deps.systemSleepTime() - asleepBeforeRun
             status.agentRuns += 1
             status.lastRunAt = deps.clock.now()
             let record = outcome.result.record
@@ -313,8 +335,16 @@ public actor MemoryGenerationScheduler {
                 status.consecutiveFailures = 0
                 backoffUntil = nil
             } else if outcome.result.status != .cancelled {
-                status.consecutiveFailures += 1
-                backoffUntil = deps.clock.now().addingTimeInterval(options.failureBackoff)
+                if sleptDuringRun >= options.sleepTolerance {
+                    // 运行期间系统睡过：没做完是被睡眠打断的（连接断了、墙钟上限在睡眠里过期），不是引擎出了问题。
+                    // 不计失败、不退避；游标没动，系统醒着之后重跑同一段时间。
+                    log.notice(
+                        "memory generation \(run.mode.rawValue, privacy: .public) run \(outcome.runID, privacy: .public) interrupted by system sleep (\(Int(sleptDuringRun))s asleep): \(outcome.statusLabel, privacy: .public), not counted as a failure"
+                    )
+                } else {
+                    status.consecutiveFailures += 1
+                    backoffUntil = deps.clock.now().addingTimeInterval(options.failureBackoff)
+                }
             }
             return .agentRun(mode: run.mode, status: outcome.statusLabel, advanced: outcome.advancesCursor)
         }

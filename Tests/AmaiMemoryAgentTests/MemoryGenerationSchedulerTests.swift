@@ -37,14 +37,15 @@ import Testing
 
     static func scheduler(
         _ store: AmaiDatabase, clock: Clock, engine: @escaping @Sendable () async -> MemoryGenerationScheduler.Engine,
-        shouldRun: @escaping @Sendable () -> Bool = { true }, ingested: Box<Date>? = nil
+        shouldRun: @escaping @Sendable () -> Bool = { true }, ingested: Box<Date>? = nil,
+        systemSleepTime: @escaping @Sendable () -> TimeInterval = { 0 }
     ) -> MemoryGenerationScheduler {
         var options = MemoryGenerationScheduler.Options()
         options.initialBackfill = 3600
         return MemoryGenerationScheduler(
             dependencies: .init(
                 database: store, language: { .zhHans }, timeZone: Fixture.utc, engine: engine, shouldRun: shouldRun,
-                ingestedUntil: { ingested?.value ?? clock.now() }, clock: clock
+                ingestedUntil: { ingested?.value ?? clock.now() }, clock: clock, systemSleepTime: systemSleepTime
             ),
             options: options
         )
@@ -292,6 +293,65 @@ import Testing
         }
         #expect(try await store.cursor(MemoryGenerationScheduler.incrementalCursor) == start)
         #expect(await scheduler.status.consecutiveFailures == 1)
+    }
+
+    /// 合盖期间系统短暂的后台唤醒里，定时器到期：上一次查看之后系统睡过，这一次不启动运行；一直醒着之后才跑。
+    @Test func doesNotStartARunWhenTheSystemSleptSinceTheLastLook() async throws {
+        let store = try await Self.seeded()
+        let clock = Clock(Fixture.at(41))
+        let runs = Box(0)
+        let asleep = Box<TimeInterval>(3600)
+        let allowed = Box(false)
+        let executor = Self.finishing(runs)
+        let scheduler = Self.scheduler(
+            store, clock: clock, engine: { .agent(executor) }, shouldRun: { allowed.value }, systemSleepTime: { asleep.value }
+        )
+        // 第一次查看只记下读数（开机以来睡过多久与现在无关）。
+        #expect(await scheduler.runOnce() == .deferred)
+        allowed.value = true
+        // 两次查看之间系统睡了 15 分钟：现在可能只醒几秒。
+        asleep.value += 900
+        #expect(await scheduler.runOnce() == .deferred)
+        #expect(runs.value == 0)
+        // 再看时系统一直醒着：照常运行。
+        #expect(await scheduler.runOnce() == .agentRun(mode: .incremental, status: "completed", advanced: true))
+        #expect(runs.value == 1)
+        #expect(await scheduler.status.consecutiveFailures == 0)
+    }
+
+    /// 运行期间系统睡了（合盖）：没做完不算引擎的失败——不计数、不退避，醒着之后重跑同一段时间。
+    @Test func aRunInterruptedBySystemSleepIsNotAFailure() async throws {
+        let store = try await Self.seeded()
+        let clock = Clock(Fixture.at(41))
+        let asleep = Box<TimeInterval>(0)
+        let attempts = Box(0)
+        let interrupted = ScriptedExecutor(principalName: "tester") { round, _ in
+            guard round == 0 else { return .finish("") }
+            attempts.value += 1
+            asleep.value += 900
+            return .calls((0..<3).map { _ in .init("delete_everything") })
+        }
+        let scheduler = Self.scheduler(store, clock: clock, engine: { .agent(interrupted) }, systemSleepTime: { asleep.value })
+        #expect(await scheduler.runOnce() == .agentRun(mode: .incremental, status: "failed", advanced: false))
+        let start = try #require(try await store.cursor(MemoryGenerationScheduler.incrementalCursor))
+        #expect(await scheduler.status.consecutiveFailures == 0)
+        // 没有退避：刚醒的这一次先不跑，下一次重跑同一段。
+        #expect(await scheduler.runOnce() == .deferred)
+        #expect(attempts.value == 1)
+        #expect(await scheduler.runOnce() == .agentRun(mode: .incremental, status: "failed", advanced: false))
+        #expect(attempts.value == 2)
+        #expect(try await store.cursor(MemoryGenerationScheduler.incrementalCursor) == start)
+        #expect(await scheduler.status.consecutiveFailures == 0)
+
+        // 对照：系统没有睡过的失败照旧计数并退避。
+        let failing = ScriptedExecutor(principalName: "tester", actions: [.calls((0..<3).map { _ in .init("delete_everything") })])
+        let plain = Self.scheduler(try await Self.seeded(), clock: clock, engine: { .agent(failing) }, systemSleepTime: { 3600 })
+        #expect(await plain.runOnce() == .agentRun(mode: .incremental, status: "failed", advanced: false))
+        #expect(await plain.status.consecutiveFailures == 1)
+        guard case .backingOff = await plain.runOnce() else {
+            Issue.record("expected back-off")
+            return
+        }
     }
 
     @Test func heavyWorkGateDefersAgentRunsButNotTheFallbackTimeline() async throws {
