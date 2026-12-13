@@ -180,9 +180,13 @@ public struct PerceptionOverview: Sendable, Equatable {
     public let isFiltered: Bool
     public let segments: [Segment]
     public let statistics: Statistics
+    /// 渲染时感知数据标识的写法：完整标识 → 短标识（`AmaiDatabase.shortObservationIds`）。没有的写完整标识。
+    public var observationLabels: [String: String] = [:]
+
+    public func observationLabel(_ id: String) -> String { observationLabels[id] ?? id }
 
     /// 给模型看的紧凑文本。格式稳定：开头四行是范围与统计，之后每段一行段头（`#段号 时间 时长 窗口｜采集｜新增`），
-    /// 活动段下面缩进给出 `观测 o:<感知数据 id>` 与若干行 `时:分 b:<内容块 id> 文字`。
+    /// 活动段下面缩进给出 `观测 o:<感知数据短标识>` 与若干行 `时:分 b:<内容块 id> 文字`。
     /// 标识的写法（`o:…`、`b:…`）就是引用证据时要写的样子，与其他读取工具的结果一致：模型照抄即可。
     /// 长度不超过 `budget`，与时区无关（时间的写法定宽）。
     public func rendered(timeZone: TimeZone = .current) -> String {
@@ -191,13 +195,13 @@ public struct PerceptionOverview: Sendable, Equatable {
         for segment in segments {
             lines.append(OverviewText.header(segment, isFiltered: isFiltered, style: style))
             if !segment.observationIds.isEmpty {
-                lines.append(OverviewText.observationLine(segment.observationIds))
+                lines.append(OverviewText.observationLine(segment.observationIds.map(observationLabel)))
             }
             for excerpt in segment.excerpts {
                 lines.append(OverviewText.excerptPrefix(time: excerpt.time, blockId: excerpt.blockId, style: style) + OverviewText.draftMark(excerpt.isDraft) + excerpt.text + "\n")
             }
             for window in segment.backgroundWindows {
-                lines.append(OverviewText.backgroundLine(window))
+                lines.append(OverviewText.backgroundLine(window, label: observationLabel(window.observationId)))
                 if let excerpt = window.excerpt {
                     lines.append(OverviewText.excerptPrefix(time: excerpt.time, blockId: excerpt.blockId, style: style) + OverviewText.draftMark(excerpt.isDraft) + excerpt.text + "\n")
                 }
@@ -294,12 +298,12 @@ enum OverviewText {
         return clipped(label, maxNameScalars)
     }
 
-    /// `  后台 微信「张伟」 观测 o:<id>｜新增 3`：没有焦点的可见窗口，下一行是它的一行摘录。
-    static func backgroundLine(_ window: PerceptionOverview.BackgroundWindow) -> String {
+    /// `  后台 微信「张伟」 观测 o:<短标识>｜新增 3`：没有焦点的可见窗口，下一行是它的一行摘录。
+    static func backgroundLine(_ window: PerceptionOverview.BackgroundWindow, label: String) -> String {
         let context = PerceptionOverview.ContextShare(
             appName: window.appName, bundleId: window.bundleId, windowTitle: window.windowTitle, seconds: 0, captureCount: 0
         )
-        return "  后台 \(contextLabel(context)) 观测 \(observationRef(window.observationId))｜新增 \(window.newBlockCount)\n"
+        return "  后台 \(contextLabel(context)) 观测 \(observationRef(label))｜新增 \(window.newBlockCount)\n"
     }
 
     /// 输入框里的行（草稿）在文字前带的标记；与 `get_observation` 的写法一致。
@@ -309,11 +313,12 @@ enum OverviewText {
 
     /// 感知数据与内容块在概览里的写法：与证据引用的写法相同（`o:<标识>`、`b:<数字>`）。
     /// 以前概览写成"观测 <标识>"与 `b12`，而引用要写成 `o:…`、`b:12`；小模型会把概览里的样子原样抄进证据（2026-12-07，E17）。
-    static func observationRef(_ id: String) -> String { "o:\(id)" }
+    /// 感知数据写短标识（`label`），读取时与完整标识等价。
+    static func observationRef(_ label: String) -> String { "o:\(label)" }
     static func blockRef(_ id: Int64) -> String { "b:\(id)" }
 
-    static func observationLine(_ ids: [String]) -> String {
-        "  观测 " + ids.map(observationRef).joined(separator: " ") + "\n"
+    static func observationLine(_ labels: [String]) -> String {
+        "  观测 " + labels.map(observationRef).joined(separator: " ") + "\n"
     }
 
     static func excerptPrefix(time date: Date, blockId: Int64, style: Style) -> String {

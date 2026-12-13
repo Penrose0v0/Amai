@@ -586,7 +586,9 @@ public actor MemoryWriter {
     ) async throws -> ObservationDetail? {
         if let known = details[id] { return known }
         guard let detail = try await database.observation(id: id, as: principal) else { return nil }
+        // 模型可以写短标识（唯一前缀）：按它写的与完整标识都记下，之后按完整标识找得到。
         details[id] = detail
+        details[detail.id] = detail
         await evidence.note(detail)
         return detail
     }

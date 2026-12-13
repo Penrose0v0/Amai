@@ -49,8 +49,10 @@ extension AmaiDatabase {
             )
             let loaded = DispatchTime.now().uptimeNanoseconds
             let condition = visibility.condition("privacy_level")
+            let labels = ObservationLabelCache(db)
             let overview = try OverviewBuilder.build(
-                timeline, from: from, to: to, budget: budget, isFiltered: visibility != .everything, parameters: parameters
+                timeline, from: from, to: to, budget: budget, isFiltered: visibility != .everything, parameters: parameters,
+                observationLabel: labels.label
             ) { blockIds in
                 guard !blockIds.isEmpty else { return [:] }
                 diagnostics.queries += 1

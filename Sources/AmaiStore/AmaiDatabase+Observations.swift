@@ -391,6 +391,8 @@ extension AmaiDatabase {
     public func observation(id: String, as principal: AccessPrincipal) async throws -> ObservationDetail? {
         try await writer.read { db in
             let visibility = try Self.visibility(for: principal, scope: .observation, in: db)
+            // 短标识（唯一前缀，见 `shortObservationIds`）与完整标识等价。
+            guard let id = try Self.resolveObservationId(id, in: db) else { return nil }
             guard let row = try Row.fetchOne(
                 db,
                 sql: """

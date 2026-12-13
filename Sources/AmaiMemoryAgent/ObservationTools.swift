@@ -90,6 +90,8 @@ public enum ObservationTools {
                     return .failure("当前没有读取感知数据的授权。", code: "access_denied")
                 }
                 guard !hits.isEmpty else { return .text("没有符合条件的感知数据。") }
+                // 与概览相同的短标识（读取时与完整标识等价）。取不到时写完整标识。
+                let labels = (try? await database.shortObservationIds(hits.map(\.id))) ?? [:]
                 var disclosure = Disclosure.nothing
                 var lines: [String] = []
                 var used = 0
@@ -99,7 +101,7 @@ public enum ObservationTools {
                     let span = hit.count > 1
                         ? "\(format(hit.firstSeen, timeZone: timeZone)) – \(format(hit.lastSeen, timeZone: timeZone))（\(hit.count) 次）"
                         : format(hit.lastSeen, timeZone: timeZone)
-                    var entry = "[o:\(hit.id)] \(span)"
+                    var entry = "[o:\(labels[hit.id] ?? hit.id)] \(span)"
                     if let app = hit.appName { entry += " · \(app)" }
                     if let title = hit.windowTitle { entry += " · \(title)" }
                     if hit.isPartial { entry += " · 部分内容无权读取" }
@@ -131,7 +133,7 @@ public enum ObservationTools {
                     """,
                 parametersJSON: """
                     {"type":"object","required":["id"],"properties":{
-                      "id":{"type":"string","minLength":1,"maxLength":64,"description":"感知数据的标识（search_observations 结果里 [o:…] 中的部分）。"},
+                      "id":{"type":"string","minLength":1,"maxLength":64,"description":"感知数据的标识（概览、search_observations 结果里 o:… 中的部分）。"},
                       "offset":{"type":"integer","minimum":0,"maximum":100000,"description":"从第几个内容块开始，默认 0。"}
                     }}
                     """,

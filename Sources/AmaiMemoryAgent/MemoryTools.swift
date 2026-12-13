@@ -200,7 +200,11 @@ public enum MemoryTools {
                 var lines: [String] = []
                 var used = 0
                 var observations: [String: ObservationDetail?] = [:]
-                for link in list.links.dropFirst(offset).prefix(evidencePageSize) {
+                let page = list.links.dropFirst(offset).prefix(evidencePageSize)
+                let labels = (try? await database.shortObservationIds(page.compactMap {
+                    if case .observation(let id) = $0.target { id } else { nil }
+                })) ?? [:]
+                for link in page {
                     var line: String
                     let role = link.role == .key ? "关键证据" : "覆盖范围"
                     switch link.target {
@@ -215,7 +219,7 @@ public enum MemoryTools {
                             line += "\n  （原文不在这次运行读过的感知数据里。）"
                         }
                     case .observation(let id):
-                        line = "[o:\(id)] 感知数据 · \(role)"
+                        line = "[o:\(labels[id] ?? id)] 感知数据 · \(role)"
                         if link.state == .valid,
                            let detail = await observation(id, database: database, principal: principal, evidence: evidence, cache: &observations) {
                             line += " · \(ObservationTools.format(detail.wallTime, timeZone: timeZone))"

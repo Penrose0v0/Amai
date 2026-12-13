@@ -190,7 +190,7 @@ private func overview(
             let text = result.rendered()
             #expect(budget.cost(of: text) <= budget.limit, "\(budget)")
             let backgroundText = result.segments.flatMap(\.backgroundWindows).map { window in
-                OverviewText.backgroundLine(window) + (window.excerpt.map { "  00:00 b\($0.blockId) \($0.text)\n" } ?? "")
+                OverviewText.backgroundLine(window, label: result.observationLabel(window.observationId)) + (window.excerpt.map { "  00:00 b\($0.blockId) \($0.text)\n" } ?? "")
             }.joined()
             #expect(budget.cost(of: backgroundText) <= Int(Double(budget.limit) * OverviewParameters().backgroundShare) + 1, "\(budget)")
         }

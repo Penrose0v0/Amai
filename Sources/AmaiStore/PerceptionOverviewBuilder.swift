@@ -126,9 +126,12 @@ enum OverviewBuilder {
     static func build(
         _ timeline: OverviewTimeline, from: Date, to: Date, budget: OverviewBudget, isFiltered: Bool,
         parameters: OverviewParameters = OverviewParameters(),
+        observationLabel: @escaping (String) -> String = { $0 },
         texts: (_ blockIds: [Int64]) throws -> [Int64: String]
     ) rethrows -> PerceptionOverview {
-        var work = Work(timeline: timeline, from: from, to: to, budget: budget, isFiltered: isFiltered, parameters: parameters)
+        var work = Work(
+            timeline: timeline, from: from, to: to, budget: budget, isFiltered: isFiltered, parameters: parameters, label: observationLabel
+        )
         work.findNovelBlocks()
         work.cutIntoAtoms()
         work.merge()
@@ -214,6 +217,8 @@ enum OverviewBuilder {
         let isFiltered: Bool
         let parameters: OverviewParameters
         let style: OverviewText.Style
+        /// 感知数据标识的写法（短标识）。
+        let label: (String) -> String
 
         /// 每一步到下一步的时长；后面是空档或范围结束时为 0。
         var dwell: [Double] = []
@@ -231,7 +236,11 @@ enum OverviewBuilder {
         var head = -1
         var atomCount = 0
 
-        init(timeline: OverviewTimeline, from: Date, to: Date, budget: OverviewBudget, isFiltered: Bool, parameters: OverviewParameters) {
+        init(
+            timeline: OverviewTimeline, from: Date, to: Date, budget: OverviewBudget, isFiltered: Bool, parameters: OverviewParameters,
+            label: @escaping (String) -> String
+        ) {
+            self.label = label
             self.timeline = timeline
             self.from = from
             self.to = to
@@ -520,7 +529,7 @@ enum OverviewBuilder {
             var units = budget.units(of: OverviewText.header(segment(piece, id: id), isFiltered: isFiltered, style: style))
             if let step = reference ?? (piece.firstObserved >= 0 ? piece.firstObserved : nil),
                let observation = timeline.steps[step].observationId {
-                units += budget.units(of: OverviewText.observationLine([observation]))
+                units += budget.units(of: OverviewText.observationLine([label(observation)]))
             }
             return units
         }
@@ -738,7 +747,7 @@ enum OverviewBuilder {
             let prefix = OverviewText.excerptPrefix(
                 time: Date(timeIntervalSince1970: timeline.steps[Int(surface.step)].time), blockId: shown.id, style: style
             )
-            return budget.units(of: OverviewText.backgroundLine(window)) + budget.units(of: prefix) + shown.units + budget.units(of: "\n")
+            return budget.units(of: OverviewText.backgroundLine(window, label: label(surface.observationId))) + budget.units(of: prefix) + shown.units + budget.units(of: "\n")
                 + (isBackgroundDraft(entry.line) ? draftUnits : 0)
         }
 
@@ -830,7 +839,7 @@ enum OverviewBuilder {
                    plans[chosen].references.count < parameters.maxObservationRefs,
                    let extra = pickers[chosen].next(timeline), extra.gain >= parameters.minReferenceGain,
                    let observation = timeline.steps[extra.step].observationId {
-                    let cost = budget.units(of: " " + OverviewText.observationRef(observation))
+                    let cost = budget.units(of: " " + OverviewText.observationRef(label(observation)))
                     if used + cost <= limit {
                         used += cost
                         plans[chosen].references.append(extra.step)
@@ -907,7 +916,13 @@ enum OverviewBuilder {
                 return result
             }
             statistics.excerptCount = segments.reduce(0) { $0 + $1.excerpts.count }
-            return PerceptionOverview(from: from, to: to, budget: budget, isFiltered: isFiltered, segments: segments, statistics: statistics)
+            var overview = PerceptionOverview(from: from, to: to, budget: budget, isFiltered: isFiltered, segments: segments, statistics: statistics)
+            for segment in segments {
+                for id in segment.observationIds + segment.backgroundWindows.map(\.observationId) where overview.observationLabels[id] == nil {
+                    overview.observationLabels[id] = label(id)
+                }
+            }
+            return overview
         }
     }
 }

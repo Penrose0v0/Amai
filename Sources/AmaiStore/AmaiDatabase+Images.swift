@@ -242,6 +242,7 @@ extension AmaiDatabase {
         let plan: Plan = try await writer.read { db in
             let visibility = try Self.visibility(for: principal, scope: .observation, in: db)
             guard try Self.imagesAllowed(for: principal, in: db) else { return .result(.denied(.imagesNotAuthorized)) }
+            guard let id = try Self.resolveObservationId(id, in: db) else { return .result(nil) }
             guard let row = try Row.fetchOne(
                 db,
                 sql: """
