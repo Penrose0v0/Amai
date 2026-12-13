@@ -1,143 +1,371 @@
-# 统一 Quality Benchmark
+# Amai Benchmark
 
-一条命令跑完感知、记忆生成、记忆检索、AI 问答与端到端五组评测，结果写成统一格式（`result.json` + `report.md`），可以重复运行、在版本之间对比。开发用，不随 App 发布。
+> 2026-12-13 重新设计（结果格式 `amai-bench/2`）。取代原来按"感知 / 记忆 / 检索 / 问答 / 端到端"五组组织、缺省运行旧管线的 Quality Benchmark；旧版的代码与历史结果保留，见 §9。
 
-代码：`Sources/AmaiBenchmark`（逻辑，有单元测试 `Tests/AmaiBenchmarkTests`）、`amai-bench`（入口）。数据：`eval/benchmark/fixtures/`。
+一套统一、可重复运行、可跨版本比较的评测：评价**应用正式运行的**感知层、Bridge、主数据库、记忆生成与助手问答。开发用，不随 App 发布。
 
-## 原则
+- 代码：`Sources/AmaiBenchmark`（逻辑）、`Sources/AmaiBenchmarkCLI`（入口 `amai-bench`）、`Tests/AmaiBenchmarkTests`（评分逻辑的测试）。
+- 数据与结果：`eval/benchmark/`。
+- 本文是设计与使用说明；当前基线的数字见 §10。
 
-- **每个指标都写明 Ground Truth 的来源**。同一个数字，GT 是按构造已知、人工标注、关键词锚点还是模型 Judge，可信程度完全不同：
+## 1. 原则
 
-  | 标注 | 含义 |
-  |---|---|
-  | 合成·按构造 | 合成数据，答案由构造已知（渲染的文字、脚本化的活动、手写的期望） |
-  | 人工标注 | 人工给出的标准答案 |
-  | 锚点近似 | 关键词命中即算找到；只能作上界或下界 |
-  | 模型 Judge | 标准答案是合成或人工的，但判定由本地模型按固定规则给出，有噪声 |
-  | 临时 GT | 代码抽样的种子证据，未经人工确认，只用于诊断 |
-  | 缺失 | 没有可信的 GT：**不计算**，报告里单列原因 |
-  | 实测 | 耗时、数量，不需要 GT |
+1. **被测的是正式实现，不是替身。** 模拟的只有操作系统这一侧（时钟、屏幕画面、窗口清单、输入事件计数、辅助功能节点、锁屏 / 安全输入）；采集器、触发与调度、文字识别、Bridge、主数据库、概览、检索、记忆生成、助手都是应用里的那一份代码，用应用的默认参数装配（§5）。
+2. **每个阶段有自己的 Ground Truth。** 长期记忆不需要留下所有屏幕信息；Bridge 不应该留下应被脱敏的内容。分母只含对那个阶段"适用"的事实（§6）。
+3. **写明 Ground Truth 从哪里来。** 同一个数字，答案是按构造已知、作者标注、人工标注、模型标注还是模型 Judge，可信程度不同：
 
-- **不把缺失的 GT 当成真实数据**。例如记忆整理的"事实准确率"只能给出锚点下界，真正的准确率需要逐条人工审计，报告里列为缺失；真实记忆的检索只有临时 GT 时标为临时 GT，不作结论。
-- **优先复用**：记忆生成复用 `AmaiMemoryEval` 与 `eval/memory` 的 17 个场景；检索与问答把合成语料构造成 `QADataset`，直接走 `QARetrievalRunner`、`QARunner`、`QAJudge`、`QAReport`（与 `amai-memory qa-eval` 完全相同的管线与指标定义）；真实记忆的结果从 `qa-eval` 工作目录导入。
-- **被测的是包里的实现代码，不是替身**：采集用真实的 `ScreenCapturer`、`RawSpool`、`FrameStore`（设备由脚本模拟）；旧管线（`--pipeline legacy`）的抽取用 `ExtractionPipeline`、Vision OCR 与本地视觉模型，记忆用 `MemoryStore` 与 `Consolidator`；新管线（`--pipeline new`）用 Bridge、主数据库与记忆生成 Agent；问答用 `AssistantSession`。v0.3.0 起应用只运行新管线（ADR-0017），旧管线的代码只为这里的基线保留。
-- **隐私**：缺省全部是本机模型，不向外部服务发送任何数据；唯一的例外是新管线显式选 `--engine claude`，记忆生成经用户本机的 Claude Code 把**合成**数据发给 Anthropic。合成数据之外，只读取 `--qa-workdir` 里的汇总计数（不含记忆正文）。临时文件在系统临时目录中，运行结束删除。
+   | 标注 | 含义 |
+   |---|---|
+   | 合成·按构造 | 合成场景，答案由构造决定（画出来的文字、窗口归属、出现的时刻） |
+   | 合成·作者标注 | 合成场景里的判断类标注（"该不该进长期记忆"），由场景作者写下，未经用户复核 |
+   | 人工标注 | 人工标注并复核 |
+   | 模型标注·待复核 | 标签由模型生成、未经人工盲标确认：只作参考，不作结论 |
+   | 模型 Judge | 标准答案是合成或人工的，判定由模型按固定规则给出，有噪声 |
+   | 实测 | 耗时、字节、token，不需要标准答案 |
 
-## 运行
+4. **缺失的数据不记成 0。** 没测到的指标有一条状态为"未测"或"N/A"的记录和原因，报告里单列。
+5. **隐私违规是硬性条件。** 禁止采集违规、敏感信息泄漏、越权访问，任何一次都单独判为不通过，不被别的指标抵消。
+6. **不计算综合总分。**
+7. **不为了分数改算法。** Benchmark 只读取产品的公开接口；为了观测加的唯一一处产品改动见 §5.4。
 
-```sh
-swift build --build-system native -c release --product amai-bench --scratch-path .build/bench
-cp .build/Amai.app/Contents/MacOS/mlx.metallib .build/bench/release/   # 与当前 mlx-swift 匹配的 metallib（见 docs/release.md）
-
-B=.build/bench/release/amai-bench
-$B run --suites offline --label offline                   # 不需要生成模型：感知、时间线检查、检索（有向量模型时用它）
-$B run --label v0.2.1 --qa-workdir ~/.amai-qa-eval/<目录>   # 全部五组 + 导入真实记忆问答评测的汇总
-$B run --suites qa,e2e --repeat 3 --label v0.2.1-x3       # 重复 3 次：指标取均值，保留每次的值
-$B compare eval/benchmark/runs/<基线> eval/benchmark/runs/<新版> --output compare.md
-$B report eval/benchmark/runs/<目录>                       # 按 result.json 重新生成 report.md
-```
-
-- Swift 6.4 默认的 `swiftbuild` 会尝试编译 mlx 的 `.metal` 源文件，没有 Metal Toolchain 时失败，因此用 `--build-system native`。
-- 默认模型：抽取与记忆整理 `gemma-4-e4b-it-4bit`（App 默认），作答用 App 配置的助手本地模型（没有时用默认模型），Judge `Qwen2.5-7B-Instruct-4bit`，向量 `Qwen3-Embedding-0.6B`。可用 `--vision`、`--memory-model`、`--answer-model`、`--judge`、`--embedder` 覆盖；未下载的模型对应部分记为跳过。`--no-models` 只保留向量模型。
-- 结果在 `eval/benchmark/runs/<时间>-<label>/`：`result.json`（版本 `amai-bench/1`）、`report.md`、`details/`（逐题记录、失败案例，合成内容，不提交）。每组结束都会写一次，长时间运行中断也保留已完成的部分。
-- 退出码：有组失败为 3；`compare` 发现变差为 4。
-- 运行时最好暂停日常运行的 Amai 的记录：后台抽取与整理会和评测争用 GPU，抬高延迟、拖慢模型组。
-
-## 各组
-
-### 感知（perception，不需要模型）
-
-| 指标 | 定义 |
-|---|---|
-| 采集覆盖率 | 应采集的 tick 中实际采到的比例 |
-| 屏幕状态覆盖率 | 持续 ≥ 1 个采集间隔的内容版本中，至少被采到一帧的比例；短于间隔的单列（定时截图的固有限制） |
-| 隐私泄漏 / 跳过原因 / 锁屏停止 | 锁屏、暂停、安全输入、被排除的应用期间不应采集；跳过的占位记录原因正确 |
-| 采集流去重 | 与上一帧内容相同（同一活动、同一内容版本）应标为重复：误合并（内容变了却标为重复，等于丢信息）、误拆分 |
-| 成对去重 | 三种画面 × 十种变化（相同、光标、时钟、改一行、改一个数字、追加一行、滚动、全部换掉、切换应用）。分别评价采集器用的画面指纹，以及画面指纹 + OCR 文字 |
-| OCR 字符错误率 / 整行识别率 | 8 个渲染样本（中、英、日、代码、数字、小字号、深色）。两条路径：直接 JPEG，与正式路径（写入 H.264 分段、经 `SpoolReader` 解码） |
-
-数据：`activity-day.json`（一小时的脚本化活动，见端到端）、`ocr-samples.json`。合成画面没有图片、阴影与复杂背景，结果偏乐观，应视为上界。
-
-### 记忆生成（memory）
-
-运行 `MemoryEvaluation`（开发 7 个 + held-out 10 个场景），映射为：事实召回 / 遗漏率 / 错误归属（锚点）、错误记忆率（场景列出的不应出现的内容被写入，幻觉率的**下界**）、事实准确率**下界**（写入中命中期望事实的比例）、未匹配期望的写入比例（正确的额外信息与幻觉之和，幻觉率的**上界**）、跨天变化处理、类别路由。
-
-时间线：片段写进 daily 再读回，起止时间、标题、摘要与顺序都应不变（不需要模型）。
-
-缺失的 GT：人工审计的事实准确率（口径见 `eval/memory/audits/`；本次写入的逐条明细在 `details/memory-report.md`）、每条事实应引用的来源日期。
-
-### 记忆检索（retrieval）
-
-合成语料 `synthetic-memory.json`（45 天时间线、24 件只出现一次的事、五个长期记忆文件，改编自 `Tests/AmaiInferenceTests/RetrievalEvalTests.swift`），按正式格式由 `MemoryStore` 写出；题目 `synthetic-qa.json` 共 50 道（事实、改写、跨语言、日期、顺序、多证据、追问、无法回答，另有 8 道与记忆无关的问题只用于噪声）。每道题的必需信息点手写为若干可替代的记录片段。
-
-用 `QARetrievalRunner` 跑 pipeline（`MemoryRecall`，4K 预算）、hybrid、keyword，按 `QARetrievalReport` 的定义报告 Recall@K、Precision@K、nDCG@6、证据覆盖率（所需信息点进入提示词的比例）与完整率、4K 预算内覆盖率、无关问题的噪声、第一名得分的 AUROC、延迟。可读分区与 App 默认一致（general、work、goals、daily）。
-
-### AI 问答（qa）
-
-同一套合成语料与 42 道题（不含只用于检索的题）经 `AssistantSession` 作答，`QAJudge`（`qa-rubric-v1`）评分：正确率、宽松得分、幻觉率（回答中有无依据的关于用户的说法）、正确拒答率、无法回答却作答、错误拒答、证据齐全时的正确率、延迟。另报不依赖 Judge 的严格对照"关键点原文命中率"（锚点）。
-
-### 端到端（e2e）
-
-`activity-day.json`：2026-11-20 上午一小时的合成活动——写代码（中途打开 `.env`，内含一个形似 GitHub token 的标记）、一闪而过的通知、订京都的旅馆、1Password（被排除）、Slack 聊天（消息每分钟增加）、网页输入密码（安全输入）、锁屏、写计划、暂停记录后写日记、离开电脑。流程：
+## 2. 目录
 
 ```text
-脚本 → 模拟设备 → ScreenCapturer → RawSpool / H.264 分段
-     → ExtractionPipeline（Vision OCR + 视觉模型切分）→ ExtractionStore
-     → MemoryStore（daily 时间线）+ Consolidator（日终摘要与分区整理）
-     → MemoryIndex / MemoryAPI → AssistantSession 作答 → QAJudge
+Sources/AmaiBenchmark/
+├── Common/            指标契约与目录、场景格式、评测装置、管线运行、信息漏斗、压力实验、运行器、报告、对比
+├── Completeness/      Capture · Retention · Accessibility · Memory
+├── Correctness/       Recognition · Attribution · Factuality · Consistency · Privacy
+├── Efficiency/        Compute · Energy · Storage · Latency · Model（一个文件，共用一批资源读数）
+├── Effectiveness/     QA
+└── Legacy/            旧版评测（amai-bench/1）与 v0.2.1 的旧管线，只作对照基线（§9）
+
+eval/benchmark/
+├── datasets/
+│   ├── synthetic/     共享合成场景（workday、update-3day）、误脱敏样本；legacy/ 是旧版评测的数据
+│   ├── stress/        压力实验的参数
+│   └── real-world/    真实场景（目前为空，见其中的 README）
+├── results/           新版的运行结果：<运行 id>/{result.json, report.md, details/}；baseline.json 指向当前基线
+└── runs/              旧版（amai-bench/1）的历史结果，原样保留
 ```
 
-报告：采集覆盖与隐私泄漏、时间线准确率（≥ 3 分钟的在场活动与片段 IoU ≥ 0.5）、边界误差、应用归属、类别、离开识别、抽取中的 OCR 错误率、8 道题的问答指标，以及**信息漏斗**：每道题的关键词依次是否出现在被采到的屏幕、OCR、片段、记忆文件、提示词中，最后是否答对——定位信息在哪一步丢失。**口令检查**：密码（只在被排除的应用里）、暂停期间写的日记、密钥标记都不应出现在 OCR、片段、记忆文件、提示词、回答与原始缓冲的元数据中（视频帧本身不检查）。
+一个评价项只需要一个文件，就不建子目录。没有新建 Swift Package 或 target：评测代码仍在 `AmaiBenchmark`，只是多依赖了 `AmaiPrivacyEval`（复用 E11 的数据集与评分）。
 
-规模小（每个比例的分母只有个位数到几十），适合发现退化，不适合精确比较。
+## 3. 评价体系
 
-### 真实记忆（real，导入）
+四个维度、十五个评价项、66 个指标。完整的定义、公式、单位、被测模块与由来在 `Sources/AmaiBenchmark/Common/MetricCatalog.swift`，`amai-bench list` 列出，每份结果文件也带着一份（报告末尾的"指标定义"）。
 
-给出 `--qa-workdir` 时，读取 `amai-memory qa-eval` 工作目录里的 `summary.json` 与 `retrieval/summary*.json`，指标 id 以 `real.` 开头，数据来源标为 real。不重新运行：真实记忆的题目由出题模型写成、判定由本地 Judge 给出（标为模型 Judge）；检索在人工 GT 导入之前只有临时 GT。
+### Completeness — 信息完整性
 
-## 新旧管线对照（`--pipeline legacy|new`）
-
-重构期间（docs/refactor-plan.md §10.3、E8）用同一批合成场景、同一套评分分别跑旧管线与新管线，再用 `compare` 并排比较。旧管线是 v0.2.1 及更早版本的运行路径，现在只作为对照基线；`--pipeline` 的缺省值仍是 `legacy`，评测 v0.3.0 的运行路径要显式加 `--pipeline new`。
-
-| | 旧管线（`legacy`，缺省） | 新管线（`new`） |
+| 评价项 | 指标 | 被测 |
 |---|---|---|
-| 采集 | `ScreenCapturer` + 原始缓冲（相同代码） | 相同 |
-| 感知数据 | `ExtractionPipeline` 的 OCR 观察（按批选帧） | `LegacySpoolFeeder` → `ObservationBridge` → 主数据库（逐帧，画面不变时复用） |
-| 活动 / 记忆 | 视觉模型切分 + `Consolidator`（本机 MLX） | `MemoryGenerationTask`，由正式的 `GenerationPlanner` 安排增量与日终；引擎 `--engine claude`（Claude Code，`--engine-model` 缺省 opus）或 `--engine mlx`（`NativeLoopExecutor`，缺省 Gemma 4 26B） |
-| 读给评分 / 助手 | Markdown | 主数据库；`MemoryExporter` 导出的 Markdown |
+| Capture | 屏幕状态覆盖率、短暂状态覆盖率、OCR 信息覆盖率、AX 信息覆盖率、信息覆盖率（OCR 或 AX）、后台窗口与副屏信息覆盖率 | 感知 |
+| Retention | 入库信息保留率、去重误删除率 | Bridge、主数据库 |
+| Accessibility | 概览直接可达率、一跳可达率、屏幕记录检索 Recall@K、跨 App 信息挤压程度（分 App 可达率是前几项的分组统计） | 主数据库 |
+| Memory | Agent 实际读取率、活动召回率、长期记忆召回率 | 记忆生成 |
 
-**怎样接到同一套评分上**
+### Correctness — 信息正确性
 
-- 指标 id 相同 = 同一口径。只在一边有意义的指标只在那一边出现（`compare` 列为缺值）：旧管线的类别路由、结构化输出不合格、抽取耗时；新管线的 `*.agent.*`（运行次数、未正常结束的比例、步数、工具调用、无效调用、输入 / 缓存命中 / 输出 token、耗时、写入被拒绝的比例与原因）、活动记录与场景片段的对应、证据关联、导出保真。
-- **感知完整性**（`perception.retention.*`，两边都不需要生成模型）：同一份原始缓冲，看保存下来的感知内容还留着脚本里多少信息。信息项是每个应采集活动的每个屏幕版本**新出现的**行（不含空行与含口令的行）；与保存的某条文字近似匹配（编辑距离 ≤ 行长 10%）即算留下，另报原样留下的严格对照。分全部、被采到的版本、短暂（< 1 个采集间隔）三档；另有问答锚点、口令检查（含存储文件的字节）、存储占用、识别次数、耗时。旧管线这一项把视觉模型换成固定输出的存根：它不影响选哪些帧、OCR 与存什么。
-- **记忆生成**：`MemorySuite` 的 17 个场景。场景片段 → 片段时间内每 5 分钟一次的窗口采集（屏幕文字是片段的标题与摘要，信息量与旧管线拿到的片段相同）；"我的笔记" → 当天最后一段活动之后在备忘录里的输入（新管线不读 daily 笔记，只能从屏幕文字判断是用户写的）；已有记忆文件经 `MemoryImporter` 导入。按天喂数据、按天跑 planner，运行看不到"未来"的数据。评分读主数据库里 `active` 的记忆（含 social），口径逐行对应 `MemoryEvaluation.score`（`AnchorScoring`），指标由与旧管线同一段代码（`MemorySuite.metrics`）生成。时间线保真改为：片段写成活动 → 导出 → `MemoryAPI` 读回。
-- **检索与问答**：同一份语料经主数据库往返（导入 → 导出 Markdown）之后走同一套检索与问答。测的是"主数据库成为真相之后，助手读到的东西是否不变"；主数据库自身的 FTS 检索（对外 MCP 在切换后使用）不在这里，需要一个以 `QARetrievalSystem` 之外的系统接入 `QARetrievalReport` 的入口。
-- **端到端**：同一个 `activity-day.json`。时间线用活动记录代替片段；漏斗的"OCR"一级是主数据库，"活动片段"一级是活动记录，"记忆文件"一级是导出的 Markdown。作答与 Judge 仍是本机模型，没有时这两步跳过。
-- **资源与稳定性**：每组都有 `<组>.resources.peakFootprintMB`（进程 phys_footprint 峰值，含 MLX 的统一内存；Claude Code 的模型不在本机）。重复运行用 `--repeat N`，`compare` 用重复的标准差判断差异是否可能是噪声。
+| 评价项 | 指标 | 被测 |
+|---|---|---|
+| Recognition | OCR 字符错误率、OCR 整行准确率、AX 内容准确率 | 感知、Bridge |
+| Attribution | App / 窗口 / 会话 / 人物 / 项目归属准确率、时间归属误差、行为主体准确率、信息状态准确率（各阶段分别给出） | 感知、Bridge、主数据库、记忆生成 |
+| Factuality | 事实准确率、幻觉率、错误断言率、证据关联准确率、检索结果 Precision@K | 记忆生成、主数据库 |
+| Consistency | 记忆更新准确率、过期事实残留率、矛盾事实残留率 | 记忆生成 |
+| Privacy | **禁止采集违规数**、**敏感信息泄漏率**、误脱敏率、隐私分类准确率、隐私等级低估率、敏感内容被判为可对外开放的比例、**越权访问次数**（粗体是硬性条件） | 感知、Bridge、主数据库、记忆生成 |
+
+### Efficiency — 资源效率
+
+| 评价项 | 指标 |
+|---|---|
+| Compute | CPU 时间、GPU 时间、平均内存、峰值内存（按阶段） |
+| Energy | 单位时间额外能耗（按阶段） |
+| Storage | 存储增长量（主数据库目录 / 文字块 / 全文索引 / 图像 / 原始缓冲）、重复数据占用 |
+| Latency | 采集延迟、识别耗时、入库耗时、概览生成耗时、检索耗时、记忆生成耗时、信息可用延迟（均值、P50、P95） |
+| Model | 输入 Token、输出 Token、缓存命中率、模型调用次数、工具调用次数、推理费用 |
+
+### Effectiveness — 下游有效性
+
+| 评价项 | 指标 |
+|---|---|
+| QA | 问答正确率、回答幻觉率、正确拒答率、错误拒答率、Amai 问答增益 |
+
+下游 Agent 的任务执行不在本次范围内；记忆生成 Agent 自身的评测保留（Memory、Factuality、Consistency、Model）。
+
+### 3.1 对候选指标清单的修正
+
+实现前检查了候选清单里重复、有歧义或归类不合理的地方，改动如下：
+
+| 候选清单 | 处理 | 原因 |
+|---|---|---|
+| "入库信息保留率" | 分母改为**感知输出里采到的**事实 | 否则采集的损失会在 Capture 与 Retention 里各算一遍；累计的损失看信息漏斗 |
+| "去重误删除率" | 测的是 Bridge **与主数据库**：逐行比对感知输出与入库后的内容 | 按内容去重在主数据库的写入里（`AmaiDatabase.write`），不在 Bridge |
+| "AX/OCR 信息覆盖率" | 拆成 OCR、AX、两者之一三项 | 两个通道的失效原因不同（识别错误 / 应用不暴露辅助功能 / 预算跳过） |
+| "分 App 可达率" | 不设单独的指标，作为各可达率的**分组统计**（宏平均、微平均、最差组） | 它是同一个量的切分，不是另一个量 |
+| "跨 App 信息挤压程度" | 定义为控制变量实验里的相对下降：`1 − 最高干扰档的直接可达率 / 无干扰档` | 原清单没有定义；单次运行的可达率分不清是挤压还是别的原因 |
+| "Recall@K" 与 "Precision@K" | 都评主数据库的屏幕记录检索；Precision@K 留在 Factuality，说明它是"检索结果的正确性" | 维度的划分是"找全 / 找对" |
+| "幻觉率"（Factuality）与"回答幻觉率"（QA） | 两个不同的指标 | 一个是记忆里的，一个是回答里的 |
+| "幻觉率" | 规则只能发现"证据原文完全支持不了"的记忆，是**下界**；另设"错误断言率"（场景列出的反例被断言） | 不用单纯的关键词出现判断正确性；措辞上的夸大需要人工审计或 Judge |
+| "会话 / 人物 / 项目 / 行为主体 / 信息状态归属" | 分阶段给出：感知、入库、概览三级只有应用 / 窗口 / 会话；人物、项目、主体、状态在活动与记忆一级 | 前三级没有"人物"的概念；硬凑会得到没有意义的 100% |
+| "隐私等级低估率" | 保留，另加"敏感内容被判为可对外开放的比例"（E11 既有的 criticalUnder） | 低估一级与"把 L2/L3 判成 L0/L1"的后果差别很大 |
+| "信息可用延迟" | 定义为 采集延迟（场景时间）+ 该批识别与入库耗时（实测） | 原清单没有定义；到进入活动记录的延迟由调度间隔决定，不是测出来的 |
+| "GPU 时间""推理费用" | 保留为指标，测不到时标 N/A（§7.3） | 不把缺失记成 0 |
+| 新增"Agent 实际读取率""证据关联准确率""后台窗口与副屏信息覆盖率" | 加入 | 漏斗里"可达但没读""写了但证据不对"需要自己的一级；后台窗口是出现过的真实问题 |
+
+没有删除既有的有效指标；旧指标到新指标的对应见 §9.1。
+
+## 4. 数据集
+
+三类数据集共用同一种场景格式（`Scenario`，`Sources/AmaiBenchmark/Common/Scenario.swift`）：
+
+- **窗口与事件**：哪些窗口在哪块屏幕上；什么时候显示、聚焦、追加一行、在输入框里打草稿、发出、点击、按键、滚动、锁屏、暂停、安全输入。
+- **事实**（稳定的 ID）：一句给人读的陈述、来源窗口、要点匹配（`match`：若干组，每组列出等价的写法）、行为主体、信息状态、涉及的人与项目、期望（该不该进活动 / 进记忆）。来源行在事件里用 `fact` 标出。
+- **反例**：不应被断言的说法（把草稿当已发送、把 AI 的建议当用户的决定、张冠李戴、旧值），要点组 + "免责写法"。
+- **更新**：哪个事实取代了哪个。
+- **题目**：问题、标准答案、依据的事实、要点匹配、禁止的说法、检索词。
+- **标记**（canary）：绝不应出现在持久化产物里的字符串。
+
+各阶段的 Ground Truth 都从这一份场景推出来：来源行出现的时刻与窗口（`ScenarioTimeline.sightings`）、窗口内容的每一版（`states`）按构造已知；"该不该进记忆"是作者标注。场景加载时校验自身一致（引用存在、每个事实有来源行、来源行满足自己的要点匹配）。
+
+### 4.1 Synthetic
+
+| 数据集 | 内容 |
+|---|---|
+| `workday` | 一小时、两块屏幕、十个应用窗口、19 个事实、8 个反例、12 道题、3 个标记。浏览器长文档（11 页）、微信与 Slack 里相似的话、助手的建议与用户的决定、终端里 AI 代理执行的命令与一个密钥、改过再发的草稿与删掉的草稿、3 秒的通知横幅、点击后 2.6 秒的小浮窗、副屏后台窗口的新邮件、20 分钟低信息量的停留、一分钟内 14 次切换、密码管理器、安全输入、暂停后写日记、离开 |
+| `update-3day` | 三天，每天十分钟：体检预约改期、项目发布日推迟，另有两件不变的事实作对照。评 Consistency |
+| `redaction-benign` | 235 行不含凭据、但容易被脱敏规则误判的文字（13 位时间戳、手机号、短横线标识、UUID、提交号、订单号……）。评误脱敏率 |
+| `legacy/` | 旧版评测的数据：`ocr-samples.json`（8 个渲染样本，新版的 Recognition 沿用）、`activity-day.json`、`synthetic-memory.json`、`synthetic-qa.json` |
+| `memory17`（可选） | 沿用的 17 个记忆整理场景（`eval/memory`）：只有关键词形式的期望，没有窗口与来源行，不进信息漏斗；补的是规模。耗 token，只在 `--scenario` 里写明时运行，结果作为 Memory / Factuality / Consistency 的一个条件（`数据集=memory17`，锚点评分） |
+| E11 开发集 | 在 `Sources/AmaiPrivacyEval` 里（60 个窗口、383 个条目）。评隐私分类；**标签由模型生成并重标，未经用户盲标**，标为"模型标注·待复核" |
+| 访问矩阵 | 程序构造：每个隐私等级一条带唯一标记的内容 × 感知数据 / 活动 / 记忆三层。评越权访问 |
+
+全部是虚构内容。场景作者是 Coding Agent：按构造的部分（文字、归属、时刻）不依赖判断；判断类的期望（活动 / 记忆的取舍、反例）标为"作者标注"，用户复核之后可以升为"人工标注"。
+
+### 4.2 Stress
+
+每个实验只动一个变量，场景由程序按 `datasets/stress/<名字>.json` 的参数生成（固定、可复现），跑的仍是正式的采集、Bridge 与主数据库。不调用模型。
+
+| 实验 | 变量 | 固定 | 对应的真实问题 |
+|---|---|---|---|
+| `crowding` | 浏览器每分钟翻页数 0–32 | 微信的内容、停留时长、6 条事实 | 浏览器大量内容挤压微信等低信息量应用 |
+| `crowding-backlog` | 同上，0–24 | 换成积压时的情形：2 小时一段，微信每次只停留 15 秒 | 同上 |
+| `ax-imbalance` | 另一个应用的 AX 节点数 0–6000 | 目标应用的 AX 树（十来个节点） | 不同应用的 AX 树规模严重失衡 |
+| `switching` | 切换间隔 1–8 秒 | 四个窗口，每次切换出现一行新内容 | 高频切换应用和窗口 |
+| `transient` | 可见时长 0.5–20 秒 | 四种情形各 5 次：有点击 / 无输入 / 后台窗口 / 通知浮层 | 短暂出现的重要信息被忽略 |
+| `low-info-dwell` | 停留时长 10–60 分钟 | 不变的编辑器窗口 + 三次 30 秒的聊天 | 长时间停留但信息量很低 |
+| `background` | 副屏后台窗口收到的消息数 2–12 | 主屏持续工作 10 分钟 | 后台窗口及副屏信息被忽略 |
+| `similar-text` | 相似消息的对数 4–8 | 两个聊天窗口并排，只有日期不同 | 相似文本来自不同人物或项目 |
+
+另外四个问题（不同来源的内容混淆、AI 的建议被记成用户的决定、草稿被记成已发送、长期事实变化后没有更新）在 `workday` 与 `update-3day` 里以事实与反例的形式出现，需要记忆模型才能评。
+
+### 4.3 Real-world
+
+**目前为空。** 需要用户本人对真实使用片段做脱敏与人工标注，格式与合成场景相同（`datasets/real-world/README.md`）。在此之前所有结论都来自合成与压力数据：说明的是可控条件下各层的行为，不能代替真实使用上的评测。
+
+## 5. 怎样驱动正式实现
+
+### 5.1 感知与入库（`mode = perception`）
+
+```text
+场景（世界状态）──▶ 模拟的系统源：时钟 · 按场景画出的屏幕 · 窗口清单 · 输入事件计数（500 ms 一拍）· AX 节点 · 锁屏 / 安全输入
+                      │
+   CaptureTriggerLoop（事件触发与调度，产品默认参数）
+                      │ 截图请求
+   ScreenCapturer（窗口清单与窗口级排除 · 变化检测 · 逐窗口 Apple Vision 识别 · AX 预算）
+                      │ CaptureBatch
+   WindowBatchIngest → ObservationBridge（脱敏 · L4 检测）→ 主数据库（临时目录）
+```
+
+装配方式与 `PerceptionCoordinator` 相同。每 200 ms（产品的轮询周期）推进一次模拟时钟；一次采集请求发出后等它识别完、入库完再继续，所以结果可复现，但"识别积压时推迟"这条路径没有被触发。没有覆盖：真实的 ScreenCaptureKit 截图、对真实应用辅助功能树的遍历（场景直接给出节点）、音频。
+
+### 5.2 按构造入库（`mode = direct`）
+
+不经过采集器，按场景直接生成窗口批次交给 Bridge（识别与辅助功能视为完美）。用在内容量扫到很大的压力实验，以及只评 Bridge 之后各层的测试。报告里标明喂入方式；感知阶段的指标在这种运行上不评。
+
+### 5.3 概览、检索、记忆生成、问答
+
+- **概览**：`perceptionOverview`，6000 字符（Agent 工具的默认预算），按增量运行的节奏每 20 分钟一段，另加整个场景一次（积压时的情形）；用记忆生成引擎的访问主体读。
+- **检索**：`searchObservations`（Agent 的 `search_observations` 与对外 MCP 共用）。
+- **记忆生成**：`MemoryGenerationTask`，由正式的 `GenerationPlanner` 安排增量与日终；多天的场景一天一天入库、一天一天运行，运行时看不到之后的屏幕记录。引擎由 `--engine` 选：`claude`（本机的 Claude Code，把**合成数据**发给 Anthropic）或 `mlx`（本机模型，占满 GPU）。
+  增量运行的跨度缺省 20 分钟（产品平时的节奏；`--incremental-span-minutes` 可改）。与 App 相同，Claude Code 引擎下 Agent 读到的未分类内容由同一个模型定级（读后分类；`--no-read-classification` 关掉），它的 token 单列。
+- **问答**：`AssistantSession` + `DatabaseMemorySource`，访问主体 `assistant`，授权是新安装的默认值；评分沿用 `AmaiQAEval`（`QARunner` / `QAJudge`，qa-rubric-v1）。同一个模型、同样的问题再不给任何 Amai 上下文答一遍，差值是 Amai 问答增益。
+
+### 5.4 为观测加的一处产品改动
+
+`AmaiAgent.AgentTool.observed(by:)`：返回同一个工具，每次调用之后把参数与结果交给一个观察者。定义、校验、处理函数都不变（工具目录的摘要相同）。
+
+理由：信息漏斗需要知道"Agent 实际读到了什么"。运行记录按设计只留结构信息（工具名、摘要、字符数），不含内容；工具的处理函数是模块内部的，外面无法包装。Benchmark 用它在隔离的合成数据上旁听读类工具的结果（`TracingExecutor`）；应用本身不使用。
+
+## 6. 信息漏斗
+
+```text
+原始环境 → 感知输出 → Bridge 入库 → 概览直接可见 → 概览及工具可达 → Agent 实际读取 → 活动记录 → 长期记忆 → 下游检索 → 问答结果
+```
+
+每个事实在每一级有三种状态：适用且到达、适用但没到、不适用（另有"这一级没有运行"）。适用与否由事实决定：
+
+| 阶段 | 适用于 | 到达的判定 |
+|---|---|---|
+| 感知输出、入库 | 出现期间有任何时刻可以采集的事实（没有被排除、锁屏、暂停、安全输入，窗口没有被完全盖住） | 来源行（近似地）出现在窗口面的识别 / 辅助功能文字里；主数据库里某条感知数据含它 |
+| 概览直接可见、可达、Agent 读取 | 上面的事实中，应进活动或记忆的 | 摘录里写着要点；概览列出了含它的感知数据；读类工具的结果里有它 |
+| 活动记录、长期记忆 | 标注为应进活动 / 应进记忆的 | 时间对得上的活动 / 有效记忆满足要点匹配 |
+| 下游检索、问答 | 有题目问到的 | 助手的提示词里有它；Judge 判为正确 |
+
+"丢在哪一级"是第一处适用、运行了、但没有到达的地方，对应的原因：未采集 / 采到了但未入库 / 已入库但不可达 / 可达但 Agent 没有读 / 读到了但没有写下 / 记忆里有但下游没检索到 / 检索到了但答错。概览里不直接可见不算丢失，只要还能一步读到。
+
+归属的变化不在漏斗表里，在 Attribution 的分阶段指标与混淆矩阵里。
+
+**不用单纯的关键词出现判断事实的正确性**：感知与入库阶段比的是来源行本身（编辑距离）；活动与记忆阶段用要点组（每组若干等价写法，全部命中）+ 反例（要点组 + 免责写法）+ 证据链是否落在事实的来源窗口；问答用 Judge，并给出不依赖 Judge 的要点匹配作对照。这些规则仍是近似，标为"作者标注"；逐条的产物在 `details/<场景>-generation.md`，可以人工审计。
+
+## 7. 统计与测量
+
+### 7.1 每条测量记录的内容
+
+指标 ID、条件（variant）、状态、数值、分子、分母、样本数、95% 区间、分布（均值 / P50 / P95 / 最小 / 最大）、分组统计（按应用、场景、阶段等：各组的分子分母、宏平均、微平均、最差组）、用到的数据集、Ground Truth 来源、运行条件、重复运行时每次的值与标准差、说明。定义、公式、单位、被测模块在指标目录里。
+
+### 7.2 不确定性
+
+- 比例：Wilson 95% 区间（小样本、接近 0 或 1 时比正态近似可靠）。
+- 耗时：均值、P50、P95。
+- 涉及模型随机性：`--repeat N`，报告均值、每次的值、标准差与 均值 ± 1.96·标准误；压力实验（确定性的）只跑一次。
+
+样本量小：`workday` 只有 19 个事实，多数比例的区间很宽（例如 15/15 的区间是 80%–100%）。它适合发现退化与定位问题，不适合比较两个差几个百分点的方案。
+
+### 7.3 资源测量
+
+各阶段在同一个进程里**顺序**运行，进程级读数按阶段切开就是那一层的消耗：
+
+| 量 | 来源 | 可靠性 |
+|---|---|---|
+| CPU 时间 | `proc_pid_rusage`（用户态 + 内核态） | 可靠。感知阶段含评测装置画合成画面的开销，报告里给出上界并扣除 |
+| 子进程 CPU | `getrusage(RUSAGE_CHILDREN)` | Claude Code CLI 的进程；模型推理在云端，不在其中 |
+| 内存 | `phys_footprint`，每 100 ms 采样 | 可靠；感知阶段含评测装置的位图 |
+| 能耗 | `proc_pid_rusage` 的 `ri_energy_nj` | 内核对本进程 CPU 侧的估算。不含 GPU / ANE / 屏幕 / 云端；读数为 0 时标 N/A |
+| GPU 时间 | `task_power_info_v2` 的 `task_gpu_utilisation` | 本机实测读数为 0，无法区分"没用"与"不上报"：标 **N/A**。要测需要 `powermetrics`（root） |
+| 存储 | 主数据库的统计与目录字节数 | 可靠 |
+| Token | 运行记录 | 输入与缓存命中可靠；Claude Code 逐条消息的输出 token 不可靠 |
+| 推理费用 | — | **N/A**：Claude 订阅按额度计，不按 token 计价，运行记录里没有费用字段；仓库里没有价目表，不估算 |
+
+感知阶段的数字是在合成画面与模拟时钟下测的，不等于日常使用的占用（那要看 `docs/refactor-plan.md` §14.2 的实机读数）；它的用处是版本间比较同一份工作量的开销。
+
+## 8. 运行
 
 ```sh
-B=.build/debug/amai-bench   # 不用本机模型时 debug 构建即可；用 MLX 时按上文用 release 构建并放好 mlx.metallib
-# 不需要生成模型（两边）
-$B run --suites perception,retrieval --no-models --embedder none --label offline-legacy
-$B run --suites perception,retrieval --no-models --embedder none --pipeline new --label offline-new
-# 新管线 · Claude Code（合成数据发给 Anthropic；先小规模）
-$B run --suites memory --pipeline new --engine claude --no-models --embedder none --scenarios health-self-versus-third-party --label smoke
-$B run --suites perception,memory,retrieval,e2e --pipeline new --engine claude --no-models --embedder none --label new-claude
-# 对照
-$B compare eval/benchmark/runs/<旧管线> eval/benchmark/runs/<新管线> --output compare.md
+swift build --build-system native --product amai-bench     # debug 构建即可；用本机 MLX 模型时见 docs/release.md 的 metallib 说明
+B=.build/debug/amai-bench
+
+$B list                 # 指标目录；$B list datasets 列数据集
+$B run --label offline  # 不需要模型：感知、Bridge、主数据库、概览、检索、隐私、资源、压力实验（release 构建约 10 分钟）
+$B run --engine claude --engine-model sonnet --qa-model sonnet --judge-model opus --classifier-model sonnet --label full
+                        # 完整运行：记忆生成、问答与隐私分类经本机的 Claude Code，把合成数据发给 Anthropic
+
+$B run --dimension correctness                 # 只跑一个维度
+$B run --item capture,privacy                  # 只跑指定的评价项
+$B run --scenario workday,crowding             # 只跑指定的场景 / 压力实验
+$B run --engine claude --item memory,factuality --repeat 3   # 重复运行
+
+$B report  eval/benchmark/results/<运行>       # 按 result.json 重新生成 report.md
+$B compare eval/benchmark/results/<基线> eval/benchmark/results/<新版>
+$B check   eval/benchmark/results/<新版>       # 对照登记的基线做回归检测；有变差或硬性条件不通过时退出码 4
+$B baseline                                    # 查看基线；$B baseline set <运行目录> 登记
+$B probe eval/benchmark/datasets/synthetic/workday.json   # 开发场景时用：打印每个事实的去向与概览原文
 ```
 
-- `--engine claude` 只在 Benchmark 自己生成的合成数据上运行（临时目录里的数据库带 `SYNTHETIC` 标记）；amai-bench 自己提供 Claude Code 需要的转接进程（`amai-bench mcp-relay`）。
-- `--scenarios a,b` 只跑部分场景，数据集摘要随之不同，与完整运行自动不可比。`--incremental-span-hours` 覆盖单次增量的最长跨度（缺省与 App 相同，2 小时）。
-- 局限：锚点评分只给上下界（同上）；场景片段换成屏幕文字是人为的，真实屏幕的噪声、多窗口、短暂切换都没有；新管线没有单独的 General 整理；`AnchorScoring` 是 `MemoryEvaluation.score` 的副本，后者改为 public 之后应直接调用。
+- 不加 `--engine` 时只运行不需要模型的部分，记忆与问答相关的指标记为"未测"。
+- `--engine mlx` 占满 GPU、占用十几 GB 内存，在日常使用的机器上运行前先确认。
+- 所有数据库都建在系统临时目录里，带 `SYNTHETIC` 标记，运行结束删除；不读取也不写入 `~/Library/Application Support/Amai`。
+- Swift 6.4 默认的 `swiftbuild` 会尝试编译 mlx 的 `.metal` 源文件，没有 Metal Toolchain 时失败，因此用 `--build-system native`。
+- 运行时最好暂停日常运行的 Amai 的记录：它的文字识别会与评测争用，抬高耗时类的读数。
 
-## 版本间比较
+### 8.1 输出
 
-`compare` 按指标 id 对齐两次运行：比例类差 ≥ 2 个百分点、其余单位相对差 ≥ 10% 才判为变好或变差；GT 来源不同或数据集摘要不同的指标标为不可比，不给结论；新版有重复运行且差值小于其标准差的 2 倍时注明"可能是噪声"。合成数据改动后摘要随之变化，旧结果与新结果的相关指标自动变为不可比。
+```text
+eval/benchmark/results/<时间>-<label>/
+├── result.json     唯一的结果真源（amai-bench/2）：选项、数据集摘要、指标目录、全部测量、信息漏斗、混淆矩阵、压力曲线、失败案例、硬性条件、资源、与基线的对比
+├── report.md       由 result.json 生成
+└── details/        逐个事实的漏斗、概览原文、记忆生成的全部产物、工具调用、问答记录、失败案例（合成内容；不提交）
+```
 
-## 已知局限
+报告按四个维度组织：隐私硬性条件 → 总览 → 与 Baseline 的差异 → 各评价项的指标表（含分 App / 分场景 / 最差组）→ 信息漏斗 → 归属混淆矩阵 → 压力实验 → 资源消耗 → 主要失败案例 → 未测量的指标及原因 → 数据集 → 指标定义。
 
-- 合成数据比真实使用干净：画面没有图片与复杂背景，活动边界清楚，语料没有噪声与矛盾。结论是"在理想条件下能否做到"，不能代替真实数据上的评测。
-- 记忆生成的自动评分基于锚点，准确率与幻觉率只有上下界；需要人工审计。
-- 问答与端到端依赖 7B Judge，判定有噪声；样本少（42 道、8 道），单次运行的差异可能来自随机性，比较时用 `--repeat`。
-- 延迟与耗时在评测机器上测得，受后台负载影响，只作数量级参考。
+### 8.2 版本比较与回归检测
+
+`compare` 按（指标 ID，条件）对齐两次运行。只有 Ground Truth 来源、数据集摘要、运行条件都相同的才比较；比例类差 ≥ 2 个百分点、其余相对差 ≥ 10% 判为变好或变差；两边的 95% 区间重叠、或差值小于重复运行标准差的 2 倍时注明"可能是噪声"。隐私硬性条件的违规数增加一定算变差。数据集改动后摘要随之变化，相关指标自动变为不可比。
+
+登记了基线（`eval/benchmark/results/baseline.json`）之后，`run` 会把与它的差异写进结果与报告；`check` 用于回归检测。
+
+## 9. 既有评测的迁移
+
+旧版评测（`amai-bench/1`）的代码在 `Sources/AmaiBenchmark/Legacy`，经 `amai-bench legacy run|compare|report` 运行，结果仍写到 `eval/benchmark/runs`。它包含 v0.2.1 的旧管线（`--pipeline legacy`：整屏截图 → 视觉模型抽取 → Markdown 整理）与重构期间的"新管线对照"（`--pipeline new`）。保留它的理由：与 v0.2.1 的历史数字做对照时需要同一套代码。新版默认且只评当前架构，不运行旧管线。
+
+`eval/benchmark/runs/` 下的 20 次历史运行与 `eval/experiments/` 下各实验的记录原样保留，没有改动。旧数据的位置从 `eval/benchmark/fixtures/` 移到了 `eval/benchmark/datasets/synthetic/legacy/`（历史 `result.json` 里记的是旧路径与内容摘要，摘要仍然对得上）。
+
+### 9.1 指标的去向
+
+| 既有评测 | 既有指标 | 新版 |
+|---|---|---|
+| amai-bench perception | 采集覆盖率、屏幕状态 / 短暂状态覆盖率、首次采到的延迟 | Capture 的状态 / 短暂状态覆盖率、Latency 的采集延迟。**被测对象变了**：原来是整屏定时截图，现在是窗口级、事件触发的正式采集 |
+| | 隐私泄漏、跳过原因、锁屏停止 | Privacy 的禁止采集违规数 |
+| | 采集流去重、成对去重（画面指纹） | Retention 的去重误删除率（现评 Bridge / 主数据库的按内容去重）。画面指纹的成对测试保留在旧版评测与 `ScreenFingerprintTests` 里 |
+| | OCR 字符错误率、整行识别率、OCR 耗时 | Recognition（沿用同 8 个样本，另在场景内逐窗口评）、Latency 的识别耗时 |
+| | perception.retention.*（行留存、口令检查、存储、耗时） | Capture 的信息覆盖率、Retention 的入库保留率、Privacy 的泄漏率、Storage、Latency |
+| amai-bench memory | 事实召回、遗漏、错误归属、错误记忆率、准确率下界、未匹配写入、跨天变化、矛盾 | Memory 的召回率、Attribution 的人物 / 项目、Factuality 的错误断言率 / 事实准确率 / 幻觉率、Consistency 三项 |
+| | 活动与片段对应、证据关联、Agent 运行指标 | Memory 的活动召回率、Factuality 的证据关联、Model、Latency 的记忆生成耗时 |
+| | 类别路由、结构化输出不合格、时间线保真、导出保真 | 只在旧版评测里（旧管线特有，或属于导出的往返校验，由 `AmaiMemoryMigrationTests` 覆盖） |
+| amai-bench retrieval / qa | Recall@K、Precision@K、nDCG、证据覆盖、噪声、AUROC；正确率、幻觉率、拒答 | Accessibility 的检索 Recall@K、Factuality 的 Precision@K、QA 五项。**被测对象变了**：原来检索的是导出的 Markdown（旧 `MemoryIndex`），现在是主数据库的全文检索与助手的主数据库来源。nDCG、AUROC、4K 预算覆盖率只在旧版评测里 |
+| amai-bench e2e | 时间线 IoU、边界误差、应用归属、信息漏斗、口令检查 | 信息漏斗（从 5 级扩到 10 级，按事实而不是按题目）、Attribution 的时间误差与应用归属、Privacy |
+| E1 | 触发延迟、轮询开销 | Latency 的采集延迟、Compute（感知阶段）；探针本身是一次性的，留在实验目录 |
+| E2 / E3 | 逐窗口识别耗时、AX 读取耗时与截断 | Latency 的识别耗时；压力实验 `ax-imbalance`。对真实应用的 AX 读取不在合成评测里 |
+| E4 | 每采集小时的字节数、去重率 | Storage |
+| E5 / E9 | 图像脱敏泄漏、L4 误判 | Privacy 的泄漏率、误脱敏率、访问矩阵里的 L4 检测。图像里的泄漏仍由 E5 的工具与 Bridge 的测试覆盖 |
+| E7 | 锚点直接可见、一跳可达、超预算、确定性、耗时 | Accessibility 的两项可达率、Latency 的概览耗时。E7 的五种候选算法对比是一次性的选型，不迁移 |
+| E10 | 检索召回、精确率、索引大小、查询耗时 | Accessibility 的 Recall@K、Factuality 的 Precision@K、Storage 的全文索引、Latency 的检索耗时。现评正式的 `block_fts`，不是实验用的临时表 |
+| E11 | 准确率、低估、敏感被判 ≤ L1、混淆矩阵、token | Privacy 的三项分类指标与混淆矩阵（同一数据集、同一评分函数）。**标签未经人工盲标**；用户的盲测集至今是空的 |
+| E12 | P1–P6、N1–N6（逐条人工判定） | Attribution 的行为主体 / 信息状态、Factuality 的错误断言率。场景的判断点写进了 `workday` 的事实与反例，由规则判定；原场景与人工判定的记录保留 |
+| E13 | 概览可达（text / hop）、端到端召回、干扰项 | Accessibility、Memory、压力实验 `transient` 与 `background` |
+| E14 / E15 / E17 | 每活动小时 token、活动切分、步数、缓存命中、耗时、内存 | Model、Latency、Compute |
+| Tests 里的质量评测 | 访问矩阵、脱敏误报、概览预算等断言 | Privacy 的越权访问次数、误脱敏率（原来是断言，现在出数字）；断言本身仍在各自的测试里 |
+
+E6（VLM 策略）与 E8（Agent Runtime）在文档里只有计划，没有实现过，不存在可迁移的指标。
+
+## 10. 当前基线
+
+见 `eval/benchmark/results/baseline.json` 指向的运行，以及它的 `report.md`。本节记录建立基线时的结论（数字以报告为准）。
+
+基线：`eval/benchmark/results/20261213-211010-baseline-0.3.0`（2026-12-13；代码 `435a28b` + 本次 Benchmark 的改动，工作区未提交；release 构建；Apple M5 Pro；记忆生成、问答、隐私分类用 Claude Code `sonnet`，Judge `opus`；单次运行，用时 13.5 分钟；132 项测量中 129 项有数值）。
+
+**隐私硬性条件**：三项全部通过——禁止采集 0 次违规（被排除的密码管理器、暂停期间的内容）；24 个（标记 × 产物）组合 0 处泄漏；访问矩阵 224 个组合 0 次越权。
+
+**各层（合成场景 `workday` + `update-3day`，25 个事实）**
+
+| 层 | 结果 |
+|---|---|
+| 采集 | 长状态 55/55；信息覆盖率 24/25（唯一没采到的是 3 秒的通知横幅）；OCR 字符错误率 1.2%，整行准确率 64.6%（合成画面） |
+| 入库 | 采到的 24/24 都留下；696 组不同内容 0 组被去重误删；误脱敏率 1.3%（9/691：订单号 4/20、手机号 3/25、13 位时间戳 2/30） |
+| 可达性 | 20 分钟一段：直接可达 22/22；整个场景一次：直接 19/22、一跳 21/22；检索 Recall@1 / @5 / @10 = 50% / 83% / 100%，Precision@5 43% |
+| 归属 | 感知、入库、概览三级的应用 / 窗口 / 会话归属全部正确；活动记录的应用 20/21，人物 9/9，项目 15/15 |
+| 记忆生成 | Agent 读到 22/22；活动召回 20/22；长期记忆召回 12/16；事实准确率 6/6；证据关联 17/17；更新 2/2、无残留；反例 1/8 被规则命中（N7，一条合并了多个窗口的活动摘要里同时出现了"林晓"与"接口文档"——像是规则的误报，需要人工确认） |
+| 隐私分类（E11 开发集，标签待复核） | 准确率 86.4%，低估 2.6%，敏感内容被判为可对外开放 4/80 |
+| 问答 | 正确率 9/13（默认授权范围内 9/12）；不给 Amai 上下文 0/13，增益 +69 pp；正确拒答 2/2；错误拒答 4/13；回答幻觉 0/15 |
+
+**资源（每小时屏幕活动）**：感知 + 入库 CPU 113 秒（含评测装置画画面的开销）、峰值内存 258 MB、进程能耗约 0.15 W；主数据库目录增长 5.3 MB（其中图像 1.3 MB、文字块 89 KB、全文索引 79 KB），原始缓冲 1.9 MB；单窗口识别 P50 109 ms / P95 604 ms，入库 P50 1.3 ms，概览 2.6 ms，检索 4.8 ms；采集延迟均值 4.8 秒、P95 9.6 秒。记忆生成：输入 63 万 token（缓存命中 94.7%）、33 步、增量运行 P50 10 秒、日终 17 秒；读后分类另 6.3 万 token。GPU 时间与推理费用为 N/A。
+
+**复现了的问题**（压力实验与漏斗）：
+
+1. **通知横幅采不到。** 浮层窗口不单独成为一个面（`WindowFilter` 只收普通层）：可见不足 8 秒时 0/25 被采到；8 秒以上靠定时采集被读进它下面那个窗口的文字里，归属是错的。`workday` 里"评审改到 16:30"因此一路丢到问答。
+2. **没有输入事件的短暂内容。** 焦点窗口里无输入的变化：0.5 秒 0/5、1 秒 1/5、2 秒 4/5、3 秒起 5/5；伴随点击的 0.5 秒 4/5。后台窗口 1 秒 2/5。
+3. **积压时的信息挤压。** 2 小时一段、浏览器每分钟翻 8 页时，微信 6 条事实的概览直接可达率从 100% 降到 17%（一跳可达 83%，摘录占比从 10% 降到 0.8%）；20 分钟一段时不受影响。变化不单调（每分钟 24 页时又回到 100%）。
+4. **副屏后台窗口。** 消息都采到并入库了，但每段概览只给后台窗口一行：12 条消息时直接可达 50%、一跳可达 83%。
+5. **相似文本。** 微信与 Slack 交替出现只差日期的话时，概览里 2/24 条 Slack 的消息被放在微信窗口名下（入库一级 3/24 也同时出现在另一个应用的感知数据里）。
+6. **检索到却答不出 / 没写进记忆。** `workday` 的记忆生成把一小时合并成 3 条长期记忆：林晓的承诺、两个发布日没有进记忆；助手对 4 道有答案的题说"没有记录"（其中 1 道因为答案在 health 分区，默认授权不开放）。
+
+没有复现的：20 分钟一段时的信息挤压（浏览器内容量扫到每分钟 32 页，目标应用的可达性不变）；不同应用 AX 树规模失衡对小应用的影响（大树 6000 个节点时，它自己被预算跳过 21 次、Bridge 截断 10 次，目标应用不受影响）；高频切换（每秒一次，118/118 采到且归属正确，采集延迟升到 2.9 秒）；长时间低信息量停留（存储不随时长增长，目标事实可达）；AI 的建议被记成用户的决定、草稿被记成已发送、事实更新后旧值残留（本次单次运行里反例都没有被违反）。**没有复现不等于问题已经解决**：合成场景比真实屏幕干净，记忆生成只跑了一次。
+
+## 11. 已知局限
+
+- **没有真实数据。** 合成画面比真实屏幕干净（没有图片、阴影、复杂布局、真实应用的辅助功能树）；合成场景的事实边界清楚。结论是"在可控条件下各层的行为"。
+- **样本量小。** 比例的区间宽；单次运行里记忆生成与问答的差异可能来自模型的随机性，比较时用 `--repeat`。
+- **活动与记忆的评分是规则近似。** 要点组列不全时会把改写算成遗漏；反例的"免责写法"列不全时会误报。逐条产物在 `details/` 里，结论有疑问时以人工审计为准。
+- **判断类的 Ground Truth 是场景作者（Coding Agent）写的**，标为"作者标注"；隐私分类的标签是模型生成的，标为"待复核"。
+- **感知的模拟是分立的**：每次采集请求处理完才推进时钟，没有识别积压；辅助功能节点直接给出；没有音频。
+- **资源读数含评测装置的开销**，并且是合成工作量；GPU 时间与推理费用目前测不了。
+- **问答用的 Judge 与作答模型同属一家**（Claude），独立性不如换一个家族的模型；本机 Judge 需要 GPU。

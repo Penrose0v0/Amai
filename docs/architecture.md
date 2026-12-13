@@ -204,7 +204,7 @@ App 中的 `AssistantController` 负责装配：按 `config.json` 的 `assistant
 
 问答评测 `AmaiQAEval`（开发用，`amai-memory qa-eval`，见 `docs/qa-eval.md`）：在真实记忆的只读副本上出题，让题目经过同一个 `AssistantSession`（不读屏幕、时钟固定），再由独立的本地模型按固定的评分规则判定。只依赖 AmaiCore、AmaiMemory 与 AmaiAssistant；Judge 用的纯文本模型由 `AmaiInference/MLXTextChatModel` 加载，不进入 App 的模型登记。
 
-统一 Quality Benchmark `AmaiBenchmark`（开发用，`amai-bench`，见 `docs/benchmark.md`）：用合成数据与脚本化的设备活动驱动包里的实现代码（采集器、旧管线的抽取与整理作为基线、新管线的 Bridge 与记忆生成、问答管线），复用 `AmaiMemoryEval` 与 `AmaiQAEval` 的评分，每个指标标明 Ground Truth 来源，支持重复运行与版本间对比。依赖所有层，但 App 不链接它。
+统一 Benchmark `AmaiBenchmark`（开发用，`amai-bench`，见 `docs/benchmark.md`；2026-12-13 重新设计）：四个评价维度（完整性、正确性、资源效率、下游有效性）、十五个评价项。用带事实 ID 的合成场景与控制变量的压力实验驱动应用正式运行的代码——事件触发与窗口级采集、Bridge、主数据库（概览、检索、访问控制）、记忆生成、助手问答——模拟的只有操作系统一侧；按事实追踪信息漏斗（从屏幕到问答的十级），每个指标标明 Ground Truth 来源，隐私违规是硬性条件，不计算总分。旧版评测与 v0.2.1 的旧管线基线在 `Legacy/`（`amai-bench legacy`），复用 `AmaiMemoryEval` 与 `AmaiQAEval`。为了观测 Agent 实际读到的内容，`AmaiAgent.AgentTool` 多了一个旁听用的 `observed(by:)`，应用不使用。依赖所有层，但 App 不链接它。
 
 ### 2.7 主数据库、Bridge 与记忆生成（ADR-0013 / 0014 / 0015 / 0016）
 
