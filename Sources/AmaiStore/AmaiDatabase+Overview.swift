@@ -284,18 +284,29 @@ extension AmaiDatabase {
         }
         diagnostics.visibleCaptures = timeline.steps.count
         let shown = timeline.steps.compactMap(\.observationId) + timeline.background.map(\.observationId)
-        timeline.drafts = try overviewDrafts(observations: shown, visibility: visibility, in: db)
+        let annotations = try overviewAnnotations(
+            observations: shown, visibility: visibility, budget: budget, parameters: parameters, in: db
+        )
+        timeline.drafts = annotations.drafts
+        timeline.labels = annotations.labels
         return timeline
     }
 
-    /// 哪些行落在输入框里（尚未发送的草稿）：感知数据标识 → 内容块标识。
+    /// 概览里的行需要的两种标注，都来自辅助功能内容，一起算（每一对内容只读一次）：
     ///
-    /// 判定规则与 `get_observation` 的标记相同（`DraftGeometry`）。只看访问主体能看到的块：
-    /// 输入框的范围也只取可见的辅助功能块，与 `get_observation` 给同一个主体看到的标记一致。
-    /// 只有读到辅助功能内容的感知数据可能有草稿，其余不查。
-    static func overviewDrafts(observations: [String], visibility: Visibility, in db: Database) throws -> [String: Set<Int64>] {
-        guard !observations.isEmpty else { return [:] }
+    /// - `drafts`：哪些行落在输入框里（尚未发送的草稿）：感知数据标识 → 内容块标识。
+    ///   判定规则与 `get_observation` 的标记相同（`DraftGeometry`）。
+    /// - `labels`：识别出的一行所在的界面元素的辅助功能文字（`ElementLabels`）：感知数据标识 → 识别行的块标识 → 标签。
+    ///   摘录用标签代替这一行（聊天消息因此带上发言人）。
+    ///
+    /// 只看访问主体能看到的块：输入框的范围、标签都只取可见的辅助功能块，与 `get_observation` 给同一个主体看到的一致。
+    /// 只有读到辅助功能内容的感知数据可能有标注，其余不查。
+    static func overviewAnnotations(
+        observations: [String], visibility: Visibility, budget: OverviewBudget, parameters: OverviewParameters, in db: Database
+    ) throws -> (drafts: [String: Set<Int64>], labels: [String: [Int64: OverviewTimeline.Label]]) {
+        guard !observations.isEmpty else { return ([:], [:]) }
         var drafts: [String: Set<Int64>] = [:]
+        var labels: [String: [Int64: OverviewTimeline.Label]] = [:]
         let rows = try Row.fetchAll(
             db,
             sql: """
@@ -307,23 +318,40 @@ extension AmaiDatabase {
         // 画面不变时每次感知都是同一对内容（真实数据：两小时 3604 条感知数据只有 1085 份不同的辅助功能内容），
         // 同一对内容的结果相同：按这一对缓存，每份内容只读一次。
         struct Pair: Hashable { let ax: Int64, text: Int64? }
-        var computed: [Pair: Set<Int64>] = [:]
+        struct Computed { var drafts: Set<Int64> = [], labels: [Int64: OverviewTimeline.Label] = [:] }
+        var computed: [Pair: Computed] = [:]
         for row in rows {
             let pair = Pair(ax: row["ax_content_id"], text: row["text_content_id"])
             if computed[pair] == nil {
+                var entry = Computed()
                 let ax = try Self.blocks(of: pair.ax, in: db).filter { visibility.allows($0.privacyLevel?.rawValue) }
-                if ax.contains(where: \.isEditable) {
-                    let text = try pair.text.map { try Self.blocks(of: $0, in: db) } ?? []
-                    let boxes = DraftGeometry.inputBoxes(in: ax)
-                    computed[pair] = Set((ax + text.filter { visibility.allows($0.privacyLevel?.rawValue) })
-                        .filter { DraftGeometry.isDraft($0, inputBoxes: boxes) }.map(\.id))
-                } else {
-                    computed[pair] = []
+                let wantsLabels = parameters.labelExtraScalars > 0 && pair.text != nil && !ax.isEmpty
+                let hasInput = ax.contains(where: \.isEditable)
+                if hasInput || wantsLabels {
+                    let text = try pair.text.map { try Self.blocks(of: $0, in: db) }?
+                        .filter { visibility.allows($0.privacyLevel?.rawValue) } ?? []
+                    if hasInput {
+                        let boxes = DraftGeometry.inputBoxes(in: ax)
+                        entry.drafts = Set((ax + text).filter { DraftGeometry.isDraft($0, inputBoxes: boxes) }.map(\.id))
+                    }
+                    if wantsLabels {
+                        let found = ElementLabels.labels(
+                            for: text, among: ax,
+                            maxExtraScalars: parameters.labelExtraScalars, maxHeightMultiple: parameters.labelHeightMultiple
+                        )
+                        for (line, element) in found {
+                            let measure = OverviewText.measure(element.text, limit: parameters.maxLineScalars, budget: budget)
+                            entry.labels[line] = OverviewTimeline.Label(id: element.id, units: Int32(clamping: measure.units))
+                        }
+                    }
                 }
+                computed[pair] = entry
             }
-            if let ids = computed[pair], !ids.isEmpty { drafts[row["id"], default: []].formUnion(ids) }
+            guard let entry = computed[pair] else { continue }
+            if !entry.drafts.isEmpty { drafts[row["id"], default: []].formUnion(entry.drafts) }
+            if !entry.labels.isEmpty { labels[row["id"]] = entry.labels }
         }
-        return drafts
+        return (drafts, labels)
     }
 
     private static func jsonArray(_ ids: [Int64]) -> String {

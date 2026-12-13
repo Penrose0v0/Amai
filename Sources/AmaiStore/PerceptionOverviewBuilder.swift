@@ -35,6 +35,10 @@ struct OverviewParameters: Sendable, Equatable {
     var referencePerContext = true
     /// 窗口级采集里没有焦点的可见窗口：它们新出现的文字按窗口列在段下（"后台"），至多占预算的这个比例。0 表示不列。
     var backgroundShare = 0.15
+    /// 摘录用这一行所在界面元素的辅助功能文字（"标签"，见 `ElementLabels`）代替识别出的那一行：聊天消息因此带上发言人。
+    /// 只换已经选中的行的文字，不参与切分、新增内容的计数与选行。标签比这一行最多多出这么多字符；0 表示不换。
+    var labelExtraScalars = ElementLabels.maxExtraScalars
+    var labelHeightMultiple = ElementLabels.maxHeightMultiple
 }
 
 /// 一段时间的采集，**已经按访问主体过滤**：只含该主体看得到的采集、窗口字段与内容块。
@@ -88,9 +92,23 @@ struct OverviewTimeline: Sendable {
     /// 落在输入框里的行（尚未发送的草稿）：感知数据标识 → 内容块标识。按感知数据记，因为同一行文字在别处可能是已发出的消息。
     var drafts: [String: Set<Int64>] = [:]
 
+    /// 识别出的一行所在界面元素的辅助功能文字：它的内容块标识，与按摘录写出来（截断之后）的开销。
+    struct Label: Sendable, Equatable {
+        var id: Int64
+        var units: Int32
+    }
+
+    /// 摘录时代替识别行的标签：感知数据标识 → 识别行的块标识 → 标签。按感知数据记：同一行文字换一个画面就可能在另一个元素里。
+    var labels: [String: [Int64: Label]] = [:]
+
     func isDraft(_ block: Int32, in observation: String?) -> Bool {
         guard let observation, let ids = drafts[observation] else { return false }
         return ids.contains(blocks[Int(block)].id)
+    }
+
+    func label(_ block: Int32, in observation: String?) -> Label? {
+        guard let observation, let found = labels[observation] else { return nil }
+        return found[blocks[Int(block)].id]
     }
 }
 
@@ -116,8 +134,7 @@ enum OverviewBuilder {
         work.merge()
         let plan = work.allocate()
         let wanted = plan.flatMap { piece in
-            piece.lines.map { timeline.blocks[Int(work.novel[$0].block)].id }
-                + piece.background.map { timeline.blocks[Int(work.backgroundNovel[$0.line].block)].id }
+            piece.lines.map { work.shown(line: $0).id } + piece.background.map { work.shown(background: $0.line).id }
         }
         let found = try texts(wanted)
         var overview = work.assemble(plan, texts: found)
@@ -583,6 +600,25 @@ enum OverviewBuilder {
 
         private var draftUnits: Int { budget.units(of: OverviewText.draftMarkText) }
 
+        /// 这一行写出来时用哪个内容块的文字、开销多少：有标签（`ElementLabels`）时是标签，否则是识别出的这一行本身。
+        func shown(line index: Int) -> (id: Int64, units: Int) {
+            let entry = novel[index]
+            let block = timeline.blocks[Int(entry.block)]
+            if let label = timeline.label(entry.block, in: timeline.steps[Int(entry.step)].observationId) {
+                return (label.id, Int(label.units))
+            }
+            return (block.id, Int(block.units))
+        }
+
+        func shown(background index: Int) -> (id: Int64, units: Int) {
+            let entry = backgroundNovel[index]
+            let block = timeline.blocks[Int(entry.block)]
+            if let label = timeline.label(entry.block, in: timeline.background[Int(entry.surface)].observationId) {
+                return (label.id, Int(label.units))
+            }
+            return (block.id, Int(block.units))
+        }
+
         /// 段内取 `count` 行。`excerptPerContext` 时先给每个有新增内容的窗口各一行（它得分最高的一行），
         /// 行数不够分给所有窗口时取得分高的窗口（并列取先出现的）；之后的行按 `layered` 分层，与已选的不重复。
         private func pick(_ count: Int, in range: Range<Int>) -> [Int] {
@@ -673,12 +709,12 @@ enum OverviewBuilder {
         private func backgroundWindow(_ entry: (line: Int, count: Int), texts: [Int64: String]) -> PerceptionOverview.BackgroundWindow? {
             let item = backgroundNovel[entry.line]
             let surface = timeline.background[Int(item.surface)]
-            let block = timeline.blocks[Int(item.block)]
+            let shownId = shown(background: entry.line).id
             let context = surface.context >= 0 ? timeline.contexts[Int(surface.context)] : OverviewTimeline.Context()
             var excerpt: PerceptionOverview.Excerpt?
-            if let text = texts[block.id] {
+            if let text = texts[shownId] {
                 excerpt = PerceptionOverview.Excerpt(
-                    blockId: block.id, observationId: surface.observationId,
+                    blockId: shownId, observationId: surface.observationId,
                     time: Date(timeIntervalSince1970: timeline.steps[Int(surface.step)].time),
                     text: OverviewText.clipped(text, parameters.maxLineScalars), isDraft: isBackgroundDraft(entry.line)
                 )
@@ -698,21 +734,21 @@ enum OverviewBuilder {
                 appName: context.appName, bundleId: context.bundleId, windowTitle: context.windowTitle,
                 observationId: surface.observationId, newBlockCount: entry.count, excerpt: nil
             )
-            let block = timeline.blocks[Int(item.block)]
+            let shown = shown(background: entry.line)
             let prefix = OverviewText.excerptPrefix(
-                time: Date(timeIntervalSince1970: timeline.steps[Int(surface.step)].time), blockId: block.id, style: style
+                time: Date(timeIntervalSince1970: timeline.steps[Int(surface.step)].time), blockId: shown.id, style: style
             )
-            return budget.units(of: OverviewText.backgroundLine(window)) + budget.units(of: prefix) + Int(block.units) + budget.units(of: "\n")
+            return budget.units(of: OverviewText.backgroundLine(window)) + budget.units(of: prefix) + shown.units + budget.units(of: "\n")
                 + (isBackgroundDraft(entry.line) ? draftUnits : 0)
         }
 
         private func lineUnits(_ index: Int) -> Int {
             let entry = novel[index]
-            let block = timeline.blocks[Int(entry.block)]
+            let shown = shown(line: index)
             let prefix = OverviewText.excerptPrefix(
-                time: Date(timeIntervalSince1970: timeline.steps[Int(entry.step)].time), blockId: block.id, style: style
+                time: Date(timeIntervalSince1970: timeline.steps[Int(entry.step)].time), blockId: shown.id, style: style
             )
-            return budget.units(of: prefix) + Int(block.units) + budget.units(of: "\n") + (isDraft(index) ? draftUnits : 0)
+            return budget.units(of: prefix) + shown.units + budget.units(of: "\n") + (isDraft(index) ? draftUnits : 0)
         }
 
         private var alive: [Int] {
@@ -855,11 +891,11 @@ enum OverviewBuilder {
             let segments = plans.enumerated().map { position, plan in
                 let excerpts = plan.lines.compactMap { index -> PerceptionOverview.Excerpt? in
                     let entry = novel[index]
-                    let block = timeline.blocks[Int(entry.block)]
+                    let shownId = shown(line: index).id
                     let step = timeline.steps[Int(entry.step)]
-                    guard let text = texts[block.id], let observation = step.observationId else { return nil }
+                    guard let text = texts[shownId], let observation = step.observationId else { return nil }
                     return PerceptionOverview.Excerpt(
-                        blockId: block.id, observationId: observation, time: Date(timeIntervalSince1970: step.time),
+                        blockId: shownId, observationId: observation, time: Date(timeIntervalSince1970: step.time),
                         text: OverviewText.clipped(text, parameters.maxLineScalars), isDraft: isDraft(index)
                     )
                 }
