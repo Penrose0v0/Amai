@@ -1,0 +1,337 @@
+// Package transport 是 Host 对外的传输层：Unix socket 与 TLS 的监听、Connect 处理器与拦截器、
+// 会话服务（握手、配对、挑战、登录）、图像上传端点，以及给本机命令行用的管理端点
+// （docs/host-client-architecture.md §6.1–§6.3、§7.6；E19 的实测结论）。
+//
+// 这是唯一把认证结果变成设备与访问主体的地方：拦截器从连接与请求头得出调用方，放进 context；
+// 之后的处理器只从 context 里取，不读请求体里的任何身份声明。
+//
+// 日志只有方法名、设备标识、耗时、结果类别与字节数。绝不记录请求或响应的内容。
+package transport
+
+import (
+	"context"
+	"crypto/tls"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net"
+	"net/http"
+	"os"
+	"runtime"
+	"sync"
+	"time"
+
+	"connectrpc.com/connect"
+
+	"github.com/Penrose0v0/Amai/host/gen/amai/v1/amaiv1connect"
+	"github.com/Penrose0v0/Amai/host/internal/auth"
+	"github.com/Penrose0v0/Amai/host/internal/store"
+)
+
+const (
+	// ProtocolVersion 是这个 Host 说的协议版本；MinClientProtocolVersion 是它接受的最低 Client 协议版本。
+	ProtocolVersion          = 1
+	MinClientProtocolVersion = 1
+	// ProtocolVersionHeader：Client 在每个请求上声明自己的协议版本（Hello 除外：它本身就是用来协商版本的）。
+	ProtocolVersionHeader = "Amai-Protocol-Version"
+
+	// DefaultMaxRequestBytes：一个 RPC 请求体的上限。
+	DefaultMaxRequestBytes = 8 << 20
+	// DefaultMaxBlobBytes：一张上传图像的上限（与图像编解码的上限相同）。
+	DefaultMaxBlobBytes = 32 << 20
+	// DefaultPerDeviceConcurrency：每台设备同时在处理的请求数上限。
+	DefaultPerDeviceConcurrency = 4
+	// DefaultAnonymousConcurrency：没有认证的请求（握手、配对、挑战、登录）同时在处理的总数上限。
+	DefaultAnonymousConcurrency = 32
+)
+
+// BlobStore 是图像上传端点用到的存储接口（*store.Store 满足它）。
+type BlobStore interface {
+	StageImage(ctx context.Context, sha256Hex, contentType string, data []byte) (store.StagedImage, error)
+	HasStagedImage(sha256Hex, contentType string) bool
+}
+
+// HelloInfo 是握手响应里 Host 一侧的信息。
+type HelloInfo struct {
+	HostVersion         string
+	Capabilities        []string
+	MinRedactionVersion int
+	L4RulesVersion      string
+}
+
+// Config 是传输层的配置。
+type Config struct {
+	// SocketPath：Unix socket 的路径；为空时不开。TCPAddr：TLS 的监听地址（如 "127.0.0.1:47800"）；为空时不开。
+	// 两者至少开一个。
+	SocketPath string
+	TCPAddr    string
+	// Identity：TLS 用的 Host 身份；开 TCP 时必需。
+	Identity *auth.HostIdentity
+	// AdvertisedAddresses：配对信息里给设备的地址候选；为空时用实际的监听地址。
+	AdvertisedAddresses []string
+
+	Auth   *auth.Service
+	Blobs  BlobStore
+	Ingest amaiv1connect.IngestServiceHandler
+	Hello  HelloInfo
+	// Status 返回不含内容的诊断状态（doctor 用）；为 nil 时管理端点报告不可用。
+	Status func(ctx context.Context) (any, error)
+
+	Logger *slog.Logger
+	Now    func() time.Time
+
+	MaxRequestBytes      int
+	MaxBlobBytes         int64
+	PerDeviceConcurrency int
+	AnonymousConcurrency int
+}
+
+// Server 是启动后的传输层。
+type Server struct {
+	cfg     Config
+	log     *slog.Logger
+	now     func() time.Time
+	handler http.Handler
+	limits  *limiter
+
+	mu        sync.Mutex
+	unixLn    net.Listener
+	tcpLn     net.Listener
+	servers   []*http.Server
+	serveErrs chan error
+	started   bool
+}
+
+// New 装配处理器。不开始监听。
+func New(cfg Config) (*Server, error) {
+	if cfg.Auth == nil || cfg.Blobs == nil || cfg.Ingest == nil {
+		return nil, errors.New("transport: auth, blob store and ingest service are required")
+	}
+	if cfg.SocketPath == "" && cfg.TCPAddr == "" {
+		return nil, errors.New("transport: neither a unix socket nor a TCP address is configured")
+	}
+	if cfg.TCPAddr != "" && cfg.Identity == nil {
+		return nil, errors.New("transport: a host identity is required to listen on TCP")
+	}
+	if cfg.Logger == nil {
+		cfg.Logger = slog.Default()
+	}
+	if cfg.Now == nil {
+		cfg.Now = time.Now
+	}
+	if cfg.MaxRequestBytes <= 0 {
+		cfg.MaxRequestBytes = DefaultMaxRequestBytes
+	}
+	if cfg.MaxBlobBytes <= 0 {
+		cfg.MaxBlobBytes = DefaultMaxBlobBytes
+	}
+	if cfg.PerDeviceConcurrency <= 0 {
+		cfg.PerDeviceConcurrency = DefaultPerDeviceConcurrency
+	}
+	if cfg.AnonymousConcurrency <= 0 {
+		cfg.AnonymousConcurrency = DefaultAnonymousConcurrency
+	}
+	s := &Server{cfg: cfg, log: cfg.Logger, now: cfg.Now, limits: newLimiter(cfg.PerDeviceConcurrency, cfg.AnonymousConcurrency)}
+	s.handler = s.routes()
+	return s, nil
+}
+
+// Handler 返回装配好的 HTTP 处理器（测试用）。
+func (s *Server) Handler() http.Handler { return s.handler }
+
+func (s *Server) routes() http.Handler {
+	options := connect.WithHandlerOptions(
+		connect.WithInterceptors(&interceptor{server: s}),
+		connect.WithReadMaxBytes(s.cfg.MaxRequestBytes),
+		// 拦截器之外的 panic（编解码等）也不让进程崩溃；值不进日志（可能带内容）。
+		connect.WithRecover(func(_ context.Context, spec connect.Spec, _ http.Header, _ any) error {
+			s.log.Error("rpc panic", "method", spec.Procedure)
+			return connect.NewError(connect.CodeInternal, errors.New("internal error"))
+		}),
+	)
+	mux := http.NewServeMux()
+	mux.Handle(amaiv1connect.NewSessionServiceHandler(&sessionService{server: s}, options))
+	mux.Handle(amaiv1connect.NewIngestServiceHandler(s.cfg.Ingest, options))
+	mux.Handle("PUT /v1/blobs/{sha256}", s.guard("PUT /v1/blobs", auth.RoleSensor, s.putBlob))
+	mux.Handle("HEAD /v1/blobs/{sha256}", s.guard("HEAD /v1/blobs", auth.RoleSensor, s.headBlob))
+	mux.Handle("POST /v1/admin/pairing-codes", s.guard("POST /v1/admin/pairing-codes", auth.RoleOwner, s.createPairingCode))
+	mux.Handle("GET /v1/admin/status", s.guard("GET /v1/admin/status", auth.RoleOwner, s.status))
+	return mux
+}
+
+// Listen 打开配置的监听。任何一个打不开都返回错误，并关掉已经打开的。
+func (s *Server) Listen() error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.cfg.SocketPath != "" {
+		ln, err := listenUnix(s.cfg.SocketPath)
+		if err != nil {
+			return err
+		}
+		s.unixLn = ln
+	}
+	if s.cfg.TCPAddr != "" {
+		ln, err := net.Listen("tcp", s.cfg.TCPAddr)
+		if err != nil {
+			if s.unixLn != nil {
+				_ = s.unixLn.Close()
+				_ = os.Remove(s.cfg.SocketPath)
+				s.unixLn = nil
+			}
+			return fmt.Errorf("transport: listen on %s: %w", s.cfg.TCPAddr, err)
+		}
+		s.tcpLn = ln
+	}
+	return nil
+}
+
+// SocketPath 返回 Unix socket 的路径；没有开时为空。
+func (s *Server) SocketPath() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.unixLn == nil {
+		return ""
+	}
+	return s.cfg.SocketPath
+}
+
+// TCPAddr 返回 TLS 实际监听的地址（配置里端口为 0 时是系统分配的端口）；没有开时为空。
+func (s *Server) TCPAddr() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.tcpLn == nil {
+		return ""
+	}
+	return s.tcpLn.Addr().String()
+}
+
+// Addresses 返回配对信息里给设备的地址候选。
+func (s *Server) Addresses() []string {
+	if len(s.cfg.AdvertisedAddresses) > 0 {
+		return append([]string(nil), s.cfg.AdvertisedAddresses...)
+	}
+	if addr := s.TCPAddr(); addr != "" {
+		return []string{addr}
+	}
+	return nil
+}
+
+func (s *Server) newHTTPServer() *http.Server {
+	return &http.Server{
+		Handler:           s.handler,
+		ReadHeaderTimeout: 10 * time.Second,
+		ReadTimeout:       5 * time.Minute,
+		IdleTimeout:       2 * time.Minute,
+		MaxHeaderBytes:    64 << 10,
+		// 对端信息在建立连接时取一次，随连接的 context 传给每个请求。
+		ConnContext: func(ctx context.Context, conn net.Conn) context.Context {
+			if tlsConn, ok := conn.(*tls.Conn); ok {
+				conn = tlsConn.NetConn()
+			}
+			return auth.WithPeer(ctx, auth.PeerOf(conn))
+		},
+		// 标准库的服务器日志（握手失败等）不含请求内容，但格式不受控：只留类别。
+		ErrorLog: slog.NewLogLogger(discardHandler{}, slog.LevelDebug),
+	}
+}
+
+// Start 开始在已经打开的监听上服务。立即返回；监听出错（不是正常关闭）时错误从 Wait 返回。
+func (s *Server) Start() error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.started {
+		return errors.New("transport: already started")
+	}
+	if s.unixLn == nil && s.tcpLn == nil {
+		return errors.New("transport: Listen was not called")
+	}
+	s.started = true
+	s.serveErrs = make(chan error, 2)
+	if s.unixLn != nil {
+		server := s.newHTTPServer()
+		// Unix socket 上是明文：HTTP/1.1，以及不加密的 HTTP/2（给会说 h2c 的客户端）。
+		protocols := new(http.Protocols)
+		protocols.SetHTTP1(true)
+		protocols.SetUnencryptedHTTP2(true)
+		server.Protocols = protocols
+		s.servers = append(s.servers, server)
+		ln := s.unixLn
+		go func() { s.serveErrs <- serveResult(server.Serve(ln)) }()
+	}
+	if s.tcpLn != nil {
+		server := s.newHTTPServer()
+		server.TLSConfig = &tls.Config{
+			MinVersion:   tls.VersionTLS13,
+			Certificates: []tls.Certificate{s.cfg.Identity.Certificate},
+			NextProtos:   []string{"h2", "http/1.1"},
+		}
+		s.servers = append(s.servers, server)
+		ln := s.tcpLn
+		go func() { s.serveErrs <- serveResult(server.ServeTLS(ln, "", "")) }()
+	}
+	return nil
+}
+
+func serveResult(err error) error {
+	if errors.Is(err, http.ErrServerClosed) {
+		return nil
+	}
+	return err
+}
+
+// Wait 等到某个监听停止服务。正常关闭返回 nil。
+func (s *Server) Wait() error {
+	s.mu.Lock()
+	errs, n := s.serveErrs, len(s.servers)
+	s.mu.Unlock()
+	var first error
+	for i := 0; i < n; i++ {
+		if err := <-errs; err != nil && first == nil {
+			first = err
+		}
+	}
+	return first
+}
+
+// Shutdown 优雅关闭：停止接收新连接，等在途的请求结束；ctx 到期时强行关闭剩下的连接。最后删掉 socket 文件。
+func (s *Server) Shutdown(ctx context.Context) error {
+	s.mu.Lock()
+	servers := append([]*http.Server(nil), s.servers...)
+	unixLn, tcpLn, started := s.unixLn, s.tcpLn, s.started
+	s.mu.Unlock()
+	var errs []error
+	if !started {
+		// 打开了监听但还没开始服务。
+		for _, ln := range []net.Listener{unixLn, tcpLn} {
+			if ln != nil {
+				_ = ln.Close()
+			}
+		}
+	}
+	var wg sync.WaitGroup
+	results := make([]error, len(servers))
+	for i, server := range servers {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if err := server.Shutdown(ctx); err != nil {
+				_ = server.Close()
+				results[i] = err
+			}
+		}()
+	}
+	wg.Wait()
+	errs = append(errs, results...)
+	if unixLn != nil && runtime.GOOS != "windows" {
+		_ = os.Remove(s.cfg.SocketPath)
+	}
+	return errors.Join(errs...)
+}
+
+// discardHandler 丢弃一切（标准库服务器的内部日志）。
+type discardHandler struct{}
+
+func (discardHandler) Enabled(context.Context, slog.Level) bool  { return false }
+func (discardHandler) Handle(context.Context, slog.Record) error { return nil }
+func (d discardHandler) WithAttrs([]slog.Attr) slog.Handler      { return d }
+func (d discardHandler) WithGroup(string) slog.Handler           { return d }
