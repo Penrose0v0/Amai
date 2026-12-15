@@ -117,7 +117,7 @@ func applySettingsField(h *store.HostSettings, in *amaiv1.HostSettings, path str
 		if err != nil {
 			return err
 		}
-		raw, err := json.Marshal(config)
+		raw, err := marshalModel(config)
 		if err != nil {
 			return err
 		}
@@ -158,6 +158,9 @@ func applySettingsField(h *store.HostSettings, in *amaiv1.HostSettings, path str
 	}
 	return nil
 }
+
+// marshalModel 是设置表里记忆模型配置的写法（JSON）。
+func marshalModel(config modelconfig.Configuration) ([]byte, error) { return json.Marshal(config) }
 
 func intFrom32(v *int32) *int {
 	if v == nil {

@@ -151,3 +151,39 @@ func (s privacyService) SetRetention(
 	}
 	return connectResponse(&amaiv1.SetRetentionResponse{SettingsVersion: snap.Version}), nil
 }
+
+// SyncAssistantGrants 整体替换内置助手的授权（对应 AmaiDatabase.syncAssistantGrants）。范围只能是助手的范围
+// （六个记忆分区、活动、屏幕历史），等级只能是 L0–L2；同一个范围不能出现两次。写入在存储层的一个事务里完成。
+func (s privacyService) SyncAssistantGrants(
+	ctx context.Context, req *connect.Request[amaiv1.SyncAssistantGrantsRequest],
+) (*connect.Response[amaiv1.SyncAssistantGrantsResponse], error) {
+	if err := s.owner(ctx); err != nil {
+		return nil, err
+	}
+	allowed := map[domain.AccessScope]bool{}
+	for _, scope := range domain.AssistantScopes() {
+		allowed[scope] = true
+	}
+	ceilings := map[domain.AccessScope]domain.PrivacyLevel{}
+	for _, c := range req.Msg.GetCeilings() {
+		scope, ok := domain.ParseAccessScope(c.GetScope())
+		if !ok || !allowed[scope] {
+			return nil, invalid("scope must be observation, activity or memory:<category>")
+		}
+		if _, dup := ceilings[scope]; dup {
+			return nil, invalid("scope " + c.GetScope() + " appears more than once")
+		}
+		level, err := requireLevel(c.GetMaxLevel(), "max_level")
+		if err != nil {
+			return nil, err
+		}
+		if level > domain.Sensitive {
+			return nil, invalid("max_level must be L0, L1 or L2 for the assistant")
+		}
+		ceilings[scope] = level
+	}
+	if err := s.store.SyncAssistantGrants(ctx, domain.NewAssistantAccess(ceilings), s.now()); err != nil {
+		return nil, s.fail("SyncAssistantGrants", err)
+	}
+	return connectResponse(&amaiv1.SyncAssistantGrantsResponse{}), nil
+}

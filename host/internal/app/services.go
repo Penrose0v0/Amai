@@ -60,8 +60,16 @@ func (h *Host) classifierAvailability(ctx context.Context) privacy.Availability 
 			}
 			return selection.Model
 		},
-		// ChatGPT 订阅的会话还没有接进 Host（登录流程属于 Client 的界面）：这里没有会话，ChatGPT 订阅不可用。
-		ChatGPTModel:       nil,
+		ChatGPTModel: func() llm.Model {
+			if config.Mode != modelconfig.ModeChatGPTPlan {
+				return nil
+			}
+			selection, err := modelconfig.Select(config, modelconfig.Dependencies{ChatGPT: h.chatgpt})
+			if err != nil {
+				return nil
+			}
+			return selection.Model
+		},
 		TemporaryDirectory: filepath.Join(h.cfg.DataDir, "tmp"),
 	})
 }
@@ -184,7 +192,8 @@ func (a *assistantHolder) build(ctx context.Context, snap store.SettingsSnapshot
 		model = m
 	} else {
 		selection, err := modelconfig.Select(memoryModelConfiguration(snap.Settings), modelconfig.Dependencies{
-			Secrets: h.secrets, Inference: h.inference, LocalModelTag: snap.Settings.LocalModelTag, LocalPriority: inference.PriorityInteractive,
+			Secrets: h.secrets, ChatGPT: h.chatgpt, Inference: h.inference, LocalModelTag: snap.Settings.LocalModelTag,
+			LocalPriority: inference.PriorityInteractive,
 		})
 		if err != nil {
 			var u *modelconfig.Unavailable

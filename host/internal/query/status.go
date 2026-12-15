@@ -72,6 +72,14 @@ func (s statusService) GetStatus(
 			generation.LastErrorCategory = string(run.Status)
 		}
 	}
+	if s.report != nil {
+		if report, ok := s.report(ctx); ok {
+			generation.EngineReadiness = report.Readiness
+			generation.AgentRuns, generation.FallbackRuns = int32(report.AgentRuns), int32(report.FallbackRuns)
+			generation.ConsecutiveFailures = int32(report.ConsecutiveFailures)
+			generation.LastRunTime = tsPtr(report.LastRunAt)
+		}
+	}
 	out.MemoryGeneration = generation
 
 	classification, err := s.store.PrivacyClassificationStatus(ctx, now, classificationMaxAttempts)

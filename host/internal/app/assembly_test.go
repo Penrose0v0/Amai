@@ -176,6 +176,19 @@ func TestAssembly_AssistantAndQueryGoThroughTheTransport(t *testing.T) {
 		t.Fatalf("sessions %+v %v", list, err)
 	}
 
+	// 模型账户服务经同一个传输层：Host 有唯一的 ChatGPT 会话（未登录）；助手授权的整体同步。
+	accounts := amaiv1connect.NewModelAccountServiceClient(th.local.HTTP, th.local.BaseURL, owner)
+	if account, err := accounts.GetChatGPTAccount(ctxBg, connect.NewRequest(&amaiv1.GetChatGPTAccountRequest{})); err != nil ||
+		account.Msg.GetAccount().GetSignedIn() || account.Msg.GetManageUsageUrl() == "" {
+		t.Fatalf("chatgpt account: %+v %v", account, err)
+	}
+	if _, err := amaiv1connect.NewPrivacyServiceClient(th.local.HTTP, th.local.BaseURL, owner).SyncAssistantGrants(ctxBg,
+		connect.NewRequest(&amaiv1.SyncAssistantGrantsRequest{Ceilings: []*amaiv1.AssistantGrantCeiling{
+			{Scope: "memory:work", MaxLevel: amaiv1.PrivacyLevel_PRIVACY_LEVEL_L1},
+		}})); err != nil {
+		t.Fatalf("sync assistant grants: %v", err)
+	}
+
 	// 只有 sensor 角色的设备：助手 PERMISSION_DENIED，查询没有读取主体（UNAUTHENTICATED），图像端点 401。
 	_, sensorToken := th.pairDevice(auth.RoleSensor)
 	sensor := connect.WithInterceptors(headerInterceptor{sensorToken})

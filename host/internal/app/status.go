@@ -43,6 +43,8 @@ type Status struct {
 	// MemoryGeneration：是否装了记忆生成、是否正在运行。
 	MemoryGenerationInstalled bool `json:"memory_generation_installed"`
 	MemoryGenerationRunning   bool `json:"memory_generation_running"`
+	// MemoryGenerationOffForProcess：以 --memory-generation=off 启动（本次进程不生成记忆，设置表不变）。
+	MemoryGenerationOffForProcess bool `json:"memory_generation_off_for_process,omitempty"`
 }
 
 // BackupStatus 是备份的状态。只有路径、数量、时间与序号。
@@ -203,6 +205,7 @@ func (h *Host) Status(ctx context.Context) (*Status, error) {
 	}
 	out.AssistantAvailable, out.AssistantReason = h.assistant.available(ctx)
 	out.MemoryGenerationInstalled, out.MemoryGenerationRunning = h.memgenReal, h.memgen.Running()
+	out.MemoryGenerationOffForProcess = h.cfg.MemoryGenerationOff
 	out.Store = StoreStatus{
 		Captures: statistics.Captures, Observations: statistics.Observations, Blocks: statistics.Blocks,
 		DeferredObservations: statistics.DeferredObservations, FileBytes: statistics.FileBytes,

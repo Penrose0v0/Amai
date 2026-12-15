@@ -12,6 +12,7 @@ import (
 	amaiv1 "github.com/Penrose0v0/Amai/host/gen/amai/v1"
 	"github.com/Penrose0v0/Amai/host/internal/llm/modelconfig"
 	"github.com/Penrose0v0/Amai/host/internal/memorygen"
+	"github.com/Penrose0v0/Amai/host/internal/query"
 	"github.com/Penrose0v0/Amai/host/internal/store"
 )
 
@@ -99,6 +100,12 @@ type schedulerGeneration struct {
 	base       context.Context
 	cancelBase context.CancelFunc
 
+	// readiness：最近一次算出的引擎可用性与算出的时刻（本机模型要问推理服务，状态查询每 2 秒一次，不必每次都问）。
+	readinessMu   sync.Mutex
+	readinessKey  string
+	readinessAt   time.Time
+	readinessLast amaiv1.MemoryEngineReadiness
+
 	mu sync.Mutex
 	// started：Start 之后、Stop 之前。looping：调度器的定时运行开着（由同步协程改动）。
 	started bool
@@ -135,11 +142,12 @@ func memoryLanguage(name string) memorygen.Language {
 	return memorygen.DefaultLanguage
 }
 
-// engineFactory 按设置造出引擎工厂：凭据、推理服务、本机模型标签都来自 Host。ChatGPT 订阅的会话还没有接进 Host，
-// 选它时按"不可用"处理（与按需分类相同）。
+// engineFactory 按设置造出引擎工厂：凭据、ChatGPT 会话、推理服务、本机模型标签都来自 Host。
 func (g *schedulerGeneration) engineFactory(settings store.HostSettings) memorygen.EngineFactory {
 	factory := memorygen.EngineFactory{
-		Models: modelconfig.Dependencies{Secrets: g.deps.Secrets, Inference: g.deps.Inference, LocalModelTag: settings.LocalModelTag},
+		Models: modelconfig.Dependencies{
+			Secrets: g.deps.Secrets, ChatGPT: g.deps.ChatGPT, Inference: g.deps.Inference, LocalModelTag: settings.LocalModelTag,
+		},
 	}
 	if client := g.deps.Inference; client != nil {
 		factory.LocalModelInstalled = func(ctx context.Context, tag string) (bool, error) {
@@ -395,6 +403,63 @@ func (g *schedulerGeneration) RunNow(ctx context.Context) (MemoryGenerationTick,
 		Kind: string(tick.Kind), Mode: string(tick.Mode), Status: tick.Status, Advanced: tick.Advanced,
 		Regeneration: tick.Regeneration, PendingRegenerations: len(pending),
 	}, nil
+}
+
+// readinessTTL：引擎可用性的缓存时长。
+const readinessTTL = 5 * time.Second
+
+// Report 实现 memoryGenerationReporter：引擎此刻能不能用（与 Swift 的 AppModel.scanMemoryGeneration 同样的判断）与运行计数。
+//
+//	本机模型 → 推理服务上有这个模型时 READY，没有（或推理服务不可用）时 LOCAL_MODEL_MISSING
+//	云端模型 → 造不出引擎（没有 Key、找不到 Claude Code……）时 UNAVAILABLE；确认过的引擎就是它时 READY，否则 CLOUD_NOT_CONFIRMED
+func (g *schedulerGeneration) Report(ctx context.Context) (query.GenerationReport, bool) {
+	status := g.scheduler.Status()
+	report := query.GenerationReport{
+		AgentRuns: status.AgentRuns, FallbackRuns: status.FallbackRuns, ConsecutiveFailures: status.ConsecutiveFailures,
+		LastRunAt: status.LastRunAt,
+	}
+	settings, err := g.readSettings(ctx)
+	if err != nil {
+		return report, true
+	}
+	report.Readiness = g.readiness(ctx, settings)
+	return report, true
+}
+
+func (g *schedulerGeneration) readiness(ctx context.Context, settings store.HostSettings) amaiv1.MemoryEngineReadiness {
+	config := memoryModelConfiguration(settings)
+	key := string(settings.MemoryModel) + "|" + settings.LocalModelTag + "|" + confirmedEngine(settings)
+	g.readinessMu.Lock()
+	if key == g.readinessKey && g.now().Sub(g.readinessAt) < readinessTTL {
+		defer g.readinessMu.Unlock()
+		return g.readinessLast
+	}
+	g.readinessMu.Unlock()
+
+	factory := g.engineFactory(settings)
+	var readiness amaiv1.MemoryEngineReadiness
+	if !config.Mode.IsCloud() {
+		readiness = amaiv1.MemoryEngineReadiness_MEMORY_ENGINE_READINESS_LOCAL_MODEL_MISSING
+		if factory.LocalModelInstalled != nil {
+			if installed, err := factory.LocalModelInstalled(ctx, settings.LocalModelTag); err == nil && installed {
+				readiness = amaiv1.MemoryEngineReadiness_MEMORY_ENGINE_READINESS_READY
+			}
+		}
+	} else {
+		name, offDevice, ok := factory.Principal(ctx, config)
+		switch {
+		case !ok || !offDevice:
+			readiness = amaiv1.MemoryEngineReadiness_MEMORY_ENGINE_READINESS_UNAVAILABLE
+		case confirmedEngine(settings) == name:
+			readiness = amaiv1.MemoryEngineReadiness_MEMORY_ENGINE_READINESS_READY
+		default:
+			readiness = amaiv1.MemoryEngineReadiness_MEMORY_ENGINE_READINESS_CLOUD_NOT_CONFIRMED
+		}
+	}
+	g.readinessMu.Lock()
+	g.readinessKey, g.readinessAt, g.readinessLast = key, g.now(), readiness
+	g.readinessMu.Unlock()
+	return readiness
 }
 
 // runtimeHintsFrom 把契约里的上报换成 RuntimeHints。电源档位与 Swift 的判断相同（AppModel.swift:233-243）：

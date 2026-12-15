@@ -143,6 +143,7 @@ type clients struct {
 	settings     amaiv1connect.SettingsServiceClient
 	status       amaiv1connect.StatusServiceClient
 	export       amaiv1connect.ExportServiceClient
+	accounts     amaiv1connect.ModelAccountServiceClient
 }
 
 func (h *harness) as(principal string) clients {
@@ -158,6 +159,7 @@ func (h *harness) as(principal string) clients {
 		settings:     amaiv1connect.NewSettingsServiceClient(c, url),
 		status:       amaiv1connect.NewStatusServiceClient(c, url),
 		export:       amaiv1connect.NewExportServiceClient(c, url),
+		accounts:     amaiv1connect.NewModelAccountServiceClient(c, url),
 	}
 }
 

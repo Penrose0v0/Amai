@@ -37,7 +37,9 @@ import (
 	"github.com/Penrose0v0/Amai/host/internal/ingest"
 	"github.com/Penrose0v0/Amai/host/internal/jobs"
 	"github.com/Penrose0v0/Amai/host/internal/llm"
+	"github.com/Penrose0v0/Amai/host/internal/llm/chatgptplan"
 	"github.com/Penrose0v0/Amai/host/internal/llm/inference"
+	"github.com/Penrose0v0/Amai/host/internal/llm/modelconfig"
 	"github.com/Penrose0v0/Amai/host/internal/mcpserver"
 	"github.com/Penrose0v0/Amai/host/internal/memorygen"
 	"github.com/Penrose0v0/Amai/host/internal/privacy"
@@ -149,6 +151,9 @@ type Config struct {
 	// MemoryGeneration：记忆生成的工厂；为 nil 时用 DefaultMemoryGeneration（memorygen 的调度器，见 memorygen_adapter.go），
 	// NoMemoryGeneration 是空实现。是否生成记忆由设置表里的开关决定，不在这里。
 	MemoryGeneration MemoryGenerationFactory
+	// MemoryGenerationOff：本次进程不运行记忆生成（`amai-host serve --memory-generation=off`）。设置表不变；
+	// 状态里 running 为 false、引擎可用性不设置，"识别人物"返回 GENERATION_DISABLED。给接管演练与截图比对用。
+	MemoryGenerationOff bool
 	// AssistantModel 只供测试：取代按设置选出的助手模型（不经 modelconfig，不发起任何网络调用）。
 	AssistantModel func(settings store.HostSettings) (llm.Model, error)
 
@@ -175,8 +180,10 @@ type Host struct {
 	MCP       *mcpserver.Server
 	Jobs      *jobs.Scheduler
 
-	secrets     secrets.Store
-	inference   *inference.Client
+	secrets   secrets.Store
+	inference *inference.Client
+	// chatgpt 是 Host 里唯一的 ChatGPT 会话（令牌在凭据存储里）：记忆生成、助手、按需分类与登录界面共用。
+	chatgpt     *chatgptplan.Session
 	chat        *store.ChatSessions
 	recall      *store.RecallIndex
 	recallIndex *retrieval.Index
@@ -307,6 +314,8 @@ func Start(ctx context.Context, cfg Config) (*Host, error) {
 		base = secrets.NewMemory()
 	}
 	h.secrets = notifyingSecrets{Store: base, changed: h.assistant.invalidate}
+	// 会话直接用底层的凭据存储：令牌刷新时的写入不必让助手重建（客户端每次调用时向会话取令牌）。
+	h.chatgpt = chatgptplan.NewSession(chatgptplan.DefaultConfiguration(), base)
 	if cfg.Inference != nil {
 		h.inference = inference.NewClient(cfg.Inference.Endpoint, cfg.Inference.Token)
 	}
@@ -341,9 +350,13 @@ func Start(ctx context.Context, cfg Config) (*Host, error) {
 	if factory == nil {
 		factory = DefaultMemoryGeneration
 	}
+	if cfg.MemoryGenerationOff {
+		factory = NoMemoryGeneration
+		h.log.Info("memory generation is off for this process (--memory-generation=off); the settings are unchanged")
+	}
 	mg, err := factory(MemoryGenerationDeps{
 		Store: h.Store, Privacy: h.Privacy, ClassifierAvailability: h.classifierAvailability, Secrets: h.secrets,
-		Inference: h.inference, StartedAt: h.startedAt, Logger: h.log, Now: h.now,
+		ChatGPT: h.chatgpt, Inference: h.inference, StartedAt: h.startedAt, Logger: h.log, Now: h.now,
 	})
 	if err != nil {
 		return fail(fmt.Errorf("app: memory generation: %w", err))
@@ -433,7 +446,7 @@ var queryServices = []string{
 	amaiv1connect.ObservationServiceName, amaiv1connect.ActivityServiceName, amaiv1connect.MemoryServiceName,
 	amaiv1connect.NoteServiceName, amaiv1connect.EvidenceServiceName, amaiv1connect.PeopleServiceName,
 	amaiv1connect.PrivacyServiceName, amaiv1connect.SettingsServiceName, amaiv1connect.StatusServiceName,
-	amaiv1connect.ExportServiceName,
+	amaiv1connect.ExportServiceName, amaiv1connect.ModelAccountServiceName,
 }
 
 // callerPrincipal 是查询服务的 Principals：transport 认证得出的调用方的访问主体。只有 sensor 角色的设备没有读取主体。
@@ -451,9 +464,22 @@ func (h *Host) register(mux *http.ServeMux, s *transport.Server, options connect
 	deps := query.Deps{
 		Store: h.Store, Principals: query.PrincipalFunc(callerPrincipal), Secrets: h.secrets,
 		GenerationRunning: h.memgen.Running, SettingsChanged: h.settingsChanged, Now: h.cfg.Now, Logger: h.log,
+		ChatGPT:          h.chatgpt,
+		DetectClaudeCode: query.DefaultClaudeCodeDetector(filepath.Join(h.cfg.DataDir, claudeWorkDirectory)),
+		ModelDependencies: func() modelconfig.Dependencies {
+			return modelconfig.Dependencies{Secrets: h.secrets, ChatGPT: h.chatgpt, Inference: h.inference}
+		},
 	}
 	if h.memgenReal {
 		deps.IdentifyPeople = h.memgen.IdentifyPeople
+		if reporter, ok := h.memgen.(memoryGenerationReporter); ok {
+			deps.GenerationReport = reporter.Report
+		}
+	}
+	if h.cfg.MemoryGenerationOff {
+		deps.IdentifyPeople = func(context.Context) (amaiv1.IdentifyPeopleResult, error) {
+			return amaiv1.IdentifyPeopleResult_IDENTIFY_PEOPLE_RESULT_GENERATION_DISABLED, nil
+		}
 	}
 	interceptors := []connect.Interceptor{jobStatusHeader{h}}
 	if tb := h.cfg.TestBuild; tb != nil {

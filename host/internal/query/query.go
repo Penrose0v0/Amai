@@ -26,7 +26,10 @@ import (
 
 	amaiv1 "github.com/Penrose0v0/Amai/host/gen/amai/v1"
 	"github.com/Penrose0v0/Amai/host/gen/amai/v1/amaiv1connect"
+	"github.com/Penrose0v0/Amai/host/internal/agentmcp"
 	"github.com/Penrose0v0/Amai/host/internal/domain"
+	"github.com/Penrose0v0/Amai/host/internal/llm/chatgptplan"
+	"github.com/Penrose0v0/Amai/host/internal/llm/modelconfig"
 	"github.com/Penrose0v0/Amai/host/internal/secrets"
 	"github.com/Penrose0v0/Amai/host/internal/store"
 )
@@ -61,6 +64,24 @@ type Deps struct {
 	Logger *slog.Logger
 	// WatchInterval 是 WatchChanges 检查新变更的间隔；为 0 时取 500 毫秒。
 	WatchInterval time.Duration
+
+	// ChatGPT 是 Host 里唯一的 ChatGPT 会话（ModelAccountService）；为 nil 时那几个方法返回 UNAVAILABLE。
+	ChatGPT *chatgptplan.Session
+	// DetectClaudeCode 在 Host 所在机器上查找 Claude Code 并读取登录状态；为 nil 时用 DefaultClaudeCodeDetector（临时目录）。
+	DetectClaudeCode func(ctx context.Context, configuredPath string) (agentmcp.Status, error)
+	// ModelDependencies 是测试连接构造模型用的依赖；为 nil 时只有 Secrets 与 ChatGPT。
+	ModelDependencies func() modelconfig.Dependencies
+	// GenerationReport 给出 GetStatus 里记忆生成引擎的可用性与运行计数；为 nil（或 ok 为 false）时这几项不设置。
+	GenerationReport func(ctx context.Context) (GenerationReport, bool)
+}
+
+// GenerationReport 是记忆生成调度器的报告（StatusService.GetStatus 的 memory_generation 的后几项）。只有状态与数量。
+type GenerationReport struct {
+	Readiness           amaiv1.MemoryEngineReadiness
+	AgentRuns           int
+	FallbackRuns        int
+	ConsecutiveFailures int
+	LastRunAt           *time.Time
 }
 
 // server 是全部服务的实现，共用依赖。
@@ -74,6 +95,10 @@ type server struct {
 	now        func() time.Time
 	log        *slog.Logger
 	interval   time.Duration
+	chatgpt    *chatgptplan.Session
+	claudeCode func(ctx context.Context, configuredPath string) (agentmcp.Status, error)
+	modelDeps  func() modelconfig.Dependencies
+	report     func(ctx context.Context) (GenerationReport, bool)
 }
 
 func newServer(deps Deps) (*server, error) {
@@ -84,6 +109,7 @@ func newServer(deps Deps) (*server, error) {
 		store: deps.Store, principals: deps.Principals, secrets: deps.Secrets,
 		identify: deps.IdentifyPeople, running: deps.GenerationRunning, changed: deps.SettingsChanged,
 		now: deps.Now, log: deps.Logger, interval: deps.WatchInterval,
+		chatgpt: deps.ChatGPT, claudeCode: deps.DetectClaudeCode, modelDeps: deps.ModelDependencies, report: deps.GenerationReport,
 	}
 	if s.now == nil {
 		s.now = time.Now
@@ -125,6 +151,9 @@ func Register(mux *http.ServeMux, deps Deps, opts ...connect.HandlerOption) erro
 		},
 		func() (string, http.Handler) { return amaiv1connect.NewStatusServiceHandler(statusService{s}, opts...) },
 		func() (string, http.Handler) { return amaiv1connect.NewExportServiceHandler(exportService{s}, opts...) },
+		func() (string, http.Handler) {
+			return amaiv1connect.NewModelAccountServiceHandler(modelAccountService{s}, opts...)
+		},
 	}
 	for _, h := range handlers {
 		path, handler := h()

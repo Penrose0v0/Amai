@@ -218,7 +218,8 @@ func (h *Handler) Ask(ctx context.Context, req *connect.Request[amaiv1.AskReques
 	if err != nil {
 		return err
 	}
-	if strings.TrimSpace(req.Msg.GetQuestion()) == "" {
+	// 重新生成时问题取自对话记录（请求里的 question 被忽略）。
+	if !req.Msg.GetRegenerate() && strings.TrimSpace(req.Msg.GetQuestion()) == "" {
 		return connect.NewError(connect.CodeInvalidArgument, errors.New("the question is empty"))
 	}
 	svc, err := h.opts.Assistant(ctx)
@@ -246,7 +247,7 @@ func (h *Handler) Ask(ctx context.Context, req *connect.Request[amaiv1.AskReques
 			message = &amaiv1.AskResponse{Event: &amaiv1.AskResponse_TextDelta{TextDelta: e.Text}}
 		case assistant.FinishedEvent:
 			message = &amaiv1.AskResponse{Event: &amaiv1.AskResponse_Finished{Finished: &amaiv1.AskFinished{
-				Text: e.Text, Sources: sourcesToProto(e.Sources),
+				Text: e.Text, Sources: sourcesToProto(e.Sources), MessageId: e.MessageID,
 			}}}
 		default:
 			continue
@@ -464,6 +465,7 @@ func askFromProto(internal string, in *amaiv1.AskRequest) assistant.AskRequest {
 	out := assistant.AskRequest{
 		SessionID: internal, Question: in.GetQuestion(),
 		SkipScreenContext: !in.GetIncludeLiveContext(), SkipMemory: !in.GetIncludeMemory(),
+		Regenerate: in.GetRegenerate(),
 	}
 	if in.GetContext() != nil {
 		out.Screen = screenFromProto(in.GetContext())
