@@ -96,7 +96,11 @@ func NewClient(endpoint Endpoint, token string) *Client {
 		DisableKeepAlives:  true,
 		DisableCompression: true,
 	}
-	return &Client{endpoint: endpoint, token: token, http: &http.Client{Transport: transport}}
+	return &Client{endpoint: endpoint, token: token, http: &http.Client{
+		Transport: transport,
+		// 服务不会重定向；不把令牌与请求内容带到别的地址去。
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}}
 }
 
 // Endpoint 返回服务的地址。

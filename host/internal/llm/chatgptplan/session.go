@@ -58,7 +58,7 @@ type refreshCall struct {
 // SessionOption 配置 Session。
 type SessionOption func(*Session)
 
-// WithHTTPClient 指定访问授权服务与模型列表用的 HTTP 客户端（缺省是不带总超时的共享客户端；每个请求另有 30 秒的上限）。
+// WithHTTPClient 指定访问授权服务与模型列表用的 HTTP 客户端（缺省不带总超时、不跟随重定向；每个请求另有 30 秒的上限）。
 func WithHTTPClient(client *http.Client) SessionOption {
 	return func(s *Session) { s.endpoints.http = client }
 }
@@ -71,7 +71,8 @@ func WithSleep(sleep func(context.Context, time.Duration)) SessionOption {
 	return func(s *Session) { s.sleep = sleep }
 }
 
-var defaultHTTPClient = &http.Client{}
+// 不跟随重定向：令牌端点的请求正文里有刷新令牌与授权码（见 cloudhttp.NewHTTPClient）。
+var defaultHTTPClient = cloudhttp.NewHTTPClient()
 
 // NewSession 创建会话，并从 store 里读出已有的令牌记录（读不出来就是未登录）。
 func NewSession(config Configuration, store secrets.Store, options ...SessionOption) *Session {

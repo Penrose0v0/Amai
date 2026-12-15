@@ -137,7 +137,7 @@ func isSwiftWhitespace(r rune) bool { return r == '\t' || unicode.Is(unicode.Zs,
 
 // Transport 发出流式请求。零值可用。
 type Transport struct {
-	// nil 时用一个不带总超时的共享客户端。
+	// nil 时用一个不带总超时、不跟随重定向的共享客户端（NewHTTPClient）。
 	Client *http.Client
 	// 0 时用 DefaultIdleTimeout。
 	IdleTimeout time.Duration
@@ -145,7 +145,16 @@ type Transport struct {
 	Now func() time.Time
 }
 
-var sharedClient = &http.Client{}
+// NewHTTPClient 给出云端客户端缺省使用的 HTTP 客户端：没有总超时（空闲超时与取消由调用方管），不跟随重定向。
+//
+// 不跟随重定向：这些接口正常情况下不会重定向；跟随的话，请求头里的 API Key（`x-api-key` 不在标准库
+// 跨域时会去掉的那几个头里）与正文里的令牌、对话内容会被原样发到另一个地址。3xx 响应按失败的状态码处理。
+// Swift 的 URLSession 缺省跟随重定向，这里有意不照搬。
+func NewHTTPClient() *http.Client {
+	return &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+}
+
+var sharedClient = NewHTTPClient()
 
 func (t Transport) client() *http.Client {
 	if t.Client != nil {

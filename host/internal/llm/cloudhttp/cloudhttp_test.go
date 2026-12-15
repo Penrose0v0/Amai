@@ -246,6 +246,23 @@ func TestSSEFailures(t *testing.T) {
 			t.Error("the server did not see the connection close")
 		}
 	})
+	t.Run("a redirect is not followed: the request and its credentials go nowhere else", func(t *testing.T) {
+		elsewhere := clienttest.NewServer(t, clienttest.Response{Body: "data: leaked\n\n"})
+		server := clienttest.NewServer(t, clienttest.Response{Status: 307, Header: map[string]string{"Location": elsewhere.URL + "/v1/messages"}})
+		request, _ := cloudhttp.NewRequest(context.Background(), server.URL, []byte(`{"secret":true}`), map[string]string{"x-api-key": "sk-test"})
+		var data []string
+		err := cloudhttp.Transport{}.SSE(context.Background(), request, cloudhttp.StandardError, func(line string) error {
+			data = append(data, line)
+			return nil
+		})
+		var call *llm.CallError
+		if !errors.As(err, &call) || call.Kind != llm.KindBadRequest || call.StatusCode != 307 || len(data) != 0 {
+			t.Errorf("%v %q", err, data)
+		}
+		if len(elsewhere.Requests()) != 0 {
+			t.Error("the request was sent to the redirect target")
+		}
+	})
 	t.Run("an error from the callback stops the read and is returned as is", func(t *testing.T) {
 		server := clienttest.NewServer(t, clienttest.Response{Body: "data: one\n\ndata: two\n\n"})
 		request, _ := cloudhttp.NewRequest(context.Background(), server.URL, []byte(`{}`), nil)
