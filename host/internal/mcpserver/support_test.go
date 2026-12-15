@@ -341,47 +341,6 @@ func seedObservationAs(t *testing.T, s *store.Store, captureID, observationID st
 
 // MARK: 按需分类
 
-// derivedStore 把 *store.Store 接成 privacy.DerivedStore（两边的目标类型还没有统一，见 privacy/derived.go 的说明）。
-// 以用户本人读取：只给按需分类流程用。
-type derivedStore struct{ s *store.Store }
-
-func toStoreTarget(t privacy.DerivedTarget) store.DerivedClassificationTarget {
-	switch t.Kind {
-	case privacy.DerivedMemory:
-		return store.ClassifyMemory(t.ID)
-	case privacy.DerivedActivity:
-		return store.ClassifyActivity(t.ID)
-	default:
-		return store.ClassifyNote(t.ID)
-	}
-}
-
-func (d derivedStore) UnclassifiedDerived(ctx context.Context, targets []privacy.DerivedTarget) ([]privacy.DerivedItem, error) {
-	converted := make([]store.DerivedClassificationTarget, 0, len(targets))
-	for _, target := range targets {
-		converted = append(converted, toStoreTarget(target))
-	}
-	items, err := d.s.UnclassifiedDerived(ctx, domain.Owner(), converted)
-	if err != nil {
-		return nil, err
-	}
-	out := make([]privacy.DerivedItem, 0, len(items))
-	for _, item := range items {
-		out = append(out, privacy.DerivedItem{
-			Target: privacy.DerivedTarget{Kind: privacy.DerivedKind(item.Target.Kind()), ID: item.Target.ID()}, Text: item.Text, Context: item.Context,
-		})
-	}
-	return out, nil
-}
-
-func (d derivedStore) ApplyDerivedClassification(ctx context.Context, levels map[privacy.DerivedTarget]domain.PrivacyLevel, basis domain.PrivacyBasis) (int, error) {
-	converted := make(map[store.DerivedClassificationTarget]domain.PrivacyLevel, len(levels))
-	for target, level := range levels {
-		converted[toStoreTarget(target)] = level
-	}
-	return d.s.ApplyDerivedClassification(ctx, converted, basis)
-}
-
 // fakeClassifier 给每个目标同一个等级；level 为 nil 时失败（超时）。对应 MCPOnDemandClassificationTests.Fake。
 type fakeClassifier struct {
 	level *domain.PrivacyLevel
@@ -405,7 +364,7 @@ func (f *fakeClassifier) Classify(_ context.Context, batch privacy.Batch) (priva
 func newService(s *store.Store, classifier privacy.Classifier) *privacy.Service {
 	options := privacy.DefaultServiceOptions()
 	options.Logger = discardLogger()
-	service := privacy.NewService(s, derivedStore{s}, func(context.Context) privacy.Availability {
+	service := privacy.NewService(s, privacy.StoreDerived(s), func(context.Context) privacy.Availability {
 		return privacy.Available(classifier, "fake-cloud")
 	}, options)
 	return service

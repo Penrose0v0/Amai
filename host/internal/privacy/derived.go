@@ -8,9 +8,8 @@ import (
 
 // 派生数据（记忆、活动、笔记）的按需分类所需的存储接口。
 //
-// 存储层的这一部分（Swift 的 AmaiDatabase+OnDemandPrivacy.swift 里 unclassifiedDerived / applyDerivedClassification）
-// 还没有移植到 internal/store，所以这里先定义本包需要的最小接口与数据类型，测试里用替身实现。
-// store 合入对应的方法之后，把下面三个类型改成 store 里同名类型的别名即可（接口随之被 *store.Store 满足）。
+// 存储层的对应方法在 internal/store（derived_classification.go）；正式装配用 StoreDerived 把 *store.Store 接进来，
+// 测试里可以用替身实现这个接口。
 
 // DerivedKind 是派生数据的种类，取值即表名。
 type DerivedKind string

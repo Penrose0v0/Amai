@@ -20,48 +20,6 @@ import (
 // 端到端（Go 内）：真实的主数据库与检索索引（临时目录，合成数据）+ 确定性的假向量 + 唯一的按需分类服务
 // （privacy.Service，分类器是假的）+ llmtest 的假模型，走完 Prepare / Ask。
 
-// e2eDerived 把 privacy 包的派生数据接口接到 store 上（privacy 包里的说明：store 合入对应方法之后改成别名，
-// 在那之前由装配方做这层转换）。按需分类以 owner 读未分类的原文。
-type e2eDerived struct{ store *store.Store }
-
-func e2eTarget(t privacy.DerivedTarget) store.DerivedClassificationTarget {
-	switch t.Kind {
-	case privacy.DerivedMemory:
-		return store.ClassifyMemory(t.ID)
-	case privacy.DerivedActivity:
-		return store.ClassifyActivity(t.ID)
-	default:
-		return store.ClassifyNote(t.ID)
-	}
-}
-
-func (d e2eDerived) UnclassifiedDerived(ctx context.Context, targets []privacy.DerivedTarget) ([]privacy.DerivedItem, error) {
-	converted := make([]store.DerivedClassificationTarget, len(targets))
-	for i, t := range targets {
-		converted[i] = e2eTarget(t)
-	}
-	items, err := d.store.UnclassifiedDerived(ctx, domain.Owner(), converted)
-	if err != nil {
-		return nil, err
-	}
-	out := make([]privacy.DerivedItem, len(items))
-	for i, item := range items {
-		out[i] = privacy.DerivedItem{
-			Target: privacy.DerivedTarget{Kind: privacy.DerivedKind(item.Target.Kind()), ID: item.Target.ID()}, Text: item.Text, Context: item.Context,
-		}
-	}
-	return out, nil
-}
-
-func (d e2eDerived) ApplyDerivedClassification(ctx context.Context, levels map[privacy.DerivedTarget]domain.PrivacyLevel, basis domain.PrivacyBasis) (int, error) {
-	converted := map[store.DerivedClassificationTarget]domain.PrivacyLevel{}
-	for t, level := range levels {
-		converted[e2eTarget(t)] = level
-	}
-	return d.store.ApplyDerivedClassification(ctx, converted, basis)
-}
-
-// e2eClassifier 给每条待分类的内容一个等级：正文里有 restrictedWord 的定为 L3，其余 L1。记下看过的正文。
 type e2eClassifier struct {
 	restrictedWord string
 	mu             sync.Mutex
@@ -120,7 +78,7 @@ func TestEndToEnd(t *testing.T) {
 	options := privacy.DefaultServiceOptions()
 	options.Logger = quiet()
 	options.Now = func() time.Time { return now }
-	classification := privacy.NewService(d.store, e2eDerived{d.store}, resolve, options)
+	classification := privacy.NewService(d.store, privacy.StoreDerived(d.store), resolve, options)
 	t.Cleanup(classification.Close)
 
 	recallIndex, err := store.OpenRecallIndex(bg, filepath.Join(d.dir, "index", "assistant-recall.sqlite"), store.RecallIndexOptions{Logger: quiet()})
