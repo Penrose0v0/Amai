@@ -671,6 +671,31 @@ func TestRollback_SnapshotReplaysDeletionsMadeAfterTheCommit(t *testing.T) {
 	}
 }
 
+// 不知道 Swift 的根目录（非标准布局、没有给 --swift-root）时对话记录复制不回去：Host 那一份是唯一的一份，回滚不删它；身份照样删。
+func TestRollback_KeepsTheHostChatWhenItCannotBeReturned(t *testing.T) {
+	in := newInstall(t, "grdb-people.sqlite.gz")
+	data := filepath.Join(in.root, "data")
+	if err := os.Rename(in.store, data); err != nil {
+		t.Fatal(err)
+	}
+	opts := Options{DataDir: data, SwiftRoot: in.root, BackupRoot: filepath.Join(in.root, "backups"), HostVersion: "test", Home: in.root}
+	if report, err := Run(ctxBg, opts); err != nil || !report.ChatImported {
+		t.Fatalf("%+v %v", report, err)
+	}
+	writeFile(t, filepath.Join(data, "identity", "host-key.pem"), "synthetic key")
+	opts.SwiftRoot = ""
+	report, err := Rollback(ctxBg, opts, RollbackReverse)
+	if err != nil || report.ChatReturned {
+		t.Fatalf("%+v %v", report, err)
+	}
+	if _, err := os.Stat(filepath.Join(data, "index", "assistant.sqlite")); err != nil {
+		t.Fatalf("the only copy of the assistant history was removed: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(data, "identity")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("identity/ was left: %v", err)
+	}
+}
+
 func TestRollback_RequiresACommittedAdoption(t *testing.T) {
 	in := newInstall(t, "grdb-people.sqlite.gz")
 	if _, err := Rollback(ctxBg, in.options(), RollbackReverse); !errors.Is(err, ErrNotAdopted) {

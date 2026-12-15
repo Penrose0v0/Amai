@@ -29,7 +29,7 @@ import (
 //
 // 两种做法都把 Host 的对话记录复制回 Swift 的位置（Swift 原来的文件改名保留：接管时它没有被改动，回滚前对话里的删除
 // 只在 Host 那份里）。日志记为 rolled_back（回滚的提交点）**之后**，删掉 Host 留在数据目录里的、Swift 不认识的文件
-// （hostResidue：对话记录的 Host 副本、Host 的 TLS 身份）——提交之前任何一步失败，它们都还在，可以重新回滚。
+// （removeHostResidue：已复制回去的对话记录的 Host 副本、Host 的 TLS 身份）——提交之前任何一步失败，它们都还在，可以重新回滚。
 // 删除中途失败时再次执行 rollback 会补做。host-adoption.json、host.lock、tombstones.journal 按设计保留。
 
 // RollbackMode 是回滚的做法。
@@ -91,7 +91,7 @@ func Rollback(ctx context.Context, opts Options, mode RollbackMode) (RollbackRep
 	}
 	if ok && journal.State == StateRolledBack {
 		// 已经回滚过：只补做提交之后的清理（上一次可能在删除途中失败）。
-		if err := removeHostResidue(opts.DataDir); err != nil {
+		if err := removeHostResidue(opts); err != nil {
 			return report, err
 		}
 		return report, ErrNotAdopted
@@ -186,7 +186,7 @@ func Rollback(ctx context.Context, opts Options, mode RollbackMode) (RollbackRep
 		return report, err
 	}
 	// 回滚已经提交：Host 的文件从这里开始才删。
-	if err := removeHostResidue(opts.DataDir); err != nil {
+	if err := removeHostResidue(opts); err != nil {
 		return report, fmt.Errorf("adopt: rolled back, but removing the Host's files failed (run the rollback again to finish): %w", err)
 	}
 	report.Seconds = time.Since(start).Seconds()
@@ -255,34 +255,39 @@ func checkpoint(ctx context.Context, dir string, log *slog.Logger) error {
 	return st.Close()
 }
 
-// hostResidue 是回滚之后要从数据目录里删掉的 Host 文件（相对数据目录）：
+// removeHostResidue 删掉回滚之后 Host 留在数据目录里的文件：
 //
-//   - index/assistant.sqlite（连同 -wal、-shm）：Host 的对话记录副本，已经复制回 Swift 的位置。留着它，之后在 Swift 里删除的对话
-//     在这里不会随之删除；
+//   - index/assistant.sqlite（连同 -wal、-shm）：Host 的对话记录副本。只在它已经复制回 Swift 的位置时删（Swift 的根目录不知道、
+//     或复制没有发生时留着：那时它是对话记录唯一的一份）。留着已经复制回去的这一份，之后在 Swift 里删除的对话在这里不会随之删除；
 //   - identity/：Host 的 TLS 私钥与证书。回滚后没有 Host 使用它；再次接管时 Host 生成新的身份（设备需要重新配对）。
 //
 // index/ 删空之后一并删掉（Swift 的 store/ 里没有这个目录）。
-var hostResidue = []string{
-	filepath.Join(indexDirectory, chatFileName), filepath.Join(indexDirectory, chatFileName) + "-wal",
-	filepath.Join(indexDirectory, chatFileName) + "-shm", filepath.Join(indexDirectory, chatFileName) + "-journal",
-	auth.IdentityDirName,
-}
-
-func removeHostResidue(dataDir string) error {
+func removeHostResidue(opts Options) error {
+	residue := []string{auth.IdentityDirName}
+	hostChat := filepath.Join(opts.DataDir, indexDirectory, chatFileName)
+	if opts.SwiftRoot != "" {
+		swiftChat := filepath.Join(opts.SwiftRoot, indexDirectory, chatFileName)
+		if filepath.Clean(swiftChat) != filepath.Clean(hostChat) && fileExists(swiftChat) {
+			residue = append(residue, hostChat, hostChat+"-wal", hostChat+"-shm", hostChat+"-journal")
+		}
+	}
 	var errs []error
-	for _, rel := range hostResidue {
-		if err := os.RemoveAll(filepath.Join(dataDir, rel)); err != nil {
+	for _, path := range residue {
+		if !filepath.IsAbs(path) {
+			path = filepath.Join(opts.DataDir, path)
+		}
+		if err := os.RemoveAll(path); err != nil {
 			errs = append(errs, err)
 		}
 	}
-	index := filepath.Join(dataDir, indexDirectory)
+	index := filepath.Join(opts.DataDir, indexDirectory)
 	if entries, err := os.ReadDir(index); err == nil && len(entries) == 0 {
 		if err := os.Remove(index); err != nil {
 			errs = append(errs, err)
 		}
 	}
 	if len(errs) == 0 {
-		return syncDir(dataDir)
+		return syncDir(opts.DataDir)
 	}
 	return errors.Join(errs...)
 }
