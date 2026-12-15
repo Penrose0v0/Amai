@@ -267,6 +267,8 @@ let package = Package(
                 "AmaiUpgrade",
                 // 阶段 4 的读路径（开关 hostReadPath，默认关闭）：界面经协议读写同机的 Go Host。
                 "AmaiHostClient", "AmaiHostReadPath",
+                // 阶段 5（同一个开关）：采集经发件箱提交给 Host，本机主数据库不再写入感知数据。
+                "AmaiHostIngest",
             ]
         ),
 

@@ -4,7 +4,8 @@ import AmaiHostReadPath
 import Foundation
 
 /// 阶段 4 的开关 `hostReadPath`（docs/host-client-architecture.md §8.7）：打开时主窗口、隐私设置页、助手面板、记忆模型与记忆生成的设置
-/// 经协议读写一个同机的 Go Host（本机的记忆生成不运行），关掉就回到进程内的实现。默认关闭。采集与入库仍走进程内的路径。
+/// 经协议读写一个同机的 Go Host（本机的记忆生成不运行），采集经发件箱提交给 Host（阶段 5，本机主数据库不再写入感知数据），
+/// 关掉就回到进程内的实现。默认关闭。
 ///
 /// 开发者设置，不进配置文件（配置文件的格式不因阶段 4 改变）。来源与默认值见 `HostConnectionSettings`（amai-mcp 读同一套）。
 /// `device`：设备密钥存在钥匙串里，第一次连接时用本地令牌向 Host 申请配对码完成本机配对，之后挑战登录、令牌到期前续期；
