@@ -318,6 +318,13 @@ func Start(ctx context.Context, cfg Config) (*Host, error) {
 	if backup.RestorePending(cfg.DataDir) {
 		return fail(backup.ErrRestorePending)
 	}
+	// 上一次运行被打断的定时备份留下的半成品（含真实数据，可能有几 GB）：启动时就删，不等下一次备份。
+	// 持有数据目录的锁：这个数据目录不会有另一份备份正在生成（离线备份同样先拿这把锁）。
+	if cfg.Backup.Dir != "" {
+		if removed := backup.RemoveStalePartials(cfg.Backup.Dir); removed > 0 {
+			h.log.Info("removed interrupted backups", "count", removed)
+		}
+	}
 
 	// 1. 存储。Open 里重放墓碑日志：日志里有、数据库里没有的墓碑在开始服务之前补完删除（崩溃、从旧快照恢复）。
 	h.Store, err = store.Open(ctx, cfg.DataDir, store.Options{Logger: h.log, Now: cfg.Now})

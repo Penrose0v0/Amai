@@ -155,6 +155,25 @@ func (in *swiftInstall) saveHostChat(t *testing.T, id string) {
 	_ = chat.Close()
 }
 
+// adoptionBackups 列出备份根目录（缺省位置）里的接管备份。
+func (in *swiftInstall) adoptionBackups(t *testing.T) []string {
+	t.Helper()
+	entries, err := os.ReadDir(in.store + "-adoption-backups")
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out []string
+	for _, e := range entries {
+		if e.IsDir() && strings.HasPrefix(e.Name(), "adoption-") {
+			out = append(out, filepath.Join(in.store+"-adoption-backups", e.Name()))
+		}
+	}
+	return out
+}
+
 func (in *swiftInstall) options() Options {
 	return Options{DataDir: in.store, HostVersion: "test", Home: in.root}
 }
@@ -317,10 +336,18 @@ func TestRun_CrashAtEveryCheckpoint(t *testing.T) {
 					t.Fatal("still pending after recovery")
 				}
 				in.assertOriginal(t)
+				// 恢复成功之后，这次失败的接管的备份删掉了。
+				if backups := in.adoptionBackups(t); len(backups) != 0 {
+					t.Fatalf("the backup of the interrupted adoption was kept after the recovery: %v", backups)
+				}
 			}
 			report, err := Run(ctxBg, in.options())
 			if err != nil || report.Outcome != OutcomeAdopted || !report.Verification.OK() {
 				t.Fatalf("adopt after the crash: %+v %v", report, err)
+			}
+			// 只剩已提交的那一份。
+			if backups := in.adoptionBackups(t); len(backups) != 1 || backups[0] != report.BackupDir {
+				t.Fatalf("backups after the adoption: %v (committed %s)", backups, report.BackupDir)
 			}
 		})
 	}
@@ -342,6 +369,63 @@ func TestRun_ResumesAfterAKill(t *testing.T) {
 	report, err := Run(ctxBg, in.options())
 	if err != nil || !report.Recovered || report.Outcome != OutcomeAdopted {
 		t.Fatalf("%+v %v", report, err)
+	}
+	if backups := in.adoptionBackups(t); len(backups) != 1 || backups[0] != report.BackupDir {
+		t.Fatalf("backups: %v (committed %s)", backups, report.BackupDir)
+	}
+}
+
+// 恢复之后没能删掉的备份（例如删除途中进程被杀）：下一次 Run 在覆盖日志之前删掉。
+func TestRun_RemovesTheBackupOfARecoveredAdoptionLeftBehind(t *testing.T) {
+	in := newInstall(t, "grdb-people.sqlite.gz")
+	boom := errors.New("injected failure")
+	opts := in.options()
+	opts.Hook = func(at string) error {
+		if at == "rehearsal.done" {
+			return boom
+		}
+		return nil
+	}
+	if _, err := Run(ctxBg, opts); !errors.Is(err, boom) {
+		t.Fatal(err)
+	}
+	journal, _, _ := ReadJournal(in.store)
+	// 模拟删除没有完成：把备份目录放回去。
+	writeFile(t, filepath.Join(journal.BackupDir, "amai.sqlite"), "leftover")
+	report, err := Run(ctxBg, in.options())
+	if err != nil || report.Outcome != OutcomeAdopted {
+		t.Fatalf("%+v %v", report, err)
+	}
+	if backups := in.adoptionBackups(t); len(backups) != 1 || backups[0] != report.BackupDir {
+		t.Fatalf("backups: %v", backups)
+	}
+}
+
+// 已提交的接管的备份只在用户确认之后删除；之后 snapshot 回滚被拒绝，reverse 照常。
+func TestDiscardBackup_OnlyAfterACommittedAdoption(t *testing.T) {
+	in := newInstall(t, "grdb-people.sqlite.gz")
+	if _, err := DiscardBackup(in.options()); !errors.Is(err, ErrBackupNeeded) {
+		t.Fatalf("discard before any adoption: %v", err)
+	}
+	report, err := Run(ctxBg, in.options())
+	if err != nil {
+		t.Fatal(err)
+	}
+	removed, err := DiscardBackup(in.options())
+	if err != nil || removed != report.BackupDir {
+		t.Fatalf("discard: %q %v", removed, err)
+	}
+	if backups := in.adoptionBackups(t); len(backups) != 0 {
+		t.Fatalf("backups after the discard: %v", backups)
+	}
+	if _, err := Rollback(ctxBg, in.options(), RollbackSnapshot); err == nil || !strings.Contains(err.Error(), "discarded") {
+		t.Fatalf("snapshot rollback without a backup: %v", err)
+	}
+	if _, err := Rollback(ctxBg, in.options(), RollbackReverse); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := DiscardBackup(in.options()); !errors.Is(err, ErrBackupNeeded) {
+		t.Fatalf("discard after the rollback: %v", err)
 	}
 }
 
@@ -366,6 +450,9 @@ func TestRun_FailureRestoresImmediately(t *testing.T) {
 				t.Fatalf("journal %+v", journal)
 			}
 			in.assertOriginal(t)
+			if backups := in.adoptionBackups(t); len(backups) != 0 {
+				t.Fatalf("the backup of the failed adoption was kept: %v", backups)
+			}
 		})
 	}
 }

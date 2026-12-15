@@ -93,7 +93,7 @@ func TestStalePartialsAreRemoved(t *testing.T) {
 	if err := os.MkdirAll(partial, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	removeStalePartials(dir)
+	RemoveStalePartials(dir)
 	if _, err := os.Stat(partial); !os.IsNotExist(err) {
 		t.Fatal("a partial backup was left behind")
 	}

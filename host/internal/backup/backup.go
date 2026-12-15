@@ -45,7 +45,7 @@ const (
 	ChatFileName     = "assistant.sqlite"
 	// ImagesDirectory 是备份目录里图像的目录名（与数据目录里相同）。
 	ImagesDirectory = blob.DirectoryName
-	// namePrefix 是备份目录名的前缀；partialPrefix 是生成中的目录名前缀（崩溃留下的会在下一次备份时清掉）。
+	// namePrefix 是备份目录名的前缀；partialPrefix 是生成中的目录名前缀（被打断留下的在 Host 启动与下一次备份时清掉）。
 	namePrefix    = "amai-backup-"
 	partialPrefix = ".partial-"
 	nameLayout    = "20060102T150405.000000000Z"
@@ -127,7 +127,7 @@ func Create(ctx context.Context, st *store.Store, chat *store.ChatSessions, opts
 	if err := os.MkdirAll(opts.Dir, 0o700); err != nil {
 		return result, fmt.Errorf("backup: directory: %w", err)
 	}
-	removeStalePartials(opts.Dir)
+	RemoveStalePartials(opts.Dir)
 	created := now().UTC()
 	name := namePrefix + created.Format(nameLayout)
 	final := filepath.Join(opts.Dir, name)
@@ -458,17 +458,22 @@ func syncDir(path string) error {
 	return nil
 }
 
-// removeStalePartials 删掉之前崩溃留下的、生成到一半的备份目录。
-func removeStalePartials(dir string) {
+// RemoveStalePartials 删掉之前被打断（进程被杀、断电）留下的、生成到一半的备份目录，返回删掉的个数。
+// 每次备份开始时调用，Host 启动时也调用（不等下一次备份）。调用方保证这个备份目录此刻没有备份正在生成。
+func RemoveStalePartials(dir string) int {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
-		return
+		return 0
 	}
+	removed := 0
 	for _, entry := range entries {
 		if entry.IsDir() && strings.HasPrefix(entry.Name(), partialPrefix) {
-			_ = os.RemoveAll(filepath.Join(dir, entry.Name()))
+			if os.RemoveAll(filepath.Join(dir, entry.Name())) == nil {
+				removed++
+			}
 		}
 	}
+	return removed
 }
 
 func errorType(err error) string {

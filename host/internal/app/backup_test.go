@@ -501,6 +501,29 @@ func TestBackup_RetentionAndBackupAfterErase(t *testing.T) {
 	}
 }
 
+// 上一次运行被打断的定时备份（.partial-*）在 Host 启动时就删掉，不等下一次备份；完整的备份不动。
+func TestStart_RemovesInterruptedBackups(t *testing.T) {
+	backupDir := filepath.Join(t.TempDir(), "backups")
+	partial := filepath.Join(backupDir, ".partial-amai-backup-20261216T000000.000000000Z")
+	if err := os.MkdirAll(filepath.Join(partial, backup.ImagesDirectory), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(partial, backup.DatabaseFileName), []byte("half a snapshot"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	complete := filepath.Join(backupDir, "amai-backup-20261215T000000.000000000Z")
+	if err := os.MkdirAll(complete, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	startBackupHost(t, "", func(c *Config) { c.Backup = BackupConfig{Dir: backupDir} })
+	if _, err := os.Stat(partial); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("the interrupted backup is still there after the start: %v", err)
+	}
+	if _, err := os.Stat(complete); err != nil {
+		t.Fatalf("a complete backup was removed: %v", err)
+	}
+}
+
 func shortDir(t *testing.T) string {
 	t.Helper()
 	dir, err := os.MkdirTemp("/tmp", "amh-")

@@ -31,6 +31,9 @@ const adoptionUsage = `用法：amai-host adoption <子命令> [选项]
   recover    把一次没有完成的接管恢复到接管前（run 与带接管标志的 serve 也会先做这一步）
   rollback   从 Host 回到 Swift 单进程：--mode reverse（缺省，保留接管之后的数据）| snapshot（回到接管前的快照，
              接管之后的删除照样生效）
+  discard-backup --confirm
+             观察期结束：删除已提交的接管的备份（接管前的快照、图像 clone、记忆与配置的副本）。之后只能按 reverse 回滚。
+             失败的接管的备份在恢复成功之后自动删除，不需要这一步
   compare    --before <接管前的库> --after <接管后的库>：基线表逐表等价、完整性、全文检索探测结果一致（只读，验证用）
   fingerprint --file <库>：基线表逐表的行数与摘要、schema 是否与 v7 基线相同（只读，验证用；没有内容）
 
@@ -48,7 +51,7 @@ func runAdoption(args []string, stdout, stderr io.Writer, getenv func(string) st
 	}
 	sub := args[0]
 	var swiftRoot, memoryDir, backupRoot, mode, before, after, file string
-	asJSON := false
+	asJSON, confirm := false, false
 	flags, ok := parseFlags("adoption "+sub, args[1:], stderr, false, func(fs *flag.FlagSet) {
 		fs.StringVar(&swiftRoot, "swift-root", "", "Swift 应用的数据根目录（缺省：数据目录名为 store 时取它的上一级）")
 		fs.StringVar(&memoryDir, "memory-dir", "", "Markdown 记忆目录（缺省：config.json 的 memory.root）")
@@ -57,6 +60,8 @@ func runAdoption(args []string, stdout, stderr io.Writer, getenv func(string) st
 		switch sub {
 		case "rollback":
 			fs.StringVar(&mode, "mode", string(adopt.RollbackReverse), "reverse | snapshot")
+		case "discard-backup":
+			fs.BoolVar(&confirm, "confirm", false, "确认观察期已经结束、不再需要 snapshot 回滚")
 		case "compare":
 			fs.StringVar(&before, "before", "", "接管前的数据库文件（不会被改动）")
 			fs.StringVar(&after, "after", "", "接管后的数据库文件（只读）")
@@ -185,6 +190,29 @@ func runAdoption(args []string, stdout, stderr io.Writer, getenv func(string) st
 			fmt.Fprintf(stdout, "保留在：%s\n", path)
 		}
 		fmt.Fprintln(stdout, "关掉 hostReadPath 之后用 Swift 应用打开。")
+		return 0
+	case "discard-backup":
+		if !confirm {
+			fmt.Fprintln(stderr, "amai-host adoption discard-backup: 删除之后不能再按快照回滚。确认观察期已经结束时加 --confirm。")
+			return 2
+		}
+		removed, err := adopt.DiscardBackup(opts)
+		if errors.Is(err, adopt.ErrBackupNeeded) {
+			fmt.Fprintln(stderr, "amai-host adoption discard-backup: 没有已提交的接管；备份不能删除。")
+			return 1
+		}
+		if err != nil {
+			return fail(err)
+		}
+		if asJSON {
+			emit(map[string]string{"removed": removed})
+			return 0
+		}
+		if removed == "" {
+			fmt.Fprintln(stdout, "没有接管备份（全新安装）。")
+		} else {
+			fmt.Fprintf(stdout, "已删除接管备份：%s。之后只能按 reverse 回滚。\n", removed)
+		}
 		return 0
 	case "compare":
 		if before == "" || after == "" {

@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/Penrose0v0/Amai/host/internal/auth"
@@ -114,6 +115,9 @@ func Rollback(ctx context.Context, opts Options, mode RollbackMode) (RollbackRep
 		if journal.Fresh || journal.BackupDir == "" {
 			return report, errors.New("adopt: this installation started fresh; there is no pre-adoption snapshot (use --mode reverse)")
 		}
+		if journal.BackupDiscardedAt != nil {
+			return report, errors.New("adopt: the pre-adoption backup was discarded; there is no snapshot to return to (use --mode reverse)")
+		}
 		manifest, err := readManifest(journal.BackupDir)
 		if err != nil {
 			return report, fmt.Errorf("adopt: the adoption backup is unreadable: %w", err)
@@ -188,6 +192,58 @@ func Rollback(ctx context.Context, opts Options, mode RollbackMode) (RollbackRep
 	report.Seconds = time.Since(start).Seconds()
 	log.Info("adoption rolled back", "mode", string(mode), "dropped_objects", len(reverse.DroppedObjects))
 	return report, nil
+}
+
+// ErrBackupNeeded：接管还没有提交（或已经回滚），备份仍是恢复所需，不能删除。
+var ErrBackupNeeded = errors.New("adopt: the adoption backup is only discarded after a committed adoption")
+
+// DiscardBackup 删除已提交的接管的备份（接管前的数据库快照、图像的 clone、记忆目录与配置的副本、清单）。
+//
+// 保留规则（§8.8）：失败的接管的备份在恢复成功之后自动删除；已提交的那一份是 snapshot 回滚唯一的依据，自动流程从不删它，
+// 直到用户确认观察期结束、执行这一步（`amai-host adoption discard-backup --confirm`）。之后 snapshot 回滚不再可用，
+// reverse 回滚不受影响（它不用备份）。备份里含有接管之后被用户删除的内容（B7 同类）：这是删除它的唯一时机。
+// snapshot 回滚时移进备份目录的"回滚前的数据库"不在这里：回滚之后日志不再是 committed。
+func DiscardBackup(opts Options) (string, error) {
+	if err := opts.normalize(); err != nil {
+		return "", err
+	}
+	unlock, err := dirlock.Acquire(filepath.Join(opts.DataDir, dirlock.FileName))
+	if errors.Is(err, dirlock.ErrHeld) {
+		return "", ErrInUse
+	}
+	if err != nil {
+		return "", err
+	}
+	defer unlock()
+	journal, ok, err := ReadJournal(opts.DataDir)
+	if err != nil {
+		return "", err
+	}
+	if !ok || journal.State != StateCommitted {
+		return "", ErrBackupNeeded
+	}
+	if journal.BackupDir == "" {
+		return "", nil
+	}
+	dir := filepath.Clean(journal.BackupDir)
+	if !strings.HasPrefix(filepath.Base(dir), "adoption-") {
+		return "", fmt.Errorf("adopt: the journal names a backup directory that is not an adoption backup; it was left as it is")
+	}
+	// 先记下"已删除"：删到一半被打断时，snapshot 回滚不会去用一份残缺的备份；再次执行会把剩下的删掉。
+	if journal.BackupDiscardedAt == nil {
+		at := time.Now().UTC()
+		if opts.Now != nil {
+			at = opts.Now().UTC()
+		}
+		journal.BackupDiscardedAt, journal.UpdatedAt = &at, at
+		if err := writeJournal(opts.DataDir, journal); err != nil {
+			return "", err
+		}
+	}
+	if err := os.RemoveAll(dir); err != nil {
+		return dir, err
+	}
+	return dir, nil
 }
 
 // checkpoint 用 Host 打开一次数据库再关上：重放墓碑日志，并把 WAL 并回主文件。
