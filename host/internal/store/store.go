@@ -85,6 +85,8 @@ func Open(ctx context.Context, dir string, opts Options) (*Store, error) {
 	}
 	// 图像部分（image_store.go）：在重放墓碑日志之前装上，重放删掉的图像文件才清得掉。
 	s.blobs = newImageStore(s)
+	// 派生数据的逻辑（derived_lifecycle.go）接进感知数据一侧的事务。
+	s.derived = derivedData{s: s}
 	if s.now == nil {
 		s.now = time.Now
 	}
