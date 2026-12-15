@@ -371,8 +371,10 @@ func TestExecutor_TheWallClockLimitStopsTheProcess(t *testing.T) {
 func TestExecutor_AStalledStreamEndsTheRun(t *testing.T) {
 	started := time.Now()
 	result, dir := runFake(t, "hang", 5, func(executor *ClaudeCodeExecutor, _ *agent.RunRequest) {
-		executor.StallTimeout = 500 * time.Millisecond
-		executor.stallReportInterval = 200 * time.Millisecond
+		// 留足子进程启动并输出第一行的时间：机器繁忙时（并行构建）测试二进制自身作为假 claude 启动可能超过半秒，
+		// 停滞会在第一行之前触发，摘要为空。这里测的是"沉默之后结束"，不是启动速度。
+		executor.StallTimeout = 3 * time.Second
+		executor.stallReportInterval = time.Second
 	})
 	if result.Status() != agent.StatusFailed || result.Record.Failure != agent.FailureExecutorError || result.Record.ErrorType != "StreamStalled" {
 		t.Fatalf("status = %s / %s / %s", result.Status(), result.Record.Failure, result.Record.ErrorType)
