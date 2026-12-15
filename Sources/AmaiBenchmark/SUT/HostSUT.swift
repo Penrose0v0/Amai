@@ -1,4 +1,5 @@
 import AmaiCore
+import AmaiHostClient
 import AmaiProtocol
 import AmaiSealing
 import Darwin
@@ -56,7 +57,9 @@ public final class HostSUT: SystemUnderTest, @unchecked Sendable {
     /// 放 socket、空的配置文件与 Host 日志的短路径目录（sun_path 只有 104 字节）。不在数据目录里：不计入数据目录的字节与泄漏扫描。
     let runtimeDirectory: URL
     let process: Process
-    let connection: HostConnection
+    /// 经 `AmaiHostClient` 连接（与 macOS Client 的读路径同一份实现）。请求一个一个地走（评测本来就是顺序调用的），
+    /// 没有总时限：记忆生成的一次运行可能要几十分钟，由评测自己的超时管。
+    let client: HostClient
     /// 删除数据目录：spec 没有给目录时，目录是驱动自己建的临时目录。
     private let ownsDirectory: Bool
     private let state = State()
@@ -86,13 +89,13 @@ public final class HostSUT: SystemUnderTest, @unchecked Sendable {
         }
     }
 
-    private init(spec: SUTStoreSpec, dataDirectory: URL, runtimeDirectory: URL, ownsDirectory: Bool, process: Process, connection: HostConnection) {
+    private init(spec: SUTStoreSpec, dataDirectory: URL, runtimeDirectory: URL, ownsDirectory: Bool, process: Process, client: HostClient) {
         self.spec = spec
         self.dataDirectory = dataDirectory
         self.runtimeDirectory = runtimeDirectory
         self.ownsDirectory = ownsDirectory
         self.process = process
-        self.connection = connection
+        self.client = client
         HostProcesses.shared.add(process)
     }
 
@@ -149,15 +152,17 @@ public final class HostSUT: SystemUnderTest, @unchecked Sendable {
             }
             try await Task.sleep(nanoseconds: 20_000_000)
         }
-        let token = try String(contentsOf: tokenFile, encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines)
         let sut = HostSUT(
             spec: spec, dataDirectory: dataDirectory, runtimeDirectory: runtimeDirectory, ownsDirectory: ownsDirectory, process: process,
-            connection: HostConnection(socketPath: socket, token: token)
+            client: HostClient(
+                configuration: .init(socketPath: socket, defaultTimeout: 24 * 3600, maxConcurrentUnary: 1),
+                authenticator: LocalTokenAuthenticator(tokenFile: tokenFile)
+            )
         )
         // 确认是测试构建：正式构建没有测试控制服务。
         do {
             _ = try await sut.control("GetIngestStatistics", Amai_V1_GetIngestStatisticsRequest(), as: Amai_V1_GetIngestStatisticsResponse.self)
-        } catch let error as HostCallError where error.code == "unimplemented" || error.httpStatus == 404 {
+        } catch let error as HostCallError where error.code == .unimplemented || error.httpStatus == 404 {
             await sut.destroyStore()
             throw HostDriverError.notATestBuild(binary.path)
         }
@@ -172,13 +177,13 @@ public final class HostSUT: SystemUnderTest, @unchecked Sendable {
     func control<Request: SwiftProtobuf.Message, Reply: SwiftProtobuf.Message>(
         _ method: String, _ request: Request, principal: SUTPrincipal? = nil, as _: Reply.Type = Reply.self
     ) async throws -> Reply {
-        try await connection.unary(Self.control + method, request, principal: Self.header(principal), as: Reply.self).reply
+        try await client.unary(Self.control + method, request, as: Reply.self, headers: Self.headers(principal))
     }
 
     func call<Request: SwiftProtobuf.Message, Reply: SwiftProtobuf.Message>(
         _ procedure: String, _ request: Request, principal: SUTPrincipal? = nil, as _: Reply.Type = Reply.self
     ) async throws -> (reply: Reply, serverMilliseconds: Double?) {
-        let (reply, headers) = try await connection.unary(procedure, request, principal: Self.header(principal), as: Reply.self)
+        let (reply, headers) = try await client.unaryWithHeaders(procedure, request, as: Reply.self, headers: Self.headers(principal))
         return (reply, headers["amai-test-server-milliseconds"].flatMap(Double.init))
     }
 
@@ -188,8 +193,12 @@ public final class HostSUT: SystemUnderTest, @unchecked Sendable {
         return principal.identifier
     }
 
+    static func headers(_ principal: SUTPrincipal?) -> [String: String] {
+        header(principal).map { ["Amai-Test-Principal": $0] } ?? [:]
+    }
+
     static func isNotFound(_ error: any Error) -> Bool {
-        (error as? HostCallError)?.code == "not_found"
+        (error as? HostCallError)?.code == .notFound
     }
 
     // MARK: 值的对应
@@ -264,7 +273,7 @@ public final class HostSUT: SystemUnderTest, @unchecked Sendable {
 
     public func destroyStore() async {
         guard await state.markDestroyed() else { return }
-        await connection.close()
+        await client.close()
         if process.isRunning {
             process.terminate()
             let deadline = Date().addingTimeInterval(10)
@@ -297,13 +306,13 @@ public final class HostSUT: SystemUnderTest, @unchecked Sendable {
         request.streamID = state.streamId
         request.records = [record]
         let response: Amai_V1_SubmitResponse = try await call("amai.v1.IngestService/Submit", request).reply
-        guard let result = response.results.first else { throw HostConnectionError.malformedResponse("Submit 没有返回结论") }
+        guard let result = response.results.first else { throw HostTransportError.malformedResponse("Submit 没有返回结论") }
         switch result.disposition {
         case .stored: await state.add(sealed.report)
         case .duplicate, .droppedTombstone: break
         default:
             throw HostCallError(
-                procedure: "amai.v1.IngestService/Submit", httpStatus: 200, code: "disposition_\(result.disposition)",
+                procedure: "amai.v1.IngestService/Submit", httpStatus: 200, code: .other("disposition_\(result.disposition)"),
                 message: result.reason + (result.missingBlobs.isEmpty ? "" : "（缺 \(result.missingBlobs.count) 张图像）")
             )
         }
@@ -317,8 +326,10 @@ public final class HostSUT: SystemUnderTest, @unchecked Sendable {
         case .jpeg: "image/jpeg"
         case .png: "image/png"
         }
-        let response = try await connection.plain(method: "PUT", path: "/v1/blobs/\(image.sha256)", contentType: contentType, body: image.data)
-        guard response.status == 200 || response.status == 201 else { throw HostConnection.error("PUT /v1/blobs", response) }
+        let response = try await client.http(method: "PUT", path: "/v1/blobs/\(image.sha256)", contentType: contentType, body: image.data)
+        guard response.status == 200 || response.status == 201 else {
+            throw HostCallError.decode(procedure: "PUT /v1/blobs", status: response.status, body: response.body)
+        }
     }
 
     public func waitIngestIdle() async {

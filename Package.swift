@@ -117,11 +117,19 @@ let package = Package(
         .target(name: "AmaiSealing", dependencies: ["AmaiCore"]),
 
         // Host–Client 契约（proto/amai/v1，ADR-0019）的 Swift 消息类型：由 buf + protoc-gen-swift 生成（scripts/generate-swift-protos.sh），
-        // 不手改。目前只有 amai-bench 的 Host 驱动使用；阶段 4 的 macOS Client 沿用。AmaiSealing 的摄入消息仍是手写的编解码（已与 Go 交叉核对），
+        // 不手改。AmaiHostClient（macOS 应用的读路径与 amai-bench 的 Host 驱动）使用。AmaiSealing 的摄入消息仍是手写的编解码（已与 Go 交叉核对），
         // 两者的线格式相同。只依赖 SwiftProtobuf。
         .target(
             name: "AmaiProtocol",
             dependencies: [.product(name: "SwiftProtobuf", package: "swift-protobuf")]
+        ),
+
+        // Host 的协议客户端（host-client-architecture §8.3 阶段 4）：同机 Unix socket 上的 Connect 一元调用与服务端流、
+        // `Amai-Protocol-Version`、设备身份（本地令牌；或设备密钥：本机配对、挑战登录、令牌续期，密钥在钥匙串）、错误类型、超时与取消。
+        // 只用系统框架（Network、CryptoKit、Security）与 swift-protobuf。macOS 应用的读路径、amai-bench 的 Host 驱动共用它。
+        .target(
+            name: "AmaiHostClient",
+            dependencies: ["AmaiCore", "AmaiProtocol", .product(name: "SwiftProtobuf", package: "swift-protobuf")]
         ),
 
         // Bridge（ADR-0013）：进程内的入库路径——批次先经 AmaiSealing 封装，再交给主数据库；图像队列、旧缓冲供数；
@@ -197,7 +205,7 @@ let package = Package(
                 // 隐私分类器的评测数据集与评分（E11），由 Privacy 评价项复用。
                 "AmaiPrivacyEval",
                 // Host 驱动（--driver host）：经协议驱动 Go Host 的契约类型；SUT/Generated 里是测试控制服务的生成代码。
-                "AmaiProtocol", .product(name: "SwiftProtobuf", package: "swift-protobuf"),
+                "AmaiProtocol", "AmaiHostClient", .product(name: "SwiftProtobuf", package: "swift-protobuf"),
             ]
         ),
 
@@ -338,6 +346,7 @@ let package = Package(
             // 参照结果（改造前的 harness 产出）是数据文件，测试按路径读取，不作为资源打包。
             exclude: ["Fixtures"]
         ),
+        .testTarget(name: "AmaiHostClientTests", dependencies: ["AmaiHostClient", "AmaiProtocol"]),
         .testTarget(name: "AmaiMCPTests", dependencies: ["AmaiMCP", "AmaiMemory", "AmaiStore", "AmaiPrivacy", .product(name: "MCP", package: "swift-sdk")]),
     ]
 )
