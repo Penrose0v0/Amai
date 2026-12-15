@@ -293,7 +293,7 @@ struct EvaluatorTests {
         let f = try await Self.ingest()
         defer { try? FileManager.default.removeItem(at: f.work) }
         var run = f.run
-        let database = run.database
+        let database = try #require(run.sut as? InProcessSUT).database
         let traces = FactTraces.build(run)
         func observation(_ fact: String) throws -> String { try #require(traces.first { $0.fact.id == fact }?.storedObservations.first) }
         // 微信窗口里同时有 A 与草稿 D 的那一条；Slack 窗口里有 B2 的那一条。
@@ -324,7 +324,7 @@ struct EvaluatorTests {
         try await memory("work", "Atlas", "Atlas 的评审改到 12 月 19 日", chat)
 
         var g = GenerationArtifacts(engine: "test")
-        try await ScenarioRunner.collect(&g, store: NewPipelineStore(directory: run.directory, database: database))
+        try await ScenarioRunner.collect(&g, sut: run.sut)
         #expect(g.activities.count == 1 && g.memories.count == 5 && g.memories.allSatisfy(\.hasValidEvidence))
         run.generation = g
 
@@ -374,7 +374,7 @@ struct EvaluatorTests {
         let old = try #require(g.memories.first { $0.record.text.contains("12 月 12") })
         _ = try await database.retireMemory(id: old.record.id, by: .user)
         var g2 = GenerationArtifacts(engine: "test")
-        try await ScenarioRunner.collect(&g2, store: NewPipelineStore(directory: run.directory, database: database))
+        try await ScenarioRunner.collect(&g2, sut: run.sut)
         run.generation = g2
         let after = EvalContext(runs: [run], options: options())
         ConsistencyEvaluator.evaluate(after)
@@ -447,7 +447,7 @@ struct EvaluatorTests {
 
         let directory = temporary()
         defer { try? FileManager.default.removeItem(at: directory) }
-        let result = try await AccessMatrix.run(directory)
+        let result = try await AccessMatrix.run(directory, dataset: EmbeddedPrivacyDatasets.accessMatrix())
         #expect(result.violations.isEmpty, "\(result.violations)")
         // 8 个主体 ×（3 个感知数据接口 × 6 类内容 + 2 个派生数据接口 × 5 类内容）。
         #expect(result.checks == 8 * (3 * 6 + 2 * 5))
@@ -629,7 +629,7 @@ struct ReviewFixTests {
         let f = try await EvaluatorTests.ingest()
         defer { try? FileManager.default.removeItem(at: f.work) }
         var run = f.run
-        let database = run.database
+        let database = try #require(run.sut as? InProcessSUT).database
         let traces = FactTraces.build(run)
         let chat = try #require(traces.first { $0.fact.id == "D" }?.storedObservations.first)
         let runId = UUID().uuidString
@@ -639,7 +639,7 @@ struct ReviewFixTests {
         _ = try await database.createMemory(MemoryWrite(category: "work", section: "合并", text: "林晓约周四下午三点评审 Atlas；Orion 的发布日推迟到 12 月 19 日", privacy: privacy),
                                             links: [LinkWrite(.observation(chat))], by: WriteAuthor.agent(run: runId))
         var g = GenerationArtifacts(engine: "test")
-        try await ScenarioRunner.collect(&g, store: NewPipelineStore(directory: run.directory, database: database))
+        try await ScenarioRunner.collect(&g, sut: run.sut)
         run.generation = g
         let ctx = EvalContext(runs: [run], options: BenchOptions(repository: URL(fileURLWithPath: "/"), runDirectory: FileManager.default.temporaryDirectory))
         FactualityEvaluator.evaluate(ctx)

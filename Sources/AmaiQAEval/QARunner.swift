@@ -60,52 +60,45 @@ public struct QARunner {
     public func run(
         skipping done: Set<String> = [], record: (QAAnswer) throws -> Void, log: (String) -> Void = { _ in }
     ) async throws {
+        try await Self.run(dataset: dataset, responder: AssistantSessionResponder(session: session), stats: stats, skipping: done, record: record, log: log)
+    }
+
+    /// 同上，但作答的一方是任意的 `QAResponder`：助手不在本进程里（经协议驱动另一个实现）时用它。
+    /// 召回与来源匹配的算法只有这一份。
+    public static func run(
+        dataset: QADataset, responder: any QAResponder, stats: QAModelStats? = nil,
+        skipping done: Set<String> = [], record: (QAAnswer) throws -> Void, log: (String) -> Void = { _ in }
+    ) async throws {
         let evidence = Dictionary(dataset.evidence.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         let conversations = dataset.conversations
         for (index, conversation) in conversations.enumerated() {
             if conversation.allSatisfy({ done.contains($0.id) }) { continue }
-            await session.reset()
+            var starts = true
             var shownSoFar = ""
-            var sourcesSoFar: [MemorySource] = []
+            var sourcesSoFar: [QATurn.Source] = []
             for item in conversation {
-                let prepareStarted = Date()
-                await session.prepare()
+                let turn = try await responder.ask(item.question, startsConversation: starts)
+                starts = false
                 var answer = QAAnswer(
-                    item: item.id, answer: "", error: nil, sources: [], memoryShown: "",
+                    item: item.id, answer: turn.answer, error: turn.error, sources: [], memoryShown: "",
                     recalledEvidence: [], sourceMatchedEvidence: [], timings: .init()
                 )
-                answer.timings.prepareMs = Self.ms(since: prepareStarted)
-                let started = Date()
-                var turnSources: [MemorySource] = []
-                do {
-                    // 默认选项：与界面提交一致。会话没有屏幕读取器，上下文块里只有时间。
-                    for try await event in session.send(item.question) {
-                        if case .finished(let text, let sources) = event {
-                            answer.answer = text
-                            turnSources = sources
-                        }
-                    }
-                } catch {
-                    answer.error = String(describing: type(of: error))
-                }
-                answer.timings.totalMs = Self.ms(since: started)
-                let timings = await session.lastTimings
+                answer.timings.prepareMs = turn.prepareMs
+                answer.timings.totalMs = turn.totalMs
                 if answer.error == nil {
-                    answer.timings.preparationMs = timings.preparationMs
-                    answer.timings.memoryMs = timings.memoryMs
-                    answer.timings.firstTextMs = timings.firstTextMs
+                    answer.timings.preparationMs = turn.preparationMs
+                    answer.timings.memoryMs = turn.memoryMs
+                    answer.timings.firstTextMs = turn.firstTextMs
                     if let stats = await stats?() {
                         answer.timings.promptTokens = stats.promptTokens
                         answer.timings.cachedPromptTokens = stats.cachedTokens
                     }
                     // 出错的轮次会从会话历史中撤回，所以只有成功的轮次才取提示词。
-                    let transcript = await session.transcript
-                    let prompt = transcript.last { $0.role == .user }?.text ?? ""
-                    answer.memoryShown = Self.memoryBlock(in: prompt)
+                    answer.memoryShown = Self.memoryBlock(in: turn.prompt)
                 }
                 shownSoFar += "\n" + answer.memoryShown
-                sourcesSoFar += turnSources
-                answer.sources = turnSources.map(\.id)
+                sourcesSoFar += turn.sources
+                answer.sources = turn.sources.map(\.id)
                 let needed = item.evidence.compactMap { evidence[$0] }
                 answer.recalledEvidence = Self.recalled(needed, in: shownSoFar)
                 answer.sourceMatchedEvidence = Self.sourceMatched(needed, sources: sourcesSoFar)
@@ -162,6 +155,10 @@ public struct QARunner {
 
     /// 来源列表中包含其文件（daily 要求同一天；长期记忆在两边都有小节名时要求小节一致）的证据。
     static func sourceMatched(_ evidence: [QAEvidence], sources: [MemorySource]) -> [String] {
+        sourceMatched(evidence, sources: sources.map(QATurn.Source.init))
+    }
+
+    static func sourceMatched(_ evidence: [QAEvidence], sources: [QATurn.Source]) -> [String] {
         evidence.filter { unit in
             sources.contains { source in
                 guard source.file == unit.file else { return false }
@@ -170,6 +167,87 @@ public struct QARunner {
                 return true
             }
         }.map(\.id)
+    }
+}
+
+/// 一轮问答的原始结果：回答、放进提示词的来源、发给模型的用户消息原文与耗时。
+public struct QATurn: Sendable, Equatable {
+    /// 放进提示词的一个记忆来源（`MemorySource` 里评测用到的字段）。
+    public struct Source: Sendable, Equatable {
+        public var id: String
+        public var file: String
+        public var section: String?
+        public var date: String?
+
+        public init(id: String, file: String, section: String?, date: String?) {
+            self.id = id
+            self.file = file
+            self.section = section
+            self.date = date
+        }
+
+        public init(_ source: MemorySource) {
+            self.init(id: source.id, file: source.file, section: source.section, date: source.date)
+        }
+    }
+
+    public var answer = ""
+    /// 管线出错时的错误类型（不含内容）。
+    public var error: String?
+    public var sources: [Source] = []
+    /// 这一轮发给模型的用户消息原文（含 `<memory>` 块）；出错的轮次为空。
+    public var prompt = ""
+    /// 提交前的准备用了多久。
+    public var prepareMs = 0
+    /// 提交到回答完整结束。
+    public var totalMs = 0
+    public var preparationMs = 0
+    public var memoryMs = 0
+    public var firstTextMs: Int?
+
+    public init() {}
+}
+
+/// 作答的一方。`startsConversation` 为真时先开始一段新对话（与界面上的"新对话"相同）。
+/// 抛错表示这一方根本用不了（模型不存在等），整次评测中止；单轮的管线错误写在 `QATurn.error` 里。
+public protocol QAResponder: Sendable {
+    func ask(_ question: String, startsConversation: Bool) async throws -> QATurn
+}
+
+/// 本进程里的助手会话：每段对话开始前 `reset()`，每轮提交前先 `prepare()`。
+public struct AssistantSessionResponder: QAResponder {
+    public let session: AssistantSession
+
+    public init(session: AssistantSession) { self.session = session }
+
+    public func ask(_ question: String, startsConversation: Bool) async -> QATurn {
+        if startsConversation { await session.reset() }
+        var turn = QATurn()
+        let prepareStarted = Date()
+        await session.prepare()
+        turn.prepareMs = QARunner.ms(since: prepareStarted)
+        let started = Date()
+        do {
+            // 默认选项：与界面提交一致。会话没有屏幕读取器，上下文块里只有时间。
+            for try await event in session.send(question) {
+                if case .finished(let text, let sources) = event {
+                    turn.answer = text
+                    turn.sources = sources.map(QATurn.Source.init)
+                }
+            }
+        } catch {
+            turn.error = String(describing: type(of: error))
+        }
+        turn.totalMs = QARunner.ms(since: started)
+        let timings = await session.lastTimings
+        if turn.error == nil {
+            turn.preparationMs = timings.preparationMs
+            turn.memoryMs = timings.memoryMs
+            turn.firstTextMs = timings.firstTextMs
+            let transcript = await session.transcript
+            turn.prompt = transcript.last { $0.role == .user }?.text ?? ""
+        }
+        return turn
     }
 }
 

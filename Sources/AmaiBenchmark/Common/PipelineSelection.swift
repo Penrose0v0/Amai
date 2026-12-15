@@ -22,7 +22,7 @@ public enum BenchmarkPipeline: String, Sendable, CaseIterable {
 /// - `claudeCode`：用户本机安装并登录的 Claude Code（`claude -p`，经这次运行的内部 MCP 入口）。内容会发给 Anthropic：
 ///   Benchmark 只在自己生成的合成数据上使用它。
 /// - `mlx`：进程内的本机 MLX 模型 + 原生循环（`NativeLoopExecutor`）。会占满 GPU，运行前要征得用户同意。
-public enum GenerationEngine: Sendable, Equatable {
+public enum GenerationEngine: Sendable, Equatable, Codable {
     case claudeCode(model: String)
     case mlx(tag: String)
 

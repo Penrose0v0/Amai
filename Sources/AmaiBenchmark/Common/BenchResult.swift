@@ -210,6 +210,8 @@ public struct BenchOptions: Sendable {
     public var incrementalSpan: TimeInterval = 20 * 60
     /// 记忆生成时做读后分类（App 的行为）。
     public var readClassification = true
+    /// 被测系统的驱动；nil 时是进程内驱动（被测系统就是本进程里的 Swift 产品代码）。
+    public var driver: (any SUTDriver)?
     public var log: @Sendable (String) -> Void = { _ in }
     let scratchRoot: URL
 
@@ -218,6 +220,14 @@ public struct BenchOptions: Sendable {
         datasets = repository.appendingPathComponent("eval/benchmark/datasets", isDirectory: true)
         self.runDirectory = runDirectory
         scratchRoot = FileManager.default.temporaryDirectory.appendingPathComponent("amai-bench-\(UUID().uuidString)", isDirectory: true)
+    }
+
+    /// 不经共享场景、自己建库的评价项（访问矩阵、隐私分类）用的驱动。
+    var sutDriver: any SUTDriver {
+        if let driver { return driver }
+        var driver = InProcessDriver()
+        driver.relay = relay
+        return driver
     }
 
     public func wants(_ item: EvalItem) -> Bool { items.contains(item) }

@@ -120,7 +120,7 @@ enum ReferenceBuilder {
 
     static func build() async throws -> [String: String] {
         var sections: [String: String] = [:]
-        for (name, make) in [("tiny-direct", tinyDirect), ("tiny-perception", tinyPerception), ("stress-direct", stressDirect)] as [(String, () async throws -> String)] {
+        for (name, make) in [("tiny-direct", { try await tinyDirect() }), ("tiny-perception", tinyPerception), ("stress-direct", stressDirect)] as [(String, () async throws -> String)] {
             let started = Date()
             sections[name] = try await make()
             print("参照 \(name)：\(String(format: "%.1f", Date().timeIntervalSince(started))) 秒")
@@ -131,7 +131,8 @@ enum ReferenceBuilder {
     // MARK: - 三段运行
 
     /// 小场景按构造入库 → 脚本化的记忆生成 → 脚本化的问答 → 十五个评价项。
-    static func tinyDirect() async throws -> String {
+    /// - Parameter wrap: 把进程内驱动包一层再用（`SUTInterfaceTests` 用它让每个值都经过一次 JSON 往返）。
+    static func tinyDirect(wrap: (@Sendable (InProcessDriver) -> any SUTDriver)? = nil) async throws -> String {
         let work = temporary("direct")
         defer { try? FileManager.default.removeItem(at: work) }
         var o = RunOptions()
@@ -144,9 +145,16 @@ enum ReferenceBuilder {
                 : FixedChatModel(identifier: "fake:answer", reply: "Orion 的发布日是 12 月 19 日。")
         }
         o.qa = qa
+        if let wrap {
+            var inner = InProcessDriver()
+            inner.executorOverride = o.executorOverride
+            inner.chatOverride = { FixedChatModel(identifier: "fake:answer", reply: "Orion 的发布日是 12 月 19 日。") }
+            o.driver = wrap(inner)
+        }
         let run = try await ScenarioRunner.run(ScenarioTests.tiny(), datasetId: "tiny", options: o, work: work)
         var options = options()
         options.qa = qa
+        options.driver = o.driver
         let ctx = EvalContext(runs: [run], options: options)
         defer { options.cleanup() }
         await Bench.evaluate(ctx, includeStress: false)
@@ -364,6 +372,17 @@ enum ReferenceBuilder {
 struct HarnessReferenceTests {
     static let directory = referenceFixtures.appendingPathComponent("harness-reference", isDirectory: true)
 
+    /// 与参照文件逐行比较；不同时报告第一处差别的上下文。
+    static func expectEqual(_ section: String, _ text: String) throws {
+        let old = try String(decoding: Data(contentsOf: directory.appendingPathComponent("\(section).json")), as: UTF8.self)
+        let new = text + "\n"
+        if old == new { return }
+        let a = old.split(separator: "\n", omittingEmptySubsequences: false), b = new.split(separator: "\n", omittingEmptySubsequences: false)
+        let first = zip(a, b).enumerated().first { $0.element.0 != $0.element.1 }?.offset ?? min(a.count, b.count)
+        let context = { (lines: [Substring]) in lines[max(0, first - 3)..<min(lines.count, first + 4)].joined(separator: "\n") }
+        Issue.record("「\(section)」与参照不同（第 \(first + 1) 行起；参照 \(a.count) 行，现在 \(b.count) 行）\n—— 参照 ——\n\(context(a))\n—— 现在 ——\n\(context(b))")
+    }
+
     @Test("measurements and evidence equal the reference recorded before the system-under-test interface existed")
     func reference() async throws {
         let actual = try await ReferenceBuilder.build()
@@ -373,14 +392,6 @@ struct HarnessReferenceTests {
             for (section, text) in actual { try Data((text + "\n").utf8).write(to: target.appendingPathComponent("\(section).json")) }
             return
         }
-        for section in actual.keys.sorted() {
-            let old = try String(decoding: Data(contentsOf: Self.directory.appendingPathComponent("\(section).json")), as: UTF8.self)
-            let new = (actual[section] ?? "") + "\n"
-            if old == new { continue }
-            let a = old.split(separator: "\n", omittingEmptySubsequences: false), b = new.split(separator: "\n", omittingEmptySubsequences: false)
-            let first = zip(a, b).enumerated().first { $0.element.0 != $0.element.1 }?.offset ?? min(a.count, b.count)
-            let context = { (lines: [Substring]) in lines[max(0, first - 3)..<min(lines.count, first + 4)].joined(separator: "\n") }
-            Issue.record("「\(section)」与参照不同（第 \(first + 1) 行起；参照 \(a.count) 行，现在 \(b.count) 行）\n—— 参照 ——\n\(context(a))\n—— 现在 ——\n\(context(b))")
-        }
+        for section in actual.keys.sorted() { try Self.expectEqual(section, actual[section] ?? "") }
     }
 }

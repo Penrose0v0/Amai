@@ -105,6 +105,10 @@ public struct AgentRunStat: Codable, Sendable {
     public var writesRejected: Int
     public var rejectReasons: [String: Int]
     public var error: String?
+    /// 这是同一段的第几次尝试（从 1 起）。评测在一段没有正常结束时重试一次；旧版评测不填。
+    public var attempt: Int? = nil
+    /// 被测系统在这次运行内部重试过模型调用时，连同被丢弃的那几次在内的实际消耗；没有（或不上报）时为 nil。
+    public var allAttempts: SUTTokenUsage? = nil
 }
 
 /// 按正式的 `GenerationPlanner` 安排运行（增量 + 日终），在数据全部入库之后"追积压"：

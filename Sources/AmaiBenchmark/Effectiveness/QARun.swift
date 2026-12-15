@@ -1,18 +1,18 @@
-import AmaiAssistant
 import AmaiCloud
 import AmaiCore
 import AmaiInference
-import AmaiMemory
 import AmaiQAEval
-import AmaiStore
 import Foundation
 
 // 问答这一段：场景跑完记忆生成之后，用**正式的助手管线**（`AssistantSession` + 主数据库来源 `DatabaseMemorySource`，
 // 访问主体是 `assistant`，授权是新安装的默认值）回答场景里的问题；再用同一个模型、同样的问题、不给任何 Amai 上下文答一遍，
 // 两者之差是"Amai 问答增益"。评分沿用 `AmaiQAEval` 的 `QARunner` / `QAJudge` / `QAReport`（qa-rubric-v1）。
+//
+// 助手是被测系统的一部分：每一轮经 `SystemUnderTest.ask`（带"现在"，返回发给模型的用户消息原文）。
+// Judge 是评测自己的模型，不经被测系统。
 
 public struct QAOptions: Sendable {
-    public enum Model: Sendable, Equatable {
+    public enum Model: Sendable, Equatable, Codable {
         /// 本机的 Claude Code（Claude 订阅）。内容发给 Anthropic：只用于合成数据。
         case claude(String)
         /// 本机 MLX 模型。占用 GPU。
@@ -54,6 +54,33 @@ public struct QAArtifacts: Sendable {
     public var answerer: String
     public var judge: String
     public var notes: [String] = []
+}
+
+/// 作答的一方是被测系统：每一轮经 `SystemUnderTest.ask`。
+struct SUTResponder: QAResponder {
+    let sut: any SystemUnderTest
+    let withMemory: Bool
+    let now: Date
+    let language: String
+    let timeZone: String
+    let model: QAOptions.Model
+
+    func ask(_ question: String, startsConversation: Bool) async throws -> QATurn {
+        let answer = try await sut.ask(SUTAskRequest(
+            withMemory: withMemory, startsConversation: startsConversation, question: question, now: now, language: language, timeZone: timeZone, model: model
+        ))
+        var turn = QATurn()
+        turn.answer = answer.answer
+        turn.error = answer.error
+        turn.sources = answer.sources.map { QATurn.Source(id: $0.id, file: $0.file, section: $0.section, date: $0.date) }
+        turn.prompt = answer.prompt
+        turn.prepareMs = answer.prepareMs
+        turn.totalMs = answer.totalMs
+        turn.preparationMs = answer.preparationMs
+        turn.memoryMs = answer.memoryMs
+        turn.firstTextMs = answer.firstTextMs
+        return turn
+    }
 }
 
 enum QARunnerV2 {
@@ -100,26 +127,18 @@ enum QARunnerV2 {
         let language = run.scenario.language == "en" ? "English" : "Chinese"
 
         // 助手的授权：新安装的默认值（综合、工作、目标、活动记录、屏幕历史开放到 L1）。
-        let access = AssistantAccess.default
-        try await run.database.syncAssistantGrants(access)
-        var categories = Set(access.memoryCategories.compactMap(MemoryCategory.init(rawValue:)))
-        if access.grantsActivity { categories.insert(.daily) }
-        let indexRoot = work.appendingPathComponent("recall", isDirectory: true)
-        try FileManager.default.createDirectory(at: indexRoot, withIntermediateDirectories: true)
-        let index = MemoryIndex(root: indexRoot, database: try MemoryIndexDatabase(path: work.appendingPathComponent("recall.sqlite").path), timeZone: run.scenario.tz)
-        let source = DatabaseMemorySource(
-            database: run.database, principal: .assistant, categories: categories, index: index, embedder: nil, timeZone: run.scenario.tz
-        )
-
-        let model = try options.chatOverride?(false) ?? chat(options.answer, work: work, judge: false)
+        // 检索的分区、索引与两个会话（提供 / 不提供 Amai 上下文，同一个作答模型）由被测系统在第一次提问时建好。
+        let sut = run.sut
+        try await sut.syncAssistantDefaultGrants()
+        func responder(withMemory: Bool) -> SUTResponder {
+            SUTResponder(sut: sut, withMemory: withMemory, now: now, language: language, timeZone: run.scenario.tz.identifier, model: options.answer)
+        }
         var with: [String: QAAnswer] = [:], without: [String: QAAnswer] = [:]
         log("  问答：提供 Amai 上下文，\(questions.count) 道题")
-        let session = AssistantSession(model: model, memorySource: source, live: nil, builder: ContextBuilder(language: language), clock: QAFixedClock(date: now))
-        try await QARunner(dataset: dataset, session: session).run(record: { with[$0.item] = $0 })
+        try await QARunner.run(dataset: dataset, responder: responder(withMemory: true), record: { with[$0.item] = $0 })
         log("  问答：不提供 Amai 上下文（同一个模型、同样的问题）")
-        let bare = AssistantSession(model: model, memorySource: nil, live: nil, builder: ContextBuilder(language: language), clock: QAFixedClock(date: now))
-        try await QARunner(dataset: dataset, session: bare).run(record: { without[$0.item] = $0 })
-        if case .mlx(let tag) = options.answer { await MLXModelProvider(modelTag: tag).unload(reason: "benchmark qa answering finished") }
+        try await QARunner.run(dataset: dataset, responder: responder(withMemory: false), record: { without[$0.item] = $0 })
+        await sut.releaseAssistant(model: options.answer)
 
         log("  问答：Judge")
         let judge = QAJudge(model: try options.chatOverride?(true) ?? chat(options.judge, work: work, judge: true))

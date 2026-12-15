@@ -50,6 +50,7 @@ enum StressSuite {
                 options.mode = spec.mode
                 options.storesImages = false
                 options.incrementalSpan = ctx.options.incrementalSpan
+                options.driver = ctx.options.driver
                 ctx.options.log("压力 \(spec.id)：\(spec.variable) = \(format(level))")
                 let run = try await ScenarioRunner.run(scenario, datasetId: "\(spec.id)@\(format(level))", options: options, work: ctx.options.scratch("stress-\(spec.id)-\(format(level))"))
                 out.append(LevelOutcome(level: level, run: run, traces: FactTraces.build(run)))
@@ -58,6 +59,8 @@ enum StressSuite {
                 if let sample = run.overviews.first(where: { $0.span == "whole" }) {
                     ctx.options.writeDetail("stress-\(spec.id)@\(format(level))-overview.txt", text: sample.rendered)
                 }
+                // 这一档的库与原始缓冲用完就删：档位多、内容量大，留到运行结束会占很多磁盘。
+                await run.sut.destroyStore()
                 try? FileManager.default.removeItem(at: run.directory.deletingLastPathComponent())
             } catch {
                 ctx.error("压力实验 \(spec.id) 在 \(spec.variable) = \(format(level)) 时失败：\(error)")

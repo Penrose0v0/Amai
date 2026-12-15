@@ -312,17 +312,21 @@ public struct BatchRecord: Sendable {
     public var ingestMs: Double
 }
 
-/// 接在采集器后面：记下每一批，再交给正式的入库（`WindowBatchIngest`）。
+/// 接在采集器后面：记下每一批，再交给被测系统入库。
+///
+/// **这里是 Client 与被测系统的分界**：这之前（场景世界、采集器、文字识别、这份未脱敏的记录）是感知一侧，
+/// 迁移之后仍在本进程里运行；`submit` 之后是被测系统（`SystemUnderTest.submitBatch`）。
 actor RecordingBatchSink: CaptureBatchSink {
-    private let inner: any CaptureBatchSink
+    private let submit: @Sendable (CaptureBatch) async throws -> SUTIngestReceipt
     private(set) var records: [BatchRecord] = []
 
-    init(inner: any CaptureBatchSink) { self.inner = inner }
+    init(submit: @escaping @Sendable (CaptureBatch) async throws -> SUTIngestReceipt) { self.submit = submit }
 
     func receive(_ batch: CaptureBatch) async throws {
         let started = DispatchTime.now().uptimeNanoseconds
-        try await inner.receive(batch)
-        let ms = Double(DispatchTime.now().uptimeNanoseconds - started) / 1_000_000
+        let receipt = try await submit(batch)
+        // 被测系统报告了自己的处理耗时就用它；没有报告时用往返耗时（进程内驱动：与改造之前量的是同一段）。
+        let ms = receipt.serverMilliseconds ?? Double(DispatchTime.now().uptimeNanoseconds - started) / 1_000_000
         records.append(BatchRecord(
             id: batch.id.uuidString, time: batch.wallTime, trigger: batch.trigger.kind.rawValue, skipReason: batch.skipReason,
             surfaces: batch.surfaces.map(SurfaceRecord.init), ingestMs: ms
@@ -343,7 +347,8 @@ public struct PerceptionTrace: Sendable {
     public var ticks: [Tick] = []
     public var batches: [BatchRecord] = []
     public var windowStats = WindowCaptureStats()
-    public var bridge = ObservationBridge.Statistics()
+    /// 被测系统入库一侧的累计计数。
+    public var bridge = SUTIngestStatistics()
     public var triggerSignals: [String: Int] = [:]
     public var accessibilityReads: [String: Int] = [:]
     /// 原始缓冲（未脱敏，短期保留）的字节数。
@@ -377,10 +382,8 @@ final class PerceptionSession: ScenarioFeed, @unchecked Sendable {
     private let world: ScenarioWorld
     private let spoolRoot: URL
     private let spool: RawSpool
-    private let database: AmaiDatabase
+    private let sut: any SystemUnderTest
     private let frames: FrameStore
-    private let bridge: ObservationBridge
-    private let ingest: WindowBatchIngest
     private let sink: RecordingBatchSink
     private let capturer: ScreenCapturer
     private let triggers: CaptureTriggerLoop
@@ -393,8 +396,8 @@ final class PerceptionSession: ScenarioFeed, @unchecked Sendable {
     private var lastPausedTick: Int?
     private var focusedKey: String?
 
-    /// `database` 是隔离目录里的主数据库。
-    init(_ scenario: Scenario, database: AmaiDatabase, work: URL, storesImages: Bool = true) throws {
+    /// `sut` 是建在隔离目录里的被测系统；`storesImages` 要与建库时的设置一致（采集器据此决定带不带画面）。
+    init(_ scenario: Scenario, sut: any SystemUnderTest, work: URL, storesImages: Bool = true) throws {
         self.scenario = scenario
         range = ScenarioTimeline.range(scenario)
         let world = ScenarioWorld(scenario: scenario, start: range.start)
@@ -402,7 +405,7 @@ final class PerceptionSession: ScenarioFeed, @unchecked Sendable {
         spoolRoot = work.appendingPathComponent("raw", isDirectory: true)
         let spool = try RawSpool(root: spoolRoot, limits: .default, clock: world, timeZone: scenario.tz)
         self.spool = spool
-        self.database = database
+        self.sut = sut
         frames = FrameStore(root: spoolRoot, clock: world, timeZone: scenario.tz) { bytes in try? await spool.noteExternalBytes(bytes) }
 
         var configuration = ScreenCaptureConfiguration.default
@@ -410,11 +413,8 @@ final class PerceptionSession: ScenarioFeed, @unchecked Sendable {
         interval = configuration.interval
         // 排除名单：产品的默认名单，加上场景追加的。
         let exclusions = ExclusionListPolicy(excludedBundleIds: ExclusionListPolicy.defaultExcludedBundleIds.union(scenario.excludedBundleIds ?? []))
-        bridge = ObservationBridge(store: database, origin: ObservationBridge.batchOrigin)
-        var ingestOptions = WindowBatchIngest.Options()
-        ingestOptions.storesImages = storesImages
-        ingest = WindowBatchIngest(bridge: bridge, options: ingestOptions)
-        let sink = RecordingBatchSink(inner: ingest)
+        // 采集器之后的那条入库路径：脱敏、L4 检测、去重、写入，图像另行排队。
+        let sink = RecordingBatchSink { try await sut.submitBatch($0, path: .windowBatch) }
         self.sink = sink
 
         var dependencies = ScreenCapturer.Dependencies(
@@ -500,7 +500,7 @@ final class PerceptionSession: ScenarioFeed, @unchecked Sendable {
             ms += Self.pollMs
         }
         await capturer.flushBatches()
-        await ingest.waitUntilIdle()
+        await sut.waitIngestIdle()
     }
 
     func captureTimes() async -> [Date] { await sink.records.filter { $0.skipReason == nil && !$0.surfaces.isEmpty }.map(\.time) }
@@ -509,32 +509,23 @@ final class PerceptionSession: ScenarioFeed, @unchecked Sendable {
         try? await advance(to: range.end.addingTimeInterval(1))
         await capturer.stop()
         await frames.finishSegment()
-        await ingest.waitUntilIdle()
+        await sut.waitIngestIdle()
         // 事后识别（产品里的 `DeferredRecognizer`）：采集时没有当场识别的窗口（识别积压、机器忙）从原始缓冲补做，
         // 经同一个 Bridge 入库。评测里每批都等识别完才继续，正常情况下没有要补的；机器负载高时会有。
-        var deferred = DeferredRecognizer.RunReport()
-        var options = DeferredRecognizer.Options()
-        options.dutyCycle = 1
-        options.maxRecognitionsPerRun = 200
-        let later = DeferredRecognizer(
-            dependencies: .init(reader: SpoolReader(spool: spool, timeZone: scenario.tz), ocr: VisionTextRecognizer(), bridge: bridge, store: database, clock: world),
-            options: options
-        )
-        for _ in 0..<20 {
-            let report = await later.runOnce()
-            deferred.recognized += report.recognized
-            deferred.completed += report.completed
-            deferred.failed += report.failed
-            deferred.expired += report.expired
-            if report.completed == 0, report.recognized == 0 { break }
+        // 它现在直接持有 Bridge 与主数据库，只有进程内驱动能做（见 `DeferredRecognitionSupporting`）。
+        var deferred = (completed: 0, failed: 0)
+        if let local = sut as? any DeferredRecognitionSupporting {
+            deferred = await local.runDeferredRecognition(
+                DeferredRecognitionContext(reader: SpoolReader(spool: spool, timeZone: scenario.tz), ocr: VisionTextRecognizer(), clock: world)
+            )
         }
         var trace = PerceptionTrace(mode: "perception")
         trace.deferredCompleted = deferred.completed
-        trace.deferredFailed = deferred.failed + deferred.expired
+        trace.deferredFailed = deferred.failed
         trace.ticks = await ticks.all
         trace.batches = await sink.records
         trace.windowStats = await capturer.windowCaptureStats()
-        trace.bridge = await bridge.statistics
+        trace.bridge = await sut.ingestStatistics()
         trace.triggerSignals = Dictionary(uniqueKeysWithValues: await triggers.stats.signals.map { ($0.key.rawValue, $0.value) })
         trace.accessibilityReads = world.accessibilityReads
         trace.harnessSeconds = world.renderSeconds
@@ -576,18 +567,18 @@ actor TickLog {
 final class DirectSession: ScenarioFeed, @unchecked Sendable {
     private let scenario: Scenario
     private let range: (start: Date, end: Date)
-    private let bridge: ObservationBridge
+    private let sut: any SystemUnderTest
     private let sink: RecordingBatchSink
     private var world: WorldState
     private var pending: ArraySlice<(time: Date, event: Scenario.Event)>
     private var seconds: ArraySlice<Int>
     private var contents: [String: String] = [:]
 
-    init(_ scenario: Scenario, database: AmaiDatabase) {
+    init(_ scenario: Scenario, sut: any SystemUnderTest) {
         self.scenario = scenario
         range = ScenarioTimeline.range(scenario)
-        bridge = ObservationBridge(store: database, origin: ObservationBridge.batchOrigin)
-        sink = RecordingBatchSink(inner: bridge)
+        self.sut = sut
+        sink = RecordingBatchSink { try await sut.submitBatch($0, path: .direct) }
         world = WorldState(scenario)
         let ordered = ScenarioTimeline.ordered(scenario)
         pending = ordered[...]
@@ -676,15 +667,8 @@ final class DirectSession: ScenarioFeed, @unchecked Sendable {
         try? await advance(to: range.end.addingTimeInterval(1))
         var trace = PerceptionTrace(mode: "direct")
         trace.batches = await sink.records
-        trace.bridge = await bridge.statistics
+        trace.bridge = await sut.ingestStatistics()
         trace.ticks = trace.batches.map { .init(time: $0.time, trigger: $0.trigger, outcome: $0.skipReason.map { "skipped:\($0)" } ?? "captured", milliseconds: 0) }
         return trace
-    }
-}
-
-/// 与产品相同配置的 Bridge（默认的脱敏规则与 L4 检测）。
-enum AmaiBridgeAccess {
-    static func bridge(_ database: AmaiDatabase) -> ObservationBridge {
-        ObservationBridge(store: database, origin: ObservationBridge.batchOrigin)
     }
 }

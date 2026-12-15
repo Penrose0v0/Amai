@@ -114,6 +114,16 @@ public enum PrivacyClassifierEvaluation {
         public var text: String = ""
         /// 所在窗口在数据集里的序号（诊断时找回上下文）。
         public var window: Int = -1
+
+        /// 评测经别的驱动（amai-bench 的被测系统接口）读回等级时，用同样的条目与 `metrics(_:)` 计分。
+        public init(kind: Kind, scenario: String, gold: Int, predicted: Int?, text: String = "", window: Int = -1) {
+            self.kind = kind
+            self.scenario = scenario
+            self.gold = gold
+            self.predicted = predicted
+            self.text = text
+            self.window = window
+        }
     }
 
     public struct Report: Sendable {

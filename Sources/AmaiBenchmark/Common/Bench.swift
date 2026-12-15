@@ -55,6 +55,7 @@ public enum Bench {
                 o.incrementalSpan = options.incrementalSpan
                 o.readClassification = options.readClassification
                 o.qa = options.engine == nil ? nil : options.qa
+                o.driver = options.driver
                 o.log = options.log
                 let work = options.scratch("scenario-\(scenario.id)-\(r)")
                 do {
