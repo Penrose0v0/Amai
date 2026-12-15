@@ -292,12 +292,12 @@ public actor ScreenCapturer {
         }
 
         // 窗口清单在截图之前取：哪些窗口必须涂黑要先知道。读不到就无从确认屏幕上没有需要排除的窗口，整次跳过。
-        var inventory: WindowInventory?
+        // 这一段（取清单 → 截图 → 再取清单 → 涂黑）与交互式读取共用，见 `WindowExclusionPass`。
+        var pass: WindowExclusionPass?
         if let windows = deps.windows {
             do {
-                inventory = WindowInventory.build(
-                    from: try windows.list.snapshot(), frontmostPid: frontmost?.pid,
-                    filter: windows.filter, privacy: windows.privacy
+                pass = try WindowExclusionPass.begin(
+                    list: windows.list, filter: windows.filter, privacy: windows.privacy, frontmostPid: frontmost?.pid
                 )
             } catch {
                 windowStats.windowListFailures += 1
@@ -305,6 +305,7 @@ public actor ScreenCapturer {
                 return await skipTick(.policyUnavailable, trigger: trigger, idle: idle, at: now)
             }
         }
+        let inventory = pass?.inventory
 
         let generation = controlGeneration
         let captured: ScreenCapture
@@ -324,17 +325,14 @@ public actor ScreenCapturer {
         // 被排除的窗口先涂黑。`capture` 是涂黑并缩到旧缓冲尺寸之后的画面：下面写分段、交给观察者的都是它。
         var recognitionFrames: [UInt32: RecognitionFrame] = [:]
         let capture: ScreenCapture
-        if let inventory, let windows = deps.windows {
+        if let pass {
             // 截图要几十到上百毫秒：这期间才出现、或挪了位置的被排除窗口不在截图之前的清单里。
             // 截图之后再取一次清单，两次的排除区域都涂黑；这一次读不到，同样无从确认，整次跳过。
-            guard let later = try? windows.list.snapshot() else {
+            guard let redacted = try? pass.redact(captured) else {
                 windowStats.windowListFailures += 1
                 return await skipTick(.policyUnavailable, trigger: trigger, idle: idle, at: now)
             }
-            let afterCapture = WindowInventory.build(
-                from: later, frontmostPid: frontmost?.pid, filter: windows.filter, privacy: windows.privacy
-            )
-            guard let prepared = prepare(captured, inventory: inventory, alsoExcluding: afterCapture.excludedRegions) else {
+            guard let prepared = prepare(redacted, of: captured) else {
                 return recordFailure(.captureFailed("redaction"), at: now)
             }
             capture = prepared.legacy
@@ -507,36 +505,21 @@ public actor ScreenCapturer {
         let mapping: DisplayImageMapping
     }
 
-    /// 把被排除窗口涂黑，并准备写进旧缓冲的尺寸。一张都留不下时返回 nil。
+    /// 涂黑之后的画面准备成写进旧缓冲的尺寸。一张都留不下时返回 nil。
     private func prepare(
-        _ captured: ScreenCapture, inventory: WindowInventory, alsoExcluding laterRegions: [CGRect]
+        _ redacted: WindowExclusionPass.Redacted, of captured: ScreenCapture
     ) -> (legacy: ScreenCapture, recognition: [UInt32: RecognitionFrame])? {
         var legacy: [CapturedFrame] = []
         var recognition: [UInt32: RecognitionFrame] = [:]
-        let excluded = inventory.excludedRegions + laterRegions
-        for frame in captured.frames {
-            var image = frame.image
-            var mapping: DisplayImageMapping?
-            if let display = inventory.displays.first(where: { $0.displayId == frame.displayId }) {
-                let found = DisplayImageMapping(display: display, image: frame.image)
-                do {
-                    image = try WindowRedaction.blackout(excluded, in: frame.image, mapping: found)
-                } catch {
-                    // 涂不了就不能用这张图：不退回未涂黑的原图。
-                    windowStats.discardedFrames += 1
-                    continue
-                }
-                mapping = found
-            } else if !excluded.isEmpty {
-                // 窗口清单里没有这块显示器，而屏幕上有要涂黑的窗口：无法确认这张图上没有它。
+        windowStats.discardedFrames += redacted.discarded
+        for frame in redacted.frames {
+            guard let scaled = Self.scaled(frame.image, maxHeight: config.targetHeight) else {
                 windowStats.discardedFrames += 1
                 continue
             }
-            guard let scaled = Self.scaled(image, maxHeight: config.targetHeight) else {
-                windowStats.discardedFrames += 1
-                continue
+            if let mapping = frame.mapping {
+                recognition[frame.displayId] = RecognitionFrame(image: frame.image, mapping: mapping)
             }
-            if let mapping { recognition[frame.displayId] = RecognitionFrame(image: image, mapping: mapping) }
             legacy.append(CapturedFrame(image: scaled, displayId: frame.displayId))
         }
         if legacy.count < captured.frames.count {

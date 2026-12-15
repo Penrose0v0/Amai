@@ -137,14 +137,19 @@ public struct WindowInventory: Sendable, Equatable {
     /// 被排除的窗口个数。只用于状态显示与日志。
     public let excludedWindowCount: Int
     public let displays: [DisplayGeometry]
+    /// 前台应用最靠前的那个窗口被隐私规则排除了。此时没有焦点窗口，而且原因不是"前台应用没有窗口"：
+    /// 交互式读取据此拒绝读取，而不是改读别的窗口或整块屏幕。
+    public let frontmostWindowExcluded: Bool
 
     public init(
-        windows: [WindowInfo], excludedRegions: [CGRect], excludedWindowCount: Int = 0, displays: [DisplayGeometry]
+        windows: [WindowInfo], excludedRegions: [CGRect], excludedWindowCount: Int = 0, displays: [DisplayGeometry],
+        frontmostWindowExcluded: Bool = false
     ) {
         self.windows = windows
         self.excludedRegions = excludedRegions
         self.excludedWindowCount = excludedWindowCount
         self.displays = displays
+        self.frontmostWindowExcluded = frontmostWindowExcluded
     }
 
     public var focusedWindow: WindowInfo? { windows.first(where: \.isFocused) }
@@ -176,6 +181,7 @@ public struct WindowInventory: Sendable, Equatable {
         var excludedRegions: [CGRect] = []
         var excludedCount = 0
         var focusDecided = false
+        var frontmostExcluded = false
 
         for raw in snapshot.windows {
             guard filter.layers.contains(raw.layer), raw.alpha >= filter.minimumAlpha,
@@ -193,7 +199,10 @@ public struct WindowInventory: Sendable, Equatable {
                 }
                 excludedRegions += visible
                 excludedCount += 1
-                if raw.pid == frontmostPid { focusDecided = true }
+                if raw.pid == frontmostPid {
+                    if !focusDecided { frontmostExcluded = true }
+                    focusDecided = true
+                }
                 continue
             }
 
@@ -215,7 +224,7 @@ public struct WindowInventory: Sendable, Equatable {
         }
         return WindowInventory(
             windows: windows, excludedRegions: excludedRegions, excludedWindowCount: excludedCount,
-            displays: snapshot.displays
+            displays: snapshot.displays, frontmostWindowExcluded: frontmostExcluded
         )
     }
 

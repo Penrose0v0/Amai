@@ -97,6 +97,9 @@ public actor PerceptionCoordinator {
                 target: targetApp,
                 secureInput: SystemSecureInputDetector(),
                 policy: configuration.exclusions.policy,
+                // 与后台采集（下面的 `WindowCapture`）同一个清单源、同一份窗口规则。
+                windowList: SystemWindowListSource(),
+                windowPrivacy: configuration.exclusions.windowPolicy(ownBundleIds: ownBundleIds),
                 ocr: VisionTextRecognizer(),
                 focus: AccessibilityReader(),
                 copier: SystemSelectionCopier(),
@@ -275,6 +278,7 @@ public actor PerceptionCoordinator {
         await capturer.updatePolicy(configuration.exclusions.policy)
         await capturer.updateWindowPrivacy(configuration.exclusions.windowPolicy(ownBundleIds: ownBundleIds))
         await live.updatePolicy(configuration.exclusions.policy)
+        await live.updateWindowPrivacy(configuration.exclusions.windowPolicy(ownBundleIds: ownBundleIds))
         await live.updateTargetHeight(configuration.screen.targetHeight)
         interaction.updateExcludedBundleIds(configuration.exclusions.policy.excludedBundleIds)
         try await spool.updateLimits(configuration.spool)

@@ -36,6 +36,10 @@ enum AssistantCheck {
         let live = LiveContextReader(dependencies: .init(
             screens: ScreenCaptureKitSource(), windows: ScreenCaptureKitSource(), target: target,
             secureInput: SystemSecureInputDetector(), policy: ExclusionListPolicy(),
+            windowList: SystemWindowListSource(),
+            windowPrivacy: WindowPrivacyPolicy(
+                exclusions: ExclusionListPolicy(), ownBundleIds: Bundle.main.bundleIdentifier.map { [$0] } ?? []
+            ),
             ocr: VisionTextRecognizer(), focus: AccessibilityReader(),
             alwaysExcludedBundleIds: Bundle.main.bundleIdentifier.map { [$0] } ?? []
         ))

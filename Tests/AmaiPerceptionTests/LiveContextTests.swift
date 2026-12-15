@@ -8,9 +8,49 @@ import Testing
 final class FakeWindowSource: WindowFrameSource, @unchecked Sendable {
     var image: CGImage?
     private(set) var calls = 0
-    func captureFrontWindow(pid: pid_t, maxHeight: Int) async throws -> CapturedFrame? {
+    /// 最近一次被要求截取的窗口。
+    private(set) var lastWindowId: UInt32?
+    /// 截图"进行中"执行一次（模拟截图期间屏幕上发生的变化）。
+    var duringCapture: (() -> Void)?
+    func captureWindow(id windowId: UInt32, maxHeight: Int) async throws -> CapturedFrame? {
         calls += 1
+        lastWindowId = windowId
+        duringCapture?()
+        duringCapture = nil
         return image.map { CapturedFrame(image: $0, displayId: 0) }
+    }
+}
+
+/// 可以中途改变的假窗口清单：`queued` 里的结果先按顺序各用一次，用完后一直返回 `current`。
+final class ScriptedWindowList: WindowListSource, @unchecked Sendable {
+    typealias Outcome = Result<WindowListSnapshot, WindowListError>
+    private let state: OSAllocatedUnfairLock<(current: Outcome, queued: [Outcome], calls: Int)>
+
+    init(_ windows: [RawWindow], displays: [DisplayGeometry] = [WindowFixtures.main]) {
+        state = OSAllocatedUnfairLock(initialState: (
+            .success(WindowListSnapshot(windows: windows, displays: displays)), [], 0
+        ))
+    }
+
+    var calls: Int { state.withLock { $0.calls } }
+
+    func set(_ windows: [RawWindow], displays: [DisplayGeometry] = [WindowFixtures.main]) {
+        state.withLock { $0.current = .success(WindowListSnapshot(windows: windows, displays: displays)) }
+    }
+
+    func fail() {
+        state.withLock { $0.current = .failure(.unavailable) }
+    }
+
+    func queue(_ outcomes: [Outcome]) {
+        state.withLock { $0.queued = outcomes }
+    }
+
+    func snapshot() throws -> WindowListSnapshot {
+        try state.withLock { s -> Outcome in
+            s.calls += 1
+            return s.queued.isEmpty ? s.current : s.queued.removeFirst()
+        }.get()
     }
 }
 
@@ -62,13 +102,27 @@ struct LiveContextTests {
         let focus = FakeFocus()
         let copier = FakeCopier()
         let clock = FakeClock()
+        let list: ScriptedWindowList
 
-        init(ocr: FakeRecognizer = FakeRecognizer(), excluded: Set<String> = ["com.1password.1password"]) {
+        /// 默认的屏幕：前台应用（`FakeFrontmost` 的 Xcode，pid 1）有一个铺满主屏的窗口，没有窗口级规则命中。
+        static let frontWindow = RawWindow(
+            windowId: 10, pid: 1, bundleId: "com.apple.dt.Xcode", appName: "Xcode", title: "Draft.md",
+            frame: WindowFixtures.main.bounds
+        )
+
+        init(
+            ocr: FakeRecognizer = FakeRecognizer(), excluded: Set<String> = ["com.1password.1password"],
+            onScreen: [RawWindow] = [Harness.frontWindow], windowPrivacy: WindowPrivacyPolicy? = nil
+        ) {
             self.ocr = ocr
             screens = FakeScreenSource(image: SyntheticImage.make(seed: 1))
+            list = ScriptedWindowList(onScreen)
+            let exclusions = ExclusionListPolicy(excludedBundleIds: excluded)
             reader = LiveContextReader(dependencies: .init(
                 screens: screens, windows: windows, target: frontmost, secureInput: secure,
-                policy: ExclusionListPolicy(excludedBundleIds: excluded), ocr: ocr, focus: focus, copier: copier, clock: clock,
+                policy: exclusions, windowList: list,
+                windowPrivacy: windowPrivacy ?? WindowPrivacyPolicy(exclusions: exclusions, ownBundleIds: ["com.amai.app"]),
+                ocr: ocr, focus: focus, copier: copier, clock: clock,
                 alwaysExcludedBundleIds: ["com.amai.app"]
             ))
         }
