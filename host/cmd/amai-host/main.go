@@ -122,7 +122,18 @@ func parseFlags(name string, args []string, stderr io.Writer, serve bool, extra 
 // MARK: serve
 
 func runServe(args []string, stderr io.Writer, getenv func(string) string) int {
-	flags, ok := parseFlags("serve", args, stderr, true, nil)
+	// --memory-generation 只影响本次进程，不写设置表，也不进配置文件与环境变量：接管演练与截图比对时让 Host 在启动时
+	// 就不生成记忆（不写兜底时间线），之后正常启动的 Host 照设置表运行。
+	memoryGeneration := "on"
+	flags, ok := parseFlags("serve", args, stderr, true, func(fs *flag.FlagSet) {
+		fs.Func("memory-generation", "on（默认，按设置表）| off（本次进程不运行记忆生成，设置表不变）", func(value string) error {
+			if value != "on" && value != off {
+				return fmt.Errorf("must be on or off")
+			}
+			memoryGeneration = value
+			return nil
+		})
+	})
 	if !ok {
 		return 2
 	}
@@ -145,7 +156,8 @@ func runServe(args []string, stderr io.Writer, getenv func(string) string) int {
 		DataDir: cfg.dataDir, SocketPath: cfg.socket, TCPAddr: cfg.listen, AdvertisedAddresses: cfg.advertise,
 		AdoptSwiftDatabase: cfg.adoptSwift, Logger: logger,
 		Secrets: openSecrets(cfg, logger), Inference: inferenceCfg, MCPListen: cfg.mcpListen,
-		Backup: app.BackupConfig{Dir: cfg.backupDir, Keep: cfg.backupKeep, Interval: cfg.backupInterval, AfterErase: cfg.backupAfterErase},
+		Backup:              app.BackupConfig{Dir: cfg.backupDir, Keep: cfg.backupKeep, Interval: cfg.backupInterval, AfterErase: cfg.backupAfterErase},
+		MemoryGenerationOff: memoryGeneration == off,
 	}
 	configureServe(&config)
 	host, err := app.Start(ctx, config)

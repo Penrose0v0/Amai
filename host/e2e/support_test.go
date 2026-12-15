@@ -144,9 +144,9 @@ type hostProcess struct {
 	info    app.RuntimeInfo
 }
 
-func (e *environment) start() *hostProcess {
+func (e *environment) start(extra ...string) *hostProcess {
 	e.t.Helper()
-	cmd := exec.Command(hostBinary(e.t), "serve", "--listen", "127.0.0.1:0")
+	cmd := exec.Command(hostBinary(e.t), append([]string{"serve", "--listen", "127.0.0.1:0"}, extra...)...)
 	cmd.Env = e.env
 	cmd.Stderr = e.logs
 	cmd.Stdout = e.logs
