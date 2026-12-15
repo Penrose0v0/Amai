@@ -1,0 +1,644 @@
+package store
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"strings"
+
+	"github.com/rivo/uniseg"
+	"golang.org/x/text/cases"
+	"golang.org/x/text/width"
+
+	"github.com/Penrose0v0/Amai/host/internal/domain"
+	"github.com/Penrose0v0/Amai/host/internal/textrules"
+)
+
+// mergeGap：同一份内容的两次出现相隔多久以内算"连续"（秒）。采集的定时兜底最长是 60 秒乘以省电系数 3，留出余量。
+const mergeGap = 300
+
+// SearchObservations 按时间、应用、窗口标题、关键词、触发原因的任意组合检索。结果按末次出现时间从新到旧。
+// 对应 AmaiDatabase+Observations.swift 的 searchObservations。
+//
+// 逐块过滤：只有访问主体有权看到的内容块参与匹配与摘录；看不到的应用与标题既不返回，也不参与匹配与分组；
+// 一条感知数据里没有任何可见内容时整条不返回。没有授权的主体得到 domain.ErrAccessDenied，而不是空结果。
+func (s *Store) SearchObservations(ctx context.Context, principal domain.Principal, query ObservationQuery) ([]ObservationHit, error) {
+	// 这两个提前返回在判定授权之前，与 Swift 的顺序相同。
+	if query.Limit <= 0 {
+		return nil, nil
+	}
+	var phrases [][]string
+	if keywords := strings.TrimSpace(query.Keywords); keywords != "" {
+		phrases = textrules.QueryPhrases(keywords)
+		// 关键词全是停用词或符号：没有可检索的词，返回空，而不是退化成不带关键词的查询。
+		if len(phrases) == 0 {
+			return nil, nil
+		}
+	}
+	needles := make([]string, len(phrases))
+	for i, phrase := range phrases {
+		if len(phrase) == 1 {
+			needles[i] = phrase[0]
+		} else {
+			needles[i] = joinedPhrase(phrase)
+		}
+	}
+	var hits []ObservationHit
+	err := s.read(ctx, func(tx *sql.Tx) error {
+		vis, err := visibilityFor(tx, principal, domain.ScopeObservation)
+		if err != nil {
+			return err
+		}
+		blockSQL, blockArgs := vis.condition("b.privacy_level")
+		appSQL, appArgs := vis.condition("x.app_level")
+		titleSQL, titleArgs := vis.condition("x.title_level")
+		var conditions []string
+		// SELECT 里的占位符在 WHERE 之前出现，实参也按这个顺序排：先 select，后 where。
+		var selectArgs, args []any
+		// 分组用的"内容"：这个主体看不到其中任何一块时按没有内容处理。
+		// 否则内容全隐藏、只有应用可见的数据会按每份不同的隐藏内容各成一条，外部主体能从条数与时间看出隐藏内容的变化。
+		// 有文字识别的内容时以它为准（画面相同就是同一份）；只有辅助功能的内容时用后者（取负，不与前者的 id 相撞）。
+		groupContent := "COALESCE(o.text_content_id, -o.ax_content_id)"
+		if vis.kind != visibleEverything {
+			visibleContent := func(column string) string {
+				return `EXISTS (SELECT 1 FROM content_block cb JOIN block b ON b.id = cb.block_id
+				        WHERE cb.content_id = o.` + column + ` AND ` + blockSQL + `)`
+			}
+			visibleText, visibleAX := visibleContent("text_content_id"), visibleContent("ax_content_id")
+			groupContent = "CASE WHEN " + visibleText + " THEN o.text_content_id WHEN " + visibleAX + " THEN -o.ax_content_id END"
+			selectArgs = append(selectArgs, blockArgs...)
+			selectArgs = append(selectArgs, blockArgs...)
+			// 至少有一样东西可见：某个内容块，或"用了哪个应用"，或标题。
+			conditions = append(conditions, "("+visibleText+" OR "+visibleAX+" OR "+appSQL+" OR (x.window_title IS NOT NULL AND "+titleSQL+"))")
+			args = append(args, blockArgs...)
+			args = append(args, blockArgs...)
+			args = append(args, appArgs...)
+			args = append(args, titleArgs...)
+		}
+		if query.From != nil {
+			conditions = append(conditions, "o.wall_time >= ?")
+			args = append(args, toUnix(*query.From))
+		}
+		if query.To != nil {
+			conditions = append(conditions, "o.wall_time <= ?")
+			args = append(args, toUnix(*query.To))
+		}
+		if len(query.BundleIDs) > 0 {
+			conditions = append(conditions, "x.bundle_id IN ("+placeholders(len(query.BundleIDs))+") AND "+appSQL)
+			args = append(args, anySlice(query.BundleIDs)...)
+			args = append(args, appArgs...)
+		}
+		if query.AppName != "" {
+			conditions = append(conditions, `x.app_name LIKE ? ESCAPE '\' AND `+appSQL)
+			args = append(args, likePattern(query.AppName))
+			args = append(args, appArgs...)
+		}
+		if query.WindowTitle != "" {
+			conditions = append(conditions, `x.window_title LIKE ? ESCAPE '\' AND `+titleSQL)
+			args = append(args, likePattern(query.WindowTitle))
+			args = append(args, titleArgs...)
+		}
+		if query.TriggerKind != "" {
+			conditions = append(conditions, "o.capture_id IN (SELECT id FROM capture WHERE trigger_kind = ?)")
+			args = append(args, query.TriggerKind)
+		}
+		if len(phrases) > 0 {
+			// 每个短语都要命中这条感知数据里某个**可见的**块（并集时任意一个短语命中即可）。
+			// 文字识别与辅助功能两份内容都算：一个短语在哪一份里命中都可以。
+			matching := `(SELECT cb.content_id FROM content_block cb JOIN block b ON b.id = cb.block_id
+			              WHERE b.id IN (SELECT rowid FROM block_fts WHERE block_fts MATCH ?) AND ` + blockSQL + `)`
+			perPhrase := make([]string, len(phrases))
+			for i, phrase := range phrases {
+				perPhrase[i] = "(o.text_content_id IN " + matching + " OR o.ax_content_id IN " + matching + ")"
+				expression := matchExpression([][]string{phrase}, MatchAll)
+				args = append(args, expression)
+				args = append(args, blockArgs...)
+				args = append(args, expression)
+				args = append(args, blockArgs...)
+			}
+			joiner := " AND "
+			if query.Match == MatchAny {
+				joiner = " OR "
+			}
+			conditions = append(conditions, "("+strings.Join(perPhrase, joiner)+")")
+		}
+		args = append(args, query.Limit, max(0, query.Offset))
+		where := ""
+		if len(conditions) > 0 {
+			where = "WHERE " + strings.Join(conditions, " AND ")
+		}
+		// 同一份内容在同一个上下文里**连续**出现时合并成一条（画面不变时每次感知都有一行）。
+		// 相隔超过 mergeGap 的两次出现是两条：上午和下午各看了一眼同一个页面，不能合成"从上午到下午"。
+		const key = "group_content, context_id, scope"
+		sqlText := `
+			WITH filtered AS (
+			    SELECT o.id, o.scope, o.context_id, o.wall_time, o.text_content_id, o.ax_content_id, ` + groupContent + ` AS group_content,
+			           x.app_name, x.bundle_id, x.window_title, x.app_level, x.title_level
+			    FROM observation o JOIN context x ON x.id = o.context_id
+			    ` + where + `
+			), marked AS (
+			    SELECT *, CASE WHEN wall_time - LAG(wall_time) OVER (PARTITION BY ` + key + ` ORDER BY wall_time, id) > ` + fmt.Sprint(mergeGap) + `
+			                   THEN 1 ELSE 0 END AS starts_run
+			    FROM filtered
+			), runs AS (
+			    SELECT *, SUM(starts_run) OVER (PARTITION BY ` + key + ` ORDER BY wall_time, id ROWS UNBOUNDED PRECEDING) AS run
+			    FROM marked
+			), grouped AS (
+			    SELECT *, MIN(wall_time) OVER g AS first_seen, MAX(wall_time) OVER g AS last_seen, COUNT(*) OVER g AS n,
+			           ROW_NUMBER() OVER (PARTITION BY ` + key + `, run ORDER BY wall_time DESC, id) AS position
+			    FROM runs
+			    WINDOW g AS (PARTITION BY ` + key + `, run)
+			)
+			SELECT id, scope, text_content_id, ax_content_id, app_name, bundle_id, window_title, app_level, title_level,
+			       first_seen, last_seen, n
+			FROM grouped WHERE position = 1
+			ORDER BY last_seen DESC, id
+			LIMIT ? OFFSET ?`
+		type hitRow struct {
+			id, scope              string
+			textContent, axContent sql.NullInt64
+			app, bundle, title     sql.NullString
+			appLevel, titleLevel   sql.NullInt64
+			firstSeen, lastSeen    float64
+			count                  int
+		}
+		rows, err := tx.Query(sqlText, append(selectArgs, args...)...)
+		if err != nil {
+			return err
+		}
+		var fetched []hitRow
+		for rows.Next() {
+			var r hitRow
+			if err := rows.Scan(&r.id, &r.scope, &r.textContent, &r.axContent, &r.app, &r.bundle, &r.title,
+				&r.appLevel, &r.titleLevel, &r.firstSeen, &r.lastSeen, &r.count); err != nil {
+				rows.Close()
+				return err
+			}
+			fetched = append(fetched, r)
+		}
+		if err := errors.Join(rows.Err(), rows.Close()); err != nil {
+			return err
+		}
+		hits = make([]ObservationHit, 0, len(fetched))
+		for _, r := range fetched {
+			var disclosure Disclosure
+			visibleBytes, hidden := 0, false
+			// 一份内容里访问主体可见的块的文字；摘录取自这些块，披露的等级按全部可见的块计，宁可偏高。
+			visibleLines := func(contentID sql.NullInt64) ([]string, error) {
+				if !contentID.Valid {
+					return nil, nil
+				}
+				all, err := blocksOf(tx, contentID.Int64)
+				if err != nil {
+					return nil, err
+				}
+				var lines []string
+				for _, b := range all {
+					if !vis.allowsLevel(b.PrivacyLevel) {
+						hidden = true
+						continue
+					}
+					visibleBytes += len(b.Text)
+					lines = append(lines, b.Text)
+					disclosure.Include(b.PrivacyLevel)
+				}
+				return lines, nil
+			}
+			visibleText, err := visibleLines(r.textContent)
+			if err != nil {
+				return err
+			}
+			visibleAX, err := visibleLines(r.axContent)
+			if err != nil {
+				return err
+			}
+			// 摘录优先取文字识别的内容（用户看到的画面）；关键词只在辅助功能的内容里命中、或没有识别内容时才取后者。
+			matchesText := len(needles) == 0 || anyLineContains(visibleText, needles)
+			source := visibleText
+			if len(visibleText) == 0 || (!matchesText && len(visibleAX) > 0) {
+				source = visibleAX
+			}
+			appVisible := vis.allows(r.appLevel)
+			titleVisible := vis.allows(r.titleLevel)
+			if appVisible && (r.app.Valid || r.bundle.Valid) {
+				disclosure.Include(levelPointer(r.appLevel))
+			}
+			if titleVisible && r.title.Valid {
+				disclosure.Include(levelPointer(r.titleLevel))
+			}
+			hit := ObservationHit{
+				ID: r.id, FirstSeen: fromUnix(r.firstSeen), LastSeen: fromUnix(r.lastSeen), Count: r.count, Scope: r.scope,
+				Excerpt: excerpt(source, needles, 200), VisibleBytes: visibleBytes,
+				IsPartial:  hidden || !appVisible || (r.title.Valid && !titleVisible),
+				Disclosure: disclosure,
+			}
+			if appVisible {
+				hit.AppName, hit.BundleID = stringPointer(r.app), stringPointer(r.bundle)
+			}
+			if titleVisible {
+				hit.WindowTitle = stringPointer(r.title)
+			}
+			hits = append(hits, hit)
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return hits, nil
+}
+
+// Observation 读取一条感知数据。只返回访问主体有权看到的内容块与字段；
+// 不存在、或没有任何可见内容时返回 nil（两种情况对调用方不可区分，不变式 22）。
+// 短标识（唯一前缀）与完整标识等价。对应 AmaiDatabase+Observations.swift 的 observation(id:as:)。
+func (s *Store) Observation(ctx context.Context, principal domain.Principal, id string) (*ObservationDetail, error) {
+	var detail *ObservationDetail
+	err := s.read(ctx, func(tx *sql.Tx) error {
+		vis, err := visibilityFor(tx, principal, domain.ScopeObservation)
+		if err != nil {
+			return err
+		}
+		full, ok, err := resolveObservationID(tx, id)
+		if err != nil || !ok {
+			return err
+		}
+		var (
+			d                                    ObservationDetail
+			wallTime                             float64
+			displayID, windowID                  sql.NullInt64
+			x, y, w, h                           sql.NullFloat64
+			textContent, axContent               sql.NullInt64
+			focusRole, rawRef                    sql.NullString
+			focusOrdinal                         sql.NullInt64
+			app, bundle, title                   sql.NullString
+			appLevel, titleLevel, redactionCount sql.NullInt64
+			truncated, axTruncated               sql.NullBool
+		)
+		err = tx.QueryRow(
+			`SELECT o.id, o.capture_id, o.device_id, o.wall_time, o.scope, o.display_id, o.window_id, o.x, o.y, o.w, o.h,
+			        o.z_order, o.layer, o.visible_fraction, o.is_focused, o.text_content_id, o.ocr_state,
+			        o.ax_content_id, o.ax_state, o.ax_focus_role, o.ax_focus_ordinal, o.raw_ref, o.redaction_version,
+			        c.trigger_kind, c.idle_seconds, c.key_idle_seconds,
+			        x.app_name, x.bundle_id, x.window_title, x.app_level, x.title_level,
+			        t.redaction_count, t.truncated, a.truncated
+			 FROM observation o
+			 JOIN capture c ON c.id = o.capture_id
+			 JOIN context x ON x.id = o.context_id
+			 LEFT JOIN content t ON t.id = o.text_content_id
+			 LEFT JOIN content a ON a.id = o.ax_content_id
+			 WHERE o.id = ?`, full,
+		).Scan(
+			&d.ID, &d.CaptureID, &d.DeviceID, &wallTime, &d.Scope, &displayID, &windowID, &x, &y, &w, &h,
+			&d.ZOrder, &d.Layer, &d.VisibleFraction, &d.IsFocused, &textContent, &d.OCRState,
+			&axContent, &d.AXState, &focusRole, &focusOrdinal, &rawRef, &d.RedactionVersion,
+			&d.TriggerKind, &d.IdleSeconds, &d.KeyIdleSeconds,
+			&app, &bundle, &title, &appLevel, &titleLevel,
+			&redactionCount, &truncated, &axTruncated,
+		)
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		var all, allAX []ObservationBlock
+		if textContent.Valid {
+			if all, err = blocksOf(tx, textContent.Int64); err != nil {
+				return err
+			}
+		}
+		if axContent.Valid {
+			if allAX, err = blocksOf(tx, axContent.Int64); err != nil {
+				return err
+			}
+		}
+		visible, visibleAX := filterBlocks(all, vis), filterBlocks(allAX, vis)
+		appVisible := vis.allows(appLevel)
+		titleVisible := title.Valid && vis.allows(titleLevel)
+		if len(visible) == 0 && len(visibleAX) == 0 && !appVisible && !titleVisible {
+			return nil
+		}
+		for _, b := range visible {
+			d.Disclosure.Include(b.PrivacyLevel)
+		}
+		for _, b := range visibleAX {
+			d.Disclosure.Include(b.PrivacyLevel)
+		}
+		if x.Valid && y.Valid && w.Valid && h.Valid {
+			d.Frame = &Rect{X: x.Float64, Y: y.Float64, Width: w.Float64, Height: h.Float64}
+		}
+		if appVisible {
+			if app.Valid || bundle.Valid {
+				d.Disclosure.Include(levelPointer(appLevel))
+			}
+			d.AppName, d.BundleID = stringPointer(app), stringPointer(bundle)
+			d.AppPrivacyLevel = levelPointer(appLevel)
+		}
+		if titleVisible {
+			d.Disclosure.Include(levelPointer(titleLevel))
+			d.WindowTitle = stringPointer(title)
+			d.TitlePrivacyLevel = levelPointer(titleLevel)
+		}
+		d.WallTime = fromUnix(wallTime)
+		d.AXFocus = focusOf(focusRole, focusOrdinal, allAX, vis)
+		d.DisplayID, d.WindowID = uint32Pointer(displayID), uint32Pointer(windowID)
+		d.Blocks, d.AXBlocks = visible, visibleAX
+		d.AXTruncated = axTruncated.Bool
+		d.Truncated = truncated.Bool
+		d.IsPartial = len(visible) < len(all) || len(visibleAX) < len(allAX) || !appVisible || (title.Valid && !titleVisible)
+		// 脱敏了几处是整份内容的统计：只给用户本人。别的主体可能看不到其中任何一块，不该知道这屏上有几处凭据。
+		// 原始缓冲的引用同样只给用户本人（不变式 24）。
+		if principal.IsOwner() {
+			d.RedactionCount = int(redactionCount.Int64)
+			d.RawRef = stringPointer(rawRef)
+		}
+		detail = &d
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return detail, nil
+}
+
+func filterBlocks(blocks []ObservationBlock, vis visibility) []ObservationBlock {
+	var out []ObservationBlock
+	for _, b := range blocks {
+		if vis.allowsLevel(b.PrivacyLevel) {
+			out = append(out, b)
+		}
+	}
+	return out
+}
+
+// focusOf：焦点元素的角色本身不含内容，随整条感知数据给出；它的内容块只在访问主体可见时给出标识。
+func focusOf(role sql.NullString, ordinal sql.NullInt64, blocks []ObservationBlock, vis visibility) *ObservationFocus {
+	if !role.Valid {
+		return nil
+	}
+	if !ordinal.Valid {
+		return &ObservationFocus{Role: role.String, IsEmpty: true}
+	}
+	i := ordinal.Int64
+	if i < 0 || i >= int64(len(blocks)) || !vis.allowsLevel(blocks[i].PrivacyLevel) {
+		return &ObservationFocus{Role: role.String}
+	}
+	id := blocks[i].ID
+	return &ObservationFocus{Role: role.String, BlockID: &id}
+}
+
+// blocksOf 返回一份内容的**全部**内容块，按阅读顺序。调用方负责按访问主体过滤：这个函数不导出。
+func blocksOf(q querier, contentID int64) ([]ObservationBlock, error) {
+	rows, err := q.Query(
+		`SELECT b.id, b.kind, b.text, b.x, b.y, b.w, b.h, b.confidence, b.privacy_level, b.privacy_basis, b.role
+		 FROM content_block cb JOIN block b ON b.id = cb.block_id
+		 WHERE cb.content_id = ? ORDER BY cb.ordinal`, contentID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []ObservationBlock
+	for rows.Next() {
+		var b ObservationBlock
+		var x, y, w, h, confidence, level sql.NullInt64
+		var basis, role sql.NullString
+		if err := rows.Scan(&b.ID, &b.Kind, &b.Text, &x, &y, &w, &h, &confidence, &level, &basis, &role); err != nil {
+			return nil, err
+		}
+		if x.Valid && y.Valid && w.Valid && h.Valid {
+			b.Box = &Box{
+				X: float64(x.Int64) / coordinateScale, Y: float64(y.Int64) / coordinateScale,
+				Width: float64(w.Int64) / coordinateScale, Height: float64(h.Int64) / coordinateScale,
+			}
+		}
+		if confidence.Valid {
+			c := float32(confidence.Int64) / 100
+			b.Confidence = &c
+		}
+		b.PrivacyLevel = levelPointer(level)
+		if basis.Valid {
+			if parsed, ok := domain.ParsePrivacyBasis(basis.String); ok {
+				b.PrivacyBasis = &parsed
+			}
+		}
+		b.Role = stringPointer(role)
+		out = append(out, b)
+	}
+	return out, rows.Err()
+}
+
+func levelPointer(v sql.NullInt64) *domain.PrivacyLevel {
+	if !v.Valid {
+		return nil
+	}
+	level, ok := domain.LevelFromInt(v.Int64)
+	if !ok {
+		return nil
+	}
+	return &level
+}
+
+func stringPointer(v sql.NullString) *string {
+	if !v.Valid {
+		return nil
+	}
+	return &v.String
+}
+
+func uint32Pointer(v sql.NullInt64) *uint32 {
+	if !v.Valid {
+		return nil
+	}
+	u := uint32(v.Int64)
+	return &u
+}
+
+// MARK: 查询构造
+
+// FullTextExpression 返回关键词对应的全文检索表达式；没有可检索的词时 ok 为 false。
+func FullTextExpression(keywords string, match MatchMode) (expression string, ok bool) {
+	phrases := textrules.QueryPhrases(keywords)
+	if len(phrases) == 0 {
+		return "", false
+	}
+	return matchExpression(phrases, match), true
+}
+
+// matchExpression 是 FTS5 的 MATCH 表达式：每个短语用引号括起来（短语内的词必须相邻），短语之间 AND 或 OR。
+// 单个汉字的查询用前缀匹配：索引里汉字是两字一组的，单字只能命中以它开头的那一组。
+// 引号等 FTS 语法字符都在引号里面，不会被当成查询语法。
+func matchExpression(phrases [][]string, match MatchMode) string {
+	parts := make([]string, len(phrases))
+	for i, phrase := range phrases {
+		escaped := make([]string, len(phrase))
+		for j, term := range phrase {
+			escaped[j] = strings.ReplaceAll(term, `"`, `""`)
+		}
+		quoted := `"` + strings.Join(escaped, " ") + `"`
+		if len(phrase) == 1 && uniseg.GraphemeClusterCount(phrase[0]) == 1 && allAtLeast(phrase[0], 0x2E80) {
+			quoted += "*"
+		}
+		parts[i] = quoted
+	}
+	if match == MatchAny {
+		return strings.Join(parts, " OR ")
+	}
+	return strings.Join(parts, " AND ")
+}
+
+func allAtLeast(s string, floor rune) bool {
+	for _, r := range s {
+		if r < floor {
+			return false
+		}
+	}
+	return true
+}
+
+// joinedPhrase 把相邻的 bigram 还原成原来的那段字（"酒店" "店预" "预订" → "酒店预订"），用来在原文里定位摘录。
+func joinedPhrase(phrase []string) string {
+	if len(phrase) == 0 {
+		return ""
+	}
+	var b strings.Builder
+	b.WriteString(phrase[0])
+	for _, term := range phrase[1:] {
+		clusters := graphemes(term)
+		if len(clusters) > 0 {
+			b.WriteString(clusters[len(clusters)-1])
+		}
+	}
+	return b.String()
+}
+
+func likePattern(text string) string {
+	escaped := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(text)
+	return "%" + escaped + "%"
+}
+
+func graphemes(s string) []string {
+	var out []string
+	state := -1
+	for len(s) > 0 {
+		var cluster string
+		cluster, s, _, state = uniseg.FirstGraphemeClusterInString(s, state)
+		out = append(out, cluster)
+	}
+	return out
+}
+
+var caseFolder = cases.Fold()
+
+// foldForSearch 是摘录定位用的折叠：不区分大小写、不区分全角半角（对应 Swift 的 [.caseInsensitive, .widthInsensitive]）。
+func foldForSearch(s string) string { return caseFolder.String(width.Fold.String(s)) }
+
+func anyLineContains(lines, needles []string) bool {
+	folded := make([]string, len(needles))
+	for i, n := range needles {
+		folded[i] = foldForSearch(n)
+	}
+	for _, line := range lines {
+		f := foldForSearch(line)
+		for _, n := range folded {
+			if n != "" && strings.Contains(f, n) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// findFolded 在 clusters（一段文字的字形簇）里找 needle，返回命中处的字形簇下标；没有命中时返回 -1。
+func findFolded(clusters []string, needle string) int {
+	n := foldForSearch(needle)
+	if n == "" {
+		return -1
+	}
+	var folded strings.Builder
+	// starts[i] 是第 i 个字形簇在折叠后的文字里的起始字节位置。
+	starts := make([]int, len(clusters))
+	for i, c := range clusters {
+		starts[i] = folded.Len()
+		folded.WriteString(foldForSearch(c))
+	}
+	at := strings.Index(folded.String(), n)
+	if at < 0 {
+		return -1
+	}
+	// 命中位置所在的字形簇：最后一个起始位置不大于 at 的。
+	index := 0
+	for i, start := range starts {
+		if start > at {
+			break
+		}
+		index = i
+	}
+	return index
+}
+
+// excerpt 由**可见的**内容块拼出摘录：命中的那一块居中，前后各带相邻的块，总长有上限（按字形簇计）。
+// 没有命中位置时取开头。对应 AmaiDatabase+Observations.swift 的 excerpt。
+func excerpt(lines, needles []string, limit int) string {
+	if len(lines) == 0 {
+		return ""
+	}
+	center := 0
+search:
+	for _, needle := range needles {
+		for i, line := range lines {
+			if anyLineContains([]string{line}, []string{needle}) {
+				center = i
+				break search
+			}
+		}
+	}
+	count := uniseg.GraphemeClusterCount
+	lower, upper := center, center
+	length := count(lines[center])
+	last := len(lines) - 1
+	for length < limit && (lower > 0 || upper < last) {
+		if upper < last {
+			upper++
+			length += count(lines[upper]) + 3
+		}
+		if length < limit && lower > 0 && len(needles) > 0 {
+			lower--
+			length += count(lines[lower]) + 3
+		}
+		if len(needles) == 0 && upper == last {
+			break
+		}
+	}
+	result := strings.Join(lines[lower:upper+1], " ⏎ ")
+	clusters := graphemes(result)
+	if len(clusters) > limit {
+		// 命中的块本身很长：以命中位置为中心截取。
+		at := -1
+		for _, needle := range needles {
+			if at = findFolded(clusters, needle); at >= 0 {
+				break
+			}
+		}
+		if at >= 0 {
+			start := max(0, at-limit/2)
+			end := min(len(clusters), start+limit)
+			out := strings.Join(clusters[start:end], "")
+			if start > 0 {
+				out = "…" + out
+			}
+			if end < len(clusters) {
+				out += "…"
+			}
+			return out
+		}
+		return strings.Join(clusters[:limit], "") + "…"
+	}
+	if lower > 0 {
+		result = "…" + result
+	}
+	if upper < last {
+		result += "…"
+	}
+	return result
+}
