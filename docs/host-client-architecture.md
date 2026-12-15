@@ -1408,6 +1408,9 @@ flowchart LR
 
 日常实例的切换是不可轻易逆转的操作，必须由你明确同意后才执行。
 
+**进度（2026-12-16）**：打包（`amai-host`、`amai-inference` 进 `Amai.app`）、App 对两个进程的启动与监管、接管与回滚工具、隔离实例上的三种安装情形，
+见 §8.8。采集经协议提交给 Host 另由发件箱的子任务完成；日常实例没有切换，正式数据的副本上没有演练。
+
 #### 阶段 6：跨设备能力
 
 | 项 | 内容 |
@@ -1691,6 +1694,132 @@ flowchart LR
   - 截图走查（同一份预览库，开关关闭 / 打开，打开时 Host 以 `--memory-generation=off` 接管副本；`.build/preview-shots`，不提交）：36 张里 13 张逐像素相同。
     其余 23 张的内容与布局逐项相同，差别只有两类：窗口是否在前台（工具栏与窗口按钮的颜色，关闭那一轮有几组画面截图时窗口不在前台）与屏幕记录、检查器里的
     缩略图（Host 返回缩放后重新编码的 JPEG）。活动页的条目与第一步不同，两边完全一致：Host 不再在接管后写占位时间线。
+
+### 8.8 阶段 5：打包、进程管理、接管与回滚（2026-12-16）
+
+#### 打包
+
+`Amai.app/Contents/MacOS` 里多了两个程序，与 `amai-mcp`、`amai-agent-relay` 同一约定：
+
+| 文件 | 来源 | 说明 |
+|---|---|---|
+| `amai-host` | `scripts/build-host.sh`（`bundle.sh` 调用） | darwin/arm64、`CGO_ENABLED=0`、`-trimpath`、`-X …/internal/app.Version=<Info.plist 的版本>`。正式构建：构建后检查 `go version -m` 的标签、二进制里没有 `TestControlService` / `internal/testcontrol` / 故障注入的环境变量名、`version` 不报告测试构建，任一不满足即删除产物并失败 |
+| `amai-inference` | SwiftPM 的 `amai-inference` product | 与 `mlx.metallib` 同目录（MLX 在可执行文件旁边找它）；参与 Swift 运行库扫描与 rpath 清理 |
+
+签名照旧 inside-out，四个辅助程序逐个签名（Go 的可执行文件不在任何嵌套 bundle 里，`--deep` 也不会补签）；`AMAI_CODESIGN_FLAGS="--options runtime --timestamp"`
+传给每一次 codesign，公证步骤见 release.md。`verify-bundle.sh` 增加：两个程序为 arm64 且签名有效、Host 是正式构建且版本与 App 相同、`amai-inference --help` 能启动、
+在临时目录里起 Host 并用 Connect 的 JSON 编码调 `Hello`（协议版本兼容）、SIGTERM 后正常退出。
+
+#### 进程管理：子进程，不用 SMAppService 的 LaunchAgent
+
+| 判据 | LaunchAgent（SMAppService） | App 的子进程（采用） |
+|---|---|---|
+| 崩溃重启 | launchd `KeepAlive`，节流至少 10 秒，退避与界面状态都不归 App | App 自己退避（1、2、5、10、30、60 秒，运行满 1 分钟清零），界面直接显示"正在重新启动（第 N 次）" |
+| App 退出后 | Host 继续运行：记忆生成（可能调用云端模型）、对外 MCP、其他设备的上报都继续 | Host 随之停止（SIGTERM，宽限 25 秒）：与 v0.3 的单进程一致，"退出即停止全部后台处理" |
+| 登录项 | 登记为后台项，首次需要用户在系统设置里批准 | 跟随 App（App 自己是否登录启动不变） |
+| 日志 | plist 的路径不能写 `~`，Host 得自己写文件 | stderr 追加到 `<根目录>/logs/host.log`、`inference.log`，超过 5 MB 时轮换一份 |
+| 资源归属 | Host 是独立的"负责进程"，活动监视器与电量不算在 Amai 名下 | 算在 Amai 名下 |
+| 升级 | brew 换掉 App 之后旧 Host 继续跑旧二进制，需要版本检查与 `kickstart`；卸载后留下失效的后台项 | 随 App 一起换 |
+| 可验证性 | 登记会写进用户的 launchd 域，隔离实例做不到不留痕迹 | 隔离实例可以完整验证 |
+
+ADR-0019 要求的是 Host 与 Client 是独立的程序、只经契约通信、可以分别部署与升级——子进程不违反它：Host 仍是独立的二进制，
+Client 只经 Unix socket 与契约访问它；"由谁启动"属于部署形态（§5.10）。独立形态（家用主机）由 Homebrew 登记 LaunchAgent（§7.10）。
+**代价**：App 退出时对外 MCP 不可用（`amai-mcp` 转发时连不上 Host）；v0.3 里 `amai-mcp` 在 App 退出后仍能读数据库。见"需要决定的问题"。
+
+实现：`Sources/AmaiHostSupervisor`（库，可测试），`AppModel` 只做接线。开关 `hostReadPath` 打开、且没有显式给出 Host 的位置时
+（`hostLaunch` 缺省为 `managed`；显式给出 `hostSocket` / `hostDataDirectory` 时为 `external`，与阶段 4 相同），App：
+
+1. 不再打开主数据库（`Startup.hostOwnsDatabase`）：同一个文件不能由两个进程写。v0.2.x 的迁移仍由 Swift 的升级流程先完成。
+   **采集与入库在这种模式下没有接上**——它们依赖进程内的主数据库，经协议提交给 Host 是另一个子任务（发件箱）。
+2. 清理上一次 App 异常退出留下的子进程（`host-run/*.pid`，只结束可执行文件路径确实是这个包里的程序的进程）；
+3. 启动 `amai-inference --socket … --token-file …`（令牌每次重新生成，0600），意外退出按同样的退避重启；
+4. 每次启动 Host 之前运行 `amai-host adoption run`（已接管时立即返回；上一次中途被杀时先恢复再接管）；
+5. 启动 `amai-host serve --config <根目录>/host-run/host.toml --data-dir <根目录>/store --socket … --listen off`，推理服务的地址与令牌文件经
+   `AMAI_HOST_INFERENCE` / `AMAI_HOST_INFERENCE_TOKEN_FILE` 传入（`inferenceConfig`）；变体包（`com.amai.app.*`）的凭据存文件；
+6. 轮询 `SessionService.Hello` 直到协议版本兼容（`HostHandshake.isCompatible`：Host 的协议版本 ≥ 1，且 Client 的协议版本 ≥ Host 要求的最低版本）；
+   60 秒内握不上手就杀掉按崩溃处理；版本不兼容时停掉、不重试；
+7. 失败（程序不在包里、接管失败、数据库被别的进程占用、版本不兼容、serve 连续两次以退出码 2 拒绝启动）时不再重试，菜单里显示
+   "连不上 Amai Host。" 加原因，操作是"重新启动 Amai"。
+
+`HostClient` 的连接池在 Host 重启之后会拿到指向已经不在的进程的连接：复用的连接上出现 `connectionFailed` 时在新连接上重试一次（之前只对 `closed` 重试）。
+
+**位置**（`ManagedHostLayout`，App 与 `amai-mcp` 同一套推导）：数据目录就是 `~/Library/Application Support/Amai/store`（§8.4"不变的东西"）。
+socket 放在数据目录里（`host.sock`、Host 的对外 MCP `host-mcp.sock`、`inference.sock`）；三者里最长的超过 103 字节（`sun_path` 104 字节含结尾的 0）时
+改放 `/tmp/amai-<uid>-<数据目录路径的哈希前 8 位>/`，启动前检查它是当前用户的真目录、权限 0700。`amai-mcp` 在 `managed` 时只用包里与它同目录的
+`amai-host`（解析符号链接），不再找 `PATH`，令牌在 `<数据目录>/mcp-tokens/`。
+
+#### 接管（§8.4）：`amai-host adoption`
+
+选择实现成 Host 的子命令而不是应用里的流程：接管要直接读写数据库文件，而 Go 里只有 `internal/store` 能这样做；备份、恢复与墓碑日志的实现都在 Go；
+同一个命令也服务于独立形态与命令行。App 只是在启动 Host 之前调用它（`serve --adopt-swift-database` 走同一个流程）。
+
+```
+amai-host adoption run      --data-dir <Amai>/store [--swift-root <Amai>] [--memory-dir <记忆目录>] [--backup-root …] [--json]
+amai-host adoption status | recover | rollback [--mode reverse|snapshot]
+amai-host adoption compare --before <库> --after <库>    # 验证用：逐表等价 + 全文检索探测
+amai-host adoption fingerprint --file <库>               # 验证用：逐表的行数与摘要、schema 是否为 v7 基线
+```
+
+| 步骤 | 内容 |
+|---|---|
+| 预检 | 台账恰好 v1–v7；`integrity_check` 与外键检查；空间（快照与演练各一份数据库；非 APFS 时另加图像与记忆目录）；**没有其他进程打开着数据库**：按 SQLite 自己的 fcntl 锁试探（`-shm` 的死人开关字节、数据库文件的 SHARED 区），不靠进程名——Swift 应用、进程内模式的 `amai-mcp` 都会被发现 |
+| 日志先行 | `<数据目录>/host-adoption.json`（原子写、fsync）：状态、阶段、接管前数据目录顶层已有的条目、备份位置 |
+| 备份 | `<数据目录>-adoption-backups/adoption-<时刻>-*/`：`VACUUM INTO` 快照（不经 Open，不迁移）与它的逐表指纹；图像目录、墓碑日志（有的话）、Markdown 记忆目录、`config.json`、对话记录快照；APFS 上图像与记忆目录用 clonefile（写时复制）；清单里每个文件的 SHA-256 |
+| 演练 | 在快照的副本上 `store.Open`（追加的迁移、Go 分词重建全文索引）并导入设置，与快照比较；有差异就停，正式库不动 |
+| 接管 | 日志写到 `adopting` 之后原地打开正式库（迁移是一个事务）；导入设置（只在设置表从未写过时）；对话记录复制到 `<数据目录>/index/assistant.sqlite`（Swift 的原文件不动） |
+| 核对 | 基线表逐表的行数与内容摘要（只比基线的列：接管追加的列与表不参与）；完整性与外键；从数据里取的检索词（每张全文索引最多 40 个）在快照（Swift 建的索引）与接管后（Go 重建的索引）命中相同的行 |
+| 提交点 | 日志记为 `committed` |
+
+提交点之前任何一步失败：立即恢复（快照替换数据库连同 `-wal`/`-shm`、核对指纹、删掉接管过程中新建的顶层条目、图像按清单补回），日志记为 `recovered`，
+备份保留。进程被杀：日志停在 `in_progress`，`serve` 以退出码 2 拒绝启动，`adoption run`（App 每次启动 Host 前都会调用）或 `adoption recover` 先恢复。
+故障注入：`go build -tags amai_faultinject` 的构建在环境变量 `AMAI_ADOPT_KILL_AT` 指定的检查点 kill -9 自己（正式构建没有这段代码，打包脚本检查）。
+
+**设置的导入**（只在第一次接管时，设置表版本为 0；提交点之前失败会随快照恢复而消失、再次接管时重新导入；`config.json` 不改）：
+记忆模型（解码失败时取缺省的本机模型）、本机模型标签（缺时为 `LocalInferenceBackend.defaultModelTag`）、记忆生成开关（缺省开启）、记忆语言（只认三种）、
+确认过的云端引擎、云端引擎看图、文本保留期（缺省永久）、是否存图（缺省是）、图像保留期（键缺失为 30 天，`null` 为永久）、初次回填小时数（缺省 24）、
+对外 MCP 的总开关、助手段（`agent`：source 解码失败时当作没有选，与 Swift 的 `try?` 相同；`cloudAcknowledged` 缺省否；`screenUserInput` 缺省是），
+导出目录设为原来的记忆目录。主时区不写：Swift 没有这一项、一直跟随系统时区，Host 的缺省（空）是 Host 进程的本地时区，同一台 Mac 上相同。
+
+**凭据**：由 App 读自己的钥匙串（Anthropic / OpenAI 的 Key、ChatGPT 的 credential 与 host-id），经本机 socket 上 owner 的管理端点
+`POST /v1/admin/secrets/import` 交给 Host；Host 只填空（已有的一项不覆盖），回复与日志里只有名字与数量。不让 Host 读 App 的钥匙串条目：
+条目的访问控制属于 Amai.app 的签名，Host（`go-keyring` 经 `/usr/bin/security`）读它会弹授权框。契约的 `SetSecret` 只认两种 API Key，
+ChatGPT 的登录要两项，所以走管理端点（与 `mcp-tokens`、`host-settings` 同类）。每次接管只做一次（App 记下接管日志的提交时刻），
+之后在 Host 上删掉的 Key 不会被重新导入；本机钥匙串的条目不删，回滚之后 App 照常使用。凭据不在数据库里，不进任何备份。
+
+#### 回滚（§8.5）：`amai-host adoption rollback`
+
+要求 Host 已停止、接管已提交。两种做法都实现了（D15 仍待你选缺省）：
+
+- `--mode reverse`（缺省）：原地撤回追加的迁移——一个事务里删掉 Host 追加的触发器、索引、表与列（`host_migration`、设备、发件流、缺口、
+  待补做、MCP 令牌、变更日志、设置表；`capture` / `observation` 的设备列），用 `textrules`（与 Swift 的分词由 `spec/textrules` 的向量测试保证一致）
+  重建四张全文索引，核对 schema 与 v7 基线的对象与列逐项相同，最后检查点并截断 WAL。提交点之后的感知数据、活动、记忆、人物与删除都保留；
+  Host 独有的状态（设备、水位、MCP 令牌、Host 的设置）丢弃。Host 的对话记录复制回 `<Amai>/index/assistant.sqlite`（原文件改名保留）。
+- `--mode snapshot`：回滚前的数据库移进备份目录保留；接管前的快照放回原处，用 Host 打开一次——追加的迁移再执行一遍，并按**数据目录里当前的**
+  墓碑日志重放快照之后的删除（`store.Open` 的 `reconcileTombstones`）——再撤回迁移。提交点之后写入的数据丢失，用户的删除不会被撤销。
+
+两种做法之后墓碑日志都留在数据目录里：以后再次接管时，之前的删除照样重放。设置回到 `config.json` 的状态（接管时没有改它）。
+v0.2.x 的降级路径不变。
+
+#### 验证
+
+- Go：`internal/adopt`（两份 GRDB 建的合成库：接管与核对、13 个检查点各模拟一次被杀后恢复再接管、普通失败立即恢复、全新安装、
+  另一个进程（`sqlite3`）打开着数据库时拒绝、reverse 回滚保留提交后的写入与删除、snapshot 回滚重放提交后的删除、再次接管不让删除的数据回来、
+  设置导入的缺省值逐项与 Swift 相同、导入只做一次）；`cmd/amai-host` 的 `TestProcess_AdoptionKilledAtEveryCheckpointRecovers`（故障注入构建真的 kill -9，
+  之后 serve 退出码 2、status 报告待恢复、recover、再接管）与 `TestProductionBinaryHasNoFaultInjection`；`internal/app` 的
+  `TestAdoption_ImportsSettingsAndSecretsSoGenerationAndAssistantWork`（接管带 config.json 的合成库，导入 Key 之前记忆生成的引擎不可用、
+  助手选不出模型，导入之后引擎 READY、助手选得出模型，测试用的假模型回答一轮；重复导入不覆盖）。
+- Swift：`AmaiHostSupervisorTests`（布局与 socket 的回退、退避、退出码 2 不再重试、接管失败不启动 serve、握手超时杀掉重启、停止后没有进程、
+  只清理包里程序的遗留进程）；`HostSupervisorIntegrationTests`（正式构建的 amai-host：接管 Swift 写的合成库、握手、经协议读到的数量相同、
+  凭据导入只填空、kill -9 后按退避重启并重新握手、停止后没有进程与 socket）；`HostForwardingTests` 增加 managed 模式。
+- 隔离实例的三种安装情形：`scripts/verify-host-adoption.sh`，2026-12-16 用 ad-hoc 签名的 `.build/host-client-bundle/Amai.app`（release）全部通过：
+  - 全新安装：接管什么都不做、没有备份；Host 新建数据库、握手、经协议读到 0 条；reverse 回滚后是 v7 schema，Swift 的 `amai-store stats` 能打开；
+  - 从 v0.3.x 升级（`amai-agent synth`：110 次采集、110 条感知数据、43 个内容块）：32 张基线表 410 行逐表相同、35 次检索探测结果相同、设置导入、
+    记忆目录备份；Host 经协议读到 110 条；接管后删除前 20 分钟（110 → 89）再按快照回滚，重放 1 个删除，仍是 89 条、v7 schema、Swift 能打开；
+    另一份接管后不写入、按 reverse 回滚，逐表回到原状，Swift 能打开；
+  - 升级中途被杀：13 个检查点各一次，都被 kill -9；`preflight` 与 `commit.done` 之外 serve 都以退出码 2 拒绝启动；包里的 `amai-host` 再接管
+    （`commit.done` 时报告已由 Host 持有），与原库逐表等价、检索一致；reverse 回滚后逐表回到原状。
+- 没有做：正式数据的副本上的演练（验收 ②）、Benchmark（验收 ③）、两个进程的资源基线（验收 ④）、App 在隔离实例里经 GUI 走一遍接管
+  （监管者的端到端由 `HostSupervisorIntegrationTests` 覆盖，没有经过 `AppModel`）、推理服务加载模型。
 
 ---
 ## 9. Benchmark 与测试验证方案

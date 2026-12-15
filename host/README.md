@@ -25,6 +25,8 @@ amai-host mcp-token issue --client claude-desktop --out token.txt   # 对外 MCP
 amai-host mcp --token-file token.txt                 # 外部 Agent 以子进程启动：stdio 薄转发到运行中的 Host
 amai-host backup       # Host 运行时经它生成；停着时直接生成（--dir、--keep、--list）
 amai-host restore --from <备份目录>   # 要求 Host 已停止；中途失败后再执行一次即可继续
+amai-host adoption run --data-dir <Amai>/store [--swift-root <Amai>] [--memory-dir …]   # 接管 Swift 的主数据库（备份、演练、核对、提交点）
+amai-host adoption status | recover | rollback [--mode reverse|snapshot]               # 状态、恢复中断的接管、回到 Swift
 amai-host version
 ```
 
@@ -32,7 +34,10 @@ amai-host version
   推理服务 `inference`（`unix:<路径>` 或回环地址，由部署负责启动）、凭据 `secrets`（keyring | file）、对外 MCP `mcp_listen`、
   备份 `backup_dir` / `backup_keep` / `backup_interval_hours` / `backup_after_erase` 也在这里。
 - 其他设备要连接时设置 `listen`（TLS 1.3，自签证书，Client 按指纹固定）。同机的 Client 经 Unix socket 与数据目录里的本地令牌连接，不需要配对。
-- 数据目录里是 Swift 应用的数据库时拒绝启动，除非带 `--adopt-swift-database`（接管流程本身另行设计）。
+- 数据目录里是 Swift 应用的数据库时拒绝启动，除非带 `--adopt-swift-database`：它走与 `adoption run` 相同的完整流程（`internal/adopt`，
+  docs/host-client-architecture.md §8.8）。有一次没有完成的接管时 serve 以退出码 2 拒绝启动。故障注入的测试构建：`-tags amai_faultinject`
+  （`AMAI_ADOPT_KILL_AT=<检查点>` 时在那里 kill -9 自己；不要部署）。
+- 管理端点 `POST /v1/admin/secrets/import`（owner）：接管时 App 把钥匙串里的 API Key 与 ChatGPT 登录交给 Host，只填空。
 - 包的分工：`internal/auth`（Host 身份、设备、配对、挑战与令牌、同机对端校验）、`internal/transport`（监听、拦截器、会话服务、图像上传与管理端点）、
   `internal/ingest`（`IngestService`）、`internal/query`（查询与管理服务）、`internal/assistantrpc`（`AssistantService`）、
   `internal/jobs`（后台任务的调度器）、`internal/backup`（备份与恢复）、`internal/app`（装配、启动顺序、后台任务清单、管理端点）。
