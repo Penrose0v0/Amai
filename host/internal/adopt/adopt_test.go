@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Penrose0v0/Amai/host/internal/domain"
 	"github.com/Penrose0v0/Amai/host/internal/llm/modelconfig"
 	"github.com/Penrose0v0/Amai/host/internal/store"
 )
@@ -103,6 +104,55 @@ func newInstall(t *testing.T, fixture string) *swiftInstall {
 		t.Fatal(err)
 	}
 	return in
+}
+
+// plantHostIdentity 模拟 Host 运行过：数据目录里有它的 TLS 身份（接管本身不建它，serve 才建）。
+func (in *swiftInstall) plantHostIdentity(t *testing.T) {
+	t.Helper()
+	writeFile(t, filepath.Join(in.store, "identity", "host-key.pem"), "synthetic key")
+	writeFile(t, filepath.Join(in.store, "identity", "host-cert.pem"), "synthetic cert")
+}
+
+// assertNoHostResidue：回滚之后数据目录里没有 Host 的对话记录副本与 TLS 身份，按设计保留的文件还在；
+// Swift 位置的对话记录是 Host 那份（含 hostOnly 这次会话）。
+func (in *swiftInstall) assertNoHostResidue(t *testing.T, hostOnlySession string) {
+	t.Helper()
+	for _, rel := range []string{"index", "identity"} {
+		if _, err := os.Stat(filepath.Join(in.store, rel)); !errors.Is(err, os.ErrNotExist) {
+			t.Fatalf("%s is left in the data directory after the rollback (%v)", rel, err)
+		}
+	}
+	for _, rel := range []string{JournalFileName, "tombstones.journal"} {
+		if _, err := os.Stat(filepath.Join(in.store, rel)); err != nil {
+			t.Fatalf("%s should be kept: %v", rel, err)
+		}
+	}
+	chat, err := store.OpenChatSessions(ctxBg, filepath.Join(in.root, "index", "assistant.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer chat.Close()
+	sessions, err := chat.RecentSessions(ctxBg, domain.Owner(), 50)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.ContainsFunc(sessions, func(s store.ChatSessionSummary) bool { return s.ID == hostOnlySession }) {
+		t.Fatalf("the Host's assistant history was not returned to the Swift location (%d sessions)", len(sessions))
+	}
+}
+
+// saveHostChat 在 Host 的对话记录里写一次只有 Host 才有的会话。
+func (in *swiftInstall) saveHostChat(t *testing.T, id string) {
+	t.Helper()
+	chat, err := store.OpenChatSessions(ctxBg, filepath.Join(in.store, "index", "assistant.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	at := time.Unix(1_790_100_000, 0)
+	if err := chat.Save(ctxBg, id, store.ChatMessage{ID: id + "-m", Role: "user", Content: "synthetic", CreatedAt: at}, "Synthetic", at); err != nil {
+		t.Fatal(err)
+	}
+	_ = chat.Close()
 }
 
 func (in *swiftInstall) options() Options {
@@ -424,6 +474,8 @@ func TestRollback_ReverseKeepsDataWrittenAfterTheCommit(t *testing.T) {
 	}
 	after, _ := st.Statistics(ctxBg)
 	_ = st.Close()
+	in.plantHostIdentity(t)
+	in.saveHostChat(t, "host-only")
 	if after.Observations >= before.Observations {
 		t.Fatalf("the erase deleted nothing (%d → %d)", before.Observations, after.Observations)
 	}
@@ -449,6 +501,11 @@ func TestRollback_ReverseKeepsDataWrittenAfterTheCommit(t *testing.T) {
 		t.Fatalf("observations %d (want %d), notes %d, tombstones %d", fp["observation"].Rows, after.Observations, fp["note"].Rows, fp["tombstone"].Rows)
 	}
 	_ = noteID
+	in.assertNoHostResidue(t, "host-only")
+	// 再次执行回滚：已经回滚过，只补做清理。
+	if _, err := Rollback(ctxBg, in.options(), RollbackReverse); !errors.Is(err, ErrNotAdopted) {
+		t.Fatalf("a second rollback: %v", err)
+	}
 	// 再次接管：日志里的删除照样有效，数据与回滚前相同。
 	again, err := Run(ctxBg, in.options())
 	if err != nil || again.Outcome != OutcomeAdopted {
@@ -475,12 +532,15 @@ func TestRollback_SnapshotReplaysDeletionsMadeAfterTheCommit(t *testing.T) {
 	}
 	erased, _ := st.Statistics(ctxBg)
 	_ = st.Close()
+	in.plantHostIdentity(t)
+	in.saveHostChat(t, "host-only")
 
 	report, err := Rollback(ctxBg, in.options(), RollbackSnapshot)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if report.TombstonesReplayed != 1 || len(report.SetAside) != 1 {
+	// 改名保留的：回滚前的数据库、Swift 原来的对话记录。
+	if report.TombstonesReplayed != 1 || len(report.SetAside) != 2 || !report.ChatReturned {
 		t.Fatalf("report %+v", report)
 	}
 	if got := lineage(t, in.store); got != store.LineageSwift {
@@ -510,6 +570,7 @@ func TestRollback_SnapshotReplaysDeletionsMadeAfterTheCommit(t *testing.T) {
 	if _, err := os.Stat(report.SetAside[0]); err != nil {
 		t.Fatal(err)
 	}
+	in.assertNoHostResidue(t, "host-only")
 	// 再次接管：备份恢复同样不让删除的数据回来。
 	again, err := Run(ctxBg, in.options())
 	if err != nil || again.Outcome != OutcomeAdopted {

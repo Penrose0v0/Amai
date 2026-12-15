@@ -174,7 +174,7 @@ func TestIdentity_IsCreatedOnceAndReloadedWithTheSameFingerprint(t *testing.T) {
 		t.Fatal("host key is not P-256")
 	}
 	if runtime.GOOS != "windows" {
-		info, err := os.Stat(filepath.Join(dir, identityDirName, hostKeyFileName))
+		info, err := os.Stat(filepath.Join(dir, IdentityDirName, hostKeyFileName))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -191,7 +191,7 @@ func TestIdentity_IsCreatedOnceAndReloadedWithTheSameFingerprint(t *testing.T) {
 	}
 	// 私钥文件的权限被放宽过：载入时收紧回 0600。
 	if runtime.GOOS != "windows" {
-		keyPath := filepath.Join(dir, identityDirName, hostKeyFileName)
+		keyPath := filepath.Join(dir, IdentityDirName, hostKeyFileName)
 		if err := os.Chmod(keyPath, 0o644); err != nil {
 			t.Fatal(err)
 		}
@@ -221,13 +221,13 @@ func TestIdentity_AnIncompleteOrDamagedIdentityIsAnErrorNotARegeneration(t *test
 		if _, err := LoadOrCreateIdentity(dir, now); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.Remove(filepath.Join(dir, identityDirName, hostCertFileName)); err != nil {
+		if err := os.Remove(filepath.Join(dir, IdentityDirName, hostCertFileName)); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := LoadOrCreateIdentity(dir, now); err == nil {
 			t.Fatal("expected an error")
 		}
-		if _, err := os.Stat(filepath.Join(dir, identityDirName, hostCertFileName)); err == nil {
+		if _, err := os.Stat(filepath.Join(dir, IdentityDirName, hostCertFileName)); err == nil {
 			t.Fatal("a new certificate was written")
 		}
 	})
@@ -236,7 +236,7 @@ func TestIdentity_AnIncompleteOrDamagedIdentityIsAnErrorNotARegeneration(t *test
 		if _, err := LoadOrCreateIdentity(dir, now); err != nil {
 			t.Fatal(err)
 		}
-		keyPath := filepath.Join(dir, identityDirName, hostKeyFileName)
+		keyPath := filepath.Join(dir, IdentityDirName, hostKeyFileName)
 		if err := os.WriteFile(keyPath, []byte("not a key"), 0o600); err != nil {
 			t.Fatal(err)
 		}

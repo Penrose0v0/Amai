@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/Penrose0v0/Amai/host/internal/auth"
 	"github.com/Penrose0v0/Amai/host/internal/backup"
 	"github.com/Penrose0v0/Amai/host/internal/dirlock"
 	"github.com/Penrose0v0/Amai/host/internal/store"
@@ -18,13 +19,17 @@ import (
 //
 //   - reverse（缺省，§8.5 建议的做法）：原地撤回接管追加的迁移（store.ReverseAdoption），提交点之后的感知数据、活动、记忆、
 //     人物与删除都保留；Host 独有的状态（设备、发件流水位、对外 MCP 的令牌、Host 的设置表、变更日志）随之删除。
-//     Host 的对话记录复制回 Swift 的位置（Swift 原来的文件改名保留）。
 //   - snapshot：恢复接管前的快照，提交点之后的数据丢失——但**用户在这之后的删除不会被撤销**：先用 Host 打开快照，
 //     它按数据目录里当前的墓碑日志重放删除（ADR-0021；store.Open 的 reconcileTombstones），再撤回迁移。
 //     回滚前的数据库移进备份目录保留（不自动删除）。
 //
 // 两种做法结束时数据库都是 Swift 的 v7 schema（对象与列逐项与基线相同），墓碑日志留在数据目录里：以后再次接管时，
 // 回滚期间之前的删除照样重放。之后由用户关掉 hostReadPath、用 Swift 应用打开。
+//
+// 两种做法都把 Host 的对话记录复制回 Swift 的位置（Swift 原来的文件改名保留：接管时它没有被改动，回滚前对话里的删除
+// 只在 Host 那份里）。日志记为 rolled_back（回滚的提交点）**之后**，删掉 Host 留在数据目录里的、Swift 不认识的文件
+// （hostResidue：对话记录的 Host 副本、Host 的 TLS 身份）——提交之前任何一步失败，它们都还在，可以重新回滚。
+// 删除中途失败时再次执行 rollback 会补做。host-adoption.json、host.lock、tombstones.journal 按设计保留。
 
 // RollbackMode 是回滚的做法。
 type RollbackMode string
@@ -40,7 +45,7 @@ type RollbackReport struct {
 	Reverse store.ReverseReport `json:"reverse"`
 	// TombstonesReplayed：snapshot 做法里，快照之后的墓碑编号区间内重放的个数（墓碑日志里比快照新的）。
 	TombstonesReplayed int64 `json:"tombstones_replayed"`
-	// SetAside：回滚前的数据库（snapshot 做法）与 Swift 原来的对话记录（reverse 做法）改名保留在哪里。
+	// SetAside：回滚前的数据库（snapshot 做法）与 Swift 原来的对话记录改名保留在哪里。
 	SetAside []string `json:"set_aside,omitempty"`
 	// ChatReturned：Host 的对话记录复制回了 Swift 的位置。
 	ChatReturned bool    `json:"chat_returned,omitempty"`
@@ -82,6 +87,13 @@ func Rollback(ctx context.Context, opts Options, mode RollbackMode) (RollbackRep
 	journal, ok, err := ReadJournal(opts.DataDir)
 	if err != nil {
 		return report, err
+	}
+	if ok && journal.State == StateRolledBack {
+		// 已经回滚过：只补做提交之后的清理（上一次可能在删除途中失败）。
+		if err := removeHostResidue(opts.DataDir); err != nil {
+			return report, err
+		}
+		return report, ErrNotAdopted
 	}
 	if !ok || journal.State != StateCommitted {
 		return report, ErrNotAdopted
@@ -155,21 +167,23 @@ func Rollback(ctx context.Context, opts Options, mode RollbackMode) (RollbackRep
 		return report, fmt.Errorf("adopt: the rolled-back database fails its integrity check (%d problems)", len(problems))
 	}
 
-	if mode == RollbackReverse {
-		returned, aside, err := returnChat(ctx, opts, stamp)
-		if err != nil {
-			return report, fmt.Errorf("adopt: return the assistant history: %w", err)
-		}
-		report.ChatReturned = returned
-		if aside != "" {
-			report.SetAside = append(report.SetAside, aside)
-		}
+	returned, aside, err := returnChat(ctx, opts, stamp)
+	if err != nil {
+		return report, fmt.Errorf("adopt: return the assistant history: %w", err)
+	}
+	report.ChatReturned = returned
+	if aside != "" {
+		report.SetAside = append(report.SetAside, aside)
 	}
 
 	at := now().UTC()
 	journal.State, journal.RolledBackAt, journal.RollbackMode, journal.UpdatedAt = StateRolledBack, &at, string(mode), at
 	if err := writeJournal(opts.DataDir, journal); err != nil {
 		return report, err
+	}
+	// 回滚已经提交：Host 的文件从这里开始才删。
+	if err := removeHostResidue(opts.DataDir); err != nil {
+		return report, fmt.Errorf("adopt: rolled back, but removing the Host's files failed (run the rollback again to finish): %w", err)
 	}
 	report.Seconds = time.Since(start).Seconds()
 	log.Info("adoption rolled back", "mode", string(mode), "dropped_objects", len(reverse.DroppedObjects))
@@ -183,6 +197,38 @@ func checkpoint(ctx context.Context, dir string, log *slog.Logger) error {
 		return err
 	}
 	return st.Close()
+}
+
+// hostResidue 是回滚之后要从数据目录里删掉的 Host 文件（相对数据目录）：
+//
+//   - index/assistant.sqlite（连同 -wal、-shm）：Host 的对话记录副本，已经复制回 Swift 的位置。留着它，之后在 Swift 里删除的对话
+//     在这里不会随之删除；
+//   - identity/：Host 的 TLS 私钥与证书。回滚后没有 Host 使用它；再次接管时 Host 生成新的身份（设备需要重新配对）。
+//
+// index/ 删空之后一并删掉（Swift 的 store/ 里没有这个目录）。
+var hostResidue = []string{
+	filepath.Join(indexDirectory, chatFileName), filepath.Join(indexDirectory, chatFileName) + "-wal",
+	filepath.Join(indexDirectory, chatFileName) + "-shm", filepath.Join(indexDirectory, chatFileName) + "-journal",
+	auth.IdentityDirName,
+}
+
+func removeHostResidue(dataDir string) error {
+	var errs []error
+	for _, rel := range hostResidue {
+		if err := os.RemoveAll(filepath.Join(dataDir, rel)); err != nil {
+			errs = append(errs, err)
+		}
+	}
+	index := filepath.Join(dataDir, indexDirectory)
+	if entries, err := os.ReadDir(index); err == nil && len(entries) == 0 {
+		if err := os.Remove(index); err != nil {
+			errs = append(errs, err)
+		}
+	}
+	if len(errs) == 0 {
+		return syncDir(dataDir)
+	}
+	return errors.Join(errs...)
 }
 
 // returnChat 把 Host 的对话记录复制回 Swift 的位置；Swift 原来的文件改名保留。

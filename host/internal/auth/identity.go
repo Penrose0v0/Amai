@@ -26,7 +26,8 @@ import (
 )
 
 const (
-	identityDirName  = "identity"
+	// IdentityDirName 是数据目录里 Host 身份（TLS 私钥与证书）的目录名。
+	IdentityDirName  = "identity"
 	hostKeyFileName  = "host-key.pem"
 	hostCertFileName = "host-cert.pem"
 	// certificateLifetime：Client 按指纹固定证书，不做链校验与有效期之外的信任判断；到期前需要重新生成并重新配对。
@@ -48,7 +49,7 @@ type HostIdentity struct {
 // 只有"两个文件都不存在"才生成：只剩一个、读不出来、或证书与私钥对不上时返回错误，不悄悄换一个身份——
 // 换身份会让所有已配对的设备连不上（指纹变了），这必须是用户明确的操作。
 func LoadOrCreateIdentity(dataDir string, now time.Time) (*HostIdentity, error) {
-	dir := filepath.Join(dataDir, identityDirName)
+	dir := filepath.Join(dataDir, IdentityDirName)
 	keyPath, certPath := filepath.Join(dir, hostKeyFileName), filepath.Join(dir, hostCertFileName)
 	_, keyErr := os.Stat(keyPath)
 	_, certErr := os.Stat(certPath)
