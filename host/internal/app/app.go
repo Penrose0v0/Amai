@@ -108,8 +108,8 @@ type BackupConfig struct {
 	Keep int
 	// Interval：两份备份之间的间隔；为 0 时取 24 小时。
 	Interval time.Duration
-	// AfterErase：用户删除一个时间段之后立即生成新的备份并删除更早的全部备份（docs §11.4 的 B7，未决的产品决定）。
-	// 默认关闭：备份按自然轮换保留，已删除的内容在备份里最多留存 Keep × Interval。
+	// AfterErase：用户删除一个时间段之后立即生成新的备份并删除更早的全部备份（docs §11.4 的 B7）。
+	// 默认关闭（2026-12-16 用户决定）：备份按自然轮换保留，已删除的内容在备份里最多留存 Keep × Interval；恢复时重放删除记录。
 	AfterErase bool
 }
 
