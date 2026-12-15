@@ -132,6 +132,18 @@ let package = Package(
             dependencies: ["AmaiCore", "AmaiProtocol", .product(name: "SwiftProtobuf", package: "swift-protobuf")]
         ),
 
+        // 阶段 5 的摄入 Client（host-client-architecture §5.5、§8.3 阶段 5）：采集设备上的持久化发件箱（只存已封装的内容）、
+        // 上传器（图像先上传、逐条结论、连续确认、缺口声明、墓碑）、采集管线的接收方与事后识别的设备侧队列。
+        // 不放进 AmaiHostClient：那是 amai-mcp、amai-bench 也链接的纯传输库，这里多了本机持久化（GRDB）与封装（AmaiSealing）。
+        .target(
+            name: "AmaiHostIngest",
+            dependencies: [
+                "AmaiCore", "AmaiSealing", "AmaiHostClient", "AmaiProtocol",
+                .product(name: "SwiftProtobuf", package: "swift-protobuf"),
+                .product(name: "GRDB", package: "GRDB.swift"),
+            ]
+        ),
+
         // 阶段 4 的读路径：界面接口（AmaiMemoryUI 的四组闭包）的协议实现，把 Host 的回复还原成存储层的类型交给不变的界面代码。
         // 导出在这台设备上落盘（冲突判定与进程内相同）。读取方清单见 host-client-architecture §8.7。
         .target(
@@ -366,6 +378,14 @@ let package = Package(
             exclude: ["Fixtures"]
         ),
         .testTarget(name: "AmaiHostClientTests", dependencies: ["AmaiHostClient", "AmaiProtocol"]),
+        // 发件箱的单元测试，以及起真实 Go Host 的故障恢复与对照测试（PATH 里没有 go 时跳过）。
+        .testTarget(
+            name: "AmaiHostIngestTests",
+            dependencies: [
+                "AmaiHostIngest", "AmaiSealing", "AmaiCore", "AmaiHostClient", "AmaiHostReadPath", "AmaiProtocol", "AmaiBridge", "AmaiStore",
+                .product(name: "SwiftProtobuf", package: "swift-protobuf"),
+            ]
+        ),
         .testTarget(name: "AmaiMCPTests", dependencies: ["AmaiMCP", "AmaiMemory", "AmaiStore", "AmaiPrivacy", .product(name: "MCP", package: "swift-sdk")]),
     ]
 )

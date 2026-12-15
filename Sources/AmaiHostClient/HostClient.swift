@@ -241,7 +241,8 @@ public final class HostClient: Sendable {
             if isNew { try await connection.open() }
             try await connection.send(method: method, path: path, headers: headers, body: body)
             let head = try await connection.readHead()
-            let data = try await connection.readBody(head, limit: configuration.maxResponseBytes)
+            // HEAD 的响应没有响应体（Go 的 net/http 也不给 Content-Length）：不读，否则会把它当成格式错误。
+            let data = method == "HEAD" ? Data() : try await connection.readBody(head, limit: configuration.maxResponseBytes)
             await pool.release(connection, reusable: !head.closesConnection)
             return HTTPResponse(status: head.status, headers: head.headers, body: data)
         } catch {
