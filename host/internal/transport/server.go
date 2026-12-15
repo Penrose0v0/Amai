@@ -23,6 +23,7 @@ import (
 
 	"connectrpc.com/connect"
 
+	amaiv1 "github.com/Penrose0v0/Amai/host/gen/amai/v1"
 	"github.com/Penrose0v0/Amai/host/gen/amai/v1/amaiv1connect"
 	"github.com/Penrose0v0/Amai/host/internal/auth"
 	"github.com/Penrose0v0/Amai/host/internal/store"
@@ -80,6 +81,9 @@ type Config struct {
 	// 相同的拦截器（认证、协议版本、并发上限、日志）与上限；普通 HTTP 端点用 Server.Authenticated 或 Server.Admin
 	// 套上同样的门槛。为 nil 时不挂。
 	Register func(mux *http.ServeMux, s *Server, options connect.HandlerOption) error
+	// RuntimeHints 接收同机 Client 上报的运行时提示（SessionService.ReportRuntimeHints），返回提示的有效期。
+	// 传输层先确认调用方已认证、经本机 Unix socket 连接并且与 Host 是同一用户；为 nil 时这个方法返回 UNIMPLEMENTED。
+	RuntimeHints func(ctx context.Context, report *amaiv1.ReportRuntimeHintsRequest) (validFor time.Duration, err error)
 
 	Logger *slog.Logger
 	Now    func() time.Time

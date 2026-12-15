@@ -2,12 +2,15 @@ package transport
 
 import (
 	"context"
+	"errors"
+	"math"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	amaiv1 "github.com/Penrose0v0/Amai/host/gen/amai/v1"
 	"github.com/Penrose0v0/Amai/host/gen/amai/v1/amaiv1connect"
+	"github.com/Penrose0v0/Amai/host/internal/auth"
 )
 
 // sessionService 实现 amai.v1.SessionService：薄层，解码 → 调用认证服务 → 编码。
@@ -56,4 +59,28 @@ func (s *sessionService) Login(ctx context.Context, req *connect.Request[amaiv1.
 		return nil, authError(err)
 	}
 	return connect.NewResponse(&amaiv1.LoginResponse{AccessToken: token, ExpiresInSeconds: int64(ttl.Seconds())}), nil
+}
+
+// ReportRuntimeHints 接收同机 Client 上报的运行时提示。提示描述的是 Host 所在机器的状态（电源、用户是否在用助手），
+// 所以只接受经本机 Unix socket 连接、与 Host 同一用户的设备（与本地令牌相同的同机判定，取不到对端凭据时拒绝）；
+// 经 TLS 连接的设备即使已配对也拒绝——它的电源与 Host 做不做重活无关。
+func (s *sessionService) ReportRuntimeHints(
+	ctx context.Context, req *connect.Request[amaiv1.ReportRuntimeHintsRequest],
+) (*connect.Response[amaiv1.ReportRuntimeHintsResponse], error) {
+	if _, ok := auth.CallerFrom(ctx); !ok {
+		return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("unauthenticated"))
+	}
+	if !auth.PeerFrom(ctx).SameUser() {
+		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("runtime hints are accepted only from a client on the host's machine"))
+	}
+	if s.server.cfg.RuntimeHints == nil {
+		return nil, connect.NewError(connect.CodeUnimplemented, errors.New("this host does not use runtime hints"))
+	}
+	validFor, err := s.server.cfg.RuntimeHints(ctx, req.Msg)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInternal, errors.New("internal error"))
+	}
+	return connect.NewResponse(&amaiv1.ReportRuntimeHintsResponse{
+		ValidForSeconds: int32(min(validFor.Seconds(), math.MaxInt32)),
+	}), nil
 }

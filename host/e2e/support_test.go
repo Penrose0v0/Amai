@@ -13,6 +13,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strconv"
 	"strings"
@@ -268,11 +269,22 @@ const (
 
 // fakeInference 说 amai-inference 的协议（GET /v1/health、/v1/models；POST /v1/chat、/v1/prepare、/v1/reset、/v1/embed）。
 // 对话总是回答两段固定的文字；向量按文字的长度确定地给出。
+//
+// 后台优先级、带工具的请求是记忆生成的运行：按脚本回放一次运行（见 memoryGenerationTurn）。
 type fakeInference struct {
 	token  string
 	mu     sync.Mutex
 	chats  int
 	server *http.Server
+	// background：记忆生成发来的模型调用次数。
+	background int
+	// hold：非 nil 时，下一次增量运行的第一次模型调用先发 held 信号，再等 release 关闭（模拟一次很慢的运行）。
+	hold *fakeHold
+}
+
+type fakeHold struct {
+	held    chan struct{}
+	release chan struct{}
 }
 
 func startFakeInference(t *testing.T, dir string) (socket, tokenFile string, fake *fakeInference) {
@@ -297,6 +309,88 @@ func (f *fakeInference) chatCount() int {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.chats
+}
+
+func (f *fakeInference) backgroundCount() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.background
+}
+
+// holdNextRun 让下一次增量运行停在第一次模型调用上：返回"已经停住"的信号与放行的函数。
+func (f *fakeInference) holdNextRun() (held <-chan struct{}, release func()) {
+	hold := &fakeHold{held: make(chan struct{}), release: make(chan struct{})}
+	f.mu.Lock()
+	f.hold = hold
+	f.mu.Unlock()
+	var once sync.Once
+	return hold.held, func() { once.Do(func() { close(hold.release) }) }
+}
+
+// 记忆生成运行的脚本。只认合成数据里的结构（时间范围、b: 引用），不认内容。
+const fakeActivityTitle = "FAKE-ACTIVITY-TITLE-5150"
+
+var (
+	runRangePattern  = regexp.MustCompile(`(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}) 到 (\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})`)
+	blockRefPattern  = regexp.MustCompile(`b:\d+`)
+	dayClosePrefix   = "本次是**日终运行**"
+	fakeRunFinished  = "完成。"
+	fakeToolArgument = func(v map[string]any) string { data, _ := json.Marshal(v); return string(data) }
+)
+
+// memoryGenerationTurn 是记忆生成一次运行里下一轮模型输出：
+//   - 识别人物（工具里没有 upsert_activity）：先 search_memories，再结束。
+//   - 增量 / 日终：先读这次运行时间范围的概览；增量运行里概览给出了内容块时，写一条覆盖整个范围、以第一个内容块为证据的活动；
+//     然后结束。范围从任务说明里的"<开始> 到 <结束>"读出（本地时间的写法，原样传回）。
+func memoryGenerationTurn(request inference.Request) []llm.Event {
+	writes := false
+	for _, tool := range request.Tools {
+		if tool.Name == "upsert_activity" {
+			writes = true
+		}
+	}
+	step := 0
+	lastTool, task := "", ""
+	for _, message := range request.Messages {
+		switch message.Role {
+		case "assistant":
+			step++
+		case "tool":
+			lastTool = message.Text
+		case "user":
+			if task == "" {
+				task = message.Text
+			}
+		}
+	}
+	call := func(name string, arguments map[string]any) []llm.Event {
+		return []llm.Event{llm.ToolCallEvent{Call: llm.ToolCall{ID: fmt.Sprintf("c%d", step), Name: name, ArgumentsJSON: fakeToolArgument(arguments)}}}
+	}
+	finish := []llm.Event{llm.TextDelta{Text: fakeRunFinished}}
+	if !writes {
+		if step == 0 {
+			return call("search_memories", map[string]any{})
+		}
+		return finish
+	}
+	match := runRangePattern.FindStringSubmatch(task)
+	if match == nil {
+		return finish
+	}
+	switch {
+	case step == 0:
+		return call("get_perception_overview", map[string]any{"from": match[1], "to": match[2]})
+	case step == 1 && !strings.HasPrefix(task, dayClosePrefix):
+		block := blockRefPattern.FindString(lastTool)
+		if block == "" {
+			return finish
+		}
+		return call("upsert_activity", map[string]any{
+			"start": match[1], "end": match[2], "title": fakeActivityTitle, "privacy_level": 0, "evidence": []string{block},
+		})
+	default:
+		return finish
+	}
 }
 
 func respondJSON(w http.ResponseWriter, status int, value any) {
@@ -335,13 +429,34 @@ func (f *fakeInference) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			respondJSON(w, 404, inference.ErrorResponse{Error: inference.ErrorBody{Code: inference.CodeModelNotInstalled, Message: call.Model}})
 			return
 		}
+		events := []llm.Event{llm.TextDelta{Text: fakeAnswerOne}, llm.TextDelta{Text: fakeAnswerTwo}}
 		f.mu.Lock()
-		f.chats++
+		var hold *fakeHold
+		if call.Priority == inference.PriorityBackground && len(call.Request.Tools) > 0 {
+			f.background++
+			events = memoryGenerationTurn(call.Request)
+			first, isCall := events[0].(llm.ToolCallEvent)
+			isIncrementalStart := isCall && first.Call.Name == "get_perception_overview" &&
+				!strings.HasPrefix(firstUserText(call.Request), dayClosePrefix)
+			if f.hold != nil && isIncrementalStart {
+				hold, f.hold = f.hold, nil
+			}
+		} else {
+			f.chats++
+		}
 		f.mu.Unlock()
+		if hold != nil {
+			close(hold.held)
+			select {
+			case <-hold.release:
+			case <-r.Context().Done():
+				return
+			}
+		}
 		w.Header().Set("Content-Type", "application/x-ndjson")
 		w.WriteHeader(200)
 		flusher := w.(http.Flusher)
-		for _, event := range []llm.Event{llm.TextDelta{Text: fakeAnswerOne}, llm.TextDelta{Text: fakeAnswerTwo}, llm.Finished{}} {
+		for _, event := range append(events, llm.Finished{}) {
 			wire, ok := inference.NewEvent(event)
 			if !ok {
 				continue
@@ -353,6 +468,15 @@ func (f *fakeInference) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	default:
 		respondJSON(w, 404, inference.ErrorResponse{Error: inference.ErrorBody{Code: inference.CodeNotFound, Message: "unknown path"}})
 	}
+}
+
+func firstUserText(request inference.Request) string {
+	for _, message := range request.Messages {
+		if message.Role == "user" {
+			return message.Text
+		}
+	}
+	return ""
 }
 
 // MARK: 文件

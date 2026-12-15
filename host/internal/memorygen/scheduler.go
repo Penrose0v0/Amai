@@ -497,6 +497,10 @@ func (s *Scheduler) isBusy() bool {
 	return s.busy
 }
 
+// Running 报告此刻是否有一次 Agent 运行在进行（定时的增量 / 日终、补做，或"识别人物"）。
+// 兜底时间线与只写规则占位的空白段不调用模型，不算。给状态显示用。
+func (s *Scheduler) Running() bool { return s.isBusy() }
+
 func (s *Scheduler) noteRun(agentRun bool) {
 	at := s.now()
 	s.mu.Lock()

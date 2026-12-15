@@ -22,6 +22,66 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// 设备的电源档位。对应 Client 感知层的 PowerProfile。
+type PowerProfile int32
+
+const (
+	// 不知道（例如设备没有电池信息）：不据此推迟。
+	PowerProfile_POWER_PROFILE_UNSPECIFIED PowerProfile = 0
+	// 接通电源、电量充足。
+	PowerProfile_POWER_PROFILE_PERFORMANCE PowerProfile = 1
+	PowerProfile_POWER_PROFILE_BALANCED    PowerProfile = 2
+	// 电池电量低、低电量模式或过热：推迟重活，插电后追赶。
+	PowerProfile_POWER_PROFILE_SAVER PowerProfile = 3
+	// 采集已暂停的档位：同样推迟重活。
+	PowerProfile_POWER_PROFILE_PAUSED PowerProfile = 4
+)
+
+// Enum value maps for PowerProfile.
+var (
+	PowerProfile_name = map[int32]string{
+		0: "POWER_PROFILE_UNSPECIFIED",
+		1: "POWER_PROFILE_PERFORMANCE",
+		2: "POWER_PROFILE_BALANCED",
+		3: "POWER_PROFILE_SAVER",
+		4: "POWER_PROFILE_PAUSED",
+	}
+	PowerProfile_value = map[string]int32{
+		"POWER_PROFILE_UNSPECIFIED": 0,
+		"POWER_PROFILE_PERFORMANCE": 1,
+		"POWER_PROFILE_BALANCED":    2,
+		"POWER_PROFILE_SAVER":       3,
+		"POWER_PROFILE_PAUSED":      4,
+	}
+)
+
+func (x PowerProfile) Enum() *PowerProfile {
+	p := new(PowerProfile)
+	*p = x
+	return p
+}
+
+func (x PowerProfile) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (PowerProfile) Descriptor() protoreflect.EnumDescriptor {
+	return file_amai_v1_session_proto_enumTypes[0].Descriptor()
+}
+
+func (PowerProfile) Type() protoreflect.EnumType {
+	return &file_amai_v1_session_proto_enumTypes[0]
+}
+
+func (x PowerProfile) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use PowerProfile.Descriptor instead.
+func (PowerProfile) EnumDescriptor() ([]byte, []int) {
+	return file_amai_v1_session_proto_rawDescGZIP(), []int{0}
+}
+
 type HelloRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// 单调递增的协议版本整数与 Client 能接受的最低 Host 协议版本。
@@ -541,6 +601,104 @@ func (x *LoginResponse) GetExpiresInSeconds() int64 {
 	return 0
 }
 
+type ReportRuntimeHintsRequest struct {
+	state        protoimpl.MessageState `protogen:"open.v1"`
+	PowerProfile PowerProfile           `protobuf:"varint,1,opt,name=power_profile,json=powerProfile,proto3,enum=amai.v1.PowerProfile" json:"power_profile,omitempty"`
+	// 用户是否正在与助手交互（有交互式请求在进行、在排队，或刚刚结束）。不设置表示不知道。
+	AssistantActive *bool `protobuf:"varint,2,opt,name=assistant_active,json=assistantActive,proto3,oneof" json:"assistant_active,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *ReportRuntimeHintsRequest) Reset() {
+	*x = ReportRuntimeHintsRequest{}
+	mi := &file_amai_v1_session_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReportRuntimeHintsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReportRuntimeHintsRequest) ProtoMessage() {}
+
+func (x *ReportRuntimeHintsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_amai_v1_session_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReportRuntimeHintsRequest.ProtoReflect.Descriptor instead.
+func (*ReportRuntimeHintsRequest) Descriptor() ([]byte, []int) {
+	return file_amai_v1_session_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *ReportRuntimeHintsRequest) GetPowerProfile() PowerProfile {
+	if x != nil {
+		return x.PowerProfile
+	}
+	return PowerProfile_POWER_PROFILE_UNSPECIFIED
+}
+
+func (x *ReportRuntimeHintsRequest) GetAssistantActive() bool {
+	if x != nil && x.AssistantActive != nil {
+		return *x.AssistantActive
+	}
+	return false
+}
+
+type ReportRuntimeHintsResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 这条提示的有效期（秒）。
+	ValidForSeconds int32 `protobuf:"varint,1,opt,name=valid_for_seconds,json=validForSeconds,proto3" json:"valid_for_seconds,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *ReportRuntimeHintsResponse) Reset() {
+	*x = ReportRuntimeHintsResponse{}
+	mi := &file_amai_v1_session_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReportRuntimeHintsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReportRuntimeHintsResponse) ProtoMessage() {}
+
+func (x *ReportRuntimeHintsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_amai_v1_session_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReportRuntimeHintsResponse.ProtoReflect.Descriptor instead.
+func (*ReportRuntimeHintsResponse) Descriptor() ([]byte, []int) {
+	return file_amai_v1_session_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *ReportRuntimeHintsResponse) GetValidForSeconds() int32 {
+	if x != nil {
+		return x.ValidForSeconds
+	}
+	return 0
+}
+
 var File_amai_v1_session_proto protoreflect.FileDescriptor
 
 const file_amai_v1_session_proto_rawDesc = "" +
@@ -583,12 +741,25 @@ const file_amai_v1_session_proto_rawDesc = "" +
 	"\tsignature\x18\x03 \x01(\fR\tsignature\"`\n" +
 	"\rLoginResponse\x12!\n" +
 	"\faccess_token\x18\x01 \x01(\tR\vaccessToken\x12,\n" +
-	"\x12expires_in_seconds\x18\x02 \x01(\x03R\x10expiresInSeconds2\x8b\x02\n" +
+	"\x12expires_in_seconds\x18\x02 \x01(\x03R\x10expiresInSeconds\"\x9c\x01\n" +
+	"\x19ReportRuntimeHintsRequest\x12:\n" +
+	"\rpower_profile\x18\x01 \x01(\x0e2\x15.amai.v1.PowerProfileR\fpowerProfile\x12.\n" +
+	"\x10assistant_active\x18\x02 \x01(\bH\x00R\x0fassistantActive\x88\x01\x01B\x13\n" +
+	"\x11_assistant_active\"H\n" +
+	"\x1aReportRuntimeHintsResponse\x12*\n" +
+	"\x11valid_for_seconds\x18\x01 \x01(\x05R\x0fvalidForSeconds*\x9b\x01\n" +
+	"\fPowerProfile\x12\x1d\n" +
+	"\x19POWER_PROFILE_UNSPECIFIED\x10\x00\x12\x1d\n" +
+	"\x19POWER_PROFILE_PERFORMANCE\x10\x01\x12\x1a\n" +
+	"\x16POWER_PROFILE_BALANCED\x10\x02\x12\x17\n" +
+	"\x13POWER_PROFILE_SAVER\x10\x03\x12\x18\n" +
+	"\x14POWER_PROFILE_PAUSED\x10\x042\xea\x02\n" +
 	"\x0eSessionService\x126\n" +
 	"\x05Hello\x12\x15.amai.v1.HelloRequest\x1a\x16.amai.v1.HelloResponse\x123\n" +
 	"\x04Pair\x12\x14.amai.v1.PairRequest\x1a\x15.amai.v1.PairResponse\x12T\n" +
 	"\x0fCreateChallenge\x12\x1f.amai.v1.CreateChallengeRequest\x1a .amai.v1.CreateChallengeResponse\x126\n" +
-	"\x05Login\x12\x15.amai.v1.LoginRequest\x1a\x16.amai.v1.LoginResponseB4Z2github.com/Penrose0v0/Amai/host/gen/amai/v1;amaiv1b\x06proto3"
+	"\x05Login\x12\x15.amai.v1.LoginRequest\x1a\x16.amai.v1.LoginResponse\x12]\n" +
+	"\x12ReportRuntimeHints\x12\".amai.v1.ReportRuntimeHintsRequest\x1a#.amai.v1.ReportRuntimeHintsResponseB4Z2github.com/Penrose0v0/Amai/host/gen/amai/v1;amaiv1b\x06proto3"
 
 var (
 	file_amai_v1_session_proto_rawDescOnce sync.Once
@@ -602,33 +773,40 @@ func file_amai_v1_session_proto_rawDescGZIP() []byte {
 	return file_amai_v1_session_proto_rawDescData
 }
 
-var file_amai_v1_session_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
+var file_amai_v1_session_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
+var file_amai_v1_session_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
 var file_amai_v1_session_proto_goTypes = []any{
-	(*HelloRequest)(nil),            // 0: amai.v1.HelloRequest
-	(*HelloResponse)(nil),           // 1: amai.v1.HelloResponse
-	(*PairRequest)(nil),             // 2: amai.v1.PairRequest
-	(*PairResponse)(nil),            // 3: amai.v1.PairResponse
-	(*CreateChallengeRequest)(nil),  // 4: amai.v1.CreateChallengeRequest
-	(*CreateChallengeResponse)(nil), // 5: amai.v1.CreateChallengeResponse
-	(*LoginRequest)(nil),            // 6: amai.v1.LoginRequest
-	(*LoginResponse)(nil),           // 7: amai.v1.LoginResponse
-	(*timestamppb.Timestamp)(nil),   // 8: google.protobuf.Timestamp
+	(PowerProfile)(0),                  // 0: amai.v1.PowerProfile
+	(*HelloRequest)(nil),               // 1: amai.v1.HelloRequest
+	(*HelloResponse)(nil),              // 2: amai.v1.HelloResponse
+	(*PairRequest)(nil),                // 3: amai.v1.PairRequest
+	(*PairResponse)(nil),               // 4: amai.v1.PairResponse
+	(*CreateChallengeRequest)(nil),     // 5: amai.v1.CreateChallengeRequest
+	(*CreateChallengeResponse)(nil),    // 6: amai.v1.CreateChallengeResponse
+	(*LoginRequest)(nil),               // 7: amai.v1.LoginRequest
+	(*LoginResponse)(nil),              // 8: amai.v1.LoginResponse
+	(*ReportRuntimeHintsRequest)(nil),  // 9: amai.v1.ReportRuntimeHintsRequest
+	(*ReportRuntimeHintsResponse)(nil), // 10: amai.v1.ReportRuntimeHintsResponse
+	(*timestamppb.Timestamp)(nil),      // 11: google.protobuf.Timestamp
 }
 var file_amai_v1_session_proto_depIdxs = []int32{
-	8, // 0: amai.v1.HelloResponse.host_time:type_name -> google.protobuf.Timestamp
-	0, // 1: amai.v1.SessionService.Hello:input_type -> amai.v1.HelloRequest
-	2, // 2: amai.v1.SessionService.Pair:input_type -> amai.v1.PairRequest
-	4, // 3: amai.v1.SessionService.CreateChallenge:input_type -> amai.v1.CreateChallengeRequest
-	6, // 4: amai.v1.SessionService.Login:input_type -> amai.v1.LoginRequest
-	1, // 5: amai.v1.SessionService.Hello:output_type -> amai.v1.HelloResponse
-	3, // 6: amai.v1.SessionService.Pair:output_type -> amai.v1.PairResponse
-	5, // 7: amai.v1.SessionService.CreateChallenge:output_type -> amai.v1.CreateChallengeResponse
-	7, // 8: amai.v1.SessionService.Login:output_type -> amai.v1.LoginResponse
-	5, // [5:9] is the sub-list for method output_type
-	1, // [1:5] is the sub-list for method input_type
-	1, // [1:1] is the sub-list for extension type_name
-	1, // [1:1] is the sub-list for extension extendee
-	0, // [0:1] is the sub-list for field type_name
+	11, // 0: amai.v1.HelloResponse.host_time:type_name -> google.protobuf.Timestamp
+	0,  // 1: amai.v1.ReportRuntimeHintsRequest.power_profile:type_name -> amai.v1.PowerProfile
+	1,  // 2: amai.v1.SessionService.Hello:input_type -> amai.v1.HelloRequest
+	3,  // 3: amai.v1.SessionService.Pair:input_type -> amai.v1.PairRequest
+	5,  // 4: amai.v1.SessionService.CreateChallenge:input_type -> amai.v1.CreateChallengeRequest
+	7,  // 5: amai.v1.SessionService.Login:input_type -> amai.v1.LoginRequest
+	9,  // 6: amai.v1.SessionService.ReportRuntimeHints:input_type -> amai.v1.ReportRuntimeHintsRequest
+	2,  // 7: amai.v1.SessionService.Hello:output_type -> amai.v1.HelloResponse
+	4,  // 8: amai.v1.SessionService.Pair:output_type -> amai.v1.PairResponse
+	6,  // 9: amai.v1.SessionService.CreateChallenge:output_type -> amai.v1.CreateChallengeResponse
+	8,  // 10: amai.v1.SessionService.Login:output_type -> amai.v1.LoginResponse
+	10, // 11: amai.v1.SessionService.ReportRuntimeHints:output_type -> amai.v1.ReportRuntimeHintsResponse
+	7,  // [7:12] is the sub-list for method output_type
+	2,  // [2:7] is the sub-list for method input_type
+	2,  // [2:2] is the sub-list for extension type_name
+	2,  // [2:2] is the sub-list for extension extendee
+	0,  // [0:2] is the sub-list for field type_name
 }
 
 func init() { file_amai_v1_session_proto_init() }
@@ -636,18 +814,20 @@ func file_amai_v1_session_proto_init() {
 	if File_amai_v1_session_proto != nil {
 		return
 	}
+	file_amai_v1_session_proto_msgTypes[8].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_amai_v1_session_proto_rawDesc), len(file_amai_v1_session_proto_rawDesc)),
-			NumEnums:      0,
-			NumMessages:   8,
+			NumEnums:      1,
+			NumMessages:   10,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
 		GoTypes:           file_amai_v1_session_proto_goTypes,
 		DependencyIndexes: file_amai_v1_session_proto_depIdxs,
+		EnumInfos:         file_amai_v1_session_proto_enumTypes,
 		MessageInfos:      file_amai_v1_session_proto_msgTypes,
 	}.Build()
 	File_amai_v1_session_proto = out.File

@@ -26,6 +26,12 @@ service SessionService {
   rpc CreateChallenge(CreateChallengeRequest) returns (CreateChallengeResponse);
   // 用设备密钥对 nonce 的签名换取短期访问令牌。
   rpc Login(LoginRequest) returns (LoginResponse);
+  // 同机的 Client 上报运行时提示（电源档位、用户是否正在与助手交互），Host 据此推迟记忆生成这类重活
+  // （docs/host-client-architecture.md §5.7）。只接受经本机 Unix socket 连接、与 Host 属于同一用户的设备，
+  // 其他连接返回 PERMISSION_DENIED；Host 与 Client 不在同一台机器上时不需要上报。
+  // 提示只在 valid_for_seconds 之内有效：Client 应在这之内重复上报（状态变化时立即上报）；过期的提示按没有处理。
+  // Host 没有装记忆生成时 UNIMPLEMENTED。
+  rpc ReportRuntimeHints(ReportRuntimeHintsRequest) returns (ReportRuntimeHintsResponse);
 }
 
 message HelloRequest {
@@ -85,4 +91,28 @@ message LoginRequest {
 message LoginResponse {
   string access_token = 1;
   int64 expires_in_seconds = 2;
+}
+
+// 设备的电源档位。对应 Client 感知层的 PowerProfile。
+enum PowerProfile {
+  // 不知道（例如设备没有电池信息）：不据此推迟。
+  POWER_PROFILE_UNSPECIFIED = 0;
+  // 接通电源、电量充足。
+  POWER_PROFILE_PERFORMANCE = 1;
+  POWER_PROFILE_BALANCED = 2;
+  // 电池电量低、低电量模式或过热：推迟重活，插电后追赶。
+  POWER_PROFILE_SAVER = 3;
+  // 采集已暂停的档位：同样推迟重活。
+  POWER_PROFILE_PAUSED = 4;
+}
+
+message ReportRuntimeHintsRequest {
+  PowerProfile power_profile = 1;
+  // 用户是否正在与助手交互（有交互式请求在进行、在排队，或刚刚结束）。不设置表示不知道。
+  optional bool assistant_active = 2;
+}
+
+message ReportRuntimeHintsResponse {
+  // 这条提示的有效期（秒）。
+  int32 valid_for_seconds = 1;
 }

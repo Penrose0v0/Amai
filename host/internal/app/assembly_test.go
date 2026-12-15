@@ -105,7 +105,7 @@ func TestAssembly_JobFailuresAreVisibleWithoutContent(t *testing.T) {
 			found = true
 		}
 	}
-	if !found || report.Backup.Dir != blocker || report.MCP.Address == "" || report.MemoryGenerationInstalled {
+	if !found || report.Backup.Dir != blocker || report.MCP.Address == "" || !report.MemoryGenerationInstalled {
 		t.Fatalf("status report %s", data)
 	}
 }

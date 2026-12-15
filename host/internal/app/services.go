@@ -39,19 +39,6 @@ func memoryModelConfiguration(settings store.HostSettings) modelconfig.Configura
 	return config
 }
 
-// selectModel 按当前设置选出模型来源。返回的模型**还没有包外发闸门**：交给原生循环之前必须用 llm.NewGatedModel 包装
-// （助手与按需分类在各自的包里包装；记忆生成合入后同样）。
-func (h *Host) selectModel(ctx context.Context, priority inference.Priority) (modelconfig.Selection, store.SettingsSnapshot, error) {
-	snap, err := h.Store.Settings(ctx)
-	if err != nil {
-		return modelconfig.Selection{}, snap, err
-	}
-	selection, err := modelconfig.Select(memoryModelConfiguration(snap.Settings), modelconfig.Dependencies{
-		Secrets: h.secrets, Inference: h.inference, LocalModelTag: snap.Settings.LocalModelTag, LocalPriority: priority,
-	})
-	return selection, snap, err
-}
-
 // classifierAvailability 是按需分类的 Resolver：每次请求前按当前的记忆模型给出分类器（ADR-0015：分类用记忆模型）。
 func (h *Host) classifierAvailability(ctx context.Context) privacy.Availability {
 	snap, err := h.Store.Settings(ctx)

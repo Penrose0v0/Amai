@@ -12,7 +12,7 @@ cd host && go vet ./... && go test ./...
 
 ## amai-host
 
-`cmd/amai-host` 是 Host 的可执行文件：传输层、设备认证与摄入、查询服务、助手 RPC、按需分类、检索、对外 MCP、定时导出、后台任务、备份与恢复。记忆生成还没有合入：`internal/app/memorygen.go` 是它的接线点（默认装空实现）。
+`cmd/amai-host` 是 Host 的可执行文件：传输层、设备认证与摄入、查询服务、助手 RPC、按需分类、检索、对外 MCP、定时导出、后台任务、备份与恢复、记忆生成。
 
 ```sh
 go build -o amai-host ./cmd/amai-host
@@ -37,5 +37,16 @@ amai-host version
   `internal/jobs`（后台任务的调度器）、`internal/backup`（备份与恢复）、`internal/app`（装配、启动顺序、后台任务清单、管理端点）。
 - 备份 = 数据库快照（`VACUUM INTO`）+ 快照引用的图像 + 对话记录 + 清单（哈希、墓碑编号、发件流水位）；不含凭据与可重建的索引。
   恢复时用**当前的**墓碑日志重放备份之后的删除，所以恢复不会让已删除的数据重新出现。
+- 记忆生成：`internal/app/memorygen.go` 是接线接口，缺省实现是 `internal/app/memorygen_adapter.go`（`DefaultMemoryGeneration`，
+  包装 `memorygen.Scheduler`；`NoMemoryGeneration` 是测试用的空实现）。
+  - 开关是设置表里的 `memoryGenerationEnabled`（契约的 `memory_generation_enabled`），缺字段时按开启（与 Swift 的 `memoryGeneration.enabled` 相同）。
+    关闭时停掉定时运行、撤销云端引擎的授权，"识别人物"返回 `GENERATION_DISABLED`；每次保存设置后同步一次（授权、开关）。
+  - 引擎每次运行前按设置现取（`memorygen.EngineFactory`：本机模型经推理服务、API Key、Claude Code；原生循环一律经外发闸门），
+    云端引擎没有确认发送范围时跑兜底时间线。读后分类接 Host 唯一的 `privacy.Service`（分类器可用时）；入库水位是各设备的确认状态
+    （`StoreIngestWatermark`）；"一天"按设置的主时区（没有设置时是进程的本地时区）；初次回填的小时数在启动时读一次。
+  - 同机资源避让：同机的 Client 经 `SessionService.ReportRuntimeHints` 上报电源档位与"用户是否在用助手"（只接受本机 socket 上
+    同一用户的连接，提示 2 分钟内有效）；Host 自己的助手正在回答（及结束后 30 秒内）、推理服务报告最近有交互式请求时同样推迟。
+    兜底时间线与用户发起的"识别人物"不受限制。
+  - `POST /v1/admin/memory-generation/run`（owner，本机 socket）立即查看一次，返回不含内容的结局（诊断、测试）。
 - 端到端测试在 `internal/app`（进程内）与 `e2e`（子进程启动真实的 `amai-host serve`，假推理服务），进程级的崩溃测试在 `cmd/amai-host`。
   Swift 互操作测试默认跳过：`AMAI_TEST_SWIFT_INTEROP=1 go test -run TestSwiftInterop ./internal/app/`（需要 `swiftc`）。

@@ -169,6 +169,18 @@ func (h *Host) registerAdmin(mux *http.ServeMux, s *transport.Server) {
 		return ok(hostSettingsView(snap))
 	}))
 
+	// 立即查看一次记忆生成：该跑就跑一段（与定时运行互斥），返回不含内容的结局。诊断与测试用。
+	mux.Handle("POST /v1/admin/memory-generation/run", s.Admin("POST /v1/admin/memory-generation/run", owner, func(r *http.Request, _ auth.Caller) transport.AdminReply {
+		tick, err := h.memgen.RunNow(r.Context())
+		if errors.Is(err, ErrMemoryGenerationUnavailable) {
+			return failed(http.StatusNotImplemented, connect.CodeUnimplemented.String())
+		}
+		if err != nil {
+			return failed(http.StatusServiceUnavailable, jobs.Category(err))
+		}
+		return ok(tick)
+	}))
+
 	mux.Handle("POST /v1/admin/jobs/{name}/run", s.Admin("POST /v1/admin/jobs/run", owner, func(r *http.Request, _ auth.Caller) transport.AdminReply {
 		name := r.PathValue("name")
 		err := h.Jobs.RunNow(r.Context(), name)

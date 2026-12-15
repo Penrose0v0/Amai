@@ -28,6 +28,7 @@ import (
 
 	"connectrpc.com/connect"
 
+	amaiv1 "github.com/Penrose0v0/Amai/host/gen/amai/v1"
 	"github.com/Penrose0v0/Amai/host/gen/amai/v1/amaiv1connect"
 	"github.com/Penrose0v0/Amai/host/internal/assistantrpc"
 	"github.com/Penrose0v0/Amai/host/internal/auth"
@@ -38,6 +39,7 @@ import (
 	"github.com/Penrose0v0/Amai/host/internal/llm"
 	"github.com/Penrose0v0/Amai/host/internal/llm/inference"
 	"github.com/Penrose0v0/Amai/host/internal/mcpserver"
+	"github.com/Penrose0v0/Amai/host/internal/memorygen"
 	"github.com/Penrose0v0/Amai/host/internal/privacy"
 	"github.com/Penrose0v0/Amai/host/internal/query"
 	"github.com/Penrose0v0/Amai/host/internal/retrieval"
@@ -71,7 +73,7 @@ const (
 var Capabilities = []string{
 	"ingest.batches", "ingest.recognition_completion", "ingest.gaps", "ingest.content_refs",
 	"blobs", "image/heic", "image/jpeg", "image/png",
-	"query", "assistant", "mcp",
+	"query", "assistant", "mcp", "runtime_hints",
 }
 
 // ErrSwiftDatabase：数据目录里是 Swift 应用的数据库，而启动时没有要求接管。
@@ -144,7 +146,8 @@ type Config struct {
 	Backup BackupConfig
 	// Jobs：后台任务。
 	Jobs JobsConfig
-	// MemoryGeneration：记忆生成的工厂；为 nil 时装空实现（见 memorygen.go）。
+	// MemoryGeneration：记忆生成的工厂；为 nil 时用 DefaultMemoryGeneration（memorygen 的调度器，见 memorygen_adapter.go），
+	// NoMemoryGeneration 是空实现。是否生成记忆由设置表里的开关决定，不在这里。
 	MemoryGeneration MemoryGenerationFactory
 	// AssistantModel 只供测试：取代按设置选出的助手模型（不经 modelconfig，不发起任何网络调用）。
 	AssistantModel func(settings store.HostSettings) (llm.Model, error)
@@ -330,18 +333,20 @@ func Start(ctx context.Context, cfg Config) (*Host, error) {
 		h.recallIndex = retrieval.NewIndex(h.recall, h.log)
 	}
 
-	// 6. 记忆生成（只构造，最后才启动）。
-	h.memgen = noMemoryGeneration{}
-	if cfg.MemoryGeneration != nil {
-		mg, err := cfg.MemoryGeneration(MemoryGenerationDeps{
-			Store: h.Store, Privacy: h.Privacy, Secrets: h.secrets, Inference: h.inference, SelectModel: h.selectModel,
-			StartedAt: h.startedAt, Logger: h.log, Now: h.now,
-		})
-		if err != nil {
-			return fail(fmt.Errorf("app: memory generation: %w", err))
-		}
-		h.memgen, h.memgenReal = mg, true
+	// 6. 记忆生成（只构造，最后才启动）。缺省是 memorygen 的调度器；开关在设置表里（memoryGenerationEnabled）。
+	factory := cfg.MemoryGeneration
+	if factory == nil {
+		factory = DefaultMemoryGeneration
 	}
+	mg, err := factory(MemoryGenerationDeps{
+		Store: h.Store, Privacy: h.Privacy, ClassifierAvailability: h.classifierAvailability, Secrets: h.secrets,
+		Inference: h.inference, StartedAt: h.startedAt, Logger: h.log, Now: h.now,
+	})
+	if err != nil {
+		return fail(fmt.Errorf("app: memory generation: %w", err))
+	}
+	_, isNone := mg.(noMemoryGeneration)
+	h.memgen, h.memgenReal = mg, !isNone
 
 	// 7. 对外 MCP。
 	h.MCP, err = mcpserver.New(mcpserver.Options{
@@ -373,10 +378,11 @@ func Start(ctx context.Context, cfg Config) (*Host, error) {
 			MinRedactionVersion: h.Ingest.MinRedactionVersion(),
 			L4RulesVersion:      textrules.L4RulesVersion,
 		},
-		Status:   func(ctx context.Context) (any, error) { return h.Status(ctx) },
-		Register: h.register,
-		Logger:   h.log,
-		Now:      cfg.Now,
+		Status:       func(ctx context.Context) (any, error) { return h.Status(ctx) },
+		Register:     h.register,
+		RuntimeHints: h.runtimeHints,
+		Logger:       h.log,
+		Now:          cfg.Now,
 
 		MaxRequestBytes:      cfg.MaxRequestBytes,
 		MaxBlobBytes:         cfg.MaxBlobBytes,
@@ -464,9 +470,7 @@ func (h *Host) register(mux *http.ServeMux, s *transport.Server, options connect
 			}
 			return assistantrpc.Caller{DeviceID: caller.Device.ID, Owner: caller.Device.HasRole(auth.RoleOwner)}, true
 		},
-		OnTurn: func(active bool) {
-			h.memgen.SetRuntimeHints(RuntimeHints{AssistantActive: active, UpdatedAt: h.now()})
-		},
+		OnTurn: h.memgen.AssistantTurn,
 	})
 	if err != nil {
 		return err
@@ -475,6 +479,16 @@ func (h *Host) register(mux *http.ServeMux, s *transport.Server, options connect
 
 	h.registerAdmin(mux, s)
 	return nil
+}
+
+// runtimeHints 处理同机 Client 上报的运行时提示（传输层已确认它来自本机 socket 上的同一用户）。
+// 返回提示的有效期：与调度器判断提示是否过期所用的相同。
+func (h *Host) runtimeHints(_ context.Context, report *amaiv1.ReportRuntimeHintsRequest) (time.Duration, error) {
+	if !h.memgenReal {
+		return 0, ErrMemoryGenerationUnavailable
+	}
+	h.memgen.SetRuntimeHints(runtimeHintsFrom(report, h.now()))
+	return memorygen.DefaultHintTTL, nil
 }
 
 // jobStatusHeader 在 StatusService.GetStatus 的响应头里带上失败的后台任务与错误类别（Amai-Job-Errors: 名称=类别,…）。

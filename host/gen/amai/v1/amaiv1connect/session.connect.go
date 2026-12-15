@@ -42,6 +42,9 @@ const (
 	SessionServiceCreateChallengeProcedure = "/amai.v1.SessionService/CreateChallenge"
 	// SessionServiceLoginProcedure is the fully-qualified name of the SessionService's Login RPC.
 	SessionServiceLoginProcedure = "/amai.v1.SessionService/Login"
+	// SessionServiceReportRuntimeHintsProcedure is the fully-qualified name of the SessionService's
+	// ReportRuntimeHints RPC.
+	SessionServiceReportRuntimeHintsProcedure = "/amai.v1.SessionService/ReportRuntimeHints"
 )
 
 // SessionServiceClient is a client for the amai.v1.SessionService service.
@@ -54,6 +57,12 @@ type SessionServiceClient interface {
 	CreateChallenge(context.Context, *connect.Request[v1.CreateChallengeRequest]) (*connect.Response[v1.CreateChallengeResponse], error)
 	// 用设备密钥对 nonce 的签名换取短期访问令牌。
 	Login(context.Context, *connect.Request[v1.LoginRequest]) (*connect.Response[v1.LoginResponse], error)
+	// 同机的 Client 上报运行时提示（电源档位、用户是否正在与助手交互），Host 据此推迟记忆生成这类重活
+	// （docs/host-client-architecture.md §5.7）。只接受经本机 Unix socket 连接、与 Host 属于同一用户的设备，
+	// 其他连接返回 PERMISSION_DENIED；Host 与 Client 不在同一台机器上时不需要上报。
+	// 提示只在 valid_for_seconds 之内有效：Client 应在这之内重复上报（状态变化时立即上报）；过期的提示按没有处理。
+	// Host 没有装记忆生成时 UNIMPLEMENTED。
+	ReportRuntimeHints(context.Context, *connect.Request[v1.ReportRuntimeHintsRequest]) (*connect.Response[v1.ReportRuntimeHintsResponse], error)
 }
 
 // NewSessionServiceClient constructs a client for the amai.v1.SessionService service. By default,
@@ -91,15 +100,22 @@ func NewSessionServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(sessionServiceMethods.ByName("Login")),
 			connect.WithClientOptions(opts...),
 		),
+		reportRuntimeHints: connect.NewClient[v1.ReportRuntimeHintsRequest, v1.ReportRuntimeHintsResponse](
+			httpClient,
+			baseURL+SessionServiceReportRuntimeHintsProcedure,
+			connect.WithSchema(sessionServiceMethods.ByName("ReportRuntimeHints")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // sessionServiceClient implements SessionServiceClient.
 type sessionServiceClient struct {
-	hello           *connect.Client[v1.HelloRequest, v1.HelloResponse]
-	pair            *connect.Client[v1.PairRequest, v1.PairResponse]
-	createChallenge *connect.Client[v1.CreateChallengeRequest, v1.CreateChallengeResponse]
-	login           *connect.Client[v1.LoginRequest, v1.LoginResponse]
+	hello              *connect.Client[v1.HelloRequest, v1.HelloResponse]
+	pair               *connect.Client[v1.PairRequest, v1.PairResponse]
+	createChallenge    *connect.Client[v1.CreateChallengeRequest, v1.CreateChallengeResponse]
+	login              *connect.Client[v1.LoginRequest, v1.LoginResponse]
+	reportRuntimeHints *connect.Client[v1.ReportRuntimeHintsRequest, v1.ReportRuntimeHintsResponse]
 }
 
 // Hello calls amai.v1.SessionService.Hello.
@@ -122,6 +138,11 @@ func (c *sessionServiceClient) Login(ctx context.Context, req *connect.Request[v
 	return c.login.CallUnary(ctx, req)
 }
 
+// ReportRuntimeHints calls amai.v1.SessionService.ReportRuntimeHints.
+func (c *sessionServiceClient) ReportRuntimeHints(ctx context.Context, req *connect.Request[v1.ReportRuntimeHintsRequest]) (*connect.Response[v1.ReportRuntimeHintsResponse], error) {
+	return c.reportRuntimeHints.CallUnary(ctx, req)
+}
+
 // SessionServiceHandler is an implementation of the amai.v1.SessionService service.
 type SessionServiceHandler interface {
 	// 版本与能力握手。任何 Client 连接后首先调用。
@@ -132,6 +153,12 @@ type SessionServiceHandler interface {
 	CreateChallenge(context.Context, *connect.Request[v1.CreateChallengeRequest]) (*connect.Response[v1.CreateChallengeResponse], error)
 	// 用设备密钥对 nonce 的签名换取短期访问令牌。
 	Login(context.Context, *connect.Request[v1.LoginRequest]) (*connect.Response[v1.LoginResponse], error)
+	// 同机的 Client 上报运行时提示（电源档位、用户是否正在与助手交互），Host 据此推迟记忆生成这类重活
+	// （docs/host-client-architecture.md §5.7）。只接受经本机 Unix socket 连接、与 Host 属于同一用户的设备，
+	// 其他连接返回 PERMISSION_DENIED；Host 与 Client 不在同一台机器上时不需要上报。
+	// 提示只在 valid_for_seconds 之内有效：Client 应在这之内重复上报（状态变化时立即上报）；过期的提示按没有处理。
+	// Host 没有装记忆生成时 UNIMPLEMENTED。
+	ReportRuntimeHints(context.Context, *connect.Request[v1.ReportRuntimeHintsRequest]) (*connect.Response[v1.ReportRuntimeHintsResponse], error)
 }
 
 // NewSessionServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -165,6 +192,12 @@ func NewSessionServiceHandler(svc SessionServiceHandler, opts ...connect.Handler
 		connect.WithSchema(sessionServiceMethods.ByName("Login")),
 		connect.WithHandlerOptions(opts...),
 	)
+	sessionServiceReportRuntimeHintsHandler := connect.NewUnaryHandler(
+		SessionServiceReportRuntimeHintsProcedure,
+		svc.ReportRuntimeHints,
+		connect.WithSchema(sessionServiceMethods.ByName("ReportRuntimeHints")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/amai.v1.SessionService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case SessionServiceHelloProcedure:
@@ -175,6 +208,8 @@ func NewSessionServiceHandler(svc SessionServiceHandler, opts ...connect.Handler
 			sessionServiceCreateChallengeHandler.ServeHTTP(w, r)
 		case SessionServiceLoginProcedure:
 			sessionServiceLoginHandler.ServeHTTP(w, r)
+		case SessionServiceReportRuntimeHintsProcedure:
+			sessionServiceReportRuntimeHintsHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -198,4 +233,8 @@ func (UnimplementedSessionServiceHandler) CreateChallenge(context.Context, *conn
 
 func (UnimplementedSessionServiceHandler) Login(context.Context, *connect.Request[v1.LoginRequest]) (*connect.Response[v1.LoginResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("amai.v1.SessionService.Login is not implemented"))
+}
+
+func (UnimplementedSessionServiceHandler) ReportRuntimeHints(context.Context, *connect.Request[v1.ReportRuntimeHintsRequest]) (*connect.Response[v1.ReportRuntimeHintsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("amai.v1.SessionService.ReportRuntimeHints is not implemented"))
 }
