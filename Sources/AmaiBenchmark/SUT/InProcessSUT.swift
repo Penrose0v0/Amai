@@ -9,6 +9,7 @@ import AmaiMemoryAgent
 import AmaiPrivacy
 import AmaiPrivacyEval
 import AmaiQAEval
+import AmaiSealing
 import AmaiStore
 import Foundation
 
@@ -180,8 +181,12 @@ public final class InProcessSUT: SystemUnderTest, DeferredRecognitionSupporting,
     @discardableResult
     public func submitBatch(_ batch: CaptureBatch, path: SUTIngestPath) async throws -> SUTIngestReceipt {
         switch path {
+        // 窗口级采集的接收方：内部先封装文字、入库，再把画面放进有界队列逐张封装后入库。
         case .windowBatch: try await windowIngest().receive(batch)
-        case .direct: try await bridge.receive(batch)
+        // 直接入库：先封装（设备侧），再把已封装的批次交给存储（与 `ObservationBridge.receive` 相同的两步，拆开写以示边界）。
+        case .direct:
+            let sealed = bridge.sealer.seal(batch)
+            try await bridge.ingest(sealed.batch, report: sealed.report)
         }
         // 耗时由评测在调用前后量（与改造之前量的是同一段：`receive` 的往返）。
         return SUTIngestReceipt()

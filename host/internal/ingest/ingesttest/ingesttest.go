@@ -171,7 +171,9 @@ func CompletionRecord(seq int64, surfaceID string, lines []string, img *Image) *
 	if len(lines) > 0 {
 		text = &amaiv1.TextContent{State: amaiv1.TextContent_STATE_FRESH, Blocks: TextBlocks(lines, nil), LayoutComplete: true}
 	}
-	completion := &amaiv1.RecognitionCompletion{SurfaceId: surfaceID, Text: text}
+	// 与真实的 Client 一样声明规则版本；没有声明的补写会被按 L4 保存（见 service_test.go 的专门测试）。
+	completion := &amaiv1.RecognitionCompletion{SurfaceId: surfaceID, Text: text,
+		RedactionVersion: textrules.RedactionVersion, L4RulesVersion: textrules.L4RulesVersion}
 	if img != nil {
 		completion.Image = img.Ref()
 	}

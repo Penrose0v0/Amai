@@ -7,15 +7,12 @@ import Foundation
 /// 一张**已经过永久脱敏**的图像——主数据库只接受这个类型（方案 §4.10，ADR-0015）。
 ///
 /// 没有公开的构造器：唯一的入口是 `alreadyRedacted(_:state:version:maskedRegions:)`，名字就是调用方作出的声明。
-/// 正式路径由 `AmaiBridge.PermanentRedaction.prepareForStorage` 产出；
+/// 采集路径改为已编码的 `EncodedImage`（AmaiCore，由 AmaiSealing 的 `ImageSealing` 产出，经 `attachImage(_: EncodedImage, to:)` 入库）；
+/// 这个类型留给回扫（`replaceImage`）与合成数据，由 `AmaiBridge.PermanentRedaction.prepareForStorage` 产出；
 /// 代码审查时，除它之外任何出现 `alreadyRedacted(` 的地方都值得停下来看一眼：那里有人绕过了脱敏。
 public struct RedactedImage: Sendable {
-    public enum State: String, Sendable, Equatable {
-        /// 检查过，没有需要遮挡的内容。
-        case noneNeeded = "none_needed"
-        /// 已涂黑。
-        case masked
-    }
+    /// 与已封装批次里的图像共用同一组取值（`ImageRedactionState`，在 AmaiCore）。
+    public typealias State = ImageRedactionState
 
     public let image: CGImage
     public let state: State
@@ -35,20 +32,6 @@ public struct RedactedImage: Sendable {
     public static func alreadyRedacted(_ image: CGImage, state: State, version: Int, maskedRegions: Int = 0) -> RedactedImage {
         RedactedImage(image: image, state: state, redactionVersion: version, maskedRegions: state == .masked ? max(0, maskedRegions) : 0)
     }
-}
-
-/// 一张图像没有保存的原因。只有枚举值，不含任何内容。
-public enum ImageWithheldReason: String, Sendable, Equatable, CaseIterable {
-    /// 有需要遮挡的内容，但不知道它在图上的位置。
-    case unlocatedSecret = "unlocated_secret"
-    /// 涂黑这一步失败。
-    case maskingFailed = "masking_failed"
-    /// 这张图没有可用的文字识别结果，无从判断上面有没有该遮的内容。
-    case textUnavailable = "text_unavailable"
-    /// 编码或写文件失败。
-    case encodingFailed = "encoding_failed"
-    /// 规则升级后的回扫判定这张已存的图像不能保留。
-    case rescanRejected = "rescan_rejected"
 }
 
 public enum ImageAttachOutcome: Sendable, Equatable {

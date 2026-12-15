@@ -674,9 +674,10 @@ func (s *Service) processCompletion(ctx context.Context, ref store.StreamRef, ms
 	if msg == nil {
 		return s.rejected(ctx, ref, reasonEmptyRecord, now)
 	}
-	// 补写声明了规则版本时与批次同样检查；没有声明（旧 Client）时按 Host 当前的 L4 规则版本记（Host 的复检照常做）。
-	l4Version := textrules.L4RulesVersion
-	if msg.GetRedactionVersion() != 0 || msg.GetL4RulesVersion() != "" {
+	// 补写的规则版本（契约：l4_rules_version = 4、redaction_version = 5）。
+	// 没有声明 L4 规则版本的补写按"没有做过 L4 判定"处理：补上的内容按 L4 保存（与批次相同的 fail-closed 规则）。
+	// 声明了脱敏版本时与批次同样检查；只声明了 L4 版本时只检查它是否比 Host 认识的新。
+	if msg.GetRedactionVersion() != 0 {
 		retry, rejected := s.checkVersions(msg.GetRedactionVersion(), msg.GetL4RulesVersion())
 		if rejected != nil {
 			return s.rejected(ctx, ref, rejected.reason, now)
@@ -684,11 +685,16 @@ func (s *Service) processCompletion(ctx context.Context, ref store.StreamRef, ms
 		if retry != nil {
 			return retry, nil
 		}
-		if msg.GetL4RulesVersion() != "" {
-			l4Version = msg.GetL4RulesVersion()
+	} else if v := msg.GetL4RulesVersion(); v != "" {
+		n, ok := l4RulesNumber(v)
+		if !ok {
+			return s.rejected(ctx, ref, reasonL4Version, now)
+		}
+		if n > s.hostL4Rules {
+			return retryLater(reasonHostUpgradeRequired, retryHostUpgrade), nil
 		}
 	}
-	write, image, resealed, rejected := convertCompletion(msg, l4Version)
+	write, image, resealed, rejected := convertCompletion(msg, msg.GetL4RulesVersion())
 	if rejected != nil {
 		return s.rejected(ctx, ref, rejected.reason, now)
 	}

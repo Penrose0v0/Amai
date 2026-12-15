@@ -105,20 +105,56 @@ extension AmaiDatabase {
         guard let blobs else { return .noBlobStore }
         // 哈希对脱敏之后的像素计算。
         guard let hash = ImageCodec.pixelHash(image.image) else { throw ImageStoreError.hashingFailed }
+        let meta = ImageMeta(
+            hash: hash, width: image.image.width, height: image.image.height, state: image.state,
+            redactionVersion: image.redactionVersion, maskedRegions: image.maskedRegions
+        )
         // 先看不写文件能不能了结：去重命中、墓碑、感知数据不存在都在这一步返回，省掉一次编码。
+        return try await commitImage(meta, observationId: observationId, blobs: blobs) {
+            guard let data = ImageCodec.heic(image.image, quality: quality) else { throw ImageStoreError.encodingFailed }
+            return data
+        }
+    }
+
+    /// 给一条已经写入的感知数据附上一张已封装（已永久脱敏、已编码）的图像。调用前提与同屏去重、落盘的步骤同上一个方法；
+    /// 区别只是编码已经在采集设备上做过（`ImageSealing`），这里原样写下这些字节。存储只收 HEIC。
+    @discardableResult
+    public func attachImage(_ image: EncodedImage, to observationId: String) async throws -> ImageAttachOutcome {
+        guard let blobs else { return .noBlobStore }
+        guard image.format == .heic else { throw ImageStoreError.encodingFailed }
+        let meta = ImageMeta(
+            hash: image.pixelDigest, width: image.width, height: image.height, state: image.redactionState,
+            redactionVersion: image.redactionVersion, maskedRegions: image.redactionRegions
+        )
+        return try await commitImage(meta, observationId: observationId, blobs: blobs) { image.data }
+    }
+
+    /// 一张已脱敏图像入库所需的元数据（不含像素）。
+    private struct ImageMeta {
+        /// 脱敏之后的像素的哈希（同屏去重）。
+        let hash: Data
+        let width: Int
+        let height: Int
+        let state: RedactedImage.State
+        let redactionVersion: Int
+        let maskedRegions: Int
+    }
+
+    /// 两次提交：先不带文件（去重命中、墓碑、感知数据不存在都在这一步了结），需要文件时再取得字节、写文件、带着文件提交。
+    private func commitImage(
+        _ meta: ImageMeta, observationId: String, blobs: BlobDirectory, data: () throws -> Data
+    ) async throws -> ImageAttachOutcome {
         let first = try await writer.write { db in
-            try Self.commitImage(image, hash: hash, observationId: observationId, file: nil, in: db)
+            try Self.commitImage(meta, observationId: observationId, file: nil, in: db)
         }
         guard case .needsFile(let wallTime) = first else { return first.outcome }
-        guard let data = ImageCodec.heic(image.image, quality: quality) else { throw ImageStoreError.encodingFailed }
+        let data = try data()
         let path = BlobDirectory.newRelativePath(day: BlobDirectory.dayName(for: Date(timeIntervalSince1970: wallTime)), format: .heic)
         try blobs.write(data, to: path)
         let second: ImageCommit
         do {
             second = try await writer.write { db in
-                try Self.commitImage(
-                    image, hash: hash, observationId: observationId, file: NewBlobFile(path: path, bytes: data.count, format: .heic), in: db
-                )
+                try Self.commitImage(meta, observationId: observationId, file: NewBlobFile(path: path, bytes: data.count, format: .heic), in: db)
             }
         } catch {
             blobs.remove(path)
@@ -151,8 +187,9 @@ extension AmaiDatabase {
 
     /// 在写事务里决定这张图怎样入库。两次调用（先不带文件，再带文件）走同一段判断：第二次时情况可能已经变了。
     private static func commitImage(
-        _ image: RedactedImage, hash: Data, observationId: String, file: NewBlobFile?, in db: Database
+        _ image: ImageMeta, observationId: String, file: NewBlobFile?, in db: Database
     ) throws -> ImageCommit {
+        let hash = image.hash
         guard let row = try Row.fetchOne(
             db, sql: "SELECT wall_time, scope, display_id, window_id, image_state FROM observation WHERE id = ?", arguments: [observationId]
         ) else { return .done(.observationMissing, usedFile: false) }
@@ -194,7 +231,7 @@ extension AmaiDatabase {
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
             arguments: [
-                hash, file.path, file.bytes, image.image.width, image.image.height, file.format.rawValue,
+                hash, file.path, file.bytes, image.width, image.height, file.format.rawValue,
                 image.state.rawValue, image.redactionVersion, image.maskedRegions, time,
             ]
         )

@@ -2,7 +2,8 @@ import CoreGraphics
 import Foundation
 
 /// 一次感知的全部产物：同一时刻的若干个"面"（整块显示器、单个窗口，或只有应用信息的切换事件）共用一个批次标识。
-/// 由感知侧产生，交给 Bridge 脱敏、去重、写入（ADR-0013）。只存在于内存里：里面的文字尚未脱敏，不得落盘。
+/// 由感知侧产生，交给封装（AmaiSealing 的 `Sealer`）脱敏、做 L4 判定，成为 `SealedBatch` 之后才入库（ADR-0013、ADR-0020）。
+/// 只存在于内存里：里面的文字与画面尚未脱敏，不得落盘、不得离开进程。
 ///
 /// 窗口级的面带窗口的位置、层级、可见区域与辅助功能的提取结果；重新识别过文字的窗口另带它的画面（`CapturedSurface.image`）。
 public struct CaptureBatch: Sendable, Equatable {
@@ -54,7 +55,7 @@ public struct CaptureBatch: Sendable, Equatable {
     }
 }
 
-/// 批次的接收方。感知侧每完成一批就交给它；Bridge 实现它（脱敏、去重、写入）。
+/// 批次的接收方。感知侧每完成一批就交给它；Bridge 实现它（先封装，再入库）。
 ///
 /// 抛错表示这一批没有被接收。感知侧只记数与日志，不重试、不缓存：下一批照常送来。
 public protocol CaptureBatchSink: Sendable {
@@ -117,7 +118,7 @@ public struct CapturedSurface: Sendable, Equatable {
     /// 辅助功能的提取结果。显示器级与应用级的面恒为 `.skipped("none")`。
     public let accessibility: AccessibilityExtraction
     /// 这个面的画面（**未脱敏**，只在内存里）。只有窗口级的面、并且这一批对它**重新识别**了文字（`text` 为 `.fresh`）时才带：
-    /// 画面与入库的文字必须出自同一张图，永久脱敏才有依据。由 Bridge 脱敏后入库或放弃，不得以任何形式落盘。
+    /// 画面与入库的文字必须出自同一张图，永久脱敏才有依据。由封装（`ImageSealing`）脱敏后入库或放弃，不得以任何形式落盘。
     public let image: CapturedImage?
 
     public init(

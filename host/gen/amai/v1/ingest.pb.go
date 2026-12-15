@@ -1556,7 +1556,7 @@ type AccessibilityContent struct {
 	// 这次读取时有键盘焦点的元素。
 	FocusRole    *string `protobuf:"bytes,6,opt,name=focus_role,json=focusRole,proto3,oneof" json:"focus_role,omitempty"`
 	FocusOrdinal *int32  `protobuf:"varint,7,opt,name=focus_ordinal,json=focusOrdinal,proto3,oneof" json:"focus_ordinal,omitempty"`
-	// 脱敏替换的次数（含义同 TextContent.redaction_count）。
+	// 脱敏替换的次数（逐节点与整段两遍中较大的计数，同 TextContent.redaction_count 进入 content.redaction_count）。
 	RedactionCount int32 `protobuf:"varint,8,opt,name=redaction_count,json=redactionCount,proto3" json:"redaction_count,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
@@ -1853,9 +1853,10 @@ type RecognitionCompletion struct {
 	SurfaceId string                 `protobuf:"bytes,1,opt,name=surface_id,json=surfaceId,proto3" json:"surface_id,omitempty"`
 	Text      *TextContent           `protobuf:"bytes,2,opt,name=text,proto3" json:"text,omitempty"`
 	Image     *ImageRef              `protobuf:"bytes,3,opt,name=image,proto3" json:"image,omitempty"`
-	// 补写所用的规则版本（含义同 SealedBatch 的同名字段）。不设时 Host 按自己的版本记录。
-	RedactionVersion int32  `protobuf:"varint,4,opt,name=redaction_version,json=redactionVersion,proto3" json:"redaction_version,omitempty"`
-	L4RulesVersion   string `protobuf:"bytes,5,opt,name=l4_rules_version,json=l4RulesVersion,proto3" json:"l4_rules_version,omitempty"`
+	// 补写的文字所用的 L4 规则版本。为空表示没有做 L4 判定：Host 把补上的内容按 L4 保存（同 SealedBatch.l4_rules_version）。
+	L4RulesVersion string `protobuf:"bytes,4,opt,name=l4_rules_version,json=l4RulesVersion,proto3" json:"l4_rules_version,omitempty"`
+	// 补写所用的脱敏规则版本（含义同 SealedBatch.redaction_version）。不设时不检查脱敏版本；设了则与批次同样检查。
+	RedactionVersion int32 `protobuf:"varint,5,opt,name=redaction_version,json=redactionVersion,proto3" json:"redaction_version,omitempty"`
 	unknownFields    protoimpl.UnknownFields
 	sizeCache        protoimpl.SizeCache
 }
@@ -1911,18 +1912,18 @@ func (x *RecognitionCompletion) GetImage() *ImageRef {
 	return nil
 }
 
-func (x *RecognitionCompletion) GetRedactionVersion() int32 {
-	if x != nil {
-		return x.RedactionVersion
-	}
-	return 0
-}
-
 func (x *RecognitionCompletion) GetL4RulesVersion() string {
 	if x != nil {
 		return x.L4RulesVersion
 	}
 	return ""
+}
+
+func (x *RecognitionCompletion) GetRedactionVersion() int32 {
+	if x != nil {
+		return x.RedactionVersion
+	}
+	return 0
 }
 
 var File_amai_v1_ingest_proto protoreflect.FileDescriptor
@@ -2109,9 +2110,9 @@ const file_amai_v1_ingest_proto_rawDesc = "" +
 	"\n" +
 	"surface_id\x18\x01 \x01(\tR\tsurfaceId\x12(\n" +
 	"\x04text\x18\x02 \x01(\v2\x14.amai.v1.TextContentR\x04text\x12'\n" +
-	"\x05image\x18\x03 \x01(\v2\x11.amai.v1.ImageRefR\x05image\x12+\n" +
-	"\x11redaction_version\x18\x04 \x01(\x05R\x10redactionVersion\x12(\n" +
-	"\x10l4_rules_version\x18\x05 \x01(\tR\x0el4RulesVersion2\x9d\x01\n" +
+	"\x05image\x18\x03 \x01(\v2\x11.amai.v1.ImageRefR\x05image\x12(\n" +
+	"\x10l4_rules_version\x18\x04 \x01(\tR\x0el4RulesVersion\x12+\n" +
+	"\x11redaction_version\x18\x05 \x01(\x05R\x10redactionVersion2\x9d\x01\n" +
 	"\rIngestService\x129\n" +
 	"\x06Submit\x12\x16.amai.v1.SubmitRequest\x1a\x17.amai.v1.SubmitResponse\x12Q\n" +
 	"\x0eGetStreamState\x12\x1e.amai.v1.GetStreamStateRequest\x1a\x1f.amai.v1.GetStreamStateResponseB4Z2github.com/Penrose0v0/Amai/host/gen/amai/v1;amaiv1b\x06proto3"

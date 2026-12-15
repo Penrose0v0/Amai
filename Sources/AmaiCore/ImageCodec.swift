@@ -6,12 +6,13 @@ import ImageIO
 /// 图像的编码、解码、缩小与内容哈希（ImageIO / CoreGraphics）。
 ///
 /// 存储用 HEIC（方案 D2：单张 HEIC + 同屏去重）；JPEG / PNG 只用于交给 Agent 工具结果。
+/// 在 AmaiCore：图像的永久脱敏与编码在采集设备上做（AmaiSealing），读取时的解码与按权限遮挡在存储层做，两边共用。
 /// 任何一步失败都返回 nil：调用方必须把它当作"做不到"，这里不会悄悄换一种格式或退回原图。
 public enum ImageCodec {
     public enum Format: String, Sendable, CaseIterable {
         case heic, jpeg, png
 
-        var typeIdentifier: String {
+        package var typeIdentifier: String {
             switch self {
             case .heic: "public.heic"
             case .jpeg: "public.jpeg"
@@ -20,7 +21,7 @@ public enum ImageCodec {
         }
 
         /// 存储文件的扩展名。
-        var fileExtension: String {
+        package var fileExtension: String {
             switch self {
             case .heic: "heic"
             case .jpeg: "jpg"
@@ -90,7 +91,7 @@ public enum ImageCodec {
     ///
     /// 同屏去重用它判断"两张图是不是同一幅画面"。**只对已经永久脱敏的图像调用**：未脱敏内容的哈希不保存（方案 §4.3）。
     /// 逐像素相等才算相同——光标闪烁、时钟跳秒都会得到不同的哈希；这是有意的保守：宁可多存一张，不把不同的画面当成同一张。
-    static func pixelHash(_ image: CGImage) -> Data? {
+    package static func pixelHash(_ image: CGImage) -> Data? {
         let width = image.width, height = image.height
         guard width > 0, height > 0, let space = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
         let bytesPerRow = width * 4

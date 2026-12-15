@@ -1,17 +1,14 @@
 import AmaiCore
+import AmaiSealing
 import AmaiStore
 import CoreGraphics
 import Foundation
 
-// 永久脱敏的结果怎样交给存储。主数据库只接受 `RedactedImage`（AmaiStore）：这里是产出它的正式路径。
-// 除本文件之外出现 `RedactedImage.alreadyRedacted(` 的地方，都是绕过了脱敏。
+// 永久脱敏的结果以 `RedactedImage`（AmaiStore 的未编码图像）交给存储的旧入口。采集路径已经改走 `ImageSealing`
+//（封装成已编码的 `SealedImage`，经 `AmaiDatabase.ingestImage` 入库）；这里留给图像规则升级后的回扫（`replaceImage`）与测试。
+// 除本文件与 `ImageSealing` 之外出现 `alreadyRedacted(` 的地方，都是绕过了脱敏。
 
 extension PermanentRedaction {
-    /// 图像永久脱敏规则的版本，随图像一起入库（`blob.redaction_version`）。
-    /// 遮哪些行的判定（`SecretRedactor.linesToMask`、密码框的来源）或遮挡的几何（外扩比例）变化时加一：
-    /// 存储据此找出由旧规则处理的图像，回扫补遮挡。
-    public static let version = 1
-
     /// 一张图像能不能保存、保存什么。
     public enum StorageDecision: Sendable {
         /// 保存这张（已脱敏的）图像：`AmaiDatabase.attachImage`。
@@ -46,16 +43,6 @@ extension PermanentRedaction.Outcome {
             .alreadyRedacted(image, state: .masked, version: version, maskedRegions: regions)
         case .withheld:
             nil
-        }
-    }
-}
-
-extension PermanentRedaction.Reason {
-    /// 存进 `observation.image_withheld_reason` 的取值。
-    public var storageReason: ImageWithheldReason {
-        switch self {
-        case .unlocatedSecret: .unlocatedSecret
-        case .maskingFailed: .maskingFailed
         }
     }
 }

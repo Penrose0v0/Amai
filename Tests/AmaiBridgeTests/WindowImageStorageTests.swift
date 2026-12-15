@@ -4,6 +4,7 @@ import CoreGraphics
 import Foundation
 import Testing
 @testable import AmaiBridge
+@testable import AmaiSealing
 
 /// 窗口级画面随批次交给 Bridge、永久脱敏后入库（P2c 的缺口）。全部是合成画面。
 @Suite struct WindowImageStorageTests {
@@ -58,26 +59,26 @@ import Testing
         // 窗口只有左半边可见：图像覆盖左半边。
         let left = CGRect(x: 100, y: 100, width: 200, height: 300)
         let image = Self.gray(width: 200, height: 300)
-        let canvas = try #require(WindowImageStorage.canvas(image, coverage: left, frame: Self.frame, scale: 1))
+        let canvas = try #require(ImageSealing.canvas(image, coverage: left, frame: Self.frame, scale: 1))
         #expect(canvas.width == 400 && canvas.height == 300)
         #expect(Self.value(canvas, 50, 150) > 100)
         #expect(Self.value(canvas, 350, 150) < 10)
         // 完全对齐、不缩小：原样返回。
         let same = Self.gray(width: 400, height: 300)
-        #expect(WindowImageStorage.canvas(same, coverage: Self.frame, frame: Self.frame, scale: 1) === same)
+        #expect(ImageSealing.canvas(same, coverage: Self.frame, frame: Self.frame, scale: 1) === same)
         // 缩到存储用的清晰度。
-        let half = try #require(WindowImageStorage.canvas(same, coverage: Self.frame, frame: Self.frame, scale: 0.5))
+        let half = try #require(ImageSealing.canvas(same, coverage: Self.frame, frame: Self.frame, scale: 0.5))
         #expect(half.width == 200 && half.height == 150)
-        #expect(WindowImageStorage.storageScale(displayPixelHeight: 2160) == 0.5)
-        #expect(WindowImageStorage.storageScale(displayPixelHeight: 800) == 1)
+        #expect(ImageSealing.storageScale(displayPixelHeight: 2160) == 0.5)
+        #expect(ImageSealing.storageScale(displayPixelHeight: 800) == 1)
     }
 
     @Test func secureFieldKnowledgeComesFromTheAccessibilityResult() {
         let field = CGRect(x: 120, y: 300, width: 100, height: 20)
-        #expect(WindowImageStorage.secureFields(of: Self.surface(accessibility: .fresh(AXSnapshot(nodes: [], secureFieldFrames: [field])))) == .known([field]))
-        #expect(WindowImageStorage.secureFields(of: Self.surface(accessibility: .fresh(AXSnapshot(nodes: [], hasUnlocatedSecureField: true)))) == .unlocated)
-        #expect(WindowImageStorage.secureFields(of: Self.surface(accessibility: .skipped("budget"))) == .unknown)
-        #expect(WindowImageStorage.secureFields(of: Self.surface(accessibility: .fresh(AXSnapshot(nodes: [], truncations: [.nodeLimit])))) == .unknown)
+        #expect(ImageSealing.secureFields(of: Self.surface(accessibility: .fresh(AXSnapshot(nodes: [], secureFieldFrames: [field])))) == .known([field]))
+        #expect(ImageSealing.secureFields(of: Self.surface(accessibility: .fresh(AXSnapshot(nodes: [], hasUnlocatedSecureField: true)))) == .unlocated)
+        #expect(ImageSealing.secureFields(of: Self.surface(accessibility: .skipped("budget"))) == .unknown)
+        #expect(ImageSealing.secureFields(of: Self.surface(accessibility: .fresh(AXSnapshot(nodes: [], truncations: [.nodeLimit])))) == .unknown)
     }
 
     @Test func onlyFreshlyRecognizedWindowsWithAPictureBecomeImageJobs() {

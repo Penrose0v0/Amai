@@ -1011,3 +1011,42 @@ func TestLogs_NeverContainContent(t *testing.T) {
 		}
 	}
 }
+
+// 没有声明 L4 规则版本的补写按"没有做过 L4 判定"处理：补上的文字按 L4 保存（与批次相同的 fail-closed 规则，
+// 存储层不变式 3）。声明了版本的补写按普通内容保存。
+func TestDeferred_ACompletionWithoutRuleVersionsIsStoredAsL4(t *testing.T) {
+	h := newHarness(t)
+	ctxA := h.device("dev-a")
+	expectDisposition(t, h.one(ctxA, "sa", it.Record(1, it.Batch(1, 10, it.SurfaceSpec{Deferred: true}))), dStored, "")
+	expectDisposition(t, h.one(ctxA, "sa", it.Record(2, it.Batch(2, 20, it.SurfaceSpec{Deferred: true}))), dStored, "")
+
+	undeclared := it.CompletionRecord(3, it.SurfaceID(1, 0), []string{"没有声明版本的一行"}, nil)
+	undeclared.GetRecognition().L4RulesVersion = ""
+	undeclared.GetRecognition().RedactionVersion = 0
+	expectDisposition(t, h.one(ctxA, "sa", undeclared), dStored, "")
+	declared := it.CompletionRecord(4, it.SurfaceID(2, 0), []string{"声明了版本的一行"}, nil)
+	expectDisposition(t, h.one(ctxA, "sa", declared), dStored, "")
+
+	check := func(id, text string, wantL4 bool) {
+		t.Helper()
+		detail := h.observation(id)
+		if detail == nil || len(detail.Blocks) != 1 || detail.Blocks[0].Text != text {
+			t.Fatalf("%s: blocks %+v", id, detail)
+		}
+		level := detail.Blocks[0].PrivacyLevel
+		isL4 := level != nil && *level == domain.CloudProhibited
+		if isL4 != wantL4 {
+			t.Fatalf("%s: level %v, want L4 = %v", id, level, wantL4)
+		}
+	}
+	check(it.SurfaceID(1, 0), "没有声明版本的一行", true)
+	check(it.SurfaceID(2, 0), "声明了版本的一行", false)
+
+	// 只声明了 L4 版本、而且比 Host 认识的新：稍后重试（提示升级 Host）。
+	newer := it.CompletionRecord(5, it.SurfaceID(2, 0), []string{"x"}, nil)
+	newer.GetRecognition().RedactionVersion = 0
+	newer.GetRecognition().L4RulesVersion = "rules-999"
+	if got := h.one(ctxA, "sa", newer); got.GetDisposition() != amaiv1.RecordResult_DISPOSITION_RETRY_LATER {
+		t.Fatalf("disposition %v", got.GetDisposition())
+	}
+}

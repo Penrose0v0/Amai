@@ -4,6 +4,7 @@ import CoreGraphics
 import Foundation
 import Testing
 @testable import AmaiBridge
+@testable import AmaiSealing
 
 /// 纯白的测试图像；读像素用。
 private func whiteImage(width: Int = 200, height: Int = 100) -> CGImage {

@@ -8,7 +8,10 @@ extension AmaiDatabase {
 
     /// 写入一次感知。整个批次在一个事务里：要么全部写入，要么都不写。
     /// 按批次标识幂等；落在已删除时间段内的批次被丢弃。
-    public func write(_ capture: CaptureWrite) async throws -> WriteOutcome {
+    ///
+    /// 采集路径一律经 `write(_: SealedBatch, origin:)`（已封装的批次）进来；这个入口只留给同一个包里直接构造写入结构的
+    /// 合成数据（预览、评测、测试），所以是 `package`。
+    package func write(_ capture: CaptureWrite) async throws -> WriteOutcome {
         // 哈希与检索词都在事务外算好，写锁只用来写。
         let prepared = capture.observations.map(PreparedObservation.init)
         return try await writer.write { db in

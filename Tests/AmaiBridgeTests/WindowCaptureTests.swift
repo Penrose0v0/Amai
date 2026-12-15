@@ -5,6 +5,7 @@ import CoreGraphics
 import Foundation
 import Testing
 @testable import AmaiBridge
+@testable import AmaiSealing
 
 /// 窗口级采集的整条路径：触发 → 窗口清单 → 截图 → 涂黑 → 逐窗口识别与辅助功能 → 批次 → Bridge → 主数据库 → 检索。
 ///
@@ -892,20 +893,20 @@ struct WindowCapturePipelineTests {
             axText("-----END RSA PRIVATE KEY-----", frame),
             axText("after the key", frame),
         ])
-        let redacted = try #require(ObservationBridge.redact(snapshot, windowFrame: Scene.editor.frame, with: RuleTextRedactor()))
+        let redacted = try #require(Sealer.redact(snapshot, windowFrame: Scene.editor.frame, with: RuleTextRedactor()))
         #expect(!redacted.blocks.contains { $0.text.contains(body) || $0.text.contains("MIIEvQ") })
         #expect(redacted.blocks.first?.text == "id_rsa" && redacted.blocks.last?.text == "after the key")
-        #expect(redacted.blocks.allSatisfy { $0.box == nil && $0.kind == "ax_node" })
+        #expect(redacted.blocks.allSatisfy { $0.box == nil && $0.role == nil })
         #expect(redacted.redactionCount >= 1)
 
         // 没有跨节点的内容时逐节点保存，带位置。
-        let plain = try #require(ObservationBridge.redact(
+        let plain = try #require(Sealer.redact(
             AXSnapshot(nodes: [axText("one", frame), AXNode(role: "AXGroup", frame: frame, depth: 1), axText("two", frame)]),
             windowFrame: Scene.editor.frame, with: RuleTextRedactor()
         ))
         #expect(plain.blocks.map(\.text) == ["one", "two"] && plain.blocks.allSatisfy { $0.box != nil } && !plain.truncated)
         // 脱敏失败：整份不保存。
-        #expect(ObservationBridge.redact(
+        #expect(Sealer.redact(
             AXSnapshot(nodes: [axText("fine", frame), axText("POISON", frame)]),
             windowFrame: Scene.editor.frame, with: FailingRedactor(failOn: "POISON")
         ) == nil)
@@ -954,7 +955,7 @@ struct WindowCapturePipelineTests {
 
         // 字节上限。
         let large = AXSnapshot(nodes: (0..<40).map { _ in axText(String(repeating: "字", count: 2000), frame) })
-        let cut = try #require(ObservationBridge.redact(large, windowFrame: Scene.editor.frame, with: RuleTextRedactor()))
+        let cut = try #require(Sealer.redact(large, windowFrame: Scene.editor.frame, with: RuleTextRedactor()))
         #expect(cut.truncated && cut.blocks.count == ObservationBridge.maxAXTextBytes / 6000)
     }
 

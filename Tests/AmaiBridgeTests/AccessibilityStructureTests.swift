@@ -4,6 +4,7 @@ import CoreGraphics
 import Foundation
 import Testing
 @testable import AmaiBridge
+@testable import AmaiSealing
 
 /// 辅助功能内容块的结构信息（角色、焦点）与采集时的键盘时间：脱敏路径、存储、按访问主体读取（E12）。
 @Suite struct AccessibilityStructureTests {
@@ -24,42 +25,42 @@ import Testing
 
     @Test("roles go onto the blocks and the focused node is located by its block position")
     func rolesAndFocus() throws {
-        let redacted = try #require(ObservationBridge.redact(AXSnapshot(nodes: [
+        let redacted = try #require(Sealer.redact(AXSnapshot(nodes: [
             Self.node("AXStaticText", "王芳：下周三能来吗？", y: 50),
             Self.node("AXGroup", nil, y: 90),
             Self.node("AXTextArea", "周三下午可以", y: 520, focused: true),
         ]), windowFrame: Self.window, with: RuleTextRedactor()))
         #expect(redacted.blocks.map(\.role) == ["AXStaticText", "AXTextArea"])
-        #expect(redacted.focus == AXFocusWrite(role: "AXTextArea", blockOrdinal: 1))
+        #expect(redacted.focusRole == "AXTextArea" && redacted.focusOrdinal == 1)
 
         // 焦点在一个没有文字的输入框上（刚发出、已清空）：只有角色。
-        let empty = try #require(ObservationBridge.redact(AXSnapshot(nodes: [
+        let empty = try #require(Sealer.redact(AXSnapshot(nodes: [
             Self.node("AXStaticText", "周三下午可以", y: 50),
             Self.node("AXTextArea", nil, y: 520, focused: true),
         ]), windowFrame: Self.window, with: RuleTextRedactor()))
-        #expect(empty.focus == AXFocusWrite(role: "AXTextArea", blockOrdinal: nil))
+        #expect(empty.focusRole == "AXTextArea" && empty.focusOrdinal == nil)
 
         // 只有在整段里才认得出的密钥：块与节点对不上，块不带位置与角色，焦点只留角色。
         let body = "MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQC7VJTUt9Us8cKj"
-        let split = try #require(ObservationBridge.redact(AXSnapshot(nodes: [
+        let split = try #require(Sealer.redact(AXSnapshot(nodes: [
             Self.node("AXStaticText", "-----BEGIN RSA PRIVATE KEY-----", y: 10),
             Self.node("AXStaticText", body, y: 40),
             Self.node("AXStaticText", "-----END RSA PRIVATE KEY-----", y: 70),
             Self.node("AXTextArea", "草稿", y: 520, focused: true),
         ]), windowFrame: Self.window, with: RuleTextRedactor()))
         #expect(split.blocks.allSatisfy { $0.role == nil && $0.box == nil })
-        #expect(split.focus == AXFocusWrite(role: "AXTextArea", blockOrdinal: nil))
+        #expect(split.focusRole == "AXTextArea" && split.focusOrdinal == nil)
     }
 
     @Test("a focused block cut off by the storage limit is not pointed at")
     func focusBeyondTheLimit() throws {
         let filler = (0..<ObservationBridge.maxAXBlocks).map { Self.node("AXStaticText", "行 \($0)", y: CGFloat($0 % 500)) }
-        let redacted = try #require(ObservationBridge.redact(
+        let redacted = try #require(Sealer.redact(
             AXSnapshot(nodes: filler + [Self.node("AXTextArea", "草稿", y: 520, focused: true)]),
             windowFrame: Self.window, with: RuleTextRedactor()
         ))
         #expect(redacted.truncated)
-        #expect(redacted.focus == AXFocusWrite(role: "AXTextArea", blockOrdinal: nil))
+        #expect(redacted.focusRole == "AXTextArea" && redacted.focusOrdinal == nil)
     }
 
     @Test("structure, focus and keyboard time are stored and read back; focus never points at hidden content")

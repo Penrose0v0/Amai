@@ -42,8 +42,12 @@ struct IngestEquivalenceTests {
         // 图像文件的字节取决于系统的 HEIC 编码器。录制时的系统版本与现在不同时，图像的字节与大小不比较（只比较其余一切）。
         let sameOS = (recorded["os"] as? String) == (current["os"] as? String)
         var differences: [String] = []
+        // 统计是值的文字描述；类型换了所在模块（如 `ImageWithheldReason` 从 AmaiStore 移到 AmaiCore）时描述里的模块名会变，比较时去掉。
+        func normalized(_ text: String?) -> String? {
+            text.map { $0.replacingOccurrences(of: #"\bAmai[A-Za-z]+\."#, with: "", options: .regularExpression) }
+        }
         let recordedStats = recorded["statistics"] as? [String: String] ?? [:]
-        for key in Set(recordedStats.keys).union(statistics.keys).sorted() where recordedStats[key] != statistics[key] {
+        for key in Set(recordedStats.keys).union(statistics.keys).sorted() where normalized(recordedStats[key]) != normalized(statistics[key]) {
             differences.append("statistics.\(key): recorded \(recordedStats[key] ?? "nil"), now \(statistics[key] ?? "nil")")
         }
         let recordedTables = recorded["tables"] as? [String: [String: Any]] ?? [:]

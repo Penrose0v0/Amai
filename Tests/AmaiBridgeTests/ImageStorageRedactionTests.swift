@@ -4,6 +4,7 @@ import CoreGraphics
 import Foundation
 import Testing
 @testable import AmaiBridge
+@testable import AmaiSealing
 
 // 永久脱敏的结果怎样交给存储：只有脱敏过的图像能变成 `RedactedImage`，脱敏失败的变成"不保存"与原因。
 

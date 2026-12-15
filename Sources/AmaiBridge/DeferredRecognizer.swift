@@ -1,4 +1,5 @@
 import AmaiCore
+import AmaiSealing
 import AmaiStore
 import CoreGraphics
 import Foundation
@@ -16,7 +17,7 @@ import Foundation
 /// - **时限**：旧原始缓冲按保留期（默认 72 小时）清理。超过保留期仍没有补做的，那一帧已经不在，记为 `failed:frame-expired`，
 ///   这段时间的屏幕文字就没有了（辅助功能内容不受影响）。
 /// - 未脱敏的画面只在这里的一次处理里、在内存中，日志里只有数量。`storesImages` 打开时，补做识别之后用**同一张裁出的画面与它自己的识别结果**
-///   永久脱敏、按窗口完整范围对齐后入库（与实时的窗口画面同一条路径，`WindowImageStorage`）；做不成记 withheld。
+///   永久脱敏、按窗口完整范围对齐后入库（与实时的窗口画面同一条路径，`ImageSealing`）；做不成记 withheld。
 ///   这张画面来自旧原始缓冲（清晰度较低），而且那一批的辅助功能结果没有保存，所以只按识别出的凭据行遮挡（密码框的位置不知道，
 ///   与旧缓冲供数的画面同一个保证）。
 ///
@@ -292,13 +293,11 @@ public actor DeferredRecognizer {
     /// 给补上了文字的感知数据附上画面。按时间先后：画面相同（同一批指纹没变的窗口）时存储层复用同一张，不重复写文件。
     /// 已不在等待中的（用户删除）由存储层跳过。图像是附加的：出错只记日志，不影响已写入的文字。
     private func storeImages(crop: Crop, task: DeferredRecognitionTask, result: OCRResult, report: inout RunReport) async {
-        let coverage = Self.globalRect(of: crop.region, task: task)
+        // 同一张裁出的画面、同一份识别结果：封装一次，交给每一条（存储层的同屏去重让后面几条复用同一个文件）。
+        let sealed = await Self.seal(crop: crop, task: task, result: result)
         for target in task.targets {
             do {
-                switch try await WindowImageStorage.store(
-                    jpeg: crop.jpeg, coverage: coverage, frame: task.frame, text: result, secureFields: .unknown, scale: 1,
-                    observationId: target.observationId, store: deps.store
-                ) {
+                switch try await deps.store.ingestImage(try sealed.get(), for: target.observationId) {
                 case .stored, .reused: report.imagesStored += 1
                 case .withheld: report.imagesWithheld += 1
                 case .skipped: break
@@ -306,6 +305,17 @@ public actor DeferredRecognizer {
             } catch {
                 log.error("deferred image not stored: \(String(describing: type(of: error)), privacy: .public)")
             }
+        }
+    }
+
+    /// 封装补做识别的那张画面：按窗口完整范围对齐、只按识别出的凭据行遮挡（密码框的位置不知道）、编码。
+    /// 不在这个 actor 上执行（涂黑与编码每张几十到上百毫秒）。
+    static func seal(crop: Crop, task: DeferredRecognitionTask, result: OCRResult) async -> Result<SealedImage, any Error> {
+        Result {
+            try ImageSealing.sealWindow(
+                jpeg: crop.jpeg, coverage: globalRect(of: crop.region, task: task), frame: task.frame, text: result,
+                secureFields: .unknown, scale: 1
+            )
         }
     }
 

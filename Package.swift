@@ -2,7 +2,7 @@
 import PackageDescription
 
 // 依赖方向在包层面强制（docs/architecture.md §8）：
-//   AmaiCore ← AmaiPerception / AmaiStore ← AmaiBridge ← Amai（App）；各层只依赖 AmaiCore 的数据契约。
+//   AmaiCore ← AmaiPerception / AmaiSealing / AmaiStore ← AmaiBridge ← Amai（App）；各层只依赖 AmaiCore 的数据契约。
 //   AmaiStore 与 AmaiBridge 不依赖感知层的实现与任何模型。AmaiAgent（Agent 运行时核心）只依赖 AmaiCore。
 //   模型运行时 AmaiInference 只依赖 AmaiCore。
 // v0.3.0 起（ADR-0017）App 只运行新架构：AmaiExtraction（旧的抽取层）与 AmaiMemory 里的旧整理只被开发用的评测工具链接。
@@ -107,11 +107,16 @@ let package = Package(
             ]
         ),
 
-        // Bridge（ADR-0013）：把感知批次脱敏、去重后写入主数据库。未脱敏的数据到这里为止。
+        // 封装（ADR-0020，host-client-architecture §8.3 的 1.5）：采集设备上把未脱敏的批次变成已封装的批次——
+        // 凭据脱敏、L4 判定、存储上限、图像的永久脱敏与编码，以及与 `proto/amai/v1` 的编解码。未脱敏的数据到这里为止。
+        // 只依赖 AmaiCore：不依赖存储、感知层的实现与任何模型。
+        .target(name: "AmaiSealing", dependencies: ["AmaiCore"]),
+
+        // Bridge（ADR-0013）：进程内的入库路径——批次先经 AmaiSealing 封装，再交给主数据库；图像队列、旧缓冲供数。
         // 只面向 AmaiCore 的契约（PerceptionReading、TextRecognizer），不依赖感知层的实现与任何模型。
         .target(
             name: "AmaiBridge",
-            dependencies: ["AmaiCore", "AmaiStore"]
+            dependencies: ["AmaiCore", "AmaiSealing", "AmaiStore"]
         ),
 
         // L0–L3 隐私分类（ADR-0015，2026-11-27 第三次调整）：分类器接口、标准与提示词、Memory 层与下游 API 共用的按需分类服务。
@@ -173,7 +178,7 @@ let package = Package(
                 "AmaiCore", "AmaiPerception", "AmaiInference", "AmaiExtraction", "AmaiMemory", "AmaiMemoryEval",
                 "AmaiAssistant", "AmaiQAEval",
                 // 新管线（感知 → Bridge → 主数据库 → 记忆生成 Agent → Markdown 导出）的对照评测。
-                "AmaiStore", "AmaiBridge", "AmaiAgent", "AmaiAgentMCP", "AmaiMemoryAgent", "AmaiMemoryMigration",
+                "AmaiStore", "AmaiSealing", "AmaiBridge", "AmaiAgent", "AmaiAgentMCP", "AmaiMemoryAgent", "AmaiMemoryMigration",
                 // 记忆生成时"读到才分类"的消耗（--read-classification）。
                 "AmaiPrivacy", "AmaiCloud",
                 // 隐私分类器的评测数据集与评分（E11），由 Privacy 评价项复用。
@@ -291,7 +296,9 @@ let package = Package(
         .testTarget(name: "AmaiAgentTests", dependencies: ["AmaiAgent", "AmaiCore", "AmaiCloud"]),
         .testTarget(name: "AmaiMemoryAgentTests", dependencies: ["AmaiMemoryAgent", "AmaiAgent", "AmaiStore", "AmaiCore"]),
         // Fixtures：改动入库路径之前录下的数据库内容（等价性测试按路径读取，不作为资源打包）。
-        .testTarget(name: "AmaiBridgeTests", dependencies: ["AmaiBridge", "AmaiStore", "AmaiPerception"], exclude: ["Fixtures"]),
+        .testTarget(name: "AmaiBridgeTests", dependencies: ["AmaiBridge", "AmaiSealing", "AmaiStore", "AmaiPerception"], exclude: ["Fixtures"]),
+        // Fixtures：协议编码的参照字节（与 Go 生成代码交叉核对过），测试按路径读取。
+        .testTarget(name: "AmaiSealingTests", dependencies: ["AmaiSealing", "AmaiCore"], exclude: ["Fixtures"]),
         .testTarget(name: "AmaiPrivacyTests", dependencies: ["AmaiPrivacy", "AmaiPrivacyEval", "AmaiBridge", "AmaiStore", "AmaiCloud"]),
         .testTarget(name: "AmaiPerceptionTests", dependencies: ["AmaiPerception"]),
         .testTarget(name: "AmaiExtractionTests", dependencies: ["AmaiExtraction"]),

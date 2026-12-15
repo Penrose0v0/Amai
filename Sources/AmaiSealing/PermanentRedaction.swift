@@ -1,5 +1,4 @@
 import AmaiCore
-import AmaiStore
 import CoreGraphics
 import Foundation
 
@@ -10,6 +9,11 @@ import Foundation
 /// 可检测的失败一律不保存：有该遮的行却没有坐标、涂黑失败，都返回 `.withheld`。
 /// 检测不到的失败（OCR 把密钥读错到规则与启发式都认不出）无法在这里发现——这是规则路线的固有上限（E5）。
 public enum PermanentRedaction {
+    /// 图像永久脱敏规则的版本，随图像一起入库（`blob.redaction_version`）。
+    /// 遮哪些行的判定（`SecretRedactor.linesToMask`、密码框的来源）或遮挡的几何（外扩比例）变化时加一：
+    /// 存储据此找出由旧规则处理的图像，回扫补遮挡。
+    public static let version = 1
+
     public enum Outcome: Sendable {
         /// 没有需要遮挡的内容，原图可以保存。
         case clean
@@ -48,5 +52,15 @@ public enum PermanentRedaction {
         guard !boxes.isEmpty else { return .clean }
         guard let masked = ImageMasking.mask(image, boxes: boxes) else { return .withheld(.maskingFailed) }
         return .masked(masked, regions: boxes.count)
+    }
+}
+
+extension PermanentRedaction.Reason {
+    /// 存进 `observation.image_withheld_reason` 的取值。
+    public var storageReason: ImageWithheldReason {
+        switch self {
+        case .unlocatedSecret: .unlocatedSecret
+        case .maskingFailed: .maskingFailed
+        }
     }
 }

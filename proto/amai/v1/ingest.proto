@@ -232,7 +232,7 @@ message AccessibilityContent {
   // 这次读取时有键盘焦点的元素。
   optional string focus_role = 6;
   optional int32 focus_ordinal = 7;
-  // 脱敏替换的次数（含义同 TextContent.redaction_count）。
+  // 脱敏替换的次数（逐节点与整段两遍中较大的计数，同 TextContent.redaction_count 进入 content.redaction_count）。
   int32 redaction_count = 8;
 }
 
@@ -269,7 +269,8 @@ message RecognitionCompletion {
   string surface_id = 1;
   TextContent text = 2;
   ImageRef image = 3;
-  // 补写所用的规则版本（含义同 SealedBatch 的同名字段）。不设时 Host 按自己的版本记录。
-  int32 redaction_version = 4;
-  string l4_rules_version = 5;
+  // 补写的文字所用的 L4 规则版本。为空表示没有做 L4 判定：Host 把补上的内容按 L4 保存（同 SealedBatch.l4_rules_version）。
+  string l4_rules_version = 4;
+  // 补写所用的脱敏规则版本（含义同 SealedBatch.redaction_version）。不设时不检查脱敏版本；设了则与批次同样检查。
+  int32 redaction_version = 5;
 }
