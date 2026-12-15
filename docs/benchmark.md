@@ -627,9 +627,13 @@ E6（VLM 策略）与 E8（Agent Runtime）在文档里只有计划，没有实�
 
 见 `eval/benchmark/results/baseline.json` 指向的运行，以及它的 `report.md`。本节记录建立基线时的结论（数字以报告为准）。
 
+**2026-12-16 重录。** `baseline.json` 现在指向 `20261216-035007-baseline-hc-inprocess-r3`（`refactor/host-client` 的 `9823721`、进程内驱动、参数与下面的 0.3.0 基线相同、3 次重复，日常实例暂停期间运行）。
+同时用 Host 驱动跑了一次（`20261216-042437-hc-host-r3`）。两份对比与逐题分析在 `docs/audits/2026-12-16-host-client-benchmark/`：0.3.0 → 重录是变好 10、变差 10、不可比 4，判为指标构造与噪声；
+进程内 → Host 的质量差异判为噪声，资源与耗时的差别是架构固有的。0.3.0 基线目录保留不动；下面的数字与结论仍是 0.3.0 基线的，供对照。
+
 基线：`eval/benchmark/results/20261213-231447-baseline-0.3.0-r3`（2026-12-13；代码 `fe59156`，即 0.3.0 的产品代码 `435a28b` + Benchmark 与 §11.1 的评分修正；工作区另有与本评测无关的未提交改动；release 构建；Apple M5 Pro；记忆生成、问答、隐私分类用 Claude Code `sonnet`，Judge `opus`；**重复 3 次**，压力实验只跑第一次；用时 33.5 分钟；138 项测量中 135 项有数值，没有运行错误）。下面的数值是 3 次的均值，括号里是每次的值。
 
-**2026-12-15 之后与本基线不可比的 4 条测量。** 访问矩阵与 E11 开发集导出为文件之后，它们的 `sha256` 从空串变为有值（§4.4），按 `compare` 的规则（数据集摘要不同即不可比）下面 4 条相对本基线判为不可比，`check` 因此返回"不完整"（退出码 5），直到基线重录：`correctness.privacy.unauthorized_access`（硬性条件；它自己的结论不依赖基线，仍然是通过或不通过）、`correctness.privacy.classification_accuracy`、`correctness.privacy.level_underestimate`、`correctness.privacy.critical_underestimate`。其余 134 条的数据集摘要与条件字符串没有变。基线目录与 `baseline.json` 没有改动；重录是单独的一步，尚未进行。
+**2026-12-15 之后与本基线不可比的 4 条测量。** 访问矩阵与 E11 开发集导出为文件之后，它们的 `sha256` 从空串变为有值（§4.4），按 `compare` 的规则（数据集摘要不同即不可比）下面 4 条相对本基线判为不可比，`check` 因此返回"不完整"（退出码 5），直到基线重录：`correctness.privacy.unauthorized_access`（硬性条件；它自己的结论不依赖基线，仍然是通过或不通过）、`correctness.privacy.classification_accuracy`、`correctness.privacy.level_underestimate`、`correctness.privacy.critical_underestimate`。其余 134 条的数据集摘要与条件字符串没有变。基线目录没有改动；重录已在 2026-12-16 完成（见本节开头），对新基线这 4 条可比。
 
 第一版基线 `20261213-211010-baseline-0.3.0`（单次运行）保留，但其中检索、事实准确率、证据关联、问答四类指标的定义已经变了（§11.1），与本基线不可比；感知阶段的短暂信息与相似文本两处数字被评分器误判抬高或压低，以本基线为准。
 

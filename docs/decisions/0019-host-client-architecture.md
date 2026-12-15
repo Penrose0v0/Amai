@@ -38,6 +38,9 @@ Amai 现在是单进程的 macOS 应用（ADR-0002）。产品要支持 macOS、
 | Claude 订阅的接法 | Host 的 HTTP MCP 端点 + 一次性令牌 | 验证通过（并发工具调用未观察到） |
 | 本地推理服务 | 现有 MLX 运行时包成独立服务 | 未验证 |
 
+（2026-12-16 补记：上表是阶段 0 当时的状态。之后通信协议、设备认证（每设备 P-256 密钥签名换令牌、Host 证书指纹固定，不用客户端证书）与同机传输由 E19 确定，本地推理服务由 E20 验证，阶段 1–5 按这些选型实现。
+现状见 [host-client-architecture.md](../host-client-architecture.md) §0.2 与 [验收报告](../audits/2026-12-16-host-client-acceptance.md)。本 ADR 的决策条目没有变化。）
+
 ## 备选方案
 
 | 方案 | 结论 | 理由 |
