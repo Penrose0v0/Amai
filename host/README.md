@@ -17,6 +17,7 @@ cd host && go vet ./... && go test ./...
 ```sh
 go build -o amai-host ./cmd/amai-host
 amai-host serve        # 启动。默认数据目录是 Amai-Host（不是 Swift 应用的 Amai），默认只开本机 Unix socket
+amai-host serve --memory-generation=off   # 本次进程不运行记忆生成（接管演练、截图比对）；设置表不变
 amai-host pair         # 让运行中的 Host 生成配对码，打印地址、Host 证书指纹与配对码
 amai-host doctor       # 不含内容的诊断状态：完整性、水位与积压、缺口、墓碑确认、后台任务、备份、MCP、助手
 amai-host settings --mcp on --export-dir /abs/path   # 契约里还没有的 Host 设置（经运行中的 Host）
@@ -37,6 +38,25 @@ amai-host version
   `internal/jobs`（后台任务的调度器）、`internal/backup`（备份与恢复）、`internal/app`（装配、启动顺序、后台任务清单、管理端点）。
 - 备份 = 数据库快照（`VACUUM INTO`）+ 快照引用的图像 + 对话记录 + 清单（哈希、墓碑编号、发件流水位）；不含凭据与可重建的索引。
   恢复时用**当前的**墓碑日志重放备份之后的删除，所以恢复不会让已删除的数据重新出现。
+- `--memory-generation=off`（默认 `on`）：只影响本次进程，不写设置表、不进配置文件。记忆生成不启动：不调用模型、
+  不写兜底时间线，摄入照常；`StatusService.GetStatus` 里 `enabled` 仍是设置表的值、`running` 为 false、`engine_readiness`
+  不设置；"识别人物"返回 `GENERATION_DISABLED`；立即运行的管理端点返回 501；`doctor` 里有 `memory_generation_off_for_process`。
+  下一次不带参数启动时照设置表运行。
+- 模型账户（`ModelAccountService`，`internal/query/model_accounts.go`）：Host 里只有一个 ChatGPT 会话（`chatgptplan.Session`，
+  令牌在 Host 的凭据存储里），记忆生成、助手、按需分类与登录界面共用。`SignInChatGPT` 是服务端流：Host 在**它自己所在机器的**
+  127.0.0.1 上临时监听回调、先发授权页地址，Client 用浏览器打开，回调到达后换令牌、最后发登录状态；客户端断开即放弃（监听随之关闭）。
+  **限制**：SIWC 要求回调到浏览器所在机器的 127.0.0.1，所以只在 Client 与 Host 同机时可用；跨设备时需要 Client 在自己机器上监听回调、
+  把查询参数交给 Host（`Session.BeginSignIn` / `CompleteSignIn` 已经拆成两步，契约另行追加）。`DetectClaudeCode` 在 Host 所在机器上
+  查找 Claude Code（工作目录 `<数据目录>/claude-cli`），`TestModelConnection` 从 Host 发一个极小的请求（可以带设置页里还没保存的 Key，
+  不写进凭据存储），`DescribeMemoryEngine` 对还没保存的模型设置给出主体名（与 `GetSettings` 同一个推导）。
+- 对外 MCP 的 stdio 转发（`amai-host mcp`）：客户端身份只由令牌决定（每个客户端一个令牌，主体 `external:mcp:<名称>`，只读）。
+  兼容新旧两版规范：2025-06-18 / 2025-11-25 的 `initialize` 握手，2026-07-28 的 `server/discover` 与 `_meta` 版本声明
+  （转发进程按帧补上 `Mcp-Method` / `Mcp-Name` 标准请求头，缺了 Host 以 -32020 拒绝），以及 OpenAI Secure MCP Tunnel 在同一个
+  stdio 子进程上反复发 `server/discover` 与 `initialize` 的用法（Host 的端点是无状态的，重复握手不改变身份；吊销的令牌照旧被拒）。
+  测试：`internal/mcpserver/forward_compat_test.go`（原始帧）、`e2e/mcp_compat_test.go`（真实进程回放 E22 的隧道收发记录）。
+- `PrivacyService.SyncAssistantGrants`：整体替换助手（`assistant`）的授权，一个事务（`store.SyncAssistantGrants`）。
+- `GetStatus` 的 `memory_generation.engine_readiness` 与 Swift 的 `AppModel.scanMemoryGeneration` 同样判断（本机模型看推理服务上有没有，
+  云端看能否造出引擎与是否已确认），缓存 5 秒；另有本次进程的运行计数、连续失败次数与最近一次运行的时刻。
 - 记忆生成：`internal/app/memorygen.go` 是接线接口，缺省实现是 `internal/app/memorygen_adapter.go`（`DefaultMemoryGeneration`，
   包装 `memorygen.Scheduler`；`NoMemoryGeneration` 是测试用的空实现）。
   - 开关是设置表里的 `memoryGenerationEnabled`（契约的 `memory_generation_enabled`），缺字段时按开启（与 Swift 的 `memoryGeneration.enabled` 相同）。
@@ -56,5 +76,10 @@ amai-host version
 `go build -tags amai_testcontrol ./cmd/amai-host` 是给统一 Benchmark（`amai-bench run --driver host`）用的测试构建：serve 时另外装上
 测试控制服务（`internal/testcontrol`，契约 `proto/amai/v1/testcontrol.proto`）、
 摄入计数、查询服务上的读取主体切换（请求头 `Amai-Test-Principal`）与服务端耗时（`app.TestBuildHooks`）。`amai-host version` 会注明是测试构建。**不要部署它。**
+
+- 环境变量 `AMAI_HOST_TEST_ASSISTANT_MODEL=scripted`（只在测试构建里有效）：助手不按设置选模型，改用确定的假模型
+  （`testcontrol.ScriptedAssistantModel`，不联网、不调用推理服务、不支持图像）。回答分三段流式给出，段间隔 20 毫秒：
+  `"Scripted "`、`"answer "`、`"to: <问题>"`（问题是最后一条用户消息的最后一行）；用户消息里含 `[hold]` 时只给出第一段，然后一直等到
+  调用被取消（测试"回答到一半时取消"）。Swift 经 `AssistantService` 的端到端测试用它。
 正式构建的二进制里没有 `internal/testcontrol` 的任何符号：`cmd/amai-host` 的 `TestProductionBinaryHasNoTestControl` 构建两种二进制并用
 `go tool nm` 检查。测试构建自己的测试：`go test -race -tags amai_testcontrol ./internal/testcontrol/`。

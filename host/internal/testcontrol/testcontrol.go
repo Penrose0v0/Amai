@@ -18,6 +18,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"os"
 	"strconv"
 	"strings"
 	"time"
@@ -51,6 +52,9 @@ func Install(cfg *app.Config) {
 		}
 		counting.Store = st
 		return counting
+	}
+	if model := assistantModelFromEnv(os.Getenv); model != nil {
+		cfg.AssistantModel = model
 	}
 	override := principalOverride{}
 	cfg.TestBuild = &app.TestBuildHooks{
