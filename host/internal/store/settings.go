@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"path/filepath"
 	"time"
 )
 
@@ -43,7 +44,22 @@ type HostSettings struct {
 	InitialBackfillHours int `json:"initialBackfillHours"`
 	// CloudEngineImages：是否允许把图像发给云端引擎。缺省 false。
 	CloudEngineImages bool `json:"cloudEngineImages"`
+	// MCP：对外只读 MCP 的设置（Swift config.json 的 `mcp`）。为 nil 表示缺省：关闭。
+	// 契约（proto 的 HostSettings）里还没有这一项：现在经 Host 的管理端点修改。
+	MCP *MCPSettings `json:"mcp,omitempty"`
+	// MemoryExportDirectory：Host 本机定时导出 Markdown 的目录（绝对路径）；为空表示不在 Host 本机导出
+	// （Client 经 ExportService 取走后自己落盘）。契约里还没有这一项：现在经 Host 的管理端点修改。
+	MemoryExportDirectory string `json:"memoryExportDirectory,omitempty"`
 }
+
+// MCPSettings 是对外 MCP 的设置。
+type MCPSettings struct {
+	// Enabled 是总开关。关闭时全部工具拒绝。
+	Enabled bool `json:"enabled"`
+}
+
+// MCPEnabled 报告对外 MCP 是否打开。
+func (h HostSettings) MCPEnabled() bool { return h.MCP != nil && h.MCP.Enabled }
 
 // DefaultImageRetentionDays 与 Swift 的 ObservationConfiguration.defaultImageRetentionDays 相同。
 const DefaultImageRetentionDays = 30
@@ -73,6 +89,9 @@ func (h HostSettings) Validate() error {
 	}
 	if len(h.MemoryModel) > 0 && !json.Valid(h.MemoryModel) {
 		return errors.New("consolidationModel is not valid JSON")
+	}
+	if h.MemoryExportDirectory != "" && !filepath.IsAbs(h.MemoryExportDirectory) {
+		return errors.New("memoryExportDirectory must be an absolute path")
 	}
 	return nil
 }
