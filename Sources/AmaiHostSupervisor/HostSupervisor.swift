@@ -100,6 +100,10 @@ public actor HostSupervisor {
     private var readinessTask: Task<Void, Never>?
     /// 给同步的收尾（`terminateNow`）用：当前子进程的进程号。
     private let pids = PIDBox()
+    /// 运行期间持有的 `supervisor.lock`（flock）：告诉 `amai-host mcp --start-host` App 在，不要另起按需的 Host。
+    private var supervisorLock: Int32 = -1
+    /// serve 因为数据目录的锁在别人手里（退出码 3）连续退出的次数。
+    private var lockHeldExits = 0
 
     public init(configuration: Configuration, onPhase: @escaping @Sendable (Phase) -> Void = { _ in }) {
         self.configuration = configuration
@@ -129,6 +133,7 @@ public actor HostSupervisor {
             phase = .failed(.adoption("cannot prepare \(layout.runDirectory.path): \(error)"))
             return
         }
+        acquireSupervisorLock()
         await reapOrphans()
         if configuration.executables.inference != nil {
             startInference()
@@ -153,6 +158,7 @@ public actor HostSupervisor {
         inference = nil
         pids.clear()
         removePIDFiles()
+        releaseSupervisorLock()
         // /tmp 下的短 socket 目录：Host 与推理服务退出时删掉了各自的 socket，空了就不留。
         if configuration.layout.socketDirectory.path.hasPrefix("/tmp/") {
             rmdir(configuration.layout.socketDirectory.path)
@@ -213,6 +219,8 @@ public actor HostSupervisor {
     private func startHost() async {
         guard !stopping else { return }
         let layout = configuration.layout
+        // 按需启动的 Host（App 不在时 amai-mcp 起的）还在：让它完全退出、放开数据目录的锁，之后才接管与启动自己的。
+        await retireOnDemandHost()
         // 每次启动之前都走一遍接管：第一次接管 Swift 的数据库；之后已是 Host 持有时立即返回；上一次中途被杀时先恢复再接管。
         phase = .adopting
         switch await runAdoption() {
@@ -265,6 +273,7 @@ public actor HostSupervisor {
                 guard host === child else { return }
                 if handshake.isCompatible(clientProtocol: client.configuration.protocolVersion) {
                     rejectedExits = 0
+                    lockHeldExits = 0
                     phase = .running(handshake)
                 } else {
                     // 版本不兼容：不重启（重启也一样），停掉它，界面说明。
@@ -288,6 +297,20 @@ public actor HostSupervisor {
         readinessTask?.cancel()
         guard !stopping else { return }
         if Date().timeIntervalSince(child.startedAt) >= configuration.restart.stableAfter { hostAttempts = 0 }
+        if reason == .exit, status == Self.lockHeldExitStatus {
+            // 数据目录的锁在别的进程手里（多半是刚刚起来的按需 Host）：让它退出，马上再试；一直拿不到就报告数据库被占用。
+            lockHeldExits += 1
+            if lockHeldExits > 10 {
+                phase = .failed(.databaseInUse)
+                return
+            }
+            restartTask = Task { [weak self] in
+                try? await Task.sleep(for: .milliseconds(200))
+                guard !Task.isCancelled else { return }
+                await self?.startHost()
+            }
+            return
+        }
         if reason == .exit, status == 2 {
             // 用法或配置错误（数据目录里是 Swift 的库、socket 路径太长……）：重启前再走一遍接管；连续两次就不再重试。
             rejectedExits += 1
@@ -332,6 +355,10 @@ public actor HostSupervisor {
             switch result {
             case .success(let output) where output.status == 0:
                 return .ok
+            case .success(let output) where output.status == Self.lockHeldExitStatus:
+                // 锁在别人手里：按需启动的 Host 就让它退出，再试。
+                await retireOnDemandHost()
+                continue
             case .success(let output):
                 let message = (try? JSONSerialization.jsonObject(with: output.stdout) as? [String: Any])?["error"] as? String
                     ?? "exit \(output.status)"
@@ -373,6 +400,69 @@ public actor HostSupervisor {
                 continuation.resume(returning: .failure(error))
             }
         }
+    }
+
+    // MARK: 按需启动的 Host 与数据目录的锁
+
+    /// `amai-host serve` 与 `adoption` 拿不到数据目录的锁（`<数据目录>/host.lock` 的 flock）时的退出码。
+    static let lockHeldExitStatus: Int32 = 3
+
+    private func acquireSupervisorLock() {
+        guard supervisorLock < 0 else { return }
+        let fd = open(configuration.layout.supervisorLockFile.path, O_RDWR | O_CREAT, 0o600)
+        guard fd >= 0 else { return }
+        // amai-mcp 的探测会短暂地拿一下这把锁：等一会儿再试。另一个 App 实例持有它时不强求（那个实例的 Host 自己处理）。
+        for _ in 0..<40 {
+            if flock(fd, LOCK_EX | LOCK_NB) == 0 {
+                supervisorLock = fd
+                return
+            }
+            usleep(50_000)
+        }
+        close(fd)
+    }
+
+    private func releaseSupervisorLock() {
+        guard supervisorLock >= 0 else { return }
+        flock(supervisorLock, LOCK_UN)
+        close(supervisorLock)
+        supervisorLock = -1
+    }
+
+    /// 数据目录里的运行信息说这是按需启动的 Host（`on_demand`）、进程还在、而且确实是 amai-host（包里的那一份，或名字是 amai-host）时：SIGTERM，等它退出
+    ///（宽限 25 秒，之后 SIGKILL），再等数据目录的锁放开。不是按需的 Host（另一个 App 的）不碰。
+    func retireOnDemandHost() async {
+        let dataDirectory = configuration.layout.dataDirectory
+        guard let data = try? Data(contentsOf: dataDirectory.appendingPathComponent("host.json")),
+              let info = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              info["on_demand"] as? Bool == true,
+              let pid = (info["pid"] as? NSNumber).map({ pid_t($0.int32Value) }), pid > 1, kill(pid, 0) == 0,
+              let executable = Self.executablePath(of: pid),
+              executable == configuration.executables.host.resolvingSymlinksInPath().path
+                || URL(fileURLWithPath: executable).lastPathComponent == "amai-host"
+        else { return }
+        kill(pid, SIGTERM)
+        let deadline = Date().addingTimeInterval(25)
+        while kill(pid, 0) == 0, Date() < deadline { try? await Task.sleep(for: .milliseconds(50)) }
+        if kill(pid, 0) == 0 { kill(pid, SIGKILL) }
+        // 进程不在了，内核随之放开它的 flock；再确认一次锁确实可拿（不拿着）。
+        let lockFile = dataDirectory.appendingPathComponent("host.lock").path
+        for _ in 0..<100 {
+            if !Self.lockHeld(lockFile) { break }
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+    }
+
+    /// 别的进程持有这个文件的 flock。试着拿一下就放开。
+    static func lockHeld(_ path: String) -> Bool {
+        let fd = open(path, O_RDWR)
+        guard fd >= 0 else { return false }
+        defer { close(fd) }
+        if flock(fd, LOCK_EX | LOCK_NB) == 0 {
+            flock(fd, LOCK_UN)
+            return false
+        }
+        return errno == EWOULDBLOCK
     }
 
     // MARK: 上一次留下的进程

@@ -73,7 +73,10 @@ public struct HostConnectionSettings: Equatable, Sendable {
         let launch = value("hostLaunch", "AMAI_HOST_LAUNCH").flatMap(Launch.init(rawValue:))
             ?? (explicitDirectory == nil && explicitSocket == nil ? .managed : .external)
         if launch == .managed {
-            let layout = ManagedHostLayout(supportRoot: support.appendingPathComponent("Amai", isDirectory: true))
+            // `AMAI_SUPPORT_DIR`：App 数据根目录的显式位置（隔离的验证实例与端到端测试用；正式运行不设）。
+            let root = environment["AMAI_SUPPORT_DIR"].flatMap { $0.isEmpty ? nil : URL(fileURLWithPath: ($0 as NSString).expandingTildeInPath, isDirectory: true) }
+                ?? support.appendingPathComponent("Amai", isDirectory: true)
+            let layout = ManagedHostLayout(supportRoot: root)
             return HostConnectionSettings(
                 socketPath: layout.hostSocketPath, dataDirectory: layout.dataDirectory, auth: auth, launch: .managed, managedLayout: layout
             )

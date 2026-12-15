@@ -396,6 +396,6 @@ let package = Package(
             ]
         ),
         .testTarget(name: "AmaiHostSupervisorTests", dependencies: ["AmaiHostSupervisor", "AmaiHostClient"]),
-        .testTarget(name: "AmaiMCPTests", dependencies: ["AmaiMCP", "AmaiMemory", "AmaiStore", "AmaiPrivacy", .product(name: "MCP", package: "swift-sdk")]),
+        .testTarget(name: "AmaiMCPTests", dependencies: ["AmaiMCP", "AmaiHostClient", "AmaiMemory", "AmaiStore", "AmaiPrivacy", .product(name: "MCP", package: "swift-sdk")]),
     ]
 )

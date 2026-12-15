@@ -1,4 +1,5 @@
 @testable import AmaiMCP
+import AmaiHostClient
 import Foundation
 import Testing
 
@@ -55,11 +56,18 @@ import Testing
     /// amai-host 只用包里与 amai-mcp 同目录的那一份，不去 PATH 里找另一个版本。
     @Test func managedHostUsesTheBundledBinaryAndTheStoreDirectory() {
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        let store = support.appendingPathComponent("Amai/store").path
+        let layout = ManagedHostLayout(supportRoot: support.appendingPathComponent("Amai", isDirectory: true))
+        let store = layout.dataDirectory.path
         let token = store + "/mcp-tokens/claude.token"
         let environment = ["AMAI_HOST_READ_PATH": "1", "PATH": "/usr/local/bin"]
+        // App 不在时按需起 Host：带上 socket、启动配置、Swift 根目录与日志的位置。
         #expect(Self.plan(["--client", "claude"], environment: environment, files: [token], executables: ["/opt/amai/amai-host"]) == .forward(
-            executable: "/opt/amai/amai-host", arguments: ["/opt/amai/amai-host", "mcp", "--token-file", token],
+            executable: "/opt/amai/amai-host", arguments: [
+                "/opt/amai/amai-host", "mcp", "--token-file", token, "--start-host", "--host-socket", layout.hostSocketPath,
+                "--host-config", layout.hostConfigFile.path, "--swift-root", layout.supportRoot.path,
+                "--app-lock", layout.supervisorLockFile.path,
+                "--host-log", layout.logDirectory.appendingPathComponent("host-on-demand.log").path,
+            ],
             environment: ["AMAI_HOST_DATA_DIR": store]
         ))
         guard case .failure = Self.plan(["--client", "claude"], environment: environment, files: [token], executables: ["/usr/local/bin/amai-host"]) else {

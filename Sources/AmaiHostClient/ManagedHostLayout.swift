@@ -25,6 +25,9 @@ public struct ManagedHostLayout: Equatable, Sendable {
     public let inferenceTokenFile: URL
     public let hostConfigFile: URL
     public let logDirectory: URL
+    /// App 的监管者在运行期间持有它的 flock（进程死亡时内核释放）。`amai-host mcp --start-host` 见到它被持有时
+    /// 不起按需的 Host，只等 App 的 Host。
+    public let supervisorLockFile: URL
 
     /// sun_path 是 104 字节，含结尾的 0。
     public static let socketPathLimit = 103
@@ -37,6 +40,7 @@ public struct ManagedHostLayout: Equatable, Sendable {
         logDirectory = root.appendingPathComponent("logs", isDirectory: true)
         inferenceTokenFile = runDirectory.appendingPathComponent("inference.token")
         hostConfigFile = runDirectory.appendingPathComponent("host.toml")
+        supervisorLockFile = runDirectory.appendingPathComponent("supervisor.lock")
         let preferred = dataDirectory
         if Self.fits(preferred) {
             socketDirectory = preferred
