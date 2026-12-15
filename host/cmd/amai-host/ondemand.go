@@ -11,7 +11,6 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
-	"syscall"
 	"time"
 
 	"github.com/Penrose0v0/Amai/host/internal/app"
@@ -131,10 +130,6 @@ func (s *hostStarter) ensure(ctx context.Context, timeout time.Duration) (string
 	}
 }
 
-func processAlive(pid int) bool {
-	return pid > 0 && syscall.Kill(pid, 0) == nil
-}
-
 func (s *hostStarter) launch(ctx context.Context) error {
 	if err := os.MkdirAll(s.opts.dataDir, 0o700); err != nil {
 		return err
@@ -183,7 +178,7 @@ func (s *hostStarter) launch(ctx context.Context) error {
 	cmd := exec.Command(s.self, serve...)
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = nil, nil, logFile
 	// 自己的会话：转发进程（随外部客户端）退出时 Host 不跟着收到信号；它按空闲时长自己退出。
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+	detach(cmd)
 	if err := cmd.Start(); err != nil {
 		return err
 	}
@@ -191,21 +186,4 @@ func (s *hostStarter) launch(ctx context.Context) error {
 	go func() { _ = cmd.Wait() }()
 	fmt.Fprintf(s.stderr, "amai-host mcp: started an on-demand host (%s)\n", time.Now().Format(time.RFC3339))
 	return nil
-}
-
-// heldByOther：别的进程持有这个文件的 flock（App 的监管者在运行）。试着拿一下就放开；路径为空时为 false。
-func heldByOther(path string) bool {
-	if path == "" {
-		return false
-	}
-	f, err := os.OpenFile(path, os.O_RDWR|os.O_CREATE, 0o600)
-	if err != nil {
-		return false
-	}
-	defer f.Close()
-	if err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
-		return errors.Is(err, syscall.EWOULDBLOCK)
-	}
-	_ = syscall.Flock(int(f.Fd()), syscall.LOCK_UN)
-	return false
 }

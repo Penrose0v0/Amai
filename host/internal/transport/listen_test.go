@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -161,5 +162,66 @@ func TestProtocolVersionHeader(t *testing.T) {
 func TestNew_RequiresSomethingToListenOnAndAnIdentityForTLS(t *testing.T) {
 	if _, err := New(Config{}); err == nil {
 		t.Fatal("an empty configuration was accepted")
+	}
+}
+
+// 监听时不改进程的 umask：同时在别的 goroutine 里新建的目录保持正常的权限，在里面写文件不失败；socket 本身是 0600。
+func TestListenUnix_DoesNotChangeTheProcessUmask(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("no POSIX permissions")
+	}
+	dir := shortDir(t)
+	work := t.TempDir()
+	stop := make(chan struct{})
+	failures := make(chan error, 1)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		for i := 0; ; i++ {
+			select {
+			case <-stop:
+				return
+			default:
+			}
+			d := filepath.Join(work, "d"+strconv.Itoa(i), "daily")
+			if err := os.MkdirAll(d, 0o755); err != nil {
+				failures <- err
+				return
+			}
+			if err := os.WriteFile(filepath.Join(d, "x.md"), []byte("x"), 0o644); err != nil {
+				failures <- err
+				return
+			}
+		}
+	}()
+	for i := range 200 {
+		path := filepath.Join(dir, "h"+strconv.Itoa(i%3)+".sock")
+		ln, err := listenUnix(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		info, err := os.Stat(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if info.Mode().Perm() != 0o600 {
+			t.Fatalf("socket mode = %v", info.Mode().Perm())
+		}
+		_ = ln.Close()
+		_ = os.Remove(path)
+	}
+	close(stop)
+	<-done
+	select {
+	case err := <-failures:
+		t.Fatalf("a directory created while listening was unusable: %v", err)
+	default:
+	}
+	// 临时目录不留在 socket 旁边。
+	entries, _ := os.ReadDir(dir)
+	for _, e := range entries {
+		if strings.HasPrefix(e.Name(), ".sock-") {
+			t.Fatalf("temporary directory left behind: %s", e.Name())
+		}
 	}
 }
