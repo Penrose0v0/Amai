@@ -22,6 +22,7 @@ let package = Package(
         .executable(name: "amai-agent", targets: ["AmaiAgentCLI"]),
         .executable(name: "amai-agent-relay", targets: ["AmaiAgentRelay"]),
         .executable(name: "amai-inference", targets: ["AmaiInferenceServer"]),
+        .executable(name: "amai-inference-verify", targets: ["AmaiInferenceVerify"]),
     ],
     dependencies: [
         // 记忆层派生索引（SQLite + FTS5）。ADR-0002。
@@ -82,6 +83,13 @@ let package = Package(
 
         // amai-inference：独立的本地推理服务进程（同机 Unix socket 与/或 TCP）。运行时需要同目录下的 mlx.metallib。
         .executableTarget(name: "AmaiInferenceServer", dependencies: ["AmaiInferenceService"]),
+
+        // amai-inference-verify：E20 的验证程序，同一组合成请求分别走进程内的 MLXChatModel 与服务 + RemoteChatModel。
+        // 只在开发时使用，App 不链接。
+        .executableTarget(
+            name: "AmaiInferenceVerify",
+            dependencies: ["AmaiCore", "AmaiInference", "AmaiInferenceClient", "AmaiInferenceWire"]
+        ),
 
         // 抽取层：时间窗口聚合、观察抽取、活动识别。模型经 AmaiInference 的 ModelProvider 调用。
         .target(
