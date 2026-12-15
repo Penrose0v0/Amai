@@ -20,6 +20,9 @@ import Foundation
 //   amai-store grant --principal mcp:<客户端名> --scope observation --level 1 [--confirm-sensitive] [--images]
 //   amai-store revoke --principal … --scope …
 //                                           授权 / 撤销某个外部主体（云端模型、MCP 客户端）读取某一层数据的上限
+//   amai-store export --store <目录> --to <新的空目录> [--language zh-Hans|en|ja] [--json] [--time-zone <标识>] [--now <Unix 秒>]
+//                                           把一个主数据库导出为 Markdown（或 JSON）。只读：在副本上导出，原目录不改动；只输出数量。
+//                                           Host（Go）的导出实现用它的输出做逐字节对照（host/internal/export/testdata/regen.sh）
 //   amai-store memory-migrate-dry-run --memory <记忆目录> [--extracted <目录>] --out <新的空目录> [--export-to <新的空目录>]
 //                                           记忆迁移的演练（refactor-plan §9.1 阶段 C）：只读源目录，在 --out 里导入、再导入（幂等）、
 //                                           往返校验；只输出数量、种类、文件与行号，不打印记忆内容
@@ -96,6 +99,11 @@ let timeFormat = Date.FormatStyle(date: .numeric, time: .standard)
 
 do {
     switch command {
+    case "export":
+        try await ExportCommand.run(
+            store: storePath, to: option("--to"), language: option("--language"), json: flag("--json"),
+            timeZone: option("--time-zone"), now: option("--now")
+        )
     case "memory-migrate-dry-run":
         func path(_ flag: String) -> URL? {
             arguments.firstIndex(of: flag).flatMap { arguments.indices.contains($0 + 1) ? arguments[$0 + 1] : nil }
