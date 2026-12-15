@@ -1,0 +1,745 @@
+import AmaiCore
+import AmaiProtocol
+import AmaiSealing
+import Darwin
+import Foundation
+import SwiftProtobuf
+
+// Host 驱动：被测系统是一个独立的 Go Host 进程（amai-host serve，带构建标签 amai_testcontrol 的测试构建），
+// 评测经 Unix socket 与本地令牌、用 Connect 协议调用它（docs/benchmark.md §7.4，docs/host-client-architecture.md §9.6）。
+//
+// 感知一侧不变：批次仍由本进程里同一份 Swift 代码（`Sealer`）封装，之后经 `IngestService.Submit` 上报，图像先 `PUT /v1/blobs/{sha256}`。
+// 产品本来就有的读写走正式的服务（ObservationService、ActivityService、MemoryService、PeopleService、EvidenceService、PrivacyService）；
+// 只有测试需要的入口走 TestControlService（proto/amai/v1/testcontrol.proto，只在测试构建里存在）。
+// 以别的访问主体读取时带请求头 Amai-Test-Principal（测试构建才识别）：验证的是存储层按主体过滤，不是"令牌 → 主体"的映射。
+//
+// 尚未进入 Host 的部分：记忆生成（host/internal/memorygen）、助手问答（AssistantService 的处理器）、批处理的隐私分类。
+// 依赖它们的方法照接口的约定失败（运行记录写 error、问答与分类抛 `SUTError.unsupported`）；amai-bench 在 `--driver host` 下
+// 不接受 `--engine`、`--qa-model`、`--classifier-model`，这些评价项记为未测。
+
+/// Host 驱动的装配。
+public struct HostDriver: SUTDriver {
+    public let name = "host"
+    /// 带 amai_testcontrol 标签构建的 amai-host 可执行文件。
+    public var binary: URL
+    /// 等 Host 就绪的上限。
+    public var startTimeout: TimeInterval = 30
+
+    public init(binary: URL) { self.binary = binary }
+
+    public func createStore(_ spec: SUTStoreSpec) async throws -> any SystemUnderTest {
+        try await HostSUT.launch(binary: binary, spec: spec, startTimeout: startTimeout)
+    }
+}
+
+public enum HostDriverError: Error, CustomStringConvertible {
+    case binaryMissing(String)
+    case notATestBuild(String)
+    case startFailed(String)
+
+    public var description: String {
+        switch self {
+        case .binaryMissing(let path): "找不到 amai-host：\(path)"
+        case .notATestBuild(let path): "\(path) 不是测试构建（go build -tags amai_testcontrol）：没有测试控制服务"
+        case .startFailed(let reason): "amai-host 没有启动：\(reason)"
+        }
+    }
+}
+
+public final class HostSUT: SystemUnderTest, @unchecked Sendable {
+    static let control = "amai.v1.TestControlService/"
+    static let observations = "amai.v1.ObservationService/"
+
+    let spec: SUTStoreSpec
+    /// Host 的数据目录（库、图像、Host 身份与令牌、墓碑日志）。
+    public let dataDirectory: URL
+    /// 放 socket、空的配置文件与 Host 日志的短路径目录（sun_path 只有 104 字节）。不在数据目录里：不计入数据目录的字节与泄漏扫描。
+    let runtimeDirectory: URL
+    let process: Process
+    let connection: HostConnection
+    /// 删除数据目录：spec 没有给目录时，目录是驱动自己建的临时目录。
+    private let ownsDirectory: Bool
+    private let state = State()
+
+    /// 封装一侧（Client）的计数：只在批次首次写入时累加（与 `ObservationBridge.Statistics` 相同的口径）。
+    private actor State {
+        var seq: Int64 = 0
+        var client = Sealer.Report()
+        var destroyed = false
+        let streamId = UUID().uuidString.lowercased()
+
+        func nextSeq() -> Int64 {
+            seq += 1
+            return seq
+        }
+
+        func add(_ report: Sealer.Report) {
+            client.redactions += report.redactions
+            client.withheldTexts += report.withheldTexts
+            client.truncatedAXContents += report.truncatedAXContents
+            client.deferredSurfaces += report.deferredSurfaces
+        }
+
+        func markDestroyed() -> Bool {
+            defer { destroyed = true }
+            return !destroyed
+        }
+    }
+
+    private init(spec: SUTStoreSpec, dataDirectory: URL, runtimeDirectory: URL, ownsDirectory: Bool, process: Process, connection: HostConnection) {
+        self.spec = spec
+        self.dataDirectory = dataDirectory
+        self.runtimeDirectory = runtimeDirectory
+        self.ownsDirectory = ownsDirectory
+        self.process = process
+        self.connection = connection
+        HostProcesses.shared.add(process)
+    }
+
+    deinit {
+        // 没有被 destroyStore 收尾的 Host（评测只在压力实验里显式删库）：随评测进程里最后一个引用结束。
+        if process.isRunning { process.terminate() }
+        HostProcesses.shared.remove(process)
+        try? FileManager.default.removeItem(at: runtimeDirectory)
+    }
+
+    // MARK: 启动
+
+    static func launch(binary: URL, spec: SUTStoreSpec, startTimeout: TimeInterval) async throws -> HostSUT {
+        guard FileManager.default.isExecutableFile(atPath: binary.path) else { throw HostDriverError.binaryMissing(binary.path) }
+        let fm = FileManager.default
+        let ownsDirectory = spec.directory == nil
+        let dataDirectory = spec.directory ?? fm.temporaryDirectory.appendingPathComponent("amai-bench-host-\(UUID().uuidString)", isDirectory: true)
+        try fm.createDirectory(at: dataDirectory, withIntermediateDirectories: true)
+        var template = Array("/tmp/amai-bench-XXXXXX".utf8CString)
+        guard let made = mkdtemp(&template) else { throw HostDriverError.startFailed("mkdtemp: \(errno)") }
+        let runtimeDirectory = URL(fileURLWithPath: String(cString: made), isDirectory: true)
+        let socket = runtimeDirectory.appendingPathComponent("h.sock").path
+        let config = runtimeDirectory.appendingPathComponent("host.toml")
+        // 空的配置文件：不读用户默认数据目录（Amai-Host）里的配置。
+        try Data().write(to: config)
+        let log = runtimeDirectory.appendingPathComponent("host.log")
+        fm.createFile(atPath: log.path, contents: nil)
+
+        let process = Process()
+        process.executableURL = binary
+        process.arguments = ["serve", "--config", config.path, "--data-dir", dataDirectory.path, "--socket", socket, "--listen", "off", "--log-level", "warn"]
+        var environment = ProcessInfo.processInfo.environment.filter { !$0.key.hasPrefix("AMAI_HOST_") }
+        environment["TZ"] = TimeZone.current.identifier
+        process.environment = environment
+        process.standardInput = FileHandle.nullDevice
+        process.standardOutput = FileHandle.nullDevice
+        process.standardError = try FileHandle(forWritingTo: log)
+        try process.run()
+
+        // 就绪：Host 写下运行信息（host.json）时已经在监听；本地令牌在它之前写好。
+        let deadline = Date().addingTimeInterval(startTimeout)
+        let runtimeFile = dataDirectory.appendingPathComponent("host.json")
+        let tokenFile = dataDirectory.appendingPathComponent("local-token")
+        while !(fm.fileExists(atPath: runtimeFile.path) && fm.fileExists(atPath: tokenFile.path)) {
+            guard process.isRunning else {
+                let tail = (try? String(contentsOf: log, encoding: .utf8)).map { String($0.suffix(2000)) } ?? ""
+                try? fm.removeItem(at: runtimeDirectory)
+                throw HostDriverError.startFailed("进程退出（\(process.terminationStatus)）：\(tail)")
+            }
+            guard Date() < deadline else {
+                process.terminate()
+                try? fm.removeItem(at: runtimeDirectory)
+                throw HostDriverError.startFailed("\(Int(startTimeout)) 秒内没有就绪")
+            }
+            try await Task.sleep(nanoseconds: 20_000_000)
+        }
+        let token = try String(contentsOf: tokenFile, encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines)
+        let sut = HostSUT(
+            spec: spec, dataDirectory: dataDirectory, runtimeDirectory: runtimeDirectory, ownsDirectory: ownsDirectory, process: process,
+            connection: HostConnection(socketPath: socket, token: token)
+        )
+        // 确认是测试构建：正式构建没有测试控制服务。
+        do {
+            _ = try await sut.control("GetIngestStatistics", Amai_V1_GetIngestStatisticsRequest(), as: Amai_V1_GetIngestStatisticsResponse.self)
+        } catch let error as HostCallError where error.code == "unimplemented" || error.httpStatus == 404 {
+            await sut.destroyStore()
+            throw HostDriverError.notATestBuild(binary.path)
+        }
+        if spec.writesSyntheticMarker {
+            try Data("synthetic data written by amai-bench\n".utf8).write(to: dataDirectory.appendingPathComponent("SYNTHETIC"))
+        }
+        return sut
+    }
+
+    // MARK: 调用
+
+    func control<Request: SwiftProtobuf.Message, Reply: SwiftProtobuf.Message>(
+        _ method: String, _ request: Request, principal: SUTPrincipal? = nil, as _: Reply.Type = Reply.self
+    ) async throws -> Reply {
+        try await connection.unary(Self.control + method, request, principal: Self.header(principal), as: Reply.self).reply
+    }
+
+    func call<Request: SwiftProtobuf.Message, Reply: SwiftProtobuf.Message>(
+        _ procedure: String, _ request: Request, principal: SUTPrincipal? = nil, as _: Reply.Type = Reply.self
+    ) async throws -> (reply: Reply, serverMilliseconds: Double?) {
+        let (reply, headers) = try await connection.unary(procedure, request, principal: Self.header(principal), as: Reply.self)
+        return (reply, headers["amai-test-server-milliseconds"].flatMap(Double.init))
+    }
+
+    /// 用户本人不带请求头（按本地令牌读）；其余主体写主体标识。
+    static func header(_ principal: SUTPrincipal?) -> String? {
+        guard let principal, principal != .owner else { return nil }
+        return principal.identifier
+    }
+
+    static func isNotFound(_ error: any Error) -> Bool {
+        (error as? HostCallError)?.code == "not_found"
+    }
+
+    // MARK: 值的对应
+
+    static func level(_ level: Amai_V1_PrivacyLevel) -> SUTPrivacyLevel? {
+        switch level {
+        case .l0: 0
+        case .l1: 1
+        case .l2: 2
+        case .l3: 3
+        case .l4: 4
+        default: nil
+        }
+    }
+
+    static func level(_ level: SUTPrivacyLevel?) throws -> Amai_V1_PrivacyLevel {
+        switch level {
+        case nil: .unspecified
+        case 0: .l0
+        case 1: .l1
+        case 2: .l2
+        case 3: .l3
+        case 4: .l4
+        case let other?: throw SUTError.unsupported("隐私等级 \(other)")
+        }
+    }
+
+    static func timestamp(_ date: Date) -> Google_Protobuf_Timestamp { Google_Protobuf_Timestamp(date: date) }
+
+    static func scope(_ scope: SUTScope) -> String {
+        switch scope {
+        case .observation: "observation"
+        case .activity: "activity"
+        case .memory(let category): "memory:\(category)"
+        }
+    }
+
+    static func activity(_ a: Amai_V1_ActivityRecord) -> SUTActivity {
+        SUTActivity(
+            id: a.id, day: a.day, start: a.startTime.date, end: a.endTime.date, title: a.title, summary: a.summary, category: a.category,
+            apps: a.apps, confidence: a.hasConfidence ? a.confidence : nil, origin: a.origin, status: a.status, privacyLevel: level(a.privacyLevel)
+        )
+    }
+
+    static func memory(_ m: Amai_V1_MemoryRecord) -> SUTMemory {
+        let status: SUTMemoryStatus = switch m.status {
+        case .retired: .retired
+        case .merged: .merged
+        default: .active
+        }
+        return SUTMemory(
+            id: m.id, category: m.category, section: m.hasSection ? m.section : nil, text: m.text, attributes: m.attributes, sourceDays: m.sourceDays,
+            position: Int(m.position), status: status, mergedInto: m.hasMergedInto ? m.mergedInto : nil, origin: m.origin, privacyLevel: level(m.privacyLevel)
+        )
+    }
+
+    /// 按页读到 offset + limit 条为止（Host 的分页用不透明的游标，每页至多 500 条），再切出 [offset, offset + limit)。
+    static func paged<Item>(limit: Int, offset: Int, page: (_ size: Int32, _ token: String) async throws -> (items: [Item], next: String)) async throws -> [Item] {
+        var all: [Item] = []
+        var token = ""
+        let wanted = offset + limit
+        while all.count < wanted {
+            let (items, next) = try await page(Int32(min(500, max(1, wanted - all.count))), token)
+            all += items
+            if next.isEmpty || items.isEmpty { break }
+            token = next
+        }
+        return Array(all.dropFirst(offset).prefix(limit))
+    }
+
+    // MARK: A. 生命周期
+
+    public func destroyStore() async {
+        guard await state.markDestroyed() else { return }
+        await connection.close()
+        if process.isRunning {
+            process.terminate()
+            let deadline = Date().addingTimeInterval(10)
+            while process.isRunning, Date() < deadline { try? await Task.sleep(nanoseconds: 20_000_000) }
+            if process.isRunning { kill(process.processIdentifier, SIGKILL) }
+        }
+        HostProcesses.shared.remove(process)
+        try? FileManager.default.removeItem(at: runtimeDirectory)
+        // spec 给了目录时与进程内驱动相同：删掉这个库落盘的全部内容。
+        try? FileManager.default.removeItem(at: dataDirectory)
+        _ = ownsDirectory
+    }
+
+    // MARK: B. 提交批次
+
+    @discardableResult
+    public func submitBatch(_ batch: CaptureBatch, path: SUTIngestPath) async throws -> SUTIngestReceipt {
+        // 封装与进程内驱动是同一份代码（Client 一侧）。进程内的窗口批次路径先入库文字、再在后台队列里封装画面；
+        // 经 Host 时画面要先于引用它的批次上传，所以这里一次连画面一起封装。
+        let sealer = Sealer()
+        let sealed = path == .windowBatch && spec.storesImages ? sealer.sealWithImages(batch) : sealer.seal(batch)
+        for surface in sealed.batch.surfaces {
+            guard case .encoded(let image) = surface.image else { continue }
+            try await upload(image)
+        }
+        var record = Amai_V1_StreamRecord()
+        record.seq = await state.nextSeq()
+        record.batch = try Amai_V1_SealedBatch(serializedBytes: sealed.batch.protobuf())
+        var request = Amai_V1_SubmitRequest()
+        request.streamID = state.streamId
+        request.records = [record]
+        let response: Amai_V1_SubmitResponse = try await call("amai.v1.IngestService/Submit", request).reply
+        guard let result = response.results.first else { throw HostConnectionError.malformedResponse("Submit 没有返回结论") }
+        switch result.disposition {
+        case .stored: await state.add(sealed.report)
+        case .duplicate, .droppedTombstone: break
+        default:
+            throw HostCallError(
+                procedure: "amai.v1.IngestService/Submit", httpStatus: 200, code: "disposition_\(result.disposition)",
+                message: result.reason + (result.missingBlobs.isEmpty ? "" : "（缺 \(result.missingBlobs.count) 张图像）")
+            )
+        }
+        // 耗时由评测在调用前后量：含封装（与进程内驱动相同）、画面的封装与上传、进程间往返。
+        return SUTIngestReceipt()
+    }
+
+    private func upload(_ image: EncodedImage) async throws {
+        let contentType = switch image.format {
+        case .heic: "image/heic"
+        case .jpeg: "image/jpeg"
+        case .png: "image/png"
+        }
+        let response = try await connection.plain(method: "PUT", path: "/v1/blobs/\(image.sha256)", contentType: contentType, body: image.data)
+        guard response.status == 200 || response.status == 201 else { throw HostConnection.error("PUT /v1/blobs", response) }
+    }
+
+    public func waitIngestIdle() async {
+        _ = try? await control("WaitIngestIdle", Amai_V1_WaitIngestIdleRequest(), as: Amai_V1_WaitIngestIdleResponse.self)
+    }
+
+    public func ingestStatistics() async -> SUTIngestStatistics {
+        var out = SUTIngestStatistics()
+        if let host = try? await control("GetIngestStatistics", Amai_V1_GetIngestStatisticsRequest(), as: Amai_V1_GetIngestStatisticsResponse.self) {
+            out.batches = Int(host.batches)
+            out.observations = Int(host.observations)
+            out.newBlocks = Int(host.newBlocks)
+            out.duplicates = Int(host.duplicates)
+            out.tombstoned = Int(host.tombstoned)
+            out.deferredCompleted = Int(host.deferredCompleted)
+            out.deferredGone = Int(host.deferredGone)
+        }
+        let client = await state.client
+        out.redactions = client.redactions
+        out.withheldTexts = client.withheldTexts
+        out.truncatedAXContents = client.truncatedAXContents
+        out.deferredObservations = client.deferredSurfaces
+        return out
+    }
+
+    // MARK: C. 读感知数据
+
+    public func observation(id: String, as principal: SUTPrincipal) async throws -> SUTObservation? {
+        var request = Amai_V1_GetObservationRequest()
+        request.id = id
+        let detail: Amai_V1_ObservationDetail
+        do {
+            detail = try await call(Self.observations + "GetObservation", request, principal: principal, as: Amai_V1_GetObservationResponse.self).reply.observation
+        } catch where Self.isNotFound(error) {
+            return nil
+        }
+        func block(_ b: Amai_V1_ObservationBlock) -> SUTBlock {
+            SUTBlock(id: b.id, text: b.text, privacyLevel: Self.level(b.privacyLevel), role: b.hasRole ? b.role : nil)
+        }
+        return SUTObservation(
+            id: detail.id, wallTime: detail.wallTime.date, appName: detail.hasAppName ? detail.appName : nil, bundleId: detail.hasBundleID ? detail.bundleID : nil,
+            windowTitle: detail.hasWindowTitle ? detail.windowTitle : nil, appPrivacyLevel: Self.level(detail.appPrivacyLevel),
+            titlePrivacyLevel: Self.level(detail.titlePrivacyLevel), isFocused: detail.focused, blocks: detail.blocks.map(block), axBlocks: detail.axBlocks.map(block),
+            redactionCount: Int(detail.redactionCount)
+        )
+    }
+
+    // MARK: D. 概览
+
+    public func overview(_ request: SUTOverviewRequest, as principal: SUTPrincipal) async throws -> SUTOverview {
+        var message = Amai_V1_GetOverviewRequest()
+        message.fromTime = Self.timestamp(request.from)
+        message.toTime = Self.timestamp(request.to)
+        message.budgetCharacters = Int32(clamping: request.budgetCharacters)
+        message.renderTimeZone = request.renderTimeZone ?? ""
+        let reply = try await control("GetOverview", message, principal: principal, as: Amai_V1_GetOverviewResponse.self)
+        func excerpt(_ e: Amai_V1_OverviewExcerpt) -> SUTOverview.Excerpt { .init(text: e.text, observationId: e.observationID, isDraft: e.isDraft) }
+        return SUTOverview(
+            captureCount: Int(reply.captureCount),
+            apps: reply.apps.map { .init(appName: $0.hasAppName ? $0.appName : nil, seconds: $0.seconds) },
+            segments: reply.segments.map { segment in
+                SUTOverview.Segment(
+                    observationIds: segment.observationIds, groupedByWindow: segment.groupedByWindow,
+                    contexts: segment.contexts.map { .init(appName: $0.hasAppName ? $0.appName : nil, windowTitle: $0.hasWindowTitle ? $0.windowTitle : nil) },
+                    contextCount: Int(segment.contextCount), excerpts: segment.excerpts.map(excerpt),
+                    windows: segment.windows.map {
+                        .init(appName: $0.hasAppName ? $0.appName : nil, windowTitle: $0.hasWindowTitle ? $0.windowTitle : nil,
+                              observationIds: $0.observationIds, excerpts: $0.excerpts.map(excerpt))
+                    },
+                    backgroundWindows: segment.backgroundWindows.map {
+                        .init(observationId: $0.observationID, appName: $0.hasAppName ? $0.appName : nil, windowTitle: $0.hasWindowTitle ? $0.windowTitle : nil,
+                              excerpt: $0.hasExcerpt ? excerpt($0.excerpt) : nil)
+                    }
+                )
+            },
+            rendered: reply.rendered, serverMilliseconds: reply.serverMilliseconds
+        )
+    }
+
+    // MARK: E. 检索
+
+    public func searchObservations(_ query: SUTObservationQuery, as principal: SUTPrincipal) async throws -> SUTSearchResult {
+        var serverMs: Double? = 0
+        let hits: [SUTObservationHit] = try await Self.paged(limit: query.limit, offset: query.offset) { size, token in
+            var request = Amai_V1_SearchObservationsRequest()
+            request.keywords = query.keywords ?? ""
+            request.match = query.match == .any ? .any : .all
+            request.pageSize = size
+            request.pageToken = token
+            let (reply, ms) = try await call(Self.observations + "SearchObservations", request, principal: principal, as: Amai_V1_SearchObservationsResponse.self)
+            serverMs = ms.flatMap { ms in serverMs.map { $0 + ms } }
+            return (reply.hits.map { SUTObservationHit(id: $0.id, firstSeen: $0.firstSeen.date, excerpt: $0.excerpt) }, reply.nextPageToken)
+        }
+        return SUTSearchResult(hits: hits, serverMilliseconds: serverMs)
+    }
+
+    // MARK: F. 记忆生成（host/internal/memorygen 合入之前，Host 返回 UNIMPLEMENTED）
+
+    public func generationDefaults() async -> SUTGenerationDefaults {
+        if let reply = try? await control("GetGenerationDefaults", Amai_V1_GetGenerationDefaultsRequest(), as: Amai_V1_GetGenerationDefaultsResponse.self) {
+            return SUTGenerationDefaults(dayCloseGrace: reply.dayCloseGraceSeconds)
+        }
+        // Host 还没有 planner：这个值只在选了引擎时用，而 --driver host 不接受引擎。给产品的缺省值（2 小时）只为接口有返回。
+        return SUTGenerationDefaults(dayCloseGrace: 2 * 3600)
+    }
+
+    public func planGeneration(_ request: SUTGenerationPlanRequest) async throws -> SUTGenerationWindow? {
+        var message = Amai_V1_PlanGenerationRequest()
+        message.now = Self.timestamp(request.now)
+        if let t = request.incrementalCursor { message.incrementalCursor = Self.timestamp(t) }
+        if let t = request.dayCloseCursor { message.dayCloseCursor = Self.timestamp(t) }
+        message.ingestedUntil = Self.timestamp(request.ingestedUntil)
+        if let t = request.nextAfterIncremental { message.nextAfterIncremental = Self.timestamp(t) }
+        if let t = request.nextAfterDayClose { message.nextAfterDayClose = Self.timestamp(t) }
+        message.timeZone = request.timeZone
+        if let span = request.maxIncrementalSpan { message.maxIncrementalSpanSeconds = span }
+        let reply = try await control("PlanGeneration", message, as: Amai_V1_PlanGenerationResponse.self)
+        guard reply.hasWindow else { return nil }
+        return SUTGenerationWindow(mode: reply.window.mode, start: reply.window.startTime.date, end: reply.window.endTime.date)
+    }
+
+    public func enableReadClassification(engine: GenerationEngine) async throws -> Bool {
+        // 读后分类在 Host 的记忆生成里（RunGeneration 的 read_classification）；Host 还没有记忆生成。
+        false
+    }
+
+    public func runGeneration(_ request: SUTGenerationRequest) async -> SUTGenerationRecord {
+        var out = SUTGenerationRecord()
+        var message = Amai_V1_RunGenerationRequest()
+        message.window.mode = request.window.mode
+        message.window.startTime = Self.timestamp(request.window.start)
+        message.window.endTime = Self.timestamp(request.window.end)
+        message.now = Self.timestamp(request.now)
+        message.engine = request.engine.label
+        message.language = request.language
+        message.timeZone = request.timeZone
+        do {
+            let record = try await control("RunGeneration", message, as: Amai_V1_RunGenerationResponse.self).record
+            out.status = record.status
+            out.failure = record.failure.isEmpty ? nil : record.failure
+            out.steps = Int(record.steps)
+            out.toolCalls = Int(record.toolCalls)
+            out.invalidToolCalls = Int(record.invalidToolCalls)
+            out.inputTokens = Int(record.inputTokens)
+            out.cachedInputTokens = Int(record.cachedInputTokens)
+            out.outputTokens = Int(record.outputTokens)
+            out.writesAccepted = Int(record.writesAccepted)
+            out.writesRejected = Int(record.writesRejected)
+            out.rejectReasons = record.rejectReasons.mapValues(Int.init)
+            out.error = record.error.isEmpty ? nil : record.error
+            if record.hasAllAttempts {
+                let a = record.allAttempts
+                out.allAttempts = SUTTokenUsage(
+                    inputTokens: Int(a.inputTokens), cachedInputTokens: Int(a.cachedInputTokens), outputTokens: Int(a.outputTokens), modelCalls: Int(a.modelCalls)
+                )
+            }
+        } catch {
+            out.error = String(describing: type(of: error)) + ": \(error)"
+        }
+        return out
+    }
+
+    public func releaseEngine(_ engine: GenerationEngine) async {}
+
+    // MARK: G. 读活动、记忆、人物、证据链
+
+    public func searchActivities(_ query: SUTActivityQuery, as principal: SUTPrincipal) async throws -> [SUTActivity] {
+        try await Self.paged(limit: query.limit, offset: query.offset) { size, token in
+            var request = Amai_V1_SearchActivitiesRequest()
+            if let from = query.from { request.fromTime = Self.timestamp(from) }
+            if let to = query.to { request.toTime = Self.timestamp(to) }
+            request.pageSize = size
+            request.pageToken = token
+            let reply = try await call("amai.v1.ActivityService/SearchActivities", request, principal: principal, as: Amai_V1_SearchActivitiesResponse.self).reply
+            return (reply.activities.map(Self.activity), reply.nextPageToken)
+        }
+    }
+
+    public func searchMemories(_ query: SUTMemoryQuery, as principal: SUTPrincipal) async throws -> [SUTMemory] {
+        try await Self.paged(limit: query.limit, offset: query.offset) { size, token in
+            var request = Amai_V1_SearchMemoriesRequest()
+            request.statuses = SUTMemoryStatus.allCases.filter(query.statuses.contains).map { status -> Amai_V1_MemoryStatus in
+                switch status {
+                case .active: .active
+                case .retired: .retired
+                case .merged: .merged
+                }
+            }
+            request.pageSize = size
+            request.pageToken = token
+            let reply = try await call("amai.v1.MemoryService/SearchMemories", request, principal: principal, as: Amai_V1_SearchMemoriesResponse.self).reply
+            return (reply.memories.map(Self.memory), reply.nextPageToken)
+        }
+    }
+
+    public func people(as principal: SUTPrincipal) async throws -> [SUTPerson] {
+        try await Self.paged(limit: Int.max / 2, offset: 0) { size, token in
+            var request = Amai_V1_SearchPeopleRequest()
+            request.pageSize = size
+            request.pageToken = token
+            let reply = try await call("amai.v1.PeopleService/SearchPeople", request, principal: principal, as: Amai_V1_SearchPeopleResponse.self).reply
+            return (reply.people.map { SUTPerson(id: $0.id, displayName: $0.displayName, aliases: $0.aliases, attributes: $0.attributes) }, reply.nextPageToken)
+        }
+    }
+
+    public func memories(ofPerson id: String, as principal: SUTPrincipal) async throws -> [SUTMemory]? {
+        var request = Amai_V1_ListPersonMemoriesRequest()
+        request.personID = id
+        do {
+            return try await call("amai.v1.PeopleService/ListPersonMemories", request, principal: principal, as: Amai_V1_ListPersonMemoriesResponse.self)
+                .reply.memories.map(Self.memory)
+        } catch where Self.isNotFound(error) {
+            return nil
+        }
+    }
+
+    public func evidence(of source: SUTDerivedRef, as principal: SUTPrincipal) async throws -> [SUTEvidenceLink]? {
+        var request = Amai_V1_ListEvidenceRequest()
+        switch source {
+        case .activity(let id): request.source.activityID = id
+        case .memory(let id): request.source.memoryID = id
+        }
+        let reply: Amai_V1_ListEvidenceResponse
+        do {
+            reply = try await call("amai.v1.EvidenceService/ListEvidence", request, principal: principal, as: Amai_V1_ListEvidenceResponse.self).reply
+        } catch where Self.isNotFound(error) {
+            return nil
+        }
+        return try reply.links.map { link in
+            let target: SUTEvidenceLink.Target = switch link.target.target {
+            case .activityID(let id)?: .activity(id)
+            case .observationID(let id)?: .observation(id)
+            case .blockID(let id)?: .block(id)
+            case nil: throw SUTError.mapping("证据的终点为空")
+            }
+            let state = switch link.state {
+            case .valid: "valid"
+            case .sourceDeleted: "source_deleted"
+            case .sourceExpired: "source_expired"
+            default: "unknown"
+            }
+            return SUTEvidenceLink(target: target, state: state)
+        }
+    }
+
+    public func blockEvidence(id: Int64, as principal: SUTPrincipal) async throws -> SUTBlockEvidence? {
+        var request = Amai_V1_DescribeEvidenceRequest()
+        var target = Amai_V1_EvidenceTarget()
+        target.blockID = id
+        request.targets = [target]
+        let reply: Amai_V1_DescribeEvidenceResponse
+        do {
+            reply = try await call("amai.v1.EvidenceService/DescribeEvidence", request, principal: principal, as: Amai_V1_DescribeEvidenceResponse.self).reply
+        } catch where Self.isNotFound(error) {
+            return nil
+        }
+        guard let item = reply.items.first, case .block(let block)? = item.description_p.description_p else { return nil }
+        return SUTBlockEvidence(appName: block.hasAppName ? block.appName : nil, windowTitle: block.hasWindowTitle ? block.windowTitle : nil, text: block.text)
+    }
+
+    // MARK: H. 运行的转录与记账
+
+    public func toolCallTranscript() async -> [ToolCallRecord] {
+        guard let reply = try? await control("GetToolCallTranscript", Amai_V1_GetToolCallTranscriptRequest(), as: Amai_V1_GetToolCallTranscriptResponse.self) else {
+            return []
+        }
+        return reply.calls.map { ToolCallRecord(run: Int($0.run), tool: $0.tool, arguments: $0.arguments, text: $0.text, isError: $0.isError) }
+    }
+
+    public func classificationStatistics() async throws -> [SUTClassificationGroup] {
+        try await control("GetClassificationStatistics", Amai_V1_GetClassificationStatisticsRequest(), as: Amai_V1_GetClassificationStatisticsResponse.self)
+            .groups.map {
+                SUTClassificationGroup(
+                    trigger: $0.trigger, events: Int($0.events), failed: Int($0.failed), partial: Int($0.partial), inputTokens: Int($0.inputTokens),
+                    cachedInputTokens: Int($0.cachedInputTokens), outputTokens: Int($0.outputTokens)
+                )
+            }
+    }
+
+    // MARK: I. 助手问答
+
+    public func ask(_ request: SUTAskRequest) async throws -> SUTAnswer {
+        throw SUTError.unsupported("Host 的助手问答（AssistantService 的处理器还没有装配）")
+    }
+
+    public func releaseAssistant(model: QAOptions.Model) async {}
+
+    // MARK: J. 授权、等级、摆放、分类
+
+    public func authorizeCloudEngine(_ name: String) async throws {
+        var request = Amai_V1_AuthorizeCloudEngineRequest()
+        request.name = name
+        _ = try await control("AuthorizeCloudEngine", request, as: Amai_V1_AuthorizeCloudEngineResponse.self)
+    }
+
+    public func syncAssistantDefaultGrants() async throws {
+        _ = try await control("SyncAssistantDefaultGrants", Amai_V1_SyncAssistantDefaultGrantsRequest(), as: Amai_V1_SyncAssistantDefaultGrantsResponse.self)
+    }
+
+    public func setGrant(principal: SUTPrincipal, scope: SUTScope, maxLevel: SUTPrivacyLevel, sensitiveConfirmed: Bool) async throws {
+        var request = Amai_V1_SetGrantRequest()
+        request.principal = principal.identifier
+        request.scope = Self.scope(scope)
+        request.maxLevel = try Self.level(maxLevel)
+        request.sensitiveConfirmed = sensitiveConfirmed
+        _ = try await call("amai.v1.PrivacyService/SetGrant", request, as: Amai_V1_SetGrantResponse.self)
+    }
+
+    public func setContextPrivacy(observationId: String, field: String, level: SUTPrivacyLevel?) async throws {
+        var request = Amai_V1_SetContextPrivacyRequest()
+        request.observationID = observationId
+        request.field = switch field {
+        case "app": .app
+        case "title": .title
+        default: throw SUTError.unsupported("字段 \(field)")
+        }
+        request.level = try Self.level(level)
+        _ = try await call(Self.observations + "SetContextPrivacy", request, as: Amai_V1_SetContextPrivacyResponse.self)
+    }
+
+    public func setBlockPrivacy(ids: [Int64], level: SUTPrivacyLevel?) async throws {
+        var request = Amai_V1_SetBlockPrivacyRequest()
+        request.blockIds = ids
+        request.level = try Self.level(level)
+        _ = try await call(Self.observations + "SetBlockPrivacy", request, as: Amai_V1_SetBlockPrivacyResponse.self)
+    }
+
+    public func placeActivity(_ a: SUTActivityPlacement) async throws {
+        var request = Amai_V1_PlaceActivityRequest()
+        request.day = a.day
+        request.startTime = Self.timestamp(a.start)
+        request.endTime = Self.timestamp(a.end)
+        request.title = a.title
+        request.summary = a.summary
+        request.category = a.category
+        request.apps = a.apps
+        if let confidence = a.confidence { request.confidence = confidence }
+        request.level = try Self.level(a.level)
+        request.rule = a.rule
+        _ = try await control("PlaceActivity", request, as: Amai_V1_PlaceActivityResponse.self)
+    }
+
+    public func placeMemory(_ m: SUTMemoryPlacement) async throws {
+        var request = Amai_V1_PlaceMemoryRequest()
+        request.category = m.category
+        if let section = m.section { request.section = section }
+        request.text = m.text
+        request.level = try Self.level(m.level)
+        request.rule = m.rule
+        _ = try await control("PlaceMemory", request, as: Amai_V1_PlaceMemoryResponse.self)
+    }
+
+    public func classifierIdentifier(_ request: SUTClassificationDrainRequest) async -> String? {
+        // Host 还没有批处理的隐私分类（DrainClassificationQueue 返回 UNIMPLEMENTED）。
+        nil
+    }
+
+    public func drainClassificationQueue(_ request: SUTClassificationDrainRequest) async throws -> SUTClassificationDrainReport {
+        var message = Amai_V1_DrainClassificationQueueRequest()
+        message.classifierModel = request.classifierModel
+        let reply = try await control("DrainClassificationQueue", message, as: Amai_V1_DrainClassificationQueueResponse.self)
+        var out = SUTClassificationDrainReport()
+        out.classifierCalls = Int(reply.classifierCalls)
+        out.failedClassifierCalls = Int(reply.failedClassifierCalls)
+        return out
+    }
+
+    // MARK: K. 统计与字节
+
+    public func storeStatistics() async throws -> SUTStoreStatistics {
+        let reply = try await control("GetStoreStatistics", Amai_V1_GetStoreStatisticsRequest(), as: Amai_V1_GetStoreStatisticsResponse.self)
+        var out = SUTStoreStatistics()
+        out.blocks = Int(reply.blocks)
+        out.blockBytes = reply.blockBytes
+        out.axBlockBytes = reply.axBlockBytes
+        out.indexBytes = reply.hasIndexBytes ? reply.indexBytes : nil
+        out.imageBytes = reply.imageBytes
+        out.unclassifiedBlocks = Int(reply.unclassifiedBlocks)
+        return out
+    }
+
+    public func storeDirectoryBytes() async -> Int64 {
+        (try? await control("GetDataDirectoryBytes", Amai_V1_GetDataDirectoryBytesRequest(), as: Amai_V1_GetDataDirectoryBytesResponse.self).bytes) ?? 0
+    }
+
+    /// Host 与评测在同一台机器上：直接读 Host 的数据目录。与进程内驱动相同，跳过图像文件（压缩过，文字比对查不到图像里的内容）。
+    public func storeContains(_ needles: [Data]) async -> [Bool] {
+        var bytes = Data()
+        let files = (FileManager.default.enumerator(at: dataDirectory, includingPropertiesForKeys: [.isRegularFileKey])?.allObjects as? [URL]) ?? []
+        for url in files {
+            guard (try? url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true else { continue }
+            guard !["heic", "jpg", "jpeg", "png"].contains(url.pathExtension.lowercased()) else { continue }
+            bytes.append((try? Data(contentsOf: url)) ?? Data())
+        }
+        return needles.map { bytes.range(of: $0) != nil }
+    }
+
+    // MARK: L. 资源
+
+    public func hostProcessIdentifiers() async -> [Int32] { [process.processIdentifier] }
+
+    public func resourceReading() async -> SUTResourceReading? {
+        guard let reply = try? await control("GetResourceUsage", Amai_V1_GetResourceUsageRequest(), as: Amai_V1_GetResourceUsageResponse.self) else { return nil }
+        // 能耗由评测从外面读（proc_pid_rusage 的 ri_energy_nj），Host 不另报。
+        return SUTResourceReading(cpuSeconds: reply.cpuSeconds, childCpuSeconds: reply.childCpuSeconds, energyJoules: nil)
+    }
+}
+
+/// 评测进程里还在运行的 Host 进程。评测进程正常退出时（`exit`）结束它们：别留下孤儿进程。
+final class HostProcesses: @unchecked Sendable {
+    static let shared = HostProcesses()
+    private let lock = NSLock()
+    private var running: [ObjectIdentifier: Process] = [:]
+
+    private init() {
+        atexit {
+            for process in HostProcesses.shared.all() where process.isRunning { kill(process.processIdentifier, SIGTERM) }
+        }
+    }
+
+    func add(_ process: Process) { lock.withLock { running[ObjectIdentifier(process)] = process } }
+    func remove(_ process: Process) { _ = lock.withLock { running.removeValue(forKey: ObjectIdentifier(process)) } }
+    func all() -> [Process] { lock.withLock { Array(running.values) } }
+}

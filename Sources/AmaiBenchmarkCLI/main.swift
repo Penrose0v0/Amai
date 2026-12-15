@@ -185,7 +185,7 @@ amai-bench：Amai 的统一 Benchmark（docs/benchmark.md）。四个维度、�
   amai-bench run [--dimension completeness,correctness,efficiency,effectiveness] [--item capture,retention,…] [--scenario workday,crowding,…]
                  [--label 名字] [--repeat N] [--output eval/benchmark/results] [--baseline <运行目录>|none]
                  [--engine claude|mlx] [--engine-model 名字] [--incremental-span-minutes 20]
-                 [--qa-model 名字] [--judge-model 名字] [--classifier-model 名字] [--driver in-process]
+                 [--qa-model 名字] [--judge-model 名字] [--classifier-model 名字] [--driver in-process|host] [--host-binary 路径]
   amai-bench report <运行目录或 result.json>          按 result.json 重新生成 report.md
   amai-bench compare <基线> <新版> [--output 对比.md]   两次运行的差异
   amai-bench check <新版> [--baseline <运行目录>]       回归检测：退出码 0 通过；4 有指标变差或隐私硬性条件不通过；
@@ -202,7 +202,10 @@ amai-bench：Amai 的统一 Benchmark（docs/benchmark.md）。四个维度、�
 --qa-model / --judge-model：问答的作答与评分模型；Claude Code 的模型别名（sonnet、opus、haiku），或 mlx:<标签>。只在选了 --engine 时运行。
 --classifier-model：隐私分类器的评测（E11 开发集，约 60 次模型调用）；Claude Code 的模型别名。
 --scenario 里写 memory17：另外运行沿用的 17 个记忆整理场景（锚点评分；耗 token，缺省不跑）；--memory-scenarios a,b 只跑其中几个。
---driver：被测系统的驱动（docs/benchmark.md §7.4）。in-process（缺省）：被测系统是本进程里的 Swift 产品代码。目前只有这一个。
+--driver：被测系统的驱动（docs/benchmark.md §7.4）。in-process（缺省）：被测系统是本进程里的 Swift 产品代码。
+  host：被测系统是独立的 Go Host 进程（amai-host 的测试构建，经 Unix socket 与 Connect 协议驱动）。--host-binary 给出
+  已经构建好的可执行文件（go build -tags amai_testcontrol ./cmd/amai-host）；不给时在 host/ 下用 go 构建一个放进临时目录。
+  Host 还没有记忆生成、助手问答与批处理的隐私分类：--driver host 不接受 --engine、--qa-model、--classifier-model。
 所有数据库都建在系统临时目录里，运行结束删除；不读取也不写入用户的数据目录。
 """
 
@@ -225,6 +228,25 @@ struct BaselinePointer: Codable {
     var runId: String
     var path: String
     var note: String?
+}
+
+/// 构建 amai-host 的测试构建（带测试控制服务），放进临时目录。需要 go。
+@MainActor
+func buildTestHost(_ root: URL) -> URL {
+    let out = FileManager.default.temporaryDirectory.appendingPathComponent("amai-bench-amai-host-\(UUID().uuidString)")
+    let build = Process()
+    build.executableURL = URL(fileURLWithPath: "/usr/bin/env")
+    build.arguments = ["go", "build", "-tags", "amai_testcontrol", "-o", out.path, "./cmd/amai-host"]
+    build.currentDirectoryURL = root.appendingPathComponent("host", isDirectory: true)
+    print("→ 构建 amai-host 的测试构建：go build -tags amai_testcontrol ./cmd/amai-host")
+    do {
+        try build.run()
+        build.waitUntilExit()
+    } catch {
+        fail("构建 amai-host 失败（go 在 PATH 里吗？）：\(error)；也可以用 --host-binary 给出已经构建好的可执行文件")
+    }
+    guard build.terminationStatus == 0 else { fail("构建 amai-host 失败（退出码 \(build.terminationStatus)）") }
+    return out
 }
 
 @MainActor
@@ -274,13 +296,24 @@ case "run":
     let baselineArg = option("--baseline")
     let noReadClassification = flag("--no-read-classification")
     let driverArg = option("--driver") ?? "in-process"
+    let hostBinaryArg = option("--host-binary")
     guard args.isEmpty else { fail("无法识别的参数：\(args.joined(separator: " "))\n\(usage)") }
-    // 被测系统的驱动。第二个驱动（经协议驱动独立的 Host 进程）加在这里。
+    // 被测系统的驱动。
     var inProcess = InProcessDriver()
     inProcess.relay = [URL(fileURLWithPath: CommandLine.arguments[0]).standardizedFileURL.resolvingSymlinksInPath().path, "mcp-relay"]
-    let driver: any SUTDriver = switch driverArg {
-    case "in-process": inProcess
-    default: fail("未知的驱动：\(driverArg)（目前只有 in-process）")
+    let driver: any SUTDriver
+    switch driverArg {
+    case "in-process":
+        if hostBinaryArg != nil { fail("--host-binary 只用于 --driver host") }
+        driver = inProcess
+    case "host":
+        // Host 里还没有这些部分（docs/benchmark.md §7.4）：依赖它们的评价项记为未测，而不是跑出一串失败。
+        if engineArg != nil, engineArg != "none" { fail("--driver host 不接受 --engine：Host 还没有记忆生成（host/internal/memorygen 尚未合入）") }
+        if qaArg != nil { fail("--driver host 不接受 --qa-model：Host 的助手问答（AssistantService）还没有装配") }
+        if classifier != nil { fail("--driver host 不接受 --classifier-model：Host 还没有批处理的隐私分类") }
+        driver = HostDriver(binary: hostBinaryArg.map(path) ?? buildTestHost(root))
+    default:
+        fail("未知的驱动：\(driverArg)（in-process 或 host）")
     }
     if qaArg != nil, engine == nil { fail("--qa-model 需要同时选择 --engine：问答评的是记忆生成之后的结果") }
 
