@@ -70,6 +70,9 @@ type Server struct {
 	allowedOrigins []string
 	logger         *slog.Logger
 	mcpServer      *mcp.Server
+
+	// ConnState 在 Serve 之前设置：接到 http.Server.ConnState（按需启动的 Host 用它判断是否空闲）。
+	ConnState func(net.Conn, http.ConnState)
 }
 
 // EndpointPath 是 Streamable HTTP 端点的路径。
@@ -212,7 +215,8 @@ func (s *Server) Serve(ctx context.Context, listener net.Listener) error {
 		Handler:           mux,
 		ReadHeaderTimeout: 10 * time.Second,
 		// net/http 的内部错误日志可能带出请求的片段，不要。
-		ErrorLog: log.New(io.Discard, "", 0),
+		ErrorLog:  log.New(io.Discard, "", 0),
+		ConnState: s.ConnState,
 	}
 	done := make(chan error, 1)
 	go func() { done <- server.Serve(listener) }()

@@ -167,6 +167,10 @@ type Config struct {
 	// MemoryGenerationOff：本次进程不运行记忆生成（`amai-host serve --memory-generation=off`）。设置表不变；
 	// 状态里 running 为 false、引擎可用性不设置，"识别人物"返回 GENERATION_DISABLED。给接管演练与截图比对用。
 	MemoryGenerationOff bool
+	// ExitWhenIdle 大于零时这是按需启动的 Host（`serve --exit-when-idle`，由 `amai-host mcp --start-host` 在 App 没有运行时起来）：
+	// 本机 socket 与对外 MCP 上没有任何连接、持续这么久之后 IdleExpired 关闭，serve 随之优雅退出。运行信息里记为 on_demand，
+	// App 的监管者据此在启动自己的 Host 之前让它退出。
+	ExitWhenIdle time.Duration
 	// AssistantModel 只供测试：助手设置通过了"选了模型、云端已确认"的检查之后，取代按设置构造的模型
 	// （不经 modelconfig，不发起任何网络调用）。
 	AssistantModel func(settings store.HostSettings) (llm.Model, error)
@@ -207,8 +211,10 @@ type Host struct {
 
 	mcpListener net.Listener
 	mcpAddress  string
-	mcpCancel   context.CancelFunc
-	mcpDone     chan error
+	// idle：按需启动时的空闲计时（ExitWhenIdle 为零时为 nil）。
+	idle      *idleTracker
+	mcpCancel context.CancelFunc
+	mcpDone   chan error
 
 	// integrityFailed：最近一次完整性检查发现了问题。之后的定时备份跳过（不让一份坏的快照把好的备份轮换掉）。
 	integrityFailed atomic.Bool
@@ -244,6 +250,13 @@ func Start(ctx context.Context, cfg Config) (*Host, error) {
 	}
 	h := &Host{cfg: cfg, log: cfg.Logger, now: cfg.Now, backupMu: make(chanMutex, 1)}
 	h.watchCursor.Store(-1)
+	if cfg.ExitWhenIdle > 0 {
+		clock := cfg.Now
+		if clock == nil {
+			clock = time.Now
+		}
+		h.idle = newIdleTracker(cfg.ExitWhenIdle, clock)
+	}
 	if h.log == nil {
 		h.log = slog.Default()
 	}
@@ -428,6 +441,7 @@ func Start(ctx context.Context, cfg Config) (*Host, error) {
 		RuntimeHints: h.runtimeHints,
 		Logger:       h.log,
 		Now:          cfg.Now,
+		ConnState:    h.connState(),
 
 		MaxRequestBytes:      cfg.MaxRequestBytes,
 		MaxBlobBytes:         cfg.MaxBlobBytes,
@@ -700,6 +714,7 @@ func (h *Host) startMCP(network, address string) error {
 		h.mcpAddress = "http://" + listener.Addr().String() + mcpserver.EndpointPath
 	}
 	h.mcpListener = listener
+	h.MCP.ConnState = h.connState()
 	ctx, cancel := context.WithCancel(context.Background())
 	h.mcpCancel = cancel
 	h.mcpDone = make(chan error, 1)
@@ -721,12 +736,14 @@ type RuntimeInfo struct {
 	Fingerprint string    `json:"fingerprint"`
 	MCP         string    `json:"mcp,omitempty"`
 	StartedAt   time.Time `json:"started_at"`
+	// OnDemand：按需启动的 Host（空闲后自行退出）。App 的监管者见到它时让它退出，再启动自己的 Host。
+	OnDemand bool `json:"on_demand,omitempty"`
 }
 
 func (h *Host) writeRuntimeFile() error {
 	info := RuntimeInfo{
 		PID: os.Getpid(), Version: Version, Socket: h.Transport.SocketPath(), TCP: h.Transport.TCPAddr(),
-		Fingerprint: h.Identity.Fingerprint, MCP: h.mcpAddress, StartedAt: h.startedAt.UTC(),
+		Fingerprint: h.Identity.Fingerprint, MCP: h.mcpAddress, StartedAt: h.startedAt.UTC(), OnDemand: h.idle != nil,
 	}
 	data, err := json.MarshalIndent(info, "", "  ")
 	if err != nil {
@@ -768,6 +785,9 @@ func (h *Host) Shutdown(ctx context.Context) error {
 		var cancel context.CancelFunc
 		ctx, cancel = context.WithTimeout(ctx, defaultShutdownTimeout)
 		defer cancel()
+	}
+	if h.idle != nil {
+		h.idle.close()
 	}
 	err := h.stop(ctx)
 	h.log.Info("host stopped")
@@ -861,4 +881,12 @@ func errorType(err error) string {
 		err = u
 	}
 	return fmt.Sprintf("%T", err)
+}
+
+// connState 是给两个 http.Server 的连接状态钩子；不是按需启动时为 nil。
+func (h *Host) connState() func(net.Conn, http.ConnState) {
+	if h.idle == nil {
+		return nil
+	}
+	return h.idle.connState
 }

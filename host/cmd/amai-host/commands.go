@@ -103,6 +103,33 @@ func inferenceConfig(cfg settings) (*app.InferenceConfig, error) {
 // runMCP 是外部 Agent 以子进程启动的入口：stdin / stdout 上的 MCP 帧逐条转发到运行中的 Host 的对外 MCP 端点。
 // 不打开数据库、不读模型配置、不调用模型。端点没有给出时，从数据目录里运行中的 Host 写下的运行信息取。
 func runMCP(args []string, stdin io.Reader, stdout, stderr io.Writer, getenv func(string) string) int {
+	onDemand, args, err := splitOnDemandArgs(args)
+	if err != nil {
+		fmt.Fprintf(stderr, "amai-host mcp: %v\n", err)
+		return 2
+	}
+	var starter *hostStarter
+	if onDemand.enabled {
+		// App 没有运行时自己把 Host 起来（ondemand.go）。数据目录与 serve 相同的解析（AMAI_HOST_DATA_DIR 或默认位置）。
+		cfg, err := resolveSettings(commonFlags{}, getenv)
+		if err != nil {
+			fmt.Fprintf(stderr, "amai-host mcp: %v\n", err)
+			return 2
+		}
+		onDemand.dataDir = cfg.dataDir
+		if onDemand.socket == "" {
+			onDemand.socket = cfg.socket
+		}
+		self, err := os.Executable()
+		if err != nil || onDemand.socket == "" {
+			fmt.Fprintln(stderr, "amai-host mcp: --start-host needs the host socket and this program's path")
+			return 2
+		}
+		starter = &hostStarter{opts: onDemand, self: self, stderr: stderr}
+		if _, err := starter.ensure(context.Background(), 2*time.Minute); err != nil {
+			fmt.Fprintf(stderr, "amai-host mcp: could not start Amai's host: %v\n", err)
+		}
+	}
 	lookup := getenv
 	if getenv(mcpserver.EnvForwardURL) == "" && !hasArg(args, "--url") {
 		// 数据目录：AMAI_HOST_DATA_DIR 或默认位置（与 serve 相同的解析）。
@@ -123,6 +150,9 @@ func runMCP(args []string, stdin io.Reader, stdout, stderr io.Writer, getenv fun
 		return 2
 	}
 	opts.Stderr = stderr
+	if starter != nil {
+		opts.Reconnect = func(ctx context.Context) (string, error) { return starter.ensure(ctx, time.Minute) }
+	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	if err := mcpserver.Forward(ctx, stdin, stdout, opts); err != nil {
