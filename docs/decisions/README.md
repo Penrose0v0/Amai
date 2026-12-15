@@ -22,20 +22,23 @@
 | 编号 | 标题 | 状态 |
 |---|---|---|
 | [0001](0001-markdown-memory.md) | 以 Markdown 文件作为长期记忆的主要存储 | Superseded by 0014（v0.3.0 起主数据库是真相，旧数据经应用内迁移进入，见 0017） |
-| [0002](0002-tech-stack.md) | macOS MVP 技术栈 | Accepted（触发方式与 OCR 的归属由 0013 修订） |
+| [0002](0002-tech-stack.md) | macOS MVP 技术栈 | Accepted（触发方式与 OCR 的归属由 0013 修订；核心语言、项目组织、本地推理的形态、Rust 核心方案的否决理由由 0019 取代，其余条目对 macOS Client 继续有效） |
 | [0003](0003-memory-consolidation.md) | 记忆整理（M4）：日终摘要、work 专题与 summary | Accepted（文件布局由 0006 取代；数据流由 0013 取代，切换完成后生效） |
 | [0004](0004-cloud-model-provider.md) | 记忆整理可切换到云端 API 大模型（Anthropic / OpenAI） | Accepted（云端的使用范围由 0010 扩大到助手） |
 | [0005](0005-subscription-accounts.md) | 用 ChatGPT / Claude 订阅额度做记忆整理 | Accepted |
 | [0006](0006-memory-schema-v1.md) | Memory Schema v1：单文件分区、依据类型与无损迁移 | Accepted（部分取代 0003 的文件布局；依据类型由 0009 取代；文件格式由 0014 取代） |
 | [0007](0007-local-model-selection.md) | 本地模型可在设置中选择，按本机内存推荐 | Accepted |
-| [0008](0008-read-only-mcp-server.md) | 统一的只读 Memory API 与 MCP Server | Accepted（开放范围由 0015 扩展，仍然只读） |
+| [0008](0008-read-only-mcp-server.md) | 统一的只读 Memory API 与 MCP Server | Accepted（开放范围由 0015 扩展，仍然只读；改由 Host 提供、不再直接打开数据库，见 0019，尚未实施） |
 | [0009](0009-remove-memory-kind.md) | 移除记忆条目的依据类型（kind） | Accepted |
 | [0010](0010-assistant-integration.md) | 内置助手（Eira 集成）：统一感知、独立的模型运行时与 Agent | Accepted（扩大了 0004 的云端边界；Agent 循环与记忆工具由 0011 取代） |
 | [0011](0011-assistant-qa-pipeline.md) | 问答管线：后端检索记忆、混合检索、面板唤出时预填充 | Accepted（检索条数与截断由 0012 取代） |
 | [0012](0012-budgeted-memory-recall.md) | 记忆检索：按 token 预算选取、修正融合与日期解析 | Accepted（性能结论待人工 GT） |
-| [0013](0013-observation-first-architecture.md) | 感知数据独立于理解：新的模块划分与数据流 | Accepted（分阶段实现，见 refactor-plan.md） |
+| [0013](0013-observation-first-architecture.md) | 感知数据独立于理解：新的模块划分与数据流 | Accepted（分阶段实现，见 refactor-plan.md；进程模型与未脱敏数据的终点由 0019、0020 修订，尚未实施） |
 | [0014](0014-sqlite-primary-store.md) | SQLite 作为三层数据的主存储，Markdown 改为可读导出 | Accepted（v0.3.0 起对所有安装生效，见 0017） |
-| [0015](0015-privacy-levels-and-egress.md) | 隐私分级、后端强制的访问控制与外发边界 | Accepted（自动分类算法未定；等级含义由 0018 修订） |
+| [0015](0015-privacy-levels-and-egress.md) | 隐私分级、后端强制的访问控制与外发边界 | Accepted（自动分类算法未定；等级含义由 0018 修订；L4 内容的存放位置由 0020 修订，尚未实施） |
 | [0016](0016-people-as-first-class-records.md) | 人物作为一级数据对象，社交记忆按人物组织 | Accepted（提示词与工具改动未经真实模型评测） |
 | [0017](0017-single-architecture-and-in-app-upgrade.md) | v0.3.0 起只运行新架构，旧版数据经应用内迁移进入主数据库 | Accepted |
 | [0018](0018-privacy-standard-p6.md) | 隐私分类标准 p6：按可预见的伤害定级，公开与否不改变等级 | Accepted（修订 0015 的等级含义） |
+| [0019](0019-host-client-architecture.md) | 1 Host + N Clients 架构，Host 使用 Go | Accepted（分阶段实施，阶段 0 完成；协议、驱动、图像格式、设备认证仍是待验证的选型） |
+| [0020](0020-client-side-sealing-and-l4-filtering.md) | 凭据脱敏与 L4 过滤在设备上完成，之后数据才能发往 Host | Accepted（L4 内容在 Client 上的保留方式未定） |
+| [0021](0021-ingest-and-sync-semantics.md) | 上报与同步的语义：幂等、确认水位、缺口、墓碑与晚到的数据 | Accepted（补做算法未定） |
