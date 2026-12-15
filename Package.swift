@@ -306,7 +306,12 @@ let package = Package(
         .testTarget(name: "AmaiUpgradeTests", dependencies: ["AmaiUpgrade", "AmaiMemoryMigration", "AmaiMemoryAgent", "AmaiMemory", "AmaiStore"]),
         .testTarget(name: "AmaiCloudTests", dependencies: ["AmaiCloud"]),
         .testTarget(name: "AmaiQAEvalTests", dependencies: ["AmaiQAEval", "AmaiAssistant", "AmaiMemory"]),
-        .testTarget(name: "AmaiBenchmarkTests", dependencies: ["AmaiBenchmark", "AmaiQAEval", "AmaiPerception", "AmaiBridge", "AmaiStore", "AmaiAgent", "AmaiMemoryEval"]),
+        .testTarget(
+            name: "AmaiBenchmarkTests",
+            dependencies: ["AmaiBenchmark", "AmaiQAEval", "AmaiPerception", "AmaiBridge", "AmaiStore", "AmaiAgent", "AmaiMemoryEval", "AmaiPrivacyEval", "AmaiPrivacy"],
+            // 参照结果（改造前的 harness 产出）是数据文件，测试按路径读取，不作为资源打包。
+            exclude: ["Fixtures"]
+        ),
         .testTarget(name: "AmaiMCPTests", dependencies: ["AmaiMCP", "AmaiMemory", "AmaiStore", "AmaiPrivacy", .product(name: "MCP", package: "swift-sdk")]),
     ]
 )

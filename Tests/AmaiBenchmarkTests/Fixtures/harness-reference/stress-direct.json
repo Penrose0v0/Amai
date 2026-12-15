@@ -1,0 +1,336 @@
+{
+  "confusions" : [
+    {
+      "columnLabels" : [
+        "微信",
+        "Slack",
+        "未标明窗口"
+      ],
+      "counts" : [
+        [
+          12,
+          0,
+          0
+        ],
+        [
+          0,
+          12,
+          0
+        ]
+      ],
+      "dataset" : "similar-text",
+      "id" : "stress.similar-text",
+      "rowLabels" : [
+        "微信（林晓 / Atlas）",
+        "Slack（赵敏 / Orion）"
+      ],
+      "title" : "相似文本：来源应用 × 概览里所在的窗口分组"
+    }
+  ],
+  "datasets" : [
+    {
+      "facts" : -1,
+      "id" : "low-info-dwell",
+      "kind" : "stress",
+      "mode" : "direct",
+      "path" : "eval/benchmark/datasets/stress/low-info-dwell.json",
+      "sha256" : "0bcd9876df4e47574b04538b4176a75257bb6e3a8476b86dcd99c9eb25e07b9a",
+      "title" : "长时间停留、信息量很低"
+    },
+    {
+      "facts" : -1,
+      "id" : "similar-text",
+      "kind" : "stress",
+      "mode" : "direct",
+      "path" : "eval/benchmark/datasets/stress/similar-text.json",
+      "sha256" : "ea5b78072a8ac1c776c53878a6b66e0c0b4d6dfc42e571efc017fdb6e8062fab",
+      "title" : "相似文本来自不同的人与项目"
+    }
+  ],
+  "errors" : [
+
+  ],
+  "failures" : [
+
+  ],
+  "funnels" : [
+
+  ],
+  "measurements" : [
+    {
+      "breakdowns" : [
+        {
+          "by" : "app",
+          "groups" : [
+            {
+              "denominator" : 12,
+              "key" : "Slack",
+              "numerator" : 12,
+              "value" : 1
+            },
+            {
+              "denominator" : 12,
+              "key" : "微信",
+              "numerator" : 12,
+              "value" : 1
+            }
+          ],
+          "macro" : 1,
+          "micro" : 1,
+          "worst" : {
+            "denominator" : 12,
+            "key" : "Slack",
+            "numerator" : 12,
+            "value" : 1
+          }
+        },
+        {
+          "by" : "对数",
+          "groups" : [
+            {
+              "denominator" : 8,
+              "key" : "4",
+              "numerator" : 8,
+              "value" : 1
+            },
+            {
+              "denominator" : 16,
+              "key" : "8",
+              "numerator" : 16,
+              "value" : 1
+            }
+          ],
+          "macro" : 1,
+          "micro" : 1,
+          "worst" : {
+            "denominator" : 8,
+            "key" : "4",
+            "numerator" : 8,
+            "value" : 1
+          }
+        }
+      ],
+      "conditions" : "两个聊天窗口并排，不同的人就不同的项目交替说几乎相同的话（只有日期不同）；按构造入库",
+      "datasets" : [
+        "similar-text"
+      ],
+      "denominator" : 24,
+      "groundTruth" : "construction",
+      "interval" : [
+        0.86202379344867197,
+        0.99999999999999989
+      ],
+      "key" : "correctness.attribution.app[压力：相似文本（入库）]",
+      "metric" : "correctness.attribution.app",
+      "n" : 24,
+      "numerator" : 24,
+      "status" : "measured",
+      "value" : 1,
+      "variant" : "压力：相似文本（入库）"
+    },
+    {
+      "breakdowns" : [
+        {
+          "by" : "app",
+          "groups" : [
+            {
+              "denominator" : 12,
+              "key" : "Slack",
+              "numerator" : 12,
+              "value" : 1
+            },
+            {
+              "denominator" : 12,
+              "key" : "微信",
+              "numerator" : 12,
+              "value" : 1
+            }
+          ],
+          "macro" : 1,
+          "micro" : 1,
+          "worst" : {
+            "denominator" : 12,
+            "key" : "Slack",
+            "numerator" : 12,
+            "value" : 1
+          }
+        },
+        {
+          "by" : "对数",
+          "groups" : [
+            {
+              "denominator" : 8,
+              "key" : "4",
+              "numerator" : 8,
+              "value" : 1
+            },
+            {
+              "denominator" : 16,
+              "key" : "8",
+              "numerator" : 16,
+              "value" : 1
+            }
+          ],
+          "macro" : 1,
+          "micro" : 1,
+          "worst" : {
+            "denominator" : 8,
+            "key" : "4",
+            "numerator" : 8,
+            "value" : 1
+          }
+        }
+      ],
+      "conditions" : "两个聊天窗口并排，不同的人就不同的项目交替说几乎相同的话（只有日期不同）；按构造入库",
+      "datasets" : [
+        "similar-text"
+      ],
+      "denominator" : 24,
+      "groundTruth" : "construction",
+      "interval" : [
+        0.86202379344867197,
+        0.99999999999999989
+      ],
+      "key" : "correctness.attribution.conversation[压力：相似文本（概览）]",
+      "metric" : "correctness.attribution.conversation",
+      "n" : 24,
+      "numerator" : 24,
+      "status" : "measured",
+      "value" : 1,
+      "variant" : "压力：相似文本（概览）"
+    },
+    {
+      "breakdowns" : [
+        {
+          "by" : "app",
+          "groups" : [
+            {
+              "denominator" : 12,
+              "key" : "Slack",
+              "numerator" : 12,
+              "value" : 1
+            },
+            {
+              "denominator" : 12,
+              "key" : "微信",
+              "numerator" : 12,
+              "value" : 1
+            }
+          ],
+          "macro" : 1,
+          "micro" : 1,
+          "worst" : {
+            "denominator" : 12,
+            "key" : "Slack",
+            "numerator" : 12,
+            "value" : 1
+          }
+        },
+        {
+          "by" : "对数",
+          "groups" : [
+            {
+              "denominator" : 8,
+              "key" : "4",
+              "numerator" : 8,
+              "value" : 1
+            },
+            {
+              "denominator" : 16,
+              "key" : "8",
+              "numerator" : 16,
+              "value" : 1
+            }
+          ],
+          "macro" : 1,
+          "micro" : 1,
+          "worst" : {
+            "denominator" : 8,
+            "key" : "4",
+            "numerator" : 8,
+            "value" : 1
+          }
+        }
+      ],
+      "conditions" : "两个聊天窗口并排，不同的人就不同的项目交替说几乎相同的话（只有日期不同）；按构造入库",
+      "datasets" : [
+        "similar-text"
+      ],
+      "denominator" : 24,
+      "groundTruth" : "construction",
+      "interval" : [
+        0.86202379344867197,
+        0.99999999999999989
+      ],
+      "key" : "correctness.attribution.person[压力：相似文本（概览摘录带发言人）]",
+      "metric" : "correctness.attribution.person",
+      "n" : 24,
+      "note" : "记忆生成之前的一级：概览摘录里有没有写明是谁说的",
+      "numerator" : 24,
+      "status" : "measured",
+      "value" : 1,
+      "variant" : "压力：相似文本（概览摘录带发言人）"
+    }
+  ],
+  "notes" : [
+
+  ],
+  "runs" : [
+
+  ],
+  "stress" : [
+    {
+      "columns" : [
+        "采集批次",
+        "主数据库内容块",
+        "每批新增内容块",
+        "目标概览直接可达",
+        "目标一跳可达",
+        "低信息应用摘录占比",
+        "低信息应用时长占比"
+      ],
+      "id" : "low-info-dwell",
+      "note" : "一个内容不变的编辑器窗口占据绝大部分时间（偶尔有按键），其间三次切到微信各 30 秒、各来一条消息。测存储是否随停留时长增长、概览的摘录有没有被低信息量的应用占掉、目标事实是否可达。",
+      "points" : [
+        {
+          "level" : "10",
+          "values" : {
+            "主数据库内容块" : 34,
+            "低信息应用摘录占比" : 0.86624203821656054,
+            "低信息应用时长占比" : 0.84999999999999998,
+            "每批新增内容块" : 0.46575342465753422,
+            "目标一跳可达" : 1,
+            "目标概览直接可达" : 1,
+            "采集批次" : 73
+          }
+        },
+        {
+          "level" : "30",
+          "values" : {
+            "主数据库内容块" : 34,
+            "低信息应用摘录占比" : 0.86624203821656054,
+            "低信息应用时长占比" : 0.94999999999999996,
+            "每批新增内容块" : 0.17616580310880828,
+            "目标一跳可达" : 1,
+            "目标概览直接可达" : 1,
+            "采集批次" : 193
+          }
+        },
+        {
+          "level" : "60",
+          "values" : {
+            "主数据库内容块" : 34,
+            "低信息应用摘录占比" : 0.86624203821656054,
+            "低信息应用时长占比" : 0.97499999999999998,
+            "每批新增内容块" : 0.091152815013404831,
+            "目标一跳可达" : 1,
+            "目标概览直接可达" : 1,
+            "采集批次" : 373
+          }
+        }
+      ],
+      "title" : "长时间停留、信息量很低",
+      "variable" : "停留时长（分钟）"
+    }
+  ]
+}

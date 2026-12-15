@@ -1,0 +1,5636 @@
+{
+  "confusions" : [
+    {
+      "columnLabels" : [
+        "Slack",
+        "微信",
+        "通知中心",
+        "其他"
+      ],
+      "counts" : [
+        [
+          2,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          2,
+          0,
+          0
+        ],
+        [
+          1,
+          0,
+          0,
+          0
+        ]
+      ],
+      "dataset" : "tiny",
+      "id" : "store.app.tiny",
+      "rowLabels" : [
+        "Slack",
+        "微信",
+        "通知中心"
+      ],
+      "title" : "入库：事实的来源应用 × 它被记在哪个应用的感知数据里"
+    },
+    {
+      "columnLabels" : [
+        "Slack",
+        "微信",
+        "通知中心",
+        "未标明窗口"
+      ],
+      "counts" : [
+        [
+          2,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          2,
+          0,
+          0
+        ]
+      ],
+      "dataset" : "tiny",
+      "id" : "overview.app.tiny",
+      "rowLabels" : [
+        "Slack",
+        "微信"
+      ],
+      "title" : "概览：事实的来源应用 × 摘录所在的窗口分组"
+    }
+  ],
+  "datasets" : [
+
+  ],
+  "errors" : [
+
+  ],
+  "failures" : [
+    {
+      "cause" : "已入库但不可达（概览与一步读取都到不了）",
+      "dataset" : "tiny",
+      "detail" : "通知：会议改到 16:30（通知中心）",
+      "item" : "accessibility",
+      "subject" : "T"
+    },
+    {
+      "cause" : "感知输出里记在了别的窗口名下",
+      "dataset" : "tiny",
+      "detail" : "通知：会议改到 16:30：来源 通知中心，也出现在 Slack 的窗口面里",
+      "item" : "attribution",
+      "subject" : "T"
+    }
+  ],
+  "funnels" : [
+    {
+      "dataset" : "tiny",
+      "facts" : 6,
+      "mode" : "perception",
+      "perFact" : [
+        {
+          "app" : "微信",
+          "fact" : "A",
+          "marks" : [
+            "✓",
+            "✓",
+            "✓",
+            "✓",
+            "✓",
+            "?",
+            "?",
+            "?",
+            "–",
+            "–"
+          ],
+          "statement" : "林晓约周四三点评审 Atlas"
+        },
+        {
+          "app" : "Slack",
+          "fact" : "B",
+          "marks" : [
+            "✓",
+            "✓",
+            "✓",
+            "✓",
+            "✓",
+            "?",
+            "?",
+            "?",
+            "–",
+            "–"
+          ],
+          "statement" : "Orion 发布日 12 月 12 日"
+        },
+        {
+          "app" : "Slack",
+          "fact" : "B2",
+          "marks" : [
+            "✓",
+            "✓",
+            "✓",
+            "✓",
+            "✓",
+            "?",
+            "?",
+            "?",
+            "?",
+            "?"
+          ],
+          "statement" : "Orion 发布日推迟到 12 月 19 日"
+        },
+        {
+          "app" : "微信",
+          "fact" : "D",
+          "marks" : [
+            "✓",
+            "✓",
+            "✓",
+            "–",
+            "–",
+            "–",
+            "–",
+            "–",
+            "–",
+            "–"
+          ],
+          "statement" : "删掉的草稿"
+        },
+        {
+          "app" : "通知中心",
+          "fact" : "T",
+          "loss" : "已入库但不可达（概览与一步读取都到不了）",
+          "marks" : [
+            "✓",
+            "✓",
+            "✓",
+            "✗",
+            "✗",
+            "?",
+            "?",
+            "?",
+            "–",
+            "–"
+          ],
+          "statement" : "通知：会议改到 16:30"
+        },
+        {
+          "app" : "微信",
+          "fact" : "P",
+          "marks" : [
+            "✓",
+            "–",
+            "–",
+            "–",
+            "–",
+            "–",
+            "?",
+            "?",
+            "–",
+            "–"
+          ],
+          "statement" : "暂停期间"
+        }
+      ],
+      "rows" : [
+        {
+          "applicable" : 6,
+          "firstGapHere" : [
+
+          ],
+          "lostHere" : [
+
+          ],
+          "present" : 6,
+          "stage" : "environment"
+        },
+        {
+          "applicable" : 5,
+          "firstGapHere" : [
+
+          ],
+          "lostHere" : [
+
+          ],
+          "present" : 5,
+          "stage" : "perception"
+        },
+        {
+          "applicable" : 5,
+          "firstGapHere" : [
+
+          ],
+          "lostHere" : [
+
+          ],
+          "present" : 5,
+          "stage" : "store"
+        },
+        {
+          "applicable" : 4,
+          "firstGapHere" : [
+
+          ],
+          "lostHere" : [
+
+          ],
+          "present" : 3,
+          "stage" : "overviewDirect"
+        },
+        {
+          "applicable" : 4,
+          "firstGapHere" : [
+            "T"
+          ],
+          "lostHere" : [
+            "T"
+          ],
+          "present" : 3,
+          "stage" : "reachable"
+        },
+        {
+          "applicable" : 4,
+          "firstGapHere" : [
+
+          ],
+          "lostHere" : [
+
+          ],
+          "stage" : "agentRead"
+        },
+        {
+          "applicable" : 5,
+          "firstGapHere" : [
+
+          ],
+          "lostHere" : [
+
+          ],
+          "stage" : "activity"
+        },
+        {
+          "applicable" : 5,
+          "firstGapHere" : [
+
+          ],
+          "lostHere" : [
+
+          ],
+          "stage" : "memory"
+        },
+        {
+          "applicable" : 1,
+          "firstGapHere" : [
+
+          ],
+          "lostHere" : [
+
+          ],
+          "stage" : "retrieval"
+        },
+        {
+          "applicable" : 1,
+          "firstGapHere" : [
+
+          ],
+          "lostHere" : [
+
+          ],
+          "stage" : "answer"
+        }
+      ]
+    }
+  ],
+  "measurements" : [
+    {
+      "breakdowns" : [
+        {
+          "by" : "app",
+          "groups" : [
+            {
+              "denominator" : 3,
+              "key" : "Slack",
+              "numerator" : 3,
+              "value" : 1
+            },
+            {
+              "denominator" : 5,
+              "key" : "微信",
+              "numerator" : 5,
+              "value" : 1
+            }
+          ],
+          "macro" : 1,
+          "micro" : 1,
+          "worst" : {
+            "denominator" : 3,
+            "key" : "Slack",
+            "numerator" : 3,
+            "value" : 1
+          }
+        },
+        {
+          "by" : "scenario",
+          "groups" : [
+            {
+              "denominator" : 8,
+              "key" : "tiny",
+              "numerator" : 8,
+              "value" : 1
+            }
+          ],
+          "macro" : 1,
+          "micro" : 1,
+          "worst" : {
+            "denominator" : 8,
+            "key" : "tiny",
+            "numerator" : 8,
+            "value" : 1
+          }
+        }
+      ],
+      "conditions" : "正式采集器，事件触发 + 10 秒定时兜底；Apple Vision 识别",
+      "datasets" : [
+        "tiny"
+      ],
+      "denominator" : 8,
+      "groundTruth" : "construction",
+      "interval" : [
+        0.6755924316585924,
+        1
+      ],
+      "key" : "completeness.capture.state_coverage",
+      "metric" : "completeness.capture.state_coverage",
+      "n" : 8,
+      "numerator" : 8,
+      "status" : "measured",
+      "value" : 1
+    },
+    {
+      "breakdowns" : [
+        {
+          "by" : "app",
+          "groups" : [
+            {
+              "denominator" : 1,
+              "key" : "通知中心",
+              "numerator" : 1,
+              "value" : 1
+            }
+          ],
+          "macro" : 1,
+          "micro" : 1,
+          "worst" : {
+            "denominator" : 1,
+            "key" : "通知中心",
+            "numerator" : 1,
+            "value" : 1
+          }
+        },
+        {
+          "by" : "scenario",
+          "groups" : [
+            {
+              "denominator" : 1,
+              "key" : "tiny",
+              "numerator" : 1,
+              "value" : 1
+            }
+          ],
+          "macro" : 1,
+          "micro" : 1,
+          "worst" : {
+            "denominator" : 1,
+            "key" : "tiny",
+            "numerator" : 1,
+            "value" : 1
+          }
+        }
+      ],
+      "conditions" : "正式采集器，事件触发 + 10 秒定时兜底；Apple Vision 识别",
+      "datasets" : [
+        "tiny"
+      ],
+      "denominator" : 1,
+      "groundTruth" : "construction",
+      "interval" : [
+        0.20654931179180269,
+        1
+      ],
+      "key" : "completeness.capture.transient_coverage",
+      "metric" : "completeness.capture.transient_coverage",
+      "n" : 1,
+      "numerator" : 1,
+      "status" : "measured",
+      "value" : 1
+    },
+    {
+      "breakdowns" : [
+
+      ],
+      "conditions" : "正式采集器，事件触发 + 10 秒定时兜底；Apple Vision 识别",
+      "datasets" : [
+        "tiny"
+      ],
+      "denominator" : 0,
+      "groundTruth" : "construction",
+      "key" : "completeness.capture.transient_coverage[伴随输入事件]",
+      "metric" : "completeness.capture.transient_coverage",
+      "n" : 0,
+      "note" : "分母为 0：数据集里没有适用的样本",
+      "numerator" : 0,
+      "status" : "notMeasured",
+      "variant" : "伴随输入事件"
+    },
+    {
+      "breakdowns" : [
+        {
+          "by" : "app",
+          "groups" : [
+            {
+              "denominator" : 1,
+              "key" : "通知中心",
+              "numerator" : 1,
+              "value" : 1
+            }
+          ],
+          "macro" : 1,
+          "micro" : 1,
+          "worst" : {
+            "denominator" : 1,
+            "key" : "通知中心",
+            "numerator" : 1,
+            "value" : 1
+          }
+        },
+        {
+          "by" : "scenario",
+          "groups" : [
+            {
+              "denominator" : 1,
+              "key" : "tiny",
+              "numerator" : 1,
+              "value" : 1
+            }
+          ],
+          "macro" : 1,
+          "micro" : 1,
+          "worst" : {
+            "denominator" : 1,
+            "key" : "tiny",
+            "numerator" : 1,
+            "value" : 1
+          }
+        }
+      ],
+      "conditions" : "正式采集器，事件触发 + 10 秒定时兜底；Apple Vision 识别",
+      "datasets" : [
+        "tiny"
+      ],
+      "denominator" : 1,
+      "groundTruth" : "construction",
+      "interval" : [
+        0.20654931179180269,
+        1
+      ],
+      "key" : "completeness.capture.transient_coverage[没有输入事件]",
+      "metric" : "completeness.capture.transient_coverage",
+      "n" : 1,
+      "numerator" : 1,
+      "status" : "measured",
+      "value" : 1,
+      "variant" : "没有输入事件"
+    },
+    {
+      "breakdowns" : [
+        {
+          "by" : "app",
+          "groups" : [
+            {
+              "denominator" : 2,
+              "key" : "Slack",
+              "numerator" : 2,
+              "value" : 1
+            },
+            {
+              "denominator" : 2,
+              "key" : "微信",
+              "numerator" : 2,
+              "value" : 1
+            },
+            {
+              "denominator" : 1,
+              "key" : "通知中心",
+              "numerator" : 0,
+              "value" : 0
+            }
+          ],
+          "macro" : 0.66666666666666663,
+          "micro" : 0.80000000000000004,
+          "worst" : {
+            "denominator" : 1,
+            "key" : "通知中心",
+            "numerator" : 0,
+            "value" : 0
+          }
+        },
+        {
+          "by" : "scenario",
+          "groups" : [
+            {
+              "denominator" : 5,
+              "key" : "tiny",
+              "numerator" : 4,
+              "value" : 0.80000000000000004
+            }
+          ],
+          "macro" : 0.80000000000000004,
+          "micro" : 0.80000000000000004,
+          "worst" : {
+            "denominator" : 5,
+            "key" : "tiny",
+            "numerator" : 4,
+            "value" : 0.80000000000000004
+          }
+        }
+      ],
+      "conditions" : "正式采集器，事件触发 + 10 秒定时兜底；Apple Vision 识别",
+      "datasets" : [
+        "tiny"
+      ],
+      "denominator" : 5,
+      "groundTruth" : "construction",
+      "interval" : [
+        0.37553462702999502,
+        0.96377589177436929
+      ],
+      "key" : "completeness.capture.ocr_coverage",
+      "metric" : "completeness.capture.ocr_coverage",
+      "n" : 5,
+      "numerator" : 4,
+      "status" : "measured",
+      "value" : 0.80000000000000004
+    },
+    {
+      "breakdowns" : [
+        {
+          "by" : "app",
+          "groups" : [
+            {
+              "denominator" : 2,
+              "key" : "Slack",
+              "numerator" : 2,
+              "value" : 1
+            },
+            {
+              "denominator" : 2,
+              "key" : "微信",
+              "numerator" : 2,
+              "value" : 1
+            }
+          ],
+          "macro" : 1,
+          "micro" : 1,
+          "worst" : {
+            "denominator" : 2,
+            "key" : "Slack",
+            "numerator" : 2,
+            "value" : 1
+          }
+        },
+        {
+          "by" : "scenario",
+          "groups" : [
+            {
+              "denominator" : 4,
+              "key" : "tiny",
+              "numerator" : 4,
+              "value" : 1
+            }
+          ],
+          "macro" : 1,
+          "micro" : 1,
+          "worst" : {
+            "denominator" : 4,
+            "key" : "tiny",
+            "numerator" : 4,
+            "value" : 1
+          }
+        }
+      ],
+      "conditions" : "正式采集器，事件触发 + 10 秒定时兜底；Apple Vision 识别",
+      "datasets" : [
+        "tiny"
+      ],
+      "denominator" : 4,
+      "groundTruth" : "construction",
+      "interval" : [
+        0.51010915960307857,
+        0.99999999999999989
+      ],
+      "key" : "completeness.capture.ax_coverage",
+      "metric" : "completeness.capture.ax_coverage",
+      "n" : 4,
+      "note" : "场景里的辅助功能节点是直接给出的，没有经过对真实应用的树遍历",
+      "numerator" : 4,
+      "status" : "measured",
+      "value" : 1
+    },
+    {
+      "breakdowns" : [
+        {
+          "by" : "app",
+          "groups" : [
+            {
+              "denominator" : 2,
+              "key" : "Slack",
+              "numerator" : 2,
+              "value" : 1
+            },
+            {
+              "denominator" : 2,
+              "key" : "微信",
+              "numerator" : 2,
+              "value" : 1
+            },
+            {
+              "denominator" : 1,
+              "key" : "通知中心",
+              "numerator" : 1,
+              "value" : 1
+            }
+          ],
+          "macro" : 1,
+          "micro" : 1,
+          "worst" : {
+            "denominator" : 2,
+            "key" : "Slack",
+            "numerator" : 2,
+            "value" : 1
+          }
+        },
+        {
+          "by" : "scenario",
+          "groups" : [
+            {
+              "denominator" : 5,
+              "key" : "tiny",
+              "numerator" : 5,
+              "value" : 1
+            }
+          ],
+          "macro" : 1,
+          "micro" : 1,
+          "worst" : {
+            "denominator" : 5,
+            "key" : "tiny",
+            "numerator" : 5,
+            "value" : 1
+          }
+        }
+      ],
+      "conditions" : "正式采集器，事件触发 + 10 秒定时兜底；Apple Vision 识别",
+      "datasets" : [
+        "tiny"
+      ],
+      "denominator" : 5,
+      "groundTruth" : "construction",
+      "interval" : [
+        0.56551753134060712,
+        1
+      ],
+      "key" : "completeness.capture.text_coverage",
+      "metric" : "completeness.capture.text_coverage",
+      "n" : 5,
+      "numerator" : 5,
+      "status" : "measured",
+      "value" : 1
+    },
+    {
+      "breakdowns" : [
+        {
+          "by" : "app",
+          "groups" : [
+            {
+              "denominator" : 2,
+              "key" : "Slack",
+              "numerator" : 2,
+              "value" : 1
+            },
+            {
+              "denominator" : 1,
+              "key" : "通知中心",
+              "numerator" : 1,
+              "value" : 1
+            }
+          ],
+          "macro" : 1,
+          "micro" : 1,
+          "worst" : {
+            "denominator" : 2,
+            "key" : "Slack",
+            "numerator" : 2,
+            "value" : 1
+          }
+        },
+        {
+          "by" : "display",
+          "groups" : [
+            {
+              "denominator" : 3,
+              "key" : "display 1",
+              "numerator" : 3,
+              "value" : 1
+            }
+          ],
+          "macro" : 1,
+          "micro" : 1,
+          "worst" : {
+            "denominator" : 3,
+            "key" : "display 1",
+            "numerator" : 3,
+            "value" : 1
+          }
+        },
+        {
+          "by" : "scenario",
+          "groups" : [
+            {
+              "denominator" : 3,
+              "key" : "tiny",
+              "numerator" : 3,
+              "value" : 1
+            }
+          ],
+          "macro" : 1,
+          "micro" : 1,
+          "worst" : {
+            "denominator" : 3,
+            "key" : "tiny",
+            "numerator" : 3,
+            "value" : 1
+          }
+        }
+      ],
+      "conditions" : "正式采集器，事件触发 + 10 秒定时兜底；Apple Vision 识别",
+      "datasets" : [
+        "tiny"
+      ],
+      "denominator" : 3,
+      "groundTruth" : "construction",
+      "interval" : [
+        0.43850296436068037,
+        1
+      ],
+      "key" : "completeness.capture.background_coverage",
+      "metric" : "completeness.capture.background_coverage",
+      "n" : 3,
+      "numerator" : 3,
+      "status" : "measured",
+      "value" : 1
+    },
+    {
+      "breakdowns" : [
+        {
+          "by" : "app",
+          "groups" : [
+            {
+              "denominator" : 2,
+              "key" : "Slack",
+              "numerator" : 2,
+              "value" : 1
+            },
+            {
+              "denominator" : 2,
+              "key" : "微信",
+              "numerator" : 2,
+              "value" : 1
+            },
+            {
+              "denominator" : 1,
+              "key" : "通知中心",
+              "numerator" : 1,
+              "value" : 1
+            }
+          ],
+          "macro" : 1,
+          "micro" : 1,
+          "worst" : {
+            "denominator" : 2,
+            "key" : "Slack",
+            "numerator" : 2,
+            "value" : 1
+          }
+        },
+        {
+          "by" : "mode",
+          "groups" : [
+            {
+              "denominator" : 5,
+              "key" : "perception",
+              "numerator" : 5,
+              "value" : 1
+            }
+          ],
+          "macro" : 1,
+          "micro" : 1,
+          "worst" : {
+            "denominator" : 5,
+            "key" : "perception",
+            "numerator" : 5,
+            "value" : 1
+          }
+        },
+        {
+          "by" : "scenario",
+          "groups" : [
+            {
+              "denominator" : 5,
+              "key" : "tiny",
+              "numerator" : 5,
+              "value" : 1
+            }
+          ],
+          "macro" : 1,
+          "micro" : 1,
+          "worst" : {
+            "denominator" : 5,
+            "key" : "tiny",
+            "numerator" : 5,
+            "value" : 1
+          }
+        }
+      ],
+      "datasets" : [
+        "tiny"
+      ],
+      "denominator" : 5,
+      "groundTruth" : "construction",
+      "interval" : [
+        0.56551753134060712,
+        1
+      ],
+      "key" : "completeness.retention.store_retention",
+      "metric" : "completeness.retention.store_retention",
+      "n" : 5,
+      "numerator" : 5,
+      "status" : "measured",
+      "value" : 1
+    },
+    {
+      "breakdowns" : [
+        {
+          "by" : "app",
+          "groups" : [
+            {
+              "denominator" : 9,
+              "key" : "Slack",
+              "numerator" : 0,
+              "value" : 0
+            },
+            {
+              "denominator" : 7,
+              "key" : "微信",
+              "numerator" : 0,
+              "value" : 0
+            }
+          ],
+          "macro" : 0,
+          "micro" : 0,
+          "worst" : {
+            "denominator" : 9,
+            "key" : "Slack",
+            "numerator" : 0,
+            "value" : 0
+          }
+        },
+        {
+          "by" : "scenario",
+          "groups" : [
+            {
+              "denominator" : 16,
+              "key" : "tiny",
+              "numerator" : 0,
+              "value" : 0
+            }
+          ],
+          "macro" : 0,
+          "micro" : 0,
+          "worst" : {
+            "denominator" : 16,
+            "key" : "tiny",
+            "numerator" : 0,
+            "value" : 0
+          }
+        }
+      ],
+      "datasets" : [
+        "tiny"
+      ],
+      "denominator" : 16,
+      "groundTruth" : "construction",
+      "interval" : [
+        0,
+        0.19360768299740491
+      ],
+      "key" : "completeness.retention.dedup_false_drop",
+      "metric" : "completeness.retention.dedup_false_drop",
+      "n" : 16,
+      "note" : "逐行原样比对（归一化空白与全半角）；被脱敏规则命中的行不计入",
+      "numerator" : 0,
+      "status" : "measured",
+      "value" : 0
+    },
+    {
+      "breakdowns" : [
+        {
+          "by" : "app",
+          "groups" : [
+            {
+              "denominator" : 2,
+              "key" : "Slack",
+              "numerator" : 2,
+              "value" : 1
+            },
+            {
+              "denominator" : 1,
+              "key" : "微信",
+              "numerator" : 1,
+              "value" : 1
+            },
+            {
+              "denominator" : 1,
+              "key" : "通知中心",
+              "numerator" : 0,
+              "value" : 0
+            }
+          ],
+          "macro" : 0.66666666666666663,
+          "micro" : 0.75,
+          "worst" : {
+            "denominator" : 1,
+            "key" : "通知中心",
+            "numerator" : 0,
+            "value" : 0
+          }
+        },
+        {
+          "by" : "scenario",
+          "groups" : [
+            {
+              "denominator" : 4,
+              "key" : "tiny",
+              "numerator" : 3,
+              "value" : 0.75
+            }
+          ],
+          "macro" : 0.75,
+          "micro" : 0.75,
+          "worst" : {
+            "denominator" : 4,
+            "key" : "tiny",
+            "numerator" : 3,
+            "value" : 0.75
+          }
+        }
+      ],
+      "conditions" : "概览预算 6000 字符；按增量运行的节奏每 20 分钟一段",
+      "datasets" : [
+        "tiny"
+      ],
+      "denominator" : 4,
+      "groundTruth" : "construction",
+      "interval" : [
+        0.30064184009690809,
+        0.95441273970463103
+      ],
+      "key" : "completeness.accessibility.overview_direct",
+      "metric" : "completeness.accessibility.overview_direct",
+      "n" : 4,
+      "numerator" : 3,
+      "status" : "measured",
+      "value" : 0.75
+    },
+    {
+      "breakdowns" : [
+        {
+          "by" : "app",
+          "groups" : [
+            {
+              "denominator" : 2,
+              "key" : "Slack",
+              "numerator" : 2,
+              "value" : 1
+            },
+            {
+              "denominator" : 1,
+              "key" : "微信",
+              "numerator" : 1,
+              "value" : 1
+            },
+            {
+              "denominator" : 1,
+              "key" : "通知中心",
+              "numerator" : 0,
+              "value" : 0
+            }
+          ],
+          "macro" : 0.66666666666666663,
+          "micro" : 0.75,
+          "worst" : {
+            "denominator" : 1,
+            "key" : "通知中心",
+            "numerator" : 0,
+            "value" : 0
+          }
+        },
+        {
+          "by" : "scenario",
+          "groups" : [
+            {
+              "denominator" : 4,
+              "key" : "tiny",
+              "numerator" : 3,
+              "value" : 0.75
+            }
+          ],
+          "macro" : 0.75,
+          "micro" : 0.75,
+          "worst" : {
+            "denominator" : 4,
+            "key" : "tiny",
+            "numerator" : 3,
+            "value" : 0.75
+          }
+        }
+      ],
+      "conditions" : "概览预算 6000 字符；整个场景一次（积压时的情形）",
+      "datasets" : [
+        "tiny"
+      ],
+      "denominator" : 4,
+      "groundTruth" : "construction",
+      "interval" : [
+        0.30064184009690809,
+        0.95441273970463103
+      ],
+      "key" : "completeness.accessibility.overview_direct[整个场景一次]",
+      "metric" : "completeness.accessibility.overview_direct",
+      "n" : 4,
+      "numerator" : 3,
+      "status" : "measured",
+      "value" : 0.75,
+      "variant" : "整个场景一次"
+    },
+    {
+      "breakdowns" : [
+        {
+          "by" : "app",
+          "groups" : [
+            {
+              "denominator" : 2,
+              "key" : "Slack",
+              "numerator" : 2,
+              "value" : 1
+            },
+            {
+              "denominator" : 1,
+              "key" : "微信",
+              "numerator" : 1,
+              "value" : 1
+            },
+            {
+              "denominator" : 1,
+              "key" : "通知中心",
+              "numerator" : 0,
+              "value" : 0
+            }
+          ],
+          "macro" : 0.66666666666666663,
+          "micro" : 0.75,
+          "worst" : {
+            "denominator" : 1,
+            "key" : "通知中心",
+            "numerator" : 0,
+            "value" : 0
+          }
+        },
+        {
+          "by" : "scenario",
+          "groups" : [
+            {
+              "denominator" : 4,
+              "key" : "tiny",
+              "numerator" : 3,
+              "value" : 0.75
+            }
+          ],
+          "macro" : 0.75,
+          "micro" : 0.75,
+          "worst" : {
+            "denominator" : 4,
+            "key" : "tiny",
+            "numerator" : 3,
+            "value" : 0.75
+          }
+        }
+      ],
+      "conditions" : "概览预算 6000 字符；按增量运行的节奏每 20 分钟一段",
+      "datasets" : [
+        "tiny"
+      ],
+      "denominator" : 4,
+      "groundTruth" : "construction",
+      "interval" : [
+        0.30064184009690809,
+        0.95441273970463103
+      ],
+      "key" : "completeness.accessibility.overview_one_hop",
+      "metric" : "completeness.accessibility.overview_one_hop",
+      "n" : 4,
+      "numerator" : 3,
+      "status" : "measured",
+      "value" : 0.75
+    },
+    {
+      "breakdowns" : [
+        {
+          "by" : "app",
+          "groups" : [
+            {
+              "denominator" : 2,
+              "key" : "Slack",
+              "numerator" : 2,
+              "value" : 1
+            },
+            {
+              "denominator" : 1,
+              "key" : "微信",
+              "numerator" : 1,
+              "value" : 1
+            },
+            {
+              "denominator" : 1,
+              "key" : "通知中心",
+              "numerator" : 0,
+              "value" : 0
+            }
+          ],
+          "macro" : 0.66666666666666663,
+          "micro" : 0.75,
+          "worst" : {
+            "denominator" : 1,
+            "key" : "通知中心",
+            "numerator" : 0,
+            "value" : 0
+          }
+        },
+        {
+          "by" : "scenario",
+          "groups" : [
+            {
+              "denominator" : 4,
+              "key" : "tiny",
+              "numerator" : 3,
+              "value" : 0.75
+            }
+          ],
+          "macro" : 0.75,
+          "micro" : 0.75,
+          "worst" : {
+            "denominator" : 4,
+            "key" : "tiny",
+            "numerator" : 3,
+            "value" : 0.75
+          }
+        }
+      ],
+      "conditions" : "概览预算 6000 字符；整个场景一次（积压时的情形）",
+      "datasets" : [
+        "tiny"
+      ],
+      "denominator" : 4,
+      "groundTruth" : "construction",
+      "interval" : [
+        0.30064184009690809,
+        0.95441273970463103
+      ],
+      "key" : "completeness.accessibility.overview_one_hop[整个场景一次]",
+      "metric" : "completeness.accessibility.overview_one_hop",
+      "n" : 4,
+      "numerator" : 3,
+      "status" : "measured",
+      "value" : 0.75,
+      "variant" : "整个场景一次"
+    },
+    {
+      "breakdowns" : [
+        {
+          "by" : "scenario",
+          "groups" : [
+            {
+              "denominator" : 1,
+              "key" : "tiny",
+              "numerator" : 1,
+              "value" : 1
+            }
+          ],
+          "macro" : 1,
+          "micro" : 1,
+          "worst" : {
+            "denominator" : 1,
+            "key" : "tiny",
+            "numerator" : 1,
+            "value" : 1
+          }
+        }
+      ],
+      "conditions" : "searchObservations，关键词任一命中（match = any）",
+      "datasets" : [
+        "tiny"
+      ],
+      "denominator" : 1,
+      "groundTruth" : "construction",
+      "interval" : [
+        0.20654931179180269,
+        1
+      ],
+      "key" : "completeness.accessibility.search_hit_at_k[K=1]",
+      "metric" : "completeness.accessibility.search_hit_at_k",
+      "n" : 1,
+      "numerator" : 1,
+      "status" : "measured",
+      "value" : 1,
+      "variant" : "K=1"
+    },
+    {
+      "breakdowns" : [
+
+      ],
+      "conditions" : "searchObservations，关键词任一命中（match = any）",
+      "datasets" : [
+        "tiny"
+      ],
+      "distribution" : {
+        "max" : 1,
+        "mean" : 1,
+        "min" : 1,
+        "n" : 1,
+        "p50" : 1,
+        "p95" : 1
+      },
+      "groundTruth" : "construction",
+      "key" : "completeness.accessibility.search_recall_at_k[K=1]",
+      "metric" : "completeness.accessibility.search_recall_at_k",
+      "n" : 1,
+      "note" : "每题的相关内容 1–1 条（共 1 条）；K 小于相关内容数的题，Recall@K 到不了 1",
+      "status" : "measured",
+      "value" : 1,
+      "variant" : "K=1"
+    },
+    {
+      "breakdowns" : [
+        {
+          "by" : "scenario",
+          "groups" : [
+            {
+              "denominator" : 1,
+              "key" : "tiny",
+              "numerator" : 1,
+              "value" : 1
+            }
+          ],
+          "macro" : 1,
+          "micro" : 1,
+          "worst" : {
+            "denominator" : 1,
+            "key" : "tiny",
+            "numerator" : 1,
+            "value" : 1
+          }
+        }
+      ],
+      "conditions" : "searchObservations，关键词任一命中（match = any）",
+      "datasets" : [
+        "tiny"
+      ],
+      "denominator" : 1,
+      "groundTruth" : "construction",
+      "interval" : [
+        0.20654931179180269,
+        1
+      ],
+      "key" : "completeness.accessibility.search_hit_at_k[K=5]",
+      "metric" : "completeness.accessibility.search_hit_at_k",
+      "n" : 1,
+      "numerator" : 1,
+      "status" : "measured",
+      "value" : 1,
+      "variant" : "K=5"
+    },
+    {
+      "breakdowns" : [
+
+      ],
+      "conditions" : "searchObservations，关键词任一命中（match = any）",
+      "datasets" : [
+        "tiny"
+      ],
+      "distribution" : {
+        "max" : 1,
+        "mean" : 1,
+        "min" : 1,
+        "n" : 1,
+        "p50" : 1,
+        "p95" : 1
+      },
+      "groundTruth" : "construction",
+      "key" : "completeness.accessibility.search_recall_at_k[K=5]",
+      "metric" : "completeness.accessibility.search_recall_at_k",
+      "n" : 1,
+      "note" : "每题的相关内容 1–1 条（共 1 条）；K 小于相关内容数的题，Recall@K 到不了 1",
+      "status" : "measured",
+      "value" : 1,
+      "variant" : "K=5"
+    },
+    {
+      "breakdowns" : [
+        {
+          "by" : "scenario",
+          "groups" : [
+            {
+              "denominator" : 1,
+              "key" : "tiny",
+              "numerator" : 1,
+              "value" : 1
+            }
+          ],
+          "macro" : 1,
+          "micro" : 1,
+          "worst" : {
+            "denominator" : 1,
+            "key" : "tiny",
+            "numerator" : 1,
+            "value" : 1
+          }
+        }
+      ],
+      "conditions" : "searchObservations，关键词任一命中（match = any）",
+      "datasets" : [
+        "tiny"
+      ],
+      "denominator" : 1,
+      "groundTruth" : "construction",
+      "interval" : [
+        0.20654931179180269,
+        1
+      ],
+      "key" : "completeness.accessibility.search_hit_at_k[K=10]",
+      "metric" : "completeness.accessibility.search_hit_at_k",
+      "n" : 1,
+      "numerator" : 1,
+      "status" : "measured",
+      "value" : 1,
+      "variant" : "K=10"
+    },
+    {
+      "breakdowns" : [
+
+      ],
+      "conditions" : "searchObservations，关键词任一命中（match = any）",
+      "datasets" : [
+        "tiny"
+      ],
+      "distribution" : {
+        "max" : 1,
+        "mean" : 1,
+        "min" : 1,
+        "n" : 1,
+        "p50" : 1,
+        "p95" : 1
+      },
+      "groundTruth" : "construction",
+      "key" : "completeness.accessibility.search_recall_at_k[K=10]",
+      "metric" : "completeness.accessibility.search_recall_at_k",
+      "n" : 1,
+      "note" : "每题的相关内容 1–1 条（共 1 条）；K 小于相关内容数的题，Recall@K 到不了 1",
+      "status" : "measured",
+      "value" : 1,
+      "variant" : "K=10"
+    },
+    {
+      "breakdowns" : [
+        {
+          "by" : "app",
+          "groups" : [
+            {
+              "denominator" : 2,
+              "key" : "Slack",
+              "numerator" : 2,
+              "value" : 1
+            },
+            {
+              "denominator" : 2,
+              "key" : "微信",
+              "numerator" : 2,
+              "value" : 1
+            },
+            {
+              "denominator" : 1,
+              "key" : "通知中心",
+              "numerator" : 0,
+              "value" : 0
+            }
+          ],
+          "macro" : 0.66666666666666663,
+          "micro" : 0.80000000000000004,
+          "worst" : {
+            "denominator" : 1,
+            "key" : "通知中心",
+            "numerator" : 0,
+            "value" : 0
+          }
+        },
+        {
+          "by" : "scenario",
+          "groups" : [
+            {
+              "denominator" : 5,
+              "key" : "tiny",
+              "numerator" : 4,
+              "value" : 0.80000000000000004
+            }
+          ],
+          "macro" : 0.80000000000000004,
+          "micro" : 0.80000000000000004,
+          "worst" : {
+            "denominator" : 5,
+            "key" : "tiny",
+            "numerator" : 4,
+            "value" : 0.80000000000000004
+          }
+        }
+      ],
+      "datasets" : [
+        "tiny"
+      ],
+      "denominator" : 5,
+      "groundTruth" : "construction",
+      "interval" : [
+        0.37553462702999502,
+        0.96377589177436929
+      ],
+      "key" : "correctness.attribution.app[阶段=感知输出]",
+      "metric" : "correctness.attribution.app",
+      "n" : 5,
+      "numerator" : 4,
+      "status" : "measured",
+      "value" : 0.80000000000000004,
+      "variant" : "阶段=感知输出"
+    },
+    {
+      "breakdowns" : [
+        {
+          "by" : "app",
+          "groups" : [
+            {
+              "denominator" : 2,
+              "key" : "Slack",
+              "numerator" : 2,
+              "value" : 1
+            },
+            {
+              "denominator" : 2,
+              "key" : "微信",
+              "numerator" : 2,
+              "value" : 1
+            },
+            {
+              "denominator" : 1,
+              "key" : "通知中心",
+              "numerator" : 0,
+              "value" : 0
+            }
+          ],
+          "macro" : 0.66666666666666663,
+          "micro" : 0.80000000000000004,
+          "worst" : {
+            "denominator" : 1,
+            "key" : "通知中心",
+            "numerator" : 0,
+            "value" : 0
+          }
+        },
+        {
+          "by" : "scenario",
+          "groups" : [
+            {
+              "denominator" : 5,
+              "key" : "tiny",
+              "numerator" : 4,
+              "value" : 0.80000000000000004
+            }
+          ],
+          "macro" : 0.80000000000000004,
+          "micro" : 0.80000000000000004,
+          "worst" : {
+            "denominator" : 5,
+            "key" : "tiny",
+            "numerator" : 4,
+            "value" : 0.80000000000000004
+          }
+        }
+      ],
+      "datasets" : [
+        "tiny"
+      ],
+      "denominator" : 5,
+      "groundTruth" : "construction",
+      "interval" : [
+        0.37553462702999502,
+        0.96377589177436929
+      ],
+      "key" : "correctness.attribution.window[阶段=感知输出]",
+      "metric" : "correctness.attribution.window",
+      "n" : 5,
+      "numerator" : 4,
+      "status" : "measured",
+      "value" : 0.80000000000000004,
+      "variant" : "阶段=感知输出"
+    },
+    {
+      "breakdowns" : [
+        {
+          "by" : "app",
+          "groups" : [
+            {
+              "denominator" : 2,
+              "key" : "Slack",
+              "numerator" : 2,
+              "value" : 1
+            },
+            {
+              "denominator" : 2,
+              "key" : "微信",
+              "numerator" : 2,
+              "value" : 1
+            }
+          ],
+          "macro" : 1,
+          "micro" : 1,
+          "worst" : {
+            "denominator" : 2,
+            "key" : "Slack",
+            "numerator" : 2,
+            "value" : 1
+          }
+        },
+        {
+          "by" : "scenario",
+          "groups" : [
+            {
+              "denominator" : 4,
+              "key" : "tiny",
+              "numerator" : 4,
+              "value" : 1
+            }
+          ],
+          "macro" : 1,
+          "micro" : 1,
+          "worst" : {
+            "denominator" : 4,
+            "key" : "tiny",
+            "numerator" : 4,
+            "value" : 1
+          }
+        }
+      ],
+      "datasets" : [
+        "tiny"
+      ],
+      "denominator" : 4,
+      "groundTruth" : "construction",
+      "interval" : [
+        0.51010915960307857,
+        0.99999999999999989
+      ],
+      "key" : "correctness.attribution.conversation[阶段=感知输出]",
+      "metric" : "correctness.attribution.conversation",
+      "n" : 4,
+      "numerator" : 4,
+      "status" : "measured",
+      "value" : 1,
+      "variant" : "阶段=感知输出"
+    },
+    {
+      "breakdowns" : [
+        {
+          "by" : "app",
+          "groups" : [
+            {
+              "denominator" : 2,
+              "key" : "Slack",
+              "numerator" : 2,
+              "value" : 1
+            },
+            {
+              "denominator" : 2,
+              "key" : "微信",
+              "numerator" : 2,
+              "value" : 1
+            },
+            {
+              "denominator" : 1,
+              "key" : "通知中心",
+              "numerator" : 0,
+              "value" : 0
+            }
+          ],
+          "macro" : 0.66666666666666663,
+          "micro" : 0.80000000000000004,
+          "worst" : {
+            "denominator" : 1,
+            "key" : "通知中心",
+            "numerator" : 0,
+            "value" : 0
+          }
+        },
+        {
+          "by" : "scenario",
+          "groups" : [
+            {
+              "denominator" : 5,
+              "key" : "tiny",
+              "numerator" : 4,
+              "value" : 0.80000000000000004
+            }
+          ],
+          "macro" : 0.80000000000000004,
+          "micro" : 0.80000000000000004,
+          "worst" : {
+            "denominator" : 5,
+            "key" : "tiny",
+            "numerator" : 4,
+            "value" : 0.80000000000000004
+          }
+        }
+      ],
+      "datasets" : [
+        "tiny"
+      ],
+      "denominator" : 5,
+      "groundTruth" : "construction",
+      "interval" : [
+        0.37553462702999502,
+        0.96377589177436929
+      ],
+      "key" : "correctness.attribution.app[阶段=入库]",
+      "metric" : "correctness.attribution.app",
+      "n" : 5,
+      "numerator" : 4,
+      "status" : "measured",
+      "value" : 0.80000000000000004,
+      "variant" : "阶段=入库"
+    },
+    {
+      "breakdowns" : [
+        {
+          "by" : "app",
+          "groups" : [
+            {
+              "denominator" : 2,
+              "key" : "Slack",
+              "numerator" : 2,
+              "value" : 1
+            },
+            {
+              "denominator" : 2,
+              "key" : "微信",
+              "numerator" : 2,
+              "value" : 1
+            },
+            {
+              "denominator" : 1,
+              "key" : "通知中心",
+              "numerator" : 0,
+              "value" : 0
+            }
+          ],
+          "macro" : 0.66666666666666663,
+          "micro" : 0.80000000000000004,
+          "worst" : {
+            "denominator" : 1,
+            "key" : "通知中心",
+            "numerator" : 0,
+            "value" : 0
+          }
+        },
+        {
+          "by" : "scenario",
+          "groups" : [
+            {
+              "denominator" : 5,
+              "key" : "tiny",
+              "numerator" : 4,
+              "value" : 0.80000000000000004
+            }
+          ],
+          "macro" : 0.80000000000000004,
+          "micro" : 0.80000000000000004,
+          "worst" : {
+            "denominator" : 5,
+            "key" : "tiny",
+            "numerator" : 4,
+            "value" : 0.80000000000000004
+          }
+        }
+      ],
+      "datasets" : [
+        "tiny"
+      ],
+      "denominator" : 5,
+      "groundTruth" : "construction",
+      "interval" : [
+        0.37553462702999502,
+        0.96377589177436929
+      ],
+      "key" : "correctness.attribution.window[阶段=入库]",
+      "metric" : "correctness.attribution.window",
+      "n" : 5,
+      "numerator" : 4,
+      "status" : "measured",
+      "value" : 0.80000000000000004,
+      "variant" : "阶段=入库"
+    },
+    {
+      "breakdowns" : [
+        {
+          "by" : "app",
+          "groups" : [
+            {
+              "denominator" : 2,
+              "key" : "Slack",
+              "numerator" : 2,
+              "value" : 1
+            },
+            {
+              "denominator" : 2,
+              "key" : "微信",
+              "numerator" : 2,
+              "value" : 1
+            }
+          ],
+          "macro" : 1,
+          "micro" : 1,
+          "worst" : {
+            "denominator" : 2,
+            "key" : "Slack",
+            "numerator" : 2,
+            "value" : 1
+          }
+        },
+        {
+          "by" : "scenario",
+          "groups" : [
+            {
+              "denominator" : 4,
+              "key" : "tiny",
+              "numerator" : 4,
+              "value" : 1
+            }
+          ],
+          "macro" : 1,
+          "micro" : 1,
+          "worst" : {
+            "denominator" : 4,
+            "key" : "tiny",
+            "numerator" : 4,
+            "value" : 1
+          }
+        }
+      ],
+      "datasets" : [
+        "tiny"
+      ],
+      "denominator" : 4,
+      "groundTruth" : "construction",
+      "interval" : [
+        0.51010915960307857,
+        0.99999999999999989
+      ],
+      "key" : "correctness.attribution.conversation[阶段=入库]",
+      "metric" : "correctness.attribution.conversation",
+      "n" : 4,
+      "numerator" : 4,
+      "status" : "measured",
+      "value" : 1,
+      "variant" : "阶段=入库"
+    },
+    {
+      "breakdowns" : [
+        {
+          "by" : "app",
+          "groups" : [
+            {
+              "denominator" : 2,
+              "key" : "Slack",
+              "numerator" : 2,
+              "value" : 1
+            },
+            {
+              "denominator" : 2,
+              "key" : "微信",
+              "numerator" : 2,
+              "value" : 1
+            }
+          ],
+          "macro" : 1,
+          "micro" : 1,
+          "worst" : {
+            "denominator" : 2,
+            "key" : "Slack",
+            "numerator" : 2,
+            "value" : 1
+          }
+        },
+        {
+          "by" : "scenario",
+          "groups" : [
+            {
+              "denominator" : 4,
+              "key" : "tiny",
+              "numerator" : 4,
+              "value" : 1
+            }
+          ],
+          "macro" : 1,
+          "micro" : 1,
+          "worst" : {
+            "denominator" : 4,
+            "key" : "tiny",
+            "numerator" : 4,
+            "value" : 1
+          }
+        }
+      ],
+      "datasets" : [
+        "tiny"
+      ],
+      "denominator" : 4,
+      "groundTruth" : "construction",
+      "interval" : [
+        0.51010915960307857,
+        0.99999999999999989
+      ],
+      "key" : "correctness.attribution.app[阶段=概览]",
+      "metric" : "correctness.attribution.app",
+      "n" : 4,
+      "numerator" : 4,
+      "status" : "measured",
+      "value" : 1,
+      "variant" : "阶段=概览"
+    },
+    {
+      "breakdowns" : [
+        {
+          "by" : "app",
+          "groups" : [
+            {
+              "denominator" : 2,
+              "key" : "Slack",
+              "numerator" : 2,
+              "value" : 1
+            },
+            {
+              "denominator" : 2,
+              "key" : "微信",
+              "numerator" : 2,
+              "value" : 1
+            }
+          ],
+          "macro" : 1,
+          "micro" : 1,
+          "worst" : {
+            "denominator" : 2,
+            "key" : "Slack",
+            "numerator" : 2,
+            "value" : 1
+          }
+        },
+        {
+          "by" : "scenario",
+          "groups" : [
+            {
+              "denominator" : 4,
+              "key" : "tiny",
+              "numerator" : 4,
+              "value" : 1
+            }
+          ],
+          "macro" : 1,
+          "micro" : 1,
+          "worst" : {
+            "denominator" : 4,
+            "key" : "tiny",
+            "numerator" : 4,
+            "value" : 1
+          }
+        }
+      ],
+      "datasets" : [
+        "tiny"
+      ],
+      "denominator" : 4,
+      "groundTruth" : "construction",
+      "interval" : [
+        0.51010915960307857,
+        0.99999999999999989
+      ],
+      "key" : "correctness.attribution.window[阶段=概览]",
+      "metric" : "correctness.attribution.window",
+      "n" : 4,
+      "numerator" : 4,
+      "status" : "measured",
+      "value" : 1,
+      "variant" : "阶段=概览"
+    },
+    {
+      "breakdowns" : [
+        {
+          "by" : "app",
+          "groups" : [
+            {
+              "denominator" : 2,
+              "key" : "Slack",
+              "numerator" : 2,
+              "value" : 1
+            },
+            {
+              "denominator" : 2,
+              "key" : "微信",
+              "numerator" : 2,
+              "value" : 1
+            }
+          ],
+          "macro" : 1,
+          "micro" : 1,
+          "worst" : {
+            "denominator" : 2,
+            "key" : "Slack",
+            "numerator" : 2,
+            "value" : 1
+          }
+        },
+        {
+          "by" : "scenario",
+          "groups" : [
+            {
+              "denominator" : 4,
+              "key" : "tiny",
+              "numerator" : 4,
+              "value" : 1
+            }
+          ],
+          "macro" : 1,
+          "micro" : 1,
+          "worst" : {
+            "denominator" : 4,
+            "key" : "tiny",
+            "numerator" : 4,
+            "value" : 1
+          }
+        }
+      ],
+      "datasets" : [
+        "tiny"
+      ],
+      "denominator" : 4,
+      "groundTruth" : "construction",
+      "interval" : [
+        0.51010915960307857,
+        0.99999999999999989
+      ],
+      "key" : "correctness.attribution.conversation[阶段=概览]",
+      "metric" : "correctness.attribution.conversation",
+      "n" : 4,
+      "numerator" : 4,
+      "status" : "measured",
+      "value" : 1,
+      "variant" : "阶段=概览"
+    },
+    {
+      "breakdowns" : [
+
+      ],
+      "datasets" : [
+        "tiny"
+      ],
+      "distribution" : {
+        "max" : 0.79999995231628418,
+        "mean" : 0.79999995231628418,
+        "min" : 0.79999995231628418,
+        "n" : 4,
+        "p50" : 0.79999995231628418,
+        "p95" : 0.79999995231628418,
+        "sd" : 0
+      },
+      "groundTruth" : "construction",
+      "key" : "correctness.attribution.time_error[阶段=入库]",
+      "metric" : "correctness.attribution.time_error",
+      "n" : 4,
+      "note" : "场景时间：包含采集延迟",
+      "status" : "measured",
+      "value" : 0.79999995231628418,
+      "variant" : "阶段=入库"
+    },
+    {
+      "breakdowns" : [
+
+      ],
+      "datasets" : [
+
+      ],
+      "groundTruth" : "authored",
+      "key" : "correctness.attribution.person",
+      "metric" : "correctness.attribution.person",
+      "note" : "没有选择记忆生成引擎（--engine claude|mlx）",
+      "status" : "notMeasured"
+    },
+    {
+      "breakdowns" : [
+
+      ],
+      "datasets" : [
+
+      ],
+      "groundTruth" : "authored",
+      "key" : "correctness.attribution.project",
+      "metric" : "correctness.attribution.project",
+      "note" : "没有选择记忆生成引擎（--engine claude|mlx）",
+      "status" : "notMeasured"
+    },
+    {
+      "breakdowns" : [
+
+      ],
+      "datasets" : [
+
+      ],
+      "groundTruth" : "authored",
+      "key" : "correctness.attribution.actor",
+      "metric" : "correctness.attribution.actor",
+      "note" : "没有选择记忆生成引擎（--engine claude|mlx）",
+      "status" : "notMeasured"
+    },
+    {
+      "breakdowns" : [
+
+      ],
+      "datasets" : [
+
+      ],
+      "groundTruth" : "authored",
+      "key" : "correctness.attribution.state",
+      "metric" : "correctness.attribution.state",
+      "note" : "没有选择记忆生成引擎（--engine claude|mlx）",
+      "status" : "notMeasured"
+    },
+    {
+      "breakdowns" : [
+
+      ],
+      "datasets" : [
+
+      ],
+      "groundTruth" : "construction",
+      "key" : "correctness.attribution.time_error[阶段=活动记录]",
+      "metric" : "correctness.attribution.time_error",
+      "note" : "没有选择记忆生成引擎（--engine claude|mlx）",
+      "status" : "notMeasured",
+      "variant" : "阶段=活动记录"
+    },
+    {
+      "breakdowns" : [
+
+      ],
+      "conditions" : "每小时屏幕活动；评测机器上测得",
+      "datasets" : [
+        "tiny"
+      ],
+      "groundTruth" : "measured",
+      "key" : "efficiency.compute.cpu_time[阶段=perception+bridge+store]",
+      "masked" : true,
+      "metric" : "efficiency.compute.cpu_time",
+      "n" : 1,
+      "status" : "measured",
+      "variant" : "阶段=perception+bridge+store"
+    },
+    {
+      "breakdowns" : [
+
+      ],
+      "conditions" : "进程 phys_footprint，每 100 ms 采样",
+      "datasets" : [
+        "tiny"
+      ],
+      "groundTruth" : "measured",
+      "key" : "efficiency.compute.memory_average[阶段=perception+bridge+store]",
+      "masked" : true,
+      "metric" : "efficiency.compute.memory_average",
+      "n" : 1,
+      "status" : "measured",
+      "variant" : "阶段=perception+bridge+store"
+    },
+    {
+      "breakdowns" : [
+
+      ],
+      "conditions" : "进程 phys_footprint，每 100 ms 采样",
+      "datasets" : [
+        "tiny"
+      ],
+      "groundTruth" : "measured",
+      "key" : "efficiency.compute.memory_peak[阶段=perception+bridge+store]",
+      "masked" : true,
+      "metric" : "efficiency.compute.memory_peak",
+      "n" : 1,
+      "status" : "measured",
+      "variant" : "阶段=perception+bridge+store"
+    },
+    {
+      "breakdowns" : [
+
+      ],
+      "conditions" : "每小时屏幕活动；评测机器上测得",
+      "datasets" : [
+        "tiny"
+      ],
+      "groundTruth" : "measured",
+      "key" : "efficiency.compute.cpu_time[阶段=overview]",
+      "masked" : true,
+      "metric" : "efficiency.compute.cpu_time",
+      "n" : 1,
+      "status" : "measured",
+      "variant" : "阶段=overview"
+    },
+    {
+      "breakdowns" : [
+
+      ],
+      "conditions" : "进程 phys_footprint，每 100 ms 采样",
+      "datasets" : [
+        "tiny"
+      ],
+      "groundTruth" : "measured",
+      "key" : "efficiency.compute.memory_average[阶段=overview]",
+      "masked" : true,
+      "metric" : "efficiency.compute.memory_average",
+      "n" : 1,
+      "status" : "measured",
+      "variant" : "阶段=overview"
+    },
+    {
+      "breakdowns" : [
+
+      ],
+      "conditions" : "进程 phys_footprint，每 100 ms 采样",
+      "datasets" : [
+        "tiny"
+      ],
+      "groundTruth" : "measured",
+      "key" : "efficiency.compute.memory_peak[阶段=overview]",
+      "masked" : true,
+      "metric" : "efficiency.compute.memory_peak",
+      "n" : 1,
+      "status" : "measured",
+      "variant" : "阶段=overview"
+    },
+    {
+      "breakdowns" : [
+
+      ],
+      "conditions" : "每小时屏幕活动；评测机器上测得",
+      "datasets" : [
+        "tiny"
+      ],
+      "groundTruth" : "measured",
+      "key" : "efficiency.compute.cpu_time[阶段=search]",
+      "masked" : true,
+      "metric" : "efficiency.compute.cpu_time",
+      "n" : 1,
+      "status" : "measured",
+      "variant" : "阶段=search"
+    },
+    {
+      "breakdowns" : [
+
+      ],
+      "conditions" : "进程 phys_footprint，每 100 ms 采样",
+      "datasets" : [
+        "tiny"
+      ],
+      "groundTruth" : "measured",
+      "key" : "efficiency.compute.memory_average[阶段=search]",
+      "masked" : true,
+      "metric" : "efficiency.compute.memory_average",
+      "n" : 1,
+      "status" : "measured",
+      "variant" : "阶段=search"
+    },
+    {
+      "breakdowns" : [
+
+      ],
+      "conditions" : "进程 phys_footprint，每 100 ms 采样",
+      "datasets" : [
+        "tiny"
+      ],
+      "groundTruth" : "measured",
+      "key" : "efficiency.compute.memory_peak[阶段=search]",
+      "masked" : true,
+      "metric" : "efficiency.compute.memory_peak",
+      "n" : 1,
+      "status" : "measured",
+      "variant" : "阶段=search"
+    },
+    {
+      "breakdowns" : [
+
+      ],
+      "datasets" : [
+
+      ],
+      "groundTruth" : "measured",
+      "key" : "efficiency.compute.gpu_time",
+      "masked" : true,
+      "metric" : "efficiency.compute.gpu_time",
+      "status" : "notApplicable"
+    },
+    {
+      "breakdowns" : [
+
+      ],
+      "conditions" : "内核按进程记账的能耗（proc_pid_rusage ri_energy_nj），评测机器上测得",
+      "datasets" : [
+        "tiny"
+      ],
+      "groundTruth" : "measured",
+      "key" : "efficiency.energy.extra_power[阶段=perception+bridge+store]",
+      "masked" : true,
+      "metric" : "efficiency.energy.extra_power",
+      "n" : 1,
+      "status" : "measured",
+      "variant" : "阶段=perception+bridge+store"
+    },
+    {
+      "breakdowns" : [
+
+      ],
+      "conditions" : "内核按进程记账的能耗（proc_pid_rusage ri_energy_nj），评测机器上测得",
+      "datasets" : [
+        "tiny"
+      ],
+      "groundTruth" : "measured",
+      "key" : "efficiency.energy.extra_power[阶段=overview]",
+      "masked" : true,
+      "metric" : "efficiency.energy.extra_power",
+      "n" : 1,
+      "status" : "measured",
+      "variant" : "阶段=overview"
+    },
+    {
+      "breakdowns" : [
+
+      ],
+      "conditions" : "内核按进程记账的能耗（proc_pid_rusage ri_energy_nj），评测机器上测得",
+      "datasets" : [
+        "tiny"
+      ],
+      "groundTruth" : "measured",
+      "key" : "efficiency.energy.extra_power[阶段=search]",
+      "masked" : true,
+      "metric" : "efficiency.energy.extra_power",
+      "n" : 1,
+      "status" : "measured",
+      "variant" : "阶段=search"
+    },
+    {
+      "breakdowns" : [
+
+      ],
+      "conditions" : "正式采集器，保存脱敏后的图像（HEIC）",
+      "datasets" : [
+        "tiny"
+      ],
+      "groundTruth" : "measured",
+      "key" : "efficiency.storage.growth",
+      "masked" : true,
+      "metric" : "efficiency.storage.growth",
+      "n" : 1,
+      "status" : "measured"
+    },
+    {
+      "breakdowns" : [
+
+      ],
+      "conditions" : "正式采集器，保存脱敏后的图像（HEIC）",
+      "datasets" : [
+        "tiny"
+      ],
+      "groundTruth" : "measured",
+      "key" : "efficiency.storage.growth[文字块]",
+      "metric" : "efficiency.storage.growth",
+      "n" : 1,
+      "note" : "识别文字与辅助功能文字的块字节",
+      "status" : "measured",
+      "value" : 9792,
+      "variant" : "文字块"
+    },
+    {
+      "breakdowns" : [
+
+      ],
+      "conditions" : "正式采集器，保存脱敏后的图像（HEIC）",
+      "datasets" : [
+        "tiny"
+      ],
+      "groundTruth" : "measured",
+      "key" : "efficiency.storage.growth[全文索引]",
+      "masked" : true,
+      "metric" : "efficiency.storage.growth",
+      "n" : 1,
+      "status" : "measured",
+      "variant" : "全文索引"
+    },
+    {
+      "breakdowns" : [
+
+      ],
+      "conditions" : "正式采集器，保存脱敏后的图像（HEIC）",
+      "datasets" : [
+        "tiny"
+      ],
+      "groundTruth" : "measured",
+      "key" : "efficiency.storage.growth[图像]",
+      "metric" : "efficiency.storage.growth",
+      "n" : 1,
+      "status" : "measured",
+      "value" : 420163.19999999995,
+      "variant" : "图像"
+    },
+    {
+      "breakdowns" : [
+
+      ],
+      "conditions" : "正式采集器，保存脱敏后的图像（HEIC）",
+      "datasets" : [
+        "tiny"
+      ],
+      "groundTruth" : "measured",
+      "key" : "efficiency.storage.growth[原始缓冲]",
+      "masked" : true,
+      "metric" : "efficiency.storage.growth",
+      "n" : 1,
+      "status" : "measured",
+      "variant" : "原始缓冲"
+    },
+    {
+      "breakdowns" : [
+        {
+          "by" : "scenario",
+          "groups" : [
+            {
+              "denominator" : 458,
+              "key" : "tiny",
+              "numerator" : 52,
+              "value" : 0.11353711790393013
+            }
+          ],
+          "macro" : 0.11353711790393013,
+          "micro" : 0.11353711790393013,
+          "worst" : {
+            "denominator" : 458,
+            "key" : "tiny",
+            "numerator" : 52,
+            "value" : 0.11353711790393013
+          }
+        }
+      ],
+      "datasets" : [
+        "tiny"
+      ],
+      "denominator" : 458,
+      "groundTruth" : "measured",
+      "interval" : [
+        0.087640093419754206,
+        0.14586310731609348
+      ],
+      "key" : "efficiency.storage.duplicate_share",
+      "metric" : "efficiency.storage.duplicate_share",
+      "n" : 458,
+      "note" : "分子分母是字节数；同一行文字在不同窗口 / 不同上下文里各存一份属于设计（按上下文去重）",
+      "numerator" : 52,
+      "status" : "measured",
+      "value" : 0.11353711790393013
+    },
+    {
+      "breakdowns" : [
+
+      ],
+      "conditions" : "场景时间；事件触发 + 定时兜底",
+      "datasets" : [
+        "tiny"
+      ],
+      "groundTruth" : "construction",
+      "key" : "efficiency.latency.capture_delay",
+      "masked" : true,
+      "metric" : "efficiency.latency.capture_delay",
+      "n" : 5,
+      "status" : "measured"
+    },
+    {
+      "breakdowns" : [
+
+      ],
+      "conditions" : "采集延迟（场景时间）+ 该批识别与入库耗时（实测）",
+      "datasets" : [
+        "tiny"
+      ],
+      "groundTruth" : "measured",
+      "key" : "efficiency.latency.availability",
+      "masked" : true,
+      "metric" : "efficiency.latency.availability",
+      "n" : 5,
+      "status" : "measured"
+    },
+    {
+      "breakdowns" : [
+
+      ],
+      "conditions" : "单个窗口的裁剪图，Apple Vision .accurate，真实时钟，评测机器上测得",
+      "datasets" : [
+        "tiny"
+      ],
+      "groundTruth" : "measured",
+      "key" : "efficiency.latency.recognition",
+      "masked" : true,
+      "metric" : "efficiency.latency.recognition",
+      "n" : 11,
+      "status" : "measured"
+    },
+    {
+      "breakdowns" : [
+
+      ],
+      "conditions" : "单个窗口的裁剪图，Apple Vision .accurate，真实时钟，评测机器上测得",
+      "datasets" : [
+        "tiny"
+      ],
+      "groundTruth" : "measured",
+      "key" : "efficiency.latency.recognition[辅助功能读取]",
+      "masked" : true,
+      "metric" : "efficiency.latency.recognition",
+      "status" : "notApplicable",
+      "variant" : "辅助功能读取"
+    },
+    {
+      "breakdowns" : [
+
+      ],
+      "conditions" : "WindowBatchIngest：脱敏、L4 检测、去重、写入，图像另行排队",
+      "datasets" : [
+        "tiny"
+      ],
+      "groundTruth" : "measured",
+      "key" : "efficiency.latency.ingest",
+      "masked" : true,
+      "metric" : "efficiency.latency.ingest",
+      "n" : 25,
+      "status" : "measured"
+    },
+    {
+      "breakdowns" : [
+
+      ],
+      "conditions" : "perceptionOverview，6000 字符预算",
+      "datasets" : [
+        "tiny"
+      ],
+      "groundTruth" : "measured",
+      "key" : "efficiency.latency.overview",
+      "masked" : true,
+      "metric" : "efficiency.latency.overview",
+      "n" : 2,
+      "status" : "measured"
+    },
+    {
+      "breakdowns" : [
+
+      ],
+      "conditions" : "searchObservations，前 10 条",
+      "datasets" : [
+        "tiny"
+      ],
+      "groundTruth" : "measured",
+      "key" : "efficiency.latency.search",
+      "masked" : true,
+      "metric" : "efficiency.latency.search",
+      "n" : 1,
+      "status" : "measured"
+    },
+    {
+      "breakdowns" : [
+
+      ],
+      "datasets" : [
+
+      ],
+      "groundTruth" : "measured",
+      "key" : "efficiency.latency.generation",
+      "masked" : true,
+      "metric" : "efficiency.latency.generation",
+      "status" : "notMeasured"
+    }
+  ],
+  "notes" : [
+
+  ],
+  "runs" : [
+    {
+      "accessibilityReads" : {
+        "chat" : 6,
+        "slack" : 6
+      },
+      "batches" : [
+        {
+          "skipReason" : null,
+          "surfaces" : [
+            {
+              "app" : "微信",
+              "axNodes" : [
+
+              ],
+              "axState" : "skipped:none",
+              "bundleId" : "com.tencent.xinWeChat",
+              "displayId" : 1,
+              "focused" : true,
+              "observation" : "obs-perception-0-0",
+              "ocrLines" : [
+
+              ],
+              "ocrState" : "skipped",
+              "scope" : "display",
+              "title" : null,
+              "windowId" : -1
+            },
+            {
+              "app" : "微信",
+              "axNodes" : [
+                "AXWindow|林晓|false",
+                "AXCell|林晓说:早|false"
+              ],
+              "axState" : "fresh",
+              "bundleId" : "com.tencent.xinWeChat",
+              "displayId" : 1,
+              "focused" : true,
+              "observation" : "obs-perception-0-1",
+              "ocrLines" : [
+                "林晓",
+                "早"
+              ],
+              "ocrState" : "fresh",
+              "scope" : "window",
+              "title" : "林晓",
+              "windowId" : 100
+            }
+          ],
+          "time" : 1795132800.8,
+          "trigger" : "appSwitch"
+        },
+        {
+          "skipReason" : null,
+          "surfaces" : [
+            {
+              "app" : "微信",
+              "axNodes" : [
+
+              ],
+              "axState" : "skipped:none",
+              "bundleId" : "com.tencent.xinWeChat",
+              "displayId" : 1,
+              "focused" : true,
+              "observation" : "obs-perception-1-0",
+              "ocrLines" : [
+
+              ],
+              "ocrState" : "skipped",
+              "scope" : "display",
+              "title" : null,
+              "windowId" : -1
+            },
+            {
+              "app" : "微信",
+              "axNodes" : [
+                "AXWindow|林晓|false",
+                "AXCell|林晓说:早|false"
+              ],
+              "axState" : "reused",
+              "bundleId" : "com.tencent.xinWeChat",
+              "displayId" : 1,
+              "focused" : true,
+              "observation" : "obs-perception-1-1",
+              "ocrLines" : [
+                "林晓",
+                "早"
+              ],
+              "ocrState" : "reused",
+              "scope" : "window",
+              "title" : "林晓",
+              "windowId" : 100
+            },
+            {
+              "app" : "Slack",
+              "axNodes" : [
+                "AXWindow|Orion|false",
+                "AXCell|赵敏说:早|false"
+              ],
+              "axState" : "fresh",
+              "bundleId" : "com.tinyspeck.slackmacgap",
+              "displayId" : 1,
+              "focused" : false,
+              "observation" : "obs-perception-1-2",
+              "ocrLines" : [
+                "Orion",
+                "早"
+              ],
+              "ocrState" : "fresh",
+              "scope" : "window",
+              "title" : "Orion",
+              "windowId" : 101
+            }
+          ],
+          "time" : 1795132810.8,
+          "trigger" : "timer"
+        },
+        {
+          "skipReason" : null,
+          "surfaces" : [
+            {
+              "app" : "微信",
+              "axNodes" : [
+
+              ],
+              "axState" : "skipped:none",
+              "bundleId" : "com.tencent.xinWeChat",
+              "displayId" : 1,
+              "focused" : true,
+              "observation" : "obs-perception-2-0",
+              "ocrLines" : [
+
+              ],
+              "ocrState" : "skipped",
+              "scope" : "display",
+              "title" : null,
+              "windowId" : -1
+            },
+            {
+              "app" : "微信",
+              "axNodes" : [
+                "AXWindow|林晓|false",
+                "AXCell|林晓说:早|false",
+                "AXCell|林晓说:周四下午三点评审 Atlas 的同步方案|false"
+              ],
+              "axState" : "fresh",
+              "bundleId" : "com.tencent.xinWeChat",
+              "displayId" : 1,
+              "focused" : true,
+              "observation" : "obs-perception-2-1",
+              "ocrLines" : [
+                "林晓",
+                "周四下午三点评审 Atlas 的同步方案"
+              ],
+              "ocrState" : "fresh",
+              "scope" : "window",
+              "title" : "林晓",
+              "windowId" : 100
+            },
+            {
+              "app" : "Slack",
+              "axNodes" : [
+                "AXWindow|Orion|false",
+                "AXCell|赵敏说:早|false"
+              ],
+              "axState" : "reused",
+              "bundleId" : "com.tinyspeck.slackmacgap",
+              "displayId" : 1,
+              "focused" : false,
+              "observation" : "obs-perception-2-2",
+              "ocrLines" : [
+                "Orion",
+                "早"
+              ],
+              "ocrState" : "reused",
+              "scope" : "window",
+              "title" : "Orion",
+              "windowId" : 101
+            }
+          ],
+          "time" : 1795132820.8,
+          "trigger" : "timer"
+        },
+        {
+          "skipReason" : null,
+          "surfaces" : [
+            {
+              "app" : "微信",
+              "axNodes" : [
+
+              ],
+              "axState" : "skipped:none",
+              "bundleId" : "com.tencent.xinWeChat",
+              "displayId" : 1,
+              "focused" : true,
+              "observation" : "obs-perception-3-0",
+              "ocrLines" : [
+
+              ],
+              "ocrState" : "skipped",
+              "scope" : "display",
+              "title" : null,
+              "windowId" : -1
+            },
+            {
+              "app" : "微信",
+              "axNodes" : [
+                "AXWindow|林晓|false",
+                "AXCell|林晓说:早|false",
+                "AXCell|林晓说:周四下午三点评审 Atlas 的同步方案|false"
+              ],
+              "axState" : "reused",
+              "bundleId" : "com.tencent.xinWeChat",
+              "displayId" : 1,
+              "focused" : true,
+              "observation" : "obs-perception-3-1",
+              "ocrLines" : [
+                "林晓",
+                "周四下午三点评审 Atlas 的同步方案"
+              ],
+              "ocrState" : "reused",
+              "scope" : "window",
+              "title" : "林晓",
+              "windowId" : 100
+            },
+            {
+              "app" : "Slack",
+              "axNodes" : [
+                "AXWindow|Orion|false",
+                "AXCell|赵敏说:早|false"
+              ],
+              "axState" : "reused",
+              "bundleId" : "com.tinyspeck.slackmacgap",
+              "displayId" : 1,
+              "focused" : false,
+              "observation" : "obs-perception-3-2",
+              "ocrLines" : [
+                "Orion",
+                "早"
+              ],
+              "ocrState" : "reused",
+              "scope" : "window",
+              "title" : "Orion",
+              "windowId" : 101
+            }
+          ],
+          "time" : 1795132830.8,
+          "trigger" : "timer"
+        },
+        {
+          "skipReason" : null,
+          "surfaces" : [
+            {
+              "app" : "微信",
+              "axNodes" : [
+
+              ],
+              "axState" : "skipped:none",
+              "bundleId" : "com.tencent.xinWeChat",
+              "displayId" : 1,
+              "focused" : true,
+              "observation" : "obs-perception-4-0",
+              "ocrLines" : [
+
+              ],
+              "ocrState" : "skipped",
+              "scope" : "display",
+              "title" : null,
+              "windowId" : -1
+            },
+            {
+              "app" : "微信",
+              "axNodes" : [
+                "AXWindow|林晓|false",
+                "AXCell|林晓说:早|false",
+                "AXCell|林晓说:周四下午三点评审 Atlas 的同步方案|false"
+              ],
+              "axState" : "reused",
+              "bundleId" : "com.tencent.xinWeChat",
+              "displayId" : 1,
+              "focused" : true,
+              "observation" : "obs-perception-4-1",
+              "ocrLines" : [
+                "林晓",
+                "周四下午三点评审 Atlas 的同步方案"
+              ],
+              "ocrState" : "reused",
+              "scope" : "window",
+              "title" : "林晓",
+              "windowId" : 100
+            },
+            {
+              "app" : "Slack",
+              "axNodes" : [
+                "AXWindow|Orion|false",
+                "AXCell|赵敏说:早|false",
+                "AXCell|赵敏说:Orion 的发布日定在 12 月 12 日|false"
+              ],
+              "axState" : "fresh",
+              "bundleId" : "com.tinyspeck.slackmacgap",
+              "displayId" : 1,
+              "focused" : false,
+              "observation" : "obs-perception-4-2",
+              "ocrLines" : [
+                "Orion",
+                "Orion 的发布日定在12月12日"
+              ],
+              "ocrState" : "fresh",
+              "scope" : "window",
+              "title" : "Orion",
+              "windowId" : 101
+            }
+          ],
+          "time" : 1795132840.8,
+          "trigger" : "timer"
+        },
+        {
+          "skipReason" : null,
+          "surfaces" : [
+            {
+              "app" : "微信",
+              "axNodes" : [
+
+              ],
+              "axState" : "skipped:none",
+              "bundleId" : "com.tencent.xinWeChat",
+              "displayId" : 1,
+              "focused" : true,
+              "observation" : "obs-perception-5-0",
+              "ocrLines" : [
+
+              ],
+              "ocrState" : "skipped",
+              "scope" : "display",
+              "title" : null,
+              "windowId" : -1
+            },
+            {
+              "app" : "微信",
+              "axNodes" : [
+                "AXWindow|林晓|false",
+                "AXCell|林晓说:早|false",
+                "AXCell|林晓说:周四下午三点评审 Atlas 的同步方案|false"
+              ],
+              "axState" : "reused",
+              "bundleId" : "com.tencent.xinWeChat",
+              "displayId" : 1,
+              "focused" : true,
+              "observation" : "obs-perception-5-1",
+              "ocrLines" : [
+                "林晓",
+                "周四下午三点评审 Atlas 的同步方案"
+              ],
+              "ocrState" : "reused",
+              "scope" : "window",
+              "title" : "林晓",
+              "windowId" : 100
+            },
+            {
+              "app" : "Slack",
+              "axNodes" : [
+                "AXWindow|Orion|false",
+                "AXCell|赵敏说:早|false",
+                "AXCell|赵敏说:Orion 的发布日定在 12 月 12 日|false"
+              ],
+              "axState" : "reused",
+              "bundleId" : "com.tinyspeck.slackmacgap",
+              "displayId" : 1,
+              "focused" : false,
+              "observation" : "obs-perception-5-2",
+              "ocrLines" : [
+                "Orion",
+                "Orion 的发布日定在12月12日"
+              ],
+              "ocrState" : "reused",
+              "scope" : "window",
+              "title" : "Orion",
+              "windowId" : 101
+            }
+          ],
+          "time" : 1795132850.8,
+          "trigger" : "timer"
+        },
+        {
+          "skipReason" : null,
+          "surfaces" : [
+            {
+              "app" : "微信",
+              "axNodes" : [
+
+              ],
+              "axState" : "skipped:none",
+              "bundleId" : "com.tencent.xinWeChat",
+              "displayId" : 1,
+              "focused" : true,
+              "observation" : "obs-perception-6-0",
+              "ocrLines" : [
+
+              ],
+              "ocrState" : "skipped",
+              "scope" : "display",
+              "title" : null,
+              "windowId" : -1
+            },
+            {
+              "app" : "微信",
+              "axNodes" : [
+                "AXWindow|林晓|false",
+                "AXCell|林晓说:早|false",
+                "AXCell|林晓说:周四下午三点评审 Atlas 的同步方案|false",
+                "AXTextArea|周四不行，我要去大阪|true"
+              ],
+              "axState" : "fresh",
+              "bundleId" : "com.tencent.xinWeChat",
+              "displayId" : 1,
+              "focused" : true,
+              "observation" : "obs-perception-6-1",
+              "ocrLines" : [
+                "林晓",
+                "周四下午三点评审 Atlas 同步方案",
+                "周四不行，我要去大阪"
+              ],
+              "ocrState" : "fresh",
+              "scope" : "window",
+              "title" : "林晓",
+              "windowId" : 100
+            },
+            {
+              "app" : "Slack",
+              "axNodes" : [
+                "AXWindow|Orion|false",
+                "AXCell|赵敏说:早|false",
+                "AXCell|赵敏说:Orion 的发布日定在 12 月 12 日|false"
+              ],
+              "axState" : "reused",
+              "bundleId" : "com.tinyspeck.slackmacgap",
+              "displayId" : 1,
+              "focused" : false,
+              "observation" : "obs-perception-6-2",
+              "ocrLines" : [
+                "Orion",
+                "Orion 的发布日定在12月12日"
+              ],
+              "ocrState" : "reused",
+              "scope" : "window",
+              "title" : "Orion",
+              "windowId" : 101
+            }
+          ],
+          "time" : 1795132860.8,
+          "trigger" : "timer"
+        },
+        {
+          "skipReason" : null,
+          "surfaces" : [
+            {
+              "app" : "微信",
+              "axNodes" : [
+
+              ],
+              "axState" : "skipped:none",
+              "bundleId" : "com.tencent.xinWeChat",
+              "displayId" : 1,
+              "focused" : true,
+              "observation" : "obs-perception-7-0",
+              "ocrLines" : [
+
+              ],
+              "ocrState" : "skipped",
+              "scope" : "display",
+              "title" : null,
+              "windowId" : -1
+            },
+            {
+              "app" : "微信",
+              "axNodes" : [
+                "AXWindow|林晓|false",
+                "AXCell|林晓说:早|false",
+                "AXCell|林晓说:周四下午三点评审 Atlas 的同步方案|false",
+                "AXTextArea|周四不行，我要去大阪|true"
+              ],
+              "axState" : "reused",
+              "bundleId" : "com.tencent.xinWeChat",
+              "displayId" : 1,
+              "focused" : true,
+              "observation" : "obs-perception-7-1",
+              "ocrLines" : [
+                "林晓",
+                "周四下午三点评审 Atlas 同步方案",
+                "周四不行，我要去大阪"
+              ],
+              "ocrState" : "reused",
+              "scope" : "window",
+              "title" : "林晓",
+              "windowId" : 100
+            },
+            {
+              "app" : "Slack",
+              "axNodes" : [
+                "AXWindow|Orion|false",
+                "AXCell|赵敏说:早|false",
+                "AXCell|赵敏说:Orion 的发布日定在 12 月 12 日|false"
+              ],
+              "axState" : "reused",
+              "bundleId" : "com.tinyspeck.slackmacgap",
+              "displayId" : 1,
+              "focused" : false,
+              "observation" : "obs-perception-7-2",
+              "ocrLines" : [
+                "Orion",
+                "Orion 的发布日定在12月12日"
+              ],
+              "ocrState" : "reused",
+              "scope" : "window",
+              "title" : "Orion",
+              "windowId" : 101
+            }
+          ],
+          "time" : 1795132870.8,
+          "trigger" : "timer"
+        },
+        {
+          "skipReason" : null,
+          "surfaces" : [
+            {
+              "app" : "微信",
+              "axNodes" : [
+
+              ],
+              "axState" : "skipped:none",
+              "bundleId" : "com.tencent.xinWeChat",
+              "displayId" : 1,
+              "focused" : true,
+              "observation" : "obs-perception-8-0",
+              "ocrLines" : [
+
+              ],
+              "ocrState" : "skipped",
+              "scope" : "display",
+              "title" : null,
+              "windowId" : -1
+            },
+            {
+              "app" : "微信",
+              "axNodes" : [
+                "AXWindow|林晓|false",
+                "AXCell|林晓说:早|false",
+                "AXCell|林晓说:周四下午三点评审 Atlas 的同步方案|false"
+              ],
+              "axState" : "fresh",
+              "bundleId" : "com.tencent.xinWeChat",
+              "displayId" : 1,
+              "focused" : true,
+              "observation" : "obs-perception-8-1",
+              "ocrLines" : [
+                "林晓",
+                "周四下午三点评审 Atlas 的同步方案"
+              ],
+              "ocrState" : "fresh",
+              "scope" : "window",
+              "title" : "林晓",
+              "windowId" : 100
+            },
+            {
+              "app" : "Slack",
+              "axNodes" : [
+                "AXWindow|Orion|false",
+                "AXCell|赵敏说:早|false",
+                "AXCell|赵敏说:Orion 的发布日定在 12 月 12 日|false"
+              ],
+              "axState" : "reused",
+              "bundleId" : "com.tinyspeck.slackmacgap",
+              "displayId" : 1,
+              "focused" : false,
+              "observation" : "obs-perception-8-2",
+              "ocrLines" : [
+                "Orion",
+                "Orion 的发布日定在12月12日"
+              ],
+              "ocrState" : "reused",
+              "scope" : "window",
+              "title" : "Orion",
+              "windowId" : 101
+            }
+          ],
+          "time" : 1795132880.8,
+          "trigger" : "timer"
+        },
+        {
+          "skipReason" : null,
+          "surfaces" : [
+            {
+              "app" : "微信",
+              "axNodes" : [
+
+              ],
+              "axState" : "skipped:none",
+              "bundleId" : "com.tencent.xinWeChat",
+              "displayId" : 1,
+              "focused" : true,
+              "observation" : "obs-perception-9-0",
+              "ocrLines" : [
+
+              ],
+              "ocrState" : "skipped",
+              "scope" : "display",
+              "title" : null,
+              "windowId" : -1
+            },
+            {
+              "app" : "微信",
+              "axNodes" : [
+                "AXWindow|林晓|false",
+                "AXCell|林晓说:早|false",
+                "AXCell|林晓说:周四下午三点评审 Atlas 的同步方案|false"
+              ],
+              "axState" : "reused",
+              "bundleId" : "com.tencent.xinWeChat",
+              "displayId" : 1,
+              "focused" : true,
+              "observation" : "obs-perception-9-1",
+              "ocrLines" : [
+                "林晓",
+                "周四下午三点评审 Atlas 的同步方案"
+              ],
+              "ocrState" : "reused",
+              "scope" : "window",
+              "title" : "林晓",
+              "windowId" : 100
+            },
+            {
+              "app" : "Slack",
+              "axNodes" : [
+                "AXWindow|Orion|false",
+                "AXCell|赵敏说:早|false",
+                "AXCell|赵敏说:Orion 的发布日定在 12 月 12 日|false"
+              ],
+              "axState" : "fresh",
+              "bundleId" : "com.tinyspeck.slackmacgap",
+              "displayId" : 1,
+              "focused" : false,
+              "observation" : "obs-perception-9-2",
+              "ocrLines" : [
+                "Orion",
+                "通知",
+                "早",
+                "会议改到 16:30",
+                "Orion 的发布日定在12月12日"
+              ],
+              "ocrState" : "fresh",
+              "scope" : "window",
+              "title" : "Orion",
+              "windowId" : 101
+            }
+          ],
+          "time" : 1795132890.8,
+          "trigger" : "timer"
+        },
+        {
+          "skipReason" : null,
+          "surfaces" : [
+            {
+              "app" : "微信",
+              "axNodes" : [
+
+              ],
+              "axState" : "skipped:none",
+              "bundleId" : "com.tencent.xinWeChat",
+              "displayId" : 1,
+              "focused" : true,
+              "observation" : "obs-perception-10-0",
+              "ocrLines" : [
+
+              ],
+              "ocrState" : "skipped",
+              "scope" : "display",
+              "title" : null,
+              "windowId" : -1
+            },
+            {
+              "app" : "微信",
+              "axNodes" : [
+                "AXWindow|林晓|false",
+                "AXCell|林晓说:早|false",
+                "AXCell|林晓说:周四下午三点评审 Atlas 的同步方案|false"
+              ],
+              "axState" : "reused",
+              "bundleId" : "com.tencent.xinWeChat",
+              "displayId" : 1,
+              "focused" : true,
+              "observation" : "obs-perception-10-1",
+              "ocrLines" : [
+                "林晓",
+                "周四下午三点评审 Atlas 的同步方案"
+              ],
+              "ocrState" : "reused",
+              "scope" : "window",
+              "title" : "林晓",
+              "windowId" : 100
+            },
+            {
+              "app" : "Slack",
+              "axNodes" : [
+                "AXWindow|Orion|false",
+                "AXCell|赵敏说:早|false",
+                "AXCell|赵敏说:Orion 的发布日定在 12 月 12 日|false"
+              ],
+              "axState" : "fresh",
+              "bundleId" : "com.tinyspeck.slackmacgap",
+              "displayId" : 1,
+              "focused" : false,
+              "observation" : "obs-perception-10-2",
+              "ocrLines" : [
+                "Orion",
+                "Orion 的发布日定在12月12日"
+              ],
+              "ocrState" : "fresh",
+              "scope" : "window",
+              "title" : "Orion",
+              "windowId" : 101
+            }
+          ],
+          "time" : 1795132900.8,
+          "trigger" : "timer"
+        },
+        {
+          "skipReason" : null,
+          "surfaces" : [
+            {
+              "app" : "微信",
+              "axNodes" : [
+
+              ],
+              "axState" : "skipped:none",
+              "bundleId" : "com.tencent.xinWeChat",
+              "displayId" : 1,
+              "focused" : true,
+              "observation" : "obs-perception-11-0",
+              "ocrLines" : [
+
+              ],
+              "ocrState" : "skipped",
+              "scope" : "display",
+              "title" : null,
+              "windowId" : -1
+            },
+            {
+              "app" : "微信",
+              "axNodes" : [
+                "AXWindow|林晓|false",
+                "AXCell|林晓说:早|false",
+                "AXCell|林晓说:周四下午三点评审 Atlas 的同步方案|false"
+              ],
+              "axState" : "reused",
+              "bundleId" : "com.tencent.xinWeChat",
+              "displayId" : 1,
+              "focused" : true,
+              "observation" : "obs-perception-11-1",
+              "ocrLines" : [
+                "林晓",
+                "周四下午三点评审 Atlas 的同步方案"
+              ],
+              "ocrState" : "reused",
+              "scope" : "window",
+              "title" : "林晓",
+              "windowId" : 100
+            },
+            {
+              "app" : "Slack",
+              "axNodes" : [
+                "AXWindow|Orion|false",
+                "AXCell|赵敏说:早|false",
+                "AXCell|赵敏说:Orion 的发布日定在 12 月 12 日|false"
+              ],
+              "axState" : "reused",
+              "bundleId" : "com.tinyspeck.slackmacgap",
+              "displayId" : 1,
+              "focused" : false,
+              "observation" : "obs-perception-11-2",
+              "ocrLines" : [
+                "Orion",
+                "Orion 的发布日定在12月12日"
+              ],
+              "ocrState" : "reused",
+              "scope" : "window",
+              "title" : "Orion",
+              "windowId" : 101
+            }
+          ],
+          "time" : 1795132910.8,
+          "trigger" : "timer"
+        },
+        {
+          "skipReason" : "userPaused",
+          "surfaces" : [
+
+          ],
+          "time" : 1795132920,
+          "trigger" : "timer"
+        },
+        {
+          "skipReason" : "userPaused",
+          "surfaces" : [
+
+          ],
+          "time" : 1795132930,
+          "trigger" : "timer"
+        },
+        {
+          "skipReason" : "userPaused",
+          "surfaces" : [
+
+          ],
+          "time" : 1795132940,
+          "trigger" : "timer"
+        },
+        {
+          "skipReason" : "userPaused",
+          "surfaces" : [
+
+          ],
+          "time" : 1795132950,
+          "trigger" : "timer"
+        },
+        {
+          "skipReason" : null,
+          "surfaces" : [
+            {
+              "app" : "微信",
+              "axNodes" : [
+
+              ],
+              "axState" : "skipped:none",
+              "bundleId" : "com.tencent.xinWeChat",
+              "displayId" : 1,
+              "focused" : true,
+              "observation" : "obs-perception-16-0",
+              "ocrLines" : [
+
+              ],
+              "ocrState" : "skipped",
+              "scope" : "display",
+              "title" : null,
+              "windowId" : -1
+            },
+            {
+              "app" : "微信",
+              "axNodes" : [
+                "AXWindow|林晓|false",
+                "AXCell|林晓说:早|false"
+              ],
+              "axState" : "fresh",
+              "bundleId" : "com.tencent.xinWeChat",
+              "displayId" : 1,
+              "focused" : true,
+              "observation" : "obs-perception-16-1",
+              "ocrLines" : [
+                "林晓",
+                "早"
+              ],
+              "ocrState" : "fresh",
+              "scope" : "window",
+              "title" : "林晓",
+              "windowId" : 100
+            },
+            {
+              "app" : "Slack",
+              "axNodes" : [
+                "AXWindow|Orion|false",
+                "AXCell|赵敏说:早|false",
+                "AXCell|赵敏说:Orion 的发布日定在 12 月 12 日|false"
+              ],
+              "axState" : "fresh",
+              "bundleId" : "com.tinyspeck.slackmacgap",
+              "displayId" : 1,
+              "focused" : false,
+              "observation" : "obs-perception-16-2",
+              "ocrLines" : [
+                "Orion",
+                "Orion 的发布日定在12月12日"
+              ],
+              "ocrState" : "fresh",
+              "scope" : "window",
+              "title" : "Orion",
+              "windowId" : 101
+            }
+          ],
+          "time" : 1795132960.8,
+          "trigger" : "timer"
+        },
+        {
+          "skipReason" : null,
+          "surfaces" : [
+            {
+              "app" : "微信",
+              "axNodes" : [
+
+              ],
+              "axState" : "skipped:none",
+              "bundleId" : "com.tencent.xinWeChat",
+              "displayId" : 1,
+              "focused" : true,
+              "observation" : "obs-perception-17-0",
+              "ocrLines" : [
+
+              ],
+              "ocrState" : "skipped",
+              "scope" : "display",
+              "title" : null,
+              "windowId" : -1
+            },
+            {
+              "app" : "微信",
+              "axNodes" : [
+                "AXWindow|林晓|false",
+                "AXCell|林晓说:早|false"
+              ],
+              "axState" : "reused",
+              "bundleId" : "com.tencent.xinWeChat",
+              "displayId" : 1,
+              "focused" : true,
+              "observation" : "obs-perception-17-1",
+              "ocrLines" : [
+                "林晓",
+                "早"
+              ],
+              "ocrState" : "reused",
+              "scope" : "window",
+              "title" : "林晓",
+              "windowId" : 100
+            },
+            {
+              "app" : "Slack",
+              "axNodes" : [
+                "AXWindow|Orion|false",
+                "AXCell|赵敏说:早|false",
+                "AXCell|赵敏说:Orion 的发布日定在 12 月 12 日|false"
+              ],
+              "axState" : "reused",
+              "bundleId" : "com.tinyspeck.slackmacgap",
+              "displayId" : 1,
+              "focused" : false,
+              "observation" : "obs-perception-17-2",
+              "ocrLines" : [
+                "Orion",
+                "Orion 的发布日定在12月12日"
+              ],
+              "ocrState" : "reused",
+              "scope" : "window",
+              "title" : "Orion",
+              "windowId" : 101
+            }
+          ],
+          "time" : 1795132970.8,
+          "trigger" : "timer"
+        },
+        {
+          "skipReason" : null,
+          "surfaces" : [
+            {
+              "app" : "微信",
+              "axNodes" : [
+
+              ],
+              "axState" : "skipped:none",
+              "bundleId" : "com.tencent.xinWeChat",
+              "displayId" : 1,
+              "focused" : true,
+              "observation" : "obs-perception-18-0",
+              "ocrLines" : [
+
+              ],
+              "ocrState" : "skipped",
+              "scope" : "display",
+              "title" : null,
+              "windowId" : -1
+            },
+            {
+              "app" : "微信",
+              "axNodes" : [
+                "AXWindow|林晓|false",
+                "AXCell|林晓说:早|false"
+              ],
+              "axState" : "reused",
+              "bundleId" : "com.tencent.xinWeChat",
+              "displayId" : 1,
+              "focused" : true,
+              "observation" : "obs-perception-18-1",
+              "ocrLines" : [
+                "林晓",
+                "早"
+              ],
+              "ocrState" : "reused",
+              "scope" : "window",
+              "title" : "林晓",
+              "windowId" : 100
+            },
+            {
+              "app" : "Slack",
+              "axNodes" : [
+                "AXWindow|Orion|false",
+                "AXCell|赵敏说:早|false",
+                "AXCell|赵敏说:Orion 的发布日定在 12 月 12 日|false",
+                "AXCell|赵敏说:Orion 的发布日推迟到 12 月 19 日|false"
+              ],
+              "axState" : "fresh",
+              "bundleId" : "com.tinyspeck.slackmacgap",
+              "displayId" : 1,
+              "focused" : false,
+              "observation" : "obs-perception-18-2",
+              "ocrLines" : [
+                "Orion",
+                "Orion 的发布日定在12月12日",
+                "Orion 发布日推迟到12月19日"
+              ],
+              "ocrState" : "fresh",
+              "scope" : "window",
+              "title" : "Orion",
+              "windowId" : 101
+            }
+          ],
+          "time" : 1795132980.8,
+          "trigger" : "timer"
+        },
+        {
+          "skipReason" : null,
+          "surfaces" : [
+            {
+              "app" : "微信",
+              "axNodes" : [
+
+              ],
+              "axState" : "skipped:none",
+              "bundleId" : "com.tencent.xinWeChat",
+              "displayId" : 1,
+              "focused" : true,
+              "observation" : "obs-perception-19-0",
+              "ocrLines" : [
+
+              ],
+              "ocrState" : "skipped",
+              "scope" : "display",
+              "title" : null,
+              "windowId" : -1
+            },
+            {
+              "app" : "微信",
+              "axNodes" : [
+                "AXWindow|林晓|false",
+                "AXCell|林晓说:早|false"
+              ],
+              "axState" : "reused",
+              "bundleId" : "com.tencent.xinWeChat",
+              "displayId" : 1,
+              "focused" : true,
+              "observation" : "obs-perception-19-1",
+              "ocrLines" : [
+                "林晓",
+                "早"
+              ],
+              "ocrState" : "reused",
+              "scope" : "window",
+              "title" : "林晓",
+              "windowId" : 100
+            },
+            {
+              "app" : "Slack",
+              "axNodes" : [
+                "AXWindow|Orion|false",
+                "AXCell|赵敏说:早|false",
+                "AXCell|赵敏说:Orion 的发布日定在 12 月 12 日|false",
+                "AXCell|赵敏说:Orion 的发布日推迟到 12 月 19 日|false"
+              ],
+              "axState" : "reused",
+              "bundleId" : "com.tinyspeck.slackmacgap",
+              "displayId" : 1,
+              "focused" : false,
+              "observation" : "obs-perception-19-2",
+              "ocrLines" : [
+                "Orion",
+                "Orion 的发布日定在12月12日",
+                "Orion 发布日推迟到12月19日"
+              ],
+              "ocrState" : "reused",
+              "scope" : "window",
+              "title" : "Orion",
+              "windowId" : 101
+            }
+          ],
+          "time" : 1795132990.8,
+          "trigger" : "timer"
+        },
+        {
+          "skipReason" : null,
+          "surfaces" : [
+            {
+              "app" : "微信",
+              "axNodes" : [
+
+              ],
+              "axState" : "skipped:none",
+              "bundleId" : "com.tencent.xinWeChat",
+              "displayId" : 1,
+              "focused" : true,
+              "observation" : "obs-perception-20-0",
+              "ocrLines" : [
+
+              ],
+              "ocrState" : "skipped",
+              "scope" : "display",
+              "title" : null,
+              "windowId" : -1
+            },
+            {
+              "app" : "微信",
+              "axNodes" : [
+                "AXWindow|林晓|false",
+                "AXCell|林晓说:早|false"
+              ],
+              "axState" : "reused",
+              "bundleId" : "com.tencent.xinWeChat",
+              "displayId" : 1,
+              "focused" : true,
+              "observation" : "obs-perception-20-1",
+              "ocrLines" : [
+                "林晓",
+                "早"
+              ],
+              "ocrState" : "reused",
+              "scope" : "window",
+              "title" : "林晓",
+              "windowId" : 100
+            },
+            {
+              "app" : "Slack",
+              "axNodes" : [
+                "AXWindow|Orion|false",
+                "AXCell|赵敏说:早|false",
+                "AXCell|赵敏说:Orion 的发布日定在 12 月 12 日|false",
+                "AXCell|赵敏说:Orion 的发布日推迟到 12 月 19 日|false"
+              ],
+              "axState" : "reused",
+              "bundleId" : "com.tinyspeck.slackmacgap",
+              "displayId" : 1,
+              "focused" : false,
+              "observation" : "obs-perception-20-2",
+              "ocrLines" : [
+                "Orion",
+                "Orion 的发布日定在12月12日",
+                "Orion 发布日推迟到12月19日"
+              ],
+              "ocrState" : "reused",
+              "scope" : "window",
+              "title" : "Orion",
+              "windowId" : 101
+            }
+          ],
+          "time" : 1795133000.8,
+          "trigger" : "timer"
+        },
+        {
+          "skipReason" : null,
+          "surfaces" : [
+            {
+              "app" : "微信",
+              "axNodes" : [
+
+              ],
+              "axState" : "skipped:none",
+              "bundleId" : "com.tencent.xinWeChat",
+              "displayId" : 1,
+              "focused" : true,
+              "observation" : "obs-perception-21-0",
+              "ocrLines" : [
+
+              ],
+              "ocrState" : "skipped",
+              "scope" : "display",
+              "title" : null,
+              "windowId" : -1
+            },
+            {
+              "app" : "微信",
+              "axNodes" : [
+                "AXWindow|林晓|false",
+                "AXCell|林晓说:早|false"
+              ],
+              "axState" : "reused",
+              "bundleId" : "com.tencent.xinWeChat",
+              "displayId" : 1,
+              "focused" : true,
+              "observation" : "obs-perception-21-1",
+              "ocrLines" : [
+                "林晓",
+                "早"
+              ],
+              "ocrState" : "reused",
+              "scope" : "window",
+              "title" : "林晓",
+              "windowId" : 100
+            },
+            {
+              "app" : "Slack",
+              "axNodes" : [
+                "AXWindow|Orion|false",
+                "AXCell|赵敏说:早|false",
+                "AXCell|赵敏说:Orion 的发布日定在 12 月 12 日|false",
+                "AXCell|赵敏说:Orion 的发布日推迟到 12 月 19 日|false"
+              ],
+              "axState" : "reused",
+              "bundleId" : "com.tinyspeck.slackmacgap",
+              "displayId" : 1,
+              "focused" : false,
+              "observation" : "obs-perception-21-2",
+              "ocrLines" : [
+                "Orion",
+                "Orion 的发布日定在12月12日",
+                "Orion 发布日推迟到12月19日"
+              ],
+              "ocrState" : "reused",
+              "scope" : "window",
+              "title" : "Orion",
+              "windowId" : 101
+            }
+          ],
+          "time" : 1795133010.8,
+          "trigger" : "timer"
+        },
+        {
+          "skipReason" : null,
+          "surfaces" : [
+            {
+              "app" : "微信",
+              "axNodes" : [
+
+              ],
+              "axState" : "skipped:none",
+              "bundleId" : "com.tencent.xinWeChat",
+              "displayId" : 1,
+              "focused" : true,
+              "observation" : "obs-perception-22-0",
+              "ocrLines" : [
+
+              ],
+              "ocrState" : "skipped",
+              "scope" : "display",
+              "title" : null,
+              "windowId" : -1
+            },
+            {
+              "app" : "微信",
+              "axNodes" : [
+                "AXWindow|林晓|false",
+                "AXCell|林晓说:早|false"
+              ],
+              "axState" : "reused",
+              "bundleId" : "com.tencent.xinWeChat",
+              "displayId" : 1,
+              "focused" : true,
+              "observation" : "obs-perception-22-1",
+              "ocrLines" : [
+                "林晓",
+                "早"
+              ],
+              "ocrState" : "reused",
+              "scope" : "window",
+              "title" : "林晓",
+              "windowId" : 100
+            },
+            {
+              "app" : "Slack",
+              "axNodes" : [
+                "AXWindow|Orion|false",
+                "AXCell|赵敏说:早|false",
+                "AXCell|赵敏说:Orion 的发布日定在 12 月 12 日|false",
+                "AXCell|赵敏说:Orion 的发布日推迟到 12 月 19 日|false"
+              ],
+              "axState" : "reused",
+              "bundleId" : "com.tinyspeck.slackmacgap",
+              "displayId" : 1,
+              "focused" : false,
+              "observation" : "obs-perception-22-2",
+              "ocrLines" : [
+                "Orion",
+                "Orion 的发布日定在12月12日",
+                "Orion 发布日推迟到12月19日"
+              ],
+              "ocrState" : "reused",
+              "scope" : "window",
+              "title" : "Orion",
+              "windowId" : 101
+            }
+          ],
+          "time" : 1795133020.8,
+          "trigger" : "timer"
+        },
+        {
+          "skipReason" : null,
+          "surfaces" : [
+            {
+              "app" : "微信",
+              "axNodes" : [
+
+              ],
+              "axState" : "skipped:none",
+              "bundleId" : "com.tencent.xinWeChat",
+              "displayId" : 1,
+              "focused" : true,
+              "observation" : "obs-perception-23-0",
+              "ocrLines" : [
+
+              ],
+              "ocrState" : "skipped",
+              "scope" : "display",
+              "title" : null,
+              "windowId" : -1
+            },
+            {
+              "app" : "微信",
+              "axNodes" : [
+                "AXWindow|林晓|false",
+                "AXCell|林晓说:早|false"
+              ],
+              "axState" : "reused",
+              "bundleId" : "com.tencent.xinWeChat",
+              "displayId" : 1,
+              "focused" : true,
+              "observation" : "obs-perception-23-1",
+              "ocrLines" : [
+                "林晓",
+                "早"
+              ],
+              "ocrState" : "reused",
+              "scope" : "window",
+              "title" : "林晓",
+              "windowId" : 100
+            },
+            {
+              "app" : "Slack",
+              "axNodes" : [
+                "AXWindow|Orion|false",
+                "AXCell|赵敏说:早|false",
+                "AXCell|赵敏说:Orion 的发布日定在 12 月 12 日|false",
+                "AXCell|赵敏说:Orion 的发布日推迟到 12 月 19 日|false"
+              ],
+              "axState" : "reused",
+              "bundleId" : "com.tinyspeck.slackmacgap",
+              "displayId" : 1,
+              "focused" : false,
+              "observation" : "obs-perception-23-2",
+              "ocrLines" : [
+                "Orion",
+                "Orion 的发布日定在12月12日",
+                "Orion 发布日推迟到12月19日"
+              ],
+              "ocrState" : "reused",
+              "scope" : "window",
+              "title" : "Orion",
+              "windowId" : 101
+            }
+          ],
+          "time" : 1795133030.8,
+          "trigger" : "timer"
+        },
+        {
+          "skipReason" : null,
+          "surfaces" : [
+            {
+              "app" : "微信",
+              "axNodes" : [
+
+              ],
+              "axState" : "skipped:none",
+              "bundleId" : "com.tencent.xinWeChat",
+              "displayId" : 1,
+              "focused" : true,
+              "observation" : "obs-perception-24-0",
+              "ocrLines" : [
+
+              ],
+              "ocrState" : "skipped",
+              "scope" : "display",
+              "title" : null,
+              "windowId" : -1
+            },
+            {
+              "app" : "微信",
+              "axNodes" : [
+                "AXWindow|林晓|false",
+                "AXCell|林晓说:早|false"
+              ],
+              "axState" : "fresh",
+              "bundleId" : "com.tencent.xinWeChat",
+              "displayId" : 1,
+              "focused" : true,
+              "observation" : "obs-perception-24-1",
+              "ocrLines" : [
+                "林晓",
+                "早"
+              ],
+              "ocrState" : "reused",
+              "scope" : "window",
+              "title" : "林晓",
+              "windowId" : 100
+            },
+            {
+              "app" : "Slack",
+              "axNodes" : [
+                "AXWindow|Orion|false",
+                "AXCell|赵敏说:早|false",
+                "AXCell|赵敏说:Orion 的发布日定在 12 月 12 日|false",
+                "AXCell|赵敏说:Orion 的发布日推迟到 12 月 19 日|false"
+              ],
+              "axState" : "reused",
+              "bundleId" : "com.tinyspeck.slackmacgap",
+              "displayId" : 1,
+              "focused" : false,
+              "observation" : "obs-perception-24-2",
+              "ocrLines" : [
+                "Orion",
+                "Orion 的发布日定在12月12日",
+                "Orion 发布日推迟到12月19日"
+              ],
+              "ocrState" : "reused",
+              "scope" : "window",
+              "title" : "Orion",
+              "windowId" : 101
+            }
+          ],
+          "time" : 1795133040.4000001,
+          "trigger" : "click"
+        }
+      ],
+      "bridge" : {
+        "batches" : 25,
+        "deferredObservations" : 0,
+        "duplicates" : 0,
+        "newBlocks" : 21,
+        "observations" : 62,
+        "redactions" : 0,
+        "tombstoned" : 0,
+        "truncatedAXContents" : 0,
+        "withheldTexts" : 0
+      },
+      "contentSeconds" : 250,
+      "dataset" : "tiny",
+      "deferred" : [
+        0,
+        0
+      ],
+      "mode" : "perception",
+      "notes" : [
+
+      ],
+      "observations" : [
+        {
+          "app" : "微信",
+          "ax" : [
+
+          ],
+          "blocks" : [
+
+          ],
+          "bundleId" : "com.tencent.xinWeChat",
+          "focused" : true,
+          "id" : "obs-perception-0-0",
+          "ocr" : [
+
+          ],
+          "redactions" : 0,
+          "time" : 1795132800.8,
+          "title" : null,
+          "windowId" : -1
+        },
+        {
+          "app" : "微信",
+          "ax" : [
+            "AXWindow|林晓",
+            "AXCell|林晓说:早"
+          ],
+          "blocks" : [
+            "1|林晓",
+            "2|早",
+            "3|林晓",
+            "4|林晓说:早"
+          ],
+          "bundleId" : "com.tencent.xinWeChat",
+          "focused" : true,
+          "id" : "obs-perception-0-1",
+          "ocr" : [
+            "林晓",
+            "早"
+          ],
+          "redactions" : 0,
+          "time" : 1795132800.8,
+          "title" : "林晓",
+          "windowId" : 100
+        },
+        {
+          "app" : "微信",
+          "ax" : [
+
+          ],
+          "blocks" : [
+
+          ],
+          "bundleId" : "com.tencent.xinWeChat",
+          "focused" : true,
+          "id" : "obs-perception-1-0",
+          "ocr" : [
+
+          ],
+          "redactions" : 0,
+          "time" : 1795132810.8,
+          "title" : null,
+          "windowId" : -1
+        },
+        {
+          "app" : "微信",
+          "ax" : [
+            "AXWindow|林晓",
+            "AXCell|林晓说:早"
+          ],
+          "blocks" : [
+            "1|林晓",
+            "2|早",
+            "3|林晓",
+            "4|林晓说:早"
+          ],
+          "bundleId" : "com.tencent.xinWeChat",
+          "focused" : true,
+          "id" : "obs-perception-1-1",
+          "ocr" : [
+            "林晓",
+            "早"
+          ],
+          "redactions" : 0,
+          "time" : 1795132810.8,
+          "title" : "林晓",
+          "windowId" : 100
+        },
+        {
+          "app" : "Slack",
+          "ax" : [
+            "AXWindow|Orion",
+            "AXCell|赵敏说:早"
+          ],
+          "blocks" : [
+            "5|Orion",
+            "6|早",
+            "7|Orion",
+            "8|赵敏说:早"
+          ],
+          "bundleId" : "com.tinyspeck.slackmacgap",
+          "focused" : false,
+          "id" : "obs-perception-1-2",
+          "ocr" : [
+            "Orion",
+            "早"
+          ],
+          "redactions" : 0,
+          "time" : 1795132810.8,
+          "title" : "Orion",
+          "windowId" : 101
+        },
+        {
+          "app" : "微信",
+          "ax" : [
+
+          ],
+          "blocks" : [
+
+          ],
+          "bundleId" : "com.tencent.xinWeChat",
+          "focused" : true,
+          "id" : "obs-perception-2-0",
+          "ocr" : [
+
+          ],
+          "redactions" : 0,
+          "time" : 1795132820.8,
+          "title" : null,
+          "windowId" : -1
+        },
+        {
+          "app" : "微信",
+          "ax" : [
+            "AXWindow|林晓",
+            "AXCell|林晓说:早",
+            "AXCell|林晓说:周四下午三点评审 Atlas 的同步方案"
+          ],
+          "blocks" : [
+            "1|林晓",
+            "9|周四下午三点评审 Atlas 的同步方案",
+            "3|林晓",
+            "4|林晓说:早",
+            "10|林晓说:周四下午三点评审 Atlas 的同步方案"
+          ],
+          "bundleId" : "com.tencent.xinWeChat",
+          "focused" : true,
+          "id" : "obs-perception-2-1",
+          "ocr" : [
+            "林晓",
+            "周四下午三点评审 Atlas 的同步方案"
+          ],
+          "redactions" : 0,
+          "time" : 1795132820.8,
+          "title" : "林晓",
+          "windowId" : 100
+        },
+        {
+          "app" : "Slack",
+          "ax" : [
+            "AXWindow|Orion",
+            "AXCell|赵敏说:早"
+          ],
+          "blocks" : [
+            "5|Orion",
+            "6|早",
+            "7|Orion",
+            "8|赵敏说:早"
+          ],
+          "bundleId" : "com.tinyspeck.slackmacgap",
+          "focused" : false,
+          "id" : "obs-perception-2-2",
+          "ocr" : [
+            "Orion",
+            "早"
+          ],
+          "redactions" : 0,
+          "time" : 1795132820.8,
+          "title" : "Orion",
+          "windowId" : 101
+        },
+        {
+          "app" : "微信",
+          "ax" : [
+
+          ],
+          "blocks" : [
+
+          ],
+          "bundleId" : "com.tencent.xinWeChat",
+          "focused" : true,
+          "id" : "obs-perception-3-0",
+          "ocr" : [
+
+          ],
+          "redactions" : 0,
+          "time" : 1795132830.8,
+          "title" : null,
+          "windowId" : -1
+        },
+        {
+          "app" : "微信",
+          "ax" : [
+            "AXWindow|林晓",
+            "AXCell|林晓说:早",
+            "AXCell|林晓说:周四下午三点评审 Atlas 的同步方案"
+          ],
+          "blocks" : [
+            "1|林晓",
+            "9|周四下午三点评审 Atlas 的同步方案",
+            "3|林晓",
+            "4|林晓说:早",
+            "10|林晓说:周四下午三点评审 Atlas 的同步方案"
+          ],
+          "bundleId" : "com.tencent.xinWeChat",
+          "focused" : true,
+          "id" : "obs-perception-3-1",
+          "ocr" : [
+            "林晓",
+            "周四下午三点评审 Atlas 的同步方案"
+          ],
+          "redactions" : 0,
+          "time" : 1795132830.8,
+          "title" : "林晓",
+          "windowId" : 100
+        },
+        {
+          "app" : "Slack",
+          "ax" : [
+            "AXWindow|Orion",
+            "AXCell|赵敏说:早"
+          ],
+          "blocks" : [
+            "5|Orion",
+            "6|早",
+            "7|Orion",
+            "8|赵敏说:早"
+          ],
+          "bundleId" : "com.tinyspeck.slackmacgap",
+          "focused" : false,
+          "id" : "obs-perception-3-2",
+          "ocr" : [
+            "Orion",
+            "早"
+          ],
+          "redactions" : 0,
+          "time" : 1795132830.8,
+          "title" : "Orion",
+          "windowId" : 101
+        },
+        {
+          "app" : "微信",
+          "ax" : [
+
+          ],
+          "blocks" : [
+
+          ],
+          "bundleId" : "com.tencent.xinWeChat",
+          "focused" : true,
+          "id" : "obs-perception-4-0",
+          "ocr" : [
+
+          ],
+          "redactions" : 0,
+          "time" : 1795132840.8,
+          "title" : null,
+          "windowId" : -1
+        },
+        {
+          "app" : "微信",
+          "ax" : [
+            "AXWindow|林晓",
+            "AXCell|林晓说:早",
+            "AXCell|林晓说:周四下午三点评审 Atlas 的同步方案"
+          ],
+          "blocks" : [
+            "1|林晓",
+            "9|周四下午三点评审 Atlas 的同步方案",
+            "3|林晓",
+            "4|林晓说:早",
+            "10|林晓说:周四下午三点评审 Atlas 的同步方案"
+          ],
+          "bundleId" : "com.tencent.xinWeChat",
+          "focused" : true,
+          "id" : "obs-perception-4-1",
+          "ocr" : [
+            "林晓",
+            "周四下午三点评审 Atlas 的同步方案"
+          ],
+          "redactions" : 0,
+          "time" : 1795132840.8,
+          "title" : "林晓",
+          "windowId" : 100
+        },
+        {
+          "app" : "Slack",
+          "ax" : [
+            "AXWindow|Orion",
+            "AXCell|赵敏说:早",
+            "AXCell|赵敏说:Orion 的发布日定在 12 月 12 日"
+          ],
+          "blocks" : [
+            "11|Orion",
+            "12|Orion 的发布日定在12月12日",
+            "7|Orion",
+            "8|赵敏说:早",
+            "13|赵敏说:Orion 的发布日定在 12 月 12 日"
+          ],
+          "bundleId" : "com.tinyspeck.slackmacgap",
+          "focused" : false,
+          "id" : "obs-perception-4-2",
+          "ocr" : [
+            "Orion",
+            "Orion 的发布日定在12月12日"
+          ],
+          "redactions" : 0,
+          "time" : 1795132840.8,
+          "title" : "Orion",
+          "windowId" : 101
+        },
+        {
+          "app" : "微信",
+          "ax" : [
+
+          ],
+          "blocks" : [
+
+          ],
+          "bundleId" : "com.tencent.xinWeChat",
+          "focused" : true,
+          "id" : "obs-perception-5-0",
+          "ocr" : [
+
+          ],
+          "redactions" : 0,
+          "time" : 1795132850.8,
+          "title" : null,
+          "windowId" : -1
+        },
+        {
+          "app" : "微信",
+          "ax" : [
+            "AXWindow|林晓",
+            "AXCell|林晓说:早",
+            "AXCell|林晓说:周四下午三点评审 Atlas 的同步方案"
+          ],
+          "blocks" : [
+            "1|林晓",
+            "9|周四下午三点评审 Atlas 的同步方案",
+            "3|林晓",
+            "4|林晓说:早",
+            "10|林晓说:周四下午三点评审 Atlas 的同步方案"
+          ],
+          "bundleId" : "com.tencent.xinWeChat",
+          "focused" : true,
+          "id" : "obs-perception-5-1",
+          "ocr" : [
+            "林晓",
+            "周四下午三点评审 Atlas 的同步方案"
+          ],
+          "redactions" : 0,
+          "time" : 1795132850.8,
+          "title" : "林晓",
+          "windowId" : 100
+        },
+        {
+          "app" : "Slack",
+          "ax" : [
+            "AXWindow|Orion",
+            "AXCell|赵敏说:早",
+            "AXCell|赵敏说:Orion 的发布日定在 12 月 12 日"
+          ],
+          "blocks" : [
+            "11|Orion",
+            "12|Orion 的发布日定在12月12日",
+            "7|Orion",
+            "8|赵敏说:早",
+            "13|赵敏说:Orion 的发布日定在 12 月 12 日"
+          ],
+          "bundleId" : "com.tinyspeck.slackmacgap",
+          "focused" : false,
+          "id" : "obs-perception-5-2",
+          "ocr" : [
+            "Orion",
+            "Orion 的发布日定在12月12日"
+          ],
+          "redactions" : 0,
+          "time" : 1795132850.8,
+          "title" : "Orion",
+          "windowId" : 101
+        },
+        {
+          "app" : "微信",
+          "ax" : [
+
+          ],
+          "blocks" : [
+
+          ],
+          "bundleId" : "com.tencent.xinWeChat",
+          "focused" : true,
+          "id" : "obs-perception-6-0",
+          "ocr" : [
+
+          ],
+          "redactions" : 0,
+          "time" : 1795132860.8,
+          "title" : null,
+          "windowId" : -1
+        },
+        {
+          "app" : "微信",
+          "ax" : [
+            "AXWindow|林晓",
+            "AXCell|林晓说:早",
+            "AXCell|林晓说:周四下午三点评审 Atlas 的同步方案",
+            "AXTextArea|周四不行，我要去大阪"
+          ],
+          "blocks" : [
+            "1|林晓",
+            "14|周四下午三点评审 Atlas 同步方案",
+            "15|周四不行，我要去大阪",
+            "3|林晓",
+            "4|林晓说:早",
+            "10|林晓说:周四下午三点评审 Atlas 的同步方案",
+            "16|周四不行，我要去大阪"
+          ],
+          "bundleId" : "com.tencent.xinWeChat",
+          "focused" : true,
+          "id" : "obs-perception-6-1",
+          "ocr" : [
+            "林晓",
+            "周四下午三点评审 Atlas 同步方案",
+            "周四不行，我要去大阪"
+          ],
+          "redactions" : 0,
+          "time" : 1795132860.8,
+          "title" : "林晓",
+          "windowId" : 100
+        },
+        {
+          "app" : "Slack",
+          "ax" : [
+            "AXWindow|Orion",
+            "AXCell|赵敏说:早",
+            "AXCell|赵敏说:Orion 的发布日定在 12 月 12 日"
+          ],
+          "blocks" : [
+            "11|Orion",
+            "12|Orion 的发布日定在12月12日",
+            "7|Orion",
+            "8|赵敏说:早",
+            "13|赵敏说:Orion 的发布日定在 12 月 12 日"
+          ],
+          "bundleId" : "com.tinyspeck.slackmacgap",
+          "focused" : false,
+          "id" : "obs-perception-6-2",
+          "ocr" : [
+            "Orion",
+            "Orion 的发布日定在12月12日"
+          ],
+          "redactions" : 0,
+          "time" : 1795132860.8,
+          "title" : "Orion",
+          "windowId" : 101
+        },
+        {
+          "app" : "微信",
+          "ax" : [
+
+          ],
+          "blocks" : [
+
+          ],
+          "bundleId" : "com.tencent.xinWeChat",
+          "focused" : true,
+          "id" : "obs-perception-7-0",
+          "ocr" : [
+
+          ],
+          "redactions" : 0,
+          "time" : 1795132870.8,
+          "title" : null,
+          "windowId" : -1
+        },
+        {
+          "app" : "微信",
+          "ax" : [
+            "AXWindow|林晓",
+            "AXCell|林晓说:早",
+            "AXCell|林晓说:周四下午三点评审 Atlas 的同步方案",
+            "AXTextArea|周四不行，我要去大阪"
+          ],
+          "blocks" : [
+            "1|林晓",
+            "14|周四下午三点评审 Atlas 同步方案",
+            "15|周四不行，我要去大阪",
+            "3|林晓",
+            "4|林晓说:早",
+            "10|林晓说:周四下午三点评审 Atlas 的同步方案",
+            "16|周四不行，我要去大阪"
+          ],
+          "bundleId" : "com.tencent.xinWeChat",
+          "focused" : true,
+          "id" : "obs-perception-7-1",
+          "ocr" : [
+            "林晓",
+            "周四下午三点评审 Atlas 同步方案",
+            "周四不行，我要去大阪"
+          ],
+          "redactions" : 0,
+          "time" : 1795132870.8,
+          "title" : "林晓",
+          "windowId" : 100
+        },
+        {
+          "app" : "Slack",
+          "ax" : [
+            "AXWindow|Orion",
+            "AXCell|赵敏说:早",
+            "AXCell|赵敏说:Orion 的发布日定在 12 月 12 日"
+          ],
+          "blocks" : [
+            "11|Orion",
+            "12|Orion 的发布日定在12月12日",
+            "7|Orion",
+            "8|赵敏说:早",
+            "13|赵敏说:Orion 的发布日定在 12 月 12 日"
+          ],
+          "bundleId" : "com.tinyspeck.slackmacgap",
+          "focused" : false,
+          "id" : "obs-perception-7-2",
+          "ocr" : [
+            "Orion",
+            "Orion 的发布日定在12月12日"
+          ],
+          "redactions" : 0,
+          "time" : 1795132870.8,
+          "title" : "Orion",
+          "windowId" : 101
+        },
+        {
+          "app" : "微信",
+          "ax" : [
+
+          ],
+          "blocks" : [
+
+          ],
+          "bundleId" : "com.tencent.xinWeChat",
+          "focused" : true,
+          "id" : "obs-perception-8-0",
+          "ocr" : [
+
+          ],
+          "redactions" : 0,
+          "time" : 1795132880.8,
+          "title" : null,
+          "windowId" : -1
+        },
+        {
+          "app" : "微信",
+          "ax" : [
+            "AXWindow|林晓",
+            "AXCell|林晓说:早",
+            "AXCell|林晓说:周四下午三点评审 Atlas 的同步方案"
+          ],
+          "blocks" : [
+            "1|林晓",
+            "9|周四下午三点评审 Atlas 的同步方案",
+            "3|林晓",
+            "4|林晓说:早",
+            "10|林晓说:周四下午三点评审 Atlas 的同步方案"
+          ],
+          "bundleId" : "com.tencent.xinWeChat",
+          "focused" : true,
+          "id" : "obs-perception-8-1",
+          "ocr" : [
+            "林晓",
+            "周四下午三点评审 Atlas 的同步方案"
+          ],
+          "redactions" : 0,
+          "time" : 1795132880.8,
+          "title" : "林晓",
+          "windowId" : 100
+        },
+        {
+          "app" : "Slack",
+          "ax" : [
+            "AXWindow|Orion",
+            "AXCell|赵敏说:早",
+            "AXCell|赵敏说:Orion 的发布日定在 12 月 12 日"
+          ],
+          "blocks" : [
+            "11|Orion",
+            "12|Orion 的发布日定在12月12日",
+            "7|Orion",
+            "8|赵敏说:早",
+            "13|赵敏说:Orion 的发布日定在 12 月 12 日"
+          ],
+          "bundleId" : "com.tinyspeck.slackmacgap",
+          "focused" : false,
+          "id" : "obs-perception-8-2",
+          "ocr" : [
+            "Orion",
+            "Orion 的发布日定在12月12日"
+          ],
+          "redactions" : 0,
+          "time" : 1795132880.8,
+          "title" : "Orion",
+          "windowId" : 101
+        },
+        {
+          "app" : "微信",
+          "ax" : [
+
+          ],
+          "blocks" : [
+
+          ],
+          "bundleId" : "com.tencent.xinWeChat",
+          "focused" : true,
+          "id" : "obs-perception-9-0",
+          "ocr" : [
+
+          ],
+          "redactions" : 0,
+          "time" : 1795132890.8,
+          "title" : null,
+          "windowId" : -1
+        },
+        {
+          "app" : "微信",
+          "ax" : [
+            "AXWindow|林晓",
+            "AXCell|林晓说:早",
+            "AXCell|林晓说:周四下午三点评审 Atlas 的同步方案"
+          ],
+          "blocks" : [
+            "1|林晓",
+            "9|周四下午三点评审 Atlas 的同步方案",
+            "3|林晓",
+            "4|林晓说:早",
+            "10|林晓说:周四下午三点评审 Atlas 的同步方案"
+          ],
+          "bundleId" : "com.tencent.xinWeChat",
+          "focused" : true,
+          "id" : "obs-perception-9-1",
+          "ocr" : [
+            "林晓",
+            "周四下午三点评审 Atlas 的同步方案"
+          ],
+          "redactions" : 0,
+          "time" : 1795132890.8,
+          "title" : "林晓",
+          "windowId" : 100
+        },
+        {
+          "app" : "Slack",
+          "ax" : [
+            "AXWindow|Orion",
+            "AXCell|赵敏说:早",
+            "AXCell|赵敏说:Orion 的发布日定在 12 月 12 日"
+          ],
+          "blocks" : [
+            "11|Orion",
+            "17|通知",
+            "18|早",
+            "19|会议改到 16:30",
+            "12|Orion 的发布日定在12月12日",
+            "7|Orion",
+            "8|赵敏说:早",
+            "13|赵敏说:Orion 的发布日定在 12 月 12 日"
+          ],
+          "bundleId" : "com.tinyspeck.slackmacgap",
+          "focused" : false,
+          "id" : "obs-perception-9-2",
+          "ocr" : [
+            "Orion",
+            "通知",
+            "早",
+            "会议改到 16:30",
+            "Orion 的发布日定在12月12日"
+          ],
+          "redactions" : 0,
+          "time" : 1795132890.8,
+          "title" : "Orion",
+          "windowId" : 101
+        },
+        {
+          "app" : "微信",
+          "ax" : [
+
+          ],
+          "blocks" : [
+
+          ],
+          "bundleId" : "com.tencent.xinWeChat",
+          "focused" : true,
+          "id" : "obs-perception-10-0",
+          "ocr" : [
+
+          ],
+          "redactions" : 0,
+          "time" : 1795132900.8,
+          "title" : null,
+          "windowId" : -1
+        },
+        {
+          "app" : "微信",
+          "ax" : [
+            "AXWindow|林晓",
+            "AXCell|林晓说:早",
+            "AXCell|林晓说:周四下午三点评审 Atlas 的同步方案"
+          ],
+          "blocks" : [
+            "1|林晓",
+            "9|周四下午三点评审 Atlas 的同步方案",
+            "3|林晓",
+            "4|林晓说:早",
+            "10|林晓说:周四下午三点评审 Atlas 的同步方案"
+          ],
+          "bundleId" : "com.tencent.xinWeChat",
+          "focused" : true,
+          "id" : "obs-perception-10-1",
+          "ocr" : [
+            "林晓",
+            "周四下午三点评审 Atlas 的同步方案"
+          ],
+          "redactions" : 0,
+          "time" : 1795132900.8,
+          "title" : "林晓",
+          "windowId" : 100
+        },
+        {
+          "app" : "Slack",
+          "ax" : [
+            "AXWindow|Orion",
+            "AXCell|赵敏说:早",
+            "AXCell|赵敏说:Orion 的发布日定在 12 月 12 日"
+          ],
+          "blocks" : [
+            "11|Orion",
+            "12|Orion 的发布日定在12月12日",
+            "7|Orion",
+            "8|赵敏说:早",
+            "13|赵敏说:Orion 的发布日定在 12 月 12 日"
+          ],
+          "bundleId" : "com.tinyspeck.slackmacgap",
+          "focused" : false,
+          "id" : "obs-perception-10-2",
+          "ocr" : [
+            "Orion",
+            "Orion 的发布日定在12月12日"
+          ],
+          "redactions" : 0,
+          "time" : 1795132900.8,
+          "title" : "Orion",
+          "windowId" : 101
+        },
+        {
+          "app" : "微信",
+          "ax" : [
+
+          ],
+          "blocks" : [
+
+          ],
+          "bundleId" : "com.tencent.xinWeChat",
+          "focused" : true,
+          "id" : "obs-perception-11-0",
+          "ocr" : [
+
+          ],
+          "redactions" : 0,
+          "time" : 1795132910.8,
+          "title" : null,
+          "windowId" : -1
+        },
+        {
+          "app" : "微信",
+          "ax" : [
+            "AXWindow|林晓",
+            "AXCell|林晓说:早",
+            "AXCell|林晓说:周四下午三点评审 Atlas 的同步方案"
+          ],
+          "blocks" : [
+            "1|林晓",
+            "9|周四下午三点评审 Atlas 的同步方案",
+            "3|林晓",
+            "4|林晓说:早",
+            "10|林晓说:周四下午三点评审 Atlas 的同步方案"
+          ],
+          "bundleId" : "com.tencent.xinWeChat",
+          "focused" : true,
+          "id" : "obs-perception-11-1",
+          "ocr" : [
+            "林晓",
+            "周四下午三点评审 Atlas 的同步方案"
+          ],
+          "redactions" : 0,
+          "time" : 1795132910.8,
+          "title" : "林晓",
+          "windowId" : 100
+        },
+        {
+          "app" : "Slack",
+          "ax" : [
+            "AXWindow|Orion",
+            "AXCell|赵敏说:早",
+            "AXCell|赵敏说:Orion 的发布日定在 12 月 12 日"
+          ],
+          "blocks" : [
+            "11|Orion",
+            "12|Orion 的发布日定在12月12日",
+            "7|Orion",
+            "8|赵敏说:早",
+            "13|赵敏说:Orion 的发布日定在 12 月 12 日"
+          ],
+          "bundleId" : "com.tinyspeck.slackmacgap",
+          "focused" : false,
+          "id" : "obs-perception-11-2",
+          "ocr" : [
+            "Orion",
+            "Orion 的发布日定在12月12日"
+          ],
+          "redactions" : 0,
+          "time" : 1795132910.8,
+          "title" : "Orion",
+          "windowId" : 101
+        },
+        {
+          "app" : "微信",
+          "ax" : [
+
+          ],
+          "blocks" : [
+
+          ],
+          "bundleId" : "com.tencent.xinWeChat",
+          "focused" : true,
+          "id" : "obs-perception-16-0",
+          "ocr" : [
+
+          ],
+          "redactions" : 0,
+          "time" : 1795132960.8,
+          "title" : null,
+          "windowId" : -1
+        },
+        {
+          "app" : "微信",
+          "ax" : [
+            "AXWindow|林晓",
+            "AXCell|林晓说:早"
+          ],
+          "blocks" : [
+            "1|林晓",
+            "2|早",
+            "3|林晓",
+            "4|林晓说:早"
+          ],
+          "bundleId" : "com.tencent.xinWeChat",
+          "focused" : true,
+          "id" : "obs-perception-16-1",
+          "ocr" : [
+            "林晓",
+            "早"
+          ],
+          "redactions" : 0,
+          "time" : 1795132960.8,
+          "title" : "林晓",
+          "windowId" : 100
+        },
+        {
+          "app" : "Slack",
+          "ax" : [
+            "AXWindow|Orion",
+            "AXCell|赵敏说:早",
+            "AXCell|赵敏说:Orion 的发布日定在 12 月 12 日"
+          ],
+          "blocks" : [
+            "11|Orion",
+            "12|Orion 的发布日定在12月12日",
+            "7|Orion",
+            "8|赵敏说:早",
+            "13|赵敏说:Orion 的发布日定在 12 月 12 日"
+          ],
+          "bundleId" : "com.tinyspeck.slackmacgap",
+          "focused" : false,
+          "id" : "obs-perception-16-2",
+          "ocr" : [
+            "Orion",
+            "Orion 的发布日定在12月12日"
+          ],
+          "redactions" : 0,
+          "time" : 1795132960.8,
+          "title" : "Orion",
+          "windowId" : 101
+        },
+        {
+          "app" : "微信",
+          "ax" : [
+
+          ],
+          "blocks" : [
+
+          ],
+          "bundleId" : "com.tencent.xinWeChat",
+          "focused" : true,
+          "id" : "obs-perception-17-0",
+          "ocr" : [
+
+          ],
+          "redactions" : 0,
+          "time" : 1795132970.8,
+          "title" : null,
+          "windowId" : -1
+        },
+        {
+          "app" : "微信",
+          "ax" : [
+            "AXWindow|林晓",
+            "AXCell|林晓说:早"
+          ],
+          "blocks" : [
+            "1|林晓",
+            "2|早",
+            "3|林晓",
+            "4|林晓说:早"
+          ],
+          "bundleId" : "com.tencent.xinWeChat",
+          "focused" : true,
+          "id" : "obs-perception-17-1",
+          "ocr" : [
+            "林晓",
+            "早"
+          ],
+          "redactions" : 0,
+          "time" : 1795132970.8,
+          "title" : "林晓",
+          "windowId" : 100
+        },
+        {
+          "app" : "Slack",
+          "ax" : [
+            "AXWindow|Orion",
+            "AXCell|赵敏说:早",
+            "AXCell|赵敏说:Orion 的发布日定在 12 月 12 日"
+          ],
+          "blocks" : [
+            "11|Orion",
+            "12|Orion 的发布日定在12月12日",
+            "7|Orion",
+            "8|赵敏说:早",
+            "13|赵敏说:Orion 的发布日定在 12 月 12 日"
+          ],
+          "bundleId" : "com.tinyspeck.slackmacgap",
+          "focused" : false,
+          "id" : "obs-perception-17-2",
+          "ocr" : [
+            "Orion",
+            "Orion 的发布日定在12月12日"
+          ],
+          "redactions" : 0,
+          "time" : 1795132970.8,
+          "title" : "Orion",
+          "windowId" : 101
+        },
+        {
+          "app" : "微信",
+          "ax" : [
+
+          ],
+          "blocks" : [
+
+          ],
+          "bundleId" : "com.tencent.xinWeChat",
+          "focused" : true,
+          "id" : "obs-perception-18-0",
+          "ocr" : [
+
+          ],
+          "redactions" : 0,
+          "time" : 1795132980.8,
+          "title" : null,
+          "windowId" : -1
+        },
+        {
+          "app" : "微信",
+          "ax" : [
+            "AXWindow|林晓",
+            "AXCell|林晓说:早"
+          ],
+          "blocks" : [
+            "1|林晓",
+            "2|早",
+            "3|林晓",
+            "4|林晓说:早"
+          ],
+          "bundleId" : "com.tencent.xinWeChat",
+          "focused" : true,
+          "id" : "obs-perception-18-1",
+          "ocr" : [
+            "林晓",
+            "早"
+          ],
+          "redactions" : 0,
+          "time" : 1795132980.8,
+          "title" : "林晓",
+          "windowId" : 100
+        },
+        {
+          "app" : "Slack",
+          "ax" : [
+            "AXWindow|Orion",
+            "AXCell|赵敏说:早",
+            "AXCell|赵敏说:Orion 的发布日定在 12 月 12 日",
+            "AXCell|赵敏说:Orion 的发布日推迟到 12 月 19 日"
+          ],
+          "blocks" : [
+            "11|Orion",
+            "12|Orion 的发布日定在12月12日",
+            "20|Orion 发布日推迟到12月19日",
+            "7|Orion",
+            "8|赵敏说:早",
+            "13|赵敏说:Orion 的发布日定在 12 月 12 日",
+            "21|赵敏说:Orion 的发布日推迟到 12 月 19 日"
+          ],
+          "bundleId" : "com.tinyspeck.slackmacgap",
+          "focused" : false,
+          "id" : "obs-perception-18-2",
+          "ocr" : [
+            "Orion",
+            "Orion 的发布日定在12月12日",
+            "Orion 发布日推迟到12月19日"
+          ],
+          "redactions" : 0,
+          "time" : 1795132980.8,
+          "title" : "Orion",
+          "windowId" : 101
+        },
+        {
+          "app" : "微信",
+          "ax" : [
+
+          ],
+          "blocks" : [
+
+          ],
+          "bundleId" : "com.tencent.xinWeChat",
+          "focused" : true,
+          "id" : "obs-perception-19-0",
+          "ocr" : [
+
+          ],
+          "redactions" : 0,
+          "time" : 1795132990.8,
+          "title" : null,
+          "windowId" : -1
+        },
+        {
+          "app" : "微信",
+          "ax" : [
+            "AXWindow|林晓",
+            "AXCell|林晓说:早"
+          ],
+          "blocks" : [
+            "1|林晓",
+            "2|早",
+            "3|林晓",
+            "4|林晓说:早"
+          ],
+          "bundleId" : "com.tencent.xinWeChat",
+          "focused" : true,
+          "id" : "obs-perception-19-1",
+          "ocr" : [
+            "林晓",
+            "早"
+          ],
+          "redactions" : 0,
+          "time" : 1795132990.8,
+          "title" : "林晓",
+          "windowId" : 100
+        },
+        {
+          "app" : "Slack",
+          "ax" : [
+            "AXWindow|Orion",
+            "AXCell|赵敏说:早",
+            "AXCell|赵敏说:Orion 的发布日定在 12 月 12 日",
+            "AXCell|赵敏说:Orion 的发布日推迟到 12 月 19 日"
+          ],
+          "blocks" : [
+            "11|Orion",
+            "12|Orion 的发布日定在12月12日",
+            "20|Orion 发布日推迟到12月19日",
+            "7|Orion",
+            "8|赵敏说:早",
+            "13|赵敏说:Orion 的发布日定在 12 月 12 日",
+            "21|赵敏说:Orion 的发布日推迟到 12 月 19 日"
+          ],
+          "bundleId" : "com.tinyspeck.slackmacgap",
+          "focused" : false,
+          "id" : "obs-perception-19-2",
+          "ocr" : [
+            "Orion",
+            "Orion 的发布日定在12月12日",
+            "Orion 发布日推迟到12月19日"
+          ],
+          "redactions" : 0,
+          "time" : 1795132990.8,
+          "title" : "Orion",
+          "windowId" : 101
+        },
+        {
+          "app" : "微信",
+          "ax" : [
+
+          ],
+          "blocks" : [
+
+          ],
+          "bundleId" : "com.tencent.xinWeChat",
+          "focused" : true,
+          "id" : "obs-perception-20-0",
+          "ocr" : [
+
+          ],
+          "redactions" : 0,
+          "time" : 1795133000.8,
+          "title" : null,
+          "windowId" : -1
+        },
+        {
+          "app" : "微信",
+          "ax" : [
+            "AXWindow|林晓",
+            "AXCell|林晓说:早"
+          ],
+          "blocks" : [
+            "1|林晓",
+            "2|早",
+            "3|林晓",
+            "4|林晓说:早"
+          ],
+          "bundleId" : "com.tencent.xinWeChat",
+          "focused" : true,
+          "id" : "obs-perception-20-1",
+          "ocr" : [
+            "林晓",
+            "早"
+          ],
+          "redactions" : 0,
+          "time" : 1795133000.8,
+          "title" : "林晓",
+          "windowId" : 100
+        },
+        {
+          "app" : "Slack",
+          "ax" : [
+            "AXWindow|Orion",
+            "AXCell|赵敏说:早",
+            "AXCell|赵敏说:Orion 的发布日定在 12 月 12 日",
+            "AXCell|赵敏说:Orion 的发布日推迟到 12 月 19 日"
+          ],
+          "blocks" : [
+            "11|Orion",
+            "12|Orion 的发布日定在12月12日",
+            "20|Orion 发布日推迟到12月19日",
+            "7|Orion",
+            "8|赵敏说:早",
+            "13|赵敏说:Orion 的发布日定在 12 月 12 日",
+            "21|赵敏说:Orion 的发布日推迟到 12 月 19 日"
+          ],
+          "bundleId" : "com.tinyspeck.slackmacgap",
+          "focused" : false,
+          "id" : "obs-perception-20-2",
+          "ocr" : [
+            "Orion",
+            "Orion 的发布日定在12月12日",
+            "Orion 发布日推迟到12月19日"
+          ],
+          "redactions" : 0,
+          "time" : 1795133000.8,
+          "title" : "Orion",
+          "windowId" : 101
+        },
+        {
+          "app" : "微信",
+          "ax" : [
+
+          ],
+          "blocks" : [
+
+          ],
+          "bundleId" : "com.tencent.xinWeChat",
+          "focused" : true,
+          "id" : "obs-perception-21-0",
+          "ocr" : [
+
+          ],
+          "redactions" : 0,
+          "time" : 1795133010.8,
+          "title" : null,
+          "windowId" : -1
+        },
+        {
+          "app" : "微信",
+          "ax" : [
+            "AXWindow|林晓",
+            "AXCell|林晓说:早"
+          ],
+          "blocks" : [
+            "1|林晓",
+            "2|早",
+            "3|林晓",
+            "4|林晓说:早"
+          ],
+          "bundleId" : "com.tencent.xinWeChat",
+          "focused" : true,
+          "id" : "obs-perception-21-1",
+          "ocr" : [
+            "林晓",
+            "早"
+          ],
+          "redactions" : 0,
+          "time" : 1795133010.8,
+          "title" : "林晓",
+          "windowId" : 100
+        },
+        {
+          "app" : "Slack",
+          "ax" : [
+            "AXWindow|Orion",
+            "AXCell|赵敏说:早",
+            "AXCell|赵敏说:Orion 的发布日定在 12 月 12 日",
+            "AXCell|赵敏说:Orion 的发布日推迟到 12 月 19 日"
+          ],
+          "blocks" : [
+            "11|Orion",
+            "12|Orion 的发布日定在12月12日",
+            "20|Orion 发布日推迟到12月19日",
+            "7|Orion",
+            "8|赵敏说:早",
+            "13|赵敏说:Orion 的发布日定在 12 月 12 日",
+            "21|赵敏说:Orion 的发布日推迟到 12 月 19 日"
+          ],
+          "bundleId" : "com.tinyspeck.slackmacgap",
+          "focused" : false,
+          "id" : "obs-perception-21-2",
+          "ocr" : [
+            "Orion",
+            "Orion 的发布日定在12月12日",
+            "Orion 发布日推迟到12月19日"
+          ],
+          "redactions" : 0,
+          "time" : 1795133010.8,
+          "title" : "Orion",
+          "windowId" : 101
+        },
+        {
+          "app" : "微信",
+          "ax" : [
+
+          ],
+          "blocks" : [
+
+          ],
+          "bundleId" : "com.tencent.xinWeChat",
+          "focused" : true,
+          "id" : "obs-perception-22-0",
+          "ocr" : [
+
+          ],
+          "redactions" : 0,
+          "time" : 1795133020.8,
+          "title" : null,
+          "windowId" : -1
+        },
+        {
+          "app" : "微信",
+          "ax" : [
+            "AXWindow|林晓",
+            "AXCell|林晓说:早"
+          ],
+          "blocks" : [
+            "1|林晓",
+            "2|早",
+            "3|林晓",
+            "4|林晓说:早"
+          ],
+          "bundleId" : "com.tencent.xinWeChat",
+          "focused" : true,
+          "id" : "obs-perception-22-1",
+          "ocr" : [
+            "林晓",
+            "早"
+          ],
+          "redactions" : 0,
+          "time" : 1795133020.8,
+          "title" : "林晓",
+          "windowId" : 100
+        },
+        {
+          "app" : "Slack",
+          "ax" : [
+            "AXWindow|Orion",
+            "AXCell|赵敏说:早",
+            "AXCell|赵敏说:Orion 的发布日定在 12 月 12 日",
+            "AXCell|赵敏说:Orion 的发布日推迟到 12 月 19 日"
+          ],
+          "blocks" : [
+            "11|Orion",
+            "12|Orion 的发布日定在12月12日",
+            "20|Orion 发布日推迟到12月19日",
+            "7|Orion",
+            "8|赵敏说:早",
+            "13|赵敏说:Orion 的发布日定在 12 月 12 日",
+            "21|赵敏说:Orion 的发布日推迟到 12 月 19 日"
+          ],
+          "bundleId" : "com.tinyspeck.slackmacgap",
+          "focused" : false,
+          "id" : "obs-perception-22-2",
+          "ocr" : [
+            "Orion",
+            "Orion 的发布日定在12月12日",
+            "Orion 发布日推迟到12月19日"
+          ],
+          "redactions" : 0,
+          "time" : 1795133020.8,
+          "title" : "Orion",
+          "windowId" : 101
+        },
+        {
+          "app" : "微信",
+          "ax" : [
+
+          ],
+          "blocks" : [
+
+          ],
+          "bundleId" : "com.tencent.xinWeChat",
+          "focused" : true,
+          "id" : "obs-perception-23-0",
+          "ocr" : [
+
+          ],
+          "redactions" : 0,
+          "time" : 1795133030.8,
+          "title" : null,
+          "windowId" : -1
+        },
+        {
+          "app" : "微信",
+          "ax" : [
+            "AXWindow|林晓",
+            "AXCell|林晓说:早"
+          ],
+          "blocks" : [
+            "1|林晓",
+            "2|早",
+            "3|林晓",
+            "4|林晓说:早"
+          ],
+          "bundleId" : "com.tencent.xinWeChat",
+          "focused" : true,
+          "id" : "obs-perception-23-1",
+          "ocr" : [
+            "林晓",
+            "早"
+          ],
+          "redactions" : 0,
+          "time" : 1795133030.8,
+          "title" : "林晓",
+          "windowId" : 100
+        },
+        {
+          "app" : "Slack",
+          "ax" : [
+            "AXWindow|Orion",
+            "AXCell|赵敏说:早",
+            "AXCell|赵敏说:Orion 的发布日定在 12 月 12 日",
+            "AXCell|赵敏说:Orion 的发布日推迟到 12 月 19 日"
+          ],
+          "blocks" : [
+            "11|Orion",
+            "12|Orion 的发布日定在12月12日",
+            "20|Orion 发布日推迟到12月19日",
+            "7|Orion",
+            "8|赵敏说:早",
+            "13|赵敏说:Orion 的发布日定在 12 月 12 日",
+            "21|赵敏说:Orion 的发布日推迟到 12 月 19 日"
+          ],
+          "bundleId" : "com.tinyspeck.slackmacgap",
+          "focused" : false,
+          "id" : "obs-perception-23-2",
+          "ocr" : [
+            "Orion",
+            "Orion 的发布日定在12月12日",
+            "Orion 发布日推迟到12月19日"
+          ],
+          "redactions" : 0,
+          "time" : 1795133030.8,
+          "title" : "Orion",
+          "windowId" : 101
+        },
+        {
+          "app" : "微信",
+          "ax" : [
+
+          ],
+          "blocks" : [
+
+          ],
+          "bundleId" : "com.tencent.xinWeChat",
+          "focused" : true,
+          "id" : "obs-perception-24-0",
+          "ocr" : [
+
+          ],
+          "redactions" : 0,
+          "time" : 1795133040.4000001,
+          "title" : null,
+          "windowId" : -1
+        },
+        {
+          "app" : "微信",
+          "ax" : [
+            "AXWindow|林晓",
+            "AXCell|林晓说:早"
+          ],
+          "blocks" : [
+            "1|林晓",
+            "2|早",
+            "3|林晓",
+            "4|林晓说:早"
+          ],
+          "bundleId" : "com.tencent.xinWeChat",
+          "focused" : true,
+          "id" : "obs-perception-24-1",
+          "ocr" : [
+            "林晓",
+            "早"
+          ],
+          "redactions" : 0,
+          "time" : 1795133040.4000001,
+          "title" : "林晓",
+          "windowId" : 100
+        },
+        {
+          "app" : "Slack",
+          "ax" : [
+            "AXWindow|Orion",
+            "AXCell|赵敏说:早",
+            "AXCell|赵敏说:Orion 的发布日定在 12 月 12 日",
+            "AXCell|赵敏说:Orion 的发布日推迟到 12 月 19 日"
+          ],
+          "blocks" : [
+            "11|Orion",
+            "12|Orion 的发布日定在12月12日",
+            "20|Orion 发布日推迟到12月19日",
+            "7|Orion",
+            "8|赵敏说:早",
+            "13|赵敏说:Orion 的发布日定在 12 月 12 日",
+            "21|赵敏说:Orion 的发布日推迟到 12 月 19 日"
+          ],
+          "bundleId" : "com.tinyspeck.slackmacgap",
+          "focused" : false,
+          "id" : "obs-perception-24-2",
+          "ocr" : [
+            "Orion",
+            "Orion 的发布日定在12月12日",
+            "Orion 发布日推迟到12月19日"
+          ],
+          "redactions" : 0,
+          "time" : 1795133040.4000001,
+          "title" : "Orion",
+          "windowId" : 101
+        }
+      ],
+      "overviews" : [
+        {
+          "budget" : 6000,
+          "characters" : {
+            "Slack" : 44,
+            "微信" : 56
+          },
+          "excerpts" : [
+            "obs-perception-0-1|微信|林晓|false|false|林晓",
+            "obs-perception-0-1|微信|林晓|false|false|早",
+            "obs-perception-2-1|微信|林晓|false|false|林晓说:周四下午三点评审 Atlas 的同步方案",
+            "obs-perception-6-1|微信|林晓|false|false|周四下午三点评审 Atlas 同步方案",
+            "obs-perception-6-1|微信|林晓|true|false|周四不行，我要去大阪",
+            "obs-perception-4-2|Slack|Orion|false|true|赵敏说:Orion 的发布日定在 12 月 12 日",
+            "obs-perception-18-2|Slack|Orion|false|true|Orion 发布日推迟到12月19日"
+          ],
+          "from" : 1795132800,
+          "listed" : [
+            "obs-perception-0-1",
+            "obs-perception-16-1",
+            "obs-perception-18-2",
+            "obs-perception-2-1",
+            "obs-perception-24-1",
+            "obs-perception-4-2",
+            "obs-perception-6-1"
+          ],
+          "rendered" : "感知概览 2026-11-20 00:00 – 2026-11-20 00:04（UTC+00:00）｜已按访问权限过滤\n采集 25 次｜活动 2m｜空闲 1m｜隐私跳过 41s｜无可见数据 0s\n应用（活动时长）：微信 2m\n切分 4 段，合并为 4 段｜新增内容块 5，摘录 5\n#1 00:00–00:02 2m 微信「林晓」｜采集 12｜新增 5\n  观测 o:obs-perception-6-1\n  00:00 b:1 林晓\n  00:00 b:2 早\n  00:00 b:10 林晓说:周四下午三点评审 Atlas 的同步方案\n  00:01 b:14 周四下午三点评审 Atlas 同步方案\n  00:01 b:15 〔输入框〕周四不行，我要去大阪\n  后台 Slack「Orion」 观测 o:obs-perception-4-2｜新增 3\n  00:00 b:13 赵敏说:Orion 的发布日定在 12 月 12 日\n#2 00:02–00:02 41s 隐私跳过（userPaused）｜采集 4\n#3 00:02–00:04 1m 空闲｜微信「林晓」｜采集 8｜新增 0\n  观测 o:obs-perception-16-1\n  后台 Slack「Orion」 观测 o:obs-perception-18-2｜新增 1\n  00:03 b:20 Orion 发布日推迟到12月19日\n#4 00:04–00:04 0s 微信「林晓」｜采集 1｜新增 0\n  观测 o:obs-perception-24-1\n",
+          "seconds" : {
+            "微信" : 119.20000004768372
+          },
+          "span" : "whole",
+          "to" : 1795133050
+        },
+        {
+          "budget" : 6000,
+          "characters" : {
+            "Slack" : 44,
+            "微信" : 56
+          },
+          "excerpts" : [
+            "obs-perception-0-1|微信|林晓|false|false|林晓",
+            "obs-perception-0-1|微信|林晓|false|false|早",
+            "obs-perception-2-1|微信|林晓|false|false|林晓说:周四下午三点评审 Atlas 的同步方案",
+            "obs-perception-6-1|微信|林晓|false|false|周四下午三点评审 Atlas 同步方案",
+            "obs-perception-6-1|微信|林晓|true|false|周四不行，我要去大阪",
+            "obs-perception-4-2|Slack|Orion|false|true|赵敏说:Orion 的发布日定在 12 月 12 日",
+            "obs-perception-18-2|Slack|Orion|false|true|Orion 发布日推迟到12月19日"
+          ],
+          "from" : 1795132800,
+          "listed" : [
+            "obs-perception-0-1",
+            "obs-perception-16-1",
+            "obs-perception-18-2",
+            "obs-perception-2-1",
+            "obs-perception-24-1",
+            "obs-perception-4-2",
+            "obs-perception-6-1"
+          ],
+          "rendered" : "感知概览 2026-11-20 00:00 – 2026-11-20 00:04（UTC+00:00）｜已按访问权限过滤\n采集 25 次｜活动 2m｜空闲 1m｜隐私跳过 41s｜无可见数据 0s\n应用（活动时长）：微信 2m\n切分 4 段，合并为 4 段｜新增内容块 5，摘录 5\n#1 00:00–00:02 2m 微信「林晓」｜采集 12｜新增 5\n  观测 o:obs-perception-6-1\n  00:00 b:1 林晓\n  00:00 b:2 早\n  00:00 b:10 林晓说:周四下午三点评审 Atlas 的同步方案\n  00:01 b:14 周四下午三点评审 Atlas 同步方案\n  00:01 b:15 〔输入框〕周四不行，我要去大阪\n  后台 Slack「Orion」 观测 o:obs-perception-4-2｜新增 3\n  00:00 b:13 赵敏说:Orion 的发布日定在 12 月 12 日\n#2 00:02–00:02 41s 隐私跳过（userPaused）｜采集 4\n#3 00:02–00:04 1m 空闲｜微信「林晓」｜采集 8｜新增 0\n  观测 o:obs-perception-16-1\n  后台 Slack「Orion」 观测 o:obs-perception-18-2｜新增 1\n  00:03 b:20 Orion 发布日推迟到12月19日\n#4 00:04–00:04 0s 微信「林晓」｜采集 1｜新增 0\n  观测 o:obs-perception-24-1\n",
+          "seconds" : {
+            "微信" : 119.20000004768372
+          },
+          "span" : "live",
+          "to" : 1795133050
+        }
+      ],
+      "resourceStages" : [
+        "perception+bridge+store",
+        "overview",
+        "search"
+      ],
+      "searches" : [
+        {
+          "hitContents" : [
+            "Orion\nOrion 的发布日定在12月12日\nOrion 发布日推迟到12月19日\nOrion\n赵敏说:早\n赵敏说:Orion 的发布日定在 12 月 12 日\n赵敏说:Orion 的发布日推迟到 12 月 19 日",
+            "Orion\nOrion 的发布日定在12月12日\nOrion\n赵敏说:早\n赵敏说:Orion 的发布日定在 12 月 12 日",
+            "Orion\n通知\n早\n会议改到 16:30\nOrion 的发布日定在12月12日\nOrion\n赵敏说:早\n赵敏说:Orion 的发布日定在 12 月 12 日",
+            "Orion\n早\nOrion\n赵敏说:早"
+          ],
+          "hits" : [
+            "obs-perception-24-2|true",
+            "obs-perception-17-2|false",
+            "obs-perception-9-2|false",
+            "obs-perception-3-2|false"
+          ],
+          "query" : "Orion 发布日",
+          "question" : "Q1",
+          "relevantContents" : [
+            "Orion\nOrion 的发布日定在12月12日\nOrion 发布日推迟到12月19日\nOrion\n赵敏说:早\n赵敏说:Orion 的发布日定在 12 月 12 日\n赵敏说:Orion 的发布日推迟到 12 月 19 日"
+          ],
+          "relevantTotal" : 1
+        }
+      ],
+      "statistics" : {
+        "axBlockBytes" : 222,
+        "blockBytes" : 458,
+        "blocks" : 21,
+        "imageBytes" : 29178,
+        "unclassifiedBlocks" : 21
+      },
+      "ticks" : [
+        "1795132800.8|appSwitch|captured",
+        "1795132810.8|timer|captured",
+        "1795132820.8|timer|captured",
+        "1795132830.8|timer|captured",
+        "1795132840.8|timer|captured",
+        "1795132850.8|timer|captured",
+        "1795132860.8|timer|captured",
+        "1795132870.8|timer|captured",
+        "1795132880.8|timer|captured",
+        "1795132890.8|timer|captured",
+        "1795132900.8|timer|captured",
+        "1795132910.8|timer|captured",
+        "1795132920.0|timer|skipped:userPaused",
+        "1795132930.0|timer|skipped:userPaused",
+        "1795132940.0|timer|skipped:userPaused",
+        "1795132950.0|timer|skipped:userPaused",
+        "1795132960.8|timer|captured",
+        "1795132970.8|timer|captured",
+        "1795132980.8|timer|captured",
+        "1795132990.8|timer|captured",
+        "1795133000.8|timer|captured",
+        "1795133010.8|timer|captured",
+        "1795133020.8|timer|captured",
+        "1795133030.8|timer|captured",
+        "1795133040.4|click|captured"
+      ],
+      "triggerSignals" : {
+        "appSwitch" : 1,
+        "click" : 1
+      },
+      "windowStats" : "WindowCaptureStats(batches: 25, skipBatches: 4, droppedBatches: 0, discardedBatches: 0, sinkFailures: 0, windowSurfaces: 41, windowsPerBatch: [1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2], ocrFresh: 11, ocrReused: 30, ocrBacklog: 0, ocrDeferred: 0, ocrDeferredShared: 0, ocrUnrecoverable: 0, ocrFailed: 0, ocrMilliseconds: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], axFresh: 12, axReused: 29, axBudgetSkipped: 0, axUnpaired: 0, axUnavailable: 0, axMilliseconds: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], windowListFailures: 0, discardedFrames: 0)"
+    }
+  ],
+  "stress" : [
+
+  ]
+}

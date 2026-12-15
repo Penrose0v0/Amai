@@ -28,6 +28,8 @@ public struct QAOptions: Sendable {
 
     public var answer: Model
     public var judge: Model
+    /// 测试用：代替作答与 Judge 的模型（参数是"是不是 Judge"）。与 `RunOptions.executorOverride` 同样的用途。
+    public var chatOverride: (@Sendable (_ judge: Bool) -> any ChatModel)?
 
     public init(answer: Model, judge: Model) {
         self.answer = answer
@@ -109,7 +111,7 @@ enum QARunnerV2 {
             database: run.database, principal: .assistant, categories: categories, index: index, embedder: nil, timeZone: run.scenario.tz
         )
 
-        let model = try chat(options.answer, work: work, judge: false)
+        let model = try options.chatOverride?(false) ?? chat(options.answer, work: work, judge: false)
         var with: [String: QAAnswer] = [:], without: [String: QAAnswer] = [:]
         log("  问答：提供 Amai 上下文，\(questions.count) 道题")
         let session = AssistantSession(model: model, memorySource: source, live: nil, builder: ContextBuilder(language: language), clock: QAFixedClock(date: now))
@@ -120,7 +122,7 @@ enum QARunnerV2 {
         if case .mlx(let tag) = options.answer { await MLXModelProvider(modelTag: tag).unload(reason: "benchmark qa answering finished") }
 
         log("  问答：Judge")
-        let judge = QAJudge(model: try chat(options.judge, work: work, judge: true))
+        let judge = QAJudge(model: try options.chatOverride?(true) ?? chat(options.judge, work: work, judge: true))
         var withJudgments: [String: QAJudgment] = [:], withoutJudgments: [String: QAJudgment] = [:]
         _ = await judge.judgeAll(dataset: dataset, answers: with) { withJudgments[$0.item] = $0 }
         _ = await judge.judgeAll(dataset: dataset, answers: without) { withoutJudgments[$0.item] = $0 }
