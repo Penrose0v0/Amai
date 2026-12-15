@@ -39,7 +39,8 @@ Host 用 connect-go 提供服务：同一个 handler 同时支持 Connect、gRPC
 | `records.proto` | — | — | 共用的记录类型：`ActivityRecord`、`MemoryRecord`、`PersonRecord`、`EvidenceLink`、`EvidenceTarget`、`Disclosure`、`MatchMode` 等 |
 
 图像：`GET /v1/observations/{id}/image?max_height=<像素>`，返回已按访问主体遮挡、缩放后的图像字节；
-响应头 `X-Amai-Masked-Regions` 是涂黑的区域数。没有图像、无权读取、已过期一律 404。
+响应头 `X-Amai-Masked-Regions` 是涂黑的区域数。没有图像、无权读取、已过期一律 404；只有 owner 的 404 带原因
+（`X-Amai-Image-Unavailable`：none、withheld、expired、fileMissing、unreadable；`X-Amai-Image-Denied`），界面据此区分"没有保存""已过期""损坏"。
 
 ## 与 Swift 界面闭包的对照
 

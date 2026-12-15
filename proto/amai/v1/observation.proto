@@ -17,7 +17,8 @@ option go_package = "github.com/Penrose0v0/Amai/host/gen/amai/v1;amaiv1";
 //
 // 图像不经 RPC：`GET /v1/observations/{id}/image?max_height=<像素>` 返回已按主体遮挡（L4 的行、无权读取的行涂黑）
 // 并缩放的图像字节（Content-Type 为 image/jpeg 或原文件的类型），响应头 `X-Amai-Masked-Regions` 是涂黑的区域数。
-// 没有图像、无权读取、已过保留期限一律 404（对非 owner 不可区分）；认证与 RPC 相同。
+// 没有图像、无权读取、已过保留期限一律 404（对非 owner 不可区分）；owner 的 404 另带原因：响应头 `X-Amai-Image-Unavailable`
+// （none | withheld | expired | fileMissing | unreadable）或 `X-Amai-Image-Denied`（ImageDenial 的取值）。认证与 RPC 相同。
 service ObservationService {
   // 检索感知数据，末次出现时间从新到旧。对应 searchObservations。
   rpc SearchObservations(SearchObservationsRequest) returns (SearchObservationsResponse);

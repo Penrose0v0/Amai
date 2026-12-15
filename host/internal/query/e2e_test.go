@@ -711,6 +711,38 @@ func TestE2E_ImageMasking(t *testing.T) {
 	}
 	_, err := h.as("external:stranger").observations.GetObservation(ctx, req(&amaiv1.GetObservationRequest{Id: "o-img"}))
 	expectCode(t, err, connect.CodeNotFound)
+	// 被拒绝的主体看不到原因（不可区分）。
+	if got := get("external:stranger", "o-img", ""); got.Header.Get(ImageUnavailableHeader) != "" || got.Header.Get(ImageDeniedHeader) != "" {
+		t.Fatalf("a refused principal saw a reason: %v", got.Header)
+	}
+}
+
+// 没有图像时，用户本人的 404 带原因（界面据此区分"没有保存""已过期""损坏"）；下游主体的 404 不带。
+func TestE2E_ImageUnavailableReasonOnlyForOwner(t *testing.T) {
+	h := newHarness(t)
+	ctx := context.Background()
+	h.write(surface(at(0), "o-text", "Notes", []string{"第一行"}, []*domain.PrivacyLevel{l0}, l0))
+	if err := h.store.SetGrant(ctx, domain.External("viewer"), domain.ScopeObservation, domain.Personal,
+		store.GrantOptions{AllowsImages: true}, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	get := func(principal string) *http.Response {
+		t.Helper()
+		resp, err := h.httpClient(principal).Get(h.server.URL + ImagePathPrefix + "o-text/image")
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = resp.Body.Close() })
+		return resp
+	}
+	owner := get("owner")
+	if owner.StatusCode != http.StatusNotFound || owner.Header.Get(ImageUnavailableHeader) != string(store.ImageUnavailableNone) {
+		t.Fatalf("owner: %d %q", owner.StatusCode, owner.Header.Get(ImageUnavailableHeader))
+	}
+	viewer := get("external:viewer")
+	if viewer.StatusCode != http.StatusNotFound || viewer.Header.Get(ImageUnavailableHeader) != "" || viewer.Header.Get(ImageDeniedHeader) != "" {
+		t.Fatalf("viewer: %d %v", viewer.StatusCode, viewer.Header)
+	}
 }
 
 // 非 owner 调用管理方法一律被拒；未认证一律 UNAUTHENTICATED；请求体里伪造主体无效。
