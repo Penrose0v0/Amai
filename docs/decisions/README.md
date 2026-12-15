@@ -35,10 +35,10 @@
 | [0012](0012-budgeted-memory-recall.md) | 记忆检索：按 token 预算选取、修正融合与日期解析 | Accepted（性能结论待人工 GT） |
 | [0013](0013-observation-first-architecture.md) | 感知数据独立于理解：新的模块划分与数据流 | Accepted（分阶段实现，见 refactor-plan.md；进程模型与未脱敏数据的终点由 0019、0020 修订，尚未实施） |
 | [0014](0014-sqlite-primary-store.md) | SQLite 作为三层数据的主存储，Markdown 改为可读导出 | Accepted（v0.3.0 起对所有安装生效，见 0017） |
-| [0015](0015-privacy-levels-and-egress.md) | 隐私分级、后端强制的访问控制与外发边界 | Accepted（自动分类算法未定；等级含义由 0018 修订；L4 内容的存放位置由 0020 修订，尚未实施） |
+| [0015](0015-privacy-levels-and-egress.md) | 隐私分级、后端强制的访问控制与外发边界 | Accepted（自动分类算法未定；等级含义由 0018 修订；L4 语义不变，判定移到设备、Host 复检，见 0020，尚未实施） |
 | [0016](0016-people-as-first-class-records.md) | 人物作为一级数据对象，社交记忆按人物组织 | Accepted（提示词与工具改动未经真实模型评测） |
 | [0017](0017-single-architecture-and-in-app-upgrade.md) | v0.3.0 起只运行新架构，旧版数据经应用内迁移进入主数据库 | Accepted |
 | [0018](0018-privacy-standard-p6.md) | 隐私分类标准 p6：按可预见的伤害定级，公开与否不改变等级 | Accepted（修订 0015 的等级含义） |
 | [0019](0019-host-client-architecture.md) | 1 Host + N Clients 架构，Host 使用 Go | Accepted（分阶段实施，阶段 0 完成；协议、驱动、图像格式、设备认证仍是待验证的选型） |
-| [0020](0020-client-side-sealing-and-l4-filtering.md) | 凭据脱敏与 L4 过滤在设备上完成，之后数据才能发往 Host | Accepted（L4 内容在 Client 上的保留方式未定） |
+| [0020](0020-client-side-sealing-and-l4-detection.md) | 凭据脱敏与 L4 规则判定在设备上完成；L4 内容可以上传到可信的自托管 Host | Accepted（2026-12-15 同日修订：维持现有 L4 语义） |
 | [0021](0021-ingest-and-sync-semantics.md) | 上报与同步的语义：幂等、确认水位、缺口、墓碑与晚到的数据 | Accepted（补做算法未定） |
