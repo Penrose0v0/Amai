@@ -21,6 +21,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/Penrose0v0/Amai/host/internal/blob"
@@ -115,12 +116,14 @@ type Manifest struct {
 }
 
 const (
-	manifestFileName    = "adoption-manifest.json"
-	snapshotFileName    = "amai.sqlite"
-	chatSnapshotName    = "assistant.sqlite"
-	tombstoneJournal    = "tombstones.journal"
-	indexDirectory      = "index"
-	chatFileName        = "assistant.sqlite"
+	manifestFileName = "adoption-manifest.json"
+	snapshotFileName = "amai.sqlite"
+	chatSnapshotName = "assistant.sqlite"
+	tombstoneJournal = "tombstones.journal"
+	indexDirectory   = "index"
+	chatFileName     = "assistant.sqlite"
+	// recallFileName：Host 的助手检索索引（internal/app 的 recallFileName）。
+	recallFileName      = "assistant-recall.sqlite"
 	swiftConfigFileName = "config.json"
 	manifestVersion     = 1
 )
@@ -228,6 +231,9 @@ func Run(ctx context.Context, opts Options) (Report, error) {
 			return report, fmt.Errorf("adopt: recover the interrupted adoption: %w", err)
 		}
 		report.Recovered = true
+	} else if ok && journal.State == StateRecovered {
+		// 上一次恢复之后没能删掉的备份（新的接管会覆盖日志，之后就找不到它了）。
+		removeFailedBackup(opts, r.log, journal)
 	}
 
 	lineage, err := store.InspectLineage(ctx, opts.DataDir)
@@ -308,6 +314,9 @@ func Run(ctx context.Context, opts Options) (Report, error) {
 		r.journal.LastError = errorCategory(err)
 		if recoverErr := recoverLocked(ctx, opts, r.log, r.now, r.journal); recoverErr != nil {
 			return report, errors.Join(err, fmt.Errorf("adopt: restoring the state before the adoption also failed (run `amai-host adoption recover`): %w", recoverErr))
+		}
+		if _, statErr := os.Stat(report.BackupDir); errors.Is(statErr, os.ErrNotExist) {
+			report.BackupDir = ""
 		}
 		return report, err
 	}
@@ -717,7 +726,7 @@ func Recover(ctx context.Context, opts Options) (bool, error) {
 //  1. 正式库可能被改动过（日志到了 adopting 及之后）：校验快照，用它替换数据库（连同 -wal / -shm），核对指纹；
 //  2. 删掉接管过程中在数据目录顶层新建的条目（墓碑日志、index/ 等；图像目录不在其列——接管不往里写）；
 //  3. 图像目录逐个核对清单：缺失的从备份补回（接管不删图像，这是兜底）；
-//  4. 日志记为 recovered。备份目录保留。
+//  4. 日志记为 recovered，然后删除这次接管的备份目录（removeFailedBackup）。
 func recoverLocked(ctx context.Context, opts Options, log *slog.Logger, now func() time.Time, journal Journal) error {
 	dbFile := filepath.Join(opts.DataDir, store.DatabaseFileName)
 	var manifest *Manifest
@@ -811,7 +820,31 @@ func recoverLocked(ctx context.Context, opts Options, log *slog.Logger, now func
 	}
 	at := now().UTC()
 	journal.State, journal.RecoveredAt, journal.UpdatedAt = StateRecovered, &at, at
-	return writeJournal(opts.DataDir, journal)
+	if err := writeJournal(opts.DataDir, journal); err != nil {
+		return err
+	}
+	// 恢复已经完成并记下：这次失败的接管的备份（约一个数据库大小的快照加图像的 clone 与清单）不再有用——数据库已从它恢复并
+	// 核对过，图像已按清单补齐，记忆目录、config.json 与 Swift 的对话记录接管从不改动。删掉；删不掉时留给下一次 Run 再删。
+	removeFailedBackup(opts, log, journal)
+	return nil
+}
+
+// removeFailedBackup 删除一次已恢复的接管留下的备份目录。只删日志里记下的、在备份根目录里、名字是 adoption-* 的目录
+// （日志被改过也不会删到别处）。已提交的接管的备份不经这里（见 DiscardBackup）。
+func removeFailedBackup(opts Options, log *slog.Logger, journal Journal) {
+	if journal.State != StateRecovered || journal.BackupDir == "" {
+		return
+	}
+	dir := filepath.Clean(journal.BackupDir)
+	if filepath.Dir(dir) != filepath.Clean(opts.BackupRoot) || !strings.HasPrefix(filepath.Base(dir), "adoption-") {
+		log.Warn("the backup of the recovered adoption is not in the backup directory; it was left as it is")
+		return
+	}
+	if err := os.RemoveAll(dir); err != nil {
+		log.Warn("could not remove the backup of the recovered adoption", "error_type", fmt.Sprintf("%T", err))
+		return
+	}
+	log.Info("removed the backup of the recovered adoption")
 }
 
 func readManifest(dir string) (Manifest, error) {

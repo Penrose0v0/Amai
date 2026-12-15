@@ -25,6 +25,7 @@ import (
 	"github.com/Penrose0v0/Amai/host/internal/app"
 	"github.com/Penrose0v0/Amai/host/internal/app/apptest"
 	"github.com/Penrose0v0/Amai/host/internal/auth"
+	"github.com/Penrose0v0/Amai/host/internal/backup"
 	"github.com/Penrose0v0/Amai/host/internal/domain"
 	it "github.com/Penrose0v0/Amai/host/internal/ingest/ingesttest"
 	"github.com/Penrose0v0/Amai/host/internal/store"
@@ -277,6 +278,33 @@ func TestProcess_ServePairDoctorAndGracefulExit(t *testing.T) {
 	}
 	if strings.Contains(logs, "DATA RACE") {
 		t.Fatalf("the race detector fired in the host process:\n%s", logs)
+	}
+}
+
+// 手动备份经正在运行的 Host：命令开始一个异步任务，按任务编号查询直到完成（不受单个请求的超时限制），输出备份。
+func TestProcess_ManualBackupWaitsForTheAsynchronousTask(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("unix sockets")
+	}
+	env := newProcessEnv(t)
+	backups := filepath.Join(t.TempDir(), "backups")
+	host := env.start(t, "--backup-dir", backups)
+	stdout, stderr, exit := env.cli(t, "backup", "--json")
+	if exit != 0 {
+		t.Fatalf("backup: exit %d, %s", exit, stderr)
+	}
+	var info backup.Info
+	if err := json.Unmarshal([]byte(stdout), &info); err != nil {
+		t.Fatalf("backup output %q: %v", stdout, err)
+	}
+	if filepath.Dir(info.Path) != backups {
+		t.Fatalf("the backup is at %s, not in %s", info.Path, backups)
+	}
+	if _, err := backup.Verify(info.Path); err != nil {
+		t.Fatal(err)
+	}
+	if exit := host.stop(); exit != 0 {
+		t.Fatalf("graceful exit code %d:\n%s", exit, host.stderr.String())
 	}
 }
 

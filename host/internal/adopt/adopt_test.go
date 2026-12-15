@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Penrose0v0/Amai/host/internal/domain"
 	"github.com/Penrose0v0/Amai/host/internal/llm/modelconfig"
 	"github.com/Penrose0v0/Amai/host/internal/store"
 )
@@ -103,6 +104,76 @@ func newInstall(t *testing.T, fixture string) *swiftInstall {
 		t.Fatal(err)
 	}
 	return in
+}
+
+// plantHostIdentity 模拟 Host 运行过：数据目录里有它的 TLS 身份（接管本身不建它，serve 才建）。
+func (in *swiftInstall) plantHostIdentity(t *testing.T) {
+	t.Helper()
+	// 检索索引同样是 Host 运行时建的（可重建）。
+	writeFile(t, filepath.Join(in.store, "index", "assistant-recall.sqlite"), "synthetic index")
+	writeFile(t, filepath.Join(in.store, "identity", "host-key.pem"), "synthetic key")
+	writeFile(t, filepath.Join(in.store, "identity", "host-cert.pem"), "synthetic cert")
+}
+
+// assertNoHostResidue：回滚之后数据目录里没有 Host 的对话记录副本与 TLS 身份，按设计保留的文件还在；
+// Swift 位置的对话记录是 Host 那份（含 hostOnly 这次会话）。
+func (in *swiftInstall) assertNoHostResidue(t *testing.T, hostOnlySession string) {
+	t.Helper()
+	for _, rel := range []string{"index", "identity"} {
+		if _, err := os.Stat(filepath.Join(in.store, rel)); !errors.Is(err, os.ErrNotExist) {
+			t.Fatalf("%s is left in the data directory after the rollback (%v)", rel, err)
+		}
+	}
+	for _, rel := range []string{JournalFileName, "tombstones.journal"} {
+		if _, err := os.Stat(filepath.Join(in.store, rel)); err != nil {
+			t.Fatalf("%s should be kept: %v", rel, err)
+		}
+	}
+	chat, err := store.OpenChatSessions(ctxBg, filepath.Join(in.root, "index", "assistant.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer chat.Close()
+	sessions, err := chat.RecentSessions(ctxBg, domain.Owner(), 50)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.ContainsFunc(sessions, func(s store.ChatSessionSummary) bool { return s.ID == hostOnlySession }) {
+		t.Fatalf("the Host's assistant history was not returned to the Swift location (%d sessions)", len(sessions))
+	}
+}
+
+// saveHostChat 在 Host 的对话记录里写一次只有 Host 才有的会话。
+func (in *swiftInstall) saveHostChat(t *testing.T, id string) {
+	t.Helper()
+	chat, err := store.OpenChatSessions(ctxBg, filepath.Join(in.store, "index", "assistant.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	at := time.Unix(1_790_100_000, 0)
+	if err := chat.Save(ctxBg, id, store.ChatMessage{ID: id + "-m", Role: "user", Content: "synthetic", CreatedAt: at}, "Synthetic", at); err != nil {
+		t.Fatal(err)
+	}
+	_ = chat.Close()
+}
+
+// adoptionBackups 列出备份根目录（缺省位置）里的接管备份。
+func (in *swiftInstall) adoptionBackups(t *testing.T) []string {
+	t.Helper()
+	entries, err := os.ReadDir(in.store + "-adoption-backups")
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out []string
+	for _, e := range entries {
+		if e.IsDir() && strings.HasPrefix(e.Name(), "adoption-") {
+			out = append(out, filepath.Join(in.store+"-adoption-backups", e.Name()))
+		}
+	}
+	return out
 }
 
 func (in *swiftInstall) options() Options {
@@ -267,10 +338,18 @@ func TestRun_CrashAtEveryCheckpoint(t *testing.T) {
 					t.Fatal("still pending after recovery")
 				}
 				in.assertOriginal(t)
+				// 恢复成功之后，这次失败的接管的备份删掉了。
+				if backups := in.adoptionBackups(t); len(backups) != 0 {
+					t.Fatalf("the backup of the interrupted adoption was kept after the recovery: %v", backups)
+				}
 			}
 			report, err := Run(ctxBg, in.options())
 			if err != nil || report.Outcome != OutcomeAdopted || !report.Verification.OK() {
 				t.Fatalf("adopt after the crash: %+v %v", report, err)
+			}
+			// 只剩已提交的那一份。
+			if backups := in.adoptionBackups(t); len(backups) != 1 || backups[0] != report.BackupDir {
+				t.Fatalf("backups after the adoption: %v (committed %s)", backups, report.BackupDir)
 			}
 		})
 	}
@@ -292,6 +371,63 @@ func TestRun_ResumesAfterAKill(t *testing.T) {
 	report, err := Run(ctxBg, in.options())
 	if err != nil || !report.Recovered || report.Outcome != OutcomeAdopted {
 		t.Fatalf("%+v %v", report, err)
+	}
+	if backups := in.adoptionBackups(t); len(backups) != 1 || backups[0] != report.BackupDir {
+		t.Fatalf("backups: %v (committed %s)", backups, report.BackupDir)
+	}
+}
+
+// 恢复之后没能删掉的备份（例如删除途中进程被杀）：下一次 Run 在覆盖日志之前删掉。
+func TestRun_RemovesTheBackupOfARecoveredAdoptionLeftBehind(t *testing.T) {
+	in := newInstall(t, "grdb-people.sqlite.gz")
+	boom := errors.New("injected failure")
+	opts := in.options()
+	opts.Hook = func(at string) error {
+		if at == "rehearsal.done" {
+			return boom
+		}
+		return nil
+	}
+	if _, err := Run(ctxBg, opts); !errors.Is(err, boom) {
+		t.Fatal(err)
+	}
+	journal, _, _ := ReadJournal(in.store)
+	// 模拟删除没有完成：把备份目录放回去。
+	writeFile(t, filepath.Join(journal.BackupDir, "amai.sqlite"), "leftover")
+	report, err := Run(ctxBg, in.options())
+	if err != nil || report.Outcome != OutcomeAdopted {
+		t.Fatalf("%+v %v", report, err)
+	}
+	if backups := in.adoptionBackups(t); len(backups) != 1 || backups[0] != report.BackupDir {
+		t.Fatalf("backups: %v", backups)
+	}
+}
+
+// 已提交的接管的备份只在用户确认之后删除；之后 snapshot 回滚被拒绝，reverse 照常。
+func TestDiscardBackup_OnlyAfterACommittedAdoption(t *testing.T) {
+	in := newInstall(t, "grdb-people.sqlite.gz")
+	if _, err := DiscardBackup(in.options()); !errors.Is(err, ErrBackupNeeded) {
+		t.Fatalf("discard before any adoption: %v", err)
+	}
+	report, err := Run(ctxBg, in.options())
+	if err != nil {
+		t.Fatal(err)
+	}
+	removed, err := DiscardBackup(in.options())
+	if err != nil || removed != report.BackupDir {
+		t.Fatalf("discard: %q %v", removed, err)
+	}
+	if backups := in.adoptionBackups(t); len(backups) != 0 {
+		t.Fatalf("backups after the discard: %v", backups)
+	}
+	if _, err := Rollback(ctxBg, in.options(), RollbackSnapshot); err == nil || !strings.Contains(err.Error(), "discarded") {
+		t.Fatalf("snapshot rollback without a backup: %v", err)
+	}
+	if _, err := Rollback(ctxBg, in.options(), RollbackReverse); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := DiscardBackup(in.options()); !errors.Is(err, ErrBackupNeeded) {
+		t.Fatalf("discard after the rollback: %v", err)
 	}
 }
 
@@ -316,6 +452,9 @@ func TestRun_FailureRestoresImmediately(t *testing.T) {
 				t.Fatalf("journal %+v", journal)
 			}
 			in.assertOriginal(t)
+			if backups := in.adoptionBackups(t); len(backups) != 0 {
+				t.Fatalf("the backup of the failed adoption was kept: %v", backups)
+			}
 		})
 	}
 }
@@ -424,6 +563,8 @@ func TestRollback_ReverseKeepsDataWrittenAfterTheCommit(t *testing.T) {
 	}
 	after, _ := st.Statistics(ctxBg)
 	_ = st.Close()
+	in.plantHostIdentity(t)
+	in.saveHostChat(t, "host-only")
 	if after.Observations >= before.Observations {
 		t.Fatalf("the erase deleted nothing (%d → %d)", before.Observations, after.Observations)
 	}
@@ -449,6 +590,11 @@ func TestRollback_ReverseKeepsDataWrittenAfterTheCommit(t *testing.T) {
 		t.Fatalf("observations %d (want %d), notes %d, tombstones %d", fp["observation"].Rows, after.Observations, fp["note"].Rows, fp["tombstone"].Rows)
 	}
 	_ = noteID
+	in.assertNoHostResidue(t, "host-only")
+	// 再次执行回滚：已经回滚过，只补做清理。
+	if _, err := Rollback(ctxBg, in.options(), RollbackReverse); !errors.Is(err, ErrNotAdopted) {
+		t.Fatalf("a second rollback: %v", err)
+	}
 	// 再次接管：日志里的删除照样有效，数据与回滚前相同。
 	again, err := Run(ctxBg, in.options())
 	if err != nil || again.Outcome != OutcomeAdopted {
@@ -475,12 +621,15 @@ func TestRollback_SnapshotReplaysDeletionsMadeAfterTheCommit(t *testing.T) {
 	}
 	erased, _ := st.Statistics(ctxBg)
 	_ = st.Close()
+	in.plantHostIdentity(t)
+	in.saveHostChat(t, "host-only")
 
 	report, err := Rollback(ctxBg, in.options(), RollbackSnapshot)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if report.TombstonesReplayed != 1 || len(report.SetAside) != 1 {
+	// 改名保留的：回滚前的数据库、Swift 原来的对话记录。
+	if report.TombstonesReplayed != 1 || len(report.SetAside) != 2 || !report.ChatReturned {
 		t.Fatalf("report %+v", report)
 	}
 	if got := lineage(t, in.store); got != store.LineageSwift {
@@ -510,6 +659,7 @@ func TestRollback_SnapshotReplaysDeletionsMadeAfterTheCommit(t *testing.T) {
 	if _, err := os.Stat(report.SetAside[0]); err != nil {
 		t.Fatal(err)
 	}
+	in.assertNoHostResidue(t, "host-only")
 	// 再次接管：备份恢复同样不让删除的数据回来。
 	again, err := Run(ctxBg, in.options())
 	if err != nil || again.Outcome != OutcomeAdopted {
@@ -520,6 +670,31 @@ func TestRollback_SnapshotReplaysDeletionsMadeAfterTheCommit(t *testing.T) {
 	_ = st.Close()
 	if stats.Observations != erased.Observations {
 		t.Fatal("deleted data came back after re-adoption")
+	}
+}
+
+// 不知道 Swift 的根目录（非标准布局、没有给 --swift-root）时对话记录复制不回去：Host 那一份是唯一的一份，回滚不删它；身份照样删。
+func TestRollback_KeepsTheHostChatWhenItCannotBeReturned(t *testing.T) {
+	in := newInstall(t, "grdb-people.sqlite.gz")
+	data := filepath.Join(in.root, "data")
+	if err := os.Rename(in.store, data); err != nil {
+		t.Fatal(err)
+	}
+	opts := Options{DataDir: data, SwiftRoot: in.root, BackupRoot: filepath.Join(in.root, "backups"), HostVersion: "test", Home: in.root}
+	if report, err := Run(ctxBg, opts); err != nil || !report.ChatImported {
+		t.Fatalf("%+v %v", report, err)
+	}
+	writeFile(t, filepath.Join(data, "identity", "host-key.pem"), "synthetic key")
+	opts.SwiftRoot = ""
+	report, err := Rollback(ctxBg, opts, RollbackReverse)
+	if err != nil || report.ChatReturned {
+		t.Fatalf("%+v %v", report, err)
+	}
+	if _, err := os.Stat(filepath.Join(data, "index", "assistant.sqlite")); err != nil {
+		t.Fatalf("the only copy of the assistant history was removed: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(data, "identity")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("identity/ was left: %v", err)
 	}
 }
 

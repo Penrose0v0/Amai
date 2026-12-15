@@ -60,9 +60,57 @@ import Foundation
 //                                           真实环境验证：把原始缓冲里最近 n 小时的画面写入指定目录的数据库。
 //                                           原始缓冲只读；只输出数量与耗时，不输出任何内容
 //
-// 通用参数：--store <目录>（默认 ~/Library/Application Support/Amai/store）
+// 通用参数：--store <目录>。要打开缺省位置的正式主数据库（~/Library/Application Support/Amai/store），必须显式加
+// --default-store：不带 --store 时一律拒绝，不再默默打开正式库（2026-12-16 演练里 `stats --help` 打开了正式库）。
+// --help 与不认识的子命令、参数在打开任何数据库之前就打印用法并退出。
 
 var arguments = Array(CommandLine.arguments.dropFirst())
+
+/// 每个子命令认得的参数（不含通用的 --store / --default-store）。不在表里的子命令、不在这里的 `--参数` 都按用法错误处理。
+let knownOptions: [String: Set<String>] = [
+    "stats": [], "get": [], "grants": [], "privacy-eval": [],
+    "search": ["--app", "--bundle", "--hours", "--limit", "--any"],
+    "overview": ["--from", "--to", "--budget", "--chars", "--tokens", "--principal", "--timezone", "--json", "--cases"],
+    "grant": ["--principal", "--scope", "--level", "--confirm-sensitive", "--images"],
+    "revoke": ["--principal", "--scope"],
+    "export": ["--to", "--language", "--json", "--time-zone", "--now"],
+    "memory-migrate-dry-run": ["--memory", "--extracted", "--out", "--export-to"],
+    "memory-switch": ["--memory", "--extracted", "--work", "--confirm", "--restore-archive", "--accept-conflicts", "--file"],
+    "schema-rollback": ["--confirm"],
+    "privacy-class-stats": ["--hours"],
+    "runs": ["--limit", "--events"],
+    "assistant-data-check": ["--memory", "--day"],
+    "mcp-coverage-eval": ["--terms", "--cap", "--matched", "--level"],
+    "fts-eval": ["--docs"],
+    "privacy-class-eval": [
+        "--classifier", "--model", "--json", "--windows-per-batch", "--blocks-per-batch", "--context-blocks", "--max-attempts",
+        "--windows", "--max-chars", "--no-reasons", "--list-errors", "--dump", "--items", "--no-schema", "--format", "--prompt",
+        "--split", "--test-gold",
+    ],
+    "soak": ["--root", "--minutes", "--trigger", "--source", "--recognition-height", "--defer-recognition"],
+    "ingest": ["--raw", "--hours"],
+]
+
+let usageText = """
+用法：amai-store <子命令> [--store <目录> | --default-store] [选项]
+
+子命令：\(knownOptions.keys.sorted().joined(separator: "、"))
+每个子命令的选项见 Sources/AmaiStoreCLI/main.swift 开头的说明。
+
+读写主数据库的子命令要用 --store <目录> 指定数据库目录（开发时用副本）；要打开缺省位置的正式主数据库
+（~/Library/Application Support/Amai/store），显式加 --default-store。
+"""
+
+func usageError(_ message: String) -> Never {
+    FileHandle.standardError.write(Data(("amai-store: \(message)\n\n" + usageText).utf8))
+    exit(2)
+}
+
+// 在打开任何数据库之前检查参数。
+if arguments.isEmpty || arguments.contains("--help") || arguments.contains("-h") || arguments.first == "help" {
+    print(usageText)
+    exit(arguments.isEmpty ? 2 : 0)
+}
 
 @MainActor func option(_ name: String) -> String? {
     guard let index = arguments.firstIndex(of: name), index + 1 < arguments.count else { return nil }
@@ -82,9 +130,16 @@ func fail(_ message: String) -> Never {
     exit(1)
 }
 
+/// 没有 --store、也没有 --default-store 时拒绝：不默默打开正式库。
+func requireStore(_ path: String?) -> String {
+    guard let path else {
+        usageError("没有给出 --store <目录>。要打开缺省位置的正式主数据库，显式加 --default-store。")
+    }
+    return path
+}
+
 func openStore(_ path: String?) throws -> AmaiDatabase {
-    let directory = try path.map { URL(fileURLWithPath: ($0 as NSString).expandingTildeInPath, isDirectory: true) }
-        ?? AmaiPaths.standard().store
+    let directory = URL(fileURLWithPath: (requireStore(path) as NSString).expandingTildeInPath, isDirectory: true)
     // 只读工具：数据库不存在时不替用户创建一个空的。
     guard FileManager.default.fileExists(atPath: directory.appendingPathComponent(AmaiDatabase.databaseFileName).path) else {
         fail("没有找到主数据库：\(directory.path)")
@@ -92,9 +147,16 @@ func openStore(_ path: String?) throws -> AmaiDatabase {
     return try AmaiDatabase(directory: directory)
 }
 
-let storePath = option("--store")
+let explicitStore = option("--store")
+let defaultStore = flag("--default-store")
+if explicitStore != nil && defaultStore { usageError("--store 与 --default-store 只能给一个") }
+let storePath = try explicitStore ?? (defaultStore ? AmaiPaths.standard().store.path : nil)
 let command = arguments.first
 arguments = Array(arguments.dropFirst())
+guard let command, let allowed = knownOptions[command] else { usageError("不认识的子命令 \(command ?? "")") }
+if let unknown = arguments.first(where: { $0.hasPrefix("--") && !allowed.contains($0) }) {
+    usageError("\(command) 不认识参数 \(unknown)")
+}
 let timeFormat = Date.FormatStyle(date: .numeric, time: .standard)
 
 do {
@@ -116,10 +178,9 @@ do {
             arguments.firstIndex(of: flag).flatMap { arguments.indices.contains($0 + 1) ? arguments[$0 + 1] : nil }
                 .map { URL(fileURLWithPath: ($0 as NSString).expandingTildeInPath, isDirectory: true) }
         }
-        let support = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/Amai", isDirectory: true)
         // `--store` 已经在上面作为通用参数取走了（`storePath`），这里再从 `arguments` 里找是找不到的。
-        let store = storePath.map { URL(fileURLWithPath: ($0 as NSString).expandingTildeInPath, isDirectory: true) }
-            ?? support.appendingPathComponent("store", isDirectory: true)
+        // 正式库要显式 --default-store（与其他子命令相同）。
+        let store = URL(fileURLWithPath: (requireStore(storePath) as NSString).expandingTildeInPath, isDirectory: true)
         let mode = arguments.first ?? ""
         switch mode {
         case "plan":
@@ -370,7 +431,7 @@ do {
         try await FullTextEvaluation.run(documents: option("--docs").flatMap(Int.init) ?? 3000)
 
     default:
-        fail("用法：amai-store <stats | search | get | grants | grant | revoke | ingest | soak | privacy-eval | privacy-class-eval | fts-eval> [--store <目录>]")
+        usageError("不认识的子命令 \(command)")
     }
 } catch {
     fail("失败：\(error)")

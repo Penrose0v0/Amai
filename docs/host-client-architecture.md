@@ -308,7 +308,7 @@ sequenceDiagram
 | 内置助手 | App | `.assistant` | 自建检索索引 `index/assistant-recall.sqlite`：每次检索前全量读主数据库做差量同步（20 秒节流），混合检索（全文 0.3 + 向量 0.7），命中后逐条回主数据库按主体重读 |
 | 对外 MCP | `amai-mcp` | `.external("mcp:<自报名称>")` | 直接打开主数据库文件 |
 | 记忆生成 | App | `.onDevice` 或 `.cloudEngine` | 经工具，由 `AgentRunHost` 固定主体 |
-| 开发 CLI | 各自进程 | `.owner` | 直接打开；`amai-store` 的默认命令会执行迁移，尽管注释写"只读工具" |
+| 开发 CLI | 各自进程 | `.owner` | 直接打开；`amai-store` 的默认命令会执行迁移，尽管注释写"只读工具"（2026-12-16 起不带 `--store` 时拒绝，正式库要显式 `--default-store`） |
 
 ### 2.4 数据所有权与数据库读写路径
 
@@ -1517,6 +1517,8 @@ flowchart LR
 | 阶段 5，提交点之后、观察期内 | 用回滚工具：停止 Host，恢复快照，装回上一个 Swift 版本 | 提交点之后新产生的数据不在快照里 |
 | 观察期之后 | 不再支持回到 Swift Host | — |
 
+（实现见 §8.8：两种回滚都实现了，缺省 reverse；观察期由用户以 `adoption discard-backup --confirm` 结束，之后 snapshot 回滚不可用。）
+
 提交点之后新数据的去留有两种做法，需要你选（D15 的一部分）：
 
 - **只留快照**：回滚丢失提交点之后的数据。简单，观察期应当短。
@@ -1835,6 +1837,7 @@ App 的 serve 以 3 结束时监管者让按需的 Host 退出后马上重试（
 ```
 amai-host adoption run      --data-dir <Amai>/store [--swift-root <Amai>] [--memory-dir <记忆目录>] [--backup-root …] [--json]
 amai-host adoption status | recover | rollback [--mode reverse|snapshot]
+amai-host adoption discard-backup --confirm               # 观察期结束：删除已提交的接管的备份（之后只能 reverse 回滚）
 amai-host adoption compare --before <库> --after <库>    # 验证用：逐表等价 + 全文检索探测
 amai-host adoption fingerprint --file <库>               # 验证用：逐表的行数与摘要、schema 是否为 v7 基线
 ```
@@ -1850,7 +1853,18 @@ amai-host adoption fingerprint --file <库>               # 验证用：逐表�
 | 提交点 | 日志记为 `committed` |
 
 提交点之前任何一步失败：立即恢复（快照替换数据库连同 `-wal`/`-shm`、核对指纹、删掉接管过程中新建的顶层条目、图像按清单补回），日志记为 `recovered`，
-备份保留。进程被杀：日志停在 `in_progress`，`serve` 以退出码 2 拒绝启动，`adoption run`（App 每次启动 Host 前都会调用）或 `adoption recover` 先恢复。
+**然后删除这次接管的备份**（2026-12-16 起；之前每次失败都留下约一个数据库大小的快照加图像 clone 与清单，演练里 4 次被杀留下 4 份）。
+进程被杀：日志停在 `in_progress`，`serve` 以退出码 2 拒绝启动，`adoption run`（App 每次启动 Host 前都会调用）或 `adoption recover` 先恢复。
+
+**接管备份的保留规则**：
+
+| 备份 | 什么时候删 | 依据 |
+|---|---|---|
+| 失败（含被杀）的接管的备份 | 恢复成功、日志记为 `recovered` 之后立即删；删不掉时（例如删到一半被杀）由下一次 `adoption run` 在覆盖日志之前删 | 数据库已从快照恢复并核对过指纹与来历，图像已按清单补齐；记忆目录、`config.json`、Swift 的对话记录接管从不改动。恢复失败时不删（它仍是恢复的依据） |
+| 已提交的接管的备份 | 自动流程从不删。用户确认观察期结束时执行 `amai-host adoption discard-backup --confirm`：先在日志里记下 `backup_discarded_at`，再删目录（删到一半时再执行一次会删完） | 它是 snapshot 回滚唯一的依据；删除之后 snapshot 回滚被拒绝，reverse 回滚不受影响。备份里有接管之后被删除的内容（B7 同类），删除它就是让这些内容离开磁盘 |
+| snapshot 回滚时移进备份目录的"回滚前的数据库" | 不自动删 | 含提交点之后的数据，由用户决定 |
+
+只删日志里记下的、在备份根目录里、名字是 `adoption-*` 的目录（日志被改过也不会删到别处）。本版之前留下的失败备份不在任何日志里，要手工删除。
 故障注入：`go build -tags amai_faultinject` 的构建在环境变量 `AMAI_ADOPT_KILL_AT` 指定的检查点 kill -9 自己（正式构建没有这段代码，打包脚本检查）。
 
 **设置的导入**（只在第一次接管时，设置表版本为 0；提交点之前失败会随快照恢复而消失、再次接管时重新导入；`config.json` 不改）：
@@ -1879,6 +1893,13 @@ ChatGPT 的登录要两项，所以走管理端点（与 `mcp-tokens`、`host-se
 两种做法之后墓碑日志都留在数据目录里：以后再次接管时，之前的删除照样重放。设置回到 `config.json` 的状态（接管时没有改它）。
 v0.2.x 的降级路径不变。
 
+两种做法都把 Host 的对话记录复制回 `<Amai>/index/assistant.sqlite`（Swift 原来的文件改名保留：接管时它没有被改动，接管之后对话里的删除
+只在 Host 那份里）。日志记为 `rolled_back`（回滚的提交点）**之后**，删掉 Host 留在 `store/` 里、Swift 不认识的文件：`index/assistant.sqlite`
+（连同 `-wal`/`-shm`；之前回滚后它留在原处，之后在 Swift 里删除的对话不会随之删除；Swift 的根目录不知道、复制不回去时它是唯一的一份，不删）、
+Host 的助手检索索引 `index/assistant-recall.sqlite`（可重建）与 `identity/`（Host 的 TLS 私钥与证书；再次接管时
+Host 生成新的身份，设备要重新配对）。提交之前任何一步失败，它们都还在，可以重新回滚；删除中途失败时再执行一次 `rollback` 会补做。
+`host-adoption.json`、`host.lock`、`tombstones.journal` 按设计保留。
+
 #### 验证
 
 - Go：`internal/adopt`（两份 GRDB 建的合成库：接管与核对、13 个检查点各模拟一次被杀后恢复再接管、普通失败立即恢复、全新安装、
@@ -1897,6 +1918,10 @@ v0.2.x 的降级路径不变。
     另一份接管后不写入、按 reverse 回滚，逐表回到原状，Swift 能打开；
   - 升级中途被杀：13 个检查点各一次，都被 kill -9；`preflight` 与 `commit.done` 之外 serve 都以退出码 2 拒绝启动；包里的 `amai-host` 再接管
     （`commit.done` 时报告已由 Host 持有），与原库逐表等价、检索一致；reverse 回滚后逐表回到原状。
+- 演练发现的问题的修复（2026-12-16，`docs/audits/2026-12-16-host-adoption-rehearsal.md` 第 5 节注明了每一条的状态与提交）：回滚后不留 Host 的文件、
+  删除后 `VACUUM`、失败接管的备份在恢复后删除与 `discard-backup`、启动时删 `.partial-*`、定时备份 clone / 硬链接与推迟、手动备份异步、
+  两个慢查询改用索引、`amai-store` 不再默默打开正式库。`verify-host-adoption.sh` 增加：回滚后 `store/` 里没有 `index/`、`identity/`；
+  每个检查点被杀、恢复、再接管之后只剩 1 份接管备份；`amai-store` 的参数检查。
 - 没有做：正式数据的副本上的演练（验收 ②）、Benchmark（验收 ③）、两个进程的资源基线（验收 ④）、App 在隔离实例里经 GUI 走一遍接管
   （监管者的端到端由 `HostSupervisorIntegrationTests` 覆盖，没有经过 `AppModel`）、推理服务加载模型。
 
@@ -2234,6 +2259,28 @@ Benchmark 的场景格式增加设备维度，新增场景：
 6. 开始服务。
 
 **阶段 5 的回滚**（§8.5）受同一条约束：恢复到切换前的快照时同样要重放墓碑日志。采用"追加的迁移可逆"的回滚方式时不涉及恢复快照，这个问题不出现。
+
+**Host 的定时与手动备份的实现**（`host/internal/backup`、`internal/app`；2026-12-16 按接管演练的发现修改，审计第 5 节第 3、4 条）：
+
+- **图像怎么放进备份**：先 APFS 的 `clonefile`（与接管备份同一个 `unix.Clonefile`），不支持时（非 APFS、Linux、Windows）硬链接，跨卷时逐字节复制；
+  清单里的 SHA-256 从备份里的文件读出来算。clone 与硬链接都不占额外空间。硬链接安全，因为图像文件落盘后从不原地修改（写入是"临时文件 →
+  同步 → 改名"，删除是 unlink）；数据目录里的图像被删除时，备份里的链接（或 clone）仍保有内容，直到这份备份按保留期限轮换掉——与 B7 一致。
+  clone 优先：它是独立的文件，权限与扩展属性不共享。同一个卷上的 clone 与硬链接防误删与逻辑损坏，不防磁盘损坏；要防后者，把备份目录放到别的卷上
+  （那时逐个复制）。合成数据（20,000 张、1.43 GB 图像，`backup.Create` 整份）：逐个复制 94.5 s、磁盘占用约 1.7 GB；clone 8.2 s、约 13 MB；
+  硬链接 13.7 s、约 25 MB（剩下的时间主要是逐个文件算 SHA-256）。数据库快照（`VACUUM INTO`）每份仍是一整个数据库的大小。
+- **首次检查推迟**：定时备份的第一次检查在 Host 启动 15 分钟之后（`JobsConfig.BackupDelay`），不与启动时的导出、设备补传和界面的首次读取争用。
+- **手动备份是异步任务**：`POST /v1/admin/backups` 返回 202 与任务（已有一份在进行时返回那一个），`GET /v1/admin/backups/tasks/{id}` 查询
+  `running | succeeded | failed`；`amai-host backup` 开始任务后按编号查询直到结束。任务只在内存里，Host 关闭时取消（生成到一半的目录删掉）。
+- **被打断的备份**：`.partial-*` 在 Host 启动时删（持有数据目录的锁，这个数据目录不会有备份正在生成），不再等下一次备份。
+
+**删除之后页面里的旧副本**（审计第 5 节第 2 条）：`secure_delete` 只清零被删除的单元与释放的页。SQLite 平衡 B 树时重建页面（`btree.c` 的
+`rebuildPage`）从页尾重新排放单元，不清零新内容区之前的旧字节：移到别处的单元在原页面单元指针数组与内容区之间留下一份旧副本，之后这一行被删除时
+只有它当时所在的位置被清零。合成数据上复现（Go 的 `TestErase_LeavesNoDeletedBlockBytesInTheFiles`：2,100 个被删块里 7 个哈希、2 段文字留在
+`block` 表叶子页的未分配区）；同一工作负载经 Swift 的 `AmaiDatabase.erase`（系统 SQLite）留下 2,100 个里的 3 个哈希——是 SQLite 的行为，
+不是 Go 独有。SQL 里没有只整理某些页面的办法，所以用户删除时间段与重放墓碑之后执行 `VACUUM`（全文索引压实之后、截断 WAL 之前），失败时报告
+`ErrResidueNotCleared`。代价与数据库大小成正比：合成库 100 MB 6.4 s、500 MB 15.1 s、1.2 GB 35.6 s，WAL 峰值约一个数据库大小，期间写入排队、
+读取不受影响（`EraseRange` 的客户端超时是 600 s）。到期清理与删除单条记忆、活动不做（残留问题对它们同样存在，见审计）。Swift 侧没有改（App 在
+一体形态下删除经 Host）。
 
 **B7（2026-12-16 已决定：采用下表第二种——不作废旧备份，恢复时必须重放删除记录，旧备份按保留期限轮换清理）**：备份里会保留用户已经删除的内容，直到备份轮换。重放墓碑日志保证它们不会回到运行中的系统，但备份文件本身在磁盘上。两种处理：
 

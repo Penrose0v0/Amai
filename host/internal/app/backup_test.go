@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"io/fs"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -498,6 +500,100 @@ func TestBackup_RetentionAndBackupAfterErase(t *testing.T) {
 	}
 	if found := scanDataDir(t, backupDir, []string{canaryErase, canaryEraseAct}, []*it.Image{s.imgErase}); len(found) > 0 {
 		t.Fatalf("deleted data is still in a backup: %v", found)
+	}
+}
+
+// 上一次运行被打断的定时备份（.partial-*）在 Host 启动时就删掉，不等下一次备份；完整的备份不动。
+func TestStart_RemovesInterruptedBackups(t *testing.T) {
+	backupDir := filepath.Join(t.TempDir(), "backups")
+	partial := filepath.Join(backupDir, ".partial-amai-backup-20261216T000000.000000000Z")
+	if err := os.MkdirAll(filepath.Join(partial, backup.ImagesDirectory), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(partial, backup.DatabaseFileName), []byte("half a snapshot"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	complete := filepath.Join(backupDir, "amai-backup-20261215T000000.000000000Z")
+	if err := os.MkdirAll(complete, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	startBackupHost(t, "", func(c *Config) { c.Backup = BackupConfig{Dir: backupDir} })
+	if _, err := os.Stat(partial); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("the interrupted backup is still there after the start: %v", err)
+	}
+	if _, err := os.Stat(complete); err != nil {
+		t.Fatalf("a complete backup was removed: %v", err)
+	}
+}
+
+// 定时备份不在启动时立即做：第一次检查在启动 15 分钟之后（可配置）。
+func TestScheduledBackup_WaitsAfterTheStart(t *testing.T) {
+	h := &Host{cfg: Config{Backup: BackupConfig{Dir: t.TempDir()}, Jobs: JobsConfig{InitialDelay: time.Second}}}
+	if job := h.backupJob(); job.InitialDelay != 15*time.Minute || job.RunAtStart {
+		t.Fatalf("default: delay %s, at start %v", job.InitialDelay, job.RunAtStart)
+	}
+	h.cfg.Jobs.BackupDelay = time.Minute
+	if job := h.backupJob(); job.InitialDelay != time.Minute {
+		t.Fatalf("configured: delay %s", job.InitialDelay)
+	}
+}
+
+// 手动备份经管理端点是异步任务：POST 立即返回任务（202），按编号查询到结束；进行中再 POST 得到同一个任务。
+func TestManualBackup_IsAnAsynchronousTask(t *testing.T) {
+	backupDir := filepath.Join(t.TempDir(), "backups")
+	th := startBackupHost(t, "", func(c *Config) { c.Backup = BackupConfig{Dir: backupDir} })
+	seed(t, th)
+	// 占住备份锁：任务开始后排队，状态保持 running。
+	if err := th.host.backupMu.lock(ctxBg); err != nil {
+		t.Fatal(err)
+	}
+	post := func() BackupTask {
+		t.Helper()
+		status, data, err := th.local.Do(http.MethodPost, "/v1/admin/backups", th.localToken, "", nil)
+		if err != nil || status != http.StatusAccepted {
+			t.Fatalf("POST: %d %s %v", status, data, err)
+		}
+		var task BackupTask
+		if err := json.Unmarshal(data, &task); err != nil {
+			t.Fatal(err)
+		}
+		return task
+	}
+	first := post()
+	if first.State != BackupTaskRunning || first.ID == "" {
+		t.Fatalf("first: %+v", first)
+	}
+	if again := post(); again.ID != first.ID {
+		t.Fatalf("a second request started another backup: %s vs %s", again.ID, first.ID)
+	}
+	th.host.backupMu.unlock()
+	var task BackupTask
+	deadline := time.Now().Add(30 * time.Second)
+	for {
+		status, data, err := th.local.Do(http.MethodGet, "/v1/admin/backups/tasks/"+first.ID, th.localToken, "", nil)
+		if err != nil || status != http.StatusOK {
+			t.Fatalf("GET: %d %s %v", status, data, err)
+		}
+		if err := json.Unmarshal(data, &task); err != nil {
+			t.Fatal(err)
+		}
+		if task.State != BackupTaskRunning || time.Now().After(deadline) {
+			break
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	if task.State != BackupTaskSucceeded || task.Backup == nil || task.FinishedAt == nil || len(task.Backup.Manifest.Images) != 3 {
+		t.Fatalf("task: %+v", task)
+	}
+	if _, err := backup.Verify(task.Backup.Path); err != nil {
+		t.Fatal(err)
+	}
+	// 同一个卷上图像不复制：APFS 上 clone，其他文件系统硬链接。
+	if p := task.Placement; p == nil || p.Copied != 0 || p.Cloned+p.Linked != 3 {
+		t.Fatalf("placement: %+v", task.Placement)
+	}
+	if status, _, _ := th.local.Do(http.MethodGet, "/v1/admin/backups/tasks/unknown", th.localToken, "", nil); status != http.StatusNotFound {
+		t.Fatalf("unknown task: %d", status)
 	}
 }
 

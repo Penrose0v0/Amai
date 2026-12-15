@@ -269,7 +269,7 @@ func (c *localClient) call(method, path string, body io.Reader, out any) error {
 	if err != nil {
 		return err
 	}
-	if resp.StatusCode != http.StatusOK {
+	if resp.StatusCode < 200 || resp.StatusCode > 299 {
 		var failure struct {
 			Error string `json:"error"`
 		}

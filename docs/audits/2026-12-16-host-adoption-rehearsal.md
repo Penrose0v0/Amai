@@ -140,6 +140,28 @@ block/content_block +80；`export_file` +63（Host 往副本目录导出，演�
    被打断的定时备份留下 `.partial-*`（本次 5 GB 以上），要等到下一次备份（默认 24 小时）才清掉。这些都含真实数据，是磁盘占用，也让已删除的
    内容多留一段时间（与 B7 同类）。
 
+修复状态（2026-12-16，`refactor/host-client`；都只在合成数据上验证，没有再打开正式数据或它的副本）：
+
+- 第 1 条 **已修复**（`4fb3346`、`a4ce26d`、`c47fd34`）：两种回滚都把 Host 的对话记录复制回 Swift 的位置，日志记为 `rolled_back` 之后删掉 `store/index/assistant.sqlite`
+  （连同 `-wal`/`-shm`）、Host 的检索索引 `store/index/assistant-recall.sqlite`（`verify-host-adoption.sh` 的新检查发现它也留着）与 `store/identity/`；提交之前失败时它们都还在，删到一半时再执行 `rollback` 会补做；不知道 Swift 根目录、对话记录复制不回去时 Host 那份是唯一的一份，不删。`TestRollback_*` 断言回滚后两者不存在、
+  Swift 位置的对话记录里有只在 Host 那份里的会话；`scripts/verify-host-adoption.sh` 的三处回滚之后同样检查。
+- 第 2 条 **已查明来源并修复**（`1424244`）：不是 freelist（`secure_delete` 下释放的页整页清零），也不是连接没开 `secure_delete`（Host 的写连接、
+  读连接、接管与回滚打开的连接都带它，`verifyConnection` 在打开时核对）。是 SQLite 平衡 B 树时的页面重建：`btree.c` 的 `rebuildPage` 从页尾重新排放
+  单元，不清零新内容区之前的旧字节，移到别的页面的单元在原页面的未分配区留下旧副本；之后这一行被删除时只清零它当时所在的位置。合成数据复现：
+  交错写入 1,200 次采集、删除中间一段（2,100 个块），删除之后 `block` 表叶子页（6 处）与一个索引的叶子页（1 处）的未分配区里
+  留有 7 个哈希、2 段文字；回滚式的重放（旧快照 + 墓碑日志）留有 6 个哈希、2 段文字。**Swift 也有**：同一工作负载经 Swift 的
+  `AmaiDatabase.erase`（GRDB，系统 SQLite）留下 2,100 个里的 3 个哈希。修法：用户删除时间段与重放墓碑之后执行 `VACUUM`（SQL 里没有只整理某些页的
+  办法），失败时报告 `ErrResidueNotCleared`。代价（合成库，Go 的 modernc SQLite）：100 MB 6.4 s、500 MB 15.1 s、1.2 GB 35.6 s，WAL 峰值约一个
+  数据库大小；期间写入排队，读取不受影响。`TestErase_LeavesNoDeletedBlockBytesInTheFiles` 与 `TestTombstoneReplay_LeavesNoDeletedBlockBytesInTheFiles`
+  按本节的原始字节扫描方法断言哈希与文字都找不到。**没有处理**：到期清理、删除单条记忆或活动之后同样可能有旧副本（它们不做 `VACUUM`），
+  Swift 的删除也没有改（一体形态下删除经 Host）。
+- 第 3 条 **已修复**（`4f61741`）：恢复成功（日志记为 `recovered`）之后删除这次失败的接管的备份；删不掉时由下一次 `adoption run` 在覆盖日志之前删。
+  已提交的那一份自动流程从不删，由用户确认观察期结束时 `amai-host adoption discard-backup --confirm` 删除（之后只能 reverse 回滚）；规则见
+  `docs/host-client-architecture.md` §8.8。`.partial-*` 在 Host 启动时删。测试：`TestRun_CrashAtEveryCheckpoint`（每个检查点被杀、恢复之后备份为 0，
+  再接管之后只有 1 份）、`TestRun_FailureRestoresImmediately`、`TestRun_RemovesTheBackupOfARecoveredAdoptionLeftBehind`、
+  `TestDiscardBackup_OnlyAfterACommittedAdoption`、`TestStart_RemovesInterruptedBackups`；`verify-host-adoption.sh` 的 13 个检查点各断言只剩 1 份。
+  本版之前留下的失败备份不在任何日志里，要手工删除。
+
 **功能差异**：没有发现。接管、核对、检索、导出（63/63 逐字节相同）、摄入、幂等重发、崩溃恢复与两种回滚的结果都与预期相同。
 
 **性能**
@@ -150,12 +172,35 @@ block/content_block +80；`export_file` +63（Host 往副本目录导出，演�
    Swift `amai-store stats` 在同一副本上热缓存 1.9 s、冷缓存 9.7 s（同时有磁盘竞争）。界面若在启动时调用这两个，会明显慢。
 6. 接管本身 134–256 s，其中预检约 70 s。首次切换时 App 要等这么久才能握手；监管者对 `adoption run` 没有超时，不会误杀，但界面期间的表现没有验证。
 
+修复状态：
+
+- 第 4 条 **已修复**（`01dbe6f`）：图像先 `clonefile`（复用接管备份的 `unix.Clonefile`），不支持时硬链接，跨卷时复制；取舍见
+  `docs/host-client-architecture.md` §11.4（图像落盘后不原地修改、删除是 unlink，所以硬链接安全；原图删除后备份里仍有内容，随备份轮换消失，与 B7 一致）。
+  合成数据（20,000 张、1.43 GB 图像，整份 `backup.Create`）：逐个复制 94.5 s、约 1.7 GB；clone 8.2 s、约 13 MB；硬链接 13.7 s、约 25 MB。
+  定时备份的第一次检查推迟到启动 15 分钟之后；`POST /v1/admin/backups` 改为异步任务（202 + 任务编号，`GET /v1/admin/backups/tasks/{id}` 查询，
+  已有一份在进行时返回那一个），`amai-host backup` 轮询到结束。测试：`TestPlaceImage_CloneThenLinkThenCopy`、`TestManualBackup_IsAnAsynchronousTask`、
+  `TestScheduledBackup_WaitsAfterTheStart`、`TestProcess_ManualBackupWaitsForTheAsynchronousTask`。数据库快照每份仍是一整个数据库的大小（本规模约 1.1 GB × 7）。
+- 第 5 条 **已修复**（`1eb0d89`）：`GetLatestObservationTime` 原来走完整的合并检索（窗口函数遍历全部 observation 再取第一条）。`store.LatestObservationTime`
+  与检索共用同一组筛选（访问主体的可见性与查询条件），沿 `observation_wall_time` 从新到旧取第一条符合条件的行（`EXPLAIN QUERY PLAN`：
+  `SCAN o USING INDEX observation_wall_time` + `SEARCH x USING INTEGER PRIMARY KEY`）——合并后第一条的末次出现时间就是这些行里最大的 wall_time，
+  结果相同。`GetStatistics` 的主要浪费：block 表扫三遍且用 `LENGTH(CAST(text AS BLOB))`；`dbstat WHERE name LIKE 'block_fts%'` 是
+  `SCAN dbstat VIRTUAL TABLE INDEX 0x0`，读遍整个数据库的每一页。改为 block 一遍扫出全部计数与字节数（`octet_length`，UTF-8 库里值相同），
+  dbstat 按 `sqlite_master` 里的表名逐个 `name = ?`（`INDEX 0x2`，只读那几棵树）。语义不变：`TestLatestObservationTime_MatchesTheSearch`
+  对用户本人、本机引擎、有与没有授权的下游、内置助手和 7 种时间范围逐一与旧做法比较（含拒绝访问的错误）；`TestStatistics_MatchesTheReferenceQueries`
+  与改写前的查询逐项比较。合成库（100 万条感知数据、约 0.56 GB，`BenchmarkLatestObservationTime` / `BenchmarkStatistics`）：最新时间
+  11.5 s → 84 µs（用户本人）、14.2 s → 126 µs（有授权的下游）；统计 1.14 s → 0.70 s。统计剩下的时间主要是 `content_block` 等大表的 `COUNT(*)`，
+  不改 schema（不加计数表）就省不掉；合成库没有建全文索引，正式规模下 dbstat 那一项省下的会更多，没有在正式数据上测。
+- 第 6 条 **没有处理**（不在这一轮的范围）：预检的 `integrity_check` 与外键检查、核对的逐表摘要都与数据库大小成正比；界面在接管期间的表现仍未验证。
+
 ## 6. 演练中的偏差与事故
 
 - **事故**：为查看用法执行了 `amai-store stats --help`。这个命令不认 `--help`，按缺省位置打开了**正式**主数据库并读取了统计
   （`AmaiDatabase(directory:)` 读写方式打开、迁移器无事可做、只读查询，进程随即退出）。之后只读核对：正式库的迁移台账仍是 v1–v7 七项，
   日常实例在运行并照常写入。随后所有 `amai-store` 调用都经过要求显式 `--store` 且路径在 scratchpad 里的包装。
   这说明 `amai-store` 不带 `--store` 时会打开正式库，开发时容易误用。
+  **已修复**（`ae0ef44`）：`--help`、不认识的子命令与参数在打开任何数据库之前就打印用法并退出；要用数据库的子命令不带 `--store` 时拒绝，
+  缺省位置的正式库要显式加 `--default-store`。仓库里的脚本都已带 `--store`；README 与 `docs/mcp.md` 的示例改了。`verify-host-adoption.sh`
+  检查 `stats`（退出码 2）、`stats --help`（0）与未知参数（2）。
 - 副本的 `config.json` 改了 `memory.root`，导致第 2 节的 1 个导出冲突与 `export_file` +63，正式切换时不会出现。
 - 副本 B 的检查点是依次在同一份副本上做的（每次恢复之后再杀下一个），不是每个检查点一份新副本。
 
@@ -168,4 +213,4 @@ block/content_block +80；`export_file` +63（Host 往副本目录导出，演�
 - 资源基线（验收 ④）与 Benchmark（验收 ③）：本次的资源数字有并行负载，不能作基线。
 - snapshot 回滚之后再次接管时删除不回来（合成数据上验证过）。
 - Swift 对回滚后数据库的检索只间接验证（`amai-store stats` 与对全文索引的直接探测），没有经 App 界面。
-- 第 5 节第 2 条残留的来源。
+- ~~第 5 节第 2 条残留的来源~~：已在合成数据上查明（页面重建留下的旧副本），见第 5 节的修复状态。修复（删除后 `VACUUM`）没有在正式数据的副本上再跑一遍。

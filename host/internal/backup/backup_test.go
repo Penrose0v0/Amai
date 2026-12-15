@@ -1,8 +1,10 @@
 package backup
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"testing"
 	"time"
@@ -93,8 +95,73 @@ func TestStalePartialsAreRemoved(t *testing.T) {
 	if err := os.MkdirAll(partial, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	removeStalePartials(dir)
+	RemoveStalePartials(dir)
 	if _, err := os.Stat(partial); !os.IsNotExist(err) {
 		t.Fatal("a partial backup was left behind")
 	}
+}
+
+// 图像放进备份：能 clone 就 clone，不能就硬链接，再不能就复制；三种都得到同样的内容与哈希。
+// 硬链接与 clone 的备份在原文件被删除之后仍保有内容（备份按保留期限轮换，B7）。
+func TestPlaceImage_CloneThenLinkThenCopy(t *testing.T) {
+	src := filepath.Join(t.TempDir(), "file_0123")
+	content := []byte("synthetic image bytes")
+	if err := os.WriteFile(src, content, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	want, _, _ := hashFile(src)
+	defer func(original func(string, string) error) { cloneImage = original }(cloneImage)
+
+	check := func(name string, wantHow placedBy) string {
+		t.Helper()
+		dst := filepath.Join(t.TempDir(), "blobs", "d", name)
+		sum, n, how, err := placeImage(src, dst)
+		if err != nil || sum != want || n != int64(len(content)) {
+			t.Fatalf("%s: %s %d %v", name, sum, n, err)
+		}
+		if how != wantHow {
+			t.Fatalf("%s: placed by %d, want %d", name, how, wantHow)
+		}
+		data, err := os.ReadFile(dst)
+		if err != nil || string(data) != string(content) {
+			t.Fatalf("%s: %q %v", name, data, err)
+		}
+		return dst
+	}
+	if runtime.GOOS == "darwin" && cloneSupported(t) {
+		check("clone", placedByClone)
+	}
+	cloneImage = func(string, string) error { return errors.ErrUnsupported }
+	linked := check("link", placedByLink)
+
+	// 跨卷时链接也失败：复制。
+	defer func(original func(string, string) error) { linkImage = original }(linkImage)
+	linkImage = func(string, string) error { return errors.ErrUnsupported }
+	check("copy", placedByCopy)
+	linkImage = os.Link
+
+	// 原文件删除之后，硬链接的备份仍保有内容。
+	if err := os.Remove(src); err != nil {
+		t.Fatal(err)
+	}
+	if got, _, err := hashFile(linked); err != nil || got != want {
+		t.Fatalf("the linked backup lost its content after the original was deleted: %v", err)
+	}
+	// 源文件不存在：报告 ErrNotExist（备份记为缺失的图像），不留下目标文件。
+	missing := filepath.Join(t.TempDir(), "missing")
+	if _, _, _, err := placeImage(src, missing); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("missing source: %v", err)
+	}
+	if _, err := os.Stat(missing); !errors.Is(err, os.ErrNotExist) {
+		t.Fatal("a missing source left a target file")
+	}
+}
+
+// cloneSupported：临时目录所在的卷能不能 clone（APFS 能）。
+func cloneSupported(t *testing.T) bool {
+	probe := filepath.Join(t.TempDir(), "probe")
+	if err := os.WriteFile(probe, []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return cloneFile(probe, probe+"-clone") == nil
 }

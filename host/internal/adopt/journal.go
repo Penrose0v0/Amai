@@ -69,6 +69,8 @@ type Journal struct {
 	// RecoveredAt / RolledBackAt：恢复与回滚的时刻。
 	RecoveredAt  *time.Time `json:"recovered_at,omitempty"`
 	RolledBackAt *time.Time `json:"rolled_back_at,omitempty"`
+	// BackupDiscardedAt：用户确认观察期结束、删除了已提交的接管的备份（DiscardBackup）。之后只能按 reverse 回滚。
+	BackupDiscardedAt *time.Time `json:"backup_discarded_at,omitempty"`
 	// RollbackMode：reverse | snapshot。
 	RollbackMode string `json:"rollback_mode,omitempty"`
 	// LastError：最近一次失败的类别（不含内容）。
