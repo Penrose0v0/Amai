@@ -76,6 +76,9 @@ type Config struct {
 	Hello  HelloInfo
 	// Status 返回不含内容的诊断状态（doctor 用）；为 nil 时管理端点报告不可用。
 	Status func(ctx context.Context) (any, error)
+	// RegisterServices 在会话、摄入与图像端点之外再挂一些服务；为 nil 时不挂。options 是统一的处理器选项（认证与协议版本的
+	// 拦截器、请求体上限、panic 恢复），挂上去的服务必须带上它。目前只有测试构建用它（host/internal/testcontrol）。
+	RegisterServices func(mux *http.ServeMux, options connect.HandlerOption) error
 
 	Logger *slog.Logger
 	Now    func() time.Time
@@ -132,14 +135,18 @@ func New(cfg Config) (*Server, error) {
 		cfg.AnonymousConcurrency = DefaultAnonymousConcurrency
 	}
 	s := &Server{cfg: cfg, log: cfg.Logger, now: cfg.Now, limits: newLimiter(cfg.PerDeviceConcurrency, cfg.AnonymousConcurrency)}
-	s.handler = s.routes()
+	handler, err := s.routes()
+	if err != nil {
+		return nil, err
+	}
+	s.handler = handler
 	return s, nil
 }
 
 // Handler 返回装配好的 HTTP 处理器（测试用）。
 func (s *Server) Handler() http.Handler { return s.handler }
 
-func (s *Server) routes() http.Handler {
+func (s *Server) routes() (http.Handler, error) {
 	options := connect.WithHandlerOptions(
 		connect.WithInterceptors(&interceptor{server: s}),
 		connect.WithReadMaxBytes(s.cfg.MaxRequestBytes),
@@ -156,7 +163,12 @@ func (s *Server) routes() http.Handler {
 	mux.Handle("HEAD /v1/blobs/{sha256}", s.guard("HEAD /v1/blobs", auth.RoleSensor, s.headBlob))
 	mux.Handle("POST /v1/admin/pairing-codes", s.guard("POST /v1/admin/pairing-codes", auth.RoleOwner, s.createPairingCode))
 	mux.Handle("GET /v1/admin/status", s.guard("GET /v1/admin/status", auth.RoleOwner, s.status))
-	return mux
+	if s.cfg.RegisterServices != nil {
+		if err := s.cfg.RegisterServices(mux, options); err != nil {
+			return nil, fmt.Errorf("transport: register services: %w", err)
+		}
+	}
+	return mux, nil
 }
 
 // Listen 打开配置的监听。任何一个打不开都返回错误，并关掉已经打开的。

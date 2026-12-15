@@ -1,0 +1,336 @@
+syntax = "proto3";
+
+package amai.v1;
+
+import "amai/v1/common.proto";
+import "google/protobuf/timestamp.proto";
+
+// go_package 与同一包的其他文件相同（lint 要求）；生成时由 buf.gen.testcontrol.yaml 改写到 host/internal/testcontrol/gen 之下：
+// 生成的 Go 代码只被带构建标签 amai_testcontrol 的代码导入，正式构建的二进制里没有它
+//（由 cmd/amai-host 的 TestProductionBinaryHasNoTestControl 检查）。buf.gen.yaml 不生成这个文件。
+option go_package = "github.com/Penrose0v0/Amai/host/gen/amai/v1;amaiv1";
+
+// 测试控制服务：**只在测试构建里存在**（Go 构建标签 amai_testcontrol）。正式构建的 Host 不注册它，二进制里也没有它的代码。
+//
+// 它是统一 Benchmark（amai-bench --driver host）驱动 Host 时"只有测试需要的入口"（docs/host-client-architecture.md §9.6）：
+// 以系统 / 导入身份直接摆放活动与记忆、结构化的感知概览、计数与字节、资源读数，以及记忆生成与分类的测试入口。
+// 产品本来就有的读写（检索、按标识读取、授权与等级）走正式的服务（ObservationService 等），不在这里。
+//
+// 访问主体：与正式服务相同，来自连接的认证（本地令牌 = owner）。测试构建里，owner 的请求可以带请求头
+// Amai-Test-Principal（owner、device:<名>、engine:<名>、external:<名>、assistant）以另一个主体的身份读取；
+// 这个请求头只在测试构建里被识别，对正式服务的读取同样生效（访问矩阵经它逐主体读取）。它验证的是存储层按主体过滤，
+// 不验证"令牌 → 主体"的映射。
+//
+// 时间一律在请求里给出：Host 不需要全局可设的时钟。
+//
+// 全部方法只有 owner（或经上述请求头切换之前的 owner）能调用。
+service TestControlService {
+  // 结构化的感知概览与渲染文本，按请求的主体读取。Host 还没有对外的概览接口（Agent 工具在记忆生成里调用它）。
+  rpc GetOverview(GetOverviewRequest) returns (GetOverviewResponse);
+
+  // 以系统身份（写入者 = rule）直接写一条活动，等级固定为给定值（依据 rule:<rule>）。产品里这种写入只经记忆生成或迁移。
+  rpc PlaceActivity(PlaceActivityRequest) returns (PlaceActivityResponse);
+  // 以导入身份直接写一条记忆，等级固定为给定值（依据 rule:<rule>）。
+  rpc PlaceMemory(PlaceMemoryRequest) returns (PlaceMemoryResponse);
+  // 记下"用户选定了这个云端模型作为记忆生成引擎"（不允许图像）。
+  rpc AuthorizeCloudEngine(AuthorizeCloudEngineRequest) returns (AuthorizeCloudEngineResponse);
+  // 把助手的授权设成新安装的默认值。
+  rpc SyncAssistantDefaultGrants(SyncAssistantDefaultGrantsRequest) returns (SyncAssistantDefaultGrantsResponse);
+
+  // 等到此刻之前开始的摄入请求全部结束。
+  rpc WaitIngestIdle(WaitIngestIdleRequest) returns (WaitIngestIdleResponse);
+  // Host 进程启动以来摄入一侧的累计计数（只有数量）。
+  rpc GetIngestStatistics(GetIngestStatisticsRequest) returns (GetIngestStatisticsResponse);
+  // 存储统计（评测用到的几项）。
+  rpc GetStoreStatistics(GetStoreStatisticsRequest) returns (GetStoreStatisticsResponse);
+  // 数据目录里全部普通文件的字节数（含 WAL、图像、Host 身份与令牌）。
+  rpc GetDataDirectoryBytes(GetDataDirectoryBytesRequest) returns (GetDataDirectoryBytesResponse);
+  // Host 进程自己的累计 CPU 时间，以及它已经结束的子进程的 CPU 时间。
+  rpc GetResourceUsage(GetResourceUsageRequest) returns (GetResourceUsageResponse);
+  // 读后分类的记账，按触发来源分组。
+  rpc GetClassificationStatistics(GetClassificationStatisticsRequest) returns (GetClassificationStatisticsResponse);
+
+  // 记忆生成：一天结束后等多久做日终整理（planner 的配置）。
+  rpc GetGenerationDefaults(GetGenerationDefaultsRequest) returns (GetGenerationDefaultsResponse);
+  // planner 的下一段。纯函数：状态都在请求里。
+  rpc PlanGeneration(PlanGenerationRequest) returns (PlanGenerationResponse);
+  // 按显式的起止时间与给定的"现在"运行一次记忆生成，返回运行记录。运行跑不起来不是 RPC 错误：写在记录的 error 里。
+  rpc RunGeneration(RunGenerationRequest) returns (RunGenerationResponse);
+  // 到目前为止各次运行里全部工具调用的转录：工具名、参数、返回的正文原文（与模型看到的逐字相同）、是否出错。
+  rpc GetToolCallTranscript(GetToolCallTranscriptRequest) returns (GetToolCallTranscriptResponse);
+  // 用给定的分类器把等待分类的队列跑空。
+  rpc DrainClassificationQueue(DrainClassificationQueueRequest) returns (DrainClassificationQueueResponse);
+}
+
+// MARK: 概览
+
+message GetOverviewRequest {
+  google.protobuf.Timestamp from_time = 1;
+  google.protobuf.Timestamp to_time = 2;
+  // 渲染后的字符预算。
+  int32 budget_characters = 3;
+  // 渲染时间用的 IANA 时区；为空时用 Host 所在机器的本地时区。
+  string render_time_zone = 4;
+}
+
+message OverviewExcerpt {
+  string text = 1;
+  string observation_id = 2;
+  bool is_draft = 3;
+  int64 block_id = 4;
+}
+
+message OverviewContext {
+  optional string app_name = 1;
+  optional string window_title = 2;
+}
+
+message OverviewWindow {
+  optional string app_name = 1;
+  optional string window_title = 2;
+  repeated string observation_ids = 3;
+  repeated OverviewExcerpt excerpts = 4;
+}
+
+message OverviewBackgroundWindow {
+  string observation_id = 1;
+  optional string app_name = 2;
+  optional string window_title = 3;
+  // 取不回文字时不设。
+  OverviewExcerpt excerpt = 4;
+}
+
+message OverviewSegment {
+  repeated string observation_ids = 1;
+  bool grouped_by_window = 2;
+  repeated OverviewContext contexts = 3;
+  int32 context_count = 4;
+  repeated OverviewExcerpt excerpts = 5;
+  repeated OverviewWindow windows = 6;
+  repeated OverviewBackgroundWindow background_windows = 7;
+}
+
+message OverviewAppShare {
+  optional string app_name = 1;
+  double seconds = 2;
+}
+
+message GetOverviewResponse {
+  int32 capture_count = 1;
+  repeated OverviewAppShare apps = 2;
+  repeated OverviewSegment segments = 3;
+  string rendered = 4;
+  // Host 自己量到的计算耗时（毫秒；不含渲染与传输）。
+  double server_milliseconds = 5;
+}
+
+// MARK: 摆放与授权
+
+message PlaceActivityRequest {
+  string day = 1;
+  google.protobuf.Timestamp start_time = 2;
+  google.protobuf.Timestamp end_time = 3;
+  string title = 4;
+  string summary = 5;
+  string category = 6;
+  repeated string apps = 7;
+  optional double confidence = 8;
+  // UNSPECIFIED 是未分类。
+  PrivacyLevel level = 9;
+  // 等级依据里的规则名，也是系统写入者的名字。
+  string rule = 10;
+}
+
+message PlaceActivityResponse {
+  string id = 1;
+}
+
+message PlaceMemoryRequest {
+  string category = 1;
+  optional string section = 2;
+  string text = 3;
+  PrivacyLevel level = 4;
+  string rule = 5;
+}
+
+message PlaceMemoryResponse {
+  string id = 1;
+}
+
+message AuthorizeCloudEngineRequest {
+  string name = 1;
+}
+
+message AuthorizeCloudEngineResponse {}
+
+message SyncAssistantDefaultGrantsRequest {}
+
+message SyncAssistantDefaultGrantsResponse {}
+
+// MARK: 计数、字节、资源
+
+message WaitIngestIdleRequest {}
+
+message WaitIngestIdleResponse {}
+
+message GetIngestStatisticsRequest {}
+
+message GetIngestStatisticsResponse {
+  // 首次写入的批次及其感知数据条数、新增的内容块数。
+  int32 batches = 1;
+  int32 observations = 2;
+  int32 new_blocks = 3;
+  // 已经保存过的批次。
+  int32 duplicates = 4;
+  // 落在用户删除的时间段、被丢弃的批次。
+  int32 tombstoned = 5;
+  // 事后识别的补写：填上的条数、已经不在等待中的条数。
+  int32 deferred_completed = 6;
+  int32 deferred_gone = 7;
+}
+
+message GetStoreStatisticsRequest {}
+
+message GetStoreStatisticsResponse {
+  int32 blocks = 1;
+  int64 block_bytes = 2;
+  int64 ax_block_bytes = 3;
+  // 全文索引的字节数；取不到时不设。
+  optional int64 index_bytes = 4;
+  int64 image_bytes = 5;
+  int32 unclassified_blocks = 6;
+}
+
+message GetDataDirectoryBytesRequest {}
+
+message GetDataDirectoryBytesResponse {
+  int64 bytes = 1;
+}
+
+message GetResourceUsageRequest {}
+
+message GetResourceUsageResponse {
+  // Host 进程的用户态 + 内核态 CPU 时间。
+  double cpu_seconds = 1;
+  // Host 已经结束（并回收）的子进程的 CPU 时间。
+  double child_cpu_seconds = 2;
+}
+
+message ClassificationGroup {
+  string trigger = 1;
+  int32 events = 2;
+  int32 failed = 3;
+  int32 partial = 4;
+  int64 input_tokens = 5;
+  int64 cached_input_tokens = 6;
+  int64 output_tokens = 7;
+}
+
+message GetClassificationStatisticsRequest {}
+
+message GetClassificationStatisticsResponse {
+  repeated ClassificationGroup groups = 1;
+}
+
+// MARK: 记忆生成与分类
+
+message GetGenerationDefaultsRequest {}
+
+message GetGenerationDefaultsResponse {
+  // 一天结束后再等这么久才做日终整理（秒）。
+  double day_close_grace_seconds = 1;
+}
+
+// 一次待执行的运行：模式（incremental、day_close、people）与显式的起止时间。
+message GenerationWindow {
+  string mode = 1;
+  google.protobuf.Timestamp start_time = 2;
+  google.protobuf.Timestamp end_time = 3;
+}
+
+message PlanGenerationRequest {
+  google.protobuf.Timestamp now = 1;
+  google.protobuf.Timestamp incremental_cursor = 2;
+  google.protobuf.Timestamp day_close_cursor = 3;
+  google.protobuf.Timestamp ingested_until = 4;
+  google.protobuf.Timestamp next_after_incremental = 5;
+  google.protobuf.Timestamp next_after_day_close = 6;
+  string time_zone = 7;
+  // 单次增量运行最多覆盖的秒数；不设时用产品的默认值。
+  optional double max_incremental_span_seconds = 8;
+}
+
+message PlanGenerationResponse {
+  // 没有要运行的时不设。
+  GenerationWindow window = 1;
+}
+
+message RunGenerationRequest {
+  GenerationWindow window = 1;
+  // 这次运行时模拟的"现在"。
+  google.protobuf.Timestamp now = 2;
+  // 引擎：claude-code:<模型> 或 mlx:<标签>。
+  string engine = 3;
+  // en 或 zh-Hans。
+  string language = 4;
+  string time_zone = 5;
+  // 让读到的未分类内容由记忆模型分类（App 的行为）。
+  bool read_classification = 6;
+}
+
+message TokenUsage {
+  int64 input_tokens = 1;
+  int64 cached_input_tokens = 2;
+  int64 output_tokens = 3;
+  int32 model_calls = 4;
+}
+
+message GenerationRunRecord {
+  string status = 1;
+  string failure = 2;
+  int32 steps = 3;
+  int32 tool_calls = 4;
+  int32 invalid_tool_calls = 5;
+  int64 input_tokens = 6;
+  int64 cached_input_tokens = 7;
+  int64 output_tokens = 8;
+  int32 writes_accepted = 9;
+  int32 writes_rejected = 10;
+  // 被校验拒绝的写入，按原因计数。
+  map<string, int32> reject_reasons = 11;
+  // 运行没有跑起来时的说明（不含内容）。
+  string error = 12;
+  // 运行内部重试过模型调用时，连同被丢弃的那几次在内的实际消耗；没有内部重试时不设。
+  TokenUsage all_attempts = 13;
+}
+
+message RunGenerationResponse {
+  GenerationRunRecord record = 1;
+}
+
+message ToolCall {
+  // 第几次运行（从 1 起）。
+  int32 run = 1;
+  string tool = 2;
+  map<string, string> arguments = 3;
+  string text = 4;
+  bool is_error = 5;
+}
+
+message GetToolCallTranscriptRequest {}
+
+message GetToolCallTranscriptResponse {
+  repeated ToolCall calls = 1;
+}
+
+message DrainClassificationQueueRequest {
+  // 分类器的模型（Claude Code 的模型别名）。
+  string classifier_model = 1;
+}
+
+message DrainClassificationQueueResponse {
+  // 分类器的标识。
+  string classifier = 1;
+  int32 classifier_calls = 2;
+  int32 failed_classifier_calls = 3;
+}

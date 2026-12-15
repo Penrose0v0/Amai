@@ -27,3 +27,11 @@ amai-host version
 - 数据目录里是 Swift 应用的数据库时拒绝启动，除非带 `--adopt-swift-database`（接管流程本身另行设计）。
 - 包的分工：`internal/auth`（Host 身份、设备、配对、挑战与令牌、同机对端校验）、`internal/transport`（监听、拦截器、会话服务、图像上传与管理端点）、`internal/ingest`（`IngestService`）、`internal/app`（装配与生命周期）。
 - 端到端测试在 `internal/app`，进程级的崩溃测试在 `cmd/amai-host`。Swift 互操作测试默认跳过：`AMAI_TEST_SWIFT_INTEROP=1 go test -run TestSwiftInterop ./internal/app/`（需要 `swiftc`）。
+
+## 测试构建
+
+`go build -tags amai_testcontrol ./cmd/amai-host` 是给统一 Benchmark（`amai-bench run --driver host`）用的测试构建：serve 时另外装上
+查询服务（`internal/query`，正式构建还没有装配）、测试控制服务（`internal/testcontrol`，契约 `proto/amai/v1/testcontrol.proto`）、
+摄入计数与读取主体的切换（请求头 `Amai-Test-Principal`）。`amai-host version` 会注明是测试构建。**不要部署它。**
+正式构建的二进制里没有 `internal/testcontrol` 的任何符号：`cmd/amai-host` 的 `TestProductionBinaryHasNoTestControl` 构建两种二进制并用
+`go tool nm` 检查。测试构建自己的测试：`go test -race -tags amai_testcontrol ./internal/testcontrol/`。

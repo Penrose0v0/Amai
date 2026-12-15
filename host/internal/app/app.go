@@ -8,9 +8,12 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/http"
 	"os"
 	"path/filepath"
 	"time"
+
+	"connectrpc.com/connect"
 
 	"github.com/Penrose0v0/Amai/host/internal/auth"
 	"github.com/Penrose0v0/Amai/host/internal/domain"
@@ -64,8 +67,11 @@ type Config struct {
 	MaxRequestBytes      int
 	MaxBlobBytes         int64
 	PerDeviceConcurrency int
-	// WrapIngestStore 只供测试：在摄入服务与存储之间插入一层（故障注入）。
+	// WrapIngestStore 只供测试：在摄入服务与存储之间插入一层（故障注入、测试构建的摄入计数）。
 	WrapIngestStore func(ingest.Store) ingest.Store
+	// RegisterServices 只供测试构建（host/internal/testcontrol）：在传输层上再挂一些服务。h 是正在启动的 Host
+	//（存储、认证、摄入都已就绪）；options 是传输层统一的处理器选项。为 nil 时不挂。
+	RegisterServices func(h *Host, mux *http.ServeMux, options connect.HandlerOption) error
 }
 
 // Host 是一个启动了的 Host。
@@ -151,6 +157,12 @@ func Start(ctx context.Context, cfg Config) (*Host, error) {
 		ingestStore = cfg.WrapIngestStore(ingestStore)
 	}
 	h.Ingest = ingest.New(ingestStore, ingest.Options{Logger: h.log, Now: cfg.Now})
+	var register func(mux *http.ServeMux, options connect.HandlerOption) error
+	if cfg.RegisterServices != nil {
+		register = func(mux *http.ServeMux, options connect.HandlerOption) error {
+			return cfg.RegisterServices(h, mux, options)
+		}
+	}
 	h.Transport, err = transport.New(transport.Config{
 		SocketPath:          cfg.SocketPath,
 		TCPAddr:             cfg.TCPAddr,
@@ -165,9 +177,10 @@ func Start(ctx context.Context, cfg Config) (*Host, error) {
 			MinRedactionVersion: h.Ingest.MinRedactionVersion(),
 			L4RulesVersion:      textrules.L4RulesVersion,
 		},
-		Status: func(ctx context.Context) (any, error) { return h.Status(ctx) },
-		Logger: h.log,
-		Now:    cfg.Now,
+		Status:           func(ctx context.Context) (any, error) { return h.Status(ctx) },
+		RegisterServices: register,
+		Logger:           h.log,
+		Now:              cfg.Now,
 
 		MaxRequestBytes:      cfg.MaxRequestBytes,
 		MaxBlobBytes:         cfg.MaxBlobBytes,
