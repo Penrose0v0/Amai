@@ -347,13 +347,16 @@ let package = Package(
             dependencies: ["AmaiMCP", "AmaiAgentMCP"]
         ),
 
+        // 测试之间共用的图像比较（HEIC 编码不确定时按解码后的像素与遮挡区域比较）。只有测试 target 依赖它，不进任何产品。
+        .target(name: "AmaiImageTesting", dependencies: ["AmaiCore"], path: "Tests/AmaiImageTesting"),
+
         .testTarget(name: "AmaiCoreTests", dependencies: ["AmaiCore"]),
         .testTarget(name: "AmaiStoreTests", dependencies: ["AmaiStore"]),
         // AmaiCloud：把云端客户端真实抛出的错误类型交给默认配置的执行器（重试判定不靠注入）。
         .testTarget(name: "AmaiAgentTests", dependencies: ["AmaiAgent", "AmaiCore", "AmaiCloud"]),
         .testTarget(name: "AmaiMemoryAgentTests", dependencies: ["AmaiMemoryAgent", "AmaiAgent", "AmaiStore", "AmaiCore"]),
         // Fixtures：改动入库路径之前录下的数据库内容（等价性测试按路径读取，不作为资源打包）。
-        .testTarget(name: "AmaiBridgeTests", dependencies: ["AmaiBridge", "AmaiSealing", "AmaiStore", "AmaiPerception"], exclude: ["Fixtures"]),
+        .testTarget(name: "AmaiBridgeTests", dependencies: ["AmaiBridge", "AmaiSealing", "AmaiStore", "AmaiPerception", "AmaiImageTesting"], exclude: ["Fixtures"]),
         // Fixtures：协议编码的参照字节（与 Go 生成代码交叉核对过），测试按路径读取。
         .testTarget(name: "AmaiSealingTests", dependencies: ["AmaiSealing", "AmaiCore"], exclude: ["Fixtures"]),
         .testTarget(name: "AmaiPrivacyTests", dependencies: ["AmaiPrivacy", "AmaiPrivacyEval", "AmaiBridge", "AmaiStore", "AmaiCloud"]),
@@ -392,6 +395,7 @@ let package = Package(
             name: "AmaiHostIngestTests",
             dependencies: [
                 "AmaiHostIngest", "AmaiSealing", "AmaiCore", "AmaiHostClient", "AmaiHostReadPath", "AmaiProtocol", "AmaiBridge", "AmaiStore",
+                "AmaiImageTesting",
                 .product(name: "SwiftProtobuf", package: "swift-protobuf"),
             ]
         ),

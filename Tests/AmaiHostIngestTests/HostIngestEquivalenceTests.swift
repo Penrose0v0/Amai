@@ -2,6 +2,7 @@ import AmaiBridge
 import AmaiCore
 import AmaiHostClient
 import AmaiHostReadPath
+import AmaiImageTesting
 import AmaiSealing
 import AmaiStore
 import CoreGraphics
@@ -338,7 +339,10 @@ struct HostIngestEquivalenceTests {
                 }
             }
         }
+        let images = try ImageFiles.compare(local: dir.appendingPathComponent("local"), host: host.dataDirectory)
+        differences += images.differences
         #expect(differences.isEmpty, "\(differences.prefix(30).joined(separator: "\n"))")
+        #expect(images.compared == (left["blob"] ?? []).count)
         if ProcessInfo.processInfo.environment["AMAI_PRINT_EQUIVALENCE"] == "1" {
             print("equivalence: compared \(compared) rows; allowed differences: \(allowed.sorted { $0.key < $1.key })")
             for table in Projection.tables { print("  \(table.name): \((left[table.name] ?? []).count) rows") }
@@ -351,6 +355,51 @@ struct HostIngestEquivalenceTests {
         // 允许的差异确实出现了（说明它们被看到、而不是比较漏掉了）。
         let localRaw = (left["observation"] ?? []).filter { $0[22] != "null" }.count
         #expect(localRaw >= 1)
+    }
+}
+
+/// 两边的图像文件按像素摘要（`blob.hash`）配对比较。
+///
+/// 两边各自编码同一幅已脱敏的画面（进程内一次、经发件箱一次）。HEIC 编码不确定（硬件编码器建不起会话时退回软件编码器），
+/// 所以字节相同时直接通过，不同时按解码后的像素比较（`DecodedImageComparison`）：尺寸相同、有损误差之内，
+/// 并且任一边涂黑区域的内部在另一边也是黑的（两个方向各查一次）。每边记下的 `bytes` 必须是它自己文件的大小。
+enum ImageFiles {
+    static let table = Projection.Table(
+        name: "blob-files", columns: ["hash", "path", "bytes"], sql: "SELECT hex(hash), path, bytes FROM blob ORDER BY hex(hash)"
+    )
+
+    static func compare(local: URL, host: URL) throws -> (compared: Int, differences: [String]) {
+        let left = try Projection.read(local, tables: [table])[table.name] ?? []
+        let right = try Projection.read(host, tables: [table])[table.name] ?? []
+        guard left.count == right.count else { return (0, ["blob files: \(left.count) in-process, \(right.count) via the host"]) }
+        var differences: [String] = []
+        for (x, y) in zip(left, right) {
+            guard x[0] == y[0] else {
+                differences.append("blob files: in-process \(x[0]), via the host \(y[0])")
+                continue
+            }
+            let a = try file(local, row: x, side: "in-process", differences: &differences)
+            let b = try file(host, row: y, side: "via the host", differences: &differences)
+            guard let a, let b, a != b else { continue }
+            for problem in [
+                DecodedImageComparison.problem(reference: a, candidate: b).map { "host file against the in-process file: \($0)" },
+                DecodedImageComparison.problem(reference: b, candidate: a).map { "in-process file against the host file: \($0)" },
+            ].compactMap({ $0 }) {
+                differences.append("blob \(x[0]): \(problem)")
+            }
+        }
+        return (left.count, differences)
+    }
+
+    /// 读出一行的图像文件，并核对记下的大小。
+    static func file(_ directory: URL, row: [String], side: String, differences: inout [String]) throws -> Data? {
+        let path = String(row[1].dropFirst(2))
+        guard let data = try? Data(contentsOf: directory.appendingPathComponent("blobs").appendingPathComponent(path)) else {
+            differences.append("blob \(row[0]) \(side): file \(path) is missing")
+            return nil
+        }
+        if row[2] != "i:\(data.count)" { differences.append("blob \(row[0]) \(side): bytes \(row[2]), file has \(data.count)") }
+        return data
     }
 }
 
@@ -401,7 +450,7 @@ enum Projection {
             sql: """
                 SELECT o.id, o.capture_id, o.wall_time, o.scope, hex(x.hash), o.display_id, o.window_id, o.x, o.y, o.w, o.h, o.z_order, o.layer,
                        o.visible_fraction, o.is_focused, t.kind || ':' || hex(t.hash), o.ocr_state, a.kind || ':' || hex(a.hash), o.ax_state,
-                       o.ax_focus_role, o.ax_focus_ordinal, o.image_state, o.raw_ref, o.redaction_version, hex(bl.hash) || ':' || bl.bytes,
+                       o.ax_focus_role, o.ax_focus_ordinal, o.image_state, o.raw_ref, o.redaction_version, hex(bl.hash),
                        o.image_withheld_reason
                 FROM observation o JOIN context x ON x.id = o.context_id
                 LEFT JOIN content t ON t.id = o.text_content_id LEFT JOIN content a ON a.id = o.ax_content_id
@@ -411,9 +460,10 @@ enum Projection {
         ),
         Table(
             name: "blob",
-            columns: ["hash", "bytes", "width", "height", "format", "redaction_state", "redaction_version", "redaction_regions", "first_seen", "references"],
+            // 文件大小不在这里比较：同一幅画面两边各编码一次，字节可能不同（见 `ImageFiles`）。
+            columns: ["hash", "width", "height", "format", "redaction_state", "redaction_version", "redaction_regions", "first_seen", "references"],
             sql: """
-                SELECT hex(hash), bytes, width, height, format, redaction_state, redaction_version, redaction_regions, first_seen,
+                SELECT hex(hash), width, height, format, redaction_state, redaction_version, redaction_regions, first_seen,
                        (SELECT COUNT(*) FROM observation o WHERE o.image_blob_id = blob.id)
                 FROM blob ORDER BY hex(hash)
                 """
@@ -422,7 +472,7 @@ enum Projection {
         Table(name: "tombstone", columns: ["start_time", "end_time"], sql: "SELECT start_time, end_time FROM tombstone ORDER BY start_time"),
     ]
 
-    static func read(_ directory: URL) throws -> [String: [[String]]] {
+    static func read(_ directory: URL, tables: [Table] = tables) throws -> [String: [[String]]] {
         // 两边的主数据库文件名相同（AmaiDatabase.databaseFileName 与 Go 的 store.DatabaseFileName）。
         let file = directory.appendingPathComponent(AmaiDatabase.databaseFileName).path
         guard FileManager.default.fileExists(atPath: file) else {
