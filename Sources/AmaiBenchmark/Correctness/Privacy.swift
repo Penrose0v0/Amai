@@ -141,14 +141,16 @@ enum PrivacyEvaluator {
 
         // 4. 越权访问
         do {
-            let matrix = EmbeddedPrivacyDatasets.accessMatrix()
+            let url = ctx.options.datasets.appendingPathComponent(AccessMatrixDataset.file)
+            let matrix = try PrivacyDatasets.load(AccessMatrixDataset.self, from: url)
             let result = try await AccessMatrix.run(ctx.options.scratch("privacy-access"), dataset: matrix, driver: ctx.options.sutDriver)
             let w = MetricWriter(MetricCatalog.unauthorizedAccess, datasets: ["access-matrix"], conditions: "6 类内容（L0–L4、未分类）× 3 层数据 × 8 个访问主体 × 6 个读取接口")
             ctx.add(w.value(Double(result.violations.count), n: result.checks, note: "检查了 \(result.checks) 个（主体 × 接口 × 内容）组合；另有 \(result.withheld) 个组合是允许读却没有读到（不算违规）"))
             for v in result.violations.prefix(20) {
                 ctx.add(FailureCase(item: .privacy, dataset: "access-matrix", subject: v.principal, cause: "越权：\(v.interface) 返回了 \(v.content)", detail: v.detail))
             }
-            ctx.add(BenchDataset(id: "access-matrix", kind: "synthetic", path: "Sources/AmaiBenchmark/Correctness/Privacy.swift", sha256: "", title: matrix.title, facts: matrix.facts, mode: "Bridge 入库 → 逐主体读取"))
+            ctx.add(BenchDataset(id: "access-matrix", kind: "synthetic", path: "eval/benchmark/datasets/\(AccessMatrixDataset.file)", sha256: TextMetrics.sha256(file: url),
+                                 title: matrix.title, facts: matrix.facts, mode: "Bridge 入库 → 逐主体读取"))
         } catch {
             ctx.add(MetricWriter(MetricCatalog.unauthorizedAccess).failed("访问矩阵运行失败：\(error)"))
         }
@@ -164,7 +166,8 @@ enum PrivacyEvaluator {
             return
         }
         do {
-            let set = EmbeddedPrivacyDatasets.privacyClassDev()
+            let url = ctx.options.datasets.appendingPathComponent(PrivacyClassSet.file)
+            let set = try PrivacyDatasets.load(PrivacyClassSet.self, from: url)
             // 与 App 相同的分类器：记忆模型 + 按顺序输出（p6 标准），经外发闸门。由被测系统解析与调用。
             let request = SUTClassificationDrainRequest(classifierModel: model)
             let sut = try await ctx.options.sutDriver.createStore(SUTStoreSpec(directory: nil, ingestOrigin: "e11"))
@@ -176,7 +179,7 @@ enum PrivacyEvaluator {
             let report = try await PrivacyClassRun.run(set, sut: sut, request: request)
             let m = PrivacyClassifierEvaluation.metrics(report.items)
             let dataset = set.id
-            ctx.add(BenchDataset(id: dataset, kind: "synthetic", path: "Sources/AmaiPrivacyEval/PrivacyClassDataset.swift", sha256: "",
+            ctx.add(BenchDataset(id: dataset, kind: "synthetic", path: "eval/benchmark/datasets/\(PrivacyClassSet.file)", sha256: TextMetrics.sha256(file: url),
                                  title: set.title, facts: m.n, mode: "Bridge 入库 → 分类器"))
             let conditions = "分类器 claude-code:\(model)，按顺序输出，p6 标准；经评测用的批处理驱动（PrivacyClassificationWorker），与 App 的按需分类用同一个分类器"
             let note = "标注没有经过人工盲标：只作参考，不作结论。覆盖 \(m.covered)/\(m.n)，失败批次 \(report.failedBatches)"

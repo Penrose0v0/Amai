@@ -417,6 +417,8 @@ case "list":
         }
         let stress = (try? FileManager.default.contentsOfDirectory(atPath: root.appendingPathComponent("eval/benchmark/datasets/stress").path)) ?? []
         for name in stress.sorted() where name.hasSuffix(".json") { print("stress\t\(name.dropLast(5))") }
+        let privacy = (try? FileManager.default.contentsOfDirectory(atPath: root.appendingPathComponent("eval/benchmark/datasets/privacy").path)) ?? []
+        for name in privacy.sorted() where name.hasSuffix(".json") { print("synthetic\t\(name.dropLast(5))") }
     } else {
         for dimension in Dimension.allCases {
             print("\n\(dimension.title)")

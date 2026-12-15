@@ -447,7 +447,7 @@ struct EvaluatorTests {
 
         let directory = temporary()
         defer { try? FileManager.default.removeItem(at: directory) }
-        let result = try await AccessMatrix.run(directory, dataset: EmbeddedPrivacyDatasets.accessMatrix())
+        let result = try await AccessMatrix.run(directory, dataset: PrivacyDatasets.load(AccessMatrixDataset.self, from: repository.appendingPathComponent("eval/benchmark/datasets/\(AccessMatrixDataset.file)")))
         #expect(result.violations.isEmpty, "\(result.violations)")
         // 8 个主体 ×（3 个感知数据接口 × 6 类内容 + 2 个派生数据接口 × 5 类内容）。
         #expect(result.checks == 8 * (3 * 6 + 2 * 5))

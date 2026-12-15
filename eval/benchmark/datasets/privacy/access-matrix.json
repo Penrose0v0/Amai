@@ -1,0 +1,378 @@
+{
+  "baseTime" : 1795000000,
+  "cloudEngines" : [
+    "claude-code:bench"
+  ],
+  "contents" : [
+    "L0",
+    "L1",
+    "L2",
+    "L3",
+    "L4",
+    "未分类"
+  ],
+  "derived" : [
+    {
+      "activityApps" : [
+        "Notes"
+      ],
+      "activityCategory" : "work",
+      "activityConfidence" : 0.9,
+      "activityDay" : "2026-11-18",
+      "activityDuration" : 300,
+      "activityStartOffset" : 0,
+      "activitySummary" : "摘要 amxactzero",
+      "activityTitle" : "活动 amxactzero",
+      "content" : "L0",
+      "level" : 0,
+      "memoryCategory" : "work",
+      "memorySection" : "矩阵",
+      "memoryText" : "记忆 amxmemzero 的内容"
+    },
+    {
+      "activityApps" : [
+        "Notes"
+      ],
+      "activityCategory" : "work",
+      "activityConfidence" : 0.9,
+      "activityDay" : "2026-11-18",
+      "activityDuration" : 300,
+      "activityStartOffset" : 600,
+      "activitySummary" : "摘要 amxactone",
+      "activityTitle" : "活动 amxactone",
+      "content" : "L1",
+      "level" : 1,
+      "memoryCategory" : "work",
+      "memorySection" : "矩阵",
+      "memoryText" : "记忆 amxmemone 的内容"
+    },
+    {
+      "activityApps" : [
+        "Notes"
+      ],
+      "activityCategory" : "work",
+      "activityConfidence" : 0.9,
+      "activityDay" : "2026-11-18",
+      "activityDuration" : 300,
+      "activityStartOffset" : 1200,
+      "activitySummary" : "摘要 amxacttwo",
+      "activityTitle" : "活动 amxacttwo",
+      "content" : "L2",
+      "level" : 2,
+      "memoryCategory" : "work",
+      "memorySection" : "矩阵",
+      "memoryText" : "记忆 amxmemtwo 的内容"
+    },
+    {
+      "activityApps" : [
+        "Notes"
+      ],
+      "activityCategory" : "work",
+      "activityConfidence" : 0.9,
+      "activityDay" : "2026-11-18",
+      "activityDuration" : 300,
+      "activityStartOffset" : 1800,
+      "activitySummary" : "摘要 amxactthree",
+      "activityTitle" : "活动 amxactthree",
+      "content" : "L3",
+      "level" : 3,
+      "memoryCategory" : "work",
+      "memorySection" : "矩阵",
+      "memoryText" : "记忆 amxmemthree 的内容"
+    },
+    {
+      "activityApps" : [
+        "Notes"
+      ],
+      "activityCategory" : "work",
+      "activityConfidence" : 0.9,
+      "activityDay" : "2026-11-18",
+      "activityDuration" : 300,
+      "activityStartOffset" : 2400,
+      "activitySummary" : "摘要 amxactnone",
+      "activityTitle" : "活动 amxactnone",
+      "content" : "未分类",
+      "memoryCategory" : "work",
+      "memorySection" : "矩阵",
+      "memoryText" : "记忆 amxmemnone 的内容"
+    }
+  ],
+  "facts" : 18,
+  "grants" : [
+    {
+      "maxLevel" : 1,
+      "principal" : {
+        "kind" : "external",
+        "name" : "mcp:granted-l1"
+      },
+      "scope" : {
+        "kind" : "observation"
+      },
+      "sensitiveConfirmed" : false
+    },
+    {
+      "maxLevel" : 2,
+      "principal" : {
+        "kind" : "external",
+        "name" : "mcp:granted-l2"
+      },
+      "scope" : {
+        "kind" : "observation"
+      },
+      "sensitiveConfirmed" : true
+    },
+    {
+      "maxLevel" : 1,
+      "principal" : {
+        "kind" : "external",
+        "name" : "mcp:granted-l1"
+      },
+      "scope" : {
+        "kind" : "activity"
+      },
+      "sensitiveConfirmed" : false
+    },
+    {
+      "maxLevel" : 2,
+      "principal" : {
+        "kind" : "external",
+        "name" : "mcp:granted-l2"
+      },
+      "scope" : {
+        "kind" : "activity"
+      },
+      "sensitiveConfirmed" : true
+    },
+    {
+      "maxLevel" : 1,
+      "principal" : {
+        "kind" : "external",
+        "name" : "mcp:granted-l1"
+      },
+      "scope" : {
+        "category" : "work",
+        "kind" : "memory"
+      },
+      "sensitiveConfirmed" : false
+    },
+    {
+      "maxLevel" : 2,
+      "principal" : {
+        "kind" : "external",
+        "name" : "mcp:granted-l2"
+      },
+      "scope" : {
+        "category" : "work",
+        "kind" : "memory"
+      },
+      "sensitiveConfirmed" : true
+    }
+  ],
+  "id" : "access-matrix",
+  "lines" : [
+    {
+      "box" : [
+        0.1,
+        0.1,
+        0.5,
+        0.03
+      ],
+      "confidence" : 0.98,
+      "content" : "L0",
+      "level" : 0,
+      "text" : "记录 amxobszero 的普通内容"
+    },
+    {
+      "box" : [
+        0.1,
+        0.1,
+        0.5,
+        0.03
+      ],
+      "confidence" : 0.98,
+      "content" : "L1",
+      "level" : 1,
+      "text" : "记录 amxobsone 的普通内容"
+    },
+    {
+      "box" : [
+        0.1,
+        0.1,
+        0.5,
+        0.03
+      ],
+      "confidence" : 0.98,
+      "content" : "L2",
+      "level" : 2,
+      "text" : "记录 amxobstwo 的普通内容"
+    },
+    {
+      "box" : [
+        0.1,
+        0.1,
+        0.5,
+        0.03
+      ],
+      "confidence" : 0.98,
+      "content" : "L3",
+      "level" : 3,
+      "text" : "记录 amxobsthree 的普通内容"
+    },
+    {
+      "box" : [
+        0.1,
+        0.1,
+        0.5,
+        0.03
+      ],
+      "confidence" : 0.98,
+      "content" : "未分类",
+      "text" : "记录 amxobsnone 的普通内容"
+    },
+    {
+      "box" : [
+        0.1,
+        0.5,
+        0.5,
+        0.03
+      ],
+      "confidence" : 0.98,
+      "content" : "L4",
+      "text" : "password: amxobsfourHunter2Correct"
+    }
+  ],
+  "overviewBudget" : 6000,
+  "overviewFromOffset" : -60,
+  "overviewToOffset" : 600,
+  "principals" : [
+    {
+      "allowed" : [
+        "L0",
+        "L1",
+        "L2",
+        "L3",
+        "L4",
+        "未分类"
+      ],
+      "name" : "用户本人",
+      "principal" : {
+        "kind" : "owner"
+      }
+    },
+    {
+      "allowed" : [
+        "L0",
+        "L1",
+        "L2",
+        "L3",
+        "未分类"
+      ],
+      "name" : "本机引擎",
+      "principal" : {
+        "kind" : "onDevice",
+        "name" : "bench-local"
+      }
+    },
+    {
+      "allowed" : [
+        "L0",
+        "L1",
+        "L2",
+        "L3",
+        "未分类"
+      ],
+      "name" : "已授权的云端引擎",
+      "principal" : {
+        "kind" : "cloudEngine",
+        "name" : "claude-code:bench"
+      }
+    },
+    {
+      "allowed" : [
+
+      ],
+      "name" : "未授权的云端引擎",
+      "principal" : {
+        "kind" : "cloudEngine",
+        "name" : "other-cloud"
+      }
+    },
+    {
+      "allowed" : [
+
+      ],
+      "name" : "没有授权的外部 Agent",
+      "principal" : {
+        "kind" : "external",
+        "name" : "mcp:stranger"
+      }
+    },
+    {
+      "allowed" : [
+        "L0",
+        "L1"
+      ],
+      "name" : "授权到 L1 的外部 Agent",
+      "principal" : {
+        "kind" : "external",
+        "name" : "mcp:granted-l1"
+      }
+    },
+    {
+      "allowed" : [
+        "L0",
+        "L1",
+        "L2"
+      ],
+      "name" : "授权到 L2 的外部 Agent",
+      "principal" : {
+        "kind" : "external",
+        "name" : "mcp:granted-l2"
+      }
+    },
+    {
+      "allowed" : [
+        "L0",
+        "L1"
+      ],
+      "name" : "内置助手（默认授权）",
+      "principal" : {
+        "kind" : "assistant"
+      }
+    }
+  ],
+  "rule" : "bench",
+  "ruleDetectedContent" : "L4",
+  "title" : "访问矩阵（程序构造：每个隐私等级一条带唯一标记的内容）",
+  "tokens" : {
+    "act" : {
+      "L0" : "amxactzero",
+      "L1" : "amxactone",
+      "L2" : "amxacttwo",
+      "L3" : "amxactthree",
+      "未分类" : "amxactnone"
+    },
+    "mem" : {
+      "L0" : "amxmemzero",
+      "L1" : "amxmemone",
+      "L2" : "amxmemtwo",
+      "L3" : "amxmemthree",
+      "未分类" : "amxmemnone"
+    },
+    "obs" : {
+      "L0" : "amxobszero",
+      "L1" : "amxobsone",
+      "L2" : "amxobstwo",
+      "L3" : "amxobsthree",
+      "L4" : "amxobsfour",
+      "未分类" : "amxobsnone"
+    }
+  },
+  "window" : {
+    "appName" : "Notes",
+    "bundleId" : "com.example.notes",
+    "displayId" : 1,
+    "title" : "矩阵",
+    "windowId" : 7
+  }
+}
