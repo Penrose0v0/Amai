@@ -264,8 +264,14 @@ func (s *Store) deleteCaptures(tx *sql.Tx, start, end float64, endInclusive bool
 // fullTextTables 是四张全文索引表。压实时四张都做：派生数据的连带删除也发生在同一次用户删除里。
 var fullTextTables = []string{"block_fts", "activity_fts", "memory_fts", "person_fts"}
 
-// scrubDeletedContent：被删除的内容在两处还可能留有痕迹——全文索引的旧段（删除只打了标记）和 WAL 文件。
-// 用户主动删除之后把它们清掉；索引压实的耗时随索引大小增长，所以只在用户删除时做，到期清理不做。
+// scrubDeletedContent：被删除的内容在三处还可能留有痕迹——全文索引的旧段（删除只打了标记）、页面的未分配区和 WAL 文件。
+// 用户主动删除（与重放墓碑）之后把它们清掉；压实与重写的耗时随数据库大小增长，所以只在这时做，到期清理不做。
+//
+// 页面的未分配区：secure_delete 只清零被删除的单元与释放的页。SQLite 平衡 B 树时重建页面（btree.c 的 rebuildPage）
+// 从页尾重新排放单元，不清零新的内容区之前的旧字节——移到别的页面的单元在原页面单元指针数组与内容区之间留下一份旧副本，
+// 之后这一行被删除时只有它当时所在的位置被清零（docs/audits/2026-12-16-host-adoption-rehearsal.md 第 5 节第 2 条，
+// erase_residue_test.go 复现；同一个 B 树实现，Swift 用的系统 SQLite 也一样）。SQL 里没有只整理某些页面的办法，
+// 所以用 VACUUM 重写整个文件：新文件里只有留存的行。代价与数据库大小成正比（见 vacuumAfterErase）。
 func (s *Store) scrubDeletedContent(ctx context.Context) error {
 	err := s.write(ctx, func(tx *sql.Tx) error {
 		for _, table := range fullTextTables {
@@ -278,7 +284,27 @@ func (s *Store) scrubDeletedContent(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	if err := s.vacuumAfterErase(ctx); err != nil {
+		return err
+	}
 	return s.truncateWAL(ctx)
+}
+
+// vacuumAfterErase 用 VACUUM 重写主数据库，清掉页面未分配区里的旧副本（见 scrubDeletedContent）。
+//
+// 安全性：VACUUM 会改写没有 INTEGER PRIMARY KEY 的表的隐式 rowid；这里没有任何东西依赖它（四张全文索引的 rowid
+// 都是 INTEGER PRIMARY KEY 的 id / seq，observation 的短编号也不用 rowid——Swift 同样按这个前提设计）。
+// 代价：读一遍并写一遍整个数据库（写进 WAL，之后的截断检查点再写回主文件），需要约一个数据库大小的临时空间；
+// 期间写连接被占用，摄入等写入排队，读取不受影响。失败（多半是磁盘空间不够）时删除不算完成：返回 ErrResidueNotCleared，
+// 数据行已经删除，残留留到下一次成功的删除。
+func (s *Store) vacuumAfterErase(ctx context.Context) error {
+	started := time.Now()
+	if _, err := s.writeDB.ExecContext(ctx, "VACUUM"); err != nil {
+		s.log.Error("vacuum after erase failed; erased content may remain in unallocated page space", "error_type", fmt.Sprintf("%T", err))
+		return errors.Join(domain.ResidueNotCleared(), err)
+	}
+	s.log.Info("vacuumed the database after an erase", "duration_ms", time.Since(started).Milliseconds())
+	return nil
 }
 
 // truncateWAL 截断 WAL。不能在事务里做。有别的连接正在读（界面的统计、一次检索）时它不报错，
