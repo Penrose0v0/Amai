@@ -2,6 +2,7 @@ syntax = "proto3";
 
 package amai.v1;
 
+import "amai/v1/assistant.proto";
 import "amai/v1/common.proto";
 import "google/protobuf/timestamp.proto";
 
@@ -60,6 +61,12 @@ service TestControlService {
   rpc GetToolCallTranscript(GetToolCallTranscriptRequest) returns (GetToolCallTranscriptResponse);
   // 用给定的分类器把等待分类的队列跑空。
   rpc DrainClassificationQueue(DrainClassificationQueueRequest) returns (DrainClassificationQueueResponse);
+  // 这个模型的分类器能不能用、标识是什么（不调用模型，也不分类）。
+  rpc DescribeClassifier(DescribeClassifierRequest) returns (DescribeClassifierResponse);
+
+  // 助手问一轮（与进程内驱动的 AssistantSession 同样的装配：助手主体、新安装的默认授权、没有屏幕上下文），
+  // 返回发给模型的用户消息原文。时间在请求里给出。
+  rpc AskAssistant(AskAssistantRequest) returns (AskAssistantResponse);
 }
 
 // MARK: 概览
@@ -302,6 +309,12 @@ message GenerationRunRecord {
   string error = 12;
   // 运行内部重试过模型调用时，连同被丢弃的那几次在内的实际消耗；没有内部重试时不设。
   TokenUsage all_attempts = 13;
+  // 实际系统提示（固定规则 + 任务提示词）的 SHA-256 与工具目录的摘要：两种驱动应当相同（运行没有跑起来时为空）。
+  string prompt_digest = 14;
+  string tools_digest = 15;
+  // 执行器的种类与模型标识（claude-code、claude-code:sonnet）。
+  string executor = 16;
+  string model = 17;
 }
 
 message RunGenerationResponse {
@@ -333,4 +346,55 @@ message DrainClassificationQueueResponse {
   string classifier = 1;
   int32 classifier_calls = 2;
   int32 failed_classifier_calls = 3;
+}
+
+message DescribeClassifierRequest {
+  // 分类器的模型（Claude Code 的模型别名）。
+  string classifier_model = 1;
+}
+
+message DescribeClassifierResponse {
+  bool available = 1;
+  // 分类器的标识（写进分类依据 auto:llm:<标识>）；不可用时为空。
+  string classifier = 2;
+  // 云端分类器的访问主体名（须有云端引擎的授权）；本机分类器为空。
+  string principal_name = 3;
+  // 不可用时的原因（固定的短语）。
+  string reason = 4;
+}
+
+// MARK: 助手问答
+
+message AskAssistantRequest {
+  // 提供 Amai 的记忆（助手的默认授权）还是不提供任何上下文（对照）。两种条件各是一个独立的会话。
+  bool with_memory = 1;
+  // 开始一段新对话（与界面上的"新对话"相同）。
+  bool starts_conversation = 2;
+  string question = 3;
+  // 助手解析"昨天""上周三"与做时间衰减时用的"现在"。
+  google.protobuf.Timestamp now = 4;
+  // 回答所用语言的英文名：English 或 Chinese。
+  string language = 5;
+  string time_zone = 6;
+  // 作答模型：claude-code:<模型别名> 或 mlx:<标签>。
+  string model = 7;
+  // 作答一侧的工作目录（检索索引、Claude Code 子进程的工作目录）：评测自己的临时目录，不在 Host 的数据目录里。
+  string work_directory = 8;
+  // 提示词里写的时区（ContextBuilder）。进程内驱动用评测进程所在机器的时区，time_zone（检索的"一天"）用场景的时区；
+  // 为空时与 time_zone 相同。
+  string prompt_time_zone = 9;
+}
+
+message AskAssistantResponse {
+  string answer = 1;
+  // 管线出错时的错误类型（不含内容）；为空表示正常结束。
+  string error = 2;
+  repeated AssistantMemorySource sources = 3;
+  // 这一轮发给模型的用户消息原文（含 <memory> 块）。出错的轮次为空。
+  string prompt = 4;
+  int32 prepare_ms = 5;
+  int32 total_ms = 6;
+  int32 preparation_ms = 7;
+  int32 memory_ms = 8;
+  optional int32 first_text_ms = 9;
 }

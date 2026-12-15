@@ -4,7 +4,8 @@
 // "只有测试需要的入口"（proto/amai/v1/testcontrol.proto，docs/host-client-architecture.md §9.6）。
 //
 // 它做三件事：
-//   - 注册 TestControlService（摆放、结构化概览、计数与字节、资源读数；记忆生成与分类的入口暂时返回 UNIMPLEMENTED）；
+//   - 注册 TestControlService（摆放、结构化概览、计数与字节、资源读数，以及记忆生成、助手问答与隐私分类的测试入口：
+//     generation.go、assistant.go、classification.go）；
 //   - 在正式装配的查询服务上加读取主体的切换与服务端耗时（评测经查询服务读取）；
 //   - 在摄入服务与存储之间插一层计数（评测的入库统计）。
 //
@@ -17,6 +18,7 @@ package testcontrol
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"net/http"
 	"os"
 	"strconv"
@@ -56,15 +58,39 @@ func Install(cfg *app.Config) {
 	if model := assistantModelFromEnv(os.Getenv); model != nil {
 		cfg.AssistantModel = model
 	}
+	fakes := fakesFromEnv(os.Getenv)
 	override := principalOverride{}
 	cfg.TestBuild = &app.TestBuildHooks{
 		Principal:         overriddenPrincipal,
 		QueryInterceptors: []connect.Interceptor{override},
 		Register: func(h *app.Host, mux *http.ServeMux, options connect.HandlerOption) error {
-			svc := &service{host: h, counting: counting, dataDir: cfg.DataDir}
+			logger := cfg.Logger
+			if logger == nil {
+				logger = slog.Default()
+			}
+			svc := &service{host: h, counting: counting, dataDir: cfg.DataDir, logger: logger, fakes: fakes}
 			mux.Handle(testcontrolv1connect.NewTestControlServiceHandler(svc, options, connect.WithInterceptors(override)))
 			return nil
 		},
+	}
+}
+
+// testFakes 是测试构建里不调用模型的替身，由环境变量选择（只在测试构建里被读取）：
+//
+//	AMAI_HOST_TEST_GENERATION_ENGINE=scripted   记忆生成用 BenchScriptExecutor
+//	AMAI_HOST_TEST_ASSISTANT_MODEL=scripted     助手（正式的 AssistantService 与 AskAssistant）用 ScriptedAssistantModel
+//	AMAI_HOST_TEST_CLASSIFIER=scripted          隐私分类（DrainClassificationQueue、读后分类）用 ScriptedClassifier
+//
+// 都不设置时，测试控制服务按请求里的模型调用本机的 Claude Code（与进程内驱动相同的来源）。
+type testFakes struct {
+	generation, assistant, classifier bool
+}
+
+func fakesFromEnv(getenv func(string) string) testFakes {
+	return testFakes{
+		generation: getenv(EnvGenerationEngine) == "scripted",
+		assistant:  getenv(EnvAssistantModel) == "scripted",
+		classifier: getenv(EnvClassifier) == "scripted",
 	}
 }
 

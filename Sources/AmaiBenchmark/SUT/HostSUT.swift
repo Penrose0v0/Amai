@@ -14,9 +14,10 @@ import SwiftProtobuf
 // 只有测试需要的入口走 TestControlService（proto/amai/v1/testcontrol.proto，只在测试构建里存在）。
 // 以别的访问主体读取时带请求头 Amai-Test-Principal（测试构建才识别）：验证的是存储层按主体过滤，不是"令牌 → 主体"的映射。
 //
-// 尚未进入 Host 的部分：记忆生成（host/internal/memorygen）、助手问答（AssistantService 的处理器）、批处理的隐私分类。
-// 依赖它们的方法照接口的约定失败（运行记录写 error、问答与分类抛 `SUTError.unsupported`）；amai-bench 在 `--driver host` 下
-// 不接受 `--engine`、`--qa-model`、`--classifier-model`，这些评价项记为未测。
+// 带模型的部分（记忆生成、助手问答、隐私分类）也走测试控制服务（RunGeneration、AskAssistant、DrainClassificationQueue……），
+// 与进程内驱动同样的装配、同一种模型来源（本机的 Claude Code）；对应关系见 host/internal/testcontrol 的 generation.go、
+// assistant.go、classification.go 与 docs/benchmark.md §7.4。Host 的后台调度器关掉（--memory-generation=off）：
+// 与进程内驱动相同，记忆生成只按评测的游标运行。
 
 /// Host 驱动的装配。
 public struct HostDriver: SUTDriver {
@@ -25,11 +26,14 @@ public struct HostDriver: SUTDriver {
     public var binary: URL
     /// 等 Host 就绪的上限。
     public var startTimeout: TimeInterval = 30
+    /// 额外交给 Host 进程的环境变量。测试用它选择测试构建里不调用模型的替身（`AMAI_HOST_TEST_GENERATION_ENGINE=scripted` 等，
+    /// 见 host/internal/testcontrol/testcontrol.go 的 testFakes）；正式运行不设。
+    public var environment: [String: String] = [:]
 
     public init(binary: URL) { self.binary = binary }
 
     public func createStore(_ spec: SUTStoreSpec) async throws -> any SystemUnderTest {
-        try await HostSUT.launch(binary: binary, spec: spec, startTimeout: startTimeout)
+        try await HostSUT.launch(binary: binary, spec: spec, startTimeout: startTimeout, environment: environment)
     }
 }
 
@@ -69,6 +73,8 @@ public final class HostSUT: SystemUnderTest, @unchecked Sendable {
         var seq: Int64 = 0
         var client = Sealer.Report()
         var destroyed = false
+        /// 记忆生成时做读后分类（`enableReadClassification` 开启之后，每次运行都带上）。
+        var readClassification = false
         let streamId = UUID().uuidString.lowercased()
 
         func nextSeq() -> Int64 {
@@ -82,6 +88,8 @@ public final class HostSUT: SystemUnderTest, @unchecked Sendable {
             client.truncatedAXContents += report.truncatedAXContents
             client.deferredSurfaces += report.deferredSurfaces
         }
+
+        func enableReadClassification() { readClassification = true }
 
         func markDestroyed() -> Bool {
             defer { destroyed = true }
@@ -108,7 +116,7 @@ public final class HostSUT: SystemUnderTest, @unchecked Sendable {
 
     // MARK: 启动
 
-    static func launch(binary: URL, spec: SUTStoreSpec, startTimeout: TimeInterval) async throws -> HostSUT {
+    static func launch(binary: URL, spec: SUTStoreSpec, startTimeout: TimeInterval, environment extra: [String: String] = [:]) async throws -> HostSUT {
         guard FileManager.default.isExecutableFile(atPath: binary.path) else { throw HostDriverError.binaryMissing(binary.path) }
         let fm = FileManager.default
         let ownsDirectory = spec.directory == nil
@@ -126,9 +134,15 @@ public final class HostSUT: SystemUnderTest, @unchecked Sendable {
 
         let process = Process()
         process.executableURL = binary
-        process.arguments = ["serve", "--config", config.path, "--data-dir", dataDirectory.path, "--socket", socket, "--listen", "off", "--log-level", "warn"]
+        // --memory-generation=off：不起 Host 的后台调度器（定时运行、兜底时间线）。记忆生成只经 RunGeneration、按评测持有的游标运行，
+        // 与进程内驱动相同（它也不起调度器）。
+        process.arguments = [
+            "serve", "--config", config.path, "--data-dir", dataDirectory.path, "--socket", socket, "--listen", "off", "--log-level", "warn",
+            "--memory-generation=off",
+        ]
         var environment = ProcessInfo.processInfo.environment.filter { !$0.key.hasPrefix("AMAI_HOST_") }
         environment["TZ"] = TimeZone.current.identifier
+        environment.merge(extra) { _, new in new }
         process.environment = environment
         process.standardInput = FileHandle.nullDevice
         process.standardOutput = FileHandle.nullDevice
@@ -426,14 +440,14 @@ public final class HostSUT: SystemUnderTest, @unchecked Sendable {
         return SUTSearchResult(hits: hits, serverMilliseconds: serverMs)
     }
 
-    // MARK: F. 记忆生成（host/internal/memorygen 合入之前，Host 返回 UNIMPLEMENTED）
+    // MARK: F. 记忆生成（TestControlService：GetGenerationDefaults、PlanGeneration、RunGeneration；host/internal/testcontrol/generation.go）
 
     public func generationDefaults() async -> SUTGenerationDefaults {
         if let reply = try? await control("GetGenerationDefaults", Amai_V1_GetGenerationDefaultsRequest(), as: Amai_V1_GetGenerationDefaultsResponse.self) {
             return SUTGenerationDefaults(dayCloseGrace: reply.dayCloseGraceSeconds)
         }
-        // Host 还没有 planner：这个值只在选了引擎时用，而 --driver host 不接受引擎。给产品的缺省值（2 小时）只为接口有返回。
-        return SUTGenerationDefaults(dayCloseGrace: 2 * 3600)
+        // 读不到时用产品 planner 的缺省值（30 分钟）：接口没有失败的出口。之后的 planGeneration 会把 Host 的错误报出来。
+        return SUTGenerationDefaults(dayCloseGrace: 30 * 60)
     }
 
     public func planGeneration(_ request: SUTGenerationPlanRequest) async throws -> SUTGenerationWindow? {
@@ -451,9 +465,19 @@ public final class HostSUT: SystemUnderTest, @unchecked Sendable {
         return SUTGenerationWindow(mode: reply.window.mode, start: reply.window.startTime.date, end: reply.window.endTime.date)
     }
 
+    /// 与进程内驱动相同：只有 Claude Code 引擎有合格的分类器（同一个记忆模型）。分类器可用时开启，之后每次运行都带 read_classification；
+    /// Host 在第一次运行时写下分类器的云端引擎授权、建一个单独的分类服务（ReadClassificationBench.make 的对应物）。
     public func enableReadClassification(engine: GenerationEngine) async throws -> Bool {
-        // 读后分类在 Host 的记忆生成里（RunGeneration 的 read_classification）；Host 还没有记忆生成。
-        false
+        guard case .claudeCode(let model) = engine else { return false }
+        guard try await describeClassifier(model).available else { return false }
+        await state.enableReadClassification()
+        return true
+    }
+
+    func describeClassifier(_ model: String) async throws -> Amai_V1_DescribeClassifierResponse {
+        var request = Amai_V1_DescribeClassifierRequest()
+        request.classifierModel = model
+        return try await control("DescribeClassifier", request, as: Amai_V1_DescribeClassifierResponse.self)
     }
 
     public func runGeneration(_ request: SUTGenerationRequest) async -> SUTGenerationRecord {
@@ -466,6 +490,7 @@ public final class HostSUT: SystemUnderTest, @unchecked Sendable {
         message.engine = request.engine.label
         message.language = request.language
         message.timeZone = request.timeZone
+        message.readClassification = await state.readClassification
         do {
             let record = try await control("RunGeneration", message, as: Amai_V1_RunGenerationResponse.self).record
             out.status = record.status
@@ -480,6 +505,8 @@ public final class HostSUT: SystemUnderTest, @unchecked Sendable {
             out.writesRejected = Int(record.writesRejected)
             out.rejectReasons = record.rejectReasons.mapValues(Int.init)
             out.error = record.error.isEmpty ? nil : record.error
+            out.promptDigest = record.promptDigest.isEmpty ? nil : record.promptDigest
+            out.toolsDigest = record.toolsDigest.isEmpty ? nil : record.toolsDigest
             if record.hasAllAttempts {
                 let a = record.allAttempts
                 out.allAttempts = SUTTokenUsage(
@@ -611,8 +638,33 @@ public final class HostSUT: SystemUnderTest, @unchecked Sendable {
 
     // MARK: I. 助手问答
 
+    /// 经 TestControlService.AskAssistant（host/internal/testcontrol/assistant.go）：与进程内驱动同样的装配（助手主体、新安装的默认授权、
+    /// 没有屏幕上下文、固定在请求的"现在"），作答模型由 Host 构造（Claude Code 的同一个客户端）。助手用不了时抛错（与进程内驱动相同）。
     public func ask(_ request: SUTAskRequest) async throws -> SUTAnswer {
-        throw SUTError.unsupported("Host 的助手问答（AssistantService 的处理器还没有装配）")
+        var message = Amai_V1_AskAssistantRequest()
+        message.withMemory = request.withMemory
+        message.startsConversation = request.startsConversation
+        message.question = request.question
+        message.now = Self.timestamp(request.now)
+        message.language = request.language
+        message.timeZone = request.timeZone
+        // 进程内驱动的 ContextBuilder 用评测进程所在机器的时区（TimeZone.current），检索的"一天"用场景的时区。
+        message.promptTimeZone = TimeZone.current.identifier
+        message.model = request.model.label
+        // 与进程内驱动相同的位置：评测的临时目录（不在 Host 的数据目录里）。
+        message.workDirectory = (spec.scratch ?? FileManager.default.temporaryDirectory).appendingPathComponent("qa", isDirectory: true).path
+        let reply = try await control("AskAssistant", message, as: Amai_V1_AskAssistantResponse.self)
+        var out = SUTAnswer()
+        out.answer = reply.answer
+        out.error = reply.error.isEmpty ? nil : reply.error
+        out.sources = reply.sources.map { SUTMemorySource(file: $0.file, section: $0.hasSection ? $0.section : nil, date: $0.hasDate ? $0.date : nil) }
+        out.prompt = reply.prompt
+        out.prepareMs = Int(reply.prepareMs)
+        out.totalMs = Int(reply.totalMs)
+        out.preparationMs = Int(reply.preparationMs)
+        out.memoryMs = Int(reply.memoryMs)
+        out.firstTextMs = reply.hasFirstTextMs ? Int(reply.firstTextMs) : nil
+        return out
     }
 
     public func releaseAssistant(model: QAOptions.Model) async {}
@@ -683,8 +735,8 @@ public final class HostSUT: SystemUnderTest, @unchecked Sendable {
     }
 
     public func classifierIdentifier(_ request: SUTClassificationDrainRequest) async -> String? {
-        // Host 还没有批处理的隐私分类（DrainClassificationQueue 返回 UNIMPLEMENTED）。
-        nil
+        guard let described = try? await describeClassifier(request.classifierModel), described.available else { return nil }
+        return described.classifier
     }
 
     public func drainClassificationQueue(_ request: SUTClassificationDrainRequest) async throws -> SUTClassificationDrainReport {

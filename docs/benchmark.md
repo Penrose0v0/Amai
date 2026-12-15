@@ -340,15 +340,83 @@ eval/benchmark/
 | 以别的主体读取 | 请求头 `Amai-Test-Principal`（只有测试构建识别，只接受本地令牌 = owner 的请求）。验证的是存储层按主体过滤，**不验证"令牌 → 主体"的映射**（§9.2 访问控制一行的第二部分仍待做） |
 | D 概览、J 摆放与授权、K 统计与字节、L 资源 | `TestControlService`（`proto/amai/v1/testcontrol.proto`，只在测试构建里存在；正式构建的二进制里没有它的符号，由 `cmd/amai-host` 的 `TestProductionBinaryHasNoTestControl` 用 `go tool nm` 检查） |
 | K `storeContains` | 同机直接读 Host 的数据目录（跳过图像文件，与进程内驱动相同） |
-| F 记忆生成、H 转录、I 问答、E11 分类 | **还没有**：`host/internal/memorygen`、`AssistantService` 的处理器、批处理的隐私分类都没有合入。测试控制服务的对应方法返回 `UNIMPLEMENTED`；`--driver host` 不接受 `--engine`、`--qa-model`、`--classifier-model`，Memory、Factuality、Consistency、Attribution 的后五项、Model、QA、隐私分类三项记为未测 |
+| F 记忆生成、H 转录与记账 | `TestControlService` 的 `GetGenerationDefaults`、`PlanGeneration`、`RunGeneration`、`GetToolCallTranscript`、`GetClassificationStatistics`（`host/internal/testcontrol/generation.go`；2026-12-16 起，见下） |
+| I 问答 | `TestControlService.AskAssistant`（`host/internal/testcontrol/assistant.go`） |
+| J 分类器、E11 分类 | `TestControlService.DescribeClassifier`、`DrainClassificationQueue`（`host/internal/testcontrol/classification.go`） |
 
 耗时：概览用 Host 量到的计算耗时（`GetOverviewResponse.server_milliseconds`），检索用测试构建加的响应头 `Amai-Test-Server-Milliseconds`
 （处理器的耗时，不含编解码与传输）——与进程内驱动量的是同一段。**入库耗时不同**：进程内量的是 `receive` 的往返（封装文字 + 写库，画面在后台队列里），
 Host 驱动量的是 `submitBatch` 的往返（封装文字与画面 + 上传图像 + 进程间往返 + Host 写库），定义不同，不可直接比较。
 数据目录的字节数包括 Host 自己的文件（身份证书与私钥、令牌、运行信息、墓碑日志），进程内驱动的目录里没有这些。
 资源：Host 进程的 CPU、内存、能耗由评测从外面读（`proc_pid_rusage`），子进程 CPU 由 Host 自己报告（`GetResourceUsage`）。
+Host 以 `--memory-generation=off` 启动：不起后台调度器（定时运行、兜底时间线），记忆生成只按评测持有的游标经 `RunGeneration` 运行——与进程内驱动相同（它也不起调度器）。
 
 不带模型的两种驱动的对照见 §7.6。
+
+**带模型的评价项（2026-12-16）。** `--driver host` 现在接受 `--engine claude`、`--qa-model`、`--classifier-model`，十五个评价项全部经 Host 运行。
+语义以进程内驱动为准，逐项对应：
+
+| 进程内驱动（`InProcessSUT.swift`） | Host 上（测试控制服务，只在测试构建里） |
+|---|---|
+| `generationDefaults`：`GenerationPlanner.Configuration().dayCloseGrace` | `GetGenerationDefaults`：`memorygen.DefaultPlannerConfig().DayCloseGrace`（同为 30 分钟） |
+| `planGeneration`：`GenerationPlanner.nextRun`，单次增量的上限可改 | `PlanGeneration`：`memorygen.Planner.NextRun`，同样的参数（纯函数，状态都在请求里） |
+| `runGeneration`：每次运行新建执行器、包一层 `TracingExecutor`，`MemoryGenerationTask.run`（缺省配置） | `RunGeneration`：每次运行由 `memorygen.EngineFactory` 新建执行器、包一层 `tracingExecutor`（`agent.Tool.Observed`），`memorygen.Task.Run`（`DefaultTaskConfig`）。运行记录的状态、失败类别、步数、工具调用与无效调用、用量、写入接受 / 拒绝与拒绝原因（取这次运行的审计）同样填；另报 `prompt_digest`、`tools_digest` |
+| 运行内部的模型重试：不上报 | 原生循环（本机 / API Key）有重试时报 `all_attempts`（用量已含被丢弃的那几次，调用数 = 步数 + 重试）；Claude Code 的重试在 CLI 内部，两边都看不到 |
+| 请求里的"现在"：不用（派生数据的时间戳取真实时间） | 同样不用 |
+| `enableReadClassification`：只对 Claude Code 引擎；`ReadClassificationBench.make` 用同一个记忆模型的分类器，写下分类器的云端引擎授权，单独建一个分类服务 | 同上：`DescribeClassifier` 判断可用，`RunGeneration` 带 `read_classification`；Host 用 `privacy.MakeClassifier`（同一个记忆模型，按顺序输出，经外发闸门）写下授权、单独建一个 `privacy.Service`（触发来源 `memory-agent:read` / `memory-agent:overview` 相同） |
+| `toolCallTranscript`：工具名、参数、正文原文、是否出错，运行序号从 1 起 | `GetToolCallTranscript`：同样的字段。参数里非字符串的值写成规范 JSON（Swift 写成 `JSONValue` 的调试描述）；评分只用工具名、正文与是否出错 |
+| `ask`：`AssistantSession` × 2（提供 / 不提供 Amai 上下文，共用一个作答模型）、`DatabaseMemorySource`（主体 `assistant`、新安装的默认授权、屏幕历史、没有向量）、检索索引在评测的临时目录、时钟固定在第一次提问的"现在"；`prepare → send`，返回提示词里最后一条用户消息 | `AskAssistant`：`assistant.Service`（`AssistantSession` 的移植）× 2，`assistant.NewDatabaseSource` 同样的分区与主体，检索索引在请求给的工作目录（评测的临时目录），时钟同样固定；`Prepare → Ask`，返回同样的字段。提示词里的时区与进程内相同（评测进程所在机器的时区，`prompt_time_zone`），检索的"一天"用场景的时区 |
+| `classifierIdentifier` / `drainClassificationQueue`：`MemoryEngineClassifierFactory`（Claude Code）+ `PrivacyClassificationWorker`（E11 的评测设置），反复 `runOnce` 到没有可做的 | `DescribeClassifier` / `DrainClassificationQueue`：`privacy.MakeClassifier` + 测试构建里的批处理（`drainOnce`：同样的取数、复用、组批 `privacy.Pack`、写回 `privacy.Apply`、退避；一批一个窗口、40 块、8 个上下文块、一轮 5 批，单批 300 秒，失败 3 次后停在长间隔）。Host 的正式代码没有这个后台循环（它从 2026-11-27 起不在 App 里运行） |
+
+模型的来源两边相同：`--engine claude --engine-model <m>` 在进程内是 Swift 的 `ClaudeCodeExecutor`（经 `mcp-relay` 转接），在 Host 上是
+`agentmcp.ClaudeCodeExecutor`（`memorygen.EngineFactory` 造出；内部 MCP 入口是回环 HTTP），都是本机已登录的 `claude -p`，参数除
+`--mcp-config` 外相同，访问主体都是 `claude-code`（Host 的正式装配给它的主体名是 `claude-code:<模型>`，测试构建按评测改回，正式构建不受影响）。
+作答模型 `--qa-model <m>` 两边都是 Claude Code 的一次性对话客户端（`ClaudeCodeClient`，Host 的助手选 Claude 订阅时用的同一个）；
+分类器 `--classifier-model <m>` 两边都是 Claude Code 的按顺序输出分类器。Judge 是评测自己的模型，不经被测系统。
+
+评测起的 Host 没有配置本地推理服务：`--driver host` 不接受 `--engine mlx` 与 `mlx:` 开头的 `--qa-model`（Judge 不受限）。
+
+**不调用模型的替身（测试构建）。** Host 进程的环境变量 `AMAI_HOST_TEST_GENERATION_ENGINE=scripted`、`AMAI_HOST_TEST_ASSISTANT_MODEL=scripted`、
+`AMAI_HOST_TEST_CLASSIFIER=scripted` 分别把记忆生成、作答、分类换成确定的脚本（`host/internal/testcontrol/benchscript.go` 等），
+`HostDriver.environment` 传给 Host；正式运行不设，amai-bench 启动 Host 时还会去掉调用方环境里全部 `AMAI_HOST_` 开头的变量。
+进程内驱动用同样的脚本经 `InProcessDriver.executorOverride` / `chatOverride` / `classifierOverride` 注入（Swift 一侧的脚本在
+`Tests/AmaiBenchmarkTests/HostModelItemsTests.swift`，与 Go 的逐条相同）。`HostModelItemsTests` 在小场景上用两种驱动各跑一遍
+记忆生成与问答、E11 的批处理，核对：运行次数、模式、状态、步数、工具调用、用量、写入与拒绝原因逐次相同；工具调用的转录调用序列、
+运行序号、结局、参数的键与字符串值相同，概览原文抹掉标识后相同；活动与记忆条数相同；问答的回答、提示词里的记忆块（抹掉标识）、
+召回的证据与来源条数相同；Model 评价项的三项总用量两边有值且相同；增量 / 日终 × 中文 / 英文四种运行的提示词摘要与工具目录摘要两边相同
+（系统提示只随语言变，两种语言各一个摘要）；E11 的分类结果与分类器调用次数相同。读后分类在进程内驱动的替身下不开启（与改造前相同），
+它在 Host 一侧由 `host/internal/testcontrol` 的 Go 测试覆盖（分类记账里出现 `memory-agent:*`，提示词摘要换成"自动分类"的那一版）。
+
+**正式对比的运行（需要模型，在空闲的机器上做）。** 参数与现有基线相同，两种驱动各跑一次，release 构建，运行前暂停日常 Amai 的记录：
+
+```sh
+swift build --build-system native -c release --product amai-bench --scratch-path .build/bench
+B=.build/bench/release/amai-bench
+(cd host && go build -tags amai_testcontrol -o ../.build/bench/amai-host-test ./cmd/amai-host)
+
+$B run --driver in-process \
+  --engine claude --engine-model sonnet --qa-model sonnet --judge-model opus --classifier-model sonnet --repeat 3 --label driver-inprocess-r3
+$B run --driver host --host-binary .build/bench/amai-host-test \
+  --engine claude --engine-model sonnet --qa-model sonnet --judge-model opus --classifier-model sonnet --repeat 3 --label driver-host-r3
+
+$B compare eval/benchmark/results/<时间>-driver-inprocess-r3 eval/benchmark/results/<时间>-driver-host-r3 --output driver-compare.md
+```
+
+`compare` 按（指标，条件）对齐，变好 / 变差的阈值与"可能是噪声"的判断与版本比较相同（§8.2）。两次运行都会与登记的基线比较（写进各自的报告），
+那是另一回事：驱动之间的结论只看 `compare` 的输出。
+
+估计的模型用量（按基线 `20261213-231447-baseline-0.3.0-r3` 的记录，每种驱动、三次重复合计；两种驱动加起来翻倍）：记忆生成 33 次运行、
+约 153 次模型调用、输入约 290 万 token（缓存命中约 94%）、输出约 1.3 万；读后分类约 21 次请求、输入约 28 万；问答 90 次作答（sonnet，
+15 道题 × 两种条件 × 3）与 90 次 Judge（opus），它们的 token 不在结果里；E11 约 180 次分类调用（sonnet）。基线三次用时 33.5 分钟。
+
+**两种驱动之间不可比的项：**
+
+- 存储增长量、全文索引字节、检索耗时、入库耗时、感知阶段的识别耗时：不带模型时已经不同，原因见 §7.6（Go 的 SQLite 驱动与 Host 的设计，入库耗时的定义不同）。问答的检索与组装耗时（准备、记忆、首字）同样在 modernc 的 SQLite 上量，预计 Host 偏慢。
+- CPU、内存、能耗：进程不同、阶段内的工作不同（§7.6）。记忆生成阶段 Claude Code 子进程的 CPU 在进程内驱动下是评测进程的子进程，在 Host 驱动下由 Host 报告。
+- 记忆生成的每次运行耗时含 Host 的进程间往返（毫秒级，相对几秒到几十秒的运行可以忽略）；Claude Code 的转接不同（转接进程 / 回环 HTTP），执行器在停滞、取消时的处理也不同（Go 的执行器有 10 分钟的停滞上限并结束整个进程组），只在出故障时有差别。
+- 模型的随机性：两次运行的模型输出本来就不同，单次比较没有意义，要看 `--repeat 3` 的均值与噪声判断。条件里写着运行次数的 13 条 Model 测量，一边多重试一次就不可比（§7.3 的原有规则）；按进程与包含重试的 8 条新指标不受影响。
+- 检索 Hit@1 / Recall@1 / Precision@1：相关度并列时排第一的不稳定（§7.5），与驱动无关。
+- 工具调用转录里非字符串参数的写法不同（只在 `details/` 里，不进评分）。
 
 ### 7.5 参照测试：改造没有改变数字
 
@@ -496,7 +564,7 @@ $B probe eval/benchmark/datasets/synthetic/workday.json   # 开发场景时用�
 ```
 
 - 不加 `--engine` 时只运行不需要模型的部分，记忆与问答相关的指标记为"未测"。
-- `--driver in-process`（缺省）：被测系统的驱动（§7.4）。`--driver host [--host-binary <路径>]`：经协议驱动 Go Host 的测试构建（只有不需要模型的部分）。
+- `--driver in-process`（缺省）：被测系统的驱动（§7.4）。`--driver host [--host-binary <路径>]`：经协议驱动 Go Host 的测试构建（全部评价项；本机模型 `mlx` 除外）。
 - `--engine mlx` 占满 GPU、占用十几 GB 内存，在日常使用的机器上运行前先确认。
 - 所有数据库都建在系统临时目录里，带 `SYNTHETIC` 标记，运行结束删除；不读取也不写入 `~/Library/Application Support/Amai`。
 - Swift 6.4 默认的 `swiftbuild` 会尝试编译 mlx 的 `.metal` 源文件，没有 Metal Toolchain 时失败，因此用 `--build-system native`。

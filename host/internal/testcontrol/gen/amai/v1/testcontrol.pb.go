@@ -2133,7 +2133,13 @@ type GenerationRunRecord struct {
 	// 运行没有跑起来时的说明（不含内容）。
 	Error string `protobuf:"bytes,12,opt,name=error,proto3" json:"error,omitempty"`
 	// 运行内部重试过模型调用时，连同被丢弃的那几次在内的实际消耗；没有内部重试时不设。
-	AllAttempts   *TokenUsage `protobuf:"bytes,13,opt,name=all_attempts,json=allAttempts,proto3" json:"all_attempts,omitempty"`
+	AllAttempts *TokenUsage `protobuf:"bytes,13,opt,name=all_attempts,json=allAttempts,proto3" json:"all_attempts,omitempty"`
+	// 实际系统提示（固定规则 + 任务提示词）的 SHA-256 与工具目录的摘要：两种驱动应当相同（运行没有跑起来时为空）。
+	PromptDigest string `protobuf:"bytes,14,opt,name=prompt_digest,json=promptDigest,proto3" json:"prompt_digest,omitempty"`
+	ToolsDigest  string `protobuf:"bytes,15,opt,name=tools_digest,json=toolsDigest,proto3" json:"tools_digest,omitempty"`
+	// 执行器的种类与模型标识（claude-code、claude-code:sonnet）。
+	Executor      string `protobuf:"bytes,16,opt,name=executor,proto3" json:"executor,omitempty"`
+	Model         string `protobuf:"bytes,17,opt,name=model,proto3" json:"model,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2257,6 +2263,34 @@ func (x *GenerationRunRecord) GetAllAttempts() *TokenUsage {
 		return x.AllAttempts
 	}
 	return nil
+}
+
+func (x *GenerationRunRecord) GetPromptDigest() string {
+	if x != nil {
+		return x.PromptDigest
+	}
+	return ""
+}
+
+func (x *GenerationRunRecord) GetToolsDigest() string {
+	if x != nil {
+		return x.ToolsDigest
+	}
+	return ""
+}
+
+func (x *GenerationRunRecord) GetExecutor() string {
+	if x != nil {
+		return x.Executor
+	}
+	return ""
+}
+
+func (x *GenerationRunRecord) GetModel() string {
+	if x != nil {
+		return x.Model
+	}
+	return ""
 }
 
 type RunGenerationResponse struct {
@@ -2566,11 +2600,353 @@ func (x *DrainClassificationQueueResponse) GetFailedClassifierCalls() int32 {
 	return 0
 }
 
+type DescribeClassifierRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 分类器的模型（Claude Code 的模型别名）。
+	ClassifierModel string `protobuf:"bytes,1,opt,name=classifier_model,json=classifierModel,proto3" json:"classifier_model,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *DescribeClassifierRequest) Reset() {
+	*x = DescribeClassifierRequest{}
+	mi := &file_amai_v1_testcontrol_proto_msgTypes[43]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DescribeClassifierRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DescribeClassifierRequest) ProtoMessage() {}
+
+func (x *DescribeClassifierRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_amai_v1_testcontrol_proto_msgTypes[43]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DescribeClassifierRequest.ProtoReflect.Descriptor instead.
+func (*DescribeClassifierRequest) Descriptor() ([]byte, []int) {
+	return file_amai_v1_testcontrol_proto_rawDescGZIP(), []int{43}
+}
+
+func (x *DescribeClassifierRequest) GetClassifierModel() string {
+	if x != nil {
+		return x.ClassifierModel
+	}
+	return ""
+}
+
+type DescribeClassifierResponse struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	Available bool                   `protobuf:"varint,1,opt,name=available,proto3" json:"available,omitempty"`
+	// 分类器的标识（写进分类依据 auto:llm:<标识>）；不可用时为空。
+	Classifier string `protobuf:"bytes,2,opt,name=classifier,proto3" json:"classifier,omitempty"`
+	// 云端分类器的访问主体名（须有云端引擎的授权）；本机分类器为空。
+	PrincipalName string `protobuf:"bytes,3,opt,name=principal_name,json=principalName,proto3" json:"principal_name,omitempty"`
+	// 不可用时的原因（固定的短语）。
+	Reason        string `protobuf:"bytes,4,opt,name=reason,proto3" json:"reason,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DescribeClassifierResponse) Reset() {
+	*x = DescribeClassifierResponse{}
+	mi := &file_amai_v1_testcontrol_proto_msgTypes[44]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DescribeClassifierResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DescribeClassifierResponse) ProtoMessage() {}
+
+func (x *DescribeClassifierResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_amai_v1_testcontrol_proto_msgTypes[44]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DescribeClassifierResponse.ProtoReflect.Descriptor instead.
+func (*DescribeClassifierResponse) Descriptor() ([]byte, []int) {
+	return file_amai_v1_testcontrol_proto_rawDescGZIP(), []int{44}
+}
+
+func (x *DescribeClassifierResponse) GetAvailable() bool {
+	if x != nil {
+		return x.Available
+	}
+	return false
+}
+
+func (x *DescribeClassifierResponse) GetClassifier() string {
+	if x != nil {
+		return x.Classifier
+	}
+	return ""
+}
+
+func (x *DescribeClassifierResponse) GetPrincipalName() string {
+	if x != nil {
+		return x.PrincipalName
+	}
+	return ""
+}
+
+func (x *DescribeClassifierResponse) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+type AskAssistantRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 提供 Amai 的记忆（助手的默认授权）还是不提供任何上下文（对照）。两种条件各是一个独立的会话。
+	WithMemory bool `protobuf:"varint,1,opt,name=with_memory,json=withMemory,proto3" json:"with_memory,omitempty"`
+	// 开始一段新对话（与界面上的"新对话"相同）。
+	StartsConversation bool   `protobuf:"varint,2,opt,name=starts_conversation,json=startsConversation,proto3" json:"starts_conversation,omitempty"`
+	Question           string `protobuf:"bytes,3,opt,name=question,proto3" json:"question,omitempty"`
+	// 助手解析"昨天""上周三"与做时间衰减时用的"现在"。
+	Now *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=now,proto3" json:"now,omitempty"`
+	// 回答所用语言的英文名：English 或 Chinese。
+	Language string `protobuf:"bytes,5,opt,name=language,proto3" json:"language,omitempty"`
+	TimeZone string `protobuf:"bytes,6,opt,name=time_zone,json=timeZone,proto3" json:"time_zone,omitempty"`
+	// 作答模型：claude-code:<模型别名> 或 mlx:<标签>。
+	Model string `protobuf:"bytes,7,opt,name=model,proto3" json:"model,omitempty"`
+	// 作答一侧的工作目录（检索索引、Claude Code 子进程的工作目录）：评测自己的临时目录，不在 Host 的数据目录里。
+	WorkDirectory string `protobuf:"bytes,8,opt,name=work_directory,json=workDirectory,proto3" json:"work_directory,omitempty"`
+	// 提示词里写的时区（ContextBuilder）。进程内驱动用评测进程所在机器的时区，time_zone（检索的"一天"）用场景的时区；
+	// 为空时与 time_zone 相同。
+	PromptTimeZone string `protobuf:"bytes,9,opt,name=prompt_time_zone,json=promptTimeZone,proto3" json:"prompt_time_zone,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *AskAssistantRequest) Reset() {
+	*x = AskAssistantRequest{}
+	mi := &file_amai_v1_testcontrol_proto_msgTypes[45]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AskAssistantRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AskAssistantRequest) ProtoMessage() {}
+
+func (x *AskAssistantRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_amai_v1_testcontrol_proto_msgTypes[45]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AskAssistantRequest.ProtoReflect.Descriptor instead.
+func (*AskAssistantRequest) Descriptor() ([]byte, []int) {
+	return file_amai_v1_testcontrol_proto_rawDescGZIP(), []int{45}
+}
+
+func (x *AskAssistantRequest) GetWithMemory() bool {
+	if x != nil {
+		return x.WithMemory
+	}
+	return false
+}
+
+func (x *AskAssistantRequest) GetStartsConversation() bool {
+	if x != nil {
+		return x.StartsConversation
+	}
+	return false
+}
+
+func (x *AskAssistantRequest) GetQuestion() string {
+	if x != nil {
+		return x.Question
+	}
+	return ""
+}
+
+func (x *AskAssistantRequest) GetNow() *timestamppb.Timestamp {
+	if x != nil {
+		return x.Now
+	}
+	return nil
+}
+
+func (x *AskAssistantRequest) GetLanguage() string {
+	if x != nil {
+		return x.Language
+	}
+	return ""
+}
+
+func (x *AskAssistantRequest) GetTimeZone() string {
+	if x != nil {
+		return x.TimeZone
+	}
+	return ""
+}
+
+func (x *AskAssistantRequest) GetModel() string {
+	if x != nil {
+		return x.Model
+	}
+	return ""
+}
+
+func (x *AskAssistantRequest) GetWorkDirectory() string {
+	if x != nil {
+		return x.WorkDirectory
+	}
+	return ""
+}
+
+func (x *AskAssistantRequest) GetPromptTimeZone() string {
+	if x != nil {
+		return x.PromptTimeZone
+	}
+	return ""
+}
+
+type AskAssistantResponse struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Answer string                 `protobuf:"bytes,1,opt,name=answer,proto3" json:"answer,omitempty"`
+	// 管线出错时的错误类型（不含内容）；为空表示正常结束。
+	Error   string                      `protobuf:"bytes,2,opt,name=error,proto3" json:"error,omitempty"`
+	Sources []*v1.AssistantMemorySource `protobuf:"bytes,3,rep,name=sources,proto3" json:"sources,omitempty"`
+	// 这一轮发给模型的用户消息原文（含 <memory> 块）。出错的轮次为空。
+	Prompt        string `protobuf:"bytes,4,opt,name=prompt,proto3" json:"prompt,omitempty"`
+	PrepareMs     int32  `protobuf:"varint,5,opt,name=prepare_ms,json=prepareMs,proto3" json:"prepare_ms,omitempty"`
+	TotalMs       int32  `protobuf:"varint,6,opt,name=total_ms,json=totalMs,proto3" json:"total_ms,omitempty"`
+	PreparationMs int32  `protobuf:"varint,7,opt,name=preparation_ms,json=preparationMs,proto3" json:"preparation_ms,omitempty"`
+	MemoryMs      int32  `protobuf:"varint,8,opt,name=memory_ms,json=memoryMs,proto3" json:"memory_ms,omitempty"`
+	FirstTextMs   *int32 `protobuf:"varint,9,opt,name=first_text_ms,json=firstTextMs,proto3,oneof" json:"first_text_ms,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AskAssistantResponse) Reset() {
+	*x = AskAssistantResponse{}
+	mi := &file_amai_v1_testcontrol_proto_msgTypes[46]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AskAssistantResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AskAssistantResponse) ProtoMessage() {}
+
+func (x *AskAssistantResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_amai_v1_testcontrol_proto_msgTypes[46]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AskAssistantResponse.ProtoReflect.Descriptor instead.
+func (*AskAssistantResponse) Descriptor() ([]byte, []int) {
+	return file_amai_v1_testcontrol_proto_rawDescGZIP(), []int{46}
+}
+
+func (x *AskAssistantResponse) GetAnswer() string {
+	if x != nil {
+		return x.Answer
+	}
+	return ""
+}
+
+func (x *AskAssistantResponse) GetError() string {
+	if x != nil {
+		return x.Error
+	}
+	return ""
+}
+
+func (x *AskAssistantResponse) GetSources() []*v1.AssistantMemorySource {
+	if x != nil {
+		return x.Sources
+	}
+	return nil
+}
+
+func (x *AskAssistantResponse) GetPrompt() string {
+	if x != nil {
+		return x.Prompt
+	}
+	return ""
+}
+
+func (x *AskAssistantResponse) GetPrepareMs() int32 {
+	if x != nil {
+		return x.PrepareMs
+	}
+	return 0
+}
+
+func (x *AskAssistantResponse) GetTotalMs() int32 {
+	if x != nil {
+		return x.TotalMs
+	}
+	return 0
+}
+
+func (x *AskAssistantResponse) GetPreparationMs() int32 {
+	if x != nil {
+		return x.PreparationMs
+	}
+	return 0
+}
+
+func (x *AskAssistantResponse) GetMemoryMs() int32 {
+	if x != nil {
+		return x.MemoryMs
+	}
+	return 0
+}
+
+func (x *AskAssistantResponse) GetFirstTextMs() int32 {
+	if x != nil && x.FirstTextMs != nil {
+		return *x.FirstTextMs
+	}
+	return 0
+}
+
 var File_amai_v1_testcontrol_proto protoreflect.FileDescriptor
 
 const file_amai_v1_testcontrol_proto_rawDesc = "" +
 	"\n" +
-	"\x19amai/v1/testcontrol.proto\x12\aamai.v1\x1a\x14amai/v1/common.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xd9\x01\n" +
+	"\x19amai/v1/testcontrol.proto\x12\aamai.v1\x1a\x17amai/v1/assistant.proto\x1a\x14amai/v1/common.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xd9\x01\n" +
 	"\x12GetOverviewRequest\x127\n" +
 	"\tfrom_time\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\bfromTime\x123\n" +
 	"\ato_time\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x06toTime\x12+\n" +
@@ -2731,7 +3107,7 @@ const file_amai_v1_testcontrol_proto_rawDesc = "" +
 	"\x13cached_input_tokens\x18\x02 \x01(\x03R\x11cachedInputTokens\x12#\n" +
 	"\routput_tokens\x18\x03 \x01(\x03R\foutputTokens\x12\x1f\n" +
 	"\vmodel_calls\x18\x04 \x01(\x05R\n" +
-	"modelCalls\"\xdc\x04\n" +
+	"modelCalls\"\xd6\x05\n" +
 	"\x13GenerationRunRecord\x12\x16\n" +
 	"\x06status\x18\x01 \x01(\tR\x06status\x12\x18\n" +
 	"\afailure\x18\x02 \x01(\tR\afailure\x12\x14\n" +
@@ -2747,7 +3123,11 @@ const file_amai_v1_testcontrol_proto_rawDesc = "" +
 	" \x01(\x05R\x0ewritesRejected\x12V\n" +
 	"\x0ereject_reasons\x18\v \x03(\v2/.amai.v1.GenerationRunRecord.RejectReasonsEntryR\rrejectReasons\x12\x14\n" +
 	"\x05error\x18\f \x01(\tR\x05error\x126\n" +
-	"\fall_attempts\x18\r \x01(\v2\x13.amai.v1.TokenUsageR\vallAttempts\x1a@\n" +
+	"\fall_attempts\x18\r \x01(\v2\x13.amai.v1.TokenUsageR\vallAttempts\x12#\n" +
+	"\rprompt_digest\x18\x0e \x01(\tR\fpromptDigest\x12!\n" +
+	"\ftools_digest\x18\x0f \x01(\tR\vtoolsDigest\x12\x1a\n" +
+	"\bexecutor\x18\x10 \x01(\tR\bexecutor\x12\x14\n" +
+	"\x05model\x18\x11 \x01(\tR\x05model\x1a@\n" +
 	"\x12RejectReasonsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\x05R\x05value:\x028\x01\"M\n" +
@@ -2772,7 +3152,39 @@ const file_amai_v1_testcontrol_proto_rawDesc = "" +
 	"classifier\x18\x01 \x01(\tR\n" +
 	"classifier\x12)\n" +
 	"\x10classifier_calls\x18\x02 \x01(\x05R\x0fclassifierCalls\x126\n" +
-	"\x17failed_classifier_calls\x18\x03 \x01(\x05R\x15failedClassifierCalls2\x87\f\n" +
+	"\x17failed_classifier_calls\x18\x03 \x01(\x05R\x15failedClassifierCalls\"F\n" +
+	"\x19DescribeClassifierRequest\x12)\n" +
+	"\x10classifier_model\x18\x01 \x01(\tR\x0fclassifierModel\"\x99\x01\n" +
+	"\x1aDescribeClassifierResponse\x12\x1c\n" +
+	"\tavailable\x18\x01 \x01(\bR\tavailable\x12\x1e\n" +
+	"\n" +
+	"classifier\x18\x02 \x01(\tR\n" +
+	"classifier\x12%\n" +
+	"\x0eprincipal_name\x18\x03 \x01(\tR\rprincipalName\x12\x16\n" +
+	"\x06reason\x18\x04 \x01(\tR\x06reason\"\xd1\x02\n" +
+	"\x13AskAssistantRequest\x12\x1f\n" +
+	"\vwith_memory\x18\x01 \x01(\bR\n" +
+	"withMemory\x12/\n" +
+	"\x13starts_conversation\x18\x02 \x01(\bR\x12startsConversation\x12\x1a\n" +
+	"\bquestion\x18\x03 \x01(\tR\bquestion\x12,\n" +
+	"\x03now\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\x03now\x12\x1a\n" +
+	"\blanguage\x18\x05 \x01(\tR\blanguage\x12\x1b\n" +
+	"\ttime_zone\x18\x06 \x01(\tR\btimeZone\x12\x14\n" +
+	"\x05model\x18\a \x01(\tR\x05model\x12%\n" +
+	"\x0ework_directory\x18\b \x01(\tR\rworkDirectory\x12(\n" +
+	"\x10prompt_time_zone\x18\t \x01(\tR\x0epromptTimeZone\"\xcf\x02\n" +
+	"\x14AskAssistantResponse\x12\x16\n" +
+	"\x06answer\x18\x01 \x01(\tR\x06answer\x12\x14\n" +
+	"\x05error\x18\x02 \x01(\tR\x05error\x128\n" +
+	"\asources\x18\x03 \x03(\v2\x1e.amai.v1.AssistantMemorySourceR\asources\x12\x16\n" +
+	"\x06prompt\x18\x04 \x01(\tR\x06prompt\x12\x1d\n" +
+	"\n" +
+	"prepare_ms\x18\x05 \x01(\x05R\tprepareMs\x12\x19\n" +
+	"\btotal_ms\x18\x06 \x01(\x05R\atotalMs\x12%\n" +
+	"\x0epreparation_ms\x18\a \x01(\x05R\rpreparationMs\x12\x1b\n" +
+	"\tmemory_ms\x18\b \x01(\x05R\bmemoryMs\x12'\n" +
+	"\rfirst_text_ms\x18\t \x01(\x05H\x00R\vfirstTextMs\x88\x01\x01B\x10\n" +
+	"\x0e_first_text_ms2\xb3\r\n" +
 	"\x12TestControlService\x12H\n" +
 	"\vGetOverview\x12\x1b.amai.v1.GetOverviewRequest\x1a\x1c.amai.v1.GetOverviewResponse\x12N\n" +
 	"\rPlaceActivity\x12\x1d.amai.v1.PlaceActivityRequest\x1a\x1e.amai.v1.PlaceActivityResponse\x12H\n" +
@@ -2789,7 +3201,9 @@ const file_amai_v1_testcontrol_proto_rawDesc = "" +
 	"\x0ePlanGeneration\x12\x1e.amai.v1.PlanGenerationRequest\x1a\x1f.amai.v1.PlanGenerationResponse\x12N\n" +
 	"\rRunGeneration\x12\x1d.amai.v1.RunGenerationRequest\x1a\x1e.amai.v1.RunGenerationResponse\x12f\n" +
 	"\x15GetToolCallTranscript\x12%.amai.v1.GetToolCallTranscriptRequest\x1a&.amai.v1.GetToolCallTranscriptResponse\x12o\n" +
-	"\x18DrainClassificationQueue\x12(.amai.v1.DrainClassificationQueueRequest\x1a).amai.v1.DrainClassificationQueueResponseB\xac\x01\n" +
+	"\x18DrainClassificationQueue\x12(.amai.v1.DrainClassificationQueueRequest\x1a).amai.v1.DrainClassificationQueueResponse\x12]\n" +
+	"\x12DescribeClassifier\x12\".amai.v1.DescribeClassifierRequest\x1a#.amai.v1.DescribeClassifierResponse\x12K\n" +
+	"\fAskAssistant\x12\x1c.amai.v1.AskAssistantRequest\x1a\x1d.amai.v1.AskAssistantResponseB\xac\x01\n" +
 	"\vcom.amai.v1B\x10TestcontrolProtoP\x01ZNgithub.com/Penrose0v0/Amai/host/internal/testcontrol/gen/amai/v1;testcontrolv1\xa2\x02\x03AXX\xaa\x02\aAmai.V1\xca\x02\aAmai\\V1\xe2\x02\x13Amai\\V1\\GPBMetadata\xea\x02\bAmai::V1b\x06proto3"
 
 var (
@@ -2804,7 +3218,7 @@ func file_amai_v1_testcontrol_proto_rawDescGZIP() []byte {
 	return file_amai_v1_testcontrol_proto_rawDescData
 }
 
-var file_amai_v1_testcontrol_proto_msgTypes = make([]protoimpl.MessageInfo, 45)
+var file_amai_v1_testcontrol_proto_msgTypes = make([]protoimpl.MessageInfo, 49)
 var file_amai_v1_testcontrol_proto_goTypes = []any{
 	(*GetOverviewRequest)(nil),                  // 0: amai.v1.GetOverviewRequest
 	(*OverviewExcerpt)(nil),                     // 1: amai.v1.OverviewExcerpt
@@ -2849,14 +3263,19 @@ var file_amai_v1_testcontrol_proto_goTypes = []any{
 	(*GetToolCallTranscriptResponse)(nil),       // 40: amai.v1.GetToolCallTranscriptResponse
 	(*DrainClassificationQueueRequest)(nil),     // 41: amai.v1.DrainClassificationQueueRequest
 	(*DrainClassificationQueueResponse)(nil),    // 42: amai.v1.DrainClassificationQueueResponse
-	nil,                                         // 43: amai.v1.GenerationRunRecord.RejectReasonsEntry
-	nil,                                         // 44: amai.v1.ToolCall.ArgumentsEntry
-	(*timestamppb.Timestamp)(nil),               // 45: google.protobuf.Timestamp
-	(v1.PrivacyLevel)(0),                        // 46: amai.v1.PrivacyLevel
+	(*DescribeClassifierRequest)(nil),           // 43: amai.v1.DescribeClassifierRequest
+	(*DescribeClassifierResponse)(nil),          // 44: amai.v1.DescribeClassifierResponse
+	(*AskAssistantRequest)(nil),                 // 45: amai.v1.AskAssistantRequest
+	(*AskAssistantResponse)(nil),                // 46: amai.v1.AskAssistantResponse
+	nil,                                         // 47: amai.v1.GenerationRunRecord.RejectReasonsEntry
+	nil,                                         // 48: amai.v1.ToolCall.ArgumentsEntry
+	(*timestamppb.Timestamp)(nil),               // 49: google.protobuf.Timestamp
+	(v1.PrivacyLevel)(0),                        // 50: amai.v1.PrivacyLevel
+	(*v1.AssistantMemorySource)(nil),            // 51: amai.v1.AssistantMemorySource
 }
 var file_amai_v1_testcontrol_proto_depIdxs = []int32{
-	45, // 0: amai.v1.GetOverviewRequest.from_time:type_name -> google.protobuf.Timestamp
-	45, // 1: amai.v1.GetOverviewRequest.to_time:type_name -> google.protobuf.Timestamp
+	49, // 0: amai.v1.GetOverviewRequest.from_time:type_name -> google.protobuf.Timestamp
+	49, // 1: amai.v1.GetOverviewRequest.to_time:type_name -> google.protobuf.Timestamp
 	1,  // 2: amai.v1.OverviewWindow.excerpts:type_name -> amai.v1.OverviewExcerpt
 	1,  // 3: amai.v1.OverviewBackgroundWindow.excerpt:type_name -> amai.v1.OverviewExcerpt
 	2,  // 4: amai.v1.OverviewSegment.contexts:type_name -> amai.v1.OverviewContext
@@ -2865,64 +3284,70 @@ var file_amai_v1_testcontrol_proto_depIdxs = []int32{
 	4,  // 7: amai.v1.OverviewSegment.background_windows:type_name -> amai.v1.OverviewBackgroundWindow
 	6,  // 8: amai.v1.GetOverviewResponse.apps:type_name -> amai.v1.OverviewAppShare
 	5,  // 9: amai.v1.GetOverviewResponse.segments:type_name -> amai.v1.OverviewSegment
-	45, // 10: amai.v1.PlaceActivityRequest.start_time:type_name -> google.protobuf.Timestamp
-	45, // 11: amai.v1.PlaceActivityRequest.end_time:type_name -> google.protobuf.Timestamp
-	46, // 12: amai.v1.PlaceActivityRequest.level:type_name -> amai.v1.PrivacyLevel
-	46, // 13: amai.v1.PlaceMemoryRequest.level:type_name -> amai.v1.PrivacyLevel
+	49, // 10: amai.v1.PlaceActivityRequest.start_time:type_name -> google.protobuf.Timestamp
+	49, // 11: amai.v1.PlaceActivityRequest.end_time:type_name -> google.protobuf.Timestamp
+	50, // 12: amai.v1.PlaceActivityRequest.level:type_name -> amai.v1.PrivacyLevel
+	50, // 13: amai.v1.PlaceMemoryRequest.level:type_name -> amai.v1.PrivacyLevel
 	26, // 14: amai.v1.GetClassificationStatisticsResponse.groups:type_name -> amai.v1.ClassificationGroup
-	45, // 15: amai.v1.GenerationWindow.start_time:type_name -> google.protobuf.Timestamp
-	45, // 16: amai.v1.GenerationWindow.end_time:type_name -> google.protobuf.Timestamp
-	45, // 17: amai.v1.PlanGenerationRequest.now:type_name -> google.protobuf.Timestamp
-	45, // 18: amai.v1.PlanGenerationRequest.incremental_cursor:type_name -> google.protobuf.Timestamp
-	45, // 19: amai.v1.PlanGenerationRequest.day_close_cursor:type_name -> google.protobuf.Timestamp
-	45, // 20: amai.v1.PlanGenerationRequest.ingested_until:type_name -> google.protobuf.Timestamp
-	45, // 21: amai.v1.PlanGenerationRequest.next_after_incremental:type_name -> google.protobuf.Timestamp
-	45, // 22: amai.v1.PlanGenerationRequest.next_after_day_close:type_name -> google.protobuf.Timestamp
+	49, // 15: amai.v1.GenerationWindow.start_time:type_name -> google.protobuf.Timestamp
+	49, // 16: amai.v1.GenerationWindow.end_time:type_name -> google.protobuf.Timestamp
+	49, // 17: amai.v1.PlanGenerationRequest.now:type_name -> google.protobuf.Timestamp
+	49, // 18: amai.v1.PlanGenerationRequest.incremental_cursor:type_name -> google.protobuf.Timestamp
+	49, // 19: amai.v1.PlanGenerationRequest.day_close_cursor:type_name -> google.protobuf.Timestamp
+	49, // 20: amai.v1.PlanGenerationRequest.ingested_until:type_name -> google.protobuf.Timestamp
+	49, // 21: amai.v1.PlanGenerationRequest.next_after_incremental:type_name -> google.protobuf.Timestamp
+	49, // 22: amai.v1.PlanGenerationRequest.next_after_day_close:type_name -> google.protobuf.Timestamp
 	31, // 23: amai.v1.PlanGenerationResponse.window:type_name -> amai.v1.GenerationWindow
 	31, // 24: amai.v1.RunGenerationRequest.window:type_name -> amai.v1.GenerationWindow
-	45, // 25: amai.v1.RunGenerationRequest.now:type_name -> google.protobuf.Timestamp
-	43, // 26: amai.v1.GenerationRunRecord.reject_reasons:type_name -> amai.v1.GenerationRunRecord.RejectReasonsEntry
+	49, // 25: amai.v1.RunGenerationRequest.now:type_name -> google.protobuf.Timestamp
+	47, // 26: amai.v1.GenerationRunRecord.reject_reasons:type_name -> amai.v1.GenerationRunRecord.RejectReasonsEntry
 	35, // 27: amai.v1.GenerationRunRecord.all_attempts:type_name -> amai.v1.TokenUsage
 	36, // 28: amai.v1.RunGenerationResponse.record:type_name -> amai.v1.GenerationRunRecord
-	44, // 29: amai.v1.ToolCall.arguments:type_name -> amai.v1.ToolCall.ArgumentsEntry
+	48, // 29: amai.v1.ToolCall.arguments:type_name -> amai.v1.ToolCall.ArgumentsEntry
 	38, // 30: amai.v1.GetToolCallTranscriptResponse.calls:type_name -> amai.v1.ToolCall
-	0,  // 31: amai.v1.TestControlService.GetOverview:input_type -> amai.v1.GetOverviewRequest
-	8,  // 32: amai.v1.TestControlService.PlaceActivity:input_type -> amai.v1.PlaceActivityRequest
-	10, // 33: amai.v1.TestControlService.PlaceMemory:input_type -> amai.v1.PlaceMemoryRequest
-	12, // 34: amai.v1.TestControlService.AuthorizeCloudEngine:input_type -> amai.v1.AuthorizeCloudEngineRequest
-	14, // 35: amai.v1.TestControlService.SyncAssistantDefaultGrants:input_type -> amai.v1.SyncAssistantDefaultGrantsRequest
-	16, // 36: amai.v1.TestControlService.WaitIngestIdle:input_type -> amai.v1.WaitIngestIdleRequest
-	18, // 37: amai.v1.TestControlService.GetIngestStatistics:input_type -> amai.v1.GetIngestStatisticsRequest
-	20, // 38: amai.v1.TestControlService.GetStoreStatistics:input_type -> amai.v1.GetStoreStatisticsRequest
-	22, // 39: amai.v1.TestControlService.GetDataDirectoryBytes:input_type -> amai.v1.GetDataDirectoryBytesRequest
-	24, // 40: amai.v1.TestControlService.GetResourceUsage:input_type -> amai.v1.GetResourceUsageRequest
-	27, // 41: amai.v1.TestControlService.GetClassificationStatistics:input_type -> amai.v1.GetClassificationStatisticsRequest
-	29, // 42: amai.v1.TestControlService.GetGenerationDefaults:input_type -> amai.v1.GetGenerationDefaultsRequest
-	32, // 43: amai.v1.TestControlService.PlanGeneration:input_type -> amai.v1.PlanGenerationRequest
-	34, // 44: amai.v1.TestControlService.RunGeneration:input_type -> amai.v1.RunGenerationRequest
-	39, // 45: amai.v1.TestControlService.GetToolCallTranscript:input_type -> amai.v1.GetToolCallTranscriptRequest
-	41, // 46: amai.v1.TestControlService.DrainClassificationQueue:input_type -> amai.v1.DrainClassificationQueueRequest
-	7,  // 47: amai.v1.TestControlService.GetOverview:output_type -> amai.v1.GetOverviewResponse
-	9,  // 48: amai.v1.TestControlService.PlaceActivity:output_type -> amai.v1.PlaceActivityResponse
-	11, // 49: amai.v1.TestControlService.PlaceMemory:output_type -> amai.v1.PlaceMemoryResponse
-	13, // 50: amai.v1.TestControlService.AuthorizeCloudEngine:output_type -> amai.v1.AuthorizeCloudEngineResponse
-	15, // 51: amai.v1.TestControlService.SyncAssistantDefaultGrants:output_type -> amai.v1.SyncAssistantDefaultGrantsResponse
-	17, // 52: amai.v1.TestControlService.WaitIngestIdle:output_type -> amai.v1.WaitIngestIdleResponse
-	19, // 53: amai.v1.TestControlService.GetIngestStatistics:output_type -> amai.v1.GetIngestStatisticsResponse
-	21, // 54: amai.v1.TestControlService.GetStoreStatistics:output_type -> amai.v1.GetStoreStatisticsResponse
-	23, // 55: amai.v1.TestControlService.GetDataDirectoryBytes:output_type -> amai.v1.GetDataDirectoryBytesResponse
-	25, // 56: amai.v1.TestControlService.GetResourceUsage:output_type -> amai.v1.GetResourceUsageResponse
-	28, // 57: amai.v1.TestControlService.GetClassificationStatistics:output_type -> amai.v1.GetClassificationStatisticsResponse
-	30, // 58: amai.v1.TestControlService.GetGenerationDefaults:output_type -> amai.v1.GetGenerationDefaultsResponse
-	33, // 59: amai.v1.TestControlService.PlanGeneration:output_type -> amai.v1.PlanGenerationResponse
-	37, // 60: amai.v1.TestControlService.RunGeneration:output_type -> amai.v1.RunGenerationResponse
-	40, // 61: amai.v1.TestControlService.GetToolCallTranscript:output_type -> amai.v1.GetToolCallTranscriptResponse
-	42, // 62: amai.v1.TestControlService.DrainClassificationQueue:output_type -> amai.v1.DrainClassificationQueueResponse
-	47, // [47:63] is the sub-list for method output_type
-	31, // [31:47] is the sub-list for method input_type
-	31, // [31:31] is the sub-list for extension type_name
-	31, // [31:31] is the sub-list for extension extendee
-	0,  // [0:31] is the sub-list for field type_name
+	49, // 31: amai.v1.AskAssistantRequest.now:type_name -> google.protobuf.Timestamp
+	51, // 32: amai.v1.AskAssistantResponse.sources:type_name -> amai.v1.AssistantMemorySource
+	0,  // 33: amai.v1.TestControlService.GetOverview:input_type -> amai.v1.GetOverviewRequest
+	8,  // 34: amai.v1.TestControlService.PlaceActivity:input_type -> amai.v1.PlaceActivityRequest
+	10, // 35: amai.v1.TestControlService.PlaceMemory:input_type -> amai.v1.PlaceMemoryRequest
+	12, // 36: amai.v1.TestControlService.AuthorizeCloudEngine:input_type -> amai.v1.AuthorizeCloudEngineRequest
+	14, // 37: amai.v1.TestControlService.SyncAssistantDefaultGrants:input_type -> amai.v1.SyncAssistantDefaultGrantsRequest
+	16, // 38: amai.v1.TestControlService.WaitIngestIdle:input_type -> amai.v1.WaitIngestIdleRequest
+	18, // 39: amai.v1.TestControlService.GetIngestStatistics:input_type -> amai.v1.GetIngestStatisticsRequest
+	20, // 40: amai.v1.TestControlService.GetStoreStatistics:input_type -> amai.v1.GetStoreStatisticsRequest
+	22, // 41: amai.v1.TestControlService.GetDataDirectoryBytes:input_type -> amai.v1.GetDataDirectoryBytesRequest
+	24, // 42: amai.v1.TestControlService.GetResourceUsage:input_type -> amai.v1.GetResourceUsageRequest
+	27, // 43: amai.v1.TestControlService.GetClassificationStatistics:input_type -> amai.v1.GetClassificationStatisticsRequest
+	29, // 44: amai.v1.TestControlService.GetGenerationDefaults:input_type -> amai.v1.GetGenerationDefaultsRequest
+	32, // 45: amai.v1.TestControlService.PlanGeneration:input_type -> amai.v1.PlanGenerationRequest
+	34, // 46: amai.v1.TestControlService.RunGeneration:input_type -> amai.v1.RunGenerationRequest
+	39, // 47: amai.v1.TestControlService.GetToolCallTranscript:input_type -> amai.v1.GetToolCallTranscriptRequest
+	41, // 48: amai.v1.TestControlService.DrainClassificationQueue:input_type -> amai.v1.DrainClassificationQueueRequest
+	43, // 49: amai.v1.TestControlService.DescribeClassifier:input_type -> amai.v1.DescribeClassifierRequest
+	45, // 50: amai.v1.TestControlService.AskAssistant:input_type -> amai.v1.AskAssistantRequest
+	7,  // 51: amai.v1.TestControlService.GetOverview:output_type -> amai.v1.GetOverviewResponse
+	9,  // 52: amai.v1.TestControlService.PlaceActivity:output_type -> amai.v1.PlaceActivityResponse
+	11, // 53: amai.v1.TestControlService.PlaceMemory:output_type -> amai.v1.PlaceMemoryResponse
+	13, // 54: amai.v1.TestControlService.AuthorizeCloudEngine:output_type -> amai.v1.AuthorizeCloudEngineResponse
+	15, // 55: amai.v1.TestControlService.SyncAssistantDefaultGrants:output_type -> amai.v1.SyncAssistantDefaultGrantsResponse
+	17, // 56: amai.v1.TestControlService.WaitIngestIdle:output_type -> amai.v1.WaitIngestIdleResponse
+	19, // 57: amai.v1.TestControlService.GetIngestStatistics:output_type -> amai.v1.GetIngestStatisticsResponse
+	21, // 58: amai.v1.TestControlService.GetStoreStatistics:output_type -> amai.v1.GetStoreStatisticsResponse
+	23, // 59: amai.v1.TestControlService.GetDataDirectoryBytes:output_type -> amai.v1.GetDataDirectoryBytesResponse
+	25, // 60: amai.v1.TestControlService.GetResourceUsage:output_type -> amai.v1.GetResourceUsageResponse
+	28, // 61: amai.v1.TestControlService.GetClassificationStatistics:output_type -> amai.v1.GetClassificationStatisticsResponse
+	30, // 62: amai.v1.TestControlService.GetGenerationDefaults:output_type -> amai.v1.GetGenerationDefaultsResponse
+	33, // 63: amai.v1.TestControlService.PlanGeneration:output_type -> amai.v1.PlanGenerationResponse
+	37, // 64: amai.v1.TestControlService.RunGeneration:output_type -> amai.v1.RunGenerationResponse
+	40, // 65: amai.v1.TestControlService.GetToolCallTranscript:output_type -> amai.v1.GetToolCallTranscriptResponse
+	42, // 66: amai.v1.TestControlService.DrainClassificationQueue:output_type -> amai.v1.DrainClassificationQueueResponse
+	44, // 67: amai.v1.TestControlService.DescribeClassifier:output_type -> amai.v1.DescribeClassifierResponse
+	46, // 68: amai.v1.TestControlService.AskAssistant:output_type -> amai.v1.AskAssistantResponse
+	51, // [51:69] is the sub-list for method output_type
+	33, // [33:51] is the sub-list for method input_type
+	33, // [33:33] is the sub-list for extension type_name
+	33, // [33:33] is the sub-list for extension extendee
+	0,  // [0:33] is the sub-list for field type_name
 }
 
 func init() { file_amai_v1_testcontrol_proto_init() }
@@ -2938,13 +3363,14 @@ func file_amai_v1_testcontrol_proto_init() {
 	file_amai_v1_testcontrol_proto_msgTypes[10].OneofWrappers = []any{}
 	file_amai_v1_testcontrol_proto_msgTypes[21].OneofWrappers = []any{}
 	file_amai_v1_testcontrol_proto_msgTypes[32].OneofWrappers = []any{}
+	file_amai_v1_testcontrol_proto_msgTypes[46].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_amai_v1_testcontrol_proto_rawDesc), len(file_amai_v1_testcontrol_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   45,
+			NumMessages:   49,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

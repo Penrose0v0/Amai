@@ -7,7 +7,7 @@ import Testing
 // 与进程内驱动在同一个小场景上的取数逐项比较。需要 go（构建 Host）；PATH 里没有 go 时整组跳过。
 //
 // 比较的是 Bridge 之后、不依赖模型的取数：入库后的感知数据、概览的渲染文本与摘录、检索的命中、存储统计、访问矩阵。
-// 记忆生成与问答在 Host 里还没有（UNIMPLEMENTED），只测它们按接口的约定失败。
+// 带模型的评价项（记忆生成、问答、分类）在 HostModelItemsTests 里用假模型比较；这里只测模型不可用时按接口的约定失败。
 
 enum HostTestSupport {
     static let repository = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
@@ -131,18 +131,19 @@ struct HostSUTTests {
         #expect(host.checks == local.checks && host.withheld == local.withheld)
     }
 
-    @Test("parts the Host does not have yet fail the way the interface says")
-    func missingParts() async throws {
+    @Test("a model the Host cannot use fails the way the interface says")
+    func unavailableModels() async throws {
         let sut = try await HostDriver(binary: try HostTestSupport.build(tags: ["amai_testcontrol"])).createStore(SUTStoreSpec(directory: nil))
         let window = SUTGenerationWindow(mode: "incremental", start: Date(timeIntervalSince1970: 1_795_000_000), end: Date(timeIntervalSince1970: 1_795_001_200))
+        // 评测起的 Host 没有推理服务：本机模型的运行是一条失败的运行记录，不是抛错。
         let record = await sut.runGeneration(SUTGenerationRequest(
-            window: window, now: window.end, engine: .claudeCode(model: "sonnet"), language: "en", timeZone: "UTC"
+            window: window, now: window.end, engine: .mlx(tag: "some-model"), language: "en", timeZone: "UTC"
         ))
-        #expect(record.status == "failed" && (record.error ?? "").contains("unimplemented"))
+        #expect(record.status == "failed" && (record.error ?? "").contains("engine unavailable"))
         #expect(await sut.toolCallTranscript().isEmpty)
-        #expect(await sut.classifierIdentifier(SUTClassificationDrainRequest(classifierModel: "sonnet")) == nil)
+        #expect(await sut.generationDefaults().dayCloseGrace == 30 * 60)
         await #expect(throws: (any Error).self) {
-            _ = try await sut.ask(SUTAskRequest(withMemory: true, startsConversation: true, question: "q", now: window.end, language: "English", timeZone: "UTC", model: .claude("x")))
+            _ = try await sut.ask(SUTAskRequest(withMemory: true, startsConversation: true, question: "q", now: window.end, language: "English", timeZone: "UTC", model: .mlx("x")))
         }
         let reading = await sut.resourceReading()
         #expect((reading?.cpuSeconds ?? 0) > 0)

@@ -36,7 +36,7 @@ Host 用 connect-go 提供服务：同一个 handler 同时支持 Connect、gRPC
 | `status.proto` | `StatusService` | 界面 | `GetStatus`（记忆生成含引擎可用性与运行计数）、`ListChanges`、`WatchChanges`（服务端流） |
 | `export.proto` | `ExportService` | 界面 | `ExportMarkdown`（服务端流）、`ConfirmMarkdownExport`、`ExportJSON`（服务端流） |
 | `assistant.proto` | `AssistantService` | 带助手的 Client | `PrepareTurn`、`Ask`（服务端流；可重新生成）、`ListAssistantSessions`、`GetAssistantTranscript`、`DeleteAssistantSession`、`DeleteAssistantMessage` |
-| `testcontrol.proto` | `TestControlService` | 只有 amai-bench 的 Host 驱动 | **只在测试构建里存在**（构建标签 `amai_testcontrol`）：结构化概览、以系统 / 导入身份摆放、计数与字节、资源读数、记忆生成与分类的测试入口（memorygen 合入之前返回 `UNIMPLEMENTED`）。见 `docs/benchmark.md` §7.4 |
+| `testcontrol.proto` | `TestControlService` | 只有 amai-bench 的 Host 驱动 | **只在测试构建里存在**（构建标签 `amai_testcontrol`）：结构化概览、以系统 / 导入身份摆放、计数与字节、资源读数，以及记忆生成、助手问答与隐私分类的测试入口（按显式起止时间运行、工具调用的转录、E11 的批处理驱动）。见 `docs/benchmark.md` §7.4 |
 | `records.proto` | — | — | 共用的记录类型：`ActivityRecord`、`MemoryRecord`、`PersonRecord`、`EvidenceLink`、`EvidenceTarget`、`Disclosure`、`MatchMode` 等 |
 
 图像：`GET /v1/observations/{id}/image?max_height=<像素>`，返回已按访问主体遮挡、缩放后的图像字节；

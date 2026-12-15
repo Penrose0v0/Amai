@@ -825,52 +825,110 @@ nonisolated struct Amai_V1_TokenUsage: Sendable {
   init() {}
 }
 
-nonisolated struct Amai_V1_GenerationRunRecord: Sendable {
+nonisolated struct Amai_V1_GenerationRunRecord: @unchecked Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
   // methods supported on all messages.
 
-  var status: String = String()
+  var status: String {
+    get {_storage._status}
+    set {_uniqueStorage()._status = newValue}
+  }
 
-  var failure: String = String()
+  var failure: String {
+    get {_storage._failure}
+    set {_uniqueStorage()._failure = newValue}
+  }
 
-  var steps: Int32 = 0
+  var steps: Int32 {
+    get {_storage._steps}
+    set {_uniqueStorage()._steps = newValue}
+  }
 
-  var toolCalls: Int32 = 0
+  var toolCalls: Int32 {
+    get {_storage._toolCalls}
+    set {_uniqueStorage()._toolCalls = newValue}
+  }
 
-  var invalidToolCalls: Int32 = 0
+  var invalidToolCalls: Int32 {
+    get {_storage._invalidToolCalls}
+    set {_uniqueStorage()._invalidToolCalls = newValue}
+  }
 
-  var inputTokens: Int64 = 0
+  var inputTokens: Int64 {
+    get {_storage._inputTokens}
+    set {_uniqueStorage()._inputTokens = newValue}
+  }
 
-  var cachedInputTokens: Int64 = 0
+  var cachedInputTokens: Int64 {
+    get {_storage._cachedInputTokens}
+    set {_uniqueStorage()._cachedInputTokens = newValue}
+  }
 
-  var outputTokens: Int64 = 0
+  var outputTokens: Int64 {
+    get {_storage._outputTokens}
+    set {_uniqueStorage()._outputTokens = newValue}
+  }
 
-  var writesAccepted: Int32 = 0
+  var writesAccepted: Int32 {
+    get {_storage._writesAccepted}
+    set {_uniqueStorage()._writesAccepted = newValue}
+  }
 
-  var writesRejected: Int32 = 0
+  var writesRejected: Int32 {
+    get {_storage._writesRejected}
+    set {_uniqueStorage()._writesRejected = newValue}
+  }
 
   /// 被校验拒绝的写入，按原因计数。
-  var rejectReasons: Dictionary<String,Int32> = [:]
+  var rejectReasons: Dictionary<String,Int32> {
+    get {_storage._rejectReasons}
+    set {_uniqueStorage()._rejectReasons = newValue}
+  }
 
   /// 运行没有跑起来时的说明（不含内容）。
-  var error: String = String()
+  var error: String {
+    get {_storage._error}
+    set {_uniqueStorage()._error = newValue}
+  }
 
   /// 运行内部重试过模型调用时，连同被丢弃的那几次在内的实际消耗；没有内部重试时不设。
   var allAttempts: Amai_V1_TokenUsage {
-    get {_allAttempts ?? Amai_V1_TokenUsage()}
-    set {_allAttempts = newValue}
+    get {_storage._allAttempts ?? Amai_V1_TokenUsage()}
+    set {_uniqueStorage()._allAttempts = newValue}
   }
   /// Returns true if `allAttempts` has been explicitly set.
-  var hasAllAttempts: Bool {self._allAttempts != nil}
+  var hasAllAttempts: Bool {_storage._allAttempts != nil}
   /// Clears the value of `allAttempts`. Subsequent reads from it will return its default value.
-  mutating func clearAllAttempts() {self._allAttempts = nil}
+  mutating func clearAllAttempts() {_uniqueStorage()._allAttempts = nil}
+
+  /// 实际系统提示（固定规则 + 任务提示词）的 SHA-256 与工具目录的摘要：两种驱动应当相同（运行没有跑起来时为空）。
+  var promptDigest: String {
+    get {_storage._promptDigest}
+    set {_uniqueStorage()._promptDigest = newValue}
+  }
+
+  var toolsDigest: String {
+    get {_storage._toolsDigest}
+    set {_uniqueStorage()._toolsDigest = newValue}
+  }
+
+  /// 执行器的种类与模型标识（claude-code、claude-code:sonnet）。
+  var executor: String {
+    get {_storage._executor}
+    set {_uniqueStorage()._executor = newValue}
+  }
+
+  var model: String {
+    get {_storage._model}
+    set {_uniqueStorage()._model = newValue}
+  }
 
   var unknownFields = SwiftProtobuf.UnknownStorage()
 
   init() {}
 
-  fileprivate var _allAttempts: Amai_V1_TokenUsage? = nil
+  fileprivate var _storage = _StorageClass.defaultInstance
 }
 
 nonisolated struct Amai_V1_RunGenerationResponse: Sendable {
@@ -965,6 +1023,124 @@ nonisolated struct Amai_V1_DrainClassificationQueueResponse: Sendable {
   var unknownFields = SwiftProtobuf.UnknownStorage()
 
   init() {}
+}
+
+nonisolated struct Amai_V1_DescribeClassifierRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  /// 分类器的模型（Claude Code 的模型别名）。
+  var classifierModel: String = String()
+
+  var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  init() {}
+}
+
+nonisolated struct Amai_V1_DescribeClassifierResponse: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  var available: Bool = false
+
+  /// 分类器的标识（写进分类依据 auto:llm:<标识>）；不可用时为空。
+  var classifier: String = String()
+
+  /// 云端分类器的访问主体名（须有云端引擎的授权）；本机分类器为空。
+  var principalName: String = String()
+
+  /// 不可用时的原因（固定的短语）。
+  var reason: String = String()
+
+  var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  init() {}
+}
+
+nonisolated struct Amai_V1_AskAssistantRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  /// 提供 Amai 的记忆（助手的默认授权）还是不提供任何上下文（对照）。两种条件各是一个独立的会话。
+  var withMemory: Bool = false
+
+  /// 开始一段新对话（与界面上的"新对话"相同）。
+  var startsConversation: Bool = false
+
+  var question: String = String()
+
+  /// 助手解析"昨天""上周三"与做时间衰减时用的"现在"。
+  var now: SwiftProtobuf.Google_Protobuf_Timestamp {
+    get {_now ?? SwiftProtobuf.Google_Protobuf_Timestamp()}
+    set {_now = newValue}
+  }
+  /// Returns true if `now` has been explicitly set.
+  var hasNow: Bool {self._now != nil}
+  /// Clears the value of `now`. Subsequent reads from it will return its default value.
+  mutating func clearNow() {self._now = nil}
+
+  /// 回答所用语言的英文名：English 或 Chinese。
+  var language: String = String()
+
+  var timeZone: String = String()
+
+  /// 作答模型：claude-code:<模型别名> 或 mlx:<标签>。
+  var model: String = String()
+
+  /// 作答一侧的工作目录（检索索引、Claude Code 子进程的工作目录）：评测自己的临时目录，不在 Host 的数据目录里。
+  var workDirectory: String = String()
+
+  /// 提示词里写的时区（ContextBuilder）。进程内驱动用评测进程所在机器的时区，time_zone（检索的"一天"）用场景的时区；
+  /// 为空时与 time_zone 相同。
+  var promptTimeZone: String = String()
+
+  var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  init() {}
+
+  fileprivate var _now: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
+}
+
+nonisolated struct Amai_V1_AskAssistantResponse: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  var answer: String = String()
+
+  /// 管线出错时的错误类型（不含内容）；为空表示正常结束。
+  var error: String = String()
+
+  var sources: [AmaiProtocol.Amai_V1_AssistantMemorySource] = []
+
+  /// 这一轮发给模型的用户消息原文（含 <memory> 块）。出错的轮次为空。
+  var prompt: String = String()
+
+  var prepareMs: Int32 = 0
+
+  var totalMs: Int32 = 0
+
+  var preparationMs: Int32 = 0
+
+  var memoryMs: Int32 = 0
+
+  var firstTextMs: Int32 {
+    get {_firstTextMs ?? 0}
+    set {_firstTextMs = newValue}
+  }
+  /// Returns true if `firstTextMs` has been explicitly set.
+  var hasFirstTextMs: Bool {self._firstTextMs != nil}
+  /// Clears the value of `firstTextMs`. Subsequent reads from it will return its default value.
+  mutating func clearFirstTextMs() {self._firstTextMs = nil}
+
+  var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  init() {}
+
+  fileprivate var _firstTextMs: Int32? = nil
 }
 
 // MARK: - Code below here is support for the SwiftProtobuf runtime.
@@ -2340,93 +2516,181 @@ nonisolated extension Amai_V1_TokenUsage: SwiftProtobuf.Message, SwiftProtobuf._
 
 nonisolated extension Amai_V1_GenerationRunRecord: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   static let protoMessageName: String = _protobuf_package + ".GenerationRunRecord"
-  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}status\0\u{1}failure\0\u{1}steps\0\u{3}tool_calls\0\u{3}invalid_tool_calls\0\u{3}input_tokens\0\u{3}cached_input_tokens\0\u{3}output_tokens\0\u{3}writes_accepted\0\u{3}writes_rejected\0\u{3}reject_reasons\0\u{1}error\0\u{3}all_attempts\0")
+  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}status\0\u{1}failure\0\u{1}steps\0\u{3}tool_calls\0\u{3}invalid_tool_calls\0\u{3}input_tokens\0\u{3}cached_input_tokens\0\u{3}output_tokens\0\u{3}writes_accepted\0\u{3}writes_rejected\0\u{3}reject_reasons\0\u{1}error\0\u{3}all_attempts\0\u{3}prompt_digest\0\u{3}tools_digest\0\u{1}executor\0\u{1}model\0")
+
+  fileprivate class _StorageClass {
+    var _status: String = String()
+    var _failure: String = String()
+    var _steps: Int32 = 0
+    var _toolCalls: Int32 = 0
+    var _invalidToolCalls: Int32 = 0
+    var _inputTokens: Int64 = 0
+    var _cachedInputTokens: Int64 = 0
+    var _outputTokens: Int64 = 0
+    var _writesAccepted: Int32 = 0
+    var _writesRejected: Int32 = 0
+    var _rejectReasons: Dictionary<String,Int32> = [:]
+    var _error: String = String()
+    var _allAttempts: Amai_V1_TokenUsage? = nil
+    var _promptDigest: String = String()
+    var _toolsDigest: String = String()
+    var _executor: String = String()
+    var _model: String = String()
+
+      // This property is used as the initial default value for new instances of the type.
+      // The type itself is protecting the reference to its storage via CoW semantics.
+      // This will force a copy to be made of this reference when the first mutation occurs;
+      // hence, it is safe to mark this as `nonisolated(unsafe)`.
+      static nonisolated(unsafe) let defaultInstance = _StorageClass()
+
+    private init() {}
+
+    init(copying source: _StorageClass) {
+      _status = source._status
+      _failure = source._failure
+      _steps = source._steps
+      _toolCalls = source._toolCalls
+      _invalidToolCalls = source._invalidToolCalls
+      _inputTokens = source._inputTokens
+      _cachedInputTokens = source._cachedInputTokens
+      _outputTokens = source._outputTokens
+      _writesAccepted = source._writesAccepted
+      _writesRejected = source._writesRejected
+      _rejectReasons = source._rejectReasons
+      _error = source._error
+      _allAttempts = source._allAttempts
+      _promptDigest = source._promptDigest
+      _toolsDigest = source._toolsDigest
+      _executor = source._executor
+      _model = source._model
+    }
+  }
+
+  fileprivate mutating func _uniqueStorage() -> _StorageClass {
+    if !isKnownUniquelyReferenced(&_storage) {
+      _storage = _StorageClass(copying: _storage)
+    }
+    return _storage
+  }
 
   mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
-    while let fieldNumber = try decoder.nextFieldNumber() {
-      // The use of inline closures is to circumvent an issue where the compiler
-      // allocates stack space for every case branch when no optimizations are
-      // enabled. https://github.com/apple/swift-protobuf/issues/1034
-      switch fieldNumber {
-      case 1: try { try decoder.decodeSingularStringField(value: &self.status) }()
-      case 2: try { try decoder.decodeSingularStringField(value: &self.failure) }()
-      case 3: try { try decoder.decodeSingularInt32Field(value: &self.steps) }()
-      case 4: try { try decoder.decodeSingularInt32Field(value: &self.toolCalls) }()
-      case 5: try { try decoder.decodeSingularInt32Field(value: &self.invalidToolCalls) }()
-      case 6: try { try decoder.decodeSingularInt64Field(value: &self.inputTokens) }()
-      case 7: try { try decoder.decodeSingularInt64Field(value: &self.cachedInputTokens) }()
-      case 8: try { try decoder.decodeSingularInt64Field(value: &self.outputTokens) }()
-      case 9: try { try decoder.decodeSingularInt32Field(value: &self.writesAccepted) }()
-      case 10: try { try decoder.decodeSingularInt32Field(value: &self.writesRejected) }()
-      case 11: try { try decoder.decodeMapField(fieldType: SwiftProtobuf._ProtobufMap<SwiftProtobuf.ProtobufString,SwiftProtobuf.ProtobufInt32>.self, value: &self.rejectReasons) }()
-      case 12: try { try decoder.decodeSingularStringField(value: &self.error) }()
-      case 13: try { try decoder.decodeSingularMessageField(value: &self._allAttempts) }()
-      default: break
+    _ = _uniqueStorage()
+    try withExtendedLifetime(_storage) { (_storage: _StorageClass) in
+      while let fieldNumber = try decoder.nextFieldNumber() {
+        // The use of inline closures is to circumvent an issue where the compiler
+        // allocates stack space for every case branch when no optimizations are
+        // enabled. https://github.com/apple/swift-protobuf/issues/1034
+        switch fieldNumber {
+        case 1: try { try decoder.decodeSingularStringField(value: &_storage._status) }()
+        case 2: try { try decoder.decodeSingularStringField(value: &_storage._failure) }()
+        case 3: try { try decoder.decodeSingularInt32Field(value: &_storage._steps) }()
+        case 4: try { try decoder.decodeSingularInt32Field(value: &_storage._toolCalls) }()
+        case 5: try { try decoder.decodeSingularInt32Field(value: &_storage._invalidToolCalls) }()
+        case 6: try { try decoder.decodeSingularInt64Field(value: &_storage._inputTokens) }()
+        case 7: try { try decoder.decodeSingularInt64Field(value: &_storage._cachedInputTokens) }()
+        case 8: try { try decoder.decodeSingularInt64Field(value: &_storage._outputTokens) }()
+        case 9: try { try decoder.decodeSingularInt32Field(value: &_storage._writesAccepted) }()
+        case 10: try { try decoder.decodeSingularInt32Field(value: &_storage._writesRejected) }()
+        case 11: try { try decoder.decodeMapField(fieldType: SwiftProtobuf._ProtobufMap<SwiftProtobuf.ProtobufString,SwiftProtobuf.ProtobufInt32>.self, value: &_storage._rejectReasons) }()
+        case 12: try { try decoder.decodeSingularStringField(value: &_storage._error) }()
+        case 13: try { try decoder.decodeSingularMessageField(value: &_storage._allAttempts) }()
+        case 14: try { try decoder.decodeSingularStringField(value: &_storage._promptDigest) }()
+        case 15: try { try decoder.decodeSingularStringField(value: &_storage._toolsDigest) }()
+        case 16: try { try decoder.decodeSingularStringField(value: &_storage._executor) }()
+        case 17: try { try decoder.decodeSingularStringField(value: &_storage._model) }()
+        default: break
+        }
       }
     }
   }
 
   func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
-    // The use of inline closures is to circumvent an issue where the compiler
-    // allocates stack space for every if/case branch local when no optimizations
-    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
-    // https://github.com/apple/swift-protobuf/issues/1182
-    if !self.status.isEmpty {
-      try visitor.visitSingularStringField(value: self.status, fieldNumber: 1)
+    try withExtendedLifetime(_storage) { (_storage: _StorageClass) in
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every if/case branch local when no optimizations
+      // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+      // https://github.com/apple/swift-protobuf/issues/1182
+      if !_storage._status.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._status, fieldNumber: 1)
+      }
+      if !_storage._failure.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._failure, fieldNumber: 2)
+      }
+      if _storage._steps != 0 {
+        try visitor.visitSingularInt32Field(value: _storage._steps, fieldNumber: 3)
+      }
+      if _storage._toolCalls != 0 {
+        try visitor.visitSingularInt32Field(value: _storage._toolCalls, fieldNumber: 4)
+      }
+      if _storage._invalidToolCalls != 0 {
+        try visitor.visitSingularInt32Field(value: _storage._invalidToolCalls, fieldNumber: 5)
+      }
+      if _storage._inputTokens != 0 {
+        try visitor.visitSingularInt64Field(value: _storage._inputTokens, fieldNumber: 6)
+      }
+      if _storage._cachedInputTokens != 0 {
+        try visitor.visitSingularInt64Field(value: _storage._cachedInputTokens, fieldNumber: 7)
+      }
+      if _storage._outputTokens != 0 {
+        try visitor.visitSingularInt64Field(value: _storage._outputTokens, fieldNumber: 8)
+      }
+      if _storage._writesAccepted != 0 {
+        try visitor.visitSingularInt32Field(value: _storage._writesAccepted, fieldNumber: 9)
+      }
+      if _storage._writesRejected != 0 {
+        try visitor.visitSingularInt32Field(value: _storage._writesRejected, fieldNumber: 10)
+      }
+      if !_storage._rejectReasons.isEmpty {
+        try visitor.visitMapField(fieldType: SwiftProtobuf._ProtobufMap<SwiftProtobuf.ProtobufString,SwiftProtobuf.ProtobufInt32>.self, value: _storage._rejectReasons, fieldNumber: 11)
+      }
+      if !_storage._error.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._error, fieldNumber: 12)
+      }
+      try { if let v = _storage._allAttempts {
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 13)
+      } }()
+      if !_storage._promptDigest.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._promptDigest, fieldNumber: 14)
+      }
+      if !_storage._toolsDigest.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._toolsDigest, fieldNumber: 15)
+      }
+      if !_storage._executor.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._executor, fieldNumber: 16)
+      }
+      if !_storage._model.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._model, fieldNumber: 17)
+      }
     }
-    if !self.failure.isEmpty {
-      try visitor.visitSingularStringField(value: self.failure, fieldNumber: 2)
-    }
-    if self.steps != 0 {
-      try visitor.visitSingularInt32Field(value: self.steps, fieldNumber: 3)
-    }
-    if self.toolCalls != 0 {
-      try visitor.visitSingularInt32Field(value: self.toolCalls, fieldNumber: 4)
-    }
-    if self.invalidToolCalls != 0 {
-      try visitor.visitSingularInt32Field(value: self.invalidToolCalls, fieldNumber: 5)
-    }
-    if self.inputTokens != 0 {
-      try visitor.visitSingularInt64Field(value: self.inputTokens, fieldNumber: 6)
-    }
-    if self.cachedInputTokens != 0 {
-      try visitor.visitSingularInt64Field(value: self.cachedInputTokens, fieldNumber: 7)
-    }
-    if self.outputTokens != 0 {
-      try visitor.visitSingularInt64Field(value: self.outputTokens, fieldNumber: 8)
-    }
-    if self.writesAccepted != 0 {
-      try visitor.visitSingularInt32Field(value: self.writesAccepted, fieldNumber: 9)
-    }
-    if self.writesRejected != 0 {
-      try visitor.visitSingularInt32Field(value: self.writesRejected, fieldNumber: 10)
-    }
-    if !self.rejectReasons.isEmpty {
-      try visitor.visitMapField(fieldType: SwiftProtobuf._ProtobufMap<SwiftProtobuf.ProtobufString,SwiftProtobuf.ProtobufInt32>.self, value: self.rejectReasons, fieldNumber: 11)
-    }
-    if !self.error.isEmpty {
-      try visitor.visitSingularStringField(value: self.error, fieldNumber: 12)
-    }
-    try { if let v = self._allAttempts {
-      try visitor.visitSingularMessageField(value: v, fieldNumber: 13)
-    } }()
     try unknownFields.traverse(visitor: &visitor)
   }
 
   static func ==(lhs: Amai_V1_GenerationRunRecord, rhs: Amai_V1_GenerationRunRecord) -> Bool {
-    if lhs.status != rhs.status {return false}
-    if lhs.failure != rhs.failure {return false}
-    if lhs.steps != rhs.steps {return false}
-    if lhs.toolCalls != rhs.toolCalls {return false}
-    if lhs.invalidToolCalls != rhs.invalidToolCalls {return false}
-    if lhs.inputTokens != rhs.inputTokens {return false}
-    if lhs.cachedInputTokens != rhs.cachedInputTokens {return false}
-    if lhs.outputTokens != rhs.outputTokens {return false}
-    if lhs.writesAccepted != rhs.writesAccepted {return false}
-    if lhs.writesRejected != rhs.writesRejected {return false}
-    if lhs.rejectReasons != rhs.rejectReasons {return false}
-    if lhs.error != rhs.error {return false}
-    if lhs._allAttempts != rhs._allAttempts {return false}
+    if lhs._storage !== rhs._storage {
+      let storagesAreEqual: Bool = withExtendedLifetime((lhs._storage, rhs._storage)) { (_args: (_StorageClass, _StorageClass)) in
+        let _storage = _args.0
+        let rhs_storage = _args.1
+        if _storage._status != rhs_storage._status {return false}
+        if _storage._failure != rhs_storage._failure {return false}
+        if _storage._steps != rhs_storage._steps {return false}
+        if _storage._toolCalls != rhs_storage._toolCalls {return false}
+        if _storage._invalidToolCalls != rhs_storage._invalidToolCalls {return false}
+        if _storage._inputTokens != rhs_storage._inputTokens {return false}
+        if _storage._cachedInputTokens != rhs_storage._cachedInputTokens {return false}
+        if _storage._outputTokens != rhs_storage._outputTokens {return false}
+        if _storage._writesAccepted != rhs_storage._writesAccepted {return false}
+        if _storage._writesRejected != rhs_storage._writesRejected {return false}
+        if _storage._rejectReasons != rhs_storage._rejectReasons {return false}
+        if _storage._error != rhs_storage._error {return false}
+        if _storage._allAttempts != rhs_storage._allAttempts {return false}
+        if _storage._promptDigest != rhs_storage._promptDigest {return false}
+        if _storage._toolsDigest != rhs_storage._toolsDigest {return false}
+        if _storage._executor != rhs_storage._executor {return false}
+        if _storage._model != rhs_storage._model {return false}
+        return true
+      }
+      if !storagesAreEqual {return false}
+    }
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -2630,6 +2894,229 @@ nonisolated extension Amai_V1_DrainClassificationQueueResponse: SwiftProtobuf.Me
     if lhs.classifier != rhs.classifier {return false}
     if lhs.classifierCalls != rhs.classifierCalls {return false}
     if lhs.failedClassifierCalls != rhs.failedClassifierCalls {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Amai_V1_DescribeClassifierRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  static let protoMessageName: String = _protobuf_package + ".DescribeClassifierRequest"
+  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}classifier_model\0")
+
+  mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.classifierModel) }()
+      default: break
+      }
+    }
+  }
+
+  func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.classifierModel.isEmpty {
+      try visitor.visitSingularStringField(value: self.classifierModel, fieldNumber: 1)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  static func ==(lhs: Amai_V1_DescribeClassifierRequest, rhs: Amai_V1_DescribeClassifierRequest) -> Bool {
+    if lhs.classifierModel != rhs.classifierModel {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Amai_V1_DescribeClassifierResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  static let protoMessageName: String = _protobuf_package + ".DescribeClassifierResponse"
+  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}available\0\u{1}classifier\0\u{3}principal_name\0\u{1}reason\0")
+
+  mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularBoolField(value: &self.available) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.classifier) }()
+      case 3: try { try decoder.decodeSingularStringField(value: &self.principalName) }()
+      case 4: try { try decoder.decodeSingularStringField(value: &self.reason) }()
+      default: break
+      }
+    }
+  }
+
+  func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if self.available != false {
+      try visitor.visitSingularBoolField(value: self.available, fieldNumber: 1)
+    }
+    if !self.classifier.isEmpty {
+      try visitor.visitSingularStringField(value: self.classifier, fieldNumber: 2)
+    }
+    if !self.principalName.isEmpty {
+      try visitor.visitSingularStringField(value: self.principalName, fieldNumber: 3)
+    }
+    if !self.reason.isEmpty {
+      try visitor.visitSingularStringField(value: self.reason, fieldNumber: 4)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  static func ==(lhs: Amai_V1_DescribeClassifierResponse, rhs: Amai_V1_DescribeClassifierResponse) -> Bool {
+    if lhs.available != rhs.available {return false}
+    if lhs.classifier != rhs.classifier {return false}
+    if lhs.principalName != rhs.principalName {return false}
+    if lhs.reason != rhs.reason {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Amai_V1_AskAssistantRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  static let protoMessageName: String = _protobuf_package + ".AskAssistantRequest"
+  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}with_memory\0\u{3}starts_conversation\0\u{1}question\0\u{1}now\0\u{1}language\0\u{3}time_zone\0\u{1}model\0\u{3}work_directory\0\u{3}prompt_time_zone\0")
+
+  mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularBoolField(value: &self.withMemory) }()
+      case 2: try { try decoder.decodeSingularBoolField(value: &self.startsConversation) }()
+      case 3: try { try decoder.decodeSingularStringField(value: &self.question) }()
+      case 4: try { try decoder.decodeSingularMessageField(value: &self._now) }()
+      case 5: try { try decoder.decodeSingularStringField(value: &self.language) }()
+      case 6: try { try decoder.decodeSingularStringField(value: &self.timeZone) }()
+      case 7: try { try decoder.decodeSingularStringField(value: &self.model) }()
+      case 8: try { try decoder.decodeSingularStringField(value: &self.workDirectory) }()
+      case 9: try { try decoder.decodeSingularStringField(value: &self.promptTimeZone) }()
+      default: break
+      }
+    }
+  }
+
+  func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    if self.withMemory != false {
+      try visitor.visitSingularBoolField(value: self.withMemory, fieldNumber: 1)
+    }
+    if self.startsConversation != false {
+      try visitor.visitSingularBoolField(value: self.startsConversation, fieldNumber: 2)
+    }
+    if !self.question.isEmpty {
+      try visitor.visitSingularStringField(value: self.question, fieldNumber: 3)
+    }
+    try { if let v = self._now {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 4)
+    } }()
+    if !self.language.isEmpty {
+      try visitor.visitSingularStringField(value: self.language, fieldNumber: 5)
+    }
+    if !self.timeZone.isEmpty {
+      try visitor.visitSingularStringField(value: self.timeZone, fieldNumber: 6)
+    }
+    if !self.model.isEmpty {
+      try visitor.visitSingularStringField(value: self.model, fieldNumber: 7)
+    }
+    if !self.workDirectory.isEmpty {
+      try visitor.visitSingularStringField(value: self.workDirectory, fieldNumber: 8)
+    }
+    if !self.promptTimeZone.isEmpty {
+      try visitor.visitSingularStringField(value: self.promptTimeZone, fieldNumber: 9)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  static func ==(lhs: Amai_V1_AskAssistantRequest, rhs: Amai_V1_AskAssistantRequest) -> Bool {
+    if lhs.withMemory != rhs.withMemory {return false}
+    if lhs.startsConversation != rhs.startsConversation {return false}
+    if lhs.question != rhs.question {return false}
+    if lhs._now != rhs._now {return false}
+    if lhs.language != rhs.language {return false}
+    if lhs.timeZone != rhs.timeZone {return false}
+    if lhs.model != rhs.model {return false}
+    if lhs.workDirectory != rhs.workDirectory {return false}
+    if lhs.promptTimeZone != rhs.promptTimeZone {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Amai_V1_AskAssistantResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  static let protoMessageName: String = _protobuf_package + ".AskAssistantResponse"
+  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}answer\0\u{1}error\0\u{1}sources\0\u{1}prompt\0\u{3}prepare_ms\0\u{3}total_ms\0\u{3}preparation_ms\0\u{3}memory_ms\0\u{3}first_text_ms\0")
+
+  mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.answer) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.error) }()
+      case 3: try { try decoder.decodeRepeatedMessageField(value: &self.sources) }()
+      case 4: try { try decoder.decodeSingularStringField(value: &self.prompt) }()
+      case 5: try { try decoder.decodeSingularInt32Field(value: &self.prepareMs) }()
+      case 6: try { try decoder.decodeSingularInt32Field(value: &self.totalMs) }()
+      case 7: try { try decoder.decodeSingularInt32Field(value: &self.preparationMs) }()
+      case 8: try { try decoder.decodeSingularInt32Field(value: &self.memoryMs) }()
+      case 9: try { try decoder.decodeSingularInt32Field(value: &self._firstTextMs) }()
+      default: break
+      }
+    }
+  }
+
+  func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    if !self.answer.isEmpty {
+      try visitor.visitSingularStringField(value: self.answer, fieldNumber: 1)
+    }
+    if !self.error.isEmpty {
+      try visitor.visitSingularStringField(value: self.error, fieldNumber: 2)
+    }
+    if !self.sources.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.sources, fieldNumber: 3)
+    }
+    if !self.prompt.isEmpty {
+      try visitor.visitSingularStringField(value: self.prompt, fieldNumber: 4)
+    }
+    if self.prepareMs != 0 {
+      try visitor.visitSingularInt32Field(value: self.prepareMs, fieldNumber: 5)
+    }
+    if self.totalMs != 0 {
+      try visitor.visitSingularInt32Field(value: self.totalMs, fieldNumber: 6)
+    }
+    if self.preparationMs != 0 {
+      try visitor.visitSingularInt32Field(value: self.preparationMs, fieldNumber: 7)
+    }
+    if self.memoryMs != 0 {
+      try visitor.visitSingularInt32Field(value: self.memoryMs, fieldNumber: 8)
+    }
+    try { if let v = self._firstTextMs {
+      try visitor.visitSingularInt32Field(value: v, fieldNumber: 9)
+    } }()
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  static func ==(lhs: Amai_V1_AskAssistantResponse, rhs: Amai_V1_AskAssistantResponse) -> Bool {
+    if lhs.answer != rhs.answer {return false}
+    if lhs.error != rhs.error {return false}
+    if lhs.sources != rhs.sources {return false}
+    if lhs.prompt != rhs.prompt {return false}
+    if lhs.prepareMs != rhs.prepareMs {return false}
+    if lhs.totalMs != rhs.totalMs {return false}
+    if lhs.preparationMs != rhs.preparationMs {return false}
+    if lhs.memoryMs != rhs.memoryMs {return false}
+    if lhs._firstTextMs != rhs._firstTextMs {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
