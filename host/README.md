@@ -57,6 +57,10 @@ amai-host version
   macOS Client 的开关 `hostReadPath` 打开时，Swift 的 `amai-mcp --client <名称>` 把进程换成 `amai-host mcp --token-file <令牌>`
   （外部客户端的配置不用改）；令牌文件的约定位置是 `<数据目录>/mcp-tokens/<名称>.token`：
   `amai-host mcp-token issue --client <名称> --out "<数据目录>/mcp-tokens/<名称>.token"`。端到端测试在 Swift 的 `HostMCPForwardingTests`。
+- 摄入的 Client 一侧（阶段 5）在 Swift 的 `AmaiHostIngest`：持久化的发件箱、`HEAD` / `PUT /v1/blobs` 之后 `Submit`、逐条结论、连续确认、
+  缺口声明（原因除 `capacity` / `retention` / `failure` 之外还有 `erased`：用户删除或墓碑命中的发件箱记录）、墓碑的清除与确认。
+  `HEAD /v1/blobs` 只看暂存：图像被批次引用之后就不在暂存里了，同一批里两个面引用同一个文件时第二个面会回"缺图"、Client 再传一次。
+  起真实 Host 的故障与对照测试在 `Tests/AmaiHostIngestTests`。
 - `PrivacyService.SyncAssistantGrants`：整体替换助手（`assistant`）的授权，一个事务（`store.SyncAssistantGrants`）。
 - `GetStatus` 的 `memory_generation.engine_readiness` 与 Swift 的 `AppModel.scanMemoryGeneration` 同样判断（本机模型看推理服务上有没有，
   云端看能否造出引擎与是否已确认），缓存 5 秒；另有本次进程的运行计数、连续失败次数与最近一次运行的时刻。
