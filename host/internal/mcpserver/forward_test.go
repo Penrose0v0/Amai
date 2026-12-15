@@ -1,0 +1,209 @@
+package mcpserver
+
+import (
+	"bytes"
+	"context"
+	"fmt"
+	"net"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/Penrose0v0/Amai/host/internal/domain"
+	"github.com/Penrose0v0/Amai/host/internal/store"
+)
+
+// stdio 薄转发的端到端：官方 SDK 的 CommandTransport 启动测试二进制自身作为转发进程（见 TestMain），
+// 它把 stdin / stdout 的帧转发到测试里运行的 HTTP 端点。对应 AmaiMCPServerTests.stdioSubprocess
+// 与 MCPHostileInputTests.outOfRangeLimit（以子进程方式验证越界的 limit 不让进程退出）。
+
+// lockedBuffer 收子进程的 stderr：exec 在自己的 goroutine 里写，测试同时读。
+type lockedBuffer struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
+
+func (b *lockedBuffer) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.Write(p)
+}
+
+func (b *lockedBuffer) String() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.String()
+}
+
+func forwardCommand(t *testing.T, args ...string) (*exec.Cmd, *lockedBuffer) {
+	t.Helper()
+	command := exec.Command(os.Args[0], args...)
+	command.Env = append(os.Environ(), "AMAI_MCP_TEST_FORWARD=1", EnvForwardURL+"=", EnvForwardToken+"=", EnvForwardTokenFile+"=")
+	stderr := &lockedBuffer{}
+	command.Stderr = stderr
+	return command, stderr
+}
+
+func connectStdio(t *testing.T, version string, args ...string) (*mcp.ClientSession, *lockedBuffer, error) {
+	t.Helper()
+	command, stderr := forwardCommand(t, args...)
+	client := mcp.NewClient(&mcp.Implementation{Name: "amai-tests", Version: "1"}, nil)
+	ctx, cancel := context.WithTimeout(ctxBg, 20*time.Second)
+	defer cancel()
+	session, err := client.Connect(ctx, &mcp.CommandTransport{Command: command, TerminateDuration: 2 * time.Second}, &mcp.ClientSessionOptions{ProtocolVersion: version})
+	if err == nil {
+		t.Cleanup(func() { _ = session.Close() })
+	}
+	return session, stderr, err
+}
+
+func writeTokenFile(t *testing.T, token string) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "token")
+	noError(t, os.WriteFile(path, []byte(token+"\n"), 0o600))
+	return path
+}
+
+func TestForward_StdioEndToEnd(t *testing.T) {
+	s := openTestStore(t)
+	seedObservation(t, s)
+	f := newFixture(t, s, fixtureOptions{})
+	f.grant(desktop, domain.ScopeObservation, domain.Personal)
+	tokenFile := writeTokenFile(t, f.issue(desktop))
+
+	for _, version := range []string{"", "2025-11-25"} {
+		session, stderr, err := connectStdio(t, version, "--url", f.url, "--token-file", tokenFile)
+		if err != nil {
+			t.Fatalf("connect over stdio (%q): %v; stderr: %s", version, err, stderr)
+		}
+		tools, err := session.ListTools(ctxBg, nil)
+		noError(t, err)
+		expect(t, len(tools.Tools) == 6 && tools.Tools[0].Name == "search_memory", "tools over stdio: %d", len(tools.Tools))
+
+		detail := call(t, session, "get_observation", map[string]any{"id": "obs-1"})
+		expect(t, !detail.isError && strings.Contains(detail.text, "release") && !strings.Contains(detail.text, "salary"), "detail: %s", detail.text)
+		refused := call(t, session, "get_memory", map[string]any{"category": "work"})
+		expect(t, refused.isError && strings.Contains(refused.text, "has not been granted"), "refused: %s", refused.text)
+		// 越界的 limit：转发进程与 Host 都不出错（Swift 曾因此崩溃，退出码 133）。
+		for _, limit := range []any{1e300, -1e300, 9223372036854775808.0} {
+			result := call(t, session, "search_observations", map[string]any{"query": "release", "limit": limit})
+			expect(t, !result.isError && strings.Contains(result.text, "obs-1"), "limit %v: %s", limit, result.text)
+		}
+
+		// 并行的调用：每个回复完整、对得上自己的请求（stdout 上的帧不交错）。
+		var wg sync.WaitGroup
+		errs := make(chan string, 16)
+		for i := range 16 {
+			wg.Go(func() {
+				id := "obs-1"
+				if i%2 == 1 {
+					id = fmt.Sprintf("missing-%d", i)
+				}
+				result, err := session.CallTool(ctxBg, &mcp.CallToolParams{Name: "get_observation", Arguments: map[string]any{"id": id}})
+				if err != nil {
+					errs <- err.Error()
+					return
+				}
+				text := resultText(result)
+				if (i%2 == 1) != text.isError {
+					errs <- fmt.Sprintf("call %d: %s", i, text.text)
+				}
+			})
+		}
+		wg.Wait()
+		close(errs)
+		for problem := range errs {
+			t.Error(problem)
+		}
+		expect(t, !strings.Contains(stderr.String(), "release"), "stderr carries content: %s", stderr)
+	}
+}
+
+// Host 没在运行：每个请求得到说明原因的错误，stderr 有一行说明；进程不打开任何数据库。
+func TestForward_HostNotRunning(t *testing.T) {
+	listener, err := net.Listen("tcp4", "127.0.0.1:0")
+	noError(t, err)
+	address := listener.Addr().String()
+	noError(t, listener.Close()) // 这个端口上没有人监听
+	_, stderr, err := connectStdio(t, "2025-11-25", "--url", "http://"+address+EndpointPath, "--token", "amai_mcp_x")
+	if err == nil || !strings.Contains(err.Error(), "Amai is not running") {
+		t.Fatalf("connect error: %v", err)
+	}
+	expect(t, strings.Contains(stderr.String(), "Amai is not running"), "stderr: %q", stderr)
+}
+
+// 令牌被拒（不存在、已吊销）：明确的说明，而不是挂起或无声地断开。
+func TestForward_RejectedToken(t *testing.T) {
+	s := openTestStore(t)
+	f := newFixture(t, s, fixtureOptions{})
+	_, _, err := connectStdio(t, "", "--url", f.url, "--token", "amai_mcp_not-a-real-token")
+	if err == nil || !strings.Contains(err.Error(), "rejected this MCP client's token") {
+		t.Fatalf("connect error: %v", err)
+	}
+	// 已连接的客户端在令牌吊销后：下一次调用得到同样的说明。
+	token := f.issue(desktop)
+	session, _, err := connectStdio(t, "2025-11-25", "--url", f.url, "--token-file", writeTokenFile(t, token))
+	noError(t, err)
+	_, err = s.RevokeMCPClient(ctxBg, desktop, base)
+	noError(t, err)
+	_, err = session.CallTool(ctxBg, &mcp.CallToolParams{Name: "search_memory", Arguments: map[string]any{"query": "x"}})
+	expect(t, err != nil && strings.Contains(err.Error(), "rejected this MCP client's token"), "after revocation: %v", err)
+}
+
+// 配置缺失：转发进程以明确的错误退出，不尝试连接。
+func TestForward_MissingConfiguration(t *testing.T) {
+	command, stderr := forwardCommand(t)
+	err := command.Run()
+	expect(t, err != nil && strings.Contains(stderr.String(), "no Amai MCP endpoint"), "run: %v, stderr %q", err, stderr)
+
+	getenv := func(values map[string]string) func(string) string { return func(k string) string { return values[k] } }
+	opts, err := ForwardOptionsFromArgs(nil, getenv(map[string]string{EnvForwardURL: "http://127.0.0.1:1/mcp", EnvForwardToken: "env-token"}))
+	expect(t, err == nil && opts.Token == "env-token" && opts.URL == "http://127.0.0.1:1/mcp", "env: %+v %v", opts, err)
+	file := writeTokenFile(t, "file-token")
+	opts, err = ForwardOptionsFromArgs([]string{"--url=http://x/mcp", "--token-file", file}, getenv(map[string]string{EnvForwardToken: "env-token"}))
+	expect(t, err == nil && opts.Token == "file-token" && opts.URL == "http://x/mcp", "flags: %+v %v", opts, err)
+	_, err = ForwardOptionsFromArgs([]string{"--url", "http://x/mcp"}, getenv(nil))
+	expect(t, err != nil && strings.Contains(err.Error(), "no Amai MCP token"), "no token: %v", err)
+	_, err = ForwardOptionsFromArgs([]string{"--client", "x"}, getenv(nil))
+	expect(t, err != nil && strings.Contains(err.Error(), "unknown argument"), "--client: %v", err)
+	_, err = ForwardOptionsFromArgs([]string{"--token-file", filepath.Join(t.TempDir(), "missing")}, getenv(map[string]string{EnvForwardURL: "u"}))
+	expect(t, err != nil, "missing token file accepted")
+}
+
+// Unix 套接字上的端点（同机 socket）：Serve 接受 Host: localhost，转发进程经 `unix:` 地址连接。
+func TestForward_OverUnixSocket(t *testing.T) {
+	s := openTestStore(t)
+	seedObservation(t, s)
+	server, err := New(Options{Store: s, Settings: alwaysOn{}, Logger: discardLogger()})
+	noError(t, err)
+	dir, err := os.MkdirTemp("", "amai-mcp-sock")
+	noError(t, err)
+	t.Cleanup(func() { _ = os.RemoveAll(dir) })
+	socket := filepath.Join(dir, "mcp.sock") // 套接字路径有长度上限：不用 t.TempDir() 的长路径
+	listener, err := net.Listen("unix", socket)
+	noError(t, err)
+	ctx, cancel := context.WithCancel(ctxBg)
+	done := make(chan error, 1)
+	go func() { done <- server.Serve(ctx, listener) }()
+	t.Cleanup(func() { cancel(); <-done })
+
+	token, _, err := s.IssueMCPToken(ctxBg, desktop, base)
+	noError(t, err)
+	noError(t, s.SetGrant(ctxBg, domain.External("mcp:"+desktop), domain.ScopeObservation, domain.Personal, store.GrantOptions{}, base))
+	session, stderr, err := connectStdio(t, "", "--url", "unix:"+socket, "--token-file", writeTokenFile(t, token))
+	if err != nil {
+		t.Fatalf("connect: %v; %s", err, stderr)
+	}
+	result := call(t, session, "get_observation", map[string]any{"id": "obs-1"})
+	expect(t, !result.isError && strings.Contains(result.text, "project"), "over the socket: %s", result.text)
+}
+
+type alwaysOn struct{}
+
+func (alwaysOn) MCPEnabled(context.Context) (bool, error) { return true, nil }
