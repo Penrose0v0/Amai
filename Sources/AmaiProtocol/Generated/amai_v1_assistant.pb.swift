@@ -385,6 +385,13 @@ public nonisolated struct Amai_V1_AskRequest: @unchecked Sendable {
   /// Clears the value of `attachment`. Subsequent reads from it will return its default value.
   public mutating func clearAttachment() {_uniqueStorage()._attachment = nil}
 
+  /// 撤回这段对话的最后一条回答，把会话退回到那个问题之前，再问一次同样的问题（question 被忽略，可以为空）。
+  /// 最后一条不是已完成的回答时 FAILED_PRECONDITION。对应 ChatViewModel.regenerate。
+  public var regenerate: Bool {
+    get {_storage._regenerate}
+    set {_uniqueStorage()._regenerate = newValue}
+  }
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -437,6 +444,9 @@ public nonisolated struct Amai_V1_AskFinished: Sendable {
   public var text: String = String()
 
   public var sources: [Amai_V1_AssistantMemorySource] = []
+
+  /// 这条回答在对话记录里的标识（DeleteAssistantMessage 用）；回答为空、没有写入记录时为空。
+  public var messageID: String = String()
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -1017,7 +1027,7 @@ nonisolated extension Amai_V1_PrepareTurnResponse: SwiftProtobuf.Message, SwiftP
 
 nonisolated extension Amai_V1_AskRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".AskRequest"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}session_id\0\u{1}question\0\u{1}context\0\u{3}include_live_context\0\u{3}include_memory\0\u{1}attachment\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}session_id\0\u{1}question\0\u{1}context\0\u{3}include_live_context\0\u{3}include_memory\0\u{1}attachment\0\u{1}regenerate\0")
 
   fileprivate class _StorageClass {
     var _sessionID: String = String()
@@ -1026,6 +1036,7 @@ nonisolated extension Amai_V1_AskRequest: SwiftProtobuf.Message, SwiftProtobuf._
     var _includeLiveContext: Bool = false
     var _includeMemory: Bool = false
     var _attachment: Amai_V1_ScreenAttachment? = nil
+    var _regenerate: Bool = false
 
       // This property is used as the initial default value for new instances of the type.
       // The type itself is protecting the reference to its storage via CoW semantics.
@@ -1042,6 +1053,7 @@ nonisolated extension Amai_V1_AskRequest: SwiftProtobuf.Message, SwiftProtobuf._
       _includeLiveContext = source._includeLiveContext
       _includeMemory = source._includeMemory
       _attachment = source._attachment
+      _regenerate = source._regenerate
     }
   }
 
@@ -1066,6 +1078,7 @@ nonisolated extension Amai_V1_AskRequest: SwiftProtobuf.Message, SwiftProtobuf._
         case 4: try { try decoder.decodeSingularBoolField(value: &_storage._includeLiveContext) }()
         case 5: try { try decoder.decodeSingularBoolField(value: &_storage._includeMemory) }()
         case 6: try { try decoder.decodeSingularMessageField(value: &_storage._attachment) }()
+        case 7: try { try decoder.decodeSingularBoolField(value: &_storage._regenerate) }()
         default: break
         }
       }
@@ -1096,6 +1109,9 @@ nonisolated extension Amai_V1_AskRequest: SwiftProtobuf.Message, SwiftProtobuf._
       try { if let v = _storage._attachment {
         try visitor.visitSingularMessageField(value: v, fieldNumber: 6)
       } }()
+      if _storage._regenerate != false {
+        try visitor.visitSingularBoolField(value: _storage._regenerate, fieldNumber: 7)
+      }
     }
     try unknownFields.traverse(visitor: &visitor)
   }
@@ -1111,6 +1127,7 @@ nonisolated extension Amai_V1_AskRequest: SwiftProtobuf.Message, SwiftProtobuf._
         if _storage._includeLiveContext != rhs_storage._includeLiveContext {return false}
         if _storage._includeMemory != rhs_storage._includeMemory {return false}
         if _storage._attachment != rhs_storage._attachment {return false}
+        if _storage._regenerate != rhs_storage._regenerate {return false}
         return true
       }
       if !storagesAreEqual {return false}
@@ -1171,7 +1188,7 @@ nonisolated extension Amai_V1_AssistantMemorySource: SwiftProtobuf.Message, Swif
 
 nonisolated extension Amai_V1_AskFinished: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".AskFinished"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}text\0\u{1}sources\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}text\0\u{1}sources\0\u{3}message_id\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -1181,6 +1198,7 @@ nonisolated extension Amai_V1_AskFinished: SwiftProtobuf.Message, SwiftProtobuf.
       switch fieldNumber {
       case 1: try { try decoder.decodeSingularStringField(value: &self.text) }()
       case 2: try { try decoder.decodeRepeatedMessageField(value: &self.sources) }()
+      case 3: try { try decoder.decodeSingularStringField(value: &self.messageID) }()
       default: break
       }
     }
@@ -1193,12 +1211,16 @@ nonisolated extension Amai_V1_AskFinished: SwiftProtobuf.Message, SwiftProtobuf.
     if !self.sources.isEmpty {
       try visitor.visitRepeatedMessageField(value: self.sources, fieldNumber: 2)
     }
+    if !self.messageID.isEmpty {
+      try visitor.visitSingularStringField(value: self.messageID, fieldNumber: 3)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: Amai_V1_AskFinished, rhs: Amai_V1_AskFinished) -> Bool {
     if lhs.text != rhs.text {return false}
     if lhs.sources != rhs.sources {return false}
+    if lhs.messageID != rhs.messageID {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

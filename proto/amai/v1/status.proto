@@ -43,6 +43,28 @@ message MemoryGenerationStatus {
   google.protobuf.Timestamp last_run_finish_time = 6;
   // 最近一次运行失败时的错误类别（不含内容）；成功时为空。
   string last_error_category = 7;
+  // 引擎此刻能不能用（按当前设置现取；菜单与设置页的问题提示据此给出）。没有接入记忆生成时为 UNSPECIFIED。
+  // 对应 Swift 的 MemoryGenerationState.Engine。
+  MemoryEngineReadiness engine_readiness = 8;
+  // 本次 Host 进程启动以来调用模型的运行次数与只写兜底时间线的运行次数。对应 MemoryGenerationScheduler.Status。
+  int32 agent_runs = 9;
+  int32 fallback_runs = 10;
+  // 连续失败的次数（来自数据库里的退避状态，跨进程保留；运行成功后清零）。
+  int32 consecutive_failures = 11;
+  // 最近一次运行开始的时刻；没有运行过时不设置。对应 MemoryGenerationScheduler.Status.lastRunAt。
+  google.protobuf.Timestamp last_run_time = 12;
+}
+
+// 记忆生成引擎此刻的可用性。
+enum MemoryEngineReadiness {
+  MEMORY_ENGINE_READINESS_UNSPECIFIED = 0;
+  MEMORY_ENGINE_READINESS_READY = 1;
+  // 来源是本机模型，但推理服务上还没有这个模型（或推理服务不可用）。
+  MEMORY_ENGINE_READINESS_LOCAL_MODEL_MISSING = 2;
+  // 来源是云端模型，还没有确认发送范围：确认之前不调用它，只写无模型的占位时间线。
+  MEMORY_ENGINE_READINESS_CLOUD_NOT_CONFIRMED = 3;
+  // 云端来源建不出引擎（没有 API Key、找不到 Claude Code、没有登录 ChatGPT 等）。
+  MEMORY_ENGINE_READINESS_UNAVAILABLE = 4;
 }
 
 // 隐私分类队列的概况。只有数量。对应 PrivacyClassificationStatus。

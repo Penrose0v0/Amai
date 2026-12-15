@@ -26,6 +26,10 @@ service PrivacyService {
   // 修改感知文字的保留期限，立即生效。settings_version 与当前版本不一致时 ABORTED（先重新读取）。
   // 对应 saveTextRetentionDays。
   rpc SetRetention(SetRetentionRequest) returns (SetRetentionResponse);
+  // 整体替换内置助手（assistant）的授权，使授权表与助手设置一致：给出的范围逐个写成给出的上限，授权表里有、这里没给出的
+  // 范围撤销；同一个事务里完成（不会出现一半新一半旧）。L2 记为已额外确认（助手设置页确认过）；不授予图像。
+  // 范围不认识、等级是 UNSPECIFIED / L3 / L4 时 INVALID_ARGUMENT。对应 AmaiDatabase.syncAssistantGrants。
+  rpc SyncAssistantGrants(SyncAssistantGrantsRequest) returns (SyncAssistantGrantsResponse);
 }
 
 // 授权表的一行。对应 AccessGrant。
@@ -122,3 +126,17 @@ message SetRetentionRequest {
 message SetRetentionResponse {
   int64 settings_version = 1;
 }
+
+// 助手在一个范围上的等级上限。
+message AssistantGrantCeiling {
+  // observation、activity、memory:<分区>。
+  string scope = 1;
+  PrivacyLevel max_level = 2;
+}
+
+message SyncAssistantGrantsRequest {
+  // 空表示撤销助手的全部授权。同一范围出现两次时 INVALID_ARGUMENT。
+  repeated AssistantGrantCeiling ceilings = 1;
+}
+
+message SyncAssistantGrantsResponse {}

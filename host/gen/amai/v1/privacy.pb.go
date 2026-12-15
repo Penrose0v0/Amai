@@ -894,6 +894,141 @@ func (x *SetRetentionResponse) GetSettingsVersion() int64 {
 	return 0
 }
 
+// 助手在一个范围上的等级上限。
+type AssistantGrantCeiling struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// observation、activity、memory:<分区>。
+	Scope         string       `protobuf:"bytes,1,opt,name=scope,proto3" json:"scope,omitempty"`
+	MaxLevel      PrivacyLevel `protobuf:"varint,2,opt,name=max_level,json=maxLevel,proto3,enum=amai.v1.PrivacyLevel" json:"max_level,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AssistantGrantCeiling) Reset() {
+	*x = AssistantGrantCeiling{}
+	mi := &file_amai_v1_privacy_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AssistantGrantCeiling) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AssistantGrantCeiling) ProtoMessage() {}
+
+func (x *AssistantGrantCeiling) ProtoReflect() protoreflect.Message {
+	mi := &file_amai_v1_privacy_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AssistantGrantCeiling.ProtoReflect.Descriptor instead.
+func (*AssistantGrantCeiling) Descriptor() ([]byte, []int) {
+	return file_amai_v1_privacy_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *AssistantGrantCeiling) GetScope() string {
+	if x != nil {
+		return x.Scope
+	}
+	return ""
+}
+
+func (x *AssistantGrantCeiling) GetMaxLevel() PrivacyLevel {
+	if x != nil {
+		return x.MaxLevel
+	}
+	return PrivacyLevel_PRIVACY_LEVEL_UNSPECIFIED
+}
+
+type SyncAssistantGrantsRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 空表示撤销助手的全部授权。同一范围出现两次时 INVALID_ARGUMENT。
+	Ceilings      []*AssistantGrantCeiling `protobuf:"bytes,1,rep,name=ceilings,proto3" json:"ceilings,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SyncAssistantGrantsRequest) Reset() {
+	*x = SyncAssistantGrantsRequest{}
+	mi := &file_amai_v1_privacy_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SyncAssistantGrantsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SyncAssistantGrantsRequest) ProtoMessage() {}
+
+func (x *SyncAssistantGrantsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_amai_v1_privacy_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SyncAssistantGrantsRequest.ProtoReflect.Descriptor instead.
+func (*SyncAssistantGrantsRequest) Descriptor() ([]byte, []int) {
+	return file_amai_v1_privacy_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *SyncAssistantGrantsRequest) GetCeilings() []*AssistantGrantCeiling {
+	if x != nil {
+		return x.Ceilings
+	}
+	return nil
+}
+
+type SyncAssistantGrantsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SyncAssistantGrantsResponse) Reset() {
+	*x = SyncAssistantGrantsResponse{}
+	mi := &file_amai_v1_privacy_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SyncAssistantGrantsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SyncAssistantGrantsResponse) ProtoMessage() {}
+
+func (x *SyncAssistantGrantsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_amai_v1_privacy_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SyncAssistantGrantsResponse.ProtoReflect.Descriptor instead.
+func (*SyncAssistantGrantsResponse) Descriptor() ([]byte, []int) {
+	return file_amai_v1_privacy_proto_rawDescGZIP(), []int{15}
+}
+
 var File_amai_v1_privacy_proto protoreflect.FileDescriptor
 
 const file_amai_v1_privacy_proto_rawDesc = "" +
@@ -972,7 +1107,13 @@ const file_amai_v1_privacy_proto_rawDesc = "" +
 	"\x10settings_version\x18\x02 \x01(\x03R\x0fsettingsVersionB\x16\n" +
 	"\x14_text_retention_days\"A\n" +
 	"\x14SetRetentionResponse\x12)\n" +
-	"\x10settings_version\x18\x01 \x01(\x03R\x0fsettingsVersion2\xcc\x03\n" +
+	"\x10settings_version\x18\x01 \x01(\x03R\x0fsettingsVersion\"a\n" +
+	"\x15AssistantGrantCeiling\x12\x14\n" +
+	"\x05scope\x18\x01 \x01(\tR\x05scope\x122\n" +
+	"\tmax_level\x18\x02 \x01(\x0e2\x15.amai.v1.PrivacyLevelR\bmaxLevel\"X\n" +
+	"\x1aSyncAssistantGrantsRequest\x12:\n" +
+	"\bceilings\x18\x01 \x03(\v2\x1e.amai.v1.AssistantGrantCeilingR\bceilings\"\x1d\n" +
+	"\x1bSyncAssistantGrantsResponse2\xae\x04\n" +
 	"\x0ePrivacyService\x12E\n" +
 	"\n" +
 	"ListGrants\x12\x1a.amai.v1.ListGrantsRequest\x1a\x1b.amai.v1.ListGrantsResponse\x12?\n" +
@@ -980,7 +1121,8 @@ const file_amai_v1_privacy_proto_rawDesc = "" +
 	"\vRemoveGrant\x12\x1b.amai.v1.RemoveGrantRequest\x1a\x1c.amai.v1.RemoveGrantResponse\x12N\n" +
 	"\rGetStatistics\x12\x1d.amai.v1.GetStatisticsRequest\x1a\x1e.amai.v1.GetStatisticsResponse\x12K\n" +
 	"\fGetRetention\x12\x1c.amai.v1.GetRetentionRequest\x1a\x1d.amai.v1.GetRetentionResponse\x12K\n" +
-	"\fSetRetention\x12\x1c.amai.v1.SetRetentionRequest\x1a\x1d.amai.v1.SetRetentionResponseB4Z2github.com/Penrose0v0/Amai/host/gen/amai/v1;amaiv1b\x06proto3"
+	"\fSetRetention\x12\x1c.amai.v1.SetRetentionRequest\x1a\x1d.amai.v1.SetRetentionResponse\x12`\n" +
+	"\x13SyncAssistantGrants\x12#.amai.v1.SyncAssistantGrantsRequest\x1a$.amai.v1.SyncAssistantGrantsResponseB4Z2github.com/Penrose0v0/Amai/host/gen/amai/v1;amaiv1b\x06proto3"
 
 var (
 	file_amai_v1_privacy_proto_rawDescOnce sync.Once
@@ -994,47 +1136,54 @@ func file_amai_v1_privacy_proto_rawDescGZIP() []byte {
 	return file_amai_v1_privacy_proto_rawDescData
 }
 
-var file_amai_v1_privacy_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
+var file_amai_v1_privacy_proto_msgTypes = make([]protoimpl.MessageInfo, 16)
 var file_amai_v1_privacy_proto_goTypes = []any{
-	(*AccessGrant)(nil),           // 0: amai.v1.AccessGrant
-	(*ListGrantsRequest)(nil),     // 1: amai.v1.ListGrantsRequest
-	(*ListGrantsResponse)(nil),    // 2: amai.v1.ListGrantsResponse
-	(*SetGrantRequest)(nil),       // 3: amai.v1.SetGrantRequest
-	(*SetGrantResponse)(nil),      // 4: amai.v1.SetGrantResponse
-	(*RemoveGrantRequest)(nil),    // 5: amai.v1.RemoveGrantRequest
-	(*RemoveGrantResponse)(nil),   // 6: amai.v1.RemoveGrantResponse
-	(*GetStatisticsRequest)(nil),  // 7: amai.v1.GetStatisticsRequest
-	(*GetStatisticsResponse)(nil), // 8: amai.v1.GetStatisticsResponse
-	(*GetRetentionRequest)(nil),   // 9: amai.v1.GetRetentionRequest
-	(*GetRetentionResponse)(nil),  // 10: amai.v1.GetRetentionResponse
-	(*SetRetentionRequest)(nil),   // 11: amai.v1.SetRetentionRequest
-	(*SetRetentionResponse)(nil),  // 12: amai.v1.SetRetentionResponse
-	(PrivacyLevel)(0),             // 13: amai.v1.PrivacyLevel
-	(*timestamppb.Timestamp)(nil), // 14: google.protobuf.Timestamp
+	(*AccessGrant)(nil),                 // 0: amai.v1.AccessGrant
+	(*ListGrantsRequest)(nil),           // 1: amai.v1.ListGrantsRequest
+	(*ListGrantsResponse)(nil),          // 2: amai.v1.ListGrantsResponse
+	(*SetGrantRequest)(nil),             // 3: amai.v1.SetGrantRequest
+	(*SetGrantResponse)(nil),            // 4: amai.v1.SetGrantResponse
+	(*RemoveGrantRequest)(nil),          // 5: amai.v1.RemoveGrantRequest
+	(*RemoveGrantResponse)(nil),         // 6: amai.v1.RemoveGrantResponse
+	(*GetStatisticsRequest)(nil),        // 7: amai.v1.GetStatisticsRequest
+	(*GetStatisticsResponse)(nil),       // 8: amai.v1.GetStatisticsResponse
+	(*GetRetentionRequest)(nil),         // 9: amai.v1.GetRetentionRequest
+	(*GetRetentionResponse)(nil),        // 10: amai.v1.GetRetentionResponse
+	(*SetRetentionRequest)(nil),         // 11: amai.v1.SetRetentionRequest
+	(*SetRetentionResponse)(nil),        // 12: amai.v1.SetRetentionResponse
+	(*AssistantGrantCeiling)(nil),       // 13: amai.v1.AssistantGrantCeiling
+	(*SyncAssistantGrantsRequest)(nil),  // 14: amai.v1.SyncAssistantGrantsRequest
+	(*SyncAssistantGrantsResponse)(nil), // 15: amai.v1.SyncAssistantGrantsResponse
+	(PrivacyLevel)(0),                   // 16: amai.v1.PrivacyLevel
+	(*timestamppb.Timestamp)(nil),       // 17: google.protobuf.Timestamp
 }
 var file_amai_v1_privacy_proto_depIdxs = []int32{
-	13, // 0: amai.v1.AccessGrant.max_level:type_name -> amai.v1.PrivacyLevel
+	16, // 0: amai.v1.AccessGrant.max_level:type_name -> amai.v1.PrivacyLevel
 	0,  // 1: amai.v1.ListGrantsResponse.grants:type_name -> amai.v1.AccessGrant
-	13, // 2: amai.v1.SetGrantRequest.max_level:type_name -> amai.v1.PrivacyLevel
-	14, // 3: amai.v1.GetStatisticsResponse.earliest:type_name -> google.protobuf.Timestamp
-	14, // 4: amai.v1.GetStatisticsResponse.latest:type_name -> google.protobuf.Timestamp
-	1,  // 5: amai.v1.PrivacyService.ListGrants:input_type -> amai.v1.ListGrantsRequest
-	3,  // 6: amai.v1.PrivacyService.SetGrant:input_type -> amai.v1.SetGrantRequest
-	5,  // 7: amai.v1.PrivacyService.RemoveGrant:input_type -> amai.v1.RemoveGrantRequest
-	7,  // 8: amai.v1.PrivacyService.GetStatistics:input_type -> amai.v1.GetStatisticsRequest
-	9,  // 9: amai.v1.PrivacyService.GetRetention:input_type -> amai.v1.GetRetentionRequest
-	11, // 10: amai.v1.PrivacyService.SetRetention:input_type -> amai.v1.SetRetentionRequest
-	2,  // 11: amai.v1.PrivacyService.ListGrants:output_type -> amai.v1.ListGrantsResponse
-	4,  // 12: amai.v1.PrivacyService.SetGrant:output_type -> amai.v1.SetGrantResponse
-	6,  // 13: amai.v1.PrivacyService.RemoveGrant:output_type -> amai.v1.RemoveGrantResponse
-	8,  // 14: amai.v1.PrivacyService.GetStatistics:output_type -> amai.v1.GetStatisticsResponse
-	10, // 15: amai.v1.PrivacyService.GetRetention:output_type -> amai.v1.GetRetentionResponse
-	12, // 16: amai.v1.PrivacyService.SetRetention:output_type -> amai.v1.SetRetentionResponse
-	11, // [11:17] is the sub-list for method output_type
-	5,  // [5:11] is the sub-list for method input_type
-	5,  // [5:5] is the sub-list for extension type_name
-	5,  // [5:5] is the sub-list for extension extendee
-	0,  // [0:5] is the sub-list for field type_name
+	16, // 2: amai.v1.SetGrantRequest.max_level:type_name -> amai.v1.PrivacyLevel
+	17, // 3: amai.v1.GetStatisticsResponse.earliest:type_name -> google.protobuf.Timestamp
+	17, // 4: amai.v1.GetStatisticsResponse.latest:type_name -> google.protobuf.Timestamp
+	16, // 5: amai.v1.AssistantGrantCeiling.max_level:type_name -> amai.v1.PrivacyLevel
+	13, // 6: amai.v1.SyncAssistantGrantsRequest.ceilings:type_name -> amai.v1.AssistantGrantCeiling
+	1,  // 7: amai.v1.PrivacyService.ListGrants:input_type -> amai.v1.ListGrantsRequest
+	3,  // 8: amai.v1.PrivacyService.SetGrant:input_type -> amai.v1.SetGrantRequest
+	5,  // 9: amai.v1.PrivacyService.RemoveGrant:input_type -> amai.v1.RemoveGrantRequest
+	7,  // 10: amai.v1.PrivacyService.GetStatistics:input_type -> amai.v1.GetStatisticsRequest
+	9,  // 11: amai.v1.PrivacyService.GetRetention:input_type -> amai.v1.GetRetentionRequest
+	11, // 12: amai.v1.PrivacyService.SetRetention:input_type -> amai.v1.SetRetentionRequest
+	14, // 13: amai.v1.PrivacyService.SyncAssistantGrants:input_type -> amai.v1.SyncAssistantGrantsRequest
+	2,  // 14: amai.v1.PrivacyService.ListGrants:output_type -> amai.v1.ListGrantsResponse
+	4,  // 15: amai.v1.PrivacyService.SetGrant:output_type -> amai.v1.SetGrantResponse
+	6,  // 16: amai.v1.PrivacyService.RemoveGrant:output_type -> amai.v1.RemoveGrantResponse
+	8,  // 17: amai.v1.PrivacyService.GetStatistics:output_type -> amai.v1.GetStatisticsResponse
+	10, // 18: amai.v1.PrivacyService.GetRetention:output_type -> amai.v1.GetRetentionResponse
+	12, // 19: amai.v1.PrivacyService.SetRetention:output_type -> amai.v1.SetRetentionResponse
+	15, // 20: amai.v1.PrivacyService.SyncAssistantGrants:output_type -> amai.v1.SyncAssistantGrantsResponse
+	14, // [14:21] is the sub-list for method output_type
+	7,  // [7:14] is the sub-list for method input_type
+	7,  // [7:7] is the sub-list for extension type_name
+	7,  // [7:7] is the sub-list for extension extendee
+	0,  // [0:7] is the sub-list for field type_name
 }
 
 func init() { file_amai_v1_privacy_proto_init() }
@@ -1052,7 +1201,7 @@ func file_amai_v1_privacy_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_amai_v1_privacy_proto_rawDesc), len(file_amai_v1_privacy_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   13,
+			NumMessages:   16,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

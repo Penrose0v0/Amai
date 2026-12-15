@@ -591,6 +591,9 @@ type AskRequest struct {
 	// 是否检索记忆（翻译、润色这类只处理选中文字的请求不需要）。
 	IncludeMemory bool              `protobuf:"varint,5,opt,name=include_memory,json=includeMemory,proto3" json:"include_memory,omitempty"`
 	Attachment    *ScreenAttachment `protobuf:"bytes,6,opt,name=attachment,proto3" json:"attachment,omitempty"`
+	// 撤回这段对话的最后一条回答，把会话退回到那个问题之前，再问一次同样的问题（question 被忽略，可以为空）。
+	// 最后一条不是已完成的回答时 FAILED_PRECONDITION。对应 ChatViewModel.regenerate。
+	Regenerate    bool `protobuf:"varint,7,opt,name=regenerate,proto3" json:"regenerate,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -667,6 +670,13 @@ func (x *AskRequest) GetAttachment() *ScreenAttachment {
 	return nil
 }
 
+func (x *AskRequest) GetRegenerate() bool {
+	if x != nil {
+		return x.Regenerate
+	}
+	return false
+}
+
 // 一个记忆来源。对应 MemorySource。
 type AssistantMemorySource struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
@@ -738,9 +748,11 @@ func (x *AssistantMemorySource) GetDate() string {
 }
 
 type AskFinished struct {
-	state         protoimpl.MessageState   `protogen:"open.v1"`
-	Text          string                   `protobuf:"bytes,1,opt,name=text,proto3" json:"text,omitempty"`
-	Sources       []*AssistantMemorySource `protobuf:"bytes,2,rep,name=sources,proto3" json:"sources,omitempty"`
+	state   protoimpl.MessageState   `protogen:"open.v1"`
+	Text    string                   `protobuf:"bytes,1,opt,name=text,proto3" json:"text,omitempty"`
+	Sources []*AssistantMemorySource `protobuf:"bytes,2,rep,name=sources,proto3" json:"sources,omitempty"`
+	// 这条回答在对话记录里的标识（DeleteAssistantMessage 用）；回答为空、没有写入记录时为空。
+	MessageId     string `protobuf:"bytes,3,opt,name=message_id,json=messageId,proto3" json:"message_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -787,6 +799,13 @@ func (x *AskFinished) GetSources() []*AssistantMemorySource {
 		return x.Sources
 	}
 	return nil
+}
+
+func (x *AskFinished) GetMessageId() string {
+	if x != nil {
+		return x.MessageId
+	}
+	return ""
 }
 
 type AskResponse struct {
@@ -1424,7 +1443,7 @@ const file_amai_v1_assistant_proto_rawDesc = "" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x120\n" +
 	"\acontext\x18\x02 \x01(\v2\x16.amai.v1.ScreenContextR\acontext\"L\n" +
 	"\x13PrepareTurnResponse\x125\n" +
-	"\asummary\x18\x01 \x01(\v2\x1b.amai.v1.TurnContextSummaryR\asummary\"\x8d\x02\n" +
+	"\asummary\x18\x01 \x01(\v2\x1b.amai.v1.TurnContextSummaryR\asummary\"\xad\x02\n" +
 	"\n" +
 	"AskRequest\x12\x1d\n" +
 	"\n" +
@@ -1435,7 +1454,10 @@ const file_amai_v1_assistant_proto_rawDesc = "" +
 	"\x0einclude_memory\x18\x05 \x01(\bR\rincludeMemory\x129\n" +
 	"\n" +
 	"attachment\x18\x06 \x01(\v2\x19.amai.v1.ScreenAttachmentR\n" +
-	"attachment\"\x94\x01\n" +
+	"attachment\x12\x1e\n" +
+	"\n" +
+	"regenerate\x18\a \x01(\bR\n" +
+	"regenerate\"\x94\x01\n" +
 	"\x15AssistantMemorySource\x12\x1a\n" +
 	"\bcategory\x18\x01 \x01(\tR\bcategory\x12\x12\n" +
 	"\x04file\x18\x02 \x01(\tR\x04file\x12\x1d\n" +
@@ -1443,10 +1465,12 @@ const file_amai_v1_assistant_proto_rawDesc = "" +
 	"\x04date\x18\x04 \x01(\tH\x01R\x04date\x88\x01\x01B\n" +
 	"\n" +
 	"\b_sectionB\a\n" +
-	"\x05_date\"[\n" +
+	"\x05_date\"z\n" +
 	"\vAskFinished\x12\x12\n" +
 	"\x04text\x18\x01 \x01(\tR\x04text\x128\n" +
-	"\asources\x18\x02 \x03(\v2\x1e.amai.v1.AssistantMemorySourceR\asources\"\xa4\x01\n" +
+	"\asources\x18\x02 \x03(\v2\x1e.amai.v1.AssistantMemorySourceR\asources\x12\x1d\n" +
+	"\n" +
+	"message_id\x18\x03 \x01(\tR\tmessageId\"\xa4\x01\n" +
 	"\vAskResponse\x127\n" +
 	"\acontext\x18\x01 \x01(\v2\x1b.amai.v1.TurnContextSummaryH\x00R\acontext\x12\x1f\n" +
 	"\n" +

@@ -20,6 +20,59 @@ fileprivate nonisolated struct _GeneratedWithProtocGenSwiftVersion: SwiftProtobu
   typealias Version = _2
 }
 
+/// 记忆生成引擎此刻的可用性。
+public nonisolated enum Amai_V1_MemoryEngineReadiness: SwiftProtobuf.Enum, Swift.CaseIterable {
+  public typealias RawValue = Int
+  case unspecified // = 0
+  case ready // = 1
+
+  /// 来源是本机模型，但推理服务上还没有这个模型（或推理服务不可用）。
+  case localModelMissing // = 2
+
+  /// 来源是云端模型，还没有确认发送范围：确认之前不调用它，只写无模型的占位时间线。
+  case cloudNotConfirmed // = 3
+
+  /// 云端来源建不出引擎（没有 API Key、找不到 Claude Code、没有登录 ChatGPT 等）。
+  case unavailable // = 4
+  case UNRECOGNIZED(Int)
+
+  public init() {
+    self = .unspecified
+  }
+
+  public init?(rawValue: Int) {
+    switch rawValue {
+    case 0: self = .unspecified
+    case 1: self = .ready
+    case 2: self = .localModelMissing
+    case 3: self = .cloudNotConfirmed
+    case 4: self = .unavailable
+    default: self = .UNRECOGNIZED(rawValue)
+    }
+  }
+
+  public var rawValue: Int {
+    switch self {
+    case .unspecified: return 0
+    case .ready: return 1
+    case .localModelMissing: return 2
+    case .cloudNotConfirmed: return 3
+    case .unavailable: return 4
+    case .UNRECOGNIZED(let i): return i
+    }
+  }
+
+  // The compiler won't synthesize support with the UNRECOGNIZED case.
+  public static let allCases: [Amai_V1_MemoryEngineReadiness] = [
+    .unspecified,
+    .ready,
+    .localModelMissing,
+    .cloudNotConfirmed,
+    .unavailable,
+  ]
+
+}
+
 /// 变更的实体种类。
 public nonisolated enum Amai_V1_ChangeKind: SwiftProtobuf.Enum, Swift.CaseIterable {
   public typealias RawValue = Int
@@ -177,12 +230,35 @@ public nonisolated struct Amai_V1_MemoryGenerationStatus: Sendable {
   /// 最近一次运行失败时的错误类别（不含内容）；成功时为空。
   public var lastErrorCategory: String = String()
 
+  /// 引擎此刻能不能用（按当前设置现取；菜单与设置页的问题提示据此给出）。没有接入记忆生成时为 UNSPECIFIED。
+  /// 对应 Swift 的 MemoryGenerationState.Engine。
+  public var engineReadiness: Amai_V1_MemoryEngineReadiness = .unspecified
+
+  /// 本次 Host 进程启动以来调用模型的运行次数与只写兜底时间线的运行次数。对应 MemoryGenerationScheduler.Status。
+  public var agentRuns: Int32 = 0
+
+  public var fallbackRuns: Int32 = 0
+
+  /// 连续失败的次数（来自数据库里的退避状态，跨进程保留；运行成功后清零）。
+  public var consecutiveFailures: Int32 = 0
+
+  /// 最近一次运行开始的时刻；没有运行过时不设置。对应 MemoryGenerationScheduler.Status.lastRunAt。
+  public var lastRunTime: SwiftProtobuf.Google_Protobuf_Timestamp {
+    get {_lastRunTime ?? SwiftProtobuf.Google_Protobuf_Timestamp()}
+    set {_lastRunTime = newValue}
+  }
+  /// Returns true if `lastRunTime` has been explicitly set.
+  public var hasLastRunTime: Bool {self._lastRunTime != nil}
+  /// Clears the value of `lastRunTime`. Subsequent reads from it will return its default value.
+  public mutating func clearLastRunTime() {self._lastRunTime = nil}
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
 
   fileprivate var _processedUntil: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
   fileprivate var _lastRunFinishTime: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
+  fileprivate var _lastRunTime: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
 }
 
 /// 隐私分类队列的概况。只有数量。对应 PrivacyClassificationStatus。
@@ -404,6 +480,10 @@ public nonisolated struct Amai_V1_WatchChangesResponse: Sendable {
 
 fileprivate nonisolated let _protobuf_package = "amai.v1"
 
+nonisolated extension Amai_V1_MemoryEngineReadiness: SwiftProtobuf._ProtoNameProviding {
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0MEMORY_ENGINE_READINESS_UNSPECIFIED\0\u{1}MEMORY_ENGINE_READINESS_READY\0\u{1}MEMORY_ENGINE_READINESS_LOCAL_MODEL_MISSING\0\u{1}MEMORY_ENGINE_READINESS_CLOUD_NOT_CONFIRMED\0\u{1}MEMORY_ENGINE_READINESS_UNAVAILABLE\0")
+}
+
 nonisolated extension Amai_V1_ChangeKind: SwiftProtobuf._ProtoNameProviding {
   public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0CHANGE_KIND_UNSPECIFIED\0\u{1}CHANGE_KIND_OBSERVATION\0\u{1}CHANGE_KIND_ACTIVITY\0\u{1}CHANGE_KIND_MEMORY\0\u{1}CHANGE_KIND_NOTE\0\u{1}CHANGE_KIND_PERSON\0\u{1}CHANGE_KIND_PERSON_LINK\0\u{1}CHANGE_KIND_PERSON_MERGE\0\u{1}CHANGE_KIND_GRANT\0\u{1}CHANGE_KIND_SETTINGS\0\u{1}CHANGE_KIND_DEVICE\0\u{1}CHANGE_KIND_TOMBSTONE\0\u{1}CHANGE_KIND_GAP\0\u{1}CHANGE_KIND_EVIDENCE\0\u{1}CHANGE_KIND_OBSERVATION_PRIVACY\0")
 }
@@ -429,7 +509,7 @@ nonisolated extension Amai_V1_GetStatusRequest: SwiftProtobuf.Message, SwiftProt
 
 nonisolated extension Amai_V1_MemoryGenerationStatus: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".MemoryGenerationStatus"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}enabled\0\u{1}running\0\u{3}processed_until\0\u{3}pending_regenerations\0\u{3}last_run_status\0\u{3}last_run_finish_time\0\u{3}last_error_category\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}enabled\0\u{1}running\0\u{3}processed_until\0\u{3}pending_regenerations\0\u{3}last_run_status\0\u{3}last_run_finish_time\0\u{3}last_error_category\0\u{3}engine_readiness\0\u{3}agent_runs\0\u{3}fallback_runs\0\u{3}consecutive_failures\0\u{3}last_run_time\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -444,6 +524,11 @@ nonisolated extension Amai_V1_MemoryGenerationStatus: SwiftProtobuf.Message, Swi
       case 5: try { try decoder.decodeSingularStringField(value: &self.lastRunStatus) }()
       case 6: try { try decoder.decodeSingularMessageField(value: &self._lastRunFinishTime) }()
       case 7: try { try decoder.decodeSingularStringField(value: &self.lastErrorCategory) }()
+      case 8: try { try decoder.decodeSingularEnumField(value: &self.engineReadiness) }()
+      case 9: try { try decoder.decodeSingularInt32Field(value: &self.agentRuns) }()
+      case 10: try { try decoder.decodeSingularInt32Field(value: &self.fallbackRuns) }()
+      case 11: try { try decoder.decodeSingularInt32Field(value: &self.consecutiveFailures) }()
+      case 12: try { try decoder.decodeSingularMessageField(value: &self._lastRunTime) }()
       default: break
       }
     }
@@ -475,6 +560,21 @@ nonisolated extension Amai_V1_MemoryGenerationStatus: SwiftProtobuf.Message, Swi
     if !self.lastErrorCategory.isEmpty {
       try visitor.visitSingularStringField(value: self.lastErrorCategory, fieldNumber: 7)
     }
+    if self.engineReadiness != .unspecified {
+      try visitor.visitSingularEnumField(value: self.engineReadiness, fieldNumber: 8)
+    }
+    if self.agentRuns != 0 {
+      try visitor.visitSingularInt32Field(value: self.agentRuns, fieldNumber: 9)
+    }
+    if self.fallbackRuns != 0 {
+      try visitor.visitSingularInt32Field(value: self.fallbackRuns, fieldNumber: 10)
+    }
+    if self.consecutiveFailures != 0 {
+      try visitor.visitSingularInt32Field(value: self.consecutiveFailures, fieldNumber: 11)
+    }
+    try { if let v = self._lastRunTime {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 12)
+    } }()
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -486,6 +586,11 @@ nonisolated extension Amai_V1_MemoryGenerationStatus: SwiftProtobuf.Message, Swi
     if lhs.lastRunStatus != rhs.lastRunStatus {return false}
     if lhs._lastRunFinishTime != rhs._lastRunFinishTime {return false}
     if lhs.lastErrorCategory != rhs.lastErrorCategory {return false}
+    if lhs.engineReadiness != rhs.engineReadiness {return false}
+    if lhs.agentRuns != rhs.agentRuns {return false}
+    if lhs.fallbackRuns != rhs.fallbackRuns {return false}
+    if lhs.consecutiveFailures != rhs.consecutiveFailures {return false}
+    if lhs._lastRunTime != rhs._lastRunTime {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

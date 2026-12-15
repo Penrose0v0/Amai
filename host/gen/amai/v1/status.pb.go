@@ -22,6 +22,65 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// 记忆生成引擎此刻的可用性。
+type MemoryEngineReadiness int32
+
+const (
+	MemoryEngineReadiness_MEMORY_ENGINE_READINESS_UNSPECIFIED MemoryEngineReadiness = 0
+	MemoryEngineReadiness_MEMORY_ENGINE_READINESS_READY       MemoryEngineReadiness = 1
+	// 来源是本机模型，但推理服务上还没有这个模型（或推理服务不可用）。
+	MemoryEngineReadiness_MEMORY_ENGINE_READINESS_LOCAL_MODEL_MISSING MemoryEngineReadiness = 2
+	// 来源是云端模型，还没有确认发送范围：确认之前不调用它，只写无模型的占位时间线。
+	MemoryEngineReadiness_MEMORY_ENGINE_READINESS_CLOUD_NOT_CONFIRMED MemoryEngineReadiness = 3
+	// 云端来源建不出引擎（没有 API Key、找不到 Claude Code、没有登录 ChatGPT 等）。
+	MemoryEngineReadiness_MEMORY_ENGINE_READINESS_UNAVAILABLE MemoryEngineReadiness = 4
+)
+
+// Enum value maps for MemoryEngineReadiness.
+var (
+	MemoryEngineReadiness_name = map[int32]string{
+		0: "MEMORY_ENGINE_READINESS_UNSPECIFIED",
+		1: "MEMORY_ENGINE_READINESS_READY",
+		2: "MEMORY_ENGINE_READINESS_LOCAL_MODEL_MISSING",
+		3: "MEMORY_ENGINE_READINESS_CLOUD_NOT_CONFIRMED",
+		4: "MEMORY_ENGINE_READINESS_UNAVAILABLE",
+	}
+	MemoryEngineReadiness_value = map[string]int32{
+		"MEMORY_ENGINE_READINESS_UNSPECIFIED":         0,
+		"MEMORY_ENGINE_READINESS_READY":               1,
+		"MEMORY_ENGINE_READINESS_LOCAL_MODEL_MISSING": 2,
+		"MEMORY_ENGINE_READINESS_CLOUD_NOT_CONFIRMED": 3,
+		"MEMORY_ENGINE_READINESS_UNAVAILABLE":         4,
+	}
+)
+
+func (x MemoryEngineReadiness) Enum() *MemoryEngineReadiness {
+	p := new(MemoryEngineReadiness)
+	*p = x
+	return p
+}
+
+func (x MemoryEngineReadiness) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (MemoryEngineReadiness) Descriptor() protoreflect.EnumDescriptor {
+	return file_amai_v1_status_proto_enumTypes[0].Descriptor()
+}
+
+func (MemoryEngineReadiness) Type() protoreflect.EnumType {
+	return &file_amai_v1_status_proto_enumTypes[0]
+}
+
+func (x MemoryEngineReadiness) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use MemoryEngineReadiness.Descriptor instead.
+func (MemoryEngineReadiness) EnumDescriptor() ([]byte, []int) {
+	return file_amai_v1_status_proto_rawDescGZIP(), []int{0}
+}
+
 // 变更的实体种类。
 type ChangeKind int32
 
@@ -102,11 +161,11 @@ func (x ChangeKind) String() string {
 }
 
 func (ChangeKind) Descriptor() protoreflect.EnumDescriptor {
-	return file_amai_v1_status_proto_enumTypes[0].Descriptor()
+	return file_amai_v1_status_proto_enumTypes[1].Descriptor()
 }
 
 func (ChangeKind) Type() protoreflect.EnumType {
-	return &file_amai_v1_status_proto_enumTypes[0]
+	return &file_amai_v1_status_proto_enumTypes[1]
 }
 
 func (x ChangeKind) Number() protoreflect.EnumNumber {
@@ -115,7 +174,7 @@ func (x ChangeKind) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use ChangeKind.Descriptor instead.
 func (ChangeKind) EnumDescriptor() ([]byte, []int) {
-	return file_amai_v1_status_proto_rawDescGZIP(), []int{0}
+	return file_amai_v1_status_proto_rawDescGZIP(), []int{1}
 }
 
 type GetStatusRequest struct {
@@ -170,8 +229,18 @@ type MemoryGenerationStatus struct {
 	LastRunFinishTime *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=last_run_finish_time,json=lastRunFinishTime,proto3" json:"last_run_finish_time,omitempty"`
 	// 最近一次运行失败时的错误类别（不含内容）；成功时为空。
 	LastErrorCategory string `protobuf:"bytes,7,opt,name=last_error_category,json=lastErrorCategory,proto3" json:"last_error_category,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	// 引擎此刻能不能用（按当前设置现取；菜单与设置页的问题提示据此给出）。没有接入记忆生成时为 UNSPECIFIED。
+	// 对应 Swift 的 MemoryGenerationState.Engine。
+	EngineReadiness MemoryEngineReadiness `protobuf:"varint,8,opt,name=engine_readiness,json=engineReadiness,proto3,enum=amai.v1.MemoryEngineReadiness" json:"engine_readiness,omitempty"`
+	// 本次 Host 进程启动以来调用模型的运行次数与只写兜底时间线的运行次数。对应 MemoryGenerationScheduler.Status。
+	AgentRuns    int32 `protobuf:"varint,9,opt,name=agent_runs,json=agentRuns,proto3" json:"agent_runs,omitempty"`
+	FallbackRuns int32 `protobuf:"varint,10,opt,name=fallback_runs,json=fallbackRuns,proto3" json:"fallback_runs,omitempty"`
+	// 连续失败的次数（来自数据库里的退避状态，跨进程保留；运行成功后清零）。
+	ConsecutiveFailures int32 `protobuf:"varint,11,opt,name=consecutive_failures,json=consecutiveFailures,proto3" json:"consecutive_failures,omitempty"`
+	// 最近一次运行开始的时刻；没有运行过时不设置。对应 MemoryGenerationScheduler.Status.lastRunAt。
+	LastRunTime   *timestamppb.Timestamp `protobuf:"bytes,12,opt,name=last_run_time,json=lastRunTime,proto3" json:"last_run_time,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *MemoryGenerationStatus) Reset() {
@@ -251,6 +320,41 @@ func (x *MemoryGenerationStatus) GetLastErrorCategory() string {
 		return x.LastErrorCategory
 	}
 	return ""
+}
+
+func (x *MemoryGenerationStatus) GetEngineReadiness() MemoryEngineReadiness {
+	if x != nil {
+		return x.EngineReadiness
+	}
+	return MemoryEngineReadiness_MEMORY_ENGINE_READINESS_UNSPECIFIED
+}
+
+func (x *MemoryGenerationStatus) GetAgentRuns() int32 {
+	if x != nil {
+		return x.AgentRuns
+	}
+	return 0
+}
+
+func (x *MemoryGenerationStatus) GetFallbackRuns() int32 {
+	if x != nil {
+		return x.FallbackRuns
+	}
+	return 0
+}
+
+func (x *MemoryGenerationStatus) GetConsecutiveFailures() int32 {
+	if x != nil {
+		return x.ConsecutiveFailures
+	}
+	return 0
+}
+
+func (x *MemoryGenerationStatus) GetLastRunTime() *timestamppb.Timestamp {
+	if x != nil {
+		return x.LastRunTime
+	}
+	return nil
 }
 
 // 隐私分类队列的概况。只有数量。对应 PrivacyClassificationStatus。
@@ -856,7 +960,7 @@ var File_amai_v1_status_proto protoreflect.FileDescriptor
 const file_amai_v1_status_proto_rawDesc = "" +
 	"\n" +
 	"\x14amai/v1/status.proto\x12\aamai.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\x12\n" +
-	"\x10GetStatusRequest\"\xeb\x02\n" +
+	"\x10GetStatusRequest\"\xed\x04\n" +
 	"\x16MemoryGenerationStatus\x12\x18\n" +
 	"\aenabled\x18\x01 \x01(\bR\aenabled\x12\x18\n" +
 	"\arunning\x18\x02 \x01(\bR\arunning\x12C\n" +
@@ -864,7 +968,14 @@ const file_amai_v1_status_proto_rawDesc = "" +
 	"\x15pending_regenerations\x18\x04 \x01(\x05R\x14pendingRegenerations\x12&\n" +
 	"\x0flast_run_status\x18\x05 \x01(\tR\rlastRunStatus\x12K\n" +
 	"\x14last_run_finish_time\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\x11lastRunFinishTime\x12.\n" +
-	"\x13last_error_category\x18\a \x01(\tR\x11lastErrorCategory\"\xfc\x01\n" +
+	"\x13last_error_category\x18\a \x01(\tR\x11lastErrorCategory\x12I\n" +
+	"\x10engine_readiness\x18\b \x01(\x0e2\x1e.amai.v1.MemoryEngineReadinessR\x0fengineReadiness\x12\x1d\n" +
+	"\n" +
+	"agent_runs\x18\t \x01(\x05R\tagentRuns\x12#\n" +
+	"\rfallback_runs\x18\n" +
+	" \x01(\x05R\ffallbackRuns\x121\n" +
+	"\x14consecutive_failures\x18\v \x01(\x05R\x13consecutiveFailures\x12>\n" +
+	"\rlast_run_time\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\vlastRunTime\"\xfc\x01\n" +
 	"\x1bPrivacyClassificationStatus\x12)\n" +
 	"\x10pending_contexts\x18\x01 \x01(\x05R\x0fpendingContexts\x12%\n" +
 	"\x0epending_blocks\x18\x02 \x01(\x05R\rpendingBlocks\x12%\n" +
@@ -912,7 +1023,13 @@ const file_amai_v1_status_proto_rawDesc = "" +
 	"\achanges\x18\x01 \x03(\v2\x0f.amai.v1.ChangeR\achanges\x12\x1f\n" +
 	"\vnext_cursor\x18\x02 \x01(\tR\n" +
 	"nextCursor\x12%\n" +
-	"\x0ereset_required\x18\x03 \x01(\bR\rresetRequired*\x99\x03\n" +
+	"\x0ereset_required\x18\x03 \x01(\bR\rresetRequired*\xee\x01\n" +
+	"\x15MemoryEngineReadiness\x12'\n" +
+	"#MEMORY_ENGINE_READINESS_UNSPECIFIED\x10\x00\x12!\n" +
+	"\x1dMEMORY_ENGINE_READINESS_READY\x10\x01\x12/\n" +
+	"+MEMORY_ENGINE_READINESS_LOCAL_MODEL_MISSING\x10\x02\x12/\n" +
+	"+MEMORY_ENGINE_READINESS_CLOUD_NOT_CONFIRMED\x10\x03\x12'\n" +
+	"#MEMORY_ENGINE_READINESS_UNAVAILABLE\x10\x04*\x99\x03\n" +
 	"\n" +
 	"ChangeKind\x12\x1b\n" +
 	"\x17CHANGE_KIND_UNSPECIFIED\x10\x00\x12\x1b\n" +
@@ -948,44 +1065,47 @@ func file_amai_v1_status_proto_rawDescGZIP() []byte {
 	return file_amai_v1_status_proto_rawDescData
 }
 
-var file_amai_v1_status_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
+var file_amai_v1_status_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
 var file_amai_v1_status_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
 var file_amai_v1_status_proto_goTypes = []any{
-	(ChangeKind)(0),                     // 0: amai.v1.ChangeKind
-	(*GetStatusRequest)(nil),            // 1: amai.v1.GetStatusRequest
-	(*MemoryGenerationStatus)(nil),      // 2: amai.v1.MemoryGenerationStatus
-	(*PrivacyClassificationStatus)(nil), // 3: amai.v1.PrivacyClassificationStatus
-	(*DeviceSyncStatus)(nil),            // 4: amai.v1.DeviceSyncStatus
-	(*GetStatusResponse)(nil),           // 5: amai.v1.GetStatusResponse
-	(*Change)(nil),                      // 6: amai.v1.Change
-	(*ListChangesRequest)(nil),          // 7: amai.v1.ListChangesRequest
-	(*ListChangesResponse)(nil),         // 8: amai.v1.ListChangesResponse
-	(*WatchChangesRequest)(nil),         // 9: amai.v1.WatchChangesRequest
-	(*WatchChangesResponse)(nil),        // 10: amai.v1.WatchChangesResponse
-	(*timestamppb.Timestamp)(nil),       // 11: google.protobuf.Timestamp
+	(MemoryEngineReadiness)(0),          // 0: amai.v1.MemoryEngineReadiness
+	(ChangeKind)(0),                     // 1: amai.v1.ChangeKind
+	(*GetStatusRequest)(nil),            // 2: amai.v1.GetStatusRequest
+	(*MemoryGenerationStatus)(nil),      // 3: amai.v1.MemoryGenerationStatus
+	(*PrivacyClassificationStatus)(nil), // 4: amai.v1.PrivacyClassificationStatus
+	(*DeviceSyncStatus)(nil),            // 5: amai.v1.DeviceSyncStatus
+	(*GetStatusResponse)(nil),           // 6: amai.v1.GetStatusResponse
+	(*Change)(nil),                      // 7: amai.v1.Change
+	(*ListChangesRequest)(nil),          // 8: amai.v1.ListChangesRequest
+	(*ListChangesResponse)(nil),         // 9: amai.v1.ListChangesResponse
+	(*WatchChangesRequest)(nil),         // 10: amai.v1.WatchChangesRequest
+	(*WatchChangesResponse)(nil),        // 11: amai.v1.WatchChangesResponse
+	(*timestamppb.Timestamp)(nil),       // 12: google.protobuf.Timestamp
 }
 var file_amai_v1_status_proto_depIdxs = []int32{
-	11, // 0: amai.v1.MemoryGenerationStatus.processed_until:type_name -> google.protobuf.Timestamp
-	11, // 1: amai.v1.MemoryGenerationStatus.last_run_finish_time:type_name -> google.protobuf.Timestamp
-	11, // 2: amai.v1.DeviceSyncStatus.last_seen_time:type_name -> google.protobuf.Timestamp
-	2,  // 3: amai.v1.GetStatusResponse.memory_generation:type_name -> amai.v1.MemoryGenerationStatus
-	3,  // 4: amai.v1.GetStatusResponse.privacy_classification:type_name -> amai.v1.PrivacyClassificationStatus
-	4,  // 5: amai.v1.GetStatusResponse.devices:type_name -> amai.v1.DeviceSyncStatus
-	11, // 6: amai.v1.GetStatusResponse.host_time:type_name -> google.protobuf.Timestamp
-	0,  // 7: amai.v1.Change.kind:type_name -> amai.v1.ChangeKind
-	6,  // 8: amai.v1.ListChangesResponse.changes:type_name -> amai.v1.Change
-	6,  // 9: amai.v1.WatchChangesResponse.changes:type_name -> amai.v1.Change
-	1,  // 10: amai.v1.StatusService.GetStatus:input_type -> amai.v1.GetStatusRequest
-	7,  // 11: amai.v1.StatusService.ListChanges:input_type -> amai.v1.ListChangesRequest
-	9,  // 12: amai.v1.StatusService.WatchChanges:input_type -> amai.v1.WatchChangesRequest
-	5,  // 13: amai.v1.StatusService.GetStatus:output_type -> amai.v1.GetStatusResponse
-	8,  // 14: amai.v1.StatusService.ListChanges:output_type -> amai.v1.ListChangesResponse
-	10, // 15: amai.v1.StatusService.WatchChanges:output_type -> amai.v1.WatchChangesResponse
-	13, // [13:16] is the sub-list for method output_type
-	10, // [10:13] is the sub-list for method input_type
-	10, // [10:10] is the sub-list for extension type_name
-	10, // [10:10] is the sub-list for extension extendee
-	0,  // [0:10] is the sub-list for field type_name
+	12, // 0: amai.v1.MemoryGenerationStatus.processed_until:type_name -> google.protobuf.Timestamp
+	12, // 1: amai.v1.MemoryGenerationStatus.last_run_finish_time:type_name -> google.protobuf.Timestamp
+	0,  // 2: amai.v1.MemoryGenerationStatus.engine_readiness:type_name -> amai.v1.MemoryEngineReadiness
+	12, // 3: amai.v1.MemoryGenerationStatus.last_run_time:type_name -> google.protobuf.Timestamp
+	12, // 4: amai.v1.DeviceSyncStatus.last_seen_time:type_name -> google.protobuf.Timestamp
+	3,  // 5: amai.v1.GetStatusResponse.memory_generation:type_name -> amai.v1.MemoryGenerationStatus
+	4,  // 6: amai.v1.GetStatusResponse.privacy_classification:type_name -> amai.v1.PrivacyClassificationStatus
+	5,  // 7: amai.v1.GetStatusResponse.devices:type_name -> amai.v1.DeviceSyncStatus
+	12, // 8: amai.v1.GetStatusResponse.host_time:type_name -> google.protobuf.Timestamp
+	1,  // 9: amai.v1.Change.kind:type_name -> amai.v1.ChangeKind
+	7,  // 10: amai.v1.ListChangesResponse.changes:type_name -> amai.v1.Change
+	7,  // 11: amai.v1.WatchChangesResponse.changes:type_name -> amai.v1.Change
+	2,  // 12: amai.v1.StatusService.GetStatus:input_type -> amai.v1.GetStatusRequest
+	8,  // 13: amai.v1.StatusService.ListChanges:input_type -> amai.v1.ListChangesRequest
+	10, // 14: amai.v1.StatusService.WatchChanges:input_type -> amai.v1.WatchChangesRequest
+	6,  // 15: amai.v1.StatusService.GetStatus:output_type -> amai.v1.GetStatusResponse
+	9,  // 16: amai.v1.StatusService.ListChanges:output_type -> amai.v1.ListChangesResponse
+	11, // 17: amai.v1.StatusService.WatchChanges:output_type -> amai.v1.WatchChangesResponse
+	15, // [15:18] is the sub-list for method output_type
+	12, // [12:15] is the sub-list for method input_type
+	12, // [12:12] is the sub-list for extension type_name
+	12, // [12:12] is the sub-list for extension extendee
+	0,  // [0:12] is the sub-list for field type_name
 }
 
 func init() { file_amai_v1_status_proto_init() }
@@ -998,7 +1118,7 @@ func file_amai_v1_status_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_amai_v1_status_proto_rawDesc), len(file_amai_v1_status_proto_rawDesc)),
-			NumEnums:      1,
+			NumEnums:      2,
 			NumMessages:   10,
 			NumExtensions: 0,
 			NumServices:   1,

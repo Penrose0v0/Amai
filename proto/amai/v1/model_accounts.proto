@@ -1,0 +1,171 @@
+syntax = "proto3";
+
+package amai.v1;
+
+import "amai/v1/settings.proto";
+
+option go_package = "github.com/Penrose0v0/Amai/host/gen/amai/v1;amaiv1";
+
+// 记忆模型来源的账户与检测（docs/host-client-architecture.md §8.7）。记忆生成归 Host（ADR-0019），所以用它的那些账户也在 Host：
+// ChatGPT 订阅的登录与令牌、Claude Code 是否已登录、API Key 能不能连通，都在 **Host 所在的机器上**进行与检查。
+// 设置页经这里读写，不再读这台设备自己的钥匙串与程序。
+//
+// 不含任何令牌与密钥的明文：ChatGPT 的令牌只在 Host 的凭据存储里；API Key 仍经 SettingsService.SetSecret 写入。
+// 测试连接（TestModelConnection）用一个极小的请求，不发送任何记忆内容。
+//
+// 全部方法只有 owner 能调用（PERMISSION_DENIED）。
+service ModelAccountService {
+  // ChatGPT 订阅的登录状态。对应 ChatGPTSession.status。
+  rpc GetChatGPTAccount(GetChatGPTAccountRequest) returns (GetChatGPTAccountResponse);
+  // 浏览器登录（Sign in with ChatGPT，PKCE + 回环回调）。服务端流：
+  //   1. 第一条消息给出授权页地址（authorize_url）：Client 用系统浏览器打开它；
+  //   2. 用户在浏览器里完成授权后，浏览器回调到 Host 在 **Host 所在机器的** 127.0.0.1 上临时监听的端口，Host 用授权码换令牌、存进
+  //      自己的凭据存储；最后一条消息给出登录后的状态（account）。
+  // 客户端取消即放弃这次登录（回调监听随之关闭）。同一时刻只有一次登录：再次调用让上一次作废。
+  // 等待超过 timeout_seconds（0 取 300 秒）时 DEADLINE_EXCEEDED；授权被拒、state 对不上、换令牌失败时 UNAUTHENTICATED
+  // 或 FAILED_PRECONDITION（说明里有原因类别）；回调端口开不出来时 UNAVAILABLE。
+  //
+  // 限制：回调地址必须是浏览器所在机器的 127.0.0.1（SIWC 的要求），所以这个方法只在 Client 与 Host 同机时可用。
+  // Host 在别的机器上时，浏览器回调不到 Host；那种部署需要 Client 在自己的机器上监听回调、把查询参数转交 Host（另行定义）。
+  rpc SignInChatGPT(SignInChatGPTRequest) returns (stream SignInChatGPTResponse);
+  // 退出登录：撤销授权并清除 Host 上的令牌。撤销请求没有得到确认时 revoked 为 false（本地令牌仍已清除）。对应 ChatGPTSession.signOut。
+  rpc SignOutChatGPT(SignOutChatGPTRequest) returns (SignOutChatGPTResponse);
+  // 订阅可用的模型列表。没有登录时 FAILED_PRECONDITION；网络或服务端失败时 UNAVAILABLE（failure 见错误说明）。对应 listModels。
+  rpc ListChatGPTModels(ListChatGPTModelsRequest) returns (ListChatGPTModelsResponse);
+  // 记下"已经看过欢迎说明"。对应 markWelcomed。
+  rpc MarkChatGPTWelcomed(MarkChatGPTWelcomedRequest) returns (MarkChatGPTWelcomedResponse);
+  // 在 Host 所在的机器上查找 Claude Code 并读取它的登录状态（不发起模型调用）。对应 AppModel.claudeCodeStatus。
+  rpc DetectClaudeCode(DetectClaudeCodeRequest) returns (DetectClaudeCodeResponse);
+  // 用给出的记忆模型设置发一个极小的请求（"Reply with the single word OK."），报告连通与否。
+  // api_key 不为空时用它（设置页里还没保存的输入），否则用 Host 凭据存储里的。对应 AppModel.testConnection。
+  // 本机模型与 Claude 订阅不在这里测（前者看推理服务，后者用 DetectClaudeCode）：INVALID_ARGUMENT。
+  rpc TestModelConnection(TestModelConnectionRequest) returns (TestModelConnectionResponse);
+  // 给定的（可能还没保存的）记忆模型设置作为记忆生成引擎时是什么：会不会发出 Host、主体名、是否已确认。
+  // 引导与设置页在保存之前说明发送范围、请用户确认时用。对应 AppModel.cloudEngine(for:)。
+  rpc DescribeMemoryEngine(DescribeMemoryEngineRequest) returns (DescribeMemoryEngineResponse);
+}
+
+// ChatGPT 订阅的登录状态。对应 ChatGPTSession.Status。
+message ChatGPTAccount {
+  bool signed_in = 1;
+  // 登录的账户邮箱；没有时为空。
+  string email = 2;
+  // 授权里包含使用订阅额度的范围。
+  bool plan_usage_granted = 3;
+  // 刚登录、还没看过欢迎说明。
+  bool needs_welcome = 4;
+}
+
+message GetChatGPTAccountRequest {}
+
+message GetChatGPTAccountResponse {
+  ChatGPTAccount account = 1;
+  // ChatGPT 设置里管理用量的页面（官方 UI 规范要求提供这个入口）。
+  string manage_usage_url = 2;
+}
+
+message SignInChatGPTRequest {
+  // 等用户在浏览器里完成授权的上限（秒）；0 取 300。
+  int32 timeout_seconds = 1;
+}
+
+message SignInChatGPTResponse {
+  oneof event {
+    // 要在浏览器里打开的授权页。
+    string authorize_url = 1;
+    // 登录完成后的状态（流的最后一条）。
+    ChatGPTAccount account = 2;
+  }
+}
+
+message SignOutChatGPTRequest {}
+
+message SignOutChatGPTResponse {
+  // 撤销请求得到了确认。
+  bool revoked = 1;
+  ChatGPTAccount account = 2;
+}
+
+message ListChatGPTModelsRequest {}
+
+// 订阅里的一个模型。对应 ChatGPTModel。
+message ChatGPTModel {
+  string slug = 1;
+  string display_name = 2;
+}
+
+message ListChatGPTModelsResponse {
+  repeated ChatGPTModel models = 1;
+}
+
+message MarkChatGPTWelcomedRequest {}
+
+message MarkChatGPTWelcomedResponse {
+  ChatGPTAccount account = 1;
+}
+
+message DetectClaudeCodeRequest {
+  // 设置里填的程序路径；为空时在常见位置自动查找。
+  string configured_path = 1;
+}
+
+// Claude Code 的状态。对应 ClaudeCodeStatus。
+message ClaudeCodeStatus {
+  // 找到的程序（Host 所在机器上的绝对路径）。
+  string executable = 1;
+  string version = 2;
+  bool logged_in = 3;
+  // 例如 claude.ai、api_key。只有 claude.ai 才使用订阅额度。没有给出时为空。
+  string auth_method = 4;
+  // 例如 pro、max。没有给出时为空。
+  string subscription_type = 5;
+}
+
+message DetectClaudeCodeResponse {
+  oneof result {
+    ClaudeCodeStatus status = 1;
+    // 找不到程序或读不出状态。
+    ModelCallFailure failure = 2;
+  }
+}
+
+// 模型调用或检测失败的原因类别。不含请求内容。
+message ModelCallFailure {
+  // network、rate_limited、server、stream_interrupted、unauthorized、bad_request、refusal、truncated、invalid_response、
+  // usage_limit、missing_api_key、missing_model、plan_not_eligible、sign_in_required、tool_not_found、local、other
+  // （与 host/internal/llm 的 ErrorKind 相同，另加 tool_not_found 与 local）。
+  string kind = 1;
+  // HTTP 状态码；不是 HTTP 错误时为 0。
+  int32 status_code = 2;
+  // 给用户看的补充说明（服务端的错误说明、找不到的路径等）；没有时为空。
+  string detail = 3;
+}
+
+message TestModelConnectionRequest {
+  MemoryModelSettings model = 1;
+  // 设置页里还没保存的 API Key；为空时用 Host 凭据存储里的。
+  string api_key = 2;
+}
+
+message TestModelConnectionResponse {
+  oneof result {
+    TestModelConnectionSuccess success = 1;
+    ModelCallFailure failure = 2;
+  }
+}
+
+message TestModelConnectionSuccess {
+  // 服务端报告的模型名。
+  string model = 1;
+  int32 input_tokens = 2;
+  int32 output_tokens = 3;
+}
+
+message DescribeMemoryEngineRequest {
+  MemoryModelSettings model = 1;
+}
+
+message DescribeMemoryEngineResponse {
+  // 与 GetSettingsResponse.memory_engine 同样的含义；confirmed 按 Host 当前设置里的 confirmed_cloud_engine 判断。
+  MemoryEngine engine = 1;
+}

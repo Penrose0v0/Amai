@@ -50,6 +50,9 @@ const (
 	// PrivacyServiceSetRetentionProcedure is the fully-qualified name of the PrivacyService's
 	// SetRetention RPC.
 	PrivacyServiceSetRetentionProcedure = "/amai.v1.PrivacyService/SetRetention"
+	// PrivacyServiceSyncAssistantGrantsProcedure is the fully-qualified name of the PrivacyService's
+	// SyncAssistantGrants RPC.
+	PrivacyServiceSyncAssistantGrantsProcedure = "/amai.v1.PrivacyService/SyncAssistantGrants"
 )
 
 // PrivacyServiceClient is a client for the amai.v1.PrivacyService service.
@@ -67,6 +70,10 @@ type PrivacyServiceClient interface {
 	// 修改感知文字的保留期限，立即生效。settings_version 与当前版本不一致时 ABORTED（先重新读取）。
 	// 对应 saveTextRetentionDays。
 	SetRetention(context.Context, *connect.Request[v1.SetRetentionRequest]) (*connect.Response[v1.SetRetentionResponse], error)
+	// 整体替换内置助手（assistant）的授权，使授权表与助手设置一致：给出的范围逐个写成给出的上限，授权表里有、这里没给出的
+	// 范围撤销；同一个事务里完成（不会出现一半新一半旧）。L2 记为已额外确认（助手设置页确认过）；不授予图像。
+	// 范围不认识、等级是 UNSPECIFIED / L3 / L4 时 INVALID_ARGUMENT。对应 AmaiDatabase.syncAssistantGrants。
+	SyncAssistantGrants(context.Context, *connect.Request[v1.SyncAssistantGrantsRequest]) (*connect.Response[v1.SyncAssistantGrantsResponse], error)
 }
 
 // NewPrivacyServiceClient constructs a client for the amai.v1.PrivacyService service. By default,
@@ -116,17 +123,24 @@ func NewPrivacyServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(privacyServiceMethods.ByName("SetRetention")),
 			connect.WithClientOptions(opts...),
 		),
+		syncAssistantGrants: connect.NewClient[v1.SyncAssistantGrantsRequest, v1.SyncAssistantGrantsResponse](
+			httpClient,
+			baseURL+PrivacyServiceSyncAssistantGrantsProcedure,
+			connect.WithSchema(privacyServiceMethods.ByName("SyncAssistantGrants")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // privacyServiceClient implements PrivacyServiceClient.
 type privacyServiceClient struct {
-	listGrants    *connect.Client[v1.ListGrantsRequest, v1.ListGrantsResponse]
-	setGrant      *connect.Client[v1.SetGrantRequest, v1.SetGrantResponse]
-	removeGrant   *connect.Client[v1.RemoveGrantRequest, v1.RemoveGrantResponse]
-	getStatistics *connect.Client[v1.GetStatisticsRequest, v1.GetStatisticsResponse]
-	getRetention  *connect.Client[v1.GetRetentionRequest, v1.GetRetentionResponse]
-	setRetention  *connect.Client[v1.SetRetentionRequest, v1.SetRetentionResponse]
+	listGrants          *connect.Client[v1.ListGrantsRequest, v1.ListGrantsResponse]
+	setGrant            *connect.Client[v1.SetGrantRequest, v1.SetGrantResponse]
+	removeGrant         *connect.Client[v1.RemoveGrantRequest, v1.RemoveGrantResponse]
+	getStatistics       *connect.Client[v1.GetStatisticsRequest, v1.GetStatisticsResponse]
+	getRetention        *connect.Client[v1.GetRetentionRequest, v1.GetRetentionResponse]
+	setRetention        *connect.Client[v1.SetRetentionRequest, v1.SetRetentionResponse]
+	syncAssistantGrants *connect.Client[v1.SyncAssistantGrantsRequest, v1.SyncAssistantGrantsResponse]
 }
 
 // ListGrants calls amai.v1.PrivacyService.ListGrants.
@@ -159,6 +173,11 @@ func (c *privacyServiceClient) SetRetention(ctx context.Context, req *connect.Re
 	return c.setRetention.CallUnary(ctx, req)
 }
 
+// SyncAssistantGrants calls amai.v1.PrivacyService.SyncAssistantGrants.
+func (c *privacyServiceClient) SyncAssistantGrants(ctx context.Context, req *connect.Request[v1.SyncAssistantGrantsRequest]) (*connect.Response[v1.SyncAssistantGrantsResponse], error) {
+	return c.syncAssistantGrants.CallUnary(ctx, req)
+}
+
 // PrivacyServiceHandler is an implementation of the amai.v1.PrivacyService service.
 type PrivacyServiceHandler interface {
 	// 授权表的全部行（外部 Agent、内置助手、云端引擎），按主体与范围。对应 grants()。
@@ -174,6 +193,10 @@ type PrivacyServiceHandler interface {
 	// 修改感知文字的保留期限，立即生效。settings_version 与当前版本不一致时 ABORTED（先重新读取）。
 	// 对应 saveTextRetentionDays。
 	SetRetention(context.Context, *connect.Request[v1.SetRetentionRequest]) (*connect.Response[v1.SetRetentionResponse], error)
+	// 整体替换内置助手（assistant）的授权，使授权表与助手设置一致：给出的范围逐个写成给出的上限，授权表里有、这里没给出的
+	// 范围撤销；同一个事务里完成（不会出现一半新一半旧）。L2 记为已额外确认（助手设置页确认过）；不授予图像。
+	// 范围不认识、等级是 UNSPECIFIED / L3 / L4 时 INVALID_ARGUMENT。对应 AmaiDatabase.syncAssistantGrants。
+	SyncAssistantGrants(context.Context, *connect.Request[v1.SyncAssistantGrantsRequest]) (*connect.Response[v1.SyncAssistantGrantsResponse], error)
 }
 
 // NewPrivacyServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -219,6 +242,12 @@ func NewPrivacyServiceHandler(svc PrivacyServiceHandler, opts ...connect.Handler
 		connect.WithSchema(privacyServiceMethods.ByName("SetRetention")),
 		connect.WithHandlerOptions(opts...),
 	)
+	privacyServiceSyncAssistantGrantsHandler := connect.NewUnaryHandler(
+		PrivacyServiceSyncAssistantGrantsProcedure,
+		svc.SyncAssistantGrants,
+		connect.WithSchema(privacyServiceMethods.ByName("SyncAssistantGrants")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/amai.v1.PrivacyService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case PrivacyServiceListGrantsProcedure:
@@ -233,6 +262,8 @@ func NewPrivacyServiceHandler(svc PrivacyServiceHandler, opts ...connect.Handler
 			privacyServiceGetRetentionHandler.ServeHTTP(w, r)
 		case PrivacyServiceSetRetentionProcedure:
 			privacyServiceSetRetentionHandler.ServeHTTP(w, r)
+		case PrivacyServiceSyncAssistantGrantsProcedure:
+			privacyServiceSyncAssistantGrantsHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -264,4 +295,8 @@ func (UnimplementedPrivacyServiceHandler) GetRetention(context.Context, *connect
 
 func (UnimplementedPrivacyServiceHandler) SetRetention(context.Context, *connect.Request[v1.SetRetentionRequest]) (*connect.Response[v1.SetRetentionResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("amai.v1.PrivacyService.SetRetention is not implemented"))
+}
+
+func (UnimplementedPrivacyServiceHandler) SyncAssistantGrants(context.Context, *connect.Request[v1.SyncAssistantGrantsRequest]) (*connect.Response[v1.SyncAssistantGrantsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("amai.v1.PrivacyService.SyncAssistantGrants is not implemented"))
 }
