@@ -1,0 +1,224 @@
+package app
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"io"
+	"net/http"
+	"path/filepath"
+	"time"
+
+	"connectrpc.com/connect"
+
+	"github.com/Penrose0v0/Amai/host/internal/auth"
+	"github.com/Penrose0v0/Amai/host/internal/backup"
+	"github.com/Penrose0v0/Amai/host/internal/domain"
+	"github.com/Penrose0v0/Amai/host/internal/jobs"
+	"github.com/Penrose0v0/Amai/host/internal/store"
+	"github.com/Penrose0v0/Amai/host/internal/transport"
+)
+
+// 管理端点（契约里还没有对应的 RPC；给本机命令行与已认证的 owner 用）。全部要求 owner 角色。
+//
+//	GET    /v1/admin/backups              列出备份（只有清单里的路径、哈希、序号与时间）
+//	POST   /v1/admin/backups              立即生成一份备份（写到启动配置里的备份目录）
+//	GET    /v1/admin/mcp-tokens           列出对外 MCP 的令牌（不含令牌原文）
+//	POST   /v1/admin/mcp-tokens           为一个客户端签发令牌：{"client": "<名称>"}；令牌原文只在这次响应里出现
+//	DELETE /v1/admin/mcp-tokens/{id}      吊销一个令牌（立即生效）
+//	GET    /v1/admin/host-settings        契约里还没有的 Host 设置（MCP 总开关、Host 本机的导出目录）
+//	PATCH  /v1/admin/host-settings        修改它们：{"mcp_enabled": true, "memory_export_directory": "/abs/path"}
+//	POST   /v1/admin/jobs/{name}/run      立即运行一个后台任务并返回它的状态
+
+// HostSettingsView 是管理端点读写的 Host 设置。
+type HostSettingsView struct {
+	MCPEnabled            bool   `json:"mcp_enabled"`
+	MemoryExportDirectory string `json:"memory_export_directory"`
+	Version               int64  `json:"version"`
+}
+
+// HostSettingsPatch 是对它们的修改；没有给出的字段不变。
+type HostSettingsPatch struct {
+	MCPEnabled            *bool   `json:"mcp_enabled,omitempty"`
+	MemoryExportDirectory *string `json:"memory_export_directory,omitempty"`
+}
+
+// MCPTokenView 是一个令牌的记录（不含令牌原文）。
+type MCPTokenView struct {
+	ID        string     `json:"id"`
+	Client    string     `json:"client"`
+	CreatedAt time.Time  `json:"created_at"`
+	RevokedAt *time.Time `json:"revoked_at,omitempty"`
+}
+
+// IssuedMCPToken 是签发的结果：令牌原文只在这里出现一次。
+type IssuedMCPToken struct {
+	MCPTokenView
+	Token string `json:"token"`
+	// URL 是 `amai-host mcp --url` 的取值。
+	URL string `json:"url"`
+}
+
+func ok(body any) transport.AdminReply {
+	return transport.AdminReply{Status: http.StatusOK, Body: body}
+}
+
+func failed(status int, category string) transport.AdminReply {
+	return transport.AdminReply{Status: status, Category: category}
+}
+
+func readJSON(r *http.Request, out any) bool {
+	data, err := io.ReadAll(io.LimitReader(r.Body, 64<<10))
+	if err != nil {
+		return false
+	}
+	if len(bytes.TrimSpace(data)) == 0 {
+		return true
+	}
+	return json.Unmarshal(data, out) == nil
+}
+
+func (h *Host) registerAdmin(mux *http.ServeMux, s *transport.Server) {
+	owner := auth.RoleOwner
+	mux.Handle("GET /v1/admin/backups", s.Admin("GET /v1/admin/backups", owner, func(*http.Request, auth.Caller) transport.AdminReply {
+		if h.cfg.Backup.Dir == "" {
+			return ok([]backup.Info{})
+		}
+		list, err := backup.List(h.cfg.Backup.Dir)
+		if err != nil {
+			return failed(http.StatusServiceUnavailable, "backup_directory_unavailable")
+		}
+		if list == nil {
+			list = []backup.Info{}
+		}
+		return ok(list)
+	}))
+	mux.Handle("POST /v1/admin/backups", s.Admin("POST /v1/admin/backups", owner, func(r *http.Request, _ auth.Caller) transport.AdminReply {
+		if h.cfg.Backup.Dir == "" {
+			return failed(http.StatusPreconditionFailed, "backup_not_configured")
+		}
+		result, err := h.CreateBackup(r.Context(), h.cfg.Backup.Dir, h.backupKeep())
+		if err != nil {
+			return failed(http.StatusInternalServerError, jobs.Category(err))
+		}
+		return ok(backup.Info{Path: result.Path, Manifest: result.Manifest})
+	}))
+
+	mux.Handle("GET /v1/admin/mcp-tokens", s.Admin("GET /v1/admin/mcp-tokens", owner, func(r *http.Request, _ auth.Caller) transport.AdminReply {
+		tokens, err := h.Store.MCPTokens(r.Context())
+		if err != nil {
+			return failed(http.StatusServiceUnavailable, connect.CodeUnavailable.String())
+		}
+		out := []MCPTokenView{}
+		for _, t := range tokens {
+			out = append(out, MCPTokenView{ID: t.ID, Client: t.Client, CreatedAt: t.CreatedAt, RevokedAt: t.RevokedAt})
+		}
+		return ok(out)
+	}))
+	mux.Handle("POST /v1/admin/mcp-tokens", s.Admin("POST /v1/admin/mcp-tokens", owner, func(r *http.Request, _ auth.Caller) transport.AdminReply {
+		var request struct {
+			Client string `json:"client"`
+		}
+		if !readJSON(r, &request) {
+			return failed(http.StatusBadRequest, connect.CodeInvalidArgument.String())
+		}
+		token, record, err := h.Store.IssueMCPToken(r.Context(), request.Client, h.now())
+		if errors.Is(err, domain.ErrInvalidWrite) {
+			return failed(http.StatusBadRequest, "invalid_client_name")
+		}
+		if err != nil {
+			return failed(http.StatusServiceUnavailable, connect.CodeUnavailable.String())
+		}
+		h.log.Info("mcp token issued", "id", record.ID)
+		return ok(IssuedMCPToken{
+			MCPTokenView: MCPTokenView{ID: record.ID, Client: record.Client, CreatedAt: record.CreatedAt},
+			Token:        token, URL: h.mcpAddress,
+		})
+	}))
+	mux.Handle("DELETE /v1/admin/mcp-tokens/{id}", s.Admin("DELETE /v1/admin/mcp-tokens", owner, func(r *http.Request, _ auth.Caller) transport.AdminReply {
+		revoked, err := h.Store.RevokeMCPToken(r.Context(), r.PathValue("id"), h.now())
+		if err != nil {
+			return failed(http.StatusServiceUnavailable, connect.CodeUnavailable.String())
+		}
+		if !revoked {
+			return failed(http.StatusNotFound, connect.CodeNotFound.String())
+		}
+		h.log.Info("mcp token revoked", "id", r.PathValue("id"))
+		return ok(map[string]bool{"revoked": true})
+	}))
+
+	mux.Handle("GET /v1/admin/host-settings", s.Admin("GET /v1/admin/host-settings", owner, func(r *http.Request, _ auth.Caller) transport.AdminReply {
+		snap, err := h.Store.Settings(r.Context())
+		if err != nil {
+			return failed(http.StatusServiceUnavailable, connect.CodeUnavailable.String())
+		}
+		return ok(hostSettingsView(snap))
+	}))
+	mux.Handle("PATCH /v1/admin/host-settings", s.Admin("PATCH /v1/admin/host-settings", owner, func(r *http.Request, _ auth.Caller) transport.AdminReply {
+		var patch HostSettingsPatch
+		if !readJSON(r, &patch) {
+			return failed(http.StatusBadRequest, connect.CodeInvalidArgument.String())
+		}
+		snap, err := h.UpdateHostSettings(r, patch)
+		if errors.Is(err, store.ErrInvalidSettings) {
+			return failed(http.StatusBadRequest, "invalid_settings")
+		}
+		if err != nil {
+			return failed(http.StatusServiceUnavailable, connect.CodeUnavailable.String())
+		}
+		return ok(hostSettingsView(snap))
+	}))
+
+	mux.Handle("POST /v1/admin/jobs/{name}/run", s.Admin("POST /v1/admin/jobs/run", owner, func(r *http.Request, _ auth.Caller) transport.AdminReply {
+		name := r.PathValue("name")
+		err := h.Jobs.RunNow(r.Context(), name)
+		if errors.Is(err, jobs.ErrUnknownJob) {
+			return failed(http.StatusNotFound, connect.CodeNotFound.String())
+		}
+		for _, st := range h.Jobs.Status() {
+			if st.Name == name {
+				return ok(st)
+			}
+		}
+		return failed(http.StatusNotFound, connect.CodeNotFound.String())
+	}))
+}
+
+func hostSettingsView(snap store.SettingsSnapshot) HostSettingsView {
+	return HostSettingsView{
+		MCPEnabled: snap.Settings.MCPEnabled(), MemoryExportDirectory: snap.Settings.MemoryExportDirectory, Version: snap.Version,
+	}
+}
+
+// UpdateHostSettings 修改契约里还没有的 Host 设置，并让它们立即生效（与 UpdateSettings 一样通知 Host 的其他部分）。
+// 别人同时改了设置时重读再改（这几项与其他设置互不相干）。
+func (h *Host) UpdateHostSettings(r *http.Request, patch HostSettingsPatch) (store.SettingsSnapshot, error) {
+	ctx := r.Context()
+	if patch.MemoryExportDirectory != nil && *patch.MemoryExportDirectory != "" {
+		cleaned := filepath.Clean(*patch.MemoryExportDirectory)
+		patch.MemoryExportDirectory = &cleaned
+	}
+	for attempt := 0; ; attempt++ {
+		current, err := h.Store.Settings(ctx)
+		if err != nil {
+			return current, err
+		}
+		snap, err := h.Store.UpdateSettings(ctx, current.Version, func(s *store.HostSettings) error {
+			if patch.MCPEnabled != nil {
+				s.MCP = &store.MCPSettings{Enabled: *patch.MCPEnabled}
+			}
+			if patch.MemoryExportDirectory != nil {
+				s.MemoryExportDirectory = *patch.MemoryExportDirectory
+			}
+			return nil
+		}, h.now())
+		if errors.Is(err, store.ErrSettingsVersionConflict) && attempt < 3 {
+			continue
+		}
+		if err != nil {
+			return snap, err
+		}
+		h.settingsChanged(snap)
+		return snap, nil
+	}
+}

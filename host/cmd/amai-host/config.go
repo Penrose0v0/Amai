@@ -27,15 +27,31 @@ import (
 //	advertise = "host.example:47800" 配对信息里给设备的地址（逗号分隔，可多个）；不写时用实际的监听地址
 //	log_level = "info"               debug | info | warn | error
 //	shutdown_timeout_seconds = 20    优雅关闭的总时限
+//	secrets   = "keyring"            凭据（API Key）存在哪里：keyring（系统凭据存储，服务名前缀 com.amai.host）| file（<数据目录>/secrets，权限 0600）
+//	inference = "unix:/path/to/sock" 本地推理服务（amai-inference）的地址：unix:<路径> 或回环的 host:port；不写表示没有
+//	inference_token_file = "/path"   推理服务的令牌文件
+//	mcp_listen = "unix:/path"        对外 MCP 的监听：unix:<路径> | 127.0.0.1:<端口> | off；不写时与本机 socket 放在一起
+//	backup_dir = "/path/to/backups"  定时备份的目录；不写时是 <数据目录>-backups；"off" 表示不做定时备份
+//	backup_keep = 7                  保留最近几份备份
+//	backup_interval_hours = 24       两份备份之间的间隔
+//	backup_after_erase = false       用户删除之后立即重新备份并删除更早的全部备份（默认关闭，见 docs §11.4 的 B7）
 
 const (
-	envConfig          = "AMAI_HOST_CONFIG"
-	envDataDir         = "AMAI_HOST_DATA_DIR"
-	envSocket          = "AMAI_HOST_SOCKET"
-	envListen          = "AMAI_HOST_LISTEN"
-	envAdvertise       = "AMAI_HOST_ADVERTISE"
-	envLogLevel        = "AMAI_HOST_LOG_LEVEL"
-	envShutdownTimeout = "AMAI_HOST_SHUTDOWN_TIMEOUT_SECONDS"
+	envConfig           = "AMAI_HOST_CONFIG"
+	envDataDir          = "AMAI_HOST_DATA_DIR"
+	envSocket           = "AMAI_HOST_SOCKET"
+	envListen           = "AMAI_HOST_LISTEN"
+	envAdvertise        = "AMAI_HOST_ADVERTISE"
+	envLogLevel         = "AMAI_HOST_LOG_LEVEL"
+	envShutdownTimeout  = "AMAI_HOST_SHUTDOWN_TIMEOUT_SECONDS"
+	envSecrets          = "AMAI_HOST_SECRETS"
+	envInference        = "AMAI_HOST_INFERENCE"
+	envInferenceToken   = "AMAI_HOST_INFERENCE_TOKEN_FILE"
+	envMCPListen        = "AMAI_HOST_MCP_LISTEN"
+	envBackupDir        = "AMAI_HOST_BACKUP_DIR"
+	envBackupKeep       = "AMAI_HOST_BACKUP_KEEP"
+	envBackupInterval   = "AMAI_HOST_BACKUP_INTERVAL_HOURS"
+	envBackupAfterErase = "AMAI_HOST_BACKUP_AFTER_ERASE"
 
 	configFileName = "host.toml"
 	// dataDirName：默认的数据目录名。**不是** "Amai"：~/Library/Application Support/Amai 是现有 Swift 应用的正式数据，
@@ -54,6 +70,15 @@ type settings struct {
 	shutdownTimeout time.Duration
 	adoptSwift      bool
 	configFile      string
+
+	secrets            string // keyring | file
+	inference          string // 为空表示没有
+	inferenceTokenFile string
+	mcpListen          string
+	backupDir          string // 为空表示不做定时备份
+	backupKeep         int
+	backupInterval     time.Duration
+	backupAfterErase   bool
 }
 
 // defaultDataDir 返回默认的数据目录：
@@ -84,6 +109,8 @@ func defaultDataDir(getenv func(string) string) (string, error) {
 func parseConfigFile(text string) (map[string]string, error) {
 	known := map[string]bool{
 		"data_dir": true, "socket": true, "listen": true, "advertise": true, "log_level": true, "shutdown_timeout_seconds": true,
+		"secrets": true, "inference": true, "inference_token_file": true, "mcp_listen": true,
+		"backup_dir": true, "backup_keep": true, "backup_interval_hours": true, "backup_after_erase": true,
 	}
 	values := map[string]string{}
 	for i, line := range strings.Split(text, "\n") {
@@ -183,6 +210,7 @@ type commonFlags struct {
 	config, dataDir, socket, listen, advertise, logLevel string
 	shutdownTimeout                                      int
 	adoptSwift                                           bool
+	mcpListen, backupDir                                 string
 }
 
 func (c *commonFlags) register(fs *flag.FlagSet, serve bool) {
@@ -196,6 +224,8 @@ func (c *commonFlags) register(fs *flag.FlagSet, serve bool) {
 		fs.IntVar(&c.shutdownTimeout, "shutdown-timeout", 0, "优雅关闭的总时限（秒）")
 		fs.BoolVar(&c.adoptSwift, "adopt-swift-database", false,
 			"数据目录里是 Swift 应用的数据库时允许原地接管。接管前必须已经停掉 Swift 应用并备份；不带这个标志时拒绝启动")
+		fs.StringVar(&c.mcpListen, "mcp-listen", "", "对外 MCP 的监听：unix:<路径> | 127.0.0.1:<端口> | off")
+		fs.StringVar(&c.backupDir, "backup-dir", "", "定时备份的目录；off 表示不做定时备份（默认：<数据目录>-backups）")
 	}
 }
 
@@ -285,5 +315,51 @@ func resolveSettings(flags commonFlags, getenv func(string) string) (settings, e
 		out.shutdownTimeout = time.Duration(seconds) * time.Second
 	}
 	out.adoptSwift = flags.adoptSwift
+
+	switch out.secrets = pick("", envSecrets, "secrets"); out.secrets {
+	case "":
+		out.secrets = "keyring"
+	case "keyring", "file":
+	default:
+		return out, fmt.Errorf("secrets %q is not one of keyring, file", out.secrets)
+	}
+	out.inference = pick("", envInference, "inference")
+	if out.inference == off {
+		out.inference = ""
+	}
+	out.inferenceTokenFile = pick("", envInferenceToken, "inference_token_file")
+	out.mcpListen = pick(flags.mcpListen, envMCPListen, "mcp_listen")
+	switch dir := pick(flags.backupDir, envBackupDir, "backup_dir"); dir {
+	case "":
+		out.backupDir = out.dataDir + "-backups"
+	case off:
+	default:
+		if out.backupDir, err = filepath.Abs(dir); err != nil {
+			return out, fmt.Errorf("backup directory: %w", err)
+		}
+	}
+	out.backupKeep = 7
+	if value := pick("", envBackupKeep, "backup_keep"); value != "" {
+		n, err := strconv.Atoi(value)
+		if err != nil || n < 1 || n > 1000 {
+			return out, fmt.Errorf("backup_keep %q is not a number between 1 and 1000", value)
+		}
+		out.backupKeep = n
+	}
+	out.backupInterval = 24 * time.Hour
+	if value := pick("", envBackupInterval, "backup_interval_hours"); value != "" {
+		n, err := strconv.Atoi(value)
+		if err != nil || n < 1 || n > 24*365 {
+			return out, fmt.Errorf("backup_interval_hours %q is not a number of hours between 1 and 8760", value)
+		}
+		out.backupInterval = time.Duration(n) * time.Hour
+	}
+	if value := pick("", envBackupAfterErase, "backup_after_erase"); value != "" {
+		b, err := strconv.ParseBool(value)
+		if err != nil {
+			return out, fmt.Errorf("backup_after_erase %q is not true or false", value)
+		}
+		out.backupAfterErase = b
+	}
 	return out, nil
 }
