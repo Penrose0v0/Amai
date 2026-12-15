@@ -1385,6 +1385,9 @@ flowchart LR
 | 回滚 | 关开关回到进程内实现 |
 | 风险 | 界面直接使用存储层类型的地方比预期多；助手的首字延迟在多一次往返后变化 |
 
+**进度（2026-12-15，界面的读路径）**：协议客户端 `AmaiHostClient` 与界面接口的协议实现 `AmaiHostReadPath` 已完成，开关 `hostReadPath`（默认关闭）；
+读取方清单、已接上的入口与缺口见 §8.7。助手面板（`AssistantService`）与 `amai-mcp` 的替换、采集经协议提交给 Host 不在这一步。
+
 #### 阶段 5：单机切换
 
 | 项 | 内容 |
@@ -1457,6 +1460,142 @@ flowchart LR
 ### 8.6 潜在技术风险
 
 见 §10.1。
+
+### 8.7 阶段 4 的读取方清单
+
+范围：`Sources/Amai` 交给界面的闭包（`AmaiMemoryUI` 的四组界面接口）与界面直接调用的 `AppModel` 存储、记忆、人物、隐私、设置、导出、删除、状态接口。
+助手面板（`AssistantService`）、`amai-mcp`、采集与入库不在清单里（阶段 4 的另外几步）。
+
+**统计**：共 82 个读取方或写入方。68 个在四组界面接口里：66 个已接上协议实现，1 个本来就不经 Host（`openEvidence`），1 个是缺口（`imageRetention`）。
+`AppModel` 里另有 14 个：接上 1 个（统计），3 个属于设备本机或暂不换，10 个是缺口。缺口共 11 个，按类：界面接口的形状 1 个、需要决定语义的设置与状态 7 个、
+契约缺方法 3 个。
+
+**开关**：`hostReadPath`（`Sources/Amai/HostReadPathSetting.swift`）。开发者设置，读 UserDefaults（也可以作为启动参数 `-hostReadPath YES`，只进参数域、不写偏好）
+与环境变量 `AMAI_HOST_READ_PATH`，环境变量优先；不进配置文件（配置文件的格式不因阶段 4 改变）。地址：`hostSocket` / `AMAI_HOST_SOCKET`、`hostDataDirectory` /
+`AMAI_HOST_DATA_DIR`，默认值与 `amai-host serve` 相同（`~/Library/Application Support/Amai-Host` 与其中的 `host.sock`）。设备身份 `hostAuth` / `AMAI_HOST_AUTH`：
+`device`（默认，设备密钥在钥匙串，第一次连接时用本地令牌申请配对码完成本机配对，之后挑战登录、到期前续期）或 `local`（直接用本地令牌）。
+开关打开时 `AppModel` 用 `.host(_:)` 构造界面接口，界面视图不变；关掉回到 `.database(_:)`。
+
+**协议客户端**（`Sources/AmaiHostClient`）：Network.framework 的 Unix socket 上手写 HTTP/1.1（keep-alive 连接池；同时在途的一元调用 ≤ 3，给流留出 Host 每设备
+4 个并发位置中的一个）；Connect 一元调用（`application/proto`）与服务端流（`application/connect+proto`，5 字节信封、结束帧里的错误）；每个请求带
+`Amai-Protocol-Version` 与 `Connect-Timeout-Ms`；UNAUTHENTICATED 时作废令牌重试一次；超时（`HostTransportError.timedOut`）与取消（断开连接，Host 随之取消）；
+错误分为 `HostCallError`（Connect 错误码与说明）、`HostTransportError`、`HostAuthError`。设备身份：`LocalTokenAuthenticator`（被拒时重读文件）、
+`DeviceKeyAuthenticator`（P-256，CryptoKit；`KeychainDeviceKeyStore` / `InMemoryDeviceKeyStore`）。amai-bench 的 Host 驱动改用它（顺序调用、不设总时限，行为不变）。
+
+**读路径**（`Sources/AmaiHostReadPath`）：`HostReadPath` 每个方法对应一个 RPC，把回复还原成存储层的类型（`AmaiStore` 为此加了 `package` 级的 `restored(...)`，
+只赋值）；Host 的错误码还原为 `StoreError`（NOT_FOUND → `notFound`，按标识读取时还原为 nil；INVALID_ARGUMENT → `invalidWrite(说明)`；PERMISSION_DENIED →
+`accessDenied`；UNAVAILABLE → `unusable`），界面的错误文案因此与进程内一致；传输层的失败不伪装成"数据文件无法打开"。
+
+#### 界面接口
+
+✓ 已接上，并在对照测试里与进程内实现逐项比较（`Tests/AmaiBenchmarkTests/HostReadPathTests.swift`）；○ 已接上，没有对照测试；— 不经 Host；✗ 缺口。
+
+| 读取方 | 现有实现 | 对应 RPC | 差异或缺口 |
+|---|---|---|---|
+| `MemoryManagementEnvironment.searchMemories` | `searchMemories(_:as: .owner)` | `MemoryService.SearchMemories` | ✓ 偏移分页改为从头翻游标 |
+| `.memory` | `memory(id:as:)` | `MemoryService.GetMemory` | ✓ NOT_FOUND → nil |
+| `.createMemory` | `createMemory(_:by: .user)` | `MemoryService.CreateMemory` | ✓ |
+| `.updateMemory` | `updateMemory(id:_:by: .user)` | `MemoryService.UpdateMemory` | ✓ `MemoryChange.floor` 不在契约里（只有记忆生成用，界面不设） |
+| `.confirmMemory` | `confirmMemory(id:)` | `MemoryService.ConfirmMemory` | ✓ |
+| `.retireMemory` | `retireMemory(id:by: .user)` | `MemoryService.RetireMemory` | ○ |
+| `.deleteMemory` | `deleteMemory(id:by: .user)` + 清理助手检索索引 | `MemoryService.DeleteMemory` | ○ 删的是 Host 的数据，本机索引不变，不清理 |
+| `.setMemoryPrivacy` | `setMemoryPrivacy(id:level:)` | `MemoryService.SetMemoryPrivacy` | ✓ |
+| `.memoryRevisions` | `memoryRevisions(id:as:)` | `MemoryService.ListMemoryRevisions` | ✓ |
+| `.mergedMemories` | `memoriesMerged(into:as:)` | `MemoryService.ListMergedMemories` | ✓ |
+| `.activities(day)` | 按天分页读完 | `ActivityService.ListDayActivities` | ✓ |
+| `.activity` | `activity(id:as:)` | `ActivityService.GetActivity` | ✓ |
+| `.saveActivity` | `upsertActivity(_:by: .user)` | `ActivityService.SaveActivity` | ✓ |
+| `.deleteActivity` | `deleteActivity(id:by: .user)` + 清理索引 | `ActivityService.DeleteActivity` | ○ 同 `deleteMemory` |
+| `.setActivityPrivacy` | `setActivityPrivacy(id:level:)` | `ActivityService.SetActivityPrivacy` | ✓ |
+| `.searchActivities` | `searchActivities`（关键词，100 条） | `ActivityService.SearchActivities` | ✓ |
+| `.notes` | `notes(scope:as:)` | `NoteService.ListNotes` | ✓ |
+| `.createNote` | `createNote(scope:body:privacy:by:)` | `NoteService.CreateNote` | ✓ |
+| `.updateNote` | `updateNote(id:body:by:)` | `NoteService.UpdateNote` | ✓ |
+| `.deleteNote` | `deleteNote(id:by:)` | `NoteService.DeleteNote` | ○ |
+| `.setNotePrivacy` | `setNotePrivacy(id:level:)` | `NoteService.SetNotePrivacy` | ✓ |
+| `.evidence` | `evidence(of:as:)` | `EvidenceService.ListEvidence` | ✓ |
+| `.describeEvidence` | 活动、感知数据、内容块三种读取 | `EvidenceService.DescribeEvidence` | ✓ 批量的 RPC 每次只问一条（界面逐条调用，不改界面） |
+| `.openEvidence` | App 的跳转 | — | — Client 内部 |
+| `.exportMarkdown` | `MemoryExporter`（写用户选的目录，台账在本机数据库） | `ExportService.ExportMarkdown`（流）+ `ConfirmMarkdownExport` | ✓ 文件逐字节相同；冲突、另存用户版本与替换在这台设备上按同样的规则做（`HostMarkdownExport`），台账在 Host。迁移时才用的"与导入来源相同则替换"不在这里 |
+| `.exportJSON` | `MemoryJSONExporter.write` | `ExportService.ExportJSON`（流） | ✓ 报告里的条数从文档本身数出 |
+| `.frames` | `observationFrames` | `ObservationService.ListFrames` | ✓ |
+| `.image` | `observationImage(id:as:maxHeight:)` | `GET /v1/observations/{id}/image` | ✓ 图像的隐私概况不返回（界面不用）；Host 为此追加了 owner 专用的原因头（见下） |
+| `.latestObservation` | 检索第一条的末次时间 | `ObservationService.GetLatestObservationTime` | ✓ |
+| `.recordingStatus` | 采集状态 + 本机游标 + 配置 | `StatusService.GetStatus` + 本机采集状态 | ○ 记忆生成的开关与进度取 Host 的（活动页显示的是 Host 的活动） |
+| `PeopleEnvironment.overview` | `peopleOverview(as:)` | `PeopleService.ListPeopleOverview` | ✓ |
+| `.person` | `person(id:as:)` | `GetPerson` | ✓ |
+| `.memories` | `memories(ofPerson:as:)` | `ListPersonMemories` | ✓ |
+| `.linkedPeople` | `people(linkedTo:as:)` | `ListLinkedPeople` | ✓ |
+| `.links` | `personLinks(as:)` | `ListPersonLinks` | ✓ |
+| `.sources` | `personSources(id:as:)` | `ListPersonSources` | ✓ |
+| `.revisions` | `personRevisions(id:as:)` | `ListPersonRevisions` | ✓ |
+| `.search` | `searchPeople`（50 条） | `SearchPeople` | ✓ |
+| `.merges` | `personMerges(statuses:involving:as:)` | `ListPersonMerges` | ✓ 空的状态集合：存储层返回空，契约里表示"全部"；读路径保持存储层的语义（不发请求） |
+| `.mergedProfiles` | `profilesMerged(into:as:)` | `ListMergedProfiles` | ✓ |
+| `.create` | `createPerson(_:memories:by: .user)` | `CreatePerson` | ○ |
+| `.update` | `updatePerson(id:_:by: .user)` | `UpdatePerson` | ✓ `addAliases`、`mergeAttributes`、`floor` 不在契约里（只有记忆生成用）；给出时拒绝而不是丢掉 |
+| `.delete` | `deletePerson(id:by: .user)` | `DeletePerson` | ○ |
+| `.setPrivacy` | `setPersonPrivacy(id:level:)` | `SetPersonPrivacy` | ✓ |
+| `.link` / `.unlink` | `linkPersonMemory` / `unlinkPersonMemory` | `LinkPersonMemory` / `UnlinkPersonMemory` | ○ |
+| `.merge` | `mergePeople(keeping:merging:by:proposal:)` | `MergePeople` | ✓ |
+| `.undoMerge` / `.rejectMerge` | `undoPersonMerge` / `rejectPersonMerge` | `UndoPersonMerge` / `RejectPersonMerge` | ○ |
+| `.identify` | `AppModel.identifyPeople`（记忆生成的 Agent） | `PeopleService.IdentifyPeople` | ○ 结论枚举在 App 里本地化成相同的说法；会调用模型，没有测试 |
+| `ObservationBrowserEnvironment.search` | `searchObservations(_:as:)` | `ObservationService.SearchObservations` | ✓ |
+| `.detail` | `observation(id:as:)` | `GetObservation` | ✓ 显示器编号、窗口编号、原始缓冲位置不在契约里（平台相关、留在设备上，ADR-0020），为 nil：检查器的"原始画面"一行不显示 |
+| `.setBlockPrivacy` | `setBlockPrivacy(ids:level:basis: .user)` | `SetBlockPrivacy` | ✓ |
+| `.setContextPrivacy` | `setContextPrivacy(observationId:field:level:basis:)` | `SetContextPrivacy` | ✓ |
+| `.setObservationPrivacy` | `setObservationPrivacy(id:level:basis:)` | `SetObservationPrivacy` | ○ |
+| `.erase` | `AppModel.eraseEverything`（原始缓冲、本机库、索引） | `ObservationService.EraseRange` | ✓ 开关打开时先删这台设备上的（与关闭时相同），再删 Host 上的，界面显示 Host 的结果：删除不因开关变弱 |
+| `.derivedImpact` | `previewErase(from:to:as:)` | `PreviewErase` | ✓ |
+| `.image` | 同上 | 同上 | ✓ |
+| `PrivacySettingsEnvironment.grants` | `grants()` | `PrivacyService.ListGrants` | ✓ |
+| `.setGrant` / `.removeGrant` | `setGrant` / `removeGrant` | `SetGrant` / `RemoveGrant` | ○ |
+| `.statistics` | `statistics()` | `GetStatistics` | ✓ 去重前的引用行数与辅助功能内容块的分项不在契约里（界面不显示）；文件与索引字节数是 Host 的库 |
+| `.loadTextRetentionDays` | 本机 `config.json` | `GetRetention` | ✓ |
+| `.saveTextRetentionDays` | 写 `config.json` 并重启清理循环 | `SetRetention` | ○ 界面没有"读到的版本"：先读版本再写（两处同时改时后写的生效） |
+| `.memoryEngine` | 本机的记忆模型配置 | `SettingsService.GetSettings`（`memory_engine`、`memory_model.source`） | ○ 名称沿用本机的来源标题 |
+| `.loadCloudEngineImages` / `.saveCloudEngineImages` | `config.json` + 同步引擎授权 | `GetSettings` / `UpdateSettings`（`cloud_engine_images`） | ○ 同样先读版本再写；授权的同步由 Host 做 |
+| `.imageRetention` | `config.json` | `GetRetention`（`stores_images`、`image_retention_days`） | ✗ 界面接口里是同步的存储值，构造时读不到 Host：仍显示本机配置 |
+
+（表里把成对的写法合并成一行；按闭包计：记忆页 30、人物 20、屏幕记录 8、隐私设置 10，共 68。）
+
+#### `AppModel` 里的其余入口
+
+| 读取方 | 现有实现 | 对应 RPC | 差异或缺口 |
+|---|---|---|---|
+| `observationStatistics`（运行状态页，30 秒一次） | `statistics()` | `PrivacyService.GetStatistics` | ○ |
+| `memoryGenerationState`（菜单的问题提示、运行状态页） | 本机调度器 + 配置 + 游标 | `StatusService.GetStatus` | ✗ 需要决定：开关打开时本机与 Host 各跑一份记忆生成，菜单报哪一份；契约里也没有"本机模型未下载 / 云端未确认 / 引擎不可用"与本次启动的运行计数 |
+| `memoryGenerationStatus()`（设置页） | 本机调度器 | `GetStatus.memory_generation` | ✗ 同上 |
+| `applyConsolidationModel` / `consolidationModel` | 写 `config.json` | `SettingsService.UpdateSettings`（`memory_model`） | ✗ 需要决定：阶段 4 的设置页改 Host 的还是本机的（影子期间两边各有记忆生成） |
+| `applyMemoryGeneration(enabled:confirmCloudEngine:)` | 写 `config.json` + 授权 | `UpdateSettings`（`memory_generation_enabled`、`confirmed_cloud_engine`） | ✗ 同上 |
+| `setMemoryLanguage` | 写 `config.json` | `UpdateSettings`（`memory_language`） | ✗ 同上 |
+| `cloudEngine(for:)`（引导与设置里说明发送范围） | 本机的引擎工厂 | `GetSettings.memory_engine` | ✗ 同上；另外，"还没保存的选择"的主体名契约里算不出 |
+| 设置视图直接读写钥匙串的 API Key | `KeychainStore` | `ListSecrets` / `SetSecret` / `DeleteSecret` | ✗ 需要决定：影子期间 API Key 放在哪一边（Host 的凭据存储与 App 的钥匙串项不是同一个） |
+| `applyAssistant` / `syncAssistantAccess` | `syncAssistantGrants` | 逐范围的 `SetGrant` | ✗ 契约缺"整体同步助手授权"的方法；助手本身也还在进程内 |
+| ChatGPT 订阅的登录、状态、模型列表 | `ChatGPTSession` | — | ✗ 契约缺方法（Host 上的 ChatGPT 登录流程） |
+| `claudeCodeStatus` / `testConnection` | 本机检测 | — | ✗ 契约缺方法（在 Host 所在机器上检测 Claude Code、测试 API Key） |
+| `lastMemoryUpdate`（扫记忆目录） | 本机导出目录 | — | — 定时导出在 Host（`export_dir` 只能经 `amai-host settings` 设置），阶段 5 随导出的归属一起定 |
+| 2 秒轮询（`status`、`memoryGenerationState`、`issues`） | 定时器 | `StatusService.WatchChanges` | — 未换：界面接口自己按需重读；客户端已能消费服务端流 |
+| `upgradeRemnants`、本地模型的下载、采集状态、权限 | 本机 | — | — 设备本机，不经 Host |
+
+#### 契约与 Host 的追加
+
+- `GET /v1/observations/{id}/image`：owner 的 404 另带 `X-Amai-Image-Unavailable`（none、withheld、expired、fileMissing、unreadable）或 `X-Amai-Image-Denied`，
+  界面据此区分"没能完成脱敏""已过期""损坏"；其他主体仍是不可区分的 404（`host/internal/query/image.go`，Go 测试 `TestE2E_ImageUnavailableReasonOnlyForOwner`）。
+  只改了 `observation.proto` 的注释，消息与方法没有变化（`buf breaking` 通过）。
+- 其余入口的 RPC 在契约里都已经有，没有追加方法或字段。数据库 schema 没有改动。
+
+#### 验证
+
+- `AmaiHostClientTests`（14 个）：按顺序回放响应的假服务端，检查请求头、keep-alive 复用、分块与 Content-Length、Connect 错误、令牌作废后重试、超时、取消、
+  服务端流（拆块的信封、结束帧里的错误、没有结束帧就断开）、本机配对与挑战登录（签名用登记的公钥验证）、到期前续期、本地令牌重读。钥匙串的往返只在
+  `AMAI_TEST_KEYCHAIN=1` 时运行。
+- `HostReadPathTests`（3 个，需要 go）：Swift 存储层写一份合成库（Bridge 入库的感知数据，用户与 Agent 写的活动、记忆、笔记、人物、合并建议、证据关联、授权），
+  正式构建的 `amai-host` 以 `--adopt-swift-database` 接管副本，经设备密钥认证连接；同一组读取在两边逐条比较，写入后读回比较，删除时间段、Markdown 与 JSON 导出比较。
+  允许的差异逐条写在测试文件开头：时间取到毫秒、感知数据详情的三项本机字段、图像的隐私概况、统计里的字节数与分项、写入的时刻。
+- 截图走查（隔离预览 `--memory-preview` 的活动、记忆、屏幕记录三组共 37 张）：同一份预览库，开关关闭时进程内读，打开时由接管了副本的 Host 读（`hostAuth local`）。
+  21 张逐像素相同（记忆页全部）。屏幕记录页的差别是缩略图（Host 返回缩放后重新编码的 JPEG），文字与布局一致。活动页与删除预览的差别来自数据而不是读路径：
+  Host 接管之后立即跑了一次记忆生成，没有推理服务时写了 16 条占位时间线。要逐像素比较活动页，需要能在接管之前关掉 Host 的记忆生成（目前没有启动参数）。
 
 ---
 ## 9. Benchmark 与测试验证方案

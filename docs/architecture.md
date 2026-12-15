@@ -397,6 +397,8 @@ MemoryItem（系统区块中的一条记忆，见 memory.md §3.2）
 | `AmaiSealing` | 封装：凭据脱敏、L4 判定、图像永久脱敏与编码、契约的二进制编解码；事后识别（设备侧） | Core | 是 |
 | `AmaiBridge` | 进程内的入库路径（封装 → 入库）、图像队列、事后识别补写的入库、旧缓冲供数 | Core、Sealing、Store | 是 |
 | `AmaiPrivacy` | L0–L3 按需分类 | Core、Store、Cloud | 是 |
+| `AmaiHostClient` | Go Host 的协议客户端：Unix socket 上的 Connect 一元调用与服务端流、设备身份（本地令牌或设备密钥）、错误、超时与取消（host-client-architecture §8.7） | Core、Protocol | 是 |
+| `AmaiHostReadPath` | 阶段 4 的读路径：界面接口的协议实现，开关 `hostReadPath` 默认关闭 | Core、HostClient、Protocol、Store、MemoryUI、MemoryMigration | 是 |
 | `AmaiAgent` / `AmaiAgentMCP` | Agent 运行时；Claude Code 的内部 MCP 入口 | Core（/ Agent、MCP SDK） | 是 |
 | `AmaiMemoryAgent` | 记忆生成的工具、任务与调度 | Core、Agent、Store | 是 |
 | `AmaiMemory` | Markdown 格式与读写、检索索引 | Core（GRDB） | 是 |
