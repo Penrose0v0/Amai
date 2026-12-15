@@ -14,6 +14,7 @@ import (
 
 	"github.com/Penrose0v0/Amai/host/internal/adopt"
 	"github.com/Penrose0v0/Amai/host/internal/app"
+	"github.com/Penrose0v0/Amai/host/internal/store"
 )
 
 // adoptionHook 是接管流程的故障注入点。正式构建里为 nil；带 amai_faultinject 标签的测试构建（faultinject_on.go）
@@ -30,6 +31,8 @@ const adoptionUsage = `用法：amai-host adoption <子命令> [选项]
   recover    把一次没有完成的接管恢复到接管前（run 与带接管标志的 serve 也会先做这一步）
   rollback   从 Host 回到 Swift 单进程：--mode reverse（缺省，保留接管之后的数据）| snapshot（回到接管前的快照，
              接管之后的删除照样生效）
+  compare    --before <接管前的库> --after <接管后的库>：基线表逐表等价、完整性、全文检索探测结果一致（只读，验证用）
+  fingerprint --file <库>：基线表逐表的行数与摘要、schema 是否与 v7 基线相同（只读，验证用；没有内容）
 
 共同的选项：--data-dir（Swift 应用的 store/ 目录）、--swift-root（Swift 应用的数据根目录：config.json、index/）、
 --memory-dir（Markdown 记忆目录）、--backup-root（接管备份放在哪里）、--json。
@@ -44,15 +47,21 @@ func runAdoption(args []string, stdout, stderr io.Writer, getenv func(string) st
 		return 0
 	}
 	sub := args[0]
-	var swiftRoot, memoryDir, backupRoot, mode string
+	var swiftRoot, memoryDir, backupRoot, mode, before, after, file string
 	asJSON := false
 	flags, ok := parseFlags("adoption "+sub, args[1:], stderr, false, func(fs *flag.FlagSet) {
 		fs.StringVar(&swiftRoot, "swift-root", "", "Swift 应用的数据根目录（缺省：数据目录名为 store 时取它的上一级）")
 		fs.StringVar(&memoryDir, "memory-dir", "", "Markdown 记忆目录（缺省：config.json 的 memory.root）")
 		fs.StringVar(&backupRoot, "backup-root", "", "接管备份放在哪个目录下（缺省：<数据目录>-adoption-backups）")
 		fs.BoolVar(&asJSON, "json", false, "以 JSON 输出")
-		if sub == "rollback" {
+		switch sub {
+		case "rollback":
 			fs.StringVar(&mode, "mode", string(adopt.RollbackReverse), "reverse | snapshot")
+		case "compare":
+			fs.StringVar(&before, "before", "", "接管前的数据库文件（不会被改动）")
+			fs.StringVar(&after, "after", "", "接管后的数据库文件（只读）")
+		case "fingerprint":
+			fs.StringVar(&file, "file", "", "数据库文件（只读）")
 		}
 	})
 	if !ok {
@@ -173,6 +182,35 @@ func runAdoption(args []string, stdout, stderr io.Writer, getenv func(string) st
 			fmt.Fprintf(stdout, "保留在：%s\n", path)
 		}
 		fmt.Fprintln(stdout, "关掉 hostReadPath 之后用 Swift 应用打开。")
+		return 0
+	case "compare":
+		if before == "" || after == "" {
+			fmt.Fprintln(stderr, "amai-host adoption compare: 需要 --before 与 --after")
+			return 2
+		}
+		v, err := adopt.Compare(ctx, before, nil, after)
+		if err != nil {
+			return fail(err)
+		}
+		emit(map[string]any{"ok": v.OK(), "verification": v})
+		if !v.OK() {
+			return 1
+		}
+		return 0
+	case "fingerprint":
+		if file == "" {
+			fmt.Fprintln(stderr, "amai-host adoption fingerprint: 需要 --file")
+			return 2
+		}
+		tables, err := store.BaselineFingerprints(ctx, file, false)
+		if err != nil {
+			return fail(err)
+		}
+		problem, err := store.SchemaMatchesBaseline(ctx, file)
+		if err != nil {
+			return fail(err)
+		}
+		emit(map[string]any{"schema_matches_v7": problem == "", "schema_difference": problem, "tables": tables})
 		return 0
 	default:
 		fmt.Fprintf(stderr, "amai-host adoption: 不认识的子命令 %q\n\n%s", sub, adoptionUsage)
