@@ -10,6 +10,9 @@ Host（Go）与各平台 Client 必须行为一致的确定性逻辑，以"规�
 | `llm/bodies.jsonl` | 每行一个 `ChatRequest`（多轮、工具、工具结果、图像、providerState、ephemeral、各推理强度）与 Swift 为 Anthropic、OpenAI 兼容接口、ChatGPT 订阅（Responses）各自构造的请求体。Go 的测试断言自己发出的请求体与之在 JSON 语义上相等（键顺序无关，值逐一相等） | `AnthropicClient.chatBody`、`OpenAIClient.chatBody`、`ChatGPTPlanClient.chatBody`。由 `llm/gen/` 生成：`spec/llm/gen/build.sh <构建目录> && <构建目录>/llmref spec/llm`（用 `swiftc` 直接编译 `AmaiCore` 与 `AmaiCloud` 源码的副本，不发任何网络请求） |
 | `llm/streams.jsonl` | 每行一串流式事件（SSE 的 data 内容）与解析的结局：事件（工具调用的参数、providerState 逐字节）、错误的类别、是否瞬时、失败之前已报告的用量 | `AnthropicStreamParser`、`OpenAIStreamParser`、`ResponsesStreamParser`，按各客户端 `stream` 里的方式驱动 |
 | `llm/status.jsonl`、`llm/retry-after.jsonl` | HTTP 状态码到错误类别的映射；`Retry-After` 头的解析 | `HTTPTransport.standardError`、`ChatGPTPlanClient.mapError`、`RetryAfter.seconds` |
+| `llm/inference-wire.jsonl` | 本地推理服务的线上格式：Swift 编码出的对话请求体、事件与其他请求 / 响应体 | `InferenceWire`（`JSONEncoder`） |
+| `llm/siwc.json` | Sign in with ChatGPT：PKCE、授权页地址的参数、表单编码、令牌记录的 JSON、令牌端点的错误归类、配置常量 | `PKCE`、`SIWCEndpoints`、`ChatGPTCredential`、`SIWCConfiguration` |
+| `llm/model-config.jsonl` | 模型配置的容错解码、重新编码，以及 API Key 模式下客户端的参数 | `ConsolidationModelConfiguration`、`apiKeyClient` |
 | `schema/v7-grdb.sql` | 主数据库在迁移 `v7-p6-recheck-l0` 之后的完整 DDL | 由 GRDB 创建的合成数据库 `.schema` 导出，供 Go Host 的基线迁移逐字对照 |
 
 已知的、被接受的差异（见 E18 的 README）：
