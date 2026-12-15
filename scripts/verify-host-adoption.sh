@@ -65,6 +65,21 @@ failures=0
 pass() { echo "  ✓ $*"; }
 fail() { echo "  ✗ $*"; failures=$((failures + 1)); }
 json() { python3 -c "import json,sys; d=json.load(sys.stdin); print(eval(sys.argv[1], {'d': d}))" "$1"; }
+# no_host_residue <根目录>：回滚之后 Swift 的 store/ 里没有 Host 的对话记录副本与 TLS 身份。
+no_host_residue() {
+    [ ! -e "$1/store/index" ] && [ ! -e "$1/store/identity" ] && pass "no Host files left in store/ (index/, identity/)" \
+        || fail "Host files left after the rollback: $(ls "$1/store")"
+}
+# adoption_backups <根目录>：接管备份的个数。
+adoption_backups() { find "$1/store-adoption-backups" -mindepth 1 -maxdepth 1 -type d -name 'adoption-*' 2>/dev/null | wc -l | tr -d ' '; }
+
+echo "→ amai-store guards"
+code=0; "${STORECLI}" stats >/dev/null 2>&1 || code=$?
+[ "${code}" = 2 ] && pass "amai-store refuses to open the default store without --store or --default-store" || fail "amai-store stats without --store: exit ${code}"
+code=0; "${STORECLI}" stats --help >/dev/null 2>&1 || code=$?
+[ "${code}" = 0 ] && pass "amai-store stats --help prints the usage" || fail "amai-store stats --help: exit ${code}"
+code=0; "${STORECLI}" stats --no-such-flag >/dev/null 2>&1 || code=$?
+[ "${code}" = 2 ] && pass "amai-store rejects an unknown flag" || fail "amai-store stats --no-such-flag: exit ${code}"
 
 # install <名字> [synth]：<WORK>/<名字>/Amai 是 Swift 应用的根目录（config.json、store/、index/），记忆目录在旁边。
 install() {
@@ -139,6 +154,7 @@ serve_stop
 [ "$("${HOST}" adoption fingerprint --file "${R}/store/amai.sqlite" | json 'd["schema_matches_v7"]')" = True ] \
     && pass "rolled back to the v7 schema" || fail "schema after rollback"
 "${STORECLI}" stats --store "${R}/store" >/dev/null && pass "the Swift amai-store opens it" || fail "Swift cannot open the rolled-back database"
+no_host_residue "${R}"
 
 echo
 echo "== 2. upgrade from a v0.3.x library (amai-agent synth)"
@@ -170,6 +186,7 @@ NOW_OBS="$(count "${R}/store/amai.sqlite" observation)"
 [ "${NOW_OBS}" = "${AFTER_ERASE}" ] && pass "deleted data did not come back (${NOW_OBS} observations)" || fail "after the snapshot rollback: ${NOW_OBS} observations, ${AFTER_ERASE} after the erase"
 [ "$("${HOST}" adoption fingerprint --file "${R}/store/amai.sqlite" | json 'd["schema_matches_v7"]')" = True ] && pass "v7 schema" || fail "schema"
 "${STORECLI}" stats --store "${R}/store" >/dev/null && pass "the Swift amai-store opens it" || fail "Swift cannot open it"
+no_host_residue "${R}"
 
 # 2b：接管之后不写入，按 reverse 回滚：逐表回到原状。
 R="$(install reverse synth)"
@@ -180,6 +197,7 @@ serve_stop
 same_tables "${WORK}/reverse/original.sqlite" "${R}/store/amai.sqlite" 2>"${WORK}/same.err" \
     && pass "back to the original, table by table" || fail "differs from the original: $(cat "${WORK}/same.err" | tail -1)"
 "${STORECLI}" stats --store "${R}/store" >/dev/null && pass "the Swift amai-store opens it" || fail "Swift cannot open it"
+no_host_residue "${R}"
 
 echo
 echo "== 3. upgrade killed at every checkpoint"
@@ -203,9 +221,11 @@ for cp in ${CHECKPOINTS}; do
         [ "${outcome}" = adopted ] || problems="${problems} outcome=${outcome}"
     fi
     "${HOST}" adoption compare --before "${ORIG}" --after "${R}/store/amai.sqlite" >/dev/null 2>&1 || problems="${problems} not-equal"
+    # 被杀的那一次的备份在恢复之后删掉，只剩已提交的一份。
+    [ "$(adoption_backups "${R}")" = 1 ] || problems="${problems} backups=$(adoption_backups "${R}")"
     "${HOST}" adoption rollback --data-dir "${R}/store" --swift-root "${R}" --json >/dev/null 2>&1 || problems="${problems} rollback"
     same_tables "${ORIG}" "${R}/store/amai.sqlite" 2>/dev/null || problems="${problems} not-original-after-rollback"
-    [ -z "${problems}" ] && pass "${cp}: killed, refused, recovered, adopted, equal, rolled back" || fail "${cp}:${problems}"
+    [ -z "${problems}" ] && pass "${cp}: killed, refused, recovered, adopted, equal, one backup, rolled back" || fail "${cp}:${problems}"
     rm -rf "${WORK}/kill-${cp}"
 done
 
