@@ -290,7 +290,8 @@ let package = Package(
         // AmaiCloud：把云端客户端真实抛出的错误类型交给默认配置的执行器（重试判定不靠注入）。
         .testTarget(name: "AmaiAgentTests", dependencies: ["AmaiAgent", "AmaiCore", "AmaiCloud"]),
         .testTarget(name: "AmaiMemoryAgentTests", dependencies: ["AmaiMemoryAgent", "AmaiAgent", "AmaiStore", "AmaiCore"]),
-        .testTarget(name: "AmaiBridgeTests", dependencies: ["AmaiBridge", "AmaiStore", "AmaiPerception"]),
+        // Fixtures：改动入库路径之前录下的数据库内容（等价性测试按路径读取，不作为资源打包）。
+        .testTarget(name: "AmaiBridgeTests", dependencies: ["AmaiBridge", "AmaiStore", "AmaiPerception"], exclude: ["Fixtures"]),
         .testTarget(name: "AmaiPrivacyTests", dependencies: ["AmaiPrivacy", "AmaiPrivacyEval", "AmaiBridge", "AmaiStore", "AmaiCloud"]),
         .testTarget(name: "AmaiPerceptionTests", dependencies: ["AmaiPerception"]),
         .testTarget(name: "AmaiExtractionTests", dependencies: ["AmaiExtraction"]),
