@@ -104,9 +104,13 @@ func (s *Store) prepareBlocks(blocks []BlockWrite, bundleID *string) ([]prepared
 			return nil, err
 		}
 		verdict, check := s.sealVerdict(b.Text, b.Privacy, b.CloudCheck, bundleID)
+		hash := b.storedHash
+		if hash == nil {
+			hash = blockHash(b.Kind, b.Text, b.Box, b.Role)
+		}
 		out = append(out, preparedBlock{
 			write: b,
-			hash:  blockHash(b.Kind, b.Text, b.Box, b.Role),
+			hash:  hash,
 			// 检索词在事务外算好，写锁只用来写。
 			terms:      strings.Join(textrules.IndexTerms(b.Text), " "),
 			verdict:    verdict,
@@ -182,6 +186,26 @@ func (s *Store) Write(ctx context.Context, batch SealedBatch) (WriteOutcome, err
 	if capture.ID == "" {
 		return WriteOutcome{}, domain.InvalidWrite("capture id is empty")
 	}
+	// 以哈希引用的内容先换成块（只读；范围是这台设备上报过的内容）。有找不到的就整批不写，由设备内联重发。
+	refDevice := batch.Stream.DeviceID
+	if refDevice == "" {
+		refDevice = LocalDeviceID
+	}
+	var unknownRefs []string
+	observations := make([]ObservationWrite, len(capture.Observations))
+	copy(observations, capture.Observations)
+	for i := range observations {
+		if len(observations[i].ContentRef) == 0 && len(observations[i].AXContentRef) == 0 {
+			continue
+		}
+		if err := s.resolveContentRefs(ctx, refDevice, &observations[i], &unknownRefs); err != nil {
+			return WriteOutcome{}, err
+		}
+	}
+	if len(unknownRefs) > 0 {
+		return WriteOutcome{}, &UnknownContentError{Hashes: unknownRefs}
+	}
+	capture.Observations = observations
 	prepared := make([]preparedObservation, 0, len(capture.Observations))
 	for _, o := range capture.Observations {
 		p, err := s.prepareObservation(o)
@@ -214,6 +238,9 @@ func (s *Store) Write(ctx context.Context, batch SealedBatch) (WriteOutcome, err
 		outcome.Result = result
 		if err := s.fail("write.before-ack"); err != nil {
 			return err
+		}
+		if batch.DeferAck {
+			return nil
 		}
 		outcome.AckedSeq, err = acknowledge(tx, ref, ref.Seq, ref.Seq, receivedAt)
 		return err

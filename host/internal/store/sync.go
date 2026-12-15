@@ -22,9 +22,11 @@ type Device struct {
 	Roles []string
 	// KeyFingerprint：公钥指纹；同机自动登记的设备为空。
 	KeyFingerprint string
-	CreatedAt      time.Time
-	LastSeenAt     *time.Time
-	RevokedAt      *time.Time
+	// PublicKey：设备公钥（P-256，X9.63 未压缩格式）；同机自动登记的设备为空。
+	PublicKey  []byte
+	CreatedAt  time.Time
+	LastSeenAt *time.Time
+	RevokedAt  *time.Time
 	// TombstoneAcked：这台设备确认处理到的墓碑编号；0 表示还没有确认过。
 	TombstoneAcked int64
 }
@@ -39,12 +41,17 @@ func (s *Store) RegisterDevice(ctx context.Context, d Device, now time.Time) err
 	if d.KeyFingerprint != "" {
 		fingerprint = d.KeyFingerprint
 	}
+	var publicKey any
+	if len(d.PublicKey) > 0 {
+		publicKey = d.PublicKey
+	}
 	return s.write(ctx, func(tx *sql.Tx) error {
 		_, err := tx.Exec(
-			`INSERT INTO device (id, name, platform, roles, key_fingerprint, created_at, last_seen_at) VALUES (?, ?, ?, ?, ?, ?, ?)
+			`INSERT INTO device (id, name, platform, roles, key_fingerprint, public_key, created_at, last_seen_at)
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?)
 			 ON CONFLICT(id) DO UPDATE SET name = excluded.name, platform = excluded.platform, roles = excluded.roles,
-			     key_fingerprint = excluded.key_fingerprint, last_seen_at = excluded.last_seen_at`,
-			d.ID, d.Name, d.Platform, strings.Join(d.Roles, ","), fingerprint, toUnix(now), toUnix(now),
+			     key_fingerprint = excluded.key_fingerprint, public_key = excluded.public_key, last_seen_at = excluded.last_seen_at`,
+			d.ID, d.Name, d.Platform, strings.Join(d.Roles, ","), fingerprint, publicKey, toUnix(now), toUnix(now),
 		)
 		return err
 	})
@@ -83,7 +90,7 @@ func (s *Store) Devices(ctx context.Context) ([]Device, error) {
 	var out []Device
 	err := s.read(ctx, func(tx *sql.Tx) error {
 		rows, err := tx.Query(
-			`SELECT id, name, platform, roles, key_fingerprint, created_at, last_seen_at, revoked_at, tombstone_acked
+			`SELECT id, name, platform, roles, key_fingerprint, public_key, created_at, last_seen_at, revoked_at, tombstone_acked
 			 FROM device ORDER BY created_at, id`)
 		if err != nil {
 			return err
@@ -95,7 +102,7 @@ func (s *Store) Devices(ctx context.Context) ([]Device, error) {
 			var fingerprint sql.NullString
 			var created float64
 			var seen, revoked sql.NullFloat64
-			if err := rows.Scan(&d.ID, &d.Name, &d.Platform, &roles, &fingerprint, &created, &seen, &revoked, &d.TombstoneAcked); err != nil {
+			if err := rows.Scan(&d.ID, &d.Name, &d.Platform, &roles, &fingerprint, &d.PublicKey, &created, &seen, &revoked, &d.TombstoneAcked); err != nil {
 				return err
 			}
 			if roles != "" {

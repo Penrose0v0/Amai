@@ -47,6 +47,7 @@ func TestStoreSchema_MigrationsAreAppendOnly(t *testing.T) {
 	equal(t, "first GRDB migration", grdbMigrationNames[0], "v1-observations")
 	equal(t, "first host migration", migrations[0].name, "baseline-v7-grdb")
 	equal(t, "second host migration", migrations[1].name, "devices-sync")
+	equal(t, "third host migration", migrations[2].name, "device-keys-content-refs")
 	for i, m := range migrations {
 		equal(t, "migration version", m.version, i+1)
 	}
@@ -229,7 +230,7 @@ func TestDevicesSyncMigration_AddsTablesAndColumnsWithoutTouchingExistingOnes(t 
 	equal(t, "local device", devices[0].ID, LocalDeviceID)
 	applied, err := s.AppliedMigrations(ctxBg)
 	noError(t, err)
-	equalSlices(t, "applied", applied, []string{"1:baseline-v7-grdb", "2:devices-sync"})
+	equalSlices(t, "applied", applied, []string{"1:baseline-v7-grdb", "2:devices-sync", "3:device-keys-content-refs"})
 }
 
 // objectName 从 CREATE 语句里取对象名。
@@ -255,7 +256,7 @@ func TestAdoption_AGRDBDatabaseAtV7IsAdoptedInPlace(t *testing.T) {
 	s := openStoreAt(t, dir)
 	applied, err := s.AppliedMigrations(ctxBg)
 	noError(t, err)
-	equalSlices(t, "applied", applied, []string{"1:baseline-v7-grdb:adopted", "2:devices-sync"})
+	equalSlices(t, "applied", applied, []string{"1:baseline-v7-grdb:adopted", "2:devices-sync", "3:device-keys-content-refs"})
 
 	st := stats(t, s)
 	equal(t, "captures", st.Captures, 40)
@@ -463,7 +464,7 @@ func TestMigration_AFailureLeavesTheDatabaseAsItWas(t *testing.T) {
 	dir := fixtureDir(t, "grdb-attribution-window")
 	original := migrations
 	t.Cleanup(func() { migrations = original })
-	migrations = append(slices.Clone(original), migration{3, "always-fails", func(tx *sql.Tx, _ float64) error {
+	migrations = append(slices.Clone(original), migration{4, "always-fails", func(tx *sql.Tx, _ float64) error {
 		if _, err := tx.Exec("CREATE TABLE half_done (id INTEGER)"); err != nil {
 			return err
 		}
@@ -478,7 +479,7 @@ func TestMigration_AFailureLeavesTheDatabaseAsItWas(t *testing.T) {
 	equal(t, "captures", stats(t, s).Captures, 40)
 	applied, err := s.AppliedMigrations(ctxBg)
 	noError(t, err)
-	equalSlices(t, "applied", applied, []string{"1:baseline-v7-grdb:adopted", "2:devices-sync"})
+	equalSlices(t, "applied", applied, []string{"1:baseline-v7-grdb:adopted", "2:devices-sync", "3:device-keys-content-refs"})
 }
 
 // MARK: 备份

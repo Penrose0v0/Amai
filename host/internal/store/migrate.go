@@ -20,6 +20,9 @@ var baselineSQL string
 //go:embed migrations/0002_devices_sync.sql
 var devicesSyncSQL string
 
+//go:embed migrations/0003_device_keys_content_refs.sql
+var deviceKeysContentRefsSQL string
+
 // grdbMigrationNames 是 Swift 时代的迁移名（AmaiDatabase.migrationNames）。接管的条件是台账里恰好是这七条。
 var grdbMigrationNames = []string{
 	"v1-observations", "v2-derived", "v3-images", "v4-classification-cache", "v5-run-diagnostics", "v6-people", "v7-p6-recheck-l0",
@@ -41,6 +44,7 @@ type migration struct {
 var migrations = []migration{
 	{1, "baseline-v7-grdb", applyBaseline},
 	{2, "devices-sync", applyDevicesSync},
+	{3, "device-keys-content-refs", applyDeviceKeysContentRefs},
 }
 
 // migrate 在一个事务里完成接管与全部待执行的迁移：失败时数据库与打开之前完全相同。
@@ -172,6 +176,16 @@ func applyDevicesSync(tx *sql.Tx, now float64) error {
 		LocalDeviceID, LocalDeviceID, "unknown", "sensor,owner", now,
 	)
 	return err
+}
+
+// applyDeviceKeysContentRefs 是第三条迁移：设备公钥一列，以及按内容哈希查找的索引。
+func applyDeviceKeysContentRefs(tx *sql.Tx, _ float64) error {
+	for _, st := range splitSchema(deviceKeysContentRefsSQL) {
+		if _, err := tx.Exec(st.sql); err != nil {
+			return fmt.Errorf("device-keys-content-refs statement %q: %w", firstLine(st.sql), err)
+		}
+	}
+	return nil
 }
 
 // schemaStatement 是 DDL 文件里的一条语句。

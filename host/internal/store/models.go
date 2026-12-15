@@ -36,6 +36,9 @@ type BlockWrite struct {
 	CloudCheck string
 	// Role：辅助功能节点的角色（标准角色名）。结构信息，不含内容；进入块的哈希。
 	Role *string
+	// storedHash：这个块是存储层按内容引用解析出来的（ResolveContent），沿用它已有的块哈希。
+	// 不重新计算：落盘的坐标精度（万分之一）与哈希用的量化（千分之一）不同，从落盘的值重算可能差一个单位。
+	storedHash []byte
 }
 
 // ContextWrite 是窗口元数据与它的字段级隐私等级。
@@ -102,6 +105,10 @@ type ObservationWrite struct {
 	// AXState：none | fresh | reused | empty | skipped:<原因> | unavailable:<原因> | failed；为空时按 none。
 	AXState string
 	AXFocus *AXFocusWrite
+	// ContentRef、AXContentRef：沿用这台设备上报过的内容时，以内容哈希（content.hash，16 字节）代替内联的块。
+	// 只在对应的块为空时使用；Host 上找不到时 Write 返回 *UnknownContentError，什么都不写（见 ingest_support.go）。
+	ContentRef   []byte
+	AXContentRef []byte
 }
 
 // CaptureWrite 是一次感知（一个批次）。
@@ -138,6 +145,9 @@ type SealedBatch struct {
 	DeviceTimeZone string
 	// ReceivedAt：Host 接收时间；零值时取存储层的时钟。
 	ReceivedAt time.Time
+	// DeferAck：写入批次但暂不推进该流的确认状态。批次带图像时用：摄入层在图像附上之后再调 ConcludeRecord，
+	// 这样"序号已有结论"意味着文字与图像都已落定——中途崩溃后水位没有越过这条记录，Client 会重发。
+	DeferAck bool
 }
 
 // WriteResult 是一条记录的结论（ADR-0021 第 2 条的前三种；永久拒绝与稍后重试以错误返回）。
