@@ -50,6 +50,10 @@
 // 有 Primary 且它的上下文在 Contexts 里的，只要有可见的内容块、或应用可见、或标题可见就存在；其余的（没有面）按 UnclassifiedVisible。
 // 不存在的采集连同它的后台窗口一起消失，它占的时间落在空档里。
 //
+// 主数据库的取数层（store 包的 PerceptionOverview）不经过 Source：它用同样的查询流式地直接填 Timeline，
+// 块的文字与辅助功能内容不常驻内存（Measure、Fingerprint、CueCount、Annotate 就是为此导出的）。
+// 两种填法的结果相同，由 store 包的测试逐字段核对；Source + Assemble 仍然是这份约定的参照写法。
+//
 // Build 的 from、to 是 Unix 秒；isFiltered 是"访问主体不是用户本人"；label 给出感知数据的短标识（Swift 的 `ObservationLabelCache`）；
 // texts 按内容块标识取回要写出来的文字（取数层在这里应当再带一次访问条件；标签用到的辅助功能块也经它取）。
 //
