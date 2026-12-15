@@ -6,6 +6,9 @@
 #   - 代码签名完整有效；
 #   - amai-mcp 能完成 MCP 握手并列出五个工具，版本号与 App 一致（使用临时的关闭状态配置，不读取任何记忆）；
 #   - amai-agent-relay 缺参数时报用法、连不上套接字时以失败退出（不连接任何真实的运行）。
+#   - amai-host 是正式构建（没有测试控制服务与故障注入）、版本号与 App 一致；在临时数据目录里启动，`Hello` 握手的协议版本
+#     与这个 App 兼容（Host 与 Client 能握手，docs §7.10），然后正常停止；
+#   - amai-inference 能启动到参数解析（--help），mlx.metallib 在它旁边（不加载模型、不做推理）。
 #
 # 用法：
 #   ./scripts/verify-bundle.sh <Amai.app> [期望的版本号]
@@ -30,7 +33,7 @@ else
     ok "version ${VERSION}"
 fi
 
-for exe in Amai amai-mcp amai-agent-relay; do
+for exe in Amai amai-mcp amai-agent-relay amai-inference amai-host; do
     if [ -x "${MACOS}/${exe}" ]; then
         archs="$(lipo -archs "${MACOS}/${exe}")"
         [ "${archs}" = "arm64" ] && ok "${exe} (${archs})" || fail "${exe} architectures: ${archs}"
@@ -67,7 +70,7 @@ done
 ok "${bundles} resource bundle(s)"
 
 # 动态库：只允许系统路径、@rpath（指向 Contents/Frameworks）与可执行文件相对路径。
-for exe in Amai amai-mcp amai-agent-relay; do
+for exe in Amai amai-mcp amai-agent-relay amai-inference amai-host; do
     bad="$(otool -L "${MACOS}/${exe}" | tail -n +2 | awk '{print $1}' \
         | grep -vE '^(/usr/lib/|/System/Library/|@rpath/|@executable_path/)' || true)"
     [ -z "${bad}" ] && ok "${exe} links only system and bundled libraries" || fail "${exe} links outside the bundle: ${bad}"
@@ -78,7 +81,7 @@ for exe in Amai amai-mcp amai-agent-relay; do
         ok "${exe} rpaths: $(echo "${rpaths}" | tr '\n' ' ')"
     fi
 done
-for lib in $(otool -L "${MACOS}/Amai" "${MACOS}/amai-mcp" "${MACOS}/amai-agent-relay" | awk '/@rpath\//{print $1}' | sort -u); do
+for lib in $(otool -L "${MACOS}/Amai" "${MACOS}/amai-mcp" "${MACOS}/amai-agent-relay" "${MACOS}/amai-inference" | awk '/@rpath\//{print $1}' | sort -u); do
     name="${lib#@rpath/}"
     if [ -e "${APP}/Contents/Frameworks/${name}" ] || [ -e "/usr/lib/swift/${name}" ]; then
         :
@@ -95,6 +98,32 @@ else
 fi
 codesign --verify --strict "${MACOS}/amai-mcp" 2>/dev/null && ok "amai-mcp signed" || fail "amai-mcp signature invalid"
 codesign --verify --strict "${MACOS}/amai-agent-relay" 2>/dev/null && ok "amai-agent-relay signed" || fail "amai-agent-relay signature invalid"
+codesign --verify --strict "${MACOS}/amai-inference" 2>/dev/null && ok "amai-inference signed" || fail "amai-inference signature invalid"
+codesign --verify --strict "${MACOS}/amai-host" 2>/dev/null && ok "amai-host signed" || fail "amai-host signature invalid"
+
+# amai-host：正式构建、版本与 App 一致。
+host_version="$("${MACOS}/amai-host" version 2>/dev/null || true)"
+if echo "${host_version}" | grep -q "test build"; then
+    fail "amai-host is a test build: ${host_version}"
+elif [ "$(echo "${host_version}" | head -1)" = "amai-host ${VERSION}" ]; then
+    ok "amai-host ${VERSION} (production build)"
+else
+    fail "amai-host reports \"$(echo "${host_version}" | head -1)\", expected amai-host ${VERSION}"
+fi
+host_tags="$(go version -m "${MACOS}/amai-host" 2>/dev/null | awk '$1 == "build" && $2 ~ /^-tags=/ {print $2}' || true)"
+if echo "${host_tags}" | grep -qE 'amai_testcontrol|amai_faultinject' \
+    || grep -aq -e 'TestControlService' -e 'internal/testcontrol' -e 'AMAI_ADOPT_KILL_AT' "${MACOS}/amai-host"; then
+    fail "amai-host contains test-only code"
+else
+    ok "amai-host has no test control service or fault injection"
+fi
+
+# amai-inference：只到参数解析，不加载模型。metallib 在它旁边（它启动时检查，见 AmaiInferenceServer/main.swift）。
+if "${MACOS}/amai-inference" --help 2>/dev/null | grep -q "usage: amai-inference"; then
+    ok "amai-inference starts (usage)"
+else
+    fail "amai-inference does not start"
+fi
 
 # amai-agent-relay 冒烟测试：缺参数退出码 2；套接字不存在时退出码 1（不会挂住，也不碰任何真实的运行）。
 relay_status=0
@@ -158,6 +187,38 @@ then
 else
     fail "amai-mcp smoke test failed"
 fi
+
+# Host 与 Client 能握手：在临时数据目录里启动 amai-host（短的 socket 路径；凭据存文件、不做定时备份、不运行记忆生成），
+# 用 Connect 的 JSON 编码调 SessionService.Hello，协议版本在这个 App 能接受的范围里；然后 SIGTERM，确认正常退出。
+HOST_TMP="$(mktemp -d /tmp/amai-vb-XXXXXX)"
+: > "${HOST_TMP}/host.toml"
+AMAI_HOST_SECRETS=file AMAI_HOST_BACKUP_DIR=off "${MACOS}/amai-host" serve --config "${HOST_TMP}/host.toml" \
+    --data-dir "${HOST_TMP}/data" --socket "${HOST_TMP}/h.sock" --listen off --memory-generation=off \
+    >/dev/null 2>"${HOST_TMP}/host.log" &
+host_pid=$!
+for _ in $(seq 1 100); do
+    [ -f "${HOST_TMP}/data/host.json" ] && break
+    kill -0 "${host_pid}" 2>/dev/null || break
+    sleep 0.1
+done
+hello="$(curl -s --max-time 5 --unix-socket "${HOST_TMP}/h.sock" -H 'Content-Type: application/json' -H 'Amai-Protocol-Version: 1' \
+    -d '{"protocolVersion":1,"minHostProtocolVersion":1,"clientName":"verify-bundle","platform":"macos"}' \
+    http://amai-host/amai.v1.SessionService/Hello || true)"
+kill -TERM "${host_pid}" 2>/dev/null || true
+host_exit=0
+wait "${host_pid}" || host_exit=$?
+if echo "${hello}" | python3 -c '
+import json, sys
+reply = json.load(sys.stdin)
+assert reply["protocolVersion"] >= 1 and reply.get("minClientProtocolVersion", 0) <= 1, reply
+assert reply["hostVersion"] == sys.argv[1], reply
+' "${VERSION}" 2>/dev/null; then
+    ok "amai-host handshake (protocol compatible, version ${VERSION})"
+else
+    fail "amai-host handshake failed: ${hello:-no reply} ($(tail -3 "${HOST_TMP}/host.log" | tr '\n' ' '))"
+fi
+[ "${host_exit}" = 0 ] && ok "amai-host stopped cleanly on SIGTERM" || fail "amai-host exit status ${host_exit} on SIGTERM"
+rm -rf "${HOST_TMP}"
 
 if [ "${failures}" -gt 0 ]; then
     echo "✗ ${failures} check(s) failed"
