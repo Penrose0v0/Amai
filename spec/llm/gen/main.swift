@@ -632,3 +632,130 @@ other("health-old", InferenceWire.Health(
     status: "ok", wireVersion: InferenceWire.version, backend: "mlx", gateBusy: false, activeRequests: 0, uptimeSeconds: 1
 ))
 write("inference-wire.jsonl", wireLines)
+
+// MARK: - Sign in with ChatGPT（SIWC）
+
+let siwc = SIWCEndpoints()
+struct AuthorizeCase {
+    var clientId: String?
+    var idTokenHint: String?
+    var loginHint: String?
+    var redirectURI = "http://127.0.0.1:1455/auth/callback"
+    var state = "st-_~.A/b+c d"
+    var nonce = "nonce-1"
+    var challenge = "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM"
+}
+func authorize(_ c: AuthorizeCase) -> [String: Any] {
+    let url = siwc.authorizeURL(.init(
+        clientId: c.clientId, hostId: "urn:uuid:0f8fad5b-d9cb-469f-a165-70867728950e", redirectURI: c.redirectURI,
+        state: c.state, nonce: c.nonce, codeChallenge: c.challenge, idTokenHint: c.idTokenHint, loginHint: c.loginHint
+    ))
+    var input: [String: Any] = ["redirectURI": c.redirectURI, "state": c.state, "nonce": c.nonce, "challenge": c.challenge]
+    if let id = c.clientId { input["clientId"] = id }
+    if let hint = c.idTokenHint { input["idTokenHint"] = hint }
+    if let hint = c.loginHint { input["loginHint"] = hint }
+    // URLComponents 解出来的参数（名称与值），按出现的顺序。
+    let items = (URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []).map { [$0.name, $0.value ?? ""] }
+    return ["in": input, "url": url.absoluteString, "query": items]
+}
+
+let formFields = [
+    "grant_type": "authorization_code", "client_id": "oaiapp_test", "code": "a b+c/d=e&f?g#h%i",
+    "code_verifier": "v-._~", "redirect_uri": "http://127.0.0.1:1455/auth/callback", "resource": "https://api.openai.com/v1",
+    "unicode": "汉字 é",
+]
+
+let isoEncoder = JSONEncoder()
+isoEncoder.dateEncodingStrategy = .iso8601
+isoEncoder.outputFormatting = [.sortedKeys]
+let sampleCredential = ChatGPTCredential(
+    email: "test@example.com", subject: "user-123", clientId: "oaiapp_test", hostId: "urn:uuid:host",
+    idToken: "id.token.value", accessToken: "access-1", refreshToken: "refresh-1",
+    expiresAt: Date(timeIntervalSince1970: 1_797_332_400), scopes: ["openid", "chatgpt.tokens.use.direct"],
+    savedAt: Date(timeIntervalSince1970: 1_797_328_800.75), welcomed: true
+)
+var noEmail = sampleCredential
+noEmail.email = nil
+noEmail.welcomed = false
+
+var tokenErrors: [[String: Any]] = []
+for status in [400, 401, 403, 429, 500, 503] {
+    for body in [
+        "", "{}", #"{"error":"invalid_grant"}"#, #"{"error":"refresh_token_reused"}"#, #"{"error":{"code":"token_expired"}}"#,
+        #"{"error":"invalid_client"}"#, #"{"error":"slow_down"}"#, #"{"error":{"message":"no code"}}"#,
+        #"{"error":"invalid_refresh_token"}"#, #"{"error":"refresh_token_expired"}"#, #"{"error":"refresh_token_invalidated"}"#,
+    ] {
+        let failure = FailureClassification(SIWCEndpoints.tokenError(status: status, data: Data(body.utf8)))
+        tokenErrors.append(["status": status, "body": body, "category": failure.category, "transient": failure.isTransient])
+    }
+}
+
+write("siwc.json", [json([
+    "pkce": ["verifier": "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk", "challenge": PKCE.challenge(for: "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk")],
+    "authorize": [
+        authorize(AuthorizeCase()),
+        authorize(AuthorizeCase(clientId: "oaiapp_x", idTokenHint: "old.id.token", loginHint: "a+b@example.com")),
+        authorize(AuthorizeCase(clientId: "oaiapp_x")),
+    ],
+    "form": ["fields": formFields, "body": String(decoding: SIWCEndpoints.formBody(formFields), as: UTF8.self)],
+    "credentials": [
+        String(decoding: try! isoEncoder.encode(sampleCredential), as: UTF8.self),
+        String(decoding: try! isoEncoder.encode(noEmail), as: UTF8.self),
+    ],
+    "tokenErrors": tokenErrors,
+    "configuration": [
+        "issuer": SIWCConfiguration().issuer, "authorizeURL": SIWCConfiguration().authorizeURL.absoluteString,
+        "tokenURL": SIWCConfiguration().tokenURL.absoluteString,
+        "openIDConfigurationURL": SIWCConfiguration().openIDConfigurationURL.absoluteString,
+        "resource": SIWCConfiguration().resource, "apiBase": SIWCConfiguration().apiBase.absoluteString,
+        "scopes": SIWCConfiguration().scopes, "planScope": SIWCConfiguration().planScope,
+        "dynamicClientID": SIWCConfiguration().dynamicClientID, "appName": SIWCConfiguration().appName,
+        "callbackPath": SIWCConfiguration().callbackPath, "preferredPort": Int(SIWCConfiguration().preferredPort),
+        "manageUsageURL": SIWCConfiguration().manageUsageURL.absoluteString,
+        "credentialName": ChatGPTSession.credentialName, "hostIdName": ChatGPTSession.hostIdName,
+    ] as [String: Any],
+] as [String: Any])])
+
+// MARK: - 模型配置（ConsolidationModelConfiguration）的容错解码
+
+func describe(_ c: ConsolidationModelConfiguration) -> [String: Any] {
+    [
+        "mode": c.mode.rawValue, "provider": c.provider.rawValue, "anthropicModel": c.anthropicModel,
+        "anthropicEffort": c.anthropicEffort, "openaiModel": c.openaiModel, "openaiReasoningEffort": c.openaiReasoningEffort,
+        "openaiBaseURL": c.openaiBaseURL, "chatgptModel": c.chatgptModel, "chatgptReasoningEffort": c.chatgptReasoningEffort,
+        "claudeCodeModel": c.claudeCodeModel, "claudeCodePath": c.claudeCodePath,
+    ]
+}
+
+/// API Key 模式下 `apiKeyClient` 构造出的客户端。
+func describeClient(_ c: ConsolidationModelConfiguration) -> [String: Any] {
+    let client = c.apiKeyClient(apiKey: "k")
+    if let anthropic = client as? AnthropicClient {
+        return ["identifier": anthropic.identifier, "model": anthropic.model, "effort": anthropic.effort ?? "", "baseURL": anthropic.baseURL.absoluteString]
+    }
+    if let openai = client as? OpenAIClient {
+        return ["identifier": openai.identifier, "model": openai.model, "effort": openai.reasoningEffort ?? "", "baseURL": openai.baseURL.absoluteString]
+    }
+    return [:]
+}
+
+let configInputs = [
+    "{}",
+    #"{"mode":"local"}"#, #"{"mode":"apiKey"}"#, #"{"mode":"chatgptPlan"}"#, #"{"mode":"claudeCode"}"#,
+    #"{"mode":"cloud"}"#, #"{"mode":"something-else"}"#, #"{"mode":7}"#, #"{"mode":null}"#,
+    #"{"mode":"apiKey","provider":"openai","openaiModel":" gpt-test ","openaiReasoningEffort":"high","openaiBaseURL":" https://example.test/v1 "}"#,
+    #"{"mode":"apiKey","provider":"openai","openaiModel":"m","openaiBaseURL":""}"#,
+    #"{"mode":"apiKey","provider":"openai","openaiModel":"m","openaiBaseURL":"not a url"}"#,
+    #"{"mode":"apiKey","provider":"anthropic","anthropicModel":" claude-opus-5-5 ","anthropicEffort":""}"#,
+    #"{"mode":"apiKey","provider":"anthropic","anthropicEffort":"max"}"#,
+    #"{"mode":"apiKey","provider":"mistral"}"#, #"{"mode":"apiKey","provider":3}"#,
+    #"{"anthropicModel":5,"openaiModel":"kept","chatgptReasoningEffort":""}"#,
+    #"{"mode":"chatgptPlan","chatgptModel":"gpt-plan","chatgptReasoningEffort":"medium"}"#,
+    #"{"mode":"claudeCode","claudeCodeModel":"opus","claudeCodePath":"~/bin/claude"}"#,
+    #"{"unknownField":true,"mode":"apiKey"}"#,
+]
+write("model-config.jsonl", configInputs.map { text in
+    let decoded = try! JSONDecoder().decode(ConsolidationModelConfiguration.self, from: Data(text.utf8))
+    let reencoded = String(decoding: try! { let e = JSONEncoder(); e.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]; return try e.encode(decoded) }(), as: UTF8.self)
+    return json(["in": text, "out": ["config": describe(decoded), "isCloud": decoded.mode.isCloud, "client": describeClient(decoded), "encoded": reencoded]] as [String: Any])
+})
