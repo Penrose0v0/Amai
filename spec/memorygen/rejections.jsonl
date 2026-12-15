@@ -1,0 +1,89 @@
+{"code": "invalid_time", "file": "MemoryWriter+Activities.swift", "line": 14, "template": "start 或 end 不是可识别的时间。{}"}
+{"code": "unknown_activity_category", "file": "MemoryWriter+Activities.swift", "line": 21, "template": "category 必须是以下之一：{}。"}
+{"code": "not_found", "file": "MemoryWriter+Activities.swift", "line": 28, "template": "没有这条活动，或者你无权读取它。要新建活动时不要给 id；要更新时使用 search_activities 结果里的标识。"}
+{"code": "missing_evidence", "file": "MemoryWriter+Activities.swift", "line": 36, "template": "新建活动必须给出至少一条证据：在 evidence 里列出支持它的内容块（b:…）或感知数据（o:…）。"}
+{"code": "tombstoned", "file": "MemoryWriter+Activities.swift", "line": 55, "template": "这段时间的数据已被用户删除，不能再为它写活动记录。不要重试，也不要换一个时间范围写入同样的内容。"}
+{"code": "tombstoned", "file": "MemoryWriter+Activities.swift", "line": 75, "template": "这段时间的数据已被用户删除。"}
+{"code": "invalid_time_range", "file": "MemoryWriter+Activities.swift", "line": 91, "template": "end 必须晚于 start。"}
+{"code": "too_short", "file": "MemoryWriter+Activities.swift", "line": 95, "template": "活动至少要一分钟。这么短的事并入相邻的活动，或者不记。"}
+{"code": "outside_run_range", "file": "MemoryWriter+Activities.swift", "line": 100, "template": "活动的时间范围超出了这次运行可以写入的范围（{}，并且要与本次运行的时间段有交集）。只记录这段时间里的活动；还在继续的活动先记到本次运行结束为止。"}
+{"code": "outside_run_range", "file": "MemoryWriter+Activities.swift", "line": 106, "template": "活动 [a:{}] 原来的时间范围不在这次运行可以修改的范围内（{}）。不要修改它；这段时间里的事另记一条。"}
+{"code": "overlaps_existing", "file": "MemoryWriter+Activities.swift", "line": 131, "template": "这段时间已经有活动记录：{}。同一件事就更新那一条（在 id 里给出它的标识）；确实是另一件事，就把时间范围改成不与它大段重叠。"}
+{"code": "classification_empty", "file": "MemoryWriter+Classification.swift", "line": 20, "template": "items 不能为空。"}
+{"code": "too_many_items", "file": "MemoryWriter+Classification.swift", "line": 23, "template": "一次最多给 {} 项定级；其余的分几次调用。"}
+{"code": "invalid_evidence_ref", "file": "MemoryWriter+Classification.swift", "line": 29, "template": "items 的第 {} 项的 ref 不是合法的标识。写成 b:数字（内容块）或 o:标识（一条感知数据的应用与窗口标题）。"}
+{"code": "evidence_kind_not_allowed", "file": "MemoryWriter+Classification.swift", "line": 35, "template": "classify_content 只给感知数据定级。活动与记忆的等级在写入它们时用 privacy_level 给出。"}
+{"code": "classification_empty", "file": "MemoryWriter+Classification.swift", "line": 94, "template": "没有可以定级的内容。"}
+{"code": "missing_evidence", "file": "MemoryWriter+Memories.swift", "line": 19, "template": "每条记忆都必须有证据：在 evidence 里列出支持它的内容块（b:…）、感知数据（o:…）或活动记录（a:…）。没有证据的内容不要写。"}
+{"code": "near_duplicate", "file": "MemoryWriter+Memories.swift", "line": 46, "template": "同一分区里的 [{}] 与这条内容几乎相同。有新的信息就用 update_memory 更新它；没有就不必再写。"}
+{"code": "duplicate_in_other_category", "file": "MemoryWriter+Memories.swift", "line": 51, "template": "这条内容已经记在 {} 分区（[{}]）。同一件事只记在一个分区，不要重复写入。"}
+{"code": "nothing_to_change", "file": "MemoryWriter+Memories.swift", "line": 117, "template": "这次调用没有改动任何内容，也没有给出新的证据。"}
+{"code": "user_protected", "file": "MemoryWriter+Memories.swift", "line": 122, "template": null}
+{"code": "missing_evidence", "file": "MemoryWriter+Memories.swift", "line": 126, "template": "改写一条记忆必须给出支持新说法的证据：在 evidence 里列出内容块（b:…）、感知数据（o:…）或活动记录（a:…）。"}
+{"code": "near_duplicate", "file": "MemoryWriter+Memories.swift", "line": 140, "template": "改写后的文字与同一分区里的 [{}] 几乎相同。两条说的是同一件事时用 merge_memories 合并，不要改成重复的两条。"}
+{"code": "duplicate_in_other_category", "file": "MemoryWriter+Memories.swift", "line": 145, "template": "改写后的内容已经记在 {} 分区（[{}]）。同一件事只记在一个分区。"}
+{"code": "merge_invalid", "file": "MemoryWriter+Memories.swift", "line": 189, "template": "合并需要一条保留的记忆（keep）和至少一条并入它的其他记忆（merge），标识不能重复。"}
+{"code": "user_protected", "file": "MemoryWriter+Memories.swift", "line": 195, "template": null}
+{"code": "merge_different_section", "file": "MemoryWriter+Memories.swift", "line": 199, "template": "只能合并同一分区、同一小节里的记忆。"}
+{"code": "user_protected", "file": "MemoryWriter+Memories.swift", "line": 229, "template": null}
+{"code": "missing_evidence", "file": "MemoryWriter+Memories.swift", "line": 233, "template": "撤下一条记忆必须给出说明它已经不成立的证据：在 evidence 里列出内容块（b:…）、感知数据（o:…）或活动记录（a:…）。"}
+{"code": "unknown_category", "file": "MemoryWriter+Memories.swift", "line": 261, "template": "category 必须是以下之一：{}。"}
+{"code": "not_found", "file": "MemoryWriter+Memories.swift", "line": 274, "template": "没有这条记忆，或者你无权读取它。使用 search_memories 结果里的标识。"}
+{"code": "merged", "file": "MemoryWriter+Memories.swift", "line": 277, "template": "这条记忆已经并入 [{}]。请对 [{}] 操作。"}
+{"code": "not_active", "file": "MemoryWriter+Memories.swift", "line": 280, "template": "记忆 [{}] 已经被撤下，不能再修改、合并或撤下。"}
+{"code": "unknown_section", "file": "MemoryWriter+Memories.swift", "line": 304, "template": "{} 分区的 section 必须是以下之一：{}。"}
+{"code": "invalid_project_name", "file": "MemoryWriter+Memories.swift", "line": 313, "template": "work 分区的 section 填项目或研究方向的名称：不能为空，最多 {} 个字符。已有的项目沿用 search_memories 结果里的名称。"}
+{"code": "too_many_new_projects", "file": "MemoryWriter+Memories.swift", "line": 321, "template": "这次运行已经新建了 {} 个项目，不能再新建。把这条内容归到已有的项目下，或留到下一次运行。"}
+{"code": "section_full", "file": "MemoryWriter+Memories.swift", "line": 363, "template": "{} / {} 已经有 {} 条记忆，不能再新增。先更新或合并已有的条目（update_memory、merge_memories），或撤下已经不成立的。"}
+{"code": "unclear_subject", "file": "MemoryWriter+Memories.swift", "line": 383, "template": "看不出这条内容说的是谁时不要写成记忆。屏幕上读到的文章、搜索结果、别人的消息说的不是用户本人；确实是用户自己的情况，把 subject 设为 self 并引用能说明这一点的证据。"}
+{"code": "diagnosis_wording", "file": "MemoryWriter+Memories.swift", "line": 392, "template": "诊断性的措辞（确诊、患有……）只能出现在「{}」小节，而且只记录用户明确说过的、由医生给出的诊断。健康方面的担心写成\"关注 / 担心……\"，放在「{}」。"}
+{"code": "social_inference", "file": "MemoryWriter+Memories.swift", "line": 401, "template": "social 分区不记录对他人{}的判断。只写有明确依据的事实：这个人是谁、与用户是什么关系、谈了什么、约定了什么。确实是对方或用户写下的原话时，用引号引述。"}
+{"code": "finance_fields_required", "file": "MemoryWriter+Memories.swift", "line": 420, "template": "提到金额的财务条目必须同时给出 amount（数字）、currency（三个大写字母的币种代码，如 JPY、CNY、USD）、date（YYYY-MM-DD）与 date_type（transaction 表示交易发生日，as_of 表示余额或持仓的截至日）。缺任何一项都不写入。"}
+{"code": "too_many_removals", "file": "MemoryWriter+Memories.swift", "line": 485, "template": "这次运行已经撤下 / 合并了 {} 条记忆，达到上限（{}）。不要再撤下或合并；其余的留到之后的运行。"}
+{"code": "too_many_removals", "file": "MemoryWriter+Memories.swift", "line": 499, "template": "{} 分区在这次运行开始时有 {} 条记忆，一次运行撤下 / 合并掉的不能超过一半。这一条先保留。"}
+{"code": "evidence_draft", "file": "MemoryWriter+Memories.swift", "line": 514, "template": "evidence 里有输入框里尚未发送的草稿（〔输入框〕）。草稿可能被改掉或没有发出，不能作为长期记忆的证据。改为引用发出之后的那条消息；这次运行里还没有发出的，留给之后的运行。"}
+{"code": "not_a_contact", "file": "MemoryWriter+People.swift", "line": 84, "template": "不为只在网页、新闻、文章、视频或公开帖子里出现的人建档案。人物档案只记与用户有实际关系或交流的人。相关的记忆照常保留，不需要关联人物。"}
+{"code": "invalid_connection", "file": "MemoryWriter+People.swift", "line": 89, "template": "connection 必须是 interaction、relationship、content_only 之一。"}
+{"code": "too_many_aliases", "file": "MemoryWriter+People.swift", "line": 93, "template": "一次最多给 {} 个别名。"}
+{"code": "missing_evidence", "file": "MemoryWriter+People.swift", "line": 109, "template": "新建人物必须有依据：在 evidence 里列出内容块（b:…）、感知数据（o:…）或活动记录（a:…），或者在 memories 里列出提到这个人的记忆（m-…）。"}
+{"code": "too_many_new_people", "file": "MemoryWriter+People.swift", "line": 115, "template": "这次运行新建的人物已经到上限（{} 个）。其余的留给之后的运行；已有档案的人可以继续关联。"}
+{"code": "possible_duplicate", "file": "MemoryWriter+People.swift", "line": 125, "template": "已经有同名或同别名的人物档案：{}。名字相同不等于同一个人，请先判断：是同一个人——不要新建，用 link_person_memory 把记忆关联到已有的档案（需要补充称呼时用 update_person）；确定是不同的人——在 distinct_from 里列出这些档案的标识后重试；判断不了——不要新建，也不要关联，这条记忆照常保留。"}
+{"code": "too_many_aliases", "file": "MemoryWriter+People.swift", "line": 164, "template": "一次最多加 {} 个别名。"}
+{"code": "nothing_to_change", "file": "MemoryWriter+People.swift", "line": 176, "template": "这次调用没有改动任何内容，也没有给出新的证据。"}
+{"code": "user_protected", "file": "MemoryWriter+People.swift", "line": 180, "template": null}
+{"code": "missing_evidence", "file": "MemoryWriter+People.swift", "line": 183, "template": "修改人物档案必须给出依据：在 evidence 里列出支持这次修改的内容块（b:…）、感知数据（o:…）或活动记录（a:…）。"}
+{"code": "nothing_to_change", "file": "MemoryWriter+People.swift", "line": 218, "template": "memory_ids 是空的。"}
+{"code": "user_protected", "file": "MemoryWriter+People.swift", "line": 242, "template": "用户亲手解除了这些记忆与 [p:{}] 的关联，你不能再把它们关联到这个人。不要重试，也不要换一种方式关联。"}
+{"code": "not_found", "file": "MemoryWriter+People.swift", "line": 261, "template": "没有这条记忆，或者你无权读取它。"}
+{"code": "user_protected", "file": "MemoryWriter+People.swift", "line": 270, "template": "[{}] 与 [p:{}] 的关联是用户亲手建立的，你不能解除它。不要重试。"}
+{"code": "not_linked", "file": "MemoryWriter+People.swift", "line": 275, "template": "[{}] 本来就没有关联到 [p:{}]。"}
+{"code": "same_person", "file": "MemoryWriter+People.swift", "line": 295, "template": "keep 与 merge 是同一份档案。"}
+{"code": "user_protected", "file": "MemoryWriter+People.swift", "line": 304, "template": "用户已经判断 [p:{}] 与 [p:{}] 不是同一个人。不要再提出合并，也不要把一方的记忆关联到另一方。"}
+{"code": "not_found", "file": "MemoryWriter+People.swift", "line": 326, "template": "没有这个人物，或者你无权读取它。使用 search_person 结果里的标识（p:…）。"}
+{"code": "merged", "file": "MemoryWriter+People.swift", "line": 329, "template": "这份档案已经并入 [p:{}]。请对 [p:{}] 操作。"}
+{"code": "not_found", "file": "MemoryWriter+People.swift", "line": 338, "template": "没有记忆 [{}]，或者你无权读取它。使用 search_memories 结果里的标识。"}
+{"code": "not_active", "file": "MemoryWriter+People.swift", "line": 341, "template": "记忆 [{}] 已经被撤下，不能再关联人物。"}
+{"code": "invalid_attribute", "file": "MemoryWriter+People.swift", "line": 350, "template": "人物档案只接受这些属性：relationship、organization、role、location、note。"}
+{"code": "social_inference", "file": "MemoryWriter+People.swift", "line": 363, "template": "{} 里有对他人性格、动机、情绪或关系好坏的判断。人物档案只写有明确依据的身份信息：这个人是谁、与用户是什么关系、在哪里任职。"}
+{"code": "user_deleted", "file": "MemoryWriter+People.swift", "line": 389, "template": "用户删除过这个名字的人物档案，你不能再用这个名字新建。不要重试；相关的记忆照常保留，不需要关联人物。"}
+{"code": "user_protected", "file": "MemoryWriter+People.swift", "line": 393, "template": null}
+{"code": "evidence_not_found", "file": "MemoryWriter+People.swift", "line": 395, "template": "引用的证据（{}）已经不存在，可能刚被删除。去掉它，或换成仍然存在的证据。"}
+{"code": "not_found", "file": "MemoryWriter+People.swift", "line": 397, "template": "要操作的对象（{}）已经不存在。"}
+{"code": "store_rejected", "file": "MemoryWriter+People.swift", "line": 399, "template": "存储层拒绝了这次写入：{}。"}
+{"code": "access_denied", "file": "MemoryWriter.swift", "line": 299, "template": "这次运行没有读取相关数据的授权，不能完成这次写入。不要重试。"}
+{"code": "user_protected", "file": "MemoryWriter.swift", "line": 387, "template": null}
+{"code": "evidence_not_found", "file": "MemoryWriter.swift", "line": 389, "template": "引用的证据（{}）已经不存在，可能刚被删除。去掉它，或换成仍然存在的证据。"}
+{"code": "not_found", "file": "MemoryWriter.swift", "line": 391, "template": "要修改的对象（{}）已经不存在。"}
+{"code": "store_rejected", "file": "MemoryWriter.swift", "line": 393, "template": "存储层拒绝了这次写入：{}。"}
+{"code": "invalid_privacy_level", "file": "MemoryWriter.swift", "line": 411, "template": "privacy_level 必须是 0、1、2、3 之一。"}
+{"code": "empty_text", "file": "MemoryWriter.swift", "line": 450, "template": "{} 不能为空。"}
+{"code": "invalid_text", "file": "MemoryWriter.swift", "line": 453, "template": "{} 里有控制字符或改变文字方向的不可见字符。去掉它们，只保留正常的文字。"}
+{"code": "text_too_long", "file": "MemoryWriter.swift", "line": 456, "template": "{} 过长：最多 {} 个字符，现在是 {} 个。保留关键的名称、数字与结论，缩短后再写。"}
+{"code": "contains_secret", "file": "MemoryWriter.swift", "line": 459, "template": "{} 里有形似密码、密钥、令牌或银行卡号的内容。这类内容不得写入，去掉后再写。"}
+{"code": "copies_evidence", "file": "MemoryWriter.swift", "line": 469, "template": "{} 的大部分是从证据原文里逐字抄来的。记录应当是整理后的陈述：用自己的话概括，只保留必要的名称、数字与期限。"}
+{"code": "invalid_evidence_ref", "file": "MemoryWriter.swift", "line": 508, "template": "evidence 的第 {} 项不是合法的证据标识。写成 b:数字（内容块）、o:标识（感知数据）或 a:标识（活动记录），标识原样取自读取工具的结果。"}
+{"code": "evidence_not_found", "file": "MemoryWriter.swift", "line": 518, "template": "证据 {} 不存在，或者你无权读取它。只引用你在这次运行里通过读取工具看到的标识。"}
+{"code": "evidence_unverified", "file": "MemoryWriter.swift", "line": 531, "template": "无法确认内容块 b:{}：它不在这次运行已经核对过的感知数据里。把它所在的那条感知数据（get_observation 时用的 o:… 标识）一起写进 evidence。"}
+{"code": "evidence_partially_hidden", "file": "MemoryWriter.swift", "line": 556, "template": "感知数据 o:{} 里有你无权读取的内容，不能整条引用。改为引用其中你读到的具体内容块（b:…），并保留 o:{} 用来定位。"}
+{"code": "evidence_kind_not_allowed", "file": "MemoryWriter.swift", "line": 568, "template": "活动记录不能引用另一条活动记录。活动的证据只能是内容块（b:…）或感知数据（o:…）。"}
+{"code": "evidence_kind_not_allowed", "file": "MemoryWriter.swift", "line": 572, "template": "[a:{}] 是没有模型时自动生成的占位记录，不是证据。引用它背后的感知数据（o:…）或内容块（b:…）。"}
