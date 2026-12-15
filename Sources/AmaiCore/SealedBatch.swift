@@ -366,11 +366,16 @@ public struct RecognitionCompletion: Sendable, Equatable {
     public var image: SealedImage?
     /// 补上的文字所用的 L4 规则版本。nil：没有做 L4 判定，存储把补上的内容按 L4 保存。
     public var l4RulesVersion: String?
+    /// 补写所用的脱敏规则版本（契约字段 5）。nil：没有声明，Host 不检查脱敏版本。
+    public var redactionVersion: Int?
 
-    public init(surfaceId: String, text: SealedText, image: SealedImage? = nil, l4RulesVersion: String?) {
+    public init(
+        surfaceId: String, text: SealedText, image: SealedImage? = nil, l4RulesVersion: String?, redactionVersion: Int? = nil
+    ) {
         self.surfaceId = surfaceId
         self.text = text
         self.image = image
         self.l4RulesVersion = l4RulesVersion
+        self.redactionVersion = redactionVersion
     }
 }

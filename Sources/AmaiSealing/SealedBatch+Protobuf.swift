@@ -473,12 +473,14 @@ extension RecognitionCompletion {
         w.message(2) { text.encode(into: &$0) }
         if let image { w.message(3) { image.encode(into: &$0) } }
         w.string(4, l4RulesVersion ?? "")
+        w.int32(5, redactionVersion ?? 0)
         return w.data
     }
 
     public init(protobuf data: Data, blobs: [String: Data] = [:]) throws {
         var r = ProtobufReader(data)
         var surfaceId = "", l4 = ""
+        var redaction = 0
         var text: SealedText?
         var image: SealedImage?
         while let (f, w) = try r.next() {
@@ -487,10 +489,14 @@ extension RecognitionCompletion {
             case 2: text = try r.message(f, w, SealedText.init(from:))
             case 3: image = try r.message(f, w) { try SealedImage(from: &$0, blobs: blobs) }
             case 4: l4 = try r.string(f, w)
+            case 5: redaction = try r.int32(f, w)
             default: try r.skip(f, w)
             }
         }
         guard let text else { throw ProtobufDecodingError.invalidValue(field: 2) }
-        self.init(surfaceId: surfaceId, text: text, image: image, l4RulesVersion: l4.isEmpty ? nil : l4)
+        self.init(
+            surfaceId: surfaceId, text: text, image: image, l4RulesVersion: l4.isEmpty ? nil : l4,
+            redactionVersion: redaction == 0 ? nil : redaction
+        )
     }
 }

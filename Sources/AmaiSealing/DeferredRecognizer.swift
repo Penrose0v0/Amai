@@ -347,7 +347,8 @@ public actor DeferredRecognizer {
     func gaveUp(_ task: DeferredRecognitionTask, _ state: SealedText.State, _ reason: String, only targets: Set<String>? = nil) -> [RecognitionCompletion] {
         task.targets.filter { targets?.contains($0.observationId) ?? true }.map {
             RecognitionCompletion(
-                surfaceId: $0.observationId, text: SealedText(state: state, reason: reason), l4RulesVersion: deps.sealer.detector?.version
+                surfaceId: $0.observationId, text: SealedText(state: state, reason: reason), l4RulesVersion: deps.sealer.detector?.version,
+                redactionVersion: deps.sealer.redactor.version
             )
         }
     }

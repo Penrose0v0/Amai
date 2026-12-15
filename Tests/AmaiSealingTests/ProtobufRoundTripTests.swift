@@ -86,7 +86,7 @@ import Testing
     static let handmadeCompletion = RecognitionCompletion(
         surfaceId: uid(103).uuidString,
         text: SealedText(state: .fresh, blocks: [SealedTextBlock(text: "Reading list", box: OCRBox(x: 0.05, y: 0.1, width: 0.5, height: 0.1), confidence: 80)]),
-        image: .encoded(fakeImage("deferred", state: .noneNeeded, regions: 0)), l4RulesVersion: "rules-2"
+        image: .encoded(fakeImage("deferred", state: .noneNeeded, regions: 0)), l4RulesVersion: "rules-2", redactionVersion: 2
     )
 
     @Test("a handmade batch with every field set survives the round trip field by field")

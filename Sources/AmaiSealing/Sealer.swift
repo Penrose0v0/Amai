@@ -153,7 +153,7 @@ public struct Sealer: Sendable {
             RecognitionCompletion(
                 surfaceId: target.surfaceId,
                 text: Self.sealText(result, state: .fresh, redactor: redactor, check: Self.check(detector, in: target.context)),
-                l4RulesVersion: detector?.version
+                l4RulesVersion: detector?.version, redactionVersion: redactor.version
             )
         }
     }
