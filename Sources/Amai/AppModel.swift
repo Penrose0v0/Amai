@@ -9,6 +9,7 @@ import AmaiAssistant
 import AmaiBridge
 import AmaiPrivacy
 import AmaiCloud
+import AmaiHostReadPath
 import AmaiInference
 import AmaiMemory
 import AmaiMemoryUI
@@ -115,6 +116,10 @@ final class AppModel {
     /// 记忆语义检索用的本地向量模型（可选，用户在「助手」设置里下载后生效）。
     let memoryEmbedder = MLXTextEmbedder()
     private var pollTask: Task<Void, Never>?
+
+    /// 阶段 4 的读路径（开关 `hostReadPath`，默认关闭，`HostReadPathSetting`）：打开时主窗口与隐私设置页经协议读写同机的 Go Host；
+    /// 采集、入库、记忆生成与助手仍在进程内。关闭时为 nil，界面走进程内的实现。
+    let hostReadPath: HostReadPath?
 
     /// 开发用的隔离预览模式（`--memory-preview <目录>`）：只打开主窗口浏览该目录下自己的主数据库（合成数据）。
     let isMemoryPreview: Bool
@@ -322,6 +327,7 @@ final class AppModel {
         self.modelTag = config.extraction.modelTag
         self.modelInstalled = LocalInferenceBackend.isInstalled(tag: config.extraction.modelTag)
         self.isMemoryPreview = preview != nil
+        self.hostReadPath = HostReadPathSetting.load()?.makeReadPath()
         self.isPreparingPreview = preview != nil && observationStore != nil
         // 引导只在服务就绪时出现：等待升级的安装先走升级流程，完成并重新启动之后再判断。
         self.showsOnboarding = preview == nil
@@ -891,6 +897,23 @@ final class AppModel {
         }
     }
 
+    /// 读路径经 Host 时的"识别人物"：由 Host 的记忆生成运行。结论的说法与 `identifyPeople` 相同。
+    func identifyPeopleOnHost() async -> String? {
+        guard let hostReadPath else { return await identifyPeople() }
+        do {
+            switch try await hostReadPath.identifyPeople() {
+            case .completed: return nil
+            case .incomplete: return String(localized: "这次识别没有做完，已经关联的部分保留着。可以再运行一次继续。")
+            case .busy: return String(localized: "Amai 正在整理记忆，稍后再试。")
+            case .modelUnavailable: return String(localized: "记忆生成的模型现在不可用。请在设置里检查模型。")
+            case .generationDisabled: return String(localized: "记忆生成没有开启。在设置里开启之后才能识别人物。")
+            case .failed: return String(localized: "识别人物没有成功。")
+            }
+        } catch {
+            return String(localized: "识别人物没有成功。")
+        }
+    }
+
     /// 助手读到未分类内容之前的按需分类：与对外 MCP 相同，用 Memory 层的分类器，只在用户授权了这个云端模型时调用（ADR-0015）。
     /// 助手在等回答，单次请求最多等 30 秒；超时、失败的部分保持未分类，助手读不到。
     private func makeAssistantClassification(_ store: AmaiDatabase) -> AssistantClassification {
@@ -1256,6 +1279,17 @@ final class AppModel {
 
     /// 主窗口"屏幕记录"页的模型。主数据库不可用时为 nil。
     @ObservationIgnored private(set) lazy var observationBrowser: ObservationBrowserModel? = {
+        if let hostReadPath {
+            var env = ObservationBrowserEnvironment.host(hostReadPath)
+            // 删除：先删这台设备上的（原始缓冲、本机主数据库、助手的检索索引，与开关关闭时相同），再删 Host 上的。
+            // 删除从不因为开关而变弱；界面显示 Host 的删除结果。
+            env.erase = { [weak self] from, to in
+                guard let self else { return EraseReport() }
+                _ = try await self.eraseFromBrowser(from: from, to: to)
+                return try await hostReadPath.eraseRange(from: from, to: to)
+            }
+            return ObservationBrowserModel(env: env)
+        }
         guard let database = observationStore else { return nil }
         var env = ObservationBrowserEnvironment.database(database)
         env.erase = { [weak self] from, to in
@@ -1289,6 +1323,16 @@ final class AppModel {
     }
 
     @ObservationIgnored private(set) lazy var memoryManagementEnvironment: MemoryManagementEnvironment? = {
+        if let hostReadPath {
+            var env = MemoryManagementEnvironment.host(
+                hostReadPath, isPreview: false, reservedExportDirectories: [memoryRoot],
+                openEvidence: { [weak self] destination in self?.openEvidence(destination) }
+            )
+            env.recordingStatus = { [weak self] in await self?.recordingStatus() }
+            // 删除记忆或活动不需要清理本机助手的检索索引：删的是 Host 上的数据，本机主数据库没有变。
+            env.people?.identify = isMemoryPreview ? Self.previewIdentify() : { [weak self] in await self?.identifyPeopleOnHost() }
+            return env
+        }
         guard let database = observationStore else { return nil }
         var env = MemoryManagementEnvironment.database(
             database, isPreview: false, markdownLanguage: memoryLanguage,
@@ -1336,13 +1380,22 @@ final class AppModel {
             let mode = args.firstIndex(of: "--preview-recording").flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil }
             return RecordingStatus(isPaused: mode == "paused", generationEnabled: mode != "generation-off")
         }
-        guard let observationStore else { return nil }
         let isPaused: Bool
         switch status?.state {
         case .paused, .stopped, .permissionMissing: isPaused = true
         // 还在启动时不下结论。
         case .running, .error, nil: isPaused = false
         }
+        // 读路径经 Host 时，活动页显示的是 Host 的活动：记忆生成的开关与进度也取 Host 的。暂停与否是这台设备的采集状态。
+        if let hostReadPath {
+            guard let host = try? await hostReadPath.status() else { return nil }
+            let generation = host.memoryGeneration
+            return RecordingStatus(
+                isPaused: isPaused, generationEnabled: generation.enabled,
+                processedUntil: generation.hasProcessedUntil ? generation.processedUntil.date : nil
+            )
+        }
+        guard let observationStore else { return nil }
         var processed: Date?
         for cursor in [MemoryGenerationRunner.incrementalCursor, MemoryGenerationRunner.fallbackIncrementalCursor] {
             if let time = try? await observationStore.cursor(cursor) { processed = max(processed ?? time, time) }
@@ -1361,6 +1414,13 @@ final class AppModel {
         let engine: @Sendable () async -> MemoryEngineKind? = { [weak self] in await self?.memoryEngineKind }
         let loadImages: @Sendable () async throws -> Bool = { [weak self] in await self?.configuration.observations.cloudEngineImages ?? false }
         let saveImages: @Sendable (Bool) async throws -> Void = { [weak self] allowed in try await self?.applyCloudEngineImages(allowed) }
+        if let hostReadPath {
+            var env = PrivacySettingsEnvironment.host(hostReadPath, memoryEngine: { [weak self] in await self?.hostMemoryEngineKind() })
+            // 界面接口里画面的保留方式是同步的存储值，读不到 Host 的设置：仍显示本机配置（差异见 host-client-architecture §8.7）。
+            let observations = configuration.observations
+            env.imageRetention = !observations.storesImages ? .notStored : observations.imageRetentionDays.map { .days($0) } ?? .forever
+            return PrivacySettingsModel(env: env)
+        }
         guard let database = observationStore else {
             return PrivacySettingsModel(env: .unavailable(
                 .unusable,
@@ -1380,6 +1440,19 @@ final class AppModel {
     /// 记忆生成用的是本机模型还是云端模型（设置页据此说明数据会不会离开这台 Mac）。
     private var memoryEngineKind: MemoryEngineKind {
         consolidationModel.mode.isCloud ? .cloud(name: consolidationModel.mode.title) : .onDevice
+    }
+
+    /// Host 的记忆生成引擎：名称沿用本机的说法（来源的标题），不显示 Host 的主体名。
+    private func hostMemoryEngineKind() async -> MemoryEngineKind? {
+        guard let hostReadPath, let settings = try? await hostReadPath.settings() else { return nil }
+        guard settings.memoryEngine.cloud else { return .onDevice }
+        let mode: ConsolidationModelConfiguration.Mode? = switch settings.settings.memoryModel.source {
+        case .apiKey: .apiKey
+        case .chatgptPlan: .chatgptPlan
+        case .claudeCode: .claudeCode
+        default: nil
+        }
+        return .cloud(name: mode?.title ?? settings.memoryEngine.principalName)
     }
 
     private func saveObservationConfiguration(_ change: (inout ObservationConfiguration) -> Void) throws {
@@ -1521,7 +1594,10 @@ final class AppModel {
         if let coordinator { status = await coordinator.status() }
         await scanMemoryGeneration()
         // 统计要数表，不必每 2 秒做一次。
-        if let observationStore, Date().timeIntervalSince(lastObservationScan) > 30 {
+        if let hostReadPath, Date().timeIntervalSince(lastObservationScan) > 30 {
+            lastObservationScan = Date()
+            observationStatistics = try? await hostReadPath.statistics()
+        } else if let observationStore, Date().timeIntervalSince(lastObservationScan) > 30 {
             lastObservationScan = Date()
             observationStatistics = try? await observationStore.statistics()
         }

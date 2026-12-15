@@ -132,6 +132,16 @@ let package = Package(
             dependencies: ["AmaiCore", "AmaiProtocol", .product(name: "SwiftProtobuf", package: "swift-protobuf")]
         ),
 
+        // 阶段 4 的读路径：界面接口（AmaiMemoryUI 的四组闭包）的协议实现，把 Host 的回复还原成存储层的类型交给不变的界面代码。
+        // 导出在这台设备上落盘（冲突判定与进程内相同）。读取方清单见 host-client-architecture §8.7。
+        .target(
+            name: "AmaiHostReadPath",
+            dependencies: [
+                "AmaiCore", "AmaiHostClient", "AmaiProtocol", "AmaiStore", "AmaiMemoryUI", "AmaiMemoryMigration",
+                .product(name: "SwiftProtobuf", package: "swift-protobuf"),
+            ]
+        ),
+
         // Bridge（ADR-0013）：进程内的入库路径——批次先经 AmaiSealing 封装，再交给主数据库；图像队列、旧缓冲供数；
         // 事后识别的补写在这里入库（实现 `RecognitionCompletionSink`）。
         // 只面向 AmaiCore 的契约（PerceptionReading、TextRecognizer），不依赖感知层的实现与任何模型。
@@ -241,6 +251,8 @@ let package = Package(
                 "AmaiMemoryMigration",
                 // 安装状态的判定与旧版数据的应用内迁移。
                 "AmaiUpgrade",
+                // 阶段 4 的读路径（开关 hostReadPath，默认关闭）：界面经协议读写同机的 Go Host。
+                "AmaiHostClient", "AmaiHostReadPath",
             ]
         ),
 
@@ -342,6 +354,8 @@ let package = Package(
             dependencies: [
                 "AmaiBenchmark", "AmaiQAEval", "AmaiPerception", "AmaiBridge", "AmaiStore", "AmaiAgent", "AmaiMemoryEval", "AmaiPrivacyEval", "AmaiPrivacy",
                 "AmaiProtocol",
+                // 读路径的对照测试：同一份数据经进程内实现与协议实现（起真实的 Go Host）取数。
+                "AmaiHostClient", "AmaiHostReadPath", "AmaiMemoryUI", "AmaiMemoryMigration",
             ],
             // 参照结果（改造前的 harness 产出）是数据文件，测试按路径读取，不作为资源打包。
             exclude: ["Fixtures"]
