@@ -15,7 +15,7 @@ Amai 是一个 **Ambient Personal AI**：在后台持续理解用户的日常活
 
 产品定位不限定平台。当前实现与发布版本运行在 macOS（Apple Silicon）上；其他平台处于调研阶段（iOS 屏幕采集见 [references/ios-screen-capture.md](references/ios-screen-capture.md)），尚无承诺。
 
-### 市场位置（2026-10-19，详见 [references/competitors.md](references/competitors.md)）
+### 市场位置（2026-10-19，依据作者本地的竞品调研 `references/competitors.md`，该文件不入库）
 
 - Rewind 已于 2025-12 随 Limitless 被 Meta 收购而关停；Screenpipe 转向企业工作流并改为 source-available；Dayflow 只做工作日志；Ambi 刚公测，以云端语音为核心，屏幕感知与长期记忆停留在宣称层面。
 - 当前平台 macOS 上目前没有在售的"本地优先 + 多模态 + 用户可读可编辑的长期记忆"消费产品。这是 Amai 的空位。
@@ -39,7 +39,7 @@ MVP 阶段的首要用户是项目作者本人，产品决策以"作者每天愿
 | 长期画像 | 系统逐步形成对用户偏好、习惯、目标的稳定理解 | 「记忆」页的综合（general） |
 | 隐私可控 | 数据保存在本机，用户随时暂停、检查、删除；发给云端模型与外部 Agent 的范围由用户决定 | 采集控制、「屏幕记录」页、时间段删除、隐私等级与授权 |
 | 上下文可被使用 | 内置助手结合当前屏幕与记忆回答问题；外部 Agent 在授权范围内读取记忆，用户不必反复解释背景 | 内置助手、只读 MCP Server |
-| 为未来 Agent 打基础 | 记忆是未来主动式助手的"地基"，不是终点 | 带访问主体的只读接口 |
+| 为各类个人 AI 应用提供基础 | 记忆是通用的个人上下文，可供用户选择的助手、Agent 与其他应用在授权范围内使用 | 带访问主体的只读接口 |
 
 ## 4. 产品原则
 
