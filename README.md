@@ -9,9 +9,7 @@
 
 **Ambient Personal AI**
 
-Every AI assistant starts by asking you to explain yourself again.<br>
-Amai follows your day-to-day activity in the background and builds up personal context<br>
-that its built-in assistant and your other AI agents can use. Local first, open source, under your control.
+An open-source app that uses continuous ambient perception to build and organize your personal memory, giving the AI tools you use the context they need to understand you.
 
 [![Release](https://img.shields.io/github/v/release/Penrose0v0/Amai?label=release&color=2f6feb)](https://github.com/Penrose0v0/Amai/releases/latest)
 [![macOS 15+](https://img.shields.io/badge/macOS-15%2B-000000?logo=apple&logoColor=white)](#requirements)
@@ -40,25 +38,19 @@ Or download the zip from [GitHub Releases](https://github.com/Penrose0v0/Amai/re
 
 ## Why Amai
 
-Most AI assistants know only what you type into them. Each new chat, and each new tool, starts with the same paragraph about what you are working on, what you decided last week and what is on your screen right now.
+As AI becomes part of everyday life, what it knows about you shouldn't come only from what you choose to tell it. It can build up naturally from your daily activity. The devices and apps you use, and the knowledge, experiences and decisions that come out of using them, can all help an AI understand you.
 
-Amai is an Ambient Personal AI that builds this context for you. It keeps up with what you do, turns it into an activity log and long-term memory, and makes that memory available where you need it: in its own assistant, and in the agents you already use.
+At the same time, personal data is scattered across devices, apps and services, which makes it hard to manage in one place or use freely. Whatever understanding an AI builds up about you also tends to be tied to one platform.
 
-| | |
-|---|---|
-| 🌙 **Ambient** | No journaling, no prompts. Amai records what is on your screen and writes the activity log itself. |
-| 🧠 **Continuous context** | Daily activity becomes long-term memory of your projects, decisions, habits, goals and the people you work with, so context carries over from one day to the next. |
-| 💬 **Built-in assistant** | One shortcut opens a chat that already knows what is on your screen and can answer from your memory, with sources. |
-| 🤖 **Agent ready** | A read-only MCP server lets Claude Desktop, Claude Code and other agents search your memory, within the access you grant each of them. |
-| 🔒 **Local first** | Everything Amai records is stored in a database on your Mac. The model that turns it into memory is your choice: a local model, or a cloud service after you confirm what will be sent. |
-| 📝 **Yours to read and export** | You browse, edit and delete memory in the app. A Markdown copy in `~/.amai/memory` is refreshed every 10 minutes, and you can export Markdown or JSON at any time. |
-| 🔍 **Traceable** | Every remembered item links back to the activities and screen records it came from. |
+Amai aims to use continuous ambient perception to build a personal data layer that is independent of any particular app or AI service. You accumulate, manage and use your own data, and you decide which AI tools and apps can see what.
+
+We want AI's understanding of each person to keep growing, without it becoming the exclusive asset of any single platform.
 
 ## Features
 
 These are the features in **v0.3.0**.
 
-The main window has three pages, one for each layer of what Amai keeps: **Activity** (what you did), **Memory** (what Amai learned from it) and **Screen History** (what Amai actually saw).
+The main window has three pages, one for each layer of what Amai keeps: **Activity** (what you did), **Memory** (what Amai learned from it) and **Screen History** (what Amai actually saw). Memory is put to use by the [built-in assistant](#built-in-assistant) and, through a read-only MCP server, by [other AI agents](#connect-your-ai-agents-mcp).
 
 ### Activity
 
@@ -85,7 +77,7 @@ After each day ends, Amai updates long-term memory in six areas: **General**, **
 - You can add, edit, confirm, retire and delete items, and change how private each one is. Items you wrote, edited or confirmed are protected: Amai will not rewrite or remove them.
 - Earlier versions of an item are kept as history.
 - Social memory is organized by person. Amai never merges two people on its own; it can suggest a merge, and you decide. A merge can be undone.
-- A Markdown copy of your memory is written to `~/.amai/memory` every 10 minutes. It is an export: editing those files does not change your memory, and a file you have edited is never overwritten.
+- A Markdown copy of your memory is written to `~/.amai/memory` every 10 minutes. It is an export: editing those files does not change your memory, and a file you have edited is never overwritten. You can also export Markdown or JSON at any time.
 
 <table>
   <tr>
@@ -129,7 +121,7 @@ Capturing the screen and reading its text needs no model. A model is used for tw
 - **ChatGPT subscription**: through the official *Sign in with ChatGPT*.
 - **Claude subscription**: through the Claude Code you are signed in to on this Mac.
 
-With any of the three cloud sources, the memory model reads your screen records directly, so Amai shows what will be sent and asks you to confirm before it is ever called (see [Privacy](#privacy)). You can also leave the choice for later: Amai then only keeps screen history and generates no memory until you pick a model in Settings.
+With any of the three cloud sources, the memory model reads your screen records directly, so Amai shows what will be sent and asks you to confirm before it is ever called (see [Privacy and control](#privacy-and-control)). You can also leave the choice for later: Amai then only keeps screen history and generates no memory until you pick a model in Settings.
 
 What has been validated: as of 2026-12-06, memory generation has been run on real data over a long period only with the Claude subscription (Claude Code, Sonnet). The local model, API key and ChatGPT subscription paths are implemented and will be exercised in a final verification pass before the release; no results are available yet.
 
@@ -178,21 +170,34 @@ flowchart LR
 
 More detail: [architecture](docs/architecture.md) · [memory system](docs/memory.md).
 
-## Privacy
+## Privacy and control
 
-Amai sees your screen, so privacy is built into the design rather than added as a setting.
+Amai sees your screen, so privacy is part of the design rather than a setting added later. The design has three parts: keep high-risk content out of the record, send nothing off your Mac without your confirmation, and leave you in control of what is kept and who may read it.
+
+### What is recorded
 
 - **What is kept, and for how long.** Screen text is kept on your Mac until you delete it (you can set a retention period in Settings → Privacy). Screenshots are kept for 30 days by default, with sensitive content blacked out before they are saved. The unredacted raw screen buffer is temporary: at most 72 hours or 2 GB, whichever comes first.
 - **Sensitive moments are skipped.** Nothing is captured while you type into a password field. Password managers (1Password, Bitwarden, KeePassXC, Keychain Access), other apps you exclude and private browsing windows are blacked out. If an exclusion can't be confirmed, the frame is dropped.
 - **Keystrokes are never recorded.** Amai notes only that there was activity, app switches and how long you have been idle.
 - **Credentials are masked** in screen text before it is saved, and logs contain counts and timings only, never screen content.
+- **The assistant reads the screen only when you open it.** It follows the same exclusions as background capture, so it refuses while a password field or an excluded app is in front. Amai does not monitor the keyboard or your selections.
+
+### What leaves your Mac
+
 - **With a local memory model, nothing leaves your Mac.**
 - **With a cloud memory model, screen text is sent to the service you chose.** To generate memory, the model searches and reads your screen records: on-screen text, window titles and app names, along with existing activities and memory, may be sent to that service. Never sent: passwords, keys, tokens and other credentials, and the contents of password managers. Screenshots are sent only if you allow images for the cloud model in Settings → Privacy, which is off by default. You confirm this once per model, and again if you change the model. If a cloud call fails, Amai does not fall back to another model.
-- **Privacy levels.** Content that must never go to a cloud model (credentials, password managers) is detected by local rules before it is stored. Everything else gets a level that decides how far it may be opened to external agents; unclassified content is not opened to them at all. You can change any level.
 - **A cloud assistant sends only what a conversation needs.** If you pick a cloud model for the assistant, Amai shows what will be sent and asks you to confirm once: your questions and the conversation, selected text, the current app name and on-screen text, a screenshot only when you attach one, and memory retrieved from the areas you allow. This happens only while you use the assistant. With a local model, none of it leaves your device.
-- **The assistant reads the screen only when you open it.** It follows the same exclusions as background capture, so it refuses while a password field or an excluded app is in front. Amai does not monitor the keyboard or your selections.
+- **External agents read only what you grant.** What an agent reads through MCP goes to that agent's model provider; see [Connect your AI agents](#connect-your-ai-agents-mcp).
 - **Amai's own connections.** Besides the cloud services you choose, Amai connects only to Hugging Face to download models and to GitHub every 6 hours to check for a new version, which sends no personal data.
-- **You can see and delete everything.** Browse what was recorded in Screen History, delete any time range, edit or delete any memory item, delete assistant conversations in Settings, and pause from the menu bar.
+
+### What you control
+
+- **Recording.** Nothing is recorded until you finish onboarding, the menu bar icon always shows whether Amai is recording, and you can pause at any time.
+- **Which model sees your data.** No model source is preselected, for memory or for the assistant. Without a memory model, Amai only keeps screen history.
+- **Privacy levels.** Content that must never go to a cloud model (credentials, password managers) is detected by local rules before it is stored. Everything else gets a level that decides how far it may be opened to external agents; unclassified content is not opened to them at all. You can change any level.
+- **Who may read what.** Each external agent reads only the areas and privacy levels you grant it, enforced by the database rather than left to the agent. The assistant reads only the memory areas you allow.
+- **Correcting and deleting.** Browse what was recorded in Screen History and delete any time range, edit or delete any memory item, and delete assistant conversations in Settings.
+- **Keeping a copy.** Everything is in a database on your own disk (see [Your data](#your-data)). Memory is also exported as Markdown that you can grep, version and back up however you like.
 
 ## Connect your AI agents (MCP)
 
@@ -238,7 +243,6 @@ The server never changes your memory. Whatever an agent reads is sent to that ag
 - **Ask without setting the scene.** Open the assistant over whatever you are working on. It already has the screen, your selection and your memory.
 - **Handle text where it is.** Select a paragraph in any app and translate, polish, explain or summarize it without switching windows.
 - **Give agents real context.** Let Claude look up your current projects and goals before it answers, without pasting them in.
-- **Own your history.** Your memory is in a database on your own disk, with a Markdown copy you can grep, version and back up however you like.
 
 ## Install
 
@@ -385,6 +389,7 @@ Sources/
 
 | Document | Contents |
 |---|---|
+| [docs/vision.md](docs/vision.md) | Long-term vision, mission and core principles |
 | [docs/product.md](docs/product.md) | Product definition and scope |
 | [docs/architecture.md](docs/architecture.md) | Modules, data flow and storage layout |
 | [docs/memory.md](docs/memory.md) | Memory system: generation rules, Markdown export format, migration |
