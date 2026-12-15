@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -189,11 +190,14 @@ func readFrame(r *bufio.Reader) ([]byte, error) {
 	}
 }
 
-// frameInfo 是一条帧里转发需要知道的部分：请求的 id（回错误用）、方法名、声明的协议版本。
+// frameInfo 是一条帧里转发需要知道的部分：请求的 id（回错误用）、方法名、声明的协议版本，
+// 以及单条消息时 2026-07-28 的标准请求头要带的名称（tools/call、prompts/get 的 name，resources/read 的 uri）。
 type frameInfo struct {
 	ids     []json.RawMessage
 	methods []string
 	version string
+	name    string
+	hasName bool
 }
 
 func inspectFrame(frame []byte) frameInfo {
@@ -202,6 +206,8 @@ func inspectFrame(frame []byte) frameInfo {
 		Method string          `json:"method"`
 		Params struct {
 			Meta map[string]any `json:"_meta"`
+			Name *string        `json:"name"`
+			URI  *string        `json:"uri"`
 		} `json:"params"`
 	}
 	var messages []message
@@ -224,7 +230,53 @@ func inspectFrame(frame []byte) frameInfo {
 			info.version = v
 		}
 	}
+	if len(messages) == 1 {
+		switch m := messages[0]; m.Method {
+		case "tools/call", "prompts/get":
+			if m.Params.Name != nil {
+				info.name, info.hasName = *m.Params.Name, true
+			}
+		case "resources/read":
+			if m.Params.URI != nil {
+				info.name, info.hasName = *m.Params.URI, true
+			}
+		}
+	}
 	return info
+}
+
+// standardHeadersVersion 是要求标准请求头（Mcp-Method、Mcp-Name）的第一个协议版本（SEP-2243）。
+// 版本是 YYYY-MM-DD，按字符串比较即按时间比较。
+const standardHeadersVersion = "2026-07-28"
+
+// setStandardHeaders 给 2026-07-28 起的单条请求加上 Mcp-Method 与（需要时）Mcp-Name：Streamable HTTP 的服务端
+// 用它们路由，缺了会以 -32020 拒绝。客户端经 stdio 发来的帧里没有 HTTP 头，由转发进程按消息本身补上。
+// 批量的帧不加（2026-07-28 不再支持批量）。
+func setStandardHeaders(header http.Header, info frameInfo, version string) {
+	if version < standardHeadersVersion || len(info.methods) != 1 || info.methods[0] == "" {
+		return
+	}
+	header.Set("Mcp-Method", info.methods[0])
+	if info.hasName {
+		header.Set("Mcp-Name", headerSafe(info.name))
+	}
+}
+
+// headerSafe 与 SEP-2243 的规则相同：非可见 ASCII、首尾空白、或本身像是已编码的值时，包成 =?base64?…?=。
+func headerSafe(value string) string {
+	needs := value != "" && (value[0] == ' ' || value[0] == '\t' || value[len(value)-1] == ' ' || value[len(value)-1] == '\t')
+	for _, c := range value {
+		if c < 0x20 || c > 0x7E {
+			needs = true
+		}
+	}
+	if strings.HasPrefix(value, "=?base64?") && strings.HasSuffix(value, "?=") {
+		needs = true
+	}
+	if !needs {
+		return value
+	}
+	return "=?base64?" + base64.StdEncoding.EncodeToString([]byte(value)) + "?="
 }
 
 func (f *forwarder) forward(ctx context.Context, frame []byte) {
@@ -247,6 +299,7 @@ func (f *forwarder) forward(ctx context.Context, frame []byte) {
 	if version != "" {
 		request.Header.Set("MCP-Protocol-Version", version)
 	}
+	setStandardHeaders(request.Header, info, version)
 	response, err := f.client.Do(request)
 	if err != nil {
 		if ctx.Err() != nil {
