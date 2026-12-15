@@ -37,8 +37,9 @@ public struct PrivacySettingsEnvironment: Sendable {
     /// 是否允许把图像发给云端引擎。默认关闭。
     public var loadCloudEngineImages: @Sendable () async throws -> Bool
     public var saveCloudEngineImages: @Sendable (Bool) async throws -> Void
-    /// 屏幕画面（脱敏后的图像）的保留方式。只读展示：期限保存在配置文件里。App 没有提供时不显示这一行。
-    public var imageRetention: ImageRetention?
+    /// 屏幕画面（脱敏后的图像）的保留方式。只读展示：期限保存在配置文件里（经 Host 时是 Host 的设置）。
+    /// 与其他设置一样在 `load()` 时读取（经 Host 时要走一次网络）。App 没有提供、或读取失败时不显示这一行。
+    public var imageRetention: (@Sendable () async throws -> ImageRetention)?
 
     /// 屏幕画面的保留方式。
     public enum ImageRetention: Sendable, Equatable {
@@ -295,8 +296,8 @@ public final class PrivacySettingsModel {
 
     private let env: PrivacySettingsEnvironment
 
-    /// 屏幕画面的保留方式（只读）。
-    public var imageRetention: PrivacySettingsEnvironment.ImageRetention? { env.imageRetention }
+    /// 屏幕画面的保留方式（只读）。读到之前、App 没有提供或读取失败时为 nil。
+    public private(set) var imageRetention: PrivacySettingsEnvironment.ImageRetention?
 
     public init(env: PrivacySettingsEnvironment) {
         self.env = env
@@ -335,6 +336,7 @@ public final class PrivacySettingsModel {
         } catch {
             retention = .failed(ObservationUIError(error))
         }
+        imageRetention = try? await env.imageRetention?()
     }
 
     // MARK: 记忆生成引擎

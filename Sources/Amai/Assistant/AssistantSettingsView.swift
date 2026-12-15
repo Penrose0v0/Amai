@@ -81,11 +81,11 @@ private struct ModelChoiceEditor: View {
                 }
             case .anthropic:
                 TextField("模型", text: text(\.anthropicModel), prompt: Text(verbatim: AnthropicClient.defaultModel))
-                accountNote(model.keychain.apiKey(for: .anthropic) != nil)
+                accountNote(model.hasAPIKey(for: .anthropic))
             case .openai:
                 TextField("模型", text: text(\.openaiModel), prompt: Text(verbatim: "gpt-…"))
                 TextField("接口地址", text: text(\.openaiBaseURL))
-                accountNote(model.keychain.apiKey(for: .openai) != nil)
+                accountNote(model.hasAPIKey(for: .openai))
             case .chatgpt:
                 TextField("模型", text: text(\.chatgptModel))
                 accountNote(model.chatGPTStatus?.signedIn == true)

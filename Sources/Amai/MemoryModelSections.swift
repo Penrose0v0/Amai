@@ -58,7 +58,7 @@ struct MemoryModelSections: View {
         .onChange(of: draft.mode) { onModeChange() }
         .alert("把屏幕文字发给 \(draft.serviceName)？", isPresented: $confirmCloud) {
             Button("取消", role: .cancel) {}
-            Button("确认并应用") { Task { await apply(confirming: model.cloudEngine(for: draft)?.principal) } }
+            Button("确认并应用") { Task { await apply(confirming: await model.cloudEngine(for: draft)?.principal) } }
         } message: {
             Text(Self.privacyNote(draft))
         }
@@ -153,7 +153,8 @@ struct MemoryModelSections: View {
             if let stored = storedKeys[draft.provider] {
                 LabeledContent("已保存") {
                     HStack(spacing: 10) {
-                        Text(KeychainStore.masked(stored)).foregroundStyle(.secondary)
+                        // 已经是掩码（`AppModel.storedAPIKeys`）：明文不进界面的状态。
+                        Text(verbatim: stored).foregroundStyle(.secondary)
                         Button("删除", role: .destructive) { deleteKey() }
                     }
                 }
@@ -169,7 +170,11 @@ struct MemoryModelSections: View {
         } header: {
             Text("API Key")
         } footer: {
-            Text("保存在 macOS 钥匙串中。")
+            if model.hostReadPath != nil {
+                Text("保存在 Amai Host 的凭据存储中，不留在这台 Mac 上。")
+            } else {
+                Text("保存在 macOS 钥匙串中。")
+            }
         }
     }
 
@@ -355,33 +360,42 @@ struct MemoryModelSections: View {
         }
     }
 
+    /// 已保存的 Key 的掩码（预览模式不读钥匙串；开关 hostReadPath 打开时读 Host 的凭据存储）。
     private func refreshStoredKeys() {
-        // 预览模式不读钥匙串。
-        guard !model.isMemoryPreview else { return }
-        var keys: [CloudProvider: String] = [:]
-        for provider in CloudProvider.allCases {
-            if let key = model.keychain.apiKey(for: provider) { keys[provider] = key }
-        }
-        storedKeys = keys
+        Task { storedKeys = await model.storedAPIKeys() }
     }
 
     private func saveKey() {
-        do {
-            try model.keychain.setAPIKey(keyInput, for: draft.provider)
-            keyInput = ""
-            refreshStoredKeys()
-            message = String(localized: "\(draft.provider.displayName) API Key 已保存到钥匙串")
-            if model.consolidationModel.mode == .apiKey { Task { _ = await model.applyConsolidationModel(model.consolidationModel) } }
-        } catch {
-            message = String(localized: "保存 Key 失败：\(String(describing: error))")
+        let key = keyInput
+        let provider = draft.provider
+        Task {
+            do {
+                try await model.saveAPIKey(key, for: provider)
+                keyInput = ""
+                storedKeys = await model.storedAPIKeys()
+                message = model.hostReadPath != nil
+                    ? String(localized: "\(provider.displayName) API Key 已保存到 Amai Host")
+                    : String(localized: "\(provider.displayName) API Key 已保存到钥匙串")
+                // 本机：重新同步引擎授权。经 Host 时 Host 换了凭据会自己重建模型。
+                if model.hostReadPath == nil, model.consolidationModel.mode == .apiKey {
+                    _ = await model.applyConsolidationModel(model.consolidationModel)
+                }
+            } catch {
+                message = String(localized: "保存 Key 失败：\(String(describing: error))")
+            }
         }
     }
 
     private func deleteKey() {
-        try? model.keychain.deleteAPIKey(for: draft.provider)
-        refreshStoredKeys()
-        message = String(localized: "已删除 \(draft.provider.displayName) API Key")
-        if model.consolidationModel.mode == .apiKey { Task { _ = await model.applyConsolidationModel(model.consolidationModel) } }
+        let provider = draft.provider
+        Task {
+            await model.deleteAPIKey(for: provider)
+            storedKeys = await model.storedAPIKeys()
+            message = String(localized: "已删除 \(provider.displayName) API Key")
+            if model.hostReadPath == nil, model.consolidationModel.mode == .apiKey {
+                _ = await model.applyConsolidationModel(model.consolidationModel)
+            }
+        }
     }
 
     private func signInChatGPT() {
@@ -456,11 +470,14 @@ struct MemoryModelSections: View {
 
     private func save() {
         // 云端模型：还没有对这一个模型确认过发送范围时先确认（换了模型要重新确认）。
-        if let engine = model.cloudEngine(for: draft),
-           model.memoryGenerationConfiguration.confirmedCloudEngine != engine.principal {
-            confirmCloud = true
-        } else {
-            Task { await apply(confirming: nil) }
+        let config = draft
+        Task {
+            if let engine = await model.cloudEngine(for: config),
+               model.memoryGenerationConfiguration.confirmedCloudEngine != engine.principal {
+                confirmCloud = true
+            } else {
+                await apply(confirming: nil)
+            }
         }
     }
 

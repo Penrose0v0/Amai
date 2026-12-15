@@ -159,7 +159,7 @@ enum ObservationUIFixture {
             memoryEngine: { engine },
             loadCloudEngineImages: { retention.engineImages }, saveCloudEngineImages: { try retention.saveEngineImages($0) }
         )
-        env.imageRetention = .days(30)
+        env.imageRetention = { .days(30) }
         return env
     }
 

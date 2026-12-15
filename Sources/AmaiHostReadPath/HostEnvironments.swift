@@ -105,12 +105,12 @@ extension MemoryManagementEnvironment {
 }
 
 extension PrivacySettingsEnvironment {
-    /// 授权、统计与保留期限经 Host；"是否允许把图像发给云端引擎"是 Host 的设置。
-    /// `memoryEngine` 与 `imageRetention` 由 App 给出：前者的名称要用 App 的本地化说法，后者在界面接口里是同步的存储值。
+    /// 授权、统计与保留期限（文字与画面）经 Host；"是否允许把图像发给云端引擎"是 Host 的设置。
+    /// `memoryEngine` 由 App 给出：名称要用 App 的本地化说法。
     public static func host(
         _ host: HostReadPath, memoryEngine: @escaping @Sendable () async -> MemoryEngineKind? = { nil }
     ) -> PrivacySettingsEnvironment {
-        PrivacySettingsEnvironment(
+        var env = PrivacySettingsEnvironment(
             grants: { try await host.grants() },
             setGrant: { principal, scope, level, sensitiveConfirmed, allowsImages in
                 try await host.setGrant(principal: principal, scope: scope, level: level, sensitiveConfirmed: sensitiveConfirmed, allowsImages: allowsImages)
@@ -126,5 +126,11 @@ extension PrivacySettingsEnvironment {
             loadCloudEngineImages: { try await host.settings().settings.cloudEngineImages },
             saveCloudEngineImages: { try await host.setCloudEngineImages($0) }
         )
+        env.imageRetention = {
+            let retention = try await host.retention()
+            guard retention.storesImages else { return .notStored }
+            return retention.hasImageRetentionDays ? .days(Int(retention.imageRetentionDays)) : .forever
+        }
+        return env
     }
 }

@@ -12,6 +12,13 @@ public actor ChatGPTSession {
         public var email: String?
         public var planUsageGranted: Bool
         public var needsWelcome: Bool
+
+        public init(signedIn: Bool, email: String?, planUsageGranted: Bool, needsWelcome: Bool) {
+            self.signedIn = signedIn
+            self.email = email
+            self.planUsageGranted = planUsageGranted
+            self.needsWelcome = needsWelcome
+        }
     }
 
     public let config: SIWCConfiguration

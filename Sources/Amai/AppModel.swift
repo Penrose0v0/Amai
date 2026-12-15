@@ -4,6 +4,9 @@ import enum AmaiCore.MemoryLanguage
 import struct AmaiCore.AmaiPaths
 import protocol AmaiCore.PerceptionReading
 import struct AmaiCore.PrivacyContext
+import enum AmaiCore.ScreenScope
+import struct AmaiCore.ScreenImage
+import enum AmaiCore.LiveContextError
 import enum AmaiCore.AccessPrincipal
 import AmaiAssistant
 import AmaiBridge
@@ -47,7 +50,15 @@ final class AppModel {
     private var lastGenerationScan = Date.distantPast
     /// 当前的记忆模型配置。修改通过 `applyConsolidationModel` 进行。
     /// （类型名与配置键 `consolidationModel` 来自旧架构的"记忆整理"，为兼容已有配置文件保留。）
-    private(set) var consolidationModel: ConsolidationModelConfiguration
+    /// 开关 hostReadPath 打开时以 Host 为准（记忆生成归 Host，ADR-0019）：读 Host 设置的镜像，本机配置文件里的这一项不用、也不改。
+    var consolidationModel: ConsolidationModelConfiguration { hostModelSettings?.memoryModel ?? localConsolidationModel }
+    private var localConsolidationModel: ConsolidationModelConfiguration
+    /// Host 上的记忆模型与记忆生成设置在这台设备上的镜像（开关打开时；启动后、每 10 秒、每次修改之后更新）。
+    private(set) var hostModelSettings: HostModelSettings?
+    /// Host 上已保存的 API Key 的掩码（开关打开时）。
+    private(set) var hostAPIKeys: [CloudProvider: String] = [:]
+    /// 开关打开时最近一次没能写到 Host 的设置（菜单的问题提示）。
+    private(set) var hostSettingsError: String?
     let keychain = KeychainStore(servicePrefix: AppModel.keychainServicePrefix)
     /// ChatGPT 订阅会话（SIWC）。令牌在钥匙串中，由会话自己管理刷新。
     let chatGPT: ChatGPTSession
@@ -117,8 +128,9 @@ final class AppModel {
     let memoryEmbedder = MLXTextEmbedder()
     private var pollTask: Task<Void, Never>?
 
-    /// 阶段 4 的读路径（开关 `hostReadPath`，默认关闭，`HostReadPathSetting`）：打开时主窗口与隐私设置页经协议读写同机的 Go Host；
-    /// 采集、入库、记忆生成与助手仍在进程内。关闭时为 nil，界面走进程内的实现。
+    /// 阶段 4 的读路径（开关 `hostReadPath`，默认关闭，`HostReadPathSetting`）：打开时主窗口、隐私设置页、助手面板、
+    /// 记忆模型与记忆生成的设置和状态经协议读写同机的 Go Host，本机不运行记忆生成；采集与入库仍在进程内。
+    /// 关闭时为 nil，全部走进程内的实现。
     let hostReadPath: HostReadPath?
 
     /// 开发用的隔离预览模式（`--memory-preview <目录>`）：只打开主窗口浏览该目录下自己的主数据库（合成数据）。
@@ -320,7 +332,7 @@ final class AppModel {
         self.chatGPT = chatGPT
         self.claudeWorkdir = claudeWorkdir
         self.configuration = config
-        self.consolidationModel = config.consolidationModel
+        self.localConsolidationModel = config.consolidationModel
         self.memoryRoot = config.memory.rootURL
         self.configWarning = configWarning
         self.startupError = startupError
@@ -401,7 +413,15 @@ final class AppModel {
                     storeURL: paths.index.appendingPathComponent("assistant.sqlite"),
                     language: { [weak self] in self?.memoryLanguage ?? .default },
                     openSource: { [weak self] source in self?.openMemorySource(source) },
-                    openSettings: { [weak self] in self?.requestSettings(tab: .assistant) }
+                    openSettings: { [weak self] in self?.requestSettings(tab: .assistant) },
+                    // 开关打开时助手面板经 Host 的 AssistantService：屏幕在这台设备上读、经过外发闸门再交出。
+                    host: hostReadPath.map { readPath in
+                        HostAssistantSession(client: readPath.client, device: .init(
+                            live: coordinator?.live, screenshot: Self.hostScreenshot(live: coordinator?.live)
+                        ))
+                    },
+                    hostModelLabel: { [weak self] in self?.consolidationModelLabel ?? "" },
+                    hostSendsDataOffDevice: { [weak self] in self?.hostModelSettings?.engine.cloud ?? false }
                 )
             )
             self.assistant = assistant
@@ -412,7 +432,15 @@ final class AppModel {
             }
         }
         // 记忆生成任务：只在主数据库可用时创建，按设置决定是否运行。
-        if preview == nil, startupError == nil, let observationStore {
+        // 开关 hostReadPath 打开时记忆生成归 Host（ADR-0019）：本机不创建调度器与按需分类，不会两边各写一份；
+        // 设置与状态都读写 Host（`refreshHostSettings`）。助手授权同步到 Host。
+        if preview == nil, startupError == nil, hostReadPath != nil {
+            Task {
+                await self.refreshHostSettings()
+                await self.syncAssistantAccess()
+            }
+        }
+        if preview == nil, startupError == nil, hostReadPath == nil, let observationStore {
             var options = MemoryGenerationRunner.Options()
             options.initialBackfill = TimeInterval(config.memoryGeneration.initialBackfillHours) * 3600
             let classification = PrivacyClassificationService(store: observationStore) { [weak self] in
@@ -762,7 +790,9 @@ final class AppModel {
     // MARK: - Memory model
 
     var consolidationModelLabel: String {
-        ConsolidationModelFactory.label(consolidationModel, localIdentifier: modelTag)
+        // 开关打开时本机模型指 Host 推理服务上的那一个。
+        let local = hostModelSettings.flatMap { $0.localModelTag.isEmpty ? nil : $0.localModelTag } ?? modelTag
+        return ConsolidationModelFactory.label(consolidationModel, localIdentifier: local)
     }
 
     private var modelContext: ConsolidationModelContext {
@@ -779,6 +809,17 @@ final class AppModel {
         _ new: ConsolidationModelConfiguration, generation: Bool? = nil, confirmCloudEngine: String? = nil
     ) async -> String? {
         guard let paths, !isMemoryPreview else { return String(localized: "预览模式不能修改设置") }
+        if let hostReadPath {
+            // 以 Host 为准：写 Host 的设置（Host 保存之后同步云端引擎的授权）。本机配置文件不动。
+            do {
+                hostModelSettings = try await hostReadPath.setMemoryModel(new, generation: generation, confirmCloudEngine: confirmCloudEngine)
+            } catch {
+                return String(localized: "保存配置失败：\(String(describing: error))")
+            }
+            AmaiLog.logger("app").info("host memory model switched to \(new.mode.rawValue, privacy: .public)")
+            lastGenerationScan = .distantPast
+            return nil
+        }
         var updated = configuration
         updated.consolidationModel = new
         if let generation { updated.memoryGeneration.enabled = generation }
@@ -789,7 +830,7 @@ final class AppModel {
             return String(localized: "保存配置失败：\(String(describing: error))")
         }
         configuration = updated
-        consolidationModel = new
+        localConsolidationModel = new
         AmaiLog.logger("app").info("memory model switched to \(new.mode.rawValue, privacy: .public)")
         // 换掉的云端引擎的授权随之撤销（新的云端模型要重新确认发送范围）。
         await syncMemoryGeneration()
@@ -798,7 +839,24 @@ final class AppModel {
     }
 
     /// 给定的配置作为记忆生成引擎时的主体名与服务名（还没保存的选择也能问：引导里先说明发送范围再保存）。本机模型为 nil。
-    func cloudEngine(for config: ConsolidationModelConfiguration) -> (principal: String, service: String)? {
+    /// 开关打开时由 Host 算主体名（与 Host 保存、授权用的是同一个）。
+    func cloudEngine(for config: ConsolidationModelConfiguration) async -> (principal: String, service: String)? {
+        if let hostReadPath {
+            guard config.mode.isCloud else { return nil }
+            let engine: HostMemoryEngine
+            if let current = hostModelSettings, current.memoryModel == config {
+                engine = current.engine
+            } else {
+                guard let described = try? await hostReadPath.describeMemoryEngine(config, localModelTag: hostModelSettings?.localModelTag ?? "")
+                else { return nil }
+                engine = described
+            }
+            return engine.cloud ? (engine.principalName, config.serviceName) : nil
+        }
+        return localCloudEngine(for: config)
+    }
+
+    private func localCloudEngine(for config: ConsolidationModelConfiguration) -> (principal: String, service: String)? {
         guard config.mode.isCloud,
               let engine = MemoryGenerationEngineFactory.principal(config, context: memoryEngineContext),
               engine.sendsDataOffDevice
@@ -821,12 +879,27 @@ final class AppModel {
         )
     }
 
-    var memoryGenerationConfiguration: MemoryGenerationConfiguration { configuration.memoryGeneration }
+    /// 记忆生成的设置。开关打开时开关与确认过的云端引擎取 Host 的（其余项仍是本机配置，不经 Host 显示）。
+    var memoryGenerationConfiguration: MemoryGenerationConfiguration {
+        var settings = configuration.memoryGeneration
+        if let host = hostModelSettings {
+            settings.enabled = host.memoryGenerationEnabled
+            settings.confirmedCloudEngine = host.confirmedCloudEngine
+        }
+        return settings
+    }
 
     /// 当前的记忆模型作为记忆生成引擎时会把内容发往云端：它的主体名（确认用）与服务名（说明用）。本机模型为 nil。
-    var memoryGenerationCloudEngine: (principal: String, service: String)? { cloudEngine(for: consolidationModel) }
+    /// 开关打开时是 Host 当前设置推出的引擎。
+    var memoryGenerationCloudEngine: (principal: String, service: String)? {
+        if hostReadPath != nil {
+            guard let host = hostModelSettings, host.engine.cloud else { return nil }
+            return (host.engine.principalName, host.memoryModel.serviceName)
+        }
+        return localCloudEngine(for: consolidationModel)
+    }
 
-    /// 最近一次运行的状态（设置页显示）。
+    /// 最近一次运行的状态（设置页显示）。开关打开时本机不运行记忆生成，为 nil（状态见 `memoryGenerationState`）。
     func memoryGenerationStatus() async -> MemoryGenerationRunner.Status? {
         await memoryGeneration?.status
     }
@@ -836,6 +909,16 @@ final class AppModel {
     /// 保存记忆生成的设置并立即生效。`confirmCloudEngine` 是用户刚确认发送范围的那个云端引擎的主体名。
     func applyMemoryGeneration(enabled: Bool, confirmCloudEngine: String? = nil) async -> String? {
         guard let paths, !isMemoryPreview else { return String(localized: "预览模式不能修改设置") }
+        if let hostReadPath {
+            // 以 Host 为准：开关与确认写到 Host，授权的同步与运行的启停由 Host 做。
+            do {
+                hostModelSettings = try await hostReadPath.setMemoryGeneration(enabled: enabled, confirmCloudEngine: confirmCloudEngine)
+            } catch {
+                return String(localized: "保存配置失败：\(String(describing: error))")
+            }
+            lastGenerationScan = .distantPast
+            return nil
+        }
         var updated = configuration
         updated.memoryGeneration.enabled = enabled
         if let confirmCloudEngine { updated.memoryGeneration.confirmedCloudEngine = confirmCloudEngine }
@@ -968,11 +1051,45 @@ final class AppModel {
     /// 让授权表里助手（主体 `assistant`）的授权与设置一致（启动时、保存助手设置之后）。
     /// 同步失败时授权表保持原样；助手读不到的内容不会因此变多（没写进去的授权等于没有）。
     func syncAssistantAccess() async {
-        guard let observationStore, !isMemoryPreview else { return }
+        guard !isMemoryPreview else { return }
+        if let hostReadPath {
+            // 开关打开时助手在 Host：授权整体同步到 Host 的授权表（一个事务）。
+            do {
+                try await hostReadPath.syncAssistantGrants(configuration.assistant.memoryAccess)
+            } catch {
+                AmaiLog.logger("app").error("host assistant grant sync failed: \(String(describing: type(of: error)), privacy: .public)")
+            }
+            return
+        }
+        guard let observationStore else { return }
         do {
             try await observationStore.syncAssistantGrants(configuration.assistant.memoryAccess)
         } catch {
             AmaiLog.logger("app").error("assistant grant sync failed: \(String(describing: type(of: error)), privacy: .public)")
+        }
+    }
+
+    /// 经 Host 的助手要"带上屏幕"时：在这台设备上截图，并与进程内的助手一样在交出之前检查（识别文字、涂黑凭据与 L4 的行，
+    /// 前台是密码管理器时整张不发，`EgressImageScreening`）。不能发时只给一句说明，由 Host 按固定的文字告诉模型。
+    nonisolated static func hostScreenshot(live: LiveContextReader?) -> @Sendable (ScreenScope) async -> HostAssistantSession.Screenshot {
+        { scope in
+            guard let live else { return .init(jpeg: nil, note: "unavailable") }
+            let image: ScreenImage
+            do {
+                image = try await live.screen(scope, maxAge: 2, maxHeight: 1080)
+            } catch LiveContextError.blocked {
+                return .init(jpeg: nil, note: "blocked")
+            } catch LiveContextError.screenRecordingDenied {
+                return .init(jpeg: nil, note: "screen recording denied")
+            } catch {
+                return .init(jpeg: nil, note: "unavailable")
+            }
+            let focus = await live.focus()
+            let context = PrivacyContext(appName: focus.appName, bundleId: focus.bundleId, windowTitle: focus.windowTitle)
+            guard let jpeg = await EgressImageScreening.screen(jpeg: image.jpeg, recognizer: VisionTextRecognizer(), context: context) else {
+                return .init(jpeg: nil, note: "withheld")
+            }
+            return .init(jpeg: jpeg)
         }
     }
 
@@ -1056,12 +1173,30 @@ final class AppModel {
 
     // MARK: - Memory language
 
-    /// 记忆语言（之后新写入或修改的记忆内容使用的语言）。
-    var memoryLanguage: MemoryLanguage { configuration.memory.language }
+    /// 记忆语言（之后新写入或修改的记忆内容使用的语言）。开关打开时是 Host 的设置。
+    var memoryLanguage: MemoryLanguage {
+        hostModelSettings.flatMap { MemoryLanguage(rawValue: $0.memoryLanguage) } ?? configuration.memory.language
+    }
 
     /// 切换记忆语言：保存到配置，对之后生成的活动记录与记忆、以及下一次 Markdown 导出生效；已写入的内容不变。
+    /// 开关打开时写到 Host：界面先显示新的选择，写入失败时恢复原来的并在菜单里提示。
     func setMemoryLanguage(_ language: MemoryLanguage) -> String? {
         guard let paths, !isMemoryPreview else { return String(localized: "预览模式不能修改设置") }
+        if let hostReadPath {
+            guard let current = hostModelSettings else { return String(localized: "连不上 Amai Host。") }
+            guard language != memoryLanguage else { return nil }
+            hostModelSettings?.memoryLanguage = language.rawValue
+            Task {
+                do {
+                    self.hostModelSettings = try await hostReadPath.setMemoryLanguage(language.rawValue)
+                    self.hostSettingsError = nil
+                } catch {
+                    self.hostModelSettings = current
+                    self.hostSettingsError = String(localized: "保存配置失败：\(String(describing: error))")
+                }
+            }
+            return nil
+        }
         guard language != configuration.memory.language else { return nil }
         var updated = configuration
         updated.memory.language = language
@@ -1124,6 +1259,21 @@ final class AppModel {
 
     /// 用一个极小的请求测试连接，不发送任何记忆内容。
     func testConnection(_ config: ConsolidationModelConfiguration, apiKey: String?) async -> String {
+        if let hostReadPath {
+            // 开关打开时在 Host 所在的机器上、用 Host 的凭据测试（还没保存的 Key 随请求带过去，Host 不保存它）。
+            do {
+                switch try await hostReadPath.testConnection(
+                    config, apiKey: apiKey.flatMap { $0.isEmpty ? nil : $0 }, localModelTag: hostModelSettings?.localModelTag ?? ""
+                ) {
+                case .success(let response):
+                    return String(localized: "连接成功：\(response.model)，用量 \(response.inputTokens) / \(response.outputTokens) token")
+                case .failure(let error):
+                    return String(localized: "连接失败：\(error.description)")
+                }
+            } catch {
+                return String(localized: "连接失败：\(error.localizedDescription)")
+            }
+        }
         let context = modelContext
         let client: any CloudTextClient
         if config.mode == .apiKey, let key = apiKey, !key.isEmpty {
@@ -1146,7 +1296,14 @@ final class AppModel {
 
     // MARK: - ChatGPT subscription (SIWC)
 
+    // 开关 hostReadPath 打开时 ChatGPT 订阅在 Host 上登录（令牌只在 Host 的凭据存储里），这台设备的钥匙串里的会话不用。
+    // Host 在 Host 所在机器的 127.0.0.1 上监听授权回调：只在这台 Mac 就是 Host 所在的机器时可用。
+
     func refreshChatGPTStatus() async {
+        if let hostReadPath {
+            if let status = try? await hostReadPath.chatGPTAccount() { chatGPTStatus = status }
+            return
+        }
         chatGPTStatus = await chatGPT.status
     }
 
@@ -1154,6 +1311,12 @@ final class AppModel {
     func signInChatGPT() async -> String? {
         defer { Task { await refreshChatGPTStatus() } }
         do {
+            if let hostReadPath {
+                chatGPTStatus = try await hostReadPath.signInChatGPT { url in
+                    await MainActor.run { _ = NSWorkspace.shared.open(url) }
+                }
+                return nil
+            }
             try await chatGPT.signIn()
             return nil
         } catch let error as CloudError {
@@ -1165,7 +1328,12 @@ final class AppModel {
 
     /// 退出登录。撤销未确认时返回提示。
     func signOutChatGPT() async -> String? {
-        let revoked = await chatGPT.signOut()
+        let revoked: Bool
+        if let hostReadPath {
+            revoked = (try? await hostReadPath.signOutChatGPT()) ?? false
+        } else {
+            revoked = await chatGPT.signOut()
+        }
         await refreshChatGPTStatus()
         if consolidationModel.mode == .chatgptPlan { _ = await applyConsolidationModel(consolidationModel) }
         return revoked ? nil : String(localized: "未能确认撤销授权，请到 ChatGPT 设置中断开 Amai。本地令牌已清除。")
@@ -1173,6 +1341,7 @@ final class AppModel {
 
     func chatGPTModels() async -> Result<[ChatGPTModel], CloudError> {
         do {
+            if let hostReadPath { return .success(try await hostReadPath.chatGPTModels()) }
             return .success(try await chatGPT.listModels())
         } catch let error as CloudError {
             return .failure(error)
@@ -1182,7 +1351,11 @@ final class AppModel {
     }
 
     func markChatGPTWelcomed() async {
-        try? await chatGPT.markWelcomed()
+        if let hostReadPath {
+            try? await hostReadPath.markChatGPTWelcomed()
+        } else {
+            try? await chatGPT.markWelcomed()
+        }
         await refreshChatGPTStatus()
     }
 
@@ -1195,6 +1368,14 @@ final class AppModel {
     // MARK: - Claude subscription (Claude Code CLI)
 
     func claudeCodeStatus(configuredPath: String) async -> Result<ClaudeCodeStatus, CloudError> {
+        if let hostReadPath {
+            // 开关打开时记忆生成在 Host 上调用 Claude Code：在 Host 所在的机器上查找与检测。
+            do {
+                return try await hostReadPath.detectClaudeCode(configuredPath: configuredPath)
+            } catch {
+                return .failure(.local(error.localizedDescription))
+            }
+        }
         guard let exe = ClaudeCodeLocator.locate(configured: configuredPath) else {
             return .failure(.toolNotFound(configuredPath.isEmpty ? String(localized: "未在常见位置找到 claude") : configuredPath))
         }
@@ -1205,6 +1386,56 @@ final class AppModel {
         } catch {
             return .failure(.local(error.localizedDescription))
         }
+    }
+
+    // MARK: - API Key
+
+    /// 已保存的 API Key 的掩码，按 Provider。开关打开时是 Host 凭据存储里的（只有掩码，明文不回到这台设备）；
+    /// 关闭时读本机钥匙串。预览模式不读钥匙串。
+    func storedAPIKeys() async -> [CloudProvider: String] {
+        guard !isMemoryPreview else { return [:] }
+        if let hostReadPath {
+            if let keys = try? await hostReadPath.apiKeys() { hostAPIKeys = keys }
+            return hostAPIKeys
+        }
+        var keys: [CloudProvider: String] = [:]
+        for provider in CloudProvider.allCases {
+            if let key = keychain.apiKey(for: provider) { keys[provider] = KeychainStore.masked(key) }
+        }
+        return keys
+    }
+
+    /// 是否已保存某个 Provider 的 API Key（助手设置页的说明）。开关打开时看最近一次读到的 Host 的状态。
+    func hasAPIKey(for provider: CloudProvider) -> Bool {
+        hostReadPath != nil ? hostAPIKeys[provider] != nil : keychain.apiKey(for: provider) != nil
+    }
+
+    /// 保存 API Key。开关打开时经契约存进 Host 的凭据存储，不留在这台设备上。
+    func saveAPIKey(_ key: String, for provider: CloudProvider) async throws {
+        if let hostReadPath {
+            hostAPIKeys[provider] = try await hostReadPath.setAPIKey(key, for: provider)
+            return
+        }
+        try keychain.setAPIKey(key, for: provider)
+    }
+
+    func deleteAPIKey(for provider: CloudProvider) async {
+        if let hostReadPath {
+            try? await hostReadPath.deleteAPIKey(for: provider)
+            hostAPIKeys[provider] = nil
+            return
+        }
+        try? keychain.deleteAPIKey(for: provider)
+    }
+
+    // MARK: - Host settings (hostReadPath)
+
+    /// 重读 Host 的设置镜像、记忆生成的状态、API Key 的掩码与 ChatGPT 的登录状态。读不到时保留上一次的镜像。
+    func refreshHostSettings() async {
+        guard let hostReadPath else { return }
+        if let settings = try? await hostReadPath.modelSettings() { hostModelSettings = settings }
+        if let keys = try? await hostReadPath.apiKeys() { hostAPIKeys = keys }
+        if let account = try? await hostReadPath.chatGPTAccount() { chatGPTStatus = account }
     }
 
     /// 删除一个时间段在所有存储里的数据：原始缓冲里的视频分段、主数据库里的感知数据，以及只以它们为证据的活动记录与记忆
@@ -1415,11 +1646,8 @@ final class AppModel {
         let loadImages: @Sendable () async throws -> Bool = { [weak self] in await self?.configuration.observations.cloudEngineImages ?? false }
         let saveImages: @Sendable (Bool) async throws -> Void = { [weak self] allowed in try await self?.applyCloudEngineImages(allowed) }
         if let hostReadPath {
-            var env = PrivacySettingsEnvironment.host(hostReadPath, memoryEngine: { [weak self] in await self?.hostMemoryEngineKind() })
-            // 界面接口里画面的保留方式是同步的存储值，读不到 Host 的设置：仍显示本机配置（差异见 host-client-architecture §8.7）。
-            let observations = configuration.observations
-            env.imageRetention = !observations.storesImages ? .notStored : observations.imageRetentionDays.map { .days($0) } ?? .forever
-            return PrivacySettingsModel(env: env)
+            // 画面的保留方式也从 Host 读（`PrivacySettingsEnvironment.host`）。
+            return PrivacySettingsModel(env: .host(hostReadPath, memoryEngine: { [weak self] in await self?.hostMemoryEngineKind() }))
         }
         guard let database = observationStore else {
             return PrivacySettingsModel(env: .unavailable(
@@ -1433,7 +1661,9 @@ final class AppModel {
             memoryEngine: engine, loadCloudEngineImages: loadImages, saveCloudEngineImages: saveImages
         )
         let observations = configuration.observations
-        env.imageRetention = !observations.storesImages ? .notStored : observations.imageRetentionDays.map { .days($0) } ?? .forever
+        let imageRetention: PrivacySettingsEnvironment.ImageRetention =
+            !observations.storesImages ? .notStored : observations.imageRetentionDays.map { .days($0) } ?? .forever
+        env.imageRetention = { imageRetention }
         return PrivacySettingsModel(env: env)
     }()
 
@@ -1543,6 +1773,9 @@ final class AppModel {
         if let memoryGenerationError {
             list.append(AppIssue(id: "grant", message: memoryGenerationError, action: .openStatus))
         }
+        if let hostSettingsError {
+            list.append(AppIssue(id: "host-settings", message: hostSettingsError, action: .openSettings))
+        }
         return list
     }
 
@@ -1566,6 +1799,25 @@ final class AppModel {
 
     /// 记忆生成的状态：是否开启、引擎是否可用、整理到哪里、最近一次运行。每 10 秒最多读一次。
     private func scanMemoryGeneration() async {
+        if let hostReadPath {
+            // 开关打开时记忆生成在 Host：菜单与运行状态页显示 Host 的状态（本机不运行记忆生成）。
+            guard Date().timeIntervalSince(lastGenerationScan) > 10 else { return }
+            lastGenerationScan = Date()
+            await refreshHostSettings()
+            guard let status = try? await hostReadPath.memoryGenerationStatus() else { return }
+            let engine: MemoryGenerationState.Engine = switch status.readiness {
+            case .localModelMissing: .localModelMissing
+            case .cloudNotConfirmed: .cloudNotConfirmed
+            case .unavailable: .unavailable
+            // Host 没有接入记忆生成（或本次以 --memory-generation=off 启动）：不是模型的问题，不提示。
+            case .ready, .notWired: .ready
+            }
+            memoryGenerationState = MemoryGenerationState(
+                enabled: status.enabled, engine: engine, processedUntil: status.processedUntil, lastRunAt: status.lastRunAt,
+                agentRuns: status.agentRuns, fallbackRuns: status.fallbackRuns, consecutiveFailures: status.consecutiveFailures
+            )
+            return
+        }
         guard let observationStore, let memoryGeneration, Date().timeIntervalSince(lastGenerationScan) > 10 else { return }
         lastGenerationScan = Date()
         let settings = configuration.memoryGeneration
@@ -1601,8 +1853,8 @@ final class AppModel {
             lastObservationScan = Date()
             observationStatistics = try? await observationStore.statistics()
         }
-        // 预览模式不读取钥匙串中的账号信息。
-        if !isMemoryPreview { chatGPTStatus = await chatGPT.status }
+        // 预览模式不读取钥匙串中的账号信息。开关打开时登录状态在 Host，随设置镜像每 10 秒更新（`refreshHostSettings`）。
+        if !isMemoryPreview, hostReadPath == nil { chatGPTStatus = await chatGPT.status }
     }
 }
 

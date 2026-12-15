@@ -48,6 +48,11 @@ public struct ChatGPTModel: Sendable, Equatable, Identifiable {
     public let slug: String
     public let displayName: String
     public var id: String { slug }
+
+    public init(slug: String, displayName: String) {
+        self.slug = slug
+        self.displayName = displayName
+    }
 }
 
 // MARK: - PKCE & randomness
