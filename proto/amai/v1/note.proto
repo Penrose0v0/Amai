@@ -1,0 +1,92 @@
+syntax = "proto3";
+
+package amai.v1;
+
+import "amai/v1/common.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/Penrose0v0/Amai/host/gen/amai/v1;amaiv1";
+
+// 用户的笔记（分区或某一天下面的手写内容）。对应 MemoryManagementEnvironment 的 notes / createNote / updateNote /
+// deleteNote / setNotePrivacy。
+//
+// 读取按主体过滤（分区的笔记按该分区的记忆授权，某一天的笔记按活动授权）；写入只有 owner 能调用。
+service NoteService {
+  // 一个范围里的笔记，按顺序。对应 notes(scope)。
+  rpc ListNotes(ListNotesRequest) returns (ListNotesResponse);
+  // owner：新建笔记，返回标识。正文为空时 INVALID_ARGUMENT。对应 createNote。
+  rpc CreateNote(CreateNoteRequest) returns (CreateNoteResponse);
+  // owner：改写正文。不存在时 NOT_FOUND。对应 updateNote。
+  rpc UpdateNote(UpdateNoteRequest) returns (UpdateNoteResponse);
+  // owner：删除。不存在时 deleted 为 false。对应 deleteNote。
+  rpc DeleteNote(DeleteNoteRequest) returns (DeleteNoteResponse);
+  // owner：设定等级（用户设定）。不存在时 NOT_FOUND。对应 setNotePrivacy。
+  rpc SetNotePrivacy(SetNotePrivacyRequest) returns (SetNotePrivacyResponse);
+}
+
+// 笔记的范围：一个记忆分区，或某一天。对应 NoteScope。
+message NoteScope {
+  oneof scope {
+    // general | work | goals | social | health | finance。
+    string category = 1;
+    // yyyy-MM-dd。
+    string day = 2;
+  }
+}
+
+// 一条笔记。对应 NoteRecord。
+message NoteRecord {
+  string id = 1;
+  NoteScope scope = 2;
+  string body = 3;
+  int32 position = 4;
+  // user | import | import:digest。
+  string origin = 5;
+  PrivacyLevel privacy_level = 6;
+  string privacy_basis = 7;
+  google.protobuf.Timestamp create_time = 8;
+  google.protobuf.Timestamp update_time = 9;
+  // 某一天的导入摘要（只读展示）。
+  bool day_digest = 10;
+}
+
+message ListNotesRequest {
+  NoteScope scope = 1;
+}
+
+message ListNotesResponse {
+  repeated NoteRecord notes = 1;
+}
+
+message CreateNoteRequest {
+  NoteScope scope = 1;
+  string body = 2;
+  // 用户给出的等级，不能为 UNSPECIFIED。
+  PrivacyLevel privacy_level = 3;
+}
+
+message CreateNoteResponse {
+  string id = 1;
+}
+
+message UpdateNoteRequest {
+  string id = 1;
+  string body = 2;
+}
+
+message UpdateNoteResponse {}
+
+message DeleteNoteRequest {
+  string id = 1;
+}
+
+message DeleteNoteResponse {
+  bool deleted = 1;
+}
+
+message SetNotePrivacyRequest {
+  string id = 1;
+  PrivacyLevel level = 2;
+}
+
+message SetNotePrivacyResponse {}

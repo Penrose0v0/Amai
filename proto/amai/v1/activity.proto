@@ -1,0 +1,117 @@
+syntax = "proto3";
+
+package amai.v1;
+
+import "amai/v1/common.proto";
+import "amai/v1/records.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/Penrose0v0/Amai/host/gen/amai/v1;amaiv1";
+
+// 活动记录。对应 MemoryManagementEnvironment 的 activities / activity / saveActivity / deleteActivity /
+// setActivityPrivacy / searchActivities。
+//
+// 读取按主体过滤；写入只有 owner 能调用（PERMISSION_DENIED），写入一律记为用户本人。
+// 按标识读取时，不存在与无权读取都返回 NOT_FOUND。
+service ActivityService {
+  // 某一天（yyyy-MM-dd）的全部活动，顺序不限。Host 自己分页读完。对应 activities(day)。
+  rpc ListDayActivities(ListDayActivitiesRequest) returns (ListDayActivitiesResponse);
+  // 一条活动。对应 activity(id)。
+  rpc GetActivity(GetActivityRequest) returns (GetActivityResponse);
+  // 按关键词、时间、分类检索全部日期的活动，新的在前。对应 searchActivities。
+  rpc SearchActivities(SearchActivitiesRequest) returns (SearchActivitiesResponse);
+  // owner：新建或更新一条活动（用户本人的编辑）。时间范围不合法时 INVALID_ARGUMENT。
+  // 结果是存储层的写入结论（新建、更新、未改变……），不是错误。对应 saveActivity / upsertActivity。
+  rpc SaveActivity(SaveActivityRequest) returns (SaveActivityResponse);
+  // owner：删除一条活动。不存在时 deleted 为 false。对应 deleteActivity。
+  rpc DeleteActivity(DeleteActivityRequest) returns (DeleteActivityResponse);
+  // owner：设定活动的等级（用户设定）。不存在时 NOT_FOUND。对应 setActivityPrivacy。
+  rpc SetActivityPrivacy(SetActivityPrivacyRequest) returns (SetActivityPrivacyResponse);
+}
+
+message ListDayActivitiesRequest {
+  string day = 1;
+}
+
+message ListDayActivitiesResponse {
+  repeated ActivityRecord activities = 1;
+}
+
+message GetActivityRequest {
+  string id = 1;
+}
+
+message GetActivityResponse {
+  ActivityRecord activity = 1;
+}
+
+message SearchActivitiesRequest {
+  string keywords = 1;
+  MatchMode match = 2;
+  google.protobuf.Timestamp from_time = 3;
+  google.protobuf.Timestamp to_time = 4;
+  repeated string categories = 5;
+  // 0 取 50，上限 500。
+  int32 page_size = 6;
+  string page_token = 7;
+}
+
+message SearchActivitiesResponse {
+  repeated ActivityRecord activities = 1;
+  string next_page_token = 2;
+}
+
+// 用户本人写下的一条活动。对应 ActivityWrite（作者固定为用户，等级由 privacy_level 给出）。
+message ActivityInput {
+  // 为空时新建；否则更新这条（用户的写入不受墓碑限制：对已删除的标识写入会重新建出它）。
+  string id = 1;
+  string day = 2;
+  google.protobuf.Timestamp start_time = 3;
+  google.protobuf.Timestamp end_time = 4;
+  string title = 5;
+  string summary = 6;
+  string category = 7;
+  repeated string apps = 8;
+  optional double confidence = 9;
+  // open | closed；为空取 closed。
+  string status = 10;
+  // 用户给出的等级。新建时必填（不能为 UNSPECIFIED）；更新已有记录时不改变它的等级。
+  PrivacyLevel privacy_level = 11;
+}
+
+message SaveActivityRequest {
+  ActivityInput activity = 1;
+}
+
+// 写入的结论。对应 ActivityWriteOutcome.Kind。
+enum ActivityWriteResult {
+  ACTIVITY_WRITE_RESULT_UNSPECIFIED = 0;
+  ACTIVITY_WRITE_RESULT_CREATED = 1;
+  ACTIVITY_WRITE_RESULT_UPDATED = 2;
+  ACTIVITY_WRITE_RESULT_UNCHANGED = 3;
+  // 用户改过的内容被保留（非用户写入时才会出现）。
+  ACTIVITY_WRITE_RESULT_USER_EDIT_KEPT = 4;
+  // 落在用户删除的时间段（非用户写入时才会出现）。
+  ACTIVITY_WRITE_RESULT_TOMBSTONED = 5;
+}
+
+message SaveActivityResponse {
+  ActivityWriteResult result = 1;
+  string id = 2;
+  string reason = 3;
+}
+
+message DeleteActivityRequest {
+  string id = 1;
+}
+
+message DeleteActivityResponse {
+  bool deleted = 1;
+}
+
+message SetActivityPrivacyRequest {
+  string id = 1;
+  PrivacyLevel level = 2;
+}
+
+message SetActivityPrivacyResponse {}

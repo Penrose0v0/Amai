@@ -1,0 +1,124 @@
+syntax = "proto3";
+
+package amai.v1;
+
+import "amai/v1/common.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/Penrose0v0/Amai/host/gen/amai/v1;amaiv1";
+
+// 隐私与授权设置页。对应 Swift 的 PrivacySettingsEnvironment：授权表的读写与容量统计；保留期限与"是否允许把图像发给
+// 云端引擎"在 Host 的设置里（SettingsService），这里的 GetRetention / SetRetention 是同一份设置的便捷入口（同样带版本号）。
+//
+// 全部方法只有 owner 能调用（PERMISSION_DENIED）。授权规则（L3 / L4 不授予下游、L2 需要额外确认、不给用户本人设授权）
+// 由存储层执行，违反时 INVALID_ARGUMENT。
+service PrivacyService {
+  // 授权表的全部行（外部 Agent、内置助手、云端引擎），按主体与范围。对应 grants()。
+  rpc ListGrants(ListGrantsRequest) returns (ListGrantsResponse);
+  // 给一个下游主体（external:<名称>、assistant）设置某个范围的授权。云端引擎的授权由设置决定，不在这里改。对应 setGrant。
+  rpc SetGrant(SetGrantRequest) returns (SetGrantResponse);
+  // 撤销一个下游主体在某个范围的授权。对应 removeGrant。
+  rpc RemoveGrant(RemoveGrantRequest) returns (RemoveGrantResponse);
+  // 容量与分级统计。只有数量与时间。对应 statistics()。
+  rpc GetStatistics(GetStatisticsRequest) returns (GetStatisticsResponse);
+  // 感知文字与画面的保留期限。对应 loadTextRetentionDays 与只读的 imageRetention。
+  rpc GetRetention(GetRetentionRequest) returns (GetRetentionResponse);
+  // 修改感知文字的保留期限，立即生效。settings_version 与当前版本不一致时 ABORTED（先重新读取）。
+  // 对应 saveTextRetentionDays。
+  rpc SetRetention(SetRetentionRequest) returns (SetRetentionResponse);
+}
+
+// 授权表的一行。对应 AccessGrant。
+message AccessGrant {
+  // 主体标识：external:<名称>、assistant、engine:<名称>。
+  string principal = 1;
+  // 范围：observation、activity、memory:<分区>、engine。
+  string scope = 2;
+  PrivacyLevel max_level = 3;
+  bool sensitive_confirmed = 4;
+  bool allows_images = 5;
+}
+
+message ListGrantsRequest {}
+
+message ListGrantsResponse {
+  repeated AccessGrant grants = 1;
+}
+
+message SetGrantRequest {
+  // external:<名称> 或 assistant。
+  string principal = 1;
+  string scope = 2;
+  PrivacyLevel max_level = 3;
+  // 授予 L2 时必须为 true。
+  bool sensitive_confirmed = 4;
+  bool allows_images = 5;
+}
+
+message SetGrantResponse {}
+
+message RemoveGrantRequest {
+  string principal = 1;
+  string scope = 2;
+}
+
+message RemoveGrantResponse {}
+
+message GetStatisticsRequest {}
+
+// 容量与分级统计。对应 StoreStatistics（加上派生数据的数量）。
+message GetStatisticsResponse {
+  int32 captures = 1;
+  int32 skipped_captures = 2;
+  int32 observations = 3;
+  int32 observations_with_text = 4;
+  int32 observations_with_ax = 5;
+  int32 contexts = 6;
+  int32 contents = 7;
+  int32 ax_contents = 8;
+  int32 blocks = 9;
+  int64 block_bytes = 10;
+  int32 unclassified_blocks = 11;
+  // 各等级的内容块数，下标即等级（0–3 是语义等级，4 是 L4）。
+  repeated int32 blocks_by_level = 12;
+  int32 images = 13;
+  int64 image_bytes = 14;
+  int32 observations_with_image = 15;
+  int32 withheld_images = 16;
+  int32 expired_images = 17;
+  int32 deferred_observations = 18;
+  int32 deferred_recognitions = 19;
+  // 全文索引占用的字节数；取不到时不设置。
+  optional int64 index_bytes = 20;
+  int64 file_bytes = 21;
+  google.protobuf.Timestamp earliest = 22;
+  google.protobuf.Timestamp latest = 23;
+  int32 activities = 24;
+  int32 memories = 25;
+  int32 notes = 26;
+  int32 people = 27;
+  int32 unclassified_activities = 28;
+  int32 unclassified_memories = 29;
+}
+
+message GetRetentionRequest {}
+
+message GetRetentionResponse {
+  // 感知文字的保留天数；不设置表示永久保留。
+  optional int32 text_retention_days = 1;
+  // 是否保存画面（脱敏后的图像）。
+  bool stores_images = 2;
+  // 画面的保留天数；不设置表示永久保留（stores_images 为 false 时无意义）。
+  optional int32 image_retention_days = 3;
+  int64 settings_version = 4;
+}
+
+message SetRetentionRequest {
+  // 不设置表示永久保留；设置时必须大于 0。
+  optional int32 text_retention_days = 1;
+  int64 settings_version = 2;
+}
+
+message SetRetentionResponse {
+  int64 settings_version = 1;
+}

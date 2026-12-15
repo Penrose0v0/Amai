@@ -1,0 +1,298 @@
+syntax = "proto3";
+
+package amai.v1;
+
+import "amai/v1/common.proto";
+import "amai/v1/records.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/Penrose0v0/Amai/host/gen/amai/v1;amaiv1";
+
+// 人物（ADR-0016）。对应 Swift 的 PeopleEnvironment（10 个读、9 个写，以及"识别人物"的触发）。
+//
+// 读取按主体过滤；写入只有 owner 能调用（PERMISSION_DENIED），写入一律记为用户本人。
+// "同名不等于同一个人"、合并只能由用户确认、用户修改保护，都由存储层执行。
+// 按标识读取时，不存在与无权读取都返回 NOT_FOUND。
+service PeopleService {
+  // 全部有效的人物，连同关联记忆的数量与最近变化的时间；最近有动静的在前。对应 overview。
+  rpc ListPeopleOverview(ListPeopleOverviewRequest) returns (ListPeopleOverviewResponse);
+  // 一份档案。传入被并入的旧标识时返回保留的那份（返回的 id 即去向）。对应 person(id)。
+  rpc GetPerson(GetPersonRequest) returns (GetPersonResponse);
+  // 一个人关联的记忆（有效的与已撤下的，任何分类），新的在前；档案不存在时 NOT_FOUND。对应 memories(personId)。
+  rpc ListPersonMemories(ListPersonMemoriesRequest) returns (ListPersonMemoriesResponse);
+  // 若干条记忆各自关联的人物；没有关联的记忆不在结果里。对应 linkedPeople(memoryIds)。
+  rpc ListLinkedPeople(ListLinkedPeopleRequest) returns (ListLinkedPeopleResponse);
+  // 每条有关联的记忆关联到哪些人（标识）。对应 links()。
+  rpc ListPersonLinks(ListPersonLinksRequest) returns (ListPersonLinksResponse);
+  // 档案本身的来源证据，新的在前。对应 sources(personId)。
+  rpc ListPersonSources(ListPersonSourcesRequest) returns (ListPersonSourcesResponse);
+  // owner：档案每次修改之前的样子，从旧到新。对应 revisions(personId)。
+  rpc ListPersonRevisions(ListPersonRevisionsRequest) returns (ListPersonRevisionsResponse);
+  // 按名称、别名与属性里的词检索，最相关的在前。对应 search(keywords)。
+  rpc SearchPeople(SearchPeopleRequest) returns (SearchPeopleResponse);
+  // 合并建议与合并记录，新的在前。对应 merges(statuses, involving)。
+  rpc ListPersonMerges(ListPersonMergesRequest) returns (ListPersonMergesResponse);
+  // 此前并入这份档案的旧档案（各自合并之前的名称）。对应 mergedProfiles(personId)。
+  rpc ListMergedProfiles(ListMergedProfilesRequest) returns (ListMergedProfilesResponse);
+
+  // owner：新建一份档案，并可同时关联若干条记忆。名称为空时 INVALID_ARGUMENT。对应 create。
+  rpc CreatePerson(CreatePersonRequest) returns (CreatePersonResponse);
+  // owner：修改档案（只改给出的部分）。不存在时 NOT_FOUND。对应 update。
+  rpc UpdatePerson(UpdatePersonRequest) returns (UpdatePersonResponse);
+  // owner：删除档案，关联的记忆保留。对应 delete。
+  rpc DeletePerson(DeletePersonRequest) returns (DeletePersonResponse);
+  // owner：设定等级（用户设定）。不存在时 NOT_FOUND。对应 setPrivacy。
+  rpc SetPersonPrivacy(SetPersonPrivacyRequest) returns (SetPersonPrivacyResponse);
+  // owner：关联一条记忆。档案或记忆不存在时 NOT_FOUND。对应 link。
+  rpc LinkPersonMemory(LinkPersonMemoryRequest) returns (LinkPersonMemoryResponse);
+  // owner：取消关联。对应 unlink。
+  rpc UnlinkPersonMemory(UnlinkPersonMemoryRequest) returns (UnlinkPersonMemoryResponse);
+  // owner：把 merging_id 并入 keeping_id；proposal_id 是被确认的那条建议（没有时为 0）。
+  // 两份档案被用户标为不同的人、或其一不是有效档案时 FAILED_PRECONDITION。对应 merge。
+  rpc MergePeople(MergePeopleRequest) returns (MergePeopleResponse);
+  // owner：撤销一次合并。记录不存在时 NOT_FOUND；不是已合并状态时 FAILED_PRECONDITION。对应 undoMerge。
+  rpc UndoPersonMerge(UndoPersonMergeRequest) returns (UndoPersonMergeResponse);
+  // owner：否决一条合并建议（之后不再提出同一对）。对应 rejectMerge。
+  rpc RejectPersonMerge(RejectPersonMergeRequest) returns (RejectPersonMergeResponse);
+  // owner：让记忆生成的模型读一遍已有的记忆、识别其中的人物并建立关联。可能运行数分钟；Client 取消请求即放弃等待
+  // （已关联的部分保留）。Host 没有接入记忆生成时 UNIMPLEMENTED。对应 identify（App 的 identifyPeople）。
+  rpc IdentifyPeople(IdentifyPeopleRequest) returns (IdentifyPeopleResponse);
+}
+
+message ListPeopleOverviewRequest {}
+
+// 社交页的一行。对应 PersonOverview。
+message PersonOverview {
+  PersonRecord person = 1;
+  int32 memory_count = 2;
+  google.protobuf.Timestamp last_memory_time = 3;
+}
+
+message ListPeopleOverviewResponse {
+  repeated PersonOverview people = 1;
+}
+
+message GetPersonRequest {
+  string id = 1;
+}
+
+message GetPersonResponse {
+  PersonRecord person = 1;
+}
+
+message ListPersonMemoriesRequest {
+  string person_id = 1;
+}
+
+message ListPersonMemoriesResponse {
+  repeated MemoryRecord memories = 1;
+}
+
+message ListLinkedPeopleRequest {
+  repeated string memory_ids = 1;
+}
+
+message PersonList {
+  repeated PersonRecord people = 1;
+}
+
+message ListLinkedPeopleResponse {
+  // 记忆标识 → 关联的人物。
+  map<string, PersonList> people = 1;
+}
+
+message ListPersonLinksRequest {}
+
+message PersonIdList {
+  repeated string person_ids = 1;
+}
+
+message ListPersonLinksResponse {
+  // 记忆标识 → 人物标识。
+  map<string, PersonIdList> links = 1;
+}
+
+message ListPersonSourcesRequest {
+  string person_id = 1;
+}
+
+message ListPersonSourcesResponse {
+  repeated EvidenceLink sources = 1;
+}
+
+message ListPersonRevisionsRequest {
+  string person_id = 1;
+}
+
+// 档案被修改之前的样子。对应 PersonRevision。
+message PersonRevision {
+  string person_id = 1;
+  string display_name = 2;
+  repeated string aliases = 3;
+  map<string, string> attributes = 4;
+  string changed_by = 5;
+  google.protobuf.Timestamp change_time = 6;
+}
+
+message ListPersonRevisionsResponse {
+  repeated PersonRevision revisions = 1;
+}
+
+message SearchPeopleRequest {
+  string keywords = 1;
+  MatchMode match = 2;
+  // 0 取 50，上限 500。
+  int32 page_size = 3;
+  string page_token = 4;
+}
+
+message SearchPeopleResponse {
+  repeated PersonRecord people = 1;
+  string next_page_token = 2;
+}
+
+// 合并记录的状态。对应 PersonMergeStatus。
+enum PersonMergeStatus {
+  PERSON_MERGE_STATUS_UNSPECIFIED = 0;
+  // 记忆生成提出的建议，等待用户确认。
+  PERSON_MERGE_STATUS_PROPOSED = 1;
+  PERSON_MERGE_STATUS_MERGED = 2;
+  PERSON_MERGE_STATUS_REJECTED = 3;
+  PERSON_MERGE_STATUS_UNDONE = 4;
+}
+
+// 一条合并建议或合并记录。对应 PersonMergeRecord。
+message PersonMergeRecord {
+  int64 id = 1;
+  string kept_id = 2;
+  string merged_id = 3;
+  PersonMergeStatus status = 4;
+  string proposed_by = 5;
+  optional string reason = 6;
+  google.protobuf.Timestamp create_time = 7;
+  google.protobuf.Timestamp resolve_time = 8;
+}
+
+message ListPersonMergesRequest {
+  // 为空表示全部状态。
+  repeated PersonMergeStatus statuses = 1;
+  // 只要涉及这个人的；不设置表示全部。
+  optional string involving = 2;
+}
+
+message ListPersonMergesResponse {
+  repeated PersonMergeRecord merges = 1;
+}
+
+message ListMergedProfilesRequest {
+  string person_id = 1;
+}
+
+message ListMergedProfilesResponse {
+  repeated PersonRecord people = 1;
+}
+
+message CreatePersonRequest {
+  string display_name = 1;
+  repeated string aliases = 2;
+  map<string, string> attributes = 3;
+  // 用户给出的等级，不能为 UNSPECIFIED。
+  PrivacyLevel privacy_level = 4;
+  // 同时关联的记忆。
+  repeated string memory_ids = 5;
+}
+
+message CreatePersonResponse {
+  PersonRecord person = 1;
+}
+
+message UpdatePersonRequest {
+  string id = 1;
+  optional string display_name = 2;
+  // 整体替换别名；不设置表示不改。
+  StringList aliases = 3;
+  // 整体替换属性；不设置表示不改。
+  AttributeMap attributes = 4;
+}
+
+message UpdatePersonResponse {
+  bool changed = 1;
+}
+
+message DeletePersonRequest {
+  string id = 1;
+}
+
+message DeletePersonResponse {
+  bool deleted = 1;
+}
+
+message SetPersonPrivacyRequest {
+  string id = 1;
+  PrivacyLevel level = 2;
+}
+
+message SetPersonPrivacyResponse {}
+
+message LinkPersonMemoryRequest {
+  string person_id = 1;
+  string memory_id = 2;
+}
+
+message LinkPersonMemoryResponse {
+  // 之前已经关联时为 true。
+  bool already_linked = 1;
+}
+
+message UnlinkPersonMemoryRequest {
+  string person_id = 1;
+  string memory_id = 2;
+}
+
+message UnlinkPersonMemoryResponse {
+  bool unlinked = 1;
+}
+
+message MergePeopleRequest {
+  string keeping_id = 1;
+  string merging_id = 2;
+  int64 proposal_id = 3;
+}
+
+message MergePeopleResponse {
+  PersonMergeRecord merge = 1;
+}
+
+message UndoPersonMergeRequest {
+  int64 merge_id = 1;
+}
+
+message UndoPersonMergeResponse {}
+
+message RejectPersonMergeRequest {
+  int64 merge_id = 1;
+}
+
+message RejectPersonMergeResponse {}
+
+message IdentifyPeopleRequest {}
+
+// "识别人物"的结果。界面据此显示本地化的说明（Host 不返回界面文字）。
+enum IdentifyPeopleResult {
+  IDENTIFY_PEOPLE_RESULT_UNSPECIFIED = 0;
+  // 做完了。
+  IDENTIFY_PEOPLE_RESULT_COMPLETED = 1;
+  // 没有做完，已关联的部分保留；可以再运行一次继续。
+  IDENTIFY_PEOPLE_RESULT_INCOMPLETE = 2;
+  // 记忆生成正在运行，稍后再试。
+  IDENTIFY_PEOPLE_RESULT_BUSY = 3;
+  // 记忆生成的模型不可用。
+  IDENTIFY_PEOPLE_RESULT_MODEL_UNAVAILABLE = 4;
+  // 记忆生成没有开启。
+  IDENTIFY_PEOPLE_RESULT_GENERATION_DISABLED = 5;
+  IDENTIFY_PEOPLE_RESULT_FAILED = 6;
+}
+
+message IdentifyPeopleResponse {
+  IdentifyPeopleResult result = 1;
+}

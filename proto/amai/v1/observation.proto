@@ -1,0 +1,263 @@
+syntax = "proto3";
+
+package amai.v1;
+
+import "amai/v1/common.proto";
+import "amai/v1/records.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/Penrose0v0/Amai/host/gen/amai/v1;amaiv1";
+
+// 感知数据的检索、详情、等级调整与时间段删除。对应 Swift 的 ObservationBrowserEnvironment，
+// 以及 MemoryManagementEnvironment 的 frames / latestObservation。
+//
+// 访问主体由连接的认证得出，请求里没有主体字段。读取按主体过滤（与存储层相同的规则）；
+// 写入与删除只有 owner 能调用，其他主体一律 PERMISSION_DENIED。
+// 按标识读取一条记录时，不存在与无权读取都返回 NOT_FOUND（对非 owner 不可区分）。
+//
+// 图像不经 RPC：`GET /v1/observations/{id}/image?max_height=<像素>` 返回已按主体遮挡（L4 的行、无权读取的行涂黑）
+// 并缩放的图像字节（Content-Type 为 image/jpeg 或原文件的类型），响应头 `X-Amai-Masked-Regions` 是涂黑的区域数。
+// 没有图像、无权读取、已过保留期限一律 404（对非 owner 不可区分）；认证与 RPC 相同。
+service ObservationService {
+  // 检索感知数据，末次出现时间从新到旧。对应 searchObservations。
+  rpc SearchObservations(SearchObservationsRequest) returns (SearchObservationsResponse);
+  // 一条感知数据的详情。id 可以是完整标识或短标识。不存在或读不到时 NOT_FOUND。对应 observation(id:as:)。
+  rpc GetObservation(GetObservationRequest) returns (GetObservationResponse);
+  // 这段时间里保存了画面的感知数据，均匀抽取至多 limit 条。对应 observationFrames。
+  rpc ListFrames(ListFramesRequest) returns (ListFramesResponse);
+  // 这段时间里最新一条感知数据的时刻（"有屏幕记录、还没整理成活动"）。对应 MemoryManagementEnvironment.latestObservation。
+  rpc GetLatestObservationTime(GetLatestObservationTimeRequest) returns (GetLatestObservationTimeResponse);
+  // owner：设定若干内容块的等级（用户设定）。level 不能为 UNSPECIFIED（INVALID_ARGUMENT）。对应 setBlockPrivacy。
+  rpc SetBlockPrivacy(SetBlockPrivacyRequest) returns (SetBlockPrivacyResponse);
+  // owner：设定一条感知数据所在上下文的一个字段（应用、窗口标题）的等级。对应 setContextPrivacy。
+  rpc SetContextPrivacy(SetContextPrivacyRequest) returns (SetContextPrivacyResponse);
+  // owner：设定一条感知数据全部内容块与上下文字段的等级。不存在时 NOT_FOUND。对应 setObservationPrivacy。
+  rpc SetObservationPrivacy(SetObservationPrivacyRequest) returns (SetObservationPrivacyResponse);
+  // owner：删除前的预览——将删除的数量，以及将一并删除与因仍有其他证据而保留的活动、记忆、人物。
+  // 对应 previewErase（界面的 derivedImpact）。
+  rpc PreviewErase(PreviewEraseRequest) returns (PreviewEraseResponse);
+  // owner：删除时间段内的全部感知数据（两端都含），写墓碑并联动删除只以它们为证据的派生内容。不可恢复。
+  // 墓碑会下发给每台设备（ADR-0021 第 6 条）。被删内容的残留没能清掉时返回 INTERNAL（数据行已删除）。
+  // 对应 erase(from:to:)（App 的 eraseEverything 的 Host 部分）。
+  rpc EraseRange(EraseRangeRequest) returns (EraseRangeResponse);
+}
+
+message SearchObservationsRequest {
+  google.protobuf.Timestamp from_time = 1;
+  google.protobuf.Timestamp to_time = 2;
+  repeated string bundle_ids = 3;
+  // 应用名（包含匹配）。
+  string app_name = 4;
+  // 窗口标题（包含匹配）。
+  string window_title = 5;
+  string keywords = 6;
+  MatchMode match = 7;
+  // 触发方式（interval、app_switch 等）；为空表示不限。
+  string trigger_kind = 8;
+  // 每页条数；0 取 20，上限 500。
+  int32 page_size = 9;
+  // 上一页返回的 next_page_token；为空从第一页开始。
+  string page_token = 10;
+}
+
+message SearchObservationsResponse {
+  repeated ObservationHit hits = 1;
+  // 还有下一页时非空。
+  string next_page_token = 2;
+}
+
+// 检索结果里的一条（同一上下文、同一内容的连续出现合并为一条）。对应 ObservationHit。
+message ObservationHit {
+  string id = 1;
+  google.protobuf.Timestamp first_seen = 2;
+  google.protobuf.Timestamp last_seen = 3;
+  int32 count = 4;
+  // window | screen。
+  string scope = 5;
+  optional string app_name = 6;
+  optional string bundle_id = 7;
+  optional string window_title = 8;
+  string excerpt = 9;
+  int32 visible_bytes = 10;
+  // 有内容块因等级被这个主体过滤掉。
+  bool partial = 11;
+  Disclosure disclosure = 12;
+}
+
+message GetObservationRequest {
+  string id = 1;
+}
+
+message GetObservationResponse {
+  ObservationDetail observation = 1;
+}
+
+// 上下文字段（窗口元数据里带等级的字段）。对应 AmaiDatabase.ContextField。
+enum ContextField {
+  CONTEXT_FIELD_UNSPECIFIED = 0;
+  // "用了这个应用"。
+  CONTEXT_FIELD_APP = 1;
+  CONTEXT_FIELD_TITLE = 2;
+}
+
+// 一个内容块。对应 ObservationBlock。
+message ObservationBlock {
+  // 内容块标识：调整等级与证据关联用它。
+  int64 id = 1;
+  // ocr_line | ax_node 等。
+  string kind = 2;
+  string text = 3;
+  NormalizedBox box = 4;
+  optional float confidence = 5;
+  PrivacyLevel privacy_level = 6;
+  string privacy_basis = 7;
+  // 辅助功能角色（AXTextField 等）。
+  optional string role = 8;
+  // 可编辑的输入框（由角色得出）。
+  bool editable = 9;
+}
+
+// 辅助功能的焦点。对应 ObservationFocus。
+message ObservationFocus {
+  string role = 1;
+  optional int64 block_id = 2;
+  bool empty = 3;
+  bool editable = 4;
+}
+
+// 一条感知数据的详情。对应 ObservationDetail。
+message ObservationDetail {
+  string id = 1;
+  string capture_id = 2;
+  // 上报这条数据的设备。
+  string device_id = 3;
+  google.protobuf.Timestamp wall_time = 4;
+  string trigger_kind = 5;
+  optional double idle_seconds = 6;
+  optional double key_idle_seconds = 7;
+  ObservationFocus ax_focus = 8;
+  string scope = 9;
+  optional string app_name = 10;
+  optional string bundle_id = 11;
+  optional string window_title = 12;
+  PrivacyLevel app_privacy_level = 13;
+  PrivacyLevel title_privacy_level = 14;
+  bool focused = 15;
+  string ocr_state = 16;
+  repeated ObservationBlock blocks = 17;
+  string ax_state = 18;
+  repeated ObservationBlock ax_blocks = 19;
+  bool ax_truncated = 20;
+  DeviceRect frame = 21;
+  optional int32 z_order = 22;
+  optional int32 layer = 23;
+  optional double visible_fraction = 24;
+  bool partial = 25;
+  int32 redaction_count = 26;
+  bool truncated = 27;
+  int32 redaction_version = 28;
+  Disclosure disclosure = 29;
+}
+
+message ListFramesRequest {
+  google.protobuf.Timestamp from_time = 1;
+  google.protobuf.Timestamp to_time = 2;
+  // 至多返回的条数；0 取 24，上限 500。
+  int32 limit = 3;
+}
+
+message ListFramesResponse {
+  repeated ObservationFrame frames = 1;
+}
+
+// 保存了画面的一条感知数据。对应 ObservationFrame。
+message ObservationFrame {
+  string id = 1;
+  google.protobuf.Timestamp time = 2;
+  optional string app_name = 3;
+  optional string window_title = 4;
+  bool focused = 5;
+}
+
+message GetLatestObservationTimeRequest {
+  google.protobuf.Timestamp from_time = 1;
+  google.protobuf.Timestamp to_time = 2;
+}
+
+message GetLatestObservationTimeResponse {
+  // 没有感知数据时不设置。
+  google.protobuf.Timestamp latest_time = 1;
+}
+
+message SetBlockPrivacyRequest {
+  repeated int64 block_ids = 1;
+  PrivacyLevel level = 2;
+}
+
+message SetBlockPrivacyResponse {
+  // 等级实际改变的内容块数。
+  int32 updated = 1;
+}
+
+message SetContextPrivacyRequest {
+  string observation_id = 1;
+  ContextField field = 2;
+  PrivacyLevel level = 3;
+}
+
+message SetContextPrivacyResponse {
+  // 这条感知数据没有这个字段（例如没有窗口标题）时为 false。
+  bool changed = 1;
+}
+
+message SetObservationPrivacyRequest {
+  string observation_id = 1;
+  PrivacyLevel level = 2;
+}
+
+message SetObservationPrivacyResponse {}
+
+message PreviewEraseRequest {
+  google.protobuf.Timestamp from_time = 1;
+  google.protobuf.Timestamp to_time = 2;
+}
+
+// 删除预览里的一条派生内容（活动标题、记忆正文、人物名称）。对应 ErasePreviewItem。
+message ErasePreviewItem {
+  string id = 1;
+  string text = 2;
+}
+
+// 删除的数量。对应 EraseReport。
+message EraseCounts {
+  int32 captures = 1;
+  int32 observations = 2;
+  // 因此不再被引用、一并删除的内容块。
+  int32 blocks = 3;
+}
+
+message PreviewEraseResponse {
+  EraseCounts counts = 1;
+  repeated ErasePreviewItem deleted_activities = 2;
+  repeated ErasePreviewItem deleted_memories = 3;
+  repeated ErasePreviewItem retained_activities = 4;
+  repeated ErasePreviewItem retained_memories = 5;
+  // 来源全部在被删范围内、名下没有记忆、将一并删除的人物（用户建过或改过的不在其中）。
+  repeated ErasePreviewItem deleted_people = 6;
+}
+
+message EraseRangeRequest {
+  google.protobuf.Timestamp from_time = 1;
+  google.protobuf.Timestamp to_time = 2;
+}
+
+message EraseRangeResponse {
+  EraseCounts counts = 1;
+  int32 deleted_activities = 2;
+  int32 deleted_memories = 3;
+  int32 retained_activities = 4;
+  int32 retained_memories = 5;
+  int32 deleted_people = 6;
+  // 这次删除的墓碑编号。设备确认处理到它之前，界面显示"尚未确认的设备"。
+  int64 tombstone_seq = 7;
+}

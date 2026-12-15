@@ -1,0 +1,167 @@
+syntax = "proto3";
+
+package amai.v1;
+
+import "amai/v1/common.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/Penrose0v0/Amai/host/gen/amai/v1;amaiv1";
+
+// 查询与管理服务共用的记录类型（阶段 4，docs/host-client-architecture.md §5.3）。
+// 与 Swift 存储层的类型语义一一对应（AmaiStore/StoreModels.swift、DerivedModels.swift、PersonModels.swift），
+// 但只带界面需要的字段，不暴露内部的自增主键（内容块的标识除外：界面按它调整等级）。
+//
+// 等级的写法：privacy_level 为 PRIVACY_LEVEL_UNSPECIFIED 表示"尚未分类"；privacy_basis 是等级的由来，
+// 取值即存储的写法（user、inherited、auto:<版本>、rule:<名称>），尚未分类时为空。
+
+// 关键词的匹配方式。UNSPECIFIED 与 ALL 相同。对应 MatchMode。
+enum MatchMode {
+  MATCH_MODE_UNSPECIFIED = 0;
+  // 全部词都要出现。
+  MATCH_MODE_ALL = 1;
+  // 任意一个词出现即可。
+  MATCH_MODE_ANY = 2;
+}
+
+// 一组结果里出现过的等级：界面据此提示"这里有敏感内容"。对应 Disclosure。
+message Disclosure {
+  // 出现过的最高等级；没有已分类的内容时为 UNSPECIFIED。
+  PrivacyLevel max_level = 1;
+  // 是否包含尚未分类的内容。
+  bool includes_unclassified = 2;
+}
+
+// 活动记录。对应 ActivityRecord。
+message ActivityRecord {
+  string id = 1;
+  // 所属的一天（yyyy-MM-dd，按 Host 的主时区）。
+  string day = 2;
+  google.protobuf.Timestamp start_time = 3;
+  google.protobuf.Timestamp end_time = 4;
+  string title = 5;
+  string summary = 6;
+  string category = 7;
+  repeated string apps = 8;
+  optional double confidence = 9;
+  // 写入者：user、agent:<运行>、import、rule:… 等。
+  string origin = 10;
+  // open | closed。
+  string status = 11;
+  // 用户编辑过的时刻；没有编辑过时不设置。
+  google.protobuf.Timestamp user_edited_at = 12;
+  PrivacyLevel privacy_level = 13;
+  string privacy_basis = 14;
+  google.protobuf.Timestamp create_time = 15;
+  google.protobuf.Timestamp update_time = 16;
+}
+
+// 记忆的状态。对应 MemoryStatus。
+enum MemoryStatus {
+  MEMORY_STATUS_UNSPECIFIED = 0;
+  MEMORY_STATUS_ACTIVE = 1;
+  // 用户或 Agent 撤下的（不再有效，仍可查看）。
+  MEMORY_STATUS_RETIRED = 2;
+  // 被并入另一条记忆。
+  MEMORY_STATUS_MERGED = 3;
+}
+
+// 长期记忆。对应 MemoryRecord。
+message MemoryRecord {
+  string id = 1;
+  // general | work | goals | social | health | finance。
+  string category = 2;
+  // 分区内的小节；没有小节时不设置。
+  optional string section = 3;
+  string text = 4;
+  map<string, string> attributes = 5;
+  // 来源日期（yyyy-MM-dd）。
+  repeated string source_days = 6;
+  // 在分区（小节）内的顺序。
+  int32 position = 7;
+  MemoryStatus status = 8;
+  // 被并入时的去向。
+  optional string merged_into = 9;
+  string origin = 10;
+  google.protobuf.Timestamp confirm_time = 11;
+  google.protobuf.Timestamp user_edited_at = 12;
+  PrivacyLevel privacy_level = 13;
+  string privacy_basis = 14;
+  google.protobuf.Timestamp create_time = 15;
+  google.protobuf.Timestamp update_time = 16;
+  // 由用户创建、修改或确认过：之后的自动流程不改写它。
+  bool user_protected = 17;
+}
+
+// 证据的终点。对应 EvidenceTarget。
+message EvidenceTarget {
+  oneof target {
+    string activity_id = 1;
+    // 完整标识或短标识（唯一前缀）。
+    string observation_id = 2;
+    int64 block_id = 3;
+  }
+}
+
+// 证据关联的作用。对应 LinkRole。
+enum EvidenceRole {
+  EVIDENCE_ROLE_UNSPECIFIED = 0;
+  // 关键证据：全部关键证据都被用户删除时，派生内容一并删除。
+  EVIDENCE_ROLE_KEY = 1;
+  // 覆盖范围：只说明时间段里看过什么。
+  EVIDENCE_ROLE_COVERAGE = 2;
+}
+
+// 证据关联的状态。对应 LinkState。
+enum EvidenceState {
+  EVIDENCE_STATE_UNSPECIFIED = 0;
+  EVIDENCE_STATE_VALID = 1;
+  // 来源被用户删除。
+  EVIDENCE_STATE_SOURCE_DELETED = 2;
+  // 来源过了保留期限。
+  EVIDENCE_STATE_SOURCE_EXPIRED = 3;
+}
+
+// 一条证据关联。对应 EvidenceLink。
+message EvidenceLink {
+  EvidenceTarget target = 1;
+  EvidenceRole role = 2;
+  EvidenceState state = 3;
+  string created_by = 4;
+  google.protobuf.Timestamp create_time = 5;
+}
+
+// 人物档案的状态。对应 PersonStatus。
+enum PersonStatus {
+  PERSON_STATUS_UNSPECIFIED = 0;
+  PERSON_STATUS_ACTIVE = 1;
+  PERSON_STATUS_MERGED = 2;
+}
+
+// 人物档案（ADR-0016）。对应 PersonRecord。
+message PersonRecord {
+  string id = 1;
+  string display_name = 2;
+  repeated string aliases = 3;
+  map<string, string> attributes = 4;
+  PersonStatus status = 5;
+  optional string merged_into = 6;
+  // 此前并入这份档案的旧标识。
+  repeated string merged_ids = 7;
+  string origin = 8;
+  google.protobuf.Timestamp user_edited_at = 9;
+  PrivacyLevel privacy_level = 10;
+  string privacy_basis = 11;
+  google.protobuf.Timestamp create_time = 12;
+  google.protobuf.Timestamp update_time = 13;
+  bool user_protected = 14;
+}
+
+// 一组属性（用来区分"不修改"与"改为空"）。
+message AttributeMap {
+  map<string, string> values = 1;
+}
+
+// 一组字符串（用来区分"不修改"与"改为空"）。
+message StringList {
+  repeated string values = 1;
+}

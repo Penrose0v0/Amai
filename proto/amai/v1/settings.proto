@@ -1,0 +1,164 @@
+syntax = "proto3";
+
+package amai.v1;
+
+import "google/protobuf/field_mask.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/Penrose0v0/Amai/host/gen/amai/v1;amaiv1";
+
+// Host 侧的设置（docs/host-client-architecture.md §5.7）：记忆模型来源与参数、记忆语言、主时区、保留期限、
+// 记忆生成开关、云端引擎的确认与"是否允许把图像发给云端引擎"。设置存在 Host 的数据库里，带单调递增的版本号；
+// 版本变化时 Client 重新拉取（摄入的响应与 StatusService 都带版本号）。
+//
+// 采集参数、快捷键、界面语言等设备本机的设置不在这里（真相在 Client）。排除名单与窗口规则的下发另行定义。
+//
+// **不含任何密钥明文**：API Key 只能经 SetSecret 写入；读取只返回"是否已设置"与掩码（末 4 位）。
+//
+// 全部方法只有 owner 能调用（PERMISSION_DENIED）。
+service SettingsService {
+  // 当前设置与版本号。对应 App 读 config.json 的相应字段。
+  rpc GetSettings(GetSettingsRequest) returns (GetSettingsResponse);
+  // 修改 update_mask 指定的字段。expected_version 与当前版本不一致时 ABORTED（先重新读取再改）；
+  // 取值不合法（未知的时区、语言、负的天数……）时 INVALID_ARGUMENT。保存之后 Host 同步云端引擎的授权：
+  // 只有记忆生成开启、当前来源是云端模型、并且 confirmed_cloud_engine 与当前来源的主体名一致时才授权它（带上
+  // cloud_engine_images），其余云端引擎的授权全部撤销。对应 App 的 applyXxx 与 syncMemoryGeneration 的授权部分。
+  rpc UpdateSettings(UpdateSettingsRequest) returns (UpdateSettingsResponse);
+  // 各密钥是否已设置及其掩码。
+  rpc ListSecrets(ListSecretsRequest) returns (ListSecretsResponse);
+  // 写入一个密钥（去掉首尾空白；为空时 INVALID_ARGUMENT）。响应只有掩码。
+  rpc SetSecret(SetSecretRequest) returns (SetSecretResponse);
+  // 删除一个密钥；本来就没有不算错误。
+  rpc DeleteSecret(DeleteSecretRequest) returns (DeleteSecretResponse);
+}
+
+// 记忆模型的来源。对应 ConsolidationModelConfiguration.Mode。
+enum ModelSource {
+  // 本机模型（默认）。
+  MODEL_SOURCE_UNSPECIFIED = 0;
+  MODEL_SOURCE_LOCAL = 1;
+  // Anthropic / OpenAI 兼容接口的 API Key。
+  MODEL_SOURCE_API_KEY = 2;
+  // ChatGPT 订阅。
+  MODEL_SOURCE_CHATGPT_PLAN = 3;
+  // Claude 订阅（Host 所在机器上已登录的 Claude Code CLI）。
+  MODEL_SOURCE_CLAUDE_CODE = 4;
+}
+
+// API Key 模式下的 Provider。对应 CloudProvider。
+enum ModelProvider {
+  MODEL_PROVIDER_UNSPECIFIED = 0;
+  MODEL_PROVIDER_ANTHROPIC = 1;
+  MODEL_PROVIDER_OPENAI = 2;
+}
+
+// 记忆模型的来源与参数。对应 ConsolidationModelConfiguration（字段同名）。
+message MemoryModelSettings {
+  ModelSource source = 1;
+  ModelProvider provider = 2;
+  string anthropic_model = 3;
+  string anthropic_effort = 4;
+  string openai_model = 5;
+  // 空字符串表示不发送。
+  string openai_reasoning_effort = 6;
+  string openai_base_url = 7;
+  string chatgpt_model = 8;
+  string chatgpt_reasoning_effort = 9;
+  string claude_code_model = 10;
+  // Host 所在机器上的程序路径；为空时自动查找。
+  string claude_code_path = 11;
+  // 本机模型的标签（推理服务上的模型）。
+  string local_model_tag = 12;
+}
+
+// 当前的记忆生成引擎（只读，由设置推出）。界面据此说明数据会不会离开 Host。对应 MemoryEngineKind。
+message MemoryEngine {
+  // 是否会把内容发出 Host 所在的机器。
+  bool cloud = 1;
+  // 云端引擎的访问主体名（anthropic:<模型>、claude-code:<模型> 等）；本机模型为空。
+  string principal_name = 2;
+  // 用户是否已确认它的发送范围（confirmed_cloud_engine 与它一致）。
+  bool confirmed = 3;
+}
+
+// Host 的设置。
+message HostSettings {
+  MemoryModelSettings memory_model = 1;
+  // 记忆语言：zh-Hans | en | ja。
+  string memory_language = 2;
+  // 主时区（IANA 名）。"哪一天"按它划分；为空表示 Host 进程的本地时区。
+  string primary_time_zone = 3;
+  // 感知文字的保留天数；不设置表示永久保留。
+  optional int32 text_retention_days = 4;
+  // 是否保存画面。
+  bool stores_images = 5;
+  // 画面的保留天数；不设置表示永久保留。
+  optional int32 image_retention_days = 6;
+  // 是否生成记忆。
+  bool memory_generation_enabled = 7;
+  // 用户确认过发送范围的云端引擎（访问主体名）。换了模型要重新确认。
+  optional string confirmed_cloud_engine = 8;
+  // 第一次运行时往回处理多少小时（0–168）。
+  int32 initial_backfill_hours = 9;
+  // 是否允许把图像发给云端引擎。默认关闭。
+  bool cloud_engine_images = 10;
+}
+
+message GetSettingsRequest {}
+
+message GetSettingsResponse {
+  HostSettings settings = 1;
+  int64 version = 2;
+  // 最后一次修改的时刻；从未修改过时不设置。
+  google.protobuf.Timestamp update_time = 3;
+  MemoryEngine memory_engine = 4;
+}
+
+message UpdateSettingsRequest {
+  HostSettings settings = 1;
+  // 要修改的字段（HostSettings 的字段名，如 "memory_model"、"text_retention_days"）。为空时 INVALID_ARGUMENT。
+  google.protobuf.FieldMask update_mask = 2;
+  int64 expected_version = 3;
+}
+
+message UpdateSettingsResponse {
+  HostSettings settings = 1;
+  int64 version = 2;
+  MemoryEngine memory_engine = 3;
+}
+
+// 密钥的名称。
+enum SecretName {
+  SECRET_NAME_UNSPECIFIED = 0;
+  SECRET_NAME_ANTHROPIC_API_KEY = 1;
+  SECRET_NAME_OPENAI_API_KEY = 2;
+}
+
+// 一个密钥的状态。不含明文。
+message SecretStatus {
+  SecretName name = 1;
+  bool is_set = 2;
+  // 末 4 位（"••••abcd"）；没有设置时为空。
+  string masked = 3;
+}
+
+message ListSecretsRequest {}
+
+message ListSecretsResponse {
+  repeated SecretStatus secrets = 1;
+}
+
+message SetSecretRequest {
+  SecretName name = 1;
+  string value = 2;
+}
+
+message SetSecretResponse {
+  SecretStatus secret = 1;
+}
+
+message DeleteSecretRequest {
+  SecretName name = 1;
+}
+
+message DeleteSecretResponse {}

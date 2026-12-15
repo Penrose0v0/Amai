@@ -1,0 +1,148 @@
+syntax = "proto3";
+
+package amai.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/Penrose0v0/Amai/host/gen/amai/v1;amaiv1";
+
+// 运行状态与数据变更。取代 Swift AppModel 每 2 秒的轮询与"写完自己重读"（docs/host-client-architecture.md §5.3）。
+//
+// Host 维护一个全局的变更序号：每个写事务在同一事务里推进它，并记下变更的实体种类与标识（不含内容）。
+// 界面用 ListChanges 按游标拉取"哪些东西变了"，再按需重读；WatchChanges 是同一份数据的服务端流，只作为加速通道：
+// 断开后用最后的游标调用 ListChanges 补齐，不依赖流的可靠性。
+//
+// 变更日志有容量上限：游标早于日志里最早的一条时，响应里 reset_required 为 true，界面整体重读后从新游标继续。
+// 同一实体在一段时间里多次变化只保留最后一次（只说明"变了"，不说明变了几次）。
+//
+// 全部方法只有 owner 能调用（PERMISSION_DENIED）。
+service StatusService {
+  // Host 能给出的运行状态：记忆生成、隐私分类、各设备的同步状态、最近的错误类别、设置版本号。
+  // 采集是否在运行是设备本机的状态，由各 Client 自己显示；这里只有 Host 看到的每台设备最近一次联系的时间。
+  rpc GetStatus(GetStatusRequest) returns (GetStatusResponse);
+  // 游标之后的变更，按序号。游标为空时从当前位置开始（返回空列表与当前游标）。游标写错时 INVALID_ARGUMENT。
+  rpc ListChanges(ListChangesRequest) returns (ListChangesResponse);
+  // 先发一条游标之后已有的变更（可能为空），之后每有新的变更就发一条。客户端取消即结束。
+  rpc WatchChanges(WatchChangesRequest) returns (stream WatchChangesResponse);
+}
+
+message GetStatusRequest {}
+
+// 记忆生成的状态。
+message MemoryGenerationStatus {
+  // 设置里是否开启。
+  bool enabled = 1;
+  // 正在运行一次记忆生成（Host 没有接入记忆生成时为 false）。
+  bool running = 2;
+  // 已经整理到的时刻；不知道时不设置。对应 RecordingStatus.processedUntil。
+  google.protobuf.Timestamp processed_until = 3;
+  // 待补做的时间范围数（晚到的数据，ADR-0021 第 7 条）。
+  int32 pending_regenerations = 4;
+  // 最近一次运行的结论（running | completed | max_steps | budget | timeout | cancelled | failed）；没有运行过时为空。
+  string last_run_status = 5;
+  google.protobuf.Timestamp last_run_finish_time = 6;
+  // 最近一次运行失败时的错误类别（不含内容）；成功时为空。
+  string last_error_category = 7;
+}
+
+// 隐私分类队列的概况。只有数量。对应 PrivacyClassificationStatus。
+message PrivacyClassificationStatus {
+  int32 pending_contexts = 1;
+  int32 pending_blocks = 2;
+  int32 pending_fields = 3;
+  int32 backing_off = 4;
+  int32 parked = 5;
+  int32 classified_blocks = 6;
+}
+
+// 一台设备的同步状态。
+message DeviceSyncStatus {
+  string device_id = 1;
+  string name = 2;
+  string platform = 3;
+  repeated string roles = 4;
+  google.protobuf.Timestamp last_seen_time = 5;
+  bool revoked = 6;
+  // 设备确认处理到的墓碑编号。
+  int64 tombstone_acked = 7;
+  // 还没有确认到最新的墓碑（时间段删除尚未在这台设备上生效）。
+  bool behind_tombstones = 8;
+  // 这台设备声明过的数据缺口数。
+  int32 gaps = 9;
+}
+
+message GetStatusResponse {
+  MemoryGenerationStatus memory_generation = 1;
+  PrivacyClassificationStatus privacy_classification = 2;
+  repeated DeviceSyncStatus devices = 3;
+  // 最新的墓碑编号；没有时为 0。
+  int64 latest_tombstone_seq = 4;
+  // 等待事后识别的感知数据条数。
+  int32 deferred_recognitions = 5;
+  int64 settings_version = 6;
+  // 当前的变更游标（与 ListChanges 的游标相同的写法）。
+  string change_cursor = 7;
+  google.protobuf.Timestamp host_time = 8;
+}
+
+// 变更的实体种类。
+enum ChangeKind {
+  CHANGE_KIND_UNSPECIFIED = 0;
+  // 感知数据（新增、等级变化、删除）。id 是感知数据标识。
+  CHANGE_KIND_OBSERVATION = 1;
+  CHANGE_KIND_ACTIVITY = 2;
+  CHANGE_KIND_MEMORY = 3;
+  CHANGE_KIND_NOTE = 4;
+  CHANGE_KIND_PERSON = 5;
+  // 人物与记忆的关联。id 是人物标识。
+  CHANGE_KIND_PERSON_LINK = 6;
+  // 合并建议与合并记录。id 是合并记录的编号。
+  CHANGE_KIND_PERSON_MERGE = 7;
+  // 授权表。id 是 "<主体>|<范围>"。
+  CHANGE_KIND_GRANT = 8;
+  // Host 的设置。id 为空。
+  CHANGE_KIND_SETTINGS = 9;
+  // 设备的登记、吊销与墓碑确认。id 是设备标识。
+  CHANGE_KIND_DEVICE = 10;
+  // 用户删除时间段（墓碑）。id 是墓碑编号。
+  CHANGE_KIND_TOMBSTONE = 11;
+  // 数据缺口。id 是缺口编号。
+  CHANGE_KIND_GAP = 12;
+  // 活动或记忆的证据关联。id 是 "<activity|memory>:<标识>"。
+  CHANGE_KIND_EVIDENCE = 13;
+}
+
+// 一条变更：只有种类与标识，不含内容。
+message Change {
+  int64 seq = 1;
+  ChangeKind kind = 2;
+  string id = 3;
+  // 实体已被删除。
+  bool deleted = 4;
+}
+
+message ListChangesRequest {
+  // 上次拿到的游标；为空表示从当前位置开始。
+  string cursor = 1;
+  // 至多返回的条数；0 取 500，上限 5000。还有更多时 has_more 为 true。
+  int32 limit = 2;
+}
+
+message ListChangesResponse {
+  repeated Change changes = 1;
+  // 下次调用用的游标。
+  string next_cursor = 2;
+  bool has_more = 3;
+  // 游标早于日志的保留范围：界面应整体重读，然后从 next_cursor 继续。
+  bool reset_required = 4;
+}
+
+message WatchChangesRequest {
+  string cursor = 1;
+}
+
+message WatchChangesResponse {
+  repeated Change changes = 1;
+  string next_cursor = 2;
+  bool reset_required = 3;
+}

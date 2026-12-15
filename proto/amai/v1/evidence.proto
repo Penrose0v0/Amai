@@ -1,0 +1,85 @@
+syntax = "proto3";
+
+package amai.v1;
+
+import "amai/v1/common.proto";
+import "amai/v1/records.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/Penrose0v0/Amai/host/gen/amai/v1;amaiv1";
+
+// 证据：活动与记忆的来源关联，以及把证据的终点读成界面能显示的样子。
+// 对应 MemoryManagementEnvironment 的 evidence / describeEvidence（openEvidence 是 Client 内部的跳转，不经 Host）。
+//
+// 读取按主体过滤：读不到的证据不出现在结果里，只计入 hidden_count。来源记录不存在或读不到时 NOT_FOUND。
+service EvidenceService {
+  // 一条活动或记忆的证据关联。对应 evidence(of:)。
+  rpc ListEvidence(ListEvidenceRequest) returns (ListEvidenceResponse);
+  // 若干证据终点的描述（批量，按请求顺序一一对应）。终点已不存在或读不到的那一项不设置 description。
+  // 对应 describeEvidence（界面逐条调用；这里合并成一次往返）。
+  rpc DescribeEvidence(DescribeEvidenceRequest) returns (DescribeEvidenceResponse);
+}
+
+// 派生内容的引用：一条活动或一条记忆。对应 DerivedRef。
+message DerivedRef {
+  oneof ref {
+    string activity_id = 1;
+    string memory_id = 2;
+  }
+}
+
+message ListEvidenceRequest {
+  DerivedRef source = 1;
+}
+
+message ListEvidenceResponse {
+  repeated EvidenceLink links = 1;
+  // 因等级被过滤掉的证据数；owner 读取时不设置。
+  optional int32 hidden_count = 2;
+}
+
+message DescribeEvidenceRequest {
+  repeated EvidenceTarget targets = 1;
+}
+
+// 一条感知数据作为证据时的样子。对应 ObservationEvidence。
+message ObservationEvidence {
+  string id = 1;
+  google.protobuf.Timestamp wall_time = 2;
+  // 应用名；没有时是 bundle id。
+  optional string app_name = 3;
+  optional string window_title = 4;
+  // 前三个内容块的文字，以 " · " 连接（没有文字识别的内容块时用辅助功能的）。
+  string excerpt = 5;
+}
+
+// 一个内容块作为证据时的样子。对应 BlockEvidence。
+message BlockEvidence {
+  int64 block_id = 1;
+  string text = 2;
+  PrivacyLevel privacy_level = 3;
+  // 最近一条引用它的感知数据；已经没有感知数据引用它时不设置（界面不能跳转）。
+  optional string observation_id = 4;
+  google.protobuf.Timestamp wall_time = 5;
+  optional string app_name = 6;
+  optional string window_title = 7;
+}
+
+// 证据终点的描述。对应 EvidenceDescription。
+message EvidenceDescription {
+  oneof description {
+    ActivityRecord activity = 1;
+    ObservationEvidence observation = 2;
+    BlockEvidence block = 3;
+  }
+}
+
+message DescribedEvidence {
+  EvidenceTarget target = 1;
+  // 终点已不存在或读不到时不设置。
+  EvidenceDescription description = 2;
+}
+
+message DescribeEvidenceResponse {
+  repeated DescribedEvidence items = 1;
+}

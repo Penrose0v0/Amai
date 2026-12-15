@@ -1,0 +1,161 @@
+syntax = "proto3";
+
+package amai.v1;
+
+import "amai/v1/common.proto";
+import "amai/v1/records.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/Penrose0v0/Amai/host/gen/amai/v1;amaiv1";
+
+// 长期记忆。对应 MemoryManagementEnvironment 的 searchMemories … mergedMemories（10 个方法）。
+//
+// 读取按主体过滤；写入只有 owner 能调用（PERMISSION_DENIED），写入一律记为用户本人。用户修改保护与墓碑规则由存储层执行。
+// 按标识读取时，不存在与无权读取都返回 NOT_FOUND。
+service MemoryService {
+  // 检索记忆。没有关键词时按分区结构排序，有关键词时最相关的在前。对应 searchMemories。
+  rpc SearchMemories(SearchMemoriesRequest) returns (SearchMemoriesResponse);
+  // 一条记忆（任何状态）。对应 memory(id)。
+  rpc GetMemory(GetMemoryRequest) returns (GetMemoryResponse);
+  // owner：新建一条记忆。同一分区里已有文字完全相同的记忆时不新建，返回它（already_existed）。
+  // 分区不认识、文字为空时 INVALID_ARGUMENT。对应 createMemory。
+  rpc CreateMemory(CreateMemoryRequest) returns (CreateMemoryResponse);
+  // owner：修改一条记忆的文字、小节或属性（只改给出的部分）。不存在时 NOT_FOUND。对应 updateMemory。
+  rpc UpdateMemory(UpdateMemoryRequest) returns (UpdateMemoryResponse);
+  // owner：确认一条记忆，它从此受用户修改保护。不存在时 NOT_FOUND。对应 confirmMemory。
+  rpc ConfirmMemory(ConfirmMemoryRequest) returns (ConfirmMemoryResponse);
+  // owner：撤下一条记忆（不再有效，仍可查看）。对应 retireMemory。
+  rpc RetireMemory(RetireMemoryRequest) returns (RetireMemoryResponse);
+  // owner：删除一条记忆，连同此前并入它的旧条目。对应 deleteMemory。
+  rpc DeleteMemory(DeleteMemoryRequest) returns (DeleteMemoryResponse);
+  // owner：设定记忆的等级（用户设定）。不存在时 NOT_FOUND。对应 setMemoryPrivacy。
+  rpc SetMemoryPrivacy(SetMemoryPrivacyRequest) returns (SetMemoryPrivacyResponse);
+  // owner：历史版本，从旧到新。只有用户本人可读。对应 memoryRevisions。
+  rpc ListMemoryRevisions(ListMemoryRevisionsRequest) returns (ListMemoryRevisionsResponse);
+  // 此前被合并进这条记忆的旧条目（合并记录）。对应 mergedMemories / memoriesMerged(into:)。
+  rpc ListMergedMemories(ListMergedMemoriesRequest) returns (ListMergedMemoriesResponse);
+}
+
+// 记忆的排序。对应 MemoryOrder。
+enum MemoryOrder {
+  // 按分区结构（小节、顺序）。
+  MEMORY_ORDER_UNSPECIFIED = 0;
+  MEMORY_ORDER_STRUCTURE = 1;
+  // 最近更新的在前。
+  MEMORY_ORDER_RECENTLY_UPDATED = 2;
+}
+
+message SearchMemoriesRequest {
+  repeated string categories = 1;
+  // 只要这个小节；不设置表示不限。设置为空字符串表示"没有小节的条目"。
+  optional string section = 2;
+  // 为空时只取有效（active）的。
+  repeated MemoryStatus statuses = 3;
+  string keywords = 4;
+  MatchMode match = 5;
+  MemoryOrder order = 6;
+  // 0 取 50，上限 500。
+  int32 page_size = 7;
+  string page_token = 8;
+}
+
+message SearchMemoriesResponse {
+  repeated MemoryRecord memories = 1;
+  string next_page_token = 2;
+}
+
+message GetMemoryRequest {
+  string id = 1;
+}
+
+message GetMemoryResponse {
+  MemoryRecord memory = 1;
+}
+
+message CreateMemoryRequest {
+  string category = 1;
+  optional string section = 2;
+  string text = 3;
+  map<string, string> attributes = 4;
+  repeated string source_days = 5;
+  // 用户给出的等级，不能为 UNSPECIFIED。
+  PrivacyLevel privacy_level = 6;
+}
+
+message CreateMemoryResponse {
+  string id = 1;
+  bool already_existed = 2;
+}
+
+message UpdateMemoryRequest {
+  string id = 1;
+  // 新的文字；不设置表示不改。
+  optional string text = 2;
+  // 为 true 时把条目移到 section（不设置表示移出小节）。
+  bool move_section = 3;
+  optional string section = 4;
+  // 整体替换属性；不设置表示不改。
+  AttributeMap attributes = 5;
+}
+
+message UpdateMemoryResponse {
+  // 内容实际改变时为 true。
+  bool changed = 1;
+}
+
+message ConfirmMemoryRequest {
+  string id = 1;
+}
+
+message ConfirmMemoryResponse {}
+
+message RetireMemoryRequest {
+  string id = 1;
+}
+
+message RetireMemoryResponse {
+  // 不存在或已经不是有效状态时为 false。
+  bool retired = 1;
+}
+
+message DeleteMemoryRequest {
+  string id = 1;
+}
+
+message DeleteMemoryResponse {
+  bool deleted = 1;
+}
+
+message SetMemoryPrivacyRequest {
+  string id = 1;
+  PrivacyLevel level = 2;
+}
+
+message SetMemoryPrivacyResponse {}
+
+message ListMemoryRevisionsRequest {
+  string id = 1;
+}
+
+// 一条记忆被修改之前的样子。对应 MemoryRevision。
+message MemoryRevision {
+  string memory_id = 1;
+  string text = 2;
+  map<string, string> attributes = 3;
+  optional string section = 4;
+  MemoryStatus status = 5;
+  string changed_by = 6;
+  google.protobuf.Timestamp change_time = 7;
+}
+
+message ListMemoryRevisionsResponse {
+  repeated MemoryRevision revisions = 1;
+}
+
+message ListMergedMemoriesRequest {
+  string id = 1;
+}
+
+message ListMergedMemoriesResponse {
+  repeated MemoryRecord memories = 1;
+}
