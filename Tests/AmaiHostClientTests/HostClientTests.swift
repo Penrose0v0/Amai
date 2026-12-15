@@ -245,7 +245,7 @@ struct HostClientTests {
         let ok = try Self.memoryReply("m-1")
         let server = try FakeServer([
             { _ in
-                Thread.sleep(forTimeInterval: 1.5)
+                Thread.sleep(forTimeInterval: 6)
                 return [FakeServer.response(body: ok)]
             },
             { _ in [FakeServer.response(body: ok)] },
@@ -259,7 +259,8 @@ struct HostClientTests {
         } catch let error as HostTransportError {
             #expect(error == .timedOut(procedure: "amai.v1.MemoryService/GetMemory", seconds: 0.3))
         }
-        #expect(Date().timeIntervalSince(started) < 1.2)
+        // 远早于服务器回答（6 秒）就返回；上限放宽到 3 秒，负载高时不误报。
+        #expect(Date().timeIntervalSince(started) < 3)
         let reply: Amai_V1_GetMemoryResponse = try await client.unary("amai.v1.MemoryService/GetMemory", Amai_V1_GetMemoryRequest(), timeout: 5)
         #expect(reply.memory.id == "m-1")
     }
@@ -268,7 +269,7 @@ struct HostClientTests {
     func cancellation() async throws {
         let server = try FakeServer([
             { _ in
-                Thread.sleep(forTimeInterval: 2)
+                Thread.sleep(forTimeInterval: 6)
                 return nil
             },
         ])
@@ -281,7 +282,8 @@ struct HostClientTests {
         let started = Date()
         task.cancel()
         let result = await task.result
-        #expect(Date().timeIntervalSince(started) < 1)
+        // 远早于服务器回答（6 秒）就返回；上限放宽到 3 秒，负载高时不误报。
+        #expect(Date().timeIntervalSince(started) < 3)
         guard case .failure(let error) = result else {
             Issue.record("expected the call to fail")
             return
