@@ -83,6 +83,8 @@ func Open(ctx context.Context, dir string, opts Options) (*Store, error) {
 		blobs:   noBlobs{},
 		sleep:   sleepContext,
 	}
+	// 图像部分（image_store.go）：在重放墓碑日志之前装上，重放删掉的图像文件才清得掉。
+	s.blobs = newImageStore(s)
 	if s.now == nil {
 		s.now = time.Now
 	}

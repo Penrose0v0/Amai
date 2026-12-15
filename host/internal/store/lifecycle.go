@@ -88,6 +88,12 @@ func (s *Store) scrubAfterErase(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	// 已上传、还没有被引用的图像不带时间，可能属于被删除的时间段：一并清掉。
+	uploadResidue, err := s.blobs.removeUnreferencedUploads(ctx)
+	if err != nil {
+		return err
+	}
+	imageResidue += uploadResidue
 	if err := s.scrubDeletedContent(ctx); err != nil {
 		return err
 	}

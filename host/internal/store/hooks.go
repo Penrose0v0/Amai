@@ -77,6 +77,9 @@ type blobHooks interface {
 	// removeTrashedFiles 删除待删清单（blob_trash）里的图像文件，返回没能删掉的个数。
 	// 对应 AmaiDatabase+ImageLifecycle.swift 的 removeTrashedImageFiles。用户删除时没删掉的文件算作残留。
 	removeTrashedFiles(ctx context.Context) (residue int, err error)
+	// removeUnreferencedUploads 删除已上传、还没有被任何批次引用的图像，返回没能删掉的个数。只在用户删除之后调用：
+	// 这些文件不带时间，可能正是被删除的那段时间的画面（Swift 里没有这一步：那里图像不会先于感知数据到达）。
+	removeUnreferencedUploads(ctx context.Context) (residue int, err error)
 }
 
 // noDerivedData 是没有接入派生数据时的实现。
@@ -99,3 +102,5 @@ func (noSourceLoss) finishExpiry() (DerivedErasure, error) { return DerivedErasu
 type noBlobs struct{}
 
 func (noBlobs) removeTrashedFiles(context.Context) (int, error) { return 0, nil }
+
+func (noBlobs) removeUnreferencedUploads(context.Context) (int, error) { return 0, nil }
