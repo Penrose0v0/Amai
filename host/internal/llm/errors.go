@@ -84,6 +84,10 @@ const (
 	KindTruncated       ErrorKind = "truncated" // 输出达到上限被截断
 	KindInvalidResponse ErrorKind = "invalid_response"
 	KindUsageLimit      ErrorKind = "usage_limit" // 订阅额度用尽
+	KindMissingAPIKey   ErrorKind = "missing_api_key"
+	KindMissingModel    ErrorKind = "missing_model"
+	KindPlanNotEligible ErrorKind = "plan_not_eligible" // 订阅套餐不符合使用条件
+	KindSignInRequired  ErrorKind = "sign_in_required"  // 需要（重新）登录
 	KindOther           ErrorKind = "other"
 )
 

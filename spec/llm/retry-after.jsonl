@@ -1,0 +1,23 @@
+{"in":"7","out":7}
+{"in":"0","out":0}
+{"in":" 12 ","out":12}
+{"in":"1.5","out":1.5}
+{"in":".5","out":0.5}
+{"in":"5.","out":5}
+{"in":"1.2.3","out":null}
+{"in":"-1","out":null}
+{"in":"+3","out":null}
+{"in":"1e3","out":null}
+{"in":"abc","out":null}
+{"in":"","out":null}
+{"in":"  ","out":null}
+{"in":"inf","out":null}
+{"in":"nan","out":null}
+{"in":"007","out":7}
+{"in":"86400","out":86400}
+{"in":"Tue, 15 Dec 2026 10:00:30 GMT","out":30}
+{"in":"Tue, 15 Dec 2026 09:59:00 GMT","out":0}
+{"in":"Tuesday, 15-Dec-26 10:01:00 GMT","out":60}
+{"in":"Tue Dec 15 10:00:45 2026","out":45}
+{"in":"Tue, 15 Dec 2026 10:00:30","out":null}
+{"in":"2026-12-15T10:00:30Z","out":null}
