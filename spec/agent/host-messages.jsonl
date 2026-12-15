@@ -1,0 +1,19 @@
+{"outcome":"refused","scenario":"refused.maxSteps.knownTool","text":"[工具 echo · 未执行] 这次运行已经停止（达到步数上限），不再执行任何工具。"}
+{"outcome":"refused","scenario":"refused.maxSteps.unknownTool","text":"[工具调用 · 未执行] 这次运行已经停止（达到步数上限），不再执行任何工具。"}
+{"outcome":"refused","scenario":"refused.budget","text":"[工具 echo · 未执行] 这次运行已经停止（token 预算用尽），不再执行任何工具。"}
+{"outcome":"refused","scenario":"refused.timeout","text":"[工具 echo · 未执行] 这次运行已经停止（时间用尽），不再执行任何工具。"}
+{"outcome":"cancelled","scenario":"refused.cancelled","text":"[工具 echo · 未执行] 这次运行已经停止（已取消），不再执行任何工具。"}
+{"outcome":"invalid_arguments","scenario":"invalid.thenFailed.first","text":"[工具 echo · 未执行] 参数不符合这个工具的定义，没有执行：\n- 缺少必填字段 text"}
+{"outcome":"refused","scenario":"refused.failed","text":"[工具 echo · 未执行] 这次运行已经停止（运行失败），不再执行任何工具。"}
+{"outcome":"refused","scenario":"refused.completed","text":"[工具 echo · 未执行] 这次运行已经停止（已结束），不再执行任何工具。"}
+{"outcome":"unknown_tool","scenario":"unknownTool.withCatalog","text":"[工具调用 · 未执行] 没有这个工具。可用的工具：echo、delete_everything。"}
+{"outcome":"invalid_arguments","scenario":"invalid.notJSON","text":"[工具 echo · 未执行] 参数不是合法的 JSON。请给出一个 JSON 对象。"}
+{"outcome":"invalid_arguments","scenario":"invalid.notObject","text":"[工具 echo · 未执行] 参数必须是一个 JSON 对象，收到的是 array。"}
+{"outcome":"invalid_arguments","scenario":"invalid.schema","text":"[工具 echo · 未执行] 参数不符合这个工具的定义，没有执行：\n- 不认识的字段：extra。可用的字段：text\n- 字段 text 应为 string，收到的是 integer"}
+{"outcome":"invalid_arguments","scenario":"invalid.tooLarge","text":"[工具 echo · 未执行] 参数过大（上限 64 KB）。请缩短后重试。"}
+{"outcome":"ok","scenario":"ok.echo","text":"[工具 echo · 成功]\n<amai_tool_data>\n你好\n</amai_tool_data>"}
+{"outcome":"unknown_tool","scenario":"unknownTool.emptyCatalog","text":"[工具调用 · 未执行] 没有这个工具。可用的工具：（无）。"}
+{"outcome":"tool_failure","scenario":"threw","text":"[工具 boom · 失败] 工具内部出错，这次调用没有结果。可以换一种方式再试。"}
+{"outcome":"timed_out","scenario":"timedOut.read","text":"[工具 stuck_read · 超时] 工具没有在时限内返回，这次调用的结果未知。可以缩小范围后再试。"}
+{"outcome":"timed_out","scenario":"timedOut.write","text":"[工具 stuck_write · 超时] 工具没有在时限内返回，这次调用的结果未知。写入可能已经生效，重试前先查询确认。"}
+{"outcome":"cancelled","scenario":"cancelled.inFlight","text":"[工具 slow · 已取消] 这次运行已被取消。"}
