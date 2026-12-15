@@ -181,4 +181,24 @@ struct OutboxTests {
         #expect(try outbox.counts().recognitions == 2)
         #expect(try outbox.pendingRecognitions(now: Date(), limit: 10).isEmpty)
     }
+
+    @Test("an unreadable outbox is set aside, removed after 30 days or by any erase, and replaced by a new stream")
+    func unreadableOutbox() throws {
+        let root = temporaryDirectory("outbox-aside")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let dir = root.appendingPathComponent("outbox")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        try Data("this is not a database".utf8).write(to: dir.appendingPathComponent("outbox.sqlite"))
+        // 一份 40 天前留下的。
+        let old = root.appendingPathComponent("outbox.unreadable-\(Int(Date().addingTimeInterval(-40 * 86400).timeIntervalSince1970))")
+        try FileManager.default.createDirectory(at: old, withIntermediateDirectories: true)
+        let outbox = try Outbox(directory: dir)
+        let aside = try #require(outbox.recoveredFrom)
+        #expect(FileManager.default.fileExists(atPath: aside.appendingPathComponent("outbox.sqlite").path))
+        #expect(!FileManager.default.fileExists(atPath: old.path))
+        #expect(try outbox.append(Self.sealed(Synth.simple(1, at: 1))) == .appended(seq: 1))
+        // 任何一次时间段删除都整个删掉旁置的发件箱（不论范围）。
+        try outbox.erase(from: Synth.at(1000), to: Synth.at(2000))
+        #expect(!FileManager.default.fileExists(atPath: aside.path))
+    }
 }

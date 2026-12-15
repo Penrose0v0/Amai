@@ -126,7 +126,7 @@ public final class Outbox: Sendable {
             // 打不开（文件损坏、迁移失败）：原样改名留在旁边，换一个新的发件箱与新的流（ADR-0021：本地缓冲丢失后开始新的流）。
             // 改名留下的是已封装的内容；不自动删除。
             let aside = directory.deletingLastPathComponent()
-                .appendingPathComponent("\(directory.lastPathComponent).unreadable-\(Int(Date().timeIntervalSince1970))", isDirectory: true)
+                .appendingPathComponent("\(directory.lastPathComponent).unreadable-\(Int(now().timeIntervalSince1970))", isDirectory: true)
             AmaiLog.logger("host-ingest.outbox").error("outbox unreadable (\(String(describing: type(of: error)), privacy: .public)); moved aside, starting a new stream")
             try FileManager.default.moveItem(at: directory, to: aside)
             recovered = aside
@@ -134,6 +134,7 @@ public final class Outbox: Sendable {
         }
         queue = opened
         recoveredFrom = recovered
+        Self.removeSetAside(next: directory, olderThan: Self.setAsideLifetime, now: now())
         streamId = try opened.write { db in
             if let existing = try String.fetchOne(db, sql: "SELECT value FROM meta WHERE key = 'stream_id'") { return existing }
             let created = "mac-" + UUID().uuidString.lowercased()
@@ -142,6 +143,36 @@ public final class Outbox: Sendable {
         }
         Self.restrictPermissions(directory)
         try sweepOrphanFiles()
+    }
+
+    // MARK: - 打不开而改名留下的发件箱
+
+    /// 改名留下的发件箱最多保留这么久（之后删除）。
+    public static let setAsideLifetime: TimeInterval = 30 * 86400
+
+    /// 与 `directory` 同级、打不开时改名留下的发件箱（`<名字>.unreadable-<时间>`）。
+    static func setAside(next directory: URL) -> [(url: URL, createdAt: Date)] {
+        let prefix = directory.lastPathComponent + ".unreadable-"
+        let parent = directory.deletingLastPathComponent()
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: parent.path)) ?? []
+        return names.filter { $0.hasPrefix(prefix) }.map { name in
+            let stamp = TimeInterval(name.dropFirst(prefix.count)) ?? 0
+            return (parent.appendingPathComponent(name, isDirectory: true), Date(timeIntervalSince1970: stamp))
+        }
+    }
+
+    /// 删除改名留下的发件箱：`olderThan` 为 nil 时全部删除（时间段删除用：里面的记录无法按时间段处理），否则只删超过期限的。
+    /// 返回删除的个数。日志只有个数。
+    @discardableResult
+    static func removeSetAside(next directory: URL, olderThan age: TimeInterval?, now: Date) -> Int {
+        var removed = 0
+        for item in setAside(next: directory) where age.map({ now.timeIntervalSince(item.createdAt) > $0 }) ?? true {
+            if (try? FileManager.default.removeItem(at: item.url)) != nil { removed += 1 }
+        }
+        if removed > 0 {
+            AmaiLog.logger("host-ingest.outbox").notice("removed \(removed) unreadable outbox(es) that had been set aside")
+        }
+        return removed
     }
 
     // MARK: - 打开
@@ -756,6 +787,8 @@ public final class Outbox: Sendable {
             return (id, try purge(start: start, end: end, db))
         }
         removeBlobFiles(released)
+        // 打不开而改名留下的发件箱无法按时间段清理：任何一次时间段删除都整个删掉它们。
+        Self.removeSetAside(next: directory, olderThan: nil, now: now())
         return id
     }
 
@@ -788,6 +821,7 @@ public final class Outbox: Sendable {
             return released
         }
         removeBlobFiles(released)
+        Self.removeSetAside(next: directory, olderThan: nil, now: now())
     }
 
     /// 这台设备已处理到的墓碑编号（随下一次 Submit 告诉 Host）。
