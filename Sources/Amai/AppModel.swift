@@ -89,7 +89,17 @@ final class AppModel {
     @ObservationIgnored private var recallIndexCleaner: RecallIndexCleaner?
     @ObservationIgnored private var recallIndexURL: URL?
     /// 当前的助手配置。修改通过 `applyAssistant` 进行。
-    var assistantConfiguration: AssistantConfiguration { configuration.assistant }
+    /// 开关 hostReadPath 打开时助手在 Host（ADR-0019）：助手模型、云端确认与用户输入的检测开关以 Host 为准（Host 设置的镜像；
+    /// 连不上 Host 时按"没有选模型"），访问授权与快捷键仍在这台设备的配置里。本机配置文件里的那三项不读也不改。
+    var assistantConfiguration: AssistantConfiguration {
+        guard hostReadPath != nil else { return configuration.assistant }
+        var merged = configuration.assistant
+        let host = hostModelSettings?.assistant
+        merged.agent = host?.model.map { AssistantModelChoice(source: $0, localModelTag: host?.localModelTag ?? "") }
+        merged.cloudAcknowledged = host?.cloudAcknowledged ?? false
+        merged.screenUserInput = host?.screenUserInput ?? AssistantConfiguration.default.screenUserInput
+        return merged
+    }
     /// 新版本提示与 Homebrew 升级。
     let updates = UpdateController()
     let memoryRoot: URL
@@ -134,6 +144,8 @@ final class AppModel {
     /// 记忆模型与记忆生成的设置和状态经协议读写同机的 Go Host，本机不运行记忆生成；采集与入库仍在进程内。
     /// 关闭时为 nil，全部走进程内的实现。
     let hostReadPath: HostReadPath?
+    /// Host 的数据目录（开关打开时）：`amai-mcp` 在它下面的 `mcp-tokens` 里找外部 MCP 客户端的令牌。
+    private let hostDataDirectory: URL?
 
     /// 阶段 5 的一体形态（`hostLaunch` 为 managed，开关打开时的缺省）：App 启动并监管包里的 amai-host 与 amai-inference
     ///（`HostSupervisor`，子进程；docs/host-client-architecture.md §8.8）。Host 原地接管并持有 `store/`，App 不再打开主数据库。
@@ -356,7 +368,9 @@ final class AppModel {
         self.modelTag = config.extraction.modelTag
         self.modelInstalled = LocalInferenceBackend.isInstalled(tag: config.extraction.modelTag)
         self.isMemoryPreview = preview != nil
-        self.hostReadPath = HostReadPathSetting.load()?.makeReadPath()
+        let hostSetting = HostReadPathSetting.load()
+        self.hostReadPath = hostSetting?.makeReadPath()
+        self.hostDataDirectory = hostSetting?.dataDirectory
         self.isPreparingPreview = preview != nil && observationStore != nil
         // 引导只在服务就绪时出现：等待升级的安装先走升级流程，完成并重新启动之后再判断。
         self.showsOnboarding = preview == nil
@@ -437,8 +451,7 @@ final class AppModel {
                             live: coordinator?.live, screenshot: Self.hostScreenshot(live: coordinator?.live)
                         ))
                     },
-                    hostModelLabel: { [weak self] in self?.consolidationModelLabel ?? "" },
-                    hostSendsDataOffDevice: { [weak self] in self?.hostModelSettings?.engine.cloud ?? false }
+                    hostAssistant: { [weak self] in self?.hostModelSettings?.assistant }
                 )
             )
             self.assistant = assistant
@@ -1121,6 +1134,9 @@ final class AppModel {
     /// 保存助手配置并立即生效。返回错误说明（成功为 nil）。
     func applyAssistant(_ new: AssistantConfiguration) -> String? {
         guard let paths, !isMemoryPreview else { return String(localized: "预览模式不能修改设置") }
+        if let hostReadPath {
+            return applyHostAssistant(new, hostReadPath: hostReadPath, configPath: paths.config)
+        }
         var updated = configuration
         updated.assistant = new
         do {
@@ -1131,6 +1147,44 @@ final class AppModel {
         configuration = updated
         assistant?.apply(new)
         // 助手的访问授权写进授权表，由存储层执行。
+        Task { await self.syncAssistantAccess() }
+        return nil
+    }
+
+    /// 开关打开时保存助手设置：助手模型、云端确认、用户输入的检测开关写到 Host（与记忆语言相同：界面先显示新的设置，
+    /// 写入失败时恢复原来的并在菜单里提示）；访问授权与快捷键仍保存在这台设备的配置文件里，授权同步到 Host。
+    private func applyHostAssistant(_ new: AssistantConfiguration, hostReadPath: HostReadPath, configPath: URL) -> String? {
+        guard let current = hostModelSettings else { return String(localized: "连不上 Amai Host。") }
+        var updated = configuration
+        updated.assistant.memoryAccess = new.memoryAccess
+        updated.assistant.chatHotKey = new.chatHotKey
+        if updated != configuration {
+            do {
+                try ConfigStore.save(updated, to: configPath)
+            } catch {
+                return String(localized: "保存配置失败：\(String(describing: error))")
+            }
+            configuration = updated
+        }
+        let section = HostAssistantSettings(
+            model: new.agent?.source, localModelTag: new.agent?.localModelTag ?? "",
+            cloudAcknowledged: new.cloudAcknowledged, screenUserInput: new.screenUserInput
+        )
+        let old = current.assistant
+        if section.model != old.model || (section.model != nil && section.localModelTag != old.localModelTag)
+            || section.cloudAcknowledged != old.cloudAcknowledged || section.screenUserInput != old.screenUserInput {
+            hostModelSettings?.assistant = section
+            Task {
+                do {
+                    self.hostModelSettings = try await hostReadPath.setAssistant(section)
+                    self.hostSettingsError = nil
+                } catch {
+                    self.hostModelSettings = current
+                    self.hostSettingsError = String(localized: "保存配置失败：\(String(describing: error))")
+                }
+            }
+        }
+        assistant?.apply(assistantConfiguration)
         Task { await self.syncAssistantAccess() }
         return nil
     }
@@ -1734,7 +1788,10 @@ final class AppModel {
         let saveImages: @Sendable (Bool) async throws -> Void = { [weak self] allowed in try await self?.applyCloudEngineImages(allowed) }
         if let hostReadPath {
             // 画面的保留方式也从 Host 读（`PrivacySettingsEnvironment.host`）。
-            return PrivacySettingsModel(env: .host(hostReadPath, memoryEngine: { [weak self] in await self?.hostMemoryEngineKind() }))
+            let tokens = hostDataDirectory.map { HostMCPTokens(client: hostReadPath.client, hostDataDirectory: $0) }
+            return PrivacySettingsModel(env: .host(
+                hostReadPath, memoryEngine: { [weak self] in await self?.hostMemoryEngineKind() }, mcpTokens: tokens
+            ))
         }
         guard let database = observationStore else {
             return PrivacySettingsModel(env: .unavailable(

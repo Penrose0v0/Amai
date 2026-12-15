@@ -57,6 +57,15 @@ amai-host version
   macOS Client 的开关 `hostReadPath` 打开时，Swift 的 `amai-mcp --client <名称>` 把进程换成 `amai-host mcp --token-file <令牌>`
   （外部客户端的配置不用改）；令牌文件的约定位置是 `<数据目录>/mcp-tokens/<名称>.token`：
   `amai-host mcp-token issue --client <名称> --out "<数据目录>/mcp-tokens/<名称>.token"`。端到端测试在 Swift 的 `HostMCPForwardingTests`。
+  开关打开时 App 的隐私设置页替用户做这一步：给 MCP 客户端加第一条授权时经 `POST /v1/admin/mcp-tokens` 签发并写到这个位置
+  （目录 0700、文件 0600），撤销它的最后一条授权时经 `DELETE /v1/admin/mcp-tokens/{id}` 吊销并删掉文件（`AmaiHostReadPath/HostMCPTokens.swift`）。
+- 助手（`AssistantService`）用设置表里**助手自己的**模型（`assistant.agent`，契约的 `HostSettings.assistant.model`），不是记忆模型：
+  没有选时不可用（没有默认值）；云端来源要助手自己的确认 `assistant.cloudAcknowledged`（与 `confirmedCloudEngine` 无关）；本机模型经推理服务、
+  交互优先级，推理服务上没有这个模型时不可用；Claude 订阅经 `agentmcp.ClaudeCodeClient` 的流式对话（无工具，与 Swift 相同）；
+  API Key 与 ChatGPT 订阅与记忆模型共用凭据。`assistant.screenUserInput`（缺省开）决定用户亲手输入的问题是否也经过 L4 检测，
+  在 Host 组装提示词时执行（屏幕上下文与检索到的记忆始终检测）。`GetSettings` / `UpdateSettings` 的 `assistant_status` 给出
+  能不能用与原因（`internal/app/services.go` 的 `selectAssistantModel`）。设置表里这三项的键与 Swift `config.json` 的 `assistant` 段相同；
+  Host 不读 `config.json`：接管之后是缺省值，由 Client 在设置页保存时写入（与记忆模型相同）。
 - `PrivacyService.SyncAssistantGrants`：整体替换助手（`assistant`）的授权，一个事务（`store.SyncAssistantGrants`）。
 - `GetStatus` 的 `memory_generation.engine_readiness` 与 Swift 的 `AppModel.scanMemoryGeneration` 同样判断（本机模型看推理服务上有没有，
   云端看能否造出引擎与是否已确认），缓存 5 秒；另有本次进程的运行计数、连续失败次数与最近一次运行的时刻。
@@ -80,7 +89,7 @@ amai-host version
 测试控制服务（`internal/testcontrol`，契约 `proto/amai/v1/testcontrol.proto`）、
 摄入计数、查询服务上的读取主体切换（请求头 `Amai-Test-Principal`）与服务端耗时（`app.TestBuildHooks`）。`amai-host version` 会注明是测试构建。**不要部署它。**
 
-- 环境变量 `AMAI_HOST_TEST_ASSISTANT_MODEL=scripted`（只在测试构建里有效）：助手不按设置选模型，改用确定的假模型
+- 环境变量 `AMAI_HOST_TEST_ASSISTANT_MODEL=scripted`（只在测试构建里有效）：助手设置通过"选了模型、云端已确认"的检查之后，不按设置构造模型，改用确定的假模型
   （`testcontrol.ScriptedAssistantModel`，不联网、不调用推理服务、不支持图像）。回答分三段流式给出，段间隔 20 毫秒：
   `"Scripted "`、`"answer "`、`"to: <问题>"`（问题是最后一条用户消息的最后一行）；用户消息里含 `[hold]` 时只给出第一段，然后一直等到
   调用被取消（测试"回答到一半时取消"）。Swift 经 `AssistantService` 的端到端测试用它。

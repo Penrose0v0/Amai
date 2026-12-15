@@ -24,13 +24,18 @@ public struct HostModelSettings: Sendable, Equatable {
     public var imageRetentionDays: Int?
     /// 当前设置推出的记忆生成引擎。
     public var engine: HostMemoryEngine
+    /// 助手的模型、云端确认、用户输入的检测开关，以及 Host 判断的"助手现在能不能用"。
+    public var assistant: HostAssistantSettings
     public var version: Int64
 
     public init(_ reply: Amai_V1_GetSettingsResponse) {
-        self.init(settings: reply.settings, engine: reply.memoryEngine, version: reply.version)
+        self.init(settings: reply.settings, engine: reply.memoryEngine, version: reply.version, assistantStatus: reply.assistantStatus)
     }
 
-    public init(settings: Amai_V1_HostSettings, engine: Amai_V1_MemoryEngine, version: Int64) {
+    public init(
+        settings: Amai_V1_HostSettings, engine: Amai_V1_MemoryEngine, version: Int64,
+        assistantStatus: Amai_V1_AssistantStatus = Amai_V1_AssistantStatus()
+    ) {
         memoryModel = HostModelSettings.configuration(settings.memoryModel)
         localModelTag = settings.memoryModel.localModelTag
         memoryLanguage = settings.memoryLanguage
@@ -40,6 +45,7 @@ public struct HostModelSettings: Sendable, Equatable {
         storesImages = settings.storesImages
         imageRetentionDays = settings.hasImageRetentionDays ? Int(settings.imageRetentionDays) : nil
         self.engine = HostMemoryEngine(engine)
+        assistant = HostAssistantSettings(settings.assistant, status: assistantStatus)
         self.version = version
     }
 
@@ -86,6 +92,61 @@ public struct HostModelSettings: Sendable, Equatable {
         model.claudeCodePath = config.claudeCodePath
         model.localModelTag = localModelTag
         return model
+    }
+}
+
+/// Host 上的助手设置（契约的 `AssistantSettings` 与 `AssistantStatus`）。对应 App 的 `AssistantConfiguration` 里
+/// 的 agent、cloudAcknowledged、screenUserInput；访问授权与快捷键不在这里。
+public struct HostAssistantSettings: Sendable, Equatable {
+    /// Host 判断的"助手现在能不能用"。
+    public enum Readiness: Sendable, Equatable {
+        case ready, noModel, cloudNotAcknowledged, localModelMissing
+        /// 构造不出模型：原因类别与说明同 `ModelCallFailure`（`HostReadPath.cloudError` 还原成 `CloudError`）。
+        case unavailable(kind: String, detail: String)
+        /// Host 没有给出（旧版本，或没有接入助手）。
+        case unknown
+    }
+
+    /// 助手模型的来源与参数；nil 表示还没有选（助手不可用）。来源是本机模型时用 `localModelTag`。
+    public var model: ConsolidationModelConfiguration?
+    public var localModelTag: String
+    public var cloudAcknowledged: Bool
+    public var screenUserInput: Bool
+    public var readiness: Readiness
+
+    public init(
+        model: ConsolidationModelConfiguration?, localModelTag: String, cloudAcknowledged: Bool, screenUserInput: Bool,
+        readiness: Readiness = .unknown
+    ) {
+        self.model = model
+        self.localModelTag = localModelTag
+        self.cloudAcknowledged = cloudAcknowledged
+        self.screenUserInput = screenUserInput
+        self.readiness = readiness
+    }
+
+    init(_ settings: Amai_V1_AssistantSettings, status: Amai_V1_AssistantStatus) {
+        model = settings.hasModel ? HostModelSettings.configuration(settings.model) : nil
+        localModelTag = settings.model.localModelTag
+        cloudAcknowledged = settings.cloudAcknowledged
+        screenUserInput = settings.screenUserInput
+        readiness = switch status.readiness {
+        case .ready: .ready
+        case .noModel: .noModel
+        case .cloudNotAcknowledged: .cloudNotAcknowledged
+        case .localModelMissing: .localModelMissing
+        case .unavailable: .unavailable(kind: status.failureKind, detail: status.failureDetail)
+        default: .unknown
+        }
+    }
+
+    /// 契约里的助手设置（整段写回时用）。
+    var proto: Amai_V1_AssistantSettings {
+        var out = Amai_V1_AssistantSettings()
+        if let model { out.model = HostModelSettings.memoryModel(model, localModelTag: localModelTag) }
+        out.cloudAcknowledged = cloudAcknowledged
+        out.screenUserInput = screenUserInput
+        return out
     }
 }
 
@@ -164,7 +225,9 @@ extension HostReadPath {
             request.expectedVersion = current.version
             do {
                 let reply: Amai_V1_UpdateSettingsResponse = try await client.unary("amai.v1.SettingsService/UpdateSettings", request)
-                return HostModelSettings(settings: reply.settings, engine: reply.memoryEngine, version: reply.version)
+                return HostModelSettings(
+                    settings: reply.settings, engine: reply.memoryEngine, version: reply.version, assistantStatus: reply.assistantStatus
+                )
             } catch let error as HostCallError where error.code == .aborted && attempt == 0 {
                 attempt += 1
             } catch {
@@ -198,6 +261,12 @@ extension HostReadPath {
 
     public func setMemoryLanguage(_ language: String) async throws -> HostModelSettings {
         try await updateSettings(["memory_language"]) { settings, _ in settings.memoryLanguage = language }
+    }
+
+    /// 保存助手的设置（整段：模型、云端确认、用户输入的检测开关）。对应 `AppModel.applyAssistant` 里写 `config.json` 的这三项。
+    public func setAssistant(_ assistant: HostAssistantSettings) async throws -> HostModelSettings {
+        let section = assistant.proto
+        return try await updateSettings(["assistant"]) { settings, _ in settings.assistant = section }
     }
 
     /// 还没保存的记忆模型作为记忆生成引擎时是什么（引导与设置页在保存之前说明发送范围）。
@@ -373,6 +442,14 @@ extension HostReadPath {
         case nil:
             return .failure(.invalidResponse)
         }
+    }
+
+    /// 失败类别与说明 → `CloudError`（助手状态的 `failure_kind`、`failure_detail` 用同一套类别）。
+    public static func cloudError(kind: String, detail: String, provider: CloudProvider) -> CloudError {
+        var failure = Amai_V1_ModelCallFailure()
+        failure.kind = kind
+        failure.detail = detail
+        return cloudError(failure, provider: provider)
     }
 
     /// 契约的失败类别 → `CloudError`（与 Go 的 `llm.ErrorKind` 同一套类别）。

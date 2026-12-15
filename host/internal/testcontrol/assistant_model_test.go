@@ -4,6 +4,7 @@ package testcontrol
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"strconv"
 	"strings"
@@ -15,6 +16,7 @@ import (
 	amaiv1 "github.com/Penrose0v0/Amai/host/gen/amai/v1"
 	"github.com/Penrose0v0/Amai/host/gen/amai/v1/amaiv1connect"
 	"github.com/Penrose0v0/Amai/host/internal/app/apptest"
+	"github.com/Penrose0v0/Amai/host/internal/store"
 	"github.com/Penrose0v0/Amai/host/internal/transport"
 )
 
@@ -59,6 +61,24 @@ func TestScriptedAssistantModelThroughTheAssistantService(t *testing.T) {
 	f := start(t)
 	client := amaiv1connect.NewAssistantServiceClient(f.http, apptest.UnixBaseURL, connect.WithInterceptors(streamHeaders{f.token}))
 	ctx := context.Background()
+	// 助手没有默认模型：脚本模型只在选了助手模型之后取代它。
+	if early, err := client.Ask(ctx, connect.NewRequest(&amaiv1.AskRequest{SessionId: "s0", Question: "在吗"})); err == nil {
+		for early.Receive() {
+		}
+		if connect.CodeOf(early.Err()) != connect.CodeUnavailable {
+			t.Fatalf("the assistant answered before a model was selected: %v", early.Err())
+		}
+	}
+	snap, err := f.host.Store.Settings(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.host.Store.UpdateSettings(ctx, snap.Version, func(h *store.HostSettings) error {
+		h.Assistant.Agent = json.RawMessage(`{"source":{"mode":"local"},"localModelTag":"test/local"}`)
+		return nil
+	}, time.Now()); err != nil {
+		t.Fatal(err)
+	}
 
 	stream, err := client.Ask(ctx, connect.NewRequest(&amaiv1.AskRequest{SessionId: "s1", Question: "今天做了什么"}))
 	if err != nil {

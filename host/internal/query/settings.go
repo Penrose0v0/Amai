@@ -34,7 +34,7 @@ func (s settingsService) GetSettings(
 	}
 	return connectResponse(&amaiv1.GetSettingsResponse{
 		Settings: settingsToProto(snap.Settings), Version: snap.Version, UpdateTime: tsPtr(snap.UpdatedAt),
-		MemoryEngine: memoryEngine(snap.Settings),
+		MemoryEngine: memoryEngine(snap.Settings), AssistantStatus: s.assistantStatus(ctx, snap.Settings),
 	}), nil
 }
 
@@ -68,7 +68,16 @@ func (s settingsService) UpdateSettings(
 	}
 	return connectResponse(&amaiv1.UpdateSettingsResponse{
 		Settings: settingsToProto(snap.Settings), Version: snap.Version, MemoryEngine: memoryEngine(snap.Settings),
+		AssistantStatus: s.assistantStatus(ctx, snap.Settings),
 	}), nil
+}
+
+// assistantStatus 是助手此刻能不能用；Host 没有接入助手时为 nil（不设置）。
+func (s *server) assistantStatus(ctx context.Context, h store.HostSettings) *amaiv1.AssistantStatus {
+	if s.assistant == nil {
+		return nil
+	}
+	return s.assistant(ctx, h)
 }
 
 // afterSettingsSaved 让云端引擎的授权与设置一致，并通知 Host 的其他部分（例如保留期限立即生效）。
@@ -153,10 +162,57 @@ func applySettingsField(h *store.HostSettings, in *amaiv1.HostSettings, path str
 		h.InitialBackfillHours = int(in.GetInitialBackfillHours())
 	case "cloud_engine_images":
 		h.CloudEngineImages = in.GetCloudEngineImages()
+	case "assistant":
+		assistant, err := assistantFromProto(in.GetAssistant())
+		if err != nil {
+			return err
+		}
+		h.Assistant = assistant
+	case "assistant.model":
+		agent, err := assistantModelFromProto(in.GetAssistant().GetModel())
+		if err != nil {
+			return err
+		}
+		h.Assistant.Agent = agent
+	case "assistant.cloud_acknowledged":
+		h.Assistant.CloudAcknowledged = in.GetAssistant().GetCloudAcknowledged()
+	case "assistant.screen_user_input":
+		h.Assistant.ScreenUserInput = in.GetAssistant().GetScreenUserInput()
 	default:
 		return invalid("update_mask names an unknown field: " + path)
 	}
 	return nil
+}
+
+// assistantFromProto 是整段替换助手设置时的取值：请求里没有这一段等于缺省值（没有模型、没有确认、检测用户输入）。
+func assistantFromProto(in *amaiv1.AssistantSettings) (store.AssistantSettings, error) {
+	if in == nil {
+		return store.DefaultAssistantSettings(), nil
+	}
+	agent, err := assistantModelFromProto(in.GetModel())
+	if err != nil {
+		return store.AssistantSettings{}, err
+	}
+	return store.AssistantSettings{Agent: agent, CloudAcknowledged: in.GetCloudAcknowledged(), ScreenUserInput: in.GetScreenUserInput()}, nil
+}
+
+// assistantModelFromProto 把契约里的助手模型换成设置表里的写法（AssistantModelChoice 的 JSON）。nil 表示还没有选。
+func assistantModelFromProto(m *amaiv1.MemoryModelSettings) (json.RawMessage, error) {
+	if m == nil {
+		return nil, nil
+	}
+	config, tag, err := modelFromProto(m)
+	if err != nil {
+		var ce *connect.Error
+		if errors.As(err, &ce) {
+			return nil, invalid(strings.Replace(ce.Message(), "memory_model", "assistant.model", 1))
+		}
+		return nil, err
+	}
+	if tag == "" {
+		tag = modelconfig.DefaultLocalModelTag
+	}
+	return json.Marshal(modelconfig.AssistantChoice{Source: config, LocalModelTag: tag})
 }
 
 // marshalModel 是设置表里记忆模型配置的写法（JSON）。
@@ -188,25 +244,40 @@ var sourceToProto = map[modelconfig.Mode]amaiv1.ModelSource{
 	modelconfig.ModeClaudeCode:  amaiv1.ModelSource_MODEL_SOURCE_CLAUDE_CODE,
 }
 
-func settingsToProto(h store.HostSettings) *amaiv1.HostSettings {
-	config := modelConfiguration(h)
+// modelToProto 是契约里的模型设置（记忆模型与助手模型同一种结构）。
+func modelToProto(config modelconfig.Configuration, localModelTag string) *amaiv1.MemoryModelSettings {
 	provider := amaiv1.ModelProvider_MODEL_PROVIDER_ANTHROPIC
 	if config.Provider == modelconfig.ProviderOpenAI {
 		provider = amaiv1.ModelProvider_MODEL_PROVIDER_OPENAI
 	}
+	return &amaiv1.MemoryModelSettings{
+		Source: sourceToProto[config.Mode], Provider: provider,
+		AnthropicModel: config.AnthropicModel, AnthropicEffort: config.AnthropicEffort,
+		OpenaiModel: config.OpenAIModel, OpenaiReasoningEffort: config.OpenAIReasoningEffort, OpenaiBaseUrl: config.OpenAIBaseURL,
+		ChatgptModel: config.ChatGPTModel, ChatgptReasoningEffort: config.ChatGPTReasoningEffort,
+		ClaudeCodeModel: config.ClaudeCodeModel, ClaudeCodePath: config.ClaudeCodePath, LocalModelTag: localModelTag,
+	}
+}
+
+// assistantToProto 是契约里的助手设置。没有选模型（或存的选择解不出来）时 model 不设置。
+func assistantToProto(a store.AssistantSettings) *amaiv1.AssistantSettings {
+	out := &amaiv1.AssistantSettings{CloudAcknowledged: a.CloudAcknowledged, ScreenUserInput: a.ScreenUserInput}
+	if choice, ok := modelconfig.ParseAssistantChoice(a.Agent); ok {
+		out.Model = modelToProto(choice.Source, choice.LocalModelTag)
+	}
+	return out
+}
+
+func settingsToProto(h store.HostSettings) *amaiv1.HostSettings {
+	config := modelConfiguration(h)
 	return &amaiv1.HostSettings{
-		MemoryModel: &amaiv1.MemoryModelSettings{
-			Source: sourceToProto[config.Mode], Provider: provider,
-			AnthropicModel: config.AnthropicModel, AnthropicEffort: config.AnthropicEffort,
-			OpenaiModel: config.OpenAIModel, OpenaiReasoningEffort: config.OpenAIReasoningEffort, OpenaiBaseUrl: config.OpenAIBaseURL,
-			ChatgptModel: config.ChatGPTModel, ChatgptReasoningEffort: config.ChatGPTReasoningEffort,
-			ClaudeCodeModel: config.ClaudeCodeModel, ClaudeCodePath: config.ClaudeCodePath, LocalModelTag: h.LocalModelTag,
-		},
+		MemoryModel:    modelToProto(config, h.LocalModelTag),
 		MemoryLanguage: h.MemoryLanguage, PrimaryTimeZone: h.PrimaryTimeZone,
 		TextRetentionDays: int32Ptr(h.TextRetentionDays), StoresImages: h.StoresImages,
 		ImageRetentionDays: int32Ptr(h.ImageRetentionDays), MemoryGenerationEnabled: h.MemoryGenerationEnabled,
 		ConfirmedCloudEngine: h.ConfirmedCloudEngine, InitialBackfillHours: int32(h.InitialBackfillHours),
 		CloudEngineImages: h.CloudEngineImages,
+		Assistant:         assistantToProto(h.Assistant),
 	}
 }
 

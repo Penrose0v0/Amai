@@ -33,7 +33,7 @@ struct FakeLiveContext: LiveContextReading {
 @Suite("Host assistant, settings and MCP forwarding", .serialized, .enabled(if: HostTestSupport.goAvailable, "needs go to build amai-host"))
 struct HostAssistantTests {
     /// 测试构建的 Host，接管一份合成数据，助手用脚本模型，记忆生成关闭（只影响这个进程）。
-    static func startHost() async throws -> (AdoptedHost, HostReadPath, URL) {
+    static func startHost(selectAssistant: Bool = true) async throws -> (AdoptedHost, HostReadPath, URL) {
         let directory = HostTestSupport.temporary("assistant-swift")
         let store = directory.appendingPathComponent("store", isDirectory: true)
         do {
@@ -43,7 +43,14 @@ struct HostAssistantTests {
         let host = try await AdoptedHost(
             copying: store, tags: ["amai_testcontrol"], extraEnvironment: ["AMAI_HOST_TEST_ASSISTANT_MODEL": "scripted"]
         )
-        return (host, host.readPath(), directory)
+        let readPath = host.readPath()
+        // 助手没有默认模型：选一个本机模型（脚本模型只在选了模型、云端已确认之后取代它）。
+        if selectAssistant {
+            _ = try await readPath.setAssistant(HostAssistantSettings(
+                model: ConsolidationModelConfiguration(), localModelTag: "mlx-community/test", cloudAcknowledged: false, screenUserInput: true
+            ))
+        }
+        return (host, readPath, directory)
     }
 
     static func collect(_ stream: AsyncThrowingStream<HostAssistantSession.Event, Error>) async throws -> [HostAssistantSession.Event] {
@@ -226,5 +233,57 @@ struct HostAssistantTests {
         let expected: PrivacySettingsEnvironment.ImageRetention =
             !retention.storesImages ? .notStored : retention.hasImageRetentionDays ? .days(Int(retention.imageRetentionDays)) : .forever
         #expect(model2.imageRetention == expected)
+    }
+
+    /// 开关打开时助手用 Host 设置里自己的模型（不是记忆模型）：没有默认值、云端要助手自己的确认、改记忆模型不影响它；
+    /// "检查我输入的内容"在 Host 组装提示词时按设置执行（脚本模型回显它看到的最后一行）。
+    @Test("the assistant's own model, cloud acknowledgement and input screening live on the host")
+    func assistantSettings() async throws {
+        let (host, readPath, directory) = try await Self.startHost(selectAssistant: false)
+        defer { host.stop(); try? FileManager.default.removeItem(at: directory) }
+        let assistant = HostAssistantSession(client: readPath.client, device: .init(live: FakeLiveContext()))
+
+        // 缺省：没有模型、没有确认、检查用户输入；助手不可用。
+        var settings = try await readPath.modelSettings()
+        #expect(settings.assistant.model == nil && !settings.assistant.cloudAcknowledged && settings.assistant.screenUserInput)
+        #expect(settings.assistant.readiness == .noModel)
+        await #expect(throws: HostCallError.self) { _ = try await Self.collect(assistant.send(session: UUID(), text: "hi", options: .init())) }
+
+        // 云端模型、没有确认：不可用（记忆引擎的确认不算）。
+        var cloud = ConsolidationModelConfiguration()
+        cloud.mode = .apiKey
+        cloud.provider = .anthropic
+        cloud.anthropicModel = "claude-sonnet-5-5"
+        var section = HostAssistantSettings(model: cloud, localModelTag: "", cloudAcknowledged: false, screenUserInput: true)
+        settings = try await readPath.setAssistant(section)
+        #expect(settings.assistant.model?.anthropicModel == "claude-sonnet-5-5" && settings.assistant.readiness == .cloudNotAcknowledged)
+        // 确认之后可用（测试构建里由脚本模型取代它，不联网）。
+        section.cloudAcknowledged = true
+        settings = try await readPath.setAssistant(section)
+        #expect(settings.assistant.readiness == .ready)
+
+        // 改记忆模型（换成 Claude 订阅并确认）不改变助手的设置与可用性。
+        var memory = ConsolidationModelConfiguration()
+        memory.mode = .claudeCode
+        memory.claudeCodeModel = "opus"
+        settings = try await readPath.setMemoryModel(memory, confirmCloudEngine: "claude-code:opus")
+        #expect(settings.assistant.model?.mode == .apiKey && settings.assistant.cloudAcknowledged && settings.assistant.readiness == .ready)
+
+        // 用户输入的检测：开着时凭据替换、含密码字样的行不发给模型；关掉之后原样发送。屏幕上下文不受影响。
+        let question = "my password is hunter2"
+        var events = try await Self.collect(assistant.send(session: UUID(), text: question, options: .init()))
+        guard case .finished(let screened, _, _) = events.last else { Issue.record("no answer: \(events)"); return }
+        #expect(!screened.contains("hunter2"))
+        #expect(screened.contains(EgressGate.withheldLine))
+        section.screenUserInput = false
+        settings = try await readPath.setAssistant(section)
+        #expect(!settings.assistant.screenUserInput)
+        events = try await Self.collect(assistant.send(session: UUID(), text: question, options: .init()))
+        guard case .finished(let raw, _, _) = events.last else { Issue.record("no answer: \(events)"); return }
+        #expect(raw == "Scripted answer to: \(question)")
+
+        // 清除选择：又不可用。
+        settings = try await readPath.setAssistant(HostAssistantSettings(model: nil, localModelTag: "", cloudAcknowledged: false, screenUserInput: true))
+        #expect(settings.assistant.model == nil && settings.assistant.readiness == .noModel)
     }
 }

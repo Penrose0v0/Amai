@@ -1484,7 +1484,8 @@ flowchart LR
 
 **以 Host 为准（2026-12-15 定）**：记忆生成归 Host（ADR-0019），所以开关打开时记忆模型、记忆生成开关、记忆语言、云端引擎的确认、API Key、
 菜单与设置页显示的记忆生成状态都读写 Host：`AppModel` 保留一份 Host 设置的镜像（`hostModelSettings`，启动时、每 10 秒、每次修改后更新），
-`consolidationModel`、`memoryGenerationConfiguration`、`memoryLanguage`、`memoryGenerationCloudEngine` 在开关打开时取镜像；修改经 `UpdateSettings`
+`consolidationModel`、`memoryGenerationConfiguration`、`memoryLanguage`、`memoryGenerationCloudEngine`，以及 `assistantConfiguration` 里的助手模型、
+助手的云端确认与输入检测（2026-12-16 追加，见下文"助手面板"）在开关打开时取镜像；修改经 `UpdateSettings`
 （先读版本再写，版本冲突时重读一次），本机 `config.json` 里的这几项不读也不改（关掉开关回到本机配置）。API Key 经 `SetSecret` 存进 Host 的凭据存储，
 设置页只看到掩码，明文不回到这台设备。记忆语言的选择在界面上是同步的：先显示新的选择，写入失败时恢复原来的并在菜单里提示。
 
@@ -1587,7 +1588,7 @@ flowchart LR
 | `setMemoryLanguage` | 写 `config.json` | `UpdateSettings`（`memory_language`） | ✓ 界面是同步的：先显示，失败时恢复并在菜单提示 |
 | `cloudEngine(for:)`（引导与设置里说明发送范围） | 本机的引擎工厂 | `GetSettings.memory_engine`；还没保存的选择用追加的 `ModelAccountService.DescribeMemoryEngine` | ✓ 改成异步（设置页两处调用相应改成 `await`） |
 | 设置视图直接读写钥匙串的 API Key | `KeychainStore` | `ListSecrets` / `SetSecret` / `DeleteSecret` | ✓ 存进 Host 的凭据存储，不留在本机；设置页只拿到掩码（`AppModel.storedAPIKeys` / `saveAPIKey` / `deleteAPIKey`，关闭时仍是钥匙串） |
-| `applyAssistant` / `syncAssistantAccess` | `syncAssistantGrants` | 追加的 `PrivacyService.SyncAssistantGrants` | ✓ 一个事务整体替换；启动时与保存助手设置后同步 |
+| `applyAssistant` / `syncAssistantAccess` | 写 `config.json` + `syncAssistantGrants` | `UpdateSettings`（`assistant`）+ 追加的 `PrivacyService.SyncAssistantGrants` | ✓ 助手模型、云端确认、输入检测以 Host 为准（先显示，失败时恢复并在菜单提示）；授权一个事务整体替换，启动时与保存后同步；快捷键与授权的选择留在本机配置 |
 | ChatGPT 订阅的登录、状态、模型列表 | `ChatGPTSession` | 追加的 `ModelAccountService`（`SignInChatGPT` 服务端流等 5 个方法） | ✓ 登录在 Host 上（令牌只在 Host）；**只在 Client 与 Host 同机时可用**（回调监听在 Host 所在机器的 127.0.0.1），跨设备另行定义 |
 | `claudeCodeStatus` / `testConnection` | 本机检测 | 追加的 `DetectClaudeCode` / `TestModelConnection` | ✓ 在 Host 所在机器上检测与测试；没保存的 Key 随请求带过去，Host 不保存 |
 | `lastMemoryUpdate`（扫记忆目录） | 本机导出目录 | — | — 定时导出在 Host（`export_dir` 只能经 `amai-host settings` 设置），阶段 5 随导出的归属一起定 |
@@ -1609,6 +1610,10 @@ flowchart LR
 - Host：一个 ChatGPT 会话接进记忆生成、助手与按需分类（此前按"不可用"处理）；`amai-host serve --memory-generation=off`（本次进程不运行记忆生成，
   设置表不变）；`amai-host mcp` 的转发补上 2026-07-28 要求的 `Mcp-Method` / `Mcp-Name` 请求头（之前 2026-07-28 的请求经转发全部被拒）。
   测试构建的脚本助手模型 `AMAI_HOST_TEST_ASSISTANT_MODEL=scripted`。见 `host/README.md`。数据库 schema 没有改动。
+- 第三步（2026-12-16，只追加，`buf lint`、`buf breaking --against` refactor/host-client 通过）：`HostSettings.assistant`（`AssistantSettings`：
+  `model`、`cloud_acknowledged`、`screen_user_input`；`update_mask` 可写 `assistant` 整段或其中一项）、`GetSettingsResponse.assistant_status` 与
+  `UpdateSettingsResponse.assistant_status`（`AssistantStatus`：`AssistantReadiness` 与 `failure_kind` / `failure_detail`）。设置存在已有的设置表里
+  （JSON 文档的 `assistant` 键），数据库 schema 没有改动。测试构建的脚本助手模型改为在"选了模型、云端已确认"的检查之后才取代模型。
 
 #### 助手面板（`AssistantService`）
 
@@ -1625,8 +1630,21 @@ flowchart LR
 | 带上屏幕 | 截图经 `EgressImageScreening` 后发给模型 | 同样在设备上检查之后放进 `ScreenAttachment`；不能发时只给一句说明，Host 用固定的文字告诉模型 |
 
 外发闸门在设备上（ADR-0020）：窗口标题、选中的文字、屏幕文字、最近状态逐段做凭据替换与本地 L4 检测，前台是密码管理器时整段换成说明；Host 组装时再过一遍。
-**差异（需要决定）**：Host 的助手用 Host 的**记忆模型**（`assistantHolder.build` 按设置表选模型），不读这台设备的助手设置里选的对话模型；
-开关打开时助手设置页的模型选择不起作用，面板显示的模型名与"会不会离开这台 Mac"取 Host 的记忆模型。助手的访问授权仍按助手设置同步到 Host。
+**助手模型（2026-12-16 修正第二步留下的退化）**：第二步的 Host 助手直接用记忆模型，与进程内不同。现在 Host 设置里追加了助手段
+（`HostSettings.assistant`：助手模型、助手自己的云端确认、`screen_user_input`），开关打开时助手设置页的这三项读写 Host（`AppModel` 的 Host 设置镜像；
+访问授权与快捷键仍在本机配置里，授权照旧同步到 Host），本机 `config.json` 里的这三项不读也不改。Host 的选择与进程内的 `AssistantController.rebuild`
+一一对应（`internal/app/services.go` 的 `selectAssistantModel`）：没有选模型 → 不可用（没有默认值）；云端来源没有确认 → 不可用；本机模型经推理服务、
+交互优先级，推理服务上没有这个模型 → "本地模型尚未下载"；Claude 订阅 → `agentmcp.ClaudeCodeClient` 的流式对话（进程内的 `ClaudeCodeClient` 也是
+无工具的 `ChatModel`，检索由助手先做，所以 Claude 订阅可以当助手）；API Key 与 ChatGPT 订阅与记忆模型共用凭据。改记忆模型不影响助手。
+`GetSettings` / `UpdateSettings` 带 `assistant_status`（能不能用与原因类别），面板与设置页据此显示与进程内相同的说明
+（"所选模型在云端运行……"、"本地模型尚未下载：…"、`CloudError` 的说法）；面板显示的模型名与"会不会离开这台 Mac"取助手模型。
+
+**用户输入的 L4 检测**：`screen_user_input` 在 Host 组装提示词时执行（`ContextBuilder.ScreensUserInput` 取设置），屏幕上下文与检索到的记忆照旧始终检测。
+选 Host 一侧的理由：问题是用户亲手输入的内容，不是感知数据，ADR-0020 允许 L4 内容到达可信的自托管 Host、由 Host 用同一套规则判定；
+在 Host 做检测，对话记录里保留的是用户输入的原文（与进程内的本机对话记录相同），只有发给模型的那一份被替换。与进程内一样，开关对本机模型与云端模型都生效。
+
+**接管时助手设置的来源**：与记忆模型相同，Host 不读 Swift 的 `config.json`。接管之后（或第一次连接时）Host 的助手段是缺省值（没有模型、没有确认、
+检测用户输入），助手不可用，直到用户在设置页保存一次（写到 Host）。设置表里的键与 `config.json` 的 `assistant` 段相同，阶段 5 的数据接管可以原样导入。
 
 #### `amai-mcp`
 
@@ -1636,7 +1654,20 @@ flowchart LR
 找不到时以退出码 2 结束并说明怎么签发，**不退回**进程内的实现（那会绕过 Host 的令牌）。`amai-host` 的位置：`--host-binary`、`AMAI_HOST_BIN`、同目录、`PATH`
 （App 包里还没有带 `amai-host`，阶段 5 随打包一起定）。开关关闭时与以前完全相同。
 
+**令牌的签发与吊销（2026-12-16）**：开关关闭时，外部 MCP 客户端的"添加"就是在隐私设置页给主体 `external:mcp:<名称>` 加授权，"吊销"就是撤销授权，
+没有令牌。开关打开时界面上的操作不变，隐私设置页的协议实现（`PrivacySettingsEnvironment.host(_:memoryEngine:mcpTokens:)`、`HostMCPTokens`）在
+同一步里经 Host 的管理端点处理令牌：给 MCP 客户端加授权时，如果令牌文件不在或 Host 上没有它的有效令牌，就吊销它剩下的令牌、`POST /v1/admin/mcp-tokens`
+签发新的，写到 `<Host 数据目录>/mcp-tokens/<名称>.token`（目录 0700，文件 0600，先写临时文件再换名）；撤销这个客户端的最后一条授权时
+`DELETE /v1/admin/mcp-tokens/{id}` 吊销它的全部令牌（立即生效）并删掉文件。权限仍由授权表执行，令牌只决定身份。Host 的数据目录与 amai-mcp 读同一套
+设置（`HostConnectionSettings`）。限制：令牌文件写在这台设备上，只在 Client 与 Host 同机（或共享数据目录）时 amai-mcp 才找得到。
+
 #### 验证
+
+- 第三步（2026-12-16）：Go `internal/app/assistant_model_test.go`（未选、本机模型与交互优先级、本机模型没下载、云端未确认 / 已确认、记忆引擎的确认不算、
+  没有 Key、Claude 订阅、经设置服务改记忆模型不影响助手、`screen_user_input` 开 / 关时模型看到的问题、整段替换的缺省值、设置表的写法）；
+  Swift `HostAssistantTests.assistantSettings`（经真实 Host：缺省不可用、云端未确认 / 已确认、改记忆模型不影响、输入检测开 / 关时脚本模型回显的问题）、
+  `HostMCPForwardingTests.tokensFromTheSettingsPage`（隐私设置页加授权 → 令牌文件与权限 → 真实 amai-mcp 经 Host 调工具 → 撤销最后一条授权 →
+  文件删除、Host 上吊销、旧令牌被拒、amai-mcp 以退出码 2 拒绝）。
 
 - `AmaiHostClientTests`（14 个）：按顺序回放响应的假服务端，检查请求头、keep-alive 复用、分块与 Content-Length、Connect 错误、令牌作废后重试、超时、取消、
   服务端流（拆块的信封、结束帧里的错误、没有结束帧就断开）、本机配对与挑战登录（签名用登记的公钥验证）、到期前续期、本地令牌重读。钥匙串的往返只在

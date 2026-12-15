@@ -107,15 +107,29 @@ extension MemoryManagementEnvironment {
 extension PrivacySettingsEnvironment {
     /// 授权、统计与保留期限（文字与画面）经 Host；"是否允许把图像发给云端引擎"是 Host 的设置。
     /// `memoryEngine` 由 App 给出：名称要用 App 的本地化说法。
+    ///
+    /// `mcpTokens` 给出时，MCP 客户端（`external:mcp:<名称>`）的授权同时管理它的令牌（`HostMCPTokens`）：加授权时确保它有令牌文件，
+    /// 撤销它的最后一条授权时吊销令牌、删掉文件。界面上的操作与开关关闭时相同。
     public static func host(
-        _ host: HostReadPath, memoryEngine: @escaping @Sendable () async -> MemoryEngineKind? = { nil }
+        _ host: HostReadPath, memoryEngine: @escaping @Sendable () async -> MemoryEngineKind? = { nil },
+        mcpTokens: HostMCPTokens? = nil
     ) -> PrivacySettingsEnvironment {
         var env = PrivacySettingsEnvironment(
             grants: { try await host.grants() },
             setGrant: { principal, scope, level, sensitiveConfirmed, allowsImages in
                 try await host.setGrant(principal: principal, scope: scope, level: level, sensitiveConfirmed: sensitiveConfirmed, allowsImages: allowsImages)
+                if let mcpTokens, let name = HostMCPTokens.clientName(of: principal) {
+                    try await mcpTokens.ensureToken(for: name)
+                }
             },
-            removeGrant: { try await host.removeGrant(principal: $0, scope: $1) },
+            removeGrant: { principal, scope in
+                try await host.removeGrant(principal: principal, scope: scope)
+                guard let mcpTokens, let name = HostMCPTokens.clientName(of: principal) else { return }
+                // 这个客户端没有任何授权了：它的令牌没有用处，吊销（立即生效）并删掉文件。
+                if try await !host.grants().contains(where: { $0.principal == principal.identifier }) {
+                    try await mcpTokens.revokeTokens(for: name)
+                }
+            },
             statistics: { try await host.statistics() },
             loadTextRetentionDays: {
                 let retention = try await host.retention()

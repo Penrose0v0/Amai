@@ -8,7 +8,7 @@ import "google/protobuf/timestamp.proto";
 option go_package = "github.com/Penrose0v0/Amai/host/gen/amai/v1;amaiv1";
 
 // Host 侧的设置（docs/host-client-architecture.md §5.7）：记忆模型来源与参数、记忆语言、主时区、保留期限、
-// 记忆生成开关、云端引擎的确认与"是否允许把图像发给云端引擎"。设置存在 Host 的数据库里，带单调递增的版本号；
+// 记忆生成开关、云端引擎的确认与"是否允许把图像发给云端引擎"、助手的模型与它的云端确认、用户输入的检测开关。设置存在 Host 的数据库里，带单调递增的版本号；
 // 版本变化时 Client 重新拉取（摄入的响应与 StatusService 都带版本号）。
 //
 // 采集参数、快捷键、界面语言等设备本机的设置不在这里（真相在 Client）。排除名单与窗口规则的下发另行定义。
@@ -102,6 +102,52 @@ message HostSettings {
   int32 initial_backfill_hours = 9;
   // 是否允许把图像发给云端引擎。默认关闭。
   bool cloud_engine_images = 10;
+  // 助手的设置（2026-12-15 追加）。Host 总是给出它（没有修改过时是缺省值）。
+  AssistantSettings assistant = 11;
+}
+
+// 助手的设置。对应 App 的 AssistantConfiguration 里的 agent、cloudAcknowledged、screenUserInput
+// （config.json 的 assistant 段；字段含义相同）。访问授权不在这里（PrivacyService.SyncAssistantGrants）；
+// 快捷键是设备本机的设置，也不在这里。
+//
+// 修改：update_mask 写 "assistant" 时整段替换（请求里没有这一段等于缺省值）；也可以只写其中一项：
+// "assistant.model"、"assistant.cloud_acknowledged"、"assistant.screen_user_input"。
+message AssistantSettings {
+  // 助手（Agent）模型。不设置表示还没有选：助手不可用，也不会加载任何模型（没有默认值）。
+  // 结构与记忆模型相同，云端来源与记忆模型共用 API Key 与 ChatGPT 登录；来源是本机模型时用 local_model_tag
+  // （Host 推理服务上的模型）。与记忆模型相互独立：改记忆模型不影响助手。
+  MemoryModelSettings model = 1;
+  // 用户已确认"选用云端模型会把对话内容、屏幕上下文和检索到的记忆发给该服务"。与记忆引擎的确认
+  // （confirmed_cloud_engine）分开。模型是云端来源而没有确认时，助手不可用。
+  bool cloud_acknowledged = 2;
+  // 用户亲手输入给助手的内容是否也经过 L4 检测（凭据替换、"绝不发给云端"的行换成说明）。缺省为 true。
+  // 屏幕上下文与检索到的记忆始终经过检测，不受它影响。
+  bool screen_user_input = 3;
+}
+
+// 助手此刻能不能用（只读，由助手设置、凭据与推理服务推出）。界面据此显示与进程内实现相同的说明。
+enum AssistantReadiness {
+  // Host 没有给出（例如没有接入助手）。
+  ASSISTANT_READINESS_UNSPECIFIED = 0;
+  ASSISTANT_READINESS_READY = 1;
+  // 还没有选助手模型。
+  ASSISTANT_READINESS_NO_MODEL = 2;
+  // 助手模型是云端来源，用户还没有确认发送范围（cloud_acknowledged）。
+  ASSISTANT_READINESS_CLOUD_NOT_ACKNOWLEDGED = 3;
+  // 助手模型是本机模型，但推理服务上还没有这个模型（或推理服务不可用）。
+  ASSISTANT_READINESS_LOCAL_MODEL_MISSING = 4;
+  // 构造不出模型（没有 API Key、找不到 Claude Code、没有选 ChatGPT 模型等），原因见 AssistantStatus。
+  ASSISTANT_READINESS_UNAVAILABLE = 5;
+}
+
+// 助手的状态。
+message AssistantStatus {
+  AssistantReadiness readiness = 1;
+  // readiness 为 UNAVAILABLE 时的原因类别，与 ModelCallFailure.kind 同一套（missing_api_key、missing_model、
+  // sign_in_required、tool_not_found、other……）。
+  string failure_kind = 2;
+  // 给用户看的补充说明（找不到的路径等）；没有时为空。不含任何内容数据。
+  string failure_detail = 3;
 }
 
 message GetSettingsRequest {}
@@ -112,6 +158,8 @@ message GetSettingsResponse {
   // 最后一次修改的时刻；从未修改过时不设置。
   google.protobuf.Timestamp update_time = 3;
   MemoryEngine memory_engine = 4;
+  // 助手此刻能不能用（2026-12-15 追加）。Host 没有接入助手时不设置。
+  AssistantStatus assistant_status = 5;
 }
 
 message UpdateSettingsRequest {
@@ -125,6 +173,8 @@ message UpdateSettingsResponse {
   HostSettings settings = 1;
   int64 version = 2;
   MemoryEngine memory_engine = 3;
+  // 保存之后助手能不能用（2026-12-15 追加）。
+  AssistantStatus assistant_status = 4;
 }
 
 // 密钥的名称。
