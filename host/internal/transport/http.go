@@ -288,3 +288,90 @@ func (s *Server) status(r *http.Request, _ auth.Caller) reply {
 	}
 	return reply{status: http.StatusOK, body: body}
 }
+
+// MARK: 给 Register 挂上的端点用的门槛
+
+// AdminReply 是 Admin 端点的处理结果。Category 不为空表示失败（进日志与错误响应体）；成功时 Body 编码为 JSON。
+type AdminReply struct {
+	Status   int
+	Category string
+	Body     any
+}
+
+// Admin 给一个管理端点套上与内置管理端点相同的门槛（panic 恢复、日志、认证、协议版本、并发上限、角色），
+// 响应是 JSON。日志只有端点名、设备、结果类别、耗时与字节数。
+func (s *Server) Admin(name, role string, handle func(r *http.Request, caller auth.Caller) AdminReply) http.Handler {
+	return s.guard(name, role, func(r *http.Request, caller auth.Caller) reply {
+		out := handle(r, caller)
+		return reply{status: out.Status, category: out.Category, body: out.Body}
+	})
+}
+
+// statusRecorder 记下处理器写出的状态码与字节数（日志用）。
+type statusRecorder struct {
+	http.ResponseWriter
+	status int
+	bytes  int64
+}
+
+func (w *statusRecorder) WriteHeader(status int) {
+	if w.status == 0 {
+		w.status = status
+	}
+	w.ResponseWriter.WriteHeader(status)
+}
+
+func (w *statusRecorder) Write(p []byte) (int, error) {
+	if w.status == 0 {
+		w.status = http.StatusOK
+	}
+	n, err := w.ResponseWriter.Write(p)
+	w.bytes += int64(n)
+	return n, err
+}
+
+// Flush 让流式响应照常工作。
+func (w *statusRecorder) Flush() {
+	if flusher, ok := w.ResponseWriter.(http.Flusher); ok {
+		flusher.Flush()
+	}
+}
+
+// Authenticated 给一个普通 HTTP 处理器套上认证、协议版本、并发上限、日志与 panic 恢复，但不检查角色：
+// 调用方放进 context（auth.CallerFrom），由处理器按访问主体自己判断（例如查询服务的图像端点）。
+func (s *Server) Authenticated(name string, next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		started := time.Now()
+		body := &countingBody{ReadCloser: r.Body}
+		r.Body = body
+		recorder := &statusRecorder{ResponseWriter: w}
+		deviceID, result := "", "ok"
+		defer func() {
+			if recovered := recover(); recovered != nil {
+				result = "panic"
+				if recorder.status == 0 {
+					recorder.WriteHeader(http.StatusInternalServerError)
+				}
+			}
+			if result == "ok" && recorder.status >= 400 {
+				result = "http_" + strconv.Itoa(recorder.status)
+			}
+			s.logRequest(r.Context(), name, deviceID, result, started, body.n, recorder.bytes)
+		}()
+		ctx, id, release, admitErr := s.admit(r.Context(), r.Header, false, false)
+		deviceID = id
+		if admitErr != nil {
+			result = admitErr.Code().String()
+			if admitErr.Code() == connect.CodeResourceExhausted {
+				recorder.Header().Set("Retry-After", "1")
+			}
+			encoded, _ := json.Marshal(map[string]string{"error": result})
+			recorder.Header().Set("Content-Type", "application/json")
+			recorder.WriteHeader(httpStatus(admitErr.Code()))
+			_, _ = recorder.Write(encoded)
+			return
+		}
+		defer release()
+		next.ServeHTTP(recorder, r.WithContext(ctx))
+	})
+}
