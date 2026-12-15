@@ -192,6 +192,9 @@ message TextContent {
   string reason = 2;
   // 内联的内容；或在沿用上一次结果时只带内容哈希（Host 没有时会要求重发）。
   repeated TextBlock blocks = 3;
+  // 内容哈希：32 位小写十六进制，即主数据库 content.hash 的算法——各脱敏后内容块的块哈希按顺序取 base64、以 "," 连接后
+  // 的 SHA-256 前 16 字节（见 spec/hashes/dedup.jsonl）。与所在上下文无关。只在同一台设备上报过的内容里解析：
+  // Host 找不到时整批回 RETRY_LATER 并在 unknown_content_hashes 里列出，Client 改为内联重发。
   string content_hash = 4;
   // 脱敏替换的次数；内容因超长被截断。
   int32 redaction_count = 5;
@@ -229,6 +232,8 @@ message AccessibilityContent {
   // 这次读取时有键盘焦点的元素。
   optional string focus_role = 6;
   optional int32 focus_ordinal = 7;
+  // 脱敏替换的次数（含义同 TextContent.redaction_count）。
+  int32 redaction_count = 8;
 }
 
 message AccessibilityBlock {
@@ -264,4 +269,7 @@ message RecognitionCompletion {
   string surface_id = 1;
   TextContent text = 2;
   ImageRef image = 3;
+  // 补写所用的规则版本（含义同 SealedBatch 的同名字段）。不设时 Host 按自己的版本记录。
+  int32 redaction_version = 4;
+  string l4_rules_version = 5;
 }

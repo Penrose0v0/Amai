@@ -1382,8 +1382,11 @@ type TextContent struct {
 	// state 为 SKIPPED 或 DEFERRED 时的原因。
 	Reason string `protobuf:"bytes,2,opt,name=reason,proto3" json:"reason,omitempty"`
 	// 内联的内容；或在沿用上一次结果时只带内容哈希（Host 没有时会要求重发）。
-	Blocks      []*TextBlock `protobuf:"bytes,3,rep,name=blocks,proto3" json:"blocks,omitempty"`
-	ContentHash string       `protobuf:"bytes,4,opt,name=content_hash,json=contentHash,proto3" json:"content_hash,omitempty"`
+	Blocks []*TextBlock `protobuf:"bytes,3,rep,name=blocks,proto3" json:"blocks,omitempty"`
+	// 内容哈希：32 位小写十六进制，即主数据库 content.hash 的算法——各脱敏后内容块的块哈希按顺序取 base64、以 "," 连接后
+	// 的 SHA-256 前 16 字节（见 spec/hashes/dedup.jsonl）。与所在上下文无关。只在同一台设备上报过的内容里解析：
+	// Host 找不到时整批回 RETRY_LATER 并在 unknown_content_hashes 里列出，Client 改为内联重发。
+	ContentHash string `protobuf:"bytes,4,opt,name=content_hash,json=contentHash,proto3" json:"content_hash,omitempty"`
 	// 脱敏替换的次数；内容因超长被截断。
 	RedactionCount int32 `protobuf:"varint,5,opt,name=redaction_count,json=redactionCount,proto3" json:"redaction_count,omitempty"`
 	Truncated      bool  `protobuf:"varint,6,opt,name=truncated,proto3" json:"truncated,omitempty"`
@@ -1551,10 +1554,12 @@ type AccessibilityContent struct {
 	ContentHash string                `protobuf:"bytes,4,opt,name=content_hash,json=contentHash,proto3" json:"content_hash,omitempty"`
 	Truncated   bool                  `protobuf:"varint,5,opt,name=truncated,proto3" json:"truncated,omitempty"`
 	// 这次读取时有键盘焦点的元素。
-	FocusRole     *string `protobuf:"bytes,6,opt,name=focus_role,json=focusRole,proto3,oneof" json:"focus_role,omitempty"`
-	FocusOrdinal  *int32  `protobuf:"varint,7,opt,name=focus_ordinal,json=focusOrdinal,proto3,oneof" json:"focus_ordinal,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	FocusRole    *string `protobuf:"bytes,6,opt,name=focus_role,json=focusRole,proto3,oneof" json:"focus_role,omitempty"`
+	FocusOrdinal *int32  `protobuf:"varint,7,opt,name=focus_ordinal,json=focusOrdinal,proto3,oneof" json:"focus_ordinal,omitempty"`
+	// 脱敏替换的次数（含义同 TextContent.redaction_count）。
+	RedactionCount int32 `protobuf:"varint,8,opt,name=redaction_count,json=redactionCount,proto3" json:"redaction_count,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *AccessibilityContent) Reset() {
@@ -1632,6 +1637,13 @@ func (x *AccessibilityContent) GetFocusRole() string {
 func (x *AccessibilityContent) GetFocusOrdinal() int32 {
 	if x != nil && x.FocusOrdinal != nil {
 		return *x.FocusOrdinal
+	}
+	return 0
+}
+
+func (x *AccessibilityContent) GetRedactionCount() int32 {
+	if x != nil {
+		return x.RedactionCount
 	}
 	return 0
 }
@@ -1837,12 +1849,15 @@ func (x *ImageRef) GetWithheldReason() string {
 
 // 事后识别的补写：之前以 DEFERRED 上报的面，现在补上文字（或报告失败）。
 type RecognitionCompletion struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	SurfaceId     string                 `protobuf:"bytes,1,opt,name=surface_id,json=surfaceId,proto3" json:"surface_id,omitempty"`
-	Text          *TextContent           `protobuf:"bytes,2,opt,name=text,proto3" json:"text,omitempty"`
-	Image         *ImageRef              `protobuf:"bytes,3,opt,name=image,proto3" json:"image,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	SurfaceId string                 `protobuf:"bytes,1,opt,name=surface_id,json=surfaceId,proto3" json:"surface_id,omitempty"`
+	Text      *TextContent           `protobuf:"bytes,2,opt,name=text,proto3" json:"text,omitempty"`
+	Image     *ImageRef              `protobuf:"bytes,3,opt,name=image,proto3" json:"image,omitempty"`
+	// 补写所用的规则版本（含义同 SealedBatch 的同名字段）。不设时 Host 按自己的版本记录。
+	RedactionVersion int32  `protobuf:"varint,4,opt,name=redaction_version,json=redactionVersion,proto3" json:"redaction_version,omitempty"`
+	L4RulesVersion   string `protobuf:"bytes,5,opt,name=l4_rules_version,json=l4RulesVersion,proto3" json:"l4_rules_version,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *RecognitionCompletion) Reset() {
@@ -1894,6 +1909,20 @@ func (x *RecognitionCompletion) GetImage() *ImageRef {
 		return x.Image
 	}
 	return nil
+}
+
+func (x *RecognitionCompletion) GetRedactionVersion() int32 {
+	if x != nil {
+		return x.RedactionVersion
+	}
+	return 0
+}
+
+func (x *RecognitionCompletion) GetL4RulesVersion() string {
+	if x != nil {
+		return x.L4RulesVersion
+	}
+	return ""
 }
 
 var File_amai_v1_ingest_proto protoreflect.FileDescriptor
@@ -2044,7 +2073,7 @@ const file_amai_v1_ingest_proto_rawDesc = "" +
 	"confidence\x88\x01\x01\x12\x0e\n" +
 	"\x02l4\x18\x04 \x01(\bR\x02l4B\x06\n" +
 	"\x04_boxB\r\n" +
-	"\v_confidence\"\xa9\x02\n" +
+	"\v_confidence\"\xd2\x02\n" +
 	"\x14AccessibilityContent\x12\x14\n" +
 	"\x05state\x18\x01 \x01(\tR\x05state\x12\x16\n" +
 	"\x06reason\x18\x02 \x01(\tR\x06reason\x123\n" +
@@ -2053,7 +2082,8 @@ const file_amai_v1_ingest_proto_rawDesc = "" +
 	"\ttruncated\x18\x05 \x01(\bR\ttruncated\x12\"\n" +
 	"\n" +
 	"focus_role\x18\x06 \x01(\tH\x00R\tfocusRole\x88\x01\x01\x12(\n" +
-	"\rfocus_ordinal\x18\a \x01(\x05H\x01R\ffocusOrdinal\x88\x01\x01B\r\n" +
+	"\rfocus_ordinal\x18\a \x01(\x05H\x01R\ffocusOrdinal\x88\x01\x01\x12'\n" +
+	"\x0fredaction_count\x18\b \x01(\x05R\x0eredactionCountB\r\n" +
 	"\v_focus_roleB\x10\n" +
 	"\x0e_focus_ordinal\"\xa8\x01\n" +
 	"\x12AccessibilityBlock\x12\x12\n" +
@@ -2074,12 +2104,14 @@ const file_amai_v1_ingest_proto_rawDesc = "" +
 	"\x0fredaction_state\x18\b \x01(\tR\x0eredactionState\x12!\n" +
 	"\fpixel_digest\x18\t \x01(\fR\vpixelDigest\x12'\n" +
 	"\x0fwithheld_reason\x18\n" +
-	" \x01(\tR\x0ewithheldReason\"\x89\x01\n" +
+	" \x01(\tR\x0ewithheldReason\"\xe0\x01\n" +
 	"\x15RecognitionCompletion\x12\x1d\n" +
 	"\n" +
 	"surface_id\x18\x01 \x01(\tR\tsurfaceId\x12(\n" +
 	"\x04text\x18\x02 \x01(\v2\x14.amai.v1.TextContentR\x04text\x12'\n" +
-	"\x05image\x18\x03 \x01(\v2\x11.amai.v1.ImageRefR\x05image2\x9d\x01\n" +
+	"\x05image\x18\x03 \x01(\v2\x11.amai.v1.ImageRefR\x05image\x12+\n" +
+	"\x11redaction_version\x18\x04 \x01(\x05R\x10redactionVersion\x12(\n" +
+	"\x10l4_rules_version\x18\x05 \x01(\tR\x0el4RulesVersion2\x9d\x01\n" +
 	"\rIngestService\x129\n" +
 	"\x06Submit\x12\x16.amai.v1.SubmitRequest\x1a\x17.amai.v1.SubmitResponse\x12Q\n" +
 	"\x0eGetStreamState\x12\x1e.amai.v1.GetStreamStateRequest\x1a\x1f.amai.v1.GetStreamStateResponseB4Z2github.com/Penrose0v0/Amai/host/gen/amai/v1;amaiv1b\x06proto3"

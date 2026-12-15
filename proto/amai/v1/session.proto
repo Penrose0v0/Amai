@@ -7,6 +7,14 @@ import "google/protobuf/timestamp.proto";
 option go_package = "github.com/Penrose0v0/Amai/host/gen/amai/v1;amaiv1";
 
 // 会话与配对。配对与登录不需要令牌；其余服务都需要。
+//
+// 协议版本：除 Hello、Pair、CreateChallenge、Login 之外，每个请求都必须带 HTTP 头 `Amai-Protocol-Version: <整数>`，
+// 取值是 Client 在 Hello 里声明的 protocol_version。Host 不接受低于 min_client_protocol_version 的请求。
+//
+// 图像：`PUT /v1/blobs/{sha256}` 上传、`HEAD /v1/blobs/{sha256}` 查询（需要认证）。HEAD 只反映已上传、尚未被批次引用的图像；
+// 是否需要重传以 Submit 结果里的 missing_blobs 为准。
+//
+// 管理（只给 owner 角色）：生成配对码与不含内容的状态，目前是 HTTP 端点 `POST /v1/admin/pairing-codes`、`GET /v1/admin/status`。
 // 设备认证：每台设备一把 P-256 密钥。配对时登记公钥；之后用密钥对 Host 的一次性 nonce 签名，换取短期令牌。
 // Host 身份：自签证书，Client 按证书指纹固定；指纹经带外通道（配对码或二维码）传递。
 service SessionService {

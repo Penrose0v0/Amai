@@ -674,8 +674,21 @@ func (s *Service) processCompletion(ctx context.Context, ref store.StreamRef, ms
 	if msg == nil {
 		return s.rejected(ctx, ref, reasonEmptyRecord, now)
 	}
-	// 补写里没有规则版本的字段：文字按 Host 当前的 L4 规则版本记（Host 的复检照常做）。
-	write, image, resealed, rejected := convertCompletion(msg, textrules.L4RulesVersion)
+	// 补写声明了规则版本时与批次同样检查；没有声明（旧 Client）时按 Host 当前的 L4 规则版本记（Host 的复检照常做）。
+	l4Version := textrules.L4RulesVersion
+	if msg.GetRedactionVersion() != 0 || msg.GetL4RulesVersion() != "" {
+		retry, rejected := s.checkVersions(msg.GetRedactionVersion(), msg.GetL4RulesVersion())
+		if rejected != nil {
+			return s.rejected(ctx, ref, rejected.reason, now)
+		}
+		if retry != nil {
+			return retry, nil
+		}
+		if msg.GetL4RulesVersion() != "" {
+			l4Version = msg.GetL4RulesVersion()
+		}
+	}
+	write, image, resealed, rejected := convertCompletion(msg, l4Version)
 	if rejected != nil {
 		return s.rejected(ctx, ref, rejected.reason, now)
 	}

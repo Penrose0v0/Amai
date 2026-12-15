@@ -370,7 +370,8 @@ func convertSurface(surface *amaiv1.Surface, id, l4Version string, redactionVers
 	}
 	resealed += n
 	o.AXBlocks = axBlocks
-	o.AXRedactionCount = n
+	// 设备声明的脱敏次数加上 Host 复检时补做的次数（与文字一侧的 RedactionCount 相同）。
+	o.AXRedactionCount = int(max(ax.GetRedactionCount(), 0)) + n
 	o.AXTruncated = ax.GetTruncated()
 	if len(axBlocks) == 0 && ax.GetContentHash() != "" {
 		ref, ok := decodeContentHash(ax.GetContentHash())
