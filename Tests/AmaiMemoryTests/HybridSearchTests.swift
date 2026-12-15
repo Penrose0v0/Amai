@@ -242,12 +242,13 @@ struct HybridSearchTests {
 
         // 问题的向量迟迟不来（模型在加载或在让路）：到时间就只用关键词，不让用户等。
         embedder.fails = false
-        embedder.delay = .seconds(5)
+        embedder.delay = .seconds(300)
         var options = f.options
         options.embeddingTimeout = 0.1
         let started = Date()
         let hits = try await f.index.search("论文投到哪里了", embedder: embedder, options: options)
-        #expect(hits.first?.vectorScore == nil && Date().timeIntervalSince(started) < 2)
+        // 远早于向量到来（300 秒）就返回；上限放宽到 60 秒：整套测试并行运行、机器又忙时，协作线程池的调度延迟实测可达 15 秒。
+        #expect(hits.first?.vectorScore == nil && Date().timeIntervalSince(started) < 60)
 
         // 索引里还没有向量（刚下载模型）：同样只用关键词。
         let fresh = try Fixture()

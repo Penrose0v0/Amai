@@ -461,7 +461,7 @@ struct EvaluatorTests {
         }
         let scripted = ScriptedExecutor(actions: [.calls([.init("get_observation", argumentsJSON: #"{"id":"o:1"}"#)]), .finish("done")])
         let executor = TracingExecutor(inner: scripted, log: log)
-        let request = AgentRunRequest(systemPrompt: "s", task: "t", tools: try ToolCatalog([tool]), budgets: AgentBudgets(maxSteps: 5, maxTokens: 10_000, maxWallClock: .seconds(10)))
+        let request = AgentRunRequest(systemPrompt: "s", task: "t", tools: try ToolCatalog([tool]), budgets: AgentBudgets(maxSteps: 5, maxTokens: 10_000, maxWallClock: .seconds(300)))
         let result = await executor.run(request)
         #expect(result.status == .completed)
         let calls = await log.calls

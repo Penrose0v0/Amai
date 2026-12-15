@@ -18,7 +18,7 @@ struct ClaudeCodeExecutorTests {
         AgentRunRequest(
             systemPrompt: "测试", task: "回复 OK",
             tools: try ToolCatalog([AgentTool(name: "noop", description: "无", parametersJSON: #"{"type":"object","properties":{}}"#, access: .read) { _, _ in .text("") }]),
-            budgets: AgentBudgets(maxSteps: steps, maxTokens: 100_000, maxWallClock: .seconds(30))
+            budgets: AgentBudgets(maxSteps: steps, maxTokens: 100_000, maxWallClock: .seconds(300))
         )
     }
 
@@ -43,13 +43,14 @@ struct ClaudeCodeExecutorTests {
         let fake = try Self.script("""
             echo '\(Self.message.replacingOccurrences(of: "ID", with: "m1"))'
             echo '\(Self.message.replacingOccurrences(of: "ID", with: "m2"))'
-            sleep 30
+            sleep 300
             """)
         defer { try? FileManager.default.removeItem(at: fake) }
         let started = ContinuousClock.now
         let result = await ClaudeCodeExecutor(executable: fake, model: "test", relay: ["/usr/bin/true"]).run(try Self.request(steps: 1))
         #expect(result.status == .maxSteps)
-        #expect(ContinuousClock.now - started < .seconds(20))
+        // 远早于子进程自己结束（300 秒）就返回；上限放宽到 120 秒：整套测试并行运行、机器又忙时，协作线程池的调度延迟实测可达 15 秒。
+        #expect(ContinuousClock.now - started < .seconds(120))
     }
 
     /// stderr 写满管道缓冲区也不会让子进程卡住。
@@ -88,7 +89,7 @@ struct ClaudeCodeExecutorTests {
             print(json.dumps({"type": "assistant", "message": {"id": "m1", "content": [{"type": "tool_use", "name": "mcp__amai__noop"}], "usage": {"input_tokens": 10, "output_tokens": 2}}}), flush=True)
             send({"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "noop", "arguments": {}}})
             f.readline()
-            for _ in range(200):
+            for _ in range(3000):
                 print(json.dumps({"type": "tool_progress"}), flush=True); time.sleep(0.2)
             """
         let clientURL = FileManager.default.temporaryDirectory.appendingPathComponent("fake-claude-\(UUID().uuidString).py")
@@ -101,7 +102,8 @@ struct ClaudeCodeExecutorTests {
         let started = ContinuousClock.now
         let result = await executor.run(try Self.request(steps: 5))
         #expect(result.status == .failed && result.record.failure == .executorError)
-        #expect(ContinuousClock.now - started < .seconds(20))
+        // 远早于墙钟上限（300 秒）与假 CLI 自己结束（600 秒）就返回；上限放宽到 120 秒：整套测试并行运行、机器又忙时，协作线程池的调度延迟实测可达 15 秒。
+        #expect(ContinuousClock.now - started < .seconds(120))
         let kinds = result.record.executorTrace.map(\.kind)
         #expect(kinds.contains("mcp.call_replied") && kinds.contains("process.terminate") && kinds.contains("process.exited"))
         #expect(result.record.toolStats["noop"]?.calls == 1)

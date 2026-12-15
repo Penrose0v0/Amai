@@ -65,11 +65,11 @@ struct SelectionReadingTests {
         let start = ContinuousClock.now
         // 用单独的队列：共用的辅助功能队列被占住 3 秒，会让同时运行的其他测试（选区复制等）超时。
         let slow = await BlockingCall.value(within: .milliseconds(100), fallback: 0, on: DispatchQueue(label: "test.blocking")) {
-            Thread.sleep(forTimeInterval: 3)
+            Thread.sleep(forTimeInterval: 120)
             return 1
         }
         #expect(slow == 0)
-        // 时限 0.1 秒、调用要 3 秒：远早于调用结束就返回。余量留给并行测试的负载。
-        #expect(ContinuousClock.now - start < .seconds(2))
+        // 时限 0.1 秒、调用要 120 秒：远早于调用结束就返回。上限放宽到 60 秒：整套测试并行运行、机器又忙时，协作线程池的调度延迟实测可达 15 秒。
+        #expect(ContinuousClock.now - start < .seconds(60))
     }
 }

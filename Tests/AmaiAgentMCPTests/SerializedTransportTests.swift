@@ -11,19 +11,25 @@ import Testing
 /// 另一条小消息同时发出。合成数据。
 @Suite("Serialized MCP transport")
 struct SerializedTransportTests {
-    /// 读端：慢慢读完全部字节，按换行切成消息。
+    /// 读端：慢慢读完全部字节，按换行切成消息。阻塞的 read() 放在自己的线程上，不占 Swift 并发的协作线程池（写端的 send 也要在池里运行）。
     static func readAll(_ fd: Int32, expectedLines: Int) async -> [Data] {
-        await Task.detached {
-            var buffer = Data()
-            var chunk = [UInt8](repeating: 0, count: 4096)
-            while buffer.filter({ $0 == 0x0A }).count < expectedLines {
-                usleep(2000)  // 读得慢：让写端的缓冲区写满。
-                let count = read(fd, &chunk, chunk.count)
-                guard count > 0 else { break }
-                buffer.append(contentsOf: chunk[0..<count])
+        await withCheckedContinuation { continuation in
+            Thread.detachNewThread {
+                continuation.resume(returning: readBlocking(fd, expectedLines: expectedLines))
             }
-            return buffer.split(separator: 0x0A).map { Data($0) }
-        }.value
+        }
+    }
+
+    private static func readBlocking(_ fd: Int32, expectedLines: Int) -> [Data] {
+        var buffer = Data()
+        var chunk = [UInt8](repeating: 0, count: 4096)
+        while buffer.filter({ $0 == 0x0A }).count < expectedLines {
+            usleep(2000)  // 读得慢：让写端的缓冲区写满。
+            let count = read(fd, &chunk, chunk.count)
+            guard count > 0 else { break }
+            buffer.append(contentsOf: chunk[0..<count])
+        }
+        return buffer.split(separator: 0x0A).map { Data($0) }
     }
 
     static func pair() -> (Int32, Int32) {

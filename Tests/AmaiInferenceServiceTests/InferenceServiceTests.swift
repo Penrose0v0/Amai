@@ -313,6 +313,25 @@ struct InferenceServiceTests {
         }
     }
 
+    @Test("the socket is owner-only both when staged in a private directory and when a short name near the length limit is bound in place")
+    func socketPlacement() async throws {
+        // 监听在一个临时目录里建好再改名过去；临时路径放不下 sun_path 时退回直接 bind。两条路都不改进程的 umask
+        // （进程级的状态；并行测试里改它会让别的测试新建的目录失去执行位，见 InferenceHTTPServer.listenUnix），这里不读也不设 umask。
+        let directory = "/tmp/amai-inf-" + String(repeating: "d", count: 80) + "-\(UUID().uuidString.prefix(4))"
+        try FileManager.default.createDirectory(atPath: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(atPath: directory) }
+        for path in [Self.socketPath(), directory + "/s"] {
+            #expect(path.utf8.count <= InferenceHTTPServer.socketPathLimit)
+            let server = InferenceHTTPServer(configuration: .init(unixSocketPath: path, token: Self.token), backend: FakeBackend())
+            _ = try await server.start()
+            var info = stat()
+            #expect(lstat(path, &info) == 0 && info.st_mode & 0o777 == 0o600)
+            #expect(try await InferenceServiceClient(endpoint: .unixSocket(path: path), token: Self.token).health().status == "ok")
+            server.stop()
+        }
+        #expect(try FileManager.default.contentsOfDirectory(atPath: directory).isEmpty)
+    }
+
     @Test("a second server cannot take over a socket that is still being served")
     func socketInUse() async throws {
         let backend = FakeBackend()

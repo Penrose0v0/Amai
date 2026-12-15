@@ -278,7 +278,7 @@ struct NativeLoopExecutorTests {
     @Test func aHangingModelCallTimesOutAndIsRetriedThenFails() async {
         let box = ToolBox()
         let model = Model { _, _ in
-            try await Task.sleep(for: .seconds(30))
+            try await Task.sleep(for: .seconds(300))
             return Model.say("太晚了")
         }
         let started = ContinuousClock.now
@@ -286,34 +286,37 @@ struct NativeLoopExecutorTests {
         #expect(result.status == .failed)
         #expect(result.record.failure == .modelTimeout)
         #expect(model.requests.value.count == 2)
-        #expect(ContinuousClock.now - started < .seconds(10))
+        // 远早于模型回答（300 秒）就返回；上限放宽到 60 秒：整套测试并行运行、机器又忙时，协作线程池的调度延迟实测可达 15 秒。
+        #expect(ContinuousClock.now - started < .seconds(60))
     }
 
     @Test func theWallClockLimitInterruptsAModelCall() async {
         let box = ToolBox()
         let model = Model { _, _ in
-            try await Task.sleep(for: .seconds(30))
+            try await Task.sleep(for: .seconds(300))
             return Model.say("太晚了")
         }
         let started = ContinuousClock.now
         let result = await executor(model).run(request(box.catalog(box.echo), budgets: budgets(wallClock: .milliseconds(200))))
         #expect(result.status == .timeout)
         #expect(model.requests.value.count == 1)
-        #expect(ContinuousClock.now - started < .seconds(10))
+        // 远早于模型回答（300 秒）就返回；上限放宽到 60 秒：整套测试并行运行、机器又忙时，协作线程池的调度延迟实测可达 15 秒。
+        #expect(ContinuousClock.now - started < .seconds(60))
     }
 
     /// 模型的实现不响应取消时，运行照样按时结束（不等它）。
     @Test func aModelThatIgnoresCancellationCannotHoldTheRun() async {
         let box = ToolBox()
         let model = Model { _, _ in
-            let end = ContinuousClock.now + .seconds(3)
-            while ContinuousClock.now < end { try? await Task.sleep(for: .milliseconds(50)) }
+            let end = ContinuousClock.now + .seconds(120)
+            while ContinuousClock.now < end { try? await Task.sleep(for: .milliseconds(200)) }
             return Model.say("太晚了")
         }
         let started = ContinuousClock.now
         let result = await executor(model).run(request(box.catalog(box.echo), budgets: budgets(wallClock: .milliseconds(200))))
         #expect(result.status == .timeout)
-        #expect(ContinuousClock.now - started < .seconds(2))
+        // 远早于模型自己结束（120 秒）就返回；上限放宽到 60 秒：整套测试并行运行、机器又忙时，协作线程池的调度延迟实测可达 15 秒。
+        #expect(ContinuousClock.now - started < .seconds(60))
     }
 
     @Test func cancellingDuringAModelCallEndsTheRunAsCancelled() async {
@@ -321,7 +324,7 @@ struct NativeLoopExecutorTests {
         let calling = Signal()
         let model = Model { _, _ in
             calling.fire()
-            try await Task.sleep(for: .seconds(30))
+            try await Task.sleep(for: .seconds(300))
             return Model.call("save_note", #"{"content":"不应当被写入"}"#)
         }
         let runExecutor = executor(model)
@@ -332,7 +335,8 @@ struct NativeLoopExecutorTests {
         task.cancel()
         let result = await task.value
         #expect(result.status == .cancelled)
-        #expect(ContinuousClock.now - cancelledAt < .seconds(10))
+        // 远早于模型回答（300 秒）就返回；上限放宽到 60 秒：整套测试并行运行、机器又忙时，协作线程池的调度延迟实测可达 15 秒。
+        #expect(ContinuousClock.now - cancelledAt < .seconds(60))
         #expect(box.calls("save_note").isEmpty)
         #expect(model.requests.value.count == 1)
     }

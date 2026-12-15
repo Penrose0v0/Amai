@@ -100,7 +100,8 @@ final class ToolBox: Sendable {
         ) { [self] arguments, context in
             record("slow", arguments, context)
             slowStarted.fire()
-            try await Task.sleep(for: .seconds(30))
+            // 远长于任何测试的上限：它只会被时限或取消打断，不会自己先结束。
+            try await Task.sleep(for: .seconds(600))
             return .text("慢查询的结果")
         }
     }
@@ -154,8 +155,10 @@ final class ToolBox: Sendable {
 }
 
 func budgets(
-    steps: Int = 8, tokens: Int = 1_000_000, wallClock: Duration = .seconds(20), toolCalls: Int? = nil,
-    modelCallTimeout: Duration = .seconds(10), toolCallTimeout: Duration = .seconds(10),
+    // 缺省的时限只是"不会碰到"：整套测试并行运行、机器又忙时，协作线程池的调度延迟实测可达 15 秒以上，
+    // 20 秒的墙钟曾让只做几次瞬时调用的测试以超时结束。测时限本身的测试都显式给出自己的值。
+    steps: Int = 8, tokens: Int = 1_000_000, wallClock: Duration = .seconds(300), toolCalls: Int? = nil,
+    modelCallTimeout: Duration = .seconds(120), toolCallTimeout: Duration = .seconds(120),
     resultCharacters: Int = 12_000, invalid: Int = 3
 ) -> AgentBudgets {
     AgentBudgets(

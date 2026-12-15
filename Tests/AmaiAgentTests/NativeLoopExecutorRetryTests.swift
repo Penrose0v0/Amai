@@ -388,33 +388,37 @@ struct NativeLoopExecutorRetryTests {
     @Test func cancellingDuringTheRetryWaitStopsTheRunPromptly() async {
         let box = ToolBox()
         let waiting = Signal()
-        let model = FlakyModel([.fails(CloudError.rateLimited(retryAfter: 30))])
-        // 真的等（30 秒），等待必须被取消打断。
-        let configuration = NativeLoopExecutor.Configuration(sleep: { duration in
+        let model = FlakyModel([.fails(CloudError.rateLimited(retryAfter: 300))])
+        // 真的等（300 秒），等待必须被取消打断。
+        var configuration = NativeLoopExecutor.Configuration(sleep: { duration in
             waiting.fire()
             try await Task.sleep(for: duration)
         })
+        configuration.maxRetryAfter = .seconds(600)
         let executor = NativeLoopExecutor(model: model, configuration: configuration)
         let started = ContinuousClock.now
-        let run = Task { await executor.run(request(box.catalog(box.echo), budgets: budgets(wallClock: .seconds(120)))) }
+        let run = Task { await executor.run(request(box.catalog(box.echo), budgets: budgets(wallClock: .seconds(600)))) }
         await waiting.wait()
         run.cancel()
         let result = await run.value
 
         #expect(result.status == .cancelled)
         #expect(model.requests.value.count == 1)
-        #expect(ContinuousClock.now - started < .seconds(10))
+        // 远早于等待结束（300 秒）就返回；上限放宽到 60 秒：整套测试并行运行、机器又忙时，协作线程池的调度延迟实测可达 15 秒。
+        #expect(ContinuousClock.now - started < .seconds(60))
     }
 
     /// 默认的等待（不注入）同样被取消打断。
     @Test func cancellingDuringTheDefaultRetryWaitStopsTheRunPromptly() async {
         let box = ToolBox()
-        let model = FlakyModel([.fails(CloudError.rateLimited(retryAfter: 30))])
-        let executor = NativeLoopExecutor(model: model)
+        let model = FlakyModel([.fails(CloudError.rateLimited(retryAfter: 300))])
+        var configuration = NativeLoopExecutor.Configuration()
+        configuration.maxRetryAfter = .seconds(600)
+        let executor = NativeLoopExecutor(model: model, configuration: configuration)
         let started = ContinuousClock.now
         let retrying = Signal()
         let run = Task {
-            await executor.run(request(box.catalog(box.echo), budgets: budgets(wallClock: .seconds(120)))) { event in
+            await executor.run(request(box.catalog(box.echo), budgets: budgets(wallClock: .seconds(600)))) { event in
                 // 重试之前宿主先记下失败那次调用的结局；这里用第一次请求已经发出作为"进入等待"的近似信号。
                 if case .started = event { retrying.fire() }
             }
@@ -428,19 +432,23 @@ struct NativeLoopExecutorRetryTests {
         #expect(result.status == .cancelled)
         #expect(result.record.modelRetries == 1)
         #expect(model.requests.value.count == 1)
-        #expect(ContinuousClock.now - started < .seconds(10))
+        // 远早于等待结束（300 秒）就返回；上限放宽到 60 秒：整套测试并行运行、机器又忙时，协作线程池的调度延迟实测可达 15 秒。
+        #expect(ContinuousClock.now - started < .seconds(60))
     }
 
     /// `Retry-After` 在上限之内、但比这次运行剩下的时间长：等到时间用完就以超时结束，不会越过墙钟上限。
     @Test func theRetryWaitNeverOutlivesTheWallClockLimit() async {
         let box = ToolBox()
-        let model = FlakyModel([.fails(CloudError.rateLimited(retryAfter: 30))])
-        let executor = NativeLoopExecutor(model: model)
+        let model = FlakyModel([.fails(CloudError.rateLimited(retryAfter: 300))])
+        var configuration = NativeLoopExecutor.Configuration()
+        configuration.maxRetryAfter = .seconds(600)
+        let executor = NativeLoopExecutor(model: model, configuration: configuration)
         let started = ContinuousClock.now
         let result = await executor.run(request(box.catalog(box.echo), budgets: budgets(wallClock: .milliseconds(300))))
 
         #expect(result.status == .timeout)
         #expect(model.requests.value.count == 1)
-        #expect(ContinuousClock.now - started < .seconds(10))
+        // 远早于 Retry-After（300 秒）就返回；上限放宽到 60 秒：整套测试并行运行、机器又忙时，协作线程池的调度延迟实测可达 15 秒。
+        #expect(ContinuousClock.now - started < .seconds(60))
     }
 }

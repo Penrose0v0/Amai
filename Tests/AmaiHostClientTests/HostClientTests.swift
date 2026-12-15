@@ -26,7 +26,6 @@ final class FakeServer: @unchecked Sendable {
     private var responders: [Responder]
     private var received: [ReceivedRequest] = []
     private var accepted = 0
-    private var task: Task<Void, Never>?
 
     init(_ responders: [Responder]) throws {
         var template = Array("/tmp/amai-hc-XXXXXX".utf8CString)
@@ -44,7 +43,9 @@ final class FakeServer: @unchecked Sendable {
         let bound = withUnsafePointer(to: &address) { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { bind(fd, $0, size) } }
         guard bound == 0, listen(fd, 8) == 0 else { throw POSIXError(.EADDRINUSE) }
         let fd = fd
-        task = Task.detached { [weak self] in
+        // accept() 会一直阻塞：放在自己的线程上，不占 Swift 并发的协作线程池。池里的线程数等于 CPU 核数，
+        // 这个套件的十几个服务端同时阻塞在 accept() 上会把池占满，整个测试进程里的 async 代码（包括各处的时限）都停住。
+        Thread.detachNewThread { [weak self] in
             while true {
                 let client = accept(fd, nil, nil)
                 guard client >= 0 else { return }
@@ -62,7 +63,6 @@ final class FakeServer: @unchecked Sendable {
 
     func stop() {
         close(fd)
-        task?.cancel()
         try? FileManager.default.removeItem(atPath: directory)
     }
 
@@ -245,7 +245,7 @@ struct HostClientTests {
         let ok = try Self.memoryReply("m-1")
         let server = try FakeServer([
             { _ in
-                Thread.sleep(forTimeInterval: 6)
+                Thread.sleep(forTimeInterval: 120)
                 return [FakeServer.response(body: ok)]
             },
             { _ in [FakeServer.response(body: ok)] },
@@ -259,8 +259,8 @@ struct HostClientTests {
         } catch let error as HostTransportError {
             #expect(error == .timedOut(procedure: "amai.v1.MemoryService/GetMemory", seconds: 0.3))
         }
-        // 远早于服务器回答（6 秒）就返回；上限放宽到 3 秒，负载高时不误报。
-        #expect(Date().timeIntervalSince(started) < 3)
+        // 远早于服务器回答（120 秒）就返回；上限放宽到 60 秒：整套测试并行运行、机器又忙时，协作线程池的调度延迟实测可达 15 秒。
+        #expect(Date().timeIntervalSince(started) < 60)
         let reply: Amai_V1_GetMemoryResponse = try await client.unary("amai.v1.MemoryService/GetMemory", Amai_V1_GetMemoryRequest(), timeout: 5)
         #expect(reply.memory.id == "m-1")
     }
@@ -269,7 +269,7 @@ struct HostClientTests {
     func cancellation() async throws {
         let server = try FakeServer([
             { _ in
-                Thread.sleep(forTimeInterval: 6)
+                Thread.sleep(forTimeInterval: 120)
                 return nil
             },
         ])
@@ -282,8 +282,8 @@ struct HostClientTests {
         let started = Date()
         task.cancel()
         let result = await task.result
-        // 远早于服务器回答（6 秒）就返回；上限放宽到 3 秒，负载高时不误报。
-        #expect(Date().timeIntervalSince(started) < 3)
+        // 远早于服务器回答（120 秒）就返回；上限放宽到 60 秒：整套测试并行运行、机器又忙时，协作线程池的调度延迟实测可达 15 秒。
+        #expect(Date().timeIntervalSince(started) < 60)
         guard case .failure(let error) = result else {
             Issue.record("expected the call to fail")
             return

@@ -67,6 +67,8 @@ public final class InferenceHTTPServer: Sendable {
         var connections = 0
         var activeRequests = 0
         var nextRequest = 0
+        /// 目标路径上的 socket 文件是不是这个服务放上去的。`stop()` 只删自己的，不删别的进程的。
+        var ownsSocketFile = false
     }
 
     private let configuration: Configuration
@@ -107,12 +109,15 @@ public final class InferenceHTTPServer: Sendable {
     }
 
     public func stop() {
-        let listeners = state.withLock { s -> [NWListener] in
-            defer { s.listeners = [] }
-            return s.listeners
+        let (listeners, ownsSocketFile) = state.withLock { s -> ([NWListener], Bool) in
+            defer {
+                s.listeners = []
+                s.ownsSocketFile = false
+            }
+            return (s.listeners, s.ownsSocketFile)
         }
         for listener in listeners { listener.cancel() }
-        if let path = configuration.unixSocketPath, Self.isSocket(path) { unlink(path) }
+        if ownsSocketFile, let path = configuration.unixSocketPath, Self.isSocket(path) { unlink(path) }
     }
 
     private func listenUnix(_ path: String) async throws {
@@ -125,13 +130,45 @@ public final class InferenceHTTPServer: Sendable {
             guard !Self.someoneListens(on: path) else { throw InferenceServerError.socketPathInUse(path) }
             unlink(path)
         }
+        // 不留"别人能连上、权限还没收紧"的空档：先在同目录下新建一个只有所有者能进的临时目录，在里面 bind、
+        // 改成 0600，再原子地改名到目标路径。不改 umask——umask 是整个进程共享的，改它会让同时在别的线程里
+        // 新建的目录也变成 0600（没有执行位，之后在里面写文件会失败）。
+        // 临时路径比目标路径长、超出 sun_path 时（目标文件名很短、目录又很深），退回直接在目标路径上 bind 再改权限：
+        // 新建 socket 的权限由 umask 决定，缺省的 022 下其他用户本来就没有写（连接）权限。
+        let directory = (path as NSString).deletingLastPathComponent
+        var template = Array(((directory.isEmpty ? "." : directory) + "/.amai-XXXXXX").utf8CString)
+        let staging = template.withUnsafeMutableBufferPointer { buffer -> String? in
+            guard let base = buffer.baseAddress, mkdtemp(base) != nil else { return nil }
+            return String(cString: base)
+        }
+        guard let staging else {
+            throw InferenceServerError.listenerFailed("could not create a private directory next to \(path) (errno \(errno))")
+        }
+        let stagedPath = staging + "/s"
+        let bindPath = stagedPath.utf8.count <= Self.socketPathLimit ? stagedPath : path
+        // 出错时监听本身由 start() 里的 stop() 收回；临时目录（连同里面没能改名过去的 socket 文件）在这里删掉。
+        // 改名成功之后临时路径已经不存在，unlink 什么也不做。
+        defer {
+            unlink(stagedPath)
+            rmdir(staging)
+        }
         let parameters = NWParameters.tcp
-        parameters.requiredLocalEndpoint = .unix(path: path)
-        // bind 创建文件时就只有所有者可以访问，不留"先创建、后 chmod"的空档。
-        let previous = umask(0o177)
-        defer { umask(previous) }
+        parameters.requiredLocalEndpoint = .unix(path: bindPath)
         _ = try await listen(parameters)
-        guard chmod(path, 0o600) == 0, lstat(path, &info) == 0, info.st_mode & 0o777 == 0o600 else {
+        if bindPath == path { state.withLock { $0.ownsSocketFile = true } }
+        guard chmod(bindPath, 0o600) == 0 else {
+            throw InferenceServerError.listenerFailed("could not restrict \(path) to its owner")
+        }
+        if bindPath != path {
+            // RENAME_EXCL：期间若有别的进程在目标路径上建了文件，不覆盖它。
+            guard renamex_np(bindPath, path, UInt32(RENAME_EXCL)) == 0 else {
+                let code = errno
+                if code == EEXIST { throw InferenceServerError.socketPathInUse(path) }
+                throw InferenceServerError.listenerFailed("could not move the socket into \(path) (errno \(code))")
+            }
+            state.withLock { $0.ownsSocketFile = true }
+        }
+        guard lstat(path, &info) == 0, (info.st_mode & S_IFMT) == S_IFSOCK, info.st_mode & 0o777 == 0o600 else {
             throw InferenceServerError.listenerFailed("could not restrict \(path) to its owner")
         }
     }

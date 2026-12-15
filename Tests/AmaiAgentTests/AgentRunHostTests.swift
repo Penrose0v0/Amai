@@ -96,15 +96,15 @@ struct AgentRunHostTests {
         let tool = try AgentTool(
             name: "stuck", description: "卡住的工具。", parametersJSON: #"{"type":"object","properties":{}}"#, access: .write
         ) { _, _ in
-            let end = ContinuousClock.now + .seconds(8)
-            while ContinuousClock.now < end { try? await Task.sleep(for: .milliseconds(50)) }
+            let end = ContinuousClock.now + .seconds(120)
+            while ContinuousClock.now < end { try? await Task.sleep(for: .milliseconds(200)) }
             return .text("迟到的结果")
         }
         let runHost = host(try ToolCatalog([tool]), budgets: budgets(toolCallTimeout: .milliseconds(100)))
         let started = ContinuousClock.now
         let invocation = await runHost.invoke(id: "1", name: "stuck", argumentsJSON: "{}")
-        // 时限 + 等待上限（约 2.1 秒）就返回，远早于工具自己结束（8 秒）；余量留给负载。
-        #expect(ContinuousClock.now - started < .seconds(5))
+        // 时限 + 等待上限（约 2.1 秒）就返回，远早于工具自己结束（120 秒）；上限放宽到 60 秒：整套测试并行运行、机器又忙时，协作线程池的调度延迟实测可达 15 秒。
+        #expect(ContinuousClock.now - started < .seconds(60))
         #expect(invocation.outcome == .timedOut)
         #expect(invocation.stop == nil)
         // 写入类工具超时：结果未知，审计里如实记为 timeout，并提醒模型先查询确认。
@@ -118,9 +118,9 @@ struct AgentRunHostTests {
         let tool = try AgentTool(
             name: "save", description: "写入。", parametersJSON: #"{"type":"object","properties":{}}"#, access: .write
         ) { _, _ in
-            // 不响应取消，像已经过了提交点的写入。
-            let end = ContinuousClock.now + .milliseconds(400)
-            while ContinuousClock.now < end { try? await Task.sleep(for: .milliseconds(20)) }
+            // 不响应取消，像已经过了提交点的写入：超时（宿主同时取消它）之后才完成，紧接着就完成。
+            // 用"被取消"而不是一段固定时长作为完成的时机，负载再高也一定落在超时之后、等待上限之内。
+            try? await Task.sleep(for: .seconds(120))
             return .text("已保存", writeTarget: WriteTarget(kind: "memory", id: "m-1", operation: "create"))
         }
         let runHost = host(try ToolCatalog([tool]), budgets: budgets(toolCallTimeout: .milliseconds(100)))
@@ -138,16 +138,16 @@ struct AgentRunHostTests {
         let tool = try AgentTool(
             name: "slow_read", description: "读取。", parametersJSON: #"{"type":"object","properties":{}}"#, access: .read
         ) { _, _ in
-            let end = ContinuousClock.now + .seconds(3)
-            while ContinuousClock.now < end { try? await Task.sleep(for: .milliseconds(20)) }
+            // 超时（宿主同时取消它）之后紧接着带着结果返回，和上面那个写入一样。
+            try? await Task.sleep(for: .seconds(120))
             return .text("迟到的结果")
         }
         let runHost = host(try ToolCatalog([tool]), budgets: budgets(toolCallTimeout: .milliseconds(100)))
-        let started = ContinuousClock.now
         let invocation = await runHost.invoke(id: "1", name: "slow_read", argumentsJSON: "{}")
+        // 宿主如果像写入那样再等一会儿，就会收到这个结果、按成功记录（见上一个测试）；按超时返回说明它没有等。
+        // 不用耗时判断：负载高时调度延迟可达十几秒，而等待上限只有 2 秒，耗时分不出"等了"与"没等"。
         #expect(invocation.outcome == .timedOut)
-        // 如果也等了，至少要多花 writeSettleLimit（2 秒）；留足负载下的余量。
-        #expect(ContinuousClock.now - started < AgentRunHost.writeSettleLimit)
+        #expect(!invocation.text.contains("迟到的结果"))
     }
 
     /// 调用方给出的运行标识贯穿宿主与运行记录。

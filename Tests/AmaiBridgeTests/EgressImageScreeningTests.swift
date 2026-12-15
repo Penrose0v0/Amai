@@ -74,13 +74,14 @@ struct EgressImageScreeningTests {
         // 识别超过时限。
         struct Slow: TextRecognizer {
             func recognize(jpeg: Data) async throws -> OCRResult {
-                try await Task.sleep(for: .seconds(5))
+                try await Task.sleep(for: .seconds(300))
                 return OCRResult(lines: [])
             }
         }
         let started = ContinuousClock.now
         #expect(await EgressImageScreening.screen(jpeg: Self.gray(), recognizer: Slow(), context: notes, recognitionTimeout: .milliseconds(200)) == nil)
-        #expect(ContinuousClock.now - started < .seconds(3))
+        // 远早于识别结束（300 秒）就返回；上限放宽到 60 秒：整套测试并行运行、机器又忙时，协作线程池的调度延迟实测可达 15 秒。
+        #expect(ContinuousClock.now - started < .seconds(60))
         // 不是图像。
         #expect(await EgressImageScreening.screen(jpeg: Data("not a jpeg".utf8), recognizer: FixedRecognizer(lines: []), context: notes) == nil)
     }

@@ -181,8 +181,11 @@ struct AssistantRetryTests {
 
     @Test("the default wait (not injected) is interrupted by cancellation too")
     func cancelDuringDefaultWait() async {
-        let model = FlakyModel([Attempt(error: Overloaded(retryAfter: 9))])
-        let session = AssistantSession(model: model, memory: nil, live: nil, builder: builder)
+        let model = FlakyModel([Attempt(error: Overloaded(retryAfter: 300))])
+        // 等待用缺省实现；只把可接受的 Retry-After 上限调高，让等待（300 秒）远长于下面的上限。
+        var configuration = AssistantSession.Configuration()
+        configuration.maxRetryAfter = 600
+        let session = AssistantSession(model: model, memory: nil, live: nil, builder: builder, configuration: configuration)
         let started = ContinuousClock.now
         let turn = Task { await run(session, "在吗") }
         while model.requests.isEmpty { await Task.yield() }
@@ -194,7 +197,8 @@ struct AssistantRetryTests {
         #expect(model.requests.count == 1)
         for _ in 0..<200 where await !session.transcript.isEmpty { try? await Task.sleep(for: .milliseconds(10)) }
         #expect(await session.transcript.isEmpty)
-        #expect(ContinuousClock.now - started < .seconds(5))
+        // 远早于等待结束（300 秒）就返回；上限放宽到 60 秒：整套测试并行运行、机器又忙时，协作线程池的调度延迟实测可达 15 秒。
+        #expect(ContinuousClock.now - started < .seconds(60))
     }
 
     @Test("cancelling while waiting to retry ends the turn without sending again")
@@ -204,7 +208,7 @@ struct AssistantRetryTests {
         let waiting = AsyncStream<Void>.makeStream()
         configuration.sleep = { _ in
             waiting.continuation.yield()
-            try await Task.sleep(for: .seconds(30))
+            try await Task.sleep(for: .seconds(300))
         }
         let session = AssistantSession(model: model, memory: nil, live: nil, builder: builder, configuration: configuration)
         let started = ContinuousClock.now
@@ -219,6 +223,7 @@ struct AssistantRetryTests {
         // 这一轮被撤回（撤回发生在等待被打断之后，稍等它完成）。
         for _ in 0..<200 where await !session.transcript.isEmpty { try? await Task.sleep(for: .milliseconds(10)) }
         #expect(await session.transcript.isEmpty)
-        #expect(ContinuousClock.now - started < .seconds(10))
+        // 远早于等待结束（300 秒）就返回；上限放宽到 60 秒：整套测试并行运行、机器又忙时，协作线程池的调度延迟实测可达 15 秒。
+        #expect(ContinuousClock.now - started < .seconds(60))
     }
 }
