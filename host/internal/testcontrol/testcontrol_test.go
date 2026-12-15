@@ -40,6 +40,9 @@ func start(t *testing.T) *fixture {
 		DataDir:    dir,
 		SocketPath: filepath.Join(apptest.ShortDir(t), "h.sock"),
 		Logger:     slog.New(slog.NewJSONHandler(io.Discard, nil)),
+		// 与评测启动 Host 时相同（--memory-generation=off）：后台调度器不运行，它启动时的授权同步也就不会撤掉
+		// 测试经 AuthorizeCloudEngine 给的授权（否则两者竞争，生成运行的写入偶尔被拒）。
+		MemoryGenerationOff: true,
 	}
 	Install(&cfg)
 	host, err := app.Start(context.Background(), cfg)
