@@ -78,17 +78,21 @@ public actor AmaiMCPServer {
 
     // MARK: - MCP
 
+    static let title = "Amai Memory"
+    static let instructions = """
+        Read-only access to the user's Amai memory: long-term memory categories, a searchable history and daily activity timelines.
+        Timeline entries and most memory entries are inferred by a model from screen activity and may be inaccurate. Each memory entry lists its source dates; use get_timeline on those dates to see the underlying activity.
+        Only the categories the user enabled are available.
+        """
+    static let capabilities = Server.Capabilities(tools: .init(listChanged: false))
+
     public func makeServer() -> Server {
         Server(
             name: Self.name,
             version: Self.version,
-            title: "Amai Memory",
-            instructions: """
-            Read-only access to the user's Amai memory: long-term memory categories, a searchable history and daily activity timelines.
-            Timeline entries and most memory entries are inferred by a model from screen activity and may be inaccurate. Each memory entry lists its source dates; use get_timeline on those dates to see the underlying activity.
-            Only the categories the user enabled are available.
-            """,
-            capabilities: .init(tools: .init(listChanged: false))
+            title: Self.title,
+            instructions: Self.instructions,
+            capabilities: Self.capabilities
         )
     }
 

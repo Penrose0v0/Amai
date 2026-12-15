@@ -26,7 +26,7 @@ struct MCPOnDemandClassificationTests {
         }
         let server = await amai.makeServer()
         await amai.register(on: server)
-        try await server.start(transport: serverTransport)
+        try await AmaiMCPServer.start(server, transport: serverTransport)
         let client = Client(name: "amai-tests", version: "1")
         _ = try await client.connect(transport: clientTransport)
         return client

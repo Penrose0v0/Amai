@@ -46,7 +46,8 @@ let amai = AmaiMCPServer(
 let server = await amai.makeServer()
 await amai.register(on: server)
 do {
-    try await server.start(transport: SerializedTransport(StdioTransport()))
+    // 不直接调用 server.start：Amai 在启动之后还要换上自己的 initialize 处理（同一进程里的多个逻辑会话，见 AmaiMCPServer+Sessions）。
+    try await AmaiMCPServer.start(server, transport: SerializedTransport(StdioTransport()))
     await server.waitUntilCompleted()
 } catch {
     FileHandle.standardError.write(Data("amai-mcp: \(error)\n".utf8))

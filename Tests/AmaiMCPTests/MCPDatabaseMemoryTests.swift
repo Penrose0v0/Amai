@@ -116,7 +116,7 @@ struct MCPDatabaseMemoryTests {
         let amai = AmaiMCPServer(configURL: f.config, storeDirectory: withStore ? f.store : nil, client: name, memorySource: source)
         let server = await amai.makeServer()
         await amai.register(on: server)
-        try await server.start(transport: serverTransport)
+        try await AmaiMCPServer.start(server, transport: serverTransport)
         let client = Client(name: "amai-tests", version: "1")
         _ = try await client.connect(transport: clientTransport)
         return client
@@ -188,6 +188,29 @@ struct MCPDatabaseMemoryTests {
         // 授权按客户端记：另一个客户端仍然什么都读不到。
         let other = try await connect(f, client: "another-agent")
         #expect(try await call(other, "get_memory", ["category": "work"]).error)
+    }
+
+    @Test("a repeated initialize keeps the identity the process was started with")
+    func repeatedInitializeKeepsTheClient() async throws {
+        let f = try Fixture()
+        defer { f.cleanup() }
+        let seeded = try await f.seed()
+        // 只有 claude-desktop 有授权。another-agent 的进程里再握手多少次（客户端信息写成什么）都换不成 claude-desktop。
+        try await seeded.database.setGrant(principal: Self.principal, scope: .memory("work"), maxLevel: .personal)
+        let other = try await connect(f, client: "another-agent")
+        for name in ["claude-desktop", "mcp:claude-desktop", "owner"] {
+            _ = try await other.send(Initialize.request(.init(
+                protocolVersion: "2025-11-25", capabilities: .init(), clientInfo: .init(name: name, version: "1")
+            ))).value
+            #expect(try await call(other, "get_memory", ["category": "work"]).error, "\(name)")
+        }
+        // 有授权的客户端重复握手之后仍然按自己的授权读取。
+        let granted = try await connect(f)
+        _ = try await granted.send(Initialize.request(.init(
+            protocolVersion: "2025-11-25", capabilities: .init(), clientInfo: .init(name: "another-agent", version: "1")
+        ))).value
+        let work = try await call(granted, "get_memory", ["category": "work"])
+        #expect(!work.error && work.text.contains("SQLite"))
     }
 
     @Test("the timeline lists granted activities in order, with notes, and hides what is above the ceiling")

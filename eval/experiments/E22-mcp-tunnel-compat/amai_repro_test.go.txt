@@ -1,0 +1,100 @@
+package mcpclient
+
+// Amai 兼容性复现：用 tunnel-client v0.0.23 自己的 stdio 传输栈（共享子进程 + 序列化转发 + 协议观察）
+// 驱动真实的 amai-mcp，按 ChatGPT 的发现流程连续做两次，记录观察到的状态。只在设置了 AMAI_REPRO_BIN 时运行。
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"log/slog"
+	"os"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/modelcontextprotocol/go-sdk/jsonrpc"
+	"github.com/openai/tunnel-client/pkg/config"
+	"github.com/stretchr/testify/require"
+)
+
+func TestAmaiDiscoveryRepro(t *testing.T) {
+	bin := os.Getenv("AMAI_REPRO_BIN")
+	if bin == "" {
+		t.Skip("set AMAI_REPRO_BIN")
+	}
+	args := append([]string{os.Getenv("AMAI_REPRO_TEE"), bin}, strings.Fields(os.Getenv("AMAI_REPRO_ARGS"))...)
+	lifecycle := &stubLifecycle{}
+	stdio := newStdioCommandTransport(slog.New(slog.NewTextHandler(io.Discard, nil)), lifecycle, &stubShutdowner{ch: make(chan struct{}, 1)})
+	observation := NewProtocolObservation(&config.MCPConfig{TransportKind: config.MCPTransportStdio}, nil)
+	stdio.observation = observation
+	base, err := stdio.Transport(&config.MCPConfig{Command: strings.Join(args, " "), CommandArgs: args})
+	require.NoError(t, err)
+	stop := startStdioCommand(t, lifecycle.hooks[0])
+	defer stop()
+	shared := newContextCancellationPreservingSharedConnectionTransport(base)
+	forwarding := ObserveStdioForwardingTransport(
+		NewStdioForwardingTransportWithOptions(NewForwardingTransport(shared), StdioForwardingOptions{SendInitializedNotification: os.Getenv("AMAI_REPRO_SHIM") == "1"}),
+		observation,
+	)
+
+	next := 0
+	call := func(method string, params any) *jsonrpc.Response {
+		t.Helper()
+		next++
+		id, _ := jsonrpc.MakeID(float64(next))
+		raw, _ := json.Marshal(params)
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		conn, err := forwarding.Connect(ctx)
+		require.NoError(t, err)
+		result, err := conn.Write(ctx, nil, &jsonrpc.Request{ID: id, Method: method, Params: raw})
+		require.NoError(t, err)
+		if result.PreservedError != nil {
+			t.Logf("%s: tunnel answered locally with a preserved error", method)
+			return nil
+		}
+		msg, err := conn.Read(ctx)
+		require.NoError(t, err)
+		response, _ := msg.(*jsonrpc.Response)
+		return response
+	}
+	notify := func(method string) {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		conn, err := forwarding.Connect(ctx)
+		require.NoError(t, err)
+		_, err = conn.Write(ctx, nil, &jsonrpc.Request{Method: method})
+		require.NoError(t, err)
+		// 与 dispatcher 相同：通知写完之后不关闭逻辑连接（序列化包装在写完通知时自己释放生命周期槽）。
+	}
+	report := func(label string, response *jsonrpc.Response) {
+		details := observationDetails(observation)
+		var errText string
+		if response != nil && response.Error != nil {
+			errText = response.Error.Error()
+		}
+		snap := observation.Snapshot(time.Time{})
+		t.Logf("%-28s error=%q  initialize_epoch=%d server_discover_epoch=%d state=%s reason=%s",
+			label, errText, details.InitializeEpoch, details.ServerDiscoverEpoch, snap.State, snap.ReasonCode)
+	}
+
+	modernMeta := map[string]any{"_meta": map[string]any{
+		"io.modelcontextprotocol/protocolVersion":    "2026-07-28",
+		"io.modelcontextprotocol/clientCapabilities": map[string]any{},
+		"io.modelcontextprotocol/clientInfo":         map[string]any{"name": "repro", "version": "1"},
+	}}
+	initialize := map[string]any{"protocolVersion": "2025-11-25", "capabilities": map[string]any{}, "clientInfo": map[string]any{"name": "repro", "version": "1"}}
+	for round := 1; round <= 2; round++ {
+		r := call("server/discover", modernMeta)
+		report(fmt.Sprintf("round %d server/discover", round), r)
+		r = call("initialize", initialize)
+		report(fmt.Sprintf("round %d initialize", round), r)
+		notify("notifications/initialized")
+		r = call("tools/list", map[string]any{})
+		report(fmt.Sprintf("round %d tools/list", round), r)
+		r = call("initialize", initialize)
+		report(fmt.Sprintf("round %d initialize again", round), r)
+	}
+}
