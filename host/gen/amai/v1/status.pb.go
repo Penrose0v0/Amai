@@ -47,8 +47,10 @@ const (
 	ChangeKind_CHANGE_KIND_TOMBSTONE ChangeKind = 11
 	// 数据缺口。id 是缺口编号。
 	ChangeKind_CHANGE_KIND_GAP ChangeKind = 12
-	// 活动或记忆的证据关联。id 是 "<activity|memory>:<标识>"。
+	// 证据关联。id 是 "activity:<标识>"、"memory:<标识>" 或 "person:<标识>"（人物档案的来源）。
 	ChangeKind_CHANGE_KIND_EVIDENCE ChangeKind = 13
+	// 内容块或上下文字段（应用、窗口标题）的等级变了，涉及的感知数据范围不定。id 为空；界面重读正在显示的感知数据。
+	ChangeKind_CHANGE_KIND_OBSERVATION_PRIVACY ChangeKind = 14
 )
 
 // Enum value maps for ChangeKind.
@@ -68,22 +70,24 @@ var (
 		11: "CHANGE_KIND_TOMBSTONE",
 		12: "CHANGE_KIND_GAP",
 		13: "CHANGE_KIND_EVIDENCE",
+		14: "CHANGE_KIND_OBSERVATION_PRIVACY",
 	}
 	ChangeKind_value = map[string]int32{
-		"CHANGE_KIND_UNSPECIFIED":  0,
-		"CHANGE_KIND_OBSERVATION":  1,
-		"CHANGE_KIND_ACTIVITY":     2,
-		"CHANGE_KIND_MEMORY":       3,
-		"CHANGE_KIND_NOTE":         4,
-		"CHANGE_KIND_PERSON":       5,
-		"CHANGE_KIND_PERSON_LINK":  6,
-		"CHANGE_KIND_PERSON_MERGE": 7,
-		"CHANGE_KIND_GRANT":        8,
-		"CHANGE_KIND_SETTINGS":     9,
-		"CHANGE_KIND_DEVICE":       10,
-		"CHANGE_KIND_TOMBSTONE":    11,
-		"CHANGE_KIND_GAP":          12,
-		"CHANGE_KIND_EVIDENCE":     13,
+		"CHANGE_KIND_UNSPECIFIED":         0,
+		"CHANGE_KIND_OBSERVATION":         1,
+		"CHANGE_KIND_ACTIVITY":            2,
+		"CHANGE_KIND_MEMORY":              3,
+		"CHANGE_KIND_NOTE":                4,
+		"CHANGE_KIND_PERSON":              5,
+		"CHANGE_KIND_PERSON_LINK":         6,
+		"CHANGE_KIND_PERSON_MERGE":        7,
+		"CHANGE_KIND_GRANT":               8,
+		"CHANGE_KIND_SETTINGS":            9,
+		"CHANGE_KIND_DEVICE":              10,
+		"CHANGE_KIND_TOMBSTONE":           11,
+		"CHANGE_KIND_GAP":                 12,
+		"CHANGE_KIND_EVIDENCE":            13,
+		"CHANGE_KIND_OBSERVATION_PRIVACY": 14,
 	}
 )
 
@@ -908,7 +912,7 @@ const file_amai_v1_status_proto_rawDesc = "" +
 	"\achanges\x18\x01 \x03(\v2\x0f.amai.v1.ChangeR\achanges\x12\x1f\n" +
 	"\vnext_cursor\x18\x02 \x01(\tR\n" +
 	"nextCursor\x12%\n" +
-	"\x0ereset_required\x18\x03 \x01(\bR\rresetRequired*\xf4\x02\n" +
+	"\x0ereset_required\x18\x03 \x01(\bR\rresetRequired*\x99\x03\n" +
 	"\n" +
 	"ChangeKind\x12\x1b\n" +
 	"\x17CHANGE_KIND_UNSPECIFIED\x10\x00\x12\x1b\n" +
@@ -925,7 +929,8 @@ const file_amai_v1_status_proto_rawDesc = "" +
 	"\x12\x19\n" +
 	"\x15CHANGE_KIND_TOMBSTONE\x10\v\x12\x13\n" +
 	"\x0fCHANGE_KIND_GAP\x10\f\x12\x18\n" +
-	"\x14CHANGE_KIND_EVIDENCE\x10\r2\xec\x01\n" +
+	"\x14CHANGE_KIND_EVIDENCE\x10\r\x12#\n" +
+	"\x1fCHANGE_KIND_OBSERVATION_PRIVACY\x10\x0e2\xec\x01\n" +
 	"\rStatusService\x12B\n" +
 	"\tGetStatus\x12\x19.amai.v1.GetStatusRequest\x1a\x1a.amai.v1.GetStatusResponse\x12H\n" +
 	"\vListChanges\x12\x1b.amai.v1.ListChangesRequest\x1a\x1c.amai.v1.ListChangesResponse\x12M\n" +

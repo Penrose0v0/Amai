@@ -131,9 +131,10 @@ type PeopleServiceClient interface {
 	// owner：把 merging_id 并入 keeping_id；proposal_id 是被确认的那条建议（没有时为 0）。
 	// 两份档案被用户标为不同的人、或其一不是有效档案时 FAILED_PRECONDITION。对应 merge。
 	MergePeople(context.Context, *connect.Request[v1.MergePeopleRequest]) (*connect.Response[v1.MergePeopleResponse], error)
-	// owner：撤销一次合并。记录不存在时 NOT_FOUND；不是已合并状态时 FAILED_PRECONDITION。对应 undoMerge。
+	// owner：撤销一次合并。记录不存在、或不是已合并状态（已撤销、已否决）时 NOT_FOUND（与存储层相同）；
+	// 被并入的档案已经不再处于合并状态时 FAILED_PRECONDITION。对应 undoMerge。
 	UndoPersonMerge(context.Context, *connect.Request[v1.UndoPersonMergeRequest]) (*connect.Response[v1.UndoPersonMergeResponse], error)
-	// owner：否决一条合并建议（之后不再提出同一对）。对应 rejectMerge。
+	// owner：否决一条合并建议（之后不再提出同一对）。不存在或不是待确认的建议时 NOT_FOUND。对应 rejectMerge。
 	RejectPersonMerge(context.Context, *connect.Request[v1.RejectPersonMergeRequest]) (*connect.Response[v1.RejectPersonMergeResponse], error)
 	// owner：让记忆生成的模型读一遍已有的记忆、识别其中的人物并建立关联。可能运行数分钟；Client 取消请求即放弃等待
 	// （已关联的部分保留）。Host 没有接入记忆生成时 UNIMPLEMENTED。对应 identify（App 的 identifyPeople）。
@@ -435,9 +436,10 @@ type PeopleServiceHandler interface {
 	// owner：把 merging_id 并入 keeping_id；proposal_id 是被确认的那条建议（没有时为 0）。
 	// 两份档案被用户标为不同的人、或其一不是有效档案时 FAILED_PRECONDITION。对应 merge。
 	MergePeople(context.Context, *connect.Request[v1.MergePeopleRequest]) (*connect.Response[v1.MergePeopleResponse], error)
-	// owner：撤销一次合并。记录不存在时 NOT_FOUND；不是已合并状态时 FAILED_PRECONDITION。对应 undoMerge。
+	// owner：撤销一次合并。记录不存在、或不是已合并状态（已撤销、已否决）时 NOT_FOUND（与存储层相同）；
+	// 被并入的档案已经不再处于合并状态时 FAILED_PRECONDITION。对应 undoMerge。
 	UndoPersonMerge(context.Context, *connect.Request[v1.UndoPersonMergeRequest]) (*connect.Response[v1.UndoPersonMergeResponse], error)
-	// owner：否决一条合并建议（之后不再提出同一对）。对应 rejectMerge。
+	// owner：否决一条合并建议（之后不再提出同一对）。不存在或不是待确认的建议时 NOT_FOUND。对应 rejectMerge。
 	RejectPersonMerge(context.Context, *connect.Request[v1.RejectPersonMergeRequest]) (*connect.Response[v1.RejectPersonMergeResponse], error)
 	// owner：让记忆生成的模型读一遍已有的记忆、识别其中的人物并建立关联。可能运行数分钟；Client 取消请求即放弃等待
 	// （已关联的部分保留）。Host 没有接入记忆生成时 UNIMPLEMENTED。对应 identify（App 的 identifyPeople）。

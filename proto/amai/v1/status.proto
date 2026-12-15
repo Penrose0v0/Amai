@@ -108,8 +108,10 @@ enum ChangeKind {
   CHANGE_KIND_TOMBSTONE = 11;
   // 数据缺口。id 是缺口编号。
   CHANGE_KIND_GAP = 12;
-  // 活动或记忆的证据关联。id 是 "<activity|memory>:<标识>"。
+  // 证据关联。id 是 "activity:<标识>"、"memory:<标识>" 或 "person:<标识>"（人物档案的来源）。
   CHANGE_KIND_EVIDENCE = 13;
+  // 内容块或上下文字段（应用、窗口标题）的等级变了，涉及的感知数据范围不定。id 为空；界面重读正在显示的感知数据。
+  CHANGE_KIND_OBSERVATION_PRIVACY = 14;
 }
 
 // 一条变更：只有种类与标识，不含内容。

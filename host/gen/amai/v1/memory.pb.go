@@ -77,7 +77,7 @@ func (MemoryOrder) EnumDescriptor() ([]byte, []int) {
 type SearchMemoriesRequest struct {
 	state      protoimpl.MessageState `protogen:"open.v1"`
 	Categories []string               `protobuf:"bytes,1,rep,name=categories,proto3" json:"categories,omitempty"`
-	// 只要这个小节；不设置表示不限。设置为空字符串表示"没有小节的条目"。
+	// 只要这个小节（精确匹配）；不设置表示不限。
 	Section *string `protobuf:"bytes,2,opt,name=section,proto3,oneof" json:"section,omitempty"`
 	// 为空时只取有效（active）的。
 	Statuses []MemoryStatus `protobuf:"varint,3,rep,packed,name=statuses,proto3,enum=amai.v1.MemoryStatus" json:"statuses,omitempty"`

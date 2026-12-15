@@ -47,7 +47,7 @@ enum MemoryOrder {
 
 message SearchMemoriesRequest {
   repeated string categories = 1;
-  // 只要这个小节；不设置表示不限。设置为空字符串表示"没有小节的条目"。
+  // 只要这个小节（精确匹配）；不设置表示不限。
   optional string section = 2;
   // 为空时只取有效（active）的。
   repeated MemoryStatus statuses = 3;
