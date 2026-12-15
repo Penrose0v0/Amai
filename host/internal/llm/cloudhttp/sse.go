@@ -78,7 +78,7 @@ func ErrorMessage(body []byte) string {
 // StandardError 把一个失败的 HTTP 响应归类。对应 HTTPTransport.standardError：
 // 401/403 → unauthorized；429 → rate_limited；408 与 5xx → server（可重试）；其余 → bad_request。
 //
-// 没有用 llm.ErrorForStatus：它把 408 归为 bad_request（不重试），而 Swift 侧 Q2 的修复把 408 与 5xx 同样处理。
+// 与 llm.ErrorForStatus 的映射一致（408 与 5xx 同样可重试，对齐 Swift 侧 Q2 修复）；这里另外保留各家接口的错误信息。
 func StandardError(status int, body []byte) *llm.CallError {
 	message := ErrorMessage(body)
 	switch {

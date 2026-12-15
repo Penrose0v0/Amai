@@ -128,7 +128,9 @@ func ErrorForStatus(status int, retryAfter string, now time.Time) *CallError {
 	switch {
 	case status == http.StatusTooManyRequests:
 		e.Kind = KindRateLimited
-	case status >= 500 && status <= 599:
+	// 408（请求超时）与 5xx 同样是服务端一侧的暂时失败，可重试。与 Swift 侧 Q2 修复后的映射一致
+	//（Sources/AmaiCloud/CloudTextClient.swift：408 映射为 .server(408)）。
+	case status == http.StatusRequestTimeout, status >= 500 && status <= 599:
 		e.Kind = KindServer
 	case status == http.StatusUnauthorized || status == http.StatusForbidden:
 		e.Kind = KindUnauthorized

@@ -59,6 +59,8 @@ func TestErrorForStatus(t *testing.T) {
 	}{
 		{429, "12", llm.KindRateLimited, llm.Retry{Retryable: true, After: 12 * time.Second}},
 		{429, "", llm.KindRateLimited, llm.Retry{Retryable: true}},
+		// 408 与 5xx 同样可重试（对齐 Swift 侧 Q2 修复）。
+		{408, "3", llm.KindServer, llm.Retry{Retryable: true, After: 3 * time.Second}},
 		{500, "", llm.KindServer, llm.Retry{Retryable: true}},
 		{503, "Tue, 15 Dec 2026 10:00:30 GMT", llm.KindServer, llm.Retry{Retryable: true, After: 30 * time.Second}},
 		{529, "garbage", llm.KindServer, llm.Retry{Retryable: true}},
