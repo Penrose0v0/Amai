@@ -87,6 +87,8 @@ type Config struct {
 
 	Logger *slog.Logger
 	Now    func() time.Time
+	// ConnState 为 nil 以外时接到 http.Server.ConnState（按需启动的 Host 用它判断是否空闲）。
+	ConnState func(net.Conn, http.ConnState)
 
 	MaxRequestBytes      int
 	MaxBlobBytes         int64
@@ -248,7 +250,8 @@ func (s *Server) newHTTPServer() *http.Server {
 			return auth.WithPeer(ctx, auth.PeerOf(conn))
 		},
 		// 标准库的服务器日志（握手失败等）不含请求内容，但格式不受控：只留类别。
-		ErrorLog: slog.NewLogLogger(discardHandler{}, slog.LevelDebug),
+		ErrorLog:  slog.NewLogLogger(discardHandler{}, slog.LevelDebug),
+		ConnState: s.cfg.ConnState,
 	}
 }
 

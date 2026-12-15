@@ -132,6 +132,17 @@ let package = Package(
             dependencies: ["AmaiCore", "AmaiProtocol", .product(name: "SwiftProtobuf", package: "swift-protobuf")]
         ),
 
+        // 阶段 5 的摄入 Client（host-client-architecture §5.5、§8.3 阶段 5）：采集设备上的持久化发件箱（只存已封装的内容）、
+        // 上传器（图像先上传、逐条结论、连续确认、缺口声明、墓碑）、采集管线的接收方与事后识别的设备侧队列。
+        // 不放进 AmaiHostClient：那是 amai-mcp、amai-bench 也链接的纯传输库，这里多了本机持久化（GRDB）与封装（AmaiSealing）。
+        .target(
+            name: "AmaiHostIngest",
+            dependencies: [
+                "AmaiCore", "AmaiSealing", "AmaiHostClient", "AmaiProtocol",
+                .product(name: "SwiftProtobuf", package: "swift-protobuf"),
+                .product(name: "GRDB", package: "GRDB.swift"),
+            ]
+        ),
         // 阶段 5 的一体形态：App 启动并监管包里的 amai-host 与 amai-inference（子进程、崩溃重启的退避、接管、握手），
         // host-client-architecture §8.8。只依赖协议客户端与系统框架。
         .target(name: "AmaiHostSupervisor", dependencies: ["AmaiHostClient"]),
@@ -259,6 +270,8 @@ let package = Package(
                 "AmaiUpgrade",
                 // 阶段 4 的读路径（开关 hostReadPath，默认关闭）：界面经协议读写同机的 Go Host。
                 "AmaiHostClient", "AmaiHostReadPath",
+                // 阶段 5（同一个开关）：采集经发件箱提交给 Host，本机主数据库不再写入感知数据。
+                "AmaiHostIngest",
                 // 阶段 5：开关打开时启动并监管同机的 amai-host 与 amai-inference。
                 "AmaiHostSupervisor",
             ]
@@ -374,7 +387,15 @@ let package = Package(
             exclude: ["Fixtures"]
         ),
         .testTarget(name: "AmaiHostClientTests", dependencies: ["AmaiHostClient", "AmaiProtocol"]),
+        // 发件箱的单元测试，以及起真实 Go Host 的故障恢复与对照测试（PATH 里没有 go 时跳过）。
+        .testTarget(
+            name: "AmaiHostIngestTests",
+            dependencies: [
+                "AmaiHostIngest", "AmaiSealing", "AmaiCore", "AmaiHostClient", "AmaiHostReadPath", "AmaiProtocol", "AmaiBridge", "AmaiStore",
+                .product(name: "SwiftProtobuf", package: "swift-protobuf"),
+            ]
+        ),
         .testTarget(name: "AmaiHostSupervisorTests", dependencies: ["AmaiHostSupervisor", "AmaiHostClient"]),
-        .testTarget(name: "AmaiMCPTests", dependencies: ["AmaiMCP", "AmaiMemory", "AmaiStore", "AmaiPrivacy", .product(name: "MCP", package: "swift-sdk")]),
+        .testTarget(name: "AmaiMCPTests", dependencies: ["AmaiMCP", "AmaiHostClient", "AmaiMemory", "AmaiStore", "AmaiPrivacy", .product(name: "MCP", package: "swift-sdk")]),
     ]
 )

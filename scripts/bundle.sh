@@ -98,7 +98,8 @@ for bundle in "${BIN_DIR}"/*.bundle; do
     echo "→ copying resource bundle ${name}"
     cp -R "${bundle}" "${APP_DIR}/Contents/Resources/"
     dest="${APP_DIR}/Contents/Resources/${name}"
-    if ! /usr/libexec/PlistBuddy -c "Print CFBundleIdentifier" "${dest}/Info.plist" >/dev/null 2>&1; then
+    # 新版 SwiftPM 产出的是带 Contents/ 的标准结构：那时 Info.plist 在 Contents/ 里，根目录再放一份会破坏签名（unsealed contents）。
+    if [ ! -e "${dest}/Contents/Info.plist" ] && ! /usr/libexec/PlistBuddy -c "Print CFBundleIdentifier" "${dest}/Info.plist" >/dev/null 2>&1; then
         base="${name%.bundle}"
         cat > "${dest}/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>

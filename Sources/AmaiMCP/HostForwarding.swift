@@ -19,6 +19,9 @@ import Foundation
 /// `amai-host` 的位置：`--host-binary`、环境变量 `AMAI_HOST_BIN`、包里与 amai-mcp 同一目录的那一份（解析符号链接）；
 /// Host 由别人启动（`hostLaunch` 为 `external`）时最后再找 `PATH`。
 ///
+/// 一体形态（`managed`）下带 `--start-host`：App 没有运行时由转发进程按需起一个只读的 Host（`serve --memory-generation=off
+/// --exit-when-idle`，缺省空闲 10 分钟；`AMAI_MCP_HOST_IDLE` 可改），v0.3 里"App 退出后 MCP 仍可用"因此不退化。
+///
 /// 开关关闭时（或带 `--in-process`）行为与以前完全相同。
 public enum HostForwarding {
     public enum Plan: Equatable {
@@ -80,10 +83,20 @@ public enum HostForwarding {
             return .failure("Amai now serves MCP from the Amai Host, but the amai-host program was not found (set AMAI_HOST_BIN or pass --host-binary).")
         }
         // `amai-host mcp` 从数据目录里的运行信息找到 Host 的对外 MCP 端点；令牌经文件传，不出现在进程列表里。
-        return .forward(
-            executable: binary, arguments: [binary, "mcp", "--token-file", tokenFile],
-            environment: ["AMAI_HOST_DATA_DIR": host.dataDirectory.path]
-        )
+        var forwarded = [binary, "mcp", "--token-file", tokenFile]
+        if host.launch == .managed, let layout = host.managedLayout {
+            // 一体形态：App 没有运行（Host 不在）时转发进程自己把 Host 起来——只读、不运行记忆生成、空闲后自行退出；
+            // 数据目录的锁保证同一时刻只有一个 Host，App 启动时让它退出、再起自己的（docs/host-client-architecture.md §8.8）。
+            forwarded += [
+                "--start-host", "--host-socket", layout.hostSocketPath, "--host-config", layout.hostConfigFile.path,
+                "--swift-root", layout.supportRoot.path, "--app-lock", layout.supervisorLockFile.path,
+                "--host-log", layout.logDirectory.appendingPathComponent("host-on-demand.log").path,
+            ]
+            if let idle = environment["AMAI_MCP_HOST_IDLE"], !idle.isEmpty {
+                forwarded += ["--idle-exit", idle]
+            }
+        }
+        return .forward(executable: binary, arguments: forwarded, environment: ["AMAI_HOST_DATA_DIR": host.dataDirectory.path])
     }
 
     /// 包里的 amai-host：与（解析过符号链接的）amai-mcp 在同一个目录。

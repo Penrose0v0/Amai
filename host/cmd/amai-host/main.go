@@ -128,10 +128,15 @@ func parseFlags(name string, args []string, stderr io.Writer, serve bool, extra 
 
 // MARK: serve
 
+// exitLockHeld：数据目录的锁（<数据目录>/host.lock 的 flock）在别的进程手里——另一个 Host（serve）、接管或回滚正在进行。
+// serve 与 adoption 都以它拒绝启动，什么都没有打开。
+const exitLockHeld = 3
+
 func runServe(args []string, stderr io.Writer, getenv func(string) string) int {
 	// --memory-generation 只影响本次进程，不写设置表，也不进配置文件与环境变量：接管演练与截图比对时让 Host 在启动时
 	// 就不生成记忆（不写兜底时间线），之后正常启动的 Host 照设置表运行。
 	memoryGeneration := "on"
+	var exitWhenIdle time.Duration
 	var adoption app.AdoptionConfig
 	flags, ok := parseFlags("serve", args, stderr, true, func(fs *flag.FlagSet) {
 		fs.StringVar(&adoption.SwiftRoot, "swift-root", "", "接管时 Swift 应用的数据根目录（config.json、index/；缺省：数据目录名为 store 时取上一级）")
@@ -144,6 +149,8 @@ func runServe(args []string, stderr io.Writer, getenv func(string) string) int {
 			memoryGeneration = value
 			return nil
 		})
+		fs.DurationVar(&exitWhenIdle, "exit-when-idle", 0,
+			"按需启动（amai-host mcp --start-host 用）：本机 socket 与对外 MCP 上没有连接、持续这么久之后自行退出；0 表示一直运行")
 	})
 	if !ok {
 		return 2
@@ -169,6 +176,7 @@ func runServe(args []string, stderr io.Writer, getenv func(string) string) int {
 		Secrets: openSecrets(cfg, logger), Inference: inferenceCfg, MCPListen: cfg.mcpListen,
 		Backup:              app.BackupConfig{Dir: cfg.backupDir, Keep: cfg.backupKeep, Interval: cfg.backupInterval, AfterErase: cfg.backupAfterErase},
 		MemoryGenerationOff: memoryGeneration == off,
+		ExitWhenIdle:        exitWhenIdle,
 	}
 	configureServe(&config)
 	host, err := app.Start(ctx, config)
@@ -176,6 +184,10 @@ func runServe(args []string, stderr io.Writer, getenv func(string) string) int {
 		fmt.Fprintf(stderr, "amai-host: 启动失败：%v\n", err)
 		if errors.Is(err, app.ErrSwiftDatabase) || errors.Is(err, app.ErrAdoptionPending) || errors.Is(err, transport.ErrSocketPathTooLong) {
 			return 2
+		}
+		if errors.Is(err, app.ErrAlreadyRunning) {
+			// 另一个 Host 持有数据目录的锁（flock，进程死亡时由内核释放）：明确的退出码，调用方据此改为连接它或等它退出。
+			return exitLockHeld
 		}
 		return 1
 	}
@@ -191,6 +203,8 @@ func runServe(args []string, stderr io.Writer, getenv func(string) string) int {
 			logger.Error("a listener stopped unexpectedly", "error", err.Error())
 			exit = 1
 		}
+	case <-host.IdleExpired():
+		logger.Info("no connections for a while; an on-demand host exits", "idle_seconds", int(exitWhenIdle.Seconds()))
 	}
 	// 再来一次信号：不再等，直接退出。
 	stop()

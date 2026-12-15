@@ -8,11 +8,13 @@ import enum AmaiCore.ScreenScope
 import struct AmaiCore.ScreenImage
 import enum AmaiCore.LiveContextError
 import enum AmaiCore.AccessPrincipal
+import protocol AmaiCore.RecognitionCompletionSink
 import AmaiAssistant
 import AmaiBridge
 import AmaiPrivacy
 import AmaiCloud
 import AmaiHostClient
+import AmaiHostIngest
 import AmaiHostReadPath
 import AmaiHostSupervisor
 import AmaiInference
@@ -56,7 +58,11 @@ final class AppModel {
     var consolidationModel: ConsolidationModelConfiguration { hostModelSettings?.memoryModel ?? localConsolidationModel }
     private var localConsolidationModel: ConsolidationModelConfiguration
     /// Host 上的记忆模型与记忆生成设置在这台设备上的镜像（开关打开时；启动后、每 10 秒、每次修改之后更新）。
-    private(set) var hostModelSettings: HostModelSettings?
+    private(set) var hostModelSettings: HostModelSettings? {
+        didSet { if let stores = hostModelSettings?.storesImages { hostImagePolicy.update(stores) } }
+    }
+    /// 经 Host 时"保存画面"的开关（以 Host 为准；Host 不可达时沿用最近一次已知的值，从未连上过时不保存）。
+    @ObservationIgnored let hostImagePolicy: HostImagePolicy
     /// Host 上已保存的 API Key 的掩码（开关打开时）。
     private(set) var hostAPIKeys: [CloudProvider: String] = [:]
     /// 开关打开时最近一次没能写到 Host 的设置（菜单的问题提示）。
@@ -122,6 +128,9 @@ final class AppModel {
     private var spoolDrain: LegacySpoolFeeder?
     /// 事后识别：省电、助手占用或识别积压时推迟的窗口文字，等允许做重活时从原始缓冲补上。
     private let deferredRecognizer: DeferredRecognizer?
+    /// 阶段 5（开关 `hostReadPath` 打开时）：采集经封装 → 发件箱 → `IngestService` 交给 Host，本机主数据库不写感知数据；
+    /// 等待事后识别的任务也在发件箱里。开关关闭时为 nil，走上面的进程内路径（`windowIngest`）。
+    private let hostIngest: HostIngestPipeline?
     /// 记忆生成任务的定时运行。主数据库可用时创建；只有 `memoryGeneration.enabled` 时运行。
     @ObservationIgnored private var memoryGeneration: MemoryGenerationRunner?
     private var memoryGenerationRunning = false
@@ -141,7 +150,7 @@ final class AppModel {
     private var pollTask: Task<Void, Never>?
 
     /// 阶段 4 的读路径（开关 `hostReadPath`，默认关闭，`HostReadPathSetting`）：打开时主窗口、隐私设置页、助手面板、
-    /// 记忆模型与记忆生成的设置和状态经协议读写同机的 Go Host，本机不运行记忆生成；采集与入库仍在进程内。
+    /// 记忆模型与记忆生成的设置和状态经协议读写同机的 Go Host，本机不运行记忆生成；采集经发件箱提交给 Host（阶段 5，`hostIngest`）。
     /// 关闭时为 nil，全部走进程内的实现。
     let hostReadPath: HostReadPath?
     /// Host 的数据目录（开关打开时）：`amai-mcp` 在它下面的 `mcp-tokens` 里找外部 MCP 客户端的令牌。
@@ -160,7 +169,7 @@ final class AppModel {
     private(set) var isPreparingPreview = false
 
     /// 初始化时提前结束的几种情况（不是错误）。
-    private enum Startup: Error { case preview, awaitingUpgrade, databaseUnusable, hostOwnsDatabase }
+    private enum Startup: Error { case preview, awaitingUpgrade, databaseUnusable }
 
     /// 隔离预览：第一次在这个目录里打开时写入合成数据。同一个目录再次打开时沿用上次的内容（包括在预览里做的修改）。
     private func preparePreviewDatabase(_ database: AmaiDatabase) async {
@@ -202,6 +211,7 @@ final class AppModel {
         var observationBridge: ObservationBridge?
         var windowIngest: WindowBatchIngest?
         var deferredRecognizer: DeferredRecognizer?
+        var hostIngest: HostIngestPipeline?
         var spoolDrainOptions = LegacySpoolFeeder.Options()
         // 能否做重活（省电档、用户正在用助手时不做）。各条后台流程共用；初始化失败或预览时为 nil。
         var heavyWork: (@Sendable () -> Bool)?
@@ -217,8 +227,12 @@ final class AppModel {
         var installation = InstallationState.fresh
         var upgradePaths: UpgradePaths?
         let preview = Self.memoryPreviewDirectory()
+        // 开关 hostReadPath（阶段 4 的读路径与阶段 5 的采集入库共用）。不连接：第一次调用时才连。
+        let hostSetting = HostReadPathSetting.load()
+        let hostReadPath = hostSetting?.makeReadPath()
+        let hostImagePolicy = HostImagePolicy()
         // 一体形态：主数据库由 App 启动的 Host 持有（阶段 5）。预览模式不启动任何进程。
-        let hostConnection = preview == nil ? HostReadPathSetting.load()?.connection : nil
+        let hostConnection = preview == nil ? hostSetting?.connection : nil
         let managedHost = hostConnection?.launch == .managed
         do {
             if let preview {
@@ -263,16 +277,22 @@ final class AppModel {
             case .databaseUnusable: throw Startup.databaseUnusable
             case .fresh, .current: break
             }
-            // 一体形态：Host 原地接管并持有主数据库（ADR-0019）；同一个文件不能同时由两个进程写，App 到此为止不打开它。
+            // 开关 hostReadPath 打开时（阶段 5）：主数据库归 Host（一体形态下 Host 原地接管并持有 `store/`；外部启动的 Host 有它自己的库），
+            // App 一律不打开本机主数据库——同一个文件不能同时由两个进程写。采集照常，经发件箱交给 Host（下面）。
             // 旧版（v0.2.x）数据的迁移仍由上面的 Swift 升级流程先完成。
-            if managedHost { throw Startup.hostOwnsDatabase }
-            // 按当前格式重写配置文件（补上新增的段；首次启动时记下按系统首选语言定的记忆语言，之后不再跟随系统）。
-            // 配置读取出错时不写，避免覆盖原文件。
-            if loaded.error == nil { try? ConfigStore.save(config, to: resolved.config) }
-            let database = try detected.database ?? AmaiDatabase(directory: resolved.store)
-            // 全新安装：数据库从一开始就是记忆的真相。必须先于任何会写记忆目录的流程（见该方法的说明）。
-            try database.markMemoryTruthDatabaseIfUnset()
-            observationStore = database
+            var database: AmaiDatabase?
+            if hostReadPath == nil {
+                // 按当前格式重写配置文件（补上新增的段；首次启动时记下按系统首选语言定的记忆语言，之后不再跟随系统）。
+                // 配置读取出错时不写，避免覆盖原文件。
+                if loaded.error == nil { try? ConfigStore.save(config, to: resolved.config) }
+                let opened = try detected.database ?? AmaiDatabase(directory: resolved.store)
+                // 全新安装：数据库从一开始就是记忆的真相。必须先于任何会写记忆目录的流程（见该方法的说明）。
+                try opened.markMemoryTruthDatabaseIfUnset()
+                observationStore = opened
+                database = opened
+            } else {
+                AmaiLog.logger("app").notice("the main database belongs to the Amai Host; not opening it in the app")
+            }
 
             let perception = try PerceptionCoordinator(paths: resolved, configuration: config.perception)
             coordinator = perception
@@ -286,13 +306,32 @@ final class AppModel {
             ).predicate
             heavyWork = heavyWorkAllowed
 
-            // 感知数据的持久化（ADR-0013）：采集时逐窗口识别文字、读辅助功能，批次由感知层直接推给 Bridge，
-            // 脱敏后写入主数据库。不经过任何模型：模型没配、出错都不影响它。
-            let bridge = ObservationBridge(store: database, origin: ObservationBridge.batchOrigin)
-            observationBridge = bridge
-            var ingestOptions = WindowBatchIngest.Options()
-            ingestOptions.storesImages = config.observations.storesImages
-            windowIngest = WindowBatchIngest(bridge: bridge, options: ingestOptions)
+            // 补写交到哪里、用哪套封装规则（必须与这些感知数据入库时相同）。
+            let recognitionSink: any RecognitionCompletionSink
+            let recognitionSealer: Sealer
+            if let hostReadPath, let paths {
+                // 阶段 5：采集 → 封装 → 发件箱（只存已封装的内容，`<数据目录>/outbox`）→ 经 IngestService 交给 Host。
+                // 本机主数据库不写感知数据；Host 下发墓碑时清掉这台设备上那段时间的原始缓冲。
+                let pipeline = try HostIngestPipeline(
+                    directory: paths.root.appendingPathComponent("outbox", isDirectory: true), client: hostReadPath.client,
+                    storesImages: { [hostImagePolicy] in hostImagePolicy.storesImages },
+                    purgeDevice: { [perception] start, end in _ = try await perception.erase(from: start, to: end) }
+                )
+                hostIngest = pipeline
+                recognitionSink = pipeline.recognitions
+                recognitionSealer = pipeline.sealer
+            } else {
+                // 感知数据的持久化（ADR-0013）：采集时逐窗口识别文字、读辅助功能，批次由感知层直接推给 Bridge，
+                // 脱敏后写入主数据库。不经过任何模型：模型没配、出错都不影响它。
+                guard let database else { throw CocoaError(.fileReadUnknown) }
+                let bridge = ObservationBridge(store: database, origin: ObservationBridge.batchOrigin)
+                observationBridge = bridge
+                var ingestOptions = WindowBatchIngest.Options()
+                ingestOptions.storesImages = config.observations.storesImages
+                windowIngest = WindowBatchIngest(bridge: bridge, options: ingestOptions)
+                recognitionSink = bridge
+                recognitionSealer = bridge.sealer
+            }
             // 升级前留在原始缓冲里的整屏画面在启动时读完（见 `drainSpool`）。
             spoolDrainOptions.backfill = TimeInterval(config.observations.backfillHours) * 3600
             spoolDrainOptions.dutyCycle = config.observations.ocrDutyCycle
@@ -308,9 +347,9 @@ final class AppModel {
                 dependencies: .init(
                     reader: spoolReader,
                     ocr: VisionTextRecognizer(),
-                    // 补写经 Bridge 入库，封装规则与这些感知数据入库时相同。
-                    sink: bridge,
-                    sealer: bridge.sealer,
+                    // 补写经 Bridge 入库（开关打开时进发件箱），封装规则与这些感知数据入库时相同。
+                    sink: recognitionSink,
+                    sealer: recognitionSealer,
                     shouldRun: heavyWorkAllowed,
                     isExcluded: { (context: PrivacyContext) in
                         windowPolicy.decision(
@@ -318,7 +357,8 @@ final class AppModel {
                         ) != .allowed
                     },
                     // 补做识别后用同一张裁出的画面与它的识别结果永久脱敏、入库（与实时的窗口画面同一条路径）。
-                    storesImages: config.observations.storesImages
+                    // 经 Host 时总是交出，由发件箱按 Host 的 `stores_images` 现决定（`HostImagePolicy`）。
+                    storesImages: hostReadPath != nil || config.observations.storesImages
                 ),
                 options: deferredOptions
             )
@@ -326,8 +366,6 @@ final class AppModel {
             AmaiLog.logger("app").info("memory preview mode")
         } catch Startup.awaitingUpgrade {
             AmaiLog.logger("app").notice("legacy data found; waiting for the in-app upgrade before starting any service")
-        } catch Startup.hostOwnsDatabase {
-            AmaiLog.logger("app").notice("the main database belongs to the managed Amai Host; not opening it in the app")
         } catch Startup.databaseUnusable {
             startupError = String(localized: "主数据库无法打开，Amai 暂时不能记录。原文件已原样保留，请查看运行状态或重新启动")
             AmaiLog.logger("app").error("main database exists but cannot be opened")
@@ -358,6 +396,7 @@ final class AppModel {
         self.observationStore = observationStore
         self.windowIngest = windowIngest
         self.deferredRecognizer = deferredRecognizer
+        self.hostIngest = hostIngest
         self.chatGPT = chatGPT
         self.claudeWorkdir = claudeWorkdir
         self.configuration = config
@@ -368,8 +407,8 @@ final class AppModel {
         self.modelTag = config.extraction.modelTag
         self.modelInstalled = LocalInferenceBackend.isInstalled(tag: config.extraction.modelTag)
         self.isMemoryPreview = preview != nil
-        let hostSetting = HostReadPathSetting.load()
-        self.hostReadPath = hostSetting?.makeReadPath()
+        self.hostReadPath = hostReadPath
+        self.hostImagePolicy = hostImagePolicy
         self.hostDataDirectory = hostSetting?.dataDirectory
         self.isPreparingPreview = preview != nil && observationStore != nil
         // 引导只在服务就绪时出现：等待升级的安装先走升级流程，完成并重新启动之后再判断。
@@ -384,14 +423,28 @@ final class AppModel {
             startMemoryExport(observationStore, upgrade: upgradePaths, language: config.memory.language)
         }
         // 预览里的库不做后台维护：按保留期限清理会把合成数据里"很久以前"的那几条删掉。
-        if let observationStore, preview == nil {
+        // 经 Host 时（阶段 5）完整性检查、L4 重检、孤儿清扫与保留清理归 Host：本机库不再写入感知数据，这里都不运行。
+        // 原始缓冲的保留与清理仍在本机（`RawSpool`，与开关无关）。
+        if let observationStore, preview == nil, hostIngest == nil {
             startObservationMaintenance(observationStore, bridge: observationBridge, retentionDays: config.observations.textRetentionDays)
         }
         if preview != nil, let observationStore {
             Task { await self.preparePreviewDatabase(observationStore) }
         }
         // 先恢复异常退出残留的分段，再恢复采集，避免新分段被误当成残留处理。
-        if let coordinator, let windowIngest, let observationStore {
+        if let coordinator, let hostIngest {
+            // 经 Host：批次的下游是发件箱。本机库里的来源交接与旧缓冲的读完（升级前的整屏画面）都写本机库，这里不做——
+            // 还有旧缓冲没读完的安装（v0.2.x 升级上来）先关着开关读完。
+            // 画面总是随批次交来（只在内存里），保存与否由发件箱按 Host 的 `stores_images` 每批现定。
+            let attachesImages = true
+            let shouldRecognize = heavyWork ?? { true }
+            Task {
+                await coordinator.recoverInterruptedSegments()
+                await hostIngest.start()
+                await coordinator.setBatchSink(hostIngest.batches, shouldRecognize: shouldRecognize, attachesImages: attachesImages)
+                self.restoreCaptureState()
+            }
+        } else if let coordinator, let windowIngest, let observationStore {
             let attachesImages = config.observations.storesImages
             let spoolReader = reader
             let drainOptions = spoolDrainOptions
@@ -413,18 +466,22 @@ final class AppModel {
                 }
             }
         }
-        if preview == nil, startupError == nil, let paths, let observationStore {
+        if preview == nil, startupError == nil, let paths, observationStore != nil || hostReadPath != nil {
             // 助手的检索索引。不论助手有没有启用（选没选模型）都打开：用户删除数据之后要清掉其中的正文，
             // 启动时也清一次——索引只在助手被使用时同步，上次运行里被删除、到期清理掉的内容可能还留在里面。
-            let recallURL = paths.index.appendingPathComponent("assistant-recall.sqlite")
-            let recallIndex = (try? MemoryIndexDatabase(path: recallURL.path)).map { MemoryIndex(root: config.memory.rootURL, database: $0) }
-            recallIndexURL = recallURL
-            recallIndexCleaner = recallIndex.map { RecallIndexCleaner(database: observationStore, index: $0) }
-            Task(priority: .utility) { [weak self] in
-                do {
-                    try await self?.scrubRecallIndex(compactingFile: true)
-                } catch {
-                    AmaiLog.logger("app").error("recall index cleanup at launch failed: \(String(describing: type(of: error)), privacy: .public)")
+            // 经 Host 时（开关打开）检索与它的索引都在 Host，这里不打开、不清理。
+            var recallIndex: MemoryIndex?
+            if let observationStore {
+                let recallURL = paths.index.appendingPathComponent("assistant-recall.sqlite")
+                recallIndex = (try? MemoryIndexDatabase(path: recallURL.path)).map { MemoryIndex(root: config.memory.rootURL, database: $0) }
+                recallIndexURL = recallURL
+                recallIndexCleaner = recallIndex.map { RecallIndexCleaner(database: observationStore, index: $0) }
+                Task(priority: .utility) { [weak self] in
+                    do {
+                        try await self?.scrubRecallIndex(compactingFile: true)
+                    } catch {
+                        AmaiLog.logger("app").error("recall index cleanup at launch failed: \(String(describing: type(of: error)), privacy: .public)")
+                    }
                 }
             }
             let assistant = AssistantController(
@@ -437,7 +494,7 @@ final class AppModel {
                     database: observationStore,
                     recallIndex: recallIndex,
                     embedder: memoryEmbedder,
-                    classification: makeAssistantClassification(observationStore),
+                    classification: observationStore.map { makeAssistantClassification($0) },
                     keychain: keychain,
                     chatGPT: chatGPT,
                     claudeWorkdir: claudeWorkdir,
@@ -663,6 +720,8 @@ final class AppModel {
         await coordinator?.stop()
         // 采集停了之后再停图像队列：还没脱敏的画面随之丢弃（文字已经入库，那些感知数据没有图像）。
         await windowIngest?.stop()
+        // 经 Host 时：排着的文字写进发件箱，上传停下（没收到结论的记录留在发件箱里，下次启动续传）。
+        await hostIngest?.stop()
         // 最后停 Host 与推理服务（SIGTERM，等它们优雅关闭）：一体形态下退出 App 即停止全部后台处理。
         await hostSupervisor?.stop()
     }
@@ -1627,7 +1686,7 @@ final class AppModel {
     @discardableResult
     private func eraseEverything(from start: Date, to end: Date) async throws -> EraseReport {
         // 顺序与失败时的处理在 `EraseCoordinator`；这里只把各存储接上。
-        let spoolDrain = spoolDrain, windowIngest = windowIngest, classification = privacyClassification
+        let spoolDrain = spoolDrain, windowIngest = windowIngest, hostIngest = hostIngest, classification = privacyClassification
         var eraseDevice: (@Sendable (Date, Date) async throws -> Void)?
         if let coordinator {
             eraseDevice = { start, end in _ = try await coordinator.erase(from: start, to: end) }
@@ -1635,6 +1694,18 @@ final class AppModel {
         var eraseStore: (@Sendable (Date, Date) async throws -> EraseReport)?
         if let observationStore {
             eraseStore = { start, end in try await observationStore.erase(from: start, to: end).report }
+        }
+        if let hostIngest, let hostReadPath {
+            // 经 Host（阶段 5）：本机不打开主数据库（`local` 为 nil）；与上传互斥地清掉发件箱里这段时间的记录
+            //（换成缺口，不会再补传）、在 Host 上删除。Host 不可达时删除留在发件箱里待执行，补做完之前不发任何记录。
+            // 返回 Host 的删除结果：删除不因开关而变弱。
+            let local = eraseStore
+            eraseStore = { start, end in
+                if let local { _ = try await local(start, end) }
+                return try await hostIngest.uploader.erase(from: start, to: end) {
+                    try await hostReadPath.eraseRange(from: start, to: end)
+                }
+            }
         }
         let steps = EraseCoordinator.Steps(
             eraseDevice: eraseDevice,
@@ -1644,7 +1715,7 @@ final class AppModel {
                 Task { _ = await self?.syncMemoryGeneration() }
             },
             cancelClassification: { await classification?.cancelAll() },
-            forgetPending: [{ await spoolDrain?.forget() }, { await windowIngest?.forget() }],
+            forgetPending: [{ await spoolDrain?.forget() }, { await windowIngest?.forget() }, { await hostIngest?.batches.forget() }],
             scrubIndexes: { [weak self] in try await self?.scrubRecallIndex() }
         )
         return try await EraseCoordinator(steps: steps).erase(from: start, to: end)
@@ -1696,10 +1767,13 @@ final class AppModel {
         if let hostReadPath {
             var env = ObservationBrowserEnvironment.host(hostReadPath)
             // 删除：先删这台设备上的（原始缓冲、本机主数据库、助手的检索索引，与开关关闭时相同），再删 Host 上的。
-            // 删除从不因为开关而变弱；界面显示 Host 的删除结果。
+            // 删除从不因为开关而变弱；界面显示 Host 的删除结果。采集经发件箱时（阶段 5），Host 上的删除在 `eraseEverything` 里
+            // 与上传互斥地做（发件箱里这段时间的记录先清掉）。
+            let viaOutbox = hostIngest != nil
             env.erase = { [weak self] from, to in
                 guard let self else { return EraseReport() }
-                _ = try await self.eraseFromBrowser(from: from, to: to)
+                let report = try await self.eraseFromBrowser(from: from, to: to)
+                if viaOutbox { return report }
                 return try await hostReadPath.eraseRange(from: from, to: to)
             }
             return ObservationBrowserModel(env: env)

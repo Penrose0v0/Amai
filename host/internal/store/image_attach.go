@@ -35,6 +35,17 @@ import (
 //
 // 返回 domain.ErrInvalidWrite（声明不合法，或与上传的文件对不上）、文件操作的错误与数据库错误；出错时没有任何东西被保存。
 func (s *Store) AttachImage(ctx context.Context, observationID string, ref ImageRef) (ImageAttachOutcome, error) {
+	return s.attachImage(ctx, observationID, ref, false)
+}
+
+// AttachImageKeepingUpload 同 AttachImage，但暂存的上传留着不动（复制而不是转正；同屏去重命中时也不删）：
+// 同一批里还有别的面引用同一个图像文件时，摄入服务对除最后一个之外的引用用它，最后一个引用再用掉暂存。
+// 否则第一个面就把暂存转正了，后面的面只能回"缺图"、让设备再传一次。
+func (s *Store) AttachImageKeepingUpload(ctx context.Context, observationID string, ref ImageRef) (ImageAttachOutcome, error) {
+	return s.attachImage(ctx, observationID, ref, true)
+}
+
+func (s *Store) attachImage(ctx context.Context, observationID string, ref ImageRef, keepUpload bool) (ImageAttachOutcome, error) {
 	upload, err := validateImageRef(ref)
 	if err != nil {
 		return ImageAttachOutcome{}, err
@@ -50,7 +61,9 @@ func (s *Store) AttachImage(ctx context.Context, observationID string, ref Image
 		return ImageAttachOutcome{}, err
 	}
 	if !first.needsFile {
-		images.discardUnused(upload)
+		if !keepUpload {
+			images.discardUnused(upload)
+		}
 		return first.outcome, nil
 	}
 
@@ -79,7 +92,12 @@ func (s *Store) AttachImage(ctx context.Context, observationID string, ref Image
 		path:  blob.NewRelativePath(blob.DayName(fromUnix(first.wallTime)), upload.format),
 		bytes: len(data), width: info.Width, height: info.Height, format: upload.format,
 	}
-	if err := images.dir.Promote(upload.sha256, upload.format, file.path, images.fileClock()); err != nil {
+	if keepUpload {
+		// 复制一份到正式路径（原子写入），暂存的那份留给同一批里后面的引用。
+		if err := images.dir.Write(data, file.path); err != nil {
+			return ImageAttachOutcome{}, err
+		}
+	} else if err := images.dir.Promote(upload.sha256, upload.format, file.path, images.fileClock()); err != nil {
 		if errors.Is(err, blob.ErrAbsent) {
 			// 读出来之后被别的引用用掉了，或被清扫了。
 			return ImageAttachOutcome{Result: ImageNotUploaded}, nil
@@ -97,7 +115,10 @@ func (s *Store) AttachImage(ctx context.Context, observationID string, ref Image
 	}
 	if err != nil {
 		// 没有任何行引用这个文件。放回暂存：这次上传没有白费，重试时还在。放不回去就删掉。
-		if demoteErr := images.dir.Demote(file.path, upload.sha256, upload.format); demoteErr != nil {
+		// 复制出来的那份（暂存还在）直接删掉。
+		if keepUpload {
+			images.dir.Remove(file.path)
+		} else if demoteErr := images.dir.Demote(file.path, upload.sha256, upload.format); demoteErr != nil {
 			images.dir.Remove(file.path)
 		}
 		return ImageAttachOutcome{}, err

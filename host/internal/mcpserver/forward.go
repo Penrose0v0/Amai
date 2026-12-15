@@ -44,6 +44,8 @@ type ForwardOptions struct {
 	Client *http.Client
 	// MaxInFlight 是同时转发的请求数上限；不大于零时为 16。
 	MaxInFlight int
+	// Reconnect 不为 nil 时：Host 连不上（连接失败）就调用它（例如按需把 Host 起来），用它返回的端点再试一次。
+	Reconnect func(ctx context.Context) (url string, err error)
 }
 
 // ForwardOptionsFromArgs 从命令行参数与环境变量读取转发配置（参数优先）：
@@ -100,10 +102,13 @@ const maxFrameBytes = 4 << 20
 
 type forwarder struct {
 	opts     ForwardOptions
+	connMu   sync.Mutex
 	endpoint string
 	client   *http.Client
-	out      io.Writer
-	stderr   io.Writer
+	// custom：调用方给了 HTTP 客户端（测试）；换端点时不重建。
+	custom bool
+	out    io.Writer
+	stderr io.Writer
 
 	writeMu sync.Mutex
 	// negotiated 是旧版握手（initialize）商定的协议版本；之后的请求带上 MCP-Protocol-Version 头。
@@ -116,27 +121,11 @@ type forwarder struct {
 // Forward 在 in / out 与 Host 的端点之间转发 MCP 帧，直到 in 结束（或 ctx 结束）。返回前等进行中的请求完成。
 // 只有读 in 出错时返回错误；Host 不可达、令牌被拒等都以 JSON-RPC 错误回给客户端。
 func Forward(ctx context.Context, in io.Reader, out io.Writer, opts ForwardOptions) error {
-	f := &forwarder{opts: opts, out: out, stderr: opts.Stderr, client: opts.Client}
+	f := &forwarder{opts: opts, out: out, stderr: opts.Stderr, client: opts.Client, custom: opts.Client != nil}
 	if f.stderr == nil {
 		f.stderr = os.Stderr
 	}
-	if path, ok := strings.CutPrefix(opts.URL, "unix:"); ok {
-		path = strings.TrimPrefix(path, "//")
-		f.endpoint = "http://localhost" + EndpointPath
-		if f.client == nil {
-			f.client = &http.Client{Transport: &http.Transport{
-				DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
-					var d net.Dialer
-					return d.DialContext(ctx, "unix", path)
-				},
-			}}
-		}
-	} else {
-		f.endpoint = opts.URL
-	}
-	if f.client == nil {
-		f.client = &http.Client{}
-	}
+	f.configure(opts.URL)
 	limit := opts.MaxInFlight
 	if limit <= 0 {
 		limit = 16
@@ -171,6 +160,35 @@ func Forward(ctx context.Context, in io.Reader, out io.Writer, opts ForwardOptio
 			return nil
 		}
 	}
+}
+
+// configure 按端点地址设置请求的目标与 HTTP 客户端。
+func (f *forwarder) configure(url string) {
+	f.connMu.Lock()
+	defer f.connMu.Unlock()
+	if path, ok := strings.CutPrefix(url, "unix:"); ok {
+		path = strings.TrimPrefix(path, "//")
+		f.endpoint = "http://localhost" + EndpointPath
+		if !f.custom {
+			f.client = &http.Client{Transport: &http.Transport{
+				DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+					var d net.Dialer
+					return d.DialContext(ctx, "unix", path)
+				},
+			}}
+		}
+		return
+	}
+	f.endpoint = url
+	if !f.custom {
+		f.client = &http.Client{}
+	}
+}
+
+func (f *forwarder) target() (string, *http.Client) {
+	f.connMu.Lock()
+	defer f.connMu.Unlock()
+	return f.endpoint, f.client
 }
 
 // readFrame 读一行。超长的行读完丢弃，返回一个会被服务端拒绝的空对象（客户端得到解析错误）。
@@ -281,14 +299,6 @@ func headerSafe(value string) string {
 
 func (f *forwarder) forward(ctx context.Context, frame []byte) {
 	info := inspectFrame(frame)
-	request, err := http.NewRequestWithContext(ctx, http.MethodPost, f.endpoint, bytes.NewReader(bytes.TrimSpace(frame)))
-	if err != nil {
-		f.fail(info, "endpoint", "Amai's MCP endpoint address is invalid.")
-		return
-	}
-	request.Header.Set("Content-Type", "application/json")
-	request.Header.Set("Accept", "application/json, text/event-stream")
-	request.Header.Set("Authorization", "Bearer "+f.opts.Token)
 	version := info.version
 	initializing := len(info.methods) == 1 && info.methods[0] == "initialize"
 	if version == "" && !initializing {
@@ -296,11 +306,33 @@ func (f *forwarder) forward(ctx context.Context, frame []byte) {
 		version = f.negotiated
 		f.versionMu.Unlock()
 	}
-	if version != "" {
-		request.Header.Set("MCP-Protocol-Version", version)
+	send := func() (*http.Response, error) {
+		endpoint, client := f.target()
+		request, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(bytes.TrimSpace(frame)))
+		if err != nil {
+			return nil, err
+		}
+		request.Header.Set("Content-Type", "application/json")
+		request.Header.Set("Accept", "application/json, text/event-stream")
+		request.Header.Set("Authorization", "Bearer "+f.opts.Token)
+		if version != "" {
+			request.Header.Set("MCP-Protocol-Version", version)
+		}
+		setStandardHeaders(request.Header, info, version)
+		return client.Do(request)
 	}
-	setStandardHeaders(request.Header, info, version)
-	response, err := f.client.Do(request)
+	response, err := send()
+	if err != nil && ctx.Err() == nil && f.opts.Reconnect != nil {
+		// Host 不在（App 没有运行、按需启动的 Host 空闲退出了）：把它起来，再试一次。
+		if url, reconnectErr := f.opts.Reconnect(ctx); reconnectErr == nil {
+			f.configure(url)
+			response, err = send()
+		} else {
+			if _, seen := f.reported.LoadOrStore("reconnect", true); !seen {
+				fmt.Fprintf(f.stderr, "amai-host mcp: Amai's host could not be started (%s)\n", time.Now().Format(time.RFC3339))
+			}
+		}
+	}
 	if err != nil {
 		if ctx.Err() != nil {
 			return

@@ -97,6 +97,9 @@ func runAdoption(args []string, stdout, stderr io.Writer, getenv func(string) st
 		if asJSON {
 			emit(map[string]string{"error": err.Error()})
 		}
+		if errors.Is(err, adopt.ErrInUse) {
+			return exitLockHeld
+		}
 		return 1
 	}
 

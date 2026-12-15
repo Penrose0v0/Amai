@@ -65,6 +65,7 @@ type Store interface {
 	IsErased(ctx context.Context, t time.Time) (bool, error)
 	HasStagedImage(sha256Hex, contentType string) bool
 	AttachImage(ctx context.Context, observationID string, ref store.ImageRef) (store.ImageAttachOutcome, error)
+	AttachImageKeepingUpload(ctx context.Context, observationID string, ref store.ImageRef) (store.ImageAttachOutcome, error)
 	MarkImageWithheld(ctx context.Context, observationID string, reason store.ImageWithheldReason) (bool, error)
 	DiscardStagedImage(sha256Hex, contentType string) error
 }
@@ -610,7 +611,14 @@ func (s *Service) attachImages(
 	ctx context.Context, ref store.StreamRef, images []surfaceImage, attachable func(id string) bool, now time.Time,
 ) (*amaiv1.RecordResult, *fatal) {
 	var missing []string
-	for _, image := range images {
+	// 同一个图像文件被这一批的几个面引用时，暂存的上传留到最后一个引用才用掉（之前的复制一份）。
+	lastUse := map[string]int{}
+	for i, image := range images {
+		if image.ref != nil && attachable(image.surfaceID) {
+			lastUse[image.ref.SHA256] = i
+		}
+	}
+	for i, image := range images {
 		if !attachable(image.surfaceID) {
 			continue
 		}
@@ -626,7 +634,11 @@ func (s *Service) attachImages(
 			}
 			continue
 		}
-		outcome, err := s.store.AttachImage(ctx, image.surfaceID, *image.ref)
+		attach := s.store.AttachImage
+		if lastUse[image.ref.SHA256] != i {
+			attach = s.store.AttachImageKeepingUpload
+		}
+		outcome, err := attach(ctx, image.surfaceID, *image.ref)
 		if err != nil {
 			if errors.Is(err, domain.ErrInvalidWrite) && ctx.Err() == nil {
 				// 声明与上传的文件对不上（尺寸、字节数、格式）：这张图像不保存，文字照常保留。重发也不会成功，所以不重试。

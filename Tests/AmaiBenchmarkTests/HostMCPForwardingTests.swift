@@ -93,8 +93,13 @@ final class StdioMCPClient: @unchecked Sendable {
 
     func stop() {
         try? input.fileHandleForWriting.close()
+        // 先给它一点时间按 stdin 结束自己退出，再 SIGTERM。不用 waitUntilExit：它在并发测试的线程上转 RunLoop，
+        // 进程已经退出时偶尔也不返回。
+        var deadline = Date().addingTimeInterval(5)
+        while process.isRunning, Date() < deadline { usleep(20_000) }
         if process.isRunning { process.terminate() }
-        process.waitUntilExit()
+        deadline = Date().addingTimeInterval(10)
+        while process.isRunning, Date() < deadline { usleep(20_000) }
         output.fileHandleForReading.readabilityHandler = nil
         errors.fileHandleForReading.readabilityHandler = nil
     }

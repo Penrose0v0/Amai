@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -462,9 +463,16 @@ func TestRestore_RefusedWhileTheHostIsRunning(t *testing.T) {
 func TestBackup_RetentionAndBackupAfterErase(t *testing.T) {
 	backupDir := filepath.Join(t.TempDir(), "backups")
 	clock := time.Now()
+	var clockMu sync.Mutex
 	th := startBackupHost(t, "", func(c *Config) {
 		c.Backup = BackupConfig{Dir: backupDir, Keep: 2, AfterErase: true}
-		c.Now = func() time.Time { clock = clock.Add(time.Second); return clock }
+		// 时钟被请求处理与记忆生成的同步循环同时读：加锁（之前在 -race 下偶尔报数据竞争）。
+		c.Now = func() time.Time {
+			clockMu.Lock()
+			defer clockMu.Unlock()
+			clock = clock.Add(time.Second)
+			return clock
+		}
 	})
 	s := seed(t, th)
 	for i := 0; i < 3; i++ {
