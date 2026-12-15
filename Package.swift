@@ -138,6 +138,8 @@ let package = Package(
             name: "AmaiHostReadPath",
             dependencies: [
                 "AmaiCore", "AmaiHostClient", "AmaiProtocol", "AmaiStore", "AmaiMemoryUI", "AmaiMemoryMigration",
+                // 设置页经 Host 读写记忆模型与账户（AmaiCloud 的配置与状态类型），助手面板经 AssistantService（AmaiAssistant 的事件与记录类型）。
+                "AmaiCloud", "AmaiAssistant", "AmaiMemory",
                 .product(name: "SwiftProtobuf", package: "swift-protobuf"),
             ]
         ),
@@ -310,7 +312,8 @@ let package = Package(
         // App 内部（今后的 Eira Assistant）直接调用 AmaiMemory 的 MemoryAPI。
         .target(
             name: "AmaiMCP",
-            dependencies: ["AmaiCore", "AmaiMemory", "AmaiStore", "AmaiPrivacy", "AmaiCloud", .product(name: "MCP", package: "swift-sdk")]
+            // AmaiHostClient：开关 hostReadPath 打开时 amai-mcp 换成 Host 的薄转发（`HostForwarding`），按与 App 相同的设置找到 Host。
+            dependencies: ["AmaiCore", "AmaiMemory", "AmaiStore", "AmaiPrivacy", "AmaiCloud", "AmaiHostClient", .product(name: "MCP", package: "swift-sdk")]
         ),
 
         // amai-bench：统一 Benchmark 的命令行（run / report / compare / check / baseline / list；legacy 子命令是旧版评测）。
@@ -356,6 +359,8 @@ let package = Package(
                 "AmaiProtocol",
                 // 读路径的对照测试：同一份数据经进程内实现与协议实现（起真实的 Go Host）取数。
                 "AmaiHostClient", "AmaiHostReadPath", "AmaiMemoryUI", "AmaiMemoryMigration",
+                // 助手面板经 AssistantService、设置以 Host 为准、amai-mcp 的转发（起真实的 Go Host）。
+                "AmaiAssistant", "AmaiCloud", "AmaiMemory",
             ],
             // 参照结果（改造前的 harness 产出）是数据文件，测试按路径读取，不作为资源打包。
             exclude: ["Fixtures"]

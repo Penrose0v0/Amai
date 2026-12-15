@@ -1,6 +1,7 @@
 import AmaiAssistant
 import AmaiBridge
 import AmaiCloud
+import AmaiHostReadPath
 import AmaiInference
 import AmaiMemory
 import AmaiPerception
@@ -43,6 +44,12 @@ final class AssistantController {
         var language: @MainActor () -> MemoryLanguage
         var openSource: @MainActor (MemorySource) -> Void
         var openSettings: @MainActor () -> Void
+        /// 开关 hostReadPath 打开时：助手面板经 Host 的 `AssistantService`（会话、检索、模型调用与对话记录都在 Host），
+        /// 进程内的会话与本机的对话记录都不用。nil 时走进程内的实现。
+        var host: HostAssistantSession? = nil
+        /// 经 Host 时面板显示的模型名与"会不会发出这台 Mac"：Host 的助手用 Host 的记忆模型。
+        var hostModelLabel: @MainActor () -> String = { "" }
+        var hostSendsDataOffDevice: @MainActor () -> Bool = { false }
     }
 
     private(set) var configuration: AssistantConfiguration
@@ -83,9 +90,11 @@ final class AssistantController {
     }
 
     var live: LiveContextReader? { environment.live }
-    var isReady: Bool { session != nil }
-    var modelLabel: String { configuration.agent?.label ?? "" }
-    var sendsDataOffDevice: Bool { chatModel?.sendsDataOffDevice ?? false }
+    /// 经 Host 的会话（开关 hostReadPath 打开时）。
+    var host: HostAssistantSession? { environment.host }
+    var isReady: Bool { session != nil || environment.host != nil }
+    var modelLabel: String { environment.host != nil ? environment.hostModelLabel() : configuration.agent?.label ?? "" }
+    var sendsDataOffDevice: Bool { environment.host != nil ? environment.hostSendsDataOffDevice() : chatModel?.sendsDataOffDevice ?? false }
 
     /// 回答与翻译所用的语言（英文名，写进提示词）。
     var languageName: String {
@@ -117,6 +126,8 @@ final class AssistantController {
         session = nil
         chatModel = nil
         setupMessage = nil
+        // 经 Host 时模型、检索与授权都在 Host：这里不建进程内的会话，也不常驻本地模型。
+        guard environment.host == nil else { return }
         guard let choice = configuration.agent else { return }
         if configuration.usesCloud, !configuration.cloudAcknowledged {
             setupMessage = String(localized: "所选模型在云端运行。请先在设置的「助手」中确认发送范围。")
@@ -194,7 +205,15 @@ final class AssistantController {
 
     /// 面板唤出（或用户换了窗口、上一轮结束）时调用：让会话提前读屏幕、预热模型并预填充上下文，
     /// 同时在后台给新增的记忆补算向量。返回读到的上下文摘要。
-    func prepareSession(focus: FocusSnapshot? = nil) async -> TurnContextSummary? {
+    func prepareSession(focus: FocusSnapshot? = nil, conversation: UUID = UUID()) async -> TurnContextSummary? {
+        if let host = environment.host {
+            do {
+                return try await host.prepare(session: conversation, focus: focus)
+            } catch {
+                log.notice("host prepare failed: \(String(describing: type(of: error)), privacy: .public)")
+                return nil
+            }
+        }
         guard let session else { return nil }
         embedPendingMemory()
         return await session.prepare(focus: focus)

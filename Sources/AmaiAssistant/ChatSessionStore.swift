@@ -6,6 +6,12 @@ public struct SessionSummary: Identifiable, Sendable, Equatable {
     public let id: UUID
     public let title: String
     public let updatedAt: Date
+
+    public init(id: UUID, title: String, updatedAt: Date) {
+        self.id = id
+        self.title = title
+        self.updatedAt = updatedAt
+    }
 }
 
 /// 对话记录的本地存储（SQLite，移植自 Eira 的 ChatSessionStore）。

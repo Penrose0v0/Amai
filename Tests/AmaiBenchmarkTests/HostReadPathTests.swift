@@ -131,19 +131,28 @@ enum MemoryLabelsDay {
     }
 }
 
-/// 接管了一份 Swift 主数据库副本的正式构建 Host。
+/// 接管了一份 Swift 主数据库副本的 Host（缺省是正式构建）。`source` 为 nil 时从空的数据目录启动。
+///
+/// 记忆生成缺省以 `--memory-generation=off` 关掉（只影响这个进程，设置表不变）：接管之后不会在合成数据上写占位时间线，
+/// 两边的活动可以逐条比较。
 final class AdoptedHost: @unchecked Sendable {
     let process: Process
+    let binary: URL
     let dataDirectory: URL
     let runtimeDirectory: URL
     let socket: String
 
-    init(copying source: URL) async throws {
+    init(
+        copying source: URL?, tags: [String] = [], memoryGeneration: Bool = false, extraEnvironment: [String: String] = [:]
+    ) async throws {
         let fm = FileManager.default
-        let binary = try HostTestSupport.build(tags: [])
+        let binary = try HostTestSupport.build(tags: tags)
+        self.binary = binary
         dataDirectory = HostTestSupport.temporary("adopted")
-        for name in try fm.contentsOfDirectory(atPath: source.path) {
-            try fm.copyItem(at: source.appendingPathComponent(name), to: dataDirectory.appendingPathComponent(name))
+        if let source {
+            for name in try fm.contentsOfDirectory(atPath: source.path) {
+                try fm.copyItem(at: source.appendingPathComponent(name), to: dataDirectory.appendingPathComponent(name))
+            }
         }
         var template = Array("/tmp/amai-rp-XXXXXX".utf8CString)
         guard let made = mkdtemp(&template) else { throw POSIXError(.EIO) }
@@ -157,13 +166,14 @@ final class AdoptedHost: @unchecked Sendable {
         process.executableURL = binary
         process.arguments = [
             "serve", "--config", config.path, "--data-dir", dataDirectory.path, "--socket", socket, "--listen", "off", "--log-level", "warn",
-            "--adopt-swift-database",
-        ]
+            "--memory-generation=\(memoryGeneration ? "on" : "off")",
+        ] + (source == nil ? [] : ["--adopt-swift-database"])
         var environment = ProcessInfo.processInfo.environment.filter { !$0.key.hasPrefix("AMAI_HOST_") }
         environment["TZ"] = TimeZone.current.identifier
         // 凭据存在数据目录里的文件中，不碰系统钥匙串。
         environment["AMAI_HOST_SECRETS"] = "file"
         environment["AMAI_HOST_BACKUP_DIR"] = "off"
+        environment.merge(extraEnvironment) { $1 }
         process.environment = environment
         process.standardInput = FileHandle.nullDevice
         process.standardOutput = FileHandle.nullDevice
@@ -189,6 +199,29 @@ final class AdoptedHost: @unchecked Sendable {
             keyStore: InMemoryDeviceKeyStore(), enrollment: .localPairing(LocalTokenAuthenticator(dataDirectory: dataDirectory)), deviceName: "read-path-test"
         )
         return HostReadPath(client: HostClient(configuration: .init(socketPath: socket, defaultTimeout: 60), authenticator: auth))
+    }
+
+    /// 运行中 Host 的本机命令（`settings`、`mcp-token` 等），经本机 socket 与本地令牌。返回 stdout。
+    /// `command` 是命令（与子命令），`arguments` 是其余的选项。
+    @discardableResult
+    func command(_ command: [String], _ arguments: [String] = []) throws -> String {
+        let run = Process()
+        run.executableURL = binary
+        run.arguments = command + [
+            "--config", runtimeDirectory.appendingPathComponent("host.toml").path, "--data-dir", dataDirectory.path, "--socket", socket,
+        ] + arguments
+        run.environment = ProcessInfo.processInfo.environment.filter { !$0.key.hasPrefix("AMAI_HOST_") }
+        let out = Pipe(), err = Pipe()
+        run.standardOutput = out
+        run.standardError = err
+        try run.run()
+        let output = out.fileHandleForReading.readDataToEndOfFile()
+        let errors = err.fileHandleForReading.readDataToEndOfFile()
+        run.waitUntilExit()
+        guard run.terminationStatus == 0 else {
+            throw HostDriverError.startFailed("amai-host \((command + arguments).joined(separator: " ")): \(String(decoding: errors, as: UTF8.self))")
+        }
+        return String(decoding: output, as: UTF8.self)
     }
 
     func stop() {

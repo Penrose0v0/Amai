@@ -36,7 +36,9 @@ struct HistoryPopover: View {
             Button(String(localized: "删除"), role: .destructive) {
                 viewModel.deleteSession(id: session.id)
                 pendingDelete = nil
-                reload()
+                // 经 Host 时删除是异步的：先从列表里拿掉，不等重读。
+                sessions.removeAll { $0.id == session.id }
+                reload(excluding: session.id)
             }
         } message: { session in
             Text(String(localized: "「\(session.title)」此操作无法撤销。"))
@@ -96,8 +98,10 @@ struct HistoryPopover: View {
         )
     }
 
-    private func reload() {
-        sessions = viewModel.recentSessions()
+    private func reload(excluding deleted: UUID? = nil) {
+        Task { @MainActor in
+            sessions = await viewModel.recentSessions().filter { $0.id != deleted }
+        }
     }
 }
 
