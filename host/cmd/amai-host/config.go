@@ -223,7 +223,7 @@ func (c *commonFlags) register(fs *flag.FlagSet, serve bool) {
 		fs.StringVar(&c.logLevel, "log-level", "", "日志级别：debug | info | warn | error")
 		fs.IntVar(&c.shutdownTimeout, "shutdown-timeout", 0, "优雅关闭的总时限（秒）")
 		fs.BoolVar(&c.adoptSwift, "adopt-swift-database", false,
-			"数据目录里是 Swift 应用的数据库时允许原地接管。接管前必须已经停掉 Swift 应用并备份；不带这个标志时拒绝启动")
+			"数据目录里是 Swift 应用的数据库时原地接管：先备份（数据库快照、图像、墓碑日志、记忆目录）、演练、核对，失败时恢复到接管前。要求 Swift 应用已退出；不带这个标志时拒绝启动")
 		fs.StringVar(&c.mcpListen, "mcp-listen", "", "对外 MCP 的监听：unix:<路径> | 127.0.0.1:<端口> | off")
 		fs.StringVar(&c.backupDir, "backup-dir", "", "定时备份的目录；off 表示不做定时备份（默认：<数据目录>-backups）")
 	}

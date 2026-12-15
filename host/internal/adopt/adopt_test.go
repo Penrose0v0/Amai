@@ -1,0 +1,498 @@
+package adopt
+
+import (
+	"compress/gzip"
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/Penrose0v0/Amai/host/internal/store"
+)
+
+// 接管与回滚的测试只用合成数据：internal/store/testdata 里两份由 `amai-agent synth` 生成、GRDB 创建的数据库
+// （Swift 时代的真实文件，不是 Go 写出来的仿制品）。
+
+var ctxBg = context.Background()
+
+// swiftInstall 是一个按 Swift 应用布局摆好的安装：<root>/store/amai.sqlite、blobs/、<root>/config.json、
+// <root>/index/assistant.sqlite、记忆目录。
+type swiftInstall struct {
+	root, store, memory string
+	// original：接管前数据库的基线指纹（从原文件现算）。
+	original map[string]store.TableFingerprint
+}
+
+func gunzipTo(t *testing.T, fixture, to string) {
+	t.Helper()
+	in, err := os.Open(filepath.Join("..", "store", "testdata", fixture))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer in.Close()
+	reader, err := gzip.NewReader(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := os.Create(to)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := io.Copy(out, reader); err != nil {
+		t.Fatal(err)
+	}
+	if err := out.Close(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func writeFile(t *testing.T, path, content string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func newInstall(t *testing.T, fixture string) *swiftInstall {
+	t.Helper()
+	root := t.TempDir()
+	in := &swiftInstall{root: root, store: filepath.Join(root, "store"), memory: filepath.Join(root, "memory")}
+	if err := os.MkdirAll(in.store, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	gunzipTo(t, fixture, filepath.Join(in.store, store.DatabaseFileName))
+	// 一张不被数据库引用的图像文件：接管不读也不删图像，只备份。
+	writeFile(t, filepath.Join(in.store, "blobs", "2026-10-20", "0123abcd.heic"), "synthetic image bytes")
+	writeFile(t, filepath.Join(in.memory, "work.md"), "# Work\n\n- synthetic memory export\n")
+	writeFile(t, filepath.Join(in.memory, "daily", "2026-10-20.md"), "# 2026-10-20\n")
+	config := map[string]any{
+		"memory":             map[string]any{"root": in.memory, "language": "en"},
+		"extraction":         map[string]any{"enabled": true, "modelTag": "synthetic-model", "maxFramesPerBatch": 15},
+		"observations":       map[string]any{"textRetentionDays": 90, "storesImages": true, "imageRetentionDays": nil, "cloudEngineImages": true},
+		"memoryGeneration":   map[string]any{"enabled": false, "initialBackfillHours": 12},
+		"mcp":                map[string]any{"enabled": true, "categories": []string{"work"}},
+		"consolidationModel": map[string]any{"source": "local"},
+	}
+	data, _ := json.Marshal(config)
+	writeFile(t, filepath.Join(root, "config.json"), string(data))
+	chat, err := store.OpenChatSessions(ctxBg, filepath.Join(root, "index", "assistant.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := chat.Save(ctxBg, "s1", store.ChatMessage{ID: "m1", Role: "user", Content: "synthetic question", CreatedAt: time.Unix(1_790_000_000, 0)}, "Synthetic", time.Unix(1_790_000_000, 0)); err != nil {
+		t.Fatal(err)
+	}
+	_ = chat.Close()
+	in.original, err = store.BaselineFingerprints(ctxBg, filepath.Join(in.store, store.DatabaseFileName), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return in
+}
+
+func (in *swiftInstall) options() Options {
+	return Options{DataDir: in.store, HostVersion: "test", Home: in.root}
+}
+
+func (in *swiftInstall) db() string { return filepath.Join(in.store, store.DatabaseFileName) }
+
+func lineage(t *testing.T, dir string) store.Lineage {
+	t.Helper()
+	l, err := store.InspectLineage(ctxBg, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return l
+}
+
+// assertOriginal：数据库是 Swift 的、基线数据与接管前逐表相同、schema 与 v7 基线相同、没有 Host 留下的文件。
+func (in *swiftInstall) assertOriginal(t *testing.T) {
+	t.Helper()
+	if got := lineage(t, in.store); got != store.LineageSwift {
+		t.Fatalf("lineage %v, want Swift", got)
+	}
+	now, err := store.BaselineFingerprints(ctxBg, in.db(), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for table, want := range in.original {
+		if now[table] != want {
+			t.Fatalf("table %s differs from before the adoption", table)
+		}
+	}
+	if problem, err := store.SchemaMatchesBaseline(ctxBg, in.db()); err != nil || problem != "" {
+		t.Fatalf("schema: %q %v", problem, err)
+	}
+	for _, name := range []string{"tombstones.journal", "index"} {
+		if _, err := os.Stat(filepath.Join(in.store, name)); err == nil {
+			t.Fatalf("%s was left behind", name)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(in.store, "blobs", "2026-10-20", "0123abcd.heic")); err != nil {
+		t.Fatal("the image file is gone")
+	}
+}
+
+func TestRun_AdoptsWithBackupAndVerification(t *testing.T) {
+	for _, fixture := range []string{"grdb-attribution-window.sqlite.gz", "grdb-people.sqlite.gz"} {
+		t.Run(fixture, func(t *testing.T) {
+			in := newInstall(t, fixture)
+			configBefore, _ := os.ReadFile(filepath.Join(in.root, "config.json"))
+			report, err := Run(ctxBg, in.options())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if report.Outcome != OutcomeAdopted {
+				t.Fatalf("outcome %s", report.Outcome)
+			}
+			if v := report.Verification; v == nil || !v.OK() || v.Tables < 20 || v.Rows == 0 {
+				t.Fatalf("verification %+v", report.Verification)
+			}
+			if v := report.Rehearsal; v == nil || !v.OK() {
+				t.Fatalf("rehearsal %+v", report.Rehearsal)
+			}
+			if report.Verification.Probes == 0 {
+				t.Fatal("no full-text probes were made")
+			}
+			if got := lineage(t, in.store); got != store.LineageHost {
+				t.Fatalf("lineage %v", got)
+			}
+			journal, ok, err := ReadJournal(in.store)
+			if err != nil || !ok || journal.State != StateCommitted || journal.CommittedAt == nil {
+				t.Fatalf("journal %+v %v %v", journal, ok, err)
+			}
+			// 备份：清单里的每个文件都在且哈希相符；记忆目录、图像、配置、对话记录都在里面。
+			m, err := readManifest(report.BackupDir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, entry := range append(append([]FileEntry{m.Database, *m.Config, *m.Chat}, m.Blobs...), m.Memory...) {
+				if err := verifyEntry(report.BackupDir, entry); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if len(m.Blobs) != 1 || len(m.Memory) != 2 {
+				t.Fatalf("backup has %d images and %d memory files", len(m.Blobs), len(m.Memory))
+			}
+			if !strings.HasPrefix(report.BackupDir, in.store+"-adoption-backups") {
+				t.Fatalf("backup at %s", report.BackupDir)
+			}
+			// 设置：config.json 里属于 Host 的项进了设置表；Host 往原来的记忆目录导出。
+			st, err := store.Open(ctxBg, in.store, store.Options{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			snap, err := st.Settings(ctxBg)
+			_ = st.Close()
+			if err != nil {
+				t.Fatal(err)
+			}
+			s := snap.Settings
+			if s.MemoryLanguage != "en" || s.LocalModelTag != "synthetic-model" || s.MemoryGenerationEnabled || s.InitialBackfillHours != 12 ||
+				s.TextRetentionDays == nil || *s.TextRetentionDays != 90 || s.ImageRetentionDays != nil || !s.CloudEngineImages ||
+				!s.MCPEnabled() || s.MemoryExportDirectory != in.memory || string(s.MemoryModel) != `{"source":"local"}` {
+				t.Fatalf("imported settings %+v", s)
+			}
+			// 对话记录并进 Host 的位置；Swift 的原文件与配置文件不变。
+			chat, err := store.OpenChatSessions(ctxBg, filepath.Join(in.store, "index", "assistant.sqlite"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			_ = chat.Close()
+			if configAfter, _ := os.ReadFile(filepath.Join(in.root, "config.json")); string(configAfter) != string(configBefore) {
+				t.Fatal("config.json was modified")
+			}
+			// 再跑一次什么都不改。
+			again, err := Run(ctxBg, in.options())
+			if err != nil || again.Outcome != OutcomeAlreadyHost {
+				t.Fatalf("second run: %+v %v", again, err)
+			}
+		})
+	}
+}
+
+// 升级中途被杀：在每个检查点模拟进程被杀（不做任何收尾）。之后 serve 会拒绝启动（Pending），Recover 回到接管前的原状，
+// 再 Run 一次完成接管。提交点之后被杀的，已经是接管完成的状态。
+func TestRun_CrashAtEveryCheckpoint(t *testing.T) {
+	for _, checkpoint := range Checkpoints {
+		t.Run(checkpoint, func(t *testing.T) {
+			in := newInstall(t, "grdb-attribution-window.sqlite.gz")
+			opts := in.options()
+			opts.Hook = func(at string) error {
+				if at == checkpoint {
+					return ErrSimulatedCrash
+				}
+				return nil
+			}
+			if _, err := Run(ctxBg, opts); !errors.Is(err, ErrSimulatedCrash) {
+				t.Fatalf("got %v", err)
+			}
+			switch checkpoint {
+			case "preflight":
+				if Pending(in.store) {
+					t.Fatal("pending before anything was written")
+				}
+				in.assertOriginal(t)
+			case "commit.done":
+				if Pending(in.store) || lineage(t, in.store) != store.LineageHost {
+					t.Fatal("not committed")
+				}
+				return
+			default:
+				if !Pending(in.store) {
+					t.Fatal("an interrupted adoption is not pending")
+				}
+				recovered, err := Recover(ctxBg, in.options())
+				if err != nil || !recovered {
+					t.Fatalf("recover: %v %v", recovered, err)
+				}
+				if Pending(in.store) {
+					t.Fatal("still pending after recovery")
+				}
+				in.assertOriginal(t)
+			}
+			report, err := Run(ctxBg, in.options())
+			if err != nil || report.Outcome != OutcomeAdopted || !report.Verification.OK() {
+				t.Fatalf("adopt after the crash: %+v %v", report, err)
+			}
+		})
+	}
+}
+
+// Run 自己发现上一次没有完成的接管：先恢复再接管。
+func TestRun_ResumesAfterAKill(t *testing.T) {
+	in := newInstall(t, "grdb-people.sqlite.gz")
+	opts := in.options()
+	opts.Hook = func(at string) error {
+		if at == "adopt.settings" {
+			return ErrSimulatedCrash
+		}
+		return nil
+	}
+	if _, err := Run(ctxBg, opts); !errors.Is(err, ErrSimulatedCrash) {
+		t.Fatal(err)
+	}
+	report, err := Run(ctxBg, in.options())
+	if err != nil || !report.Recovered || report.Outcome != OutcomeAdopted {
+		t.Fatalf("%+v %v", report, err)
+	}
+}
+
+// 普通的失败（不是被杀）：立即恢复到接管前，日志记为 recovered。
+func TestRun_FailureRestoresImmediately(t *testing.T) {
+	for _, checkpoint := range []string{"backup.blobs", "rehearsal.done", "adopt.migrated", "verify.done"} {
+		t.Run(checkpoint, func(t *testing.T) {
+			in := newInstall(t, "grdb-attribution-window.sqlite.gz")
+			opts := in.options()
+			boom := errors.New("injected failure")
+			opts.Hook = func(at string) error {
+				if at == checkpoint {
+					return boom
+				}
+				return nil
+			}
+			if _, err := Run(ctxBg, opts); !errors.Is(err, boom) {
+				t.Fatalf("got %v", err)
+			}
+			journal, ok, _ := ReadJournal(in.store)
+			if !ok || journal.State != StateRecovered || journal.LastError != "failed" {
+				t.Fatalf("journal %+v", journal)
+			}
+			in.assertOriginal(t)
+		})
+	}
+}
+
+func TestRun_FreshInstall(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "store")
+	report, err := Run(ctxBg, Options{DataDir: dir})
+	if err != nil || report.Outcome != OutcomeFresh {
+		t.Fatalf("%+v %v", report, err)
+	}
+	journal, ok, _ := ReadJournal(dir)
+	if !ok || !journal.Fresh || journal.State != StateCommitted {
+		t.Fatalf("%+v", journal)
+	}
+	if _, err := os.Stat(dir + "-adoption-backups"); err == nil {
+		t.Fatal("a fresh install made a backup")
+	}
+}
+
+// 有其他进程打开着数据库（这里是 sqlite3 命令行，代表 Swift 应用或进程内模式的 amai-mcp）：拒绝，不做任何改动。
+func TestRun_RefusesWhileAnotherProcessHasTheDatabaseOpen(t *testing.T) {
+	sqlite, err := exec.LookPath("sqlite3")
+	if err != nil {
+		t.Skip("no sqlite3 command")
+	}
+	in := newInstall(t, "grdb-people.sqlite.gz")
+	cmd := exec.Command(sqlite, in.db())
+	stdin, err := cmd.StdinPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	ready, _ := cmd.StdoutPipe()
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = stdin.Close(); _ = cmd.Wait() }()
+	if _, err := io.WriteString(stdin, "SELECT 'ready' FROM memory LIMIT 1;\n"); err != nil {
+		t.Fatal(err)
+	}
+	buf := make([]byte, 6)
+	if _, err := io.ReadFull(ready, buf); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Run(ctxBg, in.options()); !errors.Is(err, ErrInUse) {
+		t.Fatalf("got %v", err)
+	}
+	if Pending(in.store) {
+		t.Fatal("a refused adoption left a journal")
+	}
+	in.assertOriginal(t)
+}
+
+// 回滚（reverse）：接管之后写入的数据与删除都保留，schema 回到 v7 基线，Swift 的迁移台账仍是 v1–v7。
+func TestRollback_ReverseKeepsDataWrittenAfterTheCommit(t *testing.T) {
+	in := newInstall(t, "grdb-attribution-window.sqlite.gz")
+	if _, err := Run(ctxBg, in.options()); err != nil {
+		t.Fatal(err)
+	}
+	st, err := store.Open(ctxBg, in.store, store.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	before, _ := st.Statistics(ctxBg)
+	noteID, err := st.CreateNote(ctxBg, store.DayNotes("2026-10-20"), "a note written after the adoption", nil, store.NoteAuthorUser, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	from := time.Date(2026, 10, 20, 14, 0, 0, 0, time.FixedZone("JST", 9*3600))
+	if _, err := st.Erase(ctxBg, from, from.Add(20*time.Minute), time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	after, _ := st.Statistics(ctxBg)
+	_ = st.Close()
+	if after.Observations >= before.Observations {
+		t.Fatalf("the erase deleted nothing (%d → %d)", before.Observations, after.Observations)
+	}
+
+	report, err := Rollback(ctxBg, in.options(), RollbackReverse)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(report.Reverse.DroppedObjects) == 0 || len(report.Reverse.DroppedColumns) != 6 || !report.ChatReturned {
+		t.Fatalf("report %+v", report)
+	}
+	if got := lineage(t, in.store); got != store.LineageSwift {
+		t.Fatalf("lineage %v", got)
+	}
+	if problem, err := store.SchemaMatchesBaseline(ctxBg, in.db()); err != nil || problem != "" {
+		t.Fatalf("schema: %q %v", problem, err)
+	}
+	if err := store.CheckSwiftMigrations(ctxBg, in.db()); err != nil {
+		t.Fatal(err)
+	}
+	fp, _ := store.BaselineFingerprints(ctxBg, in.db(), false)
+	if fp["observation"].Rows != int64(after.Observations) || fp["note"].Rows != in.original["note"].Rows+1 || fp["tombstone"].Rows != in.original["tombstone"].Rows+1 {
+		t.Fatalf("observations %d (want %d), notes %d, tombstones %d", fp["observation"].Rows, after.Observations, fp["note"].Rows, fp["tombstone"].Rows)
+	}
+	_ = noteID
+	// 再次接管：日志里的删除照样有效，数据与回滚前相同。
+	again, err := Run(ctxBg, in.options())
+	if err != nil || again.Outcome != OutcomeAdopted {
+		t.Fatalf("re-adopt: %+v %v", again, err)
+	}
+}
+
+// 回滚（snapshot）：回到接管前的快照，但接管之后用户删除的数据不会重新出现（按当前的墓碑日志重放）。
+func TestRollback_SnapshotReplaysDeletionsMadeAfterTheCommit(t *testing.T) {
+	in := newInstall(t, "grdb-attribution-window.sqlite.gz")
+	if _, err := Run(ctxBg, in.options()); err != nil {
+		t.Fatal(err)
+	}
+	st, err := store.Open(ctxBg, in.store, store.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.CreateNote(ctxBg, store.DayNotes("2026-10-20"), "lost on a snapshot rollback", nil, store.NoteAuthorUser, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	from := time.Date(2026, 10, 20, 14, 0, 0, 0, time.FixedZone("JST", 9*3600))
+	if _, err := st.Erase(ctxBg, from, from.Add(20*time.Minute), time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	erased, _ := st.Statistics(ctxBg)
+	_ = st.Close()
+
+	report, err := Rollback(ctxBg, in.options(), RollbackSnapshot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if report.TombstonesReplayed != 1 || len(report.SetAside) != 1 {
+		t.Fatalf("report %+v", report)
+	}
+	if got := lineage(t, in.store); got != store.LineageSwift {
+		t.Fatalf("lineage %v", got)
+	}
+	if problem, err := store.SchemaMatchesBaseline(ctxBg, in.db()); err != nil || problem != "" {
+		t.Fatalf("schema: %q %v", problem, err)
+	}
+	fp, _ := store.BaselineFingerprints(ctxBg, in.db(), false)
+	if fp["observation"].Rows != int64(erased.Observations) {
+		t.Fatalf("observations %d after the rollback, %d after the erase: deleted data came back", fp["observation"].Rows, erased.Observations)
+	}
+	if fp["note"].Rows != in.original["note"].Rows {
+		t.Fatal("the snapshot rollback kept a note written after the commit")
+	}
+	// 没有删除的表与接管前相同。
+	for _, table := range []string{"memory", "activity", "person", "grdb_migrations"} {
+		if fp[table] != in.original[table] {
+			t.Fatalf("%s differs from before the adoption", table)
+		}
+	}
+	journal, _, _ := ReadJournal(in.store)
+	if journal.State != StateRolledBack || journal.RollbackMode != "snapshot" {
+		t.Fatalf("%+v", journal)
+	}
+	// 回滚前的数据库保留在备份目录里。
+	if _, err := os.Stat(report.SetAside[0]); err != nil {
+		t.Fatal(err)
+	}
+	// 再次接管：备份恢复同样不让删除的数据回来。
+	again, err := Run(ctxBg, in.options())
+	if err != nil || again.Outcome != OutcomeAdopted {
+		t.Fatalf("%+v %v", again, err)
+	}
+	st, _ = store.Open(ctxBg, in.store, store.Options{})
+	stats, _ := st.Statistics(ctxBg)
+	_ = st.Close()
+	if stats.Observations != erased.Observations {
+		t.Fatal("deleted data came back after re-adoption")
+	}
+}
+
+func TestRollback_RequiresACommittedAdoption(t *testing.T) {
+	in := newInstall(t, "grdb-people.sqlite.gz")
+	if _, err := Rollback(ctxBg, in.options(), RollbackReverse); !errors.Is(err, ErrNotAdopted) {
+		t.Fatalf("got %v", err)
+	}
+	in.assertOriginal(t)
+}
+
+func TestCheckpointsAreUnique(t *testing.T) {
+	seen := slices.Clone(Checkpoints)
+	slices.Sort(seen)
+	if len(slices.Compact(seen)) != len(Checkpoints) {
+		t.Fatal("duplicate checkpoints")
+	}
+}

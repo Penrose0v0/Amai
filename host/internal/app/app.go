@@ -30,9 +30,11 @@ import (
 
 	amaiv1 "github.com/Penrose0v0/Amai/host/gen/amai/v1"
 	"github.com/Penrose0v0/Amai/host/gen/amai/v1/amaiv1connect"
+	"github.com/Penrose0v0/Amai/host/internal/adopt"
 	"github.com/Penrose0v0/Amai/host/internal/assistantrpc"
 	"github.com/Penrose0v0/Amai/host/internal/auth"
 	"github.com/Penrose0v0/Amai/host/internal/backup"
+	"github.com/Penrose0v0/Amai/host/internal/dirlock"
 	"github.com/Penrose0v0/Amai/host/internal/domain"
 	"github.com/Penrose0v0/Amai/host/internal/ingest"
 	"github.com/Penrose0v0/Amai/host/internal/jobs"
@@ -58,7 +60,7 @@ const (
 	// RuntimeFileName：运行中的 Host 在数据目录里写下的运行信息（权限 0600）：进程号、socket 路径、TLS 地址、证书指纹、
 	// MCP 的地址。本机命令行（pair、doctor、mcp）据此找到 Host。不含任何秘密。
 	RuntimeFileName = "host.json"
-	lockFileName    = "host.lock"
+	lockFileName    = dirlock.FileName
 	// DefaultSocketName 是数据目录里 Unix socket 的默认文件名。
 	DefaultSocketName = "host.sock"
 	// DefaultMCPSocketName 是没有本机 socket 时，数据目录里对外 MCP 的 Unix socket 的默认文件名。
@@ -81,6 +83,9 @@ var Capabilities = []string{
 // ErrSwiftDatabase：数据目录里是 Swift 应用的数据库，而启动时没有要求接管。
 var ErrSwiftDatabase = errors.New("app: the data directory holds a database that belongs to the Swift app")
 
+// ErrAdoptionPending：数据目录里有一次没有完成的接管（amai-host adoption recover 恢复，或带接管标志重新启动）。
+var ErrAdoptionPending = errors.New("app: an adoption of the Swift database did not finish; run `amai-host adoption recover` or start again with the adopt flag")
+
 // ErrAlreadyRunning：另一个 Host 正在使用这个数据目录。
 var ErrAlreadyRunning = errors.New("app: another host is already using this data directory")
 
@@ -88,6 +93,11 @@ var ErrAlreadyRunning = errors.New("app: another host is already using this data
 type InferenceConfig struct {
 	Endpoint inference.Endpoint
 	Token    string
+}
+
+// AdoptionConfig 是接管的位置参数；为空的取 adopt.Options 的缺省值。
+type AdoptionConfig struct {
+	SwiftRoot, MemoryDir, BackupRoot string
 }
 
 // BackupConfig 是定时备份的配置。
@@ -123,8 +133,11 @@ type Config struct {
 	TCPAddr    string
 	// AdvertisedAddresses：配对信息里给设备的地址候选；为空时用实际的监听地址。
 	AdvertisedAddresses []string
-	// AdoptSwiftDatabase：数据目录里是 Swift 应用的数据库时，允许原地接管（执行追加的迁移）。
+	// AdoptSwiftDatabase：数据目录里是 Swift 应用的数据库时，允许原地接管：走完整的接管流程（host/internal/adopt：
+	// 备份、演练、接管、核对、提交点），失败时恢复到接管前。
 	AdoptSwiftDatabase bool
+	// Adoption：接管时 Swift 应用的根目录、记忆目录与备份位置（见 adopt.Options）。
+	Adoption AdoptionConfig
 	// Logger 为 nil 时用 slog.Default()。
 	Logger *slog.Logger
 	// Now 是可注入的时钟（测试用）；为 nil 时用 time.Now。
@@ -248,14 +261,29 @@ func Start(ctx context.Context, cfg Config) (*Host, error) {
 		return nil, err
 	}
 
+	// 一次没有完成的接管：数据库可能停在半路。带接管标志时由 adopt.Run 先恢复再重新接管，否则拒绝启动。
+	if adopt.Pending(cfg.DataDir) && !cfg.AdoptSwiftDatabase {
+		return nil, ErrAdoptionPending
+	}
 	// 接管 Swift 应用的数据库必须是明确的选择：先看来历，再决定要不要打开（打开即迁移）。
 	lineage, err := store.InspectLineage(ctx, cfg.DataDir)
 	if err != nil {
 		return nil, fmt.Errorf("app: inspect the data directory: %w", err)
 	}
-	if lineage == store.LineageSwift && !cfg.AdoptSwiftDatabase {
+	if (lineage == store.LineageSwift || adopt.Pending(cfg.DataDir)) && !cfg.AdoptSwiftDatabase {
 		return nil, fmt.Errorf("%w (%s); it was left untouched. Stop the Swift app and pass the adopt flag to take it over, or choose another data directory",
 			ErrSwiftDatabase, filepath.Join(cfg.DataDir, store.DatabaseFileName))
+	}
+	if cfg.AdoptSwiftDatabase && (lineage == store.LineageSwift || adopt.Pending(cfg.DataDir)) {
+		// 完整的接管流程（§8.4）：预检、备份、演练、原地接管、核对、提交点；失败时恢复到接管前。
+		report, err := adopt.Run(ctx, adopt.Options{
+			DataDir: cfg.DataDir, SwiftRoot: cfg.Adoption.SwiftRoot, MemoryDir: cfg.Adoption.MemoryDir, BackupRoot: cfg.Adoption.BackupRoot,
+			HostVersion: Version, Logger: h.log, Now: cfg.Now,
+		})
+		if err != nil {
+			return nil, fmt.Errorf("app: adopt the Swift database: %w", err)
+		}
+		h.log.Info("adoption finished", "outcome", string(report.Outcome), "backup", report.BackupDir, "seconds", report.Seconds)
 	}
 
 	if err := os.MkdirAll(cfg.DataDir, 0o700); err != nil {

@@ -9,6 +9,7 @@
 //	amai-host settings    读或改契约里还没有的 Host 设置（MCP 总开关、Host 本机的导出目录）
 //	amai-host backup      生成一份备份（Host 运行时经它生成，停着时直接生成）
 //	amai-host restore     从一份备份恢复（要求 Host 已停止）
+//	amai-host adoption    接管 Swift 应用的主数据库与回滚（run | status | recover | rollback，要求 Host 已停止）
 //	amai-host version     打印版本
 //
 // pair、doctor、mcp-token、settings 经本机的 Unix socket 与本地令牌向运行中的 Host 提问，自己不打开数据库。
@@ -57,6 +58,7 @@ const usage = `用法：amai-host <命令> [选项]
   settings    读或改 MCP 总开关与 Host 本机的导出目录
   backup      生成一份备份（--list 列出已有的）
   restore     从一份备份恢复：--from <备份目录>（要求 Host 已停止）
+  adoption    接管 Swift 应用的主数据库与回滚：run | status | recover | rollback（要求 Host 已停止）
   version     打印版本
 
 "amai-host <命令> -h" 查看各命令的选项。
@@ -85,11 +87,16 @@ func run(args []string, stdout, stderr io.Writer, getenv func(string) string) in
 		return runBackup(args[1:], stdout, stderr, getenv)
 	case "restore":
 		return runRestore(args[1:], stdout, stderr, getenv)
+	case "adoption":
+		return runAdoption(args[1:], stdout, stderr, getenv)
 	case "version", "--version", "-version":
 		fmt.Fprintf(stdout, "amai-host %s\nprotocol %d (accepts clients from %d)\nredaction rules %d, L4 rules %s\n",
 			app.Version, transport.ProtocolVersion, transport.MinClientProtocolVersion, textrules.RedactionVersion, textrules.L4RulesVersion)
 		if testControlBuild {
 			fmt.Fprintln(stdout, "test build: the test control service is enabled (never deploy this binary)")
+		}
+		if faultInjectionBuild {
+			fmt.Fprintln(stdout, "test build: adoption fault injection is enabled (never deploy this binary)")
 		}
 		return 0
 	case "help", "-h", "--help":
@@ -125,7 +132,11 @@ func runServe(args []string, stderr io.Writer, getenv func(string) string) int {
 	// --memory-generation 只影响本次进程，不写设置表，也不进配置文件与环境变量：接管演练与截图比对时让 Host 在启动时
 	// 就不生成记忆（不写兜底时间线），之后正常启动的 Host 照设置表运行。
 	memoryGeneration := "on"
+	var adoption app.AdoptionConfig
 	flags, ok := parseFlags("serve", args, stderr, true, func(fs *flag.FlagSet) {
+		fs.StringVar(&adoption.SwiftRoot, "swift-root", "", "接管时 Swift 应用的数据根目录（config.json、index/；缺省：数据目录名为 store 时取上一级）")
+		fs.StringVar(&adoption.MemoryDir, "memory-dir", "", "接管时要备份的 Markdown 记忆目录（缺省：config.json 的 memory.root）")
+		fs.StringVar(&adoption.BackupRoot, "adoption-backup-dir", "", "接管备份放在哪个目录下（缺省：<数据目录>-adoption-backups）")
 		fs.Func("memory-generation", "on（默认，按设置表）| off（本次进程不运行记忆生成，设置表不变）", func(value string) error {
 			if value != "on" && value != off {
 				return fmt.Errorf("must be on or off")
@@ -154,7 +165,7 @@ func runServe(args []string, stderr io.Writer, getenv func(string) string) int {
 	defer stop()
 	config := app.Config{
 		DataDir: cfg.dataDir, SocketPath: cfg.socket, TCPAddr: cfg.listen, AdvertisedAddresses: cfg.advertise,
-		AdoptSwiftDatabase: cfg.adoptSwift, Logger: logger,
+		AdoptSwiftDatabase: cfg.adoptSwift, Adoption: adoption, Logger: logger,
 		Secrets: openSecrets(cfg, logger), Inference: inferenceCfg, MCPListen: cfg.mcpListen,
 		Backup:              app.BackupConfig{Dir: cfg.backupDir, Keep: cfg.backupKeep, Interval: cfg.backupInterval, AfterErase: cfg.backupAfterErase},
 		MemoryGenerationOff: memoryGeneration == off,
@@ -163,7 +174,7 @@ func runServe(args []string, stderr io.Writer, getenv func(string) string) int {
 	host, err := app.Start(ctx, config)
 	if err != nil {
 		fmt.Fprintf(stderr, "amai-host: 启动失败：%v\n", err)
-		if errors.Is(err, app.ErrSwiftDatabase) || errors.Is(err, transport.ErrSocketPathTooLong) {
+		if errors.Is(err, app.ErrSwiftDatabase) || errors.Is(err, app.ErrAdoptionPending) || errors.Is(err, transport.ErrSocketPathTooLong) {
 			return 2
 		}
 		return 1
