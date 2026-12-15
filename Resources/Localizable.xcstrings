@@ -22667,6 +22667,134 @@
           }
         }
       }
+    },
+    "连不上 Amai Host。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Can't reach Amai Host. "
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amai Host に接続できません。"
+          }
+        }
+      }
+    },
+    "正在把现有的记录交给 Amai Host，完成之前暂时看不到记忆。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Handing your existing records over to Amai Host. Memories are unavailable until this finishes."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "既存の記録を Amai Host に引き継いでいます。完了するまで記憶は表示されません。"
+          }
+        }
+      }
+    },
+    "正在重新启动（第 %lld 次）。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restarting (attempt %lld)."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "再起動しています（%lld 回目）。"
+          }
+        }
+      }
+    },
+    "安装不完整，请重新安装 Amai。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The installation is incomplete. Reinstall Amai."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "インストールが不完全です。Amai を再インストールしてください。"
+          }
+        }
+      }
+    },
+    "接管现有数据没有完成，数据保持原样。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Taking over your existing data did not finish; your data was left unchanged."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "既存データの引き継ぎが完了しませんでした。データは元のままです。"
+          }
+        }
+      }
+    },
+    "主数据库正被其他程序使用（另一个 Amai 或外部 MCP 客户端），退出它们后重新启动 Amai。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The main database is in use by another program (another Amai or an external MCP client). Quit it, then restart Amai."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "メインデータベースが他のプログラム（別の Amai または外部の MCP クライアント）で使用中です。それを終了してから Amai を再起動してください。"
+          }
+        }
+      }
+    },
+    "Host 的版本（%@）与这个 App 不兼容。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The Host version (%@) is not compatible with this app."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Host のバージョン（%@）はこのアプリと互換性がありません。"
+          }
+        }
+      }
+    },
+    "Host 拒绝启动。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The Host refused to start."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Host が起動を拒否しました。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

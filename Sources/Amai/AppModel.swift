@@ -12,7 +12,9 @@ import AmaiAssistant
 import AmaiBridge
 import AmaiPrivacy
 import AmaiCloud
+import AmaiHostClient
 import AmaiHostReadPath
+import AmaiHostSupervisor
 import AmaiInference
 import AmaiMemory
 import AmaiMemoryUI
@@ -133,13 +135,20 @@ final class AppModel {
     /// 关闭时为 nil，全部走进程内的实现。
     let hostReadPath: HostReadPath?
 
+    /// 阶段 5 的一体形态（`hostLaunch` 为 managed，开关打开时的缺省）：App 启动并监管包里的 amai-host 与 amai-inference
+    ///（`HostSupervisor`，子进程；docs/host-client-architecture.md §8.8）。Host 原地接管并持有 `store/`，App 不再打开主数据库。
+    /// 外部启动的 Host（`external`）、开关关闭、预览模式时为 nil。
+    @ObservationIgnored private(set) var hostSupervisor: HostSupervisor?
+    /// Host 进程的状态（菜单里的问题提示）。
+    private(set) var hostProcessPhase: HostSupervisor.Phase = .idle
+
     /// 开发用的隔离预览模式（`--memory-preview <目录>`）：只打开主窗口浏览该目录下自己的主数据库（合成数据）。
     let isMemoryPreview: Bool
     /// 隔离预览正在往它自己的主数据库里写合成数据；写完之前主窗口只显示进度。
     private(set) var isPreparingPreview = false
 
     /// 初始化时提前结束的几种情况（不是错误）。
-    private enum Startup: Error { case preview, awaitingUpgrade, databaseUnusable }
+    private enum Startup: Error { case preview, awaitingUpgrade, databaseUnusable, hostOwnsDatabase }
 
     /// 隔离预览：第一次在这个目录里打开时写入合成数据。同一个目录再次打开时沿用上次的内容（包括在预览里做的修改）。
     private func preparePreviewDatabase(_ database: AmaiDatabase) async {
@@ -196,6 +205,9 @@ final class AppModel {
         var installation = InstallationState.fresh
         var upgradePaths: UpgradePaths?
         let preview = Self.memoryPreviewDirectory()
+        // 一体形态：主数据库由 App 启动的 Host 持有（阶段 5）。预览模式不启动任何进程。
+        let hostConnection = preview == nil ? HostReadPathSetting.load()?.connection : nil
+        let managedHost = hostConnection?.launch == .managed
         do {
             if let preview {
                 // 隔离预览：不读真实配置，不创建采集、记忆生成与任何模型客户端。
@@ -239,6 +251,9 @@ final class AppModel {
             case .databaseUnusable: throw Startup.databaseUnusable
             case .fresh, .current: break
             }
+            // 一体形态：Host 原地接管并持有主数据库（ADR-0019）；同一个文件不能同时由两个进程写，App 到此为止不打开它。
+            // 旧版（v0.2.x）数据的迁移仍由上面的 Swift 升级流程先完成。
+            if managedHost { throw Startup.hostOwnsDatabase }
             // 按当前格式重写配置文件（补上新增的段；首次启动时记下按系统首选语言定的记忆语言，之后不再跟随系统）。
             // 配置读取出错时不写，避免覆盖原文件。
             if loaded.error == nil { try? ConfigStore.save(config, to: resolved.config) }
@@ -299,6 +314,8 @@ final class AppModel {
             AmaiLog.logger("app").info("memory preview mode")
         } catch Startup.awaitingUpgrade {
             AmaiLog.logger("app").notice("legacy data found; waiting for the in-app upgrade before starting any service")
+        } catch Startup.hostOwnsDatabase {
+            AmaiLog.logger("app").notice("the main database belongs to the managed Amai Host; not opening it in the app")
         } catch Startup.databaseUnusable {
             startupError = String(localized: "主数据库无法打开，Amai 暂时不能记录。原文件已原样保留，请查看运行状态或重新启动")
             AmaiLog.logger("app").error("main database exists but cannot be opened")
@@ -487,6 +504,9 @@ final class AppModel {
             Task { await self.syncAssistantAccess() }
         }
         startPolling()
+        if managedHost, startupError == nil, upgrade == nil, let paths, let layout = hostConnection?.managedLayout {
+            startHostSupervisor(layout: layout, paths: paths, memory: config.memory.rootURL)
+        }
         // 预览模式不联网检查更新；`--preview-update <版本>` 只用来在预览中查看"有新版本"时的菜单栏与菜单。
         if preview == nil {
             updates.start()
@@ -630,6 +650,73 @@ final class AppModel {
         await coordinator?.stop()
         // 采集停了之后再停图像队列：还没脱敏的画面随之丢弃（文字已经入库，那些感知数据没有图像）。
         await windowIngest?.stop()
+        // 最后停 Host 与推理服务（SIGTERM，等它们优雅关闭）：一体形态下退出 App 即停止全部后台处理。
+        await hostSupervisor?.stop()
+    }
+
+    // MARK: - Host 进程（阶段 5，一体形态）
+
+    private func startHostSupervisor(layout: ManagedHostLayout, paths: AmaiPaths, memory: URL) {
+        var configuration = HostSupervisor.Configuration(
+            layout: layout, executables: .bundled(), swiftRoot: paths.root, memoryDirectory: memory,
+            clientVersion: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0"
+        )
+        // 发布前验证用的变体包（com.amai.app.*）：Host 的凭据存在它自己的数据目录里，不进系统钥匙串。
+        configuration.secretsInFile = Self.keychainServicePrefix != "com.amai.app"
+        let supervisor = HostSupervisor(configuration: configuration) { [weak self] phase in
+            Task { @MainActor in self?.hostProcessPhaseChanged(phase) }
+        }
+        hostSupervisor = supervisor
+        // App 被系统终止、来不及走 quit() 的收尾时：至少把 SIGTERM 发出去（Host 自己会优雅关闭）。
+        NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: nil) { _ in
+            supervisor.terminateNow()
+        }
+        Task { await supervisor.start() }
+    }
+
+    private func hostProcessPhaseChanged(_ phase: HostSupervisor.Phase) {
+        hostProcessPhase = phase
+        switch phase {
+        case .running(let handshake):
+            AmaiLog.logger("app").notice("amai-host \(handshake.hostVersion, privacy: .public) is ready (protocol \(handshake.protocolVersion))")
+            // Host 刚起来：读一次它的设置并同步助手授权（启动时的那一次在 Host 就绪之前，读不到）。
+            Task {
+                await refreshHostSettings()
+                await syncAssistantAccess()
+            }
+        case .failed(let failure):
+            AmaiLog.logger("app").error("amai-host is not running: \(String(describing: failure), privacy: .public)")
+        case .restarting(let attempt, let delay, let reason):
+            AmaiLog.logger("app").error("amai-host exited (\(reason, privacy: .public)); restart \(attempt) in \(delay)s")
+        default:
+            break
+        }
+    }
+
+    /// 菜单里的 Host 进程问题。沿用阶段 4 的"连不上 Amai Host"，后面说明原因。
+    var hostProcessIssue: String? {
+        let unreachable = String(localized: "连不上 Amai Host。")
+        switch hostProcessPhase {
+        case .idle, .starting, .running, .stopped:
+            return nil
+        case .adopting:
+            return String(localized: "正在把现有的记录交给 Amai Host，完成之前暂时看不到记忆。")
+        case .restarting(let attempt, _, _):
+            return unreachable + String(localized: "正在重新启动（第 \(attempt) 次）。")
+        case .failed(let failure):
+            switch failure {
+            case .missingExecutable:
+                return unreachable + String(localized: "安装不完整，请重新安装 Amai。")
+            case .adoption:
+                return unreachable + String(localized: "接管现有数据没有完成，数据保持原样。")
+            case .databaseInUse:
+                return unreachable + String(localized: "主数据库正被其他程序使用（另一个 Amai 或外部 MCP 客户端），退出它们后重新启动 Amai。")
+            case .incompatible(let handshake):
+                return unreachable + String(localized: "Host 的版本（\(handshake.hostVersion)）与这个 App 不兼容。")
+            case .rejected:
+                return unreachable + String(localized: "Host 拒绝启动。")
+            }
+        }
     }
 
     /// 菜单中的"更新到 vX"。Homebrew 安装的副本：确认后收尾退出，由独立的 shell 升级并重新打开；
@@ -1775,6 +1862,9 @@ final class AppModel {
         }
         if let hostSettingsError {
             list.append(AppIssue(id: "host-settings", message: hostSettingsError, action: .openSettings))
+        }
+        if let hostProcessIssue {
+            list.append(AppIssue(id: "host-process", message: hostProcessIssue, action: .relaunch))
         }
         return list
     }

@@ -9,9 +9,20 @@ import Foundation
 /// | Host 的数据目录（本地令牌、运行信息在这里） | `hostDataDirectory` | `AMAI_HOST_DATA_DIR` |
 /// | Host 的 Unix socket | `hostSocket` | `AMAI_HOST_SOCKET` |
 /// | 设备身份 | `hostAuth`：`device`（默认）或 `local` | `AMAI_HOST_AUTH` |
+/// | 谁启动 Host | `hostLaunch`：`managed` 或 `external` | `AMAI_HOST_LAUNCH` |
 ///
-/// 数据目录与 socket 的默认值与 `amai-host serve` 相同：`~/Library/Application Support/Amai-Host` 与其中的 `host.sock`。
+/// 阶段 5（一体形态）起缺省是 `managed`：App 从自己的包里启动并监管 `amai-host` 与 `amai-inference`（`HostSupervisor`），
+/// Host 原地接管 Swift 应用的 `store/`，位置由 `ManagedHostLayout` 推导（App 与 amai-mcp 相同）。
+/// 显式给出了数据目录或 socket（开发与测试连接一个手工启动的 Host）时缺省是 `external`：App 不启动任何进程，
+/// 数据目录与 socket 的默认值与 `amai-host serve` 相同（`~/Library/Application Support/Amai-Host` 与其中的 `host.sock`）。
 public struct HostConnectionSettings: Equatable, Sendable {
+    public enum Launch: String, Equatable, Sendable {
+        /// App 启动并监管同机的 Host（一体形态）。
+        case managed
+        /// Host 由别人启动（开发、测试、独立部署）；App 只连接。
+        case external
+    }
+
     public enum Auth: String, Equatable, Sendable {
         case device
         case local
@@ -20,11 +31,16 @@ public struct HostConnectionSettings: Equatable, Sendable {
     public var socketPath: String
     public var dataDirectory: URL
     public var auth: Auth
+    public var launch: Launch
+    /// `managed` 时的完整布局（推理服务、运行文件、日志）；`external` 时为 nil。
+    public var managedLayout: ManagedHostLayout?
 
-    public init(socketPath: String, dataDirectory: URL, auth: Auth) {
+    public init(socketPath: String, dataDirectory: URL, auth: Auth, launch: Launch = .external, managedLayout: ManagedHostLayout? = nil) {
         self.socketPath = socketPath
         self.dataDirectory = dataDirectory
         self.auth = auth
+        self.launch = launch
+        self.managedLayout = managedLayout
     }
 
     /// App 的偏好域。amai-mcp 由外部 Agent 启动、不在 App 的进程里，按这个域读 App 的设置。
@@ -51,11 +67,21 @@ public struct HostConnectionSettings: Equatable, Sendable {
         }
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             ?? URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library/Application Support")
-        let dataDirectory = value("hostDataDirectory", "AMAI_HOST_DATA_DIR").map { URL(fileURLWithPath: ($0 as NSString).expandingTildeInPath) }
-            ?? support.appendingPathComponent("Amai-Host", isDirectory: true)
-        let socket = value("hostSocket", "AMAI_HOST_SOCKET").map { ($0 as NSString).expandingTildeInPath }
-            ?? dataDirectory.appendingPathComponent("host.sock").path
+        let explicitDirectory = value("hostDataDirectory", "AMAI_HOST_DATA_DIR")
+        let explicitSocket = value("hostSocket", "AMAI_HOST_SOCKET")
         let auth = value("hostAuth", "AMAI_HOST_AUTH").flatMap(Auth.init(rawValue:)) ?? .device
-        return HostConnectionSettings(socketPath: socket, dataDirectory: dataDirectory, auth: auth)
+        let launch = value("hostLaunch", "AMAI_HOST_LAUNCH").flatMap(Launch.init(rawValue:))
+            ?? (explicitDirectory == nil && explicitSocket == nil ? .managed : .external)
+        if launch == .managed {
+            let layout = ManagedHostLayout(supportRoot: support.appendingPathComponent("Amai", isDirectory: true))
+            return HostConnectionSettings(
+                socketPath: layout.hostSocketPath, dataDirectory: layout.dataDirectory, auth: auth, launch: .managed, managedLayout: layout
+            )
+        }
+        let dataDirectory = explicitDirectory.map { URL(fileURLWithPath: ($0 as NSString).expandingTildeInPath) }
+            ?? support.appendingPathComponent("Amai-Host", isDirectory: true)
+        let socket = explicitSocket.map { ($0 as NSString).expandingTildeInPath }
+            ?? dataDirectory.appendingPathComponent("host.sock").path
+        return HostConnectionSettings(socketPath: socket, dataDirectory: dataDirectory, auth: auth, launch: .external)
     }
 }
