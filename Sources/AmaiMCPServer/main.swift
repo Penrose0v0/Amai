@@ -13,9 +13,32 @@ import MCP
 //   amai-mcp --memory-source markdown|database
 //                               记忆与活动从哪里读；缺省跟随记忆的真相（正式切换之后是 database）
 //
+// 开关 hostReadPath 打开时（App 的偏好或 AMAI_HOST_READ_PATH=1）amai-mcp 换成 Host 的薄转发（`HostForwarding`）：
+// 进程换成 `amai-host mcp`，按这个客户端的令牌连 Host 的对外 MCP。只在转发时有意义的参数：
+//   --token-file <路径>        这个客户端的令牌（缺省 <Host 数据目录>/mcp-tokens/<客户端名>.token）
+//   --host-binary <路径>       amai-host 的位置（缺省：同目录、PATH）
+//   --in-process               开关打开也用进程内的实现（诊断用）
+//
 // stdout 只用于 MCP 消息；诊断信息写 stderr。
 
 let arguments = CommandLine.arguments
+
+switch HostForwarding.plan(
+    arguments: arguments, environment: ProcessInfo.processInfo.environment,
+    defaults: UserDefaults(suiteName: HostForwarding.appDefaultsDomain) ?? .standard,
+    executablePath: Bundle.main.executablePath ?? arguments[0]
+) {
+case .inProcess:
+    break
+case .forward(let executable, let forwardArguments, let environment):
+    let failure = HostForwarding.exec(executable: executable, arguments: forwardArguments, environment: environment)
+    FileHandle.standardError.write(Data("amai-mcp: \(failure)\n".utf8))
+    exit(1)
+case .failure(let message):
+    FileHandle.standardError.write(Data("amai-mcp: \(message)\n".utf8))
+    exit(2)
+}
+
 let configURL: URL
 if let i = arguments.firstIndex(of: "--config"), i + 1 < arguments.count {
     configURL = URL(fileURLWithPath: (arguments[i + 1] as NSString).expandingTildeInPath)
