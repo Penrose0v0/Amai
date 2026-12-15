@@ -18,6 +18,8 @@ cd host && go vet ./... && go test ./...
 go build -o amai-host ./cmd/amai-host
 amai-host serve        # 启动。默认数据目录是 Amai-Host（不是 Swift 应用的 Amai），默认只开本机 Unix socket
 amai-host serve --memory-generation=off   # 本次进程不运行记忆生成（接管演练、截图比对）；设置表不变
+amai-host serve --exit-when-idle 10m      # 按需启动：没有连接、持续 10 分钟后自行退出（host.json 里 on_demand）
+amai-host mcp --token-file t --start-host --host-socket … [--app-lock …] [--swift-root …]   # App 不在时按需起只读的 Host
 amai-host pair         # 让运行中的 Host 生成配对码，打印地址、Host 证书指纹与配对码
 amai-host doctor       # 不含内容的诊断状态：完整性、水位与积压、缺口、墓碑确认、后台任务、备份、MCP、助手
 amai-host settings --mcp on --export-dir /abs/path   # 契约里还没有的 Host 设置（经运行中的 Host）
@@ -71,9 +73,13 @@ amai-host version
   在 Host 组装提示词时执行（屏幕上下文与检索到的记忆始终检测）。`GetSettings` / `UpdateSettings` 的 `assistant_status` 给出
   能不能用与原因（`internal/app/services.go` 的 `selectAssistantModel`）。设置表里这三项的键与 Swift `config.json` 的 `assistant` 段相同；
   Host 不读 `config.json`：接管之后是缺省值，由 Client 在设置页保存时写入（与记忆模型相同）。
+- 数据目录的锁：`serve`、`adoption`、回滚、离线恢复都先拿 `<数据目录>/host.lock` 的 flock（进程死亡时内核释放）；拿不到时
+  `serve` 与 `adoption` 以**退出码 3** 拒绝，什么都不打开。按需启动的 Host（`mcp --start-host` 起的 `serve --memory-generation=off
+  --exit-when-idle`）不运行记忆生成；App 的监管者启动时让它退出、等锁放开后才起自己的（docs/host-client-architecture.md §8.8）。
 - 摄入的 Client 一侧（阶段 5）在 Swift 的 `AmaiHostIngest`：持久化的发件箱、`HEAD` / `PUT /v1/blobs` 之后 `Submit`、逐条结论、连续确认、
   缺口声明（原因除 `capacity` / `retention` / `failure` 之外还有 `erased`：用户删除或墓碑命中的发件箱记录）、墓碑的清除与确认。
-  `HEAD /v1/blobs` 只看暂存：图像被批次引用之后就不在暂存里了，同一批里两个面引用同一个文件时第二个面会回"缺图"、Client 再传一次。
+  `HEAD /v1/blobs` 只看暂存：图像被批次引用之后就不在暂存里了。同一批里几个面引用同一个文件时，暂存留到最后一个引用才用掉
+  （`store.AttachImageKeepingUpload`），一次上传一轮附完。
   起真实 Host 的故障与对照测试在 `Tests/AmaiHostIngestTests`。
 - `PrivacyService.SyncAssistantGrants`：整体替换助手（`assistant`）的授权，一个事务（`store.SyncAssistantGrants`）。
 - `GetStatus` 的 `memory_generation.engine_readiness` 与 Swift 的 `AppModel.scanMemoryGeneration` 同样判断（本机模型看推理服务上有没有，
