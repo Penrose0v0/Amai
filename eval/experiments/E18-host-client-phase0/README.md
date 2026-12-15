@@ -52,7 +52,7 @@ Swift 参考实现：`SecretRedactor.redact` 与 `RuleCloudProhibitionDetector`�
 
 | 函数 | 不一致 | 原因 |
 |---|---|---|
-| `indexTerms`（写入索引的词） | 39 | 全部是 U+F882–U+F8D1 的 Apple 私用区码点：Swift 把它们当作字母或数字，Go 当作分隔符 |
+| `indexTerms`（写入索引的词） | 39 | 全部是私用区的码点（已逐个确认的 35 个：U+F882、F89A–F89E、F8A2–F8A7、F8B8、F8C1–F8D6；其余 4 个没有逐个列出）：Swift 把它们当作字母或数字，Go 当作分隔符 |
 | `queryTerms`、`queryPhrases` | 99 | 上面的 39 条，加 60 条 Unicode 16 新增的组合字符：`String.count`（字形簇个数）在 Swift 与 Go 的 `rivo/uniseg`（Unicode 15）里结果不同，只影响"词是否短于两个字符"的判断 |
 
 结论：对所有非私用区的已分配码点，写入索引的词逐字节一致。接管数据库时仍建议重建全文索引（成本低，且不必依赖这条结论）。
