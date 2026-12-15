@@ -51,6 +51,23 @@ import Testing
         #expect(HostForwarding.clientName(nil) == "default")
     }
 
+    /// 一体形态（没有显式给出 Host 的位置）：令牌在 App 管理的 Host 的数据目录（<Application Support>/Amai/store）里，
+    /// amai-host 只用包里与 amai-mcp 同目录的那一份，不去 PATH 里找另一个版本。
+    @Test func managedHostUsesTheBundledBinaryAndTheStoreDirectory() {
+        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        let store = support.appendingPathComponent("Amai/store").path
+        let token = store + "/mcp-tokens/claude.token"
+        let environment = ["AMAI_HOST_READ_PATH": "1", "PATH": "/usr/local/bin"]
+        #expect(Self.plan(["--client", "claude"], environment: environment, files: [token], executables: ["/opt/amai/amai-host"]) == .forward(
+            executable: "/opt/amai/amai-host", arguments: ["/opt/amai/amai-host", "mcp", "--token-file", token],
+            environment: ["AMAI_HOST_DATA_DIR": store]
+        ))
+        guard case .failure = Self.plan(["--client", "claude"], environment: environment, files: [token], executables: ["/usr/local/bin/amai-host"]) else {
+            Issue.record("a managed host must not fall back to an amai-host on PATH")
+            return
+        }
+    }
+
     @Test func switchOnWithoutTokenOrHostFailsInsteadOfFallingBack() {
         let environment = ["AMAI_HOST_READ_PATH": "1", "AMAI_HOST_DATA_DIR": "/data/host"]
         guard case .failure(let message) = Self.plan(["--client", "claude"], environment: environment, executables: ["/opt/amai/amai-host"]) else {
