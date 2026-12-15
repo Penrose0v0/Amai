@@ -12,7 +12,8 @@ import AmaiSealing
 /// 把事后识别挪到设备侧之后，写进主数据库的内容必须与挪动之前**完全相同**。
 ///
 /// 做法：同一份合成批次流（文字、辅助功能、图像、事后识别、重复、墓碑、没有检测器、脱敏失败、旧缓冲供数的图像）
-/// 经正式的入库路径写进一个新库，逐表导出所有行（含自增主键：插入顺序是确定的），图像文件按字节的 SHA-256 比较，
+/// 经正式的入库路径写进一个新库，逐表导出所有行（含自增主键：插入顺序是确定的），图像文件按字节的 SHA-256 比较
+/// （字节不同时按解码后的像素与遮挡区域比较，见 `storeContentsMatchTheRecording` 里的说明），
 /// 与改动之前录下的 `Fixtures/ingest-equivalence.json` 逐项比较。各环节的统计数字也一并比较。
 ///
 /// 录制（只在改动之前的提交上做过一次）：`AMAI_RECORD_INGEST_FIXTURE=1 swift test --build-system native --filter IngestEquivalence`。
@@ -40,8 +41,11 @@ struct IngestEquivalenceTests {
         let recorded = try #require(
             try JSONSerialization.jsonObject(with: Data(contentsOf: Self.fixture)) as? [String: Any], "fixture missing"
         )
-        // 图像文件的字节取决于系统的 HEIC 编码器。录制时的系统版本与现在不同时，图像的字节与大小不比较（只比较其余一切）。
-        let sameOS = (recorded["os"] as? String) == (current["os"] as? String)
+        // 图像文件的字节不是确定的：ImageIO 的 HEIC 编码走 VideoToolbox，硬件编码器（AVE）建不起会话时退回软件编码器
+        // （VCPHEVC），两者各自确定、但输出不同（机器负载高、媒体引擎被占用时发生）。所以文件字节不同时，改为比较解码后的像素：
+        // `blob.hash`（脱敏之后、编码之前的像素摘要）仍然逐字节比较，它证明送进编码器的像素与录制时完全相同；
+        // 文件本身与录制时的那份（`Fixtures/ingest-equivalence-images/<录制的 SHA-256>.heic`）解码后必须尺寸相同、
+        // 像素在有损编码的误差之内，并且录制图里涂黑的区域在这份里仍是黑的（`DecodedImageComparison`）。
         var differences: [String] = []
         // 统计是值的文字描述；类型换了所在模块（如 `ImageWithheldReason` 从 AmaiStore 移到 AmaiCore）时描述里的模块名会变，比较时去掉。
         func normalized(_ text: String?) -> String? {
@@ -66,10 +70,19 @@ struct IngestEquivalenceTests {
             if left.count != right.count { differences.append("\(name): \(left.count) rows recorded, \(right.count) now") }
             for (index, (x, y)) in zip(left, right).enumerated() {
                 comparedRows += 1
+                var imageChecked = false
                 for (column, (u, v)) in zip(columns, zip(x, y)) {
-                    if !sameOS, name == "blob", ["bytes", "path"].contains(column) { continue }
                     let s = DatabaseDump.describe(u), t = DatabaseDump.describe(v)
-                    if s != t { differences.append("\(name)[\(index)].\(column): recorded \(s), now \(t)") }
+                    if s == t { continue }
+                    if name == "blob", ["bytes", "path"].contains(column) {
+                        // 文件不同：按解码后的像素比较一次（路径与大小两列共用这一次的结论）。
+                        if !imageChecked, let problem = Self.imageProblem(recordedRow: x, currentRow: y, columns: columns, directory: dir) {
+                            differences.append("blob[\(index)]: \(problem)")
+                        }
+                        imageChecked = true
+                        continue
+                    }
+                    differences.append("\(name)[\(index)].\(column): recorded \(s), now \(t)")
                 }
             }
         }
@@ -77,6 +90,181 @@ struct IngestEquivalenceTests {
         // 防止比较本身失效：这份批次流应当写下相当数量的行与图像。
         #expect(comparedRows > 200)
         #expect((recordedTables["blob"]?["rows"] as? [[Any]])?.count ?? 0 >= 3)
+    }
+
+    static let referenceImages = fixture.deletingLastPathComponent().appendingPathComponent("ingest-equivalence-images")
+
+    /// 一行图像的文件与录制时不同：录制时的那份文件（按录制的字节摘要找）与这次写下的文件解码后比较。nil 表示等价。
+    static func imageProblem(recordedRow: [Any], currentRow: [Any], columns: [String], directory: URL) -> String? {
+        guard let pathIndex = columns.firstIndex(of: "path"), let idIndex = columns.firstIndex(of: "id"),
+              let recordedPath = recordedRow[pathIndex] as? String, recordedPath.hasPrefix("file:"),
+              let id = currentRow[idIndex] as? Int64
+        else { return "unexpected blob row shape" }
+        let digest = recordedPath.split(separator: ":")[1]
+        guard let reference = try? Data(contentsOf: referenceImages.appendingPathComponent("\(digest).heic")) else {
+            return "no reference image for recorded file \(digest)"
+        }
+        guard let db = try? DatabaseDump.open(directory),
+              let path = (try? DatabaseDump.query(db, "SELECT path FROM blob WHERE id = \(id)"))?.first?.first as? String
+        else { return "blob \(id) has no path" }
+        defer { sqlite3_close(db) }
+        guard let current = try? Data(contentsOf: directory.appendingPathComponent("blobs").appendingPathComponent(path)) else {
+            return "image file of blob \(id) is missing"
+        }
+        return DecodedImageComparison.problem(reference: reference, candidate: current).map { "image file differs from the recording: \($0)" }
+    }
+
+    @Test("the reference images are the recorded files byte for byte")
+    func referenceImagesAreTheRecording() throws {
+        let recorded = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: Self.fixture)) as? [String: Any])
+        let rows = try #require(((recorded["tables"] as? [String: Any])?["blob"] as? [String: Any])?["rows"] as? [[String]])
+        #expect(rows.count == 4)
+        for row in rows {
+            let digest = row[2].split(separator: ":")[1]
+            let data = try Data(contentsOf: Self.referenceImages.appendingPathComponent("\(digest).heic"))
+            #expect(SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined() == String(digest))
+            // 录制的四张图都有涂黑的区域（`redaction_state` 为 masked）：遮挡检查确实有东西可查。
+            #expect(row[7] == "t:masked")
+            let pixels = try #require(DecodedImageComparison.pixels(data))
+            #expect(!DecodedImageComparison.maskInterior(of: pixels).isEmpty)
+        }
+    }
+
+    /// 比较本身的检验强度：软件编码器写出的真实变体被接受；涂黑区域露出内容、画面被改动、尺寸不同都被拒绝。
+    @Test("decoded comparison accepts the other encoder's output and rejects unmasked or altered images")
+    func decodedComparisonStrength() throws {
+        let variants = Self.referenceImages.appendingPathComponent("variants")
+        let names = try FileManager.default.contentsOfDirectory(atPath: variants.path).filter { $0.hasSuffix("-software.heic") }
+        #expect(names.count >= 2)
+        for name in names {
+            let reference = try Data(contentsOf: Self.referenceImages.appendingPathComponent(name.replacingOccurrences(of: "-software", with: "")))
+            let variant = try Data(contentsOf: variants.appendingPathComponent(name))
+            #expect(reference != variant, "the variant must really be a different encoding")
+            #expect(DecodedImageComparison.problem(reference: reference, candidate: variant) == nil)
+
+            let image = try #require(ImageCodec.decode(variant))
+            let referencePixels = try #require(DecodedImageComparison.pixels(reference))
+            let mask = try #require(DecodedImageComparison.maskBounds(of: referencePixels))
+            // 涂黑区域中间露出一小块内容（一行文字的大小）。
+            let leaked = try #require(Self.painted(image, rect: CGRect(x: mask.midX - 10, y: mask.midY - 3, width: 20, height: 6), gray: 0.6))
+            #expect(DecodedImageComparison.problem(reference: reference, candidate: leaked)?.contains("masked") == true)
+            // 画面的上半部分被换掉（遮挡区域不受影响）。
+            let altered = try #require(Self.painted(image, rect: CGRect(x: 0, y: 0, width: image.width, height: image.height / 3), gray: 0.5, avoiding: mask))
+            #expect(DecodedImageComparison.problem(reference: reference, candidate: altered) != nil)
+            // 尺寸不同。
+            let half = try #require(ImageCodec.downscaled(image, maxHeight: image.height / 2))
+            let resized = try #require(ImageCodec.png(half))
+            #expect(DecodedImageComparison.problem(reference: reference, candidate: resized)?.contains("size") == true)
+        }
+    }
+
+    /// 在图像上画一块灰色（坐标以左上角为原点），编成 PNG（无损，不再引入编码误差）。
+    static func painted(_ image: CGImage, rect: CGRect, gray: CGFloat, avoiding: CGRect? = nil) -> Data? {
+        guard let context = CGContext(
+            data: nil, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: 0,
+            space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+        ) else { return nil }
+        context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+        context.setFillColor(gray: gray, alpha: 1)
+        let flip = { (r: CGRect) in CGRect(x: r.minX, y: CGFloat(image.height) - r.maxY, width: r.width, height: r.height) }
+        context.fill(flip(rect))
+        if let avoiding {
+            context.saveGState()
+            context.clip(to: flip(avoiding))
+            context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+            context.restoreGState()
+        }
+        return context.makeImage().flatMap { ImageCodec.png($0) }
+    }
+}
+
+/// 两份图像解码后的比较：同一幅已脱敏的画面经不同的 HEIC 编码器编码，解码后应当只差有损编码的误差，
+/// 而且录制图里涂黑的区域（凭据行、密码框、可见范围之外的画布）在另一份里也必须是黑的。
+///
+/// 阈值的依据：同一张图经硬件（AVE）与软件（VCPHEVC）编码器各编一次，解码后逐通道最大差 41、平均差 1.4；
+/// 涂黑区域内部（离边缘至少 2 像素）在另一份里的最大亮度 12。露出内容的区域亮度在 128 以上（合成画面的蓝色通道恒为 0.5）。
+enum DecodedImageComparison {
+    static let maxChannelDelta = 64
+    static let maxMeanDelta = 3.0
+    /// 录制图里"黑"的上限，与另一份在这些位置允许的最大亮度。
+    static let blackLevel = 8
+    static let maskLeakLimit = 24
+    /// 只检查涂黑区域的内部：边缘几个像素受块效应影响。
+    static let maskMargin = 2
+
+    struct Pixels {
+        let width: Int, height: Int
+        let rgba: [UInt8]
+        func level(_ index: Int) -> Int { Int(max(rgba[index * 4], rgba[index * 4 + 1], rgba[index * 4 + 2])) }
+    }
+
+    static func pixels(_ data: Data) -> Pixels? {
+        guard let image = ImageCodec.decode(data), let space = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
+        let width = image.width, height = image.height
+        var buffer = [UInt8](repeating: 0, count: width * height * 4)
+        let drawn = buffer.withUnsafeMutableBytes { raw -> Bool in
+            guard let context = CGContext(
+                data: raw.baseAddress, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4, space: space,
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            ) else { return false }
+            context.setBlendMode(.copy)
+            context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+            return true
+        }
+        return drawn ? Pixels(width: width, height: height, rgba: buffer) : nil
+    }
+
+    /// 录制图里涂黑区域的内部（离非黑像素至少 `maskMargin`）。
+    static func maskInterior(of reference: Pixels) -> [Int] {
+        // 可分离的腐蚀：先按行、再按列，各用前缀和数窗口里非黑像素的个数。
+        let w = reference.width, h = reference.height, m = maskMargin
+        guard w > 2 * m, h > 2 * m else { return [] }
+        var rowEroded = [Bool](repeating: false, count: w * h)
+        var prefix = [Int](repeating: 0, count: max(w, h) + 1)
+        for y in 0..<h {
+            for x in 0..<w { prefix[x + 1] = prefix[x] + (reference.level(y * w + x) > blackLevel ? 1 : 0) }
+            for x in m..<(w - m) where prefix[x + m + 1] == prefix[x - m] { rowEroded[y * w + x] = true }
+        }
+        var interior: [Int] = []
+        for x in m..<(w - m) {
+            for y in 0..<h { prefix[y + 1] = prefix[y] + (rowEroded[y * w + x] ? 0 : 1) }
+            for y in m..<(h - m) where prefix[y + m + 1] == prefix[y - m] { interior.append(y * w + x) }
+        }
+        return interior.sorted()
+    }
+
+    /// 涂黑区域内部的外接矩形（左上角为原点；测试用来在遮挡区域里制造"露出"）。
+    static func maskBounds(of reference: Pixels) -> CGRect? {
+        let interior = maskInterior(of: reference)
+        guard !interior.isEmpty else { return nil }
+        // 取第一段连续的行：遮挡区域是矩形，找包含第一个内部像素的那一块。
+        let first = interior[0], w = reference.width
+        let set = Set(interior)
+        var x1 = first % w, y1 = first / w
+        while set.contains(y1 * w + x1 + 1) { x1 += 1 }
+        while set.contains((y1 + 1) * w + first % w) { y1 += 1 }
+        return CGRect(x: first % w, y: first / w, width: x1 - first % w + 1, height: y1 - first / w + 1)
+    }
+
+    /// nil 表示等价；否则是第一条不符的原因。
+    static func problem(reference: Data, candidate: Data) -> String? {
+        guard let a = pixels(reference) else { return "reference does not decode" }
+        guard let b = pixels(candidate) else { return "image does not decode" }
+        guard a.width == b.width, a.height == b.height else { return "size \(b.width)x\(b.height), recorded \(a.width)x\(a.height)" }
+        var maxDelta = 0, total = 0
+        for index in a.rgba.indices where index % 4 != 3 {
+            let delta = abs(Int(a.rgba[index]) - Int(b.rgba[index]))
+            maxDelta = max(maxDelta, delta)
+            total += delta
+        }
+        let mean = Double(total) / Double(a.width * a.height * 3)
+        let interior = maskInterior(of: a)
+        let leak = interior.map(b.level).max() ?? 0
+        if leak > maskLeakLimit { return "masked area shows content (level \(leak) in \(interior.count) masked pixels)" }
+        if maxDelta > maxChannelDelta || mean > maxMeanDelta {
+            return "pixels differ beyond lossy-coding error (max \(maxDelta), mean \(String(format: "%.2f", mean)))"
+        }
+        return nil
     }
 }
 
@@ -364,13 +552,20 @@ enum DatabaseDump {
     /// 文字超过这个长度时只记 SHA-256 与长度（超长内容的截断另有断言覆盖）。
     static let inlineLimit = 200
 
-    static func read(directory: URL) throws -> [String: Any] {
-        let fm = FileManager.default
-        let file = try #require(try fm.contentsOfDirectory(atPath: directory.path).first { $0.hasSuffix(".sqlite") })
+    /// 只读打开目录里的主数据库。调用方负责 `sqlite3_close`。
+    static func open(_ directory: URL) throws -> OpaquePointer {
+        let file = try #require(try FileManager.default.contentsOfDirectory(atPath: directory.path).first { $0.hasSuffix(".sqlite") })
         var handle: OpaquePointer?
         guard sqlite3_open_v2(directory.appendingPathComponent(file).path, &handle, SQLITE_OPEN_READONLY, nil) == SQLITE_OK, let db = handle else {
+            sqlite3_close(handle)
             throw CocoaError(.fileReadUnknown)
         }
+        return db
+    }
+
+    static func read(directory: URL) throws -> [String: Any] {
+        let fm = FileManager.default
+        let db = try open(directory)
         defer { sqlite3_close(db) }
         let master = try query(db, "SELECT name, sql FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name")
         let virtual = master.compactMap { row -> String? in
