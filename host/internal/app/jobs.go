@@ -39,6 +39,7 @@ const (
 	defaultBackupKeep   = 7
 	defaultBackupEvery  = 24 * time.Hour
 	defaultInitialDelay = time.Minute
+	defaultBackupDelay  = 15 * time.Minute
 	defaultWatchEvery   = 30 * time.Second
 )
 
@@ -68,7 +69,7 @@ func (h *Host) registerJobs() error {
 		{Name: jobDeletionWatch, InitialDelay: watch, Interval: watch, Run: h.watchDeletions},
 	}
 	if h.cfg.Backup.Dir != "" {
-		list = append(list, jobs.Job{Name: jobBackup, InitialDelay: initial, Interval: backupCheckInterval, Jitter: time.Minute, Run: h.scheduledBackup})
+		list = append(list, h.backupJob())
 	}
 	for _, job := range list {
 		if err := h.Jobs.Add(job); err != nil {
@@ -76,6 +77,15 @@ func (h *Host) registerJobs() error {
 		}
 	}
 	return nil
+}
+
+// backupJob 是定时备份：启动后等 BackupDelay（缺省 15 分钟）才第一次检查，之后每小时检查一次。
+func (h *Host) backupJob() jobs.Job {
+	delay := h.cfg.Jobs.BackupDelay
+	if delay <= 0 {
+		delay = defaultBackupDelay
+	}
+	return jobs.Job{Name: jobBackup, InitialDelay: delay, Interval: backupCheckInterval, Jitter: time.Minute, Run: h.scheduledBackup}
 }
 
 func (h *Host) closeInterruptedRuns(ctx context.Context) error {

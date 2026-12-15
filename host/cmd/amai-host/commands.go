@@ -448,10 +448,24 @@ func runBackup(args []string, stdout, stderr io.Writer, getenv func(string) stri
 			fmt.Fprintln(stderr, "amai-host backup: Host 在运行：备份写到它启动配置里的备份目录，--dir 不可用")
 			return 2
 		}
-		if err := local.call(http.MethodPost, "/v1/admin/backups", nil, &info); err != nil {
+		// 手动备份是 Host 上的异步任务：开始之后按任务编号查询，直到结束（大的数据目录要几分钟，不受单个请求的超时限制）。
+		var task app.BackupTask
+		if err := local.call(http.MethodPost, "/v1/admin/backups", nil, &task); err != nil {
 			fmt.Fprintf(stderr, "amai-host backup: %v\n", err)
 			return 1
 		}
+		for task.State == app.BackupTaskRunning {
+			time.Sleep(time.Second)
+			if err := local.call(http.MethodGet, "/v1/admin/backups/tasks/"+task.ID, nil, &task); err != nil {
+				fmt.Fprintf(stderr, "amai-host backup: %v\n", err)
+				return 1
+			}
+		}
+		if task.State != app.BackupTaskSucceeded || task.Backup == nil {
+			fmt.Fprintf(stderr, "amai-host backup: 备份失败（%s）\n", task.ErrorCategory)
+			return 1
+		}
+		info = *task.Backup
 	} else {
 		if dir == "" {
 			fmt.Fprintln(stderr, "amai-host backup: 没有备份目录（--dir 或启动配置里的 backup_dir）")

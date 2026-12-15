@@ -122,6 +122,9 @@ type JobsConfig struct {
 	InitialDelay time.Duration
 	// WatchInterval：检查"有没有新的删除"的间隔（检索索引的清理、删除后的备份）；为 0 时取 30 秒。
 	WatchInterval time.Duration
+	// BackupDelay：定时备份第一次检查之前的等待；为 0 时取 15 分钟。启动时不立即备份：那时正有启动导出、设备补传与界面的
+	// 首次读取，一份备份要读整个数据库与全部图像。
+	BackupDelay time.Duration
 }
 
 // Config 是启动一个 Host 所需的全部配置（已经由调用方从文件、环境变量与命令行合并好）。
@@ -220,6 +223,8 @@ type Host struct {
 	integrityFailed atomic.Bool
 	// backupMu 串行化定时备份、删除后的备份与手动备份。
 	backupMu chanMutex
+	// backupTasks：手动备份的异步任务（管理端点）。
+	backupTasks *backupTasks
 	// watchCursor 是删除观察的变更游标；-1 表示还没有开始。
 	watchCursor atomic.Int64
 
@@ -248,7 +253,7 @@ func Start(ctx context.Context, cfg Config) (*Host, error) {
 	if cfg.SocketPath == "" && cfg.TCPAddr == "" {
 		return nil, errors.New("app: neither a unix socket nor a TCP address is configured; nothing to listen on")
 	}
-	h := &Host{cfg: cfg, log: cfg.Logger, now: cfg.Now, backupMu: make(chanMutex, 1)}
+	h := &Host{cfg: cfg, log: cfg.Logger, now: cfg.Now, backupMu: make(chanMutex, 1), backupTasks: newBackupTasks()}
 	h.watchCursor.Store(-1)
 	if cfg.ExitWhenIdle > 0 {
 		clock := cfg.Now
@@ -812,6 +817,10 @@ func (h *Host) stop(ctx context.Context) error {
 		if err := h.Jobs.Stop(ctx); err != nil {
 			errs = append(errs, err)
 		}
+	}
+	// 进行中的手动备份：取消（生成到一半的目录由 backup.Create 删掉），在关掉存储之前等它结束。
+	if h.backupTasks != nil {
+		h.backupTasks.stop(ctx)
 	}
 	if h.Transport != nil {
 		if err := h.Transport.Shutdown(ctx); err != nil {

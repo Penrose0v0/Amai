@@ -4,8 +4,15 @@
 //
 //	amai.sqlite        主数据库的快照（VACUUM INTO：一个事务一致的视图）
 //	assistant.sqlite   助手的对话记录的快照（不可重建，所以一起备份）
-//	blobs/<路径>       快照引用的图像文件：快照生成**之后**复制，复制期间暂停处理待删清单
+//	blobs/<路径>       快照引用的图像文件：快照生成**之后**放进来，期间暂停处理待删清单
 //	manifest.json      清单：快照与每个图像文件的哈希、备份时刻的墓碑编号、各发件流的确认水位
+//
+// 图像怎么放进来（placeImage）：先 clone（APFS 的 clonefile，写时复制），不支持时（非 APFS）硬链接，跨卷时逐字节复制。
+// clone 与硬链接都不占额外空间，几秒钟完成（逐个复制在 7 万张、5.3 GB 的规模上要 7 分多钟、每份 6.4 GB）。
+// 硬链接安全的前提：图像文件按内容落盘后从不原地修改（写入是"临时文件 → 同步 → 改名"，删除是 unlink），
+// 数据目录里的文件被删除时备份里的链接仍保有内容——这正是备份要的，内容随备份按保留期限轮换才消失（B7）。
+// 与硬链接相比 clone 是独立的文件（权限与扩展属性不共享，原地修改也不会波及备份），所以优先。
+// 同一个卷上的 clone 与硬链接防的是误删与逻辑损坏，不防磁盘损坏；要防后者，把备份目录放到另一个卷上（那时逐个复制）。
 //
 // 不在备份里的：凭据（Host 的私钥、本地令牌、API Key 在系统凭据存储里）、墓碑日志（恢复时用**当前的**日志，
 // 不随备份回退）、可重建的索引（全文索引在恢复后重建，检索索引与向量删掉后按需重建）。
@@ -103,6 +110,15 @@ type Result struct {
 	// Pruned：按保留份数删掉的旧备份。
 	Pruned   []string
 	Duration time.Duration
+	// Placement：图像文件各用哪种方式放进备份（clone、硬链接、复制）的个数。
+	Placement Placement
+}
+
+// Placement 是图像文件放进备份的方式的计数。
+type Placement struct {
+	Cloned int `json:"cloned"`
+	Linked int `json:"linked"`
+	Copied int `json:"copied"`
 }
 
 // Create 生成一份备份。chat 可以为 nil（没有对话记录）。
@@ -178,18 +194,27 @@ func Create(ctx context.Context, st *store.Store, chat *store.ChatSessions, opts
 		return result, err
 	}
 	imageRoot := st.ImageDirectory()
+	var placement Placement
 	for _, f := range files {
 		if err := ctx.Err(); err != nil {
 			return result, err
 		}
 		target := filepath.Join(partial, ImagesDirectory, filepath.FromSlash(f.Path))
-		sum, n, err := copyFile(filepath.Join(imageRoot, filepath.FromSlash(f.Path)), target)
+		sum, n, how, err := placeImage(filepath.Join(imageRoot, filepath.FromSlash(f.Path)), target)
 		if errors.Is(err, os.ErrNotExist) {
 			manifest.MissingImages++
 			continue
 		}
 		if err != nil {
 			return result, err
+		}
+		switch how {
+		case placedByClone:
+			placement.Cloned++
+		case placedByLink:
+			placement.Linked++
+		default:
+			placement.Copied++
 		}
 		manifest.Images = append(manifest.Images, FileEntry{Path: ImagesDirectory + "/" + f.Path, SHA256: sum, Bytes: n})
 	}
@@ -225,7 +250,7 @@ func Create(ctx context.Context, st *store.Store, chat *store.ChatSessions, opts
 	}
 	done = true
 	_ = syncDir(opts.Dir)
-	result = Result{Path: final, Manifest: manifest, Duration: time.Since(started)}
+	result = Result{Path: final, Manifest: manifest, Duration: time.Since(started), Placement: placement}
 	if opts.Keep > 0 {
 		result.Pruned, err = Prune(opts.Dir, opts.Keep, "")
 		if err != nil {
@@ -237,7 +262,8 @@ func Create(ctx context.Context, st *store.Store, chat *store.ChatSessions, opts
 		bytes += image.Bytes
 	}
 	log.Info("backup created", "images", len(manifest.Images), "image_bytes", bytes, "database_bytes", manifest.Database.Bytes,
-		"missing_images", manifest.MissingImages, "pruned", len(result.Pruned), "duration_ms", result.Duration.Milliseconds())
+		"missing_images", manifest.MissingImages, "cloned", placement.Cloned, "linked", placement.Linked, "copied", placement.Copied,
+		"pruned", len(result.Pruned), "duration_ms", result.Duration.Milliseconds())
 	return result, nil
 }
 
@@ -401,6 +427,44 @@ func hashFile(path string) (string, int64, error) {
 		return "", 0, err
 	}
 	return hex.EncodeToString(hasher.Sum(nil)), n, nil
+}
+
+type placedBy int
+
+// cloneImage、linkImage 是 placeImage 用的 clone 与硬链接；测试换掉它们来走后面的分支。
+var (
+	cloneImage = cloneFile
+	linkImage  = os.Link
+)
+
+const (
+	placedByCopy placedBy = iota
+	placedByClone
+	placedByLink
+)
+
+// placeImage 把一个图像文件放进备份（做法与取舍见包注释）：clone → 硬链接 → 逐字节复制。返回内容的 SHA-256 与字节数
+// （clone 与硬链接之后从备份里的文件读出来算：清单记的是备份里实际有的内容）。源文件不存在时返回 os.ErrNotExist。
+func placeImage(src, dst string) (string, int64, placedBy, error) {
+	if err := os.MkdirAll(filepath.Dir(dst), 0o700); err != nil {
+		return "", 0, placedByCopy, err
+	}
+	how := placedByCopy
+	switch {
+	case cloneImage(src, dst) == nil:
+		how = placedByClone
+	case linkImage(src, dst) == nil:
+		how = placedByLink
+	default:
+		sum, n, err := copyFile(src, dst)
+		return sum, n, placedByCopy, err
+	}
+	sum, n, err := hashFile(dst)
+	if err != nil {
+		_ = os.Remove(dst)
+		return "", 0, how, err
+	}
+	return sum, n, how, nil
 }
 
 // copyFile 复制一个文件（权限 0600）并落盘，返回内容的 SHA-256 与字节数。目标已存在时失败。

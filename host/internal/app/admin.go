@@ -2,6 +2,7 @@ package app
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
@@ -22,7 +23,9 @@ import (
 // 管理端点（契约里还没有对应的 RPC；给本机命令行与已认证的 owner 用）。全部要求 owner 角色。
 //
 //	GET    /v1/admin/backups              列出备份（只有清单里的路径、哈希、序号与时间）
-//	POST   /v1/admin/backups              立即生成一份备份（写到启动配置里的备份目录）
+//	POST   /v1/admin/backups              开始一份手动备份（写到启动配置里的备份目录）：202 与任务（BackupTask）；
+//	                                      已有一份在进行时返回那一个
+//	GET    /v1/admin/backups/tasks/{id}   查询手动备份任务：running | succeeded（带备份的清单）| failed（带错误类别）
 //	GET    /v1/admin/mcp-tokens           列出对外 MCP 的令牌（不含令牌原文）
 //	POST   /v1/admin/mcp-tokens           为一个客户端签发令牌：{"client": "<名称>"}；令牌原文只在这次响应里出现
 //	DELETE /v1/admin/mcp-tokens/{id}      吊销一个令牌（立即生效）
@@ -98,11 +101,18 @@ func (h *Host) registerAdmin(mux *http.ServeMux, s *transport.Server) {
 		if h.cfg.Backup.Dir == "" {
 			return failed(http.StatusPreconditionFailed, "backup_not_configured")
 		}
-		result, err := h.CreateBackup(r.Context(), h.cfg.Backup.Dir, h.backupKeep())
-		if err != nil {
-			return failed(http.StatusInternalServerError, jobs.Category(err))
+		dir, keep := h.cfg.Backup.Dir, h.backupKeep()
+		task := h.backupTasks.start(h.now(), func(ctx context.Context) (backup.Result, error) {
+			return h.CreateBackup(ctx, dir, keep)
+		})
+		return transport.AdminReply{Status: http.StatusAccepted, Body: task}
+	}))
+	mux.Handle("GET /v1/admin/backups/tasks/{id}", s.Admin("GET /v1/admin/backups/tasks", owner, func(r *http.Request, _ auth.Caller) transport.AdminReply {
+		task, found := h.backupTasks.get(r.PathValue("id"))
+		if !found {
+			return failed(http.StatusNotFound, connect.CodeNotFound.String())
 		}
-		return ok(backup.Info{Path: result.Path, Manifest: result.Manifest})
+		return ok(task)
 	}))
 
 	mux.Handle("GET /v1/admin/mcp-tokens", s.Admin("GET /v1/admin/mcp-tokens", owner, func(r *http.Request, _ auth.Caller) transport.AdminReply {
