@@ -13,3 +13,7 @@
 `swift-search-golden.txt` 是现有的 Swift 工具 `amai-store search` 在 `grdb-attribution-window` 的副本上跑一组查询的原始输出
 （生成脚本 `swift-search-golden.sh`）。
 Go 的检索与它逐条对照：条目、顺序、合并次数、应用、标题与摘录。
+
+`overview/` 是感知概览的跨实现差分核对（`overview_golden_test.go`）：五份合成数据库（`amai-agent synth` 的四种场景，
+与 Benchmark 的 workday 场景经真实管线写成的一份），以及 Swift 的 `amai-store overview --cases` 在它们上面的输出
+（每份 130–166 组时间范围 × 预算 × 访问主体 × 时区）。生成方法与数据库里的授权、隐私等级见 `overview/generate.sh`。
