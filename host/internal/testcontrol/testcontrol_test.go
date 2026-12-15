@@ -4,7 +4,6 @@ package testcontrol
 
 import (
 	"context"
-	"errors"
 	"io"
 	"log/slog"
 	"net/http"
@@ -204,18 +203,6 @@ func TestPlacementAndGrants(t *testing.T) {
 	}
 	if n := search("engine:claude-code"); n != 1 {
 		t.Fatalf("the authorized cloud engine read %d memories, want 1", n)
-	}
-}
-
-func TestMemoryGenerationIsUnimplemented(t *testing.T) {
-	f := start(t)
-	_, err := f.control("").RunGeneration(context.Background(), connect.NewRequest(&tcv1.RunGenerationRequest{}))
-	if connect.CodeOf(err) != connect.CodeUnimplemented {
-		t.Fatalf("RunGeneration: %v", err)
-	}
-	var ce *connect.Error
-	if !errors.As(err, &ce) || !strings.Contains(ce.Message(), "memorygen") {
-		t.Fatalf("the error does not say what is missing: %v", err)
 	}
 }
 

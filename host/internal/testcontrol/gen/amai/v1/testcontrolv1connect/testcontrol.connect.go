@@ -81,6 +81,12 @@ const (
 	// TestControlServiceDrainClassificationQueueProcedure is the fully-qualified name of the
 	// TestControlService's DrainClassificationQueue RPC.
 	TestControlServiceDrainClassificationQueueProcedure = "/amai.v1.TestControlService/DrainClassificationQueue"
+	// TestControlServiceDescribeClassifierProcedure is the fully-qualified name of the
+	// TestControlService's DescribeClassifier RPC.
+	TestControlServiceDescribeClassifierProcedure = "/amai.v1.TestControlService/DescribeClassifier"
+	// TestControlServiceAskAssistantProcedure is the fully-qualified name of the TestControlService's
+	// AskAssistant RPC.
+	TestControlServiceAskAssistantProcedure = "/amai.v1.TestControlService/AskAssistant"
 )
 
 // TestControlServiceClient is a client for the amai.v1.TestControlService service.
@@ -117,6 +123,11 @@ type TestControlServiceClient interface {
 	GetToolCallTranscript(context.Context, *connect.Request[v1.GetToolCallTranscriptRequest]) (*connect.Response[v1.GetToolCallTranscriptResponse], error)
 	// 用给定的分类器把等待分类的队列跑空。
 	DrainClassificationQueue(context.Context, *connect.Request[v1.DrainClassificationQueueRequest]) (*connect.Response[v1.DrainClassificationQueueResponse], error)
+	// 这个模型的分类器能不能用、标识是什么（不调用模型，也不分类）。
+	DescribeClassifier(context.Context, *connect.Request[v1.DescribeClassifierRequest]) (*connect.Response[v1.DescribeClassifierResponse], error)
+	// 助手问一轮（与进程内驱动的 AssistantSession 同样的装配：助手主体、新安装的默认授权、没有屏幕上下文），
+	// 返回发给模型的用户消息原文。时间在请求里给出。
+	AskAssistant(context.Context, *connect.Request[v1.AskAssistantRequest]) (*connect.Response[v1.AskAssistantResponse], error)
 }
 
 // NewTestControlServiceClient constructs a client for the amai.v1.TestControlService service. By
@@ -226,6 +237,18 @@ func NewTestControlServiceClient(httpClient connect.HTTPClient, baseURL string, 
 			connect.WithSchema(testControlServiceMethods.ByName("DrainClassificationQueue")),
 			connect.WithClientOptions(opts...),
 		),
+		describeClassifier: connect.NewClient[v1.DescribeClassifierRequest, v1.DescribeClassifierResponse](
+			httpClient,
+			baseURL+TestControlServiceDescribeClassifierProcedure,
+			connect.WithSchema(testControlServiceMethods.ByName("DescribeClassifier")),
+			connect.WithClientOptions(opts...),
+		),
+		askAssistant: connect.NewClient[v1.AskAssistantRequest, v1.AskAssistantResponse](
+			httpClient,
+			baseURL+TestControlServiceAskAssistantProcedure,
+			connect.WithSchema(testControlServiceMethods.ByName("AskAssistant")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -247,6 +270,8 @@ type testControlServiceClient struct {
 	runGeneration               *connect.Client[v1.RunGenerationRequest, v1.RunGenerationResponse]
 	getToolCallTranscript       *connect.Client[v1.GetToolCallTranscriptRequest, v1.GetToolCallTranscriptResponse]
 	drainClassificationQueue    *connect.Client[v1.DrainClassificationQueueRequest, v1.DrainClassificationQueueResponse]
+	describeClassifier          *connect.Client[v1.DescribeClassifierRequest, v1.DescribeClassifierResponse]
+	askAssistant                *connect.Client[v1.AskAssistantRequest, v1.AskAssistantResponse]
 }
 
 // GetOverview calls amai.v1.TestControlService.GetOverview.
@@ -329,6 +354,16 @@ func (c *testControlServiceClient) DrainClassificationQueue(ctx context.Context,
 	return c.drainClassificationQueue.CallUnary(ctx, req)
 }
 
+// DescribeClassifier calls amai.v1.TestControlService.DescribeClassifier.
+func (c *testControlServiceClient) DescribeClassifier(ctx context.Context, req *connect.Request[v1.DescribeClassifierRequest]) (*connect.Response[v1.DescribeClassifierResponse], error) {
+	return c.describeClassifier.CallUnary(ctx, req)
+}
+
+// AskAssistant calls amai.v1.TestControlService.AskAssistant.
+func (c *testControlServiceClient) AskAssistant(ctx context.Context, req *connect.Request[v1.AskAssistantRequest]) (*connect.Response[v1.AskAssistantResponse], error) {
+	return c.askAssistant.CallUnary(ctx, req)
+}
+
 // TestControlServiceHandler is an implementation of the amai.v1.TestControlService service.
 type TestControlServiceHandler interface {
 	// 结构化的感知概览与渲染文本，按请求的主体读取。Host 还没有对外的概览接口（Agent 工具在记忆生成里调用它）。
@@ -363,6 +398,11 @@ type TestControlServiceHandler interface {
 	GetToolCallTranscript(context.Context, *connect.Request[v1.GetToolCallTranscriptRequest]) (*connect.Response[v1.GetToolCallTranscriptResponse], error)
 	// 用给定的分类器把等待分类的队列跑空。
 	DrainClassificationQueue(context.Context, *connect.Request[v1.DrainClassificationQueueRequest]) (*connect.Response[v1.DrainClassificationQueueResponse], error)
+	// 这个模型的分类器能不能用、标识是什么（不调用模型，也不分类）。
+	DescribeClassifier(context.Context, *connect.Request[v1.DescribeClassifierRequest]) (*connect.Response[v1.DescribeClassifierResponse], error)
+	// 助手问一轮（与进程内驱动的 AssistantSession 同样的装配：助手主体、新安装的默认授权、没有屏幕上下文），
+	// 返回发给模型的用户消息原文。时间在请求里给出。
+	AskAssistant(context.Context, *connect.Request[v1.AskAssistantRequest]) (*connect.Response[v1.AskAssistantResponse], error)
 }
 
 // NewTestControlServiceHandler builds an HTTP handler from the service implementation. It returns
@@ -468,6 +508,18 @@ func NewTestControlServiceHandler(svc TestControlServiceHandler, opts ...connect
 		connect.WithSchema(testControlServiceMethods.ByName("DrainClassificationQueue")),
 		connect.WithHandlerOptions(opts...),
 	)
+	testControlServiceDescribeClassifierHandler := connect.NewUnaryHandler(
+		TestControlServiceDescribeClassifierProcedure,
+		svc.DescribeClassifier,
+		connect.WithSchema(testControlServiceMethods.ByName("DescribeClassifier")),
+		connect.WithHandlerOptions(opts...),
+	)
+	testControlServiceAskAssistantHandler := connect.NewUnaryHandler(
+		TestControlServiceAskAssistantProcedure,
+		svc.AskAssistant,
+		connect.WithSchema(testControlServiceMethods.ByName("AskAssistant")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/amai.v1.TestControlService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case TestControlServiceGetOverviewProcedure:
@@ -502,6 +554,10 @@ func NewTestControlServiceHandler(svc TestControlServiceHandler, opts ...connect
 			testControlServiceGetToolCallTranscriptHandler.ServeHTTP(w, r)
 		case TestControlServiceDrainClassificationQueueProcedure:
 			testControlServiceDrainClassificationQueueHandler.ServeHTTP(w, r)
+		case TestControlServiceDescribeClassifierProcedure:
+			testControlServiceDescribeClassifierHandler.ServeHTTP(w, r)
+		case TestControlServiceAskAssistantProcedure:
+			testControlServiceAskAssistantHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -573,4 +629,12 @@ func (UnimplementedTestControlServiceHandler) GetToolCallTranscript(context.Cont
 
 func (UnimplementedTestControlServiceHandler) DrainClassificationQueue(context.Context, *connect.Request[v1.DrainClassificationQueueRequest]) (*connect.Response[v1.DrainClassificationQueueResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("amai.v1.TestControlService.DrainClassificationQueue is not implemented"))
+}
+
+func (UnimplementedTestControlServiceHandler) DescribeClassifier(context.Context, *connect.Request[v1.DescribeClassifierRequest]) (*connect.Response[v1.DescribeClassifierResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("amai.v1.TestControlService.DescribeClassifier is not implemented"))
+}
+
+func (UnimplementedTestControlServiceHandler) AskAssistant(context.Context, *connect.Request[v1.AskAssistantRequest]) (*connect.Response[v1.AskAssistantResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("amai.v1.TestControlService.AskAssistant is not implemented"))
 }

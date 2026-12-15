@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"io/fs"
+	"log/slog"
 	"path/filepath"
 	"syscall"
 	"time"
@@ -22,17 +23,15 @@ import (
 	"github.com/Penrose0v0/Amai/host/internal/testcontrol/gen/amai/v1/testcontrolv1connect"
 )
 
-// errMemoryGenerationMissing：记忆生成（host/internal/memorygen）还没有移植进 Host。依赖它的入口返回 UNIMPLEMENTED，
-// 评测把相应的评价项记为未测（amai-bench 的 --driver host 不接受 --engine 等选项）。
-var errMemoryGenerationMissing = errors.New("memory generation is not part of this host yet (host/internal/memorygen has not been merged)")
-
-// errClassificationDrainMissing：Host 还没有"把分类队列跑空"的批处理驱动（Swift 的 PrivacyClassificationWorker）。
-var errClassificationDrainMissing = errors.New("the batch privacy classification worker is not part of this host yet")
-
 type service struct {
 	host     *app.Host
 	counting *countingStore
 	dataDir  string
+	logger   *slog.Logger
+	// fakes：测试构建里选了不调用模型的替身（环境变量，见 Install）。
+	fakes      testFakes
+	generation generationState
+	assistant  assistantState
 }
 
 var _ testcontrolv1connect.TestControlServiceHandler = (*service)(nil)
@@ -384,47 +383,4 @@ func (s *service) GetClassificationStatistics(
 		})
 	}
 	return connect.NewResponse(out), nil
-}
-
-// MARK: 记忆生成与分类（memorygen 合入之前没有实现）
-
-func (s *service) GetGenerationDefaults(
-	ctx context.Context, _ *connect.Request[tcv1.GetGenerationDefaultsRequest],
-) (*connect.Response[tcv1.GetGenerationDefaultsResponse], error) {
-	if err := requireOwner(ctx); err != nil {
-		return nil, err
-	}
-	return nil, connect.NewError(connect.CodeUnimplemented, errMemoryGenerationMissing)
-}
-
-func (s *service) PlanGeneration(ctx context.Context, _ *connect.Request[tcv1.PlanGenerationRequest]) (*connect.Response[tcv1.PlanGenerationResponse], error) {
-	if err := requireOwner(ctx); err != nil {
-		return nil, err
-	}
-	return nil, connect.NewError(connect.CodeUnimplemented, errMemoryGenerationMissing)
-}
-
-func (s *service) RunGeneration(ctx context.Context, _ *connect.Request[tcv1.RunGenerationRequest]) (*connect.Response[tcv1.RunGenerationResponse], error) {
-	if err := requireOwner(ctx); err != nil {
-		return nil, err
-	}
-	return nil, connect.NewError(connect.CodeUnimplemented, errMemoryGenerationMissing)
-}
-
-func (s *service) GetToolCallTranscript(
-	ctx context.Context, _ *connect.Request[tcv1.GetToolCallTranscriptRequest],
-) (*connect.Response[tcv1.GetToolCallTranscriptResponse], error) {
-	if err := requireOwner(ctx); err != nil {
-		return nil, err
-	}
-	return nil, connect.NewError(connect.CodeUnimplemented, errMemoryGenerationMissing)
-}
-
-func (s *service) DrainClassificationQueue(
-	ctx context.Context, _ *connect.Request[tcv1.DrainClassificationQueueRequest],
-) (*connect.Response[tcv1.DrainClassificationQueueResponse], error) {
-	if err := requireOwner(ctx); err != nil {
-		return nil, err
-	}
-	return nil, connect.NewError(connect.CodeUnimplemented, errClassificationDrainMissing)
 }

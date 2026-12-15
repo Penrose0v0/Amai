@@ -205,7 +205,8 @@ amai-bench：Amai 的统一 Benchmark（docs/benchmark.md）。四个维度、�
 --driver：被测系统的驱动（docs/benchmark.md §7.4）。in-process（缺省）：被测系统是本进程里的 Swift 产品代码。
   host：被测系统是独立的 Go Host 进程（amai-host 的测试构建，经 Unix socket 与 Connect 协议驱动）。--host-binary 给出
   已经构建好的可执行文件（go build -tags amai_testcontrol ./cmd/amai-host）；不给时在 host/ 下用 go 构建一个放进临时目录。
-  Host 还没有记忆生成、助手问答与批处理的隐私分类：--driver host 不接受 --engine、--qa-model、--classifier-model。
+  带模型的评价项在 Host 上同样运行（记忆生成、助手问答、隐私分类经 Host，模型来源与进程内驱动相同：本机的 Claude Code）。
+  Host 上没有配置本地推理服务：--driver host 不接受 --engine mlx 与 mlx: 开头的 --qa-model（Judge 在评测进程里，不受限）。
 所有数据库都建在系统临时目录里，运行结束删除；不读取也不写入用户的数据目录。
 """
 
@@ -307,10 +308,9 @@ case "run":
         if hostBinaryArg != nil { fail("--host-binary 只用于 --driver host") }
         driver = inProcess
     case "host":
-        // Host 里还没有这些部分（docs/benchmark.md §7.4）：依赖它们的评价项记为未测，而不是跑出一串失败。
-        if engineArg != nil, engineArg != "none" { fail("--driver host 不接受 --engine：Host 还没有记忆生成（host/internal/memorygen 尚未合入）") }
-        if qaArg != nil { fail("--driver host 不接受 --qa-model：Host 的助手问答（AssistantService）还没有装配") }
-        if classifier != nil { fail("--driver host 不接受 --classifier-model：Host 还没有批处理的隐私分类") }
+        // 评测起的 Host 没有本地推理服务（docs/benchmark.md §7.4）：本机模型的运行会全部记为"模型不可用"，不如直接说清楚。
+        if case .mlx? = engine { fail("--driver host 不接受 --engine mlx：评测起的 Host 没有配置本地推理服务") }
+        if let qaArg, qaArg.hasPrefix("mlx:") { fail("--driver host 不接受 mlx: 的 --qa-model：评测起的 Host 没有配置本地推理服务") }
         driver = HostDriver(binary: hostBinaryArg.map(path) ?? buildTestHost(root))
     default:
         fail("未知的驱动：\(driverArg)（in-process 或 host）")

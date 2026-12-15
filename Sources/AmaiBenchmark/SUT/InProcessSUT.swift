@@ -345,6 +345,8 @@ public final class InProcessSUT: SystemUnderTest, DeferredRecognitionSupporting,
             out.outputTokens = record.usage.outputTokens
             out.writesAccepted = outcome.writesAccepted
             out.writesRejected = outcome.writesRejected
+            out.promptDigest = record.promptDigest
+            out.toolsDigest = record.toolsDigest
             for write in (try? await database.runWrites(runId: outcome.runID, as: .owner)) ?? [] where !write.accepted {
                 out.rejectReasons[write.rejectReason ?? "rejected", default: 0] += 1
             }

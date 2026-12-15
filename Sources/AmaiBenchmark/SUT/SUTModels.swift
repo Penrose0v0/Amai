@@ -372,6 +372,10 @@ public struct SUTGenerationRecord: Codable, Sendable, Equatable {
     /// 被测系统在这一次运行内部重试过模型调用时，连同被丢弃的那几次在内的实际消耗；没有内部重试（或不上报）时为 nil，
     /// 实际消耗就是上面几个字段。
     public var allAttempts: SUTTokenUsage?
+    /// 实际系统提示（固定规则 + 任务提示词）的 SHA-256 与工具目录的摘要；运行没有跑起来时为 nil。
+    /// 同一种运行在两种驱动上应当相同（Go 的 memorygen 与 Swift 的提示词、工具定义逐字一致）。只给测试核对，不进评分。
+    public var promptDigest: String?
+    public var toolsDigest: String?
 
     public init() {}
 }
