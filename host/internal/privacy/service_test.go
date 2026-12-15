@@ -202,7 +202,7 @@ func TestService_AllEntryPointsMergeIntoOneClassification(t *testing.T) {
 	second := ingest(t, database, ingestSpec{title: title("other"), lines: []string{"另一个窗口的一行"}, at: 30})
 	blocks := observation(t, database, domain.Owner(), first).Blocks
 	fake := newFake(domain.Personal)
-	fake.delay = 200 * time.Millisecond
+	fake.delay = time.Second // 全量并行加 -race 时 200ms 内不一定所有请求都到达
 	service := newService(t, database, fake, "fake-cloud", testOptions())
 
 	const requests = 24

@@ -168,7 +168,7 @@ func TestOpen_SetsEveryConnectionPragmaExplicitly(t *testing.T) {
 		var mode string
 		noError(t, db.QueryRow("PRAGMA journal_mode").Scan(&mode))
 		equal(t, "journal_mode", mode, "wal")
-		for pragma, want := range map[string]int{"synchronous": 1, "foreign_keys": 1, "secure_delete": 1, "busy_timeout": 5000} {
+		for pragma, want := range map[string]int{"synchronous": 1, "foreign_keys": 1, "secure_delete": 1, "busy_timeout": 5000, "journal_size_limit": 32768} {
 			var got int
 			noError(t, db.QueryRow("PRAGMA "+pragma).Scan(&got))
 			equal(t, pragma, got, want)

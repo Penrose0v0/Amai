@@ -157,10 +157,13 @@ func Open(ctx context.Context, dir string, opts Options) (*Store, error) {
 // dataSourceName 给出一个连接的 DSN。每个连接显式设置 WAL、synchronous=NORMAL、foreign_keys、secure_delete 与忙等超时：
 // 前三项在 Swift 里来自 GRDB 的默认值，代码里没有显式写，这里必须写（§7.4）。
 // secure_delete：删除的内容在页面里清零，用户删除数据后不应还能从文件里恢复出来。
+// journal_size_limit(32768)：Swift 没有显式写，靠的是 macOS 系统 SQLite 的编译缺省值（32768）；modernc 的缺省是 -1，
+// 检查点之后 WAL 文件从不截断（Benchmark 的 Host 驱动对照里存储增长多出约 4 MB，docs/benchmark.md §7.6）。
+// 这里显式写成与 Swift 相同的值，WAL 里已经检查点的旧帧也不会长期留在文件里。
 func dataSourceName(absPath string, busy time.Duration, readOnly bool) string {
 	u := url.URL{Scheme: "file", Path: absPath}
 	q := "_pragma=busy_timeout(" + fmt.Sprint(busy.Milliseconds()) + ")" +
-		"&_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)&_pragma=foreign_keys(ON)&_pragma=secure_delete(ON)"
+		"&_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)&_pragma=foreign_keys(ON)&_pragma=secure_delete(ON)&_pragma=journal_size_limit(32768)"
 	if readOnly {
 		// 读连接不能写：访问过滤之外再加一层，读路径上的 SQL 错误不会改动数据。
 		q += "&_pragma=query_only(ON)"
