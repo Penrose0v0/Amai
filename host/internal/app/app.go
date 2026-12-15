@@ -154,7 +154,8 @@ type Config struct {
 	// MemoryGenerationOff：本次进程不运行记忆生成（`amai-host serve --memory-generation=off`）。设置表不变；
 	// 状态里 running 为 false、引擎可用性不设置，"识别人物"返回 GENERATION_DISABLED。给接管演练与截图比对用。
 	MemoryGenerationOff bool
-	// AssistantModel 只供测试：取代按设置选出的助手模型（不经 modelconfig，不发起任何网络调用）。
+	// AssistantModel 只供测试：助手设置通过了"选了模型、云端已确认"的检查之后，取代按设置构造的模型
+	// （不经 modelconfig，不发起任何网络调用）。
 	AssistantModel func(settings store.HostSettings) (llm.Model, error)
 
 	// backupAfterSnapshot 只供本包的测试：备份在快照生成之后、复制图像之前调用它。
@@ -469,6 +470,7 @@ func (h *Host) register(mux *http.ServeMux, s *transport.Server, options connect
 		ModelDependencies: func() modelconfig.Dependencies {
 			return modelconfig.Dependencies{Secrets: h.secrets, ChatGPT: h.chatgpt, Inference: h.inference}
 		},
+		AssistantStatus: h.assistant.status,
 	}
 	if h.memgenReal {
 		deps.IdentifyPeople = h.memgen.IdentifyPeople

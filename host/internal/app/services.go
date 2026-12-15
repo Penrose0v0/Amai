@@ -14,6 +14,8 @@ import (
 	"sync/atomic"
 	"time"
 
+	amaiv1 "github.com/Penrose0v0/Amai/host/gen/amai/v1"
+	"github.com/Penrose0v0/Amai/host/internal/agentmcp"
 	"github.com/Penrose0v0/Amai/host/internal/assistant"
 	"github.com/Penrose0v0/Amai/host/internal/assistantrpc"
 	"github.com/Penrose0v0/Amai/host/internal/domain"
@@ -76,7 +78,7 @@ func (h *Host) classifierAvailability(ctx context.Context) privacy.Availability 
 
 // MARK: 助手
 
-// assistantHolder 持有当前的助手。模型配置、记忆语言、主时区、API Key 或助手的授权变化后重建
+// assistantHolder 持有当前的助手。助手设置、记忆语言、主时区、API Key 或助手的授权变化后重建
 // （与 Swift 的 AssistantController.rebuild 相同：有没有记忆决定固定的 system 提示词）。
 type assistantHolder struct {
 	h *Host
@@ -120,6 +122,11 @@ func (a *assistantHolder) get(ctx context.Context) (*assistant.Service, error) {
 	if err != nil {
 		a.err = err
 		h.log.Info("assistant unavailable", "reason", unavailableReason(err))
+		// 本机模型还没下载：下载完成之后不必等设置变化（Swift 的 AssistantController.refresh）。
+		var u *unavailableError
+		if errors.As(err, &u) && u.readiness == amaiv1.AssistantReadiness_ASSISTANT_READINESS_LOCAL_MODEL_MISSING {
+			a.key = ""
+		}
 		return nil, err
 	}
 	a.service, a.source = service, source
@@ -156,11 +163,24 @@ func (a *assistantHolder) close() {
 	}
 }
 
-// unavailableError 是助手不可用的原因（固定的短语）。
-type unavailableError struct{ reason string }
+// unavailableError 是助手不可用的原因：给界面的状态（AssistantStatus）与日志里的固定短语。不含任何内容。
+type unavailableError struct {
+	readiness amaiv1.AssistantReadiness
+	// readiness 为 UNAVAILABLE 时的类别（与 ModelCallFailure.kind 同一套）与补充说明（找不到的路径等）。
+	kind, detail string
+	reason       string
+}
 
 func (e *unavailableError) Error() string { return "assistant unavailable: " + e.reason }
 func (e *unavailableError) Unwrap() error { return assistantrpc.ErrUnavailable }
+
+func unavailable(readiness amaiv1.AssistantReadiness, reason string) *unavailableError {
+	return &unavailableError{readiness: readiness, reason: reason}
+}
+
+func failedModel(kind, detail, reason string) *unavailableError {
+	return &unavailableError{readiness: amaiv1.AssistantReadiness_ASSISTANT_READINESS_UNAVAILABLE, kind: kind, detail: detail, reason: reason}
+}
 
 func unavailableReason(err error) string {
 	var u *unavailableError
@@ -168,6 +188,18 @@ func unavailableReason(err error) string {
 		return u.reason
 	}
 	return "error"
+}
+
+// assistantStatus 是 err（get 或 selectAssistantModel 的结果）对应的界面状态。
+func assistantStatus(err error) *amaiv1.AssistantStatus {
+	if err == nil {
+		return &amaiv1.AssistantStatus{Readiness: amaiv1.AssistantReadiness_ASSISTANT_READINESS_READY}
+	}
+	var u *unavailableError
+	if errors.As(err, &u) {
+		return &amaiv1.AssistantStatus{Readiness: u.readiness, FailureKind: u.kind, FailureDetail: u.detail}
+	}
+	return &amaiv1.AssistantStatus{Readiness: amaiv1.AssistantReadiness_ASSISTANT_READINESS_UNAVAILABLE, FailureKind: string(llm.KindOther)}
 }
 
 func accessKey(access domain.AssistantAccess) string {
@@ -183,40 +215,14 @@ func accessKey(access domain.AssistantAccess) string {
 
 func (a *assistantHolder) build(ctx context.Context, snap store.SettingsSnapshot) (*assistant.Service, *assistant.DatabaseSource, error) {
 	h := a.h
-	var model llm.Model
-	if h.cfg.AssistantModel != nil {
-		m, err := h.cfg.AssistantModel(snap.Settings)
-		if err != nil {
-			return nil, nil, &unavailableError{reason: "test model unavailable"}
-		}
-		model = m
-	} else {
-		selection, err := modelconfig.Select(memoryModelConfiguration(snap.Settings), modelconfig.Dependencies{
-			Secrets: h.secrets, ChatGPT: h.chatgpt, Inference: h.inference, LocalModelTag: snap.Settings.LocalModelTag,
-			LocalPriority: inference.PriorityInteractive,
-		})
-		if err != nil {
-			var u *modelconfig.Unavailable
-			if errors.As(err, &u) {
-				return nil, nil, &unavailableError{reason: u.Reason}
-			}
-			return nil, nil, &unavailableError{reason: "model selection failed"}
-		}
-		if selection.Model == nil {
-			// Claude 订阅经 Claude Code 自己跑工具循环，不是 llm.Model：助手不能用它。
-			return nil, nil, &unavailableError{reason: "the memory model cannot be used by the assistant"}
-		}
-		// 云端模型只有在用户确认过发送范围之后才会被调用。
-		if selection.SendsDataOffDevice() {
-			confirmed := snap.Settings.ConfirmedCloudEngine
-			if confirmed == nil || *confirmed != selection.PrincipalName() {
-				return nil, nil, &unavailableError{reason: "cloud engine not confirmed"}
-			}
-		}
-		model = selection.Model
+	model, err := selectAssistantModel(ctx, snap.Settings, a.modelDeps(snap.Settings))
+	if err != nil {
+		return nil, nil, err
 	}
 	location := namedLocation(snap.Settings.PrimaryTimeZone)
 	builder := assistant.NewContextBuilder(assistant.LanguageName(snap.Settings.MemoryLanguage), location)
+	// 用户亲手输入的问题是否也经过 L4 检测：按助手设置（Swift 的 ContextBuilder(screensUserInput:)）。屏幕上下文与记忆始终检测。
+	builder.ScreensUserInput = snap.Settings.Assistant.ScreenUserInput
 	var source *assistant.DatabaseSource
 	if h.recallIndex != nil {
 		var embedder retrieval.Embedder
@@ -240,6 +246,128 @@ func (a *assistantHolder) build(ctx context.Context, snap store.SettingsSnapshot
 	}
 	service := assistant.NewService(model, recall, builder, assistant.Options{Config: &config, Chat: h.chat, Logger: h.log})
 	return service, source, nil
+}
+
+// assistantModelDeps 是选助手模型用到的依赖。
+type assistantModelDeps struct {
+	// Secrets、ChatGPT、Inference：与记忆模型共用的凭据、ChatGPT 会话与推理服务。
+	models modelconfig.Dependencies
+	// localInstalled 报告推理服务上有没有这个模型；nil 时不检查。出错时按"不知道"处理（调用时再报错）。
+	localInstalled func(ctx context.Context, tag string) (bool, error)
+	// locateClaude 在 Host 所在机器上找 Claude Code（设置里的路径优先）。
+	locateClaude func(configured string) (string, bool)
+	// claudeWorkdir 是 Claude Code 子进程的工作目录。
+	claudeWorkdir string
+	// testModel 只供测试：通过了选择与确认的检查之后，用它取代按设置构造的模型。
+	testModel func(store.HostSettings) (llm.Model, error)
+}
+
+func (a *assistantHolder) modelDeps(settings store.HostSettings) assistantModelDeps {
+	h := a.h
+	deps := assistantModelDeps{
+		models: modelconfig.Dependencies{
+			Secrets: h.secrets, ChatGPT: h.chatgpt, Inference: h.inference, LocalPriority: inference.PriorityInteractive,
+		},
+		locateClaude:  func(configured string) (string, bool) { return agentmcp.Locate(configured, "") },
+		claudeWorkdir: filepath.Join(h.cfg.DataDir, claudeWorkDirectory),
+		testModel:     h.cfg.AssistantModel,
+	}
+	if client := h.inference; client != nil {
+		deps.localInstalled = func(ctx context.Context, tag string) (bool, error) {
+			ctx, cancel := context.WithTimeout(ctx, localModelCheckTimeout)
+			defer cancel()
+			models, err := client.Models(ctx)
+			if err != nil {
+				return false, err
+			}
+			for _, model := range models.Models {
+				if model.Tag == tag {
+					return model.Installed, nil
+				}
+			}
+			return false, nil
+		}
+	}
+	return deps
+}
+
+// status 是按当前设置助手能不能用（GetSettings / UpdateSettings 的 assistant_status）。只做选择与检查，不构造会话。
+func (a *assistantHolder) status(ctx context.Context, settings store.HostSettings) *amaiv1.AssistantStatus {
+	_, err := selectAssistantModel(ctx, settings, a.modelDeps(settings))
+	return assistantStatus(err)
+}
+
+// selectAssistantModel 按助手设置选出助手模型。对应 Swift 的 AssistantController.rebuild 与 AssistantModelFactory.make：
+//
+//	没有选模型                 → NO_MODEL（助手不可用，不加载任何模型；没有默认值）
+//	云端来源、没有确认发送范围 → CLOUD_NOT_ACKNOWLEDGED（助手自己的确认，与记忆引擎的确认无关）
+//	本机模型                   → 推理服务上的模型，交互优先级；推理服务上没有它时 LOCAL_MODEL_MISSING
+//	Claude 订阅                → 本机 Claude Code 的流式对话（无工具，检索由助手先做）；找不到程序时 tool_not_found
+//	API Key / ChatGPT 订阅     → 与记忆模型同一个工厂、同一份凭据
+//
+// 记忆模型与它的确认不参与：改记忆模型不影响助手。
+func selectAssistantModel(ctx context.Context, settings store.HostSettings, deps assistantModelDeps) (llm.Model, error) {
+	choice, ok := modelconfig.ParseAssistantChoice(settings.Assistant.Agent)
+	if !ok {
+		return nil, unavailable(amaiv1.AssistantReadiness_ASSISTANT_READINESS_NO_MODEL, "no assistant model")
+	}
+	if choice.Source.Mode.IsCloud() && !settings.Assistant.CloudAcknowledged {
+		return nil, unavailable(amaiv1.AssistantReadiness_ASSISTANT_READINESS_CLOUD_NOT_ACKNOWLEDGED, "cloud model not acknowledged")
+	}
+	if deps.testModel != nil {
+		model, err := deps.testModel(settings)
+		if err != nil {
+			return nil, failedModel(string(llm.KindOther), "", "test model unavailable")
+		}
+		return model, nil
+	}
+	switch choice.Source.Mode {
+	case modelconfig.ModeLocal:
+		if deps.models.Inference == nil || choice.LocalModelTag == "" {
+			return nil, unavailable(amaiv1.AssistantReadiness_ASSISTANT_READINESS_LOCAL_MODEL_MISSING, "local model missing")
+		}
+		if deps.localInstalled != nil {
+			if installed, err := deps.localInstalled(ctx, choice.LocalModelTag); err == nil && !installed {
+				return nil, unavailable(amaiv1.AssistantReadiness_ASSISTANT_READINESS_LOCAL_MODEL_MISSING, "local model missing")
+			}
+		}
+		return inference.NewModel(deps.models.Inference, choice.LocalModelTag, inference.PriorityInteractive), nil
+	case modelconfig.ModeClaudeCode:
+		configured := strings.TrimSpace(choice.Source.ClaudeCodePath)
+		path, found := "", false
+		if deps.locateClaude != nil {
+			path, found = deps.locateClaude(choice.Source.ClaudeCodePath)
+		}
+		if !found {
+			return nil, failedModel("tool_not_found", configured, "claude not found")
+		}
+		model := strings.Trim(choice.Source.ClaudeCodeModel, " \t")
+		return agentmcp.NewClaudeCodeClient(path, model, deps.claudeWorkdir), nil
+	default:
+		models := deps.models
+		models.LocalModelTag = choice.LocalModelTag
+		models.LocalPriority = inference.PriorityInteractive
+		selection, err := modelconfig.Select(choice.Source, models)
+		if err != nil {
+			var u *modelconfig.Unavailable
+			if errors.As(err, &u) {
+				switch u.Reason {
+				case "no api key":
+					return nil, failedModel(string(llm.KindMissingAPIKey), "", u.Reason)
+				case "no chatgpt model":
+					return nil, failedModel(string(llm.KindMissingModel), "", u.Reason)
+				case "no chatgpt session":
+					return nil, failedModel(string(llm.KindSignInRequired), "", u.Reason)
+				}
+				return nil, failedModel(string(llm.KindOther), "", u.Reason)
+			}
+			return nil, failedModel(string(llm.KindOther), "", "model selection failed")
+		}
+		if selection.Model == nil {
+			return nil, failedModel(string(llm.KindOther), "", "model selection failed")
+		}
+		return selection.Model, nil
+	}
 }
 
 // namedLocation 给出一个具名的时区（助手的提示词里写时区名，不能是 time.Local）：设置里的主时区；

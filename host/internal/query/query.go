@@ -73,6 +73,8 @@ type Deps struct {
 	ModelDependencies func() modelconfig.Dependencies
 	// GenerationReport 给出 GetStatus 里记忆生成引擎的可用性与运行计数；为 nil（或 ok 为 false）时这几项不设置。
 	GenerationReport func(ctx context.Context) (GenerationReport, bool)
+	// AssistantStatus 给出按这份设置助手能不能用（GetSettings / UpdateSettings 的 assistant_status）；为 nil 时不设置。
+	AssistantStatus func(ctx context.Context, settings store.HostSettings) *amaiv1.AssistantStatus
 }
 
 // GenerationReport 是记忆生成调度器的报告（StatusService.GetStatus 的 memory_generation 的后几项）。只有状态与数量。
@@ -99,6 +101,7 @@ type server struct {
 	claudeCode func(ctx context.Context, configuredPath string) (agentmcp.Status, error)
 	modelDeps  func() modelconfig.Dependencies
 	report     func(ctx context.Context) (GenerationReport, bool)
+	assistant  func(ctx context.Context, settings store.HostSettings) *amaiv1.AssistantStatus
 }
 
 func newServer(deps Deps) (*server, error) {
@@ -110,6 +113,7 @@ func newServer(deps Deps) (*server, error) {
 		identify: deps.IdentifyPeople, running: deps.GenerationRunning, changed: deps.SettingsChanged,
 		now: deps.Now, log: deps.Logger, interval: deps.WatchInterval,
 		chatgpt: deps.ChatGPT, claudeCode: deps.DetectClaudeCode, modelDeps: deps.ModelDependencies, report: deps.GenerationReport,
+		assistant: deps.AssistantStatus,
 	}
 	if s.now == nil {
 		s.now = time.Now

@@ -158,6 +158,8 @@ func TestAssembly_AssistantAndQueryGoThroughTheTransport(t *testing.T) {
 		c.Jobs.Disabled = true
 		c.AssistantModel = func(store.HostSettings) (llm.Model, error) { return model, nil }
 	})
+	// 助手没有默认模型：先选一个本机模型（测试模型取代它）。
+	selectLocalAssistant(t, th.host.Store)
 	owner := connect.WithInterceptors(headerInterceptor{th.localToken})
 	assistantClient := amaiv1connect.NewAssistantServiceClient(th.local.HTTP, th.local.BaseURL, owner)
 	stream, err := assistantClient.Ask(ctxBg, connect.NewRequest(&amaiv1.AskRequest{SessionId: "s", Question: "在吗"}))
@@ -215,5 +217,20 @@ func TestAssembly_AssistantAndQueryGoThroughTheTransport(t *testing.T) {
 	logs := th.logs.String()
 	if !strings.Contains(logs, "/amai.v1.MemoryService/SearchMemories") || strings.Contains(logs, "在吗") || strings.Contains(logs, "你好") {
 		t.Fatalf("logs:\n%s", logs)
+	}
+}
+
+// selectLocalAssistant 把助手模型设成本机模型（测试里由测试模型取代它）。
+func selectLocalAssistant(t *testing.T, st *store.Store) {
+	t.Helper()
+	snap, err := st.Settings(ctxBg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.UpdateSettings(ctxBg, snap.Version, func(h *store.HostSettings) error {
+		h.Assistant.Agent = json.RawMessage(`{"source":{"mode":"local"},"localModelTag":"test/local"}`)
+		return nil
+	}, time.Now()); err != nil {
+		t.Fatal(err)
 	}
 }

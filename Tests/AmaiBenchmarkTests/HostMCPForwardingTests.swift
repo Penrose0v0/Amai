@@ -1,4 +1,8 @@
 import AmaiBenchmark
+import enum AmaiCore.AccessPrincipal
+import enum AmaiCore.AccessScope
+import AmaiHostReadPath
+import AmaiMemoryUI
 import Foundation
 import Testing
 
@@ -201,5 +205,79 @@ struct HostMCPForwardingTests {
         let mcp = try StdioMCPClient(executable: try #require(MCPTestSupport.amaiMCP), arguments: ["--client", "unknown"], environment: environment)
         mcp.process.waitUntilExit()
         #expect(mcp.process.terminationStatus == 2)
+    }
+
+    /// 开关打开时，隐私设置页里给 MCP 客户端加授权、撤销授权的操作经 Host 签发与吊销令牌，令牌写在 amai-mcp 约定的位置。
+    @Test("adding and revoking an MCP client in the privacy settings issues and revokes its host token")
+    func tokensFromTheSettingsPage() async throws {
+        let host = try await AdoptedHost(copying: nil)
+        defer { host.stop() }
+        try host.command(["settings"], ["--mcp", "on"])
+        let readPath = host.readPath()
+        let tokens = HostMCPTokens(client: readPath.client, hostDataDirectory: host.dataDirectory)
+        let env = PrivacySettingsEnvironment.host(readPath, mcpTokens: tokens)
+        let client = "ui-client"
+        let principal = AccessPrincipal.external("mcp:\(client)")
+        let file = tokens.file(for: client)
+        let fm = FileManager.default
+
+        // 签发：加第一条授权时写出令牌文件（目录 0700，文件 0600）。
+        try await env.setGrant(principal, .memory("work"), .personal, false, false)
+        let token = try String(contentsOf: file, encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines)
+        #expect(!token.isEmpty)
+        #expect((try fm.attributesOfItem(atPath: file.path)[.posixPermissions] as? NSNumber)?.intValue == 0o600)
+        #expect((try fm.attributesOfItem(atPath: tokens.directory.path)[.posixPermissions] as? NSNumber)?.intValue == 0o700)
+        // 同一个客户端再加一个范围：令牌不变，Host 上只有一个有效的令牌。
+        try await env.setGrant(principal, .activity, .shareable, false, false)
+        #expect(try String(contentsOf: file, encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines) == token)
+        #expect(try await tokens.records().filter { $0.client == client && !$0.revoked }.count == 1)
+        // 别的主体（不是 MCP 客户端）不签发令牌。
+        try await env.setGrant(.external("other-agent"), .memory("work"), .shareable, false, false)
+        #expect(try await tokens.records().allSatisfy { $0.client == client })
+
+        // 使用：外部客户端照旧用 `amai-mcp --client <名称>`，经 Host 读到授权范围内的工具。
+        var environment = ProcessInfo.processInfo.environment.filter { !$0.key.hasPrefix("AMAI_") }
+        environment["AMAI_HOST_READ_PATH"] = "1"
+        environment["AMAI_HOST_DATA_DIR"] = host.dataDirectory.path
+        environment["AMAI_HOST_BIN"] = host.binary.path
+        let binary = try #require(MCPTestSupport.amaiMCP)
+        do {
+            let mcp = try StdioMCPClient(executable: binary, arguments: ["--client", client], environment: environment)
+            defer { mcp.stop() }
+            _ = Self.expectResult(try mcp.request(id: 1, "initialize", [
+                "protocolVersion": "2025-11-25", "capabilities": [String: Any](), "clientInfo": ["name": "ui", "version": "1"],
+            ]), "initialize")
+            try mcp.send(["jsonrpc": "2.0", "method": "notifications/initialized"])
+            #expect(Self.toolNames(Self.expectResult(try mcp.request(id: 2, "tools/list"), "tools/list")).contains("search_memory"))
+            _ = Self.expectResult(try mcp.request(id: 3, "tools/call", ["name": "search_memory", "arguments": ["query": "plan"]]), "tools/call")
+        }
+
+        // 撤销一条授权：还有别的授权，令牌保留。
+        try await env.removeGrant(principal, .activity)
+        #expect(fm.fileExists(atPath: file.path))
+        // 撤销最后一条：Host 上的令牌吊销，文件删除。
+        try await env.removeGrant(principal, .memory("work"))
+        #expect(!fm.fileExists(atPath: file.path))
+        #expect(try await tokens.records().filter { $0.client == client && !$0.revoked }.isEmpty)
+        // 吊销的令牌连不上 Host（另存一份交给 amai-mcp）。
+        let stale = host.runtimeDirectory.appendingPathComponent("stale.token")
+        try (token + "\n").write(to: stale, atomically: true, encoding: .utf8)
+        var staleEnvironment = environment
+        staleEnvironment["AMAI_MCP_TOKEN_FILE"] = stale.path
+        let mcp = try StdioMCPClient(executable: binary, arguments: ["--client", client], environment: staleEnvironment)
+        defer { mcp.stop() }
+        try? mcp.send(["jsonrpc": "2.0", "id": 1, "method": "initialize", "params": [
+            "protocolVersion": "2025-11-25", "capabilities": [String: Any](), "clientInfo": ["name": "ui", "version": "1"],
+        ]])
+        if let response = try? mcp.response(id: 1, timeout: 15) {
+            #expect(response["error"] != nil, "a revoked token still works: \(response)")
+        } else {
+            mcp.process.waitUntilExit()
+            #expect(mcp.process.terminationStatus != 0)
+        }
+        // 文件不在时（没有授权的客户端）amai-mcp 拒绝而不是退回进程内的实现。
+        let missing = try StdioMCPClient(executable: binary, arguments: ["--client", client], environment: environment)
+        missing.process.waitUntilExit()
+        #expect(missing.process.terminationStatus == 2)
     }
 }

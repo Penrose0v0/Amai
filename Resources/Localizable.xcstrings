@@ -70,6 +70,22 @@
         }
       }
     },
+    "%@ API Key 已保存到 Amai Host": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ API key saved to Amai Host"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ API キーを Amai Host に保存しました"
+          }
+        }
+      }
+    },
     "%@ API Key 已保存到钥匙串": {
       "localizations": {
         "en": {
@@ -3940,6 +3956,22 @@
         }
       }
     },
+    "保存在 Amai Host 的凭据存储中，不留在这台 Mac 上。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stored in Amai Host's credential store, not on this Mac."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amai Host の認証情報ストアに保存され、この Mac には残りません。"
+          }
+        }
+      }
+    },
     "保存在 macOS 钥匙串中。": {
       "localizations": {
         "en": {
@@ -5688,6 +5720,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "アシスタントは「%@」で L2 とされた内容（医療の情報、具体的な金額、証明書の番号、私的な事柄など）を読み取れるようになります。L3 と L4 の内容は引き続き読み取れません。"
+          }
+        }
+      }
+    },
+    "助手现在不可用：Amai Host 上的助手模型没有就绪。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The assistant isn't available right now: the assistant model on Amai Host isn't ready."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アシスタントは現在利用できません：Amai Host のアシスタントモデルの準備ができていません。"
           }
         }
       }
@@ -21427,6 +21475,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "進捗"
+          }
+        }
+      }
+    },
+    "连不上 Amai Host。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Can't connect to Amai Host."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amai Host に接続できません。"
           }
         }
       }

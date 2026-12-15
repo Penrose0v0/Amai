@@ -186,11 +186,18 @@ func TestEndToEnd_TheWholeHost(t *testing.T) {
 		t.Fatal(err)
 	}
 	updated, err := c.settings().UpdateSettings(bg, connect.NewRequest(&amaiv1.UpdateSettingsRequest{
-		Settings:        &amaiv1.HostSettings{MemoryModel: &amaiv1.MemoryModelSettings{Source: amaiv1.ModelSource_MODEL_SOURCE_LOCAL, LocalModelTag: fakeModelTag}},
-		UpdateMask:      &fieldmaskpb.FieldMask{Paths: []string{"memory_model"}},
+		Settings: &amaiv1.HostSettings{
+			MemoryModel: &amaiv1.MemoryModelSettings{Source: amaiv1.ModelSource_MODEL_SOURCE_LOCAL, LocalModelTag: fakeModelTag},
+			// 助手用自己的模型（没有默认值）：同一个假推理服务上的模型。
+			Assistant: &amaiv1.AssistantSettings{
+				Model: &amaiv1.MemoryModelSettings{Source: amaiv1.ModelSource_MODEL_SOURCE_LOCAL, LocalModelTag: fakeModelTag}, ScreenUserInput: true,
+			},
+		},
+		UpdateMask:      &fieldmaskpb.FieldMask{Paths: []string{"memory_model", "assistant"}},
 		ExpectedVersion: settings.Msg.GetVersion(),
 	}))
-	if err != nil || updated.Msg.GetSettings().GetMemoryModel().GetLocalModelTag() != fakeModelTag {
+	if err != nil || updated.Msg.GetSettings().GetMemoryModel().GetLocalModelTag() != fakeModelTag ||
+		updated.Msg.GetAssistantStatus().GetReadiness() != amaiv1.AssistantReadiness_ASSISTANT_READINESS_READY {
 		t.Fatalf("update settings: %+v %v", updated, err)
 	}
 	waitForChange(t, changes, amaiv1.ChangeKind_CHANGE_KIND_SETTINGS)

@@ -269,7 +269,8 @@ final class ChatViewModel {
     }
 
     private var backend: Backend? {
-        if let host = assistant.host { return .host(host) }
+        // 经 Host 时：Host 设置里的助手段说明不能用时（没选模型、云端没确认等）不发请求，与进程内一样给出说明。
+        if let host = assistant.host { return assistant.isReady ? .host(host) : nil }
         return assistant.session.map { .local($0) }
     }
 
@@ -423,8 +424,8 @@ final class ChatViewModel {
         case AssistantError.busy:
             return String(localized: "上一条消息还在生成中。")
         case let error as HostCallError where error.code == .unavailable:
-            // 经 Host 时：Host 上的助手不可用（记忆模型没有就绪、云端模型没有确认发送范围、模型调用失败）。
-            return String(localized: "助手现在不可用：Amai Host 上的记忆模型没有就绪。")
+            // 经 Host 时：Host 上的助手不可用（助手模型没有就绪、云端模型没有确认发送范围、模型调用失败）。
+            return String(localized: "助手现在不可用：Amai Host 上的助手模型没有就绪。")
         case is HostTransportError:
             return String(localized: "连不上 Amai Host。")
         default:

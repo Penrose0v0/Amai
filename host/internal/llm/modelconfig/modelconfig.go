@@ -266,3 +266,48 @@ func Select(config Configuration, deps Dependencies) (Selection, error) {
 		return Selection{Model: inference.NewModel(deps.Inference, deps.LocalModelTag, deps.LocalPriority)}, nil
 	}
 }
+
+// DefaultLocalModelTag 对应 LocalInferenceBackend.defaultModelTag（助手选择里缺 localModelTag 时的取值）。
+const DefaultLocalModelTag = "mlx-community/gemma-4-e4b-it-4bit"
+
+// AssistantChoice 是助手模型的选择。对应 Swift 的 AssistantModelChoice（JSON 相同：`config.json` 的 `assistant.agent`）：
+// 云端来源直接复用记忆模型的配置结构，API Key 与登录状态也与记忆模型共用；来源是本机模型时用 LocalModelTag。
+type AssistantChoice struct {
+	Source        Configuration `json:"source"`
+	LocalModelTag string        `json:"localModelTag"`
+}
+
+// UnmarshalJSON：缺 source 时用 Default()，缺 localModelTag 时用 DefaultLocalModelTag（与 Swift 的容错解码相同）。
+func (c *AssistantChoice) UnmarshalJSON(data []byte) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	*c = AssistantChoice{Source: Default(), LocalModelTag: DefaultLocalModelTag}
+	if raw, ok := fields["source"]; ok && string(raw) != "null" {
+		if err := json.Unmarshal(raw, &c.Source); err != nil {
+			c.Source = Default()
+		}
+	}
+	if raw, ok := fields["localModelTag"]; ok && string(raw) != "null" {
+		var tag string
+		if json.Unmarshal(raw, &tag) == nil {
+			c.LocalModelTag = tag
+		}
+	}
+	return nil
+}
+
+// ParseAssistantChoice 解析设置里的助手模型选择。为空、`null` 或解不出来时返回 false（还没有选）——
+// 与 Swift 的 `agent = try? decodeIfPresent(...)` 相同。
+func ParseAssistantChoice(raw json.RawMessage) (AssistantChoice, bool) {
+	trimmed := strings.TrimSpace(string(raw))
+	if trimmed == "" || trimmed == "null" {
+		return AssistantChoice{}, false
+	}
+	var choice AssistantChoice
+	if err := json.Unmarshal(raw, &choice); err != nil {
+		return AssistantChoice{}, false
+	}
+	return choice, true
+}

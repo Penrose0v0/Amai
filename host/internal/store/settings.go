@@ -50,7 +50,24 @@ type HostSettings struct {
 	// MemoryExportDirectory：Host 本机定时导出 Markdown 的目录（绝对路径）；为空表示不在 Host 本机导出
 	// （Client 经 ExportService 取走后自己落盘）。契约里还没有这一项：现在经 Host 的管理端点修改。
 	MemoryExportDirectory string `json:"memoryExportDirectory,omitempty"`
+	// Assistant：助手的模型、云端确认与用户输入的检测开关（Swift config.json 的 assistant 段里的同名三项）。
+	Assistant AssistantSettings `json:"assistant"`
 }
+
+// AssistantSettings 是助手的设置。键与 Swift 的 AssistantConfiguration 相同（agent、cloudAcknowledged、screenUserInput），
+// 访问授权（memoryAccess）在授权表里、快捷键在设备上，都不在这里。
+type AssistantSettings struct {
+	// Agent：助手模型的选择（AssistantModelChoice 的 JSON：{"source": <模型配置>, "localModelTag": "..."}）。
+	// 为空表示还没有选，助手不可用（没有默认值）。存储层不解析它（与 MemoryModel 相同）。
+	Agent json.RawMessage `json:"agent,omitempty"`
+	// CloudAcknowledged：用户确认过云端助手的发送范围。与记忆引擎的确认（ConfirmedCloudEngine）分开。
+	CloudAcknowledged bool `json:"cloudAcknowledged"`
+	// ScreenUserInput：用户亲手输入的内容是否也经过 L4 检测。缺省 true（2026-11-27 确认）。
+	ScreenUserInput bool `json:"screenUserInput"`
+}
+
+// DefaultAssistantSettings 与 Swift 的 AssistantConfiguration.default 的这三项相同。
+func DefaultAssistantSettings() AssistantSettings { return AssistantSettings{ScreenUserInput: true} }
 
 // MCPSettings 是对外 MCP 的设置。
 type MCPSettings struct {
@@ -73,6 +90,7 @@ func DefaultHostSettings() HostSettings {
 		ImageRetentionDays:      &days,
 		MemoryGenerationEnabled: true,
 		InitialBackfillHours:    24,
+		Assistant:               DefaultAssistantSettings(),
 	}
 }
 
@@ -89,6 +107,9 @@ func (h HostSettings) Validate() error {
 	}
 	if len(h.MemoryModel) > 0 && !json.Valid(h.MemoryModel) {
 		return errors.New("consolidationModel is not valid JSON")
+	}
+	if len(h.Assistant.Agent) > 0 && !json.Valid(h.Assistant.Agent) {
+		return errors.New("assistant.agent is not valid JSON")
 	}
 	if h.MemoryExportDirectory != "" && !filepath.IsAbs(h.MemoryExportDirectory) {
 		return errors.New("memoryExportDirectory must be an absolute path")

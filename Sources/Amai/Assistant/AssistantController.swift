@@ -47,16 +47,16 @@ final class AssistantController {
         /// 开关 hostReadPath 打开时：助手面板经 Host 的 `AssistantService`（会话、检索、模型调用与对话记录都在 Host），
         /// 进程内的会话与本机的对话记录都不用。nil 时走进程内的实现。
         var host: HostAssistantSession? = nil
-        /// 经 Host 时面板显示的模型名与"会不会发出这台 Mac"：Host 的助手用 Host 的记忆模型。
-        var hostModelLabel: @MainActor () -> String = { "" }
-        var hostSendsDataOffDevice: @MainActor () -> Bool = { false }
+        /// 经 Host 时助手的设置与状态（`AppModel` 里 Host 设置的镜像）：Host 的助手用这里选的助手模型（与记忆模型无关），
+        /// 面板显示的模型名、"会不会发出这台 Mac"、能不能用都按它。连不上 Host 时为 nil。
+        var hostAssistant: @MainActor () -> HostAssistantSettings? = { nil }
     }
 
     private(set) var configuration: AssistantConfiguration
     private(set) var session: AssistantSession?
     private(set) var chatModel: (any ChatModel)?
-    /// 助手不可用时给用户的说明（没选模型、模型没下载、未确认云端使用等）。
-    private(set) var setupMessage: String?
+    /// 进程内的助手不可用时给用户的说明（没选模型、模型没下载、未确认云端使用等）。
+    private var localSetupMessage: String?
     /// 没能注册的快捷键（被其他应用占用）。
     private(set) var hotKeyProblems: [String] = []
 
@@ -92,9 +92,41 @@ final class AssistantController {
     var live: LiveContextReader? { environment.live }
     /// 经 Host 的会话（开关 hostReadPath 打开时）。
     var host: HostAssistantSession? { environment.host }
-    var isReady: Bool { session != nil || environment.host != nil }
-    var modelLabel: String { environment.host != nil ? environment.hostModelLabel() : configuration.agent?.label ?? "" }
-    var sendsDataOffDevice: Bool { environment.host != nil ? environment.hostSendsDataOffDevice() : chatModel?.sendsDataOffDevice ?? false }
+    var isReady: Bool { environment.host != nil ? hostSetup.ready : session != nil }
+    var modelLabel: String { environment.host != nil ? hostChoice?.label ?? "" : configuration.agent?.label ?? "" }
+    var sendsDataOffDevice: Bool { environment.host != nil ? hostChoice?.isCloud ?? false : chatModel?.sendsDataOffDevice ?? false }
+    /// 助手不可用时给用户的说明（没选模型时为 nil）。经 Host 时按 Host 给出的状态，文案与进程内相同。
+    var setupMessage: String? { environment.host != nil ? hostSetup.message : localSetupMessage }
+
+    /// 经 Host 时的助手模型（Host 设置里的助手段）。
+    private var hostChoice: AssistantModelChoice? {
+        guard let host = environment.hostAssistant(), let model = host.model else { return nil }
+        return AssistantModelChoice(source: model, localModelTag: host.localModelTag)
+    }
+
+    static let cloudNotAcknowledgedMessage = String(localized: "所选模型在云端运行。请先在设置的「助手」中确认发送范围。")
+
+    /// 经 Host 时能不能用、不能用时的说明。与 `rebuild` 的判断一一对应：没选模型 → 不可用、没有说明；云端没有确认；
+    /// 本地模型没下载；构造不出模型（`CloudError` 的说法）。Host 没有给出状态（旧版本或连不上）时只按设置判断，其余交给 Host。
+    private var hostSetup: (ready: Bool, message: String?) {
+        guard let host = environment.hostAssistant(), let choice = hostChoice else { return (false, nil) }
+        switch host.readiness {
+        case .ready:
+            return (true, nil)
+        case .noModel:
+            return (false, nil)
+        case .cloudNotAcknowledged:
+            return (false, Self.cloudNotAcknowledgedMessage)
+        case .localModelMissing:
+            return (false, CloudError.local(String(localized: "本地模型尚未下载：\(choice.label)")).description)
+        case .unavailable(let kind, var detail):
+            if kind == "tool_not_found", detail.isEmpty { detail = String(localized: "未在常见位置找到 claude，请在设置中指定路径") }
+            return (false, HostReadPath.cloudError(kind: kind, detail: detail, provider: choice.source.provider).description)
+        case .unknown:
+            if choice.isCloud, !host.cloudAcknowledged { return (false, Self.cloudNotAcknowledgedMessage) }
+            return (true, nil)
+        }
+    }
 
     /// 回答与翻译所用的语言（英文名，写进提示词）。
     var languageName: String {
@@ -125,12 +157,12 @@ final class AssistantController {
     private func rebuild() {
         session = nil
         chatModel = nil
-        setupMessage = nil
+        localSetupMessage = nil
         // 经 Host 时模型、检索与授权都在 Host：这里不建进程内的会话，也不常驻本地模型。
         guard environment.host == nil else { return }
         guard let choice = configuration.agent else { return }
         if configuration.usesCloud, !configuration.cloudAcknowledged {
-            setupMessage = String(localized: "所选模型在云端运行。请先在设置的「助手」中确认发送范围。")
+            localSetupMessage = Self.cloudNotAcknowledgedMessage
             return
         }
         let context = AssistantModelFactory.Context(
@@ -141,7 +173,7 @@ final class AssistantController {
         case .success(let made):
             model = made
         case .failure(let error):
-            setupMessage = error.description
+            localSetupMessage = error.description
             return
         }
         // 记忆来源：有主数据库时直接从主数据库检索。助手是下游主体 `assistant`：每个范围的等级上限记在授权表里
