@@ -1,0 +1,351 @@
+// amai-host 是 Amai 的 Host 进程：接收各设备上报的已封装感知数据并写入主数据库。
+//
+//	amai-host serve     启动 Host
+//	amai-host pair      让运行中的 Host 生成一个配对码，打印配对信息（地址、指纹、配对码）
+//	amai-host doctor    打印运行中的 Host 的诊断状态（不含任何内容）
+//	amai-host version   打印版本
+//
+// pair 与 doctor 经本机的 Unix socket 与本地令牌向运行中的 Host 提问，自己不打开数据库。
+// 这个包不导入数据库驱动：数据库只由 host/internal/store 访问。
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"log/slog"
+	"net"
+	"net/http"
+	"os"
+	"os/signal"
+	"slices"
+	"strconv"
+	"strings"
+	"syscall"
+	"time"
+
+	"github.com/Penrose0v0/Amai/host/internal/app"
+	"github.com/Penrose0v0/Amai/host/internal/auth"
+	"github.com/Penrose0v0/Amai/host/internal/textrules"
+	"github.com/Penrose0v0/Amai/host/internal/transport"
+)
+
+func main() {
+	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr, os.Getenv))
+}
+
+const usage = `用法：amai-host <命令> [选项]
+
+命令：
+  serve     启动 Host
+  pair      让运行中的 Host 生成一个配对码并打印配对信息
+  doctor    打印运行中的 Host 的诊断状态（不含内容）
+  version   打印版本
+
+"amai-host <命令> -h" 查看各命令的选项。
+`
+
+// run 是命令行的入口，返回退出码：0 成功；1 运行失败；2 用法或配置错误。
+func run(args []string, stdout, stderr io.Writer, getenv func(string) string) int {
+	if len(args) == 0 {
+		fmt.Fprint(stderr, usage)
+		return 2
+	}
+	switch args[0] {
+	case "serve":
+		return runServe(args[1:], stderr, getenv)
+	case "pair":
+		return runPair(args[1:], stdout, stderr, getenv)
+	case "doctor":
+		return runDoctor(args[1:], stdout, stderr, getenv)
+	case "version", "--version", "-version":
+		fmt.Fprintf(stdout, "amai-host %s\nprotocol %d (accepts clients from %d)\nredaction rules %d, L4 rules %s\n",
+			app.Version, transport.ProtocolVersion, transport.MinClientProtocolVersion, textrules.RedactionVersion, textrules.L4RulesVersion)
+		return 0
+	case "help", "-h", "--help":
+		fmt.Fprint(stdout, usage)
+		return 0
+	default:
+		fmt.Fprintf(stderr, "amai-host: 不认识的命令 %q\n\n%s", args[0], usage)
+		return 2
+	}
+}
+
+func parseFlags(name string, args []string, stderr io.Writer, serve bool, extra func(*flag.FlagSet)) (commonFlags, bool) {
+	var flags commonFlags
+	fs := flag.NewFlagSet("amai-host "+name, flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	flags.register(fs, serve)
+	if extra != nil {
+		extra(fs)
+	}
+	if err := fs.Parse(args); err != nil {
+		return flags, false
+	}
+	if fs.NArg() > 0 {
+		fmt.Fprintf(stderr, "amai-host %s: 多余的参数 %q\n", name, fs.Arg(0))
+		return flags, false
+	}
+	return flags, true
+}
+
+// MARK: serve
+
+func runServe(args []string, stderr io.Writer, getenv func(string) string) int {
+	flags, ok := parseFlags("serve", args, stderr, true, nil)
+	if !ok {
+		return 2
+	}
+	cfg, err := resolveSettings(flags, getenv)
+	if err != nil {
+		fmt.Fprintf(stderr, "amai-host: 启动配置读不出来，拒绝启动：%v\n", err)
+		return 2
+	}
+	logger := slog.New(slog.NewJSONHandler(stderr, &slog.HandlerOptions{Level: cfg.logLevel}))
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	host, err := app.Start(ctx, app.Config{
+		DataDir: cfg.dataDir, SocketPath: cfg.socket, TCPAddr: cfg.listen, AdvertisedAddresses: cfg.advertise,
+		AdoptSwiftDatabase: cfg.adoptSwift, Logger: logger,
+	})
+	if err != nil {
+		fmt.Fprintf(stderr, "amai-host: 启动失败：%v\n", err)
+		if errors.Is(err, app.ErrSwiftDatabase) || errors.Is(err, transport.ErrSocketPathTooLong) {
+			return 2
+		}
+		return 1
+	}
+
+	served := make(chan error, 1)
+	go func() { served <- host.Wait() }()
+	exit := 0
+	select {
+	case <-ctx.Done():
+		logger.Info("shutdown requested", "timeout_seconds", int(cfg.shutdownTimeout.Seconds()))
+	case err := <-served:
+		if err != nil {
+			logger.Error("a listener stopped unexpectedly", "error", err.Error())
+			exit = 1
+		}
+	}
+	// 再来一次信号：不再等，直接退出。
+	stop()
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), cfg.shutdownTimeout)
+	defer cancel()
+	if err := host.Shutdown(shutdownCtx); err != nil {
+		logger.Error("shutdown did not complete cleanly", "error", err.Error())
+		exit = 1
+	}
+	return exit
+}
+
+// MARK: 本机客户端（pair、doctor）
+
+// localClient 经 Unix socket 与本地令牌访问运行中的 Host。
+type localClient struct {
+	http  *http.Client
+	token string
+}
+
+func newLocalClient(cfg settings) (*localClient, error) {
+	socket := cfg.socket
+	// 运行中的 Host 写下了它实际用的 socket；命令行没有另外指定时以它为准。
+	if info, err := app.ReadRuntimeInfo(cfg.dataDir); err == nil && info.Socket != "" {
+		socket = info.Socket
+	}
+	if socket == "" {
+		return nil, errors.New("Host 没有开本机 socket（socket = \"off\"），本机命令行无法连接")
+	}
+	token, err := auth.ReadLocalToken(cfg.dataDir)
+	if err != nil {
+		return nil, fmt.Errorf("读不到本地令牌（Host 在运行吗？数据目录：%s）：%w", cfg.dataDir, err)
+	}
+	client := &http.Client{
+		Timeout: 3 * time.Minute,
+		Transport: &http.Transport{
+			DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+				var dialer net.Dialer
+				return dialer.DialContext(ctx, "unix", socket)
+			},
+		},
+	}
+	return &localClient{http: client, token: token}, nil
+}
+
+func (c *localClient) call(method, path string, body io.Reader, out any) error {
+	req, err := http.NewRequest(method, "http://amai-host"+path, body)
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Authorization", "Bearer "+c.token)
+	req.Header.Set(transport.ProtocolVersionHeader, strconv.Itoa(transport.ProtocolVersion))
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	resp, err := c.http.Do(req)
+	if err != nil {
+		return fmt.Errorf("连不上 Host（它在运行吗？）：%w", err)
+	}
+	defer resp.Body.Close()
+	data, err := io.ReadAll(io.LimitReader(resp.Body, 16<<20))
+	if err != nil {
+		return err
+	}
+	if resp.StatusCode != http.StatusOK {
+		var failure struct {
+			Error string `json:"error"`
+		}
+		_ = json.Unmarshal(data, &failure)
+		return fmt.Errorf("Host 拒绝了请求：HTTP %d %s", resp.StatusCode, failure.Error)
+	}
+	return json.Unmarshal(data, out)
+}
+
+// MARK: pair
+
+func runPair(args []string, stdout, stderr io.Writer, getenv func(string) string) int {
+	roles, asJSON := "", false
+	flags, ok := parseFlags("pair", args, stderr, false, func(fs *flag.FlagSet) {
+		fs.StringVar(&roles, "roles", "sensor,owner", "新设备得到的角色，逗号分隔：sensor（只上报）、owner（界面，可读写全部）")
+		fs.BoolVar(&asJSON, "json", false, "以 JSON 输出")
+	})
+	if !ok {
+		return 2
+	}
+	cfg, err := resolveSettings(flags, getenv)
+	if err != nil {
+		fmt.Fprintf(stderr, "amai-host: 配置读不出来：%v\n", err)
+		return 2
+	}
+	client, err := newLocalClient(cfg)
+	if err != nil {
+		fmt.Fprintf(stderr, "amai-host pair: %v\n", err)
+		return 1
+	}
+	var request struct {
+		Roles []string `json:"roles"`
+	}
+	for _, role := range strings.Split(roles, ",") {
+		if role = strings.TrimSpace(role); role != "" {
+			request.Roles = append(request.Roles, role)
+		}
+	}
+	body, _ := json.Marshal(request)
+	var info transport.PairingInfo
+	if err := client.call(http.MethodPost, "/v1/admin/pairing-codes", strings.NewReader(string(body)), &info); err != nil {
+		fmt.Fprintf(stderr, "amai-host pair: %v\n", err)
+		return 1
+	}
+	if asJSON {
+		encoded, _ := json.MarshalIndent(info, "", "  ")
+		fmt.Fprintln(stdout, string(encoded))
+		return 0
+	}
+	fmt.Fprintf(stdout, "配对码：    %s\n", info.PairingCode)
+	fmt.Fprintf(stdout, "有效期：    %d 秒，只能使用一次\n", info.ExpiresInSeconds)
+	fmt.Fprintf(stdout, "角色：      %s\n", strings.Join(info.Roles, ", "))
+	if len(info.Addresses) == 0 {
+		fmt.Fprintln(stdout, "地址：      （Host 没有开 TLS 监听，其他设备连不上；在配置里设置 listen 后重启）")
+	} else {
+		fmt.Fprintf(stdout, "地址：      %s\n", strings.Join(info.Addresses, ", "))
+	}
+	fmt.Fprintf(stdout, "Host 指纹： %s\n", info.Fingerprint)
+	return 0
+}
+
+// MARK: doctor
+
+func runDoctor(args []string, stdout, stderr io.Writer, getenv func(string) string) int {
+	asJSON := false
+	flags, ok := parseFlags("doctor", args, stderr, false, func(fs *flag.FlagSet) {
+		fs.BoolVar(&asJSON, "json", false, "以 JSON 输出")
+	})
+	if !ok {
+		return 2
+	}
+	cfg, err := resolveSettings(flags, getenv)
+	if err != nil {
+		fmt.Fprintf(stderr, "amai-host: 配置读不出来：%v\n", err)
+		return 2
+	}
+	client, err := newLocalClient(cfg)
+	if err != nil {
+		fmt.Fprintf(stderr, "amai-host doctor: %v\n", err)
+		return 1
+	}
+	var status app.Status
+	if err := client.call(http.MethodGet, "/v1/admin/status", nil, &status); err != nil {
+		fmt.Fprintf(stderr, "amai-host doctor: %v\n", err)
+		return 1
+	}
+	if asJSON {
+		encoded, _ := json.MarshalIndent(status, "", "  ")
+		fmt.Fprintln(stdout, string(encoded))
+	} else {
+		printStatus(stdout, &status)
+	}
+	if len(status.IntegrityProblems) > 0 {
+		return 1
+	}
+	return 0
+}
+
+func printStatus(w io.Writer, s *app.Status) {
+	fmt.Fprintf(w, "amai-host %s，启动于 %s\n", s.Version, s.StartedAt.Local().Format(time.RFC3339))
+	fmt.Fprintf(w, "监听：socket %s，TLS %s\n", orDash(s.Socket), orDash(s.TCP))
+	fmt.Fprintf(w, "Host 指纹：%s\n", s.Fingerprint)
+	if len(s.IntegrityProblems) == 0 {
+		fmt.Fprintln(w, "存储完整性：正常")
+	} else {
+		fmt.Fprintf(w, "存储完整性：发现 %d 个问题\n", len(s.IntegrityProblems))
+		for _, problem := range s.IntegrityProblems {
+			fmt.Fprintf(w, "  - %s\n", problem)
+		}
+	}
+	fmt.Fprintf(w, "迁移：%s\n", strings.Join(s.Migrations, ", "))
+	fmt.Fprintf(w, "存储：%d 次感知，%d 条感知数据，%d 个内容块，%d 条待事后识别，%d 张图像（%d 字节），数据库 %d 字节\n",
+		s.Store.Captures, s.Store.Observations, s.Store.Blocks, s.Store.DeferredObservations, s.Store.Images, s.Store.ImageBytes, s.Store.FileBytes)
+	fmt.Fprintf(w, "缺口：%d；最新墓碑编号：%d；待补做的时间范围：%d\n", s.Gaps, s.LatestTombstoneSeq, s.PendingRegenerations)
+	fmt.Fprintf(w, "设备（%d）：\n", len(s.Devices))
+	for _, d := range s.Devices {
+		state := "有效"
+		if d.Revoked {
+			state = "已吊销"
+		}
+		seen := "从未"
+		if d.LastSeenAt != nil {
+			seen = d.LastSeenAt.Local().Format(time.RFC3339)
+		}
+		fmt.Fprintf(w, "  %s  %s  [%s]  %s  最近活跃 %s\n", d.ID, d.Platform, strings.Join(d.Roles, ","), state, seen)
+		confirmation := "已确认到最新"
+		if d.TombstonesBehind > 0 {
+			confirmation = fmt.Sprintf("还有 %d 个未确认", d.TombstonesBehind)
+		}
+		fmt.Fprintf(w, "    墓碑：确认到 %d（%s）；缺口 %d\n", d.TombstoneAcked, confirmation, d.Gaps)
+		for _, stream := range d.Streams {
+			fmt.Fprintf(w, "    流 %s：水位 %d，水位之上已到达 %d 条（%d 段空洞之后）\n", stream.ID, stream.AckedSeq, stream.Backlog, stream.Holes)
+		}
+	}
+	if len(s.Counters) > 0 {
+		fmt.Fprintln(w, "本次运行的计数：")
+		names := make([]string, 0, len(s.Counters))
+		for name := range s.Counters {
+			names = append(names, name)
+		}
+		slices.Sort(names)
+		for _, name := range names {
+			fmt.Fprintf(w, "  %s = %d\n", name, s.Counters[name])
+		}
+	}
+}
+
+func orDash(s string) string {
+	if s == "" {
+		return "未开"
+	}
+	return s
+}
