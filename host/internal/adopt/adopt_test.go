@@ -81,7 +81,11 @@ func newInstall(t *testing.T, fixture string) *swiftInstall {
 		"observations":       map[string]any{"textRetentionDays": 90, "storesImages": true, "imageRetentionDays": nil, "cloudEngineImages": true},
 		"memoryGeneration":   map[string]any{"enabled": false, "initialBackfillHours": 12},
 		"mcp":                map[string]any{"enabled": true, "categories": []string{"work"}},
-		"consolidationModel": map[string]any{"source": "local"},
+		"consolidationModel": map[string]any{"mode": "apiKey", "provider": "anthropic", "anthropicModel": "claude-test"},
+		"assistant": map[string]any{
+			"agent":             map[string]any{"source": map[string]any{"mode": "apiKey", "provider": "anthropic", "anthropicModel": "claude-test"}, "localModelTag": "t"},
+			"cloudAcknowledged": true, "screenUserInput": false, "memoryAccess": map[string]any{}, "chatHotKey": map[string]any{},
+		},
 	}
 	data, _ := json.Marshal(config)
 	writeFile(t, filepath.Join(root, "config.json"), string(data))
@@ -200,7 +204,9 @@ func TestRun_AdoptsWithBackupAndVerification(t *testing.T) {
 			s := snap.Settings
 			if s.MemoryLanguage != "en" || s.LocalModelTag != "synthetic-model" || s.MemoryGenerationEnabled || s.InitialBackfillHours != 12 ||
 				s.TextRetentionDays == nil || *s.TextRetentionDays != 90 || s.ImageRetentionDays != nil || !s.CloudEngineImages ||
-				!s.MCPEnabled() || s.MemoryExportDirectory != in.memory || string(s.MemoryModel) != `{"source":"local"}` {
+				!s.MCPEnabled() || s.MemoryExportDirectory != in.memory ||
+				string(s.MemoryModel) != `{"anthropicModel":"claude-test","mode":"apiKey","provider":"anthropic"}` ||
+				!s.Assistant.CloudAcknowledged || s.Assistant.ScreenUserInput || !strings.Contains(string(s.Assistant.Agent), "claude-test") {
 				t.Fatalf("imported settings %+v", s)
 			}
 			// 对话记录并进 Host 的位置；Swift 的原文件与配置文件不变。
@@ -494,5 +500,99 @@ func TestCheckpointsAreUnique(t *testing.T) {
 	slices.Sort(seen)
 	if len(slices.Compact(seen)) != len(Checkpoints) {
 		t.Fatal("duplicate checkpoints")
+	}
+}
+
+// 逐项核对 Swift ConfigStore 的语义：缺字段、坏字段时的缺省值与 Swift 相同。
+func TestSwiftConfigImportFollowsTheSwiftDefaults(t *testing.T) {
+	apply := func(t *testing.T, text string) store.HostSettings {
+		t.Helper()
+		var cfg swiftConfig
+		if err := json.Unmarshal([]byte(text), &cfg); err != nil {
+			t.Fatal(err)
+		}
+		settings := store.DefaultHostSettings()
+		if err := cfg.apply(&settings, "/export"); err != nil {
+			t.Fatal(err)
+		}
+		return settings
+	}
+	// 只有记忆目录与语言（首次启动后 Swift 一定会写下的两项）：其余与 Swift 的缺省值相同。
+	got := apply(t, `{"memory":{"root":"~/.amai/memory","language":"ja"}}`)
+	want := store.DefaultHostSettings()
+	want.MemoryLanguage, want.LocalModelTag, want.MemoryExportDirectory = "ja", "mlx-community/gemma-4-e4b-it-4bit", "/export"
+	if g, w := mustJSON(t, got), mustJSON(t, want); g != w {
+		t.Fatalf("defaults:\n got %s\nwant %s", g, w)
+	}
+	if !got.StoresImages || got.ImageRetentionDays == nil || *got.ImageRetentionDays != 30 || got.TextRetentionDays != nil ||
+		!got.MemoryGenerationEnabled || got.InitialBackfillHours != 24 || got.CloudEngineImages || got.MCPEnabled() ||
+		got.Assistant.Agent != nil || got.Assistant.CloudAcknowledged || !got.Assistant.ScreenUserInput || got.MemoryModel != nil {
+		t.Fatalf("defaults %+v", got)
+	}
+	// 图像保留期显式写成 null 是永久保留；没有这个键是 30 天。
+	if s := apply(t, `{"observations":{"imageRetentionDays":null}}`); s.ImageRetentionDays != nil {
+		t.Fatal("null image retention must mean forever")
+	}
+	// 坏掉的助手模型（source 解码失败）= 没有选（Swift 的 try?）；不认识的语言不导入。
+	if s := apply(t, `{"assistant":{"agent":{"source":7}},"memory":{"language":"xx"}}`); s.Assistant.Agent != nil || s.MemoryLanguage != "zh-Hans" {
+		t.Fatalf("%+v", s)
+	}
+	// 坏掉的记忆模型：取缺省（本机模型）。
+	if s := apply(t, `{"consolidationModel":7}`); s.MemoryModel != nil {
+		t.Fatalf("%s", s.MemoryModel)
+	}
+	// 确认过的云端引擎与看图开关原样导入。
+	s := apply(t, `{"memoryGeneration":{"confirmedCloudEngine":"claude-code:sonnet","enabled":true},"observations":{"cloudEngineImages":true,"textRetentionDays":7}}`)
+	if s.ConfirmedCloudEngine == nil || *s.ConfirmedCloudEngine != "claude-code:sonnet" || !s.CloudEngineImages || s.TextRetentionDays == nil || *s.TextRetentionDays != 7 {
+		t.Fatalf("%+v", s)
+	}
+}
+
+func mustJSON(t *testing.T, v any) string {
+	t.Helper()
+	data, err := json.Marshal(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(data)
+}
+
+// 导入只在第一次接管时做一次：之后 Host 上的修改不被 config.json 覆盖；中途被杀之后重新接管会重新导入。
+func TestSettingsImportHappensOnceAndIsRedoneAfterARecovery(t *testing.T) {
+	in := newInstall(t, "grdb-people.sqlite.gz")
+	opts := in.options()
+	opts.Hook = func(at string) error {
+		if at == "adopt.settings" {
+			return ErrSimulatedCrash
+		}
+		return nil
+	}
+	if _, err := Run(ctxBg, opts); !errors.Is(err, ErrSimulatedCrash) {
+		t.Fatal(err)
+	}
+	report, err := Run(ctxBg, in.options())
+	if err != nil || !report.Recovered || !report.SettingsImported {
+		t.Fatalf("%+v %v", report, err)
+	}
+	st, err := store.Open(ctxBg, in.store, store.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	snap, _ := st.Settings(ctxBg)
+	if snap.Version != 1 || snap.Settings.MemoryLanguage != "en" {
+		t.Fatalf("version %d, %+v", snap.Version, snap.Settings)
+	}
+	if _, err := st.UpdateSettings(ctxBg, 1, func(s *store.HostSettings) error { s.MemoryLanguage = "ja"; return nil }, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	_ = st.Close()
+	if again, err := Run(ctxBg, in.options()); err != nil || again.SettingsImported {
+		t.Fatalf("%+v %v", again, err)
+	}
+	st, _ = store.Open(ctxBg, in.store, store.Options{})
+	snap, _ = st.Settings(ctxBg)
+	_ = st.Close()
+	if snap.Settings.MemoryLanguage != "ja" {
+		t.Fatal("a later run overwrote the host's own settings")
 	}
 }

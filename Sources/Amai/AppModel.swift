@@ -694,6 +694,7 @@ final class AppModel {
             AmaiLog.logger("app").notice("amai-host \(handshake.hostVersion, privacy: .public) is ready (protocol \(handshake.protocolVersion))")
             // Host 刚起来：读一次它的设置并同步助手授权（启动时的那一次在 Host 就绪之前，读不到）。
             Task {
+                await importKeychainSecretsIntoHost()
                 await refreshHostSettings()
                 await syncAssistantAccess()
             }
@@ -704,6 +705,47 @@ final class AppModel {
         default:
             break
         }
+    }
+
+    /// 接管之后把这台 Mac 钥匙串里的凭据（API Key、ChatGPT 的登录）交给 Host（docs/host-client-architecture.md §8.4 第 4 步）。
+    ///
+    /// App 读自己的钥匙串（不需要授权），经本机 socket 上 owner 的管理端点 `POST /v1/admin/secrets/import` 交给 Host；
+    /// 不让 Host 去读 App 的钥匙串条目（访问控制属于 Amai.app 的签名，会弹授权框）。Host 只填空、不覆盖自己已有的一项。
+    /// 每次接管只做一次：标记记下接管日志的提交时刻（回滚后再次接管会重新做一次）；之后 Host 上删除的 Key 不会被重新导入。
+    /// 本机钥匙串里的条目不删除（回滚之后 App 照常使用）。日志里只有数量。
+    private func importKeychainSecretsIntoHost() async {
+        guard let hostReadPath, let layout = hostSupervisor?.configuration.layout else { return }
+        let journal = layout.dataDirectory.appendingPathComponent("host-adoption.json")
+        guard let data = try? Data(contentsOf: journal),
+              let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              object["state"] as? String == "committed"
+        else { return }
+        let adoption = (object["committed_at"] as? String) ?? (object["started_at"] as? String) ?? "committed"
+        let markerKey = "amai.hostSecretsImportedFor"
+        guard UserDefaults.standard.string(forKey: markerKey) != adoption else { return }
+        let names = [CloudProvider.anthropic.rawValue, CloudProvider.openai.rawValue, ChatGPTSession.credentialName, ChatGPTSession.hostIdName]
+        let items: [[String: String]] = names.compactMap { name in
+            guard let value = keychain.data(name).flatMap({ String(data: $0, encoding: .utf8) }), !value.isEmpty else { return nil }
+            return ["name": name, "value": value]
+        }
+        if !items.isEmpty {
+            do {
+                let body = try JSONSerialization.data(withJSONObject: ["items": items])
+                let response = try await hostReadPath.client.http(
+                    method: "POST", path: "/v1/admin/secrets/import", contentType: "application/json", body: body
+                )
+                guard response.status == 200 else {
+                    AmaiLog.logger("app").error("secret import into the host failed: HTTP \(response.status)")
+                    return
+                }
+                let imported = ((try? JSONSerialization.jsonObject(with: response.body) as? [String: Any])?["imported"] as? [String])?.count ?? 0
+                AmaiLog.logger("app").notice("imported \(imported) of \(items.count) keychain item(s) into the host")
+            } catch {
+                AmaiLog.logger("app").error("secret import into the host failed: \(String(describing: type(of: error)), privacy: .public)")
+                return
+            }
+        }
+        UserDefaults.standard.set(adoption, forKey: markerKey)
     }
 
     /// 菜单里的 Host 进程问题。沿用阶段 4 的"连不上 Amai Host"，后面说明原因。

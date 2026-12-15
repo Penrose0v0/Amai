@@ -83,7 +83,7 @@ public actor HostSupervisor {
         }
     }
 
-    public let configuration: Configuration
+    public nonisolated let configuration: Configuration
     public private(set) var phase: Phase = .idle {
         didSet { if phase != oldValue { onPhase(phase) } }
     }

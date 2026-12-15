@@ -604,14 +604,18 @@ func (r *run) importSettings(ctx context.Context, st *store.Store) (bool, error)
 	if config := r.swiftFile(swiftConfigFileName); config != "" {
 		var err error
 		if cfg, ok, err = readSwiftConfig(config); err != nil {
-			return false, err
+			// 与 Swift 的 ConfigStore 相同：读不出来的配置按缺省值处理（App 自己也是这样运行的）。
+			r.log.Warn("config.json is unreadable; importing the default settings", "error_type", fmt.Sprintf("%T", err))
+			cfg, ok = swiftConfig{}, false
 		}
 	}
 	snap, err := st.Settings(ctx)
 	if err != nil {
 		return false, err
 	}
-	if snap.Version != 0 || (!ok && r.opts.MemoryDir == "") {
+	// 只在第一次接管时导入一次（设置表还没被写过）；之后以 Host 为准。接管在提交点之前失败时快照恢复，设置表随之消失，
+	// 再次接管会重新导入：可以重入。config.json 本身不改动，回滚之后 App 读到的仍是它。
+	if snap.Version != 0 {
 		return false, nil
 	}
 	exportDir := r.memoryDir()

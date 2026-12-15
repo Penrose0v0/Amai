@@ -74,6 +74,15 @@ struct HostSupervisorIntegrationTests {
             #expect(statistics.captures == before.captures)
             #expect(try await readPath.searchMemories(MemoryQuery()).count == memoriesBefore)
 
+            // App 的钥匙串凭据经管理端点交给 Host（AppModel.importKeychainSecretsIntoHost 的那一次请求）：只填空。
+            let body = try JSONSerialization.data(withJSONObject: ["items": [["name": "anthropic", "value": "sk-ant-synthetic"]]])
+            for expected in [1, 0] {
+                let response = try await readPath.client.http(method: "POST", path: "/v1/admin/secrets/import", contentType: "application/json", body: body)
+                #expect(response.status == 200)
+                let imported = (try JSONSerialization.jsonObject(with: response.body) as? [String: Any])?["imported"] as? [String]
+                #expect(imported?.count == expected)
+            }
+
             // kill -9：按退避重启（每次重启前的接管在已接管时什么都不做），重新握手。
             let pidText = try String(contentsOf: layout.runDirectory.appendingPathComponent("host.pid"), encoding: .utf8)
             let pid = try #require(pid_t(pidText.trimmingCharacters(in: .whitespacesAndNewlines)))
