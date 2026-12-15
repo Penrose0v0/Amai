@@ -5,6 +5,19 @@ Host 用 connect-go 提供服务：同一个 handler 同时支持 Connect、gRPC
 
 生成：`buf lint && buf generate`（工具在 `$HOME/go/bin`）。Go 代码生成到 `host/gen/amai/v1`。
 
+- 测试控制服务（`testcontrol.proto`）：`buf generate --template buf.gen.testcontrol.yaml`，Go 代码生成到 `host/internal/testcontrol/gen`
+  （go_package 在模板里改写），只被带构建标签 `amai_testcontrol` 的代码导入；`buf.gen.yaml` 不生成它。
+- Swift：`./scripts/generate-swift-protos.sh`。正式契约生成到 target `AmaiProtocol`（`Sources/AmaiProtocol/Generated`），测试控制服务生成到
+  `Sources/AmaiBenchmark/SUT/Generated`。插件 `protoc-gen-swift` 从 `Package.swift` 锁定的 `apple/swift-protobuf` 构建（`go install` 装不了它），
+  生成代码与运行库版本一致。生成的文件提交进仓库，不手改。
+
+**Swift 一侧为什么用生成代码（2026-12-15）。** 阶段 1 的摄入消息是手写的编解码（`AmaiSealing/ProtobufWire.swift`，与 Go 交叉核对过），
+当时只有一族消息、只有编码一个方向。Benchmark 的 Host 驱动要解码约 40 种消息（感知数据、概览、活动、记忆、人物、证据、授权、统计），
+阶段 4 的 macOS Client 要用全部约 70 个 RPC 的请求与响应：手写的工作量与出错面随消息数线性增长，而且每改一次契约都要同步改手写代码。
+生成代码由 `buf` 从同一份 `.proto` 产出，与 Go 一侧同源；代价是一个依赖（swift-protobuf，Apple 维护，只有运行库，无传递依赖）和约
+1.8 万行生成代码（`AmaiProtocol` 的 debug 编译约 40 秒）。`AmaiSealing` 的手写编解码暂不替换（线格式相同，已有交叉核对的参照字节），
+阶段 4 接入 Client 时再决定是否统一。
+
 ## 服务清单
 
 | 文件 | 服务 | 调用方 | 方法 |
@@ -22,6 +35,7 @@ Host 用 connect-go 提供服务：同一个 handler 同时支持 Connect、gRPC
 | `status.proto` | `StatusService` | 界面 | `GetStatus`、`ListChanges`、`WatchChanges`（服务端流） |
 | `export.proto` | `ExportService` | 界面 | `ExportMarkdown`（服务端流）、`ConfirmMarkdownExport`、`ExportJSON`（服务端流） |
 | `assistant.proto` | `AssistantService` | 带助手的 Client | `PrepareTurn`、`Ask`（服务端流）、`ListAssistantSessions`、`GetAssistantTranscript`、`DeleteAssistantSession`、`DeleteAssistantMessage`（只有签名，实现另行完成） |
+| `testcontrol.proto` | `TestControlService` | 只有 amai-bench 的 Host 驱动 | **只在测试构建里存在**（构建标签 `amai_testcontrol`）：结构化概览、以系统 / 导入身份摆放、计数与字节、资源读数、记忆生成与分类的测试入口（memorygen 合入之前返回 `UNIMPLEMENTED`）。见 `docs/benchmark.md` §7.4 |
 | `records.proto` | — | — | 共用的记录类型：`ActivityRecord`、`MemoryRecord`、`PersonRecord`、`EvidenceLink`、`EvidenceTarget`、`Disclosure`、`MatchMode` 等 |
 
 图像：`GET /v1/observations/{id}/image?max_height=<像素>`，返回已按访问主体遮挡、缩放后的图像字节；

@@ -1,0 +1,14 @@
+version: v2
+# 测试控制服务的 Swift 代码：只给 amai-bench 的 Host 驱动用，放在 AmaiBenchmark 里，不进 AmaiProtocol（Client 不应看到它）。
+# 它引用的正式契约类型在模块 AmaiProtocol 里（proto/swift-module-mappings.asciipb）。用 scripts/generate-swift-protos.sh 运行。
+inputs:
+  - directory: proto
+    paths:
+      - proto/amai/v1/testcontrol.proto
+plugins:
+  - local: protoc-gen-swift
+    out: Sources/AmaiBenchmark/SUT/Generated
+    opt:
+      - Visibility=Internal
+      - FileNaming=PathToUnderscores
+      - ProtoPathModuleMappings=proto/swift-module-mappings.asciipb
