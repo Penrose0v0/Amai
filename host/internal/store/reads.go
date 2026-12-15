@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -274,9 +275,49 @@ func (s *Store) ClearMemoryTruthDatabase(ctx context.Context) (bool, error) {
 	return was, err
 }
 
+// fullTextIndexBytes 是内容块全文索引（block_fts 的影子表）占的字节数：与 SUM(pgsize) FROM dbstat WHERE name LIKE 'block_fts%'
+// 相同的表集合（名字从 sqlite_master 按同一个 LIKE 取），但逐个用 name = ? 问 dbstat，只读这几棵树。没有 dbstat 时 ok 为 false。
+func fullTextIndexBytes(tx *sql.Tx) (int64, bool) {
+	rows, err := tx.Query("SELECT name FROM sqlite_master WHERE name LIKE 'block_fts%'")
+	if err != nil {
+		return 0, false
+	}
+	var names []string
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			rows.Close()
+			return 0, false
+		}
+		names = append(names, name)
+	}
+	if errors.Join(rows.Err(), rows.Close()) != nil {
+		return 0, false
+	}
+	var total int64
+	found := false
+	for _, name := range names {
+		var size sql.NullInt64
+		if err := tx.QueryRow("SELECT SUM(pgsize) FROM dbstat WHERE name = ?", name).Scan(&size); err != nil {
+			return 0, false
+		}
+		if size.Valid {
+			total += size.Int64
+			found = true
+		}
+	}
+	return total, found
+}
+
 // MARK: 统计（对应 AmaiDatabase+Lifecycle.swift 的 statistics）
 
 // Statistics 返回容量统计。只有数量与字节数。
+//
+// 结果与逐项计数相同（query_perf_test.go 的 statisticsReference 是改写之前的查询，测试核对两者一致），但：
+//   - block 表只扫一遍：总数、字节数、辅助功能块的数与字节数、各等级与未分类的数在同一次扫描里算；字节数用 octet_length
+//     （UTF-8 库里与 LENGTH(CAST(text AS BLOB)) 相同，但不用把文字转成 BLOB）；
+//   - 全文索引的大小按 sqlite_master 里的表名逐个问 dbstat（dbstat 认 name = ?，只读这几棵树的页面）；
+//     之前的 name LIKE 'block_fts%' 让 dbstat 读遍整个数据库的每一页。
 func (s *Store) Statistics(ctx context.Context) (Statistics, error) {
 	var stats Statistics
 	err := s.read(ctx, func(tx *sql.Tx) error {
@@ -294,7 +335,6 @@ func (s *Store) Statistics(ctx context.Context) (Statistics, error) {
 			{&stats.AXContents, "SELECT COUNT(*) FROM content WHERE kind = 'ax'"},
 			{&stats.BlockReferences, "SELECT COUNT(*) FROM content_block"},
 			{&stats.AXBlockReferences, "SELECT COUNT(*) FROM content_block cb JOIN content c ON c.id = cb.content_id WHERE c.kind = 'ax'"},
-			{&stats.UnclassifiedBlocks, "SELECT COUNT(*) FROM block WHERE privacy_level IS NULL"},
 			{&stats.DeferredObservations, "SELECT COUNT(*) FROM deferred_ocr"},
 			{&stats.DeferredRecognitions, "SELECT COUNT(*) FROM deferred_ocr WHERE same_as IS NULL"},
 		}
@@ -303,29 +343,17 @@ func (s *Store) Statistics(ctx context.Context) (Statistics, error) {
 				return err
 			}
 		}
-		if err := tx.QueryRow(
-			"SELECT COUNT(*), COALESCE(SUM(LENGTH(CAST(text AS BLOB))), 0) FROM block WHERE kind = 'ax_node'",
-		).Scan(&stats.AXBlocks, &stats.AXBlockBytes); err != nil {
-			return err
+		levels := make([]any, 0, len(stats.BlocksByLevel))
+		levelColumns := ""
+		for level := range stats.BlocksByLevel {
+			levels = append(levels, &stats.BlocksByLevel[level])
+			levelColumns += fmt.Sprintf(", COALESCE(SUM(privacy_level = %d), 0)", level)
 		}
-		if err := tx.QueryRow("SELECT COUNT(*), COALESCE(SUM(LENGTH(CAST(text AS BLOB))), 0) FROM block").Scan(&stats.Blocks, &stats.BlockBytes); err != nil {
-			return err
-		}
-		rows, err := tx.Query("SELECT privacy_level, COUNT(*) FROM block WHERE privacy_level IS NOT NULL GROUP BY 1")
-		if err != nil {
-			return err
-		}
-		for rows.Next() {
-			var level, n int
-			if err := rows.Scan(&level, &n); err != nil {
-				rows.Close()
-				return err
-			}
-			if level >= 0 && level < len(stats.BlocksByLevel) {
-				stats.BlocksByLevel[level] = n
-			}
-		}
-		if err := errors.Join(rows.Err(), rows.Close()); err != nil {
+		into := append([]any{&stats.Blocks, &stats.BlockBytes, &stats.AXBlocks, &stats.AXBlockBytes, &stats.UnclassifiedBlocks}, levels...)
+		if err := tx.QueryRow(`SELECT COUNT(*), COALESCE(SUM(octet_length(text)), 0),
+			        COALESCE(SUM(kind = 'ax_node'), 0), COALESCE(SUM(CASE WHEN kind = 'ax_node' THEN octet_length(text) END), 0),
+			        COALESCE(SUM(privacy_level IS NULL), 0)` + levelColumns + `
+			 FROM block`).Scan(into...); err != nil {
 			return err
 		}
 		var first, last sql.NullFloat64
@@ -334,9 +362,8 @@ func (s *Store) Statistics(ctx context.Context) (Statistics, error) {
 		}
 		stats.Earliest, stats.Latest = nullTime(first), nullTime(last)
 		// dbstat 不是所有 SQLite 构建都带；取不到就留空。
-		var index sql.NullInt64
-		if err := tx.QueryRow("SELECT SUM(pgsize) FROM dbstat WHERE name LIKE 'block_fts%'").Scan(&index); err == nil && index.Valid {
-			stats.IndexBytes = &index.Int64
+		if index, ok := fullTextIndexBytes(tx); ok {
+			stats.IndexBytes = &index
 		}
 		return nil
 	})

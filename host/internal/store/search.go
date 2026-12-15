@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/rivo/uniseg"
 	"golang.org/x/text/cases"
@@ -51,78 +52,19 @@ func (s *Store) SearchObservations(ctx context.Context, principal domain.Princip
 			return err
 		}
 		blockSQL, blockArgs := vis.condition("b.privacy_level")
-		appSQL, appArgs := vis.condition("x.app_level")
-		titleSQL, titleArgs := vis.condition("x.title_level")
-		var conditions []string
 		// SELECT 里的占位符在 WHERE 之前出现，实参也按这个顺序排：先 select，后 where。
-		var selectArgs, args []any
+		var selectArgs []any
 		// 分组用的"内容"：这个主体看不到其中任何一块时按没有内容处理。
 		// 否则内容全隐藏、只有应用可见的数据会按每份不同的隐藏内容各成一条，外部主体能从条数与时间看出隐藏内容的变化。
 		// 有文字识别的内容时以它为准（画面相同就是同一份）；只有辅助功能的内容时用后者（取负，不与前者的 id 相撞）。
 		groupContent := "COALESCE(o.text_content_id, -o.ax_content_id)"
 		if vis.kind != visibleEverything {
-			visibleContent := func(column string) string {
-				return `EXISTS (SELECT 1 FROM content_block cb JOIN block b ON b.id = cb.block_id
-				        WHERE cb.content_id = o.` + column + ` AND ` + blockSQL + `)`
-			}
-			visibleText, visibleAX := visibleContent("text_content_id"), visibleContent("ax_content_id")
-			groupContent = "CASE WHEN " + visibleText + " THEN o.text_content_id WHEN " + visibleAX + " THEN -o.ax_content_id END"
+			groupContent = "CASE WHEN " + visibleContentSQL("text_content_id", blockSQL) + " THEN o.text_content_id WHEN " +
+				visibleContentSQL("ax_content_id", blockSQL) + " THEN -o.ax_content_id END"
 			selectArgs = append(selectArgs, blockArgs...)
 			selectArgs = append(selectArgs, blockArgs...)
-			// 至少有一样东西可见：某个内容块，或"用了哪个应用"，或标题。
-			conditions = append(conditions, "("+visibleText+" OR "+visibleAX+" OR "+appSQL+" OR (x.window_title IS NOT NULL AND "+titleSQL+"))")
-			args = append(args, blockArgs...)
-			args = append(args, blockArgs...)
-			args = append(args, appArgs...)
-			args = append(args, titleArgs...)
 		}
-		if query.From != nil {
-			conditions = append(conditions, "o.wall_time >= ?")
-			args = append(args, toUnix(*query.From))
-		}
-		if query.To != nil {
-			conditions = append(conditions, "o.wall_time <= ?")
-			args = append(args, toUnix(*query.To))
-		}
-		if len(query.BundleIDs) > 0 {
-			conditions = append(conditions, "x.bundle_id IN ("+placeholders(len(query.BundleIDs))+") AND "+appSQL)
-			args = append(args, anySlice(query.BundleIDs)...)
-			args = append(args, appArgs...)
-		}
-		if query.AppName != "" {
-			conditions = append(conditions, `x.app_name LIKE ? ESCAPE '\' AND `+appSQL)
-			args = append(args, likePattern(query.AppName))
-			args = append(args, appArgs...)
-		}
-		if query.WindowTitle != "" {
-			conditions = append(conditions, `x.window_title LIKE ? ESCAPE '\' AND `+titleSQL)
-			args = append(args, likePattern(query.WindowTitle))
-			args = append(args, titleArgs...)
-		}
-		if query.TriggerKind != "" {
-			conditions = append(conditions, "o.capture_id IN (SELECT id FROM capture WHERE trigger_kind = ?)")
-			args = append(args, query.TriggerKind)
-		}
-		if len(phrases) > 0 {
-			// 每个短语都要命中这条感知数据里某个**可见的**块（并集时任意一个短语命中即可）。
-			// 文字识别与辅助功能两份内容都算：一个短语在哪一份里命中都可以。
-			matching := `(SELECT cb.content_id FROM content_block cb JOIN block b ON b.id = cb.block_id
-			              WHERE b.id IN (SELECT rowid FROM block_fts WHERE block_fts MATCH ?) AND ` + blockSQL + `)`
-			perPhrase := make([]string, len(phrases))
-			for i, phrase := range phrases {
-				perPhrase[i] = "(o.text_content_id IN " + matching + " OR o.ax_content_id IN " + matching + ")"
-				expression := matchExpression([][]string{phrase}, MatchAll)
-				args = append(args, expression)
-				args = append(args, blockArgs...)
-				args = append(args, expression)
-				args = append(args, blockArgs...)
-			}
-			joiner := " AND "
-			if query.Match == MatchAny {
-				joiner = " OR "
-			}
-			conditions = append(conditions, "("+strings.Join(perPhrase, joiner)+")")
-		}
+		conditions, args := observationConditions(vis, query, phrases)
 		args = append(args, query.Limit, max(0, query.Offset))
 		where := ""
 		if len(conditions) > 0 {
@@ -247,6 +189,122 @@ func (s *Store) SearchObservations(ctx context.Context, principal domain.Princip
 		return nil, err
 	}
 	return hits, nil
+}
+
+// visibleContentSQL：一份内容（o.<column>）里有访问主体可见的内容块。
+func visibleContentSQL(column, blockSQL string) string {
+	return `EXISTS (SELECT 1 FROM content_block cb JOIN block b ON b.id = cb.block_id
+	        WHERE cb.content_id = o.` + column + ` AND ` + blockSQL + `)`
+}
+
+// observationConditions 是 SearchObservations 与 LatestObservationTime 共用的筛选（observation o JOIN context x 上的 WHERE 条件）：
+// 访问主体至少能看到一样东西（某个内容块、应用或标题），加上查询里的时间、应用、标题、触发原因与关键词。
+// 两者看到的是同一个行集合：最新时间就是检索结果里第一条的末次出现时间。
+func observationConditions(vis visibility, query ObservationQuery, phrases [][]string) ([]string, []any) {
+	blockSQL, blockArgs := vis.condition("b.privacy_level")
+	appSQL, appArgs := vis.condition("x.app_level")
+	titleSQL, titleArgs := vis.condition("x.title_level")
+	var conditions []string
+	var args []any
+	if vis.kind != visibleEverything {
+		visibleText, visibleAX := visibleContentSQL("text_content_id", blockSQL), visibleContentSQL("ax_content_id", blockSQL)
+		// 至少有一样东西可见：某个内容块，或"用了哪个应用"，或标题。
+		conditions = append(conditions, "("+visibleText+" OR "+visibleAX+" OR "+appSQL+" OR (x.window_title IS NOT NULL AND "+titleSQL+"))")
+		args = append(args, blockArgs...)
+		args = append(args, blockArgs...)
+		args = append(args, appArgs...)
+		args = append(args, titleArgs...)
+	}
+	if query.From != nil {
+		conditions = append(conditions, "o.wall_time >= ?")
+		args = append(args, toUnix(*query.From))
+	}
+	if query.To != nil {
+		conditions = append(conditions, "o.wall_time <= ?")
+		args = append(args, toUnix(*query.To))
+	}
+	if len(query.BundleIDs) > 0 {
+		conditions = append(conditions, "x.bundle_id IN ("+placeholders(len(query.BundleIDs))+") AND "+appSQL)
+		args = append(args, anySlice(query.BundleIDs)...)
+		args = append(args, appArgs...)
+	}
+	if query.AppName != "" {
+		conditions = append(conditions, `x.app_name LIKE ? ESCAPE '\' AND `+appSQL)
+		args = append(args, likePattern(query.AppName))
+		args = append(args, appArgs...)
+	}
+	if query.WindowTitle != "" {
+		conditions = append(conditions, `x.window_title LIKE ? ESCAPE '\' AND `+titleSQL)
+		args = append(args, likePattern(query.WindowTitle))
+		args = append(args, titleArgs...)
+	}
+	if query.TriggerKind != "" {
+		conditions = append(conditions, "o.capture_id IN (SELECT id FROM capture WHERE trigger_kind = ?)")
+		args = append(args, query.TriggerKind)
+	}
+	if len(phrases) > 0 {
+		// 每个短语都要命中这条感知数据里某个**可见的**块（并集时任意一个短语命中即可）。
+		// 文字识别与辅助功能两份内容都算：一个短语在哪一份里命中都可以。
+		matching := `(SELECT cb.content_id FROM content_block cb JOIN block b ON b.id = cb.block_id
+		              WHERE b.id IN (SELECT rowid FROM block_fts WHERE block_fts MATCH ?) AND ` + blockSQL + `)`
+		perPhrase := make([]string, len(phrases))
+		for i, phrase := range phrases {
+			perPhrase[i] = "(o.text_content_id IN " + matching + " OR o.ax_content_id IN " + matching + ")"
+			expression := matchExpression([][]string{phrase}, MatchAll)
+			args = append(args, expression)
+			args = append(args, blockArgs...)
+			args = append(args, expression)
+			args = append(args, blockArgs...)
+		}
+		joiner := " AND "
+		if query.Match == MatchAny {
+			joiner = " OR "
+		}
+		conditions = append(conditions, "("+strings.Join(perPhrase, joiner)+")")
+	}
+	return conditions, args
+}
+
+// LatestObservationTime 是访问主体能看到的、符合查询条件的最新一条感知数据的时间；没有时为 nil。
+// 结果与 SearchObservations(query, Limit 1) 第一条的 LastSeen 相同（同一组条件；合并后的一组的末次出现时间就是组里最大的
+// wall_time，按末次出现时间排第一的组含有全部行里最大的 wall_time），但不做合并检索：沿 observation_wall_time 索引
+// 从新到旧找第一条符合条件的行。没有授权的主体同样得到 domain.ErrAccessDenied。
+func (s *Store) LatestObservationTime(ctx context.Context, principal domain.Principal, query ObservationQuery) (*time.Time, error) {
+	var phrases [][]string
+	if keywords := strings.TrimSpace(query.Keywords); keywords != "" {
+		phrases = textrules.QueryPhrases(keywords)
+		if len(phrases) == 0 {
+			return nil, nil
+		}
+	}
+	var latest *time.Time
+	err := s.read(ctx, func(tx *sql.Tx) error {
+		vis, err := visibilityFor(tx, principal, domain.ScopeObservation)
+		if err != nil {
+			return err
+		}
+		conditions, args := observationConditions(vis, query, phrases)
+		where := ""
+		if len(conditions) > 0 {
+			where = "WHERE " + strings.Join(conditions, " AND ")
+		}
+		var wallTime float64
+		err = tx.QueryRow(`SELECT o.wall_time FROM observation o JOIN context x ON x.id = o.context_id `+where+
+			` ORDER BY o.wall_time DESC LIMIT 1`, args...).Scan(&wallTime)
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		t := fromUnix(wallTime)
+		latest = &t
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return latest, nil
 }
 
 // Observation 读取一条感知数据。只返回访问主体有权看到的内容块与字段；

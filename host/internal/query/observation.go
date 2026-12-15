@@ -112,14 +112,15 @@ func (s observationService) GetLatestObservationTime(
 	if q.To, err = timeFromProto(req.Msg.GetToTime(), "to_time"); err != nil {
 		return nil, err
 	}
-	// 检索结果按末次出现时间从新到旧（与 Swift 的 latestObservation 相同）。
-	hits, err := s.store.SearchObservations(ctx, p, q)
+	// 与 Swift 的 latestObservation 相同：检索结果（按末次出现时间从新到旧）第一条的末次出现时间。
+	// LatestObservationTime 给出同一个值，但沿时间索引找，不做合并检索。
+	latest, err := s.store.LatestObservationTime(ctx, p, q)
 	if err != nil {
 		return nil, s.fail("GetLatestObservationTime", err)
 	}
 	out := &amaiv1.GetLatestObservationTimeResponse{}
-	if len(hits) > 0 {
-		out.LatestTime = ts(hits[0].LastSeen)
+	if latest != nil {
+		out.LatestTime = ts(*latest)
 	}
 	return connectResponse(out), nil
 }
