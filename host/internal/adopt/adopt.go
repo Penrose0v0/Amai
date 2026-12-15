@@ -116,12 +116,14 @@ type Manifest struct {
 }
 
 const (
-	manifestFileName    = "adoption-manifest.json"
-	snapshotFileName    = "amai.sqlite"
-	chatSnapshotName    = "assistant.sqlite"
-	tombstoneJournal    = "tombstones.journal"
-	indexDirectory      = "index"
-	chatFileName        = "assistant.sqlite"
+	manifestFileName = "adoption-manifest.json"
+	snapshotFileName = "amai.sqlite"
+	chatSnapshotName = "assistant.sqlite"
+	tombstoneJournal = "tombstones.journal"
+	indexDirectory   = "index"
+	chatFileName     = "assistant.sqlite"
+	// recallFileName：Host 的助手检索索引（internal/app 的 recallFileName）。
+	recallFileName      = "assistant-recall.sqlite"
 	swiftConfigFileName = "config.json"
 	manifestVersion     = 1
 )

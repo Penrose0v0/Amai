@@ -109,6 +109,8 @@ func newInstall(t *testing.T, fixture string) *swiftInstall {
 // plantHostIdentity 模拟 Host 运行过：数据目录里有它的 TLS 身份（接管本身不建它，serve 才建）。
 func (in *swiftInstall) plantHostIdentity(t *testing.T) {
 	t.Helper()
+	// 检索索引同样是 Host 运行时建的（可重建）。
+	writeFile(t, filepath.Join(in.store, "index", "assistant-recall.sqlite"), "synthetic index")
 	writeFile(t, filepath.Join(in.store, "identity", "host-key.pem"), "synthetic key")
 	writeFile(t, filepath.Join(in.store, "identity", "host-cert.pem"), "synthetic cert")
 }
