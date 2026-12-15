@@ -1,0 +1,20 @@
+# protoc-gen-swift 的模块映射（scripts/generate-swift-protos.sh）：正式契约生成在 Swift 模块 AmaiProtocol 里，
+# 别处生成的代码（AmaiBenchmark 里的测试控制服务）引用这些类型时要 import 它。新增 .proto 文件时在这里加一行。
+mapping {
+  module_name: "AmaiProtocol"
+  proto_file_path: "amai/v1/activity.proto"
+  proto_file_path: "amai/v1/assistant.proto"
+  proto_file_path: "amai/v1/common.proto"
+  proto_file_path: "amai/v1/evidence.proto"
+  proto_file_path: "amai/v1/export.proto"
+  proto_file_path: "amai/v1/ingest.proto"
+  proto_file_path: "amai/v1/memory.proto"
+  proto_file_path: "amai/v1/note.proto"
+  proto_file_path: "amai/v1/observation.proto"
+  proto_file_path: "amai/v1/people.proto"
+  proto_file_path: "amai/v1/privacy.proto"
+  proto_file_path: "amai/v1/records.proto"
+  proto_file_path: "amai/v1/session.proto"
+  proto_file_path: "amai/v1/settings.proto"
+  proto_file_path: "amai/v1/status.proto"
+}

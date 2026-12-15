@@ -353,7 +353,7 @@ func TestExecutor_CancellingStopsTheProcessAndItsChildren(t *testing.T) {
 // 墙钟上限：到时结束子进程，状态是 timeout。
 func TestExecutor_TheWallClockLimitStopsTheProcess(t *testing.T) {
 	result, dir := runFake(t, "hang", 5, func(_ *ClaudeCodeExecutor, request *agent.RunRequest) {
-		request.Budgets.MaxWallClock = 700 * time.Millisecond
+		request.Budgets.MaxWallClock = 2 * time.Second // 负载与 -race 下，太短会在假进程写下 pid 之前就结束它
 	})
 	if result.Status() != agent.StatusTimeout {
 		t.Fatalf("status = %s", result.Status())

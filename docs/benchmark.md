@@ -326,7 +326,29 @@ eval/benchmark/
 - **只有进程内驱动能做的一步。** 事后补做识别（`DeferredRecognizer`）属于感知一侧，现在却直接持有 Bridge 与主数据库，没法经可序列化的接口表达；它是一个单列的能力（`DeferredRecognitionSupporting`），别的驱动跳过它。评测里每批都等识别完才继续，正常负载下没有要补的。
 - **留在评测进程里的产品调用**（都是 Client 一侧的确定性规则）：`RuleTextRedactor`（误脱敏率）、`SecretRedactor`（去重误删除的分母）、`VisionTextRecognizer` 与 `JPEGEncoder`（渲染样本的识别）。
 
-`amai-bench run --driver in-process`（缺省，目前唯一的驱动）；驱动名写进结果的 `options.driver`。
+`amai-bench run --driver in-process`（缺省）或 `--driver host`（见下）；驱动名写进结果的 `options.driver`。
+
+**Host 驱动（`--driver host`，2026-12-15 新增）。** 被测系统是一个独立的 Go Host 进程：`amai-host serve` 的**测试构建**
+（`go build -tags amai_testcontrol ./cmd/amai-host`），数据目录在评测的临时目录里，经 Unix socket 与本地令牌、用 Connect 协议
+（一元调用 `application/proto`）驱动（`SUT/HostSUT.swift`、`SUT/HostConnection.swift`）。`--host-binary <路径>` 给出已经构建好的可执行文件；
+不给时 amai-bench 在 `host/` 下用 go 构建一个。正式构建的 Host 被拒绝（它没有测试控制服务）。
+
+| 接口的组 | Host 上走哪里 |
+|---|---|
+| B 提交批次 | 感知一侧不变：同一份 Swift `Sealer` 封装；窗口批次路径连画面一起封装（`sealWithImages`），图像先 `PUT /v1/blobs/{sha256}`，批次经 `IngestService.Submit` 上报。入库统计 = Host 的摄入计数（`GetIngestStatistics`）+ Client 一侧的封装计数（脱敏次数等，首次写入时累加，与 `ObservationBridge.Statistics` 同一口径） |
+| C、E、G、J 产品接口 | `ObservationService`、`ActivityService`、`MemoryService`、`PeopleService`、`EvidenceService`、`PrivacyService.SetGrant`。正式构建还没有装配这些查询服务（阶段 4）；测试构建装配了它们 |
+| 以别的主体读取 | 请求头 `Amai-Test-Principal`（只有测试构建识别，只接受本地令牌 = owner 的请求）。验证的是存储层按主体过滤，**不验证"令牌 → 主体"的映射**（§9.2 访问控制一行的第二部分仍待做） |
+| D 概览、J 摆放与授权、K 统计与字节、L 资源 | `TestControlService`（`proto/amai/v1/testcontrol.proto`，只在测试构建里存在；正式构建的二进制里没有它的符号，由 `cmd/amai-host` 的 `TestProductionBinaryHasNoTestControl` 用 `go tool nm` 检查） |
+| K `storeContains` | 同机直接读 Host 的数据目录（跳过图像文件，与进程内驱动相同） |
+| F 记忆生成、H 转录、I 问答、E11 分类 | **还没有**：`host/internal/memorygen`、`AssistantService` 的处理器、批处理的隐私分类都没有合入。测试控制服务的对应方法返回 `UNIMPLEMENTED`；`--driver host` 不接受 `--engine`、`--qa-model`、`--classifier-model`，Memory、Factuality、Consistency、Attribution 的后五项、Model、QA、隐私分类三项记为未测 |
+
+耗时：概览用 Host 量到的计算耗时（`GetOverviewResponse.server_milliseconds`），检索用测试构建加的响应头 `Amai-Test-Server-Milliseconds`
+（处理器的耗时，不含编解码与传输）——与进程内驱动量的是同一段。**入库耗时不同**：进程内量的是 `receive` 的往返（封装文字 + 写库，画面在后台队列里），
+Host 驱动量的是 `submitBatch` 的往返（封装文字与画面 + 上传图像 + 进程间往返 + Host 写库），定义不同，不可直接比较。
+数据目录的字节数包括 Host 自己的文件（身份证书与私钥、令牌、运行信息、墓碑日志），进程内驱动的目录里没有这些。
+资源：Host 进程的 CPU、内存、能耗由评测从外面读（`proc_pid_rusage`），子进程 CPU 由 Host 自己报告（`GetResourceUsage`）。
+
+不带模型的两种驱动的对照见 §7.6。
 
 ### 7.5 参照测试：改造没有改变数字
 
@@ -374,6 +396,36 @@ K=1 的三条不是改造带来的：同一个二进制连跑三次，Hit@1 是 
 - 参照本身规模小：一个 4 分钟的小场景与两个压力实验。`workday`、`update-3day` 与另外 6 个压力实验上的等价来自上面那一次全量对照，它没有固定成测试（走正式采集器的部分受机器负载影响，机器忙时逐值相等不是可靠的判据）。
 - 事后补做识别只在机器忙到有窗口没能当场识别时才发生，参照里没有出现过。
 
+### 7.6 两种驱动的对照（不带模型，2026-12-15）
+
+同一份代码（`b23efd7` 加本节的文档改动）、release 构建，`amai-bench run`（不带模型的全量：两个共享场景、8 个压力实验的 36 档、误脱敏集、渲染样本、访问矩阵）
+分别用 `--driver in-process` 与 `--driver host` 各跑两次（交替：进程内、Host、Host、进程内）。机器上同时有别的构建：第一对开始时负载约 14（之前一分钟约 32），
+第二对约 4–7。结果在评测临时目录里，没有放进 `eval/benchmark/results/`。
+
+| 比较的东西 | 结果 |
+|---|---|
+| 154 条测量里与资源无关的部分 | 两次对照里各 95 条的状态、数值、分子、分母、n、数据集、Ground Truth、条件字符串逐项相同 |
+| 7 条压力曲线、2 张漏斗表、5 个混淆矩阵、49 条失败案例 | 两次都逐值相同 |
+| 38 份概览原文（`details/*-overview.txt`） | 抹掉随机的感知数据与内容块标识之后逐字相同 |
+| 隐私硬性条件 | 两种驱动都通过：禁止采集 0/2、泄漏 0/9、越权访问 0/224（允许读却没读到的组合也都是 0） |
+| Host 多出的 12 条测量 | 按进程分列的 Host 一项（进程内驱动下为不适用） |
+
+逐条的差异与解释：
+
+| 差异 | 进程内 | Host | 解释 |
+|---|---|---|---|
+| 检索 Hit@1 / Recall@1 / Precision@1 | 6/12、9/12 | 8/12、7/12 | 不是驱动造成的：同一驱动两次之间也在变（§7.5 已记录的相关度并列时排第一的不稳定）。K=5、K=10 每次都相同 |
+| 存储增长量（主数据库目录） | 4.57、4.50 MB/h | 8.90、8.91 MB/h | **Go Host 的行为差异。** 文字块、图像两项相同；差在 SQLite 文件。① WAL：系统自带的 SQLite（Swift 经 GRDB 使用）缺省 `journal_size_limit = 32768`，检查点之后把 WAL 截回 32 KB；Go 的 `modernc.org/sqlite` 缺省是 -1（不截断），WAL 长到约 4.3 MB 后一直保持。最小复现：`/usr/bin/sqlite3 x.db "PRAGMA journal_mode=WAL; PRAGMA journal_size_limit;"` 得 32768；在 `host/internal/store` 用 `store.Open` 打开后查 `PRAGMA journal_size_limit` 得 -1（`host/internal/store/store.go` 的连接参数没有设它）。workday 运行中每 0.5 秒的目录快照：进程内的 WAL 在 0.03–4.1 MB 之间锯齿状起落，Host 的停在 4.2–4.3 MB。② 主库文件本身也大约 40%（workday 结束时 1.93 MB 对 1.38 MB），没有逐表核对来源。③ Host 自己的文件（身份证书与私钥、令牌、运行信息）约 1 KB，可以忽略 |
+| 全文索引字节 | 79.5 KB/h | 82.2 KB/h | Go 的索引大约 3%，两次相同；没有核对来源 |
+| 检索耗时（服务端） | 3.30、3.41 ms | 5.31、5.85 ms | 两边量的都是存储层检索那一段（Host 由测试构建的响应头报告处理器耗时），Go 一侧稳定地慢约 60%。没有定位原因 |
+| 入库耗时 | 1.22、1.31 ms | 3.13、3.44 ms | 定义不同（§7.4）：Host 驱动量的是封装文字与画面、上传、进程间往返与写库的整段 |
+| 识别耗时（感知阶段） | 94、106 ms | 129、135 ms | 感知阶段，受负载影响；但两对里 Host 都高。可能的原因：Host 驱动在采集路径上同步封装画面（HEIC 编码），且 Host 进程同时在写库，与 Apple Vision 争用 CPU。没有验证 |
+| 概览耗时、信息可用延迟 | — | — | 差异在两次之间的波动范围内 |
+| CPU、内存、能耗 | — | — | 进程不同、阶段内的工作不同（Host 一侧多了编解码与传输，Client 一侧在窗口批次路径上同步编码画面），只记录，不比较 |
+
+结论：Bridge 之后不依赖模型的测量（保留、可达性的概览与 K=5/10 检索、归属的前三项、隐私的泄漏与访问矩阵、压力曲线）两种驱动一致；
+存储增长量与检索耗时的差异来自 Go Host，按约定没有为了让数字一致去改 Host，记在这里待决定。
+
 ## 8. 运行
 
 ```sh
@@ -398,7 +450,7 @@ $B probe eval/benchmark/datasets/synthetic/workday.json   # 开发场景时用�
 ```
 
 - 不加 `--engine` 时只运行不需要模型的部分，记忆与问答相关的指标记为"未测"。
-- `--driver in-process`（缺省）：被测系统的驱动（§7.4）。目前只有进程内驱动。
+- `--driver in-process`（缺省）：被测系统的驱动（§7.4）。`--driver host [--host-binary <路径>]`：经协议驱动 Go Host 的测试构建（只有不需要模型的部分）。
 - `--engine mlx` 占满 GPU、占用十几 GB 内存，在日常使用的机器上运行前先确认。
 - 所有数据库都建在系统临时目录里，带 `SYNTHETIC` 标记，运行结束删除；不读取也不写入 `~/Library/Application Support/Amai`。
 - Swift 6.4 默认的 `swiftbuild` 会尝试编译 mlx 的 `.metal` 源文件，没有 Metal Toolchain 时失败，因此用 `--build-system native`。

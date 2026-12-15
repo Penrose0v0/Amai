@@ -131,7 +131,7 @@ type Config struct {
 	MaxRequestBytes      int
 	MaxBlobBytes         int64
 	PerDeviceConcurrency int
-	// WrapIngestStore 只供测试：在摄入服务与存储之间插入一层（故障注入）。
+	// WrapIngestStore 只供测试：在摄入服务与存储之间插入一层（故障注入、测试构建的摄入计数）。
 	WrapIngestStore func(ingest.Store) ingest.Store
 
 	// Secrets：凭据存储（API Key）。为 nil 时用一个空的内存实现（没有任何密钥）。
@@ -154,6 +154,9 @@ type Config struct {
 
 	// backupAfterSnapshot 只供本包的测试：备份在快照生成之后、复制图像之前调用它。
 	backupAfterSnapshot func()
+
+	// TestBuild 只供测试构建（host/internal/testcontrol，构建标签 amai_testcontrol）；正式构建里为 nil。
+	TestBuild *TestBuildHooks
 }
 
 // Host 是一个启动了的 Host。
@@ -452,7 +455,19 @@ func (h *Host) register(mux *http.ServeMux, s *transport.Server, options connect
 	if h.memgenReal {
 		deps.IdentifyPeople = h.memgen.IdentifyPeople
 	}
-	if err := query.Register(sub, deps, options, connect.WithInterceptors(jobStatusHeader{h})); err != nil {
+	interceptors := []connect.Interceptor{jobStatusHeader{h}}
+	if tb := h.cfg.TestBuild; tb != nil {
+		if tb.Principal != nil {
+			deps.Principals = query.PrincipalFunc(func(ctx context.Context) (domain.Principal, bool) {
+				if p, ok := tb.Principal(ctx); ok {
+					return p, true
+				}
+				return callerPrincipal(ctx)
+			})
+		}
+		interceptors = append(interceptors, tb.QueryInterceptors...)
+	}
+	if err := query.Register(sub, deps, options, connect.WithInterceptors(interceptors...)); err != nil {
 		return err
 	}
 	for _, name := range queryServices {
@@ -478,7 +493,22 @@ func (h *Host) register(mux *http.ServeMux, s *transport.Server, options connect
 	handler.Register(mux, options)
 
 	h.registerAdmin(mux, s)
+	if tb := h.cfg.TestBuild; tb != nil && tb.Register != nil {
+		if err := tb.Register(h, mux, options); err != nil {
+			return fmt.Errorf("app: test build services: %w", err)
+		}
+	}
 	return nil
+}
+
+// TestBuildHooks 是测试构建（host/internal/testcontrol）对正式装配的全部改动。正式构建不设置它。
+type TestBuildHooks struct {
+	// Principal 在查询服务里先于正式的判定取读取主体（测试构建的 Amai-Test-Principal）；ok=false 时用正式的判定。
+	Principal func(ctx context.Context) (domain.Principal, bool)
+	// QueryInterceptors 加在正式的查询服务上，位于正式的拦截器之后。
+	QueryInterceptors []connect.Interceptor
+	// Register 在正式的服务之后再挂测试构建自己的服务。options 是传输层统一的处理器选项。
+	Register func(h *Host, mux *http.ServeMux, options connect.HandlerOption) error
 }
 
 // runtimeHints 处理同机 Client 上报的运行时提示（传输层已确认它来自本机 socket 上的同一用户）。

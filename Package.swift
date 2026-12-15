@@ -42,6 +42,9 @@ let package = Package(
         // MCP 协议实现（官方 Swift SDK，ADR-0008）。AmaiMCP（对外的只读接口）与 AmaiAgentMCP（记忆生成的内部入口）依赖它；
         // App 经 AmaiAgentMCP 链接（Claude Code 作为记忆生成引擎时，内部入口在 App 进程里）。
         .package(url: "https://github.com/modelcontextprotocol/swift-sdk", exact: "0.12.1"),
+        // Host–Client 契约（proto/amai/v1）的 Swift 生成代码与运行库（AmaiProtocol）。锁定确切版本：生成器 protoc-gen-swift
+        // 从同一份依赖构建（scripts/generate-swift-protos.sh），生成代码与运行库的版本必须一致；升级后重新生成。
+        .package(url: "https://github.com/apple/swift-protobuf", exact: "1.42.1"),
     ],
     targets: [
         // 数据契约、时钟、日志约定。无平台依赖、无第三方依赖。
@@ -112,6 +115,14 @@ let package = Package(
         // 也在这一侧，补写经 `RecognitionCompletionSink` 交出。未脱敏的数据到这里为止。
         // 只依赖 AmaiCore：不依赖存储、感知层的实现与任何模型。
         .target(name: "AmaiSealing", dependencies: ["AmaiCore"]),
+
+        // Host–Client 契约（proto/amai/v1，ADR-0019）的 Swift 消息类型：由 buf + protoc-gen-swift 生成（scripts/generate-swift-protos.sh），
+        // 不手改。目前只有 amai-bench 的 Host 驱动使用；阶段 4 的 macOS Client 沿用。AmaiSealing 的摄入消息仍是手写的编解码（已与 Go 交叉核对），
+        // 两者的线格式相同。只依赖 SwiftProtobuf。
+        .target(
+            name: "AmaiProtocol",
+            dependencies: [.product(name: "SwiftProtobuf", package: "swift-protobuf")]
+        ),
 
         // Bridge（ADR-0013）：进程内的入库路径——批次先经 AmaiSealing 封装，再交给主数据库；图像队列、旧缓冲供数；
         // 事后识别的补写在这里入库（实现 `RecognitionCompletionSink`）。
@@ -185,6 +196,8 @@ let package = Package(
                 "AmaiPrivacy", "AmaiCloud",
                 // 隐私分类器的评测数据集与评分（E11），由 Privacy 评价项复用。
                 "AmaiPrivacyEval",
+                // Host 驱动（--driver host）：经协议驱动 Go Host 的契约类型；SUT/Generated 里是测试控制服务的生成代码。
+                "AmaiProtocol", .product(name: "SwiftProtobuf", package: "swift-protobuf"),
             ]
         ),
 
@@ -318,7 +331,10 @@ let package = Package(
         .testTarget(name: "AmaiQAEvalTests", dependencies: ["AmaiQAEval", "AmaiAssistant", "AmaiMemory"]),
         .testTarget(
             name: "AmaiBenchmarkTests",
-            dependencies: ["AmaiBenchmark", "AmaiQAEval", "AmaiPerception", "AmaiBridge", "AmaiStore", "AmaiAgent", "AmaiMemoryEval", "AmaiPrivacyEval", "AmaiPrivacy"],
+            dependencies: [
+                "AmaiBenchmark", "AmaiQAEval", "AmaiPerception", "AmaiBridge", "AmaiStore", "AmaiAgent", "AmaiMemoryEval", "AmaiPrivacyEval", "AmaiPrivacy",
+                "AmaiProtocol",
+            ],
             // 参照结果（改造前的 harness 产出）是数据文件，测试按路径读取，不作为资源打包。
             exclude: ["Fixtures"]
         ),

@@ -50,3 +50,11 @@ amai-host version
   - `POST /v1/admin/memory-generation/run`（owner，本机 socket）立即查看一次，返回不含内容的结局（诊断、测试）。
 - 端到端测试在 `internal/app`（进程内）与 `e2e`（子进程启动真实的 `amai-host serve`，假推理服务），进程级的崩溃测试在 `cmd/amai-host`。
   Swift 互操作测试默认跳过：`AMAI_TEST_SWIFT_INTEROP=1 go test -run TestSwiftInterop ./internal/app/`（需要 `swiftc`）。
+
+## 测试构建
+
+`go build -tags amai_testcontrol ./cmd/amai-host` 是给统一 Benchmark（`amai-bench run --driver host`）用的测试构建：serve 时另外装上
+测试控制服务（`internal/testcontrol`，契约 `proto/amai/v1/testcontrol.proto`）、
+摄入计数、查询服务上的读取主体切换（请求头 `Amai-Test-Principal`）与服务端耗时（`app.TestBuildHooks`）。`amai-host version` 会注明是测试构建。**不要部署它。**
+正式构建的二进制里没有 `internal/testcontrol` 的任何符号：`cmd/amai-host` 的 `TestProductionBinaryHasNoTestControl` 构建两种二进制并用
+`go tool nm` 检查。测试构建自己的测试：`go test -race -tags amai_testcontrol ./internal/testcontrol/`。

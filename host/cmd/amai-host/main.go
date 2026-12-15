@@ -39,6 +39,9 @@ import (
 	"github.com/Penrose0v0/Amai/host/internal/transport"
 )
 
+// configureServe 在 serve 启动 Host 之前调整配置。正式构建里什么都不做；测试构建（testcontrol_on.go）装上测试控制服务。
+var configureServe = func(*app.Config) {}
+
 func main() {
 	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr, os.Getenv))
 }
@@ -85,6 +88,9 @@ func run(args []string, stdout, stderr io.Writer, getenv func(string) string) in
 	case "version", "--version", "-version":
 		fmt.Fprintf(stdout, "amai-host %s\nprotocol %d (accepts clients from %d)\nredaction rules %d, L4 rules %s\n",
 			app.Version, transport.ProtocolVersion, transport.MinClientProtocolVersion, textrules.RedactionVersion, textrules.L4RulesVersion)
+		if testControlBuild {
+			fmt.Fprintln(stdout, "test build: the test control service is enabled (never deploy this binary)")
+		}
 		return 0
 	case "help", "-h", "--help":
 		fmt.Fprint(stdout, usage)
@@ -135,12 +141,14 @@ func runServe(args []string, stderr io.Writer, getenv func(string) string) int {
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	host, err := app.Start(ctx, app.Config{
+	config := app.Config{
 		DataDir: cfg.dataDir, SocketPath: cfg.socket, TCPAddr: cfg.listen, AdvertisedAddresses: cfg.advertise,
 		AdoptSwiftDatabase: cfg.adoptSwift, Logger: logger,
 		Secrets: openSecrets(cfg, logger), Inference: inferenceCfg, MCPListen: cfg.mcpListen,
 		Backup: app.BackupConfig{Dir: cfg.backupDir, Keep: cfg.backupKeep, Interval: cfg.backupInterval, AfterErase: cfg.backupAfterErase},
-	})
+	}
+	configureServe(&config)
+	host, err := app.Start(ctx, config)
 	if err != nil {
 		fmt.Fprintf(stderr, "amai-host: 启动失败：%v\n", err)
 		if errors.Is(err, app.ErrSwiftDatabase) || errors.Is(err, transport.ErrSocketPathTooLong) {
