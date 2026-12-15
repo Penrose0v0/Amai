@@ -75,6 +75,7 @@ func startHost(t *testing.T, configure func(*Config)) *testHost {
 	if configure != nil {
 		configure(&cfg)
 	}
+	th.dir = cfg.DataDir
 	host, err := Start(ctxBg, cfg)
 	if err != nil {
 		t.Fatalf("start: %v", err)

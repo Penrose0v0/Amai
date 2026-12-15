@@ -1,0 +1,348 @@
+package app
+
+import (
+	"context"
+	"errors"
+	"os"
+	"time"
+
+	"github.com/Penrose0v0/Amai/host/internal/backup"
+	"github.com/Penrose0v0/Amai/host/internal/export"
+	"github.com/Penrose0v0/Amai/host/internal/jobs"
+	"github.com/Penrose0v0/Amai/host/internal/retrieval"
+	"github.com/Penrose0v0/Amai/host/internal/store"
+)
+
+// 后台任务的清单（docs/host-client-architecture.md §7.5、§11.2–§11.4）。进度都在数据库里（导出台账、游标、墓碑编号），
+// 调度器本身不持久化任何东西。失败只记错误类别。
+const (
+	jobTextRetention        = "retention.text"
+	jobImageRetention       = "retention.images"
+	jobBlobSweep            = "blobs.sweep"
+	jobMarkdownExport       = "export.markdown"
+	jobIntegrity            = "integrity.check"
+	jobL4Recheck            = "privacy.l4-recheck"
+	jobCloseInterruptedRuns = "runs.close-interrupted"
+	jobRecallCleanup        = "recall.cleanup"
+	jobRecallEmbed          = "recall.embed"
+	jobDeletionWatch        = "deletions.watch"
+	jobBackup               = "backup"
+)
+
+// 间隔。与 Swift 的循环相同的：保留期限每 3600 秒、导出每 600 秒。
+const (
+	retentionInterval   = time.Hour
+	blobSweepInterval   = time.Hour
+	integrityInterval   = 24 * time.Hour
+	recallEmbedInterval = 10 * time.Minute
+	backupCheckInterval = time.Hour
+	defaultBackupKeep   = 7
+	defaultBackupEvery  = 24 * time.Hour
+	defaultInitialDelay = time.Minute
+	defaultWatchEvery   = 30 * time.Second
+)
+
+func (h *Host) registerJobs() error {
+	initial := h.cfg.Jobs.InitialDelay
+	if initial <= 0 {
+		initial = defaultInitialDelay
+	}
+	watch := h.cfg.Jobs.WatchInterval
+	if watch <= 0 {
+		watch = defaultWatchEvery
+	}
+	list := []jobs.Job{
+		// 启动时必须先完成（在记忆生成启动之前，由 Start 同步运行）。之后不周期运行。
+		{Name: jobCloseInterruptedRuns, Run: h.closeInterruptedRuns, Timeout: time.Minute},
+		// 启动时的检查。
+		{Name: jobIntegrity, RunAtStart: true, Interval: integrityInterval, Jitter: time.Minute, Run: h.checkIntegrity},
+		{Name: jobL4Recheck, RunAtStart: true, Run: h.recheckCloudProhibition},
+		{Name: jobRecallCleanup, RunAtStart: true, Run: h.cleanRecallIndex},
+		// 与 Swift 相同：启动后立即一轮导出（目录没有设置时跳过），之后每 600 秒。
+		{Name: jobMarkdownExport, RunAtStart: true, Interval: export.ScheduledInterval, Jitter: 10 * time.Second, Run: h.exportMarkdown},
+		// 周期任务：启动后等一段时间再开始，不与启动时的重放、迁移和设备的补传争用写连接。
+		{Name: jobTextRetention, InitialDelay: initial, Interval: retentionInterval, Jitter: time.Minute, Run: h.purgeText},
+		{Name: jobImageRetention, InitialDelay: initial, Interval: retentionInterval, Jitter: time.Minute, Run: h.purgeImages},
+		{Name: jobBlobSweep, InitialDelay: initial, Interval: blobSweepInterval, Jitter: time.Minute, Run: h.sweepBlobs},
+		{Name: jobRecallEmbed, InitialDelay: initial, Interval: recallEmbedInterval, Jitter: time.Minute, Run: h.embedRecall},
+		{Name: jobDeletionWatch, InitialDelay: watch, Interval: watch, Run: h.watchDeletions},
+	}
+	if h.cfg.Backup.Dir != "" {
+		list = append(list, jobs.Job{Name: jobBackup, InitialDelay: initial, Interval: backupCheckInterval, Jitter: time.Minute, Run: h.scheduledBackup})
+	}
+	for _, job := range list {
+		if err := h.Jobs.Add(job); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (h *Host) closeInterruptedRuns(ctx context.Context) error {
+	closed, err := h.Store.CloseInterruptedRuns(ctx, h.startedAt, h.now())
+	if err != nil {
+		return err
+	}
+	if closed > 0 {
+		h.log.Info("closed interrupted memory generation runs", "count", closed)
+	}
+	return nil
+}
+
+func (h *Host) checkIntegrity(ctx context.Context) error {
+	problems, err := h.Store.IntegrityProblems(ctx)
+	if err != nil {
+		return err
+	}
+	if len(problems) > 0 {
+		h.integrityFailed.Store(true)
+		h.log.Error("the integrity check found problems; scheduled backups are paused", "problems", len(problems))
+		return jobs.Categorize("integrity_problems", errors.New("integrity problems"))
+	}
+	h.integrityFailed.Store(false)
+	return nil
+}
+
+func (h *Host) recheckCloudProhibition(ctx context.Context) error {
+	n, err := h.Store.RecheckCloudProhibition(ctx, 500)
+	if n > 0 {
+		h.log.Info("rechecked content with the current L4 rules", "contexts", n)
+	}
+	return err
+}
+
+func (h *Host) cleanRecallIndex(ctx context.Context) error {
+	if h.recallIndex == nil {
+		return jobs.Skip("no_recall_index")
+	}
+	removed, err := retrieval.NewCleaner(h.Store, h.recallIndex).ScrubDeleted(ctx, true)
+	if removed > 0 {
+		h.log.Info("recall index cleaned", "removed", removed)
+	}
+	return err
+}
+
+func (h *Host) embedRecall(ctx context.Context) error {
+	source := h.assistant.currentSource(ctx)
+	if source == nil || h.inference == nil {
+		return jobs.Skip("no_embedder")
+	}
+	n, err := source.EmbedPending(ctx, 0, h.now())
+	if n > 0 {
+		h.log.Info("embedded recall chunks", "count", n)
+	}
+	return err
+}
+
+func (h *Host) purgeText(ctx context.Context) error {
+	snap, err := h.Store.Settings(ctx)
+	if err != nil {
+		return err
+	}
+	days := snap.Settings.TextRetentionDays
+	if days == nil {
+		return nil
+	}
+	outcome, err := h.Store.PurgeObservations(ctx, h.now().Add(-time.Duration(*days)*24*time.Hour))
+	if outcome.Report.Captures > 0 {
+		h.log.Info("observation retention removed captures", "captures", outcome.Report.Captures)
+	}
+	return err
+}
+
+func (h *Host) purgeImages(ctx context.Context) error {
+	snap, err := h.Store.Settings(ctx)
+	if err != nil {
+		return err
+	}
+	days := snap.Settings.ImageRetentionDays
+	if days == nil {
+		return nil
+	}
+	outcome, err := h.Store.PurgeImages(ctx, h.now().Add(-time.Duration(*days)*24*time.Hour))
+	if outcome.Images > 0 {
+		h.log.Info("image retention removed images", "images", outcome.Images)
+	}
+	if outcome.FilesNotRemoved > 0 {
+		h.log.Error("image retention could not remove files", "files", outcome.FilesNotRemoved)
+	}
+	return err
+}
+
+func (h *Host) sweepBlobs(ctx context.Context) error {
+	report, err := h.Store.SweepBlobs(ctx, time.Now(), store.BlobSweepOptions{})
+	if err != nil {
+		return err
+	}
+	if report.OrphanFiles+report.MissingFiles+report.ExpiredUploads+report.TrashedFiles > 0 {
+		h.log.Info("blob sweep", "orphans", report.OrphanFiles, "missing", report.MissingFiles, "expired_uploads", report.ExpiredUploads,
+			"trashed", report.TrashedFiles)
+	}
+	if report.FailedRemovals > 0 && !report.RemovalPaused {
+		return jobs.Categorize("files_not_removed", errors.New("files not removed"))
+	}
+	return nil
+}
+
+// exportMarkdown 是定时导出的一轮：目标目录来自设置；没有设置时跳过；目录不可用（不存在、不是目录）时跳过并记下状态——
+// 不替用户建目录（卷没有挂上时会在别的盘上建出一个）。
+func (h *Host) exportMarkdown(ctx context.Context) error {
+	snap, err := h.Store.Settings(ctx)
+	if err != nil {
+		return err
+	}
+	root := snap.Settings.MemoryExportDirectory
+	if root == "" {
+		return jobs.Skip("not_configured")
+	}
+	if info, err := os.Stat(root); err != nil || !info.IsDir() {
+		return jobs.Skip("directory_unavailable")
+	}
+	exporter := export.New(h.Store, export.Options{
+		Language: export.ParseLanguage(snap.Settings.MemoryLanguage), Location: location(snap.Settings.PrimaryTimeZone), Logger: h.log,
+	})
+	_, err = exporter.RunScheduled(ctx, root)
+	return err
+}
+
+// watchDeletions 看有没有新的删除（用户删除时间段、删除记忆或活动）：有时清理检索索引（删掉的内容不留在索引文件里），
+// 并在打开了"删除后立即备份"时生成新的备份、删除更早的全部备份。
+func (h *Host) watchDeletions(ctx context.Context) error {
+	cursor, err := h.deletionCursor(ctx)
+	if err != nil {
+		return err
+	}
+	deleted, tombstone := false, false
+	for {
+		page, err := h.Store.ChangesSince(ctx, cursor, 1000)
+		if err != nil {
+			return err
+		}
+		if page.ResetRequired {
+			deleted = true
+			tombstone = true
+		}
+		for _, c := range page.Changes {
+			switch {
+			case c.Kind == store.ChangeTombstone:
+				deleted, tombstone = true, true
+			case c.Deleted && (c.Kind == store.ChangeMemory || c.Kind == store.ChangeActivity):
+				deleted = true
+			}
+		}
+		cursor = page.Next
+		if !page.HasMore {
+			break
+		}
+	}
+	h.watchCursor.Store(cursor)
+	var errs []error
+	if deleted && h.recallIndex != nil {
+		if _, err := retrieval.NewCleaner(h.Store, h.recallIndex).ScrubDeleted(ctx, false); err != nil {
+			errs = append(errs, jobs.Categorize("recall_scrub_failed", err))
+		}
+	}
+	if tombstone && h.cfg.Backup.AfterErase && h.cfg.Backup.Dir != "" {
+		if err := h.backupAfterErase(ctx); err != nil {
+			errs = append(errs, err)
+		}
+	}
+	return errors.Join(errs...)
+}
+
+// deletionCursor 是删除观察的游标：第一次从启动时的位置开始。
+func (h *Host) deletionCursor(ctx context.Context) (int64, error) {
+	if seq := h.watchCursor.Load(); seq >= 0 {
+		return seq, nil
+	}
+	seq, err := h.Store.ChangeSeq(ctx)
+	if err != nil {
+		return 0, err
+	}
+	h.watchCursor.Store(seq)
+	return seq, nil
+}
+
+// MARK: 备份
+
+func (h *Host) backupKeep() int {
+	if h.cfg.Backup.Keep > 0 {
+		return h.cfg.Backup.Keep
+	}
+	return defaultBackupKeep
+}
+
+func (h *Host) backupEvery() time.Duration {
+	if h.cfg.Backup.Interval > 0 {
+		return h.cfg.Backup.Interval
+	}
+	return defaultBackupEvery
+}
+
+// scheduledBackup 每小时检查一次：最近一份备份比间隔更旧（或没有备份）时生成一份。按备份目录里的清单判断，
+// 所以 Host 重启不会推迟或重复备份。完整性检查发现问题时跳过：不让一份坏的快照把好的备份轮换掉。
+func (h *Host) scheduledBackup(ctx context.Context) error {
+	if h.integrityFailed.Load() {
+		return jobs.Skip("integrity_problems")
+	}
+	existing, err := backup.List(h.cfg.Backup.Dir)
+	if err != nil {
+		return jobs.Categorize("backup_directory_unavailable", err)
+	}
+	if len(existing) > 0 && h.now().Sub(existing[0].Manifest.CreatedAt) < h.backupEvery() {
+		return nil
+	}
+	_, err = h.CreateBackup(ctx, h.cfg.Backup.Dir, h.backupKeep())
+	return err
+}
+
+// backupAfterErase：最新的墓碑比最新的备份更新时，生成新的备份并删除更早的全部备份（B7 的第一种做法，可配置，默认关闭）。
+func (h *Host) backupAfterErase(ctx context.Context) error {
+	latest, err := h.Store.LatestTombstoneSeq(ctx)
+	if err != nil {
+		return err
+	}
+	existing, err := backup.List(h.cfg.Backup.Dir)
+	if err != nil {
+		return jobs.Categorize("backup_directory_unavailable", err)
+	}
+	if len(existing) == 0 {
+		// 还没有任何备份：删除不会留在备份里。
+		return nil
+	}
+	keep := existing[0].Path
+	if existing[0].Manifest.TombstoneSeq < latest {
+		result, err := h.CreateBackup(ctx, h.cfg.Backup.Dir, 0)
+		if err != nil {
+			return err
+		}
+		keep = result.Path
+	} else if len(existing) == 1 {
+		return nil
+	}
+	// 更早的备份里还有已删除的内容：全部删除，只留下删除之后的那一份。
+	pruned, err := backup.Prune(h.cfg.Backup.Dir, 0, keep)
+	if err != nil {
+		return jobs.Categorize("backup_prune_failed", err)
+	}
+	h.log.Info("backed up after an erase and removed earlier backups", "removed", len(pruned))
+	return nil
+}
+
+// CreateBackup 生成一份备份（定时、手动与删除后的备份共用，串行进行）。keep 为 0 时不清理旧备份。
+func (h *Host) CreateBackup(ctx context.Context, dir string, keep int) (backup.Result, error) {
+	if dir == "" {
+		return backup.Result{}, errors.New("app: no backup directory is configured")
+	}
+	if err := h.backupMu.lock(ctx); err != nil {
+		return backup.Result{}, err
+	}
+	defer h.backupMu.unlock()
+	result, err := backup.Create(ctx, h.Store, h.chat, backup.Options{
+		Dir: dir, Keep: keep, HostVersion: Version, Now: h.now, Logger: h.log, AfterSnapshot: h.cfg.backupAfterSnapshot,
+	})
+	if err != nil {
+		return result, jobs.Categorize("backup_failed", err)
+	}
+	return result, nil
+}

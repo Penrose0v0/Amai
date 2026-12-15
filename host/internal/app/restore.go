@@ -1,0 +1,85 @@
+package app
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"os"
+	"path/filepath"
+	"time"
+
+	"github.com/Penrose0v0/Amai/host/internal/backup"
+	"github.com/Penrose0v0/Amai/host/internal/store"
+)
+
+// 停着的 Host 上的备份与恢复（amai-host backup / restore）。两者都先锁住数据目录：Host 在运行时拒绝
+// （运行中的 Host 由管理端点生成备份；恢复必须先停掉 Host）。
+
+// RestoreConfig 配置一次恢复。
+type RestoreConfig struct {
+	DataDir string
+	// From 是备份的目录。
+	From   string
+	Logger *slog.Logger
+	Now    func() time.Time
+	// FailPoint 只供测试：见 backup.RestoreOptions。
+	FailPoint func(step string) error
+}
+
+// Restore 把一份备份恢复到停着的 Host 的数据目录（docs/host-client-architecture.md §11.4）。
+// Host 在运行时返回 ErrAlreadyRunning，什么都不动。中途失败之后再次调用（同一份备份）会继续完成。
+func Restore(ctx context.Context, cfg RestoreConfig) (backup.RestoreReport, error) {
+	if cfg.DataDir == "" || cfg.From == "" {
+		return backup.RestoreReport{}, errors.New("app: restore needs a data directory and a backup")
+	}
+	if err := os.MkdirAll(cfg.DataDir, 0o700); err != nil {
+		return backup.RestoreReport{}, err
+	}
+	unlock, err := lockDataDir(filepath.Join(cfg.DataDir, lockFileName))
+	if err != nil {
+		return backup.RestoreReport{}, err
+	}
+	defer unlock()
+	// 上一次运行留下的运行信息与本地令牌不再有效。
+	_ = os.Remove(filepath.Join(cfg.DataDir, RuntimeFileName))
+	return backup.Restore(ctx, cfg.From, cfg.DataDir, backup.RestoreOptions{
+		Now: cfg.Now, Logger: cfg.Logger, FailPoint: cfg.FailPoint,
+		StoreOptions: store.Options{Logger: cfg.Logger, Now: cfg.Now},
+	})
+}
+
+// BackupOffline 在 Host 停着时生成一份备份：锁住数据目录，打开存储与对话记录，备份，关闭。
+func BackupOffline(ctx context.Context, dataDir, dir string, keep int, logger *slog.Logger) (backup.Result, error) {
+	if logger == nil {
+		logger = slog.Default()
+	}
+	if dir == "" {
+		return backup.Result{}, errors.New("app: no backup directory is configured")
+	}
+	if backup.RestorePending(dataDir) {
+		return backup.Result{}, backup.ErrRestorePending
+	}
+	if _, err := os.Stat(filepath.Join(dataDir, store.DatabaseFileName)); err != nil {
+		return backup.Result{}, fmt.Errorf("app: there is no database in %s", dataDir)
+	}
+	unlock, err := lockDataDir(filepath.Join(dataDir, lockFileName))
+	if err != nil {
+		return backup.Result{}, err
+	}
+	defer unlock()
+	st, err := store.Open(ctx, dataDir, store.Options{Logger: logger})
+	if err != nil {
+		return backup.Result{}, err
+	}
+	defer st.Close()
+	var chat *store.ChatSessions
+	if _, err := os.Stat(filepath.Join(dataDir, indexDirectory, chatFileName)); err == nil {
+		chat, err = store.OpenChatSessions(ctx, filepath.Join(dataDir, indexDirectory, chatFileName))
+		if err != nil {
+			return backup.Result{}, err
+		}
+		defer chat.Close()
+	}
+	return backup.Create(ctx, st, chat, backup.Options{Dir: dir, Keep: keep, HostVersion: Version, Logger: logger})
+}

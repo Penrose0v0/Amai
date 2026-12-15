@@ -1,11 +1,17 @@
-// amai-host 是 Amai 的 Host 进程：接收各设备上报的已封装感知数据并写入主数据库。
+// amai-host 是 Amai 的 Host 进程：接收各设备上报的已封装感知数据并写入主数据库，提供查询、助手、对外 MCP、
+// 定时导出与备份。
 //
-//	amai-host serve     启动 Host
-//	amai-host pair      让运行中的 Host 生成一个配对码，打印配对信息（地址、指纹、配对码）
-//	amai-host doctor    打印运行中的 Host 的诊断状态（不含任何内容）
-//	amai-host version   打印版本
+//	amai-host serve       启动 Host
+//	amai-host pair        让运行中的 Host 生成一个配对码，打印配对信息（地址、指纹、配对码）
+//	amai-host doctor      打印运行中的 Host 的诊断状态（不含任何内容），含后台任务与备份
+//	amai-host mcp         stdio 薄转发：外部 Agent 以子进程启动它，帧转发到运行中的 Host 的对外 MCP
+//	amai-host mcp-token   签发、列出、吊销对外 MCP 的令牌
+//	amai-host settings    读或改契约里还没有的 Host 设置（MCP 总开关、Host 本机的导出目录）
+//	amai-host backup      生成一份备份（Host 运行时经它生成，停着时直接生成）
+//	amai-host restore     从一份备份恢复（要求 Host 已停止）
+//	amai-host version     打印版本
 //
-// pair 与 doctor 经本机的 Unix socket 与本地令牌向运行中的 Host 提问，自己不打开数据库。
+// pair、doctor、mcp-token、settings 经本机的 Unix socket 与本地令牌向运行中的 Host 提问，自己不打开数据库。
 // 这个包不导入数据库驱动：数据库只由 host/internal/store 访问。
 package main
 
@@ -40,10 +46,15 @@ func main() {
 const usage = `用法：amai-host <命令> [选项]
 
 命令：
-  serve     启动 Host
-  pair      让运行中的 Host 生成一个配对码并打印配对信息
-  doctor    打印运行中的 Host 的诊断状态（不含内容）
-  version   打印版本
+  serve       启动 Host
+  pair        让运行中的 Host 生成一个配对码并打印配对信息
+  doctor      打印运行中的 Host 的诊断状态（不含内容）
+  mcp         stdio 薄转发到运行中的 Host 的对外 MCP（外部 Agent 以子进程启动）
+  mcp-token   对外 MCP 的令牌：issue --client <名称> | list | revoke <标识>
+  settings    读或改 MCP 总开关与 Host 本机的导出目录
+  backup      生成一份备份（--list 列出已有的）
+  restore     从一份备份恢复：--from <备份目录>（要求 Host 已停止）
+  version     打印版本
 
 "amai-host <命令> -h" 查看各命令的选项。
 `
@@ -61,6 +72,16 @@ func run(args []string, stdout, stderr io.Writer, getenv func(string) string) in
 		return runPair(args[1:], stdout, stderr, getenv)
 	case "doctor":
 		return runDoctor(args[1:], stdout, stderr, getenv)
+	case "mcp":
+		return runMCP(args[1:], os.Stdin, stdout, stderr, getenv)
+	case "mcp-token":
+		return runMCPToken(args[1:], stdout, stderr, getenv)
+	case "settings":
+		return runSettings(args[1:], stdout, stderr, getenv)
+	case "backup":
+		return runBackup(args[1:], stdout, stderr, getenv)
+	case "restore":
+		return runRestore(args[1:], stdout, stderr, getenv)
 	case "version", "--version", "-version":
 		fmt.Fprintf(stdout, "amai-host %s\nprotocol %d (accepts clients from %d)\nredaction rules %d, L4 rules %s\n",
 			app.Version, transport.ProtocolVersion, transport.MinClientProtocolVersion, textrules.RedactionVersion, textrules.L4RulesVersion)
@@ -106,11 +127,19 @@ func runServe(args []string, stderr io.Writer, getenv func(string) string) int {
 	}
 	logger := slog.New(slog.NewJSONHandler(stderr, &slog.HandlerOptions{Level: cfg.logLevel}))
 
+	inferenceCfg, err := inferenceConfig(cfg)
+	if err != nil {
+		fmt.Fprintf(stderr, "amai-host: 启动配置读不出来，拒绝启动：%v\n", err)
+		return 2
+	}
+
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	host, err := app.Start(ctx, app.Config{
 		DataDir: cfg.dataDir, SocketPath: cfg.socket, TCPAddr: cfg.listen, AdvertisedAddresses: cfg.advertise,
 		AdoptSwiftDatabase: cfg.adoptSwift, Logger: logger,
+		Secrets: openSecrets(cfg, logger), Inference: inferenceCfg, MCPListen: cfg.mcpListen,
+		Backup: app.BackupConfig{Dir: cfg.backupDir, Keep: cfg.backupKeep, Interval: cfg.backupInterval, AfterErase: cfg.backupAfterErase},
 	})
 	if err != nil {
 		fmt.Fprintf(stderr, "amai-host: 启动失败：%v\n", err)
@@ -329,6 +358,54 @@ func printStatus(w io.Writer, s *app.Status) {
 		for _, stream := range d.Streams {
 			fmt.Fprintf(w, "    流 %s：水位 %d，水位之上已到达 %d 条（%d 段空洞之后）\n", stream.ID, stream.AckedSeq, stream.Backlog, stream.Holes)
 		}
+	}
+	fmt.Fprintf(w, "对外 MCP：%s，总开关%s，有效令牌 %d 个\n", orDash(s.MCP.Address), onOff(s.MCP.Enabled), s.MCP.Tokens)
+	if s.AssistantAvailable {
+		fmt.Fprintln(w, "助手：可用")
+	} else {
+		fmt.Fprintf(w, "助手：不可用（%s）\n", s.AssistantReason)
+	}
+	if s.MemoryGenerationInstalled {
+		fmt.Fprintf(w, "记忆生成：已装，%s\n", map[bool]string{true: "正在运行", false: "空闲"}[s.MemoryGenerationRunning])
+	} else {
+		fmt.Fprintln(w, "记忆生成：这个构建里没有")
+	}
+	if s.Backup.Dir == "" {
+		fmt.Fprintln(w, "备份：没有配置定时备份")
+	} else {
+		latest := "还没有"
+		if s.Backup.Latest != nil {
+			latest = s.Backup.Latest.Local().Format(time.RFC3339)
+		}
+		fmt.Fprintf(w, "备份：%s，%d 份（保留 %d 份，每 %s），最近一份 %s", s.Backup.Dir, s.Backup.Count, s.Backup.Keep, s.Backup.Interval, latest)
+		if s.Backup.TombstonesSinceLatest > 0 {
+			fmt.Fprintf(w, "；之后有 %d 个删除还留在较早的备份里，直到轮换", s.Backup.TombstonesSinceLatest)
+		}
+		if s.Backup.IntegrityPaused {
+			fmt.Fprint(w, "；完整性检查发现问题，定时备份已暂停")
+		}
+		fmt.Fprintln(w)
+	}
+	fmt.Fprintln(w, "后台任务：")
+	for _, job := range s.Jobs {
+		result := job.LastResult
+		if result == "" {
+			result = "尚未运行"
+		}
+		if job.Running {
+			result += "（正在运行）"
+		}
+		line := fmt.Sprintf("  %-24s %s", job.Name, result)
+		if job.LastSkipReason != "" {
+			line += "：" + job.LastSkipReason
+		}
+		if job.LastErrorCategory != "" {
+			line += fmt.Sprintf("；最近的错误 %s（%s）", job.LastErrorCategory, job.LastErrorAt.Local().Format(time.RFC3339))
+		}
+		if job.NextRun != nil {
+			line += "；下一轮 " + job.NextRun.Local().Format(time.RFC3339)
+		}
+		fmt.Fprintln(w, line)
 	}
 	if len(s.Counters) > 0 {
 		fmt.Fprintln(w, "本次运行的计数：")

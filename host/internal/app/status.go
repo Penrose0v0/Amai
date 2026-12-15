@@ -4,6 +4,9 @@ import (
 	"context"
 	"errors"
 	"time"
+
+	"github.com/Penrose0v0/Amai/host/internal/backup"
+	"github.com/Penrose0v0/Amai/host/internal/jobs"
 )
 
 // Status 是不含内容的诊断状态（doctor 打印它）：只有标识、序号、数量、时间与版本。
@@ -27,6 +30,41 @@ type Status struct {
 
 	Store    StoreStatus      `json:"store"`
 	Counters map[string]int64 `json:"counters"`
+
+	// Jobs：后台任务的状态（最近一轮的结果、错误类别、下一轮的时间）。
+	Jobs []jobs.Status `json:"jobs"`
+	// Backup：定时备份的状态。
+	Backup BackupStatus `json:"backup"`
+	// MCP：对外 MCP 的地址与总开关。
+	MCP MCPStatus `json:"mcp"`
+	// Assistant：助手是否可用（不可用时是固定的原因）。
+	AssistantAvailable bool   `json:"assistant_available"`
+	AssistantReason    string `json:"assistant_reason,omitempty"`
+	// MemoryGeneration：是否装了记忆生成、是否正在运行。
+	MemoryGenerationInstalled bool `json:"memory_generation_installed"`
+	MemoryGenerationRunning   bool `json:"memory_generation_running"`
+}
+
+// BackupStatus 是备份的状态。只有路径、数量、时间与序号。
+type BackupStatus struct {
+	Dir             string        `json:"dir"`
+	Keep            int           `json:"keep"`
+	Interval        time.Duration `json:"interval_ns"`
+	AfterErase      bool          `json:"after_erase"`
+	Count           int           `json:"count"`
+	Latest          *time.Time    `json:"latest,omitempty"`
+	LatestTombstone int64         `json:"latest_tombstone_seq"`
+	// TombstonesSinceLatest：最新的备份之后又有几个墓碑（这些删除的内容还留在备份里，直到轮换）。
+	TombstonesSinceLatest int64 `json:"tombstones_since_latest"`
+	// IntegrityPaused：完整性检查发现问题，定时备份暂停。
+	IntegrityPaused bool `json:"integrity_paused"`
+}
+
+// MCPStatus 是对外 MCP 的状态。
+type MCPStatus struct {
+	Address string `json:"address"`
+	Enabled bool   `json:"enabled"`
+	Tokens  int    `json:"active_tokens"`
 }
 
 // DeviceStatus 是一台设备的同步状态。
@@ -137,6 +175,34 @@ func (h *Host) Status(ctx context.Context) (*Status, error) {
 	if err != nil {
 		return nil, err
 	}
+	out.Jobs = h.Jobs.Status()
+	out.Backup = BackupStatus{
+		Dir: h.cfg.Backup.Dir, Keep: h.backupKeep(), Interval: h.backupEvery(), AfterErase: h.cfg.Backup.AfterErase,
+		IntegrityPaused: h.integrityFailed.Load(),
+	}
+	if h.cfg.Backup.Dir != "" {
+		if list, err := backup.List(h.cfg.Backup.Dir); err == nil && len(list) > 0 {
+			out.Backup.Count = len(list)
+			latest := list[0].Manifest.CreatedAt
+			out.Backup.Latest = &latest
+			out.Backup.LatestTombstone = list[0].Manifest.TombstoneSeq
+			out.Backup.TombstonesSinceLatest = max(out.LatestTombstoneSeq-list[0].Manifest.TombstoneSeq, 0)
+		}
+	}
+	snap, err := st.Settings(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out.MCP = MCPStatus{Address: h.mcpAddress, Enabled: snap.Settings.MCPEnabled()}
+	if tokens, err := st.MCPTokens(ctx); err == nil {
+		for _, t := range tokens {
+			if t.RevokedAt == nil {
+				out.MCP.Tokens++
+			}
+		}
+	}
+	out.AssistantAvailable, out.AssistantReason = h.assistant.available(ctx)
+	out.MemoryGenerationInstalled, out.MemoryGenerationRunning = h.memgenReal, h.memgen.Running()
 	out.Store = StoreStatus{
 		Captures: statistics.Captures, Observations: statistics.Observations, Blocks: statistics.Blocks,
 		DeferredObservations: statistics.DeferredObservations, FileBytes: statistics.FileBytes,
