@@ -148,7 +148,7 @@ v0.3.0 起应用里没有独立的、基于模型的抽取层（ADR-0013、ADR-0
   - 视图都在 `AmaiMemoryUI`，状态与操作在三个视图模型里（`ActivityPageModel`、`MemoryPageModel`、`ObservationBrowserModel`），存储操作以闭包注入（`MemoryManagementEnvironment`、`ObservationBrowserEnvironment`）；视图不直接接触数据库。
   - 截图都来自隔离预览里的合成数据（`docs/assets/main-window/`）；另有[活动详情 · 英文 · 深色](assets/main-window/activity-inspector-en-dark.png)。
   - 隔离预览（`--memory-preview <目录>`）：在预览目录里建一个独立的主数据库并写入合成数据（`PreviewDatabaseSeed`，全部是编出来的内容，包含各种边界情况）。`--memory-preview-tour <输出目录>` 依次截取三个页面、各记忆分类、Inspector、空状态与不同窗口大小（`MainWindowTour`；`--tour-appearance light|dark`、`--tour-only <前缀>`），`--tour-only flow` 在真实窗口里走查证据跳转、助手引用跳转、编辑、删除与隐私调整并把结果记进 `tour.log`。`--preview-recording paused|generation-off` 用来看活动页的另外两种状态。`--preview-scale empty|large` 换成空库或数据很多的合成数据（几百条记忆、十几个项目、几十份人物档案），用来检查空状态与大量数据下的排版；`--tour-only flow` 还会检查 Inspector 的连续开合与三个页面的方向键（往窗口发真实的按键）。预览里的设置窗口只有模型页：`-preview-model-source local|apiKey|chatgptPlan|claudeCode` 直接选中一个来源，`-preview-claude ok|loggedOut|missing` 给出 Claude Code 的检测结果（预览不启动外部程序、不读钥匙串）。
-- 不包含业务逻辑；通过各层公开接口工作。
+- 不包含业务逻辑；通过各层公开接口工作（`AppModel` 是装配根）。原来写在 `AppModel` 里的几段逻辑已归位（host-client-architecture §8.3 的 1.7）：能否做重活 `HeavyWorkPolicy`（AmaiPerception）、文本与图像的保留清理 `RetentionJobs` 与时间段删除的跨存储编排 `EraseCoordinator`（AmaiStore）、启动维护 `StartupMaintenance`（AmaiBridge）、Markdown 定期导出 `MarkdownExportJob`（AmaiMemoryMigration）。仍留在 `AppModel` 的有：引擎授权同步与调度器启停、菜单问题列表与运行状态的推导、采集意图的持久化（审计见 `docs/audits/2026-12-15-host-client/audit-app-assistant-mcp.md` §1.4）。
 
 ### 2.6 模型运行时与内置助手（ADR-0010、ADR-0011，2026-11-18）
 

@@ -234,17 +234,12 @@ final class AppModel {
             coordinator = perception
             let spoolReader = SpoolReader(spool: perception.spool)
             reader = spoolReader
-            // 电池低于 40%、低电量模式或过热时推迟重活，插电后追赶。
-            // 用户正在用助手时后台任务也整批推迟：交互式推理优先，不与它争 GPU 和内存。
-            let verificationOverride = VerifyRun.allowsHeavyWork
-            let heavyWorkAllowed: @Sendable () -> Bool = { [perception] in
-                if verificationOverride { return true }
-                if InferenceGate.shared.interactiveRecentlyActive() { return false }
-                switch perception.currentPowerProfile {
-                case .performance, .balanced: return true
-                case .saver, .paused: return false
-                }
-            }
+            // 能否做重活：电源档位与助手是否在用（`HeavyWorkPolicy`）。发布前的隔离验证总是允许。
+            let heavyWorkAllowed = HeavyWorkPolicy(
+                alwaysAllow: VerifyRun.allowsHeavyWork,
+                interactiveRecentlyActive: { InferenceGate.shared.interactiveRecentlyActive() },
+                powerProfile: { [perception] in perception.currentPowerProfile }
+            ).predicate
             heavyWork = heavyWorkAllowed
 
             // 感知数据的持久化（ADR-0013）：采集时逐窗口识别文字、读辅助功能，批次由感知层直接推给 Bridge，
@@ -1194,41 +1189,36 @@ final class AppModel {
     /// 升级前的备份与旧数据（`UpgradeRemnants`）是另外保留的副本，不在这里删除，由用户在设置的「高级」里处理。
     @discardableResult
     private func eraseEverything(from start: Date, to end: Date) async throws -> EraseReport {
+        // 顺序与失败时的处理在 `EraseCoordinator`；这里只把各存储接上。
+        let spoolDrain = spoolDrain, windowIngest = windowIngest, classification = privacyClassification
+        var eraseDevice: (@Sendable (Date, Date) async throws -> Void)?
         if let coordinator {
-            _ = try await coordinator.erase(from: start, to: end)
+            eraseDevice = { start, end in _ = try await coordinator.erase(from: start, to: end) }
         }
-        var report = EraseReport()
+        var eraseStore: (@Sendable (Date, Date) async throws -> EraseReport)?
         if let observationStore {
-            // 进行中的记忆生成先停下（取消，游标不动）：它不应在删除的同时读到、引用将被删除的数据。删完再按设置恢复。
-            let resumeGeneration = memoryGenerationRunning
-            if resumeGeneration {
-                await memoryGeneration?.stop()
-                memoryGenerationRunning = false
-            }
-            // 进行中的分类同理：取消，不把将被删除的内容的等级写回。
-            await privacyClassification?.cancelAll()
-            defer { if resumeGeneration { Task { await self.syncMemoryGeneration() } } }
-            // 先丢掉供数流程内存里沿用的识别结果、图像队列里还没脱敏的画面，再删库并留下墓碑：正在处理的批次提交时会被丢弃。
-            await spoolDrain?.forget()
-            await windowIngest?.forget()
-            // 等待事后识别的记录随感知数据一起删除；正在进行的那次识别完成时找不到它们，不会写回。
-            // 主数据库删完之后报错（残留没清干净）时，行已经删掉：助手的检索索引照样要清，再把错误报出去。
-            var failure: (any Error)?
-            do {
-                report = try await observationStore.erase(from: start, to: end).report
-            } catch {
-                failure = error
-            }
-            // 随时间段一并删除的活动与记忆，正文还在助手的检索索引里：同一个编排里清掉。
-            do {
-                try await scrubRecallIndex()
-            } catch {
-                AmaiLog.logger("app").error("recall index cleanup after erase failed: \(String(describing: type(of: error)), privacy: .public)")
-                failure = failure ?? error
-            }
-            if let failure { throw failure }
+            eraseStore = { start, end in try await observationStore.erase(from: start, to: end).report }
         }
-        return report
+        let steps = EraseCoordinator.Steps(
+            eraseDevice: eraseDevice,
+            eraseStore: eraseStore,
+            pauseGeneration: { [weak self] in await self?.pauseGenerationForErase() ?? false },
+            resumeGeneration: { [weak self] in
+                Task { _ = await self?.syncMemoryGeneration() }
+            },
+            cancelClassification: { await classification?.cancelAll() },
+            forgetPending: [{ await spoolDrain?.forget() }, { await windowIngest?.forget() }],
+            scrubIndexes: { [weak self] in try await self?.scrubRecallIndex() }
+        )
+        return try await EraseCoordinator(steps: steps).erase(from: start, to: end)
+    }
+
+    /// 删除时间段之前停下进行中的记忆生成（取消，游标不动）。返回它原来是否在运行。
+    private func pauseGenerationForErase() async -> Bool {
+        guard memoryGenerationRunning else { return false }
+        await memoryGeneration?.stop()
+        memoryGenerationRunning = false
+        return true
     }
 
     /// 把主数据库已经没有的记忆与活动从助手的检索索引里删掉，并清除文件里的残留（`RecallIndexCleaner`）。
@@ -1290,25 +1280,12 @@ final class AppModel {
     /// 第一轮之前先让升级流程收尾：迁移在写下标记之后、第一次导出完成之前被中断的话，那次导出要按迁移的规则补做
     ///（与导入时逐字节相同的文件直接替换），否则这里的普通导出会把它们全记成冲突。
     private func startMemoryExport(_ database: AmaiDatabase, upgrade: UpgradePaths, language: MemoryLanguage) {
-        let log = AmaiLog.logger("memory.export")
-        let root = upgrade.memory
-        memoryExportTask = Task.detached(priority: .utility) { [weak self] in
-            await UpgradeController.finishInterruptedUpgrade(paths: upgrade, language: language)
-            let ledger = MemoryMigrationLedger(database: database)
-            while !Task.isCancelled {
-                // 记忆语言每轮现取：在设置里改了之后，下一次导出就用新的语言。
-                let current = await self?.memoryLanguage ?? language
-                do {
-                    let report = try await MemoryExporter(database: database, root: root, language: current, ledger: ledger).run()
-                    if !report.written.isEmpty || !report.conflicts.isEmpty {
-                        log.info("memory export: wrote \(report.written.count) files, \(report.conflicts.count) conflicts")
-                    }
-                } catch {
-                    log.error("memory export failed: \(String(describing: type(of: error)), privacy: .public)")
-                }
-                try? await Task.sleep(for: .seconds(600))
-            }
-        }
+        memoryExportTask = MarkdownExportJob.start(
+            database: database, root: upgrade.memory,
+            // 记忆语言每轮现取：在设置里改了之后，下一次导出就用新的语言。
+            language: { [weak self] in await self?.memoryLanguage ?? language },
+            prepare: { await UpgradeController.finishInterruptedUpgrade(paths: upgrade, language: language) }
+        )
     }
 
     @ObservationIgnored private(set) lazy var memoryManagementEnvironment: MemoryManagementEnvironment? = {
@@ -1418,7 +1395,7 @@ final class AppModel {
         try saveObservationConfiguration { $0.textRetentionDays = days }
         // 新期限立即生效：重启按期限清理的循环。
         retentionTask?.cancel()
-        if let observationStore { startRetention(observationStore, retentionDays: days) }
+        if let observationStore { retentionTask = RetentionJobs.startTextRetention(observationStore, retentionDays: days) }
     }
 
     private func applyCloudEngineImages(_ allowed: Bool) throws {
@@ -1429,79 +1406,14 @@ final class AppModel {
 
     // MARK: - Observation store
 
-    /// 主数据库的后台维护：启动时做一次完整性检查与本地检测的补做，然后开始按保留期限清理。
+    /// 主数据库的后台维护：启动时做一次完整性检查与本地检测的补做（`StartupMaintenance`），然后开始按保留期限清理（`RetentionJobs`）。
     private func startObservationMaintenance(_ store: AmaiDatabase, bridge: ObservationBridge?, retentionDays: Int?) {
         Task.detached(priority: .utility) {
-            let log = AmaiLog.logger("app")
-            do {
-                let problems = try await store.integrityProblems()
-                if !problems.isEmpty { log.error("observation store integrity check reported \(problems.count) problem(s)") }
-            } catch {
-                log.error("observation store integrity check failed: \(String(describing: type(of: error)), privacy: .public)")
-            }
-            // 本地 L4 检测的规则升级后，旧内容不应继续按旧结论对模型可见：启动时把由旧版本检测的、以及没检测过的内容重新检测一遍。
-            do {
-                let rechecked = try await bridge?.recheckCloudProhibition() ?? 0
-                if rechecked > 0 { log.info("re-ran the local cloud-prohibition check on \(rechecked) item(s)") }
-            } catch {
-                log.error("cloud-prohibition recheck failed: \(String(describing: type(of: error)), privacy: .public)")
-            }
-            // 上次退出前没删完的图像文件、写到一半的临时文件：清扫掉。只动图像目录里自己格式的文件。
-            do {
-                let swept = try await store.sweepBlobs()
-                if swept.orphanFiles + swept.trashedFiles + swept.missingFiles > 0 {
-                    log.info("image store sweep: \(swept.orphanFiles) orphan, \(swept.trashedFiles) trashed, \(swept.missingFiles) missing")
-                }
-            } catch {
-                log.error("image store sweep failed: \(String(describing: type(of: error)), privacy: .public)")
-            }
+            await StartupMaintenance.run(.standard(store: store, bridge: bridge))
         }
-        startRetention(store, retentionDays: retentionDays)
-        startImageRetention(store, retentionDays: configuration.observations.imageRetentionDays)
-    }
-
-    /// 按图像的保留期限清理过期的画面（每小时一次）。只删图像，文字不动（D2、D8：文本与图像分别设置）。
-    private func startImageRetention(_ store: AmaiDatabase, retentionDays: Int?) {
+        retentionTask = RetentionJobs.startTextRetention(store, retentionDays: retentionDays)
         imageRetentionTask?.cancel()
-        guard let retentionDays else {
-            imageRetentionTask = nil
-            return
-        }
-        imageRetentionTask = Task.detached(priority: .utility) {
-            let log = AmaiLog.logger("app")
-            while !Task.isCancelled {
-                do {
-                    let outcome = try await store.purgeImages(olderThan: Date().addingTimeInterval(-Double(retentionDays) * 86_400))
-                    if outcome.images > 0 { log.info("image retention removed \(outcome.images) image(s)") }
-                    if outcome.filesNotRemoved > 0 { log.error("image retention could not remove \(outcome.filesNotRemoved) file(s)") }
-                } catch {
-                    log.error("image retention purge failed: \(String(describing: type(of: error)), privacy: .public)")
-                }
-                try? await Task.sleep(for: .seconds(3600))
-            }
-        }
-    }
-
-    /// 按保留期限清理过期的感知文本（每小时一次）。清理只看时间，与抽取、记忆生成是否完成无关。
-    private func startRetention(_ store: AmaiDatabase, retentionDays: Int?) {
-        guard let retentionDays else {
-            retentionTask = nil
-            return
-        }
-        retentionTask = Task.detached(priority: .utility) {
-            let log = AmaiLog.logger("app")
-            while !Task.isCancelled {
-                let cutoff = Date().addingTimeInterval(-Double(retentionDays) * 86_400)
-                do {
-                    let report = try await store.purgeObservations(before: cutoff)
-                    if report.captures > 0 { log.info("observation retention removed \(report.captures) capture(s)") }
-                } catch {
-                    // 清理失败意味着数据会超过用户设定的期限留存：不能无声。
-                    log.error("observation retention purge failed: \(String(describing: type(of: error)), privacy: .public)")
-                }
-                try? await Task.sleep(for: .seconds(3600))
-            }
-        }
+        imageRetentionTask = RetentionJobs.startImageRetention(store, retentionDays: configuration.observations.imageRetentionDays)
     }
 
     // MARK: - Polling
