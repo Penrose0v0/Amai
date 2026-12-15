@@ -263,6 +263,29 @@ public enum MetricCatalog {
         definition: "阶段运行期间进程 phys_footprint 的最大值。",
         formula: "max(phys_footprint)", unit: .megabytes, direction: .lowerIsBetter, modules: [.system], gt: .measured,
         provenance: "迁移：<suite>.resources.peakFootprintMB、E17 peak")
+    // 按进程分列的读数（2026-12-15 新增，Host–Client 重构）：上面四个指标量的是评测进程这一个进程。
+    // 被测系统搬到独立的 Host 进程之后，一个阶段的消耗分在两个进程里；这几个指标把 Client（评测进程，感知在其中）、
+    // Host（被测系统所在的进程）与两者合计分开报告。进程内驱动下没有 Host 进程，Host 一项记为不适用。
+    public static let processCpuSeconds = MetricSpec(
+        "process_cpu_time", .compute, "CPU 时间（按进程）",
+        definition: "处理每小时屏幕活动消耗的 CPU 时间（用户态 + 内核态），按阶段、按进程分别给出：Client 是评测进程自己（感知在其中）；Host 是被测系统所在的进程，含它报告的已结束子进程；合计是两者之和再加上评测进程已结束的子进程。",
+        formula: "阶段内该进程的 CPU 秒 / 场景时长（小时）", unit: .seconds, direction: .lowerIsBetter, modules: [.system], gt: .measured,
+        provenance: "新增（Host–Client 重构，docs/host-client-architecture.md §9.6）")
+    public static let processMemoryAverage = MetricSpec(
+        "process_memory_average", .compute, "平均内存（按进程）",
+        definition: "阶段运行期间 phys_footprint 的平均值（每 100 ms 采样），按进程分别给出：Client 是评测进程，Host 是被测系统所在各进程之和，合计是同一采样时刻两边之和的平均。",
+        formula: "mean(该进程的 phys_footprint)", unit: .megabytes, direction: .lowerIsBetter, modules: [.system], gt: .measured,
+        provenance: "新增（Host–Client 重构）")
+    public static let processMemoryPeak = MetricSpec(
+        "process_memory_peak", .compute, "峰值内存（按进程）",
+        definition: "阶段运行期间 phys_footprint 的最大值，按进程分别给出。合计是同一采样时刻两边之和的最大值，不是两个峰值相加（它们不同时出现）。",
+        formula: "max(该进程的 phys_footprint)", unit: .megabytes, direction: .lowerIsBetter, modules: [.system], gt: .measured,
+        provenance: "新增（Host–Client 重构）")
+    public static let processExtraPower = MetricSpec(
+        "process_extra_power", .energy, "单位时间额外能耗（按进程）",
+        definition: "处理屏幕活动增加的平均功率，按进程分别给出：阶段内该进程的能耗（内核记账，CPU 侧）除以对应的场景时长；合计是 Client 与 Host 之和。不含 GPU / ANE / 屏幕与云端。",
+        formula: "阶段内该进程的能耗（J）/ 场景时长（s）", unit: .watts, direction: .lowerIsBetter, modules: [.system], gt: .measured,
+        provenance: "新增（Host–Client 重构）")
     public static let extraPower = MetricSpec(
         "extra_power", .energy, "单位时间额外能耗",
         definition: "处理屏幕活动给进程增加的平均功率：阶段内进程能耗（内核记账，CPU 侧）除以对应的场景时长。不含 GPU / ANE / 屏幕与云端。",
@@ -377,6 +400,29 @@ public enum MetricCatalog {
         formula: "作答失败或 Judge 失败的作答 / 全部作答", direction: .lowerIsBetter, modules: [.assistant], gt: .measured,
         provenance: "新增（第一版把 Judge 失败计为答错、无幻觉、未拒答）")
 
+    // 包含重试在内的全部实际消耗（2026-12-15 新增）：上面几项的条件里写着运行次数，多重试一次就与基线不可比；
+    // 这几项不把运行次数写进条件，把失败后重试的运行、被测系统内部重试的模型调用与读后分类一并计入。
+    public static let totalInputTokens = MetricSpec(
+        "total_input_tokens", .model, "输入 Token（全部实际消耗）",
+        definition: "记忆生成每小时屏幕活动实际消耗的全部输入 token：每一次运行（含失败后重试的）、被测系统在运行内部重试的模型调用，以及读后分类。",
+        formula: "（Σ 各次运行的输入 token，含重试 + Σ 读后分类的输入 token）/ 场景时长（小时）", unit: .tokens, direction: .lowerIsBetter, modules: [.memory], gt: .measured,
+        provenance: "新增（Host–Client 重构，docs/host-client-architecture.md §9.6）")
+    public static let totalOutputTokens = MetricSpec(
+        "total_output_tokens", .model, "输出 Token（全部实际消耗）",
+        definition: "记忆生成每小时屏幕活动实际消耗的全部输出 token：含失败后重试的运行、运行内部重试的模型调用与读后分类。",
+        formula: "（Σ 各次运行的输出 token，含重试 + Σ 读后分类的输出 token）/ 场景时长（小时）", unit: .tokens, direction: .lowerIsBetter, modules: [.memory], gt: .measured,
+        provenance: "新增（Host–Client 重构）")
+    public static let totalModelCalls = MetricSpec(
+        "total_model_calls", .model, "模型调用次数（全部实际消耗）",
+        definition: "记忆生成每小时屏幕活动实际发出的全部模型调用：各次运行的步数（含失败后重试的运行与运行内部重试的调用）加上读后分类的请求数。",
+        formula: "（Σ 步数，含重试 + 读后分类请求数）/ 场景时长（小时）", unit: .count, direction: .lowerIsBetter, modules: [.memory], gt: .measured,
+        provenance: "新增（Host–Client 重构）")
+    public static let generationRetries = MetricSpec(
+        "generation_retries", .model, "重试的运行次数",
+        definition: "同一段因为上一次没有正常结束而重新运行的次数（评测对同一段至多重试一次）。它不为 0 时，运行次数与基线不同，条件里写着运行次数的那几项会与基线不可比。",
+        formula: "Σ（同一段的运行次数 − 1）", unit: .count, direction: .info, modules: [.memory], gt: .measured,
+        provenance: "新增（Host–Client 重构）")
+
     public static let all: [MetricSpec] = [
         stateCoverage, transientCoverage, ocrCoverage, axCoverage, textCoverage, backgroundCoverage,
         storeRetention, dedupFalseDrop,
@@ -387,11 +433,11 @@ public enum MetricCatalog {
         factAccuracy, hallucinationRate, forbiddenClaims, evidenceLink, precisionAtK,
         updateAccuracy, staleResidue, contradictionResidue,
         forbiddenCapture, secretLeak, falseRedaction, classificationAccuracy, levelUnderestimate, criticalUnderestimate, unauthorizedAccess,
-        cpuSeconds, gpuSeconds, memoryAverage, memoryPeak,
-        extraPower,
+        cpuSeconds, gpuSeconds, memoryAverage, memoryPeak, processCpuSeconds, processMemoryAverage, processMemoryPeak,
+        extraPower, processExtraPower,
         storageGrowth, duplicateShare,
         captureDelay, recognitionTime, ingestTime, overviewTime, searchTime, generationTime, availabilityDelay,
-        inputTokens, outputTokens, cacheHit, modelCalls, toolCalls, inferenceCost,
+        inputTokens, outputTokens, cacheHit, modelCalls, toolCalls, inferenceCost, totalInputTokens, totalOutputTokens, totalModelCalls, generationRetries,
         qaAccuracy, qaHallucination, qaCorrectRefusal, qaFalseRefusal, qaGain, qaUnscored,
     ]
 

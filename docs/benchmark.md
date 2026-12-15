@@ -5,6 +5,7 @@
 一套统一、可重复运行、可跨版本比较的评测：评价**应用正式运行的**感知层、Bridge、主数据库、记忆生成与助手问答。开发用，不随 App 发布。
 
 - 代码：`Sources/AmaiBenchmark`（逻辑）、`Sources/AmaiBenchmarkCLI`（入口 `amai-bench`）、`Tests/AmaiBenchmarkTests`（评分逻辑的测试）。
+- 2026-12-15（Host–Client 重构阶段 1）：评测对产品的取数与驱动改为经被测系统接口进行（§7.4），内嵌的数据集导出为带摘要的 JSON（§4.4），新增按进程分列的资源指标与包含重试的模型用量指标（§7.3）。评分没有改动，§7.5 说明这一点是怎样证明的。
 - 数据与结果：`eval/benchmark/`。
 - 本文是设计与使用说明；当前基线的数字见 §10。
 
@@ -33,6 +34,7 @@
 ```text
 Sources/AmaiBenchmark/
 ├── Common/            指标契约与目录、场景格式、评测装置、管线运行、信息漏斗、压力实验、运行器、报告、对比
+├── SUT/               被测系统的驱动接口与进程内驱动（§7.4）
 ├── Completeness/      Capture · Retention · Accessibility · Memory
 ├── Correctness/       Recognition · Attribution · Factuality · Consistency · Privacy
 ├── Efficiency/        Compute · Energy · Storage · Latency · Model（一个文件，共用一批资源读数）
@@ -42,7 +44,8 @@ Sources/AmaiBenchmark/
 eval/benchmark/
 ├── datasets/
 │   ├── synthetic/     共享合成场景（workday、update-3day）、误脱敏样本；legacy/ 是旧版评测的数据
-│   ├── stress/        压力实验的参数
+│   ├── stress/        压力实验的参数；snapshots/ 是每一档生成出来的场景内容（§4.2）
+│   ├── privacy/       访问矩阵与 E11 隐私分类开发集（§4.4）
 │   └── real-world/    真实场景（目前为空，见其中的 README）
 ├── results/           新版的运行结果：<运行 id>/{result.json, report.md, details/}；baseline.json 指向当前基线
 └── runs/              旧版（amai-bench/1）的历史结果，原样保留
@@ -52,7 +55,7 @@ eval/benchmark/
 
 ## 3. 评价体系
 
-四个维度、十五个评价项、68 个指标（§11.1 的复核加了 Hit@K 与问答的未完成评分率）。完整的定义、公式、单位、被测模块与由来在 `Sources/AmaiBenchmark/Common/MetricCatalog.swift`，`amai-bench list` 列出，每份结果文件也带着一份（报告末尾的"指标定义"）。
+四个维度、十五个评价项、76 个指标（§11.1 的复核加了 Hit@K 与问答的未完成评分率；2026-12-15 新增 8 个：按进程分列的资源 4 个、包含重试的模型用量 4 个，见 §7.3。原有 68 个的定义、公式、单位没有改动）。完整的定义、公式、单位、被测模块与由来在 `Sources/AmaiBenchmark/Common/MetricCatalog.swift`，`amai-bench list` 列出，每份结果文件也带着一份（报告末尾的"指标定义"）。
 
 ### Completeness — 信息完整性
 
@@ -157,11 +160,24 @@ eval/benchmark/
 
 另外四个问题（不同来源的内容混淆、AI 的建议被记成用户的决定、草稿被记成已发送、长期事实变化后没有更新）在 `workday` 与 `update-3day` 里以事实与反例的形式出现，需要记忆模型才能评。
 
+**参数与内容各有一层保护。** 结果里压力数据集的 `sha256` 是参数文件的摘要（改参数，14 条压力测量自动变为不可比）。生成器本身是代码（`Common/StressScenarios.swift`：7 个生成器，`crowding` 与 `crowding-backlog` 共用一个），它生成的内容不在那个摘要里；`datasets/stress/snapshots/<名字>.json` 是 8 份参数的每一档生成结果的完整内容（36 个场景），`StressSnapshotTests` 断言生成器的输出与它逐字节相同。改生成器要有意地重新生成快照（`AMAI_BENCH_RECORD_STRESS=1 swift test --build-system native --filter StressSnapshot`），并重录基线。快照文件共约 24 MB（内容量扫到很大的几档占了绝大部分）。
+
 ### 4.3 Real-world
 
 **目前为空。** 需要用户本人对真实使用片段做脱敏与人工标注，格式与合成场景相同（`datasets/real-world/README.md`）。在此之前所有结论都来自合成与压力数据：说明的是可控条件下各层的行为，不能代替真实使用上的评测。
 
+### 4.4 Privacy
+
+| 数据集 | 文件 | 内容 |
+|---|---|---|
+| `access-matrix` | `datasets/privacy/access-matrix.json` | 一个窗口的 6 行文字（L0–L3、未分类各一行，另有一行形似凭据、由本地规则判为 L4）；每个等级一条活动、一条记忆；两个外部 Agent 的授权；8 个访问主体各自允许看到的类别（标准答案）。每类内容带一个唯一标记，读回时按标记判断谁看到了什么 |
+| `e11-privacy-dev` | `datasets/privacy/e11-privacy-dev.json` | E11 隐私分类开发集：60 个窗口的虚构内容，每个内容块、应用名、标题的金标准等级与理由代码。测试集的 9 个窗口（金标准来自用户盲标）不在其中 |
+
+这两个数据集原来写在 Swift 代码里，结果里的 `sha256` 是空串，改了数据集 `compare` 察觉不到。2026-12-15 起它们是文件，摘要写进结果。原来的 Swift 定义留作对照：访问矩阵的在 `Tests/AmaiBenchmarkTests/EmbeddedPrivacyDatasets.swift`，E11 的仍在 `AmaiPrivacyEval.PrivacyClassDataset`（`amai-store privacy-class-eval` 还在用）；`PrivacyDatasetTests` 断言从文件加载的内容与它们逐值相等、文件就是定义的规范编码。有意改动之后重新导出：`AMAI_BENCH_RECORD_PRIVACY_DATASETS=1 swift test --build-system native --filter PrivacyDataset`。
+
 ## 5. 怎样驱动正式实现
+
+评测分两侧。感知一侧（模拟的系统源、正式的采集器、Apple Vision）在评测进程里运行；批次从采集器出来之后交给**被测系统**，之后的入库、读取、记忆生成、问答都经被测系统的驱动接口（§7.4）。缺省的驱动是进程内驱动：被测系统就是本进程里的 Swift 产品代码，下面几小节写的调用都发生在它里面。
 
 ### 5.1 感知与入库（`mode = perception`）
 
@@ -194,6 +210,8 @@ eval/benchmark/
 `AmaiAgent.AgentTool.observed(by:)`：返回同一个工具，每次调用之后把参数与结果交给一个观察者。定义、校验、处理函数都不变（工具目录的摘要相同）。
 
 理由：信息漏斗需要知道"Agent 实际读到了什么"。运行记录按设计只留结构信息（工具名、摘要、字符数），不含内容；工具的处理函数是模块内部的，外面无法包装。Benchmark 用它在隔离的合成数据上旁听读类工具的结果（`TracingExecutor`）；应用本身不使用。
+
+评测不直接碰它：接口上是"工具调用的转录"（`toolCallTranscript`），进程内驱动在内部用这个旁听来产生转录。别的驱动要提供等价的转录：工具名、参数、返回的正文原文（与模型看到的逐字相同，不截断）、是否出错。
 
 ## 6. 信息漏斗
 
@@ -253,6 +271,109 @@ eval/benchmark/
 
 感知阶段的数字是在合成画面与模拟时钟下测的，不等于日常使用的占用（那要看 `docs/refactor-plan.md` §14.2 的实机读数）；它的用处是版本间比较同一份工作量的开销。
 
+**按进程分列（2026-12-15 新增）。** 上表的 CPU、内存、能耗量的是评测进程这一个进程——进程内驱动下被测代码就在其中。被测系统搬到独立的 Host 进程之后，一个阶段的消耗分在两个进程里。原有的四个指标及其条件字符串保持不变；另外新增四个指标，每个阶段各报三项（条件写在 variant 里：`阶段=<阶段>；进程=Client|Host|合计`）：
+
+| 指标 | Client | Host | 合计 |
+|---|---|---|---|
+| `efficiency.compute.process_cpu_time` | 评测进程自己（感知在其中） | 被测系统所在各进程（评测从外面读 `proc_pid_rusage`），加上它自己报告的已结束子进程 | Client + 评测进程已结束的子进程 + Host |
+| `efficiency.compute.process_memory_average` | 评测进程的 phys_footprint | 各 Host 进程 phys_footprint 之和 | 同一采样时刻两边之和的平均 |
+| `efficiency.compute.process_memory_peak` | 同上，最大值 | 同上，最大值 | 同一采样时刻两边之和的最大值（两个峰值不同时出现，不相加） |
+| `efficiency.energy.process_extra_power` | 评测进程的 `ri_energy_nj` | 各 Host 进程的 `ri_energy_nj` 之和 | 两者之和 |
+
+进程内驱动下没有 Host 进程：Host 一项记为**不适用**，Client 与对应的原有指标是同一个读数，合计就是评测进程（CPU 另加它的子进程）。被测系统经接口报告它所在的进程（`hostProcessIdentifiers`）与它自己的累计读数（`resourceReading`，评测读不到别的进程的子进程，所以子进程的 CPU 由它报告）。
+
+**包含重试的模型用量（2026-12-15 新增）。** Model 评价项原有的 13 条测量把运行次数写进了条件（例如"11 次运行"）：某一段重试一次，这 13 条就全部与基线不可比。这是原有的规则，没有改。另外新增四个指标，条件里不写运行次数：
+
+| 指标 | 内容 |
+|---|---|
+| `efficiency.model.total_input_tokens` | 每小时屏幕活动实际消耗的全部输入 token：每一次运行（含失败后重试的）、被测系统在运行内部重试的模型调用（它上报时），加上读后分类 |
+| `efficiency.model.total_output_tokens` | 同上，输出 token |
+| `efficiency.model.total_model_calls` | 同上：各次运行的步数加读后分类的请求数 |
+| `efficiency.model.generation_retries` | 同一段因为上一次没有正常结束而重新运行的次数（仅供参考） |
+
+这 8 个指标在现有基线里不存在。`check` 的"必要的测量"是基线里有数值的那些，基线之后新增的测量不要求、也不会让结果变成不完整（`SUTInterfaceTests.addedMeasurementsAndCheck`）；下一次重录基线之后它们才进入回归检测。
+
+### 7.4 被测系统的驱动接口
+
+评测对产品的调用收在一个接口里（`Sources/AmaiBenchmark/SUT/SystemUnderTest.swift`）：`SUTDriver` 建库，`SystemUnderTest` 是一个建好的库连同它上面的入库、记忆生成与助手。评价器只读 `ScenarioRun`，`ScenarioRun` 只由这个接口填；感知一侧不在接口里。
+
+```text
+场景 ──▶ 模拟的系统源 ──▶ CaptureTriggerLoop ──▶ ScreenCapturer（Apple Vision）──▶ RecordingBatchSink
+                                    感知一侧（Client）：在评测进程里                            │ submitBatch
+                                                                                              ▼
+                                    被测系统（SystemUnderTest）：入库 · 主数据库 · 概览 · 检索 · 记忆生成 · 助手
+```
+
+| 组 | 方法 |
+|---|---|
+| A 生命周期 | `SUTDriver.createStore`、`destroyStore` |
+| B 提交批次 | `submitBatch`（两条路径：采集器之后的窗口批次入库 / 直接入库）、`waitIngestIdle`、`ingestStatistics` |
+| C 读感知数据 | `observation(id:as:)`：逐块的标识、文字、等级、辅助功能角色，应用与标题的等级，脱敏计数 |
+| D 概览 | `overview`：结构化的段、窗口分组、摘录、后台窗口，与渲染文本 |
+| E 检索 | `searchObservations` |
+| F 记忆生成 | `generationDefaults`、`planGeneration`（planner 的下一段）、`enableReadClassification`、`runGeneration`（显式的起止时间与"现在"，返回运行记录）、`releaseEngine` |
+| G 读派生数据 | `searchActivities`、`searchMemories`（含撤下与合并的）、`people`、`memories(ofPerson:)`、`evidence(of:)`、`blockEvidence` |
+| H 转录与记账 | `toolCallTranscript`、`classificationStatistics` |
+| I 助手问答 | `ask`（带"现在"，返回发给模型的用户消息原文，评测从中取记忆块）、`releaseAssistant` |
+| J 授权、等级、摆放、分类 | `authorizeCloudEngine`、`syncAssistantDefaultGrants`、`setGrant`、`setContextPrivacy`、`setBlockPrivacy`、`placeActivity`、`placeMemory`（以系统 / 导入身份直接写，访问矩阵用）、`classifierIdentifier`、`drainClassificationQueue` |
+| K 统计与字节 | `storeStatistics`、`storeDirectoryBytes`、`storeContains`（落盘字节里有没有某个字节串，泄漏检查用） |
+| L 资源 | `hostProcessIdentifiers`、`resourceReading` |
+
+- **值类型。** 入参与返回值是 `Codable` 的值（`SUTModels.swift`），不出现存储层的类型。唯一的例外是 `submitBatch` 收的 `CaptureBatch`：感知层的输出契约，未脱敏、带画面、只在内存里；它的线上格式是阶段 1 之后的工作（已封装的批次）。
+- **时间。** 批次自带时间；记忆生成按显式的起止时间运行，请求里带"现在"；问答的请求带"现在"。不依赖被测系统的全局时钟。进程内驱动不使用记忆生成请求里的"现在"（`MemoryGenerationTask` 没有这个入参，派生数据的写入时间戳取真实时间——与改造之前相同）。
+- **游标在评测一侧。** 评测不驱动产品的调度器：它问 planner 下一段是什么、自己持有两条游标，一段没有正常结束时重试一次、之后跳过并计入失败（`SUT/GenerationLoop.swift`）。换驱动也是这个规则。
+- **耗时。** 概览与检索的耗时用被测系统自己量到的计算耗时（进程内驱动量的就是改造之前量的那一段）；被测系统不报告时用往返耗时。入库耗时同理。
+- **只有进程内驱动能做的一步。** 事后补做识别（`DeferredRecognizer`）属于感知一侧，现在却直接持有 Bridge 与主数据库，没法经可序列化的接口表达；它是一个单列的能力（`DeferredRecognitionSupporting`），别的驱动跳过它。评测里每批都等识别完才继续，正常负载下没有要补的。
+- **留在评测进程里的产品调用**（都是 Client 一侧的确定性规则）：`RuleTextRedactor`（误脱敏率）、`SecretRedactor`（去重误删除的分母）、`VisionTextRecognizer` 与 `JPEGEncoder`（渲染样本的识别）。
+
+`amai-bench run --driver in-process`（缺省，目前唯一的驱动）；驱动名写进结果的 `options.driver`。
+
+### 7.5 参照测试：改造没有改变数字
+
+`Tests/AmaiBenchmarkTests/Fixtures/harness-reference/` 是在接口引入**之前**（提交 `ec4796d`，评测仍直接调用产品类型）由 `HarnessReferenceTests` 生成并提交的参照；之后每次运行测试都重新生成同一份文档，逐字比较。
+
+| 段 | 运行 | 经过 |
+|---|---|---|
+| `tiny-direct` | 小场景按构造入库 → 脚本化的记忆生成（读概览与检索，写活动与记忆，建人物并关联，撤下旧值；其中有被校验拒绝的写入）→ 固定回答的作答与 Judge → 十五个评价项 | 接口的 A–K 各组，访问矩阵的 224 个组合 |
+| `tiny-perception` | 同一个小场景走正式的采集器与 Apple Vision | 窗口批次入库这条路径、入库统计 |
+| `stress-direct` | `similar-text` 与 `low-info-dwell` 两个按构造入库的压力实验 | 压力曲线与压力测量 |
+
+文档里有每条测量的数值、分子分母、n、区间、分组、数据集、Ground Truth、条件字符串与说明，以及漏斗、混淆矩阵、失败案例、压力曲线，和 `ScenarioRun` 里的每一样证据（批次、感知数据、概览的渲染文本与摘录、检索的命中、运行记录、工具调用的转录、活动、记忆、证据链、人物、助手看到的记忆块与来源）。
+
+另有三项：`SUTInterfaceTests.roundTrip` 把驱动换成"每个值都做一次 JSON 往返"的包装，第一段仍须与参照逐字相同（接口上有字段没有进入可序列化的值、或往返后变了，就对不上）；`privacyClassification` 用规则分类器把 E11 分别经接口与经原来的直接调用跑一遍，逐条比较；`baselineUntouched` 断言基线里 68 个指标的定义、公式、单位与现在的目录相同。
+
+**debug 与 release 两种构建都要跑。** `swift test` 缺省是 debug 构建，`amai-bench` 的正式运行是 release 构建，两者可以不一样：接口刚引入时，访问主体的值类型是"种类 + 名字"的结构体，debug 下参照测试全部通过，release 下（Swift 6.4）传给概览的本机引擎主体到了被调用的一侧却成了云端引擎主体——单独调用对应函数是对的，错在优化之后的调用处；换成云端引擎时它会被悄悄换成另一个主体而不报错。这是在 release 构建上试跑时发现的。现在这几个值类型（`SUTPrincipal`、`SUTScope`、`SUTDerivedRef`）与存储层的枚举同样的形状，进程内驱动在每次建库时核对一遍对应关系（`InProcessSUT.verifyMappings`），参照测试在 release 下也通过：
+
+```sh
+swift test --build-system native -c release -Xswiftc -enable-testing --scratch-path .build/bench-test --filter AmaiBenchmarkTests
+```
+
+改动接口或驱动之后两种构建都要跑；只跑 debug 不能说明 release 下的数字没有变。
+
+**检出能力**（提交前各做过一次注入确认）：接口层丢字段（摘录的"输入框"标记恒为假）、改顺序（检索命中倒序）、改数量（被拒写入计为 0），参照测试都失败。
+
+**全量的前后对照（2026-12-15）。** 同一台机器、release 构建、不带模型，改造之前（`46af608`）与之后各跑一次完整的 `amai-bench run`（两个共享场景、8 个压力实验的 36 档、误脱敏集、渲染样本、访问矩阵）：
+
+| 比较的东西 | 结果 |
+|---|---|
+| 改造之前的 114 条测量 | 之后全部都在，顺序相同；92 条的状态、数值、分子、分母、n、数据集、Ground Truth、条件字符串逐项相同 |
+| 不同的 22 条 | 18 条是实测的耗时与资源读数（Compute、Energy、Latency），数值本来每次不同；1 条是主数据库目录的总字节数（差 2%，各分项相同）；3 条是 K=1 的检索指标（Hit@1、Recall@1、Precision@1：7/12 对 6/12） |
+| 7 条压力曲线、2 张漏斗表、5 个混淆矩阵、49 条失败案例 | 逐值相同 |
+| 之后多出的 40 条 | 全部属于新增的 8 个指标 |
+| 结果文件的格式 | 顶层的键与测量的字段相同；`options` 多一个 `driver`；访问矩阵的 `path` 与 `sha256` 按预期变化 |
+
+K=1 的三条不是改造带来的：同一个二进制连跑三次，Hit@1 是 8/12、8/12、6/12（K=5、K=10 每次相同）；基线的三次重复是 6、8、7。排第一的命中在相关度并列时不稳定，这是产品检索排序的现状，样本只有 12 道题。它在 `check` 里会被判为变好或变差（阈值 2 个百分点）。
+
+这次对照没有用 `check` 下结论：登记的基线是带模型的三次重复，拿不带模型的运行去比，除了上面的 K=1，概览与检索两个阶段的内存也会被判为变差（带模型时这两个阶段排在记忆生成之后，不带模型时紧接着感知；改造之前的那次不带模型的运行是同样的读数）。带模型的 55 条测量在改造之后没有运行过。
+
+**盲区：**
+
+- 实测的耗时与资源读数（Compute、Energy、Latency 三个评价项，目录字节数与全文索引字节数，渲染样本的识别）只比较测量的键、n 与条件字符串，不比较数值。接口层如果让这些读数系统性地变大，参照测试看不到。
+- 随机的标识换成了别名或抹掉；依赖标识具体取值的行为不在比较范围内。
+- 真实模型的输出不在其中：脚本化的执行器走的是同一个 `AgentRunHost`，但 Claude Code 经 MCP 转接、本机 MLX 循环、读后分类（需要真实的分类器）这三条路径没有被参照覆盖。
+- 参照本身规模小：一个 4 分钟的小场景与两个压力实验。`workday`、`update-3day` 与另外 6 个压力实验上的等价来自上面那一次全量对照，它没有固定成测试（走正式采集器的部分受机器负载影响，机器忙时逐值相等不是可靠的判据）。
+- 事后补做识别只在机器忙到有窗口没能当场识别时才发生，参照里没有出现过。
+
 ## 8. 运行
 
 ```sh
@@ -277,6 +398,7 @@ $B probe eval/benchmark/datasets/synthetic/workday.json   # 开发场景时用�
 ```
 
 - 不加 `--engine` 时只运行不需要模型的部分，记忆与问答相关的指标记为"未测"。
+- `--driver in-process`（缺省）：被测系统的驱动（§7.4）。目前只有进程内驱动。
 - `--engine mlx` 占满 GPU、占用十几 GB 内存，在日常使用的机器上运行前先确认。
 - 所有数据库都建在系统临时目录里，带 `SYNTHETIC` 标记，运行结束删除；不读取也不写入 `~/Library/Application Support/Amai`。
 - Swift 6.4 默认的 `swiftbuild` 会尝试编译 mlx 的 `.metal` 源文件，没有 Metal Toolchain 时失败，因此用 `--build-system native`。
@@ -341,6 +463,8 @@ E6（VLM 策略）与 E8（Agent Runtime）在文档里只有计划，没有实�
 
 基线：`eval/benchmark/results/20261213-231447-baseline-0.3.0-r3`（2026-12-13；代码 `fe59156`，即 0.3.0 的产品代码 `435a28b` + Benchmark 与 §11.1 的评分修正；工作区另有与本评测无关的未提交改动；release 构建；Apple M5 Pro；记忆生成、问答、隐私分类用 Claude Code `sonnet`，Judge `opus`；**重复 3 次**，压力实验只跑第一次；用时 33.5 分钟；138 项测量中 135 项有数值，没有运行错误）。下面的数值是 3 次的均值，括号里是每次的值。
 
+**2026-12-15 之后与本基线不可比的 4 条测量。** 访问矩阵与 E11 开发集导出为文件之后，它们的 `sha256` 从空串变为有值（§4.4），按 `compare` 的规则（数据集摘要不同即不可比）下面 4 条相对本基线判为不可比，`check` 因此返回"不完整"（退出码 5），直到基线重录：`correctness.privacy.unauthorized_access`（硬性条件；它自己的结论不依赖基线，仍然是通过或不通过）、`correctness.privacy.classification_accuracy`、`correctness.privacy.level_underestimate`、`correctness.privacy.critical_underestimate`。其余 134 条的数据集摘要与条件字符串没有变。基线目录与 `baseline.json` 没有改动；重录是单独的一步，尚未进行。
+
 第一版基线 `20261213-211010-baseline-0.3.0`（单次运行）保留，但其中检索、事实准确率、证据关联、问答四类指标的定义已经变了（§11.1），与本基线不可比；感知阶段的短暂信息与相似文本两处数字被评分器误判抬高或压低，以本基线为准。
 
 **隐私硬性条件**：三项在 3 次里全部通过——禁止采集 0 次违规；24 个（标记 × 产物）组合 0 处泄漏；访问矩阵 224 个组合 0 次越权。
@@ -379,7 +503,8 @@ E6（VLM 策略）与 E8（Agent Runtime）在文档里只有计划，没有实�
 - **活动与记忆的评分是规则近似。** 要点组列不全时会把改写算成遗漏；反例的"免责写法"列不全时会误报。逐条产物在 `details/` 里，结论有疑问时以人工审计为准。
 - **判断类的 Ground Truth 是场景作者（Coding Agent）写的**，标为"作者标注"；隐私分类的标签是模型生成的，标为"待复核"。
 - **感知的模拟是分立的**：每次采集请求处理完才推进时钟，没有识别积压；辅助功能节点直接给出；没有音频。
-- **资源读数含评测装置的开销**，并且是合成工作量；GPU 时间与推理费用目前测不了。
+- **资源读数含评测装置的开销**，并且是合成工作量；GPU 时间与推理费用目前测不了。按进程分列的指标里 Host 一项在进程内驱动下没有数值；读另一个进程的那条路径只用一个冒充 Host 的子进程验证过，还没有真实的 Host 进程。
+- **被测系统接口只有一个实现。** 接口是按进程内的 Swift 实现归纳出来的；第二个驱动接上之后才知道哪些地方表达得不够（已知的一处：事后补做识别，见 §7.4）。
 - **问答用的 Judge 与作答模型同属一家**（Claude），独立性不如换一个家族的模型；本机 Judge 需要 GPU。
 - **事实准确率按条目计**：一条记忆对上几个事实时，只要求至少一个事实的证据对得上；其余事实的证据由证据关联准确率逐对统计。没有把生成内容拆成原子事实交给 Judge（成本高，超出规则评分的范围）。
 - **数字保护的代价**：OCR 恰好把数字认错时，那一行判为没有出现（偏保守）。合成画面上 OCR 字符错误率约 1%，影响小；真实屏幕上要重新看。

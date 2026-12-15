@@ -53,6 +53,13 @@ enum ReferenceBuilder {
     /// 实测值（耗时、资源）：只比较测量的结构，不比较数值。
     static let timedItems: Set<EvalItem> = [.compute, .energy, .latency]
 
+    /// 参照录下之后新增的指标（按进程分列的资源、包含重试的模型用量）：参照里没有，这里不比较；
+    /// 它们自己的测试在 `SUTInterfaceTests`。已有指标的测量一条都不能少、不能变。
+    static let addedAfterReference: Set<String> = [
+        MetricCatalog.processCpuSeconds.id, MetricCatalog.processMemoryAverage.id, MetricCatalog.processMemoryPeak.id, MetricCatalog.processExtraPower.id,
+        MetricCatalog.totalInputTokens.id, MetricCatalog.totalOutputTokens.id, MetricCatalog.totalModelCalls.id, MetricCatalog.generationRetries.id,
+    ]
+
     static func temporary(_ name: String) -> URL {
         FileManager.default.temporaryDirectory.appendingPathComponent("amai-bench-reference-\(name)-\(UUID().uuidString)", isDirectory: true)
     }
@@ -193,7 +200,9 @@ enum ReferenceBuilder {
 
     static func document(_ ctx: EvalContext, runs: [ScenarioRun]) throws -> String {
         var measurements: [JSON] = []
-        for m in ctx.measurements {
+        // 「（子进程）」这一条只在评测进程的子进程 CPU 超过 0.5 秒时才出现，而那个读数是整个进程共用的
+        //（并行运行的别的测试启动的子进程也算）：它出现与否不取决于被测的这次运行，不放进参照。
+        for m in ctx.measurements where !addedAfterReference.contains(m.metric) && m.variant?.hasSuffix("（子进程）") != true {
             guard var object = try encode(m) as? JSON else { continue }
             object["key"] = m.key
             let item = MetricCatalog.spec(m.metric)?.item

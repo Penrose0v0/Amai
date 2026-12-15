@@ -65,6 +65,55 @@ enum EfficiencyEvaluator {
                 "内核的进程 GPU 时间读数为 0：无法区分「没有用到 GPU」与「这台机器不上报」，不记为 0。Apple Vision 的识别可能用到 GPU / ANE，本机模型推理肯定用到——需要 powermetrics（root）才能测"
             ))
         }
+        // 按进程分列（另外的指标；上面几项不变，量的仍是评测进程）。
+        for (stage, rows) in stages { processCompute(ctx, stage: stage, rows: rows) }
+    }
+
+    /// 没有 Host 进程时 Host 一项的说明。
+    static let noHostProcess = "进程内驱动：被测系统与评测在同一个进程里，没有单独的 Host 进程"
+
+    static func processVariant(_ stage: String, _ process: String) -> String { "阶段=\(stage)；进程=\(process)" }
+
+    /// CPU 与内存按进程分列：Client（评测进程，感知在其中）、Host（被测系统所在的进程）、合计。
+    static func processCompute(_ ctx: EvalContext, stage: String, rows: [(run: ScenarioRun, r: StageResources)]) {
+        let h = hours(rows)
+        let ids = rows.map(\.run.datasetId)
+        func perHour(_ seconds: Double) -> Double { h > 0 ? seconds / h : seconds }
+        let hosts = rows.compactMap(\.r.host)
+        let hasHost = hosts.count == rows.count && !rows.isEmpty
+        let wall = rows.reduce(0) { $0 + $1.r.wallSeconds }
+        func weighted(_ value: ((run: ScenarioRun, r: StageResources)) -> Double) -> Double { wall > 0 ? rows.reduce(0) { $0 + value($1) * $1.r.wallSeconds } / wall : 0 }
+
+        let cpu = MetricWriter(MetricCatalog.processCpuSeconds, datasets: ids, conditions: "每小时屏幕活动；评测机器上测得")
+        let client = rows.reduce(0) { $0 + $1.r.cpuSeconds }, children = rows.reduce(0) { $0 + $1.r.childCpuSeconds }
+        ctx.add(cpu.value(perHour(client), n: rows.count, variant: processVariant(stage, "Client"), note: "评测进程自己（感知与评测装置在其中）"))
+        if hasHost {
+            let host = hosts.reduce(0) { $0 + $1.cpuSeconds + ($1.childCpuSeconds ?? 0) }
+            ctx.add(cpu.value(perHour(host), n: rows.count, variant: processVariant(stage, "Host"),
+                              note: hosts.contains { $0.childCpuSeconds == nil } ? "Host 没有报告它的子进程的 CPU 时间：不含在内" : "含 Host 报告的已结束子进程"))
+            ctx.add(cpu.value(perHour(client + children + host), n: rows.count, variant: processVariant(stage, "合计"), note: "Client + 评测进程已结束的子进程 + Host"))
+        } else {
+            ctx.add(cpu.notApplicable(noHostProcess, variant: processVariant(stage, "Host")))
+            ctx.add(cpu.value(perHour(client + children), n: rows.count, variant: processVariant(stage, "合计"), note: "没有 Host 进程：评测进程与它已结束的子进程"))
+        }
+
+        let conditions = "phys_footprint，每 100 ms 采样"
+        let average = MetricWriter(MetricCatalog.processMemoryAverage, datasets: ids, conditions: conditions)
+        let peak = MetricWriter(MetricCatalog.processMemoryPeak, datasets: ids, conditions: conditions)
+        let clientAverage = weighted { $0.r.averageFootprintMB }, clientPeak = rows.map(\.r.peakFootprintMB).max() ?? 0
+        ctx.add(average.value(clientAverage, n: rows.count, variant: processVariant(stage, "Client")))
+        ctx.add(peak.value(clientPeak, n: rows.count, variant: processVariant(stage, "Client")))
+        if hasHost {
+            ctx.add(average.value(weighted { $0.r.host?.averageFootprintMB ?? 0 }, n: rows.count, variant: processVariant(stage, "Host")))
+            ctx.add(peak.value(hosts.map(\.peakFootprintMB).max() ?? 0, n: rows.count, variant: processVariant(stage, "Host")))
+            ctx.add(average.value(weighted { $0.r.host?.combinedAverageFootprintMB ?? 0 }, n: rows.count, variant: processVariant(stage, "合计")))
+            ctx.add(peak.value(hosts.map(\.combinedPeakFootprintMB).max() ?? 0, n: rows.count, variant: processVariant(stage, "合计"), note: "同一采样时刻两边之和的最大值"))
+        } else {
+            ctx.add(average.notApplicable(noHostProcess, variant: processVariant(stage, "Host")))
+            ctx.add(peak.notApplicable(noHostProcess, variant: processVariant(stage, "Host")))
+            ctx.add(average.value(clientAverage, n: rows.count, variant: processVariant(stage, "合计"), note: "没有 Host 进程：就是评测进程"))
+            ctx.add(peak.value(clientPeak, n: rows.count, variant: processVariant(stage, "合计"), note: "没有 Host 进程：就是评测进程"))
+        }
     }
 
     static func energy(_ ctx: EvalContext) {
@@ -83,6 +132,31 @@ enum EfficiencyEvaluator {
         }
         if !any {
             ctx.add(MetricWriter(MetricCatalog.extraPower).notApplicable("这台机器的内核没有给出进程能耗记账（读数为 0）"))
+            ctx.add(MetricWriter(MetricCatalog.processExtraPower).notApplicable("这台机器的内核没有给出进程能耗记账（读数为 0）"))
+        }
+        // 按进程分列（另外的指标；上面一项不变，量的仍是评测进程）。
+        for (stage, rows) in stages {
+            let energies = rows.compactMap(\.r.energyJoules)
+            guard energies.count == rows.count, !rows.isEmpty else { continue }
+            let seconds = hours(rows) * 3600
+            func power(_ joules: Double) -> Double { seconds > 0 ? joules / seconds : 0 }
+            let w = MetricWriter(MetricCatalog.processExtraPower, datasets: rows.map(\.run.datasetId), conditions: "内核按进程记账的能耗（proc_pid_rusage ri_energy_nj），评测机器上测得")
+            let client = energies.reduce(0, +)
+            ctx.add(w.value(power(client), n: rows.count, variant: processVariant(stage, "Client"), note: "评测进程自己（感知与评测装置在其中）"))
+            let hosts = rows.compactMap(\.r.host)
+            if hosts.count == rows.count {
+                let hostEnergies = hosts.compactMap(\.energyJoules)
+                if hostEnergies.count == hosts.count {
+                    ctx.add(w.value(power(hostEnergies.reduce(0, +)), n: rows.count, variant: processVariant(stage, "Host")))
+                    ctx.add(w.value(power(client + hostEnergies.reduce(0, +)), n: rows.count, variant: processVariant(stage, "合计")))
+                } else {
+                    ctx.add(w.notApplicable("内核没有给出 Host 进程的能耗记账（读数为 0）", variant: processVariant(stage, "Host")))
+                    ctx.add(w.notApplicable("内核没有给出 Host 进程的能耗记账：合计不完整，不给出", variant: processVariant(stage, "合计")))
+                }
+            } else {
+                ctx.add(w.notApplicable(noHostProcess, variant: processVariant(stage, "Host")))
+                ctx.add(w.value(power(client), n: rows.count, variant: processVariant(stage, "合计"), note: "没有 Host 进程：就是评测进程"))
+            }
         }
     }
 
@@ -221,5 +295,26 @@ enum EfficiencyEvaluator {
             engine.hasPrefix("claude-code") ? "Claude 订阅按额度计费，不按 token 计价；运行记录里也没有费用字段。按 API 价目折算需要一张价目表，仓库里没有，不估算"
                 : "本机模型没有按量计费的推理费用（电费见 Energy）"
         ))
+
+        // 包含重试在内的全部实际消耗（另外的指标；上面几项与它们的条件不变）。
+        // 上面几项的条件里写着运行次数：多重试一次就与基线不可比。这几项不写运行次数，把每一次运行（含失败后重试的）、
+        // 被测系统在运行内部重试的模型调用（它上报时）与读后分类都计入。
+        let retries = all.filter { ($0.attempt ?? 1) > 1 }.count
+        func actual(_ own: KeyPath<AgentRunStat, Int>, _ inner: KeyPath<SUTTokenUsage, Int>) -> Int {
+            all.reduce(0) { $0 + ($1.allAttempts?[keyPath: inner] ?? $1[keyPath: own]) }
+        }
+        let classificationInput = usage.reduce(0) { $0 + $1.inputTokens }, classificationOutput = usage.reduce(0) { $0 + $1.outputTokens }
+        let classificationRequests = usage.reduce(0) { $0 + $1.requests }
+        let totalConditions = "引擎 \(engine)；每小时屏幕活动（含日终运行）；含失败后重试的运行、运行内部重试的模型调用与读后分类"
+        func total(_ s: MetricSpec) -> MetricWriter { MetricWriter(s, datasets: ids, conditions: totalConditions) }
+        let breakdown = "\(all.count) 次运行，其中重试 \(retries) 次" + (all.contains { $0.allAttempts != nil } ? "；含被测系统上报的运行内部重试" : "；被测系统没有上报运行内部的重试")
+        let input = actual(\.inputTokens, \.inputTokens), output = actual(\.outputTokens, \.outputTokens), calls = actual(\.steps, \.modelCalls)
+        ctx.add(total(MetricCatalog.totalInputTokens).value(perHour(input + classificationInput), n: all.count,
+                                                            note: "合计 \(input + classificationInput)：记忆生成 \(input)（\(breakdown)），读后分类 \(classificationInput)"))
+        ctx.add(total(MetricCatalog.totalOutputTokens).value(perHour(output + classificationOutput), n: all.count,
+                                                             note: "合计 \(output + classificationOutput)：记忆生成 \(output)，读后分类 \(classificationOutput)"))
+        ctx.add(total(MetricCatalog.totalModelCalls).value(perHour(calls + classificationRequests), n: all.count,
+                                                           note: "合计 \(calls + classificationRequests)：记忆生成 \(calls) 步，读后分类 \(classificationRequests) 次请求"))
+        ctx.add(total(MetricCatalog.generationRetries).value(Double(retries), n: all.count, note: retries == 0 ? "每一段都只运行了一次" : "\(breakdown)；条件里写着运行次数的几项会因此与基线不可比"))
     }
 }
