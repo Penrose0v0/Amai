@@ -45,6 +45,7 @@ var migrations = []migration{
 	{1, "baseline-v7-grdb", applyBaseline},
 	{2, "devices-sync", applyDevicesSync},
 	{3, "device-keys-content-refs", applyDeviceKeysContentRefs},
+	{4, "mcp-tokens", applyMCPTokens},
 }
 
 // migrate 在一个事务里完成接管与全部待执行的迁移：失败时数据库与打开之前完全相同。

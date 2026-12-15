@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"database/sql"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -48,6 +49,7 @@ func TestStoreSchema_MigrationsAreAppendOnly(t *testing.T) {
 	equal(t, "first host migration", migrations[0].name, "baseline-v7-grdb")
 	equal(t, "second host migration", migrations[1].name, "devices-sync")
 	equal(t, "third host migration", migrations[2].name, "device-keys-content-refs")
+	equal(t, "fourth host migration", migrations[3].name, "mcp-tokens")
 	for i, m := range migrations {
 		equal(t, "migration version", m.version, i+1)
 	}
@@ -230,7 +232,7 @@ func TestDevicesSyncMigration_AddsTablesAndColumnsWithoutTouchingExistingOnes(t 
 	equal(t, "local device", devices[0].ID, LocalDeviceID)
 	applied, err := s.AppliedMigrations(ctxBg)
 	noError(t, err)
-	equalSlices(t, "applied", applied, []string{"1:baseline-v7-grdb", "2:devices-sync", "3:device-keys-content-refs"})
+	equalSlices(t, "applied", applied, expectedMigrations(false))
 }
 
 // objectName 从 CREATE 语句里取对象名。
@@ -256,7 +258,7 @@ func TestAdoption_AGRDBDatabaseAtV7IsAdoptedInPlace(t *testing.T) {
 	s := openStoreAt(t, dir)
 	applied, err := s.AppliedMigrations(ctxBg)
 	noError(t, err)
-	equalSlices(t, "applied", applied, []string{"1:baseline-v7-grdb:adopted", "2:devices-sync", "3:device-keys-content-refs"})
+	equalSlices(t, "applied", applied, expectedMigrations(true))
 
 	st := stats(t, s)
 	equal(t, "captures", st.Captures, 40)
@@ -479,7 +481,7 @@ func TestMigration_AFailureLeavesTheDatabaseAsItWas(t *testing.T) {
 	equal(t, "captures", stats(t, s).Captures, 40)
 	applied, err := s.AppliedMigrations(ctxBg)
 	noError(t, err)
-	equalSlices(t, "applied", applied, []string{"1:baseline-v7-grdb:adopted", "2:devices-sync", "3:device-keys-content-refs"})
+	equalSlices(t, "applied", applied, expectedMigrations(true))
 }
 
 // MARK: 备份
@@ -501,4 +503,18 @@ func TestBackup_VacuumIntoProducesAnIndependentConsistentSnapshot(t *testing.T) 
 	problems, err := snapshot.IntegrityProblems(ctxBg)
 	noError(t, err)
 	equal(t, "integrity problems", len(problems), 0)
+}
+
+// expectedMigrations 是新建（或接管）一个库之后应当已应用的全部迁移。由迁移表得出，新增迁移时不必逐个改测试；
+// 迁移的名字与编号本身由 TestStoreSchema_MigrationsAreAppendOnly 钉住。
+func expectedMigrations(adopted bool) []string {
+	out := make([]string, 0, len(migrations))
+	for i, m := range migrations {
+		name := fmt.Sprintf("%d:%s", m.version, m.name)
+		if i == 0 && adopted {
+			name += ":adopted"
+		}
+		out = append(out, name)
+	}
+	return out
 }

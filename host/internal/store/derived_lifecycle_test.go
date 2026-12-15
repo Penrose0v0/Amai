@@ -763,7 +763,7 @@ func TestDerivedMigration_AdoptingAnOlderDatabaseKeepsItsData(t *testing.T) {
 	s := openStoreAt(t, dir)
 	applied, err := s.AppliedMigrations(ctxBg)
 	noError(t, err)
-	equalSlices(t, "applied", applied, []string{"1:baseline-v7-grdb:adopted", "2:devices-sync", "3:device-keys-content-refs"})
+	equalSlices(t, "applied", applied, expectedMigrations(true))
 	var grdbNames []string
 	noError(t, s.read(ctxBg, func(tx *sql.Tx) error {
 		var err error
