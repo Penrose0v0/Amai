@@ -1,0 +1,54 @@
+### search_memory 陈晓
+m-837c2de9	social	关系	陈晓是用户的博士导师，在东都大学信息学院
+m-0b32a310	social	重要交流	陈晓（青叶牙科的医生）建议半年后复查智齿
+m-6c8a10de	social	约定	与导师陈晓约定每两周的周二下午开一次进度会
+m-4568b909	health	就医	在青叶牙科由陈晓医生拔了右下智齿，术后一周复诊
+### search_memory 陈晓 导师
+m-837c2de9	social	关系	陈晓是用户的博士导师，在东都大学信息学院
+m-6c8a10de	social	约定	与导师陈晓约定每两周的周二下午开一次进度会
+m-0b32a310	social	重要交流	陈晓（青叶牙科的医生）建议半年后复查智齿
+m-4568b909	health	就医	在青叶牙科由陈晓医生拔了右下智齿，术后一周复诊
+### search_memory 牙科 智齿 复查
+m-0b32a310	social	重要交流	陈晓（青叶牙科的医生）建议半年后复查智齿
+m-4568b909	health	就医	在青叶牙科由陈晓医生拔了右下智齿，术后一周复诊
+### search_memory Atlas
+m-cf29ed6b	work	Atlas	Atlas 的评测脚本由林溪维护，改动前要先和她确认
+m-cd32d419	work	Atlas	Atlas 的数据加载改成了流式读取，内存占用下降了一半
+### search_memory atlas 评测脚本
+m-cf29ed6b	work	Atlas	Atlas 的评测脚本由林溪维护，改动前要先和她确认
+m-cd32d419	work	Atlas	Atlas 的数据加载改成了流式读取，内存占用下降了一半
+m-935596c1	social	关系	林溪是同一个研究室的同学，负责评测脚本
+### search_memory 林溪 周远
+m-bc8d9068	social	重要交流	林溪与周远一起整理完了评测用的数据集，周远是隔壁研究室来合作的硕士生
+m-5c86a6f1	goals	计划	计划和周远一起报名明年三月的半程马拉松
+m-935596c1	social	关系	林溪是同一个研究室的同学，负责评测脚本
+m-cf29ed6b	work	Atlas	Atlas 的评测脚本由林溪维护，改动前要先和她确认
+### search_memory Katherine Liu
+m-5b5059c5	social	关系	Katherine Liu 是「机器学习理论」课程的任课老师，邮箱前缀 kliu
+### search_memory ＫＡＴＥ 邮件
+m-1e4bc60d	social	重要交流	Kate 在课后说期末报告可以两人一组（来自 kliu 的邮件确认了这一点）
+### search_memory 马拉松
+m-5c86a6f1	goals	计划	计划和周远一起报名明年三月的半程马拉松
+### search_memory 报告 进度会 联系
+m-e3233e8f	social	约定	小王说下周再联系
+m-6c8a10de	social	约定	与导师陈晓约定每两周的周二下午开一次进度会
+m-fe69423d	social	约定	答应刘老师（机器学习理论课）在 11 月 20 日前提交报告选题
+m-1e4bc60d	social	重要交流	Kate 在课后说期末报告可以两人一组（来自 kliu 的邮件确认了这一点）
+### search_memory 内存占用
+m-cd32d419	work	Atlas	Atlas 的数据加载改成了流式读取，内存占用下降了一半
+### search_memory 上午
+m-d70d2941	general	偏好与习惯	习惯在上午处理需要专注的工作
+### search_memory the of
+### search_memory 存
+m-cd32d419	work	Atlas	Atlas 的数据加载改成了流式读取，内存占用下降了一半
+### search_memory 不存在的词语
+### get_memory general
+m-d70d2941	偏好与习惯	习惯在上午处理需要专注的工作
+### get_memory work
+m-cf29ed6b	Atlas	Atlas 的评测脚本由林溪维护，改动前要先和她确认
+m-cd32d419	Atlas	Atlas 的数据加载改成了流式读取，内存占用下降了一半
+### get_memory health
+m-4568b909	就医	在青叶牙科由陈晓医生拔了右下智齿，术后一周复诊
+### get_memory finance
+### get_memory goals
+m-5c86a6f1	计划	计划和周远一起报名明年三月的半程马拉松
