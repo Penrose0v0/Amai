@@ -50,6 +50,7 @@ func TestStoreSchema_MigrationsAreAppendOnly(t *testing.T) {
 	equal(t, "second host migration", migrations[1].name, "devices-sync")
 	equal(t, "third host migration", migrations[2].name, "device-keys-content-refs")
 	equal(t, "fourth host migration", migrations[3].name, "mcp-tokens")
+	equal(t, "fifth host migration", migrations[4].name, "changes-settings")
 	for i, m := range migrations {
 		equal(t, "migration version", m.version, i+1)
 	}

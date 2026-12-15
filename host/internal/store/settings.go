@@ -1,0 +1,168 @@
+package store
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"time"
+)
+
+// Host 的设置（docs/host-client-architecture.md §5.7）：记忆模型、记忆语言、主时区、保留期限、记忆生成开关、
+// 云端引擎的确认与图像开关。今天它们在 App 的 config.json 里（AppModel 的 applyXxx 整文件读写、没有跨进程协调）；
+// Host 化之后存在主数据库的 host_settings 表里：一份 JSON 文档加单调递增的版本号，修改按版本做乐观并发控制，
+// 与其他写入一样推进变更序号（ChangeSettings）。
+//
+// **不含任何密钥**：API Key 与 ChatGPT 令牌只在凭据存储（host/internal/secrets）里。
+//
+// JSON 的键与 Swift 的 config.json 相同（consolidationModel、textRetentionDays …），便于接管时原样导入。
+
+// HostSettings 是 Host 的设置。用 DefaultHostSettings 取得缺省值；解码时缺的字段保留缺省值。
+type HostSettings struct {
+	// MemoryModel：记忆模型的来源与参数（modelconfig.Configuration 的 JSON）。为空表示缺省（本机模型）。
+	// 存储层不解析它：解析与校验在上层（modelconfig 不属于存储层的依赖）。
+	MemoryModel json.RawMessage `json:"consolidationModel,omitempty"`
+	// LocalModelTag：本机模型的标签。
+	LocalModelTag string `json:"localModelTag"`
+	// MemoryLanguage：zh-Hans | en | ja。
+	MemoryLanguage string `json:"memoryLanguage"`
+	// PrimaryTimeZone：IANA 时区名；为空表示 Host 进程的本地时区。
+	PrimaryTimeZone string `json:"primaryTimeZone"`
+	// TextRetentionDays：感知文字的保留天数；nil 表示永久保留（缺省）。
+	TextRetentionDays *int `json:"textRetentionDays"`
+	// StoresImages：是否保存画面。缺省 true。
+	StoresImages bool `json:"storesImages"`
+	// ImageRetentionDays：画面的保留天数；nil 表示永久保留。缺省 30。
+	ImageRetentionDays *int `json:"imageRetentionDays"`
+	// MemoryGenerationEnabled：是否生成记忆。缺省 true。
+	MemoryGenerationEnabled bool `json:"memoryGenerationEnabled"`
+	// ConfirmedCloudEngine：用户确认过发送范围的云端引擎（访问主体名）。
+	ConfirmedCloudEngine *string `json:"confirmedCloudEngine"`
+	// InitialBackfillHours：第一次运行时往回处理多少小时（0–168）。缺省 24。
+	InitialBackfillHours int `json:"initialBackfillHours"`
+	// CloudEngineImages：是否允许把图像发给云端引擎。缺省 false。
+	CloudEngineImages bool `json:"cloudEngineImages"`
+}
+
+// DefaultImageRetentionDays 与 Swift 的 ObservationConfiguration.defaultImageRetentionDays 相同。
+const DefaultImageRetentionDays = 30
+
+// DefaultHostSettings 是从未修改过时的设置。与 Swift 的各配置段的 default 相同。
+func DefaultHostSettings() HostSettings {
+	days := DefaultImageRetentionDays
+	return HostSettings{
+		MemoryLanguage:          "zh-Hans",
+		StoresImages:            true,
+		ImageRetentionDays:      &days,
+		MemoryGenerationEnabled: true,
+		InitialBackfillHours:    24,
+	}
+}
+
+// Validate 检查取值的范围。说明里只有字段名。时区与语言、模型参数的合法性由上层检查。
+func (h HostSettings) Validate() error {
+	if h.TextRetentionDays != nil && *h.TextRetentionDays <= 0 {
+		return errors.New("textRetentionDays must be positive")
+	}
+	if h.ImageRetentionDays != nil && *h.ImageRetentionDays <= 0 {
+		return errors.New("imageRetentionDays must be positive")
+	}
+	if h.InitialBackfillHours < 0 || h.InitialBackfillHours > 168 {
+		return errors.New("initialBackfillHours must be within 0–168")
+	}
+	if len(h.MemoryModel) > 0 && !json.Valid(h.MemoryModel) {
+		return errors.New("consolidationModel is not valid JSON")
+	}
+	return nil
+}
+
+// SettingsSnapshot 是某一时刻的设置与它的版本号。
+type SettingsSnapshot struct {
+	Settings HostSettings
+	// Version：从 0 开始，每次修改加 1。
+	Version int64
+	// UpdatedAt：最后一次修改的时刻；从未修改过时为 nil。
+	UpdatedAt *time.Time
+}
+
+// ErrSettingsVersionConflict：修改时给出的版本号不是当前版本（别人先改了）。调用方重新读取后再改。
+var ErrSettingsVersionConflict = errors.New("store: settings version conflict")
+
+// Settings 读取当前设置。只有设置，不含内容数据与密钥，不带访问主体（调用方负责只给 owner）。
+func (s *Store) Settings(ctx context.Context) (SettingsSnapshot, error) {
+	var snap SettingsSnapshot
+	err := s.read(ctx, func(tx *sql.Tx) error {
+		var err error
+		snap, err = readSettings(tx)
+		return err
+	})
+	if err != nil {
+		return SettingsSnapshot{}, fmt.Errorf("store: settings: %w", err)
+	}
+	return snap, nil
+}
+
+// UpdateSettings 在一个事务里读出当前设置、交给 change 修改、校验并写回，版本号加 1。
+// expectedVersion 不是当前版本时返回 ErrSettingsVersionConflict，什么都不写。change 返回错误时也不写。
+func (s *Store) UpdateSettings(
+	ctx context.Context, expectedVersion int64, change func(*HostSettings) error, now time.Time,
+) (SettingsSnapshot, error) {
+	var snap SettingsSnapshot
+	err := s.write(ctx, func(tx *sql.Tx) error {
+		current, err := readSettings(tx)
+		if err != nil {
+			return err
+		}
+		if current.Version != expectedVersion {
+			return ErrSettingsVersionConflict
+		}
+		updated := current.Settings
+		if err := change(&updated); err != nil {
+			return err
+		}
+		if err := updated.Validate(); err != nil {
+			return errors.Join(ErrInvalidSettings, err)
+		}
+		document, err := json.Marshal(updated)
+		if err != nil {
+			return err
+		}
+		if _, err := tx.Exec("UPDATE host_settings SET version = version + 1, document = ?, updated_at = ? WHERE id = 1",
+			string(document), toUnix(now)); err != nil {
+			return err
+		}
+		at := fromUnix(toUnix(now))
+		snap = SettingsSnapshot{Settings: updated, Version: current.Version + 1, UpdatedAt: &at}
+		return nil
+	})
+	if err != nil {
+		return SettingsSnapshot{}, err
+	}
+	return snap, nil
+}
+
+// ErrInvalidSettings：设置的取值不合法（Validate 失败）。errors.Is 可判断；说明里只有字段名。
+var ErrInvalidSettings = errors.New("store: invalid settings")
+
+func readSettings(tx *sql.Tx) (SettingsSnapshot, error) {
+	var (
+		version  int64
+		document string
+		updated  sql.NullFloat64
+	)
+	if err := tx.QueryRow("SELECT version, document, updated_at FROM host_settings WHERE id = 1").Scan(&version, &document, &updated); err != nil {
+		return SettingsSnapshot{}, err
+	}
+	settings := DefaultHostSettings()
+	// 文档里缺的键保留缺省值；认不出的键忽略。文档坏了时退回缺省值而不是让 Host 起不来。
+	if err := json.Unmarshal([]byte(document), &settings); err != nil {
+		settings = DefaultHostSettings()
+	}
+	snap := SettingsSnapshot{Settings: settings, Version: version}
+	if updated.Valid {
+		t := fromUnix(updated.Float64)
+		snap.UpdatedAt = &t
+	}
+	return snap, nil
+}

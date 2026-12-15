@@ -23,6 +23,9 @@ var devicesSyncSQL string
 //go:embed migrations/0003_device_keys_content_refs.sql
 var deviceKeysContentRefsSQL string
 
+//go:embed migrations/0005_changes_settings.sql
+var changesSettingsSQL string
+
 // grdbMigrationNames 是 Swift 时代的迁移名（AmaiDatabase.migrationNames）。接管的条件是台账里恰好是这七条。
 var grdbMigrationNames = []string{
 	"v1-observations", "v2-derived", "v3-images", "v4-classification-cache", "v5-run-diagnostics", "v6-people", "v7-p6-recheck-l0",
@@ -46,6 +49,7 @@ var migrations = []migration{
 	{2, "devices-sync", applyDevicesSync},
 	{3, "device-keys-content-refs", applyDeviceKeysContentRefs},
 	{4, "mcp-tokens", applyMCPTokens},
+	{5, "changes-settings", applyChangesSettings},
 }
 
 // migrate 在一个事务里完成接管与全部待执行的迁移：失败时数据库与打开之前完全相同。
