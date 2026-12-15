@@ -54,6 +54,9 @@ amai-host version
   （转发进程按帧补上 `Mcp-Method` / `Mcp-Name` 标准请求头，缺了 Host 以 -32020 拒绝），以及 OpenAI Secure MCP Tunnel 在同一个
   stdio 子进程上反复发 `server/discover` 与 `initialize` 的用法（Host 的端点是无状态的，重复握手不改变身份；吊销的令牌照旧被拒）。
   测试：`internal/mcpserver/forward_compat_test.go`（原始帧）、`e2e/mcp_compat_test.go`（真实进程回放 E22 的隧道收发记录）。
+  macOS Client 的开关 `hostReadPath` 打开时，Swift 的 `amai-mcp --client <名称>` 把进程换成 `amai-host mcp --token-file <令牌>`
+  （外部客户端的配置不用改）；令牌文件的约定位置是 `<数据目录>/mcp-tokens/<名称>.token`：
+  `amai-host mcp-token issue --client <名称> --out "<数据目录>/mcp-tokens/<名称>.token"`。端到端测试在 Swift 的 `HostMCPForwardingTests`。
 - `PrivacyService.SyncAssistantGrants`：整体替换助手（`assistant`）的授权，一个事务（`store.SyncAssistantGrants`）。
 - `GetStatus` 的 `memory_generation.engine_readiness` 与 Swift 的 `AppModel.scanMemoryGeneration` 同样判断（本机模型看推理服务上有没有，
   云端看能否造出引擎与是否已确认），缓存 5 秒；另有本次进程的运行计数、连续失败次数与最近一次运行的时刻。

@@ -1386,7 +1386,12 @@ flowchart LR
 | 风险 | 界面直接使用存储层类型的地方比预期多；助手的首字延迟在多一次往返后变化 |
 
 **进度（2026-12-15，界面的读路径）**：协议客户端 `AmaiHostClient` 与界面接口的协议实现 `AmaiHostReadPath` 已完成，开关 `hostReadPath`（默认关闭）；
-读取方清单、已接上的入口与缺口见 §8.7。助手面板（`AssistantService`）与 `amai-mcp` 的替换、采集经协议提交给 Host 不在这一步。
+读取方清单、已接上的入口与缺口见 §8.7。
+
+**进度（2026-12-15，阶段 4 的其余部分）**：开关打开时助手面板经 `AssistantService`（服务端流），`amai-mcp` 换成 `amai-host mcp` 的薄转发，
+记忆模型、记忆生成开关与状态、记忆语言、云端引擎的确认、API Key、ChatGPT 登录、Claude Code 检测与测试连接都以 Host 为准，本机不运行记忆生成；
+§8.7 的 11 个缺口全部补上（契约追加 4 处，见 §8.7）。`amai-host serve --memory-generation=off` 让 Host 在本次进程里不运行记忆生成（对照测试与截图走查用）。
+还没做：采集经协议提交给 Host（阶段 5）；验收 ②（Benchmark 的问答经 Go Host 对基线不退化）与 ④（访问矩阵扩展到协议层）没有在这一步重跑。
 
 #### 阶段 5：单机切换
 
@@ -1463,18 +1468,29 @@ flowchart LR
 
 ### 8.7 阶段 4 的读取方清单
 
-范围：`Sources/Amai` 交给界面的闭包（`AmaiMemoryUI` 的四组界面接口）与界面直接调用的 `AppModel` 存储、记忆、人物、隐私、设置、导出、删除、状态接口。
-助手面板（`AssistantService`）、`amai-mcp`、采集与入库不在清单里（阶段 4 的另外几步）。
+范围：`Sources/Amai` 交给界面的闭包（`AmaiMemoryUI` 的四组界面接口）与界面直接调用的 `AppModel` 存储、记忆、人物、隐私、设置、导出、删除、状态接口；
+助手面板与 `amai-mcp` 见本节末尾。采集与入库不在清单里（阶段 5）。
 
-**统计**：共 82 个读取方或写入方。68 个在四组界面接口里：66 个已接上协议实现，1 个本来就不经 Host（`openEvidence`），1 个是缺口（`imageRetention`）。
-`AppModel` 里另有 14 个：接上 1 个（统计），3 个属于设备本机或暂不换，10 个是缺口。缺口共 11 个，按类：界面接口的形状 1 个、需要决定语义的设置与状态 7 个、
-契约缺方法 3 个。
+**统计**（2026-12-15 第二步之后）：共 82 个读取方或写入方。68 个在四组界面接口里：67 个已接上协议实现，1 个本来就不经 Host（`openEvidence`）。
+`AppModel` 里另有 14 个：接上 11 个，3 个属于设备本机或暂不换。第一步留下的 11 个缺口全部补上：界面接口的形状 1 个（`imageRetention` 改成异步）、
+设置与状态 7 个（按"以 Host 为准"，见下）、契约缺方法 3 个（已追加）。
 
-**开关**：`hostReadPath`（`Sources/Amai/HostReadPathSetting.swift`）。开发者设置，读 UserDefaults（也可以作为启动参数 `-hostReadPath YES`，只进参数域、不写偏好）
+**开关**：`hostReadPath`（`Sources/Amai/HostReadPathSetting.swift`，来源的解析在 `AmaiHostClient/HostConnectionSettings.swift`，amai-mcp 读同一套）。开发者设置，
+读 UserDefaults（也可以作为启动参数 `-hostReadPath YES`，只进参数域、不写偏好）
 与环境变量 `AMAI_HOST_READ_PATH`，环境变量优先；不进配置文件（配置文件的格式不因阶段 4 改变）。地址：`hostSocket` / `AMAI_HOST_SOCKET`、`hostDataDirectory` /
 `AMAI_HOST_DATA_DIR`，默认值与 `amai-host serve` 相同（`~/Library/Application Support/Amai-Host` 与其中的 `host.sock`）。设备身份 `hostAuth` / `AMAI_HOST_AUTH`：
 `device`（默认，设备密钥在钥匙串，第一次连接时用本地令牌申请配对码完成本机配对，之后挑战登录、到期前续期）或 `local`（直接用本地令牌）。
 开关打开时 `AppModel` 用 `.host(_:)` 构造界面接口，界面视图不变；关掉回到 `.database(_:)`。
+
+**以 Host 为准（2026-12-15 定）**：记忆生成归 Host（ADR-0019），所以开关打开时记忆模型、记忆生成开关、记忆语言、云端引擎的确认、API Key、
+菜单与设置页显示的记忆生成状态都读写 Host：`AppModel` 保留一份 Host 设置的镜像（`hostModelSettings`，启动时、每 10 秒、每次修改后更新），
+`consolidationModel`、`memoryGenerationConfiguration`、`memoryLanguage`、`memoryGenerationCloudEngine` 在开关打开时取镜像；修改经 `UpdateSettings`
+（先读版本再写，版本冲突时重读一次），本机 `config.json` 里的这几项不读也不改（关掉开关回到本机配置）。API Key 经 `SetSecret` 存进 Host 的凭据存储，
+设置页只看到掩码，明文不回到这台设备。记忆语言的选择在界面上是同步的：先显示新的选择，写入失败时恢复原来的并在菜单里提示。
+
+**本机的记忆生成**：开关打开时 `AppModel.init` 不创建 `MemoryGenerationRunner` 与本机的按需分类服务（`PrivacyClassificationService`），也不收尾上一次的运行记录、
+不同步本机库里的云端引擎授权；`syncMemoryGeneration`、`identifyPeople` 因此在本机什么都不做，"识别人物"走 `IdentifyPeople`。采集、Bridge 入库、
+本机库的维护与 Markdown 导出照旧（本机库不再有新的记忆写入）。关掉开关、重新启动 App 之后本机的记忆生成照常运行。
 
 **协议客户端**（`Sources/AmaiHostClient`）：Network.framework 的 Unix socket 上手写 HTTP/1.1（keep-alive 连接池；同时在途的一元调用 ≤ 3，给流留出 Host 每设备
 4 个并发位置中的一个）；Connect 一元调用（`application/proto`）与服务端流（`application/connect+proto`，5 字节信封、结束帧里的错误）；每个请求带
@@ -1555,7 +1571,7 @@ flowchart LR
 | `.saveTextRetentionDays` | 写 `config.json` 并重启清理循环 | `SetRetention` | ○ 界面没有"读到的版本"：先读版本再写（两处同时改时后写的生效） |
 | `.memoryEngine` | 本机的记忆模型配置 | `SettingsService.GetSettings`（`memory_engine`、`memory_model.source`） | ○ 名称沿用本机的来源标题 |
 | `.loadCloudEngineImages` / `.saveCloudEngineImages` | `config.json` + 同步引擎授权 | `GetSettings` / `UpdateSettings`（`cloud_engine_images`） | ○ 同样先读版本再写；授权的同步由 Host 做 |
-| `.imageRetention` | `config.json` | `GetRetention`（`stores_images`、`image_retention_days`） | ✗ 界面接口里是同步的存储值，构造时读不到 Host：仍显示本机配置 |
+| `.imageRetention` | `config.json` | `GetRetention`（`stores_images`、`image_retention_days`） | ✓ 界面接口改成异步（`load()` 时读，读不到时不显示这一行）；对照测试比较 |
 
 （表里把成对的写法合并成一行；按闭包计：记忆页 30、人物 20、屏幕记录 8、隐私设置 10，共 68。）
 
@@ -1564,16 +1580,16 @@ flowchart LR
 | 读取方 | 现有实现 | 对应 RPC | 差异或缺口 |
 |---|---|---|---|
 | `observationStatistics`（运行状态页，30 秒一次） | `statistics()` | `PrivacyService.GetStatistics` | ○ |
-| `memoryGenerationState`（菜单的问题提示、运行状态页） | 本机调度器 + 配置 + 游标 | `StatusService.GetStatus` | ✗ 需要决定：开关打开时本机与 Host 各跑一份记忆生成，菜单报哪一份；契约里也没有"本机模型未下载 / 云端未确认 / 引擎不可用"与本次启动的运行计数 |
-| `memoryGenerationStatus()`（设置页） | 本机调度器 | `GetStatus.memory_generation` | ✗ 同上 |
-| `applyConsolidationModel` / `consolidationModel` | 写 `config.json` | `SettingsService.UpdateSettings`（`memory_model`） | ✗ 需要决定：阶段 4 的设置页改 Host 的还是本机的（影子期间两边各有记忆生成） |
-| `applyMemoryGeneration(enabled:confirmCloudEngine:)` | 写 `config.json` + 授权 | `UpdateSettings`（`memory_generation_enabled`、`confirmed_cloud_engine`） | ✗ 同上 |
-| `setMemoryLanguage` | 写 `config.json` | `UpdateSettings`（`memory_language`） | ✗ 同上 |
-| `cloudEngine(for:)`（引导与设置里说明发送范围） | 本机的引擎工厂 | `GetSettings.memory_engine` | ✗ 同上；另外，"还没保存的选择"的主体名契约里算不出 |
-| 设置视图直接读写钥匙串的 API Key | `KeychainStore` | `ListSecrets` / `SetSecret` / `DeleteSecret` | ✗ 需要决定：影子期间 API Key 放在哪一边（Host 的凭据存储与 App 的钥匙串项不是同一个） |
-| `applyAssistant` / `syncAssistantAccess` | `syncAssistantGrants` | 逐范围的 `SetGrant` | ✗ 契约缺"整体同步助手授权"的方法；助手本身也还在进程内 |
-| ChatGPT 订阅的登录、状态、模型列表 | `ChatGPTSession` | — | ✗ 契约缺方法（Host 上的 ChatGPT 登录流程） |
-| `claudeCodeStatus` / `testConnection` | 本机检测 | — | ✗ 契约缺方法（在 Host 所在机器上检测 Claude Code、测试 API Key） |
+| `memoryGenerationState`（菜单的问题提示、运行状态页） | 本机调度器 + 配置 + 游标 | `StatusService.GetStatus`（追加 `engine_readiness`、运行计数、连续失败、最近运行时刻） | ✓ 以 Host 为准，每 10 秒读一次；Host 没有接入记忆生成（或 `--memory-generation=off`）时不提示模型问题 |
+| `memoryGenerationStatus()`（设置页） | 本机调度器 | — | ○ 本机不运行记忆生成，为 nil（没有界面在用它；状态见上一行） |
+| `applyConsolidationModel` / `consolidationModel` | 写 `config.json` | `SettingsService.UpdateSettings`（`memory_model`） | ✓ 以 Host 为准；`local_model_tag` 是 Host 推理服务上的模型，写回时保留 Host 原来的值 |
+| `applyMemoryGeneration(enabled:confirmCloudEngine:)` | 写 `config.json` + 授权 | `UpdateSettings`（`memory_generation_enabled`、`confirmed_cloud_engine`） | ✓ 授权的同步由 Host 在保存后做 |
+| `setMemoryLanguage` | 写 `config.json` | `UpdateSettings`（`memory_language`） | ✓ 界面是同步的：先显示，失败时恢复并在菜单提示 |
+| `cloudEngine(for:)`（引导与设置里说明发送范围） | 本机的引擎工厂 | `GetSettings.memory_engine`；还没保存的选择用追加的 `ModelAccountService.DescribeMemoryEngine` | ✓ 改成异步（设置页两处调用相应改成 `await`） |
+| 设置视图直接读写钥匙串的 API Key | `KeychainStore` | `ListSecrets` / `SetSecret` / `DeleteSecret` | ✓ 存进 Host 的凭据存储，不留在本机；设置页只拿到掩码（`AppModel.storedAPIKeys` / `saveAPIKey` / `deleteAPIKey`，关闭时仍是钥匙串） |
+| `applyAssistant` / `syncAssistantAccess` | `syncAssistantGrants` | 追加的 `PrivacyService.SyncAssistantGrants` | ✓ 一个事务整体替换；启动时与保存助手设置后同步 |
+| ChatGPT 订阅的登录、状态、模型列表 | `ChatGPTSession` | 追加的 `ModelAccountService`（`SignInChatGPT` 服务端流等 5 个方法） | ✓ 登录在 Host 上（令牌只在 Host）；**只在 Client 与 Host 同机时可用**（回调监听在 Host 所在机器的 127.0.0.1），跨设备另行定义 |
+| `claudeCodeStatus` / `testConnection` | 本机检测 | 追加的 `DetectClaudeCode` / `TestModelConnection` | ✓ 在 Host 所在机器上检测与测试；没保存的 Key 随请求带过去，Host 不保存 |
 | `lastMemoryUpdate`（扫记忆目录） | 本机导出目录 | — | — 定时导出在 Host（`export_dir` 只能经 `amai-host settings` 设置），阶段 5 随导出的归属一起定 |
 | 2 秒轮询（`status`、`memoryGenerationState`、`issues`） | 定时器 | `StatusService.WatchChanges` | — 未换：界面接口自己按需重读；客户端已能消费服务端流 |
 | `upgradeRemnants`、本地模型的下载、采集状态、权限 | 本机 | — | — 设备本机，不经 Host |
@@ -1583,7 +1599,42 @@ flowchart LR
 - `GET /v1/observations/{id}/image`：owner 的 404 另带 `X-Amai-Image-Unavailable`（none、withheld、expired、fileMissing、unreadable）或 `X-Amai-Image-Denied`，
   界面据此区分"没能完成脱敏""已过期""损坏"；其他主体仍是不可区分的 404（`host/internal/query/image.go`，Go 测试 `TestE2E_ImageUnavailableReasonOnlyForOwner`）。
   只改了 `observation.proto` 的注释，消息与方法没有变化（`buf breaking` 通过）。
-- 其余入口的 RPC 在契约里都已经有，没有追加方法或字段。数据库 schema 没有改动。
+- 第一步没有追加方法或字段。第二步（2026-12-15）只追加（`buf lint`、`buf breaking --against` refactor/host-client 通过）：
+  - `PrivacyService.SyncAssistantGrants`：整体替换助手的授权（L0–L2；L2 记为已确认；不授予图像）。
+  - 新的 `ModelAccountService`（`model_accounts.proto`）：`GetChatGPTAccount`、`SignInChatGPT`（服务端流：先给授权页地址，登录完成后给状态）、
+    `SignOutChatGPT`、`ListChatGPTModels`、`MarkChatGPTWelcomed`、`DetectClaudeCode`、`TestModelConnection`、`DescribeMemoryEngine`；
+    失败类别 `ModelCallFailure.kind` 与 Go 的 `llm.ErrorKind` 同一套，Swift 还原成 `CloudError`，设置页的说法不变。
+  - `MemoryGenerationStatus` 追加 `engine_readiness`（`MemoryEngineReadiness`）、`agent_runs`、`fallback_runs`、`consecutive_failures`、`last_run_time`。
+  - `AskRequest.regenerate`（撤回最后一条回答再问一次）与 `AskFinished.message_id`（回答在对话记录里的标识）。
+- Host：一个 ChatGPT 会话接进记忆生成、助手与按需分类（此前按"不可用"处理）；`amai-host serve --memory-generation=off`（本次进程不运行记忆生成，
+  设置表不变）；`amai-host mcp` 的转发补上 2026-07-28 要求的 `Mcp-Method` / `Mcp-Name` 请求头（之前 2026-07-28 的请求经转发全部被拒）。
+  测试构建的脚本助手模型 `AMAI_HOST_TEST_ASSISTANT_MODEL=scripted`。见 `host/README.md`。数据库 schema 没有改动。
+
+#### 助手面板（`AssistantService`）
+
+开关打开时 `AssistantController` 带一个 `HostAssistantSession`（`Sources/AmaiHostReadPath/HostAssistant.swift`），不建进程内的会话、不常驻本地模型；
+`ChatViewModel` 的提问、流式回答、重新生成、取消、对话记录的列表 / 读取 / 删除都经 Host，界面结构与文案不变（新增两句错误说明：Host 上的助手不可用、连不上 Host）。
+
+| 面板的动作 | 进程内 | 经 Host |
+|---|---|---|
+| 面板唤出、换窗口、上一轮结束 | `AssistantSession.prepare` | `PrepareTurn`（屏幕在这台设备上读，经外发闸门后交出） |
+| 发送 | `send`，问题与回答写本机 `assistant.sqlite` | `Ask` 服务端流；问题与回答由 Host 写进它的对话记录 |
+| 停止 | 取消迭代 | 取消迭代即断开连接，Host 取消这一轮并撤回；已发出的问题留在记录里（与进程内相同） |
+| 重新生成 | 删掉最后一条回答、恢复历史、再问 | `Ask(regenerate: true)`，由 Host 撤回再问 |
+| 历史列表、切换、删除、全部删除 | `ChatSessionStore` | `ListAssistantSessions`、`GetAssistantTranscript`、`DeleteAssistantSession`（空标识 = 这台设备的全部） |
+| 带上屏幕 | 截图经 `EgressImageScreening` 后发给模型 | 同样在设备上检查之后放进 `ScreenAttachment`；不能发时只给一句说明，Host 用固定的文字告诉模型 |
+
+外发闸门在设备上（ADR-0020）：窗口标题、选中的文字、屏幕文字、最近状态逐段做凭据替换与本地 L4 检测，前台是密码管理器时整段换成说明；Host 组装时再过一遍。
+**差异（需要决定）**：Host 的助手用 Host 的**记忆模型**（`assistantHolder.build` 按设置表选模型），不读这台设备的助手设置里选的对话模型；
+开关打开时助手设置页的模型选择不起作用，面板显示的模型名与"会不会离开这台 Mac"取 Host 的记忆模型。助手的访问授权仍按助手设置同步到 Host。
+
+#### `amai-mcp`
+
+开关打开时（App 的偏好域 `com.amai.app` 或 `AMAI_HOST_READ_PATH=1`）`amai-mcp` 把进程换成 `amai-host mcp --token-file <令牌>`（`Sources/AmaiMCP/HostForwarding.swift`），
+外部客户端里配置的命令 `amai-mcp --client <名称>` 不用改。权限隔离沿用 Host 的机制：每个客户端一个令牌，令牌决定主体 `external:mcp:<名称>`（与 `--client` 同名），只读。
+令牌文件按 `--token-file`、`AMAI_MCP_TOKEN_FILE`、`<Host 数据目录>/mcp-tokens/<客户端名>.token` 的顺序找（由 `amai-host mcp-token issue --client <名称> --out` 写出）；
+找不到时以退出码 2 结束并说明怎么签发，**不退回**进程内的实现（那会绕过 Host 的令牌）。`amai-host` 的位置：`--host-binary`、`AMAI_HOST_BIN`、同目录、`PATH`
+（App 包里还没有带 `amai-host`，阶段 5 随打包一起定）。开关关闭时与以前完全相同。
 
 #### 验证
 
@@ -1596,6 +1647,19 @@ flowchart LR
 - 截图走查（隔离预览 `--memory-preview` 的活动、记忆、屏幕记录三组共 37 张）：同一份预览库，开关关闭时进程内读，打开时由接管了副本的 Host 读（`hostAuth local`）。
   21 张逐像素相同（记忆页全部）。屏幕记录页的差别是缩略图（Host 返回缩放后重新编码的 JPEG），文字与布局一致。活动页与删除预览的差别来自数据而不是读路径：
   Host 接管之后立即跑了一次记忆生成，没有推理服务时写了 16 条占位时间线。要逐像素比较活动页，需要能在接管之前关掉 Host 的记忆生成（目前没有启动参数）。
+- 第二步（2026-12-15）：
+  - `HostAssistantTests`（3 个，需要 go）：测试构建的 Host 接管合成库、助手用脚本模型（不调用任何模型）。经 `AssistantService` 的流式回答
+    （上下文摘要 → 若干段文字 → 完整回答，拼起来相同）、对话记录、重新生成、删除消息、回答到一半时取消（断开后 Host 撤回这一轮，下一轮可以开始，
+    记录里只有问题）、删除会话与全部会话；设备上的外发闸门（凭据与 L4 行在交出之前被替换，密码管理器整段不给）；设置与账户以 Host 为准
+    （记忆模型、开关、确认、语言、API Key 只回掩码、没有 Key 时不联网就判定、Claude Code 检测、ChatGPT 状态、助手授权的整体同步、画面的保留方式）。
+  - `HostMCPForwardingTests`（3 个，需要 go 与构建好的 amai-mcp）：开关打开时真实的 `amai-mcp --client <名称>` 进程经 `amai-host mcp` 连 Host：
+    OpenAI Tunnel 的收发（同一个 stdio 进程上 `server/discover` → `initialize` → `notifications/initialized` → `tools/list` → 再次 `initialize` →
+    `tools/list`，两轮，然后 `tools/call`）、2025-06-18 与 2025-11-25 的握手客户端、2026-07-28 的 `server/discover` 客户端，没有一条错误响应；
+    没有令牌时退出码 2。`AmaiMCPTests` 里 `HostForwardingTests` 检查开关关闭时仍是进程内的实现。
+  - `HostReadPathTests` 改用 `--memory-generation=off` 启动 Host。
+  - 截图走查（同一份预览库，开关关闭 / 打开，打开时 Host 以 `--memory-generation=off` 接管副本；`.build/preview-shots`，不提交）：36 张里 13 张逐像素相同。
+    其余 23 张的内容与布局逐项相同，差别只有两类：窗口是否在前台（工具栏与窗口按钮的颜色，关闭那一轮有几组画面截图时窗口不在前台）与屏幕记录、检查器里的
+    缩略图（Host 返回缩放后重新编码的 JPEG）。活动页的条目与第一步不同，两边完全一致：Host 不再在接管后写占位时间线。
 
 ---
 ## 9. Benchmark 与测试验证方案
