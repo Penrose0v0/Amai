@@ -1,0 +1,359 @@
+package query
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"strings"
+	"time"
+	"unicode"
+
+	"connectrpc.com/connect"
+
+	amaiv1 "github.com/Penrose0v0/Amai/host/gen/amai/v1"
+	"github.com/Penrose0v0/Amai/host/internal/llm/modelconfig"
+	"github.com/Penrose0v0/Amai/host/internal/secrets"
+	"github.com/Penrose0v0/Amai/host/internal/store"
+)
+
+// settingsService 是 Host 侧的设置（docs/host-client-architecture.md §5.7）。密钥只经 SetSecret 写入，读取只给掩码。
+type settingsService struct{ *server }
+
+// memoryLanguages 与 Swift 的 MemoryLanguage.allCases 相同。
+var memoryLanguages = map[string]bool{"zh-Hans": true, "en": true, "ja": true}
+
+func (s settingsService) GetSettings(
+	ctx context.Context, _ *connect.Request[amaiv1.GetSettingsRequest],
+) (*connect.Response[amaiv1.GetSettingsResponse], error) {
+	if err := s.owner(ctx); err != nil {
+		return nil, err
+	}
+	snap, err := s.store.Settings(ctx)
+	if err != nil {
+		return nil, s.fail("GetSettings", err)
+	}
+	return connectResponse(&amaiv1.GetSettingsResponse{
+		Settings: settingsToProto(snap.Settings), Version: snap.Version, UpdateTime: tsPtr(snap.UpdatedAt),
+		MemoryEngine: memoryEngine(snap.Settings),
+	}), nil
+}
+
+func (s settingsService) UpdateSettings(
+	ctx context.Context, req *connect.Request[amaiv1.UpdateSettingsRequest],
+) (*connect.Response[amaiv1.UpdateSettingsResponse], error) {
+	if err := s.owner(ctx); err != nil {
+		return nil, err
+	}
+	paths := req.Msg.GetUpdateMask().GetPaths()
+	if len(paths) == 0 {
+		return nil, invalid("update_mask is required")
+	}
+	in := req.Msg.GetSettings()
+	if in == nil {
+		in = &amaiv1.HostSettings{}
+	}
+	snap, err := s.store.UpdateSettings(ctx, req.Msg.GetExpectedVersion(), func(h *store.HostSettings) error {
+		for _, path := range paths {
+			if err := applySettingsField(h, in, path); err != nil {
+				return err
+			}
+		}
+		return nil
+	}, s.now())
+	if err != nil {
+		return nil, s.fail("UpdateSettings", err)
+	}
+	if err := s.afterSettingsSaved(ctx, snap); err != nil {
+		return nil, err
+	}
+	return connectResponse(&amaiv1.UpdateSettingsResponse{
+		Settings: settingsToProto(snap.Settings), Version: snap.Version, MemoryEngine: memoryEngine(snap.Settings),
+	}), nil
+}
+
+// afterSettingsSaved 让云端引擎的授权与设置一致，并通知 Host 的其他部分（例如保留期限立即生效）。
+func (s *server) afterSettingsSaved(ctx context.Context, snap store.SettingsSnapshot) error {
+	if err := s.syncEngineGrant(ctx, snap.Settings); err != nil {
+		return s.fail("UpdateSettings", err)
+	}
+	if s.changed != nil {
+		s.changed(snap)
+	}
+	return nil
+}
+
+// syncEngineGrant 对应 Swift 的 MemoryGenerationEngineFactory.syncGrant / CloudEngineGrant.sync：
+// 只有记忆生成开启、当前来源是云端模型、并且用户确认过的引擎就是它时才授权，其余云端引擎的授权撤销。
+// 与设置的保存不在同一个事务里：中途失败时下一次保存会再同步一次，授权只会比设置更保守（撤销在授权之前）。
+func (s *server) syncEngineGrant(ctx context.Context, h store.HostSettings) error {
+	desired := ""
+	engine := memoryEngine(h)
+	if h.MemoryGenerationEnabled && engine.GetCloud() && engine.GetConfirmed() {
+		desired = engine.GetPrincipalName()
+	}
+	grants, err := s.store.Grants(ctx)
+	if err != nil {
+		return err
+	}
+	for _, g := range grants {
+		name, ok := strings.CutPrefix(g.Principal, "engine:")
+		if ok && name != desired {
+			if err := s.store.RevokeCloudEngine(ctx, name); err != nil {
+				return err
+			}
+		}
+	}
+	if desired != "" {
+		return s.store.AuthorizeCloudEngine(ctx, desired, h.CloudEngineImages, s.now())
+	}
+	return nil
+}
+
+// applySettingsField 把请求里一个字段的值写进设置。字段名是 HostSettings 的 proto 字段名。
+func applySettingsField(h *store.HostSettings, in *amaiv1.HostSettings, path string) error {
+	switch path {
+	case "memory_model":
+		config, tag, err := modelFromProto(in.GetMemoryModel())
+		if err != nil {
+			return err
+		}
+		raw, err := json.Marshal(config)
+		if err != nil {
+			return err
+		}
+		h.MemoryModel, h.LocalModelTag = raw, tag
+	case "memory_language":
+		if !memoryLanguages[in.GetMemoryLanguage()] {
+			return invalid("memory_language must be zh-Hans, en or ja")
+		}
+		h.MemoryLanguage = in.GetMemoryLanguage()
+	case "primary_time_zone":
+		if zone := in.GetPrimaryTimeZone(); zone != "" {
+			if _, err := time.LoadLocation(zone); err != nil || zone == "Local" {
+				return invalid("primary_time_zone is not a known IANA time zone")
+			}
+		}
+		h.PrimaryTimeZone = in.GetPrimaryTimeZone()
+	case "text_retention_days":
+		h.TextRetentionDays = intFrom32(in.TextRetentionDays)
+	case "stores_images":
+		h.StoresImages = in.GetStoresImages()
+	case "image_retention_days":
+		h.ImageRetentionDays = intFrom32(in.ImageRetentionDays)
+	case "memory_generation_enabled":
+		h.MemoryGenerationEnabled = in.GetMemoryGenerationEnabled()
+	case "confirmed_cloud_engine":
+		if in.ConfirmedCloudEngine == nil || *in.ConfirmedCloudEngine == "" {
+			h.ConfirmedCloudEngine = nil
+		} else {
+			v := *in.ConfirmedCloudEngine
+			h.ConfirmedCloudEngine = &v
+		}
+	case "initial_backfill_hours":
+		h.InitialBackfillHours = int(in.GetInitialBackfillHours())
+	case "cloud_engine_images":
+		h.CloudEngineImages = in.GetCloudEngineImages()
+	default:
+		return invalid("update_mask names an unknown field: " + path)
+	}
+	return nil
+}
+
+func intFrom32(v *int32) *int {
+	if v == nil {
+		return nil
+	}
+	x := int(*v)
+	return &x
+}
+
+// modelConfiguration 解析设置里的模型配置；为空或解析不了时用缺省值（与 Swift 的容错解码相同）。
+func modelConfiguration(h store.HostSettings) modelconfig.Configuration {
+	config := modelconfig.Default()
+	if len(h.MemoryModel) > 0 {
+		if err := json.Unmarshal(h.MemoryModel, &config); err != nil {
+			config = modelconfig.Default()
+		}
+	}
+	return config
+}
+
+var sourceToProto = map[modelconfig.Mode]amaiv1.ModelSource{
+	modelconfig.ModeLocal:       amaiv1.ModelSource_MODEL_SOURCE_LOCAL,
+	modelconfig.ModeAPIKey:      amaiv1.ModelSource_MODEL_SOURCE_API_KEY,
+	modelconfig.ModeChatGPTPlan: amaiv1.ModelSource_MODEL_SOURCE_CHATGPT_PLAN,
+	modelconfig.ModeClaudeCode:  amaiv1.ModelSource_MODEL_SOURCE_CLAUDE_CODE,
+}
+
+func settingsToProto(h store.HostSettings) *amaiv1.HostSettings {
+	config := modelConfiguration(h)
+	provider := amaiv1.ModelProvider_MODEL_PROVIDER_ANTHROPIC
+	if config.Provider == modelconfig.ProviderOpenAI {
+		provider = amaiv1.ModelProvider_MODEL_PROVIDER_OPENAI
+	}
+	return &amaiv1.HostSettings{
+		MemoryModel: &amaiv1.MemoryModelSettings{
+			Source: sourceToProto[config.Mode], Provider: provider,
+			AnthropicModel: config.AnthropicModel, AnthropicEffort: config.AnthropicEffort,
+			OpenaiModel: config.OpenAIModel, OpenaiReasoningEffort: config.OpenAIReasoningEffort, OpenaiBaseUrl: config.OpenAIBaseURL,
+			ChatgptModel: config.ChatGPTModel, ChatgptReasoningEffort: config.ChatGPTReasoningEffort,
+			ClaudeCodeModel: config.ClaudeCodeModel, ClaudeCodePath: config.ClaudeCodePath, LocalModelTag: h.LocalModelTag,
+		},
+		MemoryLanguage: h.MemoryLanguage, PrimaryTimeZone: h.PrimaryTimeZone,
+		TextRetentionDays: int32Ptr(h.TextRetentionDays), StoresImages: h.StoresImages,
+		ImageRetentionDays: int32Ptr(h.ImageRetentionDays), MemoryGenerationEnabled: h.MemoryGenerationEnabled,
+		ConfirmedCloudEngine: h.ConfirmedCloudEngine, InitialBackfillHours: int32(h.InitialBackfillHours),
+		CloudEngineImages: h.CloudEngineImages,
+	}
+}
+
+func modelFromProto(m *amaiv1.MemoryModelSettings) (modelconfig.Configuration, string, error) {
+	config := modelconfig.Default()
+	if m == nil {
+		return config, "", nil
+	}
+	switch m.GetSource() {
+	case amaiv1.ModelSource_MODEL_SOURCE_UNSPECIFIED, amaiv1.ModelSource_MODEL_SOURCE_LOCAL:
+		config.Mode = modelconfig.ModeLocal
+	case amaiv1.ModelSource_MODEL_SOURCE_API_KEY:
+		config.Mode = modelconfig.ModeAPIKey
+	case amaiv1.ModelSource_MODEL_SOURCE_CHATGPT_PLAN:
+		config.Mode = modelconfig.ModeChatGPTPlan
+	case amaiv1.ModelSource_MODEL_SOURCE_CLAUDE_CODE:
+		config.Mode = modelconfig.ModeClaudeCode
+	default:
+		return config, "", invalid("memory_model.source is unknown")
+	}
+	switch m.GetProvider() {
+	case amaiv1.ModelProvider_MODEL_PROVIDER_UNSPECIFIED, amaiv1.ModelProvider_MODEL_PROVIDER_ANTHROPIC:
+		config.Provider = modelconfig.ProviderAnthropic
+	case amaiv1.ModelProvider_MODEL_PROVIDER_OPENAI:
+		config.Provider = modelconfig.ProviderOpenAI
+	default:
+		return config, "", invalid("memory_model.provider is unknown")
+	}
+	config.AnthropicModel, config.AnthropicEffort = m.GetAnthropicModel(), m.GetAnthropicEffort()
+	config.OpenAIModel, config.OpenAIReasoningEffort, config.OpenAIBaseURL = m.GetOpenaiModel(), m.GetOpenaiReasoningEffort(), m.GetOpenaiBaseUrl()
+	config.ChatGPTModel, config.ChatGPTReasoningEffort = m.GetChatgptModel(), m.GetChatgptReasoningEffort()
+	config.ClaudeCodeModel, config.ClaudeCodePath = m.GetClaudeCodeModel(), m.GetClaudeCodePath()
+	return config, m.GetLocalModelTag(), nil
+}
+
+// enginePrincipalName 是云端来源的访问主体名，与各客户端的 Identifier() 相同（anthropic:<模型>、openai:<模型>、
+// chatgpt-plan:<模型>、claude-code:<模型>）。按配置推出，不构造客户端、不读密钥。本机模型为空。
+func enginePrincipalName(config modelconfig.Configuration) string {
+	trim := func(s string) string {
+		return strings.TrimFunc(s, func(r rune) bool { return r == '\t' || unicode.Is(unicode.Zs, r) })
+	}
+	switch config.Mode {
+	case modelconfig.ModeAPIKey:
+		if config.Provider == modelconfig.ProviderOpenAI {
+			return "openai:" + trim(config.OpenAIModel)
+		}
+		return "anthropic:" + trim(config.AnthropicModel)
+	case modelconfig.ModeChatGPTPlan:
+		return "chatgpt-plan:" + config.ChatGPTModel
+	case modelconfig.ModeClaudeCode:
+		return modelconfig.ClaudeCode{Model: trim(config.ClaudeCodeModel)}.PrincipalName()
+	default:
+		return ""
+	}
+}
+
+// memoryEngine 是界面用的"当前的记忆生成引擎"。对应 AppModel.memoryEngineKind。
+func memoryEngine(h store.HostSettings) *amaiv1.MemoryEngine {
+	config := modelConfiguration(h)
+	if !config.Mode.IsCloud() {
+		return &amaiv1.MemoryEngine{}
+	}
+	name := enginePrincipalName(config)
+	return &amaiv1.MemoryEngine{
+		Cloud: true, PrincipalName: name,
+		Confirmed: h.ConfirmedCloudEngine != nil && *h.ConfirmedCloudEngine == name,
+	}
+}
+
+// MARK: 密钥
+
+var secretNames = map[amaiv1.SecretName]string{
+	amaiv1.SecretName_SECRET_NAME_ANTHROPIC_API_KEY: secrets.NameAnthropic,
+	amaiv1.SecretName_SECRET_NAME_OPENAI_API_KEY:    secrets.NameOpenAI,
+}
+
+func (s settingsService) secretStore() (secrets.Store, error) {
+	if s.secrets == nil {
+		return nil, connect.NewError(connect.CodeUnavailable, errors.New("no secret store on this host"))
+	}
+	return s.secrets, nil
+}
+
+func secretStatus(store secrets.Store, name amaiv1.SecretName) *amaiv1.SecretStatus {
+	status := &amaiv1.SecretStatus{Name: name}
+	if key, ok := secrets.APIKey(store, secretNames[name]); ok {
+		status.IsSet, status.Masked = true, secrets.Masked(key)
+	}
+	return status
+}
+
+func (s settingsService) ListSecrets(
+	ctx context.Context, _ *connect.Request[amaiv1.ListSecretsRequest],
+) (*connect.Response[amaiv1.ListSecretsResponse], error) {
+	if err := s.owner(ctx); err != nil {
+		return nil, err
+	}
+	store, err := s.secretStore()
+	if err != nil {
+		return nil, err
+	}
+	return connectResponse(&amaiv1.ListSecretsResponse{Secrets: []*amaiv1.SecretStatus{
+		secretStatus(store, amaiv1.SecretName_SECRET_NAME_ANTHROPIC_API_KEY),
+		secretStatus(store, amaiv1.SecretName_SECRET_NAME_OPENAI_API_KEY),
+	}}), nil
+}
+
+func (s settingsService) SetSecret(
+	ctx context.Context, req *connect.Request[amaiv1.SetSecretRequest],
+) (*connect.Response[amaiv1.SetSecretResponse], error) {
+	if err := s.owner(ctx); err != nil {
+		return nil, err
+	}
+	store, err := s.secretStore()
+	if err != nil {
+		return nil, err
+	}
+	name, ok := secretNames[req.Msg.GetName()]
+	if !ok {
+		return nil, invalid("name is not a known secret")
+	}
+	if strings.TrimFunc(req.Msg.GetValue(), unicode.IsSpace) == "" {
+		return nil, invalid("value is empty")
+	}
+	if err := secrets.SetAPIKey(store, name, req.Msg.GetValue()); err != nil {
+		// 凭据存储的错误文字里不会有密钥，但仍只记类别。
+		s.log.Error("query: secret write failed", "error_type", errorType(err))
+		return nil, connect.NewError(connect.CodeInternal, errors.New("the secret could not be saved"))
+	}
+	s.log.Info("query: secret saved", "name", name)
+	return connectResponse(&amaiv1.SetSecretResponse{Secret: secretStatus(store, req.Msg.GetName())}), nil
+}
+
+func (s settingsService) DeleteSecret(
+	ctx context.Context, req *connect.Request[amaiv1.DeleteSecretRequest],
+) (*connect.Response[amaiv1.DeleteSecretResponse], error) {
+	if err := s.owner(ctx); err != nil {
+		return nil, err
+	}
+	store, err := s.secretStore()
+	if err != nil {
+		return nil, err
+	}
+	name, ok := secretNames[req.Msg.GetName()]
+	if !ok {
+		return nil, invalid("name is not a known secret")
+	}
+	if err := secrets.DeleteAPIKey(store, name); err != nil {
+		s.log.Error("query: secret delete failed", "error_type", errorType(err))
+		return nil, connect.NewError(connect.CodeInternal, errors.New("the secret could not be deleted"))
+	}
+	return connectResponse(&amaiv1.DeleteSecretResponse{}), nil
+}
