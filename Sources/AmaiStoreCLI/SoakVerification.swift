@@ -1,6 +1,7 @@
 import AmaiBridge
 import AmaiCore
 import AmaiPerception
+import AmaiSealing
 import AmaiStore
 import ApplicationServices
 import Foundation
@@ -209,7 +210,7 @@ enum SoakVerification {
         options.maxRecognitionsPerRun = 500
         options.batchSize = 500
         let deferred = DeferredRecognizer(
-            dependencies: .init(reader: SpoolReader(spool: coordinator.spool), ocr: lateRecognizer, bridge: bridge, store: database),
+            dependencies: .init(reader: SpoolReader(spool: coordinator.spool), ocr: lateRecognizer, sink: bridge, sealer: bridge.sealer),
             options: options
         )
         let lateStarted = Date()

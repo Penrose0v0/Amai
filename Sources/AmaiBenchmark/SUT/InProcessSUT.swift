@@ -219,7 +219,7 @@ public final class InProcessSUT: SystemUnderTest, DeferredRecognitionSupporting,
         options.dutyCycle = 1
         options.maxRecognitionsPerRun = 200
         let later = DeferredRecognizer(
-            dependencies: .init(reader: context.reader, ocr: context.ocr, bridge: bridge, store: database, clock: context.clock),
+            dependencies: .init(reader: context.reader, ocr: context.ocr, sink: bridge, sealer: bridge.sealer, clock: context.clock),
             options: options
         )
         for _ in 0..<20 {

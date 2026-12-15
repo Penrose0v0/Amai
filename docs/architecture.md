@@ -226,15 +226,15 @@ App 中的 `AssistantController` 负责装配：按 `config.json` 的 `assistant
                        记忆生成 Agent（AmaiMemoryAgent）· 对外 MCP · 内置助手 · 主窗口 · amai-store ──────┘
 ```
 
-- **感知到入库**（host-client-architecture §8.3 的 1.5，2026-12-15）：分成**封装**与**入库**两段。采集器把窗口批次（`CaptureBatch`，未脱敏，只在内存里）推给 `WindowBatchIngest` → `ObservationBridge`，后者先交给 `AmaiSealing.Sealer` 封装（标题、识别文字、AX 文字逐段凭据脱敏，AX 逐节点与整段两遍；逐块与标题做 L4 规则判定；存储上限与截断），得到不含任何未脱敏内容的 `SealedBatch`（AmaiCore；字段与 `proto/amai/v1/ingest.proto` 一一对应，编解码在 `AmaiSealing`），再交给存储层的 `AmaiDatabase.write(_:origin:)` 入库（墓碑、幂等、按内容去重、一个事务；批次没有声明 L4 规则版本时全部按 L4 保存）。画面在有界队列里由 `ImageSealing` 封装（放上与窗口对齐的画布 → 按未脱敏的识别原文与密码框永久脱敏 → HEIC 编码，做不成就是 withheld），再经 `AmaiDatabase.ingestImage` 同屏去重后落盘——进程内图像与文字分开交付，契约里对应 `ImageRef` 与先行上传的图像字节。当场没识别的窗口由 `DeferredRecognizer` 在允许做重活时从原始缓冲补做识别，同样先封装（`Sealer.sealRecognition`、`ImageSealing`）再入库。只在采集设备上有意义的两项（原始缓冲的位置、事后识别的裁剪范围）作为本机字段随批次进入存储（schema 未变），不进入契约。
+- **感知到入库**（host-client-architecture §8.3 的 1.5，2026-12-15）：分成**封装**与**入库**两段。采集器把窗口批次（`CaptureBatch`，未脱敏，只在内存里）推给 `WindowBatchIngest` → `ObservationBridge`，后者先交给 `AmaiSealing.Sealer` 封装（标题、识别文字、AX 文字逐段凭据脱敏，AX 逐节点与整段两遍；逐块与标题做 L4 规则判定；存储上限与截断），得到不含任何未脱敏内容的 `SealedBatch`（AmaiCore；字段与 `proto/amai/v1/ingest.proto` 一一对应，编解码在 `AmaiSealing`），再交给存储层的 `AmaiDatabase.write(_:origin:)` 入库（墓碑、幂等、按内容去重、一个事务；批次没有声明 L4 规则版本时全部按 L4 保存）。画面在有界队列里由 `ImageSealing` 封装（放上与窗口对齐的画布 → 按未脱敏的识别原文与密码框永久脱敏 → HEIC 编码，做不成就是 withheld），再经 `AmaiDatabase.ingestImage` 同屏去重后落盘——进程内图像与文字分开交付，契约里对应 `ImageRef` 与先行上传的图像字节。当场没识别的窗口由 `DeferredRecognizer`（1.6 起在 `AmaiSealing`，设备侧）在允许做重活时从原始缓冲补做识别，同样先封装（`Sealer.sealRecognition`、`ImageSealing`），再经 `RecognitionCompletionSink`（AmaiCore 的协议，进程内由 `ObservationBridge` 实现）以已封装的补写（`RecognitionCompletion`）入库；它不直接访问存储。阶段 1 里等待中的任务仍记在主数据库的 `deferred_ocr`（schema 未变），所以这个接口还包括取出与推迟两项。只在采集设备上有意义的两项（原始缓冲的位置、事后识别的裁剪范围）作为本机字段随批次进入存储（schema 未变），不进入契约。
 - **`AmaiStore`**：主数据库 `store/amai.sqlite`，不可重建，版本化迁移（最新为 `v7-p6-recheck-l0`：分类标准 p6 的数据迁移，把旧标准下由模型给出的 L0 改回未分类，只改数据，见 ADR-0018）。
   - 感知数据：`capture`、`observation`（显示器、窗口或应用级的面）、`context`、内容块 `block`（文字识别的行与 AX 节点，按"上下文 + 文字 + 位置"去重）。文本默认永久保留，可在「隐私」里改成只保留一段时间。
   - 派生数据：活动 `activity`、长期记忆 `memory`（含历史版本）、笔记 `note`、人物（`person` 等）、来源关联 `link`、Agent 运行与写入审计；记忆迁移的台账（文件版式、对应关系、导出哈希）。
   - 图像：单张 HEIC（`blob` + `store/blobs/`），只接受经过永久脱敏的图像（采集路径是已封装的 `EncodedImage`，回扫与合成数据用未编码的 `RedactedImage`）；读取时按访问主体动态遮挡；默认保留 30 天（`observations.imageRetentionDays`），到期清理、用户删除、孤儿清扫。
   - **隐私等级标在内容块、元数据字段与每条派生数据上**。L4 由本地规则在入库前检测；L0–L3 由记忆模型给出（只能首次分类与升级，存储层强制）或用户调整；含义按分类标准 p6，即合理可预见的伤害及其发生概率（ADR-0018）。每个读取接口都要求访问主体：用户本人读全部；Amai 自己的引擎读 L4 之外的全部，含未分类；下游 Agent 必须有授权记录，只读已分类且不超过上限的内容。
   - "数据库是记忆的真相"的标记（`cursor` 表的 `memory.truth.database`）存在数据库自己里：全新安装建库时写下，旧版用户由升级迁移在校验通过后写下（§2.8）。
-- **`AmaiSealing`**（只依赖 `AmaiCore`，设备侧）：`Sealer`（文字的封装）、`ImageSealing` 与 `PermanentRedaction`（图像的永久脱敏与编码）、`SealedBatch` / `RecognitionCompletion` 与 protobuf 二进制的相互转换（手写的最小线格式实现，与 Go 的生成代码交叉核对过）。L4 的规则检测 `RuleCloudProhibitionDetector` 与凭据规则 `SecretRedactor` 在 `AmaiCore`。
-- **`AmaiBridge`**（进程内的入库路径）：`ObservationBridge`（封装 → 入库，统计）、`WindowBatchIngest`（图像队列）、`DeferredRecognizer`、`EgressImageScreening`（截图外发前的遮挡）、`LegacySpoolFeeder`（只在升级后读完旧版留在原始缓冲里的整屏画面，以及开发工具）。
+- **`AmaiSealing`**（只依赖 `AmaiCore`，设备侧）：`Sealer`（文字的封装）、`DeferredRecognizer`（事后识别）、`ImageSealing` 与 `PermanentRedaction`（图像的永久脱敏与编码）、`SealedBatch` / `RecognitionCompletion` 与 protobuf 二进制的相互转换（手写的最小线格式实现，与 Go 的生成代码交叉核对过）。L4 的规则检测 `RuleCloudProhibitionDetector` 与凭据规则 `SecretRedactor` 在 `AmaiCore`。
+- **`AmaiBridge`**（进程内的入库路径）：`ObservationBridge`（封装 → 入库，统计；事后识别补写的接收方）、`WindowBatchIngest`（图像队列）、`EgressImageScreening`（截图外发前的遮挡）、`LegacySpoolFeeder`（只在升级后读完旧版留在原始缓冲里的整屏画面，以及开发工具）。
 - **按需隐私分类（`AmaiPrivacy`）**：Bridge 不做 LLM 分类。记忆生成每次运行对实际读到的感知数据分类；对外 MCP 命中未分类内容时先分类再交付（[mcp.md](mcp.md)）。分类用记忆模型，云端模型只在它有引擎授权时调用；记忆模型是本地模型时不自动分类，由 Agent 用 `classify_content` 定级。
 - **外发闸门**（`AmaiCore.EgressGate`、`GatedChatModel`）：凭据替换 + 数据段逐行 L4 检测，失败即不发。接在助手（屏幕上下文、记忆块、用户输入——后者可在设置中关闭——与截图）与记忆生成的原生循环（本地、API Key、ChatGPT 订阅）上；Claude 订阅经内部 MCP 入口读取，由存储层按访问主体过滤 L4。
 - **`AmaiAgent`**：Agent 运行时（预算、参数校验、工具串行、访问主体、写入审计、原生循环、脚本化执行器）。`AmaiAgentMCP`：Claude Code 作为执行器时的内部 MCP 入口，转接进程 `amai-agent-relay` 随 App 打包。
@@ -394,8 +394,8 @@ MemoryItem（系统区块中的一条记忆，见 memory.md §3.2）
 | `AmaiPerception` | 采集、触发、窗口级采集、确定性提取、原始缓冲、隐私策略、交互式读取 | Core | 是 |
 | `AmaiInference` | 本地模型运行时（MLX） | Core | 是 |
 | `AmaiStore` | 主数据库 | Core（GRDB） | 是 |
-| `AmaiSealing` | 封装：凭据脱敏、L4 判定、图像永久脱敏与编码、契约的二进制编解码 | Core | 是 |
-| `AmaiBridge` | 进程内的入库路径（封装 → 入库）、图像队列、事后识别、旧缓冲供数 | Core、Sealing、Store | 是 |
+| `AmaiSealing` | 封装：凭据脱敏、L4 判定、图像永久脱敏与编码、契约的二进制编解码；事后识别（设备侧） | Core | 是 |
+| `AmaiBridge` | 进程内的入库路径（封装 → 入库）、图像队列、事后识别补写的入库、旧缓冲供数 | Core、Sealing、Store | 是 |
 | `AmaiPrivacy` | L0–L3 按需分类 | Core、Store、Cloud | 是 |
 | `AmaiAgent` / `AmaiAgentMCP` | Agent 运行时；Claude Code 的内部 MCP 入口 | Core（/ Agent、MCP SDK） | 是 |
 | `AmaiMemoryAgent` | 记忆生成的工具、任务与调度 | Core、Agent、Store | 是 |

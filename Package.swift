@@ -107,12 +107,14 @@ let package = Package(
             ]
         ),
 
-        // 封装（ADR-0020，host-client-architecture §8.3 的 1.5）：采集设备上把未脱敏的批次变成已封装的批次——
-        // 凭据脱敏、L4 判定、存储上限、图像的永久脱敏与编码，以及与 `proto/amai/v1` 的编解码。未脱敏的数据到这里为止。
+        // 封装（ADR-0020，host-client-architecture §8.3 的 1.5、1.6）：采集设备上把未脱敏的批次变成已封装的批次——
+        // 凭据脱敏、L4 判定、存储上限、图像的永久脱敏与编码，以及与 `proto/amai/v1` 的编解码；事后识别（读设备的原始缓冲）
+        // 也在这一侧，补写经 `RecognitionCompletionSink` 交出。未脱敏的数据到这里为止。
         // 只依赖 AmaiCore：不依赖存储、感知层的实现与任何模型。
         .target(name: "AmaiSealing", dependencies: ["AmaiCore"]),
 
-        // Bridge（ADR-0013）：进程内的入库路径——批次先经 AmaiSealing 封装，再交给主数据库；图像队列、旧缓冲供数。
+        // Bridge（ADR-0013）：进程内的入库路径——批次先经 AmaiSealing 封装，再交给主数据库；图像队列、旧缓冲供数；
+        // 事后识别的补写在这里入库（实现 `RecognitionCompletionSink`）。
         // 只面向 AmaiCore 的契约（PerceptionReading、TextRecognizer），不依赖感知层的实现与任何模型。
         .target(
             name: "AmaiBridge",
@@ -211,7 +213,7 @@ let package = Package(
             name: "Amai",
             dependencies: [
                 "AmaiCore", "AmaiPerception", "AmaiInference", "AmaiMemory",
-                "AmaiMemoryUI", "AmaiCloud", "AmaiAssistant", "AmaiStore", "AmaiBridge", "AmaiPrivacy",
+                "AmaiMemoryUI", "AmaiCloud", "AmaiAssistant", "AmaiStore", "AmaiSealing", "AmaiBridge", "AmaiPrivacy",
                 // 记忆生成任务的定时运行。
                 "AmaiAgent", "AmaiAgentMCP", "AmaiMemoryAgent",
                 // 把主数据库定期导出为 Markdown（ADR-0014）。
@@ -248,7 +250,7 @@ let package = Package(
         .executableTarget(
             name: "AmaiStoreCLI",
             dependencies: [
-                "AmaiCore", "AmaiStore", "AmaiBridge", "AmaiPerception", "AmaiCloud", "AmaiPrivacyEval", "AmaiPrivacy", "AmaiMemoryMigration",
+                "AmaiCore", "AmaiStore", "AmaiSealing", "AmaiBridge", "AmaiPerception", "AmaiCloud", "AmaiPrivacyEval", "AmaiPrivacy", "AmaiMemoryMigration",
                 // memory-switch：归档目录的约定（AmaiMemory）与影子数据的合并（AmaiMemoryAgent）；execute 的步骤在 AmaiUpgrade。
                 "AmaiMemory", "AmaiMemoryAgent", "AmaiUpgrade",
                 // assistant-data-check：助手的主数据库来源。

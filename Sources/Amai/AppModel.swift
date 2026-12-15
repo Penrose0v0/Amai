@@ -15,6 +15,7 @@ import AmaiMemoryUI
 import struct AmaiMemoryAgent.ReadClassification
 import AmaiMemoryMigration
 import AmaiPerception
+import AmaiSealing
 import AmaiStore
 import AmaiUpgrade
 import AppKit
@@ -268,8 +269,9 @@ final class AppModel {
                 dependencies: .init(
                     reader: spoolReader,
                     ocr: VisionTextRecognizer(),
-                    bridge: bridge,
-                    store: database,
+                    // 补写经 Bridge 入库，封装规则与这些感知数据入库时相同。
+                    sink: bridge,
+                    sealer: bridge.sealer,
                     shouldRun: heavyWorkAllowed,
                     isExcluded: { (context: PrivacyContext) in
                         windowPolicy.decision(

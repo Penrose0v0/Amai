@@ -116,27 +116,16 @@ public actor ObservationBridge {
         }
     }
 
-    // MARK: - 事后识别
+    // MARK: - 事后识别的补写
 
-    /// 把事后识别出的文字挂到等待中的感知数据上（`task.targets` 的每一条）。
-    ///
-    /// 与正常批次走**同一条路径**：经 `Sealer.sealRecognition` 整段脱敏 → 存储上限 → 按各条感知数据自己的上下文做本地 L4 检测，
-    /// 再以已封装的补写（`RecognitionCompletion`）入库。脱敏失败时这段文字不保存，记为 `failed`，与正常入库相同。
-    /// 坐标须已换成相对窗口完整范围的归一化值（与 `CapturedSurface.text` 的窗口级坐标相同）。
-    /// 已经不在等待中的（用户删除、墓碑）不写，计入 `gone`。
-    @discardableResult
-    public func completeDeferred(_ task: DeferredRecognitionTask, result: OCRResult) async throws -> DeferredCompletionOutcome {
-        try await complete(sealer.sealRecognition(result, for: task.targets.map { ($0.observationId, $0.context) }))
-    }
-
-    /// 入库已封装的补写。
+    /// 入库已封装的补写（事后识别补上的文字，或放弃的原因）。已经不在等待中的（用户删除、墓碑）不写，计入 `gone`。
     @discardableResult
     public func complete(_ completions: [RecognitionCompletion]) async throws -> DeferredCompletionOutcome {
         let outcome = try await store.complete(completions)
         statistics.deferredCompleted += outcome.completed
         statistics.deferredGone += outcome.gone
         statistics.newBlocks += outcome.newBlocks
-        // 只有真正写入的才计入脱敏统计（全部都已不在等待中时什么也没写）。
+        // 只有真正写入的才计入脱敏统计（全部都已不在等待中时什么也没写）。放弃的补写没有文字，不贡献计数。
         if outcome.completed > 0 {
             statistics.redactions += completions.reduce(0) { $0 + $1.text.redactionCount }
             statistics.withheldTexts += completions.filter(\.text.withheld).count
@@ -144,21 +133,24 @@ public actor ObservationBridge {
         return outcome
     }
 
-    /// 事后识别做不成（那一帧已过期、识别一直失败、按现在的规则已被排除）：如实记下原因，结束等待。没有文字。
-    /// - Parameter state: 写进 `ocr_state` 的值，如 `failed:frame-expired`、`skipped:excluded`。
-    @discardableResult
-    public func completeDeferred(_ task: DeferredRecognitionTask, state: String, only targets: Set<String>? = nil) async throws -> DeferredCompletionOutcome {
-        let writes = task.targets.filter { targets?.contains($0.observationId) ?? true }
-            .map { DeferredTextWrite(observationId: $0.observationId, ocrState: state) }
-        let outcome = try await store.completeDeferredRecognition(writes)
-        statistics.deferredCompleted += outcome.completed
-        statistics.deferredGone += outcome.gone
-        return outcome
-    }
-
     /// 这个面的图像上必须强制遮挡的范围（定义在 `Sealer`，这里沿用原来的名字）。
     public static func secureFieldBoxes(for surface: CapturedSurface) -> [OCRBox]? {
         Sealer.secureFieldBoxes(for: surface)
+    }
+}
+
+/// 进程内，事后识别（设备侧的 `DeferredRecognizer`）的补写经 Bridge 入库，统计记在同一处。
+extension ObservationBridge: RecognitionCompletionSink {
+    public func pendingRecognitions(now: Date, limit: Int) async throws -> [DeferredRecognitionTask] {
+        try await store.pendingDeferredRecognitions(now: now, limit: limit)
+    }
+
+    public func postponeRecognition(observationId: String, attempts: Int, retryAfter: Date) async throws {
+        try await store.postponeDeferredRecognition(observationId: observationId, attempts: attempts, retryAfter: retryAfter)
+    }
+
+    public func attachImage(_ image: SealedImage, to observationId: String) async throws -> ImageIngestOutcome {
+        try await store.ingestImage(image, for: observationId)
     }
 }
 

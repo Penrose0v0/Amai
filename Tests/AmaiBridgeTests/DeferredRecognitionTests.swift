@@ -5,6 +5,7 @@ import CoreGraphics
 import Foundation
 import Testing
 @testable import AmaiBridge
+@testable import AmaiSealing
 
 /// 省电或助手占用期间不放弃已采集的感知数据（2026-11-27 用户决定）：文字识别推迟到事后，从旧原始缓冲补做；
 /// 辅助功能照常读取（读不到的那一刻事后补不回来）。整条路径：真的采集器、旧原始缓冲（视频分段）、Bridge 与主数据库。

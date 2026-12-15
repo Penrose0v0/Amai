@@ -6,6 +6,7 @@ import Foundation
 import SQLite3
 import Testing
 @testable import AmaiBridge
+import AmaiSealing
 
 /// 入库路径的等价性（host-client-architecture §8.3 阶段 1 的 1.5、1.6）：把脱敏与 L4 判定从 Bridge 挪到入库之前、
 /// 把事后识别挪到设备侧之后，写进主数据库的内容必须与挪动之前**完全相同**。
@@ -332,7 +333,7 @@ enum IngestScenario {
         deferredOptions.dutyCycle = 1
         let recognizer = DeferredRecognizer(
             dependencies: .init(
-                reader: Frames(), ocr: FixedRecognizer(), bridge: bridge, store: store, clock: FixedClock(),
+                reader: Frames(), ocr: FixedRecognizer(), sink: bridge, sealer: bridge.sealer, clock: FixedClock(),
                 isExcluded: { $0.bundleId == "com.example.secrets" }, storesImages: true
             ),
             options: deferredOptions

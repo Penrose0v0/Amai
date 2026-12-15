@@ -5,6 +5,7 @@ import CoreGraphics
 import Foundation
 import ImageIO
 @testable import AmaiBridge
+@testable import AmaiSealing
 
 // 窗口级采集整条路径（触发 → 批次 → Bridge → 主数据库 → 检索）的测试夹具：
 // 假的窗口列表、截图源、识别器、辅助功能读取；真的采集器、原始缓冲、视频分段、Bridge 与主数据库。
@@ -437,7 +438,7 @@ struct WindowPipeline {
         configure(&options)
         return DeferredRecognizer(
             dependencies: .init(
-                reader: reader ?? exactFrames, ocr: ocr ?? recognizer, bridge: bridge, store: store, clock: clock,
+                reader: reader ?? exactFrames, ocr: ocr ?? recognizer, sink: bridge, sealer: bridge.sealer, clock: clock,
                 shouldRun: shouldRun, isExcluded: isExcluded, storesImages: storesImages
             ),
             options: options

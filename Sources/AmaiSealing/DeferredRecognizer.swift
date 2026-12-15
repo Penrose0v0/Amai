@@ -1,14 +1,14 @@
 import AmaiCore
-import AmaiSealing
-import AmaiStore
 import CoreGraphics
 import Foundation
 
 /// 事后识别：窗口级采集在省电、助手占用或识别积压时没有做的文字识别，等允许做重活时补上。
 ///
+/// 在采集设备上运行（host-client-architecture §8.3 的 1.6）：它要读设备的原始缓冲（未脱敏），所以属于封装这一侧。
 /// 那些窗口的感知数据已经入库（应用、标题、窗口几何、辅助功能内容都在），`ocr_state = deferred`。这里按时间顺序取出
 /// 等待中的记录，从**旧原始缓冲里同一时刻的那一帧整屏画面**（采集时本来就写进去的，不是新存的图像）读出、裁出窗口的范围、
-/// 识别文字，再经 `ObservationBridge.completeDeferred` 走与正常批次完全相同的脱敏 → L4 检测 → 入库，把文字挂到那条感知数据上。
+/// 识别文字，经 `Sealer.sealRecognition` 走与正常批次完全相同的脱敏 → L4 检测，再以已封装的补写（`RecognitionCompletion`）
+/// 交给 `RecognitionCompletionSink`（进程内是 Bridge，它入库），把文字挂到那条感知数据上。
 /// 画面指纹没变的连续批次共用一次识别（`DeferredRecognitionTask.targets`）。
 ///
 /// 代价与边界（如实）：
@@ -27,8 +27,10 @@ public actor DeferredRecognizer {
     public struct Dependencies: Sendable {
         public var reader: any PerceptionReading
         public var ocr: any TextRecognizer
-        public var bridge: ObservationBridge
-        public var store: AmaiDatabase
+        /// 补写交到哪里（取出等待中的任务、推迟、补写、附图）。这是它与存储之间唯一的接口。
+        public var sink: any RecognitionCompletionSink
+        /// 补写的封装规则：必须与这些感知数据入库时用的相同（进程内取 `ObservationBridge.sealer`）。
+        public var sealer: Sealer
         public var clock: any AmaiClock
         /// 返回 false 时这一轮不做（省电档、用户正在用助手）。与 `LegacySpoolFeeder` 共用同一个判断。
         public var shouldRun: @Sendable () -> Bool
@@ -39,14 +41,14 @@ public actor DeferredRecognizer {
         public var storesImages: Bool
 
         public init(
-            reader: any PerceptionReading, ocr: any TextRecognizer, bridge: ObservationBridge, store: AmaiDatabase,
+            reader: any PerceptionReading, ocr: any TextRecognizer, sink: any RecognitionCompletionSink, sealer: Sealer,
             clock: any AmaiClock = SystemClock(), shouldRun: @escaping @Sendable () -> Bool = { true },
             isExcluded: @escaping @Sendable (PrivacyContext) -> Bool = { _ in false }, storesImages: Bool = false
         ) {
             self.reader = reader
             self.ocr = ocr
-            self.bridge = bridge
-            self.store = store
+            self.sink = sink
+            self.sealer = sealer
             self.clock = clock
             self.shouldRun = shouldRun
             self.isExcluded = isExcluded
@@ -124,6 +126,7 @@ public actor DeferredRecognizer {
 
     private let deps: Dependencies
     private var options: Options
+    /// 日志的类别沿用搬家之前的名字：同一类日志不因模块调整而换地方。
     private let log = AmaiLog.logger("bridge.deferred")
     private var loop: Task<Void, Never>?
     /// 超时之后仍在执行的那次识别（识别器不一定响应取消）。它结束之前不开始新的识别：任何时刻最多一次在跑。
@@ -179,7 +182,7 @@ public actor DeferredRecognizer {
                 report.deferred = true
                 return report
             }
-            let tasks = try await deps.store.pendingDeferredRecognitions(now: deps.clock.now(), limit: options.batchSize)
+            let tasks = try await deps.sink.pendingRecognitions(now: deps.clock.now(), limit: options.batchSize)
             for task in tasks {
                 try Task.checkCancellation()
                 guard deps.shouldRun() else {
@@ -206,7 +209,7 @@ public actor DeferredRecognizer {
         // 按现在的规则已被排除的，不补识别。
         let excluded = Set(task.targets.filter { deps.isExcluded($0.context) }.map(\.observationId))
         if !excluded.isEmpty {
-            let outcome = try await deps.bridge.completeDeferred(task, state: "skipped:excluded", only: excluded)
+            let outcome = try await deps.sink.complete(gaveUp(task, .skipped, "excluded", only: excluded))
             report.excluded += outcome.completed
             report.completed += outcome.completed
             report.gone += outcome.gone
@@ -220,14 +223,14 @@ public actor DeferredRecognizer {
         )
 
         guard let (segment, frameIndex) = Self.parse(rawRef: task.rawRef) else {
-            try await giveUp(task, state: "failed:frame-expired", report: &report)
+            try await giveUp(task, .failed, "frame-expired", report: &report)
             report.expired += 1
             return true
         }
         switch await deps.reader.frame(payloadRef: segment, frameIndex: frameIndex, maxHeight: options.frameMaxHeight) {
         case .pending:
             // 所在分段还没收尾：不算失败，过一会儿再看。
-            try await deps.store.postponeDeferredRecognition(
+            try await deps.sink.postponeRecognition(
                 observationId: task.observationId, attempts: task.attempts,
                 retryAfter: deps.clock.now().addingTimeInterval(options.pendingFrameDelay)
             )
@@ -235,17 +238,17 @@ public actor DeferredRecognizer {
             return true
         case .expired:
             // 那一帧已经过了旧原始缓冲的保留期，或被删除：如实记下，不伪造。
-            try await giveUp(task, state: "failed:frame-expired", report: &report)
+            try await giveUp(task, .failed, "frame-expired", report: &report)
             report.expired += 1
             return true
         case .available(let jpeg):
             guard let image = ImageCodec.decode(jpeg) else {
-                try await giveUp(task, state: "failed:unreadable-frame", report: &report)
+                try await giveUp(task, .failed, "unreadable-frame", report: &report)
                 report.failed += 1
                 return true
             }
             guard let crop = Self.crop(image, region: task.region, visibleParts: task.visibleParts, quality: options.jpegQuality) else {
-                try await giveUp(task, state: "failed:region-too-small", report: &report)
+                try await giveUp(task, .failed, "region-too-small", report: &report)
                 report.failed += 1
                 return true
             }
@@ -258,10 +261,10 @@ public actor DeferredRecognizer {
             } catch {
                 let attempts = task.attempts + 1
                 if attempts >= options.maxAttempts {
-                    try await giveUp(task, state: "failed:recognition", report: &report)
+                    try await giveUp(task, .failed, "recognition", report: &report)
                     report.failed += 1
                 } else {
-                    try await deps.store.postponeDeferredRecognition(
+                    try await deps.sink.postponeRecognition(
                         observationId: task.observationId, attempts: attempts,
                         retryAfter: deps.clock.now().addingTimeInterval(options.retryDelay)
                     )
@@ -278,7 +281,9 @@ public actor DeferredRecognizer {
                     box: line.box.map { Self.windowBox($0, crop: crop.region, task: task) }
                 )
             })
-            let outcome = try await deps.bridge.completeDeferred(task, result: result)
+            // 先封装（脱敏、L4 判定，按各条感知数据自己的上下文），再交出去。
+            let completions = deps.sealer.sealRecognition(result, for: task.targets.map { ($0.observationId, $0.context) })
+            let outcome = try await deps.sink.complete(completions)
             report.recognized += 1
             report.completed += outcome.completed
             report.gone += outcome.gone
@@ -297,7 +302,7 @@ public actor DeferredRecognizer {
         let sealed = await Self.seal(crop: crop, task: task, result: result)
         for target in task.targets {
             do {
-                switch try await deps.store.ingestImage(try sealed.get(), for: target.observationId) {
+                switch try await deps.sink.attachImage(try sealed.get(), to: target.observationId) {
                 case .stored, .reused: report.imagesStored += 1
                 case .withheld: report.imagesWithheld += 1
                 case .skipped: break
@@ -331,10 +336,20 @@ public actor DeferredRecognizer {
         )
     }
 
-    private func giveUp(_ task: DeferredRecognitionTask, state: String, report: inout RunReport) async throws {
-        let outcome = try await deps.bridge.completeDeferred(task, state: state)
+    private func giveUp(_ task: DeferredRecognitionTask, _ state: SealedText.State, _ reason: String, report: inout RunReport) async throws {
+        let outcome = try await deps.sink.complete(gaveUp(task, state, reason))
         report.completed += outcome.completed
         report.gone += outcome.gone
+    }
+
+    /// 事后识别做不成（那一帧已过期、识别一直失败、按现在的规则已被排除）：如实记下原因，结束等待。没有文字。
+    /// 存进 `ocr_state` 的是 `failed:<原因>` / `skipped:<原因>`。
+    func gaveUp(_ task: DeferredRecognitionTask, _ state: SealedText.State, _ reason: String, only targets: Set<String>? = nil) -> [RecognitionCompletion] {
+        task.targets.filter { targets?.contains($0.observationId) ?? true }.map {
+            RecognitionCompletion(
+                surfaceId: $0.observationId, text: SealedText(state: state, reason: reason), l4RulesVersion: deps.sealer.detector?.version
+            )
+        }
     }
 
     // MARK: - 识别（带超时）

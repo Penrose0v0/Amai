@@ -163,53 +163,6 @@ public struct DeferredOCRWrite: Sendable, Equatable {
     }
 }
 
-/// 一个事后识别任务：一帧画面里一个窗口的范围，识别一次，结果填给 `targets` 里的每一条感知数据。
-public struct DeferredRecognitionTask: Sendable, Equatable {
-    public struct Target: Sendable, Equatable {
-        public let observationId: String
-        public let wallTime: Date
-        /// 这条感知数据的上下文（标题已脱敏）：L4 检测按各自的上下文做，与正常入库相同。
-        public let context: PrivacyContext
-
-        public init(observationId: String, wallTime: Date, context: PrivacyContext) {
-            self.observationId = observationId
-            self.wallTime = wallTime
-            self.context = context
-        }
-    }
-
-    /// 要识别的那一条（`targets` 的第一个）。
-    public let observationId: String
-    public let wallTime: Date
-    public let reason: String
-    public let rawRef: String
-    public let region: OCRBox
-    public let visibleParts: [OCRBox]
-    public let coverage: CGRect
-    /// 窗口的完整范围（全局坐标）。识别出的坐标相对它归一化保存。
-    public let frame: CGRect
-    /// 已经失败过的次数（识别出错、超时）。
-    public let attempts: Int
-    /// 要识别的那一条在前，之后是指向它的各条（按时间）。
-    public let targets: [Target]
-
-    public init(
-        observationId: String, wallTime: Date, reason: String, rawRef: String, region: OCRBox, visibleParts: [OCRBox],
-        coverage: CGRect, frame: CGRect, attempts: Int, targets: [Target]
-    ) {
-        self.observationId = observationId
-        self.wallTime = wallTime
-        self.reason = reason
-        self.rawRef = rawRef
-        self.region = region
-        self.visibleParts = visibleParts
-        self.coverage = coverage
-        self.frame = frame
-        self.attempts = attempts
-        self.targets = targets
-    }
-}
-
 /// 事后识别的结果，填给一条待识别的感知数据。文字已经脱敏、做过 L4 检测（与 `ObservationWrite` 相同的要求）。
 public struct DeferredTextWrite: Sendable, Equatable {
     public var observationId: String
@@ -226,17 +179,6 @@ public struct DeferredTextWrite: Sendable, Equatable {
         self.redactionCount = redactionCount
         self.truncated = truncated
     }
-}
-
-public struct DeferredCompletionOutcome: Sendable, Equatable {
-    /// 填上了结果的感知数据条数。
-    public var completed = 0
-    /// 已经不在等待中的条数：用户删除了、落在墓碑里、已经被填过。这些不写，不复活。
-    public var gone = 0
-    /// 新增的内容块数。
-    public var newBlocks = 0
-
-    public init() {}
 }
 
 public struct CaptureWrite: Sendable, Equatable {
