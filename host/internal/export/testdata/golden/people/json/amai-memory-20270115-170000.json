@@ -1,0 +1,376 @@
+{
+  "activities" : [
+
+  ],
+  "exportedAt" : "2027-01-15T08:00:00.000Z",
+  "format" : "amai-memory-export",
+  "memories" : [
+    {
+      "attributes" : {
+
+      },
+      "category" : "general",
+      "confirmedAt" : null,
+      "createdAt" : "2026-12-15T10:23:07.371Z",
+      "evidence" : [
+
+      ],
+      "id" : "m-f80c7546",
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:synthetic",
+        "level" : 1
+      },
+      "section" : "偏好与习惯",
+      "sourceDays" : [
+        "2026-10-12"
+      ],
+      "text" : "习惯在上午处理需要专注的工作",
+      "updatedAt" : "2026-12-15T10:23:07.371Z",
+      "userEditedAt" : null
+    },
+    {
+      "attributes" : {
+
+      },
+      "category" : "work",
+      "confirmedAt" : null,
+      "createdAt" : "2026-12-15T10:23:07.370Z",
+      "evidence" : [
+
+      ],
+      "id" : "m-edc382da",
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:synthetic",
+        "level" : 1
+      },
+      "section" : "Atlas",
+      "sourceDays" : [
+        "2026-10-12"
+      ],
+      "text" : "Atlas 的评测脚本由林溪维护，改动前要先和她确认",
+      "updatedAt" : "2026-12-15T10:23:07.370Z",
+      "userEditedAt" : null
+    },
+    {
+      "attributes" : {
+
+      },
+      "category" : "work",
+      "confirmedAt" : null,
+      "createdAt" : "2026-12-15T10:23:07.370Z",
+      "evidence" : [
+
+      ],
+      "id" : "m-50f03579",
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:synthetic",
+        "level" : 1
+      },
+      "section" : "Atlas",
+      "sourceDays" : [
+        "2026-10-12"
+      ],
+      "text" : "Atlas 的数据加载改成了流式读取，内存占用下降了一半",
+      "updatedAt" : "2026-12-15T10:23:07.370Z",
+      "userEditedAt" : null
+    },
+    {
+      "attributes" : {
+
+      },
+      "category" : "goals",
+      "confirmedAt" : null,
+      "createdAt" : "2026-12-15T10:23:07.370Z",
+      "evidence" : [
+
+      ],
+      "id" : "m-c3315cc2",
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:synthetic",
+        "level" : 1
+      },
+      "section" : "计划",
+      "sourceDays" : [
+        "2026-10-12"
+      ],
+      "text" : "计划和周远一起报名明年三月的半程马拉松",
+      "updatedAt" : "2026-12-15T10:23:07.370Z",
+      "userEditedAt" : null
+    },
+    {
+      "attributes" : {
+
+      },
+      "category" : "social",
+      "confirmedAt" : null,
+      "createdAt" : "2026-12-15T10:23:07.365Z",
+      "evidence" : [
+
+      ],
+      "id" : "m-ace5e9d4",
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:synthetic",
+        "level" : 1
+      },
+      "section" : "关系",
+      "sourceDays" : [
+        "2026-10-12"
+      ],
+      "text" : "陈晓是用户的博士导师，在东都大学信息学院",
+      "updatedAt" : "2026-12-15T10:23:07.365Z",
+      "userEditedAt" : null
+    },
+    {
+      "attributes" : {
+
+      },
+      "category" : "social",
+      "confirmedAt" : null,
+      "createdAt" : "2026-12-15T10:23:07.369Z",
+      "evidence" : [
+
+      ],
+      "id" : "m-cce7a86d",
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:synthetic",
+        "level" : 1
+      },
+      "section" : "关系",
+      "sourceDays" : [
+        "2026-10-12"
+      ],
+      "text" : "Katherine Liu 是「机器学习理论」课程的任课老师，邮箱前缀 kliu",
+      "updatedAt" : "2026-12-15T10:23:07.369Z",
+      "userEditedAt" : null
+    },
+    {
+      "attributes" : {
+
+      },
+      "category" : "social",
+      "confirmedAt" : null,
+      "createdAt" : "2026-12-15T10:23:07.369Z",
+      "evidence" : [
+
+      ],
+      "id" : "m-4018ed7b",
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:synthetic",
+        "level" : 1
+      },
+      "section" : "关系",
+      "sourceDays" : [
+        "2026-10-12"
+      ],
+      "text" : "林溪是同一个研究室的同学，负责评测脚本",
+      "updatedAt" : "2026-12-15T10:23:07.369Z",
+      "userEditedAt" : null
+    },
+    {
+      "attributes" : {
+
+      },
+      "category" : "social",
+      "confirmedAt" : null,
+      "createdAt" : "2026-12-15T10:23:07.368Z",
+      "evidence" : [
+
+      ],
+      "id" : "m-74c832f5",
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:synthetic",
+        "level" : 1
+      },
+      "section" : "约定",
+      "sourceDays" : [
+        "2026-10-12"
+      ],
+      "text" : "与导师陈晓约定每两周的周二下午开一次进度会",
+      "updatedAt" : "2026-12-15T10:23:07.368Z",
+      "userEditedAt" : null
+    },
+    {
+      "attributes" : {
+
+      },
+      "category" : "social",
+      "confirmedAt" : null,
+      "createdAt" : "2026-12-15T10:23:07.369Z",
+      "evidence" : [
+
+      ],
+      "id" : "m-d6ec55ac",
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:synthetic",
+        "level" : 1
+      },
+      "section" : "约定",
+      "sourceDays" : [
+        "2026-10-12"
+      ],
+      "text" : "答应刘老师（机器学习理论课）在 11 月 20 日前提交报告选题",
+      "updatedAt" : "2026-12-15T10:23:07.369Z",
+      "userEditedAt" : null
+    },
+    {
+      "attributes" : {
+
+      },
+      "category" : "social",
+      "confirmedAt" : null,
+      "createdAt" : "2026-12-15T10:23:07.370Z",
+      "evidence" : [
+
+      ],
+      "id" : "m-ebc85595",
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:synthetic",
+        "level" : 1
+      },
+      "section" : "约定",
+      "sourceDays" : [
+        "2026-10-12"
+      ],
+      "text" : "小王说下周再联系",
+      "updatedAt" : "2026-12-15T10:23:07.370Z",
+      "userEditedAt" : null
+    },
+    {
+      "attributes" : {
+
+      },
+      "category" : "social",
+      "confirmedAt" : null,
+      "createdAt" : "2026-12-15T10:23:07.368Z",
+      "evidence" : [
+
+      ],
+      "id" : "m-08f6e308",
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:synthetic",
+        "level" : 1
+      },
+      "section" : "重要交流",
+      "sourceDays" : [
+        "2026-10-12"
+      ],
+      "text" : "陈晓（青叶牙科的医生）建议半年后复查智齿",
+      "updatedAt" : "2026-12-15T10:23:07.368Z",
+      "userEditedAt" : null
+    },
+    {
+      "attributes" : {
+
+      },
+      "category" : "social",
+      "confirmedAt" : null,
+      "createdAt" : "2026-12-15T10:23:07.369Z",
+      "evidence" : [
+
+      ],
+      "id" : "m-1458a9d9",
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:synthetic",
+        "level" : 1
+      },
+      "section" : "重要交流",
+      "sourceDays" : [
+        "2026-10-12"
+      ],
+      "text" : "Kate 在课后说期末报告可以两人一组（来自 kliu 的邮件确认了这一点）",
+      "updatedAt" : "2026-12-15T10:23:07.369Z",
+      "userEditedAt" : null
+    },
+    {
+      "attributes" : {
+
+      },
+      "category" : "social",
+      "confirmedAt" : null,
+      "createdAt" : "2026-12-15T10:23:07.369Z",
+      "evidence" : [
+
+      ],
+      "id" : "m-919e0d18",
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:synthetic",
+        "level" : 1
+      },
+      "section" : "重要交流",
+      "sourceDays" : [
+        "2026-10-12"
+      ],
+      "text" : "林溪与周远一起整理完了评测用的数据集，周远是隔壁研究室来合作的硕士生",
+      "updatedAt" : "2026-12-15T10:23:07.369Z",
+      "userEditedAt" : null
+    },
+    {
+      "attributes" : {
+
+      },
+      "category" : "social",
+      "confirmedAt" : null,
+      "createdAt" : "2026-12-15T10:23:07.370Z",
+      "evidence" : [
+
+      ],
+      "id" : "m-efa6f90a",
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:synthetic",
+        "level" : 1
+      },
+      "section" : "重要交流",
+      "sourceDays" : [
+        "2026-10-12"
+      ],
+      "text" : "读到一篇报道：某芯片公司首席执行官韩立群宣布下一代产品延期",
+      "updatedAt" : "2026-12-15T10:23:07.370Z",
+      "userEditedAt" : null
+    },
+    {
+      "attributes" : {
+
+      },
+      "category" : "health",
+      "confirmedAt" : null,
+      "createdAt" : "2026-12-15T10:23:07.368Z",
+      "evidence" : [
+
+      ],
+      "id" : "m-444bd0a5",
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:synthetic",
+        "level" : 1
+      },
+      "section" : "就医",
+      "sourceDays" : [
+        "2026-10-12"
+      ],
+      "text" : "在青叶牙科由陈晓医生拔了右下智齿，术后一周复诊",
+      "updatedAt" : "2026-12-15T10:23:07.368Z",
+      "userEditedAt" : null
+    }
+  ],
+  "notes" : [
+
+  ],
+  "people" : [
+
+  ],
+  "version" : 1
+}

@@ -1,0 +1,777 @@
+{
+  "activities" : [
+    {
+      "apps" : [
+        "com.apple.dt.Xcode"
+      ],
+      "category" : "work",
+      "confidence" : 0.88,
+      "createdAt" : "2026-12-15T10:23:06.258Z",
+      "day" : "2026-11-07",
+      "end" : "2026-11-07T01:30:00.000Z",
+      "evidence" : [
+
+      ],
+      "id" : "687A25A4-4ED0-546E-9486-9B0ECAD6FE8C",
+      "origin" : "legacy:extraction",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "start" : "2026-11-07T00:00:00.000Z",
+      "status" : "closed",
+      "summary" : "Xcode でローカルの変更キューを書き、ネットワーク復帰後に順番にアップロードするようにした。",
+      "title" : "Lumen のオフライン同期キューを実装",
+      "updatedAt" : "2026-12-15T10:23:06.258Z",
+      "userEditedAt" : null
+    },
+    {
+      "apps" : [
+        "com.tinyspeck.slackmacgap"
+      ],
+      "category" : "communication",
+      "confidence" : 0.88,
+      "createdAt" : "2026-12-15T10:23:06.259Z",
+      "day" : "2026-11-07",
+      "end" : "2026-11-07T01:45:00.000Z",
+      "evidence" : [
+
+      ],
+      "id" : "E2257C73-EE17-5FA1-959A-D3FDBB8A344A",
+      "origin" : "legacy:extraction",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "start" : "2026-11-07T01:30:00.000Z",
+      "status" : "closed",
+      "summary" : "競合したときにどちらを優先するかを Slack で話し合った。",
+      "title" : "共同研究者と同期プロトコルの詳細を確認",
+      "updatedAt" : "2026-12-15T10:23:06.259Z",
+      "userEditedAt" : null
+    },
+    {
+      "apps" : [
+        "com.apple.dt.Xcode",
+        "com.apple.Terminal"
+      ],
+      "category" : "work",
+      "confidence" : 0.88,
+      "createdAt" : "2026-12-15T10:23:06.259Z",
+      "day" : "2026-11-07",
+      "end" : "2026-11-07T03:10:00.000Z",
+      "evidence" : [
+
+      ],
+      "id" : "F60FB5ED-CD30-5E74-B4B7-4FA9659ED557",
+      "origin" : "legacy:extraction",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "start" : "2026-11-07T01:45:00.000Z",
+      "status" : "closed",
+      "summary" : "タイムゾーンをまたぐタイムスタンプ比較が原因と特定し、ユニットテストを追加した。",
+      "title" : "競合マージのタイムスタンプ比較のバグを修正",
+      "updatedAt" : "2026-12-15T10:23:06.259Z",
+      "userEditedAt" : null
+    },
+    {
+      "apps" : [
+
+      ],
+      "category" : "idle",
+      "confidence" : 0.6,
+      "createdAt" : "2026-12-15T10:23:06.259Z",
+      "day" : "2026-11-07",
+      "end" : "2026-11-07T04:20:00.000Z",
+      "evidence" : [
+
+      ],
+      "id" : "0A4B9CBE-682D-5B61-8562-804B20F0D1D4",
+      "origin" : "legacy:extraction",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "start" : "2026-11-07T03:10:00.000Z",
+      "status" : "closed",
+      "summary" : "",
+      "title" : "離席",
+      "updatedAt" : "2026-12-15T10:23:06.259Z",
+      "userEditedAt" : null
+    },
+    {
+      "apps" : [
+        "com.apple.Safari"
+      ],
+      "category" : "research",
+      "confidence" : 0.88,
+      "createdAt" : "2026-12-15T10:23:06.260Z",
+      "day" : "2026-11-07",
+      "end" : "2026-11-07T05:20:00.000Z",
+      "evidence" : [
+
+      ],
+      "id" : "D0F26964-FF26-55D7-8E83-350552CFF378",
+      "origin" : "legacy:extraction",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "start" : "2026-11-07T04:20:00.000Z",
+      "status" : "closed",
+      "summary" : "Safari で競合のない複製データ型のサーベイを読み、メモを取った。",
+      "title" : "CRDT の論文を読む",
+      "updatedAt" : "2026-12-15T10:23:06.260Z",
+      "userEditedAt" : null
+    },
+    {
+      "apps" : [
+        "com.apple.Safari",
+        "com.apple.Notes"
+      ],
+      "category" : "research",
+      "confidence" : 0.88,
+      "createdAt" : "2026-12-15T10:23:06.260Z",
+      "day" : "2026-11-07",
+      "end" : "2026-11-07T06:00:00.000Z",
+      "evidence" : [
+
+      ],
+      "id" : "A9049957-60FD-5388-9F37-D1B8D312025B",
+      "origin" : "legacy:extraction",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "start" : "2026-11-07T05:20:00.000Z",
+      "status" : "closed",
+      "summary" : "両方の長所と短所を整理し、Android に対応するため CloudKit をやめることにした。",
+      "title" : "CloudKit と自前の同期サービスを比較",
+      "updatedAt" : "2026-12-15T10:23:06.260Z",
+      "userEditedAt" : null
+    },
+    {
+      "apps" : [
+        "com.microsoft.VSCode"
+      ],
+      "category" : "work",
+      "confidence" : 0.88,
+      "createdAt" : "2026-12-15T10:23:06.260Z",
+      "day" : "2026-11-07",
+      "end" : "2026-11-07T07:15:00.000Z",
+      "evidence" : [
+
+      ],
+      "id" : "C51D053F-D78E-5D03-92E2-4C7D0F480B86",
+      "origin" : "legacy:extraction",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "start" : "2026-11-07T06:00:00.000Z",
+      "status" : "closed",
+      "summary" : "VS Code でグリッドレイアウトに変え、メンバー一覧を更新した。",
+      "title" : "研究室サイトのトップページのレイアウトを作り直す",
+      "updatedAt" : "2026-12-15T10:23:06.260Z",
+      "userEditedAt" : null
+    },
+    {
+      "apps" : [
+        "com.apple.mail"
+      ],
+      "category" : "communication",
+      "confidence" : 0.88,
+      "createdAt" : "2026-12-15T10:23:06.260Z",
+      "day" : "2026-11-07",
+      "end" : "2026-11-07T07:40:00.000Z",
+      "evidence" : [
+
+      ],
+      "id" : "EF0BA4D7-7A5A-51DE-B343-8A8A4DA883DA",
+      "origin" : "legacy:extraction",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "start" : "2026-11-07T07:15:00.000Z",
+      "status" : "closed",
+      "summary" : "来週のゼミの日時を確認し、進捗メモを添付した。",
+      "title" : "指導教員のメールに返信",
+      "updatedAt" : "2026-12-15T10:23:06.260Z",
+      "userEditedAt" : null
+    },
+    {
+      "apps" : [
+        "com.apple.Safari"
+      ],
+      "category" : "reading",
+      "confidence" : 0.88,
+      "createdAt" : "2026-12-15T10:23:06.261Z",
+      "day" : "2026-11-07",
+      "end" : "2026-11-07T08:15:00.000Z",
+      "evidence" : [
+
+      ],
+      "id" : "E1C2744E-09C5-5DB4-AD67-CDA4693FA62B",
+      "origin" : "legacy:extraction",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "start" : "2026-11-07T07:40:00.000Z",
+      "status" : "closed",
+      "summary" : "",
+      "title" : "Swift Forums で Observation に関する議論を読む",
+      "updatedAt" : "2026-12-15T10:23:06.261Z",
+      "userEditedAt" : null
+    },
+    {
+      "apps" : [
+        "com.apple.dt.Xcode",
+        "com.apple.Terminal"
+      ],
+      "category" : "work",
+      "confidence" : 0.88,
+      "createdAt" : "2026-12-15T10:23:06.261Z",
+      "day" : "2026-11-07",
+      "end" : "2026-11-07T08:35:00.000Z",
+      "evidence" : [
+
+      ],
+      "id" : "555BB0B3-89B5-51BF-BE4B-58AFCE054186",
+      "origin" : "legacy:extraction",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "start" : "2026-11-07T08:15:00.000Z",
+      "status" : "closed",
+      "summary" : "",
+      "title" : "今日の進捗をまとめてコードをコミット",
+      "updatedAt" : "2026-12-15T10:23:06.261Z",
+      "userEditedAt" : null
+    }
+  ],
+  "exportedAt" : "2027-01-15T08:00:00.000Z",
+  "format" : "amai-memory-export",
+  "memories" : [
+    {
+      "attributes" : {
+
+      },
+      "category" : "general",
+      "confirmedAt" : null,
+      "createdAt" : "2026-12-15T10:23:06.241Z",
+      "evidence" : [
+
+      ],
+      "id" : "m-cb9ed248",
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "section" : "仕事の概要",
+      "sourceDays" : [
+        "2026-10-20",
+        "2026-11-07"
+      ],
+      "text" : "クロスプラットフォームのノートアプリ Lumen を開発し、研究室のウェブサイトを管理している",
+      "updatedAt" : "2026-12-15T10:23:06.241Z",
+      "userEditedAt" : null
+    },
+    {
+      "attributes" : {
+
+      },
+      "category" : "general",
+      "confirmedAt" : null,
+      "createdAt" : "2026-12-15T10:23:06.242Z",
+      "evidence" : [
+
+      ],
+      "id" : "m-3b368e1b",
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "section" : "好み",
+      "sourceDays" : [
+        "2026-10-18"
+      ],
+      "text" : "夜にまとめてコードを書くことが多いようだ",
+      "updatedAt" : "2026-12-15T10:23:06.242Z",
+      "userEditedAt" : null
+    },
+    {
+      "attributes" : {
+
+      },
+      "category" : "general",
+      "confirmedAt" : null,
+      "createdAt" : "2026-12-15T10:23:06.242Z",
+      "evidence" : [
+
+      ],
+      "id" : "m-5dd0f954",
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "section" : "目標の概要",
+      "sourceDays" : [
+        "2026-10-02"
+      ],
+      "text" : "来年 Lumen のパブリックベータを公開する",
+      "updatedAt" : "2026-12-15T10:23:06.242Z",
+      "userEditedAt" : null
+    },
+    {
+      "attributes" : {
+
+      },
+      "category" : "work",
+      "confirmedAt" : null,
+      "createdAt" : "2026-12-15T10:23:06.245Z",
+      "evidence" : [
+
+      ],
+      "id" : "m-31ee44c2",
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "section" : "Lumen",
+      "sourceDays" : [
+        "2026-11-06"
+      ],
+      "text" : "〔決定〕Android に対応するため、CloudKit をやめて自前の同期サービスにする",
+      "updatedAt" : "2026-12-15T10:23:06.245Z",
+      "userEditedAt" : null
+    },
+    {
+      "attributes" : {
+
+      },
+      "category" : "work",
+      "confirmedAt" : null,
+      "createdAt" : "2026-12-15T10:23:06.245Z",
+      "evidence" : [
+
+      ],
+      "id" : "m-c751521d",
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "section" : "Lumen",
+      "sourceDays" : [
+        "2026-11-05",
+        "2026-11-06"
+      ],
+      "text" : "オフライン同期の競合マージを開発中で、タイムスタンプ比較のバグを修正した",
+      "updatedAt" : "2026-12-15T10:23:06.245Z",
+      "userEditedAt" : null
+    },
+    {
+      "attributes" : {
+
+      },
+      "category" : "work",
+      "confirmedAt" : null,
+      "createdAt" : "2026-12-15T10:23:06.245Z",
+      "evidence" : [
+
+      ],
+      "id" : "m-afbf9b63",
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "section" : "Lumen",
+      "sourceDays" : [
+        "2026-11-07"
+      ],
+      "text" : "〔未解決〕ノートを書き出すときの添付ファイルのパスをどう扱うか",
+      "updatedAt" : "2026-12-15T10:23:06.245Z",
+      "userEditedAt" : null
+    },
+    {
+      "attributes" : {
+
+      },
+      "category" : "work",
+      "confirmedAt" : null,
+      "createdAt" : "2026-12-15T10:23:06.246Z",
+      "evidence" : [
+
+      ],
+      "id" : "m-260d5fe8",
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "section" : "Lumen Lab ウェブサイト",
+      "sourceDays" : [
+        "2026-11-07"
+      ],
+      "text" : "研究室サイトのトップページを刷新し、メンバー一覧を更新した",
+      "updatedAt" : "2026-12-15T10:23:06.246Z",
+      "userEditedAt" : null
+    },
+    {
+      "attributes" : {
+
+      },
+      "category" : "work",
+      "confirmedAt" : null,
+      "createdAt" : "2026-12-15T10:23:06.246Z",
+      "evidence" : [
+
+      ],
+      "id" : "m-c7b3b912",
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "section" : "Lumen Lab ウェブサイト",
+      "sourceDays" : [
+        "2026-11-07"
+      ],
+      "text" : "VS Code を約 2 時間半使用",
+      "updatedAt" : "2026-12-15T10:23:06.246Z",
+      "userEditedAt" : null
+    },
+    {
+      "attributes" : {
+
+      },
+      "category" : "work",
+      "confirmedAt" : null,
+      "createdAt" : "2026-12-15T10:23:06.246Z",
+      "evidence" : [
+
+      ],
+      "id" : "m-f3102527",
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "section" : "Orbit",
+      "sourceDays" : [
+        "2026-10-25",
+        "2026-11-09"
+      ],
+      "text" : "データのアノテーションツールを開発中で、一括アノテーション機能に着手した。これはウィンドウを狭めたときに文字が切れたりはみ出したりせず、正しく折り返されるかを確かめるための長めの記憶です。",
+      "updatedAt" : "2026-12-15T10:23:06.246Z",
+      "userEditedAt" : null
+    },
+    {
+      "attributes" : {
+
+      },
+      "category" : "goals",
+      "confirmedAt" : null,
+      "createdAt" : "2026-12-15T10:23:06.250Z",
+      "evidence" : [
+
+      ],
+      "id" : "m-7dfce4db",
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "section" : "決定",
+      "sourceDays" : [
+        "2026-11-12"
+      ],
+      "text" : "よく考えた結果、博士課程には進まず、卒業後に就職する",
+      "updatedAt" : "2026-12-15T10:23:06.250Z",
+      "userEditedAt" : null
+    },
+    {
+      "attributes" : {
+
+      },
+      "category" : "goals",
+      "confirmedAt" : null,
+      "createdAt" : "2026-12-15T10:23:06.249Z",
+      "evidence" : [
+
+      ],
+      "id" : "m-b71170d9",
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "section" : "計画",
+      "sourceDays" : [
+        "2026-10-12"
+      ],
+      "text" : "論文は CHI ではなく、来年 4 月の UIST に投稿し直す",
+      "updatedAt" : "2026-12-15T10:23:06.249Z",
+      "userEditedAt" : null
+    },
+    {
+      "attributes" : {
+
+      },
+      "category" : "health",
+      "confirmedAt" : null,
+      "createdAt" : "2026-12-15T10:23:06.251Z",
+      "evidence" : [
+
+      ],
+      "id" : "m-64fb115e",
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "section" : "気になること",
+      "sourceDays" : [
+        "2026-11-03"
+      ],
+      "text" : "最近ときどき胸が苦しく、来月健康診断を受けるつもり",
+      "updatedAt" : "2026-12-15T10:23:06.251Z",
+      "userEditedAt" : null
+    },
+    {
+      "attributes" : {
+
+      },
+      "category" : "health",
+      "confirmedAt" : null,
+      "createdAt" : "2026-12-15T10:23:06.252Z",
+      "evidence" : [
+
+      ],
+      "id" : "m-56a1c0fc",
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "section" : "運動と食事",
+      "sourceDays" : [
+        "2026-10-22"
+      ],
+      "text" : "最近は週 3 回、1 回 40 分ほど泳いでいる",
+      "updatedAt" : "2026-12-15T10:23:06.252Z",
+      "userEditedAt" : null
+    },
+    {
+      "attributes" : {
+        "amount" : "1200000",
+        "asof" : "2026-10-20",
+        "cur" : "JPY"
+      },
+      "category" : "finance",
+      "confirmedAt" : null,
+      "createdAt" : "2026-12-15T10:23:06.254Z",
+      "evidence" : [
+
+      ],
+      "id" : "m-19ff3309",
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "section" : "投資",
+      "sourceDays" : [
+        "2026-10-20"
+      ],
+      "text" : "証券口座は 2026-10-20 時点で約 1200000 円〔1200000 JPY〕",
+      "updatedAt" : "2026-12-15T10:23:06.254Z",
+      "userEditedAt" : null
+    },
+    {
+      "attributes" : {
+        "amount" : "85000",
+        "cur" : "JPY",
+        "txn" : "2026-10-20"
+      },
+      "category" : "finance",
+      "confirmedAt" : null,
+      "createdAt" : "2026-12-15T10:23:06.254Z",
+      "evidence" : [
+
+      ],
+      "id" : "m-da6545b8",
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "section" : "支出",
+      "sourceDays" : [
+        "2026-10-20"
+      ],
+      "text" : "11 月分の家賃 85000 円を 2026-10-20 に支払った〔85000 JPY〕",
+      "updatedAt" : "2026-12-15T10:23:06.254Z",
+      "userEditedAt" : null
+    },
+    {
+      "attributes" : {
+        "amount" : "45000",
+        "cur" : "JPY",
+        "txn" : "2026-11-06"
+      },
+      "category" : "finance",
+      "confirmedAt" : null,
+      "createdAt" : "2026-12-15T10:23:06.254Z",
+      "evidence" : [
+
+      ],
+      "id" : "m-660ae2ed",
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "section" : "支出",
+      "sourceDays" : [
+        "2026-11-06"
+      ],
+      "text" : "研究室の学会参加費 45000 円を立て替え、来月精算予定（取引日 2026-11-06）〔45000 JPY〕",
+      "updatedAt" : "2026-12-15T10:23:06.254Z",
+      "userEditedAt" : null
+    }
+  ],
+  "notes" : [
+    {
+      "body" : "アクティブ 6 時間 10 分（仕事 4 時間 30 分 · 調査 1 時間 40 分）、09:00–18:20。\n\n主に Lumen の同期機能と研究室サイトの刷新を進めた（合成データ）。\n\n- CloudKit をやめて自前の同期サービスにすると決めた\n- サイトのトップページのレイアウトを作り直した\n",
+      "createdAt" : "2026-12-15T10:23:06.256Z",
+      "id" : "n-008b38a4",
+      "isDayDigest" : true,
+      "origin" : "import:digest",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "scope" : "daily:2026-11-06",
+      "updatedAt" : "2026-12-15T10:23:06.256Z"
+    },
+    {
+      "body" : "- 09:00–12:10 Lumen のオフライン同期を実装 <!-- seg:A conf:0.90 src:eval -->\n",
+      "createdAt" : "2026-12-15T10:23:06.256Z",
+      "id" : "n-0ca65055",
+      "isDayDigest" : false,
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "scope" : "daily:2026-11-06",
+      "updatedAt" : "2026-12-15T10:23:06.256Z"
+    },
+    {
+      "body" : "アクティブ 7 時間 25 分（仕事 4 時間 30 分 · 調査 1 時間 40 分 · 連絡 40 分 · 読書 35 分）、09:00–17:35。\n\n主に Lumen の同期機能と研究室サイトの刷新を進めた（合成データ）。\n\n- CloudKit をやめて自前の同期サービスにすると決めた\n- サイトのトップページのレイアウトを作り直した\n",
+      "createdAt" : "2026-12-15T10:23:06.258Z",
+      "id" : "n-db14069b",
+      "isDayDigest" : true,
+      "origin" : "import:digest",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "scope" : "daily:2026-11-07",
+      "updatedAt" : "2026-12-15T10:23:06.258Z"
+    },
+    {
+      "body" : "- 09:00–10:30 Lumen のオフライン同期キューを実装 <!-- seg:687A25A4 conf:0.88 src:sample -->\n- 10:30–10:45 共同研究者と同期プロトコルの詳細を確認 <!-- seg:E2257C73 conf:0.88 src:sample -->\n- 10:45–12:10 競合マージのタイムスタンプ比較のバグを修正 <!-- seg:F60FB5ED conf:0.88 src:sample -->\n- 13:20–14:20 CRDT の論文を読む <!-- seg:D0F26964 conf:0.88 src:sample -->\n- 14:20–15:00 CloudKit と自前の同期サービスを比較 <!-- seg:A9049957 conf:0.88 src:sample -->\n- 15:00–16:15 研究室サイトのトップページのレイアウトを作り直す <!-- seg:C51D053F conf:0.88 src:sample -->\n- 16:15–16:40 指導教員のメールに返信 <!-- seg:EF0BA4D7 conf:0.88 src:sample -->\n- 16:40–17:15 Swift Forums で Observation に関する議論を読む <!-- seg:E1C2744E conf:0.88 src:sample -->\n- 17:15–17:35 今日の進捗をまとめてコードをコミット <!-- seg:555BB0B3 conf:0.88 src:sample -->\n",
+      "createdAt" : "2026-12-15T10:23:06.258Z",
+      "id" : "n-efb6adfa",
+      "isDayDigest" : false,
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "scope" : "daily:2026-11-07",
+      "updatedAt" : "2026-12-15T10:23:06.258Z"
+    },
+    {
+      "body" : "予算のルール：家賃以外の固定費は収入の 3 割以内に抑える（合成データ）。\n",
+      "createdAt" : "2026-12-15T10:23:06.255Z",
+      "id" : "n-7d7a2258",
+      "isDayDigest" : false,
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "scope" : "finance",
+      "updatedAt" : "2026-12-15T10:23:06.255Z"
+    },
+    {
+      "body" : "## 基本情報\nサンプルユーザー。大学の情報学の大学院生（合成データ）。\n",
+      "createdAt" : "2026-12-15T10:23:06.243Z",
+      "id" : "n-2697d35b",
+      "isDayDigest" : false,
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "scope" : "general",
+      "updatedAt" : "2026-12-15T10:23:06.243Z"
+    },
+    {
+      "body" : "1. 卒業後はそのまま就職する\n2. 日本語を日常会話レベルにする\n\n> これは自分で書いた引用です。\n\n```\nコードブロックの例\n```\n",
+      "createdAt" : "2026-12-15T10:23:06.250Z",
+      "id" : "n-adde068b",
+      "isDayDigest" : false,
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "scope" : "goals",
+      "updatedAt" : "2026-12-15T10:23:06.250Z"
+    },
+    {
+      "body" : "ここは自分で書いたプロジェクトのメモで、**Amai は変更しません**。\n\n- 毎週金曜日に進捗をまとめる\n- [設計ドキュメント](https://example.com)を参照\n  - 同期プロトコルの草案\n",
+      "createdAt" : "2026-12-15T10:23:06.248Z",
+      "id" : "n-7ff0583c",
+      "isDayDigest" : false,
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "scope" : "work",
+      "updatedAt" : "2026-12-15T10:23:06.248Z"
+    },
+    {
+      "body" : "## work/projects/old.md から移行\n\n古いファイルに手書きしていた内容。\n",
+      "createdAt" : "2026-12-15T10:23:06.248Z",
+      "id" : "n-d3aedc33",
+      "isDayDigest" : false,
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "scope" : "work",
+      "updatedAt" : "2026-12-15T10:23:06.248Z"
+    }
+  ],
+  "people" : [
+
+  ],
+  "version" : 1
+}

@@ -1,0 +1,823 @@
+{
+  "activities" : [
+    {
+      "apps" : [
+        "com.example.app"
+      ],
+      "category" : "work",
+      "confidence" : 0.88,
+      "createdAt" : "2026-12-15T10:23:06.343Z",
+      "day" : "2026-10-20",
+      "end" : "2026-10-20T01:30:00.000Z",
+      "evidence" : [
+
+      ],
+      "id" : "11111111-1111-4111-8111-111111111111",
+      "origin" : "legacy:extraction",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "start" : "2026-10-20T00:00:00.000Z",
+      "status" : "closed",
+      "summary" : "在编辑器里写协议文档。",
+      "title" : "编写同步协议草案",
+      "updatedAt" : "2026-12-15T10:23:06.343Z",
+      "userEditedAt" : null
+    },
+    {
+      "apps" : [
+        "com.example.app"
+      ],
+      "category" : "other",
+      "confidence" : 0.3,
+      "createdAt" : "2026-12-15T10:23:06.343Z",
+      "day" : "2026-10-20",
+      "end" : "2026-10-20T01:45:00.000Z",
+      "evidence" : [
+
+      ],
+      "id" : "22222222-2222-4222-8222-222222222222",
+      "origin" : "legacy:extraction",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "start" : "2026-10-20T01:30:00.000Z",
+      "status" : "closed",
+      "summary" : "",
+      "title" : "使用浏览器",
+      "updatedAt" : "2026-12-15T10:23:06.343Z",
+      "userEditedAt" : null
+    },
+    {
+      "apps" : [
+
+      ],
+      "category" : "other",
+      "confidence" : 0.75,
+      "createdAt" : "2026-12-15T10:23:06.343Z",
+      "day" : "2026-10-20",
+      "end" : "2026-10-20T02:05:00.000Z",
+      "evidence" : [
+
+      ],
+      "id" : "33333333-3333-4333-8333-333333333333",
+      "origin" : "legacy:extraction",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "start" : "2026-10-20T01:45:00.000Z",
+      "status" : "closed",
+      "summary" : "只在 Markdown 里留着。",
+      "title" : "片段数据里已经没有的条目",
+      "updatedAt" : "2026-12-15T10:23:06.343Z",
+      "userEditedAt" : null
+    },
+    {
+      "apps" : [
+        "com.example.app"
+      ],
+      "category" : "idle",
+      "confidence" : 0.8,
+      "createdAt" : "2026-12-15T10:23:06.343Z",
+      "day" : "2026-10-20",
+      "end" : "2026-10-20T04:00:00.000Z",
+      "evidence" : [
+
+      ],
+      "id" : "44444444-4444-4444-8444-444444444444",
+      "origin" : "legacy:extraction",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "start" : "2026-10-20T03:00:00.000Z",
+      "status" : "closed",
+      "summary" : "",
+      "title" : "离开",
+      "updatedAt" : "2026-12-15T10:23:06.343Z",
+      "userEditedAt" : null
+    },
+    {
+      "apps" : [
+        "com.example.app"
+      ],
+      "category" : "reading",
+      "confidence" : 0.66,
+      "createdAt" : "2026-12-15T10:23:06.345Z",
+      "day" : "2026-10-21",
+      "end" : "2026-10-21T15:20:00.000Z",
+      "evidence" : [
+
+      ],
+      "id" : "55555555-5555-4555-8555-555555555555",
+      "origin" : "legacy:extraction",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "start" : "2026-10-21T14:30:00.000Z",
+      "status" : "closed",
+      "summary" : "Read a paper about CRDTs (synthetic).",
+      "title" : "Late-night reading",
+      "updatedAt" : "2026-12-15T10:23:06.345Z",
+      "userEditedAt" : null
+    },
+    {
+      "apps" : [
+        "com.example.app"
+      ],
+      "category" : "research",
+      "confidence" : 0.495,
+      "createdAt" : "2026-12-15T10:23:06.347Z",
+      "day" : "2026-10-24",
+      "end" : "2026-10-23T23:55:00.000Z",
+      "evidence" : [
+
+      ],
+      "id" : "66666666-6666-4666-8666-666666666666",
+      "origin" : "legacy:extraction",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "start" : "2026-10-23T23:05:00.000Z",
+      "status" : "closed",
+      "summary" : "摘要第一行\r\n摘要第二行  ",
+      "title" : "标题里有 <!-- 注释符号 --> 与\n换行",
+      "updatedAt" : "2026-12-15T10:23:06.347Z",
+      "userEditedAt" : null
+    },
+    {
+      "apps" : [
+        "com.example.app"
+      ],
+      "category" : "reading",
+      "confidence" : 1,
+      "createdAt" : "2026-12-15T10:23:06.347Z",
+      "day" : "2026-10-24",
+      "end" : "2026-10-24T00:30:00.000Z",
+      "evidence" : [
+
+      ],
+      "id" : "77777777-7777-4777-8777-777777777777",
+      "origin" : "legacy:extraction",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "start" : "2026-10-24T00:00:00.000Z",
+      "status" : "closed",
+      "summary" : "",
+      "title" : "论文を読む（架空）",
+      "updatedAt" : "2026-12-15T10:23:06.347Z",
+      "userEditedAt" : null
+    },
+    {
+      "apps" : [
+        "com.example.app"
+      ],
+      "category" : "other",
+      "confidence" : 1,
+      "createdAt" : "2026-12-15T10:23:06.348Z",
+      "day" : "2026-10-25",
+      "end" : "2026-10-25T01:30:00.000Z",
+      "evidence" : [
+
+      ],
+      "id" : "88888888-8888-4888-8888-888888888888",
+      "origin" : "legacy:extraction",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "start" : "2026-10-25T01:00:00.000Z",
+      "status" : "closed",
+      "summary" : "",
+      "title" : "隐私跳过",
+      "updatedAt" : "2026-12-15T10:23:06.348Z",
+      "userEditedAt" : null
+    }
+  ],
+  "exportedAt" : "2027-01-15T08:00:00.000Z",
+  "format" : "amai-memory-export",
+  "memories" : [
+    {
+      "attributes" : {
+
+      },
+      "category" : "work",
+      "confirmedAt" : null,
+      "createdAt" : "2026-12-15T10:23:06.327Z",
+      "evidence" : [
+
+      ],
+      "id" : "m-39436a76",
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "section" : "Lumen",
+      "sourceDays" : [
+        "2026-10-19",
+        "2026-10-20"
+      ],
+      "text" : "完成同步协议草案",
+      "updatedAt" : "2026-12-15T10:23:06.327Z",
+      "userEditedAt" : null
+    },
+    {
+      "attributes" : {
+
+      },
+      "category" : "work",
+      "confirmedAt" : null,
+      "createdAt" : "2026-12-15T10:23:06.328Z",
+      "evidence" : [
+
+      ],
+      "id" : "m-9b32d384",
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "section" : "Lumen",
+      "sourceDays" : [
+        "2026-10-21"
+      ],
+      "text" : "被我改过文字的条目",
+      "updatedAt" : "2026-12-15T10:23:06.328Z",
+      "userEditedAt" : null
+    },
+    {
+      "attributes" : {
+
+      },
+      "category" : "work",
+      "confirmedAt" : null,
+      "createdAt" : "2026-12-15T10:23:06.328Z",
+      "evidence" : [
+
+      ],
+      "id" : "m-f39391f7",
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "section" : "Lumen",
+      "sourceDays" : [
+
+      ],
+      "text" : "去掉了注释的条目",
+      "updatedAt" : "2026-12-15T10:23:06.328Z",
+      "userEditedAt" : null
+    },
+    {
+      "attributes" : {
+        "txn" : "2026-10-20"
+      },
+      "category" : "work",
+      "confirmedAt" : null,
+      "createdAt" : "2026-12-15T10:23:06.328Z",
+      "evidence" : [
+
+      ],
+      "id" : "m-4a5c92a3",
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "section" : "Lumen Lab",
+      "sourceDays" : [
+        "2026-10-20"
+      ],
+      "text" : "字段顺序不规范",
+      "updatedAt" : "2026-12-15T10:23:06.328Z",
+      "userEditedAt" : null
+    },
+    {
+      "attributes" : {
+
+      },
+      "category" : "goals",
+      "confirmedAt" : null,
+      "createdAt" : "2026-12-15T10:23:06.332Z",
+      "evidence" : [
+
+      ],
+      "id" : "m-3f7bccb1",
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "section" : null,
+      "sourceDays" : [
+        "2026-10-11"
+      ],
+      "text" : "不属于任何小节的条目",
+      "updatedAt" : "2026-12-15T10:23:06.332Z",
+      "userEditedAt" : null
+    },
+    {
+      "attributes" : {
+
+      },
+      "category" : "goals",
+      "confirmedAt" : null,
+      "createdAt" : "2026-12-15T10:23:06.332Z",
+      "evidence" : [
+
+      ],
+      "id" : "m-a97242df",
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "section" : "Plans",
+      "sourceDays" : [
+        "2026-10-12"
+      ],
+      "text" : "明年投稿",
+      "updatedAt" : "2026-12-15T10:23:06.332Z",
+      "userEditedAt" : null
+    },
+    {
+      "attributes" : {
+
+      },
+      "category" : "goals",
+      "confirmedAt" : null,
+      "createdAt" : "2026-12-15T10:23:06.333Z",
+      "evidence" : [
+
+      ],
+      "id" : "m-848cab92",
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "section" : "决策",
+      "sourceDays" : [
+        "2026-10-15"
+      ],
+      "text" : "放弃第二专业",
+      "updatedAt" : "2026-12-15T10:23:06.333Z",
+      "userEditedAt" : null
+    },
+    {
+      "attributes" : {
+
+      },
+      "category" : "goals",
+      "confirmedAt" : null,
+      "createdAt" : "2026-12-15T10:23:06.332Z",
+      "evidence" : [
+
+      ],
+      "id" : "m-cb5879cb",
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "section" : "自定义小节",
+      "sourceDays" : [
+        "2026-10-13"
+      ],
+      "text" : "每周复盘一次",
+      "updatedAt" : "2026-12-15T10:23:06.332Z",
+      "userEditedAt" : null
+    },
+    {
+      "attributes" : {
+
+      },
+      "category" : "goals",
+      "confirmedAt" : null,
+      "createdAt" : "2026-12-15T10:23:06.333Z",
+      "evidence" : [
+
+      ],
+      "id" : "m-0fee1cf1",
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "section" : "计划",
+      "sourceDays" : [
+        "2026-10-16"
+      ],
+      "text" : "同一个小节换了语言又出现一次",
+      "updatedAt" : "2026-12-15T10:23:06.333Z",
+      "userEditedAt" : null
+    },
+    {
+      "attributes" : {
+
+      },
+      "category" : "goals",
+      "confirmedAt" : null,
+      "createdAt" : "2026-12-15T10:23:06.332Z",
+      "evidence" : [
+
+      ],
+      "id" : "m-21170aca",
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "section" : "長期目標",
+      "sourceDays" : [
+        "2026-10-14"
+      ],
+      "text" : "三年内完成学位",
+      "updatedAt" : "2026-12-15T10:23:06.332Z",
+      "userEditedAt" : null
+    },
+    {
+      "attributes" : {
+
+      },
+      "category" : "social",
+      "confirmedAt" : null,
+      "createdAt" : "2026-12-15T10:23:06.335Z",
+      "evidence" : [
+
+      ],
+      "id" : "m-7675d85c",
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "section" : "林溪",
+      "sourceDays" : [
+        "2026-10-18"
+      ],
+      "text" : "林溪是研究室的同学（虚构人物）",
+      "updatedAt" : "2026-12-15T10:23:06.335Z",
+      "userEditedAt" : null
+    },
+    {
+      "attributes" : {
+
+      },
+      "category" : "social",
+      "confirmedAt" : null,
+      "createdAt" : "2026-12-15T10:23:06.335Z",
+      "evidence" : [
+
+      ],
+      "id" : "m-2d7a72c1",
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "section" : "林溪",
+      "sourceDays" : [
+        "2026-10-19"
+      ],
+      "text" : "Shares a desk with 林溪 on Fridays",
+      "updatedAt" : "2026-12-15T10:23:06.335Z",
+      "userEditedAt" : null
+    },
+    {
+      "attributes" : {
+
+      },
+      "category" : "social",
+      "confirmedAt" : null,
+      "createdAt" : "2026-12-15T10:23:06.336Z",
+      "evidence" : [
+
+      ],
+      "id" : "m-bd1fee31",
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "section" : "田中",
+      "sourceDays" : [
+        "2026-10-20"
+      ],
+      "text" : "田中さんは共同研究者（架空の人物）",
+      "updatedAt" : "2026-12-15T10:23:06.336Z",
+      "userEditedAt" : null
+    },
+    {
+      "attributes" : {
+        "amount" : "120000",
+        "cur" : "JPY"
+      },
+      "category" : "finance",
+      "confirmedAt" : null,
+      "createdAt" : "2026-12-15T10:23:06.339Z",
+      "evidence" : [
+
+      ],
+      "id" : "m-a19fd1bd",
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "section" : "Income",
+      "sourceDays" : [
+        "2026-10-22"
+      ],
+      "text" : "Monthly stipend 120000 JPY",
+      "updatedAt" : "2026-12-15T10:23:06.339Z",
+      "userEditedAt" : null
+    },
+    {
+      "attributes" : {
+        "amount" : "85000",
+        "cur" : "JPY",
+        "txn" : "2026-10-20"
+      },
+      "category" : "finance",
+      "confirmedAt" : null,
+      "createdAt" : "2026-12-15T10:23:06.338Z",
+      "evidence" : [
+
+      ],
+      "id" : "m-f3ee618d",
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "section" : "支出",
+      "sourceDays" : [
+        "2026-10-20"
+      ],
+      "text" : "11 月房租 85000 日元〔85000 JPY〕",
+      "updatedAt" : "2026-12-15T10:23:06.338Z",
+      "userEditedAt" : null
+    },
+    {
+      "attributes" : {
+        "note" : "a b%"
+      },
+      "category" : "finance",
+      "confirmedAt" : null,
+      "createdAt" : "2026-12-15T10:23:06.339Z",
+      "evidence" : [
+
+      ],
+      "id" : "m-6b239af6",
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "section" : "支出",
+      "sourceDays" : [
+        "2026-10-21"
+      ],
+      "text" : "备注里有空格的条目",
+      "updatedAt" : "2026-12-15T10:23:06.339Z",
+      "userEditedAt" : null
+    }
+  ],
+  "notes" : [
+    {
+      "body" : "活跃 2 小时 5 分（工作 2 小时 5 分），09:00–11:05。\n\n主要在写同步协议。\n\n- 完成草案\n",
+      "createdAt" : "2026-12-15T10:23:06.342Z",
+      "id" : "n-8b7d3842",
+      "isDayDigest" : true,
+      "origin" : "import:digest",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "scope" : "daily:2026-10-20",
+      "updatedAt" : "2026-12-15T10:23:06.342Z"
+    },
+    {
+      "body" : "这一行是我在区块里随手写的\n",
+      "createdAt" : "2026-12-15T10:23:06.342Z",
+      "id" : "n-b07a54b5",
+      "isDayDigest" : false,
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "scope" : "daily:2026-10-20",
+      "updatedAt" : "2026-12-15T10:23:06.342Z"
+    },
+    {
+      "body" : "- 11:10–11:20 标识不是 UUID 的条目 <!-- seg:ABC conf:0.90 src:eval -->\n",
+      "createdAt" : "2026-12-15T10:23:06.342Z",
+      "id" : "n-3ae33b9e",
+      "isDayDigest" : false,
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "scope" : "daily:2026-10-20",
+      "updatedAt" : "2026-12-15T10:23:06.342Z"
+    },
+    {
+      "body" : "## 我的笔记\n\n今天身体不太舒服，下午去了医院。\r\n\r\n- 花了 3200 日元\n",
+      "createdAt" : "2026-12-15T10:23:06.342Z",
+      "id" : "n-6bc3f7f7",
+      "isDayDigest" : false,
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "scope" : "daily:2026-10-20",
+      "updatedAt" : "2026-12-15T10:23:06.342Z"
+    },
+    {
+      "body" : "这一天只有我自己写的话，没有标题，也没有区块。\n",
+      "createdAt" : "2026-12-15T10:23:06.345Z",
+      "id" : "n-39ef92a0",
+      "isDayDigest" : false,
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "scope" : "daily:2026-10-22",
+      "updatedAt" : "2026-12-15T10:23:06.345Z"
+    },
+    {
+      "body" : "活動 1 時間（架空のデータ）。\n",
+      "createdAt" : "2026-12-15T10:23:06.346Z",
+      "id" : "n-7b5b5166",
+      "isDayDigest" : true,
+      "origin" : "import:digest",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "scope" : "daily:2026-10-23",
+      "updatedAt" : "2026-12-15T10:23:06.346Z"
+    },
+    {
+      "body" : "﻿# 财务\n",
+      "createdAt" : "2026-12-15T10:23:06.340Z",
+      "id" : "n-1f655255",
+      "isDayDigest" : false,
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "scope" : "finance",
+      "updatedAt" : "2026-12-15T10:23:06.340Z"
+    },
+    {
+      "body" : "# 我的档案\n\n只有手写内容，没有系统区块。\n\n```\n没有合上的代码块\n",
+      "createdAt" : "2026-12-15T10:23:06.325Z",
+      "id" : "n-20ed6600",
+      "isDayDigest" : false,
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "scope" : "general",
+      "updatedAt" : "2026-12-15T10:23:06.325Z"
+    },
+    {
+      "body" : "下面是我记的格式示例：\n\n```markdown\n<!-- amai:memory:begin · 示例 -->\n- 这不是记忆 <!-- src:2026-01-01 -->\n<!-- amai:memory:end -->\n```\n",
+      "createdAt" : "2026-12-15T10:23:06.334Z",
+      "id" : "n-fef3a1de",
+      "isDayDigest" : false,
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "scope" : "goals",
+      "updatedAt" : "2026-12-15T10:23:06.334Z"
+    },
+    {
+      "body" : "我自己记的：最近睡得不好。\n\n## Amai 整理的记忆\n\n<!-- amai:memory:begin · x -->\n### 健康关注\n- 偶尔胸闷 <!-- src:2026-11-03 -->\n\n后面被我不小心删掉了结束标记\n",
+      "createdAt" : "2026-12-15T10:23:06.337Z",
+      "id" : "n-4d14e076",
+      "isDayDigest" : false,
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "scope" : "health",
+      "updatedAt" : "2026-12-15T10:23:06.337Z"
+    },
+    {
+      "body" : "写在区块后面的话。\n",
+      "createdAt" : "2026-12-15T10:23:06.336Z",
+      "id" : "n-098eea44",
+      "isDayDigest" : false,
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "scope" : "social",
+      "updatedAt" : "2026-12-15T10:23:06.336Z"
+    },
+    {
+      "body" : "手写的第一段，行尾有空格   \r\n\r\n\r\n\r\ncafé ｆｕｌｌ　ｗｉｄｔｈ 👩‍👩‍👧‍👦\n",
+      "createdAt" : "2026-12-15T10:23:06.329Z",
+      "id" : "n-75b48e24",
+      "isDayDigest" : false,
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "scope" : "work",
+      "updatedAt" : "2026-12-15T10:23:06.329Z"
+    },
+    {
+      "body" : "  - 嵌套的子条目，是我自己加的\n  - 第二个子条目\n",
+      "createdAt" : "2026-12-15T10:23:06.329Z",
+      "id" : "n-e4778858",
+      "isDayDigest" : false,
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "scope" : "work",
+      "updatedAt" : "2026-12-15T10:23:06.329Z"
+    },
+    {
+      "body" : "区块里的一段手写说明。\n\n还有第二段。\n",
+      "createdAt" : "2026-12-15T10:23:06.330Z",
+      "id" : "n-c88200ae",
+      "isDayDigest" : false,
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "scope" : "work",
+      "updatedAt" : "2026-12-15T10:23:06.330Z"
+    },
+    {
+      "body" : "- 完成同步协议草案 <!-- src:2026-10-22 -->\n- 注释里夹了别的文字 <!-- src:2026-10-22 这是我的备注 -->\n",
+      "createdAt" : "2026-12-15T10:23:06.330Z",
+      "id" : "n-d51ec7c9",
+      "isDayDigest" : false,
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "scope" : "work",
+      "updatedAt" : "2026-12-15T10:23:06.330Z"
+    },
+    {
+      "body" : "### 空的小节\n",
+      "createdAt" : "2026-12-15T10:23:06.330Z",
+      "id" : "n-cfaa2074",
+      "isDayDigest" : false,
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "scope" : "work",
+      "updatedAt" : "2026-12-15T10:23:06.330Z"
+    },
+    {
+      "body" : "## 我自己的备忘\n\n- 一\n  - 二\n\n\n末尾没有换行",
+      "createdAt" : "2026-12-15T10:23:06.330Z",
+      "id" : "n-8d9c1c55",
+      "isDayDigest" : false,
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "scope" : "work",
+      "updatedAt" : "2026-12-15T10:23:06.330Z"
+    }
+  ],
+  "people" : [
+
+  ],
+  "version" : 1
+}

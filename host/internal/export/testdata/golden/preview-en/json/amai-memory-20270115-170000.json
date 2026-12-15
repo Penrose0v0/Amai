@@ -1,0 +1,777 @@
+{
+  "activities" : [
+    {
+      "apps" : [
+        "com.apple.dt.Xcode"
+      ],
+      "category" : "work",
+      "confidence" : 0.88,
+      "createdAt" : "2026-12-15T10:23:06.198Z",
+      "day" : "2026-11-07",
+      "end" : "2026-11-07T01:30:00.000Z",
+      "evidence" : [
+
+      ],
+      "id" : "687A25A4-4ED0-546E-9486-9B0ECAD6FE8C",
+      "origin" : "legacy:extraction",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "start" : "2026-11-07T00:00:00.000Z",
+      "status" : "closed",
+      "summary" : "Wrote a local change queue in Xcode that uploads in order once the network is back.",
+      "title" : "Build the offline sync queue for Lumen",
+      "updatedAt" : "2026-12-15T10:23:06.198Z",
+      "userEditedAt" : null
+    },
+    {
+      "apps" : [
+        "com.tinyspeck.slackmacgap"
+      ],
+      "category" : "communication",
+      "confidence" : 0.88,
+      "createdAt" : "2026-12-15T10:23:06.198Z",
+      "day" : "2026-11-07",
+      "end" : "2026-11-07T01:45:00.000Z",
+      "evidence" : [
+
+      ],
+      "id" : "E2257C73-EE17-5FA1-959A-D3FDBB8A344A",
+      "origin" : "legacy:extraction",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "start" : "2026-11-07T01:30:00.000Z",
+      "status" : "closed",
+      "summary" : "Discussed on Slack which side wins when edits conflict.",
+      "title" : "Confirm sync protocol details with a collaborator",
+      "updatedAt" : "2026-12-15T10:23:06.198Z",
+      "userEditedAt" : null
+    },
+    {
+      "apps" : [
+        "com.apple.dt.Xcode",
+        "com.apple.Terminal"
+      ],
+      "category" : "work",
+      "confidence" : 0.88,
+      "createdAt" : "2026-12-15T10:23:06.198Z",
+      "day" : "2026-11-07",
+      "end" : "2026-11-07T03:10:00.000Z",
+      "evidence" : [
+
+      ],
+      "id" : "F60FB5ED-CD30-5E74-B4B7-4FA9659ED557",
+      "origin" : "legacy:extraction",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "start" : "2026-11-07T01:45:00.000Z",
+      "status" : "closed",
+      "summary" : "Traced it to comparing timestamps across time zones and added unit tests.",
+      "title" : "Fix the timestamp comparison bug in conflict merging",
+      "updatedAt" : "2026-12-15T10:23:06.198Z",
+      "userEditedAt" : null
+    },
+    {
+      "apps" : [
+
+      ],
+      "category" : "idle",
+      "confidence" : 0.6,
+      "createdAt" : "2026-12-15T10:23:06.199Z",
+      "day" : "2026-11-07",
+      "end" : "2026-11-07T04:20:00.000Z",
+      "evidence" : [
+
+      ],
+      "id" : "0A4B9CBE-682D-5B61-8562-804B20F0D1D4",
+      "origin" : "legacy:extraction",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "start" : "2026-11-07T03:10:00.000Z",
+      "status" : "closed",
+      "summary" : "",
+      "title" : "Idle",
+      "updatedAt" : "2026-12-15T10:23:06.199Z",
+      "userEditedAt" : null
+    },
+    {
+      "apps" : [
+        "com.apple.Safari"
+      ],
+      "category" : "research",
+      "confidence" : 0.88,
+      "createdAt" : "2026-12-15T10:23:06.199Z",
+      "day" : "2026-11-07",
+      "end" : "2026-11-07T05:20:00.000Z",
+      "evidence" : [
+
+      ],
+      "id" : "D0F26964-FF26-55D7-8E83-350552CFF378",
+      "origin" : "legacy:extraction",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "start" : "2026-11-07T04:20:00.000Z",
+      "status" : "closed",
+      "summary" : "Read a survey of conflict-free replicated data types in Safari and took notes.",
+      "title" : "Read papers on CRDTs",
+      "updatedAt" : "2026-12-15T10:23:06.199Z",
+      "userEditedAt" : null
+    },
+    {
+      "apps" : [
+        "com.apple.Safari",
+        "com.apple.Notes"
+      ],
+      "category" : "research",
+      "confidence" : 0.88,
+      "createdAt" : "2026-12-15T10:23:06.199Z",
+      "day" : "2026-11-07",
+      "end" : "2026-11-07T06:00:00.000Z",
+      "evidence" : [
+
+      ],
+      "id" : "A9049957-60FD-5388-9F37-D1B8D312025B",
+      "origin" : "legacy:extraction",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "start" : "2026-11-07T05:20:00.000Z",
+      "status" : "closed",
+      "summary" : "Listed the pros and cons of both and decided to drop CloudKit to support Android.",
+      "title" : "Compare CloudKit with a self-hosted sync service",
+      "updatedAt" : "2026-12-15T10:23:06.199Z",
+      "userEditedAt" : null
+    },
+    {
+      "apps" : [
+        "com.microsoft.VSCode"
+      ],
+      "category" : "work",
+      "confidence" : 0.88,
+      "createdAt" : "2026-12-15T10:23:06.199Z",
+      "day" : "2026-11-07",
+      "end" : "2026-11-07T07:15:00.000Z",
+      "evidence" : [
+
+      ],
+      "id" : "C51D053F-D78E-5D03-92E2-4C7D0F480B86",
+      "origin" : "legacy:extraction",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "start" : "2026-11-07T06:00:00.000Z",
+      "status" : "closed",
+      "summary" : "Switched to a grid layout in VS Code and updated the member list.",
+      "title" : "Rework the lab website's home page layout",
+      "updatedAt" : "2026-12-15T10:23:06.199Z",
+      "userEditedAt" : null
+    },
+    {
+      "apps" : [
+        "com.apple.mail"
+      ],
+      "category" : "communication",
+      "confidence" : 0.88,
+      "createdAt" : "2026-12-15T10:23:06.200Z",
+      "day" : "2026-11-07",
+      "end" : "2026-11-07T07:40:00.000Z",
+      "evidence" : [
+
+      ],
+      "id" : "EF0BA4D7-7A5A-51DE-B343-8A8A4DA883DA",
+      "origin" : "legacy:extraction",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "start" : "2026-11-07T07:15:00.000Z",
+      "status" : "closed",
+      "summary" : "Confirmed next week's group meeting time and attached a progress note.",
+      "title" : "Reply to advisor's email",
+      "updatedAt" : "2026-12-15T10:23:06.200Z",
+      "userEditedAt" : null
+    },
+    {
+      "apps" : [
+        "com.apple.Safari"
+      ],
+      "category" : "reading",
+      "confidence" : 0.88,
+      "createdAt" : "2026-12-15T10:23:06.200Z",
+      "day" : "2026-11-07",
+      "end" : "2026-11-07T08:15:00.000Z",
+      "evidence" : [
+
+      ],
+      "id" : "E1C2744E-09C5-5DB4-AD67-CDA4693FA62B",
+      "origin" : "legacy:extraction",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "start" : "2026-11-07T07:40:00.000Z",
+      "status" : "closed",
+      "summary" : "",
+      "title" : "Browse Swift Forums threads on Observation",
+      "updatedAt" : "2026-12-15T10:23:06.200Z",
+      "userEditedAt" : null
+    },
+    {
+      "apps" : [
+        "com.apple.dt.Xcode",
+        "com.apple.Terminal"
+      ],
+      "category" : "work",
+      "confidence" : 0.88,
+      "createdAt" : "2026-12-15T10:23:06.200Z",
+      "day" : "2026-11-07",
+      "end" : "2026-11-07T08:35:00.000Z",
+      "evidence" : [
+
+      ],
+      "id" : "555BB0B3-89B5-51BF-BE4B-58AFCE054186",
+      "origin" : "legacy:extraction",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "start" : "2026-11-07T08:15:00.000Z",
+      "status" : "closed",
+      "summary" : "",
+      "title" : "Wrap up today's progress and commit code",
+      "updatedAt" : "2026-12-15T10:23:06.200Z",
+      "userEditedAt" : null
+    }
+  ],
+  "exportedAt" : "2027-01-15T08:00:00.000Z",
+  "format" : "amai-memory-export",
+  "memories" : [
+    {
+      "attributes" : {
+
+      },
+      "category" : "general",
+      "confirmedAt" : null,
+      "createdAt" : "2026-12-15T10:23:06.181Z",
+      "evidence" : [
+
+      ],
+      "id" : "m-a8bf1d81",
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "section" : "Goals overview",
+      "sourceDays" : [
+        "2026-10-02"
+      ],
+      "text" : "Launch a public beta of Lumen next year",
+      "updatedAt" : "2026-12-15T10:23:06.181Z",
+      "userEditedAt" : null
+    },
+    {
+      "attributes" : {
+
+      },
+      "category" : "general",
+      "confirmedAt" : null,
+      "createdAt" : "2026-12-15T10:23:06.181Z",
+      "evidence" : [
+
+      ],
+      "id" : "m-33b4bf85",
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "section" : "Preferences",
+      "sourceDays" : [
+        "2026-10-18"
+      ],
+      "text" : "Seems to do most coding in the evening",
+      "updatedAt" : "2026-12-15T10:23:06.181Z",
+      "userEditedAt" : null
+    },
+    {
+      "attributes" : {
+
+      },
+      "category" : "general",
+      "confirmedAt" : null,
+      "createdAt" : "2026-12-15T10:23:06.180Z",
+      "evidence" : [
+
+      ],
+      "id" : "m-a7899ff4",
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "section" : "Work overview",
+      "sourceDays" : [
+        "2026-10-20",
+        "2026-11-07"
+      ],
+      "text" : "Building Lumen, a cross-platform notes app, and maintaining the lab website",
+      "updatedAt" : "2026-12-15T10:23:06.180Z",
+      "userEditedAt" : null
+    },
+    {
+      "attributes" : {
+
+      },
+      "category" : "work",
+      "confirmedAt" : null,
+      "createdAt" : "2026-12-15T10:23:06.184Z",
+      "evidence" : [
+
+      ],
+      "id" : "m-9a6a9328",
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "section" : "Lumen",
+      "sourceDays" : [
+        "2026-11-06"
+      ],
+      "text" : "[Decision] Dropped CloudKit for a self-hosted sync service, because Android support is needed",
+      "updatedAt" : "2026-12-15T10:23:06.184Z",
+      "userEditedAt" : null
+    },
+    {
+      "attributes" : {
+
+      },
+      "category" : "work",
+      "confirmedAt" : null,
+      "createdAt" : "2026-12-15T10:23:06.184Z",
+      "evidence" : [
+
+      ],
+      "id" : "m-921e3d64",
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "section" : "Lumen",
+      "sourceDays" : [
+        "2026-11-05",
+        "2026-11-06"
+      ],
+      "text" : "Working on conflict merging for offline sync; fixed a timestamp comparison bug",
+      "updatedAt" : "2026-12-15T10:23:06.184Z",
+      "userEditedAt" : null
+    },
+    {
+      "attributes" : {
+
+      },
+      "category" : "work",
+      "confirmedAt" : null,
+      "createdAt" : "2026-12-15T10:23:06.184Z",
+      "evidence" : [
+
+      ],
+      "id" : "m-a86c9819",
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "section" : "Lumen",
+      "sourceDays" : [
+        "2026-11-07"
+      ],
+      "text" : "[Open] How to handle attachment paths when exporting notes",
+      "updatedAt" : "2026-12-15T10:23:06.184Z",
+      "userEditedAt" : null
+    },
+    {
+      "attributes" : {
+
+      },
+      "category" : "work",
+      "confirmedAt" : null,
+      "createdAt" : "2026-12-15T10:23:06.185Z",
+      "evidence" : [
+
+      ],
+      "id" : "m-61ba511f",
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "section" : "Lumen Lab website",
+      "sourceDays" : [
+        "2026-11-07"
+      ],
+      "text" : "Reworked the lab website's home page and updated the member list",
+      "updatedAt" : "2026-12-15T10:23:06.185Z",
+      "userEditedAt" : null
+    },
+    {
+      "attributes" : {
+
+      },
+      "category" : "work",
+      "confirmedAt" : null,
+      "createdAt" : "2026-12-15T10:23:06.185Z",
+      "evidence" : [
+
+      ],
+      "id" : "m-959117dc",
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "section" : "Lumen Lab website",
+      "sourceDays" : [
+        "2026-11-07"
+      ],
+      "text" : "Used VS Code for about two and a half hours",
+      "updatedAt" : "2026-12-15T10:23:06.185Z",
+      "userEditedAt" : null
+    },
+    {
+      "attributes" : {
+
+      },
+      "category" : "work",
+      "confirmedAt" : null,
+      "createdAt" : "2026-12-15T10:23:06.185Z",
+      "evidence" : [
+
+      ],
+      "id" : "m-681466de",
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "section" : "Orbit",
+      "sourceDays" : [
+        "2026-10-25",
+        "2026-11-09"
+      ],
+      "text" : "Building a data labeling tool and has started on batch labeling. This is a deliberately long item to check that text wraps correctly when the window gets narrow instead of being cut off or overflowing.",
+      "updatedAt" : "2026-12-15T10:23:06.185Z",
+      "userEditedAt" : null
+    },
+    {
+      "attributes" : {
+
+      },
+      "category" : "goals",
+      "confirmedAt" : null,
+      "createdAt" : "2026-12-15T10:23:06.189Z",
+      "evidence" : [
+
+      ],
+      "id" : "m-c2230992",
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "section" : "Decisions",
+      "sourceDays" : [
+        "2026-11-12"
+      ],
+      "text" : "Decided not to pursue a PhD; will start working after graduation",
+      "updatedAt" : "2026-12-15T10:23:06.189Z",
+      "userEditedAt" : null
+    },
+    {
+      "attributes" : {
+
+      },
+      "category" : "goals",
+      "confirmedAt" : null,
+      "createdAt" : "2026-12-15T10:23:06.188Z",
+      "evidence" : [
+
+      ],
+      "id" : "m-797122e4",
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "section" : "Plans",
+      "sourceDays" : [
+        "2026-10-12"
+      ],
+      "text" : "Will submit the paper to UIST next April instead of CHI",
+      "updatedAt" : "2026-12-15T10:23:06.188Z",
+      "userEditedAt" : null
+    },
+    {
+      "attributes" : {
+
+      },
+      "category" : "health",
+      "confirmedAt" : null,
+      "createdAt" : "2026-12-15T10:23:06.191Z",
+      "evidence" : [
+
+      ],
+      "id" : "m-8f6493ee",
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "section" : "Exercise and diet",
+      "sourceDays" : [
+        "2026-10-22"
+      ],
+      "text" : "Swims three times a week lately, about 40 minutes each time",
+      "updatedAt" : "2026-12-15T10:23:06.191Z",
+      "userEditedAt" : null
+    },
+    {
+      "attributes" : {
+
+      },
+      "category" : "health",
+      "confirmedAt" : null,
+      "createdAt" : "2026-12-15T10:23:06.190Z",
+      "evidence" : [
+
+      ],
+      "id" : "m-70248e85",
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "section" : "Health concerns",
+      "sourceDays" : [
+        "2026-11-03"
+      ],
+      "text" : "Occasional chest tightness lately; plans a checkup next month",
+      "updatedAt" : "2026-12-15T10:23:06.190Z",
+      "userEditedAt" : null
+    },
+    {
+      "attributes" : {
+        "amount" : "85000",
+        "cur" : "JPY",
+        "txn" : "2026-10-20"
+      },
+      "category" : "finance",
+      "confirmedAt" : null,
+      "createdAt" : "2026-12-15T10:23:06.193Z",
+      "evidence" : [
+
+      ],
+      "id" : "m-85aab00c",
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "section" : "Expenses",
+      "sourceDays" : [
+        "2026-10-20"
+      ],
+      "text" : "Paid November rent of 85,000 yen on 2026-10-20 〔85000 JPY〕",
+      "updatedAt" : "2026-12-15T10:23:06.193Z",
+      "userEditedAt" : null
+    },
+    {
+      "attributes" : {
+        "amount" : "45000",
+        "cur" : "JPY",
+        "txn" : "2026-11-06"
+      },
+      "category" : "finance",
+      "confirmedAt" : null,
+      "createdAt" : "2026-12-15T10:23:06.193Z",
+      "evidence" : [
+
+      ],
+      "id" : "m-6d63f96e",
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "section" : "Expenses",
+      "sourceDays" : [
+        "2026-11-06"
+      ],
+      "text" : "Paid a 45,000 yen conference registration fee for the lab, to be reimbursed next month (transaction 2026-11-06) 〔45000 JPY〕",
+      "updatedAt" : "2026-12-15T10:23:06.193Z",
+      "userEditedAt" : null
+    },
+    {
+      "attributes" : {
+        "amount" : "1200000",
+        "asof" : "2026-10-20",
+        "cur" : "JPY"
+      },
+      "category" : "finance",
+      "confirmedAt" : null,
+      "createdAt" : "2026-12-15T10:23:06.193Z",
+      "evidence" : [
+
+      ],
+      "id" : "m-1a34335a",
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "section" : "Investments",
+      "sourceDays" : [
+        "2026-10-20"
+      ],
+      "text" : "Brokerage account was about 1,200,000 yen as of 2026-10-20 〔1200000 JPY〕",
+      "updatedAt" : "2026-12-15T10:23:06.193Z",
+      "userEditedAt" : null
+    }
+  ],
+  "notes" : [
+    {
+      "body" : "Active 6 h 10 min (Work 4 h 30 min · Research 1 h 40 min), 09:00–18:20.\n\nMostly worked on Lumen's sync feature and the lab website redesign (synthetic data).\n\n- Decided to drop CloudKit for a self-hosted sync service\n- Reworked the website home page layout\n",
+      "createdAt" : "2026-12-15T10:23:06.195Z",
+      "id" : "n-e5641480",
+      "isDayDigest" : true,
+      "origin" : "import:digest",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "scope" : "daily:2026-11-06",
+      "updatedAt" : "2026-12-15T10:23:06.195Z"
+    },
+    {
+      "body" : "- 09:00–12:10 Build offline sync for Lumen <!-- seg:A conf:0.90 src:eval -->\n",
+      "createdAt" : "2026-12-15T10:23:06.195Z",
+      "id" : "n-838fdc7c",
+      "isDayDigest" : false,
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "scope" : "daily:2026-11-06",
+      "updatedAt" : "2026-12-15T10:23:06.195Z"
+    },
+    {
+      "body" : "Active 7 h 25 min (Work 4 h 30 min · Research 1 h 40 min · Communication 40 min · Reading 35 min), 09:00–17:35.\n\nMostly worked on Lumen's sync feature and the lab website redesign (synthetic data).\n\n- Decided to drop CloudKit for a self-hosted sync service\n- Reworked the website home page layout\n",
+      "createdAt" : "2026-12-15T10:23:06.197Z",
+      "id" : "n-a27a4e7a",
+      "isDayDigest" : true,
+      "origin" : "import:digest",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "scope" : "daily:2026-11-07",
+      "updatedAt" : "2026-12-15T10:23:06.197Z"
+    },
+    {
+      "body" : "- 09:00–10:30 Build the offline sync queue for Lumen <!-- seg:687A25A4 conf:0.88 src:sample -->\n- 10:30–10:45 Confirm sync protocol details with a collaborator <!-- seg:E2257C73 conf:0.88 src:sample -->\n- 10:45–12:10 Fix the timestamp comparison bug in conflict merging <!-- seg:F60FB5ED conf:0.88 src:sample -->\n- 13:20–14:20 Read papers on CRDTs <!-- seg:D0F26964 conf:0.88 src:sample -->\n- 14:20–15:00 Compare CloudKit with a self-hosted sync service <!-- seg:A9049957 conf:0.88 src:sample -->\n- 15:00–16:15 Rework the lab website's home page layout <!-- seg:C51D053F conf:0.88 src:sample -->\n- 16:15–16:40 Reply to advisor's email <!-- seg:EF0BA4D7 conf:0.88 src:sample -->\n- 16:40–17:15 Browse Swift Forums threads on Observation <!-- seg:E1C2744E conf:0.88 src:sample -->\n- 17:15–17:35 Wrap up today's progress and commit code <!-- seg:555BB0B3 conf:0.88 src:sample -->\n",
+      "createdAt" : "2026-12-15T10:23:06.198Z",
+      "id" : "n-f41a53ab",
+      "isDayDigest" : false,
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "scope" : "daily:2026-11-07",
+      "updatedAt" : "2026-12-15T10:23:06.198Z"
+    },
+    {
+      "body" : "Budget rule: keep fixed costs other than rent under 30% of income (synthetic data).\n",
+      "createdAt" : "2026-12-15T10:23:06.194Z",
+      "id" : "n-17d7e7c1",
+      "isDayDigest" : false,
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "scope" : "finance",
+      "updatedAt" : "2026-12-15T10:23:06.194Z"
+    },
+    {
+      "body" : "## Basic information\nA sample user, a graduate student in informatics (synthetic data).\n",
+      "createdAt" : "2026-12-15T10:23:06.182Z",
+      "id" : "n-9e35569b",
+      "isDayDigest" : false,
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "scope" : "general",
+      "updatedAt" : "2026-12-15T10:23:06.182Z"
+    },
+    {
+      "body" : "1. Start working right after graduation\n2. Get my Japanese to everyday conversation level\n\n> This is a quote I wrote myself.\n\n```\nCode block example\n```\n",
+      "createdAt" : "2026-12-15T10:23:06.189Z",
+      "id" : "n-44a6894d",
+      "isDayDigest" : false,
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "scope" : "goals",
+      "updatedAt" : "2026-12-15T10:23:06.189Z"
+    },
+    {
+      "body" : "These are my own project notes. **Amai never changes them.**\n\n- Review progress every Friday\n- See the [design doc](https://example.com)\n  - Sync protocol draft\n",
+      "createdAt" : "2026-12-15T10:23:06.187Z",
+      "id" : "n-51f1d298",
+      "isDayDigest" : false,
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "scope" : "work",
+      "updatedAt" : "2026-12-15T10:23:06.187Z"
+    },
+    {
+      "body" : "## Migrated from work/projects/old.md\n\nHand-written notes from the old file.\n",
+      "createdAt" : "2026-12-15T10:23:06.187Z",
+      "id" : "n-9c6d7bba",
+      "isDayDigest" : false,
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "scope" : "work",
+      "updatedAt" : "2026-12-15T10:23:06.187Z"
+    }
+  ],
+  "people" : [
+
+  ],
+  "version" : 1
+}

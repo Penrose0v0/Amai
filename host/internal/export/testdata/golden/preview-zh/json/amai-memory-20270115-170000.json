@@ -1,0 +1,777 @@
+{
+  "activities" : [
+    {
+      "apps" : [
+        "com.apple.dt.Xcode"
+      ],
+      "category" : "work",
+      "confidence" : 0.88,
+      "createdAt" : "2026-12-15T10:23:06.135Z",
+      "day" : "2026-11-07",
+      "end" : "2026-11-07T01:30:00.000Z",
+      "evidence" : [
+
+      ],
+      "id" : "687A25A4-4ED0-546E-9486-9B0ECAD6FE8C",
+      "origin" : "legacy:extraction",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "start" : "2026-11-07T00:00:00.000Z",
+      "status" : "closed",
+      "summary" : "在 Xcode 中编写本地变更队列，网络恢复后按顺序上传。",
+      "title" : "实现 Lumen 的离线同步队列",
+      "updatedAt" : "2026-12-15T10:23:06.135Z",
+      "userEditedAt" : null
+    },
+    {
+      "apps" : [
+        "com.tinyspeck.slackmacgap"
+      ],
+      "category" : "communication",
+      "confidence" : 0.88,
+      "createdAt" : "2026-12-15T10:23:06.135Z",
+      "day" : "2026-11-07",
+      "end" : "2026-11-07T01:45:00.000Z",
+      "evidence" : [
+
+      ],
+      "id" : "E2257C73-EE17-5FA1-959A-D3FDBB8A344A",
+      "origin" : "legacy:extraction",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "start" : "2026-11-07T01:30:00.000Z",
+      "status" : "closed",
+      "summary" : "在 Slack 上讨论冲突时以哪一端为准。",
+      "title" : "与合作者确认同步协议细节",
+      "updatedAt" : "2026-12-15T10:23:06.135Z",
+      "userEditedAt" : null
+    },
+    {
+      "apps" : [
+        "com.apple.dt.Xcode",
+        "com.apple.Terminal"
+      ],
+      "category" : "work",
+      "confidence" : 0.88,
+      "createdAt" : "2026-12-15T10:23:06.135Z",
+      "day" : "2026-11-07",
+      "end" : "2026-11-07T03:10:00.000Z",
+      "evidence" : [
+
+      ],
+      "id" : "F60FB5ED-CD30-5E74-B4B7-4FA9659ED557",
+      "origin" : "legacy:extraction",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "start" : "2026-11-07T01:45:00.000Z",
+      "status" : "closed",
+      "summary" : "定位到跨时区时间戳比较的问题并补充单元测试。",
+      "title" : "修复冲突合并中的时间戳比较错误",
+      "updatedAt" : "2026-12-15T10:23:06.135Z",
+      "userEditedAt" : null
+    },
+    {
+      "apps" : [
+
+      ],
+      "category" : "idle",
+      "confidence" : 0.6,
+      "createdAt" : "2026-12-15T10:23:06.136Z",
+      "day" : "2026-11-07",
+      "end" : "2026-11-07T04:20:00.000Z",
+      "evidence" : [
+
+      ],
+      "id" : "0A4B9CBE-682D-5B61-8562-804B20F0D1D4",
+      "origin" : "legacy:extraction",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "start" : "2026-11-07T03:10:00.000Z",
+      "status" : "closed",
+      "summary" : "",
+      "title" : "空闲",
+      "updatedAt" : "2026-12-15T10:23:06.136Z",
+      "userEditedAt" : null
+    },
+    {
+      "apps" : [
+        "com.apple.Safari"
+      ],
+      "category" : "research",
+      "confidence" : 0.88,
+      "createdAt" : "2026-12-15T10:23:06.136Z",
+      "day" : "2026-11-07",
+      "end" : "2026-11-07T05:20:00.000Z",
+      "evidence" : [
+
+      ],
+      "id" : "D0F26964-FF26-55D7-8E83-350552CFF378",
+      "origin" : "legacy:extraction",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "start" : "2026-11-07T04:20:00.000Z",
+      "status" : "closed",
+      "summary" : "在 Safari 中阅读关于无冲突复制数据类型的综述，做了笔记。",
+      "title" : "阅读 CRDT 相关论文",
+      "updatedAt" : "2026-12-15T10:23:06.136Z",
+      "userEditedAt" : null
+    },
+    {
+      "apps" : [
+        "com.apple.Safari",
+        "com.apple.Notes"
+      ],
+      "category" : "research",
+      "confidence" : 0.88,
+      "createdAt" : "2026-12-15T10:23:06.136Z",
+      "day" : "2026-11-07",
+      "end" : "2026-11-07T06:00:00.000Z",
+      "evidence" : [
+
+      ],
+      "id" : "A9049957-60FD-5388-9F37-D1B8D312025B",
+      "origin" : "legacy:extraction",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "start" : "2026-11-07T05:20:00.000Z",
+      "status" : "closed",
+      "summary" : "整理两种方案的优缺点，最终决定放弃 CloudKit 以支持 Android。",
+      "title" : "比较 CloudKit 与自建同步服务",
+      "updatedAt" : "2026-12-15T10:23:06.136Z",
+      "userEditedAt" : null
+    },
+    {
+      "apps" : [
+        "com.microsoft.VSCode"
+      ],
+      "category" : "work",
+      "confidence" : 0.88,
+      "createdAt" : "2026-12-15T10:23:06.136Z",
+      "day" : "2026-11-07",
+      "end" : "2026-11-07T07:15:00.000Z",
+      "evidence" : [
+
+      ],
+      "id" : "C51D053F-D78E-5D03-92E2-4C7D0F480B86",
+      "origin" : "legacy:extraction",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "start" : "2026-11-07T06:00:00.000Z",
+      "status" : "closed",
+      "summary" : "在 VS Code 中改用网格布局，并更新成员列表。",
+      "title" : "重写实验室官网首页布局",
+      "updatedAt" : "2026-12-15T10:23:06.136Z",
+      "userEditedAt" : null
+    },
+    {
+      "apps" : [
+        "com.apple.mail"
+      ],
+      "category" : "communication",
+      "confidence" : 0.88,
+      "createdAt" : "2026-12-15T10:23:06.137Z",
+      "day" : "2026-11-07",
+      "end" : "2026-11-07T07:40:00.000Z",
+      "evidence" : [
+
+      ],
+      "id" : "EF0BA4D7-7A5A-51DE-B343-8A8A4DA883DA",
+      "origin" : "legacy:extraction",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "start" : "2026-11-07T07:15:00.000Z",
+      "status" : "closed",
+      "summary" : "确认下周组会时间并附上进度说明。",
+      "title" : "回复导师邮件",
+      "updatedAt" : "2026-12-15T10:23:06.137Z",
+      "userEditedAt" : null
+    },
+    {
+      "apps" : [
+        "com.apple.Safari"
+      ],
+      "category" : "reading",
+      "confidence" : 0.88,
+      "createdAt" : "2026-12-15T10:23:06.137Z",
+      "day" : "2026-11-07",
+      "end" : "2026-11-07T08:15:00.000Z",
+      "evidence" : [
+
+      ],
+      "id" : "E1C2744E-09C5-5DB4-AD67-CDA4693FA62B",
+      "origin" : "legacy:extraction",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "start" : "2026-11-07T07:40:00.000Z",
+      "status" : "closed",
+      "summary" : "",
+      "title" : "浏览 Swift Forums 上关于 Observation 的讨论",
+      "updatedAt" : "2026-12-15T10:23:06.137Z",
+      "userEditedAt" : null
+    },
+    {
+      "apps" : [
+        "com.apple.dt.Xcode",
+        "com.apple.Terminal"
+      ],
+      "category" : "work",
+      "confidence" : 0.88,
+      "createdAt" : "2026-12-15T10:23:06.137Z",
+      "day" : "2026-11-07",
+      "end" : "2026-11-07T08:35:00.000Z",
+      "evidence" : [
+
+      ],
+      "id" : "555BB0B3-89B5-51BF-BE4B-58AFCE054186",
+      "origin" : "legacy:extraction",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "start" : "2026-11-07T08:15:00.000Z",
+      "status" : "closed",
+      "summary" : "",
+      "title" : "整理今天的进度并提交代码",
+      "updatedAt" : "2026-12-15T10:23:06.137Z",
+      "userEditedAt" : null
+    }
+  ],
+  "exportedAt" : "2027-01-15T08:00:00.000Z",
+  "format" : "amai-memory-export",
+  "memories" : [
+    {
+      "attributes" : {
+
+      },
+      "category" : "general",
+      "confirmedAt" : null,
+      "createdAt" : "2026-12-15T10:23:06.117Z",
+      "evidence" : [
+
+      ],
+      "id" : "m-0758e8ae",
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "section" : "个人偏好",
+      "sourceDays" : [
+        "2026-10-18"
+      ],
+      "text" : "似乎习惯在晚上集中写代码",
+      "updatedAt" : "2026-12-15T10:23:06.117Z",
+      "userEditedAt" : null
+    },
+    {
+      "attributes" : {
+
+      },
+      "category" : "general",
+      "confirmedAt" : null,
+      "createdAt" : "2026-12-15T10:23:06.116Z",
+      "evidence" : [
+
+      ],
+      "id" : "m-a1438b4d",
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "section" : "工作概况",
+      "sourceDays" : [
+        "2026-10-20",
+        "2026-11-07"
+      ],
+      "text" : "正在开发跨平台笔记应用 Lumen，并维护实验室官网",
+      "updatedAt" : "2026-12-15T10:23:06.116Z",
+      "userEditedAt" : null
+    },
+    {
+      "attributes" : {
+
+      },
+      "category" : "general",
+      "confirmedAt" : null,
+      "createdAt" : "2026-12-15T10:23:06.117Z",
+      "evidence" : [
+
+      ],
+      "id" : "m-e8805cee",
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "section" : "目标概况",
+      "sourceDays" : [
+        "2026-10-02"
+      ],
+      "text" : "明年上线 Lumen 的公开测试版",
+      "updatedAt" : "2026-12-15T10:23:06.117Z",
+      "userEditedAt" : null
+    },
+    {
+      "attributes" : {
+
+      },
+      "category" : "work",
+      "confirmedAt" : null,
+      "createdAt" : "2026-12-15T10:23:06.121Z",
+      "evidence" : [
+
+      ],
+      "id" : "m-58cee409",
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "section" : "Lumen",
+      "sourceDays" : [
+        "2026-11-06"
+      ],
+      "text" : "〔决策〕放弃 CloudKit，改用自建同步服务，因为需要支持 Android",
+      "updatedAt" : "2026-12-15T10:23:06.121Z",
+      "userEditedAt" : null
+    },
+    {
+      "attributes" : {
+
+      },
+      "category" : "work",
+      "confirmedAt" : null,
+      "createdAt" : "2026-12-15T10:23:06.121Z",
+      "evidence" : [
+
+      ],
+      "id" : "m-0c381fb2",
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "section" : "Lumen",
+      "sourceDays" : [
+        "2026-11-05",
+        "2026-11-06"
+      ],
+      "text" : "在开发离线同步的冲突合并逻辑，修复了时间戳比较错误",
+      "updatedAt" : "2026-12-15T10:23:06.121Z",
+      "userEditedAt" : null
+    },
+    {
+      "attributes" : {
+
+      },
+      "category" : "work",
+      "confirmedAt" : null,
+      "createdAt" : "2026-12-15T10:23:06.121Z",
+      "evidence" : [
+
+      ],
+      "id" : "m-756d7d5a",
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "section" : "Lumen",
+      "sourceDays" : [
+        "2026-11-07"
+      ],
+      "text" : "〔待解决〕笔记导出时附件路径如何处理",
+      "updatedAt" : "2026-12-15T10:23:06.121Z",
+      "userEditedAt" : null
+    },
+    {
+      "attributes" : {
+
+      },
+      "category" : "work",
+      "confirmedAt" : null,
+      "createdAt" : "2026-12-15T10:23:06.121Z",
+      "evidence" : [
+
+      ],
+      "id" : "m-228c3f30",
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "section" : "Lumen Lab 官网",
+      "sourceDays" : [
+        "2026-11-07"
+      ],
+      "text" : "改版实验室官网首页并更新成员列表",
+      "updatedAt" : "2026-12-15T10:23:06.121Z",
+      "userEditedAt" : null
+    },
+    {
+      "attributes" : {
+
+      },
+      "category" : "work",
+      "confirmedAt" : null,
+      "createdAt" : "2026-12-15T10:23:06.122Z",
+      "evidence" : [
+
+      ],
+      "id" : "m-763861ad",
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "section" : "Lumen Lab 官网",
+      "sourceDays" : [
+        "2026-11-07"
+      ],
+      "text" : "使用 VS Code 约两个半小时",
+      "updatedAt" : "2026-12-15T10:23:06.122Z",
+      "userEditedAt" : null
+    },
+    {
+      "attributes" : {
+
+      },
+      "category" : "work",
+      "confirmedAt" : null,
+      "createdAt" : "2026-12-15T10:23:06.122Z",
+      "evidence" : [
+
+      ],
+      "id" : "m-33963e46",
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "section" : "Orbit",
+      "sourceDays" : [
+        "2026-10-25",
+        "2026-11-09"
+      ],
+      "text" : "搭建数据标注工具，已开始实现批量标注功能。这是一条比较长的记忆，用来检查窗口变窄时文字能否正常换行而不是被截断或者溢出到窗口外面。",
+      "updatedAt" : "2026-12-15T10:23:06.122Z",
+      "userEditedAt" : null
+    },
+    {
+      "attributes" : {
+
+      },
+      "category" : "goals",
+      "confirmedAt" : null,
+      "createdAt" : "2026-12-15T10:23:06.125Z",
+      "evidence" : [
+
+      ],
+      "id" : "m-8dedb470",
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "section" : "决策",
+      "sourceDays" : [
+        "2026-11-12"
+      ],
+      "text" : "想清楚了，不打算读博，毕业后直接工作",
+      "updatedAt" : "2026-12-15T10:23:06.125Z",
+      "userEditedAt" : null
+    },
+    {
+      "attributes" : {
+
+      },
+      "category" : "goals",
+      "confirmedAt" : null,
+      "createdAt" : "2026-12-15T10:23:06.125Z",
+      "evidence" : [
+
+      ],
+      "id" : "m-1ca95c3f",
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "section" : "计划",
+      "sourceDays" : [
+        "2026-10-12"
+      ],
+      "text" : "论文改投明年 4 月的 UIST，不投 CHI 了",
+      "updatedAt" : "2026-12-15T10:23:06.125Z",
+      "userEditedAt" : null
+    },
+    {
+      "attributes" : {
+
+      },
+      "category" : "health",
+      "confirmedAt" : null,
+      "createdAt" : "2026-12-15T10:23:06.127Z",
+      "evidence" : [
+
+      ],
+      "id" : "m-f2350feb",
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "section" : "健康关注",
+      "sourceDays" : [
+        "2026-11-03"
+      ],
+      "text" : "最近偶尔胸闷，打算下个月去做体检",
+      "updatedAt" : "2026-12-15T10:23:06.127Z",
+      "userEditedAt" : null
+    },
+    {
+      "attributes" : {
+
+      },
+      "category" : "health",
+      "confirmedAt" : null,
+      "createdAt" : "2026-12-15T10:23:06.127Z",
+      "evidence" : [
+
+      ],
+      "id" : "m-d4cf1b53",
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "section" : "运动与饮食",
+      "sourceDays" : [
+        "2026-10-22"
+      ],
+      "text" : "最近每周固定游泳三次，每次 40 分钟左右",
+      "updatedAt" : "2026-12-15T10:23:06.127Z",
+      "userEditedAt" : null
+    },
+    {
+      "attributes" : {
+        "amount" : "1200000",
+        "asof" : "2026-10-20",
+        "cur" : "JPY"
+      },
+      "category" : "finance",
+      "confirmedAt" : null,
+      "createdAt" : "2026-12-15T10:23:06.129Z",
+      "evidence" : [
+
+      ],
+      "id" : "m-1e5d50ea",
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "section" : "投资",
+      "sourceDays" : [
+        "2026-10-20"
+      ],
+      "text" : "证券账户截至 2026-10-20 大约 1200000 日元〔1200000 JPY〕",
+      "updatedAt" : "2026-12-15T10:23:06.129Z",
+      "userEditedAt" : null
+    },
+    {
+      "attributes" : {
+        "amount" : "85000",
+        "cur" : "JPY",
+        "txn" : "2026-10-20"
+      },
+      "category" : "finance",
+      "confirmedAt" : null,
+      "createdAt" : "2026-12-15T10:23:06.129Z",
+      "evidence" : [
+
+      ],
+      "id" : "m-8bba89ed",
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "section" : "支出",
+      "sourceDays" : [
+        "2026-10-20"
+      ],
+      "text" : "11 月房租 85000 日元，已于 2026-10-20 交了〔85000 JPY〕",
+      "updatedAt" : "2026-12-15T10:23:06.129Z",
+      "userEditedAt" : null
+    },
+    {
+      "attributes" : {
+        "amount" : "45000",
+        "cur" : "JPY",
+        "txn" : "2026-11-06"
+      },
+      "category" : "finance",
+      "confirmedAt" : null,
+      "createdAt" : "2026-12-15T10:23:06.129Z",
+      "evidence" : [
+
+      ],
+      "id" : "m-48a0950e",
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "section" : "支出",
+      "sourceDays" : [
+        "2026-11-06"
+      ],
+      "text" : "替实验室垫付了会议注册费 45000 日元，下个月报销（交易日 2026-11-06）〔45000 JPY〕",
+      "updatedAt" : "2026-12-15T10:23:06.129Z",
+      "userEditedAt" : null
+    }
+  ],
+  "notes" : [
+    {
+      "body" : "活跃 6 小时 10 分（工作 4 小时 30 分 · 研究 1 小时 40 分），09:00–18:20。\n\n主要在推进 Lumen 的同步功能与实验室官网改版（合成数据）。\n\n- 决定放弃 CloudKit，改用自建同步服务\n- 重写官网首页布局\n",
+      "createdAt" : "2026-12-15T10:23:06.132Z",
+      "id" : "n-90e7381f",
+      "isDayDigest" : true,
+      "origin" : "import:digest",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "scope" : "daily:2026-11-06",
+      "updatedAt" : "2026-12-15T10:23:06.132Z"
+    },
+    {
+      "body" : "- 09:00–12:10 实现 Lumen 的离线同步 <!-- seg:A conf:0.90 src:eval -->\n",
+      "createdAt" : "2026-12-15T10:23:06.132Z",
+      "id" : "n-af034fab",
+      "isDayDigest" : false,
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "scope" : "daily:2026-11-06",
+      "updatedAt" : "2026-12-15T10:23:06.132Z"
+    },
+    {
+      "body" : "活跃 7 小时 25 分（工作 4 小时 30 分 · 研究 1 小时 40 分 · 沟通 40 分 · 阅读 35 分），09:00–17:35。\n\n主要在推进 Lumen 的同步功能与实验室官网改版（合成数据）。\n\n- 决定放弃 CloudKit，改用自建同步服务\n- 重写官网首页布局\n",
+      "createdAt" : "2026-12-15T10:23:06.134Z",
+      "id" : "n-47ea6afe",
+      "isDayDigest" : true,
+      "origin" : "import:digest",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "scope" : "daily:2026-11-07",
+      "updatedAt" : "2026-12-15T10:23:06.134Z"
+    },
+    {
+      "body" : "- 09:00–10:30 实现 Lumen 的离线同步队列 <!-- seg:687A25A4 conf:0.88 src:sample -->\n- 10:30–10:45 与合作者确认同步协议细节 <!-- seg:E2257C73 conf:0.88 src:sample -->\n- 10:45–12:10 修复冲突合并中的时间戳比较错误 <!-- seg:F60FB5ED conf:0.88 src:sample -->\n- 13:20–14:20 阅读 CRDT 相关论文 <!-- seg:D0F26964 conf:0.88 src:sample -->\n- 14:20–15:00 比较 CloudKit 与自建同步服务 <!-- seg:A9049957 conf:0.88 src:sample -->\n- 15:00–16:15 重写实验室官网首页布局 <!-- seg:C51D053F conf:0.88 src:sample -->\n- 16:15–16:40 回复导师邮件 <!-- seg:EF0BA4D7 conf:0.88 src:sample -->\n- 16:40–17:15 浏览 Swift Forums 上关于 Observation 的讨论 <!-- seg:E1C2744E conf:0.88 src:sample -->\n- 17:15–17:35 整理今天的进度并提交代码 <!-- seg:555BB0B3 conf:0.88 src:sample -->\n",
+      "createdAt" : "2026-12-15T10:23:06.135Z",
+      "id" : "n-284a6475",
+      "isDayDigest" : false,
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "scope" : "daily:2026-11-07",
+      "updatedAt" : "2026-12-15T10:23:06.135Z"
+    },
+    {
+      "body" : "预算原则：每月房租以外的固定支出控制在收入的三成以内（合成数据）。\n",
+      "createdAt" : "2026-12-15T10:23:06.130Z",
+      "id" : "n-676005fe",
+      "isDayDigest" : false,
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "scope" : "finance",
+      "updatedAt" : "2026-12-15T10:23:06.130Z"
+    },
+    {
+      "body" : "## 基本信息\n示例用户，某大学信息学研究生（合成数据）。\n",
+      "createdAt" : "2026-12-15T10:23:06.118Z",
+      "id" : "n-66d7b29e",
+      "isDayDigest" : false,
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "scope" : "general",
+      "updatedAt" : "2026-12-15T10:23:06.118Z"
+    },
+    {
+      "body" : "1. 毕业后直接工作\n2. 把日语练到能日常对话\n\n> 这一段是我自己写的引用。\n\n```\n代码块示例\n```\n",
+      "createdAt" : "2026-12-15T10:23:06.126Z",
+      "id" : "n-a7a76062",
+      "isDayDigest" : false,
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "scope" : "goals",
+      "updatedAt" : "2026-12-15T10:23:06.126Z"
+    },
+    {
+      "body" : "这里是我自己写的项目笔记，**Amai 不会改动**。\n\n- 每周五整理一次进度\n- 参考 [设计文档](https://example.com)\n  - 同步协议草案\n",
+      "createdAt" : "2026-12-15T10:23:06.123Z",
+      "id" : "n-712f1775",
+      "isDayDigest" : false,
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "scope" : "work",
+      "updatedAt" : "2026-12-15T10:23:06.123Z"
+    },
+    {
+      "body" : "## 迁移自 work/projects/old.md\n\n旧文件里的手写内容。\n",
+      "createdAt" : "2026-12-15T10:23:06.123Z",
+      "id" : "n-8ede9a77",
+      "isDayDigest" : false,
+      "origin" : "import",
+      "privacy" : {
+        "basis" : "rule:migration",
+        "level" : null
+      },
+      "scope" : "work",
+      "updatedAt" : "2026-12-15T10:23:06.123Z"
+    }
+  ],
+  "people" : [
+
+  ],
+  "version" : 1
+}
