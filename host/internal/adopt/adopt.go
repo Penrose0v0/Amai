@@ -238,6 +238,23 @@ func Run(ctx context.Context, opts Options) (Report, error) {
 	case store.LineageAbsent:
 		// 全新安装：没有东西要接管。日志记成已提交（没有备份），之后的回滚只能撤回 schema。
 		if !ok || journal.State != StateCommitted {
+			// 新建数据库并写入设置：与接管时同一套导入（config.json 有就读它，没有就是 Swift 的缺省值——本机模型标签、
+			// 记忆目录作为导出目录等）。否则全新安装的 Host 设置表是空的，本机模型标签为空、不往记忆目录导出。
+			if err := os.MkdirAll(opts.DataDir, 0o700); err != nil {
+				return report, err
+			}
+			st, err := store.Open(ctx, opts.DataDir, store.Options{Logger: r.log, Now: opts.Now})
+			if err != nil {
+				return report, fmt.Errorf("adopt: create the database: %w", err)
+			}
+			imported, err := r.importSettings(ctx, st)
+			if closeErr := st.Close(); err == nil {
+				err = closeErr
+			}
+			if err != nil {
+				return report, fmt.Errorf("adopt: import settings: %w", err)
+			}
+			report.SettingsImported = imported
 			now := r.now().UTC()
 			j := Journal{State: StateCommitted, Phase: PhaseCommit, Fresh: true, HostVersion: opts.HostVersion,
 				StartedAt: now, UpdatedAt: now, CommittedAt: &now}

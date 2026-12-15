@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Penrose0v0/Amai/host/internal/llm/modelconfig"
 	"github.com/Penrose0v0/Amai/host/internal/store"
 )
 
@@ -331,6 +332,41 @@ func TestRun_FreshInstall(t *testing.T) {
 	}
 	if _, err := os.Stat(dir + "-adoption-backups"); err == nil {
 		t.Fatal("a fresh install made a backup")
+	}
+	// 全新安装同样按 Swift 的缺省值写好设置：本机模型标签不为空（没有给 Swift 根目录时没有导出目录）。
+	st, err := store.Open(ctxBg, dir, store.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	snap, _ := st.Settings(ctxBg)
+	_ = st.Close()
+	if snap.Version != 1 || snap.Settings.LocalModelTag != modelconfig.DefaultLocalModelTag {
+		t.Fatalf("version %d, %+v", snap.Version, snap.Settings)
+	}
+	// 再跑一次不改动 Host 自己的设置。
+	if again, err := Run(ctxBg, Options{DataDir: dir}); err != nil || again.SettingsImported {
+		t.Fatalf("%+v %v", again, err)
+	}
+}
+
+func TestRun_FreshInstallTakesTheAppConfig(t *testing.T) {
+	root := t.TempDir()
+	memory := filepath.Join(root, "memory")
+	writeFile(t, filepath.Join(root, "config.json"), `{"memory": {"root": "`+memory+`", "language": "ja"}, "observations": {"storesImages": false}}`)
+	dir := filepath.Join(root, "store")
+	report, err := Run(ctxBg, Options{DataDir: dir, SwiftRoot: root})
+	if err != nil || report.Outcome != OutcomeFresh || !report.SettingsImported {
+		t.Fatalf("%+v %v", report, err)
+	}
+	st, err := store.Open(ctxBg, dir, store.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	snap, _ := st.Settings(ctxBg)
+	_ = st.Close()
+	if snap.Settings.MemoryLanguage != "ja" || snap.Settings.StoresImages || snap.Settings.MemoryExportDirectory != memory ||
+		snap.Settings.LocalModelTag != modelconfig.DefaultLocalModelTag {
+		t.Fatalf("%+v", snap.Settings)
 	}
 }
 
