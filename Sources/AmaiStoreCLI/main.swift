@@ -13,6 +13,9 @@ import Foundation
 //   amai-store stats
 //   amai-store search <关键词> [--app <名称>] [--bundle <id>] [--hours <最近多少小时>] [--limit <n>] [--any]
 //   amai-store get <感知数据 id>
+//   amai-store overview --from <时间> --to <时间> [--budget N | --tokens N] [--principal …] [--timezone …] [--json]
+//   amai-store overview --cases <文件.jsonl>
+//                                           一段时间的感知概览（只读）；--json / --cases 打印渲染文本与结构化结果，供跨实现核对
 //   amai-store grants                       列出授权
 //   amai-store grant --principal mcp:<客户端名> --scope observation --level 1 [--confirm-sensitive] [--images]
 //   amai-store revoke --principal … --scope …
@@ -234,13 +237,9 @@ do {
         }
 
     case "overview":
-        // 与记忆生成 Agent 拿到的同一份概览（本机引擎的视角：L4 之外的全部）。用于调查概览选了什么、漏了什么。
-        guard let fromText = option("--from"), let toText = option("--to"),
-              let from = parseLocalTime(fromText), let to = parseLocalTime(toText), to > from
-        else { fail("用法：amai-store overview --store <目录> --from \"YYYY-MM-DD HH:MM\" --to \"YYYY-MM-DD HH:MM\" [--chars N]") }
-        let chars = option("--chars").flatMap(Int.init) ?? 6000
-        let overview = try await openStore(storePath).perceptionOverview(from: from, to: to, budget: .characters(chars), as: .onDevice("overview-cli"))
-        print(overview.rendered(timeZone: .current))
+        // 只读。缺省是记忆生成 Agent 拿到的同一份概览（本机引擎的视角：L4 之外的全部），用于调查概览选了什么、漏了什么；
+        // --json / --cases 另外打印结构化结果，供跨实现核对（见 OverviewCommand）。
+        try await OverviewCommand.run(store: try openStore(storePath), option: option, flag: flag)
 
     case "get":
         guard let id = arguments.first else { fail("用法：amai-store get <id>") }
