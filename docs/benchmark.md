@@ -426,6 +426,52 @@ K=1 的三条不是改造带来的：同一个二进制连跑三次，Hit@1 是 
 结论：Bridge 之后不依赖模型的测量（保留、可达性的概览与 K=5/10 检索、归属的前三项、隐私的泄漏与访问矩阵、压力曲线）两种驱动一致；
 存储增长量与检索耗时的差异来自 Go Host，按约定没有为了让数字一致去改 Host，记在这里待决定。
 
+**差异的来源（调查，2026-12-15，`1e2d867`）。** 同一份 workday 数据（`amai-bench run --scenario workday --item retention`，release 构建，
+两种驱动各一次），在 `ScenarioRunner.run` 返回之后把库目录复制出来（临时改动，没有提交），用系统的 `/usr/bin/sqlite3`（3.54.0）
+做 `wal_checkpoint(TRUNCATE)` 之后逐表比较 `dbstat`。两个库的页大小（4096）、`auto_vacuum`（0）、空闲页（0）相同；
+感知数据逐行比较，每一列的取值相同（`raw_ref` 除外，见下）。
+
+① 主库文件（Go 477 页对 Swift 358 页，+119 页）：
+
+| 来源 | 页数 | 说明 |
+|---|---|---|
+| `change_log` 与 `change_log_seq` | +67 | 迁移 0005 的变更日志：每条感知数据一行（种类、36 字符的标识、序号）外加按序号的索引。触发器只保留最近 10000 个序号，**有上限**（约 300 页），长时间运行时不随数据线性增长 |
+| `capture` 的设备与流字段，`capture_stream`、`capture_device_time` 两个索引 | +16 | 迁移 0002 的多设备字段（`device_id`、`stream_id`、`stream_seq`、`received_at`） |
+| `observation` | +7 | 三项相抵：`device_id`（+10.7 KB）；Host 不保存原始缓冲的引用，`raw_ref` 全为 NULL（−29 KB）；**整数值的 REAL 按 8 字节浮点存**（+46 KB，见下） |
+| 新表与它们的索引、`sqlite_schema` | 约 +26 | Host 才有的十几张表（设备、流、缺口、令牌、设置、迁移记录……）各占一页，`sqlite_schema` 多 6 页 |
+| `observation_wall_time`、`observation_context_time` | +2 | 索引里的 `wall_time` 同样是 8 字节浮点 |
+| `block_fts_data` | +1 | 见 ② |
+
+整数值的 REAL：Swift 写的库里 `observation.x/y/w/h` 1384 行全部按整数存（`visible_fraction` 1383/1384，`wall_time` 30/2132），
+Go 写的库里全部是 8 字节浮点（记录头的类型码 7）；读出来的值与 `typeof` 两边相同（都是 `real`）。最小复现：
+`CREATE TABLE b (id INTEGER PRIMARY KEY, x REAL); CREATE INDEX b_x ON b(x); INSERT INTO b VALUES (1, 25.0)`，
+系统 SQLite 3.54.0 与 Python 自带的 3.53.4 存为整数，`modernc.org/sqlite` v1.64.0（SQLite 3.54.1）存为浮点；表上**没有**索引时两边都存为整数。
+原因在 SQLite 本身：有索引时插入先经 `OP_Affinity` 套用列的亲和性，3.53.0 的 `OP_Affinity` 把 REAL 列里的整数值标成 IntReal（按整数存），
+上游主干把这一步改成只在 P5 非零时做，否则转成浮点；modernc v1.64.0 生成的 `OP_Affinity` 直接转成浮点。改成绑定 `int64` 也一样（同一条路径），
+Go 代码这一侧没有办法绕开。这是驱动内嵌的 SQLite 版本的行为，不是我们的建表或写入与 Swift 不一致；系统 SQLite 升级之后 Swift 一侧也可能变成这样。
+
+② 全文索引（+1 页，约 3%）：`fts5vocab` 统计两边相同（827 个词、19486 次出现）。差别在段的布局：结构记录里 Go 有 13 个段、写入计数 54，
+Swift 12 个段、53。对两份副本各做一次 `'optimize'` 之后都是 18 行、64014 字节，逐字节同样大小。索引内容一致，多出来的是一个还没有合并的小段。
+
+③ 检索的服务端耗时：同一个库（Host 写的 workday 库）、benchmark 的 10 个查询、同样的访问主体（本机引擎）与条数（处理器向存储层要 `size+1` = 11 条）：
+
+| 测的是什么 | 每次查询 |
+|---|---|
+| Go `Store.SearchObservations` 整段（`testing.B`，3 次） | 5.35–5.7 ms |
+| 只执行主查询（同一句 SQL，参数代成字面量），modernc | 4.76–4.84 ms |
+| 同一句 SQL，C 的 SQLite（Python 3.53.4 / `sqlite3` 命令行 3.54.0） | 2.6 ms / 2.6–2.7 ms（命令行含输出） |
+
+两边的查询计划（`EXPLAIN QUERY PLAN`，117 行）逐行相同，SQL 与 Swift 的 `searchObservations` 逐字对应。pprof：存储层的 CPU 几乎全部在
+`sqlite3_step` 里（`_sqlite3VdbeExec` 及其下的 B 树、排序、`walBeginReadTransaction` 的 `fcntl`），逐条读取内容块、摘录与大小写折叠合计不到 1%。
+所以差距是驱动固有的：同一句 SQL 在 modernc 上约是 C 的 1.85 倍；主查询之外的部分 Go 约 0.5–0.8 ms，与 Swift（3.3 ms 减去主查询约 2.6 ms）相当。
+请求的 context 可取消时 modernc 每条语句多起一个 goroutine 并装进度回调，实测对耗时没有影响（5.35 对 5.37 ms）。
+`pthread_cond_signal` 在 CPU 采样里占三成多，来自 `database/sql` 为每个事务与每个结果集起的 goroutine，在别的线程上，不在检索的关键路径上。
+
+④ 识别耗时（Host 驱动高约 30%）没有验证。
+
+结论：三项都没有改 Host 代码。① 的大头是 Host 的设计（多设备字段、变更日志，后者有上限），整数值 REAL 的 8 字节存储来自驱动内嵌的 SQLite 版本；
+② 是合并时机，内容一致；③ 是 modernc 的执行速度。
+
 ## 8. 运行
 
 ```sh
