@@ -1436,7 +1436,8 @@ flowchart LR
 的补写交给发件箱；不建 `ObservationBridge` / `WindowBatchIngest`，不做本机库的启动维护（完整性检查、L4 重检、孤儿清扫）与保留清理，
 也不做本机库里的来源交接与旧缓冲的读完（v0.2.x 升级上来、旧缓冲还没读完的安装要先关着开关读完）。原始缓冲的保留与清理不变（`RawSpool`）。
 删除时间段：原始缓冲、本机库里切换之前的数据（与开关关闭时相同）、发件箱、Host 依次删除，界面显示 Host 的结果。开关关闭时与以前完全相同。
-本机库仍然被打开：阶段 4 留下的 Markdown 导出与助手检索索引的清理还读它（导出会写台账），它们的去留随 §8.4 的接管一起定。
+开关打开时本机主数据库一律不打开（与 §8.8 的一体形态一致）：Markdown 导出与助手检索索引的清理是 Host 的后台任务（`export.markdown`、`recall.cleanup`，
+导出目录在接管时设为原来的记忆目录），删除时间段只删原始缓冲、发件箱与 Host 上的数据。
 
 *测试*（`Tests/AmaiHostIngestTests`，起真实的 Go Host 子进程，正式构建、记忆生成关闭；PATH 里没有 go 时跳过）：
 
@@ -1457,13 +1458,16 @@ flowchart LR
 
 *发现的差异与限制*
 
-- 同一批里两个面引用同一个图像文件（不同窗口、画面相同）时，Host 的暂存在第一次附图时就用掉了，第二个面回"缺图"，Client 于是再传一次：结果正确（两个面都有图像），
-  但多一次上传与一轮往返。要避免需要改 Host（暂存的图像在这一批的引用都附完之后再清），这次没有改。
+- 同一批里几个面引用同一个图像文件时，Host 把暂存的上传留到这一批最后一个引用才用掉（之前的复制一份），一次上传、一轮附完（2026-12-16 改，Go 测试
+  `TestImages_OneUploadReferencedByManySurfacesAttachesInOneRound`）。
 - 进程内的存储信任同一进程里的封装、不复检 L4；Host 复检。被篡改或规则落后的 Client 封装出的内容，两边的等级会不同（Host 更严，这是复检的目的）。
 - 事后识别经 Host 时，`DeferredCompletionOutcome.newBlocks` 恒为 0、附图的结果只能是"已保存 / 没保存"（同屏复用由 Host 判断），运行状态里的这两项计数与进程内不同；
   进程重启之后才来的附图没有文字可带，跳过（文字已经交出去了）。
 - 界面还没有显示发件箱的积压与"未同步到 Host"（§5.5 的故障表）；计数在 `Outbox.counts()` 与 `OutboxUploader.statistics`。
-- 是否保存画面仍读本机配置（`observations.storesImages`），没有改成以 Host 的 `GetRetention.stores_images` 为准。
+- 是否保存画面以 Host 的 `stores_images` 为准（`HostImagePolicy`，读 `AppModel` 的 Host 设置镜像、记在偏好里）：Host 不可达时沿用最近一次已知的值，
+  从未连上过时不保存（fail-closed）。采集总是把画面随批次交来（只在内存里），发件箱每批现定。
+- 打不开而改名留下的发件箱：任何一次时间段删除（本机删除与 Host 的墓碑）都整个删掉它们（无法按时间段处理），旁置超过 30 天也删除；日志只有个数。
+- 全新安装（没有 Swift 的库）时接管同样写入设置：本机模型标签按 `LocalInferenceBackend.defaultModelTag`、导出目录是记忆目录（之前设置表是空的）。
 - 没有在隔离实例上走查（采集、删除、重启），没有跑 Benchmark。
 
 #### 阶段 6：跨设备能力
@@ -1779,13 +1783,13 @@ flowchart LR
 
 ADR-0019 要求的是 Host 与 Client 是独立的程序、只经契约通信、可以分别部署与升级——子进程不违反它：Host 仍是独立的二进制，
 Client 只经 Unix socket 与契约访问它；"由谁启动"属于部署形态（§5.10）。独立形态（家用主机）由 Homebrew 登记 LaunchAgent（§7.10）。
-**代价**：App 退出时对外 MCP 不可用（`amai-mcp` 转发时连不上 Host）；v0.3 里 `amai-mcp` 在 App 退出后仍能读数据库。见"需要决定的问题"。
+App 退出后对外 MCP 仍然可用：`amai-mcp` 连不上 Host 时按需起一个只读的 Host（见下面的"App 不在时的对外 MCP"）。
 
 实现：`Sources/AmaiHostSupervisor`（库，可测试），`AppModel` 只做接线。开关 `hostReadPath` 打开、且没有显式给出 Host 的位置时
 （`hostLaunch` 缺省为 `managed`；显式给出 `hostSocket` / `hostDataDirectory` 时为 `external`，与阶段 4 相同），App：
 
-1. 不再打开主数据库（`Startup.hostOwnsDatabase`）：同一个文件不能由两个进程写。v0.2.x 的迁移仍由 Swift 的升级流程先完成。
-   **采集与入库在这种模式下没有接上**——它们依赖进程内的主数据库，经协议提交给 Host 是另一个子任务（发件箱）。
+1. 不再打开主数据库：同一个文件不能由两个进程写。v0.2.x 的迁移仍由 Swift 的升级流程先完成。开关打开时（一体形态或外部启动的 Host）一律如此；
+   采集经发件箱提交给 Host（阶段 5 的进度），Markdown 导出与助手检索索引的清理是 Host 的后台任务，删除时间段不再删本机库。
 2. 清理上一次 App 异常退出留下的子进程（`host-run/*.pid`，只结束可执行文件路径确实是这个包里的程序的进程）；
 3. 启动 `amai-inference --socket … --token-file …`（令牌每次重新生成，0600），意外退出按同样的退避重启；
 4. 每次启动 Host 之前运行 `amai-host adoption run`（已接管时立即返回；上一次中途被杀时先恢复再接管）；
@@ -1802,6 +1806,26 @@ Client 只经 Unix socket 与契约访问它；"由谁启动"属于部署形态�
 socket 放在数据目录里（`host.sock`、Host 的对外 MCP `host-mcp.sock`、`inference.sock`）；三者里最长的超过 103 字节（`sun_path` 104 字节含结尾的 0）时
 改放 `/tmp/amai-<uid>-<数据目录路径的哈希前 8 位>/`，启动前检查它是当前用户的真目录、权限 0700。`amai-mcp` 在 `managed` 时只用包里与它同目录的
 `amai-host`（解析符号链接），不再找 `PATH`，令牌在 `<数据目录>/mcp-tokens/`。
+
+#### App 不在时的对外 MCP（2026-12-16）
+
+v0.3 里 App 退出之后 `amai-mcp` 仍能读数据库；为了不退化，一体形态下 `amai-mcp` 转发时带 `--start-host`（`HostForwarding`）：
+
+| 情形 | 行为 |
+|---|---|
+| App 不在、Host 连不上 | 转发进程先跑 `amai-host adoption run`（已由 Host 持有时什么都不做），再起 `amai-host serve --memory-generation=off --exit-when-idle 10m`（自己的会话，日志在 `logs/host-on-demand.log`），等到 socket 可连、运行信息里有 MCP 端点 |
+| 按需的 Host | 只服务读取，**不运行记忆生成**（`--memory-generation=off` 只影响本进程）；运行信息 `host.json` 里 `on_demand: true`；本机 socket 与对外 MCP 上一个连接都没有、持续 10 分钟（`AMAI_MCP_HOST_IDLE` 可改）后优雅退出。转发进程的 keep-alive 连接开着时不退出 |
+| 之后的请求连不上 | 转发进程再把 Host 起来、重发这一个请求（`ForwardOptions.Reconnect`） |
+| App 启动 | 监管者持有 `host-run/supervisor.lock` 的 flock（转发进程见到它被持有时不再起按需的 Host，只等 App 的）；启动自己的 Host 之前让按需的 Host 退出（SIGTERM，宽限 25 秒后 SIGKILL，只对运行信息里 `on_demand` 且可执行文件是 amai-host 的进程），等数据目录的锁放开 |
+| App 退出 | App 的 Host 退出、锁放开；之后的 MCP 调用再次按需起 Host |
+
+**互斥**：同一个数据目录同一时刻只有一个 Host——`serve`、`adoption`、回滚、离线恢复都先拿 `<数据目录>/host.lock` 的 flock（进程死亡时内核释放，
+不靠 pid 文件），拿不到就以**退出码 3** 拒绝、什么都不打开。同时起来的几个转发进程或 App 之间，只有一个 serve 拿到锁，其余以 3 结束、改为连接它；
+App 的 serve 以 3 结束时监管者让按需的 Host 退出后马上重试（连续 10 次拿不到才报告数据库被占用）。交接总是"旧的完全退出、放开锁之后，新的才打开数据库"。
+记忆生成因此只在 App 的 Host 里运行。
+
+测试：Go 的 `internal/app` `TestIdle_*`（只有没有连接时才到期、运行信息里 on_demand、第二个 Host 拿不到锁）；Swift 的 `HostOnDemandTests`
+（真实的 amai-mcp、amai-host 与监管者，后台用 lsof 反复看主数据库被几个进程打开）。
 
 #### 接管（§8.4）：`amai-host adoption`
 
