@@ -86,6 +86,11 @@ public final class InferenceGate: Sendable {
         return try await body()
     }
 
+    /// 闸门此刻是否被占用。只读的观察口：推理服务的健康检查用它报告"有没有生成在进行"，不参与调度。
+    public var isBusy: Bool {
+        state.withLock { $0.busy }
+    }
+
     /// 是否有交互式请求正在进行、在排队，或刚在 `seconds` 秒内结束。
     public func interactiveRecentlyActive(within seconds: TimeInterval = 30) -> Bool {
         state.withLock { s in

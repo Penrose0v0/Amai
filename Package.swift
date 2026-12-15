@@ -21,6 +21,7 @@ let package = Package(
         .executable(name: "amai-store", targets: ["AmaiStoreCLI"]),
         .executable(name: "amai-agent", targets: ["AmaiAgentCLI"]),
         .executable(name: "amai-agent-relay", targets: ["AmaiAgentRelay"]),
+        .executable(name: "amai-inference", targets: ["AmaiInferenceServer"]),
     ],
     dependencies: [
         // 记忆层派生索引（SQLite + FTS5）。ADR-0002。
@@ -67,6 +68,20 @@ let package = Package(
                 .product(name: "Tokenizers", package: "swift-transformers"),
             ]
         ),
+
+        // 本地推理服务（ADR-0019，host-client-architecture §6.8）的线上格式与最小 HTTP/1.1 封装：
+        // `ChatModel` 契约的 JSON 表示。服务端与 Swift 客户端共用；只依赖 AmaiCore。
+        .target(name: "AmaiInferenceWire", dependencies: ["AmaiCore"]),
+
+        // 推理服务的 Swift 客户端：`RemoteChatModel` 实现 `ChatModel`，经服务使用本地模型。不依赖 MLX。
+        // App 目前不链接它（装配未改）；过渡期与 Go 的 Host 走同一个接口。
+        .target(name: "AmaiInferenceClient", dependencies: ["AmaiCore", "AmaiInferenceWire"]),
+
+        // 推理服务的服务端逻辑：HTTP 入口、鉴权、流式输出、断开即取消；模型运行时原样使用 AmaiInference。
+        .target(name: "AmaiInferenceService", dependencies: ["AmaiCore", "AmaiInference", "AmaiInferenceWire"]),
+
+        // amai-inference：独立的本地推理服务进程（同机 Unix socket 与/或 TCP）。运行时需要同目录下的 mlx.metallib。
+        .executableTarget(name: "AmaiInferenceServer", dependencies: ["AmaiInferenceService"]),
 
         // 抽取层：时间窗口聚合、观察抽取、活动识别。模型经 AmaiInference 的 ModelProvider 调用。
         .target(
@@ -272,6 +287,10 @@ let package = Package(
         .testTarget(name: "AmaiPerceptionTests", dependencies: ["AmaiPerception"]),
         .testTarget(name: "AmaiExtractionTests", dependencies: ["AmaiExtraction"]),
         .testTarget(name: "AmaiInferenceTests", dependencies: ["AmaiMemory", "AmaiInference"]),
+        .testTarget(
+            name: "AmaiInferenceServiceTests",
+            dependencies: ["AmaiInferenceService", "AmaiInferenceClient", "AmaiInferenceWire", "AmaiInference", "AmaiCore"]
+        ),
         .testTarget(name: "AmaiAssistantTests", dependencies: ["AmaiAssistant", "AmaiMemory", "AmaiStore", "AmaiBridge"]),
         .testTarget(name: "AmaiMemoryTests", dependencies: ["AmaiMemory", "AmaiMemoryEval", "AmaiMemoryUI", "AmaiStore", "AmaiMemoryMigration"]),
         .testTarget(name: "AmaiAgentMCPTests", dependencies: ["AmaiAgentMCP", "AmaiAgent", "AmaiCore", .product(name: "MCP", package: "swift-sdk")]),
