@@ -28,6 +28,13 @@ public actor AssistantSession {
         public var preparedContextMaxAge: TimeInterval = 600
         /// 每轮放进提示词的记忆最多多少 token（`MemoryRecall`，ADR-0012）。
         public var memoryTokenBudget = MemoryRecall.defaultTokenBudget
+        /// 模型调用在输出第一段文字之前遇到瞬时失败（网络、限流、服务端错误）时，重发之前等多久（秒）。
+        /// 服务端给了 `Retry-After` 时取两者中较长的。
+        public var transientRetryDelay: TimeInterval = 1
+        /// 愿意让用户等的 `Retry-After` 上限（秒）。服务端要求等得更久时不重发，把错误交给用户。
+        public var maxRetryAfter: TimeInterval = 10
+        /// 重发之前的等待。可注入：测试不真的等。必须响应取消。
+        public var sleep: @Sendable (TimeInterval) async throws -> Void = AssistantSession.sleep(seconds:)
 
         public init() {}
     }
@@ -62,6 +69,8 @@ public actor AssistantSession {
         /// 从提交到模型输出第一段文字。
         public var firstTextMs: Int?
         public var usedPreparedContext = false
+        /// 这一轮的模型调用重发了几次（0 或 1，见 `turn`）。
+        public var modelRetries = 0
     }
 
     private let model: any ChatModel
@@ -194,6 +203,7 @@ public actor AssistantSession {
     // MARK: - Send
 
     /// 发送一条消息。取消：终止对返回流的迭代。出错或取消时这一轮从历史中撤回。
+    /// 模型调用在输出第一段文字之前遇到瞬时失败时自动重发一次；已经开始输出之后的失败不重发。
     public nonisolated func send(_ text: String, options: TurnOptions = TurnOptions()) -> AsyncThrowingStream<AssistantEvent, Error> {
         let (stream, continuation) = AsyncThrowingStream<AssistantEvent, Error>.makeStream()
         let task = Task {
@@ -307,16 +317,45 @@ public actor AssistantSession {
         continuation.yield(.context(collected.summary))
 
         var answer = ""
-        for try await event in model.stream(request(transcript)) {
-            guard case .text(let delta) = event else { continue }
-            if timings.firstTextMs == nil { timings.firstTextMs = Int(Date().timeIntervalSince(started) * 1000) }
-            answer += delta
-            continuation.yield(.text(delta))
+        // 是否已经向界面输出过文字。输出过之后的失败不重发：重放会让已经显示的文字重复出现。
+        var producedText = false
+        let chatRequest = request(transcript)
+        while true {
+            do {
+                for try await event in model.stream(chatRequest) {
+                    guard case .text(let delta) = event else { continue }
+                    if timings.firstTextMs == nil { timings.firstTextMs = Int(Date().timeIntervalSince(started) * 1000) }
+                    producedText = true
+                    answer += delta
+                    continuation.yield(.text(delta))
+                }
+                break
+            } catch {
+                // 只在第一段文字之前、只重发一次；其余的失败照旧交给用户（这一轮整轮撤回）。
+                guard !producedText, timings.modelRetries == 0, !Task.isCancelled,
+                      let wait = Self.retryWait(after: error, configuration: configuration) else { throw error }
+                timings.modelRetries += 1
+                try await configuration.sleep(wait)
+            }
         }
         try Task.checkCancellation()
         lastTimings = timings
         transcript.append(.assistant(answer))
         continuation.yield(.finished(text: answer.trimmingCharacters(in: .whitespacesAndNewlines), sources: sources))
+    }
+
+    /// 默认的等待：响应取消。写成具名函数而不是闭包字面量，与 `NativeLoopExecutor.sleep(for:)` 一致（原因见那里）。
+    public static func sleep(seconds: TimeInterval) async throws {
+        try await Task.sleep(for: .seconds(seconds))
+    }
+
+    /// 模型调用失败后要不要重发、重发之前等多久。nil 表示不重发：
+    /// 不是瞬时失败（鉴权、参数、内容被拒等），或者服务端要求等的时间超过了愿意让用户等的上限。
+    static func retryWait(after error: any Error, configuration: Configuration) -> TimeInterval? {
+        let failure = FailureClassification(error)
+        guard failure.isTransient else { return nil }
+        guard let retryAfter = failure.retryAfter else { return configuration.transientRetryDelay }
+        return retryAfter <= configuration.maxRetryAfter ? max(retryAfter, configuration.transientRetryDelay) : nil
     }
 
     // MARK: - Context

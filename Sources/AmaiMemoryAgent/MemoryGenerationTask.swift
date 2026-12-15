@@ -264,6 +264,11 @@ public struct MemoryGenerationTask: Sendable {
         var toolCalls: Int
         var toolStats: [String: ToolCallStats]
         var modelRetries: Int
+        /// 重试按失败类别的计数；没有重试时不写。
+        var modelRetryCategories: [String: Int]?
+        /// 运行因模型调用失败而结束时：失败的类别，以及它是瞬时失败（重试用尽）还是不可重试的失败。
+        var modelFailureCategory: String?
+        var modelFailureTransient: Bool?
         var stalledRounds: Int
         var cachedInputTokens: Int
         /// 这次运行发出的读后分类请求次数（合并后的批次）。
@@ -276,7 +281,10 @@ public struct MemoryGenerationTask: Sendable {
         let value = Diagnostics(
             durationSeconds: (record.durationSeconds * 10).rounded() / 10, toolCalls: record.toolCalls,
             toolStats: record.toolStats.filter { $0.value.calls > 0 },
-            modelRetries: record.modelRetries, stalledRounds: record.stalledRounds,
+            modelRetries: record.modelRetries,
+            modelRetryCategories: record.modelRetryCategories.isEmpty ? nil : record.modelRetryCategories,
+            modelFailureCategory: record.modelFailureCategory, modelFailureTransient: record.modelFailureTransient,
+            stalledRounds: record.stalledRounds,
             cachedInputTokens: record.usage.cachedInputTokens, classificationRequests: drainedClassification,
             steps: record.stepTrace, events: record.executorTrace
         )

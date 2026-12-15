@@ -107,8 +107,10 @@ struct OpenAIStreamParser {
     private var refusal = ""
     private var finishReason: String?
     private var sawChoice = false
+    private var sawDone = false
 
     mutating func consume(_ data: String) throws -> [ChatEvent] {
+        if data == "[DONE]" { sawDone = true }
         guard data != "[DONE]", let chunk = SSE.json(data) else { return [] }
         if let error = chunk["error"] as? [String: Any] {
             throw CloudError.badRequest(String((error["message"] as? String ?? "").prefix(200)))
@@ -140,6 +142,9 @@ struct OpenAIStreamParser {
         if !refusal.isEmpty { throw CloudError.refusal(String(refusal.prefix(200))) }
         if finishReason == "length" { throw CloudError.truncated }
         guard sawChoice else { throw CloudError.invalidResponse }
+        // 连接关闭时既没有 `finish_reason` 也没有 `[DONE]`：流是中途断的。此时已经收到的工具调用参数可能只有半截，
+        // 绝不能当作完整的一轮交出去（会被执行）；按瞬时的网络错误处理，由调用方整轮重发。
+        guard finishReason != nil || sawDone else { throw CloudError.network(String(localized: "响应流中断")) }
         var events: [ChatEvent] = []
         for index in calls.keys.sorted() {
             guard let call = calls[index], !call.name.isEmpty else { continue }

@@ -168,6 +168,9 @@ public struct ChatGPTPlanClient: CloudTextClient {
             return .badRequest(String(localized: "模型或参数不受支持：\(short)"))
         case "subscription_sharing_route_not_supported", "chatpass_v2_scope_not_authorized", "chatpass_v2_invalid_authorization_context":
             return .badRequest(String(localized: "\(code)：请检查授权或接口配置"))
+        case "server_error":
+            // 流里的 `response.failed` / `error` 事件报告的服务端内部错误，等同 HTTP 500。
+            return .server(500)
         default:
             break
         }
@@ -175,7 +178,7 @@ public struct ChatGPTPlanClient: CloudTextClient {
         case 401: return .signInRequired(String(localized: "ChatGPT 登录已失效，请重新登录"))
         case 403: return .badRequest(short.isEmpty ? String(localized: "请求被策略拒绝（403）") : short)
         case 429: return .planUsageLimit(short)
-        case 500...599: return .server(status)
+        case 408, 500...599: return .server(status)
         default: return .badRequest(short.isEmpty ? "HTTP \(status)" : short)
         }
     }

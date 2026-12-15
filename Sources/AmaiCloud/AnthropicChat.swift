@@ -30,10 +30,15 @@ extension AnthropicClient: ChatModel {
             let events = SSE.events(urlRequest, session: transport.session) { status, data in
                 HTTPTransport.standardError(status: status, data: data)
             }
-            for try await event in events {
-                for output in try parser.consume(event.data) { continuation.yield(output) }
+            do {
+                for try await event in events {
+                    for output in try parser.consume(event.data) { continuation.yield(output) }
+                }
+                guard parser.finished else { throw CloudError.network(String(localized: "响应流中断")) }
+            } catch let error as CloudError {
+                // 流在结束之前失败：`message_start` 报告过的用量已经计费，随错误带出去。
+                throw error.attaching(parser.usage)
             }
-            guard parser.finished else { throw CloudError.network(String(localized: "响应流中断")) }
         }
     }
 
@@ -107,7 +112,7 @@ extension AnthropicClient: ChatModel {
 struct AnthropicStreamParser {
     private var blocks: [Int: [String: Any]] = [:]
     private var partialJSON: [Int: String] = [:]
-    private var usage = ChatUsage()
+    private(set) var usage = ChatUsage()
     private var stopReason: String?
     private(set) var finished = false
 
@@ -169,7 +174,9 @@ struct AnthropicStreamParser {
             let message = String((error?["message"] as? String ?? "").prefix(200))
             switch error?["type"] as? String {
             case "overloaded_error": throw CloudError.server(529)
-            case "rate_limit_error": throw CloudError.rateLimited
+            case "rate_limit_error": throw CloudError.rateLimited()
+            // 流里的 `api_error` 是服务端内部错误（等同 HTTP 500）。
+            case "api_error": throw CloudError.server(500)
             default: throw CloudError.badRequest(message)
             }
         default:

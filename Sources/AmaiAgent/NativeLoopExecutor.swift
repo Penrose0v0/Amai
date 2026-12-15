@@ -20,25 +20,42 @@ public struct NativeLoopExecutor: AgentExecutor {
         public var temperature: Float
         /// 一次模型调用失败后最多重试几次（只针对可重试的错误与单次调用超时）。
         public var maxModelRetries: Int
-        /// 第一次重试前的等待，之后每次翻倍。
+        /// 第一次重试前的等待，之后每次翻倍（另加抖动）。服务端给了 `Retry-After` 时取两者中较长的。
         public var retryBackoff: Duration
+        /// 抖动的幅度：每次等待在退避之上再加 `0 ..< retryJitter` 倍的退避，避免多个客户端同时重试。
+        public var retryJitter: Double
+        /// 愿意遵守的 `Retry-After` 上限。服务端要求等得比它久时不在这次运行里重试——
+        /// 提前重发违背服务端的要求，而且多半还是失败——直接以失败结束，由调度方的退避处理。
+        public var maxRetryAfter: Duration
         /// 判断模型调用抛出的错误是否值得重试。
-        /// 错误类型定义在各 Provider 的模块里（`CloudError` 等），本模块看不到，所以由装配方给出；
-        /// 默认只认网络层的瞬时错误。
+        /// 错误类型定义在各 Provider 的模块里（`CloudError` 等），本模块看不到；
+        /// 默认认 `AmaiCore.TransientFailure`：错误自己说明是不是瞬时失败（`CloudError` 遵循它），外加 `URLError` 的连接类失败。
         public var isRetryable: @Sendable (any Error) -> Bool
+        /// 重试前的等待。可注入：测试不真的等。必须响应取消（抛出 `CancellationError`）。
+        public var sleep: @Sendable (Duration) async throws -> Void
+        /// 抖动用的随机数（`0 ..< 1`）。可注入：测试里固定。
+        public var random: @Sendable () -> Double
 
         public init(
             maxOutputTokensPerCall: Int = 4096,
             temperature: Float = 0.3,
             maxModelRetries: Int = 2,
             retryBackoff: Duration = .seconds(1),
-            isRetryable: @escaping @Sendable (any Error) -> Bool = NativeLoopExecutor.isTransientNetworkError
+            retryJitter: Double = 0.5,
+            maxRetryAfter: Duration = .seconds(60),
+            isRetryable: @escaping @Sendable (any Error) -> Bool = NativeLoopExecutor.isTransientFailure,
+            sleep: @escaping @Sendable (Duration) async throws -> Void = NativeLoopExecutor.sleep(for:),
+            random: @escaping @Sendable () -> Double = { Double.random(in: 0..<1) }
         ) {
             self.maxOutputTokensPerCall = maxOutputTokensPerCall
             self.temperature = temperature
             self.maxModelRetries = maxModelRetries
             self.retryBackoff = retryBackoff
+            self.retryJitter = retryJitter
+            self.maxRetryAfter = maxRetryAfter
             self.isRetryable = isRetryable
+            self.sleep = sleep
+            self.random = random
         }
     }
 
@@ -64,15 +81,18 @@ public struct NativeLoopExecutor: AgentExecutor {
         )
     }
 
-    public static func isTransientNetworkError(_ error: any Error) -> Bool {
-        guard let error = error as? URLError else { return false }
-        switch error.code {
-        case .timedOut, .networkConnectionLost, .notConnectedToInternet, .cannotConnectToHost, .cannotFindHost,
-             .dnsLookupFailed:
-            return true
-        default:
-            return false
-        }
+    /// 默认的等待：响应取消。
+    ///
+    /// 写成具名函数而不是默认参数里的闭包字面量：后者在当前工具链（Swift 6.4）下，等待被宿主的时限打断时
+    /// 进程会在 `swift_task_dealloc` 里崩溃（"freed pointer was not the last allocation"，2026-12-15 实测，
+    /// 由 `theRetryWaitNeverOutlivesTheWallClockLimit` 覆盖）。
+    public static func sleep(for duration: Duration) async throws {
+        try await Task.sleep(for: duration)
+    }
+
+    /// 默认的重试判定：错误遵循 `TransientFailure` 并且说自己是瞬时的，或者是连接类的 `URLError`。不认识的错误不重试。
+    public static func isTransientFailure(_ error: any Error) -> Bool {
+        FailureClassification(error).isTransient
     }
 
     /// 连续多少轮"既不调用工具、也没有正常结束"之后以 `failed(noProgress)` 结束。第一次出现时提醒模型一次。
@@ -185,9 +205,17 @@ public struct NativeLoopExecutor: AgentExecutor {
     }
 
     /// 流在 `finished` 之前就关闭了：按瞬时错误处理。
-    private struct IncompleteStream: Error {}
+    private struct IncompleteStream: TransientFailure {
+        var isTransient: Bool { true }
+        var failureCategory: String { "incomplete_stream" }
+    }
 
     /// 调用模型并把流式事件累积成一轮；可重试的失败按退避重试。重试重发的是同一份请求，已经收到的半截输出丢弃。
+    ///
+    /// **重放为什么安全**：流式事件只累积在这次尝试自己的 `ModelTurn` 里，只有收到 `finished` 才把它返回；
+    /// 工具调用（`host.invoke`）只在 `loop` 拿到返回的一轮之后发生。所以一次尝试在成功返回之前不执行任何工具、
+    /// 不产生任何写入、也不往消息列表里追加任何东西——失败的尝试连同它收到的半截文字与工具调用一起被丢弃。
+    /// 改动这里时必须保持这一点：不得在流结束之前把工具调用交给宿主。
     private func callModel(_ request: ChatRequest, host: AgentRunHost) async -> ModelCallResult {
         let model = self.model
         var attempt = 0
@@ -210,6 +238,9 @@ public struct NativeLoopExecutor: AgentExecutor {
             let failure: AgentFailure
             let errorType: String?
             let retryable: Bool
+            // 只有类别，没有内容：写进运行记录与日志。
+            let category: String
+            var retryAfter: Duration?
             switch outcome {
             case .value(let turn):
                 return .turn(turn)
@@ -219,22 +250,46 @@ public struct NativeLoopExecutor: AgentExecutor {
             case .timedOut:
                 // 整次运行的时间用完了，还是只是这一次调用太慢。
                 if let stop = await host.checkpoint() { return .stop(stop) }
-                (failure, errorType, retryable) = (.modelTimeout, nil, true)
+                (failure, errorType, retryable, category) = (.modelTimeout, nil, true, "timeout")
             case .threw(let error):
+                let classified = FailureClassification(error)
+                // 失败的这次调用也消耗了 token（服务端在流中断之前报告过的）：计入用量与预算。
+                if let usage = classified.consumedUsage { await host.recordUsage(usage) }
                 if let stop = await host.checkpoint() { return .stop(stop) }
                 // 只记类型名：错误描述可能带有请求或响应的内容。
-                (failure, errorType) = (.modelError, String(describing: type(of: error)))
+                (failure, errorType, category) = (.modelError, String(describing: type(of: error)), classified.category)
                 retryable = error is IncompleteStream || configuration.isRetryable(error)
+                retryAfter = classified.retryAfter.map { .milliseconds(Int64(min($0, 86_400) * 1000)) }
             }
 
-            guard retryable, attempt < configuration.maxModelRetries else { return .failed(failure, errorType: errorType) }
+            // 服务端要求等的时间超过上限：这次运行里不再重试（仍属于瞬时失败，调度方的日志里与不可重试的失败分开）。
+            let retryAfterTooLong = retryAfter.map { $0 > configuration.maxRetryAfter } ?? false
+            guard retryable, !retryAfterTooLong, attempt < configuration.maxModelRetries else {
+                await host.noteModelFailure(category: category, transient: retryable)
+                return .failed(failure, errorType: errorType)
+            }
             attempt += 1
-            await host.noteModelRetry()
-            // 指数退避；位移封顶，重试次数配得很大时也不会溢出（实际等待另受剩余墙钟时间限制）。
-            let backoff = configuration.retryBackoff * (1 << min(attempt - 1, 16))
-            try? await Task.sleep(for: min(backoff, await host.remainingWallClock))
+            let wait = retryWait(attempt: attempt, retryAfter: retryAfter)
+            await host.noteModelRetry(category: category, wait: wait)
+            // 等待受宿主的取消与剩余墙钟时间约束：取消立刻打断，不会等满。
+            let sleep = configuration.sleep
+            if case .cancelled = await host.runBounded(timeout: wait + Self.retryWaitSlack, { try await sleep(wait) }) {
+                host.cancel()
+                return .stop(await host.checkpoint() ?? AgentStop(.cancelled))
+            }
             if let stop = await host.checkpoint() { return .stop(stop) }
         }
+    }
+
+    /// 等待本身由 `sleep` 计时；外层的时限只是兜底（`sleep` 不返回时），所以比等待略长，免得两个计时器抢先后。
+    private static let retryWaitSlack: Duration = .seconds(5)
+
+    /// 第 `attempt` 次重试之前等多久：指数退避加抖动；服务端给了 `Retry-After` 时不短于它。
+    func retryWait(attempt: Int, retryAfter: Duration?) -> Duration {
+        // 位移封顶，重试次数配得很大时也不会溢出（实际等待另受剩余墙钟时间限制）。
+        let backoff = configuration.retryBackoff * (1 << min(attempt - 1, 16))
+        let jitter = backoff * (configuration.retryJitter * min(max(configuration.random(), 0), 1))
+        return max(backoff + jitter, retryAfter ?? .zero)
     }
 
     /// 结果要靠调用标识对回去。标识为空或在同一轮里重复时（本地模型的解析结果可能如此）换成确定的替代值。

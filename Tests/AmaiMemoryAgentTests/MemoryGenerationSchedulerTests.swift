@@ -293,6 +293,58 @@ import Testing
         }
         #expect(try await store.cursor(MemoryGenerationScheduler.incrementalCursor) == start)
         #expect(await scheduler.status.consecutiveFailures == 1)
+        // 不是模型调用失败（模型一直在调用不存在的工具）。
+        #expect(await scheduler.status.lastFailureKind == .incomplete)
+    }
+
+    /// 每次调用都以同一个错误失败的模型（流式路径）。
+    struct AlwaysFailing: ChatModel {
+        struct Failure: TransientFailure {
+            let isTransient: Bool
+            var failureCategory: String { isTransient ? "server_503" : "unauthorized" }
+        }
+
+        let identifier = "test:always-failing"
+        let sendsDataOffDevice = false
+        let supportsImages = false
+        let supportsTools = true
+        let transient: Bool
+        let calls: Box<Int>
+
+        func stream(_ request: ChatRequest) -> AsyncThrowingStream<ChatEvent, Error> {
+            calls.value += 1
+            return AsyncThrowingStream { $0.finish(throwing: Failure(isTransient: transient)) }
+        }
+    }
+
+    /// 重试用尽的瞬时失败与不可重试的失败进入同样的退避（时长不变），但诊断里分得开。
+    @Test(arguments: [true, false])
+    func transientAndPermanentModelFailuresBackOffTheSameButAreToldApart(transient: Bool) async throws {
+        let store = try await Self.seeded()
+        let clock = Clock(Fixture.at(41))
+        let calls = Box(0)
+        // 默认的重试判定与次数；只是不真的等。
+        let executor = NativeLoopExecutor(
+            model: AlwaysFailing(transient: transient, calls: calls), principalName: "tester",
+            configuration: .init(sleep: { _ in })
+        )
+        let scheduler = Self.scheduler(store, clock: clock, engine: { .agent(executor) })
+
+        #expect(await scheduler.runOnce() == .agentRun(mode: .incremental, status: "failed", advanced: false))
+        // 瞬时失败重试了两次才放弃；不可重试的失败只调用一次。
+        #expect(calls.value == (transient ? 3 : 1))
+        #expect(await scheduler.status.lastFailureKind == (transient ? .retriesExhausted : .notRetryable))
+        #expect(await scheduler.status.consecutiveFailures == 1)
+        // 两种失败的退避完全相同：现有的 30 分钟。
+        #expect(await scheduler.runOnce() == .backingOff(until: Fixture.at(41).addingTimeInterval(30 * 60)))
+        #expect(calls.value == (transient ? 3 : 1))
+
+        // 运行记录里也看得出来：重试次数与失败类别（只有类别）。
+        let run = try #require(try await store.recentAgentRuns(limit: 1, as: .owner).first)
+        let diagnostics = try #require(run.diagnostics)
+        #expect(diagnostics.contains(#""modelRetries":\#(transient ? 2 : 0)"#))
+        #expect(diagnostics.contains(#""modelFailureTransient":\#(transient)"#))
+        #expect(diagnostics.contains(#""modelFailureCategory":"\#(transient ? "server_503" : "unauthorized")""#))
     }
 
     /// 合盖期间系统短暂的后台唤醒里，定时器到期：上一次查看之后系统睡过，这一次不启动运行；一直醒着之后才跑。

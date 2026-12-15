@@ -77,6 +77,13 @@ public struct AgentRunRecord: Sendable, Equatable, Codable {
     public var truncatedToolResults: Int
     /// 模型调用的重试次数。
     public var modelRetries: Int
+    /// 重试按失败类别的计数（`network`、`rate_limited`、`server_503`、`timeout` 等）。只有类别与数量。
+    public var modelRetryCategories: [String: Int] = [:]
+    /// 运行因模型调用失败而结束时，那次失败的类别。其他结局为 nil。
+    public var modelFailureCategory: String?
+    /// 运行因模型调用失败而结束时：true 表示瞬时失败（重试已经用尽，或服务端要求等待的时间超过上限），
+    /// false 表示不可重试的失败（鉴权、参数、内容被拒等）。其他结局为 nil。
+    public var modelFailureTransient: Bool?
     /// 模型既没有调用工具、也没有正常结束的轮数。
     public var stalledRounds: Int
 

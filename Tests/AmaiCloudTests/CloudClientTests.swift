@@ -7,6 +7,9 @@ final class MockURLProtocol: URLProtocol, @unchecked Sendable {
     struct Stub {
         var status: Int
         var body: String
+        var headers: [String: String] = [:]
+        /// 非 nil 时连接以这个错误结束：`status` 为 0 时在收到响应之前，否则在发完 `body` 之后（流中途断开）。
+        var failure: URLError.Code?
     }
 
     nonisolated(unsafe) static var stubs: [Stub] = []
@@ -23,10 +26,18 @@ final class MockURLProtocol: URLProtocol, @unchecked Sendable {
             Self.bodies.append(Self.readBody(request))
             return Self.stubs.isEmpty ? Stub(status: 500, body: "{}") : Self.stubs.removeFirst()
         }
-        let response = HTTPURLResponse(url: request.url!, statusCode: stub.status, httpVersion: nil, headerFields: nil)!
+        if stub.status == 0, let failure = stub.failure {
+            client?.urlProtocol(self, didFailWithError: URLError(failure))
+            return
+        }
+        let response = HTTPURLResponse(url: request.url!, statusCode: stub.status, httpVersion: nil, headerFields: stub.headers)!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
         client?.urlProtocol(self, didLoad: Data(stub.body.utf8))
-        client?.urlProtocolDidFinishLoading(self)
+        if let failure = stub.failure {
+            client?.urlProtocol(self, didFailWithError: URLError(failure))
+        } else {
+            client?.urlProtocolDidFinishLoading(self)
+        }
     }
 
     override func stopLoading() {}

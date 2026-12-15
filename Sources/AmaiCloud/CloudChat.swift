@@ -11,8 +11,9 @@ struct ServerSentEvent: Sendable, Equatable {
 }
 
 enum SSE {
-    /// 发出请求并逐条读取 SSE。非 2xx 时读完响应体交给 `mapError`。
-    /// 流式请求不自动重试：重试会让已经显示的文字重复出现，交给用户重发。
+    /// 发出请求并逐条读取 SSE。非 2xx 时读完响应体交给 `mapError`，并把 `Retry-After` 头记到错误上。
+    /// 这一层不重试：它不知道已经产出的内容有没有被用掉（显示给用户的文字不能重放）。
+    /// 错误遵循 `TransientFailure`，由调用方（Agent 循环、助手）在重放安全的地方重试。
     static func events(
         _ request: URLRequest, session: URLSession,
         mapError: @escaping @Sendable (Int, Data) -> CloudError
@@ -26,6 +27,7 @@ enum SSE {
                     var data = Data()
                     for try await byte in bytes { data.append(byte) }
                     throw mapError(http.statusCode, data)
+                        .withRetryAfter(RetryAfter.seconds(from: http.value(forHTTPHeaderField: "Retry-After")))
                 }
                 var event: String?
                 for try await line in bytes.lines {

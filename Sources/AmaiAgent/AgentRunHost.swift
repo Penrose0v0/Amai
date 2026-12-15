@@ -75,6 +75,8 @@ public actor AgentRunHost {
     private var refusedToolCalls = 0
     private var truncatedToolResults = 0
     private var modelRetries = 0
+    private var modelRetryCategories: [String: Int] = [:]
+    private var modelFailure: (category: String, transient: Bool)?
     private var stalledRounds = 0
     private var writes: [AgentWriteAudit] = []
     private var stepTrace: [AgentStepTrace] = []
@@ -150,9 +152,20 @@ public actor AgentRunHost {
         max(0, budgets.maxTokens - usage.totalTokens)
     }
 
-    /// 执行器重试了一次模型调用。只用于运行记录。
-    public func noteModelRetry() {
+    /// 执行器重试了一次模型调用。只用于运行记录与诊断。
+    /// - Parameters:
+    ///   - category: 导致重试的失败的类别（`TransientFailure.failureCategory`、`timeout`）。只能是固定的短代码，不得带内容。
+    ///   - wait: 重试之前等多久。
+    public func noteModelRetry(category: String = "unknown", wait: Duration = .zero) {
         modelRetries += 1
+        modelRetryCategories[category, default: 0] += 1
+        trace("model.retry", "attempt=\(modelRetries) category=\(category) wait_ms=\(Int(wait.seconds * 1000))")
+    }
+
+    /// 一次模型调用最终失败（不再重试）。`transient` 表示这类失败本来值得重试，只是重试用尽或服务端要求等得太久。
+    public func noteModelFailure(category: String, transient: Bool) {
+        modelFailure = (category, transient)
+        trace("model.failed", "category=\(category) transient=\(transient)")
     }
 
     /// 模型这一轮既没有调用工具，也没有正常结束。只用于运行记录。
@@ -363,6 +376,10 @@ public actor AgentRunHost {
             refusedToolCalls: refusedToolCalls,
             truncatedToolResults: truncatedToolResults,
             modelRetries: modelRetries,
+            modelRetryCategories: modelRetryCategories,
+            // 只在运行确实因为模型调用失败而结束时带出（宿主自己的判定，如超限、取消，优先于它）。
+            modelFailureCategory: Self.endedByModelFailure(final) ? modelFailure?.category : nil,
+            modelFailureTransient: Self.endedByModelFailure(final) ? modelFailure?.transient : nil,
             stalledRounds: stalledRounds,
             writesAccepted: accepted,
             writesRejected: writes.count - accepted,
@@ -500,6 +517,10 @@ public actor AgentRunHost {
             return .failure(ArgumentProblem(message: "参数不符合这个工具的定义，没有执行：\n\(listed)"))
         }
         return .success(ToolArguments(members))
+    }
+
+    private static func endedByModelFailure(_ stop: AgentStop) -> Bool {
+        stop.status == .failed && (stop.failure == .modelError || stop.failure == .modelTimeout)
     }
 
     private static func reason(_ status: AgentRunStatus) -> String {

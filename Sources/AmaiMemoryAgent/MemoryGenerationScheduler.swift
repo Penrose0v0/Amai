@@ -94,10 +94,22 @@ public actor MemoryGenerationScheduler {
         case failed(errorType: String)
     }
 
+    /// 一次计入失败（进入退避）的运行是怎么失败的。只用于日志与诊断：三种情况的退避完全相同。
+    public enum FailureKind: String, Sendable, Equatable {
+        /// 模型调用的瞬时失败（网络、限流、服务端错误、超时），执行器的重试已经用尽。
+        case retriesExhausted = "retries_exhausted"
+        /// 模型调用的不可重试的失败（鉴权、参数、内容被拒等）：不改配置的话重跑也不会成功。
+        case notRetryable = "not_retryable"
+        /// 不是模型调用失败：超出步数、预算或时间，或者模型自己结束但任务没有做完。
+        case incomplete
+    }
+
     public struct Status: Sendable, Equatable {
         public var lastTick: Tick?
         public var lastRunAt: Date?
         public var consecutiveFailures = 0
+        /// 最近一次计入失败的运行的失败种类；运行成功后清空。
+        public var lastFailureKind: FailureKind?
         public var agentRuns = 0
         public var fallbackRuns = 0
 
@@ -333,6 +345,7 @@ public actor MemoryGenerationScheduler {
             if outcome.advancesCursor {
                 try await db.setCursor(cursor, to: run.end, now: deps.clock.now())
                 status.consecutiveFailures = 0
+                status.lastFailureKind = nil
                 backoffUntil = nil
             } else if outcome.result.status != .cancelled {
                 if sleptDuringRun >= options.sleepTolerance {
@@ -344,6 +357,16 @@ public actor MemoryGenerationScheduler {
                 } else {
                     status.consecutiveFailures += 1
                     backoffUntil = deps.clock.now().addingTimeInterval(options.failureBackoff)
+                    // 退避对三种失败一视同仁；日志里分开，排查时能看出是服务不稳（重试用尽）还是配置有问题（不可重试）。
+                    let kind: FailureKind = switch record.modelFailureTransient {
+                    case true?: .retriesExhausted
+                    case false?: .notRetryable
+                    case nil: .incomplete
+                    }
+                    status.lastFailureKind = kind
+                    log.notice(
+                        "memory generation \(run.mode.rawValue, privacy: .public) run \(outcome.runID, privacy: .public) failed (\(kind.rawValue, privacy: .public), category \(record.modelFailureCategory ?? "-", privacy: .public), model retries \(record.modelRetries)): backing off \(Int(self.options.failureBackoff))s, consecutive failures \(self.status.consecutiveFailures)"
+                    )
                 }
             }
             return .agentRun(mode: run.mode, status: outcome.statusLabel, advanced: outcome.advancesCursor)

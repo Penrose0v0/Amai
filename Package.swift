@@ -264,7 +264,8 @@ let package = Package(
 
         .testTarget(name: "AmaiCoreTests", dependencies: ["AmaiCore"]),
         .testTarget(name: "AmaiStoreTests", dependencies: ["AmaiStore"]),
-        .testTarget(name: "AmaiAgentTests", dependencies: ["AmaiAgent", "AmaiCore"]),
+        // AmaiCloud：把云端客户端真实抛出的错误类型交给默认配置的执行器（重试判定不靠注入）。
+        .testTarget(name: "AmaiAgentTests", dependencies: ["AmaiAgent", "AmaiCore", "AmaiCloud"]),
         .testTarget(name: "AmaiMemoryAgentTests", dependencies: ["AmaiMemoryAgent", "AmaiAgent", "AmaiStore", "AmaiCore"]),
         .testTarget(name: "AmaiBridgeTests", dependencies: ["AmaiBridge", "AmaiStore", "AmaiPerception"]),
         .testTarget(name: "AmaiPrivacyTests", dependencies: ["AmaiPrivacy", "AmaiPrivacyEval", "AmaiBridge", "AmaiStore", "AmaiCloud"]),
