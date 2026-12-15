@@ -526,6 +526,36 @@ func (s *Session) ListModels(ctx context.Context) ([]PlanModel, error) {
 	return models, nil
 }
 
+// ImportFromDevice 接管时把同机 Swift 应用钥匙串里的 ChatGPT 登录（ChatGPTSession 的 credential 与 host-id，格式相同）
+// 写进 Host 的凭据存储。Host 已经有自己的登录或 host-id 时对应的一项不动（Host 为准）；credential 不是有效的已登录状态时不导入。
+// 返回实际导入了哪几项（只有名字）。
+func (s *Session) ImportFromDevice(credential, hostID []byte) ([]string, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var imported []string
+	if len(hostID) > 0 {
+		if existing, err := s.store.Get(secrets.NameChatGPTHostID); err != nil || len(existing) == 0 {
+			if err := s.store.Set(secrets.NameChatGPTHostID, hostID); err != nil {
+				return imported, err
+			}
+			imported = append(imported, secrets.NameChatGPTHostID)
+		}
+	}
+	if len(credential) > 0 && s.credential == nil {
+		var parsed Credential
+		if err := json.Unmarshal(credential, &parsed); err != nil || !parsed.IsSignedIn() {
+			return imported, nil
+		}
+		s.credential = &parsed
+		if err := s.saveLocked(); err != nil {
+			s.credential = nil
+			return imported, err
+		}
+		imported = append(imported, secrets.NameChatGPTCredential)
+	}
+	return imported, nil
+}
+
 func (s *Session) saveLocked() error {
 	if s.credential == nil {
 		return nil

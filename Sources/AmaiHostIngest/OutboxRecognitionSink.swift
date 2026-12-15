@@ -12,13 +12,16 @@ import Foundation
 public actor OutboxRecognitionSink: RecognitionCompletionSink {
     public let outbox: Outbox
     private let appended: @Sendable () -> Void
+    /// 补做识别后的画面要不要交出去（同 `OutboxBatchIngest` 的开关）。
+    private let storesImages: @Sendable () -> Bool
     /// 刚交出去的补写（面 → 补写与时间），给随后的附图用。
     private var recent: [String: (completion: RecognitionCompletion, wallTime: Date)] = [:]
     private var recentOrder: [String] = []
     private let recentLimit = 256
 
-    public init(outbox: Outbox, appended: @escaping @Sendable () -> Void = {}) {
+    public init(outbox: Outbox, storesImages: @escaping @Sendable () -> Bool = { true }, appended: @escaping @Sendable () -> Void = {}) {
         self.outbox = outbox
+        self.storesImages = storesImages
         self.appended = appended
     }
 
@@ -45,7 +48,7 @@ public actor OutboxRecognitionSink: RecognitionCompletionSink {
     }
 
     public func attachImage(_ image: SealedImage, to observationId: String) async throws -> ImageIngestOutcome {
-        guard var entry = recent[observationId] else { return .skipped }
+        guard storesImages(), var entry = recent[observationId] else { return .skipped }
         entry.completion.image = image
         switch try outbox.appendRecognitionImage(entry.completion, wallTime: entry.wallTime) {
         case .erased: return .skipped

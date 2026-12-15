@@ -70,6 +70,22 @@
         }
       }
     },
+    "%@ API Key 已保存到 Amai Host": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ API key saved to Amai Host"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ API キーを Amai Host に保存しました"
+          }
+        }
+      }
+    },
     "%@ API Key 已保存到钥匙串": {
       "localizations": {
         "en": {
@@ -3940,6 +3956,22 @@
         }
       }
     },
+    "保存在 Amai Host 的凭据存储中，不留在这台 Mac 上。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stored in Amai Host's credential store, not on this Mac."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amai Host の認証情報ストアに保存され、この Mac には残りません。"
+          }
+        }
+      }
+    },
     "保存在 macOS 钥匙串中。": {
       "localizations": {
         "en": {
@@ -5688,6 +5720,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "アシスタントは「%@」で L2 とされた内容（医療の情報、具体的な金額、証明書の番号、私的な事柄など）を読み取れるようになります。L3 と L4 の内容は引き続き読み取れません。"
+          }
+        }
+      }
+    },
+    "助手现在不可用：Amai Host 上的助手模型没有就绪。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The assistant isn't available right now: the assistant model on Amai Host isn't ready."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アシスタントは現在利用できません：Amai Host のアシスタントモデルの準備ができていません。"
           }
         }
       }
@@ -21431,6 +21479,22 @@
         }
       }
     },
+    "连不上 Amai Host。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Can't connect to Amai Host."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amai Host に接続できません。"
+          }
+        }
+      }
+    },
     "连接失败：%@": {
       "localizations": {
         "en": {
@@ -22664,6 +22728,134 @@
           "stringUnit": {
             "state": "translated",
             "value": "（この Mac のメモリを超えます）"
+          }
+        }
+      }
+    },
+    "连不上 Amai Host。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Can't reach Amai Host. "
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amai Host に接続できません。"
+          }
+        }
+      }
+    },
+    "正在把现有的记录交给 Amai Host，完成之前暂时看不到记忆。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Handing your existing records over to Amai Host. Memories are unavailable until this finishes."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "既存の記録を Amai Host に引き継いでいます。完了するまで記憶は表示されません。"
+          }
+        }
+      }
+    },
+    "正在重新启动（第 %lld 次）。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restarting (attempt %lld)."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "再起動しています（%lld 回目）。"
+          }
+        }
+      }
+    },
+    "安装不完整，请重新安装 Amai。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The installation is incomplete. Reinstall Amai."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "インストールが不完全です。Amai を再インストールしてください。"
+          }
+        }
+      }
+    },
+    "接管现有数据没有完成，数据保持原样。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Taking over your existing data did not finish; your data was left unchanged."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "既存データの引き継ぎが完了しませんでした。データは元のままです。"
+          }
+        }
+      }
+    },
+    "主数据库正被其他程序使用（另一个 Amai 或外部 MCP 客户端），退出它们后重新启动 Amai。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The main database is in use by another program (another Amai or an external MCP client). Quit it, then restart Amai."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "メインデータベースが他のプログラム（別の Amai または外部の MCP クライアント）で使用中です。それを終了してから Amai を再起動してください。"
+          }
+        }
+      }
+    },
+    "Host 的版本（%@）与这个 App 不兼容。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The Host version (%@) is not compatible with this app."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Host のバージョン（%@）はこのアプリと互換性がありません。"
+          }
+        }
+      }
+    },
+    "Host 拒绝启动。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The Host refused to start."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Host が起動を拒否しました。"
           }
         }
       }

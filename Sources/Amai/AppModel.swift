@@ -13,8 +13,10 @@ import AmaiAssistant
 import AmaiBridge
 import AmaiPrivacy
 import AmaiCloud
+import AmaiHostClient
 import AmaiHostIngest
 import AmaiHostReadPath
+import AmaiHostSupervisor
 import AmaiInference
 import AmaiMemory
 import AmaiMemoryUI
@@ -56,7 +58,11 @@ final class AppModel {
     var consolidationModel: ConsolidationModelConfiguration { hostModelSettings?.memoryModel ?? localConsolidationModel }
     private var localConsolidationModel: ConsolidationModelConfiguration
     /// Host 上的记忆模型与记忆生成设置在这台设备上的镜像（开关打开时；启动后、每 10 秒、每次修改之后更新）。
-    private(set) var hostModelSettings: HostModelSettings?
+    private(set) var hostModelSettings: HostModelSettings? {
+        didSet { if let stores = hostModelSettings?.storesImages { hostImagePolicy.update(stores) } }
+    }
+    /// 经 Host 时"保存画面"的开关（以 Host 为准；Host 不可达时沿用最近一次已知的值，从未连上过时不保存）。
+    @ObservationIgnored let hostImagePolicy: HostImagePolicy
     /// Host 上已保存的 API Key 的掩码（开关打开时）。
     private(set) var hostAPIKeys: [CloudProvider: String] = [:]
     /// 开关打开时最近一次没能写到 Host 的设置（菜单的问题提示）。
@@ -89,7 +95,17 @@ final class AppModel {
     @ObservationIgnored private var recallIndexCleaner: RecallIndexCleaner?
     @ObservationIgnored private var recallIndexURL: URL?
     /// 当前的助手配置。修改通过 `applyAssistant` 进行。
-    var assistantConfiguration: AssistantConfiguration { configuration.assistant }
+    /// 开关 hostReadPath 打开时助手在 Host（ADR-0019）：助手模型、云端确认与用户输入的检测开关以 Host 为准（Host 设置的镜像；
+    /// 连不上 Host 时按"没有选模型"），访问授权与快捷键仍在这台设备的配置里。本机配置文件里的那三项不读也不改。
+    var assistantConfiguration: AssistantConfiguration {
+        guard hostReadPath != nil else { return configuration.assistant }
+        var merged = configuration.assistant
+        let host = hostModelSettings?.assistant
+        merged.agent = host?.model.map { AssistantModelChoice(source: $0, localModelTag: host?.localModelTag ?? "") }
+        merged.cloudAcknowledged = host?.cloudAcknowledged ?? false
+        merged.screenUserInput = host?.screenUserInput ?? AssistantConfiguration.default.screenUserInput
+        return merged
+    }
     /// 新版本提示与 Homebrew 升级。
     let updates = UpdateController()
     let memoryRoot: URL
@@ -137,6 +153,15 @@ final class AppModel {
     /// 记忆模型与记忆生成的设置和状态经协议读写同机的 Go Host，本机不运行记忆生成；采集经发件箱提交给 Host（阶段 5，`hostIngest`）。
     /// 关闭时为 nil，全部走进程内的实现。
     let hostReadPath: HostReadPath?
+    /// Host 的数据目录（开关打开时）：`amai-mcp` 在它下面的 `mcp-tokens` 里找外部 MCP 客户端的令牌。
+    private let hostDataDirectory: URL?
+
+    /// 阶段 5 的一体形态（`hostLaunch` 为 managed，开关打开时的缺省）：App 启动并监管包里的 amai-host 与 amai-inference
+    ///（`HostSupervisor`，子进程；docs/host-client-architecture.md §8.8）。Host 原地接管并持有 `store/`，App 不再打开主数据库。
+    /// 外部启动的 Host（`external`）、开关关闭、预览模式时为 nil。
+    @ObservationIgnored private(set) var hostSupervisor: HostSupervisor?
+    /// Host 进程的状态（菜单里的问题提示）。
+    private(set) var hostProcessPhase: HostSupervisor.Phase = .idle
 
     /// 开发用的隔离预览模式（`--memory-preview <目录>`）：只打开主窗口浏览该目录下自己的主数据库（合成数据）。
     let isMemoryPreview: Bool
@@ -203,7 +228,12 @@ final class AppModel {
         var upgradePaths: UpgradePaths?
         let preview = Self.memoryPreviewDirectory()
         // 开关 hostReadPath（阶段 4 的读路径与阶段 5 的采集入库共用）。不连接：第一次调用时才连。
-        let hostReadPath = HostReadPathSetting.load()?.makeReadPath()
+        let hostSetting = HostReadPathSetting.load()
+        let hostReadPath = hostSetting?.makeReadPath()
+        let hostImagePolicy = HostImagePolicy()
+        // 一体形态：主数据库由 App 启动的 Host 持有（阶段 5）。预览模式不启动任何进程。
+        let hostConnection = preview == nil ? hostSetting?.connection : nil
+        let managedHost = hostConnection?.launch == .managed
         do {
             if let preview {
                 // 隔离预览：不读真实配置，不创建采集、记忆生成与任何模型客户端。
@@ -247,13 +277,22 @@ final class AppModel {
             case .databaseUnusable: throw Startup.databaseUnusable
             case .fresh, .current: break
             }
-            // 按当前格式重写配置文件（补上新增的段；首次启动时记下按系统首选语言定的记忆语言，之后不再跟随系统）。
-            // 配置读取出错时不写，避免覆盖原文件。
-            if loaded.error == nil { try? ConfigStore.save(config, to: resolved.config) }
-            let database = try detected.database ?? AmaiDatabase(directory: resolved.store)
-            // 全新安装：数据库从一开始就是记忆的真相。必须先于任何会写记忆目录的流程（见该方法的说明）。
-            try database.markMemoryTruthDatabaseIfUnset()
-            observationStore = database
+            // 开关 hostReadPath 打开时（阶段 5）：主数据库归 Host（一体形态下 Host 原地接管并持有 `store/`；外部启动的 Host 有它自己的库），
+            // App 一律不打开本机主数据库——同一个文件不能同时由两个进程写。采集照常，经发件箱交给 Host（下面）。
+            // 旧版（v0.2.x）数据的迁移仍由上面的 Swift 升级流程先完成。
+            var database: AmaiDatabase?
+            if hostReadPath == nil {
+                // 按当前格式重写配置文件（补上新增的段；首次启动时记下按系统首选语言定的记忆语言，之后不再跟随系统）。
+                // 配置读取出错时不写，避免覆盖原文件。
+                if loaded.error == nil { try? ConfigStore.save(config, to: resolved.config) }
+                let opened = try detected.database ?? AmaiDatabase(directory: resolved.store)
+                // 全新安装：数据库从一开始就是记忆的真相。必须先于任何会写记忆目录的流程（见该方法的说明）。
+                try opened.markMemoryTruthDatabaseIfUnset()
+                observationStore = opened
+                database = opened
+            } else {
+                AmaiLog.logger("app").notice("the main database belongs to the Amai Host; not opening it in the app")
+            }
 
             let perception = try PerceptionCoordinator(paths: resolved, configuration: config.perception)
             coordinator = perception
@@ -270,12 +309,12 @@ final class AppModel {
             // 补写交到哪里、用哪套封装规则（必须与这些感知数据入库时相同）。
             let recognitionSink: any RecognitionCompletionSink
             let recognitionSealer: Sealer
-            if let hostReadPath {
+            if let hostReadPath, let paths {
                 // 阶段 5：采集 → 封装 → 发件箱（只存已封装的内容，`<数据目录>/outbox`）→ 经 IngestService 交给 Host。
                 // 本机主数据库不写感知数据；Host 下发墓碑时清掉这台设备上那段时间的原始缓冲。
                 let pipeline = try HostIngestPipeline(
-                    directory: resolved.root.appendingPathComponent("outbox", isDirectory: true), client: hostReadPath.client,
-                    storesImages: config.observations.storesImages,
+                    directory: paths.root.appendingPathComponent("outbox", isDirectory: true), client: hostReadPath.client,
+                    storesImages: { [hostImagePolicy] in hostImagePolicy.storesImages },
                     purgeDevice: { [perception] start, end in _ = try await perception.erase(from: start, to: end) }
                 )
                 hostIngest = pipeline
@@ -284,6 +323,7 @@ final class AppModel {
             } else {
                 // 感知数据的持久化（ADR-0013）：采集时逐窗口识别文字、读辅助功能，批次由感知层直接推给 Bridge，
                 // 脱敏后写入主数据库。不经过任何模型：模型没配、出错都不影响它。
+                guard let database else { throw CocoaError(.fileReadUnknown) }
                 let bridge = ObservationBridge(store: database, origin: ObservationBridge.batchOrigin)
                 observationBridge = bridge
                 var ingestOptions = WindowBatchIngest.Options()
@@ -317,7 +357,8 @@ final class AppModel {
                         ) != .allowed
                     },
                     // 补做识别后用同一张裁出的画面与它的识别结果永久脱敏、入库（与实时的窗口画面同一条路径）。
-                    storesImages: config.observations.storesImages
+                    // 经 Host 时总是交出，由发件箱按 Host 的 `stores_images` 现决定（`HostImagePolicy`）。
+                    storesImages: hostReadPath != nil || config.observations.storesImages
                 ),
                 options: deferredOptions
             )
@@ -367,6 +408,8 @@ final class AppModel {
         self.modelInstalled = LocalInferenceBackend.isInstalled(tag: config.extraction.modelTag)
         self.isMemoryPreview = preview != nil
         self.hostReadPath = hostReadPath
+        self.hostImagePolicy = hostImagePolicy
+        self.hostDataDirectory = hostSetting?.dataDirectory
         self.isPreparingPreview = preview != nil && observationStore != nil
         // 引导只在服务就绪时出现：等待升级的安装先走升级流程，完成并重新启动之后再判断。
         self.showsOnboarding = preview == nil
@@ -392,7 +435,8 @@ final class AppModel {
         if let coordinator, let hostIngest {
             // 经 Host：批次的下游是发件箱。本机库里的来源交接与旧缓冲的读完（升级前的整屏画面）都写本机库，这里不做——
             // 还有旧缓冲没读完的安装（v0.2.x 升级上来）先关着开关读完。
-            let attachesImages = config.observations.storesImages
+            // 画面总是随批次交来（只在内存里），保存与否由发件箱按 Host 的 `stores_images` 每批现定。
+            let attachesImages = true
             let shouldRecognize = heavyWork ?? { true }
             Task {
                 await coordinator.recoverInterruptedSegments()
@@ -422,18 +466,22 @@ final class AppModel {
                 }
             }
         }
-        if preview == nil, startupError == nil, let paths, let observationStore {
+        if preview == nil, startupError == nil, let paths, observationStore != nil || hostReadPath != nil {
             // 助手的检索索引。不论助手有没有启用（选没选模型）都打开：用户删除数据之后要清掉其中的正文，
             // 启动时也清一次——索引只在助手被使用时同步，上次运行里被删除、到期清理掉的内容可能还留在里面。
-            let recallURL = paths.index.appendingPathComponent("assistant-recall.sqlite")
-            let recallIndex = (try? MemoryIndexDatabase(path: recallURL.path)).map { MemoryIndex(root: config.memory.rootURL, database: $0) }
-            recallIndexURL = recallURL
-            recallIndexCleaner = recallIndex.map { RecallIndexCleaner(database: observationStore, index: $0) }
-            Task(priority: .utility) { [weak self] in
-                do {
-                    try await self?.scrubRecallIndex(compactingFile: true)
-                } catch {
-                    AmaiLog.logger("app").error("recall index cleanup at launch failed: \(String(describing: type(of: error)), privacy: .public)")
+            // 经 Host 时（开关打开）检索与它的索引都在 Host，这里不打开、不清理。
+            var recallIndex: MemoryIndex?
+            if let observationStore {
+                let recallURL = paths.index.appendingPathComponent("assistant-recall.sqlite")
+                recallIndex = (try? MemoryIndexDatabase(path: recallURL.path)).map { MemoryIndex(root: config.memory.rootURL, database: $0) }
+                recallIndexURL = recallURL
+                recallIndexCleaner = recallIndex.map { RecallIndexCleaner(database: observationStore, index: $0) }
+                Task(priority: .utility) { [weak self] in
+                    do {
+                        try await self?.scrubRecallIndex(compactingFile: true)
+                    } catch {
+                        AmaiLog.logger("app").error("recall index cleanup at launch failed: \(String(describing: type(of: error)), privacy: .public)")
+                    }
                 }
             }
             let assistant = AssistantController(
@@ -446,7 +494,7 @@ final class AppModel {
                     database: observationStore,
                     recallIndex: recallIndex,
                     embedder: memoryEmbedder,
-                    classification: makeAssistantClassification(observationStore),
+                    classification: observationStore.map { makeAssistantClassification($0) },
                     keychain: keychain,
                     chatGPT: chatGPT,
                     claudeWorkdir: claudeWorkdir,
@@ -460,8 +508,7 @@ final class AppModel {
                             live: coordinator?.live, screenshot: Self.hostScreenshot(live: coordinator?.live)
                         ))
                     },
-                    hostModelLabel: { [weak self] in self?.consolidationModelLabel ?? "" },
-                    hostSendsDataOffDevice: { [weak self] in self?.hostModelSettings?.engine.cloud ?? false }
+                    hostAssistant: { [weak self] in self?.hostModelSettings?.assistant }
                 )
             )
             self.assistant = assistant
@@ -527,6 +574,9 @@ final class AppModel {
             Task { await self.syncAssistantAccess() }
         }
         startPolling()
+        if managedHost, startupError == nil, upgrade == nil, let paths, let layout = hostConnection?.managedLayout {
+            startHostSupervisor(layout: layout, paths: paths, memory: config.memory.rootURL)
+        }
         // 预览模式不联网检查更新；`--preview-update <版本>` 只用来在预览中查看"有新版本"时的菜单栏与菜单。
         if preview == nil {
             updates.start()
@@ -672,6 +722,115 @@ final class AppModel {
         await windowIngest?.stop()
         // 经 Host 时：排着的文字写进发件箱，上传停下（没收到结论的记录留在发件箱里，下次启动续传）。
         await hostIngest?.stop()
+        // 最后停 Host 与推理服务（SIGTERM，等它们优雅关闭）：一体形态下退出 App 即停止全部后台处理。
+        await hostSupervisor?.stop()
+    }
+
+    // MARK: - Host 进程（阶段 5，一体形态）
+
+    private func startHostSupervisor(layout: ManagedHostLayout, paths: AmaiPaths, memory: URL) {
+        var configuration = HostSupervisor.Configuration(
+            layout: layout, executables: .bundled(), swiftRoot: paths.root, memoryDirectory: memory,
+            clientVersion: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0"
+        )
+        // 发布前验证用的变体包（com.amai.app.*）：Host 的凭据存在它自己的数据目录里，不进系统钥匙串。
+        configuration.secretsInFile = Self.keychainServicePrefix != "com.amai.app"
+        let supervisor = HostSupervisor(configuration: configuration) { [weak self] phase in
+            Task { @MainActor in self?.hostProcessPhaseChanged(phase) }
+        }
+        hostSupervisor = supervisor
+        // App 被系统终止、来不及走 quit() 的收尾时：至少把 SIGTERM 发出去（Host 自己会优雅关闭）。
+        NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: nil) { _ in
+            supervisor.terminateNow()
+        }
+        Task { await supervisor.start() }
+    }
+
+    private func hostProcessPhaseChanged(_ phase: HostSupervisor.Phase) {
+        hostProcessPhase = phase
+        switch phase {
+        case .running(let handshake):
+            AmaiLog.logger("app").notice("amai-host \(handshake.hostVersion, privacy: .public) is ready (protocol \(handshake.protocolVersion))")
+            // Host 刚起来：读一次它的设置并同步助手授权（启动时的那一次在 Host 就绪之前，读不到）。
+            Task {
+                await importKeychainSecretsIntoHost()
+                await refreshHostSettings()
+                await syncAssistantAccess()
+            }
+        case .failed(let failure):
+            AmaiLog.logger("app").error("amai-host is not running: \(String(describing: failure), privacy: .public)")
+        case .restarting(let attempt, let delay, let reason):
+            AmaiLog.logger("app").error("amai-host exited (\(reason, privacy: .public)); restart \(attempt) in \(delay)s")
+        default:
+            break
+        }
+    }
+
+    /// 接管之后把这台 Mac 钥匙串里的凭据（API Key、ChatGPT 的登录）交给 Host（docs/host-client-architecture.md §8.4 第 4 步）。
+    ///
+    /// App 读自己的钥匙串（不需要授权），经本机 socket 上 owner 的管理端点 `POST /v1/admin/secrets/import` 交给 Host；
+    /// 不让 Host 去读 App 的钥匙串条目（访问控制属于 Amai.app 的签名，会弹授权框）。Host 只填空、不覆盖自己已有的一项。
+    /// 每次接管只做一次：标记记下接管日志的提交时刻（回滚后再次接管会重新做一次）；之后 Host 上删除的 Key 不会被重新导入。
+    /// 本机钥匙串里的条目不删除（回滚之后 App 照常使用）。日志里只有数量。
+    private func importKeychainSecretsIntoHost() async {
+        guard let hostReadPath, let layout = hostSupervisor?.configuration.layout else { return }
+        let journal = layout.dataDirectory.appendingPathComponent("host-adoption.json")
+        guard let data = try? Data(contentsOf: journal),
+              let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              object["state"] as? String == "committed"
+        else { return }
+        let adoption = (object["committed_at"] as? String) ?? (object["started_at"] as? String) ?? "committed"
+        let markerKey = "amai.hostSecretsImportedFor"
+        guard UserDefaults.standard.string(forKey: markerKey) != adoption else { return }
+        let names = [CloudProvider.anthropic.rawValue, CloudProvider.openai.rawValue, ChatGPTSession.credentialName, ChatGPTSession.hostIdName]
+        let items: [[String: String]] = names.compactMap { name in
+            guard let value = keychain.data(name).flatMap({ String(data: $0, encoding: .utf8) }), !value.isEmpty else { return nil }
+            return ["name": name, "value": value]
+        }
+        if !items.isEmpty {
+            do {
+                let body = try JSONSerialization.data(withJSONObject: ["items": items])
+                let response = try await hostReadPath.client.http(
+                    method: "POST", path: "/v1/admin/secrets/import", contentType: "application/json", body: body
+                )
+                guard response.status == 200 else {
+                    AmaiLog.logger("app").error("secret import into the host failed: HTTP \(response.status)")
+                    return
+                }
+                let imported = ((try? JSONSerialization.jsonObject(with: response.body) as? [String: Any])?["imported"] as? [String])?.count ?? 0
+                AmaiLog.logger("app").notice("imported \(imported) of \(items.count) keychain item(s) into the host")
+            } catch {
+                AmaiLog.logger("app").error("secret import into the host failed: \(String(describing: type(of: error)), privacy: .public)")
+                return
+            }
+        }
+        UserDefaults.standard.set(adoption, forKey: markerKey)
+    }
+
+    /// 菜单里的 Host 进程问题。沿用阶段 4 的"连不上 Amai Host"，后面说明原因。
+    var hostProcessIssue: String? {
+        let unreachable = String(localized: "连不上 Amai Host。")
+        switch hostProcessPhase {
+        case .idle, .starting, .running, .stopped:
+            return nil
+        case .adopting:
+            return String(localized: "正在把现有的记录交给 Amai Host，完成之前暂时看不到记忆。")
+        case .restarting(let attempt, _, _):
+            return unreachable + String(localized: "正在重新启动（第 \(attempt) 次）。")
+        case .failed(let failure):
+            switch failure {
+            case .missingExecutable:
+                return unreachable + String(localized: "安装不完整，请重新安装 Amai。")
+            case .adoption:
+                return unreachable + String(localized: "接管现有数据没有完成，数据保持原样。")
+            case .databaseInUse:
+                return unreachable + String(localized: "主数据库正被其他程序使用（另一个 Amai 或外部 MCP 客户端），退出它们后重新启动 Amai。")
+            case .incompatible(let handshake):
+                return unreachable + String(localized: "Host 的版本（\(handshake.hostVersion)）与这个 App 不兼容。")
+            case .rejected:
+                return unreachable + String(localized: "Host 拒绝启动。")
+            }
+        }
     }
 
     /// 菜单中的"更新到 vX"。Homebrew 安装的副本：确认后收尾退出，由独立的 shell 升级并重新打开；
@@ -1076,6 +1235,9 @@ final class AppModel {
     /// 保存助手配置并立即生效。返回错误说明（成功为 nil）。
     func applyAssistant(_ new: AssistantConfiguration) -> String? {
         guard let paths, !isMemoryPreview else { return String(localized: "预览模式不能修改设置") }
+        if let hostReadPath {
+            return applyHostAssistant(new, hostReadPath: hostReadPath, configPath: paths.config)
+        }
         var updated = configuration
         updated.assistant = new
         do {
@@ -1086,6 +1248,44 @@ final class AppModel {
         configuration = updated
         assistant?.apply(new)
         // 助手的访问授权写进授权表，由存储层执行。
+        Task { await self.syncAssistantAccess() }
+        return nil
+    }
+
+    /// 开关打开时保存助手设置：助手模型、云端确认、用户输入的检测开关写到 Host（与记忆语言相同：界面先显示新的设置，
+    /// 写入失败时恢复原来的并在菜单里提示）；访问授权与快捷键仍保存在这台设备的配置文件里，授权同步到 Host。
+    private func applyHostAssistant(_ new: AssistantConfiguration, hostReadPath: HostReadPath, configPath: URL) -> String? {
+        guard let current = hostModelSettings else { return String(localized: "连不上 Amai Host。") }
+        var updated = configuration
+        updated.assistant.memoryAccess = new.memoryAccess
+        updated.assistant.chatHotKey = new.chatHotKey
+        if updated != configuration {
+            do {
+                try ConfigStore.save(updated, to: configPath)
+            } catch {
+                return String(localized: "保存配置失败：\(String(describing: error))")
+            }
+            configuration = updated
+        }
+        let section = HostAssistantSettings(
+            model: new.agent?.source, localModelTag: new.agent?.localModelTag ?? "",
+            cloudAcknowledged: new.cloudAcknowledged, screenUserInput: new.screenUserInput
+        )
+        let old = current.assistant
+        if section.model != old.model || (section.model != nil && section.localModelTag != old.localModelTag)
+            || section.cloudAcknowledged != old.cloudAcknowledged || section.screenUserInput != old.screenUserInput {
+            hostModelSettings?.assistant = section
+            Task {
+                do {
+                    self.hostModelSettings = try await hostReadPath.setAssistant(section)
+                    self.hostSettingsError = nil
+                } catch {
+                    self.hostModelSettings = current
+                    self.hostSettingsError = String(localized: "保存配置失败：\(String(describing: error))")
+                }
+            }
+        }
+        assistant?.apply(assistantConfiguration)
         Task { await self.syncAssistantAccess() }
         return nil
     }
@@ -1496,7 +1696,7 @@ final class AppModel {
             eraseStore = { start, end in try await observationStore.erase(from: start, to: end).report }
         }
         if let hostIngest, let hostReadPath {
-            // 经 Host（阶段 5）：本机库里切换之前的数据照样删（与开关关闭时相同）；然后与上传互斥地清掉发件箱里这段时间的记录
+            // 经 Host（阶段 5）：本机不打开主数据库（`local` 为 nil）；与上传互斥地清掉发件箱里这段时间的记录
             //（换成缺口，不会再补传）、在 Host 上删除。Host 不可达时删除留在发件箱里待执行，补做完之前不发任何记录。
             // 返回 Host 的删除结果：删除不因开关而变弱。
             let local = eraseStore
@@ -1704,7 +1904,10 @@ final class AppModel {
         let saveImages: @Sendable (Bool) async throws -> Void = { [weak self] allowed in try await self?.applyCloudEngineImages(allowed) }
         if let hostReadPath {
             // 画面的保留方式也从 Host 读（`PrivacySettingsEnvironment.host`）。
-            return PrivacySettingsModel(env: .host(hostReadPath, memoryEngine: { [weak self] in await self?.hostMemoryEngineKind() }))
+            let tokens = hostDataDirectory.map { HostMCPTokens(client: hostReadPath.client, hostDataDirectory: $0) }
+            return PrivacySettingsModel(env: .host(
+                hostReadPath, memoryEngine: { [weak self] in await self?.hostMemoryEngineKind() }, mcpTokens: tokens
+            ))
         }
         guard let database = observationStore else {
             return PrivacySettingsModel(env: .unavailable(
@@ -1832,6 +2035,9 @@ final class AppModel {
         }
         if let hostSettingsError {
             list.append(AppIssue(id: "host-settings", message: hostSettingsError, action: .openSettings))
+        }
+        if let hostProcessIssue {
+            list.append(AppIssue(id: "host-process", message: hostProcessIssue, action: .relaunch))
         }
         return list
     }

@@ -66,6 +66,9 @@ func TestMain(m *testing.M) {
 	if binaryPath != "" {
 		_ = os.RemoveAll(filepath.Dir(binaryPath))
 	}
+	if faultBinary != "" {
+		_ = os.RemoveAll(filepath.Dir(faultBinary))
+	}
 	os.Exit(exit)
 }
 

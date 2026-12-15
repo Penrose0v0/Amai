@@ -4,6 +4,9 @@
 #   - LSUIElement 生效（无 Dock 图标，仅菜单栏）
 #   - 稳定的代码签名让 TCC 记住权限授予
 #   - 附带 MLX metallib 与 Swift 运行库
+#   - 附带 Go Host（amai-host，scripts/build-host.sh：正式构建、-trimpath、注入版本号）与本地推理服务（amai-inference）。
+#     两者与 amai-mcp 一样放在 Contents/MacOS：amai-inference 在可执行文件旁边找 mlx.metallib，amai-mcp 在同一目录找 amai-host。
+#     开关 hostReadPath 打开时由 App 启动与监管（AmaiHostSupervisor）。
 #
 # 用法：
 #   ./scripts/bundle.sh            # debug
@@ -12,6 +15,8 @@
 #                                  # 打到其他位置（开发预览）：不替换、也不退出正在运行的 Amai
 #   AMAI_SWIFT_FLAGS="--build-system native" ./scripts/bundle.sh
 #                                  # 给 swift build 传额外参数
+#   AMAI_CODESIGN_FLAGS="--options runtime --timestamp" ./scripts/bundle.sh release
+#                                  # 给每一次 codesign 加参数（公证需要 hardened runtime 与时间戳，见 docs/release.md）
 #
 set -euo pipefail
 
@@ -37,6 +42,11 @@ if [ ! -f "${EXEC_PATH}" ]; then
     exit 1
 fi
 
+# Go Host：先构建到暂存位置（下面会整个重建 App 目录），版本号与 App 相同。
+VERSION="$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' Resources/Info.plist)"
+HOST_STAGE=".build/host-stage/${CONFIG}/amai-host"
+./scripts/build-host.sh "${HOST_STAGE}" "${VERSION}"
+
 # 先退出正在运行的 Amai：替换 bundle 后旧进程的磁盘代码与签名不再一致，
 # 它下一次截图时系统会按"未授权程序"弹出屏幕录制授权框。
 if [ "${APP_DIR}" = "${DEFAULT_APP_DIR}" ] && pgrep -x "${APP_NAME}" >/dev/null; then
@@ -60,6 +70,9 @@ cp "${EXEC_PATH}" "${APP_DIR}/Contents/MacOS/${APP_NAME}"
 cp "${BIN_DIR}/amai-mcp" "${APP_DIR}/Contents/MacOS/amai-mcp"
 # 记忆生成以 Claude Code 为引擎时的内部 MCP 转接进程（只在一次运行期间由 claude -p 启动，不出现在任何用户可见的 MCP 配置里）。
 cp "${BIN_DIR}/amai-agent-relay" "${APP_DIR}/Contents/MacOS/amai-agent-relay"
+# 一体形态（docs/host-client-architecture.md §5.10、§8.8）：Host 与本地推理服务，由 App 以子进程启动。
+cp "${HOST_STAGE}" "${APP_DIR}/Contents/MacOS/amai-host"
+cp "${BIN_DIR}/amai-inference" "${APP_DIR}/Contents/MacOS/amai-inference"
 cp Resources/Info.plist "${APP_DIR}/Contents/Info.plist"
 
 if [ -f Resources/AppIcon.icns ]; then
@@ -114,10 +127,12 @@ xcrun swift-stdlib-tool --copy \
     --scan-executable "${APP_DIR}/Contents/MacOS/${APP_NAME}" \
     --scan-executable "${APP_DIR}/Contents/MacOS/amai-mcp" \
     --scan-executable "${APP_DIR}/Contents/MacOS/amai-agent-relay" \
+    --scan-executable "${APP_DIR}/Contents/MacOS/amai-inference" \
     --platform macosx \
     --destination "${APP_DIR}/Contents/Frameworks"
 
-for exe in "${APP_NAME}" amai-mcp amai-agent-relay; do
+# amai-host 是纯 Go 的静态可执行文件，没有 Swift 运行库与 rpath，不在这里处理。
+for exe in "${APP_NAME}" amai-mcp amai-agent-relay amai-inference; do
     install_name_tool -add_rpath "@executable_path/../Frameworks" \
         "${APP_DIR}/Contents/MacOS/${exe}" 2>/dev/null || true
     otool -l "${APP_DIR}/Contents/MacOS/${exe}" \
@@ -150,14 +165,19 @@ else
     SIGN_ARG="-"
     echo "→ ad-hoc codesign (inside-out; run ./scripts/setup-dev-cert.sh or sign in to Xcode for a stable identity)"
 fi
+# 额外的 codesign 参数（公证用：--options runtime --timestamp）。
+read -r -a CODESIGN_FLAGS <<< "${AMAI_CODESIGN_FLAGS:-}"
+sign() { codesign --force ${CODESIGN_FLAGS[@]+"${CODESIGN_FLAGS[@]}"} --sign "${SIGN_ARG}" "$@"; }
 # inside-out 签名：先签最深层的嵌套对象，最后签 app。不用 --deep（已弃用且会漏签嵌套 bundle）。
 while IFS= read -r item; do
-    codesign --force --sign "${SIGN_ARG}" "${item}"
+    sign "${item}"
 done < <(find "${APP_DIR}" -depth \
     \( -name "*.bundle" -o -name "*.dylib" -o -name "*.framework" -o -name "*.metallib" \))
-codesign --force --sign "${SIGN_ARG}" "${APP_DIR}/Contents/MacOS/amai-mcp"
-codesign --force --sign "${SIGN_ARG}" "${APP_DIR}/Contents/MacOS/amai-agent-relay"
-codesign --force --sign "${SIGN_ARG}" "${APP_DIR}"
+# Contents/MacOS 里的每个辅助可执行文件单独签名（包括 Go 的 amai-host：它不是 Mach-O bundle 的一部分，--deep 也不会补签）。
+for helper in amai-mcp amai-agent-relay amai-inference amai-host; do
+    sign "${APP_DIR}/Contents/MacOS/${helper}"
+done
+sign "${APP_DIR}"
 
 echo "✓ Built ${APP_DIR}"
 echo

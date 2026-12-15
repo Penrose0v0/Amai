@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/Penrose0v0/Amai/host/internal/adopt"
 	"github.com/Penrose0v0/Amai/host/internal/backup"
 	"github.com/Penrose0v0/Amai/host/internal/store"
 )
@@ -41,6 +42,9 @@ func Restore(ctx context.Context, cfg RestoreConfig) (backup.RestoreReport, erro
 		return backup.RestoreReport{}, err
 	}
 	defer unlock()
+	if adopt.Pending(cfg.DataDir) {
+		return backup.RestoreReport{}, ErrAdoptionPending
+	}
 	// 上一次运行留下的运行信息与本地令牌不再有效。
 	_ = os.Remove(filepath.Join(cfg.DataDir, RuntimeFileName))
 	return backup.Restore(ctx, cfg.From, cfg.DataDir, backup.RestoreOptions{
@@ -59,6 +63,13 @@ func BackupOffline(ctx context.Context, dataDir, dir string, keep int, logger *s
 	}
 	if backup.RestorePending(dataDir) {
 		return backup.Result{}, backup.ErrRestorePending
+	}
+	if adopt.Pending(dataDir) {
+		return backup.Result{}, ErrAdoptionPending
+	}
+	// Swift 应用的数据库：离线备份会打开它（打开即接管），先走接管流程。
+	if lineage, err := store.InspectLineage(ctx, dataDir); err == nil && lineage == store.LineageSwift {
+		return backup.Result{}, ErrSwiftDatabase
 	}
 	if _, err := os.Stat(filepath.Join(dataDir, store.DatabaseFileName)); err != nil {
 		return backup.Result{}, fmt.Errorf("app: there is no database in %s", dataDir)

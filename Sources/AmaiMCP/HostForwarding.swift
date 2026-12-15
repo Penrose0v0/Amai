@@ -16,7 +16,8 @@ import Foundation
 /// 3. `<Host 的数据目录>/mcp-tokens/<客户端名>.token`（`amai-host mcp-token issue --client <名称> --out` 写到这里）。
 ///
 /// 找不到令牌时不退回进程内的实现（那样会绕过 Host 的令牌），以退出码 2 结束并在 stderr 说明怎么签发。
-/// `amai-host` 的位置：`--host-binary`、环境变量 `AMAI_HOST_BIN`、与 amai-mcp 同一目录、`PATH`。
+/// `amai-host` 的位置：`--host-binary`、环境变量 `AMAI_HOST_BIN`、包里与 amai-mcp 同一目录的那一份（解析符号链接）；
+/// Host 由别人启动（`hostLaunch` 为 `external`）时最后再找 `PATH`。
 ///
 /// 开关关闭时（或带 `--in-process`）行为与以前完全相同。
 public enum HostForwarding {
@@ -68,8 +69,12 @@ public enum HostForwarding {
         if let given = argument("--host-binary") ?? environment["AMAI_HOST_BIN"].flatMap({ $0.isEmpty ? nil : $0 }) {
             candidates.append((given as NSString).expandingTildeInPath)
         } else {
-            candidates.append(URL(fileURLWithPath: executablePath).deletingLastPathComponent().appendingPathComponent("amai-host").path)
-            candidates += (environment["PATH"] ?? "").split(separator: ":").map { "\($0)/amai-host" }
+            // 包里的 amai-host（与 amai-mcp 同在 Amai.app/Contents/MacOS）：与 App 同一个版本。amai-mcp 经符号链接启动时先解析链接。
+            candidates.append(bundledHost(executablePath: executablePath))
+            // App 监管的 Host（一体形态）只用包里的那一份：PATH 里另一个版本的 amai-host 可能说不同的协议。
+            if host.launch == .external {
+                candidates += (environment["PATH"] ?? "").split(separator: ":").map { "\($0)/amai-host" }
+            }
         }
         guard let binary = candidates.first(where: isExecutable) else {
             return .failure("Amai now serves MCP from the Amai Host, but the amai-host program was not found (set AMAI_HOST_BIN or pass --host-binary).")
@@ -79,6 +84,11 @@ public enum HostForwarding {
             executable: binary, arguments: [binary, "mcp", "--token-file", tokenFile],
             environment: ["AMAI_HOST_DATA_DIR": host.dataDirectory.path]
         )
+    }
+
+    /// 包里的 amai-host：与（解析过符号链接的）amai-mcp 在同一个目录。
+    public static func bundledHost(executablePath: String) -> String {
+        URL(fileURLWithPath: executablePath).resolvingSymlinksInPath().deletingLastPathComponent().appendingPathComponent("amai-host").path
     }
 
     /// 与 amai-mcp 进程内的写法相同：只留字母、数字与 `-_.`，最长 64，空时为 default。

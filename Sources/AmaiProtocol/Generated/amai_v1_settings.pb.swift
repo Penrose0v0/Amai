@@ -114,6 +114,67 @@ public nonisolated enum Amai_V1_ModelProvider: SwiftProtobuf.Enum, Swift.CaseIte
 
 }
 
+/// 助手此刻能不能用（只读，由助手设置、凭据与推理服务推出）。界面据此显示与进程内实现相同的说明。
+public nonisolated enum Amai_V1_AssistantReadiness: SwiftProtobuf.Enum, Swift.CaseIterable {
+  public typealias RawValue = Int
+
+  /// Host 没有给出（例如没有接入助手）。
+  case unspecified // = 0
+  case ready // = 1
+
+  /// 还没有选助手模型。
+  case noModel // = 2
+
+  /// 助手模型是云端来源，用户还没有确认发送范围（cloud_acknowledged）。
+  case cloudNotAcknowledged // = 3
+
+  /// 助手模型是本机模型，但推理服务上还没有这个模型（或推理服务不可用）。
+  case localModelMissing // = 4
+
+  /// 构造不出模型（没有 API Key、找不到 Claude Code、没有选 ChatGPT 模型等），原因见 AssistantStatus。
+  case unavailable // = 5
+  case UNRECOGNIZED(Int)
+
+  public init() {
+    self = .unspecified
+  }
+
+  public init?(rawValue: Int) {
+    switch rawValue {
+    case 0: self = .unspecified
+    case 1: self = .ready
+    case 2: self = .noModel
+    case 3: self = .cloudNotAcknowledged
+    case 4: self = .localModelMissing
+    case 5: self = .unavailable
+    default: self = .UNRECOGNIZED(rawValue)
+    }
+  }
+
+  public var rawValue: Int {
+    switch self {
+    case .unspecified: return 0
+    case .ready: return 1
+    case .noModel: return 2
+    case .cloudNotAcknowledged: return 3
+    case .localModelMissing: return 4
+    case .unavailable: return 5
+    case .UNRECOGNIZED(let i): return i
+    }
+  }
+
+  // The compiler won't synthesize support with the UNRECOGNIZED case.
+  public static let allCases: [Amai_V1_AssistantReadiness] = [
+    .unspecified,
+    .ready,
+    .noModel,
+    .cloudNotAcknowledged,
+    .localModelMissing,
+    .unavailable,
+  ]
+
+}
+
 /// 密钥的名称。
 public nonisolated enum Amai_V1_SecretName: SwiftProtobuf.Enum, Swift.CaseIterable {
   public typealias RawValue = Int
@@ -292,11 +353,79 @@ public nonisolated struct Amai_V1_HostSettings: @unchecked Sendable {
     set {_uniqueStorage()._cloudEngineImages = newValue}
   }
 
+  /// 助手的设置（2026-12-15 追加）。Host 总是给出它（没有修改过时是缺省值）。
+  public var assistant: Amai_V1_AssistantSettings {
+    get {_storage._assistant ?? Amai_V1_AssistantSettings()}
+    set {_uniqueStorage()._assistant = newValue}
+  }
+  /// Returns true if `assistant` has been explicitly set.
+  public var hasAssistant: Bool {_storage._assistant != nil}
+  /// Clears the value of `assistant`. Subsequent reads from it will return its default value.
+  public mutating func clearAssistant() {_uniqueStorage()._assistant = nil}
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
 
   fileprivate var _storage = _StorageClass.defaultInstance
+}
+
+/// 助手的设置。对应 App 的 AssistantConfiguration 里的 agent、cloudAcknowledged、screenUserInput
+/// （config.json 的 assistant 段；字段含义相同）。访问授权不在这里（PrivacyService.SyncAssistantGrants）；
+/// 快捷键是设备本机的设置，也不在这里。
+///
+/// 修改：update_mask 写 "assistant" 时整段替换（请求里没有这一段等于缺省值）；也可以只写其中一项：
+/// "assistant.model"、"assistant.cloud_acknowledged"、"assistant.screen_user_input"。
+public nonisolated struct Amai_V1_AssistantSettings: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  /// 助手（Agent）模型。不设置表示还没有选：助手不可用，也不会加载任何模型（没有默认值）。
+  /// 结构与记忆模型相同，云端来源与记忆模型共用 API Key 与 ChatGPT 登录；来源是本机模型时用 local_model_tag
+  /// （Host 推理服务上的模型）。与记忆模型相互独立：改记忆模型不影响助手。
+  public var model: Amai_V1_MemoryModelSettings {
+    get {_model ?? Amai_V1_MemoryModelSettings()}
+    set {_model = newValue}
+  }
+  /// Returns true if `model` has been explicitly set.
+  public var hasModel: Bool {self._model != nil}
+  /// Clears the value of `model`. Subsequent reads from it will return its default value.
+  public mutating func clearModel() {self._model = nil}
+
+  /// 用户已确认"选用云端模型会把对话内容、屏幕上下文和检索到的记忆发给该服务"。与记忆引擎的确认
+  /// （confirmed_cloud_engine）分开。模型是云端来源而没有确认时，助手不可用。
+  public var cloudAcknowledged: Bool = false
+
+  /// 用户亲手输入给助手的内容是否也经过 L4 检测（凭据替换、"绝不发给云端"的行换成说明）。缺省为 true。
+  /// 屏幕上下文与检索到的记忆始终经过检测，不受它影响。
+  public var screenUserInput: Bool = false
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+
+  fileprivate var _model: Amai_V1_MemoryModelSettings? = nil
+}
+
+/// 助手的状态。
+public nonisolated struct Amai_V1_AssistantStatus: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var readiness: Amai_V1_AssistantReadiness = .unspecified
+
+  /// readiness 为 UNAVAILABLE 时的原因类别，与 ModelCallFailure.kind 同一套（missing_api_key、missing_model、
+  /// sign_in_required、tool_not_found、other……）。
+  public var failureKind: String = String()
+
+  /// 给用户看的补充说明（找不到的路径等）；没有时为空。不含任何内容数据。
+  public var failureDetail: String = String()
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
 }
 
 public nonisolated struct Amai_V1_GetSettingsRequest: Sendable {
@@ -344,6 +473,16 @@ public nonisolated struct Amai_V1_GetSettingsResponse: Sendable {
   /// Clears the value of `memoryEngine`. Subsequent reads from it will return its default value.
   public mutating func clearMemoryEngine() {self._memoryEngine = nil}
 
+  /// 助手此刻能不能用（2026-12-15 追加）。Host 没有接入助手时不设置。
+  public var assistantStatus: Amai_V1_AssistantStatus {
+    get {_assistantStatus ?? Amai_V1_AssistantStatus()}
+    set {_assistantStatus = newValue}
+  }
+  /// Returns true if `assistantStatus` has been explicitly set.
+  public var hasAssistantStatus: Bool {self._assistantStatus != nil}
+  /// Clears the value of `assistantStatus`. Subsequent reads from it will return its default value.
+  public mutating func clearAssistantStatus() {self._assistantStatus = nil}
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -351,6 +490,7 @@ public nonisolated struct Amai_V1_GetSettingsResponse: Sendable {
   fileprivate var _settings: Amai_V1_HostSettings? = nil
   fileprivate var _updateTime: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
   fileprivate var _memoryEngine: Amai_V1_MemoryEngine? = nil
+  fileprivate var _assistantStatus: Amai_V1_AssistantStatus? = nil
 }
 
 public nonisolated struct Amai_V1_UpdateSettingsRequest: Sendable {
@@ -412,12 +552,23 @@ public nonisolated struct Amai_V1_UpdateSettingsResponse: Sendable {
   /// Clears the value of `memoryEngine`. Subsequent reads from it will return its default value.
   public mutating func clearMemoryEngine() {self._memoryEngine = nil}
 
+  /// 保存之后助手能不能用（2026-12-15 追加）。
+  public var assistantStatus: Amai_V1_AssistantStatus {
+    get {_assistantStatus ?? Amai_V1_AssistantStatus()}
+    set {_assistantStatus = newValue}
+  }
+  /// Returns true if `assistantStatus` has been explicitly set.
+  public var hasAssistantStatus: Bool {self._assistantStatus != nil}
+  /// Clears the value of `assistantStatus`. Subsequent reads from it will return its default value.
+  public mutating func clearAssistantStatus() {self._assistantStatus = nil}
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
 
   fileprivate var _settings: Amai_V1_HostSettings? = nil
   fileprivate var _memoryEngine: Amai_V1_MemoryEngine? = nil
+  fileprivate var _assistantStatus: Amai_V1_AssistantStatus? = nil
 }
 
 /// 一个密钥的状态。不含明文。
@@ -527,6 +678,10 @@ nonisolated extension Amai_V1_ModelSource: SwiftProtobuf._ProtoNameProviding {
 
 nonisolated extension Amai_V1_ModelProvider: SwiftProtobuf._ProtoNameProviding {
   public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0MODEL_PROVIDER_UNSPECIFIED\0\u{1}MODEL_PROVIDER_ANTHROPIC\0\u{1}MODEL_PROVIDER_OPENAI\0")
+}
+
+nonisolated extension Amai_V1_AssistantReadiness: SwiftProtobuf._ProtoNameProviding {
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0ASSISTANT_READINESS_UNSPECIFIED\0\u{1}ASSISTANT_READINESS_READY\0\u{1}ASSISTANT_READINESS_NO_MODEL\0\u{1}ASSISTANT_READINESS_CLOUD_NOT_ACKNOWLEDGED\0\u{1}ASSISTANT_READINESS_LOCAL_MODEL_MISSING\0\u{1}ASSISTANT_READINESS_UNAVAILABLE\0")
 }
 
 nonisolated extension Amai_V1_SecretName: SwiftProtobuf._ProtoNameProviding {
@@ -660,7 +815,7 @@ nonisolated extension Amai_V1_MemoryEngine: SwiftProtobuf.Message, SwiftProtobuf
 
 nonisolated extension Amai_V1_HostSettings: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".HostSettings"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}memory_model\0\u{3}memory_language\0\u{3}primary_time_zone\0\u{3}text_retention_days\0\u{3}stores_images\0\u{3}image_retention_days\0\u{3}memory_generation_enabled\0\u{3}confirmed_cloud_engine\0\u{3}initial_backfill_hours\0\u{3}cloud_engine_images\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}memory_model\0\u{3}memory_language\0\u{3}primary_time_zone\0\u{3}text_retention_days\0\u{3}stores_images\0\u{3}image_retention_days\0\u{3}memory_generation_enabled\0\u{3}confirmed_cloud_engine\0\u{3}initial_backfill_hours\0\u{3}cloud_engine_images\0\u{1}assistant\0")
 
   fileprivate class _StorageClass {
     var _memoryModel: Amai_V1_MemoryModelSettings? = nil
@@ -673,6 +828,7 @@ nonisolated extension Amai_V1_HostSettings: SwiftProtobuf.Message, SwiftProtobuf
     var _confirmedCloudEngine: String? = nil
     var _initialBackfillHours: Int32 = 0
     var _cloudEngineImages: Bool = false
+    var _assistant: Amai_V1_AssistantSettings? = nil
 
       // This property is used as the initial default value for new instances of the type.
       // The type itself is protecting the reference to its storage via CoW semantics.
@@ -693,6 +849,7 @@ nonisolated extension Amai_V1_HostSettings: SwiftProtobuf.Message, SwiftProtobuf
       _confirmedCloudEngine = source._confirmedCloudEngine
       _initialBackfillHours = source._initialBackfillHours
       _cloudEngineImages = source._cloudEngineImages
+      _assistant = source._assistant
     }
   }
 
@@ -721,6 +878,7 @@ nonisolated extension Amai_V1_HostSettings: SwiftProtobuf.Message, SwiftProtobuf
         case 8: try { try decoder.decodeSingularStringField(value: &_storage._confirmedCloudEngine) }()
         case 9: try { try decoder.decodeSingularInt32Field(value: &_storage._initialBackfillHours) }()
         case 10: try { try decoder.decodeSingularBoolField(value: &_storage._cloudEngineImages) }()
+        case 11: try { try decoder.decodeSingularMessageField(value: &_storage._assistant) }()
         default: break
         }
       }
@@ -763,6 +921,9 @@ nonisolated extension Amai_V1_HostSettings: SwiftProtobuf.Message, SwiftProtobuf
       if _storage._cloudEngineImages != false {
         try visitor.visitSingularBoolField(value: _storage._cloudEngineImages, fieldNumber: 10)
       }
+      try { if let v = _storage._assistant {
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 11)
+      } }()
     }
     try unknownFields.traverse(visitor: &visitor)
   }
@@ -782,10 +943,95 @@ nonisolated extension Amai_V1_HostSettings: SwiftProtobuf.Message, SwiftProtobuf
         if _storage._confirmedCloudEngine != rhs_storage._confirmedCloudEngine {return false}
         if _storage._initialBackfillHours != rhs_storage._initialBackfillHours {return false}
         if _storage._cloudEngineImages != rhs_storage._cloudEngineImages {return false}
+        if _storage._assistant != rhs_storage._assistant {return false}
         return true
       }
       if !storagesAreEqual {return false}
     }
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Amai_V1_AssistantSettings: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".AssistantSettings"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}model\0\u{3}cloud_acknowledged\0\u{3}screen_user_input\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularMessageField(value: &self._model) }()
+      case 2: try { try decoder.decodeSingularBoolField(value: &self.cloudAcknowledged) }()
+      case 3: try { try decoder.decodeSingularBoolField(value: &self.screenUserInput) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    try { if let v = self._model {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 1)
+    } }()
+    if self.cloudAcknowledged != false {
+      try visitor.visitSingularBoolField(value: self.cloudAcknowledged, fieldNumber: 2)
+    }
+    if self.screenUserInput != false {
+      try visitor.visitSingularBoolField(value: self.screenUserInput, fieldNumber: 3)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Amai_V1_AssistantSettings, rhs: Amai_V1_AssistantSettings) -> Bool {
+    if lhs._model != rhs._model {return false}
+    if lhs.cloudAcknowledged != rhs.cloudAcknowledged {return false}
+    if lhs.screenUserInput != rhs.screenUserInput {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Amai_V1_AssistantStatus: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".AssistantStatus"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}readiness\0\u{3}failure_kind\0\u{3}failure_detail\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularEnumField(value: &self.readiness) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.failureKind) }()
+      case 3: try { try decoder.decodeSingularStringField(value: &self.failureDetail) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if self.readiness != .unspecified {
+      try visitor.visitSingularEnumField(value: self.readiness, fieldNumber: 1)
+    }
+    if !self.failureKind.isEmpty {
+      try visitor.visitSingularStringField(value: self.failureKind, fieldNumber: 2)
+    }
+    if !self.failureDetail.isEmpty {
+      try visitor.visitSingularStringField(value: self.failureDetail, fieldNumber: 3)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Amai_V1_AssistantStatus, rhs: Amai_V1_AssistantStatus) -> Bool {
+    if lhs.readiness != rhs.readiness {return false}
+    if lhs.failureKind != rhs.failureKind {return false}
+    if lhs.failureDetail != rhs.failureDetail {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -812,7 +1058,7 @@ nonisolated extension Amai_V1_GetSettingsRequest: SwiftProtobuf.Message, SwiftPr
 
 nonisolated extension Amai_V1_GetSettingsResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".GetSettingsResponse"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}settings\0\u{1}version\0\u{3}update_time\0\u{3}memory_engine\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}settings\0\u{1}version\0\u{3}update_time\0\u{3}memory_engine\0\u{3}assistant_status\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -824,6 +1070,7 @@ nonisolated extension Amai_V1_GetSettingsResponse: SwiftProtobuf.Message, SwiftP
       case 2: try { try decoder.decodeSingularInt64Field(value: &self.version) }()
       case 3: try { try decoder.decodeSingularMessageField(value: &self._updateTime) }()
       case 4: try { try decoder.decodeSingularMessageField(value: &self._memoryEngine) }()
+      case 5: try { try decoder.decodeSingularMessageField(value: &self._assistantStatus) }()
       default: break
       }
     }
@@ -846,6 +1093,9 @@ nonisolated extension Amai_V1_GetSettingsResponse: SwiftProtobuf.Message, SwiftP
     try { if let v = self._memoryEngine {
       try visitor.visitSingularMessageField(value: v, fieldNumber: 4)
     } }()
+    try { if let v = self._assistantStatus {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 5)
+    } }()
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -854,6 +1104,7 @@ nonisolated extension Amai_V1_GetSettingsResponse: SwiftProtobuf.Message, SwiftP
     if lhs.version != rhs.version {return false}
     if lhs._updateTime != rhs._updateTime {return false}
     if lhs._memoryEngine != rhs._memoryEngine {return false}
+    if lhs._assistantStatus != rhs._assistantStatus {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -905,7 +1156,7 @@ nonisolated extension Amai_V1_UpdateSettingsRequest: SwiftProtobuf.Message, Swif
 
 nonisolated extension Amai_V1_UpdateSettingsResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".UpdateSettingsResponse"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}settings\0\u{1}version\0\u{3}memory_engine\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}settings\0\u{1}version\0\u{3}memory_engine\0\u{3}assistant_status\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -916,6 +1167,7 @@ nonisolated extension Amai_V1_UpdateSettingsResponse: SwiftProtobuf.Message, Swi
       case 1: try { try decoder.decodeSingularMessageField(value: &self._settings) }()
       case 2: try { try decoder.decodeSingularInt64Field(value: &self.version) }()
       case 3: try { try decoder.decodeSingularMessageField(value: &self._memoryEngine) }()
+      case 4: try { try decoder.decodeSingularMessageField(value: &self._assistantStatus) }()
       default: break
       }
     }
@@ -935,6 +1187,9 @@ nonisolated extension Amai_V1_UpdateSettingsResponse: SwiftProtobuf.Message, Swi
     try { if let v = self._memoryEngine {
       try visitor.visitSingularMessageField(value: v, fieldNumber: 3)
     } }()
+    try { if let v = self._assistantStatus {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 4)
+    } }()
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -942,6 +1197,7 @@ nonisolated extension Amai_V1_UpdateSettingsResponse: SwiftProtobuf.Message, Swi
     if lhs._settings != rhs._settings {return false}
     if lhs.version != rhs.version {return false}
     if lhs._memoryEngine != rhs._memoryEngine {return false}
+    if lhs._assistantStatus != rhs._assistantStatus {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

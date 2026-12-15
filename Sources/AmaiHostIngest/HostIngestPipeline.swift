@@ -19,23 +19,24 @@ public final class HostIngestPipeline: Sendable {
     public init(
         directory: URL, transport: any IngestTransport, sealer: Sealer = Sealer(), limits: Outbox.Limits = Outbox.Limits(),
         batchOptions: OutboxBatchIngest.Options = OutboxBatchIngest.Options(), uploadOptions: OutboxUploader.Options = OutboxUploader.Options(),
-        purgeDevice: @escaping @Sendable (Date, Date) async throws -> Void
+        storesImages: (@Sendable () -> Bool)? = nil, purgeDevice: @escaping @Sendable (Date, Date) async throws -> Void
     ) throws {
         let outbox = try Outbox(directory: directory, limits: limits)
         let uploader = OutboxUploader(outbox: outbox, transport: transport, purgeDevice: purgeDevice, options: uploadOptions)
         self.outbox = outbox
         self.uploader = uploader
-        batches = OutboxBatchIngest(outbox: outbox, sealer: sealer, options: batchOptions, appended: { uploader.notify() })
-        recognitions = OutboxRecognitionSink(outbox: outbox, appended: { uploader.notify() })
+        let fixed = batchOptions.storesImages
+        let policy = storesImages ?? { fixed }
+        batches = OutboxBatchIngest(outbox: outbox, sealer: sealer, options: batchOptions, storesImages: policy, appended: { uploader.notify() })
+        recognitions = OutboxRecognitionSink(outbox: outbox, storesImages: policy, appended: { uploader.notify() })
     }
 
+    /// - Parameter storesImages: 每批现问的"保存画面"开关（以 Host 的 `stores_images` 为准，见 `AppModel`）。
     public convenience init(
-        directory: URL, client: HostClient, storesImages: Bool,
+        directory: URL, client: HostClient, storesImages: @escaping @Sendable () -> Bool,
         purgeDevice: @escaping @Sendable (Date, Date) async throws -> Void
     ) throws {
-        var options = OutboxBatchIngest.Options()
-        options.storesImages = storesImages
-        try self.init(directory: directory, transport: HostIngestTransport(client: client), batchOptions: options, purgeDevice: purgeDevice)
+        try self.init(directory: directory, transport: HostIngestTransport(client: client), storesImages: storesImages, purgeDevice: purgeDevice)
     }
 
     public func start() async {

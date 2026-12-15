@@ -19,6 +19,8 @@ brew uninstall --cask amai                  # 卸载（数据保留；--zap 会�
 | `packaging/homebrew/amai.rb.template` | cask 模板；`release.sh` 填入版本与 sha256 |
 | `scripts/release.sh` | Release 构建、检查、打包、生成 cask 与发布说明，打印发布命令；**不发布** |
 | `scripts/verify-bundle.sh` | 检查 App 是否完整可分发 |
+| `scripts/build-host.sh` | 构建随 App 分发的 Go Host（正式构建，检查没有测试代码；`bundle.sh` 调用） |
+| `scripts/verify-host-adoption.sh` | Host 接管 Swift 主数据库的三种安装情形（全新、从 v0.3.x 升级、升级中途被杀），隔离实例、合成数据 |
 | `scripts/verify-instance.sh` | 在隔离环境里验证全新安装与升级（见「安装与升级的验证」） |
 | `scripts/set-version.sh` | 设置版本号 |
 | `docs/releases/vX.Y.Z.md` | 手写的发布说明（可选）。存在时 `release.sh` 原样使用它，否则由上一个 tag 以来的提交记录生成 |
@@ -44,9 +46,23 @@ brew uninstall --cask amai                  # 卸载（数据保留；--zap 会�
 
 3. 按脚本最后打印的命令发布：推送 tag → `gh release create` 上传 zip → 把 `dist/amai.rb` 复制到 tap 仓库的 `Casks/amai.rb` 并推送。
 
+## App 里的程序（阶段 5 起）
+
+| `Contents/MacOS/` | 说明 |
+|---|---|
+| `Amai` | App |
+| `amai-mcp`、`amai-agent-relay` | 外部 MCP 的入口、Claude Code 引擎的内部转接 |
+| `amai-host` | Go Host（`scripts/build-host.sh`：darwin/arm64、纯 Go、`-trimpath`、版本号与 App 相同；不带 `amai_testcontrol` / `amai_faultinject` 标签，构建后检查） |
+| `amai-inference` | 本地推理服务；与 `mlx.metallib` 同目录 |
+
+开关 `hostReadPath` 打开时 App 以子进程启动并监管 `amai-host` 与 `amai-inference`（docs/host-client-architecture.md §8.8）。构建需要 `go`（`brew install go`）。
+开发时打到别的目录：`AMAI_APP_DIR=.build/host-client-bundle/Amai.app AMAI_SWIFT_FLAGS="--build-system native" ./scripts/bundle.sh release`。
+
 ## verify-bundle.sh 检查的内容
 
-- 版本号与预期一致；`Amai`、`amai-mcp`、`amai-agent-relay` 为 arm64；
+- 版本号与预期一致；`Amai`、`amai-mcp`、`amai-agent-relay`、`amai-inference`、`amai-host` 为 arm64，签名有效；
+- `amai-host` 是正式构建（构建标签、二进制里没有测试控制服务与故障注入、`version` 不报告测试构建），版本与 App 相同；在临时目录里启动，
+  `SessionService.Hello` 的协议版本与 App 兼容，SIGTERM 后正常退出；`amai-inference --help` 能启动（不加载模型）；
 - `mlx.metallib` 在可执行文件旁边（MLX 在那里查找）；
 - `zh-Hans` / `en` / `ja` 的界面翻译与权限说明；SwiftPM 资源 bundle 都有 Info.plist；
 - 动态库只链接系统库与 `Contents/Frameworks`，rpath 不含 Xcode 或 `/Users/` 路径；
@@ -109,6 +125,18 @@ v0.3.0 的验证记录在 roadmap.md「v0.3.0 发布准备」。在真实数据�
 4. **「稍后设置」**：完成引导后只保存屏幕记录；活动页说明记忆生成没有开启；之后在「设置 → 模型」里选好并打开开关，开始生成。
 5. **从 0.2.1 升级**（先装 0.2.1 用一会儿，再 `brew upgrade` 或替换 App）：升级窗口出现、迁移成功、确认模型后重新启动，按原来的状态继续记录；「设置 → 高级」里能看到旧版数据与备份的大小。
 6. **界面语言**：英文、日文下把引导与升级窗口各走一遍，看有没有截断或没翻译的文字。
+
+## Host 接管的隔离验证（阶段 5）
+
+`scripts/verify-host-adoption.sh` 用打包好的 `amai-host`，在 `/tmp` 下的临时目录里（`HOME` 也指过去，凭据存文件、不做定时备份、不运行记忆生成、
+不启动推理服务）走三种情形：全新安装；`amai-agent synth` 写的合成库（v0.3.x 形态）的接管、经协议读、接管后删除再按快照回滚、不写入按 reverse 回滚；
+故障注入的构建在 13 个检查点各 kill -9 一次之后的恢复与再接管。每种情形断言接管前后逐表等价（基线表的行数与内容摘要）、全文索引重建后
+检索结果一致、回滚之后回到原状（或者删除的数据不回来），回滚后的库能被 Swift 的 `amai-store` 打开。不碰 `~/Library/Application Support/Amai`。
+
+```bash
+AMAI_APP_DIR=.build/host-client-bundle/Amai.app AMAI_SWIFT_FLAGS="--build-system native" ./scripts/bundle.sh release
+./scripts/verify-host-adoption.sh --app .build/host-client-bundle/Amai.app
+```
 
 ## 从 0.2.x 升级到 0.3.0
 
@@ -206,6 +234,13 @@ v0.3.0 删除的参数：`--memory-preview-legacy`（旧窗口）、`--consolida
 - 签名身份与开发构建相同（`bundle.sh`：`AMAI_SIGN_IDENTITY` → Apple Development → 自签名 → ad-hoc）。签名身份保持不变，用户升级后屏幕录制授权与钥匙串授权才能继续有效。
 - 签名信息（证书名称、团队 ID）会随 App 分发，任何人都可以用 `codesign -dvv` 看到。
 - 目前**没有公证**：Gatekeeper 会拦截带隔离属性的 App。cask 在安装后用 `postflight_steps` 去掉隔离属性；手动下载 zip 的用户需要执行 `xattr -dr com.apple.quarantine /Applications/Amai.app`。
+- `amai-host` 与 `amai-inference` 与其他辅助程序一样逐个签名（Go 的可执行文件不在嵌套 bundle 里，`--deep` 不会补签）。2026-12-16 只用 ad-hoc 签名验证过
+  （`verify-bundle.sh` 的 `codesign --verify --strict`）。
+- 将来公证的步骤（**没有实际执行过**）：
+  1. 用 Developer ID Application 证书与 hardened runtime 签名：`AMAI_SIGN_IDENTITY="Developer ID Application: …" AMAI_CODESIGN_FLAGS="--options runtime --timestamp" ./scripts/bundle.sh release`；
+  2. `ditto -c -k --keepParent .build/dist/Amai.app Amai.zip && xcrun notarytool submit Amai.zip --keychain-profile <配置> --wait`；
+  3. `xcrun stapler staple .build/dist/Amai.app`，重新打 zip。
+  hardened runtime 下 `amai-inference`（MLX、Metal）与 `Amai` 是否需要额外的 entitlement 没有验证过；Go 的 `amai-host` 不需要 JIT。
 
 ## 卸载时删除与保留的数据
 

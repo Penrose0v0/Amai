@@ -143,6 +143,9 @@ let package = Package(
                 .product(name: "GRDB", package: "GRDB.swift"),
             ]
         ),
+        // 阶段 5 的一体形态：App 启动并监管包里的 amai-host 与 amai-inference（子进程、崩溃重启的退避、接管、握手），
+        // host-client-architecture §8.8。只依赖协议客户端与系统框架。
+        .target(name: "AmaiHostSupervisor", dependencies: ["AmaiHostClient"]),
 
         // 阶段 4 的读路径：界面接口（AmaiMemoryUI 的四组闭包）的协议实现，把 Host 的回复还原成存储层的类型交给不变的界面代码。
         // 导出在这台设备上落盘（冲突判定与进程内相同）。读取方清单见 host-client-architecture §8.7。
@@ -269,6 +272,8 @@ let package = Package(
                 "AmaiHostClient", "AmaiHostReadPath",
                 // 阶段 5（同一个开关）：采集经发件箱提交给 Host，本机主数据库不再写入感知数据。
                 "AmaiHostIngest",
+                // 阶段 5：开关打开时启动并监管同机的 amai-host 与 amai-inference。
+                "AmaiHostSupervisor",
             ]
         ),
 
@@ -375,6 +380,8 @@ let package = Package(
                 "AmaiHostClient", "AmaiHostReadPath", "AmaiMemoryUI", "AmaiMemoryMigration",
                 // 助手面板经 AssistantService、设置以 Host 为准、amai-mcp 的转发（起真实的 Go Host）。
                 "AmaiAssistant", "AmaiCloud", "AmaiMemory",
+                // 一体形态：App 的 Host 监管经真实的 amai-host 接管合成库、握手、崩溃重启。
+                "AmaiHostSupervisor",
             ],
             // 参照结果（改造前的 harness 产出）是数据文件，测试按路径读取，不作为资源打包。
             exclude: ["Fixtures"]
@@ -388,6 +395,7 @@ let package = Package(
                 .product(name: "SwiftProtobuf", package: "swift-protobuf"),
             ]
         ),
+        .testTarget(name: "AmaiHostSupervisorTests", dependencies: ["AmaiHostSupervisor", "AmaiHostClient"]),
         .testTarget(name: "AmaiMCPTests", dependencies: ["AmaiMCP", "AmaiMemory", "AmaiStore", "AmaiPrivacy", .product(name: "MCP", package: "swift-sdk")]),
     ]
 )

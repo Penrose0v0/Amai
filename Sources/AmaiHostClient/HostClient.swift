@@ -246,11 +246,17 @@ public final class HostClient: Sendable {
             await pool.release(connection, reusable: !head.closesConnection)
             return HTTPResponse(status: head.status, headers: head.headers, body: data)
         } catch {
-            // 半途出错的连接不再复用。复用的连接可能已被 Host 按空闲超时关掉：在新连接上重试一次（请求还没有被处理）。
+            // 半途出错的连接不再复用。复用的连接可能已被 Host 按空闲超时关掉，或者 Host 进程重启过（一体形态下 App 监管的
+            // Host 崩溃后被重新拉起，池里的连接指向已经不在的进程）：在新连接上重试一次（请求没有到达新的进程）。
             connection.cancel()
             await pool.release(connection, reusable: false)
-            if !isNew, !Task.isCancelled, case HostTransportError.closed = error {
-                return try await exchange(method: method, path: path, headers: headers, body: body)
+            if !isNew, !Task.isCancelled, let transport = error as? HostTransportError {
+                switch transport {
+                case .closed, .connectionFailed:
+                    return try await exchange(method: method, path: path, headers: headers, body: body)
+                case .malformedResponse, .timedOut:
+                    break
+                }
             }
             if error is CancellationError || Task.isCancelled { throw CancellationError() }
             throw error

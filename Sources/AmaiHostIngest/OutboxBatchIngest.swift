@@ -53,6 +53,8 @@ public actor OutboxBatchIngest: CaptureBatchSink {
     public nonisolated let sealer: Sealer
     private let options: Options
     private let appended: @Sendable () -> Void
+    /// 这一批要不要保存画面：每批现问（经 Host 时以 Host 的 `stores_images` 为准，可能随时改）。
+    private let storesImages: @Sendable () -> Bool
     private var queue: [Job] = []
     private var queuedImages = 0
     private var queuedBytes = 0
@@ -62,17 +64,23 @@ public actor OutboxBatchIngest: CaptureBatchSink {
     private let log = AmaiLog.logger("host-ingest.batches")
 
     /// - Parameter appended: 每写进发件箱一条之后调用（唤醒上传器）。
-    public init(outbox: Outbox, sealer: Sealer = Sealer(), options: Options = Options(), appended: @escaping @Sendable () -> Void = {}) {
+    /// - Parameter storesImages: 每批现问的"保存画面"开关；为 nil 时用 `options.storesImages`。
+    public init(
+        outbox: Outbox, sealer: Sealer = Sealer(), options: Options = Options(), storesImages: (@Sendable () -> Bool)? = nil,
+        appended: @escaping @Sendable () -> Void = {}
+    ) {
         self.outbox = outbox
         self.sealer = sealer
         self.options = options
+        let fixed = options.storesImages
+        self.storesImages = storesImages ?? { fixed }
         self.appended = appended
     }
 
     public func receive(_ batch: CaptureBatch) async throws {
         let sealed = sealer.seal(batch)
         var images: [ImageSealing.Source] = []
-        if options.storesImages, !stopped {
+        if !stopped, storesImages() {
             images = batch.surfaces.compactMap(ImageSealing.source(for:))
         }
         var job = Job(sealed: sealed, images: [])

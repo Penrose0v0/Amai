@@ -1,0 +1,233 @@
+@testable import AmaiHostClient
+@testable import AmaiHostSupervisor
+import Foundation
+import Testing
+
+// 监管逻辑的单元测试：用 shell 脚本冒充 amai-host（接管立即成功、serve 立即崩溃或一直运行），不启动真实的 Host。
+// 真实 amai-host 的端到端（接管合成库、握手、kill -9 之后重启、停止）在 AmaiBenchmarkTests 的 HostSupervisorIntegrationTests。
+
+@Suite("Managed host layout")
+struct ManagedHostLayoutTests {
+    @Test func socketsLiveInTheDataDirectoryWhenTheyFit() {
+        let layout = ManagedHostLayout(supportRoot: URL(fileURLWithPath: "/Users/someone/Library/Application Support/Amai"), uid: 501)
+        #expect(layout.dataDirectory.path == "/Users/someone/Library/Application Support/Amai/store")
+        #expect(layout.hostSocketPath == "/Users/someone/Library/Application Support/Amai/store/host.sock")
+        #expect(layout.mcpSocketPath == "/Users/someone/Library/Application Support/Amai/store/host-mcp.sock")
+        #expect(layout.inferenceSocketPath == "/Users/someone/Library/Application Support/Amai/store/inference.sock")
+        #expect(layout.inferenceTokenFile.path == "/Users/someone/Library/Application Support/Amai/host-run/inference.token")
+    }
+
+    @Test func longHomesFallBackToAShortPerUserDirectory() {
+        let long = "/Users/" + String(repeating: "x", count: 60) + "/Library/Application Support/Amai"
+        let layout = ManagedHostLayout(supportRoot: URL(fileURLWithPath: long), uid: 501)
+        #expect(layout.dataDirectory.path == long + "/store")
+        #expect(layout.socketDirectory.path.hasPrefix("/tmp/amai-501-"))
+        for path in [layout.hostSocketPath, layout.mcpSocketPath, layout.inferenceSocketPath] {
+            #expect(path.utf8.count <= ManagedHostLayout.socketPathLimit)
+        }
+        // 同一个数据目录总是同一个短目录（amai-mcp 与 App 各自推导出同一个位置）。
+        #expect(ManagedHostLayout(supportRoot: URL(fileURLWithPath: long), uid: 501) == layout)
+        #expect(ManagedHostLayout(supportRoot: URL(fileURLWithPath: long + "2"), uid: 501).socketDirectory != layout.socketDirectory)
+    }
+
+    @Test func theShortDirectoryMustBeOwnedByThisUser() throws {
+        let long = FileManager.default.temporaryDirectory.appendingPathComponent(String(repeating: "y", count: 80) + UUID().uuidString)
+        let layout = ManagedHostLayout(supportRoot: long)
+        defer { try? FileManager.default.removeItem(at: layout.socketDirectory) }
+        try layout.prepareSocketDirectory()
+        var info = stat()
+        #expect(lstat(layout.socketDirectory.path, &info) == 0)
+        #expect(info.st_mode & 0o777 == 0o700)
+        #expect(info.st_uid == getuid())
+    }
+
+    @Test func managedIsTheDefaultOnlyWithoutAnExplicitHost() {
+        let defaults = UserDefaults(suiteName: "amai-supervisor-tests-\(UUID().uuidString)")!
+        let managed = HostConnectionSettings.locate(defaults: defaults, environment: [:])
+        #expect(managed.launch == .managed)
+        #expect(managed.dataDirectory.lastPathComponent == "store")
+        #expect(managed.managedLayout?.hostSocketPath == managed.socketPath)
+        let external = HostConnectionSettings.locate(defaults: defaults, environment: ["AMAI_HOST_SOCKET": "/tmp/h.sock"])
+        #expect(external.launch == .external)
+        #expect(external.managedLayout == nil)
+        let forced = HostConnectionSettings.locate(defaults: defaults, environment: ["AMAI_HOST_SOCKET": "/tmp/h.sock", "AMAI_HOST_LAUNCH": "managed"])
+        #expect(forced.launch == .managed)
+    }
+
+    @Test func handshakeCompatibility() {
+        #expect(HostHandshake(hostVersion: "1", protocolVersion: 1, minClientProtocolVersion: 1).isCompatible(clientProtocol: 1))
+        #expect(!HostHandshake(hostVersion: "9", protocolVersion: 3, minClientProtocolVersion: 2).isCompatible(clientProtocol: 1))
+        #expect(!HostHandshake(hostVersion: "0", protocolVersion: 0, minClientProtocolVersion: 0).isCompatible(clientProtocol: 1))
+    }
+}
+
+@Suite("Restart policy")
+struct RestartPolicyTests {
+    @Test func backoffGrowsAndCaps() {
+        let policy = RestartPolicy()
+        #expect((1...8).map(policy.delay(forAttempt:)) == [1, 2, 5, 10, 30, 60, 60, 60])
+        #expect(policy.delay(forAttempt: 0) == 1)
+    }
+}
+
+@Suite("Host supervisor", .serialized)
+struct HostSupervisorTests {
+    /// 一个冒充 amai-host 的脚本。`serve` 的行为由 mode 决定；每次 serve 在 calls 文件里记一行。
+    static func fakeHost(_ dir: URL, serve: String, adoption: String = #"echo '{"outcome":"already_host"}'; exit 0"#) throws -> URL {
+        let script = dir.appendingPathComponent("amai-host")
+        let text = """
+            #!/bin/sh
+            case "$1" in
+              adoption) \(adoption) ;;
+              serve) echo serve >> "\(dir.path)/calls"; \(serve) ;;
+            esac
+            """
+        try Data(text.utf8).write(to: script)
+        chmod(script.path, 0o755)
+        return script
+    }
+
+    static func configuration(_ root: URL, host: URL, inference: URL? = nil) -> HostSupervisor.Configuration {
+        var configuration = HostSupervisor.Configuration(
+            layout: ManagedHostLayout(supportRoot: root), executables: .init(host: host, inference: inference),
+            swiftRoot: root, memoryDirectory: root.appendingPathComponent("memory"), clientVersion: "test"
+        )
+        configuration.restart.delays = [0.05, 0.1, 0.2]
+        configuration.restart.stableAfter = 30
+        configuration.readinessTimeout = 2
+        return configuration
+    }
+
+    static func root() -> URL {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("amai-sup-\(UUID().uuidString.prefix(8))", isDirectory: true)
+        try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        return url
+    }
+
+    final class Phases: @unchecked Sendable {
+        private let lock = NSLock()
+        private var values: [HostSupervisor.Phase] = []
+        func append(_ phase: HostSupervisor.Phase) { lock.withLock { values.append(phase) } }
+        var all: [HostSupervisor.Phase] { lock.withLock { values } }
+    }
+
+    static func wait(until condition: () -> Bool, timeout: TimeInterval = 10) async {
+        let deadline = Date().addingTimeInterval(timeout)
+        while !condition(), Date() < deadline { try? await Task.sleep(for: .milliseconds(20)) }
+    }
+
+    @Test func missingExecutableFailsWithoutRetrying() async {
+        let root = Self.root()
+        let supervisor = HostSupervisor(configuration: Self.configuration(root, host: root.appendingPathComponent("nope")))
+        await supervisor.start()
+        #expect(await supervisor.phase == .failed(.missingExecutable(root.appendingPathComponent("nope").path)))
+    }
+
+    @Test func crashesAreRestartedWithBackoff() async throws {
+        let root = Self.root()
+        let host = try Self.fakeHost(root, serve: "exit 1")
+        let phases = Phases()
+        let supervisor = HostSupervisor(configuration: Self.configuration(root, host: host)) { phases.append($0) }
+        await supervisor.start()
+        await Self.wait { phases.all.filter { if case .restarting = $0 { true } else { false } }.count >= 3 }
+        await supervisor.stop(timeout: 2)
+        let restarts = phases.all.compactMap { phase -> (Int, TimeInterval)? in
+            if case .restarting(let attempt, let delay, _) = phase { return (attempt, delay) }
+            return nil
+        }
+        #expect(restarts.count >= 3)
+        #expect(restarts.prefix(3).map(\.0) == [1, 2, 3])
+        #expect(restarts.prefix(3).map(\.1) == [0.05, 0.1, 0.2])
+        // 每次重启前都走一遍接管：接管之后才有 serve。
+        #expect(phases.all.contains(.adopting))
+        let calls = try String(contentsOf: root.appendingPathComponent("calls"), encoding: .utf8)
+        #expect(calls.split(separator: "\n").count >= 3)
+        #expect(await supervisor.phase == .stopped)
+    }
+
+    @Test func rejectedStartsStopRetrying() async throws {
+        let root = Self.root()
+        let host = try Self.fakeHost(root, serve: "exit 2")
+        let supervisor = HostSupervisor(configuration: Self.configuration(root, host: host))
+        await supervisor.start()
+        await Self.wait { if case .failed = supervisor.phaseSnapshot() { true } else { false } }
+        #expect(await supervisor.phase == .failed(.rejected(2)))
+    }
+
+    @Test func adoptionFailureIsReportedAndServeNeverStarts() async throws {
+        let root = Self.root()
+        let host = try Self.fakeHost(root, serve: "exit 0", adoption: #"echo '{"error":"adopt: integrity check failed"}'; exit 1"#)
+        let supervisor = HostSupervisor(configuration: Self.configuration(root, host: host))
+        await supervisor.start()
+        #expect(await supervisor.phase == .failed(.adoption("adopt: integrity check failed")))
+        #expect(!FileManager.default.fileExists(atPath: root.appendingPathComponent("calls").path))
+    }
+
+    @Test func aHungHostIsKilledAfterTheReadinessTimeoutAndStopTerminatesChildren() async throws {
+        let root = Self.root()
+        // serve 一直运行但从不监听：握手超时后被杀，按崩溃重启。
+        let host = try Self.fakeHost(root, serve: "exec sleep 30")
+        let phases = Phases()
+        var configuration = Self.configuration(root, host: host)
+        configuration.readinessTimeout = 0.5
+        let supervisor = HostSupervisor(configuration: configuration) { phases.append($0) }
+        await supervisor.start()
+        await Self.wait { phases.all.contains { if case .restarting = $0 { true } else { false } } }
+        #expect(phases.all.contains { if case .restarting = $0 { true } else { false } })
+        let pidFile = root.appendingPathComponent("host-run/host.pid")
+        await Self.wait { FileManager.default.fileExists(atPath: pidFile.path) }
+        let pid = pid_t((try? String(contentsOf: pidFile, encoding: .utf8))?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "") ?? 0
+        await supervisor.stop(timeout: 2)
+        if pid > 0 { #expect(kill(pid, 0) != 0) }
+        #expect(!FileManager.default.fileExists(atPath: pidFile.path))
+    }
+
+    @Test func orphansFromAPreviousRunAreReapedButOtherProcessesAreLeftAlone() async throws {
+        let root = Self.root()
+        // "这个包里的程序"：复制一份 sleep 冒充 amai-host（它不认识 adoption，接管随后失败，这里只看清理）。
+        let host = root.appendingPathComponent("amai-host")
+        try FileManager.default.copyItem(at: URL(fileURLWithPath: "/bin/sleep"), to: host)
+        let orphan = Process()
+        orphan.executableURL = host
+        orphan.arguments = ["30"]
+        try orphan.run()
+        // 另一个不相干的进程，pid 写进推理服务的 pid 文件：路径不是包里的程序，不能被杀。
+        let stranger = Process()
+        stranger.executableURL = URL(fileURLWithPath: "/bin/sleep")
+        stranger.arguments = ["30"]
+        try stranger.run()
+        defer { stranger.terminate() }
+        let layout = ManagedHostLayout(supportRoot: root)
+        try FileManager.default.createDirectory(at: layout.runDirectory, withIntermediateDirectories: true)
+        try Data("\(orphan.processIdentifier)\n".utf8).write(to: layout.runDirectory.appendingPathComponent("host.pid"))
+        try Data("\(stranger.processIdentifier)\n".utf8).write(to: layout.runDirectory.appendingPathComponent("inference.pid"))
+        let inference = root.appendingPathComponent("amai-inference")
+        try FileManager.default.copyItem(at: URL(fileURLWithPath: "/bin/sleep"), to: inference)
+        var configuration = Self.configuration(root, host: host, inference: inference)
+        configuration.restart.delays = [60]
+        let supervisor = HostSupervisor(configuration: configuration)
+        await supervisor.start()
+        await Self.wait { !orphan.isRunning }
+        #expect(!orphan.isRunning)
+        #expect(stranger.isRunning)
+        await supervisor.stop(timeout: 2)
+    }
+}
+
+extension HostSupervisor {
+    /// 测试用：在非隔离的闭包里读阶段。
+    nonisolated func phaseSnapshot() -> Phase {
+        let box = PhaseBox()
+        let semaphore = DispatchSemaphore(value: 0)
+        Task {
+            box.value = await self.phase
+            semaphore.signal()
+        }
+        semaphore.wait()
+        return box.value
+    }
+}
+
+final class PhaseBox: @unchecked Sendable {
+    var value: HostSupervisor.Phase = .idle
+}
