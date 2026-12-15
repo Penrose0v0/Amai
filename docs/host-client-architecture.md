@@ -308,7 +308,7 @@ sequenceDiagram
 | 内置助手 | App | `.assistant` | 自建检索索引 `index/assistant-recall.sqlite`：每次检索前全量读主数据库做差量同步（20 秒节流），混合检索（全文 0.3 + 向量 0.7），命中后逐条回主数据库按主体重读 |
 | 对外 MCP | `amai-mcp` | `.external("mcp:<自报名称>")` | 直接打开主数据库文件 |
 | 记忆生成 | App | `.onDevice` 或 `.cloudEngine` | 经工具，由 `AgentRunHost` 固定主体 |
-| 开发 CLI | 各自进程 | `.owner` | 直接打开；`amai-store` 的默认命令会执行迁移，尽管注释写"只读工具" |
+| 开发 CLI | 各自进程 | `.owner` | 直接打开；`amai-store` 的默认命令会执行迁移，尽管注释写"只读工具"（2026-12-16 起不带 `--store` 时拒绝，正式库要显式 `--default-store`） |
 
 ### 2.4 数据所有权与数据库读写路径
 

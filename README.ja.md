@@ -344,7 +344,8 @@ swift test                     # MLX のモデルの重みを必要としない�
 open .build/Amai.app           # 実行（メニューバーアプリ）
 ./scripts/memory-preview.sh    # 合成サンプルデータだけでメインウィンドウを開く
 ./scripts/verify-instance.sh   # 隔離したホームで新規インストールやアップグレードを確認する（docs/release.md を参照）
-swift run amai-store stats     # メインデータベースを調べる（search / get / grants / ...）
+swift run amai-store stats --store <dir>   # メインデータベース（コピーなど）を調べる（search / get / grants / ...）
+                                         # 既定の場所にある本番のデータベースには --default-store が必要
 ```
 
 SwiftPM は Metal カーネルをコンパイルしないため、`swift run` では MLX の推論を実行できません。`bundle.sh` を使ってください。

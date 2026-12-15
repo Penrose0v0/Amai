@@ -91,12 +91,12 @@ Amai 带有一个只读的 MCP Server `amai-mcp`（ADR-0008）。Claude Desktop�
 - 屏幕画面另有单独的"允许读取图像"，默认关闭。
 - 授权与撤销立即生效，由主数据库强制执行，不依赖 Agent 遵守提示词。
 
-开发时也可以用命令行（`amai-store` 不随 App 分发）：
+开发时也可以用命令行（`amai-store` 不随 App 分发）。它不带 `--store` 时拒绝运行；要改正式库（缺省位置），显式加 `--default-store`：
 
 ```bash
-amai-store grant --principal mcp:claude-desktop --scope observation --level 1
-amai-store grants          # 查看
-amai-store revoke --principal mcp:claude-desktop --scope observation
+amai-store grant --default-store --principal mcp:claude-desktop --scope observation --level 1
+amai-store grants --default-store          # 查看
+amai-store revoke --default-store --principal mcp:claude-desktop --scope observation
 ```
 
 > **注意**：Agent 读到的内容会作为上下文发送给它所使用的模型服务（例如 Anthropic、OpenAI）。这部分外发不受 Amai 控制。只授权你愿意让该 Agent 使用的范围。`general` 中可能包含其他分区的高层概括。

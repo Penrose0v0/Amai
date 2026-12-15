@@ -344,7 +344,8 @@ swift test                     # 运行不依赖 MLX 模型权重的测试
 open .build/Amai.app           # 运行（菜单栏应用）
 ./scripts/memory-preview.sh    # 只用合成示例数据打开主窗口
 ./scripts/verify-instance.sh   # 在隔离的主目录里检查全新安装或升级（见 docs/release.md）
-swift run amai-store stats     # 查看主数据库（search / get / grants / ...）
+swift run amai-store stats --store <目录>   # 查看一个主数据库，例如副本（search / get / grants / ...）；
+                                           # 缺省位置的正式库要显式加 --default-store
 ```
 
 `swift run` 无法运行 MLX 推理，因为 SwiftPM 不编译 Metal kernel，请使用 `bundle.sh`。

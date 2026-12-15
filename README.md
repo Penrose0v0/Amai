@@ -344,7 +344,8 @@ swift test                     # tests that don't need MLX model weights
 open .build/Amai.app           # run (menu bar app)
 ./scripts/memory-preview.sh    # open the main window on synthetic sample data only
 ./scripts/verify-instance.sh   # check a fresh install or an upgrade in an isolated home (see docs/release.md)
-swift run amai-store stats     # inspect the main database (search / get / grants / ...)
+swift run amai-store stats --store <dir>   # inspect a main database, e.g. a copy (search / get / grants / ...);
+                                         # the real one at the default location needs --default-store
 ```
 
 `swift run` can't reach MLX inference because SwiftPM doesn't compile the Metal kernels. Use `bundle.sh`.
