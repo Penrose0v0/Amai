@@ -42,12 +42,13 @@
 | 检索分词 | Go 移植 | **验证通过，有已知例外**（V4）：索引词只在 39 个 Apple 私用区码点上不同 |
 | 图像格式 | 保留 HEIC，Host 纯 Go 解码 | **验证通过，样本有限**（V5） |
 | Claude 订阅的接法 | HTTP MCP 端点加一次性令牌 | **验证通过**（V6）；并发工具调用没有观察到 |
-| 通信协议 | Protobuf + Connect RPC | **未验证**。新发现的疑点：macOS Client 用 URLSession 不能走 Unix socket，同机传输可能要用回环 TCP 加令牌，或换传输层。列为阶段 1 的验证项 V11 |
-| 设备认证 | 每设备密钥加指纹固定 | **未验证**（同机配对在阶段 2 才需要，远程在阶段 6） |
+| 通信协议 | Protobuf + Connect RPC | **已验证并确定**（E19）。Host 用 connect-go；Swift 端用系统框架即可说这套协议（一元调用是 HTTP POST，服务端流是带信封的消息序列）。macOS Client 的传输自己实现一层薄封装：远程用 URLSession，同机用 `NWConnection` |
+| 设备认证 | 每设备密钥加指纹固定 | **已验证并确定**（E19）。每设备一把 P-256 密钥，配对时登记公钥，之后对 Host 的一次性 nonce 签名换取短期令牌（CryptoKit 的签名被 Go 正确校验）；Host 是自签证书，Client 按证书指纹固定；不使用客户端证书 |
+| 同机传输 | Unix socket | **已验证并确定**（E19）。权限 0600、校验对端用户、加本地令牌；Swift 端经 `NWConnection`，往返约 0.3 ms。约束：路径不能超过 104 字节。Claude Code CLI 的回调例外，用回环 TCP 加一次性令牌 |
 | 本地推理服务 | 现有 MLX 运行时加服务接口 | **未验证**（V7）：需要本机 GPU 推理，等你确认后进行 |
 | 凭据存储 | `zalando/go-keyring` | **部分验证**（V9）：终端进程里读写成功；它经 `/usr/bin/security` 命令行访问钥匙串；登录项方式运行时未验证 |
 
-详细数据与复现方法见 [E18](../eval/experiments/E18-host-client-phase0/README.md)。
+详细数据与复现方法见 [E18](../eval/experiments/E18-host-client-phase0/README.md) 与 [E19](../eval/experiments/E19-protocol-auth-transport/README.md)。正式契约在仓库根目录的 `proto/amai/v1/`，跨语言的一致性向量在 `spec/`。
 
 ### 0.3 被否决的选型
 
@@ -1030,7 +1031,7 @@ Host 不内嵌推理。Go 没有成熟的 MLX 绑定；内嵌 llama.cpp 需要 c
 | V8 | 自签证书指纹固定在 iOS 后台会话与 watchOS 上的可行性 | 配对与认证方案 | 不属于本阶段（移动端启动前） |
 | V9 | `zalando/go-keyring` 在各种运行方式下的可用性与保护强度 | 凭据存放 | **部分**。终端进程里读写删除成功；确认它经 `/usr/bin/security` 命令行访问钥匙串；登录项方式未验证 |
 | V10 | ChatGPT 订阅由常驻服务持有令牌并调用是否符合其条款 | 该来源在 Host 上的去留 | 不属于本阶段，需要你查阅条款 |
-| V11 | macOS Client 与同机 Host 之间的传输（新增） | 同机通信的具体形态 | **未做**。URLSession 不支持 Unix socket（这是我的既有了解，未实测），connect-swift 默认走 URLSession；候选是回环 TCP 加令牌，或换用支持 Unix socket 的传输层。列入阶段 1 |
+| V11 | macOS Client 与同机 Host 之间的传输（新增） | 同机通信的具体形态 | **通过**（E19）。`NWConnection` 走 Unix socket 可行，50 KB 负载往返 p50 0.29 ms；URLSession 走回环 TLS 并固定指纹也可行，p50 0.85 ms。选 Unix socket |
 
 ---
 
@@ -1670,10 +1671,10 @@ Benchmark 的场景格式增加设备维度，新增场景：
 
 | # | 事项 | 优先验证对象 | 状态 |
 |---|---|---|---|
-| D3 | 通信协议 | Protobuf + Connect RPC | 未验证；V11 列入阶段 1 |
+| D3 | 通信协议 | Protobuf + Connect RPC | **已确定**（E19 实测） |
 | D4 | SQLite 驱动 | modernc | V1、V2 通过 |
 | D5 | 图像规范格式 | 保留 HEIC，纯 Go 解码 | V5 通过，样本有限 |
-| D18 | 设备认证与密钥算法 | 每设备密钥加指纹固定；P-256 | 未验证；阶段 2（同机）与阶段 6（远程）之前 |
+| D18 | 设备认证与密钥算法 | 每设备 P-256 密钥签名换短期令牌；Host 证书指纹固定；同机 Unix socket | **已确定**（E19 实测）。Secure Enclave 里的密钥、移动平台未测 |
 
 **仍待你确认**
 

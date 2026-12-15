@@ -1,0 +1,267 @@
+syntax = "proto3";
+
+package amai.v1;
+
+import "amai/v1/common.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/Penrose0v0/Amai/host/gen/amai/v1;amaiv1";
+
+// 摄入服务：Client 把已封装的感知数据上报给 Host。全部是一元调用，可以安全地重发（ADR-0021）。
+// 设备身份由连接的认证得出，不出现在消息体里。
+service IngestService {
+  // 提交发件流里的一条或多条记录。每条记录各自得到一个结果。
+  rpc Submit(SubmitRequest) returns (SubmitResponse);
+  // 读取 Host 对某个发件流的确认状态。Client 重装或恢复后据此决定从哪里继续。
+  rpc GetStreamState(GetStreamStateRequest) returns (GetStreamStateResponse);
+}
+
+message SubmitRequest {
+  // 发件流标识。Client 的本地缓冲丢失或重装后必须换一个新的流，不沿用旧序号。
+  string stream_id = 1;
+  repeated StreamRecord records = 2;
+  // 设备确认已处理到的墓碑编号（已清除本机对应时间段的副本）。
+  int64 acknowledged_tombstone_seq = 3;
+}
+
+// 发件流里的一条记录。seq 在流内单调递增、不复用。
+message StreamRecord {
+  int64 seq = 1;
+  oneof body {
+    SealedBatch batch = 2;
+    RecognitionCompletion recognition = 3;
+    GapNotice gap = 4;
+  }
+}
+
+message SubmitResponse {
+  repeated RecordResult results = 1;
+  // 该流的连续确认水位：序号不大于它的记录全部已有结论。Client 可以删除这些记录。
+  int64 contiguous_ack = 2;
+  // 设备尚未确认的墓碑。Client 必须清除命中的本机副本后在下次请求里确认。
+  repeated Tombstone tombstones = 3;
+  // Host 侧配置的版本号；变化时 Client 重新拉取配置。
+  int64 config_version = 4;
+}
+
+message RecordResult {
+  int64 seq = 1;
+  Disposition disposition = 2;
+  // 永久拒绝时的原因类别（不含内容）。
+  string reason = 3;
+  // 稍后重试时建议的等待秒数。
+  int32 retry_after_seconds = 4;
+  // 缺少的图像（内容哈希）。disposition 为 RETRY_LATER 且非空时，Client 先上传这些图像再重发。
+  repeated string missing_blobs = 5;
+  // 以内容哈希引用、但 Host 没有的文字内容。Client 重发时改为内联。
+  repeated string unknown_content_hashes = 6;
+
+  enum Disposition {
+    DISPOSITION_UNSPECIFIED = 0;
+    DISPOSITION_STORED = 1;             // 首次写入
+    DISPOSITION_DUPLICATE = 2;          // 之前已保存
+    DISPOSITION_DROPPED_TOMBSTONE = 3;  // 落在用户已删除的时间段
+    DISPOSITION_REJECTED = 4;           // 永久拒绝，重发也不会成功
+    DISPOSITION_RETRY_LATER = 5;        // 暂时无法处理
+  }
+}
+
+// 用户删除的时间段。seq 单调递增。
+message Tombstone {
+  int64 seq = 1;
+  google.protobuf.Timestamp start_time = 2;
+  google.protobuf.Timestamp end_time = 3;
+}
+
+message GetStreamStateRequest {
+  string stream_id = 1;
+}
+
+message GetStreamStateResponse {
+  int64 contiguous_ack = 1;
+  // 水位之上已经到达的序号。
+  repeated int64 received_above_ack = 2;
+  int64 latest_tombstone_seq = 3;
+}
+
+// 缺口声明：Client 因容量上限、保留期限或故障而无法上传一段记录。占用 [seq_from, seq_to] 这段序号，使水位得以前进。
+message GapNotice {
+  int64 seq_from = 1;
+  int64 seq_to = 2;
+  google.protobuf.Timestamp start_time = 3;
+  google.protobuf.Timestamp end_time = 4;
+  // 原因类别：capacity | retention | failure | reinstall。
+  string reason = 5;
+  int32 dropped_batches = 6;
+  int32 dropped_images = 7;
+}
+
+// 一次感知的全部产物，已封装：凭据已脱敏；每个内容块与标题带 L4 的规则判定；图像已永久脱敏（ADR-0020）。
+// 对应 Swift 的 CaptureBatch，但不含任何未脱敏内容。
+message SealedBatch {
+  // 批次标识（UUIDv7），幂等键。
+  string batch_id = 1;
+  DeviceTime time = 2;
+  Trigger trigger = 3;
+  // 距上次任何输入的秒数与距上次键盘按键的秒数（没有读到时不设）。
+  optional double idle_seconds = 4;
+  optional double key_idle_seconds = 5;
+  // 被隐私策略跳过时的原因；此时 surfaces 为空，不含任何内容与应用信息。
+  string skip_reason = 6;
+  repeated Surface surfaces = 7;
+  repeated Display displays = 8;
+  // 被窗口级隐私规则排除的窗口个数（只有个数）。
+  int32 excluded_window_count = 9;
+  // 封装所用的规则版本。Host 用自己的规则复检。
+  int32 redaction_version = 10;
+  string l4_rules_version = 11;
+  // 感知模态。当前只有屏幕；为音频等预留。
+  Modality modality = 12;
+
+  enum Modality {
+    MODALITY_UNSPECIFIED = 0;
+    MODALITY_SCREEN = 1;
+  }
+}
+
+message Trigger {
+  // timer | appSwitch | windowFocus | click | typingPause | scrollStop | clipboard | visualChange | manual
+  string kind = 1;
+  string detail = 2;
+}
+
+message Display {
+  // 设备内的显示器标识（不透明，只在同一台设备内有意义）。
+  uint32 display_id = 1;
+  DeviceRect bounds = 2;
+  int32 pixel_width = 3;
+  int32 pixel_height = 4;
+}
+
+// 一个"面"：整块显示器、单个窗口，或只有应用信息的切换事件。
+message Surface {
+  // 面的标识（UUID），成为感知数据的标识。
+  string surface_id = 1;
+  Scope scope = 2;
+  optional uint32 display_id = 3;
+  // 设备内的窗口标识（不透明）。
+  optional uint32 window_id = 4;
+  AppIdentity app = 5;
+  // 窗口标题（已脱敏）。
+  optional string window_title = 6;
+  // 标题的 L4 判定。
+  bool title_l4 = 7;
+  bool is_focused = 8;
+  TextContent text = 9;
+  AccessibilityContent accessibility = 10;
+  WindowGeometry window = 11;
+  ImageRef image = 12;
+  // 密码框相关：图像是否确认检查过密码框。false 表示不知道（没有读到辅助功能树或有密码框没有报告位置）。
+  bool secure_fields_checked = 13;
+
+  enum Scope {
+    SCOPE_UNSPECIFIED = 0;
+    SCOPE_DISPLAY = 1;
+    SCOPE_WINDOW = 2;
+    SCOPE_APP = 3;
+  }
+}
+
+message AppIdentity {
+  // 平台：macos | windows | linux | ios | android | …
+  string platform = 1;
+  // 平台内的应用标识（macOS 的 bundle id、Windows 的 AUMID 或可执行文件名等）。
+  string app_id = 2;
+  string name = 3;
+}
+
+message WindowGeometry {
+  DeviceRect frame = 1;
+  int32 layer = 2;
+  // 同一批里的前后次序，0 最靠前。
+  int32 z_order = 3;
+  double visible_fraction = 4;
+  // 画面相对于得出 text 时的那张画面是否变化：changed | unchanged。
+  string image_state = 5;
+}
+
+// 文字识别（OCR）的结果。
+message TextContent {
+  State state = 1;
+  // state 为 SKIPPED 或 DEFERRED 时的原因。
+  string reason = 2;
+  // 内联的内容；或在沿用上一次结果时只带内容哈希（Host 没有时会要求重发）。
+  repeated TextBlock blocks = 3;
+  string content_hash = 4;
+  // 脱敏替换的次数；内容因超长被截断。
+  int32 redaction_count = 5;
+  bool truncated = 6;
+  // 每个块都有坐标。为 false 时无法为这份内容生成按权限遮挡的图像。
+  bool layout_complete = 7;
+
+  enum State {
+    STATE_UNSPECIFIED = 0;
+    STATE_FRESH = 1;     // 这一次重新识别
+    STATE_REUSED = 2;    // 画面未变，沿用上一次的结果
+    STATE_EMPTY = 3;     // 识别了，没有文字
+    STATE_SKIPPED = 4;   // 没有做识别
+    STATE_FAILED = 5;
+    STATE_DEFERRED = 6;  // 留待事后识别；随后由 RecognitionCompletion 补上
+  }
+}
+
+message TextBlock {
+  string text = 1;                 // 已脱敏
+  optional NormalizedBox box = 2;
+  optional int32 confidence = 3;   // 百分数
+  // L4 的规则判定（ADR-0020）。L4 的块照常上传，由 Host 复检、存储并执行访问控制。
+  bool l4 = 4;
+}
+
+// 辅助功能读取的结果。
+message AccessibilityContent {
+  // fresh | reused | empty | skipped | unavailable | failed
+  string state = 1;
+  string reason = 2;
+  repeated AccessibilityBlock blocks = 3;
+  string content_hash = 4;
+  bool truncated = 5;
+  // 这次读取时有键盘焦点的元素。
+  optional string focus_role = 6;
+  optional int32 focus_ordinal = 7;
+}
+
+message AccessibilityBlock {
+  string text = 1;                 // 已脱敏
+  optional NormalizedBox box = 2;
+  // 平台无关的角色类别与平台原始的角色名。
+  string role = 3;
+  string platform_role = 4;
+  bool l4 = 5;
+}
+
+// 图像引用。图像本体先经 PUT /v1/blobs/{sha256} 上传。
+message ImageRef {
+  // 图像文件字节的 SHA-256（十六进制）。
+  string sha256 = 1;
+  // image/heic | image/jpeg | image/webp | image/png
+  string content_type = 2;
+  int32 width = 3;
+  int32 height = 4;
+  int64 bytes = 5;
+  // 永久脱敏：规则版本、涂掉的区域个数、状态（none_needed | masked）。
+  int32 redaction_version = 6;
+  int32 redaction_regions = 7;
+  string redaction_state = 8;
+  // 同屏去重用的像素摘要（由设备计算，对 Host 不透明，只在同一设备的同一个面内比较）。
+  bytes pixel_digest = 9;
+  // 没有上传图像时的原因（设备决定不保存、无法可靠脱敏等）；此时 sha256 为空。
+  string withheld_reason = 10;
+}
+
+// 事后识别的补写：之前以 DEFERRED 上报的面，现在补上文字（或报告失败）。
+message RecognitionCompletion {
+  string surface_id = 1;
+  TextContent text = 2;
+  ImageRef image = 3;
+}

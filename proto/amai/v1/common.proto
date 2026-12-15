@@ -1,0 +1,46 @@
+syntax = "proto3";
+
+// Amai Host–Client 契约（ADR-0019 / 0020 / 0021）。
+// 兼容性规则：只追加字段与枚举值；不改变已有字段的编号、类型与含义；破坏兼容的改动进入 amai.v2。
+package amai.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/Penrose0v0/Amai/host/gen/amai/v1;amaiv1";
+
+// 隐私等级（ADR-0015 / 0018）。UNSPECIFIED 表示尚未分类。
+enum PrivacyLevel {
+  PRIVACY_LEVEL_UNSPECIFIED = 0;
+  PRIVACY_LEVEL_L0 = 1;
+  PRIVACY_LEVEL_L1 = 2;
+  PRIVACY_LEVEL_L2 = 3;
+  PRIVACY_LEVEL_L3 = 4;
+  PRIVACY_LEVEL_L4 = 5;
+}
+
+// 归一化矩形：相对所在面的完整范围，原点左上，取值 0–1。
+message NormalizedBox {
+  double x = 1;
+  double y = 2;
+  double width = 3;
+  double height = 4;
+}
+
+// 设备坐标系里的矩形（各平台的全局坐标，单位由平台定义；只用于同一台设备内的几何关系）。
+message DeviceRect {
+  double x = 1;
+  double y = 2;
+  double width = 3;
+  double height = 4;
+}
+
+// 设备上的时间。墙钟是界面向用户显示、也是墓碑比较所用的时间（ADR-0021 第 6 条）。
+message DeviceTime {
+  google.protobuf.Timestamp wall_time = 1;
+  // IANA 时区名（如 "Asia/Tokyo"）与采集时相对 UTC 的偏移秒数。
+  string time_zone = 2;
+  int32 utc_offset_seconds = 3;
+  // 单调钟读数（纳秒）。只在同一台设备的同一次开机（boot_id 相同）内可比较。
+  uint64 monotonic_nanos = 4;
+  string boot_id = 5;
+}
