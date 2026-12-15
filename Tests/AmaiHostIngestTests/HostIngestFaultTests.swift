@@ -349,7 +349,7 @@ struct HostIngestFaultTests {
         if case .image = image {} else { Issue.record("no image on the host: \(String(describing: image))") }
     }
 
-    @Test("one image file shared by two surfaces of a batch is uploaded once per round and ends up on both")
+    @Test("one image file shared by two surfaces of a batch is uploaded once and ends up on both")
     func sharedImageInOneBatch() async throws {
         let host = try await TestHost.launch()
         defer { host.cleanup() }
@@ -368,10 +368,10 @@ struct HostIngestFaultTests {
         try outbox.append(sealed)
         _ = await uploader.drain()
         #expect(try outbox.counts().records == 0)
-        // 发件箱里只有一份文件；Host 的暂存每附一次图就用掉一份，第二个面回"缺图"，于是再传一次（Host 一侧的行为，见文档）。
+        // 发件箱里只有一份文件，只传一次：Host 把暂存留到这一批最后一个引用才用掉，一轮就全部附上。
         #expect(try outbox.counts().blobs == 0)
-        let puts = await transport.puts
-        #expect(puts == 2)
+        #expect(await transport.puts == 1)
+        #expect(await uploader.statistics.retryLater == 0)
         let readPath = host.readPath()
         for id in [11, 12] {
             let image = try await readPath.image(observationId: Synth.uid(id).uuidString, maxHeight: 200)

@@ -638,36 +638,39 @@ func TestImages_SameSurfaceDedupWithheldAndMismatchedImages(t *testing.T) {
 	}
 }
 
-// 同一张图像在一个批次里被两个面引用、又没有像素摘要可供去重：第一轮只附上一处，
-// 另一处报告缺图；设备重新上传后重发，第二轮补上。两轮收敛，中间水位不前进。
-func TestImages_OneUploadReferencedTwiceConvergesInTwoRounds(t *testing.T) {
-	h := newHarness(t)
-	ctx := h.device("dev-a")
-	img := it.PNG(3)
-	batch := func() *amaiv1.StreamRecord {
-		b := it.Batch(1, 10,
-			it.SurfaceSpec{Lines: []string{"左"}, Image: img, WindowID: 7},
-			it.SurfaceSpec{Lines: []string{"右"}, Image: img, WindowID: 8})
-		for _, s := range b.Surfaces {
-			s.Image.PixelDigest = nil
+// 同一张图像在一个批次里被几个面引用（不同的窗口，没有同屏去重）：暂存的上传留到最后一个引用才用掉，
+// 一轮就全部附上，不需要设备再传。重发是"重复"，不再碰图像；暂存里不留东西。
+func TestImages_OneUploadReferencedByManySurfacesAttachesInOneRound(t *testing.T) {
+	for _, withDigest := range []bool{false, true} {
+		h := newHarness(t)
+		ctx := h.device("dev-a")
+		img := it.PNG(3)
+		batch := func() *amaiv1.StreamRecord {
+			b := it.Batch(1, 10,
+				it.SurfaceSpec{Lines: []string{"左"}, Image: img, WindowID: 7},
+				it.SurfaceSpec{Lines: []string{"中"}, Image: img, WindowID: 8},
+				it.SurfaceSpec{Lines: []string{"右"}, Image: img, WindowID: 9})
+			if !withDigest {
+				for _, s := range b.Surfaces {
+					s.Image.PixelDigest = nil
+				}
+			}
+			return it.Record(1, b)
 		}
-		return it.Record(1, b)
-	}
-	h.stage(img)
-	result := h.one(ctx, "s1", batch())
-	expectDisposition(t, result, dRetry, reasonMissingBlobs)
-	if len(result.GetMissingBlobs()) != 1 || h.ack("s1") != 0 {
-		t.Fatalf("first round: %+v ack %d", result, h.ack("s1"))
-	}
-	h.stage(img)
-	expectDisposition(t, h.one(ctx, "s1", batch()), dDuplicate, "")
-	for k := 0; k < 2; k++ {
-		if got := ownerImage(t, h, it.SurfaceID(1, k)); got == nil || got.Status != store.ImageAvailable {
-			t.Fatalf("surface %d has no image", k)
+		h.stage(img)
+		expectDisposition(t, h.one(ctx, "s1", batch()), dStored, "")
+		for k := 0; k < 3; k++ {
+			if got := ownerImage(t, h, it.SurfaceID(1, k)); got == nil || got.Status != store.ImageAvailable {
+				t.Fatalf("digest %v: surface %d has no image", withDigest, k)
+			}
 		}
-	}
-	if h.ack("s1") != 1 {
-		t.Fatalf("ack %d", h.ack("s1"))
+		if h.ack("s1") != 1 {
+			t.Fatalf("digest %v: ack %d", withDigest, h.ack("s1"))
+		}
+		if h.store.HasStagedImage(img.SHA256, img.ContentType) {
+			t.Fatalf("digest %v: the staged upload was not used up by the last reference", withDigest)
+		}
+		expectDisposition(t, h.one(ctx, "s1", batch()), dDuplicate, "")
 	}
 }
 
