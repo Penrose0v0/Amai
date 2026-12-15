@@ -98,6 +98,7 @@ v0.3.0 起应用里没有独立的、基于模型的抽取层（ADR-0013、ADR-0
 
 设计约束：
 - 所有不可重建的数据（含来源关联与隐私等级）在主数据库里；全文索引、向量、助手的检索索引都可删除重建，不是任何信息的唯一来源。
+- 助手的检索索引里有记忆与活动的正文、分词与向量：用户删除记忆、活动或时间段之后，在同一个编排里把已删除的记录从索引里删掉并清除文件里的残留（`RecallIndexCleaner`，标准与主数据库相同），应用启动时也清一次；这不依赖助手是否启用。助手的对话记录不随删除清理（现有行为，见 `docs/memory.md` §7）。
 - 导出的 Markdown 被外部修改时不覆盖。
 
 ### 2.4 App Shell
@@ -325,7 +326,7 @@ MemoryItem（系统区块中的一条记忆，见 memory.md §3.2）
 ├── config.json                 配置
 ├── store/                      主数据库 amai.sqlite 与脱敏后的图像 blobs/：屏幕记录、活动、记忆、笔记、人物、授权。不可重建
 ├── raw/                        原始缓冲：按日目录，events.jsonl + HEVC 分段；未脱敏，72 小时 + 2 GB 上限，到期自动删除
-├── index/                      可重建的索引与本地状态：助手的检索索引 assistant-recall.sqlite、对话记录 assistant.sqlite
+├── index/                      助手的检索索引 assistant-recall.sqlite（可重建）与对话记录 assistant.sqlite（不可重建，只存在这里）
 ├── claude-cli/                 调用 Claude Code 时的工作目录
 ├── logs/                       结构化日志（不含内容字段）
 ├── upgrade-journal.json        升级迁移的日志（只有步骤与数量）

@@ -70,6 +70,9 @@ final class AppModel {
     var mainWindowRequests = 0
     /// 内置助手（对话面板、全局快捷键）。预览模式、等待升级与初始化失败时为 nil。
     private(set) var assistant: AssistantController?
+    /// 助手的检索索引的清理入口与文件位置。主数据库可用时总是有，与助手是否启用无关。
+    @ObservationIgnored private var recallIndexCleaner: RecallIndexCleaner?
+    @ObservationIgnored private var recallIndexURL: URL?
     /// 当前的助手配置。修改通过 `applyAssistant` 进行。
     var assistantConfiguration: AssistantConfiguration { configuration.assistant }
     /// 新版本提示与 Homebrew 升级。
@@ -365,6 +368,19 @@ final class AppModel {
             }
         }
         if preview == nil, startupError == nil, let paths, let observationStore {
+            // 助手的检索索引。不论助手有没有启用（选没选模型）都打开：用户删除数据之后要清掉其中的正文，
+            // 启动时也清一次——索引只在助手被使用时同步，上次运行里被删除、到期清理掉的内容可能还留在里面。
+            let recallURL = paths.index.appendingPathComponent("assistant-recall.sqlite")
+            let recallIndex = (try? MemoryIndexDatabase(path: recallURL.path)).map { MemoryIndex(root: config.memory.rootURL, database: $0) }
+            recallIndexURL = recallURL
+            recallIndexCleaner = recallIndex.map { RecallIndexCleaner(database: observationStore, index: $0) }
+            Task(priority: .utility) { [weak self] in
+                do {
+                    try await self?.scrubRecallIndex(compactingFile: true)
+                } catch {
+                    AmaiLog.logger("app").error("recall index cleanup at launch failed: \(String(describing: type(of: error)), privacy: .public)")
+                }
+            }
             let assistant = AssistantController(
                 configuration: config.assistant,
                 environment: AssistantController.Environment(
@@ -373,8 +389,7 @@ final class AppModel {
                     memoryIndex: nil,
                     // 助手从主数据库检索（ADR-0014）；检索索引是它自己的、可重建的缓存。
                     database: observationStore,
-                    recallIndex: (try? MemoryIndexDatabase(path: paths.index.appendingPathComponent("assistant-recall.sqlite").path))
-                        .map { MemoryIndex(root: config.memory.rootURL, database: $0) },
+                    recallIndex: recallIndex,
                     embedder: memoryEmbedder,
                     classification: makeAssistantClassification(observationStore),
                     keychain: keychain,
@@ -1195,10 +1210,38 @@ final class AppModel {
             await spoolDrain?.forget()
             await windowIngest?.forget()
             // 等待事后识别的记录随感知数据一起删除；正在进行的那次识别完成时找不到它们，不会写回。
-            let erased = try await observationStore.erase(from: start, to: end)
-            report = erased.report
+            // 主数据库删完之后报错（残留没清干净）时，行已经删掉：助手的检索索引照样要清，再把错误报出去。
+            var failure: (any Error)?
+            do {
+                report = try await observationStore.erase(from: start, to: end).report
+            } catch {
+                failure = error
+            }
+            // 随时间段一并删除的活动与记忆，正文还在助手的检索索引里：同一个编排里清掉。
+            do {
+                try await scrubRecallIndex()
+            } catch {
+                AmaiLog.logger("app").error("recall index cleanup after erase failed: \(String(describing: type(of: error)), privacy: .public)")
+                failure = failure ?? error
+            }
+            if let failure { throw failure }
         }
         return report
+    }
+
+    /// 把主数据库已经没有的记忆与活动从助手的检索索引里删掉，并清除文件里的残留（`RecallIndexCleaner`）。
+    /// 用户删除数据之后与启动时调用；不依赖助手是否启用。
+    private func scrubRecallIndex(compactingFile: Bool = false) async throws {
+        if let recallIndexCleaner {
+            try await recallIndexCleaner.scrubDeleted(compactingFile: compactingFile)
+            return
+        }
+        // 索引打不开（打开失败时已经尝试过删掉重建）：没法清理其中的内容，只能把文件删掉。索引是可重建的。
+        guard let recallIndexURL else { return }
+        for suffix in ["", "-wal", "-shm"] {
+            let path = recallIndexURL.path + suffix
+            if FileManager.default.fileExists(atPath: path) { try FileManager.default.removeItem(atPath: path) }
+        }
     }
 
     // MARK: - Data left over from before the upgrade
@@ -1274,6 +1317,8 @@ final class AppModel {
             openEvidence: { [weak self] destination in self?.openEvidence(destination) }
         )
         env.recordingStatus = { [weak self] in await self?.recordingStatus() }
+        // 删除记忆或活动之后清理助手的检索索引（隔离预览没有这个索引，`scrubRecallIndex` 什么都不做）。
+        env = env.cleaningUpAfterDeletion { [weak self] in try await self?.scrubRecallIndex() }
         // 人物的读写（`env.people`）由 `MemoryManagementEnvironment.database` 包好，一律以用户本人的身份。
         // "识别人物"（`env.people?.identify`）交给记忆生成的 Agent 去跑（`identifyPeople`）；隔离预览里是一个不调用模型的替身。
         if isMemoryPreview {

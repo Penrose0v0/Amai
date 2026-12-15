@@ -13,6 +13,11 @@ public struct MemoryHit: Sendable, Equatable {
     public let day: Date?
 }
 
+public enum MemoryIndexError: Error, Equatable {
+    /// 删除之后没能把被删内容从索引文件里清掉（WAL 截不断）。
+    case residueNotCleared
+}
+
 /// 记忆检索（docs/memory.md §6 的 MVP 阶段）：section 粒度的全文索引 + 时间过滤。
 ///
 /// - 增量：按文件修改时间与大小判断变化，只重建变化的文件，删除已不存在文件的索引；
@@ -23,6 +28,9 @@ public actor MemoryIndex {
     let db: MemoryIndexDatabase
     let timeZone: TimeZone
     private let log = AmaiLog.logger("memory.index")
+    /// 每做一次删除清理（`removeRecords`）加一。在此之前从主数据库读出的记录可能含有已删除的内容，
+    /// 不能再写进索引（`syncRecords(_:readAt:)`）。
+    public private(set) var removalGeneration = 0
 
     public init(root: URL, database: MemoryIndexDatabase, timeZone: TimeZone = .current) {
         self.root = root
@@ -151,6 +159,73 @@ public actor MemoryIndex {
             }
         }
         return result
+    }
+
+    /// 同 `syncRecords(_:)`，但 `records` 是在 `generation`（读主数据库之前取的 `removalGeneration`）时读出的：
+    /// 之后发生过删除清理的话什么都不写，返回 nil，由调用方重新读取。
+    /// 否则一次与删除并发的同步会把刚清掉的内容按旧的读取结果写回索引。
+    public func syncRecords(_ records: [IndexedRecord], readAt generation: Int) throws -> RefreshResult? {
+        guard generation == removalGeneration else { return nil }
+        return try syncRecords(records)
+    }
+
+    // MARK: - 删除后的清理
+
+    /// 删掉索引里主数据库已经没有的记录（`existing` 是仍然存在的记录的标识），连同不再被引用的向量。返回删掉的块数。
+    ///
+    /// 只删不加：新增与改动仍由 `syncRecords` 处理。在读出 `existing` 之后才写入主数据库、又已经同步进来的记录
+    /// 会被这里误删，下一次同步补回（索引只是缓存）。
+    @discardableResult
+    public func removeRecords(notIn existing: Set<String>) throws -> Int {
+        removalGeneration += 1
+        return try db.writer.write { db in
+            let gone = try String.fetchAll(db, sql: "SELECT ref FROM chunk WHERE ref IS NOT NULL").filter { !existing.contains($0) }
+            for ref in gone {
+                try db.execute(sql: "DELETE FROM chunk WHERE ref = ?", arguments: [ref])
+            }
+            // 没有删掉块时也清一遍：此前由同步删掉的块，向量可能还留着。
+            try db.execute(sql: "DELETE FROM embedding WHERE hash NOT IN (SELECT hash FROM chunk)")
+            return gone.count
+        }
+    }
+
+    /// 被删除的内容在索引文件里还可能留有痕迹：全文索引的旧段（删除只打了标记）和 WAL 文件。
+    /// 重建全文索引并截断 WAL；截不断时抛 `MemoryIndexError.residueNotCleared`（与主数据库的 `scrubDeletedContent` 同一标准）。
+    ///
+    /// 全文索引用 `rebuild` 而不是主数据库用的 `optimize`：逐条删除、每次都 `optimize` 时，FTS5 会把删除标记
+    /// 连同被删的词留在合并后的段里（两个段落在同一层、上面还有空层时，合并不被当作"最老的一层"）——
+    /// `RecallIndexScrubTests.repeatedSingleDeletionsLeaveNoIndexTerms` 是这种情况的回归测试。
+    /// `rebuild` 清空全文索引后从 `chunk` 表重新生成，结果只取决于现有的块；耗时随索引大小增长，只在用户删除与启动时做。
+    ///
+    /// `compactingFile`：另外重写整个文件（`VACUUM`）。开启 `secure_delete` 之前删除的内容可能留在空闲页里，
+    /// 重写之后空闲页不复存在。耗时随索引大小增长，只在启动时的清理里用。
+    public func scrubDeletedContent(compactingFile: Bool = false) async throws {
+        try rebuildFullTextIndexes(rewritingFile: compactingFile)
+        // 有别的连接正在读（补算向量的一次读取）时截断不报错，而是什么都不截断：必须看返回值，并在读事务结束后重试。
+        for attempt in 0..<10 {
+            if try truncateLog() { return }
+            try await Task.sleep(for: .milliseconds(100 * (attempt + 1)))
+        }
+        // 没能截断：被删内容的旧页还在 -wal 文件里。不能把这当成清理完成。
+        log.error("wal truncate after removing deleted records did not complete: readers kept the log busy")
+        throw MemoryIndexError.residueNotCleared
+    }
+
+    private func rebuildFullTextIndexes(rewritingFile: Bool) throws {
+        try db.writer.write { db in
+            try db.execute(sql: "INSERT INTO chunk_fts (chunk_fts) VALUES ('rebuild')")
+            try db.execute(sql: "INSERT INTO section_fts (section_fts) VALUES ('rebuild')")
+        }
+        guard rewritingFile else { return }
+        let free = try db.writer.read { try Int.fetchOne($0, sql: "PRAGMA freelist_count") ?? 0 }
+        if free > 0 { try db.writer.writeWithoutTransaction { try $0.execute(sql: "VACUUM") } }
+    }
+
+    /// 截断 WAL（不能在事务里做）。返回是否截断成功：有读事务占着时返回 false。
+    private func truncateLog() throws -> Bool {
+        try db.writer.writeWithoutTransaction { db in
+            try Row.fetchOne(db, sql: "PRAGMA wal_checkpoint(TRUNCATE)").map { ($0[0] as Int?) ?? 0 } ?? 0
+        } == 0
     }
 
     @discardableResult

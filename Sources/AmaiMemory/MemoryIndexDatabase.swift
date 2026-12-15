@@ -11,18 +11,28 @@ public final class MemoryIndexDatabase: Sendable {
         let directory = (path as NSString).deletingLastPathComponent
         try FileManager.default.createDirectory(atPath: directory, withIntermediateDirectories: true)
         do {
-            try self.init(writer: try DatabasePool(path: path))
+            try self.init(writer: try DatabasePool(path: path, configuration: Self.configuration()))
         } catch {
             for suffix in ["", "-wal", "-shm"] {
                 try? FileManager.default.removeItem(atPath: path + suffix)
             }
-            try self.init(writer: try DatabasePool(path: path))
+            try self.init(writer: try DatabasePool(path: path, configuration: Self.configuration()))
         }
+    }
+
+    /// 与主数据库相同（`AmaiDatabase.configuration`）：删除的内容在页面里清零，而不是只标记为空闲。
+    /// 索引里有记忆与活动的正文、分词与向量，用户删除之后不应还能从索引文件里恢复出来。
+    static func configuration() -> Configuration {
+        var configuration = Configuration()
+        configuration.prepareDatabase { db in
+            try db.execute(sql: "PRAGMA secure_delete = ON")
+        }
+        return configuration
     }
 
     /// 内存数据库，供测试使用。
     public static func inMemory() throws -> MemoryIndexDatabase {
-        try MemoryIndexDatabase(writer: try DatabaseQueue())
+        try MemoryIndexDatabase(writer: try DatabaseQueue(configuration: configuration()))
     }
 
     private init(writer: any DatabaseWriter) throws {

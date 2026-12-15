@@ -221,6 +221,18 @@ extension AmaiDatabase {
         }
     }
 
+    /// 主数据库里现有的全部记忆与活动的标识（不论状态，不含内容）。派生的检索索引据此找出已被删除的记录。
+    /// 只有用户本人的清理流程使用。
+    public func derivedRecordIds(as principal: AccessPrincipal) async throws -> (memories: Set<String>, activities: Set<String>) {
+        try Self.requireOwner(principal, scope: "derived_record_ids")
+        return try await writer.read { db in
+            (
+                Set(try String.fetchAll(db, sql: "SELECT id FROM memory")),
+                Set(try String.fetchAll(db, sql: "SELECT id FROM activity"))
+            )
+        }
+    }
+
     // MARK: - 统计
 
     /// 派生数据的数量统计。只有数量，不含任何内容。

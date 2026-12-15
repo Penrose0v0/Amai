@@ -76,6 +76,8 @@ public actor DatabaseMemorySource: AssistantMemorySource {
     @discardableResult
     public func sync(force: Bool = false, now: Date = Date()) async throws -> MemoryIndex.RefreshResult {
         if !force, let syncedAt, now.timeIntervalSince(syncedAt) < Self.syncInterval { return MemoryIndex.RefreshResult() }
+        // 读记录之前记下索引的删除清理次数：读的过程中用户删除了数据的话，这批记录不能写进索引（见下）。
+        let generation = await index.removalGeneration
         var records: [MemoryIndex.IndexedRecord] = []
         // 主数据库的六个分区（含 social）；`documents` 是 v0.2 的 Markdown 布局，不含 social。
         let memoryCategories = MemoryCategory.allCases.filter { $0 != .daily && categories.contains($0) }.map(\.rawValue)
@@ -116,7 +118,10 @@ public actor DatabaseMemorySource: AssistantMemorySource {
                 for activity in try await database.searchActivities(query, as: .owner) where activity.privacyLevel == nil { add(activity) }
             }
         }
-        let result = try await index.syncRecords(records)
+        guard let result = try await index.syncRecords(records, readAt: generation) else {
+            // 读记录期间发生过删除清理（`RecallIndexCleaner`）：这批记录可能含有已删除的内容，丢掉重读。
+            return try await sync(force: true, now: now)
+        }
         syncedAt = now
         if result.indexed > 0 || result.removed > 0 {
             log.info("recall index synced: \(result.indexed) indexed, \(result.removed) removed, \(result.unchanged) unchanged")

@@ -176,6 +176,27 @@ public struct MemoryManagementEnvironment: Sendable {
         return env
     }
 
+    /// 在删除记忆、删除活动之后接上 App 的清理步骤（助手的检索索引里有它们的正文，要一并清掉）。
+    ///
+    /// 清理在主数据库的删除完成之后进行：它失败时错误照样报给界面，但删除已经生效，不会回滚。
+    /// 笔记与人物不进检索索引，删除它们不需要这一步；撤下不是删除，也不需要。
+    public func cleaningUpAfterDeletion(_ cleanup: @escaping @Sendable () async throws -> Void) -> MemoryManagementEnvironment {
+        var env = self
+        let deleteMemory = self.deleteMemory
+        let deleteActivity = self.deleteActivity
+        env.deleteMemory = { id in
+            let deleted = try await deleteMemory(id)
+            try await cleanup()
+            return deleted
+        }
+        env.deleteActivity = { id in
+            let deleted = try await deleteActivity(id)
+            try await cleanup()
+            return deleted
+        }
+        return env
+    }
+
     /// 主数据库没有打开时使用：每个操作都报同一个错误，界面显示"不可用"而不是"没有数据"。
     public static func unavailable(_ reason: ObservationStoreUnavailable, isPreview: Bool) -> MemoryManagementEnvironment {
         MemoryManagementEnvironment(

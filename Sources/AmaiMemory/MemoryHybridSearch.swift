@@ -155,9 +155,13 @@ extension MemoryIndex {
             guard vectors.count == pending.count else { break }
             try await db.writer.write { db in
                 for (item, vector) in zip(pending, vectors) {
+                    // 算向量期间这个块可能已被删除（用户删除了数据）：不再有块引用的向量不写进来。
                     try db.execute(
-                        sql: "INSERT OR REPLACE INTO embedding (model, hash, vector) VALUES (?, ?, ?)",
-                        arguments: [model, item.hash, Self.encode(vector)]
+                        sql: """
+                            INSERT OR REPLACE INTO embedding (model, hash, vector)
+                            SELECT ?, ?, ? WHERE EXISTS (SELECT 1 FROM chunk WHERE hash = ?)
+                            """,
+                        arguments: [model, item.hash, Self.encode(vector), item.hash]
                     )
                 }
             }
