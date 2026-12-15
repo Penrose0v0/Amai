@@ -16,6 +16,8 @@ public protocol InferenceBackend: Sendable {
     func models() async -> [InferenceWire.ModelInfo]
     /// 推理闸门此刻是否被占用。
     var gateBusy: Bool { get }
+    /// 是否有交互式请求正在进行、在排队，或刚在 `seconds` 秒内结束。只读，不参与调度。
+    func interactiveRecentlyActive(within seconds: TimeInterval) -> Bool
 }
 
 /// 现有的 MLX 运行时，原样使用：对话走 `MLXChatModel`（即 `LocalModelHost.chat`），所以前缀缓存、
@@ -72,4 +74,8 @@ public struct MLXInferenceBackend: InferenceBackend {
     }
 
     public var gateBusy: Bool { InferenceGate.shared.isBusy }
+
+    public func interactiveRecentlyActive(within seconds: TimeInterval) -> Bool {
+        InferenceGate.shared.interactiveRecentlyActive(within: seconds)
+    }
 }

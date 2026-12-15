@@ -85,6 +85,15 @@ final class FakeBackend: InferenceBackend, @unchecked Sendable {
     }
 
     var gateBusy: Bool { false }
+
+    var interactiveActive = false
+    private var _windows: [TimeInterval] = []
+    var windows: [TimeInterval] { lock.withLock { _windows } }
+
+    func interactiveRecentlyActive(within seconds: TimeInterval) -> Bool {
+        lock.withLock { _windows.append(seconds) }
+        return interactiveActive
+    }
 }
 
 @Suite("Inference service", .serialized)
@@ -218,6 +227,25 @@ struct InferenceServiceTests {
             let embedded = try await client.embed(["ab", "abc"], kind: .query)
             #expect(embedded.vectors == [[2, 1, 0.1], [3, 1, 0.1]])
         }
+    }
+
+    @Test("health reports whether an interactive request was recently active, with the window it used")
+    func interactiveActivity() async throws {
+        let backend = FakeBackend()
+        try await Self.withServer(backend) { client, _ in
+            var health = try await client.health()
+            #expect(health.interactiveRecentlyActive == false)
+            #expect(health.interactiveWindowSeconds == 30)
+            backend.interactiveActive = true
+            health = try await client.health()
+            #expect(health.interactiveRecentlyActive == true)
+            #expect(backend.windows == [30, 30])
+        }
+        // 早于这个字段的服务给出的健康信息照常解码。
+        let old = try JSONDecoder().decode(InferenceWire.Health.self, from: Data(
+            #"{"status":"ok","wireVersion":1,"backend":"mlx","gateBusy":false,"activeRequests":0,"uptimeSeconds":1}"#.utf8
+        ))
+        #expect(old.interactiveRecentlyActive == nil && old.interactiveWindowSeconds == nil)
     }
 
     @Test("a wrong token is refused before anything reaches the backend")

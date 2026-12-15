@@ -37,6 +37,8 @@ public final class InferenceHTTPServer: Sendable {
     /// `sockaddr_un.sun_path` 是 104 字节，含结尾的 NUL。
     public static let socketPathLimit = 103
     public static let minimumTokenLength = 16
+    /// 健康检查里"最近有没有交互式请求"的时间窗，与 `InferenceGate.interactiveRecentlyActive` 的缺省值相同。
+    public static let interactiveWindowSeconds: TimeInterval = 30
 
     public struct Configuration: Sendable {
         public var unixSocketPath: String?
@@ -255,7 +257,9 @@ public final class InferenceHTTPServer: Sendable {
             let active = state.withLock { $0.activeRequests }
             try await respond(connection, InferenceWire.Health(
                 status: "ok", wireVersion: InferenceWire.version, backend: LocalInferenceBackend.name, gateBusy: backend.gateBusy,
-                activeRequests: active, uptimeSeconds: Date().timeIntervalSince(started)
+                activeRequests: active, uptimeSeconds: Date().timeIntervalSince(started),
+                interactiveRecentlyActive: backend.interactiveRecentlyActive(within: Self.interactiveWindowSeconds),
+                interactiveWindowSeconds: Self.interactiveWindowSeconds
             ))
         case ("GET", "/v1/models"):
             try await respond(connection, InferenceWire.ModelsResponse(models: await backend.models()))

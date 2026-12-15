@@ -232,14 +232,25 @@ public enum InferenceWire {
         /// 已经收下、还没有结束的推理请求数（含在闸门前排队的）。
         public var activeRequests: Int
         public var uptimeSeconds: Double
+        /// 是否有交互式请求正在进行、在排队，或刚在 `interactiveWindowSeconds` 秒内结束
+        /// （`InferenceGate.interactiveRecentlyActive` 的结果）。后台任务据此整批推迟。
+        /// 只读的观察口，不参与调度。早于这个字段的服务不给出它（null）。
+        public var interactiveRecentlyActive: Bool?
+        /// 上一项判断用的时间窗，秒。
+        public var interactiveWindowSeconds: Double?
 
-        public init(status: String, wireVersion: Int, backend: String, gateBusy: Bool, activeRequests: Int, uptimeSeconds: Double) {
+        public init(
+            status: String, wireVersion: Int, backend: String, gateBusy: Bool, activeRequests: Int, uptimeSeconds: Double,
+            interactiveRecentlyActive: Bool? = nil, interactiveWindowSeconds: Double? = nil
+        ) {
             self.status = status
             self.wireVersion = wireVersion
             self.backend = backend
             self.gateBusy = gateBusy
             self.activeRequests = activeRequests
             self.uptimeSeconds = uptimeSeconds
+            self.interactiveRecentlyActive = interactiveRecentlyActive
+            self.interactiveWindowSeconds = interactiveWindowSeconds
         }
     }
 }
