@@ -1,3 +1,4 @@
+import AmaiCore
 import Foundation
 import SwiftProtobuf
 
@@ -275,17 +276,15 @@ public final class HostClient: Sendable {
     }
 
     /// 在时限内完成 `operation`，否则取消它并报超时。调用方被取消时一并取消。
+    ///
+    /// 计时器是 `Deadline` 的 dispatch 计时器，不是与操作赛跑的 `Task.sleep`：后者被取消之后要到原定时限才释放，
+    /// 每次调用留下约 0.7 KB，时限长、调用多时会积累（docs/audits/2026-12-16-memory-footprint.md §2.2）。
     static func withTimeout<T: Sendable>(_ seconds: TimeInterval, procedure: String, _ operation: @escaping @Sendable () async throws -> T) async throws -> T {
-        try await withThrowingTaskGroup(of: T.self) { group in
-            group.addTask { try await operation() }
-            group.addTask {
-                try await Task.sleep(nanoseconds: UInt64(max(0.001, seconds) * 1_000_000_000))
-                throw HostTransportError.timedOut(procedure: procedure, seconds: seconds)
-            }
-            defer { group.cancelAll() }
-            guard let first = try await group.next() else { throw CancellationError() }
-            return first
-        }
+        try await Deadline.run(
+            seconds: max(0.001, seconds),
+            timeoutError: { HostTransportError.timedOut(procedure: procedure, seconds: seconds) },
+            operation
+        )
     }
 }
 

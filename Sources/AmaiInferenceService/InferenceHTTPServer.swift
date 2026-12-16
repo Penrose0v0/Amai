@@ -503,7 +503,7 @@ public final class InferenceHTTPServer: Sendable {
     private static func wait(for task: Task<Void, Never>, atMost duration: Duration) async {
         await withTaskGroup(of: Void.self) { group in
             group.addTask { await task.value }
-            group.addTask { try? await Task.sleep(for: duration) }
+            group.addTask { try? await Deadline.sleep(for: duration) }
             await group.next()
             group.cancelAll()
         }

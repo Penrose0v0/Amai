@@ -370,7 +370,7 @@ public actor PrivacyClassificationService {
     static func bounded(_ seconds: TimeInterval, _ work: @escaping @Sendable () async -> Void) async {
         await withTaskGroup(of: Void.self) { group in
             group.addTask { await work() }
-            group.addTask { try? await Task.sleep(for: .seconds(seconds)) }
+            group.addTask { try? await Deadline.sleep(for: .seconds(seconds)) }
             await group.next()
             group.cancelAll()
         }

@@ -1,3 +1,4 @@
+import AmaiCore
 import Foundation
 import Network
 
@@ -51,7 +52,7 @@ public final class LoopbackServer: @unchecked Sendable {
     /// 等待浏览器回调，返回查询参数。超时或被取消时抛错。
     public func waitForCallback(timeout: TimeInterval) async throws -> [String: String] {
         let timer = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(timeout))
+            try? await Deadline.sleep(for: .seconds(timeout))
             self?.finish(.failure(CloudError.signInRequired(String(localized: "等待浏览器授权超时"))))
         }
         defer { timer.cancel() }

@@ -1,3 +1,4 @@
+import AmaiCore
 import Foundation
 import os
 
@@ -51,7 +52,7 @@ final class BoundedCall<Value: Sendable>: Sendable {
             self.settle(result)
         }
         let timer = Task {
-            try? await Task.sleep(for: timeout)
+            try? await Deadline.sleep(for: timeout)
             if !Task.isCancelled { self.resolve(.timedOut) }
         }
         let outcome = await withTaskCancellationHandler {
@@ -77,7 +78,7 @@ final class BoundedCall<Value: Sendable>: Sendable {
     /// 写入类工具用它：超时被报告之后写入可能仍会提交，宿主等它一小会儿，按真实结果记录，而不是记成"超时"。
     func settled(within limit: Duration) async -> BoundedOutcome<Value>? {
         let timer = Task {
-            try? await Task.sleep(for: limit)
+            try? await Deadline.sleep(for: limit)
             if !Task.isCancelled { self.expireSettledWaiters() }
         }
         defer { timer.cancel() }

@@ -1,3 +1,4 @@
+import AmaiCore
 import Foundation
 
 /// 记忆生成 Agent 读到的感知数据怎样分类（ADR-0015，2026-11-28 收窄的范围）。由调用方注入（App 里是
@@ -70,7 +71,7 @@ public actor RunReadClassifier {
         guard let worker else { return }
         await withTaskGroup(of: Void.self) { group in
             group.addTask { await worker.value }
-            group.addTask { try? await Task.sleep(for: .seconds(timeout)) }
+            group.addTask { try? await Deadline.sleep(for: .seconds(timeout)) }
             await group.next()
             group.cancelAll()
         }

@@ -98,7 +98,7 @@ public struct ClaudeCodeExecutor: AgentExecutor {
         // 墙钟上限与取消：到时结束子进程。
         let deadline = await host.remainingWallClock
         let watchdog = Task {
-            try? await Task.sleep(for: deadline)
+            try? await Deadline.sleep(for: deadline)
             if !Task.isCancelled, process.isRunning {
                 host.trace("watchdog.terminate", "wallclock")
                 process.terminate()
@@ -414,7 +414,7 @@ final class ProcessExit: @unchecked Sendable {
                 }
             }
             group.addTask {
-                try? await Task.sleep(for: timeout)
+                try? await Deadline.sleep(for: timeout)
                 return false
             }
             let first = await group.next() ?? false

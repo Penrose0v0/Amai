@@ -389,7 +389,7 @@ let package = Package(
             // 参照结果（改造前的 harness 产出）是数据文件，测试按路径读取，不作为资源打包。
             exclude: ["Fixtures"]
         ),
-        .testTarget(name: "AmaiHostClientTests", dependencies: ["AmaiHostClient", "AmaiProtocol"]),
+        .testTarget(name: "AmaiHostClientTests", dependencies: ["AmaiHostClient", "AmaiProtocol", "AmaiCore"]),
         // 发件箱的单元测试，以及起真实 Go Host 的故障恢复与对照测试（PATH 里没有 go 时跳过）。
         .testTarget(
             name: "AmaiHostIngestTests",

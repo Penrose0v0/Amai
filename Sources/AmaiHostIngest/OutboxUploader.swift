@@ -151,7 +151,7 @@ public actor OutboxUploader {
         waiterId += 1
         let id = waiterId
         let timer = Task { [weak self] in
-            try? await Task.sleep(nanoseconds: UInt64(max(0.001, seconds) * 1_000_000_000))
+            try? await Deadline.sleep(seconds: max(0.001, seconds))
             await self?.timerFired(id)
         }
         await withCheckedContinuation { continuation in

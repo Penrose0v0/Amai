@@ -52,7 +52,7 @@ public enum EgressImageScreening {
         await withTaskGroup(of: OCRResult??.self) { group in
             group.addTask { try? await recognizer.recognize(jpeg: jpeg) }
             group.addTask {
-                try? await Task.sleep(for: timeout)
+                try? await Deadline.sleep(for: timeout)
                 return .some(nil)
             }
             let first = await group.next() ?? nil

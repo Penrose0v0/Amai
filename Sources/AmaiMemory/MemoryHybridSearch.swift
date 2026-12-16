@@ -305,7 +305,7 @@ extension MemoryIndex {
         await withTaskGroup(of: [Float]?.self) { group in
             group.addTask { try? await embedder.embed([query], kind: .query).first }
             group.addTask {
-                try? await Task.sleep(for: .seconds(timeout))
+                try? await Deadline.sleep(for: .seconds(timeout))
                 return nil
             }
             let first = await group.next() ?? nil

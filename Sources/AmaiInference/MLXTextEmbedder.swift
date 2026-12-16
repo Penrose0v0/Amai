@@ -157,7 +157,7 @@ public struct MLXTextEmbedder: TextEmbedder {
                 return
             }
             unloadTask = Task { [weak self] in
-                try? await Task.sleep(for: .seconds(300))
+                try? await Deadline.sleep(for: .seconds(300))
                 guard !Task.isCancelled else { return }
                 await self?.unload()
             }

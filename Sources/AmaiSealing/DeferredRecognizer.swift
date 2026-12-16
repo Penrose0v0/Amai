@@ -409,7 +409,7 @@ public actor DeferredRecognizer {
             completion.deliver(result)
         }
         let timer = Task {
-            try? await Task.sleep(for: .seconds(timeout))
+            try? await Deadline.sleep(for: .seconds(timeout))
             completion.deliver(.failure(Failure.timedOut))
         }
         let result = await withTaskCancellationHandler {
