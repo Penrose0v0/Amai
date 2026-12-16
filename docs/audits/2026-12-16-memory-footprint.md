@@ -1,6 +1,6 @@
 # Host–Client 重构后的内存占用调查（2026-12-16）
 
-> 只调查，没有修改产品代码。测量用的临时插桩放在临时 git worktree（`dd1ea52` 与 `fe59156a` 各一个）里，结束后已删除；
+> 第 0–8 节只调查，没有修改产品代码；修复与复测在第 9 节。测量用的临时插桩放在临时 git worktree（`dd1ea52` 与 `fe59156a` 各一个）里，结束后已删除；
 > 临时程序与原始测量数据在会话的 scratchpad 里（`mem/`、`tools/`），不进仓库。没有发起任何真实模型调用：记忆生成、问答与分类
 > 全部用测试构建里的脚本模型（Host 一侧 `AMAI_HOST_TEST_*=scripted`，进程内一侧是 `HostModelItemsTests` 同一份脚本的副本）。
 > 对日常实例只做了 `footprint` / `vmmap --summary`（各 1–2 次，`vmmap` 耗时 1.5 s）；没有打开 `~/Library/Application Support/Amai` 下的任何文件。
@@ -349,3 +349,129 @@ Host 在 workday 各阶段末（插桩构建，`runtime.MemStats` 与 `vmmap`，
   `AMEM_CACHE_SIZE`、`AMEM_READERS` 改 Host 的 `cache_size` 与读连接数；评测 CLI 在 `AMEM_SCRIPTED=1` 时用脚本模型（引擎名必须是 `scripted`，否则拒绝运行）。
 - 运行：不带模型的 Host / 进程内各 1 次（`--repeat 2`，含压力实验）；脚本模型 Host / 进程内各 1 次（`--repeat 2`，含压力实验与快照）；
   调参 7 次；0.3.0 / 本分支进程内 / 本分支 Host 驱动交替各 3 次。测量期间没有同时构建；日常 Amai 照常在后台运行。
+
+## 9. 修复与复测（2026-12-16，分支 `fix/memory-followups`）
+
+负责人批准了 §7 的 1、2 两项与"测试遗留的 Host 进程"的排查；**SQLite 缓存与 Go GC 参数（§7 的 3、4）按负责人的决定暂不调整**，
+带模型的全量 Benchmark 没有重跑。复测只用不带模型的运行与独立程序，release 构建，测量期间本会话没有同时构建（机器上有别的会话在运行，负载 5–15，见各表）。
+
+### 9.1 计时器泄漏（`830531e`）
+
+**机理（实测确认）。** Darwin 上 Swift 6.4 的 `Task.sleep` 为每次等待登记一个 dispatch 计时器（每次等待一个 `dispatch_source_t`）。
+等待被取消时任务提前恢复，但那个计时器以及它持有的任务存储要到原定时限才释放。独立程序（`tools/tsleep`，release）区分了几种情形：
+
+| 写法（4 万次，时限 24 h） | footprint 增量 | `heap`（1 万次之后） |
+|---|---|---|
+| 不设时限 | 0.0 MB | — |
+| 任务组 + `Task.sleep`（原写法；`Task.sleep(for:)` 相同） | +27.3–27.6 MB（3 次相同） | `dispatch_source_t` 9,978 个、`Task stack` 9,975 个 |
+| 先登记再取消的单独 `Task.sleep` | 约 0.75 KB/次 | — |
+| 取消发生在 sleep 登记之前 | +0.2 MB | — |
+| `DispatchSourceTimer` + 非结构化任务（修复后的写法） | +0.5–0.6 MB（3 次） | `dispatch_source_t` 5 个、`Task stack` 2 个 |
+
+最后一种的 0.5 MB 在时限 5 s、到期 3 s 之后仍是 0.5 MB（不再随时限变化）。
+
+**修法。** 新增 `AmaiCore.Deadline`：`Deadline.run` 起一个 `DispatchSourceTimer`（`OneShotTimer`，`cancel()` 之后计时器与处理闭包立即释放），
+到时取消操作所在的任务，等它返回后抛出给定的超时错误；调用方被取消时一并取消；操作在时限之前完成时计时器随即释放。语义与原写法相同
+（超时报 `HostTransportError.timedOut`、调用方取消传递、超时之后连接作废、下一次调用正常；`HostClientTests` 全部通过）。
+选它而不是另外两个备选：共享的截止时间调度器要自己维护堆与唤醒线程，收益只是少几个 dispatch 对象；让 socket 读写自己按截止时间超时要改
+`HTTPConnection` 的每个读写点（Network.framework 的连接没有现成的整体时限），改动面大，而且服务端流的"首个响应头"时限仍要另一套计时。
+另有 `Deadline.sleep`：被取消时立即释放计时器的等待，用来替换任务组里与操作赛跑的 `Task.sleep`。
+
+同样的"sleep 与操作赛跑"模式，一并改用 `Deadline.sleep`（语义不变，只是被取消时计时器立即释放）：
+
+| 位置 | 频率与时限 | 修复前的常驻上限（推算） |
+|---|---|---|
+| `AmaiHostClient.HostClient.withTimeout`（改用 `Deadline.run`） | 每次 Host 调用；App 30 s，评测 24 h | 评测 25–35 MB；App 调用速率 × 30 s × 0.7 KB |
+| `AmaiHostIngest.OutboxUploader.sleep`（可唤醒的等待） | 每次有新记录唤醒；空闲轮询 60 s | 唤醒速率 × 60 s × 0.7 KB |
+| `AmaiInference.MLXTextEmbedder.scheduleUnload` | 每次向量化重排卸载；300 s | 调用速率 × 300 s × 0.7 KB |
+| `AmaiSealing.DeferredRecognizer.recognize` | 每次事后识别 | 小 |
+| `AmaiBridge.EgressImageScreening` | 每张发给云端前的图像 | 小 |
+| `AmaiMemory.MemoryHybridSearch`（向量化时限） | 每次混合检索 | 小 |
+| `AmaiPrivacy.PrivacyClassificationService` / `PrivacyClassificationWorker` | 每批分类 | 小 |
+| `AmaiMemoryAgent.RunReadClassifier` | 每次读后分类 | 小 |
+| `AmaiAgent.BoundedCall`（工具调用时限、写入的收尾等待） | 每次工具调用 | 小 |
+| `AmaiAgentMCP.ClaudeCodeExecutor`（墙钟看门狗、`wait(timeout:)`） | 每次运行 | 小 |
+| `AmaiInferenceService.InferenceHTTPServer`（等待请求结束） | 每次取消的请求 | 小 |
+| `AmaiCloud.LoopbackServer.waitForCallback` | 每次浏览器登录 | 可忽略 |
+
+检查过、没有改的：`AmaiCloud.ClaudeCodeClient` 本来就用 `DispatchSourceTimer`；`AmaiCloud` 的 HTTP 客户端用 `URLRequest.timeoutInterval`；
+`AmaiAgent` 的运行墙钟由 `BoundedCall` 管；`AmaiHostSupervisor`、`AmaiHostReadPath` 的等待都是短轮询（50–250 ms）或只在停止时取消一次；
+各处周期循环（采集、保留期、更新检查等）的 sleep 只在停止时被取消一次。
+
+**回归测试。** `Tests/AmaiHostClientTests/TimeoutMemoryTests.swift`：在退出测试（exit test）的子进程里测量，不受同一测试进程里并行测试的干扰；
+时限 1 小时、2 万次成功调用，以及 1 万次抛错或被取消的调用，断言 malloc 在用字节（直接反映挂着的任务与计时器）增量 < 2 MB、phys_footprint 增量 < 4 MB。
+debug 构建实测：2 万次 malloc +8 KB、footprint +0.64 MB；1 万次失败调用 malloc +0.24 MB、footprint +0.80 MB。把 `withTimeout` 换回原写法时两项都不通过
+（malloc +11.3 MB、footprint +11.7 MB）。`AmaiCoreTests/DeadlineTests` 覆盖到期、取消、调用方取消与一次性计时器。
+
+### 9.2 测试遗留的 Host 进程（`4b85fde`）
+
+**原因。** 启动 `amai-host` 的地方：`HostSUT`（评测与 `HostSUTTests`、`HostModelItemsTests`、`SUTInterfaceTests`、`HostLeftoverTests`）、
+`AdoptedHost`（`HostReadPathTests`、`HostAssistantTests`、`HostMCPForwardingTests`，运行目录前缀 `amai-rp-`、数据目录 `amai-hostsut-adopted-*`）、
+`TestHost`（`AmaiHostIngestTests`）、`HostSupervisor`（`HostSupervisorIntegrationTests`、`HostOnDemandTests`）、Go 的 `process_test.go` 与 `e2e`。
+留下进程的路径有两类：
+
+1. 测试中途抛错或被取消：`AdoptedHost` 与 `TestHost` 没有 deinit，`defer { host.stop() }` 之前（例如 `startHost()` 里的设置调用）抛错就留下进程；
+   各处就绪等待里的 `try await Task.sleep` 被取消时直接抛出，进程没有结束。
+2. 测试或评测进程本身被结束（SIGKILL、Ctrl-C、超时、崩溃）：`defer`、deinit、`atexit`（`HostProcesses`）与 Go 的 `t.Cleanup` 都不执行。
+   机器上那 3 个 `amai-host-test-*`（`/tmp/amai-rp-*`，即 `AdoptedHost`）与 1 个 `amai-host-tc`（`/tmp/amai-bench-*`，`--host-binary` 指定的测试构建）
+   推断属于这一类或第 1 类（本次开始时它们已经不在机器上，没有核对父进程）。`Setsid` 只用于产品的按需 Host（`mcp --start-host`），测试里的按需 Host 设了 3 秒空闲退出，不是遗留的来源。
+
+**修法。**
+
+- `amai-host serve --exit-with-parent`：启动时记下父进程号，每 500 ms 检查 `getppid`，变了（被重新收养）就按 SIGTERM 的路径优雅退出。
+  只给测试与评测用；按需 Host 与 App 监管的 Host 不带它（`HostSupervisor.Configuration.exitWithParent` 缺省 false，App 不设）。
+- 所有测试与评测的启动点都带这个参数：`HostSUT.serveArguments`、`AdoptedHost`、`TestHost`、集成测试里的监管者、Go 的 `process_test.go` 与 `e2e/support_test.go`。
+- 每个启动点在启动失败（含被取消）时结束进程；`AdoptedHost`、`TestHost` 加了 deinit；`HostSUT` 的结束统一为 SIGTERM、10 秒后 SIGKILL、等到退出。
+- 测试：`HostLeftoverTests`——`HostSUT` 与 `AdoptedHost` 在测试中途抛错后进程退出；用 `HostSUT` 的命令行由一个 shell 起 Host，SIGKILL 这个 shell 后 Host 退出。
+  Go：`TestProcess_ExitWithParentAfterTheParentIsKilled`（带参数的退出，不带参数的对照继续运行）与 `watchParent` 的单元测试。
+- 跑完 `AmaiHostClientTests|AmaiHostIngestTests|AmaiHostSupervisorTests|AmaiBenchmarkTests|AmaiMCPTests` 与 Go 的全部测试之后 `pgrep -fl amai-host` 为空；
+  日常实例不运行 Host，没有被涉及。
+
+### 9.3 压力实验放到独立进程（`f0ed72e`）
+
+评测方法 2（`docs/benchmark.md` §7.7）：压力实验在 `amai-bench stress-worker` 子进程里运行，结果并回同一个 `result.json`；每个场景取数完成后
+先读下泄漏检查要的落盘字节，再关掉它的 Host 并确认退出。资源类测量的条件字符串带上方法，`compare` 按原有规则把它们与方法 1 标为不可比；
+评分、指标定义与阈值不变。`StressWorkerTests` 在两个确定性的压力实验上对照进程内与子进程：测量逐项相同。
+
+### 9.4 复测
+
+**4 万次调用的增量**（`tools/tsleep`，release，时限 24 h，各 3 次）：修复前 +27.6 MB（调查时 +27.3 MB），修复后 +0.5–0.6 MB。
+
+**不带模型的 Benchmark**（`amai-bench run --repeat 2`，release，全部场景与压力实验，各 1 次；外部每 250 ms 数一次评测起的 `amai-host`）。平均内存，MB，第 1 次 / 第 2 次重复：
+
+| 阶段 | 进程内 Client | Host 驱动 Client | Host 驱动 Host | Host 驱动合计 |
+|---|---|---|---|---|
+| 感知 + 入库 | 192.4 / 200.8 | 193.0 / 191.0 | 25.6 / 25.8 | 218.6 / 216.7 |
+| 概览 | 118.8 / 126.3 | 128.1 / 122.6 | 28.0 / 28.9 | 156.1 / 151.6 |
+| 检索 | 81.2 / 94.4 | 83.3 / 83.4 | 32.8 / 33.4 | 116.1 / 116.8 |
+
+| 对照 | 调查时（修复前，§2.2） | 复测（修复后） |
+|---|---|---|
+| Host 驱动 Client，第 2 次 − 第 1 次 | 约 +38 MB | −5.5 到 +0.1 MB |
+| 进程内 Client，第 2 次 − 第 1 次 | 约 +13 MB | +7.5 到 +13.2 MB |
+| 同时运行的 `amai-host`（评测起的） | 压力实验期间 3 个 | 最多 1 个（Host 驱动 1,828 个样本里 40 个为 0、其余为 1；进程内全程 0） |
+| 结束后遗留的 `amai-host` | — | 0 |
+| 运行时长 / 机器负载 | — | Host 521 s、负载 10→5；进程内 462 s、负载 6→5 |
+
+- Host 驱动的泄漏消失：第 2 次重复与第 1 次持平。第 1 次重复的数字与调查时一致（感知 193 对 190–195，概览 Client 128 对 116–123、合计 156 对 150）。
+- 进程内第 2 次仍高 8–13 MB，与调查时的 +13 MB 相同，这次的压力实验已不在评测进程里，所以它与压力实验、计时器都无关；
+  推测是进程内的被测系统（GRDB、系统 SQLite、感知留下的 malloc 空闲内存，§1.4）在两次重复之间的残留，没有进一步定位。
+- 两次都只有 1 次运行，差别在几 MB 以内的结论不可靠。
+
+### 9.5 观察期内的测量计划
+
+正式切换之后，在真实数据规模下（约 1.2 GB 的库）测 Client、Host、inference 三个进程的内存与长期趋势。只读测量，不打开数据目录里的文件，
+不改日常实例的配置。
+
+| 项 | 方法 | 频率 |
+|---|---|---|
+| 三个进程的 `phys_footprint`、RSS、CPU 时间、能耗 | `proc_pid_rusage`（外部小程序按进程名找 pid，追加写一行 CSV：时间、pid、footprint、RSS、user/sys 时间、`ri_energy_nj`） | 每 5 分钟，持续整个观察期 |
+| 进程启动时间与重启次数 | 同一程序记录 pid 变化；监管者日志里的重启 | 同上 |
+| 内存构成 | `footprint -p`、`vmmap --summary`（看 Malloc、IOAccelerator、modernc 的未标记区域、SQLite Page Cache） | 每天 1 次，另在明显的增长之后各 1 次 |
+| Host 的 Go 运行时 | `amai-host doctor`（已有的后台任务状态）；必要时在隔离副本上开 pprof，不在日常实例上开 | 每周 1 次，异常时 |
+| 数据规模 | 主库、WAL、发件箱的字节数（`stat`，不读内容） | 每天 1 次 |
+| 使用情况 | 当时是否在采集、是否有记忆生成运行、助手是否在用（来自日志里的阶段，不含内容） | 与内存采样对齐 |
+
+要记录与回答的：每个进程的空闲基线、日内峰值与 P95；7 天与 30 天的趋势斜率（是否单调增长）；记忆生成与助手运行期间的增量；
+inference 加载模型前后的差值；Host 的 SQLite 页缓存在正式规模下的上限（§4.3 推算约 22 MB）。观察期结束时据此决定是否调整 SQLite 缓存与读连接数（§7 的 3），
+以及资源基线（验收 U5）。
