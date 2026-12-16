@@ -27,6 +27,9 @@ public protocol SystemUnderTest: Sendable {
 
     /// 删掉这个库落盘的全部内容。
     func destroyStore() async
+    /// 结束被测系统的进程，落盘的内容留着（之后只能读文件，例如 `storeContains`）。返回时进程已经退出。
+    /// 评测在一个场景的取数全部完成之后调用：下一个场景开始时机器上只有它自己的 Host。进程内驱动没有单独的进程，什么都不做。
+    func shutdown() async
 
     // MARK: B. 提交批次
 
@@ -126,4 +129,8 @@ public protocol SystemUnderTest: Sendable {
 /// 不提供它的驱动跳过补做识别（评测里每批都等识别完才继续，正常负载下本来就没有要补的）。
 protocol DeferredRecognitionSupporting: Sendable {
     func runDeferredRecognition(_ context: DeferredRecognitionContext) async -> (completed: Int, failed: Int)
+}
+
+public extension SystemUnderTest {
+    func shutdown() async {}
 }

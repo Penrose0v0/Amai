@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 
 /// 统一入口：选场景 → 跑正式管线 → 十五个评价项各自从同一批证据里取数 → 汇总成一份 `BenchResult`。
@@ -59,7 +60,9 @@ public enum Bench {
                 o.log = options.log
                 let work = options.scratch("scenario-\(scenario.id)-\(r)")
                 do {
-                    runs.append(try await ScenarioRunner.run(scenario, datasetId: scenario.id, options: o, work: work))
+                    var run = try await ScenarioRunner.run(scenario, datasetId: scenario.id, options: o, work: work)
+                    if let problem = await closeScenario(&run, options: options) { errors.append(tag(problem)) }
+                    runs.append(run)
                 } catch {
                     errors.append(tag("场景 \(scenario.id) 运行失败：\(error)"))
                     options.log("✗ \(scenario.id)：\(error)")
@@ -98,6 +101,24 @@ public enum Bench {
         return result
     }
 
+    /// 一个场景的取数完成之后：先读下泄漏检查要的落盘字节，再关掉它的 Host，确认进程已经退出（评测方法 2）。
+    /// 下一个场景开始时机器上只有它自己的 Host；之前（方法 1）场景的 Host 要留到这一次重复的评价结束，压力实验期间同时有 3 个。
+    /// 返回问题的说明（Host 没有退出）；没有问题时为 nil。
+    static func closeScenario(_ run: inout ScenarioRun, options: BenchOptions) async -> String? {
+        if options.wants(.privacy), !(run.scenario.canaries ?? [:]).isEmpty { run.storeCanaryHits = await storeCanaryHits(run) }
+        let pids = await run.sut.hostProcessIdentifiers()
+        await run.sut.shutdown()
+        let alive = pids.filter { kill($0, 0) == 0 }
+        guard !alive.isEmpty else { return nil }
+        return "场景 \(run.datasetId) 的 Host（进程 \(alive.map(String.init).joined(separator: "、"))）在关闭之后仍在运行"
+    }
+
+    /// 场景的标记（canary）有没有出现在被测系统落盘的字节里，按标记名。
+    static func storeCanaryHits(_ run: ScenarioRun) async -> [String: Bool] {
+        let ordered = (run.scenario.canaries ?? [:]).sorted(by: { $0.key < $1.key })
+        return Dictionary(uniqueKeysWithValues: zip(ordered.map(\.key), await run.sut.storeContains(ordered.map { Data($0.value.utf8) })))
+    }
+
     /// 跑各评价项；返回只在这一次里跑的压力实验产生的测量（合并重复运行时原样保留）。
     @discardableResult
     static func evaluate(_ ctx: EvalContext, includeStress: Bool) async -> Set<String> {
@@ -121,7 +142,8 @@ public enum Bench {
         await MemoryScenarioSet.evaluate(ctx)
         guard includeStress else { return [] }
         let before = Set(ctx.measurements.map(\.key))
-        await StressSuite.runAll(ctx)
+        // 评测方法 2：压力实验在子进程里，它留下的内存与进程不影响评测进程之后各阶段的资源读数。
+        if let worker = o.stressWorker { await StressIsolation.run(ctx, worker: worker) } else { await StressSuite.runAll(ctx) }
         return Set(ctx.measurements.map(\.key)).subtracting(before)
     }
 

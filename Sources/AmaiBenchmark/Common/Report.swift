@@ -46,7 +46,7 @@ public enum BenchReport {
             "- 代码：`\(r.gitCommit ?? "未知")`" + (r.gitDirty == true ? "（**工作区有未提交改动**）" : ""),
             "- 机器：\(r.machine)；重复 \(r.repeats) 次",
             "- 选项：" + r.options.keys.sorted().map { "\($0)=`\(r.options[$0]!)`" }.joined(separator: "，"),
-            "- 格式：`\(r.schema)`。本报告由 `result.json` 生成；不计算综合总分。", "",
+            "- 格式：`\(r.schema)`，评测方法 \(r.method ?? 1)（见 docs/benchmark.md §7.7；资源读数只与同一方法的结果比较）。本报告由 `result.json` 生成；不计算综合总分。", "",
         ]
         if let errors = r.errors, !errors.isEmpty {
             lines += ["## ⚠️ 运行错误：结果不完整", "", "下面的部分没有跑完，相关指标缺失或失败；`amai-bench check` 不会把这次结果判为通过。", ""]

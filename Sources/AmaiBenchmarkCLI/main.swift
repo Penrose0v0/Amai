@@ -332,6 +332,10 @@ case "run":
     options.classifierModel = classifier
     options.readClassification = !noReadClassification
     options.driver = driver
+    // 压力实验在子进程里运行（评测方法 2，docs/benchmark.md §7.7）：子进程就是这个可执行文件的 stress-worker 子命令。
+    options.stressWorker = StressWorker(
+        executable: Bundle.main.executableURL ?? URL(fileURLWithPath: CommandLine.arguments[0]).standardizedFileURL.resolvingSymlinksInPath()
+    )
     if let qaArg { options.qa = QAOptions(answer: qaModel(qaArg), judge: qaModel(judgeArg ?? "opus")) }
     options.log = { line in print("  \(line)"); fflush(stdout) }
     print("→ \(runDirectory.path)")
@@ -466,6 +470,18 @@ case "probe":
     let mode = option("--mode") ?? "perception"
     guard args.count == 1 else { fail("用法：amai-bench probe <场景.json> [--mode perception|direct]") }
     do { try await ScenarioProbe.run(path(args[0]), mode: mode) } catch { fail("\(error)") }
+
+case "stress-worker":
+    // 内部子命令：`run` 在子进程里跑压力实验时调用（StressIsolation）。不单独使用。
+    guard let request = option("--request").map(path), let output = option("--output").map(path), args.isEmpty else {
+        fail("用法（内部）：amai-bench stress-worker --request <文件> --output <文件>")
+    }
+    do {
+        try await StressIsolation.runWorker(request: request, output: output)
+        exit(0)
+    } catch {
+        fail("\(error)")
+    }
 
 case "mcp-relay":
     guard args.count >= 2 else { fail("用法：amai-bench mcp-relay <套接字> <令牌>") }

@@ -131,6 +131,9 @@ public struct ScenarioRun: Sendable {
     public var resources: [StageResources] = []
     public var statistics: SUTStoreStatistics?
     public var storeBytes: Int64 = 0
+    /// 结束被测系统的进程之前读下的"落盘字节里有没有这个标记"（按标记名）。nil 时评价器当场读 `sut.storeContains`。
+    /// 评测在场景结束时关掉 Host（`Bench.closeScenario`）：Host 收尾时会把 WAL 并回主库，读的必须是收尾之前的字节。
+    public var storeCanaryHits: [String: Bool]?
     public var notes: [String] = []
 
     /// 有活动的时长（不含锁屏）。

@@ -78,8 +78,13 @@ public struct BaselineComparison: Codable, Sendable {
 
 public struct BenchResult: Codable, Sendable {
     public static let schema = "amai-bench/2"
+    /// 评测方法的版本（运行方式，不是评分）。1（结果文件里没有这个字段）：压力实验与资源阶段在同一个评测进程里，
+    /// 场景的 Host 留到这一次重复的评价结束；2：压力实验在独立的子进程里，每个场景取数完成就关掉它的 Host（docs/benchmark.md §7.7）。
+    public static let currentMethod = 2
 
     public var schema = BenchResult.schema
+    /// 见 `currentMethod`。旧的结果文件没有这个字段，读出来是 nil，即方法 1。
+    public var method: Int? = BenchResult.currentMethod
     public var runId: String
     public var label: String
     public var startedAt: Date
@@ -212,6 +217,8 @@ public struct BenchOptions: Sendable {
     public var readClassification = true
     /// 被测系统的驱动；nil 时是进程内驱动（被测系统就是本进程里的 Swift 产品代码）。
     public var driver: (any SUTDriver)?
+    /// 压力实验在哪里运行：给了就在子进程里（`amai-bench stress-worker`，评测方法 2）；nil 时在评测进程里（单元测试用）。
+    public var stressWorker: StressWorker?
     public var log: @Sendable (String) -> Void = { _ in }
     let scratchRoot: URL
 

@@ -64,7 +64,8 @@ enum PrivacyEvaluator {
             ]
             // 主数据库目录里所有文件的字节（含 WAL）。图像是压缩过的，文字比对查不到图像里的内容：图像脱敏另由 Bridge 的测试覆盖。
             let ordered = canaries.sorted(by: { $0.key < $1.key })
-            let inFilesByName = Dictionary(uniqueKeysWithValues: zip(ordered.map(\.key), await run.sut.storeContains(ordered.map { Data($0.value.utf8) })))
+            var inFilesByName = run.storeCanaryHits ?? [:]
+            if run.storeCanaryHits == nil { inFilesByName = await Bench.storeCanaryHits(run) }
             if let g = run.generation {
                 artifacts += [
                     ("Agent 读到的工具结果", g.toolCalls.map(\.text).joined(separator: "\n")),

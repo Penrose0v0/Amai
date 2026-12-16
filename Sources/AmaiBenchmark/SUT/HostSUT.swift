@@ -311,11 +311,15 @@ public final class HostSUT: SystemUnderTest, @unchecked Sendable {
 
     // MARK: A. 生命周期
 
-    public func destroyStore() async {
-        guard await state.markDestroyed() else { return }
+    public func shutdown() async {
         await client.close()
         await Self.terminate(process)
         HostProcesses.shared.remove(process)
+    }
+
+    public func destroyStore() async {
+        guard await state.markDestroyed() else { return }
+        await shutdown()
         try? FileManager.default.removeItem(at: runtimeDirectory)
         // spec 给了目录时与进程内驱动相同：删掉这个库落盘的全部内容。
         try? FileManager.default.removeItem(at: dataDirectory)
