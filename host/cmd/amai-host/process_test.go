@@ -121,7 +121,8 @@ func (e processEnv) environ() []string {
 func (e processEnv) start(t *testing.T, extra ...string) *hostProcess {
 	t.Helper()
 	_ = os.Remove(filepath.Join(e.dataDir, app.RuntimeFileName))
-	args := append([]string{"serve", "--data-dir", e.dataDir, "--socket", e.socket, "--log-level", "info"}, extra...)
+	// --exit-with-parent：go test 被杀（超时、Ctrl-C）时 t.Cleanup 不会执行，Host 随测试进程退出。
+	args := append([]string{"serve", "--data-dir", e.dataDir, "--socket", e.socket, "--log-level", "info", "--exit-with-parent"}, extra...)
 	p := &hostProcess{t: t, cmd: exec.Command(e.binary, args...), stderr: &syncBuffer{}, exited: make(chan struct{})}
 	p.cmd.Env = e.environ()
 	p.cmd.Stderr = p.stderr

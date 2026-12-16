@@ -54,6 +54,7 @@ struct HostOnDemandTests {
             configuration.environment["AMAI_HOST_BACKUP_DIR"] = "off"
             configuration.secretsInFile = true
             configuration.memoryGenerationOff = !memoryGeneration
+            configuration.exitWithParent = true
             configuration.restart.delays = [0.2, 0.5]
             return HostSupervisor(configuration: configuration) { phases.append($0) }
         }

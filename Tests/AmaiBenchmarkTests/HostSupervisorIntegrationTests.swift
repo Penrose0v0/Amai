@@ -44,6 +44,7 @@ struct HostSupervisorIntegrationTests {
         configuration.restart.delays = [0.2, 0.5]
         configuration.secretsInFile = true
         configuration.memoryGenerationOff = true
+        configuration.exitWithParent = true
         let phases = Phases()
         let supervisor = HostSupervisor(configuration: configuration) { phases.append($0) }
         await supervisor.start()

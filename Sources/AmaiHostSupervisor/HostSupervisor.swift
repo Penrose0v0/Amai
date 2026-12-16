@@ -72,6 +72,9 @@ public actor HostSupervisor {
         public var environment: [String: String]
         /// 本次进程不运行记忆生成（`serve --memory-generation=off`；验证用）。
         public var memoryGenerationOff = false
+        /// Host 在监管它的进程消失后自行退出（`serve --exit-with-parent`）。只给测试用：测试进程被杀时不留下 Host。
+        /// App 不设（缺省 false）：App 监管的 Host 的生命周期不因此改变。
+        public var exitWithParent = false
 
         public init(layout: ManagedHostLayout, executables: Executables, swiftRoot: URL, memoryDirectory: URL, clientVersion: String) {
             self.layout = layout
@@ -240,6 +243,7 @@ public actor HostSupervisor {
             "--socket", layout.hostSocketPath, "--listen", "off",
         ]
         if configuration.memoryGenerationOff { arguments.append("--memory-generation=off") }
+        if configuration.exitWithParent { arguments.append("--exit-with-parent") }
         var environment = configuration.environment
         if configuration.executables.inference != nil {
             environment["AMAI_HOST_INFERENCE"] = "unix:" + layout.inferenceSocketPath

@@ -146,7 +146,8 @@ type hostProcess struct {
 
 func (e *environment) start(extra ...string) *hostProcess {
 	e.t.Helper()
-	cmd := exec.Command(hostBinary(e.t), append([]string{"serve", "--listen", "127.0.0.1:0"}, extra...)...)
+	// --exit-with-parent：go test 被杀（超时、Ctrl-C）时 t.Cleanup 不会执行，Host 随测试进程退出。
+	cmd := exec.Command(hostBinary(e.t), append([]string{"serve", "--listen", "127.0.0.1:0", "--exit-with-parent"}, extra...)...)
 	cmd.Env = e.env
 	cmd.Stderr = e.logs
 	cmd.Stdout = e.logs

@@ -137,6 +137,9 @@ func runServe(args []string, stderr io.Writer, getenv func(string) string) int {
 	// 就不生成记忆（不写兜底时间线），之后正常启动的 Host 照设置表运行。
 	memoryGeneration := "on"
 	var exitWhenIdle time.Duration
+	var exitWithParent bool
+	// 父进程号在最开始读：初始化期间父进程退出也能发现（--exit-with-parent）。
+	parent := os.Getppid()
 	var adoption app.AdoptionConfig
 	flags, ok := parseFlags("serve", args, stderr, true, func(fs *flag.FlagSet) {
 		fs.StringVar(&adoption.SwiftRoot, "swift-root", "", "接管时 Swift 应用的数据根目录（config.json、index/；缺省：数据目录名为 store 时取上一级）")
@@ -151,6 +154,8 @@ func runServe(args []string, stderr io.Writer, getenv func(string) string) int {
 		})
 		fs.DurationVar(&exitWhenIdle, "exit-when-idle", 0,
 			"按需启动（amai-host mcp --start-host 用）：本机 socket 与对外 MCP 上没有连接、持续这么久之后自行退出；0 表示一直运行")
+		fs.BoolVar(&exitWithParent, "exit-with-parent", false,
+			"测试与评测用：启动本进程的父进程退出之后自行退出（测试进程被杀时不留下 Host）。按需启动与 App 监管的 Host 不用")
 	})
 	if !ok {
 		return 2
@@ -194,6 +199,10 @@ func runServe(args []string, stderr io.Writer, getenv func(string) string) int {
 
 	served := make(chan error, 1)
 	go func() { served <- host.Wait() }()
+	var parentGone <-chan struct{} // nil：不检查，永远不就绪
+	if exitWithParent {
+		parentGone = watchParent(ctx, parent, parentWatchInterval, os.Getppid)
+	}
 	exit := 0
 	select {
 	case <-ctx.Done():
@@ -205,6 +214,8 @@ func runServe(args []string, stderr io.Writer, getenv func(string) string) int {
 		}
 	case <-host.IdleExpired():
 		logger.Info("no connections for a while; an on-demand host exits", "idle_seconds", int(exitWhenIdle.Seconds()))
+	case <-parentGone:
+		logger.Warn("the parent process exited; a host started with --exit-with-parent exits", "parent_pid", parent)
 	}
 	// 再来一次信号：不再等，直接退出。
 	stop()

@@ -167,6 +167,8 @@ final class AdoptedHost: @unchecked Sendable {
         process.arguments = [
             "serve", "--config", config.path, "--data-dir", dataDirectory.path, "--socket", socket, "--listen", "off", "--log-level", "warn",
             "--memory-generation=\(memoryGeneration ? "on" : "off")",
+            // 测试进程被杀（来不及 stop 与 deinit）时 Host 自己退出。
+            "--exit-with-parent",
         ] + (source == nil ? [] : ["--adopt-swift-database"])
         var environment = ProcessInfo.processInfo.environment.filter { !$0.key.hasPrefix("AMAI_HOST_") }
         environment["TZ"] = TimeZone.current.identifier
@@ -179,18 +181,38 @@ final class AdoptedHost: @unchecked Sendable {
         process.standardOutput = FileHandle.nullDevice
         process.standardError = try FileHandle(forWritingTo: log)
         try process.run()
+        // 从这里起，初始化失败（含被取消）时 deinit 不会执行：自己结束进程。
         let deadline = Date().addingTimeInterval(60)
-        while !(fm.fileExists(atPath: dataDirectory.appendingPathComponent("host.json").path)
-            && fm.fileExists(atPath: dataDirectory.appendingPathComponent("local-token").path)) {
-            guard process.isRunning else {
-                throw HostDriverError.startFailed((try? String(contentsOf: log, encoding: .utf8)).map { String($0.suffix(2000)) } ?? "")
+        do {
+            while !(fm.fileExists(atPath: dataDirectory.appendingPathComponent("host.json").path)
+                && fm.fileExists(atPath: dataDirectory.appendingPathComponent("local-token").path)) {
+                guard process.isRunning else {
+                    throw HostDriverError.startFailed((try? String(contentsOf: log, encoding: .utf8)).map { String($0.suffix(2000)) } ?? "")
+                }
+                guard Date() < deadline else { throw HostDriverError.startFailed("not ready") }
+                try await Task.sleep(nanoseconds: 20_000_000)
             }
-            guard Date() < deadline else {
-                process.terminate()
-                throw HostDriverError.startFailed("not ready")
-            }
-            try await Task.sleep(nanoseconds: 20_000_000)
+        } catch {
+            Self.terminate(process)
+            try? fm.removeItem(at: runtimeDirectory)
+            try? fm.removeItem(at: dataDirectory)
+            throw error
         }
+    }
+
+    /// 测试中途抛错、没有走到 `stop()` 时：随最后一个引用结束进程。
+    deinit {
+        Self.terminate(process)
+        try? FileManager.default.removeItem(at: runtimeDirectory)
+    }
+
+    /// SIGTERM，10 秒内没有退出就 SIGKILL。不用 `waitUntilExit`：它在并发测试的线程上转 RunLoop，偶尔不返回。
+    static func terminate(_ process: Process) {
+        guard process.isRunning else { return }
+        process.terminate()
+        let deadline = Date().addingTimeInterval(10)
+        while process.isRunning, Date() < deadline { usleep(20_000) }
+        if process.isRunning { kill(process.processIdentifier, SIGKILL) }
     }
 
     /// 经设备密钥认证的读路径：第一次调用时用本地令牌申请配对码完成本机配对，再挑战登录。
@@ -225,10 +247,7 @@ final class AdoptedHost: @unchecked Sendable {
     }
 
     func stop() {
-        if process.isRunning {
-            process.terminate()
-            process.waitUntilExit()
-        }
+        Self.terminate(process)
         try? FileManager.default.removeItem(at: runtimeDirectory)
         try? FileManager.default.removeItem(at: dataDirectory)
     }

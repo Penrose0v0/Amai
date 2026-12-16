@@ -134,12 +134,7 @@ public final class HostSUT: SystemUnderTest, @unchecked Sendable {
 
         let process = Process()
         process.executableURL = binary
-        // --memory-generation=off：不起 Host 的后台调度器（定时运行、兜底时间线）。记忆生成只经 RunGeneration、按评测持有的游标运行，
-        // 与进程内驱动相同（它也不起调度器）。
-        process.arguments = [
-            "serve", "--config", config.path, "--data-dir", dataDirectory.path, "--socket", socket, "--listen", "off", "--log-level", "warn",
-            "--memory-generation=off",
-        ]
+        process.arguments = serveArguments(config: config.path, dataDirectory: dataDirectory.path, socket: socket)
         var environment = ProcessInfo.processInfo.environment.filter { !$0.key.hasPrefix("AMAI_HOST_") }
         environment["TZ"] = TimeZone.current.identifier
         environment.merge(extra) { _, new in new }
@@ -150,21 +145,23 @@ public final class HostSUT: SystemUnderTest, @unchecked Sendable {
         try process.run()
 
         // 就绪：Host 写下运行信息（host.json）时已经在监听；本地令牌在它之前写好。
+        // 等待期间任何失败（含调用方被取消）都结束这个进程：此时还没有 HostSUT，deinit 管不到它。
         let deadline = Date().addingTimeInterval(startTimeout)
         let runtimeFile = dataDirectory.appendingPathComponent("host.json")
         let tokenFile = dataDirectory.appendingPathComponent("local-token")
-        while !(fm.fileExists(atPath: runtimeFile.path) && fm.fileExists(atPath: tokenFile.path)) {
-            guard process.isRunning else {
-                let tail = (try? String(contentsOf: log, encoding: .utf8)).map { String($0.suffix(2000)) } ?? ""
-                try? fm.removeItem(at: runtimeDirectory)
-                throw HostDriverError.startFailed("进程退出（\(process.terminationStatus)）：\(tail)")
+        do {
+            while !(fm.fileExists(atPath: runtimeFile.path) && fm.fileExists(atPath: tokenFile.path)) {
+                guard process.isRunning else {
+                    let tail = (try? String(contentsOf: log, encoding: .utf8)).map { String($0.suffix(2000)) } ?? ""
+                    throw HostDriverError.startFailed("进程退出（\(process.terminationStatus)）：\(tail)")
+                }
+                guard Date() < deadline else { throw HostDriverError.startFailed("\(Int(startTimeout)) 秒内没有就绪") }
+                try await Task.sleep(nanoseconds: 20_000_000)
             }
-            guard Date() < deadline else {
-                process.terminate()
-                try? fm.removeItem(at: runtimeDirectory)
-                throw HostDriverError.startFailed("\(Int(startTimeout)) 秒内没有就绪")
-            }
-            try await Task.sleep(nanoseconds: 20_000_000)
+        } catch {
+            await Self.terminate(process)
+            try? fm.removeItem(at: runtimeDirectory)
+            throw error
         }
         let sut = HostSUT(
             spec: spec, dataDirectory: dataDirectory, runtimeDirectory: runtimeDirectory, ownsDirectory: ownsDirectory, process: process,
@@ -184,6 +181,35 @@ public final class HostSUT: SystemUnderTest, @unchecked Sendable {
             try Data("synthetic data written by amai-bench\n".utf8).write(to: dataDirectory.appendingPathComponent("SYNTHETIC"))
         }
         return sut
+    }
+
+    /// `amai-host` 的命令行。
+    ///
+    /// - `--memory-generation=off`：不起 Host 的后台调度器（定时运行、兜底时间线）。记忆生成只经 RunGeneration、按评测持有的游标运行，
+    ///   与进程内驱动相同（它也不起调度器）。
+    /// - `--exit-with-parent`：评测或测试进程被 SIGKILL、崩溃、被 Ctrl-C 结束时，deinit 与 atexit 都不会执行；
+    ///   Host 发现父进程不在了就自己退出，不留在机器上。
+    static func serveArguments(config: String, dataDirectory: String, socket: String) -> [String] {
+        [
+            "serve", "--config", config, "--data-dir", dataDirectory, "--socket", socket, "--listen", "off", "--log-level", "warn",
+            "--memory-generation=off", "--exit-with-parent",
+        ]
+    }
+
+    /// SIGTERM，10 秒内没有退出就 SIGKILL；返回时进程已经退出（或 SIGKILL 之后再等了至多 5 秒）。
+    static func terminate(_ process: Process) async {
+        // 调用方已被取消时 sleep 立即抛错：改为阻塞地等，仍然要等到进程退出。
+        func pause() async {
+            do { try await Deadline.sleep(seconds: 0.02) } catch { usleep(20_000) }
+        }
+        guard process.isRunning else { return }
+        process.terminate()
+        let deadline = Date().addingTimeInterval(10)
+        while process.isRunning, Date() < deadline { await pause() }
+        guard process.isRunning else { return }
+        kill(process.processIdentifier, SIGKILL)
+        let killed = Date().addingTimeInterval(5)
+        while process.isRunning, Date() < killed { await pause() }
     }
 
     // MARK: 调用
@@ -288,12 +314,7 @@ public final class HostSUT: SystemUnderTest, @unchecked Sendable {
     public func destroyStore() async {
         guard await state.markDestroyed() else { return }
         await client.close()
-        if process.isRunning {
-            process.terminate()
-            let deadline = Date().addingTimeInterval(10)
-            while process.isRunning, Date() < deadline { try? await Task.sleep(nanoseconds: 20_000_000) }
-            if process.isRunning { kill(process.processIdentifier, SIGKILL) }
-        }
+        await Self.terminate(process)
         HostProcesses.shared.remove(process)
         try? FileManager.default.removeItem(at: runtimeDirectory)
         // spec 给了目录时与进程内驱动相同：删掉这个库落盘的全部内容。

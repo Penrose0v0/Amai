@@ -93,6 +93,8 @@ final class TestHost: @unchecked Sendable {
         process.arguments = [
             "serve", "--config", runtimeDirectory.appendingPathComponent("host.toml").path, "--data-dir", dataDirectory.path,
             "--socket", socket, "--listen", "off", "--log-level", "warn", "--memory-generation=off",
+            // 测试进程被杀（来不及 cleanup 与 deinit）时 Host 自己退出。
+            "--exit-with-parent",
         ]
         var environment = ProcessInfo.processInfo.environment.filter { !$0.key.hasPrefix("AMAI_HOST_") }
         environment["TZ"] = TimeZone.current.identifier
@@ -104,21 +106,29 @@ final class TestHost: @unchecked Sendable {
         process.standardError = handle
         try process.run()
         lock.withLock { self.process = process }
-        // 就绪：能用本地令牌调用一次 GetStreamState。
+        // 就绪：能用本地令牌调用一次 GetStreamState。没有就绪（含被取消）就结束进程再抛错。
         let deadline = Date().addingTimeInterval(60)
         let probe = client(timeout: 2)
-        while true {
-            guard process.isRunning else {
-                throw TestHostError("amai-host exited: \((try? String(contentsOf: log, encoding: .utf8)).map { String($0.suffix(2000)) } ?? "")")
+        defer { Task { await probe.close() } }
+        do {
+            while true {
+                guard process.isRunning else {
+                    throw TestHostError("amai-host exited: \((try? String(contentsOf: log, encoding: .utf8)).map { String($0.suffix(2000)) } ?? "")")
+                }
+                var request = Amai_V1_GetStreamStateRequest()
+                request.streamID = "probe"
+                if (try? await probe.unary("amai.v1.IngestService/GetStreamState", request, as: Amai_V1_GetStreamStateResponse.self)) != nil { break }
+                guard Date() < deadline else { throw TestHostError("amai-host not ready") }
+                try await Task.sleep(nanoseconds: 50_000_000)
             }
-            var request = Amai_V1_GetStreamStateRequest()
-            request.streamID = "probe"
-            if (try? await probe.unary("amai.v1.IngestService/GetStreamState", request, as: Amai_V1_GetStreamStateResponse.self)) != nil { break }
-            guard Date() < deadline else { throw TestHostError("amai-host not ready") }
-            try await Task.sleep(nanoseconds: 50_000_000)
+        } catch {
+            stop()
+            throw error
         }
-        await probe.close()
     }
+
+    /// 测试中途抛错、没有走到 `cleanup()` 时：随最后一个引用结束进程。
+    deinit { stop() }
 
     /// SIGKILL：不收尾，模拟崩溃。
     func kill() {
