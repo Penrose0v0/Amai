@@ -8,9 +8,20 @@
 #     两者与 amai-mcp 一样放在 Contents/MacOS：amai-inference 在可执行文件旁边找 mlx.metallib，amai-mcp 在同一目录找 amai-host。
 #     开关 hostReadPath 打开时由 App 启动与监管（AmaiHostSupervisor）。
 #
+# 变体（docs/switch-to-host.md「实例隔离」）：
+#   AMAI_VARIANT=dev（缺省）     开发变体 "Amai Dev"：包标识符 com.amai.app.dev，Info.plist 里写 AmaiInstanceVariant=dev。
+#                                数据根 ~/Library/Application Support/Amai-Dev、记忆目录 ~/.amai-dev/memory、钥匙串前缀
+#                                com.amai.app.dev / com.amai.host.dev、日志 subsystem com.amai.app.dev、快捷键缺省 ⌃⌥Space
+#                               （都由 AmaiInstance 推导）。缺省输出 .build/dev/Amai Dev.app。
+#   AMAI_VARIANT=official        正式变体 "Amai"（com.amai.app），与正式安装同一身份、同一份数据。缺省输出 .build/official/Amai.app。
+#                                只用于发布（release.sh）与切换前打正式安装包（scripts/switch/build-official.sh）。
+# 不再输出到 .build/Amai.app：那里曾经是日常实例运行的位置，覆盖它会替换正在运行的日常实例。确实要写那里时设 AMAI_ALLOW_LEGACY_APP_DIR=1。
+#
 # 用法：
-#   ./scripts/bundle.sh            # debug
-#   ./scripts/bundle.sh release    # release
+#   ./scripts/bundle.sh            # debug，开发变体
+#   ./scripts/bundle.sh release    # release，开发变体
+#   AMAI_VARIANT=official ./scripts/bundle.sh release
+#                                  # 正式变体
 #   AMAI_APP_DIR=.build/preview/Amai.app ./scripts/bundle.sh
 #                                  # 打到其他位置（开发预览）：不替换、也不退出正在运行的 Amai
 #   AMAI_SWIFT_FLAGS="--build-system native" ./scripts/bundle.sh
@@ -23,9 +34,36 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 CONFIG="${1:-debug}"
+# 可执行文件名两个变体相同（Contents/MacOS/Amai）；包名、显示名与标识符按变体。
 APP_NAME="Amai"
-DEFAULT_APP_DIR=".build/${APP_NAME}.app"
+VARIANT="${AMAI_VARIANT:-dev}"
+case "${VARIANT}" in
+    dev)
+        BUNDLE_ID="com.amai.app.dev"
+        DISPLAY_NAME="Amai Dev"
+        DEFAULT_APP_DIR=".build/dev/Amai Dev.app"
+        ;;
+    official)
+        BUNDLE_ID="com.amai.app"
+        DISPLAY_NAME="Amai"
+        DEFAULT_APP_DIR=".build/official/Amai.app"
+        ;;
+    *)
+        echo "✗ AMAI_VARIANT must be dev or official (got \"${VARIANT}\")" >&2
+        exit 2
+        ;;
+esac
 APP_DIR="${AMAI_APP_DIR:-${DEFAULT_APP_DIR}}"
+# 不覆盖旧的缺省位置 .build/Amai.app（日常实例曾经从那里运行；切换后保留作回滚）。
+case "${APP_DIR%/}" in
+    .build/Amai.app|./.build/Amai.app|"$(pwd)/.build/Amai.app")
+        if [ "${AMAI_ALLOW_LEGACY_APP_DIR:-0}" != 1 ]; then
+            echo "✗ refusing to write ${APP_DIR}: the daily instance may run from there (set AMAI_ALLOW_LEGACY_APP_DIR=1 to override)" >&2
+            exit 2
+        fi
+        ;;
+esac
+echo "→ variant ${VARIANT} (${BUNDLE_ID}, \"${DISPLAY_NAME}\")"
 
 # 额外的 swift build 参数。没有安装 Metal 工具链时，Swift 6.4 默认的构建系统会在 mlx 的 .metal 文件上失败，
 # 这时用：AMAI_SWIFT_FLAGS="--build-system native" ./scripts/bundle.sh
@@ -47,16 +85,23 @@ VERSION="$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' Resourc
 HOST_STAGE=".build/host-stage/${CONFIG}/amai-host"
 ./scripts/build-host.sh "${HOST_STAGE}" "${VERSION}"
 
-# 先退出正在运行的 Amai：替换 bundle 后旧进程的磁盘代码与签名不再一致，
+# 先退出从这个位置运行的实例：替换 bundle 后旧进程的磁盘代码与签名不再一致，
 # 它下一次截图时系统会按"未授权程序"弹出屏幕录制授权框。
-if [ "${APP_DIR}" = "${DEFAULT_APP_DIR}" ] && pgrep -x "${APP_NAME}" >/dev/null; then
-    echo "→ quitting running ${APP_NAME}"
-    osascript -e "quit app \"${APP_NAME}\"" >/dev/null 2>&1 || true
+# 只找可执行文件路径就是这个包里的进程（两个变体的进程名都是 Amai，按进程名会误伤另一个实例），按进程号退出。
+APP_EXEC_ABS="$(mkdir -p "$(dirname "${APP_DIR}")" && cd "$(dirname "${APP_DIR}")" && pwd)/$(basename "${APP_DIR}")/Contents/MacOS/${APP_NAME}"
+running_pids() {
+    pgrep -x "${APP_NAME}" 2>/dev/null | while read -r pid; do
+        [ "$(ps -o comm= -p "${pid}" 2>/dev/null)" = "${APP_EXEC_ABS}" ] && echo "${pid}"
+    done
+}
+if [ "${APP_DIR}" = "${DEFAULT_APP_DIR}" ] && [ -n "$(running_pids)" ]; then
+    echo "→ quitting ${DISPLAY_NAME} running from ${APP_DIR}"
+    osascript -e "quit app id \"${BUNDLE_ID}\"" >/dev/null 2>&1 || true
     for _ in 1 2 3 4 5 6 7 8 9 10; do
-        pgrep -x "${APP_NAME}" >/dev/null || break
+        [ -z "$(running_pids)" ] && break
         sleep 0.5
     done
-    pkill -x "${APP_NAME}" 2>/dev/null || true
+    for pid in $(running_pids); do kill "${pid}" 2>/dev/null || true; done
 fi
 
 echo "→ assembling ${APP_DIR}"
@@ -74,6 +119,14 @@ cp "${BIN_DIR}/amai-agent-relay" "${APP_DIR}/Contents/MacOS/amai-agent-relay"
 cp "${HOST_STAGE}" "${APP_DIR}/Contents/MacOS/amai-host"
 cp "${BIN_DIR}/amai-inference" "${APP_DIR}/Contents/MacOS/amai-inference"
 cp Resources/Info.plist "${APP_DIR}/Contents/Info.plist"
+# 变体的身份（AmaiInstance 从 AmaiInstanceVariant 推导全部路径与名字）。正式变体不写这个键，Info.plist 与仓库里的相同。
+if [ "${VARIANT}" != official ]; then
+    PLIST="${APP_DIR}/Contents/Info.plist"
+    /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier ${BUNDLE_ID}" "${PLIST}"
+    /usr/libexec/PlistBuddy -c "Set :CFBundleName ${DISPLAY_NAME}" "${PLIST}"
+    /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName ${DISPLAY_NAME}" "${PLIST}"
+    /usr/libexec/PlistBuddy -c "Add :AmaiInstanceVariant string ${VARIANT}" "${PLIST}"
+fi
 
 if [ -f Resources/AppIcon.icns ]; then
     cp Resources/AppIcon.icns "${APP_DIR}/Contents/Resources/AppIcon.icns"
@@ -182,4 +235,4 @@ sign "${APP_DIR}"
 
 echo "✓ Built ${APP_DIR}"
 echo
-echo "Run with:  open ${APP_DIR}"
+echo "Run with:  open \"${APP_DIR}\""

@@ -14,7 +14,7 @@
 # 不读写 ~/Library/Application Support/Amai，不碰正在运行的 Amai。
 #
 # 用法：
-#   AMAI_APP_DIR=.build/host-client-bundle/Amai.app ./scripts/bundle.sh release   # 先打包（不覆盖 .build/Amai.app）
+#   AMAI_VARIANT=official AMAI_APP_DIR=.build/host-client-bundle/Amai.app ./scripts/bundle.sh release   # 先打包（不覆盖 .build/Amai.app）
 #   ./scripts/verify-host-adoption.sh [--app <Amai.app>] [--keep]
 #
 set -euo pipefail

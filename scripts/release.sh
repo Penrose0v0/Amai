@@ -47,7 +47,8 @@ if git rev-parse -q --verify "refs/tags/${TAG}" >/dev/null; then
 fi
 
 echo "→ release build + bundle ${APP_DIR}"
-AMAI_APP_DIR="${APP_DIR}" ./scripts/bundle.sh release
+# 正式变体（com.amai.app）：bundle.sh 的缺省是开发变体。
+AMAI_VARIANT=official AMAI_APP_DIR="${APP_DIR}" ./scripts/bundle.sh release
 
 ./scripts/verify-bundle.sh "${APP_DIR}" "${VERSION}"
 

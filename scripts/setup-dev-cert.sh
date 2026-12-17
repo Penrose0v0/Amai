@@ -11,7 +11,8 @@ set -euo pipefail
 
 CERT_NAME="Amai Local Dev"
 KEYCHAIN="$HOME/Library/Keychains/login.keychain-db"
-BUNDLE_ID="com.amai.app"
+# bundle.sh 的缺省是开发变体（com.amai.app.dev）：只清开发变体的 TCC 记录，不动正式安装（com.amai.app）的授权。
+BUNDLE_ID="com.amai.app.dev"
 
 if security find-identity -p codesigning 2>/dev/null | grep -q "\"$CERT_NAME\""; then
     echo "✓ Code-signing identity '$CERT_NAME' already installed."
@@ -77,5 +78,5 @@ tccutil reset Accessibility "$BUNDLE_ID" 2>/dev/null || true
 tccutil reset Microphone "$BUNDLE_ID" 2>/dev/null || true
 
 echo
-echo "✓ Done. Next: ./scripts/bundle.sh && open .build/Amai.app"
+echo "✓ Done. Next: ./scripts/bundle.sh && open \".build/dev/Amai Dev.app\""
 echo "  First launch will prompt for Screen Recording once; it sticks across rebuilds."
