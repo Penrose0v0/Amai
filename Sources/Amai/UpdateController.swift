@@ -1,5 +1,6 @@
 import enum AmaiCore.AmaiLog
 import enum AmaiCore.AppUpdate
+import struct AmaiCore.AmaiInstance
 import AppKit
 import Foundation
 import Observation
@@ -24,8 +25,11 @@ final class UpdateController {
     let currentVersion = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0"
     private var loop: Task<Void, Never>?
 
-    /// 升级记录放在本用户的临时目录：跨 App 重启保留，重启电脑后由系统清理。
-    private static let directory = FileManager.default.temporaryDirectory.appendingPathComponent("amai-update", isDirectory: true)
+    /// 升级记录放在本用户的临时目录：跨 App 重启保留，重启电脑后由系统清理。开发变体用自己的目录（`amai-dev-update`），
+    /// 不读正式安装的升级记录。
+    private static let directory = FileManager.default.temporaryDirectory.appendingPathComponent(
+        AmaiInstance.current.isOfficial ? "amai-update" : "amai-dev-update", isDirectory: true
+    )
     private static var pendingFile: URL { directory.appendingPathComponent("pending.json") }
     private static var statusFile: URL { directory.appendingPathComponent("exit-code") }
     private static var logFile: URL { directory.appendingPathComponent("brew.log") }

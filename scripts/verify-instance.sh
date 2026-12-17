@@ -8,7 +8,8 @@
 # 没有屏幕录制授权，也就录不到任何真实内容。数据目录与记忆目录用替身主目录（CFFIXED_USER_HOME）隔开。
 #
 # 用法：
-#   ./scripts/verify-instance.sh build [源 App]            # 复制成 .build/verify/Amai.app 并改标识符（缺省取 .build/preview/Amai.app）
+#   ./scripts/verify-instance.sh build [源 App]            # 复制成 .build/verify/Amai.app 并改标识符（缺省取 .build/preview/Amai.app，
+#                                                        # 用 AMAI_VARIANT=official AMAI_APP_DIR=.build/preview/Amai.app ./scripts/bundle.sh 打包）
 #   ./scripts/verify-instance.sh fixture <替身主目录> [zh|en|ja]   # 写入一份 v0.2.1 格式的合成数据（记忆、抽取结果、配置）
 #   ./scripts/verify-instance.sh fixture <替身主目录> large [天数]  # 同上，另加很多天的合成时间线（缺省 400 天），让迁移跑得够久，
 #                                                                 # 用来在迁移途中杀掉进程、检查重新启动后的恢复
@@ -32,11 +33,13 @@ usage() { sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//'; exit 1; }
 case "${1:-}" in
 build)
     SRC="${2:-.build/preview/Amai.app}"
-    [ -d "${SRC}" ] || { echo "找不到 ${SRC}：先用 AMAI_APP_DIR=.build/preview/Amai.app ./scripts/bundle.sh 打包"; exit 1; }
+    [ -d "${SRC}" ] || { echo "找不到 ${SRC}：先用 AMAI_VARIANT=official AMAI_APP_DIR=.build/preview/Amai.app ./scripts/bundle.sh 打包"; exit 1; }
     rm -rf "${APP}"
     mkdir -p "$(dirname "${APP}")"
     ditto "${SRC}" "${APP}"
     /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier ${BUNDLE_ID}" "${APP}/Contents/Info.plist"
+    # 验证实例沿用正式变体的目录布局（Application Support/Amai，在替身主目录里）：源包是开发变体时去掉变体键。
+    /usr/libexec/PlistBuddy -c "Delete :AmaiInstanceVariant" "${APP}/Contents/Info.plist" 2>/dev/null || true
     # 改了 Info.plist 之后外层签名失效：重新做 ad-hoc 签名（只在本机运行，不分发）。
     codesign --force --sign - "${APP}/Contents/MacOS/amai-mcp" "${APP}/Contents/MacOS/amai-agent-relay" 2>/dev/null || true
     codesign --force --sign - "${APP}"

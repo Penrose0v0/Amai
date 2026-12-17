@@ -419,7 +419,7 @@ MemoryItem（系统区块中的一条记忆，见 memory.md §3.2）
 | `amai-store`、`amai-memory`、`amai-extraction`、`amai-bench`、`amai-agent` | 开发用命令行 | — | 不随 App 分发 |
 
 - iOS（探索中）：包声明了 iOS 18，目前只有 `AmaiCore` 与 `AmaiMemory` 以库的形式提供给 `Apps/AmaiIOSPoC`（屏幕感知 PoC，见 `references/ios-screen-capture.md`）；其余 target 仍只面向 macOS，跨平台拆分尚未开始。
-- `swift build` 编译；`scripts/bundle.sh` 组装 `.app`（含 MLX metallib、`amai-mcp`、`amai-agent-relay`、`amai-inference`、经 `scripts/build-host.sh` 构建的 Go `amai-host`、Swift 运行库、签名）；`swift test` 运行不依赖 MLX 权重的测试。
+- `swift build` 编译；`scripts/bundle.sh` 组装 `.app`（缺省是开发变体 "Amai Dev"，`AMAI_VARIANT=official` 是正式身份，见 `docs/switch-to-host.md`；含 MLX metallib、`amai-mcp`、`amai-agent-relay`、`amai-inference`、经 `scripts/build-host.sh` 构建的 Go `amai-host`、Swift 运行库、签名）；`swift test` 运行不依赖 MLX 权重的测试。
 - 分发：`scripts/release.sh` 以 Release 配置组装到 `.build/dist/Amai.app`、用 `scripts/verify-bundle.sh` 检查后打包，经 GitHub Releases 与 Homebrew Cask（`Penrose0v0/tap/amai`）分发；版本号唯一来源是 `Resources/Info.plist`。安装与升级用 `scripts/verify-instance.sh` 在隔离环境里验证。见 `docs/release.md`。
 - 日志统一用 `os.Logger`，subsystem `com.amai.app`，category 为模块名；内容字段一律不记录。
 - 外部接口（ADR-0008、ADR-0015）：可执行文件 `amai-mcp`（`AmaiMCPServer`）由外部 Agent 以 stdio 启动，是独立的短命进程，不与 App 通信；总开关在 `config.json` 的 `mcp.enabled`，每次调用重新读取。数据库里有真相标记时从主数据库读取，权限按客户端的授权记录判断，并可为按需分类写回等级；没有标记（旧版数据尚未迁移）时只读 Markdown，按 `mcp.categories` 开放分区。接入说明见 `docs/mcp.md`。

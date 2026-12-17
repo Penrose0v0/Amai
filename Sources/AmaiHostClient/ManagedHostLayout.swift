@@ -1,3 +1,4 @@
+import AmaiCore
 import CryptoKit
 import Darwin
 import Foundation
@@ -7,7 +8,7 @@ import Foundation
 /// - Host 的数据目录就是 Swift 应用原来的 `store/`（主数据库与图像都在原处，§8.4"不变的东西"），Host 原地接管。
 /// - Unix socket 的路径受 `sun_path` 的 104 字节限制（含结尾的 0，最多 103 字节）。缺省放在数据目录里
 ///   （`store/host.sock`，Host 的对外 MCP 是同目录的 `host-mcp.sock`，推理服务是 `inference.sock`）；
-///   主目录很长、放不下时改放 `/tmp/amai-<uid>-<数据目录的哈希>/`（只有当前用户可进，启动前检查属主与权限）。
+///   主目录很长、放不下时改放 `/tmp/amai-<uid>-<数据目录的哈希>/`（开发变体是 `/tmp/amai-dev-…`；只有当前用户可进，启动前检查属主与权限）。
 /// - 运行用的文件（推理服务的令牌、Host 的启动配置）在 `<Swift 根目录>/host-run/`，日志在 `<Swift 根目录>/logs/`。
 public struct ManagedHostLayout: Equatable, Sendable {
     /// Swift 应用的数据根目录（`~/Library/Application Support/Amai`）。
@@ -32,7 +33,7 @@ public struct ManagedHostLayout: Equatable, Sendable {
     /// sun_path 是 104 字节，含结尾的 0。
     public static let socketPathLimit = 103
 
-    public init(supportRoot: URL, uid: uid_t = getuid()) {
+    public init(supportRoot: URL, uid: uid_t = getuid(), instance: AmaiInstance = .current) {
         let root = supportRoot.standardizedFileURL
         self.supportRoot = root
         dataDirectory = root.appendingPathComponent("store", isDirectory: true)
@@ -46,7 +47,7 @@ public struct ManagedHostLayout: Equatable, Sendable {
             socketDirectory = preferred
         } else {
             let digest = SHA256.hash(data: Data(dataDirectory.path.utf8)).prefix(4).map { String(format: "%02x", $0) }.joined()
-            socketDirectory = URL(fileURLWithPath: "/tmp/amai-\(uid)-\(digest)", isDirectory: true)
+            socketDirectory = URL(fileURLWithPath: "/tmp/\(instance.socketFallbackPrefix)-\(uid)-\(digest)", isDirectory: true)
         }
         hostSocketPath = socketDirectory.appendingPathComponent("host.sock").path
         mcpSocketPath = socketDirectory.appendingPathComponent("host-mcp.sock").path

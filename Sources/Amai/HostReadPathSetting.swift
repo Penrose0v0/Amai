@@ -1,4 +1,5 @@
 import enum AmaiCore.AmaiLog
+import struct AmaiCore.AmaiInstance
 import AmaiHostClient
 import AmaiHostReadPath
 import Foundation
@@ -30,7 +31,7 @@ struct HostReadPathSetting: Equatable {
         case .device:
             DeviceKeyAuthenticator(
                 // 按 socket 区分：同一台 Mac 上连不同的 Host（例如隔离的测试 Host）各有各的身份。
-                keyStore: KeychainDeviceKeyStore(service: "Amai Host Client", account: socketPath),
+                keyStore: KeychainDeviceKeyStore(service: AmaiInstance.current.hostDeviceKeyService, account: socketPath),
                 enrollment: .localPairing(local)
             )
         }

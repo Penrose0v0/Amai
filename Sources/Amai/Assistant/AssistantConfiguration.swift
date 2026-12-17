@@ -48,7 +48,15 @@ struct HotKeyBinding: Codable, Equatable, Hashable {
     /// Carbon 修饰键位掩码（cmdKey / shiftKey / optionKey / controlKey）。
     var modifiers: UInt32
 
-    static let chatDefault = HotKeyBinding(keyCode: UInt32(kVK_Space), modifiers: UInt32(cmdKey | shiftKey))
+    /// 正式安装是 ⌘⇧Space。开发变体（`AmaiInstance.dev`）缺省用 ⌃⌥Space：两个实例同时运行时不争同一个全局快捷键
+    ///（后注册的那个会失败）。只影响没有写过 `chatHotKey` 的配置；开发变体的配置文件在它自己的数据根目录里。
+    static let chatDefault = HotKeyBinding.chatDefault(for: AmaiInstance.current)
+
+    static func chatDefault(for instance: AmaiInstance) -> HotKeyBinding {
+        instance.isOfficial
+            ? HotKeyBinding(keyCode: UInt32(kVK_Space), modifiers: UInt32(cmdKey | shiftKey))
+            : HotKeyBinding(keyCode: UInt32(kVK_Space), modifiers: UInt32(controlKey | optionKey))
+    }
 
     /// 设置中可选的组合。不提供任意录制：少数几个不与系统冲突的组合足够，且不会被误设成常用按键。
     static let presets: [HotKeyBinding] = [

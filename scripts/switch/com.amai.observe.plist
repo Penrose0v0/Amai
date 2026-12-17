@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  观察期每小时采样一次（scripts/switch/observe.sh，docs/switch-to-host.md「观察期」）。写好但不自动安装。
+
+  安装（把 REPO 换成仓库的绝对路径；launchd 的 plist 不展开 ~ 与环境变量）：
+    sed "s|__REPO__|$PWD|g" scripts/switch/com.amai.observe.plist > ~/Library/LaunchAgents/com.amai.observe.plist
+    launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.amai.observe.plist
+  卸载：
+    launchctl bootout gui/$(id -u)/com.amai.observe && rm ~/Library/LaunchAgents/com.amai.observe.plist
+  不想用 launchd 时，crontab 的等价写法：
+    0 * * * * /bin/bash __REPO__/scripts/switch/observe.sh >/dev/null 2>&1
+-->
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.amai.observe</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/bin/bash</string>
+        <string>__REPO__/scripts/switch/observe.sh</string>
+    </array>
+    <key>StartInterval</key>
+    <integer>3600</integer>
+    <key>RunAtLoad</key>
+    <true/>
+    <key>LowPriorityIO</key>
+    <true/>
+    <key>ProcessType</key>
+    <string>Background</string>
+    <key>StandardOutPath</key>
+    <string>/dev/null</string>
+    <key>StandardErrorPath</key>
+    <string>/dev/null</string>
+</dict>
+</plist>

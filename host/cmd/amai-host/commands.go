@@ -28,9 +28,10 @@ import (
 
 // MARK: serve 用到的依赖
 
-// keyringPrefix 是 Host 在系统凭据存储里的服务名前缀。与 Swift 应用（com.amai.app）分开：两个进程不争用同一个条目
-// （这个实现写入的条目 Swift 读不出原文，见 secrets/keyring.go）。
-const keyringPrefix = "com.amai.host"
+// defaultKeyringPrefix 是 Host 在系统凭据存储里的服务名前缀的缺省（正式安装）。与 Swift 应用（com.amai.app）分开：两个进程不争用同一个条目
+// （这个实现写入的条目 Swift 读不出原文，见 secrets/keyring.go）。启动方可以用 keyring_prefix / AMAI_HOST_KEYRING_PREFIX 换掉它
+// （App 的开发变体用 com.amai.host.dev，与正式安装的条目互不相干）。
+const defaultKeyringPrefix = "com.amai.host"
 
 // lazySecrets 在第一次用到时才打开凭据存储：没有用到 API Key 的 Host（本机模型、测试）从不访问系统凭据存储。
 type lazySecrets struct {
@@ -54,7 +55,7 @@ func openSecrets(cfg settings, logger *slog.Logger) secrets.Store {
 		return secrets.NewFile(fallback)
 	}
 	return &lazySecrets{open: func() secrets.Store {
-		store, usingFile := secrets.Open(keyringPrefix, fallback)
+		store, usingFile := secrets.Open(cfg.keyringPrefix, fallback)
 		if usingFile {
 			logger.Warn("no system credential store; secrets are kept in files with mode 0600")
 		}

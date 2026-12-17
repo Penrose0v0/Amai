@@ -28,6 +28,7 @@ import (
 //	log_level = "info"               debug | info | warn | error
 //	shutdown_timeout_seconds = 20    优雅关闭的总时限
 //	secrets   = "keyring"            凭据（API Key）存在哪里：keyring（系统凭据存储，服务名前缀 com.amai.host）| file（<数据目录>/secrets，权限 0600）
+//	keyring_prefix = "com.amai.host" 系统凭据存储里的服务名前缀；由启动方给出（App 的开发变体传 com.amai.host.dev，见 docs/switch-to-host.md）
 //	inference = "unix:/path/to/sock" 本地推理服务（amai-inference）的地址：unix:<路径> 或回环的 host:port；不写表示没有
 //	inference_token_file = "/path"   推理服务的令牌文件
 //	mcp_listen = "unix:/path"        对外 MCP 的监听：unix:<路径> | 127.0.0.1:<端口> | off；不写时与本机 socket 放在一起
@@ -47,6 +48,7 @@ const (
 	envLogLevel         = "AMAI_HOST_LOG_LEVEL"
 	envShutdownTimeout  = "AMAI_HOST_SHUTDOWN_TIMEOUT_SECONDS"
 	envSecrets          = "AMAI_HOST_SECRETS"
+	envKeyringPrefix    = "AMAI_HOST_KEYRING_PREFIX"
 	envInference        = "AMAI_HOST_INFERENCE"
 	envInferenceToken   = "AMAI_HOST_INFERENCE_TOKEN_FILE"
 	envMCPListen        = "AMAI_HOST_MCP_LISTEN"
@@ -74,6 +76,7 @@ type settings struct {
 	configFile      string
 
 	secrets            string // keyring | file
+	keyringPrefix      string // 系统凭据存储的服务名前缀
 	inference          string // 为空表示没有
 	inferenceTokenFile string
 	mcpListen          string
@@ -114,7 +117,7 @@ func defaultDataDir(getenv func(string) string) (string, error) {
 func parseConfigFile(text string) (map[string]string, error) {
 	known := map[string]bool{
 		"data_dir": true, "socket": true, "listen": true, "advertise": true, "log_level": true, "shutdown_timeout_seconds": true,
-		"secrets": true, "inference": true, "inference_token_file": true, "mcp_listen": true,
+		"secrets": true, "keyring_prefix": true, "inference": true, "inference_token_file": true, "mcp_listen": true,
 		"backup_dir": true, "backup_keep": true, "backup_interval_hours": true, "backup_after_erase": true,
 	}
 	values := map[string]string{}
@@ -328,6 +331,14 @@ func resolveSettings(flags commonFlags, getenv func(string) string) (settings, e
 	default:
 		return out, fmt.Errorf("secrets %q is not one of keyring, file", out.secrets)
 	}
+	// 前缀只由启动方给出（环境变量或配置文件），Host 自己不推导实例：缺省是正式安装的 com.amai.host。
+	out.keyringPrefix = pick("", envKeyringPrefix, "keyring_prefix")
+	if out.keyringPrefix == "" {
+		out.keyringPrefix = defaultKeyringPrefix
+	}
+	if !validKeyringPrefix(out.keyringPrefix) {
+		return out, fmt.Errorf("keyring_prefix %q must be 1–128 letters, digits, '.', '-' or '_'", out.keyringPrefix)
+	}
 	out.inference = pick("", envInference, "inference")
 	if out.inference == off {
 		out.inference = ""
@@ -368,4 +379,19 @@ func resolveSettings(flags commonFlags, getenv func(string) string) (settings, e
 		out.backupAfterErase = b
 	}
 	return out, nil
+}
+
+// validKeyringPrefix：服务名前缀只允许字母、数字与 `.-_`，最长 128。它会成为钥匙串条目服务名的一部分。
+func validKeyringPrefix(prefix string) bool {
+	if prefix == "" || len(prefix) > 128 {
+		return false
+	}
+	for _, r := range prefix {
+		switch {
+		case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z', r >= '0' && r <= '9', r == '.', r == '-', r == '_':
+		default:
+			return false
+		}
+	}
+	return true
 }

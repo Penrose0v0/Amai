@@ -1,3 +1,4 @@
+import AmaiCore
 @testable import AmaiHostClient
 @testable import AmaiHostSupervisor
 import Foundation
@@ -52,6 +53,69 @@ struct ManagedHostLayoutTests {
         #expect(external.managedLayout == nil)
         let forced = HostConnectionSettings.locate(defaults: defaults, environment: ["AMAI_HOST_SOCKET": "/tmp/h.sock", "AMAI_HOST_LAUNCH": "managed"])
         #expect(forced.launch == .managed)
+    }
+
+    /// 实例隔离：正式变体推导出的每个位置与引入 AmaiInstance 之前相同；开发变体的全部位置都在它自己的根下，与正式变体没有交集。
+    @Test func theOfficialInstanceKeepsTheLegacyLayoutAndTheDevInstanceIsDisjoint() {
+        let home = "/Users/someone"
+        let support = URL(fileURLWithPath: home + "/Library/Application Support", isDirectory: true)
+        let official = ManagedHostLayout(supportRoot: AmaiInstance.official.supportRoot(in: support), uid: 501, instance: .official)
+        // 与 socketsLiveInTheDataDirectoryWhenTheyFit 里写死的旧值逐项相同（按路径比较：URL 的相等还看结尾的斜杠）。
+        let legacy = home + "/Library/Application Support/Amai"
+        #expect(official.supportRoot.path == legacy)
+        #expect(official.dataDirectory.path == legacy + "/store")
+        #expect(official.hostSocketPath == legacy + "/store/host.sock")
+        #expect(official.mcpSocketPath == legacy + "/store/host-mcp.sock")
+        #expect(official.inferenceSocketPath == legacy + "/store/inference.sock")
+        #expect(official.runDirectory.path == legacy + "/host-run")
+        #expect(official.inferenceTokenFile.path == legacy + "/host-run/inference.token")
+        #expect(official.hostConfigFile.path == legacy + "/host-run/host.toml")
+        #expect(official.supervisorLockFile.path == legacy + "/host-run/supervisor.lock")
+        #expect(official.logDirectory.path == legacy + "/logs")
+
+        let dev = ManagedHostLayout(supportRoot: AmaiInstance.dev.supportRoot(in: support), uid: 501, instance: .dev)
+        let devRoot = home + "/Library/Application Support/Amai-Dev/"
+        let devPaths = [
+            dev.supportRoot.path + "/", dev.dataDirectory.path, dev.hostSocketPath, dev.mcpSocketPath, dev.inferenceSocketPath,
+            dev.runDirectory.path, dev.inferenceTokenFile.path, dev.hostConfigFile.path, dev.supervisorLockFile.path, dev.logDirectory.path,
+        ]
+        let officialPaths = [
+            official.supportRoot.path, official.dataDirectory.path, official.hostSocketPath, official.mcpSocketPath, official.inferenceSocketPath,
+            official.runDirectory.path, official.inferenceTokenFile.path, official.hostConfigFile.path, official.supervisorLockFile.path,
+            official.logDirectory.path,
+        ]
+        for path in devPaths {
+            #expect(path.hasPrefix(devRoot), "\(path) is outside the dev root")
+            #expect(!officialPaths.contains { path == $0 || path.hasPrefix($0 + "/") }, "\(path) overlaps the official layout")
+        }
+
+        // 主目录很长、socket 退到 /tmp：两个实例的退路目录名不同（数据目录不同，哈希也不同）。
+        let long = "/Users/" + String(repeating: "x", count: 60) + "/Library/Application Support"
+        let longOfficial = ManagedHostLayout(supportRoot: URL(fileURLWithPath: long + "/Amai"), uid: 501, instance: .official)
+        let longDev = ManagedHostLayout(supportRoot: URL(fileURLWithPath: long + "/Amai-Dev"), uid: 501, instance: .dev)
+        #expect(longOfficial.socketDirectory.path.hasPrefix("/tmp/amai-501-"))
+        #expect(longDev.socketDirectory.path.hasPrefix("/tmp/amai-dev-501-"))
+        #expect(longOfficial.socketDirectory != longDev.socketDirectory)
+    }
+
+    /// HostConnectionSettings 按实例推导：正式变体仍是 Amai/store 与 Amai-Host，开发变体是 Amai-Dev/store 与 Amai-Dev-Host。
+    @Test func connectionSettingsFollowTheInstance() {
+        let defaults = UserDefaults(suiteName: "amai-supervisor-tests-\(UUID().uuidString)")!
+        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        let official = HostConnectionSettings.locate(defaults: defaults, environment: [:], instance: .official)
+        #expect(official.dataDirectory.path == support.appendingPathComponent("Amai/store").path)
+        #expect(official.socketPath == support.appendingPathComponent("Amai/store/host.sock").path || official.socketPath.hasPrefix("/tmp/amai-"))
+        let dev = HostConnectionSettings.locate(defaults: defaults, environment: [:], instance: .dev)
+        #expect(dev.dataDirectory.path == support.appendingPathComponent("Amai-Dev/store").path)
+        #expect(dev.socketPath.hasPrefix(support.appendingPathComponent("Amai-Dev/").path) || dev.socketPath.hasPrefix("/tmp/amai-dev-"))
+        let officialExternal = HostConnectionSettings.locate(defaults: defaults, environment: ["AMAI_HOST_LAUNCH": "external"], instance: .official)
+        #expect(officialExternal.dataDirectory.path == support.appendingPathComponent("Amai-Host").path)
+        let devExternal = HostConnectionSettings.locate(defaults: defaults, environment: ["AMAI_HOST_LAUNCH": "external"], instance: .dev)
+        #expect(devExternal.dataDirectory.path == support.appendingPathComponent("Amai-Dev-Host").path)
+        // 测试进程是正式变体：偏好域仍是 com.amai.app。
+        if ProcessInfo.processInfo.environment[AmaiInstance.environmentKey] == nil {
+            #expect(HostConnectionSettings.appDefaultsDomain == "com.amai.app")
+        }
     }
 
     @Test func handshakeCompatibility() {
@@ -143,6 +207,21 @@ struct HostSupervisorTests {
         let calls = try String(contentsOf: root.appendingPathComponent("calls"), encoding: .utf8)
         #expect(calls.split(separator: "\n").count >= 3)
         #expect(await supervisor.phase == .stopped)
+    }
+
+    /// 开发变体的钥匙串前缀经环境变量交给 serve；不设时（正式安装）环境里没有这一项，Host 用它的缺省 com.amai.host。
+    @Test func theKeyringPrefixReachesServeOnlyWhenSet() async throws {
+        for prefix in [String?.none, "com.amai.host.dev"] {
+            let root = Self.root()
+            let record = root.appendingPathComponent("keyring-prefix")
+            let host = try Self.fakeHost(root, serve: #"printf '%s' "${AMAI_HOST_KEYRING_PREFIX-unset}" > "\#(record.path)"; exit 2"#)
+            var configuration = Self.configuration(root, host: host)
+            configuration.hostKeyringPrefix = prefix
+            let supervisor = HostSupervisor(configuration: configuration)
+            await supervisor.start()
+            await Self.wait { if case .failed = supervisor.phaseSnapshot() { true } else { false } }
+            #expect(try String(contentsOf: record, encoding: .utf8) == (prefix ?? "unset"))
+        }
     }
 
     @Test func rejectedStartsStopRetrying() async throws {
