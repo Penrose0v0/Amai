@@ -94,6 +94,41 @@ shutdown_timeout_seconds = 7
 	}
 }
 
+// 钥匙串前缀：缺省是正式安装的 com.amai.host；启动方（App 的开发变体）经环境变量或配置文件换掉它；不合法的拒绝。
+func TestKeyringPrefix_DefaultsToTheOfficialPrefixAndIsSetByTheLauncher(t *testing.T) {
+	isolate(t)
+	cfg, err := resolveSettings(commonFlags{}, env(nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.keyringPrefix != "com.amai.host" {
+		t.Fatalf("default keyring prefix %q", cfg.keyringPrefix)
+	}
+	fromEnv, err := resolveSettings(commonFlags{}, env(map[string]string{envKeyringPrefix: "com.amai.host.dev"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fromEnv.keyringPrefix != "com.amai.host.dev" {
+		t.Fatalf("keyring prefix from the environment %q", fromEnv.keyringPrefix)
+	}
+	file := filepath.Join(t.TempDir(), "host.toml")
+	if err := os.WriteFile(file, []byte("keyring_prefix = \"com.example.host\"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	fromFile, err := resolveSettings(commonFlags{config: file}, env(nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fromFile.keyringPrefix != "com.example.host" {
+		t.Fatalf("keyring prefix from the file %q", fromFile.keyringPrefix)
+	}
+	for _, bad := range []string{"has space", "a/b", strings.Repeat("x", 129)} {
+		if _, err := resolveSettings(commonFlags{}, env(map[string]string{envKeyringPrefix: bad})); err == nil || !strings.Contains(err.Error(), "keyring_prefix") {
+			t.Errorf("keyring prefix %q: got %v", bad, err)
+		}
+	}
+}
+
 // 读不出来的配置：拒绝，并说明原因；不回退默认值。
 func TestInvalidConfiguration_IsRefusedWithAReason(t *testing.T) {
 	isolate(t)
