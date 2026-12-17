@@ -178,7 +178,9 @@ struct OnDemandClassificationTests {
         var quick = PrivacyClassificationService.Options()
         quick.batchTimeout = 0.1
         let slow = try await Self.ingest(bridge, title: "b", lines: ["第二行"], at: 10)
-        let timedOut = await Self.service(database, Fake(delay: .seconds(2)), options: quick).classify(observations: [slow], trigger: "downstream:t", principal: nil)
+        // 模型远比时限慢（120 s 对 0.1 s）：全量测试把协作线程池占满时，2 s 的延迟可能与 0.1 s 的时限同时到期、模型先被调度到而"赶上"。
+        // 超时会取消这次调用（Task.sleep 随之醒来），测试不会真的等 120 s。
+        let timedOut = await Self.service(database, Fake(delay: .seconds(120)), options: quick).classify(observations: [slow], trigger: "downstream:t", principal: nil)
         #expect(timedOut.outcome == .failed)
         #expect(try await database.observation(id: slow, as: .owner)?.blocks.allSatisfy { $0.privacyLevel == nil } == true)
 
