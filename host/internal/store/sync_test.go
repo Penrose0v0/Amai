@@ -176,6 +176,24 @@ func TestSync_DeviceAndStreamOwnershipAreEnforced(t *testing.T) {
 	}
 }
 
+// 改写角色只对未吊销的已登记设备生效。
+func TestSync_SetDeviceRoles(t *testing.T) {
+	s := openStore(t)
+	registerPhone(t, s)
+	noError(t, s.SetDeviceRoles(ctxBg, "phone", []string{"sensor", "owner"}))
+	devices, err := s.Devices(ctxBg)
+	noError(t, err)
+	for _, d := range devices {
+		if d.ID == "phone" {
+			equalSlices(t, "roles", d.Roles, []string{"sensor", "owner"})
+		}
+	}
+	expectError(t, s.SetDeviceRoles(ctxBg, "nobody", []string{"sensor"}), domain.ErrNotFound)
+	expectError(t, s.SetDeviceRoles(ctxBg, "phone", nil), domain.ErrInvalidWrite)
+	noError(t, s.RevokeDevice(ctxBg, "phone", at(50)))
+	expectError(t, s.SetDeviceRoles(ctxBg, "phone", []string{"sensor"}), domain.ErrNotFound)
+}
+
 // 晚到的数据：批次时间早于记忆生成已经处理到的位置时照常保存，时间范围记入待补做（与写入同一个事务）；
 // 只在一次覆盖它的运行成功之后才移除。
 func TestSync_LateCapturesAreKeptAndQueuedForRegeneration(t *testing.T) {

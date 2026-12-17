@@ -32,7 +32,9 @@ struct HostReadPathSetting: Equatable {
             DeviceKeyAuthenticator(
                 // 按 socket 区分：同一台 Mac 上连不同的 Host（例如隔离的测试 Host）各有各的身份。
                 keyStore: KeychainDeviceKeyStore(service: AmaiInstance.current.hostDeviceKeyService, account: socketPath),
-                enrollment: .localPairing(local)
+                enrollment: .localPairing(local),
+                // 本机 Client 既是采集设备（上报要 sensor）又是界面（owner）。旧版只申请了 owner 的身份在登录前经本地令牌补齐。
+                roles: DeviceKeyAuthenticator.localClientRoles
             )
         }
         AmaiLog.logger("app").notice("host read path on (auth: \(auth.rawValue, privacy: .public))")

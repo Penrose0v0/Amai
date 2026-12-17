@@ -273,6 +273,37 @@ func (s *Server) createPairingCode(r *http.Request, _ auth.Caller) reply {
 	return reply{status: http.StatusOK, body: info}
 }
 
+// DeviceRolesInfo 是补角色之后设备的角色。
+type DeviceRolesInfo struct {
+	DeviceID string   `json:"device_id"`
+	Roles    []string `json:"roles"`
+}
+
+// grantDeviceRoles：POST /v1/admin/devices/{id}/roles，请求体 {"roles": [...]}，给设备补上角色（与已有的取并集）。
+//
+// 只接受本地引导令牌（同机、同一用户，即本机设备）：本机 Client 以旧版配对时只申请了 owner，缺少上报需要的 sensor，
+// 它用本地令牌把自己的设备补齐，不必重新配对、留下废弃的设备行（docs/host-client-architecture.md §8.7）。
+// 本地令牌本来就能申请任意角色的配对码，所以这不扩大它的权限；其他 owner 设备不能用它改别的设备。
+func (s *Server) grantDeviceRoles(r *http.Request, caller auth.Caller) reply {
+	if !caller.Device.Local {
+		return failure(http.StatusForbidden, connect.CodePermissionDenied.String())
+	}
+	var request pairingRequest
+	data, err := io.ReadAll(io.LimitReader(r.Body, 4096))
+	if err != nil || json.Unmarshal(data, &request) != nil {
+		return failure(http.StatusBadRequest, connect.CodeInvalidArgument.String())
+	}
+	roles, err := s.cfg.Auth.GrantRoles(r.Context(), r.PathValue("id"), request.Roles)
+	if errors.Is(err, auth.ErrUnknownDevice) {
+		return failure(http.StatusNotFound, connect.CodeNotFound.String())
+	}
+	if err != nil {
+		connectErr := authError(err)
+		return failure(httpStatus(connectErr.Code()), connectErr.Code().String())
+	}
+	return reply{status: http.StatusOK, body: DeviceRolesInfo{DeviceID: r.PathValue("id"), Roles: roles}}
+}
+
 // status：GET /v1/admin/status。不含内容的诊断状态。
 func (s *Server) status(r *http.Request, _ auth.Caller) reply {
 	if s.cfg.Status == nil {

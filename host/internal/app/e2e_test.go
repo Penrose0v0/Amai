@@ -483,6 +483,52 @@ func TestEndToEnd_RolesLimitWhatADeviceCanDo(t *testing.T) {
 	}
 }
 
+// 只有 owner 的设备（旧版本机 Client 的配对）经本地令牌补上 sensor 之后，同一个令牌就能上报；设备不变。
+// 补角色只接受本机 socket 上的本地令牌：owner 设备的令牌、TLS 上的本地令牌都不行。
+func TestEndToEnd_TheLocalTokenCanGrantAMissingRole(t *testing.T) {
+	th := startHost(t, nil)
+	owner, ownerToken := th.pairDevice(auth.RoleOwner)
+	_, sensorToken := th.pairDevice(auth.RoleSensor)
+	path := "/v1/admin/devices/" + owner.ID + "/roles"
+	body := []byte(`{"roles":["sensor"]}`)
+
+	_, err := th.local.Ingest(ownerToken).Submit(ctxBg, connect.NewRequest(&amaiv1.SubmitRequest{StreamId: "o"}))
+	if code(err) != connect.CodePermissionDenied {
+		t.Fatalf("owner-only submit before granting: %v", err)
+	}
+	for name, try := range map[string]struct {
+		endpoint apptest.Endpoint
+		token    string
+	}{"owner device": {th.local, ownerToken}, "sensor device": {th.local, sensorToken}, "local token over TLS": {th.remote, th.localToken}} {
+		if status, _, _ := try.endpoint.Do(http.MethodPost, path, try.token, "application/json", body); status != http.StatusForbidden {
+			t.Fatalf("%s granting roles: %d", name, status)
+		}
+	}
+	if status, _, _ := th.local.Do(http.MethodPost, "/v1/admin/devices/dev-nobody/roles", th.localToken, "application/json", body); status != http.StatusNotFound {
+		t.Fatalf("unknown device: %d", status)
+	}
+	if status, _, _ := th.local.Do(http.MethodPost, path, th.localToken, "application/json", []byte(`{"roles":["admin"]}`)); status != http.StatusBadRequest {
+		t.Fatalf("unknown role: %d", status)
+	}
+
+	status, data, err := th.local.Do(http.MethodPost, path, th.localToken, "application/json", body)
+	if err != nil || status != http.StatusOK {
+		t.Fatalf("grant: %d %s %v", status, data, err)
+	}
+	var info transport.DeviceRolesInfo
+	if err := json.Unmarshal(data, &info); err != nil || info.DeviceID != owner.ID || strings.Join(info.Roles, ",") != "sensor,owner" {
+		t.Fatalf("grant reply %s (%v)", data, err)
+	}
+	// 已签发的令牌立即带上新角色。
+	if got := submit(t, th.local, ownerToken, "o", it.Record(1, it.Batch(1, 10, it.SurfaceSpec{Lines: []string{"补角色之后"}}))); got.GetResults()[0].GetDisposition() != dStored {
+		t.Fatalf("submit after granting %+v", got)
+	}
+	devices, _ := th.host.Auth.Devices()
+	if len(devices) != 3 {
+		t.Fatalf("devices after granting: %d", len(devices))
+	}
+}
+
 // MARK: 上限
 
 func TestEndToEnd_OversizedRequestsAndUploadsAreRefused(t *testing.T) {

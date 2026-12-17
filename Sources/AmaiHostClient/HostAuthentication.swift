@@ -1,3 +1,4 @@
+import AmaiCore
 import AmaiProtocol
 import CryptoKit
 import Foundation
@@ -89,18 +90,26 @@ public enum HostEnrollment: Sendable {
 /// 设备密钥认证：没有身份时先配对（登记公钥），之后用私钥对 Host 的一次性 nonce 签名换取短期令牌（session.proto）。
 /// 令牌在过期之前（剩余不到有效期的五分之一或 60 秒）主动续期；被拒时重新登录，登录被拒时（设备被吊销、Host 的数据目录换了）
 /// 若有配对方式就丢掉旧身份重新配对一次。
+///
+/// 本机配对（`.localPairing`）时，用已保存的身份第一次登录之前先经本地令牌确认设备有 `roles` 里的全部角色，缺的补上
+///（`POST /v1/admin/devices/{id}/roles`，只补不减、可重复）：旧版本机 Client 配对时只申请了 owner，上报需要的 sensor 不在，
+/// 这样不必重新配对，也不留下废弃的设备行（docs/host-client-architecture.md §8.7）。每个进程确认一次。
 public actor DeviceKeyAuthenticator: HostAuthenticator {
     public let keyStore: any HostDeviceKeyStore
     public let enrollment: HostEnrollment
     public let deviceName: String
     public let platform: String
-    /// 配对时申请的角色。界面需要 owner。
+    /// 配对时申请的角色。界面需要 owner，上报采集数据需要 sensor。
     public let roles: [String]
+    /// 本机 Client（macOS 应用）的角色：既是采集设备又是界面，只要这两个。其他使用方按各自需要传 `roles`。
+    public static let localClientRoles = ["sensor", "owner"]
     private let now: @Sendable () -> Date
 
     private var session: (token: String, renewAt: Date)?
     /// 同一时刻只有一次登录在进行：其余调用等它的结果。
     private var pending: Task<String, Error>?
+    /// 本进程里已经确认角色齐全（或无法、无需再补）的设备标识。
+    private var rolesSettled: String?
 
     public init(
         keyStore: any HostDeviceKeyStore, enrollment: HostEnrollment, deviceName: String = Host.current().localizedName ?? "Mac",
@@ -135,6 +144,11 @@ public actor DeviceKeyAuthenticator: HostAuthenticator {
             enrolledNow = true
         }
         guard var current = identity else { throw HostAuthError.notPaired }
+        if !enrolledNow, rolesSettled != current.deviceId, case .localPairing(let local) = enrollment {
+            if try await Self.grantMissingRoles(client: client, local: local, deviceId: current.deviceId, roles: roles) {
+                rolesSettled = current.deviceId
+            }
+        }
         do {
             return try await signIn(client: client, identity: current)
         } catch let HostAuthError.rejected(error) where error.code == .unauthenticated && !enrolledNow {
@@ -197,7 +211,48 @@ public actor DeviceKeyAuthenticator: HostAuthenticator {
         }
         let identity = HostDeviceIdentity(deviceId: paired.deviceID, privateKey: key.rawRepresentation)
         do { try keyStore.save(identity) } catch { throw HostAuthError.keyStore(String(describing: error)) }
+        // 刚配对的设备就是按 `roles` 登记的。
+        rolesSettled = identity.deviceId
         return identity
+    }
+
+    /// 经本地令牌给已配对的设备补上缺的角色。返回 true 表示已经齐全或无法再补（不用再试）；false 表示这次没确认，下次登录再试。
+    /// 只有 Host 暂时不可用（5xx、连不上、超时）时抛出：登录随之失败，调用方按各自的退避重试，下一次登录重新确认。
+    /// 本地令牌读不到、被拒时不妨碍用设备密钥登录（之前的行为），只记日志。
+    static func grantMissingRoles(client: HostClient, local: LocalTokenAuthenticator, deviceId: String, roles: [String]) async throws -> Bool {
+        let log = AmaiLog.logger("host-client.auth")
+        let path = "/v1/admin/devices/\(deviceId)/roles"
+        let body = try JSONEncoder().encode(["roles": roles])
+        var rejected: String?
+        for _ in 0..<2 {
+            let token: String
+            do { token = try await local.current(invalidating: rejected) } catch {
+                log.error("could not confirm the device roles: the local token is unavailable")
+                return false
+            }
+            let response = try await client.http(
+                method: "POST", path: path, bearer: token, contentType: "application/json", body: body,
+                timeout: client.configuration.defaultTimeout
+            )
+            switch response.status {
+            case 200:
+                return true
+            case 401:
+                rejected = token
+                continue
+            case 404, 405:
+                // 设备不在 Host 上（随后的登录被拒，重新配对），或 Host 是没有这个端点的旧版本。
+                log.notice("the host could not confirm the device roles (HTTP \(response.status)); continuing")
+                return true
+            case 500...:
+                throw HostAuthError.rejected(HostCallError.decode(procedure: "POST /v1/admin/devices/roles", status: response.status, body: response.body))
+            default:
+                log.error("the host refused to confirm the device roles (HTTP \(response.status))")
+                return true
+            }
+        }
+        log.error("could not confirm the device roles: the host rejected the local token")
+        return false
     }
 
     /// 用本地令牌申请配对码。响应是 JSON（transport.PairingInfo）。

@@ -29,7 +29,9 @@ public actor OutboxUploader {
         public var maxBackoff: TimeInterval = 300
         /// 没有记录要发时，隔这么久发一次空的 Submit：取 Host 下发的墓碑、确认处理到哪里。
         public var idlePoll: TimeInterval = 60
-        /// 设备被吊销、Host 拒绝这台设备时的等待。
+        /// Host 拒绝这台设备上报（PERMISSION_DENIED：角色里没有 sensor）时的等待。本机 Client 缺 sensor 的身份在登录之前
+        /// 由 `DeviceKeyAuthenticator` 经本地令牌补齐，Host 暂时不可用时登录失败、走普通的退避；到这里的是重试也不会变的拒绝
+        ///（Host 是没有补角色端点的旧版本、本地令牌不可用），所以不频繁重试。记录留在发件箱里，进程重启（重新登录、重新确认角色）后续传。
         public var deniedBackoff: TimeInterval = 300
 
         public init() {}

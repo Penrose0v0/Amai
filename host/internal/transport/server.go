@@ -169,6 +169,7 @@ func (s *Server) routes() (http.Handler, error) {
 	mux.Handle("PUT /v1/blobs/{sha256}", s.guard("PUT /v1/blobs", auth.RoleSensor, s.putBlob))
 	mux.Handle("HEAD /v1/blobs/{sha256}", s.guard("HEAD /v1/blobs", auth.RoleSensor, s.headBlob))
 	mux.Handle("POST /v1/admin/pairing-codes", s.guard("POST /v1/admin/pairing-codes", auth.RoleOwner, s.createPairingCode))
+	mux.Handle("POST /v1/admin/devices/{id}/roles", s.guard("POST /v1/admin/devices/roles", auth.RoleOwner, s.grantDeviceRoles))
 	mux.Handle("GET /v1/admin/status", s.guard("GET /v1/admin/status", auth.RoleOwner, s.status))
 	if s.cfg.Register != nil {
 		if err := s.cfg.Register(mux, s, options); err != nil {

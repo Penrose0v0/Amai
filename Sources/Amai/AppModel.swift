@@ -163,6 +163,9 @@ final class AppModel {
     @ObservationIgnored private(set) var hostSupervisor: HostSupervisor?
     /// Host 进程的状态（菜单里的问题提示）。
     private(set) var hostProcessPhase: HostSupervisor.Phase = .idle
+    /// 开关打开时：Host 每次就绪之后要做一遍的同步（凭据导入、设置镜像、助手授权），失败带退避重试到成功
+    ///（docs/host-client-architecture.md §8.8）。一体形态下随监管器的就绪信号；外部启动的 Host 在启动时开始。
+    @ObservationIgnored private var hostReadySync: HostReadySync?
 
     /// 开发用的隔离预览模式（`--memory-preview <目录>`）：只打开主窗口浏览该目录下自己的主数据库（合成数据）。
     let isMemoryPreview: Bool
@@ -523,11 +526,24 @@ final class AppModel {
         // 记忆生成任务：只在主数据库可用时创建，按设置决定是否运行。
         // 开关 hostReadPath 打开时记忆生成归 Host（ADR-0019）：本机不创建调度器与按需分类，不会两边各写一份；
         // 设置与状态都读写 Host（`refreshHostSettings`）。助手授权同步到 Host。
+        // 这些调用要等 Host 就绪（一体形态下 Host 由下面的监管器启动，此刻还没起来）：交给 `HostReadySync`，
+        // 每次就绪之后做一遍、失败退避重试，不阻塞启动与采集。
         if preview == nil, startupError == nil, hostReadPath != nil {
-            Task {
-                await self.refreshHostSettings()
-                await self.syncAssistantAccess()
-            }
+            let sync = HostReadySync(
+                steps: [
+                    .init(name: Self.hostSecretsStep) { [weak self] in try await self?.importKeychainSecretsIntoHost() },
+                    .init(name: Self.hostSettingsStep) { [weak self] in try await self?.loadHostSettingsMirror() },
+                    .init(name: Self.hostGrantsStep) { [weak self] in try await self?.pushAssistantGrantsToHost() },
+                ],
+                report: { step, attempt, error, retryIn in
+                    AmaiLog.logger("app").error(
+                        "host sync \(step, privacy: .public) failed (\(String(describing: type(of: error)), privacy: .public), attempt \(attempt)); retrying in \(Int(retryIn.rounded(.up)))s"
+                    )
+                }
+            )
+            hostReadySync = sync
+            // 外部启动的 Host 没有就绪信号：现在开始，连不上就重试。
+            if !managedHost { Task { await sync.hostReady() } }
         }
         if preview == nil, startupError == nil, hostReadPath == nil, let observationStore {
             var options = MemoryGenerationRunner.Options()
@@ -725,6 +741,7 @@ final class AppModel {
         // 经 Host 时：排着的文字写进发件箱，上传停下（没收到结论的记录留在发件箱里，下次启动续传）。
         await hostIngest?.stop()
         // 最后停 Host 与推理服务（SIGTERM，等它们优雅关闭）：一体形态下退出 App 即停止全部后台处理。
+        await hostReadySync?.stop()
         await hostSupervisor?.stop()
     }
 
@@ -759,16 +776,16 @@ final class AppModel {
         switch phase {
         case .running(let handshake):
             AmaiLog.logger("app").notice("amai-host \(handshake.hostVersion, privacy: .public) is ready (protocol \(handshake.protocolVersion))")
-            // Host 刚起来：读一次它的设置并同步助手授权（启动时的那一次在 Host 就绪之前，读不到）。
-            Task {
-                await importKeychainSecretsIntoHost()
-                await refreshHostSettings()
-                await syncAssistantAccess()
-            }
+            // 每次就绪（含崩溃重启之后）：导入凭据、读设置镜像、同步助手授权，各自失败重试到成功。
+            if let hostReadySync { Task { await hostReadySync.hostReady() } }
         case .failed(let failure):
             AmaiLog.logger("app").error("amai-host is not running: \(String(describing: failure), privacy: .public)")
+            if let hostReadySync { Task { await hostReadySync.hostGone() } }
         case .restarting(let attempt, let delay, let reason):
             AmaiLog.logger("app").error("amai-host exited (\(reason, privacy: .public)); restart \(attempt) in \(delay)s")
+            if let hostReadySync { Task { await hostReadySync.hostGone() } }
+        case .stopped:
+            if let hostReadySync { Task { await hostReadySync.hostGone() } }
         default:
             break
         }
@@ -780,7 +797,8 @@ final class AppModel {
     /// 不让 Host 去读 App 的钥匙串条目（访问控制属于 Amai.app 的签名，会弹授权框）。Host 只填空、不覆盖自己已有的一项。
     /// 每次接管只做一次：标记记下接管日志的提交时刻（回滚后再次接管会重新做一次）；之后 Host 上删除的 Key 不会被重新导入。
     /// 本机钥匙串里的条目不删除（回滚之后 App 照常使用）。日志里只有数量。
-    private func importKeychainSecretsIntoHost() async {
+    /// 连不上、Host 暂时不可用时抛出（`HostReadySync` 退避重试）；没有要做的（没有接管、已经导入过）算成功。
+    private func importKeychainSecretsIntoHost() async throws {
         guard let hostReadPath, let layout = hostSupervisor?.configuration.layout else { return }
         let journal = layout.dataDirectory.appendingPathComponent("host-adoption.json")
         guard let data = try? Data(contentsOf: journal),
@@ -796,21 +814,20 @@ final class AppModel {
             return ["name": name, "value": value]
         }
         if !items.isEmpty {
-            do {
-                let body = try JSONSerialization.data(withJSONObject: ["items": items])
-                let response = try await hostReadPath.client.http(
-                    method: "POST", path: "/v1/admin/secrets/import", contentType: "application/json", body: body
-                )
-                guard response.status == 200 else {
+            let body = try JSONSerialization.data(withJSONObject: ["items": items])
+            let response = try await hostReadPath.client.http(
+                method: "POST", path: "/v1/admin/secrets/import", contentType: "application/json", body: body
+            )
+            guard response.status == 200 else {
+                // Host 明确拒绝（4xx）时重试也不会变：记日志，等下一次就绪再试；暂时不可用（5xx、429）时抛出、退避重试。
+                if (400..<500).contains(response.status), response.status != 408, response.status != 429 {
                     AmaiLog.logger("app").error("secret import into the host failed: HTTP \(response.status)")
                     return
                 }
-                let imported = ((try? JSONSerialization.jsonObject(with: response.body) as? [String: Any])?["imported"] as? [String])?.count ?? 0
-                AmaiLog.logger("app").notice("imported \(imported) of \(items.count) keychain item(s) into the host")
-            } catch {
-                AmaiLog.logger("app").error("secret import into the host failed: \(String(describing: type(of: error)), privacy: .public)")
-                return
+                throw HostCallError.decode(procedure: "POST /v1/admin/secrets/import", status: response.status, body: response.body)
             }
+            let imported = ((try? JSONSerialization.jsonObject(with: response.body) as? [String: Any])?["imported"] as? [String])?.count ?? 0
+            AmaiLog.logger("app").notice("imported \(imported) of \(items.count) keychain item(s) into the host")
         }
         UserDefaults.standard.set(adoption, forKey: markerKey)
     }
@@ -1302,13 +1319,9 @@ final class AppModel {
     /// 同步失败时授权表保持原样；助手读不到的内容不会因此变多（没写进去的授权等于没有）。
     func syncAssistantAccess() async {
         guard !isMemoryPreview else { return }
-        if let hostReadPath {
-            // 开关打开时助手在 Host：授权整体同步到 Host 的授权表（一个事务）。
-            do {
-                try await hostReadPath.syncAssistantGrants(configuration.assistant.memoryAccess)
-            } catch {
-                AmaiLog.logger("app").error("host assistant grant sync failed: \(String(describing: type(of: error)), privacy: .public)")
-            }
+        if hostReadPath != nil {
+            // 开关打开时助手在 Host：交给 `HostReadySync`（失败退避重试；Host 不在时等下一次就绪，那时会做）。
+            await hostReadySync?.rerun(Self.hostGrantsStep)
             return
         }
         guard let observationStore else { return }
@@ -1318,6 +1331,16 @@ final class AppModel {
             AmaiLog.logger("app").error("assistant grant sync failed: \(String(describing: type(of: error)), privacy: .public)")
         }
     }
+
+    /// 授权整体同步到 Host 的授权表（一个事务，幂等）。失败时抛出，由 `HostReadySync` 重试。
+    private func pushAssistantGrantsToHost() async throws {
+        guard let hostReadPath, !isMemoryPreview else { return }
+        try await hostReadPath.syncAssistantGrants(configuration.assistant.memoryAccess)
+    }
+
+    static let hostSecretsStep = "keychain-import"
+    static let hostSettingsStep = "settings-mirror"
+    static let hostGrantsStep = "assistant-grants"
 
     /// 经 Host 的助手要"带上屏幕"时：在这台设备上截图，并与进程内的助手一样在交出之前检查（识别文字、涂黑凭据与 L4 的行，
     /// 前台是密码管理器时整张不发，`EgressImageScreening`）。不能发时只给一句说明，由 Host 按固定的文字告诉模型。
@@ -1682,10 +1705,17 @@ final class AppModel {
 
     /// 重读 Host 的设置镜像、记忆生成的状态、API Key 的掩码与 ChatGPT 的登录状态。读不到时保留上一次的镜像。
     func refreshHostSettings() async {
+        try? await loadHostSettingsMirror()
+    }
+
+    /// 同上；设置本身读不到时抛出（Host 就绪之后的同步据此重试；之后每 10 秒的轮询照常刷新）。
+    private func loadHostSettingsMirror() async throws {
         guard let hostReadPath else { return }
-        if let settings = try? await hostReadPath.modelSettings() { hostModelSettings = settings }
+        var failure: (any Error)?
+        do { hostModelSettings = try await hostReadPath.modelSettings() } catch { failure = error }
         if let keys = try? await hostReadPath.apiKeys() { hostAPIKeys = keys }
         if let account = try? await hostReadPath.chatGPTAccount() { chatGPTStatus = account }
+        if let failure { throw failure }
     }
 
     /// 删除一个时间段在所有存储里的数据：原始缓冲里的视频分段、主数据库里的感知数据，以及只以它们为证据的活动记录与记忆

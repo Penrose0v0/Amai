@@ -85,6 +85,24 @@ func (s *Store) RevokeDevice(ctx context.Context, id string, now time.Time) erro
 	})
 }
 
+// SetDeviceRoles 改写一台未吊销设备的角色（本机 Client 补上配对时缺的角色，auth.Service.GrantRoles）。
+// 设备不存在或已吊销时返回 NotFound：吊销的设备不因此恢复。
+func (s *Store) SetDeviceRoles(ctx context.Context, id string, roles []string) error {
+	if len(roles) == 0 {
+		return domain.InvalidWrite("device roles are empty")
+	}
+	return s.write(ctx, func(tx *sql.Tx) error {
+		res, err := tx.Exec("UPDATE device SET roles = ? WHERE id = ? AND revoked_at IS NULL", strings.Join(roles, ","), id)
+		if err != nil {
+			return err
+		}
+		if n, _ := res.RowsAffected(); n == 0 {
+			return domain.NotFound("device", id)
+		}
+		return nil
+	})
+}
+
 // Devices 返回全部设备（含已吊销的），按登记时间。
 func (s *Store) Devices(ctx context.Context) ([]Device, error) {
 	var out []Device

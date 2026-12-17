@@ -49,6 +49,13 @@ host-client-architecture.md §8.7、§8.8）。在此之前，从仓库打包的
   `AmaiHostSupervisorTests`（正式布局的每个路径与旧值相同；开发布局全部在 `Amai-Dev/` 下、与正式布局没有交集；/tmp 退路；钥匙串前缀只在设置时传给 serve）、
   `HostForwardingTests`（开发包里的 `amai-mcp` 用 `Amai-Dev/store` 的令牌、不认正式安装的令牌、按需 Host 带开发前缀）、Go `TestKeyringPrefix_*`。
 
+### 已知问题（2026-12-17 走查发现，已修复）
+
+- **采集上传被拒**：开关打开、缺省 `hostAuth=device` 时，本机配对只申请了 `owner`，发件箱的 `Submit` 被 Host 以 `permission_denied` 拒绝、积压在发件箱里。
+  修复后配对申请 `sensor` 与 `owner`；已经只有 `owner` 的身份在新版本第一次登录前经本地令牌补上 `sensor`（同一台设备，不新增设备行），积压随之上传，不需要手动操作。
+- **启动时的 Host 调用早于 Host 就绪**：助手授权同步失败后不重试。修复后这些调用在监管器报告就绪之后做（`HostReadySync`），失败退避重试，Host 重启后重做。
+  详见 host-client-architecture.md §8.7、§8.8。
+
 ## 3. 切换
 
 脚本都在 `scripts/switch/`，每一步是一个子命令，改东西之前打印要做的事并要求输入 `yes`；`--dry-run` 只打印。`scripts/switch/selftest.sh` 在替身主目录里用合成数据把它们走一遍。

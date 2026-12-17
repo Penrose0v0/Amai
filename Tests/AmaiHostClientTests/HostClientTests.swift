@@ -443,6 +443,64 @@ struct DeviceAuthenticationTests {
         #expect(try P256.Signing.PrivateKey(rawRepresentation: saved.privateKey).publicKey.x963Representation == publicKey.value)
     }
 
+    /// 一个已保存的身份（旧版本机配对的）与只回挑战、登录、普通调用的服务端；`grant` 是补角色请求的回应。
+    private static func savedIdentityRun(grant: @escaping FakeServer.Responder) async throws -> [ReceivedRequest] {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("amai-hc-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try Data("amai-local.secret\n".utf8).write(to: directory.appendingPathComponent("local-token"))
+        let key = P256.Signing.PrivateKey()
+        let store = InMemoryDeviceKeyStore(HostDeviceIdentity(deviceId: "dev-1", privateKey: key.rawRepresentation))
+        let server = try FakeServer([
+            grant,
+            { _ in
+                var reply = Amai_V1_CreateChallengeResponse()
+                reply.nonce = Data(repeating: 7, count: 32)
+                return [FakeServer.response(body: (try? reply.serializedData()) ?? Data())]
+            },
+            { _ in
+                var reply = Amai_V1_LoginResponse()
+                reply.accessToken = "access-1"
+                reply.expiresInSeconds = 900
+                return [FakeServer.response(body: (try? reply.serializedData()) ?? Data())]
+            },
+            { _ in [FakeServer.response(body: Data())] },
+            { _ in [FakeServer.response(body: Data())] },
+        ])
+        defer { server.stop() }
+        let auth = DeviceKeyAuthenticator(
+            keyStore: store, enrollment: .localPairing(LocalTokenAuthenticator(dataDirectory: directory)), deviceName: "test",
+            roles: DeviceKeyAuthenticator.localClientRoles
+        )
+        let client = HostClient(configuration: .init(socketPath: server.path, defaultTimeout: 5), authenticator: auth)
+        let _: Amai_V1_GetStatusResponse = try await client.unary("amai.v1.StatusService/GetStatus", Amai_V1_GetStatusRequest())
+        let _: Amai_V1_GetStatusResponse = try await client.unary("amai.v1.StatusService/GetStatus", Amai_V1_GetStatusRequest())
+        #expect(try store.load()?.deviceId == "dev-1")
+        return server.requests
+    }
+
+    @Test("a saved identity first confirms its roles through the local token, once, then logs in with the same device")
+    func savedIdentityConfirmsRoles() async throws {
+        let requests = try await Self.savedIdentityRun { request in
+            #expect(request.line == "POST /v1/admin/devices/dev-1/roles HTTP/1.1")
+            #expect(request.headers["authorization"] == "Bearer amai-local.secret")
+            let body = try? JSONSerialization.jsonObject(with: request.body) as? [String: [String]]
+            #expect(body?["roles"] == ["sensor", "owner"])
+            return [FakeServer.response(contentType: "application/json", body: Data(#"{"device_id":"dev-1","roles":["sensor","owner"]}"#.utf8))]
+        }
+        #expect(requests.count == 5)
+        #expect(requests.filter { $0.line.contains("/roles") }.count == 1)
+    }
+
+    @Test("an older host without the roles endpoint does not stop the device from logging in")
+    func olderHostWithoutRolesEndpoint() async throws {
+        let requests = try await Self.savedIdentityRun { _ in
+            [FakeServer.response(status: 404, contentType: "text/plain", body: Data("404 page not found".utf8))]
+        }
+        #expect(requests.count == 5)
+        #expect(requests.last?.headers["authorization"] == "Bearer access-1")
+    }
+
     @Test("renews the token before it expires")
     func renewBeforeExpiry() async throws {
         let key = P256.Signing.PrivateKey()

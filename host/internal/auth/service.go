@@ -42,6 +42,8 @@ var (
 	ErrPermissionDenied = errors.New("auth: permission denied")
 	// ErrInvalidArgument：请求本身不合法（公钥格式、角色名）。
 	ErrInvalidArgument = errors.New("auth: invalid argument")
+	// ErrUnknownDevice：要改的设备不存在或已吊销（GrantRoles）。
+	ErrUnknownDevice = errors.New("auth: unknown device")
 )
 
 const (
@@ -66,6 +68,7 @@ type DeviceStore interface {
 	RegisterDevice(ctx context.Context, d store.Device, now time.Time) error
 	RevokeDevice(ctx context.Context, id string, now time.Time) error
 	TouchDevice(ctx context.Context, id string, now time.Time) error
+	SetDeviceRoles(ctx context.Context, id string, roles []string) error
 	Devices(ctx context.Context) ([]store.Device, error)
 }
 
@@ -157,6 +160,8 @@ type Service struct {
 
 	tokenTTL, nonceTTL, pairingTTL time.Duration
 
+	// grantMu 让 GrantRoles 逐个进行（读出、合并、写库、更新内存是一体的），不在写库时占着 mu。
+	grantMu sync.Mutex
 	mu      sync.Mutex
 	devices map[string]*deviceRecord
 	// pairing、nonces、tokens 的键都是秘密值的 SHA-256：内存里不留明文。
@@ -360,6 +365,46 @@ func (s *Service) Pair(ctx context.Context, code string, publicKey []byte, name,
 	s.devices[device.ID] = &deviceRecord{device: device, key: parsed}
 	s.mu.Unlock()
 	return device, nil
+}
+
+// GrantRoles 给一台未吊销的设备补上角色（与已有角色取并集），返回之后的角色。立即生效：已签发的令牌按设备的当前角色认证。
+//
+// 用途：本机 Client 以旧版配对时只申请了 owner，缺少上报需要的 sensor（docs/host-client-architecture.md §8.7）。
+// 只补不减，重复调用无副作用。调用方必须已经确认发起者有权这样做（传输层只接受本地令牌，即同机、同一用户）。
+func (s *Service) GrantRoles(ctx context.Context, deviceID string, roles []string) ([]string, error) {
+	roles, err := normalizeRoles(roles)
+	if err != nil {
+		return nil, err
+	}
+	s.grantMu.Lock()
+	defer s.grantMu.Unlock()
+	s.mu.Lock()
+	record := s.devices[deviceID]
+	if record == nil || record.revoked {
+		s.mu.Unlock()
+		return nil, fmt.Errorf("%w: the device is unknown or revoked", ErrUnknownDevice)
+	}
+	current := slices.Clone(record.device.Roles)
+	s.mu.Unlock()
+	merged, err := normalizeRoles(append(slices.Clone(current), roles...))
+	if err != nil {
+		return nil, err
+	}
+	if slices.Equal(merged, current) {
+		return merged, nil
+	}
+	if err := s.store.SetDeviceRoles(ctx, deviceID, merged); err != nil {
+		if errors.Is(err, domain.ErrNotFound) {
+			return nil, fmt.Errorf("%w: the device is unknown or revoked", ErrUnknownDevice)
+		}
+		return nil, fmt.Errorf("auth: set device roles: %w", err)
+	}
+	s.mu.Lock()
+	if record := s.devices[deviceID]; record != nil {
+		record.device.Roles = slices.Clone(merged)
+	}
+	s.mu.Unlock()
+	return merged, nil
 }
 
 func parsePublicKey(raw []byte) (*ecdsa.PublicKey, error) {

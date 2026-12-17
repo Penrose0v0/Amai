@@ -1609,6 +1609,13 @@ flowchart LR
 与环境变量 `AMAI_HOST_READ_PATH`，环境变量优先；不进配置文件（配置文件的格式不因阶段 4 改变）。地址：`hostSocket` / `AMAI_HOST_SOCKET`、`hostDataDirectory` /
 `AMAI_HOST_DATA_DIR`，默认值与 `amai-host serve` 相同（`~/Library/Application Support/Amai-Host` 与其中的 `host.sock`）。设备身份 `hostAuth` / `AMAI_HOST_AUTH`：
 `device`（默认，设备密钥在钥匙串，第一次连接时用本地令牌申请配对码完成本机配对，之后挑战登录、到期前续期）或 `local`（直接用本地令牌）。
+本机配对申请 `sensor` 与 `owner` 两个角色（`DeviceKeyAuthenticator.localClientRoles`：App 既上报采集数据又是界面；其他使用方按各自需要）。
+2026-12-17 修正：此前只申请了 `owner`，开关打开时发件箱的 `Submit` 被 Host 以 `PERMISSION_DENIED` 拒绝（之前的上传测试都用本地令牌，`local` 设备本来就有
+`sensor`，没覆盖到）。已经以旧版配对、只有 `owner` 的身份不重新配对：用已保存的身份第一次登录之前（每个进程一次），App 经本地令牌调用
+`POST /v1/admin/devices/{id}/roles`（`{"roles": [...]}`，只补不减、可重复，返回之后的角色）补齐，设备标识与发件流不变、不留下废弃的设备行。
+这个端点只接受本机 socket 上的本地令牌（同机、同一用户；本地令牌本来就能申请任意角色的配对码，不扩大权限），owner 设备的令牌不能改别的设备；
+设备不存在或已吊销时 404。Host 是没有这个端点的旧版本（404/405）时照常登录；Host 暂时不可用（5xx、连不上）时登录失败，由调用方按各自的退避重试。
+发件箱对 `PERMISSION_DENIED` 的等待保持 300 秒：角色的问题在登录前已经解决，到这里的是重试也不会变的拒绝。
 开关打开时 `AppModel` 用 `.host(_:)` 构造界面接口，界面视图不变；关掉回到 `.database(_:)`。
 
 **以 Host 为准（2026-12-15 定）**：记忆生成归 Host（ADR-0019），所以开关打开时记忆模型、记忆生成开关、记忆语言、云端引擎的确认、API Key、
@@ -1868,6 +1875,13 @@ App 退出后对外 MCP 仍然可用：`amai-mcp` 连不上 Host 时按需起一
    60 秒内握不上手就杀掉按崩溃处理；版本不兼容时停掉、不重试；
 7. 失败（程序不在包里、接管失败、数据库被别的进程占用、版本不兼容、serve 连续两次以退出码 2 拒绝启动）时不再重试，菜单里显示
    "连不上 Amai Host。" 加原因，操作是"重新启动 Amai"。
+
+**就绪之后的同步**（2026-12-17）：开关打开时 `AppModel` 启动阶段对 Host 的调用——接管后的钥匙串凭据导入、Host 设置镜像（`modelSettings`、API Key 掩码、
+ChatGPT 登录状态）、助手授权同步——交给 `HostReadySync`（`Sources/AmaiHostSupervisor`）：监管器每次报告 `running`（含崩溃重启之后）时每一步各自从头做一遍，
+失败按 1、2、4…60 秒退避重试到成功；`restarting` / `failed` / `stopped` 时取消进行中的重试。三步都幂等，互不等待，不阻塞界面与采集。
+外部启动的 Host 没有就绪信号，App 启动时就开始、连不上就重试。保存助手设置之后的授权同步也走它（Host 不在时等下一次就绪）。
+此前启动时的那一次调用发生在 Host 就绪之前（`HostAuthError`），失败只记日志、不重试。其余启动期的 Host 调用不变：发件箱上传自带退避重试
+（第一次在 Host 就绪之前失败是预期的）；记忆生成状态、统计、设置镜像随 2 秒一次的轮询刷新（读不到保留上一次的值）；MCP 令牌、导出、记忆管理只在用户打开相应界面时调用。
 
 `HostClient` 的连接池在 Host 重启之后会拿到指向已经不在的进程的连接：复用的连接上出现 `connectionFailed` 时在新连接上重试一次（之前只对 `closed` 重试）。
 
