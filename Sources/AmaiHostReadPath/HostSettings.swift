@@ -2,6 +2,7 @@ import AmaiCloud
 import enum AmaiCore.AccessScope
 import enum AmaiCore.PrivacyLevel
 import AmaiHostClient
+import struct AmaiMemoryUI.PrivacySettingsEnvironment
 import AmaiProtocol
 import AmaiStore
 import Foundation
@@ -216,6 +217,16 @@ extension HostReadPath {
     public func updateSettings(
         _ paths: [String], _ change: @Sendable (inout Amai_V1_HostSettings, Amai_V1_GetSettingsResponse) -> Void
     ) async throws -> HostModelSettings {
+        let reply = try await updateSettingsReply(paths, change)
+        return HostModelSettings(
+            settings: reply.settings, engine: reply.memoryEngine, version: reply.version, assistantStatus: reply.assistantStatus
+        )
+    }
+
+    /// `updateSettings` 的原始回复（含 `HostModelSettings` 里没有的项，例如定时备份）。
+    func updateSettingsReply(
+        _ paths: [String], _ change: @Sendable (inout Amai_V1_HostSettings, Amai_V1_GetSettingsResponse) -> Void
+    ) async throws -> Amai_V1_UpdateSettingsResponse {
         var attempt = 0
         while true {
             let current = try await settings()
@@ -224,10 +235,7 @@ extension HostReadPath {
             request.updateMask = Google_Protobuf_FieldMask(protoPaths: paths)
             request.expectedVersion = current.version
             do {
-                let reply: Amai_V1_UpdateSettingsResponse = try await client.unary("amai.v1.SettingsService/UpdateSettings", request)
-                return HostModelSettings(
-                    settings: reply.settings, engine: reply.memoryEngine, version: reply.version, assistantStatus: reply.assistantStatus
-                )
+                return try await client.unary("amai.v1.SettingsService/UpdateSettings", request)
             } catch let error as HostCallError where error.code == .aborted && attempt == 0 {
                 attempt += 1
             } catch {
@@ -267,6 +275,25 @@ extension HostReadPath {
     public func setAssistant(_ assistant: HostAssistantSettings) async throws -> HostModelSettings {
         let section = assistant.proto
         return try await updateSettings(["assistant"]) { settings, _ in settings.assistant = section }
+    }
+
+    // MARK: 定时备份
+
+    /// Host 的定时备份设置（生效的取值与备份目录）。
+    public func scheduledBackup() async throws -> PrivacySettingsEnvironment.ScheduledBackup {
+        Self.scheduledBackup(try await settings().settings.backup)
+    }
+
+    /// 开启或关闭 Host 的定时备份（只写 `backup.enabled`），返回保存之后生效的设置。
+    public func setScheduledBackup(enabled: Bool) async throws -> PrivacySettingsEnvironment.ScheduledBackup {
+        let reply = try await updateSettingsReply(["backup.enabled"]) { settings, _ in settings.backup.enabled = enabled }
+        return Self.scheduledBackup(reply.settings.backup)
+    }
+
+    static func scheduledBackup(_ backup: Amai_V1_BackupSettings) -> PrivacySettingsEnvironment.ScheduledBackup {
+        PrivacySettingsEnvironment.ScheduledBackup(
+            enabled: backup.enabled, keep: Int(backup.keep), intervalHours: Int(backup.intervalHours), directory: backup.directory
+        )
     }
 
     /// 还没保存的记忆模型作为记忆生成引擎时是什么（引导与设置页在保存之前说明发送范围）。

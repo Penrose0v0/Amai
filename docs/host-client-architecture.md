@@ -1862,6 +1862,7 @@ App 退出后对外 MCP 仍然可用：`amai-mcp` 连不上 Host 时按需起一
 4. 每次启动 Host 之前运行 `amai-host adoption run`（已接管时立即返回；上一次中途被杀时先恢复再接管）；
 5. 启动 `amai-host serve --config <根目录>/host-run/host.toml --data-dir <根目录>/store --socket … --listen off`，推理服务的地址与令牌文件经
    `AMAI_HOST_INFERENCE` / `AMAI_HOST_INFERENCE_TOKEN_FILE` 传入（`inferenceConfig`）；变体包（`com.amai.app.*`）的凭据存文件；
+   备份目录不显式传入，取缺省的 `<根目录>/store-backups`，只表示位置：定时备份默认关闭，开关在 Host 的设置表里，用户在隐私设置页开启（§11.4）；
 6. 轮询 `SessionService.Hello` 直到协议版本兼容（`HostHandshake.isCompatible`：Host 的协议版本 ≥ 1，且 Client 的协议版本 ≥ Host 要求的最低版本）；
    60 秒内握不上手就杀掉按崩溃处理；版本不兼容时停掉、不重试；
 7. 失败（程序不在包里、接管失败、数据库被别的进程占用、版本不兼容、serve 连续两次以退出码 2 拒绝启动）时不再重试，菜单里显示
@@ -1936,7 +1937,7 @@ amai-host adoption fingerprint --file <库>               # 验证用：逐表�
 记忆模型（解码失败时取缺省的本机模型）、本机模型标签（缺时为 `LocalInferenceBackend.defaultModelTag`）、记忆生成开关（缺省开启）、记忆语言（只认三种）、
 确认过的云端引擎、云端引擎看图、文本保留期（缺省永久）、是否存图（缺省是）、图像保留期（键缺失为 30 天，`null` 为永久）、初次回填小时数（缺省 24）、
 对外 MCP 的总开关、助手段（`agent`：source 解码失败时当作没有选，与 Swift 的 `try?` 相同；`cloudAcknowledged` 缺省否；`screenUserInput` 缺省是），
-导出目录设为原来的记忆目录。主时区不写：Swift 没有这一项、一直跟随系统时区，Host 的缺省（空）是 Host 进程的本地时区，同一台 Mac 上相同。
+导出目录设为原来的记忆目录，定时备份写成关闭（v0.3.x 没有定时备份；2026-12-17 起，见 §11.4）。主时区不写：Swift 没有这一项、一直跟随系统时区，Host 的缺省（空）是 Host 进程的本地时区，同一台 Mac 上相同。
 
 **凭据**：由 App 读自己的钥匙串（Anthropic / OpenAI 的 Key、ChatGPT 的 credential 与 host-id），经本机 socket 上 owner 的管理端点
 `POST /v1/admin/secrets/import` 交给 Host；Host 只填空（已有的一项不覆盖），回复与日志里只有名字与数量。不让 Host 读 App 的钥匙串条目：
@@ -2360,6 +2361,19 @@ Benchmark 的场景格式增加设备维度，新增场景：
 - **手动备份是异步任务**：`POST /v1/admin/backups` 返回 202 与任务（已有一份在进行时返回那一个），`GET /v1/admin/backups/tasks/{id}` 查询
   `running | succeeded | failed`；`amai-host backup` 开始任务后按编号查询直到结束。任务只在内存里，Host 关闭时取消（生成到一半的目录删掉）。
 - **被打断的备份**：`.partial-*` 在 Host 启动时删（持有数据目录的锁，这个数据目录不会有备份正在生成），不再等下一次备份。
+- **定时备份默认关闭，由用户开启（2026-12-17 用户决定）**：v0.3.x 没有定时备份；一体形态原来因为 Host 总有备份目录而缺省开启
+  （每 24 小时一份整库快照、保留 7 份，正式规模约 7 × 1.1 GB），这是没有经过用户同意的磁盘占用，也让已删除的内容多留在磁盘上一个轮换周期。
+  - 开关与份数、间隔在 Host 的设置表里（`store.BackupSettings`；契约 `HostSettings.backup`：`enabled`、`keep`、`interval_hours`，只读的 `directory`），
+    经 `SettingsService.UpdateSettings`（`backup`、`backup.enabled`、`backup.keep`、`backup.interval_hours`）、`amai-host settings --backup on|off`
+    或 App 的隐私设置页（开关 `hostReadPath` 打开时）修改。保存后立即生效：定时任务每次检查时读生效的策略，关闭时跳过（`skipped: disabled`）；
+    开关、份数或间隔变化时立即触发一次检查（刚开启而没有备份或最近一份比间隔更旧时现在就备份）。
+  - 启动配置的 `backup_dir` 只表示**位置**；`backup_keep`、`backup_interval_hours` 是设置表里没有设置过时的缺省（7 份、24 小时）。
+    设置表里没有选过开关时的缺省：一体形态（监管器不传备份目录）关闭；独立形态（§7.10）显式给出了备份目录（`--backup-dir`、`AMAI_HOST_BACKUP_DIR`、
+    配置文件的 `backup_dir`）时开启，保持原来"给了目录就定时备份"的语义——自己运行 `amai-host serve` 并写了备份目录的人是在要求备份；
+    没有显式给出时与一体形态相同，关闭。用户选过以后以设置表为准。接管 v0.3.x 时写成关闭。
+  - 手动备份（`POST /v1/admin/backups`、`amai-host backup`）不受开关影响；离线备份的份数取设置表里的份数。删除后立即重新备份（`backup_after_erase`，
+    B7 的第一种做法）仍是启动配置、默认关闭。
+  - 界面说明占用：每份约一个数据库大小，图像用 clone 不额外占空间；已删除的内容留在较早的备份里，直到按份数轮换；关闭后已有的备份保留。
 
 **删除之后页面里的旧副本**（审计第 5 节第 2 条）：`secure_delete` 只清零被删除的单元与释放的页。SQLite 平衡 B 树时重建页面（`btree.c` 的
 `rebuildPage`）从页尾重新排放单元，不清零新内容区之前的旧字节：移到别处的单元在原页面单元指针数组与内容区之间留下一份旧副本，之后这一行被删除时

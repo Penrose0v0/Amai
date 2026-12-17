@@ -105,7 +105,7 @@ extension MemoryManagementEnvironment {
 }
 
 extension PrivacySettingsEnvironment {
-    /// 授权、统计与保留期限（文字与画面）经 Host；"是否允许把图像发给云端引擎"是 Host 的设置。
+    /// 授权、统计与保留期限（文字与画面）经 Host；"是否允许把图像发给云端引擎"与定时备份是 Host 的设置。
     /// `memoryEngine` 由 App 给出：名称要用 App 的本地化说法。
     ///
     /// `mcpTokens` 给出时，MCP 客户端（`external:mcp:<名称>`）的授权同时管理它的令牌（`HostMCPTokens`）：加授权时确保它有令牌文件，
@@ -145,6 +145,11 @@ extension PrivacySettingsEnvironment {
             guard retention.storesImages else { return .notStored }
             return retention.hasImageRetentionDays ? .days(Int(retention.imageRetentionDays)) : .forever
         }
+        // 定时备份是 Host 才有的功能（v0.3.x 没有）：只在经 Host 时提供。
+        env.scheduledBackup = .init(
+            load: { try await host.scheduledBackup() },
+            setEnabled: { try await host.setScheduledBackup(enabled: $0) }
+        )
         return env
     }
 }

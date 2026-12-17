@@ -31,9 +31,11 @@ import (
 //	inference = "unix:/path/to/sock" 本地推理服务（amai-inference）的地址：unix:<路径> 或回环的 host:port；不写表示没有
 //	inference_token_file = "/path"   推理服务的令牌文件
 //	mcp_listen = "unix:/path"        对外 MCP 的监听：unix:<路径> | 127.0.0.1:<端口> | off；不写时与本机 socket 放在一起
-//	backup_dir = "/path/to/backups"  定时备份的目录；不写时是 <数据目录>-backups；"off" 表示不做定时备份
-//	backup_keep = 7                  保留最近几份备份
-//	backup_interval_hours = 24       两份备份之间的间隔
+//	backup_dir = "/path/to/backups"  备份的目录；不写时是 <数据目录>-backups；"off" 表示没有备份目录（定时与手动备份都不可用）。
+//	                                 定时备份的开关在 Host 的设置表里（backup.enabled），没有选过时：这里显式写了目录（或
+//	                                 --backup-dir、AMAI_HOST_BACKUP_DIR）为开启，否则为关闭（docs §11.4）
+//	backup_keep = 7                  保留最近几份备份（设置表里没有设置过份数时用它）
+//	backup_interval_hours = 24       两份备份之间的间隔（设置表里没有设置过间隔时用它）
 //	backup_after_erase = false       用户删除之后立即重新备份并删除更早的全部备份（默认关闭，见 docs §11.4 的 B7）
 
 const (
@@ -75,10 +77,13 @@ type settings struct {
 	inference          string // 为空表示没有
 	inferenceTokenFile string
 	mcpListen          string
-	backupDir          string // 为空表示不做定时备份
-	backupKeep         int
-	backupInterval     time.Duration
-	backupAfterErase   bool
+	backupDir          string // 为空表示没有备份目录（定时与手动备份都不可用）
+	// backupDirExplicit：备份目录是命令行、环境变量或配置文件显式给出的（不是缺省的 <数据目录>-backups）。
+	// 这时定时备份缺省开启（独立形态保持原来的语义）；否则缺省关闭。设置表里选过以后以设置表为准。
+	backupDirExplicit bool
+	backupKeep        int
+	backupInterval    time.Duration
+	backupAfterErase  bool
 }
 
 // defaultDataDir 返回默认的数据目录：
@@ -225,7 +230,7 @@ func (c *commonFlags) register(fs *flag.FlagSet, serve bool) {
 		fs.BoolVar(&c.adoptSwift, "adopt-swift-database", false,
 			"数据目录里是 Swift 应用的数据库时原地接管：先备份（数据库快照、图像、墓碑日志、记忆目录）、演练、核对，失败时恢复到接管前。要求 Swift 应用已退出；不带这个标志时拒绝启动")
 		fs.StringVar(&c.mcpListen, "mcp-listen", "", "对外 MCP 的监听：unix:<路径> | 127.0.0.1:<端口> | off")
-		fs.StringVar(&c.backupDir, "backup-dir", "", "定时备份的目录；off 表示不做定时备份（默认：<数据目录>-backups）")
+		fs.StringVar(&c.backupDir, "backup-dir", "", "备份目录；显式给出时定时备份缺省开启；off 表示没有备份目录（默认：<数据目录>-backups，定时备份缺省关闭）")
 	}
 }
 
@@ -337,6 +342,7 @@ func resolveSettings(flags commonFlags, getenv func(string) string) (settings, e
 		if out.backupDir, err = filepath.Abs(dir); err != nil {
 			return out, fmt.Errorf("backup directory: %w", err)
 		}
+		out.backupDirExplicit = true
 	}
 	out.backupKeep = 7
 	if value := pick("", envBackupKeep, "backup_keep"); value != "" {

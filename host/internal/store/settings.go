@@ -52,6 +52,62 @@ type HostSettings struct {
 	MemoryExportDirectory string `json:"memoryExportDirectory,omitempty"`
 	// Assistant：助手的模型、云端确认与用户输入的检测开关（Swift config.json 的 assistant 段里的同名三项）。
 	Assistant AssistantSettings `json:"assistant"`
+	// Backup：定时备份的开关、份数与间隔（2026-12-17 追加）。Swift 的 config.json 里没有这一段（v0.3.x 没有定时备份）。
+	Backup BackupSettings `json:"backup"`
+}
+
+// BackupSettings 是定时备份的设置（docs/host-client-architecture.md §11.4）。备份目录不在这里：它是 Host 的启动配置
+// （一体形态下由 App 的监管器决定位置），设置表只决定"要不要定时备份、留几份、隔多久"。手动备份不受这里的开关影响。
+//
+// 每一项都可以"没有设置过"：没有设置过时取 Host 启动配置给出的缺省（BackupPolicy），设置过以后以设置表为准。
+type BackupSettings struct {
+	// Enabled：是否运行定时备份。nil 表示用户没有选过，取启动配置的缺省：一体形态与没有显式给出备份目录的独立形态是关闭，
+	// 独立形态显式给出了备份目录时是开启（docs §11.4）。接管 v0.3.x 时写成 false（v0.3.x 没有定时备份）。
+	Enabled *bool `json:"enabled,omitempty"`
+	// Keep：保留最近几份（1–1000）；0 表示没有设置过（取启动配置的 backup_keep，缺省 7）。
+	Keep int `json:"keep,omitempty"`
+	// IntervalHours：两份之间的小时数（1–8760）；0 表示没有设置过（取启动配置的 backup_interval_hours，缺省 24）。
+	IntervalHours int `json:"intervalHours,omitempty"`
+}
+
+// BackupPolicy 是生效的定时备份策略：设置表里设置过的项，加上启动配置给出的其余缺省。
+type BackupPolicy struct {
+	Enabled  bool
+	Keep     int
+	Interval time.Duration
+}
+
+// DefaultBackupPolicy 是启动配置什么都没有给出时的策略：关闭、7 份、24 小时（2026-12-17 用户决定：定时备份默认关闭）。
+func DefaultBackupPolicy() BackupPolicy {
+	return BackupPolicy{Enabled: false, Keep: 7, Interval: 24 * time.Hour}
+}
+
+// 份数与间隔的上限，与启动配置的校验相同。
+const (
+	MaxBackupKeep          = 1000
+	MaxBackupIntervalHours = 24 * 365
+)
+
+// Resolve 是按这份设置生效的策略；fallback 是启动配置给出的缺省。
+// fallback 里没有给出的份数与间隔取 DefaultBackupPolicy。
+func (b BackupSettings) Resolve(fallback BackupPolicy) BackupPolicy {
+	out := fallback
+	if out.Keep <= 0 {
+		out.Keep = DefaultBackupPolicy().Keep
+	}
+	if out.Interval <= 0 {
+		out.Interval = DefaultBackupPolicy().Interval
+	}
+	if b.Enabled != nil {
+		out.Enabled = *b.Enabled
+	}
+	if b.Keep > 0 {
+		out.Keep = b.Keep
+	}
+	if b.IntervalHours > 0 {
+		out.Interval = time.Duration(b.IntervalHours) * time.Hour
+	}
+	return out
 }
 
 // AssistantSettings 是助手的设置。键与 Swift 的 AssistantConfiguration 相同（agent、cloudAcknowledged、screenUserInput），
@@ -110,6 +166,12 @@ func (h HostSettings) Validate() error {
 	}
 	if len(h.Assistant.Agent) > 0 && !json.Valid(h.Assistant.Agent) {
 		return errors.New("assistant.agent is not valid JSON")
+	}
+	if h.Backup.Keep < 0 || h.Backup.Keep > MaxBackupKeep {
+		return errors.New("backup.keep must be within 1–1000")
+	}
+	if h.Backup.IntervalHours < 0 || h.Backup.IntervalHours > MaxBackupIntervalHours {
+		return errors.New("backup.intervalHours must be within 1–8760")
 	}
 	if h.MemoryExportDirectory != "" && !filepath.IsAbs(h.MemoryExportDirectory) {
 		return errors.New("memoryExportDirectory must be an absolute path")

@@ -363,11 +363,51 @@ public nonisolated struct Amai_V1_HostSettings: @unchecked Sendable {
   /// Clears the value of `assistant`. Subsequent reads from it will return its default value.
   public mutating func clearAssistant() {_uniqueStorage()._assistant = nil}
 
+  /// 定时备份（2026-12-17 追加）。Host 总是给出它（生效的取值）。
+  public var backup: Amai_V1_BackupSettings {
+    get {_storage._backup ?? Amai_V1_BackupSettings()}
+    set {_uniqueStorage()._backup = newValue}
+  }
+  /// Returns true if `backup` has been explicitly set.
+  public var hasBackup: Bool {_storage._backup != nil}
+  /// Clears the value of `backup`. Subsequent reads from it will return its default value.
+  public mutating func clearBackup() {_uniqueStorage()._backup = nil}
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
 
   fileprivate var _storage = _StorageClass.defaultInstance
+}
+
+/// 定时备份的设置（docs/host-client-architecture.md §11.4）。每份备份是整个主数据库的快照（约一个数据库大小），
+/// 图像在同一文件系统上用 clone，不额外占空间；已删除的内容留在较早的备份里，直到它们按份数轮换掉（恢复时重放删除记录）。
+///
+/// 读取时是生效的取值：用户没有设置过的项取 Host 启动配置的缺省（一体形态下关闭、7 份、24 小时；独立形态显式给出备份目录时
+/// 缺省开启）。手动备份（管理端点、`amai-host backup`）不受 enabled 影响。
+///
+/// 修改：update_mask 写 "backup" 时整段替换（keep、interval_hours 为 0 表示回到缺省）；也可以只写其中一项：
+/// "backup.enabled"、"backup.keep"、"backup.interval_hours"。保存后立即生效。directory 只读，写入时忽略。
+public nonisolated struct Amai_V1_BackupSettings: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  /// 是否运行定时备份。
+  public var enabled: Bool = false
+
+  /// 保留最近几份（1–1000）。
+  public var keep: Int32 = 0
+
+  /// 两份之间的小时数（1–8760）。
+  public var intervalHours: Int32 = 0
+
+  /// 只读：备份目录（在 Host 所在的机器上）。为空表示 Host 没有配置备份目录：定时备份与手动备份都不可用。
+  public var directory: String = String()
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
 }
 
 /// 助手的设置。对应 App 的 AssistantConfiguration 里的 agent、cloudAcknowledged、screenUserInput
@@ -815,7 +855,7 @@ nonisolated extension Amai_V1_MemoryEngine: SwiftProtobuf.Message, SwiftProtobuf
 
 nonisolated extension Amai_V1_HostSettings: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".HostSettings"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}memory_model\0\u{3}memory_language\0\u{3}primary_time_zone\0\u{3}text_retention_days\0\u{3}stores_images\0\u{3}image_retention_days\0\u{3}memory_generation_enabled\0\u{3}confirmed_cloud_engine\0\u{3}initial_backfill_hours\0\u{3}cloud_engine_images\0\u{1}assistant\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}memory_model\0\u{3}memory_language\0\u{3}primary_time_zone\0\u{3}text_retention_days\0\u{3}stores_images\0\u{3}image_retention_days\0\u{3}memory_generation_enabled\0\u{3}confirmed_cloud_engine\0\u{3}initial_backfill_hours\0\u{3}cloud_engine_images\0\u{1}assistant\0\u{1}backup\0")
 
   fileprivate class _StorageClass {
     var _memoryModel: Amai_V1_MemoryModelSettings? = nil
@@ -829,6 +869,7 @@ nonisolated extension Amai_V1_HostSettings: SwiftProtobuf.Message, SwiftProtobuf
     var _initialBackfillHours: Int32 = 0
     var _cloudEngineImages: Bool = false
     var _assistant: Amai_V1_AssistantSettings? = nil
+    var _backup: Amai_V1_BackupSettings? = nil
 
       // This property is used as the initial default value for new instances of the type.
       // The type itself is protecting the reference to its storage via CoW semantics.
@@ -850,6 +891,7 @@ nonisolated extension Amai_V1_HostSettings: SwiftProtobuf.Message, SwiftProtobuf
       _initialBackfillHours = source._initialBackfillHours
       _cloudEngineImages = source._cloudEngineImages
       _assistant = source._assistant
+      _backup = source._backup
     }
   }
 
@@ -879,6 +921,7 @@ nonisolated extension Amai_V1_HostSettings: SwiftProtobuf.Message, SwiftProtobuf
         case 9: try { try decoder.decodeSingularInt32Field(value: &_storage._initialBackfillHours) }()
         case 10: try { try decoder.decodeSingularBoolField(value: &_storage._cloudEngineImages) }()
         case 11: try { try decoder.decodeSingularMessageField(value: &_storage._assistant) }()
+        case 12: try { try decoder.decodeSingularMessageField(value: &_storage._backup) }()
         default: break
         }
       }
@@ -924,6 +967,9 @@ nonisolated extension Amai_V1_HostSettings: SwiftProtobuf.Message, SwiftProtobuf
       try { if let v = _storage._assistant {
         try visitor.visitSingularMessageField(value: v, fieldNumber: 11)
       } }()
+      try { if let v = _storage._backup {
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 12)
+      } }()
     }
     try unknownFields.traverse(visitor: &visitor)
   }
@@ -944,10 +990,56 @@ nonisolated extension Amai_V1_HostSettings: SwiftProtobuf.Message, SwiftProtobuf
         if _storage._initialBackfillHours != rhs_storage._initialBackfillHours {return false}
         if _storage._cloudEngineImages != rhs_storage._cloudEngineImages {return false}
         if _storage._assistant != rhs_storage._assistant {return false}
+        if _storage._backup != rhs_storage._backup {return false}
         return true
       }
       if !storagesAreEqual {return false}
     }
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Amai_V1_BackupSettings: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".BackupSettings"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}enabled\0\u{1}keep\0\u{3}interval_hours\0\u{1}directory\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularBoolField(value: &self.enabled) }()
+      case 2: try { try decoder.decodeSingularInt32Field(value: &self.keep) }()
+      case 3: try { try decoder.decodeSingularInt32Field(value: &self.intervalHours) }()
+      case 4: try { try decoder.decodeSingularStringField(value: &self.directory) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if self.enabled != false {
+      try visitor.visitSingularBoolField(value: self.enabled, fieldNumber: 1)
+    }
+    if self.keep != 0 {
+      try visitor.visitSingularInt32Field(value: self.keep, fieldNumber: 2)
+    }
+    if self.intervalHours != 0 {
+      try visitor.visitSingularInt32Field(value: self.intervalHours, fieldNumber: 3)
+    }
+    if !self.directory.isEmpty {
+      try visitor.visitSingularStringField(value: self.directory, fieldNumber: 4)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Amai_V1_BackupSettings, rhs: Amai_V1_BackupSettings) -> Bool {
+    if lhs.enabled != rhs.enabled {return false}
+    if lhs.keep != rhs.keep {return false}
+    if lhs.intervalHours != rhs.intervalHours {return false}
+    if lhs.directory != rhs.directory {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

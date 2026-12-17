@@ -292,6 +292,52 @@ struct ObservationUIGrantTests {
         #expect(unknown.memoryEngine == nil)
     }
 
+    @Test("scheduled backups appear only when the app provides them (through the Host); the switch saves and keeps the value on failure")
+    func scheduledBackup() async throws {
+        // 开关 hostReadPath 关闭时（进程内的实现）没有定时备份：不显示这一段。
+        let inProcess = PrivacySettingsModel(env: Fixture.settingsEnvironment(try await Fixture.seeded()))
+        await inProcess.load()
+        #expect(inProcess.scheduledBackup == nil)
+
+        final class Saved: @unchecked Sendable {
+            let lock = NSLock()
+            var value = PrivacySettingsEnvironment.ScheduledBackup(enabled: false, keep: 7, intervalHours: 24, directory: "/backups")
+            var saves: [Bool] = []
+            var failing = false
+        }
+        struct SaveFailure: Error {}
+        let saved = Saved()
+        var env = Fixture.settingsEnvironment(try await Fixture.seeded())
+        env.scheduledBackup = .init(
+            load: { saved.lock.withLock { saved.value } },
+            setEnabled: { enabled in
+                try saved.lock.withLock {
+                    if saved.failing { throw SaveFailure() }
+                    saved.saves.append(enabled)
+                    saved.value.enabled = enabled
+                    return saved.value
+                }
+            }
+        )
+        let model = PrivacySettingsModel(env: env)
+        #expect(model.scheduledBackup == .loading)
+        await model.load()
+        // 默认关闭。
+        #expect(model.scheduledBackup == .loaded(.init(enabled: false, keep: 7, intervalHours: 24, directory: "/backups")))
+        await model.setScheduledBackup(true)
+        #expect(model.scheduledBackup == .loaded(.init(enabled: true, keep: 7, intervalHours: 24, directory: "/backups")))
+        // 没有变化时不重复保存。
+        await model.setScheduledBackup(true)
+        #expect(saved.saves == [true])
+        // 保存失败：界面上的值不变，并给出原因。
+        saved.lock.withLock { saved.failing = true }
+        await model.setScheduledBackup(false)
+        #expect(model.scheduledBackup == .loaded(.init(enabled: true, keep: 7, intervalHours: 24, directory: "/backups")))
+        #expect(model.scheduledBackupError != nil)
+        // 说明里给出数据库的大小（知道时）。
+        #expect(PrivacySettingsView.scheduledBackupNote(databaseBytes: 1_100_000_000) != PrivacySettingsView.scheduledBackupNote(databaseBytes: nil))
+    }
+
     @Test("level names and explanations are defined for the integers 0–4 and for unclassified, independent of the stored enum")
     func levelLabels() {
         // L4 的名称与说明已经就位；`PrivacyLevel` 加上取值 4 之后，它会自动出现在调整等级的菜单里。

@@ -2,7 +2,7 @@ import AmaiCore
 import AmaiStore
 import SwiftUI
 
-/// 设置里的"隐私"页：记忆生成引擎能处理什么、助手与外部 Agent 的访问授权、感知数据的保留期限、存储概况。
+/// 设置里的"隐私"页：记忆生成引擎能处理什么、助手与外部 Agent 的访问授权、感知数据的保留期限、Host 的定时备份、存储概况。
 ///
 /// 两类主体分开呈现：
 /// - **Amai 自己的记忆生成引擎**（本机模型，或用户选定的云端模型）：选定云端模型即构成授权，它处理除 L4 以外的全部内容。
@@ -29,6 +29,7 @@ public struct PrivacySettingsView: View {
             }
             if !model.otherGrants.isEmpty { otherGrantsSection }
             retentionSection
+            if model.scheduledBackup != nil { scheduledBackupSection }
             storageSection
         }
         .formStyle(.grouped)
@@ -287,6 +288,60 @@ public struct PrivacySettingsView: View {
         } footer: {
             Text("超过期限的感知文本会在后台自动删除，删除后无法恢复。文本与图像的期限分别设置。")
         }
+    }
+
+    // MARK: 定时备份
+
+    /// Host 的定时备份（只在经 Host 时出现）。默认关闭；说明占用的空间，以及已删除的内容会留在备份里直到轮换。
+    private var scheduledBackupSection: some View {
+        Section {
+            switch model.scheduledBackup {
+            case .loading, nil:
+                ProgressView().controlSize(.small)
+            case .failed(let error):
+                Text("无法读取备份设置：\(error.message)")
+                    .foregroundStyle(.orange)
+                    .fixedSize(horizontal: false, vertical: true)
+            case .loaded(let backup):
+                Toggle("定时备份", isOn: Binding(get: { backup.enabled }, set: { value in
+                    Task { await model.setScheduledBackup(value) }
+                }))
+                .disabled(backup.directory.isEmpty)
+                if backup.directory.isEmpty {
+                    Text("Host 没有配置备份目录，无法定时备份。")
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else {
+                    LabeledContent("保留", value: String(localized: "最近 \(backup.keep) 份 · 每 \(backup.intervalHours) 小时一份"))
+                    LabeledContent("位置") {
+                        Text(verbatim: backup.directory)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                            .textSelection(.enabled)
+                            .help(backup.directory)
+                    }
+                }
+                if let error = model.scheduledBackupError {
+                    Text(error)
+                        .foregroundStyle(.orange)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        } header: {
+            Text("定时备份")
+        } footer: {
+            Text(Self.scheduledBackupNote(databaseBytes: model.statistics?.fileBytes))
+        }
+    }
+
+    /// 占用的空间与"已删除的内容留在备份里直到轮换"。知道数据库大小时给出现在的大小。
+    static func scheduledBackupNote(databaseBytes: Int64?) -> String {
+        if let bytes = databaseBytes {
+            let size = ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
+            return String(localized: "每份备份是整个数据库的快照，约占一个数据库大小的空间（现在约 \(size)）；屏幕画面在同一块磁盘上以克隆方式保存，不额外占用空间。已删除的内容会留在较早的备份里，直到这些备份按份数轮换掉。关闭后不再生成新的备份，已有的备份保留。")
+        }
+        return String(localized: "每份备份是整个数据库的快照，约占一个数据库大小的空间；屏幕画面在同一块磁盘上以克隆方式保存，不额外占用空间。已删除的内容会留在较早的备份里，直到这些备份按份数轮换掉。关闭后不再生成新的备份，已有的备份保留。")
     }
 
     // MARK: 存储概况

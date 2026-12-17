@@ -36,8 +36,6 @@ const (
 	integrityInterval   = 24 * time.Hour
 	recallEmbedInterval = 10 * time.Minute
 	backupCheckInterval = time.Hour
-	defaultBackupKeep   = 7
-	defaultBackupEvery  = 24 * time.Hour
 	defaultInitialDelay = time.Minute
 	defaultBackupDelay  = 15 * time.Minute
 	defaultWatchEvery   = 30 * time.Second
@@ -68,6 +66,7 @@ func (h *Host) registerJobs() error {
 		{Name: jobRecallEmbed, InitialDelay: initial, Interval: recallEmbedInterval, Jitter: time.Minute, Run: h.embedRecall},
 		{Name: jobDeletionWatch, InitialDelay: watch, Interval: watch, Run: h.watchDeletions},
 	}
+	// 有备份目录就登记定时备份；开关在设置表里，每次检查时读（关闭时跳过），改设置后立即触发一次检查。
 	if h.cfg.Backup.Dir != "" {
 		list = append(list, h.backupJob())
 	}
@@ -275,23 +274,49 @@ func (h *Host) deletionCursor(ctx context.Context) (int64, error) {
 
 // MARK: 备份
 
-func (h *Host) backupKeep() int {
-	if h.cfg.Backup.Keep > 0 {
-		return h.cfg.Backup.Keep
-	}
-	return defaultBackupKeep
+// backupFallback 是设置表里没有设置过的项取的值（启动配置）。
+func (h *Host) backupFallback() store.BackupPolicy {
+	return store.BackupPolicy{Enabled: h.cfg.Backup.DefaultEnabled, Keep: h.cfg.Backup.Keep, Interval: h.cfg.Backup.Interval}
 }
 
-func (h *Host) backupEvery() time.Duration {
-	if h.cfg.Backup.Interval > 0 {
-		return h.cfg.Backup.Interval
-	}
-	return defaultBackupEvery
+// backupPolicyState 是生效的定时备份策略与它来自的设置版本。
+type backupPolicyState struct {
+	policy  store.BackupPolicy
+	version int64
 }
 
-// scheduledBackup 每小时检查一次：最近一份备份比间隔更旧（或没有备份）时生成一份。按备份目录里的清单判断，
-// 所以 Host 重启不会推迟或重复备份。完整性检查发现问题时跳过：不让一份坏的快照把好的备份轮换掉。
+// refreshBackupPolicy 按设置更新生效的定时备份策略，报告它是否变了。两次保存的通知顺序颠倒时不让旧版本覆盖新版本。
+func (h *Host) refreshBackupPolicy(snapshot store.SettingsSnapshot) bool {
+	next := &backupPolicyState{policy: snapshot.Settings.Backup.Resolve(h.backupFallback()), version: snapshot.Version}
+	for {
+		previous := h.backupPolicy.Load()
+		if previous != nil && previous.version > next.version {
+			return false
+		}
+		if h.backupPolicy.CompareAndSwap(previous, next) {
+			return previous == nil || previous.policy != next.policy
+		}
+	}
+}
+
+// currentBackupPolicy 是生效的定时备份策略；还没有读过设置时是启动配置的缺省。
+func (h *Host) currentBackupPolicy() store.BackupPolicy {
+	if p := h.backupPolicy.Load(); p != nil {
+		return p.policy
+	}
+	return store.BackupSettings{}.Resolve(h.backupFallback())
+}
+
+func (h *Host) backupKeep() int { return h.currentBackupPolicy().Keep }
+
+func (h *Host) backupEvery() time.Duration { return h.currentBackupPolicy().Interval }
+
+// scheduledBackup 每小时检查一次：定时备份开启、并且最近一份备份比间隔更旧（或没有备份）时生成一份。按备份目录里的清单判断，
+// 所以 Host 重启不会推迟或重复备份。关闭时跳过（手动备份不经过这里）。完整性检查发现问题时跳过：不让一份坏的快照把好的备份轮换掉。
 func (h *Host) scheduledBackup(ctx context.Context) error {
+	if !h.currentBackupPolicy().Enabled {
+		return jobs.Skip("disabled")
+	}
 	if h.integrityFailed.Load() {
 		return jobs.Skip("integrity_problems")
 	}

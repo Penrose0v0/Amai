@@ -6,7 +6,7 @@
 //	amai-host doctor      打印运行中的 Host 的诊断状态（不含任何内容），含后台任务与备份
 //	amai-host mcp         stdio 薄转发：外部 Agent 以子进程启动它，帧转发到运行中的 Host 的对外 MCP
 //	amai-host mcp-token   签发、列出、吊销对外 MCP 的令牌
-//	amai-host settings    读或改契约里还没有的 Host 设置（MCP 总开关、Host 本机的导出目录）
+//	amai-host settings    读或改契约里还没有的 Host 设置（MCP 总开关、Host 本机的导出目录）与定时备份的开关
 //	amai-host backup      生成一份备份（Host 运行时经它生成，停着时直接生成）
 //	amai-host restore     从一份备份恢复（要求 Host 已停止）
 //	amai-host adoption    接管 Swift 应用的主数据库与回滚（run | status | recover | rollback，要求 Host 已停止）
@@ -55,7 +55,7 @@ const usage = `用法：amai-host <命令> [选项]
   doctor      打印运行中的 Host 的诊断状态（不含内容）
   mcp         stdio 薄转发到运行中的 Host 的对外 MCP（外部 Agent 以子进程启动）
   mcp-token   对外 MCP 的令牌：issue --client <名称> | list | revoke <标识>
-  settings    读或改 MCP 总开关与 Host 本机的导出目录
+  settings    读或改 MCP 总开关、Host 本机的导出目录与定时备份的开关
   backup      生成一份备份（--list 列出已有的）
   restore     从一份备份恢复：--from <备份目录>（要求 Host 已停止）
   adoption    接管 Swift 应用的主数据库与回滚：run | status | recover | rollback（要求 Host 已停止）
@@ -179,7 +179,10 @@ func runServe(args []string, stderr io.Writer, getenv func(string) string) int {
 		DataDir: cfg.dataDir, SocketPath: cfg.socket, TCPAddr: cfg.listen, AdvertisedAddresses: cfg.advertise,
 		AdoptSwiftDatabase: cfg.adoptSwift, Adoption: adoption, Logger: logger,
 		Secrets: openSecrets(cfg, logger), Inference: inferenceCfg, MCPListen: cfg.mcpListen,
-		Backup:              app.BackupConfig{Dir: cfg.backupDir, Keep: cfg.backupKeep, Interval: cfg.backupInterval, AfterErase: cfg.backupAfterErase},
+		Backup: app.BackupConfig{
+			Dir: cfg.backupDir, DefaultEnabled: cfg.backupDirExplicit, Keep: cfg.backupKeep, Interval: cfg.backupInterval,
+			AfterErase: cfg.backupAfterErase,
+		},
 		MemoryGenerationOff: memoryGeneration == off,
 		ExitWhenIdle:        exitWhenIdle,
 	}
@@ -427,13 +430,17 @@ func printStatus(w io.Writer, s *app.Status) {
 		fmt.Fprintln(w, "记忆生成：这个构建里没有")
 	}
 	if s.Backup.Dir == "" {
-		fmt.Fprintln(w, "备份：没有配置定时备份")
+		fmt.Fprintln(w, "备份：没有配置备份目录")
 	} else {
 		latest := "还没有"
 		if s.Backup.Latest != nil {
 			latest = s.Backup.Latest.Local().Format(time.RFC3339)
 		}
-		fmt.Fprintf(w, "备份：%s，%d 份（保留 %d 份，每 %s），最近一份 %s", s.Backup.Dir, s.Backup.Count, s.Backup.Keep, s.Backup.Interval, latest)
+		schedule := "定时备份已关闭"
+		if s.Backup.Enabled {
+			schedule = fmt.Sprintf("定时备份：保留 %d 份，每 %s", s.Backup.Keep, s.Backup.Interval)
+		}
+		fmt.Fprintf(w, "备份：%s，%d 份（%s），最近一份 %s", s.Backup.Dir, s.Backup.Count, schedule, latest)
 		if s.Backup.TombstonesSinceLatest > 0 {
 			fmt.Fprintf(w, "；之后有 %d 个删除还留在较早的备份里，直到轮换", s.Backup.TombstonesSinceLatest)
 		}

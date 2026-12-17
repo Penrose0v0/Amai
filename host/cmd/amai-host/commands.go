@@ -319,10 +319,11 @@ func writePrivateFile(path, content string) error {
 //
 //	amai-host settings [--mcp on|off] [--export-dir <绝对路径>|off]
 func runSettings(args []string, stdout, stderr io.Writer, getenv func(string) string) int {
-	mcp, exportDir, asJSON := "", "", false
+	mcp, exportDir, backupSwitch, asJSON := "", "", "", false
 	flags, ok := parseFlags("settings", args, stderr, false, func(fs *flag.FlagSet) {
 		fs.StringVar(&mcp, "mcp", "", "对外 MCP 的总开关：on | off")
 		fs.StringVar(&exportDir, "export-dir", "", "Host 本机定时导出 Markdown 的目录（绝对路径）；off 表示不在 Host 本机导出")
+		fs.StringVar(&backupSwitch, "backup", "", "定时备份：on | off（手动备份不受影响）")
 		fs.BoolVar(&asJSON, "json", false, "以 JSON 输出")
 	})
 	if !ok {
@@ -339,7 +340,7 @@ func runSettings(args []string, stdout, stderr io.Writer, getenv func(string) st
 		return 1
 	}
 	var view app.HostSettingsView
-	if mcp == "" && exportDir == "" {
+	if mcp == "" && exportDir == "" && backupSwitch == "" {
 		if err := local.call(http.MethodGet, "/v1/admin/host-settings", nil, &view); err != nil {
 			fmt.Fprintf(stderr, "amai-host settings: %v\n", err)
 			return 1
@@ -353,6 +354,15 @@ func runSettings(args []string, stdout, stderr io.Writer, getenv func(string) st
 			patch.MCPEnabled = &enabled
 		default:
 			fmt.Fprintln(stderr, "amai-host settings: --mcp 只能是 on 或 off")
+			return 2
+		}
+		switch backupSwitch {
+		case "":
+		case "on", "off":
+			enabled := backupSwitch == "on"
+			patch.BackupEnabled = &enabled
+		default:
+			fmt.Fprintln(stderr, "amai-host settings: --backup 只能是 on 或 off")
 			return 2
 		}
 		switch exportDir {
@@ -385,6 +395,11 @@ func runSettings(args []string, stdout, stderr io.Writer, getenv func(string) st
 	} else {
 		fmt.Fprintf(stdout, "Host 本机的导出目录：%s\n", view.MemoryExportDirectory)
 	}
+	if view.BackupDirectory == "" {
+		fmt.Fprintln(stdout, "定时备份：没有备份目录")
+	} else {
+		fmt.Fprintf(stdout, "定时备份：%s（%s）\n", onOff(view.BackupEnabled), view.BackupDirectory)
+	}
 	return 0
 }
 
@@ -403,7 +418,7 @@ func runBackup(args []string, stdout, stderr io.Writer, getenv func(string) stri
 	dir, keep, asJSON, list := "", 0, false, false
 	flags, ok := parseFlags("backup", args, stderr, false, func(fs *flag.FlagSet) {
 		fs.StringVar(&dir, "dir", "", "备份目录（只在 Host 停着时可用；默认：启动配置里的 backup_dir）")
-		fs.IntVar(&keep, "keep", 0, "只保留最近几份（默认：启动配置里的 backup_keep）")
+		fs.IntVar(&keep, "keep", 0, "只保留最近几份（默认：Host 设置里的份数，没有设置过时是启动配置里的 backup_keep）")
 		fs.BoolVar(&list, "list", false, "列出已有的备份，不生成新的")
 		fs.BoolVar(&asJSON, "json", false, "以 JSON 输出")
 	})
@@ -417,9 +432,6 @@ func runBackup(args []string, stdout, stderr io.Writer, getenv func(string) stri
 	}
 	if dir == "" {
 		dir = cfg.backupDir
-	}
-	if keep <= 0 {
-		keep = cfg.backupKeep
 	}
 	if list {
 		if dir == "" {
@@ -472,7 +484,7 @@ func runBackup(args []string, stdout, stderr io.Writer, getenv func(string) stri
 			return 2
 		}
 		logger := slog.New(slog.NewJSONHandler(stderr, &slog.HandlerOptions{Level: slog.LevelWarn}))
-		result, err := app.BackupOffline(context.Background(), cfg.dataDir, dir, keep, logger)
+		result, err := app.BackupOffline(context.Background(), cfg.dataDir, dir, keep, cfg.backupKeep, logger)
 		if err != nil {
 			fmt.Fprintf(stderr, "amai-host backup: %v\n", err)
 			return 1

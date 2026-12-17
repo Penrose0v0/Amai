@@ -100,13 +100,18 @@ type AdoptionConfig struct {
 	SwiftRoot, MemoryDir, BackupRoot string
 }
 
-// BackupConfig 是定时备份的配置。
+// BackupConfig 是备份的启动配置：备份目录（位置），以及设置表里没有设置过时定时备份取的缺省。
+// 是否运行定时备份、份数与间隔以设置表（store.BackupSettings，契约的 HostSettings.backup）为准，改了立即生效；
+// 手动备份（管理端点、`amai-host backup`）不受开关影响。
 type BackupConfig struct {
-	// Dir：备份目录；为空时不做定时备份（手动备份要求给出目录）。不应在数据目录里面。
+	// Dir：备份目录；为空时定时与手动备份都不可用（手动备份要求给出目录）。只表示位置，不表示开启。不应在数据目录里面。
 	Dir string
-	// Keep：保留最近几份；为 0 时取 7。
+	// DefaultEnabled：设置表里没有选过时是否运行定时备份。缺省 false（2026-12-17 用户决定）；
+	// 独立形态显式给出了备份目录时，命令行把它设为 true（docs §11.4）。
+	DefaultEnabled bool
+	// Keep：设置表里没有设置过时保留最近几份；为 0 时取 7。
 	Keep int
-	// Interval：两份备份之间的间隔；为 0 时取 24 小时。
+	// Interval：设置表里没有设置过时两份备份之间的间隔；为 0 时取 24 小时。
 	Interval time.Duration
 	// AfterErase：用户删除一个时间段之后立即生成新的备份并删除更早的全部备份（docs §11.4 的 B7）。
 	// 默认关闭（2026-12-16 用户决定）：备份按自然轮换保留，已删除的内容在备份里最多留存 Keep × Interval；恢复时重放删除记录。
@@ -225,6 +230,8 @@ type Host struct {
 	backupMu chanMutex
 	// backupTasks：手动备份的异步任务（管理端点）。
 	backupTasks *backupTasks
+	// backupPolicy 是生效的定时备份策略（设置表 + 启动配置的缺省）。启动时与每次设置保存之后更新。
+	backupPolicy atomic.Pointer[backupPolicyState]
 	// watchCursor 是删除观察的变更游标；-1 表示还没有开始。
 	watchCursor atomic.Int64
 
@@ -338,6 +345,11 @@ func Start(ctx context.Context, cfg Config) (*Host, error) {
 			return fail(fmt.Errorf("app: the database in %s cannot be used (%w); the file was left as it is", cfg.DataDir, err))
 		}
 		return fail(fmt.Errorf("app: open the store: %w", err))
+	}
+	if snap, err := h.Store.Settings(ctx); err != nil {
+		return fail(fmt.Errorf("app: read the settings: %w", err))
+	} else {
+		h.refreshBackupPolicy(snap)
 	}
 	// 2. 墓碑日志的重放检查：Open 已经让日志与墓碑表一致；这里只记下结果（编号，不含时间段）。
 	if latest, err := h.Store.LatestTombstoneSeq(ctx); err != nil {
@@ -525,6 +537,7 @@ func (h *Host) register(mux *http.ServeMux, s *transport.Server, options connect
 			return modelconfig.Dependencies{Secrets: h.secrets, ChatGPT: h.chatgpt, Inference: h.inference}
 		},
 		AssistantStatus: h.assistant.status,
+		Backup:          query.BackupDefaults{Directory: h.cfg.Backup.Dir, Policy: h.backupFallback()},
 	}
 	if h.memgenReal {
 		deps.IdentifyPeople = h.memgen.IdentifyPeople
@@ -637,12 +650,17 @@ func (j jobStatusHeader) WrapStreamingHandler(next connect.StreamingHandlerFunc)
 }
 
 // settingsChanged 在设置保存之后调用（查询服务的 UpdateSettings / SetRetention 等，以及管理端点）：
-// 保留期限、导出目录立即生效（触发对应的任务），助手按新的模型与语言重建，记忆生成得到通知。MCP 的总开关每次调用都读设置表，不需要通知。
+// 保留期限、导出目录、定时备份立即生效（触发对应的任务），助手按新的模型与语言重建，记忆生成得到通知。MCP 的总开关每次调用都读设置表，不需要通知。
 func (h *Host) settingsChanged(snapshot store.SettingsSnapshot) {
 	h.assistant.invalidate()
+	backupChanged := h.refreshBackupPolicy(snapshot)
 	if h.Jobs != nil {
 		for _, name := range []string{jobTextRetention, jobImageRetention, jobMarkdownExport} {
 			h.Jobs.Trigger(name)
+		}
+		// 定时备份的开关、份数或间隔变了：立即检查一次（刚开启、而最近一份比间隔更旧时现在就备份；关闭时什么都不做）。
+		if backupChanged && h.cfg.Backup.Dir != "" {
+			h.Jobs.Trigger(jobBackup)
 		}
 	}
 	h.memgen.SettingsChanged(snapshot)

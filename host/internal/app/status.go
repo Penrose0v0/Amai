@@ -49,7 +49,9 @@ type Status struct {
 
 // BackupStatus 是备份的状态。只有路径、数量、时间与序号。
 type BackupStatus struct {
-	Dir             string        `json:"dir"`
+	Dir string `json:"dir"`
+	// Enabled：定时备份是否开启（设置表里的开关；没有选过时取启动配置的缺省）。手动备份不受它影响。
+	Enabled         bool          `json:"enabled"`
 	Keep            int           `json:"keep"`
 	Interval        time.Duration `json:"interval_ns"`
 	AfterErase      bool          `json:"after_erase"`
@@ -179,7 +181,8 @@ func (h *Host) Status(ctx context.Context) (*Status, error) {
 	}
 	out.Jobs = h.Jobs.Status()
 	out.Backup = BackupStatus{
-		Dir: h.cfg.Backup.Dir, Keep: h.backupKeep(), Interval: h.backupEvery(), AfterErase: h.cfg.Backup.AfterErase,
+		Dir: h.cfg.Backup.Dir, Enabled: h.currentBackupPolicy().Enabled, Keep: h.backupKeep(), Interval: h.backupEvery(),
+		AfterErase:      h.cfg.Backup.AfterErase,
 		IntegrityPaused: h.integrityFailed.Load(),
 	}
 	if h.cfg.Backup.Dir != "" {

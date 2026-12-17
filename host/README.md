@@ -22,10 +22,10 @@ amai-host serve --exit-when-idle 10m      # 按需启动：没有连接、持续
 amai-host mcp --token-file t --start-host --host-socket … [--app-lock …] [--swift-root …]   # App 不在时按需起只读的 Host
 amai-host pair         # 让运行中的 Host 生成配对码，打印地址、Host 证书指纹与配对码
 amai-host doctor       # 不含内容的诊断状态：完整性、水位与积压、缺口、墓碑确认、后台任务、备份、MCP、助手
-amai-host settings --mcp on --export-dir /abs/path   # 契约里还没有的 Host 设置（经运行中的 Host）
+amai-host settings --mcp on --export-dir /abs/path --backup on   # 契约里还没有的 Host 设置与定时备份的开关（经运行中的 Host）
 amai-host mcp-token issue --client claude-desktop --out token.txt   # 对外 MCP 的令牌（list / revoke <标识>）
 amai-host mcp --token-file token.txt                 # 外部 Agent 以子进程启动：stdio 薄转发到运行中的 Host
-amai-host backup       # Host 运行时经它生成；停着时直接生成（--dir、--keep、--list）
+amai-host backup       # 手动备份（不受定时备份的开关影响）：Host 运行时经它生成；停着时直接生成（--dir、--keep、--list）
 amai-host restore --from <备份目录>   # 要求 Host 已停止；中途失败后再执行一次即可继续
 amai-host adoption run --data-dir <Amai>/store [--swift-root <Amai>] [--memory-dir …]   # 接管 Swift 的主数据库（备份、演练、核对、提交点）
 amai-host adoption status | recover | rollback [--mode reverse|snapshot]               # 状态、恢复中断的接管、回到 Swift
@@ -45,6 +45,17 @@ amai-host version
   `internal/jobs`（后台任务的调度器）、`internal/backup`（备份与恢复）、`internal/app`（装配、启动顺序、后台任务清单、管理端点）。
 - 备份 = 数据库快照（`VACUUM INTO`）+ 快照引用的图像 + 对话记录 + 清单（哈希、墓碑编号、发件流水位）；不含凭据与可重建的索引。
   恢复时用**当前的**墓碑日志重放备份之后的删除，所以恢复不会让已删除的数据重新出现。
+- **定时备份默认关闭**（2026-12-17 用户决定）。开关、份数与间隔在 Host 的设置表里（`HostSettings.backup`：`enabled`、`keep`、
+  `interval_hours`，以及只读的 `directory`），经 `SettingsService.UpdateSettings`（`backup` / `backup.enabled` / `backup.keep` /
+  `backup.interval_hours`）、`amai-host settings --backup on|off` 或 App 的隐私设置页修改，保存后立即生效（开启时立即检查一次：
+  没有备份或最近一份比间隔更旧时现在就备份）。启动配置的 `backup_dir` 只表示**位置**；`backup_keep`、`backup_interval_hours` 是设置表里
+  没有设置过时的缺省（7 份、24 小时）。设置表里没有选过开关时：
+  - 一体形态（App 的监管器启动 Host，不传备份目录，位置是缺省的 `<数据目录>-backups`，即 `Amai/store-backups`）：关闭；
+  - 独立形态显式给出了备份目录（`--backup-dir`、`AMAI_HOST_BACKUP_DIR` 或配置文件的 `backup_dir`）：开启，保持原来"给了目录就定时备份"的语义；
+    没有显式给出时与一体形态相同，关闭。
+  用户选过以后以设置表为准。接管 v0.3.x 时写成关闭（v0.3.x 没有定时备份）。手动备份（管理端点、`amai-host backup`）不看开关。
+  每份备份约一个数据库大小，图像在同一文件系统上用 clone（其他文件系统硬链接），不额外占空间；已删除的内容留在较早的备份里，
+  直到按份数轮换掉（docs/host-client-architecture.md §11.4 的 B7）。
 - `--memory-generation=off`（默认 `on`）：只影响本次进程，不写设置表、不进配置文件。记忆生成不启动：不调用模型、
   不写兜底时间线，摄入照常；`StatusService.GetStatus` 里 `enabled` 仍是设置表的值、`running` 为 false、`engine_readiness`
   不设置；"识别人物"返回 `GENERATION_DISABLED`；立即运行的管理端点返回 501；`doctor` 里有 `memory_generation_off_for_process`。

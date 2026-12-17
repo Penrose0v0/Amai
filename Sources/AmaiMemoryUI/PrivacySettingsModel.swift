@@ -40,6 +40,41 @@ public struct PrivacySettingsEnvironment: Sendable {
     /// 屏幕画面（脱敏后的图像）的保留方式。只读展示：期限保存在配置文件里（经 Host 时是 Host 的设置）。
     /// 与其他设置一样在 `load()` 时读取（经 Host 时要走一次网络）。App 没有提供、或读取失败时不显示这一行。
     public var imageRetention: (@Sendable () async throws -> ImageRetention)?
+    /// Host 的定时备份（开关 `hostReadPath` 打开时由 Host 提供；v0.3.x 的进程内实现没有定时备份，为 nil 时不显示）。
+    public var scheduledBackup: ScheduledBackupAccess?
+
+    /// Host 的定时备份设置（生效的取值）。
+    public struct ScheduledBackup: Sendable, Equatable {
+        public var enabled: Bool
+        /// 保留最近几份。
+        public var keep: Int
+        /// 两份之间的小时数。
+        public var intervalHours: Int
+        /// 备份目录（在 Host 所在的机器上）；为空表示 Host 没有配置备份目录。
+        public var directory: String
+
+        public init(enabled: Bool, keep: Int, intervalHours: Int, directory: String) {
+            self.enabled = enabled
+            self.keep = keep
+            self.intervalHours = intervalHours
+            self.directory = directory
+        }
+    }
+
+    /// 定时备份的读写。
+    public struct ScheduledBackupAccess: Sendable {
+        public var load: @Sendable () async throws -> ScheduledBackup
+        /// 改开关，返回保存之后生效的设置。
+        public var setEnabled: @Sendable (Bool) async throws -> ScheduledBackup
+
+        public init(
+            load: @escaping @Sendable () async throws -> ScheduledBackup,
+            setEnabled: @escaping @Sendable (Bool) async throws -> ScheduledBackup
+        ) {
+            self.load = load
+            self.setEnabled = setEnabled
+        }
+    }
 
     /// 屏幕画面的保留方式。
     public enum ImageRetention: Sendable, Equatable {
@@ -261,6 +296,12 @@ public final class PrivacySettingsModel {
         case failed(ObservationUIError)
     }
 
+    public enum ScheduledBackupPhase: Sendable, Equatable {
+        case loading
+        case loaded(PrivacySettingsEnvironment.ScheduledBackup)
+        case failed(ObservationUIError)
+    }
+
     public enum RetentionPhase: Sendable, Equatable {
         case loading
         /// 已保存的保留天数；nil 表示永久保留。
@@ -299,8 +340,13 @@ public final class PrivacySettingsModel {
     /// 屏幕画面的保留方式（只读）。读到之前、App 没有提供或读取失败时为 nil。
     public private(set) var imageRetention: PrivacySettingsEnvironment.ImageRetention?
 
+    /// Host 的定时备份；App 没有提供（开关 `hostReadPath` 关闭）时为 nil，界面不显示这一段。
+    public private(set) var scheduledBackup: ScheduledBackupPhase?
+    public private(set) var scheduledBackupError: String?
+
     public init(env: PrivacySettingsEnvironment) {
         self.env = env
+        scheduledBackup = env.scheduledBackup == nil ? nil : .loading
     }
 
     // MARK: 读取
@@ -337,6 +383,27 @@ public final class PrivacySettingsModel {
             retention = .failed(ObservationUIError(error))
         }
         imageRetention = try? await env.imageRetention?()
+        if let access = env.scheduledBackup {
+            do {
+                scheduledBackup = .loaded(try await access.load())
+                scheduledBackupError = nil
+            } catch {
+                scheduledBackup = .failed(ObservationUIError(error))
+            }
+        }
+    }
+
+    // MARK: 定时备份
+
+    /// 开启或关闭 Host 的定时备份。立即保存；保存失败时界面上的值保持原样并给出原因。
+    public func setScheduledBackup(_ enabled: Bool) async {
+        guard let access = env.scheduledBackup, case .loaded(let current) = scheduledBackup, current.enabled != enabled else { return }
+        do {
+            scheduledBackup = .loaded(try await access.setEnabled(enabled))
+            scheduledBackupError = nil
+        } catch {
+            scheduledBackupError = String(localized: "这项设置没有保存：\(ObservationUIError(error).message)")
+        }
     }
 
     // MARK: 记忆生成引擎

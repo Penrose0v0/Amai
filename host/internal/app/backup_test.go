@@ -457,7 +457,7 @@ func TestRestore_RefusedWhileTheHostIsRunning(t *testing.T) {
 	if _, err := Restore(ctxBg, RestoreConfig{DataDir: th.dir, From: result.Path}); !errors.Is(err, ErrAlreadyRunning) {
 		t.Fatalf("restore into a running host: %v", err)
 	}
-	if _, err := BackupOffline(ctxBg, th.dir, backupDir, 0, nil); !errors.Is(err, ErrAlreadyRunning) {
+	if _, err := BackupOffline(ctxBg, th.dir, backupDir, 0, 0, nil); !errors.Is(err, ErrAlreadyRunning) {
 		t.Fatalf("offline backup of a running host: %v", err)
 	}
 }

@@ -23,27 +23,32 @@ import (
 // 管理端点（契约里还没有对应的 RPC；给本机命令行与已认证的 owner 用）。全部要求 owner 角色。
 //
 //	GET    /v1/admin/backups              列出备份（只有清单里的路径、哈希、序号与时间）
-//	POST   /v1/admin/backups              开始一份手动备份（写到启动配置里的备份目录）：202 与任务（BackupTask）；
+//	POST   /v1/admin/backups              开始一份手动备份（写到启动配置里的备份目录；不受定时备份的开关影响）：202 与任务（BackupTask）；
 //	                                      已有一份在进行时返回那一个
 //	GET    /v1/admin/backups/tasks/{id}   查询手动备份任务：running | succeeded（带备份的清单）| failed（带错误类别）
 //	GET    /v1/admin/mcp-tokens           列出对外 MCP 的令牌（不含令牌原文）
 //	POST   /v1/admin/mcp-tokens           为一个客户端签发令牌：{"client": "<名称>"}；令牌原文只在这次响应里出现
 //	DELETE /v1/admin/mcp-tokens/{id}      吊销一个令牌（立即生效）
-//	GET    /v1/admin/host-settings        契约里还没有的 Host 设置（MCP 总开关、Host 本机的导出目录）
-//	PATCH  /v1/admin/host-settings        修改它们：{"mcp_enabled": true, "memory_export_directory": "/abs/path"}
+//	GET    /v1/admin/host-settings        契约里还没有的 Host 设置（MCP 总开关、Host 本机的导出目录），以及定时备份的开关与目录
+//	PATCH  /v1/admin/host-settings        修改它们：{"mcp_enabled": true, "memory_export_directory": "/abs/path", "backup_enabled": false}
 //	POST   /v1/admin/jobs/{name}/run      立即运行一个后台任务并返回它的状态
 
 // HostSettingsView 是管理端点读写的 Host 设置。
 type HostSettingsView struct {
 	MCPEnabled            bool   `json:"mcp_enabled"`
 	MemoryExportDirectory string `json:"memory_export_directory"`
-	Version               int64  `json:"version"`
+	// BackupEnabled：定时备份是否开启（生效的取值）；BackupDirectory：启动配置里的备份目录（只读）。
+	BackupEnabled   bool   `json:"backup_enabled"`
+	BackupDirectory string `json:"backup_directory"`
+	Version         int64  `json:"version"`
 }
 
 // HostSettingsPatch 是对它们的修改；没有给出的字段不变。
 type HostSettingsPatch struct {
 	MCPEnabled            *bool   `json:"mcp_enabled,omitempty"`
 	MemoryExportDirectory *string `json:"memory_export_directory,omitempty"`
+	// BackupEnabled：定时备份的开关（与 SettingsService 的 backup.enabled 是同一项）。
+	BackupEnabled *bool `json:"backup_enabled,omitempty"`
 }
 
 // MCPTokenView 是一个令牌的记录（不含令牌原文）。
@@ -163,7 +168,7 @@ func (h *Host) registerAdmin(mux *http.ServeMux, s *transport.Server) {
 		if err != nil {
 			return failed(http.StatusServiceUnavailable, connect.CodeUnavailable.String())
 		}
-		return ok(hostSettingsView(snap))
+		return ok(h.hostSettingsView(snap))
 	}))
 	mux.Handle("PATCH /v1/admin/host-settings", s.Admin("PATCH /v1/admin/host-settings", owner, func(r *http.Request, _ auth.Caller) transport.AdminReply {
 		var patch HostSettingsPatch
@@ -177,7 +182,7 @@ func (h *Host) registerAdmin(mux *http.ServeMux, s *transport.Server) {
 		if err != nil {
 			return failed(http.StatusServiceUnavailable, connect.CodeUnavailable.String())
 		}
-		return ok(hostSettingsView(snap))
+		return ok(h.hostSettingsView(snap))
 	}))
 
 	// 立即查看一次记忆生成：该跑就跑一段（与定时运行互斥），返回不含内容的结局。诊断与测试用。
@@ -207,9 +212,11 @@ func (h *Host) registerAdmin(mux *http.ServeMux, s *transport.Server) {
 	}))
 }
 
-func hostSettingsView(snap store.SettingsSnapshot) HostSettingsView {
+func (h *Host) hostSettingsView(snap store.SettingsSnapshot) HostSettingsView {
 	return HostSettingsView{
-		MCPEnabled: snap.Settings.MCPEnabled(), MemoryExportDirectory: snap.Settings.MemoryExportDirectory, Version: snap.Version,
+		MCPEnabled: snap.Settings.MCPEnabled(), MemoryExportDirectory: snap.Settings.MemoryExportDirectory,
+		BackupEnabled: snap.Settings.Backup.Resolve(h.backupFallback()).Enabled, BackupDirectory: h.cfg.Backup.Dir,
+		Version: snap.Version,
 	}
 }
 
@@ -232,6 +239,10 @@ func (h *Host) UpdateHostSettings(r *http.Request, patch HostSettingsPatch) (sto
 			}
 			if patch.MemoryExportDirectory != nil {
 				s.MemoryExportDirectory = *patch.MemoryExportDirectory
+			}
+			if patch.BackupEnabled != nil {
+				enabled := *patch.BackupEnabled
+				s.Backup.Enabled = &enabled
 			}
 			return nil
 		}, h.now())

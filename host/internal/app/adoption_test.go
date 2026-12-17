@@ -49,6 +49,8 @@ func TestAdoption_ImportsSettingsAndSecretsSoGenerationAndAssistantWork(t *testi
 		Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Secrets: keys,
 		AdoptSwiftDatabase: true, Adoption: AdoptionConfig{SwiftRoot: root, MemoryDir: memory},
 		AssistantModel: fake, Jobs: JobsConfig{Disabled: true},
+		// 即使启动配置的缺省是开启（独立形态显式给出了目录），接管 v0.3.x 之后定时备份也是关闭：v0.3.x 没有定时备份。
+		Backup: BackupConfig{Dir: filepath.Join(root, "backups"), DefaultEnabled: true},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -61,6 +63,12 @@ func TestAdoption_ImportsSettingsAndSecretsSoGenerationAndAssistantWork(t *testi
 	}
 	if s := snap.Settings; s.MemoryLanguage != "en" || s.ConfirmedCloudEngine == nil || !s.Assistant.CloudAcknowledged || s.MemoryExportDirectory != memory {
 		t.Fatalf("imported settings %+v", s)
+	}
+	if e := snap.Settings.Backup.Enabled; e == nil || *e || host.currentBackupPolicy().Enabled {
+		t.Fatalf("scheduled backups after the adoption: %v %+v", e, host.currentBackupPolicy())
+	}
+	if err := host.Jobs.RunNow(ctxBg, jobBackup); !isSkip(err, "disabled") {
+		t.Fatalf("scheduled backup after the adoption: %v", err)
 	}
 
 	// 导入之前：没有 Key，记忆生成的引擎不可用、助手不可用。

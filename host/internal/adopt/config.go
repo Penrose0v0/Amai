@@ -78,6 +78,7 @@ func (c swiftConfig) memoryRoot(home string) string {
 //	observations.*              → 文本保留期（缺省永久）、是否存图（缺省是）、图像保留期（键缺失 30 天，null 永久）、云端引擎看图（缺省否）
 //	assistant.agent / cloudAcknowledged / screenUserInput → 助手的模型（坏掉时"没有选"）、云端确认（缺省否）、输入检测（缺省是）
 //	mcp.enabled                 → 对外 MCP 的总开关
+//	（没有对应项）              → 定时备份：关闭（v0.3.x 没有定时备份）
 //
 // 主时区：Swift 没有这一项，一直跟随系统时区；Host 的缺省（空）同样是 Host 进程的本地时区，一体形态下是同一台 Mac，所以不写。
 // exportDir 是 Host 本机定时导出 Markdown 的目录：接管后由 Host 继续往原来的记忆目录导出（§8.4"不变的东西"）。
@@ -167,6 +168,9 @@ func (c swiftConfig) apply(settings *store.HostSettings, exportDir string) error
 		}
 	}
 	settings.MemoryExportDirectory = exportDir
+	// v0.3.x 没有定时备份：接管后保持关闭（写成"用户选过"，不随启动配置的缺省变化），用户可以在设置里开启。
+	scheduledBackup := false
+	settings.Backup = store.BackupSettings{Enabled: &scheduledBackup}
 	return nil
 }
 

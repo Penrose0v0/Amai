@@ -62,6 +62,7 @@ func TestAssembly_JobFailuresAreVisibleWithoutContent(t *testing.T) {
 	th := startHost(t, func(c *Config) {
 		c.Jobs.Disabled = true
 		c.Backup.Dir = blocker
+		c.Backup.DefaultEnabled = true
 	})
 	if err := th.host.Jobs.RunNow(ctxBg, jobBackup); err == nil {
 		t.Fatal("a backup into a file succeeded")

@@ -238,6 +238,8 @@ public actor HostSupervisor {
         }
         guard !stopping else { return }
         phase = .starting
+        // 备份目录不显式传：Host 取缺省的 `<数据目录>-backups`（`Amai/store-backups`），只表示位置。显式给出会让定时备份
+        // 缺省开启（独立形态的语义）；一体形态下定时备份默认关闭，开关在 Host 的设置表里（docs/host-client-architecture.md §11.4）。
         var arguments = [
             "serve", "--config", layout.hostConfigFile.path, "--data-dir", layout.dataDirectory.path,
             "--socket", layout.hostSocketPath, "--listen", "off",

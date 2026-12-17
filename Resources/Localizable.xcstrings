@@ -22859,6 +22859,118 @@
           }
         }
       }
+    },
+    "定时备份": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scheduled backups"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "定期バックアップ"
+          }
+        }
+      }
+    },
+    "无法读取备份设置：%@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't read the backup settings: %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "バックアップの設定を読み込めませんでした：%@"
+          }
+        }
+      }
+    },
+    "Host 没有配置备份目录，无法定时备份。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The Host has no backup folder configured, so scheduled backups aren't available."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Host にバックアップ先のフォルダが設定されていないため、定期バックアップは使えません。"
+          }
+        }
+      }
+    },
+    "保留": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keeps"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保持"
+          }
+        }
+      }
+    },
+    "最近 %lld 份 · 每 %lld 小时一份": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Latest %lld · one every %lld hours"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最新 %lld 件 · %lld 時間ごとに 1 件"
+          }
+        }
+      }
+    },
+    "每份备份是整个数据库的快照，约占一个数据库大小的空间（现在约 %@）；屏幕画面在同一块磁盘上以克隆方式保存，不额外占用空间。已删除的内容会留在较早的备份里，直到这些备份按份数轮换掉。关闭后不再生成新的备份，已有的备份保留。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Each backup is a snapshot of the whole database and takes about as much space as the database (currently about %@); screen images are cloned on the same disk and take no extra space. Deleted content stays in earlier backups until those backups rotate out. Turning this off stops new backups; existing backups are kept."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "各バックアップはデータベース全体のスナップショットで、データベースとほぼ同じ容量を使います（現在約 %@）。画面の画像は同じディスク上にクローンとして保存されるため、追加の容量は使いません。削除した内容は、古いバックアップが入れ替わるまでそこに残ります。オフにすると新しいバックアップは作られず、既存のバックアップは残ります。"
+          }
+        }
+      }
+    },
+    "每份备份是整个数据库的快照，约占一个数据库大小的空间；屏幕画面在同一块磁盘上以克隆方式保存，不额外占用空间。已删除的内容会留在较早的备份里，直到这些备份按份数轮换掉。关闭后不再生成新的备份，已有的备份保留。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Each backup is a snapshot of the whole database and takes about as much space as the database; screen images are cloned on the same disk and take no extra space. Deleted content stays in earlier backups until those backups rotate out. Turning this off stops new backups; existing backups are kept."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "各バックアップはデータベース全体のスナップショットで、データベースとほぼ同じ容量を使います。画面の画像は同じディスク上にクローンとして保存されるため、追加の容量は使いません。削除した内容は、古いバックアップが入れ替わるまでそこに残ります。オフにすると新しいバックアップは作られず、既存のバックアップは残ります。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

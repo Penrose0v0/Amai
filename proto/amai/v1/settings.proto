@@ -8,7 +8,7 @@ import "google/protobuf/timestamp.proto";
 option go_package = "github.com/Penrose0v0/Amai/host/gen/amai/v1;amaiv1";
 
 // Host 侧的设置（docs/host-client-architecture.md §5.7）：记忆模型来源与参数、记忆语言、主时区、保留期限、
-// 记忆生成开关、云端引擎的确认与"是否允许把图像发给云端引擎"、助手的模型与它的云端确认、用户输入的检测开关。设置存在 Host 的数据库里，带单调递增的版本号；
+// 记忆生成开关、云端引擎的确认与"是否允许把图像发给云端引擎"、助手的模型与它的云端确认、用户输入的检测开关、定时备份。设置存在 Host 的数据库里，带单调递增的版本号；
 // 版本变化时 Client 重新拉取（摄入的响应与 StatusService 都带版本号）。
 //
 // 采集参数、快捷键、界面语言等设备本机的设置不在这里（真相在 Client）。排除名单与窗口规则的下发另行定义。
@@ -104,6 +104,27 @@ message HostSettings {
   bool cloud_engine_images = 10;
   // 助手的设置（2026-12-15 追加）。Host 总是给出它（没有修改过时是缺省值）。
   AssistantSettings assistant = 11;
+  // 定时备份（2026-12-17 追加）。Host 总是给出它（生效的取值）。
+  BackupSettings backup = 12;
+}
+
+// 定时备份的设置（docs/host-client-architecture.md §11.4）。每份备份是整个主数据库的快照（约一个数据库大小），
+// 图像在同一文件系统上用 clone，不额外占空间；已删除的内容留在较早的备份里，直到它们按份数轮换掉（恢复时重放删除记录）。
+//
+// 读取时是生效的取值：用户没有设置过的项取 Host 启动配置的缺省（一体形态下关闭、7 份、24 小时；独立形态显式给出备份目录时
+// 缺省开启）。手动备份（管理端点、`amai-host backup`）不受 enabled 影响。
+//
+// 修改：update_mask 写 "backup" 时整段替换（keep、interval_hours 为 0 表示回到缺省）；也可以只写其中一项：
+// "backup.enabled"、"backup.keep"、"backup.interval_hours"。保存后立即生效。directory 只读，写入时忽略。
+message BackupSettings {
+  // 是否运行定时备份。
+  bool enabled = 1;
+  // 保留最近几份（1–1000）。
+  int32 keep = 2;
+  // 两份之间的小时数（1–8760）。
+  int32 interval_hours = 3;
+  // 只读：备份目录（在 Host 所在的机器上）。为空表示 Host 没有配置备份目录：定时备份与手动备份都不可用。
+  string directory = 4;
 }
 
 // 助手的设置。对应 App 的 AssistantConfiguration 里的 agent、cloudAcknowledged、screenUserInput

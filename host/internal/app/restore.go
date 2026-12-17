@@ -54,7 +54,9 @@ func Restore(ctx context.Context, cfg RestoreConfig) (backup.RestoreReport, erro
 }
 
 // BackupOffline 在 Host 停着时生成一份备份：锁住数据目录，打开存储与对话记录，备份，关闭。
-func BackupOffline(ctx context.Context, dataDir, dir string, keep int, logger *slog.Logger) (backup.Result, error) {
+// keep 大于 0 时只保留最近几份；为 0 时取设置表里的份数，没有设置过时取 fallbackKeep（启动配置），再没有时取 7。
+// 与手动备份一样不看定时备份的开关。
+func BackupOffline(ctx context.Context, dataDir, dir string, keep, fallbackKeep int, logger *slog.Logger) (backup.Result, error) {
 	if logger == nil {
 		logger = slog.Default()
 	}
@@ -91,6 +93,13 @@ func BackupOffline(ctx context.Context, dataDir, dir string, keep int, logger *s
 			return backup.Result{}, err
 		}
 		defer chat.Close()
+	}
+	if keep <= 0 {
+		snap, err := st.Settings(ctx)
+		if err != nil {
+			return backup.Result{}, err
+		}
+		keep = snap.Settings.Backup.Resolve(store.BackupPolicy{Keep: fallbackKeep}).Keep
 	}
 	return backup.Create(ctx, st, chat, backup.Options{Dir: dir, Keep: keep, HostVersion: Version, Logger: logger})
 }

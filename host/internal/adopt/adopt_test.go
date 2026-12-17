@@ -732,6 +732,8 @@ func TestSwiftConfigImportFollowsTheSwiftDefaults(t *testing.T) {
 	got := apply(t, `{"memory":{"root":"~/.amai/memory","language":"ja"}}`)
 	want := store.DefaultHostSettings()
 	want.MemoryLanguage, want.LocalModelTag, want.MemoryExportDirectory = "ja", "mlx-community/gemma-4-e4b-it-4bit", "/export"
+	backupOff := false
+	want.Backup.Enabled = &backupOff
 	if g, w := mustJSON(t, got), mustJSON(t, want); g != w {
 		t.Fatalf("defaults:\n got %s\nwant %s", g, w)
 	}

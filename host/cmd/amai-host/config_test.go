@@ -169,3 +169,39 @@ func TestCommandLine_VersionUsageAndUnknownCommands(t *testing.T) {
 		t.Fatal("pair/doctor created the data directory")
 	}
 }
+
+// 备份目录只表示位置。显式给出（命令行、环境变量、配置文件）时定时备份缺省开启（独立形态原来的语义）；
+// 缺省的 <数据目录>-backups（一体形态：监管器不传）缺省关闭；off 没有备份目录。
+func TestBackupDirectory_ExplicitMeansScheduledBackupsByDefault(t *testing.T) {
+	isolate(t)
+	data := t.TempDir()
+	implicit, err := resolveSettings(commonFlags{dataDir: data}, env(nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if implicit.backupDir != data+"-backups" || implicit.backupDirExplicit || implicit.backupKeep != 7 || implicit.backupInterval != 24*time.Hour {
+		t.Fatalf("implicit: %+v", implicit)
+	}
+	explicitDir := filepath.Join(t.TempDir(), "backups")
+	file := filepath.Join(t.TempDir(), "host.toml")
+	if err := os.WriteFile(file, []byte("backup_dir = \""+explicitDir+"\"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for name, flags := range map[string]commonFlags{
+		"flag": {dataDir: data, backupDir: explicitDir},
+		"file": {dataDir: data, config: file},
+	} {
+		cfg, err := resolveSettings(flags, env(nil))
+		if err != nil || cfg.backupDir != explicitDir || !cfg.backupDirExplicit {
+			t.Fatalf("%s: %+v %v", name, cfg, err)
+		}
+	}
+	fromEnv, err := resolveSettings(commonFlags{dataDir: data}, env(map[string]string{envBackupDir: explicitDir}))
+	if err != nil || !fromEnv.backupDirExplicit {
+		t.Fatalf("env: %+v %v", fromEnv, err)
+	}
+	none, err := resolveSettings(commonFlags{dataDir: data, backupDir: "off"}, env(nil))
+	if err != nil || none.backupDir != "" || none.backupDirExplicit {
+		t.Fatalf("off: %+v %v", none, err)
+	}
+}

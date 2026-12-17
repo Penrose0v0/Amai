@@ -33,7 +33,7 @@ func (s settingsService) GetSettings(
 		return nil, s.fail("GetSettings", err)
 	}
 	return connectResponse(&amaiv1.GetSettingsResponse{
-		Settings: settingsToProto(snap.Settings), Version: snap.Version, UpdateTime: tsPtr(snap.UpdatedAt),
+		Settings: s.settingsToProto(snap.Settings), Version: snap.Version, UpdateTime: tsPtr(snap.UpdatedAt),
 		MemoryEngine: memoryEngine(snap.Settings), AssistantStatus: s.assistantStatus(ctx, snap.Settings),
 	}), nil
 }
@@ -67,7 +67,7 @@ func (s settingsService) UpdateSettings(
 		return nil, err
 	}
 	return connectResponse(&amaiv1.UpdateSettingsResponse{
-		Settings: settingsToProto(snap.Settings), Version: snap.Version, MemoryEngine: memoryEngine(snap.Settings),
+		Settings: s.settingsToProto(snap.Settings), Version: snap.Version, MemoryEngine: memoryEngine(snap.Settings),
 		AssistantStatus: s.assistantStatus(ctx, snap.Settings),
 	}), nil
 }
@@ -178,10 +178,45 @@ func applySettingsField(h *store.HostSettings, in *amaiv1.HostSettings, path str
 		h.Assistant.CloudAcknowledged = in.GetAssistant().GetCloudAcknowledged()
 	case "assistant.screen_user_input":
 		h.Assistant.ScreenUserInput = in.GetAssistant().GetScreenUserInput()
+	case "backup":
+		// 整段替换：开关总是写下（成为"用户选过"）；份数与间隔为 0 时回到启动配置的缺省。
+		keep, hours, err := backupFromProto(in.GetBackup())
+		if err != nil {
+			return err
+		}
+		enabled := in.GetBackup().GetEnabled()
+		h.Backup = store.BackupSettings{Enabled: &enabled, Keep: keep, IntervalHours: hours}
+	case "backup.enabled":
+		enabled := in.GetBackup().GetEnabled()
+		h.Backup.Enabled = &enabled
+	case "backup.keep":
+		keep, _, err := backupFromProto(&amaiv1.BackupSettings{Keep: in.GetBackup().GetKeep()})
+		if err != nil {
+			return err
+		}
+		h.Backup.Keep = keep
+	case "backup.interval_hours":
+		_, hours, err := backupFromProto(&amaiv1.BackupSettings{IntervalHours: in.GetBackup().GetIntervalHours()})
+		if err != nil {
+			return err
+		}
+		h.Backup.IntervalHours = hours
 	default:
 		return invalid("update_mask names an unknown field: " + path)
 	}
 	return nil
+}
+
+// backupFromProto 检查份数与间隔的范围；0 表示回到缺省（没有设置过）。
+func backupFromProto(in *amaiv1.BackupSettings) (keep, hours int, err error) {
+	keep, hours = int(in.GetKeep()), int(in.GetIntervalHours())
+	if keep < 0 || keep > store.MaxBackupKeep {
+		return 0, 0, invalid("backup.keep must be within 1–1000 (0 for the default)")
+	}
+	if hours < 0 || hours > store.MaxBackupIntervalHours {
+		return 0, 0, invalid("backup.interval_hours must be within 1–8760 (0 for the default)")
+	}
+	return keep, hours, nil
 }
 
 // assistantFromProto 是整段替换助手设置时的取值：请求里没有这一段等于缺省值（没有模型、没有确认、检测用户输入）。
@@ -268,6 +303,17 @@ func assistantToProto(a store.AssistantSettings) *amaiv1.AssistantSettings {
 	return out
 }
 
+func (s *server) settingsToProto(h store.HostSettings) *amaiv1.HostSettings {
+	out := settingsToProto(h)
+	policy := h.Backup.Resolve(s.backup.Policy)
+	out.Backup = &amaiv1.BackupSettings{
+		Enabled: policy.Enabled, Keep: int32(policy.Keep), IntervalHours: int32(policy.Interval / time.Hour),
+		Directory: s.backup.Directory,
+	}
+	return out
+}
+
+// settingsToProto 是契约里的设置，不含定时备份（它要用到启动配置，见 server.settingsToProto）。
 func settingsToProto(h store.HostSettings) *amaiv1.HostSettings {
 	config := modelConfiguration(h)
 	return &amaiv1.HostSettings{
