@@ -68,6 +68,9 @@ public actor HostSupervisor {
         public var readinessTimeout: TimeInterval = 60
         /// 凭据存在 Host 数据目录里的文件中，不进系统钥匙串（隔离的验证实例用）。
         public var secretsInFile = false
+        /// Host 在系统钥匙串里的服务名前缀（`AMAI_HOST_KEYRING_PREFIX`）。nil 时用 Host 的缺省 `com.amai.host`（正式安装）；
+        /// 开发变体传 `com.amai.host.dev`（`AmaiInstance.hostKeyringPrefix`），不读写正式安装的 Host 凭据。
+        public var hostKeyringPrefix: String?
         /// 子进程的环境（缺省：本进程的环境，去掉 AMAI_HOST_* 与 AMAI_INFERENCE_*）。
         public var environment: [String: String]
         /// 本次进程不运行记忆生成（`serve --memory-generation=off`；验证用）。
@@ -250,6 +253,7 @@ public actor HostSupervisor {
             environment["AMAI_HOST_INFERENCE_TOKEN_FILE"] = layout.inferenceTokenFile.path
         }
         if configuration.secretsInFile { environment["AMAI_HOST_SECRETS"] = "file" }
+        if let prefix = configuration.hostKeyringPrefix { environment["AMAI_HOST_KEYRING_PREFIX"] = prefix }
         do {
             let child = try Child.launch(
                 executable: configuration.executables.host, arguments: arguments, environment: environment,

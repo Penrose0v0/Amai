@@ -25,7 +25,7 @@ struct AmaiApp: App {
             MenuContent(model: model)
                 .followsInterfaceLanguage()
         } label: {
-            MenuBarIcon(kind: Self.icon(for: model), highlighted: model.updates.availableVersion != nil)
+            MenuBarIcon(kind: Self.icon(for: model), highlighted: model.updates.availableVersion != nil, instance: AmaiInstance.current)
                 .modifier(WindowRequestListener(model: model))
         }
 
@@ -166,8 +166,21 @@ private struct MenuBarIcon: View {
 
     let kind: Kind
     let highlighted: Bool
+    /// 开发变体在图标旁边多一个 "Dev"：与正式安装同时运行时，菜单栏上分得出是哪一个。
+    var instance: AmaiInstance = .official
 
     var body: some View {
+        if instance.isOfficial {
+            icon
+        } else {
+            HStack(spacing: 2) {
+                icon
+                Text(verbatim: "Dev")
+            }
+        }
+    }
+
+    @ViewBuilder private var icon: some View {
         if let image = Self.glyph(kind, blue: highlighted) {
             Image(nsImage: image)
         } else if highlighted, let image = Self.blueSymbol(kind.symbol) {

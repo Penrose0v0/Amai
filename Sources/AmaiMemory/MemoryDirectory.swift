@@ -91,12 +91,11 @@ public enum MemoryDirectory {
         return calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2]))
     }
 
-    /// 默认记忆根目录（2026-10-20 用户确认）：`~/.amai/memory`，可在配置中修改。
+    /// 默认记忆根目录（2026-10-20 用户确认）：`~/.amai/memory`，可在配置中修改。开发变体是 `~/.amai-dev/memory`（`AmaiInstance`）。
     /// iOS 没有用户主目录，记忆放在 App 自己的 Application Support 里（与其他设备上的记忆相互独立）。
     public static var defaultRootURL: URL {
         #if os(macOS)
-        FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent(".amai/memory", isDirectory: true)
+        URL(fileURLWithPath: (AmaiInstance.current.defaultMemoryRootPath as NSString).expandingTildeInPath, isDirectory: true)
         #else
         URL.applicationSupportDirectory.appendingPathComponent("Amai/memory", isDirectory: true)
         #endif
@@ -124,7 +123,8 @@ public struct MemoryConfiguration: Codable, Sendable, Equatable {
     /// 配置中是否已有记忆语言。没有时（首次启动）由 App 按系统语言设定一次初始值。不写入配置文件。
     public private(set) var languageIsExplicit: Bool
 
-    public static let `default` = MemoryConfiguration(root: "~/.amai/memory")
+    /// 正式安装是 `~/.amai/memory`，开发变体是 `~/.amai-dev/memory`（`AmaiInstance.defaultMemoryRootPath`）。
+    public static let `default` = MemoryConfiguration(root: AmaiInstance.current.defaultMemoryRootPath)
 
     public init(root: String, language: MemoryLanguage? = nil) {
         self.root = root

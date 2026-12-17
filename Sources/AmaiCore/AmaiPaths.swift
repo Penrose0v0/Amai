@@ -8,15 +8,15 @@ public struct AmaiPaths: Sendable, Equatable {
         self.root = root
     }
 
-    /// `~/Library/Application Support/Amai`
-    public static func standard() throws -> AmaiPaths {
+    /// 本实例的数据根目录：正式安装是 `~/Library/Application Support/Amai`，开发变体是 `…/Amai-Dev`（`AmaiInstance`）。
+    public static func standard(instance: AmaiInstance = .current) throws -> AmaiPaths {
         let support = try FileManager.default.url(
             for: .applicationSupportDirectory,
             in: .userDomainMask,
             appropriateFor: nil,
             create: true
         )
-        return AmaiPaths(root: support.appendingPathComponent("Amai", isDirectory: true))
+        return AmaiPaths(root: instance.supportRoot(in: support))
     }
 
     public var config: URL { root.appendingPathComponent("config.json") }

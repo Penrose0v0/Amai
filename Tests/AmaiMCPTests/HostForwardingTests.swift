@@ -1,4 +1,5 @@
 @testable import AmaiMCP
+import AmaiCore
 import AmaiHostClient
 import Foundation
 import Testing
@@ -14,12 +15,41 @@ import Testing
 
     static func plan(
         _ arguments: [String], environment: [String: String] = [:], defaults: UserDefaults = defaults(),
-        files: Set<String> = [], executables: Set<String> = []
+        files: Set<String> = [], executables: Set<String> = [], instance: AmaiInstance = .official
     ) -> HostForwarding.Plan {
         HostForwarding.plan(
             arguments: ["/opt/amai/amai-mcp"] + arguments, environment: environment, defaults: defaults, executablePath: "/opt/amai/amai-mcp",
-            isExecutable: { executables.contains($0) }, fileExists: { files.contains($0) }
+            instance: instance, isExecutable: { executables.contains($0) }, fileExists: { files.contains($0) }
         )
+    }
+
+    /// 开发变体（Amai Dev.app 里的 amai-mcp）：令牌、socket、锁与日志都在 Amai-Dev 下；按需起的 Host 用开发变体的钥匙串前缀。
+    @Test func theDevInstanceForwardsToItsOwnHost() {
+        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        let layout = ManagedHostLayout(supportRoot: support.appendingPathComponent("Amai-Dev", isDirectory: true), instance: .dev)
+        let store = layout.dataDirectory.path
+        #expect(store == support.appendingPathComponent("Amai-Dev/store").path)
+        let token = store + "/mcp-tokens/claude.token"
+        let plan = Self.plan(
+            ["--client", "claude"], environment: ["AMAI_HOST_READ_PATH": "1"], files: [token], executables: ["/opt/amai/amai-host"], instance: .dev
+        )
+        #expect(plan == .forward(
+            executable: "/opt/amai/amai-host", arguments: [
+                "/opt/amai/amai-host", "mcp", "--token-file", token, "--start-host", "--host-socket", layout.hostSocketPath,
+                "--host-config", layout.hostConfigFile.path, "--swift-root", layout.supportRoot.path,
+                "--app-lock", layout.supervisorLockFile.path,
+                "--host-log", layout.logDirectory.appendingPathComponent("host-on-demand.log").path,
+            ],
+            environment: ["AMAI_HOST_DATA_DIR": store, "AMAI_HOST_KEYRING_PREFIX": "com.amai.host.dev"]
+        ))
+        // 正式安装的令牌文件不会被开发变体当作自己的。
+        let officialToken = support.appendingPathComponent("Amai/store/mcp-tokens/claude.token").path
+        guard case .failure = Self.plan(
+            ["--client", "claude"], environment: ["AMAI_HOST_READ_PATH": "1"], files: [officialToken], executables: ["/opt/amai/amai-host"], instance: .dev
+        ) else {
+            Issue.record("the dev instance picked up the official instance's token")
+            return
+        }
     }
 
     @Test func switchOffKeepsTheInProcessServer() {

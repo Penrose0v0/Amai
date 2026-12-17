@@ -2,6 +2,7 @@
 import enum AmaiCore.AmaiLog
 import enum AmaiCore.MemoryLanguage
 import struct AmaiCore.AmaiPaths
+import struct AmaiCore.AmaiInstance
 import protocol AmaiCore.PerceptionReading
 import struct AmaiCore.PrivacyContext
 import enum AmaiCore.ScreenScope
@@ -190,7 +191,8 @@ final class AppModel {
     }
 
     /// 钥匙串条目的前缀。正式的包固定是 `com.amai.app`；发布前在隔离环境里验证安装与升级用的变体包
-    ///（包标识符形如 `com.amai.app.verify`，见 `scripts/verify-instance.sh`）用自己的前缀，不读写正式安装保存的 API Key 与登录令牌。
+    ///（包标识符形如 `com.amai.app.verify`，见 `scripts/verify-instance.sh`）与开发变体（`com.amai.app.dev`，`AmaiInstance`）
+    /// 用自己的前缀（就是包标识符），不读写正式安装保存的 API Key 与登录令牌。
     private static let keychainServicePrefix: String = {
         let identifier = Bundle.main.bundleIdentifier ?? ""
         return identifier.hasPrefix("com.amai.app.") ? identifier : "com.amai.app"
@@ -733,8 +735,14 @@ final class AppModel {
             layout: layout, executables: .bundled(), swiftRoot: paths.root, memoryDirectory: memory,
             clientVersion: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0"
         )
-        // 发布前验证用的变体包（com.amai.app.*）：Host 的凭据存在它自己的数据目录里，不进系统钥匙串。
-        configuration.secretsInFile = Self.keychainServicePrefix != "com.amai.app"
+        // 发布前验证用的变体包（com.amai.app.verify 等）：Host 的凭据存在它自己的数据目录里，不进系统钥匙串。
+        // 开发变体（AmaiInstance.dev）用钥匙串，但前缀是自己的（com.amai.host.dev），子进程也知道自己属于哪个实例。
+        let instance = AmaiInstance.current
+        configuration.secretsInFile = Self.keychainServicePrefix != "com.amai.app" && instance.isOfficial
+        if !instance.isOfficial {
+            configuration.hostKeyringPrefix = instance.hostKeyringPrefix
+            configuration.environment[AmaiInstance.environmentKey] = instance.variant.rawValue
+        }
         let supervisor = HostSupervisor(configuration: configuration) { [weak self] phase in
             Task { @MainActor in self?.hostProcessPhaseChanged(phase) }
         }
@@ -959,7 +967,7 @@ final class AppModel {
         AccessibilityReader.openSystemSettings()
     }
 
-    /// 应用的数据文件夹（`~/Library/Application Support/Amai`）。
+    /// 应用的数据文件夹（`~/Library/Application Support/Amai`；开发变体是 `Amai-Dev`）。
     func revealDataFolder() {
         guard let paths else { return }
         NSWorkspace.shared.open(paths.root)

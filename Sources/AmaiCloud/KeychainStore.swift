@@ -1,3 +1,4 @@
+import AmaiCore
 import Foundation
 import Security
 
@@ -13,7 +14,8 @@ public protocol SecretStore: Sendable {
 public struct KeychainStore: SecretStore {
     public let servicePrefix: String
 
-    public init(servicePrefix: String = "com.amai.app") {
+    /// 缺省前缀按实例：正式安装 `com.amai.app`，开发变体 `com.amai.app.dev`（`AmaiInstance`）。
+    public init(servicePrefix: String = AmaiInstance.current.keychainServicePrefix) {
         self.servicePrefix = servicePrefix
     }
 

@@ -1,3 +1,4 @@
+import AmaiCore
 import Foundation
 
 /// 阶段 4 的开关 `hostReadPath` 与同机 Host 的位置（docs/host-client-architecture.md §8.7）。App 与 amai-mcp 读同一套来源，
@@ -43,13 +44,14 @@ public struct HostConnectionSettings: Equatable, Sendable {
         self.managedLayout = managedLayout
     }
 
-    /// App 的偏好域。amai-mcp 由外部 Agent 启动、不在 App 的进程里，按这个域读 App 的设置。
-    public static let appDefaultsDomain = "com.amai.app"
+    /// App 的偏好域（按实例：正式安装 `com.amai.app`，开发变体 `com.amai.app.dev`）。amai-mcp 由外部 Agent 启动、
+    /// 不在 App 的进程里，按这个域读 App 的设置。
+    public static var appDefaultsDomain: String { AmaiInstance.current.defaultsDomain }
 
     /// 开关关闭时为 nil。
-    public static func load(defaults: UserDefaults, environment: [String: String]) -> HostConnectionSettings? {
+    public static func load(defaults: UserDefaults, environment: [String: String], instance: AmaiInstance = .current) -> HostConnectionSettings? {
         guard isEnabled(defaults: defaults, environment: environment) else { return nil }
-        return locate(defaults: defaults, environment: environment)
+        return locate(defaults: defaults, environment: environment, instance: instance)
     }
 
     public static func isEnabled(defaults: UserDefaults, environment: [String: String]) -> Bool {
@@ -59,8 +61,8 @@ public struct HostConnectionSettings: Equatable, Sendable {
         return defaults.bool(forKey: "hostReadPath")
     }
 
-    /// Host 的位置（不看开关）。
-    public static func locate(defaults: UserDefaults, environment: [String: String]) -> HostConnectionSettings {
+    /// Host 的位置（不看开关）。数据根目录、外部 Host 的缺省目录与 socket 的 /tmp 退路按实例推导（`AmaiInstance`）。
+    public static func locate(defaults: UserDefaults, environment: [String: String], instance: AmaiInstance = .current) -> HostConnectionSettings {
         func value(_ key: String, _ variable: String) -> String? {
             if let set = environment[variable], !set.isEmpty { return set }
             return defaults.string(forKey: key).flatMap { $0.isEmpty ? nil : $0 }
@@ -75,14 +77,14 @@ public struct HostConnectionSettings: Equatable, Sendable {
         if launch == .managed {
             // `AMAI_SUPPORT_DIR`：App 数据根目录的显式位置（隔离的验证实例与端到端测试用；正式运行不设）。
             let root = environment["AMAI_SUPPORT_DIR"].flatMap { $0.isEmpty ? nil : URL(fileURLWithPath: ($0 as NSString).expandingTildeInPath, isDirectory: true) }
-                ?? support.appendingPathComponent("Amai", isDirectory: true)
-            let layout = ManagedHostLayout(supportRoot: root)
+                ?? instance.supportRoot(in: support)
+            let layout = ManagedHostLayout(supportRoot: root, instance: instance)
             return HostConnectionSettings(
                 socketPath: layout.hostSocketPath, dataDirectory: layout.dataDirectory, auth: auth, launch: .managed, managedLayout: layout
             )
         }
         let dataDirectory = explicitDirectory.map { URL(fileURLWithPath: ($0 as NSString).expandingTildeInPath) }
-            ?? support.appendingPathComponent("Amai-Host", isDirectory: true)
+            ?? support.appendingPathComponent(instance.externalHostDirectoryName, isDirectory: true)
         let socket = explicitSocket.map { ($0 as NSString).expandingTildeInPath }
             ?? dataDirectory.appendingPathComponent("host.sock").path
         return HostConnectionSettings(socketPath: socket, dataDirectory: dataDirectory, auth: auth, launch: .external)

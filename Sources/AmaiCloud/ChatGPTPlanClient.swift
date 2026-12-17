@@ -1,3 +1,4 @@
+import AmaiCore
 import Foundation
 import os
 
@@ -45,7 +46,7 @@ public struct ChatGPTPlanClient: CloudTextClient {
         while true {
             do {
                 let response = try await stream(request, token: token, includeSchema: useSchema)
-                Logger(subsystem: "com.amai.app", category: "cloud.chatgpt")
+                Logger(subsystem: AmaiLog.subsystem, category: "cloud.chatgpt")
                     .notice("plan call ok, schema=\(useSchema, privacy: .public), \(response.inputTokens) in / \(response.outputTokens) out")
                 return response
             } catch let failure as Failure {
@@ -55,7 +56,7 @@ public struct ChatGPTPlanClient: CloudTextClient {
                     token = try await session.forceRefresh()
                 case .unsupportedSchema where useSchema:
                     await session.markStructuredOutputUnsupported()
-                    Logger(subsystem: "com.amai.app", category: "cloud.chatgpt")
+                    Logger(subsystem: AmaiLog.subsystem, category: "cloud.chatgpt")
                         .notice("structured output not supported on this route; falling back to prompt-only JSON")
                     useSchema = false
                 case .error(let error) where error.isRetryable && attempt < 2:

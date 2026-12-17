@@ -1,3 +1,4 @@
+import AmaiCore
 import AmaiHostClient
 import Foundation
 
@@ -42,6 +43,7 @@ public enum HostForwarding {
     ///   - isExecutable: 测试注入。
     public static func plan(
         arguments: [String], environment: [String: String], defaults: UserDefaults, executablePath: String,
+        instance: AmaiInstance = .current,
         isExecutable: (String) -> Bool = { FileManager.default.isExecutableFile(atPath: $0) },
         fileExists: (String) -> Bool = { FileManager.default.fileExists(atPath: $0) }
     ) -> Plan {
@@ -52,7 +54,7 @@ public enum HostForwarding {
         guard !arguments.contains("--in-process"), HostConnectionSettings.isEnabled(defaults: defaults, environment: environment) else {
             return .inProcess
         }
-        let host = HostConnectionSettings.locate(defaults: defaults, environment: environment)
+        let host = HostConnectionSettings.locate(defaults: defaults, environment: environment, instance: instance)
         let client = clientName(argument("--client"))
 
         let tokenFile: String
@@ -96,7 +98,12 @@ public enum HostForwarding {
                 forwarded += ["--idle-exit", idle]
             }
         }
-        return .forward(executable: binary, arguments: forwarded, environment: ["AMAI_HOST_DATA_DIR": host.dataDirectory.path])
+        var forwardedEnvironment = ["AMAI_HOST_DATA_DIR": host.dataDirectory.path]
+        // 开发变体：按需起的 Host（继承这个环境）用开发变体自己的钥匙串前缀，不碰正式安装的 Host 凭据。正式变体不加，与以前完全相同。
+        if !instance.isOfficial {
+            forwardedEnvironment["AMAI_HOST_KEYRING_PREFIX"] = instance.hostKeyringPrefix
+        }
+        return .forward(executable: binary, arguments: forwarded, environment: forwardedEnvironment)
     }
 
     /// 包里的 amai-host：与（解析过符号链接的）amai-mcp 在同一个目录。

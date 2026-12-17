@@ -6,7 +6,8 @@ import MCP
 
 // amai-mcp：只读 MCP Server，经 stdio 与外部 Agent 通信（ADR-0008）。
 //
-//   amai-mcp                    读取 ~/Library/Application Support/Amai/config.json
+//   amai-mcp                    读取 ~/Library/Application Support/Amai/config.json（开发变体的包里是 Amai-Dev，见 AmaiInstance：
+//                               按 amai-mcp 所在的包推导，外部客户端直接启动时也属于它所在的那个实例）
 //   amai-mcp --config <路径>    使用指定的配置文件（测试或示例数据用）
 //   amai-mcp --client <名称>    这个连接代表哪个客户端。感知数据的授权按它记（主体 external:mcp:<名称>）；缺省为 default
 //   amai-mcp --store <目录>     主数据库所在目录（测试用；缺省为 Application Support/Amai/store）
