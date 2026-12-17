@@ -56,7 +56,7 @@ brew uninstall --cask amai                  # 卸载（数据保留；--zap 会�
 | `amai-inference` | 本地推理服务；与 `mlx.metallib` 同目录 |
 
 开关 `hostReadPath` 打开时 App 以子进程启动并监管 `amai-host` 与 `amai-inference`（docs/host-client-architecture.md §8.8）。构建需要 `go`（`brew install go`）。
-开发时打到别的目录：`AMAI_APP_DIR=.build/host-client-bundle/Amai.app AMAI_SWIFT_FLAGS="--build-system native" ./scripts/bundle.sh release`。
+`bundle.sh` 缺省打**开发变体**（"Amai Dev"，`com.amai.app.dev`，`.build/dev/Amai Dev.app`，数据与钥匙串和正式安装分开），`AMAI_VARIANT=official` 才是正式身份；不再写 `.build/Amai.app`（见 [switch-to-host.md](switch-to-host.md)「实例隔离」）。开发时打到别的目录：`AMAI_VARIANT=official AMAI_APP_DIR=.build/host-client-bundle/Amai.app AMAI_SWIFT_FLAGS="--build-system native" ./scripts/bundle.sh release`。
 
 ## verify-bundle.sh 检查的内容
 
@@ -90,7 +90,7 @@ v0.3.0 起启动时按安装状态分三条路（ADR-0017，architecture.md §2.
 - 数据目录与记忆目录经 `CFFIXED_USER_HOME` 指到替身主目录。
 
 ```bash
-AMAI_APP_DIR=.build/preview/Amai.app ./scripts/bundle.sh       # 先打一个包（不替换日常运行的开发版）
+AMAI_VARIANT=official AMAI_APP_DIR=.build/preview/Amai.app ./scripts/bundle.sh       # 先打一个包（不替换日常运行的实例）
 ./scripts/verify-instance.sh build                              # 复制成 .build/verify/Amai.app 并改标识符、重新 ad-hoc 签名
 H=$(mktemp -d)
 ./scripts/verify-instance.sh fixture "$H" zh                    # 可选：写入 v0.2.1 格式的合成数据（zh | en | ja）；全新安装跳过这一步
@@ -134,7 +134,7 @@ v0.3.0 的验证记录在 roadmap.md「v0.3.0 发布准备」。在真实数据�
 检索结果一致、回滚之后回到原状（或者删除的数据不回来），回滚后的库能被 Swift 的 `amai-store` 打开。不碰 `~/Library/Application Support/Amai`。
 
 ```bash
-AMAI_APP_DIR=.build/host-client-bundle/Amai.app AMAI_SWIFT_FLAGS="--build-system native" ./scripts/bundle.sh release
+AMAI_VARIANT=official AMAI_APP_DIR=.build/host-client-bundle/Amai.app AMAI_SWIFT_FLAGS="--build-system native" ./scripts/bundle.sh release
 ./scripts/verify-host-adoption.sh --app .build/host-client-bundle/Amai.app
 ```
 
@@ -211,7 +211,7 @@ cat <输出目录>/access.md
 - 有新版本：菜单栏图标换成蓝色（非模板图片：Amai 符号着色为蓝色，警告符号用调色板符号），菜单最上方出现「更新到 vX」。
 - Homebrew 安装的副本（在「应用程序」文件夹，且 Caskroom 中有 amai）：确认后像退出一样收尾（视频分段正常结束），由独立的 `/bin/sh` 运行 `brew upgrade --cask amai`，输出写入日志文件，结束后无论成败都重新打开 App。不能在 Amai 进程内等待：cask 的 `uninstall quit` 会在升级时退出 Amai。
 - 重新打开后读取升级记录（`$TMPDIR/amai-update/`）：退出码为 0 且版本确实变新才算成功；否则菜单中显示「更新到 vX 失败」与 brew 输出的最后几行，并提供「打开下载页面」。「更新到 vX」按钮同时就是重试。
-- 其他副本（开发构建 `.build/Amai.app`、手动下载）不能原地升级，点击后打开下载页面。
+- 其他副本（开发构建、手动下载）不能原地升级，点击后打开下载页面。
 - 在预览中查看效果：`--memory-preview <目录> --preview-update 0.2.0`；`--menubar-tour <输出目录>` 截取菜单栏图标。
 
 ## 隔离预览的启动参数
@@ -237,7 +237,7 @@ v0.3.0 删除的参数：`--memory-preview-legacy`（旧窗口）、`--consolida
 - `amai-host` 与 `amai-inference` 与其他辅助程序一样逐个签名（Go 的可执行文件不在嵌套 bundle 里，`--deep` 不会补签）。2026-12-16 只用 ad-hoc 签名验证过
   （`verify-bundle.sh` 的 `codesign --verify --strict`）。
 - 将来公证的步骤（**没有实际执行过**）：
-  1. 用 Developer ID Application 证书与 hardened runtime 签名：`AMAI_SIGN_IDENTITY="Developer ID Application: …" AMAI_CODESIGN_FLAGS="--options runtime --timestamp" ./scripts/bundle.sh release`；
+  1. 用 Developer ID Application 证书与 hardened runtime 签名：`AMAI_VARIANT=official AMAI_SIGN_IDENTITY="Developer ID Application: …" AMAI_CODESIGN_FLAGS="--options runtime --timestamp" ./scripts/bundle.sh release`；
   2. `ditto -c -k --keepParent .build/dist/Amai.app Amai.zip && xcrun notarytool submit Amai.zip --keychain-profile <配置> --wait`；
   3. `xcrun stapler staple .build/dist/Amai.app`，重新打 zip。
   hardened runtime 下 `amai-inference`（MLX、Metal）与 `Amai` 是否需要额外的 entitlement 没有验证过；Go 的 `amai-host` 不需要 JIT。

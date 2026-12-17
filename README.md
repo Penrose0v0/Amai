@@ -340,8 +340,8 @@ Requires macOS 15+, Xcode 26 (with the Metal toolchain component) and Swift 6.
 ```bash
 swift build                    # build
 swift test                     # tests that don't need MLX model weights
-./scripts/bundle.sh            # assemble .build/Amai.app (with mlx.metallib, signed)
-open .build/Amai.app           # run (menu bar app)
+./scripts/bundle.sh            # assemble the dev variant ".build/dev/Amai Dev.app" (with mlx.metallib, signed)
+open ".build/dev/Amai Dev.app" # run (menu bar app)
 ./scripts/memory-preview.sh    # open the main window on synthetic sample data only
 ./scripts/verify-instance.sh   # check a fresh install or an upgrade in an isolated home (see docs/release.md)
 swift run amai-store stats --store <dir>   # inspect a main database, e.g. a copy (search / get / grants / ...);
@@ -350,7 +350,7 @@ swift run amai-store stats --store <dir>   # inspect a main database, e.g. a cop
 
 `swift run` can't reach MLX inference because SwiftPM doesn't compile the Metal kernels. Use `bundle.sh`.
 
-`bundle.sh` signs with your "Apple Development" certificate if you have one, so Screen Recording and Keychain permissions survive rebuilds. Without one, it falls back to the self-signed `Amai Local Dev` certificate made by `./scripts/setup-dev-cert.sh`. Set `AMAI_SIGN_IDENTITY` to choose another identity. Release packaging is described in [docs/release.md](docs/release.md).
+`bundle.sh` signs with your "Apple Development" certificate if you have one, so Screen Recording and Keychain permissions survive rebuilds. Without one, it falls back to the self-signed `Amai Local Dev` certificate made by `./scripts/setup-dev-cert.sh`. Set `AMAI_SIGN_IDENTITY` to choose another identity. The dev variant has its own bundle id, data directory, memory directory, keychain prefixes and hot key, so it can run next to an installed Amai; `AMAI_VARIANT=official` builds the official identity ([docs/switch-to-host.md](docs/switch-to-host.md)). Release packaging is described in [docs/release.md](docs/release.md).
 
 ### Architecture
 

@@ -1861,7 +1861,8 @@ App 退出后对外 MCP 仍然可用：`amai-mcp` 连不上 Host 时按需起一
 3. 启动 `amai-inference --socket … --token-file …`（令牌每次重新生成，0600），意外退出按同样的退避重启；
 4. 每次启动 Host 之前运行 `amai-host adoption run`（已接管时立即返回；上一次中途被杀时先恢复再接管）；
 5. 启动 `amai-host serve --config <根目录>/host-run/host.toml --data-dir <根目录>/store --socket … --listen off`，推理服务的地址与令牌文件经
-   `AMAI_HOST_INFERENCE` / `AMAI_HOST_INFERENCE_TOKEN_FILE` 传入（`inferenceConfig`）；变体包（`com.amai.app.*`）的凭据存文件；
+   `AMAI_HOST_INFERENCE` / `AMAI_HOST_INFERENCE_TOKEN_FILE` 传入（`inferenceConfig`）；验证用的变体包（`com.amai.app.verify` 等）的凭据存文件；
+   开发变体用钥匙串，前缀经 `AMAI_HOST_KEYRING_PREFIX=com.amai.host.dev` 传入（switch-to-host.md）；
 6. 轮询 `SessionService.Hello` 直到协议版本兼容（`HostHandshake.isCompatible`：Host 的协议版本 ≥ 1，且 Client 的协议版本 ≥ Host 要求的最低版本）；
    60 秒内握不上手就杀掉按崩溃处理；版本不兼容时停掉、不重试；
 7. 失败（程序不在包里、接管失败、数据库被别的进程占用、版本不兼容、serve 连续两次以退出码 2 拒绝启动）时不再重试，菜单里显示
@@ -1869,7 +1870,8 @@ App 退出后对外 MCP 仍然可用：`amai-mcp` 连不上 Host 时按需起一
 
 `HostClient` 的连接池在 Host 重启之后会拿到指向已经不在的进程的连接：复用的连接上出现 `connectionFailed` 时在新连接上重试一次（之前只对 `closed` 重试）。
 
-**位置**（`ManagedHostLayout`，App 与 `amai-mcp` 同一套推导）：数据目录就是 `~/Library/Application Support/Amai/store`（§8.4"不变的东西"）。
+**位置**（`ManagedHostLayout`，App 与 `amai-mcp` 同一套推导）：数据目录就是 `~/Library/Application Support/Amai/store`（§8.4"不变的东西"；
+开发变体是 `Amai-Dev/store`，/tmp 退路是 `/tmp/amai-dev-…`，见 switch-to-host.md）。
 socket 放在数据目录里（`host.sock`、Host 的对外 MCP `host-mcp.sock`、`inference.sock`）；三者里最长的超过 103 字节（`sun_path` 104 字节含结尾的 0）时
 改放 `/tmp/amai-<uid>-<数据目录路径的哈希前 8 位>/`，启动前检查它是当前用户的真目录、权限 0700。`amai-mcp` 在 `managed` 时只用包里与它同目录的
 `amai-host`（解析符号链接），不再找 `PATH`，令牌在 `<数据目录>/mcp-tokens/`。
@@ -1988,6 +1990,10 @@ Host 生成新的身份，设备要重新配对）。提交之前任何一步失
   两个慢查询改用索引、`amai-store` 不再默默打开正式库。`verify-host-adoption.sh` 增加：回滚后 `store/` 里没有 `index/`、`identity/`；
   每个检查点被杀、恢复、再接管之后只剩 1 份接管备份；`amai-store` 的参数检查。
 - 正式数据副本上的演练（验收 ②）与带模型的 Benchmark（验收 ③）在 2026-12-16 补做，结果见阶段 5 的验收表。
+- 实例隔离与切换准备（2026-12-17，[switch-to-host.md](switch-to-host.md)）：开发变体（`com.amai.app.dev`，"Amai Dev"）的数据根、记忆目录、钥匙串前缀
+  （App `com.amai.app.dev`，Host 经新的 `keyring_prefix` / `AMAI_HOST_KEYRING_PREFIX` 用 `com.amai.host.dev`）、socket 的 /tmp 退路、偏好域、日志 subsystem
+  与快捷键都与正式安装分开，全部由 `AmaiInstance` 推导，正式变体逐项不变；`bundle.sh` 缺省打开发变体、不再写 `.build/Amai.app`。
+  切换、回滚与观察期的脚本在 `scripts/switch/`，只用合成数据自测过；日常实例没有切换，正式安装包没有打。
 - 没有做：两个进程的资源基线（验收 ④）、App 在隔离实例里经 GUI 走一遍接管与开关打开时的采集 → 删除 → 重启
   （监管者的端到端由 `HostSupervisorIntegrationTests` 与 `HostOnDemandTests` 覆盖，没有经过 `AppModel`）、推理服务加载模型、正式签名与公证。
 
