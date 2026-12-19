@@ -167,6 +167,10 @@ func toolNames(t *testing.T, result map[string]any) []string {
 	if len(names) != 6 || names[0] != "search_memory" {
 		t.Fatalf("tools: %v", names)
 	}
+	// 严格校验的客户端（Claude Code 2.1.35x）只接受 "public" / "private"；空字符串会让它拒绝整个工具列表。
+	if scope, present := result["cacheScope"]; present && scope != "public" && scope != "private" {
+		t.Fatalf("tools/list cacheScope = %q, want public or private", scope)
+	}
 	return names
 }
 

@@ -119,7 +119,10 @@ func (s *Server) newMCPServer(version string) *mcp.Server {
 		return func(ctx context.Context, method string, request mcp.Request) (mcp.Result, error) {
 			switch method {
 			case "tools/list":
-				return &mcp.ListToolsResult{Tools: tools}, nil
+				// 这里绕过了 SDK 的处理器，也就绕过了它把空的 cacheScope 补成协议缺省值的那一步（Cacheable.normalize）。
+				// 线上格式要求 cacheScope 是 "public" 或 "private"：空字符串会让严格校验的客户端（Claude Code 2.1.35x）
+				// 拒绝整个工具列表。工具目录对所有客户端相同、不含用户数据，用协议的缺省值 "public"；TTL 0 = 每次重新取。
+				return &mcp.ListToolsResult{Tools: tools, Cacheable: mcp.Cacheable{CacheScope: "public"}}, nil
 			case "tools/call":
 				call, ok := request.(*mcp.CallToolRequest)
 				if !ok || call.Params == nil {
