@@ -55,3 +55,6 @@ eval/experiments/**/runs/**/*-dump.jsonl
 eval/benchmark/results/*/details/
 eval/benchmark/datasets/real-world/*
 !eval/benchmark/datasets/real-world/README.md
+
+# Claude Code 的本地状态（子任务工作树、归档）
+.claude/
