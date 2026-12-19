@@ -146,8 +146,12 @@ printf '{"memory":{"root":"%s"},"mcp":{"enabled":false}}' "${TMP}/memory" > "${T
 if python3 - "${MACOS}/amai-mcp" "${TMP}/config.json" "${VERSION}" "${TMP}/store" <<'EOF'
 import json, selectors, subprocess, sys, time
 exe, config, version, store = sys.argv[1:5]
+# 这里测的是带 --store 的进程内路径。显式关掉 hostReadPath：否则本机偏好里已打开的开关（例如日常实例切换到
+# Host 之后的 com.amai.app）会让包里的 amai-mcp 改走 Host 转发，检查结果取决于这台机器的状态。
+import os
+env = dict(os.environ, AMAI_HOST_READ_PATH="0")
 proc = subprocess.Popen([exe, "--config", config, "--store", store], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                        stderr=subprocess.DEVNULL, text=True, bufsize=1)
+                        stderr=subprocess.DEVNULL, text=True, bufsize=1, env=env)
 sel = selectors.DefaultSelector()
 sel.register(proc.stdout, selectors.EVENT_READ)
 
