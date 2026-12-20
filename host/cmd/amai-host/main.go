@@ -132,6 +132,9 @@ func parseFlags(name string, args []string, stderr io.Writer, serve bool, extra 
 // serve 与 adoption 都以它拒绝启动，什么都没有打开。
 const exitLockHeld = 3
 
+// exitLegacyData：没有主数据库，却有 Amai v0.2.x 的旧数据（adoption run）。App 据此提示先安装 v0.3.x 完成迁移。
+const exitLegacyData = 4
+
 func runServe(args []string, stderr io.Writer, getenv func(string) string) int {
 	// --memory-generation 只影响本次进程，不写设置表，也不进配置文件与环境变量：接管演练与截图比对时让 Host 在启动时
 	// 就不生成记忆（不写兜底时间线），之后正常启动的 Host 照设置表运行。

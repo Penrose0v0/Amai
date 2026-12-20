@@ -351,6 +351,17 @@ func Start(ctx context.Context, cfg Config) (*Host, error) {
 	} else {
 		h.refreshBackupPolicy(snap)
 	}
+	// "数据库是记忆的真相"的标记（AmaiDatabase+MemoryTruth.swift）。Host 持有的库一定是真相；全新安装由 Host 建库时
+	// 没有这个标记，而 Host 会往记忆目录导出 Markdown——Swift 的安装状态判定看到"没有标记、目录里有 .md"会当成 v0.2 的旧数据去迁移。
+	// 必须在任何导出之前写好。已有标记时不改（接管来的库保留切换的时刻）。
+	if switched, err := h.Store.MemoryTruthSwitchedAt(ctx); err != nil {
+		return fail(fmt.Errorf("app: read the memory truth marker: %w", err))
+	} else if switched == nil {
+		if err := h.Store.MarkMemoryTruthDatabase(ctx, h.now()); err != nil {
+			return fail(fmt.Errorf("app: write the memory truth marker: %w", err))
+		}
+		h.log.Info("marked the database as the memory truth")
+	}
 	// 2. 墓碑日志的重放检查：Open 已经让日志与墓碑表一致；这里只记下结果（编号，不含时间段）。
 	if latest, err := h.Store.LatestTombstoneSeq(ctx); err != nil {
 		return fail(err)

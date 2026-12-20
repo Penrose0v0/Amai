@@ -123,3 +123,23 @@ func TestAdoption_ImportsSettingsAndSecretsSoGenerationAndAssistantWork(t *testi
 		t.Fatalf("answer %q %v", answer, err)
 	}
 }
+
+// 全新安装：Host 建的库必须带"数据库是记忆的真相"的标记，否则 Swift 的安装状态判定会把 Host 导出的 Markdown
+// 当成 v0.2 的旧数据去迁移。已有的标记（接管来的库的切换时刻）不被改写。
+func TestStart_MarksAFreshDatabaseAsTheMemoryTruth(t *testing.T) {
+	th := startHost(t, nil)
+	first, err := th.host.Store.MemoryTruthSwitchedAt(ctxBg)
+	if err != nil || first == nil {
+		t.Fatalf("marker %v %v", first, err)
+	}
+	dir := th.dir
+	if err := th.host.Shutdown(ctxBg); err != nil {
+		t.Fatal(err)
+	}
+	th.host = nil
+	again := startHost(t, func(cfg *Config) { cfg.DataDir = dir })
+	second, err := again.host.Store.MemoryTruthSwitchedAt(ctxBg)
+	if err != nil || second == nil || !second.Equal(*first) {
+		t.Fatalf("marker changed: %v → %v (%v)", first, second, err)
+	}
+}

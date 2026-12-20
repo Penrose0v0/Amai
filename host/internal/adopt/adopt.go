@@ -66,6 +66,10 @@ var ErrInUse = errors.New("adopt: the database is in use by another process; qui
 // ErrNotEnoughSpace：磁盘空间不够做快照与演练。
 var ErrNotEnoughSpace = errors.New("adopt: not enough free disk space for the backup and the rehearsal")
 
+// ErrLegacyData：没有主数据库，却有 v0.2.x 的旧数据（Markdown 记忆或旧的抽取结果）。Host 不迁移它们：
+// 必须先安装 v0.3.x，由它在应用内完成迁移，再升级。没有做任何改动。
+var ErrLegacyData = errors.New("adopt: data from Amai v0.2.x was found and there is no database; install Amai v0.3.x first to migrate it")
+
 // Outcome 是一次 Run 的结局。
 type Outcome string
 
@@ -244,6 +248,12 @@ func Run(ctx context.Context, opts Options) (Report, error) {
 	case store.LineageAbsent:
 		// 全新安装：没有东西要接管。日志记成已提交（没有备份），之后的回滚只能撤回 schema。
 		if !ok || journal.State != StateCommitted {
+			// 没有数据库、却有 v0.2.x 的旧数据：Host 不实现 v0.2 的迁移（§8.4 的升级路径约束），必须先装 v0.3.x 完成迁移。
+			// 在这里建库会让旧记忆与 Host 的导出混在同一个目录里，所以什么都不建、不动，交给调用方说明。
+			if legacy := r.legacyData(); legacy.present() {
+				r.log.Warn("legacy (v0.2.x) data found and no database; refusing", "memory_files", legacy.MemoryFiles, "extracted_days", legacy.ExtractedDays)
+				return report, fmt.Errorf("%w (%d memory files, %d extracted days)", ErrLegacyData, legacy.MemoryFiles, legacy.ExtractedDays)
+			}
 			// 新建数据库并写入设置：与接管时同一套导入（config.json 有就读它，没有就是 Swift 的缺省值——本机模型标签、
 			// 记忆目录作为导出目录等）。否则全新安装的 Host 设置表是空的，本机模型标签为空、不往记忆目录导出。
 			if err := os.MkdirAll(opts.DataDir, 0o700); err != nil {

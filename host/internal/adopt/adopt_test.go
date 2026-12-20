@@ -509,6 +509,49 @@ func TestRun_FreshInstallTakesTheAppConfig(t *testing.T) {
 	}
 }
 
+// v0.2.x 的旧数据（Markdown 记忆、旧的抽取结果）而没有数据库：拒绝，不建库、不写日志、不动旧数据（Host 不实现 v0.2 的迁移）。
+func TestRun_RefusesLegacyDataWithoutADatabase(t *testing.T) {
+	cases := map[string]func(root, memory string){
+		"markdown memory": func(root, memory string) { writeFile(t, filepath.Join(memory, "work.md"), "# 工作\n") },
+		"nested markdown": func(root, memory string) { writeFile(t, filepath.Join(memory, "daily", "2026-10-19.md"), "- x\n") },
+		"extracted days": func(root, memory string) {
+			writeFile(t, filepath.Join(root, "extracted", "2026-10-19", "segments.json"), "[]")
+		},
+	}
+	for name, seed := range cases {
+		t.Run(name, func(t *testing.T) {
+			root := t.TempDir()
+			memory := filepath.Join(root, "memory")
+			writeFile(t, filepath.Join(root, "config.json"), `{"memory": {"root": "`+memory+`"}}`)
+			seed(root, memory)
+			dir := filepath.Join(root, "store")
+			report, err := Run(ctxBg, Options{DataDir: dir, SwiftRoot: root})
+			if !errors.Is(err, ErrLegacyData) || report.Outcome != "" {
+				t.Fatalf("%+v %v", report, err)
+			}
+			if _, err := os.Stat(filepath.Join(dir, store.DatabaseFileName)); !errors.Is(err, os.ErrNotExist) {
+				t.Fatalf("a database was created: %v", err)
+			}
+			if _, ok, _ := ReadJournal(dir); ok {
+				t.Fatal("a journal was written")
+			}
+		})
+	}
+	// 隐藏文件、空的 extracted/ 与没有 segments.json 的日期目录不算旧数据（应用每次启动都会建空的 extracted/）。
+	t.Run("not legacy", func(t *testing.T) {
+		root := t.TempDir()
+		memory := filepath.Join(root, "memory")
+		writeFile(t, filepath.Join(root, "config.json"), `{"memory": {"root": "`+memory+`"}}`)
+		writeFile(t, filepath.Join(memory, ".obsidian", "notes.md"), "x")
+		writeFile(t, filepath.Join(memory, "README.txt"), "x")
+		writeFile(t, filepath.Join(root, "extracted", "2026-10-19", "frames.json"), "[]")
+		report, err := Run(ctxBg, Options{DataDir: filepath.Join(root, "store"), SwiftRoot: root})
+		if err != nil || report.Outcome != OutcomeFresh {
+			t.Fatalf("%+v %v", report, err)
+		}
+	})
+}
+
 // 有其他进程打开着数据库（这里是 sqlite3 命令行，代表 Swift 应用或进程内模式的 amai-mcp）：拒绝，不做任何改动。
 func TestRun_RefusesWhileAnotherProcessHasTheDatabaseOpen(t *testing.T) {
 	sqlite, err := exec.LookPath("sqlite3")

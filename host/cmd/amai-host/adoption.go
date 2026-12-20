@@ -96,6 +96,8 @@ func runAdoption(args []string, stdout, stderr io.Writer, getenv func(string) st
 			fmt.Fprintln(stderr, "amai-host adoption: 数据库正被其他进程使用（Amai 应用、进程内模式的 amai-mcp，或者 Host 正在运行）。先退出它们。没有做任何改动。")
 		case errors.Is(err, adopt.ErrNotEnoughSpace):
 			fmt.Fprintf(stderr, "amai-host adoption: %v。没有做任何改动。\n", err)
+		case errors.Is(err, adopt.ErrLegacyData):
+			fmt.Fprintf(stderr, "amai-host adoption: 发现 Amai v0.2.x 的旧数据，而没有主数据库（%v）。先安装 Amai v0.3.x 完成迁移，再升级。没有做任何改动。\n", err)
 		default:
 			fmt.Fprintf(stderr, "amai-host adoption %s: %v\n", sub, err)
 		}
@@ -104,6 +106,9 @@ func runAdoption(args []string, stdout, stderr io.Writer, getenv func(string) st
 		}
 		if errors.Is(err, adopt.ErrInUse) {
 			return exitLockHeld
+		}
+		if errors.Is(err, adopt.ErrLegacyData) {
+			return exitLegacyData
 		}
 		return 1
 	}
