@@ -9,29 +9,29 @@ import Foundation
 /// 不打开 SQLite，不创建 `AmaiDatabase` 或任何索引；预览目录只用来放走查的输出与（预览模式下的）其他临时文件。
 /// 启动时用 `PreviewSeed` 生成合成数据，在预览里做的修改（新建、编辑、删除、调整等级、删除时间段……）
 /// 只在这次启动里有效，**退出后不保留**。
-actor PreviewFixture {
+public actor PreviewFixture {
     private var data: PreviewData
     /// 解码、缩小之后的图像：界面会反复要同一张缩略图，每次都从 HEIC 解码太慢。有上限。
     private var images: [String: CGImage] = [:]
     private var imageOrder: [String] = []
     private static let imageCacheLimit = 48
 
-    init(_ data: PreviewData = PreviewData()) {
+    public init(_ data: PreviewData = PreviewData()) {
         self.data = data
     }
 
     /// 换上生成好的合成数据。
-    func replace(with data: PreviewData) {
+    public func replace(with data: PreviewData) {
         self.data = data
         images = [:]
         imageOrder = []
     }
 
-    func read<T: Sendable>(_ body: @Sendable (PreviewData) throws -> T) rethrows -> T {
+    public func read<T: Sendable>(_ body: @Sendable (PreviewData) throws -> T) rethrows -> T {
         try body(data)
     }
 
-    func write<T: Sendable>(_ body: @Sendable (inout PreviewData) throws -> T) rethrows -> T {
+    public func write<T: Sendable>(_ body: @Sendable (inout PreviewData) throws -> T) rethrows -> T {
         try body(&data)
     }
 
@@ -56,13 +56,13 @@ actor PreviewFixture {
 
     // MARK: - 走查用
 
-    func observation(id: String) -> ObservationDetail? { data.observation(id: id) }
+    public func observation(id: String) -> ObservationDetail? { data.observation(id: id) }
 
-    func memory(id: String) -> MemoryRecord? { data.memory(id: id) }
+    public func memory(id: String) -> MemoryRecord? { data.memory(id: id) }
 
-    func syncAssistantGrants(_ access: AssistantAccess) { data.syncAssistantGrants(access) }
+    public func syncAssistantGrants(_ access: AssistantAccess) { data.syncAssistantGrants(access) }
 
-    func statistics() -> StoreStatistics { data.statistics() }
+    public func statistics() -> StoreStatistics { data.statistics() }
 }
 
 // MARK: - 界面的数据源
@@ -70,7 +70,7 @@ actor PreviewFixture {
 extension PreviewFixture {
     /// 主窗口的记忆、活动与人物。界面以用户本人的身份读写；"识别人物"由 App 接上（预览里是不调用模型的替身）。
     /// 导出 Markdown 与 JSON 要读主数据库，预览里没有：报"数据库不可用"。
-    nonisolated func memoryManagementEnvironment(
+    public nonisolated func memoryManagementEnvironment(
         reservedExportDirectories: [URL] = [], openEvidence: (@MainActor @Sendable (EvidenceDestination) -> Void)? = nil
     ) -> MemoryManagementEnvironment {
         var env = MemoryManagementEnvironment.unavailable(.unusable, isPreview: false)
@@ -178,7 +178,7 @@ extension PreviewFixture {
     }
 
     /// 主窗口"屏幕记录"页。删除时间段只删这份内存数据（预览里没有原始缓冲与助手的检索索引）。
-    nonisolated func observationBrowserEnvironment() -> ObservationBrowserEnvironment {
+    public nonisolated func observationBrowserEnvironment() -> ObservationBrowserEnvironment {
         ObservationBrowserEnvironment(
             search: { query in await self.read { $0.searchObservations(query) } },
             detail: { id in await self.read { $0.observation(id: id) } },
@@ -203,7 +203,7 @@ extension PreviewFixture {
     }
 
     /// 设置窗口"隐私"页：授权与统计来自这份数据，保留期限与引擎相关的设置由 App 传入。
-    nonisolated func privacySettingsEnvironment(
+    public nonisolated func privacySettingsEnvironment(
         loadTextRetentionDays: @escaping @Sendable () async throws -> Int?,
         saveTextRetentionDays: @escaping @Sendable (Int?) async throws -> Void,
         memoryEngine: @escaping @Sendable () async -> MemoryEngineKind?,

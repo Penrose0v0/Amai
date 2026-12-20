@@ -10,7 +10,7 @@ private func memory(
     _ id: String, _ category: String, _ section: String?, _ text: String = "x", status: MemoryStatus = .active,
     created: TimeInterval = 0, updated: TimeInterval? = nil, position: Int = 0, attributes: [String: String] = [:], days: [String] = []
 ) -> MemoryRecord {
-    MemoryRecord(
+    .restored(
         id: id, category: category, section: section, text: text, attributes: attributes, sourceDays: days, position: position,
         status: status, mergedInto: nil, origin: "agent:run", confirmedAt: nil, userEditedAt: nil, privacyLevel: .personal,
         privacyBasis: nil, createdAt: Scene.time(created), updatedAt: Scene.time(updated ?? created)
@@ -38,7 +38,7 @@ struct MemoryOrganizerTests {
         #expect(MemoryOrganizer.language(for: Locale(identifier: "ja_JP")) == .ja)
         #expect(MemoryOrganizer.language(for: Locale(identifier: "fr")) == .zhHans)
         #expect(MemoryOrganizer.categories == ["general", "work", "social", "goals", "health", "finance"])
-        #expect(Set(MemoryOrganizer.categories) == Set(AmaiDatabase.memoryCategories))
+        #expect(Set(MemoryOrganizer.categories) == Set(MemoryCategory.topicNames))
     }
 
     @Test("work is grouped by project: the most recently changed project first, newest entry first")
@@ -242,7 +242,7 @@ struct ActivityDayStatusTests {
 struct MainWindowModelTests {
     private func main(_ scene: Scene, probe: EvidenceProbe? = nil) -> MainWindowModel {
         MainWindowModel(
-            activity: scene.activityModel(opened: probe), memory: scene.memoryModel(opened: probe), screen: ObservationUIFixture.model(scene.database)
+            activity: scene.activityModel(opened: probe), memory: scene.memoryModel(opened: probe), screen: ObservationUIFixture.model(scene.store)
         )
     }
 

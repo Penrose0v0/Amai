@@ -78,14 +78,17 @@ struct ActivityPageModelTests {
         #expect(edited.privacyLevel == levelBefore && edited.privacyBasis == .inherited)
 
         // 之后的自动整理只能延长时间、补充来源，标题保持用户的版本，也不能删除它。
-        let outcome = try await scene.database.upsertActivity(
-            ActivityWrite(id: scene.a1, day: Scene.today, start: Scene.time(-3600), end: Scene.time(-1700), title: "Agent 的标题",
-                          summary: "", category: "coding", privacy: .inherited(floor: .none)),
-            by: Scene.run
-        )
+        let a1 = scene.a1
+        let outcome = try await scene.store.write { data in
+            try data.upsertActivity(
+                ActivityWrite(id: a1, day: Scene.today, start: Scene.time(-3600), end: Scene.time(-1700), title: "Agent 的标题",
+                              summary: "", category: "coding", privacy: .inherited(floor: .none)),
+                by: Scene.run
+            )
+        }
         guard case .userEditKept = outcome else { throw ObservationUITestFailure() }
-        #expect(try await scene.database.activity(id: scene.a1, as: .owner)?.title == "实现窗口截图采集")
-        await #expect(throws: StoreError.self) { try await scene.database.deleteActivity(id: scene.a1, by: Scene.run) }
+        #expect(await scene.activity(scene.a1)?.title == "实现窗口截图采集")
+        await #expect(throws: StoreError.self) { try await scene.store.write { try $0.deleteActivity(id: a1, by: Scene.run) } }
     }
 
     @Test("activity editor validation: empty title, end before start; moving to another day is reported")
@@ -123,15 +126,16 @@ struct ActivityPageModelTests {
         #expect(prompt == .activity(id: scene.a1, title: "实现截图采集"))
         #expect(prompt.message.contains("来源已删除"))
         model.cancelDeletion()
-        #expect(try await scene.database.activity(id: scene.a1, as: .owner) != nil)
+        #expect(await scene.activity(scene.a1) != nil)
 
         model.requestDeleteSelection()
         await model.confirmDeletion()
         #expect(model.actionError == nil)
         #expect(model.activities.map(\.id) == [scene.a2])
         #expect(model.selection == nil)
-        #expect(try await scene.database.activity(id: scene.a1, as: .owner) == nil)
-        let links = try #require(try await scene.database.evidence(of: .memory(scene.m1), as: .owner)).links
+        #expect(await scene.activity(scene.a1) == nil)
+        let m1 = scene.m1
+        let links = try #require(await scene.store.read { $0.evidence(of: .memory(m1)) }).links
         #expect(links.first { $0.target == .activity(scene.a1) }?.state == .sourceDeleted)
         #expect(try await scene.memory(scene.m1) != nil)
     }
@@ -192,7 +196,7 @@ struct ActivityPageModelTests {
         #expect(id == created.id)
         await model.confirmDeletion()
         #expect(model.userNotes.map(\.id) == [scene.note])
-        #expect(try await scene.database.notes(scope: .day(Scene.today), as: .owner).count == 2)
+        #expect(await scene.store.read { $0.notes(scope: .day(Scene.today)) }.count == 2)
     }
 
     @Test("before the switch the activity page is read-only")
@@ -223,9 +227,9 @@ struct ActivityPageModelTests {
         await model.saveNoteEditor()
         #expect(model.noteEditor?.error == .readOnly)
 
-        let a1 = try #require(try await scene.database.activity(id: scene.a1, as: .owner))
+        let a1 = try #require(await scene.activity(scene.a1))
         #expect(a1.title == "实现截图采集" && a1.userEditedAt == nil && a1.privacyBasis == .inherited)
-        #expect(try await scene.database.notes(scope: .day(Scene.today), as: .owner).count == 2)
+        #expect(await scene.store.read { $0.notes(scope: .day(Scene.today)) }.count == 2)
     }
 
     @Test("store failures show an explanation instead of crashing")

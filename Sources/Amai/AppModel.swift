@@ -15,6 +15,7 @@ import AmaiHostReadPath
 import AmaiHostSupervisor
 import AmaiMemoryUI
 import AmaiPerception
+import AmaiPreviewStore
 import AmaiSealing
 import AmaiUpgrade
 import AppKit

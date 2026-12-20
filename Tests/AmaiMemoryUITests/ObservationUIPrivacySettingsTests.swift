@@ -1,24 +1,36 @@
 import AmaiCore
 import AmaiModels
+import AmaiPreviewStore
 import Foundation
 import Testing
 @testable import AmaiMemoryUI
 
 private typealias Fixture = ObservationUIFixture
 
+/// 直接在授权表里给 claude-desktop 写一条授权（相当于从前直接调用主数据库）。
+private func grant(
+    _ store: PreviewFixture, _ scope: AccessScope, _ level: PrivacyLevel, sensitiveConfirmed: Bool = false
+) async throws {
+    try await store.write {
+        try $0.setGrant(
+            principal: .external("mcp:claude-desktop"), scope: scope, maxLevel: level, sensitiveConfirmed: sensitiveConfirmed, allowsImages: false
+        )
+    }
+}
+
 @Suite("Privacy settings · grants")
 @MainActor
 struct ObservationUIGrantTests {
     private let client = AccessPrincipal.external("mcp:claude-desktop")
 
-    @Test("with no grants an external principal reads nothing; adding one opens exactly that scope and level")
+    // 授权在读取时的执行（没有授权读不到、只读得到上限以内的内容）由 Hub 负责，在 Hub 的测试里检查；这里只检查界面写下的授权。
+    @Test("with no grants nothing is listed; adding one stores exactly that scope and level")
     func addGrant() async throws {
-        let database = try await Fixture.seeded()
-        let model = PrivacySettingsModel(env: Fixture.settingsEnvironment(database))
+        let store = try await Fixture.seeded()
+        let model = PrivacySettingsModel(env: Fixture.settingsEnvironment(store))
         await model.load()
         #expect(model.phase == .loaded)
         #expect(model.grants.isEmpty)
-        await #expect(throws: StoreError.self) { try await database.searchObservations(ObservationQuery(), as: client) }
 
         model.beginAdd()
         let initial = try #require(model.draft)
@@ -33,17 +45,14 @@ struct ObservationUIGrantTests {
         #expect(model.draft == nil)
         #expect(model.draftError == nil)
         #expect(model.grants == [AccessGrant(principal: "external:mcp:claude-desktop", scope: "observation", maxLevel: .personal)])
-        #expect(try await database.grants() == model.grants)
-        // 这个主体现在能读到不超过 L1 的内容，读不到 L2、L3 与未分类的块。
-        let detail = try #require(try await database.observation(id: "xcode-3", as: client))
-        #expect(detail.blocks.map(\.text) == ["func captureFrame() 实现截图"])
+        #expect(await store.read { $0.grants() } == model.grants)
         #expect(PrivacySettingsView.summary(model.grants[0]).contains(PrivacyLabels.name(.personal)))
     }
 
     @Test("granting L2 to an external principal needs its own confirmation; cancelling stores nothing")
     func sensitiveConfirmation() async throws {
-        let database = try await Fixture.seeded()
-        let model = PrivacySettingsModel(env: Fixture.settingsEnvironment(database))
+        let store = try await Fixture.seeded()
+        let model = PrivacySettingsModel(env: Fixture.settingsEnvironment(store))
         await model.load()
         model.beginAdd()
         model.updateDraft {
@@ -54,12 +63,12 @@ struct ObservationUIGrantTests {
         await model.saveDraft()
         #expect(model.awaitingSensitiveConfirmation)
         #expect(model.draft != nil)
-        #expect(try await database.grants().isEmpty)
+        #expect(await store.read { $0.grants() }.isEmpty)
 
         // 取消确认：没有写入。没有经过确认直接调用确认：也没有写入。
         model.cancelSensitiveConfirmation()
         await model.confirmSensitiveGrant()
-        #expect(try await database.grants().isEmpty)
+        #expect(await store.read { $0.grants() }.isEmpty)
 
         // 等待确认时改了草稿：确认作废。
         await model.saveDraft()
@@ -67,24 +76,22 @@ struct ObservationUIGrantTests {
         model.updateDraft { $0.allowsImages = true }
         #expect(!model.awaitingSensitiveConfirmation)
         await model.confirmSensitiveGrant()
-        #expect(try await database.grants().isEmpty)
+        #expect(await store.read { $0.grants() }.isEmpty)
 
         await model.saveDraft()
         await model.confirmSensitiveGrant()
         #expect(model.draft == nil)
-        #expect(try await database.grants() == [
+        #expect(await store.read { $0.grants() } == [
             AccessGrant(principal: "external:mcp:claude-desktop", scope: "observation", maxLevel: .sensitive, sensitiveConfirmed: true, allowsImages: true),
         ])
-        let detail = try #require(try await database.observation(id: "xcode-3", as: client))
-        #expect(detail.blocks.map(\.privacyLevel) == [.personal, .sensitive])
         #expect(PrivacySettingsGrantEditor.sensitiveWarning(GrantDraft(editing: model.grants[0])).contains("external:mcp:claude-desktop"))
     }
 
     @Test("editing: lowering from L2 drops the confirmation; an already confirmed L2 grant is not asked again")
     func edit() async throws {
-        let database = try await Fixture.seeded()
-        try await database.setGrant(principal: client, scope: .observation, maxLevel: .sensitive, sensitiveConfirmed: true)
-        let model = PrivacySettingsModel(env: Fixture.settingsEnvironment(database))
+        let store = try await Fixture.seeded()
+        try await grant(store, .observation, .sensitive, sensitiveConfirmed: true)
+        let model = PrivacySettingsModel(env: Fixture.settingsEnvironment(store))
         await model.load()
         let grant = try #require(model.grants.first)
 
@@ -116,8 +123,8 @@ struct ObservationUIGrantTests {
 
     @Test("levels above L2 cannot be granted to an external agent: the database refuses and the editor shows why")
     func restrictedIsRefused() async throws {
-        let database = try await Fixture.seeded()
-        let model = PrivacySettingsModel(env: Fixture.settingsEnvironment(database))
+        let store = try await Fixture.seeded()
+        let model = PrivacySettingsModel(env: Fixture.settingsEnvironment(store))
         await model.load()
         // 界面的选项只到 L2：L3（以及存储层加上之后的 L4）不在其中。
         #expect(PrivacyLabels.grantable.map(\.rawValue) == [0, 1, 2])
@@ -136,17 +143,19 @@ struct ObservationUIGrantTests {
             for: StoreError.invalidGrant(""), level: .restricted, principal: client
         ))
         #expect(model.draftError?.contains("L2") == true)
-        #expect(try await database.grants().isEmpty)
+        #expect(await store.read { $0.grants() }.isEmpty)
         #expect(!model.isSaving)
     }
 
     @Test("a backend refusal of an unconfirmed L2 grant is explained instead of being swallowed")
     func unconfirmedSensitiveIsRefused() async throws {
-        let database = try await Fixture.seeded()
-        var env = Fixture.settingsEnvironment(database)
+        let store = try await Fixture.seeded()
+        var env = Fixture.settingsEnvironment(store)
         // 一个有缺陷的装配：把确认标记丢掉了。后端仍然拒绝，界面仍然要把拒绝呈现出来。
         env.setGrant = { principal, scope, level, _, images in
-            try await database.setGrant(principal: principal, scope: scope, maxLevel: level, sensitiveConfirmed: false, allowsImages: images)
+            try await store.write {
+                try $0.setGrant(principal: principal, scope: scope, maxLevel: level, sensitiveConfirmed: false, allowsImages: images)
+            }
         }
         let model = PrivacySettingsModel(env: env)
         await model.load()
@@ -161,30 +170,30 @@ struct ObservationUIGrantTests {
             for: StoreError.invalidGrant(""), level: .sensitive, principal: client
         ))
         #expect(model.draft != nil)
-        #expect(try await database.grants().isEmpty)
+        #expect(await store.read { $0.grants() }.isEmpty)
     }
 
-    @Test("revoking removes the grant and the principal is denied again")
+    // 撤销之后读取被拒绝由 Hub 执行（见 Hub 的测试）；这里检查授权确实从授权表里删掉了。
+    @Test("revoking removes the grant from the grant table")
     func revoke() async throws {
-        let database = try await Fixture.seeded()
-        try await database.setGrant(principal: client, scope: .observation, maxLevel: .personal)
-        try await database.setGrant(principal: client, scope: .memory("work"), maxLevel: .shareable)
-        let model = PrivacySettingsModel(env: Fixture.settingsEnvironment(database))
+        let store = try await Fixture.seeded()
+        try await grant(store, .observation, .personal)
+        try await grant(store, .memory("work"), .shareable)
+        let model = PrivacySettingsModel(env: Fixture.settingsEnvironment(store))
         await model.load()
         #expect(model.grants.count == 2)
-        #expect(try await !database.searchObservations(ObservationQuery(), as: client).isEmpty)
 
         await model.revoke(try #require(model.grants.first { $0.scope == "observation" }))
         #expect(model.grants.map(\.scope) == ["memory:work"])
         #expect(model.listError == nil)
-        await #expect(throws: StoreError.self) { try await database.searchObservations(ObservationQuery(), as: client) }
+        #expect(await store.read { $0.grants() }.map(\.scope) == ["memory:work"])
     }
 
     @Test("names are validated, pasted identifiers are normalised and duplicates are refused")
     func names() async throws {
-        let database = try await Fixture.seeded()
-        try await database.setGrant(principal: client, scope: .observation, maxLevel: .personal)
-        let model = PrivacySettingsModel(env: Fixture.settingsEnvironment(database))
+        let store = try await Fixture.seeded()
+        try await grant(store, .observation, .personal)
+        let model = PrivacySettingsModel(env: Fixture.settingsEnvironment(store))
         await model.load()
 
         model.beginAdd()
@@ -202,7 +211,7 @@ struct ObservationUIGrantTests {
         // 这个主体在感知数据上已经有授权：新增会悄悄覆盖它，所以拒绝。
         await model.saveDraft()
         #expect(model.draftError != nil)
-        #expect(try await database.grants().count == 1)
+        #expect(await store.read { $0.grants() }.count == 1)
 
         model.updateDraft {
             $0.kind = .otherExternal
@@ -220,9 +229,9 @@ struct ObservationUIGrantTests {
 
     @Test("grants for a memory topic are stored without images; the assistant's grants are listed separately, read-only")
     func memoryScopeAndAssistant() async throws {
-        let database = try await Fixture.seeded()
-        try await database.syncAssistantGrants(AssistantAccess([.memory("work"): .personal, .observation: .shareable]))
-        let model = PrivacySettingsModel(env: Fixture.settingsEnvironment(database))
+        let store = try await Fixture.seeded()
+        await store.syncAssistantGrants(AssistantAccess([.memory("work"): .personal, .observation: .shareable]))
+        let model = PrivacySettingsModel(env: Fixture.settingsEnvironment(store))
         await model.load()
         model.beginAdd()
         model.updateDraft {
@@ -243,11 +252,11 @@ struct ObservationUIGrantTests {
 
     @Test("only external agents are managed here: other records in the grant table are listed but cannot be edited or revoked")
     func otherRecords() async throws {
-        let database = try await Fixture.seeded()
+        let store = try await Fixture.seeded()
         // 授权表里不属于外部 Agent 的记录：Amai 自己的云端引擎的授权。
-        try await database.authorizeCloudEngine("summarizer")
-        try await database.setGrant(principal: client, scope: .observation, maxLevel: .personal)
-        let model = PrivacySettingsModel(env: Fixture.settingsEnvironment(database))
+        await store.write { $0.authorizeCloudEngine("summarizer") }
+        try await grant(store, .observation, .personal)
+        let model = PrivacySettingsModel(env: Fixture.settingsEnvironment(store))
         await model.load()
         #expect(model.agentGrants.map(\.principal) == ["external:mcp:claude-desktop"])
         #expect(model.otherGrants.map(\.principal) == ["engine:summarizer"])
@@ -257,7 +266,7 @@ struct ObservationUIGrantTests {
         #expect(model.draft == nil)
         await model.revoke(other)
         #expect(model.listError != nil)
-        #expect(try await database.grants().count == 2)
+        #expect(await store.read { $0.grants() }.count == 2)
     }
 
     @Test("the memory engine is described read-only; sending images to a cloud engine is off by default and saved when switched")
@@ -392,8 +401,8 @@ struct ObservationUIGrantTests {
 struct ObservationUISettingsStateTests {
     @Test("the storage overview reports counts per level and unclassified blocks")
     func statistics() async throws {
-        let database = try await Fixture.seeded()
-        let model = PrivacySettingsModel(env: Fixture.settingsEnvironment(database))
+        let store = try await Fixture.seeded()
+        let model = PrivacySettingsModel(env: Fixture.settingsEnvironment(store))
         await model.load()
         let stats = try #require(model.statistics)
         #expect(stats.observations == 9)
@@ -401,7 +410,8 @@ struct ObservationUISettingsStateTests {
         #expect(stats.blocks == 10)
         #expect(stats.blocksByLevel == [2, 4, 2, 1, 0])
         #expect(stats.unclassifiedBlocks == 1)
-        #expect(stats.fileBytes == nil)
+        // 内存里没有数据库文件：占用空间按文字与图像的字节数计。
+        #expect(stats.fileBytes == stats.blockBytes + stats.imageBytes)
     }
 
     @Test("an unusable database is shown as an error, while retention (kept in the config file) still works")
@@ -424,9 +434,9 @@ struct ObservationUISettingsStateTests {
 
     @Test("a failed revoke is reported and the grant stays listed")
     func revokeFailure() async throws {
-        let database = try await Fixture.seeded()
-        try await database.setGrant(principal: .external("mcp:claude-desktop"), scope: .observation, maxLevel: .personal)
-        var env = Fixture.settingsEnvironment(database)
+        let store = try await Fixture.seeded()
+        try await grant(store, .observation, .personal)
+        var env = Fixture.settingsEnvironment(store)
         env.removeGrant = { _, _ in throw ObservationUITestFailure() }
         let model = PrivacySettingsModel(env: env)
         await model.load()
@@ -506,8 +516,8 @@ struct ObservationUISettingsStateTests {
         #expect(!model.isSavingRetention)
 
         // 配置读不出来：显示错误，不显示成"永久保留"。
-        let unreadable = PrivacySettingsModel(env: .database(
-            try await Fixture.seeded(), loadTextRetentionDays: { throw ObservationUITestFailure() }, saveTextRetentionDays: { _ in },
+        let unreadable = PrivacySettingsModel(env: try await Fixture.seeded().privacySettingsEnvironment(
+            loadTextRetentionDays: { throw ObservationUITestFailure() }, saveTextRetentionDays: { _ in }, memoryEngine: { nil },
             loadCloudEngineImages: { throw ObservationUITestFailure() }, saveCloudEngineImages: { _ in }
         ))
         await unreadable.load()

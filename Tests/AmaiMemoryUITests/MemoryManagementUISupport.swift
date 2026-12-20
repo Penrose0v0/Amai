@@ -1,5 +1,6 @@
 import AmaiCore
 import AmaiModels
+import AmaiPreviewStore
 import Foundation
 import os
 import Testing
@@ -16,8 +17,10 @@ import Testing
 /// - 记忆 M3 财务/收入「11 月工资 30000 元」（用户写的，L2，字段 amount / currency）；
 /// - 记忆 M4 目标「每天跑步 5 公里」（Agent 写的，已撤下）；
 /// - 今天的用户笔记一条、日终摘要一条。
-struct MemoryUIScene {
-    let database: AmaiDatabase
+///
+/// 数据在 `PreviewData` 里（写入规则照着已移除的 Swift 主数据库），`store` 把它接到界面的环境上。
+struct MemoryUIScene: Sendable {
+    let store: PreviewFixture
     let a1: String
     let a2: String
     let m1: String
@@ -37,11 +40,11 @@ struct MemoryUIScene {
     static func time(_ offset: TimeInterval) -> Date { ObservationUIFixture.time(offset) }
 
     static func make() async throws -> MemoryUIScene {
-        let database = try await ObservationUIFixture.seeded()
+        var data = try ObservationUIFixture.seededData()
         let migration = DerivedPrivacy.fixed(PrivacyVerdict(level: .personal, basis: .rule("migration")))
-        let blockId = try #require(try await database.observation(id: "xcode-1", as: .owner)?.blocks.first?.id)
+        let blockId = try #require(data.observation(id: "xcode-1")?.blocks.first?.id)
 
-        let a1 = try #require(try await database.upsertActivity(
+        let a1 = try #require(try data.upsertActivity(
             ActivityWrite(
                 day: today, start: time(-3600), end: time(-1800), title: "实现截图采集", summary: "在 Xcode 里写 captureFrame",
                 category: "coding", apps: ["com.apple.dt.Xcode"], confidence: 0.82,
@@ -49,7 +52,7 @@ struct MemoryUIScene {
             ),
             links: [LinkWrite(.observation("xcode-1"))], by: run
         ).id)
-        let a2 = try #require(try await database.upsertActivity(
+        let a2 = try #require(try data.upsertActivity(
             ActivityWrite(
                 day: today, start: time(-7200), end: time(-6600), title: "阅读东京天气", summary: "", category: "browsing",
                 confidence: 0.6, privacy: migration
@@ -57,45 +60,45 @@ struct MemoryUIScene {
             by: .system("legacy:extraction")
         ).id)
 
-        let m1 = try await database.createMemory(
+        let m1 = try data.createMemory(
             MemoryWrite(category: "work", section: "Amai", text: "正在开发 Amai 的截图采集", sourceDays: [today],
                         privacy: .inherited(floor: PrivacyFloor(level: .personal))),
             links: [LinkWrite(.activity(a1)), LinkWrite(.block(blockId)), LinkWrite(.observation("safari-1"), role: .coverage)],
             by: run
         ).id
-        let m5 = try await database.createMemory(
+        let m5 = try data.createMemory(
             MemoryWrite(category: "work", section: "Amai", text: "在做一个截图工具", privacy: .inherited(floor: PrivacyFloor(level: .personal))),
             by: run
         ).id
-        try await database.mergeMemories(keeping: m1, merging: [m5], by: run)
-        let m2 = try await database.createMemory(
+        try data.mergeMemories(keeping: m1, merging: [m5], by: run)
+        let m2 = try data.createMemory(
             MemoryWrite(category: "general", section: "个人偏好", text: "喜欢在早上写代码", sourceDays: ["2026-10-17"], privacy: migration),
             by: .importer
         ).id
-        let m3 = try await database.createMemory(
+        let m3 = try data.createMemory(
             MemoryWrite(category: "finance", section: "收入", text: "11 月工资 30000 元", attributes: ["amount": "30000", "currency": "CNY"],
                         privacy: .fixed(PrivacyVerdict(level: .sensitive, basis: .user))),
             by: .user
         ).id
-        let m4 = try await database.createMemory(
+        let m4 = try data.createMemory(
             MemoryWrite(category: "goals", text: "每天跑步 5 公里", privacy: .inherited(floor: PrivacyFloor(level: .personal))), by: run
         ).id
-        try await database.retireMemory(id: m4, by: run)
+        try data.retireMemory(id: m4, by: run)
 
-        let note = try await database.createNote(
+        let note = try data.createNote(
             scope: .day(today), body: "今天和小林约了周五吃饭\n", privacy: PrivacyVerdict(level: .personal, basis: .user), by: .user
         )
-        let digest = try await database.createNote(
+        let digest = try data.createNote(
             scope: .day(today), body: "活跃 6 小时，主要在写代码。", privacy: PrivacyVerdict(level: .personal, basis: .rule("migration")),
             by: .importedDigest
         )
 
         // 删除 safari-1 被记录的那一刻：M1 还有其他关键证据，保留下来，指向它的关联成为"来源已删除"。
         let moment = time(-7200)
-        _ = try await database.erase(from: moment.addingTimeInterval(-0.0005), to: moment.addingTimeInterval(0.0005))
+        data.erase(from: moment.addingTimeInterval(-0.0005), to: moment.addingTimeInterval(0.0005))
 
         return MemoryUIScene(
-            database: database, a1: a1, a2: a2, m1: m1, m2: m2, m3: m3, m4: m4, m5: m5, note: note, digest: digest, blockId: blockId
+            store: PreviewFixture(data), a1: a1, a2: a2, m1: m1, m2: m2, m3: m3, m4: m4, m5: m5, note: note, digest: digest, blockId: blockId
         )
     }
 
@@ -106,10 +109,9 @@ struct MemoryUIScene {
         if let opened {
             open = { destination in opened.record(destination) }
         }
-        var env = MemoryManagementEnvironment.database(
-            database, isPreview: isPreview, markdownLanguage: .zhHans, timeZone: Self.calendar.timeZone,
-            reservedExportDirectories: reserved, openEvidence: open
-        )
+        // 导出（Markdown 与 JSON）由 Hub 完成，内存实现里没有：需要导出的测试自己接上替身。
+        var env = store.memoryManagementEnvironment(reservedExportDirectories: reserved, openEvidence: open)
+        env.isPreview = isPreview
         env.now = { Self.now }
         return env
     }
@@ -125,7 +127,15 @@ struct MemoryUIScene {
     }
 
     func memory(_ id: String) async throws -> MemoryRecord? {
-        try await database.memory(id: id, as: .owner)
+        await store.memory(id: id)
+    }
+
+    func activity(_ id: String) async -> ActivityRecord? {
+        await store.read { $0.activity(id: id) }
+    }
+
+    func revisions(_ id: String) async -> [MemoryRevision] {
+        await store.read { $0.memoryRevisions(id: id) }
     }
 }
 

@@ -12,8 +12,9 @@ extension PreviewData {
     }
 
     /// 删除的结果：主数据库的计数，与一并删除、保留下来的条目（标题或文字）。
-    struct Erasure: Sendable {
-        var report = EraseReport()
+    public struct Erasure: Sendable {
+        /// 与主数据库相同的删除计数（界面的"删除时间段"显示它）。
+        public var report = EraseReport()
         var deletedActivities: [String] = []
         var deletedMemories: [String] = []
         var retainedActivities: [String] = []
@@ -149,7 +150,7 @@ extension PreviewData {
 
     /// 删除一个时间段（含两端）里的全部采集，并留下墓碑：之后与它重叠的活动不再写入。
     @discardableResult
-    mutating func erase(from start: Date, to requestedEnd: Date, now: Date = Date()) -> Erasure {
+    public mutating func erase(from start: Date, to requestedEnd: Date, now: Date = Date()) -> Erasure {
         // 墓碑只覆盖过去。
         let end = min(requestedEnd, now)
         guard end >= start else { return Erasure() }

@@ -13,7 +13,7 @@ import Foundation
 /// 数据只在这次启动里有效，退出即丢弃；每次启动都由 `PreviewSeed` 重新生成。
 ///
 /// 值类型：删除时间段的预览（`previewErase`）在一份拷贝上真的删一遍，原样不动。
-struct PreviewData: Sendable {
+public struct PreviewData: Sendable {
     // MARK: 感知数据
 
     var contexts: [Int64: ContextRow] = [:]
@@ -48,6 +48,8 @@ struct PreviewData: Sendable {
 
     /// 自增的标识与顺序号（数据库里的 rowid / seq）。
     var sequence: Int64 = 0
+
+    public init() {}
 
     mutating func nextSequence() -> Int64 {
         sequence += 1
@@ -158,7 +160,7 @@ struct PreviewData: Sendable {
 
     // MARK: - 写入感知数据（AmaiDatabase+Observations.write）
 
-    mutating func write(_ capture: CaptureWrite) throws -> WriteOutcome {
+    public mutating func write(_ capture: CaptureWrite) throws -> WriteOutcome {
         if isErased(capture.wallTime) { return .tombstoned }
         if captures[capture.id] != nil { return .duplicate }
         captures[capture.id] = CaptureRow(
@@ -236,7 +238,7 @@ struct PreviewData: Sendable {
         return id
     }
 
-    func isErased(_ time: Date) -> Bool {
+    public func isErased(_ time: Date) -> Bool {
         tombstones.contains { $0.start <= time && $0.end >= time }
     }
 
@@ -246,20 +248,20 @@ struct PreviewData: Sendable {
 
     // MARK: - 图像（AmaiDatabase+Images / +ImageLifecycle）
 
-    mutating func attachImage(_ image: CGImage, to observationId: String) throws {
+    public mutating func attachImage(_ image: CGImage, to observationId: String) throws {
         guard observations[observationId] != nil else { throw FixtureError.observationMissing(observationId) }
         guard let data = ImageCodec.heic(image) ?? ImageCodec.jpeg(image) else { throw FixtureError.encodingFailed }
         observations[observationId]?.image = .stored(data)
     }
 
-    mutating func markImageWithheld(observationId: String, reason: ImageWithheldReason) throws {
+    public mutating func markImageWithheld(observationId: String, reason: ImageWithheldReason) throws {
         guard observations[observationId] != nil else { throw FixtureError.observationMissing(observationId) }
         observations[observationId]?.image = .withheld
     }
 
     /// 早于 `cutoff` 的图像过期：只删图像，文字留着。
     @discardableResult
-    mutating func purgeImages(olderThan cutoff: Date) -> Int {
+    public mutating func purgeImages(olderThan cutoff: Date) -> Int {
         var purged = 0
         for (id, row) in observations where row.hasStoredImage && row.wallTime < cutoff {
             observations[id]?.image = .expired
@@ -326,7 +328,7 @@ struct PreviewData: Sendable {
         )
     }
 
-    func observation(id: String) -> ObservationDetail? {
+    public func observation(id: String) -> ObservationDetail? {
         guard let row = observations[id], let context = contexts[row.contextId], let capture = captures[row.captureId] else { return nil }
         let text = blockRows(of: row.textContentId).map(Self.observationBlock)
         let ax = blockRows(of: row.axContentId).map(Self.observationBlock)
@@ -360,7 +362,7 @@ struct PreviewData: Sendable {
     /// 同一份内容在同一个上下文里连续出现时合并成一条；相隔超过它就是两条。
     static let mergeGap: TimeInterval = 300
 
-    func searchObservations(_ query: ObservationQuery) -> [ObservationHit] {
+    public func searchObservations(_ query: ObservationQuery) -> [ObservationHit] {
         guard query.limit > 0 else { return [] }
         var phrases: [[String]] = []
         if let keywords = query.keywords?.trimmingCharacters(in: .whitespacesAndNewlines), !keywords.isEmpty {
@@ -489,7 +491,7 @@ struct PreviewData: Sendable {
 
     // MARK: - 统计（AmaiDatabase+Lifecycle.statistics）
 
-    func statistics() -> StoreStatistics {
+    public func statistics() -> StoreStatistics {
         var stats = StoreStatistics()
         stats.captures = captures.count
         stats.skippedCaptures = captures.values.filter { $0.skipReason != nil }.count
@@ -532,11 +534,11 @@ struct PreviewData: Sendable {
 
     private static func grantKey(_ principal: String, _ scope: String) -> String { principal + "\u{1F}" + scope }
 
-    func grants() -> [AccessGrant] {
+    public func grants() -> [AccessGrant] {
         grantRows.values.sorted { ($0.principal, $0.scope) < ($1.principal, $1.scope) }
     }
 
-    mutating func setGrant(principal: AccessPrincipal, scope: AccessScope, maxLevel: PrivacyLevel, sensitiveConfirmed: Bool, allowsImages: Bool) throws {
+    public mutating func setGrant(principal: AccessPrincipal, scope: AccessScope, maxLevel: PrivacyLevel, sensitiveConfirmed: Bool, allowsImages: Bool) throws {
         guard principal.isDownstream else {
             throw StoreError.invalidGrant("grants are for downstream agents; \(principal.identifier) does not take one")
         }
@@ -553,12 +555,22 @@ struct PreviewData: Sendable {
         )
     }
 
+    /// 用户选了一个云端模型作为 Amai 的引擎时记下的授权（AmaiDatabase+Access.authorizeCloudEngine）。
+    /// 它不属于下游 Agent：设置页把它列在"其他记录"里，不能编辑或撤销。
+    public mutating func authorizeCloudEngine(_ name: String, allowsImages: Bool = false) {
+        let principal = AccessPrincipal.cloudEngine(name).identifier
+        grantRows[Self.grantKey(principal, AccessScope.engine.storageValue)] = AccessGrant(
+            principal: principal, scope: AccessScope.engine.storageValue, maxLevel: .maxEngineReadable,
+            sensitiveConfirmed: false, allowsImages: allowsImages
+        )
+    }
+
     mutating func removeGrant(principal: AccessPrincipal, scope: AccessScope) {
         grantRows[Self.grantKey(principal.identifier, scope.storageValue)] = nil
     }
 
     /// 让助手（主体 `assistant`）的授权与助手设置一致。
-    mutating func syncAssistantGrants(_ access: AssistantAccess) {
+    public mutating func syncAssistantGrants(_ access: AssistantAccess) {
         let principal = AccessPrincipal.assistant.identifier
         let wanted = Set(access.ceilings.keys.map(\.storageValue))
         for (key, grant) in grantRows where grant.principal == principal && !wanted.contains(grant.scope) { grantRows[key] = nil }

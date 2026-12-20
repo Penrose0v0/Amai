@@ -37,7 +37,8 @@ struct MemoryManagementRenderingTests {
         page = ObservationUIRender.texts(of: MemoryPageView(model: model), size: Self.page)
         #expect(page.shows("11 月工资 30000 元") && !page.shows("30,000 CNY"))
         #expect(!page.shows(PrivacyLabels.name(.sensitive)) && !page.shows(PrivacyLabels.name(.personal)))
-        try await scene.database.setMemoryPrivacy(id: scene.m3, level: .restricted)
+        let m3 = scene.m3
+        try await scene.store.write { try $0.setUserPrivacy(of: .memory(m3), level: .restricted) }
         await model.load()
         page = ObservationUIRender.texts(of: MemoryPageView(model: model), size: Self.page)
         #expect(page.shows(PrivacyLabels.name(.restricted)))
@@ -86,18 +87,20 @@ struct MemoryManagementRenderingTests {
     @Test("each category is laid out by its own structure")
     func categoryLayouts() async throws {
         let scene = try await Scene.make()
-        let database = scene.database
+        let store = scene.store
         let level = DerivedPrivacy.inherited(floor: PrivacyFloor(level: .personal))
-        for (category, section, text) in [
-            ("general", "基本信息", "住在东京"), ("general", "Preferences", "prefers dark mode"),
-            ("work", "Lumen", "〔决策〕改用自建同步服务"), ("social", "关系", "小林是大学同学"), ("social", "约定", "周五和小林吃饭"),
-            ("goals", "长期目标", "三年内读完博士"), ("goals", "已完成", "通过了日语 N2"), ("health", "运动与饮食", "每周游泳两次"),
-        ] {
-            _ = try await database.createMemory(MemoryWrite(category: category, section: section, text: text, privacy: level), by: Scene.run)
+        try await store.write { data in
+            for (category, section, text) in [
+                ("general", "基本信息", "住在东京"), ("general", "Preferences", "prefers dark mode"),
+                ("work", "Lumen", "〔决策〕改用自建同步服务"), ("social", "关系", "小林是大学同学"), ("social", "约定", "周五和小林吃饭"),
+                ("goals", "长期目标", "三年内读完博士"), ("goals", "已完成", "通过了日语 N2"), ("health", "运动与饮食", "每周游泳两次"),
+            ] {
+                _ = try data.createMemory(MemoryWrite(category: category, section: section, text: text, privacy: level), by: Scene.run)
+            }
+            _ = try data.createNote(
+                scope: .category("work"), body: "这里是我自己写的项目笔记。", privacy: PrivacyVerdict(level: .personal, basis: .user), by: .user
+            )
         }
-        _ = try await database.createNote(
-            scope: .category("work"), body: "这里是我自己写的项目笔记。", privacy: PrivacyVerdict(level: .personal, basis: .user), by: .user
-        )
         let model = scene.memoryModel()
 
         // 综合：档案式的小节，推荐小节按推荐顺序、用界面语言显示。
@@ -138,19 +141,21 @@ struct MemoryManagementRenderingTests {
         texts = ObservationUIRender.texts(of: MemoryPageView(model: model), size: Self.page)
         #expect(texts.shows("收入") && texts.shows("11 月工资 30000 元") && !texts.shows("30,000 CNY"))
         // 句子里没有写金额的条目：金额与日期由字段补在旁边，写入时补的标注不重复显示。
-        _ = try await database.createMemory(
-            MemoryWrite(
-                category: "finance", section: "支出", text: "垫付学会注册费（交易日 2026-11-30）〔45000 JPY〕",
-                attributes: ["amount": "45000", "cur": "JPY", "txn": "2026-11-30"], privacy: level
-            ), by: Scene.run
-        )
+        _ = try await store.write {
+            try $0.createMemory(
+                MemoryWrite(
+                    category: "finance", section: "支出", text: "垫付学会注册费（交易日 2026-11-30）〔45000 JPY〕",
+                    attributes: ["amount": "45000", "cur": "JPY", "txn": "2026-11-30"], privacy: level
+                ), by: Scene.run
+            )
+        }
         await model.load()
         texts = ObservationUIRender.texts(of: MemoryPageView(model: model), size: Self.page)
         #expect(texts.shows("垫付学会注册费") && texts.shows("45,000 JPY") && !texts.shows("交易日") && !texts.shows("〔45000"))
 
         // 没有内容的分类是空状态，不是错误。
         #expect(model.memories.count == 2)
-        for record in model.memories { _ = try await database.deleteMemory(id: record.id, by: .user) }
+        for record in model.memories { _ = try await store.write { try $0.deleteMemory(id: record.id, by: .user) } }
         await model.load()
         texts = ObservationUIRender.texts(of: MemoryPageView(model: model), size: Self.page)
         #expect(texts.shows("「财务」里还没有记忆"))
@@ -310,12 +315,21 @@ struct MemoryManagementRenderingTests {
         #expect(texts.contains("编辑活动"))
         #expect(texts.shows("之后的整理不会改写或删除它"))
 
-        let export = MemoryExportModel(env: scene.environment())
-        let directory = temporaryExportDirectory()
-        defer { try? FileManager.default.removeItem(at: directory) }
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        try Data("手写".utf8).write(to: directory.appendingPathComponent("general.md"))
-        await export.exportMarkdown(to: directory)
+        // 导出本身由 Hub 完成：这里给出一份"general.md 已有手写的同名文件、没有覆盖"的结果，只检查结果的呈现。
+        var env = scene.environment()
+        env.exportMarkdown = { target, _ in
+            var report = ExportReport()
+            report.written = ["work.md", "finance.md", "daily/\(Scene.today).md"]
+            report.conflicts = [
+                .restored(path: "general.md", reason: .notCreatedByExport, pending: target.appendingPathComponent(".conflicts/general.md")),
+            ]
+            report.memories = 3
+            report.activities = 2
+            report.notes = 2
+            return report
+        }
+        let export = MemoryExportModel(env: env)
+        await export.exportMarkdown(to: temporaryExportDirectory())
         texts = ObservationUIRender.texts(of: MemoryExportResultView(model: export), size: CGSize(width: 560, height: 600))
         #expect(texts.contains("已导出为 Markdown"))
         #expect(texts.shows("有 1 个文件没有覆盖"))
@@ -345,7 +359,7 @@ struct MemoryManagementRenderingTests {
     func mainWindow() async throws {
         let scene = try await Scene.make()
         let main = MainWindowModel(
-            activity: scene.activityModel(), memory: scene.memoryModel(), screen: ObservationUIFixture.model(scene.database)
+            activity: scene.activityModel(), memory: scene.memoryModel(), screen: ObservationUIFixture.model(scene.store)
         )
         #expect(main.page == .memory)
         #expect(MainPage.allCases.map(\.title) == ["活动", "记忆", "屏幕记录"])

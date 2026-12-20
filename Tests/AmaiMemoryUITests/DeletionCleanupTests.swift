@@ -39,7 +39,7 @@ struct DeletionCleanupTests {
 
         #expect(try await env.deleteActivity(scene.a2))
         #expect(probe.calls == 2)
-        #expect(try await scene.database.activity(id: scene.a2, as: .owner) == nil)
+        #expect(await scene.activity(scene.a2) == nil)
 
         // 已经不存在的也清一遍：上一次删除之后清理失败的话，再删一次能补上。
         #expect(try await env.deleteMemory(scene.m2) == false)
@@ -55,7 +55,7 @@ struct DeletionCleanupTests {
         await #expect(throws: CleanupFailed.self) { _ = try await env.deleteMemory(scene.m2) }
         #expect(try await scene.memory(scene.m2) == nil)
         await #expect(throws: CleanupFailed.self) { _ = try await env.deleteActivity(scene.a2) }
-        #expect(try await scene.database.activity(id: scene.a2, as: .owner) == nil)
+        #expect(await scene.activity(scene.a2) == nil)
         #expect(probe.calls == 2)
     }
 }

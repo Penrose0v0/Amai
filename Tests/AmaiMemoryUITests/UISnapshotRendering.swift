@@ -56,7 +56,7 @@ struct UISnapshotRendering {
         let activity = scene.activityModel()
         await activity.load()
         save(ActivityDayView(model: activity), "activity")
-        let screen = ObservationUIFixture.model(scene.database)
+        let screen = ObservationUIFixture.model(scene.store)
         await screen.search()
         save(ScreenHistoryView(model: screen), "screen")
     }

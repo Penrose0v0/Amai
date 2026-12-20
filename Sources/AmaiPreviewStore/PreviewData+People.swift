@@ -159,7 +159,7 @@ extension PreviewData {
         }
     }
 
-    func personRecord(resolving raw: String) -> PersonRecord? {
+    public func personRecord(resolving raw: String) -> PersonRecord? {
         guard let row = personRow(resolving: raw) else { return nil }
         let members = family(of: row.id)
         var aliases = row.aliases
@@ -209,7 +209,7 @@ extension PreviewData {
 
     // MARK: - 写入
 
-    mutating func createPerson(
+    public mutating func createPerson(
         _ person: PersonWrite, sources: [EvidenceTarget] = [], memories linked: [String] = [], by author: WriteAuthor, now: Date = Date()
     ) throws -> PersonRecord {
         try Self.validateMemoryAuthor(author)
@@ -272,7 +272,7 @@ extension PreviewData {
     }
 
     @discardableResult
-    mutating func updatePerson(id raw: String, _ change: PersonChange, by author: WriteAuthor, now: Date = Date()) throws -> Bool {
+    public mutating func updatePerson(id raw: String, _ change: PersonChange, by author: WriteAuthor, now: Date = Date()) throws -> Bool {
         try Self.validateMemoryAuthor(author)
         let row = try writablePerson(raw)
         let id = row.id
@@ -390,7 +390,7 @@ extension PreviewData {
     }
 
     @discardableResult
-    mutating func linkPersonMemory(personId: String, memoryId: String, by author: WriteAuthor, now: Date = Date()) throws -> PersonLinkOutcome {
+    public mutating func linkPersonMemory(personId: String, memoryId: String, by author: WriteAuthor, now: Date = Date()) throws -> PersonLinkOutcome {
         try Self.validateMemoryAuthor(author)
         let person = try writablePerson(personId).id
         guard let memory = memoryRow(resolving: memoryId)?.id else { throw StoreError.notFound(kind: "memory", id: memoryId) }
@@ -409,7 +409,7 @@ extension PreviewData {
     }
 
     @discardableResult
-    mutating func unlinkPersonMemory(personId: String, memoryId: String, by author: WriteAuthor, now: Date = Date()) throws -> Bool {
+    public mutating func unlinkPersonMemory(personId: String, memoryId: String, by author: WriteAuthor, now: Date = Date()) throws -> Bool {
         try Self.validateMemoryAuthor(author)
         let person = try writablePerson(personId).id
         let memory = memoryRow(resolving: memoryId)?.id ?? memoryId
@@ -509,7 +509,7 @@ extension PreviewData {
 
     // MARK: - 合并（AmaiDatabase+PersonMerge）
 
-    mutating func proposePersonMerge(keeping: String, merging: String, reason: String?, by author: WriteAuthor, now: Date = Date()) throws -> PersonMergeRecord {
+    public mutating func proposePersonMerge(keeping: String, merging: String, reason: String?, by author: WriteAuthor, now: Date = Date()) throws -> PersonMergeRecord {
         try Self.validateMemoryAuthor(author)
         let reason = reason?.trimmingCharacters(in: .whitespacesAndNewlines)
         let kept = try writablePerson(keeping).id
@@ -537,7 +537,7 @@ extension PreviewData {
     }
 
     @discardableResult
-    mutating func mergePeople(keeping: String, merging: String, by author: WriteAuthor, proposal: Int64? = nil, now: Date = Date()) throws -> PersonMergeRecord {
+    public mutating func mergePeople(keeping: String, merging: String, by author: WriteAuthor, proposal: Int64? = nil, now: Date = Date()) throws -> PersonMergeRecord {
         guard author == .user else { throw StoreError.invalidWrite("only the user can merge people; propose the merge instead") }
         let keptRow = try writablePerson(keeping)
         let mergedRow = try writablePerson(merging)
@@ -594,7 +594,7 @@ extension PreviewData {
         mergeRows[id]?.resolvedAt = now
     }
 
-    func personMerges(statuses: Set<PersonMergeStatus>, involving person: String?) -> [PersonMergeRecord] {
+    public func personMerges(statuses: Set<PersonMergeStatus>, involving person: String?) -> [PersonMergeRecord] {
         guard !statuses.isEmpty else { return [] }
         let id = person.map { Self.canonicalId($0) ?? $0 }
         return mergeRows.values

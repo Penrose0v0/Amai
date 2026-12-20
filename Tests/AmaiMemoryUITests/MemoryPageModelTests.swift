@@ -12,9 +12,11 @@ struct MemoryPageBrowsingTests {
     @Test("the page opens on All with recent changes; a category lists its active memories, retired ones and notes apart")
     func browse() async throws {
         let scene = try await Scene.make()
-        _ = try await scene.database.createNote(
-            scope: .category("goals"), body: "我自己写的目标笔记\n", privacy: PrivacyVerdict(level: .personal, basis: .user), by: .user
-        )
+        _ = try await scene.store.write {
+            try $0.createNote(
+                scope: .category("goals"), body: "我自己写的目标笔记\n", privacy: PrivacyVerdict(level: .personal, basis: .user), by: .user
+            )
+        }
         let model = scene.memoryModel()
         #expect(model.phase == .idle)
         await model.refreshIfNeeded()
@@ -239,7 +241,7 @@ struct MemoryPageWritingTests {
         #expect(model.editor?.section == "个人偏好")
         // 没有改动：不写入，不产生历史版本，也不算用户改过。
         await model.saveEditor()
-        #expect(try await scene.database.memoryRevisions(id: scene.m2, as: .owner).isEmpty)
+        #expect(await scene.revisions(scene.m2).isEmpty)
         #expect(try await scene.memory(scene.m2)?.userEditedAt == nil)
 
         model.beginEdit()
@@ -254,7 +256,7 @@ struct MemoryPageWritingTests {
         #expect(edited.attributes == ["time": "早上"])
         #expect(edited.userEditedAt != nil && edited.isUserProtected)
         #expect(MemoryLabels.protectionReasons(edited) == ["你改过"])
-        #expect(try await scene.database.memoryRevisions(id: scene.m2, as: .owner).map(\.section) == ["个人偏好"])
+        #expect(await scene.revisions(scene.m2).map(\.section) == ["个人偏好"])
         #expect(model.memories.map(\.section) == ["作息"])
     }
 
@@ -279,9 +281,11 @@ struct MemoryPageWritingTests {
         #expect(model.editor?.error == .duplicateField)
 
         model.cancelEditor()
-        _ = try await scene.database.createMemory(
-            MemoryWrite(category: "work", text: "另一条工作记忆", privacy: .fixed(PrivacyVerdict(level: .personal, basis: .user))), by: .user
-        )
+        _ = try await scene.store.write {
+            try $0.createMemory(
+                MemoryWrite(category: "work", text: "另一条工作记忆", privacy: .fixed(PrivacyVerdict(level: .personal, basis: .user))), by: .user
+            )
+        }
         model.beginEdit()
         model.editor?.text = "另一条工作记忆"
         await model.saveEditor()
@@ -302,8 +306,9 @@ struct MemoryPageWritingTests {
         let confirmed = try #require(model.selectedMemory)
         #expect(confirmed.confirmedAt != nil && confirmed.isUserProtected)
         #expect(MemoryLabels.protectionReasons(confirmed) == ["你确认过"])
+        let m1 = scene.m1
         await #expect(throws: StoreError.self) {
-            try await scene.database.updateMemory(id: scene.m1, MemoryChange(text: "Agent 改写"), by: Scene.run)
+            try await scene.store.write { try $0.updateMemory(id: m1, MemoryChange(text: "Agent 改写"), by: Scene.run) }
         }
     }
 
@@ -317,7 +322,7 @@ struct MemoryPageWritingTests {
         #expect(model.memories.isEmpty)
         #expect(model.retired.map(\.id) == [scene.m2])
         #expect(model.selectedMemory?.status == .retired)
-        #expect(try await scene.database.memoryRevisions(id: scene.m2, as: .owner).map(\.status) == [.active])
+        #expect(await scene.revisions(scene.m2).map(\.status) == [.active])
         // 撤下之后不能再编辑、确认或撤下。
         model.beginEdit()
         #expect(model.editor == nil)
@@ -354,7 +359,7 @@ struct MemoryPageWritingTests {
         // 被合并进它的旧条目（按旧标识查找会落到保留的那条）与历史版本一并删除。
         #expect(try await scene.memory(scene.m1) == nil)
         #expect(try await scene.memory(scene.m5) == nil)
-        #expect(try await scene.database.memoryRevisions(id: scene.m5, as: .owner).isEmpty)
+        #expect(await scene.revisions(scene.m5).isEmpty)
     }
 
     @Test("the user can lower a level, raise it, and set L4; the basis becomes the user's")
@@ -413,7 +418,7 @@ struct MemoryPageGuardTests {
 
         let m1 = try #require(try await scene.memory(scene.m1))
         #expect(m1.confirmedAt == nil && m1.status == .active && m1.privacyBasis == .inherited)
-        #expect(try await scene.database.searchMemories(MemoryQuery(), as: .owner).count == 3)
+        #expect(await scene.store.read { $0.searchMemories(MemoryQuery()) }.count == 3)
         #expect(MemoryUIError.readOnly.message == "切换之前只能预览，不能修改。")
     }
 

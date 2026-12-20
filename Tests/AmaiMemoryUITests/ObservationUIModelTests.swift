@@ -1,5 +1,6 @@
 import AmaiCore
 import AmaiModels
+import AmaiPreviewStore
 import Foundation
 import os
 import Testing
@@ -109,9 +110,9 @@ struct ObservationUISearchTests {
 
     @Test("results load page by page without duplicates, and stay stable while new data arrives")
     func paging() async throws {
-        let database = try AmaiDatabase.inMemory()
-        try await Fixture.sequence(65, into: database)
-        let model = Fixture.model(database, pageSize: 30)
+        let store = PreviewFixture()
+        try await Fixture.sequence(65, into: store)
+        let model = Fixture.model(store, pageSize: 30)
 
         await model.search()
         #expect(model.hits.count == 30)
@@ -119,7 +120,9 @@ struct ObservationUISearchTests {
         #expect(model.hits.first?.id == "seq-1")
 
         // 检索之后又写入了更新的数据：翻页时既不重复，也不把它插进来。
-        _ = try await database.write(Fixture.capture(30, id: "later", app: "Editor", bundle: "test.editor", title: "notes.txt", lines: [("arrived later", .personal)]))
+        _ = try await store.write {
+            try $0.write(Fixture.capture(30, id: "later", app: "Editor", bundle: "test.editor", title: "notes.txt", lines: [("arrived later", .personal)]))
+        }
 
         await model.loadMore()
         #expect(model.hits.count == 60)
@@ -136,9 +139,9 @@ struct ObservationUISearchTests {
 
     @Test("coming back to the page refreshes stale results, but not while an observation is being viewed")
     func refreshOnReturn() async throws {
-        let database = try await Fixture.seeded()
+        let store = try await Fixture.seeded()
         let clock = OSAllocatedUnfairLock(initialState: Fixture.now)
-        var env = ObservationBrowserEnvironment.database(database)
+        var env = Fixture.environment(store)
         env.now = { clock.withLock { $0 } }
         let model = ObservationBrowserModel(env: env, calendar: Fixture.calendar)
 
@@ -147,7 +150,9 @@ struct ObservationUISearchTests {
         #expect(model.hits.count == 4)
 
         // 之后写入了新的数据。马上回来：不刷新。
-        _ = try await database.write(Fixture.capture(30, id: "fresh", app: "Notes", bundle: "com.apple.Notes", title: "新笔记", lines: [("刚写下的一行", .personal)]))
+        _ = try await store.write {
+            try $0.write(Fixture.capture(30, id: "fresh", app: "Notes", bundle: "com.apple.Notes", title: "新笔记", lines: [("刚写下的一行", .personal)]))
+        }
         clock.withLock { $0 = Fixture.time(40) }
         await model.refreshIfNeeded()
         #expect(model.hits.count == 4)
@@ -167,9 +172,9 @@ struct ObservationUISearchTests {
 
     @Test("a new search replaces the previous pages")
     func searchResetsPaging() async throws {
-        let database = try AmaiDatabase.inMemory()
-        try await Fixture.sequence(40, into: database)
-        let model = Fixture.model(database, pageSize: 30)
+        let store = PreviewFixture()
+        try await Fixture.sequence(40, into: store)
+        let model = Fixture.model(store, pageSize: 30)
         await model.search()
         await model.loadMore()
         #expect(model.hits.count == 40)
@@ -208,8 +213,8 @@ struct ObservationUIPrivacyTests {
 
     @Test("changing one block takes effect at once, is marked as the user's choice, and applies to every occurrence in the same context only")
     func blockLevel() async throws {
-        let database = try await Fixture.seeded()
-        let model = Fixture.model(database)
+        let store = try await Fixture.seeded()
+        let model = Fixture.model(store)
         await model.search()
         await model.select("xcode-3")
         let first = try loaded(model).blocks[0]
@@ -224,15 +229,12 @@ struct ObservationUIPrivacyTests {
         #expect(!model.isApplyingPrivacy)
 
         // 同一个上下文里更早的那次截图：同一个块，等级一起变了。
-        let earlier = try #require(try await database.observation(id: "xcode-1", as: .owner))
+        let earlier = try #require(await store.observation(id: "xcode-1"))
         #expect(earlier.blocks[0].privacyLevel == .cloudProhibited)
         // 另一个窗口标题下同样的一行：另一个块，不受影响。
-        let other = try #require(try await database.observation(id: "xcode-other", as: .owner))
+        let other = try #require(await store.observation(id: "xcode-other"))
         #expect(other.blocks[0].text == first.text)
         #expect(other.blocks[0].privacyLevel == .personal)
-        // 立即生效：设成 L4 之后，连本机的引擎也读不到这一块。
-        let onDevice = try #require(try await database.observation(id: "xcode-3", as: .onDevice("test")))
-        #expect(!onDevice.blocks.contains { $0.id == first.id })
     }
 
     @Test("changing the whole observation sets every block, the app and the title")
@@ -294,18 +296,17 @@ struct ObservationUIPrivacyTests {
 
     @Test("a block that is not part of the shown observation is never written")
     func foreignBlock() async throws {
-        let database = try await Fixture.seeded()
-        let model = Fixture.model(database)
+        let store = try await Fixture.seeded()
+        let model = Fixture.model(store)
         await model.select("safari-1")
-        let foreign = try #require(try await database.observation(id: "notes-1", as: .owner)).blocks[0]
+        let foreign = try #require(await store.observation(id: "notes-1")).blocks[0]
         await model.setBlockLevel(foreign.id, to: .restricted)
-        #expect(try #require(try await database.observation(id: "notes-1", as: .owner)).blocks[0].privacyLevel == .personal)
+        #expect(try #require(await store.observation(id: "notes-1")).blocks[0].privacyLevel == .personal)
     }
 
     @Test("a failed change is reported and the shown level stays what the database has")
     func failedChange() async throws {
-        let database = try await Fixture.seeded()
-        var env = Fixture.environment(database)
+        var env = Fixture.environment(try await Fixture.seeded())
         env.setBlockPrivacy = { _, _ in throw StoreError.unusable("test") }
         let model = ObservationBrowserModel(env: env, calendar: Fixture.calendar)
         await model.select("xcode-3")
@@ -329,21 +330,21 @@ struct ObservationUIPrivacyTests {
 @MainActor
 struct ObservationUIEraseTests {
     /// 记录每次真正调用删除的环境。
-    private func probed(_ database: AmaiDatabase) -> (ObservationBrowserEnvironment, ObservationUIProbe) {
+    private func probed(_ store: PreviewFixture) -> (ObservationBrowserEnvironment, ObservationUIProbe) {
         let probe = ObservationUIProbe()
-        var env = Fixture.environment(database)
+        var env = Fixture.environment(store)
         env.erase = { from, to in
             probe.record(from, to)
             if probe.failing { throw StoreError.unusable("test") }
-            return try await database.erase(from: from, to: to).report
+            return await store.write { $0.erase(from: from, to: to).report }
         }
         return (env, probe)
     }
 
     @Test("nothing is erased until the user asks and then confirms")
     func confirmationIsRequired() async throws {
-        let database = try await Fixture.seeded()
-        let (env, probe) = probed(database)
+        let store = try await Fixture.seeded()
+        let (env, probe) = probed(store)
         let model = ObservationBrowserModel(env: env, calendar: Fixture.calendar)
         await model.search()
         await model.select("xcode-3")
@@ -380,13 +381,13 @@ struct ObservationUIEraseTests {
         model.endErase()
         #expect(model.erase == nil)
         #expect(probe.calls.isEmpty)
-        #expect(try await database.statistics().observations == 9)
+        #expect(await store.statistics().observations == 9)
     }
 
     @Test("confirming erases exactly the chosen span, reports it and refreshes the list")
     func eraseSpan() async throws {
-        let database = try await Fixture.seeded()
-        let (env, probe) = probed(database)
+        let store = try await Fixture.seeded()
+        let (env, probe) = probed(store)
         let model = ObservationBrowserModel(env: env, calendar: Fixture.calendar)
         await model.search()
         await model.select("xcode-3")
@@ -409,8 +410,8 @@ struct ObservationUIEraseTests {
         #expect(model.hits.map(\.id) == ["finder-app", "xcode-other", "safari-1"])
         #expect(model.selection == nil)
         #expect(model.detail == .none)
-        #expect(try await database.observation(id: "xcode-1", as: .owner) == nil)
-        #expect(try await database.observation(id: "xcode-other", as: .owner) != nil)
+        #expect(await store.observation(id: "xcode-1") == nil)
+        #expect(await store.observation(id: "xcode-other") != nil)
 
         model.endErase()
         #expect(model.erase == nil)
@@ -418,24 +419,24 @@ struct ObservationUIEraseTests {
 
     @Test("erasing one moment removes only that capture")
     func eraseMoment() async throws {
-        let database = try await Fixture.seeded()
-        let model = Fixture.model(database)
+        let store = try await Fixture.seeded()
+        let model = Fixture.model(store)
         await model.search()
         await model.select("xcode-3")
         await model.beginErase()
         model.requestEraseConfirmation()
         await model.confirmErase()
         #expect(model.erase?.report?.observations == 1)
-        #expect(try await database.observation(id: "xcode-3", as: .owner) == nil)
-        #expect(try await database.observation(id: "xcode-2", as: .owner) != nil)
+        #expect(await store.observation(id: "xcode-3") == nil)
+        #expect(await store.observation(id: "xcode-2") != nil)
         // 同一组还剩两次，列表里它仍然在（最新的一条换成了 xcode-2）。
         #expect(model.hits.contains { $0.id == "xcode-2" && $0.count == 2 })
     }
 
     @Test("without a selection the flow starts from a custom range, and an invalid range cannot be confirmed")
     func customRange() async throws {
-        let database = try await Fixture.seeded()
-        let (env, probe) = probed(database)
+        let store = try await Fixture.seeded()
+        let (env, probe) = probed(store)
         let model = ObservationBrowserModel(env: env, calendar: Fixture.calendar)
         await model.beginErase()
         var flow = try #require(model.erase)
@@ -462,13 +463,12 @@ struct ObservationUIEraseTests {
         await model.confirmErase()
         #expect(probe.calls.count == 1)
         #expect(model.erase?.report?.observations == 0)
-        #expect(try await database.isErased(Fixture.time(-19.5 * 86_400)))
+        #expect(await store.read { $0.isErased(Fixture.time(-19.5 * 86_400)) })
     }
 
     @Test("the derived-content preview is shown only when the app injects one")
     func derivedImpact() async throws {
-        let database = try await Fixture.seeded()
-        var env = Fixture.environment(database)
+        var env = Fixture.environment(try await Fixture.seeded())
         let impact = ObservationEraseImpact(removed: ["调试截图功能"], retained: ["Amai 项目进展"])
         env.derivedImpact = { _, _ in impact }
         let model = ObservationBrowserModel(env: env, calendar: Fixture.calendar)
@@ -478,8 +478,8 @@ struct ObservationUIEraseTests {
 
     @Test("a failed erase is reported, deletes nothing and leaves the flow open")
     func eraseFailure() async throws {
-        let database = try await Fixture.seeded()
-        let (env, probe) = probed(database)
+        let store = try await Fixture.seeded()
+        let (env, probe) = probed(store)
         let model = ObservationBrowserModel(env: env, calendar: Fixture.calendar)
         await model.search()
         await model.select("xcode-3")
@@ -492,7 +492,7 @@ struct ObservationUIEraseTests {
         #expect(flow.error == .storeUnusable)
         #expect(flow.report == nil)
         #expect(!flow.isErasing)
-        #expect(try await database.statistics().observations == 9)
+        #expect(await store.statistics().observations == 9)
         #expect(model.hits.count == 4)
         #expect(model.selection == "xcode-3")
     }
@@ -508,10 +508,10 @@ struct ObservationUIEraseTests {
 
     @Test("very large ranges report a lower bound instead of counting everything")
     func lowerBound() async throws {
-        let database = try AmaiDatabase.inMemory()
+        let store = PreviewFixture()
         let total = ObservationBrowserModel.countPageSize * ObservationBrowserModel.countPageLimit + 5
-        try await Fixture.sequence(total, into: database, spacing: 1)
-        let model = Fixture.model(database)
+        try await Fixture.sequence(total, into: store, spacing: 1)
+        let model = Fixture.model(store)
         await model.beginErase()
         await model.setEraseCustomRange(start: Fixture.time(-Double(total) - 10), end: Fixture.now)
         #expect(model.erase?.preview == .ready(
@@ -543,30 +543,21 @@ struct ObservationUIFailureTests {
         #expect(ObservationUIError.storeDisabled.message != ObservationUIError.storeUnusable.message)
     }
 
-    @Test("the error thrown when the real database file cannot be opened maps to the same state")
-    func realOpenFailure() throws {
-        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("amai-observation-ui-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: directory) }
-        try Data("this is not a database".utf8).write(to: directory.appendingPathComponent(AmaiDatabase.databaseFileName))
-        do {
-            _ = try AmaiDatabase(directory: directory)
-            Issue.record("a corrupt file should not open")
-        } catch {
-            #expect(ObservationUIError(error) == .storeUnusable)
-        }
+    @Test("store errors map to their own states: unusable, access denied, anything else")
+    func errorMapping() throws {
+        #expect(ObservationUIError(StoreError.unusable("disk")) == .storeUnusable)
         #expect(ObservationUIError(StoreError.accessDenied(principal: "external:x", scope: "observation")) == .accessDenied)
         #expect(ObservationUIError(ObservationUITestFailure()) == .failed("ObservationUITestFailure"))
     }
 
     @Test("when a search fails after results were shown, the stale results are dropped and the error is shown")
     func failureAfterSuccess() async throws {
-        let database = try await Fixture.seeded()
+        let store = try await Fixture.seeded()
         let probe = ObservationUIProbe()
-        var env = Fixture.environment(database)
+        var env = Fixture.environment(store)
         env.search = { query in
             if probe.failing { throw StoreError.unusable("test") }
-            return try await database.searchObservations(query, as: .owner)
+            return await store.read { $0.searchObservations(query) }
         }
         let model = ObservationBrowserModel(env: env, calendar: Fixture.calendar)
         await model.search()
@@ -588,13 +579,13 @@ struct ObservationUIFailureTests {
 
     @Test("a failed next page keeps the loaded results and can be retried")
     func loadMoreFailure() async throws {
-        let database = try AmaiDatabase.inMemory()
-        try await Fixture.sequence(45, into: database)
+        let store = PreviewFixture()
+        try await Fixture.sequence(45, into: store)
         let probe = ObservationUIProbe()
-        var env = Fixture.environment(database)
+        var env = Fixture.environment(store)
         env.search = { query in
             if probe.failing { throw ObservationUITestFailure() }
-            return try await database.searchObservations(query, as: .owner)
+            return await store.read { $0.searchObservations(query) }
         }
         let model = ObservationBrowserModel(env: env, pageSize: 30, calendar: Fixture.calendar)
         await model.search()

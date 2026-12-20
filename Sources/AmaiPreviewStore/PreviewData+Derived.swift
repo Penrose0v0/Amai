@@ -187,7 +187,7 @@ extension PreviewData {
     }
 
     /// 用户手动设定等级：之后不再随来源变化，此前的下限一并取代。
-    mutating func setUserPrivacy(of ref: DerivedRef, level: PrivacyLevel) throws {
+    public mutating func setUserPrivacy(of ref: DerivedRef, level: PrivacyLevel) throws {
         guard privacyRow(of: ref) != nil else { throw StoreError.notFound(kind: Self.kind(of: ref), id: ref.id) }
         updatePrivacy(of: ref) { $0 = DerivedPrivacyRow(level: level, basis: .user, floor: nil) }
     }
@@ -230,7 +230,7 @@ extension PreviewData {
     }
 
     /// 一条活动或记忆的全部证据：关键证据在前，再按时间（AmaiDatabase.evidence）。合并掉的记忆按保留的那条读。
-    func evidence(of source: DerivedRef) -> EvidenceList? {
+    public func evidence(of source: DerivedRef) -> EvidenceList? {
         let resolved: DerivedRef
         switch source {
         case .activity(let raw):
@@ -263,7 +263,7 @@ extension PreviewData {
         )
     }
 
-    mutating func upsertActivity(
+    public mutating func upsertActivity(
         _ activity: ActivityWrite, links writes: [LinkWrite] = [], by author: WriteAuthor, now: Date = Date()
     ) throws -> ActivityWriteOutcome {
         let id: String
@@ -339,7 +339,7 @@ extension PreviewData {
     }
 
     @discardableResult
-    mutating func deleteActivity(id raw: String, by author: WriteAuthor) throws -> Bool {
+    public mutating func deleteActivity(id raw: String, by author: WriteAuthor) throws -> Bool {
         guard let id = Self.canonicalId(raw), let row = activities[id] else { return false }
         if author != .user {
             if row.origin == WriteAuthor.user.storageValue {
@@ -354,7 +354,7 @@ extension PreviewData {
         return true
     }
 
-    func activity(id raw: String) -> ActivityRecord? {
+    public func activity(id raw: String) -> ActivityRecord? {
         guard let id = Self.canonicalId(raw), let row = activities[id] else { return nil }
         return activityRecord(row)
     }
@@ -430,7 +430,7 @@ extension PreviewData {
         return a + b.filter { seen.insert($0).inserted }
     }
 
-    mutating func createMemory(_ memory: MemoryWrite, links writes: [LinkWrite] = [], by author: WriteAuthor, now: Date = Date()) throws -> MemoryCreation {
+    public mutating func createMemory(_ memory: MemoryWrite, links writes: [LinkWrite] = [], by author: WriteAuthor, now: Date = Date()) throws -> MemoryCreation {
         try Self.validateMemoryAuthor(author)
         guard MemoryCategory.topicNames.contains(memory.category) else { throw StoreError.invalidWrite("unknown memory category") }
         guard !memory.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw StoreError.invalidWrite("memory text is empty") }
@@ -455,7 +455,7 @@ extension PreviewData {
     }
 
     @discardableResult
-    mutating func updateMemory(id: String, _ change: MemoryChange, by author: WriteAuthor, now: Date = Date()) throws -> Bool {
+    public mutating func updateMemory(id: String, _ change: MemoryChange, by author: WriteAuthor, now: Date = Date()) throws -> Bool {
         try Self.validateMemoryAuthor(author)
         if let text = change.text, text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             throw StoreError.invalidWrite("memory text is empty")
@@ -495,7 +495,7 @@ extension PreviewData {
     }
 
     @discardableResult
-    mutating func retireMemory(id: String, by author: WriteAuthor, now: Date = Date()) throws -> Bool {
+    public mutating func retireMemory(id: String, by author: WriteAuthor, now: Date = Date()) throws -> Bool {
         try Self.validateMemoryAuthor(author)
         let row = try writableMemory(id)
         guard row.status != .retired else { return false }
@@ -510,7 +510,7 @@ extension PreviewData {
     }
 
     @discardableResult
-    mutating func deleteMemory(id: String, by author: WriteAuthor) throws -> Bool {
+    public mutating func deleteMemory(id: String, by author: WriteAuthor) throws -> Bool {
         try Self.validateMemoryAuthor(author)
         guard let row = memories[id] else { return false }
         if author != .user, let reason = row.protectionReason {
@@ -520,12 +520,12 @@ extension PreviewData {
         return true
     }
 
-    mutating func confirmMemory(id: String, now: Date = Date()) throws {
+    public mutating func confirmMemory(id: String, now: Date = Date()) throws {
         _ = try writableMemory(id)
         memories[id]?.confirmedAt = now
     }
 
-    mutating func mergeMemories(keeping: String, merging: [String], by author: WriteAuthor, now: Date = Date()) throws {
+    public mutating func mergeMemories(keeping: String, merging: [String], by author: WriteAuthor, now: Date = Date()) throws {
         try Self.validateMemoryAuthor(author)
         guard !merging.isEmpty, Set(merging).count == merging.count, !merging.contains(keeping) else {
             throw StoreError.invalidWrite("merge needs one memory to keep and a distinct, non-empty list of others")
@@ -586,7 +586,7 @@ extension PreviewData {
         memoryRow(resolving: id).map(memoryRecord)
     }
 
-    func searchMemories(_ query: MemoryQuery) -> [MemoryRecord] {
+    public func searchMemories(_ query: MemoryQuery) -> [MemoryRecord] {
         let categories = query.categories.isEmpty ? MemoryCategory.topicNames : query.categories
         guard query.limit > 0, !query.statuses.isEmpty else { return [] }
         var phrases: [[String]] = []
@@ -619,7 +619,7 @@ extension PreviewData {
         return ordered.dropFirst(max(0, query.offset)).prefix(query.limit).map(memoryRecord)
     }
 
-    func memoryRevisions(id: String) -> [MemoryRevision] {
+    public func memoryRevisions(id: String) -> [MemoryRevision] {
         memoryRevisionRows[id] ?? []
     }
 
@@ -629,7 +629,7 @@ extension PreviewData {
 
     // MARK: - 笔记（AmaiDatabase+Notes）
 
-    mutating func createNote(scope: NoteScope, body: String, privacy: PrivacyVerdict? = nil, by author: NoteAuthor, now: Date = Date()) throws -> String {
+    public mutating func createNote(scope: NoteScope, body: String, privacy: PrivacyVerdict? = nil, by author: NoteAuthor, now: Date = Date()) throws -> String {
         if case .category(let name) = scope, !MemoryCategory.topicNames.contains(name) {
             throw StoreError.invalidWrite("unknown memory category")
         }
@@ -661,7 +661,7 @@ extension PreviewData {
         noteRows[id]?.basis = .user
     }
 
-    func notes(scope: NoteScope) -> [NoteRecord] {
+    public func notes(scope: NoteScope) -> [NoteRecord] {
         noteRows.values.filter { $0.scope == scope }.sorted { ($0.position, $0.id) < ($1.position, $1.id) }.map { row in
             .restored(
                 id: row.id, scope: row.scope, body: row.body, position: row.position, origin: row.origin, privacyLevel: row.level,

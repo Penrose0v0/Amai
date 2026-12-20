@@ -1,5 +1,6 @@
 import AmaiCore
 import AmaiModels
+import AmaiPreviewStore
 import AppKit
 import Foundation
 import os
@@ -8,6 +9,8 @@ import Testing
 @testable import AmaiMemoryUI
 
 /// 感知数据界面测试用的合成数据。全部是编出来的内容，不读取任何真实数据。
+///
+/// 数据放在 `PreviewData`（内存里的界面接口实现，与隔离预览共用）里，界面的环境由 `PreviewFixture` 接上；不打开任何数据库。
 enum ObservationUIFixture {
     /// 固定的"现在"：2026-11-27T15:00:00Z。时间范围（今天、昨天、最近 7 天）都相对它计算。
     // 必须早于真实的"现在"：删除的结束时间会被夹到当前时刻（墓碑不覆盖未来），夹具里的数据若在未来就删不到了。
@@ -65,8 +68,13 @@ enum ObservationUIFixture {
     /// - 今天 14:30，Xcode 的另一个窗口标题，里面有与上面相同的一行（另一个上下文）；
     /// - 今天 13:00，Safari，日文；今天 14:50，只有应用切换（没有文字）；
     /// - 昨天 10:00，Notes，英文；5 天前，Mail；10 天前，Terminal。
-    static func seeded() async throws -> AmaiDatabase {
-        let database = try AmaiDatabase.inMemory()
+    static func seeded() async throws -> PreviewFixture {
+        PreviewFixture(try seededData())
+    }
+
+    /// 标准场景的数据本身，供在它之上继续写入的场景使用。
+    static func seededData() throws -> PreviewData {
+        var data = PreviewData()
         let captures = [
             capture(-3600, id: "xcode-1", app: "Xcode", bundle: "com.apple.dt.Xcode", title: "AmaiDatabase.swift — Amai", lines: xcodeLines),
             capture(-3540, id: "xcode-2", app: "Xcode", bundle: "com.apple.dt.Xcode", title: "AmaiDatabase.swift — Amai", lines: xcodeLines),
@@ -83,29 +91,33 @@ enum ObservationUIFixture {
             capture(-10 * 86_400, id: "terminal-1", app: "Terminal", bundle: "com.apple.Terminal", title: "zsh",
                     lines: [("swift build 完成", .personal)]),
         ]
-        for capture in captures { _ = try await database.write(capture) }
-        return database
+        for capture in captures { _ = try data.write(capture) }
+        return data
     }
 
     /// 今天之内、每分钟一条、内容各不相同的 `count` 条感知数据。供分页与计数使用。
-    static func sequence(_ count: Int, into database: AmaiDatabase, spacing: TimeInterval = 60) async throws {
-        for index in 1...count {
-            _ = try await database.write(capture(
-                -Double(index) * spacing, id: "seq-\(index)", app: "Editor", bundle: "test.editor", title: "notes.txt",
-                lines: [("sequence line number\(index)", .personal)]
-            ))
+    static func sequence(_ count: Int, into store: PreviewFixture, spacing: TimeInterval = 60) async throws {
+        try await store.write { data in
+            for index in 1...count {
+                _ = try data.write(capture(
+                    -Double(index) * spacing, id: "seq-\(index)", app: "Editor", bundle: "test.editor", title: "notes.txt",
+                    lines: [("sequence line number\(index)", .personal)]
+                ))
+            }
         }
     }
 
-    static func environment(_ database: AmaiDatabase) -> ObservationBrowserEnvironment {
-        var env = ObservationBrowserEnvironment.database(database)
+    static func environment(_ store: PreviewFixture) -> ObservationBrowserEnvironment {
+        var env = store.observationBrowserEnvironment()
+        // 与界面接口的真实实现相同：派生内容的删除预览由 App 另外接上，测试需要时自己设置。
+        env.derivedImpact = nil
         env.now = { now }
         return env
     }
 
     @MainActor
-    static func model(_ database: AmaiDatabase, pageSize: Int = 30) -> ObservationBrowserModel {
-        ObservationBrowserModel(env: environment(database), pageSize: pageSize, calendar: calendar)
+    static func model(_ store: PreviewFixture, pageSize: Int = 30) -> ObservationBrowserModel {
+        ObservationBrowserModel(env: environment(store), pageSize: pageSize, calendar: calendar)
     }
 
     /// 假的应用配置：保留期限与"是否把图像发给云端引擎"。记下每次保存的值；`failing` 为真时保存失败。
@@ -152,10 +164,10 @@ enum ObservationUIFixture {
     }
 
     static func settingsEnvironment(
-        _ database: AmaiDatabase, retention: RetentionStore = RetentionStore(), engine: MemoryEngineKind? = nil
+        _ store: PreviewFixture, retention: RetentionStore = RetentionStore(), engine: MemoryEngineKind? = nil
     ) -> PrivacySettingsEnvironment {
-        var env = PrivacySettingsEnvironment.database(
-            database, loadTextRetentionDays: { retention.load() }, saveTextRetentionDays: { try retention.save($0) },
+        var env = store.privacySettingsEnvironment(
+            loadTextRetentionDays: { retention.load() }, saveTextRetentionDays: { try retention.save($0) },
             memoryEngine: { engine },
             loadCloudEngineImages: { retention.engineImages }, saveCloudEngineImages: { try retention.saveEngineImages($0) }
         )

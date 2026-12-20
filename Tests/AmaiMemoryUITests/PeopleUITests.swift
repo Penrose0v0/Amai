@@ -1,5 +1,6 @@
 import AmaiCore
 import AmaiModels
+import AmaiPreviewStore
 import AppKit
 import Foundation
 import os
@@ -15,7 +16,7 @@ import Testing
 /// - 陈晓（牙医）：同名的另一个人，没有关联任何记忆；
 /// - Katherine Liu 与 Kate：两份档案，Amai 建议合并（带理由）；Kate 关联"约定"那条（它同时关联导师），Katherine 关联综合 M2；
 /// - 社交里还有一条没有关联任何人的记忆。
-struct PeopleScene {
+struct PeopleScene: Sendable {
     let base: MemoryUIScene
     let relation: String
     let talk: String
@@ -28,54 +29,67 @@ struct PeopleScene {
     let kate: PersonRecord
     let proposal: PersonMergeRecord
 
-    var database: AmaiDatabase { base.database }
+    var store: PreviewFixture { base.store }
 
     static let run = MemoryUIScene.run
 
     static func make() async throws -> PeopleScene {
         let base = try await MemoryUIScene.make()
-        let database = base.database
         let personal = DerivedPrivacy.inherited(floor: PrivacyFloor(level: .personal))
-        func memory(_ section: String, _ text: String, at offset: TimeInterval) async throws -> String {
-            try await database.createMemory(
-                MemoryWrite(category: "social", section: section, text: text, privacy: personal), by: run, now: MemoryUIScene.time(offset)
-            ).id
-        }
-        func person(
-            _ name: String, aliases: [String] = [], _ attributes: [String: String] = [:], sources: [EvidenceTarget] = [],
-            memories: [String] = [], at offset: TimeInterval
-        ) async throws -> PersonRecord {
-            try await database.createPerson(
-                PersonWrite(displayName: name, aliases: aliases, attributes: attributes, privacy: personal),
-                sources: sources, memories: memories, by: run, now: MemoryUIScene.time(offset)
+        let (a1, blockId, m1, m2, m3, m4) = (base.a1, base.blockId, base.m1, base.m2, base.m3, base.m4)
+        let seeded = try await base.store.write { data in
+            func memory(_ section: String, _ text: String, at offset: TimeInterval) throws -> String {
+                try data.createMemory(
+                    MemoryWrite(category: "social", section: section, text: text, privacy: personal), by: run, now: MemoryUIScene.time(offset)
+                ).id
+            }
+            func person(
+                _ name: String, aliases: [String] = [], _ attributes: [String: String] = [:], sources: [EvidenceTarget] = [],
+                memories: [String] = [], at offset: TimeInterval
+            ) throws -> PersonRecord {
+                try data.createPerson(
+                    PersonWrite(displayName: name, aliases: aliases, attributes: attributes, privacy: personal),
+                    sources: sources, memories: memories, by: run, now: MemoryUIScene.time(offset)
+                )
+            }
+            let relation = try memory("关系", "陈晓是论文导师，每两周面谈一次", at: -9000)
+            let talk = try memory("Key conversations", "陈晓建议把实验拆成两篇", at: -600)
+            let promise = try memory("約束", "答应周五前把初稿发给陈晓和 Kate", at: -8000)
+            let custom = try memory("饭局", "和陈晓约了下个月聚餐", at: -7000)
+            let loose = try memory("关系", "小周是合租的室友", at: -6000)
+
+            let advisor = try person(
+                "陈晓", aliases: ["陈老师"], [PersonAttribute.relationship: "导师", PersonAttribute.organization: "东都大学"],
+                sources: [.activity(a1), .block(blockId)],
+                memories: [relation, talk, promise, custom, m1, m3, m4], at: -9000
+            )
+            try data.updatePerson(
+                id: advisor.id, PersonChange(attributes: advisor.attributes.merging(["note": "邮件比电话快", "office": "3 号馆"]) { _, new in new }),
+                by: .user, now: MemoryUIScene.time(-500)
+            )
+            let dentist = try person("陈晓", [PersonAttribute.relationship: "牙医"], at: -40_000)
+            let katherine = try person("Katherine Liu", [PersonAttribute.relationship: "合作者"], memories: [m2], at: -30_000)
+            let kate = try person("Kate", aliases: ["刘老师"], [PersonAttribute.organization: "Lumen Lab"], memories: [promise], at: -20_000)
+            let proposal = try data.proposePersonMerge(
+                keeping: katherine.id, merging: kate.id, reason: "两份档案的邮件署名相同", by: run, now: MemoryUIScene.time(-400)
+            )
+            return PeopleScene(
+                base: base, relation: relation, talk: talk, promise: promise, custom: custom, loose: loose,
+                advisor: try #require(data.personRecord(resolving: advisor.id)), dentist: dentist, katherine: katherine, kate: kate,
+                proposal: proposal
             )
         }
-        let relation = try await memory("关系", "陈晓是论文导师，每两周面谈一次", at: -9000)
-        let talk = try await memory("Key conversations", "陈晓建议把实验拆成两篇", at: -600)
-        let promise = try await memory("約束", "答应周五前把初稿发给陈晓和 Kate", at: -8000)
-        let custom = try await memory("饭局", "和陈晓约了下个月聚餐", at: -7000)
-        let loose = try await memory("关系", "小周是合租的室友", at: -6000)
+        return seeded
+    }
 
-        let advisor = try await person(
-            "陈晓", aliases: ["陈老师"], [PersonAttribute.relationship: "导师", PersonAttribute.organization: "东都大学"],
-            sources: [.activity(base.a1), .block(base.blockId)],
-            memories: [relation, talk, promise, custom, base.m1, base.m3, base.m4], at: -9000
-        )
-        try await database.updatePerson(
-            id: advisor.id, PersonChange(attributes: advisor.attributes.merging(["note": "邮件比电话快", "office": "3 号馆"]) { _, new in new }),
-            by: .user, now: MemoryUIScene.time(-500)
-        )
-        let dentist = try await person("陈晓", [PersonAttribute.relationship: "牙医"], at: -40_000)
-        let katherine = try await person("Katherine Liu", [PersonAttribute.relationship: "合作者"], memories: [base.m2], at: -30_000)
-        let kate = try await person("Kate", aliases: ["刘老师"], [PersonAttribute.organization: "Lumen Lab"], memories: [promise], at: -20_000)
-        let proposal = try await database.proposePersonMerge(
-            keeping: katherine.id, merging: kate.id, reason: "两份档案的邮件署名相同", by: run, now: MemoryUIScene.time(-400)
-        )
-        return PeopleScene(
-            base: base, relation: relation, talk: talk, promise: promise, custom: custom, loose: loose,
-            advisor: try #require(try await database.person(id: advisor.id, as: .owner)), dentist: dentist, katherine: katherine, kate: kate,
-            proposal: proposal
-        )
+    func person(_ id: String) async -> PersonRecord? {
+        await store.read { $0.personRecord(resolving: id) }
+    }
+
+    /// 这两份档案之间是否有过被用户否决的建议或被撤销的合并（用户认为是不同的人）。
+    func markedDistinct(_ a: String, _ b: String) async -> Bool {
+        await store.read { $0.personMerges(statuses: [.rejected, .undone], involving: a) }
+            .contains { Set([$0.keptId, $0.mergedId]) == Set([a, b]) }
     }
 
     /// `identify`：注入"识别人物"的替身；nil 表示 App 没有接上。
@@ -179,7 +193,7 @@ struct PeopleBrowsingTests {
     func search() async throws {
         let scene = try await PeopleScene.make()
         let main = MainWindowModel(
-            activity: scene.base.activityModel(), memory: scene.model(), screen: ObservationUIFixture.model(scene.database)
+            activity: scene.base.activityModel(), memory: scene.model(), screen: ObservationUIFixture.model(scene.store)
         )
         #expect(main.searchPrompt == "搜索人物与记忆")
         await main.showPerson(id: scene.advisor.id)
@@ -290,8 +304,9 @@ struct PeopleEditingTests {
         #expect(Set(model.unlinkedSocial.map(\.id)) == [scene.relation, scene.loose])
         // 记忆本身还在；Amai 不能自己再关联回去。
         #expect(try await scene.base.memory(scene.relation)?.status == .active)
+        let (advisor, relationId) = (scene.advisor.id, scene.relation)
         await #expect(throws: StoreError.self) {
-            try await scene.database.linkPersonMemory(personId: scene.advisor.id, memoryId: scene.relation, by: PeopleScene.run)
+            try await scene.store.write { try $0.linkPersonMemory(personId: advisor, memoryId: relationId, by: PeopleScene.run) }
         }
 
         // 从记忆的详情里关联：已有的人，或者新建一个并关联。
@@ -345,7 +360,7 @@ struct PeopleEditingTests {
         #expect(Set(model.people.overview.map(\.id)).isSuperset(of: [scene.kate.id, scene.katherine.id]))
         // 撤销过：这条建议不会再出现。
         #expect(model.people.suggestions.isEmpty)
-        #expect(try await scene.database.peopleMarkedDistinct(scene.kate.id, scene.katherine.id))
+        #expect(await scene.markedDistinct(scene.kate.id, scene.katherine.id))
     }
 
     @Test("rejecting a suggestion keeps both profiles; merging from the person page follows the kept profile")
@@ -355,7 +370,7 @@ struct PeopleEditingTests {
         await model.show(category: "social")
         await model.rejectMerge(try #require(model.people.suggestions.first))
         #expect(model.people.suggestions.isEmpty && model.people.overview.count == 4)
-        #expect(try await scene.database.peopleMarkedDistinct(scene.kate.id, scene.katherine.id))
+        #expect(await scene.markedDistinct(scene.kate.id, scene.katherine.id))
 
         // 人物页上的"合并其他人物…"：筛选、选一份、决定用哪个名称。
         await model.showPerson(id: scene.dentist.id)
@@ -395,20 +410,22 @@ struct PeopleEditingTests {
         // 这个人名下的社交记忆回到"尚未关联人物"（"约定"那条还关联着 Kate）。
         #expect(Set(model.unlinkedSocial.map(\.id)) == [scene.relation, scene.talk, scene.custom, scene.loose])
         await #expect(throws: StoreError.self) {
-            _ = try await scene.database.createPerson(
-                PersonWrite(displayName: "陈老师", privacy: .inherited(floor: PrivacyFloor(level: .personal))), by: PeopleScene.run
-            )
+            _ = try await scene.store.write {
+                try $0.createPerson(
+                    PersonWrite(displayName: "陈老师", privacy: .inherited(floor: PrivacyFloor(level: .personal))), by: PeopleScene.run
+                )
+            }
         }
     }
 
     @Test("identifying people asks first, reports progress, the result and failures; it is not offered without the closure")
     func identify() async throws {
         let scene = try await PeopleScene.make()
-        let database = scene.database
+        let store = scene.store
         let loose = scene.loose, dentist = scene.dentist.id
         // 替身：像 Agent 的一次运行那样把那条没有关联的记忆关联到一个人。界面自己不调用模型。
         let model = scene.model(identify: {
-            _ = try? await database.linkPersonMemory(personId: dentist, memoryId: loose, by: PeopleScene.run)
+            _ = try? await store.write { try $0.linkPersonMemory(personId: dentist, memoryId: loose, by: PeopleScene.run) }
             return nil
         })
         await model.show(category: "social")
@@ -426,7 +443,7 @@ struct PeopleEditingTests {
 
         let failing = scene.model(identify: { "模型不可用" })
         await failing.show(category: "social")
-        _ = try await database.unlinkPersonMemory(personId: dentist, memoryId: loose, by: PeopleScene.run)
+        _ = try await store.write { try $0.unlinkPersonMemory(personId: dentist, memoryId: loose, by: PeopleScene.run) }
         await failing.load()
         failing.requestIdentifyPeople()
         await failing.confirmPersonPrompt()
@@ -454,7 +471,7 @@ struct PeopleEditingTests {
         #expect(model.people.editor == nil && model.people.mergePicker == nil && model.people.prompt == nil)
         #expect(model.actionError == .readOnly)
         await model.setPersonLevel(.restricted)
-        #expect(try await scene.database.person(id: scene.advisor.id, as: .owner)?.privacyLevel == page.person.privacyLevel)
+        #expect(await scene.person(scene.advisor.id)?.privacyLevel == page.person.privacyLevel)
         await model.closePerson()
         model.beginCreatePerson()
         #expect(model.people.editor == nil)
@@ -640,10 +657,12 @@ struct PeopleRenderingTests {
         #expect(texts.shows("新建人物") && texts.shows("新建记忆"))
         #expect(!texts.shows("无法读取记忆"))
 
-        _ = try await scene.database.createMemory(
-            MemoryWrite(category: "social", section: "关系", text: "小周是合租的室友", privacy: .inherited(floor: PrivacyFloor(level: .personal))),
-            by: MemoryUIScene.run
-        )
+        _ = try await scene.store.write {
+            try $0.createMemory(
+                MemoryWrite(category: "social", section: "关系", text: "小周是合租的室友", privacy: .inherited(floor: PrivacyFloor(level: .personal))),
+                by: MemoryUIScene.run
+            )
+        }
         await model.load()
         texts = ObservationUIRender.texts(of: MemoryPageView(model: model), size: Self.page)
         #expect(texts.shows("还没有人物档案"))
@@ -674,14 +693,17 @@ struct PeopleRenderingTests {
     func longContent(locale: String) async throws {
         let scene = try await PeopleScene.make()
         let long = String(repeating: "Maximilian-Alexander von Hohenzollern-Sigmaringen ", count: 2).trimmingCharacters(in: .whitespaces)
-        let person = try await scene.database.createPerson(
-            PersonWrite(
-                displayName: long, aliases: (1...8).map { "とても長い別名その\($0)・ロングエイリアス" },
-                attributes: [PersonAttribute.note: String(repeating: "这是一段很长的备注。", count: 30), "a-very-long-custom-attribute-key": "value"],
-                privacy: .inherited(floor: PrivacyFloor(level: .personal))
-            ),
-            memories: [scene.relation], by: .user
-        )
+        let relation = scene.relation
+        let person = try await scene.store.write {
+            try $0.createPerson(
+                PersonWrite(
+                    displayName: long, aliases: (1...8).map { "とても長い別名その\($0)・ロングエイリアス" },
+                    attributes: [PersonAttribute.note: String(repeating: "这是一段很长的备注。", count: 30), "a-very-long-custom-attribute-key": "value"],
+                    privacy: .inherited(floor: PrivacyFloor(level: .personal))
+                ),
+                memories: [relation], by: .user
+            )
+        }
         let model = scene.model()
         await model.showPerson(id: person.id)
         let narrow = CGSize(width: 420, height: 1400)

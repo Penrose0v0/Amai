@@ -84,6 +84,10 @@ let package = Package(
         // 数据经闭包取得（App 里由 AmaiHostReadPath 提供），便于在测试中用合成数据渲染检查。
         .target(name: "AmaiMemoryUI", dependencies: ["AmaiCore", "AmaiModels"]),
 
+        // 内存里的合成数据：界面接口（AmaiMemoryUI 的四组闭包）的内存实现，供隔离预览与界面测试使用。不打开任何数据库。
+        // 规则照着已移除的 Swift 主数据库写；访问控制不重现，一律是用户本人。
+        .target(name: "AmaiPreviewStore", dependencies: ["AmaiCore", "AmaiModels", "AmaiMemoryUI"]),
+
         // v0.3 升级留下的旧数据与备份：列出占用的空间，由用户在设置里确认后删除。
         .target(name: "AmaiUpgrade", dependencies: ["AmaiCore", "AmaiModels"]),
 
@@ -92,6 +96,8 @@ let package = Package(
             name: "Amai",
             dependencies: [
                 "AmaiCore", "AmaiPerception", "AmaiSealing", "AmaiModels", "AmaiMemoryUI",
+                // 隔离预览（--memory-preview）的内存数据。
+                "AmaiPreviewStore",
                 // 升级前留下的备份与旧数据（设置的「高级」里列出、由用户删除）。
                 "AmaiUpgrade",
                 // 界面经协议读写同机的 Hub。
@@ -129,7 +135,7 @@ let package = Package(
         // Fixtures：协议编码的参照字节（与 Go 生成代码交叉核对过），测试按路径读取。
         .testTarget(name: "AmaiSealingTests", dependencies: ["AmaiSealing", "AmaiCore", "AmaiImageTesting"], exclude: ["Fixtures"]),
         .testTarget(name: "AmaiPerceptionTests", dependencies: ["AmaiPerception"]),
-        .testTarget(name: "AmaiMemoryUITests", dependencies: ["AmaiMemoryUI", "AmaiModels"]),
+        .testTarget(name: "AmaiMemoryUITests", dependencies: ["AmaiMemoryUI", "AmaiModels", "AmaiPreviewStore"]),
         .testTarget(name: "AmaiUpgradeTests", dependencies: ["AmaiUpgrade"]),
         .testTarget(
             name: "AmaiBenchmarkTests",

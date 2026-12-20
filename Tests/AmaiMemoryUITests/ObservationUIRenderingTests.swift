@@ -1,5 +1,6 @@
 import AmaiCore
 import AmaiModels
+import AmaiPreviewStore
 import AppKit
 import Foundation
 import SwiftUI
@@ -135,7 +136,7 @@ struct ObservationUIRenderingTests {
 
     @Test("empty states say whether there is no data or nothing matched")
     func emptyStates() async throws {
-        let empty = Fixture.model(try AmaiDatabase.inMemory())
+        let empty = Fixture.model(PreviewFixture())
         await empty.search()
         var texts = ObservationUIRender.texts(of: ScreenHistoryView(model: empty))
         #expect(texts.shows("这段时间没有屏幕记录"))
@@ -151,12 +152,14 @@ struct ObservationUIRenderingTests {
 
     @Test("the detail explains observations without text, redactions and truncation")
     func detailNotes() async throws {
-        let database = try await Fixture.seeded()
-        _ = try await database.write(Fixture.capture(
-            -120, id: "redacted", app: "Terminal", bundle: "com.apple.Terminal", title: "ssh",
-            lines: [("export TOKEN=[REDACTED]", nil)], redactionCount: 2, truncated: true
-        ))
-        let model = Fixture.model(database)
+        let store = try await Fixture.seeded()
+        _ = try await store.write {
+            try $0.write(Fixture.capture(
+                -120, id: "redacted", app: "Terminal", bundle: "com.apple.Terminal", title: "ssh",
+                lines: [("export TOKEN=[REDACTED]", nil)], redactionCount: 2, truncated: true
+            ))
+        }
+        let model = Fixture.model(store)
         await model.search()
 
         await model.select("finder-app")
@@ -179,16 +182,17 @@ struct ObservationUIRenderingTests {
 
     @Test("very long text, titles and many blocks lay out without crashing", arguments: locales)
     func longContent(locale: String) async throws {
-        let database = try AmaiDatabase.inMemory()
+        let store = PreviewFixture()
         let longLine = String(repeating: "很长的一行文字 with a very long unbroken token ", count: 400)
         let unbroken = String(repeating: "x", count: 6000)
         var lines: [(String, PrivacyLevel?)] = [(longLine, .personal), (unbroken, nil)]
         lines += (0..<400).map { ("第 \($0) 行 line \($0)", PrivacyLevel(rawValue: $0 % 4)) }
-        _ = try await database.write(Fixture.capture(
+        let capture = Fixture.capture(
             -60, id: "long", app: String(repeating: "超长应用名", count: 60), bundle: "test.long",
             title: String(repeating: "一个非常长的窗口标题 ", count: 200), lines: lines
-        ))
-        let model = Fixture.model(database)
+        )
+        _ = try await store.write { try $0.write(capture) }
+        let model = Fixture.model(store)
         model.keywords = "很长的一行文字"
         await model.search()
         #expect(model.hits.count == 1)
@@ -246,14 +250,20 @@ struct ObservationUIRenderingTests {
 
     @Test("the privacy settings page shows grants, the rules, retention and the storage overview", arguments: locales)
     func settings(locale: String) async throws {
-        let database = try await Fixture.seeded()
-        try await database.setGrant(principal: .external("mcp:claude-desktop"), scope: .observation, maxLevel: .sensitive, sensitiveConfirmed: true)
-        try await database.setGrant(principal: .external("mcp:claude-desktop"), scope: .memory("work"), maxLevel: .personal)
-        // 授权表里不属于外部 Agent 的记录：Amai 自己的云端引擎的授权。
-        try await database.authorizeCloudEngine("summarizer")
-        // 内置助手的授权：与外部 Agent 同一套规则，这里只读显示。
-        try await database.syncAssistantGrants(AssistantAccess([.memory("work"): .personal]))
-        let model = PrivacySettingsModel(env: Fixture.settingsEnvironment(database, retention: .init(30), engine: .cloud(name: "Example Cloud")))
+        let store = try await Fixture.seeded()
+        try await store.write { data in
+            try data.setGrant(
+                principal: .external("mcp:claude-desktop"), scope: .observation, maxLevel: .sensitive, sensitiveConfirmed: true, allowsImages: false
+            )
+            try data.setGrant(
+                principal: .external("mcp:claude-desktop"), scope: .memory("work"), maxLevel: .personal, sensitiveConfirmed: false, allowsImages: false
+            )
+            // 授权表里不属于外部 Agent 的记录：Amai 自己的云端引擎的授权。
+            data.authorizeCloudEngine("summarizer")
+            // 内置助手的授权：与外部 Agent 同一套规则，这里只读显示。
+            data.syncAssistantGrants(AssistantAccess([.memory("work"): .personal]))
+        }
+        let model = PrivacySettingsModel(env: Fixture.settingsEnvironment(store, retention: .init(30), engine: .cloud(name: "Example Cloud")))
         await model.load()
 
         let texts = ObservationUIRender.texts(of: PrivacySettingsView(model: model), size: CGSize(width: 620, height: 2400), locale: locale)
@@ -309,8 +319,7 @@ struct ObservationUIRenderingTests {
 
     @Test("the grant editor shows the examples of the chosen memory topic")
     func grantEditorExamples() async throws {
-        let database = try await Fixture.seeded()
-        let model = PrivacySettingsModel(env: Fixture.settingsEnvironment(database))
+        let model = PrivacySettingsModel(env: Fixture.settingsEnvironment(try await Fixture.seeded()))
         await model.load()
         model.beginAdd()
         model.updateDraft { $0.name = "claude-desktop"; $0.scope = .memory("finance") }
@@ -328,7 +337,7 @@ struct ObservationUIRenderingTests {
         stats.blocks = 150
         stats.blocksByLevel = [10, 20, 30, 40, 50]
         stats.unclassifiedBlocks = 60
-        var env = Fixture.settingsEnvironment(try AmaiDatabase.inMemory())
+        var env = Fixture.settingsEnvironment(PreviewFixture())
         let reported = stats
         env.statistics = { reported }
         let model = PrivacySettingsModel(env: env)
@@ -356,7 +365,7 @@ struct ObservationUIRenderingTests {
         #expect(!texts.shows("还没有任何授权"))
         #expect(texts.shows("永久保留"))
 
-        let empty = PrivacySettingsModel(env: Fixture.settingsEnvironment(try AmaiDatabase.inMemory()))
+        let empty = PrivacySettingsModel(env: Fixture.settingsEnvironment(PreviewFixture()))
         await empty.load()
         texts = ObservationUIRender.texts(of: PrivacySettingsView(model: empty), size: CGSize(width: 620, height: 1200))
         #expect(texts.shows("还没有任何授权：外部 Agent 现在读不到任何数据"))
