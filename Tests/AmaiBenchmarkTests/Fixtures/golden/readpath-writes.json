@@ -1,0 +1,358 @@
+{
+  "activities" : [
+    {
+      "apps" : [
+        "com.apple.mail"
+      ],
+      "category" : "communication",
+      "confidence" : null,
+      "createdAt" : "2026-12-20T12:50:06.787Z",
+      "day" : "2026-12-17",
+      "end" : "2026-12-17T01:40:00.000Z",
+      "id" : "1CBF3A47-6722-4F8B-8A5C-9D1E75042951",
+      "origin" : "agent:run-fixture",
+      "privacyBasis" : "inherited",
+      "privacyLevel" : "personal",
+      "start" : "2026-12-17T01:30:00.000Z",
+      "status" : "closed",
+      "summary" : "邮件确认 7 点在 Ramen Ichiban",
+      "title" : "约 Aiko 吃晚饭",
+      "updatedAt" : "0001-01-01T00:00:00.000Z",
+      "userEditedAt" : null
+    },
+    {
+      "apps" : [
+
+      ],
+      "category" : "other",
+      "confidence" : null,
+      "createdAt" : "2026-12-20T12:50:06.787Z",
+      "day" : "2026-12-17",
+      "end" : "2026-12-17T01:55:00.000Z",
+      "id" : "4EBFC6A6-D3DA-4266-AD71-3B1596A42FA5",
+      "origin" : "user",
+      "privacyBasis" : "user",
+      "privacyLevel" : "personal",
+      "start" : "2026-12-17T01:50:00.000Z",
+      "status" : "closed",
+      "summary" : "补了摘要",
+      "title" : "整理笔记（改）",
+      "updatedAt" : "0001-01-01T00:00:00.000Z",
+      "userEditedAt" : null
+    },
+    {
+      "apps" : [
+        "com.apple.Safari",
+        "com.apple.dt.Xcode"
+      ],
+      "category" : "work",
+      "confidence" : "0.8",
+      "createdAt" : "2026-12-20T12:50:06.786Z",
+      "day" : "2026-12-17",
+      "end" : "2026-12-17T01:20:00.000Z",
+      "id" : "EBFE2C15-0F38-4B34-A522-E04A7BFBFB62",
+      "origin" : "agent:run-fixture",
+      "privacyBasis" : "inherited",
+      "privacyLevel" : "personal",
+      "start" : "2026-12-17T01:00:00.000Z",
+      "status" : "closed",
+      "summary" : "读 Stripe 文档，改 Lumen 的同步代码",
+      "title" : "研究 Stripe 的按比例计费",
+      "updatedAt" : "0001-01-01T00:00:00.000Z",
+      "userEditedAt" : null
+    }
+  ],
+  "after erase: activities" : [
+    "4EBFC6A6-D3DA-4266-AD71-3B1596A42FA5",
+    "EBFE2C15-0F38-4B34-A522-E04A7BFBFB62"
+  ],
+  "after erase: memories" : [
+    "Lumen 放弃 CloudKit（用户改过）",
+    "Lumen 用 CloudKit 同步",
+    "年底前发布 Lumen 1.0",
+    "每天走一万步"
+  ],
+  "after erase: observations" : [
+    {
+      "appName" : "Safari",
+      "bundleId" : "com.apple.Safari",
+      "count" : 1,
+      "disclosure" : {
+        "includesUnclassified" : true,
+        "maxLevel" : "restricted"
+      },
+      "excerpt" : "Stripe prorations guide ⏎ proration_behavior none",
+      "firstSeen" : "2026-12-17T02:00:00.000Z",
+      "id" : "0DF75A74-AE96-4E55-9D54-78D6705E9EAA",
+      "isPartial" : false,
+      "lastSeen" : "2026-12-17T02:00:00.000Z",
+      "scope" : "window",
+      "visibleBytes" : 46,
+      "windowTitle" : "Stripe Docs"
+    },
+    {
+      "appName" : "Notes",
+      "bundleId" : "com.apple.Notes",
+      "count" : 1,
+      "disclosure" : {
+        "includesUnclassified" : false,
+        "maxLevel" : "personal"
+      },
+      "excerpt" : "router password hunter2-secret ⏎ wifi name lumen-home",
+      "firstSeen" : "2026-12-17T01:45:00.000Z",
+      "id" : "4CC12166-8B7C-4755-992E-CCA4EF3ECAAD",
+      "isPartial" : false,
+      "lastSeen" : "2026-12-17T01:45:00.000Z",
+      "scope" : "window",
+      "visibleBytes" : 50,
+      "windowTitle" : "Passwords"
+    },
+    {
+      "appName" : "Xcode",
+      "bundleId" : "com.apple.dt.Xcode",
+      "count" : 1,
+      "disclosure" : {
+        "includesUnclassified" : true,
+        "maxLevel" : null
+      },
+      "excerpt" : "func syncLibrary() ⏎ CloudKit container lumen",
+      "firstSeen" : "2026-12-17T01:12:00.000Z",
+      "id" : "26CC15BD-5C06-420A-8851-00D9B2B269EE",
+      "isPartial" : false,
+      "lastSeen" : "2026-12-17T01:12:00.000Z",
+      "scope" : "window",
+      "visibleBytes" : 42,
+      "windowTitle" : "Lumen.xcodeproj"
+    },
+    {
+      "appName" : "Safari",
+      "bundleId" : "com.apple.Safari",
+      "count" : 1,
+      "disclosure" : {
+        "includesUnclassified" : false,
+        "maxLevel" : "restricted"
+      },
+      "excerpt" : "Stripe prorations guide ⏎ proration_behavior create_prorations",
+      "firstSeen" : "2026-12-17T01:00:00.000Z",
+      "id" : "EDE7FC82-7AD1-4C0A-A060-242AA87B4D93",
+      "isPartial" : false,
+      "lastSeen" : "2026-12-17T01:00:00.000Z",
+      "scope" : "window",
+      "visibleBytes" : 59,
+      "windowTitle" : "Stripe Docs"
+    }
+  ],
+  "created memory" : [
+    "health",
+    "每天走一万步",
+    "user",
+    "user"
+  ],
+  "created memory privacy" : {
+    "level" : "personal",
+    "userProtected" : true
+  },
+  "detail" : {
+    "appName" : "Safari",
+    "appPrivacyLevel" : "shareable",
+    "axBlocks" : [
+
+    ],
+    "axFocus" : null,
+    "axState" : "none",
+    "axTruncated" : false,
+    "blocks" : [
+      {
+        "box" : {
+          "height" : "0.03",
+          "width" : "0.5",
+          "x" : "0.1",
+          "y" : "0.05"
+        },
+        "confidence" : "0.9",
+        "id" : 1,
+        "kind" : "ocr_line",
+        "privacyBasis" : "user",
+        "privacyLevel" : "restricted",
+        "role" : null,
+        "text" : "Stripe prorations guide"
+      },
+      {
+        "box" : {
+          "height" : "0.03",
+          "width" : "0.5",
+          "x" : "0.1",
+          "y" : "0.1"
+        },
+        "confidence" : "0.9",
+        "id" : 9,
+        "kind" : "ocr_line",
+        "privacyBasis" : null,
+        "privacyLevel" : null,
+        "role" : null,
+        "text" : "proration_behavior none"
+      }
+    ],
+    "bundleId" : "com.apple.Safari",
+    "captureId" : "01A281BA-4D00-7E1F-943C-15BA47DF380F",
+    "disclosure" : {
+      "includesUnclassified" : true,
+      "maxLevel" : "restricted"
+    },
+    "displayId" : null,
+    "frame" : null,
+    "id" : "0DF75A74-AE96-4E55-9D54-78D6705E9EAA",
+    "idleSeconds" : null,
+    "isFocused" : true,
+    "isPartial" : false,
+    "keyIdleSeconds" : null,
+    "layer" : null,
+    "ocrState" : "fresh",
+    "rawRef" : null,
+    "redactionCount" : 0,
+    "redactionVersion" : 2,
+    "scope" : "window",
+    "titlePrivacyLevel" : "sensitive",
+    "triggerKind" : "click",
+    "truncated" : false,
+    "visibleFraction" : null,
+    "wallTime" : "2026-12-17T02:00:00.000Z",
+    "windowId" : null,
+    "windowTitle" : "Stripe Docs",
+    "zOrder" : null
+  },
+  "erase" : {
+    "blocks" : 2,
+    "captures" : 1,
+    "observations" : 1
+  },
+  "memories" : [
+    {
+      "attributes" : {
+
+      },
+      "category" : "goals",
+      "confirmedAt" : "0001-01-01T00:00:00.000Z",
+      "createdAt" : "2026-12-20T12:50:06.788Z",
+      "id" : "m-2bb74ab6",
+      "mergedInto" : null,
+      "origin" : "user",
+      "position" : 0,
+      "privacyBasis" : "user",
+      "privacyLevel" : "sensitive",
+      "section" : null,
+      "sourceDays" : [
+
+      ],
+      "status" : "active",
+      "text" : "年底前发布 Lumen 1.0",
+      "updatedAt" : "0001-01-01T00:00:00.000Z",
+      "userEditedAt" : null
+    },
+    {
+      "attributes" : {
+
+      },
+      "category" : "social",
+      "confirmedAt" : null,
+      "createdAt" : "2026-12-20T12:50:06.788Z",
+      "id" : "m-82565456",
+      "mergedInto" : null,
+      "origin" : "agent:run-fixture",
+      "position" : 0,
+      "privacyBasis" : "inherited",
+      "privacyLevel" : "personal",
+      "section" : null,
+      "sourceDays" : [
+        "2026-12-17"
+      ],
+      "status" : "active",
+      "text" : "Aiko 喜欢拉面",
+      "updatedAt" : "0001-01-01T00:00:00.000Z",
+      "userEditedAt" : null
+    },
+    {
+      "attributes" : {
+
+      },
+      "category" : "work",
+      "confirmedAt" : null,
+      "createdAt" : "2026-12-20T12:50:06.789Z",
+      "id" : "m-e1c49a5e",
+      "mergedInto" : null,
+      "origin" : "agent:run-fixture",
+      "position" : 1,
+      "privacyBasis" : "inherited",
+      "privacyLevel" : "personal",
+      "section" : "Lumen",
+      "sourceDays" : [
+        "2026-12-17"
+      ],
+      "status" : "retired",
+      "text" : "Lumen 用 CloudKit 同步",
+      "updatedAt" : "0001-01-01T00:00:00.000Z",
+      "userEditedAt" : null
+    },
+    {
+      "attributes" : {
+        "status" : "decided"
+      },
+      "category" : "work",
+      "confirmedAt" : null,
+      "createdAt" : "2026-12-20T12:50:06.787Z",
+      "id" : "m-307460b4",
+      "mergedInto" : null,
+      "origin" : "agent:run-fixture",
+      "position" : 0,
+      "privacyBasis" : "inherited",
+      "privacyLevel" : "personal",
+      "section" : "同步",
+      "sourceDays" : [
+        "2026-12-17"
+      ],
+      "status" : "active",
+      "text" : "Lumen 放弃 CloudKit（用户改过）",
+      "updatedAt" : "0001-01-01T00:00:00.000Z",
+      "userEditedAt" : "0001-01-01T00:00:00.000Z"
+    }
+  ],
+  "merges" : [
+    [
+      "4EEECD9D-3521-4306-A524-963B12B78D37",
+      "989A68E1-162B-4DD7-9904-1894AFD0033D",
+      "merged"
+    ]
+  ],
+  "notes" : [
+    {
+      "body" : "手写：已决定自建同步",
+      "createdAt" : "2026-12-20T12:50:06.789Z",
+      "id" : "n-ee83f4df",
+      "origin" : "user",
+      "position" : 0,
+      "privacyBasis" : "user",
+      "privacyLevel" : "shareable",
+      "scope" : {
+        "case" : "category",
+        "value" : "work"
+      },
+      "updatedAt" : "0001-01-01T00:00:00.000Z"
+    }
+  ],
+  "people" : [
+    [
+      "4EEECD9D-3521-4306-A524-963B12B78D37",
+      "Kenji",
+      "Kenji T.",
+      "1",
+      "989A68E1-162B-4DD7-9904-1894AFD0033D"
+    ],
+    [
+      "B586DCEE-D1B6-4FF3-BC01-448302B2F4B3",
+      "Aiko",
+      "愛子,あいこ",
+      "2",
+      ""
+    ]
+  ]
+}

@@ -151,7 +151,9 @@ let package = Package(
                 "AmaiHostIngest", "AmaiSealing", "AmaiCore", "AmaiHostClient", "AmaiHostReadPath", "AmaiProtocol", "AmaiModels",
                 "AmaiImageTesting",
                 .product(name: "SwiftProtobuf", package: "swift-protobuf"),
-            ]
+            ],
+            // 冻结的进程内参照（投影与图像文件）是数据文件，测试按路径读取，不作为资源打包。
+            exclude: ["Fixtures"]
         ),
         .testTarget(name: "AmaiHostSupervisorTests", dependencies: ["AmaiHostSupervisor", "AmaiHostClient"]),
         .testTarget(name: "AmaiMCPTests", dependencies: ["AmaiMCP", "AmaiHostClient"]),

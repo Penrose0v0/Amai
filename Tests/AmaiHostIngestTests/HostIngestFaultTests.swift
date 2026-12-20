@@ -3,7 +3,6 @@ import AmaiHostClient
 import AmaiHostReadPath
 import AmaiProtocol
 import AmaiSealing
-import AmaiStore
 import Foundation
 import Testing
 @testable import AmaiHostIngest
@@ -246,13 +245,12 @@ struct HostIngestFaultTests {
         #expect(try outbox.pendingHostErases().isEmpty)
     }
 
-    @Test("L4 content is sealed on the device, uploaded, and rechecked by the host to the same levels as in-process")
+    @Test("L4 content is sealed on the device, uploaded, and rechecked by the host to the levels the in-process store recorded")
     func l4SealedAndRechecked() async throws {
         let host = try await TestHost.launch()
         defer { host.cleanup() }
         let dir = temporaryDirectory("l4")
         defer { try? FileManager.default.removeItem(at: dir) }
-        let reference = try AmaiDatabase(directory: dir.appendingPathComponent("reference"))
         let outbox = try Outbox(directory: dir.appendingPathComponent("outbox"))
         let uploader = OutboxUploader(outbox: outbox, transport: HostIngestTransport(client: host.client()), options: Self.uploaderOptions())
 
@@ -275,10 +273,7 @@ struct HostIngestFaultTests {
             Synth.windowSurface(Synth.uid(41), title: "Plain", text: .fresh(Synth.text(["ordinary text"]))),
         ])).batch
         let batches = [Sealer().seal(password).batch, Sealer().seal(keyword).batch, tampered, unchecked]
-        for batch in batches {
-            try outbox.append(batch)
-            _ = try await reference.write(batch, origin: "batch")
-        }
+        for batch in batches { try outbox.append(batch) }
         // 4. 规则版本比 Host 新：稍后重试，留在发件箱里，不挡后面的记录。脱敏版本缺失：永久拒绝，进死信区。
         var newer = Sealer().seal(Synth.simple(5, at: 50)).batch
         newer.l4RulesVersion = "rules-99"
@@ -290,23 +285,25 @@ struct HostIngestFaultTests {
         _ = await uploader.drain()
 
         let readPath = host.readPath()
-        // 正常封装的三种：Host 复检之后与进程内的存储完全相同。
-        for (id, title) in [(11, "password manager"), (21, "keyword"), (41, "unchecked")] {
-            let surface = Synth.uid(id).uuidString
-            let remote = try #require(try await readPath.observation(id: surface), "\(title) missing on the host")
-            let local = try #require(try await reference.observation(id: surface, as: .owner))
-            #expect(remote.blocks.map(\.privacyLevel) == local.blocks.map(\.privacyLevel), "\(title)")
-            #expect(remote.blocks.map(\.text) == local.blocks.map(\.text), "\(title)")
-            #expect(remote.titlePrivacyLevel == local.titlePrivacyLevel, "\(title)")
-            #expect(remote.appPrivacyLevel == local.appPrivacyLevel, "\(title)")
+        // 正常封装的三种：Host 复检之后与进程内的存储写下的相同。期望值是删除 Swift 后端之前，同样的三批经进程内存储
+        //（`AmaiDatabase.write`，origin batch）读回的等级与文字。
+        let expected: [(id: Int, title: String, blocks: [PrivacyLevel?], texts: [String], titleLevel: PrivacyLevel?)] = [
+            (11, "password manager", [.cloudProhibited, .cloudProhibited], ["Bank login", "Recovery codes"], .cloudProhibited),
+            (21, "keyword", [.cloudProhibited, nil], ["router password hunter2", "shopping list"], nil),
+            (41, "unchecked", [.cloudProhibited], ["ordinary text"], .cloudProhibited),
+        ]
+        for want in expected {
+            let remote = try #require(try await readPath.observation(id: Synth.uid(want.id).uuidString), "\(want.title) missing on the host")
+            #expect(remote.blocks.map(\.privacyLevel) == want.blocks, "\(want.title)")
+            #expect(remote.blocks.map(\.text) == want.texts, "\(want.title)")
+            #expect(remote.titlePrivacyLevel == want.titleLevel, "\(want.title)")
+            #expect(remote.appPrivacyLevel == nil, "\(want.title)")
         }
-        // 被篡改的那批：Host 用自己的规则复检，凭据行仍按 L4 保存（ADR-0020 第 4 条）。进程内的存储信任同一进程里的封装、不复检，
-        // 所以这里两边不同——这是复检要守住的那一种情况。
+        // 被篡改的那批：Host 用自己的规则复检，凭据行仍按 L4 保存（ADR-0020 第 4 条）。进程内的存储信任同一进程里的封装、不复检
+        //（两行都没有等级）——这是复检要守住的那一种情况。
         let tamperedRemote = try #require(try await readPath.observation(id: Synth.uid(31).uuidString))
         #expect(tamperedRemote.blocks.first { $0.text.contains("password") }?.privacyLevel == .cloudProhibited)
         #expect(tamperedRemote.blocks.first { $0.text.contains("nothing") }?.privacyLevel == nil)
-        let tamperedLocal = try #require(try await reference.observation(id: Synth.uid(31).uuidString, as: .owner))
-        #expect(tamperedLocal.blocks.allSatisfy { $0.privacyLevel == nil })
         let uncheckedRemote = try #require(try await readPath.observation(id: Synth.uid(41).uuidString))
         #expect(uncheckedRemote.blocks.allSatisfy { $0.privacyLevel == .cloudProhibited })
         let passwordRemote = try #require(try await readPath.observation(id: Synth.uid(11).uuidString))

@@ -3,8 +3,9 @@ import Testing
 @testable import AmaiBenchmark
 
 // 评测方法 2（docs/benchmark.md §7.7）：压力实验在 `amai-bench stress-worker` 子进程里运行，结果并回评测进程。
-// 这里在两个按构造入库、结果完全确定的压力实验上对照：同一份参数在评测进程里跑与在子进程里跑，
-// 测量、曲线、失败案例、数据集与说明逐项相同（与参照测试同一个规范化：计时类的数值不比）。
+// 这里在两个按构造入库、结果完全确定的压力实验上核对：子进程经 Host 驱动跑出的测量、曲线、失败案例、数据集与说明，
+// 与评测进程里用进程内驱动录下的参照（`Fixtures/harness-reference/stress-direct.json`，`ReferenceBuilder.stressDirect`
+// 的产出）逐项相同（与参照测试同一个规范化：计时类的数值不比）。删除进程内驱动之前核对过：Host 驱动的产出与这份参照逐字相同。
 enum BenchExecutable {
     /// 构建好的 amai-bench（与测试同一次构建）。
     static var url: URL? {
@@ -26,16 +27,13 @@ struct StressWorkerTests {
         return options
     }
 
-    @Test("the worker process reports the same stress measurements as running them in process")
+    @Test(
+        "the worker process on the Host driver reports the stress measurements recorded in process",
+        .enabled(if: HostTestSupport.goAvailable, "needs go to build amai-host")
+    )
     func sameAsInProcess() async throws {
-        let local = Self.options()
-        defer { local.cleanup() }
-        let inProcess = EvalContext(runs: [], options: local)
-        await StressSuite.runAll(inProcess)
-
         var isolated = Self.options()
-        // amai-bench run 总是显式给出驱动（缺省是进程内驱动）：子进程要接受它。
-        isolated.driver = InProcessDriver()
+        isolated.driver = HostDriver(binary: try HostTestSupport.build(tags: ["amai_testcontrol"]))
         isolated.stressWorker = StressWorker(executable: try #require(BenchExecutable.url))
         defer { isolated.cleanup() }
         let worker = EvalContext(runs: [], options: isolated)
@@ -43,8 +41,7 @@ struct StressWorkerTests {
 
         #expect(worker.errors.isEmpty, "\(worker.errors)")
         #expect(!worker.measurements.isEmpty && !worker.stress.isEmpty)
-        #expect(worker.measurements.map(\.key) == inProcess.measurements.map(\.key))
-        #expect(try ReferenceBuilder.document(worker, runs: []) == ReferenceBuilder.document(inProcess, runs: []))
+        try HarnessReferenceTests.expectEqual("stress-direct", try ReferenceBuilder.document(worker, runs: []))
     }
 
     @Test("a worker that fails is a run error, not a silent gap")

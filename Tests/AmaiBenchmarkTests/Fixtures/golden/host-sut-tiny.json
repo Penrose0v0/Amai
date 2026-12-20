@@ -1,0 +1,1433 @@
+{
+  "ingest statistics" : {
+    "batches" : 39,
+    "deferredCompleted" : 0,
+    "deferredGone" : 0,
+    "deferredObservations" : 0,
+    "duplicates" : 0,
+    "newBlocks" : 14,
+    "observations" : 63,
+    "redactions" : 0,
+    "tombstoned" : 0,
+    "truncatedAXContents" : 0,
+    "withheldTexts" : 0
+  },
+  "observations" : [
+    {
+      "app" : "微信",
+      "axRole" : [
+        "AXWindow",
+        "AXCell"
+      ],
+      "axText" : [
+        "林晓",
+        "林晓说:早"
+      ],
+      "bundleId" : "com.tencent.xinWeChat",
+      "focused" : true,
+      "key" : "1795132800.0|100|微信",
+      "ocr" : [
+        "早"
+      ],
+      "redactions" : 0,
+      "title" : "林晓"
+    },
+    {
+      "app" : "微信",
+      "axRole" : [
+        "AXWindow",
+        "AXCell"
+      ],
+      "axText" : [
+        "林晓",
+        "林晓说:早"
+      ],
+      "bundleId" : "com.tencent.xinWeChat",
+      "focused" : true,
+      "key" : "1795132801.0|100|微信",
+      "ocr" : [
+        "早"
+      ],
+      "redactions" : 0,
+      "title" : "林晓"
+    },
+    {
+      "app" : "Slack",
+      "axRole" : [
+        "AXWindow",
+        "AXCell"
+      ],
+      "axText" : [
+        "Orion",
+        "赵敏说:早"
+      ],
+      "bundleId" : "com.tinyspeck.slackmacgap",
+      "focused" : false,
+      "key" : "1795132801.0|101|Slack",
+      "ocr" : [
+        "早"
+      ],
+      "redactions" : 0,
+      "title" : "Orion"
+    },
+    {
+      "app" : "微信",
+      "axRole" : [
+        "AXWindow",
+        "AXCell"
+      ],
+      "axText" : [
+        "林晓",
+        "林晓说:早"
+      ],
+      "bundleId" : "com.tencent.xinWeChat",
+      "focused" : true,
+      "key" : "1795132802.0|100|微信",
+      "ocr" : [
+        "早"
+      ],
+      "redactions" : 0,
+      "title" : "林晓"
+    },
+    {
+      "app" : "Slack",
+      "axRole" : [
+        "AXWindow",
+        "AXCell"
+      ],
+      "axText" : [
+        "Orion",
+        "赵敏说:早"
+      ],
+      "bundleId" : "com.tinyspeck.slackmacgap",
+      "focused" : false,
+      "key" : "1795132802.0|101|Slack",
+      "ocr" : [
+        "早"
+      ],
+      "redactions" : 0,
+      "title" : "Orion"
+    },
+    {
+      "app" : "微信",
+      "axRole" : [
+        "AXWindow",
+        "AXCell"
+      ],
+      "axText" : [
+        "林晓",
+        "林晓说:早"
+      ],
+      "bundleId" : "com.tencent.xinWeChat",
+      "focused" : true,
+      "key" : "1795132810.0|100|微信",
+      "ocr" : [
+        "早"
+      ],
+      "redactions" : 0,
+      "title" : "林晓"
+    },
+    {
+      "app" : "Slack",
+      "axRole" : [
+        "AXWindow",
+        "AXCell"
+      ],
+      "axText" : [
+        "Orion",
+        "赵敏说:早"
+      ],
+      "bundleId" : "com.tinyspeck.slackmacgap",
+      "focused" : false,
+      "key" : "1795132810.0|101|Slack",
+      "ocr" : [
+        "早"
+      ],
+      "redactions" : 0,
+      "title" : "Orion"
+    },
+    {
+      "app" : "微信",
+      "axRole" : [
+        "AXWindow",
+        "AXCell",
+        "AXCell"
+      ],
+      "axText" : [
+        "林晓",
+        "林晓说:早",
+        "林晓说:周四下午三点评审 Atlas 的同步方案"
+      ],
+      "bundleId" : "com.tencent.xinWeChat",
+      "focused" : true,
+      "key" : "1795132820.0|100|微信",
+      "ocr" : [
+        "早",
+        "周四下午三点评审 Atlas 的同步方案"
+      ],
+      "redactions" : 0,
+      "title" : "林晓"
+    },
+    {
+      "app" : "Slack",
+      "axRole" : [
+        "AXWindow",
+        "AXCell"
+      ],
+      "axText" : [
+        "Orion",
+        "赵敏说:早"
+      ],
+      "bundleId" : "com.tinyspeck.slackmacgap",
+      "focused" : false,
+      "key" : "1795132820.0|101|Slack",
+      "ocr" : [
+        "早"
+      ],
+      "redactions" : 0,
+      "title" : "Orion"
+    },
+    {
+      "app" : "微信",
+      "axRole" : [
+        "AXWindow",
+        "AXCell",
+        "AXCell"
+      ],
+      "axText" : [
+        "林晓",
+        "林晓说:早",
+        "林晓说:周四下午三点评审 Atlas 的同步方案"
+      ],
+      "bundleId" : "com.tencent.xinWeChat",
+      "focused" : true,
+      "key" : "1795132821.0|100|微信",
+      "ocr" : [
+        "早",
+        "周四下午三点评审 Atlas 的同步方案"
+      ],
+      "redactions" : 0,
+      "title" : "林晓"
+    },
+    {
+      "app" : "Slack",
+      "axRole" : [
+        "AXWindow",
+        "AXCell"
+      ],
+      "axText" : [
+        "Orion",
+        "赵敏说:早"
+      ],
+      "bundleId" : "com.tinyspeck.slackmacgap",
+      "focused" : false,
+      "key" : "1795132821.0|101|Slack",
+      "ocr" : [
+        "早"
+      ],
+      "redactions" : 0,
+      "title" : "Orion"
+    },
+    {
+      "app" : "微信",
+      "axRole" : [
+        "AXWindow",
+        "AXCell",
+        "AXCell"
+      ],
+      "axText" : [
+        "林晓",
+        "林晓说:早",
+        "林晓说:周四下午三点评审 Atlas 的同步方案"
+      ],
+      "bundleId" : "com.tencent.xinWeChat",
+      "focused" : true,
+      "key" : "1795132830.0|100|微信",
+      "ocr" : [
+        "早",
+        "周四下午三点评审 Atlas 的同步方案"
+      ],
+      "redactions" : 0,
+      "title" : "林晓"
+    },
+    {
+      "app" : "Slack",
+      "axRole" : [
+        "AXWindow",
+        "AXCell"
+      ],
+      "axText" : [
+        "Orion",
+        "赵敏说:早"
+      ],
+      "bundleId" : "com.tinyspeck.slackmacgap",
+      "focused" : false,
+      "key" : "1795132830.0|101|Slack",
+      "ocr" : [
+        "早"
+      ],
+      "redactions" : 0,
+      "title" : "Orion"
+    },
+    {
+      "app" : "微信",
+      "axRole" : [
+        "AXWindow",
+        "AXCell",
+        "AXCell"
+      ],
+      "axText" : [
+        "林晓",
+        "林晓说:早",
+        "林晓说:周四下午三点评审 Atlas 的同步方案"
+      ],
+      "bundleId" : "com.tencent.xinWeChat",
+      "focused" : true,
+      "key" : "1795132840.0|100|微信",
+      "ocr" : [
+        "早",
+        "周四下午三点评审 Atlas 的同步方案"
+      ],
+      "redactions" : 0,
+      "title" : "林晓"
+    },
+    {
+      "app" : "Slack",
+      "axRole" : [
+        "AXWindow",
+        "AXCell",
+        "AXCell"
+      ],
+      "axText" : [
+        "Orion",
+        "赵敏说:早",
+        "赵敏说:Orion 的发布日定在 12 月 12 日"
+      ],
+      "bundleId" : "com.tinyspeck.slackmacgap",
+      "focused" : false,
+      "key" : "1795132840.0|101|Slack",
+      "ocr" : [
+        "早",
+        "Orion 的发布日定在 12 月 12 日"
+      ],
+      "redactions" : 0,
+      "title" : "Orion"
+    },
+    {
+      "app" : "微信",
+      "axRole" : [
+        "AXWindow",
+        "AXCell",
+        "AXCell"
+      ],
+      "axText" : [
+        "林晓",
+        "林晓说:早",
+        "林晓说:周四下午三点评审 Atlas 的同步方案"
+      ],
+      "bundleId" : "com.tencent.xinWeChat",
+      "focused" : true,
+      "key" : "1795132841.0|100|微信",
+      "ocr" : [
+        "早",
+        "周四下午三点评审 Atlas 的同步方案"
+      ],
+      "redactions" : 0,
+      "title" : "林晓"
+    },
+    {
+      "app" : "Slack",
+      "axRole" : [
+        "AXWindow",
+        "AXCell",
+        "AXCell"
+      ],
+      "axText" : [
+        "Orion",
+        "赵敏说:早",
+        "赵敏说:Orion 的发布日定在 12 月 12 日"
+      ],
+      "bundleId" : "com.tinyspeck.slackmacgap",
+      "focused" : false,
+      "key" : "1795132841.0|101|Slack",
+      "ocr" : [
+        "早",
+        "Orion 的发布日定在 12 月 12 日"
+      ],
+      "redactions" : 0,
+      "title" : "Orion"
+    },
+    {
+      "app" : "微信",
+      "axRole" : [
+        "AXWindow",
+        "AXCell",
+        "AXCell"
+      ],
+      "axText" : [
+        "林晓",
+        "林晓说:早",
+        "林晓说:周四下午三点评审 Atlas 的同步方案"
+      ],
+      "bundleId" : "com.tencent.xinWeChat",
+      "focused" : true,
+      "key" : "1795132850.0|100|微信",
+      "ocr" : [
+        "早",
+        "周四下午三点评审 Atlas 的同步方案"
+      ],
+      "redactions" : 0,
+      "title" : "林晓"
+    },
+    {
+      "app" : "Slack",
+      "axRole" : [
+        "AXWindow",
+        "AXCell",
+        "AXCell"
+      ],
+      "axText" : [
+        "Orion",
+        "赵敏说:早",
+        "赵敏说:Orion 的发布日定在 12 月 12 日"
+      ],
+      "bundleId" : "com.tinyspeck.slackmacgap",
+      "focused" : false,
+      "key" : "1795132850.0|101|Slack",
+      "ocr" : [
+        "早",
+        "Orion 的发布日定在 12 月 12 日"
+      ],
+      "redactions" : 0,
+      "title" : "Orion"
+    },
+    {
+      "app" : "微信",
+      "axRole" : [
+        "AXWindow",
+        "AXCell",
+        "AXCell",
+        "AXTextArea"
+      ],
+      "axText" : [
+        "林晓",
+        "林晓说:早",
+        "林晓说:周四下午三点评审 Atlas 的同步方案",
+        "周四不行，我要去大阪"
+      ],
+      "bundleId" : "com.tencent.xinWeChat",
+      "focused" : true,
+      "key" : "1795132860.0|100|微信",
+      "ocr" : [
+        "早",
+        "周四下午三点评审 Atlas 的同步方案",
+        "周四不行，我要去大阪"
+      ],
+      "redactions" : 0,
+      "title" : "林晓"
+    },
+    {
+      "app" : "Slack",
+      "axRole" : [
+        "AXWindow",
+        "AXCell",
+        "AXCell"
+      ],
+      "axText" : [
+        "Orion",
+        "赵敏说:早",
+        "赵敏说:Orion 的发布日定在 12 月 12 日"
+      ],
+      "bundleId" : "com.tinyspeck.slackmacgap",
+      "focused" : false,
+      "key" : "1795132860.0|101|Slack",
+      "ocr" : [
+        "早",
+        "Orion 的发布日定在 12 月 12 日"
+      ],
+      "redactions" : 0,
+      "title" : "Orion"
+    },
+    {
+      "app" : "微信",
+      "axRole" : [
+        "AXWindow",
+        "AXCell",
+        "AXCell",
+        "AXTextArea"
+      ],
+      "axText" : [
+        "林晓",
+        "林晓说:早",
+        "林晓说:周四下午三点评审 Atlas 的同步方案",
+        "周四不行，我要去大阪"
+      ],
+      "bundleId" : "com.tencent.xinWeChat",
+      "focused" : true,
+      "key" : "1795132861.0|100|微信",
+      "ocr" : [
+        "早",
+        "周四下午三点评审 Atlas 的同步方案",
+        "周四不行，我要去大阪"
+      ],
+      "redactions" : 0,
+      "title" : "林晓"
+    },
+    {
+      "app" : "Slack",
+      "axRole" : [
+        "AXWindow",
+        "AXCell",
+        "AXCell"
+      ],
+      "axText" : [
+        "Orion",
+        "赵敏说:早",
+        "赵敏说:Orion 的发布日定在 12 月 12 日"
+      ],
+      "bundleId" : "com.tinyspeck.slackmacgap",
+      "focused" : false,
+      "key" : "1795132861.0|101|Slack",
+      "ocr" : [
+        "早",
+        "Orion 的发布日定在 12 月 12 日"
+      ],
+      "redactions" : 0,
+      "title" : "Orion"
+    },
+    {
+      "app" : "微信",
+      "axRole" : [
+        "AXWindow",
+        "AXCell",
+        "AXCell",
+        "AXTextArea"
+      ],
+      "axText" : [
+        "林晓",
+        "林晓说:早",
+        "林晓说:周四下午三点评审 Atlas 的同步方案",
+        "周四不行，我要去大阪"
+      ],
+      "bundleId" : "com.tencent.xinWeChat",
+      "focused" : true,
+      "key" : "1795132870.0|100|微信",
+      "ocr" : [
+        "早",
+        "周四下午三点评审 Atlas 的同步方案",
+        "周四不行，我要去大阪"
+      ],
+      "redactions" : 0,
+      "title" : "林晓"
+    },
+    {
+      "app" : "Slack",
+      "axRole" : [
+        "AXWindow",
+        "AXCell",
+        "AXCell"
+      ],
+      "axText" : [
+        "Orion",
+        "赵敏说:早",
+        "赵敏说:Orion 的发布日定在 12 月 12 日"
+      ],
+      "bundleId" : "com.tinyspeck.slackmacgap",
+      "focused" : false,
+      "key" : "1795132870.0|101|Slack",
+      "ocr" : [
+        "早",
+        "Orion 的发布日定在 12 月 12 日"
+      ],
+      "redactions" : 0,
+      "title" : "Orion"
+    },
+    {
+      "app" : "微信",
+      "axRole" : [
+        "AXWindow",
+        "AXCell",
+        "AXCell"
+      ],
+      "axText" : [
+        "林晓",
+        "林晓说:早",
+        "林晓说:周四下午三点评审 Atlas 的同步方案"
+      ],
+      "bundleId" : "com.tencent.xinWeChat",
+      "focused" : true,
+      "key" : "1795132880.0|100|微信",
+      "ocr" : [
+        "早",
+        "周四下午三点评审 Atlas 的同步方案"
+      ],
+      "redactions" : 0,
+      "title" : "林晓"
+    },
+    {
+      "app" : "Slack",
+      "axRole" : [
+        "AXWindow",
+        "AXCell",
+        "AXCell"
+      ],
+      "axText" : [
+        "Orion",
+        "赵敏说:早",
+        "赵敏说:Orion 的发布日定在 12 月 12 日"
+      ],
+      "bundleId" : "com.tinyspeck.slackmacgap",
+      "focused" : false,
+      "key" : "1795132880.0|101|Slack",
+      "ocr" : [
+        "早",
+        "Orion 的发布日定在 12 月 12 日"
+      ],
+      "redactions" : 0,
+      "title" : "Orion"
+    },
+    {
+      "app" : "微信",
+      "axRole" : [
+        "AXWindow",
+        "AXCell",
+        "AXCell"
+      ],
+      "axText" : [
+        "林晓",
+        "林晓说:早",
+        "林晓说:周四下午三点评审 Atlas 的同步方案"
+      ],
+      "bundleId" : "com.tencent.xinWeChat",
+      "focused" : true,
+      "key" : "1795132881.0|100|微信",
+      "ocr" : [
+        "早",
+        "周四下午三点评审 Atlas 的同步方案"
+      ],
+      "redactions" : 0,
+      "title" : "林晓"
+    },
+    {
+      "app" : "Slack",
+      "axRole" : [
+        "AXWindow",
+        "AXCell",
+        "AXCell"
+      ],
+      "axText" : [
+        "Orion",
+        "赵敏说:早",
+        "赵敏说:Orion 的发布日定在 12 月 12 日"
+      ],
+      "bundleId" : "com.tinyspeck.slackmacgap",
+      "focused" : false,
+      "key" : "1795132881.0|101|Slack",
+      "ocr" : [
+        "早",
+        "Orion 的发布日定在 12 月 12 日"
+      ],
+      "redactions" : 0,
+      "title" : "Orion"
+    },
+    {
+      "app" : "微信",
+      "axRole" : [
+        "AXWindow",
+        "AXCell",
+        "AXCell"
+      ],
+      "axText" : [
+        "林晓",
+        "林晓说:早",
+        "林晓说:周四下午三点评审 Atlas 的同步方案"
+      ],
+      "bundleId" : "com.tencent.xinWeChat",
+      "focused" : true,
+      "key" : "1795132890.0|100|微信",
+      "ocr" : [
+        "早",
+        "周四下午三点评审 Atlas 的同步方案"
+      ],
+      "redactions" : 0,
+      "title" : "林晓"
+    },
+    {
+      "app" : "Slack",
+      "axRole" : [
+        "AXWindow",
+        "AXCell",
+        "AXCell"
+      ],
+      "axText" : [
+        "Orion",
+        "赵敏说:早",
+        "赵敏说:Orion 的发布日定在 12 月 12 日"
+      ],
+      "bundleId" : "com.tinyspeck.slackmacgap",
+      "focused" : false,
+      "key" : "1795132890.0|101|Slack",
+      "ocr" : [
+        "早",
+        "Orion 的发布日定在 12 月 12 日"
+      ],
+      "redactions" : 0,
+      "title" : "Orion"
+    },
+    {
+      "app" : "微信",
+      "axRole" : [
+        "AXWindow",
+        "AXCell",
+        "AXCell"
+      ],
+      "axText" : [
+        "林晓",
+        "林晓说:早",
+        "林晓说:周四下午三点评审 Atlas 的同步方案"
+      ],
+      "bundleId" : "com.tencent.xinWeChat",
+      "focused" : true,
+      "key" : "1795132891.0|100|微信",
+      "ocr" : [
+        "早",
+        "周四下午三点评审 Atlas 的同步方案"
+      ],
+      "redactions" : 0,
+      "title" : "林晓"
+    },
+    {
+      "app" : "Slack",
+      "axRole" : [
+        "AXWindow",
+        "AXCell",
+        "AXCell"
+      ],
+      "axText" : [
+        "Orion",
+        "赵敏说:早",
+        "赵敏说:Orion 的发布日定在 12 月 12 日"
+      ],
+      "bundleId" : "com.tinyspeck.slackmacgap",
+      "focused" : false,
+      "key" : "1795132891.0|101|Slack",
+      "ocr" : [
+        "早",
+        "Orion 的发布日定在 12 月 12 日"
+      ],
+      "redactions" : 0,
+      "title" : "Orion"
+    },
+    {
+      "app" : "微信",
+      "axRole" : [
+        "AXWindow",
+        "AXCell",
+        "AXCell"
+      ],
+      "axText" : [
+        "林晓",
+        "林晓说:早",
+        "林晓说:周四下午三点评审 Atlas 的同步方案"
+      ],
+      "bundleId" : "com.tencent.xinWeChat",
+      "focused" : true,
+      "key" : "1795132894.0|100|微信",
+      "ocr" : [
+        "早",
+        "周四下午三点评审 Atlas 的同步方案"
+      ],
+      "redactions" : 0,
+      "title" : "林晓"
+    },
+    {
+      "app" : "Slack",
+      "axRole" : [
+        "AXWindow",
+        "AXCell",
+        "AXCell"
+      ],
+      "axText" : [
+        "Orion",
+        "赵敏说:早",
+        "赵敏说:Orion 的发布日定在 12 月 12 日"
+      ],
+      "bundleId" : "com.tinyspeck.slackmacgap",
+      "focused" : false,
+      "key" : "1795132894.0|101|Slack",
+      "ocr" : [
+        "早",
+        "Orion 的发布日定在 12 月 12 日"
+      ],
+      "redactions" : 0,
+      "title" : "Orion"
+    },
+    {
+      "app" : "微信",
+      "axRole" : [
+        "AXWindow",
+        "AXCell",
+        "AXCell"
+      ],
+      "axText" : [
+        "林晓",
+        "林晓说:早",
+        "林晓说:周四下午三点评审 Atlas 的同步方案"
+      ],
+      "bundleId" : "com.tencent.xinWeChat",
+      "focused" : true,
+      "key" : "1795132900.0|100|微信",
+      "ocr" : [
+        "早",
+        "周四下午三点评审 Atlas 的同步方案"
+      ],
+      "redactions" : 0,
+      "title" : "林晓"
+    },
+    {
+      "app" : "Slack",
+      "axRole" : [
+        "AXWindow",
+        "AXCell",
+        "AXCell"
+      ],
+      "axText" : [
+        "Orion",
+        "赵敏说:早",
+        "赵敏说:Orion 的发布日定在 12 月 12 日"
+      ],
+      "bundleId" : "com.tinyspeck.slackmacgap",
+      "focused" : false,
+      "key" : "1795132900.0|101|Slack",
+      "ocr" : [
+        "早",
+        "Orion 的发布日定在 12 月 12 日"
+      ],
+      "redactions" : 0,
+      "title" : "Orion"
+    },
+    {
+      "app" : "微信",
+      "axRole" : [
+        "AXWindow",
+        "AXCell",
+        "AXCell"
+      ],
+      "axText" : [
+        "林晓",
+        "林晓说:早",
+        "林晓说:周四下午三点评审 Atlas 的同步方案"
+      ],
+      "bundleId" : "com.tencent.xinWeChat",
+      "focused" : true,
+      "key" : "1795132910.0|100|微信",
+      "ocr" : [
+        "早",
+        "周四下午三点评审 Atlas 的同步方案"
+      ],
+      "redactions" : 0,
+      "title" : "林晓"
+    },
+    {
+      "app" : "Slack",
+      "axRole" : [
+        "AXWindow",
+        "AXCell",
+        "AXCell"
+      ],
+      "axText" : [
+        "Orion",
+        "赵敏说:早",
+        "赵敏说:Orion 的发布日定在 12 月 12 日"
+      ],
+      "bundleId" : "com.tinyspeck.slackmacgap",
+      "focused" : false,
+      "key" : "1795132910.0|101|Slack",
+      "ocr" : [
+        "早",
+        "Orion 的发布日定在 12 月 12 日"
+      ],
+      "redactions" : 0,
+      "title" : "Orion"
+    },
+    {
+      "app" : "微信",
+      "axRole" : [
+        "AXWindow",
+        "AXCell"
+      ],
+      "axText" : [
+        "林晓",
+        "林晓说:早"
+      ],
+      "bundleId" : "com.tencent.xinWeChat",
+      "focused" : true,
+      "key" : "1795132960.0|100|微信",
+      "ocr" : [
+        "早"
+      ],
+      "redactions" : 0,
+      "title" : "林晓"
+    },
+    {
+      "app" : "Slack",
+      "axRole" : [
+        "AXWindow",
+        "AXCell",
+        "AXCell"
+      ],
+      "axText" : [
+        "Orion",
+        "赵敏说:早",
+        "赵敏说:Orion 的发布日定在 12 月 12 日"
+      ],
+      "bundleId" : "com.tinyspeck.slackmacgap",
+      "focused" : false,
+      "key" : "1795132960.0|101|Slack",
+      "ocr" : [
+        "早",
+        "Orion 的发布日定在 12 月 12 日"
+      ],
+      "redactions" : 0,
+      "title" : "Orion"
+    },
+    {
+      "app" : "微信",
+      "axRole" : [
+        "AXWindow",
+        "AXCell"
+      ],
+      "axText" : [
+        "林晓",
+        "林晓说:早"
+      ],
+      "bundleId" : "com.tencent.xinWeChat",
+      "focused" : true,
+      "key" : "1795132961.0|100|微信",
+      "ocr" : [
+        "早"
+      ],
+      "redactions" : 0,
+      "title" : "林晓"
+    },
+    {
+      "app" : "Slack",
+      "axRole" : [
+        "AXWindow",
+        "AXCell",
+        "AXCell"
+      ],
+      "axText" : [
+        "Orion",
+        "赵敏说:早",
+        "赵敏说:Orion 的发布日定在 12 月 12 日"
+      ],
+      "bundleId" : "com.tinyspeck.slackmacgap",
+      "focused" : false,
+      "key" : "1795132961.0|101|Slack",
+      "ocr" : [
+        "早",
+        "Orion 的发布日定在 12 月 12 日"
+      ],
+      "redactions" : 0,
+      "title" : "Orion"
+    },
+    {
+      "app" : "微信",
+      "axRole" : [
+        "AXWindow",
+        "AXCell"
+      ],
+      "axText" : [
+        "林晓",
+        "林晓说:早"
+      ],
+      "bundleId" : "com.tencent.xinWeChat",
+      "focused" : true,
+      "key" : "1795132970.0|100|微信",
+      "ocr" : [
+        "早"
+      ],
+      "redactions" : 0,
+      "title" : "林晓"
+    },
+    {
+      "app" : "Slack",
+      "axRole" : [
+        "AXWindow",
+        "AXCell",
+        "AXCell"
+      ],
+      "axText" : [
+        "Orion",
+        "赵敏说:早",
+        "赵敏说:Orion 的发布日定在 12 月 12 日"
+      ],
+      "bundleId" : "com.tinyspeck.slackmacgap",
+      "focused" : false,
+      "key" : "1795132970.0|101|Slack",
+      "ocr" : [
+        "早",
+        "Orion 的发布日定在 12 月 12 日"
+      ],
+      "redactions" : 0,
+      "title" : "Orion"
+    },
+    {
+      "app" : "微信",
+      "axRole" : [
+        "AXWindow",
+        "AXCell"
+      ],
+      "axText" : [
+        "林晓",
+        "林晓说:早"
+      ],
+      "bundleId" : "com.tencent.xinWeChat",
+      "focused" : true,
+      "key" : "1795132980.0|100|微信",
+      "ocr" : [
+        "早"
+      ],
+      "redactions" : 0,
+      "title" : "林晓"
+    },
+    {
+      "app" : "Slack",
+      "axRole" : [
+        "AXWindow",
+        "AXCell",
+        "AXCell",
+        "AXCell"
+      ],
+      "axText" : [
+        "Orion",
+        "赵敏说:早",
+        "赵敏说:Orion 的发布日定在 12 月 12 日",
+        "赵敏说:Orion 的发布日推迟到 12 月 19 日"
+      ],
+      "bundleId" : "com.tinyspeck.slackmacgap",
+      "focused" : false,
+      "key" : "1795132980.0|101|Slack",
+      "ocr" : [
+        "早",
+        "Orion 的发布日定在 12 月 12 日",
+        "Orion 的发布日推迟到 12 月 19 日"
+      ],
+      "redactions" : 0,
+      "title" : "Orion"
+    },
+    {
+      "app" : "微信",
+      "axRole" : [
+        "AXWindow",
+        "AXCell"
+      ],
+      "axText" : [
+        "林晓",
+        "林晓说:早"
+      ],
+      "bundleId" : "com.tencent.xinWeChat",
+      "focused" : true,
+      "key" : "1795132981.0|100|微信",
+      "ocr" : [
+        "早"
+      ],
+      "redactions" : 0,
+      "title" : "林晓"
+    },
+    {
+      "app" : "Slack",
+      "axRole" : [
+        "AXWindow",
+        "AXCell",
+        "AXCell",
+        "AXCell"
+      ],
+      "axText" : [
+        "Orion",
+        "赵敏说:早",
+        "赵敏说:Orion 的发布日定在 12 月 12 日",
+        "赵敏说:Orion 的发布日推迟到 12 月 19 日"
+      ],
+      "bundleId" : "com.tinyspeck.slackmacgap",
+      "focused" : false,
+      "key" : "1795132981.0|101|Slack",
+      "ocr" : [
+        "早",
+        "Orion 的发布日定在 12 月 12 日",
+        "Orion 的发布日推迟到 12 月 19 日"
+      ],
+      "redactions" : 0,
+      "title" : "Orion"
+    },
+    {
+      "app" : "微信",
+      "axRole" : [
+        "AXWindow",
+        "AXCell"
+      ],
+      "axText" : [
+        "林晓",
+        "林晓说:早"
+      ],
+      "bundleId" : "com.tencent.xinWeChat",
+      "focused" : true,
+      "key" : "1795132990.0|100|微信",
+      "ocr" : [
+        "早"
+      ],
+      "redactions" : 0,
+      "title" : "林晓"
+    },
+    {
+      "app" : "Slack",
+      "axRole" : [
+        "AXWindow",
+        "AXCell",
+        "AXCell",
+        "AXCell"
+      ],
+      "axText" : [
+        "Orion",
+        "赵敏说:早",
+        "赵敏说:Orion 的发布日定在 12 月 12 日",
+        "赵敏说:Orion 的发布日推迟到 12 月 19 日"
+      ],
+      "bundleId" : "com.tinyspeck.slackmacgap",
+      "focused" : false,
+      "key" : "1795132990.0|101|Slack",
+      "ocr" : [
+        "早",
+        "Orion 的发布日定在 12 月 12 日",
+        "Orion 的发布日推迟到 12 月 19 日"
+      ],
+      "redactions" : 0,
+      "title" : "Orion"
+    },
+    {
+      "app" : "微信",
+      "axRole" : [
+        "AXWindow",
+        "AXCell"
+      ],
+      "axText" : [
+        "林晓",
+        "林晓说:早"
+      ],
+      "bundleId" : "com.tencent.xinWeChat",
+      "focused" : true,
+      "key" : "1795133000.0|100|微信",
+      "ocr" : [
+        "早"
+      ],
+      "redactions" : 0,
+      "title" : "林晓"
+    },
+    {
+      "app" : "Slack",
+      "axRole" : [
+        "AXWindow",
+        "AXCell",
+        "AXCell",
+        "AXCell"
+      ],
+      "axText" : [
+        "Orion",
+        "赵敏说:早",
+        "赵敏说:Orion 的发布日定在 12 月 12 日",
+        "赵敏说:Orion 的发布日推迟到 12 月 19 日"
+      ],
+      "bundleId" : "com.tinyspeck.slackmacgap",
+      "focused" : false,
+      "key" : "1795133000.0|101|Slack",
+      "ocr" : [
+        "早",
+        "Orion 的发布日定在 12 月 12 日",
+        "Orion 的发布日推迟到 12 月 19 日"
+      ],
+      "redactions" : 0,
+      "title" : "Orion"
+    },
+    {
+      "app" : "微信",
+      "axRole" : [
+        "AXWindow",
+        "AXCell"
+      ],
+      "axText" : [
+        "林晓",
+        "林晓说:早"
+      ],
+      "bundleId" : "com.tencent.xinWeChat",
+      "focused" : true,
+      "key" : "1795133010.0|100|微信",
+      "ocr" : [
+        "早"
+      ],
+      "redactions" : 0,
+      "title" : "林晓"
+    },
+    {
+      "app" : "Slack",
+      "axRole" : [
+        "AXWindow",
+        "AXCell",
+        "AXCell",
+        "AXCell"
+      ],
+      "axText" : [
+        "Orion",
+        "赵敏说:早",
+        "赵敏说:Orion 的发布日定在 12 月 12 日",
+        "赵敏说:Orion 的发布日推迟到 12 月 19 日"
+      ],
+      "bundleId" : "com.tinyspeck.slackmacgap",
+      "focused" : false,
+      "key" : "1795133010.0|101|Slack",
+      "ocr" : [
+        "早",
+        "Orion 的发布日定在 12 月 12 日",
+        "Orion 的发布日推迟到 12 月 19 日"
+      ],
+      "redactions" : 0,
+      "title" : "Orion"
+    },
+    {
+      "app" : "微信",
+      "axRole" : [
+        "AXWindow",
+        "AXCell"
+      ],
+      "axText" : [
+        "林晓",
+        "林晓说:早"
+      ],
+      "bundleId" : "com.tencent.xinWeChat",
+      "focused" : true,
+      "key" : "1795133020.0|100|微信",
+      "ocr" : [
+        "早"
+      ],
+      "redactions" : 0,
+      "title" : "林晓"
+    },
+    {
+      "app" : "Slack",
+      "axRole" : [
+        "AXWindow",
+        "AXCell",
+        "AXCell",
+        "AXCell"
+      ],
+      "axText" : [
+        "Orion",
+        "赵敏说:早",
+        "赵敏说:Orion 的发布日定在 12 月 12 日",
+        "赵敏说:Orion 的发布日推迟到 12 月 19 日"
+      ],
+      "bundleId" : "com.tinyspeck.slackmacgap",
+      "focused" : false,
+      "key" : "1795133020.0|101|Slack",
+      "ocr" : [
+        "早",
+        "Orion 的发布日定在 12 月 12 日",
+        "Orion 的发布日推迟到 12 月 19 日"
+      ],
+      "redactions" : 0,
+      "title" : "Orion"
+    },
+    {
+      "app" : "微信",
+      "axRole" : [
+        "AXWindow",
+        "AXCell"
+      ],
+      "axText" : [
+        "林晓",
+        "林晓说:早"
+      ],
+      "bundleId" : "com.tencent.xinWeChat",
+      "focused" : true,
+      "key" : "1795133030.0|100|微信",
+      "ocr" : [
+        "早"
+      ],
+      "redactions" : 0,
+      "title" : "林晓"
+    },
+    {
+      "app" : "Slack",
+      "axRole" : [
+        "AXWindow",
+        "AXCell",
+        "AXCell",
+        "AXCell"
+      ],
+      "axText" : [
+        "Orion",
+        "赵敏说:早",
+        "赵敏说:Orion 的发布日定在 12 月 12 日",
+        "赵敏说:Orion 的发布日推迟到 12 月 19 日"
+      ],
+      "bundleId" : "com.tinyspeck.slackmacgap",
+      "focused" : false,
+      "key" : "1795133030.0|101|Slack",
+      "ocr" : [
+        "早",
+        "Orion 的发布日定在 12 月 12 日",
+        "Orion 的发布日推迟到 12 月 19 日"
+      ],
+      "redactions" : 0,
+      "title" : "Orion"
+    },
+    {
+      "app" : "微信",
+      "axRole" : [
+        "AXWindow",
+        "AXCell"
+      ],
+      "axText" : [
+        "林晓",
+        "林晓说:早"
+      ],
+      "bundleId" : "com.tencent.xinWeChat",
+      "focused" : true,
+      "key" : "1795133040.0|100|微信",
+      "ocr" : [
+        "早"
+      ],
+      "redactions" : 0,
+      "title" : "林晓"
+    },
+    {
+      "app" : "Slack",
+      "axRole" : [
+        "AXWindow",
+        "AXCell",
+        "AXCell",
+        "AXCell"
+      ],
+      "axText" : [
+        "Orion",
+        "赵敏说:早",
+        "赵敏说:Orion 的发布日定在 12 月 12 日",
+        "赵敏说:Orion 的发布日推迟到 12 月 19 日"
+      ],
+      "bundleId" : "com.tinyspeck.slackmacgap",
+      "focused" : false,
+      "key" : "1795133040.0|101|Slack",
+      "ocr" : [
+        "早",
+        "Orion 的发布日定在 12 月 12 日",
+        "Orion 的发布日推迟到 12 月 19 日"
+      ],
+      "redactions" : 0,
+      "title" : "Orion"
+    },
+    {
+      "app" : "微信",
+      "axRole" : [
+        "AXWindow",
+        "AXCell"
+      ],
+      "axText" : [
+        "林晓",
+        "林晓说:早"
+      ],
+      "bundleId" : "com.tencent.xinWeChat",
+      "focused" : true,
+      "key" : "1795133050.0|100|微信",
+      "ocr" : [
+        "早"
+      ],
+      "redactions" : 0,
+      "title" : "林晓"
+    },
+    {
+      "app" : "Slack",
+      "axRole" : [
+        "AXWindow",
+        "AXCell",
+        "AXCell",
+        "AXCell"
+      ],
+      "axText" : [
+        "Orion",
+        "赵敏说:早",
+        "赵敏说:Orion 的发布日定在 12 月 12 日",
+        "赵敏说:Orion 的发布日推迟到 12 月 19 日"
+      ],
+      "bundleId" : "com.tinyspeck.slackmacgap",
+      "focused" : false,
+      "key" : "1795133050.0|101|Slack",
+      "ocr" : [
+        "早",
+        "Orion 的发布日定在 12 月 12 日",
+        "Orion 的发布日推迟到 12 月 19 日"
+      ],
+      "redactions" : 0,
+      "title" : "Orion"
+    }
+  ],
+  "overviews" : [
+    {
+      "excerpts" : [
+        "早",
+        "林晓说:周四下午三点评审 Atlas 的同步方案",
+        "周四不行，我要去大阪",
+        "赵敏说:Orion 的发布日定在 12 月 12 日",
+        "赵敏说:Orion 的发布日推迟到 12 月 19 日"
+      ],
+      "from" : "2026-11-20T00:00:00.000Z",
+      "listed" : [
+        "1795132800.0|100|微信",
+        "1795132820.0|100|微信",
+        "1795132840.0|101|Slack",
+        "1795132860.0|100|微信",
+        "1795132960.0|100|微信",
+        "1795132980.0|101|Slack"
+      ],
+      "rendered" : "感知概览 2026-11-20 00:00 – 2026-11-20 00:04（UTC+00:00）｜已按访问权限过滤\n采集 38 次｜活动 3m｜空闲 0s｜隐私跳过 40s｜无可见数据 0s\n应用（活动时长）：微信 3m\n切分 3 段，合并为 3 段｜新增内容块 3，摘录 3\n#1 00:00–00:02 2m 微信「林晓」｜采集 20｜新增 3\n  观测 #\n  00:00 # 早\n  00:00 # 林晓说:周四下午三点评审 Atlas 的同步方案\n  00:01 # 〔输入框〕周四不行，我要去大阪\n  后台 Slack「Orion」 观测 #｜新增 1\n  00:00 # 赵敏说:Orion 的发布日定在 12 月 12 日\n#2 00:02–00:02 40s 隐私跳过（userPaused）｜采集 7\n#3 00:02–00:04 1m 微信「林晓」｜采集 11｜新增 0\n  观测 #\n  后台 Slack「Orion」 观测 #｜新增 1\n  00:03 # 赵敏说:Orion 的发布日推迟到 12 月 19 日\n",
+      "span" : "whole",
+      "to" : "2026-11-20T00:04:10.000Z"
+    },
+    {
+      "excerpts" : [
+        "早",
+        "林晓说:周四下午三点评审 Atlas 的同步方案",
+        "周四不行，我要去大阪",
+        "赵敏说:Orion 的发布日定在 12 月 12 日",
+        "赵敏说:Orion 的发布日推迟到 12 月 19 日"
+      ],
+      "from" : "2026-11-20T00:00:00.000Z",
+      "listed" : [
+        "1795132800.0|100|微信",
+        "1795132820.0|100|微信",
+        "1795132840.0|101|Slack",
+        "1795132860.0|100|微信",
+        "1795132960.0|100|微信",
+        "1795132980.0|101|Slack"
+      ],
+      "rendered" : "感知概览 2026-11-20 00:00 – 2026-11-20 00:04（UTC+00:00）｜已按访问权限过滤\n采集 38 次｜活动 3m｜空闲 0s｜隐私跳过 40s｜无可见数据 0s\n应用（活动时长）：微信 3m\n切分 3 段，合并为 3 段｜新增内容块 3，摘录 3\n#1 00:00–00:02 2m 微信「林晓」｜采集 20｜新增 3\n  观测 #\n  00:00 # 早\n  00:00 # 林晓说:周四下午三点评审 Atlas 的同步方案\n  00:01 # 〔输入框〕周四不行，我要去大阪\n  后台 Slack「Orion」 观测 #｜新增 1\n  00:00 # 赵敏说:Orion 的发布日定在 12 月 12 日\n#2 00:02–00:02 40s 隐私跳过（userPaused）｜采集 7\n#3 00:02–00:04 1m 微信「林晓」｜采集 11｜新增 0\n  观测 #\n  后台 Slack「Orion」 观测 #｜新增 1\n  00:03 # 赵敏说:Orion 的发布日推迟到 12 月 19 日\n",
+      "span" : "live",
+      "to" : "2026-11-20T00:04:10.000Z"
+    }
+  ],
+  "searches" : [
+    {
+      "hits" : [
+        "1795132830.0|101|Slack",
+        "1795132970.0|101|Slack",
+        "1795133050.0|101|Slack"
+      ],
+      "query" : "Orion 发布日"
+    }
+  ],
+  "statistics" : {
+    "axBlockBytes" : 222,
+    "blockBytes" : 383,
+    "blocks" : 14,
+    "unclassifiedBlocks" : 14
+  }
+}

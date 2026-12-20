@@ -1,0 +1,193 @@
+{
+  "derived counts" : {
+    "activities" : 1,
+    "memories" : 1
+  },
+  "digests day_close en" : {
+    "prompt" : "1fde5059bcc0c678bc5f9a4e1de18eefb804ce68b83ecc3fd392189d95893c45",
+    "tools" : "120db51e2008f510755d9579925ed738d2372057744cba73a2d1525f0d7b8c82"
+  },
+  "digests day_close zh-Hans" : {
+    "prompt" : "f5c292d13592058ee9c5d634f078c50fa1781b524835ded5c2782295d9d46e89",
+    "tools" : "cc5783951465bae0d46b4831d3a418475b0c3ddc2ee2ac5d0b94728cf8917ec2"
+  },
+  "digests incremental en" : {
+    "prompt" : "1fde5059bcc0c678bc5f9a4e1de18eefb804ce68b83ecc3fd392189d95893c45",
+    "tools" : "120db51e2008f510755d9579925ed738d2372057744cba73a2d1525f0d7b8c82"
+  },
+  "digests incremental zh-Hans" : {
+    "prompt" : "f5c292d13592058ee9c5d634f078c50fa1781b524835ded5c2782295d9d46e89",
+    "tools" : "cc5783951465bae0d46b4831d3a418475b0c3ddc2ee2ac5d0b94728cf8917ec2"
+  },
+  "generation runs" : [
+    {
+      "cachedInputTokens" : 0,
+      "inputTokens" : 3600,
+      "invalidToolCalls" : 0,
+      "mode" : "incremental",
+      "outputTokens" : 240,
+      "rejectReasons" : {
+
+      },
+      "status" : "completed",
+      "steps" : 3,
+      "toolCalls" : 4,
+      "writesAccepted" : 2,
+      "writesRejected" : 0
+    },
+    {
+      "cachedInputTokens" : 0,
+      "inputTokens" : 3600,
+      "invalidToolCalls" : 0,
+      "mode" : "day_close",
+      "outputTokens" : 240,
+      "rejectReasons" : {
+        "overlaps_existing" : 1
+      },
+      "status" : "completed",
+      "steps" : 3,
+      "toolCalls" : 4,
+      "writesAccepted" : 1,
+      "writesRejected" : 1
+    }
+  ],
+  "model measurement efficiency.model.total_input_tokens|" : "103680.0",
+  "model measurement efficiency.model.total_model_calls|" : "86.39999999999999",
+  "model measurement efficiency.model.total_output_tokens|" : "6912.0",
+  "model measurement keys" : [
+    "efficiency.model.cache_hit|",
+    "efficiency.model.generation_retries|",
+    "efficiency.model.input_tokens|",
+    "efficiency.model.model_calls|",
+    "efficiency.model.model_calls|未正常结束的运行比例",
+    "efficiency.model.output_tokens|",
+    "efficiency.model.tool_calls|",
+    "efficiency.model.tool_calls|写入被校验拒绝的比例",
+    "efficiency.model.tool_calls|无效调用比例",
+    "efficiency.model.total_input_tokens|",
+    "efficiency.model.total_model_calls|",
+    "efficiency.model.total_output_tokens|"
+  ],
+  "probe" : {
+    "answer" : "Scripted answer to: 脚本化的记忆生成写下了什么记忆？",
+    "prompt" : "<context>\nTime: 2026-11-20 11:04 (Fri), Asia/Tokyo\n</context>\n\n<#>\nEntries found for this question, # relevant first:\n- [work › 脚本] 脚本化的记忆生成写下的一条记忆\n- [timeline 2026-11-20] 09:00–09:20 脚本化的活动 — 脚本化的记忆生成写下的活动\n</#>\n\nUser's #:\n脚本化的记忆生成写下了什么记忆？",
+    "sources" : [
+      {
+        "date" : null,
+        "file" : "work.md",
+        "section" : "脚本"
+      },
+      {
+        "date" : "2026-11-20",
+        "file" : "daily/2026-11-20.md",
+        "section" : null
+      }
+    ]
+  },
+  "qa items" : [
+    {
+      "memoryShown" : "",
+      "question" : "Q1",
+      "recalledEvidence" : [
+
+      ],
+      "sources" : 0,
+      "with" : "Scripted answer to: Orion 发布日？",
+      "without" : "Scripted answer to: Orion 发布日？"
+    }
+  ],
+  "tool calls" : [
+    {
+      "argumentKeys" : [
+        "from",
+        "to"
+      ],
+      "from" : "2026-11-20 09:00:00",
+      "isError" : false,
+      "run" : 1,
+      "text" : "感知概览 2026-11-20 09:00 – 2026-11-20 09:20（UTC+09:00）｜已按访问权限过滤\n采集 39 次｜活动 4m｜空闲 0s｜隐私跳过 40s｜无可见数据 16m\n应用（活动时长）：微信 4m\n切分 4 段，合并为 4 段｜新增内容块 3，摘录 3\n#1 09:00–09:02 2m 微信「林晓」｜采集 20｜新增 3\n  观测 #\n  09:00 # 早\n  09:00 # 林晓说:周四下午三点评审 Atlas 的同步方案\n  09:01 # 〔输入框〕周四不行，我要去大阪\n  后台 Slack「Orion」 观测 #｜新增 1\n  09:00 # 赵敏说:Orion 的发布日定在 12 月 12 日\n#2 09:02–09:02 40s 隐私跳过（userPaused）｜采集 7\n#3 09:02–09:04 2m 微信「林晓」｜采集 12｜新增 0\n  观测 #\n  后台 Slack「Orion」 观测 #｜新增 1\n  09:03 # 赵敏说:Orion 的发布日推迟到 12 月 19 日\n#4 09:04–09:20 16m 无可见数据\n",
+      "to" : "2026-11-20 09:20:00",
+      "tool" : "get_perception_overview"
+    },
+    {
+      "argumentKeys" : [
+        "keywords"
+      ],
+      "isError" : false,
+      "keywords" : "Orion",
+      "run" : 1,
+      "tool" : "search_observations"
+    },
+    {
+      "argumentKeys" : [
+        "end",
+        "evidence",
+        "privacy_level",
+        "start",
+        "summary",
+        "title"
+      ],
+      "isError" : false,
+      "run" : 1,
+      "tool" : "upsert_activity"
+    },
+    {
+      "argumentKeys" : [
+        "category",
+        "evidence",
+        "privacy_level",
+        "section",
+        "text"
+      ],
+      "isError" : false,
+      "run" : 1,
+      "tool" : "create_memory"
+    },
+    {
+      "argumentKeys" : [
+        "from",
+        "to"
+      ],
+      "from" : "2026-11-20 00:00:00",
+      "isError" : false,
+      "run" : 2,
+      "text" : "感知概览 2026-11-20 00:00 – 2026-11-21 00:00（UTC+09:00）｜已按访问权限过滤\n采集 39 次｜活动 4m｜空闲 0s｜隐私跳过 40s｜无可见数据 23h56m\n应用（活动时长）：微信 4m\n切分 5 段，合并为 5 段｜新增内容块 3，摘录 3\n#1 00:00–09:00 9h00m 无可见数据\n#2 09:00–09:02 2m 微信「林晓」｜采集 20｜新增 3\n  观测 #\n  09:00 # 早\n  09:00 # 林晓说:周四下午三点评审 Atlas 的同步方案\n  09:01 # 〔输入框〕周四不行，我要去大阪\n  后台 Slack「Orion」 观测 #｜新增 1\n  09:00 # 赵敏说:Orion 的发布日定在 12 月 12 日\n#3 09:02–09:02 40s 隐私跳过（userPaused）｜采集 7\n#4 09:02–09:04 2m 微信「林晓」｜采集 12｜新增 0\n  观测 #\n  后台 Slack「Orion」 观测 #｜新增 1\n  09:03 # 赵敏说:Orion 的发布日推迟到 12 月 19 日\n#5 09:04–00:00 14h56m 无可见数据\n",
+      "to" : "2026-11-21 00:00:00",
+      "tool" : "get_perception_overview"
+    },
+    {
+      "argumentKeys" : [
+        "keywords"
+      ],
+      "isError" : false,
+      "keywords" : "Orion",
+      "run" : 2,
+      "tool" : "search_observations"
+    },
+    {
+      "argumentKeys" : [
+        "end",
+        "evidence",
+        "privacy_level",
+        "start",
+        "summary",
+        "title"
+      ],
+      "isError" : true,
+      "run" : 2,
+      "tool" : "upsert_activity"
+    },
+    {
+      "argumentKeys" : [
+        "category",
+        "evidence",
+        "privacy_level",
+        "section",
+        "text"
+      ],
+      "isError" : false,
+      "run" : 2,
+      "tool" : "create_memory"
+    }
+  ]
+}

@@ -1,133 +1,70 @@
-import AmaiBridge
 @testable import AmaiBenchmark
 import AmaiCore
 import AmaiHostClient
 import AmaiHostReadPath
-import AmaiMemoryMigration
 import AmaiMemoryUI
 import AmaiStore
 import Foundation
 import Testing
 
-// 阶段 4 读路径的对照测试（docs/host-client-architecture.md §8.7）：同一份合成数据，分别经进程内实现
-// （`MemoryManagementEnvironment.database` 等）与协议实现（`.host`，起一个真实的 Go Host 子进程）取数，逐个读取方比较。
+// 阶段 4 读路径的测试（docs/host-client-architecture.md §8.7）：Host 接管一份冻结的 v0.3 主数据库（Swift 的存储层写的，
+// `Fixtures/frozen-v0.3-store/`），经协议实现（`.host`，起一个真实的 Go Host 子进程）逐个读取方取数，与冻结的参照值比较。
 //
-// 同一份数据的做法：先用 Swift 的存储层在临时目录里写好一个主数据库（感知数据经 Bridge 入库；活动、记忆、笔记、人物、
-// 合并建议、证据关联按用户与 Agent 两种身份写入），复制一份给 Host，Host 以 `--adopt-swift-database` 接管副本。
-// 两边的标识（含自增的内容块编号）因此相同，可以逐条比较。Host 用正式构建（没有测试控制服务），
+// 参照值（`Fixtures/golden/readpath-*.json`）是删除 Swift 后端之前，同一份数据库经进程内实现（`MemoryManagementEnvironment.database`
+// 等）取到的值；录制时核对过 Host 一侧与它逐项相同（原来的测试就是这两边的对照）。Host 用正式构建（没有测试控制服务），
 // 经设备密钥认证（本机配对、挑战登录；身份存在内存里）。PATH 里没有 go 时跳过。
 //
-// 允许的差异（每条都在断言里显式处理）：
-// - 感知数据详情的显示器编号、窗口编号、原始缓冲位置：契约里没有（平台相关、留在设备上），协议一侧为 nil；
+// 规范化（与原来的对照相同，见 `Norm`）：
+// - 感知数据详情的显示器编号、窗口编号、原始缓冲位置：契约里没有（平台相关、留在设备上），不比较；
 // - 时间：契约的 Timestamp 与 SQLite 里的浮点秒在往返中可能差一微秒以内，比较时取到毫秒；
-// - 图像的隐私概况：图像端点不返回它，协议一侧为 `Disclosure.nothing`（界面不用它）；
 // - 统计里数据库文件与全文索引的字节数（Host 接管时追加了表）、引用行数与辅助功能内容块的分项（契约里没有）不比较；
-// - 写入的时刻（更新时间、编辑时间、确认时间）两边各自取当时的时钟：写入之后的比较不含这些字段。
+// - 写入的时刻（更新时间、编辑时间、确认时间）取当时的时钟：写入之后的比较不含这些字段。
 
 enum ReadPathFixture {
-    /// 合成数据所在的时刻：三天前（Host 的记忆生成默认只往回处理 24 小时，接管之后不会在这份数据上写占位时间线）。
-    static let base: Date = {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = .current
-        let start = calendar.startOfDay(for: Date().addingTimeInterval(-3 * 86400))
-        return start.addingTimeInterval(10 * 3600)
-    }()
+    /// 冻结的数据库所在的时刻：生成时（2026-12-20，Asia/Tokyo）的"三天前 10:00"，即 2026-12-17 10:00 JST。
+    /// 已经过去很久：Host 的记忆生成默认只往回处理 24 小时，接管之后不会在这份数据上写占位时间线。
+    static let base = Date(timeIntervalSince1970: 1_797_469_200)
+
+    /// 生成时的时区。数据里的日期（`day`、按天的笔记）按它写成；渲染时间的 Host（导出的 Markdown）也固定用它。
+    static let timeZone = "Asia/Tokyo"
 
     static func at(_ minutes: Double) -> Date { base.addingTimeInterval(minutes * 60) }
 
-    static var day: String { MemoryLabelsDay.key(base) }
+    static let day = "2026-12-17"
 
-    /// 写一份主数据库，返回感知数据的标识。
-    static func seed(_ database: AmaiDatabase) async throws -> [String] {
-        let bridge = ObservationBridge(store: database, origin: "test")
-        func ingest(app: String, bundle: String, title: String, _ lines: [String], at minutes: Double) async throws {
-            let ocr = OCRResult(lines: lines.enumerated().map {
-                OCRLine(text: $1, confidence: 0.9, box: OCRBox(x: 0.1, y: 0.05 * Double($0) + 0.05, width: 0.5, height: 0.03))
-            })
-            try await bridge.ingest(CaptureBatch(
-                id: CaptureBatch.makeId(at: at(minutes)), wallTime: at(minutes), monoTime: UInt64(minutes * 60e9) + 1, trigger: CaptureTrigger(.click),
-                surfaces: [CapturedSurface(
-                    id: UUID(), scope: .window, windowId: 7, appName: app, bundleId: bundle, windowTitle: title, isFocused: true, text: .fresh(ocr)
-                )]
-            ))
-        }
-        try await ingest(app: "Safari", bundle: "com.apple.Safari", title: "Stripe Docs", ["Stripe prorations guide", "proration_behavior create_prorations"], at: 0)
-        try await ingest(app: "Xcode", bundle: "com.apple.dt.Xcode", title: "Lumen.xcodeproj", ["func syncLibrary()", "CloudKit container lumen"], at: 12)
-        try await ingest(app: "Mail", bundle: "com.apple.mail", title: "Dinner with Aiko", ["Aiko: see you at 7 at Ramen Ichiban", "Kenji will join too"], at: 30)
-        try await ingest(app: "Notes", bundle: "com.apple.Notes", title: "Passwords", ["router password hunter2-secret", "wifi name lumen-home"], at: 45)
-        try await ingest(app: "Safari", bundle: "com.apple.Safari", title: "Stripe Docs", ["Stripe prorations guide", "proration_behavior none"], at: 60)
+    /// 五条感知数据的标识，按生成时检索返回的顺序（最新在前）。
+    static let observations = [
+        "0DF75A74-AE96-4E55-9D54-78D6705E9EAA",
+        "4CC12166-8B7C-4755-992E-CCA4EF3ECAAD",
+        "3CE9F742-DA02-4098-821D-B7DAE973D717",
+        "26CC15BD-5C06-420A-8851-00D9B2B269EE",
+        "EDE7FC82-7AD1-4C0A-A060-242AA87B4D93",
+    ]
 
-        let hits = try await database.searchObservations({ var q = ObservationQuery(); q.limit = 100; return q }(), as: .owner)
-        let ids = hits.map(\.id)
-        // 等级：一部分内容块与上下文由"模型"定级，一部分保持未分类。
-        if let first = ids.last { try await database.setObservationPrivacy(id: first, level: .shareable, basis: .model("fake")) }
-        if ids.count > 1 { try await database.setObservationPrivacy(id: ids[1], level: .personal, basis: .model("fake")) }
+    /// 冻结数据库里的数量：五次采集、五条感知数据、三条有效的记忆（另有一条已撤下）。
+    static let captureCount = 5
+    static let observationCount = 5
+    static let activeMemoryCount = 3
 
-        let run = WriteAuthor.agent(run: "run-fixture")
-        let inherited = DerivedPrivacy.inherited(floor: PrivacyFloor(level: .personal))
-        let mail = try #require(hits.first { $0.windowTitle == "Dinner with Aiko" })
-        let detail = try #require(try await database.observation(id: mail.id, as: .owner))
-        let xcode = try #require(hits.first { $0.windowTitle == "Lumen.xcodeproj" })
-        _ = try await database.upsertActivity(
-            ActivityWrite(day: day, start: at(0), end: at(20), title: "研究 Stripe 的按比例计费", summary: "读 Stripe 文档，改 Lumen 的同步代码", category: "work",
-                          apps: ["com.apple.Safari", "com.apple.dt.Xcode"], confidence: 0.8, privacy: inherited),
-            links: [LinkWrite(.observation(xcode.id)), LinkWrite(.block(detail.blocks[0].id), role: .coverage)], by: run
-        )
-        _ = try await database.upsertActivity(
-            ActivityWrite(day: day, start: at(30), end: at(40), title: "约 Aiko 吃晚饭", summary: "邮件确认 7 点在 Ramen Ichiban", category: "communication",
-                          apps: ["com.apple.mail"], privacy: inherited),
-            links: [LinkWrite(.observation(mail.id))], by: run
-        )
-        _ = try await database.upsertActivity(
-            ActivityWrite(day: day, start: at(50), end: at(55), title: "整理笔记", summary: "", category: "other",
-                          privacy: .fixed(PrivacyVerdict(level: .shareable, basis: .user))),
-            by: .user
-        )
-        let lumen = try await database.createMemory(
-            MemoryWrite(category: "work", section: "Lumen", text: "Lumen 放弃 CloudKit，改用自建同步", attributes: ["status": "decided"],
-                        sourceDays: [day], privacy: inherited),
-            links: [LinkWrite(.observation(xcode.id))], by: run
-        )
-        let aiko = try await database.createMemory(
-            MemoryWrite(category: "social", text: "Aiko 喜欢拉面", sourceDays: [day], privacy: inherited), links: [LinkWrite(.observation(mail.id))], by: run
-        )
-        _ = try await database.createMemory(
-            MemoryWrite(category: "goals", text: "年底前发布 Lumen 1.0", privacy: .fixed(PrivacyVerdict(level: .personal, basis: .user))), by: .user
-        )
-        let old = try await database.createMemory(
-            MemoryWrite(category: "work", section: "Lumen", text: "Lumen 用 CloudKit 同步", sourceDays: [day], privacy: inherited), by: run
-        )
-        _ = try await database.updateMemory(id: lumen.id, MemoryChange(text: "Lumen 放弃 CloudKit，改用自建的同步服务"), by: run)
-        _ = try await database.retireMemory(id: old.id, by: run)
-        _ = try await database.createNote(
-            scope: .category("work"), body: "手写：Lumen 的同步方案要再评估", privacy: PrivacyVerdict(level: .personal, basis: .user), by: .user
-        )
-        _ = try await database.createNote(
-            scope: .day(day), body: "今天很顺利", privacy: PrivacyVerdict(level: .shareable, basis: .user), by: .user
-        )
-        let aikoPerson = try await database.createPerson(
-            PersonWrite(displayName: "Aiko", aliases: ["愛子"], attributes: ["relationship": "朋友"], privacy: inherited),
-            sources: [.observation(mail.id)], memories: [aiko.id], by: run
-        )
-        let kenji = try await database.createPerson(
-            PersonWrite(displayName: "Kenji", privacy: inherited), sources: [.observation(mail.id)], by: run
-        )
-        let kenji2 = try await database.createPerson(
-            PersonWrite(displayName: "Kenji T.", privacy: .fixed(PrivacyVerdict(level: .personal, basis: .user))), by: .user
-        )
-        _ = try await database.updatePerson(id: aikoPerson.id, PersonChange(attributes: ["relationship": "朋友", "location": "东京"]), by: .user)
-        _ = try await database.proposePersonMerge(keeping: kenji.id, merging: kenji2.id, reason: "同一个人的两种写法", by: run)
-        try await database.setGrant(principal: .external("viewer"), scope: .observation, maxLevel: .personal)
-        try await database.setGrant(principal: .assistant, scope: .memory("work"), maxLevel: .sensitive, sensitiveConfirmed: true)
-        return ids
-    }
-}
+    static let archive = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+        .appendingPathComponent("Fixtures/frozen-v0.3-store/amai.sqlite.gz")
 
-/// yyyy-MM-dd（本地时区），与界面的写法相同。
-enum MemoryLabelsDay {
-    static func key(_ date: Date) -> String {
-        let c = Calendar.current.dateComponents([.year, .month, .day], from: date)
-        return String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0)
+    /// 把冻结的数据库解压成 `<directory>/amai.sqlite`（Swift 应用的 store 目录布局），返回 `directory`。
+    @discardableResult
+    static func unpack(into directory: URL) throws -> URL {
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let target = directory.appendingPathComponent("amai.sqlite")
+        FileManager.default.createFile(atPath: target.path, contents: nil)
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/gunzip")
+        process.arguments = ["-c", archive.path]
+        let output = try FileHandle(forWritingTo: target)
+        defer { try? output.close() }
+        process.standardOutput = output
+        try process.run()
+        process.waitUntilExit()
+        guard process.terminationStatus == 0 else { throw CocoaError(.fileReadCorruptFile, userInfo: [NSFilePathErrorKey: archive.path]) }
+        return directory
     }
 }
 
@@ -198,6 +135,17 @@ final class AdoptedHost: @unchecked Sendable {
             try? fm.removeItem(at: dataDirectory)
             throw error
         }
+    }
+
+    /// 接管冻结的 v0.3 数据库（`ReadPathFixture`）的 Host。时区固定为数据生成时的时区（导出的渲染与它有关）。
+    static func frozen(tags: [String] = [], memoryGeneration: Bool = false, extraEnvironment: [String: String] = [:]) async throws -> AdoptedHost {
+        let source = HostTestSupport.temporary("frozen-store")
+        defer { try? FileManager.default.removeItem(at: source) }
+        try ReadPathFixture.unpack(into: source)
+        return try await AdoptedHost(
+            copying: source, tags: tags, memoryGeneration: memoryGeneration,
+            extraEnvironment: ["TZ": ReadPathFixture.timeZone].merging(extraEnvironment) { $1 }
+        )
     }
 
     /// 测试中途抛错、没有走到 `stop()` 时：随最后一个引用结束进程。
@@ -330,104 +278,54 @@ enum Norm {
     }
 }
 
-@Suite("Host read path", .serialized, .enabled(if: HostTestSupport.goAvailable, "needs go to build amai-host"))
-struct HostReadPathTests {
-    /// 两边各一份：进程内的界面接口（Swift 主数据库）与协议的界面接口（接管了副本的 Go Host）。
-    struct Sides {
-        let database: AmaiDatabase
-        let host: AdoptedHost
-        let readPath: HostReadPath
-        let local: MemoryManagementEnvironment
-        let remote: MemoryManagementEnvironment
-        let localBrowser: ObservationBrowserEnvironment
-        let remoteBrowser: ObservationBrowserEnvironment
-        let localPrivacy: PrivacySettingsEnvironment
-        let remotePrivacy: PrivacySettingsEnvironment
-        let observations: [String]
-        let directory: URL
+/// 一侧的界面接口：记忆管理、屏幕记录、隐私设置。测试里是协议实现（接管了冻结数据库的 Go Host）。
+struct ReadPathSide {
+    let env: MemoryManagementEnvironment
+    let browser: ObservationBrowserEnvironment
+    let privacy: PrivacySettingsEnvironment
+    var people: PeopleEnvironment { env.people! }
+}
 
-        var localPeople: PeopleEnvironment { local.people! }
-        var remotePeople: PeopleEnvironment { remote.people! }
-
-        func stop() {
-            host.stop()
-            try? FileManager.default.removeItem(at: directory)
-        }
-    }
-
-    static func sides() async throws -> Sides {
-        let directory = HostTestSupport.temporary("readpath-swift")
-        let store = directory.appendingPathComponent("store", isDirectory: true)
-        let observations: [String]
-        do {
-            // 写完就关掉：复制给 Host 的是一份没有在写的文件（WAL 一并复制）。
-            let seeding = try AmaiDatabase(directory: store)
-            observations = try await ReadPathFixture.seed(seeding)
-        }
-        let host = try await AdoptedHost(copying: store)
-        let database = try AmaiDatabase(directory: store)
-        let readPath = host.readPath()
-        let config: @Sendable () async throws -> Int? = { nil }
-        return Sides(
-            database: database, host: host, readPath: readPath,
-            local: .database(database, isPreview: false, markdownLanguage: .zhHans), remote: .host(readPath, isPreview: false),
-            localBrowser: .database(database), remoteBrowser: .host(readPath),
-            localPrivacy: .database(database, loadTextRetentionDays: config, saveTextRetentionDays: { _ in }, loadCloudEngineImages: { false }, saveCloudEngineImages: { _ in }),
-            remotePrivacy: .host(readPath),
-            observations: observations, directory: directory
-        )
-    }
-
-    @Test("every wired reader returns the same as the in-process implementation")
-    func reads() async throws {
-        let s = try await Self.sides()
-        defer { s.stop() }
+/// 读路径的三组检查。与具体的一侧无关：录制参照时交给进程内实现，测试时交给 Host。
+enum ReadPathScenario {
+    static func reads(_ s: ReadPathSide, _ g: Golden) async throws {
         let from = ReadPathFixture.at(-60), to = ReadPathFixture.at(120)
 
-        // 屏幕记录：检索（全部、关键词、应用、任意词）、详情、帧、最近时刻、图像。
+        // 屏幕记录：检索（全部、关键词、应用、任意词、时间段）、详情、帧、最近时刻、图像。
         var queries: [ObservationQuery] = [ObservationQuery()]
         queries.append({ var q = ObservationQuery(); q.keywords = "prorations"; return q }())
         queries.append({ var q = ObservationQuery(); q.appName = "Safari"; q.limit = 1; q.offset = 1; return q }())
         queries.append({ var q = ObservationQuery(); q.keywords = "Aiko CloudKit"; q.match = .any; return q }())
         queries.append({ var q = ObservationQuery(); q.from = ReadPathFixture.at(10); q.to = ReadPathFixture.at(50); return q }())
-        for query in queries {
-            let local = try await s.localBrowser.search(query).map(Norm.hit)
-            let remote = try await s.remoteBrowser.search(query).map(Norm.hit)
-            #expect(local == remote, "search \(query)")
-            #expect(!local.isEmpty)
+        for (index, query) in queries.enumerated() {
+            let hits = try await s.browser.search(query).map(Norm.hit)
+            g.check("search \(index)", hits)
+            #expect(!hits.isEmpty)
         }
-        for id in s.observations {
-            let local = try #require(try await s.localBrowser.detail(id))
-            let remote = try #require(try await s.remoteBrowser.detail(id))
-            #expect(Norm.detail(local) == Norm.detail(remote), "detail \(id)")
-            // 图像：合成数据没有画面，两边都是"没有图像"（Host 只对用户本人说明原因）。
-            let localImage = try await s.localBrowser.image!(id, 200)
-            let remoteImage = try await s.remoteBrowser.image!(id, 200)
-            #expect(Self.describe(localImage) == Self.describe(remoteImage))
-            #expect(Self.describe(remoteImage) == "unavailable(none)")
+        for id in ReadPathFixture.observations {
+            let detail = try #require(try await s.browser.detail(id))
+            g.check("detail \(id)", Norm.detail(detail))
+            // 图像：合成数据没有画面，"没有图像"（Host 只对用户本人说明原因）。
+            #expect(describe(try await s.browser.image!(id, 200)) == "unavailable(none)")
         }
-        #expect(try await s.remoteBrowser.detail("o-does-not-exist") == nil)
-        #expect(try await s.local.frames!(from, to, 10) == s.remote.frames!(from, to, 10))
-        #expect(ms(try await s.local.latestObservation!(from, to)) == ms(try await s.remote.latestObservation!(from, to)))
-        #expect(try await s.remote.latestObservation!(ReadPathFixture.at(-600), ReadPathFixture.at(-300)) == nil)
-        let preview = try await s.database.previewErase(from: ReadPathFixture.at(25), to: ReadPathFixture.at(35), as: .owner)
-        let remoteImpact = try await s.remoteBrowser.derivedImpact!(ReadPathFixture.at(25), ReadPathFixture.at(35))
-        #expect(remoteImpact.removed == (preview.deletedActivities + preview.deletedMemories).map(\.text))
-        #expect(remoteImpact.retained == (preview.retainedActivities + preview.retainedMemories).map(\.text))
-        #expect(remoteImpact.removedPeople == preview.deletedPeople.map(\.text))
+        #expect(try await s.browser.detail("o-does-not-exist") == nil)
+        g.check("frames", try await s.env.frames!(from, to, 10))
+        g.check("latest observation", ms(try await s.env.latestObservation!(from, to)))
+        #expect(try await s.env.latestObservation!(ReadPathFixture.at(-600), ReadPathFixture.at(-300)) == nil)
+        let impact = try await s.browser.derivedImpact!(ReadPathFixture.at(25), ReadPathFixture.at(35))
+        g.check("erase impact", ["removed": impact.removed, "retained": impact.retained, "removedPeople": impact.removedPeople])
 
         // 活动：一天、单条、检索、证据与证据终点。
-        let day = ReadPathFixture.day
-        let localDay = try await s.local.activities(day).sorted { $0.id < $1.id }.map { Norm.activity($0) }
-        let remoteDay = try await s.remote.activities(day).sorted { $0.id < $1.id }.map { Norm.activity($0) }
-        #expect(localDay == remoteDay && localDay.count == 3)
-        for activity in localDay {
-            #expect(Norm.activity(try #require(try await s.remote.activity(activity.id))) == activity)
-            try await Self.compareEvidence(.activity(activity.id), s)
+        let day = try await s.env.activities(ReadPathFixture.day).sorted { $0.id < $1.id }.map { Norm.activity($0) }
+        g.check("activities", day)
+        #expect(day.count == 3)
+        for activity in day {
+            #expect(Norm.activity(try #require(try await s.env.activity(activity.id))) == activity)
+            try await evidence(.activity(activity.id), s, g)
         }
-        #expect(try await s.remote.activity("00000000-0000-0000-0000-000000000000") == nil)
+        #expect(try await s.env.activity("00000000-0000-0000-0000-000000000000") == nil)
         for keywords in ["Stripe", "Aiko", "不存在的词"] {
-            #expect(try await s.local.searchActivities!(keywords).map { Norm.activity($0) } == s.remote.searchActivities!(keywords).map { Norm.activity($0) })
+            g.check("search activities \(keywords)", try await s.env.searchActivities!(keywords).map { Norm.activity($0) })
         }
 
         // 记忆：各种检索、单条、历史版本、合并、证据。
@@ -437,182 +335,154 @@ struct HostReadPathTests {
         memoryQueries.append({ var q = MemoryQuery(); q.order = .recentlyUpdated; q.limit = 2; return q }())
         memoryQueries.append({ var q = MemoryQuery(); q.section = "Lumen"; q.statuses = Set(MemoryStatus.allCases); return q }())
         var memoryIds: [String] = []
-        for query in memoryQueries {
-            let local = try await s.local.searchMemories(query).map { Norm.memory($0) }
-            #expect(local == (try await s.remote.searchMemories(query).map { Norm.memory($0) }), "memories \(query)")
-            memoryIds += local.map(\.id)
+        for (index, query) in memoryQueries.enumerated() {
+            let found = try await s.env.searchMemories(query).map { Norm.memory($0) }
+            g.check("memories \(index)", found)
+            memoryIds += found.map(\.id)
         }
-        for id in Set(memoryIds) {
-            #expect(Norm.memory(try #require(try await s.local.memory(id))) == Norm.memory(try #require(try await s.remote.memory(id))))
-            #expect(try await s.local.memoryRevisions(id).map(Norm.revision) == s.remote.memoryRevisions(id).map(Norm.revision))
-            #expect(try await s.local.mergedMemories(id).map { Norm.memory($0) } == s.remote.mergedMemories(id).map { Norm.memory($0) })
-            try await Self.compareEvidence(.memory(id), s)
+        for id in Set(memoryIds).sorted() {
+            g.check("memory \(id)", Norm.memory(try #require(try await s.env.memory(id))))
+            g.check("memory revisions \(id)", try await s.env.memoryRevisions(id).map(Norm.revision))
+            g.check("merged memories \(id)", try await s.env.mergedMemories(id).map { Norm.memory($0) })
+            try await evidence(.memory(id), s, g)
         }
-        #expect(try await s.remote.memory("m-does-not-exist") == nil)
+        #expect(try await s.env.memory("m-does-not-exist") == nil)
 
         // 笔记。
-        for scope in [NoteScope.category("work"), .day(day), .category("health")] {
-            #expect(try await s.local.notes(scope).map { Norm.note($0) } == s.remote.notes(scope).map { Norm.note($0) })
+        for scope in [NoteScope.category("work"), .day(ReadPathFixture.day), .category("health")] {
+            g.check("notes \(scope)", try await s.env.notes(scope).map { Norm.note($0) })
         }
 
         // 人物。
-        let overviewLocal = try await s.localPeople.overview()
-        let overviewRemote = try await s.remotePeople.overview()
-        #expect(overviewLocal.map { Norm.person($0.person) } == overviewRemote.map { Norm.person($0.person) })
-        #expect(overviewLocal.map(\.memoryCount) == overviewRemote.map(\.memoryCount))
-        #expect(overviewLocal.map { ms($0.lastMemoryAt) } == overviewRemote.map { ms($0.lastMemoryAt) })
-        for person in overviewLocal.map(\.person) {
-            #expect(Norm.person(try #require(try await s.remotePeople.person(person.id))) == Norm.person(person))
-            #expect(try await s.localPeople.memories(person.id)?.map { Norm.memory($0) } == s.remotePeople.memories(person.id)?.map { Norm.memory($0) })
-            #expect(try await s.localPeople.sources(person.id).map(Norm.link) == s.remotePeople.sources(person.id).map(Norm.link))
-            #expect(try await s.localPeople.revisions(person.id).map(Norm.personRevision) == s.remotePeople.revisions(person.id).map(Norm.personRevision))
-            #expect(try await s.localPeople.mergedProfiles(person.id).map(Norm.person) == s.remotePeople.mergedProfiles(person.id).map(Norm.person))
-            let all = Set(PersonMergeStatus.allCases)
-            #expect(try await s.localPeople.merges(all, person.id).map(Norm.merge) == s.remotePeople.merges(all, person.id).map(Norm.merge))
+        let overview = try await s.people.overview()
+        g.check("people overview", overview.map { Norm.person($0.person) })
+        g.check("people memory counts", overview.map(\.memoryCount))
+        g.check("people last memory", overview.map { ms($0.lastMemoryAt) })
+        for person in overview.map(\.person) {
+            #expect(Norm.person(try #require(try await s.people.person(person.id))) == Norm.person(person))
+            g.check("person memories \(person.id)", try await s.people.memories(person.id)?.map { Norm.memory($0) })
+            g.check("person sources \(person.id)", try await s.people.sources(person.id).map(Norm.link))
+            g.check("person revisions \(person.id)", try await s.people.revisions(person.id).map(Norm.personRevision))
+            g.check("person merged profiles \(person.id)", try await s.people.mergedProfiles(person.id).map(Norm.person))
+            g.check("person merges \(person.id)", try await s.people.merges(Set(PersonMergeStatus.allCases), person.id).map(Norm.merge))
             // 空的状态集合：存储层返回空（契约里空表示全部，读路径保持存储层的语义）。
-            #expect(try await s.remotePeople.merges([], person.id).isEmpty)
+            #expect(try await s.people.merges([], person.id).isEmpty)
         }
-        #expect(try await s.localPeople.merges([.proposed], nil).map(Norm.merge) == s.remotePeople.merges([.proposed], nil).map(Norm.merge))
-        #expect(try await s.localPeople.links() == s.remotePeople.links())
-        let linked = Array(Set(memoryIds))
-        #expect(try await s.localPeople.linkedPeople(linked).mapValues { $0.map(Norm.person) } == s.remotePeople.linkedPeople(linked).mapValues { $0.map(Norm.person) })
+        g.check("proposed merges", try await s.people.merges([.proposed], nil).map(Norm.merge))
+        g.check("people links", try await s.people.links())
+        g.check("linked people", try await s.people.linkedPeople(Array(Set(memoryIds))).mapValues { $0.map(Norm.person) })
         for keywords in ["Aiko", "愛子", "Kenji", "东京"] {
-            #expect(try await s.localPeople.search(keywords).map(Norm.person) == s.remotePeople.search(keywords).map(Norm.person), "people \(keywords)")
+            g.check("search people \(keywords)", try await s.people.search(keywords).map(Norm.person))
         }
-        #expect(try await s.remotePeople.person("p-does-not-exist") == nil)
+        #expect(try await s.people.person("p-does-not-exist") == nil)
 
-        // 隐私与授权、统计（只比较两边口径相同的项）。
-        #expect(try await s.localPrivacy.grants() == s.remotePrivacy.grants())
-        let localStats = try await s.localPrivacy.statistics()
-        let remoteStats = try await s.remotePrivacy.statistics()
-        #expect(localStats.observations == remoteStats.observations && localStats.captures == remoteStats.captures)
-        #expect(localStats.blocks == remoteStats.blocks && localStats.blockBytes == remoteStats.blockBytes)
-        #expect(localStats.blocksByLevel == remoteStats.blocksByLevel && localStats.unclassifiedBlocks == remoteStats.unclassifiedBlocks)
-        #expect(localStats.contexts == remoteStats.contexts && localStats.contents == remoteStats.contents)
-        #expect(ms(localStats.earliest) == ms(remoteStats.earliest) && ms(localStats.latest) == ms(remoteStats.latest))
-        #expect(try await s.remotePrivacy.loadTextRetentionDays() == nil)
-        #expect(try await s.remotePrivacy.loadCloudEngineImages() == false)
+        // 隐私与授权、统计（只比较与进程内口径相同的项）。
+        g.check("grants", try await s.privacy.grants())
+        let stats = try await s.privacy.statistics()
+        g.check("statistics", [
+            "observations": stats.observations, "captures": stats.captures, "blocks": stats.blocks, "blockBytes": stats.blockBytes,
+            "blocksByLevel": stats.blocksByLevel, "unclassifiedBlocks": stats.unclassifiedBlocks, "contexts": stats.contexts,
+            "contents": stats.contents, "earliest": ms(stats.earliest) as Any, "latest": ms(stats.latest) as Any,
+        ] as [String: Any])
+        #expect(try await s.privacy.loadTextRetentionDays() == nil)
+        #expect(try await s.privacy.loadCloudEngineImages() == false)
     }
 
-    @Test("writes through the protocol land like the in-process writes")
-    func writes() async throws {
-        let s = try await Self.sides()
-        defer { s.stop() }
+    static func writes(_ s: ReadPathSide, _ g: Golden) async throws {
         let day = ReadPathFixture.day
-        let memories = try await s.local.searchMemories(MemoryQuery())
+        let memories = try await s.env.searchMemories(MemoryQuery())
         let lumen = try #require(memories.first { $0.text.hasPrefix("Lumen 放弃") })
         let goal = try #require(memories.first { $0.category == "goals" })
-        let note = try #require(try await s.local.notes(.category("work")).first)
-        let activity = try #require(try await s.local.activities(day).first { $0.title == "整理笔记" })
-        let people = try await s.localPeople.overview().map(\.person)
+        let note = try #require(try await s.env.notes(.category("work")).first)
+        let activity = try #require(try await s.env.activities(day).first { $0.title == "整理笔记" })
+        let people = try await s.people.overview().map(\.person)
         let aiko = try #require(people.first { $0.displayName == "Aiko" })
-        let proposal = try #require(try await s.localPeople.merges([.proposed], nil).first)
-        let detail = try #require(try await s.localBrowser.detail(s.observations[0]))
+        let proposal = try #require(try await s.people.merges([.proposed], nil).first)
+        let detail = try #require(try await s.browser.detail(ReadPathFixture.observations[0]))
 
-        for env in [s.local, s.remote] {
-            #expect(try await env.updateMemory(lumen.id, MemoryChange(text: "Lumen 放弃 CloudKit（用户改过）", section: .moved(to: "同步"))))
-            try await env.confirmMemory(goal.id)
-            try await env.setMemoryPrivacy(goal.id, .sensitive)
-            try await env.updateNote(note.id, "手写：已决定自建同步")
-            try await env.setNotePrivacy(note.id, .shareable)
-            try await env.setActivityPrivacy(activity.id, .personal)
-            let saved = try await env.saveActivity(ActivityWrite(
-                id: activity.id, day: day, start: activity.start, end: activity.end, title: "整理笔记（改）", summary: "补了摘要", category: "other",
-                privacy: .fixed(PrivacyVerdict(level: .shareable, basis: .user))
-            ))
-            #expect(saved == .updated(id: activity.id))
-            #expect(try await env.people!.update(aiko.id, PersonChange(aliases: ["愛子", "あいこ"])))
-            try await env.people!.setPrivacy(aiko.id, .sensitive)
-            _ = try await env.people!.merge(proposal.keptId, proposal.mergedId, proposal.id)
-        }
-        try await s.localBrowser.setBlockPrivacy([detail.blocks[0].id], .restricted)
-        try await s.remoteBrowser.setBlockPrivacy([detail.blocks[0].id], .restricted)
-        try await s.localBrowser.setContextPrivacy(detail.id, .title, .sensitive)
-        try await s.remoteBrowser.setContextPrivacy(detail.id, .title, .sensitive)
+        #expect(try await s.env.updateMemory(lumen.id, MemoryChange(text: "Lumen 放弃 CloudKit（用户改过）", section: .moved(to: "同步"))))
+        try await s.env.confirmMemory(goal.id)
+        try await s.env.setMemoryPrivacy(goal.id, .sensitive)
+        try await s.env.updateNote(note.id, "手写：已决定自建同步")
+        try await s.env.setNotePrivacy(note.id, .shareable)
+        try await s.env.setActivityPrivacy(activity.id, .personal)
+        let saved = try await s.env.saveActivity(ActivityWrite(
+            id: activity.id, day: day, start: activity.start, end: activity.end, title: "整理笔记（改）", summary: "补了摘要", category: "other",
+            privacy: .fixed(PrivacyVerdict(level: .shareable, basis: .user))
+        ))
+        #expect(saved == .updated(id: activity.id))
+        #expect(try await s.people.update(aiko.id, PersonChange(aliases: ["愛子", "あいこ"])))
+        try await s.people.setPrivacy(aiko.id, .sensitive)
+        _ = try await s.people.merge(proposal.keptId, proposal.mergedId, proposal.id)
+        try await s.browser.setBlockPrivacy([detail.blocks[0].id], .restricted)
+        try await s.browser.setContextPrivacy(detail.id, .title, .sensitive)
 
-        // 错误也一样：不存在的记录、空的文字。
-        await #expect(throws: StoreError.self) { try await s.remote.confirmMemory("m-missing") }
+        // 错误：不存在的记录、空的文字。
+        await #expect(throws: StoreError.self) { try await s.env.confirmMemory("m-missing") }
         do {
-            _ = try await s.remote.createMemory(MemoryWrite(category: "work", text: "  ", privacy: .fixed(PrivacyVerdict(level: .personal, basis: .user))))
+            _ = try await s.env.createMemory(MemoryWrite(category: "work", text: "  ", privacy: .fixed(PrivacyVerdict(level: .personal, basis: .user))))
             Issue.record("expected an error")
         } catch {
             #expect(MemoryUIError(error) == .emptyText)
         }
 
-        // 写入之后读回来：除了写入的时刻（两边各自的时钟），逐条相同。
+        // 写入之后读回来：除了写入的时刻，与参照逐条相同。
         var query = MemoryQuery()
         query.statuses = Set(MemoryStatus.allCases)
-        #expect(try await s.local.searchMemories(query).map { Norm.memory($0, dropWriteTimes: true) }
-            == s.remote.searchMemories(query).map { Norm.memory($0, dropWriteTimes: true) })
-        #expect(try await s.local.notes(.category("work")).map { Norm.note($0, dropWriteTimes: true) }
-            == s.remote.notes(.category("work")).map { Norm.note($0, dropWriteTimes: true) })
-        #expect(try await s.local.activities(day).sorted { $0.id < $1.id }.map { Norm.activity($0, dropWriteTimes: true) }
-            == s.remote.activities(day).sorted { $0.id < $1.id }.map { Norm.activity($0, dropWriteTimes: true) })
-        let localPeople = try await s.localPeople.overview().map(\.person)
-        let remotePeople = try await s.remotePeople.overview().map(\.person)
-        #expect(localPeople.map { [$0.id, $0.displayName, $0.aliases.joined(separator: ","), "\($0.privacyLevel?.rawValue ?? -1)", $0.mergedIds.joined()] }
-            == remotePeople.map { [$0.id, $0.displayName, $0.aliases.joined(separator: ","), "\($0.privacyLevel?.rawValue ?? -1)", $0.mergedIds.joined()] })
-        #expect(try await s.localPeople.merges(Set(PersonMergeStatus.allCases), nil).map { [$0.keptId, $0.mergedId, $0.status.rawValue] }
-            == s.remotePeople.merges(Set(PersonMergeStatus.allCases), nil).map { [$0.keptId, $0.mergedId, $0.status.rawValue] })
-        #expect(Norm.detail(try #require(try await s.localBrowser.detail(detail.id))) == Norm.detail(try #require(try await s.remoteBrowser.detail(detail.id))))
+        g.check("memories", try await s.env.searchMemories(query).map { Norm.memory($0, dropWriteTimes: true) })
+        g.check("notes", try await s.env.notes(.category("work")).map { Norm.note($0, dropWriteTimes: true) })
+        g.check("activities", try await s.env.activities(day).sorted { $0.id < $1.id }.map { Norm.activity($0, dropWriteTimes: true) })
+        g.check("people", try await s.people.overview().map(\.person).map {
+            [$0.id, $0.displayName, $0.aliases.joined(separator: ","), "\($0.privacyLevel?.rawValue ?? -1)", $0.mergedIds.joined()]
+        })
+        g.check("merges", try await s.people.merges(Set(PersonMergeStatus.allCases), nil).map { [$0.keptId, $0.mergedId, $0.status.rawValue] })
+        g.check("detail", Norm.detail(try #require(try await s.browser.detail(detail.id))))
 
-        // 新建：标识由各自生成，比较其余内容。
-        let localNew = try await s.local.createMemory(MemoryWrite(category: "health", text: "每天走一万步", privacy: .fixed(PrivacyVerdict(level: .personal, basis: .user))))
-        let remoteNew = try await s.remote.createMemory(MemoryWrite(category: "health", text: "每天走一万步", privacy: .fixed(PrivacyVerdict(level: .personal, basis: .user))))
-        #expect(!remoteNew.alreadyExisted)
-        let a = try #require(try await s.local.memory(localNew.id)), b = try #require(try await s.remote.memory(remoteNew.id))
-        #expect([a.category, a.text, a.origin, a.privacyBasis?.storageValue ?? ""] == [b.category, b.text, b.origin, b.privacyBasis?.storageValue ?? ""])
-        #expect(a.privacyLevel == b.privacyLevel && a.isUserProtected == b.isUserProtected)
-        #expect(try await s.remote.createMemory(MemoryWrite(category: "health", text: "每天走一万步", privacy: .fixed(PrivacyVerdict(level: .personal, basis: .user)))).alreadyExisted)
+        // 新建：标识每次新生成，比较其余内容。
+        let created = try await s.env.createMemory(MemoryWrite(category: "health", text: "每天走一万步", privacy: .fixed(PrivacyVerdict(level: .personal, basis: .user))))
+        #expect(!created.alreadyExisted)
+        let new = try #require(try await s.env.memory(created.id))
+        g.check("created memory", [new.category, new.text, new.origin, new.privacyBasis?.storageValue ?? ""])
+        g.check("created memory privacy", ["level": new.privacyLevel as Any, "userProtected": new.isUserProtected])
+        #expect(try await s.env.createMemory(MemoryWrite(category: "health", text: "每天走一万步", privacy: .fixed(PrivacyVerdict(level: .personal, basis: .user)))).alreadyExisted)
 
-        // 删除时间段：两边删掉同样的内容、留下同样的内容。
-        let eraseFrom = ReadPathFixture.at(25), eraseTo = ReadPathFixture.at(35)
-        let localErase = try await s.localBrowser.erase(eraseFrom, eraseTo)
-        let remoteErase = try await s.remoteBrowser.erase(eraseFrom, eraseTo)
-        #expect(localErase == remoteErase && localErase.observations == 1)
-        #expect(try await s.localBrowser.search(ObservationQuery()).map(Norm.hit) == s.remoteBrowser.search(ObservationQuery()).map(Norm.hit))
-        #expect(try await s.local.activities(day).map(\.id).sorted() == s.remote.activities(day).map(\.id).sorted())
-        #expect(try await s.local.searchMemories(query).map(\.text).sorted() == s.remote.searchMemories(query).map(\.text).sorted())
+        // 删除时间段：删掉与留下的内容与参照相同。
+        let erased = try await s.browser.erase(ReadPathFixture.at(25), ReadPathFixture.at(35))
+        g.check("erase", erased)
+        #expect(erased.observations == 1)
+        g.check("after erase: observations", try await s.browser.search(ObservationQuery()).map(Norm.hit))
+        g.check("after erase: activities", try await s.env.activities(day).map(\.id).sorted())
+        g.check("after erase: memories", try await s.env.searchMemories(query).map(\.text).sorted())
     }
 
-    @Test("exports render the same files on both sides")
-    func exports() async throws {
-        let s = try await Self.sides()
-        defer { s.stop() }
-        let localDir = s.directory.appendingPathComponent("export-local", isDirectory: true)
-        let remoteDir = s.directory.appendingPathComponent("export-remote", isDirectory: true)
-        let localReport = try await s.local.exportMarkdown(localDir, [])
-        let remoteReport = try await s.remote.exportMarkdown(remoteDir, [])
-        #expect(localReport.written.sorted() == remoteReport.written.sorted() && !remoteReport.written.isEmpty)
-        #expect([localReport.memories, localReport.activities, localReport.notes] as [Int] == [remoteReport.memories, remoteReport.activities, remoteReport.notes])
-        for path in localReport.written {
-            let localText = try String(contentsOf: localDir.appendingPathComponent(path), encoding: .utf8)
-            let remoteText = try String(contentsOf: remoteDir.appendingPathComponent(path), encoding: .utf8)
-            #expect(localText == remoteText, "export \(path)")
+    static func exports(_ s: ReadPathSide, _ g: Golden, scratch: URL) async throws {
+        let markdown = scratch.appendingPathComponent("export", isDirectory: true)
+        let report = try await s.env.exportMarkdown(markdown, [])
+        #expect(!report.written.isEmpty)
+        g.check("markdown files", report.written.sorted())
+        g.check("markdown counts", [report.memories, report.activities, report.notes])
+        for path in report.written.sorted() {
+            g.check("markdown \(path)", try String(contentsOf: markdown.appendingPathComponent(path), encoding: .utf8))
         }
         // 第二次导出：没有变化。用户改了一个文件：报冲突，不覆盖；同意替换之后另存用户的版本再写入。
-        let again = try await s.remote.exportMarkdown(remoteDir, [])
-        #expect(again.written.isEmpty && again.conflicts.isEmpty && again.unchanged.sorted() == remoteReport.written.sorted())
-        let edited = try #require(remoteReport.written.first { $0 == "work.md" })
-        let target = remoteDir.appendingPathComponent(edited)
+        let again = try await s.env.exportMarkdown(markdown, [])
+        #expect(again.written.isEmpty && again.conflicts.isEmpty && again.unchanged.sorted() == report.written.sorted())
+        let edited = try #require(report.written.first { $0 == "work.md" })
+        let target = markdown.appendingPathComponent(edited)
         try Data("用户自己改的\n".utf8).write(to: target)
-        _ = try await s.remote.createNote(.category("work"), "导出之后又写了一条", .personal)
-        let conflicted = try await s.remote.exportMarkdown(remoteDir, [])
+        _ = try await s.env.createNote(.category("work"), "导出之后又写了一条", .personal)
+        let conflicted = try await s.env.exportMarkdown(markdown, [])
         #expect(conflicted.conflicts.map(\.path) == [edited] && conflicted.conflicts.first?.reason == .modifiedExternally)
         #expect(try String(contentsOf: target, encoding: .utf8) == "用户自己改的\n")
-        let replaced = try await s.remote.exportMarkdown(remoteDir, [edited])
+        let replaced = try await s.env.exportMarkdown(markdown, [edited])
         #expect(replaced.replaced.map(\.path) == [edited] && replaced.written.contains(edited))
         #expect(try String(contentsOf: try #require(replaced.replaced.first).userCopy, encoding: .utf8) == "用户自己改的\n")
 
-        // JSON：除导出时刻外逐字节相同。
-        let localJSON = try await s.local.exportJSON(s.directory.appendingPathComponent("json-local", isDirectory: true))
-        let remoteJSON = try await s.remote.exportJSON(s.directory.appendingPathComponent("json-remote", isDirectory: true))
-        #expect([localJSON.memories, localJSON.activities] as [Int] == [remoteJSON.memories, remoteJSON.activities])
-        #expect(remoteJSON.notes == localJSON.notes + 1)
-        #expect(remoteJSON.file.lastPathComponent.hasPrefix("amai-memory-") && remoteJSON.file.pathExtension == "json")
+        // JSON：条数（含导出之后写的那条笔记）；文件名带导出时刻。
+        let json = try await s.env.exportJSON(scratch.appendingPathComponent("json", isDirectory: true))
+        g.check("json counts", [json.memories, json.activities, json.notes])
+        #expect(json.file.lastPathComponent.hasPrefix("amai-memory-") && json.file.pathExtension == "json")
     }
-
-    // MARK: 工具
 
     static func describe(_ image: ObservationImage?) -> String {
         switch image {
@@ -623,15 +493,50 @@ struct HostReadPathTests {
         }
     }
 
-    static func compareEvidence(_ source: DerivedRef, _ s: Sides) async throws {
-        let local = try await s.local.evidence(source)
-        let remote = try await s.remote.evidence(source)
-        #expect(local?.links.map(Norm.link) == remote?.links.map(Norm.link), "evidence \(source)")
-        #expect(local?.hiddenCount == remote?.hiddenCount)
-        for link in local?.links ?? [] {
-            let a = Norm.description(try await s.local.describeEvidence(link.target))
-            let b = Norm.description(try await s.remote.describeEvidence(link.target))
-            #expect(a == b, "describe \(link.target)")
+    static func evidence(_ source: DerivedRef, _ s: ReadPathSide, _ g: Golden) async throws {
+        let evidence = try await s.env.evidence(source)
+        g.check("evidence \(source)", evidence?.links.map(Norm.link))
+        g.check("evidence hidden \(source)", evidence?.hiddenCount)
+        for link in evidence?.links ?? [] {
+            g.check("describe \(source) \(link.target)", Norm.description(try await s.env.describeEvidence(link.target)))
         }
+    }
+}
+
+@Suite("Host read path", .serialized, .enabled(if: HostTestSupport.goAvailable, "needs go to build amai-host"))
+struct HostReadPathTests {
+    /// 接管了冻结数据库的 Go Host 与它的界面接口。
+    static func host() async throws -> (AdoptedHost, ReadPathSide) {
+        let host = try await AdoptedHost.frozen()
+        let readPath = host.readPath()
+        return (host, ReadPathSide(env: .host(readPath, isPreview: false), browser: .host(readPath), privacy: .host(readPath)))
+    }
+
+    @Test("every wired reader returns what the in-process implementation returned")
+    func reads() async throws {
+        let (host, side) = try await Self.host()
+        defer { host.stop() }
+        let golden = try Golden("readpath-reads")
+        try await ReadPathScenario.reads(side, golden)
+        try golden.finish()
+    }
+
+    @Test("writes through the protocol land like the in-process writes")
+    func writes() async throws {
+        let (host, side) = try await Self.host()
+        defer { host.stop() }
+        let golden = try Golden("readpath-writes")
+        try await ReadPathScenario.writes(side, golden)
+        try golden.finish()
+    }
+
+    @Test("exports render the same files as the in-process export")
+    func exports() async throws {
+        let (host, side) = try await Self.host()
+        let scratch = HostTestSupport.temporary("readpath-export")
+        defer { host.stop(); try? FileManager.default.removeItem(at: scratch) }
+        let golden = try Golden("readpath-exports")
+        try await ReadPathScenario.exports(side, golden, scratch: scratch)
+        try golden.finish()
     }
 }

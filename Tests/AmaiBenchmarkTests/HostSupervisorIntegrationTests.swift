@@ -6,8 +6,8 @@ import Foundation
 import Testing
 
 // 一体形态的端到端（docs/host-client-architecture.md §8.8）：App 的 HostSupervisor 启动真实的（正式构建的）amai-host。
-// Swift 的存储层先写一份合成库，摆成 Swift 应用的布局（<根目录>/store），监管者接管它、启动 Host、握手；
-// 经协议读到的数量与接管前相同；kill -9 之后按退避重启并重新握手；停止之后没有留下进程。不启动推理服务、不调用模型。
+// 冻结的 v0.3 合成库（Swift 的存储层写的，见 `ReadPathFixture`）摆成 Swift 应用的布局（<根目录>/store），监管者接管它、
+// 启动 Host、握手；经协议读到的数量与接管前相同；kill -9 之后按退避重启并重新握手；停止之后没有留下进程。不启动推理服务、不调用模型。
 
 @Suite("Host supervisor with the real amai-host", .serialized, .enabled(if: HostTestSupport.goAvailable, "needs go to build amai-host"))
 struct HostSupervisorIntegrationTests {
@@ -30,11 +30,7 @@ struct HostSupervisorIntegrationTests {
         let root = HostTestSupport.temporary("supervisor")
         defer { try? FileManager.default.removeItem(at: root) }
         let storeDirectory = root.appendingPathComponent("store", isDirectory: true)
-        let database = try AmaiDatabase(directory: storeDirectory)
-        _ = try await ReadPathFixture.seed(database)
-        let before = try await database.statistics()
-        let memoriesBefore = try await database.searchMemories(MemoryQuery(), as: .owner).count
-        try database.close()
+        try ReadPathFixture.unpack(into: storeDirectory)
 
         let binary = try HostTestSupport.build(tags: [])
         var configuration = HostSupervisor.Configuration(
@@ -71,9 +67,9 @@ struct HostSupervisorIntegrationTests {
                 authenticator: LocalTokenAuthenticator(dataDirectory: layout.dataDirectory)
             ))
             let statistics = try await readPath.statistics()
-            #expect(statistics.observations == before.observations)
-            #expect(statistics.captures == before.captures)
-            #expect(try await readPath.searchMemories(MemoryQuery()).count == memoriesBefore)
+            #expect(statistics.observations == ReadPathFixture.observationCount)
+            #expect(statistics.captures == ReadPathFixture.captureCount)
+            #expect(try await readPath.searchMemories(MemoryQuery()).count == ReadPathFixture.activeMemoryCount)
 
             // App 的钥匙串凭据经管理端点交给 Host（AppModel.importKeychainSecretsIntoHost 的那一次请求）：只填空。
             let body = try JSONSerialization.data(withJSONObject: ["items": [["name": "anthropic", "value": "sk-ant-synthetic"]]])
@@ -94,7 +90,7 @@ struct HostSupervisorIntegrationTests {
             let restartedPID = pid_t((try String(contentsOf: layout.runDirectory.appendingPathComponent("host.pid"), encoding: .utf8))
                 .trimmingCharacters(in: .whitespacesAndNewlines)) ?? 0
             #expect(restartedPID != pid && restartedPID > 0)
-            #expect(try await readPath.statistics().observations == before.observations)
+            #expect(try await readPath.statistics().observations == ReadPathFixture.observationCount)
             return restartedPID
 
         }

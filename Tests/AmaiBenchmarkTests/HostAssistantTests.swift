@@ -32,16 +32,11 @@ struct FakeLiveContext: LiveContextReading {
 
 @Suite("Host assistant, settings and MCP forwarding", .serialized, .enabled(if: HostTestSupport.goAvailable, "needs go to build amai-host"))
 struct HostAssistantTests {
-    /// 测试构建的 Host，接管一份合成数据，助手用脚本模型，记忆生成关闭（只影响这个进程）。
+    /// 测试构建的 Host，从空的数据目录启动（这些检查不读记忆与感知数据），助手用脚本模型，记忆生成关闭（只影响这个进程）。
     static func startHost(selectAssistant: Bool = true) async throws -> (AdoptedHost, HostReadPath, URL) {
-        let directory = HostTestSupport.temporary("assistant-swift")
-        let store = directory.appendingPathComponent("store", isDirectory: true)
-        do {
-            let seeding = try AmaiDatabase(directory: store)
-            _ = try await ReadPathFixture.seed(seeding)
-        }
+        let directory = HostTestSupport.temporary("assistant")
         let host = try await AdoptedHost(
-            copying: store, tags: ["amai_testcontrol"], extraEnvironment: ["AMAI_HOST_TEST_ASSISTANT_MODEL": "scripted"]
+            copying: nil, tags: ["amai_testcontrol"], extraEnvironment: ["AMAI_HOST_TEST_ASSISTANT_MODEL": "scripted"]
         )
         let readPath = host.readPath()
         // 助手没有默认模型：选一个在本机运行的模型服务（不发出这台机器，不用确认、不要 Key；脚本模型取代它，不联网）。

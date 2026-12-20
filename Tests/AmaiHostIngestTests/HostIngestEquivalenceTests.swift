@@ -1,20 +1,21 @@
-import AmaiBridge
 import AmaiCore
 import AmaiHostClient
 import AmaiHostReadPath
 import AmaiImageTesting
 import AmaiSealing
-import AmaiStore
 import CoreGraphics
 import Foundation
 import SQLite3
 import Testing
 @testable import AmaiHostIngest
 
-// 对照（docs/host-client-architecture.md §8.3 阶段 5）：同一份合成采集流，分别走
-//   进程内：ObservationBridge + WindowBatchIngest + DeferredRecognizer（补写交给 Bridge）→ 本机主数据库；
-//   经 Host：OutboxBatchIngest + 发件箱 + 上传器 + DeferredRecognizer（补写交给发件箱）→ IngestService → Go Host 的主数据库。
-// 结束后停掉 Host，两个数据库按表投影成与自增主键无关的行（内容块按上下文与块哈希、内容按种类与哈希、图像按像素摘要），逐行比较。
+// 对照（docs/host-client-architecture.md §8.3 阶段 5）：一份合成采集流经 Host 入库
+//   OutboxBatchIngest + 发件箱 + 上传器 + DeferredRecognizer（补写交给发件箱）→ IngestService → Go Host 的主数据库，
+// 结束后停掉 Host，主数据库按表投影成与自增主键无关的行（内容块按上下文与块哈希、内容按种类与哈希、图像按像素摘要），
+// 与冻结的进程内参照（`Fixtures/host-ingest-equivalence/`）逐行比较。
+//
+// 参照是删除 Swift 后端之前，同一份流走进程内路径（ObservationBridge + WindowBatchIngest + DeferredRecognizer，补写交给 Bridge
+// → 本机主数据库）写下的投影与图像文件；录制时核对过经 Host 的结果与它逐行相同（原来的测试就是这两条路径的对照）。
 //
 // 采集流沿用阶段 1 等价性夹具（Tests/AmaiBridgeTests/IngestEquivalenceTests.swift）的组成：带画面与密码框的窗口、整屏的 PEM、只有应用、
 // 跳过与失败的识别、同屏去重、待事后识别（含同一幅画面的两条、帧已过期、按规则已排除）、密码框没有位置、缩小存储、
@@ -229,32 +230,6 @@ enum EquivalenceStream {
     }
 }
 
-struct InProcessSink: StreamSink {
-    let store: AmaiDatabase
-    let bridge: ObservationBridge
-    let windowIngest: WindowBatchIngest
-    let uncheckedBridge: ObservationBridge
-    let failingBridge: ObservationBridge
-
-    init(directory: URL) throws {
-        store = try AmaiDatabase(directory: directory)
-        bridge = ObservationBridge(store: store, origin: ObservationBridge.batchOrigin)
-        var options = WindowBatchIngest.Options()
-        options.storesImages = true
-        windowIngest = WindowBatchIngest(bridge: bridge, options: options)
-        uncheckedBridge = ObservationBridge(store: store, detector: nil, origin: "unchecked")
-        failingBridge = ObservationBridge(store: store, redactor: FailingRedactor(failOn: "POISON"), origin: "failing")
-    }
-
-    func windows(_ batch: CaptureBatch) async throws { try await windowIngest.receive(batch) }
-    func unchecked(_ batch: CaptureBatch) async throws { try await uncheckedBridge.ingest(batch) }
-    func failing(_ batch: CaptureBatch) async throws { try await failingBridge.ingest(batch) }
-    func waitImages() async { await windowIngest.waitUntilIdle() }
-    func erase(from: Date, to: Date) async throws { _ = try await store.erase(from: from, to: to, now: Synth.at(1000)) }
-    var recognitionSink: any RecognitionCompletionSink { bridge }
-    var sealer: Sealer { bridge.sealer }
-}
-
 struct HostSink: StreamSink {
     let outbox: Outbox
     let uploader: OutboxUploader
@@ -298,15 +273,32 @@ struct HostSink: StreamSink {
     var sealer: Sealer { windowIngest.sealer }
 }
 
+/// 冻结的进程内参照：表的投影（`projection.json.gz`）与图像文件（`blobs/`，与主数据目录里的布局相同）。见 Fixtures 里的 README。
+enum EquivalenceReference {
+    static let directory = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+        .appendingPathComponent("Fixtures/host-ingest-equivalence", isDirectory: true)
+
+    /// 表名 → 行（与 `Projection.read` 的格式相同）。`blob-files` 是 `ImageFiles.table` 的行。
+    static func load() throws -> [String: [[String]]] {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/gunzip")
+        process.arguments = ["-c", directory.appendingPathComponent("projection.json.gz").path]
+        let pipe = Pipe()
+        process.standardOutput = pipe
+        try process.run()
+        let data = pipe.fileHandleForReading.readDataToEndOfFile()
+        process.waitUntilExit()
+        guard process.terminationStatus == 0 else { throw TestHostError("cannot read the equivalence reference") }
+        return try JSONDecoder().decode([String: [[String]]].self, from: data)
+    }
+}
+
 @Suite("Host ingest: equivalence with the in-process path", .serialized, .enabled(if: GoHost.available, "needs go to build amai-host"))
 struct HostIngestEquivalenceTests {
-    @Test("the same synthetic capture stream writes the same rows in-process and through the outbox to the host")
+    @Test("the synthetic capture stream writes, through the outbox to the host, the rows the in-process path wrote")
     func sameRows() async throws {
         let dir = temporaryDirectory("equivalence")
         defer { try? FileManager.default.removeItem(at: dir) }
-        let local = try InProcessSink(directory: dir.appendingPathComponent("local"))
-        try await EquivalenceStream.run(local)
-
         let host = try await TestHost.launch()
         defer { host.cleanup() }
         let remote = try HostSink(directory: dir.appendingPathComponent("outbox"), host: host)
@@ -316,7 +308,7 @@ struct HostIngestEquivalenceTests {
         #expect(try remote.outbox.counts().deadLetters == 0)
         host.stop()
 
-        let left = try Projection.read(dir.appendingPathComponent("local"))
+        let left = try EquivalenceReference.load()
         let right = try Projection.read(host.dataDirectory)
         var differences: [String] = []
         var allowed: [String: Int] = [:]
@@ -339,7 +331,7 @@ struct HostIngestEquivalenceTests {
                 }
             }
         }
-        let images = try ImageFiles.compare(local: dir.appendingPathComponent("local"), host: host.dataDirectory)
+        let images = try ImageFiles.compare(reference: left[ImageFiles.table.name] ?? [], in: EquivalenceReference.directory, host: host.dataDirectory)
         differences += images.differences
         #expect(differences.isEmpty, "\(differences.prefix(30).joined(separator: "\n"))")
         #expect(images.compared == (left["blob"] ?? []).count)
@@ -349,18 +341,18 @@ struct HostIngestEquivalenceTests {
         }
         // 比较本身没有失效：这份流应当写下相当数量的行，包括图像、补上的文字与墓碑。
         #expect(compared > 150)
-        #expect((left["blob"] ?? []).count >= 3)
-        #expect((left["tombstone"] ?? []).count == 1)
-        #expect((left["observation"] ?? []).contains { $0[16] == "t:fresh" && $0[0] == "t:" + Synth.uid(202).uuidString })
+        #expect((right["blob"] ?? []).count >= 3)
+        #expect((right["tombstone"] ?? []).count == 1)
+        #expect((right["observation"] ?? []).contains { $0[16] == "t:fresh" && $0[0] == "t:" + Synth.uid(202).uuidString })
         // 允许的差异确实出现了（说明它们被看到、而不是比较漏掉了）。
-        let localRaw = (left["observation"] ?? []).filter { $0[22] != "null" }.count
-        #expect(localRaw >= 1)
+        #expect((left["observation"] ?? []).filter { $0[22] != "null" }.count >= 1)
+        #expect(allowed["observation.raw_ref → null", default: 0] >= 1)
     }
 }
 
 /// 两边的图像文件按像素摘要（`blob.hash`）配对比较。
 ///
-/// 两边各自编码同一幅已脱敏的画面（进程内一次、经发件箱一次）。HEIC 编码不确定（硬件编码器建不起会话时退回软件编码器），
+/// 两边各自编码同一幅已脱敏的画面（录制参照时进程内一次、经发件箱一次）。HEIC 编码不确定（硬件编码器建不起会话时退回软件编码器），
 /// 所以字节相同时直接通过，不同时按解码后的像素比较（`DecodedImageComparison`）：尺寸相同、有损误差之内，
 /// 并且任一边涂黑区域的内部在另一边也是黑的（两个方向各查一次）。每边记下的 `bytes` 必须是它自己文件的大小。
 enum ImageFiles {
@@ -368,8 +360,8 @@ enum ImageFiles {
         name: "blob-files", columns: ["hash", "path", "bytes"], sql: "SELECT hex(hash), path, bytes FROM blob ORDER BY hex(hash)"
     )
 
-    static func compare(local: URL, host: URL) throws -> (compared: Int, differences: [String]) {
-        let left = try Projection.read(local, tables: [table])[table.name] ?? []
+    /// `reference` 是参照的 `table` 行，文件在 `local/blobs/` 下。
+    static func compare(reference left: [[String]], in local: URL, host: URL) throws -> (compared: Int, differences: [String]) {
         let right = try Projection.read(host, tables: [table])[table.name] ?? []
         guard left.count == right.count else { return (0, ["blob files: \(left.count) in-process, \(right.count) via the host"]) }
         var differences: [String] = []
@@ -403,7 +395,7 @@ enum ImageFiles {
     }
 }
 
-/// 两个主数据库按表投影成与自增主键无关、可以逐行比较的值。只读，直接用 SQLite 的 C 接口。
+/// 主数据库按表投影成与自增主键无关、可以逐行比较的值。只读，直接用 SQLite 的 C 接口。
 enum Projection {
     struct Table {
         let name: String
@@ -473,8 +465,8 @@ enum Projection {
     ]
 
     static func read(_ directory: URL, tables: [Table] = tables) throws -> [String: [[String]]] {
-        // 两边的主数据库文件名相同（AmaiDatabase.databaseFileName 与 Go 的 store.DatabaseFileName）。
-        let file = directory.appendingPathComponent(AmaiDatabase.databaseFileName).path
+        // 主数据库的文件名（Go 的 store.DatabaseFileName；进程内的存储层用的是同一个名字）。
+        let file = directory.appendingPathComponent("amai.sqlite").path
         guard FileManager.default.fileExists(atPath: file) else {
             throw TestHostError("no database in \(directory.path): \((try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? [])")
         }

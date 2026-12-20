@@ -1,0 +1,22 @@
+{
+  "json counts" : [
+    3,
+    3,
+    3
+  ],
+  "markdown counts" : [
+    3,
+    3,
+    2
+  ],
+  "markdown daily/2026-12-17.md" : "# 2026-12-17\n\n## 时间线\n\n<!-- amai:timeline:begin · 由 Amai 根据屏幕活动自动维护，均为模型推断；区块内的修改会被覆盖，需要保留的内容请写在区块外 -->\n- 10:00–10:20 研究 Stripe 的按比例计费 <!-- seg:EBFE2C15-0F38-4B34-A522-E04A7BFBFB62 conf:0.80 src:agent:run-fixture -->\n  读 Stripe 文档，改 Lumen 的同步代码\n- 10:30–10:40 约 Aiko 吃晚饭 <!-- seg:1CBF3A47-6722-4F8B-8A5C-9D1E75042951 conf:1.00 src:agent:run-fixture -->\n  邮件确认 7 点在 Ramen Ichiban\n- 10:50–10:55 整理笔记 <!-- seg:4EBFC6A6-D3DA-4266-AD71-3B1596A42FA5 conf:1.00 src:user -->\n<!-- amai:timeline:end -->\n\n今天很顺利",
+  "markdown files" : [
+    "daily/2026-12-17.md",
+    "goals.md",
+    "social.md",
+    "work.md"
+  ],
+  "markdown goals.md" : "# 目标\n\n## Amai 整理的记忆\n\n<!-- amai:memory:begin · 由 Amai 根据每日记录自动维护；区块内的修改会在下次整理时被覆盖，需要保留的内容请写在区块外 -->\n- 年底前发布 Lumen 1.0 <!-- id:m-2bb74ab6 -->\n<!-- amai:memory:end -->\n",
+  "markdown social.md" : "# 社交\n\n## Amai 整理的记忆\n\n<!-- amai:memory:begin · 由 Amai 根据每日记录自动维护；区块内的修改会在下次整理时被覆盖，需要保留的内容请写在区块外 -->\n- Aiko 喜欢拉面 <!-- src:2026-12-17 id:m-82565456 -->\n<!-- amai:memory:end -->\n",
+  "markdown work.md" : "# 工作\n\n## Amai 整理的记忆\n\n<!-- amai:memory:begin · 由 Amai 根据每日记录自动维护；区块内的修改会在下次整理时被覆盖，需要保留的内容请写在区块外 -->\n### Lumen\n- Lumen 放弃 CloudKit，改用自建的同步服务 <!-- src:2026-12-17 id:m-307460b4 status:decided -->\n<!-- amai:memory:end -->\n\n手写：Lumen 的同步方案要再评估"
+}

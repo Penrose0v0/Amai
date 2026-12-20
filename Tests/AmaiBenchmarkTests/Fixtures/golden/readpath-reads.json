@@ -1,0 +1,1635 @@
+{
+  "activities" : [
+    {
+      "apps" : [
+        "com.apple.mail"
+      ],
+      "category" : "communication",
+      "confidence" : null,
+      "createdAt" : "2026-12-20T12:50:06.787Z",
+      "day" : "2026-12-17",
+      "end" : "2026-12-17T01:40:00.000Z",
+      "id" : "1CBF3A47-6722-4F8B-8A5C-9D1E75042951",
+      "origin" : "agent:run-fixture",
+      "privacyBasis" : "inherited",
+      "privacyLevel" : "personal",
+      "start" : "2026-12-17T01:30:00.000Z",
+      "status" : "closed",
+      "summary" : "邮件确认 7 点在 Ramen Ichiban",
+      "title" : "约 Aiko 吃晚饭",
+      "updatedAt" : "2026-12-20T12:50:06.787Z",
+      "userEditedAt" : null
+    },
+    {
+      "apps" : [
+
+      ],
+      "category" : "other",
+      "confidence" : null,
+      "createdAt" : "2026-12-20T12:50:06.787Z",
+      "day" : "2026-12-17",
+      "end" : "2026-12-17T01:55:00.000Z",
+      "id" : "4EBFC6A6-D3DA-4266-AD71-3B1596A42FA5",
+      "origin" : "user",
+      "privacyBasis" : "user",
+      "privacyLevel" : "shareable",
+      "start" : "2026-12-17T01:50:00.000Z",
+      "status" : "closed",
+      "summary" : "",
+      "title" : "整理笔记",
+      "updatedAt" : "2026-12-20T12:50:06.787Z",
+      "userEditedAt" : null
+    },
+    {
+      "apps" : [
+        "com.apple.Safari",
+        "com.apple.dt.Xcode"
+      ],
+      "category" : "work",
+      "confidence" : "0.8",
+      "createdAt" : "2026-12-20T12:50:06.786Z",
+      "day" : "2026-12-17",
+      "end" : "2026-12-17T01:20:00.000Z",
+      "id" : "EBFE2C15-0F38-4B34-A522-E04A7BFBFB62",
+      "origin" : "agent:run-fixture",
+      "privacyBasis" : "inherited",
+      "privacyLevel" : "personal",
+      "start" : "2026-12-17T01:00:00.000Z",
+      "status" : "closed",
+      "summary" : "读 Stripe 文档，改 Lumen 的同步代码",
+      "title" : "研究 Stripe 的按比例计费",
+      "updatedAt" : "2026-12-20T12:50:06.786Z",
+      "userEditedAt" : null
+    }
+  ],
+  "describe activity(\"1CBF3A47-6722-4F8B-8A5C-9D1E75042951\") observation(\"3CE9F742-DA02-4098-821D-B7DAE973D717\")" : {
+    "case" : "observation",
+    "value" : {
+      "appName" : "Mail",
+      "excerpt" : "Aiko: see you at 7 at Ramen Ichiban · Kenji will join too",
+      "id" : "3CE9F742-DA02-4098-821D-B7DAE973D717",
+      "wallTime" : "2026-12-17T01:30:00.000Z",
+      "windowTitle" : "Dinner with Aiko"
+    }
+  },
+  "describe activity(\"EBFE2C15-0F38-4B34-A522-E04A7BFBFB62\") block(5)" : {
+    "case" : "block",
+    "value" : {
+      "appName" : "Mail",
+      "blockId" : 5,
+      "observationId" : "3CE9F742-DA02-4098-821D-B7DAE973D717",
+      "privacyLevel" : null,
+      "text" : "Aiko: see you at 7 at Ramen Ichiban",
+      "wallTime" : "2026-12-17T01:30:00.000Z",
+      "windowTitle" : "Dinner with Aiko"
+    }
+  },
+  "describe activity(\"EBFE2C15-0F38-4B34-A522-E04A7BFBFB62\") observation(\"26CC15BD-5C06-420A-8851-00D9B2B269EE\")" : {
+    "case" : "observation",
+    "value" : {
+      "appName" : "Xcode",
+      "excerpt" : "func syncLibrary() · CloudKit container lumen",
+      "id" : "26CC15BD-5C06-420A-8851-00D9B2B269EE",
+      "wallTime" : "2026-12-17T01:12:00.000Z",
+      "windowTitle" : "Lumen.xcodeproj"
+    }
+  },
+  "describe memory(\"m-307460b4\") observation(\"26CC15BD-5C06-420A-8851-00D9B2B269EE\")" : {
+    "case" : "observation",
+    "value" : {
+      "appName" : "Xcode",
+      "excerpt" : "func syncLibrary() · CloudKit container lumen",
+      "id" : "26CC15BD-5C06-420A-8851-00D9B2B269EE",
+      "wallTime" : "2026-12-17T01:12:00.000Z",
+      "windowTitle" : "Lumen.xcodeproj"
+    }
+  },
+  "describe memory(\"m-82565456\") observation(\"3CE9F742-DA02-4098-821D-B7DAE973D717\")" : {
+    "case" : "observation",
+    "value" : {
+      "appName" : "Mail",
+      "excerpt" : "Aiko: see you at 7 at Ramen Ichiban · Kenji will join too",
+      "id" : "3CE9F742-DA02-4098-821D-B7DAE973D717",
+      "wallTime" : "2026-12-17T01:30:00.000Z",
+      "windowTitle" : "Dinner with Aiko"
+    }
+  },
+  "detail 0DF75A74-AE96-4E55-9D54-78D6705E9EAA" : {
+    "appName" : "Safari",
+    "appPrivacyLevel" : "shareable",
+    "axBlocks" : [
+
+    ],
+    "axFocus" : null,
+    "axState" : "none",
+    "axTruncated" : false,
+    "blocks" : [
+      {
+        "box" : {
+          "height" : "0.03",
+          "width" : "0.5",
+          "x" : "0.1",
+          "y" : "0.05"
+        },
+        "confidence" : "0.9",
+        "id" : 1,
+        "kind" : "ocr_line",
+        "privacyBasis" : {
+          "case" : "auto",
+          "value" : {
+            "version" : "llm:fake"
+          }
+        },
+        "privacyLevel" : "shareable",
+        "role" : null,
+        "text" : "Stripe prorations guide"
+      },
+      {
+        "box" : {
+          "height" : "0.03",
+          "width" : "0.5",
+          "x" : "0.1",
+          "y" : "0.1"
+        },
+        "confidence" : "0.9",
+        "id" : 9,
+        "kind" : "ocr_line",
+        "privacyBasis" : null,
+        "privacyLevel" : null,
+        "role" : null,
+        "text" : "proration_behavior none"
+      }
+    ],
+    "bundleId" : "com.apple.Safari",
+    "captureId" : "01A281BA-4D00-7E1F-943C-15BA47DF380F",
+    "disclosure" : {
+      "includesUnclassified" : true,
+      "maxLevel" : "shareable"
+    },
+    "displayId" : null,
+    "frame" : null,
+    "id" : "0DF75A74-AE96-4E55-9D54-78D6705E9EAA",
+    "idleSeconds" : null,
+    "isFocused" : true,
+    "isPartial" : false,
+    "keyIdleSeconds" : null,
+    "layer" : null,
+    "ocrState" : "fresh",
+    "rawRef" : null,
+    "redactionCount" : 0,
+    "redactionVersion" : 2,
+    "scope" : "window",
+    "titlePrivacyLevel" : "shareable",
+    "triggerKind" : "click",
+    "truncated" : false,
+    "visibleFraction" : null,
+    "wallTime" : "2026-12-17T02:00:00.000Z",
+    "windowId" : null,
+    "windowTitle" : "Stripe Docs",
+    "zOrder" : null
+  },
+  "detail 3CE9F742-DA02-4098-821D-B7DAE973D717" : {
+    "appName" : "Mail",
+    "appPrivacyLevel" : null,
+    "axBlocks" : [
+
+    ],
+    "axFocus" : null,
+    "axState" : "none",
+    "axTruncated" : false,
+    "blocks" : [
+      {
+        "box" : {
+          "height" : "0.03",
+          "width" : "0.5",
+          "x" : "0.1",
+          "y" : "0.05"
+        },
+        "confidence" : "0.9",
+        "id" : 5,
+        "kind" : "ocr_line",
+        "privacyBasis" : null,
+        "privacyLevel" : null,
+        "role" : null,
+        "text" : "Aiko: see you at 7 at Ramen Ichiban"
+      },
+      {
+        "box" : {
+          "height" : "0.03",
+          "width" : "0.5",
+          "x" : "0.1",
+          "y" : "0.1"
+        },
+        "confidence" : "0.9",
+        "id" : 6,
+        "kind" : "ocr_line",
+        "privacyBasis" : null,
+        "privacyLevel" : null,
+        "role" : null,
+        "text" : "Kenji will join too"
+      }
+    ],
+    "bundleId" : "com.apple.mail",
+    "captureId" : "01A2819E-D5C0-78ED-8140-BA1B1B6E3075",
+    "disclosure" : {
+      "includesUnclassified" : true,
+      "maxLevel" : null
+    },
+    "displayId" : null,
+    "frame" : null,
+    "id" : "3CE9F742-DA02-4098-821D-B7DAE973D717",
+    "idleSeconds" : null,
+    "isFocused" : true,
+    "isPartial" : false,
+    "keyIdleSeconds" : null,
+    "layer" : null,
+    "ocrState" : "fresh",
+    "rawRef" : null,
+    "redactionCount" : 0,
+    "redactionVersion" : 2,
+    "scope" : "window",
+    "titlePrivacyLevel" : null,
+    "triggerKind" : "click",
+    "truncated" : false,
+    "visibleFraction" : null,
+    "wallTime" : "2026-12-17T01:30:00.000Z",
+    "windowId" : null,
+    "windowTitle" : "Dinner with Aiko",
+    "zOrder" : null
+  },
+  "detail 4CC12166-8B7C-4755-992E-CCA4EF3ECAAD" : {
+    "appName" : "Notes",
+    "appPrivacyLevel" : "personal",
+    "axBlocks" : [
+
+    ],
+    "axFocus" : null,
+    "axState" : "none",
+    "axTruncated" : false,
+    "blocks" : [
+      {
+        "box" : {
+          "height" : "0.03",
+          "width" : "0.5",
+          "x" : "0.1",
+          "y" : "0.05"
+        },
+        "confidence" : "0.9",
+        "id" : 7,
+        "kind" : "ocr_line",
+        "privacyBasis" : {
+          "case" : "auto",
+          "value" : {
+            "version" : "llm:fake"
+          }
+        },
+        "privacyLevel" : "personal",
+        "role" : null,
+        "text" : "router password hunter2-secret"
+      },
+      {
+        "box" : {
+          "height" : "0.03",
+          "width" : "0.5",
+          "x" : "0.1",
+          "y" : "0.1"
+        },
+        "confidence" : "0.9",
+        "id" : 8,
+        "kind" : "ocr_line",
+        "privacyBasis" : {
+          "case" : "auto",
+          "value" : {
+            "version" : "llm:fake"
+          }
+        },
+        "privacyLevel" : "personal",
+        "role" : null,
+        "text" : "wifi name lumen-home"
+      }
+    ],
+    "bundleId" : "com.apple.Notes",
+    "captureId" : "01A281AC-9160-72C6-BBAF-F61FFF79CA92",
+    "disclosure" : {
+      "includesUnclassified" : false,
+      "maxLevel" : "personal"
+    },
+    "displayId" : null,
+    "frame" : null,
+    "id" : "4CC12166-8B7C-4755-992E-CCA4EF3ECAAD",
+    "idleSeconds" : null,
+    "isFocused" : true,
+    "isPartial" : false,
+    "keyIdleSeconds" : null,
+    "layer" : null,
+    "ocrState" : "fresh",
+    "rawRef" : null,
+    "redactionCount" : 0,
+    "redactionVersion" : 2,
+    "scope" : "window",
+    "titlePrivacyLevel" : "personal",
+    "triggerKind" : "click",
+    "truncated" : false,
+    "visibleFraction" : null,
+    "wallTime" : "2026-12-17T01:45:00.000Z",
+    "windowId" : null,
+    "windowTitle" : "Passwords",
+    "zOrder" : null
+  },
+  "detail 26CC15BD-5C06-420A-8851-00D9B2B269EE" : {
+    "appName" : "Xcode",
+    "appPrivacyLevel" : null,
+    "axBlocks" : [
+
+    ],
+    "axFocus" : null,
+    "axState" : "none",
+    "axTruncated" : false,
+    "blocks" : [
+      {
+        "box" : {
+          "height" : "0.03",
+          "width" : "0.5",
+          "x" : "0.1",
+          "y" : "0.05"
+        },
+        "confidence" : "0.9",
+        "id" : 3,
+        "kind" : "ocr_line",
+        "privacyBasis" : null,
+        "privacyLevel" : null,
+        "role" : null,
+        "text" : "func syncLibrary()"
+      },
+      {
+        "box" : {
+          "height" : "0.03",
+          "width" : "0.5",
+          "x" : "0.1",
+          "y" : "0.1"
+        },
+        "confidence" : "0.9",
+        "id" : 4,
+        "kind" : "ocr_line",
+        "privacyBasis" : null,
+        "privacyLevel" : null,
+        "role" : null,
+        "text" : "CloudKit container lumen"
+      }
+    ],
+    "bundleId" : "com.apple.dt.Xcode",
+    "captureId" : "01A2818E-5B00-76BA-8D90-DA6825D9ED94",
+    "disclosure" : {
+      "includesUnclassified" : true,
+      "maxLevel" : null
+    },
+    "displayId" : null,
+    "frame" : null,
+    "id" : "26CC15BD-5C06-420A-8851-00D9B2B269EE",
+    "idleSeconds" : null,
+    "isFocused" : true,
+    "isPartial" : false,
+    "keyIdleSeconds" : null,
+    "layer" : null,
+    "ocrState" : "fresh",
+    "rawRef" : null,
+    "redactionCount" : 0,
+    "redactionVersion" : 2,
+    "scope" : "window",
+    "titlePrivacyLevel" : null,
+    "triggerKind" : "click",
+    "truncated" : false,
+    "visibleFraction" : null,
+    "wallTime" : "2026-12-17T01:12:00.000Z",
+    "windowId" : null,
+    "windowTitle" : "Lumen.xcodeproj",
+    "zOrder" : null
+  },
+  "detail EDE7FC82-7AD1-4C0A-A060-242AA87B4D93" : {
+    "appName" : "Safari",
+    "appPrivacyLevel" : "shareable",
+    "axBlocks" : [
+
+    ],
+    "axFocus" : null,
+    "axState" : "none",
+    "axTruncated" : false,
+    "blocks" : [
+      {
+        "box" : {
+          "height" : "0.03",
+          "width" : "0.5",
+          "x" : "0.1",
+          "y" : "0.05"
+        },
+        "confidence" : "0.9",
+        "id" : 1,
+        "kind" : "ocr_line",
+        "privacyBasis" : {
+          "case" : "auto",
+          "value" : {
+            "version" : "llm:fake"
+          }
+        },
+        "privacyLevel" : "shareable",
+        "role" : null,
+        "text" : "Stripe prorations guide"
+      },
+      {
+        "box" : {
+          "height" : "0.03",
+          "width" : "0.5",
+          "x" : "0.1",
+          "y" : "0.1"
+        },
+        "confidence" : "0.9",
+        "id" : 2,
+        "kind" : "ocr_line",
+        "privacyBasis" : {
+          "case" : "auto",
+          "value" : {
+            "version" : "llm:fake"
+          }
+        },
+        "privacyLevel" : "shareable",
+        "role" : null,
+        "text" : "proration_behavior create_prorations"
+      }
+    ],
+    "bundleId" : "com.apple.Safari",
+    "captureId" : "01A28183-5E80-70B9-AD33-35207F83549B",
+    "disclosure" : {
+      "includesUnclassified" : false,
+      "maxLevel" : "shareable"
+    },
+    "displayId" : null,
+    "frame" : null,
+    "id" : "EDE7FC82-7AD1-4C0A-A060-242AA87B4D93",
+    "idleSeconds" : null,
+    "isFocused" : true,
+    "isPartial" : false,
+    "keyIdleSeconds" : null,
+    "layer" : null,
+    "ocrState" : "fresh",
+    "rawRef" : null,
+    "redactionCount" : 0,
+    "redactionVersion" : 2,
+    "scope" : "window",
+    "titlePrivacyLevel" : "shareable",
+    "triggerKind" : "click",
+    "truncated" : false,
+    "visibleFraction" : null,
+    "wallTime" : "2026-12-17T01:00:00.000Z",
+    "windowId" : null,
+    "windowTitle" : "Stripe Docs",
+    "zOrder" : null
+  },
+  "erase impact" : {
+    "removed" : [
+      "约 Aiko 吃晚饭",
+      "Aiko 喜欢拉面"
+    ],
+    "removedPeople" : [
+      "Kenji"
+    ],
+    "retained" : [
+      "研究 Stripe 的按比例计费"
+    ]
+  },
+  "evidence activity(\"1CBF3A47-6722-4F8B-8A5C-9D1E75042951\")" : [
+    {
+      "createdAt" : "2026-12-20T12:50:06.787Z",
+      "createdBy" : "agent:run-fixture",
+      "role" : "key",
+      "state" : "valid",
+      "target" : {
+        "case" : "observation",
+        "value" : "3CE9F742-DA02-4098-821D-B7DAE973D717"
+      }
+    }
+  ],
+  "evidence activity(\"4EBFC6A6-D3DA-4266-AD71-3B1596A42FA5\")" : [
+
+  ],
+  "evidence activity(\"EBFE2C15-0F38-4B34-A522-E04A7BFBFB62\")" : [
+    {
+      "createdAt" : "2026-12-20T12:50:06.786Z",
+      "createdBy" : "agent:run-fixture",
+      "role" : "key",
+      "state" : "valid",
+      "target" : {
+        "case" : "observation",
+        "value" : "26CC15BD-5C06-420A-8851-00D9B2B269EE"
+      }
+    },
+    {
+      "createdAt" : "2026-12-20T12:50:06.786Z",
+      "createdBy" : "agent:run-fixture",
+      "role" : "coverage",
+      "state" : "valid",
+      "target" : {
+        "case" : "block",
+        "value" : 5
+      }
+    }
+  ],
+  "evidence hidden activity(\"1CBF3A47-6722-4F8B-8A5C-9D1E75042951\")" : 0,
+  "evidence hidden activity(\"4EBFC6A6-D3DA-4266-AD71-3B1596A42FA5\")" : 0,
+  "evidence hidden activity(\"EBFE2C15-0F38-4B34-A522-E04A7BFBFB62\")" : 0,
+  "evidence hidden memory(\"m-2bb74ab6\")" : 0,
+  "evidence hidden memory(\"m-307460b4\")" : 0,
+  "evidence hidden memory(\"m-82565456\")" : 0,
+  "evidence hidden memory(\"m-e1c49a5e\")" : 0,
+  "evidence memory(\"m-2bb74ab6\")" : [
+
+  ],
+  "evidence memory(\"m-307460b4\")" : [
+    {
+      "createdAt" : "2026-12-20T12:50:06.787Z",
+      "createdBy" : "agent:run-fixture",
+      "role" : "key",
+      "state" : "valid",
+      "target" : {
+        "case" : "observation",
+        "value" : "26CC15BD-5C06-420A-8851-00D9B2B269EE"
+      }
+    }
+  ],
+  "evidence memory(\"m-82565456\")" : [
+    {
+      "createdAt" : "2026-12-20T12:50:06.788Z",
+      "createdBy" : "agent:run-fixture",
+      "role" : "key",
+      "state" : "valid",
+      "target" : {
+        "case" : "observation",
+        "value" : "3CE9F742-DA02-4098-821D-B7DAE973D717"
+      }
+    }
+  ],
+  "evidence memory(\"m-e1c49a5e\")" : [
+
+  ],
+  "frames" : [
+
+  ],
+  "grants" : [
+    {
+      "allowsImages" : false,
+      "maxLevel" : "sensitive",
+      "principal" : "assistant",
+      "scope" : "memory:work",
+      "sensitiveConfirmed" : true
+    },
+    {
+      "allowsImages" : false,
+      "maxLevel" : "personal",
+      "principal" : "external:viewer",
+      "scope" : "observation",
+      "sensitiveConfirmed" : false
+    }
+  ],
+  "latest observation" : "2026-12-17T02:00:00.000Z",
+  "linked people" : {
+    "m-82565456" : [
+      {
+        "aliases" : [
+          "愛子"
+        ],
+        "attributes" : {
+          "location" : "东京",
+          "relationship" : "朋友"
+        },
+        "createdAt" : "2026-12-20T12:50:06.790Z",
+        "displayName" : "Aiko",
+        "id" : "B586DCEE-D1B6-4FF3-BC01-448302B2F4B3",
+        "mergedIds" : [
+
+        ],
+        "mergedInto" : null,
+        "origin" : "agent:run-fixture",
+        "privacyBasis" : "inherited",
+        "privacyLevel" : "personal",
+        "status" : "active",
+        "updatedAt" : "2026-12-20T12:50:06.792Z",
+        "userEditedAt" : "2026-12-20T12:50:06.792Z"
+      }
+    ]
+  },
+  "memories 0" : [
+    {
+      "attributes" : {
+
+      },
+      "category" : "goals",
+      "confirmedAt" : null,
+      "createdAt" : "2026-12-20T12:50:06.788Z",
+      "id" : "m-2bb74ab6",
+      "mergedInto" : null,
+      "origin" : "user",
+      "position" : 0,
+      "privacyBasis" : "user",
+      "privacyLevel" : "personal",
+      "section" : null,
+      "sourceDays" : [
+
+      ],
+      "status" : "active",
+      "text" : "年底前发布 Lumen 1.0",
+      "updatedAt" : "2026-12-20T12:50:06.788Z",
+      "userEditedAt" : null
+    },
+    {
+      "attributes" : {
+
+      },
+      "category" : "social",
+      "confirmedAt" : null,
+      "createdAt" : "2026-12-20T12:50:06.788Z",
+      "id" : "m-82565456",
+      "mergedInto" : null,
+      "origin" : "agent:run-fixture",
+      "position" : 0,
+      "privacyBasis" : "inherited",
+      "privacyLevel" : "personal",
+      "section" : null,
+      "sourceDays" : [
+        "2026-12-17"
+      ],
+      "status" : "active",
+      "text" : "Aiko 喜欢拉面",
+      "updatedAt" : "2026-12-20T12:50:06.788Z",
+      "userEditedAt" : null
+    },
+    {
+      "attributes" : {
+        "status" : "decided"
+      },
+      "category" : "work",
+      "confirmedAt" : null,
+      "createdAt" : "2026-12-20T12:50:06.787Z",
+      "id" : "m-307460b4",
+      "mergedInto" : null,
+      "origin" : "agent:run-fixture",
+      "position" : 0,
+      "privacyBasis" : "inherited",
+      "privacyLevel" : "personal",
+      "section" : "Lumen",
+      "sourceDays" : [
+        "2026-12-17"
+      ],
+      "status" : "active",
+      "text" : "Lumen 放弃 CloudKit，改用自建的同步服务",
+      "updatedAt" : "2026-12-20T12:50:06.789Z",
+      "userEditedAt" : null
+    }
+  ],
+  "memories 1" : [
+    {
+      "attributes" : {
+        "status" : "decided"
+      },
+      "category" : "work",
+      "confirmedAt" : null,
+      "createdAt" : "2026-12-20T12:50:06.787Z",
+      "id" : "m-307460b4",
+      "mergedInto" : null,
+      "origin" : "agent:run-fixture",
+      "position" : 0,
+      "privacyBasis" : "inherited",
+      "privacyLevel" : "personal",
+      "section" : "Lumen",
+      "sourceDays" : [
+        "2026-12-17"
+      ],
+      "status" : "active",
+      "text" : "Lumen 放弃 CloudKit，改用自建的同步服务",
+      "updatedAt" : "2026-12-20T12:50:06.789Z",
+      "userEditedAt" : null
+    },
+    {
+      "attributes" : {
+
+      },
+      "category" : "work",
+      "confirmedAt" : null,
+      "createdAt" : "2026-12-20T12:50:06.789Z",
+      "id" : "m-e1c49a5e",
+      "mergedInto" : null,
+      "origin" : "agent:run-fixture",
+      "position" : 1,
+      "privacyBasis" : "inherited",
+      "privacyLevel" : "personal",
+      "section" : "Lumen",
+      "sourceDays" : [
+        "2026-12-17"
+      ],
+      "status" : "retired",
+      "text" : "Lumen 用 CloudKit 同步",
+      "updatedAt" : "2026-12-20T12:50:06.789Z",
+      "userEditedAt" : null
+    }
+  ],
+  "memories 2" : [
+    {
+      "attributes" : {
+        "status" : "decided"
+      },
+      "category" : "work",
+      "confirmedAt" : null,
+      "createdAt" : "2026-12-20T12:50:06.787Z",
+      "id" : "m-307460b4",
+      "mergedInto" : null,
+      "origin" : "agent:run-fixture",
+      "position" : 0,
+      "privacyBasis" : "inherited",
+      "privacyLevel" : "personal",
+      "section" : "Lumen",
+      "sourceDays" : [
+        "2026-12-17"
+      ],
+      "status" : "active",
+      "text" : "Lumen 放弃 CloudKit，改用自建的同步服务",
+      "updatedAt" : "2026-12-20T12:50:06.789Z",
+      "userEditedAt" : null
+    }
+  ],
+  "memories 3" : [
+    {
+      "attributes" : {
+        "status" : "decided"
+      },
+      "category" : "work",
+      "confirmedAt" : null,
+      "createdAt" : "2026-12-20T12:50:06.787Z",
+      "id" : "m-307460b4",
+      "mergedInto" : null,
+      "origin" : "agent:run-fixture",
+      "position" : 0,
+      "privacyBasis" : "inherited",
+      "privacyLevel" : "personal",
+      "section" : "Lumen",
+      "sourceDays" : [
+        "2026-12-17"
+      ],
+      "status" : "active",
+      "text" : "Lumen 放弃 CloudKit，改用自建的同步服务",
+      "updatedAt" : "2026-12-20T12:50:06.789Z",
+      "userEditedAt" : null
+    },
+    {
+      "attributes" : {
+
+      },
+      "category" : "goals",
+      "confirmedAt" : null,
+      "createdAt" : "2026-12-20T12:50:06.788Z",
+      "id" : "m-2bb74ab6",
+      "mergedInto" : null,
+      "origin" : "user",
+      "position" : 0,
+      "privacyBasis" : "user",
+      "privacyLevel" : "personal",
+      "section" : null,
+      "sourceDays" : [
+
+      ],
+      "status" : "active",
+      "text" : "年底前发布 Lumen 1.0",
+      "updatedAt" : "2026-12-20T12:50:06.788Z",
+      "userEditedAt" : null
+    }
+  ],
+  "memories 4" : [
+    {
+      "attributes" : {
+        "status" : "decided"
+      },
+      "category" : "work",
+      "confirmedAt" : null,
+      "createdAt" : "2026-12-20T12:50:06.787Z",
+      "id" : "m-307460b4",
+      "mergedInto" : null,
+      "origin" : "agent:run-fixture",
+      "position" : 0,
+      "privacyBasis" : "inherited",
+      "privacyLevel" : "personal",
+      "section" : "Lumen",
+      "sourceDays" : [
+        "2026-12-17"
+      ],
+      "status" : "active",
+      "text" : "Lumen 放弃 CloudKit，改用自建的同步服务",
+      "updatedAt" : "2026-12-20T12:50:06.789Z",
+      "userEditedAt" : null
+    },
+    {
+      "attributes" : {
+
+      },
+      "category" : "work",
+      "confirmedAt" : null,
+      "createdAt" : "2026-12-20T12:50:06.789Z",
+      "id" : "m-e1c49a5e",
+      "mergedInto" : null,
+      "origin" : "agent:run-fixture",
+      "position" : 1,
+      "privacyBasis" : "inherited",
+      "privacyLevel" : "personal",
+      "section" : "Lumen",
+      "sourceDays" : [
+        "2026-12-17"
+      ],
+      "status" : "retired",
+      "text" : "Lumen 用 CloudKit 同步",
+      "updatedAt" : "2026-12-20T12:50:06.789Z",
+      "userEditedAt" : null
+    }
+  ],
+  "memory m-2bb74ab6" : {
+    "attributes" : {
+
+    },
+    "category" : "goals",
+    "confirmedAt" : null,
+    "createdAt" : "2026-12-20T12:50:06.788Z",
+    "id" : "m-2bb74ab6",
+    "mergedInto" : null,
+    "origin" : "user",
+    "position" : 0,
+    "privacyBasis" : "user",
+    "privacyLevel" : "personal",
+    "section" : null,
+    "sourceDays" : [
+
+    ],
+    "status" : "active",
+    "text" : "年底前发布 Lumen 1.0",
+    "updatedAt" : "2026-12-20T12:50:06.788Z",
+    "userEditedAt" : null
+  },
+  "memory m-307460b4" : {
+    "attributes" : {
+      "status" : "decided"
+    },
+    "category" : "work",
+    "confirmedAt" : null,
+    "createdAt" : "2026-12-20T12:50:06.787Z",
+    "id" : "m-307460b4",
+    "mergedInto" : null,
+    "origin" : "agent:run-fixture",
+    "position" : 0,
+    "privacyBasis" : "inherited",
+    "privacyLevel" : "personal",
+    "section" : "Lumen",
+    "sourceDays" : [
+      "2026-12-17"
+    ],
+    "status" : "active",
+    "text" : "Lumen 放弃 CloudKit，改用自建的同步服务",
+    "updatedAt" : "2026-12-20T12:50:06.789Z",
+    "userEditedAt" : null
+  },
+  "memory m-82565456" : {
+    "attributes" : {
+
+    },
+    "category" : "social",
+    "confirmedAt" : null,
+    "createdAt" : "2026-12-20T12:50:06.788Z",
+    "id" : "m-82565456",
+    "mergedInto" : null,
+    "origin" : "agent:run-fixture",
+    "position" : 0,
+    "privacyBasis" : "inherited",
+    "privacyLevel" : "personal",
+    "section" : null,
+    "sourceDays" : [
+      "2026-12-17"
+    ],
+    "status" : "active",
+    "text" : "Aiko 喜欢拉面",
+    "updatedAt" : "2026-12-20T12:50:06.788Z",
+    "userEditedAt" : null
+  },
+  "memory m-e1c49a5e" : {
+    "attributes" : {
+
+    },
+    "category" : "work",
+    "confirmedAt" : null,
+    "createdAt" : "2026-12-20T12:50:06.789Z",
+    "id" : "m-e1c49a5e",
+    "mergedInto" : null,
+    "origin" : "agent:run-fixture",
+    "position" : 1,
+    "privacyBasis" : "inherited",
+    "privacyLevel" : "personal",
+    "section" : "Lumen",
+    "sourceDays" : [
+      "2026-12-17"
+    ],
+    "status" : "retired",
+    "text" : "Lumen 用 CloudKit 同步",
+    "updatedAt" : "2026-12-20T12:50:06.789Z",
+    "userEditedAt" : null
+  },
+  "memory revisions m-2bb74ab6" : [
+
+  ],
+  "memory revisions m-307460b4" : [
+    {
+      "attributes" : {
+        "status" : "decided"
+      },
+      "changedAt" : "2026-12-20T12:50:06.789Z",
+      "changedBy" : "agent:run-fixture",
+      "memoryId" : "m-307460b4",
+      "section" : "Lumen",
+      "status" : "active",
+      "text" : "Lumen 放弃 CloudKit，改用自建同步"
+    }
+  ],
+  "memory revisions m-82565456" : [
+
+  ],
+  "memory revisions m-e1c49a5e" : [
+    {
+      "attributes" : {
+
+      },
+      "changedAt" : "2026-12-20T12:50:06.789Z",
+      "changedBy" : "agent:run-fixture",
+      "memoryId" : "m-e1c49a5e",
+      "section" : "Lumen",
+      "status" : "active",
+      "text" : "Lumen 用 CloudKit 同步"
+    }
+  ],
+  "merged memories m-2bb74ab6" : [
+
+  ],
+  "merged memories m-307460b4" : [
+
+  ],
+  "merged memories m-82565456" : [
+
+  ],
+  "merged memories m-e1c49a5e" : [
+
+  ],
+  "notes category(\"health\")" : [
+
+  ],
+  "notes category(\"work\")" : [
+    {
+      "body" : "手写：Lumen 的同步方案要再评估",
+      "createdAt" : "2026-12-20T12:50:06.789Z",
+      "id" : "n-ee83f4df",
+      "origin" : "user",
+      "position" : 0,
+      "privacyBasis" : "user",
+      "privacyLevel" : "personal",
+      "scope" : {
+        "case" : "category",
+        "value" : "work"
+      },
+      "updatedAt" : "2026-12-20T12:50:06.789Z"
+    }
+  ],
+  "notes day(\"2026-12-17\")" : [
+    {
+      "body" : "今天很顺利",
+      "createdAt" : "2026-12-20T12:50:06.790Z",
+      "id" : "n-3c270a2a",
+      "origin" : "user",
+      "position" : 0,
+      "privacyBasis" : "user",
+      "privacyLevel" : "shareable",
+      "scope" : {
+        "case" : "day",
+        "value" : "2026-12-17"
+      },
+      "updatedAt" : "2026-12-20T12:50:06.790Z"
+    }
+  ],
+  "people last memory" : [
+    null,
+    null,
+    "2026-12-20T12:50:06.788Z"
+  ],
+  "people links" : {
+    "m-82565456" : [
+      "B586DCEE-D1B6-4FF3-BC01-448302B2F4B3"
+    ]
+  },
+  "people memory counts" : [
+    0,
+    0,
+    1
+  ],
+  "people overview" : [
+    {
+      "aliases" : [
+
+      ],
+      "attributes" : {
+
+      },
+      "createdAt" : "2026-12-20T12:50:06.792Z",
+      "displayName" : "Kenji T.",
+      "id" : "989A68E1-162B-4DD7-9904-1894AFD0033D",
+      "mergedIds" : [
+
+      ],
+      "mergedInto" : null,
+      "origin" : "user",
+      "privacyBasis" : "user",
+      "privacyLevel" : "personal",
+      "status" : "active",
+      "updatedAt" : "2026-12-20T12:50:06.792Z",
+      "userEditedAt" : null
+    },
+    {
+      "aliases" : [
+
+      ],
+      "attributes" : {
+
+      },
+      "createdAt" : "2026-12-20T12:50:06.791Z",
+      "displayName" : "Kenji",
+      "id" : "4EEECD9D-3521-4306-A524-963B12B78D37",
+      "mergedIds" : [
+
+      ],
+      "mergedInto" : null,
+      "origin" : "agent:run-fixture",
+      "privacyBasis" : "inherited",
+      "privacyLevel" : "personal",
+      "status" : "active",
+      "updatedAt" : "2026-12-20T12:50:06.791Z",
+      "userEditedAt" : null
+    },
+    {
+      "aliases" : [
+        "愛子"
+      ],
+      "attributes" : {
+        "location" : "东京",
+        "relationship" : "朋友"
+      },
+      "createdAt" : "2026-12-20T12:50:06.790Z",
+      "displayName" : "Aiko",
+      "id" : "B586DCEE-D1B6-4FF3-BC01-448302B2F4B3",
+      "mergedIds" : [
+
+      ],
+      "mergedInto" : null,
+      "origin" : "agent:run-fixture",
+      "privacyBasis" : "inherited",
+      "privacyLevel" : "personal",
+      "status" : "active",
+      "updatedAt" : "2026-12-20T12:50:06.792Z",
+      "userEditedAt" : "2026-12-20T12:50:06.792Z"
+    }
+  ],
+  "person memories 4EEECD9D-3521-4306-A524-963B12B78D37" : [
+
+  ],
+  "person memories 989A68E1-162B-4DD7-9904-1894AFD0033D" : [
+
+  ],
+  "person memories B586DCEE-D1B6-4FF3-BC01-448302B2F4B3" : [
+    {
+      "attributes" : {
+
+      },
+      "category" : "social",
+      "confirmedAt" : null,
+      "createdAt" : "2026-12-20T12:50:06.788Z",
+      "id" : "m-82565456",
+      "mergedInto" : null,
+      "origin" : "agent:run-fixture",
+      "position" : 0,
+      "privacyBasis" : "inherited",
+      "privacyLevel" : "personal",
+      "section" : null,
+      "sourceDays" : [
+        "2026-12-17"
+      ],
+      "status" : "active",
+      "text" : "Aiko 喜欢拉面",
+      "updatedAt" : "2026-12-20T12:50:06.788Z",
+      "userEditedAt" : null
+    }
+  ],
+  "person merged profiles 4EEECD9D-3521-4306-A524-963B12B78D37" : [
+
+  ],
+  "person merged profiles 989A68E1-162B-4DD7-9904-1894AFD0033D" : [
+
+  ],
+  "person merged profiles B586DCEE-D1B6-4FF3-BC01-448302B2F4B3" : [
+
+  ],
+  "person merges 4EEECD9D-3521-4306-A524-963B12B78D37" : [
+    {
+      "createdAt" : "2026-12-20T12:50:06.793Z",
+      "id" : 1,
+      "keptId" : "4EEECD9D-3521-4306-A524-963B12B78D37",
+      "mergedId" : "989A68E1-162B-4DD7-9904-1894AFD0033D",
+      "proposedBy" : "agent:run-fixture",
+      "reason" : "同一个人的两种写法",
+      "resolvedAt" : null,
+      "status" : "proposed"
+    }
+  ],
+  "person merges 989A68E1-162B-4DD7-9904-1894AFD0033D" : [
+    {
+      "createdAt" : "2026-12-20T12:50:06.793Z",
+      "id" : 1,
+      "keptId" : "4EEECD9D-3521-4306-A524-963B12B78D37",
+      "mergedId" : "989A68E1-162B-4DD7-9904-1894AFD0033D",
+      "proposedBy" : "agent:run-fixture",
+      "reason" : "同一个人的两种写法",
+      "resolvedAt" : null,
+      "status" : "proposed"
+    }
+  ],
+  "person merges B586DCEE-D1B6-4FF3-BC01-448302B2F4B3" : [
+
+  ],
+  "person revisions 4EEECD9D-3521-4306-A524-963B12B78D37" : [
+
+  ],
+  "person revisions 989A68E1-162B-4DD7-9904-1894AFD0033D" : [
+
+  ],
+  "person revisions B586DCEE-D1B6-4FF3-BC01-448302B2F4B3" : [
+    {
+      "aliases" : [
+        "愛子"
+      ],
+      "attributes" : {
+        "relationship" : "朋友"
+      },
+      "changedAt" : "2026-12-20T12:50:06.792Z",
+      "changedBy" : "user",
+      "displayName" : "Aiko",
+      "personId" : "B586DCEE-D1B6-4FF3-BC01-448302B2F4B3"
+    }
+  ],
+  "person sources 4EEECD9D-3521-4306-A524-963B12B78D37" : [
+    {
+      "createdAt" : "2026-12-20T12:50:06.791Z",
+      "createdBy" : "agent:run-fixture",
+      "role" : "key",
+      "state" : "valid",
+      "target" : {
+        "case" : "observation",
+        "value" : "3CE9F742-DA02-4098-821D-B7DAE973D717"
+      }
+    }
+  ],
+  "person sources 989A68E1-162B-4DD7-9904-1894AFD0033D" : [
+
+  ],
+  "person sources B586DCEE-D1B6-4FF3-BC01-448302B2F4B3" : [
+    {
+      "createdAt" : "2026-12-20T12:50:06.790Z",
+      "createdBy" : "agent:run-fixture",
+      "role" : "key",
+      "state" : "valid",
+      "target" : {
+        "case" : "observation",
+        "value" : "3CE9F742-DA02-4098-821D-B7DAE973D717"
+      }
+    }
+  ],
+  "proposed merges" : [
+    {
+      "createdAt" : "2026-12-20T12:50:06.793Z",
+      "id" : 1,
+      "keptId" : "4EEECD9D-3521-4306-A524-963B12B78D37",
+      "mergedId" : "989A68E1-162B-4DD7-9904-1894AFD0033D",
+      "proposedBy" : "agent:run-fixture",
+      "reason" : "同一个人的两种写法",
+      "resolvedAt" : null,
+      "status" : "proposed"
+    }
+  ],
+  "search 0" : [
+    {
+      "appName" : "Safari",
+      "bundleId" : "com.apple.Safari",
+      "count" : 1,
+      "disclosure" : {
+        "includesUnclassified" : true,
+        "maxLevel" : "shareable"
+      },
+      "excerpt" : "Stripe prorations guide ⏎ proration_behavior none",
+      "firstSeen" : "2026-12-17T02:00:00.000Z",
+      "id" : "0DF75A74-AE96-4E55-9D54-78D6705E9EAA",
+      "isPartial" : false,
+      "lastSeen" : "2026-12-17T02:00:00.000Z",
+      "scope" : "window",
+      "visibleBytes" : 46,
+      "windowTitle" : "Stripe Docs"
+    },
+    {
+      "appName" : "Notes",
+      "bundleId" : "com.apple.Notes",
+      "count" : 1,
+      "disclosure" : {
+        "includesUnclassified" : false,
+        "maxLevel" : "personal"
+      },
+      "excerpt" : "router password hunter2-secret ⏎ wifi name lumen-home",
+      "firstSeen" : "2026-12-17T01:45:00.000Z",
+      "id" : "4CC12166-8B7C-4755-992E-CCA4EF3ECAAD",
+      "isPartial" : false,
+      "lastSeen" : "2026-12-17T01:45:00.000Z",
+      "scope" : "window",
+      "visibleBytes" : 50,
+      "windowTitle" : "Passwords"
+    },
+    {
+      "appName" : "Mail",
+      "bundleId" : "com.apple.mail",
+      "count" : 1,
+      "disclosure" : {
+        "includesUnclassified" : true,
+        "maxLevel" : null
+      },
+      "excerpt" : "Aiko: see you at 7 at Ramen Ichiban ⏎ Kenji will join too",
+      "firstSeen" : "2026-12-17T01:30:00.000Z",
+      "id" : "3CE9F742-DA02-4098-821D-B7DAE973D717",
+      "isPartial" : false,
+      "lastSeen" : "2026-12-17T01:30:00.000Z",
+      "scope" : "window",
+      "visibleBytes" : 54,
+      "windowTitle" : "Dinner with Aiko"
+    },
+    {
+      "appName" : "Xcode",
+      "bundleId" : "com.apple.dt.Xcode",
+      "count" : 1,
+      "disclosure" : {
+        "includesUnclassified" : true,
+        "maxLevel" : null
+      },
+      "excerpt" : "func syncLibrary() ⏎ CloudKit container lumen",
+      "firstSeen" : "2026-12-17T01:12:00.000Z",
+      "id" : "26CC15BD-5C06-420A-8851-00D9B2B269EE",
+      "isPartial" : false,
+      "lastSeen" : "2026-12-17T01:12:00.000Z",
+      "scope" : "window",
+      "visibleBytes" : 42,
+      "windowTitle" : "Lumen.xcodeproj"
+    },
+    {
+      "appName" : "Safari",
+      "bundleId" : "com.apple.Safari",
+      "count" : 1,
+      "disclosure" : {
+        "includesUnclassified" : false,
+        "maxLevel" : "shareable"
+      },
+      "excerpt" : "Stripe prorations guide ⏎ proration_behavior create_prorations",
+      "firstSeen" : "2026-12-17T01:00:00.000Z",
+      "id" : "EDE7FC82-7AD1-4C0A-A060-242AA87B4D93",
+      "isPartial" : false,
+      "lastSeen" : "2026-12-17T01:00:00.000Z",
+      "scope" : "window",
+      "visibleBytes" : 59,
+      "windowTitle" : "Stripe Docs"
+    }
+  ],
+  "search 1" : [
+    {
+      "appName" : "Safari",
+      "bundleId" : "com.apple.Safari",
+      "count" : 1,
+      "disclosure" : {
+        "includesUnclassified" : true,
+        "maxLevel" : "shareable"
+      },
+      "excerpt" : "Stripe prorations guide ⏎ proration_behavior none",
+      "firstSeen" : "2026-12-17T02:00:00.000Z",
+      "id" : "0DF75A74-AE96-4E55-9D54-78D6705E9EAA",
+      "isPartial" : false,
+      "lastSeen" : "2026-12-17T02:00:00.000Z",
+      "scope" : "window",
+      "visibleBytes" : 46,
+      "windowTitle" : "Stripe Docs"
+    },
+    {
+      "appName" : "Safari",
+      "bundleId" : "com.apple.Safari",
+      "count" : 1,
+      "disclosure" : {
+        "includesUnclassified" : false,
+        "maxLevel" : "shareable"
+      },
+      "excerpt" : "Stripe prorations guide ⏎ proration_behavior create_prorations",
+      "firstSeen" : "2026-12-17T01:00:00.000Z",
+      "id" : "EDE7FC82-7AD1-4C0A-A060-242AA87B4D93",
+      "isPartial" : false,
+      "lastSeen" : "2026-12-17T01:00:00.000Z",
+      "scope" : "window",
+      "visibleBytes" : 59,
+      "windowTitle" : "Stripe Docs"
+    }
+  ],
+  "search 2" : [
+    {
+      "appName" : "Safari",
+      "bundleId" : "com.apple.Safari",
+      "count" : 1,
+      "disclosure" : {
+        "includesUnclassified" : false,
+        "maxLevel" : "shareable"
+      },
+      "excerpt" : "Stripe prorations guide ⏎ proration_behavior create_prorations",
+      "firstSeen" : "2026-12-17T01:00:00.000Z",
+      "id" : "EDE7FC82-7AD1-4C0A-A060-242AA87B4D93",
+      "isPartial" : false,
+      "lastSeen" : "2026-12-17T01:00:00.000Z",
+      "scope" : "window",
+      "visibleBytes" : 59,
+      "windowTitle" : "Stripe Docs"
+    }
+  ],
+  "search 3" : [
+    {
+      "appName" : "Mail",
+      "bundleId" : "com.apple.mail",
+      "count" : 1,
+      "disclosure" : {
+        "includesUnclassified" : true,
+        "maxLevel" : null
+      },
+      "excerpt" : "Aiko: see you at 7 at Ramen Ichiban ⏎ Kenji will join too",
+      "firstSeen" : "2026-12-17T01:30:00.000Z",
+      "id" : "3CE9F742-DA02-4098-821D-B7DAE973D717",
+      "isPartial" : false,
+      "lastSeen" : "2026-12-17T01:30:00.000Z",
+      "scope" : "window",
+      "visibleBytes" : 54,
+      "windowTitle" : "Dinner with Aiko"
+    },
+    {
+      "appName" : "Xcode",
+      "bundleId" : "com.apple.dt.Xcode",
+      "count" : 1,
+      "disclosure" : {
+        "includesUnclassified" : true,
+        "maxLevel" : null
+      },
+      "excerpt" : "func syncLibrary() ⏎ CloudKit container lumen",
+      "firstSeen" : "2026-12-17T01:12:00.000Z",
+      "id" : "26CC15BD-5C06-420A-8851-00D9B2B269EE",
+      "isPartial" : false,
+      "lastSeen" : "2026-12-17T01:12:00.000Z",
+      "scope" : "window",
+      "visibleBytes" : 42,
+      "windowTitle" : "Lumen.xcodeproj"
+    }
+  ],
+  "search 4" : [
+    {
+      "appName" : "Notes",
+      "bundleId" : "com.apple.Notes",
+      "count" : 1,
+      "disclosure" : {
+        "includesUnclassified" : false,
+        "maxLevel" : "personal"
+      },
+      "excerpt" : "router password hunter2-secret ⏎ wifi name lumen-home",
+      "firstSeen" : "2026-12-17T01:45:00.000Z",
+      "id" : "4CC12166-8B7C-4755-992E-CCA4EF3ECAAD",
+      "isPartial" : false,
+      "lastSeen" : "2026-12-17T01:45:00.000Z",
+      "scope" : "window",
+      "visibleBytes" : 50,
+      "windowTitle" : "Passwords"
+    },
+    {
+      "appName" : "Mail",
+      "bundleId" : "com.apple.mail",
+      "count" : 1,
+      "disclosure" : {
+        "includesUnclassified" : true,
+        "maxLevel" : null
+      },
+      "excerpt" : "Aiko: see you at 7 at Ramen Ichiban ⏎ Kenji will join too",
+      "firstSeen" : "2026-12-17T01:30:00.000Z",
+      "id" : "3CE9F742-DA02-4098-821D-B7DAE973D717",
+      "isPartial" : false,
+      "lastSeen" : "2026-12-17T01:30:00.000Z",
+      "scope" : "window",
+      "visibleBytes" : 54,
+      "windowTitle" : "Dinner with Aiko"
+    },
+    {
+      "appName" : "Xcode",
+      "bundleId" : "com.apple.dt.Xcode",
+      "count" : 1,
+      "disclosure" : {
+        "includesUnclassified" : true,
+        "maxLevel" : null
+      },
+      "excerpt" : "func syncLibrary() ⏎ CloudKit container lumen",
+      "firstSeen" : "2026-12-17T01:12:00.000Z",
+      "id" : "26CC15BD-5C06-420A-8851-00D9B2B269EE",
+      "isPartial" : false,
+      "lastSeen" : "2026-12-17T01:12:00.000Z",
+      "scope" : "window",
+      "visibleBytes" : 42,
+      "windowTitle" : "Lumen.xcodeproj"
+    }
+  ],
+  "search activities Aiko" : [
+    {
+      "apps" : [
+        "com.apple.mail"
+      ],
+      "category" : "communication",
+      "confidence" : null,
+      "createdAt" : "2026-12-20T12:50:06.787Z",
+      "day" : "2026-12-17",
+      "end" : "2026-12-17T01:40:00.000Z",
+      "id" : "1CBF3A47-6722-4F8B-8A5C-9D1E75042951",
+      "origin" : "agent:run-fixture",
+      "privacyBasis" : "inherited",
+      "privacyLevel" : "personal",
+      "start" : "2026-12-17T01:30:00.000Z",
+      "status" : "closed",
+      "summary" : "邮件确认 7 点在 Ramen Ichiban",
+      "title" : "约 Aiko 吃晚饭",
+      "updatedAt" : "2026-12-20T12:50:06.787Z",
+      "userEditedAt" : null
+    }
+  ],
+  "search activities Stripe" : [
+    {
+      "apps" : [
+        "com.apple.Safari",
+        "com.apple.dt.Xcode"
+      ],
+      "category" : "work",
+      "confidence" : "0.8",
+      "createdAt" : "2026-12-20T12:50:06.786Z",
+      "day" : "2026-12-17",
+      "end" : "2026-12-17T01:20:00.000Z",
+      "id" : "EBFE2C15-0F38-4B34-A522-E04A7BFBFB62",
+      "origin" : "agent:run-fixture",
+      "privacyBasis" : "inherited",
+      "privacyLevel" : "personal",
+      "start" : "2026-12-17T01:00:00.000Z",
+      "status" : "closed",
+      "summary" : "读 Stripe 文档，改 Lumen 的同步代码",
+      "title" : "研究 Stripe 的按比例计费",
+      "updatedAt" : "2026-12-20T12:50:06.786Z",
+      "userEditedAt" : null
+    }
+  ],
+  "search activities 不存在的词" : [
+
+  ],
+  "search people Aiko" : [
+    {
+      "aliases" : [
+        "愛子"
+      ],
+      "attributes" : {
+        "location" : "东京",
+        "relationship" : "朋友"
+      },
+      "createdAt" : "2026-12-20T12:50:06.790Z",
+      "displayName" : "Aiko",
+      "id" : "B586DCEE-D1B6-4FF3-BC01-448302B2F4B3",
+      "mergedIds" : [
+
+      ],
+      "mergedInto" : null,
+      "origin" : "agent:run-fixture",
+      "privacyBasis" : "inherited",
+      "privacyLevel" : "personal",
+      "status" : "active",
+      "updatedAt" : "2026-12-20T12:50:06.792Z",
+      "userEditedAt" : "2026-12-20T12:50:06.792Z"
+    }
+  ],
+  "search people Kenji" : [
+    {
+      "aliases" : [
+
+      ],
+      "attributes" : {
+
+      },
+      "createdAt" : "2026-12-20T12:50:06.791Z",
+      "displayName" : "Kenji",
+      "id" : "4EEECD9D-3521-4306-A524-963B12B78D37",
+      "mergedIds" : [
+
+      ],
+      "mergedInto" : null,
+      "origin" : "agent:run-fixture",
+      "privacyBasis" : "inherited",
+      "privacyLevel" : "personal",
+      "status" : "active",
+      "updatedAt" : "2026-12-20T12:50:06.791Z",
+      "userEditedAt" : null
+    },
+    {
+      "aliases" : [
+
+      ],
+      "attributes" : {
+
+      },
+      "createdAt" : "2026-12-20T12:50:06.792Z",
+      "displayName" : "Kenji T.",
+      "id" : "989A68E1-162B-4DD7-9904-1894AFD0033D",
+      "mergedIds" : [
+
+      ],
+      "mergedInto" : null,
+      "origin" : "user",
+      "privacyBasis" : "user",
+      "privacyLevel" : "personal",
+      "status" : "active",
+      "updatedAt" : "2026-12-20T12:50:06.792Z",
+      "userEditedAt" : null
+    }
+  ],
+  "search people 东京" : [
+    {
+      "aliases" : [
+        "愛子"
+      ],
+      "attributes" : {
+        "location" : "东京",
+        "relationship" : "朋友"
+      },
+      "createdAt" : "2026-12-20T12:50:06.790Z",
+      "displayName" : "Aiko",
+      "id" : "B586DCEE-D1B6-4FF3-BC01-448302B2F4B3",
+      "mergedIds" : [
+
+      ],
+      "mergedInto" : null,
+      "origin" : "agent:run-fixture",
+      "privacyBasis" : "inherited",
+      "privacyLevel" : "personal",
+      "status" : "active",
+      "updatedAt" : "2026-12-20T12:50:06.792Z",
+      "userEditedAt" : "2026-12-20T12:50:06.792Z"
+    }
+  ],
+  "search people 愛子" : [
+    {
+      "aliases" : [
+        "愛子"
+      ],
+      "attributes" : {
+        "location" : "东京",
+        "relationship" : "朋友"
+      },
+      "createdAt" : "2026-12-20T12:50:06.790Z",
+      "displayName" : "Aiko",
+      "id" : "B586DCEE-D1B6-4FF3-BC01-448302B2F4B3",
+      "mergedIds" : [
+
+      ],
+      "mergedInto" : null,
+      "origin" : "agent:run-fixture",
+      "privacyBasis" : "inherited",
+      "privacyLevel" : "personal",
+      "status" : "active",
+      "updatedAt" : "2026-12-20T12:50:06.792Z",
+      "userEditedAt" : "2026-12-20T12:50:06.792Z"
+    }
+  ],
+  "statistics" : {
+    "blockBytes" : 228,
+    "blocks" : 9,
+    "blocksByLevel" : [
+      2,
+      2,
+      0,
+      0,
+      0
+    ],
+    "captures" : 5,
+    "contents" : 5,
+    "contexts" : 4,
+    "earliest" : "2026-12-17T01:00:00.000Z",
+    "latest" : "2026-12-17T02:00:00.000Z",
+    "observations" : 5,
+    "unclassifiedBlocks" : 5
+  }
+}
