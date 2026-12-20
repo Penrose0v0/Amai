@@ -6,7 +6,7 @@ import Foundation
 /// 隔离预览（`--memory-preview`）的数据：只在内存里，按主数据库的规则读写，但不打开任何数据库文件。
 ///
 /// 应用不再打开 Swift 的主数据库（`AmaiDatabase`）之后，预览与截图走查改用这份固定数据（ADR / 项目结构重构的决定 D8）：
-/// 界面本来就经闭包取数（`MemoryManagementEnvironment` 等），`PreviewFixture+Environments.swift` 把这些闭包接到这里。
+/// 界面本来就经闭包取数（`MemoryManagementEnvironment` 等），`PreviewFixture` 的几个环境构造方法把这些闭包接到这里。
 ///
 /// 这里只重现界面会用到的行为——检索、排序、修改历史、合并、证据、人物的关联与合并、删除时间段及其影响——
 /// 规则照着 `AmaiStore` 里的实现写（注释里注明了对应的方法），访问控制不重现：预览里一律是用户本人。
