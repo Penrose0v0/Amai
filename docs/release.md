@@ -22,10 +22,13 @@ brew uninstall --cask amai                  # 卸载（数据保留；--zap 会�
 | `scripts/build-host.sh` | 构建随 App 分发的 Go Host（正式构建，检查没有测试代码；`bundle.sh` 调用） |
 | `scripts/verify-host-adoption.sh` | Host 接管 Swift 主数据库的三种安装情形（全新、从 v0.3.x 升级、升级中途被杀），隔离实例、合成数据 |
 | `scripts/verify-instance.sh` | 在隔离环境里验证全新安装与升级（见「安装与升级的验证」） |
+| `scripts/test.sh` | 全量测试（Swift 与 Go），以及按过滤 / 按包的针对性测试；执行策略见 AGENTS.md §8.1 |
 | `scripts/set-version.sh` | 设置版本号 |
 | `docs/releases/vX.Y.Z.md` | 手写的发布说明（可选）。存在时 `release.sh` 原样使用它，否则由上一个 tag 以来的提交记录生成 |
 
 ## 发布一个版本
+
+发布前按 AGENTS.md §8.1 的发布质量门槛完成验收：`scripts/test.sh`、与基线对比的 Benchmark、完整的界面走查，涉及安装、升级或数据接管时加上 `verify-host-adoption.sh` 与 `verify-instance.sh`。`verify-bundle.sh` 由下面的 `release.sh` 执行。
 
 1. 设置版本号（唯一来源是 `Resources/Info.plist`；`amai-mcp` 从 App 的 Info.plist 读取同一版本）：
 

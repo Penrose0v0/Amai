@@ -441,6 +441,9 @@ func TestRunHost_ConcurrentUseIsSafe(t *testing.T) {
 		host.Cancel()
 	})
 	group.Wait()
+	// 取消在下一个检查点生效。8 个协程可能在取消之前就做完了全部调用，这里补上执行器循环在结束前总会经过的那一次检查，
+	// 状态因此是确定的（不加时，约一半的运行里没有调用经过检查点，记录成 completed）。
+	host.Checkpoint(ctx)
 	first := host.Finish(completed(), "", "")
 	if second := host.Finish(completed(), "", ""); !reflect.DeepEqual(first, second) {
 		t.Error("Finish is not idempotent")

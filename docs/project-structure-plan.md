@@ -252,4 +252,5 @@ Precision@1 同，Recall@1 32.0% → 29.9%），K≥3 全部持平。这条检�
 - Benchmark 的基线指针仍是 `20261216-035007-baseline-hc-inprocess-r3`（进程内驱动，已不能重跑）。改成 Host 驱动的基线需要一次
   带模型的完整运行（`--repeat 3`，约 35 分钟，经本机 Claude Code 发送合成数据），等用户决定。
 - `eval/benchmark/datasets/synthetic/legacy/` 里除 `ocr-samples.json` 外的三份数据已没有代码使用；历史运行按摘要引用它们，暂时保留。
+- 两项不稳定的测试（`HostReadySyncTests` 的固定等待、`TestRunHost_ConcurrentUseIsSafe` 的取消时机）随测试执行策略（AGENTS.md §8.1，`scripts/test.sh`）一起修复：前者改为等到重试过两次，后者在结束前补上执行器总会经过的检查点。修复后全量 Swift 598 个全部通过，该 Go 测试连续 40 次通过。
 - 文档（阶段 6）：`docs/architecture.md` 的模块表（`AmaiModels`、`AmaiPreviewStore`）、`docs/benchmark.md` §7.5、`docs/release.md`。

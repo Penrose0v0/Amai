@@ -46,7 +46,11 @@ struct HostReadySyncTests {
         let sync = Self.make(host, failures: failures)
         // 外部启动的 Host 没有就绪信号：启动时就开始，那时 Host 还没起来。
         await sync.hostReady()
-        try await Task.sleep(nanoseconds: 60_000_000)
+        // 等到至少重试过两次再让 Host 起来。不用固定的等待时长：全量测试满负载时，60 毫秒里可能只轮到一次重试。
+        let deadline = Date().addingTimeInterval(10)
+        while failures.all.count < 2, Date() < deadline {
+            try await Task.sleep(nanoseconds: 5_000_000)
+        }
         #expect(await host.grantsSynced == 0)
         await host.setUp(true)
         await sync.waitUntilIdle()
