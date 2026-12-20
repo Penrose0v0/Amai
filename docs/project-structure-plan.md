@@ -254,3 +254,33 @@ Precision@1 同，Recall@1 32.0% → 29.9%），K≥3 全部持平。这条检�
 - `eval/benchmark/datasets/synthetic/legacy/` 里除 `ocr-samples.json` 外的三份数据已没有代码使用；历史运行按摘要引用它们，暂时保留。
 - 两项不稳定的测试（`HostReadySyncTests` 的固定等待、`TestRunHost_ConcurrentUseIsSafe` 的取消时机）随测试执行策略（AGENTS.md §8.1，`scripts/test.sh`）一起修复：前者改为等到重试过两次，后者在结束前补上执行器总会经过的检查点。修复后全量 Swift 598 个全部通过，该 Go 测试连续 40 次通过。
 - 文档（阶段 6）：`docs/architecture.md` 的模块表（`AmaiModels`、`AmaiPreviewStore`）、`docs/benchmark.md` §7.5、`docs/release.md`。
+
+### 阶段 4（2026-12-20，搬目录，`ee204dd`、`b94c843`、`c7da4d8`）
+
+**改了什么**
+
+- `ee204dd` 只有 `git mv`（1198 个文件，内容零改动），按 §3：`host/` → `src/hub/`；`spec/` 的十组向量 → `src/hub/testdata/spec/`，
+  `spec/textrules` → `src/proto/conformance/textrules`；`proto/` 与 `buf*.yaml` → `src/proto/`；`Package.swift`、`Package.resolved`、
+  `Sources`、`Tests`、`Resources` → `src/node/macos/`；`Apps/AmaiIOSPoC` → `src/node/ios-poc`；`samples` → `eval/samples`；
+  `packaging` → `scripts/packaging`；`screenshots` → `docs/assets/screenshots`。不在 git 里的 `.swiftpm` 与 iOS PoC 的本机配置随目录一起搬。
+- `b94c843` 路径修正：Go 模块改为 `github.com/Penrose0v0/Amai/src/hub`（`go.mod`、全部 import、proto 的 `go_package`、测试控制模板的改写、
+  `build-host.sh` 的 ldflags）；buf 配置放在 `src/proto`，从仓库根目录用 `--template src/proto/buf.gen*.yaml` 生成；脚本改为
+  `--package-path src/node/macos --scratch-path .build`，构建产物仍在根目录的 `.build/`（回滚副本 `.build/Amai.app` 的位置不变）；
+  `switch/build-official.sh` 同时认新旧两种布局（切换时检出的可能是旧提交）；测试里的相对路径与注释里的路径随之更新；新增 `src/agent/README.md`
+  （只写边界：独立于 Hub / Node，只经 Hub 的 MCP 以 `external:…` 主体读记忆，不直接打开数据库、不接触原始数据）。
+- `c7da4d8` 现行文档（architecture、release、benchmark、mcp、switch-to-host、roadmap 与各 README）里的路径；`verify-host-adoption.sh`
+  构建故障注入版 Hub 时仍 `cd host`，改为 `src/hub`。`docs/host-client-architecture.md` 的路径留到阶段 6；审计、ADR、
+  `refactor-plan.md` 与实验记录是历史记录，不改。
+- 根目录现在是 `AGENTS.md`、`README*`、`LICENSE`、`src/`、`eval/`、`scripts/`、`docs/`；`design/`、`dist/` 在 `.gitignore` 里，原样保留。
+
+**测试**
+
+- 重新生成协议代码：Swift 与之前逐字节相同；Go 只差 `go_package` 的模块路径与两处 proto 注释（改了注释源再生成，没有手改生成代码）。
+  `buf lint` 通过，`buf breaking`（对 `171ff95` 的 `proto/`，WIRE_JSON）通过。
+- 干净的 worktree（`b94c843` 的新检出）里 `scripts/test.sh` 全量：Swift 598 个全部通过；Go `vet` 与 `test -race`（含两种构建标签的包）全部通过；
+  用时 6 分 46 秒。
+- 正式变体的 release 包（`bundle.sh release`，输出到临时目录）：`verify-bundle.sh` 29 项通过；`verify-host-adoption.sh` 三种安装情形全部通过。
+
+**遗留**
+
+- 二进制仍叫 `amai-host`、Swift target 仍叫 `AmaiHost*`（阶段 5 改名）。
