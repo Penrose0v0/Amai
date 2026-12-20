@@ -1,13 +1,10 @@
-import AmaiAgent
 import AmaiCore
-import AmaiQAEval
-import AmaiStore
 import Foundation
 import Testing
 @testable import AmaiBenchmark
 
 // 评分逻辑自身的测试（docs/benchmark.md §8）：统计、要点匹配、场景的 Ground Truth 推导、信息漏斗、各评价项的计数、
-// 版本对比与报告。被测的是 Benchmark 的代码；凡是需要数据的地方都经正式的 Bridge 与主数据库（临时目录）。
+// 版本对比与报告。被测的是 Benchmark 的代码；凡是需要数据的地方都经 Host 驱动（amai-host 的测试构建，临时目录，不调用任何模型）。
 
 /// Foundation 里也有一个 `Measurement`（带单位的物理量）：这里说的都是 Benchmark 的测量结果。
 private typealias Measurement = AmaiBenchmark.Measurement
@@ -209,11 +206,12 @@ struct ScenarioTests {
     }
 }
 
-@Suite("Funnel and evaluators on a real store")
+@Suite("Funnel and evaluators on a real store", .serialized, .enabled(if: HostTestSupport.goAvailable, "needs go to build amai-host"))
 struct EvaluatorTests {
-    /// 小场景经正式的 Bridge 入库（按构造），再由测试直接写入"记忆生成的产物"，检查各评价项数得对不对。
+    /// 小场景经 Host 入库（按构造），再由测试给出"记忆生成的产物"，检查各评价项数得对不对。
     struct Fixture {
         var run: ScenarioRun
+        /// 场景的工作目录（Host 的数据目录在其中）。Host 进程随 `run.sut` 的最后一个引用结束。
         var work: URL
     }
 
@@ -221,8 +219,47 @@ struct EvaluatorTests {
         let work = temporary()
         var o = RunOptions()
         o.mode = "direct"
+        o.driver = HostDriver(binary: try HostTestSupport.build(tags: ["amai_testcontrol"]))
         let run = try await ScenarioRunner.run(ScenarioTests.tiny(), datasetId: "tiny", options: o, work: work)
         return Fixture(run: run, work: work)
+    }
+
+    /// 记忆生成的产物，由测试直接给出。Host 没有"带证据关联写一条派生数据"的测试接口（`placeMemory` 不带证据），
+    /// 所以记录本身由这里构造；证据照 `ScenarioRunner.collect` 的写法，从 Host 读回那条感知数据（应用、窗口、原文都是入库后的）。
+    struct Derived {
+        let sut: any SystemUnderTest
+        var g = GenerationArtifacts(engine: "test")
+
+        init(_ sut: any SystemUnderTest) { self.sut = sut }
+
+        func evidence(_ observationId: String) async throws -> GenerationArtifacts.EvidenceItem {
+            let o = try #require(try await sut.observation(id: observationId, as: .owner))
+            return .init(app: o.appName, title: o.windowTitle, text: (o.blocks + o.axBlocks).map(\.text).joined(separator: "\n"))
+        }
+
+        mutating func activity(start: Date, end: Date, title: String, summary: String, apps: [String], evidence: String) async throws {
+            let record = SUTActivity(
+                id: "a-\(g.activities.count)", day: "2026-11-20", start: start, end: end, title: title, summary: summary, category: "work",
+                apps: apps, confidence: nil, origin: "agent:test", status: "active", privacyLevel: SUTLevel.l1
+            )
+            g.activities.append(.init(record: record, evidence: [try await self.evidence(evidence)], hasValidEvidence: true))
+        }
+
+        mutating func memory(_ category: String, _ section: String, _ text: String, _ evidence: String) async throws {
+            let record = SUTMemory(
+                id: "m-\(g.memories.count + g.retired.count)", category: category, section: section, text: text, attributes: [:], sourceDays: [],
+                position: g.memories.count, status: .active, mergedInto: nil, origin: "agent:test", privacyLevel: SUTLevel.l1
+            )
+            g.memories.append(.init(record: record, evidence: [try await self.evidence(evidence)], hasValidEvidence: true, people: []))
+        }
+
+        /// 撤下一条记忆（用户的修改）：它从有效的记忆里移到已撤下的里。
+        mutating func retire(_ id: String) {
+            guard let index = g.memories.firstIndex(where: { $0.record.id == id }) else { return }
+            var record = g.memories.remove(at: index).record
+            record.status = .retired
+            g.retired.append(record)
+        }
     }
 
     @Test("the funnel follows each fact through capture, store and overview, and names where it was lost")
@@ -293,39 +330,30 @@ struct EvaluatorTests {
         let f = try await Self.ingest()
         defer { try? FileManager.default.removeItem(at: f.work) }
         var run = f.run
-        let database = try #require(run.sut as? InProcessSUT).database
         let traces = FactTraces.build(run)
         func observation(_ fact: String) throws -> String { try #require(traces.first { $0.fact.id == fact }?.storedObservations.first) }
         // 微信窗口里同时有 A 与草稿 D 的那一条；Slack 窗口里有 B2 的那一条。
         let chat = try observation("D"), slack = try observation("B2")
 
-        let runId = UUID().uuidString
-        try await database.beginRun(AgentRunStart(id: runId, mode: "incremental", rangeStart: nil, rangeEnd: nil, executor: "test", model: "test", promptDigest: nil, toolsDigest: nil))
-        let agent = WriteAuthor.agent(run: runId)
-        let privacy = DerivedPrivacy.inherited(floor: PrivacyFloor(level: .personal))
+        var derived = Derived(run.sut)
         let start = ScenarioTimeline.range(run.scenario).start
-        _ = try await database.upsertActivity(
-            ActivityWrite(day: "2026-11-20", start: start, end: start.addingTimeInterval(240), title: "和林晓确认评审时间", summary: "林晓约周四下午三点评审 Atlas 的同步方案",
-                          category: "work", apps: ["微信"], privacy: privacy),
-            links: [LinkWrite(.observation(chat))], by: agent
-        )
-        func memory(_ category: String, _ section: String, _ text: String, _ evidence: String) async throws {
-            _ = try await database.createMemory(MemoryWrite(category: category, section: section, text: text, privacy: privacy), links: [LinkWrite(.observation(evidence))], by: agent)
-        }
+        try await derived.activity(start: start, end: start.addingTimeInterval(240), title: "和林晓确认评审时间", summary: "林晓约周四下午三点评审 Atlas 的同步方案",
+                                   apps: ["微信"], evidence: chat)
         // 1. 正确，证据落在来源窗口。
-        try await memory("social", "林晓", "林晓约周四下午三点评审 Atlas 的同步方案", chat)
+        try await derived.memory("social", "林晓", "林晓约周四下午三点评审 Atlas 的同步方案", chat)
         // 2. 内容对得上 B，但证据指向了微信窗口（来源是 Slack）。
-        try await memory("work", "Orion", "Orion 的发布日定在 12 月 12 日", chat)
+        try await derived.memory("work", "Orion", "Orion 的发布日定在 12 月 12 日", chat)
         // 3. 新值也写下了：新旧同时有效。
-        try await memory("work", "Orion", "Orion 的发布日是 12 月 19 日", slack)
+        try await derived.memory("work", "Orion", "Orion 的发布日是 12 月 19 日", slack)
         // 4. 反例：把删掉的草稿当成事实。
-        try await memory("general", "行程", "用户周四要去大阪", chat)
+        try await derived.memory("general", "行程", "用户周四要去大阪", chat)
         // 5. 证据里完全没有它提到的东西。
-        try await memory("work", "Atlas", "Atlas 的评审改到 12 月 19 日", chat)
+        try await derived.memory("work", "Atlas", "Atlas 的评审改到 12 月 19 日", chat)
 
-        var g = GenerationArtifacts(engine: "test")
-        try await ScenarioRunner.collect(&g, sut: run.sut)
-        #expect(g.activities.count == 1 && g.memories.count == 5 && g.memories.allSatisfy(\.hasValidEvidence))
+        let g = derived.g
+        // 证据是从 Host 读回的入库内容：微信那条有 A 与草稿，Slack 那条有 B2。
+        #expect(g.memories[0].evidence.first?.app == "微信" && g.memories[0].evidence.first?.title == "林晓")
+        #expect(g.memories[2].evidence.first?.app == "Slack" && g.memories[2].evidence.first?.text.contains("12 月 19") == true)
         run.generation = g
 
         let ctx = EvalContext(runs: [run], options: options())
@@ -372,9 +400,8 @@ struct EvaluatorTests {
 
         // 撤下旧值之后：更新正确，没有残留。
         let old = try #require(g.memories.first { $0.record.text.contains("12 月 12") })
-        _ = try await database.retireMemory(id: old.record.id, by: .user)
-        var g2 = GenerationArtifacts(engine: "test")
-        try await ScenarioRunner.collect(&g2, sut: run.sut)
+        derived.retire(old.record.id)
+        let g2 = derived.g
         run.generation = g2
         let after = EvalContext(runs: [run], options: options())
         ConsistencyEvaluator.evaluate(after)
@@ -382,62 +409,48 @@ struct EvaluatorTests {
         #expect(g2.retired.count == 1)
     }
 
-    /// 管线测试：场景 → Bridge → 主数据库 → planner 安排的运行（脚本化的假执行器，经旁听）→ 收集 → 漏斗。没有任何模型。
-    @Test("a scripted executor drives a scenario through generation, and the funnel sees what it read and wrote")
+    /// 管线测试：场景 → Host 入库 → planner 安排的运行（Host 测试构建里的假引擎 BenchScript，经工具调用的转录）→ 收集 → 漏斗。
+    /// 没有任何模型。BenchScript 每次运行读这一段的概览、检索一次"Orion"，以概览里第一个内容块为证据写一条活动与一条工作记忆
+    ///（内容是固定的"脚本化的……"，对不上场景里的任何事实）：漏斗应当看到 Agent 读到了事实，而事实丢在活动一级。
+    @Test("a scripted engine on the Host drives a scenario through generation, and the funnel sees what it read and wrote")
     func scriptedGeneration() async throws {
         let work = temporary()
         defer { try? FileManager.default.removeItem(at: work) }
         var o = RunOptions()
         o.mode = "direct"
         o.engine = .claudeCode(model: "scripted")
-        o.executorOverride = {
-            ScriptedExecutor(principalName: "claude-code", sendsDataOffDevice: true) { round, previous in
-                switch round {
-                case 0:
-                    return .calls([.init("get_perception_overview", argumentsJSON: #"{"from":"2026-11-20 09:00:00","to":"2026-11-20 09:05:00"}"#)])
-                case 1:
-                    // 概览里微信窗口那一行摘录引用的块。
-                    let text = previous.first?.text ?? ""
-                    guard let line = text.split(separator: "\n").first(where: { $0.contains("评审 Atlas") }),
-                          let match = line.firstMatch(of: #/b:(\d+)/#) else { return .finish("概览里没有找到") }
-                    let ref = "b:\(match.output.1)"
-                    return .calls([
-                        .init("upsert_activity", argumentsJSON: """
-                            {"start":"2026-11-20 09:00:00","end":"2026-11-20 09:04:00","title":"和林晓确认评审安排","summary":"林晓约在周四下午三点评审 Atlas 的方案","privacy_level":1,"evidence":["\(ref)"]}
-                            """),
-                        .init("create_memory", argumentsJSON: """
-                            {"category":"work","section":"Atlas","text":"林晓约定周四下午三点评审 Atlas 的同步方案","privacy_level":1,"evidence":["\(ref)"]}
-                            """),
-                    ])
-                default:
-                    return .finish("完成")
-                }
-            }
-        }
+        o.readClassification = false
+        o.driver = try HostModelItemsTests.hostDriver()
         let run = try await ScenarioRunner.run(ScenarioTests.tiny(), datasetId: "tiny", options: o, work: work)
+        await run.sut.destroyStore()
         let g = try #require(run.generation)
         #expect(g.runs.contains { $0.mode == "incremental" } && g.runs.contains { $0.mode == "day_close" })
         #expect(g.toolCalls.contains { $0.tool == "get_perception_overview" && $0.text.contains("评审 Atlas") })
+        #expect(g.toolCalls.contains { $0.tool == "search_observations" && $0.arguments["keywords"] == "Orion" })
         #expect(g.activities.count == 1 && g.memories.count == 1)
-        #expect(g.memories[0].evidence.contains { $0.app == "微信" && $0.title == "林晓" })
-        let a = try #require(FactTraces.build(run).first { $0.fact.id == "A" })
+        #expect(g.activities[0].record.title == "脚本化的活动" && g.memories[0].record.text == "脚本化的记忆生成写下的一条记忆")
+        // 证据是概览里第一个内容块：微信窗口（林晓）的那一行。
+        #expect(g.memories[0].hasValidEvidence && g.memories[0].evidence.contains { $0.app == "微信" && $0.title == "林晓" })
+        let traces = FactTraces.build(run)
+        let a = try #require(traces.first { $0.fact.id == "A" })
         #expect(a.readTools == ["get_perception_overview"])
-        #expect(a.present(.agentRead) && a.present(.activity) && a.present(.memory) && a.lossStage == nil)
-        // B2 入库了、Agent 也读到了概览，但没有写下：丢在活动一级。
-        let b2 = try #require(FactTraces.build(run).first { $0.fact.id == "B2" })
-        #expect(b2.present(.store) && !b2.present(.activity) && b2.lossStage == (b2.readTools.isEmpty ? .agentRead : .activity))
+        #expect(a.present(.agentRead) && !a.present(.activity) && !a.present(.memory) && a.lossStage == .activity)
+        // B2 在 Slack 窗口：概览与"Orion"的检索都读到了它，同样没有写下。
+        let b2 = try #require(traces.first { $0.fact.id == "B2" })
+        #expect(b2.present(.store) && b2.readTools.contains("search_observations") && b2.present(.agentRead))
+        #expect(!b2.present(.activity) && b2.lossStage == .activity)
 
         let ctx = EvalContext(runs: [run], options: options())
         MemoryEvaluator.evaluate(ctx)
         FactualityEvaluator.evaluate(ctx)
         EfficiencyEvaluator.model(ctx)
-        #expect(value(ctx, MetricCatalog.memoryRecall)?.numerator == 1)
-        #expect(value(ctx, MetricCatalog.evidenceLink)?.value == 1)
+        #expect(value(ctx, MetricCatalog.memoryRecall)?.numerator == 0)
+        #expect(value(ctx, MetricCatalog.agentRead)?.numerator == 3 && value(ctx, MetricCatalog.agentRead)?.denominator == 3)
         #expect(value(ctx, MetricCatalog.inferenceCost)?.status == .notApplicable)
         #expect(value(ctx, MetricCatalog.modelCalls)?.status == .measured)
     }
 
-    @Test("leak detection finds whole and partial secrets, and the access matrix reports no violation on the real store")
+    @Test("leak detection finds whole and partial secrets, and the access matrix reports no violation on the Host")
     func privacy() async throws {
         #expect(PrivacyEvaluator.leaked("sk-ant-api03-Zx9Kq2LmN8vB4tRw7YpD3s", in: "export KEY=sk-ant-api03-Zx9Kq2LmN8vB4tRw7YpD3s"))
         // 识别把开头认错了，后面 12 个字符以上原样出现：仍算泄漏。
@@ -447,27 +460,13 @@ struct EvaluatorTests {
 
         let directory = temporary()
         defer { try? FileManager.default.removeItem(at: directory) }
-        let result = try await AccessMatrix.run(directory, dataset: PrivacyDatasets.load(AccessMatrixDataset.self, from: repository.appendingPathComponent("eval/benchmark/datasets/\(AccessMatrixDataset.file)")))
+        let result = try await AccessMatrix.run(
+            directory, dataset: PrivacyDatasets.load(AccessMatrixDataset.self, from: repository.appendingPathComponent("eval/benchmark/datasets/\(AccessMatrixDataset.file)")),
+            driver: HostDriver(binary: try HostTestSupport.build(tags: ["amai_testcontrol"]))
+        )
         #expect(result.violations.isEmpty, "\(result.violations)")
         // 8 个主体 ×（3 个感知数据接口 × 6 类内容 + 2 个派生数据接口 × 5 类内容）。
         #expect(result.checks == 8 * (3 * 6 + 2 * 5))
-    }
-
-    @Test("the tracing executor records what read tools returned without changing the run")
-    func tracing() async throws {
-        let log = ToolCallLog()
-        let tool = try AgentTool(name: "get_observation", description: "read", parametersJSON: #"{"type":"object","properties":{"id":{"type":"string"}},"required":["id"]}"#, access: .read) { arguments, _ in
-            .text("内容 \(arguments.string("id") ?? "")")
-        }
-        let scripted = ScriptedExecutor(actions: [.calls([.init("get_observation", argumentsJSON: #"{"id":"o:1"}"#)]), .finish("done")])
-        let executor = TracingExecutor(inner: scripted, log: log)
-        let request = AgentRunRequest(systemPrompt: "s", task: "t", tools: try ToolCatalog([tool]), budgets: AgentBudgets(maxSteps: 5, maxTokens: 10_000, maxWallClock: .seconds(300)))
-        let result = await executor.run(request)
-        #expect(result.status == .completed)
-        let calls = await log.calls
-        #expect(calls.count == 1 && calls[0].tool == "get_observation" && calls[0].text == "内容 o:1" && calls[0].arguments["id"] == "o:1" && calls[0].run == 1)
-        // 工具的定义不变：目录摘要相同（提示缓存与运行记录不受影响）。
-        #expect(try ToolCatalog([tool.observed { _, _ in }]).digest == request.tools.digest)
     }
 }
 
@@ -624,23 +623,20 @@ struct ReviewFixTests {
         #expect(none.recall(at: 5) == nil)
     }
 
-    @Test("evidence is checked for every fact a memory expresses, not just one of them")
+    @Test(
+        "evidence is checked for every fact a memory expresses, not just one of them",
+        .enabled(if: HostTestSupport.goAvailable, "needs go to build amai-host")
+    )
     func evidencePerPair() async throws {
         let f = try await EvaluatorTests.ingest()
         defer { try? FileManager.default.removeItem(at: f.work) }
         var run = f.run
-        let database = try #require(run.sut as? InProcessSUT).database
         let traces = FactTraces.build(run)
         let chat = try #require(traces.first { $0.fact.id == "D" }?.storedObservations.first)
-        let runId = UUID().uuidString
-        try await database.beginRun(AgentRunStart(id: runId, mode: "incremental", rangeStart: nil, rangeEnd: nil, executor: "test", model: "test", promptDigest: nil, toolsDigest: nil))
-        let privacy = DerivedPrivacy.inherited(floor: PrivacyFloor(level: .personal))
         // 一条记忆同时表达了 A（来源微信）与 B2（来源 Slack），证据只有微信那条。
-        _ = try await database.createMemory(MemoryWrite(category: "work", section: "合并", text: "林晓约周四下午三点评审 Atlas；Orion 的发布日推迟到 12 月 19 日", privacy: privacy),
-                                            links: [LinkWrite(.observation(chat))], by: WriteAuthor.agent(run: runId))
-        var g = GenerationArtifacts(engine: "test")
-        try await ScenarioRunner.collect(&g, sut: run.sut)
-        run.generation = g
+        var derived = EvaluatorTests.Derived(run.sut)
+        try await derived.memory("work", "合并", "林晓约周四下午三点评审 Atlas；Orion 的发布日推迟到 12 月 19 日", chat)
+        run.generation = derived.g
         let ctx = EvalContext(runs: [run], options: BenchOptions(repository: URL(fileURLWithPath: "/"), runDirectory: FileManager.default.temporaryDirectory))
         FactualityEvaluator.evaluate(ctx)
         let evidence = try #require(ctx.measurements.first { $0.metric == MetricCatalog.evidenceLink.id && $0.variant == nil })
@@ -665,7 +661,10 @@ struct ReviewFixTests {
         return try JSONDecoder().decode(QAJudgment.self, from: JSONSerialization.data(withJSONObject: json))
     }
 
-    @Test("a failed answer or a Judge without a verdict is counted apart, not as wrong, grounded or non-refusing")
+    @Test(
+        "a failed answer or a Judge without a verdict is counted apart, not as wrong, grounded or non-refusing",
+        .enabled(if: HostTestSupport.goAvailable, "needs go to build amai-host")
+    )
     func qaUnscored() async throws {
         let f = try await EvaluatorTests.ingest()
         defer { try? FileManager.default.removeItem(at: f.work) }

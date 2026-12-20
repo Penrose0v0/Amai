@@ -3,7 +3,7 @@ import AmaiCore
 import AmaiHostClient
 import AmaiHostReadPath
 import AmaiMemoryUI
-import AmaiStore
+import AmaiModels
 import Foundation
 import Testing
 

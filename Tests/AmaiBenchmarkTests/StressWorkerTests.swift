@@ -47,8 +47,9 @@ struct StressWorkerTests {
     @Test("a worker that fails is a run error, not a silent gap")
     func failureIsReported() async throws {
         var options = Self.options()
-        // 不是 amai-bench：子命令不存在，退出码非 0。
+        // 不是 amai-bench：子命令不存在，退出码非 0。驱动只是交给子进程的参数，这里不会启动它。
         options.stressWorker = StressWorker(executable: URL(fileURLWithPath: "/usr/bin/false"))
+        options.driver = HostDriver(binary: URL(fileURLWithPath: "/nonexistent/amai-host"))
         defer { options.cleanup() }
         let ctx = EvalContext(runs: [], options: options)
         await StressIsolation.run(ctx, worker: try #require(options.stressWorker))

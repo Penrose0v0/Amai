@@ -1,7 +1,7 @@
 import AmaiHostClient
 import AmaiHostReadPath
 import AmaiHostSupervisor
-import AmaiStore
+import AmaiModels
 import Foundation
 import Testing
 

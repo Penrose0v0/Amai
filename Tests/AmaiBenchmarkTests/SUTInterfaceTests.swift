@@ -1,22 +1,22 @@
 import AmaiCore
-import AmaiPrivacyEval
 import Foundation
 import Testing
 @testable import AmaiBenchmark
 
-// 被测系统接口自身的测试：接口上的值都能序列化；评测只靠接口就能跑完一个场景并得到与参照相同的结果；
-// 接口的值类型与产品类型的对应没有走样。
+// 被测系统接口自身的测试：接口上的值都能序列化（每个值都经过一次 JSON 往返，结果不变）；评价器的资源与用量规则；
+// 接口的值类型与产品类型的对应没有走样。被测系统是 Host（amai-host 的测试构建，假引擎，不调用任何模型）。
 
 /// 把每个入参与返回值都做一次 JSON 往返再转交给另一个被测系统：模拟"值要经过线上格式"的第二个驱动。
-/// 它不提供事后补做识别（那一步只有进程内驱动能做）。
 private struct RoundTripDriver: SUTDriver {
     let name = "round-trip"
-    let inner: InProcessDriver
+    let inner: any SUTDriver
     /// 每一段的第一次运行都报告失败（不真的运行），用来测评测一侧"重试一次"的规则。
     var failsFirstAttempt = false
+    /// 不报告被测系统的进程与读数：评测看到的是"没有 Host 进程"（原来的进程内驱动就是这样），用来测那一条规则。
+    var hidesHost = false
 
     func createStore(_ spec: SUTStoreSpec) async throws -> any SystemUnderTest {
-        RoundTripSUT(inner: try await inner.createStore(try wire(spec)), failsFirstAttempt: failsFirstAttempt)
+        RoundTripSUT(inner: try await inner.createStore(try wire(spec)), failsFirstAttempt: failsFirstAttempt, hidesHost: hidesHost)
     }
 }
 
@@ -39,14 +39,17 @@ private func wire<T: Codable>(_ value: T) throws -> T {
 private struct RoundTripSUT: SystemUnderTest {
     let inner: any SystemUnderTest
     var failsFirstAttempt = false
+    var hidesHost = false
     private let attempts = AttemptLog()
 
-    init(inner: any SystemUnderTest, failsFirstAttempt: Bool = false) {
+    init(inner: any SystemUnderTest, failsFirstAttempt: Bool = false, hidesHost: Bool = false) {
         self.inner = inner
         self.failsFirstAttempt = failsFirstAttempt
+        self.hidesHost = hidesHost
     }
 
     func destroyStore() async { await inner.destroyStore() }
+    func shutdown() async { await inner.shutdown() }
 
     // 批次是感知层的输出契约，线上格式是阶段 1 的工作项 1.4：这里原样转交。
     func submitBatch(_ batch: CaptureBatch, path: SUTIngestPath) async throws -> SUTIngestReceipt {
@@ -95,8 +98,6 @@ private struct RoundTripSUT: SystemUnderTest {
         return (try? wire(record)) ?? record
     }
 
-    func releaseEngine(_ engine: GenerationEngine) async { await inner.releaseEngine(engine) }
-
     func searchActivities(_ query: SUTActivityQuery, as principal: SUTPrincipal) async throws -> [SUTActivity] {
         try wire(try await inner.searchActivities(try wire(query), as: try wire(principal)))
     }
@@ -127,7 +128,6 @@ private struct RoundTripSUT: SystemUnderTest {
     func classificationStatistics() async throws -> [SUTClassificationGroup] { try wire(try await inner.classificationStatistics()) }
 
     func ask(_ request: SUTAskRequest) async throws -> SUTAnswer { try wire(try await inner.ask(try wire(request))) }
-    func releaseAssistant(model: QAOptions.Model) async { await inner.releaseAssistant(model: model) }
 
     func authorizeCloudEngine(_ name: String) async throws { try await inner.authorizeCloudEngine(name) }
     func syncAssistantDefaultGrants() async throws { try await inner.syncAssistantDefaultGrants() }
@@ -156,18 +156,26 @@ private struct RoundTripSUT: SystemUnderTest {
     func storeStatistics() async throws -> SUTStoreStatistics { try wire(try await inner.storeStatistics()) }
     func storeDirectoryBytes() async -> Int64 { await inner.storeDirectoryBytes() }
     func storeContains(_ needles: [Data]) async -> [Bool] { await inner.storeContains(needles) }
-    func hostProcessIdentifiers() async -> [Int32] { await inner.hostProcessIdentifiers() }
-    func resourceReading() async -> SUTResourceReading? { await inner.resourceReading() }
+    func hostProcessIdentifiers() async -> [Int32] { hidesHost ? [] : await inner.hostProcessIdentifiers() }
+    func resourceReading() async -> SUTResourceReading? { hidesHost ? nil : await inner.resourceReading() }
 }
 
-@Suite("System-under-test interface", .serialized)
+@Suite("System-under-test interface", .serialized, .enabled(if: HostTestSupport.goAvailable, "needs go to build amai-host"))
 struct SUTInterfaceTests {
-    @Test("a scenario driven only through the interface, with every value crossing a JSON boundary, still equals the reference")
+    @Test("a scenario driven through the interface gives the same document when every value crosses a JSON boundary")
     func roundTrip() async throws {
-        // 与参照测试的第一段完全相同的运行（按构造入库、脚本化的记忆生成与问答、十五个评价项、访问矩阵），
-        // 只是驱动换成"每个值都经过 JSON 往返"的那一个：接口上只要有一个字段没有进入可序列化的值、或往返后变了，这里就对不上。
-        let text = try await ReferenceBuilder.tinyDirect(wrap: { RoundTripDriver(inner: $0) })
-        try HarnessReferenceTests.expectEqual("tiny-direct", text)
+        // 同一个场景、同一个 Host 测试构建跑两次：一次直接，一次经"每个值都经过 JSON 往返"的驱动。接口上只要有一个字段
+        // 没有进入可序列化的值、或往返后变了，两份文档就对不上。
+        //（原来与进程内录下的 tiny-direct 参照比较；那份参照的脚本化引擎只在进程内存在，见 HarnessReferenceTests 的说明。）
+        let direct = try await ReferenceBuilder.tinyDirect(driver: try HostModelItemsTests.hostDriver())
+        let wired = try await ReferenceBuilder.tinyDirect(driver: RoundTripDriver(inner: try HostModelItemsTests.hostDriver()))
+        #expect(direct.contains("\"generation\"") && direct.contains("\"qa\""))
+        if direct != wired {
+            let a = direct.split(separator: "\n", omittingEmptySubsequences: false), b = wired.split(separator: "\n", omittingEmptySubsequences: false)
+            let first = zip(a, b).enumerated().first { $0.element.0 != $0.element.1 }?.offset ?? min(a.count, b.count)
+            let context = { (lines: [Substring]) in lines[max(0, first - 3)..<min(lines.count, first + 4)].joined(separator: "\n") }
+            Issue.record("经 JSON 往返的文档不同（第 \(first + 1) 行起）\n—— 直接 ——\n\(context(a))\n—— 往返 ——\n\(context(b))")
+        }
     }
 
     private static func value(_ ctx: EvalContext, _ spec: MetricSpec, _ variant: String? = nil) -> AmaiBenchmark.Measurement? {
@@ -175,18 +183,19 @@ struct SUTInterfaceTests {
     }
 
     /// 小场景按构造入库 + 脚本化的记忆生成，再跑资源与模型用量的评价。
-    private static func scripted(failsFirstAttempt: Bool = false) async throws -> (run: ScenarioRun, ctx: EvalContext) {
+    private static func scripted(failsFirstAttempt: Bool = false, hidesHost: Bool = false) async throws -> (run: ScenarioRun, ctx: EvalContext) {
         let work = ReferenceBuilder.temporary("added")
         defer { try? FileManager.default.removeItem(at: work) }
-        var inner = InProcessDriver()
-        inner.executorOverride = { ReferenceBuilder.scriptedExecutor() }
-        var driver = RoundTripDriver(inner: inner)
+        var driver = RoundTripDriver(inner: try HostModelItemsTests.hostDriver())
         driver.failsFirstAttempt = failsFirstAttempt
+        driver.hidesHost = hidesHost
         var o = RunOptions()
         o.mode = "direct"
         o.engine = .claudeCode(model: "scripted")
+        o.readClassification = false
         o.driver = driver
         let run = try await ScenarioRunner.run(ScenarioTests.tiny(), datasetId: "tiny", options: o, work: work)
+        await run.sut.destroyStore()
         let ctx = EvalContext(runs: [run], options: ReferenceBuilder.options())
         EfficiencyEvaluator.compute(ctx)
         EfficiencyEvaluator.energy(ctx)
@@ -196,7 +205,8 @@ struct SUTInterfaceTests {
 
     @Test("without a host process the per-process readings repeat the harness process, the host slot is not applicable, and nothing old changes")
     func perProcessInProcess() async throws {
-        let (run, ctx) = try await Self.scripted()
+        // 被测系统不报告进程（原来的进程内驱动就是这样）：评测不读任何别的进程。
+        let (run, ctx) = try await Self.scripted(hidesHost: true)
         #expect(run.resources.allSatisfy { $0.host == nil })
         for stage in run.resources.map(\.stage) {
             let old = try #require(Self.value(ctx, MetricCatalog.cpuSeconds, "阶段=\(stage)"))
@@ -337,42 +347,19 @@ struct SUTInterfaceTests {
         #expect(Set(MetricCatalog.all.map(\.id)).subtracting(base.catalog.map(\.id)) == ReferenceBuilder.addedAfterReference)
     }
 
-    @Test("the interface's principals and levels name the same things as the store's")
+    @Test("the interface's principals and levels name the same things as the product's, and the Host driver maps every level")
     func mapping() throws {
         let pairs: [(SUTPrincipal, AccessPrincipal)] = [
             (.owner, .owner), (.assistant, .assistant), (.onDevice("amai-bench"), .onDevice("amai-bench")),
             (.cloudEngine("claude-code"), .cloudEngine("claude-code")), (.external("mcp:x"), .external("mcp:x")),
         ]
-        for (dto, product) in pairs {
-            #expect(InProcessSUT.principal(dto) == product)
-            // 越权案例的说明里写的是这个标识：两边必须逐字相同。
-            #expect(dto.identifier == product.identifier)
-        }
-        #expect(InProcessSUT.scope(.observation) == .observation && InProcessSUT.scope(.activity) == .activity && InProcessSUT.scope(.memory("work")) == .memory("work"))
-        for level in PrivacyLevel.allCases { #expect(try InProcessSUT.level(level.rawValue) == level) }
-        #expect(try InProcessSUT.level(nil) == nil)
+        // 越权案例的说明与 Host 的测试主体请求头里写的是这个标识：两边必须逐字相同。
+        for (dto, product) in pairs { #expect(dto.identifier == product.identifier) }
+        #expect(HostSUT.header(.owner) == nil && HostSUT.header(.external("mcp:x")) == "external:mcp:x")
+        #expect(HostSUT.scope(.observation) == "observation" && HostSUT.scope(.activity) == "activity" && HostSUT.scope(.memory("work")) == "memory:work")
+        for level in PrivacyLevel.allCases { #expect(HostSUT.level(try HostSUT.level(level.rawValue)) == level.rawValue) }
+        #expect(try HostSUT.level(nil) == .unspecified && HostSUT.level(.unspecified) == nil)
         #expect(SUTLevel.l0 == PrivacyLevel.shareable.rawValue && SUTLevel.l4 == PrivacyLevel.cloudProhibited.rawValue)
-        #expect(throws: SUTError.self) { try InProcessSUT.level(9) }
-    }
-
-    @Test("the privacy classification run through the interface scores the same items as the direct E11 driver")
-    func privacyClassification() async throws {
-        // 对照：AmaiPrivacyEval 里直接构造 Bridge、数据库与批处理驱动的那一份（改造之前评测调用的就是它）。
-        let direct = try await PrivacyClassifierEvaluation.run(classifier: RuleBaselinePrivacyClassifier())
-        var driver = InProcessDriver()
-        driver.classifierOverride = { RuleBaselinePrivacyClassifier() }
-        let sut = try await driver.createStore(SUTStoreSpec(directory: nil, ingestOrigin: "e11"))
-        let request = SUTClassificationDrainRequest(classifierModel: "rule")
-        #expect(await sut.classifierIdentifier(request) == "rule-baseline-1")
-        let viaInterface = try await PrivacyClassRun.run(EmbeddedPrivacyDatasets.privacyClassDev(), sut: sut, request: request)
-        func describe(_ items: [PrivacyClassifierEvaluation.Item]) -> [String] {
-            items.map { "\($0.kind.rawValue)|\($0.scenario)|\($0.gold)|\($0.predicted.map(String.init) ?? "-")|\($0.window)|\($0.text)" }
-        }
-        #expect(!direct.items.isEmpty && direct.items.contains { $0.predicted != nil })
-        #expect(describe(viaInterface.items) == describe(direct.items))
-        #expect(viaInterface.failedBatches == direct.failedBatches)
-        // 计分函数是同一个：三项指标的分子分母相同。
-        let a = PrivacyClassifierEvaluation.metrics(direct.items), b = PrivacyClassifierEvaluation.metrics(viaInterface.items)
-        #expect(a.n == b.n && a.covered == b.covered && a.exact == b.exact && a.under == b.under && a.criticalUnder == b.criticalUnder && a.confusion == b.confusion)
+        #expect(throws: SUTError.self) { try HostSUT.level(9) }
     }
 }

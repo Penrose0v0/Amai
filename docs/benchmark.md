@@ -420,17 +420,17 @@ $B compare eval/benchmark/results/<时间>-driver-inprocess-r3 eval/benchmark/re
 
 ### 7.5 参照测试：改造没有改变数字
 
-`Tests/AmaiBenchmarkTests/Fixtures/harness-reference/` 是在接口引入**之前**（提交 `ec4796d`，评测仍直接调用产品类型）由 `HarnessReferenceTests` 生成并提交的参照；之后每次运行测试都重新生成同一份文档，逐字比较。
+`Tests/AmaiBenchmarkTests/Fixtures/harness-reference/` 是在接口引入**之前**（提交 `ec4796d`，评测仍直接调用产品类型）由 `HarnessReferenceTests` 生成并提交的参照；之后每次运行测试都重新生成同一份文档比较。Swift 后端删除之后（2026-12-20），三段都改经 Host 驱动（amai-host 的测试构建）重新生成；录参照的进程内实现已经没有了，参照文件不再重录。参照录下之后有意改动的文字（例如"没有选择引擎"的说明不再提 mlx）在 `HarnessReferenceTests.intendedChanges` 里逐条列出，比较前在参照上替换。
 
 | 段 | 运行 | 经过 |
 |---|---|---|
-| `tiny-direct` | 小场景按构造入库 → 脚本化的记忆生成（读概览与检索，写活动与记忆，建人物并关联，撤下旧值；其中有被校验拒绝的写入）→ 固定回答的作答与 Judge → 十五个评价项 | 接口的 A–K 各组，访问矩阵的 224 个组合 |
+| `tiny-direct` | 小场景按构造入库 → 脚本化的记忆生成（读概览与检索，写活动与记忆，建人物并关联，撤下旧值；其中有被校验拒绝的写入）→ 固定回答的作答与 Judge → 十五个评价项 | 接口的 A–K 各组，访问矩阵的 224 个组合。**现在只比较与记忆生成、问答无关的部分**：录制时的脚本化引擎与固定回答只在进程内存在，Host 的假引擎（`BenchScript`）是另一份脚本；记忆、事实性、一致性、问答、模型用量与活动 / 记忆一级的归属不比（它们经 Host 的检查是 `HostModelItemsTests` 的冻结参照与 `ScoringTests`） |
 | `tiny-perception` | 同一个小场景走正式的采集器与 Apple Vision | 窗口批次入库这条路径、入库统计 |
 | `stress-direct` | `similar-text` 与 `low-info-dwell` 两个按构造入库的压力实验 | 压力曲线与压力测量 |
 
 文档里有每条测量的数值、分子分母、n、区间、分组、数据集、Ground Truth、条件字符串与说明，以及漏斗、混淆矩阵、失败案例、压力曲线，和 `ScenarioRun` 里的每一样证据（批次、感知数据、概览的渲染文本与摘录、检索的命中、运行记录、工具调用的转录、活动、记忆、证据链、人物、助手看到的记忆块与来源）。
 
-另有三项：`SUTInterfaceTests.roundTrip` 把驱动换成"每个值都做一次 JSON 往返"的包装，第一段仍须与参照逐字相同（接口上有字段没有进入可序列化的值、或往返后变了，就对不上）；`privacyClassification` 用规则分类器把 E11 分别经接口与经原来的直接调用跑一遍，逐条比较；`baselineUntouched` 断言基线里 68 个指标的定义、公式、单位与现在的目录相同。
+另有两项：`SUTInterfaceTests.roundTrip` 把 Host 驱动换成"每个值都做一次 JSON 往返"的包装，第一段的文档须与不包装时逐字相同（接口上有字段没有进入可序列化的值、或往返后变了，就对不上）；`baselineUntouched` 断言基线里 68 个指标的定义、公式、单位与现在的目录相同。原来的 `privacyClassification`（E11 经接口与经 `AmaiPrivacyEval` 的直接调用逐条比较）随 Swift 后端删除；E11 经 Host 的跑空与进程内录下的值比较，见 `HostModelItemsTests.classification`。
 
 **debug 与 release 两种构建都要跑。** `swift test` 缺省是 debug 构建，`amai-bench` 的正式运行是 release 构建，两者可以不一样：接口刚引入时，访问主体的值类型是"种类 + 名字"的结构体，debug 下参照测试全部通过，release 下（Swift 6.4）传给概览的本机引擎主体到了被调用的一侧却成了云端引擎主体——单独调用对应函数是对的，错在优化之后的调用处；换成云端引擎时它会被悄悄换成另一个主体而不报错。这是在 release 构建上试跑时发现的。现在这几个值类型（`SUTPrincipal`、`SUTScope`、`SUTDerivedRef`）与存储层的枚举同样的形状，进程内驱动在每次建库时核对一遍对应关系（`InProcessSUT.verifyMappings`），参照测试在 release 下也通过：
 

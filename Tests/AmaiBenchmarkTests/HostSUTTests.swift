@@ -8,7 +8,7 @@ import Testing
 //
 // 参照值是删除进程内驱动之前，同一个场景经进程内驱动取到的值；录制时核对过 Host 驱动与它逐项相同（原来的测试就是这两个驱动的对照）。
 // 比较的是 Bridge 之后、不依赖模型的取数：入库后的感知数据、概览的渲染文本与摘录、检索的命中、存储统计、访问矩阵。
-// 带模型的评价项（记忆生成、问答、分类）在 HostModelItemsTests 里用假模型比较；这里只测模型不可用时按接口的约定失败。
+// 带模型的评价项（记忆生成、问答、分类）在 HostModelItemsTests 里用假模型比较。
 
 enum HostTestSupport {
     static let repository = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
@@ -135,20 +135,13 @@ struct HostSUTTests {
         try golden.finish()
     }
 
-    @Test("a model the Host cannot use fails the way the interface says")
-    func unavailableModels() async throws {
+    @Test("a Host with no model run reports an empty transcript, the generation defaults and its own resource reading, and exits when destroyed")
+    func withoutModels() async throws {
+        // 原来这里还核对"Host 用不了的模型（mlx:）按接口的约定失败"：评测的引擎与作答模型现在只能写成 claude-code:<模型>，
+        // 而测试构建在没有假引擎时会去找真的 Claude Code（可能联网），所以那一条不再从这里测。
         let sut = try await HostDriver(binary: try HostTestSupport.build(tags: ["amai_testcontrol"])).createStore(SUTStoreSpec(directory: nil))
-        let window = SUTGenerationWindow(mode: "incremental", start: Date(timeIntervalSince1970: 1_795_000_000), end: Date(timeIntervalSince1970: 1_795_001_200))
-        // 内置的本机模型已经移除，Hub 不认 `mlx:` 引擎：这是一条失败的运行记录，不是抛错。
-        let record = await sut.runGeneration(SUTGenerationRequest(
-            window: window, now: window.end, engine: .mlx(tag: "some-model"), language: "en", timeZone: "UTC"
-        ))
-        #expect(record.status == "failed" && !(record.error ?? "").isEmpty)
         #expect(await sut.toolCallTranscript().isEmpty)
         #expect(await sut.generationDefaults().dayCloseGrace == 30 * 60)
-        await #expect(throws: (any Error).self) {
-            _ = try await sut.ask(SUTAskRequest(withMemory: true, startsConversation: true, question: "q", now: window.end, language: "English", timeZone: "UTC", model: .mlx("x")))
-        }
         let reading = await sut.resourceReading()
         #expect((reading?.cpuSeconds ?? 0) > 0)
         await sut.destroyStore()

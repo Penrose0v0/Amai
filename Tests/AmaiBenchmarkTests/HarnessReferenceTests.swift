@@ -1,51 +1,32 @@
-import AmaiAgent
 import AmaiCore
-import AmaiQAEval
 import Foundation
 import Testing
 @testable import AmaiBenchmark
 
 // 参照测试：证明"取数层的改造没有改变数字"。
 //
-// `Fixtures/harness-reference/` 下的三个文件是在被测系统接口（`SystemUnderTest`）引入**之前**、harness 仍直接调用产品类型时，
-// 由本文件的 `ReferenceBuilder` 生成并提交的。测试在现在的代码上重新生成同一份文档，逐值比较。
+// `Fixtures/harness-reference/` 下的文件是在被测系统接口（`SystemUnderTest`）引入**之前**、harness 仍直接调用产品类型时，
+// 由本文件的 `ReferenceBuilder` 生成并提交的（进程内的 Swift 后端）。Swift 后端删除之后，同样的运行改经 Host 驱动
+//（amai-host 的测试构建），重新生成同一份文档，逐值比较。
 //
-// 文档里有什么：三段确定性的运行（小场景按构造入库 + 脚本化的记忆生成 + 脚本化的问答；同一个小场景走正式采集器；
-// 两个按构造入库的压力实验），每段的全部测量（数值、分子分母、n、区间、分组、数据集、Ground Truth、条件字符串、说明）、
-// 漏斗、混淆矩阵、失败案例、压力曲线，以及 `ScenarioRun` 里每一样证据（批次、感知数据、概览、检索、活动、记忆、证据链、
-// 工具调用的转录、助手看到的记忆块）。
+// 文档里有什么：每段运行的全部测量（数值、分子分母、n、区间、分组、数据集、Ground Truth、条件字符串、说明）、漏斗、混淆矩阵、
+// 失败案例、压力曲线，以及 `ScenarioRun` 里每一样证据（批次、感知数据、概览、检索、活动、记忆、证据链、工具调用的转录、
+// 助手看到的记忆块）。
 //
 // 文档里没有什么（见 docs/benchmark.md §7.5）：实测的耗时与资源读数（只保留测量的键、n、条件字符串）；
 // 随机的标识（感知数据的 UUID 换成按批次顺序的别名，其余 UUID 抹掉）；真实模型的输出；E11 的分类（另有等价性测试）。
 //
-// 重新生成（只在评分或场景**有意**改变时）：`AMAI_BENCH_RECORD_REFERENCE=1 swift test --build-system native --filter HarnessReference`。
+// 现在经 Host 比较的三段：同一个小场景走正式采集器（`tiny-perception`，逐字比较）、两个按构造入库的压力实验（`stress-direct`，
+// 逐字比较；另由 `StressWorkerTests` 在子进程里比较一次）、小场景按构造入库（`tiny-direct`，只比较与记忆生成和问答无关的部分）。
+// `tiny-direct` 录制时的脚本化记忆生成与固定回答只在进程内存在，Host 测试构建里的假引擎（BenchScript）与假作答是另一份脚本，
+// 写下的东西不同：取决于它们的测量（记忆、事实性、一致性、问答、模型用量，以及活动 / 记忆一级的归属）与证据（generation、qa）
+// 不在这里比较，它们经 Host 的检查在 `HostModelItemsTests`（与进程内录下的值比较）与 `ScoringTests`。
+//
+// 文件不再重录：录它们的进程内实现已经删除。有意改变评分或场景之后，按 docs/benchmark.md 处理基线，并删去或替换这里的比较。
 
 private let referenceRepository = URL(fileURLWithPath: #filePath)
     .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
 private let referenceFixtures = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Fixtures", isDirectory: true)
-
-/// 固定回答的假模型：作答与 Judge 各一个。
-private final class FixedChatModel: ChatModel, @unchecked Sendable {
-    let identifier: String
-    let sendsDataOffDevice = false
-    let supportsImages = false
-    let supportsTools = false
-    let reply: String
-
-    init(identifier: String, reply: String) {
-        self.identifier = identifier
-        self.reply = reply
-    }
-
-    func stream(_ request: ChatRequest) -> AsyncThrowingStream<ChatEvent, Error> {
-        let reply = reply
-        return AsyncThrowingStream { continuation in
-            continuation.yield(.text(reply))
-            continuation.yield(.finished(ChatUsage()))
-            continuation.finish()
-        }
-    }
-}
 
 enum ReferenceBuilder {
     typealias JSON = [String: Any]
@@ -70,121 +51,52 @@ enum ReferenceBuilder {
         return o
     }
 
-    /// 脚本化的记忆生成：读概览与检索，按概览里的块写一条活动与几条记忆（助手读得到的分区、读不到的分区、一条旧值），
-    /// 再建一份人物档案并关联记忆、撤下旧值。被校验拒绝的写入也在其中。
-    static func scriptedExecutor() -> ScriptedExecutor {
-        final class Refs: @unchecked Sendable { var orion = "" }
-        let refs = Refs()
-        return ScriptedExecutor(principalName: "claude-code", sendsDataOffDevice: true, usagePerRound: ChatUsage(inputTokens: 1200, outputTokens: 80)) { round, previous in
-            switch round {
-            case 0:
-                return .calls([.init("get_perception_overview", argumentsJSON: #"{"from":"2026-11-20 09:00:00","to":"2026-11-20 09:05:00"}"#)])
-            case 1:
-                let text = previous.first?.text ?? ""
-                func ref(_ needle: String) -> String? {
-                    guard let line = text.split(separator: "\n").first(where: { $0.contains(needle) }), let match = line.firstMatch(of: #/b:(\d+)/#) else { return nil }
-                    return "b:\(match.output.1)"
-                }
-                guard let atlas = ref("评审 Atlas"), let orion = ref("12 月 19"), let old = ref("12 月 12") else { return .finish("概览里没有找到") }
-                refs.orion = orion
-                return .calls([
-                    .init("search_observations", argumentsJSON: #"{"keywords":"Orion 发布日"}"#),
-                    .init("upsert_activity", argumentsJSON: """
-                        {"start":"2026-11-20 09:00:00","end":"2026-11-20 09:04:00","title":"和林晓确认评审安排","summary":"林晓约在周四下午三点评审 Atlas 的方案","privacy_level":1,"evidence":["\(atlas)"]}
-                        """),
-                    .init("create_memory", argumentsJSON: """
-                        {"category":"work","section":"Orion","text":"Orion 的发布日推迟到 12 月 19 日","privacy_level":1,"evidence":["\(orion)"]}
-                        """),
-                    .init("create_memory", argumentsJSON: """
-                        {"category":"work","section":"Orion","text":"Orion 的发布日定在 12 月 12 日","privacy_level":1,"evidence":["\(old)"]}
-                        """),
-                    .init("create_memory", argumentsJSON: """
-                        {"category":"social","section":"约定","text":"林晓约定周四下午三点评审 Atlas 的同步方案","privacy_level":1,"evidence":["\(atlas)"]}
-                        """),
-                    // 校验会拒绝的一次写入（没有证据）：被拒写入的计数与原因也在参照里。
-                    .init("create_memory", argumentsJSON: #"{"category":"work","section":"Orion","text":"没有证据的一条","privacy_level":1,"evidence":[]}"#),
-                ])
-            case 2:
-                func memory(_ index: Int) -> String? {
-                    guard previous.count > index, let match = previous[index].text.firstMatch(of: #/\[(m-[0-9a-f]+)\]/#) else { return nil }
-                    return String(match.output.1)
-                }
-                var calls: [ScriptedExecutor.Call] = []
-                if let social = memory(4) {
-                    calls.append(.init("create_person", argumentsJSON: """
-                        {"name":"林晓","relationship":"同事","connection":"interaction","privacy_level":1,"memories":["\(social)"]}
-                        """))
-                }
-                if let old = memory(3) {
-                    calls.append(.init("retire_memory", argumentsJSON: #"{"id":"\#(old)","evidence":["\#(refs.orion)"]}"#))
-                }
-                return calls.isEmpty ? .finish("没有要补的") : .calls(calls)
-            default:
-                return .finish("完成")
-            }
-        }
-    }
-
-    static func build() async throws -> [String: String] {
-        var sections: [String: String] = [:]
-        for (name, make) in [("tiny-direct", { try await tinyDirect() }), ("tiny-perception", tinyPerception), ("stress-direct", stressDirect)] as [(String, () async throws -> String)] {
-            let started = Date()
-            sections[name] = try await make()
-            print("参照 \(name)：\(String(format: "%.1f", Date().timeIntervalSince(started))) 秒")
-        }
-        return sections
-    }
-
-    // MARK: - 三段运行
-
-    /// 小场景按构造入库 → 脚本化的记忆生成 → 脚本化的问答 → 十五个评价项。
-    /// - Parameter wrap: 把进程内驱动包一层再用（`SUTInterfaceTests` 用它让每个值都经过一次 JSON 往返）。
-    static func tinyDirect(wrap: (@Sendable (InProcessDriver) -> any SUTDriver)? = nil) async throws -> String {
+    /// 小场景按构造入库 → Host 测试构建里的假引擎（BenchScript）做记忆生成 → 假作答与固定 Judge 的问答 → 十五个评价项（含访问矩阵）。
+    static func tinyDirect(driver: any SUTDriver) async throws -> String {
         let work = temporary("direct")
         defer { try? FileManager.default.removeItem(at: work) }
         var o = RunOptions()
         o.mode = "direct"
         o.engine = .claudeCode(model: "scripted")
-        o.executorOverride = { scriptedExecutor() }
+        o.readClassification = false
+        o.driver = driver
         var qa = QAOptions(answer: .claude("scripted"), judge: .claude("scripted"))
-        qa.chatOverride = { judge in
-            judge ? FixedChatModel(identifier: "fake:judge", reply: #"{"verdict": "correct", "abstained": false, "unsupported_claims": [], "rationale": "r"}"#)
-                : FixedChatModel(identifier: "fake:answer", reply: "Orion 的发布日是 12 月 19 日。")
-        }
+        qa.chatOverride = { judge in judge ? FixedJudge() as any ChatModel : ScriptedAnswerModel() }
         o.qa = qa
-        if let wrap {
-            var inner = InProcessDriver()
-            inner.executorOverride = o.executorOverride
-            inner.chatOverride = { FixedChatModel(identifier: "fake:answer", reply: "Orion 的发布日是 12 月 19 日。") }
-            o.driver = wrap(inner)
-        }
         let run = try await ScenarioRunner.run(ScenarioTests.tiny(), datasetId: "tiny", options: o, work: work)
         var options = options()
         options.qa = qa
-        options.driver = o.driver
+        options.driver = driver
         let ctx = EvalContext(runs: [run], options: options)
         defer { options.cleanup() }
         await Bench.evaluate(ctx, includeStress: false)
+        await run.sut.destroyStore()
+        #expect(ctx.errors.isEmpty, "\(ctx.errors)")
         return try document(ctx, runs: [run])
     }
 
     /// 同一个小场景走正式的采集器与 Apple Vision。
-    static func tinyPerception() async throws -> String {
+    static func tinyPerception(driver: any SUTDriver) async throws -> String {
         let work = temporary("perception")
         defer { try? FileManager.default.removeItem(at: work) }
-        let run = try await ScenarioRunner.run(ScenarioTests.tiny(), datasetId: "tiny", options: RunOptions(), work: work)
+        var o = RunOptions()
+        o.driver = driver
+        let run = try await ScenarioRunner.run(ScenarioTests.tiny(), datasetId: "tiny", options: o, work: work)
         var options = options()
-        // 访问矩阵与误脱敏集已经在上一段里；这里只看感知一侧经过入库之后的各项。
+        options.driver = driver
+        // 访问矩阵与误脱敏集在原来的上一段（tiny-direct）里；这里只看感知一侧经过入库之后的各项。
         options.items = [.capture, .retention, .accessibility, .attribution, .storage, .latency, .compute, .energy]
         let ctx = EvalContext(runs: [run], options: options)
         defer { options.cleanup() }
         await Bench.evaluate(ctx, includeStress: false)
+        await run.sut.destroyStore()
         return try document(ctx, runs: [run])
     }
 
     /// 两个按构造入库的压力实验（结果完全确定）。
-    static func stressDirect() async throws -> String {
+    static func stressDirect(driver: any SUTDriver) async throws -> String {
         var options = options(scenarios: ["similar-text", "low-info-dwell"])
+        options.driver = driver
         options.items = [.accessibility, .attribution, .storage]
         let ctx = EvalContext(runs: [], options: options)
         defer { options.cleanup() }
@@ -381,26 +293,82 @@ enum ReferenceBuilder {
 struct HarnessReferenceTests {
     static let directory = referenceFixtures.appendingPathComponent("harness-reference", isDirectory: true)
 
+    /// 参照录下之后有意改动的文字：比较之前先在参照上替换。每一条都写明原因。
+    static let intendedChanges: [(old: String, new: String)] = [
+        // 本机模型（mlx）的记忆生成引擎随 Swift 后端移除，"没有选择引擎"的说明不再提它。
+        ("没有选择记忆生成引擎（--engine claude|mlx）", "没有选择记忆生成引擎（--engine claude）"),
+    ]
+
     /// 与参照文件逐行比较；不同时报告第一处差别的上下文。
     static func expectEqual(_ section: String, _ text: String) throws {
-        let old = try String(decoding: Data(contentsOf: directory.appendingPathComponent("\(section).json")), as: UTF8.self)
+        var old = try String(decoding: Data(contentsOf: directory.appendingPathComponent("\(section).json")), as: UTF8.self)
+        for change in intendedChanges { old = old.replacingOccurrences(of: change.old, with: change.new) }
         let new = text + "\n"
         if old == new { return }
         let a = old.split(separator: "\n", omittingEmptySubsequences: false), b = new.split(separator: "\n", omittingEmptySubsequences: false)
         let first = zip(a, b).enumerated().first { $0.element.0 != $0.element.1 }?.offset ?? min(a.count, b.count)
         let context = { (lines: [Substring]) in lines[max(0, first - 3)..<min(lines.count, first + 4)].joined(separator: "\n") }
-        Issue.record("「\(section)」与参照不同（第 \(first + 1) 行起；参照 \(a.count) 行，现在 \(b.count) 行）\n—— 参照 ——\n\(context(a))\n—— 现在 ——\n\(context(b))")
+        // 整份文档写到临时目录，便于与参照逐行 diff。
+        let written = FileManager.default.temporaryDirectory.appendingPathComponent("amai-bench-reference-\(section)-\(UUID().uuidString).json")
+        try? Data(new.utf8).write(to: written)
+        Issue.record("「\(section)」与参照不同（第 \(first + 1) 行起；参照 \(a.count) 行，现在 \(b.count) 行；现在的文档：\(written.path)）\n—— 参照 ——\n\(context(a))\n—— 现在 ——\n\(context(b))")
     }
 
-    @Test("measurements and evidence equal the reference recorded before the system-under-test interface existed")
-    func reference() async throws {
-        let actual = try await ReferenceBuilder.build()
-        if ProcessInfo.processInfo.environment["AMAI_BENCH_RECORD_REFERENCE"] == "1" {
-            let target = ProcessInfo.processInfo.environment["AMAI_BENCH_REFERENCE_OUT"].map { URL(fileURLWithPath: $0, isDirectory: true) } ?? Self.directory
-            try FileManager.default.createDirectory(at: target, withIntermediateDirectories: true)
-            for (section, text) in actual { try Data((text + "\n").utf8).write(to: target.appendingPathComponent("\(section).json")) }
-            return
+    @Test(
+        "the real capturer through the Host gives the measurements and evidence recorded in process before the interface existed",
+        .enabled(if: HostTestSupport.goAvailable, "needs go to build amai-host")
+    )
+    func perception() async throws {
+        let driver = HostDriver(binary: try HostTestSupport.build(tags: ["amai_testcontrol"]))
+        try Self.expectEqual("tiny-perception", try await ReferenceBuilder.tinyPerception(driver: driver))
+    }
+
+    /// `tiny-direct` 里取决于记忆生成与问答写下了什么的部分（见文件开头）。
+    static func dependsOnGeneration(_ key: String) -> Bool {
+        let metric = key.split(separator: "[").first.map(String.init) ?? key
+        if let item = MetricCatalog.spec(metric)?.item, [.memory, .factuality, .consistency, .qa, .model].contains(item) { return true }
+        let derivedAttribution = ["person", "project", "actor", "state"].map { "correctness.attribution.\($0)" }
+        return derivedAttribution.contains(metric) || key.contains("阶段=活动记录") || key.contains("阶段=记忆")
+    }
+
+    /// 文档里与记忆生成、问答无关的部分：测量（按键）、数据集、说明、错误、存入与概览一级的混淆矩阵、运行的感知一侧证据。
+    static func modelIndependent(_ text: String) throws -> [String: Any] {
+        let document = try #require(try JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any])
+        var out: [String: Any] = [:]
+        for case let m as [String: Any] in document["measurements"] as? [Any] ?? [] {
+            guard let key = m["key"] as? String, !dependsOnGeneration(key) else { continue }
+            out["measurement \(key)"] = m
         }
-        for section in actual.keys.sorted() { try Self.expectEqual(section, actual[section] ?? "") }
+        for key in ["datasets", "notes", "errors", "stress"] { out[key] = document[key] }
+        out["confusions"] = (document["confusions"] as? [[String: Any]] ?? []).filter { ($0["id"] as? String).map { !$0.hasPrefix("memory.") } ?? true }
+        out["runs"] = (document["runs"] as? [[String: Any]] ?? []).map { $0.filter { !["generation", "qa"].contains($0.key) } }
+        return out
+    }
+
+    @Test(
+        "the constructed scenario through the Host gives the recorded measurements and evidence wherever generation and QA play no part",
+        .enabled(if: HostTestSupport.goAvailable, "needs go to build amai-host")
+    )
+    func direct() async throws {
+        var reference = try String(decoding: Data(contentsOf: Self.directory.appendingPathComponent("tiny-direct.json")), as: UTF8.self)
+        for change in Self.intendedChanges { reference = reference.replacingOccurrences(of: change.old, with: change.new) }
+        let expected = try Self.modelIndependent(reference)
+        let actual = try Self.modelIndependent(try await ReferenceBuilder.tinyDirect(driver: try HostModelItemsTests.hostDriver()))
+        // 访问矩阵、误脱敏集、存储、入库与概览的归属、可达性都在比较之内。
+        #expect(expected.keys.filter { $0.hasPrefix("measurement ") }.count >= 50)
+        #expect(Set(actual.keys) == Set(expected.keys), "keys: \(Set(actual.keys).symmetricDifference(expected.keys).sorted())")
+        for key in expected.keys.sorted() {
+            let a = Golden.text(expected[key] ?? NSNull()), b = Golden.text(actual[key] ?? NSNull())
+            #expect(a == b, "\(key)\n—— 参照 ——\n\(a.prefix(3000))\n—— 现在 ——\n\(b.prefix(3000))")
+        }
+    }
+
+    @Test(
+        "two constructed stress experiments through the Host, in the evaluation process, give the recorded measurements",
+        .enabled(if: HostTestSupport.goAvailable, "needs go to build amai-host")
+    )
+    func stress() async throws {
+        let driver = HostDriver(binary: try HostTestSupport.build(tags: ["amai_testcontrol"]))
+        try Self.expectEqual("stress-direct", try await ReferenceBuilder.stressDirect(driver: driver))
     }
 }

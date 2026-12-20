@@ -1,14 +1,14 @@
-import AmaiPrivacyEval
 import Foundation
 import Testing
 @testable import AmaiBenchmark
 
-// 访问矩阵与 E11 开发集原来在 Swift 代码里的定义，原样保留在这里：
-// - 访问矩阵：改造之前 `Correctness/Privacy.swift` 里 `AccessMatrix` 的常量（等级、标记、每行的文字、活动与记忆、授权、八个主体）。
-// - E11 开发集：`AmaiPrivacyEval.PrivacyClassDataset.windows(split: .dev)`（那份 Swift 定义仍在原处，`amai-store privacy-class-eval` 还在用）。
+// 访问矩阵原来在 Swift 代码里的定义（改造之前 `Correctness/Privacy.swift` 里 `AccessMatrix` 的常量：等级、标记、每行的文字、
+// 活动与记忆、授权、八个主体），原样保留在这里；`eval/benchmark/datasets/privacy/` 下的访问矩阵文件由它导出，测试断言两者逐值相等。
 //
-// `eval/benchmark/datasets/privacy/` 下的两个 JSON 文件由它们导出；测试断言从 JSON 加载的内容与这里逐值相等。
-// 有意改动数据集之后重新导出：`AMAI_BENCH_RECORD_PRIVACY_DATASETS=1 swift test --build-system native --filter PrivacyDataset`
+// E11 开发集原来由 `AmaiPrivacyEval.PrivacyClassDataset.windows(split: .dev)` 导出；那份 Swift 定义已随 Swift 后端删除，
+// 现在 JSON 文件就是唯一的定义：测试只核对它能加载、是规范写法、窗口数与标题不变。
+//
+// 有意改动访问矩阵之后重新导出：`AMAI_BENCH_RECORD_PRIVACY_DATASETS=1 swift test --build-system native --filter PrivacyDataset`
 //（随后要重录基线：数据集的摘要变了）。
 
 private let datasetRepository = URL(fileURLWithPath: #filePath)
@@ -43,22 +43,15 @@ struct PrivacyDatasetTests {
         #expect(embedded.id == "access-matrix" && embedded.facts == 18 && embedded.title == "访问矩阵（程序构造：每个隐私等级一条带唯一标记的内容）")
     }
 
-    @Test("the E11 development set file holds the same windows, lines and gold levels as PrivacyClassDataset")
+    @Test("the E11 development set file loads, is in canonical form and still holds the sixty development windows")
     func privacyClassDev() throws {
-        let embedded = EmbeddedPrivacyDatasets.privacyClassDev()
-        try Self.check(embedded, file: PrivacyClassSet.file)
-        // 逐个窗口、逐行对回 AmaiPrivacyEval 里的原始定义（不经过上面的转换函数）。
-        let original = PrivacyClassDataset.windows(split: .dev)
-        let loaded = Self.recording ? embedded : try PrivacyDatasets.load(PrivacyClassSet.self, from: Self.datasets.appendingPathComponent(PrivacyClassSet.file))
-        #expect(loaded.windows.count == original.count && original.count == 60)
-        for (a, b) in zip(loaded.windows, original) {
-            #expect(a.scenario == b.scenario && a.appName == b.appName && a.bundleId == b.bundleId && a.title == b.title)
-            #expect(a.appGold == b.appGold && a.titleGold == b.titleGold && a.repeats == b.repeats)
-            #expect(a.lines.map(\.text) == b.lines.map(\.text) && a.lines.map(\.gold) == b.lines.map(\.gold) && a.lines.map(\.reason) == b.lines.map(\.reason))
-        }
-        // 测试集的 9 个窗口（金标准来自用户盲标，不在代码里）没有被一起导出。
-        #expect(loaded.windows.allSatisfy { !PrivacyClassDataset.testWindowTitles.contains($0.title ?? "") })
-        #expect(embedded.id == "e11-privacy-dev" && embedded.title == "E11 隐私分类开发集（60 个窗口；虚构内容；等级由 Claude 子代理标注并按 p6 标准重标，未经用户盲标）")
+        let url = Self.datasets.appendingPathComponent(PrivacyClassSet.file)
+        let loaded = try PrivacyDatasets.load(PrivacyClassSet.self, from: url)
+        // 文件就是规范写法：重新编码逐字节相同（没有多出来的键，也没有被略去的值）。
+        #expect(try Data(contentsOf: url) == PrivacyDatasets.encode(loaded))
+        #expect(loaded.windows.count == 60)
+        #expect(loaded.windows.allSatisfy { !$0.lines.isEmpty })
+        #expect(loaded.id == "e11-privacy-dev" && loaded.title == "E11 隐私分类开发集（60 个窗口；虚构内容；等级由 Claude 子代理标注并按 p6 标准重标，未经用户盲标）")
     }
 }
 
@@ -116,16 +109,6 @@ enum EmbeddedPrivacyDatasets {
             overviewFromOffset: -60, overviewToOffset: 600, overviewBudget: 6000,
             contents: all.sorted(), ruleDetectedContent: "L4", tokens: tokens,
             principals: principals.map { .init(name: $0.0, principal: $0.1, allowed: $0.2.sorted()) }
-        )
-    }
-
-    static func privacyClassDev() -> PrivacyClassSet {
-        PrivacyClassSet(
-            id: "e11-privacy-dev", title: "E11 隐私分类开发集（60 个窗口；虚构内容；等级由 Claude 子代理标注并按 p6 标准重标，未经用户盲标）",
-            windows: PrivacyClassDataset.windows(split: .dev).map { w in
-                .init(scenario: w.scenario, appName: w.appName, bundleId: w.bundleId, title: w.title, appGold: w.appGold, titleGold: w.titleGold,
-                      lines: w.lines.map { .init(gold: $0.gold, reason: $0.reason, text: $0.text) }, repeats: w.repeats)
-            }
         )
     }
 }
