@@ -162,3 +162,40 @@ Precision@1 同，Recall@1 32.0% → 29.9%），K≥3 全部持平。这条检�
 - 相似度刻度沿用 Qwen3-Embedding 的实测值（§5 的已知局限）。
 - 远程向量服务下，每个 MCP 客户端的索引各自计算向量（同一段文字按客户端各发一次）；客户端很少，暂不共享向量缓存。
 - MCP 检索与助手一样只返回得分足够高的条目：一长串关键词里只命中一两个的条目不再返回（关键词检索时会返回）。
+
+### 阶段 2（2026-12-20，Node，`43476e3`、`743b56f`、`7353f00`）
+
+**改了什么**
+
+- App 只有 Hub 模式：删除开关 `hostReadPath` 与全部进程内分支（`AppModel` 2219 → 约 1450 行），App 不再打开主数据库。
+  删除时间段的顺序是：这台设备的原始缓冲 → 发件箱（与上传互斥，换成缺口）→ Hub；不再经过 `EraseCoordinator`。
+- v0.2 的数据：Hub 接管以退出码 4 拒绝时，监管进程记为 `Failure.legacyData`，菜单与主窗口说明要先装 v0.3.x 完成迁移，并给出
+  下载页面的入口；不重试、不记录。升级窗口、`UpgradeController`、`--verify-migrate` 删除（`UpgradeRemnants` 的清理入口保留）。
+- 本地模型：设置页、下载、推理检查与 MLX 的使用全部删除；`Amai` target 不再依赖 `AmaiInference`、`AmaiAgent*`、
+  `AmaiMemoryAgent`、`AmaiMemoryMigration`，包里没有程序再链接 MLX，`bundle.sh` 不再附带 `mlx.metallib`（`verify-bundle.sh`
+  检查它不存在）。监管进程不再启动 `amai-inference`；升级上来时结束上一版本留下的推理进程（只认包里原来的路径），删除它的
+  socket、令牌与日志。
+- 模型来源（D9）：API Key / 外部模型服务（自定义端点的 Key 可空，界面区分本机与远程）、ChatGPT、Claude Code。旧配置里的
+  `local` 读作"未选择"。向量服务（D1）：设置页「助手」与引导的助手页（可跳过），远程地址保存前确认。
+- `config.json`：App 只改写自己的几段，其余的段原样保留（回滚到 v0.3 时仍能读到原来的设置）。
+- `amai-mcp` 总是转发给 Hub，只有 `--in-process` 时才在进程内运行。
+- 隔离预览改用内存里的合成数据（`Sources/Amai/Preview/`），不打开任何数据库、不读开关；助手检查、助手访问检查与推理检查删除。
+  预览里不能导出 Markdown / JSON，修改不跨启动保留（`docs/architecture.md` 已说明）。
+
+**测试**
+
+- Swift 全量：1812 个测试，1811 通过。失败的一项是 `HostReadySyncTests` 的时序测试（60 毫秒内至少重试两次），满负载时只重试了
+  一次；单独运行 5 次全部通过，代码与测试本阶段都没有改，记为已有的不稳定测试。
+- 起真实 Hub 的 Swift 测试（`AmaiBenchmarkTests` 中 Host 相关的 9 个套件）全部通过，其中包括监管进程在合成的 v0.3 库上接管、
+  `kill -9` 后重启。两处期望随阶段 1 更新：Hub 不再认 `mlx:` 引擎；MCP 子进程测试显式加 `--in-process`。
+- 新增：监管进程把接管的退出码 4 记为 `legacyData` 且不启动 serve；清理旧推理服务的进程与文件。
+- 本阶段没有改 Go 代码，没有重跑 Go 测试。
+- `verify-bundle.sh`：正式变体与开发变体的包都通过（没有 `amai-inference`、没有 `mlx.metallib`）。
+- 走查（开发变体的包，内存合成数据）：主窗口完整走查中、英、日三种语言的流程检查各 41 项全部通过；引导与设置的截图逐页检查，
+  记忆模型页三种来源、助手页的向量服务正常显示。正式安装（`com.amai.app`）的偏好设置没有变化；开发变体被走查改动的主窗口位置已恢复。
+
+**遗留**
+
+- 预览里没有 Hub，向量服务一栏显示"连不上 Amai Host"。
+- `docs/release.md` 等文档里关于 `amai-inference`、`mlx.metallib` 与本地模型集成测试的段落：阶段 6。
+- 界面文字仍是"Amai Host"：阶段 5 统一改名。
