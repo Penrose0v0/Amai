@@ -370,7 +370,7 @@ search(query, embedder?, options: maxResults / minScore / categories / dayRange 
 
 > 下一个版本起（ADR-0022）这套迁移不再提供：它随 Swift 后端删除。v0.2.x 的用户先安装 v0.3.x 完成迁移，再升级；新版本遇到只有 v0.2 数据的安装时拒绝接管并说明，不建库、不动旧数据。v0.3.x 的安装在第一次启动时由 Hub 接管主数据库。下面描述的是 v0.3.x 里的迁移。
 
-v0.2.1 及更早的版本里 Markdown 是记忆的真相。升级到 v0.3.0 后第一次启动时，应用发现"主数据库里没有真相标记、而磁盘上有 Markdown 记忆或 `extracted/`"，就不启动任何后台流程，只显示升级窗口；用户确认后在应用内把旧数据迁入主数据库。决策与取舍见 [ADR-0017](decisions/0017-single-architecture-and-in-app-upgrade.md)，迁移的原则与每类数据的处理见 [refactor-plan.md](refactor-plan.md) §9，步骤、失败回滚与安装状态见 [architecture.md](architecture.md) §2.8。实现状态见 [roadmap.md](roadmap.md)「v0.3.0 发布准备」。
+v0.2.1 及更早的版本里 Markdown 是记忆的真相。升级到 v0.3.0 后第一次启动时，应用发现"主数据库里没有真相标记、而磁盘上有 Markdown 记忆或 `extracted/`"，就不启动任何后台流程，只显示升级窗口；用户确认后在应用内把旧数据迁入主数据库。决策与取舍见 [ADR-0017](decisions/0017-single-architecture-and-in-app-upgrade.md)，迁移的原则与每类数据的处理见 [refactor-plan.md](refactor-plan.md) §9；之后的版本删除了应用内迁移，v0.2.x 要先升级到 v0.3.x（ADR-0022），新版本的接管与拒绝见 [architecture.md](architecture.md) §2.8。实现状态见 [roadmap.md](roadmap.md)「v0.3.0 发布准备」。
 
 与记忆内容有关的要点：
 

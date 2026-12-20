@@ -4,12 +4,12 @@ import Foundation
 /// 同机 Hub 的位置（docs/host-client-architecture.md §8.7）。App 只在 Hub 模式下运行（原来的开关 `hostReadPath` 已经删除，
 /// 偏好里残留的这个键不再读取）。App 与 amai-mcp 读同一套来源，环境变量优先：
 ///
-/// | 用途 | UserDefaults 键（App 的偏好；也可以作为启动参数 `-hubSocket <路径>`） | 环境变量 |
+/// | 用途 | UserDefaults 键（App 的偏好；也可以作为启动参数 `-hostSocket <路径>`；键名是改名之前的，持久化的名字不改） | 环境变量 |
 /// |---|---|---|
-/// | Hub 的数据目录（本地令牌、运行信息在这里） | `hubDataDirectory` | `AMAI_HUB_DATA_DIR` |
-/// | Hub 的 Unix socket | `hubSocket` | `AMAI_HUB_SOCKET` |
-/// | 设备身份 | `hubAuth`：`device`（默认）或 `local` | `AMAI_HUB_AUTH` |
-/// | 谁启动 Hub | `hubLaunch`：`managed` 或 `external` | `AMAI_HUB_LAUNCH` |
+/// | Hub 的数据目录（本地令牌、运行信息在这里） | `hostDataDirectory` | `AMAI_HUB_DATA_DIR` |
+/// | Hub 的 Unix socket | `hostSocket` | `AMAI_HUB_SOCKET` |
+/// | 设备身份 | `hostAuth`：`device`（默认）或 `local` | `AMAI_HUB_AUTH` |
+/// | 谁启动 Hub | `hostLaunch`：`managed` 或 `external` | `AMAI_HUB_LAUNCH` |
 ///
 /// 缺省是 `managed`（一体形态）：App 从自己的包里启动并监管 `amai-hub`（`HubSupervisor`），
 /// Hub 原地接管 Swift 应用的 `store/`，位置由 `ManagedHubLayout` 推导（App 与 amai-mcp 相同）。

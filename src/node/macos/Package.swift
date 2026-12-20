@@ -114,7 +114,7 @@ let package = Package(
         .target(name: "AmaiMCP", dependencies: ["AmaiCore", "AmaiHubClient"]),
         .executableTarget(name: "AmaiMCPServer", dependencies: ["AmaiMCP"]),
 
-        // 统一 Benchmark（docs/benchmark.md）：用合成场景与压力实验经协议驱动 Go Hub（--driver hub），
+        // 统一 Benchmark（docs/benchmark.md）：用合成场景与压力实验经协议驱动 Go Hub（amai-bench --hub-binary），
         // 采集与封装走 Node 的正式代码；每个指标标明 Ground Truth 来源，支持重复运行、版本对比与回归检测。
         // SUT/Generated 里是测试控制服务的生成代码。只在开发时由 amai-bench 调用，App 不链接。
         .target(
