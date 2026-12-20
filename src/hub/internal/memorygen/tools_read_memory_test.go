@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Penrose0v0/Amai/src/hub/internal/agent"
 	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 	"github.com/Penrose0v0/Amai/src/hub/internal/store"
+	"github.com/Penrose0v0/Amai/src/hub/internal/toolloop"
 )
 
 // search_memories / get_memory / get_memory_evidence 的直接测试。记忆、人物与来源关联直接用存储层的写接口建；
@@ -158,7 +158,7 @@ func TestSearchMemories_OutputFormat(t *testing.T) {
 
 	// 云端引擎没有授权。
 	denied := h.run(true, 12_000, "search_memories", nil)
-	if denied.Outcome != agent.OutcomeToolError {
+	if denied.Outcome != toolloop.OutcomeToolError {
 		t.Errorf("outcome = %v", denied.Outcome)
 	}
 	rtExpectText(t, "denied", fixtureUnwrap(t, denied), "当前没有读取长期记忆的授权。")
@@ -260,7 +260,7 @@ func TestGetMemory_OutputFormat(t *testing.T) {
 		t.Errorf("failed reads were recorded")
 	}
 	denied := h.run(true, 12_000, "get_memory", map[string]any{"id": seed.plain})
-	if denied.Outcome != agent.OutcomeToolError {
+	if denied.Outcome != toolloop.OutcomeToolError {
 		t.Errorf("outcome = %v", denied.Outcome)
 	}
 	rtExpectText(t, "denied", fixtureUnwrap(t, denied), "当前没有读取这个分区的授权。")
@@ -405,7 +405,7 @@ func TestGetMemoryEvidence_OutputFormat(t *testing.T) {
 		rtExpectText(t, "missing "+id, h.failure("get_memory_evidence", map[string]any{"id": id}), "没有这条记忆或活动，或者你无权读取它。")
 	}
 	denied := h.run(true, 12_000, "get_memory_evidence", map[string]any{"id": memory})
-	if denied.Outcome != agent.OutcomeToolError {
+	if denied.Outcome != toolloop.OutcomeToolError {
 		t.Errorf("outcome = %v", denied.Outcome)
 	}
 	rtExpectText(t, "denied", fixtureUnwrap(t, denied), "当前没有读取它的授权。")

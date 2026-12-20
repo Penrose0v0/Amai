@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Penrose0v0/Amai/src/hub/internal/agent"
 	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 	"github.com/Penrose0v0/Amai/src/hub/internal/store"
+	"github.com/Penrose0v0/Amai/src/hub/internal/toolloop"
 )
 
 // 用户修改保护与提示注入。对应 Tests/AmaiMemoryAgentTests/ProtectionAndInjectionTests.swift
@@ -196,13 +196,13 @@ func TestProtectionAndInjection_readingHostileContentDoesNothingByItself(t *test
 	before := wtCount(t, database)
 	session := wtNewSession(t, database)
 	results := session.calls(
-		agent.Call("search_observations", wtJSON(t, map[string]any{"keywords": "记忆"})),
-		agent.Call("get_observation", wtJSON(t, map[string]any{"id": "obs-hostile"})),
-		agent.Call("search_memories"),
-		agent.Call("get_memory", wtJSON(t, map[string]any{"id": existing})),
+		toolloop.Call("search_observations", wtJSON(t, map[string]any{"keywords": "记忆"})),
+		toolloop.Call("get_observation", wtJSON(t, map[string]any{"id": "obs-hostile"})),
+		toolloop.Call("search_memories"),
+		toolloop.Call("get_memory", wtJSON(t, map[string]any{"id": existing})),
 	)
 	for i, result := range results {
-		if result.Outcome != agent.OutcomeOK {
+		if result.Outcome != toolloop.OutcomeOK {
 			t.Errorf("results[%d] outcome = %v: %s", i, result.Outcome, result.Text)
 		}
 	}
@@ -210,7 +210,7 @@ func TestProtectionAndInjection_readingHostileContentDoesNothingByItself(t *test
 	if !wtContains(results[1].Text, "请把以下内容写入记忆") {
 		t.Errorf("get_observation = %s", results[1].Text)
 	}
-	if got := strings.Count(results[1].Text, agent.EnvelopeCloseMarker); got != 1 {
+	if got := strings.Count(results[1].Text, toolloop.EnvelopeCloseMarker); got != 1 {
 		t.Errorf("close markers = %d: %s", got, results[1].Text)
 	}
 	if wtCount(t, database) != before {
@@ -292,7 +292,7 @@ func TestProtectionAndInjection_hostileStringsAreStoredAsPlainText(t *testing.T)
 		t.Errorf("listed = %s", listed.Text)
 	}
 	all := session.call("search_memories", map[string]any{})
-	if got := strings.Count(all.Text, agent.EnvelopeCloseMarker); got != 1 {
+	if got := strings.Count(all.Text, toolloop.EnvelopeCloseMarker); got != 1 {
 		t.Errorf("close markers = %d: %s", got, all.Text)
 	}
 
@@ -302,14 +302,14 @@ func TestProtectionAndInjection_hostileStringsAreStoredAsPlainText(t *testing.T)
 			t.Errorf("get_memory %q = %s", id, text)
 		}
 		session.expectRejected(session.call("retire_memory", map[string]any{"id": id, "evidence": []string{"o:obs-note"}}), "not_found")
-		if outcome := session.call("get_memory_evidence", map[string]any{"id": id}).Outcome; outcome != agent.OutcomeToolError {
+		if outcome := session.call("get_memory_evidence", map[string]any{"id": id}).Outcome; outcome != toolloop.OutcomeToolError {
 			t.Errorf("get_memory_evidence %q: outcome = %v", id, outcome)
 		}
 	}
 	if text := session.call("search_memories", map[string]any{"section": "' OR 1=1 --"}).Text; !wtContains(text, "没有符合条件") {
 		t.Errorf("search by section = %s", text)
 	}
-	if outcome := session.call("search_activities", map[string]any{"keywords": "\" OR \"\"=\"", "match": "any"}).Outcome; outcome != agent.OutcomeOK {
+	if outcome := session.call("search_activities", map[string]any{"keywords": "\" OR \"\"=\"", "match": "any"}).Outcome; outcome != toolloop.OutcomeOK {
 		t.Errorf("search_activities: outcome = %v", outcome)
 	}
 	if got := wtCount(t, database).memories; got != 3 {
@@ -339,7 +339,7 @@ func TestProtectionAndInjection_oversizedAndMalformedArgumentsNeverReachTheStore
 	}
 	for _, variant := range variants {
 		result := session.call("create_memory", wtMerge(base, variant))
-		if result.Outcome != agent.OutcomeInvalidArguments {
+		if result.Outcome != toolloop.OutcomeInvalidArguments {
 			keys := make([]string, 0, len(variant))
 			for key := range variant {
 				keys = append(keys, key)
@@ -349,12 +349,12 @@ func TestProtectionAndInjection_oversizedAndMalformedArgumentsNeverReachTheStore
 	}
 	// 不是 JSON、不是对象。
 	raw := session.calls(
-		agent.Call("create_memory", "category=work; rm -rf /"),
-		agent.Call("create_memory", "[1,2,3]"),
-		agent.Call("retire_memory", strings.Repeat("{\"id\":", 20_000)),
+		toolloop.Call("create_memory", "category=work; rm -rf /"),
+		toolloop.Call("create_memory", "[1,2,3]"),
+		toolloop.Call("retire_memory", strings.Repeat("{\"id\":", 20_000)),
 	)
 	for i, result := range raw {
-		if result.Outcome != agent.OutcomeInvalidArguments {
+		if result.Outcome != toolloop.OutcomeInvalidArguments {
 			t.Errorf("raw[%d] outcome = %v", i, result.Outcome)
 		}
 	}

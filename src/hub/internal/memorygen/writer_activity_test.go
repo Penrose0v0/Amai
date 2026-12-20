@@ -4,9 +4,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Penrose0v0/Amai/src/hub/internal/agent"
 	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 	"github.com/Penrose0v0/Amai/src/hub/internal/store"
+	"github.com/Penrose0v0/Amai/src/hub/internal/toolloop"
 )
 
 // upsert_activity 的每条校验：接受与拒绝各有用例；被拒绝时数据库没有改动，审计里有一条只含代码的记录。
@@ -407,12 +407,12 @@ func TestActivityWrite_titleAndSummaryAreChecked(t *testing.T) {
 	}
 	// 超出参数定义的长度：宿主在校验参数时就拒绝，工具没有执行。
 	huge := session.call("upsert_activity", wtActivityArguments(map[string]any{"summary": strings.Repeat("啊", 5000)}))
-	if huge.Outcome != agent.OutcomeInvalidArguments {
+	if huge.Outcome != toolloop.OutcomeInvalidArguments {
 		t.Errorf("oversized summary: outcome = %v", huge.Outcome)
 	}
 	// 活动不再有主题分类：多给的 category 字段在参数校验时就被拒绝。
 	category := session.call("upsert_activity", wtActivityArguments(map[string]any{"category": "gaming"}))
-	if category.Outcome != agent.OutcomeInvalidArguments {
+	if category.Outcome != toolloop.OutcomeInvalidArguments {
 		t.Errorf("category argument: outcome = %v", category.Outcome)
 	}
 	if wtCount(t, database) != before {

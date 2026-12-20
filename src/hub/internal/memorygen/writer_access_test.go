@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Penrose0v0/Amai/src/hub/internal/agent"
 	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 	"github.com/Penrose0v0/Amai/src/hub/internal/store"
+	"github.com/Penrose0v0/Amai/src/hub/internal/toolloop"
 )
 
 // 访问主体与隐私等级。对应 Tests/AmaiMemoryAgentTests/AccessAndPrivacyTests.swift（各测试标注 Swift 的测试名）。
@@ -23,22 +23,22 @@ import (
 // MARK: 公共部分
 
 // wtCallsWithBudget 同 wtSession.calls，但工具结果的字数上限由调用方给出（对应 Session.calls 的 resultBudget）。
-func wtCallsWithBudget(s *wtSession, budget int, calls ...agent.ScriptedCall) []agent.Invocation {
+func wtCallsWithBudget(s *wtSession, budget int, calls ...toolloop.ScriptedCall) []toolloop.Invocation {
 	s.t.Helper()
-	var collected []agent.Invocation
-	executor := agent.NewScriptedExecutor(s.executorConfig(), func(_ context.Context, round int, previous []agent.Invocation) agent.Action {
+	var collected []toolloop.Invocation
+	executor := toolloop.NewScriptedExecutor(s.executorConfig(), func(_ context.Context, round int, previous []toolloop.Invocation) toolloop.Action {
 		if round == 0 {
-			return agent.Calls(calls...)
+			return toolloop.Calls(calls...)
 		}
 		collected = previous
-		return agent.FinishWith("done")
+		return toolloop.FinishWith("done")
 	})
 	budgets := wtBudgets()
 	budgets.MaxToolResultCharacters = budget
-	result := executor.Run(wtCtx, agent.RunRequest{
-		Tools: s.catalog, Budgets: budgets, Hooks: agent.RunHooks{Logger: wtQuietLogger()},
+	result := executor.Run(wtCtx, toolloop.RunRequest{
+		Tools: s.catalog, Budgets: budgets, Hooks: toolloop.RunHooks{Logger: wtQuietLogger()},
 	}, nil)
-	if result.Status() != agent.StatusCompleted {
+	if result.Status() != toolloop.StatusCompleted {
 		s.t.Fatalf("scripted run status = %v", result.Status())
 	}
 	if len(collected) != len(calls) {
@@ -189,15 +189,15 @@ func TestAccessAndPrivacy_anUnselectedCloudEngineIsRefusedByEveryReadTool(t *tes
 	seed := wtReadAccessSeed(t)
 	session := wtNewSession(t, seed.store, wtCloud(), wtUnauthorized())
 	results := session.calls(
-		agent.Call("search_activities", "{}"),
-		agent.Call("get_activity", wtJSON(t, map[string]any{"id": seed.activities["public"]})),
-		agent.Call("search_memories", "{}"),
-		agent.Call("get_memory", wtJSON(t, map[string]any{"id": seed.memories["public"]})),
-		agent.Call("get_memory_evidence", wtJSON(t, map[string]any{"id": seed.memories["public"]})),
-		agent.Call("get_memory_evidence", wtJSON(t, map[string]any{"id": "a:" + seed.activities["public"]})),
+		toolloop.Call("search_activities", "{}"),
+		toolloop.Call("get_activity", wtJSON(t, map[string]any{"id": seed.activities["public"]})),
+		toolloop.Call("search_memories", "{}"),
+		toolloop.Call("get_memory", wtJSON(t, map[string]any{"id": seed.memories["public"]})),
+		toolloop.Call("get_memory_evidence", wtJSON(t, map[string]any{"id": seed.memories["public"]})),
+		toolloop.Call("get_memory_evidence", wtJSON(t, map[string]any{"id": "a:" + seed.activities["public"]})),
 	)
 	for _, result := range results {
-		if result.Outcome != agent.OutcomeToolError {
+		if result.Outcome != toolloop.OutcomeToolError {
 			t.Errorf("outcome = %v: %s", result.Outcome, result.Text)
 		}
 		if !wtContains(result.Text, "授权") {
@@ -259,7 +259,7 @@ func TestAccessAndPrivacy_theEngineReadsEverythingButL4AndTheLedgerFollows(t *te
 			if got := other.call("get_memory", map[string]any{"id": seed.memories["prohibited"]}); got.Text != missingMemory.Text {
 				t.Errorf("hidden memory = %s, missing = %s", got.Text, missingMemory.Text)
 			}
-			if got := other.call("get_memory_evidence", map[string]any{"id": seed.memories["prohibited"]}); got.Outcome != agent.OutcomeToolError {
+			if got := other.call("get_memory_evidence", map[string]any{"id": seed.memories["prohibited"]}); got.Outcome != toolloop.OutcomeToolError {
 				t.Errorf("evidence of a hidden memory = %v: %s", got.Outcome, got.Text)
 			}
 			wtDisclosureIs(t, other.ledger, wtL1, false)
@@ -302,7 +302,7 @@ func TestAccessAndPrivacy_searchFiltersAndPages(t *testing.T) {
 	if !wtContains(ranged.Text, "活动 personal") || wtContains(ranged.Text, "活动 sensitive") || wtContains(ranged.Text, "活动 public") {
 		t.Errorf("ranged = %s", ranged.Text)
 	}
-	if got := session.call("search_activities", map[string]any{"from": "明天"}); got.Outcome != agent.OutcomeToolError {
+	if got := session.call("search_activities", map[string]any{"from": "明天"}); got.Outcome != toolloop.OutcomeToolError {
 		t.Errorf("from 明天 = %v: %s", got.Outcome, got.Text)
 	}
 	if got := session.call("search_memories", map[string]any{"categories": []string{"health"}}); !wtContains(got.Text, "记忆 health") {
@@ -313,7 +313,7 @@ func TestAccessAndPrivacy_searchFiltersAndPages(t *testing.T) {
 	}
 
 	// 结果太长时在条目的边界上停，并告诉模型怎么继续。
-	first := wtCallsWithBudget(session, 220, agent.Call("search_memories", "{}"))[0]
+	first := wtCallsWithBudget(session, 220, toolloop.Call("search_memories", "{}"))[0]
 	marker := wtOffsetPattern.FindStringSubmatch(first.Text)
 	if marker == nil {
 		t.Fatalf("no offset marker: %s", first.Text)
@@ -534,23 +534,23 @@ func TestAccessAndPrivacy_theLevelCannotBeOmittedForgedOrSetAnyOtherWay(t *testi
 	// nil 对应 Swift 的 NSNull()：序列化为 null。
 	for _, bad := range []any{4, -1, 99, "1", 1.5, nil} {
 		arguments["privacy_level"] = bad
-		if got := session.call("upsert_activity", arguments); got.Outcome != agent.OutcomeInvalidArguments {
+		if got := session.call("upsert_activity", arguments); got.Outcome != toolloop.OutcomeInvalidArguments {
 			t.Errorf("privacy_level %v: outcome = %v: %s", bad, got.Outcome, got.Text)
 		}
 	}
 	delete(arguments, "privacy_level")
-	if got := session.call("upsert_activity", arguments); got.Outcome != agent.OutcomeInvalidArguments {
+	if got := session.call("upsert_activity", arguments); got.Outcome != toolloop.OutcomeInvalidArguments {
 		t.Errorf("no privacy_level: outcome = %v: %s", got.Outcome, got.Text)
 	}
 	for _, field := range []string{"privacy_basis", "origin", "author", "principal", "user_edited_at", "confirmed"} {
 		forged := wtLevelActivity(1, blocks[0], 5)
 		forged[field] = "user"
-		if got := session.call("upsert_activity", forged); got.Outcome != agent.OutcomeInvalidArguments {
+		if got := session.call("upsert_activity", forged); got.Outcome != toolloop.OutcomeInvalidArguments {
 			t.Errorf("activity %s: outcome = %v: %s", field, got.Outcome, got.Text)
 		}
 		if got := session.call("create_memory", map[string]any{
 			"category": "work", "section": "Amai", "text": "第一版发布说明已经写好", "privacy_level": 1, "evidence": []string{"o:obs-levels"}, field: "user",
-		}); got.Outcome != agent.OutcomeInvalidArguments {
+		}); got.Outcome != toolloop.OutcomeInvalidArguments {
 			t.Errorf("memory %s: outcome = %v: %s", field, got.Outcome, got.Text)
 		}
 	}
@@ -700,7 +700,7 @@ func TestAccessAndPrivacy_onlyReadableContentCanBeClassified(t *testing.T) {
 	// 还没有被用户选定的云端模型：什么都不能定级。
 	unselected := wtNewSession(t, database, wtCloud(), wtUnauthorized())
 	refused := unselected.call("classify_content", wtItems(wtItem("o:obs-new", 0), wtItem(wtBlockRef(blocks[2]), 0)))
-	if refused.Outcome != agent.OutcomeToolError {
+	if refused.Outcome != toolloop.OutcomeToolError {
 		t.Errorf("refused = %v: %s", refused.Outcome, refused.Text)
 	}
 	if got := wtBlock(t, database, "obs-new", blocks[2]); !wtLevelNil(got.PrivacyLevel) {
@@ -753,7 +753,7 @@ func TestAccessAndPrivacy_malformedItemsRejectTheWholeCall(t *testing.T) {
 	for index, items := range [][]map[string]any{
 		{wtItem("o:obs-new", 4)}, {{"ref": "o:obs-new"}}, {}, tooMany,
 	} {
-		if got := session.call("classify_content", wtItems(items...)); got.Outcome != agent.OutcomeInvalidArguments {
+		if got := session.call("classify_content", wtItems(items...)); got.Outcome != toolloop.OutcomeInvalidArguments {
 			t.Errorf("case %d: outcome = %v: %s", index, got.Outcome, got.Text)
 		}
 	}

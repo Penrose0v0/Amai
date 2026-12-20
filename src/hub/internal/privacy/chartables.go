@@ -5,7 +5,7 @@
 package privacy
 
 // 这些表是 Swift 运行时（Unicode 属性与字形簇切分）的实测结果。写成表而不是用 Go 的 unicode 包推导：
-// 两边的 Unicode 版本不同，未分配码位上的属性也不同。逐码位的核对在 internal/agent 的 TestCharacterClassesMatchReference；
+// 两边的 Unicode 版本不同，未分配码位上的属性也不同。逐码位的核对在 internal/toolloop 的 TestCharacterClassesMatchReference；
 // 这里是同一份表的副本（agent 包没有导出它们），TestCharacterTablesMatchReference 核对两边没有走样。
 
 // Foundation 的 CharacterSet.whitespacesAndNewlines（比 White_Space 多一个 U+200B）。

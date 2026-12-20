@@ -4,27 +4,27 @@ import (
 	"context"
 	"strconv"
 
-	"github.com/Penrose0v0/Amai/src/hub/internal/agent"
 	"github.com/Penrose0v0/Amai/src/hub/internal/store"
+	"github.com/Penrose0v0/Amai/src/hub/internal/toolloop"
 )
 
 // 写入类工具只负责把参数变成写入意图，校验与写入都在 Writer。名称、说明与参数 schema 与 Swift 逐字节相同
 // （它们进入 toolsDigest）。schema 用原始字符串写：行首的两个空格是 Swift 多行字符串去掉缩进之后剩下的。
 
 // stringsArgument 对应 `arguments.strings(key) ?? []`。
-func stringsArgument(arguments agent.Arguments, key string) []string {
+func stringsArgument(arguments toolloop.Arguments, key string) []string {
 	values, _ := arguments.Strings(key)
 	return values
 }
 
 // stringArgument 对应 `arguments.string(key) ?? ""`。
-func stringArgument(arguments agent.Arguments, key string) string {
+func stringArgument(arguments toolloop.Arguments, key string) string {
 	value, _ := arguments.String(key)
 	return value
 }
 
 // optionalStringArgument 对应 `arguments.string(key)`。
-func optionalStringArgument(arguments agent.Arguments, key string) *string {
+func optionalStringArgument(arguments toolloop.Arguments, key string) *string {
 	if value, ok := arguments.String(key); ok {
 		return &value
 	}
@@ -32,7 +32,7 @@ func optionalStringArgument(arguments agent.Arguments, key string) *string {
 }
 
 // levelArgument 对应 `arguments.int("privacy_level") ?? -1`。
-func levelArgument(arguments agent.Arguments, key string) int {
+func levelArgument(arguments toolloop.Arguments, key string) int {
 	return clampLevel(arguments.Int(key))
 }
 
@@ -45,10 +45,10 @@ func clampLevel(value int64, ok bool) int {
 }
 
 // newUpsertActivityTool 对应 ActivityTools 的 upsert_activity（ActivityTools.swift:99-132）。
-func newUpsertActivityTool(environment ToolEnvironment) (agent.Tool, error) {
+func newUpsertActivityTool(environment ToolEnvironment) (toolloop.Tool, error) {
 	writer := environment.Writer
 	location := toolLocation(environment)
-	return agent.NewTool(
+	return toolloop.NewTool(
 		"upsert_activity",
 		"新建或更新一条活动记录。写之前先用 search_activities 看这段时间是否已有记录：同一件事在延续，就在 id 里给出它的标识来更新（标识不变）；"+
 			"不给 id 表示新建。更新时要给出完整的新内容（时间范围、标题、摘要），不是只给变化的部分。"+
@@ -64,8 +64,8 @@ func newUpsertActivityTool(environment ToolEnvironment) (agent.Tool, error) {
   `+privacyLevelProperty+`,
   `+evidenceProperty("内容块 b:…、感知数据 o:…")+`
 }}`,
-		agent.AccessWrite,
-		func(ctx context.Context, arguments agent.Arguments, tool agent.ToolContext) (agent.Output, error) {
+		toolloop.AccessWrite,
+		func(ctx context.Context, arguments toolloop.Arguments, tool toolloop.ToolContext) (toolloop.Output, error) {
 			draft := ActivityDraft{
 				ID:    optionalStringArgument(arguments, "id"),
 				Title: stringArgument(arguments, "title"), Summary: stringArgument(arguments, "summary"),
@@ -90,7 +90,7 @@ func newUpsertActivityTool(environment ToolEnvironment) (agent.Tool, error) {
 			}
 			outcome, err := writer.UpsertActivity(ctx, draft, storePrincipal(tool.Principal))
 			if err != nil {
-				return agent.Output{}, err
+				return toolloop.Output{}, err
 			}
 			return outcome.ToolOutput(), nil
 		},

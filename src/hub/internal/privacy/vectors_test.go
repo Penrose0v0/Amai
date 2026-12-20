@@ -615,7 +615,7 @@ func TestCleanMatchesReference(t *testing.T) {
 	}
 }
 
-// chartables.go 是 internal/agent 里同名表的副本：对照 testdata/spec/agent/charclasses.json，确认没有走样。
+// chartables.go 是 internal/toolloop 里同名表的副本：对照 testdata/spec/agent/charclasses.json，确认没有走样。
 func TestCharacterTablesMatchReference(t *testing.T) {
 	raw, err := os.ReadFile("../../testdata/spec/agent/charclasses.json")
 	if err != nil {

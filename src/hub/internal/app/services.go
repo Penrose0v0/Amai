@@ -15,9 +15,9 @@ import (
 	"time"
 
 	amaiv1 "github.com/Penrose0v0/Amai/src/hub/gen/amai/v1"
-	"github.com/Penrose0v0/Amai/src/hub/internal/agentmcp"
 	"github.com/Penrose0v0/Amai/src/hub/internal/assistant"
 	"github.com/Penrose0v0/Amai/src/hub/internal/assistantrpc"
+	"github.com/Penrose0v0/Amai/src/hub/internal/claudecode"
 	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 	"github.com/Penrose0v0/Amai/src/hub/internal/llm"
 	"github.com/Penrose0v0/Amai/src/hub/internal/llm/modelconfig"
@@ -253,7 +253,7 @@ func (a *assistantHolder) modelDeps() assistantModelDeps {
 	h := a.h
 	deps := assistantModelDeps{
 		models:        modelconfig.Dependencies{Secrets: h.secrets, ChatGPT: h.chatgpt},
-		locateClaude:  func(configured string) (string, bool) { return agentmcp.Locate(configured, "") },
+		locateClaude:  func(configured string) (string, bool) { return claudecode.Locate(configured, "") },
 		claudeWorkdir: filepath.Join(h.cfg.DataDir, claudeWorkDirectory),
 		testModel:     h.cfg.AssistantModel,
 	}
@@ -300,7 +300,7 @@ func selectAssistantModel(ctx context.Context, settings store.HubSettings, deps 
 			return nil, failedModel("tool_not_found", configured, "claude not found")
 		}
 		model := strings.Trim(choice.Source.ClaudeCodeModel, " \t")
-		return agentmcp.NewClaudeCodeClient(path, model, deps.claudeWorkdir), nil
+		return claudecode.NewClaudeCodeClient(path, model, deps.claudeWorkdir), nil
 	default:
 		selection, err := modelconfig.Select(choice.Source, deps.models)
 		if err != nil {

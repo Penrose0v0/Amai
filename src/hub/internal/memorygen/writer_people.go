@@ -7,9 +7,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/Penrose0v0/Amai/src/hub/internal/agent"
 	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 	"github.com/Penrose0v0/Amai/src/hub/internal/store"
+	"github.com/Penrose0v0/Amai/src/hub/internal/toolloop"
 )
 
 // 人物档案的写入（ADR-0016）：新建、修改、关联记忆、解除关联、提出合并建议。对应 MemoryWriter+People.swift。
@@ -59,7 +59,7 @@ var personAttributeKeys = []string{
 
 // CreatePerson 对应 createPerson（MemoryWriter+People.swift:77-154）。
 func (w *Writer) CreatePerson(ctx context.Context, draft PersonDraft, principal domain.Principal) (WriteOutcome, error) {
-	target := agent.WriteTarget{Kind: "person", Operation: "create"}
+	target := toolloop.WriteTarget{Kind: "person", Operation: "create"}
 	return w.perform(ctx, target, func(ctx context.Context) (commitFunc, error) {
 		level, err := w.declaredLevel(draft.PrivacyLevel)
 		if err != nil {
@@ -170,7 +170,7 @@ func (w *Writer) CreatePerson(ctx context.Context, draft PersonDraft, principal 
 				note = "已关联 " + strconv.Itoa(len(linked)) + " 条记忆。"
 			}
 			return committed{
-				target:  agent.WriteTarget{Kind: "person", ID: person.ID, Operation: "create"},
+				target:  toolloop.WriteTarget{Kind: "person", ID: person.ID, Operation: "create"},
 				message: "已新建人物 [p:" + person.ID + "]（" + person.DisplayName + "）。" + note + personLevelNote(level, person.PrivacyLevel),
 				effects: []effect{{kind: effectPersonCreated}},
 			}, nil
@@ -182,7 +182,7 @@ func (w *Writer) CreatePerson(ctx context.Context, draft PersonDraft, principal 
 
 // UpdatePerson 对应 updatePerson（MemoryWriter+People.swift:158-210）。
 func (w *Writer) UpdatePerson(ctx context.Context, draft PersonRevisionDraft, principal domain.Principal) (WriteOutcome, error) {
-	target := agent.WriteTarget{Kind: "person", ID: draft.ID, Operation: "update"}
+	target := toolloop.WriteTarget{Kind: "person", ID: draft.ID, Operation: "update"}
 	return w.perform(ctx, target, func(ctx context.Context) (commitFunc, error) {
 		record, err := w.writablePerson(ctx, draft.ID, principal)
 		if err != nil {
@@ -277,12 +277,12 @@ func (w *Writer) UpdatePerson(ctx context.Context, draft PersonRevisionDraft, pr
 			}
 			if changed {
 				return committed{
-					target:  agent.WriteTarget{Kind: "person", ID: id, Operation: "update"},
+					target:  toolloop.WriteTarget{Kind: "person", ID: id, Operation: "update"},
 					message: "已更新人物 [p:" + id + "]。" + note,
 				}, nil
 			}
 			return committed{
-				target:  agent.WriteTarget{Kind: "person", ID: id, Operation: "link"},
+				target:  toolloop.WriteTarget{Kind: "person", ID: id, Operation: "link"},
 				message: "已为人物 [p:" + id + "] 补充依据，档案内容没有变化。",
 			}, nil
 		}, nil
@@ -294,7 +294,7 @@ func (w *Writer) UpdatePerson(ctx context.Context, draft PersonRevisionDraft, pr
 // LinkPerson 把若干条记忆关联到一个人。用户解除过的关联跳过并说明；其余的任何一条不合格时整次不写。
 // 对应 linkPerson（MemoryWriter+People.swift:215-255）。
 func (w *Writer) LinkPerson(ctx context.Context, rawPerson string, rawMemories []string, principal domain.Principal) (WriteOutcome, error) {
-	target := agent.WriteTarget{Kind: "person", ID: rawPerson, Operation: "link"}
+	target := toolloop.WriteTarget{Kind: "person", ID: rawPerson, Operation: "link"}
 	return w.perform(ctx, target, func(ctx context.Context) (commitFunc, error) {
 		person, err := w.writablePerson(ctx, rawPerson, principal)
 		if err != nil {
@@ -344,14 +344,14 @@ func (w *Writer) LinkPerson(ctx context.Context, rawPerson string, rawMemories [
 			if len(refused) > 0 {
 				message += "没有关联的：" + strings.Join(refused, "、") + "——用户亲手解除过它们与这个人的关联，不要重试。"
 			}
-			return committed{target: agent.WriteTarget{Kind: "person", ID: personID, Operation: "link"}, message: message}, nil
+			return committed{target: toolloop.WriteTarget{Kind: "person", ID: personID, Operation: "link"}, message: message}, nil
 		}, nil
 	})
 }
 
 // UnlinkPerson 对应 unlinkPerson（MemoryWriter+People.swift:257-283）。
 func (w *Writer) UnlinkPerson(ctx context.Context, rawPerson, rawMemory string, principal domain.Principal) (WriteOutcome, error) {
-	target := agent.WriteTarget{Kind: "person", ID: rawPerson, Operation: "unlink"}
+	target := toolloop.WriteTarget{Kind: "person", ID: rawPerson, Operation: "unlink"}
 	return w.perform(ctx, target, func(ctx context.Context) (commitFunc, error) {
 		person, err := w.writablePerson(ctx, rawPerson, principal)
 		if err != nil {
@@ -380,7 +380,7 @@ func (w *Writer) UnlinkPerson(ctx context.Context, rawPerson, rawMemory string, 
 				return committed{}, reject("not_linked", "["+memoryID+"] 本来就没有关联到 [p:"+personID+"]。")
 			}
 			return committed{
-				target:  agent.WriteTarget{Kind: "person", ID: personID, Operation: "unlink"},
+				target:  toolloop.WriteTarget{Kind: "person", ID: personID, Operation: "unlink"},
 				message: "已解除 [" + memoryID + "] 与 [p:" + personID + "]（" + displayName + "）的关联。记忆本身没有变化。",
 			}, nil
 		}, nil
@@ -392,7 +392,7 @@ func (w *Writer) UnlinkPerson(ctx context.Context, rawPerson, rawMemory string, 
 // ProposeMerge 提出把一份档案并入另一份。**不合并**：记下建议，等用户在界面上确认。
 // 对应 proposeMerge（MemoryWriter+People.swift:288-318）。
 func (w *Writer) ProposeMerge(ctx context.Context, rawKeep, rawMerge, rawReason string, principal domain.Principal) (WriteOutcome, error) {
-	target := agent.WriteTarget{Kind: "person", ID: rawKeep, Operation: "propose_merge"}
+	target := toolloop.WriteTarget{Kind: "person", ID: rawKeep, Operation: "propose_merge"}
 	return w.perform(ctx, target, func(ctx context.Context) (commitFunc, error) {
 		keep, err := w.writablePerson(ctx, rawKeep, principal)
 		if err != nil {
@@ -423,7 +423,7 @@ func (w *Writer) ProposeMerge(ctx context.Context, rawKeep, rawMerge, rawReason 
 				return committed{}, err
 			}
 			return committed{
-				target:  agent.WriteTarget{Kind: "person", ID: keepID, Operation: "propose_merge"},
+				target:  toolloop.WriteTarget{Kind: "person", ID: keepID, Operation: "propose_merge"},
 				message: "已记下合并建议（[p:" + mergeID + "] → [p:" + keepID + "]），等用户确认。在用户确认之前这两份档案保持独立：不要把一方的记忆改关联到另一方，新的记忆关联到你认为正确的那一份即可。",
 			}, nil
 		}, nil

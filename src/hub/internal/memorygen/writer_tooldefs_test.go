@@ -7,11 +7,11 @@ import (
 	"os"
 	"testing"
 
-	"github.com/Penrose0v0/Amai/src/hub/internal/agent"
+	"github.com/Penrose0v0/Amai/src/hub/internal/toolloop"
 )
 
 // wtWriteToolBuilders 是 11 个写入工具，按目录里的顺序。
-var wtWriteToolBuilders = []func(ToolEnvironment) (agent.Tool, error){
+var wtWriteToolBuilders = []func(ToolEnvironment) (toolloop.Tool, error){
 	newUpsertActivityTool,
 	newCreateMemoryTool, newUpdateMemoryTool, newMergeMemoriesTool, newRetireMemoryTool,
 	newCreatePersonTool, newUpdatePersonTool, newLinkPersonMemoryTool, newUnlinkPersonMemoryTool, newMergePersonTool,
@@ -45,7 +45,7 @@ func TestWriteToolDefinitionsArePinned(t *testing.T) {
 		if err != nil {
 			t.Fatalf("tool definition: %v", err)
 		}
-		if tool.Access() != agent.AccessWrite {
+		if tool.Access() != toolloop.AccessWrite {
 			t.Errorf("%s: access = %v, want write", tool.Name(), tool.Access())
 		}
 		sum := sha256.Sum256([]byte(tool.Name() + "\n" + tool.Description() + "\n" + tool.ParametersJSON()))

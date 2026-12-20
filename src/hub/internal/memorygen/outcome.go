@@ -1,6 +1,6 @@
 package memorygen
 
-import "github.com/Penrose0v0/Amai/src/hub/internal/agent"
+import "github.com/Penrose0v0/Amai/src/hub/internal/toolloop"
 
 // IncompleteReason 是一次"模型自己正常结束"的运行没有做完的原因；空表示做完了。
 // 对应 GenerationCompletion.Reason（MemoryGenerationTask.swift:25-30）。
@@ -55,14 +55,14 @@ func inputTools(mode Mode) map[string]bool {
 // assessCompletion 按这次运行逐步的工具调用来判断。只在执行器报告 completed 时有意义。
 // readTools 是工具目录里读取类工具的名字；其余的调用——写入类工具，以及目录里没有的名字——都按写入尝试算。
 // 对应 GenerationCompletion.assess（MemoryGenerationTask.swift:55-73）。
-func assessCompletion(steps []agent.StepTrace, mode Mode, readTools map[string]bool) Completion {
+func assessCompletion(steps []toolloop.StepTrace, mode Mode, readTools map[string]bool) Completion {
 	inputs := inputTools(mode)
 	readInput := false
-	var last *agent.StepToolCall
+	var last *toolloop.StepToolCall
 	for i := range steps {
 		for j := range steps[i].ToolCalls {
 			call := &steps[i].ToolCalls[j]
-			if inputs[call.Tool] && call.Outcome == agent.OutcomeOK {
+			if inputs[call.Tool] && call.Outcome == toolloop.OutcomeOK {
 				readInput = true
 			}
 			if !readTools[call.Tool] {
@@ -73,11 +73,11 @@ func assessCompletion(steps []agent.StepTrace, mode Mode, readTools map[string]b
 	if !readInput {
 		return Completion{Reason: IncompleteInputNotRead}
 	}
-	if last != nil && last.Outcome != agent.OutcomeOK {
+	if last != nil && last.Outcome != toolloop.OutcomeOK {
 		switch last.Outcome {
-		case agent.OutcomeInvalidArguments, agent.OutcomeUnknownTool:
+		case toolloop.OutcomeInvalidArguments, toolloop.OutcomeUnknownTool:
 			return Completion{Reason: IncompleteUnresolvedWrite}
-		case agent.OutcomeToolError:
+		case toolloop.OutcomeToolError:
 			if last.RejectReason != "" && unformedWriteReasons[last.RejectReason] {
 				return Completion{Reason: IncompleteUnresolvedWrite}
 			}
@@ -94,7 +94,7 @@ type Outcome struct {
 	RunID string
 	Run   Run
 	// 执行器给出的结果（状态、步数、用量、工具调用统计）。
-	Result agent.Result
+	Result toolloop.Result
 	// 被接受 / 被拒绝的写入次数（进入了 Writer 校验的那些）。
 	WritesAccepted int
 	WritesRejected int
@@ -109,12 +109,12 @@ type Outcome struct {
 
 // IsComplete 报告这次运行算不算做完：模型自己正常结束，并且不是"没读输入"或"没写成就停了"。
 func (o Outcome) IsComplete() bool {
-	return o.Result.Status() == agent.StatusCompleted && o.Completion.IsComplete()
+	return o.Result.Status() == toolloop.StatusCompleted && o.Completion.IsComplete()
 }
 
 // StatusLabel 是给日志与界面的状态名：执行器的状态；正常结束但没做完时是 `incomplete`。
 func (o Outcome) StatusLabel() string {
-	if o.Result.Status() == agent.StatusCompleted && !o.Completion.IsComplete() {
+	if o.Result.Status() == toolloop.StatusCompleted && !o.Completion.IsComplete() {
 		return "incomplete"
 	}
 	return string(o.Result.Status())

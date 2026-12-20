@@ -7,7 +7,7 @@ import (
 )
 
 // Swift 字符串操作的对应物。进入模型上下文的字符串要与 Swift 逐字节一致，所以这些细节照 Swift 的语义实现，
-// 并由 testdata/spec/assistant 的参照向量核对。字形簇工具（characters.go、chartables.go）复制自 internal/agent。
+// 并由 testdata/spec/assistant 的参照向量核对。字形簇工具（characters.go、chartables.go）复制自 internal/toolloop。
 
 // swiftLower 对应 String.lowercased()：逐码位的小写映射，U+0130 映射成两个码位。
 // （与 internal/textrules 的 lower 相同。）

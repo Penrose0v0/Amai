@@ -15,9 +15,9 @@ import (
 	"golang.org/x/text/language"
 	"golang.org/x/text/unicode/norm"
 
-	"github.com/Penrose0v0/Amai/src/hub/internal/agent"
 	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 	"github.com/Penrose0v0/Amai/src/hub/internal/store"
+	"github.com/Penrose0v0/Amai/src/hub/internal/toolloop"
 )
 
 // MARK: - 结果
@@ -39,7 +39,7 @@ func reject(code, message string) *WriteRejection {
 // WriteOutcome 是一次写入的结果。对应 MemoryWriteOutcome（MemoryWriter.swift:22-41）。
 type WriteOutcome struct {
 	// 已写入时：实际改动的对象；被拒绝时：这次调用想改动的对象。
-	Target agent.WriteTarget
+	Target toolloop.WriteTarget
 	// 已写入时给模型的说明：标识、是新建还是并入了已有的一条、实际生效的等级。
 	Message string
 	// 非 nil 表示被拒绝。
@@ -50,12 +50,12 @@ type WriteOutcome struct {
 func (o WriteOutcome) IsAccepted() bool { return o.Rejection == nil }
 
 // ToolOutput 是工具的返回值（MemoryWriter.swift:33-40）。
-func (o WriteOutcome) ToolOutput() agent.Output {
+func (o WriteOutcome) ToolOutput() toolloop.Output {
 	target := o.Target
 	if o.Rejection != nil {
-		return agent.FailureOutput("没有写入："+o.Rejection.Message, o.Rejection.Code, &target)
+		return toolloop.FailureOutput("没有写入："+o.Rejection.Message, o.Rejection.Code, &target)
 	}
-	return agent.TextOutput(o.Message, &target)
+	return toolloop.TextOutput(o.Message, &target)
 }
 
 // MARK: - 写入意图
@@ -301,7 +301,7 @@ func storeWriteLock(database *store.Store) *sync.Mutex {
 
 // committed 是提交的结果（MemoryWriter.swift:266-270）。
 type committed struct {
-	target  agent.WriteTarget
+	target  toolloop.WriteTarget
 	message string
 	effects []effect
 }
@@ -336,7 +336,7 @@ type commitFunc func(ctx context.Context) (committed, error)
 //
 // 每次进入校验的写入在审计表里恰好留下一条记录。整个过程持有写入锁。
 func (w *Writer) perform(
-	ctx context.Context, target agent.WriteTarget, prepare func(ctx context.Context) (commitFunc, error),
+	ctx context.Context, target toolloop.WriteTarget, prepare func(ctx context.Context) (commitFunc, error),
 ) (WriteOutcome, error) {
 	w.acquire()
 	defer w.release()
@@ -399,7 +399,7 @@ func (w *Writer) perform(
 	return WriteOutcome{Target: result.target, Message: result.message}, nil
 }
 
-func (w *Writer) reject(ctx context.Context, target agent.WriteTarget, rejection *WriteRejection) WriteOutcome {
+func (w *Writer) reject(ctx context.Context, target toolloop.WriteTarget, rejection *WriteRejection) WriteOutcome {
 	w.audit(ctx, target, false, rejection.Code)
 	w.rejected.Add(1)
 	w.logger.Info("write rejected", "kind", target.Kind, "operation", target.Operation, "code", rejection.Code)
@@ -426,13 +426,13 @@ func (w *Writer) apply(e effect) {
 }
 
 // audit 记一条被拒绝（或被取消、出错）的写入（MemoryWriter.swift:363-371）。
-func (w *Writer) audit(ctx context.Context, target agent.WriteTarget, accepted bool, reason string) {
+func (w *Writer) audit(ctx context.Context, target toolloop.WriteTarget, accepted bool, reason string) {
 	w.record(ctx, target, accepted, reason)
 }
 
 // record 写一条审计记录。写不进去只记日志（类型名，不含内容）：审计失败不应让已经生效的写入看起来像失败。
 // 对应 record（MemoryWriter.swift:374-380）。ctx 必须不受这次调用的取消影响。
-func (w *Writer) record(ctx context.Context, target agent.WriteTarget, accepted bool, reason string) {
+func (w *Writer) record(ctx context.Context, target toolloop.WriteTarget, accepted bool, reason string) {
 	write := store.AgentRunWrite{TargetKind: target.Kind, Operation: target.Operation, Accepted: accepted}
 	if target.ID != "" {
 		id := target.ID

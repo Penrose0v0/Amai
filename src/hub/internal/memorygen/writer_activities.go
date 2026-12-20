@@ -6,9 +6,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Penrose0v0/Amai/src/hub/internal/agent"
 	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 	"github.com/Penrose0v0/Amai/src/hub/internal/store"
+	"github.com/Penrose0v0/Amai/src/hub/internal/toolloop"
 )
 
 // 活动记录的写入：新建或更新。对应 MemoryWriter+Activities.swift。
@@ -25,7 +25,7 @@ func (w *Writer) UpsertActivity(ctx context.Context, draft ActivityDraft, princi
 	if draft.ID == nil {
 		operation = "create"
 	}
-	target := agent.WriteTarget{Kind: "activity", Operation: operation}
+	target := toolloop.WriteTarget{Kind: "activity", Operation: operation}
 	return w.perform(ctx, target, func(ctx context.Context) (commitFunc, error) {
 		if draft.Start == nil || draft.End == nil {
 			return nil, reject("invalid_time", "start 或 end 不是可识别的时间。"+timeFormatHint)
@@ -136,22 +136,22 @@ func (w *Writer) UpsertActivity(ctx context.Context, draft ActivityDraft, princi
 			switch outcome.Kind {
 			case store.ActivityCreated:
 				return committed{
-					target:  agent.WriteTarget{Kind: "activity", ID: id, Operation: "create"},
+					target:  toolloop.WriteTarget{Kind: "activity", ID: id, Operation: "create"},
 					message: "已新建活动 [a:" + id + "]。" + note + hint,
 				}, nil
 			case store.ActivityUpdated:
 				return committed{
-					target:  agent.WriteTarget{Kind: "activity", ID: id, Operation: "update"},
+					target:  toolloop.WriteTarget{Kind: "activity", ID: id, Operation: "update"},
 					message: "已更新活动 [a:" + id + "]。" + note + hint,
 				}, nil
 			case store.ActivityUnchanged:
 				return committed{
-					target:  agent.WriteTarget{Kind: "activity", ID: id, Operation: "update"},
+					target:  toolloop.WriteTarget{Kind: "activity", ID: id, Operation: "update"},
 					message: "活动 [a:" + id + "] 与已有的内容相同，没有改动。" + note + hint,
 				}, nil
 			case store.ActivityUserEditKept:
 				return committed{
-					target:  agent.WriteTarget{Kind: "activity", ID: id, Operation: "update"},
+					target:  toolloop.WriteTarget{Kind: "activity", ID: id, Operation: "update"},
 					message: "活动 [a:" + id + "] 被用户修改过：标题、摘要与分类保持用户的版本，只接受了时间范围的延长与新的证据。不要再尝试改写它。" + note + hint,
 				}, nil
 			default:

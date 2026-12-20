@@ -5,10 +5,10 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/Penrose0v0/Amai/src/hub/internal/agent"
 	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 	"github.com/Penrose0v0/Amai/src/hub/internal/store"
 	"github.com/Penrose0v0/Amai/src/hub/internal/textrules"
+	"github.com/Penrose0v0/Amai/src/hub/internal/toolloop"
 )
 
 // 长期记忆的四种写入：新建、修改、合并、撤下。对应 MemoryWriter+Memories.swift。
@@ -17,7 +17,7 @@ import (
 
 // CreateMemory 对应 createMemory（MemoryWriter+Memories.swift:11-82）。
 func (w *Writer) CreateMemory(ctx context.Context, draft MemoryDraft, principal domain.Principal) (WriteOutcome, error) {
-	target := agent.WriteTarget{Kind: "memory", Operation: "create"}
+	target := toolloop.WriteTarget{Kind: "memory", Operation: "create"}
 	return w.perform(ctx, target, func(ctx context.Context) (commitFunc, error) {
 		category, err := w.writableCategory(ctx, draft.Category, principal)
 		if err != nil {
@@ -77,7 +77,7 @@ func (w *Writer) CreateMemory(ctx context.Context, draft MemoryDraft, principal 
 					return committed{}, translating(err)
 				}
 				return committed{
-					target:  agent.WriteTarget{Kind: "memory", ID: existingID, Operation: "link"},
+					target:  toolloop.WriteTarget{Kind: "memory", ID: existingID, Operation: "link"},
 					message: "已有一条相同的记忆 [" + existingID + "]：没有新建，你给出的证据已并入它。" + hint,
 				}, nil
 			}, nil
@@ -109,12 +109,12 @@ func (w *Writer) CreateMemory(ctx context.Context, draft MemoryDraft, principal 
 			note := w.memoryLevelNote(ctx, creation.ID, level, principal)
 			if creation.AlreadyExisted {
 				return committed{
-					target:  agent.WriteTarget{Kind: "memory", ID: creation.ID, Operation: "link"},
+					target:  toolloop.WriteTarget{Kind: "memory", ID: creation.ID, Operation: "link"},
 					message: "已有一条相同的记忆 [" + creation.ID + "]：没有新建，你给出的证据已并入它。" + hint,
 				}, nil
 			}
 			result := committed{
-				target:  agent.WriteTarget{Kind: "memory", ID: creation.ID, Operation: "create"},
+				target:  toolloop.WriteTarget{Kind: "memory", ID: creation.ID, Operation: "create"},
 				message: "已新建记忆 [" + creation.ID + "]（" + category + " / " + sectionName + "）。" + note + hint,
 			}
 			if isWork {
@@ -138,7 +138,7 @@ func (w *Writer) memoryLevelNote(ctx context.Context, id string, declared domain
 
 // UpdateMemory 对应 updateMemory（MemoryWriter+Memories.swift:86-179）。
 func (w *Writer) UpdateMemory(ctx context.Context, draft MemoryRevisionDraft, principal domain.Principal) (WriteOutcome, error) {
-	target := agent.WriteTarget{Kind: "memory", ID: draft.ID, Operation: "update"}
+	target := toolloop.WriteTarget{Kind: "memory", ID: draft.ID, Operation: "update"}
 	return w.perform(ctx, target, func(ctx context.Context) (commitFunc, error) {
 		record, err := w.writableMemory(ctx, draft.ID, principal)
 		if err != nil {
@@ -273,7 +273,7 @@ func (w *Writer) UpdateMemory(ctx context.Context, draft MemoryRevisionDraft, pr
 				return committed{}, translating(err)
 			}
 			note := w.memoryLevelNote(ctx, id, level, principal)
-			result := committed{target: agent.WriteTarget{Kind: "memory", ID: id, Operation: "link"}}
+			result := committed{target: toolloop.WriteTarget{Kind: "memory", ID: id, Operation: "link"}}
 			if changed {
 				result.target.Operation = "update"
 				result.message = "已更新记忆 [" + id + "]，修改前的版本已保留。" + note + hint
@@ -309,7 +309,7 @@ func sameAttributes(a, b map[string]string) bool {
 // 要改写时另外调用 update_memory，那一次照常校验并要求证据。
 // 对应 mergeMemories（MemoryWriter+Memories.swift:186-218）。
 func (w *Writer) MergeMemories(ctx context.Context, keeping string, merging []string, principal domain.Principal) (WriteOutcome, error) {
-	target := agent.WriteTarget{Kind: "memory", ID: keeping, Operation: "merge"}
+	target := toolloop.WriteTarget{Kind: "memory", ID: keeping, Operation: "merge"}
 	return w.perform(ctx, target, func(ctx context.Context) (commitFunc, error) {
 		valid := len(merging) > 0
 		for i, id := range merging {
@@ -366,7 +366,7 @@ func (w *Writer) MergeMemories(ctx context.Context, keeping string, merging []st
 				return committed{}, translating(err)
 			}
 			return committed{
-				target:  agent.WriteTarget{Kind: "memory", ID: keptID, Operation: "merge"},
+				target:  toolloop.WriteTarget{Kind: "memory", ID: keptID, Operation: "merge"},
 				message: "已把 " + strings.Join(labels, "、") + " 并入 [" + keptID + "]：证据已合在一起，保留的那条文字没有变。需要改写文字时再调用 update_memory。",
 				effects: []effect{{kind: effectRemoved, category: category, count: len(otherIDs)}},
 			}, nil
@@ -388,7 +388,7 @@ func sameOptionalString(a, b *string) bool {
 // 旧实现还要求写明原因并记入"变更记录"；新库的历史版本里没有放原因的地方，所以这里不要求。
 // 对应 retireMemory（MemoryWriter+Memories.swift:225-254）。
 func (w *Writer) RetireMemory(ctx context.Context, id string, evidence []string, principal domain.Principal) (WriteOutcome, error) {
-	target := agent.WriteTarget{Kind: "memory", ID: id, Operation: "retire"}
+	target := toolloop.WriteTarget{Kind: "memory", ID: id, Operation: "retire"}
 	return w.perform(ctx, target, func(ctx context.Context) (commitFunc, error) {
 		record, err := w.writableMemory(ctx, id, principal)
 		if err != nil {
@@ -420,7 +420,7 @@ func (w *Writer) RetireMemory(ctx context.Context, id string, evidence []string,
 				return committed{}, translating(err)
 			}
 			return committed{
-				target:  agent.WriteTarget{Kind: "memory", ID: memoryID, Operation: "retire"},
+				target:  toolloop.WriteTarget{Kind: "memory", ID: memoryID, Operation: "retire"},
 				message: "已撤下记忆 [" + memoryID + "]。它的内容与历史仍然保留，用户可以恢复。",
 				effects: []effect{{kind: effectRemoved, category: category, count: 1}},
 			}, nil

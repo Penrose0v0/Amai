@@ -3,8 +3,8 @@ package memorygen
 import (
 	"time"
 
-	"github.com/Penrose0v0/Amai/src/hub/internal/agent"
 	"github.com/Penrose0v0/Amai/src/hub/internal/store"
+	"github.com/Penrose0v0/Amai/src/hub/internal/toolloop"
 )
 
 // ToolEnvironment 是一次运行里各组工具共用的东西：同一个数据库、同一份读取记录、同一个 Writer。
@@ -26,7 +26,7 @@ type ToolEnvironment struct {
 
 // toolBuilders 是工具目录，按模型看到的顺序（GenerationTools.standardGroups，GenerationTools.swift:42-49；
 // 各组内部的顺序见各自的 make）。顺序是契约的一部分：模型看到的顺序与 toolsDigest 都依赖它。
-var toolBuilders = []func(ToolEnvironment) (agent.Tool, error){
+var toolBuilders = []func(ToolEnvironment) (toolloop.Tool, error){
 	// OverviewTools
 	newGetPerceptionOverviewTool,
 	// ObservationTools
@@ -67,17 +67,17 @@ var IdentificationToolNames = map[string]bool{
 
 // NewCatalog 建一次运行的工具目录。only 非 nil 时只保留这些名字的工具（"识别人物"运行）。
 // 对应 GenerationTools.catalog（GenerationTools.swift:60-67）。返回的错误是 agent.DefinitionError（编程错误）。
-func NewCatalog(environment ToolEnvironment, only map[string]bool) (agent.Catalog, error) {
-	tools := make([]agent.Tool, 0, len(toolBuilders))
+func NewCatalog(environment ToolEnvironment, only map[string]bool) (toolloop.Catalog, error) {
+	tools := make([]toolloop.Tool, 0, len(toolBuilders))
 	for _, build := range toolBuilders {
 		tool, err := build(environment)
 		if err != nil {
-			return agent.Catalog{}, err
+			return toolloop.Catalog{}, err
 		}
 		if only != nil && !only[tool.Name()] {
 			continue
 		}
 		tools = append(tools, tool)
 	}
-	return agent.NewCatalog(tools...)
+	return toolloop.NewCatalog(tools...)
 }

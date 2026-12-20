@@ -6,23 +6,23 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/Penrose0v0/Amai/src/hub/internal/agent"
-	"github.com/Penrose0v0/Amai/src/hub/internal/agentmcp"
+	"github.com/Penrose0v0/Amai/src/hub/internal/claudecode"
 	"github.com/Penrose0v0/Amai/src/hub/internal/llm"
 	"github.com/Penrose0v0/Amai/src/hub/internal/llm/llmtest"
 	"github.com/Penrose0v0/Amai/src/hub/internal/llm/modelconfig"
 	"github.com/Penrose0v0/Amai/src/hub/internal/secrets"
+	"github.com/Penrose0v0/Amai/src/hub/internal/toolloop"
 )
 
 // 引擎工厂与"云端引擎只有确认过才运行"。对应 Sources/Amai/MemoryGenerationEngine.swift（Swift 没有单独的测试）。
 // 不构造任何会真的发出请求的调用：只看选出的执行器与主体。
 
 func TestEngine_cloudEnginesRunOnlyWhenConfirmed(t *testing.T) {
-	local := sgScripted(func(context.Context, int, []agent.Invocation) agent.Action { return agent.FinishWith("") })
+	local := sgScripted(func(context.Context, int, []toolloop.Invocation) toolloop.Action { return toolloop.FinishWith("") })
 	cloudConfig := sgExecutorConfig()
 	cloudConfig.PrincipalName = "anthropic:claude-sonnet-5-5"
 	cloudConfig.SendsDataOffDevice = true
-	cloud := agent.NewScriptedExecutor(cloudConfig, func(context.Context, int, []agent.Invocation) agent.Action { return agent.FinishWith("") })
+	cloud := toolloop.NewScriptedExecutor(cloudConfig, func(context.Context, int, []toolloop.Invocation) toolloop.Action { return toolloop.FinishWith("") })
 
 	// 本机引擎不需要确认。
 	if engine := AgentEngine(local).Confirmed(""); engine.IsFallback() {
@@ -116,7 +116,7 @@ func TestEngine_factoryPicksTheExecutorForEachSource(t *testing.T) {
 		t.Fatalf("engine = %+v", engine)
 	}
 	engine = factory.Engine(wtCtx, config, "claude-code:sonnet")
-	claude, isClaude := engine.Executor.(*agentmcp.ClaudeCodeExecutor)
+	claude, isClaude := engine.Executor.(*claudecode.ClaudeCodeExecutor)
 	if !isClaude || claude.Executable != executable || claude.Model != "sonnet" || claude.PrincipalName() != "claude-code:sonnet" {
 		t.Fatalf("engine = %+v", engine)
 	}
@@ -126,7 +126,7 @@ func TestEngine_factoryPicksTheExecutorForEachSource(t *testing.T) {
 func TestEngine_modelFailureOfMatchesTheRecordedError(t *testing.T) {
 	recorder := &ModelFailureRecorder{}
 	recorder.note(&llm.CallError{Kind: llm.KindRateLimited, StatusCode: 429})
-	failed := agent.Record{Status: agent.StatusFailed, Failure: agent.FailureModelError, ErrorType: "CallError"}
+	failed := toolloop.Record{Status: toolloop.StatusFailed, Failure: toolloop.FailureModelError, ErrorType: "CallError"}
 	if category, transient := modelFailureOf(failed, recorder); category != "rate_limited" || transient == nil || !*transient {
 		t.Fatalf("got %q %v", category, transient)
 	}
@@ -136,13 +136,13 @@ func TestEngine_modelFailureOfMatchesTheRecordedError(t *testing.T) {
 	if _, transient := modelFailureOf(other, recorder); transient != nil {
 		t.Fatalf("a stale failure was used")
 	}
-	if category, transient := modelFailureOf(agent.Record{Status: agent.StatusFailed, Failure: agent.FailureModelTimeout}, nil); category != "timeout" || !*transient {
+	if category, transient := modelFailureOf(toolloop.Record{Status: toolloop.StatusFailed, Failure: toolloop.FailureModelTimeout}, nil); category != "timeout" || !*transient {
 		t.Fatalf("timeout = %q %v", category, transient)
 	}
-	if category, transient := modelFailureOf(agent.Record{Status: agent.StatusFailed, Failure: agent.FailureModelError, ErrorType: "IncompleteStream"}, nil); category != "incomplete_stream" || !*transient {
+	if category, transient := modelFailureOf(toolloop.Record{Status: toolloop.StatusFailed, Failure: toolloop.FailureModelError, ErrorType: "IncompleteStream"}, nil); category != "incomplete_stream" || !*transient {
 		t.Fatalf("incomplete stream = %q %v", category, transient)
 	}
-	if _, transient := modelFailureOf(agent.Record{Status: agent.StatusFailed, Failure: agent.FailureInvalidToolCalls}, recorder); transient != nil {
+	if _, transient := modelFailureOf(toolloop.Record{Status: toolloop.StatusFailed, Failure: toolloop.FailureInvalidToolCalls}, recorder); transient != nil {
 		t.Fatalf("not a model failure")
 	}
 	// 取消不是模型给出的失败。
@@ -153,7 +153,7 @@ func TestEngine_modelFailureOfMatchesTheRecordedError(t *testing.T) {
 	}
 	// 引擎里的模型经过外发闸门之后仍然原样报告标识与能力。
 	model := llmtest.New(llmtest.Turns(), llmtest.WithIdentifier("cloud:x"), llmtest.OffDevice())
-	engine := NativeLoopEngine(model, "", agent.DefaultNativeLoopConfig())
+	engine := NativeLoopEngine(model, "", toolloop.DefaultNativeLoopConfig())
 	if engine.Executor.ModelIdentifier() != "cloud:x" || engine.Executor.PrincipalName() != "cloud:x" || !engine.Executor.Capabilities().SendsDataOffDevice {
 		t.Fatalf("engine = %+v", engine)
 	}

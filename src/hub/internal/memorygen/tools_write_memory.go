@@ -5,7 +5,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/Penrose0v0/Amai/src/hub/internal/agent"
+	"github.com/Penrose0v0/Amai/src/hub/internal/toolloop"
 )
 
 // 长期记忆的写入工具：create_memory、update_memory、merge_memories、retire_memory。
@@ -35,7 +35,7 @@ const factProperties = `"subject":{"type":"string","enum":["self","third_party",
 "date_type":{"type":"string","enum":["transaction","as_of"],"description":"交易日或截至日。"}`
 
 // memoryFacts 对应 MemoryTools.facts（MemoryTools.swift:32-37）。
-func memoryFacts(arguments agent.Arguments) MemoryFacts {
+func memoryFacts(arguments toolloop.Arguments) MemoryFacts {
 	return MemoryFacts{
 		Subject: optionalStringArgument(arguments, "subject"), Amount: optionalStringArgument(arguments, "amount"),
 		Currency: optionalStringArgument(arguments, "currency"), Date: optionalStringArgument(arguments, "date"),
@@ -44,10 +44,10 @@ func memoryFacts(arguments agent.Arguments) MemoryFacts {
 }
 
 // newCreateMemoryTool 对应 create_memory（MemoryTools.swift:283-324）。
-func newCreateMemoryTool(environment ToolEnvironment) (agent.Tool, error) {
+func newCreateMemoryTool(environment ToolEnvironment) (toolloop.Tool, error) {
 	writer := environment.Writer
 	limit := strconv.Itoa(environment.Policy.MaxMemoryTextLength)
-	return agent.NewTool(
+	return toolloop.NewTool(
 		"create_memory",
 		"新建一条长期记忆。写之前先用 search_memories 看是否已有同样或相关的条目：有就更新或合并，没有才新建。"+
 			"一条记忆只说一件事，是整理后的陈述，不是屏幕文字的副本；必须有证据。"+
@@ -64,8 +64,8 @@ func newCreateMemoryTool(environment ToolEnvironment) (agent.Tool, error) {
   "people":{"type":"array","maxItems":6,"items":{"type":"string","minLength":1,"maxLength":64},"description":"这条记忆涉及的人物（p:…），只列已有档案、你确定是同一个人的。"},
   `+factProperties+`
 }}`,
-		agent.AccessWrite,
-		func(ctx context.Context, arguments agent.Arguments, tool agent.ToolContext) (agent.Output, error) {
+		toolloop.AccessWrite,
+		func(ctx context.Context, arguments toolloop.Arguments, tool toolloop.ToolContext) (toolloop.Output, error) {
 			principal := storePrincipal(tool.Principal)
 			draft := MemoryDraft{
 				Category: stringArgument(arguments, "category"), Section: stringArgument(arguments, "section"),
@@ -74,7 +74,7 @@ func newCreateMemoryTool(environment ToolEnvironment) (agent.Tool, error) {
 			}
 			outcome, err := writer.CreateMemory(ctx, draft, principal)
 			if err != nil {
-				return agent.Output{}, err
+				return toolloop.Output{}, err
 			}
 			// 记忆写好之后再关联人物：各是一次独立的、单独审计的写入；关联被拒绝不影响已经写下的记忆。
 			people := stringsArgument(arguments, "people")
@@ -85,7 +85,7 @@ func newCreateMemoryTool(environment ToolEnvironment) (agent.Tool, error) {
 			for _, person := range people {
 				linked, err := writer.LinkPerson(ctx, person, []string{outcome.Target.ID}, principal)
 				if err != nil {
-					return agent.Output{}, err
+					return toolloop.Output{}, err
 				}
 				if linked.IsAccepted() {
 					notes = append(notes, linked.Message)
@@ -94,16 +94,16 @@ func newCreateMemoryTool(environment ToolEnvironment) (agent.Tool, error) {
 				}
 			}
 			target := outcome.Target
-			return agent.TextOutput(strings.Join(notes, "\n"), &target), nil
+			return toolloop.TextOutput(strings.Join(notes, "\n"), &target), nil
 		},
 	)
 }
 
 // newUpdateMemoryTool 对应 update_memory（MemoryTools.swift:325-350）。
-func newUpdateMemoryTool(environment ToolEnvironment) (agent.Tool, error) {
+func newUpdateMemoryTool(environment ToolEnvironment) (toolloop.Tool, error) {
 	writer := environment.Writer
 	limit := strconv.Itoa(environment.Policy.MaxMemoryTextLength)
-	return agent.NewTool(
+	return toolloop.NewTool(
 		"update_memory",
 		"修改一条已有的长期记忆：改写文字、换小节，或者只补充证据。没有给出的部分保持不变；修改前的版本会保留。"+
 			"改写文字时必须给出支持新说法的证据，并在文字里写明变化（例如\"原计划 X，11 月 20 日改为 Y\"）。"+
@@ -116,8 +116,8 @@ func newUpdateMemoryTool(environment ToolEnvironment) (agent.Tool, error) {
   `+evidenceProperty("内容块 b:…、感知数据 o:…、活动记录 a:…")+`,
   `+factProperties+`
 }}`,
-		agent.AccessWrite,
-		func(ctx context.Context, arguments agent.Arguments, tool agent.ToolContext) (agent.Output, error) {
+		toolloop.AccessWrite,
+		func(ctx context.Context, arguments toolloop.Arguments, tool toolloop.ToolContext) (toolloop.Output, error) {
 			draft := MemoryRevisionDraft{
 				ID: writeMemoryID(stringArgument(arguments, "id")), Text: optionalStringArgument(arguments, "text"),
 				Section:      optionalStringArgument(arguments, "section"),
@@ -126,7 +126,7 @@ func newUpdateMemoryTool(environment ToolEnvironment) (agent.Tool, error) {
 			}
 			outcome, err := writer.UpdateMemory(ctx, draft, storePrincipal(tool.Principal))
 			if err != nil {
-				return agent.Output{}, err
+				return toolloop.Output{}, err
 			}
 			return outcome.ToolOutput(), nil
 		},
@@ -134,9 +134,9 @@ func newUpdateMemoryTool(environment ToolEnvironment) (agent.Tool, error) {
 }
 
 // newMergeMemoriesTool 对应 merge_memories（MemoryTools.swift:351-370）。
-func newMergeMemoriesTool(environment ToolEnvironment) (agent.Tool, error) {
+func newMergeMemoriesTool(environment ToolEnvironment) (toolloop.Tool, error) {
 	writer := environment.Writer
-	return agent.NewTool(
+	return toolloop.NewTool(
 		"merge_memories",
 		"合并说同一件事的几条记忆：保留 keep，把 merge 里的并入它（证据合在一起，被并入的不再单独出现）。"+
 			"只能合并同一分区、同一小节里的记忆；保留的那条文字不变，需要改写时之后再调用 update_memory。"+
@@ -145,8 +145,8 @@ func newMergeMemoriesTool(environment ToolEnvironment) (agent.Tool, error) {
   "keep":{"type":"string","minLength":1,"maxLength":64,"description":"保留的那条记忆的标识。"},
   "merge":{"type":"array","minItems":1,"maxItems":10,"items":{"type":"string","minLength":1,"maxLength":64},"description":"并入 keep 的记忆的标识。"}
 }}`,
-		agent.AccessWrite,
-		func(ctx context.Context, arguments agent.Arguments, tool agent.ToolContext) (agent.Output, error) {
+		toolloop.AccessWrite,
+		func(ctx context.Context, arguments toolloop.Arguments, tool toolloop.ToolContext) (toolloop.Output, error) {
 			raws := stringsArgument(arguments, "merge")
 			merging := make([]string, len(raws))
 			for i, raw := range raws {
@@ -154,7 +154,7 @@ func newMergeMemoriesTool(environment ToolEnvironment) (agent.Tool, error) {
 			}
 			outcome, err := writer.MergeMemories(ctx, writeMemoryID(stringArgument(arguments, "keep")), merging, storePrincipal(tool.Principal))
 			if err != nil {
-				return agent.Output{}, err
+				return toolloop.Output{}, err
 			}
 			return outcome.ToolOutput(), nil
 		},
@@ -162,9 +162,9 @@ func newMergeMemoriesTool(environment ToolEnvironment) (agent.Tool, error) {
 }
 
 // newRetireMemoryTool 对应 retire_memory（MemoryTools.swift:371-389）。
-func newRetireMemoryTool(environment ToolEnvironment) (agent.Tool, error) {
+func newRetireMemoryTool(environment ToolEnvironment) (toolloop.Tool, error) {
 	writer := environment.Writer
-	return agent.NewTool(
+	return toolloop.NewTool(
 		"retire_memory",
 		"撤下一条已经不成立的长期记忆（内容与历史保留，用户可以恢复）。必须给出说明它不再成立的证据。"+
 			"只是有了新进展时应当用 update_memory 更新，而不是撤下。用户创建、修改或确认过的记忆不能撤下。"+
@@ -173,13 +173,13 @@ func newRetireMemoryTool(environment ToolEnvironment) (agent.Tool, error) {
   "id":{"type":"string","minLength":1,"maxLength":64,"description":"记忆的标识（m-…）。"},
   `+evidenceProperty("内容块 b:…、感知数据 o:…、活动记录 a:…")+`
 }}`,
-		agent.AccessWrite,
-		func(ctx context.Context, arguments agent.Arguments, tool agent.ToolContext) (agent.Output, error) {
+		toolloop.AccessWrite,
+		func(ctx context.Context, arguments toolloop.Arguments, tool toolloop.ToolContext) (toolloop.Output, error) {
 			outcome, err := writer.RetireMemory(
 				ctx, writeMemoryID(stringArgument(arguments, "id")), stringsArgument(arguments, "evidence"), storePrincipal(tool.Principal),
 			)
 			if err != nil {
-				return agent.Output{}, err
+				return toolloop.Output{}, err
 			}
 			return outcome.ToolOutput(), nil
 		},
@@ -187,10 +187,10 @@ func newRetireMemoryTool(environment ToolEnvironment) (agent.Tool, error) {
 }
 
 // newClassifyContentTool 是给感知数据定级的工具。对应 ClassificationTools（MemoryTools.swift:418-450）。
-func newClassifyContentTool(environment ToolEnvironment) (agent.Tool, error) {
+func newClassifyContentTool(environment ToolEnvironment) (toolloop.Tool, error) {
 	writer := environment.Writer
 	limit := strconv.Itoa(environment.Policy.MaxClassificationsPerCall)
-	return agent.NewTool(
+	return toolloop.NewTool(
 		"classify_content",
 		"给你读到的感知数据定隐私等级（0–3，见系统说明）。"+
 			"ref 是内容块（b:数字），或一条感知数据（o:标识，表示它的应用与窗口标题）。"+
@@ -202,8 +202,8 @@ func newClassifyContentTool(environment ToolEnvironment) (agent.Tool, error) {
     "level":{"type":"integer","minimum":0,"maximum":3,"description":"0–3，含义见工具说明。"}
   }}}
 }}`,
-		agent.AccessWrite,
-		func(ctx context.Context, arguments agent.Arguments, tool agent.ToolContext) (agent.Output, error) {
+		toolloop.AccessWrite,
+		func(ctx context.Context, arguments toolloop.Arguments, tool toolloop.ToolContext) (toolloop.Output, error) {
 			var items []ClassificationItem
 			if value, ok := arguments.Get("items"); ok {
 				values, _ := value.ArrayValue()
@@ -215,7 +215,7 @@ func newClassifyContentTool(environment ToolEnvironment) (agent.Tool, error) {
 			}
 			outcome, err := writer.Classify(ctx, items, storePrincipal(tool.Principal))
 			if err != nil {
-				return agent.Output{}, err
+				return toolloop.Output{}, err
 			}
 			return outcome.ToolOutput(), nil
 		},

@@ -3,7 +3,7 @@ package memorygen
 import (
 	"testing"
 
-	"github.com/Penrose0v0/Amai/src/hub/internal/agent"
+	"github.com/Penrose0v0/Amai/src/hub/internal/toolloop"
 )
 
 // TestVectorsPrompts：提示词与 Swift 逐字节相同（testdata/spec/memorygen/prompts.jsonl）。
@@ -67,7 +67,7 @@ func TestVectorsPrompts(t *testing.T) {
 			if got != r.Text {
 				failures.add("SystemPrompt(%s, %v) differs from Swift:\n got %q\nwant %q", r.Language, r.Auto, got, r.Text)
 			}
-			effective := agent.RunRequest{SystemPrompt: got}.EffectiveSystemPrompt()
+			effective := toolloop.RunRequest{SystemPrompt: got}.EffectiveSystemPrompt()
 			if len(effective) != r.EffectiveLength {
 				failures.add("effective system prompt (%s, %v): %d bytes, want %d", r.Language, r.Auto, len(effective), r.EffectiveLength)
 			}

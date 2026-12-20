@@ -11,7 +11,7 @@ import (
 	"connectrpc.com/connect"
 
 	amaiv1 "github.com/Penrose0v0/Amai/src/hub/gen/amai/v1"
-	"github.com/Penrose0v0/Amai/src/hub/internal/agentmcp"
+	"github.com/Penrose0v0/Amai/src/hub/internal/claudecode"
 	"github.com/Penrose0v0/Amai/src/hub/internal/llm"
 	"github.com/Penrose0v0/Amai/src/hub/internal/llm/chatgptplan"
 	"github.com/Penrose0v0/Amai/src/hub/internal/llm/cloudhttp"
@@ -54,7 +54,7 @@ func modelFailure(err error) *amaiv1.ModelCallFailure {
 	if errors.As(err, &call) {
 		return &amaiv1.ModelCallFailure{Kind: string(call.Kind), StatusCode: int32(call.StatusCode), Detail: cloudhttp.MessageOf(err)}
 	}
-	if errors.Is(err, agentmcp.ErrToolNotFound) {
+	if errors.Is(err, claudecode.ErrToolNotFound) {
 		return &amaiv1.ModelCallFailure{Kind: "tool_not_found"}
 	}
 	var unavailable *modelconfig.Unavailable
@@ -223,13 +223,13 @@ func (s modelAccountService) MarkChatGPTWelcomed(
 
 // DefaultClaudeCodeDetector 在本机查找 Claude Code（设置里的路径优先，否则常见位置）并读取登录状态。
 // workingDirectory 是运行 `claude` 的目录（不存在时创建）。对应 AppModel.claudeCodeStatus。
-func DefaultClaudeCodeDetector(workingDirectory string) func(ctx context.Context, configuredPath string) (agentmcp.Status, error) {
-	return func(ctx context.Context, configuredPath string) (agentmcp.Status, error) {
-		executable, ok := agentmcp.Locate(configuredPath, "")
+func DefaultClaudeCodeDetector(workingDirectory string) func(ctx context.Context, configuredPath string) (claudecode.Status, error) {
+	return func(ctx context.Context, configuredPath string) (claudecode.Status, error) {
+		executable, ok := claudecode.Locate(configuredPath, "")
 		if !ok {
-			return agentmcp.Status{}, agentmcp.ErrToolNotFound
+			return claudecode.Status{}, claudecode.ErrToolNotFound
 		}
-		return agentmcp.QueryStatus(ctx, executable, workingDirectory)
+		return claudecode.QueryStatus(ctx, executable, workingDirectory)
 	}
 }
 
@@ -249,7 +249,7 @@ func (s modelAccountService) DetectClaudeCode(
 			return nil, s.fail("DetectClaudeCode", ctx.Err())
 		}
 		failure := &amaiv1.ModelCallFailure{Kind: "local"}
-		if errors.Is(err, agentmcp.ErrToolNotFound) {
+		if errors.Is(err, claudecode.ErrToolNotFound) {
 			failure = &amaiv1.ModelCallFailure{Kind: "tool_not_found", Detail: strings.TrimSpace(req.Msg.GetConfiguredPath())}
 		}
 		return connectResponse(&amaiv1.DetectClaudeCodeResponse{Result: &amaiv1.DetectClaudeCodeResponse_Failure{Failure: failure}}), nil

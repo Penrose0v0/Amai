@@ -9,10 +9,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Penrose0v0/Amai/src/hub/internal/agent"
 	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 	"github.com/Penrose0v0/Amai/src/hub/internal/llm"
 	"github.com/Penrose0v0/Amai/src/hub/internal/store"
+	"github.com/Penrose0v0/Amai/src/hub/internal/toolloop"
 )
 
 // 记忆生成的定时运行：规划、游标、兜底时间线、失败退避、云端引擎授权的条件。
@@ -23,20 +23,20 @@ import (
 func TestScheduler_aRunThatEndsWithoutDoingTheTaskDoesNotAdvanceTheCursor(t *testing.T) {
 	clock := newSGClock(wtAt(41))
 	overview := sgOverviewCall(t)
-	runOnce := func(database *store.Store, executor agent.Executor) Tick {
+	runOnce := func(database *store.Store, executor toolloop.Executor) Tick {
 		return sgScheduler(t, database, clock, sgAgent(executor), sgOptions(func(o *SchedulerOptions) {
 			o.InitialBackfill = 24 * time.Hour
 		})).RunOnce(wtCtx)
 	}
-	write := func(evidence string) agent.ScriptedCall {
-		return agent.Call("upsert_activity", wtJSON(t, map[string]any{
+	write := func(evidence string) toolloop.ScriptedCall {
+		return toolloop.Call("upsert_activity", wtJSON(t, map[string]any{
 			"start": wtTime(5), "end": wtTime(30), "title": "写方案", "privacy_level": 1, "evidence": []string{evidence},
 		}))
 	}
 
 	// 1. 一个工具都没调用，说了一句"我接下来打算……"就结束。
 	database := sgSeeded(t, clock)
-	tick := runOnce(database, sgActions(agent.FinishWith("我将根据概览构建活动记录。")))
+	tick := runOnce(database, sgActions(toolloop.FinishWith("我将根据概览构建活动记录。")))
 	sgExpectTick(t, tick, sgAgentRun("incomplete", false))
 	run := sgLatestRun(t, database)
 	if run.Status != store.RunFailed || wtDeref(run.Error) != "task_incomplete:input_not_read" {
@@ -47,14 +47,14 @@ func TestScheduler_aRunThatEndsWithoutDoingTheTaskDoesNotAdvanceTheCursor(t *tes
 	// 2. 只查了已有的记忆，没有读这段时间的感知数据。
 	database = sgSeeded(t, clock)
 	tick = runOnce(database, sgActions(
-		agent.Calls(agent.Call("search_memories", wtJSON(t, map[string]any{"keywords": "评审"}))),
-		agent.FinishWith("没有新的内容。"),
+		toolloop.Calls(toolloop.Call("search_memories", wtJSON(t, map[string]any{"keywords": "评审"}))),
+		toolloop.FinishWith("没有新的内容。"),
 	))
 	sgExpectTick(t, tick, sgAgentRun("incomplete", false))
 
 	// 3. 读了输入，写入的证据引用写错（没写成），然后就结束了。
 	database = sgSeeded(t, clock)
-	tick = runOnce(database, sgActions(agent.Calls(overview), agent.Calls(write("obs??")), agent.FinishWith("我会换一种引用方式再试。")))
+	tick = runOnce(database, sgActions(toolloop.Calls(overview), toolloop.Calls(write("obs??")), toolloop.FinishWith("我会换一种引用方式再试。")))
 	sgExpectTick(t, tick, sgAgentRun("incomplete", false))
 	run = sgLatestRun(t, database)
 	if run.Status != store.RunFailed || wtDeref(run.Error) != "task_incomplete:unresolved_write" {
@@ -71,7 +71,7 @@ func TestScheduler_aRunThatEndsWithoutDoingTheTaskDoesNotAdvanceTheCursor(t *tes
 
 	// 4. 写错之后改对了：完成。
 	database = sgSeeded(t, clock)
-	tick = runOnce(database, sgActions(agent.Calls(overview), agent.Calls(write("obs??")), agent.Calls(write("o:obs-5")), agent.FinishWith("写了一条活动。")))
+	tick = runOnce(database, sgActions(toolloop.Calls(overview), toolloop.Calls(write("obs??")), toolloop.Calls(write("o:obs-5")), toolloop.FinishWith("写了一条活动。")))
 	sgExpectTick(t, tick, sgAgentRun("completed", true))
 
 	// 5. 读了输入，一次写入都没有：合理的"没有值得记的"，算完成。
@@ -81,7 +81,7 @@ func TestScheduler_aRunThatEndsWithoutDoingTheTaskDoesNotAdvanceTheCursor(t *tes
 
 	// 6. 写入因为"这条不该写"被拒绝（与已有的活动重叠），然后结束：也算完成。
 	database = sgSeeded(t, clock)
-	tick = runOnce(database, sgActions(agent.Calls(overview), agent.Calls(write("o:obs-5")), agent.Calls(write("o:obs-5")), agent.FinishWith("已有记录覆盖了这段时间。")))
+	tick = runOnce(database, sgActions(toolloop.Calls(overview), toolloop.Calls(write("o:obs-5")), toolloop.Calls(write("o:obs-5")), toolloop.FinishWith("已有记录覆盖了这段时间。")))
 	sgExpectTick(t, tick, sgAgentRun("completed", true))
 	audit, err := database.RunWrites(wtCtx, wtOwner, sgLatestRun(t, database).ID)
 	if err != nil || len(audit) == 0 {
@@ -137,9 +137,9 @@ func TestScheduler_onlyWhatTheAgentReadsIsClassified(t *testing.T) {
 		},
 	}
 	reader := sgActions(
-		agent.Calls(agent.Call("get_observation", `{"id":"obs-5"}`)),
-		agent.Calls(agent.Call("search_observations", `{"keywords":"第 7 行","limit":1}`)),
-		agent.FinishWith("done"),
+		toolloop.Calls(toolloop.Call("get_observation", `{"id":"obs-5"}`)),
+		toolloop.Calls(toolloop.Call("search_observations", `{"keywords":"第 7 行","limit":1}`)),
+		toolloop.FinishWith("done"),
 	)
 	sgScheduler(t, database, clock, sgAgent(reader), sgReadClassification(classification)).RunOnce(wtCtx)
 	// 读了一条、检索列出一条：只有这两条，而不是这段时间的 38 条。
@@ -160,7 +160,7 @@ func TestScheduler_onlyWhatTheAgentReadsIsClassified(t *testing.T) {
 		Observations: func(context.Context, []string) { idle.Update(func(v int) int { return v + 1 }) },
 		Blocks:       func(context.Context, []int64) { idle.Update(func(v int) int { return v + 1 }) },
 	}
-	sgScheduler(t, sgSeeded(t, clock), clock, sgAgent(sgActions(agent.FinishWith("done"))), sgReadClassification(quiet)).RunOnce(wtCtx)
+	sgScheduler(t, sgSeeded(t, clock), clock, sgAgent(sgActions(toolloop.FinishWith("done"))), sgReadClassification(quiet)).RunOnce(wtCtx)
 	if idle.Get() != 0 {
 		t.Fatalf("classified without reading")
 	}
@@ -190,8 +190,8 @@ func TestScheduler_theOverviewClassifiesOnlyTheExcerptsItShows(t *testing.T) {
 		},
 	}
 	reader := sgActions(
-		agent.Calls(agent.Call("get_perception_overview", `{"from":"2026-10-19 03:00:00","to":"2026-10-19 03:05:00","max_characters":800}`)),
-		agent.FinishWith("done"),
+		toolloop.Calls(toolloop.Call("get_perception_overview", `{"from":"2026-10-19 03:00:00","to":"2026-10-19 03:05:00","max_characters":800}`)),
+		toolloop.FinishWith("done"),
 	)
 	sgScheduler(t, database, clock, sgAgent(reader), sgReadClassification(classification)).RunOnce(wtCtx)
 	if got := len(blocks.Get()); got == 0 || got >= 41 {
@@ -293,7 +293,7 @@ func TestScheduler_transientAndPermanentModelFailuresBackOffTheSameButAreToldApa
 			database := sgSeeded(t, clock)
 			var calls atomic.Int64
 			// 默认的重试判定与次数；只是不真的等。
-			config := agent.DefaultNativeLoopConfig()
+			config := toolloop.DefaultNativeLoopConfig()
 			config.RetryBackoff = 0
 			engine := NativeLoopEngine(sgAlwaysFailing{transient: transient, calls: &calls}, "tester", config)
 			scheduler := sgScheduler(t, database, clock, func() Engine { return engine })
@@ -373,13 +373,13 @@ func TestScheduler_aRunInterruptedBySystemSleepIsNotAFailure(t *testing.T) {
 	database := sgSeeded(t, clock)
 	var asleep sgBox[time.Duration]
 	var attempts atomic.Int64
-	interrupted := sgScripted(func(_ context.Context, round int, _ []agent.Invocation) agent.Action {
+	interrupted := sgScripted(func(_ context.Context, round int, _ []toolloop.Invocation) toolloop.Action {
 		if round != 0 {
-			return agent.FinishWith("")
+			return toolloop.FinishWith("")
 		}
 		attempts.Add(1)
 		asleep.Update(func(v time.Duration) time.Duration { return v + 15*time.Minute })
-		return agent.Calls(agent.Call("delete_everything"), agent.Call("delete_everything"), agent.Call("delete_everything"))
+		return toolloop.Calls(toolloop.Call("delete_everything"), toolloop.Call("delete_everything"), toolloop.Call("delete_everything"))
 	})
 	scheduler := sgScheduler(t, database, clock, sgAgent(interrupted), sgSleep(asleep.Get))
 	sgExpectTick(t, scheduler.RunOnce(wtCtx), sgAgentRun("failed", false))
@@ -484,14 +484,14 @@ func TestScheduler_stoppingCancelsTheRunningRunWithoutAdvancingTheCursor(t *test
 	clock := newSGClock(wtAt(41))
 	database := sgSeeded(t, clock)
 	started := make(chan struct{}, 8)
-	slow := sgScripted(func(ctx context.Context, _ int, _ []agent.Invocation) agent.Action {
+	slow := sgScripted(func(ctx context.Context, _ int, _ []toolloop.Invocation) toolloop.Action {
 		started <- struct{}{}
 		select {
 		case <-ctx.Done():
 		case <-time.After(30 * time.Second):
 		}
 		// 下一轮开始时宿主发现已被取消。
-		return agent.Calls()
+		return toolloop.Calls()
 	})
 	scheduler := sgScheduler(t, database, clock, sgAgent(slow))
 	scheduler.Start(context.Background())
@@ -627,12 +627,12 @@ func TestPersonTools_identificationRunsOnDemand(t *testing.T) {
 		t.Fatal(err)
 	}
 	executor := sgActions(
-		agent.Calls(agent.Call("search_memories", wtJSON(t, map[string]any{"keywords": "林溪"}))),
-		agent.Calls(agent.Call("create_person", wtJSON(t, map[string]any{
+		toolloop.Calls(toolloop.Call("search_memories", wtJSON(t, map[string]any{"keywords": "林溪"}))),
+		toolloop.Calls(toolloop.Call("create_person", wtJSON(t, map[string]any{
 			"name": "林溪", "relationship": "研究室同学", "connection": "relationship", "privacy_level": 1,
 			"memories": []string{memory.ID},
 		}))),
-		agent.FinishWith("done"),
+		toolloop.FinishWith("done"),
 	)
 	scheduler := sgScheduler(t, database, clock, sgAgent(executor))
 	got := scheduler.IdentifyPeople(wtCtx)

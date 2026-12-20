@@ -12,17 +12,17 @@ import (
 	"math"
 	"time"
 
-	"github.com/Penrose0v0/Amai/src/hub/internal/agent"
 	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 	"github.com/Penrose0v0/Amai/src/hub/internal/store"
+	"github.com/Penrose0v0/Amai/src/hub/internal/toolloop"
 )
 
 // TaskConfig 对应 MemoryGenerationTask.Configuration（MemoryGenerationTask.swift:114-140）。
 type TaskConfig struct {
 	// 各模式的预算。**初值，待评测**（与 Swift 相同的值）。
-	IncrementalBudgets agent.Budgets
-	DayCloseBudgets    agent.Budgets
-	PeopleBudgets      agent.Budgets
+	IncrementalBudgets toolloop.Budgets
+	DayCloseBudgets    toolloop.Budgets
+	PeopleBudgets      toolloop.Budgets
 	// "识别人物"运行一次最多新建多少个人物（平常的运行见 Policy.MaxNewPeoplePerRun）。
 	MaxNewPeoplePerIdentification int
 	Policy                        Policy
@@ -36,9 +36,9 @@ type TaskConfig struct {
 // 识别人物 120 步 / 150 万 / 30 分钟；识别人物最多新建 60 人；读后分类最多等 120 秒。
 func DefaultTaskConfig() TaskConfig {
 	return TaskConfig{
-		IncrementalBudgets:            agent.NewBudgets(40, 600_000, 10*time.Minute),
-		DayCloseBudgets:               agent.NewBudgets(80, 1_500_000, 30*time.Minute),
-		PeopleBudgets:                 agent.NewBudgets(120, 1_500_000, 30*time.Minute),
+		IncrementalBudgets:            toolloop.NewBudgets(40, 600_000, 10*time.Minute),
+		DayCloseBudgets:               toolloop.NewBudgets(80, 1_500_000, 30*time.Minute),
+		PeopleBudgets:                 toolloop.NewBudgets(120, 1_500_000, 30*time.Minute),
 		MaxNewPeoplePerIdentification: 60,
 		Policy:                        DefaultPolicy(),
 		ReadClassificationDrain:       120 * time.Second,
@@ -46,7 +46,7 @@ func DefaultTaskConfig() TaskConfig {
 }
 
 // Budgets 是某种模式的预算。
-func (c TaskConfig) Budgets(mode Mode) agent.Budgets {
+func (c TaskConfig) Budgets(mode Mode) toolloop.Budgets {
 	switch mode {
 	case ModeDayClose:
 		return c.DayCloseBudgets
@@ -64,7 +64,7 @@ func (c TaskConfig) Budgets(mode Mode) agent.Budgets {
 // 按 Outcome.AdvancesCursor 决定是否推进。
 type Task struct {
 	Store    *store.Store
-	Executor agent.Executor
+	Executor toolloop.Executor
 	// ModelFailures：原生循环的模型调用失败的记录（Engine.ModelFailures）；nil 表示没有（脚本、Claude Code）。
 	// 只用于运行记录与调度器区分"重试用尽"与"不可重试"，见 ModelFailureRecorder。
 	ModelFailures *ModelFailureRecorder
@@ -108,7 +108,7 @@ func (t Task) location() *time.Location {
 //
 // 取消 = 取消 ctx：执行器以 cancelled 结束，这里照常等最后一次写入收尾、写完运行记录再返回。
 // 对应 MemoryGenerationTask.run（MemoryGenerationTask.swift:163-259）。
-func (t Task) Run(ctx context.Context, run Run, onEvent agent.EventHandler) (Outcome, error) {
+func (t Task) Run(ctx context.Context, run Run, onEvent toolloop.EventHandler) (Outcome, error) {
 	// 收尾与运行记录不受取消影响：这次调用可能正是因为被取消才走到收尾。
 	durable := context.WithoutCancel(ctx)
 	log := t.logger()
@@ -155,13 +155,13 @@ func (t Task) Run(ctx context.Context, run Run, onEvent agent.EventHandler) (Out
 	if err != nil {
 		return Outcome{}, err
 	}
-	request := agent.RunRequest{
+	request := toolloop.RunRequest{
 		SystemPrompt: SystemPrompt(t.Language, readClassifier != nil),
 		Task:         TaskPrompt(run, location),
 		Tools:        catalog,
 		Budgets:      t.Config.Budgets(run.Mode),
 		RunID:        runID,
-		Hooks:        agent.RunHooks{Logger: t.Logger},
+		Hooks:        toolloop.RunHooks{Logger: t.Logger},
 	}
 	model := t.Executor.ModelIdentifier()
 	promptDigest := sha256Hex(request.EffectiveSystemPrompt())
@@ -188,7 +188,7 @@ func (t Task) Run(ctx context.Context, run Run, onEvent agent.EventHandler) (Out
 	readTools := make(map[string]bool)
 	writeTools := make(map[string]bool)
 	for _, tool := range catalog.Tools() {
-		if tool.Access() == agent.AccessWrite {
+		if tool.Access() == toolloop.AccessWrite {
 			writeTools[tool.Name()] = true
 		} else {
 			readTools[tool.Name()] = true
@@ -209,7 +209,7 @@ func (t Task) Run(ctx context.Context, run Run, onEvent agent.EventHandler) (Out
 	read := ledger.Disclosure()
 	// 模型自己结束了，不等于任务做完了：没读输入、或者想写没写成就停下的，记为失败，游标不动。
 	var completion Completion
-	if result.Status() == agent.StatusCompleted {
+	if result.Status() == toolloop.StatusCompleted {
 		completion = assessCompletion(result.Record.StepTrace, run.Mode, readTools)
 	}
 	status := storeStatus(result.Status())
@@ -240,7 +240,7 @@ func (t Task) Run(ctx context.Context, run Run, onEvent agent.EventHandler) (Out
 		return Outcome{}, err
 	}
 	// "识别人物"不写活动，也不对应一段时间：不碰时间线上的占位。没做完的运行也不碰：那段时间还要重跑。
-	if result.Status() == agent.StatusCompleted && completion.IsComplete() && run.Mode != ModePeople {
+	if result.Status() == toolloop.StatusCompleted && completion.IsComplete() && run.Mode != ModePeople {
 		// 兜底时间线的占位：被这次运行写下的正式活动大段覆盖的，清掉；Agent 没有描述的时段保留占位。
 		// 空闲与隐私暂停的时段由规则写下（Agent 只描述在做的事）；被正式活动大段覆盖的不写。
 		// 清理失败不影响这次运行的结果。
@@ -272,10 +272,10 @@ func (t Task) Run(ctx context.Context, run Run, onEvent agent.EventHandler) (Out
 // modelFailureCategory / modelFailureTransient 来自 ModelFailureRecorder（agent.Record 还没有这两项）；
 // Swift 的 modelRetryCategories（重试按类别的计数）没有移植。
 type taskDiagnostics struct {
-	DurationSeconds float64                        `json:"durationSeconds"`
-	ToolCalls       int                            `json:"toolCalls"`
-	ToolStats       map[string]agent.ToolCallStats `json:"toolStats"`
-	ModelRetries    int                            `json:"modelRetries"`
+	DurationSeconds float64                           `json:"durationSeconds"`
+	ToolCalls       int                               `json:"toolCalls"`
+	ToolStats       map[string]toolloop.ToolCallStats `json:"toolStats"`
+	ModelRetries    int                               `json:"modelRetries"`
 	// 运行因模型调用失败而结束时：失败的类别，以及它是瞬时失败（重试用尽）还是不可重试的失败。
 	ModelFailureCategory  string `json:"modelFailureCategory,omitempty"`
 	ModelFailureTransient *bool  `json:"modelFailureTransient,omitempty"`
@@ -283,14 +283,14 @@ type taskDiagnostics struct {
 	// 命中缓存的输入 token（累计）。
 	CachedInputTokens int `json:"cachedInputTokens"`
 	// 这次运行发出的读后分类请求次数（合并后的批次）。
-	ClassificationRequests *int               `json:"classificationRequests,omitempty"`
-	Steps                  []agent.StepTrace  `json:"steps"`
-	Events                 []agent.TraceEvent `json:"events"`
+	ClassificationRequests *int                  `json:"classificationRequests,omitempty"`
+	Steps                  []toolloop.StepTrace  `json:"steps"`
+	Events                 []toolloop.TraceEvent `json:"events"`
 }
 
 // runDiagnostics 编码诊断记录；键按字典序（与 Swift 的 JSONEncoder.sortedKeys 相同的排列）。编码失败时返回 nil。
-func runDiagnostics(record agent.Record, classificationRequests *int, failureCategory string, failureTransient *bool) *string {
-	stats := make(map[string]agent.ToolCallStats)
+func runDiagnostics(record toolloop.Record, classificationRequests *int, failureCategory string, failureTransient *bool) *string {
+	stats := make(map[string]toolloop.ToolCallStats)
 	for name, stat := range record.ToolStats {
 		if stat.Calls > 0 {
 			stats[name] = stat
@@ -298,10 +298,10 @@ func runDiagnostics(record agent.Record, classificationRequests *int, failureCat
 	}
 	steps, events := record.StepTrace, record.ExecutorTrace
 	if steps == nil {
-		steps = []agent.StepTrace{}
+		steps = []toolloop.StepTrace{}
 	}
 	if events == nil {
-		events = []agent.TraceEvent{}
+		events = []toolloop.TraceEvent{}
 	}
 	value := taskDiagnostics{
 		DurationSeconds: math.Round(record.DurationSeconds*10) / 10, ToolCalls: record.ToolCalls,
@@ -400,17 +400,17 @@ func auditTarget(tool string) (kind, operation string) {
 }
 
 // storeStatus 对应 MemoryGenerationTask.storeStatus（MemoryGenerationTask.swift:323-332）。
-func storeStatus(status agent.RunStatus) store.AgentRunStatus {
+func storeStatus(status toolloop.RunStatus) store.AgentRunStatus {
 	switch status {
-	case agent.StatusCompleted:
+	case toolloop.StatusCompleted:
 		return store.RunCompleted
-	case agent.StatusMaxSteps:
+	case toolloop.StatusMaxSteps:
 		return store.RunMaxSteps
-	case agent.StatusBudget:
+	case toolloop.StatusBudget:
 		return store.RunBudget
-	case agent.StatusTimeout:
+	case toolloop.StatusTimeout:
 		return store.RunTimeout
-	case agent.StatusCancelled:
+	case toolloop.StatusCancelled:
 		return store.RunCancelled
 	default:
 		return store.RunFailed

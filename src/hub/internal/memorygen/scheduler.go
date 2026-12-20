@@ -8,8 +8,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Penrose0v0/Amai/src/hub/internal/agent"
 	"github.com/Penrose0v0/Amai/src/hub/internal/store"
+	"github.com/Penrose0v0/Amai/src/hub/internal/toolloop"
 )
 
 // 四条游标的名字（MemoryGenerationScheduler.swift:119-122）。Agent 与兜底时间线的游标分开：
@@ -25,7 +25,7 @@ const (
 // TaskRequest 是调度器要跑的一次运行：范围、执行器，以及这次运行现取的语言、时区与配置。
 type TaskRequest struct {
 	Run      Run
-	Executor agent.Executor
+	Executor toolloop.Executor
 	// ModelFailures 是引擎带的模型失败记录（Engine.ModelFailures），可以为 nil。
 	ModelFailures *ModelFailureRecorder
 	Language      Language
@@ -740,7 +740,7 @@ func (s *Scheduler) plan(ctx context.Context) (Tick, error) {
 	notOK := 0
 	for _, step := range record.StepTrace {
 		for _, call := range step.ToolCalls {
-			if call.Outcome != agent.OutcomeOK {
+			if call.Outcome != toolloop.OutcomeOK {
 				notOK++
 			}
 		}
@@ -762,7 +762,7 @@ func (s *Scheduler) plan(ctx context.Context) (Tick, error) {
 			return Tick{}, err
 		}
 		s.clearBackoff(durable, backoff)
-	case outcome.Result.Status() != agent.StatusCancelled:
+	case outcome.Result.Status() != toolloop.StatusCancelled:
 		if sleptDuringRun >= s.options.SleepTolerance {
 			// 运行期间系统睡过：没做完是被睡眠打断的（连接断了、墙钟上限在睡眠里过期），不是引擎出了问题。
 			// 不计失败、不退避；游标没动，系统醒着之后重跑同一段时间。

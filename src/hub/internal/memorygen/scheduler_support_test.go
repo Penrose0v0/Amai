@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Penrose0v0/Amai/src/hub/internal/agent"
 	"github.com/Penrose0v0/Amai/src/hub/internal/store"
+	"github.com/Penrose0v0/Amai/src/hub/internal/toolloop"
 )
 
 // 运行与调度测试的公共部分。对应 MemoryGenerationSchedulerTests 里的 Clock / Box / seeded / scheduler / finishing
@@ -144,44 +144,44 @@ func sgScheduler(t *testing.T, database *store.Store, clock *sgClock, engine fun
 	return NewScheduler(deps, schedulerOptions)
 }
 
-func sgAgent(executor agent.Executor) func() Engine {
+func sgAgent(executor toolloop.Executor) func() Engine {
 	return func() Engine { return AgentEngine(executor) }
 }
 
-func sgExecutorConfig() agent.ScriptedConfig {
-	config := agent.DefaultScriptedConfig()
+func sgExecutorConfig() toolloop.ScriptedConfig {
+	config := toolloop.DefaultScriptedConfig()
 	config.PrincipalName = "tester"
 	return config
 }
 
-func sgScripted(script agent.Script) *agent.ScriptedExecutor {
-	return agent.NewScriptedExecutor(sgExecutorConfig(), script)
+func sgScripted(script toolloop.Script) *toolloop.ScriptedExecutor {
+	return toolloop.NewScriptedExecutor(sgExecutorConfig(), script)
 }
 
-func sgActions(actions ...agent.Action) *agent.ScriptedExecutor {
-	return agent.NewScriptedExecutorWithActions(sgExecutorConfig(), actions...)
+func sgActions(actions ...toolloop.Action) *toolloop.ScriptedExecutor {
+	return toolloop.NewScriptedExecutorWithActions(sgExecutorConfig(), actions...)
 }
 
 // sgOverviewCall 读这段时间的概览（MemoryGenerationSchedulerTests 的 overview）。
-func sgOverviewCall(t *testing.T) agent.ScriptedCall {
-	return agent.Call("get_perception_overview", wtJSON(t, map[string]any{"from": wtTime(0), "to": wtTime(120)}))
+func sgOverviewCall(t *testing.T) toolloop.ScriptedCall {
+	return toolloop.Call("get_perception_overview", wtJSON(t, map[string]any{"from": wtTime(0), "to": wtTime(120)}))
 }
 
 // sgFinishing：读一遍这段时间的概览就结束，什么都不写（MemoryGenerationSchedulerTests.finishing）。
-func sgFinishing(t *testing.T, runs *atomic.Int64) *agent.ScriptedExecutor {
+func sgFinishing(t *testing.T, runs *atomic.Int64) *toolloop.ScriptedExecutor {
 	call := sgOverviewCall(t)
-	return sgScripted(func(_ context.Context, round int, _ []agent.Invocation) agent.Action {
+	return sgScripted(func(_ context.Context, round int, _ []toolloop.Invocation) toolloop.Action {
 		if round != 0 {
-			return agent.FinishWith("done")
+			return toolloop.FinishWith("done")
 		}
 		runs.Add(1)
-		return agent.Calls(call)
+		return toolloop.Calls(call)
 	})
 }
 
 // sgFailing：连续三次调用不存在的工具，以 failed(invalid_tool_calls) 结束。
-func sgFailing() *agent.ScriptedExecutor {
-	return sgActions(agent.Calls(agent.Call("delete_everything"), agent.Call("delete_everything"), agent.Call("delete_everything")))
+func sgFailing() *toolloop.ScriptedExecutor {
+	return sgActions(toolloop.Calls(toolloop.Call("delete_everything"), toolloop.Call("delete_everything"), toolloop.Call("delete_everything")))
 }
 
 func sgCursor(t *testing.T, database *store.Store, name string) *time.Time {

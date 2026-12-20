@@ -6,8 +6,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/Penrose0v0/Amai/src/hub/internal/agent"
 	"github.com/Penrose0v0/Amai/src/hub/internal/store"
+	"github.com/Penrose0v0/Amai/src/hub/internal/toolloop"
 )
 
 // 人物的读取工具（ADR-0016）：`search_person`、`get_person`。对应 PersonTools.readTools（PersonTools.swift:39-120）
@@ -32,10 +32,10 @@ const getPersonParameters = `{"type":"object","required":["id"],"properties":{
   "offset":{"type":"integer","minimum":0,"maximum":10000,"description":"从第几条关联的记忆开始，默认 0。"}
 }}`
 
-func newSearchPersonTool(environment ToolEnvironment) (agent.Tool, error) {
-	return agent.NewTool(
-		"search_person", searchPersonDescription, searchPersonParameters, agent.AccessRead,
-		func(ctx context.Context, arguments agent.Arguments, tool agent.ToolContext) (agent.Output, error) {
+func newSearchPersonTool(environment ToolEnvironment) (toolloop.Tool, error) {
+	return toolloop.NewTool(
+		"search_person", searchPersonDescription, searchPersonParameters, toolloop.AccessRead,
+		func(ctx context.Context, arguments toolloop.Arguments, tool toolloop.ToolContext) (toolloop.Output, error) {
 			query := store.NewPersonQuery()
 			query.Keywords, _ = arguments.String("query")
 			query.Match = matchArgument(arguments)
@@ -43,13 +43,13 @@ func newSearchPersonTool(environment ToolEnvironment) (agent.Tool, error) {
 			query.Offset = intArgument(arguments, "offset", 0)
 			people, err := environment.Store.SearchPeople(ctx, storePrincipal(tool.Principal), query)
 			if isAccessDenied(err) {
-				return agent.FailureOutput("当前没有读取人物档案的授权。", "access_denied", nil), nil
+				return toolloop.FailureOutput("当前没有读取人物档案的授权。", "access_denied", nil), nil
 			}
 			if err != nil {
-				return agent.Output{}, err
+				return toolloop.Output{}, err
 			}
 			if len(people) == 0 {
-				return agent.TextOutput("没有符合条件的人物。", nil), nil
+				return toolloop.TextOutput("没有符合条件的人物。", nil), nil
 			}
 			entries := make([]string, len(people))
 			for i := range people {
@@ -61,15 +61,15 @@ func newSearchPersonTool(environment ToolEnvironment) (agent.Tool, error) {
 				disclosure.Include(people[i].PrivacyLevel)
 			}
 			recordRead(environment, disclosure)
-			return agent.TextOutput(text, nil), nil
+			return toolloop.TextOutput(text, nil), nil
 		},
 	)
 }
 
-func newGetPersonTool(environment ToolEnvironment) (agent.Tool, error) {
-	return agent.NewTool(
-		"get_person", getPersonDescription, getPersonParameters, agent.AccessRead,
-		func(ctx context.Context, arguments agent.Arguments, tool agent.ToolContext) (agent.Output, error) {
+func newGetPersonTool(environment ToolEnvironment) (toolloop.Tool, error) {
+	return toolloop.NewTool(
+		"get_person", getPersonDescription, getPersonParameters, toolloop.AccessRead,
+		func(ctx context.Context, arguments toolloop.Arguments, tool toolloop.ToolContext) (toolloop.Output, error) {
 			principal := storePrincipal(tool.Principal)
 			raw, _ := arguments.String("id")
 			id := writePersonID(raw)
@@ -83,14 +83,14 @@ func newGetPersonTool(environment ToolEnvironment) (agent.Tool, error) {
 					memories, _, err = environment.Store.MemoriesOfPerson(ctx, principal, person.ID)
 				}
 				if isAccessDenied(err) {
-					return agent.FailureOutput("当前没有读取人物档案的授权。", "access_denied", nil), nil
+					return toolloop.FailureOutput("当前没有读取人物档案的授权。", "access_denied", nil), nil
 				}
 				if err != nil {
-					return agent.Output{}, err
+					return toolloop.Output{}, err
 				}
 			}
 			if person == nil {
-				return agent.FailureOutput("没有这个人物，或者你无权读取它。", "not_found", nil), nil
+				return toolloop.FailureOutput("没有这个人物，或者你无权读取它。", "not_found", nil), nil
 			}
 			disclosure := levelDisclosure(person.PrivacyLevel)
 			body := writePersonSummary(person)
@@ -129,7 +129,7 @@ func newGetPersonTool(environment ToolEnvironment) (agent.Tool, error) {
 				body += "\n关联的记忆（共 " + strconv.Itoa(len(active)) + " 条）：\n" + text
 			}
 			recordRead(environment, disclosure)
-			return agent.TextOutput(body, nil), nil
+			return toolloop.TextOutput(body, nil), nil
 		},
 	)
 }

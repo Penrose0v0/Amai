@@ -6,8 +6,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/Penrose0v0/Amai/src/hub/internal/agent"
 	"github.com/Penrose0v0/Amai/src/hub/internal/store"
+	"github.com/Penrose0v0/Amai/src/hub/internal/toolloop"
 )
 
 // 长期记忆的读取工具：`search_memories`、`get_memory`、`get_memory_evidence`。
@@ -55,10 +55,10 @@ const getMemoryEvidenceParameters = `{"type":"object","required":["id"],"propert
 // evidencePageSize 是一页最多列出的证据条数：每条都可能要读一次它指向的对象（MemoryTools.swift:274）。
 const evidencePageSize = 20
 
-func newSearchMemoriesTool(environment ToolEnvironment) (agent.Tool, error) {
-	return agent.NewTool(
-		"search_memories", searchMemoriesDescription, searchMemoriesParameters, agent.AccessRead,
-		func(ctx context.Context, arguments agent.Arguments, tool agent.ToolContext) (agent.Output, error) {
+func newSearchMemoriesTool(environment ToolEnvironment) (toolloop.Tool, error) {
+	return toolloop.NewTool(
+		"search_memories", searchMemoriesDescription, searchMemoriesParameters, toolloop.AccessRead,
+		func(ctx context.Context, arguments toolloop.Arguments, tool toolloop.ToolContext) (toolloop.Output, error) {
 			principal := storePrincipal(tool.Principal)
 			query := store.NewMemoryQuery()
 			query.Keywords, _ = arguments.String("keywords")
@@ -74,13 +74,13 @@ func newSearchMemoriesTool(environment ToolEnvironment) (agent.Tool, error) {
 			query.Offset = intArgument(arguments, "offset", 0)
 			records, err := environment.Store.SearchMemories(ctx, principal, query)
 			if isAccessDenied(err) {
-				return agent.FailureOutput("当前没有读取长期记忆的授权。", "access_denied", nil), nil
+				return toolloop.FailureOutput("当前没有读取长期记忆的授权。", "access_denied", nil), nil
 			}
 			if err != nil {
-				return agent.Output{}, err
+				return toolloop.Output{}, err
 			}
 			if len(records) == 0 {
-				return agent.TextOutput("没有符合条件的记忆。", nil), nil
+				return toolloop.TextOutput("没有符合条件的记忆。", nil), nil
 			}
 			// 关联的人物：没有读取人物档案的授权时不显示，不影响记忆的检索（Swift 的 `try?`：任何错误都按没有处理）。
 			ids := make([]string, len(records))
@@ -111,7 +111,7 @@ func newSearchMemoriesTool(environment ToolEnvironment) (agent.Tool, error) {
 					disclose(&records[i])
 				}
 				recordRead(environment, disclosure)
-				return agent.TextOutput(text, nil), nil
+				return toolloop.TextOutput(text, nil), nil
 			}
 			// 只列还没有关联人物的。翻页仍按没有过滤的位置算，所以这里自己排版，并告诉模型下一页从哪里开始。
 			var lines []string
@@ -142,28 +142,28 @@ func newSearchMemoriesTool(environment ToolEnvironment) (agent.Tool, error) {
 			if mayHaveMore {
 				lines = append(lines, "（后面可能还有：用 offset="+strconv.Itoa(next)+" 继续。）")
 			}
-			return agent.TextOutput(strings.Join(lines, "\n"), nil), nil
+			return toolloop.TextOutput(strings.Join(lines, "\n"), nil), nil
 		},
 	)
 }
 
-func newGetMemoryTool(environment ToolEnvironment) (agent.Tool, error) {
+func newGetMemoryTool(environment ToolEnvironment) (toolloop.Tool, error) {
 	location := toolLocation(environment)
-	return agent.NewTool(
-		"get_memory", getMemoryDescription, getMemoryParameters, agent.AccessRead,
-		func(ctx context.Context, arguments agent.Arguments, tool agent.ToolContext) (agent.Output, error) {
+	return toolloop.NewTool(
+		"get_memory", getMemoryDescription, getMemoryParameters, toolloop.AccessRead,
+		func(ctx context.Context, arguments toolloop.Arguments, tool toolloop.ToolContext) (toolloop.Output, error) {
 			principal := storePrincipal(tool.Principal)
 			raw, _ := arguments.String("id")
 			id := writeMemoryID(raw)
 			record, err := environment.Store.Memory(ctx, principal, id)
 			if isAccessDenied(err) {
-				return agent.FailureOutput("当前没有读取这个分区的授权。", "access_denied", nil), nil
+				return toolloop.FailureOutput("当前没有读取这个分区的授权。", "access_denied", nil), nil
 			}
 			if err != nil {
-				return agent.Output{}, err
+				return toolloop.Output{}, err
 			}
 			if record == nil {
-				return agent.FailureOutput("没有这条记忆，或者你无权读取它。", "not_found", nil), nil
+				return toolloop.FailureOutput("没有这条记忆，或者你无权读取它。", "not_found", nil), nil
 			}
 			disclosure := levelDisclosure(record.PrivacyLevel)
 			var people []store.PersonRecord
@@ -184,16 +184,16 @@ func newGetMemoryTool(environment ToolEnvironment) (agent.Tool, error) {
 			}
 			body += "\n创建：" + FormatToolTime(record.CreatedAt, location)
 			body += "\n最近修改：" + FormatToolTime(record.UpdatedAt, location)
-			return agent.TextOutput(body, nil), nil
+			return toolloop.TextOutput(body, nil), nil
 		},
 	)
 }
 
-func newGetMemoryEvidenceTool(environment ToolEnvironment) (agent.Tool, error) {
+func newGetMemoryEvidenceTool(environment ToolEnvironment) (toolloop.Tool, error) {
 	location := toolLocation(environment)
-	return agent.NewTool(
-		"get_memory_evidence", getMemoryEvidenceDescription, getMemoryEvidenceParameters, agent.AccessRead,
-		func(ctx context.Context, arguments agent.Arguments, tool agent.ToolContext) (agent.Output, error) {
+	return toolloop.NewTool(
+		"get_memory_evidence", getMemoryEvidenceDescription, getMemoryEvidenceParameters, toolloop.AccessRead,
+		func(ctx context.Context, arguments toolloop.Arguments, tool toolloop.ToolContext) (toolloop.Output, error) {
 			principal := storePrincipal(tool.Principal)
 			text, _ := arguments.String("id")
 			raw := trimWhitespace(text)
@@ -205,13 +205,13 @@ func newGetMemoryEvidenceTool(environment ToolEnvironment) (agent.Tool, error) {
 			}
 			list, err := environment.Store.Evidence(ctx, principal, source)
 			if isAccessDenied(err) {
-				return agent.FailureOutput("当前没有读取它的授权。", "access_denied", nil), nil
+				return toolloop.FailureOutput("当前没有读取它的授权。", "access_denied", nil), nil
 			}
 			if err != nil {
-				return agent.Output{}, err
+				return toolloop.Output{}, err
 			}
 			if list == nil {
-				return agent.FailureOutput("没有这条记忆或活动，或者你无权读取它。", "not_found", nil), nil
+				return toolloop.FailureOutput("没有这条记忆或活动，或者你无权读取它。", "not_found", nil), nil
 			}
 			hiddenCount := 0
 			if list.HiddenCount != nil {
@@ -222,7 +222,7 @@ func newGetMemoryEvidenceTool(environment ToolEnvironment) (agent.Tool, error) {
 				if hiddenCount > 0 {
 					hidden = "（另有 " + strconv.Itoa(hiddenCount) + " 条你无权读取。）"
 				}
-				return agent.TextOutput("它没有可以列出的证据。"+hidden, nil), nil
+				return toolloop.TextOutput("它没有可以列出的证据。"+hidden, nil), nil
 			}
 			offset := min(intArgument(arguments, "offset", 0), len(list.Links))
 			var disclosure store.Disclosure
@@ -347,7 +347,7 @@ func newGetMemoryEvidenceTool(environment ToolEnvironment) (agent.Tool, error) {
 			if hiddenCount > 0 {
 				body += "\n（另有 " + strconv.Itoa(hiddenCount) + " 条证据你无权读取。）"
 			}
-			return agent.TextOutput(body, nil), nil
+			return toolloop.TextOutput(body, nil), nil
 		},
 	)
 }

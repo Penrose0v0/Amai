@@ -4,9 +4,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Penrose0v0/Amai/src/hub/internal/agent"
 	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 	"github.com/Penrose0v0/Amai/src/hub/internal/store"
+	"github.com/Penrose0v0/Amai/src/hub/internal/toolloop"
 )
 
 // search_activities / get_activity 的直接测试。活动直接用存储层的写接口建；期望的文本照 ActivityTools.swift 推出。
@@ -103,7 +103,7 @@ func TestSearchActivities_OutputFormat(t *testing.T) {
 		"to 不是可识别的时间。请写本地时间 YYYY-MM-DD HH:MM:SS（也接受 YYYY-MM-DD）。")
 	// 云端引擎没有授权。
 	denied := h.run(true, 12_000, "search_activities", nil)
-	if denied.Outcome != agent.OutcomeToolError {
+	if denied.Outcome != toolloop.OutcomeToolError {
 		t.Errorf("outcome = %v", denied.Outcome)
 	}
 	rtExpectText(t, "denied", fixtureUnwrap(t, denied), "当前没有读取活动记录的授权。")
@@ -147,7 +147,7 @@ func TestGetActivity_OutputFormat(t *testing.T) {
 		t.Errorf("failed reads were recorded: %d", h.Ledger.Reads())
 	}
 	denied := h.run(true, 12_000, "get_activity", map[string]any{"id": seed.open})
-	if denied.Outcome != agent.OutcomeToolError {
+	if denied.Outcome != toolloop.OutcomeToolError {
 		t.Errorf("outcome = %v", denied.Outcome)
 	}
 	rtExpectText(t, "denied", fixtureUnwrap(t, denied), "当前没有读取活动记录的授权。")

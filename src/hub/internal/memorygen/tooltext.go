@@ -5,9 +5,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Penrose0v0/Amai/src/hub/internal/agent"
 	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 	"github.com/Penrose0v0/Amai/src/hub/internal/store"
+	"github.com/Penrose0v0/Amai/src/hub/internal/toolloop"
 )
 
 // 各工具共用的文字与参数片段。对应 ToolText（GenerationTools.swift:71-149）与 ObservationTools 的时间格式
@@ -52,14 +52,14 @@ func evidenceProperty(kinds string) string {
 
 // toolTime 取时间范围的一端。没有给这个参数时返回 (nil, nil)；写错时返回给模型的失败说明。
 // 对应 ToolText.time（GenerationTools.swift:120-126）。
-func toolTime(arguments agent.Arguments, key string, location *time.Location, upperBound bool) (*time.Time, *agent.Output) {
+func toolTime(arguments toolloop.Arguments, key string, location *time.Location, upperBound bool) (*time.Time, *toolloop.Output) {
 	text, ok := arguments.String(key)
 	if !ok {
 		return nil, nil
 	}
 	t, ok := ParseToolTime(text, location, upperBound)
 	if !ok {
-		failure := agent.FailureOutput(key+" 不是可识别的时间。"+timeFormatHint, "invalid_time", nil)
+		failure := toolloop.FailureOutput(key+" 不是可识别的时间。"+timeFormatHint, "invalid_time", nil)
 		return nil, &failure
 	}
 	return &t, nil
@@ -88,7 +88,7 @@ func page(entries []string, offset, limit, budget int) (text string, shown int) 
 }
 
 // storePrincipal 把宿主给的访问主体换成存储层的类型：类别只由执行器是否外发决定（agent.PrincipalOf）。
-func storePrincipal(principal agent.Principal) domain.Principal {
+func storePrincipal(principal toolloop.Principal) domain.Principal {
 	if principal.SendsDataOffDevice() {
 		return domain.CloudEngine(principal.Name())
 	}

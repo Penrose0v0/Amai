@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Penrose0v0/Amai/src/hub/internal/agent"
 	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 	"github.com/Penrose0v0/Amai/src/hub/internal/store"
+	"github.com/Penrose0v0/Amai/src/hub/internal/toolloop"
 )
 
 // 长期记忆的写入校验：create_memory、update_memory、merge_memories、retire_memory。
@@ -158,7 +158,7 @@ func TestMemoryWrite_aMemoryNeedsEvidence(t *testing.T) {
 	session.expectRejected(result, "missing_evidence")
 	// 参数里根本没有 evidence：宿主按参数定义拒绝，工具没有执行。
 	arguments := wtMerge(mwMemory("Amai 决定用 SQLite 作为主数据库"), map[string]any{"evidence": nil})
-	if outcome := session.call("create_memory", arguments).Outcome; outcome != agent.OutcomeInvalidArguments {
+	if outcome := session.call("create_memory", arguments).Outcome; outcome != toolloop.OutcomeInvalidArguments {
 		t.Errorf("no evidence argument: outcome = %v", outcome)
 	}
 	if got := wtCount(t, database).memories; got != 0 {
@@ -244,7 +244,7 @@ func TestMemoryWrite_recommendedSectionsAreEnforcedAndLocalized(t *testing.T) {
 		t.Errorf("section = %s", section)
 	}
 	// 分区只有六个：别的取值在参数校验时就被拒绝。
-	if outcome := session.call("create_memory", mwMemory("随便写点什么", mwCategory("daily"), mwSection("计划"))).Outcome; outcome != agent.OutcomeInvalidArguments {
+	if outcome := session.call("create_memory", mwMemory("随便写点什么", mwCategory("daily"), mwSection("计划"))).Outcome; outcome != toolloop.OutcomeInvalidArguments {
 		t.Errorf("daily category: outcome = %v", outcome)
 	}
 

@@ -11,9 +11,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Penrose0v0/Amai/src/hub/internal/agent"
 	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 	"github.com/Penrose0v0/Amai/src/hub/internal/store"
+	"github.com/Penrose0v0/Amai/src/hub/internal/toolloop"
 )
 
 // 写入侧测试的公共部分。对应 Tests/AmaiMemoryAgentTests/WriterTestSupport.swift。
@@ -174,7 +174,7 @@ type wtSession struct {
 	ledger   *RunReadLedger
 	evidence *RunEvidenceIndex
 	writer   *Writer
-	catalog  agent.Catalog
+	catalog  toolloop.Catalog
 	// 以用户选定的云端模型为引擎运行；否则是本机引擎。两者读得到的范围相同，区别是云端引擎要有用户选定它时写下的授权。
 	cloud bool
 }
@@ -256,15 +256,15 @@ func (s *wtSession) principal() domain.Principal {
 	return domain.OnDevice("tester")
 }
 
-func (s *wtSession) executorConfig() agent.ScriptedConfig {
-	config := agent.DefaultScriptedConfig()
+func (s *wtSession) executorConfig() toolloop.ScriptedConfig {
+	config := toolloop.DefaultScriptedConfig()
 	config.PrincipalName = "tester"
 	config.SendsDataOffDevice = s.cloud
 	return config
 }
 
-func wtBudgets() agent.Budgets {
-	budgets := agent.NewBudgets(4, 100_000, 30*time.Second)
+func wtBudgets() toolloop.Budgets {
+	budgets := toolloop.NewBudgets(4, 100_000, 30*time.Second)
 	budgets.MaxToolCalls = 200
 	budgets.MaxToolResultCharacters = 12_000
 	budgets.MaxConsecutiveInvalidToolCalls = 100
@@ -272,20 +272,20 @@ func wtBudgets() agent.Budgets {
 }
 
 // calls 在一轮里发出这些工具调用，返回各自的结果（模型会看到的样子）。
-func (s *wtSession) calls(calls ...agent.ScriptedCall) []agent.Invocation {
+func (s *wtSession) calls(calls ...toolloop.ScriptedCall) []toolloop.Invocation {
 	s.t.Helper()
-	var collected []agent.Invocation
-	executor := agent.NewScriptedExecutor(s.executorConfig(), func(_ context.Context, round int, previous []agent.Invocation) agent.Action {
+	var collected []toolloop.Invocation
+	executor := toolloop.NewScriptedExecutor(s.executorConfig(), func(_ context.Context, round int, previous []toolloop.Invocation) toolloop.Action {
 		if round == 0 {
-			return agent.Calls(calls...)
+			return toolloop.Calls(calls...)
 		}
 		collected = previous
-		return agent.FinishWith("done")
+		return toolloop.FinishWith("done")
 	})
-	result := executor.Run(wtCtx, agent.RunRequest{
-		Tools: s.catalog, Budgets: wtBudgets(), Hooks: agent.RunHooks{Logger: wtQuietLogger()},
+	result := executor.Run(wtCtx, toolloop.RunRequest{
+		Tools: s.catalog, Budgets: wtBudgets(), Hooks: toolloop.RunHooks{Logger: wtQuietLogger()},
 	}, nil)
-	if result.Status() != agent.StatusCompleted {
+	if result.Status() != toolloop.StatusCompleted {
 		s.t.Fatalf("scripted run status = %v", result.Status())
 	}
 	if len(collected) != len(calls) {
@@ -294,9 +294,9 @@ func (s *wtSession) calls(calls ...agent.ScriptedCall) []agent.Invocation {
 	return collected
 }
 
-func (s *wtSession) call(name string, arguments map[string]any) agent.Invocation {
+func (s *wtSession) call(name string, arguments map[string]any) toolloop.Invocation {
 	s.t.Helper()
-	return s.calls(agent.Call(name, wtJSON(s.t, arguments)))[0]
+	return s.calls(toolloop.Call(name, wtJSON(s.t, arguments)))[0]
 }
 
 // read 带着这次运行的访问主体读一条感知数据，并把其中可见的内容块记进证据索引：
@@ -326,9 +326,9 @@ var wtCodePattern = regexp.MustCompile(`^[a-z0-9_]{1,48}$`)
 
 // expectRejected 断言一次写入被拒绝：模型得到失败说明，审计表的最后一条是这个原因代码（并且只是代码）。
 // message 非空时还断言模型看到的是完整的这句说明。
-func (s *wtSession) expectRejected(invocation agent.Invocation, code string, message ...string) {
+func (s *wtSession) expectRejected(invocation toolloop.Invocation, code string, message ...string) {
 	s.t.Helper()
-	if invocation.Outcome != agent.OutcomeToolError {
+	if invocation.Outcome != toolloop.OutcomeToolError {
 		s.t.Errorf("outcome = %v, want tool_error (%s): %s", invocation.Outcome, code, invocation.Text)
 	}
 	if !strings.Contains(invocation.Text, "没有写入：") {
@@ -354,9 +354,9 @@ func (s *wtSession) expectRejected(invocation agent.Invocation, code string, mes
 	}
 }
 
-func (s *wtSession) expectAccepted(invocation agent.Invocation) {
+func (s *wtSession) expectAccepted(invocation toolloop.Invocation) {
 	s.t.Helper()
-	if invocation.Outcome != agent.OutcomeOK {
+	if invocation.Outcome != toolloop.OutcomeOK {
 		s.t.Errorf("outcome = %v, want ok: %s", invocation.Outcome, invocation.Text)
 	}
 	audit := s.audit()
@@ -421,7 +421,7 @@ var (
 	wtPersonIDPattern   = regexp.MustCompile(`\[p:([0-9A-F\-]{36})\]`)
 )
 
-func wtMatchID(t *testing.T, pattern *regexp.Regexp, invocation agent.Invocation) string {
+func wtMatchID(t *testing.T, pattern *regexp.Regexp, invocation toolloop.Invocation) string {
 	t.Helper()
 	match := pattern.FindStringSubmatch(invocation.Text)
 	if match == nil {
@@ -431,19 +431,19 @@ func wtMatchID(t *testing.T, pattern *regexp.Regexp, invocation agent.Invocation
 }
 
 // wtMemoryID 从工具结果里取出记忆的标识（`[m-1a2b3c4d]`）。
-func wtMemoryID(t *testing.T, invocation agent.Invocation) string {
+func wtMemoryID(t *testing.T, invocation toolloop.Invocation) string {
 	t.Helper()
 	return wtMatchID(t, wtMemoryIDPattern, invocation)
 }
 
 // wtActivityID 从工具结果里取出活动的标识（`[a:UUID]`）。
-func wtActivityID(t *testing.T, invocation agent.Invocation) string {
+func wtActivityID(t *testing.T, invocation toolloop.Invocation) string {
 	t.Helper()
 	return wtMatchID(t, wtActivityIDPattern, invocation)
 }
 
 // wtPersonID 从工具结果里取出人物的标识（`[p:UUID]`）。
-func wtPersonID(t *testing.T, invocation agent.Invocation) string {
+func wtPersonID(t *testing.T, invocation toolloop.Invocation) string {
 	t.Helper()
 	return wtMatchID(t, wtPersonIDPattern, invocation)
 }

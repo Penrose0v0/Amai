@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""把 spec/agent/charclasses.json 里的字符类别表写成 Go 源码（host/internal/agent/chartables.go）。
+"""把 spec/agent/charclasses.json 里的字符类别表写成 Go 源码（src/hub/internal/toolloop/chartables.go）。
 
-    python3 spec/agent/gen/tables.py spec/agent/charclasses.json > host/internal/agent/chartables.go && gofmt -w host/internal/agent/chartables.go
+    python3 spec/agent/gen/tables.py spec/agent/charclasses.json > src/hub/internal/toolloop/chartables.go && gofmt -w src/hub/internal/toolloop/chartables.go
 
 表的内容是 Swift 运行时的实测结果（见 main.swift）；Go 侧的测试逐码位核对这份源码与 JSON 一致。
 """

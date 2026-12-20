@@ -5,8 +5,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/Penrose0v0/Amai/src/hub/internal/agent"
 	"github.com/Penrose0v0/Amai/src/hub/internal/store"
+	"github.com/Penrose0v0/Amai/src/hub/internal/toolloop"
 )
 
 // 读取感知数据的工具：`search_observations`、`get_observation`。对应 ObservationTools.make（ObservationTools.swift:45-194）。
@@ -37,11 +37,11 @@ const getObservationParameters = `{"type":"object","required":["id"],"properties
   "offset":{"type":"integer","minimum":0,"maximum":100000,"description":"从第几个内容块开始，默认 0。"}
 }}`
 
-func newSearchObservationsTool(environment ToolEnvironment) (agent.Tool, error) {
+func newSearchObservationsTool(environment ToolEnvironment) (toolloop.Tool, error) {
 	location := toolLocation(environment)
-	return agent.NewTool(
-		"search_observations", searchObservationsDescription, searchObservationsParameters, agent.AccessRead,
-		func(ctx context.Context, arguments agent.Arguments, tool agent.ToolContext) (agent.Output, error) {
+	return toolloop.NewTool(
+		"search_observations", searchObservationsDescription, searchObservationsParameters, toolloop.AccessRead,
+		func(ctx context.Context, arguments toolloop.Arguments, tool toolloop.ToolContext) (toolloop.Output, error) {
 			query := store.NewObservationQuery()
 			query.Keywords, _ = arguments.String("keywords")
 			query.Match = matchArgument(arguments)
@@ -57,7 +57,7 @@ func newSearchObservationsTool(environment ToolEnvironment) (agent.Tool, error) 
 				date, ok := ParseToolTime(text, location, key == "to")
 				if !ok {
 					// 这里回的是参数说明里的短提示，不是 timeFormatHint：照 Swift（ObservationTools.swift:82）。
-					return agent.FailureOutput(key+" 不是可识别的时间。"+timeDescription, "invalid_time", nil), nil
+					return toolloop.FailureOutput(key+" 不是可识别的时间。"+timeDescription, "invalid_time", nil), nil
 				}
 				if key == "from" {
 					query.From = &date
@@ -67,13 +67,13 @@ func newSearchObservationsTool(environment ToolEnvironment) (agent.Tool, error) 
 			}
 			hits, err := environment.Store.SearchObservations(ctx, storePrincipal(tool.Principal), query)
 			if isAccessDenied(err) {
-				return agent.FailureOutput("当前没有读取感知数据的授权。", "access_denied", nil), nil
+				return toolloop.FailureOutput("当前没有读取感知数据的授权。", "access_denied", nil), nil
 			}
 			if err != nil {
-				return agent.Output{}, err
+				return toolloop.Output{}, err
 			}
 			if len(hits) == 0 {
-				return agent.TextOutput("没有符合条件的感知数据。", nil), nil
+				return toolloop.TextOutput("没有符合条件的感知数据。", nil), nil
 			}
 			// 与概览相同的短标识（读取时与完整标识等价）。取不到时写完整标识。
 			ids := make([]string, len(hits))
@@ -131,19 +131,19 @@ func newSearchObservationsTool(environment ToolEnvironment) (agent.Tool, error) 
 			} else if len(hits) == query.Limit {
 				lines = append(lines, "（可能还有更多：用 offset="+strconv.Itoa(query.Offset+shown)+" 继续。）")
 			}
-			return agent.TextOutput(strings.Join(lines, "\n"), nil), nil
+			return toolloop.TextOutput(strings.Join(lines, "\n"), nil), nil
 		},
 	)
 }
 
-func newGetObservationTool(environment ToolEnvironment) (agent.Tool, error) {
+func newGetObservationTool(environment ToolEnvironment) (toolloop.Tool, error) {
 	location := toolLocation(environment)
-	return agent.NewTool(
-		"get_observation", getObservationDescription, getObservationParameters, agent.AccessRead,
-		func(ctx context.Context, arguments agent.Arguments, tool agent.ToolContext) (agent.Output, error) {
+	return toolloop.NewTool(
+		"get_observation", getObservationDescription, getObservationParameters, toolloop.AccessRead,
+		func(ctx context.Context, arguments toolloop.Arguments, tool toolloop.ToolContext) (toolloop.Output, error) {
 			id, present := arguments.String("id")
 			if !present {
-				return agent.FailureOutput("缺少 id。", "invalid_arguments", nil), nil
+				return toolloop.FailureOutput("缺少 id。", "invalid_arguments", nil), nil
 			}
 			// 模型常把方括号里的前缀一起抄过来。
 			if hasCharacterPrefix(id, "o:") {
@@ -151,14 +151,14 @@ func newGetObservationTool(environment ToolEnvironment) (agent.Tool, error) {
 			}
 			detail, err := environment.Store.Observation(ctx, storePrincipal(tool.Principal), id)
 			if isAccessDenied(err) {
-				return agent.FailureOutput("当前没有读取感知数据的授权。", "access_denied", nil), nil
+				return toolloop.FailureOutput("当前没有读取感知数据的授权。", "access_denied", nil), nil
 			}
 			if err != nil {
-				return agent.Output{}, err
+				return toolloop.Output{}, err
 			}
 			if detail == nil {
 				// 不存在与无权读取对模型不可区分：两者给同一句话。
-				return agent.FailureOutput("没有这条感知数据，或者你无权读取它。", "not_found", nil), nil
+				return toolloop.FailureOutput("没有这条感知数据，或者你无权读取它。", "not_found", nil), nil
 			}
 			header := "时间：" + FormatToolTime(detail.WallTime, location)
 			if detail.AppName != nil {
@@ -236,7 +236,7 @@ func newGetObservationTool(environment ToolEnvironment) (agent.Tool, error) {
 					body += "\n（后面还有：用 offset=" + strconv.Itoa(offset+len(lines)) + " 继续。）"
 				}
 			}
-			return agent.TextOutput(body, nil), nil
+			return toolloop.TextOutput(body, nil), nil
 		},
 	)
 }

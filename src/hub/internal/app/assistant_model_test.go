@@ -13,8 +13,8 @@ import (
 
 	amaiv1 "github.com/Penrose0v0/Amai/src/hub/gen/amai/v1"
 	"github.com/Penrose0v0/Amai/src/hub/gen/amai/v1/amaiv1connect"
-	"github.com/Penrose0v0/Amai/src/hub/internal/agentmcp"
 	"github.com/Penrose0v0/Amai/src/hub/internal/assistantrpc"
+	"github.com/Penrose0v0/Amai/src/hub/internal/claudecode"
 	"github.com/Penrose0v0/Amai/src/hub/internal/llm"
 	"github.com/Penrose0v0/Amai/src/hub/internal/llm/llmtest"
 	"github.com/Penrose0v0/Amai/src/hub/internal/llm/modelconfig"
@@ -144,7 +144,7 @@ func TestAssistantModel_ClaudeCodeIsAToollessChatModel(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	client, ok := model.(*agentmcp.ClaudeCodeClient)
+	client, ok := model.(*claudecode.ClaudeCodeClient)
 	if !ok || asked != "/opt/claude" || client.Executable != "/opt/claude" || client.Model != "opus" || model.Identifier() != "claude-code:opus" ||
 		model.SupportsTools() || client.WorkingDirectory != deps.claudeWorkdir {
 		t.Fatalf("claude code client %+v", model)

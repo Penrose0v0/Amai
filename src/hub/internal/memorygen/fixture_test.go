@@ -13,9 +13,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Penrose0v0/Amai/src/hub/internal/agent"
 	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 	"github.com/Penrose0v0/Amai/src/hub/internal/store"
+	"github.com/Penrose0v0/Amai/src/hub/internal/toolloop"
 )
 
 // 记忆生成各测试文件共用的夹具，对应 Tests/AmaiMemoryAgentTests/WriterTestSupport.swift。
@@ -228,7 +228,7 @@ type testSession struct {
 	Ledger   *RunReadLedger
 	Evidence *RunEvidenceIndex
 	Writer   *Writer
-	Catalog  agent.Catalog
+	Catalog  toolloop.Catalog
 	Cloud    bool
 }
 
@@ -310,21 +310,21 @@ func (s *testSession) SkipUnlessWriteToolsReady() {
 // fixtureRunCalls 用脚本化的执行器走完整的工具调用路径：参数校验、访问主体、结果封装都是真实的。
 // 第一轮发出全部调用，第二轮收下结果并结束。maxToolCalls 为 0 时用 agent.NewBudgets 的默认值。
 func fixtureRunCalls(
-	t testing.TB, catalog agent.Catalog, cloud bool, calls []agent.ScriptedCall, resultBudget, maxToolCalls, maxInvalid int,
-) []agent.Invocation {
+	t testing.TB, catalog toolloop.Catalog, cloud bool, calls []toolloop.ScriptedCall, resultBudget, maxToolCalls, maxInvalid int,
+) []toolloop.Invocation {
 	t.Helper()
-	var collected []agent.Invocation
-	configuration := agent.DefaultScriptedConfig()
+	var collected []toolloop.Invocation
+	configuration := toolloop.DefaultScriptedConfig()
 	configuration.PrincipalName = "tester"
 	configuration.SendsDataOffDevice = cloud
-	executor := agent.NewScriptedExecutor(configuration, func(_ context.Context, round int, previous []agent.Invocation) agent.Action {
+	executor := toolloop.NewScriptedExecutor(configuration, func(_ context.Context, round int, previous []toolloop.Invocation) toolloop.Action {
 		if round == 0 {
-			return agent.Calls(calls...)
+			return toolloop.Calls(calls...)
 		}
-		collected = append([]agent.Invocation(nil), previous...)
-		return agent.FinishWith("done")
+		collected = append([]toolloop.Invocation(nil), previous...)
+		return toolloop.FinishWith("done")
 	})
-	budgets := agent.NewBudgets(4, 100_000, 30*time.Second)
+	budgets := toolloop.NewBudgets(4, 100_000, 30*time.Second)
 	if maxToolCalls > 0 {
 		budgets.MaxToolCalls = maxToolCalls
 	}
@@ -332,10 +332,10 @@ func fixtureRunCalls(
 		budgets.MaxConsecutiveInvalidToolCalls = maxInvalid
 	}
 	budgets.MaxToolResultCharacters = resultBudget
-	request := agent.RunRequest{Tools: catalog, Budgets: budgets}
+	request := toolloop.RunRequest{Tools: catalog, Budgets: budgets}
 	request.Hooks.Logger = slog.New(slog.NewTextHandler(io.Discard, nil))
 	result := executor.Run(fixtureContext, request, nil)
-	if result.Status() != agent.StatusCompleted {
+	if result.Status() != toolloop.StatusCompleted {
 		t.Errorf("run status = %v, want completed", result.Status())
 	}
 	return collected
@@ -343,18 +343,18 @@ func fixtureRunCalls(
 
 // Calls 发出一批工具调用，返回各自的结果。预算与 Swift 的 Session.calls 相同（工具调用上限 200、连续无效调用上限 100）；
 // resultBudget 是单条结果的字符上限（Swift 的默认值 12000）。
-func (s *testSession) Calls(calls []agent.ScriptedCall, resultBudget int) []agent.Invocation {
+func (s *testSession) Calls(calls []toolloop.ScriptedCall, resultBudget int) []toolloop.Invocation {
 	s.t.Helper()
 	return fixtureRunCalls(s.t, s.Catalog, s.Cloud, calls, resultBudget, 200, 100)
 }
 
 // Call 发出一次工具调用（结果上限 12000 个字符）。arguments 为 nil 时是 `{}`。
-func (s *testSession) Call(name string, arguments map[string]any) agent.Invocation {
+func (s *testSession) Call(name string, arguments map[string]any) toolloop.Invocation {
 	s.t.Helper()
 	if arguments == nil {
 		arguments = map[string]any{}
 	}
-	results := s.Calls([]agent.ScriptedCall{agent.Call(name, fixtureJSON(arguments))}, 12_000)
+	results := s.Calls([]toolloop.ScriptedCall{toolloop.Call(name, fixtureJSON(arguments))}, 12_000)
 	if len(results) != 1 {
 		s.t.Fatalf("%s: got %d results, want 1", name, len(results))
 	}
@@ -374,9 +374,9 @@ func (s *testSession) Audit() []store.AgentRunWrite {
 var fixtureRejectCodePattern = regexp.MustCompile(`^[a-z0-9_]{1,48}$`)
 
 // ExpectRejected 断言一次写入被拒绝：模型得到失败说明，审计表的最后一条是这个原因代码（并且只是代码）。
-func (s *testSession) ExpectRejected(invocation agent.Invocation, code string) {
+func (s *testSession) ExpectRejected(invocation toolloop.Invocation, code string) {
 	s.t.Helper()
-	if invocation.Outcome != agent.OutcomeToolError {
+	if invocation.Outcome != toolloop.OutcomeToolError {
 		s.t.Errorf("outcome = %v, want tool_error: %s", invocation.Outcome, invocation.Text)
 	}
 	if !strings.Contains(invocation.Text, "没有写入") {
@@ -403,9 +403,9 @@ func (s *testSession) ExpectRejected(invocation agent.Invocation, code string) {
 }
 
 // ExpectAccepted 断言一次写入被接受：审计表的最后一条是接受，没有拒绝原因。
-func (s *testSession) ExpectAccepted(invocation agent.Invocation) {
+func (s *testSession) ExpectAccepted(invocation toolloop.Invocation) {
 	s.t.Helper()
-	if invocation.Outcome != agent.OutcomeOK {
+	if invocation.Outcome != toolloop.OutcomeOK {
 		s.t.Errorf("outcome = %v, want ok: %s", invocation.Outcome, invocation.Text)
 	}
 	audit := s.Audit()
@@ -427,7 +427,7 @@ var (
 )
 
 // fixtureMemoryID 从工具结果里取出记忆的标识（`[m-1a2b3c4d]`）。对应 memoryID(in:)。
-func fixtureMemoryID(t testing.TB, invocation agent.Invocation) string {
+func fixtureMemoryID(t testing.TB, invocation toolloop.Invocation) string {
 	t.Helper()
 	match := fixtureMemoryIDPattern.FindStringSubmatch(invocation.Text)
 	if match == nil {
@@ -437,7 +437,7 @@ func fixtureMemoryID(t testing.TB, invocation agent.Invocation) string {
 }
 
 // fixtureActivityID 从工具结果里取出活动的标识（`[a:UUID]`）。对应 activityID(in:)。
-func fixtureActivityID(t testing.TB, invocation agent.Invocation) string {
+func fixtureActivityID(t testing.TB, invocation toolloop.Invocation) string {
 	t.Helper()
 	match := fixtureActivityIDPattern.FindStringSubmatch(invocation.Text)
 	if match == nil {
@@ -464,15 +464,15 @@ func fixtureCountDerived(t testing.TB, s *store.Store) fixtureDerivedCounts {
 
 // fixtureUnwrap 取出工具结果里放在"不可信数据"标记之间的正文；没有标记时测试失败。
 // 逐字节断言工具输出时用它：宿主加在标记之外的行不属于工具的输出。
-func fixtureUnwrap(t testing.TB, invocation agent.Invocation) string {
+func fixtureUnwrap(t testing.TB, invocation toolloop.Invocation) string {
 	t.Helper()
 	text := invocation.Text
-	open := strings.Index(text, agent.EnvelopeOpenMarker)
-	closing := strings.LastIndex(text, agent.EnvelopeCloseMarker)
+	open := strings.Index(text, toolloop.EnvelopeOpenMarker)
+	closing := strings.LastIndex(text, toolloop.EnvelopeCloseMarker)
 	if open < 0 || closing < open {
 		t.Fatalf("no envelope in: %s", text)
 	}
-	body := text[open+len(agent.EnvelopeOpenMarker) : closing]
+	body := text[open+len(toolloop.EnvelopeOpenMarker) : closing]
 	// 标记与正文之间各有一个换行（agent.WrapEnvelope）。
 	return strings.TrimSuffix(strings.TrimPrefix(body, "\n"), "\n")
 }

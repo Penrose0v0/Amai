@@ -4,8 +4,8 @@ import (
 	"context"
 	"strconv"
 
-	"github.com/Penrose0v0/Amai/src/hub/internal/agent"
 	"github.com/Penrose0v0/Amai/src/hub/internal/overview"
+	"github.com/Penrose0v0/Amai/src/hub/internal/toolloop"
 )
 
 // `get_perception_overview`：一段时间的非模型概览。对应 OverviewTools（OverviewTools.swift:10-66）。
@@ -31,37 +31,37 @@ var getPerceptionOverviewParameters = `{"type":"object","properties":{
   "max_characters":{"type":"integer","minimum":800,"maximum":20000,"description":"概览的长度上限，默认 ` + strconv.Itoa(overviewDefaultCharacters) + `。"}
 },"required":["from","to"]}`
 
-func newGetPerceptionOverviewTool(environment ToolEnvironment) (agent.Tool, error) {
+func newGetPerceptionOverviewTool(environment ToolEnvironment) (toolloop.Tool, error) {
 	location := toolLocation(environment)
-	return agent.NewTool(
-		"get_perception_overview", getPerceptionOverviewDescription, getPerceptionOverviewParameters, agent.AccessRead,
-		func(ctx context.Context, arguments agent.Arguments, tool agent.ToolContext) (agent.Output, error) {
+	return toolloop.NewTool(
+		"get_perception_overview", getPerceptionOverviewDescription, getPerceptionOverviewParameters, toolloop.AccessRead,
+		func(ctx context.Context, arguments toolloop.Arguments, tool toolloop.ToolContext) (toolloop.Output, error) {
 			// 这里失败时回的是参数说明里的短提示（timeDescription），不是完整的格式说明：照 Swift（OverviewTools.swift:36-41）。
 			fromText, _ := arguments.String("from")
 			from, ok := ParseToolTime(fromText, location, false)
 			if _, present := arguments.String("from"); !present || !ok {
-				return agent.FailureOutput("from 不是可识别的时间。"+timeDescription, "invalid_time", nil), nil
+				return toolloop.FailureOutput("from 不是可识别的时间。"+timeDescription, "invalid_time", nil), nil
 			}
 			toText, _ := arguments.String("to")
 			to, ok := ParseToolTime(toText, location, true)
 			if _, present := arguments.String("to"); !present || !ok {
-				return agent.FailureOutput("to 不是可识别的时间。"+timeDescription, "invalid_time", nil), nil
+				return toolloop.FailureOutput("to 不是可识别的时间。"+timeDescription, "invalid_time", nil), nil
 			}
 			if !to.After(from) {
-				return agent.FailureOutput("to 必须晚于 from。", "invalid_time_range", nil), nil
+				return toolloop.FailureOutput("to 必须晚于 from。", "invalid_time_range", nil), nil
 			}
 			if to.Sub(from).Seconds() > overviewMaxSpanSeconds {
-				return agent.FailureOutput("一次最多看 7 天。把范围缩小后再试。", "invalid_time_range", nil), nil
+				return toolloop.FailureOutput("一次最多看 7 天。把范围缩小后再试。", "invalid_time_range", nil), nil
 			}
 			limit := min(intArgument(arguments, "max_characters", overviewDefaultCharacters), tool.ResultCharacterBudget-200)
 			result, err := environment.Store.PerceptionOverview(
 				ctx, storePrincipal(tool.Principal), from, to, overview.Characters(limit),
 			)
 			if isAccessDenied(err) {
-				return agent.FailureOutput("当前没有读取感知数据的授权。", "access_denied", nil), nil
+				return toolloop.FailureOutput("当前没有读取感知数据的授权。", "access_denied", nil), nil
 			}
 			if err != nil {
-				return agent.Output{}, err
+				return toolloop.Output{}, err
 			}
 			var shown []int64
 			for i := range result.Segments {
@@ -76,7 +76,7 @@ func newGetPerceptionOverviewTool(environment ToolEnvironment) (agent.Tool, erro
 			if environment.ReadClassifier != nil {
 				environment.ReadClassifier.NoteRead(nil, shown)
 			}
-			return agent.TextOutput(result.Render(location), nil), nil
+			return toolloop.TextOutput(result.Render(location), nil), nil
 		},
 	)
 }

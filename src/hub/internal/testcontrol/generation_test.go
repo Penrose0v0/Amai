@@ -14,11 +14,11 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	amaiv1 "github.com/Penrose0v0/Amai/src/hub/gen/amai/v1"
-	"github.com/Penrose0v0/Amai/src/hub/internal/agent"
-	"github.com/Penrose0v0/Amai/src/hub/internal/agentmcp"
+	"github.com/Penrose0v0/Amai/src/hub/internal/claudecode"
 	"github.com/Penrose0v0/Amai/src/hub/internal/ingest/ingesttest"
 	"github.com/Penrose0v0/Amai/src/hub/internal/memorygen"
 	tcv1 "github.com/Penrose0v0/Amai/src/hub/internal/testcontrol/gen/amai/v1"
+	"github.com/Penrose0v0/Amai/src/hub/internal/toolloop"
 )
 
 // 记忆生成、分类与助手的测试入口，全部用测试构建的替身（不调用任何模型）。
@@ -98,7 +98,7 @@ func TestScriptedGenerationRun(t *testing.T) {
 		t.Fatalf("executor %q model %q", record.GetExecutor(), record.GetModel())
 	}
 	// 提示词摘要：实际系统提示（固定规则 + 任务提示词，没有读后分类）的 SHA-256，与 memorygen 自己算的相同。
-	sum := sha256.Sum256([]byte(agent.ToolResultRules + "\n\n" + memorygen.SystemPrompt(memorygen.LanguageEn, false)))
+	sum := sha256.Sum256([]byte(toolloop.ToolResultRules + "\n\n" + memorygen.SystemPrompt(memorygen.LanguageEn, false)))
 	if record.GetPromptDigest() != hex.EncodeToString(sum[:]) || record.GetToolsDigest() == "" {
 		t.Fatalf("digests: prompt %q tools %q", record.GetPromptDigest(), record.GetToolsDigest())
 	}
@@ -138,7 +138,7 @@ func TestScriptedGenerationRun(t *testing.T) {
 	if err != nil || resp.Msg.GetRecord().GetStatus() != "completed" {
 		t.Fatalf("second run: %v %v", resp, err)
 	}
-	sum = sha256.Sum256([]byte(agent.ToolResultRules + "\n\n" + memorygen.SystemPrompt(memorygen.LanguageEn, true)))
+	sum = sha256.Sum256([]byte(toolloop.ToolResultRules + "\n\n" + memorygen.SystemPrompt(memorygen.LanguageEn, true)))
 	if resp.Msg.GetRecord().GetPromptDigest() != hex.EncodeToString(sum[:]) {
 		t.Fatal("the prompt digest with read classification")
 	}
@@ -260,10 +260,10 @@ func TestAskAssistantNeedsAWorkDirectory(t *testing.T) {
 
 func ptr[T any](v T) *T { return &v }
 
-// `--engine claude` 在 Hub 上走 agentmcp 的 Claude Code 执行器（memorygen.EngineFactory 造出），主体是评测授权的 claude-code。
+// `--engine claude` 在 Hub 上走 claudecode 的 Claude Code 执行器（memorygen.EngineFactory 造出），主体是评测授权的 claude-code。
 // 只造执行器，不运行它（不调用模型）。
 func TestClaudeCodeEngineUsesTheBenchmarkPrincipal(t *testing.T) {
-	if _, ok := agentmcp.Locate("", ""); !ok {
+	if _, ok := claudecode.Locate("", ""); !ok {
 		t.Skip("claude is not installed on this machine")
 	}
 	s := &service{}
@@ -271,7 +271,7 @@ func TestClaudeCodeEngineUsesTheBenchmarkPrincipal(t *testing.T) {
 	if err != nil || engine.IsFallback() {
 		t.Fatalf("engine: %+v %v", engine, err)
 	}
-	claude, ok := engine.Executor.(*agentmcp.ClaudeCodeExecutor)
+	claude, ok := engine.Executor.(*claudecode.ClaudeCodeExecutor)
 	if !ok {
 		t.Fatalf("executor %T, want the Claude Code executor", engine.Executor)
 	}

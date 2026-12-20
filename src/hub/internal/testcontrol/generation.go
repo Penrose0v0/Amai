@@ -14,13 +14,13 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	"github.com/Penrose0v0/Amai/src/hub/internal/agent"
-	"github.com/Penrose0v0/Amai/src/hub/internal/agentmcp"
+	"github.com/Penrose0v0/Amai/src/hub/internal/claudecode"
 	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 	"github.com/Penrose0v0/Amai/src/hub/internal/llm/modelconfig"
 	"github.com/Penrose0v0/Amai/src/hub/internal/memorygen"
 	"github.com/Penrose0v0/Amai/src/hub/internal/privacy"
 	tcv1 "github.com/Penrose0v0/Amai/src/hub/internal/testcontrol/gen/amai/v1"
+	"github.com/Penrose0v0/Amai/src/hub/internal/toolloop"
 )
 
 // 记忆生成的测试入口：与进程内驱动（Sources/AmaiBenchmark/SUT/InProcessSUT.swift）逐项对应。
@@ -33,7 +33,7 @@ import (
 //	MemoryGenerationTask.run                            memorygen.Task.Run（DefaultTaskConfig）
 //	ReadClassificationBench.make                        readClassification：同一个记忆模型的分类器，单独一个分类服务
 //
-// 引擎的来源必须与进程内驱动相同：`claude-code:<模型>` 两边都是本机的 Claude Code CLI（Hub 上是 agentmcp 的执行器，
+// 引擎的来源必须与进程内驱动相同：`claude-code:<模型>` 两边都是本机的 Claude Code CLI（Hub 上是 claudecode 的执行器，
 // 内部 MCP 入口是回环 HTTP；Swift 经 mcp-relay 转接进程），访问主体都是 `claude-code`（评测写下的是这个名字的云端引擎授权，
 // 概览与检索也以它读）。Hub 的正式装配给 Claude Code 的主体名是 `claude-code:<模型>`（随设置里的确认），这里按评测改回
 // `claude-code`——只在测试构建里，正式构建的记忆生成不经过这里。
@@ -62,8 +62,8 @@ func (g *generationState) nextRun() int {
 	return g.runs
 }
 
-func (g *generationState) record(run int) agent.Observer {
-	return func(_ context.Context, entry agent.TranscriptEntry) {
+func (g *generationState) record(run int) toolloop.Observer {
+	return func(_ context.Context, entry toolloop.TranscriptEntry) {
 		call := &tcv1.ToolCall{Run: int32(run), Tool: entry.Tool, Arguments: map[string]string{}, IsError: entry.Output.IsError}
 		for key, value := range entry.Arguments.Values() {
 			if text, ok := value.StringValue(); ok {
@@ -94,17 +94,17 @@ func (g *generationState) calls() []*tcv1.ToolCall {
 // tracingExecutor 包在正式执行器外面：工具目录原样交给它，只是每个工具多一个旁听。模型看到的定义、宿主的校验与预算、
 // 工具的处理函数都不变（目录的摘要相同）。对应 Sources/AmaiBenchmark/Common/TracingExecutor.swift。
 type tracingExecutor struct {
-	agent.Executor
-	observe agent.Observer
+	toolloop.Executor
+	observe toolloop.Observer
 }
 
-func (t tracingExecutor) Run(ctx context.Context, request agent.RunRequest, onEvent agent.EventHandler) agent.Result {
+func (t tracingExecutor) Run(ctx context.Context, request toolloop.RunRequest, onEvent toolloop.EventHandler) toolloop.Result {
 	tools := request.Tools.Tools()
-	observed := make([]agent.Tool, len(tools))
+	observed := make([]toolloop.Tool, len(tools))
 	for i, tool := range tools {
 		observed[i] = tool.Observed(t.observe)
 	}
-	if catalog, err := agent.NewCatalog(observed...); err == nil {
+	if catalog, err := toolloop.NewCatalog(observed...); err == nil {
 		request.Tools = catalog
 	}
 	return t.Executor.Run(ctx, request, onEvent)
@@ -129,7 +129,7 @@ func (s *service) engineExecutor(ctx context.Context, label string) (memorygen.E
 	if engine.IsFallback() {
 		return engine, nil
 	}
-	if claude, ok := engine.Executor.(*agentmcp.ClaudeCodeExecutor); ok {
+	if claude, ok := engine.Executor.(*claudecode.ClaudeCodeExecutor); ok {
 		claude.Principal = claudeCodePrincipal
 	}
 	return engine, nil
@@ -270,7 +270,7 @@ func (s *service) RunGeneration(ctx context.Context, req *connect.Request[tcv1.R
 		language = memorygen.LanguageEn
 	}
 
-	record := &tcv1.GenerationRunRecord{Status: string(agent.StatusFailed)}
+	record := &tcv1.GenerationRunRecord{Status: string(toolloop.StatusFailed)}
 	respond := func() (*connect.Response[tcv1.RunGenerationResponse], error) {
 		return connect.NewResponse(&tcv1.RunGenerationResponse{Record: record}), nil
 	}
@@ -338,7 +338,7 @@ func (s *service) RunGeneration(ctx context.Context, req *connect.Request[tcv1.R
 			record.RejectReasons[reason]++
 		}
 	}
-	// 运行内部重试过模型调用（原生循环）：用量里已经含被丢弃的那几次的消耗（internal/agent 的 NativeLoopExecutor 计入），
+	// 运行内部重试过模型调用（原生循环）：用量里已经含被丢弃的那几次的消耗（internal/toolloop 的 NativeLoopExecutor 计入），
 	// 模型调用次数要加上重试。Claude Code 的重试在 CLI 内部，运行记录里看不到（与 Swift 相同）。
 	if result.ModelRetries > 0 {
 		record.AllAttempts = &tcv1.TokenUsage{

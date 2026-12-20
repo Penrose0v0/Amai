@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Penrose0v0/Amai/src/hub/internal/agent"
 	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 	"github.com/Penrose0v0/Amai/src/hub/internal/store"
+	"github.com/Penrose0v0/Amai/src/hub/internal/toolloop"
 )
 
 // 无模型的兜底时间线，以及它与记忆生成 Agent 的关系。对应 Tests/AmaiMemoryAgentTests/FallbackTimelineTests.swift（7 个）。
@@ -146,15 +146,15 @@ func TestFallbackTimeline_theAgentReplacesPlaceholdersAndCannotCiteThem(t *testi
 	}
 }
 
-func fbTask(database *store.Store, executor agent.Executor) Task {
+func fbTask(database *store.Store, executor toolloop.Executor) Task {
 	return Task{
 		Store: database, Executor: executor, Language: LanguageZhHans, Location: time.UTC, Config: DefaultTaskConfig(),
 		Now: func() time.Time { return wtAt(130) }, Logger: wtQuietLogger(),
 	}
 }
 
-func fbOverviewCall(t *testing.T) agent.ScriptedCall {
-	return agent.Call("get_perception_overview", wtJSON(t, map[string]any{"from": wtTime(0), "to": wtTime(60)}))
+func fbOverviewCall(t *testing.T) toolloop.ScriptedCall {
+	return toolloop.Call("get_perception_overview", wtJSON(t, map[string]any{"from": wtTime(0), "to": wtTime(60)}))
 }
 
 // Swift: FallbackTimelineTests.aCompletedRunClearsTheCoveredPlaceholdersOnly
@@ -162,14 +162,14 @@ func TestFallbackTimeline_aCompletedRunClearsTheCoveredPlaceholdersOnly(t *testi
 	database := fbSeeded(t)
 	fbFill(t, database, wtBase, wtAt(60), nil)
 	executor := sgActions(
-		agent.Calls(fbOverviewCall(t)),
-		agent.Calls(agent.Call("upsert_activity", wtJSON(t, map[string]any{
+		toolloop.Calls(fbOverviewCall(t)),
+		toolloop.Calls(toolloop.Call("upsert_activity", wtJSON(t, map[string]any{
 			"start": wtTime(0), "end": wtTime(20), "title": "编写数据迁移方案", "privacy_level": 1, "evidence": []string{"o:obs-3"},
 		}))),
-		agent.FinishWith("写了一条活动。"),
+		toolloop.FinishWith("写了一条活动。"),
 	)
 	outcome, err := fbTask(database, executor).Run(wtCtx, Run{Mode: ModeIncremental, Start: wtBase, End: wtAt(60)}, nil)
-	if err != nil || outcome.Result.Status() != agent.StatusCompleted {
+	if err != nil || outcome.Result.Status() != toolloop.StatusCompleted {
 		t.Fatalf("run: %v %s", err, outcome.StatusLabel())
 	}
 	after := sgActivities(t, database)
@@ -193,14 +193,14 @@ func TestFallbackTimeline_aCompletedRunClearsTheCoveredPlaceholdersOnly(t *testi
 // Swift: FallbackTimelineTests.aCompletedRunWritesIdleAndPrivacyGapsByRule
 func TestFallbackTimeline_aCompletedRunWritesIdleAndPrivacyGapsByRule(t *testing.T) {
 	database := fbSeeded(t)
-	executor := sgScripted(func(_ context.Context, round int, _ []agent.Invocation) agent.Action {
+	executor := sgScripted(func(_ context.Context, round int, _ []toolloop.Invocation) toolloop.Action {
 		if round == 0 {
-			return agent.Calls(fbOverviewCall(t))
+			return toolloop.Calls(fbOverviewCall(t))
 		}
-		return agent.FinishWith("没有写活动。")
+		return toolloop.FinishWith("没有写活动。")
 	})
 	run := Run{Mode: ModeIncremental, Start: wtBase, End: wtAt(60)}
-	if outcome, err := fbTask(database, executor).Run(wtCtx, run, nil); err != nil || outcome.Result.Status() != agent.StatusCompleted {
+	if outcome, err := fbTask(database, executor).Run(wtCtx, run, nil); err != nil || outcome.Result.Status() != toolloop.StatusCompleted {
 		t.Fatalf("run: %v %s", err, outcome.StatusLabel())
 	}
 	after := sgActivities(t, database)

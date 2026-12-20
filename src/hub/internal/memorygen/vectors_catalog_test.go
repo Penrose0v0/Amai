@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Penrose0v0/Amai/src/hub/internal/agent"
+	"github.com/Penrose0v0/Amai/src/hub/internal/toolloop"
 )
 
 // TestVectorsCatalog：工具目录与 Swift 逐字节相同（testdata/spec/memorygen/catalog.jsonl）。
@@ -90,16 +90,16 @@ func TestVectorsCatalog(t *testing.T) {
 				}
 				// 规范化形式由 agent 包按 Swift 的算法求（键排序）；原文相同时它必然相同，这里再按单个工具的摘要核对一次，
 				// 让 schema 解析上的差异（而不只是原文差异）也能定位到具体工具。
-				single, err := agent.NewCatalog(g)
+				single, err := toolloop.NewCatalog(g)
 				if err != nil {
 					t.Fatal(err)
 				}
-				expected, err := agent.NewTool(w.Name, w.Description, w.ParametersJSON, agent.Access(w.Access), nil)
+				expected, err := toolloop.NewTool(w.Name, w.Description, w.ParametersJSON, toolloop.Access(w.Access), nil)
 				if err != nil {
 					failures.add("%s: Swift schema rejected by the Go dialect: %v", where, err)
 					continue
 				}
-				reference, _ := agent.NewCatalog(expected)
+				reference, _ := toolloop.NewCatalog(expected)
 				if single.Digest() != reference.Digest() {
 					failures.add("%s: per-tool digest differs", where)
 				}

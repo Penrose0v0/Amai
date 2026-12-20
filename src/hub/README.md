@@ -79,7 +79,7 @@ amai-hub version
   （目录 0700、文件 0600），撤销它的最后一条授权时经 `DELETE /v1/admin/mcp-tokens/{id}` 吊销并删掉文件（`AmaiHubReadPath/HubMCPTokens.swift`）。
 - 助手（`AssistantService`）用设置表里**助手自己的**模型（`assistant.agent`，契约的 `HubSettings.assistant.model`），不是记忆模型：
   没有选时不可用（没有默认值）；云端来源要助手自己的确认 `assistant.cloudAcknowledged`（与 `confirmedCloudEngine` 无关）；本机模型经推理服务、
-  交互优先级，推理服务上没有这个模型时不可用；Claude 订阅经 `agentmcp.ClaudeCodeClient` 的流式对话（无工具，与 Swift 相同）；
+  交互优先级，推理服务上没有这个模型时不可用；Claude 订阅经 `claudecode.ClaudeCodeClient` 的流式对话（无工具，与 Swift 相同）；
   API Key 与 ChatGPT 订阅与记忆模型共用凭据。`assistant.screenUserInput`（缺省开）决定用户亲手输入的问题是否也经过 L4 检测，
   在 Host 组装提示词时执行（屏幕上下文与检索到的记忆始终检测）。`GetSettings` / `UpdateSettings` 的 `assistant_status` 给出
   能不能用与原因（`internal/app/services.go` 的 `selectAssistantModel`）。设置表里这三项的键与 Swift `config.json` 的 `assistant` 段相同；

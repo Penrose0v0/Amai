@@ -6,9 +6,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/Penrose0v0/Amai/src/hub/internal/agent"
 	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 	"github.com/Penrose0v0/Amai/src/hub/internal/store"
+	"github.com/Penrose0v0/Amai/src/hub/internal/toolloop"
 )
 
 // 把模型的分级结果回写到感知数据（2026-11-27 确认的分工：本地规则只负责检出绝不外发的内容，
@@ -32,7 +32,7 @@ type contextChange struct {
 //   - 依据写成 `auto:llm:<模型标识>`，之后可以按模型重新分级。
 //   - 格式不对（等级不在 0–3、标识写错）整次调用拒绝；个别条目读不到时，其余的照常生效，并逐条说明。
 func (w *Writer) Classify(ctx context.Context, items []ClassificationItem, principal domain.Principal) (WriteOutcome, error) {
-	target := agent.WriteTarget{Kind: "classification", Operation: "classify"}
+	target := toolloop.WriteTarget{Kind: "classification", Operation: "classify"}
 	return w.perform(ctx, target, func(ctx context.Context) (commitFunc, error) {
 		if len(items) == 0 {
 			return nil, reject("classification_empty", "items 不能为空。")
@@ -210,7 +210,7 @@ func (w *Writer) Classify(ctx context.Context, items []ClassificationItem, princ
 					message += "。"
 				}
 			}
-			return committed{target: agent.WriteTarget{Kind: "classification", Operation: "classify"}, message: message}, nil
+			return committed{target: toolloop.WriteTarget{Kind: "classification", Operation: "classify"}, message: message}, nil
 		}, nil
 	})
 }

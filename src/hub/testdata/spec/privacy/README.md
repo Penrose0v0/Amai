@@ -21,9 +21,9 @@ Go Host 的 `internal/privacy` 里，分类标准 p6、各种系统提示、对�
 
 Go 的测试对它单独计数（只许减少），其余必须一致。
 
-- **很长的数字字面量**（`parse.jsonl` 里 1 条）。`{"levels":[1,2,1,0.9999999999999999999]}`：`JSONSerialization` 对超过 17 位的字面量走 `NSDecimalNumber`，它的 `doubleValue` 是 1、`intValue` 却是 0，Swift 因此把这一项当成等级 0；Go 侧（`internal/agent` 的 JSON 解析，见 `src/hub/testdata/spec/agent/README.md`）取最接近的浮点数，当成等级 1。模型的回复里不会出现这样的字面量。
+- **很长的数字字面量**（`parse.jsonl` 里 1 条）。`{"levels":[1,2,1,0.9999999999999999999]}`：`JSONSerialization` 对超过 17 位的字面量走 `NSDecimalNumber`，它的 `doubleValue` 是 1、`intValue` 却是 0，Swift 因此把这一项当成等级 0；Go 侧（`internal/toolloop` 的 JSON 解析，见 `src/hub/testdata/spec/agent/README.md`）取最接近的浮点数，当成等级 1。模型的回复里不会出现这样的字面量。
 
 另有两条不在向量里的差异：
 
-- 字形簇的切分（截断位置）。Go 用 uniseg（Unicode 15.0）加上从 Swift 实测得到的 GB9c 码位表（与 `internal/agent` 相同）；Unicode 15.0 之后才分配的码位上两边仍可能不同。
+- 字形簇的切分（截断位置）。Go 用 uniseg（Unicode 15.0）加上从 Swift 实测得到的 GB9c 码位表（与 `internal/toolloop` 相同）；Unicode 15.0 之后才分配的码位上两边仍可能不同。
 - 派生数据按所在位置分组后的先后（多于一组时窗口的编号）：Swift 按 `String` 的 `<` 排序（规范等价的字符串视为相等），Go 按字节排序。位置串是 `memory · <分区> / <小节>` 这样的文字，只有小节名里有未规范化的组合字符时才可能不同。

@@ -13,8 +13,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Penrose0v0/Amai/src/hub/internal/agent"
 	"github.com/Penrose0v0/Amai/src/hub/internal/llm"
+	"github.com/Penrose0v0/Amai/src/hub/internal/toolloop"
 )
 
 // Response 是假服务端对一次请求的脚本化响应。取代 Swift 测试里的 URLProtocol 桩。
@@ -155,7 +155,7 @@ const LoopTool = "upsert_activity"
 
 // LoopRun 是 RunRetryScenario 的结果。
 type LoopRun struct {
-	Result agent.Result
+	Result toolloop.Result
 	// 工具每被执行一次，记下它收到的 title。
 	Titles []string
 }
@@ -168,32 +168,32 @@ func RunRetryScenario(t testing.TB, model llm.Model, maxRetryAfter time.Duration
 	t.Helper()
 	var mu sync.Mutex
 	var titles []string
-	tool, err := agent.NewTool(
+	tool, err := toolloop.NewTool(
 		LoopTool, "Record an activity.",
 		`{"type":"object","properties":{"title":{"type":"string"}},"required":["title"]}`,
-		agent.AccessRead,
-		func(_ context.Context, arguments agent.Arguments, _ agent.ToolContext) (agent.Output, error) {
+		toolloop.AccessRead,
+		func(_ context.Context, arguments toolloop.Arguments, _ toolloop.ToolContext) (toolloop.Output, error) {
 			title, _ := arguments.String("title")
 			mu.Lock()
 			titles = append(titles, title)
 			mu.Unlock()
-			return agent.TextOutput("saved", nil), nil
+			return toolloop.TextOutput("saved", nil), nil
 		},
 	)
 	if err != nil {
 		t.Fatal(err)
 	}
-	catalog, err := agent.NewCatalog(tool)
+	catalog, err := toolloop.NewCatalog(tool)
 	if err != nil {
 		t.Fatal(err)
 	}
-	budgets := agent.NewBudgets(8, 1_000_000, 30*time.Second)
+	budgets := toolloop.NewBudgets(8, 1_000_000, 30*time.Second)
 	budgets.ModelCallTimeout = 10 * time.Second
-	config := agent.DefaultNativeLoopConfig()
+	config := toolloop.DefaultNativeLoopConfig()
 	config.RetryBackoff = time.Millisecond
 	config.MaxRetryAfter = maxRetryAfter
-	request := agent.RunRequest{SystemPrompt: "You organise memories.", Task: "Organise today.", Tools: catalog, Budgets: budgets}
-	result := agent.NewNativeLoopExecutor(model, "", config).Run(context.Background(), request, nil)
+	request := toolloop.RunRequest{SystemPrompt: "You organise memories.", Task: "Organise today.", Tools: catalog, Budgets: budgets}
+	result := toolloop.NewNativeLoopExecutor(model, "", config).Run(context.Background(), request, nil)
 	mu.Lock()
 	defer mu.Unlock()
 	return LoopRun{Result: result, Titles: append([]string(nil), titles...)}
@@ -210,7 +210,7 @@ func RunRetryScenario(t testing.TB, model llm.Model, maxRetryAfter time.Duration
 // 工具只执行一次，拿到的是完整的参数；运行正常结束。
 func CheckRetryScenario(t testing.TB, run LoopRun, requests []Recorded, waited time.Duration, title, finalText string) {
 	t.Helper()
-	if run.Result.Status() != agent.StatusCompleted {
+	if run.Result.Status() != toolloop.StatusCompleted {
 		t.Fatalf("status %s (error type %q), want completed", run.Result.Status(), run.Result.Record.ErrorType)
 	}
 	if run.Result.Summary != finalText {

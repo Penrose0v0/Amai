@@ -5,9 +5,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/Penrose0v0/Amai/src/hub/internal/agent"
 	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 	"github.com/Penrose0v0/Amai/src/hub/internal/llm"
+	"github.com/Penrose0v0/Amai/src/hub/internal/toolloop"
 )
 
 // 编号格式的提示词与分类器。对应 PrivacyClassifier.swift 的 PrivacyClassificationPrompt 与 ChatModelPrivacyClassifier。
@@ -178,7 +178,7 @@ func ParseRefs(output string, refs map[string]Target) (Result, error) {
 	return result, nil
 }
 
-func refLevel(value agent.Value) (domain.PrivacyLevel, bool) {
+func refLevel(value toolloop.Value) (domain.PrivacyLevel, bool) {
 	number, ok := integerValue(value)
 	if !ok {
 		return 0, false

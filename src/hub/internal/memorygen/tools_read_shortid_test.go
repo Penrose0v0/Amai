@@ -4,9 +4,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Penrose0v0/Amai/src/hub/internal/agent"
 	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 	"github.com/Penrose0v0/Amai/src/hub/internal/store"
+	"github.com/Penrose0v0/Amai/src/hub/internal/toolloop"
 )
 
 // 对应 Tests/AmaiMemoryAgentTests/ShortObservationIdTests.swift。
@@ -91,7 +91,7 @@ func TestShortObservationID_ToolsAgreeOnTheShortFormAndAcceptIt(t *testing.T) {
 	}
 
 	read := session.Call("get_observation", map[string]any{"id": "o:9f8e7d6c"})
-	if read.Outcome != agent.OutcomeOK || !strings.Contains(read.Text, "切换当天的检查清单") {
+	if read.Outcome != toolloop.OutcomeOK || !strings.Contains(read.Text, "切换当天的检查清单") {
 		t.Errorf("get_observation by short id: %v %s", read.Outcome, read.Text)
 	}
 

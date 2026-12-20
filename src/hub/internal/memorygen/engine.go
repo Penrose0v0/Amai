@@ -10,12 +10,12 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Penrose0v0/Amai/src/hub/internal/agent"
-	"github.com/Penrose0v0/Amai/src/hub/internal/agentmcp"
+	"github.com/Penrose0v0/Amai/src/hub/internal/claudecode"
 	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 	"github.com/Penrose0v0/Amai/src/hub/internal/llm"
 	"github.com/Penrose0v0/Amai/src/hub/internal/llm/modelconfig"
 	"github.com/Penrose0v0/Amai/src/hub/internal/store"
+	"github.com/Penrose0v0/Amai/src/hub/internal/toolloop"
 )
 
 // Engine 是这一次用什么来生成：一个执行器，或者没有可用的模型（跑兜底时间线）。
@@ -23,7 +23,7 @@ import (
 // 用 AgentEngine / NativeLoopEngine / FallbackEngine 构造。
 type Engine struct {
 	// Executor 非 nil：用这个执行器跑记忆生成 Agent。
-	Executor agent.Executor
+	Executor toolloop.Executor
 	// Reason：没有可用的模型时的原因（未安装、未配置、未确认云端发送范围……）。只给日志与状态显示，是固定的短语。
 	Reason string
 	// ModelFailures：原生循环的模型调用失败的记录（见 ModelFailureRecorder）；其他执行器为 nil。
@@ -31,7 +31,7 @@ type Engine struct {
 }
 
 // AgentEngine 对应 `.agent(executor)`。
-func AgentEngine(executor agent.Executor) Engine { return Engine{Executor: executor} }
+func AgentEngine(executor toolloop.Executor) Engine { return Engine{Executor: executor} }
 
 // FallbackEngine 对应 `.fallback(reason:)`。
 func FallbackEngine(reason string) Engine { return Engine{Reason: reason} }
@@ -45,13 +45,13 @@ func (e Engine) IsFallback() bool { return e.Executor == nil }
 //
 // 闸门外面再包一层只记录失败类别的观察（ModelFailureRecorder），用于区分"重试用尽"与"不可重试"（见它的说明）。
 // principalName 为空时用模型标识（与 modelconfig.Selection.PrincipalName 相同）。
-func NativeLoopEngine(model llm.Model, principalName string, config agent.NativeLoopConfig) Engine {
+func NativeLoopEngine(model llm.Model, principalName string, config toolloop.NativeLoopConfig) Engine {
 	recorder := &ModelFailureRecorder{classify: config.Classify}
 	observed := &failureObservingModel{Model: llm.NewGatedModel(model), recorder: recorder}
 	if principalName == "" {
 		principalName = model.Identifier()
 	}
-	return Engine{Executor: agent.NewNativeLoopExecutor(observed, principalName, config), ModelFailures: recorder}
+	return Engine{Executor: toolloop.NewNativeLoopExecutor(observed, principalName, config), ModelFailures: recorder}
 }
 
 // CloudEngineNotConfirmedReason 是云端引擎没有确认发送范围时的原因（MemoryGenerationEngine.swift:88）。
@@ -78,7 +78,7 @@ func (e Engine) Confirmed(confirmed string) Engine {
 }
 
 // ConfirmedEngine 等于 AgentEngine(executor).Confirmed(confirmed)；executor 为 nil 时是 FallbackEngine(unavailableReason)。
-func ConfirmedEngine(executor agent.Executor, unavailableReason, confirmed string) Engine {
+func ConfirmedEngine(executor toolloop.Executor, unavailableReason, confirmed string) Engine {
 	if executor == nil {
 		return FallbackEngine(unavailableReason)
 	}
@@ -94,26 +94,26 @@ func ConfirmedEngine(executor agent.Executor, unavailableReason, confirmed strin
 // | 未配置 | FallbackEngine("not configured") | — |
 // | API Key（apiKey） | NativeLoopEngine(Anthropic / OpenAI 兼容客户端) | cloudEngine(<模型标识>)；OpenAI 兼容接口指向本机的外部模型服务时 onDevice，不需要授权 |
 // | ChatGPT 订阅（chatgptPlan） | NativeLoopEngine(ChatGPT 订阅客户端) | cloudEngine(<模型标识>) |
-// | Claude 订阅（claudeCode） | agentmcp.ClaudeCodeExecutor | cloudEngine("claude-code:<模型>") |
+// | Claude 订阅（claudeCode） | claudecode.ClaudeCodeExecutor | cloudEngine("claude-code:<模型>") |
 //
 // "选哪个模型、凭据在不在"由 modelconfig.Select 判断（不可用时的原因与 Swift 的短语相同）；这里只补上执行器、
 // 外发闸门与 Claude Code 的查找。云端引擎是否已确认由 Engine.Confirmed 判断（Engine 方法一并做）。
 //
 // 与 Swift 的差别：
 //   - 内置的本机模型（MLX）已移除（docs/project-structure-plan.md §5）。
-//   - Claude Code 没有转接进程（agentmcp 的内部入口是回环 HTTP），没有 "relay not bundled" 这一种不可用。
+//   - Claude Code 没有转接进程（claudecode 的内部入口是回环 HTTP），没有 "relay not bundled" 这一种不可用。
 type EngineFactory struct {
 	// Models 是构造模型的共享依赖（凭据、ChatGPT 会话）。
 	Models modelconfig.Dependencies
-	// Home 是查找 `claude` 时展开 `~` 与候选位置所用的主目录；空时由 agentmcp.Locate 自己取。
+	// Home 是查找 `claude` 时展开 `~` 与候选位置所用的主目录；空时由 claudecode.Locate 自己取。
 	Home string
 	// NativeLoop 是原生循环的配置；nil 时用 agent.DefaultNativeLoopConfig()。
-	NativeLoop *agent.NativeLoopConfig
+	NativeLoop *toolloop.NativeLoopConfig
 }
 
-func (f EngineFactory) nativeLoopConfig() agent.NativeLoopConfig {
+func (f EngineFactory) nativeLoopConfig() toolloop.NativeLoopConfig {
 	if f.NativeLoop == nil {
-		return agent.DefaultNativeLoopConfig()
+		return toolloop.DefaultNativeLoopConfig()
 	}
 	return *f.NativeLoop
 }
@@ -130,11 +130,11 @@ func (f EngineFactory) Make(ctx context.Context, config modelconfig.Configuratio
 		return FallbackEngine("no chat model")
 	}
 	if selection.ClaudeCode != nil {
-		executable, ok := agentmcp.Locate(selection.ClaudeCode.Path, f.Home)
+		executable, ok := claudecode.Locate(selection.ClaudeCode.Path, f.Home)
 		if !ok {
 			return FallbackEngine("claude not found")
 		}
-		executor := agentmcp.NewClaudeCodeExecutor(executable, selection.ClaudeCode.Model)
+		executor := claudecode.NewClaudeCodeExecutor(executable, selection.ClaudeCode.Model)
 		executor.Principal = selection.ClaudeCode.PrincipalName()
 		return AgentEngine(executor)
 	}
@@ -272,15 +272,15 @@ func (m *failureObservingModel) Stream(ctx context.Context, request llm.Request)
 
 // modelFailureOf 给出一次运行因模型调用失败而结束时的类别与是否瞬时；不是因此结束、或不知道时 transient 为 nil。
 // 对应 AgentRunHost 里 endedByModelFailure 的条件（AgentRunHost.swift:381-382、522-524）。
-func modelFailureOf(record agent.Record, recorder *ModelFailureRecorder) (category string, transient *bool) {
-	if record.Status != agent.StatusFailed {
+func modelFailureOf(record toolloop.Record, recorder *ModelFailureRecorder) (category string, transient *bool) {
+	if record.Status != toolloop.StatusFailed {
 		return "", nil
 	}
 	switch record.Failure {
-	case agent.FailureModelTimeout:
+	case toolloop.FailureModelTimeout:
 		yes := true
 		return "timeout", &yes
-	case agent.FailureModelError:
+	case toolloop.FailureModelError:
 		if record.ErrorType == "IncompleteStream" {
 			// 流没有给出错误就关闭了：执行器自己造出 IncompleteStream，模型那边没有错误可记（NativeLoopExecutor.swift:210）。
 			yes := true

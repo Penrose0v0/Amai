@@ -5,8 +5,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Penrose0v0/Amai/src/hub/internal/agent"
 	"github.com/Penrose0v0/Amai/src/hub/internal/store"
+	"github.com/Penrose0v0/Amai/src/hub/internal/toolloop"
 )
 
 // 活动记录的读取工具：`search_activities`、`get_activity`。对应 ActivityTools.make 的前两个工具
@@ -32,11 +32,11 @@ const getActivityParameters = `{"type":"object","required":["id"],"properties":{
   "id":{"type":"string","minLength":1,"maxLength":64,"description":"活动的标识（[a:…] 中的部分）。"}
 }}`
 
-func newSearchActivitiesTool(environment ToolEnvironment) (agent.Tool, error) {
+func newSearchActivitiesTool(environment ToolEnvironment) (toolloop.Tool, error) {
 	location := toolLocation(environment)
-	return agent.NewTool(
-		"search_activities", searchActivitiesDescription, searchActivitiesParameters, agent.AccessRead,
-		func(ctx context.Context, arguments agent.Arguments, tool agent.ToolContext) (agent.Output, error) {
+	return toolloop.NewTool(
+		"search_activities", searchActivitiesDescription, searchActivitiesParameters, toolloop.AccessRead,
+		func(ctx context.Context, arguments toolloop.Arguments, tool toolloop.ToolContext) (toolloop.Output, error) {
 			query := store.NewActivityQuery()
 			query.Keywords, _ = arguments.String("keywords")
 			query.Match = matchArgument(arguments)
@@ -54,13 +54,13 @@ func newSearchActivitiesTool(environment ToolEnvironment) (agent.Tool, error) {
 			query.To = to
 			records, err := environment.Store.SearchActivities(ctx, storePrincipal(tool.Principal), query)
 			if isAccessDenied(err) {
-				return agent.FailureOutput("当前没有读取活动记录的授权。", "access_denied", nil), nil
+				return toolloop.FailureOutput("当前没有读取活动记录的授权。", "access_denied", nil), nil
 			}
 			if err != nil {
-				return agent.Output{}, err
+				return toolloop.Output{}, err
 			}
 			if len(records) == 0 {
-				return agent.TextOutput("没有符合条件的活动记录。", nil), nil
+				return toolloop.TextOutput("没有符合条件的活动记录。", nil), nil
 			}
 			entries := make([]string, len(records))
 			for i := range records {
@@ -77,31 +77,31 @@ func newSearchActivitiesTool(environment ToolEnvironment) (agent.Tool, error) {
 				disclosure.Include(records[i].PrivacyLevel)
 			}
 			recordRead(environment, disclosure)
-			return agent.TextOutput(text, nil), nil
+			return toolloop.TextOutput(text, nil), nil
 		},
 	)
 }
 
-func newGetActivityTool(environment ToolEnvironment) (agent.Tool, error) {
+func newGetActivityTool(environment ToolEnvironment) (toolloop.Tool, error) {
 	location := toolLocation(environment)
-	return agent.NewTool(
-		"get_activity", getActivityDescription, getActivityParameters, agent.AccessRead,
-		func(ctx context.Context, arguments agent.Arguments, tool agent.ToolContext) (agent.Output, error) {
+	return toolloop.NewTool(
+		"get_activity", getActivityDescription, getActivityParameters, toolloop.AccessRead,
+		func(ctx context.Context, arguments toolloop.Arguments, tool toolloop.ToolContext) (toolloop.Output, error) {
 			raw, present := arguments.String("id")
 			id, ok := toolActivityID(raw, present)
 			if !ok {
-				return agent.FailureOutput("没有这条活动，或者你无权读取它。", "not_found", nil), nil
+				return toolloop.FailureOutput("没有这条活动，或者你无权读取它。", "not_found", nil), nil
 			}
 			record, err := environment.Store.Activity(ctx, storePrincipal(tool.Principal), id)
 			if isAccessDenied(err) {
-				return agent.FailureOutput("当前没有读取活动记录的授权。", "access_denied", nil), nil
+				return toolloop.FailureOutput("当前没有读取活动记录的授权。", "access_denied", nil), nil
 			}
 			if err != nil {
-				return agent.Output{}, err
+				return toolloop.Output{}, err
 			}
 			if record == nil {
 				// 不存在与无权读取对模型不可区分。
-				return agent.FailureOutput("没有这条活动，或者你无权读取它。", "not_found", nil), nil
+				return toolloop.FailureOutput("没有这条活动，或者你无权读取它。", "not_found", nil), nil
 			}
 			recordRead(environment, levelDisclosure(record.PrivacyLevel))
 			body := activityHeader(record, location)
@@ -115,7 +115,7 @@ func newGetActivityTool(environment ToolEnvironment) (agent.Tool, error) {
 				body += "\n应用：" + strings.Join(record.Apps, "、")
 			}
 			body += "\n来源：" + activityOriginText(record.Origin)
-			return agent.TextOutput(body, nil), nil
+			return toolloop.TextOutput(body, nil), nil
 		},
 	)
 }

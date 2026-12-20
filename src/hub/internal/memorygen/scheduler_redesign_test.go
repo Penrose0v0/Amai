@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Penrose0v0/Amai/src/hub/internal/agent"
 	"github.com/Penrose0v0/Amai/src/hub/internal/store"
+	"github.com/Penrose0v0/Amai/src/hub/internal/toolloop"
 )
 
 // 调度里按 Hub–Node 架构重新设计的部分：晚到数据的补做、持久化的退避、多设备的入库水位、互斥、
@@ -52,9 +52,9 @@ func TestRegeneration_pendingRangesSurviveUntilACoveringRunSucceeds(t *testing.T
 	// 补做运行失败：范围保留，进入退避。运行进行中范围也一直在。
 	clock.Set(wtAt(42))
 	var during atomic.Int64
-	failing := sgScripted(func(_ context.Context, round int, _ []agent.Invocation) agent.Action {
+	failing := sgScripted(func(_ context.Context, round int, _ []toolloop.Invocation) toolloop.Action {
 		during.Store(int64(len(rgPending(t, database))))
-		return agent.Calls(agent.Call("delete_everything"), agent.Call("delete_everything"), agent.Call("delete_everything"))
+		return toolloop.Calls(toolloop.Call("delete_everything"), toolloop.Call("delete_everything"), toolloop.Call("delete_everything"))
 	})
 	scheduler := sgScheduler(t, database, clock, sgAgent(failing))
 	tick := scheduler.RunOnce(wtCtx)
@@ -260,16 +260,16 @@ func TestScheduler_onlyOneAgentRunAtATime(t *testing.T) {
 	database := sgSeeded(t, clock)
 	started := make(chan struct{}, 4)
 	release := make(chan struct{})
-	blocking := sgScripted(func(ctx context.Context, round int, _ []agent.Invocation) agent.Action {
+	blocking := sgScripted(func(ctx context.Context, round int, _ []toolloop.Invocation) toolloop.Action {
 		if round == 0 {
 			started <- struct{}{}
 			select {
 			case <-release:
 			case <-ctx.Done():
 			}
-			return agent.Calls(sgOverviewCall(t))
+			return toolloop.Calls(sgOverviewCall(t))
 		}
-		return agent.FinishWith("done")
+		return toolloop.FinishWith("done")
 	})
 	scheduler := sgScheduler(t, database, clock, sgAgent(blocking))
 
@@ -310,7 +310,7 @@ func TestScheduler_identificationIgnoresTheHeavyWorkGateAndBackOff(t *testing.T)
 	if _, err := database.RecordGenerationFailure(wtCtx, wtAt(100), "incomplete", clock.Now()); err != nil {
 		t.Fatal(err)
 	}
-	scheduler := sgScheduler(t, database, clock, sgAgent(sgActions(agent.FinishWith("done"))),
+	scheduler := sgScheduler(t, database, clock, sgAgent(sgActions(toolloop.FinishWith("done"))),
 		sgShouldRun(func() bool { return false }))
 	if got := scheduler.IdentifyPeople(wtCtx); got.Kind != PeopleFinished || got.Completed {
 		t.Fatalf("identification = %+v", got)

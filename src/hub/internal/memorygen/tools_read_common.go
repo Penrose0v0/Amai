@@ -4,9 +4,9 @@ import (
 	"errors"
 	"time"
 
-	"github.com/Penrose0v0/Amai/src/hub/internal/agent"
 	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 	"github.com/Penrose0v0/Amai/src/hub/internal/store"
+	"github.com/Penrose0v0/Amai/src/hub/internal/toolloop"
 )
 
 // 读取类工具共用的小件。工具只做三件事：把参数变成查询、带着这次运行的访问主体去查、把结果排成紧凑的文本
@@ -28,7 +28,7 @@ func isAccessDenied(err error) bool {
 }
 
 // intArgument 对应 `arguments.int(key) ?? fallback`。取值范围已由 schema 限定。
-func intArgument(arguments agent.Arguments, key string, fallback int) int {
+func intArgument(arguments toolloop.Arguments, key string, fallback int) int {
 	if value, ok := arguments.Int(key); ok {
 		return int(value)
 	}
@@ -36,7 +36,7 @@ func intArgument(arguments agent.Arguments, key string, fallback int) int {
 }
 
 // matchArgument 对应 `arguments.string("match") == "any" ? .any : .all`。
-func matchArgument(arguments agent.Arguments) store.MatchMode {
+func matchArgument(arguments toolloop.Arguments) store.MatchMode {
 	if value, ok := arguments.String("match"); ok && value == "any" {
 		return store.MatchAny
 	}
@@ -44,7 +44,7 @@ func matchArgument(arguments agent.Arguments) store.MatchMode {
 }
 
 // boolArgument 对应 `arguments.bool(key) == true`。
-func boolArgument(arguments agent.Arguments, key string) bool {
+func boolArgument(arguments toolloop.Arguments, key string) bool {
 	value, ok := arguments.Bool(key)
 	return ok && value
 }

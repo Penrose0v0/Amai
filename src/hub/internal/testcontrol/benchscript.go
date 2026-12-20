@@ -7,8 +7,8 @@ import (
 	"encoding/json"
 	"regexp"
 
-	"github.com/Penrose0v0/Amai/src/hub/internal/agent"
 	"github.com/Penrose0v0/Amai/src/hub/internal/llm"
+	"github.com/Penrose0v0/Amai/src/hub/internal/toolloop"
 )
 
 // EnvGenerationEngine 选择测试构建里记忆生成用的引擎。取值 "scripted" 时 RunGeneration 不管请求的引擎是什么，
@@ -33,30 +33,30 @@ var benchScriptBlock = regexp.MustCompile(`b:\d+`)
 //	第 0 轮：读这次运行的时间范围的概览（get_perception_overview，范围取自任务提示词）。
 //	第 1 轮：概览里有 b:数字 时，检索一次，再以第一个 b:数字 为证据写一条活动与一条工作记忆；没有时结束。
 //	之后：结束。
-func NewBenchScriptExecutor() agent.Executor {
+func NewBenchScriptExecutor() toolloop.Executor {
 	return benchScriptExecutor{}
 }
 
 type benchScriptExecutor struct{}
 
-func benchScriptConfig() agent.ScriptedConfig {
-	return agent.ScriptedConfig{
+func benchScriptConfig() toolloop.ScriptedConfig {
+	return toolloop.ScriptedConfig{
 		PrincipalName: claudeCodePrincipal, SendsDataOffDevice: true, SupportsImageToolResults: false, UsagePerRound: BenchScriptUsagePerRound,
 	}
 }
 
-func (benchScriptExecutor) inner(script agent.Script) *agent.ScriptedExecutor {
-	return agent.NewScriptedExecutor(benchScriptConfig(), script)
+func (benchScriptExecutor) inner(script toolloop.Script) *toolloop.ScriptedExecutor {
+	return toolloop.NewScriptedExecutor(benchScriptConfig(), script)
 }
 
 func (e benchScriptExecutor) Identifier() string      { return e.inner(nil).Identifier() }
 func (e benchScriptExecutor) ModelIdentifier() string { return e.inner(nil).ModelIdentifier() }
 func (e benchScriptExecutor) PrincipalName() string   { return e.inner(nil).PrincipalName() }
-func (e benchScriptExecutor) Capabilities() agent.Capabilities {
+func (e benchScriptExecutor) Capabilities() toolloop.Capabilities {
 	return e.inner(nil).Capabilities()
 }
 
-func (e benchScriptExecutor) Run(ctx context.Context, request agent.RunRequest, onEvent agent.EventHandler) agent.Result {
+func (e benchScriptExecutor) Run(ctx context.Context, request toolloop.RunRequest, onEvent toolloop.EventHandler) toolloop.Result {
 	return e.inner(BenchScript(request.Task)).Run(ctx, request, onEvent)
 }
 
@@ -69,15 +69,15 @@ func jsonArguments(value map[string]any) string {
 }
 
 // BenchScript 是给定任务提示词的脚本。
-func BenchScript(task string) agent.Script {
+func BenchScript(task string) toolloop.Script {
 	match := benchScriptRange.FindStringSubmatch(task)
-	return func(_ context.Context, round int, previous []agent.Invocation) agent.Action {
+	return func(_ context.Context, round int, previous []toolloop.Invocation) toolloop.Action {
 		switch round {
 		case 0:
 			if match == nil {
-				return agent.FinishWith("任务里没有时间范围")
+				return toolloop.FinishWith("任务里没有时间范围")
 			}
-			return agent.Calls(agent.Call("get_perception_overview", jsonArguments(map[string]any{"from": match[1], "to": match[2]})))
+			return toolloop.Calls(toolloop.Call("get_perception_overview", jsonArguments(map[string]any{"from": match[1], "to": match[2]})))
 		case 1:
 			text := ""
 			if len(previous) > 0 {
@@ -85,20 +85,20 @@ func BenchScript(task string) agent.Script {
 			}
 			ref := benchScriptBlock.FindString(text)
 			if ref == "" {
-				return agent.FinishWith("概览里没有可以引用的内容")
+				return toolloop.FinishWith("概览里没有可以引用的内容")
 			}
-			return agent.Calls(
-				agent.Call("search_observations", jsonArguments(map[string]any{"keywords": "Orion"})),
-				agent.Call("upsert_activity", jsonArguments(map[string]any{
+			return toolloop.Calls(
+				toolloop.Call("search_observations", jsonArguments(map[string]any{"keywords": "Orion"})),
+				toolloop.Call("upsert_activity", jsonArguments(map[string]any{
 					"start": match[1], "end": match[2], "title": "脚本化的活动", "summary": "脚本化的记忆生成写下的活动",
 					"privacy_level": 1, "evidence": []string{ref},
 				})),
-				agent.Call("create_memory", jsonArguments(map[string]any{
+				toolloop.Call("create_memory", jsonArguments(map[string]any{
 					"category": "work", "section": "脚本", "text": "脚本化的记忆生成写下的一条记忆", "privacy_level": 1, "evidence": []string{ref},
 				})),
 			)
 		default:
-			return agent.FinishWith("完成")
+			return toolloop.FinishWith("完成")
 		}
 	}
 }

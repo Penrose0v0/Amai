@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Penrose0v0/Amai/src/hub/internal/agentmcp"
+	"github.com/Penrose0v0/Amai/src/hub/internal/claudecode"
 	"github.com/Penrose0v0/Amai/src/hub/internal/llm"
 )
 
@@ -80,7 +80,7 @@ func MakeClassifier(configuration EngineConfiguration, context FactoryContext) A
 	var model llm.Model
 	switch configuration.Mode {
 	case EngineClaudeCode:
-		executable, ok := agentmcp.Locate(configuration.ClaudeCodePath, context.Home)
+		executable, ok := claudecode.Locate(configuration.ClaudeCodePath, context.Home)
 		if !ok {
 			return Unavailable(ReasonClaudeNotFound)
 		}
@@ -90,10 +90,10 @@ func MakeClassifier(configuration EngineConfiguration, context FactoryContext) A
 		}
 		directory := filepath.Join(temporary, "amai-privacy-classifier")
 		_ = os.MkdirAll(directory, 0o700)
-		client := agentmcp.NewClaudeCodeClient(executable, strings.Trim(configuration.ClaudeCodeModel, " \t"), directory)
+		client := claudecode.NewClaudeCodeClient(executable, strings.Trim(configuration.ClaudeCodeModel, " \t"), directory)
 		client.Timeout = classifierProcessTimeout
 		// 按顺序输出不用 --json-schema：E11 里 Opus 不约束输出时格式错误 2/62，约束与否差别不大。
-		model = &agentmcp.OneShotModel{Client: client}
+		model = &claudecode.OneShotModel{Client: client}
 	case EngineAPIKey:
 		if context.APIKeyModel != nil {
 			model = context.APIKeyModel()

@@ -14,8 +14,8 @@ import (
 	"connectrpc.com/connect"
 
 	amaiv1 "github.com/Penrose0v0/Amai/src/hub/gen/amai/v1"
-	"github.com/Penrose0v0/Amai/src/hub/internal/agentmcp"
 	"github.com/Penrose0v0/Amai/src/hub/internal/assistant"
+	"github.com/Penrose0v0/Amai/src/hub/internal/claudecode"
 	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 	"github.com/Penrose0v0/Amai/src/hub/internal/llm"
 	"github.com/Penrose0v0/Amai/src/hub/internal/retrieval"
@@ -30,7 +30,7 @@ import (
 //	DatabaseMemorySource(principal: .assistant, 默认授权的分区,         assistant.NewDatabaseSource(助手主体, RecallCategories(DefaultAssistantAccess), 屏幕历史, 没有向量)
 //	  screenHistory: true, embedder: nil)
 //	MemoryIndex（评测的临时目录）                                       store.OpenRecallIndex（请求给的工作目录）
-//	ClaudeCodeClient(claude, 模型, answer-cwd)                          agentmcp.NewClaudeCodeClient（Hub 的助手选 Claude 订阅时用的同一个客户端）
+//	ClaudeCodeClient(claude, 模型, answer-cwd)                          claudecode.NewClaudeCodeClient（Hub 的助手选 Claude 订阅时用的同一个客户端）
 //	两个会话（提供 / 不提供 Amai 上下文），共用一个作答模型               两个 Service，共用一个模型
 //	prepare → send → lastTimings / transcript                           Prepare → Ask → LastTimings / Transcript
 //
@@ -61,7 +61,7 @@ func (s *service) answerModel(model, work string) (llm.Model, error) {
 	if !ok {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("the answer model needs claude-code:<model>, not "+model))
 	}
-	executable, found := agentmcp.Locate("", "")
+	executable, found := claudecode.Locate("", "")
 	if !found {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("claude not found"))
 	}
@@ -69,7 +69,7 @@ func (s *service) answerModel(model, work string) (llm.Model, error) {
 	if err := os.MkdirAll(directory, 0o700); err != nil {
 		return nil, connect.NewError(connect.CodeInternal, errors.New("cannot create the answer working directory"))
 	}
-	return agentmcp.NewClaudeCodeClient(executable, strings.Trim(name, " \t"), directory), nil
+	return claudecode.NewClaudeCodeClient(executable, strings.Trim(name, " \t"), directory), nil
 }
 
 // sessions 在第一次提问时建好两个会话（进程内驱动同样只建一次，时钟固定在第一次提问的"现在"）。

@@ -7,10 +7,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Penrose0v0/Amai/src/hub/internal/agent"
 	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 	"github.com/Penrose0v0/Amai/src/hub/internal/overview"
 	"github.com/Penrose0v0/Amai/src/hub/internal/store"
+	"github.com/Penrose0v0/Amai/src/hub/internal/toolloop"
 )
 
 // 对应 Tests/AmaiMemoryAgentTests/OverviewAndAccessibilityToolTests.swift（感知概览工具，以及辅助功能内容块在读取与引用中的处理），
@@ -61,7 +61,7 @@ func TestOverviewAndAccessibilityTools_TheOverviewComesFirstAndItsBlocksCanBeCit
 		t.Errorf("catalog names = %v", names)
 	}
 	result := session.Call("get_perception_overview", map[string]any{"from": fixtureTime(0), "to": fixtureTime(30)})
-	if result.Outcome != agent.OutcomeOK {
+	if result.Outcome != toolloop.OutcomeOK {
 		t.Fatalf("overview outcome = %v: %s", result.Outcome, result.Text)
 	}
 	if !strings.Contains(result.Text, "Xcode") || !strings.Contains(result.Text, "重构方案") {
@@ -80,13 +80,13 @@ func TestOverviewAndAccessibilityTools_TheOverviewComesFirstAndItsBlocksCanBeCit
 		}))
 	}
 	// 参数校验。
-	if outcome := session.Call("get_perception_overview", map[string]any{"from": fixtureTime(30), "to": fixtureTime(0)}).Outcome; outcome != agent.OutcomeToolError {
+	if outcome := session.Call("get_perception_overview", map[string]any{"from": fixtureTime(30), "to": fixtureTime(0)}).Outcome; outcome != toolloop.OutcomeToolError {
 		t.Errorf("to before from: outcome = %v", outcome)
 	}
-	if outcome := session.Call("get_perception_overview", map[string]any{"from": "2026-10-01", "to": "2026-10-19"}).Outcome; outcome != agent.OutcomeToolError {
+	if outcome := session.Call("get_perception_overview", map[string]any{"from": "2026-10-01", "to": "2026-10-19"}).Outcome; outcome != toolloop.OutcomeToolError {
 		t.Errorf("more than seven days: outcome = %v", outcome)
 	}
-	if outcome := session.Call("get_perception_overview", map[string]any{"from": "上周"}).Outcome; outcome != agent.OutcomeInvalidArguments {
+	if outcome := session.Call("get_perception_overview", map[string]any{"from": "上周"}).Outcome; outcome != toolloop.OutcomeInvalidArguments {
 		t.Errorf("missing to: outcome = %v", outcome)
 	}
 	session.SkipUnlessWriteToolsReady()
@@ -98,7 +98,7 @@ func TestOverviewAndAccessibilityTools_TheOverviewWritesIdentifiersExactlyAsThey
 	s := oatSeeded(t)
 	session := newTestSession(t, s)
 	result := session.Call("get_perception_overview", map[string]any{"from": fixtureTime(0), "to": fixtureTime(30)})
-	if result.Outcome != agent.OutcomeOK {
+	if result.Outcome != toolloop.OutcomeOK {
 		t.Fatalf("overview outcome = %v: %s", result.Outcome, result.Text)
 	}
 	// 每一条摘录以 `时:分 b:数字 ` 开头，感知数据写成 `o:标识`；没有不带冒号的写法。
@@ -251,12 +251,12 @@ func TestGetPerceptionOverview_Failures(t *testing.T) {
 	rtExpectText(t, "order", h.failure("get_perception_overview", map[string]any{"from": fixtureTime(30), "to": fixtureTime(0)}), "to 必须晚于 from。")
 	rtExpectText(t, "same instant", h.failure("get_perception_overview", map[string]any{"from": fixtureTime(0), "to": fixtureTime(0)}), "to 必须晚于 from。")
 	rtExpectText(t, "span", h.failure("get_perception_overview", map[string]any{"from": "2026-10-01", "to": "2026-10-19"}), "一次最多看 7 天。把范围缩小后再试。")
-	if invocation := h.call("get_perception_overview", map[string]any{"from": fixtureTime(0)}); invocation.Outcome != agent.OutcomeInvalidArguments {
+	if invocation := h.call("get_perception_overview", map[string]any{"from": fixtureTime(0)}); invocation.Outcome != toolloop.OutcomeInvalidArguments {
 		t.Errorf("missing to: outcome = %v", invocation.Outcome)
 	}
 	// 云端引擎没有授权。
 	denied := h.run(true, 12_000, "get_perception_overview", map[string]any{"from": fixtureTime(0), "to": fixtureTime(30)})
-	if denied.Outcome != agent.OutcomeToolError {
+	if denied.Outcome != toolloop.OutcomeToolError {
 		t.Errorf("unauthorized cloud engine: outcome = %v", denied.Outcome)
 	}
 	rtExpectText(t, "denied", fixtureUnwrap(t, denied), "当前没有读取感知数据的授权。")
@@ -264,7 +264,7 @@ func TestGetPerceptionOverview_Failures(t *testing.T) {
 		t.Errorf("failed calls queued content for classification: %v %v", observations, blocks)
 	}
 	// 恰好 7 天可以（只给日期时 to 是那一天的结束）。
-	if invocation := h.call("get_perception_overview", map[string]any{"from": "2026-10-13", "to": "2026-10-19"}); invocation.Outcome != agent.OutcomeOK {
+	if invocation := h.call("get_perception_overview", map[string]any{"from": "2026-10-13", "to": "2026-10-19"}); invocation.Outcome != toolloop.OutcomeOK {
 		t.Errorf("exactly seven days: %v %s", invocation.Outcome, invocation.Text)
 	}
 }

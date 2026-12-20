@@ -26,7 +26,7 @@ import (
 
 	amaiv1 "github.com/Penrose0v0/Amai/src/hub/gen/amai/v1"
 	"github.com/Penrose0v0/Amai/src/hub/gen/amai/v1/amaiv1connect"
-	"github.com/Penrose0v0/Amai/src/hub/internal/agentmcp"
+	"github.com/Penrose0v0/Amai/src/hub/internal/claudecode"
 	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 	"github.com/Penrose0v0/Amai/src/hub/internal/llm/chatgptplan"
 	"github.com/Penrose0v0/Amai/src/hub/internal/llm/modelconfig"
@@ -68,7 +68,7 @@ type Deps struct {
 	// ChatGPT 是 Hub 里唯一的 ChatGPT 会话（ModelAccountService）；为 nil 时那几个方法返回 UNAVAILABLE。
 	ChatGPT *chatgptplan.Session
 	// DetectClaudeCode 在 Hub 所在机器上查找 Claude Code 并读取登录状态；为 nil 时用 DefaultClaudeCodeDetector（临时目录）。
-	DetectClaudeCode func(ctx context.Context, configuredPath string) (agentmcp.Status, error)
+	DetectClaudeCode func(ctx context.Context, configuredPath string) (claudecode.Status, error)
 	// ModelDependencies 是测试连接构造模型用的依赖；为 nil 时只有 Secrets 与 ChatGPT。
 	ModelDependencies func() modelconfig.Dependencies
 	// GenerationReport 给出 GetStatus 里记忆生成引擎的可用性与运行计数；为 nil（或 ok 为 false）时这几项不设置。
@@ -108,7 +108,7 @@ type server struct {
 	log        *slog.Logger
 	interval   time.Duration
 	chatgpt    *chatgptplan.Session
-	claudeCode func(ctx context.Context, configuredPath string) (agentmcp.Status, error)
+	claudeCode func(ctx context.Context, configuredPath string) (claudecode.Status, error)
 	modelDeps  func() modelconfig.Dependencies
 	report     func(ctx context.Context) (GenerationReport, bool)
 	assistant  func(ctx context.Context, settings store.HubSettings) *amaiv1.AssistantStatus

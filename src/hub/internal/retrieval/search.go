@@ -512,7 +512,7 @@ func termSet(terms string) map[string]bool {
 }
 
 // trimWhitespace 对应 trimmingCharacters(in: .whitespacesAndNewlines)：
-// 该字符集是 Unicode 的 Z 类加 U+0009–U+000D、U+0085 与 U+200B（Swift 实测，见 internal/agent 的 trimRanges）。
+// 该字符集是 Unicode 的 Z 类加 U+0009–U+000D、U+0085 与 U+200B（Swift 实测，见 internal/toolloop 的 trimRanges）。
 func trimWhitespace(s string) string {
 	return strings.TrimFunc(s, func(r rune) bool {
 		return unicode.Is(unicode.Z, r) || (r >= 0x09 && r <= 0x0D) || r == 0x85 || r == 0x200B

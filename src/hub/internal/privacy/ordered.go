@@ -5,9 +5,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/Penrose0v0/Amai/src/hub/internal/agent"
 	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 	"github.com/Penrose0v0/Amai/src/hub/internal/llm"
+	"github.com/Penrose0v0/Amai/src/hub/internal/toolloop"
 )
 
 // 按顺序输出等级的提示词与分类器（生产路径）。对应 PrivacyStandard.swift 的 OrderedPrivacyPrompt 与 OrderedPrivacyClassifier。
@@ -131,7 +131,7 @@ func outputRules(lower, upper int) []string {
 // 开头不是 `{` 的不在文字里找 JSON。对应 OrderedPrivacyPrompt.leadingObject。
 //
 // Swift 按 Character（字形簇）比较，这里照做：`{` 后面紧跟一个组合符号时它不是 `{`；"\r\n" 是一个字符、不等于 "\n"。
-func leadingObject(output string) (members map[string]agent.Value, trailing bool, err error) {
+func leadingObject(output string) (members map[string]toolloop.Value, trailing bool, err error) {
 	text := trimWhitespaceAndNewlines(output)
 	if hasCharacterPrefix(text, "<think>") {
 		if end := indexOfCharacters(text, "</think>"); end >= 0 {
@@ -185,7 +185,7 @@ scan:
 	if end < 0 {
 		return nil, false, ErrUnparseable
 	}
-	parsed, parseErr := agent.ParseJSON(text[:end+1])
+	parsed, parseErr := toolloop.ParseJSON(text[:end+1])
 	if parseErr != nil {
 		return nil, false, ErrUnparseable
 	}
@@ -238,8 +238,8 @@ func ParseOrdered(output string, count, lower, upper int) ([]int, error) {
 }
 
 // integerValue：JSON 里的整数，或没有小数部分的数。布尔值、字符串等不算。
-func integerValue(value agent.Value) (int64, bool) {
-	if value.Kind() != agent.KindInteger && value.Kind() != agent.KindNumber {
+func integerValue(value toolloop.Value) (int64, bool) {
+	if value.Kind() != toolloop.KindInteger && value.Kind() != toolloop.KindNumber {
 		return 0, false
 	}
 	return value.IntValue()

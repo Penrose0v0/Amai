@@ -7,15 +7,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Penrose0v0/Amai/src/hub/internal/agent"
 	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 	"github.com/Penrose0v0/Amai/src/hub/internal/store"
+	"github.com/Penrose0v0/Amai/src/hub/internal/toolloop"
 )
 
 // 读取工具的直接测试用的环境：只有 10 个读取工具（不依赖 Writer），并记下交给读后分类队列的数据。
 // 走的仍是完整路径（脚本化执行器 → 宿主的参数校验与结果封装 → 工具 → 存储层）。
 
-var rtReadToolBuilders = []func(ToolEnvironment) (agent.Tool, error){
+var rtReadToolBuilders = []func(ToolEnvironment) (toolloop.Tool, error){
 	newGetPerceptionOverviewTool,
 	newSearchObservationsTool, newGetObservationTool,
 	newSearchActivitiesTool, newGetActivityTool,
@@ -29,7 +29,7 @@ type rtHarness struct {
 	Ledger     *RunReadLedger
 	Evidence   *RunEvidenceIndex
 	Classifier *RunReadClassifier
-	Catalog    agent.Catalog
+	Catalog    toolloop.Catalog
 
 	mu                     sync.Mutex
 	classifiedObservations []string
@@ -56,7 +56,7 @@ func newRTHarness(t testing.TB, s *store.Store) *rtHarness {
 		Store: s, Ledger: h.Ledger, Evidence: h.Evidence, Location: time.UTC, Language: LanguageZhHans,
 		Policy: DefaultPolicy(), ReadClassifier: h.Classifier,
 	}
-	tools := make([]agent.Tool, len(rtReadToolBuilders))
+	tools := make([]toolloop.Tool, len(rtReadToolBuilders))
 	for i, build := range rtReadToolBuilders {
 		tool, err := build(environment)
 		if err != nil {
@@ -64,7 +64,7 @@ func newRTHarness(t testing.TB, s *store.Store) *rtHarness {
 		}
 		tools[i] = tool
 	}
-	catalog, err := agent.NewCatalog(tools...)
+	catalog, err := toolloop.NewCatalog(tools...)
 	if err != nil {
 		t.Fatalf("catalog: %v", err)
 	}
@@ -73,12 +73,12 @@ func newRTHarness(t testing.TB, s *store.Store) *rtHarness {
 }
 
 // run 以本机引擎（cloud 为真时以云端引擎）发出一次调用，返回宿主封装后的结果。
-func (h *rtHarness) run(cloud bool, resultBudget int, name string, arguments map[string]any) agent.Invocation {
+func (h *rtHarness) run(cloud bool, resultBudget int, name string, arguments map[string]any) toolloop.Invocation {
 	h.t.Helper()
 	if arguments == nil {
 		arguments = map[string]any{}
 	}
-	results := fixtureRunCalls(h.t, h.Catalog, cloud, []agent.ScriptedCall{agent.Call(name, fixtureJSON(arguments))}, resultBudget, 200, 100)
+	results := fixtureRunCalls(h.t, h.Catalog, cloud, []toolloop.ScriptedCall{toolloop.Call(name, fixtureJSON(arguments))}, resultBudget, 200, 100)
 	if len(results) != 1 {
 		h.t.Fatalf("%s: got %d results, want 1", name, len(results))
 	}
@@ -86,7 +86,7 @@ func (h *rtHarness) run(cloud bool, resultBudget int, name string, arguments map
 }
 
 // call 以本机引擎发出一次调用（结果上限 12000 个字符）。
-func (h *rtHarness) call(name string, arguments map[string]any) agent.Invocation {
+func (h *rtHarness) call(name string, arguments map[string]any) toolloop.Invocation {
 	h.t.Helper()
 	return h.run(false, 12_000, name, arguments)
 }
@@ -95,7 +95,7 @@ func (h *rtHarness) call(name string, arguments map[string]any) agent.Invocation
 func (h *rtHarness) text(name string, arguments map[string]any) string {
 	h.t.Helper()
 	invocation := h.call(name, arguments)
-	if invocation.Outcome != agent.OutcomeOK {
+	if invocation.Outcome != toolloop.OutcomeOK {
 		h.t.Fatalf("%s: outcome = %v: %s", name, invocation.Outcome, invocation.Text)
 	}
 	return fixtureUnwrap(h.t, invocation)
@@ -105,7 +105,7 @@ func (h *rtHarness) text(name string, arguments map[string]any) string {
 func (h *rtHarness) failure(name string, arguments map[string]any) string {
 	h.t.Helper()
 	invocation := h.call(name, arguments)
-	if invocation.Outcome != agent.OutcomeToolError {
+	if invocation.Outcome != toolloop.OutcomeToolError {
 		h.t.Fatalf("%s: outcome = %v, want tool_error: %s", name, invocation.Outcome, invocation.Text)
 	}
 	return fixtureUnwrap(h.t, invocation)

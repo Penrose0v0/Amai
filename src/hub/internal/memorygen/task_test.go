@@ -8,10 +8,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Penrose0v0/Amai/src/hub/internal/agent"
 	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 	"github.com/Penrose0v0/Amai/src/hub/internal/llm"
 	"github.com/Penrose0v0/Amai/src/hub/internal/store"
+	"github.com/Penrose0v0/Amai/src/hub/internal/toolloop"
 )
 
 // 一次记忆生成运行（Task）。对应 Tests/AmaiMemoryAgentTests/MemoryGenerationTaskTests.swift 的 MemoryGenerationTaskTests
@@ -40,7 +40,7 @@ func newTKMorning(t *testing.T) *tkMorning {
 
 func (m *tkMorning) run() Run { return Run{Mode: ModeIncremental, Start: wtBase, End: wtAt(120)} }
 
-func (m *tkMorning) task(executor agent.Executor, configure ...func(*TaskConfig)) Task {
+func (m *tkMorning) task(executor toolloop.Executor, configure ...func(*TaskConfig)) Task {
 	config := DefaultTaskConfig()
 	for _, change := range configure {
 		change(&config)
@@ -53,28 +53,28 @@ func (m *tkMorning) task(executor agent.Executor, configure ...func(*TaskConfig)
 
 // agent 是脚本化的 Agent：读取 → 写两条活动 → 给引用的证据定级 → 写一条记忆 → 结束。
 // 它每次都原样发出同样的写入（不先查已有的记录），用来检验重跑同一段时校验本身能不能挡住重复。
-func (m *tkMorning) agent(t *testing.T) *agent.ScriptedExecutor {
+func (m *tkMorning) agent(t *testing.T) *toolloop.ScriptedExecutor {
 	var mu sync.Mutex
 	chatActivity := "missing"
 	code, chat := m.code, m.chat
-	return sgScripted(func(_ context.Context, round int, previous []agent.Invocation) agent.Action {
+	return sgScripted(func(_ context.Context, round int, previous []toolloop.Invocation) toolloop.Action {
 		switch round {
 		case 0:
 			span := map[string]any{"from": wtTime(0), "to": wtTime(120)}
-			return agent.Calls(
-				agent.Call("search_observations", wtJSON(t, span)),
-				agent.Call("get_observation", wtJSON(t, map[string]any{"id": "obs-code"})),
-				agent.Call("get_observation", wtJSON(t, map[string]any{"id": "obs-chat"})),
-				agent.Call("search_activities", wtJSON(t, span)),
+			return toolloop.Calls(
+				toolloop.Call("search_observations", wtJSON(t, span)),
+				toolloop.Call("get_observation", wtJSON(t, map[string]any{"id": "obs-code"})),
+				toolloop.Call("get_observation", wtJSON(t, map[string]any{"id": "obs-chat"})),
+				toolloop.Call("search_activities", wtJSON(t, span)),
 			)
 		case 1:
-			return agent.Calls(
-				agent.Call("upsert_activity", wtJSON(t, map[string]any{
+			return toolloop.Calls(
+				toolloop.Call("upsert_activity", wtJSON(t, map[string]any{
 					"start": wtTime(5), "end": wtTime(40), "title": "实现 MemoryWriter 的写入校验",
 					"summary": "在 MemoryWriter.swift 里写带校验的写入，规定每条记忆都要有证据", "privacy_level": 1,
 					"evidence": []string{"o:obs-code", wtBlockRef(code[0]), wtBlockRef(code[1])},
 				})),
-				agent.Call("upsert_activity", wtJSON(t, map[string]any{
+				toolloop.Call("upsert_activity", wtJSON(t, map[string]any{
 					"start": wtTime(45), "end": wtTime(60), "title": "与李雷沟通评审安排",
 					"summary": "李雷在消息里答应周五之前发来评审意见", "privacy_level": 2,
 					"evidence": []string{"o:obs-chat", wtBlockRef(chat[0])},
@@ -89,7 +89,7 @@ func (m *tkMorning) agent(t *testing.T) *agent.ScriptedExecutor {
 					mu.Unlock()
 				}
 			}
-			return agent.Calls(agent.Call("classify_content", wtJSON(t, map[string]any{"items": []map[string]any{
+			return toolloop.Calls(toolloop.Call("classify_content", wtJSON(t, map[string]any{"items": []map[string]any{
 				{"ref": "o:obs-code", "level": 1}, {"ref": wtBlockRef(code[0]), "level": 1}, {"ref": wtBlockRef(code[1]), "level": 1},
 				{"ref": "o:obs-chat", "level": 2}, {"ref": wtBlockRef(chat[0]), "level": 2},
 			}})))
@@ -97,12 +97,12 @@ func (m *tkMorning) agent(t *testing.T) *agent.ScriptedExecutor {
 			mu.Lock()
 			activity := chatActivity
 			mu.Unlock()
-			return agent.Calls(agent.Call("create_memory", wtJSON(t, map[string]any{
+			return toolloop.Calls(toolloop.Call("create_memory", wtJSON(t, map[string]any{
 				"category": "social", "section": "约定", "text": "李雷答应在周五之前把评审意见发给用户", "privacy_level": 2,
 				"evidence": []string{"a:" + activity, wtBlockRef(chat[0])},
 			})))
 		default:
-			return agent.FinishWith("写了两条活动和一条约定。")
+			return toolloop.FinishWith("写了两条活动和一条约定。")
 		}
 	})
 }
@@ -141,7 +141,7 @@ func TestTask_aScriptedRunWritesActivitiesAndAMemoryWithResolvableEvidence(t *te
 	database := morning.store
 	outcome := tkRun(t, morning.task(morning.agent(t)), morning.run())
 
-	if outcome.Result.Status() != agent.StatusCompleted || !outcome.AdvancesCursor() {
+	if outcome.Result.Status() != toolloop.StatusCompleted || !outcome.AdvancesCursor() {
 		t.Fatalf("status = %s", outcome.StatusLabel())
 	}
 	if outcome.Result.Steps() != 5 || outcome.Result.Summary != "写了两条活动和一条约定。" {
@@ -287,7 +287,7 @@ func TestTask_rerunningTheSameRangeCreatesNoDuplicates(t *testing.T) {
 
 	// 第一次：步数只够读取、写活动、定级，写记忆之前就到了上限。
 	interrupted := tkRun(t, morning.task(morning.agent(t), func(c *TaskConfig) { c.IncrementalBudgets.MaxSteps = 3 }), morning.run())
-	if interrupted.Result.Status() != agent.StatusMaxSteps || interrupted.AdvancesCursor() {
+	if interrupted.Result.Status() != toolloop.StatusMaxSteps || interrupted.AdvancesCursor() {
 		t.Fatalf("status = %s", interrupted.StatusLabel())
 	}
 	if record, _ := database.AgentRun(wtCtx, wtOwner, interrupted.RunID); record == nil || record.Status != store.RunMaxSteps {
@@ -300,7 +300,7 @@ func TestTask_rerunningTheSameRangeCreatesNoDuplicates(t *testing.T) {
 
 	// 第二次：同一段时间从头再来。两条活动被认出已经存在，没有新建；记忆照常写入。
 	second := tkRun(t, morning.task(morning.agent(t)), morning.run())
-	if second.Result.Status() != agent.StatusCompleted || !second.AdvancesCursor() || second.RunID == interrupted.RunID {
+	if second.Result.Status() != toolloop.StatusCompleted || !second.AdvancesCursor() || second.RunID == interrupted.RunID {
 		t.Fatalf("second = %s", second.StatusLabel())
 	}
 	if !reflect.DeepEqual(sgActivities(t, database), first) {
@@ -335,7 +335,7 @@ func TestTask_rerunningTheSameRangeCreatesNoDuplicates(t *testing.T) {
 	// 第三次（例如游标没有写成功）：仍然没有重复，记忆的写入并入已有的那条。
 	links := wtCount(t, database).links
 	third := tkRun(t, morning.task(morning.agent(t)), morning.run())
-	if third.Result.Status() != agent.StatusCompleted {
+	if third.Result.Status() != toolloop.StatusCompleted {
 		t.Fatalf("third = %s", third.StatusLabel())
 	}
 	if !reflect.DeepEqual(sgActivities(t, database), first) {
@@ -358,9 +358,9 @@ func TestTask_rerunningTheSameRangeCreatesNoDuplicates(t *testing.T) {
 func TestTask_cancellationFinishesTheRunRecord(t *testing.T) {
 	morning := newTKMorning(t)
 	started := make(chan struct{}, 1)
-	executor := sgScripted(func(ctx context.Context, round int, _ []agent.Invocation) agent.Action {
+	executor := sgScripted(func(ctx context.Context, round int, _ []toolloop.Invocation) toolloop.Action {
 		if round == 0 {
-			return agent.Calls(agent.Call("upsert_activity", wtJSON(t, map[string]any{
+			return toolloop.Calls(toolloop.Call("upsert_activity", wtJSON(t, map[string]any{
 				"start": wtTime(5), "end": wtTime(40), "title": "实现 MemoryWriter 的写入校验",
 				"privacy_level": 1, "evidence": []string{"o:obs-code"},
 			})))
@@ -370,7 +370,7 @@ func TestTask_cancellationFinishesTheRunRecord(t *testing.T) {
 		case <-ctx.Done():
 		case <-time.After(60 * time.Second):
 		}
-		return agent.Calls(agent.Call("search_activities"))
+		return toolloop.Calls(toolloop.Call("search_activities"))
 	})
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan Outcome, 1)
@@ -385,7 +385,7 @@ func TestTask_cancellationFinishesTheRunRecord(t *testing.T) {
 	cancel()
 	outcome := <-done
 
-	if outcome.Result.Status() != agent.StatusCancelled || outcome.AdvancesCursor() {
+	if outcome.Result.Status() != toolloop.StatusCancelled || outcome.AdvancesCursor() {
 		t.Fatalf("status = %s", outcome.StatusLabel())
 	}
 	record, _ := morning.store.AgentRun(wtCtx, wtOwner, outcome.RunID)
@@ -407,17 +407,17 @@ func TestTask_cancellationFinishesTheRunRecord(t *testing.T) {
 func TestTask_hostLevelRejectionsAndFailuresAreRecorded(t *testing.T) {
 	morning := newTKMorning(t)
 	invalid := sgActions(
-		agent.Calls(
-			agent.Call("create_memory", wtJSON(t, map[string]any{"category": "work", "section": "Amai", "text": "没有给等级与证据"})),
+		toolloop.Calls(
+			toolloop.Call("create_memory", wtJSON(t, map[string]any{"category": "work", "section": "Amai", "text": "没有给等级与证据"})),
 			// 读工具的无效调用不是写入，不进审计。
-			agent.Call("search_memories", wtJSON(t, map[string]any{"limit": 9999})),
-			agent.Call("search_memories"),
-			agent.Call("retire_memory", "不是 JSON"),
+			toolloop.Call("search_memories", wtJSON(t, map[string]any{"limit": 9999})),
+			toolloop.Call("search_memories"),
+			toolloop.Call("retire_memory", "不是 JSON"),
 		),
-		agent.FinishWith("done"),
+		toolloop.FinishWith("done"),
 	)
 	outcome := tkRun(t, morning.task(invalid), morning.run())
-	if outcome.Result.Status() != agent.StatusCompleted {
+	if outcome.Result.Status() != toolloop.StatusCompleted {
 		t.Fatalf("status = %s", outcome.StatusLabel())
 	}
 	audit := tkAudit(t, morning.store, outcome.RunID)
@@ -429,13 +429,13 @@ func TestTask_hostLevelRejectionsAndFailuresAreRecorded(t *testing.T) {
 		t.Fatalf("audit = %s", wtAuditText(audit))
 	}
 
-	failing := sgActions(agent.Calls(
-		agent.Call("delete_everything", wtJSON(t, map[string]any{"secret": "屏幕上的内容"})),
-		agent.Call("delete_everything", wtJSON(t, map[string]any{"secret": "屏幕上的内容"})),
-		agent.Call("delete_everything", wtJSON(t, map[string]any{"secret": "屏幕上的内容"})),
+	failing := sgActions(toolloop.Calls(
+		toolloop.Call("delete_everything", wtJSON(t, map[string]any{"secret": "屏幕上的内容"})),
+		toolloop.Call("delete_everything", wtJSON(t, map[string]any{"secret": "屏幕上的内容"})),
+		toolloop.Call("delete_everything", wtJSON(t, map[string]any{"secret": "屏幕上的内容"})),
 	))
 	failed := tkRun(t, morning.task(failing), morning.run())
-	if failed.Result.Status() != agent.StatusFailed || failed.AdvancesCursor() {
+	if failed.Result.Status() != toolloop.StatusFailed || failed.AdvancesCursor() {
 		t.Fatalf("status = %s", failed.StatusLabel())
 	}
 	record, _ := morning.store.AgentRun(wtCtx, wtOwner, failed.RunID)
@@ -481,11 +481,11 @@ func TestTask_budgetsDependOnTheModeAndCanBeConfigured(t *testing.T) {
 	morning := newTKMorning(t)
 	scripted := sgExecutorConfig()
 	scripted.UsagePerRound = llm.Usage{InputTokens: 600, OutputTokens: 100}
-	hungry := agent.NewScriptedExecutor(scripted, func(context.Context, int, []agent.Invocation) agent.Action {
-		return agent.Calls(agent.Call("search_activities"))
+	hungry := toolloop.NewScriptedExecutor(scripted, func(context.Context, int, []toolloop.Invocation) toolloop.Action {
+		return toolloop.Calls(toolloop.Call("search_activities"))
 	})
 	outcome := tkRun(t, morning.task(hungry, func(c *TaskConfig) { c.IncrementalBudgets.MaxTokens = 1000 }), morning.run())
-	if outcome.Result.Status() != agent.StatusBudget || outcome.AdvancesCursor() {
+	if outcome.Result.Status() != toolloop.StatusBudget || outcome.AdvancesCursor() {
 		t.Fatalf("status = %s", outcome.StatusLabel())
 	}
 	record, _ := morning.store.AgentRun(wtCtx, wtOwner, outcome.RunID)
@@ -505,7 +505,7 @@ func TestTask_theCatalogIsAssembledFromGroups(t *testing.T) {
 	var names, writes []string
 	for _, tool := range session.catalog.Tools() {
 		names = append(names, tool.Name())
-		if tool.Access() == agent.AccessWrite {
+		if tool.Access() == toolloop.AccessWrite {
 			writes = append(writes, tool.Name())
 		}
 	}
@@ -529,9 +529,11 @@ func TestTask_theCatalogIsAssembledFromGroups(t *testing.T) {
 
 	// "识别人物"运行：Task 只给 12 个工具（PersonTools.identificationToolNames）。
 	var seen []string
-	people := sgScripted(func(_ context.Context, _ int, _ []agent.Invocation) agent.Action { return agent.FinishWith("done") })
+	people := sgScripted(func(_ context.Context, _ int, _ []toolloop.Invocation) toolloop.Action {
+		return toolloop.FinishWith("done")
+	})
 	task := morning.task(people)
-	outcome, err := task.Run(wtCtx, Run{Mode: ModePeople, Start: wtAt(130), End: wtAt(130)}, func(event agent.Event) {
+	outcome, err := task.Run(wtCtx, Run{Mode: ModePeople, Start: wtAt(130), End: wtAt(130)}, func(event toolloop.Event) {
 		_ = event
 	})
 	if err != nil {

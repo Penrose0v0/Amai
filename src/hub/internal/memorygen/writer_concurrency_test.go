@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Penrose0v0/Amai/src/hub/internal/agent"
 	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 	"github.com/Penrose0v0/Amai/src/hub/internal/store"
+	"github.com/Penrose0v0/Amai/src/hub/internal/toolloop"
 )
 
 // 写入的串行化、取消与并发上限。
@@ -186,22 +186,22 @@ func TestMemoryWriterConcurrency_aTimedOutWriteIsEitherFullyAppliedOrNotAtAllAnd
 			// 三十条互不相似的内容（不会互相判成重复）。
 			subjects := []string{"主数据库", "图像存储", "隐私分级", "全文检索", "评测集", "权限弹窗", "窗口清单", "音频采集", "键鼠事件", "导出格式"}
 			verbs := []string{"改用新的方案", "推迟到下个阶段", "已经合并进主干"}
-			calls := make([]agent.ScriptedCall, 30)
+			calls := make([]toolloop.ScriptedCall, 30)
 			for i := range calls {
-				calls[i] = agent.Call("create_memory", wtJSON(t, map[string]any{
+				calls[i] = toolloop.Call("create_memory", wtJSON(t, map[string]any{
 					"category": "work", "section": "Amai", "text": subjects[i%10] + verbs[i/10], "privacy_level": 1, "evidence": []string{"o:obs-adr"},
 				}))
 			}
-			executor := agent.NewScriptedExecutor(session.executorConfig(), func(_ context.Context, round int, _ []agent.Invocation) agent.Action {
+			executor := toolloop.NewScriptedExecutor(session.executorConfig(), func(_ context.Context, round int, _ []toolloop.Invocation) toolloop.Action {
 				if round == 0 {
-					return agent.Calls(calls...)
+					return toolloop.Calls(calls...)
 				}
-				return agent.FinishWith("done")
+				return toolloop.FinishWith("done")
 			})
-			budgets := agent.NewBudgets(4, 100_000, 30*time.Second)
+			budgets := toolloop.NewBudgets(4, 100_000, 30*time.Second)
 			budgets.MaxToolCalls = 200
 			budgets.ToolCallTimeout = timeout
-			result := executor.Run(wtCtx, agent.RunRequest{Tools: session.catalog, Budgets: budgets, Hooks: agent.RunHooks{Logger: wtQuietLogger()}}, nil)
+			result := executor.Run(wtCtx, toolloop.RunRequest{Tools: session.catalog, Budgets: budgets, Hooks: toolloop.RunHooks{Logger: wtQuietLogger()}}, nil)
 			// 宿主不等超时的处理函数返回：最后几次调用的处理函数可能还没有走到 Writer。等它们都留下审计记录。
 			audit := session.audit()
 			for i := 0; i < 400 && len(audit) < len(calls); i++ {

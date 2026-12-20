@@ -318,7 +318,7 @@ func writeJSONString(b *strings.Builder, s string) {
 }
 
 // 键的先后。JSONSerialization 的 sortedKeys 不是按码位排的：它用本地化的比较（数字串按数值、不分大小写、
-// 同名时小写在前、标点按排序规则表）。这里与 internal/agent 的 CanonicalJSON 用同一套照实测结果写的规则
+// 同名时小写在前、标点按排序规则表）。这里与 internal/toolloop 的 CanonicalJSON 用同一套照实测结果写的规则
 // （testdata/spec/agent/json.jsonl；llm 不能反过来依赖 agent，所以各有一份）：
 //  1. 逐个比较：标点 < 数字串（按数值）< 字母（不分大小写）；先结束的在前；
 //  2. 都相同时，看第一个有差别的位置：字母是小写的在前，数字串是短的（前导零少的）在前；

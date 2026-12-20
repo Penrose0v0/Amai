@@ -6,10 +6,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Penrose0v0/Amai/src/hub/internal/agent"
 	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 	"github.com/Penrose0v0/Amai/src/hub/internal/privacy"
 	"github.com/Penrose0v0/Amai/src/hub/internal/store"
+	"github.com/Penrose0v0/Amai/src/hub/internal/toolloop"
 )
 
 // 人物工具与写入校验（ADR-0016）。对应 Tests/AmaiMemoryAgentTests/PersonToolsTests.swift（各测试标注 Swift 的测试名）。
@@ -180,7 +180,7 @@ func TestPersonTools_oneMemoryLinksSeveralPeopleAcrossCategories(t *testing.T) {
 		"category": "work", "section": "Atlas", "text": "周远与林溪已经整理完评测用的数据集", "privacy_level": 1,
 		"evidence": []string{wtBlockRef(scene.mail[2]), "o:obs-mail"}, "subject": "third_party", "people": []string{"p:" + lin, "[p:" + zhou + "]"},
 	})
-	if created.Outcome != agent.OutcomeOK {
+	if created.Outcome != toolloop.OutcomeOK {
 		t.Fatalf("create_memory = %v: %s", created.Outcome, created.Text)
 	}
 	memory := wtMemoryID(t, created)
@@ -274,7 +274,7 @@ func TestPersonTools_bystandersAndJudgementsAreRefused(t *testing.T) {
 	session.expectRejected(judged, "social_inference")
 	// 不在枚举里的 connection：宿主在参数校验时就拒绝，工具没有运行。
 	invalid := session.call("create_person", scene.person("林溪", "同学", scene.chat[2], "", map[string]any{"connection": "friend"}))
-	if invalid.Outcome == agent.OutcomeOK {
+	if invalid.Outcome == toolloop.OutcomeOK {
 		t.Errorf("invalid connection accepted: %s", invalid.Text)
 	}
 	if got := scene.people(); got != 0 {
@@ -435,7 +435,7 @@ func TestPersonTools_theEngineSeesOnlyWhatItMayRead(t *testing.T) {
 	if !wtContains(listing.Text, lin) || wtContains(listing.Text, secret.ID) || wtContains(listing.Text, "苏禾") {
 		t.Errorf("listing = %s", listing.Text)
 	}
-	if got := session.call("get_person", map[string]any{"id": secret.ID}); got.Outcome != agent.OutcomeToolError {
+	if got := session.call("get_person", map[string]any{"id": secret.ID}); got.Outcome != toolloop.OutcomeToolError {
 		t.Errorf("get_person L4 = %v: %s", got.Outcome, got.Text)
 	}
 	// 读不到的档案不能修改、不能关联；读不到的记忆不能关联到任何人。
@@ -462,16 +462,16 @@ func TestPersonTools_theEngineSeesOnlyWhatItMayRead(t *testing.T) {
 func TestPersonTools_theIdentificationRunHasARestrictedToolset(t *testing.T) {
 	scene := wtNewScene(t)
 	// 脚本里调用一个这次运行没有的工具（写活动）与一个有的工具（读记忆）。
-	config := agent.DefaultScriptedConfig()
+	config := toolloop.DefaultScriptedConfig()
 	config.PrincipalName = "tester"
-	executor := agent.NewScriptedExecutor(config, func(_ context.Context, round int, _ []agent.Invocation) agent.Action {
+	executor := toolloop.NewScriptedExecutor(config, func(_ context.Context, round int, _ []toolloop.Invocation) toolloop.Action {
 		if round == 0 {
-			return agent.Calls(
-				agent.Call("search_memories", wtJSON(t, map[string]any{"categories": []string{"social"}, "unlinked_only": true})),
-				agent.Call("upsert_activity", wtJSON(t, map[string]any{"title": "不该写进来的活动"})),
+			return toolloop.Calls(
+				toolloop.Call("search_memories", wtJSON(t, map[string]any{"categories": []string{"social"}, "unlinked_only": true})),
+				toolloop.Call("upsert_activity", wtJSON(t, map[string]any{"title": "不该写进来的活动"})),
 			)
 		}
-		return agent.FinishWith("done")
+		return toolloop.FinishWith("done")
 	})
 	task := Task{
 		Store: scene.store, Executor: executor, Language: LanguageZhHans, Location: time.UTC, Config: DefaultTaskConfig(),
@@ -479,7 +479,7 @@ func TestPersonTools_theIdentificationRunHasARestrictedToolset(t *testing.T) {
 	}
 	outcome, err := task.Run(wtCtx, Run{Mode: ModePeople, Start: wtAt(60), End: wtAt(60)}, nil)
 	wtMust(t, err)
-	if outcome.Result.Status() != agent.StatusCompleted {
+	if outcome.Result.Status() != toolloop.StatusCompleted {
 		t.Errorf("status = %v", outcome.Result.Status())
 	}
 	if got := outcome.Result.Record.ToolStats["search_memories"].Calls; got != 1 {

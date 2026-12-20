@@ -11,7 +11,7 @@ import (
 
 // Swift 的 String 按 Character（字形簇）计数、截取与比较；提示词里的截断位置与解析时的括号配对都依赖它。
 //
-// 这个文件是 internal/agent/characters.go 的副本（那边没有导出这些函数；见 chartables.go 的说明）：
+// 这个文件是 internal/toolloop/characters.go 的副本（那边没有导出这些函数；见 chartables.go 的说明）：
 // uniseg v0.4.7 实现的是 Unicode 15.0 的规则，没有 15.1 加入的 GB9c（印度系文字的合字），在它的结果上补上这一条。
 
 type runeRange struct{ lo, hi rune }

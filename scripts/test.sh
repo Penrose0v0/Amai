@@ -4,7 +4,7 @@
 #
 #   scripts/test.sh                全量：Swift 全部测试 + Go（vet、-race、两个构建标签）。一项功能或重构完成后、合并之前跑一次
 #   scripts/test.sh swift [过滤]   Swift：给过滤（`swift test --filter` 的正则，如 AmaiSealingTests、HubReadySync）只跑相关的测试
-#   scripts/test.sh go [包 …]      Go：给包（如 ./internal/agent/...）只跑这些包，不给是全部包
+#   scripts/test.sh go [包 …]      Go：给包（如 ./internal/toolloop/...）只跑这些包，不给是全部包
 #
 # 不重复的约定：
 #   - Go 只跑 -race：它已经包含普通的测试，不再另跑一遍不带 -race 的；

@@ -7,11 +7,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Penrose0v0/Amai/src/hub/internal/agent"
 	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 	"github.com/Penrose0v0/Amai/src/hub/internal/llm"
 	"github.com/Penrose0v0/Amai/src/hub/internal/llm/llmtest"
 	"github.com/Penrose0v0/Amai/src/hub/internal/store"
+	"github.com/Penrose0v0/Amai/src/hub/internal/toolloop"
 )
 
 // 端到端（Go 内）：脚本化的假模型（llmtest）经原生循环（NativeLoopEngine：外发闸门 + agent.NativeLoopExecutor）
@@ -74,7 +74,7 @@ func e2eModel(t *testing.T) *llmtest.Model {
 }
 
 func e2eEngine(model llm.Model) func() Engine {
-	config := agent.DefaultNativeLoopConfig()
+	config := toolloop.DefaultNativeLoopConfig()
 	config.RetryBackoff = 0
 	return func() Engine { return NativeLoopEngine(model, "", config) }
 }
@@ -235,7 +235,7 @@ func TestEndToEnd_aRunInterruptedBySystemSleepIsRetriedWithoutBackOff(t *testing
 		}
 		return scriptedTurn(ctx, scripted, request)
 	}, llmtest.WithIdentifier("test:e2e"))
-	config := agent.DefaultNativeLoopConfig()
+	config := toolloop.DefaultNativeLoopConfig()
 	config.RetryBackoff = 0
 	config.MaxModelRetries = 0
 	scheduler := sgScheduler(t, database, clock, func() Engine { return NativeLoopEngine(model, "", config) }, sgSleep(asleep.Get))
