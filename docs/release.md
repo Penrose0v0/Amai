@@ -129,9 +129,11 @@ v0.3.0 的验证记录在 roadmap.md「v0.3.0 发布准备」。在真实数据�
 ## Host 接管的隔离验证（阶段 5）
 
 `scripts/verify-host-adoption.sh` 用打包好的 `amai-host`，在 `/tmp` 下的临时目录里（`HOME` 也指过去，凭据存文件、不做定时备份、不运行记忆生成、
-不启动推理服务）走三种情形：全新安装；`amai-agent synth` 写的合成库（v0.3.x 形态）的接管、经协议读、接管后删除再按快照回滚、不写入按 reverse 回滚；
-故障注入的构建在 13 个检查点各 kill -9 一次之后的恢复与再接管。每种情形断言接管前后逐表等价（基线表的行数与内容摘要）、全文索引重建后
-检索结果一致、回滚之后回到原状（或者删除的数据不回来），回滚后的库能被 Swift 的 `amai-store` 打开。不碰 `~/Library/Application Support/Amai`。
+不启动推理服务）走三种情形：全新安装；冻结的 v0.3 合成库（`Tests/AmaiBenchmarkTests/Fixtures/frozen-v0.3-store`，补上 v0.3.x 应用建库时写的
+记忆真相标记）的接管、经协议读、接管后删除再按快照回滚、不写入按 reverse 回滚；故障注入的构建在 13 个检查点各 kill -9 一次之后的恢复与再接管。
+每种情形断言接管前后逐表等价（基线表的行数与内容摘要）、全文索引重建后检索结果一致、回滚之后回到原状（或者删除的数据不回来；reverse 回滚
+不比较 Host 定时导出记下的 `export_file`），回滚后的库是 Swift 应用能用的 v7 库（sqlite3 的完整性检查、迁移记录正好是 v1–v7、各表行数）。
+不碰 `~/Library/Application Support/Amai`。
 
 ```bash
 AMAI_VARIANT=official AMAI_APP_DIR=.build/host-client-bundle/Amai.app AMAI_SWIFT_FLAGS="--build-system native" ./scripts/bundle.sh release
