@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Penrose0v0/Amai/host/internal/domain"
-	"github.com/Penrose0v0/Amai/host/internal/store"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/store"
 )
 
 // 按需分类。对应 Tests/AmaiPrivacyTests/OnDemandClassificationTests.swift 的两个测试组，以及

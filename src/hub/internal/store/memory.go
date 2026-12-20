@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Penrose0v0/Amai/host/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 )
 
 // 长期记忆：创建、修改、撤下、删除、确认、重排、合并、读取与检索（不变式 34、37–39、41、43）。

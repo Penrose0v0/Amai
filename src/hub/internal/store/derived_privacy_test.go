@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Penrose0v0/Amai/host/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 )
 
 // 对应 Tests/AmaiStoreTests/DerivedPrivacyTests.swift。

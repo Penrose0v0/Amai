@@ -9,8 +9,8 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/Penrose0v0/Amai/host/internal/llm"
-	"github.com/Penrose0v0/Amai/host/internal/llm/cloudhttp"
+	"github.com/Penrose0v0/Amai/src/hub/internal/llm"
+	"github.com/Penrose0v0/Amai/src/hub/internal/llm/cloudhttp"
 )
 
 // EmbeddingConfig 配置向量接口（`POST {base}/embeddings`）的客户端。OpenAI、Ollama、llama.cpp 的 `llama-server`、

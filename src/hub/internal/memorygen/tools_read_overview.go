@@ -4,8 +4,8 @@ import (
 	"context"
 	"strconv"
 
-	"github.com/Penrose0v0/Amai/host/internal/agent"
-	"github.com/Penrose0v0/Amai/host/internal/overview"
+	"github.com/Penrose0v0/Amai/src/hub/internal/agent"
+	"github.com/Penrose0v0/Amai/src/hub/internal/overview"
 )
 
 // `get_perception_overview`：一段时间的非模型概览。对应 OverviewTools（OverviewTools.swift:10-66）。

@@ -35,7 +35,7 @@ func vecOr(value *string, fallback string) string {
 	return *value
 }
 
-// TestVectorsText：MemoryText 与 MemorySections 的单参数函数，对 spec/memorygen/text.jsonl 的每条输入逐值比较。
+// TestVectorsText：MemoryText 与 MemorySections 的单参数函数，对 testdata/spec/memorygen/text.jsonl 的每条输入逐值比较。
 //
 // 一条输入同时核对：flatten、hasForbiddenCharacters、containsSecret、normalize、units、framingPattern 的替换结果、
 // lowercased()、去空白转小写（verbatimFraction 的规范化）、诊断与金额模式、amount、isCurrency、isDate、isAttributeKey、
@@ -131,7 +131,7 @@ func TestVectorsText(t *testing.T) {
 	t.Logf("text: %d inputs", len(lines))
 }
 
-// TestVectorsTextPairs：两段文字之间的度量（coverage、nearlySame、verbatimFraction），spec/memorygen/pairs.jsonl。
+// TestVectorsTextPairs：两段文字之间的度量（coverage、nearlySame、verbatimFraction），testdata/spec/memorygen/pairs.jsonl。
 func TestVectorsTextPairs(t *testing.T) {
 	type row struct {
 		A          *string    `json:"a"`
@@ -193,7 +193,7 @@ func TestVectorsTextPairs(t *testing.T) {
 	t.Logf("pairs: %d pairs, %d multi-source verbatim cases", pairs, multi)
 }
 
-// TestVectorsPage：ToolText.page（列表分页的排版与"怎么继续"的提示），spec/memorygen/page.jsonl。
+// TestVectorsPage：ToolText.page（列表分页的排版与"怎么继续"的提示），testdata/spec/memorygen/page.jsonl。
 func TestVectorsPage(t *testing.T) {
 	type row struct {
 		Entries []string `json:"entries"`
@@ -218,7 +218,7 @@ func TestVectorsPage(t *testing.T) {
 	t.Logf("page: %d cases", len(lines))
 }
 
-// TestVectorsPolicy：MemoryPolicy() 的全部默认值、计划的默认配置、小节表与各个固定取值，spec/memorygen/policy.json。
+// TestVectorsPolicy：MemoryPolicy() 的全部默认值、计划的默认配置、小节表与各个固定取值，testdata/spec/memorygen/policy.json。
 func TestVectorsPolicy(t *testing.T) {
 	raw, err := os.ReadFile(filepath.Join(vecDirectory, "policy.json"))
 	if err != nil {

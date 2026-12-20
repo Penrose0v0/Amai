@@ -14,8 +14,8 @@ import (
 
 // TestVectorsLiterals：工具与提示词里给模型看的每一段固定文字，都原样出现在 Go 源码里。
 //
-// spec/memorygen/literals.jsonl 是从 Swift 源码静态提取的含非 ASCII 字符的字符串字面量，按插值切成静态片段
-// （当时由 spec/memorygen/gen/literals.py 提取；生成器已随 Swift 后端移除（最后能重新生成的提交是 171ff95），向量现在是冻结的参照）。这里用 go/parser 读工具、目录与提示词的 Go 源文件，收集字符串字面量，
+// testdata/spec/memorygen/literals.jsonl 是从 Swift 源码静态提取的含非 ASCII 字符的字符串字面量，按插值切成静态片段
+// （当时由 testdata/spec/memorygen/gen/literals.py 提取；生成器已随 Swift 后端移除（最后能重新生成的提交是 171ff95），向量现在是冻结的参照）。这里用 go/parser 读工具、目录与提示词的 Go 源文件，收集字符串字面量，
 // 并把用 `+` 相接的字面量与包内的字符串常量求值接起来（不能静态求值的操作数是断点）；
 // 下面几个 Swift 文件的每个片段都必须是某段 Go 文字的子串。
 //

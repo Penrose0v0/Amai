@@ -20,9 +20,9 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/Penrose0v0/Amai/host/internal/domain"
-	"github.com/Penrose0v0/Amai/host/internal/llm"
-	"github.com/Penrose0v0/Amai/host/internal/llm/cloudhttp"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/llm"
+	"github.com/Penrose0v0/Amai/src/hub/internal/llm/cloudhttp"
 )
 
 // DefaultBaseURL 对应 OpenAIClient.defaultBaseURL。
@@ -152,7 +152,7 @@ func imageURLPart(image llm.Image) any {
 }
 
 // chatBody 构造请求体。对应 OpenAIClient.chatBody。
-// 发往服务端的字段必须与 Swift 逐个相同（spec/llm/bodies.jsonl 是参照）。不发送 temperature。
+// 发往服务端的字段必须与 Swift 逐个相同（testdata/spec/llm/bodies.jsonl 是参照）。不发送 temperature。
 func chatBody(request llm.Request, model, reasoningEffort string) map[string]any {
 	var messages []any
 	if request.System != "" {

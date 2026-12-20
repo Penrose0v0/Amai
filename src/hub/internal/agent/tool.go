@@ -9,7 +9,7 @@ import (
 	"log/slog"
 	"sync"
 
-	"github.com/Penrose0v0/Amai/host/internal/llm"
+	"github.com/Penrose0v0/Amai/src/hub/internal/llm"
 )
 
 // 工具目录：一份定义，两种投影。对应 Sources/AmaiAgent/AgentTool.swift。

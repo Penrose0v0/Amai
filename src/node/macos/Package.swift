@@ -15,7 +15,7 @@ let package = Package(
     dependencies: [
         // 发件箱的本机持久化（AmaiHostIngest）。
         .package(url: "https://github.com/groue/GRDB.swift.git", from: "7.0.0"),
-        // Host–Client 契约（proto/amai/v1）的 Swift 生成代码与运行库（AmaiProtocol）。锁定确切版本：生成器 protoc-gen-swift
+        // Host–Client 契约（src/proto/amai/v1）的 Swift 生成代码与运行库（AmaiProtocol）。锁定确切版本：生成器 protoc-gen-swift
         // 从同一份依赖构建（scripts/generate-swift-protos.sh），生成代码与运行库的版本必须一致；升级后重新生成。
         .package(url: "https://github.com/apple/swift-protobuf", exact: "1.42.1"),
     ],
@@ -30,12 +30,12 @@ let package = Package(
         ),
 
         // 封装（ADR-0020，host-client-architecture §8.3 的 1.5、1.6）：采集设备上把未脱敏的批次变成已封装的批次——
-        // 凭据脱敏、L4 判定、存储上限、图像的永久脱敏与编码，以及与 `proto/amai/v1` 的编解码；事后识别（读设备的原始缓冲）
+        // 凭据脱敏、L4 判定、存储上限、图像的永久脱敏与编码，以及与 `src/proto/amai/v1` 的编解码；事后识别（读设备的原始缓冲）
         // 也在这一侧，补写经 `RecognitionCompletionSink` 交出。未脱敏的数据到这里为止。
         // 只依赖 AmaiCore：不依赖存储、感知层的实现与任何模型。
         .target(name: "AmaiSealing", dependencies: ["AmaiCore"]),
 
-        // Host–Client 契约（proto/amai/v1，ADR-0019）的 Swift 消息类型：由 buf + protoc-gen-swift 生成（scripts/generate-swift-protos.sh），
+        // Host–Client 契约（src/proto/amai/v1，ADR-0019）的 Swift 消息类型：由 buf + protoc-gen-swift 生成（scripts/generate-swift-protos.sh），
         // 不手改。AmaiHostClient（macOS 应用的读路径与 amai-bench 的 Host 驱动）使用。AmaiSealing 的摄入消息仍是手写的编解码（已与 Go 交叉核对），
         // 两者的线格式相同。只依赖 SwiftProtobuf。
         .target(

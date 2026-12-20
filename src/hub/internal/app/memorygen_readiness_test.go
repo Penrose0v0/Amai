@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	amaiv1 "github.com/Penrose0v0/Amai/host/gen/amai/v1"
-	"github.com/Penrose0v0/Amai/host/internal/store"
+	amaiv1 "github.com/Penrose0v0/Amai/src/hub/gen/amai/v1"
+	"github.com/Penrose0v0/Amai/src/hub/internal/store"
 )
 
 // 引擎可用性（GetStatus 的 engine_readiness）：与 Swift 的 AppModel.scanMemoryGeneration 同样的判断，缓存几秒。

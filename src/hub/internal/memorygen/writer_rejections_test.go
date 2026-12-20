@@ -14,7 +14,7 @@ import (
 	"testing"
 )
 
-// 拒绝说明逐字节：spec/memorygen/rejections.jsonl 是从 Swift 静态提取的每个 `WriteRejection(code, 说明模板)`
+// 拒绝说明逐字节：testdata/spec/memorygen/rejections.jsonl 是从 Swift 静态提取的每个 `WriteRejection(code, 说明模板)`
 // （`{}` 是插值），literals.jsonl 是 Swift 源文件里的字符串字面量的静态片段。这里用 go/parser 收集 writer*.go
 // （不含测试）里的全部字符串字面量——`+` 连接的相邻常量先求值合成一段——断言：
 //   - 每个拒绝代码都作为完整的字面量出现；

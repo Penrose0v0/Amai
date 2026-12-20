@@ -6,8 +6,8 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/Penrose0v0/Amai/host/internal/domain"
-	"github.com/Penrose0v0/Amai/host/internal/textrules"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/textrules"
 )
 
 // 感知数据一侧的隐私等级（对应 AmaiDatabase+Lifecycle.swift 的"隐私等级"一节）。

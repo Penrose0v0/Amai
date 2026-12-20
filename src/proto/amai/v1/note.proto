@@ -5,7 +5,7 @@ package amai.v1;
 import "amai/v1/common.proto";
 import "google/protobuf/timestamp.proto";
 
-option go_package = "github.com/Penrose0v0/Amai/host/gen/amai/v1;amaiv1";
+option go_package = "github.com/Penrose0v0/Amai/src/hub/gen/amai/v1;amaiv1";
 
 // 用户的笔记（分区或某一天下面的手写内容）。对应 MemoryManagementEnvironment 的 notes / createNote / updateNote /
 // deleteNote / setNotePrivacy。

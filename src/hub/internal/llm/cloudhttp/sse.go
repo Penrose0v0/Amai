@@ -15,7 +15,7 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/Penrose0v0/Amai/host/internal/llm"
+	"github.com/Penrose0v0/Amai/src/hub/internal/llm"
 )
 
 // DefaultIdleTimeout 是连接上多久没有任何数据就放弃。对应各客户端的 `timeout`（URLRequest.timeoutInterval = 300）：
@@ -109,7 +109,7 @@ func WithRetryAfter(err *llm.CallError, header string, now time.Time) *llm.CallE
 }
 
 // ParseRetryAfter 对应 RetryAfter.seconds：非负的秒数（接受小数，有的服务这样给；不接受符号、指数与 inf / nan），
-// 或一个 HTTP 日期（已经过去的日期得到 0）。无法解析时返回 false。spec/llm/retry-after.jsonl 是参照。
+// 或一个 HTTP 日期（已经过去的日期得到 0）。无法解析时返回 false。testdata/spec/llm/retry-after.jsonl 是参照。
 func ParseRetryAfter(header string, now time.Time) (time.Duration, bool) {
 	value := strings.TrimFunc(header, isSwiftWhitespace)
 	if value == "" {

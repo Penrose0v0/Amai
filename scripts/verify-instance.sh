@@ -20,7 +20,7 @@
 #
 # 注意：从终端直接启动的进程会沿用终端自己的屏幕录制授权。验证时不要给隔离实例设置"正在记录"的状态
 #（amai.captureIntent），也不要在它的引导里点「开始记录」：没有这个状态它不会开始采集。
-# 应用内的 --verify-report / --verify-open-settings 等参数见 Sources/Amai/VerifyRun.swift。
+# 应用内的 --verify-report / --verify-open-settings 等参数见 src/node/macos/Sources/Amai/VerifyRun.swift。
 #
 set -euo pipefail
 
@@ -52,9 +52,9 @@ fixture)
     DAYS=0
     if [ "${LANG_CODE}" = "large" ]; then LANG_CODE="zh"; DAYS="${4:-400}"; fi
     case "${LANG_CODE}" in
-        zh) MEMORY="samples/memory-preview"; TIMELINE="samples/timeline-preview" ;;
-        en) MEMORY="samples/memory-preview-en"; TIMELINE="samples/timeline-preview-en" ;;
-        ja) MEMORY="samples/memory-preview-ja"; TIMELINE="samples/timeline-preview-ja" ;;
+        zh) MEMORY="eval/samples/memory-preview"; TIMELINE="eval/samples/timeline-preview" ;;
+        en) MEMORY="eval/samples/memory-preview-en"; TIMELINE="eval/samples/timeline-preview-en" ;;
+        ja) MEMORY="eval/samples/memory-preview-ja"; TIMELINE="eval/samples/timeline-preview-ja" ;;
         *) usage ;;
     esac
     SUPPORT="${HOME_DIR}/Library/Application Support/Amai"

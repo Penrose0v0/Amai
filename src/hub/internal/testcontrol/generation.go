@@ -14,13 +14,13 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	"github.com/Penrose0v0/Amai/host/internal/agent"
-	"github.com/Penrose0v0/Amai/host/internal/agentmcp"
-	"github.com/Penrose0v0/Amai/host/internal/domain"
-	"github.com/Penrose0v0/Amai/host/internal/llm/modelconfig"
-	"github.com/Penrose0v0/Amai/host/internal/memorygen"
-	"github.com/Penrose0v0/Amai/host/internal/privacy"
-	tcv1 "github.com/Penrose0v0/Amai/host/internal/testcontrol/gen/amai/v1"
+	"github.com/Penrose0v0/Amai/src/hub/internal/agent"
+	"github.com/Penrose0v0/Amai/src/hub/internal/agentmcp"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/llm/modelconfig"
+	"github.com/Penrose0v0/Amai/src/hub/internal/memorygen"
+	"github.com/Penrose0v0/Amai/src/hub/internal/privacy"
+	tcv1 "github.com/Penrose0v0/Amai/src/hub/internal/testcontrol/gen/amai/v1"
 )
 
 // 记忆生成的测试入口：与进程内驱动（Sources/AmaiBenchmark/SUT/InProcessSUT.swift）逐项对应。
@@ -338,7 +338,7 @@ func (s *service) RunGeneration(ctx context.Context, req *connect.Request[tcv1.R
 			record.RejectReasons[reason]++
 		}
 	}
-	// 运行内部重试过模型调用（原生循环）：用量里已经含被丢弃的那几次的消耗（host/internal/agent 的 NativeLoopExecutor 计入），
+	// 运行内部重试过模型调用（原生循环）：用量里已经含被丢弃的那几次的消耗（internal/agent 的 NativeLoopExecutor 计入），
 	// 模型调用次数要加上重试。Claude Code 的重试在 CLI 内部，运行记录里看不到（与 Swift 相同）。
 	if result.ModelRetries > 0 {
 		record.AllAttempts = &tcv1.TokenUsage{

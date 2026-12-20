@@ -11,11 +11,11 @@ import SwiftProtobuf
 //
 // 感知一侧不变：批次仍由本进程里同一份 Swift 代码（`Sealer`）封装，之后经 `IngestService.Submit` 上报，图像先 `PUT /v1/blobs/{sha256}`。
 // 产品本来就有的读写走正式的服务（ObservationService、ActivityService、MemoryService、PeopleService、EvidenceService、PrivacyService）；
-// 只有测试需要的入口走 TestControlService（proto/amai/v1/testcontrol.proto，只在测试构建里存在）。
+// 只有测试需要的入口走 TestControlService（src/proto/amai/v1/testcontrol.proto，只在测试构建里存在）。
 // 以别的访问主体读取时带请求头 Amai-Test-Principal（测试构建才识别）：验证的是存储层按主体过滤，不是"令牌 → 主体"的映射。
 //
 // 带模型的部分（记忆生成、助手问答、隐私分类）也走测试控制服务（RunGeneration、AskAssistant、DrainClassificationQueue……），
-// 与进程内驱动同样的装配、同一种模型来源（本机的 Claude Code）；对应关系见 host/internal/testcontrol 的 generation.go、
+// 与进程内驱动同样的装配、同一种模型来源（本机的 Claude Code）；对应关系见 src/hub/internal/testcontrol 的 generation.go、
 // assistant.go、classification.go 与 docs/benchmark.md §7.4。Host 的后台调度器关掉（--memory-generation=off）：
 // 与进程内驱动相同，记忆生成只按评测的游标运行。
 
@@ -27,7 +27,7 @@ public struct HostDriver: SUTDriver {
     /// 等 Host 就绪的上限。
     public var startTimeout: TimeInterval = 30
     /// 额外交给 Host 进程的环境变量。测试用它选择测试构建里不调用模型的替身（`AMAI_HOST_TEST_GENERATION_ENGINE=scripted` 等，
-    /// 见 host/internal/testcontrol/testcontrol.go 的 testFakes）；正式运行不设。
+    /// 见 src/hub/internal/testcontrol/testcontrol.go 的 testFakes）；正式运行不设。
     public var environment: [String: String] = [:]
 
     public init(binary: URL) { self.binary = binary }
@@ -465,7 +465,7 @@ public final class HostSUT: SystemUnderTest, @unchecked Sendable {
         return SUTSearchResult(hits: hits, serverMilliseconds: serverMs)
     }
 
-    // MARK: F. 记忆生成（TestControlService：GetGenerationDefaults、PlanGeneration、RunGeneration；host/internal/testcontrol/generation.go）
+    // MARK: F. 记忆生成（TestControlService：GetGenerationDefaults、PlanGeneration、RunGeneration；src/hub/internal/testcontrol/generation.go）
 
     public func generationDefaults() async -> SUTGenerationDefaults {
         if let reply = try? await control("GetGenerationDefaults", Amai_V1_GetGenerationDefaultsRequest(), as: Amai_V1_GetGenerationDefaultsResponse.self) {
@@ -662,7 +662,7 @@ public final class HostSUT: SystemUnderTest, @unchecked Sendable {
 
     // MARK: I. 助手问答
 
-    /// 经 TestControlService.AskAssistant（host/internal/testcontrol/assistant.go）：与进程内驱动同样的装配（助手主体、新安装的默认授权、
+    /// 经 TestControlService.AskAssistant（src/hub/internal/testcontrol/assistant.go）：与进程内驱动同样的装配（助手主体、新安装的默认授权、
     /// 没有屏幕上下文、固定在请求的"现在"），作答模型由 Host 构造（Claude Code 的同一个客户端）。助手用不了时抛错（与进程内驱动相同）。
     public func ask(_ request: SUTAskRequest) async throws -> SUTAnswer {
         var message = Amai_V1_AskAssistantRequest()

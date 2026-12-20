@@ -3,7 +3,7 @@ package store
 import (
 	"time"
 
-	"github.com/Penrose0v0/Amai/host/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 )
 
 // 对应 AmaiStore/StoreModels.swift。可空的文本字段用 *string：NULL 与空字符串在库里是两回事

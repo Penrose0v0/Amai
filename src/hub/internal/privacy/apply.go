@@ -6,8 +6,8 @@ import (
 	"sort"
 	"time"
 
-	"github.com/Penrose0v0/Amai/host/internal/domain"
-	"github.com/Penrose0v0/Amai/host/internal/store"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/store"
 )
 
 // 组批与写回。对应 PrivacyClassificationWorker.swift 里被按需分类复用的静态函数（pack、split、apply、withTimeout）

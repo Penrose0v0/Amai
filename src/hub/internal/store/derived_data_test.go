@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Penrose0v0/Amai/host/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 )
 
 // 活动记录、长期记忆、笔记与来源关联的读写语义，与 Tests/AmaiStoreTests/DerivedDataTests.swift 一一对应。

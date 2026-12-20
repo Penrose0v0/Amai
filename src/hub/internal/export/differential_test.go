@@ -14,7 +14,7 @@ import (
 	"time"
 	_ "time/tzdata"
 
-	"github.com/Penrose0v0/Amai/host/internal/store"
+	"github.com/Penrose0v0/Amai/src/hub/internal/store"
 )
 
 // 与 Swift 的差分：testdata/stores/ 下是几份合成数据库，testdata/golden/ 下是

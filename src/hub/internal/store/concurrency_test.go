@@ -5,7 +5,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/Penrose0v0/Amai/host/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 )
 
 // 并发：多个写入方经唯一的写连接串行，读取方走读连接池；同一个批次并发重发只写入一次。开竞态检测运行。

@@ -17,8 +17,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Penrose0v0/Amai/host/internal/domain"
-	"github.com/Penrose0v0/Amai/host/internal/store"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/store"
 )
 
 // 导出行为的测试。前半部分移植 Tests/AmaiMemoryMigrationTests/MemoryExportTests.swift 与 PeopleExportTests.swift
@@ -282,10 +282,10 @@ func TestExport_ExternalModificationIsNotOverwritten(t *testing.T) {
 	}
 }
 
-// repositorySample 把仓库里的合成示例目录（samples/<name>）复制到一个临时目录。
+// repositorySample 把仓库里的合成示例目录（eval/samples/<name>）复制到一个临时目录。
 func repositorySample(t testing.TB, name string) string {
 	t.Helper()
-	source := filepath.Join("..", "..", "..", "samples", name)
+	source := filepath.Join("..", "..", "..", "..", "eval", "samples", name)
 	target := filepath.Join(t.TempDir(), "memory")
 	for path, data := range goldenFiles(t, source) {
 		destination := filepath.Join(target, filepath.FromSlash(path))
@@ -299,7 +299,7 @@ func repositorySample(t testing.TB, name string) string {
 	return target
 }
 
-// MemoryExportTests.existingFiles：preview-zh 库就是从 samples/memory-preview 导入的。
+// MemoryExportTests.existingFiles：preview-zh 库就是从 eval/samples/memory-preview 导入的。
 func TestExport_FirstExportLeavesExistingFilesAlone(t *testing.T) {
 	s := openFixtureStore(t, "preview-zh")
 	e := exporterFor(t, s, LanguageZhHans)

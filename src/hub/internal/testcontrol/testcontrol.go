@@ -27,11 +27,11 @@ import (
 
 	"connectrpc.com/connect"
 
-	"github.com/Penrose0v0/Amai/host/internal/app"
-	"github.com/Penrose0v0/Amai/host/internal/auth"
-	"github.com/Penrose0v0/Amai/host/internal/domain"
-	"github.com/Penrose0v0/Amai/host/internal/ingest"
-	"github.com/Penrose0v0/Amai/host/internal/testcontrol/gen/amai/v1/testcontrolv1connect"
+	"github.com/Penrose0v0/Amai/src/hub/internal/app"
+	"github.com/Penrose0v0/Amai/src/hub/internal/auth"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/ingest"
+	"github.com/Penrose0v0/Amai/src/hub/internal/testcontrol/gen/amai/v1/testcontrolv1connect"
 )
 
 // PrincipalHeader 是测试构建里切换读取主体的请求头。取值是授权表里的主体标识：owner、device:<名>、engine:<名>、external:<名>、assistant。

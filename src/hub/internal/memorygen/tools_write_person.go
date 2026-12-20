@@ -4,8 +4,8 @@ import (
 	"context"
 	"strconv"
 
-	"github.com/Penrose0v0/Amai/host/internal/agent"
-	"github.com/Penrose0v0/Amai/host/internal/store"
+	"github.com/Penrose0v0/Amai/src/hub/internal/agent"
+	"github.com/Penrose0v0/Amai/src/hub/internal/store"
 )
 
 // 人物的写入工具（ADR-0016）：create_person、update_person、link_person_memory、unlink_person_memory、merge_person。

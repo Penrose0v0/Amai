@@ -8,11 +8,11 @@ import (
 	"testing"
 	"time"
 
-	amaiv1 "github.com/Penrose0v0/Amai/host/gen/amai/v1"
-	"github.com/Penrose0v0/Amai/host/internal/domain"
-	"github.com/Penrose0v0/Amai/host/internal/memorygen"
-	"github.com/Penrose0v0/Amai/host/internal/secrets"
-	"github.com/Penrose0v0/Amai/host/internal/store"
+	amaiv1 "github.com/Penrose0v0/Amai/src/hub/gen/amai/v1"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/memorygen"
+	"github.com/Penrose0v0/Amai/src/hub/internal/secrets"
+	"github.com/Penrose0v0/Amai/src/hub/internal/store"
 )
 
 // 适配器的单元测试：云端引擎授权随设置同步、开关、运行时提示的换算与助手信号的窗口。

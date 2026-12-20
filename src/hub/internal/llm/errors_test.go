@@ -12,8 +12,8 @@ import (
 	"testing/synctest"
 	"time"
 
-	"github.com/Penrose0v0/Amai/host/internal/llm"
-	"github.com/Penrose0v0/Amai/host/internal/llm/llmtest"
+	"github.com/Penrose0v0/Amai/src/hub/internal/llm"
+	"github.com/Penrose0v0/Amai/src/hub/internal/llm/llmtest"
 )
 
 func TestClassifyRetry(t *testing.T) {

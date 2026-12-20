@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Penrose0v0/Amai/host/internal/llm"
+	"github.com/Penrose0v0/Amai/src/hub/internal/llm"
 )
 
 // 对应 Tests/AmaiAgentTests/AgentRunHostTests.swift。

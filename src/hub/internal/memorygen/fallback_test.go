@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Penrose0v0/Amai/host/internal/agent"
-	"github.com/Penrose0v0/Amai/host/internal/domain"
-	"github.com/Penrose0v0/Amai/host/internal/store"
+	"github.com/Penrose0v0/Amai/src/hub/internal/agent"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/store"
 )
 
 // 无模型的兜底时间线，以及它与记忆生成 Agent 的关系。对应 Tests/AmaiMemoryAgentTests/FallbackTimelineTests.swift（7 个）。

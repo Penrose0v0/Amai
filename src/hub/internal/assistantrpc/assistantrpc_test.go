@@ -15,14 +15,14 @@ import (
 
 	"connectrpc.com/connect"
 
-	amaiv1 "github.com/Penrose0v0/Amai/host/gen/amai/v1"
-	"github.com/Penrose0v0/Amai/host/gen/amai/v1/amaiv1connect"
-	"github.com/Penrose0v0/Amai/host/internal/assistant"
-	"github.com/Penrose0v0/Amai/host/internal/domain"
-	"github.com/Penrose0v0/Amai/host/internal/llm"
-	"github.com/Penrose0v0/Amai/host/internal/llm/llmtest"
-	"github.com/Penrose0v0/Amai/host/internal/retrieval"
-	"github.com/Penrose0v0/Amai/host/internal/store"
+	amaiv1 "github.com/Penrose0v0/Amai/src/hub/gen/amai/v1"
+	"github.com/Penrose0v0/Amai/src/hub/gen/amai/v1/amaiv1connect"
+	"github.com/Penrose0v0/Amai/src/hub/internal/assistant"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/llm"
+	"github.com/Penrose0v0/Amai/src/hub/internal/llm/llmtest"
+	"github.com/Penrose0v0/Amai/src/hub/internal/retrieval"
+	"github.com/Penrose0v0/Amai/src/hub/internal/store"
 )
 
 // 端到端（Go 内）：真实的主数据库、检索索引与对话记录（临时目录，合成数据）+ llmtest 的假模型 +

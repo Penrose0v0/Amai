@@ -13,11 +13,11 @@ import (
 
 	"connectrpc.com/connect"
 
-	amaiv1 "github.com/Penrose0v0/Amai/host/gen/amai/v1"
-	"github.com/Penrose0v0/Amai/host/gen/amai/v1/amaiv1connect"
-	"github.com/Penrose0v0/Amai/host/internal/app/apptest"
-	"github.com/Penrose0v0/Amai/host/internal/store"
-	"github.com/Penrose0v0/Amai/host/internal/transport"
+	amaiv1 "github.com/Penrose0v0/Amai/src/hub/gen/amai/v1"
+	"github.com/Penrose0v0/Amai/src/hub/gen/amai/v1/amaiv1connect"
+	"github.com/Penrose0v0/Amai/src/hub/internal/app/apptest"
+	"github.com/Penrose0v0/Amai/src/hub/internal/store"
+	"github.com/Penrose0v0/Amai/src/hub/internal/transport"
 )
 
 type streamHeaders struct{ token string }

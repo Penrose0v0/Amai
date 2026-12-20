@@ -14,16 +14,16 @@ import (
 	"sync/atomic"
 	"time"
 
-	amaiv1 "github.com/Penrose0v0/Amai/host/gen/amai/v1"
-	"github.com/Penrose0v0/Amai/host/internal/agentmcp"
-	"github.com/Penrose0v0/Amai/host/internal/assistant"
-	"github.com/Penrose0v0/Amai/host/internal/assistantrpc"
-	"github.com/Penrose0v0/Amai/host/internal/domain"
-	"github.com/Penrose0v0/Amai/host/internal/llm"
-	"github.com/Penrose0v0/Amai/host/internal/llm/modelconfig"
-	"github.com/Penrose0v0/Amai/host/internal/privacy"
-	"github.com/Penrose0v0/Amai/host/internal/secrets"
-	"github.com/Penrose0v0/Amai/host/internal/store"
+	amaiv1 "github.com/Penrose0v0/Amai/src/hub/gen/amai/v1"
+	"github.com/Penrose0v0/Amai/src/hub/internal/agentmcp"
+	"github.com/Penrose0v0/Amai/src/hub/internal/assistant"
+	"github.com/Penrose0v0/Amai/src/hub/internal/assistantrpc"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/llm"
+	"github.com/Penrose0v0/Amai/src/hub/internal/llm/modelconfig"
+	"github.com/Penrose0v0/Amai/src/hub/internal/privacy"
+	"github.com/Penrose0v0/Amai/src/hub/internal/secrets"
+	"github.com/Penrose0v0/Amai/src/hub/internal/store"
 )
 
 // MARK: 模型的选择

@@ -9,11 +9,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Penrose0v0/Amai/host/internal/domain"
-	"github.com/Penrose0v0/Amai/host/internal/llm"
-	"github.com/Penrose0v0/Amai/host/internal/llm/llmtest"
-	"github.com/Penrose0v0/Amai/host/internal/retrieval"
-	"github.com/Penrose0v0/Amai/host/internal/store"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/llm"
+	"github.com/Penrose0v0/Amai/src/hub/internal/llm/llmtest"
+	"github.com/Penrose0v0/Amai/src/hub/internal/retrieval"
+	"github.com/Penrose0v0/Amai/src/hub/internal/store"
 )
 
 // 对话记录在 Host 上的规则（对应 Sources/Amai/Assistant/ChatViewModel.swift 的保存时机与 ChatSessionStore 的用法）：

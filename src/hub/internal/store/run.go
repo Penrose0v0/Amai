@@ -6,7 +6,7 @@ import (
 	"errors"
 	"time"
 
-	"github.com/Penrose0v0/Amai/host/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 )
 
 // 运行记录：一次 Agent 运行的开始与结束，以及它的每次写入类操作是被接受还是被拒绝。

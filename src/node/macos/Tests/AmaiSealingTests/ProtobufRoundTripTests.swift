@@ -7,7 +7,7 @@ import Testing
 
 /// 已封装批次与 `amai.v1` 二进制的相互转换：往返逐字段相等；编出的字节与录下的参照逐字节相同；线格式的细节（负数、未知字段、截断）。
 ///
-/// 参照（`Fixtures/*.binpb`）录下时用 Go 的生成代码（`host/gen/amai/v1`）核对过：`proto.Unmarshal` 不留未知字段，
+/// 参照（`Fixtures/*.binpb`）录下时用 Go 的生成代码（`src/hub/gen/amai/v1`）核对过：`proto.Unmarshal` 不留未知字段，
 /// 每个字段的值与这里构造的一致，再以 `Deterministic` 编码得到的字节与参照完全相同。
 /// 录制：`AMAI_RECORD_PROTOBUF_FIXTURE=1 swift test --build-system native --filter ProtobufRoundTrip`。
 @Suite struct ProtobufRoundTripTests {

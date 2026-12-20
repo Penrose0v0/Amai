@@ -10,7 +10,7 @@ import (
 )
 
 // 从问题里认出提到的日期（"昨天""11 月 6 日""上周"），供记忆检索直接取那几天的时间线。
-// 对应 Sources/AmaiAssistant/DateMentions.swift，解析结果与它相同（spec/assistant/dates.jsonl）。
+// 对应 Sources/AmaiAssistant/DateMentions.swift，解析结果与它相同（testdata/spec/assistant/dates.jsonl）。
 //
 // 日期不出现在记忆条目的正文里，靠关键词或语义都搜不到"某一天做了什么"；这类问题又很常见，
 // 所以由后端用规则解析，不依赖模型去调用工具。只认明确的写法，认不出就不取。

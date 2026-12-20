@@ -1239,7 +1239,7 @@ const file_amai_v1_records_proto_rawDesc = "" +
 	"\fPersonStatus\x12\x1d\n" +
 	"\x19PERSON_STATUS_UNSPECIFIED\x10\x00\x12\x18\n" +
 	"\x14PERSON_STATUS_ACTIVE\x10\x01\x12\x18\n" +
-	"\x14PERSON_STATUS_MERGED\x10\x02B4Z2github.com/Penrose0v0/Amai/host/gen/amai/v1;amaiv1b\x06proto3"
+	"\x14PERSON_STATUS_MERGED\x10\x02B7Z5github.com/Penrose0v0/Amai/src/hub/gen/amai/v1;amaiv1b\x06proto3"
 
 var (
 	file_amai_v1_records_proto_rawDescOnce sync.Once

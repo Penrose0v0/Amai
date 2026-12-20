@@ -4,7 +4,7 @@ import (
 	"context"
 	"strconv"
 
-	"github.com/Penrose0v0/Amai/host/internal/llm"
+	"github.com/Penrose0v0/Amai/src/hub/internal/llm"
 )
 
 // ScriptedCall 是脚本里的一次工具调用。

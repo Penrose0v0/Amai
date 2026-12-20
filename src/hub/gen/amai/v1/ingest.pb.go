@@ -2115,7 +2115,7 @@ const file_amai_v1_ingest_proto_rawDesc = "" +
 	"\x11redaction_version\x18\x05 \x01(\x05R\x10redactionVersion2\x9d\x01\n" +
 	"\rIngestService\x129\n" +
 	"\x06Submit\x12\x16.amai.v1.SubmitRequest\x1a\x17.amai.v1.SubmitResponse\x12Q\n" +
-	"\x0eGetStreamState\x12\x1e.amai.v1.GetStreamStateRequest\x1a\x1f.amai.v1.GetStreamStateResponseB4Z2github.com/Penrose0v0/Amai/host/gen/amai/v1;amaiv1b\x06proto3"
+	"\x0eGetStreamState\x12\x1e.amai.v1.GetStreamStateRequest\x1a\x1f.amai.v1.GetStreamStateResponseB7Z5github.com/Penrose0v0/Amai/src/hub/gen/amai/v1;amaiv1b\x06proto3"
 
 var (
 	file_amai_v1_ingest_proto_rawDescOnce sync.Once

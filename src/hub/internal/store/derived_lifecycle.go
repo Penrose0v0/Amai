@@ -7,7 +7,7 @@ import (
 	"sort"
 	"strconv"
 
-	"github.com/Penrose0v0/Amai/host/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 )
 
 // 派生数据的生命周期：来源失效、用户删除时的连带清理、过期时保留、删除后的全文索引清理、统计（不变式 45–47）。

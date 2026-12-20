@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # 设置发布版本号：CFBundleShortVersionString 设为给定值，CFBundleVersion（构建号）加 1。
-# 只改 Resources/Info.plist 的这两行，不重排文件。
+# 只改 src/node/macos/Resources/Info.plist 的这两行，不重排文件。
 #
 # 用法：
 #   ./scripts/set-version.sh 0.2.0
@@ -16,7 +16,7 @@ if ! [[ "${NEW}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
     exit 1
 fi
 
-PLIST="Resources/Info.plist"
+PLIST="src/node/macos/Resources/Info.plist"
 OLD="$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "${PLIST}")"
 BUILD="$(/usr/libexec/PlistBuddy -c 'Print CFBundleVersion' "${PLIST}")"
 NEXT_BUILD=$((BUILD + 1))

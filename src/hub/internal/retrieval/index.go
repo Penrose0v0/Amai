@@ -10,9 +10,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Penrose0v0/Amai/host/internal/domain"
-	"github.com/Penrose0v0/Amai/host/internal/store"
-	"github.com/Penrose0v0/Amai/host/internal/textrules"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/store"
+	"github.com/Penrose0v0/Amai/src/hub/internal/textrules"
 )
 
 // Index 是助手的检索索引：建在 store.RecallIndex 之上，负责分词、内容哈希、向量的补算与混合检索。

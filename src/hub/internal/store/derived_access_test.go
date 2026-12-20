@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Penrose0v0/Amai/host/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 )
 
 // 四类访问主体在活动、各分区记忆、笔记、证据查询与反向查询上的可见范围（ADR-0015）。规则与感知数据相同：

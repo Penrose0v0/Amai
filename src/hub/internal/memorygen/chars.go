@@ -12,7 +12,7 @@ import (
 //
 // 切分：uniseg v0.4.7 实现的是 Unicode 15.0 的规则，Swift 6.4 是 Unicode 17.0。在 uniseg 的结果上补上差异：
 //   - 15.1 加入的 GB9c（印度系文字的合字），码位表 conjunct*Ranges 从 Swift 实测得到（chartables.go，与
-//     host/internal/agent 的同名表相同）；
+//     internal/agent 的同名表相同）；
 //   - 16.0、17.0 新分配或改动的 Extend / SpacingMark / Prepend，以及 Swift 的 GB11 不当作 Extended_Pictographic
 //     的码位（下面的表与常量）。
 // 这些表与规则由逐码位的探测核对：testdata/graphemes.swift 在 Swift 里把每个码位放进十九种上下文求 String.count，

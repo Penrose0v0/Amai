@@ -12,16 +12,16 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Penrose0v0/Amai/host/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 )
 
-// 摄入层（host/internal/ingest）与宿主（host/internal/app）需要的几项辅助：按内容哈希沿用已有内容、
+// 摄入层（internal/ingest）与宿主（internal/app）需要的几项辅助：按内容哈希沿用已有内容、
 // 感知数据的摄入状态、全部发件流的确认状态、数据目录的来历。这里的读取只返回标识、状态、序号与时间，不带访问主体；
 // 按引用解析出来的文字不离开存储层。
 
 // MARK: 沿用已有内容（TextContent.content_hash / AccessibilityContent.content_hash）
 //
-// 引用键就是 content.hash：各内容块哈希序列的哈希（extractionHash，16 字节，算法由 spec/hashes/dedup.jsonl 固定）。
+// 引用键就是 content.hash：各内容块哈希序列的哈希（extractionHash，16 字节，算法由 testdata/spec/hashes/dedup.jsonl 固定）。
 // 它只依赖脱敏后的块（种类、文字、量化后的位置、角色）与它们的顺序，不依赖所在的上下文，所以设备可以自己算出来，
 // 也因此同一个哈希在不同上下文里可能各有一行 content——它们的块序列逐块相同，取哪一行都一样。
 //

@@ -13,15 +13,15 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Penrose0v0/Amai/host/internal/domain"
-	"github.com/Penrose0v0/Amai/host/internal/llm"
-	"github.com/Penrose0v0/Amai/host/internal/llm/llmtest"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/llm"
+	"github.com/Penrose0v0/Amai/src/hub/internal/llm/llmtest"
 )
 
-// 与 Swift 实现的一致性：spec/privacy 下的向量是 Swift（AmaiCore + AmaiPrivacy 的提示词与解析部分）对一批固定输入的输出，
-// 原由 spec/privacy/gen 生成；生成器已随 Swift 后端移除（最后能重新生成的提交是 171ff95），向量现在是冻结的参照。这里逐字节 / 逐值比较；唯一被接受的差异在 TestParsingMatchesReference 里单独计数。
+// 与 Swift 实现的一致性：testdata/spec/privacy 下的向量是 Swift（AmaiCore + AmaiPrivacy 的提示词与解析部分）对一批固定输入的输出，
+// 原由 testdata/spec/privacy/gen 生成；生成器已随 Swift 后端移除（最后能重新生成的提交是 171ff95），向量现在是冻结的参照。这里逐字节 / 逐值比较；唯一被接受的差异在 TestParsingMatchesReference 里单独计数。
 
-const specDirectory = "../../../spec/privacy"
+const specDirectory = "../../testdata/spec/privacy"
 
 type referenceStrings struct {
 	Version               string                         `json:"version"`
@@ -555,7 +555,7 @@ func TestParsingMatchesReference(t *testing.T) {
 
 		levels, err := ParseOrdered(vector.In.Output, vector.In.Count, 0, 3)
 		if strings.Contains(vector.In.Output, longNumberLiteral) {
-			// 已知的、被接受的差异（见 spec/privacy/README.md）：很长的数字字面量在 Foundation 里走 NSDecimalNumber，
+			// 已知的、被接受的差异（见 testdata/spec/privacy/README.md）：很长的数字字面量在 Foundation 里走 NSDecimalNumber，
 			// `0.9999999999999999999` 的 doubleValue 是 1、intValue 却是 0，Swift 因此把它当成等级 0；这里按最接近的浮点数当成 1。
 			if err != nil || !reflect.DeepEqual(levels, []int{1, 2, 1, 1}) || !reflect.DeepEqual(vector.Out.Ordered.Levels, []int{1, 2, 1, 0}) {
 				t.Errorf("%s: the known difference changed: got %v (%v), reference %v", label, levels, err, vector.Out.Ordered.Levels)
@@ -615,9 +615,9 @@ func TestCleanMatchesReference(t *testing.T) {
 	}
 }
 
-// chartables.go 是 internal/agent 里同名表的副本：对照 spec/agent/charclasses.json，确认没有走样。
+// chartables.go 是 internal/agent 里同名表的副本：对照 testdata/spec/agent/charclasses.json，确认没有走样。
 func TestCharacterTablesMatchReference(t *testing.T) {
-	raw, err := os.ReadFile("../../../spec/agent/charclasses.json")
+	raw, err := os.ReadFile("../../testdata/spec/agent/charclasses.json")
 	if err != nil {
 		t.Fatal(err)
 	}

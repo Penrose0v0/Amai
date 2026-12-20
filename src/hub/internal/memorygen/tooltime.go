@@ -9,7 +9,7 @@ import (
 //
 // Swift 先用 ISO8601DateFormatter（默认选项，格式 yyyy-MM-dd'T'HH:mm:ssXXXXX，时区 GMT），再按本地时区依次用
 // DateFormatter 的 "yyyy-MM-dd HH:mm:ss"、"yyyy-MM-dd'T'HH:mm:ss"、"yyyy-MM-dd HH:mm"，最后 "yyyy-MM-dd"。
-// 两者底层都是 ICU 的 SimpleDateFormat，解析是宽松的。这里按观察到的行为重写（spec/memorygen/time.jsonl 的 5016 条解析，
+// 两者底层都是 ICU 的 SimpleDateFormat，解析是宽松的。这里按观察到的行为重写（testdata/spec/memorygen/time.jsonl 的 5016 条解析，
 // 另外用本机 Foundation 逐条试过各种分隔符、空白、时区写法），规则如下：
 //
 //   - 数字字段：先跳过空白（Unicode White_Space 与 Pattern_White_Space），可以有一个负号，然后是任意长度的十进制数字

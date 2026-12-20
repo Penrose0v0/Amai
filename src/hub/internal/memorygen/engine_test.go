@@ -6,12 +6,12 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/Penrose0v0/Amai/host/internal/agent"
-	"github.com/Penrose0v0/Amai/host/internal/agentmcp"
-	"github.com/Penrose0v0/Amai/host/internal/llm"
-	"github.com/Penrose0v0/Amai/host/internal/llm/llmtest"
-	"github.com/Penrose0v0/Amai/host/internal/llm/modelconfig"
-	"github.com/Penrose0v0/Amai/host/internal/secrets"
+	"github.com/Penrose0v0/Amai/src/hub/internal/agent"
+	"github.com/Penrose0v0/Amai/src/hub/internal/agentmcp"
+	"github.com/Penrose0v0/Amai/src/hub/internal/llm"
+	"github.com/Penrose0v0/Amai/src/hub/internal/llm/llmtest"
+	"github.com/Penrose0v0/Amai/src/hub/internal/llm/modelconfig"
+	"github.com/Penrose0v0/Amai/src/hub/internal/secrets"
 )
 
 // 引擎工厂与"云端引擎只有确认过才运行"。对应 Sources/Amai/MemoryGenerationEngine.swift（Swift 没有单独的测试）。

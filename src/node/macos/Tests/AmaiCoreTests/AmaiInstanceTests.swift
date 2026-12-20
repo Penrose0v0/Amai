@@ -14,7 +14,7 @@ import Testing
         ("externalHostDirectoryName", "Amai-Host"),           // HostConnectionSettings.locate（external）
         ("defaultMemoryRootPath", "~/.amai/memory"),          // MemoryConfiguration.default
         ("keychainServicePrefix", "com.amai.app"),            // KeychainStore(servicePrefix:) 的缺省、AppModel
-        ("hostKeyringPrefix", "com.amai.host"),               // host/cmd/amai-host keyringPrefix
+        ("hostKeyringPrefix", "com.amai.host"),               // src/hub/cmd/amai-host keyringPrefix
         ("hostDeviceKeyService", "Amai Host Client"),         // HostReadPathSetting
         ("socketFallbackPrefix", "amai"),                     // ManagedHostLayout：/tmp/amai-<uid>-<hash>
         ("logSubsystem", "com.amai.app"),                     // AmaiLog.subsystem

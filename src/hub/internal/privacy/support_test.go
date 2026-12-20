@@ -9,10 +9,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Penrose0v0/Amai/host/internal/domain"
-	"github.com/Penrose0v0/Amai/host/internal/llm"
-	"github.com/Penrose0v0/Amai/host/internal/llm/llmtest"
-	"github.com/Penrose0v0/Amai/host/internal/store"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/llm"
+	"github.com/Penrose0v0/Amai/src/hub/internal/llm/llmtest"
+	"github.com/Penrose0v0/Amai/src/hub/internal/store"
 )
 
 // 测试夹具，对应 Tests/AmaiPrivacyTests 里的辅助类型。数据全部是合成的；时间全部显式给出。

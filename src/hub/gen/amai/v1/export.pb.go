@@ -598,7 +598,7 @@ const file_amai_v1_export_proto_rawDesc = "" +
 	"\x0eExportMarkdown\x12\x1e.amai.v1.ExportMarkdownRequest\x1a\x1f.amai.v1.ExportMarkdownResponse0\x01\x12f\n" +
 	"\x15ConfirmMarkdownExport\x12%.amai.v1.ConfirmMarkdownExportRequest\x1a&.amai.v1.ConfirmMarkdownExportResponse\x12G\n" +
 	"\n" +
-	"ExportJSON\x12\x1a.amai.v1.ExportJSONRequest\x1a\x1b.amai.v1.ExportJSONResponse0\x01B4Z2github.com/Penrose0v0/Amai/host/gen/amai/v1;amaiv1b\x06proto3"
+	"ExportJSON\x12\x1a.amai.v1.ExportJSONRequest\x1a\x1b.amai.v1.ExportJSONResponse0\x01B7Z5github.com/Penrose0v0/Amai/src/hub/gen/amai/v1;amaiv1b\x06proto3"
 
 var (
 	file_amai_v1_export_proto_rawDescOnce sync.Once

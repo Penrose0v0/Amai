@@ -8,11 +8,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Penrose0v0/Amai/host/internal/domain"
-	"github.com/Penrose0v0/Amai/host/internal/llm/llmtest"
-	"github.com/Penrose0v0/Amai/host/internal/privacy"
-	"github.com/Penrose0v0/Amai/host/internal/retrieval"
-	"github.com/Penrose0v0/Amai/host/internal/store"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/llm/llmtest"
+	"github.com/Penrose0v0/Amai/src/hub/internal/privacy"
+	"github.com/Penrose0v0/Amai/src/hub/internal/retrieval"
+	"github.com/Penrose0v0/Amai/src/hub/internal/store"
 )
 
 // 对应 Tests/AmaiAssistantTests/DatabaseMemorySourceTests.swift：助手从主数据库检索——混合检索、隐私等级、来源关联、

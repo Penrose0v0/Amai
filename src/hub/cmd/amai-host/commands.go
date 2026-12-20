@@ -17,10 +17,10 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/Penrose0v0/Amai/host/internal/app"
-	"github.com/Penrose0v0/Amai/host/internal/backup"
-	"github.com/Penrose0v0/Amai/host/internal/mcpserver"
-	"github.com/Penrose0v0/Amai/host/internal/secrets"
+	"github.com/Penrose0v0/Amai/src/hub/internal/app"
+	"github.com/Penrose0v0/Amai/src/hub/internal/backup"
+	"github.com/Penrose0v0/Amai/src/hub/internal/mcpserver"
+	"github.com/Penrose0v0/Amai/src/hub/internal/secrets"
 )
 
 // MARK: serve 用到的依赖

@@ -10,7 +10,7 @@ import Foundation
 // 测试共用：起真实的 Go Host 子进程（正式构建，不带测试控制服务）、合成的采集批次、可以注入故障的传输层。
 
 enum GoHost {
-    static let repository = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+    static let repository = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
 
     static var available: Bool { go != nil }
 
@@ -32,7 +32,7 @@ enum GoHost {
             let process = Process()
             process.executableURL = URL(fileURLWithPath: go)
             process.arguments = ["build", "-o", out.path, "./cmd/amai-host"]
-            process.currentDirectoryURL = repository.appendingPathComponent("host", isDirectory: true)
+            process.currentDirectoryURL = repository.appendingPathComponent("src/hub", isDirectory: true)
             let pipe = Pipe()
             process.standardError = pipe
             try process.run()

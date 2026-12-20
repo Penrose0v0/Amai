@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Penrose0v0/Amai/host/internal/domain"
-	"github.com/Penrose0v0/Amai/host/internal/privacy"
-	"github.com/Penrose0v0/Amai/host/internal/store"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/privacy"
+	"github.com/Penrose0v0/Amai/src/hub/internal/store"
 )
 
 // 一次运行内的共享状态：RunEvidenceIndex（RunEvidence.swift:81-105）、RunReadLedger（RunReadLedger.swift:9-20）、

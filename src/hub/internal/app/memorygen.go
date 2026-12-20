@@ -6,12 +6,12 @@ import (
 	"log/slog"
 	"time"
 
-	amaiv1 "github.com/Penrose0v0/Amai/host/gen/amai/v1"
-	"github.com/Penrose0v0/Amai/host/internal/llm/chatgptplan"
-	"github.com/Penrose0v0/Amai/host/internal/privacy"
-	"github.com/Penrose0v0/Amai/host/internal/query"
-	"github.com/Penrose0v0/Amai/host/internal/secrets"
-	"github.com/Penrose0v0/Amai/host/internal/store"
+	amaiv1 "github.com/Penrose0v0/Amai/src/hub/gen/amai/v1"
+	"github.com/Penrose0v0/Amai/src/hub/internal/llm/chatgptplan"
+	"github.com/Penrose0v0/Amai/src/hub/internal/privacy"
+	"github.com/Penrose0v0/Amai/src/hub/internal/query"
+	"github.com/Penrose0v0/Amai/src/hub/internal/secrets"
+	"github.com/Penrose0v0/Amai/src/hub/internal/store"
 )
 
 // 记忆生成的接线点：Host 与记忆生成之间的最小接口。缺省的实现是 memorygen_adapter.go 里的 DefaultMemoryGeneration

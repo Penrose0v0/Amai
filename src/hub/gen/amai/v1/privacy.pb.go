@@ -1122,7 +1122,7 @@ const file_amai_v1_privacy_proto_rawDesc = "" +
 	"\rGetStatistics\x12\x1d.amai.v1.GetStatisticsRequest\x1a\x1e.amai.v1.GetStatisticsResponse\x12K\n" +
 	"\fGetRetention\x12\x1c.amai.v1.GetRetentionRequest\x1a\x1d.amai.v1.GetRetentionResponse\x12K\n" +
 	"\fSetRetention\x12\x1c.amai.v1.SetRetentionRequest\x1a\x1d.amai.v1.SetRetentionResponse\x12`\n" +
-	"\x13SyncAssistantGrants\x12#.amai.v1.SyncAssistantGrantsRequest\x1a$.amai.v1.SyncAssistantGrantsResponseB4Z2github.com/Penrose0v0/Amai/host/gen/amai/v1;amaiv1b\x06proto3"
+	"\x13SyncAssistantGrants\x12#.amai.v1.SyncAssistantGrantsRequest\x1a$.amai.v1.SyncAssistantGrantsResponseB7Z5github.com/Penrose0v0/Amai/src/hub/gen/amai/v1;amaiv1b\x06proto3"
 
 var (
 	file_amai_v1_privacy_proto_rawDescOnce sync.Once

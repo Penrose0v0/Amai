@@ -7,10 +7,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Penrose0v0/Amai/host/internal/agent"
-	"github.com/Penrose0v0/Amai/host/internal/domain"
-	"github.com/Penrose0v0/Amai/host/internal/overview"
-	"github.com/Penrose0v0/Amai/host/internal/store"
+	"github.com/Penrose0v0/Amai/src/hub/internal/agent"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/overview"
+	"github.com/Penrose0v0/Amai/src/hub/internal/store"
 )
 
 // 对应 Tests/AmaiMemoryAgentTests/OverviewAndAccessibilityToolTests.swift（感知概览工具，以及辅助功能内容块在读取与引用中的处理），

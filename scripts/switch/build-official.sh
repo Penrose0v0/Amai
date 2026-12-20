@@ -2,7 +2,7 @@
 #
 # 切换用的正式安装包（docs/switch-to-host.md「正式安装包」）：在一个干净的独立检出里打正式变体（com.amai.app）的 release 包。
 #
-# 仓库的工作区里可能有与切换无关的未提交改动（例如 Apps/AmaiIOSPoC/），release.sh 会拒绝；这里改用
+# 仓库的工作区里可能有与切换无关的未提交改动（例如 src/node/ios-poc/），release.sh 会拒绝；这里改用
 # `git worktree add --detach` 在 <工作目录>/amai-official-<短哈希> 建一个干净的检出，在里面：
 #   AMAI_VARIANT=official AMAI_APP_DIR=.build/official/Amai.app ./scripts/bundle.sh release
 #   ./scripts/verify-bundle.sh .build/official/Amai.app <版本>
@@ -55,7 +55,10 @@ echo "→ clean checkout of ${SHORT} at ${WT}"
 git -C "${REPO}" worktree add --detach "${WT}" "${COMMIT}" >/dev/null
 [ -z "$(git -C "${WT}" status --porcelain)" ] || { echo "✗ the new checkout is not clean" >&2; exit 1; }
 
-VERSION="$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "${WT}/Resources/Info.plist")"
+# 仓库布局：src/node/macos（项目结构重构的阶段 4 起）或更早提交的根目录。
+PLIST="${WT}/src/node/macos/Resources/Info.plist"
+[ -f "${PLIST}" ] || PLIST="${WT}/Resources/Info.plist"
+VERSION="$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "${PLIST}")"
 APP_REL=".build/official/Amai.app"
 (
     cd "${WT}"

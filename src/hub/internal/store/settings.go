@@ -9,7 +9,7 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/Penrose0v0/Amai/host/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 )
 
 // Host 的设置（docs/host-client-architecture.md §5.7）：记忆模型、记忆语言、主时区、保留期限、记忆生成开关、
@@ -17,7 +17,7 @@ import (
 // Host 化之后存在主数据库的 host_settings 表里：一份 JSON 文档加单调递增的版本号，修改按版本做乐观并发控制，
 // 与其他写入一样推进变更序号（ChangeSettings）。
 //
-// **不含任何密钥**：API Key 与 ChatGPT 令牌只在凭据存储（host/internal/secrets）里。
+// **不含任何密钥**：API Key 与 ChatGPT 令牌只在凭据存储（internal/secrets）里。
 //
 // JSON 的键与 Swift 的 config.json 相同（consolidationModel、textRetentionDays …），便于接管时原样导入。
 

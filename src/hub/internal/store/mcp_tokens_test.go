@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Penrose0v0/Amai/host/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 )
 
 // 对外 MCP 的客户端令牌：签发、查找、列出、吊销；数据库里只有哈希。

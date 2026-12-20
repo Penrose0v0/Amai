@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/Penrose0v0/Amai/host/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 )
 
 // 访问过滤集中在这个文件里：同一条规则的 SQL 版（condition）与内存版（allows）放在一起，并有交叉测试。

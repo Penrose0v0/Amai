@@ -1,13 +1,13 @@
 version: v2
-# 正式契约的 Go 代码。testcontrol.proto 只属于测试构建，由 buf.gen.testcontrol.yaml 另行生成到 host/internal/testcontrol/gen。
+# 正式契约的 Go 代码。testcontrol.proto 只属于测试构建，由 buf.gen.testcontrol.yaml 另行生成到 src/hub/internal/testcontrol/gen。
 inputs:
-  - directory: proto
+  - directory: src/proto
     exclude_paths:
-      - proto/amai/v1/testcontrol.proto
+      - src/proto/amai/v1/testcontrol.proto
 plugins:
   - local: protoc-gen-go
-    out: host/gen
+    out: src/hub/gen
     opt: paths=source_relative
   - local: protoc-gen-connect-go
-    out: host/gen
+    out: src/hub/gen
     opt: paths=source_relative

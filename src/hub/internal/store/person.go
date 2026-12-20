@@ -12,7 +12,7 @@ import (
 
 	"github.com/rivo/uniseg"
 
-	"github.com/Penrose0v0/Amai/host/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 )
 
 // 人物档案、人物与记忆的关联、档案的来源证据（ADR-0016，不变式 50–52）。对应 AmaiDatabase+People.swift。

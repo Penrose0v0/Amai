@@ -10,7 +10,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Penrose0v0/Amai/host/internal/llm"
+	"github.com/Penrose0v0/Amai/src/hub/internal/llm"
 )
 
 // Invocation 是 RunHost.Invoke 的返回值：交给模型的工具结果，以及这次调用之后运行是否必须停止。

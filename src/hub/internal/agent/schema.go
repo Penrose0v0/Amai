@@ -31,7 +31,7 @@ import (
 //     `"5"` 不会被当成整数 5，模型会收到说明并自行改正。
 //   - 不支持 $ref、oneOf / anyOf / allOf / not、pattern、format、const、patternProperties、uniqueItems 等。
 //
-// 校验给出的问题说明会进入模型的上下文，文字与 Swift 逐字一致（spec/agent/schema.jsonl）。
+// 校验给出的问题说明会进入模型的上下文，文字与 Swift 逐字一致（testdata/spec/agent/schema.jsonl）。
 
 // DefinitionErrorKind 是工具定义不合格的类别。
 type DefinitionErrorKind int

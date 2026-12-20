@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Penrose0v0/Amai/host/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 )
 
 // MARK: StoreSchemaTests（StoreTests.swift）
@@ -60,15 +60,15 @@ func TestStoreSchema_MigrationsAreAppendOnly(t *testing.T) {
 
 func specSchema(t *testing.T) string {
 	t.Helper()
-	data, err := os.ReadFile(filepath.Join("..", "..", "..", "spec", "schema", "v7-grdb.sql"))
+	data, err := os.ReadFile(filepath.Join("..", "..", "testdata", "spec", "schema", "v7-grdb.sql"))
 	noError(t, err)
 	return string(data)
 }
 
-// 内嵌的基线迁移是 spec/schema/v7-grdb.sql 的逐字副本。
+// 内嵌的基线迁移是 testdata/spec/schema/v7-grdb.sql 的逐字副本。
 func TestBaseline_EmbeddedDDLIsTheSpecVerbatim(t *testing.T) {
 	if baselineSQL != specSchema(t) {
-		t.Fatal("migrations/0001_baseline_v7_grdb.sql differs from spec/schema/v7-grdb.sql")
+		t.Fatal("migrations/0001_baseline_v7_grdb.sql differs from testdata/spec/schema/v7-grdb.sql")
 	}
 }
 

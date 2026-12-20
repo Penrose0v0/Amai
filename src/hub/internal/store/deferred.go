@@ -8,7 +8,7 @@ import (
 	"slices"
 	"time"
 
-	"github.com/Penrose0v0/Amai/host/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 )
 
 // 事后识别（对应 AmaiDatabase+DeferredRecognition.swift）。

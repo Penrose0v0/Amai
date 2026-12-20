@@ -18,8 +18,8 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/Penrose0v0/Amai/host/internal/llm"
-	"github.com/Penrose0v0/Amai/host/internal/llm/cloudhttp"
+	"github.com/Penrose0v0/Amai/src/hub/internal/llm"
+	"github.com/Penrose0v0/Amai/src/hub/internal/llm/cloudhttp"
 )
 
 const (

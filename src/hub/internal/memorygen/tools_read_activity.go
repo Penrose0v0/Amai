@@ -5,8 +5,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Penrose0v0/Amai/host/internal/agent"
-	"github.com/Penrose0v0/Amai/host/internal/store"
+	"github.com/Penrose0v0/Amai/src/hub/internal/agent"
+	"github.com/Penrose0v0/Amai/src/hub/internal/store"
 )
 
 // 活动记录的读取工具：`search_activities`、`get_activity`。对应 ActivityTools.make 的前两个工具

@@ -10,7 +10,7 @@ import Testing
 // 参照值是删除进程内驱动之前，同一个场景经进程内驱动（同一份脚本的 Swift 版，`ScriptedExecutor`）取到的值；录制时核对过
 // Host 驱动与它逐项相同（原来的测试就是这两个驱动的对照）。
 //
-// 假引擎是 Go 的 host/internal/testcontrol/benchscript.go（测试构建里由环境变量选中）；作答模型与分类器同理
+// 假引擎是 Go 的 src/hub/internal/testcontrol/benchscript.go（测试构建里由环境变量选中）；作答模型与分类器同理
 // （ScriptedAssistantModel / ScriptedClassifier）。它们走的都是真实的宿主、工具、写入校验与存储：假的只有"决定下一步做什么"那一环。
 //
 // 改了 Go 的提示词或工具目录时，摘要按预期变化：审阅之后按 `Golden` 的说明从 Host 一侧重录。

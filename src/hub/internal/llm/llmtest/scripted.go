@@ -7,7 +7,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Penrose0v0/Amai/host/internal/llm"
+	"github.com/Penrose0v0/Amai/src/hub/internal/llm"
 )
 
 // Turn 是一次模型调用的脚本：先等 Delay，再依次给出 Events，最后（Err 非 nil 时）以 Err 结束流。

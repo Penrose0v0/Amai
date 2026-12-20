@@ -289,7 +289,7 @@ func firstDifference(path string, got, want any) string {
 
 // ---- 向量文件 ----
 
-func specPath(name string) string { return filepath.Join("..", "..", "..", "spec", "overview", name) }
+func specPath(name string) string { return filepath.Join("..", "..", "testdata", "spec", "overview", name) }
 
 // readLines 逐行读一个 JSON Lines 文件。
 func readLines(t testing.TB, path string, each func(line []byte)) int {

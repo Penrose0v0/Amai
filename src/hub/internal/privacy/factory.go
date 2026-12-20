@@ -6,8 +6,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Penrose0v0/Amai/host/internal/agentmcp"
-	"github.com/Penrose0v0/Amai/host/internal/llm"
+	"github.com/Penrose0v0/Amai/src/hub/internal/agentmcp"
+	"github.com/Penrose0v0/Amai/src/hub/internal/llm"
 )
 
 // 按需分类用哪个分类器（ADR-0015 第三次调整）：记忆模型——记忆整理 / 记忆生成共用的那一个，没有独立的分类模型配置。

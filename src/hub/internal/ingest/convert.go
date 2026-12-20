@@ -11,11 +11,11 @@ import (
 
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	amaiv1 "github.com/Penrose0v0/Amai/host/gen/amai/v1"
-	"github.com/Penrose0v0/Amai/host/internal/blob"
-	"github.com/Penrose0v0/Amai/host/internal/domain"
-	"github.com/Penrose0v0/Amai/host/internal/store"
-	"github.com/Penrose0v0/Amai/host/internal/textrules"
+	amaiv1 "github.com/Penrose0v0/Amai/src/hub/gen/amai/v1"
+	"github.com/Penrose0v0/Amai/src/hub/internal/blob"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/store"
+	"github.com/Penrose0v0/Amai/src/hub/internal/textrules"
 )
 
 // 上限。文字的三项照 Swift 的 ObservationBridge（Sources/AmaiBridge/ObservationBridge.swift）：

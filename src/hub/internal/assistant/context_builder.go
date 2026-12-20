@@ -4,7 +4,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Penrose0v0/Amai/host/internal/llm"
+	"github.com/Penrose0v0/Amai/src/hub/internal/llm"
 )
 
 // ContextBuilder 组装每一轮发给模型的内容。对应 Sources/AmaiAssistant/ContextBuilder.swift，输出逐字节相同。

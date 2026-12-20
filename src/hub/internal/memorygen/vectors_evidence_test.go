@@ -2,7 +2,7 @@ package memorygen
 
 import "testing"
 
-// TestVectorsEvidence：EvidenceRef(parsing:)?.label（Go：ParseEvidenceRef 与 Label），spec/memorygen/evidence.jsonl。
+// TestVectorsEvidence：EvidenceRef(parsing:)?.label（Go：ParseEvidenceRef 与 Label），testdata/spec/memorygen/evidence.jsonl。
 // 解析失败时 out 为 null。
 func TestVectorsEvidence(t *testing.T) {
 	type row struct {

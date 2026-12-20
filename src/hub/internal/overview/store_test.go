@@ -457,7 +457,7 @@ func (b caseBudget) budget() Budget {
 	return Budget{Limit: b.Limit, Unit: UnitCharacters}
 }
 
-// buildCase 是一个构建用例：spec/overview/build.jsonl 里每行的 "in"。
+// buildCase 是一个构建用例：testdata/spec/overview/build.jsonl 里每行的 "in"。
 type buildCase struct {
 	Name       string          `json:"name"`
 	Source     string          `json:"source"`

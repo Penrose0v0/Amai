@@ -9,12 +9,12 @@ import (
 	"testing"
 	"time"
 
-	amaiv1 "github.com/Penrose0v0/Amai/host/gen/amai/v1"
-	"github.com/Penrose0v0/Amai/host/internal/app/apptest"
-	"github.com/Penrose0v0/Amai/host/internal/llm"
-	"github.com/Penrose0v0/Amai/host/internal/llm/llmtest"
-	"github.com/Penrose0v0/Amai/host/internal/secrets"
-	"github.com/Penrose0v0/Amai/host/internal/store"
+	amaiv1 "github.com/Penrose0v0/Amai/src/hub/gen/amai/v1"
+	"github.com/Penrose0v0/Amai/src/hub/internal/app/apptest"
+	"github.com/Penrose0v0/Amai/src/hub/internal/llm"
+	"github.com/Penrose0v0/Amai/src/hub/internal/llm/llmtest"
+	"github.com/Penrose0v0/Amai/src/hub/internal/secrets"
+	"github.com/Penrose0v0/Amai/src/hub/internal/store"
 )
 
 // 接管之后功能不退化（§8.4 第 4 步）：config.json 里归 Host 的设置进了设置表，App 钥匙串里的凭据经管理端点的同一个

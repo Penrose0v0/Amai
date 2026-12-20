@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Penrose0v0/Amai/host/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 )
 
 // 测试夹具与 Tests/AmaiStoreTests/StoreTests.swift 开头的辅助函数一一对应：同样的基准时间、同样的标识写法。

@@ -6,7 +6,7 @@ import Foundation
 // 与 `CaptureBatch` 的区别：这里**没有任何未脱敏的内容**——标题、识别文字、辅助功能文字都已脱敏，每块带 L4 的规则判定，
 // 图像已永久脱敏并编码。所以它可以落盘、可以离开进程；`CaptureBatch` 不行。
 //
-// 字段与 `proto/amai/v1/ingest.proto` 的 `SealedBatch`、`RecognitionCompletion` 一一对应（编解码在 AmaiSealing），
+// 字段与 `src/proto/amai/v1/ingest.proto` 的 `SealedBatch`、`RecognitionCompletion` 一一对应（编解码在 AmaiSealing），
 // 只有 `SealedSurface.Local` 与 `SealedText.withheld` 两处例外：它们只在采集设备上有意义（原始缓冲的位置、事后识别的裁剪范围、
 // 本机统计），不进入契约，编码时丢掉。阶段 1 的单进程应用里，存储仍从这里读到它们（`raw_ref`、`deferred_ocr` 两处 schema 未变）。
 //

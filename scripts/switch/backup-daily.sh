@@ -74,7 +74,7 @@ done
 log() { printf '%s\n' "$*"; }
 run() { if [ "${DRY_RUN}" = 1 ]; then log "  (dry-run) $*"; else "$@"; fi; }
 
-# App 与 Host 写入的钥匙串条目名（AmaiCloud.KeychainStore、host/internal/secrets）。账户：API Key 是 api-key，ChatGPT 是 credential。
+# App 与 Host 写入的钥匙串条目名（App 的 KeychainStore、src/hub/internal/secrets）。账户：API Key 是 api-key，ChatGPT 是 credential。
 KEYCHAIN_NAMES="anthropic openai chatgpt.credential chatgpt.host-id"
 
 # 只记服务名与账户是否存在：不带 -g / -w，security 不读取密码，也就不会弹出授权框。

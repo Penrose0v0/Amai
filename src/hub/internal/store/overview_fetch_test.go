@@ -13,8 +13,8 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/Penrose0v0/Amai/host/internal/domain"
-	"github.com/Penrose0v0/Amai/host/internal/overview"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/overview"
 )
 
 // 取数层自身的性质：与算法包文档里的输入约定（Source + Assemble）等价、读事务中途失败不留下任何东西、

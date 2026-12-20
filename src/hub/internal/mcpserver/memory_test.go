@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Penrose0v0/Amai/host/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 )
 
 // 对外 MCP 的记忆与活动工具：权限由主数据库按客户端强制，逐条按隐私等级过滤。

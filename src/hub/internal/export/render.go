@@ -12,8 +12,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/Penrose0v0/Amai/host/internal/domain"
-	"github.com/Penrose0v0/Amai/host/internal/store"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/store"
 )
 
 // 渲染：把主数据库的内容变成各个导出文件的字节，不写磁盘。

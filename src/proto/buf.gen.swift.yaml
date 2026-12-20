@@ -2,12 +2,12 @@ version: v2
 # 正式契约的 Swift 代码（target AmaiProtocol）。插件 protoc-gen-swift 从本包依赖的 swift-protobuf 构建，版本与运行库一致：
 # 用 scripts/generate-swift-protos.sh 运行，不要直接调用。testcontrol.proto 不在这里（见 buf.gen.swift-testcontrol.yaml）。
 inputs:
-  - directory: proto
+  - directory: src/proto
     exclude_paths:
-      - proto/amai/v1/testcontrol.proto
+      - src/proto/amai/v1/testcontrol.proto
 plugins:
   - local: protoc-gen-swift
-    out: Sources/AmaiProtocol/Generated
+    out: src/node/macos/Sources/AmaiProtocol/Generated
     opt:
       - Visibility=Public
       - FileNaming=PathToUnderscores

@@ -10,7 +10,7 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/Penrose0v0/Amai/host/internal/agent"
+	"github.com/Penrose0v0/Amai/src/hub/internal/agent"
 )
 
 // Claude Code CLI 的定位、子进程环境与状态查询。对应 Sources/AmaiCloud/ClaudeCodeClient.swift 的

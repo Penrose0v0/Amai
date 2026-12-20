@@ -7,10 +7,10 @@ import Testing
 /// 已封装的批次里没有任何未脱敏的凭据（ADR-0020）：封装是未脱敏数据的终点，它之后的东西才允许落盘或离开进程。
 ///
 /// 两组样本：Benchmark 共享场景里的口令与密钥标记（`workday.json` 的 canaries，按 Benchmark 的泄漏规则判定：连续 12 个字符），
-/// 以及一致性向量（`spec/textrules/redaction.jsonl`）里每一条有替换的输入（秘密本身由 `SecretRedactor.secretRanges` 定位）。
+/// 以及一致性向量（`src/proto/conformance/textrules/redaction.jsonl`）里每一条有替换的输入（秘密本身由 `SecretRedactor.secretRanges` 定位）。
 /// 每个样本放进标题、识别文字（一行一块）与辅助功能节点三处，封装后检查批次里的所有字符串与它的协议编码字节。
 @Suite struct SealedBatchCanaryTests {
-    static let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+    static let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
 
     /// 封装后批次里的全部文字（标题、内容块）。
     static func strings(_ batch: SealedBatch) -> [String] {
@@ -78,7 +78,7 @@ import Testing
 
     @Test("every redaction vector's secret is gone from the sealed batch and its encoding")
     func redactionVectors() throws {
-        let text = try String(contentsOf: Self.root.appendingPathComponent("spec/textrules/redaction.jsonl"), encoding: .utf8)
+        let text = try String(contentsOf: Self.root.appendingPathComponent("src/proto/conformance/textrules/redaction.jsonl"), encoding: .utf8)
         var checked = 0
         for line in text.split(separator: "\n") {
             guard let object = try JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any],

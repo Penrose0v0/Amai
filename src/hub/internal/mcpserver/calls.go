@@ -16,10 +16,10 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/Penrose0v0/Amai/host/internal/assistant"
-	"github.com/Penrose0v0/Amai/host/internal/domain"
-	"github.com/Penrose0v0/Amai/host/internal/privacy"
-	"github.com/Penrose0v0/Amai/host/internal/store"
+	"github.com/Penrose0v0/Amai/src/hub/internal/assistant"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/privacy"
+	"github.com/Penrose0v0/Amai/src/hub/internal/store"
 )
 
 // 拒绝的说明文字与 Swift 逐字相同（AmaiMCPServer.swift:59-77），外部 Agent 会把它转述给用户。

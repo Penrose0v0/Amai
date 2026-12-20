@@ -10,10 +10,10 @@ import (
 	"time"
 )
 
-// 与 Swift 实现的一致性：spec/memorygen 下的向量是 Swift（AmaiMemoryAgent 里不碰数据库的部分）对一批固定输入的输出，
-// 原由 spec/memorygen/gen 生成；生成器已随 Swift 后端移除（最后能重新生成的提交是 171ff95），向量现在是冻结的参照。vectors_*_test.go 逐字节 / 逐值比较；被接受的差异只能按码位精确豁免并计数。
+// 与 Swift 实现的一致性：testdata/spec/memorygen 下的向量是 Swift（AmaiMemoryAgent 里不碰数据库的部分）对一批固定输入的输出，
+// 原由 testdata/spec/memorygen/gen 生成；生成器已随 Swift 后端移除（最后能重新生成的提交是 171ff95），向量现在是冻结的参照。vectors_*_test.go 逐字节 / 逐值比较；被接受的差异只能按码位精确豁免并计数。
 
-const vecDirectory = "../../../spec/memorygen"
+const vecDirectory = "../../testdata/spec/memorygen"
 
 // vecLines 读一个 JSONL 向量文件的各行。
 func vecLines(t testing.TB, name string) [][]byte {

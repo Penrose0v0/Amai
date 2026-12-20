@@ -12,11 +12,11 @@ import (
 
 	"golang.org/x/text/width"
 
-	"github.com/Penrose0v0/Amai/host/internal/domain"
-	"github.com/Penrose0v0/Amai/host/internal/privacy"
-	"github.com/Penrose0v0/Amai/host/internal/retrieval"
-	"github.com/Penrose0v0/Amai/host/internal/store"
-	"github.com/Penrose0v0/Amai/host/internal/textrules"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/privacy"
+	"github.com/Penrose0v0/Amai/src/hub/internal/retrieval"
+	"github.com/Penrose0v0/Amai/src/hub/internal/store"
+	"github.com/Penrose0v0/Amai/src/hub/internal/textrules"
 )
 
 // Classification 是助手读到未分类内容之前的按需分类（ADR-0015：下游命中未分类数据时先分类、写回，再做权限检查）。

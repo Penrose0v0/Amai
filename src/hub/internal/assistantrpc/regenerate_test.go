@@ -6,9 +6,9 @@ import (
 
 	"connectrpc.com/connect"
 
-	amaiv1 "github.com/Penrose0v0/Amai/host/gen/amai/v1"
-	"github.com/Penrose0v0/Amai/host/internal/llm"
-	"github.com/Penrose0v0/Amai/host/internal/llm/llmtest"
+	amaiv1 "github.com/Penrose0v0/Amai/src/hub/gen/amai/v1"
+	"github.com/Penrose0v0/Amai/src/hub/internal/llm"
+	"github.com/Penrose0v0/Amai/src/hub/internal/llm/llmtest"
 )
 
 // 重新生成：撤回最后一条回答、再问同一个问题；问题可以为空；回答带对话记录里的标识，可以按它删除。

@@ -23,12 +23,12 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/Penrose0v0/Amai/host/internal/domain"
-	"github.com/Penrose0v0/Amai/host/internal/llm"
-	"github.com/Penrose0v0/Amai/host/internal/llm/anthropic"
-	"github.com/Penrose0v0/Amai/host/internal/llm/chatgptplan"
-	"github.com/Penrose0v0/Amai/host/internal/llm/openaicompat"
-	"github.com/Penrose0v0/Amai/host/internal/secrets"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/llm"
+	"github.com/Penrose0v0/Amai/src/hub/internal/llm/anthropic"
+	"github.com/Penrose0v0/Amai/src/hub/internal/llm/chatgptplan"
+	"github.com/Penrose0v0/Amai/src/hub/internal/llm/openaicompat"
+	"github.com/Penrose0v0/Amai/src/hub/internal/secrets"
 )
 
 // Mode 是模型的来源。对应 ConsolidationModelConfiguration.Mode。

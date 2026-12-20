@@ -128,7 +128,7 @@ public actor HostSupervisor {
             try layout.prepareSocketDirectory()
             if !FileManager.default.fileExists(atPath: layout.hostConfigFile.path) {
                 // 空的启动配置：Host 不去读缺省位置（Amai-Host/host.toml）里不相干的配置；用户可以在这里加 listen 等项。
-                try Data("# amai-host 的启动配置（App 启动 Host 时用）。见 host/cmd/amai-host/config.go。\n".utf8)
+                try Data("# amai-host 的启动配置（App 启动 Host 时用）。见 src/hub/cmd/amai-host/config.go。\n".utf8)
                     .write(to: layout.hostConfigFile, options: .atomic)
             }
         } catch {
@@ -366,7 +366,7 @@ public actor HostSupervisor {
 
     /// `amai-host serve` 与 `adoption` 拿不到数据目录的锁（`<数据目录>/host.lock` 的 flock）时的退出码。
     static let lockHeldExitStatus: Int32 = 3
-    /// `amai-host adoption run` 发现没迁移的 v0.2.x 数据、拒绝接管时的退出码（host/cmd/amai-host 的 exitLegacyData）。
+    /// `amai-host adoption run` 发现没迁移的 v0.2.x 数据、拒绝接管时的退出码（src/hub/cmd/amai-host 的 exitLegacyData）。
     static let legacyDataExitStatus: Int32 = 4
 
     private func acquireSupervisorLock() {

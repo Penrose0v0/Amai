@@ -67,6 +67,9 @@ echo "→ variant ${VARIANT} (${BUNDLE_ID}, \"${DISPLAY_NAME}\")"
 
 # 额外的 swift build 参数，例如 AMAI_SWIFT_FLAGS="--build-system native" ./scripts/bundle.sh
 read -r -a SWIFT_FLAGS <<< "${AMAI_SWIFT_FLAGS:-}"
+# Swift 包在 src/node/macos；构建产物仍在仓库根目录的 .build（.build/dev、.build/Amai.app 等位置不变）。
+NODE="src/node/macos"
+SWIFT_FLAGS=(--package-path "${NODE}" --scratch-path .build ${SWIFT_FLAGS[@]+"${SWIFT_FLAGS[@]}"})
 
 echo "→ swift build -c ${CONFIG} ${SWIFT_FLAGS[*]:-}"
 swift build -c "${CONFIG}" ${SWIFT_FLAGS[@]+"${SWIFT_FLAGS[@]}"}
@@ -80,7 +83,7 @@ if [ ! -f "${EXEC_PATH}" ]; then
 fi
 
 # Go Host：先构建到暂存位置（下面会整个重建 App 目录），版本号与 App 相同。
-VERSION="$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' Resources/Info.plist)"
+VERSION="$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "${NODE}/Resources/Info.plist")"
 HOST_STAGE=".build/host-stage/${CONFIG}/amai-host"
 ./scripts/build-host.sh "${HOST_STAGE}" "${VERSION}"
 
@@ -114,7 +117,7 @@ cp "${EXEC_PATH}" "${APP_DIR}/Contents/MacOS/${APP_NAME}"
 cp "${BIN_DIR}/amai-mcp" "${APP_DIR}/Contents/MacOS/amai-mcp"
 # 一体形态（docs/host-client-architecture.md §5.10、§8.8）：Hub 由 App 以子进程启动。
 cp "${HOST_STAGE}" "${APP_DIR}/Contents/MacOS/amai-host"
-cp Resources/Info.plist "${APP_DIR}/Contents/Info.plist"
+cp "${NODE}/Resources/Info.plist" "${APP_DIR}/Contents/Info.plist"
 # 变体的身份（AmaiInstance 从 AmaiInstanceVariant 推导全部路径与名字）。正式变体不写这个键，Info.plist 与仓库里的相同。
 if [ "${VARIANT}" != official ]; then
     PLIST="${APP_DIR}/Contents/Info.plist"
@@ -124,16 +127,16 @@ if [ "${VARIANT}" != official ]; then
     /usr/libexec/PlistBuddy -c "Add :AmaiInstanceVariant string ${VARIANT}" "${PLIST}"
 fi
 
-if [ -f Resources/AppIcon.icns ]; then
-    cp Resources/AppIcon.icns "${APP_DIR}/Contents/Resources/AppIcon.icns"
+if [ -f "${NODE}/Resources/AppIcon.icns" ]; then
+    cp "${NODE}/Resources/AppIcon.icns" "${APP_DIR}/Contents/Resources/AppIcon.icns"
 fi
 # 菜单栏模板图标（记录中 / 已暂停 / 已停止），由 NSImage(named:) 从主 bundle 读取。
-cp Resources/MenuBar/*.png "${APP_DIR}/Contents/Resources/"
+cp "${NODE}"/Resources/MenuBar/*.png "${APP_DIR}/Contents/Resources/"
 
 # 界面文字：把 String Catalog 编译成各语言的 .lproj，放在 App 主 bundle 中（SwiftUI 默认从主 bundle 查找）。
 # Info.plist 中的权限说明另有 InfoPlist.strings。
-xcrun xcstringstool compile Resources/Localizable.xcstrings --output-directory "${APP_DIR}/Contents/Resources" >/dev/null
-for lproj in Resources/InfoPlist/*.lproj; do
+xcrun xcstringstool compile "${NODE}/Resources/Localizable.xcstrings" --output-directory "${APP_DIR}/Contents/Resources" >/dev/null
+for lproj in "${NODE}"/Resources/InfoPlist/*.lproj; do
     mkdir -p "${APP_DIR}/Contents/Resources/$(basename "${lproj}")"
     cp "${lproj}/InfoPlist.strings" "${APP_DIR}/Contents/Resources/$(basename "${lproj}")/"
 done

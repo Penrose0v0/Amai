@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Penrose0v0/Amai/host/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 )
 
 // 派生数据各文件共用的校验与小工具。对应 AmaiDatabase+Links.swift 的"校验"一节与 AmaiDatabase+Memories.swift 的"内部"一节。

@@ -8,9 +8,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Penrose0v0/Amai/host/internal/domain"
-	"github.com/Penrose0v0/Amai/host/internal/retrieval"
-	"github.com/Penrose0v0/Amai/host/internal/store"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/retrieval"
+	"github.com/Penrose0v0/Amai/src/hub/internal/store"
 )
 
 // 对话记录：只保存界面上看到的内容——用户的问题、助手的回答和回答引用的记忆来源。

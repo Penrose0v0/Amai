@@ -4,7 +4,7 @@ package amai.v1;
 
 import "amai/v1/settings.proto";
 
-option go_package = "github.com/Penrose0v0/Amai/host/gen/amai/v1;amaiv1";
+option go_package = "github.com/Penrose0v0/Amai/src/hub/gen/amai/v1;amaiv1";
 
 // 记忆模型来源的账户与检测（docs/host-client-architecture.md §8.7）。记忆生成归 Host（ADR-0019），所以用它的那些账户也在 Host：
 // ChatGPT 订阅的登录与令牌、Claude Code 是否已登录、API Key 能不能连通，都在 **Host 所在的机器上**进行与检查。
@@ -45,7 +45,7 @@ service ModelAccountService {
   rpc DescribeMemoryEngine(DescribeMemoryEngineRequest) returns (DescribeMemoryEngineResponse);
 }
 
-// ChatGPT 订阅的登录状态。对应 ChatGPTSession.Status。
+// ChatGPT 订阅的登录状态。对应 ChatGPTAccountStatus。
 message ChatGPTAccount {
   bool signed_in = 1;
   // 登录的账户邮箱；没有时为空。

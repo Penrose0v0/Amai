@@ -20,15 +20,15 @@ import (
 
 	"connectrpc.com/connect"
 
-	amaiv1 "github.com/Penrose0v0/Amai/host/gen/amai/v1"
-	"github.com/Penrose0v0/Amai/host/internal/app/apptest"
-	"github.com/Penrose0v0/Amai/host/internal/auth"
-	"github.com/Penrose0v0/Amai/host/internal/domain"
-	"github.com/Penrose0v0/Amai/host/internal/ingest"
-	it "github.com/Penrose0v0/Amai/host/internal/ingest/ingesttest"
-	"github.com/Penrose0v0/Amai/host/internal/store"
-	"github.com/Penrose0v0/Amai/host/internal/textrules"
-	"github.com/Penrose0v0/Amai/host/internal/transport"
+	amaiv1 "github.com/Penrose0v0/Amai/src/hub/gen/amai/v1"
+	"github.com/Penrose0v0/Amai/src/hub/internal/app/apptest"
+	"github.com/Penrose0v0/Amai/src/hub/internal/auth"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/ingest"
+	it "github.com/Penrose0v0/Amai/src/hub/internal/ingest/ingesttest"
+	"github.com/Penrose0v0/Amai/src/hub/internal/store"
+	"github.com/Penrose0v0/Amai/src/hub/internal/textrules"
+	"github.com/Penrose0v0/Amai/src/hub/internal/transport"
 )
 
 // 端到端测试：在测试里启动完整的 Host（临时数据目录，Unix socket 与 TLS 两种监听），用 connect-go 的客户端

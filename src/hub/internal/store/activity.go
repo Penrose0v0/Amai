@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Penrose0v0/Amai/host/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 )
 
 // 活动记录：写入、用户修改保护、与墓碑重叠不写、读取与检索（不变式 35、36、44）。对应 AmaiDatabase+Activities.swift。

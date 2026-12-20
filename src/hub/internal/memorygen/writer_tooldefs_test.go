@@ -7,7 +7,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/Penrose0v0/Amai/host/internal/agent"
+	"github.com/Penrose0v0/Amai/src/hub/internal/agent"
 )
 
 // wtWriteToolBuilders 是 11 个写入工具，按目录里的顺序。
@@ -22,7 +22,7 @@ var wtWriteToolBuilders = []func(ToolEnvironment) (agent.Tool, error){
 //
 // 这里钉住的摘要是 sha256(名称 + "\n" + 说明 + "\n" + schema)，取自 2026-12-15 与 Swift 源码逐字节核对过的版本：
 // 核对的做法是按 Swift 的规则求值源码里的字符串字面量（多行字面量去缩进、行尾 `\` 续行、`\(…)` 插值），
-// 与这里的工具定义比较，11 个工具的说明与 schema 全部相同。完整的逐字节比较由 spec/memorygen 的参照向量负责；
+// 与这里的工具定义比较，11 个工具的说明与 schema 全部相同。完整的逐字节比较由 testdata/spec/memorygen 的参照向量负责；
 // 这个测试只防止之后无意中改动。设置 WT_DUMP_TOOLS=<路径> 时把定义写成 JSON，供再次核对。
 func TestWriteToolDefinitionsArePinned(t *testing.T) {
 	want := map[string]string{

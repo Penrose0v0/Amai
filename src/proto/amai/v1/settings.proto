@@ -5,7 +5,7 @@ package amai.v1;
 import "google/protobuf/field_mask.proto";
 import "google/protobuf/timestamp.proto";
 
-option go_package = "github.com/Penrose0v0/Amai/host/gen/amai/v1;amaiv1";
+option go_package = "github.com/Penrose0v0/Amai/src/hub/gen/amai/v1;amaiv1";
 
 // Host 侧的设置（docs/host-client-architecture.md §5.7）：记忆模型来源与参数、记忆语言、主时区、保留期限、
 // 记忆生成开关、云端引擎的确认与"是否允许把图像发给云端引擎"、助手的模型与它的云端确认、用户输入的检测开关、定时备份、

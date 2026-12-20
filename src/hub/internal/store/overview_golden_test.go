@@ -13,8 +13,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Penrose0v0/Amai/host/internal/domain"
-	"github.com/Penrose0v0/Amai/host/internal/overview"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/overview"
 )
 
 // 差分核对：同一份数据库上，Go 的取数层 + 算法与 Swift 的 `AmaiDatabase.perceptionOverview` 给出相同的概览——

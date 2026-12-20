@@ -16,7 +16,7 @@ Amai 在后台持续理解你的日常活动，积累属于你的个人上下文
 [![Release](https://img.shields.io/github/v/release/Penrose0v0/Amai?label=release&color=2f6feb)](https://github.com/Penrose0v0/Amai/releases/latest)
 [![macOS 15+](https://img.shields.io/badge/macOS-15%2B-000000?logo=apple&logoColor=white)](#系统要求)
 [![Apple Silicon](https://img.shields.io/badge/Apple%20Silicon-arm64-555555)](#系统要求)
-[![Swift 6](https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white)](Package.swift)
+[![Swift 6](https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white)](src/node/macos/Package.swift)
 [![MCP](https://img.shields.io/badge/MCP-read--only-6e40c9)](docs/mcp.md)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
@@ -24,7 +24,7 @@ Amai 在后台持续理解你的日常活动，积累属于你的个人上下文
 
 https://github.com/user-attachments/assets/42379ed5-3f69-4cca-ab0e-18166f47e6ea
 
-<sub>视频和截图使用 <a href="samples/">samples/</a> 中的合成示例数据，并非真实用户的活动。</sub>
+<sub>视频和截图使用 <a href="eval/samples/">eval/samples/</a> 中的合成示例数据，并非真实用户的活动。</sub>
 
 </div>
 
@@ -64,12 +64,12 @@ Amai 是一个 Ambient Personal AI，替你积累这些上下文。它跟上你�
 
 大约每 20 分钟，记忆模型把新的屏幕记录整理成活动，每条有时间范围、标题、摘要、用到的应用和一张当时的截图。「活动」页一天一页；点开一条活动可以看到它的证据，也可以编辑或删除。离开电脑和暂停记录的时段只显示很轻的一行。
 
-<p align="center"><img src="screenshots/activity.png" alt="Amai 截图：一天的活动" width="860"></p>
+<p align="center"><img src="docs/assets/screenshots/activity.png" alt="Amai 截图：一天的活动" width="860"></p>
 
 <table>
   <tr>
-    <td width="50%"><img src="screenshots/activity-evidence.png" alt="Amai 截图：一条活动和它的证据"></td>
-    <td width="50%"><img src="screenshots/activity-search.png" alt="Amai 截图：搜索活动"></td>
+    <td width="50%"><img src="docs/assets/screenshots/activity-evidence.png" alt="Amai 截图：一条活动和它的证据"></td>
+    <td width="50%"><img src="docs/assets/screenshots/activity-search.png" alt="Amai 截图：搜索活动"></td>
   </tr>
   <tr>
     <td align="center"><sub>一条活动和它的证据</sub></td>
@@ -89,8 +89,8 @@ Amai 是一个 Ambient Personal AI，替你积累这些上下文。它跟上你�
 
 <table>
   <tr>
-    <td width="50%"><img src="screenshots/memory-work.png" alt="Amai 截图：按项目分组的工作记忆"></td>
-    <td width="50%"><img src="screenshots/memory-evidence.png" alt="Amai 截图：一条记忆的由来"></td>
+    <td width="50%"><img src="docs/assets/screenshots/memory-work.png" alt="Amai 截图：按项目分组的工作记忆"></td>
+    <td width="50%"><img src="docs/assets/screenshots/memory-evidence.png" alt="Amai 截图：一条记忆的由来"></td>
   </tr>
   <tr>
     <td align="center"><sub>工作记忆，按项目分组</sub></td>
@@ -102,7 +102,7 @@ Amai 是一个 Ambient Personal AI，替你积累这些上下文。它跟上你�
 
 Amai 把看到的内容保存成可以检索的记录：每个窗口的应用名、窗口标题和窗口里的文字，外加一张涂掉敏感内容的截图。可以按时间和应用浏览、搜索文字、删除任意时间段。删除一个时间段时，没有其他证据的活动和记忆会一并删除；确认之前会先列出将被删除的内容。
 
-<p align="center"><img src="screenshots/screen-history.png" alt="Amai 截图：屏幕记录" width="860"></p>
+<p align="center"><img src="docs/assets/screenshots/screen-history.png" alt="Amai 截图：屏幕记录" width="860"></p>
 
 屏幕记录不依赖任何模型。没有设置记忆模型、或者模型出错时，记录和检索照常工作。
 
@@ -142,7 +142,7 @@ Amai 把看到的内容保存成可以检索的记录：每个窗口的应用名
 | Gemma 3 12B | 约 8 GB | 约 10 GB |
 | Gemma 4 26B | 约 16 GB | 约 18 GB |
 
-<p align="center"><img src="screenshots/memory-model.png" alt="Amai 截图：选择记忆模型" width="520"></p>
+<p align="center"><img src="docs/assets/screenshots/memory-model.png" alt="Amai 截图：选择记忆模型" width="520"></p>
 
 **助手的模型**从同样的本地模型和云端来源里选。如果它和记忆模型是同一个本地模型，两者在内存中共用一份。助手的本地模型在 Amai 运行期间一直保持加载，这样面板一打开就能响应，所以它占用的内存要按常驻来算。
 

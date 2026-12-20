@@ -16,8 +16,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Penrose0v0/Amai/host/internal/agent"
-	"github.com/Penrose0v0/Amai/host/internal/llm"
+	"github.com/Penrose0v0/Amai/src/hub/internal/agent"
+	"github.com/Penrose0v0/Amai/src/hub/internal/llm"
 )
 
 // 对应 Tests/AmaiCloudTests/SubscriptionTests.swift 的 ClaudeCodeClientTests 与 CloudChatTests.swift 的

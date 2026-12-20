@@ -4,8 +4,8 @@ import (
 	"context"
 	"strings"
 
-	"github.com/Penrose0v0/Amai/host/internal/domain"
-	"github.com/Penrose0v0/Amai/host/internal/llm"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/llm"
 )
 
 // EmbeddingKind 区分"问题"与"被检索的段落"：检索用的模型通常要求两者加不同的前缀。对应 TextEmbeddingKind。

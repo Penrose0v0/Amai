@@ -3,13 +3,13 @@ package memorygen
 import (
 	"strconv"
 
-	"github.com/Penrose0v0/Amai/host/internal/overview"
-	"github.com/Penrose0v0/Amai/host/internal/store"
+	"github.com/Penrose0v0/Amai/src/hub/internal/overview"
+	"github.com/Penrose0v0/Amai/src/hub/internal/store"
 )
 
 // `get_observation` 里与"谁写的、是否已提交"有关的标记：输入框、焦点、输入时序。只用通用的结构信息
 // （标准角色、几何、时间），不针对任何应用。对应 AttributionMarks（ObservationTools.swift:199-258）。
-// 规则本身在 DraftGeometry（Sources/AmaiStore/DraftGeometry.swift），Go 侧是 host/internal/overview 的
+// 规则本身在 DraftGeometry（Sources/AmaiStore/DraftGeometry.swift），Go 侧是 internal/overview 的
 // DraftKind、InputBoxes、IsDraft：概览、这里的标记与写入约束 evidence_draft 共用同一份。
 
 // attributionLegend 对应 AttributionMarks.legend（ObservationTools.swift:203-204）。

@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Penrose0v0/Amai/host/internal/domain"
-	"github.com/Penrose0v0/Amai/host/internal/store"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/store"
 )
 
 // 对外 MCP 的检索：每个客户端一个索引文件（index/recall/），重启后照样打开，用户删除的内容从每一个索引里清掉。

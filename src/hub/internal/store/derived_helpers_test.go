@@ -5,7 +5,7 @@ import (
 	"sort"
 	"testing"
 
-	"github.com/Penrose0v0/Amai/host/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 )
 
 // 派生数据各测试文件共用的夹具，与 Tests/AmaiStoreTests/DerivedDataTests.swift 开头的辅助函数一一对应。

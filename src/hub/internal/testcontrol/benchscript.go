@@ -7,8 +7,8 @@ import (
 	"encoding/json"
 	"regexp"
 
-	"github.com/Penrose0v0/Amai/host/internal/agent"
-	"github.com/Penrose0v0/Amai/host/internal/llm"
+	"github.com/Penrose0v0/Amai/src/hub/internal/agent"
+	"github.com/Penrose0v0/Amai/src/hub/internal/llm"
 )
 
 // EnvGenerationEngine 选择测试构建里记忆生成用的引擎。取值 "scripted" 时 RunGeneration 不管请求的引擎是什么，

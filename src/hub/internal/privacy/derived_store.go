@@ -3,8 +3,8 @@ package privacy
 import (
 	"context"
 
-	"github.com/Penrose0v0/Amai/host/internal/domain"
-	"github.com/Penrose0v0/Amai/host/internal/store"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/store"
 )
 
 // StoreDerived 把 *store.Store 接成 DerivedStore。本包的目标类型与存储层的不同（存储层的目标类型字段不导出，

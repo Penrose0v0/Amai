@@ -18,12 +18,12 @@ import (
 
 	"connectrpc.com/connect"
 
-	"github.com/Penrose0v0/Amai/host/gen/amai/v1/amaiv1connect"
-	"github.com/Penrose0v0/Amai/host/internal/blob"
-	"github.com/Penrose0v0/Amai/host/internal/blob/blobtest"
-	"github.com/Penrose0v0/Amai/host/internal/domain"
-	"github.com/Penrose0v0/Amai/host/internal/secrets"
-	"github.com/Penrose0v0/Amai/host/internal/store"
+	"github.com/Penrose0v0/Amai/src/hub/gen/amai/v1/amaiv1connect"
+	"github.com/Penrose0v0/Amai/src/hub/internal/blob"
+	"github.com/Penrose0v0/Amai/src/hub/internal/blob/blobtest"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/secrets"
+	"github.com/Penrose0v0/Amai/src/hub/internal/store"
 )
 
 // 端到端测试的夹具：真实的 store（临时目录、合成数据）+ httptest 起的 Connect handler + 生成的 connect-go 客户端。

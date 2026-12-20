@@ -336,7 +336,7 @@ struct SUTInterfaceTests {
 
     @Test("the 0.3.0 baseline in the repository is untouched and still loads")
     func baselineUntouched() throws {
-        let repository = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let repository = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         let base = try Bench.load(repository.appendingPathComponent("eval/benchmark/results/20261213-231447-baseline-0.3.0-r3"))
         #expect(base.measurements.count == 138 && base.catalog.count == 68)
         // 现在的目录是基线目录的超集：基线里每个指标的定义、公式、单位都没有变（`compare` 的第 3 步比较的就是这三项）。

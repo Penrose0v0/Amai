@@ -12,13 +12,13 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/Penrose0v0/Amai/host/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 )
 
-// 工具清单与 Swift 的 amai-mcp 一致：spec/mcp/tools.json 是 Swift 实际列出的结果（原由 spec/mcp/gen/gen.sh 生成；生成器已随 Swift 后端移除（最后能重新生成的提交是 171ff95），向量现在是冻结的参照）。
+// 工具清单与 Swift 的 amai-mcp 一致：testdata/spec/mcp/tools.json 是 Swift 实际列出的结果（原由 testdata/spec/mcp/gen/gen.sh 生成；生成器已随 Swift 后端移除（最后能重新生成的提交是 171ff95），向量现在是冻结的参照）。
 // 名称、标题、说明、参数 schema、注解、顺序逐值比较；serverInfo 的名称与标题、instructions、tools 能力也比较。
 func TestTools_MatchTheSwiftServer(t *testing.T) {
-	data, err := os.ReadFile(filepath.Join("..", "..", "..", "spec", "mcp", "tools.json"))
+	data, err := os.ReadFile(filepath.Join("..", "..", "testdata", "spec", "mcp", "tools.json"))
 	noError(t, err)
 	var spec struct {
 		ServerInfo   struct{ Name, Title string }

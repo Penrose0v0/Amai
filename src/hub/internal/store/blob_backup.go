@@ -8,8 +8,8 @@ import (
 	"path/filepath"
 	"sync"
 
-	"github.com/Penrose0v0/Amai/host/internal/blob"
-	"github.com/Penrose0v0/Amai/host/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/blob"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 )
 
 // 备份对图像文件的支持（docs/host-client-architecture.md §11.4）。

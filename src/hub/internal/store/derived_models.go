@@ -5,7 +5,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Penrose0v0/Amai/host/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 )
 
 // 派生数据（活动记录、长期记忆）、用户笔记、来源关联与运行记录的数据契约。

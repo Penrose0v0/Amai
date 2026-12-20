@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Penrose0v0/Amai/host/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 )
 
 // 助手的对话记录（chat_sessions.go）。对应 Tests/AmaiAssistantTests/AssistantTests.swift 的 ChatSessionStoreTests。

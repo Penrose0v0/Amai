@@ -13,8 +13,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Penrose0v0/Amai/host/internal/llm"
-	"github.com/Penrose0v0/Amai/host/internal/store"
+	"github.com/Penrose0v0/Amai/src/hub/internal/llm"
+	"github.com/Penrose0v0/Amai/src/hub/internal/store"
 )
 
 // 混合检索。对应 Tests/AmaiMemoryTests/HybridSearchTests.swift。Swift 的夹具是 Markdown 文件，经分块进入索引；

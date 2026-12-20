@@ -9,7 +9,7 @@ import (
 // 工具清单：名称、标题、说明、参数 schema、注解与 Swift 逐字一致（外部 Agent 的配置与提示词依赖它们）。
 // 对应 AmaiMCPServer.swift:106-181（五个工具）与 AmaiMCPServer+Database.swift:28-45（get_evidence）；
 // 只移植主数据库来源（`tools(for: .database)`），Markdown 来源的旧路径不移植。
-// spec/mcp/tools.json 是 Swift 的 `amai-mcp` 实际列出的清单，测试逐值比较。
+// testdata/spec/mcp/tools.json 是 Swift 的 `amai-mcp` 实际列出的清单，测试逐值比较。
 
 const (
 	serverName  = "amai"

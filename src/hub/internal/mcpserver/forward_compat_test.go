@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Penrose0v0/Amai/host/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 )
 
 // stdio 转发在新旧两版 MCP 规范的客户端、以及 OpenAI Secure MCP Tunnel 的用法下的兼容性
@@ -299,7 +299,7 @@ func TestForwardCompat_TunnelRepeatsDiscoverAndInitialize(t *testing.T) {
 // 逐帧回放 E22 里 tunnel-client v0.0.23 实际发出的帧（traces/after.jsonl.txt 的 tunnel->amai 行）：每个请求都得到
 // 没有错误的回复，通知没有回复。
 func TestForwardCompat_ReplayTheRecordedTunnelTrace(t *testing.T) {
-	data, err := os.ReadFile(filepath.Join("..", "..", "..", "eval", "experiments", "E22-mcp-tunnel-compat", "traces", "after.jsonl.txt"))
+	data, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "eval", "experiments", "E22-mcp-tunnel-compat", "traces", "after.jsonl.txt"))
 	if err != nil {
 		t.Skipf("trace not available: %v", err)
 	}

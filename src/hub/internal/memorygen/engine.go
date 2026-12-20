@@ -10,12 +10,12 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Penrose0v0/Amai/host/internal/agent"
-	"github.com/Penrose0v0/Amai/host/internal/agentmcp"
-	"github.com/Penrose0v0/Amai/host/internal/domain"
-	"github.com/Penrose0v0/Amai/host/internal/llm"
-	"github.com/Penrose0v0/Amai/host/internal/llm/modelconfig"
-	"github.com/Penrose0v0/Amai/host/internal/store"
+	"github.com/Penrose0v0/Amai/src/hub/internal/agent"
+	"github.com/Penrose0v0/Amai/src/hub/internal/agentmcp"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/llm"
+	"github.com/Penrose0v0/Amai/src/hub/internal/llm/modelconfig"
+	"github.com/Penrose0v0/Amai/src/hub/internal/store"
 )
 
 // Engine 是这一次用什么来生成：一个执行器，或者没有可用的模型（跑兜底时间线）。
@@ -228,7 +228,7 @@ func (r *ModelFailureRecorder) Last() (category, errorType string, transient, ok
 }
 
 // modelFailureCategory 是 Swift 的 TransientFailure.failureCategory 的对应物：固定的短代码，不含内容。
-// 与 host/internal/llm/internal/clienttest.Category 的换算相同（那个包不能从这里导入），另加 incomplete_stream
+// 与 internal/llm/internal/clienttest.Category 的换算相同（那个包不能从这里导入），另加 incomplete_stream
 // （NativeLoopExecutor.swift:210）。
 func modelFailureCategory(err error) string {
 	var incomplete llm.IncompleteStream

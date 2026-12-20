@@ -11,15 +11,15 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/fieldmaskpb"
 
-	amaiv1 "github.com/Penrose0v0/Amai/host/gen/amai/v1"
-	"github.com/Penrose0v0/Amai/host/gen/amai/v1/amaiv1connect"
-	"github.com/Penrose0v0/Amai/host/internal/app"
-	"github.com/Penrose0v0/Amai/host/internal/app/apptest"
-	"github.com/Penrose0v0/Amai/host/internal/auth"
-	"github.com/Penrose0v0/Amai/host/internal/domain"
-	it "github.com/Penrose0v0/Amai/host/internal/ingest/ingesttest"
-	"github.com/Penrose0v0/Amai/host/internal/memorygen"
-	"github.com/Penrose0v0/Amai/host/internal/store"
+	amaiv1 "github.com/Penrose0v0/Amai/src/hub/gen/amai/v1"
+	"github.com/Penrose0v0/Amai/src/hub/gen/amai/v1/amaiv1connect"
+	"github.com/Penrose0v0/Amai/src/hub/internal/app"
+	"github.com/Penrose0v0/Amai/src/hub/internal/app/apptest"
+	"github.com/Penrose0v0/Amai/src/hub/internal/auth"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
+	it "github.com/Penrose0v0/Amai/src/hub/internal/ingest/ingesttest"
+	"github.com/Penrose0v0/Amai/src/hub/internal/memorygen"
+	"github.com/Penrose0v0/Amai/src/hub/internal/store"
 )
 
 // 记忆生成的子进程端到端：真实的 amai-host serve，记忆模型是只在测试里存在的假模型服务（按脚本回放一次运行：

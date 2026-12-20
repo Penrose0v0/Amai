@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Penrose0v0/Amai/host/internal/blob"
+	"github.com/Penrose0v0/Amai/src/hub/internal/blob"
 )
 
 // 图像的生命周期：到期、随感知数据删除、清扫与自检。对应 AmaiDatabase+ImageLifecycle.swift。

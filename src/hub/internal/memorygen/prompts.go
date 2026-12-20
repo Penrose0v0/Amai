@@ -5,16 +5,16 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Penrose0v0/Amai/host/internal/domain"
-	"github.com/Penrose0v0/Amai/host/internal/privacy"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/privacy"
 )
 
 // 记忆生成 Agent 的提示词（ADR-0013）。对应 GenerationPrompts（GenerationPrompts.swift）与 ToolText 的
 // levelMeaning / levelExamples（GenerationTools.swift:93-104）。
 //
-// 这里的每个字面量都从 Swift 源码逐字节搬来（当时用 spec/memorygen/gen/literals.py 的解析器展开多行字符串后生成）。
-// Swift 实现与生成器已随 Swift 后端移除（最后能重新生成的提交是 171ff95），spec/memorygen 下的向量现在是冻结的参照。
-// 不要顺手改动提示词：有意的改动要在同一次提交里同时更新这里、spec/memorygen/prompts.jsonl 与 literals.jsonl，
+// 这里的每个字面量都从 Swift 源码逐字节搬来（当时用 testdata/spec/memorygen/gen/literals.py 的解析器展开多行字符串后生成）。
+// Swift 实现与生成器已随 Swift 后端移除（最后能重新生成的提交是 171ff95），testdata/spec/memorygen 下的向量现在是冻结的参照。
+// 不要顺手改动提示词：有意的改动要在同一次提交里同时更新这里、testdata/spec/memorygen/prompts.jsonl 与 literals.jsonl，
 // 并写明原因；逐字节的核对见 vectors_prompts_test.go。
 //
 // 这里写的是**策略**，不是保证：凡是必须成立的约束都由写入工具或存储层在代码里校验。

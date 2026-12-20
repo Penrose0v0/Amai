@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/Penrose0v0/Amai/host/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 )
 
 func changeKeys(page ChangePage) map[string]bool {

@@ -6,7 +6,7 @@ import (
 	"iter"
 	"strings"
 
-	"github.com/Penrose0v0/Amai/host/internal/textrules"
+	"github.com/Penrose0v0/Amai/src/hub/internal/textrules"
 )
 
 // 外发闸门（ADR-0015）：内容交给模型之前经过的最后一个检查点。对应 Sources/AmaiCore/EgressGate.swift。

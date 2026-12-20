@@ -5,7 +5,7 @@ import AmaiModels
 import Foundation
 import SwiftProtobuf
 
-// 契约（proto/amai/v1）的记录与 Swift 存储层类型之间的转换。界面代码只认存储层的类型，读路径在这里把 Host 的回复还原成它们。
+// 契约（src/proto/amai/v1）的记录与 Swift 存储层类型之间的转换。界面代码只认存储层的类型，读路径在这里把 Host 的回复还原成它们。
 // 转换只搬字段，不做任何业务判断；契约里没有的字段（显示器、窗口编号、原始缓冲的位置）还原为 nil，差异列在
 // docs/host-client-architecture.md §8.7。
 

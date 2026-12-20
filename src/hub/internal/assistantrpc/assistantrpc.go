@@ -1,5 +1,5 @@
 // Package assistantrpc 是 amai.v1.AssistantService 的 Connect 处理器：把契约里的消息换成 assistant.Service 的调用。
-// 薄层，不含助手的逻辑（检索、提示词、模型调用都在 host/internal/assistant）。
+// 薄层，不含助手的逻辑（检索、提示词、模型调用都在 internal/assistant）。
 //
 //   - 只给 owner 角色的设备（PERMISSION_DENIED）。调用方由 transport 的认证放进 context，这里不读请求里的任何身份。
 //   - 会话标识按设备隔离：Client 给的 session_id 在 Host 里存成 "<设备标识>/<session_id>"，列表、对话记录与删除
@@ -23,13 +23,13 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	amaiv1 "github.com/Penrose0v0/Amai/host/gen/amai/v1"
-	"github.com/Penrose0v0/Amai/host/gen/amai/v1/amaiv1connect"
-	"github.com/Penrose0v0/Amai/host/internal/assistant"
-	"github.com/Penrose0v0/Amai/host/internal/domain"
-	"github.com/Penrose0v0/Amai/host/internal/llm"
-	"github.com/Penrose0v0/Amai/host/internal/retrieval"
-	"github.com/Penrose0v0/Amai/host/internal/store"
+	amaiv1 "github.com/Penrose0v0/Amai/src/hub/gen/amai/v1"
+	"github.com/Penrose0v0/Amai/src/hub/gen/amai/v1/amaiv1connect"
+	"github.com/Penrose0v0/Amai/src/hub/internal/assistant"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/llm"
+	"github.com/Penrose0v0/Amai/src/hub/internal/retrieval"
+	"github.com/Penrose0v0/Amai/src/hub/internal/store"
 )
 
 // ErrUnavailable：现在没有可用的助手（没有配置模型、模型构造不出来、云端引擎没有确认）。Ask 与 PrepareTurn 返回 UNAVAILABLE。

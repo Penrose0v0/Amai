@@ -11,9 +11,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Penrose0v0/Amai/host/internal/llm"
-	"github.com/Penrose0v0/Amai/host/internal/llm/cloudhttp"
-	"github.com/Penrose0v0/Amai/host/internal/llm/internal/clienttest"
+	"github.com/Penrose0v0/Amai/src/hub/internal/llm"
+	"github.com/Penrose0v0/Amai/src/hub/internal/llm/cloudhttp"
+	"github.com/Penrose0v0/Amai/src/hub/internal/llm/internal/clienttest"
 )
 
 // 移植自 Tests/AmaiCloudTests 里与 Anthropic 流式对话有关的用例（CloudChatTests.swift、TransientFailureTests.swift、
@@ -273,7 +273,7 @@ func TestStreamCutMidToolCall(t *testing.T) {
 	}
 }
 
-// 请求体的一致性：与 Swift 的 AnthropicClient.chatBody 在 JSON 语义上逐字段相同（spec/llm/bodies.jsonl）。
+// 请求体的一致性：与 Swift 的 AnthropicClient.chatBody 在 JSON 语义上逐字段相同（testdata/spec/llm/bodies.jsonl）。
 // 经过真实的 HTTP 发送：比较的是服务端收到的正文。
 func TestRequestBodyMatchesSwift(t *testing.T) {
 	cases := clienttest.Vectors[clienttest.BodyCase](t, "bodies.jsonl")

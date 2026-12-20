@@ -9,11 +9,11 @@ import (
 	"sync/atomic"
 	"time"
 
-	amaiv1 "github.com/Penrose0v0/Amai/host/gen/amai/v1"
-	"github.com/Penrose0v0/Amai/host/internal/llm/modelconfig"
-	"github.com/Penrose0v0/Amai/host/internal/memorygen"
-	"github.com/Penrose0v0/Amai/host/internal/query"
-	"github.com/Penrose0v0/Amai/host/internal/store"
+	amaiv1 "github.com/Penrose0v0/Amai/src/hub/gen/amai/v1"
+	"github.com/Penrose0v0/Amai/src/hub/internal/llm/modelconfig"
+	"github.com/Penrose0v0/Amai/src/hub/internal/memorygen"
+	"github.com/Penrose0v0/Amai/src/hub/internal/query"
+	"github.com/Penrose0v0/Amai/src/hub/internal/store"
 )
 
 // 记忆生成的缺省实现：把 memorygen.Scheduler 接到 Host 上。

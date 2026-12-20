@@ -11,7 +11,7 @@ import (
 
 // 去重哈希（对应 AmaiDatabase+Observations.swift 的 PreparedObservation 与 contentHash）。
 // 全部是 SHA-256 截断，输入是**脱敏后**的内容的 UTF-8 字节，原样使用，不做 Unicode 归一化。
-// 算法由 spec/hashes/dedup.jsonl 的向量固定：改动它等于让已有数据库里的去重全部失效。
+// 算法由 testdata/spec/hashes/dedup.jsonl 的向量固定：改动它等于让已有数据库里的去重全部失效。
 
 const unitSeparator = "\x1f"
 

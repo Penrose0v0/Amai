@@ -1303,7 +1303,7 @@ const file_amai_v1_memory_proto_rawDesc = "" +
 	"\fDeleteMemory\x12\x1c.amai.v1.DeleteMemoryRequest\x1a\x1d.amai.v1.DeleteMemoryResponse\x12W\n" +
 	"\x10SetMemoryPrivacy\x12 .amai.v1.SetMemoryPrivacyRequest\x1a!.amai.v1.SetMemoryPrivacyResponse\x12`\n" +
 	"\x13ListMemoryRevisions\x12#.amai.v1.ListMemoryRevisionsRequest\x1a$.amai.v1.ListMemoryRevisionsResponse\x12]\n" +
-	"\x12ListMergedMemories\x12\".amai.v1.ListMergedMemoriesRequest\x1a#.amai.v1.ListMergedMemoriesResponseB4Z2github.com/Penrose0v0/Amai/host/gen/amai/v1;amaiv1b\x06proto3"
+	"\x12ListMergedMemories\x12\".amai.v1.ListMergedMemoriesRequest\x1a#.amai.v1.ListMergedMemoriesResponseB7Z5github.com/Penrose0v0/Amai/src/hub/gen/amai/v1;amaiv1b\x06proto3"
 
 var (
 	file_amai_v1_memory_proto_rawDescOnce sync.Once

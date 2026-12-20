@@ -11,7 +11,7 @@
 //	Sources/AmaiStore/AmaiDatabase+Overview.swift      取数（不在本包）；其中 SQL 之外的逻辑在 Assemble、Annotate、Fingerprint、Measure
 //
 // 本包是纯逻辑：不访问数据库，不依赖其他内部包，没有随机性，同样的输入永远得到同样的输出。不做任何算法改进，参数取值照抄。
-// 一致性由 spec/overview 下的向量保证（Swift 参照实现的输出，生成方法见 eval/experiments/E21-overview-golden）。
+// 一致性由 testdata/spec/overview 下的向量保证（Swift 参照实现的输出，生成方法见 eval/experiments/E21-overview-golden）。
 //
 // # 用法
 //

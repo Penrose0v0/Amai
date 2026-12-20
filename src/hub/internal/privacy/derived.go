@@ -3,7 +3,7 @@ package privacy
 import (
 	"context"
 
-	"github.com/Penrose0v0/Amai/host/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 )
 
 // 派生数据（记忆、活动、笔记）的按需分类所需的存储接口。

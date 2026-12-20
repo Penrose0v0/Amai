@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Penrose0v0/Amai/host/internal/agent"
-	"github.com/Penrose0v0/Amai/host/internal/store"
+	"github.com/Penrose0v0/Amai/src/hub/internal/agent"
+	"github.com/Penrose0v0/Amai/src/hub/internal/store"
 )
 
 // 调度里按 Host–Client 架构重新设计的部分：晚到数据的补做、持久化的退避、多设备的入库水位、互斥、

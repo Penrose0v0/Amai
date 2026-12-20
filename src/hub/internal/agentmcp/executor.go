@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/Penrose0v0/Amai/host/internal/agent"
+	"github.com/Penrose0v0/Amai/src/hub/internal/agent"
 )
 
 // ClaudeCodeExecutor 把 Claude Code CLI（`claude -p`）作为 Agent Runtime。对应 Sources/AmaiAgentMCP/ClaudeCodeExecutor.swift。

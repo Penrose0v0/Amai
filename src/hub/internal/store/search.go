@@ -12,8 +12,8 @@ import (
 	"golang.org/x/text/cases"
 	"golang.org/x/text/width"
 
-	"github.com/Penrose0v0/Amai/host/internal/domain"
-	"github.com/Penrose0v0/Amai/host/internal/textrules"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/textrules"
 )
 
 // mergeGap：同一份内容的两次出现相隔多久以内算"连续"（秒）。采集的定时兜底最长是 60 秒乘以省电系数 3，留出余量。

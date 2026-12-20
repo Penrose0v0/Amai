@@ -1,4 +1,4 @@
-module github.com/Penrose0v0/Amai/host
+module github.com/Penrose0v0/Amai/src/hub
 
 go 1.27.5
 

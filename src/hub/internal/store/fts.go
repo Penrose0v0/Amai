@@ -8,7 +8,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/Penrose0v0/Amai/host/internal/textrules"
+	"github.com/Penrose0v0/Amai/src/hub/internal/textrules"
 )
 
 // 全文索引是可重建数据：四张 FTS 表建在分好词的检索词上（textrules.IndexTerms），不保存原文，

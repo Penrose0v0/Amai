@@ -5,9 +5,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/Penrose0v0/Amai/host/internal/agent"
-	"github.com/Penrose0v0/Amai/host/internal/domain"
-	"github.com/Penrose0v0/Amai/host/internal/llm"
+	"github.com/Penrose0v0/Amai/src/hub/internal/agent"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/llm"
 )
 
 // 按顺序输出等级的提示词与分类器（生产路径）。对应 PrivacyStandard.swift 的 OrderedPrivacyPrompt 与 OrderedPrivacyClassifier。
@@ -15,7 +15,7 @@ import (
 // 输入里每个待评条目有一个序号，输出只有一个与条目数等长的数组，模型不需要抄写任何编号。
 // 防错位：数组长度必须恰好等于条目数，否则整批按格式错误处理（不写入任何等级，之后重试）；值必须在允许的集合里。
 //
-// 这里拼出的系统提示与用户消息逐字节与 Swift 一致（spec/privacy/requests.jsonl）。
+// 这里拼出的系统提示与用户消息逐字节与 Swift 一致（testdata/spec/privacy/requests.jsonl）。
 
 // OrderedRendered 是渲染好的用户消息，以及第 i 个待评条目对应的目标。
 type OrderedRendered struct {

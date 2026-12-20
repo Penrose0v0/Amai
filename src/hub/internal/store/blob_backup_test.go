@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Penrose0v0/Amai/host/internal/blob"
-	"github.com/Penrose0v0/Amai/host/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/blob"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 )
 
 // 备份对图像文件的支持（docs/host-client-architecture.md §11.4）：快照引用的文件在备份完成之前不会被删。

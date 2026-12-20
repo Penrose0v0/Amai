@@ -18,8 +18,8 @@ import (
 
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	amaiv1 "github.com/Penrose0v0/Amai/host/gen/amai/v1"
-	"github.com/Penrose0v0/Amai/host/internal/textrules"
+	amaiv1 "github.com/Penrose0v0/Amai/src/hub/gen/amai/v1"
+	"github.com/Penrose0v0/Amai/src/hub/internal/textrules"
 )
 
 // Base 是合成数据的基准时间：2026-10-19T03:00:00Z。
@@ -220,7 +220,7 @@ func (i *Image) Ref() *amaiv1.ImageRef {
 	}
 }
 
-// MARK: 内容引用的哈希（Client 一侧的算法，规范见 spec/hashes/dedup.jsonl）
+// MARK: 内容引用的哈希（Client 一侧的算法，规范见 testdata/spec/hashes/dedup.jsonl）
 
 const unitSeparator = "\x1f"
 

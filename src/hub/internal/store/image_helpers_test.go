@@ -14,9 +14,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Penrose0v0/Amai/host/internal/blob"
-	"github.com/Penrose0v0/Amai/host/internal/blob/blobtest"
-	"github.com/Penrose0v0/Amai/host/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/blob"
+	"github.com/Penrose0v0/Amai/src/hub/internal/blob/blobtest"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 )
 
 // 图像测试的夹具，与 Tests/AmaiStoreTests/ImageStoreTests.swift 开头的辅助函数对应。

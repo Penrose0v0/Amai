@@ -16,7 +16,7 @@ that its built-in assistant and your other AI agents can use. Local first, open 
 [![Release](https://img.shields.io/github/v/release/Penrose0v0/Amai?label=release&color=2f6feb)](https://github.com/Penrose0v0/Amai/releases/latest)
 [![macOS 15+](https://img.shields.io/badge/macOS-15%2B-000000?logo=apple&logoColor=white)](#requirements)
 [![Apple Silicon](https://img.shields.io/badge/Apple%20Silicon-arm64-555555)](#requirements)
-[![Swift 6](https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white)](Package.swift)
+[![Swift 6](https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white)](src/node/macos/Package.swift)
 [![MCP](https://img.shields.io/badge/MCP-read--only-6e40c9)](docs/mcp.md)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
@@ -24,7 +24,7 @@ that its built-in assistant and your other AI agents can use. Local first, open 
 
 https://github.com/user-attachments/assets/e37c3621-7a5b-4beb-a040-862892749546
 
-<sub>Screenshots and the video show synthetic sample data from <a href="samples/">samples/</a>, not a real person's activity.</sub>
+<sub>Screenshots and the video show synthetic sample data from <a href="eval/samples/">eval/samples/</a>, not a real person's activity.</sub>
 
 </div>
 
@@ -64,12 +64,12 @@ The main window has three pages, one for each layer of what Amai keeps: **Activi
 
 About every 20 minutes, the memory model turns new screen records into activities, each with a time range, a title, a summary, the apps involved and a screenshot from that time. The Activity page shows one day at a time; opening an activity shows its evidence and lets you edit or delete it. Time away from the computer and paused periods appear as quiet single lines.
 
-<p align="center"><img src="screenshots/en/activity.png" alt="Amai screenshot: a day of activities" width="860"></p>
+<p align="center"><img src="docs/assets/screenshots/en/activity.png" alt="Amai screenshot: a day of activities" width="860"></p>
 
 <table>
   <tr>
-    <td width="50%"><img src="screenshots/en/activity-evidence.png" alt="Amai screenshot: an activity and its evidence"></td>
-    <td width="50%"><img src="screenshots/en/activity-search.png" alt="Amai screenshot: searching activities"></td>
+    <td width="50%"><img src="docs/assets/screenshots/en/activity-evidence.png" alt="Amai screenshot: an activity and its evidence"></td>
+    <td width="50%"><img src="docs/assets/screenshots/en/activity-search.png" alt="Amai screenshot: searching activities"></td>
   </tr>
   <tr>
     <td align="center"><sub>An activity and its evidence</sub></td>
@@ -89,8 +89,8 @@ After each day ends, Amai updates long-term memory in six areas: **General**, **
 
 <table>
   <tr>
-    <td width="50%"><img src="screenshots/en/memory-work.png" alt="Amai screenshot: work memory grouped by project"></td>
-    <td width="50%"><img src="screenshots/en/memory-evidence.png" alt="Amai screenshot: where a memory item came from"></td>
+    <td width="50%"><img src="docs/assets/screenshots/en/memory-work.png" alt="Amai screenshot: work memory grouped by project"></td>
+    <td width="50%"><img src="docs/assets/screenshots/en/memory-evidence.png" alt="Amai screenshot: where a memory item came from"></td>
   </tr>
   <tr>
     <td align="center"><sub>Work memory, grouped by project</sub></td>
@@ -102,7 +102,7 @@ After each day ends, Amai updates long-term memory in six areas: **General**, **
 
 Amai keeps what it saw as searchable records: for each window, the app name, the window title and the text in it, plus a screenshot with sensitive content blacked out. You can browse by time and app, search the text, and delete any time range. Deleting a time range also removes the activities and memory items that had no other evidence; a preview shows what will go before you confirm.
 
-<p align="center"><img src="screenshots/en/screen-history.png" alt="Amai screenshot: Screen History" width="860"></p>
+<p align="center"><img src="docs/assets/screenshots/en/screen-history.png" alt="Amai screenshot: Screen History" width="860"></p>
 
 Screen history does not depend on any model. If no memory model is set up, or the model fails, recording and search keep working.
 
@@ -142,7 +142,7 @@ Local models are downloaded in Settings:
 | Gemma 3 12B | ~8 GB | ~10 GB |
 | Gemma 4 26B | ~16 GB | ~18 GB |
 
-<p align="center"><img src="screenshots/en/memory-model.png" alt="Amai screenshot: choosing the memory model" width="520"></p>
+<p align="center"><img src="docs/assets/screenshots/en/memory-model.png" alt="Amai screenshot: choosing the memory model" width="520"></p>
 
 **The assistant's model** is chosen from the same local models and cloud sources. If it is the same local model as the memory model, the two share one copy in memory. A local assistant model stays loaded while Amai runs so that the panel responds immediately, so count its memory as permanently in use.
 

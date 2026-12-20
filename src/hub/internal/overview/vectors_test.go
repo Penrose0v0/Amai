@@ -16,11 +16,11 @@ import (
 	"golang.org/x/text/unicode/norm"
 )
 
-// 黄金向量测试：spec/overview 下每行是一条 {"in": 输入, "out": Swift 参照实现的输出}。
+// 黄金向量测试：testdata/spec/overview 下每行是一条 {"in": 输入, "out": Swift 参照实现的输出}。
 // Go 实现对同样的输入算出结果，渲染文本逐字节比较，结构化结果逐字段比较（浮点数比较位模式）。
 // 向量的生成见 eval/experiments/E21-overview-golden。
 
-// loadSources 读 spec/overview/sources.jsonl：构建用例按名字引用的输入。
+// loadSources 读 testdata/spec/overview/sources.jsonl：构建用例按名字引用的输入。
 func loadSources(t testing.TB, path string) map[string]*Source {
 	sources := map[string]*Source{}
 	readLines(t, path, func(line []byte) {
@@ -201,7 +201,7 @@ func TestAnnotateVectors(t *testing.T) {
 	count.finish(t, "annotate", 1000)
 }
 
-// TestVectorInputsAreCurrent：spec/overview 里的输入就是现在这份代码生成的输入。
+// TestVectorInputsAreCurrent：testdata/spec/overview 里的输入就是现在这份代码生成的输入。
 // 移植的测试、补充情形或随机生成器变了而向量没有重新生成时，这里会失败。
 func TestVectorInputsAreCurrent(t *testing.T) {
 	c := buildCorpus(t)
@@ -210,7 +210,7 @@ func TestVectorInputsAreCurrent(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !bytes.Equal(sources, jsonLines(c.sources)) {
-		t.Errorf("spec/overview/sources.jsonl is stale: regenerate the vectors (eval/experiments/E21-overview-golden/run.sh)")
+		t.Errorf("testdata/spec/overview/sources.jsonl is stale: regenerate the vectors (eval/experiments/E21-overview-golden/run.sh)")
 	}
 	checkInputs(t, "build.jsonl", toRaw(c.cases))
 	checkInputs(t, "primitives.jsonl", toRaw(primitiveInputs(c)))
@@ -242,11 +242,11 @@ func checkInputs(t *testing.T, name string, inputs [][]byte) {
 		index++
 	})
 	if stale || index != len(inputs) {
-		t.Errorf("spec/overview/%s is stale (%d vectors, %d inputs): regenerate the vectors (eval/experiments/E21-overview-golden/run.sh)", name, index, len(inputs))
+		t.Errorf("testdata/spec/overview/%s is stale (%d vectors, %d inputs): regenerate the vectors (eval/experiments/E21-overview-golden/run.sh)", name, index, len(inputs))
 	}
 }
 
-// TestWriteVectors 生成 spec/overview 下的全部向量：输入由这份代码生成，输出来自 Swift 参照生成器。
+// TestWriteVectors 生成 testdata/spec/overview 下的全部向量：输入由这份代码生成，输出来自 Swift 参照生成器。
 // 只在 OVERVIEW_WRITE_VECTORS=1 且 E21REF 指向参照生成器时运行（见 eval/experiments/E21-overview-golden/run.sh）。
 func TestWriteVectors(t *testing.T) {
 	if os.Getenv("OVERVIEW_WRITE_VECTORS") != "1" {
@@ -298,7 +298,7 @@ func writeVectors(t *testing.T, name string, inputs [][]byte, args ...string) {
 	if err := os.WriteFile(specPath(name), buffer.Bytes(), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	t.Logf("wrote spec/overview/%s: %d vectors, %d bytes", name, len(inputs), buffer.Len())
+	t.Logf("wrote testdata/spec/overview/%s: %d vectors, %d bytes", name, len(inputs), buffer.Len())
 }
 
 // ---- 直接对着参照生成器跑的差分（不落盘）：范围比提交的向量大。需要 E21REF。 ----

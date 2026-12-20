@@ -1,5 +1,5 @@
 // Package textrules 实现 Host 与 Client 必须一致的确定性文本规则：检索分词、凭据脱敏、L4 规则判定。
-// 参照实现是 Swift 的 AmaiCore；一致性由 spec/ 下的向量测试保证。本包不依赖任何其他内部包。
+// 参照实现是 Swift 的 AmaiCore；一致性由 src/proto/conformance/textrules 下的向量测试保证。本包不依赖任何其他内部包。
 package textrules
 
 import (

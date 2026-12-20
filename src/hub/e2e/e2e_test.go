@@ -19,15 +19,15 @@ import (
 	"google.golang.org/protobuf/types/known/fieldmaskpb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	amaiv1 "github.com/Penrose0v0/Amai/host/gen/amai/v1"
-	"github.com/Penrose0v0/Amai/host/gen/amai/v1/amaiv1connect"
-	"github.com/Penrose0v0/Amai/host/internal/app"
-	"github.com/Penrose0v0/Amai/host/internal/app/apptest"
-	"github.com/Penrose0v0/Amai/host/internal/auth"
-	"github.com/Penrose0v0/Amai/host/internal/backup"
-	"github.com/Penrose0v0/Amai/host/internal/export"
-	it "github.com/Penrose0v0/Amai/host/internal/ingest/ingesttest"
-	"github.com/Penrose0v0/Amai/host/internal/store"
+	amaiv1 "github.com/Penrose0v0/Amai/src/hub/gen/amai/v1"
+	"github.com/Penrose0v0/Amai/src/hub/gen/amai/v1/amaiv1connect"
+	"github.com/Penrose0v0/Amai/src/hub/internal/app"
+	"github.com/Penrose0v0/Amai/src/hub/internal/app/apptest"
+	"github.com/Penrose0v0/Amai/src/hub/internal/auth"
+	"github.com/Penrose0v0/Amai/src/hub/internal/backup"
+	"github.com/Penrose0v0/Amai/src/hub/internal/export"
+	it "github.com/Penrose0v0/Amai/src/hub/internal/ingest/ingesttest"
+	"github.com/Penrose0v0/Amai/src/hub/internal/store"
 )
 
 var bg = context.Background()

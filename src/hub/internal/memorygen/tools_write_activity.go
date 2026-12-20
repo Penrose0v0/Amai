@@ -4,8 +4,8 @@ import (
 	"context"
 	"strconv"
 
-	"github.com/Penrose0v0/Amai/host/internal/agent"
-	"github.com/Penrose0v0/Amai/host/internal/store"
+	"github.com/Penrose0v0/Amai/src/hub/internal/agent"
+	"github.com/Penrose0v0/Amai/src/hub/internal/store"
 )
 
 // 写入类工具只负责把参数变成写入意图，校验与写入都在 Writer。名称、说明与参数 schema 与 Swift 逐字节相同

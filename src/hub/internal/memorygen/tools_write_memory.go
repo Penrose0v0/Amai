@@ -5,7 +5,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/Penrose0v0/Amai/host/internal/agent"
+	"github.com/Penrose0v0/Amai/src/hub/internal/agent"
 )
 
 // 长期记忆的写入工具：create_memory、update_memory、merge_memories、retire_memory。

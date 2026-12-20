@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/Penrose0v0/Amai/host/internal/store"
+	"github.com/Penrose0v0/Amai/src/hub/internal/store"
 )
 
 // Verification 是"接管前后逐表等价、全文索引重建后检索结果一致"的核对结果。只有表名、数量与哈希。

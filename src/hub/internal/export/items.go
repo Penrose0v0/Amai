@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Penrose0v0/Amai/host/internal/textrules"
+	"github.com/Penrose0v0/Amai/src/hub/internal/textrules"
 )
 
 // 条目行、小节标题与时间线条目的渲染，以及导出用得到的那一点解析。

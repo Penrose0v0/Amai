@@ -7,10 +7,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Penrose0v0/Amai/host/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 )
 
-// 记忆生成的调度（host/internal/memorygen 的 Scheduler）需要的几项存储层支持。Swift 里没有对应物：
+// 记忆生成的调度（internal/memorygen 的 Scheduler）需要的几项存储层支持。Swift 里没有对应物：
 // 单进程时入库是实时的、没有晚到的数据、退避只在内存里。这里只有标识、序号、时间与数量，不带访问主体。
 //
 //   - 入库水位：各设备"已确认到的时间"（DeviceIngestStates）。

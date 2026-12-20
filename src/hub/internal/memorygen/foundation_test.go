@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-// 基础部分的冒烟测试。逐值的核对在参照向量（spec/memorygen）与移植的 Swift 测试里。
+// 基础部分的冒烟测试。逐值的核对在参照向量（testdata/spec/memorygen）与移植的 Swift 测试里。
 
 func TestFoundationSmoke(t *testing.T) {
 	if got := FlattenText("- 第一行\n\t第二行  "); got != "第一行 第二行" {

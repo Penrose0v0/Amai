@@ -10,8 +10,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Penrose0v0/Amai/host/internal/llm"
-	"github.com/Penrose0v0/Amai/host/internal/llm/llmtest"
+	"github.com/Penrose0v0/Amai/src/hub/internal/llm"
+	"github.com/Penrose0v0/Amai/src/hub/internal/llm/llmtest"
 )
 
 // 对应 Tests/AmaiCoreTests/EgressGateTests.swift。外发闸门：凭据替换、数据段的 L4 行拦截、云端模型出口上的包装。
@@ -245,7 +245,7 @@ func TestGatedModel_LocalModel(t *testing.T) {
 	}
 }
 
-// 与 Swift 参照实现逐字节比较（spec/agent/egress.jsonl，原由 spec/agent/gen 生成；生成器已随 Swift 后端移除（最后能重新生成的提交是 171ff95），向量现在是冻结的参照）。
+// 与 Swift 参照实现逐字节比较（testdata/spec/agent/egress.jsonl，原由 testdata/spec/agent/gen 生成；生成器已随 Swift 后端移除（最后能重新生成的提交是 171ff95），向量现在是冻结的参照）。
 func TestEgressGate_MatchesReference(t *testing.T) {
 	type vector struct {
 		In struct {
@@ -264,7 +264,7 @@ func TestEgressGate_MatchesReference(t *testing.T) {
 			} `json:"data"`
 		} `json:"out"`
 	}
-	file, err := os.Open(filepath.Join("..", "..", "..", "spec", "agent", "egress.jsonl"))
+	file, err := os.Open(filepath.Join("..", "..", "testdata", "spec", "agent", "egress.jsonl"))
 	if err != nil {
 		t.Fatal(err)
 	}

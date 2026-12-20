@@ -21,15 +21,15 @@ import (
 
 	"connectrpc.com/connect"
 
-	amaiv1 "github.com/Penrose0v0/Amai/host/gen/amai/v1"
-	"github.com/Penrose0v0/Amai/host/internal/app"
-	"github.com/Penrose0v0/Amai/host/internal/app/apptest"
-	"github.com/Penrose0v0/Amai/host/internal/auth"
-	"github.com/Penrose0v0/Amai/host/internal/backup"
-	"github.com/Penrose0v0/Amai/host/internal/domain"
-	it "github.com/Penrose0v0/Amai/host/internal/ingest/ingesttest"
-	"github.com/Penrose0v0/Amai/host/internal/store"
-	"github.com/Penrose0v0/Amai/host/internal/transport"
+	amaiv1 "github.com/Penrose0v0/Amai/src/hub/gen/amai/v1"
+	"github.com/Penrose0v0/Amai/src/hub/internal/app"
+	"github.com/Penrose0v0/Amai/src/hub/internal/app/apptest"
+	"github.com/Penrose0v0/Amai/src/hub/internal/auth"
+	"github.com/Penrose0v0/Amai/src/hub/internal/backup"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
+	it "github.com/Penrose0v0/Amai/src/hub/internal/ingest/ingesttest"
+	"github.com/Penrose0v0/Amai/src/hub/internal/store"
+	"github.com/Penrose0v0/Amai/src/hub/internal/transport"
 )
 
 // 进程级的测试：编译出真实的 amai-host，作为子进程启动。

@@ -2,7 +2,7 @@
 //
 // 对应 Swift 的 Sources/AmaiMemoryAgent。迁移的原则是**不改算法**：提示词、工具的名称 / 说明 / 参数 schema、
 // 写入校验的每条规则与拒绝说明、MemoryPolicy 的阈值、计划的判断顺序都与 Swift 逐字节 / 逐值一致，
-// 一致性由 spec/memorygen 下的参照向量（Swift 实现生成）与移植过来的测试保证。
+// 一致性由 testdata/spec/memorygen 下的参照向量（Swift 实现生成）与移植过来的测试保证。
 //
 // 组成：
 //   - 纯逻辑：Policy 与小节表（policy.go）、文字度量与措辞模式（text.go）、证据引用（evidence.go）、Planner（planner.go）。

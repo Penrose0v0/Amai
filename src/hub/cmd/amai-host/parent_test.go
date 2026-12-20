@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Penrose0v0/Amai/host/internal/app"
+	"github.com/Penrose0v0/Amai/src/hub/internal/app"
 )
 
 func TestWatchParent_ClosesWhenTheParentChanges(t *testing.T) {

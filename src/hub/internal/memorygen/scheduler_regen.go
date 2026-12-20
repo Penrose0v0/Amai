@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/Penrose0v0/Amai/host/internal/store"
+	"github.com/Penrose0v0/Amai/src/hub/internal/store"
 )
 
 // 晚到的数据的补做（ADR-0021 第 7 条）。**临时行为，等补做算法定稿。**

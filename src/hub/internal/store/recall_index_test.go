@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Penrose0v0/Amai/host/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 )
 
 // 助手的检索索引（recall_index.go）。对应 Swift 的 MemoryIndexDatabase 与 MemoryIndex 里数据库来源用到的部分，

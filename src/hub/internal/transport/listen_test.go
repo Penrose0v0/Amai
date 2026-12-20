@@ -14,7 +14,7 @@ import (
 	"connectrpc.com/connect"
 )
 
-// 传输层的端到端行为（认证、拦截器、图像端点、关闭）在 host/internal/app 的端到端测试里；这里是监听与小部件的单元测试。
+// 传输层的端到端行为（认证、拦截器、图像端点、关闭）在 internal/app 的端到端测试里；这里是监听与小部件的单元测试。
 
 func shortDir(t *testing.T) string {
 	t.Helper()

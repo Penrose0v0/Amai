@@ -6,7 +6,7 @@ import "amai/v1/common.proto";
 import "amai/v1/records.proto";
 import "google/protobuf/timestamp.proto";
 
-option go_package = "github.com/Penrose0v0/Amai/host/gen/amai/v1;amaiv1";
+option go_package = "github.com/Penrose0v0/Amai/src/hub/gen/amai/v1;amaiv1";
 
 // 感知数据的检索、详情、等级调整与时间段删除。对应 Swift 的 ObservationBrowserEnvironment，
 // 以及 MemoryManagementEnvironment 的 frames / latestObservation。
@@ -93,7 +93,7 @@ message GetObservationResponse {
   ObservationDetail observation = 1;
 }
 
-// 上下文字段（窗口元数据里带等级的字段）。对应 AmaiDatabase.ContextField。
+// 上下文字段（窗口元数据里带等级的字段）。对应 ContextField。
 enum ContextField {
   CONTEXT_FIELD_UNSPECIFIED = 0;
   // "用了这个应用"。

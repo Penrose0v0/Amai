@@ -13,7 +13,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Penrose0v0/Amai/host/internal/app"
+	"github.com/Penrose0v0/Amai/src/hub/internal/app"
 )
 
 // 按需启动的 Host（`amai-host mcp --start-host`）：App 没有运行时，对外 MCP 的转发进程自己把 Host 起来。

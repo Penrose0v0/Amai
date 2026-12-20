@@ -8,7 +8,7 @@
 #
 # 不重复的约定：
 #   - Go 只跑 -race：它已经包含普通的测试，不再另跑一遍不带 -race 的；
-#   - 构建标签 amai_testcontrol / amai_faultinject 只改变用到它们的包（现在是 cmd/amai-host 与 internal/testcontrol），
+#   - 构建标签 amai_testcontrol / amai_faultinject 只改变用到它们的包（现在是 src/hub 的 cmd/amai-host 与 internal/testcontrol），
 #     带标签的一轮只跑这些包，不把全部包再跑两遍；
 #   - Swift 先编译一次（含测试），再 `--skip-build` 运行。
 #
@@ -24,6 +24,8 @@ ROOT="$(pwd)"
 # 起真实 Host 的 Swift 测试要用 go 构建 amai-host。
 command -v go >/dev/null 2>&1 || PATH="${HOME}/go/bin:${PATH}"
 read -r -a SWIFT_FLAGS <<< "${AMAI_SWIFT_FLAGS:---build-system native}"
+# Swift 包在 src/node/macos，构建产物放在仓库根目录的 .build（与 bundle.sh 相同）。
+SWIFT_FLAGS=(--package-path src/node/macos --scratch-path .build ${SWIFT_FLAGS[@]+"${SWIFT_FLAGS[@]}"})
 
 swift_tests() {
     echo "→ swift build --build-tests"
@@ -44,7 +46,7 @@ tagged_packages() {
 }
 
 go_tests() {
-    cd "${ROOT}/host"
+    cd "${ROOT}/src/hub"
     local packages=("$@")
     [ ${#packages[@]} -eq 0 ] && packages=(./...)
     echo "→ go vet ${packages[*]}"

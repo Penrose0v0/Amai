@@ -10,10 +10,10 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/Penrose0v0/Amai/host/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 )
 
-// 备份与恢复用到的存储层支持（docs/host-client-architecture.md §11.4）。编排在 host/internal/backup；
+// 备份与恢复用到的存储层支持（docs/host-client-architecture.md §11.4）。编排在 internal/backup；
 // 这里只有必须直接读写数据库文件的部分：读一个快照（或停着的主数据库）的同步水位、补记待补做的时间范围、
 // 复制对话记录。都只涉及序号、时间与标识，不涉及内容。
 

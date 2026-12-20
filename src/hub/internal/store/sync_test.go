@@ -3,7 +3,7 @@ package store
 import (
 	"testing"
 
-	"github.com/Penrose0v0/Amai/host/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 )
 
 // 上报与同步的语义（ADR-0021）：幂等、乱序、连续确认水位、缺口、晚到的数据。

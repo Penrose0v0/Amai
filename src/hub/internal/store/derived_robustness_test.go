@@ -11,8 +11,8 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/Penrose0v0/Amai/host/internal/domain"
-	"github.com/Penrose0v0/Amai/host/internal/textrules"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/textrules"
 )
 
 // 派生数据一侧的事务故障注入、并发、日志无内容、标识查重、导出台账，以及删除后文件里不留残留。

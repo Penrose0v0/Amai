@@ -5,7 +5,7 @@ import (
 	"database/sql"
 	"time"
 
-	"github.com/Penrose0v0/Amai/host/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 )
 
 // 笔记是用户手写的自由内容（旧 Markdown 记忆里系统区块之外的全部内容、daily 里写在时间线之外的内容）。

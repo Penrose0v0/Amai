@@ -4,9 +4,9 @@ import (
 	"context"
 	"time"
 
-	"github.com/Penrose0v0/Amai/host/internal/domain"
-	"github.com/Penrose0v0/Amai/host/internal/retrieval"
-	"github.com/Penrose0v0/Amai/host/internal/store"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/retrieval"
+	"github.com/Penrose0v0/Amai/src/hub/internal/store"
 )
 
 // 助手的访问授权（设置 → 助手）：每个范围（六个记忆主题、活动记录、屏幕历史）一个等级上限，没有上限即禁止访问。

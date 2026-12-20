@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Penrose0v0/Amai/host/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 )
 
 // 感知数据工具：访问由主数据库按客户端（外部主体）强制，逐内容块过滤。

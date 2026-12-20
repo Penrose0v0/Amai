@@ -12,8 +12,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Penrose0v0/Amai/host/internal/agent"
-	"github.com/Penrose0v0/Amai/host/internal/llm"
+	"github.com/Penrose0v0/Amai/src/hub/internal/agent"
+	"github.com/Penrose0v0/Amai/src/hub/internal/llm"
 )
 
 // 用用户本机已登录的 Claude Code CLI（`claude -p`）调用 Claude 订阅模型（ADR-0005）。

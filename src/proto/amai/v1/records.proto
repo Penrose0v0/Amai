@@ -5,7 +5,7 @@ package amai.v1;
 import "amai/v1/common.proto";
 import "google/protobuf/timestamp.proto";
 
-option go_package = "github.com/Penrose0v0/Amai/host/gen/amai/v1;amaiv1";
+option go_package = "github.com/Penrose0v0/Amai/src/hub/gen/amai/v1;amaiv1";
 
 // 查询与管理服务共用的记录类型（阶段 4，docs/host-client-architecture.md §5.3）。
 // 与 Swift 存储层的类型语义一一对应（AmaiStore/StoreModels.swift、DerivedModels.swift、PersonModels.swift），

@@ -640,7 +640,7 @@ func addRandomCases(c *corpus, prefix string, seed uint64, count int, maxSize in
 	}
 }
 
-// buildCorpus 是提交到 spec/overview 的全部构建用例。
+// buildCorpus 是提交到 testdata/spec/overview 的全部构建用例。
 func buildCorpus(t *testing.T) *corpus {
 	c := newCorpus()
 	runPorted(t, "OverviewSegmentationTests", segmentationTests, c)

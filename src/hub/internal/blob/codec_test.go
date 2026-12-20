@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Penrose0v0/Amai/host/internal/blob/blobtest"
+	"github.com/Penrose0v0/Amai/src/hub/internal/blob/blobtest"
 )
 
 // 编解码的测试。对应 Tests/AmaiStoreTests/ImageStoreTests.swift 的 ImageCodecTests；

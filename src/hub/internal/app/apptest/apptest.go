@@ -25,10 +25,10 @@ import (
 
 	"connectrpc.com/connect"
 
-	amaiv1 "github.com/Penrose0v0/Amai/host/gen/amai/v1"
-	"github.com/Penrose0v0/Amai/host/gen/amai/v1/amaiv1connect"
-	"github.com/Penrose0v0/Amai/host/internal/ingest/ingesttest"
-	"github.com/Penrose0v0/Amai/host/internal/transport"
+	amaiv1 "github.com/Penrose0v0/Amai/src/hub/gen/amai/v1"
+	"github.com/Penrose0v0/Amai/src/hub/gen/amai/v1/amaiv1connect"
+	"github.com/Penrose0v0/Amai/src/hub/internal/ingest/ingesttest"
+	"github.com/Penrose0v0/Amai/src/hub/internal/transport"
 )
 
 // ShortDir 建一个路径很短的临时目录，放 Unix socket 用：t.TempDir() 在 macOS 上太深，超过 sun_path 的 104 字节。

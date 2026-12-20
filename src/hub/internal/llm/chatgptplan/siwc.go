@@ -27,8 +27,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Penrose0v0/Amai/host/internal/llm"
-	"github.com/Penrose0v0/Amai/host/internal/llm/cloudhttp"
+	"github.com/Penrose0v0/Amai/src/hub/internal/llm"
+	"github.com/Penrose0v0/Amai/src/hub/internal/llm/cloudhttp"
 )
 
 // Configuration 是 SIWC 的端点与常量。对应 SIWCConfiguration；用 DefaultConfiguration 取得缺省值。

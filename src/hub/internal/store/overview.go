@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Penrose0v0/Amai/host/internal/domain"
-	"github.com/Penrose0v0/Amai/host/internal/overview"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/overview"
 )
 
 // 感知概览的取数层：从主数据库读出一段时间的采集，投影成访问主体看得到的样子，交给 overview 包的算法。

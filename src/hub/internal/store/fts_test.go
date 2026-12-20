@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Penrose0v0/Amai/host/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 )
 
 // 全文索引是可重建数据：清空或损坏之后，用 textrules.IndexTerms 从主数据重建，检索结果与之前相同。

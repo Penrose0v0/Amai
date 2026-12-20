@@ -18,20 +18,20 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Penrose0v0/Amai/host/internal/domain"
-	"github.com/Penrose0v0/Amai/host/internal/llm"
-	"github.com/Penrose0v0/Amai/host/internal/llm/llmtest"
-	"github.com/Penrose0v0/Amai/host/internal/retrieval"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/llm"
+	"github.com/Penrose0v0/Amai/src/hub/internal/llm/llmtest"
+	"github.com/Penrose0v0/Amai/src/hub/internal/retrieval"
 )
 
-// 与 Swift 的逐字节 / 逐值比较：spec/assistant 下的参照向量（原由 spec/assistant/gen 从 Sources/AmaiAssistant 等生成；生成器已随 Swift 后端移除（最后能重新生成的提交是 171ff95），向量现在是冻结的参照）。
+// 与 Swift 的逐字节 / 逐值比较：testdata/spec/assistant 下的参照向量（原由 testdata/spec/assistant/gen 从 Sources/AmaiAssistant 等生成；生成器已随 Swift 后端移除（最后能重新生成的提交是 171ff95），向量现在是冻结的参照）。
 // 浮点数在向量里是 IEEE 754 的位模式。进入模型上下文的字符串全部逐字节相等。
 
 var refSpecFiles = []string{"strings.json", "text.jsonl", "dates.jsonl", "hybrid.jsonl", "context.jsonl", "recall.jsonl", "session.jsonl"}
 
 func refSpecPath(name string) string {
 	_, file, _, _ := runtime.Caller(0)
-	return filepath.Join(filepath.Dir(file), "..", "..", "..", "spec", "assistant", name)
+	return filepath.Join(filepath.Dir(file), "..", "..", "testdata", "spec", "assistant", name)
 }
 
 type refLine = map[string]json.RawMessage

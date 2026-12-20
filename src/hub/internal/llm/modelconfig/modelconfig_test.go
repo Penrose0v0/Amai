@@ -10,17 +10,17 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Penrose0v0/Amai/host/internal/llm"
-	"github.com/Penrose0v0/Amai/host/internal/llm/anthropic"
-	"github.com/Penrose0v0/Amai/host/internal/llm/chatgptplan"
-	"github.com/Penrose0v0/Amai/host/internal/llm/internal/clienttest"
-	"github.com/Penrose0v0/Amai/host/internal/llm/modelconfig"
-	"github.com/Penrose0v0/Amai/host/internal/llm/openaicompat"
-	"github.com/Penrose0v0/Amai/host/internal/secrets"
+	"github.com/Penrose0v0/Amai/src/hub/internal/llm"
+	"github.com/Penrose0v0/Amai/src/hub/internal/llm/anthropic"
+	"github.com/Penrose0v0/Amai/src/hub/internal/llm/chatgptplan"
+	"github.com/Penrose0v0/Amai/src/hub/internal/llm/internal/clienttest"
+	"github.com/Penrose0v0/Amai/src/hub/internal/llm/modelconfig"
+	"github.com/Penrose0v0/Amai/src/hub/internal/llm/openaicompat"
+	"github.com/Penrose0v0/Amai/src/hub/internal/secrets"
 )
 
 // 配置的解码、编码与 API Key 模式下客户端的参数，与 Swift 的 ConsolidationModelConfiguration 对照
-// （spec/llm/model-config.jsonl）。
+// （testdata/spec/llm/model-config.jsonl）。
 func TestConfigurationMatchesSwift(t *testing.T) {
 	type configCase struct {
 		In  string `json:"in"`

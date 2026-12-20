@@ -5,7 +5,7 @@ import (
 	"database/sql"
 	"errors"
 
-	"github.com/Penrose0v0/Amai/host/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 )
 
 // 记忆迁移台账里**导入**留下的部分：import_file（每个导入过的文件的版式）与 import_record（文件里的条目、

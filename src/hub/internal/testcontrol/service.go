@@ -14,13 +14,13 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	amaiv1 "github.com/Penrose0v0/Amai/host/gen/amai/v1"
-	"github.com/Penrose0v0/Amai/host/internal/app"
-	"github.com/Penrose0v0/Amai/host/internal/domain"
-	"github.com/Penrose0v0/Amai/host/internal/overview"
-	"github.com/Penrose0v0/Amai/host/internal/store"
-	tcv1 "github.com/Penrose0v0/Amai/host/internal/testcontrol/gen/amai/v1"
-	"github.com/Penrose0v0/Amai/host/internal/testcontrol/gen/amai/v1/testcontrolv1connect"
+	amaiv1 "github.com/Penrose0v0/Amai/src/hub/gen/amai/v1"
+	"github.com/Penrose0v0/Amai/src/hub/internal/app"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/overview"
+	"github.com/Penrose0v0/Amai/src/hub/internal/store"
+	tcv1 "github.com/Penrose0v0/Amai/src/hub/internal/testcontrol/gen/amai/v1"
+	"github.com/Penrose0v0/Amai/src/hub/internal/testcontrol/gen/amai/v1/testcontrolv1connect"
 )
 
 type service struct {

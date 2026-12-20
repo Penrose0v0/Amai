@@ -21,7 +21,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-// ChatGPT 订阅的登录状态。对应 ChatGPTSession.Status。
+// ChatGPT 订阅的登录状态。对应 ChatGPTAccountStatus。
 type ChatGPTAccount struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
 	SignedIn bool                   `protobuf:"varint,1,opt,name=signed_in,json=signedIn,proto3" json:"signed_in,omitempty"`
@@ -1248,7 +1248,7 @@ const file_amai_v1_model_accounts_proto_rawDesc = "" +
 	"\x13MarkChatGPTWelcomed\x12#.amai.v1.MarkChatGPTWelcomedRequest\x1a$.amai.v1.MarkChatGPTWelcomedResponse\x12W\n" +
 	"\x10DetectClaudeCode\x12 .amai.v1.DetectClaudeCodeRequest\x1a!.amai.v1.DetectClaudeCodeResponse\x12`\n" +
 	"\x13TestModelConnection\x12#.amai.v1.TestModelConnectionRequest\x1a$.amai.v1.TestModelConnectionResponse\x12c\n" +
-	"\x14DescribeMemoryEngine\x12$.amai.v1.DescribeMemoryEngineRequest\x1a%.amai.v1.DescribeMemoryEngineResponseB4Z2github.com/Penrose0v0/Amai/host/gen/amai/v1;amaiv1b\x06proto3"
+	"\x14DescribeMemoryEngine\x12$.amai.v1.DescribeMemoryEngineRequest\x1a%.amai.v1.DescribeMemoryEngineResponseB7Z5github.com/Penrose0v0/Amai/src/hub/gen/amai/v1;amaiv1b\x06proto3"
 
 var (
 	file_amai_v1_model_accounts_proto_rawDescOnce sync.Once

@@ -18,7 +18,7 @@ import (
 // 校验与执行用的是同一份解析结果，不会出现"校验的是一份、执行的是另一份"。
 //
 // Swift 版本建在 Foundation 的 JSONSerialization 上，这里的解析器与输出照它的行为写
-// （spec/agent/json.jsonl 是参照输出）。与标准库 encoding/json 不同的地方：
+// （testdata/spec/agent/json.jsonl 是参照输出）。与标准库 encoding/json 不同的地方：
 //   - 数字分成整数与小数：没有小数部分、且在 int64 范围内的数是整数（`5.0`、`1e2` 也是）；
 //   - 数组与对象允许结尾多一个逗号；重复的键取第一个；
 //   - 嵌套超过 512 层、孤立的代理项转义、非法的 UTF-8 一律是解析失败，不做替换；
@@ -625,7 +625,7 @@ func writeJSONString(b *strings.Builder, s string) {
 	b.WriteByte('"')
 }
 
-// ASCII 标点在 Foundation 排序里的先后（实测，spec/agent/json.jsonl）：空格最前，然后是这些标点，再是数字、字母。
+// ASCII 标点在 Foundation 排序里的先后（实测，testdata/spec/agent/json.jsonl）：空格最前，然后是这些标点，再是数字、字母。
 const keyPunctuationOrder = " _-,;:!?.'\"()[]{}@*/\\&#%`^+<=>|~$"
 
 type keyToken struct {

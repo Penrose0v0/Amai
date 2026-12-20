@@ -8,7 +8,7 @@ import (
 	"math"
 	"testing"
 
-	"github.com/Penrose0v0/Amai/host/internal/blob/blobtest"
+	"github.com/Penrose0v0/Amai/src/hub/internal/blob/blobtest"
 )
 
 // 遮挡的像素级测试：被遮的区域全黑，区域之外与原图一致。

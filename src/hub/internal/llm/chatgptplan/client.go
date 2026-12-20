@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Penrose0v0/Amai/host/internal/llm"
-	"github.com/Penrose0v0/Amai/host/internal/llm/cloudhttp"
+	"github.com/Penrose0v0/Amai/src/hub/internal/llm"
+	"github.com/Penrose0v0/Amai/src/hub/internal/llm/cloudhttp"
 )
 
 // Client 用 ChatGPT 套餐额度调用 Responses API（`store: false`、`stream: true`），支持工具调用与图片。实现 llm.Model。
@@ -144,7 +144,7 @@ func inputImages(images []llm.Image) []any {
 }
 
 // chatBody 构造请求体。对应 ChatGPTPlanClient.chatBody。
-// 发往服务端的字段必须与 Swift 逐个相同（spec/llm/bodies.jsonl 是参照）。
+// 发往服务端的字段必须与 Swift 逐个相同（testdata/spec/llm/bodies.jsonl 是参照）。
 func chatBody(request llm.Request, model, reasoningEffort string) map[string]any {
 	input := []any{}
 	var pendingImages []llm.Image

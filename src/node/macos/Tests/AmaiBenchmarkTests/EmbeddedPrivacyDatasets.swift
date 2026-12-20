@@ -12,7 +12,7 @@ import Testing
 //（随后要重录基线：数据集的摘要变了）。
 
 private let datasetRepository = URL(fileURLWithPath: #filePath)
-    .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+    .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
 
 @Suite("Privacy datasets: the JSON files equal the embedded definitions")
 struct PrivacyDatasetTests {

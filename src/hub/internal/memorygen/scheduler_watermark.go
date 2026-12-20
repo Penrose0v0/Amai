@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/Penrose0v0/Amai/host/internal/store"
+	"github.com/Penrose0v0/Amai/src/hub/internal/store"
 )
 
 // 入库水位：感知数据已经完整入库到的时刻。增量运行不越过它，日终要等它过了当天结束。

@@ -6,11 +6,11 @@ import (
 	"os"
 	"time"
 
-	"github.com/Penrose0v0/Amai/host/internal/assistant"
-	"github.com/Penrose0v0/Amai/host/internal/backup"
-	"github.com/Penrose0v0/Amai/host/internal/export"
-	"github.com/Penrose0v0/Amai/host/internal/jobs"
-	"github.com/Penrose0v0/Amai/host/internal/store"
+	"github.com/Penrose0v0/Amai/src/hub/internal/assistant"
+	"github.com/Penrose0v0/Amai/src/hub/internal/backup"
+	"github.com/Penrose0v0/Amai/src/hub/internal/export"
+	"github.com/Penrose0v0/Amai/src/hub/internal/jobs"
+	"github.com/Penrose0v0/Amai/src/hub/internal/store"
 )
 
 // 后台任务的清单（docs/host-client-architecture.md §7.5、§11.2–§11.4）。进度都在数据库里（导出台账、游标、墓碑编号），

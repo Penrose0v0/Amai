@@ -13,7 +13,7 @@ import (
 
 func eachLine(t *testing.T, rel string, fn func(line []byte)) int {
 	t.Helper()
-	f, err := os.Open(filepath.Join("..", "..", "..", "spec", rel))
+	f, err := os.Open(filepath.Join("..", "..", "..", "proto", "conformance", rel))
 	if err != nil {
 		t.Fatal(err)
 	}

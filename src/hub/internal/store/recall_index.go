@@ -13,7 +13,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Penrose0v0/Amai/host/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 )
 
 // 助手的检索索引（Swift 的 `index/assistant-recall.sqlite`：Sources/AmaiMemory/MemoryIndexDatabase.swift、

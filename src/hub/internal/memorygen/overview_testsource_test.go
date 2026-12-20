@@ -13,9 +13,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Penrose0v0/Amai/host/internal/domain"
-	"github.com/Penrose0v0/Amai/host/internal/overview"
-	"github.com/Penrose0v0/Amai/host/internal/store"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/overview"
+	"github.com/Penrose0v0/Amai/src/hub/internal/store"
 )
 
 // OverviewSource 是按访问主体取一段时间的感知概览的接口，*store.Store 满足它。
@@ -31,7 +31,7 @@ type OverviewSource interface {
 //
 // 它对同一个数据库文件另开一个只读连接，照 Swift 的取数（Sources/AmaiStore/AmaiDatabase+Overview.swift:27-357）
 // 用同样的 SQL 读出一段时间的采集，按访问主体过滤后填成 overview.Source，再交给 overview.Assemble / overview.Build。
-// 可见性规则照 host/internal/store/access.go 的 visibilityFor（用户本人：全部；Amai 的引擎：NULL 或 ≤ L3，
+// 可见性规则照 internal/store/access.go 的 visibilityFor（用户本人：全部；Amai 的引擎：NULL 或 ≤ L3，
 // 云端引擎要有引擎授权；下游 Agent：有感知数据的授权、已分类且不超过上限）。
 //
 // 与 Swift 取数不一样的地方（它是测试替身）：

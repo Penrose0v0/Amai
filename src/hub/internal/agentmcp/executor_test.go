@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Penrose0v0/Amai/host/internal/agent"
+	"github.com/Penrose0v0/Amai/src/hub/internal/agent"
 )
 
 // 用一个假的 `claude`（见 fakeclaude_test.go）检验执行器：进程管理、stream-json 的解析、经内部入口的工具调用。

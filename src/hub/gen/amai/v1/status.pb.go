@@ -1051,7 +1051,7 @@ const file_amai_v1_status_proto_rawDesc = "" +
 	"\rStatusService\x12B\n" +
 	"\tGetStatus\x12\x19.amai.v1.GetStatusRequest\x1a\x1a.amai.v1.GetStatusResponse\x12H\n" +
 	"\vListChanges\x12\x1b.amai.v1.ListChangesRequest\x1a\x1c.amai.v1.ListChangesResponse\x12M\n" +
-	"\fWatchChanges\x12\x1c.amai.v1.WatchChangesRequest\x1a\x1d.amai.v1.WatchChangesResponse0\x01B4Z2github.com/Penrose0v0/Amai/host/gen/amai/v1;amaiv1b\x06proto3"
+	"\fWatchChanges\x12\x1c.amai.v1.WatchChangesRequest\x1a\x1d.amai.v1.WatchChangesResponse0\x01B7Z5github.com/Penrose0v0/Amai/src/hub/gen/amai/v1;amaiv1b\x06proto3"
 
 var (
 	file_amai_v1_status_proto_rawDescOnce sync.Once

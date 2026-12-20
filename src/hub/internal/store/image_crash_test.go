@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Penrose0v0/Amai/host/internal/blob"
+	"github.com/Penrose0v0/Amai/src/hub/internal/blob"
 )
 
 // 图像一侧的崩溃安全与并发（写法照 crash_test.go）：在写事务的中途、以及"文件已动、数据库未动"的各个缝隙里注入故障，

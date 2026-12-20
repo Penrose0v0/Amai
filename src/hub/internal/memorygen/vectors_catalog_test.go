@@ -6,10 +6,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Penrose0v0/Amai/host/internal/agent"
+	"github.com/Penrose0v0/Amai/src/hub/internal/agent"
 )
 
-// TestVectorsCatalog：工具目录与 Swift 逐字节相同（spec/memorygen/catalog.jsonl）。
+// TestVectorsCatalog：工具目录与 Swift 逐字节相同（testdata/spec/memorygen/catalog.jsonl）。
 //   - 三种语言 × 全部工具 / "识别人物"子集：每个工具的名称、读写标记、说明、参数 schema 原文与 schema 的规范化形式，
 //     以及整份目录的 toolsDigest（ToolCatalog.digest，运行记录里的 toolsDigest）；
 //   - "识别人物"子集的名单（PersonTools.identificationToolNames）；

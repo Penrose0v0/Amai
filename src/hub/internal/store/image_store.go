@@ -8,8 +8,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Penrose0v0/Amai/host/internal/blob"
-	"github.com/Penrose0v0/Amai/host/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/blob"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 )
 
 // 图像的持久化。对应 AmaiDatabase+Images.swift 与 AmaiDatabase+ImageLifecycle.swift；文件分工：

@@ -10,7 +10,7 @@ import Testing
 //（随后要重录基线：压力曲线与 14 条压力测量的含义变了）。
 
 private let snapshotRepository = URL(fileURLWithPath: #filePath)
-    .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+    .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
 
 /// 一份参数文件的每一档各生成一个场景。
 struct StressSnapshot: Codable {

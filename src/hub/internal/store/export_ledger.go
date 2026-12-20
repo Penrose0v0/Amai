@@ -6,7 +6,7 @@ import (
 	"errors"
 	"time"
 
-	"github.com/Penrose0v0/Amai/host/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 )
 
 // 记忆迁移台账里**导出**需要的部分：export_file 表——导出器记下"上次往这个目标的这个路径写了什么"（内容的哈希），

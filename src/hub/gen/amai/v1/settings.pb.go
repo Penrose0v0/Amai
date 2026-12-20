@@ -1690,7 +1690,7 @@ const file_amai_v1_settings_proto_rawDesc = "" +
 	"\x0eUpdateSettings\x12\x1e.amai.v1.UpdateSettingsRequest\x1a\x1f.amai.v1.UpdateSettingsResponse\x12H\n" +
 	"\vListSecrets\x12\x1b.amai.v1.ListSecretsRequest\x1a\x1c.amai.v1.ListSecretsResponse\x12B\n" +
 	"\tSetSecret\x12\x19.amai.v1.SetSecretRequest\x1a\x1a.amai.v1.SetSecretResponse\x12K\n" +
-	"\fDeleteSecret\x12\x1c.amai.v1.DeleteSecretRequest\x1a\x1d.amai.v1.DeleteSecretResponseB4Z2github.com/Penrose0v0/Amai/host/gen/amai/v1;amaiv1b\x06proto3"
+	"\fDeleteSecret\x12\x1c.amai.v1.DeleteSecretRequest\x1a\x1d.amai.v1.DeleteSecretResponseB7Z5github.com/Penrose0v0/Amai/src/hub/gen/amai/v1;amaiv1b\x06proto3"
 
 var (
 	file_amai_v1_settings_proto_rawDescOnce sync.Once

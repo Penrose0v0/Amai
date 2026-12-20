@@ -3,12 +3,12 @@ package anthropic
 import (
 	"slices"
 
-	"github.com/Penrose0v0/Amai/host/internal/llm"
-	"github.com/Penrose0v0/Amai/host/internal/llm/cloudhttp"
+	"github.com/Penrose0v0/Amai/src/hub/internal/llm"
+	"github.com/Penrose0v0/Amai/src/hub/internal/llm/cloudhttp"
 )
 
 // chatBody 构造请求体。对应 AnthropicClient.chatBody。
-// 发往服务端的字段必须与 Swift 逐个相同（spec/llm/bodies.jsonl 是参照）：它决定提示词缓存是否命中。
+// 发往服务端的字段必须与 Swift 逐个相同（testdata/spec/llm/bodies.jsonl 是参照）：它决定提示词缓存是否命中。
 // 不发送 temperature；request.Ephemeral 对云端没有意义。
 func chatBody(request llm.Request, model, effort string) map[string]any {
 	body := map[string]any{

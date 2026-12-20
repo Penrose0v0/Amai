@@ -22,7 +22,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Penrose0v0/Amai/host/internal/store"
+	"github.com/Penrose0v0/Amai/src/hub/internal/store"
 )
 
 var ctxBg = context.Background()
@@ -696,10 +696,10 @@ func (r *fixedRandom) Read(p []byte) (int, error) {
 	return rand.Read(p)
 }
 
-// Swift CryptoKit 生成的公钥、nonce 与签名（spec/auth/p256-login.jsonl）经完整的配对与登录路径校验：
+// Swift CryptoKit 生成的公钥、nonce 与签名（testdata/spec/auth/p256-login.jsonl）经完整的配对与登录路径校验：
 // X9.63 公钥被接受并持久化，DER 签名被 ecdsa.VerifyASN1 接受；反例被拒绝。
 func TestSwiftVectors_CryptoKitSignaturesVerifyThroughPairAndLogin(t *testing.T) {
-	file, err := os.Open(filepath.Join("..", "..", "..", "spec", "auth", "p256-login.jsonl"))
+	file, err := os.Open(filepath.Join("..", "..", "testdata", "spec", "auth", "p256-login.jsonl"))
 	if err != nil {
 		t.Fatal(err)
 	}

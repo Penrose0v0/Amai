@@ -28,28 +28,28 @@ import (
 
 	"connectrpc.com/connect"
 
-	amaiv1 "github.com/Penrose0v0/Amai/host/gen/amai/v1"
-	"github.com/Penrose0v0/Amai/host/gen/amai/v1/amaiv1connect"
-	"github.com/Penrose0v0/Amai/host/internal/adopt"
-	"github.com/Penrose0v0/Amai/host/internal/assistantrpc"
-	"github.com/Penrose0v0/Amai/host/internal/auth"
-	"github.com/Penrose0v0/Amai/host/internal/backup"
-	"github.com/Penrose0v0/Amai/host/internal/dirlock"
-	"github.com/Penrose0v0/Amai/host/internal/domain"
-	"github.com/Penrose0v0/Amai/host/internal/ingest"
-	"github.com/Penrose0v0/Amai/host/internal/jobs"
-	"github.com/Penrose0v0/Amai/host/internal/llm"
-	"github.com/Penrose0v0/Amai/host/internal/llm/chatgptplan"
-	"github.com/Penrose0v0/Amai/host/internal/llm/modelconfig"
-	"github.com/Penrose0v0/Amai/host/internal/mcpserver"
-	"github.com/Penrose0v0/Amai/host/internal/memorygen"
-	"github.com/Penrose0v0/Amai/host/internal/privacy"
-	"github.com/Penrose0v0/Amai/host/internal/query"
-	"github.com/Penrose0v0/Amai/host/internal/retrieval"
-	"github.com/Penrose0v0/Amai/host/internal/secrets"
-	"github.com/Penrose0v0/Amai/host/internal/store"
-	"github.com/Penrose0v0/Amai/host/internal/textrules"
-	"github.com/Penrose0v0/Amai/host/internal/transport"
+	amaiv1 "github.com/Penrose0v0/Amai/src/hub/gen/amai/v1"
+	"github.com/Penrose0v0/Amai/src/hub/gen/amai/v1/amaiv1connect"
+	"github.com/Penrose0v0/Amai/src/hub/internal/adopt"
+	"github.com/Penrose0v0/Amai/src/hub/internal/assistantrpc"
+	"github.com/Penrose0v0/Amai/src/hub/internal/auth"
+	"github.com/Penrose0v0/Amai/src/hub/internal/backup"
+	"github.com/Penrose0v0/Amai/src/hub/internal/dirlock"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/ingest"
+	"github.com/Penrose0v0/Amai/src/hub/internal/jobs"
+	"github.com/Penrose0v0/Amai/src/hub/internal/llm"
+	"github.com/Penrose0v0/Amai/src/hub/internal/llm/chatgptplan"
+	"github.com/Penrose0v0/Amai/src/hub/internal/llm/modelconfig"
+	"github.com/Penrose0v0/Amai/src/hub/internal/mcpserver"
+	"github.com/Penrose0v0/Amai/src/hub/internal/memorygen"
+	"github.com/Penrose0v0/Amai/src/hub/internal/privacy"
+	"github.com/Penrose0v0/Amai/src/hub/internal/query"
+	"github.com/Penrose0v0/Amai/src/hub/internal/retrieval"
+	"github.com/Penrose0v0/Amai/src/hub/internal/secrets"
+	"github.com/Penrose0v0/Amai/src/hub/internal/store"
+	"github.com/Penrose0v0/Amai/src/hub/internal/textrules"
+	"github.com/Penrose0v0/Amai/src/hub/internal/transport"
 )
 
 // Version 是 Host 的版本号。发布构建用 -ldflags "-X …/internal/app.Version=…" 写入。
@@ -133,7 +133,7 @@ type Config struct {
 	TCPAddr    string
 	// AdvertisedAddresses：配对信息里给设备的地址候选；为空时用实际的监听地址。
 	AdvertisedAddresses []string
-	// AdoptSwiftDatabase：数据目录里是 Swift 应用的数据库时，允许原地接管：走完整的接管流程（host/internal/adopt：
+	// AdoptSwiftDatabase：数据目录里是 Swift 应用的数据库时，允许原地接管：走完整的接管流程（internal/adopt：
 	// 备份、演练、接管、核对、提交点），失败时恢复到接管前。
 	AdoptSwiftDatabase bool
 	// Adoption：接管时 Swift 应用的根目录、记忆目录与备份位置（见 adopt.Options）。
@@ -176,7 +176,7 @@ type Config struct {
 	// backupAfterSnapshot 只供本包的测试：备份在快照生成之后、复制图像之前调用它。
 	backupAfterSnapshot func()
 
-	// TestBuild 只供测试构建（host/internal/testcontrol，构建标签 amai_testcontrol）；正式构建里为 nil。
+	// TestBuild 只供测试构建（internal/testcontrol，构建标签 amai_testcontrol）；正式构建里为 nil。
 	TestBuild *TestBuildHooks
 }
 
@@ -583,7 +583,7 @@ func (h *Host) register(mux *http.ServeMux, s *transport.Server, options connect
 	return nil
 }
 
-// TestBuildHooks 是测试构建（host/internal/testcontrol）对正式装配的全部改动。正式构建不设置它。
+// TestBuildHooks 是测试构建（internal/testcontrol）对正式装配的全部改动。正式构建不设置它。
 type TestBuildHooks struct {
 	// Principal 在查询服务里先于正式的判定取读取主体（测试构建的 Amai-Test-Principal）；ok=false 时用正式的判定。
 	Principal func(ctx context.Context) (domain.Principal, bool)

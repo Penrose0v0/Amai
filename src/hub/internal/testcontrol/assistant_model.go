@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Penrose0v0/Amai/host/internal/llm"
-	"github.com/Penrose0v0/Amai/host/internal/store"
+	"github.com/Penrose0v0/Amai/src/hub/internal/llm"
+	"github.com/Penrose0v0/Amai/src/hub/internal/store"
 )
 
 // EnvAssistantModel 选择测试构建里助手用的模型。取值 "scripted" 时助手不按设置选模型，改用 ScriptedAssistantModel

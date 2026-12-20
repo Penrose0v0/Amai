@@ -8,10 +8,10 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/Penrose0v0/Amai/host/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 )
 
-// 基线 schema：spec/schema/v7-grdb.sql 的逐字副本（由 GRDB 创建的数据库导出的完整 DDL）。
+// 基线 schema：testdata/spec/schema/v7-grdb.sql 的逐字副本（由 GRDB 创建的数据库导出的完整 DDL）。
 // 测试核对两份文件逐字节相同，并核对新建的库的 sqlite_master 与这份 DDL 一致。
 //
 //go:embed migrations/0001_baseline_v7_grdb.sql

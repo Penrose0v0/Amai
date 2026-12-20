@@ -6,7 +6,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/Penrose0v0/Amai/host/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 )
 
 // 导入台账的只读接口。表里的行由 Swift 时代的导入写下；这里按同样的列直接插入合成的行。

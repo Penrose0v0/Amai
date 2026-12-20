@@ -13,14 +13,14 @@ import (
 
 	"connectrpc.com/connect"
 
-	amaiv1 "github.com/Penrose0v0/Amai/host/gen/amai/v1"
-	"github.com/Penrose0v0/Amai/host/internal/agentmcp"
-	"github.com/Penrose0v0/Amai/host/internal/assistant"
-	"github.com/Penrose0v0/Amai/host/internal/domain"
-	"github.com/Penrose0v0/Amai/host/internal/llm"
-	"github.com/Penrose0v0/Amai/host/internal/retrieval"
-	"github.com/Penrose0v0/Amai/host/internal/store"
-	tcv1 "github.com/Penrose0v0/Amai/host/internal/testcontrol/gen/amai/v1"
+	amaiv1 "github.com/Penrose0v0/Amai/src/hub/gen/amai/v1"
+	"github.com/Penrose0v0/Amai/src/hub/internal/agentmcp"
+	"github.com/Penrose0v0/Amai/src/hub/internal/assistant"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/llm"
+	"github.com/Penrose0v0/Amai/src/hub/internal/retrieval"
+	"github.com/Penrose0v0/Amai/src/hub/internal/store"
+	tcv1 "github.com/Penrose0v0/Amai/src/hub/internal/testcontrol/gen/amai/v1"
 )
 
 // 助手问答的测试入口。与进程内驱动（InProcessSUT.assistant / ask，AssistantSessionResponder）同样的装配：
@@ -35,7 +35,7 @@ import (
 //	prepare → send → lastTimings / transcript                           Prepare → Ask → LastTimings / Transcript
 //
 // 不经 AssistantService（正式的 RPC）：它按 Host 的设置选模型、用真实时钟，也不返回发给模型的消息原文。正式的 RPC 由
-// host/internal/assistantrpc 与 Swift 一侧的 HostAssistantTests 覆盖。
+// internal/assistantrpc 与 Swift 一侧的 HostAssistantTests 覆盖。
 //
 // 作答模型只接受 `claude-code:<模型>`（内置的本机模型已移除），其他的返回 FAILED_PRECONDITION。
 // 测试构建设了 EnvAssistantModel=scripted 时用 ScriptedAssistantModel，不管请求的模型。

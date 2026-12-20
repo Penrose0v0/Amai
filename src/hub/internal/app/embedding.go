@@ -1,10 +1,10 @@
 package app
 
 import (
-	"github.com/Penrose0v0/Amai/host/internal/llm/openaicompat"
-	"github.com/Penrose0v0/Amai/host/internal/retrieval"
-	"github.com/Penrose0v0/Amai/host/internal/secrets"
-	"github.com/Penrose0v0/Amai/host/internal/store"
+	"github.com/Penrose0v0/Amai/src/hub/internal/llm/openaicompat"
+	"github.com/Penrose0v0/Amai/src/hub/internal/retrieval"
+	"github.com/Penrose0v0/Amai/src/hub/internal/secrets"
+	"github.com/Penrose0v0/Amai/src/hub/internal/store"
 )
 
 // embedder 是按设置构造的外部向量服务（docs/project-structure-plan.md §5）。没有配置、或服务是远程的而用户还没有确认时为 nil：

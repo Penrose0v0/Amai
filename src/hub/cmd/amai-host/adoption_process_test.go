@@ -12,8 +12,8 @@ import (
 	"syscall"
 	"testing"
 
-	"github.com/Penrose0v0/Amai/host/internal/adopt"
-	"github.com/Penrose0v0/Amai/host/internal/store"
+	"github.com/Penrose0v0/Amai/src/hub/internal/adopt"
+	"github.com/Penrose0v0/Amai/src/hub/internal/store"
 )
 
 // 升级中途被杀，进程级（docs/host-client-architecture.md §8.3 阶段 5 的验收 ①）：带 amai_faultinject 标签的构建在每个检查点

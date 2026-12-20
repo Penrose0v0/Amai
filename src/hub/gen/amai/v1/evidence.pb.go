@@ -665,7 +665,7 @@ const file_amai_v1_evidence_proto_rawDesc = "" +
 	"\x05items\x18\x01 \x03(\v2\x1a.amai.v1.DescribedEvidenceR\x05items2\xb7\x01\n" +
 	"\x0fEvidenceService\x12K\n" +
 	"\fListEvidence\x12\x1c.amai.v1.ListEvidenceRequest\x1a\x1d.amai.v1.ListEvidenceResponse\x12W\n" +
-	"\x10DescribeEvidence\x12 .amai.v1.DescribeEvidenceRequest\x1a!.amai.v1.DescribeEvidenceResponseB4Z2github.com/Penrose0v0/Amai/host/gen/amai/v1;amaiv1b\x06proto3"
+	"\x10DescribeEvidence\x12 .amai.v1.DescribeEvidenceRequest\x1a!.amai.v1.DescribeEvidenceResponseB7Z5github.com/Penrose0v0/Amai/src/hub/gen/amai/v1;amaiv1b\x06proto3"
 
 var (
 	file_amai_v1_evidence_proto_rawDescOnce sync.Once

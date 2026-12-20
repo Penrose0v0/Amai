@@ -3,8 +3,8 @@ package memorygen
 import (
 	"time"
 
-	"github.com/Penrose0v0/Amai/host/internal/agent"
-	"github.com/Penrose0v0/Amai/host/internal/store"
+	"github.com/Penrose0v0/Amai/src/hub/internal/agent"
+	"github.com/Penrose0v0/Amai/src/hub/internal/store"
 )
 
 // ToolEnvironment 是一次运行里各组工具共用的东西：同一个数据库、同一份读取记录、同一个 Writer。

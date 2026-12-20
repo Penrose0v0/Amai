@@ -39,11 +39,11 @@ eval/extraction/
 # 发布产物（scripts/release.sh）
 dist/
 
-# 标志设计源文件与探索稿；应用和 README 用到的导出物在 Resources/ 与 docs/assets/
+# 标志设计源文件与探索稿；应用和 README 用到的导出物在 src/node/macos/Resources/ 与 docs/assets/
 design/
 
 # iOS PoC 的本地签名设置
-Apps/AmaiIOSPoC/Config/Local.xcconfig
+src/node/ios-poc/Config/Local.xcconfig
 
 # 统一 Quality Benchmark：运行明细可能很大，只保留 result.json / report.md
 eval/benchmark/runs/*/details/

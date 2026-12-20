@@ -9,13 +9,13 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/Penrose0v0/Amai/host/internal/store"
-	"github.com/Penrose0v0/Amai/host/internal/textrules"
+	"github.com/Penrose0v0/Amai/src/hub/internal/store"
+	"github.com/Penrose0v0/Amai/src/hub/internal/textrules"
 )
 
 // 浮点运算与 Swift 逐位一致：Go 在 arm64 上会把 x*y + z 融合成一条 FMA（只舍入一次），Swift 不会。
 // 乘积外面的 float64(...) 是显式的舍入，阻止融合（Go 语言规范的"Floating-point operators"一节）。
-// spec/assistant/hybrid.jsonl 的比较测试钉住这一点。向量的点积除外：Swift 用 vDSP_dotpr，累加的顺序与精度本来就不同。
+// testdata/spec/assistant/hybrid.jsonl 的比较测试钉住这一点。向量的点积除外：Swift 用 vDSP_dotpr，累加的顺序与精度本来就不同。
 
 // MaxSearchLimit 对应 MemoryAPI.maxSearchLimit：一次检索最多取多少条。
 const MaxSearchLimit = 50

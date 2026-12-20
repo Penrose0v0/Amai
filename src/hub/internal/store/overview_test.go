@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Penrose0v0/Amai/host/internal/domain"
-	"github.com/Penrose0v0/Amai/host/internal/overview"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/overview"
 )
 
 // 感知概览取数层的测试：Tests/AmaiStoreTests/OverviewTests.swift 里与访问主体、取数（时间范围、面的选取、空闲与跳过）

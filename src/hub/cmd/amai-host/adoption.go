@@ -12,9 +12,9 @@ import (
 	"os/signal"
 	"syscall"
 
-	"github.com/Penrose0v0/Amai/host/internal/adopt"
-	"github.com/Penrose0v0/Amai/host/internal/app"
-	"github.com/Penrose0v0/Amai/host/internal/store"
+	"github.com/Penrose0v0/Amai/src/hub/internal/adopt"
+	"github.com/Penrose0v0/Amai/src/hub/internal/app"
+	"github.com/Penrose0v0/Amai/src/hub/internal/store"
 )
 
 // adoptionHook 是接管流程的故障注入点。正式构建里为 nil；带 amai_faultinject 标签的测试构建（faultinject_on.go）

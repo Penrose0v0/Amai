@@ -1,6 +1,6 @@
 package memorygen
 
-import "github.com/Penrose0v0/Amai/host/internal/agent"
+import "github.com/Penrose0v0/Amai/src/hub/internal/agent"
 
 // IncompleteReason 是一次"模型自己正常结束"的运行没有做完的原因；空表示做完了。
 // 对应 GenerationCompletion.Reason（MemoryGenerationTask.swift:25-30）。

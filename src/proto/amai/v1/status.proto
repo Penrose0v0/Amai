@@ -4,7 +4,7 @@ package amai.v1;
 
 import "google/protobuf/timestamp.proto";
 
-option go_package = "github.com/Penrose0v0/Amai/host/gen/amai/v1;amaiv1";
+option go_package = "github.com/Penrose0v0/Amai/src/hub/gen/amai/v1;amaiv1";
 
 // 运行状态与数据变更。取代 Swift AppModel 每 2 秒的轮询与"写完自己重读"（docs/host-client-architecture.md §5.3）。
 //

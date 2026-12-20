@@ -13,7 +13,7 @@
 //	amai-host version     打印版本
 //
 // pair、doctor、mcp-token、settings 经本机的 Unix socket 与本地令牌向运行中的 Host 提问，自己不打开数据库。
-// 这个包不导入数据库驱动：数据库只由 host/internal/store 访问。
+// 这个包不导入数据库驱动：数据库只由 internal/store 访问。
 package main
 
 import (
@@ -34,10 +34,10 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/Penrose0v0/Amai/host/internal/app"
-	"github.com/Penrose0v0/Amai/host/internal/auth"
-	"github.com/Penrose0v0/Amai/host/internal/textrules"
-	"github.com/Penrose0v0/Amai/host/internal/transport"
+	"github.com/Penrose0v0/Amai/src/hub/internal/app"
+	"github.com/Penrose0v0/Amai/src/hub/internal/auth"
+	"github.com/Penrose0v0/Amai/src/hub/internal/textrules"
+	"github.com/Penrose0v0/Amai/src/hub/internal/transport"
 )
 
 // configureServe 在 serve 启动 Host 之前调整配置。正式构建里什么都不做；测试构建（testcontrol_on.go）装上测试控制服务。

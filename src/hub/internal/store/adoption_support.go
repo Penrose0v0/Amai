@@ -17,11 +17,11 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/Penrose0v0/Amai/host/internal/domain"
-	"github.com/Penrose0v0/Amai/host/internal/textrules"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/textrules"
 )
 
-// 接管 Swift 主数据库（docs/host-client-architecture.md §8.4）与回滚（§8.5）用到的存储层支持。编排在 host/internal/adopt；
+// 接管 Swift 主数据库（docs/host-client-architecture.md §8.4）与回滚（§8.5）用到的存储层支持。编排在 internal/adopt；
 // 这里只有必须直接读写数据库文件的部分：不经迁移地生成快照、逐表的指纹（行数与内容摘要，用来判断接管前后逐表等价）、
 // 全文索引的探测查询、完整性检查，以及把接管时追加的迁移整体撤回（回到 Swift 的 v7 schema）。
 // 都不把内容带出这个包：指纹是哈希，全文索引的探测只返回 rowid。
@@ -503,7 +503,7 @@ var ErrNotHostLineage = errors.New("store: the database was not created or adopt
 
 // ReverseAdoption 把 dir 下 Host 持有的主数据库原地撤回成 Swift 的 v7 schema（§8.5 的"追加的迁移对旧版本可逆"）：
 // 一个事务里删掉接管以来追加的触发器、索引、表与列（host_migration 也删掉，grdb_migrations 原样保留），
-// 用与 Swift 逐位一致的分词（textrules，spec/textrules 的向量测试保证）重建四张全文索引，最后核对 schema
+// 用与 Swift 逐位一致的分词（textrules，src/proto/conformance/textrules 的向量测试保证）重建四张全文索引，最后核对 schema
 // 与基线的对象、列逐项相同。任何一步失败整个回滚，文件与之前相同。
 //
 // 基线表里的数据一行不动：接管之后写入的感知数据、活动、记忆、人物、删除留下的墓碑都保留。

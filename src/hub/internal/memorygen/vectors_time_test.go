@@ -10,7 +10,7 @@ import (
 // 模型也不会写五位数的年份：不模仿，按条豁免并计数。
 var vecTimeTwoDigitYearQuirk = regexp.MustCompile(`^\s*120[0-9]{2}\D`)
 
-// TestVectorsTime：工具里的时间解析与格式（ObservationTools.parse / format），spec/memorygen/time.jsonl。
+// TestVectorsTime：工具里的时间解析与格式（ObservationTools.parse / format），testdata/spec/memorygen/time.jsonl。
 //   - parse：ISO 8601（ISO8601DateFormatter 的默认选项）、三种本地格式与只给日期；endOfDay 时只给日期取次日 0 点；
 //     含夏令时切换前后、非法日期、多余空白等输入。解析不了时 out 为 null。
 //   - format：本地时间到秒（小数秒舍去）。

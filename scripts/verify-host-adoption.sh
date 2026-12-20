@@ -3,7 +3,7 @@
 # 阶段 5 的验收 ①（docs/host-client-architecture.md §8.3）：三种安装情形在隔离实例上各走一遍，只用合成数据。
 #
 #   1. 全新安装：没有 Swift 的主数据库。接管什么都不做，Host 新建数据库并能握手；回滚之后是 v7 布局的库（完整、迁移记录到 v7）。
-#   2. 从 v0.3.x 升级：冻结的 v0.3 合成库（Tests/AmaiBenchmarkTests/Fixtures/frozen-v0.3-store，GRDB 创建，v1–v7）
+#   2. 从 v0.3.x 升级：冻结的 v0.3 合成库（src/node/macos/Tests/AmaiBenchmarkTests/Fixtures/frozen-v0.3-store，GRDB 创建，v1–v7）
 #      摆成 Swift 应用的布局。接管之后与接管前逐表等价、全文索引重建后检索结果一致；Host 经协议读到的数量与原库相同；
 #        2a. 接管之后删除一段时间再按快照回滚：已删除的数据不回来（墓碑日志重放）；
 #        2b. 接管之后不写入、按 reverse 回滚：逐表回到接管前的原状（完整、迁移记录到 v7、各表行数与原库相同）。
@@ -35,7 +35,7 @@ HOST="${REPO}/${APP#./}/Contents/MacOS/amai-host"
 case "${APP}" in /*) HOST="${APP}/Contents/MacOS/amai-host" ;; esac
 [ -x "${HOST}" ] || { echo "✗ ${HOST} not found; bundle first (see the header of this script)" >&2; exit 2; }
 
-# 与 adopt.Checkpoints 相同的顺序（host/internal/adopt/adopt.go）。
+# 与 adopt.Checkpoints 相同的顺序（src/hub/internal/adopt/adopt.go）。
 CHECKPOINTS="preflight journal.started backup.database backup.blobs backup.memory backup.done rehearsal.done journal.adopting adopt.migrated adopt.settings adopt.chat verify.done commit.done"
 
 WORK="$(mktemp -d /tmp/amai-vha-XXXXXX)"
@@ -47,7 +47,7 @@ trap cleanup EXIT
 
 echo "→ tools"
 # 冻结的 v0.3 合成库（Swift 的存储层写的；生成它的代码已随 Swift 后端删除，见同目录的 README）。
-FROZEN="${REPO}/Tests/AmaiBenchmarkTests/Fixtures/frozen-v0.3-store/amai.sqlite.gz"
+FROZEN="${REPO}/src/node/macos/Tests/AmaiBenchmarkTests/Fixtures/frozen-v0.3-store/amai.sqlite.gz"
 [ -f "${FROZEN}" ] || { echo "✗ ${FROZEN} not found" >&2; exit 2; }
 # Swift 的存储层按迁移记录判断库的版本：v0.3.x 的库是这七条。
 SWIFT_MIGRATIONS="v1-observations v2-derived v3-images v4-classification-cache v5-run-diagnostics v6-people v7-p6-recheck-l0"

@@ -14,9 +14,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Penrose0v0/Amai/host/internal/llm"
-	"github.com/Penrose0v0/Amai/host/internal/llm/cloudhttp"
-	"github.com/Penrose0v0/Amai/host/internal/secrets"
+	"github.com/Penrose0v0/Amai/src/hub/internal/llm"
+	"github.com/Penrose0v0/Amai/src/hub/internal/llm/cloudhttp"
+	"github.com/Penrose0v0/Amai/src/hub/internal/secrets"
 )
 
 // Status 是会话的登录状态。对应 ChatGPTSession.Status。

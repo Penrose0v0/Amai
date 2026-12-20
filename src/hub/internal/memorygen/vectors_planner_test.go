@@ -2,7 +2,7 @@ package memorygen
 
 import "testing"
 
-// TestVectorsPlanner：GenerationPlanner.nextRun（默认配置，日历按 tz 字段的时区），spec/memorygen/planner.jsonl。
+// TestVectorsPlanner：GenerationPlanner.nextRun（默认配置，日历按 tz 字段的时区），testdata/spec/memorygen/planner.jsonl。
 // 向量围绕各时区的日界与夏令时切换（含午夜切换、半小时切换的时区）把每个条件推到边界两侧，另加随机组合。
 func TestVectorsPlanner(t *testing.T) {
 	type out struct {

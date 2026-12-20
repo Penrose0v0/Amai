@@ -3,11 +3,11 @@ import Foundation
 /// 六个记忆主题各自的 L0–L3 例子（分类标准 p6，2026-12-08 用户修订；p5 时首次补充）。
 ///
 /// 一份表、三种语言，三处共用，保证说法一致：
-/// - 隐私分类的提示词（英文，Hub 的 `host/internal/privacy`）；
-/// - 记忆生成的系统提示（中文，Hub 的 `host/internal/memorygen`）；
+/// - 隐私分类的提示词（英文，Hub 的 `src/hub/internal/privacy`）；
+/// - 记忆生成的系统提示（中文，Hub 的 `src/hub/internal/memorygen`）；
 /// - 引导与设置里给用户看的等级说明（按界面语言，就是这张表）。
 ///
-/// 三处都与 `spec/privacy/strings.json` 的 `examples` 逐字比较（Swift：`PrivacyTopicExamplesTests`；Go：各自的向量测试）。
+/// 三处都与 `src/hub/testdata/spec/privacy/strings.json` 的 `examples` 逐字比较（Swift：`PrivacyTopicExamplesTests`；Go：各自的向量测试）。
 ///
 /// **主题不决定等级**：例子只说明"同一个主题里，透露到什么程度属于哪一级"。健康主题里的"开始每天晨跑"是 L0，
 /// 工作主题里的机密报价是 L2。等级按合理可预见的伤害及其发生概率划分，信息是否公开不改变等级；

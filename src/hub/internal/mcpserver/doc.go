@@ -3,7 +3,7 @@
 // Sources/AmaiMCPServer/main.swift。
 //
 //   - Server：六个只读工具（search_memory、get_timeline、get_memory、get_evidence、search_observations、get_observation）。
-//     工具名、说明、参数 schema、注解、返回的 JSON 文本、错误说明与 Swift 逐字节一致（spec/mcp/tools.json；
+//     工具名、说明、参数 schema、注解、返回的 JSON 文本、错误说明与 Swift 逐字节一致（testdata/spec/mcp/tools.json；
 //     testdata/swift-mcp-golden.jsonl 是 Swift amai-mcp 在同一份数据库上的返回）。
 //   - 访问主体是 external:mcp:<客户端名>，全部读取经 store 进行，由存储层按授权表过滤（范围、等级上限；未分类与 L4 不交付；
 //     人物没有工具）。这里不做任何权限判断。

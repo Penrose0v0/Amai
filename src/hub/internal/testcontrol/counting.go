@@ -7,8 +7,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Penrose0v0/Amai/host/internal/ingest"
-	"github.com/Penrose0v0/Amai/host/internal/store"
+	"github.com/Penrose0v0/Amai/src/hub/internal/ingest"
+	"github.com/Penrose0v0/Amai/src/hub/internal/store"
 )
 
 // countingStore 在摄入服务与存储之间记下每次写入的结论（只有数量），并跟踪在途的写入（WaitIngestIdle）。

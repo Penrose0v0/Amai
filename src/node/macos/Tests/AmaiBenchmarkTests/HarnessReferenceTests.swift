@@ -25,7 +25,7 @@ import Testing
 // 文件不再重录：录它们的进程内实现已经删除。有意改变评分或场景之后，按 docs/benchmark.md 处理基线，并删去或替换这里的比较。
 
 private let referenceRepository = URL(fileURLWithPath: #filePath)
-    .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+    .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
 private let referenceFixtures = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Fixtures", isDirectory: true)
 
 enum ReferenceBuilder {

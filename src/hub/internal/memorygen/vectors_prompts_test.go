@@ -3,10 +3,10 @@ package memorygen
 import (
 	"testing"
 
-	"github.com/Penrose0v0/Amai/host/internal/agent"
+	"github.com/Penrose0v0/Amai/src/hub/internal/agent"
 )
 
-// TestVectorsPrompts：提示词与 Swift 逐字节相同（spec/memorygen/prompts.jsonl）。
+// TestVectorsPrompts：提示词与 Swift 逐字节相同（testdata/spec/memorygen/prompts.jsonl）。
 //   - 固定的片段（版本、等级含义、等级例子、两条定级规则、时间格式提示、两段参数 schema）；
 //   - 三种语言 × 是否自动定级的完整系统提示，以及"实际系统提示"的 SHA-256（运行记录里的 promptDigest）；
 //   - 三种模式 × 各时区各时间范围的任务说明。

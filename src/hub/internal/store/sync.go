@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Penrose0v0/Amai/host/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 )
 
 // 多设备与同步的状态（ADR-0021）：设备、发件流的确认水位、缺口、设备确认到的墓碑、待补做的时间范围。

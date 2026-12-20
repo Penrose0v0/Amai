@@ -6,7 +6,7 @@ import (
 	"errors"
 	"sort"
 
-	"github.com/Penrose0v0/Amai/host/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 )
 
 // 派生数据（记忆、活动、笔记）的按需分类。对应 AmaiDatabase+OnDemandPrivacy.swift 的"派生数据的按需分类"一节。

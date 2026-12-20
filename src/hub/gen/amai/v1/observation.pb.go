@@ -22,7 +22,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-// 上下文字段（窗口元数据里带等级的字段）。对应 AmaiDatabase.ContextField。
+// 上下文字段（窗口元数据里带等级的字段）。对应 ContextField。
 type ContextField int32
 
 const (
@@ -2078,7 +2078,7 @@ const file_amai_v1_observation_proto_rawDesc = "" +
 	"\x15SetObservationPrivacy\x12%.amai.v1.SetObservationPrivacyRequest\x1a&.amai.v1.SetObservationPrivacyResponse\x12K\n" +
 	"\fPreviewErase\x12\x1c.amai.v1.PreviewEraseRequest\x1a\x1d.amai.v1.PreviewEraseResponse\x12E\n" +
 	"\n" +
-	"EraseRange\x12\x1a.amai.v1.EraseRangeRequest\x1a\x1b.amai.v1.EraseRangeResponseB4Z2github.com/Penrose0v0/Amai/host/gen/amai/v1;amaiv1b\x06proto3"
+	"EraseRange\x12\x1a.amai.v1.EraseRangeRequest\x1a\x1b.amai.v1.EraseRangeResponseB7Z5github.com/Penrose0v0/Amai/src/hub/gen/amai/v1;amaiv1b\x06proto3"
 
 var (
 	file_amai_v1_observation_proto_rawDescOnce sync.Once

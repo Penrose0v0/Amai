@@ -7,7 +7,7 @@ import (
 	"sort"
 	"strconv"
 
-	"github.com/Penrose0v0/Amai/host/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 )
 
 // 派生数据的隐私等级：继承、下限、只升不降、传播（不变式 12–17）。对应 AmaiDatabase+DerivedPrivacy.swift。

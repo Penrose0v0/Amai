@@ -7,8 +7,8 @@ import (
 	"math"
 	"time"
 
-	"github.com/Penrose0v0/Amai/host/internal/blob"
-	"github.com/Penrose0v0/Amai/host/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/blob"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 )
 
 // imagesAllowed：图像的独立授权（默认关闭）。用户本人与本机引擎恒真；云端引擎看引擎授权行的 allows_images；

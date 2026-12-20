@@ -11,7 +11,7 @@ import (
 	"testing"
 )
 
-// TestVectorsCharClasses：texttables.go 的每张表与 spec/memorygen/charclasses.json（Swift 逐码位实测）逐码位一致，
+// TestVectorsCharClasses：texttables.go 的每张表与 testdata/spec/memorygen/charclasses.json（Swift 逐码位实测）逐码位一致，
 // 并且本包的字符属性函数用的就是这些表。
 func TestVectorsCharClasses(t *testing.T) {
 	raw, err := os.ReadFile(filepath.Join(vecDirectory, "charclasses.json"))

@@ -4,7 +4,7 @@ import (
 	"math"
 	"time"
 
-	"github.com/Penrose0v0/Amai/host/internal/store"
+	"github.com/Penrose0v0/Amai/src/hub/internal/store"
 )
 
 // 占位活动的来源（FallbackTimeline.swift:21-24）：没有模型时按概览写的、规则写的空闲段、规则写的隐私暂停段。

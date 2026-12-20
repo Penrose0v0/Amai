@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Penrose0v0/Amai/host/internal/domain"
-	"github.com/Penrose0v0/Amai/host/internal/retrieval"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/retrieval"
 )
 
 // RecallSource 是助手检索记忆的来源。对应 Sources/AmaiAssistant/AssistantMemorySource.swift 的 AssistantMemorySource。

@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Penrose0v0/Amai/host/internal/app"
+	"github.com/Penrose0v0/Amai/src/hub/internal/app"
 )
 
 // 启动配置（docs/host-client-architecture.md §7.7）：文件 + 环境变量 + 命令行，后者覆盖前者。启动时读一次。

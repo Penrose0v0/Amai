@@ -9,9 +9,9 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/Penrose0v0/Amai/host/internal/adopt"
-	"github.com/Penrose0v0/Amai/host/internal/backup"
-	"github.com/Penrose0v0/Amai/host/internal/store"
+	"github.com/Penrose0v0/Amai/src/hub/internal/adopt"
+	"github.com/Penrose0v0/Amai/src/hub/internal/backup"
+	"github.com/Penrose0v0/Amai/src/hub/internal/store"
 )
 
 // 停着的 Host 上的备份与恢复（amai-host backup / restore）。两者都先锁住数据目录：Host 在运行时拒绝

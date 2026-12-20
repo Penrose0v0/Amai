@@ -16,7 +16,7 @@ Amai は日々の活動をバックグラウンドで理解し続け、あなた
 [![Release](https://img.shields.io/github/v/release/Penrose0v0/Amai?label=release&color=2f6feb)](https://github.com/Penrose0v0/Amai/releases/latest)
 [![macOS 15+](https://img.shields.io/badge/macOS-15%2B-000000?logo=apple&logoColor=white)](#動作環境)
 [![Apple Silicon](https://img.shields.io/badge/Apple%20Silicon-arm64-555555)](#動作環境)
-[![Swift 6](https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white)](Package.swift)
+[![Swift 6](https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white)](src/node/macos/Package.swift)
 [![MCP](https://img.shields.io/badge/MCP-read--only-6e40c9)](docs/mcp.md)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
@@ -24,7 +24,7 @@ Amai は日々の活動をバックグラウンドで理解し続け、あなた
 
 https://github.com/user-attachments/assets/e37c3621-7a5b-4beb-a040-862892749546
 
-<sub>動画とスクリーンショットは <a href="samples/">samples/</a> の合成サンプルデータで、実在の人物の活動ではありません。</sub>
+<sub>動画とスクリーンショットは <a href="eval/samples/">eval/samples/</a> の合成サンプルデータで、実在の人物の活動ではありません。</sub>
 
 </div>
 
@@ -64,12 +64,12 @@ Amai は、この文脈を代わりに蓄積する Ambient Personal AI です。
 
 およそ 20 分ごとに、記憶モデルが新しい画面の記録をアクティビティにまとめます。各アクティビティには、時間の範囲、タイトル、要約、使ったアプリ、そのときのスクリーンショットが付きます。「アクティビティ」ページは 1 日 1 ページで、アクティビティを開くとその根拠を確認でき、編集や削除もできます。席を外していた時間や記録を一時停止していた時間は、控えめな 1 行で表示されます。
 
-<p align="center"><img src="screenshots/ja/activity.png" alt="Amai のスクリーンショット：1 日のアクティビティ" width="860"></p>
+<p align="center"><img src="docs/assets/screenshots/ja/activity.png" alt="Amai のスクリーンショット：1 日のアクティビティ" width="860"></p>
 
 <table>
   <tr>
-    <td width="50%"><img src="screenshots/ja/activity-evidence.png" alt="Amai のスクリーンショット：アクティビティとその根拠"></td>
-    <td width="50%"><img src="screenshots/ja/activity-search.png" alt="Amai のスクリーンショット：アクティビティの検索"></td>
+    <td width="50%"><img src="docs/assets/screenshots/ja/activity-evidence.png" alt="Amai のスクリーンショット：アクティビティとその根拠"></td>
+    <td width="50%"><img src="docs/assets/screenshots/ja/activity-search.png" alt="Amai のスクリーンショット：アクティビティの検索"></td>
   </tr>
   <tr>
     <td align="center"><sub>アクティビティとその根拠</sub></td>
@@ -89,8 +89,8 @@ Amai は、この文脈を代わりに蓄積する Ambient Personal AI です。
 
 <table>
   <tr>
-    <td width="50%"><img src="screenshots/ja/memory-work.png" alt="Amai のスクリーンショット：プロジェクトごとに整理された仕事の記憶"></td>
-    <td width="50%"><img src="screenshots/ja/memory-evidence.png" alt="Amai のスクリーンショット：記憶の項目の出どころ"></td>
+    <td width="50%"><img src="docs/assets/screenshots/ja/memory-work.png" alt="Amai のスクリーンショット：プロジェクトごとに整理された仕事の記憶"></td>
+    <td width="50%"><img src="docs/assets/screenshots/ja/memory-evidence.png" alt="Amai のスクリーンショット：記憶の項目の出どころ"></td>
   </tr>
   <tr>
     <td align="center"><sub>プロジェクトごとに整理された仕事の記憶</sub></td>
@@ -102,7 +102,7 @@ Amai は、この文脈を代わりに蓄積する Ambient Personal AI です。
 
 Amai は見たものを、検索できる記録として保存します。ウィンドウごとのアプリ名、ウィンドウのタイトル、ウィンドウ内のテキストと、機密性の高い部分を塗りつぶしたスクリーンショットです。時間とアプリで絞り込み、テキストを検索し、任意の期間を削除できます。期間を削除すると、ほかに根拠のないアクティビティと記憶の項目も一緒に削除されます。確認の前に、何が削除されるかが表示されます。
 
-<p align="center"><img src="screenshots/ja/screen-history.png" alt="Amai のスクリーンショット：画面の記録" width="860"></p>
+<p align="center"><img src="docs/assets/screenshots/ja/screen-history.png" alt="Amai のスクリーンショット：画面の記録" width="860"></p>
 
 画面の記録はどのモデルにも依存しません。記憶モデルを設定していなくても、モデルが失敗しても、記録と検索は動き続けます。
 
@@ -142,7 +142,7 @@ Amai は見たものを、検索できる記録として保存します。ウィ
 | Gemma 3 12B | 約 8 GB | 約 10 GB |
 | Gemma 4 26B | 約 16 GB | 約 18 GB |
 
-<p align="center"><img src="screenshots/ja/memory-model.png" alt="Amai のスクリーンショット：記憶モデルの選択" width="520"></p>
+<p align="center"><img src="docs/assets/screenshots/ja/memory-model.png" alt="Amai のスクリーンショット：記憶モデルの選択" width="520"></p>
 
 **アシスタントのモデル**は、同じローカルモデルとクラウドの種類から選びます。記憶モデルと同じローカルモデルを選んだ場合、メモリ上では 1 つを共有します。アシスタントのローカルモデルは、パネルをすぐに使えるよう Amai の実行中ずっと読み込まれたままになるため、そのぶんのメモリは常に使われるものとして見積もってください。
 

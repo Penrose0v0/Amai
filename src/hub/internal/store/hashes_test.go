@@ -11,9 +11,9 @@ import (
 	"testing"
 )
 
-// 三种去重哈希必须通过 spec/hashes/dedup.jsonl 的向量（由 Swift 实现写下的合成数据库里读出）。
+// 三种去重哈希必须通过 testdata/spec/hashes/dedup.jsonl 的向量（由 Swift 实现写下的合成数据库里读出）。
 func TestDedupHashes_MatchTheSpecVectors(t *testing.T) {
-	file, err := os.Open(filepath.Join("..", "..", "..", "spec", "hashes", "dedup.jsonl"))
+	file, err := os.Open(filepath.Join("..", "..", "testdata", "spec", "hashes", "dedup.jsonl"))
 	noError(t, err)
 	defer file.Close()
 	type vector struct {

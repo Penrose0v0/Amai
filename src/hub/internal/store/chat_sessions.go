@@ -9,7 +9,7 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/Penrose0v0/Amai/host/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 )
 
 // 助手的对话记录（Swift 的 `index/assistant.sqlite`：Sources/AmaiAssistant/ChatSessionStore.swift）。

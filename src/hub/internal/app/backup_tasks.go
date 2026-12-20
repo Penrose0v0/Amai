@@ -7,8 +7,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Penrose0v0/Amai/host/internal/backup"
-	"github.com/Penrose0v0/Amai/host/internal/jobs"
+	"github.com/Penrose0v0/Amai/src/hub/internal/backup"
+	"github.com/Penrose0v0/Amai/src/hub/internal/jobs"
 )
 
 // 手动备份是异步任务（POST /v1/admin/backups 返回任务，GET /v1/admin/backups/tasks/{id} 查询）：一份备份在大的数据目录上

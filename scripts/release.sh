@@ -4,7 +4,7 @@
 #
 # 不会发布或推送任何东西：只在本地产出 dist/ 下的文件，并打印接下来要执行的命令。
 #
-#   - 版本号以 Resources/Info.plist 的 CFBundleShortVersionString 为准；升级版本用 ./scripts/set-version.sh；
+#   - 版本号以 src/node/macos/Resources/Info.plist 的 CFBundleShortVersionString 为准；升级版本用 ./scripts/set-version.sh；
 #   - App 组装在 .build/dist/Amai.app：不退出、不替换正在运行的 Amai，不读写任何用户数据；
 #   - zip 发布到 Amai 仓库自己的 GitHub Releases（仓库公开，brew 可直接下载）；
 #     cask 放在公开的 Penrose0v0/homebrew-tap（与 Eira 共用）。
@@ -26,7 +26,7 @@ DIST="dist"
 ALLOW_DIRTY=0
 [ "${1:-}" = "--allow-dirty" ] && ALLOW_DIRTY=1
 
-VERSION="$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' Resources/Info.plist)"
+VERSION="$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' src/node/macos/Resources/Info.plist)"
 if ! [[ "${VERSION}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
     echo "✗ CFBundleShortVersionString \"${VERSION}\" is not X.Y.Z" >&2
     exit 1
@@ -62,7 +62,7 @@ SHA="$(shasum -a 256 "${ZIP}" | awk '{print $1}')"
 SIZE="$(du -h "${ZIP}" | awk '{print $1}')"
 
 CASK="${DIST}/amai.rb"
-sed -e "s/__VERSION__/${VERSION}/" -e "s/__SHA256__/${SHA}/" packaging/homebrew/amai.rb.template > "${CASK}"
+sed -e "s/__VERSION__/${VERSION}/" -e "s/__SHA256__/${SHA}/" scripts/packaging/homebrew/amai.rb.template > "${CASK}"
 
 NOTES="${DIST}/RELEASE_NOTES-${VERSION}.md"
 WRITTEN_NOTES="docs/releases/${TAG}.md"

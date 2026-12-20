@@ -50,7 +50,7 @@ amai-bench：Amai 的统一 Benchmark（docs/benchmark.md）。四个维度、�
 --qa-model / --judge-model：问答的作答与评分模型，Claude Code 的模型别名（sonnet、opus、haiku）。只在选了 --engine 时运行。
 --classifier-model：隐私分类器的评测（E11 开发集，约 60 次模型调用）；Claude Code 的模型别名。
 --host-binary：被测的 Hub（amai-host 的测试构建，经 Unix socket 与 Connect 协议驱动，docs/benchmark.md §7.4）。
-  不给时在 host/ 下用 go 构建一个放进临时目录（go build -tags amai_testcontrol ./cmd/amai-host）。
+  不给时在 src/hub/ 下用 go 构建一个放进临时目录（go build -tags amai_testcontrol ./cmd/amai-host）。
 所有数据库都建在系统临时目录里，运行结束删除；不读取也不写入用户的数据目录。
 """
 
@@ -83,7 +83,7 @@ func buildTestHost(_ root: URL) -> URL {
     let build = Process()
     build.executableURL = URL(fileURLWithPath: "/usr/bin/env")
     build.arguments = ["go", "build", "-tags", "amai_testcontrol", "-o", out.path, "./cmd/amai-host"]
-    build.currentDirectoryURL = root.appendingPathComponent("host", isDirectory: true)
+    build.currentDirectoryURL = root.appendingPathComponent("src/hub", isDirectory: true)
     print("→ 构建 amai-host 的测试构建：go build -tags amai_testcontrol ./cmd/amai-host")
     do {
         try build.run()

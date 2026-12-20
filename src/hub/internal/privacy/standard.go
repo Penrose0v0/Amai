@@ -4,13 +4,13 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/Penrose0v0/Amai/host/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 )
 
 // L0–L3 的分类标准（当前 p6，2026-12-08 用户修订，ADR-0018）。三种提示词（编号格式、按顺序输出、分层二元）共用这里的定义。
 // 对应 Sources/AmaiPrivacy/PrivacyStandard.swift 的 PrivacyStandard。
 //
-// 这个文件里的每一个字符串都会进入模型的上下文，必须与 Swift 逐字节一致：spec/privacy/strings.json 是 Swift 实现的输出，
+// 这个文件里的每一个字符串都会进入模型的上下文，必须与 Swift 逐字节一致：testdata/spec/privacy/strings.json 是 Swift 实现的输出，
 // TestStandardMatchesReference 逐字节比较。修改标准时两边同时改、重新生成向量，并更新 StandardVersion
 // （它进入分类器标识，写进每一条被分类数据的 privacy_basis）。
 //

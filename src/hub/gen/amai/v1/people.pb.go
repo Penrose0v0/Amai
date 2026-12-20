@@ -2528,7 +2528,7 @@ const file_amai_v1_people_proto_rawDesc = "" +
 	"\vMergePeople\x12\x1b.amai.v1.MergePeopleRequest\x1a\x1c.amai.v1.MergePeopleResponse\x12T\n" +
 	"\x0fUndoPersonMerge\x12\x1f.amai.v1.UndoPersonMergeRequest\x1a .amai.v1.UndoPersonMergeResponse\x12Z\n" +
 	"\x11RejectPersonMerge\x12!.amai.v1.RejectPersonMergeRequest\x1a\".amai.v1.RejectPersonMergeResponse\x12Q\n" +
-	"\x0eIdentifyPeople\x12\x1e.amai.v1.IdentifyPeopleRequest\x1a\x1f.amai.v1.IdentifyPeopleResponseB4Z2github.com/Penrose0v0/Amai/host/gen/amai/v1;amaiv1b\x06proto3"
+	"\x0eIdentifyPeople\x12\x1e.amai.v1.IdentifyPeopleRequest\x1a\x1f.amai.v1.IdentifyPeopleResponseB7Z5github.com/Penrose0v0/Amai/src/hub/gen/amai/v1;amaiv1b\x06proto3"
 
 var (
 	file_amai_v1_people_proto_rawDescOnce sync.Once

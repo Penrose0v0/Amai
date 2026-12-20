@@ -18,7 +18,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/Penrose0v0/Amai/host/internal/agent"
+	"github.com/Penrose0v0/Amai/src/hub/internal/agent"
 )
 
 // serverName 是 `--mcp-config` 里这台服务器的名字：CLI 把工具暴露成 `mcp__amai__<工具>`，

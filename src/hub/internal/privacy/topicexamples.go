@@ -1,9 +1,9 @@
 package privacy
 
-import "github.com/Penrose0v0/Amai/host/internal/domain"
+import "github.com/Penrose0v0/Amai/src/hub/internal/domain"
 
 // 六个记忆主题各自的 L0–L3 例子（分类标准 p6，2026-12-08 用户修订；p5 时首次补充）。
-// 对应 Sources/AmaiCore/PrivacyTopicExamples.swift，逐字节一致（spec/privacy/strings.json）。
+// 对应 Sources/AmaiCore/PrivacyTopicExamples.swift，逐字节一致（testdata/spec/privacy/strings.json）。
 //
 // 一份表、三种语言，三处共用，保证说法一致：
 //   - 隐私分类的提示词（英文，本包的 StandardDefinitions）；

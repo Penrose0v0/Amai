@@ -12,9 +12,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Penrose0v0/Amai/host/internal/blob"
-	"github.com/Penrose0v0/Amai/host/internal/blob/blobtest"
-	"github.com/Penrose0v0/Amai/host/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/blob"
+	"github.com/Penrose0v0/Amai/src/hub/internal/blob/blobtest"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 )
 
 // 已上传、尚未被引用的图像（Host 特有：图像先于引用它的批次到达）。

@@ -5,7 +5,7 @@ package amai.v1;
 import "amai/v1/common.proto";
 import "google/protobuf/timestamp.proto";
 
-option go_package = "github.com/Penrose0v0/Amai/host/gen/amai/v1;amaiv1";
+option go_package = "github.com/Penrose0v0/Amai/src/hub/gen/amai/v1;amaiv1";
 
 // 摄入服务：Client 把已封装的感知数据上报给 Host。全部是一元调用，可以安全地重发（ADR-0021）。
 // 设备身份由连接的认证得出，不出现在消息体里。

@@ -17,9 +17,9 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/Penrose0v0/Amai/host/internal/domain"
-	"github.com/Penrose0v0/Amai/host/internal/llm"
-	"github.com/Penrose0v0/Amai/host/internal/store"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/llm"
+	"github.com/Penrose0v0/Amai/src/hub/internal/store"
 )
 
 // Window 是交给分类器的一个窗口：上下文元数据、需要分类的字段，以及按出现顺序排列的内容块。由存储层读出。

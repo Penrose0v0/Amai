@@ -13,8 +13,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Penrose0v0/Amai/host/internal/agent"
-	"github.com/Penrose0v0/Amai/host/internal/llm"
+	"github.com/Penrose0v0/Amai/src/hub/internal/agent"
+	"github.com/Penrose0v0/Amai/src/hub/internal/llm"
 )
 
 // Response 是假服务端对一次请求的脚本化响应。取代 Swift 测试里的 URLProtocol 桩。

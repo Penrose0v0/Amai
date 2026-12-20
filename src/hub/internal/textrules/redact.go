@@ -201,7 +201,7 @@ func cardMatch(rs []rune, pos int) int {
 	return rec(pos, 0)
 }
 
-// Redact 返回脱敏后的文本与替换次数。与 Swift 的 SecretRedactor.redact 逐字节一致（spec/textrules/redaction.jsonl）。
+// Redact 返回脱敏后的文本与替换次数。与 Swift 的 SecretRedactor.redact 逐字节一致（src/proto/conformance/textrules/redaction.jsonl）。
 func Redact(text string) (string, int) {
 	result, count := text, 0
 	for _, r := range rulesB {

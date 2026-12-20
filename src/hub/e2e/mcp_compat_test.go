@@ -18,7 +18,7 @@ func TestEndToEnd_MCPForwardingUnderTheTunnelSequence(t *testing.T) {
 	if testing.Short() {
 		t.Skip("builds and runs the real binary")
 	}
-	trace, err := os.ReadFile(filepath.Join("..", "..", "eval", "experiments", "E22-mcp-tunnel-compat", "traces", "after.jsonl.txt"))
+	trace, err := os.ReadFile(filepath.Join("..", "..", "..", "eval", "experiments", "E22-mcp-tunnel-compat", "traces", "after.jsonl.txt"))
 	if err != nil {
 		t.Skipf("trace not available: %v", err)
 	}

@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Penrose0v0/Amai/host/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 )
 
 // 两个慢查询（docs/audits/2026-12-16-host-adoption-rehearsal.md 第 5 节第 5 条）的等价性测试与基准。

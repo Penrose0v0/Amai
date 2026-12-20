@@ -18,7 +18,7 @@ import (
 // 模型是否会听从结果里的文字，取决于模型本身，属于评测，不是这里能保证的。
 //
 // 这个文件产出的每个字符串都进入模型的上下文，与 Swift 逐字节一致
-// （spec/agent/envelope.jsonl、render.jsonl、strings.json）。
+// （testdata/spec/agent/envelope.jsonl、render.jsonl、strings.json）。
 
 const (
 	EnvelopeTagName     = "amai_tool_data"

@@ -7,7 +7,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/Penrose0v0/Amai/host/internal/textrules"
+	"github.com/Penrose0v0/Amai/src/hub/internal/textrules"
 )
 
 // 写入校验用到的文字度量与措辞模式。纯函数，不读数据库。对应 MemoryText（MemoryText.swift）。
@@ -22,7 +22,7 @@ import (
 //   - `(?!民)` → `(?:$|[^民])`，同样只用于判断有没有匹配；
 //   - 不分大小写的字面串按 ICU 的完整大小写折叠展开（ß 对上 ss、ﬁ 对上 fi 等），见 expandFolds。
 // 需要匹配位置的只有 framingPattern（替换），它的守卫单独处理，见 stripFraming。
-// 做法与 host/internal/textrules/redact.go 的"锚定主体加守卫"相同。
+// 做法与 internal/textrules/redact.go 的"锚定主体加守卫"相同。
 //
 // 例外：isDate 用的 String.range(of:options: .regularExpression) 在当前的 Foundation 上按字形簇匹配
 // （`\d` 是 Character.isNumber），不是 ICU，见 IsDateText。

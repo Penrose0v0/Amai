@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Penrose0v0/Amai/host/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 )
 
 // 派生数据的生命周期（方案 §4.7）：自动过期、用户主动删除与随之而来的清理、预览、墓碑、文件里的残留；

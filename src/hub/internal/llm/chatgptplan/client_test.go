@@ -10,10 +10,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Penrose0v0/Amai/host/internal/llm"
-	"github.com/Penrose0v0/Amai/host/internal/llm/cloudhttp"
-	"github.com/Penrose0v0/Amai/host/internal/llm/internal/clienttest"
-	"github.com/Penrose0v0/Amai/host/internal/secrets"
+	"github.com/Penrose0v0/Amai/src/hub/internal/llm"
+	"github.com/Penrose0v0/Amai/src/hub/internal/llm/cloudhttp"
+	"github.com/Penrose0v0/Amai/src/hub/internal/llm/internal/clienttest"
+	"github.com/Penrose0v0/Amai/src/hub/internal/secrets"
 )
 
 // 移植自 SubscriptionTests.swift 的"套餐客户端"部分与 CloudChatTests.swift 的 Responses 用例。
@@ -248,7 +248,7 @@ func TestModelAndSessionPreconditions(t *testing.T) {
 	}
 }
 
-// 请求体的一致性：与 Swift 的 ChatGPTPlanClient.chatBody 在 JSON 语义上逐字段相同（spec/llm/bodies.jsonl）。
+// 请求体的一致性：与 Swift 的 ChatGPTPlanClient.chatBody 在 JSON 语义上逐字段相同（testdata/spec/llm/bodies.jsonl）。
 // 经过真实的 HTTP 发送：比较的是服务端收到的正文。
 func TestRequestBodyMatchesSwift(t *testing.T) {
 	cases := clienttest.Vectors[clienttest.BodyCase](t, "bodies.jsonl")
@@ -281,7 +281,7 @@ func parse(lines []string) ([]llm.Event, error) {
 	return events, nil
 }
 
-// 流式解析与错误码映射的一致性（spec/llm/streams.jsonl、status.jsonl）；逐字节到达时结果相同。
+// 流式解析与错误码映射的一致性（testdata/spec/llm/streams.jsonl、status.jsonl）；逐字节到达时结果相同。
 func TestStreamParsingAndErrorMappingMatchSwift(t *testing.T) {
 	count := 0
 	for _, c := range clienttest.Vectors[clienttest.StreamCase](t, "streams.jsonl") {

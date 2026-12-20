@@ -10,8 +10,8 @@ import (
 
 	"github.com/rivo/uniseg"
 
-	"github.com/Penrose0v0/Amai/host/internal/agent"
-	"github.com/Penrose0v0/Amai/host/internal/llm"
+	"github.com/Penrose0v0/Amai/src/hub/internal/agent"
+	"github.com/Penrose0v0/Amai/src/hub/internal/llm"
 )
 
 // `--output-format stream-json` 的解析。对应 ClaudeCodeExecutor.StreamParser（ClaudeCodeExecutor.swift:229-385）。

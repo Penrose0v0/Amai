@@ -21,10 +21,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Penrose0v0/Amai/host/internal/llm"
-	"github.com/Penrose0v0/Amai/host/internal/llm/cloudhttp"
-	"github.com/Penrose0v0/Amai/host/internal/llm/internal/clienttest"
-	"github.com/Penrose0v0/Amai/host/internal/secrets"
+	"github.com/Penrose0v0/Amai/src/hub/internal/llm"
+	"github.com/Penrose0v0/Amai/src/hub/internal/llm/cloudhttp"
+	"github.com/Penrose0v0/Amai/src/hub/internal/llm/internal/clienttest"
+	"github.com/Penrose0v0/Amai/src/hub/internal/secrets"
 )
 
 // 移植自 Tests/AmaiCloudTests/SubscriptionTests.swift 的 SIWC 与会话部分。授权服务、令牌端点与 API 都是本机的假服务端；

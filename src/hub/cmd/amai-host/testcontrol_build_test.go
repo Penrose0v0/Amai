@@ -11,7 +11,7 @@ import (
 // 测试控制服务只在测试构建里存在（proto/amai/v1/testcontrol.proto）：正式构建的二进制里不能有它的任何符号——
 // 不只是"没有注册"，而是代码根本没有链接进去。构建两种二进制，用 go tool nm 查符号表。
 //
-// 只看包路径：testcontrol 的服务实现、生成的消息类型与 connect 处理器都在 host/internal/testcontrol 之下。
+// 只看包路径：testcontrol 的服务实现、生成的消息类型与 connect 处理器都在 internal/testcontrol 之下。
 func TestProductionBinaryHasNoTestControl(t *testing.T) {
 	if testing.Short() {
 		t.Skip("builds two binaries")

@@ -7,7 +7,7 @@
 package testcontrolv1
 
 import (
-	v1 "github.com/Penrose0v0/Amai/host/gen/amai/v1"
+	v1 "github.com/Penrose0v0/Amai/src/hub/gen/amai/v1"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
@@ -3203,8 +3203,8 @@ const file_amai_v1_testcontrol_proto_rawDesc = "" +
 	"\x15GetToolCallTranscript\x12%.amai.v1.GetToolCallTranscriptRequest\x1a&.amai.v1.GetToolCallTranscriptResponse\x12o\n" +
 	"\x18DrainClassificationQueue\x12(.amai.v1.DrainClassificationQueueRequest\x1a).amai.v1.DrainClassificationQueueResponse\x12]\n" +
 	"\x12DescribeClassifier\x12\".amai.v1.DescribeClassifierRequest\x1a#.amai.v1.DescribeClassifierResponse\x12K\n" +
-	"\fAskAssistant\x12\x1c.amai.v1.AskAssistantRequest\x1a\x1d.amai.v1.AskAssistantResponseB\xac\x01\n" +
-	"\vcom.amai.v1B\x10TestcontrolProtoP\x01ZNgithub.com/Penrose0v0/Amai/host/internal/testcontrol/gen/amai/v1;testcontrolv1\xa2\x02\x03AXX\xaa\x02\aAmai.V1\xca\x02\aAmai\\V1\xe2\x02\x13Amai\\V1\\GPBMetadata\xea\x02\bAmai::V1b\x06proto3"
+	"\fAskAssistant\x12\x1c.amai.v1.AskAssistantRequest\x1a\x1d.amai.v1.AskAssistantResponseB\xaf\x01\n" +
+	"\vcom.amai.v1B\x10TestcontrolProtoP\x01ZQgithub.com/Penrose0v0/Amai/src/hub/internal/testcontrol/gen/amai/v1;testcontrolv1\xa2\x02\x03AXX\xaa\x02\aAmai.V1\xca\x02\aAmai\\V1\xe2\x02\x13Amai\\V1\\GPBMetadata\xea\x02\bAmai::V1b\x06proto3"
 
 var (
 	file_amai_v1_testcontrol_proto_rawDescOnce sync.Once

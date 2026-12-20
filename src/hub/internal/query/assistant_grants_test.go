@@ -6,7 +6,7 @@ import (
 
 	"connectrpc.com/connect"
 
-	amaiv1 "github.com/Penrose0v0/Amai/host/gen/amai/v1"
+	amaiv1 "github.com/Penrose0v0/Amai/src/hub/gen/amai/v1"
 )
 
 // 助手授权的整体同步：给出的范围写成给出的上限，其余撤销；非法的请求不改变授权表；只有 owner 能调用。

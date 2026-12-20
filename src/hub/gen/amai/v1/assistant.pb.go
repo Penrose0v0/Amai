@@ -1512,7 +1512,7 @@ const file_amai_v1_assistant_proto_rawDesc = "" +
 	"\x15ListAssistantSessions\x12%.amai.v1.ListAssistantSessionsRequest\x1a&.amai.v1.ListAssistantSessionsResponse\x12i\n" +
 	"\x16GetAssistantTranscript\x12&.amai.v1.GetAssistantTranscriptRequest\x1a'.amai.v1.GetAssistantTranscriptResponse\x12i\n" +
 	"\x16DeleteAssistantSession\x12&.amai.v1.DeleteAssistantSessionRequest\x1a'.amai.v1.DeleteAssistantSessionResponse\x12i\n" +
-	"\x16DeleteAssistantMessage\x12&.amai.v1.DeleteAssistantMessageRequest\x1a'.amai.v1.DeleteAssistantMessageResponseB4Z2github.com/Penrose0v0/Amai/host/gen/amai/v1;amaiv1b\x06proto3"
+	"\x16DeleteAssistantMessage\x12&.amai.v1.DeleteAssistantMessageRequest\x1a'.amai.v1.DeleteAssistantMessageResponseB7Z5github.com/Penrose0v0/Amai/src/hub/gen/amai/v1;amaiv1b\x06proto3"
 
 var (
 	file_amai_v1_assistant_proto_rawDescOnce sync.Once

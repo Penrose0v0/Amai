@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Penrose0v0/Amai/host/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 )
 
 // 每个事务边界的崩溃安全：在写事务的中途注入错误，事务回滚之后数据库的**全部**内容与之前逐行相同。

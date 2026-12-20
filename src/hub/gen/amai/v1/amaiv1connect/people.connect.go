@@ -8,7 +8,7 @@ import (
 	connect "connectrpc.com/connect"
 	context "context"
 	errors "errors"
-	v1 "github.com/Penrose0v0/Amai/host/gen/amai/v1"
+	v1 "github.com/Penrose0v0/Amai/src/hub/gen/amai/v1"
 	http "net/http"
 	strings "strings"
 )

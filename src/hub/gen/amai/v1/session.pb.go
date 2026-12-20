@@ -759,7 +759,7 @@ const file_amai_v1_session_proto_rawDesc = "" +
 	"\x04Pair\x12\x14.amai.v1.PairRequest\x1a\x15.amai.v1.PairResponse\x12T\n" +
 	"\x0fCreateChallenge\x12\x1f.amai.v1.CreateChallengeRequest\x1a .amai.v1.CreateChallengeResponse\x126\n" +
 	"\x05Login\x12\x15.amai.v1.LoginRequest\x1a\x16.amai.v1.LoginResponse\x12]\n" +
-	"\x12ReportRuntimeHints\x12\".amai.v1.ReportRuntimeHintsRequest\x1a#.amai.v1.ReportRuntimeHintsResponseB4Z2github.com/Penrose0v0/Amai/host/gen/amai/v1;amaiv1b\x06proto3"
+	"\x12ReportRuntimeHints\x12\".amai.v1.ReportRuntimeHintsRequest\x1a#.amai.v1.ReportRuntimeHintsResponseB7Z5github.com/Penrose0v0/Amai/src/hub/gen/amai/v1;amaiv1b\x06proto3"
 
 var (
 	file_amai_v1_session_proto_rawDescOnce sync.Once

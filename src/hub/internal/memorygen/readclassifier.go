@@ -5,11 +5,11 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Penrose0v0/Amai/host/internal/privacy"
+	"github.com/Penrose0v0/Amai/src/hub/internal/privacy"
 )
 
 // ReadClassification 是记忆生成 Agent 读到的感知数据怎样分类（ADR-0015，2026-11-28 收窄的范围）。
-// 由调用方注入（Host 里是 host/internal/privacy 的分类服务）；这一层不依赖具体的分类器。
+// 由调用方注入（Host 里是 internal/privacy 的分类服务）；这一层不依赖具体的分类器。
 // 对应 ReadClassification（RunReadClassifier.swift:7-17）。
 //
 // 两个函数都只处理传入的那些数据里**还没有等级**的部分，已分类的不重复分类——这由分类服务按数据库核对，不靠这里记住。
@@ -22,7 +22,7 @@ type ReadClassification struct {
 }
 
 // ReadClassifyingService 是读后分类用到的那部分分类服务（接口隔离：只要这两个方法）。
-// host/internal/privacy 的 *Service 满足它。
+// internal/privacy 的 *Service 满足它。
 type ReadClassifyingService interface {
 	ClassifyObservations(ctx context.Context, ids []string, trigger, principal string, pendingBlocksPerContext int) privacy.Outcome
 	ClassifyBlocks(ctx context.Context, ids []int64, trigger, principal string) privacy.Outcome

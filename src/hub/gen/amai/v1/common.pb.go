@@ -330,7 +330,7 @@ const file_amai_v1_common_proto_rawDesc = "" +
 	"\x10PRIVACY_LEVEL_L1\x10\x02\x12\x14\n" +
 	"\x10PRIVACY_LEVEL_L2\x10\x03\x12\x14\n" +
 	"\x10PRIVACY_LEVEL_L3\x10\x04\x12\x14\n" +
-	"\x10PRIVACY_LEVEL_L4\x10\x05B4Z2github.com/Penrose0v0/Amai/host/gen/amai/v1;amaiv1b\x06proto3"
+	"\x10PRIVACY_LEVEL_L4\x10\x05B7Z5github.com/Penrose0v0/Amai/src/hub/gen/amai/v1;amaiv1b\x06proto3"
 
 var (
 	file_amai_v1_common_proto_rawDescOnce sync.Once

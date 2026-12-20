@@ -22,7 +22,7 @@ import (
 
 	"modernc.org/sqlite" // 只有这个包可以导入数据库驱动。
 
-	"github.com/Penrose0v0/Amai/host/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 )
 
 // DatabaseFileName 是主数据库的文件名（与 Swift 的 AmaiDatabase.databaseFileName 相同，接管时原地打开）。

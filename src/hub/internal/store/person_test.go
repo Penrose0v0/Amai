@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Penrose0v0/Amai/host/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 )
 
 // 人物档案、人物与记忆的关联、合并与撤销、访问控制、生命周期与迁移（ADR-0016）。全部是合成数据。

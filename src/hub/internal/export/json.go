@@ -18,8 +18,8 @@ import (
 
 	"golang.org/x/text/unicode/norm"
 
-	"github.com/Penrose0v0/Amai/host/internal/domain"
-	"github.com/Penrose0v0/Amai/host/internal/store"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/store"
 )
 
 // JSON 导出：把主数据库里的全部有效记忆、活动、笔记与人物档案导出为一个 JSON 文件。

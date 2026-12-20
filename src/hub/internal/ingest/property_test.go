@@ -6,8 +6,8 @@ import (
 	"math/rand/v2"
 	"testing"
 
-	amaiv1 "github.com/Penrose0v0/Amai/host/gen/amai/v1"
-	it "github.com/Penrose0v0/Amai/host/internal/ingest/ingesttest"
+	amaiv1 "github.com/Penrose0v0/Amai/src/hub/gen/amai/v1"
+	it "github.com/Penrose0v0/Amai/src/hub/internal/ingest/ingesttest"
 )
 
 // 性质测试：对随机生成的"提交、重发、乱序、拆分成不同请求、中途失败后重试"的序列，

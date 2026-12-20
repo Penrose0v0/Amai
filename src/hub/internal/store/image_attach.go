@@ -8,8 +8,8 @@ import (
 	"encoding/hex"
 	"errors"
 
-	"github.com/Penrose0v0/Amai/host/internal/blob"
-	"github.com/Penrose0v0/Amai/host/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/blob"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 )
 
 // AttachImage 给一条已经写入的感知数据附上它的图像。对应 AmaiDatabase+Images.swift 的 attachImage。

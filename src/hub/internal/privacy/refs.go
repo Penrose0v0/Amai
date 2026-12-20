@@ -5,16 +5,16 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/Penrose0v0/Amai/host/internal/agent"
-	"github.com/Penrose0v0/Amai/host/internal/domain"
-	"github.com/Penrose0v0/Amai/host/internal/llm"
+	"github.com/Penrose0v0/Amai/src/hub/internal/agent"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/llm"
 )
 
 // 编号格式的提示词与分类器。对应 PrivacyClassifier.swift 的 PrivacyClassificationPrompt 与 ChatModelPrivacyClassifier。
 //
 // 生产路径不用它（生产是 OrderedClassifier 的直接四分类）；保留它是为了复现评测：批次里的内容块与字段用局部编号
 // （`w1.1`、`w1.app`、`w1.title`，按窗口分层）给模型，输出里的编号映射回去，不认识的编号一律丢弃。
-// 提示词与 Swift 逐字节一致（spec/privacy/strings.json、requests.jsonl）。
+// 提示词与 Swift 逐字节一致（testdata/spec/privacy/strings.json、requests.jsonl）。
 
 // RefSystemPrompt 是编号格式的系统提示。version 等于 StandardVersion 时是共用的标准 + 编号格式的输出说明；
 // 其余一律是 p3 的全文（保留，只为复现 2026-11-27 之前的评测结果）。对应 PrivacyClassificationPrompt.system。

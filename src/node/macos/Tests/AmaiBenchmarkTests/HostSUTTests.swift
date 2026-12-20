@@ -11,7 +11,7 @@ import Testing
 // 带模型的评价项（记忆生成、问答、分类）在 HostModelItemsTests 里用假模型比较。
 
 enum HostTestSupport {
-    static let repository = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+    static let repository = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
 
     static var goAvailable: Bool { go != nil }
 
@@ -31,7 +31,7 @@ enum HostTestSupport {
             let process = Process()
             process.executableURL = URL(fileURLWithPath: go)
             process.arguments = ["build"] + (tags.isEmpty ? [] : ["-tags", key]) + ["-o", out.path, "./cmd/amai-host"]
-            process.currentDirectoryURL = repository.appendingPathComponent("host", isDirectory: true)
+            process.currentDirectoryURL = repository.appendingPathComponent("src/hub", isDirectory: true)
             let pipe = Pipe()
             process.standardError = pipe
             try process.run()

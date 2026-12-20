@@ -6,7 +6,7 @@ import (
 	"errors"
 	"time"
 
-	"github.com/Penrose0v0/Amai/host/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 )
 
 // 来源关联：方向、终点存在性、coverage 可升 key 不可降、三态（不变式 25、40）。对应 AmaiDatabase+Links.swift。

@@ -11,12 +11,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Penrose0v0/Amai/host/internal/llm"
-	"github.com/Penrose0v0/Amai/host/internal/llm/cloudhttp"
-	"github.com/Penrose0v0/Amai/host/internal/llm/internal/clienttest"
+	"github.com/Penrose0v0/Amai/src/hub/internal/llm"
+	"github.com/Penrose0v0/Amai/src/hub/internal/llm/cloudhttp"
+	"github.com/Penrose0v0/Amai/src/hub/internal/llm/internal/clienttest"
 )
 
-// 对应 TransientFailureTests.swift 的 statusMapping（standardError 的部分），外加 spec/llm/status.jsonl 的全部状态码。
+// 对应 TransientFailureTests.swift 的 statusMapping（standardError 的部分），外加 testdata/spec/llm/status.jsonl 的全部状态码。
 func TestStandardErrorMatchesSwift(t *testing.T) {
 	type statusCase struct {
 		In struct {

@@ -7,9 +7,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Penrose0v0/Amai/host/internal/domain"
-	"github.com/Penrose0v0/Amai/host/internal/overview"
-	"github.com/Penrose0v0/Amai/host/internal/store"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/overview"
+	"github.com/Penrose0v0/Amai/src/hub/internal/store"
 )
 
 // RuleOrigins 是规则写的占位（空闲、隐私暂停）的来源。对应 FallbackTimeline.ruleOrigins（FallbackTimeline.swift:57）。

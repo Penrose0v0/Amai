@@ -2,7 +2,7 @@ import AmaiCore
 import CoreGraphics
 import Foundation
 
-// 已封装的批次与 `proto/amai/v1/ingest.proto` 的相互转换（编码规则见 `ProtobufWire.swift`）。
+// 已封装的批次与 `src/proto/amai/v1/ingest.proto` 的相互转换（编码规则见 `ProtobufWire.swift`）。
 //
 // 对应关系：每个 Swift 字段对应一个契约字段，例外是只在本机有意义的 `SealedSurface.local` 与 `SealedText.withheld`
 //（编码时丢掉，解码得到默认值）。图像本体不在消息里：契约只带 `ImageRef`（内容哈希、格式、尺寸、脱敏信息、像素摘要），

@@ -10,7 +10,7 @@ import Testing
 private typealias Measurement = AmaiBenchmark.Measurement
 
 private let repository = URL(fileURLWithPath: #filePath)
-    .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+    .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
 
 private func temporary() -> URL {
     FileManager.default.temporaryDirectory.appendingPathComponent("amai-bench-test-\(UUID().uuidString)", isDirectory: true)

@@ -5,9 +5,9 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/Penrose0v0/Amai/host/internal/auth"
-	"github.com/Penrose0v0/Amai/host/internal/secrets"
-	"github.com/Penrose0v0/Amai/host/internal/transport"
+	"github.com/Penrose0v0/Amai/src/hub/internal/auth"
+	"github.com/Penrose0v0/Amai/src/hub/internal/secrets"
+	"github.com/Penrose0v0/Amai/src/hub/internal/transport"
 )
 
 // 接管时把同机 App 钥匙串里的凭据搬进 Host 的凭据存储（docs/host-client-architecture.md §8.4 第 4 步）。

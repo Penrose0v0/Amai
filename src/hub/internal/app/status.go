@@ -5,8 +5,8 @@ import (
 	"errors"
 	"time"
 
-	"github.com/Penrose0v0/Amai/host/internal/backup"
-	"github.com/Penrose0v0/Amai/host/internal/jobs"
+	"github.com/Penrose0v0/Amai/src/hub/internal/backup"
+	"github.com/Penrose0v0/Amai/src/hub/internal/jobs"
 )
 
 // Status 是不含内容的诊断状态（doctor 打印它）：只有标识、序号、数量、时间与版本。

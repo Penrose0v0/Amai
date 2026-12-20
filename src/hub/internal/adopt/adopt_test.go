@@ -16,8 +16,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Penrose0v0/Amai/host/internal/domain"
-	"github.com/Penrose0v0/Amai/host/internal/store"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/store"
 )
 
 // 接管与回滚的测试只用合成数据：internal/store/testdata 里两份由 `amai-agent synth` 生成、GRDB 创建的数据库

@@ -7,9 +7,9 @@ import (
 	"os"
 	"testing"
 
-	"github.com/Penrose0v0/Amai/host/internal/blob"
-	"github.com/Penrose0v0/Amai/host/internal/blob/blobtest"
-	"github.com/Penrose0v0/Amai/host/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/blob"
+	"github.com/Penrose0v0/Amai/src/hub/internal/blob/blobtest"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 )
 
 // MARK: ImageAccessTests（ImageStoreTests.swift）

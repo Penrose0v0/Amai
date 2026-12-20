@@ -10,7 +10,7 @@ import (
 	"golang.org/x/text/language"
 	"golang.org/x/text/unicode/norm"
 
-	"github.com/Penrose0v0/Amai/host/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 )
 
 // 人物（ADR-0016）：记忆系统里的一级对象。一个人有稳定的标识（UUID）、显示名称、别名与结构化属性；

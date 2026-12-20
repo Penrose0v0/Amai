@@ -1,4 +1,4 @@
-// Package clienttest 是各模型客户端的测试共用的部分：读取 spec/llm 的参照向量、脚本化的假服务端、
+// Package clienttest 是各模型客户端的测试共用的部分：读取 testdata/spec/llm 的参照向量、脚本化的假服务端、
 // 与原生循环配合的端到端场景。只用于测试。
 package clienttest
 
@@ -12,10 +12,10 @@ import (
 	"strconv"
 	"testing"
 
-	"github.com/Penrose0v0/Amai/host/internal/llm"
+	"github.com/Penrose0v0/Amai/src/hub/internal/llm"
 )
 
-// specDir 找到仓库根目录下的 spec/llm（测试的工作目录是包目录，往上找）。
+// specDir 找到 Hub 模块里的 testdata/spec/llm（测试的工作目录是包目录，往上找）。
 func specDir(t testing.TB) string {
 	t.Helper()
 	dir, err := os.Getwd()
@@ -23,19 +23,19 @@ func specDir(t testing.TB) string {
 		t.Fatal(err)
 	}
 	for {
-		candidate := filepath.Join(dir, "spec", "llm")
+		candidate := filepath.Join(dir, "testdata", "spec", "llm")
 		if info, err := os.Stat(candidate); err == nil && info.IsDir() {
 			return candidate
 		}
 		parent := filepath.Dir(dir)
 		if parent == dir {
-			t.Fatal("spec/llm not found above the working directory")
+			t.Fatal("testdata/spec/llm not found above the working directory")
 		}
 		dir = parent
 	}
 }
 
-// Vectors 读取 spec/llm/<name>（每行一个 JSON 对象）。
+// Vectors 读取 testdata/spec/llm/<name>（每行一个 JSON 对象）。
 func Vectors[T any](t testing.TB, name string) []T {
 	t.Helper()
 	file, err := os.Open(filepath.Join(specDir(t), name))
@@ -65,7 +65,7 @@ func Vectors[T any](t testing.TB, name string) []T {
 	return cases
 }
 
-// RequestJSON 是 ChatRequest 在 spec/llm/bodies.jsonl 里的 JSON 表示（原由 spec/llm/gen/main.swift 写出；生成器已随 Swift 后端移除（最后能重新生成的提交是 171ff95），向量现在是冻结的参照）。
+// RequestJSON 是 ChatRequest 在 testdata/spec/llm/bodies.jsonl 里的 JSON 表示（原由 testdata/spec/llm/gen/main.swift 写出；生成器已随 Swift 后端移除（最后能重新生成的提交是 171ff95），向量现在是冻结的参照）。
 type RequestJSON struct {
 	System string `json:"system"`
 	Tools  []struct {
@@ -106,7 +106,7 @@ func (r RequestJSON) Request() llm.Request {
 	return request
 }
 
-// BodyCase 是 spec/llm/bodies.jsonl 的一行：一个 ChatRequest 与 Swift 为三家接口各自构造的请求体。
+// BodyCase 是 testdata/spec/llm/bodies.jsonl 的一行：一个 ChatRequest 与 Swift 为三家接口各自构造的请求体。
 type BodyCase struct {
 	Name string `json:"name"`
 	In   struct {
@@ -163,7 +163,7 @@ type EventJSON struct {
 	Finished      *UsageJSON    `json:"finished,omitempty"`
 }
 
-// StreamCase 是 spec/llm/streams.jsonl 的一行：一串 SSE 的 data 内容，与 Swift 的解析器给出的结局。
+// StreamCase 是 testdata/spec/llm/streams.jsonl 的一行：一串 SSE 的 data 内容，与 Swift 的解析器给出的结局。
 type StreamCase struct {
 	Name     string   `json:"name"`
 	Provider string   `json:"provider"`

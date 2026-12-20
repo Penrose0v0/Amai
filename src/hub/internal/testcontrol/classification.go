@@ -10,17 +10,17 @@ import (
 
 	"connectrpc.com/connect"
 
-	"github.com/Penrose0v0/Amai/host/internal/domain"
-	"github.com/Penrose0v0/Amai/host/internal/privacy"
-	"github.com/Penrose0v0/Amai/host/internal/store"
-	tcv1 "github.com/Penrose0v0/Amai/host/internal/testcontrol/gen/amai/v1"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/privacy"
+	"github.com/Penrose0v0/Amai/src/hub/internal/store"
+	tcv1 "github.com/Penrose0v0/Amai/src/hub/internal/testcontrol/gen/amai/v1"
 )
 
 // 隐私分类的测试入口：E11 的批处理驱动与分类器的解析。与进程内驱动（InProcessSUT.classification / drainClassificationQueue）对应：
 //
 //	进程内驱动                                                   这里
 //	MemoryEngineClassifierFactory.make(claudeCode, <模型>)        privacy.MakeClassifier(EngineClaudeCode, <模型>)：同一个记忆模型的分类器，按顺序输出，经外发闸门
-//	PrivacyClassificationWorker.runOnce（E11 的评测设置）          drainOnce：同样的取数、复用、组批、写回与退避（host/internal/privacy 的 Pack / Apply）
+//	PrivacyClassificationWorker.runOnce（E11 的评测设置）          drainOnce：同样的取数、复用、组批、写回与退避（internal/privacy 的 Pack / Apply）
 //	反复 runOnce 到没有可做的为止                                 DrainClassificationQueue
 //
 // Swift 的后台批处理（PrivacyClassificationWorker）从 2026-11-27 起不在 App 里运行，Host 也没有移植它的循环（privacy/apply.go 的说明）；

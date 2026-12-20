@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Penrose0v0/Amai/host/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 )
 
 // 人物档案的合并（ADR-0016，不变式 50）。对应 AmaiDatabase+PersonMerge.swift（removePeopleSchema 不移植）。

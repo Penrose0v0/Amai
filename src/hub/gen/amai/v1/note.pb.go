@@ -738,7 +738,7 @@ const file_amai_v1_note_proto_rawDesc = "" +
 	"UpdateNote\x12\x1a.amai.v1.UpdateNoteRequest\x1a\x1b.amai.v1.UpdateNoteResponse\x12E\n" +
 	"\n" +
 	"DeleteNote\x12\x1a.amai.v1.DeleteNoteRequest\x1a\x1b.amai.v1.DeleteNoteResponse\x12Q\n" +
-	"\x0eSetNotePrivacy\x12\x1e.amai.v1.SetNotePrivacyRequest\x1a\x1f.amai.v1.SetNotePrivacyResponseB4Z2github.com/Penrose0v0/Amai/host/gen/amai/v1;amaiv1b\x06proto3"
+	"\x0eSetNotePrivacy\x12\x1e.amai.v1.SetNotePrivacyRequest\x1a\x1f.amai.v1.SetNotePrivacyResponseB7Z5github.com/Penrose0v0/Amai/src/hub/gen/amai/v1;amaiv1b\x06proto3"
 
 var (
 	file_amai_v1_note_proto_rawDescOnce sync.Once

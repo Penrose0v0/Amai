@@ -9,7 +9,7 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/Penrose0v0/Amai/host/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 )
 
 // 生命周期里属于感知数据的部分（对应 AmaiDatabase+Lifecycle.swift 的"删除与保留期限"一节）。

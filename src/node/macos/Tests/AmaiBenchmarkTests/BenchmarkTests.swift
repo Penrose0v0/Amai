@@ -3,7 +3,7 @@ import Testing
 @testable import AmaiBenchmark
 
 private let repository = URL(fileURLWithPath: #filePath)
-    .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+    .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
 
 @Suite("Benchmark text metrics")
 struct BenchmarkMetricTests {

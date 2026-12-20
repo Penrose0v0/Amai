@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	amaiv1 "github.com/Penrose0v0/Amai/host/gen/amai/v1"
+	amaiv1 "github.com/Penrose0v0/Amai/src/hub/gen/amai/v1"
 )
 
 // GetStatus 的引擎可用性与运行计数来自装配方的报告；没有报告时不设置。

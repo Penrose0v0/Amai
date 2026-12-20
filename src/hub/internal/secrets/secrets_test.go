@@ -14,7 +14,7 @@ import (
 
 	"github.com/zalando/go-keyring"
 
-	"github.com/Penrose0v0/Amai/host/internal/secrets"
+	"github.com/Penrose0v0/Amai/src/hub/internal/secrets"
 )
 
 // 钥匙串的测试只用独立的测试服务名（随机前缀 `com.amai.tests.<随机>`），绝不读写真实条目。

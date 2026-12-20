@@ -12,7 +12,7 @@
 // 与 Swift 相比架构上只有一处变化（docs/host-client-architecture.md §4.7、§5.8）：助手拆成两半。
 // Client 负责热键、面板、读焦点 / 选区 / 屏幕文字 / 截图，并在设备上完成凭据脱敏与外发截图的涂黑；
 // 这个包（在 Host 上）负责其余全部。所以这里没有 LiveContextReading 的实现，屏幕上下文是请求的一部分（ScreenContext）。
-// 检索机制、参数与进入模型上下文的每一个字符串都与 Swift 相同（spec/assistant 的参照向量逐字节核对）。
+// 检索机制、参数与进入模型上下文的每一个字符串都与 Swift 相同（testdata/spec/assistant 的参照向量逐字节核对）。
 //
 // 日志（log/slog）只有数量、耗时与错误的类型名，不含问题、回答、屏幕文字与记忆。
 package assistant
@@ -22,8 +22,8 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/Penrose0v0/Amai/host/internal/llm"
-	"github.com/Penrose0v0/Amai/host/internal/retrieval"
+	"github.com/Penrose0v0/Amai/src/hub/internal/llm"
+	"github.com/Penrose0v0/Amai/src/hub/internal/retrieval"
 )
 
 // 内容类型在日志里的固定占位：误把它们传给 slog 也不会泄漏内容。

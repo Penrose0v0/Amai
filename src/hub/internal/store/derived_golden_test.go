@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Penrose0v0/Amai/host/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 )
 
 // 与 Swift 产物的差分：testdata/grdb-people 是 Swift（amai-agent synth --scenario people）写下的 15 条记忆；
