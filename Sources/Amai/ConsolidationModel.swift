@@ -2,7 +2,7 @@ import AmaiModels
 import AmaiCore
 import Foundation
 
-/// 记忆模型来源的界面文字（配置本身在 AmaiCloud；类型名里的 Consolidation 来自旧架构的"记忆整理"，为兼容配置文件保留）。
+/// 记忆模型来源的界面文字（配置本身在 AmaiModels；类型名里的 Consolidation 来自旧架构的"记忆整理"，为兼容配置文件保留）。
 /// 内置的本地模型已经移除（`.local` 只剩在旧配置里，读作未配置）；本机运行的模型经 OpenAI 兼容接口接入。
 extension ConsolidationModelConfiguration.Mode {
     /// 界面上可选的来源。

@@ -35,11 +35,6 @@ public enum MemorySchema {
         }
     }
 
-    /// 系统生成的一级标题（任一语言，以及 Schema v1 初版使用的英文名）。
-    public static func isGeneratedTitle(_ title: String, for category: MemoryCategory) -> Bool {
-        title == category.displayName || MemoryLanguage.allCases.contains { self.title(for: category, language: $0) == title }
-    }
-
     // MARK: - 变更记录
 
     /// 系统区块中记录撤下与更新前内容的小节，不属于当前有效的记忆。
@@ -47,11 +42,6 @@ public enum MemorySchema {
 
     public static func historySection(_ lang: MemoryLanguage) -> String {
         lang.pick("变更记录", "Change history", "変更履歴")
-    }
-
-    public static func isHistory(_ section: String?) -> Bool {
-        guard let section else { return false }
-        return MemoryLanguage.allCases.contains { historySection($0) == section }
     }
 
     // MARK: - 推荐小节

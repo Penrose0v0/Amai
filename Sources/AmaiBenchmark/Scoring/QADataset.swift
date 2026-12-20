@@ -205,23 +205,6 @@ public enum QAText {
         String(normalize(text).prefix(fingerprintLength))
     }
 
-    /// 两段文字（已归一化）的最长公共子串长度。
-    public static func longestCommonSubstring(_ a: String, _ b: String) -> Int {
-        let x = Array(a), y = Array(b)
-        guard !x.isEmpty, !y.isEmpty else { return 0 }
-        var previous = [Int](repeating: 0, count: y.count + 1)
-        var best = 0
-        for i in 1...x.count {
-            var current = [Int](repeating: 0, count: y.count + 1)
-            for j in 1...y.count where x[i - 1] == y[j - 1] {
-                current[j] = previous[j - 1] + 1
-                best = max(best, current[j])
-            }
-            previous = current
-        }
-        return best
-    }
-
     /// 回答主要用的是哪种文字：ja（含假名）、zh（汉字为主）、en（拉丁字母为主）。
     /// 只用于跨语言题"是否用提问的语言回答"的统计，不参与评分。
     public static func script(of text: String) -> String {
@@ -244,19 +227,4 @@ public enum QAText {
     }
 
     public static func sha256(_ text: String) -> String { sha256(Data(text.utf8)) }
-}
-
-/// 可复现的伪随机数（SplitMix64）：同一个种子、同一份记忆副本得到同一组抽样。
-public struct QARandom: RandomNumberGenerator, Sendable {
-    private var state: UInt64
-
-    public init(seed: UInt64) { state = seed }
-
-    public mutating func next() -> UInt64 {
-        state &+= 0x9E37_79B9_7F4A_7C15
-        var z = state
-        z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
-        z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
-        return z ^ (z >> 31)
-    }
 }

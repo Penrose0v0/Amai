@@ -4,7 +4,7 @@ import Foundation
 /// 一个阶段的资源消耗。各阶段在同一个进程里**顺序**运行，所以按阶段切开的进程级读数可以归到那一层；
 /// 进程外的消耗（Claude Code 的子进程、云端模型）不在其中，单独说明。
 ///
-/// 这些字段量的是**评测进程自己**（进程内驱动下被测代码就在这个进程里）。被测系统在另一个进程里时，
+/// 这些字段量的是**评测进程自己**（感知在这个进程里）。被测系统在另一个进程里，
 /// 它那一侧的读数在 `host` 里，两个进程合起来的内存在 `combined…` 里。
 public struct StageResources: Codable, Sendable, Equatable {
     public var stage: String

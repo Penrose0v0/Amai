@@ -113,7 +113,7 @@ public enum SUTLevel {
 
 /// 建一个被测的数据库。
 public struct SUTStoreSpec: Codable, Sendable {
-    /// 主数据库目录；nil 表示用完即弃的库（进程内驱动是内存数据库）。
+    /// 主数据库目录；nil 表示用完即弃的库（评测的临时目录）。
     public var directory: URL?
     /// 入库时写下的来源标记；nil 用产品的默认值。
     public var ingestOrigin: String?
@@ -330,8 +330,7 @@ public struct SUTGenerationPlanRequest: Codable, Sendable {
 
 public struct SUTGenerationRequest: Codable, Sendable {
     public var window: SUTGenerationWindow
-    /// 这次运行时模拟的"现在"。进程内驱动不用它（`MemoryGenerationTask` 没有这个入参，写入的时间戳取真实时间）；
-    /// 经协议的驱动把它交给 Host。
+    /// 这次运行时模拟的"现在"，交给 Host。
     public var now: Date
     public var engine: GenerationEngine
     /// `en` 或 `zh-Hans`。

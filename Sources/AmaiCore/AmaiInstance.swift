@@ -8,7 +8,7 @@ import Foundation
 ///
 /// 变体从哪里来（第一个给出合法值的为准）：
 /// 1. 本进程所在的 App 包的 Info.plist 里的 `AmaiInstanceVariant`（`scripts/bundle.sh` 写入；正式包没有这个键）。
-///    包里的辅助程序（`amai-mcp`、`amai-inference`）在 `Contents/MacOS` 里，按自己的可执行文件路径（解析符号链接）找到同一份 Info.plist，
+///    包里的辅助程序（`amai-mcp`、`amai-host`）在 `Contents/MacOS` 里，按自己的可执行文件路径（解析符号链接）找到同一份 Info.plist，
 ///    所以外部客户端直接启动的 `amai-mcp` 也属于它所在的包。
 /// 2. 环境变量 `AMAI_INSTANCE`（`official` / `dev`）：App 启动子进程时传下去；不在任何包里的命令行工具与测试也可以用它。
 /// 3. 都没有时是正式变体。
@@ -46,7 +46,7 @@ public struct AmaiInstance: Sendable, Equatable, CustomStringConvertible {
         }
     }
 
-    /// 偏好域（`hostReadPath` 等开关在这里）。不在 App 进程里的 `amai-mcp` 按它读 App 的设置。
+    /// 偏好域。不在 App 进程里的 `amai-mcp` 按它读 App 的设置。
     public var defaultsDomain: String { bundleIdentifier }
 
     /// 界面上的名字（包的 CFBundleName / CFBundleDisplayName）。

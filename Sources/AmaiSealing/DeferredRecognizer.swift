@@ -8,7 +8,7 @@ import Foundation
 /// 那些窗口的感知数据已经入库（应用、标题、窗口几何、辅助功能内容都在），`ocr_state = deferred`。这里按时间顺序取出
 /// 等待中的记录，从**旧原始缓冲里同一时刻的那一帧整屏画面**（采集时本来就写进去的，不是新存的图像）读出、裁出窗口的范围、
 /// 识别文字，经 `Sealer.sealRecognition` 走与正常批次完全相同的脱敏 → L4 检测，再以已封装的补写（`RecognitionCompletion`）
-/// 交给 `RecognitionCompletionSink`（进程内是 Bridge，它入库），把文字挂到那条感知数据上。
+/// 交给 `RecognitionCompletionSink`（发件箱，再上报给 Hub），把文字挂到那条感知数据上。
 /// 画面指纹没变的连续批次共用一次识别（`DeferredRecognitionTask.targets`）。
 ///
 /// 代价与边界（如实）：
@@ -29,7 +29,7 @@ public actor DeferredRecognizer {
         public var ocr: any TextRecognizer
         /// 补写交到哪里（取出等待中的任务、推迟、补写、附图）。这是它与存储之间唯一的接口。
         public var sink: any RecognitionCompletionSink
-        /// 补写的封装规则：必须与这些感知数据入库时用的相同（进程内取 `ObservationBridge.sealer`）。
+        /// 补写的封装规则：必须与这些感知数据入库时用的相同。
         public var sealer: Sealer
         public var clock: any AmaiClock
         /// 返回 false 时这一轮不做（省电档、用户正在用助手）。与 `LegacySpoolFeeder` 共用同一个判断。

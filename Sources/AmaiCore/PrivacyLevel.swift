@@ -195,10 +195,4 @@ extension PrivacyBasis {
         if case .auto(let version) = self { return version.hasPrefix("l4-") }
         return false
     }
-
-    /// 这个等级是否由模型给出。模型只能做首次分类与升级，不能降级（2026-11-27 确认）：降级由用户操作。
-    public var isModel: Bool {
-        if case .auto(let version) = self { return version.hasPrefix("llm:") }
-        return false
-    }
 }

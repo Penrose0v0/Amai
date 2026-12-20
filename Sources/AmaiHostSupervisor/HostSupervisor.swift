@@ -31,7 +31,7 @@ public actor HostSupervisor {
         case missingExecutable(String)
         /// 接管失败（数据库保持接管前的状态）。detail 是 amai-host 给出的说明（没有内容）。
         case adoption(String)
-        /// 数据库正被其他进程使用（另一个 Amai、进程内模式的 amai-mcp）。
+        /// 数据库正被其他进程使用（另一个 Amai，或旧版本进程内模式的 amai-mcp）。
         case databaseInUse
         /// 有 Amai v0.2.x 的旧数据还没迁移（`adoption run` 退出码 4）：要先装 v0.3.x 在应用内迁移。什么都没有改动。
         case legacyData

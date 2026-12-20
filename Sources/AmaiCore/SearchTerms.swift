@@ -160,11 +160,4 @@ public enum SearchTerms {
         "what", "when", "where", "which", "who", "whom", "why", "how", "can", "could", "would", "should",
         "will", "any", "some", "there", "not", "no", "so", "if", "than", "then", "tell", "please", "much", "many",
     ]
-
-    /// 两段文字的相似度（词集合的 Jaccard），用于结果去重。
-    public static func jaccard(_ a: Set<String>, _ b: Set<String>) -> Double {
-        if a.isEmpty && b.isEmpty { return 1 }
-        let union = a.union(b).count
-        return union == 0 ? 0 : Double(a.intersection(b).count) / Double(union)
-    }
 }

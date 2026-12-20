@@ -163,24 +163,6 @@ public struct DeferredOCRWrite: Sendable, Equatable {
     }
 }
 
-/// 事后识别的结果，填给一条待识别的感知数据。文字已经脱敏、做过 L4 检测（与 `ObservationWrite` 相同的要求）。
-public struct DeferredTextWrite: Sendable, Equatable {
-    public var observationId: String
-    /// fresh | empty | failed:<原因> | skipped:<原因>
-    public var ocrState: String
-    public var blocks: [BlockWrite]?
-    public var redactionCount: Int
-    public var truncated: Bool
-
-    public init(observationId: String, ocrState: String, blocks: [BlockWrite]? = nil, redactionCount: Int = 0, truncated: Bool = false) {
-        self.observationId = observationId
-        self.ocrState = ocrState
-        self.blocks = blocks
-        self.redactionCount = redactionCount
-        self.truncated = truncated
-    }
-}
-
 public struct CaptureWrite: Sendable, Equatable {
     public var id: String
     public var wallTime: Date
@@ -380,19 +362,6 @@ public struct ObservationDetail: Sendable, Equatable, Identifiable {
     public var axText: String? {
         axBlocks.isEmpty ? nil : axBlocks.map(\.text).joined(separator: "\n")
     }
-}
-
-/// 待重新做本地 L4 检测的内容块。
-public struct BlockForClassification: Sendable, Equatable {
-    public let id: Int64
-    public let text: String
-    public let context: PrivacyContext
-}
-
-/// 待重新做本地 L4 检测的窗口标题。
-public struct ContextForClassification: Sendable, Equatable {
-    public let id: Int64
-    public let context: PrivacyContext
 }
 
 public struct AccessGrant: Sendable, Equatable {

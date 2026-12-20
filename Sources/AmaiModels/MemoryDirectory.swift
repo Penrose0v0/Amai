@@ -68,11 +68,6 @@ public enum MemoryDirectory {
 
     public static let directories: [String] = [dailyDirectory]
 
-    /// `daily/YYYY-MM-DD.md`，按给定时区取日期。
-    public static func dailyFile(for date: Date, timeZone: TimeZone) -> String {
-        "\(dailyDirectory)/\(dayName(for: date, timeZone: timeZone)).md"
-    }
-
     public static func dayName(for date: Date, timeZone: TimeZone) -> String {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
@@ -89,16 +84,6 @@ public enum MemoryDirectory {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
         return calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2]))
-    }
-
-    /// 默认记忆根目录（2026-10-20 用户确认）：`~/.amai/memory`，可在配置中修改。开发变体是 `~/.amai-dev/memory`（`AmaiInstance`）。
-    /// iOS 没有用户主目录，记忆放在 App 自己的 Application Support 里（与其他设备上的记忆相互独立）。
-    public static var defaultRootURL: URL {
-        #if os(macOS)
-        URL(fileURLWithPath: (AmaiInstance.current.defaultMemoryRootPath as NSString).expandingTildeInPath, isDirectory: true)
-        #else
-        URL.applicationSupportDirectory.appendingPathComponent("Amai/memory", isDirectory: true)
-        #endif
     }
 
     /// 创建目录结构，不创建任何文件。文件在首次需要写入时才生成。

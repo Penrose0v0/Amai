@@ -39,11 +39,6 @@ public struct OCRResult: Sendable, Equatable {
     }
 
     public var text: String { lines.map(\.text).joined(separator: "\n") }
-
-    public var meanConfidence: Double {
-        guard !lines.isEmpty else { return 0 }
-        return lines.map { Double($0.confidence) }.reduce(0, +) / Double(lines.count)
-    }
 }
 
 public protocol TextRecognizer: Sendable {

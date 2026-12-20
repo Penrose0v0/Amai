@@ -2,7 +2,7 @@ import AmaiModels
 import Foundation
 import Observation
 
-/// 导出：Markdown（`MemoryExporter`，被外部改过的文件不覆盖、如实列出冲突）与 JSON（`MemoryJSONExporter`）。
+/// 导出：Markdown（Hub 渲染、App 写文件，被外部改过的文件不覆盖、如实列出冲突，见 `HostExport`）与 JSON。
 ///
 /// 导出只读主数据库、只写用户选择的本地目录，不经过任何外发。导出不是编辑：切换之前的只读预览里也可以导出，
 /// 界面会说明导出的是导入后的预览。

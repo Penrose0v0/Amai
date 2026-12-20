@@ -5,7 +5,7 @@ import CoreText
 import Foundation
 
 // 把场景喂给**正式的**窗口级采集：`CaptureTriggerLoop`（事件触发与调度）→ `ScreenCapturer`（窗口清单、窗口级排除、
-// 变化检测、逐窗口 Apple Vision 识别、辅助功能预算）→ `WindowBatchIngest` / `ObservationBridge` → 主数据库。
+// 变化检测、逐窗口 Apple Vision 识别、辅助功能预算）→ 封装 → 被测系统（Hub 的入库）。
 //
 // 模拟的只有操作系统这一侧：时钟、屏幕画面（按场景画出来的窗口）、窗口清单、输入事件计数、辅助功能读到的节点、
 // 锁屏 / 安全输入 / 电源状态。装配方式与 `PerceptionCoordinator` 相同（同样的默认参数）。
@@ -323,7 +323,7 @@ actor RecordingBatchSink: CaptureBatchSink {
     func receive(_ batch: CaptureBatch) async throws {
         let started = DispatchTime.now().uptimeNanoseconds
         let receipt = try await submit(batch)
-        // 被测系统报告了自己的处理耗时就用它；没有报告时用往返耗时（进程内驱动：与改造之前量的是同一段）。
+        // 被测系统报告了自己的处理耗时就用它；没有报告时用往返耗时。
         let ms = receipt.serverMilliseconds ?? Double(DispatchTime.now().uptimeNanoseconds - started) / 1_000_000
         records.append(BatchRecord(
             id: batch.id.uuidString, time: batch.wallTime, trigger: batch.trigger.kind.rawValue, skipReason: batch.skipReason,

@@ -3,7 +3,7 @@ import AmaiHostClient
 import AmaiSealing
 import Foundation
 
-/// 阶段 5 经 Host 的采集入库（开关 `hostReadPath` 打开时）：封装 → 发件箱 → 上传器 → `IngestService`。本机主数据库不写感知数据。
+/// 经 Host 的采集入库：封装 → 发件箱 → 上传器 → `IngestService`。设备上没有主数据库。
 ///
 /// - `batches`：交给感知层的批次接收方（`CaptureBatchSink`）。
 /// - `recognitions`：事后识别的接收方（`RecognitionCompletionSink`，等待中的任务在发件箱里）。

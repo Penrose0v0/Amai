@@ -2,10 +2,9 @@ import enum AmaiCore.AccessPrincipal
 import AmaiHostClient
 import Foundation
 
-/// 对外 MCP 客户端的令牌（开关 hostReadPath 打开时，docs/host-client-architecture.md §8.7）。
+/// 对外 MCP 客户端的令牌（docs/host-client-architecture.md §8.7）。
 ///
-/// 开关关闭时，外部客户端里配置的 `amai-mcp --client <名称>` 在进程内读主数据库，权限只看授权表里的 `external:mcp:<名称>`。
-/// 开关打开时 `amai-mcp` 是 Host 的薄转发，要一个令牌，令牌决定主体 `external:mcp:<名称>`（权限隔离仍由授权表执行）。
+/// `amai-mcp` 是 Host 的薄转发，要一个令牌，令牌决定主体 `external:mcp:<名称>`（权限隔离仍由授权表执行）。
 /// 用户在隐私设置页上的操作不变：给一个 MCP 客户端加授权时，这里经 Host 的管理端点为它签发令牌，写到 `amai-mcp` 约定的位置
 /// `<Host 数据目录>/mcp-tokens/<名称>.token`（目录 0700，文件 0600）；撤销它的最后一条授权时吊销 Host 上它的令牌并删掉文件。
 public struct HostMCPTokens: Sendable {

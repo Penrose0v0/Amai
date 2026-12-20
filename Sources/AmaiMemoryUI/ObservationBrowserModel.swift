@@ -8,8 +8,8 @@ import Observation
 
 /// 感知数据窗口用到的存储操作。界面以用户本人的身份读取（`AccessPrincipal.owner`），调整的等级一律记为用户设定。
 ///
-/// 用闭包而不是直接持有 `AmaiDatabase`：App 可以在删除前后接上自己的步骤（丢掉供数流程里沿用的识别结果、
-/// 联动删除派生内容），数据库没打开时可以换成 `unavailable`，测试里可以换成会失败的实现。
+/// 用闭包而不是直接持有 Hub 的客户端：App 可以在删除前后接上自己的步骤（丢掉供数流程里沿用的识别结果、
+/// 联动删除派生内容），连不上 Hub 时可以换成 `unavailable`，预览与测试里可以换成内存数据或会失败的实现。
 public struct ObservationBrowserEnvironment: Sendable {
     public var search: @Sendable (ObservationQuery) async throws -> [ObservationHit]
     public var detail: @Sendable (_ id: String) async throws -> ObservationDetail?

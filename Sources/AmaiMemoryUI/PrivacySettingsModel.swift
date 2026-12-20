@@ -39,7 +39,7 @@ public struct PrivacySettingsEnvironment: Sendable {
     /// 屏幕画面（脱敏后的图像）的保留方式。只读展示：期限保存在配置文件里（经 Host 时是 Host 的设置）。
     /// 与其他设置一样在 `load()` 时读取（经 Host 时要走一次网络）。App 没有提供、或读取失败时不显示这一行。
     public var imageRetention: (@Sendable () async throws -> ImageRetention)?
-    /// Host 的定时备份（开关 `hostReadPath` 打开时由 Host 提供；v0.3.x 的进程内实现没有定时备份，为 nil 时不显示）。
+    /// Host 的定时备份（由 Host 提供；预览里没有，为 nil 时不显示）。
     public var scheduledBackup: ScheduledBackupAccess?
 
     /// Host 的定时备份设置（生效的取值）。
@@ -312,7 +312,7 @@ public final class PrivacySettingsModel {
     /// 屏幕画面的保留方式（只读）。读到之前、App 没有提供或读取失败时为 nil。
     public private(set) var imageRetention: PrivacySettingsEnvironment.ImageRetention?
 
-    /// Host 的定时备份；App 没有提供（开关 `hostReadPath` 关闭）时为 nil，界面不显示这一段。
+    /// Host 的定时备份；App 没有提供（预览）时为 nil，界面不显示这一段。
     public private(set) var scheduledBackup: ScheduledBackupPhase?
     public private(set) var scheduledBackupError: String?
 

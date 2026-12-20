@@ -56,11 +56,6 @@ public struct AssistantAccess: Sendable, Equatable {
         MemoryCategory.topicNames.filter { ceilings[.memory($0)] != nil }
     }
 
-    public var grantsActivity: Bool { ceilings[.activity] != nil }
-
-    /// 是否有任何范围开放到了 L2。
-    public var grantsSensitive: Bool { ceilings.values.contains { $0 > PrivacyLevel.defaultExternalCeiling } }
-
     /// 与 `other` 相比，是否有范围新开放或上限变高（云端助手要据此重新确认发送范围）。
     public func widens(from other: AssistantAccess) -> Bool {
         ceilings.contains { scope, level in other.ceilings[scope].map { level > $0 } ?? true }

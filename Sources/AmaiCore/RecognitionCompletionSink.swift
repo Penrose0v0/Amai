@@ -65,7 +65,7 @@ public struct DeferredCompletionOutcome: Sendable, Equatable {
     public init() {}
 }
 
-/// 事后识别的结果交到哪里。进程内由 Bridge 实现（入库并记统计），今后是发往 Host 的上报。
+/// 事后识别的结果交到哪里：发件箱（`OutboxRecognitionSink`），再上报给 Hub。
 public protocol RecognitionCompletionSink: Sendable {
     /// 现在可以做的事后识别任务，按时间从早到晚。还在重试等待期的不返回。
     func pendingRecognitions(now: Date, limit: Int) async throws -> [DeferredRecognitionTask]

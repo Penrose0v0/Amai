@@ -33,7 +33,7 @@ struct ChatItem: Identifiable, Equatable {
 }
 
 /// 聊天面板的状态（移植自 Eira 的 ChatViewModel）：消息列表、输入、流式生成、会话的新建 / 切换 / 删除。
-/// 生成由 `AssistantSession` 完成，这里只把事件流变成界面状态，并把用户看到的内容存进会话记录。
+/// 生成由 Hub 的助手完成（`HostAssistantSession`），这里只把事件流变成界面状态，并把用户看到的内容存进会话记录。
 @MainActor
 @Observable
 final class ChatViewModel {

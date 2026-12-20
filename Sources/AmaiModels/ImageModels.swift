@@ -2,52 +2,7 @@ import AmaiCore
 import CoreGraphics
 import Foundation
 
-// MARK: - 写入
-
-/// 一张**已经过永久脱敏**的图像——主数据库只接受这个类型（方案 §4.10，ADR-0015）。
-///
-/// 没有公开的构造器：唯一的入口是 `alreadyRedacted(_:state:version:maskedRegions:)`，名字就是调用方作出的声明。
-/// 采集路径改为已编码的 `EncodedImage`（AmaiCore，由 AmaiSealing 的 `ImageSealing` 产出，经 `attachImage(_: EncodedImage, to:)` 入库）；
-/// 这个类型留给回扫（`replaceImage`）与合成数据，由 `AmaiBridge.PermanentRedaction.prepareForStorage` 产出；
-/// 代码审查时，除它之外任何出现 `alreadyRedacted(` 的地方都值得停下来看一眼：那里有人绕过了脱敏。
-public struct RedactedImage: Sendable {
-    /// 与已封装批次里的图像共用同一组取值（`ImageRedactionState`，在 AmaiCore）。
-    public typealias State = ImageRedactionState
-
-    public let image: CGImage
-    public let state: State
-    /// 做这次脱敏的规则版本。规则升级后，存储按它找出需要回扫补遮挡的旧图像。
-    public let redactionVersion: Int
-    /// 涂黑了几处。只是数量。
-    public let maskedRegions: Int
-
-    private init(image: CGImage, state: State, redactionVersion: Int, maskedRegions: Int) {
-        self.image = image
-        self.state = state
-        self.redactionVersion = redactionVersion
-        self.maskedRegions = maskedRegions
-    }
-
-    /// 声明这张图已经做完永久脱敏。**调用者对这句话负责**：传进来的像素会原样落盘。
-    public static func alreadyRedacted(_ image: CGImage, state: State, version: Int, maskedRegions: Int = 0) -> RedactedImage {
-        RedactedImage(image: image, state: state, redactionVersion: version, maskedRegions: state == .masked ? max(0, maskedRegions) : 0)
-    }
-}
-
-public enum ImageAttachOutcome: Sendable, Equatable {
-    /// 写了一个新文件。
-    case stored(blobId: Int64, bytes: Int)
-    /// 同屏去重：与这个面上一张已存的图像相同，复用它，没有写文件。
-    case reused(blobId: Int64)
-    /// 这条感知数据的时间落在用户已删除的时间段内，没有写入。
-    case tombstoned
-    /// 这条感知数据不存在（没写入过，或已被删除）。
-    case observationMissing
-    /// 这条感知数据的图像已有结论（已保存、未保存或已过期），没有改动。值是当前的 `image_state`。
-    case alreadyResolved(state: String)
-    /// 这个数据库没有存放图像的目录（内存数据库）。
-    case noBlobStore
-}
+// MARK: - 错误
 
 public enum ImageStoreError: Error, Equatable, Sendable {
     /// 算不出图像的内容哈希（图像尺寸异常）。
@@ -102,65 +57,7 @@ public enum ImageUnavailable: String, Sendable, Equatable {
     case unreadable
 }
 
-// MARK: - 生命周期
-
-public struct ImagePurgeOutcome: Sendable, Equatable {
-    /// 图像被置为已过期的感知数据数。
-    public var observations = 0
-    /// 删除的图像数与它们的字节数。少于 `observations`：去重后多条感知数据共用一张图，仍被期限内的数据引用的图不删。
-    public var images = 0
-    public var bytes: Int64 = 0
-    /// 行已删除、文件却没能删掉的数量（留在待删清单里，下一次清扫再试）。
-    public var filesNotRemoved = 0
-
-    public init() {}
-}
-
-public struct BlobSweepReport: Sendable, Equatable {
-    /// 没有任何记录引用的图像文件，已删除。
-    public var orphanFiles = 0
-    /// 写到一半留下的临时文件，已删除。
-    public var staleTemporaryFiles = 0
-    /// 待删清单里的文件（行已在此前的事务里删除），已删除。
-    public var trashedFiles = 0
-    /// 记录还在、文件却不存在的图像数；记录已删除。
-    public var missingFiles = 0
-    /// 因此被改成"已过期"的感知数据数。
-    public var expiredObservations = 0
-    /// 太新、没有处理的无主文件与临时文件（可能正在写）。
-    public var recentFilesSkipped = 0
-    /// 图像目录里不是这里写的东西（名字不符合格式的文件与目录、符号链接）。**从不删除**，只计数。
-    public var unrecognizedEntries = 0
-    /// 该删却没删掉的文件数。
-    public var failedRemovals = 0
-
-    public init() {}
-}
-
-/// 一张已存图像的元数据，供规则升级后的回扫使用。
-public struct StoredImageInfo: Sendable, Equatable, Identifiable {
-    /// 稳定的图像标识（`blob.id`），不复用。
-    public let id: Int64
-    public let width: Int
-    public let height: Int
-    public let bytes: Int
-    public let format: String
-    public let redactionState: RedactedImage.State
-    public let redactionVersion: Int
-    public let firstSeen: Date
-}
-
-public enum ImageReplaceOutcome: Sendable, Equatable {
-    /// 文件已换成新的；旧文件已删除。
-    case replaced(bytes: Int)
-    /// 新图像与已存的逐像素相同：只更新了脱敏版本，没有写文件。
-    case versionUpdated
-    /// 这张图像已不存在（被删除或过期）。
-    case imageMissing
-    /// 给出的图像的脱敏版本比已存的还旧，拒绝替换。
-    case staleVersion
-    case noBlobStore
-}
+// MARK: - 时间线
 
 /// 一段时间里保存了图像的一条感知数据（时间线的缩略图与关键帧用）。只有标识与位置，图像本身仍经 `observationImage(id:as:)` 读取。
 /// 应用名与标题按访问主体过滤：看不到时为 nil。

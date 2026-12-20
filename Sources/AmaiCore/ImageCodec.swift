@@ -20,14 +20,6 @@ public enum ImageCodec {
             }
         }
 
-        /// 存储文件的扩展名。
-        package var fileExtension: String {
-            switch self {
-            case .heic: "heic"
-            case .jpeg: "jpg"
-            case .png: "png"
-            }
-        }
     }
 
     /// E4 的结论：HEIC 质量 0.3–0.5 之间解码后的可读性分不出高下，取 0.5。

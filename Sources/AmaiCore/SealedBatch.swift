@@ -302,7 +302,7 @@ public enum SealedImage: Sendable, Equatable {
 
 /// 一张**已经过永久脱敏**、编码好的图像（凭据行与密码框已涂黑；L4 的内容不在这里遮，由存储在读取时按主体遮挡）。
 ///
-/// 没有公开的成员构造器：唯一的入口是 `alreadyRedacted(...)`，名字就是调用方作出的声明（同 AmaiStore 的 `RedactedImage`）。
+/// 没有公开的成员构造器：唯一的入口是 `alreadyRedacted(...)`，名字就是调用方作出的声明。
 /// 正式路径由 AmaiSealing 的 `ImageSealing` 产出；协议解码时由收到的已封装批次声明。
 public struct EncodedImage: Sendable, Equatable {
     public let data: Data
