@@ -1,5 +1,6 @@
 import enum AmaiCore.AccessPrincipal
 import AmaiHubClient
+import struct AmaiModels.AccessGrant
 import Foundation
 
 /// 对外 MCP 客户端的令牌（docs/host-client-architecture.md §8.7）。
@@ -84,6 +85,25 @@ public struct HubMCPTokens: Sendable {
         for record in active { try await revoke(id: record.id) }
         let token = try await issue(name)
         try write(token, for: name)
+    }
+
+    /// 授权表里有授权的 MCP 客户端都要有可用的令牌（App 每次在 Hub 就绪之后做一遍）。从 v0.3.x 升级上来时，授权随主数据库一起接管，
+    /// 那时还没有令牌：不补上的话外部客户端升级之后连不上，要用户在隐私设置里重新保存一次授权。已有可用令牌的客户端不动。
+    /// 名称不合 Hub 规则的客户端（400）签发不了，跳过它，不让整步一直重试。
+    public func ensureTokens(forGrants grants: [AccessGrant]) async throws {
+        let prefix = "external:mcp:"
+        let names = Set(grants.compactMap { grant -> String? in
+            guard grant.principal.hasPrefix(prefix) else { return nil }
+            let name = String(grant.principal.dropFirst(prefix.count))
+            return name.isEmpty ? nil : name
+        })
+        for name in names.sorted() {
+            do {
+                try await ensureToken(for: name)
+            } catch let failure as Failure where failure.status == 400 {
+                continue
+            }
+        }
     }
 
     /// 吊销这个客户端在 Hub 上的全部令牌（立即生效），并删掉令牌文件。

@@ -211,6 +211,34 @@ struct HubMCPForwardingTests {
         #expect(mcp.process.terminationStatus == 2)
     }
 
+    /// 从 v0.3.x 接管过来的授权没有令牌：Hub 就绪之后的一步给每个有授权的 MCP 客户端补上令牌；已有可用令牌的不动，别的主体不签发。
+    @Test("MCP clients whose grants came over without a token get one when the hub is ready")
+    func tokensForGrantsWithoutOne() async throws {
+        let hub = try await AdoptedHub(copying: nil)
+        defer { hub.stop() }
+        let readPath = hub.readPath()
+        let tokens = HubMCPTokens(client: readPath.client, hubDataDirectory: hub.dataDirectory)
+        // 直接写授权表（与接管搬过来的授权一样，不经设置页，所以没有令牌）。
+        try await readPath.setGrant(principal: .external("mcp:carried"), scope: .memory("work"), level: .personal,
+                                    sensitiveConfirmed: false, allowsImages: false)
+        try await readPath.setGrant(principal: .external("mcp:carried"), scope: .activity, level: .personal,
+                                    sensitiveConfirmed: false, allowsImages: false)
+        try await readPath.setGrant(principal: .external("other-agent"), scope: .memory("work"), level: .shareable,
+                                    sensitiveConfirmed: false, allowsImages: false)
+        let file = tokens.file(for: "carried")
+        #expect(!FileManager.default.fileExists(atPath: file.path))
+
+        try await tokens.ensureTokens(forGrants: readPath.grants())
+        let token = try String(contentsOf: file, encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines)
+        #expect(!token.isEmpty)
+        #expect(try await tokens.records().map(\.client) == ["carried"])
+
+        // 再做一遍（下一次就绪）：令牌不变，Hub 上仍只有一个有效的令牌。
+        try await tokens.ensureTokens(forGrants: readPath.grants())
+        #expect(try String(contentsOf: file, encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines) == token)
+        #expect(try await tokens.records().filter { !$0.revoked }.count == 1)
+    }
+
     /// 开关打开时，隐私设置页里给 MCP 客户端加授权、撤销授权的操作经 Hub 签发与吊销令牌，令牌写在 amai-mcp 约定的位置。
     @Test("adding and revoking an MCP client in the privacy settings issues and revokes its hub token")
     func tokensFromTheSettingsPage() async throws {

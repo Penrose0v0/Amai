@@ -307,6 +307,7 @@ final class AppModel {
                     .init(name: Self.hubSecretsStep) { [weak self] in try await self?.importKeychainSecretsIntoHub() },
                     .init(name: Self.hubSettingsStep) { [weak self] in try await self?.loadHubSettingsMirror() },
                     .init(name: Self.hubGrantsStep) { [weak self] in try await self?.pushAssistantGrantsToHub() },
+                    .init(name: Self.hubMCPTokensStep) { [weak self] in try await self?.ensureMCPTokens() },
                 ],
                 report: { step, attempt, error, retryIn in
                     AmaiLog.logger("app").error(
@@ -825,7 +826,15 @@ final class AppModel {
         try await hubReadPath.syncAssistantGrants(configuration.assistant.memoryAccess)
     }
 
+    /// 有授权的 MCP 客户端都有令牌（`HubMCPTokens.ensureTokens`）：从 v0.3.x 接管过来的授权没有令牌。失败时由 `HubReadySync` 重试。
+    private func ensureMCPTokens() async throws {
+        guard let hubReadPath, !isMemoryPreview, let hubDataDirectory else { return }
+        let tokens = HubMCPTokens(client: hubReadPath.client, hubDataDirectory: hubDataDirectory)
+        try await tokens.ensureTokens(forGrants: hubReadPath.grants())
+    }
+
     static let hubSecretsStep = "keychain-import"
+    static let hubMCPTokensStep = "mcp-tokens"
     static let hubSettingsStep = "settings-mirror"
     static let hubGrantsStep = "assistant-grants"
 
