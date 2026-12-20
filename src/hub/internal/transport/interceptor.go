@@ -106,7 +106,7 @@ func checkProtocolVersion(header http.Header) *connect.Error {
 		return connect.NewError(connect.CodeInvalidArgument, errors.New("the "+ProtocolVersionHeader+" header is not a protocol version"))
 	}
 	if version < MinClientProtocolVersion {
-		// Client 应继续本地采集与缓冲，暂停上传并提示升级。
+		// Node 应继续本地采集与缓冲，暂停上传并提示升级。
 		return connect.NewError(connect.CodeFailedPrecondition, errors.New("the client protocol version is no longer accepted; upgrade the client"))
 	}
 	return nil
@@ -186,7 +186,7 @@ func (i *interceptor) WrapUnary(next connect.UnaryFunc) connect.UnaryFunc {
 		}()
 
 		anonymous := anonymousProcedures[procedure]
-		// Hello 不检查版本头：版本不兼容的 Client 也要能问到"Host 接受的最低版本是多少"。
+		// Hello 不检查版本头：版本不兼容的 Node 也要能问到"Hub 接受的最低版本是多少"。
 		versionExempt := procedure == amaiv1connect.SessionServiceHelloProcedure
 		admitted, id, release, admitErr := s.admit(ctx, req.Header(), anonymous, versionExempt)
 		deviceID = id

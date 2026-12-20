@@ -2,7 +2,7 @@
 #
 # 由 proto/amai/v1 生成 Swift 代码：
 #   - 正式契约 → src/node/macos/Sources/AmaiProtocol/Generated（src/proto/buf.gen.swift.yaml）
-#   - 测试控制服务 → src/node/macos/Sources/AmaiBenchmark/SUT/Generated（src/proto/buf.gen.swift-testcontrol.yaml；只给 amai-bench 的 Host 驱动用）
+#   - 测试控制服务 → src/node/macos/Sources/AmaiBenchmark/SUT/Generated（src/proto/buf.gen.swift-testcontrol.yaml；只给 amai-bench 的 Hub 驱动用）
 #
 # 插件 protoc-gen-swift 从本包依赖的 swift-protobuf（Package.swift 里锁定的版本）构建，生成代码与运行库版本一致。
 # buf 在 $HOME/go/bin（与 Go 一侧的 buf generate 相同）。

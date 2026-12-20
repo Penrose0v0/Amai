@@ -50,7 +50,7 @@ const (
 // IsConfigured：选了模型来源。
 func (c Configuration) IsConfigured() bool { return c.Mode != ModeUnconfigured }
 
-// IsCloud 报告这个来源是否会把内容发出 Host 所在的机器：订阅与 Anthropic 一定会；OpenAI 兼容接口看 base URL
+// IsCloud 报告这个来源是否会把内容发出 Hub 所在的机器：订阅与 Anthropic 一定会；OpenAI 兼容接口看 base URL
 // （domain.IsOnDeviceURL：回环地址是本机，其他地址——包括局域网——都是远程）；未配置不发送任何东西。
 func (c Configuration) IsCloud() bool {
 	switch c.Mode {
@@ -191,7 +191,7 @@ func (c Configuration) OpenAIConfig(apiKey string) openaicompat.Config {
 type Dependencies struct {
 	// API Key 从这里读。
 	Secrets secrets.Store
-	// Host 里唯一的 ChatGPT 会话（见 chatgptplan.Session）。没有时 ChatGPT 订阅不可用。
+	// Hub 里唯一的 ChatGPT 会话（见 chatgptplan.Session）。没有时 ChatGPT 订阅不可用。
 	ChatGPT *chatgptplan.Session
 	// 云端客户端用的 HTTP 客户端与空闲超时；零值用各客户端的缺省。
 	HTTPClient  *http.Client

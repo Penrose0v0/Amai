@@ -10,7 +10,7 @@ import (
 // StoreDerived 把 *store.Store 接成 DerivedStore。本包的目标类型与存储层的不同（存储层的目标类型字段不导出，
 // 只能经构造函数得到），这里逐个转换。
 //
-// 读取未分类的派生数据用 Amai 自己的身份（用户本人）：这是 Host 内部的按需分类流程，与 Swift 里这个接口
+// 读取未分类的派生数据用 Amai 自己的身份（用户本人）：这是 Hub 内部的按需分类流程，与 Swift 里这个接口
 // 不带访问主体的语义相同；存储层拒绝下游主体读取未分类内容的规则不受影响。
 func StoreDerived(s *store.Store) DerivedStore { return storeDerived{s} }
 

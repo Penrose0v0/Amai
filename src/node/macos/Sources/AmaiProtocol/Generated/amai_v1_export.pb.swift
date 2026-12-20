@@ -30,7 +30,7 @@ public nonisolated struct Amai_V1_ExportMarkdownRequest: Sendable {
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
   // methods supported on all messages.
 
-  /// 导出目标的标识：Client 为用户选的目录选定的稳定标识（例如目录路径的哈希）。往这个目标导出过、现在已经没有内容的
+  /// 导出目标的标识：Node 为用户选的目录选定的稳定标识（例如目录路径的哈希）。往这个目标导出过、现在已经没有内容的
   /// 路径也会渲染出来（否则那个文件会停在旧内容上）。为空表示不关联任何目标。
   public var target: String = String()
 
@@ -170,7 +170,7 @@ public nonisolated struct Amai_V1_ExportJSONResponse: Sendable {
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
   // methods supported on all messages.
 
-  /// 建议的文件名（amai-memory-yyyyMMdd-HHmmss.json，按 Host 的主时区）；只在第一条里设置。
+  /// 建议的文件名（amai-memory-yyyyMMdd-HHmmss.json，按 Hub 的主时区）；只在第一条里设置。
   public var fileName: String = String()
 
   public var chunk: Data = Data()

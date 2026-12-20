@@ -74,11 +74,11 @@ func TestChanges_ARolledBackWriteLeavesNoTrace(t *testing.T) {
 	s := openStore(t)
 	before, err := s.ChangeSeq(ctxBg)
 	noError(t, err)
-	_, err = s.UpdateSettings(ctxBg, 0, func(*HostSettings) error { return errors.New("abort") }, at(1))
+	_, err = s.UpdateSettings(ctxBg, 0, func(*HubSettings) error { return errors.New("abort") }, at(1))
 	if err == nil {
 		t.Fatal("expected the change function's error")
 	}
-	_, err = s.UpdateSettings(ctxBg, 7, func(*HostSettings) error { return nil }, at(1))
+	_, err = s.UpdateSettings(ctxBg, 7, func(*HubSettings) error { return nil }, at(1))
 	expectError(t, err, ErrSettingsVersionConflict)
 	after, err := s.ChangeSeq(ctxBg)
 	noError(t, err)
@@ -166,7 +166,7 @@ func TestSettings_DefaultsVersionsAndValidation(t *testing.T) {
 	}
 
 	days := 14
-	updated, err := s.UpdateSettings(ctxBg, 0, func(h *HostSettings) error {
+	updated, err := s.UpdateSettings(ctxBg, 0, func(h *HubSettings) error {
 		h.TextRetentionDays = &days
 		h.MemoryLanguage = "en"
 		return nil
@@ -179,10 +179,10 @@ func TestSettings_DefaultsVersionsAndValidation(t *testing.T) {
 	equal(t, "persisted language", reread.Settings.MemoryLanguage, "en")
 	equal(t, "untouched default", reread.Settings.StoresImages, true)
 
-	_, err = s.UpdateSettings(ctxBg, 0, func(*HostSettings) error { return nil }, at(6))
+	_, err = s.UpdateSettings(ctxBg, 0, func(*HubSettings) error { return nil }, at(6))
 	expectError(t, err, ErrSettingsVersionConflict)
 	bad := -1
-	_, err = s.UpdateSettings(ctxBg, 1, func(h *HostSettings) error { h.TextRetentionDays = &bad; return nil }, at(6))
+	_, err = s.UpdateSettings(ctxBg, 1, func(h *HubSettings) error { h.TextRetentionDays = &bad; return nil }, at(6))
 	expectError(t, err, ErrInvalidSettings)
 
 	page, err := s.ChangesSince(ctxBg, 0, 0)
@@ -196,7 +196,7 @@ func TestSettings_DefaultsVersionsAndValidation(t *testing.T) {
 func TestSettings_SurviveReopeningWithSwiftKeys(t *testing.T) {
 	dir := t.TempDir()
 	s := openStoreAt(t, dir)
-	_, err := s.UpdateSettings(ctxBg, 0, func(h *HostSettings) error {
+	_, err := s.UpdateSettings(ctxBg, 0, func(h *HubSettings) error {
 		h.MemoryModel = []byte(`{"mode":"apiKey","provider":"anthropic"}`)
 		h.CloudEngineImages = true
 		return nil
@@ -215,14 +215,14 @@ func TestSettings_SurviveReopeningWithSwiftKeys(t *testing.T) {
 // 旧版本的设置文档里有已移除的本机模型标签（`localModelTag`）：照常读出，其余的项不受影响；下次写入时不再写出。
 func TestSettings_ReadDocumentsWithTheRemovedLocalModelTag(t *testing.T) {
 	s := openStore(t)
-	_, err := s.UpdateSettings(ctxBg, 0, func(h *HostSettings) error { h.MemoryLanguage = "ja"; return nil }, at(1))
+	_, err := s.UpdateSettings(ctxBg, 0, func(h *HubSettings) error { h.MemoryLanguage = "ja"; return nil }, at(1))
 	noError(t, err)
 	exec(t, s, `UPDATE host_settings SET document = json_set(document, '$.localModelTag', 'mlx-community/gemma-4-e4b-it-4bit') WHERE id = 1`)
 	snap, err := s.Settings(ctxBg)
 	noError(t, err)
 	equal(t, "language", snap.Settings.MemoryLanguage, "ja")
 	equal(t, "embedding", snap.Settings.Embedding.IsConfigured(), false)
-	_, err = s.UpdateSettings(ctxBg, snap.Version, func(h *HostSettings) error { return nil }, at(2))
+	_, err = s.UpdateSettings(ctxBg, snap.Version, func(h *HubSettings) error { return nil }, at(2))
 	noError(t, err)
 	equal(t, "tag dropped", count(t, s, "SELECT COUNT(*) FROM host_settings WHERE document LIKE '%localModelTag%'"), 0)
 }

@@ -55,7 +55,7 @@ const (
 
 // ActivityServiceClient is a client for the amai.v1.ActivityService service.
 type ActivityServiceClient interface {
-	// 某一天（yyyy-MM-dd）的全部活动，顺序不限。Host 自己分页读完。对应 activities(day)。
+	// 某一天（yyyy-MM-dd）的全部活动，顺序不限。Hub 自己分页读完。对应 activities(day)。
 	ListDayActivities(context.Context, *connect.Request[v1.ListDayActivitiesRequest]) (*connect.Response[v1.ListDayActivitiesResponse], error)
 	// 一条活动。对应 activity(id)。
 	GetActivity(context.Context, *connect.Request[v1.GetActivityRequest]) (*connect.Response[v1.GetActivityResponse], error)
@@ -162,7 +162,7 @@ func (c *activityServiceClient) SetActivityPrivacy(ctx context.Context, req *con
 
 // ActivityServiceHandler is an implementation of the amai.v1.ActivityService service.
 type ActivityServiceHandler interface {
-	// 某一天（yyyy-MM-dd）的全部活动，顺序不限。Host 自己分页读完。对应 activities(day)。
+	// 某一天（yyyy-MM-dd）的全部活动，顺序不限。Hub 自己分页读完。对应 activities(day)。
 	ListDayActivities(context.Context, *connect.Request[v1.ListDayActivitiesRequest]) (*connect.Response[v1.ListDayActivitiesResponse], error)
 	// 一条活动。对应 activity(id)。
 	GetActivity(context.Context, *connect.Request[v1.GetActivityRequest]) (*connect.Response[v1.GetActivityResponse], error)

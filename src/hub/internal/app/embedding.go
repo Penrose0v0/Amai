@@ -9,7 +9,7 @@ import (
 
 // embedder 是按设置构造的外部向量服务（docs/project-structure-plan.md §5）。没有配置、或服务是远程的而用户还没有确认时为 nil：
 // 检索只用关键词。API Key 可以没有（本机的 Ollama、llama.cpp 等不要求）。
-func (h *Host) embedder(settings store.HostSettings) retrieval.Embedder {
+func (h *Hub) embedder(settings store.HubSettings) retrieval.Embedder {
 	if !settings.Embedding.Usable() {
 		return nil
 	}

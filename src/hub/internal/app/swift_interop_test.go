@@ -14,7 +14,7 @@ import (
 
 // Swift 互操作测试（默认跳过，AMAI_TEST_SWIFT_INTEROP=1 开启；需要 macOS 与 swiftc）。
 //
-// 把 testdata/swift-interop/main.swift 编译成一个只用系统框架的小程序，让它对这里启动的 Host 完成：
+// 把 testdata/swift-interop/main.swift 编译成一个只用系统框架的小程序，让它对这里启动的 Hub 完成：
 // 按指纹固定的 TLS 连接 → 配对 → CryptoKit 签名登录 → 提交批次；再经 Unix socket 用本地令牌提交。
 // Swift 一侧没有生成代码：请求与响应都是 Connect 一元调用的**二进制 protobuf**（application/proto），
 // 由程序里手写的编解码器按契约的字段编号拼出。之后在 Go 这边经存储层以用户本人读回，核对内容。
@@ -32,12 +32,12 @@ func TestSwiftInterop_ASystemFrameworksOnlySwiftClientPairsLogsInAndSubmits(t *t
 		t.Fatalf("swiftc: %v\n%s", err, output)
 	}
 
-	th := startHost(t, nil)
+	th := startHub(t, nil)
 	info, err := th.local.PairingCode(th.localToken, auth.RoleSensor)
 	if err != nil {
 		t.Fatal(err)
 	}
-	run := exec.Command(binary, th.host.Transport.TCPAddr(), th.host.Identity.Fingerprint, info.PairingCode, th.host.Transport.SocketPath(), th.localToken)
+	run := exec.Command(binary, th.hub.Transport.TCPAddr(), th.hub.Identity.Fingerprint, info.PairingCode, th.hub.Transport.SocketPath(), th.localToken)
 	output, err := run.CombinedOutput()
 	t.Logf("swift client output:\n%s", output)
 	if err != nil {
@@ -60,7 +60,7 @@ func TestSwiftInterop_ASystemFrameworksOnlySwiftClientPairsLogsInAndSubmits(t *t
 	}
 
 	// 读回：两条流，各在自己的设备名下，文字原样。
-	streams, err := th.host.Store.StreamStates(ctxBg)
+	streams, err := th.hub.Store.StreamStates(ctxBg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -74,13 +74,13 @@ func TestSwiftInterop_ASystemFrameworksOnlySwiftClientPairsLogsInAndSubmits(t *t
 	}
 	query := store.NewObservationQuery()
 	query.BundleIDs = []string{"com.example.SwiftInterop"}
-	hits, err := th.host.Store.SearchObservations(ctxBg, domain.Owner(), query)
+	hits, err := th.hub.Store.SearchObservations(ctxBg, domain.Owner(), query)
 	if err != nil {
 		t.Fatal(err)
 	}
 	var texts []string
 	for _, hit := range hits {
-		detail, err := th.host.Store.Observation(ctxBg, domain.Owner(), hit.ID)
+		detail, err := th.hub.Store.Observation(ctxBg, domain.Owner(), hit.ID)
 		if err != nil || detail == nil {
 			t.Fatalf("read back %s: %v", hit.ID, err)
 		}

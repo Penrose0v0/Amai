@@ -11,7 +11,7 @@ import Foundation
 // 本机统计），不进入契约，编码时丢掉。阶段 1 的单进程应用里，存储仍从这里读到它们（`raw_ref`、`deferred_ocr` 两处 schema 未变）。
 //
 // 契约里 proto3 的字符串没有"未设置"：空字符串与 nil 在线上不可区分，解码一律得到 nil。现有的采集不产生空字符串的标题、
-// 应用名、触发详情与跳过原因，所以这不改变任何内容；但实现其他平台的 Client 时要按这一条来。
+// 应用名、触发详情与跳过原因，所以这不改变任何内容；但实现其他平台的 Node 时要按这一条来。
 
 /// 一次感知的全部产物，已封装。
 public struct SealedBatch: Sendable, Equatable {
@@ -366,7 +366,7 @@ public struct RecognitionCompletion: Sendable, Equatable {
     public var image: SealedImage?
     /// 补上的文字所用的 L4 规则版本。nil：没有做 L4 判定，存储把补上的内容按 L4 保存。
     public var l4RulesVersion: String?
-    /// 补写所用的脱敏规则版本（契约字段 5）。nil：没有声明，Host 不检查脱敏版本。
+    /// 补写所用的脱敏规则版本（契约字段 5）。nil：没有声明，Hub 不检查脱敏版本。
     public var redactionVersion: Int?
 
     public init(

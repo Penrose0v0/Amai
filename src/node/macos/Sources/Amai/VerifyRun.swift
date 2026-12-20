@@ -1,4 +1,4 @@
-import AmaiHostSupervisor
+import AmaiHubSupervisor
 import AppKit
 import Foundation
 
@@ -48,7 +48,7 @@ enum VerifyRun {
         try? await Task.sleep(for: .seconds(4))
         lines.append("bundle=\(Bundle.main.bundleIdentifier ?? "-") version=\(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "-")")
         lines.append("startupError=\(model.startupError == nil ? "none" : "present")")
-        lines.append("hub=\(describe(model.hostProcessPhase)) legacyData=\(model.needsLegacyMigration)")
+        lines.append("hub=\(describe(model.hubProcessPhase)) legacyData=\(model.needsLegacyMigration)")
         lines.append("showsOnboarding=\(model.showsOnboarding) mainWindowReady=\(model.mainWindow != nil)")
         lines.append("capture=\(model.status.map { String(describing: $0.state) } ?? "not started") screenRecordingGranted=\(model.status?.screenRecordingGranted ?? false)")
         if let generation = model.memoryGenerationState {
@@ -67,7 +67,7 @@ enum VerifyRun {
     }
 
     /// Hub 进程的状态，只有种类（失败的细节可能带路径）。
-    private static func describe(_ phase: HostSupervisor.Phase) -> String {
+    private static func describe(_ phase: HubSupervisor.Phase) -> String {
         switch phase {
         case .idle: "idle"
         case .starting: "starting"

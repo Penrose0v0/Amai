@@ -91,7 +91,7 @@ type StreamStatus struct {
 	// AckedSeq：连续确认水位。
 	AckedSeq int64 `json:"acked_seq"`
 	// Backlog：水位之上已经到达、还在等前面的空洞被填上的记录数；Holes：这些记录之间的空洞个数。
-	// 设备自己的发件箱里还有多少没上传，Host 不知道。
+	// 设备自己的发件箱里还有多少没上传，Hub 不知道。
 	Backlog int64 `json:"backlog"`
 	Holes   int   `json:"holes"`
 }
@@ -108,10 +108,10 @@ type StoreStatus struct {
 }
 
 // Status 收集诊断状态。完整性检查的耗时随数据库大小增长。
-func (h *Host) Status(ctx context.Context) (*Status, error) {
+func (h *Hub) Status(ctx context.Context) (*Status, error) {
 	st := h.Store
 	if st == nil {
-		return nil, errors.New("app: the host is shut down")
+		return nil, errors.New("app: the hub is shut down")
 	}
 	out := &Status{
 		Version: Version, StartedAt: h.startedAt.UTC(),

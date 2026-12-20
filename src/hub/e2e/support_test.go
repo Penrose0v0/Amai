@@ -30,7 +30,7 @@ import (
 	"github.com/Penrose0v0/Amai/src/hub/internal/transport"
 )
 
-// 子进程夹具：编译出真实的 amai-host，在临时数据目录、Unix socket 与 TLS 上启动它；一个只在测试里存在的假模型服务
+// 子进程夹具：编译出真实的 amai-hub，在临时数据目录、Unix socket 与 TLS 上启动它；一个只在测试里存在的假模型服务
 // （回环地址上的 OpenAI 兼容服务）给出确定的回答与向量。没有任何真实的网络或模型调用。
 
 var (
@@ -40,23 +40,23 @@ var (
 	buildErr    error
 )
 
-// hostBinary 编译一次 amai-host（开着竞态检测）。
-func hostBinary(t *testing.T) string {
+// hubBinary 编译一次 amai-hub（开着竞态检测）。
+func hubBinary(t *testing.T) string {
 	t.Helper()
 	buildOnce.Do(func() {
-		dir, err := os.MkdirTemp("", "amai-host-e2e-bin-")
+		dir, err := os.MkdirTemp("", "amai-hub-e2e-bin-")
 		if err != nil {
 			buildErr = err
 			return
 		}
-		binaryPath = filepath.Join(dir, "amai-host")
+		binaryPath = filepath.Join(dir, "amai-hub")
 		if runtime.GOOS == "windows" {
 			binaryPath += ".exe"
 		}
-		buildOutput, buildErr = exec.Command("go", "build", "-race", "-o", binaryPath, "../cmd/amai-host").CombinedOutput()
+		buildOutput, buildErr = exec.Command("go", "build", "-race", "-o", binaryPath, "../cmd/amai-hub").CombinedOutput()
 	})
 	if buildErr != nil {
-		t.Fatalf("build amai-host: %v\n%s", buildErr, buildOutput)
+		t.Fatalf("build amai-hub: %v\n%s", buildErr, buildOutput)
 	}
 	return binaryPath
 }
@@ -97,7 +97,7 @@ func (b *syncBuffer) String() string {
 	return b.buf.String()
 }
 
-// environment 是一次测试的目录与环境变量（同一个 Host 的多次启动共用）。
+// environment 是一次测试的目录与环境变量（同一个 Hub 的多次启动共用）。
 type environment struct {
 	t         *testing.T
 	home      string
@@ -127,15 +127,15 @@ func newEnvironment(t *testing.T) *environment {
 	}
 	e.env = append(e.env,
 		"HOME="+e.home, "USERPROFILE="+e.home,
-		"AMAI_HOST_DATA_DIR="+e.dataDir, "AMAI_HOST_SOCKET="+e.socket,
-		"AMAI_HOST_SECRETS=file", "AMAI_HOST_MCP_LISTEN=unix:"+e.mcpSocket,
-		"AMAI_HOST_BACKUP_DIR="+e.backupDir, "AMAI_HOST_LOG_LEVEL=debug",
+		"AMAI_HUB_DATA_DIR="+e.dataDir, "AMAI_HUB_SOCKET="+e.socket,
+		"AMAI_HUB_SECRETS=file", "AMAI_HUB_MCP_LISTEN=unix:"+e.mcpSocket,
+		"AMAI_HUB_BACKUP_DIR="+e.backupDir, "AMAI_HUB_LOG_LEVEL=debug",
 	)
 	return e
 }
 
-// hostProcess 是一个运行中的 amai-host serve。
-type hostProcess struct {
+// hubProcess 是一个运行中的 amai-hub serve。
+type hubProcess struct {
 	t       *testing.T
 	cmd     *exec.Cmd
 	exited  chan struct{}
@@ -143,17 +143,17 @@ type hostProcess struct {
 	info    app.RuntimeInfo
 }
 
-func (e *environment) start(extra ...string) *hostProcess {
+func (e *environment) start(extra ...string) *hubProcess {
 	e.t.Helper()
-	// --exit-with-parent：go test 被杀（超时、Ctrl-C）时 t.Cleanup 不会执行，Host 随测试进程退出。
-	cmd := exec.Command(hostBinary(e.t), append([]string{"serve", "--listen", "127.0.0.1:0", "--exit-with-parent"}, extra...)...)
+	// --exit-with-parent：go test 被杀（超时、Ctrl-C）时 t.Cleanup 不会执行，Hub 随测试进程退出。
+	cmd := exec.Command(hubBinary(e.t), append([]string{"serve", "--listen", "127.0.0.1:0", "--exit-with-parent"}, extra...)...)
 	cmd.Env = e.env
 	cmd.Stderr = e.logs
 	cmd.Stdout = e.logs
 	if err := cmd.Start(); err != nil {
 		e.t.Fatal(err)
 	}
-	p := &hostProcess{t: e.t, cmd: cmd, exited: make(chan struct{})}
+	p := &hubProcess{t: e.t, cmd: cmd, exited: make(chan struct{})}
 	go func() {
 		p.waitErr = cmd.Wait()
 		close(p.exited)
@@ -163,7 +163,7 @@ func (e *environment) start(extra ...string) *hostProcess {
 	for {
 		select {
 		case <-p.exited:
-			e.t.Fatalf("amai-host exited during startup: %v\n%s", p.waitErr, tail(e.logs.String()))
+			e.t.Fatalf("amai-hub exited during startup: %v\n%s", p.waitErr, tail(e.logs.String()))
 		default:
 		}
 		if info, err := app.ReadRuntimeInfo(e.dataDir); err == nil && info.PID == cmd.Process.Pid {
@@ -174,28 +174,28 @@ func (e *environment) start(extra ...string) *hostProcess {
 			}
 		}
 		if time.Now().After(deadline) {
-			e.t.Fatalf("amai-host did not become ready\n%s", tail(e.logs.String()))
+			e.t.Fatalf("amai-hub did not become ready\n%s", tail(e.logs.String()))
 		}
 		time.Sleep(50 * time.Millisecond)
 	}
 }
 
 // stop 发 SIGTERM 并等它优雅退出。
-func (p *hostProcess) stop() {
+func (p *hubProcess) stop() {
 	p.t.Helper()
 	_ = p.cmd.Process.Signal(syscall.SIGTERM)
 	select {
 	case <-p.exited:
 		if p.waitErr != nil {
-			p.t.Fatalf("amai-host did not exit cleanly: %v", p.waitErr)
+			p.t.Fatalf("amai-hub did not exit cleanly: %v", p.waitErr)
 		}
 	case <-time.After(60 * time.Second):
-		p.t.Fatal("amai-host did not stop")
+		p.t.Fatal("amai-hub did not stop")
 	}
 }
 
 // kill 发 SIGKILL（kill -9）。
-func (p *hostProcess) kill() {
+func (p *hubProcess) kill() {
 	select {
 	case <-p.exited:
 		return
@@ -212,10 +212,10 @@ func tail(s string) string {
 	return s
 }
 
-// cli 运行一个 amai-host 子命令，返回退出码与输出。
+// cli 运行一个 amai-hub 子命令，返回退出码与输出。
 func (e *environment) cli(args ...string) (int, string, string) {
 	e.t.Helper()
-	cmd := exec.Command(hostBinary(e.t), args...)
+	cmd := exec.Command(hubBinary(e.t), args...)
 	cmd.Env = e.env
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr

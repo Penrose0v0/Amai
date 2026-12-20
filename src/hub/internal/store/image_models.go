@@ -11,7 +11,7 @@ import (
 
 // 图像一侧的类型。对应 AmaiStore/ImageModels.swift。
 //
-// 与 Swift 的差别来自 Host 的位置：图像由设备永久脱敏并编码之后上传，Host 拿到的是文件字节与一份声明（ImageRef），
+// 与 Swift 的差别来自 Hub 的位置：图像由设备永久脱敏并编码之后上传，Hub 拿到的是文件字节与一份声明（ImageRef），
 // 不是像素；读取交付的也是编码好的字节，不是内存里的位图。
 
 // MARK: 写入
@@ -29,8 +29,8 @@ const maxPixelDigestBytes = 64
 
 // ImageRef 是批次里对一张图像的引用（proto 的 ImageRef）：图像本体已经先经上传端点到达，这里是设备对它的声明。
 //
-// 主数据库只接受**声明了永久脱敏的版本与状态**的图像（不变式 28 在 Host 上的形式）：未脱敏的数据不离开采集设备，
-// Host 无从复核像素，只能要求设备明确作出这句声明；没有声明的一律拒绝。对应 RedactedImage。
+// 主数据库只接受**声明了永久脱敏的版本与状态**的图像（不变式 28 在 Hub 上的形式）：未脱敏的数据不离开采集设备，
+// Hub 无从复核像素，只能要求设备明确作出这句声明；没有声明的一律拒绝。对应 RedactedImage。
 type ImageRef struct {
 	// SHA256 是图像文件字节的 SHA-256（小写十六进制）：用它找到已上传的文件。
 	SHA256 string
@@ -45,7 +45,7 @@ type ImageRef struct {
 	RedactionRegions int
 	// RedactionState：none_needed | masked。
 	RedactionState string
-	// PixelDigest：同屏去重用的像素摘要，由设备对已脱敏的像素计算，对 Host 不透明，只在同一设备的同一个面内比较。
+	// PixelDigest：同屏去重用的像素摘要，由设备对已脱敏的像素计算，对 Hub 不透明，只在同一设备的同一个面内比较。
 	// 为空表示设备没有给：这张图不参与去重。
 	PixelDigest []byte
 }

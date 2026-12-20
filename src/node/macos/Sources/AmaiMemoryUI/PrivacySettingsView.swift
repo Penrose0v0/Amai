@@ -2,7 +2,7 @@ import AmaiCore
 import AmaiModels
 import SwiftUI
 
-/// 设置里的"隐私"页：记忆生成引擎能处理什么、助手与外部 Agent 的访问授权、感知数据的保留期限、Host 的定时备份、存储概况。
+/// 设置里的"隐私"页：记忆生成引擎能处理什么、助手与外部 Agent 的访问授权、感知数据的保留期限、Hub 的定时备份、存储概况。
 ///
 /// 两类主体分开呈现：
 /// - **Amai 自己的记忆生成引擎**（本机模型，或用户选定的云端模型）：选定云端模型即构成授权，它处理除 L4 以外的全部内容。
@@ -292,7 +292,7 @@ public struct PrivacySettingsView: View {
 
     // MARK: 定时备份
 
-    /// Host 的定时备份（只在经 Host 时出现）。默认关闭；说明占用的空间，以及已删除的内容会留在备份里直到轮换。
+    /// Hub 的定时备份（只在经 Hub 时出现）。默认关闭；说明占用的空间，以及已删除的内容会留在备份里直到轮换。
     private var scheduledBackupSection: some View {
         Section {
             switch model.scheduledBackup {
@@ -308,7 +308,7 @@ public struct PrivacySettingsView: View {
                 }))
                 .disabled(backup.directory.isEmpty)
                 if backup.directory.isEmpty {
-                    Text("Host 没有配置备份目录，无法定时备份。")
+                    Text("Hub 没有配置备份目录，无法定时备份。")
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 } else {

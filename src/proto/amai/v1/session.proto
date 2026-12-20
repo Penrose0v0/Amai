@@ -9,16 +9,16 @@ option go_package = "github.com/Penrose0v0/Amai/src/hub/gen/amai/v1;amaiv1";
 // 会话与配对。配对与登录不需要令牌；其余服务都需要。
 //
 // 协议版本：除 Hello、Pair、CreateChallenge、Login 之外，每个请求都必须带 HTTP 头 `Amai-Protocol-Version: <整数>`，
-// 取值是 Client 在 Hello 里声明的 protocol_version。Host 不接受低于 min_client_protocol_version 的请求。
+// 取值是 Node 在 Hello 里声明的 protocol_version。Hub 不接受低于 min_client_protocol_version 的请求。
 //
 // 图像：`PUT /v1/blobs/{sha256}` 上传、`HEAD /v1/blobs/{sha256}` 查询（需要认证）。HEAD 只反映已上传、尚未被批次引用的图像；
 // 是否需要重传以 Submit 结果里的 missing_blobs 为准。
 //
 // 管理（只给 owner 角色）：生成配对码与不含内容的状态，目前是 HTTP 端点 `POST /v1/admin/pairing-codes`、`GET /v1/admin/status`。
-// 设备认证：每台设备一把 P-256 密钥。配对时登记公钥；之后用密钥对 Host 的一次性 nonce 签名，换取短期令牌。
-// Host 身份：自签证书，Client 按证书指纹固定；指纹经带外通道（配对码或二维码）传递。
+// 设备认证：每台设备一把 P-256 密钥。配对时登记公钥；之后用密钥对 Hub 的一次性 nonce 签名，换取短期令牌。
+// Hub 身份：自签证书，Node 按证书指纹固定；指纹经带外通道（配对码或二维码）传递。
 service SessionService {
-  // 版本与能力握手。任何 Client 连接后首先调用。
+  // 版本与能力握手。任何 Node 连接后首先调用。
   rpc Hello(HelloRequest) returns (HelloResponse);
   // 用一次性配对码登记一台新设备。
   rpc Pair(PairRequest) returns (PairResponse);
@@ -26,22 +26,22 @@ service SessionService {
   rpc CreateChallenge(CreateChallengeRequest) returns (CreateChallengeResponse);
   // 用设备密钥对 nonce 的签名换取短期访问令牌。
   rpc Login(LoginRequest) returns (LoginResponse);
-  // 同机的 Client 上报运行时提示（电源档位、用户是否正在与助手交互），Host 据此推迟记忆生成这类重活
-  // （docs/host-client-architecture.md §5.7）。只接受经本机 Unix socket 连接、与 Host 属于同一用户的设备，
-  // 其他连接返回 PERMISSION_DENIED；Host 与 Client 不在同一台机器上时不需要上报。
-  // 提示只在 valid_for_seconds 之内有效：Client 应在这之内重复上报（状态变化时立即上报）；过期的提示按没有处理。
-  // Host 没有装记忆生成时 UNIMPLEMENTED。
+  // 同机的 Node 上报运行时提示（电源档位、用户是否正在与助手交互），Hub 据此推迟记忆生成这类重活
+  // （docs/host-client-architecture.md §5.7）。只接受经本机 Unix socket 连接、与 Hub 属于同一用户的设备，
+  // 其他连接返回 PERMISSION_DENIED；Hub 与 Node 不在同一台机器上时不需要上报。
+  // 提示只在 valid_for_seconds 之内有效：Node 应在这之内重复上报（状态变化时立即上报）；过期的提示按没有处理。
+  // Hub 没有装记忆生成时 UNIMPLEMENTED。
   rpc ReportRuntimeHints(ReportRuntimeHintsRequest) returns (ReportRuntimeHintsResponse);
 }
 
 message HelloRequest {
-  // 单调递增的协议版本整数与 Client 能接受的最低 Host 协议版本。
+  // 单调递增的协议版本整数与 Node 能接受的最低 Hub 协议版本。
   int32 protocol_version = 1;
   int32 min_host_protocol_version = 2;
   string client_name = 3;
   string client_version = 4;
   string platform = 5;
-  // Client 声明的能力，如 window_surfaces、accessibility_text、images、background_capture。
+  // Node 声明的能力，如 window_surfaces、accessibility_text、images、background_capture。
   repeated string capabilities = 6;
   int32 redaction_version = 7;
   string l4_rules_version = 8;
@@ -49,11 +49,11 @@ message HelloRequest {
 
 message HelloResponse {
   int32 protocol_version = 1;
-  // Host 接受的最低 Client 协议版本。低于它的 Client 应继续本地采集与缓冲，暂停上传并提示升级。
+  // Hub 接受的最低 Node 协议版本。低于它的 Node 应继续本地采集与缓冲，暂停上传并提示升级。
   int32 min_client_protocol_version = 2;
   string host_version = 3;
   repeated string capabilities = 4;
-  // Host 的当前时间，用于估计设备的时钟偏移。
+  // Hub 的当前时间，用于估计设备的时钟偏移。
   google.protobuf.Timestamp host_time = 5;
   int32 min_redaction_version = 6;
   string l4_rules_version = 7;
@@ -93,7 +93,7 @@ message LoginResponse {
   int64 expires_in_seconds = 2;
 }
 
-// 设备的电源档位。对应 Client 感知层的 PowerProfile。
+// 设备的电源档位。对应 Node 感知层的 PowerProfile。
 enum PowerProfile {
   // 不知道（例如设备没有电池信息）：不据此推迟。
   POWER_PROFILE_UNSPECIFIED = 0;

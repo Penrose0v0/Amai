@@ -874,7 +874,7 @@ func TestE2E_Export(t *testing.T) {
 	h := newHarness(t)
 	ctx := context.Background()
 	c := h.owner()
-	must(c.memories.CreateMemory(ctx, req(&amaiv1.CreateMemoryRequest{Category: "work", Text: "在写 Amai 的 Host", PrivacyLevel: pL1})))
+	must(c.memories.CreateMemory(ctx, req(&amaiv1.CreateMemoryRequest{Category: "work", Text: "在写 Amai 的 Hub", PrivacyLevel: pL1})))
 
 	collect := func() ([]*amaiv1.ExportedFile, *amaiv1.MarkdownExportSummary) {
 		t.Helper()
@@ -904,7 +904,7 @@ func TestE2E_Export(t *testing.T) {
 			work = f
 		}
 	}
-	if work == nil || !strings.Contains(string(work.GetData()), "在写 Amai 的 Host") || work.GetPreviousSha256() != "" ||
+	if work == nil || !strings.Contains(string(work.GetData()), "在写 Amai 的 Hub") || work.GetPreviousSha256() != "" ||
 		summary == nil || summary.GetMemories() != 1 || int(summary.GetFiles()) != len(files) {
 		t.Fatalf("export = %d files, summary %v", len(files), summary)
 	}
@@ -942,7 +942,7 @@ func TestE2E_Export(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !strings.HasPrefix(name, "amai-memory-") || !strings.HasSuffix(name, ".json") || !validSHA256(hash) ||
-		!strings.Contains(string(data), "在写 Amai 的 Host") {
+		!strings.Contains(string(data), "在写 Amai 的 Hub") {
 		t.Fatalf("json export: name %q hash %q, %d bytes", name, hash, len(data))
 	}
 }

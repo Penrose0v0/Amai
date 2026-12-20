@@ -241,7 +241,7 @@ func (TextContent_State) EnumDescriptor() ([]byte, []int) {
 
 type SubmitRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 发件流标识。Client 的本地缓冲丢失或重装后必须换一个新的流，不沿用旧序号。
+	// 发件流标识。Node 的本地缓冲丢失或重装后必须换一个新的流，不沿用旧序号。
 	StreamId string          `protobuf:"bytes,1,opt,name=stream_id,json=streamId,proto3" json:"stream_id,omitempty"`
 	Records  []*StreamRecord `protobuf:"bytes,2,rep,name=records,proto3" json:"records,omitempty"`
 	// 设备确认已处理到的墓碑编号（已清除本机对应时间段的副本）。
@@ -411,11 +411,11 @@ func (*StreamRecord_Gap) isStreamRecord_Body() {}
 type SubmitResponse struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
 	Results []*RecordResult        `protobuf:"bytes,1,rep,name=results,proto3" json:"results,omitempty"`
-	// 该流的连续确认水位：序号不大于它的记录全部已有结论。Client 可以删除这些记录。
+	// 该流的连续确认水位：序号不大于它的记录全部已有结论。Node 可以删除这些记录。
 	ContiguousAck int64 `protobuf:"varint,2,opt,name=contiguous_ack,json=contiguousAck,proto3" json:"contiguous_ack,omitempty"`
-	// 设备尚未确认的墓碑。Client 必须清除命中的本机副本后在下次请求里确认。
+	// 设备尚未确认的墓碑。Node 必须清除命中的本机副本后在下次请求里确认。
 	Tombstones []*Tombstone `protobuf:"bytes,3,rep,name=tombstones,proto3" json:"tombstones,omitempty"`
-	// Host 侧配置的版本号；变化时 Client 重新拉取配置。
+	// Hub 侧配置的版本号；变化时 Node 重新拉取配置。
 	ConfigVersion int64 `protobuf:"varint,4,opt,name=config_version,json=configVersion,proto3" json:"config_version,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -487,9 +487,9 @@ type RecordResult struct {
 	Reason string `protobuf:"bytes,3,opt,name=reason,proto3" json:"reason,omitempty"`
 	// 稍后重试时建议的等待秒数。
 	RetryAfterSeconds int32 `protobuf:"varint,4,opt,name=retry_after_seconds,json=retryAfterSeconds,proto3" json:"retry_after_seconds,omitempty"`
-	// 缺少的图像（内容哈希）。disposition 为 RETRY_LATER 且非空时，Client 先上传这些图像再重发。
+	// 缺少的图像（内容哈希）。disposition 为 RETRY_LATER 且非空时，Node 先上传这些图像再重发。
 	MissingBlobs []string `protobuf:"bytes,5,rep,name=missing_blobs,json=missingBlobs,proto3" json:"missing_blobs,omitempty"`
-	// 以内容哈希引用、但 Host 没有的文字内容。Client 重发时改为内联。
+	// 以内容哈希引用、但 Hub 没有的文字内容。Node 重发时改为内联。
 	UnknownContentHashes []string `protobuf:"bytes,6,rep,name=unknown_content_hashes,json=unknownContentHashes,proto3" json:"unknown_content_hashes,omitempty"`
 	unknownFields        protoimpl.UnknownFields
 	sizeCache            protoimpl.SizeCache
@@ -733,7 +733,7 @@ func (x *GetStreamStateResponse) GetLatestTombstoneSeq() int64 {
 	return 0
 }
 
-// 缺口声明：Client 因容量上限、保留期限或故障而无法上传一段记录。占用 [seq_from, seq_to] 这段序号，使水位得以前进。
+// 缺口声明：Node 因容量上限、保留期限或故障而无法上传一段记录。占用 [seq_from, seq_to] 这段序号，使水位得以前进。
 type GapNotice struct {
 	state     protoimpl.MessageState `protogen:"open.v1"`
 	SeqFrom   int64                  `protobuf:"varint,1,opt,name=seq_from,json=seqFrom,proto3" json:"seq_from,omitempty"`
@@ -844,7 +844,7 @@ type SealedBatch struct {
 	Displays   []*Display `protobuf:"bytes,8,rep,name=displays,proto3" json:"displays,omitempty"`
 	// 被窗口级隐私规则排除的窗口个数（只有个数）。
 	ExcludedWindowCount int32 `protobuf:"varint,9,opt,name=excluded_window_count,json=excludedWindowCount,proto3" json:"excluded_window_count,omitempty"`
-	// 封装所用的规则版本。Host 用自己的规则复检。
+	// 封装所用的规则版本。Hub 用自己的规则复检。
 	RedactionVersion int32  `protobuf:"varint,10,opt,name=redaction_version,json=redactionVersion,proto3" json:"redaction_version,omitempty"`
 	L4RulesVersion   string `protobuf:"bytes,11,opt,name=l4_rules_version,json=l4RulesVersion,proto3" json:"l4_rules_version,omitempty"`
 	// 感知模态。当前只有屏幕；为音频等预留。
@@ -1381,11 +1381,11 @@ type TextContent struct {
 	State TextContent_State      `protobuf:"varint,1,opt,name=state,proto3,enum=amai.v1.TextContent_State" json:"state,omitempty"`
 	// state 为 SKIPPED 或 DEFERRED 时的原因。
 	Reason string `protobuf:"bytes,2,opt,name=reason,proto3" json:"reason,omitempty"`
-	// 内联的内容；或在沿用上一次结果时只带内容哈希（Host 没有时会要求重发）。
+	// 内联的内容；或在沿用上一次结果时只带内容哈希（Hub 没有时会要求重发）。
 	Blocks []*TextBlock `protobuf:"bytes,3,rep,name=blocks,proto3" json:"blocks,omitempty"`
 	// 内容哈希：32 位小写十六进制，即主数据库 content.hash 的算法——各脱敏后内容块的块哈希按顺序取 base64、以 "," 连接后
 	// 的 SHA-256 前 16 字节（见 spec/hashes/dedup.jsonl）。与所在上下文无关。只在同一台设备上报过的内容里解析：
-	// Host 找不到时整批回 RETRY_LATER 并在 unknown_content_hashes 里列出，Client 改为内联重发。
+	// Hub 找不到时整批回 RETRY_LATER 并在 unknown_content_hashes 里列出，Node 改为内联重发。
 	ContentHash string `protobuf:"bytes,4,opt,name=content_hash,json=contentHash,proto3" json:"content_hash,omitempty"`
 	// 脱敏替换的次数；内容因超长被截断。
 	RedactionCount int32 `protobuf:"varint,5,opt,name=redaction_count,json=redactionCount,proto3" json:"redaction_count,omitempty"`
@@ -1480,7 +1480,7 @@ type TextBlock struct {
 	Text       string                 `protobuf:"bytes,1,opt,name=text,proto3" json:"text,omitempty"` // 已脱敏
 	Box        *NormalizedBox         `protobuf:"bytes,2,opt,name=box,proto3,oneof" json:"box,omitempty"`
 	Confidence *int32                 `protobuf:"varint,3,opt,name=confidence,proto3,oneof" json:"confidence,omitempty"` // 百分数
-	// L4 的规则判定（ADR-0020）。L4 的块照常上传，由 Host 复检、存储并执行访问控制。
+	// L4 的规则判定（ADR-0020）。L4 的块照常上传，由 Hub 复检、存储并执行访问控制。
 	L4            bool `protobuf:"varint,4,opt,name=l4,proto3" json:"l4,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1739,7 +1739,7 @@ type ImageRef struct {
 	RedactionVersion int32  `protobuf:"varint,6,opt,name=redaction_version,json=redactionVersion,proto3" json:"redaction_version,omitempty"`
 	RedactionRegions int32  `protobuf:"varint,7,opt,name=redaction_regions,json=redactionRegions,proto3" json:"redaction_regions,omitempty"`
 	RedactionState   string `protobuf:"bytes,8,opt,name=redaction_state,json=redactionState,proto3" json:"redaction_state,omitempty"`
-	// 同屏去重用的像素摘要（由设备计算，对 Host 不透明，只在同一设备的同一个面内比较）。
+	// 同屏去重用的像素摘要（由设备计算，对 Hub 不透明，只在同一设备的同一个面内比较）。
 	PixelDigest []byte `protobuf:"bytes,9,opt,name=pixel_digest,json=pixelDigest,proto3" json:"pixel_digest,omitempty"`
 	// 没有上传图像时的原因（设备决定不保存、无法可靠脱敏等）；此时 sha256 为空。
 	WithheldReason string `protobuf:"bytes,10,opt,name=withheld_reason,json=withheldReason,proto3" json:"withheld_reason,omitempty"`
@@ -1853,7 +1853,7 @@ type RecognitionCompletion struct {
 	SurfaceId string                 `protobuf:"bytes,1,opt,name=surface_id,json=surfaceId,proto3" json:"surface_id,omitempty"`
 	Text      *TextContent           `protobuf:"bytes,2,opt,name=text,proto3" json:"text,omitempty"`
 	Image     *ImageRef              `protobuf:"bytes,3,opt,name=image,proto3" json:"image,omitempty"`
-	// 补写的文字所用的 L4 规则版本。为空表示没有做 L4 判定：Host 把补上的内容按 L4 保存（同 SealedBatch.l4_rules_version）。
+	// 补写的文字所用的 L4 规则版本。为空表示没有做 L4 判定：Hub 把补上的内容按 L4 保存（同 SealedBatch.l4_rules_version）。
 	L4RulesVersion string `protobuf:"bytes,4,opt,name=l4_rules_version,json=l4RulesVersion,proto3" json:"l4_rules_version,omitempty"`
 	// 补写所用的脱敏规则版本（含义同 SealedBatch.redaction_version）。不设时不检查脱敏版本；设了则与批次同样检查。
 	RedactionVersion int32 `protobuf:"varint,5,opt,name=redaction_version,json=redactionVersion,proto3" json:"redaction_version,omitempty"`

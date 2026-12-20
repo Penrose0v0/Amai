@@ -16,11 +16,11 @@ import (
 	"github.com/Penrose0v0/Amai/src/hub/internal/store"
 )
 
-// 记忆生成的缺省实现：把 memorygen.Scheduler 接到 Host 上。
+// 记忆生成的缺省实现：把 memorygen.Scheduler 接到 Hub 上。
 //
-// 放在 app 包而不是 memorygen 包：适配的另一边全是 Host 的东西——设置表的解析（memoryModelConfiguration、主时区）、
-// 契约里的结果枚举（amaiv1.IdentifyPeopleResult）、运行时提示的两个来源（同机 Client 的上报与 Host 自己的助手）、
-// Host 里唯一的 privacy.Service 与它的 Resolver。memorygen 保持不依赖契约与装配，单独可测。
+// 放在 app 包而不是 memorygen 包：适配的另一边全是 Hub 的东西——设置表的解析（memoryModelConfiguration、主时区）、
+// 契约里的结果枚举（amaiv1.IdentifyPeopleResult）、运行时提示的两个来源（同机 Node 的上报与 Hub 自己的助手）、
+// Hub 里唯一的 privacy.Service 与它的 Resolver。memorygen 保持不依赖契约与装配，单独可测。
 //
 // 与 Swift（AppModel.syncMemoryGeneration、AppModel.swift:408-450）的对应：
 //   - 开关 memoryGenerationEnabled（Swift 的 memoryGeneration.enabled，缺字段时按开启）：关闭时停掉定时运行、
@@ -49,7 +49,7 @@ func DefaultMemoryGeneration(deps MemoryGenerationDeps) (MemoryGeneration, error
 	g.base, g.cancelBase = context.WithCancel(context.Background())
 
 	options := memorygen.DefaultSchedulerOptions()
-	settings := store.DefaultHostSettings()
+	settings := store.DefaultHubSettings()
 	if snap, err := deps.Store.Settings(g.base); err == nil {
 		settings = snap.Settings
 	} else {
@@ -83,15 +83,15 @@ type schedulerGeneration struct {
 	log       *slog.Logger
 	now       func() time.Time
 	scheduler *memorygen.Scheduler
-	// hints：同机 Client 上报的运行时提示（有效期由 HeavyWorkGate 判断）。
+	// hints：同机 Node 上报的运行时提示（有效期由 HeavyWorkGate 判断）。
 	hints memorygen.RuntimeHintBox
-	// assistant：Host 自己的助手正在回答的轮数与最近一轮结束的时刻。
+	// assistant：Hub 自己的助手正在回答的轮数与最近一轮结束的时刻。
 	assistantMu     sync.Mutex
 	assistantActive int
 	assistantEnded  time.Time
 
 	// settings：最近读到的设置（每次取引擎、每次设置变化时更新）。时区与语言从这里取，不必每次读数据库。
-	settings atomic.Pointer[store.HostSettings]
+	settings atomic.Pointer[store.HubSettings]
 
 	// base 是调度器与读后分类的生命周期：Stop 时取消。
 	base       context.Context
@@ -111,18 +111,18 @@ type schedulerGeneration struct {
 	done    chan struct{}
 }
 
-func (g *schedulerGeneration) currentSettings() store.HostSettings {
+func (g *schedulerGeneration) currentSettings() store.HubSettings {
 	if settings := g.settings.Load(); settings != nil {
 		return *settings
 	}
-	return store.DefaultHostSettings()
+	return store.DefaultHubSettings()
 }
 
 // readSettings 读当前设置并更新缓存。
-func (g *schedulerGeneration) readSettings(ctx context.Context) (store.HostSettings, error) {
+func (g *schedulerGeneration) readSettings(ctx context.Context) (store.HubSettings, error) {
 	snap, err := g.deps.Store.Settings(ctx)
 	if err != nil {
-		return store.HostSettings{}, err
+		return store.HubSettings{}, err
 	}
 	settings := snap.Settings
 	g.settings.Store(&settings)
@@ -139,12 +139,12 @@ func memoryLanguage(name string) memorygen.Language {
 	return memorygen.DefaultLanguage
 }
 
-// engineFactory 是引擎工厂：凭据与 ChatGPT 会话来自 Host。
+// engineFactory 是引擎工厂：凭据与 ChatGPT 会话来自 Hub。
 func (g *schedulerGeneration) engineFactory() memorygen.EngineFactory {
 	return memorygen.EngineFactory{Models: modelconfig.Dependencies{Secrets: g.deps.Secrets, ChatGPT: g.deps.ChatGPT}}
 }
 
-func confirmedEngine(settings store.HostSettings) string {
+func confirmedEngine(settings store.HubSettings) string {
 	if settings.ConfirmedCloudEngine == nil {
 		return ""
 	}
@@ -163,7 +163,7 @@ func (g *schedulerGeneration) engine(ctx context.Context) memorygen.Engine {
 	return g.engineFactory().Engine(ctx, memoryModelConfiguration(settings), confirmedEngine(settings))
 }
 
-// readClassification：分类器可用时把读到的未分类数据交给 Host 唯一的 privacy.Service；不可用时不注入，
+// readClassification：分类器可用时把读到的未分类数据交给 Hub 唯一的 privacy.Service；不可用时不注入，
 // 由模型用 classify_content 定级（AppModel.swift:431-438）。
 func (g *schedulerGeneration) readClassification(ctx context.Context) *memorygen.ReadClassification {
 	if g.deps.Privacy == nil || g.deps.ClassifierAvailability == nil {
@@ -176,7 +176,7 @@ func (g *schedulerGeneration) readClassification(ctx context.Context) *memorygen
 	return &classification
 }
 
-// interactive 是"用户正在用助手"：Host 自己的助手在回答（或刚答完）。
+// interactive 是"用户正在用助手"：Hub 自己的助手在回答（或刚答完）。
 func (g *schedulerGeneration) interactive(context.Context) bool { return g.assistantRecentlyActive() }
 
 func (g *schedulerGeneration) assistantRecentlyActive() bool {
@@ -287,7 +287,7 @@ func (g *schedulerGeneration) setLooping(looping bool) {
 
 // syncGrant 让存储里的云端引擎授权与设置一致（ADR-0015：用户的选择即授权）。失败只记日志：
 // 授权没写上时云端引擎的读取被存储层拒绝（fail-closed），没撤掉时下一次同步再撤。
-func (g *schedulerGeneration) syncGrant(ctx context.Context, settings store.HostSettings) {
+func (g *schedulerGeneration) syncGrant(ctx context.Context, settings store.HubSettings) {
 	name, offDevice, ok := g.engineFactory().Principal(ctx, memoryModelConfiguration(settings))
 	desired, _ := memorygen.DesiredCloudEnginePrincipal(settings.MemoryGenerationEnabled, ok && offDevice, name, confirmedEngine(settings))
 	revoked, err := memorygen.SyncCloudEngineGrant(ctx, g.deps.Store, desired, settings.CloudEngineImages, g.now())
@@ -396,7 +396,7 @@ func (g *schedulerGeneration) Report(ctx context.Context) (query.GenerationRepor
 	return report, true
 }
 
-func (g *schedulerGeneration) readiness(ctx context.Context, settings store.HostSettings) amaiv1.MemoryEngineReadiness {
+func (g *schedulerGeneration) readiness(ctx context.Context, settings store.HubSettings) amaiv1.MemoryEngineReadiness {
 	config := memoryModelConfiguration(settings)
 	key := string(settings.MemoryModel) + "|" + confirmedEngine(settings)
 	g.readinessMu.Lock()

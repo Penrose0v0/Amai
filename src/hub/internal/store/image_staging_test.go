@@ -17,7 +17,7 @@ import (
 	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 )
 
-// 已上传、尚未被引用的图像（Host 特有：图像先于引用它的批次到达）。
+// 已上传、尚未被引用的图像（Hub 特有：图像先于引用它的批次到达）。
 
 func stagedFiles(t *testing.T, s *Store) []string {
 	t.Helper()

@@ -4,7 +4,7 @@
 // 	protoc        (unknown)
 // source: amai/v1/common.proto
 
-// Amai Host–Client 契约（ADR-0019 / 0020 / 0021）。
+// Amai Hub–Node 契约（ADR-0019 / 0020 / 0021）。
 // 兼容性规则：只追加字段与枚举值；不改变已有字段的编号、类型与含义；破坏兼容的改动进入 amai.v2。
 
 package amaiv1

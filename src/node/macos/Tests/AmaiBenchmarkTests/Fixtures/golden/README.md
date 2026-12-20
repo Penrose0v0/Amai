@@ -5,13 +5,13 @@
 
 | 文件 | 测试 | 录自 |
 |---|---|---|
-| `readpath-reads.json` | `HostReadPathTests.reads` | 冻结的 v0.3 库（`../frozen-v0.3-store`）经 `MemoryManagementEnvironment.database` 等进程内界面接口的读取 |
-| `readpath-writes.json` | `HostReadPathTests.writes` | 同上，进程内界面接口做同样的写入之后读回（写入时刻不在其中） |
-| `readpath-exports.json` | `HostReadPathTests.exports` | 同上，进程内的 Markdown 与 JSON 导出 |
-| `host-sut-tiny.json` | `HostSUTTests.sameReadsAsInProcess` | 小场景经进程内驱动（`run(nil)`）入库后的取数（感知数据按时间、窗口、应用对上） |
-| `host-sut-access-matrix.json` | `HostSUTTests.accessMatrix` | 访问矩阵经进程内驱动的检查数与"允许却没读到"的组合数 |
-| `host-model-items.json` | `HostModelItemsTests.generationAndQA` | 进程内驱动 + 脚本化执行器（`ScriptedExecutor`，与 Go 的 BenchScript 相同的脚本）的记忆生成、问答、用量、提示词摘要 |
-| `host-model-items-classification.json` | `HostModelItemsTests.classification` | 进程内驱动 + 脚本化分类器的 E11 跑空 |
+| `readpath-reads.json` | `HubReadPathTests.reads` | 冻结的 v0.3 库（`../frozen-v0.3-store`）经 `MemoryManagementEnvironment.database` 等进程内界面接口的读取 |
+| `readpath-writes.json` | `HubReadPathTests.writes` | 同上，进程内界面接口做同样的写入之后读回（写入时刻不在其中） |
+| `readpath-exports.json` | `HubReadPathTests.exports` | 同上，进程内的 Markdown 与 JSON 导出 |
+| `host-sut-tiny.json` | `HubSUTTests.sameReadsAsInProcess` | 小场景经进程内驱动（`run(nil)`）入库后的取数（感知数据按时间、窗口、应用对上） |
+| `host-sut-access-matrix.json` | `HubSUTTests.accessMatrix` | 访问矩阵经进程内驱动的检查数与"允许却没读到"的组合数 |
+| `host-model-items.json` | `HubModelItemsTests.generationAndQA` | 进程内驱动 + 脚本化执行器（`ScriptedExecutor`，与 Go 的 BenchScript 相同的脚本）的记忆生成、问答、用量、提示词摘要 |
+| `host-model-items-classification.json` | `HubModelItemsTests.classification` | 进程内驱动 + 脚本化分类器的 E11 跑空 |
 
 `StressWorkerTests` 与已有的 `../harness-reference/stress-direct.json`（进程内的产出）比较：Host 驱动在子进程里的产出与它逐字相同。
 

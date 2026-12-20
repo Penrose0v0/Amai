@@ -32,7 +32,7 @@ type testImage struct {
 }
 
 // pixelDigest 扮演设备对已脱敏像素算的摘要：尺寸加全部像素的 SHA-256（与 ImageCodec.pixelHash 的做法相同）。
-// 对 Host 不透明：存储层只比较它是否相等。
+// 对 Hub 不透明：存储层只比较它是否相等。
 func pixelDigest(img *image.RGBA) []byte {
 	h := sha256.New()
 	_ = binary.Write(h, binary.LittleEndian, uint64(img.Rect.Dx()))

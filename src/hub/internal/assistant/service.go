@@ -17,7 +17,7 @@ import (
 )
 
 // Config 是助手会话的参数。用 DefaultConfig 取默认值再按需改字段。对应 AssistantSession.Configuration，
-// 外加 Host 按会话标识持有会话状态所需的上限。
+// 外加 Hub 按会话标识持有会话状态所需的上限。
 type Config struct {
 	MaxTokens   int
 	Temperature float32
@@ -37,7 +37,7 @@ type Config struct {
 	// Now 是可注入的时钟；为 nil 时用 time.Now。
 	Now func() time.Time
 
-	// MaxSessions：Host 同时持有多少段对话的状态。超过时回收最久没有用过的（它的文字可以从对话记录恢复）。
+	// MaxSessions：Hub 同时持有多少段对话的状态。超过时回收最久没有用过的（它的文字可以从对话记录恢复）。
 	MaxSessions int
 	// SessionIdleTimeout：一段对话空闲这么久之后回收。
 	SessionIdleTimeout time.Duration
@@ -127,7 +127,7 @@ type session struct {
 	lastDays []string
 	// shownMemory 是这段对话里已经放进过提示词的记忆。
 	shownMemory map[string]bool
-	// prepared 是面板唤出时准备好的上下文；preparedInput 是它的来源（Client 交来的屏幕上下文）。
+	// prepared 是面板唤出时准备好的上下文；preparedInput 是它的来源（Node 交来的屏幕上下文）。
 	prepared      *collected
 	preparedInput *ScreenContext
 	// generation：每次 Prepare 或发送都加一。较早的 Prepare 发现自己过期，就不再往下做。
@@ -151,7 +151,7 @@ type collected struct {
 //   - model 是用户为助手选定的对话模型（本地推理服务或云端）。这里给它装上外发闸门（llm.NewGatedModel）：
 //     system 在内容会离开本机时做凭据替换；消息的文字已经由 ContextBuilder 逐段处理（屏幕上下文与记忆强制做 L4 检测，
 //     用户的输入按 builder.ScreensUserInput），到了模型出口不再整段替换，否则"不检查我输入的内容"的设置会失效；
-//     截图已由 Client 在设备上涂黑（ScreenAttachment 的约定），图像过滤器原样放行。
+//     截图已由 Node 在设备上涂黑（ScreenAttachment 的约定），图像过滤器原样放行。
 //   - source 是记忆来源；为 nil 或没有任何授权时，助手不检索记忆，system 提示词也不提记忆。
 func NewService(model llm.Model, source RecallSource, builder ContextBuilder, options Options) *Service {
 	config := DefaultConfig()
@@ -201,7 +201,7 @@ func (s *Service) ModelIdentifier() string { return s.model.Identifier() }
 // SendsDataOffDevice 报告助手的模型是否会把内容发出本机。
 func (s *Service) SendsDataOffDevice() bool { return s.model.SendsDataOffDevice() }
 
-// SupportsImages 报告模型能不能看图。不能时 Client 不必截图上传：截图会被忽略，回答只依据上下文里的屏幕文字。
+// SupportsImages 报告模型能不能看图。不能时 Node 不必截图上传：截图会被忽略，回答只依据上下文里的屏幕文字。
 func (s *Service) SupportsImages() bool { return s.model.SupportsImages() }
 
 // HasMemory 报告助手是否检索记忆（有记忆来源，并且至少有一个范围的授权）。
@@ -268,14 +268,14 @@ func (c *session) idleSince() (time.Time, bool) {
 	return c.lastUsed, c.busy
 }
 
-// SessionCount 返回 Host 当前持有状态的对话数。
+// SessionCount 返回 Hub 当前持有状态的对话数。
 func (s *Service) SessionCount() int {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return len(s.sessions)
 }
 
-// EndSession 丢掉一段对话在 Host 上的状态（对话记录不受影响）。
+// EndSession 丢掉一段对话在 Hub 上的状态（对话记录不受影响）。
 func (s *Service) EndSession(sessionID string) {
 	s.mu.Lock()
 	delete(s.sessions, sessionID)
@@ -366,7 +366,7 @@ func (c *session) clearTurnState() {
 // 对应 AssistantSession.prepare 与 AssistantController.prepareSession。
 //
 // 同时开始：让模型加载并预热系统提示词与历史（本地模型经推理客户端的 Prepare 把前缀算进 KV cache）；
-// 更新记忆索引、预热向量模型；在后台给新增的记忆补算向量。屏幕上下文（Client 已经读好交来）整理成上下文块之后，
+// 更新记忆索引、预热向量模型；在后台给新增的记忆补算向量。屏幕上下文（Node 已经读好交来）整理成上下文块之后，
 // 再把它预先算进模型的缓存。返回这份上下文的摘要（界面上显示"正在看…"）；这段对话正在生成时返回 nil。
 func (s *Service) Prepare(ctx context.Context, sessionID string, screen *ScreenContext) (*TurnContextSummary, error) {
 	c, err := s.session(ctx, sessionID)
@@ -427,7 +427,7 @@ func (s *Service) embedPendingMemory() {
 	})
 }
 
-// collect 把 Client 交来的屏幕上下文整理成这一轮要带的内容。任何一项没有都只是缺这一项。
+// collect 把 Node 交来的屏幕上下文整理成这一轮要带的内容。任何一项没有都只是缺这一项。
 // 不修改会话状态：采用与否由调用方决定。要求持有 c.mu。对应 AssistantSession.collect。
 //
 // screen 为 nil 对应 Swift 里没有 LiveContextReading 的情形：只有时间与（给出的）焦点。
@@ -492,9 +492,9 @@ func (s *Service) collect(c *session, screen *ScreenContext, given *Focus, now t
 type AskRequest struct {
 	SessionID string
 	Question  string
-	// Screen 是这一轮的屏幕上下文（Client 提交时再读一次做确认）。
+	// Screen 是这一轮的屏幕上下文（Node 提交时再读一次做确认）。
 	Screen *ScreenContext
-	// ReusePreparedScreen：Client 确认屏幕与 Prepare 时交来的那一份相同，不再重复上传；Host 用保存的那一份。
+	// ReusePreparedScreen：Node 确认屏幕与 Prepare 时交来的那一份相同，不再重复上传；Hub 用保存的那一份。
 	// Screen 不为 nil 时忽略。这段对话没有准备过时返回 ErrNoPreparedScreen。
 	ReusePreparedScreen bool
 	// SkipScreenContext：不带实时上下文（应用、选区、屏幕文字、最近状态），只带时间与 Focus。对应 includeLiveContext = false。

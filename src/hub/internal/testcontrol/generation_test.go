@@ -260,7 +260,7 @@ func TestAskAssistantNeedsAWorkDirectory(t *testing.T) {
 
 func ptr[T any](v T) *T { return &v }
 
-// `--engine claude` 在 Host 上走 agentmcp 的 Claude Code 执行器（memorygen.EngineFactory 造出），主体是评测授权的 claude-code。
+// `--engine claude` 在 Hub 上走 agentmcp 的 Claude Code 执行器（memorygen.EngineFactory 造出），主体是评测授权的 claude-code。
 // 只造执行器，不运行它（不调用模型）。
 func TestClaudeCodeEngineUsesTheBenchmarkPrincipal(t *testing.T) {
 	if _, ok := agentmcp.Locate("", ""); !ok {

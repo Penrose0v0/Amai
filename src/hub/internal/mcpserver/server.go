@@ -28,9 +28,9 @@ type Settings interface {
 	MCPEnabled(ctx context.Context) (bool, error)
 }
 
-// Classifier 是按需分类。Host 里的单一 *privacy.Service 满足它（分类结果写回主数据库；失败的内容保持未分类、不交付）。
+// Classifier 是按需分类。Hub 里的单一 *privacy.Service 满足它（分类结果写回主数据库；失败的内容保持未分类、不交付）。
 // 对应 Swift 的 `onDemandClassification()`（AmaiMCPServer.swift:328-365）；Swift 在 amai-mcp 进程里自己建一个实例，
-// 这里共用 Host 的那一个。
+// 这里共用 Hub 的那一个。
 type Classifier interface {
 	ClassifyObservations(ctx context.Context, ids []string, trigger, principal string, pendingBlocksPerContext int) privacy.Outcome
 	ClassifyBlocks(ctx context.Context, ids []int64, trigger, principal string) privacy.Outcome
@@ -86,7 +86,7 @@ type Server struct {
 	logger         *slog.Logger
 	mcpServer      *mcp.Server
 
-	// ConnState 在 Serve 之前设置：接到 http.Server.ConnState（按需启动的 Host 用它判断是否空闲）。
+	// ConnState 在 Serve 之前设置：接到 http.Server.ConnState（按需启动的 Hub 用它判断是否空闲）。
 	ConnState func(net.Conn, http.ConnState)
 }
 

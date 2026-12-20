@@ -1,4 +1,4 @@
-// Package transport 是 Host 对外的传输层：Unix socket 与 TLS 的监听、Connect 处理器与拦截器、
+// Package transport 是 Hub 对外的传输层：Unix socket 与 TLS 的监听、Connect 处理器与拦截器、
 // 会话服务（握手、配对、挑战、登录）、图像上传端点，以及给本机命令行用的管理端点
 // （docs/host-client-architecture.md §6.1–§6.3、§7.6；E19 的实测结论）。
 //
@@ -30,10 +30,10 @@ import (
 )
 
 const (
-	// ProtocolVersion 是这个 Host 说的协议版本；MinClientProtocolVersion 是它接受的最低 Client 协议版本。
+	// ProtocolVersion 是这个 Hub 说的协议版本；MinClientProtocolVersion 是它接受的最低 Node 协议版本。
 	ProtocolVersion          = 1
 	MinClientProtocolVersion = 1
-	// ProtocolVersionHeader：Client 在每个请求上声明自己的协议版本（Hello 除外：它本身就是用来协商版本的）。
+	// ProtocolVersionHeader：Node 在每个请求上声明自己的协议版本（Hello 除外：它本身就是用来协商版本的）。
 	ProtocolVersionHeader = "Amai-Protocol-Version"
 
 	// DefaultMaxRequestBytes：一个 RPC 请求体的上限。
@@ -52,7 +52,7 @@ type BlobStore interface {
 	HasStagedImage(sha256Hex, contentType string) bool
 }
 
-// HelloInfo 是握手响应里 Host 一侧的信息。
+// HelloInfo 是握手响应里 Hub 一侧的信息。
 type HelloInfo struct {
 	HostVersion         string
 	Capabilities        []string
@@ -66,8 +66,8 @@ type Config struct {
 	// 两者至少开一个。
 	SocketPath string
 	TCPAddr    string
-	// Identity：TLS 用的 Host 身份；开 TCP 时必需。
-	Identity *auth.HostIdentity
+	// Identity：TLS 用的 Hub 身份；开 TCP 时必需。
+	Identity *auth.HubIdentity
 	// AdvertisedAddresses：配对信息里给设备的地址候选；为空时用实际的监听地址。
 	AdvertisedAddresses []string
 
@@ -81,13 +81,13 @@ type Config struct {
 	// 相同的拦截器（认证、协议版本、并发上限、日志）与上限；普通 HTTP 端点用 Server.Authenticated 或 Server.Admin
 	// 套上同样的门槛。为 nil 时不挂。
 	Register func(mux *http.ServeMux, s *Server, options connect.HandlerOption) error
-	// RuntimeHints 接收同机 Client 上报的运行时提示（SessionService.ReportRuntimeHints），返回提示的有效期。
-	// 传输层先确认调用方已认证、经本机 Unix socket 连接并且与 Host 是同一用户；为 nil 时这个方法返回 UNIMPLEMENTED。
+	// RuntimeHints 接收同机 Node 上报的运行时提示（SessionService.ReportRuntimeHints），返回提示的有效期。
+	// 传输层先确认调用方已认证、经本机 Unix socket 连接并且与 Hub 是同一用户；为 nil 时这个方法返回 UNIMPLEMENTED。
 	RuntimeHints func(ctx context.Context, report *amaiv1.ReportRuntimeHintsRequest) (validFor time.Duration, err error)
 
 	Logger *slog.Logger
 	Now    func() time.Time
-	// ConnState 为 nil 以外时接到 http.Server.ConnState（按需启动的 Host 用它判断是否空闲）。
+	// ConnState 为 nil 以外时接到 http.Server.ConnState（按需启动的 Hub 用它判断是否空闲）。
 	ConnState func(net.Conn, http.ConnState)
 
 	MaxRequestBytes      int
@@ -121,7 +121,7 @@ func New(cfg Config) (*Server, error) {
 		return nil, errors.New("transport: neither a unix socket nor a TCP address is configured")
 	}
 	if cfg.TCPAddr != "" && cfg.Identity == nil {
-		return nil, errors.New("transport: a host identity is required to listen on TCP")
+		return nil, errors.New("transport: a hub identity is required to listen on TCP")
 	}
 	if cfg.Logger == nil {
 		cfg.Logger = slog.Default()

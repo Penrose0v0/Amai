@@ -13,7 +13,7 @@ import (
 
 // 手动备份是异步任务（POST /v1/admin/backups 返回任务，GET /v1/admin/backups/tasks/{id} 查询）：一份备份在大的数据目录上
 // 要几十秒到几分钟，还要排在正在进行的定时备份之后，同步等待会让客户端超时（演练里 300 秒）。任务只在内存里：
-// Host 重启后查不到之前的任务，但生成完的备份在备份目录里（GET /v1/admin/backups）。
+// Hub 重启后查不到之前的任务，但生成完的备份在备份目录里（GET /v1/admin/backups）。
 
 // BackupTaskState 是手动备份任务的状态。
 type BackupTaskState string
@@ -56,7 +56,7 @@ func newBackupTasks() *backupTasks {
 	return &backupTasks{ctx: ctx, cancel: cancel}
 }
 
-// start 开始一个手动备份任务（或返回正在进行的那一个）。run 在任务自己的 context 里执行：请求结束不影响它，Host 关闭时取消。
+// start 开始一个手动备份任务（或返回正在进行的那一个）。run 在任务自己的 context 里执行：请求结束不影响它，Hub 关闭时取消。
 func (b *backupTasks) start(now time.Time, run func(ctx context.Context) (backup.Result, error)) BackupTask {
 	b.mu.Lock()
 	defer b.mu.Unlock()

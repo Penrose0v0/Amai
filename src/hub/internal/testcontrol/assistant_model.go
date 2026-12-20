@@ -14,18 +14,18 @@ import (
 
 // EnvAssistantModel 选择测试构建里助手用的模型。取值 "scripted" 时助手不按设置选模型，改用 ScriptedAssistantModel
 // （不联网、不调用推理服务）；不设置时与正式构建相同。Swift 一侧经 AssistantService 的端到端测试用它。
-const EnvAssistantModel = "AMAI_HOST_TEST_ASSISTANT_MODEL"
+const EnvAssistantModel = "AMAI_HUB_TEST_ASSISTANT_MODEL"
 
 // HoldMarker：用户消息里含有它时，模型给出第一段文字后一直等到调用被取消（测试"回答到一半时取消"）。
 const HoldMarker = "[hold]"
 
 // assistantModelFromEnv 给出环境变量选中的助手模型；没有选时为 nil。
-func assistantModelFromEnv(getenv func(string) string) func(store.HostSettings) (llm.Model, error) {
+func assistantModelFromEnv(getenv func(string) string) func(store.HubSettings) (llm.Model, error) {
 	if getenv(EnvAssistantModel) != "scripted" {
 		return nil
 	}
 	model := ScriptedAssistantModel{}
-	return func(store.HostSettings) (llm.Model, error) { return model, nil }
+	return func(store.HubSettings) (llm.Model, error) { return model, nil }
 }
 
 // ScriptedAssistantModel 是确定的假模型：把回答分成三段流式给出——"Scripted "、"answer "、"to: <问题>"，

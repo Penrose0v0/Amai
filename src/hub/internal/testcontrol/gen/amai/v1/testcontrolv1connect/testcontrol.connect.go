@@ -91,7 +91,7 @@ const (
 
 // TestControlServiceClient is a client for the amai.v1.TestControlService service.
 type TestControlServiceClient interface {
-	// 结构化的感知概览与渲染文本，按请求的主体读取。Host 还没有对外的概览接口（Agent 工具在记忆生成里调用它）。
+	// 结构化的感知概览与渲染文本，按请求的主体读取。Hub 还没有对外的概览接口（Agent 工具在记忆生成里调用它）。
 	GetOverview(context.Context, *connect.Request[v1.GetOverviewRequest]) (*connect.Response[v1.GetOverviewResponse], error)
 	// 以系统身份（写入者 = rule）直接写一条活动，等级固定为给定值（依据 rule:<rule>）。产品里这种写入只经记忆生成或迁移。
 	PlaceActivity(context.Context, *connect.Request[v1.PlaceActivityRequest]) (*connect.Response[v1.PlaceActivityResponse], error)
@@ -103,13 +103,13 @@ type TestControlServiceClient interface {
 	SyncAssistantDefaultGrants(context.Context, *connect.Request[v1.SyncAssistantDefaultGrantsRequest]) (*connect.Response[v1.SyncAssistantDefaultGrantsResponse], error)
 	// 等到此刻之前开始的摄入请求全部结束。
 	WaitIngestIdle(context.Context, *connect.Request[v1.WaitIngestIdleRequest]) (*connect.Response[v1.WaitIngestIdleResponse], error)
-	// Host 进程启动以来摄入一侧的累计计数（只有数量）。
+	// Hub 进程启动以来摄入一侧的累计计数（只有数量）。
 	GetIngestStatistics(context.Context, *connect.Request[v1.GetIngestStatisticsRequest]) (*connect.Response[v1.GetIngestStatisticsResponse], error)
 	// 存储统计（评测用到的几项）。
 	GetStoreStatistics(context.Context, *connect.Request[v1.GetStoreStatisticsRequest]) (*connect.Response[v1.GetStoreStatisticsResponse], error)
-	// 数据目录里全部普通文件的字节数（含 WAL、图像、Host 身份与令牌）。
+	// 数据目录里全部普通文件的字节数（含 WAL、图像、Hub 身份与令牌）。
 	GetDataDirectoryBytes(context.Context, *connect.Request[v1.GetDataDirectoryBytesRequest]) (*connect.Response[v1.GetDataDirectoryBytesResponse], error)
-	// Host 进程自己的累计 CPU 时间，以及它已经结束的子进程的 CPU 时间。
+	// Hub 进程自己的累计 CPU 时间，以及它已经结束的子进程的 CPU 时间。
 	GetResourceUsage(context.Context, *connect.Request[v1.GetResourceUsageRequest]) (*connect.Response[v1.GetResourceUsageResponse], error)
 	// 读后分类的记账，按触发来源分组。
 	GetClassificationStatistics(context.Context, *connect.Request[v1.GetClassificationStatisticsRequest]) (*connect.Response[v1.GetClassificationStatisticsResponse], error)
@@ -366,7 +366,7 @@ func (c *testControlServiceClient) AskAssistant(ctx context.Context, req *connec
 
 // TestControlServiceHandler is an implementation of the amai.v1.TestControlService service.
 type TestControlServiceHandler interface {
-	// 结构化的感知概览与渲染文本，按请求的主体读取。Host 还没有对外的概览接口（Agent 工具在记忆生成里调用它）。
+	// 结构化的感知概览与渲染文本，按请求的主体读取。Hub 还没有对外的概览接口（Agent 工具在记忆生成里调用它）。
 	GetOverview(context.Context, *connect.Request[v1.GetOverviewRequest]) (*connect.Response[v1.GetOverviewResponse], error)
 	// 以系统身份（写入者 = rule）直接写一条活动，等级固定为给定值（依据 rule:<rule>）。产品里这种写入只经记忆生成或迁移。
 	PlaceActivity(context.Context, *connect.Request[v1.PlaceActivityRequest]) (*connect.Response[v1.PlaceActivityResponse], error)
@@ -378,13 +378,13 @@ type TestControlServiceHandler interface {
 	SyncAssistantDefaultGrants(context.Context, *connect.Request[v1.SyncAssistantDefaultGrantsRequest]) (*connect.Response[v1.SyncAssistantDefaultGrantsResponse], error)
 	// 等到此刻之前开始的摄入请求全部结束。
 	WaitIngestIdle(context.Context, *connect.Request[v1.WaitIngestIdleRequest]) (*connect.Response[v1.WaitIngestIdleResponse], error)
-	// Host 进程启动以来摄入一侧的累计计数（只有数量）。
+	// Hub 进程启动以来摄入一侧的累计计数（只有数量）。
 	GetIngestStatistics(context.Context, *connect.Request[v1.GetIngestStatisticsRequest]) (*connect.Response[v1.GetIngestStatisticsResponse], error)
 	// 存储统计（评测用到的几项）。
 	GetStoreStatistics(context.Context, *connect.Request[v1.GetStoreStatisticsRequest]) (*connect.Response[v1.GetStoreStatisticsResponse], error)
-	// 数据目录里全部普通文件的字节数（含 WAL、图像、Host 身份与令牌）。
+	// 数据目录里全部普通文件的字节数（含 WAL、图像、Hub 身份与令牌）。
 	GetDataDirectoryBytes(context.Context, *connect.Request[v1.GetDataDirectoryBytesRequest]) (*connect.Response[v1.GetDataDirectoryBytesResponse], error)
-	// Host 进程自己的累计 CPU 时间，以及它已经结束的子进程的 CPU 时间。
+	// Hub 进程自己的累计 CPU 时间，以及它已经结束的子进程的 CPU 时间。
 	GetResourceUsage(context.Context, *connect.Request[v1.GetResourceUsageRequest]) (*connect.Response[v1.GetResourceUsageResponse], error)
 	// 读后分类的记账，按触发来源分组。
 	GetClassificationStatistics(context.Context, *connect.Request[v1.GetClassificationStatisticsRequest]) (*connect.Response[v1.GetClassificationStatisticsResponse], error)

@@ -24,8 +24,8 @@ public enum ScenarioRunner {
         )
         if cloud { try await sut.authorizeCloudEngine("claude-code") }
         // 被测系统在别的进程里：各阶段另外读那几个进程的资源。
-        let hostPIDs = await sut.hostProcessIdentifiers()
-        func probe() async -> HostProbe? { await HostProbe.take(sut, pids: hostPIDs) }
+        let hubPIDs = await sut.hubProcessIdentifiers()
+        func probe() async -> HubProbe? { await HubProbe.take(sut, pids: hubPIDs) }
         let range = ScenarioTimeline.range(scenario)
         let content = ScenarioTimeline.activeSeconds(scenario)
         let feed: any ScenarioFeed = options.mode == "direct"
@@ -55,17 +55,17 @@ public enum ScenarioRunner {
         for day in 0...lastDay {
             let dayEnd = calendar.date(byAdding: .day, value: day + 1, to: scenario.day0)!
             log("\(scenario.id)：\(options.mode == "direct" ? "按构造入库" : "采集与入库")（第 \(day + 1)/\(lastDay + 1) 天）")
-            let meter = ResourceMeter("ingest", host: await probe())
+            let meter = ResourceMeter("ingest", hub: await probe())
             try await feed.advance(to: min(dayEnd, range.end.addingTimeInterval(1)))
-            ingestMeters.append(meter.stop(host: await probe()))
+            ingestMeters.append(meter.stop(hub: await probe()))
             if let loop {
                 log("\(scenario.id)：记忆生成（\(engine!.label)，第 \(day + 1) 天）")
-                let meter = ResourceMeter("generation", host: await probe())
+                let meter = ResourceMeter("generation", hub: await probe())
                 let times = await feed.captureTimes()
                 let runs = try await loop.run(captureTimes: times, now: loop.afterDayClose(of: scenario.day0.addingTimeInterval(Double(day) * 86_400)),
                                               cursors: &cursors, label: "\(scenario.id) d\(day)")
                 generation?.runs += runs
-                generationMeters.append(meter.stop(host: await probe()))
+                generationMeters.append(meter.stop(hub: await probe()))
             }
         }
         let trace = await feed.finish()
@@ -100,7 +100,7 @@ public enum ScenarioRunner {
 
         // 概览与检索：用记忆生成引擎的访问主体读（没有引擎时用本机引擎的可见范围）。
         let principal: SUTPrincipal = cloud ? .cloudEngine("claude-code") : offlinePrincipal
-        let overviewMeter = ResourceMeter("overview", host: await probe())
+        let overviewMeter = ResourceMeter("overview", hub: await probe())
         var spans: [(String, Date, Date)] = [("whole", range.start, range.end)]
         var t = range.start
         while t < range.end {
@@ -113,11 +113,11 @@ public enum ScenarioRunner {
                 run.overviews.append(sample)
             }
         }
-        resources.append(overviewMeter.stop(contentSeconds: content, host: await probe()))
+        resources.append(overviewMeter.stop(contentSeconds: content, hub: await probe()))
 
-        let searchMeter = ResourceMeter("search", host: await probe())
+        let searchMeter = ResourceMeter("search", hub: await probe())
         run.searches = try await searches(run, k: options.searchK, principal: principal)
-        resources.append(searchMeter.stop(contentSeconds: content, host: await probe()))
+        resources.append(searchMeter.stop(contentSeconds: content, hub: await probe()))
 
         if var g = generation {
             g.toolCalls = await sut.toolCallTranscript()
@@ -136,9 +136,9 @@ public enum ScenarioRunner {
 
         if let qa = options.qa {
             log("\(scenario.id)：问答（\(qa.label)）")
-            let meter = ResourceMeter("qa", host: await probe())
+            let meter = ResourceMeter("qa", hub: await probe())
             run.qa = try await QARunnerV2.run(run, options: qa, work: work.appendingPathComponent("qa", isDirectory: true), log: log)
-            run.resources.append(meter.stop(contentSeconds: content, host: await probe()))
+            run.resources.append(meter.stop(contentSeconds: content, hub: await probe()))
         }
         return run
     }
@@ -154,14 +154,14 @@ public enum ScenarioRunner {
             averageFootprintMB: wall > 0 ? parts.reduce(0) { $0 + $1.averageFootprintMB * $1.wallSeconds } / wall : 0,
             peakFootprintMB: parts.map(\.peakFootprintMB).max() ?? 0, contentSeconds: content
         )
-        // Host 进程的读数按同样的规则合并（每一段都有时才有）。
-        let hosts = parts.compactMap { part in part.host.map { (part.wallSeconds, $0) } }
+        // Hub 进程的读数按同样的规则合并（每一段都有时才有）。
+        let hosts = parts.compactMap { part in part.hub.map { (part.wallSeconds, $0) } }
         if hosts.count == parts.count, !hosts.isEmpty {
-            let hostEnergies = hosts.compactMap(\.1.energyJoules), children = hosts.compactMap(\.1.childCpuSeconds)
-            func weighted(_ value: (HostResources) -> Double) -> Double { wall > 0 ? hosts.reduce(0) { $0 + value($1.1) * $1.0 } / wall : 0 }
-            merged.host = HostResources(
+            let hubEnergies = hosts.compactMap(\.1.energyJoules), children = hosts.compactMap(\.1.childCpuSeconds)
+            func weighted(_ value: (HubResources) -> Double) -> Double { wall > 0 ? hosts.reduce(0) { $0 + value($1.1) * $1.0 } / wall : 0 }
+            merged.hub = HubResources(
                 cpuSeconds: hosts.reduce(0) { $0 + $1.1.cpuSeconds }, childCpuSeconds: children.count == hosts.count ? children.reduce(0, +) : nil,
-                energyJoules: hostEnergies.count == hosts.count ? hostEnergies.reduce(0, +) : nil,
+                energyJoules: hubEnergies.count == hosts.count ? hubEnergies.reduce(0, +) : nil,
                 averageFootprintMB: weighted(\.averageFootprintMB), peakFootprintMB: hosts.map(\.1.peakFootprintMB).max() ?? 0,
                 combinedAverageFootprintMB: weighted(\.combinedAverageFootprintMB), combinedPeakFootprintMB: hosts.map(\.1.combinedPeakFootprintMB).max() ?? 0
             )

@@ -10,11 +10,11 @@ option go_package = "github.com/Penrose0v0/Amai/src/hub/gen/amai/v1;amaiv1";
 //
 // 分工：屏幕读取（焦点、选区、截图、OCR、最近状态）在设备上进行；**屏幕上下文离开设备之前在设备上经过外发闸门**
 //（凭据替换 + 本地 L4 检测，命中的行换成说明；前台是密码管理器时整段不给；截图在设备上涂黑凭据与 L4 行）。
-// Host 负责会话状态、提示词组装（ContextBuilder 的其余部分）、记忆检索、模型调用与对话记录。
+// Hub 负责会话状态、提示词组装（ContextBuilder 的其余部分）、记忆检索、模型调用与对话记录。
 //
-// 访问主体：Host 以内置助手的身份（assistant）检索记忆，按它的授权过滤；调用方必须是 owner 设备（PERMISSION_DENIED）。
+// 访问主体：Hub 以内置助手的身份（assistant）检索记忆，按它的授权过滤；调用方必须是 owner 设备（PERMISSION_DENIED）。
 service AssistantService {
-  // 面板唤出、用户换了窗口、上一轮结束后调用：交来屏幕上下文，Host 预热模型、更新检索索引，并把上下文预先算进模型缓存。
+  // 面板唤出、用户换了窗口、上一轮结束后调用：交来屏幕上下文，Hub 预热模型、更新检索索引，并把上下文预先算进模型缓存。
   // 可以反复调用；会话正在回答时返回空摘要。对应 AssistantSession.prepare(focus:)。
   rpc PrepareTurn(PrepareTurnRequest) returns (PrepareTurnResponse);
   // 发送一条消息，流式返回：先一条上下文摘要，然后若干段文字，最后一条完整回答与来源。
@@ -34,7 +34,7 @@ service AssistantService {
 // 焦点：前台应用、窗口与选区。对应 AmaiCore.FocusSnapshot（ContextBuilder 用到的部分）。
 message AssistantFocus {
   optional string app_name = 1;
-  // 平台的应用标识（macOS 的 bundle id）。Host 用它判断"前台应用是不是只能本地处理的应用"。
+  // 平台的应用标识（macOS 的 bundle id）。Hub 用它判断"前台应用是不是只能本地处理的应用"。
   optional string bundle_id = 2;
   // 已在设备上经过外发闸门。
   optional string window_title = 3;
@@ -59,10 +59,10 @@ message AssistantRecentState {
   string source = 6;
 }
 
-// Client 交来的屏幕上下文。与 ContextBuilder.LiveContext 一一对应：
+// Node 交来的屏幕上下文。与 ContextBuilder.LiveContext 一一对应：
 //   time → capture_time；focus → focus；screenText → screen_text；recent → recent_states；blockedReason → blocked_reason。
-// screenUnchanged 由 Host 按会话里上一轮带过的屏幕文字判断（会话状态在 Host），Client 不填。
-// 所有文字字段都已在设备上经过外发闸门（ADR-0020）；Host 组装时幂等地再过一遍。
+// screenUnchanged 由 Hub 按会话里上一轮带过的屏幕文字判断（会话状态在 Hub），Node 不填。
+// 所有文字字段都已在设备上经过外发闸门（ADR-0020）；Hub 组装时幂等地再过一遍。
 message ScreenContext {
   google.protobuf.Timestamp capture_time = 1;
   // 设备所在的时区（IANA 名）。提示词里的"Time:"按它写。
@@ -102,7 +102,7 @@ message TurnContextSummary {
 }
 
 message PrepareTurnRequest {
-  // 会话标识（Client 生成的 UUID）。新的标识即新的会话。
+  // 会话标识（Node 生成的 UUID）。新的标识即新的会话。
   string session_id = 1;
   ScreenContext context = 2;
 }
@@ -114,7 +114,7 @@ message PrepareTurnResponse {
 message AskRequest {
   string session_id = 1;
   string question = 2;
-  // 提交时重新读到的屏幕上下文；与准备时相同（或不设置）时 Host 沿用准备好的那份。
+  // 提交时重新读到的屏幕上下文；与准备时相同（或不设置）时 Hub 沿用准备好的那份。
   ScreenContext context = 3;
   // 是否带上实时上下文。
   bool include_live_context = 4;

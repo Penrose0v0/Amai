@@ -9,7 +9,7 @@ import (
 )
 
 // 记忆迁移台账里**导入**留下的部分：import_file（每个导入过的文件的版式）与 import_record（文件里的条目、
-// 用户内容、旧片段各对应数据库里的哪一行）。这两张表随基线存在，由 Swift 时代的导入写入；Host 不再导入，
+// 用户内容、旧片段各对应数据库里的哪一行）。这两张表随基线存在，由 Swift 时代的导入写入；Hub 不再导入，
 // 这里只读——导出靠它把导入来的笔记放回原来的位置，并取回活动记录表里没有的 provider。
 // 对应 AmaiMemoryMigration/MemoryMigrationLedger.swift 的 files() / file(_:) / records(path:) / activityDetails()。
 //

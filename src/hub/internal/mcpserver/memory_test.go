@@ -172,7 +172,7 @@ func TestMemory_TopicNarrowsAndListsTopics(t *testing.T) {
 	expect(t, !nothing.isError && !strings.Contains(nothing.text, "SQLite"), "nothing: %s", nothing.text)
 }
 
-// failClosed（总开关与参数错误；"主数据库缺失"在 Host 里不存在：存储是必需的）。
+// failClosed（总开关与参数错误；"主数据库缺失"在 Hub 里不存在：存储是必需的）。
 func TestMemory_FailClosedAndBadArguments(t *testing.T) {
 	off := openTestStore(t)
 	seedDerived(t, off)

@@ -177,10 +177,10 @@ func TestKeyringOnTheMock(t *testing.T) {
 	// 条目的命名与 Swift 的 KeychainStore 相同：service = "<前缀>.<名称>"，
 	// account = "credential"（chatgpt 开头的名称）或 "api-key"。
 	_ = secrets.SetAPIKey(store, secrets.NameAnthropic, "sk-ant-test")
-	_ = store.Set(secrets.NameChatGPTHostID, []byte("urn:uuid:host"))
+	_ = store.Set(secrets.NameChatGPTHostID, []byte("urn:uuid:hub"))
 	for _, entry := range []struct{ service, account, value string }{
 		{prefix + ".anthropic", "api-key", "sk-ant-test"},
-		{prefix + ".chatgpt.host-id", "credential", "urn:uuid:host"},
+		{prefix + ".chatgpt.host-id", "credential", "urn:uuid:hub"},
 	} {
 		if value, err := keyring.Get(entry.service, entry.account); err != nil || value != entry.value {
 			t.Errorf("%s / %s holds %q (%v)", entry.service, entry.account, value, err)

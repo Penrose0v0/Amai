@@ -209,21 +209,21 @@ enum ObservationUIRender {
         // SwiftUI 只在有辅助功能客户端时才建这棵树。
         _ = NSApplication.shared
         (NSApp as AnyObject).accessibilitySetValue?(true, forAttribute: NSAccessibility.Attribute(rawValue: "AXEnhancedUserInterface"))
-        let host = NSHostingView(
+        let hub = NSHostingView(
             rootView: view.environment(\.locale, Locale(identifier: locale)).frame(width: size.width, height: size.height)
         )
-        host.frame = CGRect(origin: .zero, size: size)
-        let window = NSWindow(contentRect: host.frame, styleMask: [.titled], backing: .buffered, defer: true)
+        hub.frame = CGRect(origin: .zero, size: size)
+        let window = NSWindow(contentRect: hub.frame, styleMask: [.titled], backing: .buffered, defer: true)
         window.isReleasedWhenClosed = false
-        window.contentView = host
-        host.layoutSubtreeIfNeeded()
+        window.contentView = hub
+        hub.layoutSubtreeIfNeeded()
         // 列表的行由 AppKit 在下一轮事件循环里创建。
         RunLoop.main.run(until: Date().addingTimeInterval(0.15))
-        host.layoutSubtreeIfNeeded()
-        #expect(host.fittingSize.width > 0)
+        hub.layoutSubtreeIfNeeded()
+        #expect(hub.fittingSize.width > 0)
         var texts = Set<String>()
         var visited = Set<ObjectIdentifier>()
-        collect(host, into: &texts, visited: &visited, depth: 0)
+        collect(hub, into: &texts, visited: &visited, depth: 0)
         window.contentView = nil
         return texts
     }

@@ -25,15 +25,15 @@ const DefaultServicePrefix = "com.amai.app"
 // `com.amai.app.chatgpt.credential` / `com.amai.app.chatgpt.host-id`（账户 `credential`）。
 //
 // 与 Swift 的兼容范围（macOS）——这个库不是经 Security 框架、而是经 `/usr/bin/security` 命令访问钥匙串：
-//   - **读 App 写的条目**：内容是可打印的单行 ASCII（API Key、host id、通常的令牌记录）时原样读到。
+//   - **读 App 写的条目**：内容是可打印的单行 ASCII（API Key、hub id、通常的令牌记录）时原样读到。
 //     含非 ASCII 字符或换行的内容，`security` 给出的是十六进制，读到的不是原文。
 //   - **App 读这里写的条目**：读不到原文。库在写入时把内容包成 `go-keyring-base64:<base64>`，
-//     Swift 的 KeychainStore 读到的是这段包装后的文字。Host 接管凭据之后 App 不再需要读它们；
+//     Swift 的 KeychainStore 读到的是这段包装后的文字。Hub 接管凭据之后 App 不再需要读它们；
 //     两边并存、都要读写同一个条目的过渡期不能靠这个实现。
 //   - 单个条目有长度上限（macOS 上整条命令 4095 字节，Windows 上内容 2560 字节）。ChatGPT 的令牌记录
 //     （三个令牌的 JSON）会超过它，所以较大的内容分片保存（见 Set）。分片的条目只有这个实现能读。
 //
-// 没有验证的事项：另一个二进制（Host）经 `security` 读取 App 用 SecItemAdd 创建的条目时，系统是否弹出授权框。
+// 没有验证的事项：另一个二进制（Hub）经 `security` 读取 App 用 SecItemAdd 创建的条目时，系统是否弹出授权框。
 type Keyring struct {
 	servicePrefix string
 	mu            sync.Mutex

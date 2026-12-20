@@ -24,17 +24,17 @@ struct UISnapshotRendering {
         try? FileManager.default.createDirectory(at: Self.out, withIntermediateDirectories: true)
         let framed = view.environment(\.locale, Locale(identifier: "zh-Hans")).frame(width: size.width, height: size.height)
             .background(Color(nsColor: .windowBackgroundColor))
-        let host = NSHostingView(rootView: framed)
-        host.appearance = appearance
-        host.frame = CGRect(origin: .zero, size: size)
-        let window = NSWindow(contentRect: host.frame, styleMask: [.titled], backing: .buffered, defer: false)
+        let hub = NSHostingView(rootView: framed)
+        hub.appearance = appearance
+        hub.frame = CGRect(origin: .zero, size: size)
+        let window = NSWindow(contentRect: hub.frame, styleMask: [.titled], backing: .buffered, defer: false)
         window.appearance = appearance
-        window.contentView = host
-        host.layoutSubtreeIfNeeded()
+        window.contentView = hub
+        hub.layoutSubtreeIfNeeded()
         RunLoop.main.run(until: Date().addingTimeInterval(0.3))
-        host.layoutSubtreeIfNeeded()
-        if let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) {
-            host.cacheDisplay(in: host.bounds, to: rep)
+        hub.layoutSubtreeIfNeeded()
+        if let rep = hub.bitmapImageRepForCachingDisplay(in: hub.bounds) {
+            hub.cacheDisplay(in: hub.bounds, to: rep)
             try? rep.representation(using: .png, properties: [:])?.write(to: Self.out.appendingPathComponent("\(name).png"))
         }
         window.contentView = nil

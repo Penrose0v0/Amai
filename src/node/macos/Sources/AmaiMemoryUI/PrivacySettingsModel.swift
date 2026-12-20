@@ -36,20 +36,20 @@ public struct PrivacySettingsEnvironment: Sendable {
     /// 是否允许把图像发给云端引擎。默认关闭。
     public var loadCloudEngineImages: @Sendable () async throws -> Bool
     public var saveCloudEngineImages: @Sendable (Bool) async throws -> Void
-    /// 屏幕画面（脱敏后的图像）的保留方式。只读展示：期限保存在配置文件里（经 Host 时是 Host 的设置）。
-    /// 与其他设置一样在 `load()` 时读取（经 Host 时要走一次网络）。App 没有提供、或读取失败时不显示这一行。
+    /// 屏幕画面（脱敏后的图像）的保留方式。只读展示：期限保存在配置文件里（经 Hub 时是 Hub 的设置）。
+    /// 与其他设置一样在 `load()` 时读取（经 Hub 时要走一次网络）。App 没有提供、或读取失败时不显示这一行。
     public var imageRetention: (@Sendable () async throws -> ImageRetention)?
-    /// Host 的定时备份（由 Host 提供；预览里没有，为 nil 时不显示）。
+    /// Hub 的定时备份（由 Hub 提供；预览里没有，为 nil 时不显示）。
     public var scheduledBackup: ScheduledBackupAccess?
 
-    /// Host 的定时备份设置（生效的取值）。
+    /// Hub 的定时备份设置（生效的取值）。
     public struct ScheduledBackup: Sendable, Equatable {
         public var enabled: Bool
         /// 保留最近几份。
         public var keep: Int
         /// 两份之间的小时数。
         public var intervalHours: Int
-        /// 备份目录（在 Host 所在的机器上）；为空表示 Host 没有配置备份目录。
+        /// 备份目录（在 Hub 所在的机器上）；为空表示 Hub 没有配置备份目录。
         public var directory: String
 
         public init(enabled: Bool, keep: Int, intervalHours: Int, directory: String) {
@@ -312,7 +312,7 @@ public final class PrivacySettingsModel {
     /// 屏幕画面的保留方式（只读）。读到之前、App 没有提供或读取失败时为 nil。
     public private(set) var imageRetention: PrivacySettingsEnvironment.ImageRetention?
 
-    /// Host 的定时备份；App 没有提供（预览）时为 nil，界面不显示这一段。
+    /// Hub 的定时备份；App 没有提供（预览）时为 nil，界面不显示这一段。
     public private(set) var scheduledBackup: ScheduledBackupPhase?
     public private(set) var scheduledBackupError: String?
 
@@ -367,7 +367,7 @@ public final class PrivacySettingsModel {
 
     // MARK: 定时备份
 
-    /// 开启或关闭 Host 的定时备份。立即保存；保存失败时界面上的值保持原样并给出原因。
+    /// 开启或关闭 Hub 的定时备份。立即保存；保存失败时界面上的值保持原样并给出原因。
     public func setScheduledBackup(_ enabled: Bool) async {
         guard let access = env.scheduledBackup, case .loaded(let current) = scheduledBackup, current.enabled != enabled else { return }
         do {

@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-// Windows 上没有进程组信号：只能结束子进程本身（它启动的进程不随之结束）。Host 目前不在 Windows 上运行
+// Windows 上没有进程组信号：只能结束子进程本身（它启动的进程不随之结束）。Hub 目前不在 Windows 上运行
 // Claude Code，这里只保证能编译；真正支持时应改用 Job Object。
 
 func setProcessGroup(*exec.Cmd) {}

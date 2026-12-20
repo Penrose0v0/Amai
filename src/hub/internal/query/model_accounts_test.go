@@ -49,7 +49,7 @@ func TestModelAccounts_ChatGPTAccountWithoutNetwork(t *testing.T) {
 	}
 	must(c.accounts.MarkChatGPTWelcomed(ctx, req(&amaiv1.MarkChatGPTWelcomedRequest{})))
 
-	// 没有会话的 Host：UNAVAILABLE。
+	// 没有会话的 Hub：UNAVAILABLE。
 	bare := newHarness(t)
 	_, err = bare.owner().accounts.GetChatGPTAccount(ctx, req(&amaiv1.GetChatGPTAccountRequest{}))
 	expectCode(t, err, connect.CodeUnavailable)
@@ -77,12 +77,12 @@ func beginSignIn(t *testing.T, ctx context.Context, c clients, timeout int32) (*
 	return stream, redirect, state
 }
 
-func TestModelAccounts_SignInChatGPTCallbackOnTheHost(t *testing.T) {
+func TestModelAccounts_SignInChatGPTCallbackOnTheHub(t *testing.T) {
 	h, session := chatGPTHarness(t)
 	ctx := context.Background()
 	c := h.owner()
 
-	// 用户在浏览器里拒绝：回调到 Host 的回环端口，流以 UNAUTHENTICATED 结束，没有登录。
+	// 用户在浏览器里拒绝：回调到 Hub 的回环端口，流以 UNAUTHENTICATED 结束，没有登录。
 	stream, redirect, state := beginSignIn(t, ctx, c, 30)
 	resp, err := http.Get(redirect + "?error=access_denied&state=" + url.QueryEscape(state))
 	if err != nil {
@@ -213,7 +213,7 @@ func TestModelAccounts_TestModelConnection(t *testing.T) {
 		_, err := c.accounts.TestModelConnection(ctx, req(&amaiv1.TestModelConnectionRequest{Model: &amaiv1.MemoryModelSettings{Source: source}}))
 		expectCode(t, err, connect.CodeInvalidArgument)
 	}
-	// ChatGPT 订阅，Host 没有会话：sign_in_required。
+	// ChatGPT 订阅，Hub 没有会话：sign_in_required。
 	out = must(c.accounts.TestModelConnection(ctx, req(&amaiv1.TestModelConnectionRequest{Model: &amaiv1.MemoryModelSettings{
 		Source: amaiv1.ModelSource_MODEL_SOURCE_CHATGPT_PLAN, ChatgptModel: "gpt-6.2-sol",
 	}})))
@@ -267,7 +267,7 @@ func TestModelAccounts_DescribeMemoryEngine(t *testing.T) {
 	}
 	// 确认过的引擎：confirmed；主体名与 UpdateSettings 之后 GetSettings 给出的相同。
 	confirmed := "anthropic:claude-sonnet-5-5"
-	_, err := h.store.UpdateSettings(ctx, settings.GetVersion(), func(s *store.HostSettings) error {
+	_, err := h.store.UpdateSettings(ctx, settings.GetVersion(), func(s *store.HubSettings) error {
 		s.ConfirmedCloudEngine = &confirmed
 		return nil
 	}, time.Now())

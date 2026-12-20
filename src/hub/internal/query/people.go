@@ -358,7 +358,7 @@ func (s peopleService) IdentifyPeople(
 		return nil, err
 	}
 	if s.identify == nil {
-		return nil, connect.NewError(connect.CodeUnimplemented, errors.New("memory generation is not attached to this host"))
+		return nil, connect.NewError(connect.CodeUnimplemented, errors.New("memory generation is not attached to this hub"))
 	}
 	result, err := s.identify(ctx)
 	if err != nil {

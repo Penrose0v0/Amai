@@ -284,3 +284,56 @@ Precision@1 同，Recall@1 32.0% → 29.9%），K≥3 全部持平。这条检�
 **遗留**
 
 - 二进制仍叫 `amai-host`、Swift target 仍叫 `AmaiHost*`（阶段 5 改名）。
+
+### 阶段 5（2026-12-21，改名 Host → Hub、Client → Node）
+
+**改了什么**
+
+- 二进制 `amai-host` → `amai-hub`（`src/hub/cmd/amai-hub`）；脚本 `build-host.sh` → `build-hub.sh`、`verify-host-adoption.sh` →
+  `verify-hub-adoption.sh`；Swift target `AmaiHostClient` / `AmaiHostIngest` / `AmaiHostReadPath` / `AmaiHostSupervisor`（及测试 target）
+  → `AmaiHub…`，文件名随之改；App 与 Hub 之间的环境变量 `AMAI_HOST_*` → `AMAI_HUB_*`；`amai-hub mcp` 的 `--start-host` 等参数、
+  `amai-bench --host-binary` → `--hub-…`；日志类别 `host-ingest.*`、`host-client.auth` → `hub-…`；代码标识符、注释与界面文字里的 Host → Hub。
+  注释里表示设备角色的 Client → Node（HTTP、MCP、模型等通用意义的 client 不动）。
+- 用一个区分代码、注释与字符串的脚本批量替换，字符串只在核对过的范围里改。**不改**：§4 表里的持久化与线上名称（数据目录里的
+  `host.*` 文件、`host-run/`、数据库表与列、lineage 与 `declared_by` 的取值、钥匙串服务与标签、UserDefaults 的 `host*` 键、
+  管理接口 `/v1/admin/host-settings`、错误原因码）；proto 一个字也没改（消息名 `HostSettings` 也保留：改名在线上不可见，
+  但 `buf breaking` 按类型全名比较，判为不兼容）；"host" 是别的意思的地方（`agent` 的运行宿主 RunHost、HTTP 的 `Host` 头与 URL 的主机名、
+  ChatGPT 的 `ext_agent_host_id`、`Host.current()`）；进入模型上下文的文字（privacy、memorygen、assistant、overview、llm 的字符串一律不动，
+  隐私标准里就有 "internal host names"）；Benchmark 结果里的名字（指标变体"进程=Host"、驱动名 `host`、指标定义，
+  `StageResources` 用 CodingKeys 把 JSON 键固定为 `host`），改了就与已有的运行结果和基线对不上。
+- 升级：App 的监管进程按 `host.pid` 结束上一次留下的进程时，也认旧包里的 `amai-host`（同目录、改名之前的名字）；
+  结束按需启动的 Hub 时也认进程名 `amai-host`。新增测试 `aHubLeftRunningUnderItsFormerNameIsReaped`。
+- 外部客户端的配置不用改：`amai-mcp` 照样接受改名之前的 `--host-binary`、`AMAI_HOST_BIN`、`AMAI_MCP_HOST_IDLE`，
+  Hub 位置的变量（`AMAI_HOST_DATA_DIR` 等）也照样读（新名字优先）。新增测试在 `HubForwardingTests`。
+  自己运行 `amai-host serve` 的外部 Hub 要换成 `amai-hub`，环境变量随之改名（发布说明里写明）。
+- `scripts/switch/`（观察期的切换与采样，操作已部署的实例）两种名字都认，采样里的角色名保持 `amai-host`，前后的样本可以接着比。
+- 界面：9 条文字里的 "Amai Host" / "Host" 改为 Hub，String Catalog 的键与英、日译文一起迁移（译文里同样只换这个词）。
+- 现行文档（AGENTS.md、architecture、release、benchmark、roadmap、各 README）里改了名的脚本、二进制、target、环境变量与参数；
+  概念上的措辞与 `host-client-architecture.md` 留到阶段 6。
+- 顺带修复：`HubIngestEquivalenceTests` 的冻结参照是 2026-12-20 录的，合成流的时间却相对于运行那天（三天前的上午十点），
+  第二天起时间全部差一天。比较前把参照里的时间按两次基准的差平移（图像文件各自读自己的路径，不受影响）。
+- 顺带修复 `scripts/switch/selftest.sh` 的三处：阶段 4 搬目录漏改的 `Resources/Info.plist` 路径；钥匙串清单的检查只看那个不存在的前缀
+  （设备密钥的固定服务名在装过 Hub 模式 App 的机器上本来就存在，2026-12-19 日常实例切换之后这一项在本机必然失败）；
+  macOS 的 `TMPDIR` 以 / 结尾，沙盒路径里的 // 与子进程看到的 `$PWD` 对不上。
+
+**测试**
+
+- 协议：proto 没有改动；重新生成的 Go 与 Swift 代码只有注释不同（来自 proto 注释里的 Host → Hub）。`buf lint`、`buf breaking`（对 `171ff95`）通过。
+- `scripts/test.sh` 全量：Swift 599 个测试里 2 个失败，都已修复，单独重跑通过——测试里期望的 Benchmark 结果标签被改成了"进程=Hub"
+  （产品代码保留"进程=Host"，改回测试）；入库等价性测试的日期问题（见上）。Go `-race` 一个失败：测试里期望的缺省数据目录名
+  被改成了 amai-hub（目录名 `Amai-Host` / `amai-host` 是持久化的名字，没有改），改回后重跑通过；两种构建标签的包全部通过。
+- 正式变体的 release 包：`verify-bundle.sh` 29 项通过；`verify-hub-adoption.sh` 三种安装情形通过（脚本里期望的 lineage 取值
+  `host` 先被替换成了 hub，改回）；`scripts/switch/selftest.sh` 7 项通过（修复见上）。
+- 开发变体的包：`verify-bundle.sh` 通过；走查设置页（中、日）与引导（中、英）正常。改过的 9 条文字只在选了需要 API Key 的来源或
+  Hub 出错时出现，走查的合成状态走不到，由 String Catalog 的同步与 `LocalizationTests`（三种语言齐全、占位符一致）覆盖。
+  开发变体的偏好设置已从走查前的快照恢复；正式安装（`com.amai.app`）的没有变化。
+- 没有运行 Benchmark：本阶段不改感知、入库、检索、记忆生成、提示词与隐私分类的行为；评测框架的改动（结果的 JSON 键与标签保持不变）
+  由 `SUTInterfaceTests`、`HarnessReferenceTests` 覆盖。
+
+**遗留**
+
+- `scripts/switch/switch-daily.sh` 检查安装包时仍要求有 `amai-inference`（阶段 2 已删除），部署本分支之前要改；它与观察期的
+  `observe.sh` 是 `refactor/host-client` 部署用的工具，阶段 6 一并整理。
+- 观察任务 `com.amai.observe` 自 2026-12-19 起每小时都失败（运行 18 次，只记下一条样本，退出码 126），与本分支无关：
+  launchd 下的 bash 很可能读不到 ~/Desktop 里的脚本（文件夹权限）。涉及日常实例的部署，等用户决定。
+- 文档的概念措辞（Host / Client → Hub / Node）与 `docs/host-client-architecture.md` 的路径留到阶段 6。

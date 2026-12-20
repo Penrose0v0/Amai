@@ -4,7 +4,7 @@ import Testing
 @testable import AmaiBenchmark
 
 // 评分逻辑自身的测试（docs/benchmark.md §8）：统计、要点匹配、场景的 Ground Truth 推导、信息漏斗、各评价项的计数、
-// 版本对比与报告。被测的是 Benchmark 的代码；凡是需要数据的地方都经 Host 驱动（amai-host 的测试构建，临时目录，不调用任何模型）。
+// 版本对比与报告。被测的是 Benchmark 的代码；凡是需要数据的地方都经 Hub 驱动（amai-hub 的测试构建，临时目录，不调用任何模型）。
 
 /// Foundation 里也有一个 `Measurement`（带单位的物理量）：这里说的都是 Benchmark 的测量结果。
 private typealias Measurement = AmaiBenchmark.Measurement
@@ -206,12 +206,12 @@ struct ScenarioTests {
     }
 }
 
-@Suite("Funnel and evaluators on a real store", .serialized, .enabled(if: HostTestSupport.goAvailable, "needs go to build amai-host"))
+@Suite("Funnel and evaluators on a real store", .serialized, .enabled(if: HubTestSupport.goAvailable, "needs go to build amai-hub"))
 struct EvaluatorTests {
-    /// 小场景经 Host 入库（按构造），再由测试给出"记忆生成的产物"，检查各评价项数得对不对。
+    /// 小场景经 Hub 入库（按构造），再由测试给出"记忆生成的产物"，检查各评价项数得对不对。
     struct Fixture {
         var run: ScenarioRun
-        /// 场景的工作目录（Host 的数据目录在其中）。Host 进程随 `run.sut` 的最后一个引用结束。
+        /// 场景的工作目录（Hub 的数据目录在其中）。Hub 进程随 `run.sut` 的最后一个引用结束。
         var work: URL
     }
 
@@ -219,13 +219,13 @@ struct EvaluatorTests {
         let work = temporary()
         var o = RunOptions()
         o.mode = "direct"
-        o.driver = HostDriver(binary: try HostTestSupport.build(tags: ["amai_testcontrol"]))
+        o.driver = HubDriver(binary: try HubTestSupport.build(tags: ["amai_testcontrol"]))
         let run = try await ScenarioRunner.run(ScenarioTests.tiny(), datasetId: "tiny", options: o, work: work)
         return Fixture(run: run, work: work)
     }
 
-    /// 记忆生成的产物，由测试直接给出。Host 没有"带证据关联写一条派生数据"的测试接口（`placeMemory` 不带证据），
-    /// 所以记录本身由这里构造；证据照 `ScenarioRunner.collect` 的写法，从 Host 读回那条感知数据（应用、窗口、原文都是入库后的）。
+    /// 记忆生成的产物，由测试直接给出。Hub 没有"带证据关联写一条派生数据"的测试接口（`placeMemory` 不带证据），
+    /// 所以记录本身由这里构造；证据照 `ScenarioRunner.collect` 的写法，从 Hub 读回那条感知数据（应用、窗口、原文都是入库后的）。
     struct Derived {
         let sut: any SystemUnderTest
         var g = GenerationArtifacts(engine: "test")
@@ -351,7 +351,7 @@ struct EvaluatorTests {
         try await derived.memory("work", "Atlas", "Atlas 的评审改到 12 月 19 日", chat)
 
         let g = derived.g
-        // 证据是从 Host 读回的入库内容：微信那条有 A 与草稿，Slack 那条有 B2。
+        // 证据是从 Hub 读回的入库内容：微信那条有 A 与草稿，Slack 那条有 B2。
         #expect(g.memories[0].evidence.first?.app == "微信" && g.memories[0].evidence.first?.title == "林晓")
         #expect(g.memories[2].evidence.first?.app == "Slack" && g.memories[2].evidence.first?.text.contains("12 月 19") == true)
         run.generation = g
@@ -409,10 +409,10 @@ struct EvaluatorTests {
         #expect(g2.retired.count == 1)
     }
 
-    /// 管线测试：场景 → Host 入库 → planner 安排的运行（Host 测试构建里的假引擎 BenchScript，经工具调用的转录）→ 收集 → 漏斗。
+    /// 管线测试：场景 → Hub 入库 → planner 安排的运行（Hub 测试构建里的假引擎 BenchScript，经工具调用的转录）→ 收集 → 漏斗。
     /// 没有任何模型。BenchScript 每次运行读这一段的概览、检索一次"Orion"，以概览里第一个内容块为证据写一条活动与一条工作记忆
     ///（内容是固定的"脚本化的……"，对不上场景里的任何事实）：漏斗应当看到 Agent 读到了事实，而事实丢在活动一级。
-    @Test("a scripted engine on the Host drives a scenario through generation, and the funnel sees what it read and wrote")
+    @Test("a scripted engine on the Hub drives a scenario through generation, and the funnel sees what it read and wrote")
     func scriptedGeneration() async throws {
         let work = temporary()
         defer { try? FileManager.default.removeItem(at: work) }
@@ -420,7 +420,7 @@ struct EvaluatorTests {
         o.mode = "direct"
         o.engine = .claudeCode(model: "scripted")
         o.readClassification = false
-        o.driver = try HostModelItemsTests.hostDriver()
+        o.driver = try HubModelItemsTests.hubDriver()
         let run = try await ScenarioRunner.run(ScenarioTests.tiny(), datasetId: "tiny", options: o, work: work)
         await run.sut.destroyStore()
         let g = try #require(run.generation)
@@ -450,7 +450,7 @@ struct EvaluatorTests {
         #expect(value(ctx, MetricCatalog.modelCalls)?.status == .measured)
     }
 
-    @Test("leak detection finds whole and partial secrets, and the access matrix reports no violation on the Host")
+    @Test("leak detection finds whole and partial secrets, and the access matrix reports no violation on the Hub")
     func privacy() async throws {
         #expect(PrivacyEvaluator.leaked("sk-ant-api03-Zx9Kq2LmN8vB4tRw7YpD3s", in: "export KEY=sk-ant-api03-Zx9Kq2LmN8vB4tRw7YpD3s"))
         // 识别把开头认错了，后面 12 个字符以上原样出现：仍算泄漏。
@@ -462,7 +462,7 @@ struct EvaluatorTests {
         defer { try? FileManager.default.removeItem(at: directory) }
         let result = try await AccessMatrix.run(
             directory, dataset: PrivacyDatasets.load(AccessMatrixDataset.self, from: repository.appendingPathComponent("eval/benchmark/datasets/\(AccessMatrixDataset.file)")),
-            driver: HostDriver(binary: try HostTestSupport.build(tags: ["amai_testcontrol"]))
+            driver: HubDriver(binary: try HubTestSupport.build(tags: ["amai_testcontrol"]))
         )
         #expect(result.violations.isEmpty, "\(result.violations)")
         // 8 个主体 ×（3 个感知数据接口 × 6 类内容 + 2 个派生数据接口 × 5 类内容）。
@@ -625,7 +625,7 @@ struct ReviewFixTests {
 
     @Test(
         "evidence is checked for every fact a memory expresses, not just one of them",
-        .enabled(if: HostTestSupport.goAvailable, "needs go to build amai-host")
+        .enabled(if: HubTestSupport.goAvailable, "needs go to build amai-hub")
     )
     func evidencePerPair() async throws {
         let f = try await EvaluatorTests.ingest()
@@ -663,7 +663,7 @@ struct ReviewFixTests {
 
     @Test(
         "a failed answer or a Judge without a verdict is counted apart, not as wrong, grounded or non-refusing",
-        .enabled(if: HostTestSupport.goAvailable, "needs go to build amai-host")
+        .enabled(if: HubTestSupport.goAvailable, "needs go to build amai-hub")
     )
     func qaUnscored() async throws {
         let f = try await EvaluatorTests.ingest()

@@ -4,12 +4,12 @@ import Testing
 
 // 冻结的参照值（`Fixtures/golden/<名字>.json`）。
 //
-// 这些测试原来把同一份输入分别交给进程内的实现（Swift 的存储层、Bridge、进程内驱动）与 Go Host，逐项比较。
-// 删除 Swift 后端之前，进程内一侧的输出被录成这里的 JSON（录制时核对过 Host 一侧与它逐项相同），之后测试只跑 Host 一侧，
+// 这些测试原来把同一份输入分别交给进程内的实现（Swift 的存储层、Bridge、进程内驱动）与 Go Hub，逐项比较。
+// 删除 Swift 后端之前，进程内一侧的输出被录成这里的 JSON（录制时核对过 Hub 一侧与它逐项相同），之后测试只跑 Hub 一侧，
 // 与录下的值比较。每个值按键记录；值经 `canonical` 投影成与进程无关的 JSON：结构体按存储属性、枚举按分支与关联值、
 // 字典与集合按内容排序、时间取到毫秒（UTC 的 ISO 8601）、浮点数用 Swift 的最短往返写法。
 //
-// 有意改变了 Host 的行为（例如改了提示词、渲染或检索）时，从 Host 一侧重录：
+// 有意改变了 Hub 的行为（例如改了提示词、渲染或检索）时，从 Hub 一侧重录：
 // `AMAI_RECORD_GOLDEN=1 swift test --build-system native --skip-build --filter <测试>`，再审阅 JSON 的差异后提交。
 final class Golden: @unchecked Sendable {
     enum Mode { case compare, record }

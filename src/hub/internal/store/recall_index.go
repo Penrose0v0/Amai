@@ -488,7 +488,7 @@ func (x *RecallIndex) RemoveRecordsNotIn(ctx context.Context, existing map[strin
 // （RecallIndexScrubTests.repeatedSingleDeletionsLeaveNoIndexTerms）。Swift 用 FTS5 的 'rebuild'；这里与主数据库的
 // rebuildFullTextIndexes 一样用 'delete-all' 加按 chunk 表重新索引——结果相同（只取决于现有的块），
 // 而且不依赖表是否带外部内容（无内容的 FTS5 表对 'rebuild' 直接报错）。耗时随索引大小增长，只在用户删除与启动时做。
-// Swift 还重建 section_fts（Markdown 来源的节）；Host 的索引只有主数据库来源，没有那张表。
+// Swift 还重建 section_fts（Markdown 来源的节）；Hub 的索引只有主数据库来源，没有那张表。
 //
 // compactFile：另外重写整个文件（VACUUM），清掉旧版本留在空闲页里的内容。耗时随索引大小增长，只在启动时的清理里用。
 func (x *RecallIndex) ScrubDeletedContent(ctx context.Context, compactFile bool) error {

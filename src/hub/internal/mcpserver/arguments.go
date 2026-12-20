@@ -62,7 +62,7 @@ func trimWhitespace(s string) string {
 }
 
 // resolveDay 对应 AmaiMCPServer.resolveDay（AmaiMCPServer+Database.swift:325-346）：
-// `YYYY-MM-DD`、`today`、`yesterday`（用户的时区，由 Host 注入）。不是真实日期的写法（2026-13-40、2026-1-5）返回 false。
+// `YYYY-MM-DD`、`today`、`yesterday`（用户的时区，由 Hub 注入）。不是真实日期的写法（2026-13-40、2026-1-5）返回 false。
 func resolveDay(text string, now time.Time, location *time.Location) (string, bool) {
 	value := strings.ToLower(trimWhitespace(text))
 	local := now.In(location)

@@ -55,8 +55,8 @@ service PeopleService {
   rpc UndoPersonMerge(UndoPersonMergeRequest) returns (UndoPersonMergeResponse);
   // owner：否决一条合并建议（之后不再提出同一对）。不存在或不是待确认的建议时 NOT_FOUND。对应 rejectMerge。
   rpc RejectPersonMerge(RejectPersonMergeRequest) returns (RejectPersonMergeResponse);
-  // owner：让记忆生成的模型读一遍已有的记忆、识别其中的人物并建立关联。可能运行数分钟；Client 取消请求即放弃等待
-  // （已关联的部分保留）。Host 没有接入记忆生成时 UNIMPLEMENTED。对应 identify（App 的 identifyPeople）。
+  // owner：让记忆生成的模型读一遍已有的记忆、识别其中的人物并建立关联。可能运行数分钟；Node 取消请求即放弃等待
+  // （已关联的部分保留）。Hub 没有接入记忆生成时 UNIMPLEMENTED。对应 identify（App 的 identifyPeople）。
   rpc IdentifyPeople(IdentifyPeopleRequest) returns (IdentifyPeopleResponse);
 }
 
@@ -278,7 +278,7 @@ message RejectPersonMergeResponse {}
 
 message IdentifyPeopleRequest {}
 
-// "识别人物"的结果。界面据此显示本地化的说明（Host 不返回界面文字）。
+// "识别人物"的结果。界面据此显示本地化的说明（Hub 不返回界面文字）。
 enum IdentifyPeopleResult {
   IDENTIFY_PEOPLE_RESULT_UNSPECIFIED = 0;
   // 做完了。

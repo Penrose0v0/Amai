@@ -30,11 +30,11 @@ const (
 	// 未配置（缺省）：没有选模型。
 	ModelSource_MODEL_SOURCE_UNSPECIFIED ModelSource = 0
 	// Anthropic / OpenAI 兼容接口。OpenAI 兼容接口也用于外部模型服务（Ollama、llama.cpp 等）：openai_base_url 不是缺省值时
-	// API Key 可以不设置；地址是本机（localhost、回环地址）时内容不离开 Host 所在的机器。
+	// API Key 可以不设置；地址是本机（localhost、回环地址）时内容不离开 Hub 所在的机器。
 	ModelSource_MODEL_SOURCE_API_KEY ModelSource = 2
 	// ChatGPT 订阅。
 	ModelSource_MODEL_SOURCE_CHATGPT_PLAN ModelSource = 3
-	// Claude 订阅（Host 所在机器上已登录的 Claude Code CLI）。
+	// Claude 订阅（Hub 所在机器上已登录的 Claude Code CLI）。
 	ModelSource_MODEL_SOURCE_CLAUDE_CODE ModelSource = 4
 )
 
@@ -191,7 +191,7 @@ func (EmbeddingReadiness) EnumDescriptor() ([]byte, []int) {
 type AssistantReadiness int32
 
 const (
-	// Host 没有给出（例如没有接入助手）。
+	// Hub 没有给出（例如没有接入助手）。
 	AssistantReadiness_ASSISTANT_READINESS_UNSPECIFIED AssistantReadiness = 0
 	AssistantReadiness_ASSISTANT_READINESS_READY       AssistantReadiness = 1
 	// 还没有选助手模型。
@@ -315,7 +315,7 @@ type MemoryModelSettings struct {
 	ChatgptModel           string `protobuf:"bytes,8,opt,name=chatgpt_model,json=chatgptModel,proto3" json:"chatgpt_model,omitempty"`
 	ChatgptReasoningEffort string `protobuf:"bytes,9,opt,name=chatgpt_reasoning_effort,json=chatgptReasoningEffort,proto3" json:"chatgpt_reasoning_effort,omitempty"`
 	ClaudeCodeModel        string `protobuf:"bytes,10,opt,name=claude_code_model,json=claudeCodeModel,proto3" json:"claude_code_model,omitempty"`
-	// Host 所在机器上的程序路径；为空时自动查找。
+	// Hub 所在机器上的程序路径；为空时自动查找。
 	ClaudeCodePath string `protobuf:"bytes,11,opt,name=claude_code_path,json=claudeCodePath,proto3" json:"claude_code_path,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
@@ -428,10 +428,10 @@ func (x *MemoryModelSettings) GetClaudeCodePath() string {
 	return ""
 }
 
-// 当前的记忆生成引擎（只读，由设置推出）。界面据此说明数据会不会离开 Host。对应 MemoryEngineKind。
+// 当前的记忆生成引擎（只读，由设置推出）。界面据此说明数据会不会离开 Hub。对应 MemoryEngineKind。
 type MemoryEngine struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 是否会把内容发出 Host 所在的机器（外部模型服务在本机时为 false）。
+	// 是否会把内容发出 Hub 所在的机器（外部模型服务在本机时为 false）。
 	Cloud bool `protobuf:"varint,1,opt,name=cloud,proto3" json:"cloud,omitempty"`
 	// 云端引擎的访问主体名（anthropic:<模型>、claude-code:<模型> 等）；不是云端时为空。
 	PrincipalName string `protobuf:"bytes,2,opt,name=principal_name,json=principalName,proto3" json:"principal_name,omitempty"`
@@ -492,13 +492,13 @@ func (x *MemoryEngine) GetConfirmed() bool {
 	return false
 }
 
-// Host 的设置。
+// Hub 的设置。
 type HostSettings struct {
 	state       protoimpl.MessageState `protogen:"open.v1"`
 	MemoryModel *MemoryModelSettings   `protobuf:"bytes,1,opt,name=memory_model,json=memoryModel,proto3" json:"memory_model,omitempty"`
 	// 记忆语言：zh-Hans | en | ja。
 	MemoryLanguage string `protobuf:"bytes,2,opt,name=memory_language,json=memoryLanguage,proto3" json:"memory_language,omitempty"`
-	// 主时区（IANA 名）。"哪一天"按它划分；为空表示 Host 进程的本地时区。
+	// 主时区（IANA 名）。"哪一天"按它划分；为空表示 Hub 进程的本地时区。
 	PrimaryTimeZone string `protobuf:"bytes,3,opt,name=primary_time_zone,json=primaryTimeZone,proto3" json:"primary_time_zone,omitempty"`
 	// 感知文字的保留天数；不设置表示永久保留。
 	TextRetentionDays *int32 `protobuf:"varint,4,opt,name=text_retention_days,json=textRetentionDays,proto3,oneof" json:"text_retention_days,omitempty"`
@@ -514,11 +514,11 @@ type HostSettings struct {
 	InitialBackfillHours int32 `protobuf:"varint,9,opt,name=initial_backfill_hours,json=initialBackfillHours,proto3" json:"initial_backfill_hours,omitempty"`
 	// 是否允许把图像发给云端引擎。默认关闭。
 	CloudEngineImages bool `protobuf:"varint,10,opt,name=cloud_engine_images,json=cloudEngineImages,proto3" json:"cloud_engine_images,omitempty"`
-	// 助手的设置（2026-12-15 追加）。Host 总是给出它（没有修改过时是缺省值）。
+	// 助手的设置（2026-12-15 追加）。Hub 总是给出它（没有修改过时是缺省值）。
 	Assistant *AssistantSettings `protobuf:"bytes,11,opt,name=assistant,proto3" json:"assistant,omitempty"`
-	// 定时备份（2026-12-17 追加）。Host 总是给出它（生效的取值）。
+	// 定时备份（2026-12-17 追加）。Hub 总是给出它（生效的取值）。
 	Backup *BackupSettings `protobuf:"bytes,12,opt,name=backup,proto3" json:"backup,omitempty"`
-	// 语义检索的外部向量服务（2026-12-20 追加）。Host 总是给出它（没有配置时各项为空）。
+	// 语义检索的外部向量服务（2026-12-20 追加）。Hub 总是给出它（没有配置时各项为空）。
 	Embedding     *EmbeddingSettings `protobuf:"bytes,13,opt,name=embedding,proto3" json:"embedding,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -717,7 +717,7 @@ func (x *EmbeddingSettings) GetConfirmedRemote() string {
 type EmbeddingStatus struct {
 	state     protoimpl.MessageState `protogen:"open.v1"`
 	Readiness EmbeddingReadiness     `protobuf:"varint,1,opt,name=readiness,proto3,enum=amai.v1.EmbeddingReadiness" json:"readiness,omitempty"`
-	// 服务是否在 Host 所在的机器之外（检索的文字会离开本机）。没有配置时为 false。
+	// 服务是否在 Hub 所在的机器之外（检索的文字会离开本机）。没有配置时为 false。
 	Remote        bool `protobuf:"varint,2,opt,name=remote,proto3" json:"remote,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -770,8 +770,8 @@ func (x *EmbeddingStatus) GetRemote() bool {
 // 定时备份的设置（docs/host-client-architecture.md §11.4）。每份备份是整个主数据库的快照（约一个数据库大小），
 // 图像在同一文件系统上用 clone，不额外占空间；已删除的内容留在较早的备份里，直到它们按份数轮换掉（恢复时重放删除记录）。
 //
-// 读取时是生效的取值：用户没有设置过的项取 Host 启动配置的缺省（一体形态下关闭、7 份、24 小时；独立形态显式给出备份目录时
-// 缺省开启）。手动备份（管理端点、`amai-host backup`）不受 enabled 影响。
+// 读取时是生效的取值：用户没有设置过的项取 Hub 启动配置的缺省（一体形态下关闭、7 份、24 小时；独立形态显式给出备份目录时
+// 缺省开启）。手动备份（管理端点、`amai-hub backup`）不受 enabled 影响。
 //
 // 修改：update_mask 写 "backup" 时整段替换（keep、interval_hours 为 0 表示回到缺省）；也可以只写其中一项：
 // "backup.enabled"、"backup.keep"、"backup.interval_hours"。保存后立即生效。directory 只读，写入时忽略。
@@ -783,7 +783,7 @@ type BackupSettings struct {
 	Keep int32 `protobuf:"varint,2,opt,name=keep,proto3" json:"keep,omitempty"`
 	// 两份之间的小时数（1–8760）。
 	IntervalHours int32 `protobuf:"varint,3,opt,name=interval_hours,json=intervalHours,proto3" json:"interval_hours,omitempty"`
-	// 只读：备份目录（在 Host 所在的机器上）。为空表示 Host 没有配置备份目录：定时备份与手动备份都不可用。
+	// 只读：备份目录（在 Hub 所在的机器上）。为空表示 Hub 没有配置备份目录：定时备份与手动备份都不可用。
 	Directory     string `protobuf:"bytes,4,opt,name=directory,proto3" json:"directory,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -857,7 +857,7 @@ type AssistantSettings struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// 助手（Agent）模型。不设置表示还没有选：助手不可用，也不会加载任何模型（没有默认值）。
 	// 结构与记忆模型相同，云端来源与记忆模型共用 API Key 与 ChatGPT 登录；来源是本机模型时用 local_model_tag
-	// （Host 推理服务上的模型）。与记忆模型相互独立：改记忆模型不影响助手。
+	// （Hub 推理服务上的模型）。与记忆模型相互独立：改记忆模型不影响助手。
 	Model *MemoryModelSettings `protobuf:"bytes,1,opt,name=model,proto3" json:"model,omitempty"`
 	// 用户已确认"选用云端模型会把对话内容、屏幕上下文和检索到的记忆发给该服务"。与记忆引擎的确认
 	// （confirmed_cloud_engine）分开。模型是云端来源而没有确认时，助手不可用。
@@ -1027,7 +1027,7 @@ type GetSettingsResponse struct {
 	// 最后一次修改的时刻；从未修改过时不设置。
 	UpdateTime   *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=update_time,json=updateTime,proto3" json:"update_time,omitempty"`
 	MemoryEngine *MemoryEngine          `protobuf:"bytes,4,opt,name=memory_engine,json=memoryEngine,proto3" json:"memory_engine,omitempty"`
-	// 助手此刻能不能用（2026-12-15 追加）。Host 没有接入助手时不设置。
+	// 助手此刻能不能用（2026-12-15 追加）。Hub 没有接入助手时不设置。
 	AssistantStatus *AssistantStatus `protobuf:"bytes,5,opt,name=assistant_status,json=assistantStatus,proto3" json:"assistant_status,omitempty"`
 	// 语义检索的状态（2026-12-20 追加）。
 	EmbeddingStatus *EmbeddingStatus `protobuf:"bytes,6,opt,name=embedding_status,json=embeddingStatus,proto3" json:"embedding_status,omitempty"`

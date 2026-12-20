@@ -8,7 +8,7 @@ import (
 
 // 全局变更序号（阶段 4，docs/host-client-architecture.md §5.3 的 StatusService）。
 //
-// 界面今天写完自己重读，并靠 AppModel 的 2 秒轮询看到别的写入；拆成 Host 与 Client 之后，界面经 ListChanges /
+// 界面今天写完自己重读，并靠 AppModel 的 2 秒轮询看到别的写入；拆成 Hub 与 Node 之后，界面经 ListChanges /
 // WatchChanges 知道"哪些东西变了"。序号由迁移 0005 的触发器推进：每一行写入在**同一个事务里**推进 change_state.seq
 // 并在 change_log 里记下实体的种类与标识（不含内容）。所以：
 //   - 写入方（本包的各个写方法、摄入、记忆生成）不需要知道它，也不会漏记；
@@ -39,7 +39,7 @@ const (
 	ChangePersonMerge = "person_merge"
 	// ChangeGrant：授权表。标识是 "<主体>|<范围>"。
 	ChangeGrant = "grant"
-	// ChangeSettings：Host 的设置。标识为空。
+	// ChangeSettings：Hub 的设置。标识为空。
 	ChangeSettings = "settings"
 	// ChangeDevice：设备的登记、吊销与墓碑确认（不含"最近联系时间"的更新）。标识是设备标识。
 	ChangeDevice = "device"
@@ -134,7 +134,7 @@ func (s *Store) ChangesSince(ctx context.Context, after int64, limit int) (Chang
 	return page, nil
 }
 
-// applyChangesSettings 是第五条迁移：变更序号与日志、Host 的设置表，以及推进序号的触发器。
+// applyChangesSettings 是第五条迁移：变更序号与日志、Hub 的设置表，以及推进序号的触发器。
 func applyChangesSettings(tx *sql.Tx, _ float64) error {
 	for _, st := range splitSchema(changesSettingsSQL) {
 		if _, err := tx.Exec(st.sql); err != nil {

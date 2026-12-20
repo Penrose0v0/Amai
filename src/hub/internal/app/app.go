@@ -1,11 +1,11 @@
-// Package app 装配 Host：数据目录的检查与加锁、存储、Host 身份、认证、摄入、按需分类、检索与助手、导出、对外 MCP、
+// Package app 装配 Hub：数据目录的检查与加锁、存储、Hub 身份、认证、摄入、按需分类、检索与助手、导出、对外 MCP、
 // 查询服务与助手 RPC、后台任务、记忆生成的接线点，以及它们的启动顺序与优雅关闭
-// （docs/host-client-architecture.md §7.2、§7.5、§11）。cmd/amai-host 与端到端测试都从这里启动一个完整的 Host。
+// （docs/host-client-architecture.md §7.2、§7.5、§11）。cmd/amai-hub 与端到端测试都从这里启动一个完整的 Hub。
 //
 // 启动顺序（任何一步失败都按相反的顺序关掉已经启动的部分）：
 //
 //	数据目录的检查与加锁 → 打开存储（失败时原文件原样保留）→ 墓碑日志的重放检查（Open 已经补完缺的删除）→
-//	Host 身份与认证 → 摄入 → 按需分类（Host 里唯一的 privacy.Service）→ 检索索引、对话记录与助手 →
+//	Hub 身份与认证 → 摄入 → 按需分类（Hub 里唯一的 privacy.Service）→ 检索索引、对话记录与助手 →
 //	导出（按需构造）→ 对外 MCP（同机 Unix socket 或回环地址）→ 查询服务与助手 RPC 注册到传输层并开始监听 →
 //	后台任务（启动时必须先完成的：中断运行的收尾）→ 记忆生成
 //
@@ -52,12 +52,12 @@ import (
 	"github.com/Penrose0v0/Amai/src/hub/internal/transport"
 )
 
-// Version 是 Host 的版本号。发布构建用 -ldflags "-X …/internal/app.Version=…" 写入。
+// Version 是 Hub 的版本号。发布构建用 -ldflags "-X …/internal/app.Version=…" 写入。
 var Version = "0.0.0-dev"
 
 const (
-	// RuntimeFileName：运行中的 Host 在数据目录里写下的运行信息（权限 0600）：进程号、socket 路径、TLS 地址、证书指纹、
-	// MCP 的地址。本机命令行（pair、doctor、mcp）据此找到 Host。不含任何秘密。
+	// RuntimeFileName：运行中的 Hub 在数据目录里写下的运行信息（权限 0600）：进程号、socket 路径、TLS 地址、证书指纹、
+	// MCP 的地址。本机命令行（pair、doctor、mcp）据此找到 Hub。不含任何秘密。
 	RuntimeFileName = "host.json"
 	lockFileName    = dirlock.FileName
 	// DefaultSocketName 是数据目录里 Unix socket 的默认文件名。
@@ -71,7 +71,7 @@ const (
 	defaultShutdownTimeout = 20 * time.Second
 )
 
-// Capabilities 是这个 Host 在握手里声明的能力。
+// Capabilities 是这个 Hub 在握手里声明的能力。
 var Capabilities = []string{
 	"ingest.batches", "ingest.recognition_completion", "ingest.gaps", "ingest.content_refs",
 	"blobs", "image/heic", "image/jpeg", "image/png",
@@ -81,11 +81,11 @@ var Capabilities = []string{
 // ErrSwiftDatabase：数据目录里是 Swift 应用的数据库，而启动时没有要求接管。
 var ErrSwiftDatabase = errors.New("app: the data directory holds a database that belongs to the Swift app")
 
-// ErrAdoptionPending：数据目录里有一次没有完成的接管（amai-host adoption recover 恢复，或带接管标志重新启动）。
-var ErrAdoptionPending = errors.New("app: an adoption of the Swift database did not finish; run `amai-host adoption recover` or start again with the adopt flag")
+// ErrAdoptionPending：数据目录里有一次没有完成的接管（amai-hub adoption recover 恢复，或带接管标志重新启动）。
+var ErrAdoptionPending = errors.New("app: an adoption of the Swift database did not finish; run `amai-hub adoption recover` or start again with the adopt flag")
 
-// ErrAlreadyRunning：另一个 Host 正在使用这个数据目录。
-var ErrAlreadyRunning = errors.New("app: another host is already using this data directory")
+// ErrAlreadyRunning：另一个 Hub 正在使用这个数据目录。
+var ErrAlreadyRunning = errors.New("app: another hub is already using this data directory")
 
 // AdoptionConfig 是接管的位置参数；为空的取 adopt.Options 的缺省值。
 type AdoptionConfig struct {
@@ -93,8 +93,8 @@ type AdoptionConfig struct {
 }
 
 // BackupConfig 是备份的启动配置：备份目录（位置），以及设置表里没有设置过时定时备份取的缺省。
-// 是否运行定时备份、份数与间隔以设置表（store.BackupSettings，契约的 HostSettings.backup）为准，改了立即生效；
-// 手动备份（管理端点、`amai-host backup`）不受开关影响。
+// 是否运行定时备份、份数与间隔以设置表（store.BackupSettings，契约的 HubSettings.backup）为准，改了立即生效；
+// 手动备份（管理端点、`amai-hub backup`）不受开关影响。
 type BackupConfig struct {
 	// Dir：备份目录；为空时定时与手动备份都不可用（手动备份要求给出目录）。只表示位置，不表示开启。不应在数据目录里面。
 	Dir string
@@ -124,9 +124,9 @@ type JobsConfig struct {
 	BackupDelay time.Duration
 }
 
-// Config 是启动一个 Host 所需的全部配置（已经由调用方从文件、环境变量与命令行合并好）。
+// Config 是启动一个 Hub 所需的全部配置（已经由调用方从文件、环境变量与命令行合并好）。
 type Config struct {
-	// DataDir：数据目录（主数据库、图像、墓碑日志、Host 身份、本地令牌）。必需。
+	// DataDir：数据目录（主数据库、图像、墓碑日志、Hub 身份、本地令牌）。必需。
 	DataDir string
 	// SocketPath：Unix socket 的路径；为空时不开。TCPAddr：TLS 的监听地址；为空时不开。两者至少开一个。
 	SocketPath string
@@ -162,16 +162,16 @@ type Config struct {
 	// MemoryGeneration：记忆生成的工厂；为 nil 时用 DefaultMemoryGeneration（memorygen 的调度器，见 memorygen_adapter.go），
 	// NoMemoryGeneration 是空实现。是否生成记忆由设置表里的开关决定，不在这里。
 	MemoryGeneration MemoryGenerationFactory
-	// MemoryGenerationOff：本次进程不运行记忆生成（`amai-host serve --memory-generation=off`）。设置表不变；
+	// MemoryGenerationOff：本次进程不运行记忆生成（`amai-hub serve --memory-generation=off`）。设置表不变；
 	// 状态里 running 为 false、引擎可用性不设置，"识别人物"返回 GENERATION_DISABLED。给接管演练与截图比对用。
 	MemoryGenerationOff bool
-	// ExitWhenIdle 大于零时这是按需启动的 Host（`serve --exit-when-idle`，由 `amai-host mcp --start-host` 在 App 没有运行时起来）：
+	// ExitWhenIdle 大于零时这是按需启动的 Hub（`serve --exit-when-idle`，由 `amai-hub mcp --start-hub` 在 App 没有运行时起来）：
 	// 本机 socket 与对外 MCP 上没有任何连接、持续这么久之后 IdleExpired 关闭，serve 随之优雅退出。运行信息里记为 on_demand，
-	// App 的监管者据此在启动自己的 Host 之前让它退出。
+	// App 的监管者据此在启动自己的 Hub 之前让它退出。
 	ExitWhenIdle time.Duration
 	// AssistantModel 只供测试：助手设置通过了"选了模型、云端已确认"的检查之后，取代按设置构造的模型
 	// （不经 modelconfig，不发起任何网络调用）。
-	AssistantModel func(settings store.HostSettings) (llm.Model, error)
+	AssistantModel func(settings store.HubSettings) (llm.Model, error)
 
 	// backupAfterSnapshot 只供本包的测试：备份在快照生成之后、复制图像之前调用它。
 	backupAfterSnapshot func()
@@ -180,8 +180,8 @@ type Config struct {
 	TestBuild *TestBuildHooks
 }
 
-// Host 是一个启动了的 Host。
-type Host struct {
+// Hub 是一个启动了的 Hub。
+type Hub struct {
 	cfg       Config
 	log       *slog.Logger
 	now       func() time.Time
@@ -189,7 +189,7 @@ type Host struct {
 
 	Store     *store.Store
 	Auth      *auth.Service
-	Identity  *auth.HostIdentity
+	Identity  *auth.HubIdentity
 	Ingest    *ingest.Service
 	Transport *transport.Server
 	Privacy   *privacy.Service
@@ -197,7 +197,7 @@ type Host struct {
 	Jobs      *jobs.Scheduler
 
 	secrets secrets.Store
-	// chatgpt 是 Host 里唯一的 ChatGPT 会话（令牌在凭据存储里）：记忆生成、助手、按需分类与登录界面共用。
+	// chatgpt 是 Hub 里唯一的 ChatGPT 会话（令牌在凭据存储里）：记忆生成、助手、按需分类与登录界面共用。
 	chatgpt     *chatgptplan.Session
 	chat        *store.ChatSessions
 	recalls     *recallIndexes
@@ -243,14 +243,14 @@ func (m chanMutex) lock(ctx context.Context) error {
 func (m chanMutex) unlock() { <-m }
 
 // Start 按顺序启动（见包注释）。任何一步失败都关掉已经启动的部分并返回错误；数据库打不开时原文件原样保留。
-func Start(ctx context.Context, cfg Config) (*Host, error) {
+func Start(ctx context.Context, cfg Config) (*Hub, error) {
 	if cfg.DataDir == "" {
 		return nil, errors.New("app: the data directory is not configured")
 	}
 	if cfg.SocketPath == "" && cfg.TCPAddr == "" {
 		return nil, errors.New("app: neither a unix socket nor a TCP address is configured; nothing to listen on")
 	}
-	h := &Host{cfg: cfg, log: cfg.Logger, now: cfg.Now, backupMu: make(chanMutex, 1), backupTasks: newBackupTasks()}
+	h := &Hub{cfg: cfg, log: cfg.Logger, now: cfg.Now, backupMu: make(chanMutex, 1), backupTasks: newBackupTasks()}
 	h.watchCursor.Store(-1)
 	if cfg.ExitWhenIdle > 0 {
 		clock := cfg.Now
@@ -310,7 +310,7 @@ func Start(ctx context.Context, cfg Config) (*Host, error) {
 		return nil, err
 	}
 	h.unlock = unlock
-	fail := func(err error) (*Host, error) {
+	fail := func(err error) (*Hub, error) {
 		shutdown, cancel := context.WithTimeout(context.WithoutCancel(ctx), defaultShutdownTimeout)
 		defer cancel()
 		_ = h.stop(shutdown)
@@ -341,8 +341,8 @@ func Start(ctx context.Context, cfg Config) (*Host, error) {
 	} else {
 		h.refreshBackupPolicy(snap)
 	}
-	// "数据库是记忆的真相"的标记（AmaiDatabase+MemoryTruth.swift）。Host 持有的库一定是真相；全新安装由 Host 建库时
-	// 没有这个标记，而 Host 会往记忆目录导出 Markdown——Swift 的安装状态判定看到"没有标记、目录里有 .md"会当成 v0.2 的旧数据去迁移。
+	// "数据库是记忆的真相"的标记（AmaiDatabase+MemoryTruth.swift）。Hub 持有的库一定是真相；全新安装由 Hub 建库时
+	// 没有这个标记，而 Hub 会往记忆目录导出 Markdown——Swift 的安装状态判定看到"没有标记、目录里有 .md"会当成 v0.2 的旧数据去迁移。
 	// 必须在任何导出之前写好。已有标记时不改（接管来的库保留切换的时刻）。
 	if switched, err := h.Store.MemoryTruthSwitchedAt(ctx); err != nil {
 		return fail(fmt.Errorf("app: read the memory truth marker: %w", err))
@@ -488,7 +488,7 @@ func Start(ctx context.Context, cfg Config) (*Host, error) {
 	if err := h.writeRuntimeFile(); err != nil {
 		return fail(err)
 	}
-	h.log.Info("host started", "version", Version, "socket", h.Transport.SocketPath(), "tcp", h.Transport.TCPAddr(),
+	h.log.Info("hub started", "version", Version, "socket", h.Transport.SocketPath(), "tcp", h.Transport.TCPAddr(),
 		"mcp", h.mcpAddress, "fingerprint", h.Identity.Fingerprint, "memory_generation", h.memgenReal)
 	return h, nil
 }
@@ -512,7 +512,7 @@ func callerPrincipal(ctx context.Context) (domain.Principal, bool) {
 	return caller.Principal, true
 }
 
-func (h *Host) register(mux *http.ServeMux, s *transport.Server, options connect.HandlerOption) error {
+func (h *Hub) register(mux *http.ServeMux, s *transport.Server, options connect.HandlerOption) error {
 	// 查询服务：挂在子 mux 上，Connect 的路径直接转过去（拦截器在 options 里），图像端点先过同样的认证。
 	sub := http.NewServeMux()
 	deps := query.Deps{
@@ -590,12 +590,12 @@ type TestBuildHooks struct {
 	// QueryInterceptors 加在正式的查询服务上，位于正式的拦截器之后。
 	QueryInterceptors []connect.Interceptor
 	// Register 在正式的服务之后再挂测试构建自己的服务。options 是传输层统一的处理器选项。
-	Register func(h *Host, mux *http.ServeMux, options connect.HandlerOption) error
+	Register func(h *Hub, mux *http.ServeMux, options connect.HandlerOption) error
 }
 
-// runtimeHints 处理同机 Client 上报的运行时提示（传输层已确认它来自本机 socket 上的同一用户）。
+// runtimeHints 处理同机 Node 上报的运行时提示（传输层已确认它来自本机 socket 上的同一用户）。
 // 返回提示的有效期：与调度器判断提示是否过期所用的相同。
-func (h *Host) runtimeHints(_ context.Context, report *amaiv1.ReportRuntimeHintsRequest) (time.Duration, error) {
+func (h *Hub) runtimeHints(_ context.Context, report *amaiv1.ReportRuntimeHintsRequest) (time.Duration, error) {
 	if !h.memgenReal {
 		return 0, ErrMemoryGenerationUnavailable
 	}
@@ -604,8 +604,8 @@ func (h *Host) runtimeHints(_ context.Context, report *amaiv1.ReportRuntimeHints
 }
 
 // jobStatusHeader 在 StatusService.GetStatus 的响应头里带上失败的后台任务与错误类别（Amai-Job-Errors: 名称=类别,…）。
-// GetStatusResponse 里还没有这一项（契约变更另提）：在那之前 Client 经响应头读到。只有任务名与类别。
-type jobStatusHeader struct{ h *Host }
+// GetStatusResponse 里还没有这一项（契约变更另提）：在那之前 Node 经响应头读到。只有任务名与类别。
+type jobStatusHeader struct{ h *Hub }
 
 // JobErrorsHeader 是带失败任务的响应头名。
 const JobErrorsHeader = "Amai-Job-Errors"
@@ -638,7 +638,7 @@ func (j jobStatusHeader) WrapStreamingHandler(next connect.StreamingHandlerFunc)
 
 // settingsChanged 在设置保存之后调用（查询服务的 UpdateSettings / SetRetention 等，以及管理端点）：
 // 保留期限、导出目录、定时备份立即生效（触发对应的任务），助手按新的模型与语言重建，记忆生成得到通知。MCP 的总开关每次调用都读设置表，不需要通知。
-func (h *Host) settingsChanged(snapshot store.SettingsSnapshot) {
+func (h *Hub) settingsChanged(snapshot store.SettingsSnapshot) {
 	h.assistant.invalidate()
 	backupChanged := h.refreshBackupPolicy(snapshot)
 	if h.Jobs != nil {
@@ -654,7 +654,7 @@ func (h *Host) settingsChanged(snapshot store.SettingsSnapshot) {
 }
 
 // settingsLocation 是 MCP 的时区（今天、昨天的解析）：设置里的主时区。启动时读一次。
-func (h *Host) settingsLocation(ctx context.Context) *time.Location {
+func (h *Hub) settingsLocation(ctx context.Context) *time.Location {
 	snap, err := h.Store.Settings(ctx)
 	if err != nil {
 		return time.Local
@@ -704,7 +704,7 @@ func mcpListenAddress(cfg Config) (network, address string, err error) {
 		if err != nil {
 			return "", "", fmt.Errorf("app: MCP address %q: %w", value, err)
 		}
-		// 对外 MCP 只在本机：外部 Agent 与 Host 在同一台机器上。
+		// 对外 MCP 只在本机：外部 Agent 与 Hub 在同一台机器上。
 		if ip := net.ParseIP(host); host != "localhost" && (ip == nil || !ip.IsLoopback()) {
 			return "", "", fmt.Errorf("app: the MCP address must be a loopback address, not %q", value)
 		}
@@ -712,7 +712,7 @@ func mcpListenAddress(cfg Config) (network, address string, err error) {
 	}
 }
 
-func (h *Host) startMCP(network, address string) error {
+func (h *Hub) startMCP(network, address string) error {
 	if network == "unix" {
 		_ = os.Remove(address)
 	}
@@ -739,8 +739,8 @@ func (h *Host) startMCP(network, address string) error {
 	return nil
 }
 
-// MCPAddress 是对外 MCP 的地址（`amai-host mcp --url` 的取值）；没有开时为空。
-func (h *Host) MCPAddress() string { return h.mcpAddress }
+// MCPAddress 是对外 MCP 的地址（`amai-hub mcp --url` 的取值）；没有开时为空。
+func (h *Hub) MCPAddress() string { return h.mcpAddress }
 
 // MARK: 运行信息
 
@@ -753,11 +753,11 @@ type RuntimeInfo struct {
 	Fingerprint string    `json:"fingerprint"`
 	MCP         string    `json:"mcp,omitempty"`
 	StartedAt   time.Time `json:"started_at"`
-	// OnDemand：按需启动的 Host（空闲后自行退出）。App 的监管者见到它时让它退出，再启动自己的 Host。
+	// OnDemand：按需启动的 Hub（空闲后自行退出）。App 的监管者见到它时让它退出，再启动自己的 Hub。
 	OnDemand bool `json:"on_demand,omitempty"`
 }
 
-func (h *Host) writeRuntimeFile() error {
+func (h *Hub) writeRuntimeFile() error {
 	info := RuntimeInfo{
 		PID: os.Getpid(), Version: Version, Socket: h.Transport.SocketPath(), TCP: h.Transport.TCPAddr(),
 		Fingerprint: h.Identity.Fingerprint, MCP: h.mcpAddress, StartedAt: h.startedAt.UTC(), OnDemand: h.idle != nil,
@@ -778,7 +778,7 @@ func (h *Host) writeRuntimeFile() error {
 	return nil
 }
 
-// ReadRuntimeInfo 读出数据目录里运行中的 Host 的运行信息。
+// ReadRuntimeInfo 读出数据目录里运行中的 Hub 的运行信息。
 func ReadRuntimeInfo(dataDir string) (RuntimeInfo, error) {
 	var info RuntimeInfo
 	data, err := os.ReadFile(filepath.Join(dataDir, RuntimeFileName))
@@ -792,12 +792,12 @@ func ReadRuntimeInfo(dataDir string) (RuntimeInfo, error) {
 }
 
 // Wait 等到传输层停止服务（正常关闭返回 nil）。
-func (h *Host) Wait() error { return h.Transport.Wait() }
+func (h *Hub) Wait() error { return h.Transport.Wait() }
 
 // Shutdown 优雅关闭，按启动的相反顺序：记忆生成 → 后台任务 → 传输层（停止接收、等在途的请求）→ 对外 MCP →
 // 助手 → 按需分类 → 检索索引与对话记录 → 存储 → 放开数据目录。整个过程以 ctx 的期限为总时限（没有期限时 20 秒）；
 // 到期时剩下的步骤仍然执行，只是不再等待。
-func (h *Host) Shutdown(ctx context.Context) error {
+func (h *Hub) Shutdown(ctx context.Context) error {
 	if _, ok := ctx.Deadline(); !ok {
 		var cancel context.CancelFunc
 		ctx, cancel = context.WithTimeout(ctx, defaultShutdownTimeout)
@@ -807,11 +807,11 @@ func (h *Host) Shutdown(ctx context.Context) error {
 		h.idle.close()
 	}
 	err := h.stop(ctx)
-	h.log.Info("host stopped")
+	h.log.Info("hub stopped")
 	return err
 }
 
-func (h *Host) stop(ctx context.Context) error {
+func (h *Hub) stop(ctx context.Context) error {
 	var errs []error
 	if h.memgen != nil {
 		if err := h.memgen.Stop(ctx); err != nil {
@@ -881,7 +881,7 @@ func (h *Host) stop(ctx context.Context) error {
 }
 
 // release 关掉存储并放开数据目录的锁。
-func (h *Host) release() {
+func (h *Hub) release() {
 	if h.Store != nil {
 		if err := h.Store.Close(); err != nil {
 			h.log.Error("closing the store failed", "error_kind", fmt.Sprintf("%T", err))
@@ -905,7 +905,7 @@ func errorType(err error) string {
 }
 
 // connState 是给两个 http.Server 的连接状态钩子；不是按需启动时为 nil。
-func (h *Host) connState() func(net.Conn, http.ConnState) {
+func (h *Hub) connState() func(net.Conn, http.ConnState) {
 	if h.idle == nil {
 		return nil
 	}

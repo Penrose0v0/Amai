@@ -8,24 +8,24 @@ import Testing
     /// 引入 AmaiInstance 之前散落在代码里的硬编码值（2026-12-17，refactor/host-client 6e73f29）。
     static let legacyOfficial: [(String, String)] = [
         ("bundleIdentifier", "com.amai.app"),                 // Resources/Info.plist
-        ("defaultsDomain", "com.amai.app"),                   // HostConnectionSettings.appDefaultsDomain
+        ("defaultsDomain", "com.amai.app"),                   // HubConnectionSettings.appDefaultsDomain
         ("displayName", "Amai"),                              // Info.plist CFBundleName / CFBundleDisplayName
         ("supportDirectoryName", "Amai"),                     // AmaiPaths.standard()
-        ("externalHostDirectoryName", "Amai-Host"),           // HostConnectionSettings.locate（external）
+        ("externalHubDirectoryName", "Amai-Host"),           // HubConnectionSettings.locate（external）
         ("defaultMemoryRootPath", "~/.amai/memory"),          // MemoryConfiguration.default
         ("keychainServicePrefix", "com.amai.app"),            // KeychainStore(servicePrefix:) 的缺省、AppModel
-        ("hostKeyringPrefix", "com.amai.host"),               // src/hub/cmd/amai-host keyringPrefix
-        ("hostDeviceKeyService", "Amai Host Client"),         // HostReadPathSetting
-        ("socketFallbackPrefix", "amai"),                     // ManagedHostLayout：/tmp/amai-<uid>-<hash>
+        ("hubKeyringPrefix", "com.amai.host"),               // src/hub/cmd/amai-hub keyringPrefix
+        ("hubDeviceKeyService", "Amai Host Client"),         // HubReadPathSetting
+        ("socketFallbackPrefix", "amai"),                     // ManagedHubLayout：/tmp/amai-<uid>-<hash>
         ("logSubsystem", "com.amai.app"),                     // AmaiLog.subsystem
     ]
 
     static func values(_ instance: AmaiInstance) -> [String: String] {
         [
             "bundleIdentifier": instance.bundleIdentifier, "defaultsDomain": instance.defaultsDomain, "displayName": instance.displayName,
-            "supportDirectoryName": instance.supportDirectoryName, "externalHostDirectoryName": instance.externalHostDirectoryName,
+            "supportDirectoryName": instance.supportDirectoryName, "externalHubDirectoryName": instance.externalHubDirectoryName,
             "defaultMemoryRootPath": instance.defaultMemoryRootPath, "keychainServicePrefix": instance.keychainServicePrefix,
-            "hostKeyringPrefix": instance.hostKeyringPrefix, "hostDeviceKeyService": instance.hostDeviceKeyService,
+            "hubKeyringPrefix": instance.hubKeyringPrefix, "hubDeviceKeyService": instance.hubDeviceKeyService,
             "socketFallbackPrefix": instance.socketFallbackPrefix, "logSubsystem": instance.logSubsystem,
         ]
     }
@@ -69,7 +69,7 @@ import Testing
         // 钥匙串：开发变体的服务名不以正式安装的服务名加点开头之外的任何方式重合（`com.amai.app.dev.anthropic` ≠ `com.amai.app.anthropic`）。
         for name in ["anthropic", "openai", "chatgpt.credential", "chatgpt.host-id"] {
             #expect("\(AmaiInstance.dev.keychainServicePrefix).\(name)" != "\(AmaiInstance.official.keychainServicePrefix).\(name)")
-            #expect("\(AmaiInstance.dev.hostKeyringPrefix).\(name)" != "\(AmaiInstance.official.hostKeyringPrefix).\(name)")
+            #expect("\(AmaiInstance.dev.hubKeyringPrefix).\(name)" != "\(AmaiInstance.official.hubKeyringPrefix).\(name)")
         }
     }
 

@@ -18,12 +18,12 @@ import (
 	"time"
 )
 
-// stdio 入口：外部 Agent 以子进程启动 `amai-host mcp`，经 stdin / stdout 交换 MCP 帧（每行一条 JSON-RPC 消息）。
-// 这个进程只做转发：每条帧以一个 POST 送到运行中的 Host 的对外 MCP 端点（带令牌），回复（JSON 或 SSE）逐条写回 stdout。
+// stdio 入口：外部 Agent 以子进程启动 `amai-hub mcp`，经 stdin / stdout 交换 MCP 帧（每行一条 JSON-RPC 消息）。
+// 这个进程只做转发：每条帧以一个 POST 送到运行中的 Hub 的对外 MCP 端点（带令牌），回复（JSON 或 SSE）逐条写回 stdout。
 // 它不打开数据库、不读模型配置、不调用模型。取代 Swift 的 amai-mcp 进程（Sources/AmaiMCPServer/main.swift），
 // 后者直接打开主数据库并在自己的进程里调用云端模型。
 //
-// 客户端身份由令牌决定（取代 `--client`）；Host 没在运行时，每个请求得到一条说明原因的 JSON-RPC 错误，stderr 也有一行说明。
+// 客户端身份由令牌决定（取代 `--client`）；Hub 没在运行时，每个请求得到一条说明原因的 JSON-RPC 错误，stderr 也有一行说明。
 
 // 环境变量。令牌优先放在文件或环境变量里：命令行参数对同一用户的其他进程可见。
 const (
@@ -34,17 +34,17 @@ const (
 
 // ForwardOptions 配置 stdio 转发。
 type ForwardOptions struct {
-	// URL 是 Host 的对外 MCP 端点：`http://127.0.0.1:<端口>/mcp`，或 `unix:<套接字路径>`（路径为 EndpointPath）。
+	// URL 是 Hub 的对外 MCP 端点：`http://127.0.0.1:<端口>/mcp`，或 `unix:<套接字路径>`（路径为 EndpointPath）。
 	URL string
 	// Token 是这个客户端的令牌。
 	Token string
 	// Stderr 收诊断信息（不含消息内容与令牌）；nil 时用 os.Stderr。
 	Stderr io.Writer
-	// Client 是发请求用的 HTTP 客户端；nil 时按 URL 构造（unix: 时经套接字连接）。
+	// Node 是发请求用的 HTTP 客户端；nil 时按 URL 构造（unix: 时经套接字连接）。
 	Client *http.Client
 	// MaxInFlight 是同时转发的请求数上限；不大于零时为 16。
 	MaxInFlight int
-	// Reconnect 不为 nil 时：Host 连不上（连接失败）就调用它（例如按需把 Host 起来），用它返回的端点再试一次。
+	// Reconnect 不为 nil 时：Hub 连不上（连接失败）就调用它（例如按需把 Hub 起来），用它返回的端点再试一次。
 	Reconnect func(ctx context.Context) (url string, err error)
 }
 
@@ -97,7 +97,7 @@ func ForwardOptionsFromArgs(args []string, getenv func(string) string) (ForwardO
 // metaProtocolVersion 是 2026-07-28 起每个请求在 `_meta` 里声明协议版本的键（SEP-2575）。
 const metaProtocolVersion = "io.modelcontextprotocol/protocolVersion"
 
-// maxFrameBytes 是一条 stdin 帧的上限（与 Host 端 1 MiB 的请求体上限相配，留出余量）。
+// maxFrameBytes 是一条 stdin 帧的上限（与 Hub 端 1 MiB 的请求体上限相配，留出余量）。
 const maxFrameBytes = 4 << 20
 
 type forwarder struct {
@@ -118,8 +118,8 @@ type forwarder struct {
 	reported sync.Map
 }
 
-// Forward 在 in / out 与 Host 的端点之间转发 MCP 帧，直到 in 结束（或 ctx 结束）。返回前等进行中的请求完成。
-// 只有读 in 出错时返回错误；Host 不可达、令牌被拒等都以 JSON-RPC 错误回给客户端。
+// Forward 在 in / out 与 Hub 的端点之间转发 MCP 帧，直到 in 结束（或 ctx 结束）。返回前等进行中的请求完成。
+// 只有读 in 出错时返回错误；Hub 不可达、令牌被拒等都以 JSON-RPC 错误回给客户端。
 func Forward(ctx context.Context, in io.Reader, out io.Writer, opts ForwardOptions) error {
 	f := &forwarder{opts: opts, out: out, stderr: opts.Stderr, client: opts.Client, custom: opts.Client != nil}
 	if f.stderr == nil {
@@ -323,13 +323,13 @@ func (f *forwarder) forward(ctx context.Context, frame []byte) {
 	}
 	response, err := send()
 	if err != nil && ctx.Err() == nil && f.opts.Reconnect != nil {
-		// Host 不在（App 没有运行、按需启动的 Host 空闲退出了）：把它起来，再试一次。
+		// Hub 不在（App 没有运行、按需启动的 Hub 空闲退出了）：把它起来，再试一次。
 		if url, reconnectErr := f.opts.Reconnect(ctx); reconnectErr == nil {
 			f.configure(url)
 			response, err = send()
 		} else {
 			if _, seen := f.reported.LoadOrStore("reconnect", true); !seen {
-				fmt.Fprintf(f.stderr, "amai-host mcp: Amai's host could not be started (%s)\n", time.Now().Format(time.RFC3339))
+				fmt.Fprintf(f.stderr, "amai-hub mcp: Amai's hub could not be started (%s)\n", time.Now().Format(time.RFC3339))
 			}
 		}
 	}
@@ -418,7 +418,7 @@ func (f *forwarder) emit(message []byte, initializing bool) {
 // fail 给帧里的每个请求回一条 JSON-RPC 错误（通知没有回复），并在 stderr 写一行说明（同类只写一次）。
 func (f *forwarder) fail(info frameInfo, kind, message string) {
 	if _, seen := f.reported.LoadOrStore(kind, true); !seen {
-		fmt.Fprintf(f.stderr, "amai-host mcp: %s (%s)\n", message, time.Now().Format(time.RFC3339))
+		fmt.Fprintf(f.stderr, "amai-hub mcp: %s (%s)\n", message, time.Now().Format(time.RFC3339))
 	}
 	for _, id := range info.ids {
 		reply, _ := json.Marshal(map[string]any{

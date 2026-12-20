@@ -226,7 +226,7 @@ App 中的 `AssistantController` 负责装配：按 `config.json` 的 `assistant
                        记忆生成 Agent（AmaiMemoryAgent）· 对外 MCP · 内置助手 · 主窗口 · amai-store ──────┘
 ```
 
-- **感知到入库**（host-client-architecture §8.3 的 1.5，2026-12-15）：分成**封装**与**入库**两段。采集器把窗口批次（`CaptureBatch`，未脱敏，只在内存里）推给 `WindowBatchIngest` → `ObservationBridge`，后者先交给 `AmaiSealing.Sealer` 封装（标题、识别文字、AX 文字逐段凭据脱敏，AX 逐节点与整段两遍；逐块与标题做 L4 规则判定；存储上限与截断），得到不含任何未脱敏内容的 `SealedBatch`（AmaiCore；字段与 `src/proto/amai/v1/ingest.proto` 一一对应，编解码在 `AmaiSealing`），再交给存储层的 `AmaiDatabase.write(_:origin:)` 入库（墓碑、幂等、按内容去重、一个事务；批次没有声明 L4 规则版本时全部按 L4 保存）。画面在有界队列里由 `ImageSealing` 封装（放上与窗口对齐的画布 → 按未脱敏的识别原文与密码框永久脱敏 → HEIC 编码，做不成就是 withheld），再经 `AmaiDatabase.ingestImage` 同屏去重后落盘——进程内图像与文字分开交付，契约里对应 `ImageRef` 与先行上传的图像字节。当场没识别的窗口由 `DeferredRecognizer`（1.6 起在 `AmaiSealing`，设备侧）在允许做重活时从原始缓冲补做识别，同样先封装（`Sealer.sealRecognition`、`ImageSealing`），再经 `RecognitionCompletionSink`（AmaiCore 的协议，进程内由 `ObservationBridge` 实现）以已封装的补写（`RecognitionCompletion`）入库；它不直接访问存储。阶段 1 里等待中的任务仍记在主数据库的 `deferred_ocr`（schema 未变），所以这个接口还包括取出与推迟两项。开关 `hostReadPath` 打开时（阶段 5），批次的接收方换成 `AmaiHostIngest` 的 `OutboxBatchIngest`：同样先经 `Sealer` / `ImageSealing` 封装，然后写进设备上的发件箱、经 `IngestService` 交给 Host，本机主数据库不写感知数据；等待事后识别的任务也在发件箱里。只在采集设备上有意义的两项（原始缓冲的位置、事后识别的裁剪范围）作为本机字段随批次进入存储（schema 未变），不进入契约。
+- **感知到入库**（host-client-architecture §8.3 的 1.5，2026-12-15）：分成**封装**与**入库**两段。采集器把窗口批次（`CaptureBatch`，未脱敏，只在内存里）推给 `WindowBatchIngest` → `ObservationBridge`，后者先交给 `AmaiSealing.Sealer` 封装（标题、识别文字、AX 文字逐段凭据脱敏，AX 逐节点与整段两遍；逐块与标题做 L4 规则判定；存储上限与截断），得到不含任何未脱敏内容的 `SealedBatch`（AmaiCore；字段与 `src/proto/amai/v1/ingest.proto` 一一对应，编解码在 `AmaiSealing`），再交给存储层的 `AmaiDatabase.write(_:origin:)` 入库（墓碑、幂等、按内容去重、一个事务；批次没有声明 L4 规则版本时全部按 L4 保存）。画面在有界队列里由 `ImageSealing` 封装（放上与窗口对齐的画布 → 按未脱敏的识别原文与密码框永久脱敏 → HEIC 编码，做不成就是 withheld），再经 `AmaiDatabase.ingestImage` 同屏去重后落盘——进程内图像与文字分开交付，契约里对应 `ImageRef` 与先行上传的图像字节。当场没识别的窗口由 `DeferredRecognizer`（1.6 起在 `AmaiSealing`，设备侧）在允许做重活时从原始缓冲补做识别，同样先封装（`Sealer.sealRecognition`、`ImageSealing`），再经 `RecognitionCompletionSink`（AmaiCore 的协议，进程内由 `ObservationBridge` 实现）以已封装的补写（`RecognitionCompletion`）入库；它不直接访问存储。阶段 1 里等待中的任务仍记在主数据库的 `deferred_ocr`（schema 未变），所以这个接口还包括取出与推迟两项。开关 `hostReadPath` 打开时（阶段 5），批次的接收方换成 `AmaiHubIngest` 的 `OutboxBatchIngest`：同样先经 `Sealer` / `ImageSealing` 封装，然后写进设备上的发件箱、经 `IngestService` 交给 Host，本机主数据库不写感知数据；等待事后识别的任务也在发件箱里。只在采集设备上有意义的两项（原始缓冲的位置、事后识别的裁剪范围）作为本机字段随批次进入存储（schema 未变），不进入契约。
 - **`AmaiStore`**：主数据库 `store/amai.sqlite`，不可重建，版本化迁移（最新为 `v7-p6-recheck-l0`：分类标准 p6 的数据迁移，把旧标准下由模型给出的 L0 改回未分类，只改数据，见 ADR-0018）。
   - 感知数据：`capture`、`observation`（显示器、窗口或应用级的面）、`context`、内容块 `block`（文字识别的行与 AX 节点，按"上下文 + 文字 + 位置"去重）。文本默认永久保留，可在「隐私」里改成只保留一段时间。
   - 派生数据：活动 `activity`、长期记忆 `memory`（含历史版本）、笔记 `note`、人物（`person` 等）、来源关联 `link`、Agent 运行与写入审计；记忆迁移的台账（文件版式、对应关系、导出哈希）。
@@ -400,10 +400,10 @@ MemoryItem（系统区块中的一条记忆，见 memory.md §3.2）
 | `AmaiBridge` | 进程内的入库路径（封装 → 入库）、图像队列、事后识别补写的入库、旧缓冲供数 | Core、Sealing、Store | 是 |
 | `AmaiPrivacy` | L0–L3 按需分类 | Core、Store、Cloud | 是 |
 | `AmaiProtocol` | `src/proto/amai/v1` 的 swift-protobuf 生成代码（不手改） | — （swift-protobuf） | 是 |
-| `AmaiHostClient` | Go Host 的协议客户端：Unix socket 上的 Connect 一元调用与服务端流、设备身份（本地令牌或设备密钥）、错误、超时与取消（host-client-architecture §8.7） | Core、Protocol | 是 |
-| `AmaiHostSupervisor` | 一体形态下启动与监管 `amai-host`、`amai-inference`：布局与 socket 路径、接管、握手、退避重启、按需 Host 的交接（host-client-architecture §8.8） | HostClient | 是 |
-| `AmaiHostReadPath` | 阶段 4 的读路径：界面接口的协议实现，开关 `hostReadPath` 默认关闭 | Core、HostClient、Protocol、Store、MemoryUI、MemoryMigration | 是 |
-| `AmaiHostIngest` | 阶段 5 的摄入 Client（同一个开关）：持久化的有界发件箱（只存已封装的内容）、上传器（`HEAD` / `PUT` 图像、`Submit`、逐条结论、缺口、墓碑）、采集批次与事后识别的接收方（host-client-architecture §8.3 阶段 5） | Core、Sealing、HostClient、Protocol、GRDB | 是 |
+| `AmaiHubClient` | Go Host 的协议客户端：Unix socket 上的 Connect 一元调用与服务端流、设备身份（本地令牌或设备密钥）、错误、超时与取消（host-client-architecture §8.7） | Core、Protocol | 是 |
+| `AmaiHubSupervisor` | 一体形态下启动与监管 `amai-hub`、`amai-inference`：布局与 socket 路径、接管、握手、退避重启、按需 Host 的交接（host-client-architecture §8.8） | HubClient | 是 |
+| `AmaiHubReadPath` | 阶段 4 的读路径：界面接口的协议实现，开关 `hostReadPath` 默认关闭 | Core、HubClient、Protocol、Store、MemoryUI、MemoryMigration | 是 |
+| `AmaiHubIngest` | 阶段 5 的摄入 Client（同一个开关）：持久化的有界发件箱（只存已封装的内容）、上传器（`HEAD` / `PUT` 图像、`Submit`、逐条结论、缺口、墓碑）、采集批次与事后识别的接收方（host-client-architecture §8.3 阶段 5） | Core、Sealing、HubClient、Protocol、GRDB | 是 |
 | `AmaiAgent` / `AmaiAgentMCP` | Agent 运行时；Claude Code 的内部 MCP 入口 | Core（/ Agent、MCP SDK） | 是 |
 | `AmaiMemoryAgent` | 记忆生成的工具、任务与调度 | Core、Agent、Store | 是 |
 | `AmaiMemory` | Markdown 格式与读写、检索索引 | Core（GRDB） | 是 |
@@ -412,14 +412,14 @@ MemoryItem（系统区块中的一条记忆，见 memory.md §3.2）
 | `AmaiMemoryUI` | 主窗口三个页面与隐私设置页 | Core、Memory、Store、MemoryMigration | 是 |
 | `AmaiCloud` | 云端与订阅来源的客户端、钥匙串 | Core | 是 |
 | `AmaiAssistant` | 助手的逻辑（不含界面） | Core、Memory、Store | 是 |
-| `AmaiMCP` / `AmaiMCPServer` | 对外只读 MCP（`amai-mcp`）；开关打开时换成 `amai-host mcp` 的薄转发（§11.1） | Core、Memory、Store、Privacy、Cloud、HostClient（MCP SDK） | 否（独立可执行文件，随 App 打包） |
+| `AmaiMCP` / `AmaiMCPServer` | 对外只读 MCP（`amai-mcp`）；开关打开时换成 `amai-hub mcp` 的薄转发（§11.1） | Core、Memory、Store、Privacy、Cloud、HubClient（MCP SDK） | 否（独立可执行文件，随 App 打包） |
 | `AmaiAgentRelay` | `amai-agent-relay` | AgentMCP | 否（独立可执行文件，随 App 打包） |
 | `AmaiExtraction` | 旧抽取层（§2.2） | Core、Inference | 否，仅开发工具 |
 | `AmaiMemoryEval`、`AmaiQAEval`、`AmaiBenchmark`、`AmaiPrivacyEval` | 评测 | — | 否，仅开发工具 |
 | `amai-store`、`amai-memory`、`amai-extraction`、`amai-bench`、`amai-agent` | 开发用命令行 | — | 不随 App 分发 |
 
 - iOS（探索中）：包声明了 iOS 18，目前只有 `AmaiCore` 与 `AmaiMemory` 以库的形式提供给 `src/node/ios-poc`（屏幕感知 PoC，见 `references/ios-screen-capture.md`）；其余 target 仍只面向 macOS，跨平台拆分尚未开始。
-- `swift build` 编译；`scripts/bundle.sh` 组装 `.app`（缺省是开发变体 "Amai Dev"，`AMAI_VARIANT=official` 是正式身份，见 `docs/switch-to-host.md`；含 MLX metallib、`amai-mcp`、`amai-agent-relay`、`amai-inference`、经 `scripts/build-host.sh` 构建的 Go `amai-host`、Swift 运行库、签名）；`swift test` 运行不依赖 MLX 权重的测试。
+- `swift build` 编译；`scripts/bundle.sh` 组装 `.app`（缺省是开发变体 "Amai Dev"，`AMAI_VARIANT=official` 是正式身份，见 `docs/switch-to-host.md`；含 MLX metallib、`amai-mcp`、`amai-agent-relay`、`amai-inference`、经 `scripts/build-hub.sh` 构建的 Go `amai-hub`、Swift 运行库、签名）；`swift test` 运行不依赖 MLX 权重的测试。
 - 分发：`scripts/release.sh` 以 Release 配置组装到 `.build/dist/Amai.app`、用 `scripts/verify-bundle.sh` 检查后打包，经 GitHub Releases 与 Homebrew Cask（`Penrose0v0/tap/amai`）分发；版本号唯一来源是 `src/node/macos/Resources/Info.plist`。安装与升级用 `scripts/verify-instance.sh` 在隔离环境里验证。见 `docs/release.md`。
 - 日志统一用 `os.Logger`，subsystem `com.amai.app`，category 为模块名；内容字段一律不记录。
 - 外部接口（ADR-0008、ADR-0015）：可执行文件 `amai-mcp`（`AmaiMCPServer`）由外部 Agent 以 stdio 启动，是独立的短命进程，不与 App 通信；总开关在 `config.json` 的 `mcp.enabled`，每次调用重新读取。数据库里有真相标记时从主数据库读取，权限按客户端的授权记录判断，并可为按需分类写回等级；没有标记（旧版数据尚未迁移）时只读 Markdown，按 `mcp.categories` 开放分区。接入说明见 `docs/mcp.md`。
@@ -446,25 +446,25 @@ MemoryItem（系统区块中的一条记忆，见 memory.md §3.2）
 ### 11.1 进程（一体形态，开关打开时）
 
 ```text
-Amai.app（Swift Client）── 子进程监管（AmaiHostSupervisor）──┬─▶ amai-host serve（Go Host，唯一打开主数据库的进程）
+Amai.app（Swift Client）── 子进程监管（AmaiHubSupervisor）──┬─▶ amai-hub serve（Go Host，唯一打开主数据库的进程）
   感知 · 封装 · 发件箱 · 界面 · 助手面板 · 交互式读屏         └─▶ amai-inference（Swift，MLX 本地推理服务）
         │ Unix socket，Connect RPC（protobuf）                         ▲ Unix socket + 令牌（Host 调用）
-        └──────────────────────────────▶ amai-host ────────────────┘
-外部 Agent ──stdio──▶ amai-mcp ──exec──▶ amai-host mcp（薄转发）──▶ Host 的对外 MCP（只读，每客户端一个令牌）
-                       App 不在时：转发进程按需起 amai-host serve --memory-generation=off --exit-when-idle 10m
+        └──────────────────────────────▶ amai-hub ────────────────┘
+外部 Agent ──stdio──▶ amai-mcp ──exec──▶ amai-hub mcp（薄转发）──▶ Host 的对外 MCP（只读，每客户端一个令牌）
+                       App 不在时：转发进程按需起 amai-hub serve --memory-generation=off --exit-when-idle 10m
 ```
 
 | 进程 | 实现 | 职责 |
 |---|---|---|
-| `amai-host` | Go，`src/hub/cmd/amai-host`，随 App 打包在 `Contents/MacOS`（`scripts/build-host.sh`，纯 Go、正式构建不含测试控制与故障注入） | 摄入与复检、去重、主数据库、访问控制、记忆生成、按需隐私分类、人物、检索、助手的检索与模型编排、对外 MCP、导出、保留与清扫、备份、接管与回滚（`adoption`） |
+| `amai-hub` | Go，`src/hub/cmd/amai-hub`，随 App 打包在 `Contents/MacOS`（`scripts/build-hub.sh`，纯 Go、正式构建不含测试控制与故障注入） | 摄入与复检、去重、主数据库、访问控制、记忆生成、按需隐私分类、人物、检索、助手的检索与模型编排、对外 MCP、导出、保留与清扫、备份、接管与回滚（`adoption`） |
 | `amai-inference` | Swift，`AmaiInferenceServer`，与 `mlx.metallib` 同目录 | 本地 MLX 推理服务，接口以 `ChatModel` 契约为准（E20）；令牌每次启动重新生成 |
 | Amai.app | Swift | 采集、封装、发件箱与上传、界面、助手面板（经 `AssistantService`）、交互式读屏与外发闸门、子进程监管 |
-| `amai-mcp` | Swift 可执行文件 | 开关打开时把进程换成 `amai-host mcp --token-file <令牌>`，外部客户端的配置不用改；找不到令牌时以退出码 2 结束，不退回进程内实现 |
+| `amai-mcp` | Swift 可执行文件 | 开关打开时把进程换成 `amai-hub mcp --token-file <令牌>`，外部客户端的配置不用改；找不到令牌时以退出码 2 结束，不退回进程内实现 |
 
-- **监管**：App 启动时清理上次遗留的子进程 → 启动推理服务 → `amai-host adoption run`（已接管时立即返回）→ `serve` → 轮询 `SessionService.Hello` 直到协议版本兼容；
+- **监管**：App 启动时清理上次遗留的子进程 → 启动推理服务 → `amai-hub adoption run`（已接管时立即返回）→ `serve` → 轮询 `SessionService.Hello` 直到协议版本兼容；
   意外退出按 1、2、5、10、30、60 秒退避重启；App 退出时 SIGTERM（宽限 25 秒），Host 随之停止。不用 LaunchAgent（理由见 host-client-architecture §8.8）。
 - **互斥**：同一个数据目录同一时刻只有一个 Host（`<数据目录>/host.lock` 的 flock，拿不到时退出码 3）。按需起的 Host 不运行记忆生成，App 启动时先让它退出再起自己的。
-- **位置**（`ManagedHostLayout`）：Host 的数据目录就是 `~/Library/Application Support/Amai/store`；socket 在数据目录里，路径超过 `sun_path` 时改放 `/tmp/amai-<uid>-<哈希>/`；
+- **位置**（`ManagedHubLayout`）：Host 的数据目录就是 `~/Library/Application Support/Amai/store`；socket 在数据目录里，路径超过 `sun_path` 时改放 `/tmp/amai-<uid>-<哈希>/`；
   Host 的日志 `logs/host.log`、`inference.log`；运行信息 `host-run/`。Host 在数据目录里另有 `host-adoption.json`、`host.lock`、`tombstones.journal`、`identity/`（TLS 身份）、
   `mcp-tokens/`、`index/assistant.sqlite`（对话记录）与 `index/assistant-recall.sqlite`（检索索引）。发件箱在 `~/Library/Application Support/Amai/outbox/`。
 - 独立形态（家用主机上单独运行 Host、其他设备经 TLS 连接）的代码路径存在（`listen`、配对、设备密钥），**没有作为产品形态验证**，属于阶段 6。
@@ -473,7 +473,7 @@ Amai.app（Swift Client）── 子进程监管（AmaiHostSupervisor）──�
 
 | 包 | 职责 |
 |---|---|
-| `cmd/amai-host` | 命令：`serve`、`pair`、`doctor`、`settings`、`mcp-token`、`mcp`、`backup`、`restore`、`adoption`、`version`；启动配置 |
+| `cmd/amai-hub` | 命令：`serve`、`pair`、`doctor`、`settings`、`mcp-token`、`mcp`、`backup`、`restore`、`adoption`、`version`；启动配置 |
 | `internal/app` | 装配、启动顺序、后台任务清单、管理端点、记忆生成的接线、按需模式 |
 | `internal/transport`、`internal/auth` | Unix socket 与 TLS 1.3 监听、拦截器、图像上传端点；Host 身份、设备配对、P-256 挑战登录、短期令牌、同机对端校验 |
 | `internal/ingest` | `IngestService`：复检（L4 规则版本、脱敏版本）、幂等、墓碑、连续确认水位、缺口（ADR-0021） |
@@ -489,8 +489,8 @@ Amai.app（Swift Client）── 子进程监管（AmaiHostSupervisor）──�
 
 ### 11.3 Client（Swift）一侧的新 target
 
-`AmaiSealing`（封装，设备侧，阶段 1）、`AmaiProtocol`（生成代码）、`AmaiHostClient`（协议客户端）、`AmaiHostReadPath`（界面接口与助手面板的协议实现）、
-`AmaiHostIngest`（发件箱与上传）、`AmaiHostSupervisor`（子进程监管）、`AmaiInferenceWire` / `Service` / `Client`（推理服务）。依赖见 §8。
+`AmaiSealing`（封装，设备侧，阶段 1）、`AmaiProtocol`（生成代码）、`AmaiHubClient`（协议客户端）、`AmaiHubReadPath`（界面接口与助手面板的协议实现）、
+`AmaiHubIngest`（发件箱与上传）、`AmaiHubSupervisor`（子进程监管）、`AmaiInferenceWire` / `Service` / `Client`（推理服务）。依赖见 §8。
 开关关闭时这些 target 除 `AmaiSealing` 外都不参与运行；Host 侧的 Swift 模块（`AmaiStore`、`AmaiMemoryAgent`、`AmaiPrivacy` 等）仍在，留给开关关闭时的单进程实现，阶段 7 才删除。
 
 ### 11.4 契约
@@ -515,13 +515,13 @@ Amai.app（Swift Client）── 子进程监管（AmaiHostSupervisor）──�
 - 事后识别的等待队列在发件箱里；补写作为记录上传。原始缓冲的位置与事后识别的裁剪范围留在设备上，不进入契约。
 - 设置的归属：开关打开时记忆模型、助手模型、记忆语言、云端确认、API Key、是否保存画面以 Host 为准（API Key 只在 Host 的凭据存储里，设置页只看到掩码）；
   采集参数、排除名单、快捷键、助手的授权选择留在本机配置（授权同步到 Host）。
-- 首次打开开关时由 `amai-host adoption run` 接管现有的主数据库：预检、备份、演练、原地追加迁移、核对、提交点；可以回滚（缺省原地撤回，保留接管后的数据）。
+- 首次打开开关时由 `amai-hub adoption run` 接管现有的主数据库：预检、备份、演练、原地追加迁移、核对、提交点；可以回滚（缺省原地撤回，保留接管后的数据）。
 
 ### 11.6 开关 `hostReadPath`
 
-开发者设置：UserDefaults（或启动参数 `-hostReadPath YES`）与环境变量 `AMAI_HOST_READ_PATH`，环境变量优先；不进配置文件。
+开发者设置：UserDefaults（或启动参数 `-hostReadPath YES`）与环境变量 `AMAI_HUB_READ_PATH`，环境变量优先；不进配置文件。
 没有显式给出 Host 的位置时为一体形态（`hostLaunch` 缺省 `managed`，App 启动并监管 Host）；给出 `hostSocket` / `hostDataDirectory` 时连接外部启动的 Host。
-关闭开关、重启 App 即回到单进程实现。关闭开关不会自动回滚接管：接管提交之后要先停止 Host、执行 `amai-host adoption rollback`（缺省原地撤回追加的迁移，回到 v7 schema），再以开关关闭启动（host-client-architecture §8.5、§8.8）。
+关闭开关、重启 App 即回到单进程实现。关闭开关不会自动回滚接管：接管提交之后要先停止 Host、执行 `amai-hub adoption rollback`（缺省原地撤回追加的迁移，回到 v7 schema），再以开关关闭启动（host-client-architecture §8.5、§8.8）。
 
 ## 界面本地化（2026-11-05）
 

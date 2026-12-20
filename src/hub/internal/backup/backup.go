@@ -1,4 +1,4 @@
-// Package backup 是 Host 的备份与恢复（docs/host-client-architecture.md §11.4）。
+// Package backup 是 Hub 的备份与恢复（docs/host-client-architecture.md §11.4）。
 //
 // 一份备份是一个目录，三样东西相互一致：
 //
@@ -14,10 +14,10 @@
 // 与硬链接相比 clone 是独立的文件（权限与扩展属性不共享，原地修改也不会波及备份），所以优先。
 // 同一个卷上的 clone 与硬链接防的是误删与逻辑损坏，不防磁盘损坏；要防后者，把备份目录放到另一个卷上（那时逐个复制）。
 //
-// 不在备份里的：凭据（Host 的私钥、本地令牌、API Key 在系统凭据存储里）、墓碑日志（恢复时用**当前的**日志，
+// 不在备份里的：凭据（Hub 的私钥、本地令牌、API Key 在系统凭据存储里）、墓碑日志（恢复时用**当前的**日志，
 // 不随备份回退）、可重建的索引（全文索引在恢复后重建，检索索引与向量删掉后按需重建）。
 //
-// 恢复（Restore）要求 Host 已停止，由调用方保证（app 包加数据目录的锁）。步骤见 restore.go。
+// 恢复（Restore）要求 Hub 已停止，由调用方保证（app 包加数据目录的锁）。步骤见 restore.go。
 //
 // 日志只有数量、字节数、耗时与错误的类型，不含任何内容。
 package backup
@@ -52,7 +52,7 @@ const (
 	ChatFileName     = "assistant.sqlite"
 	// ImagesDirectory 是备份目录里图像的目录名（与数据目录里相同）。
 	ImagesDirectory = blob.DirectoryName
-	// namePrefix 是备份目录名的前缀；partialPrefix 是生成中的目录名前缀（被打断留下的在 Host 启动与下一次备份时清掉）。
+	// namePrefix 是备份目录名的前缀；partialPrefix 是生成中的目录名前缀（被打断留下的在 Hub 启动与下一次备份时清掉）。
 	namePrefix    = "amai-backup-"
 	partialPrefix = ".partial-"
 	nameLayout    = "20060102T150405.000000000Z"
@@ -71,7 +71,7 @@ type Manifest struct {
 	CreatedAt   time.Time `json:"created_at"`
 	HostVersion string    `json:"host_version"`
 	Database    FileEntry `json:"database"`
-	// Chat：对话记录的快照；Host 没有对话记录时为 nil。
+	// Chat：对话记录的快照；Hub 没有对话记录时为 nil。
 	Chat   *FileEntry  `json:"chat,omitempty"`
 	Images []FileEntry `json:"images"`
 	// MissingImages：快照引用、但复制时已经不在磁盘上的图像文件数（记录还在、文件丢了）。恢复后由清扫把它们置为已过期。
@@ -523,7 +523,7 @@ func syncDir(path string) error {
 }
 
 // RemoveStalePartials 删掉之前被打断（进程被杀、断电）留下的、生成到一半的备份目录，返回删掉的个数。
-// 每次备份开始时调用，Host 启动时也调用（不等下一次备份）。调用方保证这个备份目录此刻没有备份正在生成。
+// 每次备份开始时调用，Hub 启动时也调用（不等下一次备份）。调用方保证这个备份目录此刻没有备份正在生成。
 func RemoveStalePartials(dir string) int {
 	entries, err := os.ReadDir(dir)
 	if err != nil {

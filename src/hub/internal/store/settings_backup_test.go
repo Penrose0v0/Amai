@@ -19,7 +19,7 @@ func TestBackupSettings_Resolve(t *testing.T) {
 	if got != (BackupPolicy{Enabled: false, Keep: 9, Interval: 48 * time.Hour}) {
 		t.Fatalf("set: %+v", got)
 	}
-	settings := DefaultHostSettings()
+	settings := DefaultHubSettings()
 	if settings.Backup.Enabled != nil {
 		t.Fatal("scheduled backups must not be chosen by default")
 	}

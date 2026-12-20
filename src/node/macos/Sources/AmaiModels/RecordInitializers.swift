@@ -3,7 +3,7 @@ import Foundation
 
 // 读取结果的逐字段构造（`restored`，`package`：只给本仓库的其他 target 用，不是公开接口）。
 //
-// 这些类型平时只由存储层自己构造（合成的逐字段构造器是 internal）。阶段 4 的读路径（host-client-architecture §8.7）要把 Host 经协议返回的记录还原成
+// 这些类型平时只由存储层自己构造（合成的逐字段构造器是 internal）。阶段 4 的读路径（host-client-architecture §8.7）要把 Hub 经协议返回的记录还原成
 // 同一批类型，交给不变的界面代码；构造器只赋值，不做任何校验或换算。
 
 extension ObservationHit {

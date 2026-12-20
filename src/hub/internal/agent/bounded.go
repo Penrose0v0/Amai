@@ -60,7 +60,7 @@ func (c *boundedCall[V]) resolve(outcome boundedOutcome[V]) {
 }
 
 // OperationPanic 是被包住的调用（工具的处理函数、模型的流）panic 时记下的错误。只有这个类型名进入运行记录，
-// panic 的值可能带有内容，不保留。Host 不因单个调用崩溃。
+// panic 的值可能带有内容，不保留。Hub 不因单个调用崩溃。
 type OperationPanic struct{}
 
 func (OperationPanic) Error() string { return "agent: operation panicked" }

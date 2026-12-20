@@ -290,7 +290,7 @@ func grantOverview(t *testing.T, s *Store) {
 func mixedOverviewStore(t *testing.T) *Store {
 	t.Helper()
 	s := openStore(t)
-	// L3 那一行在 Swift 的测试里是"保险箱口令"：Host 摄入时会用本地规则复检 L4，"口令"会被升成 L4，这里换一个不触发规则的词。
+	// L3 那一行在 Swift 的测试里是"保险箱口令"：Hub 摄入时会用本地规则复检 L4，"口令"会被升成 L4，这里换一个不触发规则的词。
 	text := "公开的发布说明 release notes\n我的项目笔记 project plan\n工资条明细 salary slip\n保险箱清单 vault phrase\n来历不明的一行 unknown line"
 	for i := 0; i < 12; i++ {
 		mustWrite(t, s, shot(float64(i)*10, text, shotLevels(l0, l1, l2, l3, nil), shotApp("Safari", "混合页面")))

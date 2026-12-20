@@ -1,4 +1,4 @@
-// Package ingesttest 是摄入路径的测试夹具：按契约构造合成的已封装批次，并像一个 Client 那样计算内容引用的哈希。
+// Package ingesttest 是摄入路径的测试夹具：按契约构造合成的已封装批次，并像一个 Node 那样计算内容引用的哈希。
 // 只用合成数据。摄入层的测试、端到端测试与进程级的崩溃测试共用它。
 package ingesttest
 
@@ -171,7 +171,7 @@ func CompletionRecord(seq int64, surfaceID string, lines []string, img *Image) *
 	if len(lines) > 0 {
 		text = &amaiv1.TextContent{State: amaiv1.TextContent_STATE_FRESH, Blocks: TextBlocks(lines, nil), LayoutComplete: true}
 	}
-	// 与真实的 Client 一样声明规则版本；没有声明的补写会被按 L4 保存（见 service_test.go 的专门测试）。
+	// 与真实的 Node 一样声明规则版本；没有声明的补写会被按 L4 保存（见 service_test.go 的专门测试）。
 	completion := &amaiv1.RecognitionCompletion{SurfaceId: surfaceID, Text: text,
 		RedactionVersion: textrules.RedactionVersion, L4RulesVersion: textrules.L4RulesVersion}
 	if img != nil {
@@ -220,7 +220,7 @@ func (i *Image) Ref() *amaiv1.ImageRef {
 	}
 }
 
-// MARK: 内容引用的哈希（Client 一侧的算法，规范见 testdata/spec/hashes/dedup.jsonl）
+// MARK: 内容引用的哈希（Node 一侧的算法，规范见 testdata/spec/hashes/dedup.jsonl）
 
 const unitSeparator = "\x1f"
 

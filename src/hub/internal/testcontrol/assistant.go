@@ -26,16 +26,16 @@ import (
 // 助手问答的测试入口。与进程内驱动（InProcessSUT.assistant / ask，AssistantSessionResponder）同样的装配：
 //
 //	进程内驱动                                                         这里
-//	AssistantSession（作答模型、记忆来源、ContextBuilder、固定的时钟）   assistant.Service（Host 的助手后端，AssistantSession 的移植）
+//	AssistantSession（作答模型、记忆来源、ContextBuilder、固定的时钟）   assistant.Service（Hub 的助手后端，AssistantSession 的移植）
 //	DatabaseMemorySource(principal: .assistant, 默认授权的分区,         assistant.NewDatabaseSource(助手主体, RecallCategories(DefaultAssistantAccess), 屏幕历史, 没有向量)
 //	  screenHistory: true, embedder: nil)
 //	MemoryIndex（评测的临时目录）                                       store.OpenRecallIndex（请求给的工作目录）
-//	ClaudeCodeClient(claude, 模型, answer-cwd)                          agentmcp.NewClaudeCodeClient（Host 的助手选 Claude 订阅时用的同一个客户端）
+//	ClaudeCodeClient(claude, 模型, answer-cwd)                          agentmcp.NewClaudeCodeClient（Hub 的助手选 Claude 订阅时用的同一个客户端）
 //	两个会话（提供 / 不提供 Amai 上下文），共用一个作答模型               两个 Service，共用一个模型
 //	prepare → send → lastTimings / transcript                           Prepare → Ask → LastTimings / Transcript
 //
-// 不经 AssistantService（正式的 RPC）：它按 Host 的设置选模型、用真实时钟，也不返回发给模型的消息原文。正式的 RPC 由
-// internal/assistantrpc 与 Swift 一侧的 HostAssistantTests 覆盖。
+// 不经 AssistantService（正式的 RPC）：它按 Hub 的设置选模型、用真实时钟，也不返回发给模型的消息原文。正式的 RPC 由
+// internal/assistantrpc 与 Swift 一侧的 HubAssistantTests 覆盖。
 //
 // 作答模型只接受 `claude-code:<模型>`（内置的本机模型已移除），其他的返回 FAILED_PRECONDITION。
 // 测试构建设了 EnvAssistantModel=scripted 时用 ScriptedAssistantModel，不管请求的模型。
@@ -110,7 +110,7 @@ func (s *service) sessions(ctx context.Context, m *tcv1.AskAssistantRequest) (*a
 	}
 	clock := func() time.Time { return now }
 	source := assistant.NewDatabaseSource(
-		s.host.Store, retrieval.NewIndex(recall, s.logger), assistant.RecallCategories(domain.DefaultAssistantAccess()), true,
+		s.hub.Store, retrieval.NewIndex(recall, s.logger), assistant.RecallCategories(domain.DefaultAssistantAccess()), true,
 		assistant.DatabaseSourceOptions{Location: location, Now: clock, Logger: s.logger},
 	)
 	builder := assistant.NewContextBuilder(m.GetLanguage(), promptLocation)

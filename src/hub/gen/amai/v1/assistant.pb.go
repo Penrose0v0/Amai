@@ -26,7 +26,7 @@ const (
 type AssistantFocus struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
 	AppName *string                `protobuf:"bytes,1,opt,name=app_name,json=appName,proto3,oneof" json:"app_name,omitempty"`
-	// 平台的应用标识（macOS 的 bundle id）。Host 用它判断"前台应用是不是只能本地处理的应用"。
+	// 平台的应用标识（macOS 的 bundle id）。Hub 用它判断"前台应用是不是只能本地处理的应用"。
 	BundleId *string `protobuf:"bytes,2,opt,name=bundle_id,json=bundleId,proto3,oneof" json:"bundle_id,omitempty"`
 	// 已在设备上经过外发闸门。
 	WindowTitle *string `protobuf:"bytes,3,opt,name=window_title,json=windowTitle,proto3,oneof" json:"window_title,omitempty"`
@@ -207,12 +207,12 @@ func (x *AssistantRecentState) GetSource() string {
 	return ""
 }
 
-// Client 交来的屏幕上下文。与 ContextBuilder.LiveContext 一一对应：
+// Node 交来的屏幕上下文。与 ContextBuilder.LiveContext 一一对应：
 //
 //	time → capture_time；focus → focus；screenText → screen_text；recent → recent_states；blockedReason → blocked_reason。
 //
-// screenUnchanged 由 Host 按会话里上一轮带过的屏幕文字判断（会话状态在 Host），Client 不填。
-// 所有文字字段都已在设备上经过外发闸门（ADR-0020）；Host 组装时幂等地再过一遍。
+// screenUnchanged 由 Hub 按会话里上一轮带过的屏幕文字判断（会话状态在 Hub），Node 不填。
+// 所有文字字段都已在设备上经过外发闸门（ADR-0020）；Hub 组装时幂等地再过一遍。
 type ScreenContext struct {
 	state       protoimpl.MessageState `protogen:"open.v1"`
 	CaptureTime *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=capture_time,json=captureTime,proto3" json:"capture_time,omitempty"`
@@ -485,7 +485,7 @@ func (x *TurnContextSummary) GetBlockedReason() string {
 
 type PrepareTurnRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 会话标识（Client 生成的 UUID）。新的标识即新的会话。
+	// 会话标识（Node 生成的 UUID）。新的标识即新的会话。
 	SessionId     string         `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
 	Context       *ScreenContext `protobuf:"bytes,2,opt,name=context,proto3" json:"context,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -584,7 +584,7 @@ type AskRequest struct {
 	state     protoimpl.MessageState `protogen:"open.v1"`
 	SessionId string                 `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
 	Question  string                 `protobuf:"bytes,2,opt,name=question,proto3" json:"question,omitempty"`
-	// 提交时重新读到的屏幕上下文；与准备时相同（或不设置）时 Host 沿用准备好的那份。
+	// 提交时重新读到的屏幕上下文；与准备时相同（或不设置）时 Hub 沿用准备好的那份。
 	Context *ScreenContext `protobuf:"bytes,3,opt,name=context,proto3" json:"context,omitempty"`
 	// 是否带上实时上下文。
 	IncludeLiveContext bool `protobuf:"varint,4,opt,name=include_live_context,json=includeLiveContext,proto3" json:"include_live_context,omitempty"`

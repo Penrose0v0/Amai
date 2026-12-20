@@ -66,7 +66,7 @@ public struct JSONExportReport: Sendable, Equatable {
     public let bytes: Int
 }
 
-// 导出报告的逐字段构造（`restored`）（`package`：只给本仓库的其他 target 用）。阶段 4 的读路径在 Client 上落盘 Host 渲染的导出，
+// 导出报告的逐字段构造（`restored`）（`package`：只给本仓库的其他 target 用）。阶段 4 的读路径在 Node 上落盘 Hub 渲染的导出，
 // 报告沿用同一批类型交给不变的界面代码（host-client-architecture §8.7）。
 
 extension ExportReport.Conflict {

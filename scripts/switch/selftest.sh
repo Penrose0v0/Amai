@@ -16,7 +16,9 @@ set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 KEEP=0
 [ "${1:-}" = "--keep" ] && KEEP=1
-SANDBOX="$(mktemp -d "${TMPDIR:-/tmp}/amai-switch-selftest-XXXXXX")"
+# macOS 的 TMPDIR 以 / 结尾：去掉它，免得路径里出现 //（子进程看到的 $PWD 是规范化之后的路径，比较会对不上）。
+TMP_BASE="${TMPDIR:-/tmp}"
+SANDBOX="$(mktemp -d "${TMP_BASE%/}/amai-switch-selftest-XXXXXX")"
 DOMAIN="com.amai.switch-selftest.$$"
 cleanup() {
     defaults delete "${DOMAIN}" >/dev/null 2>&1 || true
@@ -62,7 +64,7 @@ chmod 600 "${H}/.config/tunnel-client/amai.yaml"
 jq -n --arg p "${REPO_FAKE}" --arg c "${LEGACY}/Contents/MacOS/amai-mcp" \
     '{numStartups: 1, projects: {($p): {mcpServers: {amai: {type: "stdio", command: $c, args: ["--client", "claude-code"], env: {}}}}}}' \
     > "${H}/.claude.json"
-cp "${HERE}/../../Resources/Info.plist" "${LEGACY}/Contents/Info.plist"
+cp "${HERE}/../../src/node/macos/Resources/Info.plist" "${LEGACY}/Contents/Info.plist"
 defaults write "${DOMAIN}" hostReadPath -bool false
 
 # 写入方一直开着主数据库并在写（模拟运行中的日常实例）。
@@ -90,7 +92,8 @@ done
 n="$(sqlite3 "${B}/support/store/amai.sqlite" 'SELECT COUNT(*) FROM capture;' </dev/null)"
 [ "${n}" -ge 200 ] || fail "backup database has ${n} captures"
 grep -q "capture: ${n}" "${B}/manifest.txt" || fail "manifest does not record the capture count"
-! grep -q present "${B}/keychain-inventory.tsv" || fail "keychain inventory found entries for a nonexistent prefix"
+# 只看这个不存在的前缀：设备密钥的固定服务名（"Amai Host Client"）在装过 Hub 模式 App 的机器上本来就存在。
+! grep -qE '^present[[:space:]]com\.amai\.selftest\.' "${B}/keychain-inventory.tsv" || fail "keychain inventory found entries for a nonexistent prefix"
 [ "$(jq -r '.server.command' "${B}/external/claude-code-amai.json")" = "${LEGACY}/Contents/MacOS/amai-mcp" ] || fail "claude entry copy"
 [ "$(jq -r 'keys | join(",")' "${B}/external/claude-code-amai.json")" = "name,project,scope,server" ] || fail "claude entry copy has extra keys"
 [ "$(src_sums)" = "${before_src}" ] || fail "the source files changed during the backup"

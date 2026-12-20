@@ -13,7 +13,7 @@ import (
 
 // countingStore 在摄入服务与存储之间记下每次写入的结论（只有数量），并跟踪在途的写入（WaitIngestIdle）。
 // 计数的口径与 Swift 的 ObservationBridge.Statistics 中由存储得出的那几项相同：首次写入的批次、它的感知数据条数与新增的内容块数，
-// 重复的批次，落在墓碑里的批次，事后识别补写的条数。脱敏次数等封装一侧的计数在 Client（评测进程）里，不在这里。
+// 重复的批次，落在墓碑里的批次，事后识别补写的条数。脱敏次数等封装一侧的计数在 Node（评测进程）里，不在这里。
 type countingStore struct {
 	ingest.Store
 

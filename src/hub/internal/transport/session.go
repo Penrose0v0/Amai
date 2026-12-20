@@ -18,7 +18,7 @@ type sessionService struct{ server *Server }
 
 var _ amaiv1connect.SessionServiceHandler = (*sessionService)(nil)
 
-// Hello 是版本与能力握手。不需要令牌；请求里 Client 声明的版本与能力只用来协商，不构成任何身份或权限。
+// Hello 是版本与能力握手。不需要令牌；请求里 Node 声明的版本与能力只用来协商，不构成任何身份或权限。
 func (s *sessionService) Hello(_ context.Context, _ *connect.Request[amaiv1.HelloRequest]) (*connect.Response[amaiv1.HelloResponse], error) {
 	info := s.server.cfg.Hello
 	return connect.NewResponse(&amaiv1.HelloResponse{
@@ -61,9 +61,9 @@ func (s *sessionService) Login(ctx context.Context, req *connect.Request[amaiv1.
 	return connect.NewResponse(&amaiv1.LoginResponse{AccessToken: token, ExpiresInSeconds: int64(ttl.Seconds())}), nil
 }
 
-// ReportRuntimeHints 接收同机 Client 上报的运行时提示。提示描述的是 Host 所在机器的状态（电源、用户是否在用助手），
-// 所以只接受经本机 Unix socket 连接、与 Host 同一用户的设备（与本地令牌相同的同机判定，取不到对端凭据时拒绝）；
-// 经 TLS 连接的设备即使已配对也拒绝——它的电源与 Host 做不做重活无关。
+// ReportRuntimeHints 接收同机 Node 上报的运行时提示。提示描述的是 Hub 所在机器的状态（电源、用户是否在用助手），
+// 所以只接受经本机 Unix socket 连接、与 Hub 同一用户的设备（与本地令牌相同的同机判定，取不到对端凭据时拒绝）；
+// 经 TLS 连接的设备即使已配对也拒绝——它的电源与 Hub 做不做重活无关。
 func (s *sessionService) ReportRuntimeHints(
 	ctx context.Context, req *connect.Request[amaiv1.ReportRuntimeHintsRequest],
 ) (*connect.Response[amaiv1.ReportRuntimeHintsResponse], error) {
@@ -71,10 +71,10 @@ func (s *sessionService) ReportRuntimeHints(
 		return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("unauthenticated"))
 	}
 	if !auth.PeerFrom(ctx).SameUser() {
-		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("runtime hints are accepted only from a client on the host's machine"))
+		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("runtime hints are accepted only from a client on the hub's machine"))
 	}
 	if s.server.cfg.RuntimeHints == nil {
-		return nil, connect.NewError(connect.CodeUnimplemented, errors.New("this host does not use runtime hints"))
+		return nil, connect.NewError(connect.CodeUnimplemented, errors.New("this hub does not use runtime hints"))
 	}
 	validFor, err := s.server.cfg.RuntimeHints(ctx, req.Msg)
 	if err != nil {

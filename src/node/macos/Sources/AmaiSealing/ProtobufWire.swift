@@ -3,12 +3,12 @@ import Foundation
 // protobuf 二进制线格式（https://protobuf.dev/programming-guides/encoding/）的最小实现，只覆盖 `amai.v1` 摄入契约用到的部分：
 // varint（int32 / int64 / uint32 / uint64 / bool / enum）、64 位定长（double）、长度前缀（string / bytes / 子消息）。
 //
-// 为什么手写而不引入 swift-protobuf：阶段 1 只有 Client 一侧的这一族消息要编解码，规则简单、可以用往返测试与 Go 生成代码的
-// 交叉解码完整验证；Swift Client 的传输方式（gRPC / Connect）在阶段 6 才决定，到那时再随传输库一起引入生成代码，
+// 为什么手写而不引入 swift-protobuf：阶段 1 只有 Node 一侧的这一族消息要编解码，规则简单、可以用往返测试与 Go 生成代码的
+// 交叉解码完整验证；Swift Node 的传输方式（gRPC / Connect）在阶段 6 才决定，到那时再随传输库一起引入生成代码，
 // 不为现在多背一个依赖和一套生成步骤。决定与验证方法见 docs/host-client-architecture.md §8.3 的 1.5 记录。
 //
 // 编码按字段编号从小到大输出，proto3 隐式存在的字段为默认值时不输出（与 Go 的 `proto.Marshal` 相同），
-// 所以同一条消息两边编出的字节相同。解码跳过不认识的字段（向前兼容：Host 加了字段，旧 Client 照常解码）。
+// 所以同一条消息两边编出的字节相同。解码跳过不认识的字段（向前兼容：Hub 加了字段，旧 Node 照常解码）。
 
 struct ProtobufWriter {
     enum WireType: UInt64 {

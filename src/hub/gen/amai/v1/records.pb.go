@@ -345,7 +345,7 @@ func (x *Disclosure) GetIncludesUnclassified() bool {
 type ActivityRecord struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	// 所属的一天（yyyy-MM-dd，按 Host 的主时区）。
+	// 所属的一天（yyyy-MM-dd，按 Hub 的主时区）。
 	Day        string                 `protobuf:"bytes,2,opt,name=day,proto3" json:"day,omitempty"`
 	StartTime  *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=start_time,json=startTime,proto3" json:"start_time,omitempty"`
 	EndTime    *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=end_time,json=endTime,proto3" json:"end_time,omitempty"`

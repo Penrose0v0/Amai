@@ -11,7 +11,7 @@ import (
 	"time"
 )
 
-// 真实的 `amai-host serve` + 外部 Agent 以子进程启动的 `amai-host mcp`：逐帧回放 OpenAI Secure MCP Tunnel
+// 真实的 `amai-hub serve` + 外部 Agent 以子进程启动的 `amai-hub mcp`：逐帧回放 OpenAI Secure MCP Tunnel
 // （tunnel-client v0.0.23）在同一个 stdio 子进程上实际发出的帧（E22 的 traces/after.jsonl.txt：server/discover、
 // 重复的 initialize、tools/list），之后再用 2026-07-28 的方式调用一个工具。每个请求都必须得到没有错误的回复。
 func TestEndToEnd_MCPForwardingUnderTheTunnelSequence(t *testing.T) {
@@ -33,7 +33,7 @@ func TestEndToEnd_MCPForwardingUnderTheTunnelSequence(t *testing.T) {
 		t.Fatalf("mcp-token issue: %d %s", code, stderr)
 	}
 
-	command := exec.Command(hostBinary(t), "mcp", "--token-file", tokenFile)
+	command := exec.Command(hubBinary(t), "mcp", "--token-file", tokenFile)
 	command.Env = e.env
 	stderr := &syncBuffer{}
 	command.Stderr = stderr

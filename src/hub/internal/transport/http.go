@@ -24,7 +24,7 @@ import (
 func slogString(key, value string) slog.Attr    { return slog.String(key, value) }
 func slogInt(key string, value int64) slog.Attr { return slog.Int64(key, value) }
 
-// levelFor：调用方造成的失败记在 info（它们是预期中的结果类别），Host 自己的问题记在 error。
+// levelFor：调用方造成的失败记在 info（它们是预期中的结果类别），Hub 自己的问题记在 error。
 func levelFor(result string) slog.Level {
 	switch result {
 	case connect.CodeInternal.String(), connect.CodeUnknown.String(), connect.CodeDataLoss.String(), "panic":
@@ -150,7 +150,7 @@ var sha256Pattern = regexp.MustCompile(`^[0-9a-f]{64}$`)
 // putBlob 接收一张图像：PUT /v1/blobs/{sha256}，Content-Type 是图像的媒体类型。
 //
 // 流式接收，边收边算 SHA-256，超过大小上限即停；与路径里的哈希不符即拒绝，什么都不留下。
-// Host 已经有这张图（在暂存里等着被引用）时不读请求体，直接成功。
+// Hub 已经有这张图（在暂存里等着被引用）时不读请求体，直接成功。
 func (s *Server) putBlob(r *http.Request, _ auth.Caller) reply {
 	sha := r.PathValue("sha256")
 	if !sha256Pattern.MatchString(sha) {
@@ -204,7 +204,7 @@ func (s *Server) putBlob(r *http.Request, _ auth.Caller) reply {
 	}}
 }
 
-// headBlob：HEAD /v1/blobs/{sha256}。Host 有这张图（在暂存里）时 200，否则 404。
+// headBlob：HEAD /v1/blobs/{sha256}。Hub 有这张图（在暂存里）时 200，否则 404。
 // 媒体类型用 Accept 或 Content-Type 头给出；没有给时依次试各种支持的类型。
 //
 // 注意：图像被批次引用之后就不在暂存里了，这里回 404——要不要重传以 Submit 返回的 missing_blobs 为准。
@@ -227,12 +227,12 @@ func (s *Server) headBlob(r *http.Request, _ auth.Caller) reply {
 
 // MARK: 管理端点（契约里还没有对应的 RPC；给本机命令行与已认证的 owner 用）
 
-// PairingInfo 是配对信息：设备扫码或手输之后据此连接并固定 Host 的证书。
+// PairingInfo 是配对信息：设备扫码或手输之后据此连接并固定 Hub 的证书。
 type PairingInfo struct {
 	PairingCode      string   `json:"pairing_code"`
 	ExpiresInSeconds int64    `json:"expires_in_seconds"`
 	Roles            []string `json:"roles"`
-	// Fingerprint：Host 证书 DER 的 SHA-256（十六进制）；没有开 TLS 监听时为空。
+	// Fingerprint：Hub 证书 DER 的 SHA-256（十六进制）；没有开 TLS 监听时为空。
 	Fingerprint string   `json:"fingerprint"`
 	Addresses   []string `json:"addresses"`
 }
@@ -281,7 +281,7 @@ type DeviceRolesInfo struct {
 
 // grantDeviceRoles：POST /v1/admin/devices/{id}/roles，请求体 {"roles": [...]}，给设备补上角色（与已有的取并集）。
 //
-// 只接受本地引导令牌（同机、同一用户，即本机设备）：本机 Client 以旧版配对时只申请了 owner，缺少上报需要的 sensor，
+// 只接受本地引导令牌（同机、同一用户，即本机设备）：本机 Node 以旧版配对时只申请了 owner，缺少上报需要的 sensor，
 // 它用本地令牌把自己的设备补齐，不必重新配对、留下废弃的设备行（docs/host-client-architecture.md §8.7）。
 // 本地令牌本来就能申请任意角色的配对码，所以这不扩大它的权限；其他 owner 设备不能用它改别的设备。
 func (s *Server) grantDeviceRoles(r *http.Request, caller auth.Caller) reply {

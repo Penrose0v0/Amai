@@ -482,7 +482,7 @@ func refReadLive(t *testing.T, raw json.RawMessage) refLive {
 	}
 }
 
-// screen 是 Client 交给 Host 的屏幕上下文：Swift 的 collect 从 LiveContextReading 读到的同一份内容。
+// screen 是 Node 交给 Hub 的屏幕上下文：Swift 的 collect 从 LiveContextReading 读到的同一份内容。
 // given 是已经读好的焦点（Swift 的 prepare(focus:) / TurnOptions.focus），它取代 live.focus()。
 func (l refLive) screen(given *Focus) *ScreenContext {
 	screen := &ScreenContext{Recent: l.states}

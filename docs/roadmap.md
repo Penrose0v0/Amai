@@ -437,8 +437,8 @@ HEVC 分段实测（2026-10-20 中午，同参数，质量 0.55，1662×1080）�
 - [x] 契约 `src/proto/amai/v1`（14 个服务）与跨语言向量 `spec/`。
 - [x] Go Host：存储、摄入、认证与传输、记忆生成、隐私分类、助手、检索、对外 MCP、导出、备份与恢复、接管与两种回滚。
 - [x] macOS Client 经开关 `hostReadPath` 走 Host：界面（82 个读取方）、助手面板、记忆模型与设置、`amai-mcp` 薄转发、采集经发件箱。
-- [x] 打包 `amai-host` 与 `amai-inference`，App 以子进程监管；App 不在时 MCP 按需起只读 Host。
-- [x] 隔离实例的三种安装情形（`scripts/verify-host-adoption.sh`）。
+- [x] 打包 `amai-hub` 与 `amai-inference`，App 以子进程监管；App 不在时 MCP 按需起只读 Host。
+- [x] 隔离实例的三种安装情形（`scripts/verify-hub-adoption.sh`）。
 - [x] 正式数据副本上的接管、运行、4 个检查点的故障恢复与两种回滚（2026-12-16）；发现的问题已修复（只在合成数据上复验）。
 - [x] 基线重录与带模型的 Benchmark 对比（2026-12-16，Claude Code sonnet，3 次重复）：质量差异判为噪声，资源与耗时有架构固有的差别。
 - [ ] 经 App 图形界面的完整走查（开关打开时的采集 → 删除 → 重启）。

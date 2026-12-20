@@ -1,6 +1,6 @@
 version: v2
-# 测试控制服务（只在带构建标签 amai_testcontrol 的 Host 里注册）：buf generate --template src/proto/buf.gen.testcontrol.yaml（在仓库根目录运行）
-# go_package 在这里改写：生成的代码放在测试构建专用的包里，正式构建的二进制里不出现（cmd/amai-host 的测试检查）。
+# 测试控制服务（只在带构建标签 amai_testcontrol 的 Hub 里注册）：buf generate --template src/proto/buf.gen.testcontrol.yaml（在仓库根目录运行）
+# go_package 在这里改写：生成的代码放在测试构建专用的包里，正式构建的二进制里不出现（cmd/amai-hub 的测试检查）。
 managed:
   enabled: true
   override:

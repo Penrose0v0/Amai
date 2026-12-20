@@ -235,7 +235,7 @@ func TestDeferredRecognition_UnclaimedBlocksAreStillStoredAsL4WhenFilledLater(t 
 
 // MARK: Go 新增
 
-// 补写与正常写入一样复检：Client 没标而 Host 判为 L4 的按 L4 保存。结果声明成 deferred 的按 failed 保存。
+// 补写与正常写入一样复检：Node 没标而 Hub 判为 L4 的按 L4 保存。结果声明成 deferred 的按 failed 保存。
 func TestDeferredRecognition_CompletionIsRecheckedLikeANormalWrite(t *testing.T) {
 	s := openStore(t)
 	mustWrite(t, s, deferredCapture(0))

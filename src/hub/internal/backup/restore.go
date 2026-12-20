@@ -14,7 +14,7 @@ import (
 	"github.com/Penrose0v0/Amai/src/hub/internal/store"
 )
 
-// 恢复的流程（docs/host-client-architecture.md §11.4"恢复流程"）。调用方保证 Host 已停止并持有数据目录的锁。
+// 恢复的流程（docs/host-client-architecture.md §11.4"恢复流程"）。调用方保证 Hub 已停止并持有数据目录的锁。
 //
 //  1. 校验备份：清单、每个文件的哈希。损坏的备份在动任何东西之前被拒绝。
 //  2. 读出**当前**数据库里各发件流的确认水位（设备据此删除过本机的记录），记进进度文件。
@@ -24,18 +24,18 @@ import (
 //  5. 打开存储：Open 用**当前的**墓碑日志重放备份之后的墓碑——删除命中的感知数据、失去全部关键证据的派生数据与图像文件，
 //     并清掉文件里的残留（压实全文索引、截断 WAL）。墓碑日志不随备份回退，备份之后被用户删除的数据不会重新出现。
 //  6. 重建全文索引；清扫图像目录（记录还在、文件丢了的置为已过期）；完整性检查。
-//  7. 发件流：恢复后的水位低于设备已经删除的序号（步骤 2 记下的当前水位）时，这段数据不可恢复，记为缺口（Host 声明）。
+//  7. 发件流：恢复后的水位低于设备已经删除的序号（步骤 2 记下的当前水位）时，这段数据不可恢复，记为缺口（Hub 声明）。
 //  8. 备份时刻到现在的时间范围记入待补做（备份之后生成的记忆不在快照里）。
 //  9. 删除 .restore 与进度文件，完成。
 //
 // 每一步之前把阶段写进进度文件（restore.json）。中途失败（包括进程被杀）之后再次执行同一条命令会从记下的阶段继续；
-// 进度文件存在时 Host 拒绝启动。
+// 进度文件存在时 Hub 拒绝启动。
 
 const (
-	// ProgressFileName 是数据目录里恢复的进度文件。存在表示有一次恢复没有完成，Host 拒绝启动。
+	// ProgressFileName 是数据目录里恢复的进度文件。存在表示有一次恢复没有完成，Hub 拒绝启动。
 	ProgressFileName = "restore.json"
 	workDirName      = ".restore"
-	// GapReason 是恢复时 Host 声明的缺口的原因。
+	// GapReason 是恢复时 Hub 声明的缺口的原因。
 	GapReason = "restored-from-backup"
 	// RegenerationReason 是恢复时记下的待补做范围的原因。
 	RegenerationReason = "restored-from-backup"
@@ -365,7 +365,7 @@ func finish(ctx context.Context, dataDir string, manifest Manifest, state progre
 			}
 			if _, err := st.DeclareGap(ctx, store.GapDeclaration{
 				Stream:   store.StreamRef{DeviceID: current.DeviceID, StreamID: current.StreamID},
-				FirstSeq: acked + 1, LastSeq: current.AckedSeq, Reason: GapReason, DeclaredByHost: true,
+				FirstSeq: acked + 1, LastSeq: current.AckedSeq, Reason: GapReason, DeclaredByHub: true,
 			}, now); err != nil {
 				return err
 			}

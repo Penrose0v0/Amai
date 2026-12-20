@@ -1,5 +1,5 @@
 // Package apptest 是端到端测试里"Client 一侧"的夹具：按指纹固定证书的 TLS 客户端、走 Unix socket 的客户端、
-// 设备密钥、带令牌与协议版本头的 Connect 客户端。它只说契约里的协议，不碰 Host 的内部。
+// 设备密钥、带令牌与协议版本头的 Connect 客户端。它只说契约里的协议，不碰 Hub 的内部。
 package apptest
 
 import (
@@ -58,7 +58,7 @@ func UnixClient(socket string) *http.Client {
 // UnixBaseURL 是经 Unix socket 访问时用的基地址（主机名只是占位）。
 const UnixBaseURL = "http://amai-host"
 
-// PinnedClient 返回按证书指纹固定 Host 的 TLS 客户端（TLS 1.3，HTTP/2）：不看证书链与名称，只认指纹。
+// PinnedClient 返回按证书指纹固定 Hub 的 TLS 客户端（TLS 1.3，HTTP/2）：不看证书链与名称，只认指纹。
 func PinnedClient(fingerprint string) *http.Client {
 	return &http.Client{
 		Timeout: 30 * time.Second,
@@ -74,7 +74,7 @@ func PinnedClient(fingerprint string) *http.Client {
 					}
 					sum := sha256.Sum256(rawCerts[0])
 					if hex.EncodeToString(sum[:]) != fingerprint {
-						return errors.New("host certificate fingerprint mismatch")
+						return errors.New("hub certificate fingerprint mismatch")
 					}
 					return nil
 				},
@@ -83,7 +83,7 @@ func PinnedClient(fingerprint string) *http.Client {
 	}
 }
 
-// Endpoint 是一条到 Host 的通路：HTTP 客户端与基地址。
+// Endpoint 是一条到 Hub 的通路：HTTP 客户端与基地址。
 type Endpoint struct {
 	HTTP    *http.Client
 	BaseURL string

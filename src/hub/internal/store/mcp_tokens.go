@@ -21,7 +21,7 @@ import (
 // 对外 MCP 的客户端令牌（ADR-0019，host-client-architecture §6.9）。
 //
 // Swift 时代客户端名由 `amai-mcp --client <名称>` 自报（Sources/AmaiMCPServer/main.swift:39），存储层信任它。
-// Host 化之后由 Host 为每个外部客户端签发令牌：令牌决定客户端名，访问主体是 external:mcp:<客户端名>。
+// Hub 化之后由 Hub 为每个外部客户端签发令牌：令牌决定客户端名，访问主体是 external:mcp:<客户端名>。
 // 授权（范围与等级上限）仍在 access_grant 里，这里只管"这个请求是哪个客户端"。
 //
 //   - 只存 SHA-256：原文只在签发时返回一次，数据库被读走也得不到可用的令牌。

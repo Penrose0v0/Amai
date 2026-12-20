@@ -36,7 +36,7 @@ struct HistoryPopover: View {
             Button(String(localized: "删除"), role: .destructive) {
                 viewModel.deleteSession(id: session.id)
                 pendingDelete = nil
-                // 经 Host 时删除是异步的：先从列表里拿掉，不等重读。
+                // 经 Hub 时删除是异步的：先从列表里拿掉，不等重读。
                 sessions.removeAll { $0.id == session.id }
                 reload(excluding: session.id)
             }

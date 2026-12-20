@@ -14,8 +14,8 @@
 //
 // 三种用法：
 //
-//	Exporter.Run           渲染并写到 Host 本机的目录，带冲突处理（不覆盖用户的修改）；
-//	Exporter.Render        只渲染，返回文件集合与哈希——Client 经 RPC 取走后自己落盘，冲突检测在 Client 做；
+//	Exporter.Run           渲染并写到 Hub 本机的目录，带冲突处理（不覆盖用户的修改）；
+//	Exporter.Render        只渲染，返回文件集合与哈希——Node 经 RPC 取走后自己落盘，冲突检测在 Node 做；
 //	Exporter.WriteJSON / RenderJSON   JSON 导出（amai-memory-export v1）。
 //
 // RunScheduled 是定时导出的一轮（循环本身由 jobs 包调度）。
@@ -43,7 +43,7 @@ import (
 type Options struct {
 	// Language：记忆语言。为空时用默认语言（简体中文）。
 	Language Language
-	// Location："哪一天""几点几分"用的时区：Host 设置的主时区。为 nil 时用进程的本地时区（与 Swift 单机行为相同）。
+	// Location："哪一天""几点几分"用的时区：Hub 设置的主时区。为 nil 时用进程的本地时区（与 Swift 单机行为相同）。
 	Location *time.Location
 	// Logger 为 nil 时用 slog.Default()。只记录数量与错误的类别。
 	Logger *slog.Logger
@@ -202,7 +202,7 @@ func TargetKey(root string) string {
 	return resolved
 }
 
-// Run 导出到 Host 本机的目录 root。对应 MemoryExporter.run。
+// Run 导出到 Hub 本机的目录 root。对应 MemoryExporter.run。
 //
 // 不覆盖用户的修改：写入前比对目标文件与上一次导出写下的内容（哈希在 export_file 表）。文件被外部改过、
 // 或目标位置已有一个不是导出生成的文件时，不动它，把这次要写的内容放到 <root>/.conflicts/<相对路径>，并在报告里列出。

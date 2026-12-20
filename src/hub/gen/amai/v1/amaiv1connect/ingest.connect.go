@@ -44,7 +44,7 @@ const (
 type IngestServiceClient interface {
 	// 提交发件流里的一条或多条记录。每条记录各自得到一个结果。
 	Submit(context.Context, *connect.Request[v1.SubmitRequest]) (*connect.Response[v1.SubmitResponse], error)
-	// 读取 Host 对某个发件流的确认状态。Client 重装或恢复后据此决定从哪里继续。
+	// 读取 Hub 对某个发件流的确认状态。Node 重装或恢复后据此决定从哪里继续。
 	GetStreamState(context.Context, *connect.Request[v1.GetStreamStateRequest]) (*connect.Response[v1.GetStreamStateResponse], error)
 }
 
@@ -94,7 +94,7 @@ func (c *ingestServiceClient) GetStreamState(ctx context.Context, req *connect.R
 type IngestServiceHandler interface {
 	// 提交发件流里的一条或多条记录。每条记录各自得到一个结果。
 	Submit(context.Context, *connect.Request[v1.SubmitRequest]) (*connect.Response[v1.SubmitResponse], error)
-	// 读取 Host 对某个发件流的确认状态。Client 重装或恢复后据此决定从哪里继续。
+	// 读取 Hub 对某个发件流的确认状态。Node 重装或恢复后据此决定从哪里继续。
 	GetStreamState(context.Context, *connect.Request[v1.GetStreamStateRequest]) (*connect.Response[v1.GetStreamStateResponse], error)
 }
 

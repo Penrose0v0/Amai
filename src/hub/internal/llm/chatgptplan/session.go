@@ -31,8 +31,8 @@ type Status struct {
 // 令牌记录与本机 host ID 存在 secrets.Store 里。对应 ChatGPTSession（Swift 里是 actor）。
 //
 // **单一持有者**：刷新令牌是轮换的——每次刷新都会让旧的刷新令牌作废。同一份令牌记录只能由一个 Session 持有：
-// 另一个进程（或另一个 Session）刷新一次，这里手上的刷新令牌就失效了。Host 进程里只创建一个 Session，
-// 所有用到 ChatGPT 订阅的地方（记忆生成、助手、隐私分类）共用它；旧的 App 与 Host 不能同时持有同一份记录。
+// 另一个进程（或另一个 Session）刷新一次，这里手上的刷新令牌就失效了。Hub 进程里只创建一个 Session，
+// 所有用到 ChatGPT 订阅的地方（记忆生成、助手、隐私分类）共用它；旧的 App 与 Hub 不能同时持有同一份记录。
 //
 // **刷新的串行化**：同一时刻只有一次刷新在进行，其他调用方等它的结果（refreshed）。刷新不随发起它的调用方取消：
 // 请求一旦发出，服务端可能已经轮换了令牌，必须等到响应并把新的刷新令牌存下来。
@@ -151,16 +151,16 @@ func signInRequired(reason string) *llm.CallError {
 // MARK: 登录
 //
 // Swift 的 signIn 是一个函数：启动回调服务 → 打开授权页 → 等回调 → 换令牌。浏览器与回环回调必须在用户面前的那台机器上，
-// 而令牌只能由 Host 持有，所以这里拆成可以由上层驱动的两步：
+// 而令牌只能由 Hub 持有，所以这里拆成可以由上层驱动的两步：
 //
 //  1. BeginSignIn(redirectURI)：生成 PKCE、state、nonce，返回要在浏览器里打开的授权页地址。
 //  2. CompleteSignIn(回调的查询参数)：校验 state 与 client ID，用授权码换令牌，校验 ID token，保存。
 //
 // 两种部署形态都用这两步：
-//   - Host 与浏览器在同一台机器：SignIn 一步做完（Host 自己起回环监听 Loopback，由调用方给出"打开浏览器"的办法）。
-//   - Host 在别的机器：Client 在自己的机器上监听 `http://127.0.0.1:<端口>/auth/callback`，把这个地址交给 Host 的
-//     BeginSignIn，打开返回的授权页；浏览器回调到 Client 之后，Client 把回调的查询参数原样交给 Host 的 CompleteSignIn。
-//     授权码只有配上 Host 手里的 code_verifier 才能换到令牌，令牌不经过 Client。
+//   - Hub 与浏览器在同一台机器：SignIn 一步做完（Hub 自己起回环监听 Loopback，由调用方给出"打开浏览器"的办法）。
+//   - Hub 在别的机器：Node 在自己的机器上监听 `http://127.0.0.1:<端口>/auth/callback`，把这个地址交给 Hub 的
+//     BeginSignIn，打开返回的授权页；浏览器回调到 Node 之后，Node 把回调的查询参数原样交给 Hub 的 CompleteSignIn。
+//     授权码只有配上 Hub 手里的 code_verifier 才能换到令牌，令牌不经过 Node。
 
 // 一次登录从开始到完成最多多久（Swift 的 signIn 缺省等 300 秒）。
 const signInTTL = 10 * time.Minute
@@ -327,7 +327,7 @@ func ctxOr(ctx context.Context, err error) error {
 	return err
 }
 
-// SignIn 是 Host 与浏览器在同一台机器时的一步登录：启动回环回调监听 → BeginSignIn → 用 openURL 打开授权页 →
+// SignIn 是 Hub 与浏览器在同一台机器时的一步登录：启动回环回调监听 → BeginSignIn → 用 openURL 打开授权页 →
 // 等回调 → CompleteSignIn。对应 ChatGPTSession.signIn。timeout 是等用户在浏览器里完成授权的上限（Swift 缺省 300 秒）。
 func (s *Session) SignIn(ctx context.Context, openURL func(authorizeURL string), timeout time.Duration) (Status, error) {
 	loopback, err := ListenLoopback(s.config.PreferredPort, s.config.CallbackPath)
@@ -527,7 +527,7 @@ func (s *Session) ListModels(ctx context.Context) ([]PlanModel, error) {
 }
 
 // ImportFromDevice 接管时把同机 Swift 应用钥匙串里的 ChatGPT 登录（ChatGPTSession 的 credential 与 host-id，格式相同）
-// 写进 Host 的凭据存储。Host 已经有自己的登录或 host-id 时对应的一项不动（Host 为准）；credential 不是有效的已登录状态时不导入。
+// 写进 Hub 的凭据存储。Hub 已经有自己的登录或 host-id 时对应的一项不动（Hub 为准）；credential 不是有效的已登录状态时不导入。
 // 返回实际导入了哪几项（只有名字）。
 func (s *Session) ImportFromDevice(credential, hostID []byte) ([]string, error) {
 	s.mu.Lock()

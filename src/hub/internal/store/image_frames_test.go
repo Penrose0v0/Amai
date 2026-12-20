@@ -84,7 +84,7 @@ func TestObservationFrames_PrincipalsWithoutImageAccessGetNothing(t *testing.T) 
 	expectError(t, err, domain.ErrAccessDenied)
 }
 
-// MARK: Host 特有
+// MARK: Hub 特有
 
 // 应用名与标题按访问主体过滤；应用与标题都看不到的画面不列出。
 func TestObservationFrames_NamesAreFilteredByPrincipal(t *testing.T) {

@@ -151,7 +151,7 @@ func TestConvert_SettingsModelRoundTripAndEngineName(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h := store.DefaultHostSettings()
+	h := store.DefaultHubSettings()
 	h.MemoryModel = raw
 	out := settingsToProto(h).GetMemoryModel()
 	if out.GetSource() != in.GetSource() || out.GetAnthropicModel() != "claude-sonnet-5-5" ||

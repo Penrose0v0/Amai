@@ -4,7 +4,7 @@ import Testing
 @testable import AmaiBenchmark
 
 // 被测系统接口自身的测试：接口上的值都能序列化（每个值都经过一次 JSON 往返，结果不变）；评价器的资源与用量规则；
-// 接口的值类型与产品类型的对应没有走样。被测系统是 Host（amai-host 的测试构建，假引擎，不调用任何模型）。
+// 接口的值类型与产品类型的对应没有走样。被测系统是 Hub（amai-hub 的测试构建，假引擎，不调用任何模型）。
 
 /// 把每个入参与返回值都做一次 JSON 往返再转交给另一个被测系统：模拟"值要经过线上格式"的第二个驱动。
 private struct RoundTripDriver: SUTDriver {
@@ -12,11 +12,11 @@ private struct RoundTripDriver: SUTDriver {
     let inner: any SUTDriver
     /// 每一段的第一次运行都报告失败（不真的运行），用来测评测一侧"重试一次"的规则。
     var failsFirstAttempt = false
-    /// 不报告被测系统的进程与读数：评测看到的是"没有 Host 进程"（原来的进程内驱动就是这样），用来测那一条规则。
-    var hidesHost = false
+    /// 不报告被测系统的进程与读数：评测看到的是"没有 Hub 进程"（原来的进程内驱动就是这样），用来测那一条规则。
+    var hidesHub = false
 
     func createStore(_ spec: SUTStoreSpec) async throws -> any SystemUnderTest {
-        RoundTripSUT(inner: try await inner.createStore(try wire(spec)), failsFirstAttempt: failsFirstAttempt, hidesHost: hidesHost)
+        RoundTripSUT(inner: try await inner.createStore(try wire(spec)), failsFirstAttempt: failsFirstAttempt, hidesHub: hidesHub)
     }
 }
 
@@ -39,13 +39,13 @@ private func wire<T: Codable>(_ value: T) throws -> T {
 private struct RoundTripSUT: SystemUnderTest {
     let inner: any SystemUnderTest
     var failsFirstAttempt = false
-    var hidesHost = false
+    var hidesHub = false
     private let attempts = AttemptLog()
 
-    init(inner: any SystemUnderTest, failsFirstAttempt: Bool = false, hidesHost: Bool = false) {
+    init(inner: any SystemUnderTest, failsFirstAttempt: Bool = false, hidesHub: Bool = false) {
         self.inner = inner
         self.failsFirstAttempt = failsFirstAttempt
-        self.hidesHost = hidesHost
+        self.hidesHub = hidesHub
     }
 
     func destroyStore() async { await inner.destroyStore() }
@@ -156,19 +156,19 @@ private struct RoundTripSUT: SystemUnderTest {
     func storeStatistics() async throws -> SUTStoreStatistics { try wire(try await inner.storeStatistics()) }
     func storeDirectoryBytes() async -> Int64 { await inner.storeDirectoryBytes() }
     func storeContains(_ needles: [Data]) async -> [Bool] { await inner.storeContains(needles) }
-    func hostProcessIdentifiers() async -> [Int32] { hidesHost ? [] : await inner.hostProcessIdentifiers() }
-    func resourceReading() async -> SUTResourceReading? { hidesHost ? nil : await inner.resourceReading() }
+    func hubProcessIdentifiers() async -> [Int32] { hidesHub ? [] : await inner.hubProcessIdentifiers() }
+    func resourceReading() async -> SUTResourceReading? { hidesHub ? nil : await inner.resourceReading() }
 }
 
-@Suite("System-under-test interface", .serialized, .enabled(if: HostTestSupport.goAvailable, "needs go to build amai-host"))
+@Suite("System-under-test interface", .serialized, .enabled(if: HubTestSupport.goAvailable, "needs go to build amai-hub"))
 struct SUTInterfaceTests {
     @Test("a scenario driven through the interface gives the same document when every value crosses a JSON boundary")
     func roundTrip() async throws {
-        // 同一个场景、同一个 Host 测试构建跑两次：一次直接，一次经"每个值都经过 JSON 往返"的驱动。接口上只要有一个字段
+        // 同一个场景、同一个 Hub 测试构建跑两次：一次直接，一次经"每个值都经过 JSON 往返"的驱动。接口上只要有一个字段
         // 没有进入可序列化的值、或往返后变了，两份文档就对不上。
         //（原来与进程内录下的 tiny-direct 参照比较；那份参照的脚本化引擎只在进程内存在，见 HarnessReferenceTests 的说明。）
-        let direct = try await ReferenceBuilder.tinyDirect(driver: try HostModelItemsTests.hostDriver())
-        let wired = try await ReferenceBuilder.tinyDirect(driver: RoundTripDriver(inner: try HostModelItemsTests.hostDriver()))
+        let direct = try await ReferenceBuilder.tinyDirect(driver: try HubModelItemsTests.hubDriver())
+        let wired = try await ReferenceBuilder.tinyDirect(driver: RoundTripDriver(inner: try HubModelItemsTests.hubDriver()))
         #expect(direct.contains("\"generation\"") && direct.contains("\"qa\""))
         if direct != wired {
             let a = direct.split(separator: "\n", omittingEmptySubsequences: false), b = wired.split(separator: "\n", omittingEmptySubsequences: false)
@@ -183,12 +183,12 @@ struct SUTInterfaceTests {
     }
 
     /// 小场景按构造入库 + 脚本化的记忆生成，再跑资源与模型用量的评价。
-    private static func scripted(failsFirstAttempt: Bool = false, hidesHost: Bool = false) async throws -> (run: ScenarioRun, ctx: EvalContext) {
+    private static func scripted(failsFirstAttempt: Bool = false, hidesHub: Bool = false) async throws -> (run: ScenarioRun, ctx: EvalContext) {
         let work = ReferenceBuilder.temporary("added")
         defer { try? FileManager.default.removeItem(at: work) }
-        var driver = RoundTripDriver(inner: try HostModelItemsTests.hostDriver())
+        var driver = RoundTripDriver(inner: try HubModelItemsTests.hubDriver())
         driver.failsFirstAttempt = failsFirstAttempt
-        driver.hidesHost = hidesHost
+        driver.hidesHub = hidesHub
         var o = RunOptions()
         o.mode = "direct"
         o.engine = .claudeCode(model: "scripted")
@@ -203,11 +203,11 @@ struct SUTInterfaceTests {
         return (run, ctx)
     }
 
-    @Test("without a host process the per-process readings repeat the harness process, the host slot is not applicable, and nothing old changes")
+    @Test("without a hub process the per-process readings repeat the harness process, the hub slot is not applicable, and nothing old changes")
     func perProcessInProcess() async throws {
         // 被测系统不报告进程（原来的进程内驱动就是这样）：评测不读任何别的进程。
-        let (run, ctx) = try await Self.scripted(hidesHost: true)
-        #expect(run.resources.allSatisfy { $0.host == nil })
+        let (run, ctx) = try await Self.scripted(hidesHub: true)
+        #expect(run.resources.allSatisfy { $0.hub == nil })
         for stage in run.resources.map(\.stage) {
             let old = try #require(Self.value(ctx, MetricCatalog.cpuSeconds, "阶段=\(stage)"))
             let client = try #require(Self.value(ctx, MetricCatalog.processCpuSeconds, "阶段=\(stage)；进程=Client"))
@@ -228,9 +228,9 @@ struct SUTInterfaceTests {
         #expect(Self.value(ctx, MetricCatalog.cpuSeconds, "阶段=bridge+store")?.conditions == "每小时屏幕活动；评测机器上测得")
     }
 
-    @Test("another process named as the host is read from outside: its CPU, memory and the combined peak are measured")
-    func perProcessWithHost() async throws {
-        // 用一个忙等的子进程冒充 Host 进程（它不是被测系统，只用来验证"读另一个进程"这条路径）。
+    @Test("another process named as the hub is read from outside: its CPU, memory and the combined peak are measured")
+    func perProcessWithHub() async throws {
+        // 用一个忙等的子进程冒充 Hub 进程（它不是被测系统，只用来验证"读另一个进程"这条路径）。
         // 它由一个马上退出的 shell 在后台启动，所以不是测试进程的子进程：它的 CPU 时间不会进测试进程的"子进程 CPU"
         //（那个读数是整个进程共用的，别的测试正在用它）。
         let launcher = Process()
@@ -243,24 +243,24 @@ struct SUTInterfaceTests {
         let text = String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
         let pid = try #require(Int32(text))
         defer { kill(pid, SIGKILL) }
-        let probe = HostProbe(pids: [pid], reading: SUTResourceReading(cpuSeconds: 0, childCpuSeconds: 1, energyJoules: nil))
-        let meter = ResourceMeter("stage", host: probe)
+        let probe = HubProbe(pids: [pid], reading: SUTResourceReading(cpuSeconds: 0, childCpuSeconds: 1, energyJoules: nil))
+        let meter = ResourceMeter("stage", hub: probe)
         try await Task.sleep(for: .milliseconds(600))
         var end = probe
         end.reading = SUTResourceReading(cpuSeconds: 0, childCpuSeconds: 1.5, energyJoules: nil)
-        let stage = meter.stop(contentSeconds: 60, host: end)
-        let host = try #require(stage.host)
-        #expect(host.cpuSeconds > 0.2 && host.peakFootprintMB > 0 && host.childCpuSeconds == 0.5)
-        #expect(host.combinedPeakFootprintMB >= stage.peakFootprintMB && host.combinedPeakFootprintMB <= stage.peakFootprintMB + host.peakFootprintMB + 0.001)
-        // 结果文件：有 Host 读数时多一个键，没有时不出现（进程内驱动的结果文件里这一段与原来逐键相同）。
+        let stage = meter.stop(contentSeconds: 60, hub: end)
+        let hub = try #require(stage.hub)
+        #expect(hub.cpuSeconds > 0.2 && hub.peakFootprintMB > 0 && hub.childCpuSeconds == 0.5)
+        #expect(hub.combinedPeakFootprintMB >= stage.peakFootprintMB && hub.combinedPeakFootprintMB <= stage.peakFootprintMB + hub.peakFootprintMB + 0.001)
+        // 结果文件：有 Hub 读数时多一个键，没有时不出现（进程内驱动的结果文件里这一段与原来逐键相同）。
         var bare = stage
-        bare.host = nil
-        let withHost = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(stage)) as? [String: Any])
+        bare.hub = nil
+        let withHub = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(stage)) as? [String: Any])
         let without = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(bare)) as? [String: Any])
-        #expect(withHost["host"] != nil && without["host"] == nil)
+        #expect(withHub["host"] != nil && without["host"] == nil)
         #expect(Set(without.keys).isSubset(of: ["stage", "wallSeconds", "cpuSeconds", "childCpuSeconds", "energyJoules", "gpuSeconds", "averageFootprintMB", "peakFootprintMB", "contentSeconds"]))
 
-        // 评价器：Host 一项有数值，合计 = Client + 评测进程的子进程 + Host（含它报告的子进程）。
+        // 评价器：Hub 一项有数值，合计 = Node + 评测进程的子进程 + Hub（含它报告的子进程）。
         let (run, _) = try await Self.scripted()
         var faked = run
         faked.resources = [stage]
@@ -268,11 +268,11 @@ struct SUTInterfaceTests {
         EfficiencyEvaluator.compute(ctx)
         let hours = 60.0 / 3600
         let client = try #require(Self.value(ctx, MetricCatalog.processCpuSeconds, "阶段=stage；进程=Client")?.value)
-        let hostValue = try #require(Self.value(ctx, MetricCatalog.processCpuSeconds, "阶段=stage；进程=Host")?.value)
+        let hubValue = try #require(Self.value(ctx, MetricCatalog.processCpuSeconds, "阶段=stage；进程=Host")?.value)
         let total = try #require(Self.value(ctx, MetricCatalog.processCpuSeconds, "阶段=stage；进程=合计")?.value)
-        #expect(abs(hostValue - (host.cpuSeconds + 0.5) / hours) < 1e-6)
-        #expect(abs(total - (client + stage.childCpuSeconds / hours + hostValue)) < 1e-6)
-        #expect(Self.value(ctx, MetricCatalog.processMemoryPeak, "阶段=stage；进程=合计")?.value == host.combinedPeakFootprintMB)
+        #expect(abs(hubValue - (hub.cpuSeconds + 0.5) / hours) < 1e-6)
+        #expect(abs(total - (client + stage.childCpuSeconds / hours + hubValue)) < 1e-6)
+        #expect(Self.value(ctx, MetricCatalog.processMemoryPeak, "阶段=stage；进程=合计")?.value == hub.combinedPeakFootprintMB)
         // 已有的指标仍然只量评测进程。
         #expect(Self.value(ctx, MetricCatalog.cpuSeconds, "阶段=stage")?.value == client)
         #expect(Self.value(ctx, MetricCatalog.memoryPeak, "阶段=stage")?.value == stage.peakFootprintMB)
@@ -326,7 +326,7 @@ struct SUTInterfaceTests {
         base.catalog = base.catalog.filter { !ReferenceBuilder.addedAfterReference.contains($0.id) }
         let cpu = MetricWriter(MetricCatalog.processCpuSeconds, datasets: ["d"], conditions: "每小时屏幕活动；评测机器上测得")
         let new = result("new", [
-            recall, cpu.value(12, variant: "阶段=bridge+store；进程=Client"), cpu.notApplicable("没有 Host 进程", variant: "阶段=bridge+store；进程=Host"),
+            recall, cpu.value(12, variant: "阶段=bridge+store；进程=Client"), cpu.notApplicable("没有 Hub 进程", variant: "阶段=bridge+store；进程=Host"),
             MetricWriter(MetricCatalog.totalInputTokens, datasets: ["d"]).missing("没有选择记忆生成引擎"),
         ])
         let deltas = BenchCompare.compare(base: base, new: new)
@@ -347,19 +347,19 @@ struct SUTInterfaceTests {
         #expect(Set(MetricCatalog.all.map(\.id)).subtracting(base.catalog.map(\.id)) == ReferenceBuilder.addedAfterReference)
     }
 
-    @Test("the interface's principals and levels name the same things as the product's, and the Host driver maps every level")
+    @Test("the interface's principals and levels name the same things as the product's, and the Hub driver maps every level")
     func mapping() throws {
         let pairs: [(SUTPrincipal, AccessPrincipal)] = [
             (.owner, .owner), (.assistant, .assistant), (.onDevice("amai-bench"), .onDevice("amai-bench")),
             (.cloudEngine("claude-code"), .cloudEngine("claude-code")), (.external("mcp:x"), .external("mcp:x")),
         ]
-        // 越权案例的说明与 Host 的测试主体请求头里写的是这个标识：两边必须逐字相同。
+        // 越权案例的说明与 Hub 的测试主体请求头里写的是这个标识：两边必须逐字相同。
         for (dto, product) in pairs { #expect(dto.identifier == product.identifier) }
-        #expect(HostSUT.header(.owner) == nil && HostSUT.header(.external("mcp:x")) == "external:mcp:x")
-        #expect(HostSUT.scope(.observation) == "observation" && HostSUT.scope(.activity) == "activity" && HostSUT.scope(.memory("work")) == "memory:work")
-        for level in PrivacyLevel.allCases { #expect(HostSUT.level(try HostSUT.level(level.rawValue)) == level.rawValue) }
-        #expect(try HostSUT.level(nil) == .unspecified && HostSUT.level(.unspecified) == nil)
+        #expect(HubSUT.header(.owner) == nil && HubSUT.header(.external("mcp:x")) == "external:mcp:x")
+        #expect(HubSUT.scope(.observation) == "observation" && HubSUT.scope(.activity) == "activity" && HubSUT.scope(.memory("work")) == "memory:work")
+        for level in PrivacyLevel.allCases { #expect(HubSUT.level(try HubSUT.level(level.rawValue)) == level.rawValue) }
+        #expect(try HubSUT.level(nil) == .unspecified && HubSUT.level(.unspecified) == nil)
         #expect(SUTLevel.l0 == PrivacyLevel.shareable.rawValue && SUTLevel.l4 == PrivacyLevel.cloudProhibited.rawValue)
-        #expect(throws: SUTError.self) { try HostSUT.level(9) }
+        #expect(throws: SUTError.self) { try HubSUT.level(9) }
     }
 }

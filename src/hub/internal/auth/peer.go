@@ -14,7 +14,7 @@ type Peer struct {
 	UID      uint32
 }
 
-// SameUser 报告对端是不是与 Host 同一个用户的进程。取不到对端凭据时为 false（fail-closed）。
+// SameUser 报告对端是不是与 Hub 同一个用户的进程。取不到对端凭据时为 false（fail-closed）。
 func (p Peer) SameUser() bool {
 	uid := os.Getuid()
 	return p.Unix && p.UIDKnown && uid >= 0 && p.UID == uint32(uid)

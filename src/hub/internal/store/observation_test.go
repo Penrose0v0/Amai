@@ -186,8 +186,8 @@ func TestObservationWrite_EveryFieldRoundTrips(t *testing.T) {
 	equal(t, "with ax", st.ObservationsWithAX, 1)
 }
 
-// 摄入时的复检：Client 声明检测过、没有标成 L4，而 Host 的规则判为 L4 的，按 L4 保存（只收紧，不放开）。
-func TestIngestRecheck_HostFlagsWhatTheClientMissed(t *testing.T) {
+// 摄入时的复检：Node 声明检测过、没有标成 L4，而 Hub 的规则判为 L4 的，按 L4 保存（只收紧，不放开）。
+func TestIngestRecheck_HubFlagsWhatTheClientMissed(t *testing.T) {
 	s := openStore(t)
 	mustWrite(t, s, SealedBatch{Capture: CaptureWrite{
 		ID: "c", WallTime: at(0), MonoTime: 1, TriggerKind: "timer", Origin: "batch",
@@ -197,9 +197,9 @@ func TestIngestRecheck_HostFlagsWhatTheClientMissed(t *testing.T) {
 			Blocks: []BlockWrite{
 				{Text: "普通的一行", CloudCheck: "client-1"},
 				{Text: "password: hunter2", CloudCheck: "client-1"},
-				// Client 给了一个语义等级，Host 判为 L4：仍然收紧。
+				// Node 给了一个语义等级，Hub 判为 L4：仍然收紧。
 				{Text: "验证码 123456", Privacy: verdict(l1), CloudCheck: "client-1"},
-				// Client 自己标成 L4 的保持 Client 的结论与由来。
+				// Node 自己标成 L4 的保持 Node 的结论与由来。
 				{Text: "client flagged this", Privacy: domain.Verdict(domain.CloudProhibited, domain.BasisCloudCheck("client-1")), CloudCheck: "client-1"},
 			},
 			OCRState: "fresh", RedactionVersion: 2,
@@ -207,9 +207,9 @@ func TestIngestRecheck_HostFlagsWhatTheClientMissed(t *testing.T) {
 	}})
 	d := requireObservation(t, s, owner, "o")
 	equalSlices(t, "levels", levelsOf(d.Blocks), []int{-1, 4, 4, 4})
-	hostBasis := domain.BasisCloudCheck(textrules.L4RulesVersion)
-	equal(t, "host basis", *d.Blocks[1].PrivacyBasis, hostBasis)
-	equal(t, "host basis over a client level", *d.Blocks[2].PrivacyBasis, hostBasis)
+	hubBasis := domain.BasisCloudCheck(textrules.L4RulesVersion)
+	equal(t, "hub basis", *d.Blocks[1].PrivacyBasis, hubBasis)
+	equal(t, "hub basis over a client level", *d.Blocks[2].PrivacyBasis, hubBasis)
 	equal(t, "client basis kept", *d.Blocks[3].PrivacyBasis, domain.BasisCloudCheck("client-1"))
 	equal(t, "title level", levelInt(d.TitlePrivacyLevel), 4)
 	// 声明的检测版本原样保存：之后规则升级时据此重检。

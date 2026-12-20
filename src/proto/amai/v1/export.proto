@@ -6,26 +6,26 @@ import "google/protobuf/timestamp.proto";
 
 option go_package = "github.com/Penrose0v0/Amai/src/hub/gen/amai/v1;amaiv1";
 
-// 导出。Host 渲染，Client 自己落盘（docs/host-client-architecture.md §5.3）。对应 MemoryManagementEnvironment 的
+// 导出。Hub 渲染，Node 自己落盘（docs/host-client-architecture.md §5.3）。对应 MemoryManagementEnvironment 的
 // exportMarkdown / exportJSON：Swift 里由同进程的 MemoryExporter / MemoryJSONExporter 直接写用户选的目录；
-// 拆开之后目录只在 Client 上，冲突检测（不覆盖用户改过的文件）也在 Client 做：
+// 拆开之后目录只在 Node 上，冲突检测（不覆盖用户改过的文件）也在 Node 做：
 //
-//  1. Client 调用 ExportMarkdown，逐个收到文件（路径、内容、哈希）与 Host 记下的"上次导出到这个目标时的哈希"；
+//  1. Node 调用 ExportMarkdown，逐个收到文件（路径、内容、哈希）与 Hub 记下的"上次导出到这个目标时的哈希"；
 //  2. 磁盘上的文件与上次导出的哈希不同、也与这次的不同 → 用户改过，按冲突处理（不覆盖，除非用户同意替换）；
-//  3. 写完后调用 ConfirmMarkdownExport 报告实际写下的文件，Host 更新导出台账。
+//  3. 写完后调用 ConfirmMarkdownExport 报告实际写下的文件，Hub 更新导出台账。
 //
 // 以用户本人的身份读取，包含全部等级的内容。全部方法只有 owner 能调用（PERMISSION_DENIED）。
 service ExportService {
   // 渲染 Markdown 导出（general.md、work.md、…、daily/yyyy-MM-dd.md），每个文件一条消息，最后一条是汇总。
   rpc ExportMarkdown(ExportMarkdownRequest) returns (stream ExportMarkdownResponse);
-  // 报告 Client 实际写下的文件，更新这个目标的导出台账（下次导出据此判断冲突）。
+  // 报告 Node 实际写下的文件，更新这个目标的导出台账（下次导出据此判断冲突）。
   rpc ConfirmMarkdownExport(ConfirmMarkdownExportRequest) returns (ConfirmMarkdownExportResponse);
   // 渲染 JSON 导出（amai-memory-export v1），按块流式返回；第一条带建议的文件名。
   rpc ExportJSON(ExportJSONRequest) returns (stream ExportJSONResponse);
 }
 
 message ExportMarkdownRequest {
-  // 导出目标的标识：Client 为用户选的目录选定的稳定标识（例如目录路径的哈希）。往这个目标导出过、现在已经没有内容的
+  // 导出目标的标识：Node 为用户选的目录选定的稳定标识（例如目录路径的哈希）。往这个目标导出过、现在已经没有内容的
   // 路径也会渲染出来（否则那个文件会停在旧内容上）。为空表示不关联任何目标。
   string target = 1;
 }
@@ -73,7 +73,7 @@ message ConfirmMarkdownExportResponse {}
 message ExportJSONRequest {}
 
 message ExportJSONResponse {
-  // 建议的文件名（amai-memory-yyyyMMdd-HHmmss.json，按 Host 的主时区）；只在第一条里设置。
+  // 建议的文件名（amai-memory-yyyyMMdd-HHmmss.json，按 Hub 的主时区）；只在第一条里设置。
   string file_name = 1;
   bytes chunk = 2;
   // 导出时刻；只在第一条里设置。

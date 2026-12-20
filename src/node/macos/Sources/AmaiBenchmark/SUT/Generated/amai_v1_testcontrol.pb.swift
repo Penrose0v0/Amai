@@ -48,7 +48,7 @@ nonisolated struct Amai_V1_GetOverviewRequest: Sendable {
   /// 渲染后的字符预算。
   var budgetCharacters: Int32 = 0
 
-  /// 渲染时间用的 IANA 时区；为空时用 Host 所在机器的本地时区。
+  /// 渲染时间用的 IANA 时区；为空时用 Hub 所在机器的本地时区。
   var renderTimeZone: String = String()
 
   var unknownFields = SwiftProtobuf.UnknownStorage()
@@ -247,7 +247,7 @@ nonisolated struct Amai_V1_GetOverviewResponse: Sendable {
 
   var rendered: String = String()
 
-  /// Host 自己量到的计算耗时（毫秒；不含渲染与传输）。
+  /// Hub 自己量到的计算耗时（毫秒；不含渲染与传输）。
   var serverMilliseconds: Double = 0
 
   var unknownFields = SwiftProtobuf.UnknownStorage()
@@ -544,10 +544,10 @@ nonisolated struct Amai_V1_GetResourceUsageResponse: Sendable {
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
   // methods supported on all messages.
 
-  /// Host 进程的用户态 + 内核态 CPU 时间。
+  /// Hub 进程的用户态 + 内核态 CPU 时间。
   var cpuSeconds: Double = 0
 
-  /// Host 已经结束（并回收）的子进程的 CPU 时间。
+  /// Hub 已经结束（并回收）的子进程的 CPU 时间。
   var childCpuSeconds: Double = 0
 
   var unknownFields = SwiftProtobuf.UnknownStorage()
@@ -1090,7 +1090,7 @@ nonisolated struct Amai_V1_AskAssistantRequest: Sendable {
   /// 作答模型：claude-code:<模型别名>。
   var model: String = String()
 
-  /// 作答一侧的工作目录（检索索引、Claude Code 子进程的工作目录）：评测自己的临时目录，不在 Host 的数据目录里。
+  /// 作答一侧的工作目录（检索索引、Claude Code 子进程的工作目录）：评测自己的临时目录，不在 Hub 的数据目录里。
   var workDirectory: String = String()
 
   /// 提示词里写的时区（ContextBuilder）。进程内驱动用评测进程所在机器的时区，time_zone（检索的"一天"）用场景的时区；

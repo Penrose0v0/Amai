@@ -3,12 +3,12 @@
 # 测试入口（AGENTS.md §8.1）。只把命令与参数固定下来，不做测试管理。
 #
 #   scripts/test.sh                全量：Swift 全部测试 + Go（vet、-race、两个构建标签）。一项功能或重构完成后、合并之前跑一次
-#   scripts/test.sh swift [过滤]   Swift：给过滤（`swift test --filter` 的正则，如 AmaiSealingTests、HostReadySync）只跑相关的测试
+#   scripts/test.sh swift [过滤]   Swift：给过滤（`swift test --filter` 的正则，如 AmaiSealingTests、HubReadySync）只跑相关的测试
 #   scripts/test.sh go [包 …]      Go：给包（如 ./internal/agent/...）只跑这些包，不给是全部包
 #
 # 不重复的约定：
 #   - Go 只跑 -race：它已经包含普通的测试，不再另跑一遍不带 -race 的；
-#   - 构建标签 amai_testcontrol / amai_faultinject 只改变用到它们的包（现在是 src/hub 的 cmd/amai-host 与 internal/testcontrol），
+#   - 构建标签 amai_testcontrol / amai_faultinject 只改变用到它们的包（现在是 src/hub 的 cmd/amai-hub 与 internal/testcontrol），
 #     带标签的一轮只跑这些包，不把全部包再跑两遍；
 #   - Swift 先编译一次（含测试），再 `--skip-build` 运行。
 #
@@ -21,7 +21,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 ROOT="$(pwd)"
 
-# 起真实 Host 的 Swift 测试要用 go 构建 amai-host。
+# 起真实 Hub 的 Swift 测试要用 go 构建 amai-hub。
 command -v go >/dev/null 2>&1 || PATH="${HOME}/go/bin:${PATH}"
 read -r -a SWIFT_FLAGS <<< "${AMAI_SWIFT_FLAGS:---build-system native}"
 # Swift 包在 src/node/macos，构建产物放在仓库根目录的 .build（与 bundle.sh 相同）。

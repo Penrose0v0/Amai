@@ -14,7 +14,7 @@ import (
 // Loopback 是只监听 127.0.0.1 的一次性 OAuth 回调服务（SIWC 要求回调地址为 `http://127.0.0.1:<port>/auth/callback`，
 // 不能用 localhost；必须在打开浏览器之前开始监听）。收到一次回调后不再接受别的。对应 LoopbackServer。
 //
-// 它必须跑在浏览器所在的那台机器上：Host 与浏览器同机时由 Session.SignIn 使用；Host 在别的机器时，
+// 它必须跑在浏览器所在的那台机器上：Hub 与浏览器同机时由 Session.SignIn 使用；Hub 在别的机器时，
 // 回调监听在 Client 一侧（Client 可以用自己的实现），这个类型用不上。
 //
 // 任何本机进程都能向这个端口发请求；防护来自 state 的比对（Session.CompleteSignIn）。

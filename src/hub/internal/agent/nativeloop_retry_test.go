@@ -378,7 +378,7 @@ func TestCancellation_NoModelCallAndNoToolRunsAfterCancellation(t *testing.T) {
 	}
 }
 
-// 模型的流 panic：这次调用按模型错误处理，Host 不崩溃；运行记录里只有类型名。
+// 模型的流 panic：这次调用按模型错误处理，Hub 不崩溃；运行记录里只有类型名。
 func TestModelPanicIsContained(t *testing.T) {
 	box := newToolBox()
 	model := llmtest.New(func(context.Context, int, llm.Request) llmtest.Turn { panic("CANARY-panic 里的内容") })

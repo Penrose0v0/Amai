@@ -61,13 +61,13 @@ func newAdapter(t *testing.T) (*schedulerGeneration, *store.Store, *adapterClock
 	return g, db, clock
 }
 
-func updateSettings(t *testing.T, db *store.Store, change func(*store.HostSettings)) {
+func updateSettings(t *testing.T, db *store.Store, change func(*store.HubSettings)) {
 	t.Helper()
 	snap, err := db.Settings(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.UpdateSettings(context.Background(), snap.Version, func(s *store.HostSettings) error {
+	if _, err := db.UpdateSettings(context.Background(), snap.Version, func(s *store.HubSettings) error {
 		change(s)
 		return nil
 	}, time.Now()); err != nil {
@@ -95,7 +95,7 @@ func TestMemoryGenerationAdapter_CloudEngineGrantFollowsTheSettings(t *testing.T
 	g, db, _ := newAdapter(t)
 	ctx := context.Background()
 	model, _ := json.Marshal(map[string]string{"mode": "apiKey", "provider": "anthropic", "anthropicModel": "claude-test-model"})
-	updateSettings(t, db, func(s *store.HostSettings) { s.MemoryModel = model })
+	updateSettings(t, db, func(s *store.HubSettings) { s.MemoryModel = model })
 	settings, err := g.readSettings(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -114,7 +114,7 @@ func TestMemoryGenerationAdapter_CloudEngineGrantFollowsTheSettings(t *testing.T
 		t.Fatalf("engine before confirmation: %+v", engine)
 	}
 	// 确认之后写下授权，引擎可用，定时运行开着。
-	updateSettings(t, db, func(s *store.HostSettings) { s.ConfirmedCloudEngine = &name })
+	updateSettings(t, db, func(s *store.HubSettings) { s.ConfirmedCloudEngine = &name })
 	g.sync(ctx)
 	if grants := engineGrants(t, db); len(grants) != 1 || grants[0] != name {
 		t.Fatalf("grants after confirmation: %v", grants)
@@ -130,7 +130,7 @@ func TestMemoryGenerationAdapter_CloudEngineGrantFollowsTheSettings(t *testing.T
 	}
 
 	// 关闭记忆生成：撤销授权、停掉定时运行；识别人物与立即运行都报告关闭。
-	updateSettings(t, db, func(s *store.HostSettings) { s.MemoryGenerationEnabled = false })
+	updateSettings(t, db, func(s *store.HubSettings) { s.MemoryGenerationEnabled = false })
 	g.sync(ctx)
 	if grants := engineGrants(t, db); len(grants) != 0 {
 		t.Fatalf("grants after disabling: %v", grants)
@@ -185,7 +185,7 @@ func TestMemoryGenerationAdapter_RuntimeHintsAndAssistantTurns(t *testing.T) {
 		t.Fatal("unknown hints must not defer")
 	}
 
-	// Host 自己的助手：一轮进行中、结束后 30 秒之内推迟；两轮重叠时按轮数计。
+	// Hub 自己的助手：一轮进行中、结束后 30 秒之内推迟；两轮重叠时按轮数计。
 	g.AssistantTurn(true)
 	g.AssistantTurn(true)
 	g.AssistantTurn(false)
@@ -208,7 +208,7 @@ func TestMemoryGenerationAdapter_LanguageAndTimeZoneComeFromTheSettings(t *testi
 		t.Fatal("language mapping")
 	}
 	g, db, _ := newAdapter(t)
-	updateSettings(t, db, func(s *store.HostSettings) { s.PrimaryTimeZone = "Asia/Tokyo" })
+	updateSettings(t, db, func(s *store.HubSettings) { s.PrimaryTimeZone = "Asia/Tokyo" })
 	if _, err := g.readSettings(context.Background()); err != nil {
 		t.Fatal(err)
 	}

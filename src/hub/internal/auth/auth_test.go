@@ -154,7 +154,7 @@ var tcpPeer = Peer{}
 
 func localPeer() Peer { return Peer{Unix: true, UIDKnown: true, UID: uint32(os.Getuid())} }
 
-// MARK: Host 身份
+// MARK: Hub 身份
 
 func TestIdentity_IsCreatedOnceAndReloadedWithTheSameFingerprint(t *testing.T) {
 	dir := t.TempDir()
@@ -171,15 +171,15 @@ func TestIdentity_IsCreatedOnceAndReloadedWithTheSameFingerprint(t *testing.T) {
 		t.Fatalf("fingerprint is not the SHA-256 of the certificate DER")
 	}
 	if key, ok := first.Certificate.PrivateKey.(*ecdsa.PrivateKey); !ok || key.Curve != elliptic.P256() {
-		t.Fatal("host key is not P-256")
+		t.Fatal("hub key is not P-256")
 	}
 	if runtime.GOOS != "windows" {
-		info, err := os.Stat(filepath.Join(dir, IdentityDirName, hostKeyFileName))
+		info, err := os.Stat(filepath.Join(dir, IdentityDirName, hubKeyFileName))
 		if err != nil {
 			t.Fatal(err)
 		}
 		if info.Mode().Perm() != 0o600 {
-			t.Fatalf("host key mode %v, want 0600", info.Mode().Perm())
+			t.Fatalf("hub key mode %v, want 0600", info.Mode().Perm())
 		}
 	}
 	second, err := LoadOrCreateIdentity(dir, now.Add(time.Hour))
@@ -191,7 +191,7 @@ func TestIdentity_IsCreatedOnceAndReloadedWithTheSameFingerprint(t *testing.T) {
 	}
 	// 私钥文件的权限被放宽过：载入时收紧回 0600。
 	if runtime.GOOS != "windows" {
-		keyPath := filepath.Join(dir, IdentityDirName, hostKeyFileName)
+		keyPath := filepath.Join(dir, IdentityDirName, hubKeyFileName)
 		if err := os.Chmod(keyPath, 0o644); err != nil {
 			t.Fatal(err)
 		}
@@ -199,7 +199,7 @@ func TestIdentity_IsCreatedOnceAndReloadedWithTheSameFingerprint(t *testing.T) {
 			t.Fatal(err)
 		}
 		if info, err := os.Stat(keyPath); err != nil || info.Mode().Perm() != 0o600 {
-			t.Fatalf("host key mode after reload: %v %v", info.Mode().Perm(), err)
+			t.Fatalf("hub key mode after reload: %v %v", info.Mode().Perm(), err)
 		}
 	}
 }
@@ -221,13 +221,13 @@ func TestIdentity_AnIncompleteOrDamagedIdentityIsAnErrorNotARegeneration(t *test
 		if _, err := LoadOrCreateIdentity(dir, now); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.Remove(filepath.Join(dir, IdentityDirName, hostCertFileName)); err != nil {
+		if err := os.Remove(filepath.Join(dir, IdentityDirName, hubCertFileName)); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := LoadOrCreateIdentity(dir, now); err == nil {
 			t.Fatal("expected an error")
 		}
-		if _, err := os.Stat(filepath.Join(dir, IdentityDirName, hostCertFileName)); err == nil {
+		if _, err := os.Stat(filepath.Join(dir, IdentityDirName, hubCertFileName)); err == nil {
 			t.Fatal("a new certificate was written")
 		}
 	})
@@ -236,7 +236,7 @@ func TestIdentity_AnIncompleteOrDamagedIdentityIsAnErrorNotARegeneration(t *test
 		if _, err := LoadOrCreateIdentity(dir, now); err != nil {
 			t.Fatal(err)
 		}
-		keyPath := filepath.Join(dir, IdentityDirName, hostKeyFileName)
+		keyPath := filepath.Join(dir, IdentityDirName, hubKeyFileName)
 		if err := os.WriteFile(keyPath, []byte("not a key"), 0o600); err != nil {
 			t.Fatal(err)
 		}
@@ -507,7 +507,7 @@ func TestRevocation_TakesEffectImmediately(t *testing.T) {
 	}
 }
 
-// Host 重启：令牌失效，设备不需要重新配对，重新登录即可。
+// Hub 重启：令牌失效，设备不需要重新配对，重新登录即可。
 func TestRestart_TokensAreForgottenButDevicesCanLogInAgain(t *testing.T) {
 	f := newFixture(t)
 	d := f.pair(RoleSensor)
@@ -723,7 +723,7 @@ func TestSwiftVectors_CryptoKitSignaturesVerifyThroughPairAndLogin(t *testing.T)
 		if err != nil {
 			t.Fatalf("%s: pair: %v", v.Name, err)
 		}
-		// 让 Host 发出的挑战正好是向量里的 nonce；设备表从存储层重新载入，公钥走了一遍持久化。
+		// 让 Hub 发出的挑战正好是向量里的 nonce；设备表从存储层重新载入，公钥走了一遍持久化。
 		service := f.newService(&fixedRandom{})
 		service.random = &fixedRandom{fixed: bytes.Clone(nonce)}
 		issued, err := service.CreateChallenge(device.ID)

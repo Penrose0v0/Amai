@@ -12,24 +12,24 @@ import (
 	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 )
 
-// Host 的设置（docs/host-client-architecture.md §5.7）：记忆模型、记忆语言、主时区、保留期限、记忆生成开关、
+// Hub 的设置（docs/host-client-architecture.md §5.7）：记忆模型、记忆语言、主时区、保留期限、记忆生成开关、
 // 云端引擎的确认与图像开关。今天它们在 App 的 config.json 里（AppModel 的 applyXxx 整文件读写、没有跨进程协调）；
-// Host 化之后存在主数据库的 host_settings 表里：一份 JSON 文档加单调递增的版本号，修改按版本做乐观并发控制，
+// Hub 化之后存在主数据库的 host_settings 表里：一份 JSON 文档加单调递增的版本号，修改按版本做乐观并发控制，
 // 与其他写入一样推进变更序号（ChangeSettings）。
 //
 // **不含任何密钥**：API Key 与 ChatGPT 令牌只在凭据存储（internal/secrets）里。
 //
 // JSON 的键与 Swift 的 config.json 相同（consolidationModel、textRetentionDays …），便于接管时原样导入。
 
-// HostSettings 是 Host 的设置。用 DefaultHostSettings 取得缺省值；解码时缺的字段保留缺省值。
-type HostSettings struct {
+// HubSettings 是 Hub 的设置。用 DefaultHubSettings 取得缺省值；解码时缺的字段保留缺省值。
+type HubSettings struct {
 	// MemoryModel：记忆模型的来源与参数（modelconfig.Configuration 的 JSON）。为空表示缺省（未配置）。
 	// 存储层不解析它：解析与校验在上层（modelconfig 不属于存储层的依赖）。
 	// 旧版本还有 `localModelTag`（已移除的内置本机模型的标签）：解码时忽略，下次写入时不再写出。
 	MemoryModel json.RawMessage `json:"consolidationModel,omitempty"`
 	// MemoryLanguage：zh-Hans | en | ja。
 	MemoryLanguage string `json:"memoryLanguage"`
-	// PrimaryTimeZone：IANA 时区名；为空表示 Host 进程的本地时区。
+	// PrimaryTimeZone：IANA 时区名；为空表示 Hub 进程的本地时区。
 	PrimaryTimeZone string `json:"primaryTimeZone"`
 	// TextRetentionDays：感知文字的保留天数；nil 表示永久保留（缺省）。
 	TextRetentionDays *int `json:"textRetentionDays"`
@@ -46,10 +46,10 @@ type HostSettings struct {
 	// CloudEngineImages：是否允许把图像发给云端引擎。缺省 false。
 	CloudEngineImages bool `json:"cloudEngineImages"`
 	// MCP：对外只读 MCP 的设置（Swift config.json 的 `mcp`）。为 nil 表示缺省：关闭。
-	// 契约（proto 的 HostSettings）里还没有这一项：现在经 Host 的管理端点修改。
+	// 契约（proto 的 HubSettings）里还没有这一项：现在经 Hub 的管理端点修改。
 	MCP *MCPSettings `json:"mcp,omitempty"`
-	// MemoryExportDirectory：Host 本机定时导出 Markdown 的目录（绝对路径）；为空表示不在 Host 本机导出
-	// （Client 经 ExportService 取走后自己落盘）。契约里还没有这一项：现在经 Host 的管理端点修改。
+	// MemoryExportDirectory：Hub 本机定时导出 Markdown 的目录（绝对路径）；为空表示不在 Hub 本机导出
+	// （Node 经 ExportService 取走后自己落盘）。契约里还没有这一项：现在经 Hub 的管理端点修改。
 	MemoryExportDirectory string `json:"memoryExportDirectory,omitempty"`
 	// Assistant：助手的模型、云端确认与用户输入的检测开关（Swift config.json 的 assistant 段里的同名三项）。
 	Assistant AssistantSettings `json:"assistant"`
@@ -81,10 +81,10 @@ func (e EmbeddingSettings) Usable() bool {
 	return e.IsConfigured() && (!e.Remote() || e.ConfirmedRemote == e.BaseURL)
 }
 
-// BackupSettings 是定时备份的设置（docs/host-client-architecture.md §11.4）。备份目录不在这里：它是 Host 的启动配置
+// BackupSettings 是定时备份的设置（docs/host-client-architecture.md §11.4）。备份目录不在这里：它是 Hub 的启动配置
 // （一体形态下由 App 的监管器决定位置），设置表只决定"要不要定时备份、留几份、隔多久"。手动备份不受这里的开关影响。
 //
-// 每一项都可以"没有设置过"：没有设置过时取 Host 启动配置给出的缺省（BackupPolicy），设置过以后以设置表为准。
+// 每一项都可以"没有设置过"：没有设置过时取 Hub 启动配置给出的缺省（BackupPolicy），设置过以后以设置表为准。
 type BackupSettings struct {
 	// Enabled：是否运行定时备份。nil 表示用户没有选过，取启动配置的缺省：一体形态与没有显式给出备份目录的独立形态是关闭，
 	// 独立形态显式给出了备份目录时是开启（docs §11.4）。接管 v0.3.x 时写成 false（v0.3.x 没有定时备份）。
@@ -157,15 +157,15 @@ type MCPSettings struct {
 }
 
 // MCPEnabled 报告对外 MCP 是否打开。
-func (h HostSettings) MCPEnabled() bool { return h.MCP != nil && h.MCP.Enabled }
+func (h HubSettings) MCPEnabled() bool { return h.MCP != nil && h.MCP.Enabled }
 
 // DefaultImageRetentionDays 与 Swift 的 ObservationConfiguration.defaultImageRetentionDays 相同。
 const DefaultImageRetentionDays = 30
 
-// DefaultHostSettings 是从未修改过时的设置。与 Swift 的各配置段的 default 相同。
-func DefaultHostSettings() HostSettings {
+// DefaultHubSettings 是从未修改过时的设置。与 Swift 的各配置段的 default 相同。
+func DefaultHubSettings() HubSettings {
 	days := DefaultImageRetentionDays
-	return HostSettings{
+	return HubSettings{
 		MemoryLanguage:          "zh-Hans",
 		StoresImages:            true,
 		ImageRetentionDays:      &days,
@@ -176,7 +176,7 @@ func DefaultHostSettings() HostSettings {
 }
 
 // Validate 检查取值的范围。说明里只有字段名。时区与语言、模型参数的合法性由上层检查。
-func (h HostSettings) Validate() error {
+func (h HubSettings) Validate() error {
 	if h.TextRetentionDays != nil && *h.TextRetentionDays <= 0 {
 		return errors.New("textRetentionDays must be positive")
 	}
@@ -206,7 +206,7 @@ func (h HostSettings) Validate() error {
 
 // SettingsSnapshot 是某一时刻的设置与它的版本号。
 type SettingsSnapshot struct {
-	Settings HostSettings
+	Settings HubSettings
 	// Version：从 0 开始，每次修改加 1。
 	Version int64
 	// UpdatedAt：最后一次修改的时刻；从未修改过时为 nil。
@@ -233,7 +233,7 @@ func (s *Store) Settings(ctx context.Context) (SettingsSnapshot, error) {
 // UpdateSettings 在一个事务里读出当前设置、交给 change 修改、校验并写回，版本号加 1。
 // expectedVersion 不是当前版本时返回 ErrSettingsVersionConflict，什么都不写。change 返回错误时也不写。
 func (s *Store) UpdateSettings(
-	ctx context.Context, expectedVersion int64, change func(*HostSettings) error, now time.Time,
+	ctx context.Context, expectedVersion int64, change func(*HubSettings) error, now time.Time,
 ) (SettingsSnapshot, error) {
 	var snap SettingsSnapshot
 	err := s.write(ctx, func(tx *sql.Tx) error {
@@ -281,10 +281,10 @@ func readSettings(tx *sql.Tx) (SettingsSnapshot, error) {
 	if err := tx.QueryRow("SELECT version, document, updated_at FROM host_settings WHERE id = 1").Scan(&version, &document, &updated); err != nil {
 		return SettingsSnapshot{}, err
 	}
-	settings := DefaultHostSettings()
-	// 文档里缺的键保留缺省值；认不出的键忽略。文档坏了时退回缺省值而不是让 Host 起不来。
+	settings := DefaultHubSettings()
+	// 文档里缺的键保留缺省值；认不出的键忽略。文档坏了时退回缺省值而不是让 Hub 起不来。
 	if err := json.Unmarshal([]byte(document), &settings); err != nil {
-		settings = DefaultHostSettings()
+		settings = DefaultHubSettings()
 	}
 	snap := SettingsSnapshot{Settings: settings, Version: version}
 	if updated.Valid {

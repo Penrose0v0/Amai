@@ -234,17 +234,17 @@ func TestInspectLineage_TellsWhoCreatedTheDatabaseWithoutTouchingIt(t *testing.T
 	if !bytes.Equal(before, after) {
 		t.Fatal("inspecting modified the Swift database")
 	}
-	// 接管之后是 Host 的。
+	// 接管之后是 Hub 的。
 	noError(t, openStoreAt(t, swift).Close())
 	lineage, err = InspectLineage(ctxBg, swift)
 	noError(t, err)
-	equal(t, "adopted database", lineage, LineageHost)
+	equal(t, "adopted database", lineage, LineageHub)
 
 	fresh := t.TempDir()
 	noError(t, openStoreAt(t, fresh).Close())
 	lineage, err = InspectLineage(ctxBg, fresh)
 	noError(t, err)
-	equal(t, "host database", lineage, LineageHost)
+	equal(t, "hub database", lineage, LineageHub)
 
 	garbage := t.TempDir()
 	noError(t, os.WriteFile(filepath.Join(garbage, DatabaseFileName), []byte("this is not a database, just some bytes"), 0o600))

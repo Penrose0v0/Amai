@@ -16,8 +16,8 @@ import (
 	"github.com/gen2brain/h265/heic"
 )
 
-// 图像的格式识别、解码、缩小与输出编码。对应 ImageCodec.swift，差别在于 Host 不编码 HEIC、不算像素哈希：
-// 图像由设备永久脱敏并编码好之后上传，Host 入库不转码（docs/host-client-architecture.md §6.7）；
+// 图像的格式识别、解码、缩小与输出编码。对应 ImageCodec.swift，差别在于 Hub 不编码 HEIC、不算像素哈希：
+// 图像由设备永久脱敏并编码好之后上传，Hub 入库不转码（docs/host-client-architecture.md §6.7）；
 // 读取时需要遮挡或缩小的，结果统一用标准库编码成 JPEG。
 // 任何一步失败都返回错误：调用方必须把它当作"做不到"，这里不会悄悄换一种做法或退回原图。
 
@@ -121,7 +121,7 @@ var (
 	ErrScalingFailed = errors.New("blob: scaling failed")
 )
 
-// Limits 是解析外来图像字节时的上限：恶意或损坏的文件不能拖垮 Host。
+// Limits 是解析外来图像字节时的上限：恶意或损坏的文件不能拖垮 Hub。
 type Limits struct {
 	// MaxBytes：文件字节数的上限。
 	MaxBytes int

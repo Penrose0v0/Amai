@@ -90,7 +90,7 @@ func TestForward_StdioEndToEnd(t *testing.T) {
 		expect(t, !detail.isError && strings.Contains(detail.text, "release") && !strings.Contains(detail.text, "salary"), "detail: %s", detail.text)
 		refused := call(t, session, "get_memory", map[string]any{"category": "work"})
 		expect(t, refused.isError && strings.Contains(refused.text, "has not been granted"), "refused: %s", refused.text)
-		// 越界的 limit：转发进程与 Host 都不出错（Swift 曾因此崩溃，退出码 133）。
+		// 越界的 limit：转发进程与 Hub 都不出错（Swift 曾因此崩溃，退出码 133）。
 		for _, limit := range []any{1e300, -1e300, 9223372036854775808.0} {
 			result := call(t, session, "search_observations", map[string]any{"query": "release", "limit": limit})
 			expect(t, !result.isError && strings.Contains(result.text, "obs-1"), "limit %v: %s", limit, result.text)
@@ -125,8 +125,8 @@ func TestForward_StdioEndToEnd(t *testing.T) {
 	}
 }
 
-// Host 没在运行：每个请求得到说明原因的错误，stderr 有一行说明；进程不打开任何数据库。
-func TestForward_HostNotRunning(t *testing.T) {
+// Hub 没在运行：每个请求得到说明原因的错误，stderr 有一行说明；进程不打开任何数据库。
+func TestForward_HubNotRunning(t *testing.T) {
 	listener, err := net.Listen("tcp4", "127.0.0.1:0")
 	noError(t, err)
 	address := listener.Addr().String()
@@ -176,7 +176,7 @@ func TestForward_MissingConfiguration(t *testing.T) {
 	expect(t, err != nil, "missing token file accepted")
 }
 
-// Unix 套接字上的端点（同机 socket）：Serve 接受 Host: localhost，转发进程经 `unix:` 地址连接。
+// Unix 套接字上的端点（同机 socket）：Serve 接受 Hub: localhost，转发进程经 `unix:` 地址连接。
 func TestForward_OverUnixSocket(t *testing.T) {
 	s := openTestStore(t)
 	seedObservation(t, s)

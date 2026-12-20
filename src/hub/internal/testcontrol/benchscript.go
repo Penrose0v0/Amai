@@ -13,8 +13,8 @@ import (
 
 // EnvGenerationEngine 选择测试构建里记忆生成用的引擎。取值 "scripted" 时 RunGeneration 不管请求的引擎是什么，
 // 一律用 BenchScriptExecutor（不调用任何模型）；不设置时按请求的引擎（与正式构建同一套执行器）。
-// amai-bench 的测试用它在两种驱动上跑同一个假引擎（Swift 一侧是同一份脚本，见 Tests/AmaiBenchmarkTests/HostModelItemsTests.swift）。
-const EnvGenerationEngine = "AMAI_HOST_TEST_GENERATION_ENGINE"
+// amai-bench 的测试用它在两种驱动上跑同一个假引擎（Swift 一侧是同一份脚本，见 Tests/AmaiBenchmarkTests/HubModelItemsTests.swift）。
+const EnvGenerationEngine = "AMAI_HUB_TEST_GENERATION_ENGINE"
 
 // BenchScriptUsagePerRound 是脚本每一轮上报的用量（两种驱动相同）。
 var BenchScriptUsagePerRound = llm.Usage{InputTokens: 1200, OutputTokens: 80}

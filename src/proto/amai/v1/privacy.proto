@@ -8,7 +8,7 @@ import "google/protobuf/timestamp.proto";
 option go_package = "github.com/Penrose0v0/Amai/src/hub/gen/amai/v1;amaiv1";
 
 // 隐私与授权设置页。对应 Swift 的 PrivacySettingsEnvironment：授权表的读写与容量统计；保留期限与"是否允许把图像发给
-// 云端引擎"在 Host 的设置里（SettingsService），这里的 GetRetention / SetRetention 是同一份设置的便捷入口（同样带版本号）。
+// 云端引擎"在 Hub 的设置里（SettingsService），这里的 GetRetention / SetRetention 是同一份设置的便捷入口（同样带版本号）。
 //
 // 全部方法只有 owner 能调用（PERMISSION_DENIED）。授权规则（L3 / L4 不授予下游、L2 需要额外确认、不给用户本人设授权）
 // 由存储层执行，违反时 INVALID_ARGUMENT。

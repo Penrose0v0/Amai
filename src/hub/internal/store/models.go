@@ -30,7 +30,7 @@ type BlockWrite struct {
 	// Box 没有位置时为 nil。
 	Box        *Box
 	Confidence *float32
-	// Privacy：Client 的本地检测为 L4 时在这里给出；nil 表示还没有做 L0–L3 的分类（常态）。
+	// Privacy：Node 的本地检测为 L4 时在这里给出；nil 表示还没有做 L0–L3 的分类（常态）。
 	Privacy *domain.PrivacyVerdict
 	// CloudCheck：经过了哪个版本的本地 L4 检测。**为空时存储层把这个块按 L4 保存**（没检测过的内容不给任何模型）。
 	CloudCheck string
@@ -106,7 +106,7 @@ type ObservationWrite struct {
 	AXState string
 	AXFocus *AXFocusWrite
 	// ContentRef、AXContentRef：沿用这台设备上报过的内容时，以内容哈希（content.hash，16 字节）代替内联的块。
-	// 只在对应的块为空时使用；Host 上找不到时 Write 返回 *UnknownContentError，什么都不写（见 ingest_support.go）。
+	// 只在对应的块为空时使用；Hub 上找不到时 Write 返回 *UnknownContentError，什么都不写（见 ingest_support.go）。
 	ContentRef   []byte
 	AXContentRef []byte
 }
@@ -137,16 +137,16 @@ type StreamRef struct {
 	Seq int64
 }
 
-// SealedBatch 是 Client 封装好的批次：已脱敏、每块带 L4 判定与规则版本，加上它在发件流里的位置。
+// SealedBatch 是 Node 封装好的批次：已脱敏、每块带 L4 判定与规则版本，加上它在发件流里的位置。
 type SealedBatch struct {
 	Capture CaptureWrite
 	Stream  StreamRef
 	// DeviceTimeZone：设备时区（IANA 名称），不知道时为空。
 	DeviceTimeZone string
-	// ReceivedAt：Host 接收时间；零值时取存储层的时钟。
+	// ReceivedAt：Hub 接收时间；零值时取存储层的时钟。
 	ReceivedAt time.Time
 	// DeferAck：写入批次但暂不推进该流的确认状态。批次带图像时用：摄入层在图像附上之后再调 ConcludeRecord，
-	// 这样"序号已有结论"意味着文字与图像都已落定——中途崩溃后水位没有越过这条记录，Client 会重发。
+	// 这样"序号已有结论"意味着文字与图像都已落定——中途崩溃后水位没有越过这条记录，Node 会重发。
 	DeferAck bool
 }
 

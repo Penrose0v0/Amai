@@ -7,7 +7,7 @@ import (
 	"github.com/Penrose0v0/Amai/src/hub/internal/store"
 )
 
-// 旧版本机 Client 配对时只申请了 owner：补上 sensor 之后，已签发的令牌立即带上新角色，重新载入后仍在；
+// 旧版本机 Node 配对时只申请了 owner：补上 sensor 之后，已签发的令牌立即带上新角色，重新载入后仍在；
 // 只补不减、不新增设备，吊销的设备不能补。
 func TestGrantRoles_AddsMissingRolesWithoutReplacingTheDevice(t *testing.T) {
 	f := newFixture(t)

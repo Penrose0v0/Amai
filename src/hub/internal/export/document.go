@@ -10,7 +10,7 @@ import (
 // "加上之后，原有的每一段仍然被读成原来的样子，新区块也确实被读成区块"（MemoryExporter.appendSection）。
 //
 // 对应 AmaiMemoryMigration/MemoryMigrationDocument.swift 的 MigrationDocument.parse。Swift 的那份解析同时服务导入
-// （要逐条认出系统条目），Host 不导入，这里只移植导出用得到的部分：各段的种类与用户内容的字节。
+// （要逐条认出系统条目），Hub 不导入，这里只移植导出用得到的部分：各段的种类与用户内容的字节。
 // 区块内部只解析到"这是不是一个区块"为止——记忆区块里的小节标题读不出来、或同名小节的元数据不一致时，
 // 整个区块不按区块处理（与 Swift 的 parseMemory 返回 nil 相同）；条目行本身是否规范不影响段的划分。
 

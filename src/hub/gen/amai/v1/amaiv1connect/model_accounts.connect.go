@@ -64,29 +64,29 @@ type ModelAccountServiceClient interface {
 	// ChatGPT 订阅的登录状态。对应 ChatGPTSession.status。
 	GetChatGPTAccount(context.Context, *connect.Request[v1.GetChatGPTAccountRequest]) (*connect.Response[v1.GetChatGPTAccountResponse], error)
 	// 浏览器登录（Sign in with ChatGPT，PKCE + 回环回调）。服务端流：
-	//   1. 第一条消息给出授权页地址（authorize_url）：Client 用系统浏览器打开它；
-	//   2. 用户在浏览器里完成授权后，浏览器回调到 Host 在 **Host 所在机器的** 127.0.0.1 上临时监听的端口，Host 用授权码换令牌、存进
+	//   1. 第一条消息给出授权页地址（authorize_url）：Node 用系统浏览器打开它；
+	//   2. 用户在浏览器里完成授权后，浏览器回调到 Hub 在 **Hub 所在机器的** 127.0.0.1 上临时监听的端口，Hub 用授权码换令牌、存进
 	//      自己的凭据存储；最后一条消息给出登录后的状态（account）。
 	// 客户端取消即放弃这次登录（回调监听随之关闭）。同一时刻只有一次登录：再次调用让上一次作废。
 	// 等待超过 timeout_seconds（0 取 300 秒）时 DEADLINE_EXCEEDED；授权被拒、state 对不上、换令牌失败时 UNAUTHENTICATED
 	// 或 FAILED_PRECONDITION（说明里有原因类别）；回调端口开不出来时 UNAVAILABLE。
 	//
-	// 限制：回调地址必须是浏览器所在机器的 127.0.0.1（SIWC 的要求），所以这个方法只在 Client 与 Host 同机时可用。
-	// Host 在别的机器上时，浏览器回调不到 Host；那种部署需要 Client 在自己的机器上监听回调、把查询参数转交 Host（另行定义）。
+	// 限制：回调地址必须是浏览器所在机器的 127.0.0.1（SIWC 的要求），所以这个方法只在 Node 与 Hub 同机时可用。
+	// Hub 在别的机器上时，浏览器回调不到 Hub；那种部署需要 Node 在自己的机器上监听回调、把查询参数转交 Hub（另行定义）。
 	SignInChatGPT(context.Context, *connect.Request[v1.SignInChatGPTRequest]) (*connect.ServerStreamForClient[v1.SignInChatGPTResponse], error)
-	// 退出登录：撤销授权并清除 Host 上的令牌。撤销请求没有得到确认时 revoked 为 false（本地令牌仍已清除）。对应 ChatGPTSession.signOut。
+	// 退出登录：撤销授权并清除 Hub 上的令牌。撤销请求没有得到确认时 revoked 为 false（本地令牌仍已清除）。对应 ChatGPTSession.signOut。
 	SignOutChatGPT(context.Context, *connect.Request[v1.SignOutChatGPTRequest]) (*connect.Response[v1.SignOutChatGPTResponse], error)
 	// 订阅可用的模型列表。没有登录时 FAILED_PRECONDITION；网络或服务端失败时 UNAVAILABLE（failure 见错误说明）。对应 listModels。
 	ListChatGPTModels(context.Context, *connect.Request[v1.ListChatGPTModelsRequest]) (*connect.Response[v1.ListChatGPTModelsResponse], error)
 	// 记下"已经看过欢迎说明"。对应 markWelcomed。
 	MarkChatGPTWelcomed(context.Context, *connect.Request[v1.MarkChatGPTWelcomedRequest]) (*connect.Response[v1.MarkChatGPTWelcomedResponse], error)
-	// 在 Host 所在的机器上查找 Claude Code 并读取它的登录状态（不发起模型调用）。对应 AppModel.claudeCodeStatus。
+	// 在 Hub 所在的机器上查找 Claude Code 并读取它的登录状态（不发起模型调用）。对应 AppModel.claudeCodeStatus。
 	DetectClaudeCode(context.Context, *connect.Request[v1.DetectClaudeCodeRequest]) (*connect.Response[v1.DetectClaudeCodeResponse], error)
 	// 用给出的记忆模型设置发一个极小的请求（"Reply with the single word OK."），报告连通与否。
-	// api_key 不为空时用它（设置页里还没保存的输入），否则用 Host 凭据存储里的。对应 AppModel.testConnection。
+	// api_key 不为空时用它（设置页里还没保存的输入），否则用 Hub 凭据存储里的。对应 AppModel.testConnection。
 	// 本机模型与 Claude 订阅不在这里测（前者看推理服务，后者用 DetectClaudeCode）：INVALID_ARGUMENT。
 	TestModelConnection(context.Context, *connect.Request[v1.TestModelConnectionRequest]) (*connect.Response[v1.TestModelConnectionResponse], error)
-	// 给定的（可能还没保存的）记忆模型设置作为记忆生成引擎时是什么：会不会发出 Host、主体名、是否已确认。
+	// 给定的（可能还没保存的）记忆模型设置作为记忆生成引擎时是什么：会不会发出 Hub、主体名、是否已确认。
 	// 引导与设置页在保存之前说明发送范围、请用户确认时用。对应 AppModel.cloudEngine(for:)。
 	DescribeMemoryEngine(context.Context, *connect.Request[v1.DescribeMemoryEngineRequest]) (*connect.Response[v1.DescribeMemoryEngineResponse], error)
 }
@@ -210,29 +210,29 @@ type ModelAccountServiceHandler interface {
 	// ChatGPT 订阅的登录状态。对应 ChatGPTSession.status。
 	GetChatGPTAccount(context.Context, *connect.Request[v1.GetChatGPTAccountRequest]) (*connect.Response[v1.GetChatGPTAccountResponse], error)
 	// 浏览器登录（Sign in with ChatGPT，PKCE + 回环回调）。服务端流：
-	//   1. 第一条消息给出授权页地址（authorize_url）：Client 用系统浏览器打开它；
-	//   2. 用户在浏览器里完成授权后，浏览器回调到 Host 在 **Host 所在机器的** 127.0.0.1 上临时监听的端口，Host 用授权码换令牌、存进
+	//   1. 第一条消息给出授权页地址（authorize_url）：Node 用系统浏览器打开它；
+	//   2. 用户在浏览器里完成授权后，浏览器回调到 Hub 在 **Hub 所在机器的** 127.0.0.1 上临时监听的端口，Hub 用授权码换令牌、存进
 	//      自己的凭据存储；最后一条消息给出登录后的状态（account）。
 	// 客户端取消即放弃这次登录（回调监听随之关闭）。同一时刻只有一次登录：再次调用让上一次作废。
 	// 等待超过 timeout_seconds（0 取 300 秒）时 DEADLINE_EXCEEDED；授权被拒、state 对不上、换令牌失败时 UNAUTHENTICATED
 	// 或 FAILED_PRECONDITION（说明里有原因类别）；回调端口开不出来时 UNAVAILABLE。
 	//
-	// 限制：回调地址必须是浏览器所在机器的 127.0.0.1（SIWC 的要求），所以这个方法只在 Client 与 Host 同机时可用。
-	// Host 在别的机器上时，浏览器回调不到 Host；那种部署需要 Client 在自己的机器上监听回调、把查询参数转交 Host（另行定义）。
+	// 限制：回调地址必须是浏览器所在机器的 127.0.0.1（SIWC 的要求），所以这个方法只在 Node 与 Hub 同机时可用。
+	// Hub 在别的机器上时，浏览器回调不到 Hub；那种部署需要 Node 在自己的机器上监听回调、把查询参数转交 Hub（另行定义）。
 	SignInChatGPT(context.Context, *connect.Request[v1.SignInChatGPTRequest], *connect.ServerStream[v1.SignInChatGPTResponse]) error
-	// 退出登录：撤销授权并清除 Host 上的令牌。撤销请求没有得到确认时 revoked 为 false（本地令牌仍已清除）。对应 ChatGPTSession.signOut。
+	// 退出登录：撤销授权并清除 Hub 上的令牌。撤销请求没有得到确认时 revoked 为 false（本地令牌仍已清除）。对应 ChatGPTSession.signOut。
 	SignOutChatGPT(context.Context, *connect.Request[v1.SignOutChatGPTRequest]) (*connect.Response[v1.SignOutChatGPTResponse], error)
 	// 订阅可用的模型列表。没有登录时 FAILED_PRECONDITION；网络或服务端失败时 UNAVAILABLE（failure 见错误说明）。对应 listModels。
 	ListChatGPTModels(context.Context, *connect.Request[v1.ListChatGPTModelsRequest]) (*connect.Response[v1.ListChatGPTModelsResponse], error)
 	// 记下"已经看过欢迎说明"。对应 markWelcomed。
 	MarkChatGPTWelcomed(context.Context, *connect.Request[v1.MarkChatGPTWelcomedRequest]) (*connect.Response[v1.MarkChatGPTWelcomedResponse], error)
-	// 在 Host 所在的机器上查找 Claude Code 并读取它的登录状态（不发起模型调用）。对应 AppModel.claudeCodeStatus。
+	// 在 Hub 所在的机器上查找 Claude Code 并读取它的登录状态（不发起模型调用）。对应 AppModel.claudeCodeStatus。
 	DetectClaudeCode(context.Context, *connect.Request[v1.DetectClaudeCodeRequest]) (*connect.Response[v1.DetectClaudeCodeResponse], error)
 	// 用给出的记忆模型设置发一个极小的请求（"Reply with the single word OK."），报告连通与否。
-	// api_key 不为空时用它（设置页里还没保存的输入），否则用 Host 凭据存储里的。对应 AppModel.testConnection。
+	// api_key 不为空时用它（设置页里还没保存的输入），否则用 Hub 凭据存储里的。对应 AppModel.testConnection。
 	// 本机模型与 Claude 订阅不在这里测（前者看推理服务，后者用 DetectClaudeCode）：INVALID_ARGUMENT。
 	TestModelConnection(context.Context, *connect.Request[v1.TestModelConnectionRequest]) (*connect.Response[v1.TestModelConnectionResponse], error)
-	// 给定的（可能还没保存的）记忆模型设置作为记忆生成引擎时是什么：会不会发出 Host、主体名、是否已确认。
+	// 给定的（可能还没保存的）记忆模型设置作为记忆生成引擎时是什么：会不会发出 Hub、主体名、是否已确认。
 	// 引导与设置页在保存之前说明发送范围、请用户确认时用。对应 AppModel.cloudEngine(for:)。
 	DescribeMemoryEngine(context.Context, *connect.Request[v1.DescribeMemoryEngineRequest]) (*connect.Response[v1.DescribeMemoryEngineResponse], error)
 }

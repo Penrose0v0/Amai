@@ -1,4 +1,4 @@
-// Package blob 是 Host 的图像文件一侧：图像文件目录（路径规则、安全的读写删、清扫所需的枚举），
+// Package blob 是 Hub 的图像文件一侧：图像文件目录（路径规则、安全的读写删、清扫所需的枚举），
 // 以及读取时的解码、按矩形涂黑、缩小与输出编码。
 //
 // 这个包不认识数据库、访问主体与隐私等级：遮哪里由 internal/store 按内容块的等级算出，这里只负责把给定的矩形涂黑。
@@ -29,7 +29,7 @@ import (
 const (
 	// DirectoryName 是图像目录在数据库目录下的名字。
 	DirectoryName = "blobs"
-	// StagingName 是暂存目录的名字（Swift 里没有：图像在 Host 上先于引用它的批次到达）。
+	// StagingName 是暂存目录的名字（Swift 里没有：图像在 Hub 上先于引用它的批次到达）。
 	StagingName = "incoming"
 
 	filePrefix      = "b-"

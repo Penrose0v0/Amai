@@ -301,7 +301,7 @@ struct ObservationUIGrantTests {
         #expect(unknown.memoryEngine == nil)
     }
 
-    @Test("scheduled backups appear only when the app provides them (through the Host); the switch saves and keeps the value on failure")
+    @Test("scheduled backups appear only when the app provides them (through the Hub); the switch saves and keeps the value on failure")
     func scheduledBackup() async throws {
         // 开关 hostReadPath 关闭时（进程内的实现）没有定时备份：不显示这一段。
         let inProcess = PrivacySettingsModel(env: Fixture.settingsEnvironment(try await Fixture.seeded()))

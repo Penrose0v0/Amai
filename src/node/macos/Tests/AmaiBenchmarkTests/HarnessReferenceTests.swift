@@ -6,8 +6,8 @@ import Testing
 // 参照测试：证明"取数层的改造没有改变数字"。
 //
 // `Fixtures/harness-reference/` 下的文件是在被测系统接口（`SystemUnderTest`）引入**之前**、harness 仍直接调用产品类型时，
-// 由本文件的 `ReferenceBuilder` 生成并提交的（进程内的 Swift 后端）。Swift 后端删除之后，同样的运行改经 Host 驱动
-//（amai-host 的测试构建），重新生成同一份文档，逐值比较。
+// 由本文件的 `ReferenceBuilder` 生成并提交的（进程内的 Swift 后端）。Swift 后端删除之后，同样的运行改经 Hub 驱动
+//（amai-hub 的测试构建），重新生成同一份文档，逐值比较。
 //
 // 文档里有什么：每段运行的全部测量（数值、分子分母、n、区间、分组、数据集、Ground Truth、条件字符串、说明）、漏斗、混淆矩阵、
 // 失败案例、压力曲线，以及 `ScenarioRun` 里每一样证据（批次、感知数据、概览、检索、活动、记忆、证据链、工具调用的转录、
@@ -16,11 +16,11 @@ import Testing
 // 文档里没有什么（见 docs/benchmark.md §7.5）：实测的耗时与资源读数（只保留测量的键、n、条件字符串）；
 // 随机的标识（感知数据的 UUID 换成按批次顺序的别名，其余 UUID 抹掉）；真实模型的输出；E11 的分类（另有等价性测试）。
 //
-// 现在经 Host 比较的三段：同一个小场景走正式采集器（`tiny-perception`，逐字比较）、两个按构造入库的压力实验（`stress-direct`，
+// 现在经 Hub 比较的三段：同一个小场景走正式采集器（`tiny-perception`，逐字比较）、两个按构造入库的压力实验（`stress-direct`，
 // 逐字比较；另由 `StressWorkerTests` 在子进程里比较一次）、小场景按构造入库（`tiny-direct`，只比较与记忆生成和问答无关的部分）。
-// `tiny-direct` 录制时的脚本化记忆生成与固定回答只在进程内存在，Host 测试构建里的假引擎（BenchScript）与假作答是另一份脚本，
+// `tiny-direct` 录制时的脚本化记忆生成与固定回答只在进程内存在，Hub 测试构建里的假引擎（BenchScript）与假作答是另一份脚本，
 // 写下的东西不同：取决于它们的测量（记忆、事实性、一致性、问答、模型用量，以及活动 / 记忆一级的归属）与证据（generation、qa）
-// 不在这里比较，它们经 Host 的检查在 `HostModelItemsTests`（与进程内录下的值比较）与 `ScoringTests`。
+// 不在这里比较，它们经 Hub 的检查在 `HubModelItemsTests`（与进程内录下的值比较）与 `ScoringTests`。
 //
 // 文件不再重录：录它们的进程内实现已经删除。有意改变评分或场景之后，按 docs/benchmark.md 处理基线，并删去或替换这里的比较。
 
@@ -51,7 +51,7 @@ enum ReferenceBuilder {
         return o
     }
 
-    /// 小场景按构造入库 → Host 测试构建里的假引擎（BenchScript）做记忆生成 → 假作答与固定 Judge 的问答 → 十五个评价项（含访问矩阵）。
+    /// 小场景按构造入库 → Hub 测试构建里的假引擎（BenchScript）做记忆生成 → 假作答与固定 Judge 的问答 → 十五个评价项（含访问矩阵）。
     static func tinyDirect(driver: any SUTDriver) async throws -> String {
         let work = temporary("direct")
         defer { try? FileManager.default.removeItem(at: work) }
@@ -315,11 +315,11 @@ struct HarnessReferenceTests {
     }
 
     @Test(
-        "the real capturer through the Host gives the measurements and evidence recorded in process before the interface existed",
-        .enabled(if: HostTestSupport.goAvailable, "needs go to build amai-host")
+        "the real capturer through the Hub gives the measurements and evidence recorded in process before the interface existed",
+        .enabled(if: HubTestSupport.goAvailable, "needs go to build amai-hub")
     )
     func perception() async throws {
-        let driver = HostDriver(binary: try HostTestSupport.build(tags: ["amai_testcontrol"]))
+        let driver = HubDriver(binary: try HubTestSupport.build(tags: ["amai_testcontrol"]))
         try Self.expectEqual("tiny-perception", try await ReferenceBuilder.tinyPerception(driver: driver))
     }
 
@@ -346,14 +346,14 @@ struct HarnessReferenceTests {
     }
 
     @Test(
-        "the constructed scenario through the Host gives the recorded measurements and evidence wherever generation and QA play no part",
-        .enabled(if: HostTestSupport.goAvailable, "needs go to build amai-host")
+        "the constructed scenario through the Hub gives the recorded measurements and evidence wherever generation and QA play no part",
+        .enabled(if: HubTestSupport.goAvailable, "needs go to build amai-hub")
     )
     func direct() async throws {
         var reference = try String(decoding: Data(contentsOf: Self.directory.appendingPathComponent("tiny-direct.json")), as: UTF8.self)
         for change in Self.intendedChanges { reference = reference.replacingOccurrences(of: change.old, with: change.new) }
         let expected = try Self.modelIndependent(reference)
-        let actual = try Self.modelIndependent(try await ReferenceBuilder.tinyDirect(driver: try HostModelItemsTests.hostDriver()))
+        let actual = try Self.modelIndependent(try await ReferenceBuilder.tinyDirect(driver: try HubModelItemsTests.hubDriver()))
         // 访问矩阵、误脱敏集、存储、入库与概览的归属、可达性都在比较之内。
         #expect(expected.keys.filter { $0.hasPrefix("measurement ") }.count >= 50)
         #expect(Set(actual.keys) == Set(expected.keys), "keys: \(Set(actual.keys).symmetricDifference(expected.keys).sorted())")
@@ -364,11 +364,11 @@ struct HarnessReferenceTests {
     }
 
     @Test(
-        "two constructed stress experiments through the Host, in the evaluation process, give the recorded measurements",
-        .enabled(if: HostTestSupport.goAvailable, "needs go to build amai-host")
+        "two constructed stress experiments through the Hub, in the evaluation process, give the recorded measurements",
+        .enabled(if: HubTestSupport.goAvailable, "needs go to build amai-hub")
     )
     func stress() async throws {
-        let driver = HostDriver(binary: try HostTestSupport.build(tags: ["amai_testcontrol"]))
+        let driver = HubDriver(binary: try HubTestSupport.build(tags: ["amai_testcontrol"]))
         try Self.expectEqual("stress-direct", try await ReferenceBuilder.stressDirect(driver: driver))
     }
 }

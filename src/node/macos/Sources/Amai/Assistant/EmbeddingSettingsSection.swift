@@ -1,5 +1,5 @@
 import AmaiModels
-import AmaiHostReadPath
+import AmaiHubReadPath
 import SwiftUI
 
 /// 检索用的向量服务（D1，可选）：OpenAI 兼容的 `/embeddings` 接口（Ollama、llama.cpp、LM Studio、OpenAI 等）。
@@ -18,7 +18,7 @@ struct EmbeddingSettingsSection: View {
     @State private var message: String?
     @State private var confirmRemote = false
 
-    private var current: HostEmbeddingSettings? { model.embeddingSettings }
+    private var current: HubEmbeddingSettings? { model.embeddingSettings }
 
     private var trimmedURL: String {
         var value = baseURL.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -61,7 +61,7 @@ struct EmbeddingSettingsSection: View {
     }
 
     private var status: String {
-        guard let current else { return String(localized: "连不上 Amai Host。") }
+        guard let current else { return String(localized: "连不上 Amai Hub。") }
         switch current.readiness {
         case .notConfigured: return String(localized: "未配置：只按关键词检索")
         case .ready: return current.remote ? String(localized: "已启用 · 远程 · \(current.model)") : String(localized: "已启用 · 本机 · \(current.model)")

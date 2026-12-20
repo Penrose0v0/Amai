@@ -1,5 +1,5 @@
 // Package privacy 是 L0–L3 隐私分类：分类标准（p6）与提示词、分类器契约与基于 llm.Model 的实现、
-// 按记忆模型配置选择分类器的工厂，以及按需分类的服务（Host 里唯一的一个实例）。
+// 按记忆模型配置选择分类器的工厂，以及按需分类的服务（Hub 里唯一的一个实例）。
 //
 // 对应 Swift 的 Sources/AmaiPrivacy 与 Sources/AmaiCore/PrivacyTopicExamples.swift。
 //

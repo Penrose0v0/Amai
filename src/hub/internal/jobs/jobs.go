@@ -1,4 +1,4 @@
-// Package jobs 是 Host 的后台周期任务调度器：保留期限清理、图像清扫、定时导出、完整性检查、定时备份等
+// Package jobs 是 Hub 的后台周期任务调度器：保留期限清理、图像清扫、定时导出、完整性检查、定时备份等
 // （docs/host-client-architecture.md §7.5、§11.2）。
 //
 // 刻意做得很小：

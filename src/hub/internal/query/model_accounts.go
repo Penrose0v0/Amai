@@ -21,8 +21,8 @@ import (
 
 // modelAccountService 是记忆模型来源的账户与检测（ModelAccountService）。全部方法只有 owner 能调用。
 //
-// 这些都在 Host 所在的机器上进行：ChatGPT 的令牌在 Host 的凭据存储里（与记忆生成、助手、按需分类共用的唯一会话），
-// Claude Code 在 Host 所在机器上查找，测试连接从 Host 发出。日志只有方法名与错误类别。
+// 这些都在 Hub 所在的机器上进行：ChatGPT 的令牌在 Hub 的凭据存储里（与记忆生成、助手、按需分类共用的唯一会话），
+// Claude Code 在 Hub 所在机器上查找，测试连接从 Hub 发出。日志只有方法名与错误类别。
 type modelAccountService struct{ *server }
 
 // defaultSignInTimeout 与 Swift 的 ChatGPTSession.signIn 相同。
@@ -40,10 +40,10 @@ func accountToProto(status chatgptplan.Status) *amaiv1.ChatGPTAccount {
 	}
 }
 
-// chatGPTSession 是 Host 里唯一的 ChatGPT 会话；没有时 UNAVAILABLE。
+// chatGPTSession 是 Hub 里唯一的 ChatGPT 会话；没有时 UNAVAILABLE。
 func (s modelAccountService) chatGPTSession() (*chatgptplan.Session, error) {
 	if s.chatgpt == nil {
-		return nil, connect.NewError(connect.CodeUnavailable, errors.New("ChatGPT sign-in is not available on this host"))
+		return nil, connect.NewError(connect.CodeUnavailable, errors.New("ChatGPT sign-in is not available on this hub"))
 	}
 	return s.chatgpt, nil
 }
@@ -119,7 +119,7 @@ func (s modelAccountService) GetChatGPTAccount(
 	}), nil
 }
 
-// SignInChatGPT：回调监听开在 Host 所在机器的 127.0.0.1 上（SIWC 要求浏览器回调到 127.0.0.1），所以只在 Client 与 Host
+// SignInChatGPT：回调监听开在 Hub 所在机器的 127.0.0.1 上（SIWC 要求浏览器回调到 127.0.0.1），所以只在 Node 与 Hub
 // 同机时可用。流的第一条是授权页地址，最后一条是登录后的状态。客户端断开即放弃（监听随之关闭）。
 func (s modelAccountService) SignInChatGPT(
 	ctx context.Context, req *connect.Request[amaiv1.SignInChatGPTRequest], stream *connect.ServerStream[amaiv1.SignInChatGPTResponse],
@@ -141,7 +141,7 @@ func (s modelAccountService) SignInChatGPT(
 	loopback, err := chatgptplan.ListenLoopback(config.PreferredPort, config.CallbackPath)
 	if err != nil {
 		s.log.Warn("query: chatgpt sign-in could not listen for the callback", "error_type", errorType(err))
-		return connect.NewError(connect.CodeUnavailable, errors.New("the sign-in callback port could not be opened on the host"))
+		return connect.NewError(connect.CodeUnavailable, errors.New("the sign-in callback port could not be opened on the hub"))
 	}
 	defer loopback.Close()
 	start, err := session.BeginSignIn(loopback.RedirectURI())
@@ -260,7 +260,7 @@ func (s modelAccountService) DetectClaudeCode(
 	}}}), nil
 }
 
-// keyOverride 是只有一个 API Key 的凭据存储：测试连接用设置页里还没保存的输入，不写进 Host 的凭据存储。
+// keyOverride 是只有一个 API Key 的凭据存储：测试连接用设置页里还没保存的输入，不写进 Hub 的凭据存储。
 type keyOverride struct {
 	secrets.Store
 	name, key string

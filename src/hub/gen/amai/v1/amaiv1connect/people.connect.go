@@ -136,8 +136,8 @@ type PeopleServiceClient interface {
 	UndoPersonMerge(context.Context, *connect.Request[v1.UndoPersonMergeRequest]) (*connect.Response[v1.UndoPersonMergeResponse], error)
 	// owner：否决一条合并建议（之后不再提出同一对）。不存在或不是待确认的建议时 NOT_FOUND。对应 rejectMerge。
 	RejectPersonMerge(context.Context, *connect.Request[v1.RejectPersonMergeRequest]) (*connect.Response[v1.RejectPersonMergeResponse], error)
-	// owner：让记忆生成的模型读一遍已有的记忆、识别其中的人物并建立关联。可能运行数分钟；Client 取消请求即放弃等待
-	// （已关联的部分保留）。Host 没有接入记忆生成时 UNIMPLEMENTED。对应 identify（App 的 identifyPeople）。
+	// owner：让记忆生成的模型读一遍已有的记忆、识别其中的人物并建立关联。可能运行数分钟；Node 取消请求即放弃等待
+	// （已关联的部分保留）。Hub 没有接入记忆生成时 UNIMPLEMENTED。对应 identify（App 的 identifyPeople）。
 	IdentifyPeople(context.Context, *connect.Request[v1.IdentifyPeopleRequest]) (*connect.Response[v1.IdentifyPeopleResponse], error)
 }
 
@@ -441,8 +441,8 @@ type PeopleServiceHandler interface {
 	UndoPersonMerge(context.Context, *connect.Request[v1.UndoPersonMergeRequest]) (*connect.Response[v1.UndoPersonMergeResponse], error)
 	// owner：否决一条合并建议（之后不再提出同一对）。不存在或不是待确认的建议时 NOT_FOUND。对应 rejectMerge。
 	RejectPersonMerge(context.Context, *connect.Request[v1.RejectPersonMergeRequest]) (*connect.Response[v1.RejectPersonMergeResponse], error)
-	// owner：让记忆生成的模型读一遍已有的记忆、识别其中的人物并建立关联。可能运行数分钟；Client 取消请求即放弃等待
-	// （已关联的部分保留）。Host 没有接入记忆生成时 UNIMPLEMENTED。对应 identify（App 的 identifyPeople）。
+	// owner：让记忆生成的模型读一遍已有的记忆、识别其中的人物并建立关联。可能运行数分钟；Node 取消请求即放弃等待
+	// （已关联的部分保留）。Hub 没有接入记忆生成时 UNIMPLEMENTED。对应 identify（App 的 identifyPeople）。
 	IdentifyPeople(context.Context, *connect.Request[v1.IdentifyPeopleRequest]) (*connect.Response[v1.IdentifyPeopleResponse], error)
 }
 

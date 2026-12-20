@@ -45,8 +45,8 @@ const (
 
 // StatusServiceClient is a client for the amai.v1.StatusService service.
 type StatusServiceClient interface {
-	// Host 能给出的运行状态：记忆生成、隐私分类、各设备的同步状态、最近的错误类别、设置版本号。
-	// 采集是否在运行是设备本机的状态，由各 Client 自己显示；这里只有 Host 看到的每台设备最近一次联系的时间。
+	// Hub 能给出的运行状态：记忆生成、隐私分类、各设备的同步状态、最近的错误类别、设置版本号。
+	// 采集是否在运行是设备本机的状态，由各 Node 自己显示；这里只有 Hub 看到的每台设备最近一次联系的时间。
 	GetStatus(context.Context, *connect.Request[v1.GetStatusRequest]) (*connect.Response[v1.GetStatusResponse], error)
 	// 游标之后的变更，按序号。游标为空时从当前位置开始（返回空列表与当前游标）。游标写错时 INVALID_ARGUMENT。
 	ListChanges(context.Context, *connect.Request[v1.ListChangesRequest]) (*connect.Response[v1.ListChangesResponse], error)
@@ -110,8 +110,8 @@ func (c *statusServiceClient) WatchChanges(ctx context.Context, req *connect.Req
 
 // StatusServiceHandler is an implementation of the amai.v1.StatusService service.
 type StatusServiceHandler interface {
-	// Host 能给出的运行状态：记忆生成、隐私分类、各设备的同步状态、最近的错误类别、设置版本号。
-	// 采集是否在运行是设备本机的状态，由各 Client 自己显示；这里只有 Host 看到的每台设备最近一次联系的时间。
+	// Hub 能给出的运行状态：记忆生成、隐私分类、各设备的同步状态、最近的错误类别、设置版本号。
+	// 采集是否在运行是设备本机的状态，由各 Node 自己显示；这里只有 Hub 看到的每台设备最近一次联系的时间。
 	GetStatus(context.Context, *connect.Request[v1.GetStatusRequest]) (*connect.Response[v1.GetStatusResponse], error)
 	// 游标之后的变更，按序号。游标为空时从当前位置开始（返回空列表与当前游标）。游标写错时 INVALID_ARGUMENT。
 	ListChanges(context.Context, *connect.Request[v1.ListChangesRequest]) (*connect.Response[v1.ListChangesResponse], error)

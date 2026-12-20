@@ -6,5 +6,5 @@ import "errors"
 // FileName 是锁文件在数据目录里的名字。
 const FileName = "host.lock"
 
-// ErrHeld：另一个进程正持有这把锁（Host 正在运行，或者正在接管、回滚）。
+// ErrHeld：另一个进程正持有这把锁（Hub 正在运行，或者正在接管、回滚）。
 var ErrHeld = errors.New("dirlock: another process holds the data directory lock")

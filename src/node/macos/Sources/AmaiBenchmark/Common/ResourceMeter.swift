@@ -5,7 +5,7 @@ import Foundation
 /// 进程外的消耗（Claude Code 的子进程、云端模型）不在其中，单独说明。
 ///
 /// 这些字段量的是**评测进程自己**（感知在这个进程里）。被测系统在另一个进程里，
-/// 它那一侧的读数在 `host` 里，两个进程合起来的内存在 `combined…` 里。
+/// 它那一侧的读数在 `hub` 里，两个进程合起来的内存在 `combined…` 里。
 public struct StageResources: Codable, Sendable, Equatable {
     public var stage: String
     public var wallSeconds: Double
@@ -21,34 +21,40 @@ public struct StageResources: Codable, Sendable, Equatable {
     public var peakFootprintMB: Double
     /// 这一阶段处理的内容时长（场景里的秒数），用来换算"每小时活动"的消耗。
     public var contentSeconds: Double?
-    /// 被测系统所在进程（Host）的读数；被测系统与评测在同一个进程里时为 nil。
-    public var host: HostResources? = nil
+    /// 被测系统所在进程（Hub）的读数；被测系统与评测在同一个进程里时为 nil。
+    public var hub: HubResources? = nil
+
+    /// 结果文件里这一项的键仍是 `host`（改名之前的运行结果与基线照常可比）。
+    enum CodingKeys: String, CodingKey {
+        case stage, wallSeconds, cpuSeconds, childCpuSeconds, energyJoules, gpuSeconds, averageFootprintMB, peakFootprintMB, contentSeconds
+        case hub = "host"
+    }
 }
 
 /// 被测系统所在进程（可以不止一个）在一个阶段里的消耗。
-public struct HostResources: Codable, Sendable, Equatable {
-    /// 各 Host 进程的用户态 + 内核态 CPU 时间之和（评测从外面读 `proc_pid_rusage`）。
+public struct HubResources: Codable, Sendable, Equatable {
+    /// 各 Hub 进程的用户态 + 内核态 CPU 时间之和（评测从外面读 `proc_pid_rusage`）。
     public var cpuSeconds: Double
-    /// Host 自己报告的、这一阶段内结束的子进程的 CPU 时间（评测进程读不到别的进程的子进程）；不上报时为 nil。
+    /// Hub 自己报告的、这一阶段内结束的子进程的 CPU 时间（评测进程读不到别的进程的子进程）；不上报时为 nil。
     public var childCpuSeconds: Double?
     public var energyJoules: Double?
-    /// 各 Host 进程 phys_footprint 之和的平均与峰值。
+    /// 各 Hub 进程 phys_footprint 之和的平均与峰值。
     public var averageFootprintMB: Double
     public var peakFootprintMB: Double
-    /// 同一采样时刻评测进程与各 Host 进程 phys_footprint 之和的平均与峰值。两边的峰值不同时出现，不能把两个峰值相加。
+    /// 同一采样时刻评测进程与各 Hub 进程 phys_footprint 之和的平均与峰值。两边的峰值不同时出现，不能把两个峰值相加。
     public var combinedAverageFootprintMB: Double
     public var combinedPeakFootprintMB: Double
 }
 
 /// 阶段起止时从被测系统取到的东西：它所在的进程，以及它自己报告的累计读数。
-struct HostProbe: Sendable {
+struct HubProbe: Sendable {
     var pids: [Int32]
     var reading: SUTResourceReading?
 
-    /// 被测系统在别的进程里时取一次；在本进程里（没有 Host 进程）时为 nil，评测不做任何额外的读取。
-    static func take(_ sut: any SystemUnderTest, pids: [Int32]) async -> HostProbe? {
+    /// 被测系统在别的进程里时取一次；在本进程里（没有 Hub 进程）时为 nil，评测不做任何额外的读取。
+    static func take(_ sut: any SystemUnderTest, pids: [Int32]) async -> HubProbe? {
         guard !pids.isEmpty else { return nil }
-        return HostProbe(pids: pids, reading: await sut.resourceReading())
+        return HubProbe(pids: pids, reading: await sut.resourceReading())
     }
 }
 
@@ -71,12 +77,12 @@ final class ResourceMeter: @unchecked Sendable {
 
     private let stage: String
     private let begin: Snapshot
-    private let host: HostProbe?
-    private let hostBegin: [ProcessReading?]
+    private let hub: HubProbe?
+    private let hubBegin: [ProcessReading?]
     private let lock = NSLock()
     private var samples: [UInt64] = []
-    /// 与 `samples` 同一时刻的各 Host 进程 phys_footprint 之和。
-    private var hostSamples: [UInt64] = []
+    /// 与 `samples` 同一时刻的各 Hub 进程 phys_footprint 之和。
+    private var hubSamples: [UInt64] = []
     private var sampler: Task<Void, Never>?
 
     private static let timebase: mach_timebase_info_data_t = {
@@ -85,12 +91,12 @@ final class ResourceMeter: @unchecked Sendable {
         return info
     }()
 
-    /// - Parameter host: 被测系统所在的进程（`HostProbe.take`）；被测系统在本进程里时为 nil。
-    init(_ stage: String, host: HostProbe? = nil) {
+    /// - Parameter hub: 被测系统所在的进程（`HubProbe.take`）；被测系统在本进程里时为 nil。
+    init(_ stage: String, hub: HubProbe? = nil) {
         self.stage = stage
-        self.host = host
+        self.hub = hub
         begin = Self.snapshot()
-        hostBegin = (host?.pids ?? []).map(Self.reading(of:))
+        hubBegin = (hub?.pids ?? []).map(Self.reading(of:))
         record()
         sampler = Task.detached { [weak self] in
             while !Task.isCancelled {
@@ -102,9 +108,9 @@ final class ResourceMeter: @unchecked Sendable {
 
     private func record() {
         let now = Self.footprint()
-        if let host {
-            let other = host.pids.reduce(UInt64(0)) { $0 + (Self.reading(of: $1)?.footprint ?? 0) }
-            lock.withLock { samples.append(now); hostSamples.append(other) }
+        if let hub {
+            let other = hub.pids.reduce(UInt64(0)) { $0 + (Self.reading(of: $1)?.footprint ?? 0) }
+            lock.withLock { samples.append(now); hubSamples.append(other) }
         } else {
             lock.withLock { samples.append(now) }
         }
@@ -155,13 +161,13 @@ final class ResourceMeter: @unchecked Sendable {
         )
     }
 
-    /// - Parameter host: 阶段结束时再取的一次（`HostProbe.take`），用来算 Host 自己报告的子进程 CPU 的差。
-    func stop(contentSeconds: Double? = nil, host end: HostProbe? = nil) -> StageResources {
+    /// - Parameter hub: 阶段结束时再取的一次（`HubProbe.take`），用来算 Hub 自己报告的子进程 CPU 的差。
+    func stop(contentSeconds: Double? = nil, hub end: HubProbe? = nil) -> StageResources {
         sampler?.cancel()
         record()
         let endSnapshot = Self.snapshot()
-        let hostEnd = (host?.pids ?? []).map(Self.reading(of:))
-        let (all, others) = lock.withLock { (samples, hostSamples) }
+        let hubEnd = (hub?.pids ?? []).map(Self.reading(of:))
+        let (all, others) = lock.withLock { (samples, hubSamples) }
         let mb = all.map { Double($0) / 1_048_576 }
         let energy = endSnapshot.energyNanojoules >= begin.energyNanojoules ? Double(endSnapshot.energyNanojoules - begin.energyNanojoules) / 1e9 : nil
         let gpu = Double(endSnapshot.gpuNanos &- begin.gpuNanos) / 1e9
@@ -174,18 +180,18 @@ final class ResourceMeter: @unchecked Sendable {
             averageFootprintMB: mb.isEmpty ? 0 : mb.reduce(0, +) / Double(mb.count), peakFootprintMB: mb.max() ?? 0,
             contentSeconds: contentSeconds
         )
-        if let host {
+        if let hub {
             // 起止都读得到的进程才计入（阶段中途退出的进程读不到结束时的累计值）。
             var cpu = 0.0, joules = 0.0
-            for (a, b) in zip(hostBegin, hostEnd) {
+            for (a, b) in zip(hubBegin, hubEnd) {
                 guard let a, let b else { continue }
                 cpu += Double(b.cpuNanos &- a.cpuNanos) / 1e9
                 if b.energyNanojoules >= a.energyNanojoules { joules += Double(b.energyNanojoules - a.energyNanojoules) / 1e9 }
             }
             let otherMB = others.map { Double($0) / 1_048_576 }
             let combined = zip(mb, otherMB).map { $0 + $1 }
-            let child: Double? = if let a = host.reading, let b = end?.reading { max(0, b.childCpuSeconds - a.childCpuSeconds) } else { nil }
-            out.host = HostResources(
+            let child: Double? = if let a = hub.reading, let b = end?.reading { max(0, b.childCpuSeconds - a.childCpuSeconds) } else { nil }
+            out.hub = HubResources(
                 cpuSeconds: cpu, childCpuSeconds: child, energyJoules: joules > 0 ? joules : nil,
                 averageFootprintMB: otherMB.isEmpty ? 0 : otherMB.reduce(0, +) / Double(otherMB.count), peakFootprintMB: otherMB.max() ?? 0,
                 combinedAverageFootprintMB: combined.isEmpty ? 0 : combined.reduce(0, +) / Double(combined.count), combinedPeakFootprintMB: combined.max() ?? 0

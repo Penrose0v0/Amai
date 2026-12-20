@@ -263,9 +263,9 @@ public enum MetricCatalog {
         definition: "阶段运行期间进程 phys_footprint 的最大值。",
         formula: "max(phys_footprint)", unit: .megabytes, direction: .lowerIsBetter, modules: [.system], gt: .measured,
         provenance: "迁移：<suite>.resources.peakFootprintMB、E17 peak")
-    // 按进程分列的读数（2026-12-15 新增，Host–Client 重构）：上面四个指标量的是评测进程这一个进程。
-    // 被测系统搬到独立的 Host 进程之后，一个阶段的消耗分在两个进程里；这几个指标把 Client（评测进程，感知在其中）、
-    // Host（被测系统所在的进程）与两者合计分开报告。没有 Host 进程的读数时（例如只测感知），Host 一项记为不适用。
+    // 按进程分列的读数（2026-12-15 新增，Host–Node 重构）：上面四个指标量的是评测进程这一个进程。
+    // 被测系统搬到独立的 Hub 进程之后，一个阶段的消耗分在两个进程里；这几个指标把 Node（评测进程，感知在其中）、
+    // Hub（被测系统所在的进程）与两者合计分开报告。没有 Hub 进程的读数时（例如只测感知），Hub 一项记为不适用。
     public static let processCpuSeconds = MetricSpec(
         "process_cpu_time", .compute, "CPU 时间（按进程）",
         definition: "处理每小时屏幕活动消耗的 CPU 时间（用户态 + 内核态），按阶段、按进程分别给出：Client 是评测进程自己（感知在其中）；Host 是被测系统所在的进程，含它报告的已结束子进程；合计是两者之和再加上评测进程已结束的子进程。",

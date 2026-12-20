@@ -46,11 +46,11 @@ func TestStoreSchema_UnreadableDatabaseIsKeptNotRecreated(t *testing.T) {
 // 已发布的迁移不得改名或重排；新增只能追加在末尾。
 func TestStoreSchema_MigrationsAreAppendOnly(t *testing.T) {
 	equal(t, "first GRDB migration", grdbMigrationNames[0], "v1-observations")
-	equal(t, "first host migration", migrations[0].name, "baseline-v7-grdb")
-	equal(t, "second host migration", migrations[1].name, "devices-sync")
-	equal(t, "third host migration", migrations[2].name, "device-keys-content-refs")
-	equal(t, "fourth host migration", migrations[3].name, "mcp-tokens")
-	equal(t, "fifth host migration", migrations[4].name, "changes-settings")
+	equal(t, "first hub migration", migrations[0].name, "baseline-v7-grdb")
+	equal(t, "second hub migration", migrations[1].name, "devices-sync")
+	equal(t, "third hub migration", migrations[2].name, "device-keys-content-refs")
+	equal(t, "fourth hub migration", migrations[3].name, "mcp-tokens")
+	equal(t, "fifth hub migration", migrations[4].name, "changes-settings")
 	for i, m := range migrations {
 		equal(t, "migration version", m.version, i+1)
 	}
@@ -430,18 +430,18 @@ func TestAdoption_OtherMigrationSetsAreRefusedAndTheFileIsKept(t *testing.T) {
 			check, err := sql.Open("sqlite", "file:"+file+"?mode=ro")
 			noError(t, err)
 			defer check.Close()
-			var hostTables, captures int
-			noError(t, check.QueryRow("SELECT COUNT(*) FROM sqlite_master WHERE name IN ('host_migration', 'device')").Scan(&hostTables))
+			var hubTables, captures int
+			noError(t, check.QueryRow("SELECT COUNT(*) FROM sqlite_master WHERE name IN ('host_migration', 'device')").Scan(&hubTables))
 			noError(t, check.QueryRow("SELECT COUNT(*) FROM capture").Scan(&captures))
-			equal(t, "host tables", hostTables, 0)
+			equal(t, "hub tables", hubTables, 0)
 			equal(t, "captures", captures, 40)
 			noError(t, check.Close())
 		})
 	}
 }
 
-// 不认识的数据库（有表，但既不是 Host 建的也不是 GRDB 建的）与来自更新版本 Host 的数据库同样拒绝。
-func TestAdoption_UnknownDatabasesAndNewerHostsAreRefused(t *testing.T) {
+// 不认识的数据库（有表，但既不是 Hub 建的也不是 GRDB 建的）与来自更新版本 Hub 的数据库同样拒绝。
+func TestAdoption_UnknownDatabasesAndNewerHubsAreRefused(t *testing.T) {
 	t.Run("foreign database", func(t *testing.T) {
 		dir := t.TempDir()
 		db, err := sql.Open("sqlite", "file:"+filepath.Join(dir, DatabaseFileName))
@@ -451,7 +451,7 @@ func TestAdoption_UnknownDatabasesAndNewerHostsAreRefused(t *testing.T) {
 		_, err = Open(ctxBg, dir, testOptions())
 		expectError(t, err, domain.ErrUnusable)
 	})
-	t.Run("newer host", func(t *testing.T) {
+	t.Run("newer hub", func(t *testing.T) {
 		dir := t.TempDir()
 		s := openStoreAt(t, dir)
 		mustWrite(t, s, capture(0))

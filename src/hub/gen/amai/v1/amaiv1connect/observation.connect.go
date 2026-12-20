@@ -83,7 +83,7 @@ type ObservationServiceClient interface {
 	PreviewErase(context.Context, *connect.Request[v1.PreviewEraseRequest]) (*connect.Response[v1.PreviewEraseResponse], error)
 	// owner：删除时间段内的全部感知数据（两端都含），写墓碑并联动删除只以它们为证据的派生内容。不可恢复。
 	// 墓碑会下发给每台设备（ADR-0021 第 6 条）。被删内容的残留没能清掉时返回 INTERNAL（数据行已删除）。
-	// 对应 erase(from:to:)（App 的 eraseEverything 的 Host 部分）。
+	// 对应 erase(from:to:)（App 的 eraseEverything 的 Hub 部分）。
 	EraseRange(context.Context, *connect.Request[v1.EraseRangeRequest]) (*connect.Response[v1.EraseRangeResponse], error)
 }
 
@@ -234,7 +234,7 @@ type ObservationServiceHandler interface {
 	PreviewErase(context.Context, *connect.Request[v1.PreviewEraseRequest]) (*connect.Response[v1.PreviewEraseResponse], error)
 	// owner：删除时间段内的全部感知数据（两端都含），写墓碑并联动删除只以它们为证据的派生内容。不可恢复。
 	// 墓碑会下发给每台设备（ADR-0021 第 6 条）。被删内容的残留没能清掉时返回 INTERNAL（数据行已删除）。
-	// 对应 erase(from:to:)（App 的 eraseEverything 的 Host 部分）。
+	// 对应 erase(from:to:)（App 的 eraseEverything 的 Hub 部分）。
 	EraseRange(context.Context, *connect.Request[v1.EraseRangeRequest]) (*connect.Response[v1.EraseRangeResponse], error)
 }
 

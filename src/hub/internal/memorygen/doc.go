@@ -11,7 +11,7 @@
 //   - 提示词：prompts.go。
 //   - 一次运行：Task（task.go）；无模型时的占位时间线：FallbackTimeline（fallback.go）；调度：Scheduler（scheduler*.go）；
 //     按模型配置选执行器：EngineFactory（engine.go）。
-//   - 按 Host–Client 架构重新设计、与 Swift 有差别的部分（各自在文件开头写明 Swift 怎样 / Go 怎样 / 差别）：
+//   - 按 Hub–Node 架构重新设计、与 Swift 有差别的部分（各自在文件开头写明 Swift 怎样 / Go 怎样 / 差别）：
 //     入库水位（scheduler_watermark.go）、晚到数据的补做（scheduler_regen.go，临时行为）、能否做重活（scheduler_gate.go）、
 //     系统睡眠的检测（scheduler_sleep*.go）、失败退避的持久化（scheduler_backoff.go）、"一天"的时区与互斥（scheduler.go）。
 //

@@ -19,7 +19,7 @@ import (
 	"github.com/Penrose0v0/Amai/src/hub/internal/store"
 )
 
-// unredactedSecret 是一段会被凭据脱敏规则命中的合成字符串（封装有缺陷的 Client 才会把它原样送来）。
+// unredactedSecret 是一段会被凭据脱敏规则命中的合成字符串（封装有缺陷的 Node 才会把它原样送来）。
 const unredactedSecret = "sk-ant-api03-CANARYZx9Kq2LmN8vB4tRw7YpD3s"
 
 func plain(n int, lines ...string) *amaiv1.SealedBatch {
@@ -274,15 +274,15 @@ func TestValidation_RequestLevelLimits(t *testing.T) {
 	}
 }
 
-// MARK: 规则版本与 Host 的复检
+// MARK: 规则版本与 Hub 的复检
 
-func TestRuleVersions_NewerL4RulesWaitForAHostUpgrade(t *testing.T) {
+func TestRuleVersions_NewerL4RulesWaitForAHubUpgrade(t *testing.T) {
 	h := newHarness(t)
 	ctx := h.device("dev-a")
 	batch := plain(1)
 	batch.L4RulesVersion = "rules-99"
 	result := h.one(ctx, "s1", it.Record(1, batch))
-	expectDisposition(t, result, dRetry, reasonHostUpgradeRequired)
+	expectDisposition(t, result, dRetry, reasonHubUpgradeRequired)
 	if result.GetRetryAfterSeconds() <= 0 {
 		t.Fatal("no retry hint")
 	}
@@ -294,7 +294,7 @@ func TestRuleVersions_NewerL4RulesWaitForAHostUpgrade(t *testing.T) {
 	if h.observation(it.SurfaceID(1, 0)) != nil {
 		t.Fatal("a batch sealed with newer L4 rules was stored")
 	}
-	// 较旧的 L4 规则版本：接受（Host 用自己的规则复检，存量重检会补上）。
+	// 较旧的 L4 规则版本：接受（Hub 用自己的规则复检，存量重检会补上）。
 	older := plain(3)
 	older.L4RulesVersion = "rules-1"
 	expectDisposition(t, h.one(ctx, "s1", it.Record(3, older)), dStored, "")
@@ -325,8 +325,8 @@ func TestRuleVersions_ContentWithoutAnL4CheckIsStoredAsL4(t *testing.T) {
 	}
 }
 
-// 设备标了 L4 的块按 L4 保存；设备没标而 Host 的规则判为 L4 的也按 L4 保存（存储层的复检）。
-func TestRuleVersions_L4FlagsAndTheHostRecheck(t *testing.T) {
+// 设备标了 L4 的块按 L4 保存；设备没标而 Hub 的规则判为 L4 的也按 L4 保存（存储层的复检）。
+func TestRuleVersions_L4FlagsAndTheHubRecheck(t *testing.T) {
 	h := newHarness(t)
 	ctx := h.device("dev-a")
 	batch := it.Batch(1, 10, it.SurfaceSpec{Title: "设置", Lines: []string{"普通的一行", "设备判为敏感的一行", "password: hidden"}, L4Lines: []int{1}})
@@ -344,7 +344,7 @@ func TestRuleVersions_L4FlagsAndTheHostRecheck(t *testing.T) {
 	}
 }
 
-// Client 的封装有缺陷，批次里还带着未脱敏的凭据：用脱敏后的结果入库，计数上报，不原样保存。
+// Node 的封装有缺陷，批次里还带着未脱敏的凭据：用脱敏后的结果入库，计数上报，不原样保存。
 func TestReseal_UnredactedCredentialsNeverReachTheStore(t *testing.T) {
 	h := newHarness(t)
 	ctx := h.device("dev-a")
@@ -579,7 +579,7 @@ func TestImages_AnInterruptedAttachIsFinishedByTheResend(t *testing.T) {
 		}
 		return noFault
 	})
-	expectDisposition(t, h.one(ctx, "s1", batch()), dRetry, reasonHostUnavailable)
+	expectDisposition(t, h.one(ctx, "s1", batch()), dRetry, reasonHubUnavailable)
 	if h.observation(it.SurfaceID(1, 0)) == nil {
 		t.Fatal("the text was not written")
 	}
@@ -730,7 +730,7 @@ func TestContentRefs_UnknownHashesAskForAnInlineResend(t *testing.T) {
 	hash := it.TextContentHash(original.Surfaces[0].Text.Blocks)
 	expectDisposition(t, h.one(ctxA, "sa", it.Record(1, original)), dStored, "")
 
-	// Host 没见过的哈希。
+	// Hub 没见过的哈希。
 	unknown := strings.Repeat("ab", 16)
 	result := h.one(ctxA, "sa", it.Record(2, it.Batch(2, 20, it.SurfaceSpec{TextRef: unknown})))
 	expectDisposition(t, result, dRetry, reasonUnknownContent)
@@ -1045,7 +1045,7 @@ func TestDeferred_ACompletionWithoutRuleVersionsIsStoredAsL4(t *testing.T) {
 	check(it.SurfaceID(1, 0), "没有声明版本的一行", true)
 	check(it.SurfaceID(2, 0), "声明了版本的一行", false)
 
-	// 只声明了 L4 版本、而且比 Host 认识的新：稍后重试（提示升级 Host）。
+	// 只声明了 L4 版本、而且比 Hub 认识的新：稍后重试（提示升级 Hub）。
 	newer := it.CompletionRecord(5, it.SurfaceID(2, 0), []string{"x"}, nil)
 	newer.GetRecognition().RedactionVersion = 0
 	newer.GetRecognition().L4RulesVersion = "rules-999"

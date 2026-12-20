@@ -14,7 +14,7 @@ option go_package = "github.com/Penrose0v0/Amai/src/hub/gen/amai/v1;amaiv1";
 // 读取按主体过滤；写入只有 owner 能调用（PERMISSION_DENIED），写入一律记为用户本人。
 // 按标识读取时，不存在与无权读取都返回 NOT_FOUND。
 service ActivityService {
-  // 某一天（yyyy-MM-dd）的全部活动，顺序不限。Host 自己分页读完。对应 activities(day)。
+  // 某一天（yyyy-MM-dd）的全部活动，顺序不限。Hub 自己分页读完。对应 activities(day)。
   rpc ListDayActivities(ListDayActivitiesRequest) returns (ListDayActivitiesResponse);
   // 一条活动。对应 activity(id)。
   rpc GetActivity(GetActivityRequest) returns (GetActivityResponse);

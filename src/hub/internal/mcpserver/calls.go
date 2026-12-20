@@ -135,7 +135,7 @@ func (s *Server) callObservationTool(ctx context.Context, principal domain.Princ
 				query.To = &at
 			}
 		}
-		// 先找出这次检索可能交付的感知数据（用户本人的视角，只在 Host 里用，不交给客户端），把其中未分类的分好；
+		// 先找出这次检索可能交付的感知数据（用户本人的视角，只在 Hub 里用，不交给客户端），把其中未分类的分好；
 		// 再按这个客户端的权限检索。分类失败的内容保持未分类，权限检查不会交付它们。
 		granted, err := s.store.HasAccess(ctx, principal, domain.ScopeObservation)
 		if err != nil {
@@ -225,7 +225,7 @@ func blockResults(blocks []store.ObservationBlock) []object {
 // MARK: 记忆与活动（AmaiMCPServer+Database.swift:121-323）
 
 func (s *Server) callDatabaseMemoryTool(ctx context.Context, principal domain.Principal, name string, args arguments) (*mcp.CallToolResult, error) {
-	// 先把这次可能交付的派生数据里未分类的分好（用户本人视角，只在 Host 里用），再按客户端的权限读取。
+	// 先把这次可能交付的派生数据里未分类的分好（用户本人视角，只在 Hub 里用），再按客户端的权限读取。
 	s.classifyCandidates(ctx, principal, name, args)
 	switch name {
 	case "search_memory":

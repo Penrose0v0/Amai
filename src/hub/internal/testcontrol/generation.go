@@ -33,9 +33,9 @@ import (
 //	MemoryGenerationTask.run                            memorygen.Task.Run（DefaultTaskConfig）
 //	ReadClassificationBench.make                        readClassification：同一个记忆模型的分类器，单独一个分类服务
 //
-// 引擎的来源必须与进程内驱动相同：`claude-code:<模型>` 两边都是本机的 Claude Code CLI（Host 上是 agentmcp 的执行器，
+// 引擎的来源必须与进程内驱动相同：`claude-code:<模型>` 两边都是本机的 Claude Code CLI（Hub 上是 agentmcp 的执行器，
 // 内部 MCP 入口是回环 HTTP；Swift 经 mcp-relay 转接进程），访问主体都是 `claude-code`（评测写下的是这个名字的云端引擎授权，
-// 概览与检索也以它读）。Host 的正式装配给 Claude Code 的主体名是 `claude-code:<模型>`（随设置里的确认），这里按评测改回
+// 概览与检索也以它读）。Hub 的正式装配给 Claude Code 的主体名是 `claude-code:<模型>`（随设置里的确认），这里按评测改回
 // `claude-code`——只在测试构建里，正式构建的记忆生成不经过这里。
 //
 // 内置的本机模型（`mlx:<标签>`）已移除（docs/project-structure-plan.md §5），只接受 `claude-code:<模型>`。
@@ -136,7 +136,7 @@ func (s *service) engineExecutor(ctx context.Context, label string) (memorygen.E
 }
 
 // readClassification 是读后分类（App 的行为）：只有 Claude Code 引擎有合格的分类器，用同一个记忆模型。
-// 对应 ReadClassificationBench.make：分类器的云端主体写下授权，再单独建一个分类服务（不经 Host 的设置）。
+// 对应 ReadClassificationBench.make：分类器的云端主体写下授权，再单独建一个分类服务（不经 Hub 的设置）。
 // 分类器不可用时为 nil：模型改用 classify_content 定级（与 App 相同）。
 func (s *service) readClassification(ctx context.Context, label string) (*memorygen.ReadClassification, error) {
 	model, ok := strings.CutPrefix(label, "claude-code:")
@@ -153,13 +153,13 @@ func (s *service) readClassification(ctx context.Context, label string) (*memory
 	var made *memorygen.ReadClassification
 	if availability.Classifier != nil {
 		if availability.PrincipalName != "" {
-			if err := s.host.Store.AuthorizeCloudEngine(ctx, availability.PrincipalName, false, time.Now()); err != nil {
+			if err := s.hub.Store.AuthorizeCloudEngine(ctx, availability.PrincipalName, false, time.Now()); err != nil {
 				return nil, err
 			}
 		}
 		options := privacy.DefaultServiceOptions()
 		options.Logger = s.logger
-		service := privacy.NewService(s.host.Store, privacy.StoreDerived(s.host.Store), func(context.Context) privacy.Availability { return availability }, options)
+		service := privacy.NewService(s.hub.Store, privacy.StoreDerived(s.hub.Store), func(context.Context) privacy.Availability { return availability }, options)
 		classification := memorygen.ReadClassificationFromService(service)
 		made = &classification
 	}
@@ -294,7 +294,7 @@ func (s *service) RunGeneration(ctx context.Context, req *connect.Request[tcv1.R
 	}
 	run := s.generation.nextRun()
 	task := memorygen.Task{
-		Store:         s.host.Store,
+		Store:         s.hub.Store,
 		Executor:      tracingExecutor{Executor: engine.Executor, observe: s.generation.record(run)},
 		ModelFailures: engine.ModelFailures,
 		Language:      language,
@@ -326,7 +326,7 @@ func (s *service) RunGeneration(ctx context.Context, req *connect.Request[tcv1.R
 	record.Executor, record.Model = result.Executor, result.Model
 	// 被拒写入的原因：与进程内驱动相同，取这次运行的审计（含宿主拒绝、处理函数没有运行的那几次）。
 	record.RejectReasons = map[string]int32{}
-	if writes, err := s.host.Store.RunWrites(context.WithoutCancel(ctx), domain.Owner(), outcome.RunID); err == nil {
+	if writes, err := s.hub.Store.RunWrites(context.WithoutCancel(ctx), domain.Owner(), outcome.RunID); err == nil {
 		for _, write := range writes {
 			if write.Accepted {
 				continue

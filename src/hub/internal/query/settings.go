@@ -17,7 +17,7 @@ import (
 	"github.com/Penrose0v0/Amai/src/hub/internal/store"
 )
 
-// settingsService 是 Host 侧的设置（docs/host-client-architecture.md §5.7）。密钥只经 SetSecret 写入，读取只给掩码。
+// settingsService 是 Hub 侧的设置（docs/host-client-architecture.md §5.7）。密钥只经 SetSecret 写入，读取只给掩码。
 type settingsService struct{ *server }
 
 // memoryLanguages 与 Swift 的 MemoryLanguage.allCases 相同。
@@ -54,7 +54,7 @@ func (s settingsService) UpdateSettings(
 	if in == nil {
 		in = &amaiv1.HostSettings{}
 	}
-	snap, err := s.store.UpdateSettings(ctx, req.Msg.GetExpectedVersion(), func(h *store.HostSettings) error {
+	snap, err := s.store.UpdateSettings(ctx, req.Msg.GetExpectedVersion(), func(h *store.HubSettings) error {
 		for _, path := range paths {
 			if err := applySettingsField(h, in, path); err != nil {
 				return err
@@ -86,15 +86,15 @@ func embeddingStatus(e store.EmbeddingSettings) *amaiv1.EmbeddingStatus {
 	}
 }
 
-// assistantStatus 是助手此刻能不能用；Host 没有接入助手时为 nil（不设置）。
-func (s *server) assistantStatus(ctx context.Context, h store.HostSettings) *amaiv1.AssistantStatus {
+// assistantStatus 是助手此刻能不能用；Hub 没有接入助手时为 nil（不设置）。
+func (s *server) assistantStatus(ctx context.Context, h store.HubSettings) *amaiv1.AssistantStatus {
 	if s.assistant == nil {
 		return nil
 	}
 	return s.assistant(ctx, h)
 }
 
-// afterSettingsSaved 让云端引擎的授权与设置一致，并通知 Host 的其他部分（例如保留期限立即生效）。
+// afterSettingsSaved 让云端引擎的授权与设置一致，并通知 Hub 的其他部分（例如保留期限立即生效）。
 func (s *server) afterSettingsSaved(ctx context.Context, snap store.SettingsSnapshot) error {
 	if err := s.syncEngineGrant(ctx, snap.Settings); err != nil {
 		return s.fail("UpdateSettings", err)
@@ -108,7 +108,7 @@ func (s *server) afterSettingsSaved(ctx context.Context, snap store.SettingsSnap
 // syncEngineGrant 对应 Swift 的 MemoryGenerationEngineFactory.syncGrant / CloudEngineGrant.sync：
 // 只有记忆生成开启、当前来源是云端模型、并且用户确认过的引擎就是它时才授权，其余云端引擎的授权撤销。
 // 与设置的保存不在同一个事务里：中途失败时下一次保存会再同步一次，授权只会比设置更保守（撤销在授权之前）。
-func (s *server) syncEngineGrant(ctx context.Context, h store.HostSettings) error {
+func (s *server) syncEngineGrant(ctx context.Context, h store.HubSettings) error {
 	desired := ""
 	engine := memoryEngine(h)
 	if h.MemoryGenerationEnabled && engine.GetCloud() && engine.GetConfirmed() {
@@ -132,8 +132,8 @@ func (s *server) syncEngineGrant(ctx context.Context, h store.HostSettings) erro
 	return nil
 }
 
-// applySettingsField 把请求里一个字段的值写进设置。字段名是 HostSettings 的 proto 字段名。
-func applySettingsField(h *store.HostSettings, in *amaiv1.HostSettings, path string) error {
+// applySettingsField 把请求里一个字段的值写进设置。字段名是 HubSettings 的 proto 字段名。
+func applySettingsField(h *store.HubSettings, in *amaiv1.HostSettings, path string) error {
 	switch path {
 	case "memory_model":
 		config, err := modelFromProto(in.GetMemoryModel())
@@ -308,7 +308,7 @@ func intFrom32(v *int32) *int {
 }
 
 // modelConfiguration 解析设置里的模型配置；为空或解析不了时用缺省值（与 Swift 的容错解码相同）。
-func modelConfiguration(h store.HostSettings) modelconfig.Configuration {
+func modelConfiguration(h store.HubSettings) modelconfig.Configuration {
 	config := modelconfig.Default()
 	if len(h.MemoryModel) > 0 {
 		if err := json.Unmarshal(h.MemoryModel, &config); err != nil {
@@ -349,7 +349,7 @@ func assistantToProto(a store.AssistantSettings) *amaiv1.AssistantSettings {
 	return out
 }
 
-func (s *server) settingsToProto(h store.HostSettings) *amaiv1.HostSettings {
+func (s *server) settingsToProto(h store.HubSettings) *amaiv1.HostSettings {
 	out := settingsToProto(h)
 	policy := h.Backup.Resolve(s.backup.Policy)
 	out.Backup = &amaiv1.BackupSettings{
@@ -360,7 +360,7 @@ func (s *server) settingsToProto(h store.HostSettings) *amaiv1.HostSettings {
 }
 
 // settingsToProto 是契约里的设置，不含定时备份（它要用到启动配置，见 server.settingsToProto）。
-func settingsToProto(h store.HostSettings) *amaiv1.HostSettings {
+func settingsToProto(h store.HubSettings) *amaiv1.HostSettings {
 	config := modelConfiguration(h)
 	return &amaiv1.HostSettings{
 		MemoryModel:    modelToProto(config),
@@ -430,7 +430,7 @@ func enginePrincipalName(config modelconfig.Configuration) string {
 }
 
 // memoryEngine 是界面用的"当前的记忆生成引擎"。对应 AppModel.memoryEngineKind。
-func memoryEngine(h store.HostSettings) *amaiv1.MemoryEngine {
+func memoryEngine(h store.HubSettings) *amaiv1.MemoryEngine {
 	config := modelConfiguration(h)
 	if !config.IsCloud() {
 		return &amaiv1.MemoryEngine{}
@@ -452,7 +452,7 @@ var secretNames = map[amaiv1.SecretName]string{
 
 func (s settingsService) secretStore() (secrets.Store, error) {
 	if s.secrets == nil {
-		return nil, connect.NewError(connect.CodeUnavailable, errors.New("no secret store on this host"))
+		return nil, connect.NewError(connect.CodeUnavailable, errors.New("no secret store on this hub"))
 	}
 	return s.secrets, nil
 }

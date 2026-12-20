@@ -16,8 +16,8 @@ func TestRecall_PerPrincipalIndexFilesAreScrubbedAndReopened(t *testing.T) {
 	const canary = "CANARY-RECALL-7781"
 	dir := t.TempDir()
 	configure := func(c *Config) { c.DataDir, c.Jobs.Disabled = dir, true }
-	th := startHost(t, configure)
-	created, err := th.host.Store.CreateMemory(ctxBg, store.MemoryWrite{
+	th := startHub(t, configure)
+	created, err := th.hub.Store.CreateMemory(ctxBg, store.MemoryWrite{
 		Category: "work", Text: canary + " 迁移计划",
 		Privacy: store.FixedPrivacy(domain.PrivacyVerdict{Level: domain.Level(domain.Personal), Basis: domain.BasisRule("test")}),
 	}, nil, domain.AuthorImporter(), time.Now())
@@ -25,10 +25,10 @@ func TestRecall_PerPrincipalIndexFilesAreScrubbedAndReopened(t *testing.T) {
 		t.Fatal(err)
 	}
 	agent := domain.External("mcp:agent")
-	if err := th.host.Store.SetGrant(ctxBg, agent, domain.ScopeMemory("work"), domain.Personal, store.GrantOptions{}, time.Now()); err != nil {
+	if err := th.hub.Store.SetGrant(ctxBg, agent, domain.ScopeMemory("work"), domain.Personal, store.GrantOptions{}, time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	source, err := th.host.mcpRecall.source(ctxBg, agent)
+	source, err := th.hub.mcpRecall.source(ctxBg, agent)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -41,14 +41,14 @@ func TestRecall_PerPrincipalIndexFilesAreScrubbedAndReopened(t *testing.T) {
 		t.Fatal("the client's index does not hold the record")
 	}
 	// 同一份设置与授权：来源复用；授权变了重建。
-	if again, _ := th.host.mcpRecall.source(ctxBg, agent); again != source {
+	if again, _ := th.hub.mcpRecall.source(ctxBg, agent); again != source {
 		t.Fatal("the source was rebuilt without a change")
 	}
 
-	if _, err := th.host.Store.DeleteMemory(ctxBg, created.ID, domain.AuthorUser()); err != nil {
+	if _, err := th.hub.Store.DeleteMemory(ctxBg, created.ID, domain.AuthorUser()); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := th.host.scrubDeleted(ctxBg, false); err != nil {
+	if _, err := th.hub.scrubDeleted(ctxBg, false); err != nil {
 		t.Fatal(err)
 	}
 	if containsInFiles(t, file, canary) {
@@ -57,8 +57,8 @@ func TestRecall_PerPrincipalIndexFilesAreScrubbedAndReopened(t *testing.T) {
 
 	// 重启：已有的索引文件在启动时打开（删除后的清理覆盖它）。
 	shutdown(t, th)
-	th = startHost(t, configure)
-	if n := len(th.host.recalls.all()); n != 2 {
+	th = startHub(t, configure)
+	if n := len(th.hub.recalls.all()); n != 2 {
 		t.Fatalf("indexes after restart = %d", n)
 	}
 }

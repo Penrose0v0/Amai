@@ -3,12 +3,12 @@ import Foundation
 /// 这个进程属于哪一个 Amai 实例：正式安装（缺省）还是从仓库打包的开发变体（docs/switch-to-host.md「实例隔离」）。
 ///
 /// 两个实例可以同时装在一台 Mac 上。凡是两者可能共用的名字与路径——包标识符与偏好域、数据根目录、记忆目录、钥匙串服务名、
-/// Host 的钥匙串前缀、socket 的 /tmp 退路、日志 subsystem——都从这里推导，**正式变体的每一项与以前的硬编码值逐项相同**
+/// Hub 的钥匙串前缀、socket 的 /tmp 退路、日志 subsystem——都从这里推导，**正式变体的每一项与以前的硬编码值逐项相同**
 ///（`AmaiInstanceTests` 逐项核对），日常数据因此原样可用。
 ///
 /// 变体从哪里来（第一个给出合法值的为准）：
 /// 1. 本进程所在的 App 包的 Info.plist 里的 `AmaiInstanceVariant`（`scripts/bundle.sh` 写入；正式包没有这个键）。
-///    包里的辅助程序（`amai-mcp`、`amai-host`）在 `Contents/MacOS` 里，按自己的可执行文件路径（解析符号链接）找到同一份 Info.plist，
+///    包里的辅助程序（`amai-mcp`、`amai-hub`）在 `Contents/MacOS` 里，按自己的可执行文件路径（解析符号链接）找到同一份 Info.plist，
 ///    所以外部客户端直接启动的 `amai-mcp` 也属于它所在的包。
 /// 2. 环境变量 `AMAI_INSTANCE`（`official` / `dev`）：App 启动子进程时传下去；不在任何包里的命令行工具与测试也可以用它。
 /// 3. 都没有时是正式变体。
@@ -72,8 +72,8 @@ public struct AmaiInstance: Sendable, Equatable, CustomStringConvertible {
         applicationSupport.appendingPathComponent(supportDirectoryName, isDirectory: true)
     }
 
-    /// `hostLaunch` 为 `external`、又没有显式给出数据目录时 Host 数据目录的缺省（与 `amai-host serve` 的缺省同名）。
-    public var externalHostDirectoryName: String {
+    /// `hubLaunch` 为 `external`、又没有显式给出数据目录时 Hub 数据目录的缺省（与 `amai-hub serve` 的缺省同名）。
+    public var externalHubDirectoryName: String {
         switch variant {
         case .official: "Amai-Host"
         case .dev: "Amai-Dev-Host"
@@ -93,16 +93,16 @@ public struct AmaiInstance: Sendable, Equatable, CustomStringConvertible {
     /// App 的钥匙串条目的服务名前缀（`<前缀>.anthropic` 等，`KeychainStore`）。
     public var keychainServicePrefix: String { bundleIdentifier }
 
-    /// Go Host 的钥匙串服务名前缀（`amai-host serve` 的 `keyring_prefix`，缺省 `com.amai.host`）。
-    public var hostKeyringPrefix: String {
+    /// Go Hub 的钥匙串服务名前缀（`amai-hub serve` 的 `keyring_prefix`，缺省 `com.amai.host`）。
+    public var hubKeyringPrefix: String {
         switch variant {
         case .official: "com.amai.host"
         case .dev: "com.amai.host.dev"
         }
     }
 
-    /// App 连同机 Host 用的设备密钥的钥匙串服务名（账户是 socket 路径）。
-    public var hostDeviceKeyService: String {
+    /// App 连同机 Hub 用的设备密钥的钥匙串服务名（账户是 socket 路径）。
+    public var hubDeviceKeyService: String {
         switch variant {
         case .official: "Amai Host Client"
         case .dev: "Amai Dev Host Client"

@@ -7,7 +7,7 @@ import Foundation
 /// 等待被取消时任务会提前恢复，但那个计时器以及它持有的任务存储要到原定的时限才释放（Swift 6.4 实测：
 /// 4 万次"操作先完成、取消 sleep"之后多出约 4 万个 `dispatch_source_t` 与 `Task stack`，phys_footprint +27 MB，
 /// 时限 24 小时就留 24 小时；见 docs/audits/2026-12-16-memory-footprint.md §2.2、§9）。调用频繁、时限长的地方
-/// （Host 协议客户端每次调用一个时限）因此会积累内存。这里的计时器是 `DispatchSourceTimer`，`cancel()` 之后立即释放。
+/// （Hub 协议客户端每次调用一个时限）因此会积累内存。这里的计时器是 `DispatchSourceTimer`，`cancel()` 之后立即释放。
 public enum Deadline {
     /// 在 `seconds` 内完成 `operation`；到时取消它，等它返回之后抛出 `timeoutError()`。
     /// 调用方的 Task 被取消时一并取消 `operation`（它抛出什么就原样抛出）。`operation` 在时限之前完成时返回它的结果，

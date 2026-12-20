@@ -150,15 +150,15 @@ final class ChatWindowController {
         onOpenSource: @escaping (MemorySource) -> Void,
         onOpenSettings: @escaping () -> Void
     ) -> NSView {
-        let host = NSHostingView(
+        let hub = NSHostingView(
             rootView: ChatView(viewModel: viewModel, onOpenSource: onOpenSource, onOpenSettings: onOpenSettings)
                 .followsInterfaceLanguage()
         )
         let content: NSView
         if #available(macOS 26.0, *) {
-            content = PanelGlass.glassCard(host)
+            content = PanelGlass.glassCard(hub)
         } else {
-            content = host
+            content = hub
         }
         // Lock the panel to a dark appearance. The glass surface is dark in both
         // system themes, so adaptive semantic text (.primary / .secondary) would

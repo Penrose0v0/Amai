@@ -69,7 +69,7 @@ public nonisolated enum Amai_V1_PersonMergeStatus: SwiftProtobuf.Enum, Swift.Cas
 
 }
 
-/// "识别人物"的结果。界面据此显示本地化的说明（Host 不返回界面文字）。
+/// "识别人物"的结果。界面据此显示本地化的说明（Hub 不返回界面文字）。
 public nonisolated enum Amai_V1_IdentifyPeopleResult: SwiftProtobuf.Enum, Swift.CaseIterable {
   public typealias RawValue = Int
   case unspecified // = 0

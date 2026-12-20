@@ -33,7 +33,7 @@ type DeviceIngestState struct {
 	// 它回答的是"这台设备的数据已经完整到了哪个时刻"：序号不大于水位的记录全部已有结论（ADR-0021 第 3 条），
 	// 发件流的序号按封装的先后分配，所以水位处的记录时间之前不会再有这个流的新数据（乱序到达的记录在水位之上，不计入）。
 	ConfirmedThrough *time.Time
-	// LastConfirmedAt：最近一次有新记录在这台设备的发件流里得到结论的 Host 时间（ingest_stream.updated_at 的最大值）；
+	// LastConfirmedAt：最近一次有新记录在这台设备的发件流里得到结论的 Hub 时间（ingest_stream.updated_at 的最大值）；
 	// 没有发件流时为 nil。重复重发已有结论的记录不更新它。
 	LastConfirmedAt *time.Time
 }
@@ -147,7 +147,7 @@ type PendingCoverage struct {
 //
 //   - **按实际覆盖的部分移除**。一次运行有上限（不跨天、最长两小时），范围可能更长：完全落在 [from, to) 里的移除；
 //     只有一头在里面的缩短；两头都在外面的拆成两段。没有被覆盖的部分留着，由后面的运行继续。
-//   - **运行开始之后才到达的数据不算被覆盖**。startedAt 是那次运行开始的 Host 时间；[from, to) 里 Host 接收时间
+//   - **运行开始之后才到达的数据不算被覆盖**。startedAt 是那次运行开始的 Hub 时间；[from, to) 里 Hub 接收时间
 //     （capture.received_at）不早于它的最早一条采集之后的部分，这次运行可能没有读到，仍然留着。
 //     事后识别的补写没有自己的接收时间，这里看不出来；调度器不在还有待事后识别的时间上启动补做（入库水位已经挡住）。
 //   - 只处理晚到数据的行；"重新做日终"的行由 ResolvePendingDayClose 移除。
@@ -281,7 +281,7 @@ const (
 )
 
 // GenerationBackoff 是记忆生成失败之后的退避状态。Swift 里它只在内存里（MemoryGenerationScheduler 的
-// backoffUntil 与 status.consecutiveFailures / lastFailureKind），进程重启就清零；Host 把它存进数据库。
+// backoffUntil 与 status.consecutiveFailures / lastFailureKind），进程重启就清零；Hub 把它存进数据库。
 type GenerationBackoff struct {
 	// Until：在这之前不再调用引擎。已经过去的时刻表示退避期满了，但还没有一次成功的运行（连续失败的计数仍在）。
 	Until time.Time

@@ -368,7 +368,7 @@ func TestBlobSweep_TrashListSurvivesACrashAndRejectsForeignPaths(t *testing.T) {
 	equal(t, "integrity problems", len(problems), 0)
 }
 
-// MARK: Host 特有
+// MARK: Hub 特有
 
 // 清扫可以周期调用：对一个一致的目录反复清扫什么都不做，进行中的上传与刚转正的文件不受影响。
 func TestBlobSweep_IsSafeToRunPeriodically(t *testing.T) {

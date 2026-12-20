@@ -4,9 +4,9 @@
 #   - LSUIElement 生效（无 Dock 图标，仅菜单栏）
 #   - 稳定的代码签名让 TCC 记住权限授予
 #   - 附带 Swift 运行库（包里的程序都不再链接 MLX，不再附带 mlx.metallib）
-#   - 附带 Go Hub（amai-host，scripts/build-host.sh：正式构建、-trimpath、注入版本号），与 amai-mcp 一样放在 Contents/MacOS：
-#     amai-mcp 在同一目录找 amai-host。内置的本地推理服务（amai-inference）已经移除。
-#     由 App 启动与监管（AmaiHostSupervisor）。
+#   - 附带 Go Hub（amai-hub，scripts/build-hub.sh：正式构建、-trimpath、注入版本号），与 amai-mcp 一样放在 Contents/MacOS：
+#     amai-mcp 在同一目录找 amai-hub。内置的本地推理服务（amai-inference）已经移除。
+#     由 App 启动与监管（AmaiHubSupervisor）。
 #
 # 变体（docs/switch-to-host.md「实例隔离」）：
 #   AMAI_VARIANT=dev（缺省）     开发变体 "Amai Dev"：包标识符 com.amai.app.dev，Info.plist 里写 AmaiInstanceVariant=dev。
@@ -82,10 +82,10 @@ if [ ! -f "${EXEC_PATH}" ]; then
     exit 1
 fi
 
-# Go Host：先构建到暂存位置（下面会整个重建 App 目录），版本号与 App 相同。
+# Go Hub：先构建到暂存位置（下面会整个重建 App 目录），版本号与 App 相同。
 VERSION="$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "${NODE}/Resources/Info.plist")"
-HOST_STAGE=".build/host-stage/${CONFIG}/amai-host"
-./scripts/build-host.sh "${HOST_STAGE}" "${VERSION}"
+HUB_STAGE=".build/hub-stage/${CONFIG}/amai-hub"
+./scripts/build-hub.sh "${HUB_STAGE}" "${VERSION}"
 
 # 先退出从这个位置运行的实例：替换 bundle 后旧进程的磁盘代码与签名不再一致，
 # 它下一次截图时系统会按"未授权程序"弹出屏幕录制授权框。
@@ -116,7 +116,7 @@ cp "${EXEC_PATH}" "${APP_DIR}/Contents/MacOS/${APP_NAME}"
 # 只读 MCP Server（ADR-0008）：外部 Agent 以 stdio 启动它，路径固定在 App 内。
 cp "${BIN_DIR}/amai-mcp" "${APP_DIR}/Contents/MacOS/amai-mcp"
 # 一体形态（docs/host-client-architecture.md §5.10、§8.8）：Hub 由 App 以子进程启动。
-cp "${HOST_STAGE}" "${APP_DIR}/Contents/MacOS/amai-host"
+cp "${HUB_STAGE}" "${APP_DIR}/Contents/MacOS/amai-hub"
 cp "${NODE}/Resources/Info.plist" "${APP_DIR}/Contents/Info.plist"
 # 变体的身份（AmaiInstance 从 AmaiInstanceVariant 推导全部路径与名字）。正式变体不写这个键，Info.plist 与仓库里的相同。
 if [ "${VARIANT}" != official ]; then
@@ -178,7 +178,7 @@ xcrun swift-stdlib-tool --copy \
     --platform macosx \
     --destination "${APP_DIR}/Contents/Frameworks"
 
-# amai-host 是纯 Go 的静态可执行文件，没有 Swift 运行库与 rpath，不在这里处理。
+# amai-hub 是纯 Go 的静态可执行文件，没有 Swift 运行库与 rpath，不在这里处理。
 for exe in "${APP_NAME}" amai-mcp; do
     install_name_tool -add_rpath "@executable_path/../Frameworks" \
         "${APP_DIR}/Contents/MacOS/${exe}" 2>/dev/null || true
@@ -220,8 +220,8 @@ while IFS= read -r item; do
     sign "${item}"
 done < <(find "${APP_DIR}" -depth \
     \( -name "*.bundle" -o -name "*.dylib" -o -name "*.framework" \))
-# Contents/MacOS 里的每个辅助可执行文件单独签名（包括 Go 的 amai-host：它不是 Mach-O bundle 的一部分，--deep 也不会补签）。
-for helper in amai-mcp amai-host; do
+# Contents/MacOS 里的每个辅助可执行文件单独签名（包括 Go 的 amai-hub：它不是 Mach-O bundle 的一部分，--deep 也不会补签）。
+for helper in amai-mcp amai-hub; do
     sign "${APP_DIR}/Contents/MacOS/${helper}"
 done
 sign "${APP_DIR}"

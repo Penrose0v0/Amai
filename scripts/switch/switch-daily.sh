@@ -78,7 +78,9 @@ NEW_APP="${APPS_DIR%/}/Amai.app"
 STORE="${SUPPORT}/store"
 LEGACY_MCP="${LEGACY_APP}/Contents/MacOS/amai-mcp"
 NEW_MCP="${NEW_APP}/Contents/MacOS/amai-mcp"
-NEW_HOST="${NEW_APP}/Contents/MacOS/amai-host"
+# Hub 的程序名：amai-hub（项目结构重构阶段 5 改名；之前的包里是 amai-host）。
+NEW_HOST="${NEW_APP}/Contents/MacOS/amai-hub"
+[ -x "${NEW_HOST}" ] || NEW_HOST="${NEW_APP}/Contents/MacOS/amai-host"
 TUNNEL_YAML="${HOME_DIR}/.config/tunnel-client/${TUNNEL_PROFILE}.yaml"
 CLAUDE_JSON="${HOME_DIR}/.claude.json"
 
@@ -123,7 +125,7 @@ quit_app() {
         exit 1
     fi
     # Host 与推理服务随 App 退出（SIGTERM，宽限 25 秒）。
-    for helper in amai-host amai-inference; do
+    for helper in amai-hub amai-host amai-inference; do
         for _ in $(seq 60); do
             [ -z "$(pids_of "${app}/Contents/MacOS/${helper}")" ] && break
             sleep 0.5

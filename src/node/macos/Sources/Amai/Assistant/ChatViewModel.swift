@@ -1,6 +1,6 @@
 import AmaiModels
-import AmaiHostClient
-import AmaiHostReadPath
+import AmaiHubClient
+import AmaiHubReadPath
 // 只按需导入：AmaiCore 的 `Observation` 类型会与 @Observable 宏依赖的 Observation 模块同名冲突。
 import struct AmaiCore.FocusSnapshot
 import AppKit
@@ -33,7 +33,7 @@ struct ChatItem: Identifiable, Equatable {
 }
 
 /// 聊天面板的状态（移植自 Eira 的 ChatViewModel）：消息列表、输入、流式生成、会话的新建 / 切换 / 删除。
-/// 生成由 Hub 的助手完成（`HostAssistantSession`），这里只把事件流变成界面状态，并把用户看到的内容存进会话记录。
+/// 生成由 Hub 的助手完成（`HubAssistantSession`），这里只把事件流变成界面状态，并把用户看到的内容存进会话记录。
 @MainActor
 @Observable
 final class ChatViewModel {
@@ -171,9 +171,9 @@ final class ChatViewModel {
         currentSessionId = id
         // 对话记录在 Hub：读回来显示。Hub 在这段对话下一次被用到时自己从记录恢复会话状态。
         messages = []
-        let host = assistant.host
+        let hub = assistant.hub
         Task { [weak self] in
-            let saved = (try? await host.messages(in: id)) ?? []
+            let saved = (try? await hub.messages(in: id)) ?? []
             guard let self, self.currentSessionId == id else { return }
             self.messages = saved.map(Self.item)
             self.onPopoverOpened()
@@ -185,19 +185,19 @@ final class ChatViewModel {
     }
 
     func deleteSession(id: UUID) {
-        let host = assistant.host
-        Task { try? await host.deleteSession(id) }
+        let hub = assistant.hub
+        Task { try? await hub.deleteSession(id) }
         if id == currentSessionId { newSession() }
     }
 
     func deleteAllSessions() {
-        let host = assistant.host
-        Task { try? await host.deleteSession(nil) }
+        let hub = assistant.hub
+        Task { try? await hub.deleteSession(nil) }
         newSession()
     }
 
     func recentSessions() async -> [SessionSummary] {
-        (try? await assistant.host.recentSessions(limit: 50)) ?? []
+        (try? await assistant.hub.recentSessions(limit: 50)) ?? []
     }
 
     /// Agent 被重新配置（换模型、改访问授权）：会话在 Hub，这里只停下正在生成的回答。
@@ -211,7 +211,7 @@ final class ChatViewModel {
     func send(includeMemory: Bool = true) {
         let text = input.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, !isStreaming else { return }
-        guard let host else {
+        guard let hub else {
             errorBanner = assistant.setupMessage ?? String(localized: "还没有选择 Agent 模型。请在设置的「助手」中选择。")
             return
         }
@@ -229,12 +229,12 @@ final class ChatViewModel {
         let user = ChatItem(role: .user, content: text)
         // 问题由 Hub 在发送时写进记录。
         messages.append(user)
-        startTurn(text, host: host, options: options, regenerate: false)
+        startTurn(text, hub: hub, options: options, regenerate: false)
     }
 
     /// Hub 的助手；Hub 设置里的助手段说明不能用时（没选模型、云端没确认等）为 nil：不发请求，给出说明。
-    private var host: HostAssistantSession? {
-        assistant.isReady ? assistant.host : nil
+    private var hub: HubAssistantSession? {
+        assistant.isReady ? assistant.hub : nil
     }
 
     /// 最后一条消息是已完成的回答时，可以重新生成。
@@ -245,7 +245,7 @@ final class ChatViewModel {
 
     /// 撤回最后一条回答，把会话退回到那个问题之前，再问一次同样的问题。
     func regenerate() {
-        guard canRegenerate, let host,
+        guard canRegenerate, let hub,
               let userIndex = messages.lastIndex(where: { $0.role == .user })
         else { return }
         // 由 Hub 撤回最后一条回答（记录与会话状态都在那边）。
@@ -255,11 +255,11 @@ final class ChatViewModel {
         var options = AssistantTurnOptions()
         options.focus = lastTurnFocus
         options.includeMemory = lastTurnIncludesMemory
-        startTurn(text, host: host, options: options, regenerate: true)
+        startTurn(text, hub: hub, options: options, regenerate: true)
     }
 
     /// 生成一轮回答。`regenerate` 时 Hub 先撤回最后一条回答、退回到那个问题之前再问一次。
-    private func startTurn(_ text: String, host: HostAssistantSession, options: AssistantTurnOptions, regenerate: Bool) {
+    private func startTurn(_ text: String, hub: HubAssistantSession, options: AssistantTurnOptions, regenerate: Bool) {
         // 发送时就记下会话：生成过程中用户新建对话，回答仍写回原来的会话。回答由 Hub 在完整结束时写进记录。
         let sessionId = currentSessionId
 
@@ -270,7 +270,7 @@ final class ChatViewModel {
         isStreaming = true
 
         streamingTask = Task { [weak self] in
-            let events = Self.events(host.send(session: sessionId, text: text, options: options, regenerate: regenerate))
+            let events = Self.events(hub.send(session: sessionId, text: text, options: options, regenerate: regenerate))
             var finished: (text: String, sources: [MemorySource])?
             do {
                 for try await event in events {
@@ -300,14 +300,14 @@ final class ChatViewModel {
         }
     }
 
-    /// Host 的事件换成面板用的事件（回答在 Host 记录里的标识这里用不到）。迭代被取消时断开 Host 的流。
+    /// Hub 的事件换成面板用的事件（回答在 Hub 记录里的标识这里用不到）。迭代被取消时断开 Hub 的流。
     private nonisolated static func events(
-        _ host: AsyncThrowingStream<HostAssistantSession.Event, Error>
+        _ hub: AsyncThrowingStream<HubAssistantSession.Event, Error>
     ) -> AsyncThrowingStream<AssistantEvent, Error> {
         AsyncThrowingStream { continuation in
             let task = Task {
                 do {
-                    for try await event in host {
+                    for try await event in hub {
                         switch event {
                         case .context(let summary): continuation.yield(.context(summary))
                         case .text(let delta): continuation.yield(.text(delta))
@@ -353,11 +353,11 @@ final class ChatViewModel {
             return error.description
         case AssistantError.busy:
             return String(localized: "上一条消息还在生成中。")
-        case let error as HostCallError where error.code == .unavailable:
-            // Host 上的助手不可用（助手模型没有就绪、云端模型没有确认发送范围、模型调用失败）。
-            return String(localized: "助手现在不可用：Amai Host 上的助手模型没有就绪。")
-        case is HostTransportError:
-            return String(localized: "连不上 Amai Host。")
+        case let error as HubCallError where error.code == .unavailable:
+            // Hub 上的助手不可用（助手模型没有就绪、云端模型没有确认发送范围、模型调用失败）。
+            return String(localized: "助手现在不可用：Amai Hub 上的助手模型没有就绪。")
+        case is HubTransportError:
+            return String(localized: "连不上 Amai Hub。")
         default:
             return String(localized: "出错了，请重试。")
         }

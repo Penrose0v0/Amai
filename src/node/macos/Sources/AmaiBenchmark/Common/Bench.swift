@@ -100,16 +100,16 @@ public enum Bench {
         return result
     }
 
-    /// 一个场景的取数完成之后：先读下泄漏检查要的落盘字节，再关掉它的 Host，确认进程已经退出（评测方法 2）。
-    /// 下一个场景开始时机器上只有它自己的 Host；之前（方法 1）场景的 Host 要留到这一次重复的评价结束，压力实验期间同时有 3 个。
-    /// 返回问题的说明（Host 没有退出）；没有问题时为 nil。
+    /// 一个场景的取数完成之后：先读下泄漏检查要的落盘字节，再关掉它的 Hub，确认进程已经退出（评测方法 2）。
+    /// 下一个场景开始时机器上只有它自己的 Hub；之前（方法 1）场景的 Hub 要留到这一次重复的评价结束，压力实验期间同时有 3 个。
+    /// 返回问题的说明（Hub 没有退出）；没有问题时为 nil。
     static func closeScenario(_ run: inout ScenarioRun, options: BenchOptions) async -> String? {
         if options.wants(.privacy), !(run.scenario.canaries ?? [:]).isEmpty { run.storeCanaryHits = await storeCanaryHits(run) }
-        let pids = await run.sut.hostProcessIdentifiers()
+        let pids = await run.sut.hubProcessIdentifiers()
         await run.sut.shutdown()
         let alive = pids.filter { kill($0, 0) == 0 }
         guard !alive.isEmpty else { return nil }
-        return "场景 \(run.datasetId) 的 Host（进程 \(alive.map(String.init).joined(separator: "、"))）在关闭之后仍在运行"
+        return "场景 \(run.datasetId) 的 Hub（进程 \(alive.map(String.init).joined(separator: "、"))）在关闭之后仍在运行"
     }
 
     /// 场景的标记（canary）有没有出现在被测系统落盘的字节里，按标记名。

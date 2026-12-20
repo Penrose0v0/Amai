@@ -22,7 +22,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-// 设备的电源档位。对应 Client 感知层的 PowerProfile。
+// 设备的电源档位。对应 Node 感知层的 PowerProfile。
 type PowerProfile int32
 
 const (
@@ -84,13 +84,13 @@ func (PowerProfile) EnumDescriptor() ([]byte, []int) {
 
 type HelloRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 单调递增的协议版本整数与 Client 能接受的最低 Host 协议版本。
+	// 单调递增的协议版本整数与 Node 能接受的最低 Hub 协议版本。
 	ProtocolVersion        int32  `protobuf:"varint,1,opt,name=protocol_version,json=protocolVersion,proto3" json:"protocol_version,omitempty"`
 	MinHostProtocolVersion int32  `protobuf:"varint,2,opt,name=min_host_protocol_version,json=minHostProtocolVersion,proto3" json:"min_host_protocol_version,omitempty"`
 	ClientName             string `protobuf:"bytes,3,opt,name=client_name,json=clientName,proto3" json:"client_name,omitempty"`
 	ClientVersion          string `protobuf:"bytes,4,opt,name=client_version,json=clientVersion,proto3" json:"client_version,omitempty"`
 	Platform               string `protobuf:"bytes,5,opt,name=platform,proto3" json:"platform,omitempty"`
-	// Client 声明的能力，如 window_surfaces、accessibility_text、images、background_capture。
+	// Node 声明的能力，如 window_surfaces、accessibility_text、images、background_capture。
 	Capabilities     []string `protobuf:"bytes,6,rep,name=capabilities,proto3" json:"capabilities,omitempty"`
 	RedactionVersion int32    `protobuf:"varint,7,opt,name=redaction_version,json=redactionVersion,proto3" json:"redaction_version,omitempty"`
 	L4RulesVersion   string   `protobuf:"bytes,8,opt,name=l4_rules_version,json=l4RulesVersion,proto3" json:"l4_rules_version,omitempty"`
@@ -187,11 +187,11 @@ func (x *HelloRequest) GetL4RulesVersion() string {
 type HelloResponse struct {
 	state           protoimpl.MessageState `protogen:"open.v1"`
 	ProtocolVersion int32                  `protobuf:"varint,1,opt,name=protocol_version,json=protocolVersion,proto3" json:"protocol_version,omitempty"`
-	// Host 接受的最低 Client 协议版本。低于它的 Client 应继续本地采集与缓冲，暂停上传并提示升级。
+	// Hub 接受的最低 Node 协议版本。低于它的 Node 应继续本地采集与缓冲，暂停上传并提示升级。
 	MinClientProtocolVersion int32    `protobuf:"varint,2,opt,name=min_client_protocol_version,json=minClientProtocolVersion,proto3" json:"min_client_protocol_version,omitempty"`
 	HostVersion              string   `protobuf:"bytes,3,opt,name=host_version,json=hostVersion,proto3" json:"host_version,omitempty"`
 	Capabilities             []string `protobuf:"bytes,4,rep,name=capabilities,proto3" json:"capabilities,omitempty"`
-	// Host 的当前时间，用于估计设备的时钟偏移。
+	// Hub 的当前时间，用于估计设备的时钟偏移。
 	HostTime            *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=host_time,json=hostTime,proto3" json:"host_time,omitempty"`
 	MinRedactionVersion int32                  `protobuf:"varint,6,opt,name=min_redaction_version,json=minRedactionVersion,proto3" json:"min_redaction_version,omitempty"`
 	L4RulesVersion      string                 `protobuf:"bytes,7,opt,name=l4_rules_version,json=l4RulesVersion,proto3" json:"l4_rules_version,omitempty"`

@@ -2,7 +2,7 @@
 // 薄层，不含助手的逻辑（检索、提示词、模型调用都在 internal/assistant）。
 //
 //   - 只给 owner 角色的设备（PERMISSION_DENIED）。调用方由 transport 的认证放进 context，这里不读请求里的任何身份。
-//   - 会话标识按设备隔离：Client 给的 session_id 在 Host 里存成 "<设备标识>/<session_id>"，列表、对话记录与删除
+//   - 会话标识按设备隔离：Node 给的 session_id 在 Hub 里存成 "<设备标识>/<session_id>"，列表、对话记录与删除
 //     只看得到这台设备自己的会话；一台设备不能读、删另一台设备的会话（猜中标识也不行）。
 //   - Ask 是服务端流：客户端断开（请求的 context 结束）即取消这一轮，模型调用随之中止，这一轮从历史中撤回。
 //   - 对话记录的读取与删除不需要模型：模型不可用时照常工作（直接读写 store.ChatSessions）。
@@ -95,10 +95,10 @@ func (h *Handler) caller(ctx context.Context) (Caller, error) {
 	return c, nil
 }
 
-// maxSessionIDLength 是 Client 给的会话标识的长度上限（UUID 是 36）。
+// maxSessionIDLength 是 Node 给的会话标识的长度上限（UUID 是 36）。
 const maxSessionIDLength = 128
 
-// validSessionID：只允许字母、数字、`-`、`_`、`.`——标识要拼进 Host 里的会话标识，不能含分隔符。
+// validSessionID：只允许字母、数字、`-`、`_`、`.`——标识要拼进 Hub 里的会话标识，不能含分隔符。
 func validSessionID(id string) bool {
 	if id == "" || len(id) > maxSessionIDLength {
 		return false
@@ -111,10 +111,10 @@ func validSessionID(id string) bool {
 	return true
 }
 
-// internalID 是会话在 Host 里的标识：设备标识 + "/" + Client 给的标识。设备标识不含 "/"（由认证层生成）。
+// internalID 是会话在 Hub 里的标识：设备标识 + "/" + Node 给的标识。设备标识不含 "/"（由认证层生成）。
 func internalID(deviceID, sessionID string) string { return deviceID + "/" + sessionID }
 
-// sessionOf 从 Host 里的会话标识取出这台设备的那一段；不属于这台设备时 ok 为 false。
+// sessionOf 从 Hub 里的会话标识取出这台设备的那一段；不属于这台设备时 ok 为 false。
 func sessionOf(deviceID, internal string) (string, bool) {
 	return strings.CutPrefix(internal, deviceID+"/")
 }
@@ -162,7 +162,7 @@ func (h *Handler) fail(method string, err error) error {
 	return connect.NewError(connect.CodeInternal, errors.New("internal error"))
 }
 
-// isModelError：模型一侧的失败（网络、限流、服务端的错误）对 Client 来说都是"模型不可用"。
+// isModelError：模型一侧的失败（网络、限流、服务端的错误）对 Node 来说都是"模型不可用"。
 func isModelError(err error) bool {
 	var call *llm.CallError
 	var transient llm.Transient
@@ -355,7 +355,7 @@ func decodeSources(raw string) []assistant.MemorySource {
 	return out
 }
 
-// endSession 丢掉一段对话在 Host 上的状态（有可用的助手时）。之后再用这段对话时从记录恢复。
+// endSession 丢掉一段对话在 Hub 上的状态（有可用的助手时）。之后再用这段对话时从记录恢复。
 func (h *Handler) endSession(ctx context.Context, internal string) {
 	if svc, err := h.opts.Assistant(ctx); err == nil && svc != nil {
 		svc.EndSession(internal)
@@ -474,7 +474,7 @@ func askFromProto(internal string, in *amaiv1.AskRequest) assistant.AskRequest {
 		if len(a.GetJpeg()) > 0 {
 			out.Attachment = &assistant.ScreenAttachment{Image: &llm.Image{JPEG: a.GetJpeg()}}
 		} else {
-			// 截图没有取到（设备上被拦下、没有权限等）：说明由 Host 按固定的文字给模型，Client 给的说明不直接进提示词。
+			// 截图没有取到（设备上被拦下、没有权限等）：说明由 Hub 按固定的文字给模型，Node 给的说明不直接进提示词。
 			out.Attachment = &assistant.ScreenAttachment{Failure: assistant.ScreenshotUnavailable}
 		}
 	}

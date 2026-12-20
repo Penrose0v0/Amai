@@ -49,7 +49,7 @@ const (
 
 // SessionServiceClient is a client for the amai.v1.SessionService service.
 type SessionServiceClient interface {
-	// 版本与能力握手。任何 Client 连接后首先调用。
+	// 版本与能力握手。任何 Node 连接后首先调用。
 	Hello(context.Context, *connect.Request[v1.HelloRequest]) (*connect.Response[v1.HelloResponse], error)
 	// 用一次性配对码登记一台新设备。
 	Pair(context.Context, *connect.Request[v1.PairRequest]) (*connect.Response[v1.PairResponse], error)
@@ -57,11 +57,11 @@ type SessionServiceClient interface {
 	CreateChallenge(context.Context, *connect.Request[v1.CreateChallengeRequest]) (*connect.Response[v1.CreateChallengeResponse], error)
 	// 用设备密钥对 nonce 的签名换取短期访问令牌。
 	Login(context.Context, *connect.Request[v1.LoginRequest]) (*connect.Response[v1.LoginResponse], error)
-	// 同机的 Client 上报运行时提示（电源档位、用户是否正在与助手交互），Host 据此推迟记忆生成这类重活
-	// （docs/host-client-architecture.md §5.7）。只接受经本机 Unix socket 连接、与 Host 属于同一用户的设备，
-	// 其他连接返回 PERMISSION_DENIED；Host 与 Client 不在同一台机器上时不需要上报。
-	// 提示只在 valid_for_seconds 之内有效：Client 应在这之内重复上报（状态变化时立即上报）；过期的提示按没有处理。
-	// Host 没有装记忆生成时 UNIMPLEMENTED。
+	// 同机的 Node 上报运行时提示（电源档位、用户是否正在与助手交互），Hub 据此推迟记忆生成这类重活
+	// （docs/host-client-architecture.md §5.7）。只接受经本机 Unix socket 连接、与 Hub 属于同一用户的设备，
+	// 其他连接返回 PERMISSION_DENIED；Hub 与 Node 不在同一台机器上时不需要上报。
+	// 提示只在 valid_for_seconds 之内有效：Node 应在这之内重复上报（状态变化时立即上报）；过期的提示按没有处理。
+	// Hub 没有装记忆生成时 UNIMPLEMENTED。
 	ReportRuntimeHints(context.Context, *connect.Request[v1.ReportRuntimeHintsRequest]) (*connect.Response[v1.ReportRuntimeHintsResponse], error)
 }
 
@@ -145,7 +145,7 @@ func (c *sessionServiceClient) ReportRuntimeHints(ctx context.Context, req *conn
 
 // SessionServiceHandler is an implementation of the amai.v1.SessionService service.
 type SessionServiceHandler interface {
-	// 版本与能力握手。任何 Client 连接后首先调用。
+	// 版本与能力握手。任何 Node 连接后首先调用。
 	Hello(context.Context, *connect.Request[v1.HelloRequest]) (*connect.Response[v1.HelloResponse], error)
 	// 用一次性配对码登记一台新设备。
 	Pair(context.Context, *connect.Request[v1.PairRequest]) (*connect.Response[v1.PairResponse], error)
@@ -153,11 +153,11 @@ type SessionServiceHandler interface {
 	CreateChallenge(context.Context, *connect.Request[v1.CreateChallengeRequest]) (*connect.Response[v1.CreateChallengeResponse], error)
 	// 用设备密钥对 nonce 的签名换取短期访问令牌。
 	Login(context.Context, *connect.Request[v1.LoginRequest]) (*connect.Response[v1.LoginResponse], error)
-	// 同机的 Client 上报运行时提示（电源档位、用户是否正在与助手交互），Host 据此推迟记忆生成这类重活
-	// （docs/host-client-architecture.md §5.7）。只接受经本机 Unix socket 连接、与 Host 属于同一用户的设备，
-	// 其他连接返回 PERMISSION_DENIED；Host 与 Client 不在同一台机器上时不需要上报。
-	// 提示只在 valid_for_seconds 之内有效：Client 应在这之内重复上报（状态变化时立即上报）；过期的提示按没有处理。
-	// Host 没有装记忆生成时 UNIMPLEMENTED。
+	// 同机的 Node 上报运行时提示（电源档位、用户是否正在与助手交互），Hub 据此推迟记忆生成这类重活
+	// （docs/host-client-architecture.md §5.7）。只接受经本机 Unix socket 连接、与 Hub 属于同一用户的设备，
+	// 其他连接返回 PERMISSION_DENIED；Hub 与 Node 不在同一台机器上时不需要上报。
+	// 提示只在 valid_for_seconds 之内有效：Node 应在这之内重复上报（状态变化时立即上报）；过期的提示按没有处理。
+	// Hub 没有装记忆生成时 UNIMPLEMENTED。
 	ReportRuntimeHints(context.Context, *connect.Request[v1.ReportRuntimeHintsRequest]) (*connect.Response[v1.ReportRuntimeHintsResponse], error)
 }
 

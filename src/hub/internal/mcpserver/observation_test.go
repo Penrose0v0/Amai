@@ -46,7 +46,7 @@ func TestObservations_OnlyBlocksWithinTheCeiling(t *testing.T) {
 	expect(t, call(t, f.client("another-agent"), "search_observations", nil).isError, "another client searched")
 }
 
-// failClosed（主数据库缺失在 Host 里不存在）
+// failClosed（主数据库缺失在 Hub 里不存在）
 func TestObservations_SwitchOffFailsClosed(t *testing.T) {
 	s := openTestStore(t)
 	seedObservation(t, s)

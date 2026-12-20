@@ -85,7 +85,7 @@ func (s *Store) RevokeDevice(ctx context.Context, id string, now time.Time) erro
 	})
 }
 
-// SetDeviceRoles 改写一台未吊销设备的角色（本机 Client 补上配对时缺的角色，auth.Service.GrantRoles）。
+// SetDeviceRoles 改写一台未吊销设备的角色（本机 Node 补上配对时缺的角色，auth.Service.GrantRoles）。
 // 设备不存在或已吊销时返回 NotFound：吊销的设备不因此恢复。
 func (s *Store) SetDeviceRoles(ctx context.Context, id string, roles []string) error {
 	if len(roles) == 0 {
@@ -242,7 +242,7 @@ func (s *Store) ConcludeRecord(ctx context.Context, ref StreamRef, now time.Time
 	return acked, err
 }
 
-// GapDeclaration 是一次缺口声明：Client 因容量上限、保留期限或故障无法上传的序号区间。
+// GapDeclaration 是一次缺口声明：Node 因容量上限、保留期限或故障无法上传的序号区间。
 type GapDeclaration struct {
 	// Stream.Seq 不使用；区间由 FirstSeq、LastSeq 给出。
 	Stream   StreamRef
@@ -254,8 +254,8 @@ type GapDeclaration struct {
 	// Reason：capacity、retention、failure 等。Dropped：丢弃的记录数量。
 	Reason  string
 	Dropped int
-	// DeclaredByHost：Host 从备份恢复后，把水位低于 Client 已删除序号的那一段记为缺口。
-	DeclaredByHost bool
+	// DeclaredByHub：Hub 从备份恢复后，把水位低于 Node 已删除序号的那一段记为缺口。
+	DeclaredByHub bool
 }
 
 // Gap 是保存下来的缺口。界面在时间线上显示。
@@ -269,7 +269,7 @@ type Gap struct {
 	End       *time.Time
 	Reason    string
 	Dropped   int
-	ByHost    bool
+	ByHub     bool
 	CreatedAt time.Time
 }
 
@@ -287,7 +287,7 @@ func (s *Store) DeclareGap(ctx context.Context, g GapDeclaration, now time.Time)
 		return 0, domain.InvalidWrite("gap time range runs backwards")
 	}
 	declaredBy := "client"
-	if g.DeclaredByHost {
+	if g.DeclaredByHub {
 		declaredBy = "host"
 	}
 	var start, end any
@@ -341,7 +341,7 @@ func (s *Store) Gaps(ctx context.Context) ([]Gap, error) {
 				return err
 			}
 			g.Start, g.End = nullTime(start), nullTime(end)
-			g.ByHost = declaredBy == "host"
+			g.ByHub = declaredBy == "host"
 			g.CreatedAt = fromUnix(created)
 			out = append(out, g)
 		}
@@ -355,7 +355,7 @@ type SeqRange struct {
 	First, Last int64
 }
 
-// StreamState 是一个发件流的确认状态。Client 只能依据它删除本地记录：逐条确认，或序号不大于 AckedSeq。
+// StreamState 是一个发件流的确认状态。Node 只能依据它删除本地记录：逐条确认，或序号不大于 AckedSeq。
 type StreamState struct {
 	StreamID string
 	DeviceID string
@@ -444,7 +444,7 @@ func (s *Store) ResolvePendingRegenerations(ctx context.Context, from, to time.T
 	return removed, err
 }
 
-// Tombstone 是一个已删除的时间段。Seq 是单调递增的编号（tombstone.id），Host 按它把墓碑下发给设备。
+// Tombstone 是一个已删除的时间段。Seq 是单调递增的编号（tombstone.id），Hub 按它把墓碑下发给设备。
 type Tombstone struct {
 	Seq       int64
 	Start     time.Time

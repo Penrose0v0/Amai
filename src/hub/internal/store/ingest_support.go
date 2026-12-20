@@ -33,7 +33,7 @@ import (
 // ContentRefLength 是内容引用（content.hash）的字节数。
 const ContentRefLength = 16
 
-// UnknownContentError：批次以哈希引用的内容在 Host 上找不到（没有上报过、已被删除或到期清理）。
+// UnknownContentError：批次以哈希引用的内容在 Hub 上找不到（没有上报过、已被删除或到期清理）。
 // 什么都没有写入；设备改为内联重发。
 type UnknownContentError struct {
 	// Hashes：找不到的引用（小写十六进制），按出现的顺序，不重复。
@@ -279,9 +279,9 @@ type Lineage int
 const (
 	// LineageAbsent：没有数据库文件（或是空文件）。
 	LineageAbsent Lineage = iota
-	// LineageHost：Host 建的，或已经被 Host 接管过的数据库。
-	LineageHost
-	// LineageSwift：Swift 应用的数据库，还没有被 Host 接管。打开它就会原地接管（执行追加的迁移）。
+	// LineageHub：Hub 建的，或已经被 Hub 接管过的数据库。
+	LineageHub
+	// LineageSwift：Swift 应用的数据库，还没有被 Hub 接管。打开它就会原地接管（执行追加的迁移）。
 	LineageSwift
 	// LineageUnknown：有文件，但认不出来（不是数据库、打不开，或是不认识的 schema）。
 	LineageUnknown
@@ -333,7 +333,7 @@ func InspectLineage(ctx context.Context, dir string) (Lineage, error) {
 	}
 	switch {
 	case tables[migrationTable]:
-		return LineageHost, nil
+		return LineageHub, nil
 	case tables["grdb_migrations"]:
 		return LineageSwift, nil
 	case len(tables) == 0:

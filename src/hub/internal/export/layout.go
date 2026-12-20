@@ -9,7 +9,7 @@ import (
 // 文件版式：一个导入过的文件由哪些段依次组成。导出按它逐段写出：骨架原样写回，笔记从数据库取正文，
 // 系统区块按数据库的内容重新渲染。对应 AmaiMemoryMigration/MemoryMigrationLedger.swift 的 MigrationFileLayout。
 //
-// 版式由 Swift 时代的导入写进 import_file.layout（JSON），Host 只读。JSON 是 Swift 编译器为带关联值的枚举合成的写法：
+// 版式由 Swift 时代的导入写进 import_file.layout（JSON），Hub 只读。JSON 是 Swift 编译器为带关联值的枚举合成的写法：
 //
 //	{"scaffold":{"_0":"<base64>"}}            {"note":{"key":"…"}}            {"missing":{}}
 //	{"memory":{"_0":{…}}}                     {"timeline":{"_0":{…}}}

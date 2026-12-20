@@ -41,7 +41,7 @@ const (
 	defaultWatchEvery   = 30 * time.Second
 )
 
-func (h *Host) registerJobs() error {
+func (h *Hub) registerJobs() error {
 	initial := h.cfg.Jobs.InitialDelay
 	if initial <= 0 {
 		initial = defaultInitialDelay
@@ -79,7 +79,7 @@ func (h *Host) registerJobs() error {
 }
 
 // backupJob 是定时备份：启动后等 BackupDelay（缺省 15 分钟）才第一次检查，之后每小时检查一次。
-func (h *Host) backupJob() jobs.Job {
+func (h *Hub) backupJob() jobs.Job {
 	delay := h.cfg.Jobs.BackupDelay
 	if delay <= 0 {
 		delay = defaultBackupDelay
@@ -87,7 +87,7 @@ func (h *Host) backupJob() jobs.Job {
 	return jobs.Job{Name: jobBackup, InitialDelay: delay, Interval: backupCheckInterval, Jitter: time.Minute, Run: h.scheduledBackup}
 }
 
-func (h *Host) closeInterruptedRuns(ctx context.Context) error {
+func (h *Hub) closeInterruptedRuns(ctx context.Context) error {
 	closed, err := h.Store.CloseInterruptedRuns(ctx, h.startedAt, h.now())
 	if err != nil {
 		return err
@@ -98,7 +98,7 @@ func (h *Host) closeInterruptedRuns(ctx context.Context) error {
 	return nil
 }
 
-func (h *Host) checkIntegrity(ctx context.Context) error {
+func (h *Hub) checkIntegrity(ctx context.Context) error {
 	problems, err := h.Store.IntegrityProblems(ctx)
 	if err != nil {
 		return err
@@ -112,7 +112,7 @@ func (h *Host) checkIntegrity(ctx context.Context) error {
 	return nil
 }
 
-func (h *Host) recheckCloudProhibition(ctx context.Context) error {
+func (h *Hub) recheckCloudProhibition(ctx context.Context) error {
 	n, err := h.Store.RecheckCloudProhibition(ctx, 500)
 	if n > 0 {
 		h.log.Info("rechecked content with the current L4 rules", "contexts", n)
@@ -120,7 +120,7 @@ func (h *Host) recheckCloudProhibition(ctx context.Context) error {
 	return err
 }
 
-func (h *Host) cleanRecallIndex(ctx context.Context) error {
+func (h *Hub) cleanRecallIndex(ctx context.Context) error {
 	if len(h.recalls.all()) == 0 {
 		return jobs.Skip("no_recall_index")
 	}
@@ -132,7 +132,7 @@ func (h *Host) cleanRecallIndex(ctx context.Context) error {
 }
 
 // embedRecall 给助手与用过检索的对外 MCP 客户端的索引补算向量（每个主体的索引各算各的）。
-func (h *Host) embedRecall(ctx context.Context) error {
+func (h *Hub) embedRecall(ctx context.Context) error {
 	var sources []*assistant.DatabaseSource
 	if source := h.assistant.currentSource(ctx); source != nil && source.HasEmbedder() {
 		sources = append(sources, source)
@@ -158,7 +158,7 @@ func (h *Host) embedRecall(ctx context.Context) error {
 	return errors.Join(errs...)
 }
 
-func (h *Host) purgeText(ctx context.Context) error {
+func (h *Hub) purgeText(ctx context.Context) error {
 	snap, err := h.Store.Settings(ctx)
 	if err != nil {
 		return err
@@ -174,7 +174,7 @@ func (h *Host) purgeText(ctx context.Context) error {
 	return err
 }
 
-func (h *Host) purgeImages(ctx context.Context) error {
+func (h *Hub) purgeImages(ctx context.Context) error {
 	snap, err := h.Store.Settings(ctx)
 	if err != nil {
 		return err
@@ -193,7 +193,7 @@ func (h *Host) purgeImages(ctx context.Context) error {
 	return err
 }
 
-func (h *Host) sweepBlobs(ctx context.Context) error {
+func (h *Hub) sweepBlobs(ctx context.Context) error {
 	report, err := h.Store.SweepBlobs(ctx, time.Now(), store.BlobSweepOptions{})
 	if err != nil {
 		return err
@@ -210,7 +210,7 @@ func (h *Host) sweepBlobs(ctx context.Context) error {
 
 // exportMarkdown 是定时导出的一轮：目标目录来自设置；没有设置时跳过；目录不可用（不存在、不是目录）时跳过并记下状态——
 // 不替用户建目录（卷没有挂上时会在别的盘上建出一个）。
-func (h *Host) exportMarkdown(ctx context.Context) error {
+func (h *Hub) exportMarkdown(ctx context.Context) error {
 	snap, err := h.Store.Settings(ctx)
 	if err != nil {
 		return err
@@ -231,7 +231,7 @@ func (h *Host) exportMarkdown(ctx context.Context) error {
 
 // watchDeletions 看有没有新的删除（用户删除时间段、删除记忆或活动）：有时清理检索索引（删掉的内容不留在索引文件里），
 // 并在打开了"删除后立即备份"时生成新的备份、删除更早的全部备份。
-func (h *Host) watchDeletions(ctx context.Context) error {
+func (h *Hub) watchDeletions(ctx context.Context) error {
 	cursor, err := h.deletionCursor(ctx)
 	if err != nil {
 		return err
@@ -275,7 +275,7 @@ func (h *Host) watchDeletions(ctx context.Context) error {
 }
 
 // deletionCursor 是删除观察的游标：第一次从启动时的位置开始。
-func (h *Host) deletionCursor(ctx context.Context) (int64, error) {
+func (h *Hub) deletionCursor(ctx context.Context) (int64, error) {
 	if seq := h.watchCursor.Load(); seq >= 0 {
 		return seq, nil
 	}
@@ -290,7 +290,7 @@ func (h *Host) deletionCursor(ctx context.Context) (int64, error) {
 // MARK: 备份
 
 // backupFallback 是设置表里没有设置过的项取的值（启动配置）。
-func (h *Host) backupFallback() store.BackupPolicy {
+func (h *Hub) backupFallback() store.BackupPolicy {
 	return store.BackupPolicy{Enabled: h.cfg.Backup.DefaultEnabled, Keep: h.cfg.Backup.Keep, Interval: h.cfg.Backup.Interval}
 }
 
@@ -301,7 +301,7 @@ type backupPolicyState struct {
 }
 
 // refreshBackupPolicy 按设置更新生效的定时备份策略，报告它是否变了。两次保存的通知顺序颠倒时不让旧版本覆盖新版本。
-func (h *Host) refreshBackupPolicy(snapshot store.SettingsSnapshot) bool {
+func (h *Hub) refreshBackupPolicy(snapshot store.SettingsSnapshot) bool {
 	next := &backupPolicyState{policy: snapshot.Settings.Backup.Resolve(h.backupFallback()), version: snapshot.Version}
 	for {
 		previous := h.backupPolicy.Load()
@@ -315,20 +315,20 @@ func (h *Host) refreshBackupPolicy(snapshot store.SettingsSnapshot) bool {
 }
 
 // currentBackupPolicy 是生效的定时备份策略；还没有读过设置时是启动配置的缺省。
-func (h *Host) currentBackupPolicy() store.BackupPolicy {
+func (h *Hub) currentBackupPolicy() store.BackupPolicy {
 	if p := h.backupPolicy.Load(); p != nil {
 		return p.policy
 	}
 	return store.BackupSettings{}.Resolve(h.backupFallback())
 }
 
-func (h *Host) backupKeep() int { return h.currentBackupPolicy().Keep }
+func (h *Hub) backupKeep() int { return h.currentBackupPolicy().Keep }
 
-func (h *Host) backupEvery() time.Duration { return h.currentBackupPolicy().Interval }
+func (h *Hub) backupEvery() time.Duration { return h.currentBackupPolicy().Interval }
 
 // scheduledBackup 每小时检查一次：定时备份开启、并且最近一份备份比间隔更旧（或没有备份）时生成一份。按备份目录里的清单判断，
-// 所以 Host 重启不会推迟或重复备份。关闭时跳过（手动备份不经过这里）。完整性检查发现问题时跳过：不让一份坏的快照把好的备份轮换掉。
-func (h *Host) scheduledBackup(ctx context.Context) error {
+// 所以 Hub 重启不会推迟或重复备份。关闭时跳过（手动备份不经过这里）。完整性检查发现问题时跳过：不让一份坏的快照把好的备份轮换掉。
+func (h *Hub) scheduledBackup(ctx context.Context) error {
 	if !h.currentBackupPolicy().Enabled {
 		return jobs.Skip("disabled")
 	}
@@ -347,7 +347,7 @@ func (h *Host) scheduledBackup(ctx context.Context) error {
 }
 
 // backupAfterErase：最新的墓碑比最新的备份更新时，生成新的备份并删除更早的全部备份（B7 的第一种做法，可配置，默认关闭）。
-func (h *Host) backupAfterErase(ctx context.Context) error {
+func (h *Hub) backupAfterErase(ctx context.Context) error {
 	latest, err := h.Store.LatestTombstoneSeq(ctx)
 	if err != nil {
 		return err
@@ -380,7 +380,7 @@ func (h *Host) backupAfterErase(ctx context.Context) error {
 }
 
 // CreateBackup 生成一份备份（定时、手动与删除后的备份共用，串行进行）。keep 为 0 时不清理旧备份。
-func (h *Host) CreateBackup(ctx context.Context, dir string, keep int) (backup.Result, error) {
+func (h *Hub) CreateBackup(ctx context.Context, dir string, keep int) (backup.Result, error) {
 	if dir == "" {
 		return backup.Result{}, errors.New("app: no backup directory is configured")
 	}

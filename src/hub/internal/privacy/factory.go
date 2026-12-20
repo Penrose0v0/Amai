@@ -56,7 +56,7 @@ type FactoryContext struct {
 	// 用当前的 ChatGPT 会话构造模型；这里没有会话时返回 nil。nil 等同于没有会话。
 	//
 	// Swift 里 ChatGPT 订阅只在应用进程里可用（令牌刷新是轮换的，旁路进程刷新会让应用的令牌失效）。
-	// Host 是唯一持有会话的进程，这条限制变成"持有会话的一方才提供这个函数"。
+	// Hub 是唯一持有会话的进程，这条限制变成"持有会话的一方才提供这个函数"。
 	ChatGPTModel func() llm.Model
 	// 用户的主目录（查找 claude 用）；为空时取当前用户的。
 	Home string

@@ -22,7 +22,7 @@ var ModelAliases = []string{"opus", "sonnet", "haiku"}
 // DefaultModel 对应 ClaudeCodeClient.defaultModel。
 const DefaultModel = "opus"
 
-// Candidates 是常见的安装位置。Host 作为后台服务启动时 PATH 只有系统目录，因此直接查找文件，不查 PATH。
+// Candidates 是常见的安装位置。Hub 作为后台服务启动时 PATH 只有系统目录，因此直接查找文件，不查 PATH。
 // home 为空时用当前用户的主目录。
 func Candidates(home string) []string {
 	if home == "" {

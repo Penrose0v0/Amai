@@ -121,19 +121,19 @@ func newInstall(t *testing.T, fixture string) *swiftInstall {
 	return in
 }
 
-// plantHostIdentity 模拟 Host 运行过：数据目录里有它的 TLS 身份（接管本身不建它，serve 才建）。
-func (in *swiftInstall) plantHostIdentity(t *testing.T) {
+// plantHubIdentity 模拟 Hub 运行过：数据目录里有它的 TLS 身份（接管本身不建它，serve 才建）。
+func (in *swiftInstall) plantHubIdentity(t *testing.T) {
 	t.Helper()
-	// 检索索引同样是 Host 运行时建的（可重建）。
+	// 检索索引同样是 Hub 运行时建的（可重建）。
 	writeFile(t, filepath.Join(in.store, "index", "assistant-recall.sqlite"), "synthetic index")
 	writeFile(t, filepath.Join(in.store, "index", "recall", "0123456789abcdef.sqlite"), "synthetic index of an MCP client")
 	writeFile(t, filepath.Join(in.store, "identity", "host-key.pem"), "synthetic key")
 	writeFile(t, filepath.Join(in.store, "identity", "host-cert.pem"), "synthetic cert")
 }
 
-// assertNoHostResidue：回滚之后数据目录里没有 Host 的对话记录副本与 TLS 身份，按设计保留的文件还在；
-// Swift 位置的对话记录是 Host 那份（含 hostOnly 这次会话）。
-func (in *swiftInstall) assertNoHostResidue(t *testing.T, hostOnlySession string) {
+// assertNoHubResidue：回滚之后数据目录里没有 Hub 的对话记录副本与 TLS 身份，按设计保留的文件还在；
+// Swift 位置的对话记录是 Hub 那份（含 hubOnly 这次会话）。
+func (in *swiftInstall) assertNoHubResidue(t *testing.T, hubOnlySession string) {
 	t.Helper()
 	for _, rel := range []string{"index", "identity"} {
 		if _, err := os.Stat(filepath.Join(in.store, rel)); !errors.Is(err, os.ErrNotExist) {
@@ -154,13 +154,13 @@ func (in *swiftInstall) assertNoHostResidue(t *testing.T, hostOnlySession string
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.ContainsFunc(sessions, func(s store.ChatSessionSummary) bool { return s.ID == hostOnlySession }) {
-		t.Fatalf("the Host's assistant history was not returned to the Swift location (%d sessions)", len(sessions))
+	if !slices.ContainsFunc(sessions, func(s store.ChatSessionSummary) bool { return s.ID == hubOnlySession }) {
+		t.Fatalf("the Hub's assistant history was not returned to the Swift location (%d sessions)", len(sessions))
 	}
 }
 
-// saveHostChat 在 Host 的对话记录里写一次只有 Host 才有的会话。
-func (in *swiftInstall) saveHostChat(t *testing.T, id string) {
+// saveHubChat 在 Hub 的对话记录里写一次只有 Hub 才有的会话。
+func (in *swiftInstall) saveHubChat(t *testing.T, id string) {
 	t.Helper()
 	chat, err := store.OpenChatSessions(ctxBg, filepath.Join(in.store, "index", "assistant.sqlite"))
 	if err != nil {
@@ -207,7 +207,7 @@ func lineage(t *testing.T, dir string) store.Lineage {
 	return l
 }
 
-// assertOriginal：数据库是 Swift 的、基线数据与接管前逐表相同、schema 与 v7 基线相同、没有 Host 留下的文件。
+// assertOriginal：数据库是 Swift 的、基线数据与接管前逐表相同、schema 与 v7 基线相同、没有 Hub 留下的文件。
 func (in *swiftInstall) assertOriginal(t *testing.T) {
 	t.Helper()
 	if got := lineage(t, in.store); got != store.LineageSwift {
@@ -256,7 +256,7 @@ func TestRun_AdoptsWithBackupAndVerification(t *testing.T) {
 			if report.Verification.Probes == 0 {
 				t.Fatal("no full-text probes were made")
 			}
-			if got := lineage(t, in.store); got != store.LineageHost {
+			if got := lineage(t, in.store); got != store.LineageHub {
 				t.Fatalf("lineage %v", got)
 			}
 			journal, ok, err := ReadJournal(in.store)
@@ -279,7 +279,7 @@ func TestRun_AdoptsWithBackupAndVerification(t *testing.T) {
 			if !strings.HasPrefix(report.BackupDir, in.store+"-adoption-backups") {
 				t.Fatalf("backup at %s", report.BackupDir)
 			}
-			// 设置：config.json 里属于 Host 的项进了设置表；Host 往原来的记忆目录导出。
+			// 设置：config.json 里属于 Hub 的项进了设置表；Hub 往原来的记忆目录导出。
 			st, err := store.Open(ctxBg, in.store, store.Options{})
 			if err != nil {
 				t.Fatal(err)
@@ -297,7 +297,7 @@ func TestRun_AdoptsWithBackupAndVerification(t *testing.T) {
 				!s.Assistant.CloudAcknowledged || s.Assistant.ScreenUserInput || !strings.Contains(string(s.Assistant.Agent), "claude-test") {
 				t.Fatalf("imported settings %+v", s)
 			}
-			// 对话记录并进 Host 的位置；Swift 的原文件与配置文件不变。
+			// 对话记录并进 Hub 的位置；Swift 的原文件与配置文件不变。
 			chat, err := store.OpenChatSessions(ctxBg, filepath.Join(in.store, "index", "assistant.sqlite"))
 			if err != nil {
 				t.Fatal(err)
@@ -308,7 +308,7 @@ func TestRun_AdoptsWithBackupAndVerification(t *testing.T) {
 			}
 			// 再跑一次什么都不改。
 			again, err := Run(ctxBg, in.options())
-			if err != nil || again.Outcome != OutcomeAlreadyHost {
+			if err != nil || again.Outcome != OutcomeAlreadyHub {
 				t.Fatalf("second run: %+v %v", again, err)
 			}
 		})
@@ -338,7 +338,7 @@ func TestRun_CrashAtEveryCheckpoint(t *testing.T) {
 				}
 				in.assertOriginal(t)
 			case "commit.done":
-				if Pending(in.store) || lineage(t, in.store) != store.LineageHost {
+				if Pending(in.store) || lineage(t, in.store) != store.LineageHub {
 					t.Fatal("not committed")
 				}
 				return
@@ -498,7 +498,7 @@ func TestRun_FreshInstall(t *testing.T) {
 	if snap.Version != 1 || snap.Settings.MemoryModel != nil {
 		t.Fatalf("version %d, %+v", snap.Version, snap.Settings)
 	}
-	// 再跑一次不改动 Host 自己的设置。
+	// 再跑一次不改动 Hub 自己的设置。
 	if again, err := Run(ctxBg, Options{DataDir: dir}); err != nil || again.SettingsImported {
 		t.Fatalf("%+v %v", again, err)
 	}
@@ -524,7 +524,7 @@ func TestRun_FreshInstallTakesTheAppConfig(t *testing.T) {
 	}
 }
 
-// v0.2.x 的旧数据（Markdown 记忆、旧的抽取结果）而没有数据库：拒绝，不建库、不写日志、不动旧数据（Host 不实现 v0.2 的迁移）。
+// v0.2.x 的旧数据（Markdown 记忆、旧的抽取结果）而没有数据库：拒绝，不建库、不写日志、不动旧数据（Hub 不实现 v0.2 的迁移）。
 func TestRun_RefusesLegacyDataWithoutADatabase(t *testing.T) {
 	cases := map[string]func(root, memory string){
 		"markdown memory": func(root, memory string) { writeFile(t, filepath.Join(memory, "work.md"), "# 工作\n") },
@@ -668,8 +668,8 @@ func TestRollback_ReverseKeepsDataWrittenAfterTheCommit(t *testing.T) {
 	}
 	after, _ := st.Statistics(ctxBg)
 	_ = st.Close()
-	in.plantHostIdentity(t)
-	in.saveHostChat(t, "host-only")
+	in.plantHubIdentity(t)
+	in.saveHubChat(t, "hub-only")
 	if after.Observations >= before.Observations {
 		t.Fatalf("the erase deleted nothing (%d → %d)", before.Observations, after.Observations)
 	}
@@ -695,7 +695,7 @@ func TestRollback_ReverseKeepsDataWrittenAfterTheCommit(t *testing.T) {
 		t.Fatalf("observations %d (want %d), notes %d, tombstones %d", fp["observation"].Rows, after.Observations, fp["note"].Rows, fp["tombstone"].Rows)
 	}
 	_ = noteID
-	in.assertNoHostResidue(t, "host-only")
+	in.assertNoHubResidue(t, "hub-only")
 	// 再次执行回滚：已经回滚过，只补做清理。
 	if _, err := Rollback(ctxBg, in.options(), RollbackReverse); !errors.Is(err, ErrNotAdopted) {
 		t.Fatalf("a second rollback: %v", err)
@@ -726,8 +726,8 @@ func TestRollback_SnapshotReplaysDeletionsMadeAfterTheCommit(t *testing.T) {
 	}
 	erased, _ := st.Statistics(ctxBg)
 	_ = st.Close()
-	in.plantHostIdentity(t)
-	in.saveHostChat(t, "host-only")
+	in.plantHubIdentity(t)
+	in.saveHubChat(t, "hub-only")
 
 	report, err := Rollback(ctxBg, in.options(), RollbackSnapshot)
 	if err != nil {
@@ -764,7 +764,7 @@ func TestRollback_SnapshotReplaysDeletionsMadeAfterTheCommit(t *testing.T) {
 	if _, err := os.Stat(report.SetAside[0]); err != nil {
 		t.Fatal(err)
 	}
-	in.assertNoHostResidue(t, "host-only")
+	in.assertNoHubResidue(t, "hub-only")
 	// 再次接管：备份恢复同样不让删除的数据回来。
 	again, err := Run(ctxBg, in.options())
 	if err != nil || again.Outcome != OutcomeAdopted {
@@ -778,8 +778,8 @@ func TestRollback_SnapshotReplaysDeletionsMadeAfterTheCommit(t *testing.T) {
 	}
 }
 
-// 不知道 Swift 的根目录（非标准布局、没有给 --swift-root）时对话记录复制不回去：Host 那一份是唯一的一份，回滚不删它；身份照样删。
-func TestRollback_KeepsTheHostChatWhenItCannotBeReturned(t *testing.T) {
+// 不知道 Swift 的根目录（非标准布局、没有给 --swift-root）时对话记录复制不回去：Hub 那一份是唯一的一份，回滚不删它；身份照样删。
+func TestRollback_KeepsTheHubChatWhenItCannotBeReturned(t *testing.T) {
 	in := newInstall(t, "grdb-people.sqlite.gz")
 	data := filepath.Join(in.root, "data")
 	if err := os.Rename(in.store, data); err != nil {
@@ -821,13 +821,13 @@ func TestCheckpointsAreUnique(t *testing.T) {
 
 // 逐项核对 Swift ConfigStore 的语义：缺字段、坏字段时的缺省值与 Swift 相同。
 func TestSwiftConfigImportFollowsTheSwiftDefaults(t *testing.T) {
-	apply := func(t *testing.T, text string) store.HostSettings {
+	apply := func(t *testing.T, text string) store.HubSettings {
 		t.Helper()
 		var cfg swiftConfig
 		if err := json.Unmarshal([]byte(text), &cfg); err != nil {
 			t.Fatal(err)
 		}
-		settings := store.DefaultHostSettings()
+		settings := store.DefaultHubSettings()
 		if err := cfg.apply(&settings, "/export"); err != nil {
 			t.Fatal(err)
 		}
@@ -835,7 +835,7 @@ func TestSwiftConfigImportFollowsTheSwiftDefaults(t *testing.T) {
 	}
 	// 只有记忆目录与语言（首次启动后 Swift 一定会写下的两项）：其余与 Swift 的缺省值相同。
 	got := apply(t, `{"memory":{"root":"~/.amai/memory","language":"ja"}}`)
-	want := store.DefaultHostSettings()
+	want := store.DefaultHubSettings()
 	want.MemoryLanguage, want.MemoryExportDirectory = "ja", "/export"
 	backupOff := false
 	want.Backup.Enabled = &backupOff
@@ -875,7 +875,7 @@ func mustJSON(t *testing.T, v any) string {
 	return string(data)
 }
 
-// 导入只在第一次接管时做一次：之后 Host 上的修改不被 config.json 覆盖；中途被杀之后重新接管会重新导入。
+// 导入只在第一次接管时做一次：之后 Hub 上的修改不被 config.json 覆盖；中途被杀之后重新接管会重新导入。
 func TestSettingsImportHappensOnceAndIsRedoneAfterARecovery(t *testing.T) {
 	in := newInstall(t, "grdb-people.sqlite.gz")
 	opts := in.options()
@@ -900,7 +900,7 @@ func TestSettingsImportHappensOnceAndIsRedoneAfterARecovery(t *testing.T) {
 	if snap.Version != 1 || snap.Settings.MemoryLanguage != "en" {
 		t.Fatalf("version %d, %+v", snap.Version, snap.Settings)
 	}
-	if _, err := st.UpdateSettings(ctxBg, 1, func(s *store.HostSettings) error { s.MemoryLanguage = "ja"; return nil }, time.Now()); err != nil {
+	if _, err := st.UpdateSettings(ctxBg, 1, func(s *store.HubSettings) error { s.MemoryLanguage = "ja"; return nil }, time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	_ = st.Close()
@@ -911,6 +911,6 @@ func TestSettingsImportHappensOnceAndIsRedoneAfterARecovery(t *testing.T) {
 	snap, _ = st.Settings(ctxBg)
 	_ = st.Close()
 	if snap.Settings.MemoryLanguage != "ja" {
-		t.Fatal("a later run overwrote the host's own settings")
+		t.Fatal("a later run overwrote the hub's own settings")
 	}
 }

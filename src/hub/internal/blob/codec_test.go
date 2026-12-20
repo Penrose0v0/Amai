@@ -18,7 +18,7 @@ import (
 )
 
 // 编解码的测试。对应 Tests/AmaiStoreTests/ImageStoreTests.swift 的 ImageCodecTests；
-// Host 不编码 HEIC，HEIC 的输入是 testdata 里用 sips（ImageIO）从合成画面生成的样本。
+// Hub 不编码 HEIC，HEIC 的输入是 testdata 里用 sips（ImageIO）从合成画面生成的样本。
 
 var updateFixtures = flag.Bool("update-fixtures", false, "用 sips 从合成画面重新生成 testdata 里的 HEIC 样本（只在 macOS 上可用）")
 
@@ -95,7 +95,7 @@ func TestFixtures_HEICSamplesAreTheSyntheticScreens(t *testing.T) {
 	}
 }
 
-// heicRoundTripKeepsSizeAndContent：Host 只解码。尺寸与内容保持；记录的格式与实际内容对不上时不解码。
+// heicRoundTripKeepsSizeAndContent：Hub 只解码。尺寸与内容保持；记录的格式与实际内容对不上时不解码。
 func TestImageCodec_HEICDecodesWithSizeAndContent(t *testing.T) {
 	data := fixture(t, "screen-v0.heic")
 	decoded := mustDecode(t, data, HEIC)

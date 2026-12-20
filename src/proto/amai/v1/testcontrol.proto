@@ -6,14 +6,14 @@ import "amai/v1/assistant.proto";
 import "amai/v1/common.proto";
 import "google/protobuf/timestamp.proto";
 
-// go_package 与同一包的其他文件相同（lint 要求）；生成时由 buf.gen.testcontrol.yaml 改写到 host/internal/testcontrol/gen 之下：
+// go_package 与同一包的其他文件相同（lint 要求）；生成时由 buf.gen.testcontrol.yaml 改写到 hub/internal/testcontrol/gen 之下：
 // 生成的 Go 代码只被带构建标签 amai_testcontrol 的代码导入，正式构建的二进制里没有它
-//（由 cmd/amai-host 的 TestProductionBinaryHasNoTestControl 检查）。buf.gen.yaml 不生成这个文件。
+//（由 cmd/amai-hub 的 TestProductionBinaryHasNoTestControl 检查）。buf.gen.yaml 不生成这个文件。
 option go_package = "github.com/Penrose0v0/Amai/src/hub/gen/amai/v1;amaiv1";
 
-// 测试控制服务：**只在测试构建里存在**（Go 构建标签 amai_testcontrol）。正式构建的 Host 不注册它，二进制里也没有它的代码。
+// 测试控制服务：**只在测试构建里存在**（Go 构建标签 amai_testcontrol）。正式构建的 Hub 不注册它，二进制里也没有它的代码。
 //
-// 它是统一 Benchmark（amai-bench --driver host）驱动 Host 时"只有测试需要的入口"（docs/host-client-architecture.md §9.6）：
+// 它是统一 Benchmark（amai-bench --driver hub）驱动 Hub 时"只有测试需要的入口"（docs/host-client-architecture.md §9.6）：
 // 以系统 / 导入身份直接摆放活动与记忆、结构化的感知概览、计数与字节、资源读数，以及记忆生成与分类的测试入口。
 // 产品本来就有的读写（检索、按标识读取、授权与等级）走正式的服务（ObservationService 等），不在这里。
 //
@@ -22,11 +22,11 @@ option go_package = "github.com/Penrose0v0/Amai/src/hub/gen/amai/v1;amaiv1";
 // 这个请求头只在测试构建里被识别，对正式服务的读取同样生效（访问矩阵经它逐主体读取）。它验证的是存储层按主体过滤，
 // 不验证"令牌 → 主体"的映射。
 //
-// 时间一律在请求里给出：Host 不需要全局可设的时钟。
+// 时间一律在请求里给出：Hub 不需要全局可设的时钟。
 //
 // 全部方法只有 owner（或经上述请求头切换之前的 owner）能调用。
 service TestControlService {
-  // 结构化的感知概览与渲染文本，按请求的主体读取。Host 还没有对外的概览接口（Agent 工具在记忆生成里调用它）。
+  // 结构化的感知概览与渲染文本，按请求的主体读取。Hub 还没有对外的概览接口（Agent 工具在记忆生成里调用它）。
   rpc GetOverview(GetOverviewRequest) returns (GetOverviewResponse);
 
   // 以系统身份（写入者 = rule）直接写一条活动，等级固定为给定值（依据 rule:<rule>）。产品里这种写入只经记忆生成或迁移。
@@ -40,13 +40,13 @@ service TestControlService {
 
   // 等到此刻之前开始的摄入请求全部结束。
   rpc WaitIngestIdle(WaitIngestIdleRequest) returns (WaitIngestIdleResponse);
-  // Host 进程启动以来摄入一侧的累计计数（只有数量）。
+  // Hub 进程启动以来摄入一侧的累计计数（只有数量）。
   rpc GetIngestStatistics(GetIngestStatisticsRequest) returns (GetIngestStatisticsResponse);
   // 存储统计（评测用到的几项）。
   rpc GetStoreStatistics(GetStoreStatisticsRequest) returns (GetStoreStatisticsResponse);
-  // 数据目录里全部普通文件的字节数（含 WAL、图像、Host 身份与令牌）。
+  // 数据目录里全部普通文件的字节数（含 WAL、图像、Hub 身份与令牌）。
   rpc GetDataDirectoryBytes(GetDataDirectoryBytesRequest) returns (GetDataDirectoryBytesResponse);
-  // Host 进程自己的累计 CPU 时间，以及它已经结束的子进程的 CPU 时间。
+  // Hub 进程自己的累计 CPU 时间，以及它已经结束的子进程的 CPU 时间。
   rpc GetResourceUsage(GetResourceUsageRequest) returns (GetResourceUsageResponse);
   // 读后分类的记账，按触发来源分组。
   rpc GetClassificationStatistics(GetClassificationStatisticsRequest) returns (GetClassificationStatisticsResponse);
@@ -76,7 +76,7 @@ message GetOverviewRequest {
   google.protobuf.Timestamp to_time = 2;
   // 渲染后的字符预算。
   int32 budget_characters = 3;
-  // 渲染时间用的 IANA 时区；为空时用 Host 所在机器的本地时区。
+  // 渲染时间用的 IANA 时区；为空时用 Hub 所在机器的本地时区。
   string render_time_zone = 4;
 }
 
@@ -127,7 +127,7 @@ message GetOverviewResponse {
   repeated OverviewAppShare apps = 2;
   repeated OverviewSegment segments = 3;
   string rendered = 4;
-  // Host 自己量到的计算耗时（毫秒；不含渲染与传输）。
+  // Hub 自己量到的计算耗时（毫秒；不含渲染与传输）。
   double server_milliseconds = 5;
 }
 
@@ -217,9 +217,9 @@ message GetDataDirectoryBytesResponse {
 message GetResourceUsageRequest {}
 
 message GetResourceUsageResponse {
-  // Host 进程的用户态 + 内核态 CPU 时间。
+  // Hub 进程的用户态 + 内核态 CPU 时间。
   double cpu_seconds = 1;
-  // Host 已经结束（并回收）的子进程的 CPU 时间。
+  // Hub 已经结束（并回收）的子进程的 CPU 时间。
   double child_cpu_seconds = 2;
 }
 
@@ -378,7 +378,7 @@ message AskAssistantRequest {
   string time_zone = 6;
   // 作答模型：claude-code:<模型别名>。
   string model = 7;
-  // 作答一侧的工作目录（检索索引、Claude Code 子进程的工作目录）：评测自己的临时目录，不在 Host 的数据目录里。
+  // 作答一侧的工作目录（检索索引、Claude Code 子进程的工作目录）：评测自己的临时目录，不在 Hub 的数据目录里。
   string work_directory = 8;
   // 提示词里写的时区（ContextBuilder）。进程内驱动用评测进程所在机器的时区，time_zone（检索的"一天"）用场景的时区；
   // 为空时与 time_zone 相同。

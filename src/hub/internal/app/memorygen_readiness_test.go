@@ -29,36 +29,36 @@ func TestMemoryGenerationAdapter_EngineReadiness(t *testing.T) {
 	if got := readiness(); got != amaiv1.MemoryEngineReadiness_MEMORY_ENGINE_READINESS_NOT_CONFIGURED {
 		t.Fatalf("unconfigured = %v", got)
 	}
-	updateSettings(t, db, func(s *store.HostSettings) { s.MemoryModel = json.RawMessage(`{"mode":"local"}`) })
+	updateSettings(t, db, func(s *store.HubSettings) { s.MemoryModel = json.RawMessage(`{"mode":"local"}`) })
 	if got := readiness(); got != amaiv1.MemoryEngineReadiness_MEMORY_ENGINE_READINESS_NOT_CONFIGURED {
 		t.Fatalf("legacy local = %v", got)
 	}
 	// 本机的外部模型服务：不需要确认，也不强制要求 Key → READY。
 	model, _ := json.Marshal(map[string]string{"mode": "apiKey", "provider": "openai", "openaiModel": "qwen3.5", "openaiBaseURL": "http://127.0.0.1:11434/v1"})
-	updateSettings(t, db, func(s *store.HostSettings) { s.MemoryModel = model })
+	updateSettings(t, db, func(s *store.HubSettings) { s.MemoryModel = model })
 	if got := readiness(); got != amaiv1.MemoryEngineReadiness_MEMORY_ENGINE_READINESS_READY {
 		t.Fatalf("on-device service = %v", got)
 	}
 	// 云端（有 Key）：没有确认 → CLOUD_NOT_CONFIRMED；确认之后 READY。
 	model, _ = json.Marshal(map[string]string{"mode": "apiKey", "provider": "anthropic", "anthropicModel": "claude-test-model"})
-	updateSettings(t, db, func(s *store.HostSettings) { s.MemoryModel = model })
+	updateSettings(t, db, func(s *store.HubSettings) { s.MemoryModel = model })
 	if got := readiness(); got != amaiv1.MemoryEngineReadiness_MEMORY_ENGINE_READINESS_CLOUD_NOT_CONFIRMED {
 		t.Fatalf("unconfirmed = %v", got)
 	}
 	name := "anthropic:claude-test-model"
-	updateSettings(t, db, func(s *store.HostSettings) { s.ConfirmedCloudEngine = &name })
+	updateSettings(t, db, func(s *store.HubSettings) { s.ConfirmedCloudEngine = &name })
 	if got := readiness(); got != amaiv1.MemoryEngineReadiness_MEMORY_ENGINE_READINESS_READY {
 		t.Fatalf("confirmed = %v", got)
 	}
 	// 没有 Key 的 Provider：UNAVAILABLE。
 	model, _ = json.Marshal(map[string]string{"mode": "apiKey", "provider": "openai", "openaiModel": "gpt-test"})
-	updateSettings(t, db, func(s *store.HostSettings) { s.MemoryModel = model })
+	updateSettings(t, db, func(s *store.HubSettings) { s.MemoryModel = model })
 	if got := readiness(); got != amaiv1.MemoryEngineReadiness_MEMORY_ENGINE_READINESS_UNAVAILABLE {
 		t.Fatalf("no key = %v", got)
 	}
 	// 找不到 Claude Code：UNAVAILABLE。
 	model, _ = json.Marshal(map[string]string{"mode": "claudeCode", "claudeCodeModel": "sonnet", "claudeCodePath": "/nonexistent/claude"})
-	updateSettings(t, db, func(s *store.HostSettings) { s.MemoryModel = model })
+	updateSettings(t, db, func(s *store.HubSettings) { s.MemoryModel = model })
 	if got := readiness(); got != amaiv1.MemoryEngineReadiness_MEMORY_ENGINE_READINESS_UNAVAILABLE {
 		t.Fatalf("claude missing = %v", got)
 	}

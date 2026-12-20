@@ -329,7 +329,7 @@ func TestImageAccess_ImageBaseLevelTakesTheHigherOfAppAndTitle(t *testing.T) {
 	}
 }
 
-// MARK: Host 特有
+// MARK: Hub 特有
 
 // 判定的顺序：范围可见性 → 图像授权 → 存在性 → 文字状态 → 整体等级 → 逐块。每一步都先于后面的全部。
 func TestImageAccess_ChecksRunInTheDocumentedOrder(t *testing.T) {

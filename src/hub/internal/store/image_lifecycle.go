@@ -12,7 +12,7 @@ import (
 
 // 图像的生命周期：到期、随感知数据删除、清扫与自检。对应 AmaiDatabase+ImageLifecycle.swift。
 // 规则升级后的回扫（imagesNeedingRedaction / replaceImage / dropImage 等）没有移植：Swift 里没有生产调用方，
-// 而且脱敏已经移到设备上，Host 不做永久脱敏。
+// 而且脱敏已经移到设备上，Hub 不做永久脱敏。
 //
 // 删除的顺序：**事务里**删行（触发器把文件路径记进 blob_trash）→ 事务提交 → 删文件 → 从清单里划掉。
 // 任何一步之后崩溃，剩下的要么是清单里的一行（下次清扫接着删），要么是一个没有记录的文件（清扫当作无主文件删）；
@@ -206,7 +206,7 @@ func (s *Store) ImageStatistics(ctx context.Context) (ImageStatistics, error) {
 
 // MARK: 清扫与自检
 
-// SweepBlobs 让图像目录与数据库重新一致。Host 启动时调用一次，之后**周期调用**（docs/host-client-architecture.md §11.2）；
+// SweepBlobs 让图像目录与数据库重新一致。Hub 启动时调用一次，之后**周期调用**（docs/host-client-architecture.md §11.2）；
 // 耗时随图像数量增长，应在后台执行。与进行中的附图、读取、删除并发是安全的。对应 sweepBlobs(now:minimumAge:)。
 //
 //   - 待删清单里的文件：删除。

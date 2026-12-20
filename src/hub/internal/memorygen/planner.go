@@ -31,7 +31,7 @@ func DefaultPlannerConfig() PlannerConfig {
 // 运行成功后由调用方把对应的游标推进到 Run.End；失败则不动，下次得到同一段。
 type Planner struct {
 	Config PlannerConfig
-	// "一天"按这个时区划分。Swift 用 Calendar.current；Go 侧由调度器从 Host 的设置给出。nil 按 time.Local。
+	// "一天"按这个时区划分。Swift 用 Calendar.current；Go 侧由调度器从 Hub 的设置给出。nil 按 time.Local。
 	Location *time.Location
 }
 

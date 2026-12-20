@@ -1,9 +1,9 @@
 // swift-tools-version: 6.0
 import PackageDescription
 
-// macOS Node（ADR-0019：Client）。Hub 是 host/ 下的 Go 程序；这里只有采集、封装、发件箱、界面与对 Hub 的协议客户端。
+// macOS Node（ADR-0019：Node）。Hub 是 hub/ 下的 Go 程序；这里只有采集、封装、发件箱、界面与对 Hub 的协议客户端。
 // 依赖方向在包层面强制（docs/architecture.md §8）：各层只依赖 AmaiCore 的数据契约与 AmaiModels 的值类型；
-// 界面经 AmaiHostReadPath 读写 Hub，采集经 AmaiHostIngest 提交给 Hub。Node 不打开主数据库、不调用任何模型。
+// 界面经 AmaiHubReadPath 读写 Hub，采集经 AmaiHubIngest 提交给 Hub。Node 不打开主数据库、不调用任何模型。
 let package = Package(
     name: "Amai",
     platforms: [.macOS(.v15)],
@@ -13,9 +13,9 @@ let package = Package(
         .executable(name: "amai-bench", targets: ["AmaiBenchmarkCLI"]),
     ],
     dependencies: [
-        // 发件箱的本机持久化（AmaiHostIngest）。
+        // 发件箱的本机持久化（AmaiHubIngest）。
         .package(url: "https://github.com/groue/GRDB.swift.git", from: "7.0.0"),
-        // Host–Client 契约（src/proto/amai/v1）的 Swift 生成代码与运行库（AmaiProtocol）。锁定确切版本：生成器 protoc-gen-swift
+        // Hub–Node 契约（src/proto/amai/v1）的 Swift 生成代码与运行库（AmaiProtocol）。锁定确切版本：生成器 protoc-gen-swift
         // 从同一份依赖构建（scripts/generate-swift-protos.sh），生成代码与运行库的版本必须一致；升级后重新生成。
         .package(url: "https://github.com/apple/swift-protobuf", exact: "1.42.1"),
     ],
@@ -35,36 +35,36 @@ let package = Package(
         // 只依赖 AmaiCore：不依赖存储、感知层的实现与任何模型。
         .target(name: "AmaiSealing", dependencies: ["AmaiCore"]),
 
-        // Host–Client 契约（src/proto/amai/v1，ADR-0019）的 Swift 消息类型：由 buf + protoc-gen-swift 生成（scripts/generate-swift-protos.sh），
-        // 不手改。AmaiHostClient（macOS 应用的读路径与 amai-bench 的 Host 驱动）使用。AmaiSealing 的摄入消息仍是手写的编解码（已与 Go 交叉核对），
+        // Hub–Node 契约（src/proto/amai/v1，ADR-0019）的 Swift 消息类型：由 buf + protoc-gen-swift 生成（scripts/generate-swift-protos.sh），
+        // 不手改。AmaiHubClient（macOS 应用的读路径与 amai-bench 的 Hub 驱动）使用。AmaiSealing 的摄入消息仍是手写的编解码（已与 Go 交叉核对），
         // 两者的线格式相同。只依赖 SwiftProtobuf。
         .target(
             name: "AmaiProtocol",
             dependencies: [.product(name: "SwiftProtobuf", package: "swift-protobuf")]
         ),
 
-        // Host 的协议客户端（host-client-architecture §8.3 阶段 4）：同机 Unix socket 上的 Connect 一元调用与服务端流、
+        // Hub 的协议客户端（host-client-architecture §8.3 阶段 4）：同机 Unix socket 上的 Connect 一元调用与服务端流、
         // `Amai-Protocol-Version`、设备身份（本地令牌；或设备密钥：本机配对、挑战登录、令牌续期，密钥在钥匙串）、错误类型、超时与取消。
-        // 只用系统框架（Network、CryptoKit、Security）与 swift-protobuf。macOS 应用的读路径、amai-bench 的 Host 驱动共用它。
+        // 只用系统框架（Network、CryptoKit、Security）与 swift-protobuf。macOS 应用的读路径、amai-bench 的 Hub 驱动共用它。
         .target(
-            name: "AmaiHostClient",
+            name: "AmaiHubClient",
             dependencies: ["AmaiCore", "AmaiProtocol", .product(name: "SwiftProtobuf", package: "swift-protobuf")]
         ),
 
-        // 阶段 5 的摄入 Client（host-client-architecture §5.5、§8.3 阶段 5）：采集设备上的持久化发件箱（只存已封装的内容）、
+        // 阶段 5 的摄入 Node（host-client-architecture §5.5、§8.3 阶段 5）：采集设备上的持久化发件箱（只存已封装的内容）、
         // 上传器（图像先上传、逐条结论、连续确认、缺口声明、墓碑）、采集管线的接收方与事后识别的设备侧队列。
-        // 不放进 AmaiHostClient：那是 amai-mcp、amai-bench 也链接的纯传输库，这里多了本机持久化（GRDB）与封装（AmaiSealing）。
+        // 不放进 AmaiHubClient：那是 amai-mcp、amai-bench 也链接的纯传输库，这里多了本机持久化（GRDB）与封装（AmaiSealing）。
         .target(
-            name: "AmaiHostIngest",
+            name: "AmaiHubIngest",
             dependencies: [
-                "AmaiCore", "AmaiSealing", "AmaiHostClient", "AmaiProtocol",
+                "AmaiCore", "AmaiSealing", "AmaiHubClient", "AmaiProtocol",
                 .product(name: "SwiftProtobuf", package: "swift-protobuf"),
                 .product(name: "GRDB", package: "GRDB.swift"),
             ]
         ),
-        // 一体形态：App 启动并监管包里的 amai-host（子进程、崩溃重启的退避、接管、握手），host-client-architecture §8.8。
+        // 一体形态：App 启动并监管包里的 amai-hub（子进程、崩溃重启的退避、接管、握手），host-client-architecture §8.8。
         // 只依赖协议客户端与系统框架。
-        .target(name: "AmaiHostSupervisor", dependencies: ["AmaiHostClient"]),
+        .target(name: "AmaiHubSupervisor", dependencies: ["AmaiHubClient"]),
 
         // 界面与 Hub 之间共用的值类型：感知数据、活动记录、记忆、人物、授权、导出报告、模型设置与错误。
         // 原来分散在已移除的 Swift 后端里（主数据库、记忆层、助手、云端客户端）；字段与编码不变。只依赖 AmaiCore。
@@ -73,15 +73,15 @@ let package = Package(
         // 读路径：界面接口（AmaiMemoryUI 的四组闭包）的协议实现，把 Hub 的回复还原成 AmaiModels 的类型交给界面代码。
         // 导出在这台设备上落盘（冲突判定与 Hub 相同）。读取方清单见 host-client-architecture §8.7。
         .target(
-            name: "AmaiHostReadPath",
+            name: "AmaiHubReadPath",
             dependencies: [
-                "AmaiCore", "AmaiHostClient", "AmaiProtocol", "AmaiMemoryUI", "AmaiModels",
+                "AmaiCore", "AmaiHubClient", "AmaiProtocol", "AmaiMemoryUI", "AmaiModels",
                 .product(name: "SwiftProtobuf", package: "swift-protobuf"),
             ]
         ),
 
         // 主窗口的 SwiftUI 视图：活动、记忆、屏幕记录三个页面与它们的视图模型，隐私设置页，导出。
-        // 数据经闭包取得（App 里由 AmaiHostReadPath 提供），便于在测试中用合成数据渲染检查。
+        // 数据经闭包取得（App 里由 AmaiHubReadPath 提供），便于在测试中用合成数据渲染检查。
         .target(name: "AmaiMemoryUI", dependencies: ["AmaiCore", "AmaiModels"]),
 
         // 内存里的合成数据：界面接口（AmaiMemoryUI 的四组闭包）的内存实现，供隔离预览与界面测试使用。不打开任何数据库。
@@ -101,27 +101,27 @@ let package = Package(
                 // 升级前留下的备份与旧数据（设置的「高级」里列出、由用户删除）。
                 "AmaiUpgrade",
                 // 界面经协议读写同机的 Hub。
-                "AmaiHostClient", "AmaiHostReadPath",
+                "AmaiHubClient", "AmaiHubReadPath",
                 // 采集经发件箱提交给 Hub。
-                "AmaiHostIngest",
-                // 一体形态：启动并监管同机的 amai-host。
-                "AmaiHostSupervisor",
+                "AmaiHubIngest",
+                // 一体形态：启动并监管同机的 amai-hub。
+                "AmaiHubSupervisor",
             ]
         ),
 
         // amai-mcp（ADR-0008）：外部 Agent（Claude Desktop、Claude Code 等）以 stdio 启动的只读 MCP 入口，
         // 把 stdio 原样转发给 Hub 的 MCP 端点（Hub 执行授权与检索）。随 App 打包在 Contents/MacOS。
-        .target(name: "AmaiMCP", dependencies: ["AmaiCore", "AmaiHostClient"]),
+        .target(name: "AmaiMCP", dependencies: ["AmaiCore", "AmaiHubClient"]),
         .executableTarget(name: "AmaiMCPServer", dependencies: ["AmaiMCP"]),
 
-        // 统一 Benchmark（docs/benchmark.md）：用合成场景与压力实验经协议驱动 Go Hub（--driver host），
+        // 统一 Benchmark（docs/benchmark.md）：用合成场景与压力实验经协议驱动 Go Hub（--driver hub），
         // 采集与封装走 Node 的正式代码；每个指标标明 Ground Truth 来源，支持重复运行、版本对比与回归检测。
         // SUT/Generated 里是测试控制服务的生成代码。只在开发时由 amai-bench 调用，App 不链接。
         .target(
             name: "AmaiBenchmark",
             dependencies: [
                 "AmaiCore", "AmaiPerception", "AmaiSealing", "AmaiModels",
-                "AmaiProtocol", "AmaiHostClient", .product(name: "SwiftProtobuf", package: "swift-protobuf"),
+                "AmaiProtocol", "AmaiHubClient", .product(name: "SwiftProtobuf", package: "swift-protobuf"),
             ]
         ),
 
@@ -142,26 +142,26 @@ let package = Package(
             dependencies: [
                 "AmaiBenchmark", "AmaiPerception", "AmaiSealing", "AmaiModels", "AmaiProtocol",
                 // 读路径、助手面板、设置与 amai-mcp 的转发：起真实的 Go Hub 取数。
-                "AmaiHostClient", "AmaiHostReadPath", "AmaiMemoryUI",
-                // 一体形态：App 的 Hub 监管经真实的 amai-host 接管合成库、握手、崩溃重启。
-                "AmaiHostSupervisor",
+                "AmaiHubClient", "AmaiHubReadPath", "AmaiMemoryUI",
+                // 一体形态：App 的 Hub 监管经真实的 amai-hub 接管合成库、握手、崩溃重启。
+                "AmaiHubSupervisor",
             ],
             // 参照结果与冻结的 v0.3 数据库是数据文件，测试按路径读取，不作为资源打包。
             exclude: ["Fixtures"]
         ),
-        .testTarget(name: "AmaiHostClientTests", dependencies: ["AmaiHostClient", "AmaiProtocol", "AmaiCore"]),
+        .testTarget(name: "AmaiHubClientTests", dependencies: ["AmaiHubClient", "AmaiProtocol", "AmaiCore"]),
         // 发件箱的单元测试，以及起真实 Go Hub 的故障恢复与对照测试（PATH 里没有 go 时跳过）。
         .testTarget(
-            name: "AmaiHostIngestTests",
+            name: "AmaiHubIngestTests",
             dependencies: [
-                "AmaiHostIngest", "AmaiSealing", "AmaiCore", "AmaiHostClient", "AmaiHostReadPath", "AmaiProtocol", "AmaiModels",
+                "AmaiHubIngest", "AmaiSealing", "AmaiCore", "AmaiHubClient", "AmaiHubReadPath", "AmaiProtocol", "AmaiModels",
                 "AmaiImageTesting",
                 .product(name: "SwiftProtobuf", package: "swift-protobuf"),
             ],
             // 冻结的进程内参照（投影与图像文件）是数据文件，测试按路径读取，不作为资源打包。
             exclude: ["Fixtures"]
         ),
-        .testTarget(name: "AmaiHostSupervisorTests", dependencies: ["AmaiHostSupervisor", "AmaiHostClient"]),
-        .testTarget(name: "AmaiMCPTests", dependencies: ["AmaiMCP", "AmaiHostClient"]),
+        .testTarget(name: "AmaiHubSupervisorTests", dependencies: ["AmaiHubSupervisor", "AmaiHubClient"]),
+        .testTarget(name: "AmaiMCPTests", dependencies: ["AmaiMCP", "AmaiHubClient"]),
     ]
 )

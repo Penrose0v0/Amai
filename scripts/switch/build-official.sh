@@ -74,7 +74,10 @@ if /usr/libexec/PlistBuddy -c 'Print AmaiInstanceVariant' "${APP}/Contents/Info.
     echo "✗ the official package carries AmaiInstanceVariant" >&2
     exit 1
 fi
-for helper in amai-host amai-mcp; do
+# Hub 的程序名：amai-hub（改名之前的提交里是 amai-host）。
+HUB_NAME=amai-hub
+[ -x "${APP}/Contents/MacOS/${HUB_NAME}" ] || HUB_NAME=amai-host
+for helper in "${HUB_NAME}" amai-mcp; do
     [ -x "${APP}/Contents/MacOS/${helper}" ] || { echo "✗ ${helper} is missing from the package" >&2; exit 1; }
 done
 
@@ -89,7 +92,7 @@ ditto -c -k --keepParent "${APP}" "${OUT}/${NAME}.zip"
     echo "version: ${VERSION}"
     echo "bundle id: com.amai.app"
     codesign -dv "${APP}" 2>&1 | grep -E '^(Authority|TeamIdentifier|Identifier)=' | head -4
-    echo "amai-host: $("${APP}/Contents/MacOS/amai-host" version | head -1)"
+    echo "${HUB_NAME}: $("${APP}/Contents/MacOS/${HUB_NAME}" version | head -1)"
     echo "zip sha256: $(shasum -a 256 "${OUT}/${NAME}.zip" | awk '{print $1}')"
 } > "${OUT}/${NAME}/BUILD-INFO.txt"
 cat "${OUT}/${NAME}/BUILD-INFO.txt"

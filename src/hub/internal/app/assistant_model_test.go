@@ -24,8 +24,8 @@ import (
 
 // 助手用自己的模型选择（AssistantConfiguration.agent），与记忆模型无关。不发起任何模型调用：只检查选出的模型。
 
-func assistantSettings(agent string, acknowledged bool) store.HostSettings {
-	h := store.DefaultHostSettings()
+func assistantSettings(agent string, acknowledged bool) store.HubSettings {
+	h := store.DefaultHubSettings()
 	if agent != "" {
 		h.Assistant.Agent = json.RawMessage(agent)
 	}
@@ -65,7 +65,7 @@ func TestAssistantModel_NotSelectedIsUnavailable(t *testing.T) {
 		}
 	}
 	// 测试模型也不绕过这一步。
-	deps.testModel = func(store.HostSettings) (llm.Model, error) { return llmtest.New(llmtest.Turns(llmtest.Say("x"))), nil }
+	deps.testModel = func(store.HubSettings) (llm.Model, error) { return llmtest.New(llmtest.Turns(llmtest.Say("x"))), nil }
 	if _, err := selectAssistantModel(ctxBg, assistantSettings("", false), deps); readinessOf(err) != amaiv1.AssistantReadiness_ASSISTANT_READINESS_NO_MODEL {
 		t.Fatalf("test model without a choice: %v", err)
 	}
@@ -127,7 +127,7 @@ func TestAssistantModel_CloudNeedsTheAssistantsOwnAcknowledgement(t *testing.T) 
 	}
 }
 
-// Swift 允许 Claude 订阅当助手（ClaudeCodeClient 实现 ChatModel：无工具，检索由助手先做）。Host 照做。
+// Swift 允许 Claude 订阅当助手（ClaudeCodeClient 实现 ChatModel：无工具，检索由助手先做）。Hub 照做。
 func TestAssistantModel_ClaudeCodeIsAToollessChatModel(t *testing.T) {
 	deps := testModelDeps(t)
 	agent := `{"source":{"mode":"claudeCode","claudeCodeModel":" opus ","claudeCodePath":"/opt/claude"}}`
@@ -151,13 +151,13 @@ func TestAssistantModel_ClaudeCodeIsAToollessChatModel(t *testing.T) {
 	}
 }
 
-// 经 Host：设置 RPC 写入助手段，GetSettings 带回 assistant_status；改记忆模型不影响助手；输入检测开关进入助手的提示词。
+// 经 Hub：设置 RPC 写入助手段，GetSettings 带回 assistant_status；改记忆模型不影响助手；输入检测开关进入助手的提示词。
 func TestAssistantSettingsThroughTheSettingsService(t *testing.T) {
 	var seen []string
 	model := llmtest.New(llmtest.Turns(llmtest.Say("好"), llmtest.Say("好"), llmtest.Say("好")), llmtest.WithIdentifier("test:assistant"))
-	th := startHost(t, func(c *Config) {
+	th := startHub(t, func(c *Config) {
 		c.Jobs.Disabled = true
-		c.AssistantModel = func(store.HostSettings) (llm.Model, error) {
+		c.AssistantModel = func(store.HubSettings) (llm.Model, error) {
 			return observedModel{Model: model, seen: &seen}, nil
 		}
 	})
@@ -270,7 +270,7 @@ func TestAssistantSettingsThroughTheSettingsService(t *testing.T) {
 			OpenaiModel: "qwen3.5", OpenaiBaseUrl: "http://localhost:11434/v1",
 		}, ScreenUserInput: true,
 	}})
-	snap, err := th.host.Store.Settings(ctxBg)
+	snap, err := th.hub.Store.Settings(ctxBg)
 	if err != nil {
 		t.Fatal(err)
 	}

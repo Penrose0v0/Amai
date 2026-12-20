@@ -34,7 +34,7 @@ func backupCount(t *testing.T, dir string) int {
 	return len(list)
 }
 
-func setScheduledBackup(t *testing.T, th *testHost, settings amaiv1connect.SettingsServiceClient, enabled bool) *amaiv1.BackupSettings {
+func setScheduledBackup(t *testing.T, th *testHub, settings amaiv1connect.SettingsServiceClient, enabled bool) *amaiv1.BackupSettings {
 	t.Helper()
 	current, err := settings.GetSettings(ctxBg, connect.NewRequest(&amaiv1.GetSettingsRequest{}))
 	if err != nil {
@@ -53,7 +53,7 @@ func setScheduledBackup(t *testing.T, th *testHost, settings amaiv1connect.Setti
 
 func TestScheduledBackup_OffByDefaultAndFollowsTheSetting(t *testing.T) {
 	backupDir := filepath.Join(t.TempDir(), "backups")
-	th := startBackupHost(t, "", func(c *Config) {
+	th := startBackupHub(t, "", func(c *Config) {
 		// 间隔极短：开启时每次检查都生成一份，好看出"关闭之后停止"。
 		c.Backup = BackupConfig{Dir: backupDir, Interval: time.Nanosecond}
 	})
@@ -67,13 +67,13 @@ func TestScheduledBackup_OffByDefaultAndFollowsTheSetting(t *testing.T) {
 	if b := got.Msg.GetSettings().GetBackup(); b.GetEnabled() || b.GetKeep() != 7 || b.GetDirectory() != backupDir {
 		t.Fatalf("default backup settings: %+v", b)
 	}
-	if err := th.host.Jobs.RunNow(ctxBg, jobBackup); !isSkip(err, "disabled") {
+	if err := th.hub.Jobs.RunNow(ctxBg, jobBackup); !isSkip(err, "disabled") {
 		t.Fatalf("scheduled backup by default: %v", err)
 	}
 	if n := backupCount(t, backupDir); n != 0 {
 		t.Fatalf("%d backups while scheduled backups are off", n)
 	}
-	if status, err := th.host.Status(ctxBg); err != nil || status.Backup.Enabled {
+	if status, err := th.hub.Status(ctxBg); err != nil || status.Backup.Enabled {
 		t.Fatalf("status: %+v %v", status.Backup, err)
 	}
 
@@ -81,7 +81,7 @@ func TestScheduledBackup_OffByDefaultAndFollowsTheSetting(t *testing.T) {
 	if b := setScheduledBackup(t, th, settings, true); !b.GetEnabled() {
 		t.Fatalf("after enabling: %+v", b)
 	}
-	if err := th.host.Jobs.RunNow(ctxBg, jobBackup); err != nil {
+	if err := th.hub.Jobs.RunNow(ctxBg, jobBackup); err != nil {
 		t.Fatal(err)
 	}
 	if n := backupCount(t, backupDir); n != 1 {
@@ -92,7 +92,7 @@ func TestScheduledBackup_OffByDefaultAndFollowsTheSetting(t *testing.T) {
 	if b := setScheduledBackup(t, th, settings, false); b.GetEnabled() {
 		t.Fatalf("after disabling: %+v", b)
 	}
-	if err := th.host.Jobs.RunNow(ctxBg, jobBackup); !isSkip(err, "disabled") {
+	if err := th.hub.Jobs.RunNow(ctxBg, jobBackup); !isSkip(err, "disabled") {
 		t.Fatalf("scheduled backup after disabling: %v", err)
 	}
 	if n := backupCount(t, backupDir); n != 1 {
@@ -144,32 +144,32 @@ func TestScheduledBackup_OffByDefaultAndFollowsTheSetting(t *testing.T) {
 	if b := reply.Msg.GetSettings().GetBackup(); !b.GetEnabled() || b.GetKeep() != 3 || b.GetIntervalHours() != 12 || b.GetDirectory() != backupDir {
 		t.Fatalf("whole section: %+v", b)
 	}
-	if p := th.host.currentBackupPolicy(); !p.Enabled || p.Keep != 3 || p.Interval != 12*time.Hour {
+	if p := th.hub.currentBackupPolicy(); !p.Enabled || p.Keep != 3 || p.Interval != 12*time.Hour {
 		t.Fatalf("policy: %+v", p)
 	}
 }
 
-// 管理端点（`amai-host settings --backup on|off`）改的是同一项。
+// 管理端点（`amai-hub settings --backup on|off`）改的是同一项。
 func TestScheduledBackup_AdminSwitch(t *testing.T) {
 	backupDir := filepath.Join(t.TempDir(), "backups")
-	th := startBackupHost(t, "", func(c *Config) { c.Backup = BackupConfig{Dir: backupDir} })
-	patch := func(enabled bool) HostSettingsView {
+	th := startBackupHub(t, "", func(c *Config) { c.Backup = BackupConfig{Dir: backupDir} })
+	patch := func(enabled bool) HubSettingsView {
 		t.Helper()
-		body, _ := json.Marshal(HostSettingsPatch{BackupEnabled: &enabled})
+		body, _ := json.Marshal(HubSettingsPatch{BackupEnabled: &enabled})
 		code, data, err := th.local.Do(http.MethodPatch, "/v1/admin/host-settings", th.localToken, "application/json", body)
 		if err != nil || code != http.StatusOK {
 			t.Fatalf("patch: %d %s %v", code, data, err)
 		}
-		var view HostSettingsView
+		var view HubSettingsView
 		if err := json.Unmarshal(data, &view); err != nil {
 			t.Fatal(err)
 		}
 		return view
 	}
-	if v := patch(true); !v.BackupEnabled || v.BackupDirectory != backupDir || !th.host.currentBackupPolicy().Enabled {
+	if v := patch(true); !v.BackupEnabled || v.BackupDirectory != backupDir || !th.hub.currentBackupPolicy().Enabled {
 		t.Fatalf("on: %+v", v)
 	}
-	if v := patch(false); v.BackupEnabled || th.host.currentBackupPolicy().Enabled {
+	if v := patch(false); v.BackupEnabled || th.hub.currentBackupPolicy().Enabled {
 		t.Fatalf("off: %+v", v)
 	}
 }
@@ -177,8 +177,8 @@ func TestScheduledBackup_AdminSwitch(t *testing.T) {
 // 独立形态显式给出了备份目录（DefaultEnabled）：没有选过时开启；用户关闭以后以设置表为准。
 func TestScheduledBackup_ExplicitDirectoryDefaultsToOn(t *testing.T) {
 	backupDir := filepath.Join(t.TempDir(), "backups")
-	th := startBackupHost(t, "", func(c *Config) { c.Backup = BackupConfig{Dir: backupDir, DefaultEnabled: true} })
-	if err := th.host.Jobs.RunNow(ctxBg, jobBackup); err != nil {
+	th := startBackupHub(t, "", func(c *Config) { c.Backup = BackupConfig{Dir: backupDir, DefaultEnabled: true} })
+	if err := th.hub.Jobs.RunNow(ctxBg, jobBackup); err != nil {
 		t.Fatal(err)
 	}
 	if n := backupCount(t, backupDir); n != 1 {
@@ -188,7 +188,7 @@ func TestScheduledBackup_ExplicitDirectoryDefaultsToOn(t *testing.T) {
 	if b := setScheduledBackup(t, th, settings, false); b.GetEnabled() {
 		t.Fatalf("after disabling: %+v", b)
 	}
-	if err := th.host.Jobs.RunNow(ctxBg, jobBackup); !isSkip(err, "disabled") {
+	if err := th.hub.Jobs.RunNow(ctxBg, jobBackup); !isSkip(err, "disabled") {
 		t.Fatalf("after disabling: %v", err)
 	}
 }
@@ -196,7 +196,7 @@ func TestScheduledBackup_ExplicitDirectoryDefaultsToOn(t *testing.T) {
 // 调度器在运行时，开启定时备份立即触发一次检查（不等启动后 15 分钟的第一次检查），没有备份时现在就生成一份。
 func TestScheduledBackup_EnablingTriggersACheck(t *testing.T) {
 	backupDir := filepath.Join(t.TempDir(), "backups")
-	th := startHost(t, func(c *Config) {
+	th := startHub(t, func(c *Config) {
 		c.Backup = BackupConfig{Dir: backupDir}
 		c.Jobs.InitialDelay = time.Hour
 		c.Jobs.BackupDelay = time.Hour
@@ -206,7 +206,7 @@ func TestScheduledBackup_EnablingTriggersACheck(t *testing.T) {
 	deadline := time.Now().Add(30 * time.Second)
 	for backupCount(t, backupDir) == 0 {
 		if time.Now().After(deadline) {
-			t.Fatalf("no backup after enabling: %+v", th.host.Jobs.Status())
+			t.Fatalf("no backup after enabling: %+v", th.hub.Jobs.Status())
 		}
 		time.Sleep(20 * time.Millisecond)
 	}

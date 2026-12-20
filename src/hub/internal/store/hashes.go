@@ -77,7 +77,7 @@ func deref(s *string) string {
 var uuidPattern = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
 
 // canonicalID 把 UUID 形式的标识规范化为大写（Swift 的 UUID.uuidString 就是大写）；其余原样。
-// 这样别的平台的 Client 送来小写的 UUID 时，与已有数据按同一个标识去重。
+// 这样别的平台的 Node 送来小写的 UUID 时，与已有数据按同一个标识去重。
 func canonicalID(id string) string {
 	if uuidPattern.MatchString(id) {
 		return strings.ToUpper(id)

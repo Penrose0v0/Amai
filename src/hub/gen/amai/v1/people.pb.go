@@ -79,7 +79,7 @@ func (PersonMergeStatus) EnumDescriptor() ([]byte, []int) {
 	return file_amai_v1_people_proto_rawDescGZIP(), []int{0}
 }
 
-// "识别人物"的结果。界面据此显示本地化的说明（Host 不返回界面文字）。
+// "识别人物"的结果。界面据此显示本地化的说明（Hub 不返回界面文字）。
 type IdentifyPeopleResult int32
 
 const (

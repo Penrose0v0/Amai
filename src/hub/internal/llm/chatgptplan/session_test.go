@@ -366,7 +366,7 @@ func TestCredentialJSONMatchesSwift(t *testing.T) {
 		data, _ := json.Marshal(credential)
 		clienttest.SameJSON(t, "credential", data, []byte(text))
 	}
-	// App 保存的记录，Host 的会话直接接得上。
+	// App 保存的记录，Hub 的会话直接接得上。
 	store := secrets.NewMemory()
 	_ = store.Set(secrets.NameChatGPTCredential, []byte(vectors(t).Credentials[0]))
 	session := NewSession(DefaultConfiguration(), store)
@@ -615,7 +615,7 @@ func TestLoopback(t *testing.T) {
 	}
 }
 
-// Host 不在浏览器所在的机器上时的登录：Client 监听回调并打开浏览器，Host 只做 BeginSignIn 与 CompleteSignIn。
+// Hub 不在浏览器所在的机器上时的登录：Node 监听回调并打开浏览器，Hub 只做 BeginSignIn 与 CompleteSignIn。
 func TestSignInDrivenByAClient(t *testing.T) {
 	var mu sync.Mutex
 	nonce := ""

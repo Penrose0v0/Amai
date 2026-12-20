@@ -79,7 +79,7 @@ public struct BaselineComparison: Codable, Sendable {
 public struct BenchResult: Codable, Sendable {
     public static let schema = "amai-bench/2"
     /// 评测方法的版本（运行方式，不是评分）。1（结果文件里没有这个字段）：压力实验与资源阶段在同一个评测进程里，
-    /// 场景的 Host 留到这一次重复的评价结束；2：压力实验在独立的子进程里，每个场景取数完成就关掉它的 Host（docs/benchmark.md §7.7）。
+    /// 场景的 Hub 留到这一次重复的评价结束；2：压力实验在独立的子进程里，每个场景取数完成就关掉它的 Hub（docs/benchmark.md §7.7）。
     public static let currentMethod = 2
 
     public var schema = BenchResult.schema
@@ -212,7 +212,7 @@ public struct BenchOptions: Sendable {
     public var incrementalSpan: TimeInterval = 20 * 60
     /// 记忆生成时做读后分类（App 的行为）。
     public var readClassification = true
-    /// 被测系统的驱动（`HostDriver`）。需要被测系统的评价项在没有驱动时记为运行错误。
+    /// 被测系统的驱动（`HubDriver`）。需要被测系统的评价项在没有驱动时记为运行错误。
     public var driver: (any SUTDriver)?
     /// 压力实验在哪里运行：给了就在子进程里（`amai-bench stress-worker`，评测方法 2）；nil 时在评测进程里（单元测试用）。
     public var stressWorker: StressWorker?
@@ -263,7 +263,7 @@ enum BenchError: Error, CustomStringConvertible {
 
     var description: String {
         switch self {
-        case .noDriver: "没有被测系统的驱动（HostDriver）"
+        case .noDriver: "没有被测系统的驱动（HubDriver）"
         }
     }
 }

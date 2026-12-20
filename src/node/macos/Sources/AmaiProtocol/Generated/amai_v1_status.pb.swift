@@ -94,7 +94,7 @@ public nonisolated enum Amai_V1_ChangeKind: SwiftProtobuf.Enum, Swift.CaseIterab
   /// 授权表。id 是 "<主体>|<范围>"。
   case grant // = 8
 
-  /// Host 的设置。id 为空。
+  /// Hub 的设置。id 为空。
   case settings // = 9
 
   /// 设备的登记、吊销与墓碑确认。id 是设备标识。
@@ -199,7 +199,7 @@ public nonisolated struct Amai_V1_MemoryGenerationStatus: Sendable {
   /// 设置里是否开启。
   public var enabled: Bool = false
 
-  /// 正在运行一次记忆生成（Host 没有接入记忆生成时为 false）。
+  /// 正在运行一次记忆生成（Hub 没有接入记忆生成时为 false）。
   public var running: Bool = false
 
   /// 已经整理到的时刻；不知道时不设置。对应 RecordingStatus.processedUntil。
@@ -234,7 +234,7 @@ public nonisolated struct Amai_V1_MemoryGenerationStatus: Sendable {
   /// 对应 Swift 的 MemoryGenerationState.Engine。
   public var engineReadiness: Amai_V1_MemoryEngineReadiness = .unspecified
 
-  /// 本次 Host 进程启动以来调用模型的运行次数与只写兜底时间线的运行次数。对应 MemoryGenerationScheduler.Status。
+  /// 本次 Hub 进程启动以来调用模型的运行次数与只写兜底时间线的运行次数。对应 MemoryGenerationScheduler.Status。
   public var agentRuns: Int32 = 0
 
   public var fallbackRuns: Int32 = 0

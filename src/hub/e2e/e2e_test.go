@@ -1,5 +1,5 @@
-// Package e2e 是 Host 的整体端到端测试：以子进程方式启动真实的 `amai-host serve`（临时数据目录、Unix socket 与 TLS），
-// 用 Client 一侧的协议走完配对、上报、查询、设置与变更、助手、对外 MCP、导出、删除、备份与恢复、kill -9 后的重启。
+// Package e2e 是 Hub 的整体端到端测试：以子进程方式启动真实的 `amai-hub serve`（临时数据目录、Unix socket 与 TLS），
+// 用 Node 一侧的协议走完配对、上报、查询、设置与变更、助手、对外 MCP、导出、删除、备份与恢复、kill -9 后的重启。
 package e2e
 
 import (
@@ -73,7 +73,7 @@ func (c client) ingest() amaiv1connect.IngestServiceClient {
 }
 
 // pair 经本机 socket 取配对码（本机命令行的做法），新设备经 TLS 配对并登录。
-func pair(t *testing.T, e *environment, p *hostProcess, roles ...string) client {
+func pair(t *testing.T, e *environment, p *hubProcess, roles ...string) client {
 	t.Helper()
 	local := apptest.Endpoint{HTTP: apptest.UnixClient(p.info.Socket), BaseURL: apptest.UnixBaseURL}
 	localToken, err := auth.ReadLocalToken(e.dataDir)
@@ -102,7 +102,7 @@ func pair(t *testing.T, e *environment, p *hostProcess, roles ...string) client 
 // at 是"现在"往前 ago 的时刻在合成数据时间轴上的秒数（it.Batch 以 it.Base 为零点）。
 func at(ago time.Duration) float64 { return time.Since(it.Base).Seconds() - ago.Seconds() }
 
-func TestEndToEnd_TheWholeHost(t *testing.T) {
+func TestEndToEnd_TheWholeHub(t *testing.T) {
 	if testing.Short() {
 		t.Skip("builds and runs the real binary")
 	}
@@ -256,7 +256,7 @@ func TestEndToEnd_TheWholeHost(t *testing.T) {
 		t.Fatalf("embeddings %d, authorization sent %v", fake.embedCount(), fake.sentAuthorization())
 	}
 
-	// 6. 对外 MCP：总开关与令牌经命令行（管理端点）；外部 Agent 以子进程启动 `amai-host mcp`，官方 SDK 客户端经它调用。
+	// 6. 对外 MCP：总开关与令牌经命令行（管理端点）；外部 Agent 以子进程启动 `amai-hub mcp`，官方 SDK 客户端经它调用。
 	if code, _, stderr := e.cli("settings", "--mcp", "on"); code != 0 {
 		t.Fatalf("settings --mcp on: %d %s", code, stderr)
 	}
@@ -282,7 +282,7 @@ func TestEndToEnd_TheWholeHost(t *testing.T) {
 	}
 	_ = session.Close()
 
-	// 7. 导出到临时目录：Host 的定时导出（目录来自设置）与直接调用 export 的结果逐字节相同。
+	// 7. 导出到临时目录：Hub 的定时导出（目录来自设置）与直接调用 export 的结果逐字节相同。
 	exportDir := filepath.Join(t.TempDir(), "memory")
 	if err := os.MkdirAll(exportDir, 0o700); err != nil {
 		t.Fatal(err)
@@ -291,25 +291,25 @@ func TestEndToEnd_TheWholeHost(t *testing.T) {
 		t.Fatalf("settings --export-dir: %s", stderr)
 	}
 	runJob(t, e, p, "export.markdown", "ok")
-	hostExport := readTree(t, exportDir, export.ConflictsDirectory)
-	if len(hostExport) == 0 || !bytes.Contains(hostExport["work.md"], []byte(canaryMemory)) {
-		t.Fatalf("host export: %v", keys(hostExport))
+	hubExport := readTree(t, exportDir, export.ConflictsDirectory)
+	if len(hubExport) == 0 || !bytes.Contains(hubExport["work.md"], []byte(canaryMemory)) {
+		t.Fatalf("hub export: %v", keys(hubExport))
 	}
 	stopWatch()
 	p.stop()
 	direct := filepath.Join(t.TempDir(), "direct")
 	exportDirectly(t, e.dataDir, direct)
 	directExport := readTree(t, direct, export.ConflictsDirectory)
-	if len(directExport) != len(hostExport) {
-		t.Fatalf("exports differ: %v vs %v", keys(hostExport), keys(directExport))
+	if len(directExport) != len(hubExport) {
+		t.Fatalf("exports differ: %v vs %v", keys(hubExport), keys(directExport))
 	}
-	for path, data := range hostExport {
+	for path, data := range hubExport {
 		if !bytes.Equal(directExport[path], data) {
 			t.Fatalf("export of %s differs", path)
 		}
 	}
 
-	// 8. 删除时间段 → 备份（命令行，经运行中的 Host）。
+	// 8. 删除时间段 → 备份（命令行，经运行中的 Hub）。
 	p = e.start()
 	c = reconnect(t, e, p, c)
 	erased, err := c.observation().EraseRange(bg, connect.NewRequest(&amaiv1.EraseRangeRequest{
@@ -343,9 +343,9 @@ func TestEndToEnd_TheWholeHost(t *testing.T) {
 		t.Fatalf("status: %v %q", err, statusResponse.Header().Get(app.JobErrorsHeader))
 	}
 
-	// 9. 恢复：Host 运行时拒绝；停掉之后恢复；再次启动后数据正确。
+	// 9. 恢复：Hub 运行时拒绝；停掉之后恢复；再次启动后数据正确。
 	if code, _, _ := e.cli("restore", "--from", info.Path); code == 0 {
-		t.Fatal("restore while the host is running")
+		t.Fatal("restore while the hub is running")
 	}
 	p.stop()
 	if code, stdout, stderr := e.cli("restore", "--from", info.Path); code != 0 {
@@ -400,7 +400,7 @@ func TestEndToEnd_TheWholeHost(t *testing.T) {
 	logs := e.logs.String()
 	for _, canary := range []string{canaryKeep, canaryErase, canaryMemory, canaryWindow, canaryLater, canaryKilled, canaryContext, fakeAnswerOne, c.token} {
 		if strings.Contains(logs, canary) {
-			t.Fatalf("%q leaked into the host log", canary)
+			t.Fatalf("%q leaked into the hub log", canary)
 		}
 	}
 }
@@ -433,9 +433,9 @@ func waitForChange(t *testing.T, changes <-chan *amaiv1.Change, kind amaiv1.Chan
 	}
 }
 
-// reconnect 在 Host 重新启动之后让同一台设备重新登录：访问令牌只在一次运行里有效，设备与公钥在数据库里；
-// TLS 的端口是重新分配的，证书（Host 身份）不变。
-func reconnect(t *testing.T, e *environment, p *hostProcess, old client) client {
+// reconnect 在 Hub 重新启动之后让同一台设备重新登录：访问令牌只在一次运行里有效，设备与公钥在数据库里；
+// TLS 的端口是重新分配的，证书（Hub 身份）不变。
+func reconnect(t *testing.T, e *environment, p *hubProcess, old client) client {
 	t.Helper()
 	remote := apptest.Endpoint{HTTP: apptest.PinnedClient(p.info.Fingerprint), BaseURL: "https://" + p.info.TCP}
 	token, err := old.device.Login(bg, remote)
@@ -446,7 +446,7 @@ func reconnect(t *testing.T, e *environment, p *hostProcess, old client) client 
 }
 
 // runJob 经管理端点立即运行一个后台任务，检查它的结果。
-func runJob(t *testing.T, e *environment, p *hostProcess, name, want string) {
+func runJob(t *testing.T, e *environment, p *hubProcess, name, want string) {
 	t.Helper()
 	local := apptest.Endpoint{HTTP: apptest.UnixClient(p.info.Socket), BaseURL: apptest.UnixBaseURL}
 	token, err := auth.ReadLocalToken(e.dataDir)
@@ -465,7 +465,7 @@ func runJob(t *testing.T, e *environment, p *hostProcess, name, want string) {
 	}
 }
 
-// exportDirectly 在 Host 停着时打开数据目录，直接调用 export 导出到 dir（与 Host 相同的语言与时区：都是缺省）。
+// exportDirectly 在 Hub 停着时打开数据目录，直接调用 export 导出到 dir（与 Hub 相同的语言与时区：都是缺省）。
 func exportDirectly(t *testing.T, dataDir, dir string) {
 	t.Helper()
 	st, err := store.Open(bg, dataDir, store.Options{})
@@ -487,10 +487,10 @@ func exportDirectly(t *testing.T, dataDir, dir string) {
 	}
 }
 
-// connectMCP：官方 SDK 的客户端以子进程启动 `amai-host mcp --token-file`（端点从数据目录里运行中的 Host 的运行信息取）。
+// connectMCP：官方 SDK 的客户端以子进程启动 `amai-hub mcp --token-file`（端点从数据目录里运行中的 Hub 的运行信息取）。
 func connectMCP(t *testing.T, e *environment, tokenFile string) *mcp.ClientSession {
 	t.Helper()
-	command := exec.Command(hostBinary(t), "mcp", "--token-file", tokenFile)
+	command := exec.Command(hubBinary(t), "mcp", "--token-file", tokenFile)
 	command.Env = e.env
 	command.Stderr = e.logs
 	client := mcp.NewClient(&mcp.Implementation{Name: "amai-e2e", Version: "1"}, nil)

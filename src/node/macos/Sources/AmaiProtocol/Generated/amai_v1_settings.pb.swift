@@ -28,13 +28,13 @@ public nonisolated enum Amai_V1_ModelSource: SwiftProtobuf.Enum, Swift.CaseItera
   case unspecified // = 0
 
   /// Anthropic / OpenAI 兼容接口。OpenAI 兼容接口也用于外部模型服务（Ollama、llama.cpp 等）：openai_base_url 不是缺省值时
-  /// API Key 可以不设置；地址是本机（localhost、回环地址）时内容不离开 Host 所在的机器。
+  /// API Key 可以不设置；地址是本机（localhost、回环地址）时内容不离开 Hub 所在的机器。
   case apiKey // = 2
 
   /// ChatGPT 订阅。
   case chatgptPlan // = 3
 
-  /// Claude 订阅（Host 所在机器上已登录的 Claude Code CLI）。
+  /// Claude 订阅（Hub 所在机器上已登录的 Claude Code CLI）。
   case claudeCode // = 4
   case UNRECOGNIZED(Int)
 
@@ -164,7 +164,7 @@ public nonisolated enum Amai_V1_EmbeddingReadiness: SwiftProtobuf.Enum, Swift.Ca
 public nonisolated enum Amai_V1_AssistantReadiness: SwiftProtobuf.Enum, Swift.CaseIterable {
   public typealias RawValue = Int
 
-  /// Host 没有给出（例如没有接入助手）。
+  /// Hub 没有给出（例如没有接入助手）。
   case unspecified // = 0
   case ready // = 1
 
@@ -287,7 +287,7 @@ public nonisolated struct Amai_V1_MemoryModelSettings: Sendable {
 
   public var claudeCodeModel: String = String()
 
-  /// Host 所在机器上的程序路径；为空时自动查找。
+  /// Hub 所在机器上的程序路径；为空时自动查找。
   public var claudeCodePath: String = String()
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
@@ -295,13 +295,13 @@ public nonisolated struct Amai_V1_MemoryModelSettings: Sendable {
   public init() {}
 }
 
-/// 当前的记忆生成引擎（只读，由设置推出）。界面据此说明数据会不会离开 Host。对应 MemoryEngineKind。
+/// 当前的记忆生成引擎（只读，由设置推出）。界面据此说明数据会不会离开 Hub。对应 MemoryEngineKind。
 public nonisolated struct Amai_V1_MemoryEngine: Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
   // methods supported on all messages.
 
-  /// 是否会把内容发出 Host 所在的机器（外部模型服务在本机时为 false）。
+  /// 是否会把内容发出 Hub 所在的机器（外部模型服务在本机时为 false）。
   public var cloud: Bool = false
 
   /// 云端引擎的访问主体名（anthropic:<模型>、claude-code:<模型> 等）；不是云端时为空。
@@ -315,7 +315,7 @@ public nonisolated struct Amai_V1_MemoryEngine: Sendable {
   public init() {}
 }
 
-/// Host 的设置。
+/// Hub 的设置。
 public nonisolated struct Amai_V1_HostSettings: @unchecked Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
@@ -336,7 +336,7 @@ public nonisolated struct Amai_V1_HostSettings: @unchecked Sendable {
     set {_uniqueStorage()._memoryLanguage = newValue}
   }
 
-  /// 主时区（IANA 名）。"哪一天"按它划分；为空表示 Host 进程的本地时区。
+  /// 主时区（IANA 名）。"哪一天"按它划分；为空表示 Hub 进程的本地时区。
   public var primaryTimeZone: String {
     get {_storage._primaryTimeZone}
     set {_uniqueStorage()._primaryTimeZone = newValue}
@@ -396,7 +396,7 @@ public nonisolated struct Amai_V1_HostSettings: @unchecked Sendable {
     set {_uniqueStorage()._cloudEngineImages = newValue}
   }
 
-  /// 助手的设置（2026-12-15 追加）。Host 总是给出它（没有修改过时是缺省值）。
+  /// 助手的设置（2026-12-15 追加）。Hub 总是给出它（没有修改过时是缺省值）。
   public var assistant: Amai_V1_AssistantSettings {
     get {_storage._assistant ?? Amai_V1_AssistantSettings()}
     set {_uniqueStorage()._assistant = newValue}
@@ -406,7 +406,7 @@ public nonisolated struct Amai_V1_HostSettings: @unchecked Sendable {
   /// Clears the value of `assistant`. Subsequent reads from it will return its default value.
   public mutating func clearAssistant() {_uniqueStorage()._assistant = nil}
 
-  /// 定时备份（2026-12-17 追加）。Host 总是给出它（生效的取值）。
+  /// 定时备份（2026-12-17 追加）。Hub 总是给出它（生效的取值）。
   public var backup: Amai_V1_BackupSettings {
     get {_storage._backup ?? Amai_V1_BackupSettings()}
     set {_uniqueStorage()._backup = newValue}
@@ -416,7 +416,7 @@ public nonisolated struct Amai_V1_HostSettings: @unchecked Sendable {
   /// Clears the value of `backup`. Subsequent reads from it will return its default value.
   public mutating func clearBackup() {_uniqueStorage()._backup = nil}
 
-  /// 语义检索的外部向量服务（2026-12-20 追加）。Host 总是给出它（没有配置时各项为空）。
+  /// 语义检索的外部向量服务（2026-12-20 追加）。Hub 总是给出它（没有配置时各项为空）。
   public var embedding: Amai_V1_EmbeddingSettings {
     get {_storage._embedding ?? Amai_V1_EmbeddingSettings()}
     set {_uniqueStorage()._embedding = newValue}
@@ -465,7 +465,7 @@ public nonisolated struct Amai_V1_EmbeddingStatus: Sendable {
 
   public var readiness: Amai_V1_EmbeddingReadiness = .unspecified
 
-  /// 服务是否在 Host 所在的机器之外（检索的文字会离开本机）。没有配置时为 false。
+  /// 服务是否在 Hub 所在的机器之外（检索的文字会离开本机）。没有配置时为 false。
   public var remote: Bool = false
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
@@ -476,8 +476,8 @@ public nonisolated struct Amai_V1_EmbeddingStatus: Sendable {
 /// 定时备份的设置（docs/host-client-architecture.md §11.4）。每份备份是整个主数据库的快照（约一个数据库大小），
 /// 图像在同一文件系统上用 clone，不额外占空间；已删除的内容留在较早的备份里，直到它们按份数轮换掉（恢复时重放删除记录）。
 ///
-/// 读取时是生效的取值：用户没有设置过的项取 Host 启动配置的缺省（一体形态下关闭、7 份、24 小时；独立形态显式给出备份目录时
-/// 缺省开启）。手动备份（管理端点、`amai-host backup`）不受 enabled 影响。
+/// 读取时是生效的取值：用户没有设置过的项取 Hub 启动配置的缺省（一体形态下关闭、7 份、24 小时；独立形态显式给出备份目录时
+/// 缺省开启）。手动备份（管理端点、`amai-hub backup`）不受 enabled 影响。
 ///
 /// 修改：update_mask 写 "backup" 时整段替换（keep、interval_hours 为 0 表示回到缺省）；也可以只写其中一项：
 /// "backup.enabled"、"backup.keep"、"backup.interval_hours"。保存后立即生效。directory 只读，写入时忽略。
@@ -495,7 +495,7 @@ public nonisolated struct Amai_V1_BackupSettings: Sendable {
   /// 两份之间的小时数（1–8760）。
   public var intervalHours: Int32 = 0
 
-  /// 只读：备份目录（在 Host 所在的机器上）。为空表示 Host 没有配置备份目录：定时备份与手动备份都不可用。
+  /// 只读：备份目录（在 Hub 所在的机器上）。为空表示 Hub 没有配置备份目录：定时备份与手动备份都不可用。
   public var directory: String = String()
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
@@ -516,7 +516,7 @@ public nonisolated struct Amai_V1_AssistantSettings: Sendable {
 
   /// 助手（Agent）模型。不设置表示还没有选：助手不可用，也不会加载任何模型（没有默认值）。
   /// 结构与记忆模型相同，云端来源与记忆模型共用 API Key 与 ChatGPT 登录；来源是本机模型时用 local_model_tag
-  /// （Host 推理服务上的模型）。与记忆模型相互独立：改记忆模型不影响助手。
+  /// （Hub 推理服务上的模型）。与记忆模型相互独立：改记忆模型不影响助手。
   public var model: Amai_V1_MemoryModelSettings {
     get {_model ?? Amai_V1_MemoryModelSettings()}
     set {_model = newValue}
@@ -606,7 +606,7 @@ public nonisolated struct Amai_V1_GetSettingsResponse: Sendable {
   /// Clears the value of `memoryEngine`. Subsequent reads from it will return its default value.
   public mutating func clearMemoryEngine() {self._memoryEngine = nil}
 
-  /// 助手此刻能不能用（2026-12-15 追加）。Host 没有接入助手时不设置。
+  /// 助手此刻能不能用（2026-12-15 追加）。Hub 没有接入助手时不设置。
   public var assistantStatus: Amai_V1_AssistantStatus {
     get {_assistantStatus ?? Amai_V1_AssistantStatus()}
     set {_assistantStatus = newValue}

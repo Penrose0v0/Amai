@@ -15,7 +15,7 @@ import (
 
 const canaryGenProcessOff = "CANARY-E2E-GEN-PROCESS-OFF-8816"
 
-// `amai-host serve --memory-generation=off`：本次进程不生成记忆（不调用模型、不写兜底时间线），摄入照常；
+// `amai-hub serve --memory-generation=off`：本次进程不生成记忆（不调用模型、不写兜底时间线），摄入照常；
 // 设置表不变，下一次不带参数启动时按设置表运行。
 func TestEndToEnd_MemoryGenerationOffForTheProcess(t *testing.T) {
 	if testing.Short() {
@@ -32,7 +32,7 @@ func TestEndToEnd_MemoryGenerationOffForTheProcess(t *testing.T) {
 	p := e.start("--memory-generation=off")
 	c := pair(t, e, p, auth.RoleSensor, auth.RoleOwner)
 	local := connectLocal(t, e, p)
-	updateHostSettings(t, c, &amaiv1.HostSettings{
+	updateHubSettings(t, c, &amaiv1.HostSettings{
 		MemoryModel:     fake.model(),
 		PrimaryTimeZone: noonZone(time.Now()),
 	}, "memory_model", "primary_time_zone")

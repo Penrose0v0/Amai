@@ -1,7 +1,7 @@
 import Foundation
 
 // 被测系统接口用的值类型。它们与存储层的 Swift 类型没有关系：全部是 `Codable`，
-// 第二个驱动（经协议驱动 Go Host）要把同样的数据经网络取回来。
+// 第二个驱动（经协议驱动 Go Hub）要把同样的数据经网络取回来。
 //
 // 字段的名字尽量沿用存储层里对应类型的名字（评价器读的是这些字段），但只带评测用得到的那部分。
 // 时间一律是显式的值：批次自带时间、记忆生成带起止与"现在"、问答带"现在"，不依赖被测系统的时钟。
@@ -330,7 +330,7 @@ public struct SUTGenerationPlanRequest: Codable, Sendable {
 
 public struct SUTGenerationRequest: Codable, Sendable {
     public var window: SUTGenerationWindow
-    /// 这次运行时模拟的"现在"，交给 Host。
+    /// 这次运行时模拟的"现在"，交给 Hub。
     public var now: Date
     public var engine: GenerationEngine
     /// `en` 或 `zh-Hans`。

@@ -223,7 +223,7 @@ func (s *Service) RecentSessions(ctx context.Context, limit int) ([]SessionSumma
 	return out, nil
 }
 
-// DeleteSession 删除一段对话的记录，并丢掉它在 Host 上的状态。
+// DeleteSession 删除一段对话的记录，并丢掉它在 Hub 上的状态。
 func (s *Service) DeleteSession(ctx context.Context, sessionID string) error {
 	s.EndSession(sessionID)
 	if s.chat == nil {

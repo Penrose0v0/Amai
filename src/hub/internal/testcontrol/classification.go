@@ -23,11 +23,11 @@ import (
 //	PrivacyClassificationWorker.runOnce（E11 的评测设置）          drainOnce：同样的取数、复用、组批、写回与退避（internal/privacy 的 Pack / Apply）
 //	反复 runOnce 到没有可做的为止                                 DrainClassificationQueue
 //
-// Swift 的后台批处理（PrivacyClassificationWorker）从 2026-11-27 起不在 App 里运行，Host 也没有移植它的循环（privacy/apply.go 的说明）；
+// Swift 的后台批处理（PrivacyClassificationWorker）从 2026-11-27 起不在 App 里运行，Hub 也没有移植它的循环（privacy/apply.go 的说明）；
 // 这里是它在测试构建里的对应物，只有评测用。分类器本身与 App 的按需分类是同一个。
 
 // EnvClassifier 选择测试构建里分类用的分类器。取值 "scripted" 时用 ScriptedClassifier（不调用模型）；不设置时按请求的模型。
-const EnvClassifier = "AMAI_HOST_TEST_CLASSIFIER"
+const EnvClassifier = "AMAI_HUB_TEST_CLASSIFIER"
 
 // ScriptedClassifier 是确定的假分类器：内容块 L1、应用 L0、窗口标题 L1。Swift 一侧的测试用同样的规则。
 type ScriptedClassifier struct{}
@@ -59,7 +59,7 @@ func (s *service) classifierAvailability(model string) privacy.Availability {
 	}
 	return privacy.MakeClassifier(
 		privacy.EngineConfiguration{Mode: privacy.EngineClaudeCode, ClaudeCodeModel: model},
-		// 子进程的工作目录在系统临时目录里（不在 Host 的数据目录里：不计入数据目录的字节与泄漏扫描）。
+		// 子进程的工作目录在系统临时目录里（不在 Hub 的数据目录里：不计入数据目录的字节与泄漏扫描）。
 		privacy.FactoryContext{},
 	)
 }
@@ -163,7 +163,7 @@ func failureKind(err error) string {
 // drainOnce 做一轮。对应 PrivacyClassificationWorker.runOnce（不含节流与"是否允许做重活"的判断：评测里总是允许，占空比为 1）。
 func (s *service) drainOnce(ctx context.Context, classifier privacy.Classifier, options drainOptions) (drainReport, error) {
 	var report drainReport
-	database := s.host.Store
+	database := s.hub.Store
 	wanted := max(1, options.windowsPerBatch) * max(1, options.maxBatchesPerRun)
 	pending, err := database.PendingPrivacyContexts(ctx, time.Now(), wanted)
 	if err != nil || len(pending) == 0 {

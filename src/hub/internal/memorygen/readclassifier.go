@@ -9,7 +9,7 @@ import (
 )
 
 // ReadClassification 是记忆生成 Agent 读到的感知数据怎样分类（ADR-0015，2026-11-28 收窄的范围）。
-// 由调用方注入（Host 里是 internal/privacy 的分类服务）；这一层不依赖具体的分类器。
+// 由调用方注入（Hub 里是 internal/privacy 的分类服务）；这一层不依赖具体的分类器。
 // 对应 ReadClassification（RunReadClassifier.swift:7-17）。
 //
 // 两个函数都只处理传入的那些数据里**还没有等级**的部分，已分类的不重复分类——这由分类服务按数据库核对，不靠这里记住。
@@ -62,7 +62,7 @@ func ReadClassificationFromService(service ReadClassifyingService) ReadClassific
 type RunReadClassifier struct {
 	classification ReadClassification
 	// 分类请求用的 context：不随单次工具调用或运行的取消而取消（Swift 的 worker 是不继承取消的 Task）；
-	// 它被取消（Host 关停）之后，排队的数据不再发出。
+	// 它被取消（Hub 关停）之后，排队的数据不再发出。
 	ctx context.Context
 
 	mu                 sync.Mutex
@@ -75,7 +75,7 @@ type RunReadClassifier struct {
 	requests int
 }
 
-// NewRunReadClassifier 创建队列。ctx 是分类请求的生命周期（通常是 Host 的生命周期，不是这次运行的）。
+// NewRunReadClassifier 创建队列。ctx 是分类请求的生命周期（通常是 Hub 的生命周期，不是这次运行的）。
 func NewRunReadClassifier(ctx context.Context, classification ReadClassification) *RunReadClassifier {
 	return &RunReadClassifier{
 		classification:   classification,

@@ -498,16 +498,16 @@ type ReverseReport struct {
 	ForeignCaptures int64 `json:"foreign_captures"`
 }
 
-// ErrNotHostLineage：数据库不是 Host 建的或接管过的（没有可撤回的东西）。
-var ErrNotHostLineage = errors.New("store: the database was not created or adopted by the Host")
+// ErrNotHubLineage：数据库不是 Hub 建的或接管过的（没有可撤回的东西）。
+var ErrNotHubLineage = errors.New("store: the database was not created or adopted by the Hub")
 
-// ReverseAdoption 把 dir 下 Host 持有的主数据库原地撤回成 Swift 的 v7 schema（§8.5 的"追加的迁移对旧版本可逆"）：
+// ReverseAdoption 把 dir 下 Hub 持有的主数据库原地撤回成 Swift 的 v7 schema（§8.5 的"追加的迁移对旧版本可逆"）：
 // 一个事务里删掉接管以来追加的触发器、索引、表与列（host_migration 也删掉，grdb_migrations 原样保留），
 // 用与 Swift 逐位一致的分词（textrules，src/proto/conformance/textrules 的向量测试保证）重建四张全文索引，最后核对 schema
 // 与基线的对象、列逐项相同。任何一步失败整个回滚，文件与之前相同。
 //
 // 基线表里的数据一行不动：接管之后写入的感知数据、活动、记忆、人物、删除留下的墓碑都保留。
-// 调用方必须保证没有其他连接打开这个文件（Host 已停止）。
+// 调用方必须保证没有其他连接打开这个文件（Hub 已停止）。
 func ReverseAdoption(ctx context.Context, dir string) (ReverseReport, error) {
 	var report ReverseReport
 	base, err := loadBaseline()
@@ -530,12 +530,12 @@ func ReverseAdoption(ctx context.Context, dir string) (ReverseReport, error) {
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	hasHost, err := tableExists(tx, migrationTable)
+	hasHub, err := tableExists(tx, migrationTable)
 	if err != nil {
 		return report, err
 	}
-	if !hasHost {
-		return report, ErrNotHostLineage
+	if !hasHub {
+		return report, ErrNotHubLineage
 	}
 	applied, err := queryInts(tx, "SELECT version FROM "+migrationTable+" ORDER BY version")
 	if err != nil {
@@ -543,7 +543,7 @@ func ReverseAdoption(ctx context.Context, dir string) (ReverseReport, error) {
 	}
 	for i, v := range applied {
 		if i >= len(migrations) || migrations[i].version != v {
-			// 来自更新的 Host：这个版本不知道它追加了什么，不能安全地撤回。
+			// 来自更新的 Hub：这个版本不知道它追加了什么，不能安全地撤回。
 			return report, domain.Unusable("schema", nil)
 		}
 	}
@@ -686,7 +686,7 @@ func SchemaMatchesBaseline(ctx context.Context, file string) (string, error) {
 	return compareSchema(base, got), nil
 }
 
-// ErrSwiftMigrations：Swift 的数据库不是恰好 v1–v7（更旧、更新或被回退过），这个 Host 不能接管它。
+// ErrSwiftMigrations：Swift 的数据库不是恰好 v1–v7（更旧、更新或被回退过），这个 Hub 不能接管它。
 var ErrSwiftMigrations = errors.New("store: the Swift database is not exactly at schema v1–v7")
 
 // CheckSwiftMigrations 只读地检查一个 Swift 应用的数据库的迁移台账是否恰好是 v1–v7（接管的前提，§8.4 预检）。

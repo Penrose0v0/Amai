@@ -312,7 +312,7 @@ public struct BatchRecord: Sendable {
 
 /// 接在采集器后面：记下每一批，再交给被测系统入库。
 ///
-/// **这里是 Client 与被测系统的分界**：这之前（场景世界、采集器、文字识别、这份未脱敏的记录）是感知一侧，
+/// **这里是 Node 与被测系统的分界**：这之前（场景世界、采集器、文字识别、这份未脱敏的记录）是感知一侧，
 /// 迁移之后仍在本进程里运行；`submit` 之后是被测系统（`SystemUnderTest.submitBatch`）。
 actor RecordingBatchSink: CaptureBatchSink {
     private let submit: @Sendable (CaptureBatch) async throws -> SUTIngestReceipt

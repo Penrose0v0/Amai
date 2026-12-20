@@ -5,13 +5,13 @@
 //
 // 每一轮是一条固定的流水线，全部由后端完成，模型只负责最后一步：
 //
-//	Client 交来的屏幕上下文 ─┐
+//	Node 交来的屏幕上下文 ─┐
 //	                         ├→ 组装提示词 → 外发闸门 → 模型流式生成
 //	检索记忆 ────────────────┘
 //
 // 与 Swift 相比架构上只有一处变化（docs/host-client-architecture.md §4.7、§5.8）：助手拆成两半。
-// Client 负责热键、面板、读焦点 / 选区 / 屏幕文字 / 截图，并在设备上完成凭据脱敏与外发截图的涂黑；
-// 这个包（在 Host 上）负责其余全部。所以这里没有 LiveContextReading 的实现，屏幕上下文是请求的一部分（ScreenContext）。
+// Node 负责热键、面板、读焦点 / 选区 / 屏幕文字 / 截图，并在设备上完成凭据脱敏与外发截图的涂黑；
+// 这个包（在 Hub 上）负责其余全部。所以这里没有 LiveContextReading 的实现，屏幕上下文是请求的一部分（ScreenContext）。
 // 检索机制、参数与进入模型上下文的每一个字符串都与 Swift 相同（testdata/spec/assistant 的参照向量逐字节核对）。
 //
 // 日志（log/slog）只有数量、耗时与错误的类型名，不含问题、回答、屏幕文字与记忆。
@@ -120,7 +120,7 @@ var (
 	// ErrEmptyMessage 对应 AssistantError.emptyMessage。
 	ErrEmptyMessage = errors.New("assistant: empty message")
 	// ErrNoPreparedScreen：请求说"屏幕与准备时相同"，但这段对话没有准备好的屏幕上下文（没有准备过，或会话已被回收）。
-	// Client 应当带上屏幕上下文重发。
+	// Node 应当带上屏幕上下文重发。
 	ErrNoPreparedScreen = errors.New("assistant: no prepared screen context to reuse")
 	// ErrNothingToRegenerate：这段对话的最后一条不是已完成的回答。
 	ErrNothingToRegenerate = errors.New("assistant: nothing to regenerate")
@@ -128,7 +128,7 @@ var (
 	ErrCategoryNotAllowed = errors.New("assistant: category not allowed")
 )
 
-// MARK: Client 交来的屏幕上下文
+// MARK: Node 交来的屏幕上下文
 
 // Focus 是用户当前的焦点：前台应用、窗口标题与选中的文字。对应 Sources/AmaiCore/LiveContext.swift 的 FocusSnapshot
 // 里 ContextBuilder 用到的字段。空字符串表示没有（没有权限、读不到，或被隐私策略拦下）。
@@ -155,11 +155,11 @@ type RecentState struct {
 // LogValue 不输出内容。
 func (RecentState) LogValue() slog.Value { return slog.StringValue(redactedLogValue) }
 
-// ScreenContext 是 Client 读到并交给 Host 的屏幕上下文：Swift 里 AssistantSession.collect 从 LiveContextReading
+// ScreenContext 是 Node 读到并交给 Hub 的屏幕上下文：Swift 里 AssistantSession.collect 从 LiveContextReading
 // 读到的全部内容。凭据脱敏已在设备上完成；这里在组装提示词时再过一遍外发闸门（幂等）。
 //
-// "屏幕与上一轮相比是否变化"由 Host 判断（上一轮带过的屏幕文字是会话状态，在 Host 上）：
-// Client 每次都交当前的屏幕文字与最近状态的全量，Host 按与 Swift 相同的规则决定哪些不重复带。
+// "屏幕与上一轮相比是否变化"由 Hub 判断（上一轮带过的屏幕文字是会话状态，在 Hub 上）：
+// Node 每次都交当前的屏幕文字与最近状态的全量，Hub 按与 Swift 相同的规则决定哪些不重复带。
 type ScreenContext struct {
 	// Focus：当前焦点。被隐私策略拦下时是空的 Focus（不含应用名）。
 	Focus Focus
@@ -188,8 +188,8 @@ const (
 )
 
 // ScreenAttachment 是用户明确要求随这条消息带上的屏幕截图（Swift 的 TurnOptions.attachScreen + ScreenLook）。
-// 截图由 Client 截取，**并在设备上完成外发前的涂黑**（凭据与 L4 的行；前台是密码管理器时整张不发）。
-// Image 与 Failure 只给一个；模型不能看图时两者都被忽略（Client 可以先用 Service.SupportsImages 判断，不必上传）。
+// 截图由 Node 截取，**并在设备上完成外发前的涂黑**（凭据与 L4 的行；前台是密码管理器时整张不发）。
+// Image 与 Failure 只给一个；模型不能看图时两者都被忽略（Node 可以先用 Service.SupportsImages 判断，不必上传）。
 type ScreenAttachment struct {
 	Image       *llm.Image
 	Failure     ScreenshotFailureKind

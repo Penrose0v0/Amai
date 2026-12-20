@@ -328,9 +328,9 @@ eval/benchmark/
 
 `amai-bench run --driver in-process`（缺省）或 `--driver host`（见下）；驱动名写进结果的 `options.driver`。
 
-**Host 驱动（`--driver host`，2026-12-15 新增）。** 被测系统是一个独立的 Go Host 进程：`amai-host serve` 的**测试构建**
-（`go build -tags amai_testcontrol ./cmd/amai-host`），数据目录在评测的临时目录里，经 Unix socket 与本地令牌、用 Connect 协议
-（一元调用 `application/proto`）驱动（`SUT/HostSUT.swift`、`SUT/HostConnection.swift`）。`--host-binary <路径>` 给出已经构建好的可执行文件；
+**Host 驱动（`--driver host`，2026-12-15 新增）。** 被测系统是一个独立的 Go Host 进程：`amai-hub serve` 的**测试构建**
+（`go build -tags amai_testcontrol ./cmd/amai-hub`），数据目录在评测的临时目录里，经 Unix socket 与本地令牌、用 Connect 协议
+（一元调用 `application/proto`）驱动（`SUT/HubSUT.swift`、`SUT/HostConnection.swift`）。`--hub-binary <路径>` 给出已经构建好的可执行文件；
 不给时 amai-bench 在 `host/` 下用 go 构建一个。正式构建的 Host 被拒绝（它没有测试控制服务）。
 
 | 接口的组 | Host 上走哪里 |
@@ -338,7 +338,7 @@ eval/benchmark/
 | B 提交批次 | 感知一侧不变：同一份 Swift `Sealer` 封装；窗口批次路径连画面一起封装（`sealWithImages`），图像先 `PUT /v1/blobs/{sha256}`，批次经 `IngestService.Submit` 上报。入库统计 = Host 的摄入计数（`GetIngestStatistics`）+ Client 一侧的封装计数（脱敏次数等，首次写入时累加，与 `ObservationBridge.Statistics` 同一口径） |
 | C、E、G、J 产品接口 | `ObservationService`、`ActivityService`、`MemoryService`、`PeopleService`、`EvidenceService`、`PrivacyService.SetGrant`。正式构建还没有装配这些查询服务（阶段 4）；测试构建装配了它们 |
 | 以别的主体读取 | 请求头 `Amai-Test-Principal`（只有测试构建识别，只接受本地令牌 = owner 的请求）。验证的是存储层按主体过滤，**不验证"令牌 → 主体"的映射**（§9.2 访问控制一行的第二部分仍待做） |
-| D 概览、J 摆放与授权、K 统计与字节、L 资源 | `TestControlService`（`src/proto/amai/v1/testcontrol.proto`，只在测试构建里存在；正式构建的二进制里没有它的符号，由 `cmd/amai-host` 的 `TestProductionBinaryHasNoTestControl` 用 `go tool nm` 检查） |
+| D 概览、J 摆放与授权、K 统计与字节、L 资源 | `TestControlService`（`src/proto/amai/v1/testcontrol.proto`，只在测试构建里存在；正式构建的二进制里没有它的符号，由 `cmd/amai-hub` 的 `TestProductionBinaryHasNoTestControl` 用 `go tool nm` 检查） |
 | K `storeContains` | 同机直接读 Host 的数据目录（跳过图像文件，与进程内驱动相同） |
 | F 记忆生成、H 转录与记账 | `TestControlService` 的 `GetGenerationDefaults`、`PlanGeneration`、`RunGeneration`、`GetToolCallTranscript`、`GetClassificationStatistics`（`src/hub/internal/testcontrol/generation.go`；2026-12-16 起，见下） |
 | I 问答 | `TestControlService.AskAssistant`（`src/hub/internal/testcontrol/assistant.go`） |
@@ -376,11 +376,11 @@ Host 以 `--memory-generation=off` 启动：不起后台调度器（定时运行
 
 评测起的 Host 没有配置本地推理服务：`--driver host` 不接受 `--engine mlx` 与 `mlx:` 开头的 `--qa-model`（Judge 不受限）。
 
-**不调用模型的替身（测试构建）。** Host 进程的环境变量 `AMAI_HOST_TEST_GENERATION_ENGINE=scripted`、`AMAI_HOST_TEST_ASSISTANT_MODEL=scripted`、
-`AMAI_HOST_TEST_CLASSIFIER=scripted` 分别把记忆生成、作答、分类换成确定的脚本（`src/hub/internal/testcontrol/benchscript.go` 等），
-`HostDriver.environment` 传给 Host；正式运行不设，amai-bench 启动 Host 时还会去掉调用方环境里全部 `AMAI_HOST_` 开头的变量。
+**不调用模型的替身（测试构建）。** Host 进程的环境变量 `AMAI_HUB_TEST_GENERATION_ENGINE=scripted`、`AMAI_HUB_TEST_ASSISTANT_MODEL=scripted`、
+`AMAI_HUB_TEST_CLASSIFIER=scripted` 分别把记忆生成、作答、分类换成确定的脚本（`src/hub/internal/testcontrol/benchscript.go` 等），
+`HubDriver.environment` 传给 Host；正式运行不设，amai-bench 启动 Host 时还会去掉调用方环境里全部 `AMAI_HUB_` 开头的变量。
 进程内驱动用同样的脚本经 `InProcessDriver.executorOverride` / `chatOverride` / `classifierOverride` 注入（Swift 一侧的脚本在
-`src/node/macos/Tests/AmaiBenchmarkTests/HostModelItemsTests.swift`，与 Go 的逐条相同）。`HostModelItemsTests` 在小场景上用两种驱动各跑一遍
+`src/node/macos/Tests/AmaiBenchmarkTests/HubModelItemsTests.swift`，与 Go 的逐条相同）。`HubModelItemsTests` 在小场景上用两种驱动各跑一遍
 记忆生成与问答、E11 的批处理，核对：运行次数、模式、状态、步数、工具调用、用量、写入与拒绝原因逐次相同；工具调用的转录调用序列、
 运行序号、结局、参数的键与字符串值相同，概览原文抹掉标识后相同；活动与记忆条数相同；问答的回答、提示词里的记忆块（抹掉标识）、
 召回的证据与来源条数相同；Model 评价项的三项总用量两边有值且相同；增量 / 日终 × 中文 / 英文四种运行的提示词摘要与工具目录摘要两边相同
@@ -392,11 +392,11 @@ Host 以 `--memory-generation=off` 启动：不起后台调度器（定时运行
 ```sh
 swift build --build-system native -c release --product amai-bench --scratch-path .build/bench
 B=.build/bench/release/amai-bench
-(cd src/hub && go build -tags amai_testcontrol -o ../../.build/bench/amai-host-test ./cmd/amai-host)
+(cd src/hub && go build -tags amai_testcontrol -o ../../.build/bench/amai-hub-test ./cmd/amai-hub)
 
 $B run --driver in-process \
   --engine claude --engine-model sonnet --qa-model sonnet --judge-model opus --classifier-model sonnet --repeat 3 --label driver-inprocess-r3
-$B run --driver host --host-binary .build/bench/amai-host-test \
+$B run --driver host --hub-binary .build/bench/amai-hub-test \
   --engine claude --engine-model sonnet --qa-model sonnet --judge-model opus --classifier-model sonnet --repeat 3 --label driver-host-r3
 
 $B compare eval/benchmark/results/<时间>-driver-inprocess-r3 eval/benchmark/results/<时间>-driver-host-r3 --output driver-compare.md
@@ -420,17 +420,17 @@ $B compare eval/benchmark/results/<时间>-driver-inprocess-r3 eval/benchmark/re
 
 ### 7.5 参照测试：改造没有改变数字
 
-`src/node/macos/Tests/AmaiBenchmarkTests/Fixtures/harness-reference/` 是在接口引入**之前**（提交 `ec4796d`，评测仍直接调用产品类型）由 `HarnessReferenceTests` 生成并提交的参照；之后每次运行测试都重新生成同一份文档比较。Swift 后端删除之后（2026-12-20），三段都改经 Host 驱动（amai-host 的测试构建）重新生成；录参照的进程内实现已经没有了，参照文件不再重录。参照录下之后有意改动的文字（例如"没有选择引擎"的说明不再提 mlx）在 `HarnessReferenceTests.intendedChanges` 里逐条列出，比较前在参照上替换。
+`src/node/macos/Tests/AmaiBenchmarkTests/Fixtures/harness-reference/` 是在接口引入**之前**（提交 `ec4796d`，评测仍直接调用产品类型）由 `HarnessReferenceTests` 生成并提交的参照；之后每次运行测试都重新生成同一份文档比较。Swift 后端删除之后（2026-12-20），三段都改经 Host 驱动（amai-hub 的测试构建）重新生成；录参照的进程内实现已经没有了，参照文件不再重录。参照录下之后有意改动的文字（例如"没有选择引擎"的说明不再提 mlx）在 `HarnessReferenceTests.intendedChanges` 里逐条列出，比较前在参照上替换。
 
 | 段 | 运行 | 经过 |
 |---|---|---|
-| `tiny-direct` | 小场景按构造入库 → 脚本化的记忆生成（读概览与检索，写活动与记忆，建人物并关联，撤下旧值；其中有被校验拒绝的写入）→ 固定回答的作答与 Judge → 十五个评价项 | 接口的 A–K 各组，访问矩阵的 224 个组合。**现在只比较与记忆生成、问答无关的部分**：录制时的脚本化引擎与固定回答只在进程内存在，Host 的假引擎（`BenchScript`）是另一份脚本；记忆、事实性、一致性、问答、模型用量与活动 / 记忆一级的归属不比（它们经 Host 的检查是 `HostModelItemsTests` 的冻结参照与 `ScoringTests`） |
+| `tiny-direct` | 小场景按构造入库 → 脚本化的记忆生成（读概览与检索，写活动与记忆，建人物并关联，撤下旧值；其中有被校验拒绝的写入）→ 固定回答的作答与 Judge → 十五个评价项 | 接口的 A–K 各组，访问矩阵的 224 个组合。**现在只比较与记忆生成、问答无关的部分**：录制时的脚本化引擎与固定回答只在进程内存在，Host 的假引擎（`BenchScript`）是另一份脚本；记忆、事实性、一致性、问答、模型用量与活动 / 记忆一级的归属不比（它们经 Host 的检查是 `HubModelItemsTests` 的冻结参照与 `ScoringTests`） |
 | `tiny-perception` | 同一个小场景走正式的采集器与 Apple Vision | 窗口批次入库这条路径、入库统计 |
 | `stress-direct` | `similar-text` 与 `low-info-dwell` 两个按构造入库的压力实验 | 压力曲线与压力测量 |
 
 文档里有每条测量的数值、分子分母、n、区间、分组、数据集、Ground Truth、条件字符串与说明，以及漏斗、混淆矩阵、失败案例、压力曲线，和 `ScenarioRun` 里的每一样证据（批次、感知数据、概览的渲染文本与摘录、检索的命中、运行记录、工具调用的转录、活动、记忆、证据链、人物、助手看到的记忆块与来源）。
 
-另有两项：`SUTInterfaceTests.roundTrip` 把 Host 驱动换成"每个值都做一次 JSON 往返"的包装，第一段的文档须与不包装时逐字相同（接口上有字段没有进入可序列化的值、或往返后变了，就对不上）；`baselineUntouched` 断言基线里 68 个指标的定义、公式、单位与现在的目录相同。原来的 `privacyClassification`（E11 经接口与经 `AmaiPrivacyEval` 的直接调用逐条比较）随 Swift 后端删除；E11 经 Host 的跑空与进程内录下的值比较，见 `HostModelItemsTests.classification`。
+另有两项：`SUTInterfaceTests.roundTrip` 把 Host 驱动换成"每个值都做一次 JSON 往返"的包装，第一段的文档须与不包装时逐字相同（接口上有字段没有进入可序列化的值、或往返后变了，就对不上）；`baselineUntouched` 断言基线里 68 个指标的定义、公式、单位与现在的目录相同。原来的 `privacyClassification`（E11 经接口与经 `AmaiPrivacyEval` 的直接调用逐条比较）随 Swift 后端删除；E11 经 Host 的跑空与进程内录下的值比较，见 `HubModelItemsTests.classification`。
 
 **debug 与 release 两种构建都要跑。** `swift test` 缺省是 debug 构建，`amai-bench` 的正式运行是 release 构建，两者可以不一样：接口刚引入时，访问主体的值类型是"种类 + 名字"的结构体，debug 下参照测试全部通过，release 下（Swift 6.4）传给概览的本机引擎主体到了被调用的一侧却成了云端引擎主体——单独调用对应函数是对的，错在优化之后的调用处；换成云端引擎时它会被悄悄换成另一个主体而不报错。这是在 release 构建上试跑时发现的。现在这几个值类型（`SUTPrincipal`、`SUTScope`、`SUTDerivedRef`）与存储层的枚举同样的形状，进程内驱动在每次建库时核对一遍对应关系（`InProcessSUT.verifyMappings`），参照测试在 release 下也通过：
 
@@ -561,7 +561,7 @@ Swift 12 个段、53。对两份副本各做一次 `'optimize'` 之后都是 18 
 - 测试与评测启动的 Host 都带 `serve --exit-with-parent`：评测进程被杀时 Host 自己退出（见 `docs/audits/2026-12-16-memory-footprint.md` §9.2）。
 
 **原因。** 内存调查（`docs/audits/2026-12-16-memory-footprint.md` §2、§2.4、§7）：压力实验只在第 1 次重复里跑，它留在评测进程里的内存
-（当时 `HostClient` 的计时器泄漏约 25–30 MB，以及已释放、未归还的 malloc 内存）算进了第 2、3 次重复里概览、检索、问答等阶段的"Client"与"合计"读数，
+（当时 `HubClient` 的计时器泄漏约 25–30 MB，以及已释放、未归还的 malloc 内存）算进了第 2、3 次重复里概览、检索、问答等阶段的"Client"与"合计"读数，
 Host 驱动下第 2、3 次比第 1 次高 30–38 MB；另外压力实验期间机器上同时有 3 个 Host（合计 80–100 MB），没有计入指标，却是评测机器上真实的占用。
 
 **对可比性的影响。**
@@ -597,7 +597,7 @@ $B probe eval/benchmark/datasets/synthetic/workday.json   # 开发场景时用�
 ```
 
 - 不加 `--engine` 时只运行不需要模型的部分，记忆与问答相关的指标记为"未测"。
-- `--driver in-process`（缺省）：被测系统的驱动（§7.4）。`--driver host [--host-binary <路径>]`：经协议驱动 Go Host 的测试构建（全部评价项；本机模型 `mlx` 除外）。
+- `--driver in-process`（缺省）：被测系统的驱动（§7.4）。`--driver host [--hub-binary <路径>]`：经协议驱动 Go Host 的测试构建（全部评价项；本机模型 `mlx` 除外）。
 - `--engine mlx` 占满 GPU、占用十几 GB 内存，在日常使用的机器上运行前先确认。
 - 所有数据库都建在系统临时目录里，带 `SYNTHETIC` 标记，运行结束删除；不读取也不写入 `~/Library/Application Support/Amai`。
 - Swift 6.4 默认的 `swiftbuild` 会尝试编译 mlx 的 `.metal` 源文件，没有 Metal Toolchain 时失败，因此用 `--build-system native`。

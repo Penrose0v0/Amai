@@ -152,7 +152,7 @@ type session struct {
 	created  time.Time
 }
 
-// Service 是认证服务。并发安全。配对码、挑战与令牌只在内存里：Host 重启后全部失效，Client 重新登录即可。
+// Service 是认证服务。并发安全。配对码、挑战与令牌只在内存里：Hub 重启后全部失效，Node 重新登录即可。
 type Service struct {
 	store  DeviceStore
 	now    func() time.Time
@@ -199,7 +199,7 @@ func New(ctx context.Context, st DeviceStore, opts Options) (*Service, error) {
 		s.pairingTTL = 5 * time.Minute
 	}
 	if opts.DataDir != "" {
-		// 本机设备：同机的 Client 不需要配对。沿用存储层固定的 local 设备（接管来的数据也归在它名下），补全平台。
+		// 本机设备：同机的 Node 不需要配对。沿用存储层固定的 local 设备（接管来的数据也归在它名下），补全平台。
 		name, _ := os.Hostname()
 		if name == "" {
 			name = store.LocalDeviceID
@@ -369,7 +369,7 @@ func (s *Service) Pair(ctx context.Context, code string, publicKey []byte, name,
 
 // GrantRoles 给一台未吊销的设备补上角色（与已有角色取并集），返回之后的角色。立即生效：已签发的令牌按设备的当前角色认证。
 //
-// 用途：本机 Client 以旧版配对时只申请了 owner，缺少上报需要的 sensor（docs/host-client-architecture.md §8.7）。
+// 用途：本机 Node 以旧版配对时只申请了 owner，缺少上报需要的 sensor（docs/host-client-architecture.md §8.7）。
 // 只补不减，重复调用无副作用。调用方必须已经确认发起者有权这样做（传输层只接受本地令牌，即同机、同一用户）。
 func (s *Service) GrantRoles(ctx context.Context, deviceID string, roles []string) ([]string, error) {
 	roles, err := normalizeRoles(roles)
@@ -671,7 +671,7 @@ func writeSecretFile(path string, data []byte) error {
 	return nil
 }
 
-// ReadLocalToken 读出数据目录里的本地引导令牌（同机的命令行与 Client 用）。
+// ReadLocalToken 读出数据目录里的本地引导令牌（同机的命令行与 Node 用）。
 func ReadLocalToken(dataDir string) (string, error) {
 	data, err := os.ReadFile(filepath.Join(dataDir, LocalTokenFileName))
 	if err != nil {

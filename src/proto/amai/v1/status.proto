@@ -8,7 +8,7 @@ option go_package = "github.com/Penrose0v0/Amai/src/hub/gen/amai/v1;amaiv1";
 
 // 运行状态与数据变更。取代 Swift AppModel 每 2 秒的轮询与"写完自己重读"（docs/host-client-architecture.md §5.3）。
 //
-// Host 维护一个全局的变更序号：每个写事务在同一事务里推进它，并记下变更的实体种类与标识（不含内容）。
+// Hub 维护一个全局的变更序号：每个写事务在同一事务里推进它，并记下变更的实体种类与标识（不含内容）。
 // 界面用 ListChanges 按游标拉取"哪些东西变了"，再按需重读；WatchChanges 是同一份数据的服务端流，只作为加速通道：
 // 断开后用最后的游标调用 ListChanges 补齐，不依赖流的可靠性。
 //
@@ -17,8 +17,8 @@ option go_package = "github.com/Penrose0v0/Amai/src/hub/gen/amai/v1;amaiv1";
 //
 // 全部方法只有 owner 能调用（PERMISSION_DENIED）。
 service StatusService {
-  // Host 能给出的运行状态：记忆生成、隐私分类、各设备的同步状态、最近的错误类别、设置版本号。
-  // 采集是否在运行是设备本机的状态，由各 Client 自己显示；这里只有 Host 看到的每台设备最近一次联系的时间。
+  // Hub 能给出的运行状态：记忆生成、隐私分类、各设备的同步状态、最近的错误类别、设置版本号。
+  // 采集是否在运行是设备本机的状态，由各 Node 自己显示；这里只有 Hub 看到的每台设备最近一次联系的时间。
   rpc GetStatus(GetStatusRequest) returns (GetStatusResponse);
   // 游标之后的变更，按序号。游标为空时从当前位置开始（返回空列表与当前游标）。游标写错时 INVALID_ARGUMENT。
   rpc ListChanges(ListChangesRequest) returns (ListChangesResponse);
@@ -32,7 +32,7 @@ message GetStatusRequest {}
 message MemoryGenerationStatus {
   // 设置里是否开启。
   bool enabled = 1;
-  // 正在运行一次记忆生成（Host 没有接入记忆生成时为 false）。
+  // 正在运行一次记忆生成（Hub 没有接入记忆生成时为 false）。
   bool running = 2;
   // 已经整理到的时刻；不知道时不设置。对应 RecordingStatus.processedUntil。
   google.protobuf.Timestamp processed_until = 3;
@@ -46,7 +46,7 @@ message MemoryGenerationStatus {
   // 引擎此刻能不能用（按当前设置现取；菜单与设置页的问题提示据此给出）。没有接入记忆生成时为 UNSPECIFIED。
   // 对应 Swift 的 MemoryGenerationState.Engine。
   MemoryEngineReadiness engine_readiness = 8;
-  // 本次 Host 进程启动以来调用模型的运行次数与只写兜底时间线的运行次数。对应 MemoryGenerationScheduler.Status。
+  // 本次 Hub 进程启动以来调用模型的运行次数与只写兜底时间线的运行次数。对应 MemoryGenerationScheduler.Status。
   int32 agent_runs = 9;
   int32 fallback_runs = 10;
   // 连续失败的次数（来自数据库里的退避状态，跨进程保留；运行成功后清零）。
@@ -125,7 +125,7 @@ enum ChangeKind {
   CHANGE_KIND_PERSON_MERGE = 7;
   // 授权表。id 是 "<主体>|<范围>"。
   CHANGE_KIND_GRANT = 8;
-  // Host 的设置。id 为空。
+  // Hub 的设置。id 为空。
   CHANGE_KIND_SETTINGS = 9;
   // 设备的登记、吊销与墓碑确认。id 是设备标识。
   CHANGE_KIND_DEVICE = 10;

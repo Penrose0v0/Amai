@@ -148,7 +148,7 @@ func TestImageWrite_DifferentDevicesDoNotShareImages(t *testing.T) {
 	equal(t, "files", len(blobFiles(t, s)), 2)
 }
 
-// storedHashIsOfTheRedactedPixels：Host 不解码也不算像素哈希——存下来的就是设备给的像素摘要（对已脱敏的像素计算）。
+// storedHashIsOfTheRedactedPixels：Hub 不解码也不算像素哈希——存下来的就是设备给的像素摘要（对已脱敏的像素计算）。
 // 没有给摘要的图像不参与去重。
 func TestImageWrite_StoredHashIsTheDevicePixelDigest(t *testing.T) {
 	s := openStore(t)
@@ -287,7 +287,7 @@ func TestImageWrite_ConcurrentAttachesLeaveNoStrayFiles(t *testing.T) {
 	equal(t, "sweep has nothing to do", sweepLater(t, s), BlobSweepReport{})
 }
 
-// upgradingFromTheDerivedSchemaAddsImageSupport：Host 没有"迁移到中间版本"的入口；对应的情形是接管 Swift 时代的数据库——
+// upgradingFromTheDerivedSchemaAddsImageSupport：Hub 没有"迁移到中间版本"的入口；对应的情形是接管 Swift 时代的数据库——
 // 已有的感知数据没有图像，之后可以正常附图。
 func TestImageWrite_ASwiftEraDatabaseAcceptsImagesAfterTakeover(t *testing.T) {
 	s := openStoreAt(t, fixtureDir(t, "grdb-attribution-window"))
@@ -305,9 +305,9 @@ func TestImageWrite_ASwiftEraDatabaseAcceptsImagesAfterTakeover(t *testing.T) {
 	equalSlices(t, "text unchanged", blockTexts(after.Blocks), blockTexts(before.Blocks))
 }
 
-// MARK: Host 特有：声明与上传
+// MARK: Hub 特有：声明与上传
 
-// 不变式 28 在 Host 上的形式：只接受声明了永久脱敏的版本与状态的图像。
+// 不变式 28 在 Hub 上的形式：只接受声明了永久脱敏的版本与状态的图像。
 func TestImageWrite_OnlyImagesDeclaredAsRedactedAreAccepted(t *testing.T) {
 	s := openStore(t)
 	mustWrite(t, s, surface(0, "o-1"))

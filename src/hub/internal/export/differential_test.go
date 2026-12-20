@@ -35,7 +35,7 @@ func tokyo(t testing.TB) *time.Location {
 	return location
 }
 
-// openFixtureStore 把 testdata/stores/<name>.sqlite.gz 解到临时目录并用 Host 的存储层打开（Swift 建的库在这一步被接管）。
+// openFixtureStore 把 testdata/stores/<name>.sqlite.gz 解到临时目录并用 Hub 的存储层打开（Swift 建的库在这一步被接管）。
 func openFixtureStore(t testing.TB, name string) *store.Store {
 	t.Helper()
 	directory := t.TempDir()

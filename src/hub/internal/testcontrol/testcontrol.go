@@ -1,6 +1,6 @@
 //go:build amai_testcontrol
 
-// Package testcontrol 是只在测试构建里存在的 Host 部件（构建标签 amai_testcontrol）：统一 Benchmark 经协议驱动 Host 时
+// Package testcontrol 是只在测试构建里存在的 Hub 部件（构建标签 amai_testcontrol）：统一 Benchmark 经协议驱动 Hub 时
 // "只有测试需要的入口"（proto/amai/v1/testcontrol.proto，docs/host-client-architecture.md §9.6）。
 //
 // 它做三件事：
@@ -12,7 +12,7 @@
 // 另外识别请求头 Amai-Test-Principal：owner 的请求可以借它以另一个访问主体的身份读取（访问矩阵逐主体读取）。
 // 正式构建里没有这个包，也就没有这个请求头的处理。
 //
-// 正式构建的二进制里不含这个包的任何符号：cmd/amai-host 的 TestProductionBinaryHasNoTestControl 构建两种二进制并用 go tool nm 检查。
+// 正式构建的二进制里不含这个包的任何符号：cmd/amai-hub 的 TestProductionBinaryHasNoTestControl 构建两种二进制并用 go tool nm 检查。
 package testcontrol
 
 import (
@@ -44,7 +44,7 @@ const ServerTimeHeader = "Amai-Test-Server-Milliseconds"
 // Enabled 报告这个二进制是不是测试构建（带 amai_testcontrol 时为 true）。
 const Enabled = true
 
-// Install 把测试控制装进 Host 的启动配置：摄入计数与服务注册。cmd/amai-host 的测试构建在 serve 时调用它。
+// Install 把测试控制装进 Hub 的启动配置：摄入计数与服务注册。cmd/amai-hub 的测试构建在 serve 时调用它。
 func Install(cfg *app.Config) {
 	counting := &countingStore{}
 	inner := cfg.WrapIngestStore
@@ -63,12 +63,12 @@ func Install(cfg *app.Config) {
 	cfg.TestBuild = &app.TestBuildHooks{
 		Principal:         overriddenPrincipal,
 		QueryInterceptors: []connect.Interceptor{override},
-		Register: func(h *app.Host, mux *http.ServeMux, options connect.HandlerOption) error {
+		Register: func(h *app.Hub, mux *http.ServeMux, options connect.HandlerOption) error {
 			logger := cfg.Logger
 			if logger == nil {
 				logger = slog.Default()
 			}
-			svc := &service{host: h, counting: counting, dataDir: cfg.DataDir, logger: logger, fakes: fakes}
+			svc := &service{hub: h, counting: counting, dataDir: cfg.DataDir, logger: logger, fakes: fakes}
 			mux.Handle(testcontrolv1connect.NewTestControlServiceHandler(svc, options, connect.WithInterceptors(override)))
 			return nil
 		},
@@ -77,9 +77,9 @@ func Install(cfg *app.Config) {
 
 // testFakes 是测试构建里不调用模型的替身，由环境变量选择（只在测试构建里被读取）：
 //
-//	AMAI_HOST_TEST_GENERATION_ENGINE=scripted   记忆生成用 BenchScriptExecutor
-//	AMAI_HOST_TEST_ASSISTANT_MODEL=scripted     助手（正式的 AssistantService 与 AskAssistant）用 ScriptedAssistantModel
-//	AMAI_HOST_TEST_CLASSIFIER=scripted          隐私分类（DrainClassificationQueue、读后分类）用 ScriptedClassifier
+//	AMAI_HUB_TEST_GENERATION_ENGINE=scripted   记忆生成用 BenchScriptExecutor
+//	AMAI_HUB_TEST_ASSISTANT_MODEL=scripted     助手（正式的 AssistantService 与 AskAssistant）用 ScriptedAssistantModel
+//	AMAI_HUB_TEST_CLASSIFIER=scripted          隐私分类（DrainClassificationQueue、读后分类）用 ScriptedClassifier
 //
 // 都不设置时，测试控制服务按请求里的模型调用本机的 Claude Code（与进程内驱动相同的来源）。
 type testFakes struct {

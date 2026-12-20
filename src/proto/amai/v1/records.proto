@@ -34,7 +34,7 @@ message Disclosure {
 // 活动记录。对应 ActivityRecord。
 message ActivityRecord {
   string id = 1;
-  // 所属的一天（yyyy-MM-dd，按 Host 的主时区）。
+  // 所属的一天（yyyy-MM-dd，按 Hub 的主时区）。
   string day = 2;
   google.protobuf.Timestamp start_time = 3;
   google.protobuf.Timestamp end_time = 4;

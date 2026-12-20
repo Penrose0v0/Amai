@@ -29,7 +29,7 @@ type GetOverviewRequest struct {
 	ToTime   *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=to_time,json=toTime,proto3" json:"to_time,omitempty"`
 	// 渲染后的字符预算。
 	BudgetCharacters int32 `protobuf:"varint,3,opt,name=budget_characters,json=budgetCharacters,proto3" json:"budget_characters,omitempty"`
-	// 渲染时间用的 IANA 时区；为空时用 Host 所在机器的本地时区。
+	// 渲染时间用的 IANA 时区；为空时用 Hub 所在机器的本地时区。
 	RenderTimeZone string `protobuf:"bytes,4,opt,name=render_time_zone,json=renderTimeZone,proto3" json:"render_time_zone,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
@@ -500,7 +500,7 @@ type GetOverviewResponse struct {
 	Apps         []*OverviewAppShare    `protobuf:"bytes,2,rep,name=apps,proto3" json:"apps,omitempty"`
 	Segments     []*OverviewSegment     `protobuf:"bytes,3,rep,name=segments,proto3" json:"segments,omitempty"`
 	Rendered     string                 `protobuf:"bytes,4,opt,name=rendered,proto3" json:"rendered,omitempty"`
-	// Host 自己量到的计算耗时（毫秒；不含渲染与传输）。
+	// Hub 自己量到的计算耗时（毫秒；不含渲染与传输）。
 	ServerMilliseconds float64 `protobuf:"fixed64,5,opt,name=server_milliseconds,json=serverMilliseconds,proto3" json:"server_milliseconds,omitempty"`
 	unknownFields      protoimpl.UnknownFields
 	sizeCache          protoimpl.SizeCache
@@ -1448,9 +1448,9 @@ func (*GetResourceUsageRequest) Descriptor() ([]byte, []int) {
 
 type GetResourceUsageResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Host 进程的用户态 + 内核态 CPU 时间。
+	// Hub 进程的用户态 + 内核态 CPU 时间。
 	CpuSeconds float64 `protobuf:"fixed64,1,opt,name=cpu_seconds,json=cpuSeconds,proto3" json:"cpu_seconds,omitempty"`
-	// Host 已经结束（并回收）的子进程的 CPU 时间。
+	// Hub 已经结束（并回收）的子进程的 CPU 时间。
 	ChildCpuSeconds float64 `protobuf:"fixed64,2,opt,name=child_cpu_seconds,json=childCpuSeconds,proto3" json:"child_cpu_seconds,omitempty"`
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
@@ -2730,7 +2730,7 @@ type AskAssistantRequest struct {
 	TimeZone string `protobuf:"bytes,6,opt,name=time_zone,json=timeZone,proto3" json:"time_zone,omitempty"`
 	// 作答模型：claude-code:<模型别名>。
 	Model string `protobuf:"bytes,7,opt,name=model,proto3" json:"model,omitempty"`
-	// 作答一侧的工作目录（检索索引、Claude Code 子进程的工作目录）：评测自己的临时目录，不在 Host 的数据目录里。
+	// 作答一侧的工作目录（检索索引、Claude Code 子进程的工作目录）：评测自己的临时目录，不在 Hub 的数据目录里。
 	WorkDirectory string `protobuf:"bytes,8,opt,name=work_directory,json=workDirectory,proto3" json:"work_directory,omitempty"`
 	// 提示词里写的时区（ContextBuilder）。进程内驱动用评测进程所在机器的时区，time_zone（检索的"一天"）用场景的时区；
 	// 为空时与 time_zone 相同。

@@ -41,7 +41,7 @@ type ClientConfig struct {
 	IdleTimeout time.Duration
 }
 
-// NewClient 创建客户端。session 由 Host 里所有用到 ChatGPT 订阅的地方共用（见 Session）。
+// NewClient 创建客户端。session 由 Hub 里所有用到 ChatGPT 订阅的地方共用（见 Session）。
 func NewClient(session *Session, config ClientConfig) *Client {
 	return &Client{
 		session: session, model: config.Model, reasoningEffort: config.ReasoningEffort,
@@ -321,7 +321,7 @@ func mapError(status int, data []byte) *llm.CallError {
 
 // mapCode 按 SIWC 的错误码映射（errors-and-recovery 页），没有认识的错误码时按 HTTP 状态码。对应 ChatGPTPlanClient.mapCode。
 //
-// Swift 的错误里带的是本地化的界面文字；这里只带类别，界面文字由 Client 按类别给出。
+// Swift 的错误里带的是本地化的界面文字；这里只带类别，界面文字由 Node 按类别给出。
 // 服务端给的说明（截断到 160 个字符）在 Swift 保留它的那些情况下挂在错误上（cloudhttp.MessageOf）。
 func mapCode(code, message string, status int) *llm.CallError {
 	short := cloudhttp.Prefix(message, 160)

@@ -25,7 +25,7 @@ fileprivate nonisolated struct _GeneratedWithProtocGenSwiftVersion: SwiftProtobu
   typealias Version = _2
 }
 
-/// 设备的电源档位。对应 Client 感知层的 PowerProfile。
+/// 设备的电源档位。对应 Node 感知层的 PowerProfile。
 public nonisolated enum Amai_V1_PowerProfile: SwiftProtobuf.Enum, Swift.CaseIterable {
   public typealias RawValue = Int
 
@@ -85,7 +85,7 @@ public nonisolated struct Amai_V1_HelloRequest: Sendable {
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
   // methods supported on all messages.
 
-  /// 单调递增的协议版本整数与 Client 能接受的最低 Host 协议版本。
+  /// 单调递增的协议版本整数与 Node 能接受的最低 Hub 协议版本。
   public var protocolVersion: Int32 = 0
 
   public var minHostProtocolVersion: Int32 = 0
@@ -96,7 +96,7 @@ public nonisolated struct Amai_V1_HelloRequest: Sendable {
 
   public var platform: String = String()
 
-  /// Client 声明的能力，如 window_surfaces、accessibility_text、images、background_capture。
+  /// Node 声明的能力，如 window_surfaces、accessibility_text、images、background_capture。
   public var capabilities: [String] = []
 
   public var redactionVersion: Int32 = 0
@@ -115,14 +115,14 @@ public nonisolated struct Amai_V1_HelloResponse: Sendable {
 
   public var protocolVersion: Int32 = 0
 
-  /// Host 接受的最低 Client 协议版本。低于它的 Client 应继续本地采集与缓冲，暂停上传并提示升级。
+  /// Hub 接受的最低 Node 协议版本。低于它的 Node 应继续本地采集与缓冲，暂停上传并提示升级。
   public var minClientProtocolVersion: Int32 = 0
 
   public var hostVersion: String = String()
 
   public var capabilities: [String] = []
 
-  /// Host 的当前时间，用于估计设备的时钟偏移。
+  /// Hub 的当前时间，用于估计设备的时钟偏移。
   public var hostTime: SwiftProtobuf.Google_Protobuf_Timestamp {
     get {_hostTime ?? SwiftProtobuf.Google_Protobuf_Timestamp()}
     set {_hostTime = newValue}

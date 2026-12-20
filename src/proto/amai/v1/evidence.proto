@@ -9,7 +9,7 @@ import "google/protobuf/timestamp.proto";
 option go_package = "github.com/Penrose0v0/Amai/src/hub/gen/amai/v1;amaiv1";
 
 // 证据：活动与记忆的来源关联，以及把证据的终点读成界面能显示的样子。
-// 对应 MemoryManagementEnvironment 的 evidence / describeEvidence（openEvidence 是 Client 内部的跳转，不经 Host）。
+// 对应 MemoryManagementEnvironment 的 evidence / describeEvidence（openEvidence 是 Node 内部的跳转，不经 Hub）。
 //
 // 读取按主体过滤：读不到的证据不出现在结果里，只计入 hidden_count。来源记录不存在或读不到时 NOT_FOUND。
 service EvidenceService {

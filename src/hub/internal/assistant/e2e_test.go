@@ -234,7 +234,7 @@ func TestEndToEnd(t *testing.T) {
 		t.Fatalf("scrub: %d %v", removed, err)
 	}
 
-	// 6. 会话恢复：Host 上的状态被回收之后，从对话记录恢复文字。
+	// 6. 会话恢复：Hub 上的状态被回收之后，从对话记录恢复文字。
 	service.EndSession("s1")
 	push(say("没有记录了。"))
 	result = ask(service, AskRequest{SessionID: "s1", Question: "为什么放弃 CloudKit？", Screen: screen})

@@ -77,31 +77,31 @@ enum EfficiencyEvaluator {
         for (stage, rows) in stages { processCompute(ctx, stage: stage, rows: rows) }
     }
 
-    /// 没有 Host 进程时 Host 一项的说明。
-    static let noHostProcess = "进程内驱动：被测系统与评测在同一个进程里，没有单独的 Host 进程"
+    /// 没有 Hub 进程时 Hub 一项的说明。
+    static let noHubProcess = "进程内驱动：被测系统与评测在同一个进程里，没有单独的 Host 进程"
 
     static func processVariant(_ stage: String, _ process: String) -> String { "阶段=\(stage)；进程=\(process)" }
 
-    /// CPU 与内存按进程分列：Client（评测进程，感知在其中）、Host（被测系统所在的进程）、合计。
+    /// CPU 与内存按进程分列：Node（评测进程，感知在其中）、Hub（被测系统所在的进程）、合计。
     static func processCompute(_ ctx: EvalContext, stage: String, rows: [(run: ScenarioRun, r: StageResources)]) {
         let h = hours(rows)
         let ids = rows.map(\.run.datasetId)
         func perHour(_ seconds: Double) -> Double { h > 0 ? seconds / h : seconds }
-        let hosts = rows.compactMap(\.r.host)
-        let hasHost = hosts.count == rows.count && !rows.isEmpty
+        let hosts = rows.compactMap(\.r.hub)
+        let hasHub = hosts.count == rows.count && !rows.isEmpty
         let wall = rows.reduce(0) { $0 + $1.r.wallSeconds }
         func weighted(_ value: ((run: ScenarioRun, r: StageResources)) -> Double) -> Double { wall > 0 ? rows.reduce(0) { $0 + value($1) * $1.r.wallSeconds } / wall : 0 }
 
         let cpu = MetricWriter(MetricCatalog.processCpuSeconds, datasets: ids, conditions: resourceConditions(ctx, "每小时屏幕活动；评测机器上测得"))
         let client = rows.reduce(0) { $0 + $1.r.cpuSeconds }, children = rows.reduce(0) { $0 + $1.r.childCpuSeconds }
         ctx.add(cpu.value(perHour(client), n: rows.count, variant: processVariant(stage, "Client"), note: "评测进程自己（感知与评测装置在其中）"))
-        if hasHost {
-            let host = hosts.reduce(0) { $0 + $1.cpuSeconds + ($1.childCpuSeconds ?? 0) }
-            ctx.add(cpu.value(perHour(host), n: rows.count, variant: processVariant(stage, "Host"),
+        if hasHub {
+            let hub = hosts.reduce(0) { $0 + $1.cpuSeconds + ($1.childCpuSeconds ?? 0) }
+            ctx.add(cpu.value(perHour(hub), n: rows.count, variant: processVariant(stage, "Host"),
                               note: hosts.contains { $0.childCpuSeconds == nil } ? "Host 没有报告它的子进程的 CPU 时间：不含在内" : "含 Host 报告的已结束子进程"))
-            ctx.add(cpu.value(perHour(client + children + host), n: rows.count, variant: processVariant(stage, "合计"), note: "Client + 评测进程已结束的子进程 + Host"))
+            ctx.add(cpu.value(perHour(client + children + hub), n: rows.count, variant: processVariant(stage, "合计"), note: "Client + 评测进程已结束的子进程 + Host"))
         } else {
-            ctx.add(cpu.notApplicable(noHostProcess, variant: processVariant(stage, "Host")))
+            ctx.add(cpu.notApplicable(noHubProcess, variant: processVariant(stage, "Host")))
             ctx.add(cpu.value(perHour(client + children), n: rows.count, variant: processVariant(stage, "合计"), note: "没有 Host 进程：评测进程与它已结束的子进程"))
         }
 
@@ -111,14 +111,14 @@ enum EfficiencyEvaluator {
         let clientAverage = weighted { $0.r.averageFootprintMB }, clientPeak = rows.map(\.r.peakFootprintMB).max() ?? 0
         ctx.add(average.value(clientAverage, n: rows.count, variant: processVariant(stage, "Client")))
         ctx.add(peak.value(clientPeak, n: rows.count, variant: processVariant(stage, "Client")))
-        if hasHost {
-            ctx.add(average.value(weighted { $0.r.host?.averageFootprintMB ?? 0 }, n: rows.count, variant: processVariant(stage, "Host")))
+        if hasHub {
+            ctx.add(average.value(weighted { $0.r.hub?.averageFootprintMB ?? 0 }, n: rows.count, variant: processVariant(stage, "Host")))
             ctx.add(peak.value(hosts.map(\.peakFootprintMB).max() ?? 0, n: rows.count, variant: processVariant(stage, "Host")))
-            ctx.add(average.value(weighted { $0.r.host?.combinedAverageFootprintMB ?? 0 }, n: rows.count, variant: processVariant(stage, "合计")))
+            ctx.add(average.value(weighted { $0.r.hub?.combinedAverageFootprintMB ?? 0 }, n: rows.count, variant: processVariant(stage, "合计")))
             ctx.add(peak.value(hosts.map(\.combinedPeakFootprintMB).max() ?? 0, n: rows.count, variant: processVariant(stage, "合计"), note: "同一采样时刻两边之和的最大值"))
         } else {
-            ctx.add(average.notApplicable(noHostProcess, variant: processVariant(stage, "Host")))
-            ctx.add(peak.notApplicable(noHostProcess, variant: processVariant(stage, "Host")))
+            ctx.add(average.notApplicable(noHubProcess, variant: processVariant(stage, "Host")))
+            ctx.add(peak.notApplicable(noHubProcess, variant: processVariant(stage, "Host")))
             ctx.add(average.value(clientAverage, n: rows.count, variant: processVariant(stage, "合计"), note: "没有 Host 进程：就是评测进程"))
             ctx.add(peak.value(clientPeak, n: rows.count, variant: processVariant(stage, "合计"), note: "没有 Host 进程：就是评测进程"))
         }
@@ -151,18 +151,18 @@ enum EfficiencyEvaluator {
             let w = MetricWriter(MetricCatalog.processExtraPower, datasets: rows.map(\.run.datasetId), conditions: resourceConditions(ctx, "内核按进程记账的能耗（proc_pid_rusage ri_energy_nj），评测机器上测得"))
             let client = energies.reduce(0, +)
             ctx.add(w.value(power(client), n: rows.count, variant: processVariant(stage, "Client"), note: "评测进程自己（感知与评测装置在其中）"))
-            let hosts = rows.compactMap(\.r.host)
+            let hosts = rows.compactMap(\.r.hub)
             if hosts.count == rows.count {
-                let hostEnergies = hosts.compactMap(\.energyJoules)
-                if hostEnergies.count == hosts.count {
-                    ctx.add(w.value(power(hostEnergies.reduce(0, +)), n: rows.count, variant: processVariant(stage, "Host")))
-                    ctx.add(w.value(power(client + hostEnergies.reduce(0, +)), n: rows.count, variant: processVariant(stage, "合计")))
+                let hubEnergies = hosts.compactMap(\.energyJoules)
+                if hubEnergies.count == hosts.count {
+                    ctx.add(w.value(power(hubEnergies.reduce(0, +)), n: rows.count, variant: processVariant(stage, "Host")))
+                    ctx.add(w.value(power(client + hubEnergies.reduce(0, +)), n: rows.count, variant: processVariant(stage, "合计")))
                 } else {
                     ctx.add(w.notApplicable("内核没有给出 Host 进程的能耗记账（读数为 0）", variant: processVariant(stage, "Host")))
                     ctx.add(w.notApplicable("内核没有给出 Host 进程的能耗记账：合计不完整，不给出", variant: processVariant(stage, "合计")))
                 }
             } else {
-                ctx.add(w.notApplicable(noHostProcess, variant: processVariant(stage, "Host")))
+                ctx.add(w.notApplicable(noHubProcess, variant: processVariant(stage, "Host")))
                 ctx.add(w.value(power(client), n: rows.count, variant: processVariant(stage, "合计"), note: "没有 Host 进程：就是评测进程"))
             }
         }

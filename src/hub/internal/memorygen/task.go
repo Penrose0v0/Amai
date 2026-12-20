@@ -72,7 +72,7 @@ type Task struct {
 	// "本地时间"与"一天"的时区；nil 按 time.Local。
 	Location *time.Location
 	Config   TaskConfig
-	// 读后分类请求的生命周期（通常是 Host 的生命周期）；nil 按 context.Background()。
+	// 读后分类请求的生命周期（通常是 Hub 的生命周期）；nil 按 context.Background()。
 	Background context.Context
 	// 时钟；nil 按 time.Now。
 	Now func() time.Time

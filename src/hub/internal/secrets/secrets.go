@@ -3,7 +3,7 @@
 //
 // 对应 Sources/AmaiCloud/KeychainStore.swift 的 SecretStore 协议与三种实现：
 //   - Keyring：操作系统的凭据存储（macOS 钥匙串、Windows 凭据管理器、Linux 的 Secret Service），
-//     条目的命名与 Swift 的 KeychainStore 相同，所以 Host 能读到现有 App 存的 API Key；
+//     条目的命名与 Swift 的 KeychainStore 相同，所以 Hub 能读到现有 App 存的 API Key；
 //   - File：没有凭据存储的环境（无界面的 Linux 等）回退到权限 0600 的文件；
 //   - Memory：测试用。
 package secrets

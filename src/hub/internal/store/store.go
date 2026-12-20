@@ -1,4 +1,4 @@
-// Package store 是 Host 的主数据库：感知数据、活动记录、长期记忆、来源关联、隐私等级与授权都在这一个 SQLite 文件里（ADR-0014）。
+// Package store 是 Hub 的主数据库：感知数据、活动记录、长期记忆、来源关联、隐私等级与授权都在这一个 SQLite 文件里（ADR-0014）。
 //
 // 这是唯一导入数据库驱动、唯一直接读写主数据库的包（docs/host-client-architecture.md §7.2）。
 // 每个返回内容的读取方法都显式接收访问主体（domain.Principal），过滤在这里完成；
@@ -158,7 +158,7 @@ func Open(ctx context.Context, dir string, opts Options) (*Store, error) {
 // 前三项在 Swift 里来自 GRDB 的默认值，代码里没有显式写，这里必须写（§7.4）。
 // secure_delete：删除的内容在页面里清零，用户删除数据后不应还能从文件里恢复出来。
 // journal_size_limit(32768)：Swift 没有显式写，靠的是 macOS 系统 SQLite 的编译缺省值（32768）；modernc 的缺省是 -1，
-// 检查点之后 WAL 文件从不截断（Benchmark 的 Host 驱动对照里存储增长多出约 4 MB，docs/benchmark.md §7.6）。
+// 检查点之后 WAL 文件从不截断（Benchmark 的 Hub 驱动对照里存储增长多出约 4 MB，docs/benchmark.md §7.6）。
 // 这里显式写成与 Swift 相同的值，WAL 里已经检查点的旧帧也不会长期留在文件里。
 func dataSourceName(absPath string, busy time.Duration, readOnly bool) string {
 	u := url.URL{Scheme: "file", Path: absPath}

@@ -38,7 +38,10 @@ while [ $# -gt 0 ]; do
 done
 export PATH="/usr/bin:/bin:/usr/sbin:/sbin:${PATH}"
 STORE="${SUPPORT}/store"
-HOST_BIN="${APP}/Contents/MacOS/amai-host"
+# 项目结构重构（docs/project-structure-plan.md 阶段 5）把 amai-host 改名为 amai-hub；改名之前的包里仍是 amai-host。
+# 样本里的角色名保持 amai-host，前后的样本可以接着比。
+HOST_BIN="${APP}/Contents/MacOS/amai-hub"
+[ -x "${HOST_BIN}" ] || HOST_BIN="${APP}/Contents/MacOS/amai-host"
 mkdir -p -m 700 "${OUT}"
 
 pid_of() {

@@ -13,8 +13,8 @@ import (
 	"github.com/Penrose0v0/Amai/src/hub/internal/export"
 )
 
-// exportService：Host 渲染，Client 落盘（对应 exportMarkdown / exportJSON）。冲突检测在 Client 做，
-// Host 提供"上次导出到这个目标时的哈希"并在 Client 确认之后更新导出台账。
+// exportService：Hub 渲染，Node 落盘（对应 exportMarkdown / exportJSON）。冲突检测在 Node 做，
+// Hub 提供"上次导出到这个目标时的哈希"并在 Node 确认之后更新导出台账。
 type exportService struct{ *server }
 
 // jsonChunkBytes 是 JSON 导出每条消息的大小上限（connect 缺省的消息上限远大于它）。

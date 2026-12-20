@@ -16,7 +16,7 @@ import (
 	"github.com/Penrose0v0/Amai/src/hub/internal/store"
 )
 
-// 对话记录在 Host 上的规则（对应 Sources/Amai/Assistant/ChatViewModel.swift 的保存时机与 ChatSessionStore 的用法）：
+// 对话记录在 Hub 上的规则（对应 Sources/Amai/Assistant/ChatViewModel.swift 的保存时机与 ChatSessionStore 的用法）：
 // 问题在发送时保存，回答只在完整结束时保存；重新生成撤回旧回答；超过 200 段的旧对话清理；会话状态被回收后从记录恢复。
 
 func openChat(t *testing.T) *store.ChatSessions {
@@ -114,7 +114,7 @@ func TestChatRegenerateWithdrawsOnlyTheOldAnswer(t *testing.T) {
 	}
 }
 
-// 会话状态被回收（空闲过久、超过数量上限，或 Host 重启）之后继续聊：从对话记录恢复文字，历史不丢。
+// 会话状态被回收（空闲过久、超过数量上限，或 Hub 重启）之后继续聊：从对话记录恢复文字，历史不丢。
 func TestChatSessionIsRestoredFromTheRecord(t *testing.T) {
 	model := llmtest.New(scripted(say("你好！"), say("接着说")))
 	service, _ := chatService(t, model, nil)

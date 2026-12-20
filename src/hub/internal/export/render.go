@@ -24,7 +24,7 @@ type File struct {
 	// Path：相对导出目录，用 "/" 分隔（general.md、daily/2026-10-19.md）。
 	Path string
 	Data []byte
-	// SHA256：Data 的 SHA-256（小写十六进制）。导出台账里记的就是它；Client 自己落盘时用它做冲突检测。
+	// SHA256：Data 的 SHA-256（小写十六进制）。导出台账里记的就是它；Node 自己落盘时用它做冲突检测。
 	SHA256 string
 }
 
@@ -58,7 +58,7 @@ func sha256Hex(data []byte) string {
 // 以用户本人的身份读取：导出的是用户自己的文件，包含全部等级的内容。
 //
 // target 是导出目标的标识（export_file.root）：往这个目标导出过的路径即使现在没有内容也会渲染出来
-// （否则那个文件会停在旧内容上）。Client 取走文件集合自己落盘时，传它为这个目标选定的标识；没有时传空字符串。
+// （否则那个文件会停在旧内容上）。Node 取走文件集合自己落盘时，传它为这个目标选定的标识；没有时传空字符串。
 func (e *Exporter) Render(ctx context.Context, target string) (*Rendering, error) {
 	owner := domain.Owner()
 	rendered := &Rendering{}

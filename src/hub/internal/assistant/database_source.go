@@ -38,7 +38,7 @@ type CloudEngineAuthorization interface {
 	IsCloudEngineAuthorized(ctx context.Context, name string) (bool, error)
 }
 
-// ServiceClassification 把 Host 里唯一的按需分类服务（privacy.Service）接到助手上。
+// ServiceClassification 把 Hub 里唯一的按需分类服务（privacy.Service）接到助手上。
 // 对应 AppModel.assistantClassification 的装配。
 type ServiceClassification struct {
 	Service *privacy.Service

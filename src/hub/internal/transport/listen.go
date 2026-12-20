@@ -34,7 +34,7 @@ func CheckSocketPath(path string) error {
 
 // listenUnix 在 path 上监听，权限 0600。
 //
-// path 上已经有东西时：是一个还有人在听的 socket → 拒绝（另一个 Host 正在运行）；是一个没人听的 socket
+// path 上已经有东西时：是一个还有人在听的 socket → 拒绝（另一个 Hub 正在运行）；是一个没人听的 socket
 // （上次没有正常退出留下的）→ 删掉重建；是别的东西 → 拒绝，不删除。
 func listenUnix(path string) (net.Listener, error) {
 	if err := CheckSocketPath(path); err != nil {
@@ -46,7 +46,7 @@ func listenUnix(path string) (net.Listener, error) {
 		}
 		if conn, err := net.DialTimeout("unix", path, 500*time.Millisecond); err == nil {
 			_ = conn.Close()
-			return nil, fmt.Errorf("transport: another host is already listening on %s", path)
+			return nil, fmt.Errorf("transport: another hub is already listening on %s", path)
 		}
 		if err := os.Remove(path); err != nil {
 			return nil, fmt.Errorf("transport: remove the stale socket: %w", err)

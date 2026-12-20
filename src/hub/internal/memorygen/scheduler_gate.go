@@ -21,31 +21,31 @@ import (
 //
 // # Go 怎样
 //
-// Host 不在采集设备上，也不和助手在同一个进程里，这些信号都读不到了（审计 H.2、K.2）。改成：
+// Hub 不在采集设备上，也不和助手在同一个进程里，这些信号都读不到了（审计 H.2、K.2）。改成：
 //
-//   - **电源档位**与**助手最近在用**：由同机的 Client 上报的"运行时提示"（RuntimeHints）。Host 与 Client 不在同一台
-//     机器上时，Client 的电源状态与 Host 做不做重活无关，不上报即可。
-//   - **Host 自己的助手最近在用**：AssistantActive（Host 的助手在回答或刚答完）。原来还向内置的本地推理服务查询
+//   - **电源档位**与**助手最近在用**：由同机的 Node 上报的"运行时提示"（RuntimeHints）。Hub 与 Node 不在同一台
+//     机器上时，Node 的电源状态与 Hub 做不做重活无关，不上报即可。
+//   - **Hub 自己的助手最近在用**：AssistantActive（Hub 的助手在回答或刚答完）。原来还向内置的本地推理服务查询
 //     "最近有没有交互式请求"；内置推理移除之后（docs/project-structure-plan.md §5）不再有这个信号，
 //     外部模型服务的资源争用由它自己管理。
 //
 // 判断顺序与 Swift 相同（先看交互，再看电源）。差别只有一条，而且是有意的：**信号缺失时按允许处理**——
 // 没有提示、提示过期、提示里某一项未知，都不推迟运行。Swift 里信号总是读得到。
-// 这样 Client 不在线不会让记忆生成永远不跑（引擎本身不可用是另一回事，那由 Engine 决定）。
+// 这样 Node 不在线不会让记忆生成永远不跑（引擎本身不可用是另一回事，那由 Engine 决定）。
 //
 // 不受它限制的情况照 Swift：兜底时间线、空白段只写规则占位、用户发起的"识别人物"（它们不调用模型，
 // 或是用户明确要求的操作）。
 
-// RuntimeHint 是同机的 Client 上报的一次运行时提示。两项各自可以未知（nil）。
+// RuntimeHint 是同机的 Node 上报的一次运行时提示。两项各自可以未知（nil）。
 type RuntimeHint struct {
 	// HeavyWorkAllowed：电源状态是否允许现在做重活。对应感知层的电源档位（AppModel.swift:233-243）：
 	// performance、balanced 为 true；saver、paused 为 false——电池低于 40%、低电量模式或过热时推迟重活，插电后追赶。
-	// nil：不知道（例如 Client 所在的设备没有电池信息）。
+	// nil：不知道（例如 Node 所在的设备没有电池信息）。
 	HeavyWorkAllowed *bool
 	// AssistantRecentlyActive：用户是否正在用助手（有交互式请求在进行、在排队，或刚刚结束）。
 	// 为 true 时后台任务整批推迟：交互式推理优先，不与它争 GPU 和内存。nil：不知道。
 	AssistantRecentlyActive *bool
-	// ReportedAt：Host 收到这条提示的时间（Host 的时钟）。早于 HeavyWorkGate.HintTTL 的提示按没有处理。
+	// ReportedAt：Hub 收到这条提示的时间（Hub 的时钟）。早于 HeavyWorkGate.HintTTL 的提示按没有处理。
 	ReportedAt time.Time
 }
 
@@ -54,8 +54,8 @@ type RuntimeHints interface {
 	RuntimeHint(ctx context.Context) (hint RuntimeHint, ok bool)
 }
 
-// RuntimeHintBox 是 RuntimeHints 的内存实现：处理 Client 上报的代码调用 Set，调度器经它读取。
-// 提示不持久化：它只在短时间内有效，进程重启后等 Client 重新上报，期间按没有提示（允许）处理。零值可用。
+// RuntimeHintBox 是 RuntimeHints 的内存实现：处理 Node 上报的代码调用 Set，调度器经它读取。
+// 提示不持久化：它只在短时间内有效，进程重启后等 Node 重新上报，期间按没有提示（允许）处理。零值可用。
 type RuntimeHintBox struct {
 	mu   sync.Mutex
 	hint RuntimeHint
@@ -69,7 +69,7 @@ func (b *RuntimeHintBox) Set(hint RuntimeHint) {
 	b.hint, b.set = hint, true
 }
 
-// Clear 丢弃提示（例如上报它的 Client 断开了）。
+// Clear 丢弃提示（例如上报它的 Node 断开了）。
 func (b *RuntimeHintBox) Clear() {
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -84,8 +84,8 @@ func (b *RuntimeHintBox) RuntimeHint(context.Context) (RuntimeHint, bool) {
 }
 
 // DefaultHintTTL 是运行时提示的有效期：两分钟，等于调度器的查看间隔（SchedulerOptions.Interval）。
-// 依据：提示描述的是"此刻"的状态，调度器每个查看间隔用一次；比一个间隔更早的提示说明 Client 已经不再上报
-// （退出、断开、休眠），不应继续据此推迟运行。Client 的上报间隔应当明显短于它（协议定稿时确定，建议不超过 30 秒）。
+// 依据：提示描述的是"此刻"的状态，调度器每个查看间隔用一次；比一个间隔更早的提示说明 Node 已经不再上报
+// （退出、断开、休眠），不应继续据此推迟运行。Node 的上报间隔应当明显短于它（协议定稿时确定，建议不超过 30 秒）。
 const DefaultHintTTL = 2 * time.Minute
 
 // HeavyWorkGate 把各个信号合成"现在能不能做重活"。把它的 Allowed 方法作为 SchedulerDependencies.ShouldRun。
@@ -93,11 +93,11 @@ const DefaultHintTTL = 2 * time.Minute
 type HeavyWorkGate struct {
 	// AlwaysAllow：恒为允许（Swift 验证用的变体包，VerifyRun.allowsHeavyWork）。
 	AlwaysAllow bool
-	// Hints：同机 Client 上报的运行时提示；nil 表示没有。
+	// Hints：同机 Node 上报的运行时提示；nil 表示没有。
 	Hints RuntimeHints
 	// HintTTL：提示的有效期；不为正时用 DefaultHintTTL。
 	HintTTL time.Duration
-	// AssistantActive：Host 自己的助手是否正在回答或刚答完；nil 表示没有这个信号。
+	// AssistantActive：Hub 自己的助手是否正在回答或刚答完；nil 表示没有这个信号。
 	AssistantActive func(ctx context.Context) bool
 	// Now：时钟；nil 按 time.Now。
 	Now func() time.Time
@@ -109,7 +109,7 @@ func (g HeavyWorkGate) Allowed(ctx context.Context) bool {
 		return true
 	}
 	hint, hinted := g.freshHint(ctx)
-	// 用户正在用助手时后台任务整批推迟：Swift 里是进程内的同一个信号，这里是 Host 的助手与 Client 各报各的。
+	// 用户正在用助手时后台任务整批推迟：Swift 里是进程内的同一个信号，这里是 Hub 的助手与 Node 各报各的。
 	if g.AssistantActive != nil && g.AssistantActive(ctx) {
 		return false
 	}

@@ -267,7 +267,7 @@ public nonisolated struct Amai_V1_ActivityRecord: @unchecked Sendable {
     set {_uniqueStorage()._id = newValue}
   }
 
-  /// 所属的一天（yyyy-MM-dd，按 Host 的主时区）。
+  /// 所属的一天（yyyy-MM-dd，按 Hub 的主时区）。
   public var day: String {
     get {_storage._day}
     set {_uniqueStorage()._day = newValue}

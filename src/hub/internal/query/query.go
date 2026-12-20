@@ -1,4 +1,4 @@
-// Package query 是 Host 面向 Client 的查询与管理服务（阶段 4，docs/host-client-architecture.md §5.3）：
+// Package query 是 Hub 面向 Node 的查询与管理服务（阶段 4，docs/host-client-architecture.md §5.3）：
 // 感知数据、活动、记忆、笔记、人物、证据、隐私与授权、设置、运行状态与变更、导出，以及图像的 HTTP 端点。
 //
 // 它取代 Swift 界面里约 70 个直接绑定 AmaiDatabase 的闭包（MemoryManagementEnvironment、PeopleEnvironment、
@@ -65,17 +65,17 @@ type Deps struct {
 	// WatchInterval 是 WatchChanges 检查新变更的间隔；为 0 时取 500 毫秒。
 	WatchInterval time.Duration
 
-	// ChatGPT 是 Host 里唯一的 ChatGPT 会话（ModelAccountService）；为 nil 时那几个方法返回 UNAVAILABLE。
+	// ChatGPT 是 Hub 里唯一的 ChatGPT 会话（ModelAccountService）；为 nil 时那几个方法返回 UNAVAILABLE。
 	ChatGPT *chatgptplan.Session
-	// DetectClaudeCode 在 Host 所在机器上查找 Claude Code 并读取登录状态；为 nil 时用 DefaultClaudeCodeDetector（临时目录）。
+	// DetectClaudeCode 在 Hub 所在机器上查找 Claude Code 并读取登录状态；为 nil 时用 DefaultClaudeCodeDetector（临时目录）。
 	DetectClaudeCode func(ctx context.Context, configuredPath string) (agentmcp.Status, error)
 	// ModelDependencies 是测试连接构造模型用的依赖；为 nil 时只有 Secrets 与 ChatGPT。
 	ModelDependencies func() modelconfig.Dependencies
 	// GenerationReport 给出 GetStatus 里记忆生成引擎的可用性与运行计数；为 nil（或 ok 为 false）时这几项不设置。
 	GenerationReport func(ctx context.Context) (GenerationReport, bool)
 	// AssistantStatus 给出按这份设置助手能不能用（GetSettings / UpdateSettings 的 assistant_status）；为 nil 时不设置。
-	AssistantStatus func(ctx context.Context, settings store.HostSettings) *amaiv1.AssistantStatus
-	// Backup 是 Host 启动配置里的备份目录与定时备份的缺省（设置表里没有设置过的项取它）。GetSettings 给出生效的取值。
+	AssistantStatus func(ctx context.Context, settings store.HubSettings) *amaiv1.AssistantStatus
+	// Backup 是 Hub 启动配置里的备份目录与定时备份的缺省（设置表里没有设置过的项取它）。GetSettings 给出生效的取值。
 	Backup BackupDefaults
 }
 
@@ -111,7 +111,7 @@ type server struct {
 	claudeCode func(ctx context.Context, configuredPath string) (agentmcp.Status, error)
 	modelDeps  func() modelconfig.Dependencies
 	report     func(ctx context.Context) (GenerationReport, bool)
-	assistant  func(ctx context.Context, settings store.HostSettings) *amaiv1.AssistantStatus
+	assistant  func(ctx context.Context, settings store.HubSettings) *amaiv1.AssistantStatus
 	backup     BackupDefaults
 }
 
@@ -281,7 +281,7 @@ func (s *server) readOne(method, kind, id string, found bool, err error) error {
 
 // MARK: 分页
 
-// 游标是不透明的：base64url("o<偏移>")。Client 不得解析它。
+// 游标是不透明的：base64url("o<偏移>")。Node 不得解析它。
 const pageTokenPrefix = "o"
 
 func encodePageToken(offset int) string {

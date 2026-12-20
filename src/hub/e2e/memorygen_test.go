@@ -22,7 +22,7 @@ import (
 	"github.com/Penrose0v0/Amai/src/hub/internal/store"
 )
 
-// 记忆生成的子进程端到端：真实的 amai-host serve，记忆模型是只在测试里存在的假模型服务（按脚本回放一次运行：
+// 记忆生成的子进程端到端：真实的 amai-hub serve，记忆模型是只在测试里存在的假模型服务（按脚本回放一次运行：
 // 读概览、写一条活动、结束）。运行经管理端点立即触发（与定时运行互斥，结局相同）；断言不依赖是哪一方跑的。
 
 const (
@@ -32,14 +32,14 @@ const (
 	canaryGenOff  = "CANARY-E2E-GEN-OFF-8815"
 )
 
-// localClient 是同机的 Client：经 Unix socket 与本地令牌连接（本机设备）。
+// localClient 是同机的 Node：经 Unix socket 与本地令牌连接（本机设备）。
 type localClient struct {
 	endpoint apptest.Endpoint
 	opts     connect.ClientOption
 	token    string
 }
 
-func connectLocal(t *testing.T, e *environment, p *hostProcess) localClient {
+func connectLocal(t *testing.T, e *environment, p *hubProcess) localClient {
 	t.Helper()
 	token, err := auth.ReadLocalToken(e.dataDir)
 	if err != nil {
@@ -111,7 +111,7 @@ func noonZone(now time.Time) string {
 	}
 }
 
-func updateHostSettings(t *testing.T, c client, settings *amaiv1.HostSettings, paths ...string) {
+func updateHubSettings(t *testing.T, c client, settings *amaiv1.HostSettings, paths ...string) {
 	t.Helper()
 	current, err := c.settings().GetSettings(bg, connect.NewRequest(&amaiv1.GetSettingsRequest{}))
 	if err != nil {
@@ -153,7 +153,7 @@ func TestEndToEnd_MemoryGeneration(t *testing.T) {
 	local.report(t, amaiv1.PowerProfile_POWER_PROFILE_SAVER)
 
 	zone := noonZone(time.Now())
-	updateHostSettings(t, c, &amaiv1.HostSettings{
+	updateHubSettings(t, c, &amaiv1.HostSettings{
 		MemoryModel:     fake.model(),
 		PrimaryTimeZone: zone,
 	}, "memory_model", "primary_time_zone")
@@ -236,7 +236,7 @@ func TestEndToEnd_MemoryGeneration(t *testing.T) {
 	}
 
 	// 5. 关闭记忆生成：不再运行，识别人物报告关闭，状态不在运行。
-	updateHostSettings(t, c, &amaiv1.HostSettings{MemoryGenerationEnabled: false}, "memory_generation_enabled")
+	updateHubSettings(t, c, &amaiv1.HostSettings{MemoryGenerationEnabled: false}, "memory_generation_enabled")
 	deadline := time.Now().Add(15 * time.Second)
 	for !strings.Contains(e.logs.String(), "memory generation stopped") {
 		if time.Now().After(deadline) {
@@ -317,7 +317,7 @@ func TestEndToEnd_MemoryGeneration(t *testing.T) {
 	logs := e.logs.String()
 	for _, canary := range []string{canaryGenOne, canaryGenTwo, canaryGenLate, canaryGenOff, fakeActivityTitle, fakeRunFinished, c.token, local.token} {
 		if strings.Contains(logs, canary) {
-			t.Fatalf("%q leaked into the host log", canary)
+			t.Fatalf("%q leaked into the hub log", canary)
 		}
 	}
 }

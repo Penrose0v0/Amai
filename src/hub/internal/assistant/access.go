@@ -11,7 +11,7 @@ import (
 
 // 助手的访问授权（设置 → 助手）：每个范围（六个记忆主题、活动记录、屏幕历史）一个等级上限，没有上限即禁止访问。
 //
-// Swift 里设置文件是源、启动与保存时同步进授权表（AppModel.syncAssistantAccess）；Host 里**以授权表为准**，
+// Swift 里设置文件是源、启动与保存时同步进授权表（AppModel.syncAssistantAccess）；Hub 里**以授权表为准**，
 // 设置界面经这里读写它。读取时由存储层按主体 assistant 执行——未分类、L3、L4 的内容读不到，上限最高 L2。
 
 // AccessStore 是读写助手授权用到的存储接口。*store.Store 满足它。

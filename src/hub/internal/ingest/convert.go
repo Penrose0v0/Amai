@@ -19,7 +19,7 @@ import (
 )
 
 // 上限。文字的三项照 Swift 的 ObservationBridge（Sources/AmaiBridge/ObservationBridge.swift）：
-// Client 的封装已经按它们截断，超出的说明 Client 的封装有问题，整条记录永久拒绝。
+// Node 的封装已经按它们截断，超出的说明 Node 的封装有问题，整条记录永久拒绝。
 const (
 	// MaxTextBytes：一个面的识别文字（各块的 UTF-8 字节数之和）。
 	MaxTextBytes = 512 * 1024
@@ -43,7 +43,7 @@ const (
 	MaxGapSpan = int64(1) << 40
 
 	// deviceHeldRawRef 是待事后识别的感知数据在 deferred_ocr.raw_ref 里的取值：补做所需的画面留在设备上，
-	// Host 只知道"还在等"（docs/host-client-architecture.md §5.3）。
+	// Hub 只知道"还在等"（docs/host-client-architecture.md §5.3）。
 	deviceHeldRawRef = "device"
 )
 
@@ -92,11 +92,11 @@ const (
 	reasonGapReason           = "gap_reason_format"
 	reasonInvalidWrite        = "invalid_write"
 	// 稍后重试的原因。
-	reasonHostUpgradeRequired = "host_upgrade_required"
-	reasonMissingBlobs        = "missing_blobs"
-	reasonUnknownContent      = "unknown_content_hashes"
-	reasonHostUnavailable     = "host_unavailable"
-	reasonAwaitingBatch       = "awaiting_batch"
+	reasonHubUpgradeRequired = "host_upgrade_required"
+	reasonMissingBlobs       = "missing_blobs"
+	reasonUnknownContent     = "unknown_content_hashes"
+	reasonHubUnavailable     = "host_unavailable"
+	reasonAwaitingBatch      = "awaiting_batch"
 )
 
 var (
@@ -137,7 +137,7 @@ type convertedBatch struct {
 	images []surfaceImage
 	// surfaceIDs：各面的标识（已规范化），与 batch.Capture.Observations 一一对应。
 	surfaceIDs []string
-	// resealed：Host 的复检发现并补做了脱敏的处数（Client 的封装有缺陷）。
+	// resealed：Hub 的复检发现并补做了脱敏的处数（Node 的封装有缺陷）。
 	resealed int
 }
 
@@ -175,7 +175,7 @@ func stateWithReason(state, reason string) (string, bool) {
 // convertBatch 校验一个已封装的批次并转换成存储层的写入类型。
 //
 // 这里不信任消息体里的任何身份：设备由 ref 给出（来自连接的认证）。
-// 规则版本的两条检查（脱敏版本太旧、L4 规则比 Host 新）由调用方在这之前完成。
+// 规则版本的两条检查（脱敏版本太旧、L4 规则比 Hub 新）由调用方在这之前完成。
 func convertBatch(msg *amaiv1.SealedBatch, ref store.StreamRef, receivedAt time.Time) (*convertedBatch, *rejection) {
 	if !uuidPattern.MatchString(msg.GetBatchId()) {
 		return nil, reject(reasonBatchID)
@@ -299,7 +299,7 @@ func convertSurface(surface *amaiv1.Surface, id, l4Version string, redactionVers
 		if !utf8.ValidString(title) {
 			return none, nil, 0, reject(reasonInvalidUTF8)
 		}
-		// Host 的复检：标题里还有未脱敏的凭据说明 Client 的封装有缺陷。用脱敏后的结果入库，不原样保存。
+		// Hub 的复检：标题里还有未脱敏的凭据说明 Node 的封装有缺陷。用脱敏后的结果入库，不原样保存。
 		if redacted, n := textrules.Redact(title); n > 0 {
 			title = redacted
 			resealed += n
@@ -370,7 +370,7 @@ func convertSurface(surface *amaiv1.Surface, id, l4Version string, redactionVers
 	}
 	resealed += n
 	o.AXBlocks = axBlocks
-	// 设备声明的脱敏次数加上 Host 复检时补做的次数（与文字一侧的 RedactionCount 相同）。
+	// 设备声明的脱敏次数加上 Hub 复检时补做的次数（与文字一侧的 RedactionCount 相同）。
 	o.AXRedactionCount = int(max(ax.GetRedactionCount(), 0)) + n
 	o.AXTruncated = ax.GetTruncated()
 	if len(axBlocks) == 0 && ax.GetContentHash() != "" {
@@ -484,10 +484,10 @@ func convertBox(box *amaiv1.NormalizedBox) (*store.Box, bool) {
 	return &store.Box{X: box.GetX(), Y: box.GetY(), Width: box.GetWidth(), Height: box.GetHeight()}, true
 }
 
-// convertTextBlocks 转换识别文字的块，并做 Host 的复检。
+// convertTextBlocks 转换识别文字的块，并做 Hub 的复检。
 //
 // 复检与 Swift 的封装用同一种做法：整段文字连起来脱敏（跨行的密钥只有连起来才认得出），再切回一行一个块。
-// 命中说明 Client 的封装有缺陷：用脱敏后的结果入库。行数没变时各块保留原来的位置与 L4 判定；
+// 命中说明 Node 的封装有缺陷：用脱敏后的结果入库。行数没变时各块保留原来的位置与 L4 判定；
 // 行数变了，位置就对不上了——块不带位置，并且全部按 L4 保存（fail-closed）。返回补做的替换次数。
 func convertTextBlocks(blocks []*amaiv1.TextBlock, l4Version string) ([]store.BlockWrite, int, *rejection) {
 	if len(blocks) == 0 {

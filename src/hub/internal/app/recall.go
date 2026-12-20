@@ -160,7 +160,7 @@ func (r *recallIndexes) close() {
 }
 
 // scrubDeleted 把用户删除的内容从每一个索引里清掉。compactFile 见 retrieval.Cleaner.ScrubDeleted。
-func (h *Host) scrubDeleted(ctx context.Context, compactFile bool) (int, error) {
+func (h *Hub) scrubDeleted(ctx context.Context, compactFile bool) (int, error) {
 	var removed int
 	var errs []error
 	for _, index := range h.recalls.all() {
@@ -179,7 +179,7 @@ func (h *Host) scrubDeleted(ctx context.Context, compactFile bool) (int, error) 
 // 只是访问主体是客户端自己（external:mcp:<客户端>）、索引是它自己的文件。设置（向量服务、主时区）、凭据或客户端的授权
 // 变了就重建。客户端的数量就是签发过令牌的数量，不另设上限。
 type mcpRecall struct {
-	h *Host
+	h *Hub
 
 	mu      sync.Mutex
 	sources map[string]mcpRecallSource

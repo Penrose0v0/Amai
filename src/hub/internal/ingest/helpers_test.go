@@ -24,7 +24,7 @@ import (
 
 var ctxBg = context.Background()
 
-// testNow：Host 的时钟，在合成数据的一天之后（批次都在过去，墓碑不会被截断到未来）。
+// testNow：Hub 的时钟，在合成数据的一天之后（批次都在过去，墓碑不会被截断到未来）。
 var testNow = it.Base.Add(24 * time.Hour)
 
 type harness struct {

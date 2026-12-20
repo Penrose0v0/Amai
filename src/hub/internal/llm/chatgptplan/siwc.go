@@ -90,7 +90,7 @@ func (t *Timestamp) UnmarshalJSON(data []byte) error {
 }
 
 // Credential 是保存在凭据存储里的令牌记录。JSON 的字段与 Swift 的 ChatGPTCredential 相同，
-// 所以 Host 能读到 App 保存的记录（接管时两边不能同时刷新，见 Session）。
+// 所以 Hub 能读到 App 保存的记录（接管时两边不能同时刷新，见 Session）。
 type Credential struct {
 	Email   string `json:"email,omitempty"`
 	Subject string `json:"subject"`

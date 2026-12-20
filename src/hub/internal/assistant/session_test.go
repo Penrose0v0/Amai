@@ -17,7 +17,7 @@ import (
 )
 
 // 对应 Tests/AmaiAssistantTests/AssistantTests.swift 的 "Assistant session" 与 "Date mentions"。
-// Swift 的会话测试用 Markdown 记忆目录（MemoryAPI）作来源；Host 没有 Markdown 来源，这里换成主数据库里同样的合成记忆，
+// Swift 的会话测试用 Markdown 记忆目录（MemoryAPI）作来源；Hub 没有 Markdown 来源，这里换成主数据库里同样的合成记忆，
 // 经 DatabaseSource 检索——断言照搬。
 
 // memoryFixture 对应 MemoryFixture：work 与 health 各一条记忆，2026-11-10 一个活动。
@@ -334,7 +334,7 @@ func TestSessionPrepareThenSend(t *testing.T) {
 	}
 }
 
-// Client 确认屏幕与准备时相同、不再上传：Host 用保存的那一份，结果与带上屏幕上下文相同。
+// Node 确认屏幕与准备时相同、不再上传：Hub 用保存的那一份，结果与带上屏幕上下文相同。
 func TestSessionReusePreparedScreen(t *testing.T) {
 	live := newFakeLive()
 	model := llmtest.New(scripted(say("好")))

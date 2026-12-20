@@ -18,7 +18,7 @@ import (
 )
 
 // 混合检索。对应 Tests/AmaiMemoryTests/HybridSearchTests.swift。Swift 的夹具是 Markdown 文件，经分块进入索引；
-// Host 的索引只有主数据库来源，这里把同样的块直接作为记录写入（每条记录一块，标题与正文与 Swift 分块的结果相同）。
+// Hub 的索引只有主数据库来源，这里把同样的块直接作为记录写入（每条记录一块，标题与正文与 Swift 分块的结果相同）。
 
 var bg = context.Background()
 

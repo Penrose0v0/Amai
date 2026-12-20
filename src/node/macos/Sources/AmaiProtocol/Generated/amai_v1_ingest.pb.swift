@@ -30,7 +30,7 @@ public nonisolated struct Amai_V1_SubmitRequest: Sendable {
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
   // methods supported on all messages.
 
-  /// 发件流标识。Client 的本地缓冲丢失或重装后必须换一个新的流，不沿用旧序号。
+  /// 发件流标识。Node 的本地缓冲丢失或重装后必须换一个新的流，不沿用旧序号。
   public var streamID: String = String()
 
   public var records: [Amai_V1_StreamRecord] = []
@@ -96,13 +96,13 @@ public nonisolated struct Amai_V1_SubmitResponse: Sendable {
 
   public var results: [Amai_V1_RecordResult] = []
 
-  /// 该流的连续确认水位：序号不大于它的记录全部已有结论。Client 可以删除这些记录。
+  /// 该流的连续确认水位：序号不大于它的记录全部已有结论。Node 可以删除这些记录。
   public var contiguousAck: Int64 = 0
 
-  /// 设备尚未确认的墓碑。Client 必须清除命中的本机副本后在下次请求里确认。
+  /// 设备尚未确认的墓碑。Node 必须清除命中的本机副本后在下次请求里确认。
   public var tombstones: [Amai_V1_Tombstone] = []
 
-  /// Host 侧配置的版本号；变化时 Client 重新拉取配置。
+  /// Hub 侧配置的版本号；变化时 Node 重新拉取配置。
   public var configVersion: Int64 = 0
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
@@ -125,10 +125,10 @@ public nonisolated struct Amai_V1_RecordResult: Sendable {
   /// 稍后重试时建议的等待秒数。
   public var retryAfterSeconds: Int32 = 0
 
-  /// 缺少的图像（内容哈希）。disposition 为 RETRY_LATER 且非空时，Client 先上传这些图像再重发。
+  /// 缺少的图像（内容哈希）。disposition 为 RETRY_LATER 且非空时，Node 先上传这些图像再重发。
   public var missingBlobs: [String] = []
 
-  /// 以内容哈希引用、但 Host 没有的文字内容。Client 重发时改为内联。
+  /// 以内容哈希引用、但 Hub 没有的文字内容。Node 重发时改为内联。
   public var unknownContentHashes: [String] = []
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
@@ -259,7 +259,7 @@ public nonisolated struct Amai_V1_GetStreamStateResponse: Sendable {
   public init() {}
 }
 
-/// 缺口声明：Client 因容量上限、保留期限或故障而无法上传一段记录。占用 [seq_from, seq_to] 这段序号，使水位得以前进。
+/// 缺口声明：Node 因容量上限、保留期限或故障而无法上传一段记录。占用 [seq_from, seq_to] 这段序号，使水位得以前进。
 public nonisolated struct Amai_V1_GapNotice: Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
@@ -374,7 +374,7 @@ public nonisolated struct Amai_V1_SealedBatch: @unchecked Sendable {
     set {_uniqueStorage()._excludedWindowCount = newValue}
   }
 
-  /// 封装所用的规则版本。Host 用自己的规则复检。
+  /// 封装所用的规则版本。Hub 用自己的规则复检。
   public var redactionVersion: Int32 {
     get {_storage._redactionVersion}
     set {_uniqueStorage()._redactionVersion = newValue}
@@ -692,12 +692,12 @@ public nonisolated struct Amai_V1_TextContent: Sendable {
   /// state 为 SKIPPED 或 DEFERRED 时的原因。
   public var reason: String = String()
 
-  /// 内联的内容；或在沿用上一次结果时只带内容哈希（Host 没有时会要求重发）。
+  /// 内联的内容；或在沿用上一次结果时只带内容哈希（Hub 没有时会要求重发）。
   public var blocks: [Amai_V1_TextBlock] = []
 
   /// 内容哈希：32 位小写十六进制，即主数据库 content.hash 的算法——各脱敏后内容块的块哈希按顺序取 base64、以 "," 连接后
   /// 的 SHA-256 前 16 字节（见 spec/hashes/dedup.jsonl）。与所在上下文无关。只在同一台设备上报过的内容里解析：
-  /// Host 找不到时整批回 RETRY_LATER 并在 unknown_content_hashes 里列出，Client 改为内联重发。
+  /// Hub 找不到时整批回 RETRY_LATER 并在 unknown_content_hashes 里列出，Node 改为内联重发。
   public var contentHash: String = String()
 
   /// 脱敏替换的次数；内容因超长被截断。
@@ -804,7 +804,7 @@ public nonisolated struct Amai_V1_TextBlock: Sendable {
   /// Clears the value of `confidence`. Subsequent reads from it will return its default value.
   public mutating func clearConfidence() {self._confidence = nil}
 
-  /// L4 的规则判定（ADR-0020）。L4 的块照常上传，由 Host 复检、存储并执行访问控制。
+  /// L4 的规则判定（ADR-0020）。L4 的块照常上传，由 Hub 复检、存储并执行访问控制。
   public var l4: Bool = false
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
@@ -918,7 +918,7 @@ public nonisolated struct Amai_V1_ImageRef: Sendable {
 
   public var redactionState: String = String()
 
-  /// 同屏去重用的像素摘要（由设备计算，对 Host 不透明，只在同一设备的同一个面内比较）。
+  /// 同屏去重用的像素摘要（由设备计算，对 Hub 不透明，只在同一设备的同一个面内比较）。
   public var pixelDigest: Data = Data()
 
   /// 没有上传图像时的原因（设备决定不保存、无法可靠脱敏等）；此时 sha256 为空。
@@ -958,7 +958,7 @@ public nonisolated struct Amai_V1_RecognitionCompletion: @unchecked Sendable {
   /// Clears the value of `image`. Subsequent reads from it will return its default value.
   public mutating func clearImage() {_uniqueStorage()._image = nil}
 
-  /// 补写的文字所用的 L4 规则版本。为空表示没有做 L4 判定：Host 把补上的内容按 L4 保存（同 SealedBatch.l4_rules_version）。
+  /// 补写的文字所用的 L4 规则版本。为空表示没有做 L4 判定：Hub 把补上的内容按 L4 保存（同 SealedBatch.l4_rules_version）。
   public var l4RulesVersion: String {
     get {_storage._l4RulesVersion}
     set {_uniqueStorage()._l4RulesVersion = newValue}

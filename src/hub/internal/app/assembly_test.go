@@ -59,26 +59,26 @@ func TestAssembly_JobFailuresAreVisibleWithoutContent(t *testing.T) {
 	if err := os.WriteFile(blocker, []byte("x"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	th := startHost(t, func(c *Config) {
+	th := startHub(t, func(c *Config) {
 		c.Jobs.Disabled = true
 		c.Backup.Dir = blocker
 		c.Backup.DefaultEnabled = true
 	})
-	if err := th.host.Jobs.RunNow(ctxBg, jobBackup); err == nil {
+	if err := th.hub.Jobs.RunNow(ctxBg, jobBackup); err == nil {
 		t.Fatal("a backup into a file succeeded")
 	}
 	status := map[string]jobs.Status{}
-	for _, st := range th.host.Jobs.Status() {
+	for _, st := range th.hub.Jobs.Status() {
 		status[st.Name] = st
 	}
 	if st := status[jobBackup]; st.LastResult != "failed" || st.LastErrorCategory != "backup_directory_unavailable" {
 		t.Fatalf("backup job %+v", st)
 	}
 	// 导出目录没有设置：跳过，不算失败。
-	if err := th.host.Jobs.RunNow(ctxBg, jobMarkdownExport); err == nil {
+	if err := th.hub.Jobs.RunNow(ctxBg, jobMarkdownExport); err == nil {
 		t.Fatal("export without a directory did not report a skip")
 	}
-	if st := th.host.Jobs.Status(); len(st) == 0 {
+	if st := th.hub.Jobs.Status(); len(st) == 0 {
 		t.Fatal("no jobs")
 	}
 
@@ -113,8 +113,8 @@ func TestAssembly_JobFailuresAreVisibleWithoutContent(t *testing.T) {
 
 func TestAssembly_SettingsChangesTakeEffectImmediately(t *testing.T) {
 	exportDir := t.TempDir()
-	th := startHost(t, func(c *Config) { c.Jobs.InitialDelay = time.Hour })
-	if _, err := th.host.Store.CreateMemory(ctxBg, store.MemoryWrite{
+	th := startHub(t, func(c *Config) { c.Jobs.InitialDelay = time.Hour })
+	if _, err := th.hub.Store.CreateMemory(ctxBg, store.MemoryWrite{
 		Category: "work", Text: "导出用的记忆",
 		Privacy: store.FixedPrivacy(domain.PrivacyVerdict{Level: domain.Level(domain.Personal), Basis: domain.BasisRule("test")}),
 	}, nil, domain.AuthorImporter(), time.Now()); err != nil {
@@ -126,7 +126,7 @@ func TestAssembly_SettingsChangesTakeEffectImmediately(t *testing.T) {
 		t.Fatal(err)
 	}
 	// 经管理端点设置导出目录：导出任务立即运行（不等 600 秒）。
-	body, _ := json.Marshal(HostSettingsPatch{MemoryExportDirectory: &exportDir})
+	body, _ := json.Marshal(HubSettingsPatch{MemoryExportDirectory: &exportDir})
 	if code, data, err := th.local.Do(http.MethodPatch, "/v1/admin/host-settings", th.localToken, "application/json", body); err != nil || code != http.StatusOK {
 		t.Fatalf("patch: %d %v %s", code, err, data)
 	}
@@ -136,7 +136,7 @@ func TestAssembly_SettingsChangesTakeEffectImmediately(t *testing.T) {
 			break
 		}
 		if time.Now().After(deadline) {
-			t.Fatalf("the export did not run after the directory was set: %+v", th.host.Jobs.Status())
+			t.Fatalf("the export did not run after the directory was set: %+v", th.hub.Jobs.Status())
 		}
 		time.Sleep(20 * time.Millisecond)
 	}
@@ -147,7 +147,7 @@ func TestAssembly_SettingsChangesTakeEffectImmediately(t *testing.T) {
 	}
 	// 相对路径被拒绝。
 	relative := "relative/path"
-	body, _ = json.Marshal(HostSettingsPatch{MemoryExportDirectory: &relative})
+	body, _ = json.Marshal(HubSettingsPatch{MemoryExportDirectory: &relative})
 	if code, _, _ := th.local.Do(http.MethodPatch, "/v1/admin/host-settings", th.localToken, "application/json", body); code != http.StatusBadRequest {
 		t.Fatalf("relative export directory: %d", code)
 	}
@@ -155,12 +155,12 @@ func TestAssembly_SettingsChangesTakeEffectImmediately(t *testing.T) {
 
 func TestAssembly_AssistantAndQueryGoThroughTheTransport(t *testing.T) {
 	model := llmtest.New(llmtest.Turns(llmtest.Say("你好，")), llmtest.WithIdentifier("test:assembly"))
-	th := startHost(t, func(c *Config) {
+	th := startHub(t, func(c *Config) {
 		c.Jobs.Disabled = true
-		c.AssistantModel = func(store.HostSettings) (llm.Model, error) { return model, nil }
+		c.AssistantModel = func(store.HubSettings) (llm.Model, error) { return model, nil }
 	})
 	// 助手没有默认模型：先选一个本机的外部服务（测试模型取代它）。
-	selectOnDeviceAssistant(t, th.host.Store)
+	selectOnDeviceAssistant(t, th.hub.Store)
 	owner := connect.WithInterceptors(headerInterceptor{th.localToken})
 	assistantClient := amaiv1connect.NewAssistantServiceClient(th.local.HTTP, th.local.BaseURL, owner)
 	stream, err := assistantClient.Ask(ctxBg, connect.NewRequest(&amaiv1.AskRequest{SessionId: "s", Question: "在吗"}))
@@ -179,7 +179,7 @@ func TestAssembly_AssistantAndQueryGoThroughTheTransport(t *testing.T) {
 		t.Fatalf("sessions %+v %v", list, err)
 	}
 
-	// 模型账户服务经同一个传输层：Host 有唯一的 ChatGPT 会话（未登录）；助手授权的整体同步。
+	// 模型账户服务经同一个传输层：Hub 有唯一的 ChatGPT 会话（未登录）；助手授权的整体同步。
 	accounts := amaiv1connect.NewModelAccountServiceClient(th.local.HTTP, th.local.BaseURL, owner)
 	if account, err := accounts.GetChatGPTAccount(ctxBg, connect.NewRequest(&amaiv1.GetChatGPTAccountRequest{})); err != nil ||
 		account.Msg.GetAccount().GetSignedIn() || account.Msg.GetManageUsageUrl() == "" {
@@ -228,7 +228,7 @@ func selectOnDeviceAssistant(t *testing.T, st *store.Store) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := st.UpdateSettings(ctxBg, snap.Version, func(h *store.HostSettings) error {
+	if _, err := st.UpdateSettings(ctxBg, snap.Version, func(h *store.HubSettings) error {
 		h.Assistant.Agent = json.RawMessage(`{"source":{"mode":"apiKey","provider":"openai","openaiModel":"test","openaiBaseURL":"http://127.0.0.1:9/v1"}}`)
 		return nil
 	}, time.Now()); err != nil {

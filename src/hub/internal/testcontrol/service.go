@@ -24,7 +24,7 @@ import (
 )
 
 type service struct {
-	host     *app.Host
+	hub      *app.Hub
 	counting *countingStore
 	dataDir  string
 	logger   *slog.Logger
@@ -119,7 +119,7 @@ func (s *service) GetOverview(ctx context.Context, req *connect.Request[tcv1.Get
 		}
 	}
 	started := time.Now()
-	result, err := s.host.Store.PerceptionOverview(ctx, principal, from, to, overview.Characters(int(req.Msg.GetBudgetCharacters())))
+	result, err := s.hub.Store.PerceptionOverview(ctx, principal, from, to, overview.Characters(int(req.Msg.GetBudgetCharacters())))
 	elapsed := time.Since(started)
 	if err != nil {
 		return nil, fail(err)
@@ -203,7 +203,7 @@ func (s *service) PlaceActivity(ctx context.Context, req *connect.Request[tcv1.P
 		Apps: append([]string{}, m.GetApps()...), Confidence: m.Confidence,
 		Privacy: store.FixedPrivacy(domain.PrivacyVerdict{Level: level, Basis: domain.BasisRule(m.GetRule())}),
 	}
-	outcome, err := s.host.Store.UpsertActivity(ctx, write, nil, domain.AuthorSystem(m.GetRule()), time.Now())
+	outcome, err := s.hub.Store.UpsertActivity(ctx, write, nil, domain.AuthorSystem(m.GetRule()), time.Now())
 	if err != nil {
 		return nil, fail(err)
 	}
@@ -226,7 +226,7 @@ func (s *service) PlaceMemory(ctx context.Context, req *connect.Request[tcv1.Pla
 		Category: m.GetCategory(), Section: m.Section, Text: m.GetText(),
 		Privacy: store.FixedPrivacy(domain.PrivacyVerdict{Level: level, Basis: domain.BasisRule(m.GetRule())}),
 	}
-	created, err := s.host.Store.CreateMemory(ctx, write, nil, domain.AuthorImporter(), time.Now())
+	created, err := s.hub.Store.CreateMemory(ctx, write, nil, domain.AuthorImporter(), time.Now())
 	if err != nil {
 		return nil, fail(err)
 	}
@@ -242,7 +242,7 @@ func (s *service) AuthorizeCloudEngine(
 	if req.Msg.GetName() == "" {
 		return nil, invalid("name is required")
 	}
-	if err := s.host.Store.AuthorizeCloudEngine(ctx, req.Msg.GetName(), false, time.Now()); err != nil {
+	if err := s.hub.Store.AuthorizeCloudEngine(ctx, req.Msg.GetName(), false, time.Now()); err != nil {
 		return nil, fail(err)
 	}
 	return connect.NewResponse(&tcv1.AuthorizeCloudEngineResponse{}), nil
@@ -254,7 +254,7 @@ func (s *service) SyncAssistantDefaultGrants(
 	if err := requireOwner(ctx); err != nil {
 		return nil, err
 	}
-	if err := s.host.Store.SyncAssistantGrants(ctx, domain.DefaultAssistantAccess(), time.Now()); err != nil {
+	if err := s.hub.Store.SyncAssistantGrants(ctx, domain.DefaultAssistantAccess(), time.Now()); err != nil {
 		return nil, fail(err)
 	}
 	return connect.NewResponse(&tcv1.SyncAssistantDefaultGrantsResponse{}), nil
@@ -292,11 +292,11 @@ func (s *service) GetStoreStatistics(
 	if err := requireOwner(ctx); err != nil {
 		return nil, err
 	}
-	stats, err := s.host.Store.Statistics(ctx)
+	stats, err := s.hub.Store.Statistics(ctx)
 	if err != nil {
 		return nil, fail(err)
 	}
-	images, err := s.host.Store.ImageStatistics(ctx)
+	images, err := s.hub.Store.ImageStatistics(ctx)
 	if err != nil {
 		return nil, fail(err)
 	}
@@ -371,7 +371,7 @@ func (s *service) GetClassificationStatistics(
 	if err := requireOwner(ctx); err != nil {
 		return nil, err
 	}
-	groups, err := s.host.Store.PrivacyClassificationStats(ctx, time.Unix(0, 0))
+	groups, err := s.hub.Store.PrivacyClassificationStats(ctx, time.Unix(0, 0))
 	if err != nil {
 		return nil, fail(err)
 	}

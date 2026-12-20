@@ -7,17 +7,17 @@ import "google/protobuf/timestamp.proto";
 
 option go_package = "github.com/Penrose0v0/Amai/src/hub/gen/amai/v1;amaiv1";
 
-// 摄入服务：Client 把已封装的感知数据上报给 Host。全部是一元调用，可以安全地重发（ADR-0021）。
+// 摄入服务：Node 把已封装的感知数据上报给 Hub。全部是一元调用，可以安全地重发（ADR-0021）。
 // 设备身份由连接的认证得出，不出现在消息体里。
 service IngestService {
   // 提交发件流里的一条或多条记录。每条记录各自得到一个结果。
   rpc Submit(SubmitRequest) returns (SubmitResponse);
-  // 读取 Host 对某个发件流的确认状态。Client 重装或恢复后据此决定从哪里继续。
+  // 读取 Hub 对某个发件流的确认状态。Node 重装或恢复后据此决定从哪里继续。
   rpc GetStreamState(GetStreamStateRequest) returns (GetStreamStateResponse);
 }
 
 message SubmitRequest {
-  // 发件流标识。Client 的本地缓冲丢失或重装后必须换一个新的流，不沿用旧序号。
+  // 发件流标识。Node 的本地缓冲丢失或重装后必须换一个新的流，不沿用旧序号。
   string stream_id = 1;
   repeated StreamRecord records = 2;
   // 设备确认已处理到的墓碑编号（已清除本机对应时间段的副本）。
@@ -36,11 +36,11 @@ message StreamRecord {
 
 message SubmitResponse {
   repeated RecordResult results = 1;
-  // 该流的连续确认水位：序号不大于它的记录全部已有结论。Client 可以删除这些记录。
+  // 该流的连续确认水位：序号不大于它的记录全部已有结论。Node 可以删除这些记录。
   int64 contiguous_ack = 2;
-  // 设备尚未确认的墓碑。Client 必须清除命中的本机副本后在下次请求里确认。
+  // 设备尚未确认的墓碑。Node 必须清除命中的本机副本后在下次请求里确认。
   repeated Tombstone tombstones = 3;
-  // Host 侧配置的版本号；变化时 Client 重新拉取配置。
+  // Hub 侧配置的版本号；变化时 Node 重新拉取配置。
   int64 config_version = 4;
 }
 
@@ -51,9 +51,9 @@ message RecordResult {
   string reason = 3;
   // 稍后重试时建议的等待秒数。
   int32 retry_after_seconds = 4;
-  // 缺少的图像（内容哈希）。disposition 为 RETRY_LATER 且非空时，Client 先上传这些图像再重发。
+  // 缺少的图像（内容哈希）。disposition 为 RETRY_LATER 且非空时，Node 先上传这些图像再重发。
   repeated string missing_blobs = 5;
-  // 以内容哈希引用、但 Host 没有的文字内容。Client 重发时改为内联。
+  // 以内容哈希引用、但 Hub 没有的文字内容。Node 重发时改为内联。
   repeated string unknown_content_hashes = 6;
 
   enum Disposition {
@@ -84,7 +84,7 @@ message GetStreamStateResponse {
   int64 latest_tombstone_seq = 3;
 }
 
-// 缺口声明：Client 因容量上限、保留期限或故障而无法上传一段记录。占用 [seq_from, seq_to] 这段序号，使水位得以前进。
+// 缺口声明：Node 因容量上限、保留期限或故障而无法上传一段记录。占用 [seq_from, seq_to] 这段序号，使水位得以前进。
 message GapNotice {
   int64 seq_from = 1;
   int64 seq_to = 2;
@@ -112,7 +112,7 @@ message SealedBatch {
   repeated Display displays = 8;
   // 被窗口级隐私规则排除的窗口个数（只有个数）。
   int32 excluded_window_count = 9;
-  // 封装所用的规则版本。Host 用自己的规则复检。
+  // 封装所用的规则版本。Hub 用自己的规则复检。
   int32 redaction_version = 10;
   string l4_rules_version = 11;
   // 感知模态。当前只有屏幕；为音频等预留。
@@ -190,11 +190,11 @@ message TextContent {
   State state = 1;
   // state 为 SKIPPED 或 DEFERRED 时的原因。
   string reason = 2;
-  // 内联的内容；或在沿用上一次结果时只带内容哈希（Host 没有时会要求重发）。
+  // 内联的内容；或在沿用上一次结果时只带内容哈希（Hub 没有时会要求重发）。
   repeated TextBlock blocks = 3;
   // 内容哈希：32 位小写十六进制，即主数据库 content.hash 的算法——各脱敏后内容块的块哈希按顺序取 base64、以 "," 连接后
   // 的 SHA-256 前 16 字节（见 spec/hashes/dedup.jsonl）。与所在上下文无关。只在同一台设备上报过的内容里解析：
-  // Host 找不到时整批回 RETRY_LATER 并在 unknown_content_hashes 里列出，Client 改为内联重发。
+  // Hub 找不到时整批回 RETRY_LATER 并在 unknown_content_hashes 里列出，Node 改为内联重发。
   string content_hash = 4;
   // 脱敏替换的次数；内容因超长被截断。
   int32 redaction_count = 5;
@@ -217,7 +217,7 @@ message TextBlock {
   string text = 1;                 // 已脱敏
   optional NormalizedBox box = 2;
   optional int32 confidence = 3;   // 百分数
-  // L4 的规则判定（ADR-0020）。L4 的块照常上传，由 Host 复检、存储并执行访问控制。
+  // L4 的规则判定（ADR-0020）。L4 的块照常上传，由 Hub 复检、存储并执行访问控制。
   bool l4 = 4;
 }
 
@@ -258,7 +258,7 @@ message ImageRef {
   int32 redaction_version = 6;
   int32 redaction_regions = 7;
   string redaction_state = 8;
-  // 同屏去重用的像素摘要（由设备计算，对 Host 不透明，只在同一设备的同一个面内比较）。
+  // 同屏去重用的像素摘要（由设备计算，对 Hub 不透明，只在同一设备的同一个面内比较）。
   bytes pixel_digest = 9;
   // 没有上传图像时的原因（设备决定不保存、无法可靠脱敏等）；此时 sha256 为空。
   string withheld_reason = 10;
@@ -269,7 +269,7 @@ message RecognitionCompletion {
   string surface_id = 1;
   TextContent text = 2;
   ImageRef image = 3;
-  // 补写的文字所用的 L4 规则版本。为空表示没有做 L4 判定：Host 把补上的内容按 L4 保存（同 SealedBatch.l4_rules_version）。
+  // 补写的文字所用的 L4 规则版本。为空表示没有做 L4 判定：Hub 把补上的内容按 L4 保存（同 SealedBatch.l4_rules_version）。
   string l4_rules_version = 4;
   // 补写所用的脱敏规则版本（含义同 SealedBatch.redaction_version）。不设时不检查脱敏版本；设了则与批次同样检查。
   int32 redaction_version = 5;

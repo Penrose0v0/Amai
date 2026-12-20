@@ -1,15 +1,15 @@
-// Package adopt 是 Go Host 接管 Swift 应用主数据库的流程（docs/host-client-architecture.md §8.4）与回滚（§8.5）。
+// Package adopt 是 Go Hub 接管 Swift 应用主数据库的流程（docs/host-client-architecture.md §8.4）与回滚（§8.5）。
 //
 // 形状沿用 AmaiUpgrade 已经验证过的做法（Sources/AmaiUpgrade/UpgradeMigration.swift）：日志先行、演练、单一提交点、
 // 提交前可完整恢复。
 //
 //	预检 → 备份（数据库快照、图像、墓碑日志、Markdown 记忆、配置、对话记录，带清单）→ 演练（在快照的副本上接管并核对）
-//	→ 接管正式库（追加的迁移、全文索引重建、导入配置里属于 Host 的项、并入对话记录）→ 核对 → 提交点
+//	→ 接管正式库（追加的迁移、全文索引重建、导入配置里属于 Hub 的项、并入对话记录）→ 核对 → 提交点
 //
 // 提交点之前任何一步失败、或进程在任何一点被杀：正式库恢复成接管前的快照，接管过程中新建的文件删掉，图像与记忆目录不动；
 // 备份留在原处（不自动删除任何数据）。被杀的情况由下一次 Run、Recover 或 serve 的拒绝启动发现（日志停在 in_progress）。
 //
-// 数据目录就是 Swift 应用的 store/ 目录（主数据库与图像都在原处，§8.4"不变的东西"），Host 原地接管，不复制。
+// 数据目录就是 Swift 应用的 store/ 目录（主数据库与图像都在原处，§8.4"不变的东西"），Hub 原地接管，不复制。
 package adopt
 
 import (
@@ -31,12 +31,12 @@ import (
 
 // Options 配置一次接管。
 type Options struct {
-	// DataDir：Swift 应用的 store/ 目录，接管后就是 Host 的数据目录。必需。
+	// DataDir：Swift 应用的 store/ 目录，接管后就是 Hub 的数据目录。必需。
 	DataDir string
 	// SwiftRoot：Swift 应用的数据根目录（~/Library/Application Support/Amai：config.json、index/assistant.sqlite）。
 	// 为空时取 DataDir 的上一级。
 	SwiftRoot string
-	// MemoryDir：Markdown 记忆目录（要备份，接管后 Host 往这里导出）。为空时取 config.json 的 memory.root，没有时是 ~/.amai/memory。
+	// MemoryDir：Markdown 记忆目录（要备份，接管后 Hub 往这里导出）。为空时取 config.json 的 memory.root，没有时是 ~/.amai/memory。
 	MemoryDir string
 	// BackupRoot：备份放在哪个目录下（每次接管一个子目录 adoption-<时刻>）。为空时是 SwiftRoot。不能在 DataDir 里面。
 	BackupRoot string
@@ -60,14 +60,14 @@ var Checkpoints = []string{
 // ErrSimulatedCrash：Hook 返回它时 Run 当作进程在这一点被杀（只供测试）。
 var ErrSimulatedCrash = errors.New("adopt: simulated crash")
 
-// ErrInUse：另一个进程打开着数据库（Swift 应用、进程内模式的 amai-mcp），或者 Host 正在运行。
+// ErrInUse：另一个进程打开着数据库（Swift 应用、进程内模式的 amai-mcp），或者 Hub 正在运行。
 var ErrInUse = errors.New("adopt: the database is in use by another process; quit Amai and any amai-mcp client first")
 
 // ErrNotEnoughSpace：磁盘空间不够做快照与演练。
 var ErrNotEnoughSpace = errors.New("adopt: not enough free disk space for the backup and the rehearsal")
 
 // ErrLegacyData：有 v0.2.x 的旧数据（Markdown 记忆或旧的抽取结果）还没迁移——没有主数据库，或者 Swift 的数据库
-// 还没有"数据库是记忆的真相"的标记（v0.3.x 的应用内迁移没做或没做完）。Host 不迁移它们：
+// 还没有"数据库是记忆的真相"的标记（v0.3.x 的应用内迁移没做或没做完）。Hub 不迁移它们：
 // 必须先安装 v0.3.x，由它在应用内完成迁移，再升级。没有做任何改动。
 var ErrLegacyData = errors.New("adopt: data from Amai v0.2.x has not been migrated; install Amai v0.3.x first to migrate it")
 
@@ -77,10 +77,10 @@ type Outcome string
 const (
 	// OutcomeAdopted：这一次完成了接管。
 	OutcomeAdopted Outcome = "adopted"
-	// OutcomeFresh：没有 Swift 的数据库（全新安装）：没有东西要接管，Host 启动时新建。
+	// OutcomeFresh：没有 Swift 的数据库（全新安装）：没有东西要接管，Hub 启动时新建。
 	OutcomeFresh Outcome = "fresh"
-	// OutcomeAlreadyHost：数据库已经由 Host 持有（之前接管过，或由 Host 新建）。
-	OutcomeAlreadyHost Outcome = "already_host"
+	// OutcomeAlreadyHub：数据库已经由 Hub 持有（之前接管过，或由 Hub 新建）。
+	OutcomeAlreadyHub Outcome = "already_host"
 )
 
 // Report 是一次 Run 的结果。只有数量、路径与哈希，没有内容。
@@ -91,7 +91,7 @@ type Report struct {
 	Recovered    bool          `json:"recovered,omitempty"`
 	Rehearsal    *Verification `json:"rehearsal,omitempty"`
 	Verification *Verification `json:"verification,omitempty"`
-	// SettingsImported：从 config.json 导入了 Host 的设置；ChatImported：并入了助手的对话记录。
+	// SettingsImported：从 config.json 导入了 Hub 的设置；ChatImported：并入了助手的对话记录。
 	SettingsImported bool    `json:"settings_imported,omitempty"`
 	ChatImported     bool    `json:"chat_imported,omitempty"`
 	BlobFiles        int     `json:"blob_files,omitempty"`
@@ -127,7 +127,7 @@ const (
 	tombstoneJournal = "tombstones.journal"
 	indexDirectory   = "index"
 	chatFileName     = "assistant.sqlite"
-	// recallFileName：Host 的助手检索索引（internal/app 的 recallFileName）。
+	// recallFileName：Hub 的助手检索索引（internal/app 的 recallFileName）。
 	recallFileName      = "assistant-recall.sqlite"
 	swiftConfigFileName = "config.json"
 	manifestVersion     = 1
@@ -194,7 +194,7 @@ func (r *run) setPhase(phase Phase) error {
 	return writeJournal(r.opts.DataDir, r.journal)
 }
 
-// Run 接管 DataDir 里 Swift 应用的主数据库。见包注释。要求没有 Host 在运行、没有其他进程打开着数据库。
+// Run 接管 DataDir 里 Swift 应用的主数据库。见包注释。要求没有 Hub 在运行、没有其他进程打开着数据库。
 // 一次没有完成的接管先恢复，再从头开始。已经接管过或没有 Swift 数据库时什么都不改，报告相应的结局。
 func Run(ctx context.Context, opts Options) (Report, error) {
 	start := time.Now()
@@ -249,14 +249,14 @@ func Run(ctx context.Context, opts Options) (Report, error) {
 	case store.LineageAbsent:
 		// 全新安装：没有东西要接管。日志记成已提交（没有备份），之后的回滚只能撤回 schema。
 		if !ok || journal.State != StateCommitted {
-			// 没有数据库、却有 v0.2.x 的旧数据：Host 不实现 v0.2 的迁移（§8.4 的升级路径约束），必须先装 v0.3.x 完成迁移。
-			// 在这里建库会让旧记忆与 Host 的导出混在同一个目录里，所以什么都不建、不动，交给调用方说明。
+			// 没有数据库、却有 v0.2.x 的旧数据：Hub 不实现 v0.2 的迁移（§8.4 的升级路径约束），必须先装 v0.3.x 完成迁移。
+			// 在这里建库会让旧记忆与 Hub 的导出混在同一个目录里，所以什么都不建、不动，交给调用方说明。
 			if legacy := r.legacyData(); legacy.present() {
 				r.log.Warn("legacy (v0.2.x) data found and no database; refusing", "memory_files", legacy.MemoryFiles, "extracted_days", legacy.ExtractedDays)
 				return report, fmt.Errorf("%w (%d memory files, %d extracted days)", ErrLegacyData, legacy.MemoryFiles, legacy.ExtractedDays)
 			}
 			// 新建数据库并写入设置：与接管时同一套导入（config.json 有就读它，没有就是缺省值——
-			// 记忆目录作为导出目录等）。否则全新安装的 Host 设置表是空的，不往记忆目录导出。
+			// 记忆目录作为导出目录等）。否则全新安装的 Hub 设置表是空的，不往记忆目录导出。
 			if err := os.MkdirAll(opts.DataDir, 0o700); err != nil {
 				return report, err
 			}
@@ -281,11 +281,11 @@ func Run(ctx context.Context, opts Options) (Report, error) {
 		}
 		report.Outcome = OutcomeFresh
 		return finish()
-	case store.LineageHost:
-		report.Outcome = OutcomeAlreadyHost
+	case store.LineageHub:
+		report.Outcome = OutcomeAlreadyHub
 		return finish()
 	case store.LineageUnknown:
-		return report, fmt.Errorf("adopt: %s is not a database this Host can adopt; it was left as it is", r.dbFile)
+		return report, fmt.Errorf("adopt: %s is not a database this Hub can adopt; it was left as it is", r.dbFile)
 	}
 
 	// 预检。
@@ -324,7 +324,7 @@ func Run(ctx context.Context, opts Options) (Report, error) {
 		r.log.Error("adoption failed; restoring the state before it", "phase", string(r.journal.Phase), "error", err.Error())
 		r.journal.LastError = errorCategory(err)
 		if recoverErr := recoverLocked(ctx, opts, r.log, r.now, r.journal); recoverErr != nil {
-			return report, errors.Join(err, fmt.Errorf("adopt: restoring the state before the adoption also failed (run `amai-host adoption recover`): %w", recoverErr))
+			return report, errors.Join(err, fmt.Errorf("adopt: restoring the state before the adoption also failed (run `amai-hub adoption recover`): %w", recoverErr))
 		}
 		if _, statErr := os.Stat(report.BackupDir); errors.Is(statErr, os.ErrNotExist) {
 			report.BackupDir = ""
@@ -358,7 +358,7 @@ func (r *run) preflight(ctx context.Context) error {
 		return err
 	}
 	// v0.3.x 在应用内迁移 v0.2.x 的记忆，迁移完成时写下"数据库是记忆的真相"；全新安装一开始就写。没有标记而有旧数据：
-	// 迁移没做或在途中被打断（v0.3.x 会恢复现场再迁移）。接管它会让 Host 的导出与没迁移的旧记忆混在同一个目录里。
+	// 迁移没做或在途中被打断（v0.3.x 会恢复现场再迁移）。接管它会让 Hub 的导出与没迁移的旧记忆混在同一个目录里。
 	switched, err := store.SwiftMemoryTruthSwitched(ctx, r.dbFile)
 	if err != nil {
 		return err
@@ -525,7 +525,7 @@ func (r *run) adopt(ctx context.Context, report *Report) error {
 	return r.hook("commit.done")
 }
 
-// backup 生成接管前的备份。快照之后才复制图像：图像文件落盘后从不原地修改，没有 Host 在运行，快照引用的文件不会被删。
+// backup 生成接管前的备份。快照之后才复制图像：图像文件落盘后从不原地修改，没有 Hub 在运行，快照引用的文件不会被删。
 func (r *run) backup(ctx context.Context, dir string) (Manifest, error) {
 	m := Manifest{Version: manifestVersion, CreatedAt: r.now().UTC(), DataDir: r.opts.DataDir, SwiftRoot: r.opts.SwiftRoot}
 	if err := os.MkdirAll(dir, 0o700); err != nil {
@@ -637,14 +637,14 @@ func (r *run) rehearse(ctx context.Context, backupDir string, m Manifest) (Verif
 		}
 		chat, err := store.OpenChatSessions(ctx, trial)
 		if err != nil {
-			return Verification{}, fmt.Errorf("the assistant history cannot be opened by the Host: %w", err)
+			return Verification{}, fmt.Errorf("the assistant history cannot be opened by the Hub: %w", err)
 		}
 		_ = chat.Close()
 	}
 	return Compare(ctx, filepath.Join(backupDir, snapshotFileName), m.Fingerprints, filepath.Join(dir, store.DatabaseFileName))
 }
 
-// importSettings 把 config.json 里属于 Host 的项写进设置表（只在设置表还是初始状态时；重复接管不覆盖）。
+// importSettings 把 config.json 里属于 Hub 的项写进设置表（只在设置表还是初始状态时；重复接管不覆盖）。
 func (r *run) importSettings(ctx context.Context, st *store.Store) (bool, error) {
 	var cfg swiftConfig
 	ok := false
@@ -660,20 +660,20 @@ func (r *run) importSettings(ctx context.Context, st *store.Store) (bool, error)
 	if err != nil {
 		return false, err
 	}
-	// 只在第一次接管时导入一次（设置表还没被写过）；之后以 Host 为准。接管在提交点之前失败时快照恢复，设置表随之消失，
+	// 只在第一次接管时导入一次（设置表还没被写过）；之后以 Hub 为准。接管在提交点之前失败时快照恢复，设置表随之消失，
 	// 再次接管会重新导入：可以重入。config.json 本身不改动，回滚之后 App 读到的仍是它。
 	if snap.Version != 0 {
 		return false, nil
 	}
 	exportDir := r.memoryDir()
-	_, err = st.UpdateSettings(ctx, 0, func(s *store.HostSettings) error {
+	_, err = st.UpdateSettings(ctx, 0, func(s *store.HubSettings) error {
 		return cfg.apply(s, exportDir)
 	}, r.now())
 	return ok, err
 }
 
-// importChat 把 Swift 的对话记录（<SwiftRoot>/index/assistant.sqlite）复制成 Host 的（<DataDir>/index/assistant.sqlite）。
-// Host 已经有自己的对话记录时不动。Swift 的原文件不改。
+// importChat 把 Swift 的对话记录（<SwiftRoot>/index/assistant.sqlite）复制成 Hub 的（<DataDir>/index/assistant.sqlite）。
+// Hub 已经有自己的对话记录时不动。Swift 的原文件不改。
 func (r *run) importChat(ctx context.Context) (bool, error) {
 	src := r.swiftFile(indexDirectory, chatFileName)
 	dst := filepath.Join(r.opts.DataDir, indexDirectory, chatFileName)
@@ -714,7 +714,7 @@ func cloneSupported(dir string) bool {
 
 // MARK: 恢复
 
-// Recover 把一次没有完成的接管恢复到接管前的状态（要求没有 Host 在运行）。没有待恢复的接管时什么都不做。
+// Recover 把一次没有完成的接管恢复到接管前的状态（要求没有 Hub 在运行）。没有待恢复的接管时什么都不做。
 func Recover(ctx context.Context, opts Options) (bool, error) {
 	if err := opts.normalize(); err != nil {
 		return false, err

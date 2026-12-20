@@ -248,7 +248,7 @@ public nonisolated struct Amai_V1_ClaudeCodeStatus: Sendable {
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
   // methods supported on all messages.
 
-  /// 找到的程序（Host 所在机器上的绝对路径）。
+  /// 找到的程序（Hub 所在机器上的绝对路径）。
   public var executable: String = String()
 
   public var version: String = String()
@@ -310,7 +310,7 @@ public nonisolated struct Amai_V1_ModelCallFailure: Sendable {
 
   /// network、rate_limited、server、stream_interrupted、unauthorized、bad_request、refusal、truncated、invalid_response、
   /// usage_limit、missing_api_key、missing_model、plan_not_eligible、sign_in_required、tool_not_found、local、other
-  /// （与 host/internal/llm 的 ErrorKind 相同，另加 tool_not_found 与 local）。
+  /// （与 hub/internal/llm 的 ErrorKind 相同，另加 tool_not_found 与 local）。
   public var kind: String = String()
 
   /// HTTP 状态码；不是 HTTP 错误时为 0。
@@ -338,7 +338,7 @@ public nonisolated struct Amai_V1_TestModelConnectionRequest: Sendable {
   /// Clears the value of `model`. Subsequent reads from it will return its default value.
   public mutating func clearModel() {self._model = nil}
 
-  /// 设置页里还没保存的 API Key；为空时用 Host 凭据存储里的。
+  /// 设置页里还没保存的 API Key；为空时用 Hub 凭据存储里的。
   public var apiKey: String = String()
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
@@ -425,7 +425,7 @@ public nonisolated struct Amai_V1_DescribeMemoryEngineResponse: Sendable {
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
   // methods supported on all messages.
 
-  /// 与 GetSettingsResponse.memory_engine 同样的含义；confirmed 按 Host 当前设置里的 confirmed_cloud_engine 判断。
+  /// 与 GetSettingsResponse.memory_engine 同样的含义；confirmed 按 Hub 当前设置里的 confirmed_cloud_engine 判断。
   public var engine: Amai_V1_MemoryEngine {
     get {_engine ?? Amai_V1_MemoryEngine()}
     set {_engine = newValue}

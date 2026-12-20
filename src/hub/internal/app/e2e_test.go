@@ -31,7 +31,7 @@ import (
 	"github.com/Penrose0v0/Amai/src/hub/internal/transport"
 )
 
-// 端到端测试：在测试里启动完整的 Host（临时数据目录，Unix socket 与 TLS 两种监听），用 connect-go 的客户端
+// 端到端测试：在测试里启动完整的 Hub（临时数据目录，Unix socket 与 TLS 两种监听），用 connect-go 的客户端
 // 走"配对 → 登录 → 握手 → 上传图像 → 提交批次 → 查询水位"，再直接经存储层以用户本人读回核对。
 
 var ctxBg = context.Background()
@@ -53,9 +53,9 @@ func (b *lockedBuffer) String() string {
 	return b.buf.String()
 }
 
-type testHost struct {
+type testHub struct {
 	t    *testing.T
-	host *Host
+	hub  *Hub
 	logs *lockedBuffer
 	dir  string
 	// local：本机 socket；remote：TLS。
@@ -63,9 +63,9 @@ type testHost struct {
 	localToken    string
 }
 
-func startHost(t *testing.T, configure func(*Config)) *testHost {
+func startHub(t *testing.T, configure func(*Config)) *testHub {
 	t.Helper()
-	th := &testHost{t: t, logs: &lockedBuffer{}, dir: t.TempDir()}
+	th := &testHub{t: t, logs: &lockedBuffer{}, dir: t.TempDir()}
 	cfg := Config{
 		DataDir:    th.dir,
 		SocketPath: filepath.Join(apptest.ShortDir(t), "h.sock"),
@@ -76,20 +76,20 @@ func startHost(t *testing.T, configure func(*Config)) *testHost {
 		configure(&cfg)
 	}
 	th.dir = cfg.DataDir
-	host, err := Start(ctxBg, cfg)
+	hub, err := Start(ctxBg, cfg)
 	if err != nil {
 		t.Fatalf("start: %v", err)
 	}
-	th.host = host
+	th.hub = hub
 	t.Cleanup(func() {
 		ctx, cancel := context.WithTimeout(ctxBg, 10*time.Second)
 		defer cancel()
-		if th.host != nil {
-			_ = th.host.Shutdown(ctx)
+		if th.hub != nil {
+			_ = th.hub.Shutdown(ctx)
 		}
 	})
-	th.local = apptest.Endpoint{HTTP: apptest.UnixClient(host.Transport.SocketPath()), BaseURL: apptest.UnixBaseURL}
-	th.remote = apptest.Endpoint{HTTP: apptest.PinnedClient(host.Identity.Fingerprint), BaseURL: "https://" + host.Transport.TCPAddr()}
+	th.local = apptest.Endpoint{HTTP: apptest.UnixClient(hub.Transport.SocketPath()), BaseURL: apptest.UnixBaseURL}
+	th.remote = apptest.Endpoint{HTTP: apptest.PinnedClient(hub.Identity.Fingerprint), BaseURL: "https://" + hub.Transport.TCPAddr()}
 	th.localToken, err = auth.ReadLocalToken(th.dir)
 	if err != nil {
 		t.Fatalf("local token: %v", err)
@@ -98,7 +98,7 @@ func startHost(t *testing.T, configure func(*Config)) *testHost {
 }
 
 // pairDevice 走完整的配对与登录：本机命令行的做法取配对码，新设备经 TLS 配对并登录。
-func (th *testHost) pairDevice(roles ...string) (*apptest.Device, string) {
+func (th *testHub) pairDevice(roles ...string) (*apptest.Device, string) {
 	th.t.Helper()
 	if len(roles) == 0 {
 		roles = []string{auth.RoleSensor}
@@ -141,7 +141,7 @@ func code(err error) connect.Code { return connect.CodeOf(err) }
 // MARK: 主流程
 
 func TestEndToEnd_PairLoginHelloUploadSubmitAndReadBack(t *testing.T) {
-	th := startHost(t, nil)
+	th := startHub(t, nil)
 	canaries := []string{"CANARY-E2E-TITLE-4471", "CANARY-E2E-TEXT-9920", "CANARY-E2E-AX-1183", "CANARY-E2E-DEVICE-7752"}
 
 	// 配对：本机命令行经 socket 取配对码；新设备经按指纹固定的 TLS 连接提交配对码与自己的公钥。
@@ -149,7 +149,7 @@ func TestEndToEnd_PairLoginHelloUploadSubmitAndReadBack(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if info.Fingerprint != th.host.Identity.Fingerprint || len(info.Addresses) != 1 || info.Addresses[0] != th.host.Transport.TCPAddr() ||
+	if info.Fingerprint != th.hub.Identity.Fingerprint || len(info.Addresses) != 1 || info.Addresses[0] != th.hub.Transport.TCPAddr() ||
 		info.ExpiresInSeconds <= 0 {
 		t.Fatalf("pairing info %+v", info)
 	}
@@ -194,7 +194,7 @@ func TestEndToEnd_PairLoginHelloUploadSubmitAndReadBack(t *testing.T) {
 	if status, _, _ := th.remote.Do(http.MethodHead, "/v1/blobs/"+img.SHA256, token, "", nil); status != http.StatusOK {
 		t.Fatalf("HEAD after upload: %d", status)
 	}
-	// Host 已有：直接成功。
+	// Hub 已有：直接成功。
 	if status, err := th.remote.Upload(token, img); err != nil || status != http.StatusOK {
 		t.Fatalf("repeated upload: %d %v", status, err)
 	}
@@ -217,14 +217,14 @@ func TestEndToEnd_PairLoginHelloUploadSubmitAndReadBack(t *testing.T) {
 	}
 
 	// 直接经存储层以用户本人读回。
-	detail, err := th.host.Store.Observation(ctxBg, domain.Owner(), it.SurfaceID(1, 0))
+	detail, err := th.hub.Store.Observation(ctxBg, domain.Owner(), it.SurfaceID(1, 0))
 	if err != nil || detail == nil {
 		t.Fatalf("read back: %+v %v", detail, err)
 	}
 	if detail.DeviceID != device.ID || *detail.WindowTitle != canaries[0] || detail.Blocks[0].Text != canaries[1] || detail.AXBlocks[0].Text != canaries[2] {
 		t.Fatalf("stored observation %+v", detail)
 	}
-	image, err := th.host.Store.ObservationImage(ctxBg, domain.Owner(), it.SurfaceID(1, 0), store.ImageReadOptions{})
+	image, err := th.hub.Store.ObservationImage(ctxBg, domain.Owner(), it.SurfaceID(1, 0), store.ImageReadOptions{})
 	if err != nil || image == nil || image.Status != store.ImageAvailable || !bytes.Equal(image.Data, img.Data) {
 		t.Fatalf("stored image %+v %v", image, err)
 	}
@@ -270,8 +270,8 @@ func TestEndToEnd_TheLocalSocketNeedsNoPairing(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("peer credentials are not implemented on windows")
 	}
-	th := startHost(t, nil)
-	info, err := os.Stat(th.host.Transport.SocketPath())
+	th := startHub(t, nil)
+	info, err := os.Stat(th.hub.Transport.SocketPath())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -286,7 +286,7 @@ func TestEndToEnd_TheLocalSocketNeedsNoPairing(t *testing.T) {
 	if response.GetResults()[0].GetDisposition() != dStored {
 		t.Fatalf("submit %+v", response)
 	}
-	detail, _ := th.host.Store.Observation(ctxBg, domain.Owner(), it.SurfaceID(1, 0))
+	detail, _ := th.hub.Store.Observation(ctxBg, domain.Owner(), it.SurfaceID(1, 0))
 	if detail == nil || detail.DeviceID != store.LocalDeviceID {
 		t.Fatalf("local observation %+v", detail)
 	}
@@ -299,7 +299,7 @@ func TestEndToEnd_TheLocalSocketNeedsNoPairing(t *testing.T) {
 	if status, _, _ := th.remote.Do(http.MethodPost, "/v1/admin/pairing-codes", th.localToken, "application/json", nil); status != http.StatusForbidden {
 		t.Fatalf("local token over TLS on the admin endpoint: %d", status)
 	}
-	// 设备令牌在 socket 上照常可用（同机的 Client 也可以配对后用设备密钥）。
+	// 设备令牌在 socket 上照常可用（同机的 Node 也可以配对后用设备密钥）。
 	_, token := th.pairDevice()
 	if got := submit(t, th.local, token, "paired-over-socket", it.Record(1, it.Batch(5, 50, it.SurfaceSpec{Lines: []string{"x"}}))); got.GetResults()[0].GetDisposition() != dStored {
 		t.Fatalf("device token over the socket %+v", got)
@@ -309,7 +309,7 @@ func TestEndToEnd_TheLocalSocketNeedsNoPairing(t *testing.T) {
 // MARK: 认证与身份
 
 func TestEndToEnd_RequestsWithoutAValidIdentityAreRefused(t *testing.T) {
-	th := startHost(t, nil)
+	th := startHub(t, nil)
 	device, token := th.pairDevice()
 	// 每次调用一个新的请求对象：客户端的拦截器把请求头写在请求对象上，复用会把上一次的头带过来。
 	request := func() *connect.Request[amaiv1.SubmitRequest] {
@@ -354,7 +354,7 @@ func TestEndToEnd_RequestsWithoutAValidIdentityAreRefused(t *testing.T) {
 	}
 	// TLS 端口上不接受明文。
 	plain := &http.Client{Timeout: 5 * time.Second}
-	if resp, err := plain.Get("http://" + th.host.Transport.TCPAddr() + "/v1/admin/status"); err == nil {
+	if resp, err := plain.Get("http://" + th.hub.Transport.TCPAddr() + "/v1/admin/status"); err == nil {
 		resp.Body.Close()
 		if resp.StatusCode == http.StatusOK {
 			t.Fatal("the TLS listener answered a plaintext request")
@@ -370,7 +370,7 @@ func TestEndToEnd_RequestsWithoutAValidIdentityAreRefused(t *testing.T) {
 	}
 
 	// 吊销之后令牌立即失效。
-	if err := th.host.Auth.Revoke(ctxBg, device.ID); err != nil {
+	if err := th.hub.Auth.Revoke(ctxBg, device.ID); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := th.remote.Ingest(token).Submit(ctxBg, request()); code(err) != connect.CodeUnauthenticated {
@@ -383,7 +383,7 @@ func TestEndToEnd_RequestsWithoutAValidIdentityAreRefused(t *testing.T) {
 
 // 请求体里的任何身份声明都不被信任：数据总是落在令牌对应的设备名下。
 func TestEndToEnd_IdentityClaimsInTheRequestAreIgnored(t *testing.T) {
-	th := startHost(t, nil)
+	th := startHub(t, nil)
 	alice, aliceToken := th.pairDevice()
 	bob, bobToken := th.pairDevice()
 
@@ -423,11 +423,11 @@ func TestEndToEnd_IdentityClaimsInTheRequestAreIgnored(t *testing.T) {
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("forged request: HTTP %d %s", resp.StatusCode, data)
 	}
-	detail, _ := th.host.Store.Observation(ctxBg, domain.Owner(), it.SurfaceID(3, 0))
+	detail, _ := th.hub.Store.Observation(ctxBg, domain.Owner(), it.SurfaceID(3, 0))
 	if detail == nil || detail.DeviceID != bob.ID || detail.Blocks[0].Text != "forged identity" {
 		t.Fatalf("a forged identity was honoured, or the batch was not stored under the caller: %+v", detail)
 	}
-	streams, _ := th.host.Store.StreamStates(ctxBg)
+	streams, _ := th.hub.Store.StreamStates(ctxBg)
 	for _, s := range streams {
 		if s.StreamID == "bob-stream" && s.DeviceID == alice.ID {
 			t.Fatal("the forged request created a stream under another device")
@@ -440,7 +440,7 @@ func TestEndToEnd_IdentityClaimsInTheRequestAreIgnored(t *testing.T) {
 
 // sensor 角色只能上报：没有读取主体，管理端点对它关闭；只有 owner 角色的设备不能上报。
 func TestEndToEnd_RolesLimitWhatADeviceCanDo(t *testing.T) {
-	th := startHost(t, nil)
+	th := startHub(t, nil)
 	_, sensorToken := th.pairDevice(auth.RoleSensor)
 	_, ownerToken := th.pairDevice(auth.RoleOwner)
 
@@ -453,7 +453,7 @@ func TestEndToEnd_RolesLimitWhatADeviceCanDo(t *testing.T) {
 			t.Fatalf("sensor on %s: %d", path, status)
 		}
 	}
-	caller, err := th.host.Auth.Authenticate(sensorToken, auth.Peer{})
+	caller, err := th.hub.Auth.Authenticate(sensorToken, auth.Peer{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -462,7 +462,7 @@ func TestEndToEnd_RolesLimitWhatADeviceCanDo(t *testing.T) {
 	}
 	// 没有主体的读取在存储层被拒绝：sensor 即使拿到了读接口也读不到任何东西。
 	submit(t, th.remote, sensorToken, "s", it.Record(1, it.Batch(1, 10, it.SurfaceSpec{Lines: []string{"sensor 上报的"}})))
-	if detail, err := th.host.Store.Observation(ctxBg, caller.Principal, it.SurfaceID(1, 0)); err == nil && detail != nil {
+	if detail, err := th.hub.Store.Observation(ctxBg, caller.Principal, it.SurfaceID(1, 0)); err == nil && detail != nil {
 		t.Fatalf("a read without a principal returned data: %+v", detail)
 	}
 
@@ -483,10 +483,10 @@ func TestEndToEnd_RolesLimitWhatADeviceCanDo(t *testing.T) {
 	}
 }
 
-// 只有 owner 的设备（旧版本机 Client 的配对）经本地令牌补上 sensor 之后，同一个令牌就能上报；设备不变。
+// 只有 owner 的设备（旧版本机 Node 的配对）经本地令牌补上 sensor 之后，同一个令牌就能上报；设备不变。
 // 补角色只接受本机 socket 上的本地令牌：owner 设备的令牌、TLS 上的本地令牌都不行。
 func TestEndToEnd_TheLocalTokenCanGrantAMissingRole(t *testing.T) {
-	th := startHost(t, nil)
+	th := startHub(t, nil)
 	owner, ownerToken := th.pairDevice(auth.RoleOwner)
 	_, sensorToken := th.pairDevice(auth.RoleSensor)
 	path := "/v1/admin/devices/" + owner.ID + "/roles"
@@ -523,7 +523,7 @@ func TestEndToEnd_TheLocalTokenCanGrantAMissingRole(t *testing.T) {
 	if got := submit(t, th.local, ownerToken, "o", it.Record(1, it.Batch(1, 10, it.SurfaceSpec{Lines: []string{"补角色之后"}}))); got.GetResults()[0].GetDisposition() != dStored {
 		t.Fatalf("submit after granting %+v", got)
 	}
-	devices, _ := th.host.Auth.Devices()
+	devices, _ := th.hub.Auth.Devices()
 	if len(devices) != 3 {
 		t.Fatalf("devices after granting: %d", len(devices))
 	}
@@ -532,7 +532,7 @@ func TestEndToEnd_TheLocalTokenCanGrantAMissingRole(t *testing.T) {
 // MARK: 上限
 
 func TestEndToEnd_OversizedRequestsAndUploadsAreRefused(t *testing.T) {
-	th := startHost(t, func(c *Config) {
+	th := startHub(t, func(c *Config) {
 		c.MaxRequestBytes = 64 << 10
 		c.MaxBlobBytes = 8 << 10
 	})
@@ -543,7 +543,7 @@ func TestEndToEnd_OversizedRequestsAndUploadsAreRefused(t *testing.T) {
 	if code(err) != connect.CodeResourceExhausted {
 		t.Fatalf("oversized request: %v", err)
 	}
-	if stats, _ := th.host.Store.Statistics(ctxBg); stats.Captures != 0 {
+	if stats, _ := th.hub.Store.Statistics(ctxBg); stats.Captures != 0 {
 		t.Fatal("an oversized request was stored")
 	}
 	// 上限之内的照常。
@@ -590,7 +590,7 @@ func TestEndToEnd_OversizedRequestsAndUploadsAreRefused(t *testing.T) {
 			t.Errorf("%s: HTTP %d, want %d", c.name, status, c.want)
 		}
 	}
-	if th.host.Store.HasStagedImage(img.SHA256, "image/png") || th.host.Store.HasStagedImage(other.SHA256, "image/png") {
+	if th.hub.Store.HasStagedImage(img.SHA256, "image/png") || th.hub.Store.HasStagedImage(other.SHA256, "image/png") {
 		t.Fatal("a refused upload was kept")
 	}
 }
@@ -618,7 +618,7 @@ func (b *blockingStore) Write(ctx context.Context, batch store.SealedBatch) (sto
 
 func TestEndToEnd_PerDeviceConcurrencyLimitDoesNotAffectOtherDevices(t *testing.T) {
 	gate := &blockingStore{entered: make(chan struct{}, 16), release: make(chan struct{})}
-	th := startHost(t, func(c *Config) {
+	th := startHub(t, func(c *Config) {
 		c.PerDeviceConcurrency = 2
 		c.WrapIngestStore = func(inner ingest.Store) ingest.Store { gate.Store = inner; return gate }
 	})
@@ -663,7 +663,7 @@ func TestEndToEnd_PerDeviceConcurrencyLimitDoesNotAffectOtherDevices(t *testing.
 }
 
 func TestEndToEnd_ManyDevicesSubmitConcurrentlyOverBothTransports(t *testing.T) {
-	th := startHost(t, nil)
+	th := startHub(t, nil)
 	const devices, batches = 6, 12
 	type client struct {
 		id       string
@@ -687,7 +687,7 @@ func TestEndToEnd_ManyDevicesSubmitConcurrentlyOverBothTransports(t *testing.T) 
 			for n := 1; n <= batches; n++ {
 				id := i*1000 + n
 				img := it.PNG(id)
-				// 重试到成功：并发上限会让一部分请求被暂时拒绝，这正是 Client 应有的行为。
+				// 重试到成功：并发上限会让一部分请求被暂时拒绝，这正是 Node 应有的行为。
 				for attempt := 0; ; attempt++ {
 					if attempt > 200 {
 						t.Errorf("device %d batch %d never went through", i, n)
@@ -722,12 +722,12 @@ func TestEndToEnd_ManyDevicesSubmitConcurrentlyOverBothTransports(t *testing.T) 
 	if t.Failed() {
 		return
 	}
-	stats, _ := th.host.Store.Statistics(ctxBg)
-	images, _ := th.host.Store.ImageStatistics(ctxBg)
+	stats, _ := th.hub.Store.Statistics(ctxBg)
+	images, _ := th.hub.Store.ImageStatistics(ctxBg)
 	if stats.Captures != devices*batches || images.Images != devices*batches {
 		t.Fatalf("captures %d images %d, want %d", stats.Captures, images.Images, devices*batches)
 	}
-	streams, _ := th.host.Store.StreamStates(ctxBg)
+	streams, _ := th.hub.Store.StreamStates(ctxBg)
 	if len(streams) != devices {
 		t.Fatalf("%d streams", len(streams))
 	}
@@ -738,22 +738,22 @@ func TestEndToEnd_ManyDevicesSubmitConcurrentlyOverBothTransports(t *testing.T) 
 	}
 	// 每条感知数据在它自己的设备名下。
 	for i, c := range clients {
-		detail, _ := th.host.Store.Observation(ctxBg, domain.Owner(), it.SurfaceID(i*1000+1, 0))
+		detail, _ := th.hub.Store.Observation(ctxBg, domain.Owner(), it.SurfaceID(i*1000+1, 0))
 		if detail == nil || detail.DeviceID != c.id || detail.Blocks[1].Text != c.id {
 			t.Fatalf("device %d: %+v", i, detail)
 		}
 	}
-	if problems, _ := th.host.Store.IntegrityProblems(ctxBg); len(problems) != 0 {
+	if problems, _ := th.hub.Store.IntegrityProblems(ctxBg); len(problems) != 0 {
 		t.Fatalf("integrity problems: %v", problems)
 	}
 }
 
 // MARK: 恢复与关闭
 
-// 处理器里的 panic 不让 Host 崩溃，也不把 panic 的值（可能带内容）写进日志。
+// 处理器里的 panic 不让 Hub 崩溃，也不把 panic 的值（可能带内容）写进日志。
 func TestEndToEnd_APanicInAHandlerIsContained(t *testing.T) {
 	gate := &blockingStore{panicOn: "explode"}
-	th := startHost(t, func(c *Config) {
+	th := startHub(t, func(c *Config) {
 		c.WrapIngestStore = func(inner ingest.Store) ingest.Store { gate.Store = inner; return gate }
 	})
 	_, token := th.pairDevice()
@@ -766,7 +766,7 @@ func TestEndToEnd_APanicInAHandlerIsContained(t *testing.T) {
 	if strings.Contains(th.logs.String(), "CANARY-PANIC-3391") {
 		t.Fatal("the panic value reached the log")
 	}
-	// Host 还活着，这台设备的并发位置也放开了。
+	// Hub 还活着，这台设备的并发位置也放开了。
 	for i := 0; i < 8; i++ {
 		got := submit(t, th.remote, token, "fine", it.Record(int64(i+1), it.Batch(10+i, float64(100+i), it.SurfaceSpec{Lines: []string{"ok"}})))
 		if got.GetResults()[0].GetDisposition() != dStored {
@@ -775,10 +775,10 @@ func TestEndToEnd_APanicInAHandlerIsContained(t *testing.T) {
 	}
 }
 
-// 优雅关闭：停止接收新的连接，在途的请求做完；之后数据目录可以被另一个 Host 打开，数据都在。
+// 优雅关闭：停止接收新的连接，在途的请求做完；之后数据目录可以被另一个 Hub 打开，数据都在。
 func TestEndToEnd_GracefulShutdownFinishesInFlightRequests(t *testing.T) {
 	gate := &blockingStore{entered: make(chan struct{}, 1), release: make(chan struct{})}
-	th := startHost(t, func(c *Config) {
+	th := startHub(t, func(c *Config) {
 		c.WrapIngestStore = func(inner ingest.Store) ingest.Store { gate.Store = inner; return gate }
 	})
 	_, token := th.pairDevice()
@@ -795,12 +795,12 @@ func TestEndToEnd_GracefulShutdownFinishesInFlightRequests(t *testing.T) {
 	go func() {
 		ctx, cancel := context.WithTimeout(ctxBg, 10*time.Second)
 		defer cancel()
-		shutdown <- th.host.Shutdown(ctx)
+		shutdown <- th.hub.Shutdown(ctx)
 	}()
 	// 关闭开始之后新的连接进不来。
 	deadline := time.Now().Add(5 * time.Second)
 	for {
-		conn, err := net.DialTimeout("tcp", th.host.Transport.TCPAddr(), 200*time.Millisecond)
+		conn, err := net.DialTimeout("tcp", th.hub.Transport.TCPAddr(), 200*time.Millisecond)
 		if err != nil {
 			break
 		}
@@ -822,8 +822,8 @@ func TestEndToEnd_GracefulShutdownFinishesInFlightRequests(t *testing.T) {
 	if err := <-shutdown; err != nil {
 		t.Fatalf("shutdown: %v", err)
 	}
-	dir, socket := th.dir, th.host.cfg.SocketPath
-	th.host = nil
+	dir, socket := th.dir, th.hub.cfg.SocketPath
+	th.hub = nil
 	for _, leftover := range []string{socket, filepath.Join(dir, RuntimeFileName), filepath.Join(dir, auth.LocalTokenFileName)} {
 		if _, err := os.Stat(leftover); !errors.Is(err, os.ErrNotExist) {
 			t.Fatalf("%s was left behind", leftover)
@@ -845,7 +845,7 @@ func TestEndToEnd_GracefulShutdownFinishesInFlightRequests(t *testing.T) {
 // 关闭的总时限：在途的请求迟迟不结束时，到期强行关闭并报告。
 func TestEndToEnd_ShutdownGivesUpAfterTheDeadline(t *testing.T) {
 	gate := &blockingStore{entered: make(chan struct{}, 1), release: make(chan struct{})}
-	th := startHost(t, func(c *Config) {
+	th := startHub(t, func(c *Config) {
 		c.WrapIngestStore = func(inner ingest.Store) ingest.Store { gate.Store = inner; return gate }
 	})
 	_, token := th.pairDevice()
@@ -858,8 +858,8 @@ func TestEndToEnd_ShutdownGivesUpAfterTheDeadline(t *testing.T) {
 	ctx, cancel := context.WithTimeout(ctxBg, 200*time.Millisecond)
 	defer cancel()
 	started := time.Now()
-	err := th.host.Shutdown(ctx)
-	th.host = nil
+	err := th.hub.Shutdown(ctx)
+	th.hub = nil
 	close(gate.release)
 	if err == nil {
 		t.Fatal("shutdown reported success although a request never finished")
@@ -891,26 +891,26 @@ func TestStart_ASocketPathOverTheSystemLimitFailsWithAnExplanation(t *testing.T)
 	}
 }
 
-func TestStart_OneHostPerDataDirectory(t *testing.T) {
+func TestStart_OneHubPerDataDirectory(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("the data directory lock is not implemented on windows")
 	}
-	th := startHost(t, nil)
+	th := startHub(t, nil)
 	_, err := Start(ctxBg, quietConfig(th.dir, filepath.Join(apptest.ShortDir(t), "second.sock")))
 	if !errors.Is(err, ErrAlreadyRunning) {
-		t.Fatalf("second host on the same data directory: %v", err)
+		t.Fatalf("second hub on the same data directory: %v", err)
 	}
 	// 第一个不受影响。
 	if _, err := th.local.PairingCode(th.localToken, auth.RoleSensor); err != nil {
-		t.Fatalf("the running host was disturbed: %v", err)
+		t.Fatalf("the running hub was disturbed: %v", err)
 	}
 	// 同一个 socket 路径上已经有人在听：拒绝，不抢占。
-	_, err = Start(ctxBg, quietConfig(t.TempDir(), th.host.Transport.SocketPath()))
+	_, err = Start(ctxBg, quietConfig(t.TempDir(), th.hub.Transport.SocketPath()))
 	if err == nil || !strings.Contains(err.Error(), "already listening") {
-		t.Fatalf("second host on the same socket: %v", err)
+		t.Fatalf("second hub on the same socket: %v", err)
 	}
 	if _, err := th.local.PairingCode(th.localToken, auth.RoleSensor); err != nil {
-		t.Fatalf("the running host lost its socket: %v", err)
+		t.Fatalf("the running hub lost its socket: %v", err)
 	}
 }
 
@@ -966,12 +966,12 @@ func TestStart_ASwiftDatabaseIsNotTouchedWithoutTheAdoptFlag(t *testing.T) {
 	// 显式接管：启动，原有的数据可读。
 	cfg := quietConfig(dir, socket)
 	cfg.AdoptSwiftDatabase = true
-	host, err := Start(ctxBg, cfg)
+	hub, err := Start(ctxBg, cfg)
 	if err != nil {
 		t.Fatalf("adopt: %v", err)
 	}
-	defer host.Shutdown(ctxBg)
-	stats, _ := host.Store.Statistics(ctxBg)
+	defer hub.Shutdown(ctxBg)
+	stats, _ := hub.Store.Statistics(ctxBg)
 	if stats.Captures != 40 {
 		t.Fatalf("adopted database has %d captures, want 40", stats.Captures)
 	}
@@ -1002,28 +1002,28 @@ func TestStart_AnUnusableDatabaseIsPreserved(t *testing.T) {
 // 只开 TLS、不开本机 socket 也能工作；运行信息文件如实记录。
 func TestStart_TLSOnlyAndTheRuntimeFile(t *testing.T) {
 	dir := t.TempDir()
-	host, err := Start(ctxBg, Config{DataDir: dir, TCPAddr: "127.0.0.1:0", AdvertisedAddresses: []string{"host.example:47800"},
+	hub, err := Start(ctxBg, Config{DataDir: dir, TCPAddr: "127.0.0.1:0", AdvertisedAddresses: []string{"hub.example:47800"},
 		Logger: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer host.Shutdown(ctxBg)
+	defer hub.Shutdown(ctxBg)
 	info, err := ReadRuntimeInfo(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if info.Socket != "" || info.TCP != host.Transport.TCPAddr() || info.Fingerprint != host.Identity.Fingerprint || info.PID != os.Getpid() {
+	if info.Socket != "" || info.TCP != hub.Transport.TCPAddr() || info.Fingerprint != hub.Identity.Fingerprint || info.PID != os.Getpid() {
 		t.Fatalf("runtime info %+v", info)
 	}
 	if stat, _ := os.Stat(filepath.Join(dir, RuntimeFileName)); runtime.GOOS != "windows" && stat.Mode().Perm() != 0o600 {
 		t.Fatalf("runtime file mode %v", stat.Mode().Perm())
 	}
-	remote := apptest.Endpoint{HTTP: apptest.PinnedClient(host.Identity.Fingerprint), BaseURL: "https://" + host.Transport.TCPAddr()}
+	remote := apptest.Endpoint{HTTP: apptest.PinnedClient(hub.Identity.Fingerprint), BaseURL: "https://" + hub.Transport.TCPAddr()}
 	if _, err := remote.Session().Hello(ctxBg, connect.NewRequest(&amaiv1.HelloRequest{})); err != nil {
 		t.Fatalf("hello over TLS: %v", err)
 	}
 	// 配对信息里是配置的对外地址。配对码由进程内的认证服务生成（没有本机 socket 时命令行用不了）。
-	code, _, err := host.Auth.CreatePairingCode([]string{auth.RoleOwner})
+	code, _, err := hub.Auth.CreatePairingCode([]string{auth.RoleOwner})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1036,7 +1036,7 @@ func TestStart_TLSOnlyAndTheRuntimeFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	pairing, err := remote.PairingCode(token, auth.RoleSensor)
-	if err != nil || len(pairing.Addresses) != 1 || pairing.Addresses[0] != "host.example:47800" {
+	if err != nil || len(pairing.Addresses) != 1 || pairing.Addresses[0] != "hub.example:47800" {
 		t.Fatalf("pairing info %+v %v", pairing, err)
 	}
 }

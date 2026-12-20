@@ -70,7 +70,7 @@ func TestSync_OutOfOrderArrivalAdvancesTheWatermarkOnlyWhenContiguous(t *testing
 	}
 }
 
-// 三种结论都推进水位：重复与因墓碑丢弃的记录，Client 同样可以删除本地副本。
+// 三种结论都推进水位：重复与因墓碑丢弃的记录，Node 同样可以删除本地副本。
 func TestSync_DuplicatesAndTombstonedRecordsAlsoAdvanceTheWatermark(t *testing.T) {
 	s := openStore(t)
 	registerPhone(t, s)
@@ -79,7 +79,7 @@ func TestSync_DuplicatesAndTombstonedRecordsAlsoAdvanceTheWatermark(t *testing.T
 	dropped := mustWrite(t, s, onStream(capture(150), 2))
 	equal(t, "tombstoned", dropped.Result, Tombstoned)
 	equal(t, "acked after tombstoned", dropped.AckedSeq, int64(2))
-	// 同一个批次换了一个序号重发（Client 重装后的新流也会这样）：重复，照常有结论。
+	// 同一个批次换了一个序号重发（Node 重装后的新流也会这样）：重复，照常有结论。
 	again := mustWrite(t, s, onStream(capture(0), 3))
 	equal(t, "duplicate", again.Result, Duplicate)
 	equal(t, "acked after duplicate", again.AckedSeq, int64(3))
@@ -119,17 +119,17 @@ func TestSync_GapsOccupySequenceRangesAndAreKept(t *testing.T) {
 	equal(t, "gap end", *g.End, end)
 	equal(t, "gap reason", g.Reason, "capacity")
 	equal(t, "gap dropped", g.Dropped, 5)
-	equal(t, "declared by host", g.ByHost, false)
+	equal(t, "declared by hub", g.ByHub, false)
 
-	// Host 从备份恢复后把不可恢复的一段记为缺口。
+	// Hub 从备份恢复后把不可恢复的一段记为缺口。
 	_, err = s.DeclareGap(ctxBg, GapDeclaration{
-		Stream: StreamRef{DeviceID: "phone", StreamID: "s1"}, FirstSeq: 8, LastSeq: 9, Reason: "host-restore", DeclaredByHost: true,
+		Stream: StreamRef{DeviceID: "phone", StreamID: "s1"}, FirstSeq: 8, LastSeq: 9, Reason: "hub-restore", DeclaredByHub: true,
 	}, at(102))
 	noError(t, err)
 	gaps, err = s.Gaps(ctxBg)
 	noError(t, err)
 	equal(t, "gaps", len(gaps), 2)
-	equal(t, "declared by host", gaps[1].ByHost, true)
+	equal(t, "declared by hub", gaps[1].ByHub, true)
 	equal(t, "watermark", streamState(t, s, "s1").AckedSeq, int64(9))
 
 	// 不合法的声明。

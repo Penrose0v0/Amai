@@ -98,7 +98,7 @@ const (
 	ChangeKind_CHANGE_KIND_PERSON_MERGE ChangeKind = 7
 	// 授权表。id 是 "<主体>|<范围>"。
 	ChangeKind_CHANGE_KIND_GRANT ChangeKind = 8
-	// Host 的设置。id 为空。
+	// Hub 的设置。id 为空。
 	ChangeKind_CHANGE_KIND_SETTINGS ChangeKind = 9
 	// 设备的登记、吊销与墓碑确认。id 是设备标识。
 	ChangeKind_CHANGE_KIND_DEVICE ChangeKind = 10
@@ -218,7 +218,7 @@ type MemoryGenerationStatus struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// 设置里是否开启。
 	Enabled bool `protobuf:"varint,1,opt,name=enabled,proto3" json:"enabled,omitempty"`
-	// 正在运行一次记忆生成（Host 没有接入记忆生成时为 false）。
+	// 正在运行一次记忆生成（Hub 没有接入记忆生成时为 false）。
 	Running bool `protobuf:"varint,2,opt,name=running,proto3" json:"running,omitempty"`
 	// 已经整理到的时刻；不知道时不设置。对应 RecordingStatus.processedUntil。
 	ProcessedUntil *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=processed_until,json=processedUntil,proto3" json:"processed_until,omitempty"`
@@ -232,7 +232,7 @@ type MemoryGenerationStatus struct {
 	// 引擎此刻能不能用（按当前设置现取；菜单与设置页的问题提示据此给出）。没有接入记忆生成时为 UNSPECIFIED。
 	// 对应 Swift 的 MemoryGenerationState.Engine。
 	EngineReadiness MemoryEngineReadiness `protobuf:"varint,8,opt,name=engine_readiness,json=engineReadiness,proto3,enum=amai.v1.MemoryEngineReadiness" json:"engine_readiness,omitempty"`
-	// 本次 Host 进程启动以来调用模型的运行次数与只写兜底时间线的运行次数。对应 MemoryGenerationScheduler.Status。
+	// 本次 Hub 进程启动以来调用模型的运行次数与只写兜底时间线的运行次数。对应 MemoryGenerationScheduler.Status。
 	AgentRuns    int32 `protobuf:"varint,9,opt,name=agent_runs,json=agentRuns,proto3" json:"agent_runs,omitempty"`
 	FallbackRuns int32 `protobuf:"varint,10,opt,name=fallback_runs,json=fallbackRuns,proto3" json:"fallback_runs,omitempty"`
 	// 连续失败的次数（来自数据库里的退避状态，跨进程保留；运行成功后清零）。

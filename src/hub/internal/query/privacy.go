@@ -139,7 +139,7 @@ func (s privacyService) SetRetention(
 		return nil, err
 	}
 	days := intFrom32(req.Msg.TextRetentionDays)
-	snap, err := s.store.UpdateSettings(ctx, req.Msg.GetSettingsVersion(), func(h *store.HostSettings) error {
+	snap, err := s.store.UpdateSettings(ctx, req.Msg.GetSettingsVersion(), func(h *store.HubSettings) error {
 		h.TextRetentionDays = days
 		return nil
 	}, s.now())

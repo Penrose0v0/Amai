@@ -141,7 +141,7 @@ import Testing
 
         // 在批次里插入一个将来才有的字段（编号 99 的字符串、编号 98 的 fixed32）：解码照常。
         var extra = ProtobufWriter()
-        extra.string(99, "from a newer host")
+        extra.string(99, "from a newer hub")
         extra.tag(98, .fixed32)
         var data = Self.handmade.protobuf()
         data.append(extra.data)

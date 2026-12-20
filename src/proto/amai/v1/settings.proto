@@ -7,12 +7,12 @@ import "google/protobuf/timestamp.proto";
 
 option go_package = "github.com/Penrose0v0/Amai/src/hub/gen/amai/v1;amaiv1";
 
-// Host 侧的设置（docs/host-client-architecture.md §5.7）：记忆模型来源与参数、记忆语言、主时区、保留期限、
+// Hub 侧的设置（docs/host-client-architecture.md §5.7）：记忆模型来源与参数、记忆语言、主时区、保留期限、
 // 记忆生成开关、云端引擎的确认与"是否允许把图像发给云端引擎"、助手的模型与它的云端确认、用户输入的检测开关、定时备份、
-// 语义检索的外部向量服务。设置存在 Host 的数据库里，带单调递增的版本号；
-// 版本变化时 Client 重新拉取（摄入的响应与 StatusService 都带版本号）。
+// 语义检索的外部向量服务。设置存在 Hub 的数据库里，带单调递增的版本号；
+// 版本变化时 Node 重新拉取（摄入的响应与 StatusService 都带版本号）。
 //
-// 采集参数、快捷键、界面语言等设备本机的设置不在这里（真相在 Client）。排除名单与窗口规则的下发另行定义。
+// 采集参数、快捷键、界面语言等设备本机的设置不在这里（真相在 Node）。排除名单与窗口规则的下发另行定义。
 //
 // **不含任何密钥明文**：API Key 只能经 SetSecret 写入；读取只返回"是否已设置"与掩码（末 4 位）。
 //
@@ -21,7 +21,7 @@ service SettingsService {
   // 当前设置与版本号。对应 App 读 config.json 的相应字段。
   rpc GetSettings(GetSettingsRequest) returns (GetSettingsResponse);
   // 修改 update_mask 指定的字段。expected_version 与当前版本不一致时 ABORTED（先重新读取再改）；
-  // 取值不合法（未知的时区、语言、负的天数……）时 INVALID_ARGUMENT。保存之后 Host 同步云端引擎的授权：
+  // 取值不合法（未知的时区、语言、负的天数……）时 INVALID_ARGUMENT。保存之后 Hub 同步云端引擎的授权：
   // 只有记忆生成开启、当前来源是云端模型、并且 confirmed_cloud_engine 与当前来源的主体名一致时才授权它（带上
   // cloud_engine_images），其余云端引擎的授权全部撤销。对应 App 的 applyXxx 与 syncMemoryGeneration 的授权部分。
   rpc UpdateSettings(UpdateSettingsRequest) returns (UpdateSettingsResponse);
@@ -42,11 +42,11 @@ enum ModelSource {
   reserved 1;
   reserved "MODEL_SOURCE_LOCAL";
   // Anthropic / OpenAI 兼容接口。OpenAI 兼容接口也用于外部模型服务（Ollama、llama.cpp 等）：openai_base_url 不是缺省值时
-  // API Key 可以不设置；地址是本机（localhost、回环地址）时内容不离开 Host 所在的机器。
+  // API Key 可以不设置；地址是本机（localhost、回环地址）时内容不离开 Hub 所在的机器。
   MODEL_SOURCE_API_KEY = 2;
   // ChatGPT 订阅。
   MODEL_SOURCE_CHATGPT_PLAN = 3;
-  // Claude 订阅（Host 所在机器上已登录的 Claude Code CLI）。
+  // Claude 订阅（Hub 所在机器上已登录的 Claude Code CLI）。
   MODEL_SOURCE_CLAUDE_CODE = 4;
 }
 
@@ -70,16 +70,16 @@ message MemoryModelSettings {
   string chatgpt_model = 8;
   string chatgpt_reasoning_effort = 9;
   string claude_code_model = 10;
-  // Host 所在机器上的程序路径；为空时自动查找。
+  // Hub 所在机器上的程序路径；为空时自动查找。
   string claude_code_path = 11;
   // 12 是已移除的内置本机模型的标签。
   reserved 12;
   reserved "local_model_tag";
 }
 
-// 当前的记忆生成引擎（只读，由设置推出）。界面据此说明数据会不会离开 Host。对应 MemoryEngineKind。
+// 当前的记忆生成引擎（只读，由设置推出）。界面据此说明数据会不会离开 Hub。对应 MemoryEngineKind。
 message MemoryEngine {
-  // 是否会把内容发出 Host 所在的机器（外部模型服务在本机时为 false）。
+  // 是否会把内容发出 Hub 所在的机器（外部模型服务在本机时为 false）。
   bool cloud = 1;
   // 云端引擎的访问主体名（anthropic:<模型>、claude-code:<模型> 等）；不是云端时为空。
   string principal_name = 2;
@@ -87,12 +87,12 @@ message MemoryEngine {
   bool confirmed = 3;
 }
 
-// Host 的设置。
+// Hub 的设置。
 message HostSettings {
   MemoryModelSettings memory_model = 1;
   // 记忆语言：zh-Hans | en | ja。
   string memory_language = 2;
-  // 主时区（IANA 名）。"哪一天"按它划分；为空表示 Host 进程的本地时区。
+  // 主时区（IANA 名）。"哪一天"按它划分；为空表示 Hub 进程的本地时区。
   string primary_time_zone = 3;
   // 感知文字的保留天数；不设置表示永久保留。
   optional int32 text_retention_days = 4;
@@ -108,11 +108,11 @@ message HostSettings {
   int32 initial_backfill_hours = 9;
   // 是否允许把图像发给云端引擎。默认关闭。
   bool cloud_engine_images = 10;
-  // 助手的设置（2026-12-15 追加）。Host 总是给出它（没有修改过时是缺省值）。
+  // 助手的设置（2026-12-15 追加）。Hub 总是给出它（没有修改过时是缺省值）。
   AssistantSettings assistant = 11;
-  // 定时备份（2026-12-17 追加）。Host 总是给出它（生效的取值）。
+  // 定时备份（2026-12-17 追加）。Hub 总是给出它（生效的取值）。
   BackupSettings backup = 12;
-  // 语义检索的外部向量服务（2026-12-20 追加）。Host 总是给出它（没有配置时各项为空）。
+  // 语义检索的外部向量服务（2026-12-20 追加）。Hub 总是给出它（没有配置时各项为空）。
   EmbeddingSettings embedding = 13;
 }
 
@@ -144,15 +144,15 @@ enum EmbeddingReadiness {
 // 语义检索的状态。
 message EmbeddingStatus {
   EmbeddingReadiness readiness = 1;
-  // 服务是否在 Host 所在的机器之外（检索的文字会离开本机）。没有配置时为 false。
+  // 服务是否在 Hub 所在的机器之外（检索的文字会离开本机）。没有配置时为 false。
   bool remote = 2;
 }
 
 // 定时备份的设置（docs/host-client-architecture.md §11.4）。每份备份是整个主数据库的快照（约一个数据库大小），
 // 图像在同一文件系统上用 clone，不额外占空间；已删除的内容留在较早的备份里，直到它们按份数轮换掉（恢复时重放删除记录）。
 //
-// 读取时是生效的取值：用户没有设置过的项取 Host 启动配置的缺省（一体形态下关闭、7 份、24 小时；独立形态显式给出备份目录时
-// 缺省开启）。手动备份（管理端点、`amai-host backup`）不受 enabled 影响。
+// 读取时是生效的取值：用户没有设置过的项取 Hub 启动配置的缺省（一体形态下关闭、7 份、24 小时；独立形态显式给出备份目录时
+// 缺省开启）。手动备份（管理端点、`amai-hub backup`）不受 enabled 影响。
 //
 // 修改：update_mask 写 "backup" 时整段替换（keep、interval_hours 为 0 表示回到缺省）；也可以只写其中一项：
 // "backup.enabled"、"backup.keep"、"backup.interval_hours"。保存后立即生效。directory 只读，写入时忽略。
@@ -163,7 +163,7 @@ message BackupSettings {
   int32 keep = 2;
   // 两份之间的小时数（1–8760）。
   int32 interval_hours = 3;
-  // 只读：备份目录（在 Host 所在的机器上）。为空表示 Host 没有配置备份目录：定时备份与手动备份都不可用。
+  // 只读：备份目录（在 Hub 所在的机器上）。为空表示 Hub 没有配置备份目录：定时备份与手动备份都不可用。
   string directory = 4;
 }
 
@@ -176,7 +176,7 @@ message BackupSettings {
 message AssistantSettings {
   // 助手（Agent）模型。不设置表示还没有选：助手不可用，也不会加载任何模型（没有默认值）。
   // 结构与记忆模型相同，云端来源与记忆模型共用 API Key 与 ChatGPT 登录；来源是本机模型时用 local_model_tag
-  // （Host 推理服务上的模型）。与记忆模型相互独立：改记忆模型不影响助手。
+  // （Hub 推理服务上的模型）。与记忆模型相互独立：改记忆模型不影响助手。
   MemoryModelSettings model = 1;
   // 用户已确认"选用云端模型会把对话内容、屏幕上下文和检索到的记忆发给该服务"。与记忆引擎的确认
   // （confirmed_cloud_engine）分开。模型是云端来源而没有确认时，助手不可用。
@@ -188,7 +188,7 @@ message AssistantSettings {
 
 // 助手此刻能不能用（只读，由助手设置、凭据与推理服务推出）。界面据此显示与进程内实现相同的说明。
 enum AssistantReadiness {
-  // Host 没有给出（例如没有接入助手）。
+  // Hub 没有给出（例如没有接入助手）。
   ASSISTANT_READINESS_UNSPECIFIED = 0;
   ASSISTANT_READINESS_READY = 1;
   // 还没有选助手模型。
@@ -220,7 +220,7 @@ message GetSettingsResponse {
   // 最后一次修改的时刻；从未修改过时不设置。
   google.protobuf.Timestamp update_time = 3;
   MemoryEngine memory_engine = 4;
-  // 助手此刻能不能用（2026-12-15 追加）。Host 没有接入助手时不设置。
+  // 助手此刻能不能用（2026-12-15 追加）。Hub 没有接入助手时不设置。
   AssistantStatus assistant_status = 5;
   // 语义检索的状态（2026-12-20 追加）。
   EmbeddingStatus embedding_status = 6;

@@ -2,7 +2,7 @@ import AmaiBenchmark
 import Foundation
 
 // amai-bench：Amai 的统一 Benchmark（docs/benchmark.md）。开发用，不随 App 发布。
-// 被测系统是 Go 的 Hub（amai-host 的测试构建）；采集与封装是 Node 的正式代码，在评测进程里运行。
+// 被测系统是 Go 的 Hub（amai-hub 的测试构建）；采集与封装是 Node 的正式代码，在评测进程里运行。
 // v0.2.1 的旧管线与旧版评测（`amai-bench legacy`，结果格式 amai-bench/1）随 Swift 后端一起移除，最后一个能运行它的提交是 171ff95。
 
 var args = Array(CommandLine.arguments.dropFirst())
@@ -35,22 +35,22 @@ amai-bench：Amai 的统一 Benchmark（docs/benchmark.md）。四个维度、�
   amai-bench run [--dimension completeness,correctness,efficiency,effectiveness] [--item capture,retention,…] [--scenario workday,crowding,…]
                  [--label 名字] [--repeat N] [--output eval/benchmark/results] [--baseline <运行目录>|none]
                  [--engine claude] [--engine-model 名字] [--incremental-span-minutes 20]
-                 [--qa-model 名字] [--judge-model 名字] [--classifier-model 名字] [--host-binary 路径]
+                 [--qa-model 名字] [--judge-model 名字] [--classifier-model 名字] [--hub-binary 路径]
   amai-bench report <运行目录或 result.json>          按 result.json 重新生成 report.md
   amai-bench compare <基线> <新版> [--output 对比.md]   两次运行的差异
   amai-bench check <新版> [--baseline <运行目录>]       回归检测：退出码 0 通过；4 有指标变差或隐私硬性条件不通过；
                                                       5 没有变差但结果不完整（运行错误、基线范围内的测量缺失或失败、与基线不可比）
   amai-bench baseline [set <运行目录>]                 查看 / 登记当前基线（eval/benchmark/results/baseline.json）
   amai-bench list [metrics|datasets]                  指标目录、数据集
-  amai-bench probe <场景.json> [--mode perception|direct] [--host-binary 路径]   把一个场景跑过采集与入库，打印每个事实的去向
+  amai-bench probe <场景.json> [--mode perception|direct] [--hub-binary 路径]   把一个场景跑过采集与入库，打印每个事实的去向
 
 不加 --engine 时只运行不需要模型的部分（感知、Bridge、主数据库、概览、检索、隐私、资源）；记忆与问答相关的指标记为未测。
 --engine claude：记忆生成经本机的 Claude Code，把**合成数据**发给 Anthropic（--engine-model 缺省 sonnet）。
 --no-read-classification：记忆生成时不做读后分类（缺省与 App 相同：Agent 读到的未分类内容由同一个模型定级）。
 --qa-model / --judge-model：问答的作答与评分模型，Claude Code 的模型别名（sonnet、opus、haiku）。只在选了 --engine 时运行。
 --classifier-model：隐私分类器的评测（E11 开发集，约 60 次模型调用）；Claude Code 的模型别名。
---host-binary：被测的 Hub（amai-host 的测试构建，经 Unix socket 与 Connect 协议驱动，docs/benchmark.md §7.4）。
-  不给时在 src/hub/ 下用 go 构建一个放进临时目录（go build -tags amai_testcontrol ./cmd/amai-host）。
+--hub-binary：被测的 Hub（amai-hub 的测试构建，经 Unix socket 与 Connect 协议驱动，docs/benchmark.md §7.4）。
+  不给时在 src/hub/ 下用 go 构建一个放进临时目录（go build -tags amai_testcontrol ./cmd/amai-hub）。
 所有数据库都建在系统临时目录里，运行结束删除；不读取也不写入用户的数据目录。
 """
 
@@ -76,22 +76,22 @@ struct BaselinePointer: Codable {
     var note: String?
 }
 
-/// 构建 amai-host 的测试构建（带测试控制服务），放进临时目录。需要 go。
+/// 构建 amai-hub 的测试构建（带测试控制服务），放进临时目录。需要 go。
 @MainActor
-func buildTestHost(_ root: URL) -> URL {
-    let out = FileManager.default.temporaryDirectory.appendingPathComponent("amai-bench-amai-host-\(UUID().uuidString)")
+func buildTestHub(_ root: URL) -> URL {
+    let out = FileManager.default.temporaryDirectory.appendingPathComponent("amai-bench-amai-hub-\(UUID().uuidString)")
     let build = Process()
     build.executableURL = URL(fileURLWithPath: "/usr/bin/env")
-    build.arguments = ["go", "build", "-tags", "amai_testcontrol", "-o", out.path, "./cmd/amai-host"]
+    build.arguments = ["go", "build", "-tags", "amai_testcontrol", "-o", out.path, "./cmd/amai-hub"]
     build.currentDirectoryURL = root.appendingPathComponent("src/hub", isDirectory: true)
-    print("→ 构建 amai-host 的测试构建：go build -tags amai_testcontrol ./cmd/amai-host")
+    print("→ 构建 amai-hub 的测试构建：go build -tags amai_testcontrol ./cmd/amai-hub")
     do {
         try build.run()
         build.waitUntilExit()
     } catch {
-        fail("构建 amai-host 失败（go 在 PATH 里吗？）：\(error)；也可以用 --host-binary 给出已经构建好的可执行文件")
+        fail("构建 amai-hub 失败（go 在 PATH 里吗？）：\(error)；也可以用 --hub-binary 给出已经构建好的可执行文件")
     }
-    guard build.terminationStatus == 0 else { fail("构建 amai-host 失败（退出码 \(build.terminationStatus)）") }
+    guard build.terminationStatus == 0 else { fail("构建 amai-hub 失败（退出码 \(build.terminationStatus)）") }
     return out
 }
 
@@ -139,10 +139,10 @@ case "run":
     let classifier = option("--classifier-model")
     let baselineArg = option("--baseline")
     let noReadClassification = flag("--no-read-classification")
-    let hostBinaryArg = option("--host-binary")
+    let hubBinaryArg = option("--hub-binary")
     guard args.isEmpty else { fail("无法识别的参数：\(args.joined(separator: " "))\n\(usage)") }
     // 被测系统：Hub 的测试构建。
-    let driver = HostDriver(binary: hostBinaryArg.map(path) ?? buildTestHost(root))
+    let driver = HubDriver(binary: hubBinaryArg.map(path) ?? buildTestHub(root))
     if qaArg != nil, engine == nil { fail("--qa-model 需要同时选择 --engine：问答评的是记忆生成之后的结果") }
 
     let stamp = DateFormatter()
@@ -294,9 +294,9 @@ case "list":
 
 case "probe":
     let mode = option("--mode") ?? "perception"
-    let hostBinaryArg = option("--host-binary")
-    guard args.count == 1 else { fail("用法：amai-bench probe <场景.json> [--mode perception|direct] [--host-binary 路径]") }
-    let driver = HostDriver(binary: hostBinaryArg.map(path) ?? buildTestHost(repositoryRoot()))
+    let hubBinaryArg = option("--hub-binary")
+    guard args.count == 1 else { fail("用法：amai-bench probe <场景.json> [--mode perception|direct] [--hub-binary 路径]") }
+    let driver = HubDriver(binary: hubBinaryArg.map(path) ?? buildTestHub(repositoryRoot()))
     do { try await ScenarioProbe.run(path(args[0]), mode: mode, driver: driver) } catch { fail("\(error)") }
 
 case "stress-worker":

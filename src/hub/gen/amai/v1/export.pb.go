@@ -24,7 +24,7 @@ const (
 
 type ExportMarkdownRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 导出目标的标识：Client 为用户选的目录选定的稳定标识（例如目录路径的哈希）。往这个目标导出过、现在已经没有内容的
+	// 导出目标的标识：Node 为用户选的目录选定的稳定标识（例如目录路径的哈希）。往这个目标导出过、现在已经没有内容的
 	// 路径也会渲染出来（否则那个文件会停在旧内容上）。为空表示不关联任何目标。
 	Target        string `protobuf:"bytes,1,opt,name=target,proto3" json:"target,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -478,7 +478,7 @@ func (*ExportJSONRequest) Descriptor() ([]byte, []int) {
 
 type ExportJSONResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 建议的文件名（amai-memory-yyyyMMdd-HHmmss.json，按 Host 的主时区）；只在第一条里设置。
+	// 建议的文件名（amai-memory-yyyyMMdd-HHmmss.json，按 Hub 的主时区）；只在第一条里设置。
 	FileName string `protobuf:"bytes,1,opt,name=file_name,json=fileName,proto3" json:"file_name,omitempty"`
 	Chunk    []byte `protobuf:"bytes,2,opt,name=chunk,proto3" json:"chunk,omitempty"`
 	// 导出时刻；只在第一条里设置。

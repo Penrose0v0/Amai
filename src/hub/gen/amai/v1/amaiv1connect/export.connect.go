@@ -48,7 +48,7 @@ const (
 type ExportServiceClient interface {
 	// 渲染 Markdown 导出（general.md、work.md、…、daily/yyyy-MM-dd.md），每个文件一条消息，最后一条是汇总。
 	ExportMarkdown(context.Context, *connect.Request[v1.ExportMarkdownRequest]) (*connect.ServerStreamForClient[v1.ExportMarkdownResponse], error)
-	// 报告 Client 实际写下的文件，更新这个目标的导出台账（下次导出据此判断冲突）。
+	// 报告 Node 实际写下的文件，更新这个目标的导出台账（下次导出据此判断冲突）。
 	ConfirmMarkdownExport(context.Context, *connect.Request[v1.ConfirmMarkdownExportRequest]) (*connect.Response[v1.ConfirmMarkdownExportResponse], error)
 	// 渲染 JSON 导出（amai-memory-export v1），按块流式返回；第一条带建议的文件名。
 	ExportJSON(context.Context, *connect.Request[v1.ExportJSONRequest]) (*connect.ServerStreamForClient[v1.ExportJSONResponse], error)
@@ -112,7 +112,7 @@ func (c *exportServiceClient) ExportJSON(ctx context.Context, req *connect.Reque
 type ExportServiceHandler interface {
 	// 渲染 Markdown 导出（general.md、work.md、…、daily/yyyy-MM-dd.md），每个文件一条消息，最后一条是汇总。
 	ExportMarkdown(context.Context, *connect.Request[v1.ExportMarkdownRequest], *connect.ServerStream[v1.ExportMarkdownResponse]) error
-	// 报告 Client 实际写下的文件，更新这个目标的导出台账（下次导出据此判断冲突）。
+	// 报告 Node 实际写下的文件，更新这个目标的导出台账（下次导出据此判断冲突）。
 	ConfirmMarkdownExport(context.Context, *connect.Request[v1.ConfirmMarkdownExportRequest]) (*connect.Response[v1.ConfirmMarkdownExportResponse], error)
 	// 渲染 JSON 导出（amai-memory-export v1），按块流式返回；第一条带建议的文件名。
 	ExportJSON(context.Context, *connect.Request[v1.ExportJSONRequest], *connect.ServerStream[v1.ExportJSONResponse]) error

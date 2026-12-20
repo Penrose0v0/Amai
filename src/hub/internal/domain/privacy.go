@@ -1,4 +1,4 @@
-// Package domain 定义 Host 各包共用的类型：隐私等级、访问主体、授权范围、写入者与错误类别。
+// Package domain 定义 Hub 各包共用的类型：隐私等级、访问主体、授权范围、写入者与错误类别。
 // 纯逻辑，不依赖任何其他内部包。
 package domain
 

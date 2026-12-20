@@ -67,9 +67,9 @@ type preparedObservation struct {
 	axHash      []byte
 }
 
-// sealVerdict 是摄入时的复检（不变式 3 与 Host 侧的 L4 复检）：
+// sealVerdict 是摄入时的复检（不变式 3 与 Hub 侧的 L4 复检）：
 //   - 没有声明经过本地 L4 检测的内容按 L4 保存：没检查过的内容不给任何模型；
-//   - 声明检测过的，Host 用自己的规则再判一次，Client 没标而 Host 判为 L4 的按 L4 保存（只收紧，不放开）。
+//   - 声明检测过的，Hub 用自己的规则再判一次，Node 没标而 Hub 判为 L4 的按 L4 保存（只收紧，不放开）。
 //
 // bundleID 参与判定：前台是密码管理器时整屏按 L4 处理（与 RuleCloudProhibitionDetector 相同）。
 func (s *Store) sealVerdict(text string, declared *domain.PrivacyVerdict, cloudCheck string, bundleID *string) (storedVerdict, string) {
@@ -177,7 +177,7 @@ func (s *Store) prepareObservation(o ObservationWrite) (preparedObservation, err
 //
 // 事务内的顺序：墓碑检查 → 按 capture.id 幂等 → 上下文 / 内容块 / 一次提取的去重写入 → 全文索引 → observation、deferred_ocr
 // → 晚到数据记入待补做 → 更新该流的确认状态。三种结论（Written / Duplicate / Tombstoned）都会推进确认状态：
-// 它们对 Client 来说都是"这条记录已有结论，可以删除本地副本"（ADR-0021 第 2、3 条）。
+// 它们对 Node 来说都是"这条记录已有结论，可以删除本地副本"（ADR-0021 第 2、3 条）。
 //
 // 返回错误时什么都没有写入，确认状态也没有变：校验失败（domain.ErrInvalidWrite）由摄入层决定是永久拒绝还是稍后重试。
 func (s *Store) Write(ctx context.Context, batch SealedBatch) (WriteOutcome, error) {

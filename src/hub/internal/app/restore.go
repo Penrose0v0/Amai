@@ -14,8 +14,8 @@ import (
 	"github.com/Penrose0v0/Amai/src/hub/internal/store"
 )
 
-// 停着的 Host 上的备份与恢复（amai-host backup / restore）。两者都先锁住数据目录：Host 在运行时拒绝
-// （运行中的 Host 由管理端点生成备份；恢复必须先停掉 Host）。
+// 停着的 Hub 上的备份与恢复（amai-hub backup / restore）。两者都先锁住数据目录：Hub 在运行时拒绝
+// （运行中的 Hub 由管理端点生成备份；恢复必须先停掉 Hub）。
 
 // RestoreConfig 配置一次恢复。
 type RestoreConfig struct {
@@ -28,8 +28,8 @@ type RestoreConfig struct {
 	FailPoint func(step string) error
 }
 
-// Restore 把一份备份恢复到停着的 Host 的数据目录（docs/host-client-architecture.md §11.4）。
-// Host 在运行时返回 ErrAlreadyRunning，什么都不动。中途失败之后再次调用（同一份备份）会继续完成。
+// Restore 把一份备份恢复到停着的 Hub 的数据目录（docs/host-client-architecture.md §11.4）。
+// Hub 在运行时返回 ErrAlreadyRunning，什么都不动。中途失败之后再次调用（同一份备份）会继续完成。
 func Restore(ctx context.Context, cfg RestoreConfig) (backup.RestoreReport, error) {
 	if cfg.DataDir == "" || cfg.From == "" {
 		return backup.RestoreReport{}, errors.New("app: restore needs a data directory and a backup")
@@ -53,7 +53,7 @@ func Restore(ctx context.Context, cfg RestoreConfig) (backup.RestoreReport, erro
 	})
 }
 
-// BackupOffline 在 Host 停着时生成一份备份：锁住数据目录，打开存储与对话记录，备份，关闭。
+// BackupOffline 在 Hub 停着时生成一份备份：锁住数据目录，打开存储与对话记录，备份，关闭。
 // keep 大于 0 时只保留最近几份；为 0 时取设置表里的份数，没有设置过时取 fallbackKeep（启动配置），再没有时取 7。
 // 与手动备份一样不看定时备份的开关。
 func BackupOffline(ctx context.Context, dataDir, dir string, keep, fallbackKeep int, logger *slog.Logger) (backup.Result, error) {

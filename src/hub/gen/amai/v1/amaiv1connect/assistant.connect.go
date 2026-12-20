@@ -54,7 +54,7 @@ const (
 
 // AssistantServiceClient is a client for the amai.v1.AssistantService service.
 type AssistantServiceClient interface {
-	// 面板唤出、用户换了窗口、上一轮结束后调用：交来屏幕上下文，Host 预热模型、更新检索索引，并把上下文预先算进模型缓存。
+	// 面板唤出、用户换了窗口、上一轮结束后调用：交来屏幕上下文，Hub 预热模型、更新检索索引，并把上下文预先算进模型缓存。
 	// 可以反复调用；会话正在回答时返回空摘要。对应 AssistantSession.prepare(focus:)。
 	PrepareTurn(context.Context, *connect.Request[v1.PrepareTurnRequest]) (*connect.Response[v1.PrepareTurnResponse], error)
 	// 发送一条消息，流式返回：先一条上下文摘要，然后若干段文字，最后一条完整回答与来源。
@@ -163,7 +163,7 @@ func (c *assistantServiceClient) DeleteAssistantMessage(ctx context.Context, req
 
 // AssistantServiceHandler is an implementation of the amai.v1.AssistantService service.
 type AssistantServiceHandler interface {
-	// 面板唤出、用户换了窗口、上一轮结束后调用：交来屏幕上下文，Host 预热模型、更新检索索引，并把上下文预先算进模型缓存。
+	// 面板唤出、用户换了窗口、上一轮结束后调用：交来屏幕上下文，Hub 预热模型、更新检索索引，并把上下文预先算进模型缓存。
 	// 可以反复调用；会话正在回答时返回空摘要。对应 AssistantSession.prepare(focus:)。
 	PrepareTurn(context.Context, *connect.Request[v1.PrepareTurnRequest]) (*connect.Response[v1.PrepareTurnResponse], error)
 	// 发送一条消息，流式返回：先一条上下文摘要，然后若干段文字，最后一条完整回答与来源。

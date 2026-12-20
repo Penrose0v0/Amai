@@ -19,7 +19,7 @@ type State string
 const (
 	// StateInProgress：接管开始了、还没有到提交点。serve 拒绝启动；下一次 Run 或 Recover 先把现场恢复到接管前。
 	StateInProgress State = "in_progress"
-	// StateCommitted：到达提交点，数据库由 Host 持有。
+	// StateCommitted：到达提交点，数据库由 Hub 持有。
 	StateCommitted State = "committed"
 	// StateRecovered：一次没有完成的接管已经恢复到接管前的状态（数据库仍是 Swift 应用的）。
 	StateRecovered State = "recovered"
@@ -93,7 +93,7 @@ func ReadJournal(dataDir string) (Journal, bool, error) {
 		return j, false, fmt.Errorf("adopt: the adoption journal is unreadable: %w", err)
 	}
 	if j.Version != journalVersion {
-		return j, false, fmt.Errorf("adopt: the adoption journal has version %d; this Host understands %d", j.Version, journalVersion)
+		return j, false, fmt.Errorf("adopt: the adoption journal has version %d; this Hub understands %d", j.Version, journalVersion)
 	}
 	return j, true, nil
 }

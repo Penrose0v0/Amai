@@ -36,18 +36,18 @@
         }
       }
     },
-    "%@ API Key 已保存到 Amai Host": {
+    "%@ API Key 已保存到 Amai Hub": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ API key saved to Amai Host"
+            "value": "%@ API key saved to Amai Hub"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ API キーを Amai Host に保存しました"
+            "value": "%@ API キーを Amai Hub に保存しました"
           }
         }
       }
@@ -1119,50 +1119,50 @@
     "Got it": {
       "shouldTranslate": false
     },
-    "Host 拒绝启动。": {
+    "Hub 拒绝启动。": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The Host refused to start."
+            "value": "The Hub refused to start."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Host が起動を拒否しました。"
+            "value": "Hub が起動を拒否しました。"
           }
         }
       }
     },
-    "Host 没有配置备份目录，无法定时备份。": {
+    "Hub 没有配置备份目录，无法定时备份。": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The Host has no backup folder configured, so scheduled backups aren't available."
+            "value": "The Hub has no backup folder configured, so scheduled backups aren't available."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Host にバックアップ先のフォルダが設定されていないため、定期バックアップは使えません。"
+            "value": "Hub にバックアップ先のフォルダが設定されていないため、定期バックアップは使えません。"
           }
         }
       }
     },
-    "Host 的版本（%@）与这个 App 不兼容。": {
+    "Hub 的版本（%@）与这个 App 不兼容。": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The Host version (%@) is not compatible with this app."
+            "value": "The Hub version (%@) is not compatible with this app."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Host のバージョン（%@）はこのアプリと互換性がありません。"
+            "value": "Hub のバージョン（%@）はこのアプリと互換性がありません。"
           }
         }
       }
@@ -2522,18 +2522,18 @@
         }
       }
     },
-    "保存在 Amai Host 的凭据存储中，不留在这台 Mac 上。": {
+    "保存在 Amai Hub 的凭据存储中，不留在这台 Mac 上。": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Stored in Amai Host's credential store, not on this Mac."
+            "value": "Stored in Amai Hub's credential store, not on this Mac."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Amai Host の認証情報ストアに保存され、この Mac には残りません。"
+            "value": "Amai Hub の認証情報ストアに保存され、この Mac には残りません。"
           }
         }
       }
@@ -3818,18 +3818,18 @@
         }
       }
     },
-    "助手现在不可用：Amai Host 上的助手模型没有就绪。": {
+    "助手现在不可用：Amai Hub 上的助手模型没有就绪。": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The assistant isn't available right now: the assistant model on Amai Host isn't ready."
+            "value": "The assistant isn't available right now: the assistant model on Amai Hub isn't ready."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "アシスタントは現在利用できません：Amai Host のアシスタントモデルの準備ができていません。"
+            "value": "アシスタントは現在利用できません：Amai Hub のアシスタントモデルの準備ができていません。"
           }
         }
       }
@@ -10080,18 +10080,18 @@
         }
       }
     },
-    "正在把现有的记录交给 Amai Host，完成之前暂时看不到记忆。": {
+    "正在把现有的记录交给 Amai Hub，完成之前暂时看不到记忆。": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Handing your existing records over to Amai Host. Memories are unavailable until this finishes."
+            "value": "Handing your existing records over to Amai Hub. Memories are unavailable until this finishes."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "既存の記録を Amai Host に引き継いでいます。完了するまで記憶は表示されません。"
+            "value": "既存の記録を Amai Hub に引き継いでいます。完了するまで記憶は表示されません。"
           }
         }
       }
@@ -14054,18 +14054,18 @@
         }
       }
     },
-    "这个接口地址可以不填 API Key（本机的 Ollama、llama.cpp 等通常不需要）；服务要求时再填。保存在 Amai Host 的凭据存储中，不留在这台 Mac 上。": {
+    "这个接口地址可以不填 API Key（本机的 Ollama、llama.cpp 等通常不需要）；服务要求时再填。保存在 Amai Hub 的凭据存储中，不留在这台 Mac 上。": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This API address works without an API key (Ollama, llama.cpp and similar services on this Mac usually don't need one); enter one if the service asks for it. Stored in Amai Host's credential store, not on this Mac."
+            "value": "This API address works without an API key (Ollama, llama.cpp and similar services on this Mac usually don't need one); enter one if the service asks for it. Stored in Amai Hub's credential store, not on this Mac."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "この API アドレスは API キーなしでも使えます（この Mac 上の Ollama、llama.cpp などは通常不要です）。サービスが求める場合に入力してください。Amai Host の認証情報ストアに保存され、この Mac には残りません。"
+            "value": "この API アドレスは API キーなしでも使えます（この Mac 上の Ollama、llama.cpp などは通常不要です）。サービスが求める場合に入力してください。Amai Hub の認証情報ストアに保存され、この Mac には残りません。"
           }
         }
       }
@@ -14550,18 +14550,18 @@
         }
       }
     },
-    "连不上 Amai Host。": {
+    "连不上 Amai Hub。": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Can't connect to Amai Host."
+            "value": "Can't connect to Amai Hub."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Amai Host に接続できません。"
+            "value": "Amai Hub に接続できません。"
           }
         }
       }

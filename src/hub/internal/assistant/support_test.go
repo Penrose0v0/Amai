@@ -307,7 +307,7 @@ func containsSourceT(list []MemorySource, want MemorySource) bool { return conta
 
 func ptr[T any](v T) *T { return &v }
 
-// fakeLive 是 Client 交来的屏幕上下文的替身：对应 AssistantTests 的 FakeLive（焦点、屏幕文字、最近状态、被拦下）。
+// fakeLive 是 Node 交来的屏幕上下文的替身：对应 AssistantTests 的 FakeLive（焦点、屏幕文字、最近状态、被拦下）。
 type fakeLive struct {
 	focus   Focus
 	text    string
@@ -322,7 +322,7 @@ func newFakeLive() *fakeLive {
 	}
 }
 
-// screen 是 Client 这一刻读到的屏幕上下文：被拦下时焦点为空（不含应用名）、只给原因。
+// screen 是 Node 这一刻读到的屏幕上下文：被拦下时焦点为空（不含应用名）、只给原因。
 func (l *fakeLive) screen() *ScreenContext {
 	if l.blocked != "" {
 		return &ScreenContext{BlockedReason: l.blocked}

@@ -378,7 +378,7 @@ func TestMain(m *testing.M) {
 	if os.Getenv("AMAI_MCP_TEST_FORWARD") == "1" {
 		opts, err := ForwardOptionsFromArgs(os.Args[1:], os.Getenv)
 		if err != nil {
-			_, _ = os.Stderr.WriteString("amai-host mcp: " + err.Error() + "\n")
+			_, _ = os.Stderr.WriteString("amai-hub mcp: " + err.Error() + "\n")
 			os.Exit(2)
 		}
 		if err := Forward(context.Background(), os.Stdin, os.Stdout, opts); err != nil {

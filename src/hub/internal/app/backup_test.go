@@ -46,9 +46,9 @@ type seeded struct {
 	afterObservation   string
 }
 
-func startBackupHost(t *testing.T, dataDir string, configure func(*Config)) *testHost {
+func startBackupHub(t *testing.T, dataDir string, configure func(*Config)) *testHub {
 	t.Helper()
-	return startHost(t, func(c *Config) {
+	return startHub(t, func(c *Config) {
 		if dataDir != "" {
 			c.DataDir = dataDir
 		}
@@ -60,7 +60,7 @@ func startBackupHost(t *testing.T, dataDir string, configure func(*Config)) *tes
 }
 
 // seed 经本机 socket 上传图像、提交三个批次，并写两条活动：一条以被删时段的感知数据为唯一的关键证据，一条以保留的为证据。
-func seed(t *testing.T, th *testHost) seeded {
+func seed(t *testing.T, th *testHub) seeded {
 	t.Helper()
 	s := seeded{
 		imgKeep: it.PNG(11), imgErase: it.PNG(12), imgLater: it.PNG(13), imgAfter: it.PNG(14), stream: "backup-stream",
@@ -82,7 +82,7 @@ func seed(t *testing.T, th *testHost) seeded {
 	}
 	day := it.At(0).Format("2006-01-02")
 	write := func(title string, from, to time.Time, evidence string) string {
-		outcome, err := th.host.Store.UpsertActivity(ctxBg, store.ActivityWrite{
+		outcome, err := th.hub.Store.UpsertActivity(ctxBg, store.ActivityWrite{
 			Day: day, Start: from, End: to, Title: title, Summary: title + " summary", Category: "work",
 			Privacy: store.FixedPrivacy(domain.PrivacyVerdict{Level: domain.Level(domain.Personal), Basis: domain.BasisRule("test")}),
 		}, []store.LinkWrite{store.KeyLink(store.ObservationTarget(evidence))}, domain.AuthorImporter(), it.At(300))
@@ -97,7 +97,7 @@ func seed(t *testing.T, th *testHost) seeded {
 }
 
 // submitAfterBackup 写一个备份之后的批次（恢复后它不在快照里，水位差记为缺口）。
-func submitAfterBackup(t *testing.T, th *testHost, s *seeded) {
+func submitAfterBackup(t *testing.T, th *testHub, s *seeded) {
 	t.Helper()
 	if status, err := th.local.Upload(th.localToken, s.imgAfter); err != nil || status >= 300 {
 		t.Fatalf("upload: %d %v", status, err)
@@ -190,22 +190,22 @@ func activityExists(t *testing.T, st *store.Store, id string) bool {
 	return record != nil
 }
 
-func shutdown(t *testing.T, th *testHost) {
+func shutdown(t *testing.T, th *testHub) {
 	t.Helper()
-	if err := th.host.Shutdown(ctxBg); err != nil {
+	if err := th.hub.Shutdown(ctxBg); err != nil {
 		t.Fatalf("shutdown: %v", err)
 	}
-	th.host = nil
+	th.hub = nil
 }
 
 func TestBackupAndRestore_DeletedDataDoesNotComeBack(t *testing.T) {
 	backupDir := filepath.Join(t.TempDir(), "backups")
-	th := startBackupHost(t, "", func(c *Config) { c.Backup.Dir = backupDir })
+	th := startBackupHub(t, "", func(c *Config) { c.Backup.Dir = backupDir })
 	dataDir := th.dir
 	s := seed(t, th)
 
 	// 1. 备份。
-	result, err := th.host.CreateBackup(ctxBg, backupDir, 0)
+	result, err := th.hub.CreateBackup(ctxBg, backupDir, 0)
 	if err != nil {
 		t.Fatalf("backup: %v", err)
 	}
@@ -231,9 +231,9 @@ func TestBackupAndRestore_DeletedDataDoesNotComeBack(t *testing.T) {
 	}
 
 	// 2. 用户删除一个时间段（含图像），之后再写入。
-	erase(t, th.host.Store, s)
+	erase(t, th.hub.Store, s)
 	submitAfterBackup(t, th, &s)
-	if observationExists(t, th.host.Store, s.erase) || activityExists(t, th.host.Store, s.erasedActivity) {
+	if observationExists(t, th.hub.Store, s.erase) || activityExists(t, th.hub.Store, s.erasedActivity) {
 		t.Fatal("erase did not remove the data")
 	}
 	shutdown(t, th)
@@ -277,9 +277,9 @@ func TestBackupAndRestore_DeletedDataDoesNotComeBack(t *testing.T) {
 		}
 	}
 
-	// 5. 再次打开 Host：备份之前与之后都在的内容完整；被删的不在；备份之后的写入不在快照里，水位差是一个 Host 声明的缺口。
-	th2 := startBackupHost(t, dataDir, func(c *Config) { c.Backup.Dir = backupDir })
-	st := th2.host.Store
+	// 5. 再次打开 Hub：备份之前与之后都在的内容完整；被删的不在；备份之后的写入不在快照里，水位差是一个 Hub 声明的缺口。
+	th2 := startBackupHub(t, dataDir, func(c *Config) { c.Backup.Dir = backupDir })
+	st := th2.hub.Store
 	if !observationExists(t, st, s.keep) || !observationExists(t, st, s.later) || observationExists(t, st, s.erase) || observationExists(t, st, s.afterObservation) {
 		t.Fatal("observations after the restore are wrong")
 	}
@@ -290,7 +290,7 @@ func TestBackupAndRestore_DeletedDataDoesNotComeBack(t *testing.T) {
 		t.Fatal("derived data after the restore is wrong")
 	}
 	gaps, _ := st.Gaps(ctxBg)
-	if len(gaps) != 1 || !gaps[0].ByHost || gaps[0].FirstSeq != 4 || gaps[0].LastSeq != 4 || gaps[0].Reason != backup.GapReason {
+	if len(gaps) != 1 || !gaps[0].ByHub || gaps[0].FirstSeq != 4 || gaps[0].LastSeq != 4 || gaps[0].Reason != backup.GapReason {
 		t.Fatalf("gaps %+v", gaps)
 	}
 	pending, _ := st.PendingRegenerations(ctxBg)
@@ -315,18 +315,18 @@ func TestBackupAndRestore_DeletedDataDoesNotComeBack(t *testing.T) {
 
 func TestBackup_EraseDuringTheBackup(t *testing.T) {
 	backupDir := filepath.Join(t.TempDir(), "backups")
-	var th *testHost
+	var th *testHub
 	var s seeded
 	var eraseErr error
-	th = startBackupHost(t, "", func(c *Config) {
+	th = startBackupHub(t, "", func(c *Config) {
 		c.backupAfterSnapshot = func() {
 			// 快照已经生成（里面还有这段数据），图像还没有复制：用户这时删除。
-			_, eraseErr = th.host.Store.Erase(ctxBg, s.eraseFrom, s.eraseTo, time.Now())
+			_, eraseErr = th.hub.Store.Erase(ctxBg, s.eraseFrom, s.eraseTo, time.Now())
 		}
 	})
 	dataDir := th.dir
 	s = seed(t, th)
-	result, err := th.host.CreateBackup(ctxBg, backupDir, 0)
+	result, err := th.hub.CreateBackup(ctxBg, backupDir, 0)
 	if err != nil {
 		t.Fatalf("backup: %v", err)
 	}
@@ -339,7 +339,7 @@ func TestBackup_EraseDuringTheBackup(t *testing.T) {
 		t.Fatalf("manifest %+v", result.Manifest)
 	}
 	// 备份结束后文件已删除；再删一次同一段时间：删除完成（幂等）。
-	if _, err := th.host.Store.Erase(ctxBg, s.eraseFrom, s.eraseTo, time.Now()); err != nil {
+	if _, err := th.hub.Store.Erase(ctxBg, s.eraseFrom, s.eraseTo, time.Now()); err != nil {
 		t.Fatalf("repeat erase: %v", err)
 	}
 	shutdown(t, th)
@@ -353,23 +353,23 @@ func TestBackup_EraseDuringTheBackup(t *testing.T) {
 	if found := scanDataDir(t, dataDir, []string{canaryErase, canaryEraseAct}, []*it.Image{s.imgErase}); len(found) > 0 {
 		t.Fatalf("deleted data came back: %v", found)
 	}
-	th2 := startBackupHost(t, dataDir, nil)
-	if observationExists(t, th2.host.Store, s.erase) || !observationExists(t, th2.host.Store, s.keep) ||
-		!imageAvailable(t, th2.host.Store, s.keep, s.imgKeep) {
+	th2 := startBackupHub(t, dataDir, nil)
+	if observationExists(t, th2.hub.Store, s.erase) || !observationExists(t, th2.hub.Store, s.keep) ||
+		!imageAvailable(t, th2.hub.Store, s.keep, s.imgKeep) {
 		t.Fatal("restored data is wrong")
 	}
 }
 
 func TestRestore_AFailureHalfwayCanBeRetried(t *testing.T) {
 	backupDir := filepath.Join(t.TempDir(), "backups")
-	th := startBackupHost(t, "", nil)
+	th := startBackupHub(t, "", nil)
 	dataDir := th.dir
 	s := seed(t, th)
-	result, err := th.host.CreateBackup(ctxBg, backupDir, 0)
+	result, err := th.hub.CreateBackup(ctxBg, backupDir, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
-	erase(t, th.host.Store, s)
+	erase(t, th.hub.Store, s)
 	shutdown(t, th)
 
 	for _, step := range []string{"after-staging", "mid-swap", "before-replay"} {
@@ -383,7 +383,7 @@ func TestRestore_AFailureHalfwayCanBeRetried(t *testing.T) {
 		if !errors.Is(err, injected) {
 			t.Fatalf("%s: %v", step, err)
 		}
-		// 恢复没有完成：Host 拒绝启动。
+		// 恢复没有完成：Hub 拒绝启动。
 		if _, err := Start(ctxBg, Config{DataDir: dataDir, SocketPath: filepath.Join(shortDir(t), "h.sock"), Jobs: JobsConfig{Disabled: true}}); !errors.Is(err, backup.ErrRestorePending) {
 			t.Fatalf("start during an unfinished restore (%s): %v", step, err)
 		}
@@ -399,19 +399,19 @@ func TestRestore_AFailureHalfwayCanBeRetried(t *testing.T) {
 	if found := scanDataDir(t, dataDir, []string{canaryErase, canaryEraseAct}, []*it.Image{s.imgErase}); len(found) > 0 {
 		t.Fatalf("deleted data came back: %v", found)
 	}
-	th2 := startBackupHost(t, dataDir, nil)
-	if !observationExists(t, th2.host.Store, s.keep) || !imageAvailable(t, th2.host.Store, s.later, s.imgLater) ||
-		observationExists(t, th2.host.Store, s.erase) {
+	th2 := startBackupHub(t, dataDir, nil)
+	if !observationExists(t, th2.hub.Store, s.keep) || !imageAvailable(t, th2.hub.Store, s.later, s.imgLater) ||
+		observationExists(t, th2.hub.Store, s.erase) {
 		t.Fatal("restored data is wrong")
 	}
 }
 
 func TestRestore_ACorruptBackupIsRefusedBeforeTouchingAnything(t *testing.T) {
 	backupDir := filepath.Join(t.TempDir(), "backups")
-	th := startBackupHost(t, "", nil)
+	th := startBackupHub(t, "", nil)
 	dataDir := th.dir
 	seed(t, th)
-	result, err := th.host.CreateBackup(ctxBg, backupDir, 0)
+	result, err := th.hub.CreateBackup(ctxBg, backupDir, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -456,18 +456,18 @@ func TestRestore_ACorruptBackupIsRefusedBeforeTouchingAnything(t *testing.T) {
 	}
 }
 
-func TestRestore_RefusedWhileTheHostIsRunning(t *testing.T) {
+func TestRestore_RefusedWhileTheHubIsRunning(t *testing.T) {
 	backupDir := filepath.Join(t.TempDir(), "backups")
-	th := startBackupHost(t, "", nil)
-	result, err := th.host.CreateBackup(ctxBg, backupDir, 0)
+	th := startBackupHub(t, "", nil)
+	result, err := th.hub.CreateBackup(ctxBg, backupDir, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if _, err := Restore(ctxBg, RestoreConfig{DataDir: th.dir, From: result.Path}); !errors.Is(err, ErrAlreadyRunning) {
-		t.Fatalf("restore into a running host: %v", err)
+		t.Fatalf("restore into a running hub: %v", err)
 	}
 	if _, err := BackupOffline(ctxBg, th.dir, backupDir, 0, 0, nil); !errors.Is(err, ErrAlreadyRunning) {
-		t.Fatalf("offline backup of a running host: %v", err)
+		t.Fatalf("offline backup of a running hub: %v", err)
 	}
 }
 
@@ -475,7 +475,7 @@ func TestBackup_RetentionAndBackupAfterErase(t *testing.T) {
 	backupDir := filepath.Join(t.TempDir(), "backups")
 	clock := time.Now()
 	var clockMu sync.Mutex
-	th := startBackupHost(t, "", func(c *Config) {
+	th := startBackupHub(t, "", func(c *Config) {
 		c.Backup = BackupConfig{Dir: backupDir, Keep: 2, AfterErase: true}
 		// 时钟被请求处理与记忆生成的同步循环同时读：加锁（之前在 -race 下偶尔报数据竞争）。
 		c.Now = func() time.Time {
@@ -487,7 +487,7 @@ func TestBackup_RetentionAndBackupAfterErase(t *testing.T) {
 	})
 	s := seed(t, th)
 	for i := 0; i < 3; i++ {
-		if _, err := th.host.CreateBackup(ctxBg, backupDir, th.host.backupKeep()); err != nil {
+		if _, err := th.hub.CreateBackup(ctxBg, backupDir, th.hub.backupKeep()); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -496,11 +496,11 @@ func TestBackup_RetentionAndBackupAfterErase(t *testing.T) {
 		t.Fatalf("keep 2: %d backups", len(list))
 	}
 	// 删除之后：删除观察生成新的备份并删除更早的全部备份（被删的内容不再留在任何备份里）。
-	if err := th.host.Jobs.RunNow(ctxBg, jobDeletionWatch); err != nil {
+	if err := th.hub.Jobs.RunNow(ctxBg, jobDeletionWatch); err != nil {
 		t.Fatal(err)
 	}
-	erase(t, th.host.Store, s)
-	if err := th.host.Jobs.RunNow(ctxBg, jobDeletionWatch); err != nil {
+	erase(t, th.hub.Store, s)
+	if err := th.hub.Jobs.RunNow(ctxBg, jobDeletionWatch); err != nil {
 		t.Fatal(err)
 	}
 	list, _ = backup.List(backupDir)
@@ -512,7 +512,7 @@ func TestBackup_RetentionAndBackupAfterErase(t *testing.T) {
 	}
 }
 
-// 上一次运行被打断的定时备份（.partial-*）在 Host 启动时就删掉，不等下一次备份；完整的备份不动。
+// 上一次运行被打断的定时备份（.partial-*）在 Hub 启动时就删掉，不等下一次备份；完整的备份不动。
 func TestStart_RemovesInterruptedBackups(t *testing.T) {
 	backupDir := filepath.Join(t.TempDir(), "backups")
 	partial := filepath.Join(backupDir, ".partial-amai-backup-20261216T000000.000000000Z")
@@ -526,7 +526,7 @@ func TestStart_RemovesInterruptedBackups(t *testing.T) {
 	if err := os.MkdirAll(complete, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	startBackupHost(t, "", func(c *Config) { c.Backup = BackupConfig{Dir: backupDir} })
+	startBackupHub(t, "", func(c *Config) { c.Backup = BackupConfig{Dir: backupDir} })
 	if _, err := os.Stat(partial); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("the interrupted backup is still there after the start: %v", err)
 	}
@@ -537,7 +537,7 @@ func TestStart_RemovesInterruptedBackups(t *testing.T) {
 
 // 定时备份不在启动时立即做：第一次检查在启动 15 分钟之后（可配置）。
 func TestScheduledBackup_WaitsAfterTheStart(t *testing.T) {
-	h := &Host{cfg: Config{Backup: BackupConfig{Dir: t.TempDir()}, Jobs: JobsConfig{InitialDelay: time.Second}}}
+	h := &Hub{cfg: Config{Backup: BackupConfig{Dir: t.TempDir()}, Jobs: JobsConfig{InitialDelay: time.Second}}}
 	if job := h.backupJob(); job.InitialDelay != 15*time.Minute || job.RunAtStart {
 		t.Fatalf("default: delay %s, at start %v", job.InitialDelay, job.RunAtStart)
 	}
@@ -550,10 +550,10 @@ func TestScheduledBackup_WaitsAfterTheStart(t *testing.T) {
 // 手动备份经管理端点是异步任务：POST 立即返回任务（202），按编号查询到结束；进行中再 POST 得到同一个任务。
 func TestManualBackup_IsAnAsynchronousTask(t *testing.T) {
 	backupDir := filepath.Join(t.TempDir(), "backups")
-	th := startBackupHost(t, "", func(c *Config) { c.Backup = BackupConfig{Dir: backupDir} })
+	th := startBackupHub(t, "", func(c *Config) { c.Backup = BackupConfig{Dir: backupDir} })
 	seed(t, th)
 	// 占住备份锁：任务开始后排队，状态保持 running。
-	if err := th.host.backupMu.lock(ctxBg); err != nil {
+	if err := th.hub.backupMu.lock(ctxBg); err != nil {
 		t.Fatal(err)
 	}
 	post := func() BackupTask {
@@ -575,7 +575,7 @@ func TestManualBackup_IsAnAsynchronousTask(t *testing.T) {
 	if again := post(); again.ID != first.ID {
 		t.Fatalf("a second request started another backup: %s vs %s", again.ID, first.ID)
 	}
-	th.host.backupMu.unlock()
+	th.hub.backupMu.unlock()
 	var task BackupTask
 	deadline := time.Now().Add(30 * time.Second)
 	for {

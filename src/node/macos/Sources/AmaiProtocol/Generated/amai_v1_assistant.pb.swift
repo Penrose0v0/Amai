@@ -40,7 +40,7 @@ public nonisolated struct Amai_V1_AssistantFocus: Sendable {
   /// Clears the value of `appName`. Subsequent reads from it will return its default value.
   public mutating func clearAppName() {self._appName = nil}
 
-  /// 平台的应用标识（macOS 的 bundle id）。Host 用它判断"前台应用是不是只能本地处理的应用"。
+  /// 平台的应用标识（macOS 的 bundle id）。Hub 用它判断"前台应用是不是只能本地处理的应用"。
   public var bundleID: String {
     get {_bundleID ?? String()}
     set {_bundleID = newValue}
@@ -154,10 +154,10 @@ public nonisolated struct Amai_V1_AssistantRecentState: Sendable {
   fileprivate var _windowTitle: String? = nil
 }
 
-/// Client 交来的屏幕上下文。与 ContextBuilder.LiveContext 一一对应：
+/// Node 交来的屏幕上下文。与 ContextBuilder.LiveContext 一一对应：
 ///   time → capture_time；focus → focus；screenText → screen_text；recent → recent_states；blockedReason → blocked_reason。
-/// screenUnchanged 由 Host 按会话里上一轮带过的屏幕文字判断（会话状态在 Host），Client 不填。
-/// 所有文字字段都已在设备上经过外发闸门（ADR-0020）；Host 组装时幂等地再过一遍。
+/// screenUnchanged 由 Hub 按会话里上一轮带过的屏幕文字判断（会话状态在 Hub），Node 不填。
+/// 所有文字字段都已在设备上经过外发闸门（ADR-0020）；Hub 组装时幂等地再过一遍。
 public nonisolated struct Amai_V1_ScreenContext: Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
@@ -299,7 +299,7 @@ public nonisolated struct Amai_V1_PrepareTurnRequest: Sendable {
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
   // methods supported on all messages.
 
-  /// 会话标识（Client 生成的 UUID）。新的标识即新的会话。
+  /// 会话标识（Node 生成的 UUID）。新的标识即新的会话。
   public var sessionID: String = String()
 
   public var context: Amai_V1_ScreenContext {
@@ -354,7 +354,7 @@ public nonisolated struct Amai_V1_AskRequest: @unchecked Sendable {
     set {_uniqueStorage()._question = newValue}
   }
 
-  /// 提交时重新读到的屏幕上下文；与准备时相同（或不设置）时 Host 沿用准备好的那份。
+  /// 提交时重新读到的屏幕上下文；与准备时相同（或不设置）时 Hub 沿用准备好的那份。
   public var context: Amai_V1_ScreenContext {
     get {_storage._context ?? Amai_V1_ScreenContext()}
     set {_uniqueStorage()._context = newValue}

@@ -43,12 +43,12 @@ type SchedulerDependencies struct {
 	Store *store.Store
 	// Language 现取记忆语言；nil 按 DefaultLanguage。
 	Language func(ctx context.Context) Language
-	// Location 现取"一天"的时区：Host 设置里的主时区。nil、或返回 nil 时按 time.Local（Host 进程的本地时区）。
+	// Location 现取"一天"的时区：Hub 设置里的主时区。nil、或返回 nil 时按 time.Local（Hub 进程的本地时区）。
 	//
 	// Swift 怎样：Dependencies.timeZone 默认 TimeZone.current，App 没有显式传入（审计 J.3 第 12 条），
 	// 所以"一天"跟着进程所在的时区走，而且在调度器创建时就定下了。
-	// Go 怎样：由 Host 的设置给出，每次计划前现取；规划、Task（写入的归日、工具里的本地时间）与兜底时间线都用同一个。
-	// 差别：单机、不改设置时行为相同（默认就是进程的本地时区）；采集设备与 Host 不在同一个时区时，
+	// Go 怎样：由 Hub 的设置给出，每次计划前现取；规划、Task（写入的归日、工具里的本地时间）与兜底时间线都用同一个。
+	// 差别：单机、不改设置时行为相同（默认就是进程的本地时区）；采集设备与 Hub 不在同一个时区时，
 	// "一天"按设置的主时区划分，不随任何一台设备变化。
 	Location func() *time.Location
 	// Engine 现取引擎。装配代码通常是 EngineFactory.Engine（按模型配置造出执行器，再检查云端引擎是否已确认）。
@@ -71,14 +71,14 @@ type SchedulerDependencies struct {
 	SystemSleepTime func() time.Duration
 	// RunTask 跑一次运行；nil 时用 Task.Run。
 	RunTask RunTaskFunc
-	// Background 是读后分类请求的生命周期（通常是 Host 的生命周期），交给 Task；nil 按 context.Background()。
+	// Background 是读后分类请求的生命周期（通常是 Hub 的生命周期），交给 Task；nil 按 context.Background()。
 	Background context.Context
 	// Logger：nil 按 slog.Default()。只记结构信息。
 	Logger *slog.Logger
 }
 
 // SchedulerOptions 对应 MemoryGenerationScheduler.Options（MemoryGenerationScheduler.swift:64-77），
-// 加上 Host–Client 架构下新增的两项。**用 DefaultSchedulerOptions 取默认值，再按需改字段**（零值不是默认值）。
+// 加上 Hub–Node 架构下新增的两项。**用 DefaultSchedulerOptions 取默认值，再按需改字段**（零值不是默认值）。
 type SchedulerOptions struct {
 	// Interval：没有要跑的时多久再看一次。
 	Interval time.Duration
@@ -216,7 +216,7 @@ type PeopleIdentification struct {
 //
 // 这里只调度，不读任何内容：读内容的是那次运行，它带着执行器决定的访问主体。
 //
-// 判断顺序与 Swift 的 plan() 逐步一致（审计 A.2 的 1–11 步），只有下面几处按 Host–Client 架构重新设计，
+// 判断顺序与 Swift 的 plan() 逐步一致（审计 A.2 的 1–11 步），只有下面几处按 Hub–Node 架构重新设计，
 // 各自的说明在对应的文件里：入库水位（scheduler_watermark.go）、晚到的数据（scheduler_regen.go）、
 // 能否做重活（scheduler_gate.go）、系统睡眠的检测（scheduler_sleep.go）、"一天"的时区（SchedulerDependencies.Location）、
 // 失败退避的持久化（scheduler_backoff.go）、运行的互斥（下面的 busy）。
@@ -228,7 +228,7 @@ type PeopleIdentification struct {
 // Go 怎样：同一把进程内的互斥（busy）。同一时间只有一次 Agent 运行——定时的增量 / 日终、补做，或"识别人物"；
 // 后来的一方不排队：定时运行这一次推迟（deferred），"识别人物"返回 busy。另外 RunOnce 之间也互斥（planning），
 // 两个并发的 RunOnce 不会对同一段时间各跑一遍。
-// 前提：**Host 是唯一打开主数据库的进程，并且只创建一个 Scheduler**。不需要跨进程的锁或持久的队列。
+// 前提：**Hub 是唯一打开主数据库的进程，并且只创建一个 Scheduler**。不需要跨进程的锁或持久的队列。
 //
 // 全部方法可以并发调用。
 type Scheduler struct {
@@ -353,7 +353,7 @@ func (s *Scheduler) PendingRegenerations(ctx context.Context) ([]store.PendingRe
 	return s.deps.Store.PendingRegenerations(ctx)
 }
 
-// Start 开始定时运行；已经在运行时什么都不做。ctx 是调度器的生命周期（通常是 Host 的）：它被取消等同于 Stop。
+// Start 开始定时运行；已经在运行时什么都不做。ctx 是调度器的生命周期（通常是 Hub 的）：它被取消等同于 Stop。
 //
 // 开始之前先把上一次进程留下的、停在 running 的运行记录收尾（Swift 在 AppModel.swift:444-453 里做）：
 // 重跑由游标保证，这里只是让运行记录不再停在 running。每个 Scheduler 只做一次。

@@ -661,7 +661,7 @@ func (x *DetectClaudeCodeRequest) GetConfiguredPath() string {
 // Claude Code 的状态。对应 ClaudeCodeStatus。
 type ClaudeCodeStatus struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 找到的程序（Host 所在机器上的绝对路径）。
+	// 找到的程序（Hub 所在机器上的绝对路径）。
 	Executable string `protobuf:"bytes,1,opt,name=executable,proto3" json:"executable,omitempty"`
 	Version    string `protobuf:"bytes,2,opt,name=version,proto3" json:"version,omitempty"`
 	LoggedIn   bool   `protobuf:"varint,3,opt,name=logged_in,json=loggedIn,proto3" json:"logged_in,omitempty"`
@@ -826,7 +826,7 @@ type ModelCallFailure struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// network、rate_limited、server、stream_interrupted、unauthorized、bad_request、refusal、truncated、invalid_response、
 	// usage_limit、missing_api_key、missing_model、plan_not_eligible、sign_in_required、tool_not_found、local、other
-	// （与 host/internal/llm 的 ErrorKind 相同，另加 tool_not_found 与 local）。
+	// （与 hub/internal/llm 的 ErrorKind 相同，另加 tool_not_found 与 local）。
 	Kind string `protobuf:"bytes,1,opt,name=kind,proto3" json:"kind,omitempty"`
 	// HTTP 状态码；不是 HTTP 错误时为 0。
 	StatusCode int32 `protobuf:"varint,2,opt,name=status_code,json=statusCode,proto3" json:"status_code,omitempty"`
@@ -890,7 +890,7 @@ func (x *ModelCallFailure) GetDetail() string {
 type TestModelConnectionRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Model *MemoryModelSettings   `protobuf:"bytes,1,opt,name=model,proto3" json:"model,omitempty"`
-	// 设置页里还没保存的 API Key；为空时用 Host 凭据存储里的。
+	// 设置页里还没保存的 API Key；为空时用 Hub 凭据存储里的。
 	ApiKey        string `protobuf:"bytes,2,opt,name=api_key,json=apiKey,proto3" json:"api_key,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1129,7 +1129,7 @@ func (x *DescribeMemoryEngineRequest) GetModel() *MemoryModelSettings {
 
 type DescribeMemoryEngineResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 与 GetSettingsResponse.memory_engine 同样的含义；confirmed 按 Host 当前设置里的 confirmed_cloud_engine 判断。
+	// 与 GetSettingsResponse.memory_engine 同样的含义；confirmed 按 Hub 当前设置里的 confirmed_cloud_engine 判断。
 	Engine        *MemoryEngine `protobuf:"bytes,1,opt,name=engine,proto3" json:"engine,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

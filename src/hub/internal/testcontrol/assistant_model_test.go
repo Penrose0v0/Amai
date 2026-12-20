@@ -69,11 +69,11 @@ func TestScriptedAssistantModelThroughTheAssistantService(t *testing.T) {
 			t.Fatalf("the assistant answered before a model was selected: %v", early.Err())
 		}
 	}
-	snap, err := f.host.Store.Settings(ctx)
+	snap, err := f.hub.Store.Settings(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.host.Store.UpdateSettings(ctx, snap.Version, func(h *store.HostSettings) error {
+	if _, err := f.hub.Store.UpdateSettings(ctx, snap.Version, func(h *store.HubSettings) error {
 		h.Assistant.Agent = json.RawMessage(`{"source":{"mode":"apiKey","provider":"openai","openaiModel":"test","openaiBaseURL":"http://127.0.0.1:9/v1"}}`)
 		return nil
 	}, time.Now()); err != nil {

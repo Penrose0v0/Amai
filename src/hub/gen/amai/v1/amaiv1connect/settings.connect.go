@@ -55,7 +55,7 @@ type SettingsServiceClient interface {
 	// 当前设置与版本号。对应 App 读 config.json 的相应字段。
 	GetSettings(context.Context, *connect.Request[v1.GetSettingsRequest]) (*connect.Response[v1.GetSettingsResponse], error)
 	// 修改 update_mask 指定的字段。expected_version 与当前版本不一致时 ABORTED（先重新读取再改）；
-	// 取值不合法（未知的时区、语言、负的天数……）时 INVALID_ARGUMENT。保存之后 Host 同步云端引擎的授权：
+	// 取值不合法（未知的时区、语言、负的天数……）时 INVALID_ARGUMENT。保存之后 Hub 同步云端引擎的授权：
 	// 只有记忆生成开启、当前来源是云端模型、并且 confirmed_cloud_engine 与当前来源的主体名一致时才授权它（带上
 	// cloud_engine_images），其余云端引擎的授权全部撤销。对应 App 的 applyXxx 与 syncMemoryGeneration 的授权部分。
 	UpdateSettings(context.Context, *connect.Request[v1.UpdateSettingsRequest]) (*connect.Response[v1.UpdateSettingsResponse], error)
@@ -150,7 +150,7 @@ type SettingsServiceHandler interface {
 	// 当前设置与版本号。对应 App 读 config.json 的相应字段。
 	GetSettings(context.Context, *connect.Request[v1.GetSettingsRequest]) (*connect.Response[v1.GetSettingsResponse], error)
 	// 修改 update_mask 指定的字段。expected_version 与当前版本不一致时 ABORTED（先重新读取再改）；
-	// 取值不合法（未知的时区、语言、负的天数……）时 INVALID_ARGUMENT。保存之后 Host 同步云端引擎的授权：
+	// 取值不合法（未知的时区、语言、负的天数……）时 INVALID_ARGUMENT。保存之后 Hub 同步云端引擎的授权：
 	// 只有记忆生成开启、当前来源是云端模型、并且 confirmed_cloud_engine 与当前来源的主体名一致时才授权它（带上
 	// cloud_engine_images），其余云端引擎的授权全部撤销。对应 App 的 applyXxx 与 syncMemoryGeneration 的授权部分。
 	UpdateSettings(context.Context, *connect.Request[v1.UpdateSettingsRequest]) (*connect.Response[v1.UpdateSettingsResponse], error)

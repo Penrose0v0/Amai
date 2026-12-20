@@ -28,7 +28,7 @@ import (
 )
 
 type fixture struct {
-	host  *app.Host
+	hub   *app.Hub
 	http  *http.Client
 	token string
 }
@@ -40,25 +40,25 @@ func start(t *testing.T) *fixture {
 		DataDir:    dir,
 		SocketPath: filepath.Join(apptest.ShortDir(t), "h.sock"),
 		Logger:     slog.New(slog.NewJSONHandler(io.Discard, nil)),
-		// 与评测启动 Host 时相同（--memory-generation=off）：后台调度器不运行，它启动时的授权同步也就不会撤掉
+		// 与评测启动 Hub 时相同（--memory-generation=off）：后台调度器不运行，它启动时的授权同步也就不会撤掉
 		// 测试经 AuthorizeCloudEngine 给的授权（否则两者竞争，生成运行的写入偶尔被拒）。
 		MemoryGenerationOff: true,
 	}
 	Install(&cfg)
-	host, err := app.Start(context.Background(), cfg)
+	hub, err := app.Start(context.Background(), cfg)
 	if err != nil {
 		t.Fatalf("start: %v", err)
 	}
 	t.Cleanup(func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
-		_ = host.Shutdown(ctx)
+		_ = hub.Shutdown(ctx)
 	})
 	token, err := auth.ReadLocalToken(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &fixture{host: host, http: apptest.UnixClient(host.Transport.SocketPath()), token: token}
+	return &fixture{hub: hub, http: apptest.UnixClient(hub.Transport.SocketPath()), token: token}
 }
 
 // headers 加上令牌、协议版本与（可选的）读取主体。

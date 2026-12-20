@@ -16,7 +16,7 @@ import (
 )
 
 // 按需分类。对应 Tests/AmaiPrivacyTests/OnDemandClassificationTests.swift 的两个测试组，以及
-// PrivacyClassificationTests.swift 里可以经按需分类表达的部分；另有 Host 只有一个服务实例之后的并发合并测试。
+// PrivacyClassificationTests.swift 里可以经按需分类表达的部分；另有 Hub 只有一个服务实例之后的并发合并测试。
 // 数据全部是合成的。
 
 // overlapClassifier 记录同时进行的批次数：第一批进行期间是否有别的批次开始。
@@ -193,7 +193,7 @@ func TestService_ConcurrentRequestsForTheSameDataShareOneClassification(t *testi
 	}
 }
 
-// Host 只有一个服务实例：三种入口（记忆生成的读取、概览的摘录、下游的检索）同时命中同一批内容时，模型只被调用一次，
+// Hub 只有一个服务实例：三种入口（记忆生成的读取、概览的摘录、下游的检索）同时命中同一批内容时，模型只被调用一次，
 // 各个请求都等到同一个结果；写回的等级与单独请求时相同。
 func TestService_AllEntryPointsMergeIntoOneClassification(t *testing.T) {
 	database := openStore(t)

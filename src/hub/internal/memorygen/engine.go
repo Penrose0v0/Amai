@@ -320,8 +320,8 @@ func DesiredCloudEnginePrincipal(
 // 助手不借用引擎授权（它是下游主体 assistant），这里只有记忆生成引擎。
 // 对应 CloudEngineGrant.sync（MemoryGenerationScheduler.swift:395-406）。
 //
-// Swift 在设置变化时由 AppModel.syncMemoryGeneration 调用；Host 里由处理设置变更的代码调用（设置在 Client 改、
-// 授权表在 Host，见审计 H.2）。
+// Swift 在设置变化时由 AppModel.syncMemoryGeneration 调用；Hub 里由处理设置变更的代码调用（设置在 Node 改、
+// 授权表在 Hub，见审计 H.2）。
 func SyncCloudEngineGrant(ctx context.Context, database *store.Store, desired string, allowsImages bool, now time.Time) ([]string, error) {
 	prefix := domain.CloudEngine("").Identifier()
 	engineScope := domain.ScopeEngine.StorageValue()

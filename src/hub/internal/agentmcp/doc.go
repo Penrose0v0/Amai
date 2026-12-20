@@ -1,4 +1,4 @@
-// Package agentmcp 把本机的 Claude Code CLI（`claude -p`）接进 Host：
+// Package agentmcp 把本机的 Claude Code CLI（`claude -p`）接进 Hub：
 //
 //   - Endpoint：内部 MCP 入口。把一次运行的工具目录经 Streamable HTTP 暴露在回环地址上，只在这次运行期间存在；
 //     每次工具调用都经过同一个 agent.RunHost（预算、访问主体、校验、封装、审计都在那里）。

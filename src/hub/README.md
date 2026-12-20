@@ -10,29 +10,29 @@ Host 是 Amai 的中心权威数据源：摄入与复检、去重、主数据库
 cd src/hub && go vet ./... && go test ./...
 ```
 
-## amai-host
+## amai-hub
 
-`cmd/amai-host` 是 Host 的可执行文件：传输层、设备认证与摄入、查询服务、助手 RPC、按需分类、检索、对外 MCP、定时导出、后台任务、备份与恢复、记忆生成。
+`cmd/amai-hub` 是 Host 的可执行文件：传输层、设备认证与摄入、查询服务、助手 RPC、按需分类、检索、对外 MCP、定时导出、后台任务、备份与恢复、记忆生成。
 
 ```sh
-go build -o amai-host ./cmd/amai-host
-amai-host serve        # 启动。默认数据目录是 Amai-Host（不是 Swift 应用的 Amai），默认只开本机 Unix socket
-amai-host serve --memory-generation=off   # 本次进程不运行记忆生成（接管演练、截图比对）；设置表不变
-amai-host serve --exit-when-idle 10m      # 按需启动：没有连接、持续 10 分钟后自行退出（host.json 里 on_demand）
-amai-host mcp --token-file t --start-host --host-socket … [--app-lock …] [--swift-root …]   # App 不在时按需起只读的 Host
-amai-host pair         # 让运行中的 Host 生成配对码，打印地址、Host 证书指纹与配对码
-amai-host doctor       # 不含内容的诊断状态：完整性、水位与积压、缺口、墓碑确认、后台任务、备份、MCP、助手
-amai-host settings --mcp on --export-dir /abs/path --backup on   # 契约里还没有的 Host 设置与定时备份的开关（经运行中的 Host）
-amai-host mcp-token issue --client claude-desktop --out token.txt   # 对外 MCP 的令牌（list / revoke <标识>）
-amai-host mcp --token-file token.txt                 # 外部 Agent 以子进程启动：stdio 薄转发到运行中的 Host
-amai-host backup       # 手动备份（不受定时备份的开关影响）：Host 运行时经它生成；停着时直接生成（--dir、--keep、--list）
-amai-host restore --from <备份目录>   # 要求 Host 已停止；中途失败后再执行一次即可继续
-amai-host adoption run --data-dir <Amai>/store [--swift-root <Amai>] [--memory-dir …]   # 接管 Swift 的主数据库（备份、演练、核对、提交点）
-amai-host adoption status | recover | rollback [--mode reverse|snapshot]               # 状态、恢复中断的接管、回到 Swift
-amai-host version
+go build -o amai-hub ./cmd/amai-hub
+amai-hub serve        # 启动。默认数据目录是 Amai-Host（不是 Swift 应用的 Amai），默认只开本机 Unix socket
+amai-hub serve --memory-generation=off   # 本次进程不运行记忆生成（接管演练、截图比对）；设置表不变
+amai-hub serve --exit-when-idle 10m      # 按需启动：没有连接、持续 10 分钟后自行退出（host.json 里 on_demand）
+amai-hub mcp --token-file t --start-hub --hub-socket … [--app-lock …] [--swift-root …]   # App 不在时按需起只读的 Host
+amai-hub pair         # 让运行中的 Host 生成配对码，打印地址、Host 证书指纹与配对码
+amai-hub doctor       # 不含内容的诊断状态：完整性、水位与积压、缺口、墓碑确认、后台任务、备份、MCP、助手
+amai-hub settings --mcp on --export-dir /abs/path --backup on   # 契约里还没有的 Host 设置与定时备份的开关（经运行中的 Host）
+amai-hub mcp-token issue --client claude-desktop --out token.txt   # 对外 MCP 的令牌（list / revoke <标识>）
+amai-hub mcp --token-file token.txt                 # 外部 Agent 以子进程启动：stdio 薄转发到运行中的 Host
+amai-hub backup       # 手动备份（不受定时备份的开关影响）：Host 运行时经它生成；停着时直接生成（--dir、--keep、--list）
+amai-hub restore --from <备份目录>   # 要求 Host 已停止；中途失败后再执行一次即可继续
+amai-hub adoption run --data-dir <Amai>/store [--swift-root <Amai>] [--memory-dir …]   # 接管 Swift 的主数据库（备份、演练、核对、提交点）
+amai-hub adoption status | recover | rollback [--mode reverse|snapshot]               # 状态、恢复中断的接管、回到 Swift
+amai-hub version
 ```
 
-- 启动配置：文件（TOML 的子集，见 `cmd/amai-host/config.go`）、环境变量 `AMAI_HOST_*`、命令行，后者覆盖前者；读不出来时拒绝启动。
+- 启动配置：文件（TOML 的子集，见 `cmd/amai-hub/config.go`）、环境变量 `AMAI_HUB_*`、命令行，后者覆盖前者；读不出来时拒绝启动。
   推理服务 `inference`（`unix:<路径>` 或回环地址，由部署负责启动）、凭据 `secrets`（keyring | file）、对外 MCP `mcp_listen`、
   备份 `backup_dir` / `backup_keep` / `backup_interval_hours` / `backup_after_erase` 也在这里。
 - 其他设备要连接时设置 `listen`（TLS 1.3，自签证书，Client 按指纹固定）。同机的 Client 经 Unix socket 与数据目录里的本地令牌连接，不需要配对。
@@ -45,15 +45,15 @@ amai-host version
   `internal/jobs`（后台任务的调度器）、`internal/backup`（备份与恢复）、`internal/app`（装配、启动顺序、后台任务清单、管理端点）。
 - 备份 = 数据库快照（`VACUUM INTO`）+ 快照引用的图像 + 对话记录 + 清单（哈希、墓碑编号、发件流水位）；不含凭据与可重建的索引。
   恢复时用**当前的**墓碑日志重放备份之后的删除，所以恢复不会让已删除的数据重新出现。
-- **定时备份默认关闭**（2026-12-17 用户决定）。开关、份数与间隔在 Host 的设置表里（`HostSettings.backup`：`enabled`、`keep`、
+- **定时备份默认关闭**（2026-12-17 用户决定）。开关、份数与间隔在 Host 的设置表里（`HubSettings.backup`：`enabled`、`keep`、
   `interval_hours`，以及只读的 `directory`），经 `SettingsService.UpdateSettings`（`backup` / `backup.enabled` / `backup.keep` /
-  `backup.interval_hours`）、`amai-host settings --backup on|off` 或 App 的隐私设置页修改，保存后立即生效（开启时立即检查一次：
+  `backup.interval_hours`）、`amai-hub settings --backup on|off` 或 App 的隐私设置页修改，保存后立即生效（开启时立即检查一次：
   没有备份或最近一份比间隔更旧时现在就备份）。启动配置的 `backup_dir` 只表示**位置**；`backup_keep`、`backup_interval_hours` 是设置表里
   没有设置过时的缺省（7 份、24 小时）。设置表里没有选过开关时：
   - 一体形态（App 的监管器启动 Host，不传备份目录，位置是缺省的 `<数据目录>-backups`，即 `Amai/store-backups`）：关闭；
-  - 独立形态显式给出了备份目录（`--backup-dir`、`AMAI_HOST_BACKUP_DIR` 或配置文件的 `backup_dir`）：开启，保持原来"给了目录就定时备份"的语义；
+  - 独立形态显式给出了备份目录（`--backup-dir`、`AMAI_HUB_BACKUP_DIR` 或配置文件的 `backup_dir`）：开启，保持原来"给了目录就定时备份"的语义；
     没有显式给出时与一体形态相同，关闭。
-  用户选过以后以设置表为准。接管 v0.3.x 时写成关闭（v0.3.x 没有定时备份）。手动备份（管理端点、`amai-host backup`）不看开关。
+  用户选过以后以设置表为准。接管 v0.3.x 时写成关闭（v0.3.x 没有定时备份）。手动备份（管理端点、`amai-hub backup`）不看开关。
   每份备份约一个数据库大小，图像在同一文件系统上用 clone（其他文件系统硬链接），不额外占空间；已删除的内容留在较早的备份里，
   直到按份数轮换掉（docs/host-client-architecture.md §11.4 的 B7）。
 - `--memory-generation=off`（默认 `on`）：只影响本次进程，不写设置表、不进配置文件。记忆生成不启动：不调用模型、
@@ -67,17 +67,17 @@ amai-host version
   把查询参数交给 Host（`Session.BeginSignIn` / `CompleteSignIn` 已经拆成两步，契约另行追加）。`DetectClaudeCode` 在 Host 所在机器上
   查找 Claude Code（工作目录 `<数据目录>/claude-cli`），`TestModelConnection` 从 Host 发一个极小的请求（可以带设置页里还没保存的 Key，
   不写进凭据存储），`DescribeMemoryEngine` 对还没保存的模型设置给出主体名（与 `GetSettings` 同一个推导）。
-- 对外 MCP 的 stdio 转发（`amai-host mcp`）：客户端身份只由令牌决定（每个客户端一个令牌，主体 `external:mcp:<名称>`，只读）。
+- 对外 MCP 的 stdio 转发（`amai-hub mcp`）：客户端身份只由令牌决定（每个客户端一个令牌，主体 `external:mcp:<名称>`，只读）。
   兼容新旧两版规范：2025-06-18 / 2025-11-25 的 `initialize` 握手，2026-07-28 的 `server/discover` 与 `_meta` 版本声明
   （转发进程按帧补上 `Mcp-Method` / `Mcp-Name` 标准请求头，缺了 Host 以 -32020 拒绝），以及 OpenAI Secure MCP Tunnel 在同一个
   stdio 子进程上反复发 `server/discover` 与 `initialize` 的用法（Host 的端点是无状态的，重复握手不改变身份；吊销的令牌照旧被拒）。
   测试：`internal/mcpserver/forward_compat_test.go`（原始帧）、`e2e/mcp_compat_test.go`（真实进程回放 E22 的隧道收发记录）。
-  macOS Client 的开关 `hostReadPath` 打开时，Swift 的 `amai-mcp --client <名称>` 把进程换成 `amai-host mcp --token-file <令牌>`
+  macOS Client 的开关 `hostReadPath` 打开时，Swift 的 `amai-mcp --client <名称>` 把进程换成 `amai-hub mcp --token-file <令牌>`
   （外部客户端的配置不用改）；令牌文件的约定位置是 `<数据目录>/mcp-tokens/<名称>.token`：
-  `amai-host mcp-token issue --client <名称> --out "<数据目录>/mcp-tokens/<名称>.token"`。端到端测试在 Swift 的 `HostMCPForwardingTests`。
+  `amai-hub mcp-token issue --client <名称> --out "<数据目录>/mcp-tokens/<名称>.token"`。端到端测试在 Swift 的 `HubMCPForwardingTests`。
   开关打开时 App 的隐私设置页替用户做这一步：给 MCP 客户端加第一条授权时经 `POST /v1/admin/mcp-tokens` 签发并写到这个位置
-  （目录 0700、文件 0600），撤销它的最后一条授权时经 `DELETE /v1/admin/mcp-tokens/{id}` 吊销并删掉文件（`AmaiHostReadPath/HostMCPTokens.swift`）。
-- 助手（`AssistantService`）用设置表里**助手自己的**模型（`assistant.agent`，契约的 `HostSettings.assistant.model`），不是记忆模型：
+  （目录 0700、文件 0600），撤销它的最后一条授权时经 `DELETE /v1/admin/mcp-tokens/{id}` 吊销并删掉文件（`AmaiHubReadPath/HubMCPTokens.swift`）。
+- 助手（`AssistantService`）用设置表里**助手自己的**模型（`assistant.agent`，契约的 `HubSettings.assistant.model`），不是记忆模型：
   没有选时不可用（没有默认值）；云端来源要助手自己的确认 `assistant.cloudAcknowledged`（与 `confirmedCloudEngine` 无关）；本机模型经推理服务、
   交互优先级，推理服务上没有这个模型时不可用；Claude 订阅经 `agentmcp.ClaudeCodeClient` 的流式对话（无工具，与 Swift 相同）；
   API Key 与 ChatGPT 订阅与记忆模型共用凭据。`assistant.screenUserInput`（缺省开）决定用户亲手输入的问题是否也经过 L4 检测，
@@ -85,13 +85,13 @@ amai-host version
   能不能用与原因（`internal/app/services.go` 的 `selectAssistantModel`）。设置表里这三项的键与 Swift `config.json` 的 `assistant` 段相同；
   Host 不读 `config.json`：接管之后是缺省值，由 Client 在设置页保存时写入（与记忆模型相同）。
 - 数据目录的锁：`serve`、`adoption`、回滚、离线恢复都先拿 `<数据目录>/host.lock` 的 flock（进程死亡时内核释放）；拿不到时
-  `serve` 与 `adoption` 以**退出码 3** 拒绝，什么都不打开。按需启动的 Host（`mcp --start-host` 起的 `serve --memory-generation=off
+  `serve` 与 `adoption` 以**退出码 3** 拒绝，什么都不打开。按需启动的 Host（`mcp --start-hub` 起的 `serve --memory-generation=off
   --exit-when-idle`）不运行记忆生成；App 的监管者启动时让它退出、等锁放开后才起自己的（docs/host-client-architecture.md §8.8）。
-- 摄入的 Client 一侧（阶段 5）在 Swift 的 `AmaiHostIngest`：持久化的发件箱、`HEAD` / `PUT /v1/blobs` 之后 `Submit`、逐条结论、连续确认、
+- 摄入的 Client 一侧（阶段 5）在 Swift 的 `AmaiHubIngest`：持久化的发件箱、`HEAD` / `PUT /v1/blobs` 之后 `Submit`、逐条结论、连续确认、
   缺口声明（原因除 `capacity` / `retention` / `failure` 之外还有 `erased`：用户删除或墓碑命中的发件箱记录）、墓碑的清除与确认。
   `HEAD /v1/blobs` 只看暂存：图像被批次引用之后就不在暂存里了。同一批里几个面引用同一个文件时，暂存留到最后一个引用才用掉
   （`store.AttachImageKeepingUpload`），一次上传一轮附完。
-  起真实 Host 的故障与对照测试在 `Tests/AmaiHostIngestTests`。
+  起真实 Host 的故障与对照测试在 `Tests/AmaiHubIngestTests`。
 - `PrivacyService.SyncAssistantGrants`：整体替换助手（`assistant`）的授权，一个事务（`store.SyncAssistantGrants`）。
 - `GetStatus` 的 `memory_generation.engine_readiness` 与 Swift 的 `AppModel.scanMemoryGeneration` 同样判断（本机模型看推理服务上有没有，
   云端看能否造出引擎与是否已确认），缓存 5 秒；另有本次进程的运行计数、连续失败次数与最近一次运行的时刻。
@@ -106,18 +106,18 @@ amai-host version
     同一用户的连接，提示 2 分钟内有效）；Host 自己的助手正在回答（及结束后 30 秒内）、推理服务报告最近有交互式请求时同样推迟。
     兜底时间线与用户发起的"识别人物"不受限制。
   - `POST /v1/admin/memory-generation/run`（owner，本机 socket）立即查看一次，返回不含内容的结局（诊断、测试）。
-- 端到端测试在 `internal/app`（进程内）与 `e2e`（子进程启动真实的 `amai-host serve`，假推理服务），进程级的崩溃测试在 `cmd/amai-host`。
+- 端到端测试在 `internal/app`（进程内）与 `e2e`（子进程启动真实的 `amai-hub serve`，假推理服务），进程级的崩溃测试在 `cmd/amai-hub`。
   Swift 互操作测试默认跳过：`AMAI_TEST_SWIFT_INTEROP=1 go test -run TestSwiftInterop ./internal/app/`（需要 `swiftc`）。
 
 ## 测试构建
 
-`go build -tags amai_testcontrol ./cmd/amai-host` 是给统一 Benchmark（`amai-bench run --driver host`）用的测试构建：serve 时另外装上
+`go build -tags amai_testcontrol ./cmd/amai-hub` 是给统一 Benchmark（`amai-bench run --driver host`）用的测试构建：serve 时另外装上
 测试控制服务（`internal/testcontrol`，契约 `proto/amai/v1/testcontrol.proto`）、
-摄入计数、查询服务上的读取主体切换（请求头 `Amai-Test-Principal`）与服务端耗时（`app.TestBuildHooks`）。`amai-host version` 会注明是测试构建。**不要部署它。**
+摄入计数、查询服务上的读取主体切换（请求头 `Amai-Test-Principal`）与服务端耗时（`app.TestBuildHooks`）。`amai-hub version` 会注明是测试构建。**不要部署它。**
 
-- 环境变量 `AMAI_HOST_TEST_ASSISTANT_MODEL=scripted`（只在测试构建里有效）：助手设置通过"选了模型、云端已确认"的检查之后，不按设置构造模型，改用确定的假模型
+- 环境变量 `AMAI_HUB_TEST_ASSISTANT_MODEL=scripted`（只在测试构建里有效）：助手设置通过"选了模型、云端已确认"的检查之后，不按设置构造模型，改用确定的假模型
   （`testcontrol.ScriptedAssistantModel`，不联网、不调用推理服务、不支持图像）。回答分三段流式给出，段间隔 20 毫秒：
   `"Scripted "`、`"answer "`、`"to: <问题>"`（问题是最后一条用户消息的最后一行）；用户消息里含 `[hold]` 时只给出第一段，然后一直等到
   调用被取消（测试"回答到一半时取消"）。Swift 经 `AssistantService` 的端到端测试用它。
-正式构建的二进制里没有 `internal/testcontrol` 的任何符号：`cmd/amai-host` 的 `TestProductionBinaryHasNoTestControl` 构建两种二进制并用
+正式构建的二进制里没有 `internal/testcontrol` 的任何符号：`cmd/amai-hub` 的 `TestProductionBinaryHasNoTestControl` 构建两种二进制并用
 `go tool nm` 检查。测试构建自己的测试：`go test -race -tags amai_testcontrol ./internal/testcontrol/`。

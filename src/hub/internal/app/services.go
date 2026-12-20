@@ -29,7 +29,7 @@ import (
 // MARK: 模型的选择
 
 // memoryModelConfiguration 解析设置里的记忆模型配置；为空或解不出来时是缺省（未配置）。
-func memoryModelConfiguration(settings store.HostSettings) modelconfig.Configuration {
+func memoryModelConfiguration(settings store.HubSettings) modelconfig.Configuration {
 	config := modelconfig.Default()
 	if len(settings.MemoryModel) > 0 {
 		if err := json.Unmarshal(settings.MemoryModel, &config); err != nil {
@@ -40,7 +40,7 @@ func memoryModelConfiguration(settings store.HostSettings) modelconfig.Configura
 }
 
 // classifierAvailability 是按需分类的 Resolver：每次请求前按当前的记忆模型给出分类器（ADR-0015：分类用记忆模型）。
-func (h *Host) classifierAvailability(ctx context.Context) privacy.Availability {
+func (h *Hub) classifierAvailability(ctx context.Context) privacy.Availability {
 	snap, err := h.Store.Settings(ctx)
 	if err != nil {
 		return privacy.Unavailable("settings unavailable")
@@ -79,7 +79,7 @@ func (h *Host) classifierAvailability(ctx context.Context) privacy.Availability 
 // assistantHolder 持有当前的助手。助手设置、记忆语言、主时区、API Key 或助手的授权变化后重建
 // （与 Swift 的 AssistantController.rebuild 相同：有没有记忆决定固定的 system 提示词）。
 type assistantHolder struct {
-	h *Host
+	h *Hub
 	// epoch 在设置或凭据变化时加一。
 	epoch atomic.Int64
 
@@ -111,7 +111,7 @@ func (a *assistantHolder) get(ctx context.Context) (*assistant.Service, error) {
 	if key == a.key && (a.service != nil || a.err != nil) {
 		return a.service, a.err
 	}
-	// 旧的助手可能还有进行中的一轮：不立即关闭，关闭 Host 时一起关。
+	// 旧的助手可能还有进行中的一轮：不立即关闭，关闭 Hub 时一起关。
 	if a.service != nil {
 		a.retired = append(a.retired, a.service)
 	}
@@ -241,12 +241,12 @@ func (a *assistantHolder) build(ctx context.Context, snap store.SettingsSnapshot
 type assistantModelDeps struct {
 	// Secrets、ChatGPT：与记忆模型共用的凭据与 ChatGPT 会话。
 	models modelconfig.Dependencies
-	// locateClaude 在 Host 所在机器上找 Claude Code（设置里的路径优先）。
+	// locateClaude 在 Hub 所在机器上找 Claude Code（设置里的路径优先）。
 	locateClaude func(configured string) (string, bool)
 	// claudeWorkdir 是 Claude Code 子进程的工作目录。
 	claudeWorkdir string
 	// testModel 只供测试：通过了选择与确认的检查之后，用它取代按设置构造的模型。
-	testModel func(store.HostSettings) (llm.Model, error)
+	testModel func(store.HubSettings) (llm.Model, error)
 }
 
 func (a *assistantHolder) modelDeps() assistantModelDeps {
@@ -261,7 +261,7 @@ func (a *assistantHolder) modelDeps() assistantModelDeps {
 }
 
 // status 是按当前设置助手能不能用（GetSettings / UpdateSettings 的 assistant_status）。只做选择与检查，不构造会话。
-func (a *assistantHolder) status(ctx context.Context, settings store.HostSettings) *amaiv1.AssistantStatus {
+func (a *assistantHolder) status(ctx context.Context, settings store.HubSettings) *amaiv1.AssistantStatus {
 	_, err := selectAssistantModel(ctx, settings, a.modelDeps())
 	return assistantStatus(err)
 }
@@ -274,7 +274,7 @@ func (a *assistantHolder) status(ctx context.Context, settings store.HostSetting
 //	API Key / ChatGPT 订阅     → 与记忆模型同一个工厂、同一份凭据
 //
 // 记忆模型与它的确认不参与：改记忆模型不影响助手。
-func selectAssistantModel(ctx context.Context, settings store.HostSettings, deps assistantModelDeps) (llm.Model, error) {
+func selectAssistantModel(ctx context.Context, settings store.HubSettings, deps assistantModelDeps) (llm.Model, error) {
 	choice, ok := modelconfig.ParseAssistantChoice(settings.Assistant.Agent)
 	if !ok {
 		return nil, unavailable(amaiv1.AssistantReadiness_ASSISTANT_READINESS_NO_MODEL, "no assistant model")
@@ -371,7 +371,7 @@ func location(name string) *time.Location {
 
 // MARK: 凭据
 
-// notifyingSecrets 在凭据被写入或删除时通知 Host（换了 API Key 之后助手要重建）。
+// notifyingSecrets 在凭据被写入或删除时通知 Hub（换了 API Key 之后助手要重建）。
 type notifyingSecrets struct {
 	secrets.Store
 	changed func()

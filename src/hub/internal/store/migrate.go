@@ -34,7 +34,7 @@ var grdbMigrationNames = []string{
 // LocalDeviceID 是固定的本机设备：Swift 时代写下的行，以及不带设备标识的写入，都归到它名下。
 const LocalDeviceID = "local"
 
-// migrationTable 是 Host 自己的版本表。grdb_migrations 保留不动（它是基线 schema 的一部分）。
+// migrationTable 是 Hub 自己的版本表。grdb_migrations 保留不动（它是基线 schema 的一部分）。
 const migrationTable = "host_migration"
 
 type migration struct {
@@ -84,7 +84,7 @@ func (s *Store) migrate(ctx context.Context) error {
 
 // prepareMigrationTable 识别数据库的来历，返回已应用的迁移版本。
 //
-//   - 已有 host_migration：Host 建的或已接管的库。版本里有这个版本不认识的（来自更新的 Host）→ 拒绝。
+//   - 已有 host_migration：Hub 建的或已接管的库。版本里有这个版本不认识的（来自更新的 Hub）→ 拒绝。
 //   - 没有 host_migration，有 grdb_migrations：Swift 时代的库。恰好 v1–v7 → 登记基线为已应用（不重建），
 //     并用 Go 的分词重建全文索引；其他集合（更旧、更新、被回退过）→ 拒绝。
 //   - 一张表都没有：新库。
@@ -92,11 +92,11 @@ func (s *Store) migrate(ctx context.Context) error {
 //
 // 拒绝即返回 domain.ErrUnusable；调用方的事务回滚，原文件不动（不变式 48）。
 func prepareMigrationTable(tx *sql.Tx, now float64) ([]int, error) {
-	hasHost, err := tableExists(tx, migrationTable)
+	hasHub, err := tableExists(tx, migrationTable)
 	if err != nil {
 		return nil, err
 	}
-	if hasHost {
+	if hasHub {
 		applied, err := queryInts(tx, "SELECT version FROM "+migrationTable+" ORDER BY version")
 		if err != nil {
 			return nil, err
@@ -175,7 +175,7 @@ func applyDevicesSync(tx *sql.Tx, now float64) error {
 			return fmt.Errorf("devices-sync statement %q: %w", firstLine(st.sql), err)
 		}
 	}
-	// 固定的本机设备。平台未知：它代表"这个数据库原来所在的那台机器"，之后由同机 Client 登记时补全。
+	// 固定的本机设备。平台未知：它代表"这个数据库原来所在的那台机器"，之后由同机 Node 登记时补全。
 	_, err := tx.Exec(
 		"INSERT INTO device (id, name, platform, roles, created_at) VALUES (?, ?, ?, ?, ?)",
 		LocalDeviceID, LocalDeviceID, "unknown", "sensor,owner", now,

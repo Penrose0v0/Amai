@@ -9,10 +9,10 @@ import enum AmaiCore.ScreenScope
 import struct AmaiCore.ScreenImage
 import enum AmaiCore.LiveContextError
 import AmaiModels
-import AmaiHostClient
-import AmaiHostIngest
-import AmaiHostReadPath
-import AmaiHostSupervisor
+import AmaiHubClient
+import AmaiHubIngest
+import AmaiHubReadPath
+import AmaiHubSupervisor
 import AmaiMemoryUI
 import AmaiPerception
 import AmaiPreviewStore
@@ -25,9 +25,9 @@ import Observation
 /// 菜单栏与检查器的状态源。只调用各层的公开接口。
 ///
 /// App 是 Node（docs/project-structure-plan.md）：这台 Mac 上的感知、凭据脱敏与 L4 判定、发件箱与界面。主数据库、记忆生成、
-/// 检索、助手、隐私分类与访问控制都在 Hub（`amai-host`，一体形态下由 App 以子进程启动并监管，`HostSupervisor`）；
+/// 检索、助手、隐私分类与访问控制都在 Hub（`amai-hub`，一体形态下由 App 以子进程启动并监管，`HubSupervisor`）；
 /// App 不打开主数据库。Hub 接管 v0.3 的数据（`adoption run`）；v0.2.x 留下、还没迁移的数据由 Hub 拒绝接管，
-/// 界面说明要先装 v0.3.x 完成迁移（`HostSupervisor.Failure.legacyData`）。
+/// 界面说明要先装 v0.3.x 完成迁移（`HubSupervisor.Failure.legacyData`）。
 @MainActor
 @Observable
 final class AppModel {
@@ -45,20 +45,20 @@ final class AppModel {
     private var lastGenerationScan = Date.distantPast
     /// 当前的记忆模型（Hub 设置的镜像）。nil：还没有选，或者还没连上 Hub。修改通过 `applyConsolidationModel` 进行。
     /// （类型名与配置键 `consolidationModel` 来自旧架构的"记忆整理"，为兼容保留。）
-    var consolidationModel: ConsolidationModelConfiguration? { hostModelSettings?.memoryModel }
+    var consolidationModel: ConsolidationModelConfiguration? { hubModelSettings?.memoryModel }
     /// Hub 上的记忆模型、记忆生成、助手与向量服务设置在这台设备上的镜像（启动后、每 10 秒、每次修改之后更新）。
-    private(set) var hostModelSettings: HostModelSettings? {
-        didSet { if let stores = hostModelSettings?.storesImages { hostImagePolicy.update(stores) } }
+    private(set) var hubModelSettings: HubModelSettings? {
+        didSet { if let stores = hubModelSettings?.storesImages { hubImagePolicy.update(stores) } }
     }
     /// "保存画面"的开关（以 Hub 为准；Hub 不可达时沿用最近一次已知的值，从未连上过时不保存）。
-    @ObservationIgnored let hostImagePolicy: HostImagePolicy
+    @ObservationIgnored let hubImagePolicy: HubImagePolicy
     /// Hub 上已保存的 API Key 的掩码。
-    private(set) var hostAPIKeys: [CloudProvider: String] = [:]
+    private(set) var hubAPIKeys: [CloudProvider: String] = [:]
     /// Hub 上已保存的向量服务 Key 的掩码。
     private(set) var embeddingKeyMasked: String?
     /// 最近一次没能写到 Hub 的设置（菜单的问题提示）。
-    private(set) var hostSettingsError: String?
-    /// 这台 Mac 的钥匙串：v0.3 在这里保存 API Key 与 ChatGPT 的登录，接管之后一次性交给 Hub（`importKeychainSecretsIntoHost`）。
+    private(set) var hubSettingsError: String?
+    /// 这台 Mac 的钥匙串：v0.3 在这里保存 API Key 与 ChatGPT 的登录，接管之后一次性交给 Hub（`importKeychainSecretsIntoHub`）。
     let keychain = KeychainStore(servicePrefix: AppModel.keychainServicePrefix)
     private(set) var chatGPTStatus: ChatGPTAccountStatus?
     private var configuration: AppConfiguration
@@ -75,10 +75,10 @@ final class AppModel {
     /// 访问授权与快捷键在这台设备的配置里（授权同步到 Hub）。
     var assistantConfiguration: AssistantConfiguration {
         var merged = configuration.assistant
-        let host = hostModelSettings?.assistant
-        merged.agent = host?.model.map { AssistantModelChoice(source: $0) }
-        merged.cloudAcknowledged = host?.cloudAcknowledged ?? false
-        merged.screenUserInput = host?.screenUserInput ?? AssistantConfiguration.default.screenUserInput
+        let hub = hubModelSettings?.assistant
+        merged.agent = hub?.model.map { AssistantModelChoice(source: $0) }
+        merged.cloudAcknowledged = hub?.cloudAcknowledged ?? false
+        merged.screenUserInput = hub?.screenUserInput ?? AssistantConfiguration.default.screenUserInput
         return merged
     }
     /// 新版本提示与 Homebrew 升级。
@@ -94,21 +94,21 @@ final class AppModel {
     /// 事后识别：省电或识别积压时推迟的窗口文字，等允许做重活时从原始缓冲补上。
     private let deferredRecognizer: DeferredRecognizer?
     /// 采集经封装 → 发件箱 → `IngestService` 交给 Hub；等待事后识别的任务也在发件箱里。
-    private let hostIngest: HostIngestPipeline?
+    private let hubIngest: HubIngestPipeline?
 
     /// 经协议读写 Hub（主窗口、隐私设置、助手面板、模型与记忆生成的设置和状态）。预览模式与初始化失败时为 nil。
-    let hostReadPath: HostReadPath?
+    let hubReadPath: HubReadPath?
     /// Hub 的数据目录：`amai-mcp` 在它下面的 `mcp-tokens` 里找外部 MCP 客户端的令牌。
-    private let hostDataDirectory: URL?
+    private let hubDataDirectory: URL?
 
-    /// 一体形态（`hostLaunch` 为 managed，缺省）：App 启动并监管包里的 amai-host（`HostSupervisor`，子进程；
+    /// 一体形态（`hubLaunch` 为 managed，缺省）：App 启动并监管包里的 amai-hub（`HubSupervisor`，子进程；
     /// docs/host-client-architecture.md §8.8）。Hub 原地接管并持有 `store/`。外部启动的 Hub（`external`）、预览模式时为 nil。
-    @ObservationIgnored private(set) var hostSupervisor: HostSupervisor?
+    @ObservationIgnored private(set) var hubSupervisor: HubSupervisor?
     /// Hub 进程的状态（菜单里的问题提示）。
-    private(set) var hostProcessPhase: HostSupervisor.Phase = .idle
+    private(set) var hubProcessPhase: HubSupervisor.Phase = .idle
     /// Hub 每次就绪之后要做一遍的同步（凭据导入、设置镜像、助手授权），失败带退避重试到成功
     ///（docs/host-client-architecture.md §8.8）。一体形态下随监管器的就绪信号；外部启动的 Hub 在启动时开始。
-    @ObservationIgnored private var hostReadySync: HostReadySync?
+    @ObservationIgnored private var hubReadySync: HubReadySync?
     private var pollTask: Task<Void, Never>?
 
     /// 开发用的隔离预览模式（`--memory-preview <目录>`）：只打开主窗口浏览合成数据。
@@ -158,7 +158,7 @@ final class AppModel {
         var coordinator: PerceptionCoordinator?
         var reader: SpoolReader?
         var deferredRecognizer: DeferredRecognizer?
-        var hostIngest: HostIngestPipeline?
+        var hubIngest: HubIngestPipeline?
         // 能否做重活（省电档时不做）。初始化失败或预览时为 nil。
         var heavyWork: (@Sendable () -> Bool)?
         var configWarning: String?
@@ -167,10 +167,10 @@ final class AppModel {
         var upgradePaths: UpgradePaths?
         let preview = Self.memoryPreviewDirectory()
         // Hub 的位置与身份。预览模式不连接、不启动任何进程。不连接：第一次调用时才连。
-        let hostSetting = preview == nil ? HostReadPathSetting.load() : nil
-        let hostReadPath = hostSetting?.makeReadPath()
-        let hostImagePolicy = HostImagePolicy()
-        let managedHost = hostSetting?.connection.launch == .managed
+        let hubSetting = preview == nil ? HubReadPathSetting.load() : nil
+        let hubReadPath = hubSetting?.makeReadPath()
+        let hubImagePolicy = HubImagePolicy()
+        let managedHub = hubSetting?.connection.launch == .managed
         do {
             if let preview {
                 // 隔离预览：不读真实配置，不创建采集、不连接 Hub、不调用任何模型。
@@ -189,7 +189,7 @@ final class AppModel {
             configWarning = loaded.error
             paths = resolved
             upgradePaths = UpgradePaths(paths: resolved, memory: config.memory.rootURL)
-            guard let hostReadPath else { throw CocoaError(.fileReadUnknown) }
+            guard let hubReadPath else { throw CocoaError(.fileReadUnknown) }
 
             let perception = try PerceptionCoordinator(paths: resolved, configuration: config.perception)
             coordinator = perception
@@ -205,12 +205,12 @@ final class AppModel {
 
             // 采集 → 封装 → 发件箱（只存已封装的内容，`<数据目录>/outbox`）→ 经 IngestService 交给 Hub。
             // Hub 下发墓碑时清掉这台设备上那段时间的原始缓冲。
-            let pipeline = try HostIngestPipeline(
-                directory: resolved.root.appendingPathComponent("outbox", isDirectory: true), client: hostReadPath.client,
-                storesImages: { [hostImagePolicy] in hostImagePolicy.storesImages },
+            let pipeline = try HubIngestPipeline(
+                directory: resolved.root.appendingPathComponent("outbox", isDirectory: true), client: hubReadPath.client,
+                storesImages: { [hubImagePolicy] in hubImagePolicy.storesImages },
                 purgeDevice: { [perception] start, end in _ = try await perception.erase(from: start, to: end) }
             )
-            hostIngest = pipeline
+            hubIngest = pipeline
             // 事后识别：文字识别同样耗电，也会用到 GPU / 神经网络引擎，与其他后台流程共用"能否做重活"的判断。
             // 按现在的窗口级排除规则已被排除的窗口不再补识别（规则改后重启生效）。
             var deferredOptions = DeferredRecognizer.Options()
@@ -231,7 +231,7 @@ final class AppModel {
                             isOwnerKnown: true, bundleId: context.bundleId, appName: context.appName, title: context.windowTitle
                         ) != .allowed
                     },
-                    // 补做识别后用同一张裁出的画面永久脱敏后交出；保存与否由发件箱按 Hub 的 `stores_images` 现定（`HostImagePolicy`）。
+                    // 补做识别后用同一张裁出的画面永久脱敏后交出；保存与否由发件箱按 Hub 的 `stores_images` 现定（`HubImagePolicy`）。
                     storesImages: true
                 ),
                 options: deferredOptions
@@ -247,16 +247,16 @@ final class AppModel {
         self.coordinator = coordinator
         self.reader = reader
         self.deferredRecognizer = deferredRecognizer
-        self.hostIngest = hostIngest
+        self.hubIngest = hubIngest
         self.configuration = config
         self.memoryRoot = config.memory.rootURL
         self.configWarning = configWarning
         self.startupError = startupError
         self.isMemoryPreview = preview != nil
         self.previewFixture = preview == nil ? nil : PreviewFixture()
-        self.hostReadPath = hostReadPath
-        self.hostImagePolicy = hostImagePolicy
-        self.hostDataDirectory = hostSetting?.dataDirectory
+        self.hubReadPath = hubReadPath
+        self.hubImagePolicy = hubImagePolicy
+        self.hubDataDirectory = hubSetting?.dataDirectory
         self.isPreparingPreview = preview != nil
         // 引导只在服务就绪时出现。
         self.showsOnboarding = preview == nil
@@ -271,16 +271,16 @@ final class AppModel {
         }
         // 先恢复异常退出残留的分段，再恢复采集，避免新分段被误当成残留处理。
         // 批次的下游是发件箱；画面总是随批次交来（只在内存里），保存与否由发件箱按 Hub 的 `stores_images` 每批现定。
-        if let coordinator, let hostIngest {
+        if let coordinator, let hubIngest {
             let shouldRecognize = heavyWork ?? { true }
             Task {
                 await coordinator.recoverInterruptedSegments()
-                await hostIngest.start()
-                await coordinator.setBatchSink(hostIngest.batches, shouldRecognize: shouldRecognize, attachesImages: true)
+                await hubIngest.start()
+                await coordinator.setBatchSink(hubIngest.batches, shouldRecognize: shouldRecognize, attachesImages: true)
                 self.restoreCaptureState()
             }
         }
-        if preview == nil, startupError == nil, let hostReadPath {
+        if preview == nil, startupError == nil, let hubReadPath {
             // 助手面板经 Hub 的 AssistantService：屏幕在这台设备上读、经过外发闸门再交出。
             let assistant = AssistantController(
                 configuration: config.assistant,
@@ -288,10 +288,10 @@ final class AppModel {
                     live: coordinator?.live,
                     openSource: { [weak self] source in self?.openMemorySource(source) },
                     openSettings: { [weak self] in self?.requestSettings(tab: .assistant) },
-                    host: HostAssistantSession(client: hostReadPath.client, device: .init(
-                        live: coordinator?.live, screenshot: Self.hostScreenshot(live: coordinator?.live)
+                    hub: HubAssistantSession(client: hubReadPath.client, device: .init(
+                        live: coordinator?.live, screenshot: Self.hubScreenshot(live: coordinator?.live)
                     )),
-                    hostAssistant: { [weak self] in self?.hostModelSettings?.assistant }
+                    hubAssistant: { [weak self] in self?.hubModelSettings?.assistant }
                 )
             )
             self.assistant = assistant
@@ -300,27 +300,27 @@ final class AppModel {
             if let coordinator {
                 Task { await coordinator.startInteractiveTracking() }
             }
-            // 这些调用要等 Hub 就绪（一体形态下 Hub 由下面的监管器启动，此刻还没起来）：交给 `HostReadySync`，
+            // 这些调用要等 Hub 就绪（一体形态下 Hub 由下面的监管器启动，此刻还没起来）：交给 `HubReadySync`，
             // 每次就绪之后做一遍、失败退避重试，不阻塞启动与采集。
-            let sync = HostReadySync(
+            let sync = HubReadySync(
                 steps: [
-                    .init(name: Self.hostSecretsStep) { [weak self] in try await self?.importKeychainSecretsIntoHost() },
-                    .init(name: Self.hostSettingsStep) { [weak self] in try await self?.loadHostSettingsMirror() },
-                    .init(name: Self.hostGrantsStep) { [weak self] in try await self?.pushAssistantGrantsToHost() },
+                    .init(name: Self.hubSecretsStep) { [weak self] in try await self?.importKeychainSecretsIntoHub() },
+                    .init(name: Self.hubSettingsStep) { [weak self] in try await self?.loadHubSettingsMirror() },
+                    .init(name: Self.hubGrantsStep) { [weak self] in try await self?.pushAssistantGrantsToHub() },
                 ],
                 report: { step, attempt, error, retryIn in
                     AmaiLog.logger("app").error(
-                        "host sync \(step, privacy: .public) failed (\(String(describing: type(of: error)), privacy: .public), attempt \(attempt)); retrying in \(Int(retryIn.rounded(.up)))s"
+                        "hub sync \(step, privacy: .public) failed (\(String(describing: type(of: error)), privacy: .public), attempt \(attempt)); retrying in \(Int(retryIn.rounded(.up)))s"
                     )
                 }
             )
-            hostReadySync = sync
+            hubReadySync = sync
             // 外部启动的 Hub 没有就绪信号：现在开始，连不上就重试。
-            if !managedHost { Task { await sync.hostReady() } }
+            if !managedHub { Task { await sync.hubReady() } }
         }
         startPolling()
-        if managedHost, startupError == nil, let paths, let layout = hostSetting?.connection.managedLayout {
-            startHostSupervisor(layout: layout, paths: paths, memory: config.memory.rootURL)
+        if managedHub, startupError == nil, let paths, let layout = hubSetting?.connection.managedLayout {
+            startHubSupervisor(layout: layout, paths: paths, memory: config.memory.rootURL)
         }
         // 预览模式不联网检查更新；`--preview-update <版本>` 只用来在预览中查看"有新版本"时的菜单栏与菜单。
         if preview == nil {
@@ -408,10 +408,10 @@ final class AppModel {
         await deferredRecognizer?.stop()
         await coordinator?.stop()
         // 排着的文字写进发件箱，上传停下（没收到结论的记录留在发件箱里，下次启动续传）。
-        await hostIngest?.stop()
+        await hubIngest?.stop()
         // 最后停 Hub（SIGTERM，等它优雅关闭）：一体形态下退出 App 即停止全部后台处理。
-        await hostReadySync?.stop()
-        await hostSupervisor?.stop()
+        await hubReadySync?.stop()
+        await hubSupervisor?.stop()
     }
 
     /// 菜单中的"更新到 vX"。Homebrew 安装的副本：确认后收尾退出，由独立的 shell 升级并重新打开；
@@ -463,59 +463,59 @@ final class AppModel {
 
     // MARK: - Hub 进程（一体形态）
 
-    private func startHostSupervisor(layout: ManagedHostLayout, paths: AmaiPaths, memory: URL) {
-        var configuration = HostSupervisor.Configuration(
+    private func startHubSupervisor(layout: ManagedHubLayout, paths: AmaiPaths, memory: URL) {
+        var configuration = HubSupervisor.Configuration(
             layout: layout, executables: .bundled(), swiftRoot: paths.root, memoryDirectory: memory,
             clientVersion: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0"
         )
-        // 发布前验证用的变体包（com.amai.app.verify 等）：Host 的凭据存在它自己的数据目录里，不进系统钥匙串。
+        // 发布前验证用的变体包（com.amai.app.verify 等）：Hub 的凭据存在它自己的数据目录里，不进系统钥匙串。
         // 开发变体（AmaiInstance.dev）用钥匙串，但前缀是自己的（com.amai.host.dev），子进程也知道自己属于哪个实例。
         let instance = AmaiInstance.current
         configuration.secretsInFile = Self.keychainServicePrefix != "com.amai.app" && instance.isOfficial
         if !instance.isOfficial {
-            configuration.hostKeyringPrefix = instance.hostKeyringPrefix
+            configuration.hubKeyringPrefix = instance.hubKeyringPrefix
             configuration.environment[AmaiInstance.environmentKey] = instance.variant.rawValue
         }
-        let supervisor = HostSupervisor(configuration: configuration) { [weak self] phase in
-            Task { @MainActor in self?.hostProcessPhaseChanged(phase) }
+        let supervisor = HubSupervisor(configuration: configuration) { [weak self] phase in
+            Task { @MainActor in self?.hubProcessPhaseChanged(phase) }
         }
-        hostSupervisor = supervisor
-        // App 被系统终止、来不及走 quit() 的收尾时：至少把 SIGTERM 发出去（Host 自己会优雅关闭）。
+        hubSupervisor = supervisor
+        // App 被系统终止、来不及走 quit() 的收尾时：至少把 SIGTERM 发出去（Hub 自己会优雅关闭）。
         NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: nil) { _ in
             supervisor.terminateNow()
         }
         Task { await supervisor.start() }
     }
 
-    private func hostProcessPhaseChanged(_ phase: HostSupervisor.Phase) {
-        hostProcessPhase = phase
+    private func hubProcessPhaseChanged(_ phase: HubSupervisor.Phase) {
+        hubProcessPhase = phase
         switch phase {
         case .running(let handshake):
-            AmaiLog.logger("app").notice("amai-host \(handshake.hostVersion, privacy: .public) is ready (protocol \(handshake.protocolVersion))")
+            AmaiLog.logger("app").notice("amai-hub \(handshake.hostVersion, privacy: .public) is ready (protocol \(handshake.protocolVersion))")
             // 每次就绪（含崩溃重启之后）：导入凭据、读设置镜像、同步助手授权，各自失败重试到成功。
-            if let hostReadySync { Task { await hostReadySync.hostReady() } }
+            if let hubReadySync { Task { await hubReadySync.hubReady() } }
         case .failed(let failure):
-            AmaiLog.logger("app").error("amai-host is not running: \(String(describing: failure), privacy: .public)")
-            if let hostReadySync { Task { await hostReadySync.hostGone() } }
+            AmaiLog.logger("app").error("amai-hub is not running: \(String(describing: failure), privacy: .public)")
+            if let hubReadySync { Task { await hubReadySync.hubGone() } }
         case .restarting(let attempt, let delay, let reason):
-            AmaiLog.logger("app").error("amai-host exited (\(reason, privacy: .public)); restart \(attempt) in \(delay)s")
-            if let hostReadySync { Task { await hostReadySync.hostGone() } }
+            AmaiLog.logger("app").error("amai-hub exited (\(reason, privacy: .public)); restart \(attempt) in \(delay)s")
+            if let hubReadySync { Task { await hubReadySync.hubGone() } }
         case .stopped:
-            if let hostReadySync { Task { await hostReadySync.hostGone() } }
+            if let hubReadySync { Task { await hubReadySync.hubGone() } }
         default:
             break
         }
     }
 
-    /// 接管之后把这台 Mac 钥匙串里的凭据（API Key、ChatGPT 的登录）交给 Host（docs/host-client-architecture.md §8.4 第 4 步）。
+    /// 接管之后把这台 Mac 钥匙串里的凭据（API Key、ChatGPT 的登录）交给 Hub（docs/host-client-architecture.md §8.4 第 4 步）。
     ///
-    /// App 读自己的钥匙串（不需要授权），经本机 socket 上 owner 的管理端点 `POST /v1/admin/secrets/import` 交给 Host；
-    /// 不让 Host 去读 App 的钥匙串条目（访问控制属于 Amai.app 的签名，会弹授权框）。Host 只填空、不覆盖自己已有的一项。
-    /// 每次接管只做一次：标记记下接管日志的提交时刻（回滚后再次接管会重新做一次）；之后 Host 上删除的 Key 不会被重新导入。
+    /// App 读自己的钥匙串（不需要授权），经本机 socket 上 owner 的管理端点 `POST /v1/admin/secrets/import` 交给 Hub；
+    /// 不让 Hub 去读 App 的钥匙串条目（访问控制属于 Amai.app 的签名，会弹授权框）。Hub 只填空、不覆盖自己已有的一项。
+    /// 每次接管只做一次：标记记下接管日志的提交时刻（回滚后再次接管会重新做一次）；之后 Hub 上删除的 Key 不会被重新导入。
     /// 本机钥匙串里的条目不删除（回滚之后 App 照常使用）。日志里只有数量。
-    /// 连不上、Host 暂时不可用时抛出（`HostReadySync` 退避重试）；没有要做的（没有接管、已经导入过）算成功。
-    private func importKeychainSecretsIntoHost() async throws {
-        guard let hostReadPath, let layout = hostSupervisor?.configuration.layout else { return }
+    /// 连不上、Hub 暂时不可用时抛出（`HubReadySync` 退避重试）；没有要做的（没有接管、已经导入过）算成功。
+    private func importKeychainSecretsIntoHub() async throws {
+        guard let hubReadPath, let layout = hubSupervisor?.configuration.layout else { return }
         let journal = layout.dataDirectory.appendingPathComponent("host-adoption.json")
         guard let data = try? Data(contentsOf: journal),
               let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
@@ -531,31 +531,31 @@ final class AppModel {
         }
         if !items.isEmpty {
             let body = try JSONSerialization.data(withJSONObject: ["items": items])
-            let response = try await hostReadPath.client.http(
+            let response = try await hubReadPath.client.http(
                 method: "POST", path: "/v1/admin/secrets/import", contentType: "application/json", body: body
             )
             guard response.status == 200 else {
-                // Host 明确拒绝（4xx）时重试也不会变：记日志，等下一次就绪再试；暂时不可用（5xx、429）时抛出、退避重试。
+                // Hub 明确拒绝（4xx）时重试也不会变：记日志，等下一次就绪再试；暂时不可用（5xx、429）时抛出、退避重试。
                 if (400..<500).contains(response.status), response.status != 408, response.status != 429 {
-                    AmaiLog.logger("app").error("secret import into the host failed: HTTP \(response.status)")
+                    AmaiLog.logger("app").error("secret import into the hub failed: HTTP \(response.status)")
                     return
                 }
-                throw HostCallError.decode(procedure: "POST /v1/admin/secrets/import", status: response.status, body: response.body)
+                throw HubCallError.decode(procedure: "POST /v1/admin/secrets/import", status: response.status, body: response.body)
             }
             let imported = ((try? JSONSerialization.jsonObject(with: response.body) as? [String: Any])?["imported"] as? [String])?.count ?? 0
-            AmaiLog.logger("app").notice("imported \(imported) of \(items.count) keychain item(s) into the host")
+            AmaiLog.logger("app").notice("imported \(imported) of \(items.count) keychain item(s) into the hub")
         }
         UserDefaults.standard.set(adoption, forKey: markerKey)
     }
 
-    /// 菜单里的 Hub 进程问题。沿用"连不上 Amai Host"，后面说明原因。
-    var hostProcessIssue: String? {
-        let unreachable = String(localized: "连不上 Amai Host。")
-        switch hostProcessPhase {
+    /// 菜单里的 Hub 进程问题。沿用"连不上 Amai Hub"，后面说明原因。
+    var hubProcessIssue: String? {
+        let unreachable = String(localized: "连不上 Amai Hub。")
+        switch hubProcessPhase {
         case .idle, .starting, .running, .stopped:
             return nil
         case .adopting:
-            return String(localized: "正在把现有的记录交给 Amai Host，完成之前暂时看不到记忆。")
+            return String(localized: "正在把现有的记录交给 Amai Hub，完成之前暂时看不到记忆。")
         case .restarting(let attempt, _, _):
             return unreachable + String(localized: "正在重新启动（第 \(attempt) 次）。")
         case .failed(let failure):
@@ -569,9 +569,9 @@ final class AppModel {
             case .legacyData:
                 return Self.legacyDataMessage
             case .incompatible(let handshake):
-                return unreachable + String(localized: "Host 的版本（\(handshake.hostVersion)）与这个 App 不兼容。")
+                return unreachable + String(localized: "Hub 的版本（\(handshake.hostVersion)）与这个 App 不兼容。")
             case .rejected:
-                return unreachable + String(localized: "Host 拒绝启动。")
+                return unreachable + String(localized: "Hub 拒绝启动。")
             }
         }
     }
@@ -581,7 +581,7 @@ final class AppModel {
 
     /// Hub 因为没迁移的 v0.2 数据拒绝启动：菜单显示说明与下载页面的入口，不记录。
     var needsLegacyMigration: Bool {
-        if case .failed(.legacyData) = hostProcessPhase { return true }
+        if case .failed(.legacyData) = hubProcessPhase { return true }
         return false
     }
 
@@ -699,9 +699,9 @@ final class AppModel {
         _ new: ConsolidationModelConfiguration, generation: Bool? = nil, confirmCloudEngine: String? = nil
     ) async -> String? {
         guard !isMemoryPreview else { return String(localized: "预览模式不能修改设置") }
-        guard let hostReadPath else { return String(localized: "连不上 Amai Host。") }
+        guard let hubReadPath else { return String(localized: "连不上 Amai Hub。") }
         do {
-            hostModelSettings = try await hostReadPath.setMemoryModel(new, generation: generation, confirmCloudEngine: confirmCloudEngine)
+            hubModelSettings = try await hubReadPath.setMemoryModel(new, generation: generation, confirmCloudEngine: confirmCloudEngine)
         } catch {
             return String(localized: "保存配置失败：\(String(describing: error))")
         }
@@ -713,12 +713,12 @@ final class AppModel {
     /// 给定的配置作为记忆生成引擎时的主体名与服务名（还没保存的选择也能问：引导里先说明发送范围再保存）。
     /// 不会发出 Hub 所在机器的模型（本机的模型服务）为 nil。主体名由 Hub 算（与 Hub 保存、授权用的是同一个）。
     func cloudEngine(for config: ConsolidationModelConfiguration) async -> (principal: String, service: String)? {
-        guard let hostReadPath, config.mode != .local else { return nil }
-        let engine: HostMemoryEngine
-        if let current = hostModelSettings, current.memoryModel == config {
+        guard let hubReadPath, config.mode != .local else { return nil }
+        let engine: HubMemoryEngine
+        if let current = hubModelSettings, current.memoryModel == config {
             engine = current.engine
         } else {
-            guard let described = try? await hostReadPath.describeMemoryEngine(config) else { return nil }
+            guard let described = try? await hubReadPath.describeMemoryEngine(config) else { return nil }
             engine = described
         }
         return engine.cloud ? (engine.principalName, config.serviceName) : nil
@@ -733,22 +733,22 @@ final class AppModel {
     }
 
     var memoryGenerationConfiguration: MemoryGenerationSettings {
-        guard let host = hostModelSettings else { return MemoryGenerationSettings() }
-        return MemoryGenerationSettings(enabled: host.memoryGenerationEnabled, confirmedCloudEngine: host.confirmedCloudEngine)
+        guard let hub = hubModelSettings else { return MemoryGenerationSettings() }
+        return MemoryGenerationSettings(enabled: hub.memoryGenerationEnabled, confirmedCloudEngine: hub.confirmedCloudEngine)
     }
 
     /// 当前的记忆模型作为记忆生成引擎时会把内容发出 Hub 所在的机器：它的主体名（确认用）与服务名（说明用）。否则为 nil。
     var memoryGenerationCloudEngine: (principal: String, service: String)? {
-        guard let host = hostModelSettings, host.engine.cloud, let model = host.memoryModel else { return nil }
-        return (host.engine.principalName, model.serviceName)
+        guard let hub = hubModelSettings, hub.engine.cloud, let model = hub.memoryModel else { return nil }
+        return (hub.engine.principalName, model.serviceName)
     }
 
     /// 保存记忆生成的开关（与确认）。授权的同步与运行的启停由 Hub 做。`confirmCloudEngine` 是用户刚确认发送范围的云端引擎的主体名。
     func applyMemoryGeneration(enabled: Bool, confirmCloudEngine: String? = nil) async -> String? {
         guard !isMemoryPreview else { return String(localized: "预览模式不能修改设置") }
-        guard let hostReadPath else { return String(localized: "连不上 Amai Host。") }
+        guard let hubReadPath else { return String(localized: "连不上 Amai Hub。") }
         do {
-            hostModelSettings = try await hostReadPath.setMemoryGeneration(enabled: enabled, confirmCloudEngine: confirmCloudEngine)
+            hubModelSettings = try await hubReadPath.setMemoryGeneration(enabled: enabled, confirmCloudEngine: confirmCloudEngine)
         } catch {
             return String(localized: "保存配置失败：\(String(describing: error))")
         }
@@ -758,9 +758,9 @@ final class AppModel {
 
     /// 用户在社交页发起：让 Hub 的记忆生成模型把已有的记忆关联到人物（ADR-0016）。成功返回 nil，否则返回给用户看的说明。
     func identifyPeople() async -> String? {
-        guard let hostReadPath else { return String(localized: "识别人物没有成功。") }
+        guard let hubReadPath else { return String(localized: "识别人物没有成功。") }
         do {
-            switch try await hostReadPath.identifyPeople() {
+            switch try await hubReadPath.identifyPeople() {
             case .completed: return nil
             case .incomplete: return String(localized: "这次识别没有做完，已经关联的部分保留着。可以再运行一次继续。")
             case .busy: return String(localized: "Amai 正在整理记忆，稍后再试。")
@@ -779,7 +779,7 @@ final class AppModel {
     /// 访问授权与快捷键保存在这台设备的配置文件里，授权同步到 Hub。返回错误说明（成功为 nil）。
     func applyAssistant(_ new: AssistantConfiguration) -> String? {
         guard let paths, !isMemoryPreview else { return String(localized: "预览模式不能修改设置") }
-        guard let hostReadPath, let current = hostModelSettings else { return String(localized: "连不上 Amai Host。") }
+        guard let hubReadPath, let current = hubModelSettings else { return String(localized: "连不上 Amai Hub。") }
         var updated = configuration
         updated.assistant.memoryAccess = new.memoryAccess
         updated.assistant.chatHotKey = new.chatHotKey
@@ -791,19 +791,19 @@ final class AppModel {
             }
             configuration = updated
         }
-        let section = HostAssistantSettings(
+        let section = HubAssistantSettings(
             model: new.agent?.source, cloudAcknowledged: new.cloudAcknowledged, screenUserInput: new.screenUserInput
         )
         let old = current.assistant
         if section.model != old.model || section.cloudAcknowledged != old.cloudAcknowledged || section.screenUserInput != old.screenUserInput {
-            hostModelSettings?.assistant = section
+            hubModelSettings?.assistant = section
             Task {
                 do {
-                    self.hostModelSettings = try await hostReadPath.setAssistant(section)
-                    self.hostSettingsError = nil
+                    self.hubModelSettings = try await hubReadPath.setAssistant(section)
+                    self.hubSettingsError = nil
                 } catch {
-                    self.hostModelSettings = current
-                    self.hostSettingsError = String(localized: "保存配置失败：\(String(describing: error))")
+                    self.hubModelSettings = current
+                    self.hubSettingsError = String(localized: "保存配置失败：\(String(describing: error))")
                 }
             }
         }
@@ -812,26 +812,26 @@ final class AppModel {
         return nil
     }
 
-    /// 让 Hub 授权表里助手（主体 `assistant`）的授权与设置一致（启动时、保存助手设置之后）。交给 `HostReadySync`：
+    /// 让 Hub 授权表里助手（主体 `assistant`）的授权与设置一致（启动时、保存助手设置之后）。交给 `HubReadySync`：
     /// 失败退避重试；Hub 不在时等下一次就绪，那时会做。同步失败时授权表保持原样，助手读不到的内容不会因此变多。
     func syncAssistantAccess() async {
         guard !isMemoryPreview else { return }
-        await hostReadySync?.rerun(Self.hostGrantsStep)
+        await hubReadySync?.rerun(Self.hubGrantsStep)
     }
 
-    /// 授权整体同步到 Hub 的授权表（一个事务，幂等）。失败时抛出，由 `HostReadySync` 重试。
-    private func pushAssistantGrantsToHost() async throws {
-        guard let hostReadPath, !isMemoryPreview else { return }
-        try await hostReadPath.syncAssistantGrants(configuration.assistant.memoryAccess)
+    /// 授权整体同步到 Hub 的授权表（一个事务，幂等）。失败时抛出，由 `HubReadySync` 重试。
+    private func pushAssistantGrantsToHub() async throws {
+        guard let hubReadPath, !isMemoryPreview else { return }
+        try await hubReadPath.syncAssistantGrants(configuration.assistant.memoryAccess)
     }
 
-    static let hostSecretsStep = "keychain-import"
-    static let hostSettingsStep = "settings-mirror"
-    static let hostGrantsStep = "assistant-grants"
+    static let hubSecretsStep = "keychain-import"
+    static let hubSettingsStep = "settings-mirror"
+    static let hubGrantsStep = "assistant-grants"
 
-    /// 经 Host 的助手要"带上屏幕"时：在这台设备上截图，并与进程内的助手一样在交出之前检查（识别文字、涂黑凭据与 L4 的行，
-    /// 前台是密码管理器时整张不发，`EgressImageScreening`）。不能发时只给一句说明，由 Host 按固定的文字告诉模型。
-    nonisolated static func hostScreenshot(live: LiveContextReader?) -> @Sendable (ScreenScope) async -> HostAssistantSession.Screenshot {
+    /// 经 Hub 的助手要"带上屏幕"时：在这台设备上截图，并与进程内的助手一样在交出之前检查（识别文字、涂黑凭据与 L4 的行，
+    /// 前台是密码管理器时整张不发，`EgressImageScreening`）。不能发时只给一句说明，由 Hub 按固定的文字告诉模型。
+    nonisolated static func hubScreenshot(live: LiveContextReader?) -> @Sendable (ScreenScope) async -> HubAssistantSession.Screenshot {
         { scope in
             guard let live else { return .init(jpeg: nil, note: "unavailable") }
             let image: ScreenImage
@@ -935,23 +935,23 @@ final class AppModel {
 
     /// 记忆语言（之后新写入或修改的记忆内容使用的语言）。以 Hub 的设置为准；连不上 Hub 时显示这台设备配置里的。
     var memoryLanguage: MemoryLanguage {
-        hostModelSettings.flatMap { MemoryLanguage(rawValue: $0.memoryLanguage) } ?? configuration.memory.language
+        hubModelSettings.flatMap { MemoryLanguage(rawValue: $0.memoryLanguage) } ?? configuration.memory.language
     }
 
     /// 切换记忆语言：写到 Hub，对之后生成的活动记录与记忆、以及下一次 Markdown 导出生效；已写入的内容不变。
     /// 界面先显示新的选择，写入失败时恢复原来的并在菜单里提示。
     func setMemoryLanguage(_ language: MemoryLanguage) -> String? {
         guard !isMemoryPreview else { return String(localized: "预览模式不能修改设置") }
-        guard let hostReadPath, let current = hostModelSettings else { return String(localized: "连不上 Amai Host。") }
+        guard let hubReadPath, let current = hubModelSettings else { return String(localized: "连不上 Amai Hub。") }
         guard language != memoryLanguage else { return nil }
-        hostModelSettings?.memoryLanguage = language.rawValue
+        hubModelSettings?.memoryLanguage = language.rawValue
         Task {
             do {
-                self.hostModelSettings = try await hostReadPath.setMemoryLanguage(language.rawValue)
-                self.hostSettingsError = nil
+                self.hubModelSettings = try await hubReadPath.setMemoryLanguage(language.rawValue)
+                self.hubSettingsError = nil
             } catch {
-                self.hostModelSettings = current
-                self.hostSettingsError = String(localized: "保存配置失败：\(String(describing: error))")
+                self.hubModelSettings = current
+                self.hubSettingsError = String(localized: "保存配置失败：\(String(describing: error))")
             }
         }
         return nil
@@ -961,9 +961,9 @@ final class AppModel {
 
     /// 在 Hub 所在的机器上、用 Hub 的凭据测试记忆模型（还没保存的 Key 随请求带过去，Hub 不保存它）。
     func testConnection(_ config: ConsolidationModelConfiguration, apiKey: String?) async -> String {
-        guard let hostReadPath else { return String(localized: "连接失败：\(String(localized: "连不上 Amai Host。"))") }
+        guard let hubReadPath else { return String(localized: "连接失败：\(String(localized: "连不上 Amai Hub。"))") }
         do {
-            switch try await hostReadPath.testConnection(config, apiKey: apiKey.flatMap { $0.isEmpty ? nil : $0 }) {
+            switch try await hubReadPath.testConnection(config, apiKey: apiKey.flatMap { $0.isEmpty ? nil : $0 }) {
             case .success(let response):
                 return String(localized: "连接成功：\(response.model)，用量 \(response.inputTokens) / \(response.outputTokens) token")
             case .failure(let error):
@@ -980,16 +980,16 @@ final class AppModel {
     // 只在这台 Mac 就是 Hub 所在的机器时可用。
 
     func refreshChatGPTStatus() async {
-        guard let hostReadPath else { return }
-        if let status = try? await hostReadPath.chatGPTAccount() { chatGPTStatus = status }
+        guard let hubReadPath else { return }
+        if let status = try? await hubReadPath.chatGPTAccount() { chatGPTStatus = status }
     }
 
     /// 浏览器登录。成功返回 nil，失败返回原因。
     func signInChatGPT() async -> String? {
-        guard let hostReadPath else { return String(localized: "连不上 Amai Host。") }
+        guard let hubReadPath else { return String(localized: "连不上 Amai Hub。") }
         defer { Task { await refreshChatGPTStatus() } }
         do {
-            chatGPTStatus = try await hostReadPath.signInChatGPT { url in
+            chatGPTStatus = try await hubReadPath.signInChatGPT { url in
                 await MainActor.run { _ = NSWorkspace.shared.open(url) }
             }
             return nil
@@ -1002,17 +1002,17 @@ final class AppModel {
 
     /// 退出登录。撤销未确认时返回提示。
     func signOutChatGPT() async -> String? {
-        guard let hostReadPath else { return String(localized: "连不上 Amai Host。") }
-        let revoked = (try? await hostReadPath.signOutChatGPT()) ?? false
+        guard let hubReadPath else { return String(localized: "连不上 Amai Hub。") }
+        let revoked = (try? await hubReadPath.signOutChatGPT()) ?? false
         await refreshChatGPTStatus()
         if let model = consolidationModel, model.mode == .chatgptPlan { _ = await applyConsolidationModel(model) }
         return revoked ? nil : String(localized: "未能确认撤销授权，请到 ChatGPT 设置中断开 Amai。本地令牌已清除。")
     }
 
     func chatGPTModels() async -> Result<[ChatGPTModel], CloudError> {
-        guard let hostReadPath else { return .failure(.network(String(localized: "连不上 Amai Host。"))) }
+        guard let hubReadPath else { return .failure(.network(String(localized: "连不上 Amai Hub。"))) }
         do {
-            return .success(try await hostReadPath.chatGPTModels())
+            return .success(try await hubReadPath.chatGPTModels())
         } catch let error as CloudError {
             return .failure(error)
         } catch {
@@ -1021,7 +1021,7 @@ final class AppModel {
     }
 
     func markChatGPTWelcomed() async {
-        try? await hostReadPath?.markChatGPTWelcomed()
+        try? await hubReadPath?.markChatGPTWelcomed()
         await refreshChatGPTStatus()
     }
 
@@ -1035,9 +1035,9 @@ final class AppModel {
 
     /// 记忆生成在 Hub 上调用 Claude Code：在 Hub 所在的机器上查找与检测。
     func claudeCodeStatus(configuredPath: String) async -> Result<ClaudeCodeStatus, CloudError> {
-        guard let hostReadPath else { return .failure(.local(String(localized: "连不上 Amai Host。"))) }
+        guard let hubReadPath else { return .failure(.local(String(localized: "连不上 Amai Hub。"))) }
         do {
-            return try await hostReadPath.detectClaudeCode(configuredPath: configuredPath)
+            return try await hubReadPath.detectClaudeCode(configuredPath: configuredPath)
         } catch {
             return .failure(.local(error.localizedDescription))
         }
@@ -1047,45 +1047,45 @@ final class AppModel {
 
     /// 已保存的 API Key 的掩码，按 Provider：Hub 凭据存储里的（只有掩码，明文不回到这台设备）。预览模式不读。
     func storedAPIKeys() async -> [CloudProvider: String] {
-        guard !isMemoryPreview, let hostReadPath else { return [:] }
-        if let keys = try? await hostReadPath.apiKeys() { hostAPIKeys = keys }
-        return hostAPIKeys
+        guard !isMemoryPreview, let hubReadPath else { return [:] }
+        if let keys = try? await hubReadPath.apiKeys() { hubAPIKeys = keys }
+        return hubAPIKeys
     }
 
     /// 是否已保存某个 Provider 的 API Key（助手设置页的说明）：最近一次读到的 Hub 的状态。
     func hasAPIKey(for provider: CloudProvider) -> Bool {
-        hostAPIKeys[provider] != nil
+        hubAPIKeys[provider] != nil
     }
 
     /// 保存 API Key：经契约存进 Hub 的凭据存储，不留在这台设备上。
     func saveAPIKey(_ key: String, for provider: CloudProvider) async throws {
-        guard let hostReadPath else { throw CocoaError(.fileWriteNoPermission) }
-        hostAPIKeys[provider] = try await hostReadPath.setAPIKey(key, for: provider)
+        guard let hubReadPath else { throw CocoaError(.fileWriteNoPermission) }
+        hubAPIKeys[provider] = try await hubReadPath.setAPIKey(key, for: provider)
     }
 
     func deleteAPIKey(for provider: CloudProvider) async {
-        try? await hostReadPath?.deleteAPIKey(for: provider)
-        hostAPIKeys[provider] = nil
+        try? await hubReadPath?.deleteAPIKey(for: provider)
+        hubAPIKeys[provider] = nil
     }
 
     // MARK: - Embedding service
 
     /// Hub 的向量服务设置。nil：还没连上 Hub。
-    var embeddingSettings: HostEmbeddingSettings? { hostModelSettings?.embedding }
+    var embeddingSettings: HubEmbeddingSettings? { hubModelSettings?.embedding }
 
     /// 保存向量服务。地址为空表示不用向量（检索只用关键词），同时删掉保存的 Key。`apiKey` 为 nil 时不动已保存的 Key。
     /// `confirmRemote`：用户刚确认了这个远程地址（被检索的内容与问题会发给它）。返回错误说明（成功为 nil）。
     func applyEmbedding(baseURL: String, model: String, apiKey: String?, confirmRemote: Bool) async -> String? {
         guard !isMemoryPreview else { return String(localized: "预览模式不能修改设置") }
-        guard let hostReadPath else { return String(localized: "连不上 Amai Host。") }
+        guard let hubReadPath else { return String(localized: "连不上 Amai Hub。") }
         do {
             if baseURL.isEmpty {
-                try await hostReadPath.deleteEmbeddingKey()
+                try await hubReadPath.deleteEmbeddingKey()
                 embeddingKeyMasked = nil
             } else if let apiKey {
-                embeddingKeyMasked = try await hostReadPath.setEmbeddingKey(apiKey)
+                embeddingKeyMasked = try await hubReadPath.setEmbeddingKey(apiKey)
             }
-            hostModelSettings = try await hostReadPath.setEmbedding(baseURL: baseURL, model: model, confirmRemote: confirmRemote)
+            hubModelSettings = try await hubReadPath.setEmbedding(baseURL: baseURL, model: model, confirmRemote: confirmRemote)
         } catch {
             return String(localized: "保存配置失败：\(String(describing: error))")
         }
@@ -1095,20 +1095,20 @@ final class AppModel {
     // MARK: - Hub settings mirror
 
     /// 重读 Hub 的设置镜像、凭据的掩码与 ChatGPT 的登录状态。读不到时保留上一次的镜像。
-    func refreshHostSettings() async {
-        try? await loadHostSettingsMirror()
+    func refreshHubSettings() async {
+        try? await loadHubSettingsMirror()
     }
 
     /// 同上；设置本身读不到时抛出（Hub 就绪之后的同步据此重试；之后每 10 秒的轮询照常刷新）。
-    private func loadHostSettingsMirror() async throws {
-        guard let hostReadPath else { return }
+    private func loadHubSettingsMirror() async throws {
+        guard let hubReadPath else { return }
         var failure: (any Error)?
-        do { hostModelSettings = try await hostReadPath.modelSettings() } catch { failure = error }
-        if let secrets = try? await hostReadPath.secrets() {
-            hostAPIKeys = secrets.providers
+        do { hubModelSettings = try await hubReadPath.modelSettings() } catch { failure = error }
+        if let secrets = try? await hubReadPath.secrets() {
+            hubAPIKeys = secrets.providers
             embeddingKeyMasked = secrets.embedding
         }
-        if let account = try? await hostReadPath.chatGPTAccount() { chatGPTStatus = account }
+        if let account = try? await hubReadPath.chatGPTAccount() { chatGPTStatus = account }
         if let failure { throw failure }
     }
 
@@ -1120,12 +1120,12 @@ final class AppModel {
     /// 升级前的备份与旧数据（`UpgradeRemnants`）是另外保留的副本，不在这里删除，由用户在设置的「高级」里处理。
     @discardableResult
     private func eraseEverything(from start: Date, to end: Date) async throws -> EraseReport {
-        guard let hostReadPath else { throw CocoaError(.fileWriteNoPermission) }
+        guard let hubReadPath else { throw CocoaError(.fileWriteNoPermission) }
         if let coordinator { _ = try await coordinator.erase(from: start, to: end) }
-        guard let hostIngest else { return try await hostReadPath.eraseRange(from: start, to: end) }
-        await hostIngest.batches.forget()
-        return try await hostIngest.uploader.erase(from: start, to: end) {
-            try await hostReadPath.eraseRange(from: start, to: end)
+        guard let hubIngest else { return try await hubReadPath.eraseRange(from: start, to: end) }
+        await hubIngest.batches.forget()
+        return try await hubIngest.uploader.erase(from: start, to: end) {
+            try await hubReadPath.eraseRange(from: start, to: end)
         }
     }
 
@@ -1149,8 +1149,8 @@ final class AppModel {
 
     /// 主窗口"屏幕记录"页的模型。连不上 Hub（启动失败）时为 nil。
     @ObservationIgnored private(set) lazy var observationBrowser: ObservationBrowserModel? = {
-        if let hostReadPath {
-            var env = ObservationBrowserEnvironment.host(hostReadPath)
+        if let hubReadPath {
+            var env = ObservationBrowserEnvironment.hub(hubReadPath)
             // 删除从这台设备开始（原始缓冲、发件箱），再到 Hub；界面显示 Hub 的删除结果。
             env.erase = { [weak self] from, to in
                 guard let self else { return EraseReport() }
@@ -1164,9 +1164,9 @@ final class AppModel {
     }()
 
     @ObservationIgnored private(set) lazy var memoryManagementEnvironment: MemoryManagementEnvironment? = {
-        if let hostReadPath {
-            var env = MemoryManagementEnvironment.host(
-                hostReadPath, isPreview: false, reservedExportDirectories: [memoryRoot],
+        if let hubReadPath {
+            var env = MemoryManagementEnvironment.hub(
+                hubReadPath, isPreview: false, reservedExportDirectories: [memoryRoot],
                 openEvidence: { [weak self] destination in self?.openEvidence(destination) }
             )
             env.recordingStatus = { [weak self] in await self?.recordingStatus() }
@@ -1198,8 +1198,8 @@ final class AppModel {
         case .running, .error, nil: isPaused = false
         }
         // 活动页显示的是 Hub 的活动：记忆生成的开关与进度取 Hub 的。暂停与否是这台设备的采集状态。
-        guard let hostReadPath, let host = try? await hostReadPath.status() else { return nil }
-        let generation = host.memoryGeneration
+        guard let hubReadPath, let hub = try? await hubReadPath.status() else { return nil }
+        let generation = hub.memoryGeneration
         return RecordingStatus(
             isPaused: isPaused, generationEnabled: generation.enabled,
             processedUntil: generation.hasProcessedUntil ? generation.processedUntil.date : nil
@@ -1208,10 +1208,10 @@ final class AppModel {
 
     /// 设置窗口"隐私"页的模型。保留期限、画面的保存方式与 MCP 令牌都在 Hub。
     @ObservationIgnored private(set) lazy var privacySettings: PrivacySettingsModel = {
-        if let hostReadPath {
-            let tokens = hostDataDirectory.map { HostMCPTokens(client: hostReadPath.client, hostDataDirectory: $0) }
-            return PrivacySettingsModel(env: .host(
-                hostReadPath, memoryEngine: { [weak self] in await self?.hostMemoryEngineKind() }, mcpTokens: tokens
+        if let hubReadPath {
+            let tokens = hubDataDirectory.map { HubMCPTokens(client: hubReadPath.client, hubDataDirectory: $0) }
+            return PrivacySettingsModel(env: .hub(
+                hubReadPath, memoryEngine: { [weak self] in await self?.hubMemoryEngineKind() }, mcpTokens: tokens
             ))
         }
         // 隔离预览：内存里的合成数据；保留期限等显示缺省配置，不能修改。
@@ -1237,10 +1237,10 @@ final class AppModel {
     }()
 
     /// Hub 的记忆生成引擎：名称用来源的标题，不显示 Hub 的主体名。
-    private func hostMemoryEngineKind() async -> MemoryEngineKind? {
-        guard let hostReadPath, let settings = try? await hostReadPath.settings() else { return nil }
+    private func hubMemoryEngineKind() async -> MemoryEngineKind? {
+        guard let hubReadPath, let settings = try? await hubReadPath.settings() else { return nil }
         guard settings.memoryEngine.cloud else { return .onDevice }
-        let config = HostModelSettings.configuration(settings.settings.memoryModel)
+        let config = HubModelSettings.configuration(settings.settings.memoryModel)
         return .cloud(name: config?.serviceName ?? settings.memoryEngine.principalName)
     }
 
@@ -1299,11 +1299,11 @@ final class AppModel {
                 }
             }
         }
-        if let hostSettingsError {
-            list.append(AppIssue(id: "host-settings", message: hostSettingsError, action: .openSettings))
+        if let hubSettingsError {
+            list.append(AppIssue(id: "host-settings", message: hubSettingsError, action: .openSettings))
         }
-        if let hostProcessIssue {
-            list.append(AppIssue(id: "host-process", message: hostProcessIssue, action: .relaunch))
+        if let hubProcessIssue {
+            list.append(AppIssue(id: "host-process", message: hubProcessIssue, action: .relaunch))
         }
         return list
     }
@@ -1348,10 +1348,10 @@ final class AppModel {
 
     /// 记忆生成的状态（在 Hub）：是否开启、引擎是否可用、整理到哪里、最近一次运行。每 10 秒最多读一次，顺带刷新设置镜像。
     private func scanMemoryGeneration() async {
-        guard let hostReadPath, Date().timeIntervalSince(lastGenerationScan) > 10 else { return }
+        guard let hubReadPath, Date().timeIntervalSince(lastGenerationScan) > 10 else { return }
         lastGenerationScan = Date()
-        await refreshHostSettings()
-        guard let status = try? await hostReadPath.memoryGenerationStatus() else { return }
+        await refreshHubSettings()
+        guard let status = try? await hubReadPath.memoryGenerationStatus() else { return }
         let engine: MemoryGenerationState.Engine = switch status.readiness {
         case .notConfigured: .notConfigured
         case .cloudNotConfirmed: .cloudNotConfirmed
@@ -1372,8 +1372,8 @@ final class AppModel {
         // 统计要数表，不必每 2 秒做一次。
         if Date().timeIntervalSince(lastObservationScan) > 30 {
             lastObservationScan = Date()
-            if let hostReadPath {
-                observationStatistics = try? await hostReadPath.statistics()
+            if let hubReadPath {
+                observationStatistics = try? await hubReadPath.statistics()
             } else if let previewFixture {
                 observationStatistics = await previewFixture.statistics()
             }

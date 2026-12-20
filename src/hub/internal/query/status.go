@@ -169,7 +169,7 @@ func decodeCursor(cursor string) (seq int64, ok bool, err error) {
 	return seq, true, nil
 }
 
-// changeKinds 把存储层的种类映射成契约的枚举。认不出的种类不发给 Client（只会出现在更新的 Host 写下的库里）。
+// changeKinds 把存储层的种类映射成契约的枚举。认不出的种类不发给 Node（只会出现在更新的 Hub 写下的库里）。
 var changeKinds = map[string]amaiv1.ChangeKind{
 	store.ChangeObservation:        amaiv1.ChangeKind_CHANGE_KIND_OBSERVATION,
 	store.ChangeObservationPrivacy: amaiv1.ChangeKind_CHANGE_KIND_OBSERVATION_PRIVACY,
@@ -240,7 +240,7 @@ const watchBatch = 1000
 
 // WatchChanges 先发一条游标之后已有的变更，之后按间隔检查变更序号，有新的变更就发。
 // 检查只读一个整数（change_state.seq），代价很小；不依赖进程内的通知，所以摄入、记忆生成或另一个进程的写入都能看到。
-// 流只是加速通道：断开后 Client 用最后的游标调用 ListChanges 补齐。
+// 流只是加速通道：断开后 Node 用最后的游标调用 ListChanges 补齐。
 func (s statusService) WatchChanges(
 	ctx context.Context, req *connect.Request[amaiv1.WatchChangesRequest], stream *connect.ServerStream[amaiv1.WatchChangesResponse],
 ) error {

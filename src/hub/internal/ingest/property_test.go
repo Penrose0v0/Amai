@@ -13,9 +13,9 @@ import (
 // 性质测试：对随机生成的"提交、重发、乱序、拆分成不同请求、中途失败后重试"的序列，
 // 存储的最终状态与按序各提交一次相同，水位正确。
 //
-// 做法：一个模拟的 Client（simClient）持有一条发件流的全部记录，按协议行事——
-// 只依据 Host 的逐条结论把记录标为完成；缺图像时上传后重发；引用的内容 Host 不认识时改为内联重发；其余的重试。
-// 同一个 Client 以两种方式各跑一遍：按序、每条一次（参照）；随机乱序、拆分、重发，并让存储随机失败（被测）。
+// 做法：一个模拟的 Node（simClient）持有一条发件流的全部记录，按协议行事——
+// 只依据 Hub 的逐条结论把记录标为完成；缺图像时上传后重发；引用的内容 Hub 不认识时改为内联重发；其余的重试。
+// 同一个 Node 以两种方式各跑一遍：按序、每条一次（参照）；随机乱序、拆分、重发，并让存储随机失败（被测）。
 
 // simRecord 是发件流里的一条记录。
 type simRecord struct {
@@ -23,7 +23,7 @@ type simRecord struct {
 	// build 生成这条记录；inline 为 true 时不用内容引用。
 	build  func(inline bool) *amaiv1.StreamRecord
 	images []*it.Image
-	// done：Host 给过结论。inline：Host 说过不认识它引用的内容。
+	// done：Hub 给过结论。inline：Hub 说过不认识它引用的内容。
 	done   bool
 	inline bool
 	final  amaiv1.RecordResult_Disposition
@@ -177,7 +177,7 @@ func (s *scenario) clone() *scenario {
 	return &out
 }
 
-// simClient 是按协议行事的 Client。
+// simClient 是按协议行事的 Node。
 type simClient struct {
 	t        *testing.T
 	h        *harness
@@ -189,7 +189,7 @@ type simClient struct {
 	requests                       int
 }
 
-// send 发出一个请求并按结果更新发件流。请求整体失败（Host 不可用）时什么都不变，之后重试。
+// send 发出一个请求并按结果更新发件流。请求整体失败（Hub 不可用）时什么都不变，之后重试。
 func (c *simClient) send(records []*simRecord) {
 	c.t.Helper()
 	wire := make([]*amaiv1.StreamRecord, len(records))
@@ -222,7 +222,7 @@ func (c *simClient) send(records []*simRecord) {
 					}
 				}
 				if !found {
-					c.t.Fatalf("seq %d: the host asked for an image this record does not reference", r.seq)
+					c.t.Fatalf("seq %d: the hub asked for an image this record does not reference", r.seq)
 				}
 			}
 			if len(result.GetUnknownContentHashes()) > 0 {
@@ -241,7 +241,7 @@ func (c *simClient) send(records []*simRecord) {
 		c.t.Fatalf("the watermark (%d) is beyond anything ever sent (%d)", ack, c.sentMax)
 	}
 	c.lastAck = ack
-	// 协议允许 Client 依据水位删除本地记录：序号不大于水位的都算完成，即使它自己的那次响应丢了。
+	// 协议允许 Node 依据水位删除本地记录：序号不大于水位的都算完成，即使它自己的那次响应丢了。
 	for _, r := range c.scenario.records {
 		if !r.done && r.seq <= ack {
 			r.done = true

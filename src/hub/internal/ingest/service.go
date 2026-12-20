@@ -1,4 +1,4 @@
-// Package ingest 实现摄入服务（amai.v1.IngestService）：把 Client 上报的已封装批次、事后识别的补写与缺口声明
+// Package ingest 实现摄入服务（amai.v1.IngestService）：把 Node 上报的已封装批次、事后识别的补写与缺口声明
 // 校验、复检并写入存储，逐条给出结论（ADR-0021）。
 //
 // 语义：
@@ -33,8 +33,8 @@ import (
 )
 
 const (
-	// DefaultClockSkewThreshold：设备时间与 Host 接收时间相差超过它时计数并记一条日志。时间本身不改写：
-	// 离线缓冲后补传的批次本来就"晚"，所以只看设备时间领先 Host 的情形与落后超过 DefaultStaleThreshold 的情形。
+	// DefaultClockSkewThreshold：设备时间与 Hub 接收时间相差超过它时计数并记一条日志。时间本身不改写：
+	// 离线缓冲后补传的批次本来就"晚"，所以只看设备时间领先 Hub 的情形与落后超过 DefaultStaleThreshold 的情形。
 	DefaultClockSkewThreshold = 5 * time.Minute
 	// DefaultStaleThreshold：批次时间比接收时间早这么久以上时计入"陈旧"（长时间离线后的补传，或设备时钟错误）。
 	DefaultStaleThreshold = 30 * 24 * time.Hour
@@ -47,7 +47,7 @@ const (
 	retryMissingBlobs  = 0
 	retryAwaitingBatch = 5
 	retryUnavailable   = 5
-	retryHostUpgrade   = 3600
+	retryHubUpgrade    = 3600
 )
 
 // Store 是摄入服务用到的存储接口（*store.Store 满足它）。测试用它注入故障。
@@ -76,9 +76,9 @@ type Options struct {
 	Now func() time.Time
 	// Logger 为 nil 时用 slog.Default()。
 	Logger *slog.Logger
-	// MinRedactionVersion：接受的最低脱敏规则版本；为 0 时取 Host 自己的版本（textrules.RedactionVersion）。
+	// MinRedactionVersion：接受的最低脱敏规则版本；为 0 时取 Hub 自己的版本（textrules.RedactionVersion）。
 	MinRedactionVersion int
-	// ConfigVersion 返回 Host 侧配置的版本号；为 nil 时恒为 0（还没有配置下发）。
+	// ConfigVersion 返回 Hub 侧配置的版本号；为 nil 时恒为 0（还没有配置下发）。
 	ConfigVersion func() int64
 	// ClockSkewThreshold、StaleThreshold：见 DefaultClockSkewThreshold、DefaultStaleThreshold。
 	ClockSkewThreshold time.Duration
@@ -91,7 +91,7 @@ type Service struct {
 	now           func() time.Time
 	log           *slog.Logger
 	minRedaction  int
-	hostL4Rules   int
+	hubL4Rules    int
 	configVersion func() int64
 	skew, stale   time.Duration
 
@@ -126,7 +126,7 @@ func New(st Store, opts Options) *Service {
 	if s.stale <= 0 {
 		s.stale = DefaultStaleThreshold
 	}
-	s.hostL4Rules, _ = l4RulesNumber(textrules.L4RulesVersion)
+	s.hubL4Rules, _ = l4RulesNumber(textrules.L4RulesVersion)
 	s.locks.held = map[string]*streamLock{}
 	return s
 }
@@ -157,7 +157,7 @@ func (c *counters) add(name string, n int64) {
 }
 
 // Counters 返回计数器的快照（名称 → 数量），供诊断使用。名称是固定的类别，例如
-// records.stored、records.rejected.<原因>、resealed（Host 复检补做的脱敏处数）、clock_skew。
+// records.stored、records.rejected.<原因>、resealed（Hub 复检补做的脱敏处数）、clock_skew。
 func (s *Service) Counters() map[string]int64 {
 	s.counters.mu.Lock()
 	defer s.counters.mu.Unlock()
@@ -330,7 +330,7 @@ func (s *Service) unavailable(ctx context.Context, err error) error {
 		return connect.NewError(connect.CodeCanceled, ctxErr)
 	}
 	s.log.Error("ingest: the store is unavailable", "error_kind", errorKind(err))
-	return connect.NewError(connect.CodeUnavailable, errors.New("the host store is temporarily unavailable"))
+	return connect.NewError(connect.CodeUnavailable, errors.New("the hub store is temporarily unavailable"))
 }
 
 // errorKind 给日志一个不含内容的错误类别。
@@ -442,19 +442,19 @@ func (s *Service) failed(ctx context.Context, ref store.StreamRef, err error, no
 				return nil, &fatal{connect.NewError(connect.CodeCanceled, ctx.Err())}
 			}
 			s.log.Error("ingest: could not conclude a rejected record", "device", ref.DeviceID, "error_kind", errorKind(concludeErr))
-			return retryLater(reasonHostUnavailable, retryUnavailable), nil
+			return retryLater(reasonHubUnavailable, retryUnavailable), nil
 		}
 		return &amaiv1.RecordResult{Disposition: amaiv1.RecordResult_DISPOSITION_REJECTED, Reason: reasonInvalidWrite}, nil
 	}
 	s.log.Error("ingest: a record could not be processed", "device", ref.DeviceID, "error_kind", errorKind(err))
-	return retryLater(reasonHostUnavailable, retryUnavailable), nil
+	return retryLater(reasonHubUnavailable, retryUnavailable), nil
 }
 
 // checkVersions 是规则版本的两条检查。
 //
-//   - 脱敏规则版本低于 Host 要求的最低版本：永久拒绝（Client 需要升级；重发同样的内容也不会被接受）。
-//   - L4 规则版本比 Host 认识的新：稍后重试（Host 需要升级）。存储层的存量重检会按 Host 的规则放开
-//     "本地检测给的 L4"，所以不能让较新的 Client 判的 L4 落到较旧的 Host 手里被放开。
+//   - 脱敏规则版本低于 Hub 要求的最低版本：永久拒绝（Node 需要升级；重发同样的内容也不会被接受）。
+//   - L4 规则版本比 Hub 认识的新：稍后重试（Hub 需要升级）。存储层的存量重检会按 Hub 的规则放开
+//     "本地检测给的 L4"，所以不能让较新的 Node 判的 L4 落到较旧的 Hub 手里被放开。
 //   - 没有声明 L4 规则版本：接受，存储层把这些内容按"没检测过"保存成 L4。
 func (s *Service) checkVersions(redactionVersion int32, l4Version string) (retry *amaiv1.RecordResult, rejected *rejection) {
 	if redactionVersion <= 0 {
@@ -468,8 +468,8 @@ func (s *Service) checkVersions(redactionVersion int32, l4Version string) (retry
 		if !ok {
 			return nil, reject(reasonL4Version)
 		}
-		if n > s.hostL4Rules {
-			return retryLater(reasonHostUpgradeRequired, retryHostUpgrade), nil
+		if n > s.hubL4Rules {
+			return retryLater(reasonHubUpgradeRequired, retryHubUpgrade), nil
 		}
 	}
 	return nil, nil
@@ -494,7 +494,7 @@ func (s *Service) processBatch(ctx context.Context, ref store.StreamRef, msg *am
 		return s.rejected(ctx, ref, rejected.reason, now)
 	}
 	if converted.resealed > 0 {
-		// Client 的封装有缺陷：内容已用脱敏后的结果入库，这里只计数上报。
+		// Node 的封装有缺陷：内容已用脱敏后的结果入库，这里只计数上报。
 		s.counters.add("resealed", int64(converted.resealed))
 		s.log.Warn("ingest: a sealed batch still contained unredacted credentials; they were redacted before storing",
 			"device", ref.DeviceID, "replacements", converted.resealed)
@@ -585,7 +585,7 @@ func (s *Service) processBatch(ctx context.Context, ref store.StreamRef, msg *am
 	return s.conclude(ctx, ref, result, now)
 }
 
-// missingImages 返回批次引用了、但 Host 上没有的图像（内容哈希，不重复）。
+// missingImages 返回批次引用了、但 Hub 上没有的图像（内容哈希，不重复）。
 // 已经有结论的面（重发的批次，图像上一次已经附上或已标为未保存）不再需要它的图像。
 func (s *Service) missingImages(images []surfaceImage, states map[string]store.ObservationIngestState) []string {
 	var missing []string
@@ -670,13 +670,13 @@ func (s *Service) attachImages(
 	return nil, nil
 }
 
-// noteClock 记下设备时间与 Host 接收时间的偏差。只计数与记日志，不改写时间：
+// noteClock 记下设备时间与 Hub 接收时间的偏差。只计数与记日志，不改写时间：
 // 墓碑按设备时间比较，与用户在界面上看到的一致（ADR-0021 的"设备时钟错误"一条）；接收时间另存在 capture.received_at。
 func (s *Service) noteClock(deviceID string, deviceTime, received time.Time) {
 	switch delta := deviceTime.Sub(received); {
 	case delta > s.skew:
 		s.counters.add("clock_skew.ahead", 1)
-		s.log.Warn("ingest: a batch is timestamped ahead of the host clock", "device", deviceID, "ahead_seconds", int64(delta.Seconds()))
+		s.log.Warn("ingest: a batch is timestamped ahead of the hub clock", "device", deviceID, "ahead_seconds", int64(delta.Seconds()))
 	case -delta > s.stale:
 		s.counters.add("clock_skew.stale", 1)
 	}
@@ -688,7 +688,7 @@ func (s *Service) processCompletion(ctx context.Context, ref store.StreamRef, ms
 	}
 	// 补写的规则版本（契约：l4_rules_version = 4、redaction_version = 5）。
 	// 没有声明 L4 规则版本的补写按"没有做过 L4 判定"处理：补上的内容按 L4 保存（与批次相同的 fail-closed 规则）。
-	// 声明了脱敏版本时与批次同样检查；只声明了 L4 版本时只检查它是否比 Host 认识的新。
+	// 声明了脱敏版本时与批次同样检查；只声明了 L4 版本时只检查它是否比 Hub 认识的新。
 	if msg.GetRedactionVersion() != 0 {
 		retry, rejected := s.checkVersions(msg.GetRedactionVersion(), msg.GetL4RulesVersion())
 		if rejected != nil {
@@ -702,8 +702,8 @@ func (s *Service) processCompletion(ctx context.Context, ref store.StreamRef, ms
 		if !ok {
 			return s.rejected(ctx, ref, reasonL4Version, now)
 		}
-		if n > s.hostL4Rules {
-			return retryLater(reasonHostUpgradeRequired, retryHostUpgrade), nil
+		if n > s.hubL4Rules {
+			return retryLater(reasonHubUpgradeRequired, retryHubUpgrade), nil
 		}
 	}
 	write, image, resealed, rejected := convertCompletion(msg, msg.GetL4RulesVersion())
@@ -808,7 +808,7 @@ func (s *Service) processGap(ctx context.Context, ref store.StreamRef, msg *amai
 
 // MARK: GetStreamState
 
-// GetStreamState 读取 Host 对某个发件流的确认状态。不存在的流、别的设备的流都返回零值（两者不可区分）。
+// GetStreamState 读取 Hub 对某个发件流的确认状态。不存在的流、别的设备的流都返回零值（两者不可区分）。
 func (s *Service) GetStreamState(ctx context.Context, req *connect.Request[amaiv1.GetStreamStateRequest]) (*connect.Response[amaiv1.GetStreamStateResponse], error) {
 	caller, err := sensorCaller(ctx)
 	if err != nil {

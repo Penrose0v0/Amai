@@ -11,7 +11,7 @@ import (
 	"github.com/Penrose0v0/Amai/src/hub/internal/store"
 )
 
-// Swift 应用 config.json 里属于 Host 的项（§8.4 第 4 步）。键名与 Swift 的 AppConfiguration 相同
+// Swift 应用 config.json 里属于 Hub 的项（§8.4 第 4 步）。键名与 Swift 的 AppConfiguration 相同
 // （Sources/Amai/ConfigStore.swift、Sources/AmaiBridge/ObservationConfiguration.swift、Sources/AmaiMemory/MemoryDirectory.swift）。
 // 属于设备的项（采集、排除规则、原始缓冲、快捷键、助手的对话模型）留在 config.json 里不动。
 type swiftConfig struct {
@@ -66,7 +66,7 @@ func (c swiftConfig) memoryRoot(home string) string {
 	return root
 }
 
-// apply 把 config.json 里属于 Host 的项写到 Host 的设置上，逐项按 Swift 的解码语义（缺字段、坏字段时的缺省值）：
+// apply 把 config.json 里属于 Hub 的项写到 Hub 的设置上，逐项按 Swift 的解码语义（缺字段、坏字段时的缺省值）：
 //
 //	consolidationModel          → 记忆模型（解码失败时 Swift 整份配置退回缺省；这里只让这一项取缺省）。原样保存：
 //	                              已移除的本机模型（`local`）读作未配置（modelconfig）
@@ -78,9 +78,9 @@ func (c swiftConfig) memoryRoot(home string) string {
 //	mcp.enabled                 → 对外 MCP 的总开关
 //	（没有对应项）              → 定时备份：关闭（v0.3.x 没有定时备份）
 //
-// 主时区：Swift 没有这一项，一直跟随系统时区；Host 的缺省（空）同样是 Host 进程的本地时区，一体形态下是同一台 Mac，所以不写。
-// exportDir 是 Host 本机定时导出 Markdown 的目录：接管后由 Host 继续往原来的记忆目录导出（§8.4"不变的东西"）。
-func (c swiftConfig) apply(settings *store.HostSettings, exportDir string) error {
+// 主时区：Swift 没有这一项，一直跟随系统时区；Hub 的缺省（空）同样是 Hub 进程的本地时区，一体形态下是同一台 Mac，所以不写。
+// exportDir 是 Hub 本机定时导出 Markdown 的目录：接管后由 Hub 继续往原来的记忆目录导出（§8.4"不变的东西"）。
+func (c swiftConfig) apply(settings *store.HubSettings, exportDir string) error {
 	settings.MemoryModel = nil
 	if len(c.ConsolidationModel) > 0 && string(c.ConsolidationModel) != "null" {
 		var parsed modelconfig.Configuration

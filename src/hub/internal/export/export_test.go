@@ -620,7 +620,7 @@ func TestExport_PreviouslyExportedFilesKeepBeingRendered(t *testing.T) {
 	if got := readFile(t, filepath.Join(root, "goals.md")); got != want {
 		t.Errorf("goals.md:\n%s", got)
 	}
-	// 不带目标标识的渲染（Client 自己落盘、没有导出过）里没有这个文件。
+	// 不带目标标识的渲染（Node 自己落盘、没有导出过）里没有这个文件。
 	if files := renderedFiles(t, e); len(files) != 0 {
 		t.Errorf("render without a target: %v", sortedPaths(files))
 	}

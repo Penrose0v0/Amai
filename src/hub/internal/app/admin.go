@@ -29,12 +29,12 @@ import (
 //	GET    /v1/admin/mcp-tokens           列出对外 MCP 的令牌（不含令牌原文）
 //	POST   /v1/admin/mcp-tokens           为一个客户端签发令牌：{"client": "<名称>"}；令牌原文只在这次响应里出现
 //	DELETE /v1/admin/mcp-tokens/{id}      吊销一个令牌（立即生效）
-//	GET    /v1/admin/host-settings        契约里还没有的 Host 设置（MCP 总开关、Host 本机的导出目录），以及定时备份的开关与目录
+//	GET    /v1/admin/host-settings        契约里还没有的 Hub 设置（MCP 总开关、Hub 本机的导出目录），以及定时备份的开关与目录
 //	PATCH  /v1/admin/host-settings        修改它们：{"mcp_enabled": true, "memory_export_directory": "/abs/path", "backup_enabled": false}
 //	POST   /v1/admin/jobs/{name}/run      立即运行一个后台任务并返回它的状态
 
-// HostSettingsView 是管理端点读写的 Host 设置。
-type HostSettingsView struct {
+// HubSettingsView 是管理端点读写的 Hub 设置。
+type HubSettingsView struct {
 	MCPEnabled            bool   `json:"mcp_enabled"`
 	MemoryExportDirectory string `json:"memory_export_directory"`
 	// BackupEnabled：定时备份是否开启（生效的取值）；BackupDirectory：启动配置里的备份目录（只读）。
@@ -43,8 +43,8 @@ type HostSettingsView struct {
 	Version         int64  `json:"version"`
 }
 
-// HostSettingsPatch 是对它们的修改；没有给出的字段不变。
-type HostSettingsPatch struct {
+// HubSettingsPatch 是对它们的修改；没有给出的字段不变。
+type HubSettingsPatch struct {
 	MCPEnabled            *bool   `json:"mcp_enabled,omitempty"`
 	MemoryExportDirectory *string `json:"memory_export_directory,omitempty"`
 	// BackupEnabled：定时备份的开关（与 SettingsService 的 backup.enabled 是同一项）。
@@ -63,7 +63,7 @@ type MCPTokenView struct {
 type IssuedMCPToken struct {
 	MCPTokenView
 	Token string `json:"token"`
-	// URL 是 `amai-host mcp --url` 的取值。
+	// URL 是 `amai-hub mcp --url` 的取值。
 	URL string `json:"url"`
 }
 
@@ -86,7 +86,7 @@ func readJSON(r *http.Request, out any) bool {
 	return json.Unmarshal(data, out) == nil
 }
 
-func (h *Host) registerAdmin(mux *http.ServeMux, s *transport.Server) {
+func (h *Hub) registerAdmin(mux *http.ServeMux, s *transport.Server) {
 	h.registerSecretImport(mux, s)
 	owner := auth.RoleOwner
 	mux.Handle("GET /v1/admin/backups", s.Admin("GET /v1/admin/backups", owner, func(*http.Request, auth.Caller) transport.AdminReply {
@@ -168,21 +168,21 @@ func (h *Host) registerAdmin(mux *http.ServeMux, s *transport.Server) {
 		if err != nil {
 			return failed(http.StatusServiceUnavailable, connect.CodeUnavailable.String())
 		}
-		return ok(h.hostSettingsView(snap))
+		return ok(h.hubSettingsView(snap))
 	}))
 	mux.Handle("PATCH /v1/admin/host-settings", s.Admin("PATCH /v1/admin/host-settings", owner, func(r *http.Request, _ auth.Caller) transport.AdminReply {
-		var patch HostSettingsPatch
+		var patch HubSettingsPatch
 		if !readJSON(r, &patch) {
 			return failed(http.StatusBadRequest, connect.CodeInvalidArgument.String())
 		}
-		snap, err := h.UpdateHostSettings(r, patch)
+		snap, err := h.UpdateHubSettings(r, patch)
 		if errors.Is(err, store.ErrInvalidSettings) {
 			return failed(http.StatusBadRequest, "invalid_settings")
 		}
 		if err != nil {
 			return failed(http.StatusServiceUnavailable, connect.CodeUnavailable.String())
 		}
-		return ok(h.hostSettingsView(snap))
+		return ok(h.hubSettingsView(snap))
 	}))
 
 	// 立即查看一次记忆生成：该跑就跑一段（与定时运行互斥），返回不含内容的结局。诊断与测试用。
@@ -212,17 +212,17 @@ func (h *Host) registerAdmin(mux *http.ServeMux, s *transport.Server) {
 	}))
 }
 
-func (h *Host) hostSettingsView(snap store.SettingsSnapshot) HostSettingsView {
-	return HostSettingsView{
+func (h *Hub) hubSettingsView(snap store.SettingsSnapshot) HubSettingsView {
+	return HubSettingsView{
 		MCPEnabled: snap.Settings.MCPEnabled(), MemoryExportDirectory: snap.Settings.MemoryExportDirectory,
 		BackupEnabled: snap.Settings.Backup.Resolve(h.backupFallback()).Enabled, BackupDirectory: h.cfg.Backup.Dir,
 		Version: snap.Version,
 	}
 }
 
-// UpdateHostSettings 修改契约里还没有的 Host 设置，并让它们立即生效（与 UpdateSettings 一样通知 Host 的其他部分）。
+// UpdateHubSettings 修改契约里还没有的 Hub 设置，并让它们立即生效（与 UpdateSettings 一样通知 Hub 的其他部分）。
 // 别人同时改了设置时重读再改（这几项与其他设置互不相干）。
-func (h *Host) UpdateHostSettings(r *http.Request, patch HostSettingsPatch) (store.SettingsSnapshot, error) {
+func (h *Hub) UpdateHubSettings(r *http.Request, patch HubSettingsPatch) (store.SettingsSnapshot, error) {
 	ctx := r.Context()
 	if patch.MemoryExportDirectory != nil && *patch.MemoryExportDirectory != "" {
 		cleaned := filepath.Clean(*patch.MemoryExportDirectory)
@@ -233,7 +233,7 @@ func (h *Host) UpdateHostSettings(r *http.Request, patch HostSettingsPatch) (sto
 		if err != nil {
 			return current, err
 		}
-		snap, err := h.Store.UpdateSettings(ctx, current.Version, func(s *store.HostSettings) error {
+		snap, err := h.Store.UpdateSettings(ctx, current.Version, func(s *store.HubSettings) error {
 			if patch.MCPEnabled != nil {
 				s.MCP = &store.MCPSettings{Enabled: *patch.MCPEnabled}
 			}

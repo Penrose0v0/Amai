@@ -7,11 +7,11 @@ import (
 	"time"
 )
 
-// 按需启动的 Host（`amai-host serve --exit-when-idle <时长>`，由 `amai-host mcp --start-host` 在 App 没有运行时起来）：
-// 本机 socket 与对外 MCP 的 socket 上一个连接都没有、并且这样持续了给定的时长之后，Host 自行退出。
+// 按需启动的 Hub（`amai-hub serve --exit-when-idle <时长>`，由 `amai-hub mcp --start-hub` 在 App 没有运行时起来）：
+// 本机 socket 与对外 MCP 的 socket 上一个连接都没有、并且这样持续了给定的时长之后，Hub 自行退出。
 //
-// 以"打开着的连接"计：MCP 转发进程（每个外部客户端一个）的 keep-alive 连接开着，Host 就一直在；最后一个转发进程退出
-// （或它的空闲连接被 Host 关掉）之后开始计时。之后再来的请求由转发进程重新把 Host 起来。
+// 以"打开着的连接"计：MCP 转发进程（每个外部客户端一个）的 keep-alive 连接开着，Hub 就一直在；最后一个转发进程退出
+// （或它的空闲连接被 Hub 关掉）之后开始计时。之后再来的请求由转发进程重新把 Hub 起来。
 
 type idleTracker struct {
 	mu      sync.Mutex
@@ -89,8 +89,8 @@ func (t *idleTracker) connState(_ net.Conn, state http.ConnState) {
 	}
 }
 
-// IdleExpired 在按需启动的 Host 空闲到期时关闭；没有设置 ExitWhenIdle 时永远不关闭。
-func (h *Host) IdleExpired() <-chan struct{} {
+// IdleExpired 在按需启动的 Hub 空闲到期时关闭；没有设置 ExitWhenIdle 时永远不关闭。
+func (h *Hub) IdleExpired() <-chan struct{} {
 	if h.idle == nil {
 		return nil
 	}

@@ -18,22 +18,22 @@ enum PanelGlass {
 
     // Drop shadow: the macOS window shadow (panel.hasShadow) — matches Spotlight.
 
-    /// A Liquid Glass card: `host` on top of the glass, inside a rounded clip
+    /// A Liquid Glass card: `hub` on top of the glass, inside a rounded clip
     /// that removes the glass's built-in drop shadow. See `GlassCardView`.
     @available(macOS 26.0, *)
-    static func glassCard(_ host: NSView) -> NSView { GlassCardView(host: host) }
+    static func glassCard(_ hub: NSView) -> NSView { GlassCardView(hub: hub) }
 }
 
 /// Hosts the whole ChatView inside one window-level Liquid Glass panel.
 ///
-/// - `host` is the glass's `contentView` (the documented use), which keeps the
-///   panel one consistent tone (glass laid merely *behind* the host sampled its
+/// - `hub` is the glass's `contentView` (the documented use), which keeps the
+///   panel one consistent tone (glass laid merely *behind* the hub sampled its
 ///   own pixels and diverged light/dark instead).
 /// - The rounded, masked layer clips away the glass's own boxy drop shadow (not
 ///   removable via `hasShadow` / `NSView.shadow` / `layer.shadowOpacity`).
 @available(macOS 26.0, *)
 final class GlassCardView: NSView {
-    init(host: NSView) {
+    init(hub: NSView) {
         super.init(frame: .zero)
 
         // Rounded clip masks away the glass's own boxy self-shadow.
@@ -46,7 +46,7 @@ final class GlassCardView: NSView {
         glass.cornerRadius = PanelGlass.cornerRadius
         glass.style = .clear
         glass.tintColor = nil
-        glass.contentView = host
+        glass.contentView = hub
         glass.translatesAutoresizingMaskIntoConstraints = false
 
         addSubview(glass)

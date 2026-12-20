@@ -5,7 +5,7 @@ import Foundation
 // 压力实验在独立的子进程里运行（docs/benchmark.md §7.7，评测方法 2）。
 //
 // 原因（docs/audits/2026-12-16-memory-footprint.md §2、§9）：压力实验只在第 1 次重复里跑，留在评测进程里的内存
-//（已释放、未归还的 malloc 内存，以及当时 HostClient 计时器的泄漏）会算进之后各次重复里概览、检索、问答等阶段的资源读数。
+//（已释放、未归还的 malloc 内存，以及当时 HubClient 计时器的泄漏）会算进之后各次重复里概览、检索、问答等阶段的资源读数。
 // 放到子进程里，资源阶段的读数只含共享场景自己的工作。
 //
 // 子进程是 `amai-bench stress-worker --request <文件> --output <文件>`：它读同一份数据集、用同样的驱动，运行
@@ -28,10 +28,10 @@ struct StressWorkerRequest: Codable {
     var items: [String]
     var scenarios: [String]?
     var incrementalSpan: TimeInterval
-    /// Host 驱动：测试构建的 amai-host 与给它的环境变量。
-    var hostBinary: String?
-    var hostEnvironment: [String: String]?
-    var hostStartTimeout: TimeInterval?
+    /// Hub 驱动：测试构建的 amai-hub 与给它的环境变量。
+    var hubBinary: String?
+    var hubEnvironment: [String: String]?
+    var hubStartTimeout: TimeInterval?
 }
 
 /// 子进程的结果：评测上下文里压力实验写下的全部内容。
@@ -58,10 +58,10 @@ public enum StressIsolation {
         case nil:
             ctx.error("压力实验没有运行：\(BenchError.noDriver)")
             return
-        case let host as HostDriver:
-            request.hostBinary = host.binary.path
-            request.hostEnvironment = host.environment
-            request.hostStartTimeout = host.startTimeout
+        case let hub as HubDriver:
+            request.hubBinary = hub.binary.path
+            request.hubEnvironment = hub.environment
+            request.hubStartTimeout = hub.startTimeout
         case let other?:
             ctx.error("压力实验没有运行：驱动 \(other.name) 不能交给子进程")
             return
@@ -110,10 +110,10 @@ public enum StressIsolation {
         options.items = Set(request.items.compactMap(EvalItem.init(rawValue:)))
         options.scenarios = request.scenarios.map(Set.init)
         options.incrementalSpan = request.incrementalSpan
-        if let binary = request.hostBinary {
-            var driver = HostDriver(binary: URL(fileURLWithPath: binary))
-            driver.environment = request.hostEnvironment ?? [:]
-            if let timeout = request.hostStartTimeout { driver.startTimeout = timeout }
+        if let binary = request.hubBinary {
+            var driver = HubDriver(binary: URL(fileURLWithPath: binary))
+            driver.environment = request.hubEnvironment ?? [:]
+            if let timeout = request.hubStartTimeout { driver.startTimeout = timeout }
             options.driver = driver
         }
         options.log = { line in print(line); fflush(stdout) }
