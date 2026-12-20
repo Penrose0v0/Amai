@@ -199,3 +199,57 @@ Precision@1 同，Recall@1 32.0% → 29.9%），K≥3 全部持平。这条检�
 - 预览里没有 Hub，向量服务一栏显示"连不上 Amai Host"。
 - `docs/release.md` 等文档里关于 `amai-inference`、`mlx.metallib` 与本地模型集成测试的段落：阶段 6。
 - 界面文字仍是"Amai Host"：阶段 5 统一改名。
+
+### 阶段 3（2026-12-20，删除 Swift 后端，`68b596c` … `56ebce5`）
+
+**改了什么**
+
+- 删除 Swift 后端：主数据库、Bridge、记忆生成、助手、隐私分类、云端客户端、内置推理与它们的评测和开发用命令行
+  （`AmaiStore`、`AmaiBridge`、`AmaiMemory*`、`AmaiAgent*`、`AmaiAssistant`、`AmaiCloud`、`AmaiPrivacy*`、`AmaiQAEval`、
+  `AmaiExtraction*`、`AmaiInference*` 等）。`Package.swift` 从 41 个 target、23 个测试 target 减到 18 个与 10 个；
+  外部依赖只剩 GRDB（只给 `AmaiHostIngest` 的发件箱）与 swift-protobuf，`Package.resolved` 从 19 个包减到 2 个
+  （MLX 系列、swift-huggingface、swift-transformers、MCP swift-sdk 等全部移除）。
+- 界面与 Hub 客户端仍要用的值类型抽到 `AmaiModels`（只依赖 `AmaiCore`）；只有后端用到的类型与辅助函数一并删除。
+  隔离预览的内存数据搬到 `AmaiPreviewStore`，界面测试改在它上面跑。
+- `amai-mcp` 只转发给 Hub（没有进程内模式）；`amai-agent-relay` 删除，打包与检查脚本随之更新。
+  `verify-bundle.sh` 新增冒烟测试：在临时 Hub 上签发令牌，`amai-mcp` 经它握手并列出只读工具。
+- Benchmark 只有 Host 驱动（`amai-bench` 不再有 `legacy`、`--driver`、`mcp-relay`、`memory17`）；QA 的 Judge 改用本机 Claude Code
+  （`ClaudeCodeJudge`，与原来的 Claude Code 客户端同样的参数）。
+- 生成跨语言参照的 Swift 程序删除，Go 侧的向量与差分数据（`spec/`、`host/internal/*/testdata`）改为冻结的参照：README 与测试
+  注释写明最后能重新生成的提交是 `171ff95`。界面的隐私等级例子（`PrivacyTopicExamples`）新增与 `spec/privacy/strings.json` 的逐字比较，
+  它与 Hub 的提示词核对的是同一份文件。
+- 原来与进程内实现比较的测试，先在 `171ff95` 上录下进程内一侧的结果（冻结的 v0.3 库、7 份 JSON 参照、入库投影），核对与 Host
+  一侧相同之后才删除后端；`verify-host-adoption.sh` 改用冻结库。
+- String Catalog 删去 484 条源码已不存在的条目（本阶段 46 条，之前阶段留下的 438 条）；保留的 964 条没有改动。
+
+**测试**
+
+- Swift 全量：598 个测试（阶段 2 是 1812 个，差额是随后端删除的测试），597 通过。失败的一项仍是 `HostReadySyncTests` 的时序测试，
+  单独运行 3 次全部通过（已知的不稳定测试，见阶段 2）。
+- Go：`go vet`（两种构建标签）通过；`go test -race ./...`、`-tags amai_testcontrol` 全部通过；`-tags amai_faultinject` 有一项失败：
+  `TestRunHost_ConcurrentUseIsSafe`。它在 `171ff95` 上同样约有一半的次数失败（10 次里 3–9 次），本阶段没有改 Go 的代码：
+  取消只在之后有调用经过检查点时才生效，8 个工作协程常在 1 毫秒的取消之前就做完了。记为已有的不稳定测试，没有在本阶段改。
+- Benchmark（Host 驱动，离线）：`20261220-222603-ps-phase3-host-offline` 对 `20261220-194353-ps-phase1-host-offline`：
+  变好 8、变差 1、持平 108。变差的是屏幕记录检索 Recall@1（29.9% → 25.7%），Hit@1/5/10 与 Recall@5/10 完全相同；同样代码的历次
+  运行这一项在 21.5%–33.4% 之间（25.7% 出现过多次），判为同分结果排序的波动。变好的是感知阶段的 CPU 与能耗（−14%）和检索阶段
+  的平均内存（−10%）。隐私硬性条件全部通过（越权访问 0/224）。
+- `verify-bundle.sh`：正式变体与开发变体的包都通过（29 项，含新的 `amai-mcp` 冒烟测试；包里只有 `Amai`、`amai-host`、`amai-mcp`）。
+- 走查（开发变体的包，内存合成数据）：主窗口完整走查中、英、日与大数据量、`flow-zh` 的流程检查各 41 项全部通过；空数据 9/19，失败的 10 项都需要已有的证据、人物或列表项，与之前基线的结果逐项相同。引导（中、英）与设置（中、日）正常。部分截图失败（`screencapture` 报 could not create image from window，同一个包重跑时 27 → 18、9 → 0），与流程检查无关，判为截图环境的偶发问题。正式安装（`com.amai.app`）的偏好设置没有变化；开发变体的已从走查前的快照恢复。
+
+**失去或变弱的覆盖**
+
+- 进程内的 `memory17`、Benchmark 的事后识别统计、MLX 的 QA Judge。
+- 读路径、Host SUT、模型条目、入库等价性改与冻结参照比较：参照不能重新生成，图像像素摘要是在 macOS 27.2.1 上录的。
+- 助手测试从空的 Hub 启动，不再覆盖"在接管的库上跑助手"。
+- `HarnessReferenceTests` 的 `direct` 场景不再比较记忆、事实性、一致性、问答与模型用量（录制时的脚本只在进程内存在），这些由
+  `HostModelItemsTests` 的冻结参照与 `ScoringTests` 覆盖；`scriptedGeneration` 不再检查"写对事实、证据落在正确的窗口"的正向情形。
+- E11 开发集不再与 Swift 的定义逐窗口比较（JSON 是唯一的定义）；经接口与直接调用的隐私分类对照删除。
+- 界面测试：读取时的授权执行改由 Hub 负责，`PreviewData` 不重现；导出的 Markdown / JSON 内容检查删除（导出由 Hub 渲染，Go 的差分测试覆盖）。
+- `HostSUTTests` 不再覆盖"Host 用不了的引擎会写下失败记录"。
+
+**遗留**
+
+- Benchmark 的基线指针仍是 `20261216-035007-baseline-hc-inprocess-r3`（进程内驱动，已不能重跑）。改成 Host 驱动的基线需要一次
+  带模型的完整运行（`--repeat 3`，约 35 分钟，经本机 Claude Code 发送合成数据），等用户决定。
+- `eval/benchmark/datasets/synthetic/legacy/` 里除 `ocr-samples.json` 外的三份数据已没有代码使用；历史运行按摘要引用它们，暂时保留。
+- 文档（阶段 6）：`docs/architecture.md` 的模块表（`AmaiModels`、`AmaiPreviewStore`）、`docs/benchmark.md` §7.5、`docs/release.md`。
