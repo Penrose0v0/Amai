@@ -1,22 +1,22 @@
 #!/usr/bin/env bash
 #
-# 观察期的一次采样（docs/switch-to-host.md「观察期」）。只读：不打开任何数据库文件，Host 的数字经它自己的状态接口取。
+# 观察期的一次采样（docs/switch-to-host.md「观察期」）。只读：不打开任何数据库文件，Hub 的数字经它自己的状态接口取。
 #
 # 每次运行往 <输出目录>/samples.jsonl 追加一行 JSON：
-#   - 进程：App、amai-host、amai-inference（按 /Applications/Amai.app 里的可执行文件路径找）的 phys_footprint（footprint，
+#   - 进程：App、Hub（`amai-hub serve`）、amai-inference（只有改名之前的包有）（按 /Applications/Amai.app 里的可执行文件路径找）的 phys_footprint（footprint，
 #     取不到时 vmmap --summary）、RSS、累计 CPU 时间、能耗（top 的 POWER 列，两次采样取第二次）；
-#   - 磁盘：数据根目录、store/、图像、发件箱、logs/、记忆目录、Amai-backups、接管备份与 Host 定时备份的占用（du）；
-#   - Host：StatusService.GetStatus（记忆生成：是否运行、最近一次的结论与错误类别、本进程的运行次数、连续失败数、待补做；
-#     隐私分类队列；设备与墓碑）与 `amai-host doctor --json`（各后台任务的运行与失败次数、存储计数、发件流积压、缺口、备份）。
+#   - 磁盘：数据根目录、store/、图像、发件箱、logs/、记忆目录、Amai-backups、接管备份与 Hub 定时备份的占用（du）；
+#   - Hub：StatusService.GetStatus（记忆生成：是否运行、最近一次的结论与错误类别、本进程的运行次数、连续失败数、待补做；
+#     隐私分类队列；设备与墓碑）与 `amai-hub doctor --json`（各后台任务的运行与失败次数、存储计数、发件流积压、缺口、备份）。
 #     doctor 每次会做一次 quick_check（耗时随库的大小增长，记在 doctor_ms 里）；--no-doctor 跳过；
 #   - 电源：pmset -g batt 的电量与电源。
-# Host 不在时只记进程与磁盘。凭据：读 <store>/local-token（Host 给本机命令行用的 owner 令牌）连本机 socket，与 amai-host doctor 相同。
+# Hub 不在时只记进程与磁盘。凭据：读 <store>/local-token（Hub 给本机命令行用的 owner 令牌）连本机 socket，与 amai-hub doctor 相同。
 #
 # 用法：
 #   scripts/switch/observe.sh [--app /Applications/Amai.app] [--support <目录>] [--out <目录>] [--no-doctor] [--home <目录>]
 #     --out 缺省 ~/Library/Application Support/Amai-observation
 #   scripts/switch/observe-report.sh [--out <目录>]     # 汇总成观察期报告的表格
-#   每小时一次：scripts/switch/com.amai.observe.plist（launchd，写好但不安装；安装方法见文件头）
+#   每小时一次：scripts/switch/com.amai.observe.plist（launchd 运行复制到输出目录的副本，安装方法见它的文件头）
 #
 set -euo pipefail
 
@@ -44,11 +44,16 @@ HOST_BIN="${APP}/Contents/MacOS/amai-hub"
 [ -x "${HOST_BIN}" ] || HOST_BIN="${APP}/Contents/MacOS/amai-host"
 mkdir -p -m 700 "${OUT}"
 
+# 第二个参数是子命令：同一个可执行文件还以 `mcp` 子命令跑外部 MCP 客户端的转发进程，Hub 本身是 `serve`。
 pid_of() {
-    local exe="$1" name
+    local exe="$1" sub="${2:-}" name
     name="$(basename "${exe}")"
     for pid in $(pgrep -x "${name}" 2>/dev/null); do
-        [ "$(ps -o comm= -p "${pid}" 2>/dev/null)" = "${exe}" ] && { echo "${pid}"; return; }
+        [ "$(ps -o comm= -p "${pid}" 2>/dev/null)" = "${exe}" ] || continue
+        if [ -n "${sub}" ]; then
+            case " $(ps -o args= -p "${pid}" 2>/dev/null | cut -c $(( ${#exe} + 1 ))-) " in *" ${sub} "*) ;; *) continue ;; esac
+        fi
+        echo "${pid}"; return
     done
     return 0
 }
@@ -81,8 +86,8 @@ power() {
 }
 
 process_json() {
-    local role="$1" exe="$2" pid
-    pid="$(pid_of "${exe}")"
+    local role="$1" exe="$2" sub="${3:-}" pid
+    pid="$(pid_of "${exe}" "${sub}")"
     if [ -z "${pid}" ]; then
         jq -n --arg r "${role}" '{role: $r, running: false}'
         return
@@ -145,7 +150,7 @@ battery="$(pmset -g batt 2>/dev/null | awk 'NR==1 { gsub(/^Now drawing from /, "
 jq -nc \
     --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
     --argjson app "$(process_json app "${APP}/Contents/MacOS/Amai")" \
-    --argjson host "$(process_json amai-host "${HOST_BIN}")" \
+    --argjson host "$(process_json amai-host "${HOST_BIN}" serve)" \
     --argjson inference "$(process_json amai-inference "${APP}/Contents/MacOS/amai-inference")" \
     --argjson disk "${disk}" --argjson status "${host_status}" --argjson doctor "${doctor}" --argjson doctor_ms "${doctor_ms}" \
     --argjson battery "${battery}" \

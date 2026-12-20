@@ -1,10 +1,15 @@
 # 实例隔离与日常实例的切换
 
-> 状态（2026-12-20）：2026-12-19 15:53 经用户同意，日常实例已切换为 `/Applications/Amai.app`（`c486d87`，`hostReadPath` 打开），
-> 处于观察期；`<仓库>/.build/Amai.app` 只作回滚副本保留。切换、回滚与观察期的做法见下文。
+> 状态（2026-12-21）：2026-12-19 15:53 经用户同意，日常实例已切换为 `/Applications/Amai.app`（`c486d87`，`hostReadPath` 打开）；
+> `<仓库>/.build/Amai.app` 只作回滚副本保留。2026-12-21 用户决定不再等这一版的观察期，下一步是换成 `refactor/project-structure`
+> 的构建（§3「升级」），之后重新开始观察期。观察任务在 2026-12-19 至 12-21 之间每次都没有运行成功（§4），那段时间只有一条样本。
 > （2026-12-17 的状态：隔离已实现，切换用的脚本已写好并用合成数据自测，日常实例当时没有切换。）
+>
+> 项目结构重构（project-structure-plan.md）之后，Host / Client 改称 Hub / Node，二进制 `amai-host` 改为 `amai-hub`，环境变量
+> `AMAI_HOST_*` 改为 `AMAI_HUB_*`，`HostConnectionSettings` 等类型随之改名。§1 是 2026-12-17 按当时的代码做的盘点，保留当时的名字；
+> 表里的持久化名称（`host.sock`、`com.amai.host.*`、`Amai Host Client`、`hostReadPath` 等）没有改。
 
-日常实例要从 `<仓库>/.build/Amai.app`（v0.3 单进程架构）改为安装在 `/Applications/Amai.app`，并打开 Host–Client 架构（`hostReadPath`，
+日常实例要从 `<仓库>/.build/Amai.app`（v0.3 单进程架构）改为安装在 `/Applications/Amai.app`，并打开 Hub–Node 架构（`hostReadPath`，
 host-client-architecture.md §8.7、§8.8）。在此之前，从仓库打包的开发版与日常实例用的是**同一个**身份：同一个包标识符、同一份数据、
 同一组钥匙串条目与 socket。本文说明怎样把两者隔开，以及切换、回滚与观察期怎么做。
 
@@ -47,8 +52,8 @@ host-client-architecture.md §8.7、§8.8）。在此之前，从仓库打包的
   只改变体不改路径时会覆盖日常实例正在运行的包。`bundle.sh` 对 `.build/Amai.app` 直接拒绝（`AMAI_ALLOW_LEGACY_APP_DIR=1` 才放行），
   并且只退出可执行文件路径就是被替换的那个包的进程。`release.sh` 打正式变体；`verify-instance.sh` 的验证包去掉变体键，沿用正式布局（在替身主目录里）。
 - **测试**：`src/node/macos/Tests/AmaiCoreTests/AmaiInstanceTests`（正式变体的 11 个名字与改动前的硬编码值逐项相同；开发变体每一项都不同、路径互不包含；解析顺序；包里的辅助程序与符号链接）、
-  `AmaiHostSupervisorTests`（正式布局的每个路径与旧值相同；开发布局全部在 `Amai-Dev/` 下、与正式布局没有交集；/tmp 退路；钥匙串前缀只在设置时传给 serve）、
-  `HostForwardingTests`（开发包里的 `amai-mcp` 用 `Amai-Dev/store` 的令牌、不认正式安装的令牌、按需 Host 带开发前缀）、Go `TestKeyringPrefix_*`。
+  `AmaiHubSupervisorTests`（正式布局的每个路径与旧值相同；开发布局全部在 `Amai-Dev/` 下、与正式布局没有交集；/tmp 退路；钥匙串前缀只在设置时传给 serve）、
+  `HubForwardingTests`（开发包里的 `amai-mcp` 用 `Amai-Dev/store` 的令牌、不认正式安装的令牌、按需 Hub 带开发前缀）、Go `TestKeyringPrefix_*`。
 
 ### 已知问题（2026-12-17 走查发现，已修复）
 
@@ -63,7 +68,7 @@ host-client-architecture.md §8.7、§8.8）。在此之前，从仓库打包的
 
 | 步骤 | 命令 | 说明 |
 |---|---|---|
-| 0 | `scripts/switch/build-official.sh` | `git worktree add --detach` 一个干净检出（仓库里 `src/node/ios-poc/` 的未提交改动会让 `release.sh` 拒绝），在里面打正式变体的 release 包并跑 `verify-bundle.sh`；输出 `dist/switch/Amai-<版本>-<提交>/Amai.app` 与 zip、`BUILD-INFO.txt`（签名身份、版本、SHA-256）。包里有 `amai-host`、`amai-inference`、`amai-mcp` |
+| 0 | `scripts/switch/build-official.sh` | `git worktree add --detach` 一个干净检出（仓库里 `src/node/ios-poc/` 的未提交改动会让 `release.sh` 拒绝），在里面打正式变体的 release 包并跑 `verify-bundle.sh`；输出 `dist/switch/Amai-<版本>-<提交>/Amai.app` 与 zip、`BUILD-INFO.txt`（签名身份、版本、SHA-256）。包里有 `amai-hub`（`c486d87` 及更早是 `amai-host` 与 `amai-inference`）与 `amai-mcp` |
 | 1 | `switch-daily.sh preflight <包>` | 只读：正式变体、签名有效、与 `.build/Amai.app` 的签名身份（Authority 与 TeamIdentifier）是否相同、`/Applications/Amai.app` 不存在、外部 MCP 配置里的客户端名 |
 | 2 | `switch-daily.sh quit` | 按路径退出旧实例，等 Host 子进程退出；列出仍在运行的旧 `amai-mcp`（进程内模式会打开主库，接管的预检会拒绝） |
 | 3 | `switch-daily.sh backup` | 调 `backup-daily.sh`，见下 |
@@ -103,17 +108,44 @@ host-client-architecture.md §8.7、§8.8）。在此之前，从仓库打包的
 （不在时用备份里 clone 的那份）。需要用户做的：停止 / 重启 tunnel-client。钥匙串里 App 的条目从未删除；Host 的 `com.amai.host.*` 条目留着无害。
 回滚之后 Host 独有的状态（设备、MCP 令牌、Host 的设置）丢弃，设置回到 `config.json`。
 
+### 升级（`/Applications/Amai.app` 已是 Hub 模式）
+
+把已切换的日常实例换成更新的安装包，数据库不动：新包的 Hub 直接打开已接管的库（不重新接管），回滚只要换回原来的包。
+前提是两个版本之间**没有新的数据库迁移**（`src/hub/internal/store/migrations/`）；有的话回滚要另行设计。`c486d87` → `refactor/project-structure` 没有。
+
+| 步骤 | 命令 | 说明 |
+|---|---|---|
+| 0 | `scripts/switch/build-official.sh` | 同上 |
+| 1 | `switch-daily.sh upgrade-preflight <包>` | 只读：正式变体、带 Hub 与 `amai-mcp`、签名有效、与已安装的包签名身份相同；列出外部客户端拉起的 `amai-hub mcp` / `amai-host mcp` 转发进程 |
+| 2 | `switch-daily.sh upgrade <包>` | 退出 `/Applications/Amai.app` → `backup-daily.sh --label pre-upgrade`（App 已退出，快照是静止的）→ 原来的包原样移进备份目录 `replaced-Amai.app` → `ditto` 安装新包 |
+| 3 | `switch-daily.sh launch` | 打开新包，等 Hub 就绪 |
+| 4 | `switch-daily.sh verify --backup <第 2 步的备份>` | 同上，另外检查运行的 `serve` 进程来自新包 |
+| 回滚 | `switch-daily.sh upgrade-rollback` | 退出新包 → 移进备份目录 → 放回 `replaced-Amai.app` → 启动。数据库、偏好与外部 MCP 配置都不动 |
+
+- 外部 MCP 配置不用改：Claude Code 与 tunnel-client 指向的 `/Applications/Amai.app/Contents/MacOS/amai-mcp` 路径不变，令牌在数据目录里。
+  已在运行的转发进程继续用旧文件（`mv` 不改 inode），新开的会话用新包；App 不在的那几分钟里它们可能按需启动一个旧的 Hub，
+  新 App 的监管进程启动时会结束它（改名之前的 `amai-host` 也认）。
+- `hostReadPath` 留在偏好里：新版本不读它，回滚到的旧版本需要它。
+- 合成数据上的演练（2026-12-21）：`c486d87` 的 `amai-host` 接管冻结的 v0.3 库（助手设为本机模型、`host.toml` 里有推理服务的配置）→
+  新的 `amai-hub` 打开它（推理服务的配置记一条"已忽略"、记忆模型保持 Claude Code、助手读作未配置、向量未配置、完整性检查通过）→
+  再用旧的 `amai-host` 打开（照常服务、数量一致、完整性检查通过）。
+
 ## 4. 观察期
 
 `observe.sh` 每次追加一行到 `~/Library/Application Support/Amai-observation/samples.jsonl`，只读、不打开数据库文件：
 
 | 测量项 | 来源 |
 |---|---|
-| App、`amai-host`、`amai-inference` 的 phys_footprint、RSS、累计 CPU 时间、能耗 | `footprint`（不行时 `vmmap --summary`）、`ps`、`top -stats power`（两次采样取第二次）；按 `/Applications/Amai.app` 里的路径找进程 |
+| App、Hub、`amai-inference`（只有 `c486d87` 及更早的包有）的 phys_footprint、RSS、累计 CPU 时间、能耗 | `footprint`（不行时 `vmmap --summary`）、`ps`、`top -stats power`（两次采样取第二次）；按 `/Applications/Amai.app` 里的路径找进程。Hub 是子命令为 `serve` 的那个进程（同一个可执行文件也以 `mcp` 子命令做外部客户端的转发）；样本里的角色名保持 `amai-host`，前后的样本可以接着比 |
 | 磁盘：根目录、`store/`、图像、主库与 WAL、发件箱、日志、记忆目录、`Amai-backups`、接管备份、定时备份 | `du -sk` |
 | 记忆生成：是否运行、最近一次的结论与错误类别、本进程的运行次数、连续失败数、待补做；隐私分类队列；设备与墓碑 | Host 的 `StatusService.GetStatus`（本机 socket，`store/local-token` 的 owner 令牌） |
-| 后台任务的运行与失败次数、存储计数、发件流积压、缺口、备份 | `amai-host doctor --json`（每次做一次 quick_check，耗时记在 `doctor_ms`；`--no-doctor` 跳过） |
+| 后台任务的运行与失败次数、存储计数、发件流积压、缺口、备份 | `amai-hub doctor --json`（每次做一次 quick_check，耗时记在 `doctor_ms`；`--no-doctor` 跳过） |
 | 电量与电源 | `pmset -g batt` |
 
-`observe-report.sh` 汇总成 Markdown 表格（总览、进程内存与 CPU、磁盘增长、每天一行）。每小时运行：`scripts/switch/com.amai.observe.plist`（launchd，文件头有安装与卸载命令；**没有安装**）。
+`observe-report.sh` 汇总成 Markdown 表格（总览、进程内存与 CPU、磁盘增长、每天一行）。每小时运行：`scripts/switch/com.amai.observe.plist`（launchd，文件头有安装与卸载命令）。
+
+launchd 运行的是复制到 `Amai-observation/observe.sh` 的副本：launchd 下的进程没有读 `~/Desktop` 的权限（TCC），2026-12-19 装上的任务直接运行仓库里的脚本，
+每次都以 126 退出（`Operation not permitted`），错误输出又指向 `/dev/null`，到 2026-12-21 才发现。现在错误输出写到 `Amai-observation/observe.err`。
+同一天还修正了找 Hub 进程的方式：之前按路径取第一个，会取到外部客户端拉起的 `amai-host mcp` 转发进程，Hub 的内存与 CPU 记成了转发进程的。
+换了新版的 `observe.sh` 之后要重新复制一次。
 设备自己的发件箱里还有多少没上传，Host 不知道；这里只记发件箱目录的大小。

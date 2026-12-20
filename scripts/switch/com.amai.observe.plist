@@ -3,13 +3,17 @@
 <!--
   观察期每小时采样一次（scripts/switch/observe.sh，docs/switch-to-host.md「观察期」）。写好但不自动安装。
 
-  安装（把 REPO 换成仓库的绝对路径；launchd 的 plist 不展开 ~ 与环境变量）：
-    sed "s|__REPO__|$PWD|g" scripts/switch/com.amai.observe.plist > ~/Library/LaunchAgents/com.amai.observe.plist
+  launchd 下的进程没有读 ~/Desktop、~/Documents 的权限（TCC，bash 报 "Operation not permitted"，退出码 126），
+  所以先把脚本复制到输出目录，launchd 运行那份副本；换了新版的 observe.sh 后重新复制。
+
+  安装（launchd 的 plist 不展开 ~ 与环境变量，下面的 sed 把 /Users/USER 换成本机的 $HOME）：
+    O="$HOME/Library/Application Support/Amai-observation"; mkdir -p -m 700 "$O"
+    install -m 755 scripts/switch/observe.sh "$O/observe.sh"
+    sed "s|/Users/USER|$HOME|g" scripts/switch/com.amai.observe.plist > ~/Library/LaunchAgents/com.amai.observe.plist
     launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.amai.observe.plist
   卸载：
     launchctl bootout gui/$(id -u)/com.amai.observe && rm ~/Library/LaunchAgents/com.amai.observe.plist
-  不想用 launchd 时，crontab 的等价写法：
-    0 * * * * /bin/bash __REPO__/scripts/switch/observe.sh >/dev/null 2>&1
+  脚本的错误输出写在输出目录的 observe.err（只有命令的报错，不含数据）。
 -->
 <plist version="1.0">
 <dict>
@@ -18,7 +22,7 @@
     <key>ProgramArguments</key>
     <array>
         <string>/bin/bash</string>
-        <string>__REPO__/scripts/switch/observe.sh</string>
+        <string>/Users/USER/Library/Application Support/Amai-observation/observe.sh</string>
     </array>
     <key>StartInterval</key>
     <integer>3600</integer>
@@ -31,6 +35,6 @@
     <key>StandardOutPath</key>
     <string>/dev/null</string>
     <key>StandardErrorPath</key>
-    <string>/dev/null</string>
+    <string>/Users/USER/Library/Application Support/Amai-observation/observe.err</string>
 </dict>
 </plist>

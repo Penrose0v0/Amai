@@ -1,7 +1,11 @@
 #!/usr/bin/env bash
 #
-# 把日常实例从 <仓库>/.build/Amai.app（进程内的 v0.3 架构）切换到 /Applications/Amai.app 并打开 Host–Client 架构（hostReadPath），
-# 以及回滚。步骤与需要人手操作的点见 docs/switch-to-host.md。
+# 日常实例的切换与升级，以及各自的回滚。步骤与需要人手操作的点见 docs/switch-to-host.md。
+#
+#   切换（一次性，2026-12-19 已完成）：从 <仓库>/.build/Amai.app（进程内的 v0.3 架构）换到 /Applications/Amai.app 并打开
+#   Hub–Node 架构（hostReadPath）。
+#   升级：/Applications/Amai.app 已是 Hub 模式时，换成更新的安装包（upgrade、upgrade-rollback）。数据库不动：新包的 Hub 照常
+#   打开已接管的库；回滚换回原来的包即可，前提是新包没有新增数据库迁移（preflight 不检查这一点，发布前要确认）。
 #
 # 每一步是一个子命令，按顺序执行；会改东西的步骤先打印要做的事，要求输入 yes（或带 --yes）。--dry-run 只打印。
 #
@@ -17,6 +21,11 @@
 #   verify        只读验证：Host 状态、数量与备份时的对照、钥匙串条目名、经 amai-mcp 的一次 MCP 调用
 #   rollback      退出新实例 → adoption rollback（reverse）→ 关闭 hostReadPath → 新包移出 /Applications → 恢复 MCP 配置 → 启动旧 App
 #
+#   upgrade-preflight <App>  只读检查：安装包是正式变体、带 amai-hub 与 amai-mcp、签名身份与已安装的 /Applications/Amai.app 相同
+#   upgrade <App>  退出 /Applications/Amai.app → 备份（标签 pre-upgrade）→ 旧包移进备份目录（replaced-Amai.app）→ 安装新包；
+#                  之后 launch、verify --backup <备份>
+#   upgrade-rollback  退出新包 → 新包移进备份目录 → 放回 replaced-Amai.app → 启动。数据库、偏好与 MCP 配置都不动
+#
 # 选项（测试与非缺省布局用）：
 #   --legacy-app <App>     旧的日常实例（缺省 <仓库>/.build/Amai.app）
 #   --apps-dir <目录>      安装位置（缺省 /Applications）
@@ -25,7 +34,8 @@
 #   --home <目录>          找 ~/.config/tunnel-client 与 ~/.claude.json 的主目录（缺省 $HOME）
 #   --tunnel-profile <名>  （缺省 amai）   --claude-project <路径>（缺省 <仓库>）   --claude-server <名>（缺省 amai）
 #   --claude-bin <路径>    claude 命令（缺省 PATH 里的 claude）
-#   --backup <目录>        rollback / verify 用的备份（缺省：Amai-backups 下最新的 pre-host-switch-*）
+#   --backup <目录>        rollback / verify / upgrade-rollback 用的备份（缺省：Amai-backups 下最新的 pre-host-switch-*，
+#                          upgrade-rollback 是最新的 pre-upgrade-*）
 #   --no-launch            rollback 结束时不启动旧 App
 #   --yes                  不逐步确认      --dry-run  只打印
 #
@@ -51,7 +61,7 @@ STEP="${1:-plan}"
 [ $# -gt 0 ] && shift
 ARG=""
 case "${STEP}" in
-    install|preflight)
+    install|preflight|upgrade|upgrade-preflight)
         if [ $# -gt 0 ] && [ "${1#--}" = "$1" ]; then ARG="$1"; shift; fi
         ;;
 esac
@@ -79,8 +89,8 @@ STORE="${SUPPORT}/store"
 LEGACY_MCP="${LEGACY_APP}/Contents/MacOS/amai-mcp"
 NEW_MCP="${NEW_APP}/Contents/MacOS/amai-mcp"
 # Hub 的程序名：amai-hub（项目结构重构阶段 5 改名；之前的包里是 amai-host）。
-NEW_HOST="${NEW_APP}/Contents/MacOS/amai-hub"
-[ -x "${NEW_HOST}" ] || NEW_HOST="${NEW_APP}/Contents/MacOS/amai-host"
+hub_of() { if [ -x "$1/Contents/MacOS/amai-hub" ]; then echo "$1/Contents/MacOS/amai-hub"; else echo "$1/Contents/MacOS/amai-host"; fi; }
+NEW_HOST="$(hub_of "${NEW_APP}")"
 TUNNEL_YAML="${HOME_DIR}/.config/tunnel-client/${TUNNEL_PROFILE}.yaml"
 CLAUDE_JSON="${HOME_DIR}/.claude.json"
 
@@ -124,7 +134,7 @@ quit_app() {
         say "✗ ${app} 30 秒内没有退出；请从菜单栏退出它，然后重新执行这一步" >&2
         exit 1
     fi
-    # Host 与推理服务随 App 退出（SIGTERM，宽限 25 秒）。
+    # Hub（以及改名之前的包里的推理服务）随 App 退出（SIGTERM，宽限 25 秒）。
     for helper in amai-hub amai-host amai-inference; do
         for _ in $(seq 60); do
             [ -z "$(pids_of "${app}/Contents/MacOS/${helper}")" ] && break
@@ -148,8 +158,49 @@ report_mcp_processes() {
     say "  没有正在运行的 ${exe}"
 }
 
+# latest_backup [标签]：Amai-backups 下这个标签最新的备份（缺省 pre-host-switch）。
 latest_backup() {
-    ls -1d "${SUPPORT%/Amai}/Amai-backups/pre-host-switch-"* 2>/dev/null | sort | tail -1
+    ls -1d "${SUPPORT%/Amai}/Amai-backups/${1:-pre-host-switch}-"* 2>/dev/null | sort | tail -1
+}
+
+# check_package <App>：正式变体、带 Hub 与 amai-mcp、签名有效。不通过时 ok=0。
+check_package() {
+    local pkg="$1" id variant
+    [ -d "${pkg}" ] || { say "✗ ${pkg} 不存在"; exit 1; }
+    id="$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "${pkg}/Contents/Info.plist")"
+    variant="$(/usr/libexec/PlistBuddy -c 'Print AmaiInstanceVariant' "${pkg}/Contents/Info.plist" 2>/dev/null || echo none)"
+    say "  安装包：${id}，变体键 ${variant}，版本 $(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "${pkg}/Contents/Info.plist")"
+    [ "${id}" = com.amai.app ] && [ "${variant}" = none ] || { say "✗ 安装包不是正式变体"; ok=0; }
+    [ -x "$(hub_of "${pkg}")" ] || { say "✗ 安装包里没有 amai-hub"; ok=0; }
+    [ -x "${pkg}/Contents/MacOS/amai-mcp" ] || { say "✗ 安装包里没有 amai-mcp"; ok=0; }
+    codesign --verify --strict "${pkg}" 2>/dev/null || { say "✗ 安装包的签名无效"; ok=0; }
+}
+
+# compare_signing <正在用的 App> <安装包>：TCC 与钥匙串的授权按签名身份判断。
+compare_signing() {
+    local a b
+    a="$(codesign -dv "$1" 2>&1 | grep -E '^(Authority|TeamIdentifier)=' | head -2 | tr '\n' ' ')"
+    b="$(codesign -dv "$2" 2>&1 | grep -E '^(Authority|TeamIdentifier)=' | head -2 | tr '\n' ' ')"
+    say "  日常实例的签名：${a}"
+    say "  安装包的签名：  ${b}"
+    if [ "${a}" = "${b}" ] && ! printf '%s' "${a}" | grep -q 'TeamIdentifier=not set'; then
+        say "  ✓ 签名身份相同：屏幕录制、辅助功能与钥匙串的授权预计沿用"
+    else
+        say "  ⚠︎ 签名身份不同（或没有团队 ID）：换包后需要重新授权屏幕录制与辅助功能，钥匙串可能弹框"
+    fi
+}
+
+# 外部客户端经 amai-mcp 拉起的转发进程（`amai-hub mcp` / `amai-host mcp`）。Hub 模式下它们不打开数据库，换包时不必结束：
+# 已在运行的照常用旧文件（mv 不改 inode），新开的会话用新包。App 不在的那段时间里，它们可能按需启动一个 Hub，
+# 新 App 的监管进程启动时会结束它（改名之前的 amai-host 也认）。
+list_forwarders() {
+    local app="$1" found=0
+    for name in amai-hub amai-host; do
+        for pid in $(pids_of "${app}/Contents/MacOS/${name}"); do
+            case " $(ps -o args= -p "${pid}") " in *" mcp "*) found=1; say "  转发进程 pid ${pid}（${name} mcp，父进程 $(ps -o ppid= -p "${pid}" | tr -d ' ')）" ;; esac
+        done
+    done
+    [ "${found}" = 1 ] && say "  （它们不需要结束；新开的 MCP 会话才会用新包）" || true
 }
 
 # tunnel-client profile 里经 amai-mcp 启动的客户端名（--client <名>）。
@@ -178,6 +229,14 @@ step_plan() {
   8. $0 mcp-config                                     # 之后重启 tunnel-client
   9. $0 verify
 回滚：$0 rollback
+
+升级（/Applications/Amai.app 已是 Hub 模式）：
+  0. scripts/switch/build-official.sh
+  1. $0 upgrade-preflight <安装包>
+  2. $0 upgrade <安装包>                                # 退出、备份、换包
+  3. $0 launch
+  4. $0 verify --backup <第 2 步的备份>
+回滚：$0 upgrade-rollback
 EOF
 }
 
@@ -185,28 +244,8 @@ step_preflight() {
     local pkg="${ARG:-}" ok=1
     say "→ preflight"
     if [ -n "${pkg}" ]; then
-        [ -d "${pkg}" ] || { say "✗ ${pkg} 不存在"; exit 1; }
-        local id variant
-        id="$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "${pkg}/Contents/Info.plist")"
-        variant="$(/usr/libexec/PlistBuddy -c 'Print AmaiInstanceVariant' "${pkg}/Contents/Info.plist" 2>/dev/null || echo none)"
-        say "  安装包：${id}，变体键 ${variant}，版本 $(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "${pkg}/Contents/Info.plist")"
-        [ "${id}" = com.amai.app ] && [ "${variant}" = none ] || { say "✗ 安装包不是正式变体"; ok=0; }
-        for helper in amai-host amai-inference amai-mcp; do
-            [ -x "${pkg}/Contents/MacOS/${helper}" ] || { say "✗ 安装包里没有 ${helper}"; ok=0; }
-        done
-        codesign --verify --strict "${pkg}" 2>/dev/null || { say "✗ 安装包的签名无效"; ok=0; }
-        if [ -d "${LEGACY_APP}" ]; then
-            local a b
-            a="$(codesign -dv "${LEGACY_APP}" 2>&1 | grep -E '^(Authority|TeamIdentifier)=' | head -2 | tr '\n' ' ')"
-            b="$(codesign -dv "${pkg}" 2>&1 | grep -E '^(Authority|TeamIdentifier)=' | head -2 | tr '\n' ' ')"
-            say "  日常实例的签名：${a}"
-            say "  安装包的签名：  ${b}"
-            if [ "${a}" = "${b}" ] && ! printf '%s' "${a}" | grep -q 'TeamIdentifier=not set'; then
-                say "  ✓ 签名身份相同：屏幕录制、辅助功能与钥匙串的授权预计沿用"
-            else
-                say "  ⚠︎ 签名身份不同（或没有团队 ID）：切换后需要重新授权屏幕录制与辅助功能，钥匙串可能弹框"
-            fi
-        fi
+        check_package "${pkg}"
+        [ -d "${LEGACY_APP}" ] && compare_signing "${LEGACY_APP}" "${pkg}"
     else
         say "  （没有给出安装包：preflight <安装包> 会核对它）"
     fi
@@ -330,8 +369,12 @@ step_mcp_config() {
 step_verify() {
     say "→ verify（只读）"
     local bk="${BACKUP:-$(latest_backup)}" fail=0
-    say "  App：$(pids_of "${NEW_APP}/Contents/MacOS/Amai" | head -1 | sed 's/^/pid /')；Host：$(pids_of "${NEW_HOST}" | head -1 | sed 's/^/pid /')"
-    say "  hostReadPath = $(defaults read "${DOMAIN}" hostReadPath 2>/dev/null || echo '?')"
+    say "  App：$(pids_of "${NEW_APP}/Contents/MacOS/Amai" | head -1 | sed 's/^/pid /')"
+    local serve=""
+    for pid in $(pids_of "${NEW_HOST}"); do
+        case " $(ps -o args= -p "${pid}") " in *" serve "*) serve="${pid}" ;; esac
+    done
+    if [ -n "${serve}" ]; then say "  Hub：pid ${serve}（${NEW_HOST} serve）"; else say "  ✗ 没有从 ${NEW_HOST} 运行的 Hub"; fail=1; fi
     "${NEW_HOST}" adoption status --data-dir "${STORE}" 2>/dev/null | sed 's/^/  /' || true
     local status
     if status="$("${NEW_HOST}" doctor --json --data-dir "${STORE}" 2>/dev/null)"; then
@@ -345,7 +388,7 @@ step_verify() {
         fi
         printf '%s' "${status}" | jq -r '.jobs[] | "  任务 \(.name)：\(.runs) 次，失败 \(.failures)，最近 \(.last_result // "-")"'
     else
-        say "  ✗ amai-host doctor 连不上 Host"; fail=1
+        say "  ✗ $(basename "${NEW_HOST}") doctor 连不上 Hub"; fail=1
     fi
     if [ -n "${bk}" ] && [ -f "${bk}/keychain-inventory.tsv" ]; then
         local now; now="$(mktemp)"
@@ -423,6 +466,61 @@ step_rollback() {
     fi
 }
 
+step_upgrade_preflight() {
+    local pkg="${ARG:?upgrade-preflight needs the package (.app)}" ok=1
+    say "→ upgrade-preflight"
+    check_package "${pkg}"
+    [ -d "${NEW_APP}" ] || { say "✗ ${NEW_APP} 不存在（第一次切换用 preflight / install）"; exit 1; }
+    say "  已安装：${NEW_APP}（$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "${NEW_APP}/Contents/Info.plist")，Hub：$(basename "${NEW_HOST}")）"
+    compare_signing "${NEW_APP}" "${pkg}"
+    [ -f "${STORE}/host-adoption.json" ] || [ -f "${STORE}/host.json" ] || say "  ⚠︎ ${STORE} 里没有 Hub 的运行文件：已安装的 App 可能还不是 Hub 模式"
+    list_forwarders "${NEW_APP}"
+    [ "${ok}" = 1 ] || exit 1
+    say "✓ upgrade-preflight"
+}
+
+step_upgrade() {
+    local pkg="${ARG:?upgrade needs the package (.app)}" ok=1
+    check_package "${pkg}"
+    [ "${ok}" = 1 ] || exit 1
+    [ -d "${NEW_APP}" ] || { say "✗ ${NEW_APP} 不存在"; exit 1; }
+    confirm "→ 退出 ${NEW_APP} → 备份（pre-upgrade）→ 旧包移进备份目录 → 安装 ${pkg}"
+    quit_app "${NEW_APP}"
+    list_forwarders "${NEW_APP}"
+    local args=(--support "${SUPPORT}" --app "${NEW_APP}" --defaults-domain "${DOMAIN}" --home "${HOME_DIR}" --label pre-upgrade
+        --tunnel-profile "${TUNNEL_PROFILE}" --claude-project "${CLAUDE_PROJECT}" --claude-server "${CLAUDE_SERVER}"
+        --dest-root "${SUPPORT%/Amai}/Amai-backups")
+    [ "${DRY_RUN}" = 1 ] && args+=(--dry-run)
+    "${HERE}/backup-daily.sh" "${args[@]}"
+    local bk; bk="$(latest_backup pre-upgrade)"
+    if [ "${DRY_RUN}" = 1 ]; then say "  (dry-run) mv ${NEW_APP} <备份>/replaced-Amai.app；ditto ${pkg} ${NEW_APP}"; return 0; fi
+    [ -n "${bk}" ] && [ -d "${bk}" ] || { say "✗ 没有找到刚才的备份"; exit 1; }
+    # 原样移走（同一个卷上 mv 不复制），回滚时放回的就是原来的包。
+    mv "${NEW_APP}" "${bk}/replaced-Amai.app"
+    ditto "${pkg}" "${NEW_APP}"
+    codesign --verify --strict "${NEW_APP}"
+    say "✓ 已换包；原来的包在 ${bk}/replaced-Amai.app"
+    say "  下一步：$0 launch，然后 $0 verify --backup \"${bk}\""
+}
+
+step_upgrade_rollback() {
+    local bk="${BACKUP:-$(latest_backup pre-upgrade)}"
+    [ -n "${bk}" ] && [ -d "${bk}/replaced-Amai.app" ] || { say "✗ 备份 ${bk:-（没有找到）} 里没有 replaced-Amai.app"; exit 1; }
+    confirm "→ upgrade-rollback：退出 ${NEW_APP} → 移进 ${bk} → 放回 ${bk}/replaced-Amai.app → 启动（数据库、偏好与 MCP 配置不动）"
+    quit_app "${NEW_APP}"
+    if [ -d "${NEW_APP}" ]; then
+        run mv "${NEW_APP}" "${bk}/rolled-back-$(date +%Y%m%d-%H%M%S)-Amai.app"
+    fi
+    run mv "${bk}/replaced-Amai.app" "${NEW_APP}"
+    [ "${DRY_RUN}" = 1 ] || codesign --verify --strict "${NEW_APP}"
+    if [ "${LAUNCH_AFTER_ROLLBACK}" = 1 ]; then
+        run open "${NEW_APP}"
+        say "✓ 已换回原来的包并启动"
+    else
+        say "✓ 已换回原来的包（没有启动）"
+    fi
+}
+
 case "${STEP}" in
     plan) step_plan ;;
     preflight) step_preflight ;;
@@ -435,5 +533,8 @@ case "${STEP}" in
     mcp-config) step_mcp_config ;;
     verify) step_verify ;;
     rollback) step_rollback ;;
-    *) echo "unknown step ${STEP}" >&2; sed -n '2,32p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+    upgrade-preflight) step_upgrade_preflight ;;
+    upgrade) step_upgrade ;;
+    upgrade-rollback) step_upgrade_rollback ;;
+    *) echo "unknown step ${STEP}" >&2; sed -n '2,42p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac

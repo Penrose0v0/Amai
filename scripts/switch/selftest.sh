@@ -5,7 +5,8 @@
 #   - backup-daily.sh：WAL 模式的合成主数据库在"写入方开着"时做 .backup、图像与记忆目录 clone、偏好、外部 MCP 配置的副本、
 #     钥匙串核对（用一个不存在的前缀，不查询任何真实条目）、SHA256SUMS 可校验、源数据没有被改动；
 #   - switch-daily.sh：plan、preflight、enable-host（临时的偏好域）、mcp-config（claude 命令换成记录参数的替身）、rollback；
-#   - observe.sh / observe-report.sh：没有 Host 时也能写出一行并汇总。
+#     upgrade-preflight、upgrade、upgrade-rollback（ad-hoc 签名的假包）；
+#   - observe.sh / observe-report.sh：没有 Hub 的状态接口时也能写出一行并汇总；同一个可执行文件的 `mcp` 转发进程不被当成 Hub。
 #
 # 不读写 ~/Library/Application Support/Amai、真实的 ~/.claude.json 与 ~/.config/tunnel-client，不启动任何 Amai。
 #
@@ -138,19 +139,47 @@ cmp -s "${H}/.config/tunnel-client/amai.yaml" "${B}/external/tunnel-client-amai.
 grep -qF "mcp add-json amai {\"type\":\"stdio\",\"command\":\"${LEGACY}/Contents/MacOS/amai-mcp\"" "${SANDBOX}/claude-calls" || fail "claude entry not restored"
 pass "switch-daily.sh rollback turns the switch off, moves the new app aside and restores the MCP configuration"
 
-# 6. 观察
-# 冒充 amai-host 的进程（/bin/sleep 的副本，放在假的包里）：按可执行文件路径找到它、量出内存与 CPU。
+# 6. 升级：已安装的是改名之前的 Hub 模式包（amai-host），换成带 amai-hub 的新包，再换回来。
+fake_app() {
+    local app="$1"; shift
+    mkdir -p "${app}/Contents/MacOS"
+    cp "${HERE}/../../src/node/macos/Resources/Info.plist" "${app}/Contents/Info.plist"
+    for exe in Amai "$@"; do printf '#!/bin/sh\nexit 0\n' > "${app}/Contents/MacOS/${exe}"; chmod +x "${app}/Contents/MacOS/${exe}"; done
+    codesign --force --deep --sign - "${app}" 2>/dev/null
+}
+fake_app "${APPS}/Amai.app" amai-host amai-mcp amai-inference
+fake_app "${SANDBOX}/package/Amai.app" amai-hub amai-mcp
+"${SW[@]}" upgrade-preflight "${SANDBOX}/package/Amai.app" "${COMMON[@]}" >/dev/null || fail "upgrade-preflight"
+fake_app "${SANDBOX}/bad/Amai.app" amai-mcp
+"${SW[@]}" upgrade-preflight "${SANDBOX}/bad/Amai.app" "${COMMON[@]}" >/dev/null 2>&1 && fail "upgrade-preflight accepted a package without a Hub"
+"${SW[@]}" upgrade "${SANDBOX}/package/Amai.app" "${COMMON[@]}" --yes >/dev/null
+U="$(ls -1d "${H}/Library/Application Support/Amai-backups/pre-upgrade-"* | tail -1)"
+[ -x "${APPS}/Amai.app/Contents/MacOS/amai-hub" ] || fail "upgrade did not install the new package"
+[ -x "${U}/replaced-Amai.app/Contents/MacOS/amai-host" ] || fail "upgrade did not keep the replaced package in the backup"
+[ -f "${U}/support/store/amai.sqlite" ] && (cd "${U}" && shasum -a 256 -c SHA256SUMS --quiet) || fail "upgrade backup"
+codesign --verify --strict "${APPS}/Amai.app" || fail "installed package does not verify"
+"${SW[@]}" upgrade-rollback "${COMMON[@]}" --no-launch --yes >/dev/null
+[ -x "${APPS}/Amai.app/Contents/MacOS/amai-host" ] && [ ! -e "${APPS}/Amai.app/Contents/MacOS/amai-hub" ] || fail "upgrade-rollback did not put the replaced package back"
+ls -d "${U}"/rolled-back-*-Amai.app >/dev/null || fail "upgrade-rollback did not move the new package into the backup"
+pass "switch-daily.sh upgrade-preflight / upgrade / upgrade-rollback"
+
+# 7. 观察
+# 冒充 Hub 的进程（/bin/bash 的副本，放在假的包里，`-c` 后面跟非 exec 的命令，进程一直是这个副本）：
+# 一个是 `amai-hub mcp`（外部客户端的转发进程），一个是 `amai-hub serve`；只有后者算 Hub，按路径与子命令找到它、量出内存与 CPU。
 OBS="${SANDBOX}/observation"
 OBS_APP="${SANDBOX}/ObservedApps/Amai.app"
 mkdir -p "${OBS_APP}/Contents/MacOS"
-cp /bin/sleep "${OBS_APP}/Contents/MacOS/amai-host"
+cp /bin/bash "${OBS_APP}/Contents/MacOS/amai-hub"
 # 复制出来的系统程序要重新签名（ad-hoc）才能启动。
-codesign --force --sign - "${OBS_APP}/Contents/MacOS/amai-host" 2>/dev/null
-"${OBS_APP}/Contents/MacOS/amai-host" 30 &
+codesign --force --sign - "${OBS_APP}/Contents/MacOS/amai-hub" 2>/dev/null
+"${OBS_APP}/Contents/MacOS/amai-hub" -c 'sleep 30; :' mcp &
+FAKE_FORWARDER=$!
+sleep 0.5
+"${OBS_APP}/Contents/MacOS/amai-hub" -c 'sleep 30; :' serve &
 FAKE_HOST=$!
 "${HERE}/observe.sh" --app "${OBS_APP}" --support "${SUP}" --home "${H}" --out "${OBS}" >/dev/null
 "${HERE}/observe.sh" --app "${OBS_APP}" --support "${SUP}" --home "${H}" --out "${OBS}" >/dev/null
-kill "${FAKE_HOST}" 2>/dev/null || true
+kill "${FAKE_HOST}" "${FAKE_FORWARDER}" 2>/dev/null || true; wait "${FAKE_HOST}" "${FAKE_FORWARDER}" 2>/dev/null || true
 [ "$(wc -l < "${OBS}/samples.jsonl" | tr -d ' ')" = 2 ] || fail "observe.sh did not append"
 jq -e '.disk.store_kb > 0 and .disk.memory_kb != null and (.processes | length) == 3 and .host_status == null' "${OBS}/samples.jsonl" >/dev/null || fail "observe.sh sample"
 jq -e --argjson pid "${FAKE_HOST}" '.processes[] | select(.role == "amai-host") | .running and .pid == $pid and .phys_footprint > 0 and .cpu_seconds != null' \
