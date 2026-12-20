@@ -3,8 +3,7 @@ import enum AmaiCore.MemoryLanguage
 import enum AmaiCore.PrivacyBasis
 import enum AmaiCore.PrivacyLevel
 import struct AmaiCore.PrivacyVerdict
-import AmaiMemoryMigration
-import AmaiStore
+import AmaiModels
 import Foundation
 
 // MARK: - 与 App 之间的接口
@@ -81,100 +80,6 @@ public struct MemoryManagementEnvironment: Sendable {
 
     /// 人物（ADR-0016）的读写。为 nil 时社交分类按小节显示，记忆详情里没有"相关人物"。
     public var people: PeopleEnvironment? = nil
-
-    /// 真实实现：包一层主数据库。
-    /// - Parameters:
-    ///   - markdownLanguage: Markdown 导出的标题与小节用哪种语言写出（与记忆语言设置相同）。
-    ///   - timeZone: daily 文件按哪个时区分日。
-    ///   - reservedExportDirectories: Amai 的记忆目录。
-    public static func database(
-        _ database: AmaiDatabase, isPreview: Bool, markdownLanguage: MemoryLanguage, timeZone: TimeZone = .current,
-        reservedExportDirectories: [URL] = [], openEvidence: (@MainActor @Sendable (EvidenceDestination) -> Void)? = nil
-    ) -> MemoryManagementEnvironment {
-        var env = MemoryManagementEnvironment(
-            isPreview: isPreview,
-            searchMemories: { try await database.searchMemories($0, as: .owner) },
-            memory: { try await database.memory(id: $0, as: .owner) },
-            createMemory: { try await database.createMemory($0, by: .user) },
-            updateMemory: { id, change in try await database.updateMemory(id: id, change, by: .user) },
-            confirmMemory: { try await database.confirmMemory(id: $0) },
-            retireMemory: { try await database.retireMemory(id: $0, by: .user) },
-            deleteMemory: { try await database.deleteMemory(id: $0, by: .user) },
-            setMemoryPrivacy: { id, level in try await database.setMemoryPrivacy(id: id, level: level) },
-            memoryRevisions: { try await database.memoryRevisions(id: $0, as: .owner) },
-            mergedMemories: { try await database.memoriesMerged(into: $0, as: .owner) },
-            activities: { day in
-                var query = ActivityQuery()
-                query.day = day
-                query.limit = 500
-                var all: [ActivityRecord] = []
-                while true {
-                    query.offset = all.count
-                    let page = try await database.searchActivities(query, as: .owner)
-                    all += page
-                    if page.count < query.limit { return all }
-                }
-            },
-            activity: { try await database.activity(id: $0, as: .owner) },
-            saveActivity: { try await database.upsertActivity($0, by: .user) },
-            deleteActivity: { try await database.deleteActivity(id: $0, by: .user) },
-            setActivityPrivacy: { id, level in try await database.setActivityPrivacy(id: id, level: level) },
-            notes: { try await database.notes(scope: $0, as: .owner) },
-            createNote: { scope, body, level in
-                try await database.createNote(scope: scope, body: body, privacy: PrivacyVerdict(level: level, basis: .user), by: .user)
-            },
-            updateNote: { id, body in try await database.updateNote(id: id, body: body, by: .user) },
-            deleteNote: { try await database.deleteNote(id: $0, by: .user) },
-            setNotePrivacy: { id, level in try await database.setNotePrivacy(id: id, level: level) },
-            evidence: { try await database.evidence(of: $0, as: .owner) },
-            describeEvidence: { target in
-                switch target {
-                case .activity(let id):
-                    return try await database.activity(id: id, as: .owner).map(EvidenceDescription.activity)
-                case .observation(let id):
-                    guard let detail = try await database.observation(id: id, as: .owner) else { return nil }
-                    let lines = (detail.blocks.isEmpty ? detail.axBlocks : detail.blocks).prefix(3).map(\.text)
-                    return .observation(ObservationEvidence(
-                        id: detail.id, wallTime: detail.wallTime, appName: detail.appName ?? detail.bundleId,
-                        windowTitle: detail.windowTitle, excerpt: lines.joined(separator: " · ")
-                    ))
-                case .block(let id):
-                    return try await database.blockEvidence(id: id, as: .owner).map(EvidenceDescription.block)
-                }
-            },
-            openEvidence: openEvidence,
-            exportMarkdown: { directory, replacing in
-                let exporter = MemoryExporter(
-                    database: database, root: directory, language: markdownLanguage,
-                    ledger: MemoryMigrationLedger(database: database), timeZone: timeZone
-                )
-                return try await exporter.run(replacing: replacing)
-            },
-            exportJSON: { directory in
-                try await MemoryJSONExporter(database: database).write(to: directory, timeZone: timeZone)
-            },
-            reservedExportDirectories: reservedExportDirectories,
-            now: { Date() }
-        )
-        env.searchActivities = { keywords in
-            var query = ActivityQuery()
-            query.keywords = keywords
-            query.limit = 100
-            return try await database.searchActivities(query, as: .owner)
-        }
-        env.frames = { from, to, limit in try await database.observationFrames(from: from, to: to, limit: limit, as: .owner) }
-        env.image = { id, maxHeight in try await database.observationImage(id: id, as: .owner, maxHeight: maxHeight) }
-        env.latestObservation = { from, to in
-            var query = ObservationQuery()
-            query.from = from
-            query.to = to
-            query.limit = 1
-            // 检索结果按末次出现时间从新到旧。
-            return try await database.searchObservations(query, as: .owner).first?.lastSeen
-        }
-        env.people = .database(database)
-        return env
-    }
 
     /// 在删除记忆、删除活动之后接上 App 的清理步骤（助手的检索索引里有它们的正文，要一并清掉）。
     ///
@@ -442,7 +347,7 @@ public enum MemoryUIError: Error, Equatable, Sendable {
 
 /// 记忆分区、由来、证据的界面文案。等级名称与说明沿用 `PrivacyLabels`。
 enum MemoryLabels {
-    static let categories = AmaiDatabase.memoryCategories
+    static let categories = MemoryCategory.topicNames
 
     static func categoryName(_ category: String) -> String {
         switch category {

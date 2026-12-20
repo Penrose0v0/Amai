@@ -20,7 +20,7 @@ fileprivate nonisolated struct _GeneratedWithProtocGenSwiftVersion: SwiftProtobu
   typealias Version = _2
 }
 
-/// 上下文字段（窗口元数据里带等级的字段）。对应 AmaiDatabase.ContextField。
+/// 上下文字段（窗口元数据里带等级的字段）。对应 ContextField。
 public nonisolated enum Amai_V1_ContextField: SwiftProtobuf.Enum, Swift.CaseIterable {
   public typealias RawValue = Int
   case unspecified // = 0

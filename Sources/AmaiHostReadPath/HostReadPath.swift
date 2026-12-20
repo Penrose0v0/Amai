@@ -4,10 +4,9 @@ import enum AmaiCore.AccessScope
 import enum AmaiCore.PrivacyLevel
 import struct AmaiCore.PrivacyVerdict
 import AmaiHostClient
-import AmaiMemoryMigration
+import AmaiModels
 import AmaiMemoryUI
 import AmaiProtocol
-import AmaiStore
 import Foundation
 import ImageIO
 import SwiftProtobuf
@@ -108,7 +107,7 @@ public struct HostReadPath: Sendable {
         let _: Amai_V1_SetBlockPrivacyResponse = try await call("ObservationService/SetBlockPrivacy", request)
     }
 
-    public func setContextPrivacy(observationId: String, field: AmaiDatabase.ContextField, level: PrivacyLevel) async throws {
+    public func setContextPrivacy(observationId: String, field: ContextField, level: PrivacyLevel) async throws {
         var request = Amai_V1_SetContextPrivacyRequest()
         request.observationID = observationId
         request.field = field == .app ? .app : .title

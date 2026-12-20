@@ -1,12 +1,9 @@
-import AmaiCloud
 import AmaiCore
-import AmaiInference
-import AmaiQAEval
 import Foundation
 
-// 问答这一段：场景跑完记忆生成之后，用**正式的助手管线**（`AssistantSession` + 主数据库来源 `DatabaseMemorySource`，
-// 访问主体是 `assistant`，授权是新安装的默认值）回答场景里的问题；再用同一个模型、同样的问题、不给任何 Amai 上下文答一遍，
-// 两者之差是"Amai 问答增益"。评分沿用 `AmaiQAEval` 的 `QARunner` / `QAJudge` / `QAReport`（qa-rubric-v1）。
+// 问答这一段：场景跑完记忆生成之后，用**正式的助手管线**（Hub 上的助手，访问主体是 `assistant`，授权是新安装的默认值）
+// 回答场景里的问题；再用同一个模型、同样的问题、不给任何 Amai 上下文答一遍，两者之差是"Amai 问答增益"。
+// 评分是 `Scoring/` 里的 `QARunner` / `QAJudge`（qa-rubric-v1）。
 //
 // 助手是被测系统的一部分：每一轮经 `SystemUnderTest.ask`（带"现在"，返回发给模型的用户消息原文）。
 // Judge 是评测自己的模型，不经被测系统。
@@ -15,20 +12,17 @@ public struct QAOptions: Sendable {
     public enum Model: Sendable, Equatable, Codable {
         /// 本机的 Claude Code（Claude 订阅）。内容发给 Anthropic：只用于合成数据。
         case claude(String)
-        /// 本机 MLX 模型。占用 GPU。
-        case mlx(String)
 
         public var label: String {
             switch self {
             case .claude(let m): "claude-code:\(m)"
-            case .mlx(let tag): "mlx:\(tag)"
             }
         }
     }
 
     public var answer: Model
     public var judge: Model
-    /// 测试用：代替作答与 Judge 的模型（参数是"是不是 Judge"）。与 `RunOptions.executorOverride` 同样的用途。
+    /// 测试用：代替 Judge 的模型（参数总是 true：作答在被测系统里）。
     public var chatOverride: (@Sendable (_ judge: Bool) -> any ChatModel)?
 
     public init(answer: Model, judge: Model) {
@@ -84,14 +78,11 @@ struct SUTResponder: QAResponder {
 }
 
 enum QARunnerV2 {
-    static func chat(_ model: QAOptions.Model, work: URL, judge: Bool) throws -> any ChatModel {
+    static func judge(_ model: QAOptions.Model, work: URL) throws -> any ChatModel {
         switch model {
         case .claude(let name):
             guard let claude = ClaudeLocator.locate() else { throw GenerationEngine.EngineError.claudeNotFound }
-            return ClaudeCodeClient(executable: claude, model: name, workingDirectory: work.appendingPathComponent(judge ? "judge-cwd" : "answer-cwd", isDirectory: true))
-        case .mlx(let tag):
-            guard LocalInferenceBackend.isInstalled(tag: tag) else { throw GenerationEngine.EngineError.modelNotInstalled(tag) }
-            return judge ? MLXTextChatModel(modelTag: tag) : MLXChatModel(modelTag: tag)
+            return ClaudeCodeJudge(executable: claude, model: name, workingDirectory: work.appendingPathComponent("judge-cwd", isDirectory: true))
         }
     }
 
@@ -138,14 +129,12 @@ enum QARunnerV2 {
         try await QARunner.run(dataset: dataset, responder: responder(withMemory: true), record: { with[$0.item] = $0 })
         log("  问答：不提供 Amai 上下文（同一个模型、同样的问题）")
         try await QARunner.run(dataset: dataset, responder: responder(withMemory: false), record: { without[$0.item] = $0 })
-        await sut.releaseAssistant(model: options.answer)
 
         log("  问答：Judge")
-        let judge = QAJudge(model: try options.chatOverride?(true) ?? chat(options.judge, work: work, judge: true))
+        let judge = QAJudge(model: try options.chatOverride?(true) ?? Self.judge(options.judge, work: work))
         var withJudgments: [String: QAJudgment] = [:], withoutJudgments: [String: QAJudgment] = [:]
         _ = await judge.judgeAll(dataset: dataset, answers: with) { withJudgments[$0.item] = $0 }
         _ = await judge.judgeAll(dataset: dataset, answers: without) { withoutJudgments[$0.item] = $0 }
-        if case .mlx(let tag) = options.judge { await MLXModelProvider(modelTag: tag).unload(reason: "benchmark qa judging finished") }
 
         return QAArtifacts(
             items: questions.map { q in

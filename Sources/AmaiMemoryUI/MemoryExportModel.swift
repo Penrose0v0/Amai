@@ -1,4 +1,4 @@
-import AmaiMemoryMigration
+import AmaiModels
 import Foundation
 import Observation
 

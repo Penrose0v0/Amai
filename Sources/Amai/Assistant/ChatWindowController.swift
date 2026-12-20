@@ -1,4 +1,4 @@
-import AmaiAssistant
+import AmaiModels
 import AppKit
 import SwiftUI
 import QuartzCore

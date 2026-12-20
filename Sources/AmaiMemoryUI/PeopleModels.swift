@@ -1,6 +1,6 @@
 // 不整体引入 AmaiCore：它有一个名为 `Observation` 的类型，会挡住 `@Observable` 宏展开时用到的 Observation 模块。
 import enum AmaiCore.PrivacyLevel
-import AmaiStore
+import AmaiModels
 import Foundation
 
 // 人物（ADR-0016）在界面上的状态：人物列表、人物页、合并建议、档案的草稿与各种确认。

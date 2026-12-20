@@ -7,7 +7,7 @@ enum ConsistencyEvaluator {
         let withUpdates = ctx.runs.filter { !($0.scenario.updates ?? []).isEmpty }
         let runs = withUpdates.filter { $0.generation != nil }
         guard !runs.isEmpty else {
-            let reason = withUpdates.isEmpty ? "这次运行没有包含带事实更新的场景" : "没有选择记忆生成引擎（--engine claude|mlx）"
+            let reason = withUpdates.isEmpty ? "这次运行没有包含带事实更新的场景" : "没有选择记忆生成引擎（--engine claude）"
             for s in specs { ctx.add(ctx.writer(s, datasets: []).missing(reason)) }
             return
         }

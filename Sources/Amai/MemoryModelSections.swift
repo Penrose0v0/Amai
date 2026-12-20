@@ -1,4 +1,4 @@
-import AmaiCloud
+import AmaiModels
 import SwiftUI
 
 /// 「记忆模型」（ADR-0004 / ADR-0005）：API Key 或模型服务（Anthropic、OpenAI 兼容接口，包括本机的 Ollama、llama.cpp 等）、
@@ -135,14 +135,14 @@ struct MemoryModelSections: View {
             .onChange(of: draft.provider) { keyInput = "" }
             switch draft.provider {
             case .anthropic:
-                TextField("模型", text: $draft.anthropicModel, prompt: Text(AnthropicClient.defaultModel))
+                TextField("模型", text: $draft.anthropicModel, prompt: Text(ModelServiceOptions.anthropicDefaultModel))
                 Picker("推理强度", selection: $draft.anthropicEffort) {
-                    ForEach(AnthropicClient.efforts, id: \.self) { Text($0).tag($0) }
+                    ForEach(ModelServiceOptions.anthropicEfforts, id: \.self) { Text($0).tag($0) }
                 }
             case .openai:
                 TextField("模型", text: $draft.openaiModel, prompt: Text("必填，你账户可用的模型 ID"))
                 Picker("推理强度", selection: $draft.openaiReasoningEffort) {
-                    ForEach(OpenAIClient.reasoningEfforts, id: \.self) { Text($0.isEmpty ? String(localized: "不发送") : $0).tag($0) }
+                    ForEach(ModelServiceOptions.openAIReasoningEfforts, id: \.self) { Text($0.isEmpty ? String(localized: "不发送") : $0).tag($0) }
                 }
                 TextField("API 地址", text: $draft.openaiBaseURL)
             }
@@ -226,7 +226,7 @@ struct MemoryModelSections: View {
                     }
                 }
                 Picker("推理强度", selection: $draft.chatgptReasoningEffort) {
-                    ForEach(OpenAIClient.reasoningEfforts, id: \.self) { Text($0.isEmpty ? String(localized: "不发送") : $0).tag($0) }
+                    ForEach(ModelServiceOptions.openAIReasoningEfforts, id: \.self) { Text($0.isEmpty ? String(localized: "不发送") : $0).tag($0) }
                 }
             } footer: {
                 Text("隐私分类、活动记录与长期记忆都使用这里选择的模型。")
@@ -265,8 +265,8 @@ struct MemoryModelSections: View {
                 TextField("模型 ID", text: $draft.claudeCodeModel, prompt: Text("例如 claude-opus-5-5"))
             } else {
                 Picker("模型", selection: $draft.claudeCodeModel) {
-                    ForEach(ClaudeCodeClient.modelAliases, id: \.self) { Text($0).tag($0) }
-                    if !ClaudeCodeClient.modelAliases.contains(draft.claudeCodeModel) {
+                    ForEach(ModelServiceOptions.claudeCodeModelAliases, id: \.self) { Text($0).tag($0) }
+                    if !ModelServiceOptions.claudeCodeModelAliases.contains(draft.claudeCodeModel) {
                         Text(draft.claudeCodeModel).tag(draft.claudeCodeModel)
                     }
                 }
@@ -338,7 +338,7 @@ struct MemoryModelSections: View {
             chosen = true
             draft.mode = mode
         }
-        customClaudeModel = !ClaudeCodeClient.modelAliases.contains(draft.claudeCodeModel)
+        customClaudeModel = !ModelServiceOptions.claudeCodeModelAliases.contains(draft.claudeCodeModel)
         refreshStoredKeys()
         onModeChange()
     }

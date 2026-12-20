@@ -1,6 +1,5 @@
-import AmaiCloud
+import AmaiModels
 import AmaiCore
-import AmaiStore
 import Carbon.HIToolbox
 import Foundation
 

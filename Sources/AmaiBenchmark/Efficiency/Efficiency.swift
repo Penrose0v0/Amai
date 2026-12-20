@@ -255,7 +255,7 @@ enum EfficiencyEvaluator {
         let generated = ctx.runs.filter { $0.generation != nil }
         let generationWriter = MetricWriter(MetricCatalog.generationTime, datasets: generated.map(\.datasetId), conditions: generated.first.map { "引擎 \($0.generation!.engine)" })
         if generated.isEmpty {
-            ctx.add(generationWriter.missing("没有选择记忆生成引擎（--engine claude|mlx）"))
+            ctx.add(generationWriter.missing("没有选择记忆生成引擎（--engine claude）"))
         } else {
             for mode in ["incremental", "day_close"] {
                 let seconds = generated.flatMap { $0.generation!.runs.filter { $0.mode == mode }.map(\.seconds) }
@@ -267,7 +267,7 @@ enum EfficiencyEvaluator {
     static func model(_ ctx: EvalContext) {
         let runs = ctx.runs.filter { $0.generation != nil }
         guard !runs.isEmpty else {
-            for s in MetricCatalog.specs(for: .model) { ctx.add(MetricWriter(s).missing("没有选择记忆生成引擎（--engine claude|mlx）")) }
+            for s in MetricCatalog.specs(for: .model) { ctx.add(MetricWriter(s).missing("没有选择记忆生成引擎（--engine claude）")) }
             return
         }
         let ids = runs.map(\.datasetId)

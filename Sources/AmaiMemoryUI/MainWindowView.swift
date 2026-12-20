@@ -1,4 +1,4 @@
-import AmaiStore
+import AmaiModels
 import SwiftUI
 
 /// Amai 主窗口：没有侧栏，窗口顶部中央一个三段的导航——活动、记忆、屏幕记录。

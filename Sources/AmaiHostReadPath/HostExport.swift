@@ -1,5 +1,5 @@
 import AmaiHostClient
-import AmaiMemoryMigration
+import AmaiModels
 import AmaiProtocol
 import CryptoKit
 import Foundation
@@ -50,7 +50,7 @@ public struct HostMarkdownExport: Sendable {
         report.notes = Int(summary.notes)
         let fm = FileManager.default
         try fm.createDirectory(at: root, withIntermediateDirectories: true)
-        let conflicts = root.appendingPathComponent(MemoryExporter.conflictsDirectory, isDirectory: true)
+        let conflicts = root.appendingPathComponent(ExportReport.conflictsDirectory, isDirectory: true)
         var confirmed: [Amai_V1_ConfirmedFile] = []
         func confirm(_ path: String, _ hash: String) {
             var c = Amai_V1_ConfirmedFile()
@@ -132,9 +132,9 @@ public struct HostMarkdownExport: Sendable {
             try fm.createDirectory(at: copy.deletingLastPathComponent(), withIntermediateDirectories: true)
             try data.write(to: copy, options: .withoutOverwriting)
         } catch {
-            throw MemoryExporter.ExportError.userCopyFailed(path)
+            throw ExportReport.ExportError.userCopyFailed(path)
         }
-        guard let saved = try? Data(contentsOf: copy), saved == data else { throw MemoryExporter.ExportError.userCopyFailed(path) }
+        guard let saved = try? Data(contentsOf: copy), saved == data else { throw ExportReport.ExportError.userCopyFailed(path) }
         return copy
     }
 

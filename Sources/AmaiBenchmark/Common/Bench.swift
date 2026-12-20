@@ -34,11 +34,11 @@ public enum Bench {
     }
 
     public static func run(_ options: BenchOptions, label: String, repeats: Int, cli: [String: String]) async throws -> BenchResult {
-        let git = BenchmarkRunner.gitState()
+        let git = BenchEnvironment.gitState()
         let repeats = max(1, repeats)
         var result = BenchResult(
             runId: options.runDirectory.lastPathComponent, label: label, startedAt: Date(), gitCommit: git.commit, gitDirty: git.dirty,
-            machine: BenchmarkRunner.machine(), repeats: repeats, options: cli
+            machine: BenchEnvironment.machine(), repeats: repeats, options: cli
         )
         defer { options.cleanup() }
         let shared = try scenarios(options)
@@ -52,7 +52,6 @@ public enum Bench {
             for (scenario, _) in shared {
                 var o = RunOptions()
                 o.engine = options.engine
-                o.relay = options.relay
                 o.incrementalSpan = options.incrementalSpan
                 o.readClassification = options.readClassification
                 o.qa = options.engine == nil ? nil : options.qa
@@ -138,8 +137,6 @@ public enum Bench {
         if o.wants(.latency) { EfficiencyEvaluator.latency(ctx) }
         if o.wants(.model) { EfficiencyEvaluator.model(ctx) }
         if o.wants(.qa) { QAEvaluator.evaluate(ctx) }
-        // memory17 用真实模型生成，有随机性：每次重复都跑。
-        await MemoryScenarioSet.evaluate(ctx)
         guard includeStress else { return [] }
         let before = Set(ctx.measurements.map(\.key))
         // 评测方法 2：压力实验在子进程里，它留下的内存与进程不影响评测进程之后各阶段的资源读数。
@@ -299,7 +296,7 @@ public enum Bench {
         struct Probe: Decodable { var schema: String }
         let schema = (try? BenchmarkFiles.decoder().decode(Probe.self, from: data))?.schema
         guard schema == BenchResult.schema else {
-            throw Scenario.Invalid(description: "\(url.path) 的格式是 \(schema ?? "未知")，不是 \(BenchResult.schema)。旧格式（amai-bench/1，eval/benchmark/runs）用 `amai-bench legacy report|compare`。")
+            throw Scenario.Invalid(description: "\(url.path) 的格式是 \(schema ?? "未知")，不是 \(BenchResult.schema)。旧格式（amai-bench/1，eval/benchmark/runs）只能用 171ff95 及更早的 amai-bench legacy 读取。")
         }
         return try BenchmarkFiles.decoder().decode(BenchResult.self, from: data)
     }

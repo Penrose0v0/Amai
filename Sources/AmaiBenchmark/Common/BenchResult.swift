@@ -205,17 +205,14 @@ public struct BenchOptions: Sendable {
     public var items: Set<EvalItem> = Set(EvalItem.allCases)
     /// 只跑这些场景（数据集 id）；nil 为全部。
     public var scenarios: Set<String>?
-    /// `memory17` 只跑其中这些场景（按名字）；nil 为全部。
-    public var memoryScenarios: Set<String>?
     public var engine: GenerationEngine?
-    public var relay: [String] = []
     public var qa: QAOptions?
     /// 隐私分类器评测用的模型（Claude Code 的模型别名）；nil 时不运行。
     public var classifierModel: String?
     public var incrementalSpan: TimeInterval = 20 * 60
     /// 记忆生成时做读后分类（App 的行为）。
     public var readClassification = true
-    /// 被测系统的驱动；nil 时是进程内驱动（被测系统就是本进程里的 Swift 产品代码）。
+    /// 被测系统的驱动（`HostDriver`）。需要被测系统的评价项在没有驱动时记为运行错误。
     public var driver: (any SUTDriver)?
     /// 压力实验在哪里运行：给了就在子进程里（`amai-bench stress-worker`，评测方法 2）；nil 时在评测进程里（单元测试用）。
     public var stressWorker: StressWorker?
@@ -230,10 +227,8 @@ public struct BenchOptions: Sendable {
     }
 
     /// 不经共享场景、自己建库的评价项（访问矩阵、隐私分类）用的驱动。
-    var sutDriver: any SUTDriver {
-        if let driver { return driver }
-        var driver = InProcessDriver()
-        driver.relay = relay
+    func sutDriver() throws -> any SUTDriver {
+        guard let driver else { throw BenchError.noDriver }
         return driver
     }
 
@@ -260,5 +255,15 @@ public struct BenchOptions: Sendable {
     public func writeDetail<T: Encodable>(_ name: String, _ value: T) {
         try? FileManager.default.createDirectory(at: detailsDirectory, withIntermediateDirectories: true)
         try? BenchmarkFiles.encoder().encode(value).write(to: detailsDirectory.appendingPathComponent(name))
+    }
+}
+
+enum BenchError: Error, CustomStringConvertible {
+    case noDriver
+
+    var description: String {
+        switch self {
+        case .noDriver: "没有被测系统的驱动（HostDriver）"
+        }
     }
 }

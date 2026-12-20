@@ -1,7 +1,5 @@
-import AmaiAssistant
-import AmaiMemory
+import AmaiModels
 import AmaiMemoryUI
-import AmaiStore
 import AppKit
 import Foundation
 

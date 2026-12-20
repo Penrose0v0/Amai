@@ -26,7 +26,7 @@ enum FactualityEvaluator {
         let runs = ctx.runs.filter { $0.generation != nil }
         let specs = [MetricCatalog.factAccuracy, MetricCatalog.hallucinationRate, MetricCatalog.forbiddenClaims, MetricCatalog.evidenceLink]
         guard !runs.isEmpty else {
-            for s in specs { ctx.add(ctx.writer(s, datasets: []).missing("没有选择记忆生成引擎（--engine claude|mlx）")) }
+            for s in specs { ctx.add(ctx.writer(s, datasets: []).missing("没有选择记忆生成引擎（--engine claude）")) }
             return
         }
         let ids = runs.map(\.datasetId)

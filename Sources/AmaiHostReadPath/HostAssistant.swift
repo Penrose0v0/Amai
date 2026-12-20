@@ -1,4 +1,4 @@
-import AmaiAssistant
+import AmaiModels
 // 不整体引入 AmaiCore：它的 `Observation` 类型会与 Observation 模块同名（与本模块其他文件的做法相同）。
 import struct AmaiCore.EgressGate
 import struct AmaiCore.FocusSnapshot
@@ -9,7 +9,6 @@ import struct AmaiCore.RecentTextState
 import struct AmaiCore.RuleCloudProhibitionDetector
 import enum AmaiCore.ScreenScope
 import AmaiHostClient
-import AmaiMemory
 import AmaiProtocol
 import Foundation
 import SwiftProtobuf
@@ -88,7 +87,7 @@ public actor HostAssistantSession {
 
     /// 发送一条消息（或重新生成最后一条回答）。取消：终止对返回流的迭代（断开连接，Host 取消这一轮）。
     public nonisolated func send(
-        session: UUID, text: String, options: AssistantSession.TurnOptions, regenerate: Bool = false
+        session: UUID, text: String, options: AssistantTurnOptions, regenerate: Bool = false
     ) -> AsyncThrowingStream<Event, Error> {
         let (stream, continuation) = AsyncThrowingStream<Event, Error>.makeStream()
         let task = Task {
@@ -119,7 +118,7 @@ public actor HostAssistantSession {
         return stream
     }
 
-    private func askRequest(session: UUID, text: String, options: AssistantSession.TurnOptions, regenerate: Bool) async -> Amai_V1_AskRequest {
+    private func askRequest(session: UUID, text: String, options: AssistantTurnOptions, regenerate: Bool) async -> Amai_V1_AskRequest {
         var request = Amai_V1_AskRequest()
         request.sessionID = session.uuidString
         request.question = text

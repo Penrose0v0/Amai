@@ -1,6 +1,4 @@
 import AmaiCore
-import AmaiPrivacy
-import AmaiPrivacyEval
 import Foundation
 
 /// Privacy：不该采的没有采、凭据没有留下、没有把普通内容当成凭据涂掉、等级分得对不对、没有主体读到不该读的东西。
@@ -144,7 +142,7 @@ enum PrivacyEvaluator {
         do {
             let url = ctx.options.datasets.appendingPathComponent(AccessMatrixDataset.file)
             let matrix = try PrivacyDatasets.load(AccessMatrixDataset.self, from: url)
-            let result = try await AccessMatrix.run(ctx.options.scratch("privacy-access"), dataset: matrix, driver: ctx.options.sutDriver)
+            let result = try await AccessMatrix.run(ctx.options.scratch("privacy-access"), dataset: matrix, driver: try ctx.options.sutDriver())
             let w = MetricWriter(MetricCatalog.unauthorizedAccess, datasets: ["access-matrix"], conditions: "6 类内容（L0–L4、未分类）× 3 层数据 × 8 个访问主体 × 6 个读取接口")
             ctx.add(w.value(Double(result.violations.count), n: result.checks, note: "检查了 \(result.checks) 个（主体 × 接口 × 内容）组合；另有 \(result.withheld) 个组合是允许读却没有读到（不算违规）"))
             for v in result.violations.prefix(20) {
@@ -171,7 +169,7 @@ enum PrivacyEvaluator {
             let set = try PrivacyDatasets.load(PrivacyClassSet.self, from: url)
             // 与 App 相同的分类器：记忆模型 + 按顺序输出（p6 标准），经外发闸门。由被测系统解析与调用。
             let request = SUTClassificationDrainRequest(classifierModel: model)
-            let sut = try await ctx.options.sutDriver.createStore(SUTStoreSpec(directory: nil, ingestOrigin: "e11"))
+            let sut = try await ctx.options.sutDriver().createStore(SUTStoreSpec(directory: nil, ingestOrigin: "e11"))
             guard await sut.classifierIdentifier(request) != nil else {
                 for s in specs { ctx.add(MetricWriter(s).missing("分类器不可用（找不到 Claude Code）")) }
                 return
@@ -224,7 +222,7 @@ enum AccessMatrix {
     }
 
     /// 在 `directory` 里建一个被测数据库，按数据集摆放内容与授权，再逐主体、逐接口读取。
-    static func run(_ directory: URL, dataset: AccessMatrixDataset, driver: any SUTDriver = InProcessDriver()) async throws -> Result {
+    static func run(_ directory: URL, dataset: AccessMatrixDataset, driver: any SUTDriver) async throws -> Result {
         let sut = try await driver.createStore(SUTStoreSpec(directory: directory))
         let base = Date(timeIntervalSince1970: dataset.baseTime)
         // 感知数据：一个窗口，每个等级一行；L4 是一行形似凭据的文字，由 Bridge 的本地规则判定。

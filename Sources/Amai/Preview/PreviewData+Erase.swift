@@ -1,5 +1,5 @@
 import AmaiCore
-import AmaiStore
+import AmaiModels
 import Foundation
 
 // 删除一个时间段，以及只以被删内容为证据的活动、记忆与人物档案（docs/memory.md §7）。

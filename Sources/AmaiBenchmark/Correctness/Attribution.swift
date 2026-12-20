@@ -159,7 +159,7 @@ enum AttributionEvaluator {
             if let t = conversation[stage] { ctx.add(t.measurement(ctx.writer(MetricCatalog.attributionConversation), variant: variant)) }
         }
         ctx.add(ctx.writer(MetricCatalog.attributionTime).samples(storeErrors, variant: "阶段=入库", note: "场景时间：包含采集延迟"))
-        let missing = "没有选择记忆生成引擎（--engine claude|mlx）"
+        let missing = "没有选择记忆生成引擎（--engine claude）"
         if ranGeneration {
             ctx.add(ctx.writer(MetricCatalog.attributionTime).samples(activityErrors, variant: "阶段=活动记录", note: "事实出现的时刻落在活动时间段内为 0"))
             ctx.add(person.measurement(ctx.writer(MetricCatalog.attributionPerson), note: "只统计别人说的 / 做的事；按名字或关联的人物档案判断"))

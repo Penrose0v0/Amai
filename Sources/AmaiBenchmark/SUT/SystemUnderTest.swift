@@ -4,18 +4,17 @@ import Foundation
 // 被测系统（SUT）的驱动接口（docs/host-client-architecture.md §9.6，docs/benchmark.md §7.4）。
 //
 // 评测对产品的"取数与驱动"全部经过这里：评分代码只读 `ScenarioRun`，`ScenarioRun` 只由这个接口填。
-// 第一个实现是 `InProcessSUT`：把原来的直接调用原样搬进去。之后的实现经协议驱动独立的 Host 进程。
+// 实现是 `HostSUT`：经协议驱动独立的 Hub 进程（amai-host 的测试构建）。原来的进程内实现随 Swift 后端一起移除。
 //
 // 边界：感知一侧（`ScenarioWorld`、正式的 `ScreenCapturer`、Apple Vision、`RecordingBatchSink`）不在接口里——
-// 它属于 Client，迁移之后仍是同一份 Swift 代码。批次从 `RecordingBatchSink` 出来之后交给 `submitBatch`，从这里起是被测系统。
+// 它属于 Node。批次从 `RecordingBatchSink` 出来之后交给 `submitBatch`，从这里起是被测系统。
 //
 // 接口里的类型都是可序列化的值（`SUTModels.swift`），只有一处例外：`submitBatch` 收的是 `CaptureBatch`，
-// 感知层的输出契约（AmaiCore；未脱敏、带画面，只在内存里）。它的线上格式是阶段 1 的工作项 1.4 / 1.5（已封装的批次），
-// 到那时这个入参换成封装之后的类型。
+// 感知层的输出契约（AmaiCore；未脱敏、带画面，只在内存里）；`HostSUT` 在交出之前按 Node 的正式代码封装。
 
 /// 建库的一方：一个驱动对应一种被测实现。
 public protocol SUTDriver: Sendable {
-    /// 写进结果的驱动名（`in-process` 等）。
+    /// 写进结果的驱动名（`host`）。
     var name: String { get }
     /// 建一个空的被测数据库。每个场景、每次重复、每档压力各建一个。
     func createStore(_ spec: SUTStoreSpec) async throws -> any SystemUnderTest
@@ -28,7 +27,7 @@ public protocol SystemUnderTest: Sendable {
     /// 删掉这个库落盘的全部内容。
     func destroyStore() async
     /// 结束被测系统的进程，落盘的内容留着（之后只能读文件，例如 `storeContains`）。返回时进程已经退出。
-    /// 评测在一个场景的取数全部完成之后调用：下一个场景开始时机器上只有它自己的 Host。进程内驱动没有单独的进程，什么都不做。
+    /// 评测在一个场景的取数全部完成之后调用：下一个场景开始时机器上只有它自己的 Host。
     func shutdown() async
 
     // MARK: B. 提交批次
@@ -61,8 +60,6 @@ public protocol SystemUnderTest: Sendable {
     func enableReadClassification(engine: GenerationEngine) async throws -> Bool
     /// 按显式的起止时间运行一次记忆生成。运行跑不起来不抛错：写在记录的 `error` 里。
     func runGeneration(_ request: SUTGenerationRequest) async -> SUTGenerationRecord
-    /// 运行结束后释放引擎占用的本机资源（本机模型）。
-    func releaseEngine(_ engine: GenerationEngine) async
 
     // MARK: G. 读活动、记忆、人物、证据链
 
@@ -86,8 +83,6 @@ public protocol SystemUnderTest: Sendable {
 
     /// 问一轮。抛错表示助手根本用不了（作答模型不存在等）；单轮的管线错误写在 `SUTAnswer.error` 里。
     func ask(_ request: SUTAskRequest) async throws -> SUTAnswer
-    /// 作答结束后释放作答模型占用的本机资源。
-    func releaseAssistant(model: QAOptions.Model) async
 
     // MARK: J. 授权、等级、摆放、分类
 
@@ -116,19 +111,10 @@ public protocol SystemUnderTest: Sendable {
 
     // MARK: L. 资源
 
-    /// 被测系统所在的进程（不含评测进程自己）。进程内驱动为空：被测代码与评测在同一个进程里。
+    /// 被测系统所在的进程（不含评测进程自己）。
     func hostProcessIdentifiers() async -> [Int32]
     /// 被测系统自己报告的累计资源读数；不上报时为 nil。
     func resourceReading() async -> SUTResourceReading?
-}
-
-/// 只有进程内驱动有的能力：事后补做识别。
-///
-/// 产品里的 `DeferredRecognizer` 属于感知一侧（它读原始缓冲、调 Apple Vision），现在却直接持有 Bridge 与主数据库。
-/// 这是阶段 1 的工作项 1.6 要拆开的地方；拆开之前，这一步没法经可序列化的接口表达，所以单列出来。
-/// 不提供它的驱动跳过补做识别（评测里每批都等识别完才继续，正常负载下本来就没有要补的）。
-protocol DeferredRecognitionSupporting: Sendable {
-    func runDeferredRecognition(_ context: DeferredRecognitionContext) async -> (completed: Int, failed: Int)
 }
 
 public extension SystemUnderTest {

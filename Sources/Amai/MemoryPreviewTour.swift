@@ -1,4 +1,4 @@
-import AmaiMemory
+import AmaiModels
 import AmaiMemoryUI
 import AppKit
 import Foundation

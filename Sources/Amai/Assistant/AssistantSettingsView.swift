@@ -1,11 +1,10 @@
-import AmaiCloud
-import AmaiMemory
+import AmaiModels
 import AmaiMemoryUI
 import AmaiPerception
 import SwiftUI
 import enum AmaiCore.AccessScope
 import enum AmaiCore.PrivacyLevel
-import struct AmaiStore.AssistantAccess
+import struct AmaiModels.AssistantAccess
 
 /// 模型来源的选项（界面用）。来源与记忆模型相同，账户（API Key、ChatGPT 登录、Claude Code）
 /// 在「模型」页里设置，这里只选来源与模型名。
@@ -53,7 +52,7 @@ private struct ModelChoiceEditor: View {
             case .none:
                 EmptyView()
             case .anthropic:
-                TextField("模型", text: text(\.anthropicModel), prompt: Text(verbatim: AnthropicClient.defaultModel))
+                TextField("模型", text: text(\.anthropicModel), prompt: Text(verbatim: ModelServiceOptions.anthropicDefaultModel))
                 accountNote(model.hasAPIKey(for: .anthropic))
             case .openai:
                 TextField("模型", text: text(\.openaiModel), prompt: Text(verbatim: "gpt-…"))
@@ -71,7 +70,7 @@ private struct ModelChoiceEditor: View {
                 TextField("模型", text: text(\.chatgptModel))
                 accountNote(model.chatGPTStatus?.signedIn == true)
             case .claudeCode:
-                TextField("模型", text: text(\.claudeCodeModel), prompt: Text(verbatim: ClaudeCodeClient.defaultModel))
+                TextField("模型", text: text(\.claudeCodeModel), prompt: Text(verbatim: ModelServiceOptions.claudeCodeDefaultModel))
                 Text("通过本机已登录的 Claude Code 调用，使用订阅额度。")
                     .font(.caption)
                     .foregroundStyle(.secondary)

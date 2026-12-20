@@ -2,8 +2,7 @@
 import enum AmaiCore.AccessPrincipal
 import enum AmaiCore.AccessScope
 import enum AmaiCore.PrivacyLevel
-import AmaiMemory
-import AmaiStore
+import AmaiModels
 import Foundation
 import Observation
 
@@ -106,33 +105,6 @@ public struct PrivacySettingsEnvironment: Sendable {
         self.saveCloudEngineImages = saveCloudEngineImages
     }
 
-    /// 真实实现：授权与统计包一层主数据库。授权规则由数据库保证，这里不重复判断。
-    public static func database(
-        _ database: AmaiDatabase,
-        loadTextRetentionDays: @escaping @Sendable () async throws -> Int?,
-        saveTextRetentionDays: @escaping @Sendable (Int?) async throws -> Void,
-        memoryEngine: @escaping @Sendable () async -> MemoryEngineKind? = { nil },
-        loadCloudEngineImages: @escaping @Sendable () async throws -> Bool,
-        saveCloudEngineImages: @escaping @Sendable (Bool) async throws -> Void
-    ) -> PrivacySettingsEnvironment {
-        PrivacySettingsEnvironment(
-            grants: { try await database.grants() },
-            setGrant: { principal, scope, level, sensitiveConfirmed, allowsImages in
-                try await database.setGrant(
-                    principal: principal, scope: scope, maxLevel: level,
-                    sensitiveConfirmed: sensitiveConfirmed, allowsImages: allowsImages
-                )
-            },
-            removeGrant: { try await database.removeGrant(principal: $0, scope: $1) },
-            statistics: { try await database.statistics() },
-            loadTextRetentionDays: loadTextRetentionDays,
-            saveTextRetentionDays: saveTextRetentionDays,
-            memoryEngine: memoryEngine,
-            loadCloudEngineImages: loadCloudEngineImages,
-            saveCloudEngineImages: saveCloudEngineImages
-        )
-    }
-
     /// 主数据库没有打开时使用。保留期限与引擎的设置在配置文件里，仍然可以查看和修改。
     public static func unavailable(
         _ reason: ObservationStoreUnavailable,
@@ -178,7 +150,7 @@ enum GrantPresentation {
     }
 
     /// 可以新增授权的范围：感知数据、活动记录、主数据库的六个记忆分区（含 social）。
-    static let scopes: [AccessScope] = [.observation, .activity] + AmaiDatabase.memoryCategories.map { .memory($0) }
+    static let scopes: [AccessScope] = [.observation, .activity] + MemoryCategory.topicNames.map { .memory($0) }
 
     static func scopeName(_ scope: AccessScope) -> String {
         switch scope {

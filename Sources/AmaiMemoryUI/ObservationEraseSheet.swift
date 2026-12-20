@@ -1,5 +1,5 @@
 import AmaiCore
-import AmaiStore
+import AmaiModels
 import SwiftUI
 
 /// 删除感知数据：选范围 → 说明会删什么（时间范围、条数、波及的派生内容）→ 单独的确认 → 删除 → 结果。

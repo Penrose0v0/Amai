@@ -1,5 +1,4 @@
-import AmaiAssistant
-import AmaiCloud
+import AmaiModels
 import AmaiHostClient
 import AmaiHostReadPath
 // 只按需导入：AmaiCore 的 `Observation` 类型会与 @Observable 宏依赖的 Observation 模块同名冲突。
@@ -219,7 +218,7 @@ final class ChatViewModel {
         input = ""
         errorBanner = nil
 
-        var options = AssistantSession.TurnOptions()
+        var options = AssistantTurnOptions()
         options.attachScreen = attachScreen ? .focusedWindow : nil
         options.focus = handedOverFocus
         options.includeMemory = includeMemory
@@ -253,14 +252,14 @@ final class ChatViewModel {
         messages.removeLast()
         errorBanner = nil
         let text = messages[userIndex].content
-        var options = AssistantSession.TurnOptions()
+        var options = AssistantTurnOptions()
         options.focus = lastTurnFocus
         options.includeMemory = lastTurnIncludesMemory
         startTurn(text, host: host, options: options, regenerate: true)
     }
 
     /// 生成一轮回答。`regenerate` 时 Hub 先撤回最后一条回答、退回到那个问题之前再问一次。
-    private func startTurn(_ text: String, host: HostAssistantSession, options: AssistantSession.TurnOptions, regenerate: Bool) {
+    private func startTurn(_ text: String, host: HostAssistantSession, options: AssistantTurnOptions, regenerate: Bool) {
         // 发送时就记下会话：生成过程中用户新建对话，回答仍写回原来的会话。回答由 Hub 在完整结束时写进记录。
         let sessionId = currentSessionId
 

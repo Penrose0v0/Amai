@@ -544,7 +544,6 @@ public final class HostSUT: SystemUnderTest, @unchecked Sendable {
         return out
     }
 
-    public func releaseEngine(_ engine: GenerationEngine) async {}
 
     // MARK: G. 读活动、记忆、人物、证据链
 
@@ -692,7 +691,6 @@ public final class HostSUT: SystemUnderTest, @unchecked Sendable {
         return out
     }
 
-    public func releaseAssistant(model: QAOptions.Model) async {}
 
     // MARK: J. 授权、等级、摆放、分类
 

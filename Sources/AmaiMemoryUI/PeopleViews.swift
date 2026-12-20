@@ -1,5 +1,5 @@
 import AmaiCore
-import AmaiStore
+import AmaiModels
 import SwiftUI
 
 // 记忆页里的人物（ADR-0016）：社交分类的人物名片、人物页、记忆详情里的"相关人物"，以及编辑、合并与各种确认。

@@ -1,6 +1,5 @@
 import enum AmaiCore.MemoryLanguage
-import AmaiMemory
-import AmaiStore
+import AmaiModels
 import Foundation
 
 /// 记忆页的内容组织：把一个分类的记忆排成档案式的小节、按项目、按目标的状态。

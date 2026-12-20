@@ -1,4 +1,4 @@
-import AmaiCloud
+import AmaiModels
 import AmaiCore
 import Foundation
 
@@ -47,7 +47,7 @@ extension ConsolidationModelConfiguration {
 
     var usesDefaultOpenAIEndpoint: Bool {
         let trimmed = openaiBaseURL.trimmingCharacters(in: .whitespaces)
-        return trimmed.isEmpty || URL(string: trimmed)?.host == OpenAIClient.defaultBaseURL.host
+        return trimmed.isEmpty || URL(string: trimmed)?.host == ModelServiceOptions.openAIDefaultBaseURL.host
     }
 
     private var endpointHost: String {

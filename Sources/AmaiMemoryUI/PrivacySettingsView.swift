@@ -1,5 +1,5 @@
 import AmaiCore
-import AmaiStore
+import AmaiModels
 import SwiftUI
 
 /// 设置里的"隐私"页：记忆生成引擎能处理什么、助手与外部 Agent 的访问授权、感知数据的保留期限、Host 的定时备份、存储概况。

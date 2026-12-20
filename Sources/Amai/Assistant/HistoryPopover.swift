@@ -1,4 +1,4 @@
-import AmaiAssistant
+import AmaiModels
 import SwiftUI
 
 /// Anchored popover that lists recent chat sessions and lets the user

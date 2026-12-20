@@ -1,5 +1,5 @@
 import AmaiCore
-import AmaiStore
+import AmaiModels
 import SwiftUI
 
 /// 屏幕记录页：Amai 实际看到了什么。主数据库里保存的屏幕记录——截图、应用、窗口标题与屏幕上的文字。

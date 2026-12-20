@@ -1,7 +1,6 @@
 import enum AmaiCore.PrivacyLevel
-import AmaiMemoryMigration
+import AmaiModels
 import AmaiMemoryUI
-import AmaiStore
 import Foundation
 
 // 界面接口的协议实现：与 `.database(_:)` 一一对应，闭包换成 `HostReadPath` 的 RPC。界面代码不变。

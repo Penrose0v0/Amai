@@ -1,4 +1,3 @@
-import AmaiQAEval
 import Foundation
 
 /// QA：下游有效性。助手拿着 Amai 的记忆与屏幕记录，问题答得对不对；比不拿的时候好多少。

@@ -6,7 +6,7 @@ enum MemoryEvaluator {
         let runs = ctx.runs.filter { $0.generation != nil }
         let specs = [MetricCatalog.agentRead, MetricCatalog.activityRecall, MetricCatalog.memoryRecall]
         guard !runs.isEmpty else {
-            for s in specs { ctx.add(ctx.writer(s, datasets: []).missing("没有选择记忆生成引擎（--engine claude|mlx）")) }
+            for s in specs { ctx.add(ctx.writer(s, datasets: []).missing("没有选择记忆生成引擎（--engine claude）")) }
             return
         }
         let ids = runs.map(\.datasetId)

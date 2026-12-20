@@ -1,5 +1,5 @@
 import AmaiCore
-import AmaiStore
+import AmaiModels
 import SwiftUI
 
 /// 活动页：你做了什么。一天一页——这一天的总结、按时间排列的活动、你写的笔记都在同一页里。

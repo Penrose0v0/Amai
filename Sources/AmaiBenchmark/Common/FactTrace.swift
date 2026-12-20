@@ -1,4 +1,3 @@
-import AmaiQAEval
 import Foundation
 
 // 信息漏斗（docs/benchmark.md §5）：同一个事实在各阶段的去向。

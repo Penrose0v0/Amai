@@ -1,11 +1,11 @@
-import AmaiMemory
+import AmaiModels
 import Foundation
 
 /// 迁移到主数据库之后仍留在磁盘上的旧数据与备份：旧架构的抽取结果与索引、迁移前的记忆归档、升级备份。
 ///
 /// 迁移从不删除它们（refactor-plan §9：不自动删除任何已有数据），它们是回到旧版本的依据。但它们也是用户数据的副本：
 /// 在主窗口里删除一段时间的记录并不会改动这些副本。所以要让用户看得到它们占了多少空间，并能在确认之后一次删掉。
-/// 只在安装已经处于新架构（`InstallationState.current`）时提供删除。
+/// Hub 拒绝接管还有未迁移 v0.2 数据的安装（这时应用不运行），所以能走到这里的安装都已经迁移完成。
 public enum UpgradeRemnants {
     public struct Item: Sendable, Equatable {
         public enum Kind: String, Sendable, CaseIterable {

@@ -1,7 +1,5 @@
-import AmaiBridge
 import AmaiCore
 import AmaiPerception
-import AmaiStore
 import CoreGraphics
 import CoreText
 import Foundation
@@ -510,18 +508,9 @@ final class PerceptionSession: ScenarioFeed, @unchecked Sendable {
         await capturer.stop()
         await frames.finishSegment()
         await sut.waitIngestIdle()
-        // 事后识别（产品里的 `DeferredRecognizer`）：采集时没有当场识别的窗口（识别积压、机器忙）从原始缓冲补做，
-        // 经同一个 Bridge 入库。评测里每批都等识别完才继续，正常情况下没有要补的；机器负载高时会有。
-        // 它现在直接持有 Bridge 与主数据库，只有进程内驱动能做（见 `DeferredRecognitionSupporting`）。
-        var deferred = (completed: 0, failed: 0)
-        if let local = sut as? any DeferredRecognitionSupporting {
-            deferred = await local.runDeferredRecognition(
-                DeferredRecognitionContext(reader: SpoolReader(spool: spool, timeZone: scenario.tz), ocr: VisionTextRecognizer(), clock: world)
-            )
-        }
+        // 事后识别（`DeferredRecognizer`，采集时没有当场识别的窗口从原始缓冲补做）不在评测里：评测每批都等识别完才继续，
+        // 正常负载下没有要补的。`deferredCompleted` / `deferredFailed` 因此总是 0。
         var trace = PerceptionTrace(mode: "perception")
-        trace.deferredCompleted = deferred.completed
-        trace.deferredFailed = deferred.failed
         trace.ticks = await ticks.all
         trace.batches = await sink.records
         trace.windowStats = await capturer.windowCaptureStats()

@@ -1,5 +1,4 @@
-import AmaiAssistant
-import AmaiMemory
+import AmaiModels
 import SwiftUI
 import AppKit
 

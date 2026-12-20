@@ -1,5 +1,5 @@
 import AmaiCore
-import AmaiStore
+import AmaiModels
 import SwiftUI
 
 // 记忆页各个分类的排版。每个分类按内容的性质组织成卡片（`Card`），不是同一种列表换个标题：

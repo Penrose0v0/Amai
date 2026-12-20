@@ -1,5 +1,5 @@
 import AmaiCore
-import AmaiStore
+import AmaiModels
 import Foundation
 
 // 人物（ADR-0016）：档案、与记忆的关联、来源、合并与撤销。规则照着 AmaiDatabase+People / +PersonMerge。

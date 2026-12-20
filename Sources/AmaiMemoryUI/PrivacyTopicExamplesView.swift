@@ -1,5 +1,5 @@
 import AmaiCore
-import AmaiMemory
+import AmaiModels
 import SwiftUI
 
 /// 六个记忆主题各自的 L0–L3 例子（`PrivacyTopicExamples`，与分类的提示词同一份）。引导、助手设置与外部 Agent 的授权共用。

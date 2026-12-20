@@ -28,7 +28,7 @@ struct StressWorkerRequest: Codable {
     var items: [String]
     var scenarios: [String]?
     var incrementalSpan: TimeInterval
-    /// Host 驱动：测试构建的 amai-host 与给它的环境变量。nil 时是进程内驱动。
+    /// Host 驱动：测试构建的 amai-host 与给它的环境变量。
     var hostBinary: String?
     var hostEnvironment: [String: String]?
     var hostStartTimeout: TimeInterval?
@@ -55,9 +55,9 @@ public enum StressIsolation {
             incrementalSpan: o.incrementalSpan
         )
         switch o.driver {
-        case nil, is InProcessDriver:
-            // 进程内驱动：子进程里同样用进程内驱动。压力实验不调用模型，驱动上与模型有关的设置（relay 等）用不到。
-            break
+        case nil:
+            ctx.error("压力实验没有运行：\(BenchError.noDriver)")
+            return
         case let host as HostDriver:
             request.hostBinary = host.binary.path
             request.hostEnvironment = host.environment

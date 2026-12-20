@@ -1,5 +1,5 @@
 import AmaiCore
-import AmaiStore
+import AmaiModels
 import CoreGraphics
 import Foundation
 
@@ -464,7 +464,7 @@ struct PreviewData: Sendable {
         }
     }
 
-    mutating func setContextPrivacy(observationId: String, field: AmaiDatabase.ContextField, level: PrivacyLevel?) {
+    mutating func setContextPrivacy(observationId: String, field: ContextField, level: PrivacyLevel?) {
         guard let contextId = observations[observationId]?.contextId else { return }
         switch field {
         case .app:

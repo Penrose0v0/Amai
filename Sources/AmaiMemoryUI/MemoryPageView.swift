@@ -1,5 +1,5 @@
 import AmaiCore
-import AmaiStore
+import AmaiModels
 import SwiftUI
 
 /// 记忆页：Amai 从你的活动里了解到了什么。

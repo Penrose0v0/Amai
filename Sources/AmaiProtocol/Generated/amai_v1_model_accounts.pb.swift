@@ -20,7 +20,7 @@ fileprivate nonisolated struct _GeneratedWithProtocGenSwiftVersion: SwiftProtobu
   typealias Version = _2
 }
 
-/// ChatGPT 订阅的登录状态。对应 ChatGPTSession.Status。
+/// ChatGPT 订阅的登录状态。对应 ChatGPTAccountStatus。
 public nonisolated struct Amai_V1_ChatGPTAccount: Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for

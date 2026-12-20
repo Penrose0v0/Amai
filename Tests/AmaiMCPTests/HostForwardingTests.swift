@@ -4,7 +4,7 @@ import AmaiHostClient
 import Foundation
 import Testing
 
-/// amai-mcp 在开关 hostReadPath 打开时换成 Host 的薄转发；关闭时与以前完全相同（进程内）。
+/// amai-mcp 是 Hub 的薄转发：按客户端的令牌把进程换成 `amai-host mcp`。
 @Suite struct HostForwardingTests {
     static func defaults(_ values: [String: Any] = [:]) -> UserDefaults {
         let suite = "amai-mcp-forwarding-test-\(UUID().uuidString)"
@@ -52,12 +52,13 @@ import Testing
         }
     }
 
-    /// 总是转发给 Hub；只有显式要求时才在进程内运行（诊断与发布前的检查用）。旧的开关不再起作用。
-    @Test func onlyAnExplicitFlagRunsInProcess() {
-        #expect(Self.plan(["--in-process"]) == .inProcess)
-        guard case .failure = Self.plan(["--client", "claude"], environment: ["AMAI_HOST_READ_PATH": "0"], defaults: Self.defaults(["hostReadPath": false])) else {
-            Issue.record("the retired switch must not select the in-process server")
-            return
+    /// 总是转发给 Hub：旧的开关与已经删除的 `--in-process` 都不会让它退回别的实现。
+    @Test func alwaysForwardsToTheHub() {
+        for arguments in [["--in-process"], ["--client", "claude"]] {
+            guard case .failure = Self.plan(arguments, environment: ["AMAI_HOST_READ_PATH": "0"], defaults: Self.defaults(["hostReadPath": false])) else {
+                Issue.record("without a token amai-mcp must fail instead of running anything else")
+                return
+            }
         }
     }
 

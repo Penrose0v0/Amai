@@ -1,5 +1,5 @@
 import AmaiCore
-import AmaiStore
+import AmaiModels
 import Foundation
 
 // 活动记录、长期记忆、笔记与来源关联。规则照着 AmaiDatabase+Activities / +Memories / +Notes / +Links / +DerivedPrivacy。
@@ -432,7 +432,7 @@ extension PreviewData {
 
     mutating func createMemory(_ memory: MemoryWrite, links writes: [LinkWrite] = [], by author: WriteAuthor, now: Date = Date()) throws -> MemoryCreation {
         try Self.validateMemoryAuthor(author)
-        guard AmaiDatabase.memoryCategories.contains(memory.category) else { throw StoreError.invalidWrite("unknown memory category") }
+        guard MemoryCategory.topicNames.contains(memory.category) else { throw StoreError.invalidWrite("unknown memory category") }
         guard !memory.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw StoreError.invalidWrite("memory text is empty") }
         if memory.section?.isEmpty == true { throw StoreError.invalidWrite("section is an empty string; pass nil for no section") }
         if let existing = memories.values
@@ -587,7 +587,7 @@ extension PreviewData {
     }
 
     func searchMemories(_ query: MemoryQuery) -> [MemoryRecord] {
-        let categories = query.categories.isEmpty ? AmaiDatabase.memoryCategories : query.categories
+        let categories = query.categories.isEmpty ? MemoryCategory.topicNames : query.categories
         guard query.limit > 0, !query.statuses.isEmpty else { return [] }
         var phrases: [[String]] = []
         if let keywords = query.keywords?.trimmingCharacters(in: .whitespacesAndNewlines), !keywords.isEmpty {
@@ -630,7 +630,7 @@ extension PreviewData {
     // MARK: - 笔记（AmaiDatabase+Notes）
 
     mutating func createNote(scope: NoteScope, body: String, privacy: PrivacyVerdict? = nil, by author: NoteAuthor, now: Date = Date()) throws -> String {
-        if case .category(let name) = scope, !AmaiDatabase.memoryCategories.contains(name) {
+        if case .category(let name) = scope, !MemoryCategory.topicNames.contains(name) {
             throw StoreError.invalidWrite("unknown memory category")
         }
         if NoteAuthor.isDigestOrigin(author.rawValue), case .category = scope {

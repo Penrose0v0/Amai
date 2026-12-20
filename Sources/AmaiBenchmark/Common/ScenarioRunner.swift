@@ -7,13 +7,8 @@ public enum ScenarioRunner {
     /// 没有选引擎时读主数据库用的访问主体：与本机引擎相同的可见范围（L4 之外的全部）。
     static let offlinePrincipal = SUTPrincipal.onDevice("amai-bench")
 
-    /// 这次运行用的驱动：显式给出的，或进程内驱动。
-    static func driver(_ options: RunOptions) -> any SUTDriver {
-        if let driver = options.driver { return driver }
-        var driver = InProcessDriver()
-        driver.relay = options.relay
-        driver.executorOverride = options.executorOverride
-        if let chat = options.qa?.chatOverride { driver.chatOverride = { chat(false) } }
+    static func driver(_ options: RunOptions) throws -> any SUTDriver {
+        guard let driver = options.driver else { throw BenchError.noDriver }
         return driver
     }
 
@@ -28,7 +23,7 @@ public enum ScenarioRunner {
             SUTStoreSpec(directory: directory, storesImages: options.storesImages, writesSyntheticMarker: true, scratch: work)
         )
         if cloud { try await sut.authorizeCloudEngine("claude-code") }
-        // 被测系统在别的进程里时，各阶段另外读那几个进程的资源（进程内驱动下为空，不做任何额外的读取）。
+        // 被测系统在别的进程里：各阶段另外读那几个进程的资源。
         let hostPIDs = await sut.hostProcessIdentifiers()
         func probe() async -> HostProbe? { await HostProbe.take(sut, pids: hostPIDs) }
         let range = ScenarioTimeline.range(scenario)
@@ -74,8 +69,6 @@ public enum ScenarioRunner {
             }
         }
         let trace = await feed.finish()
-        // 本机模型用完就释放（问答另行加载自己的模型）。
-        if let engine { await sut.releaseEngine(engine) }
         resources.append(merge(ingestMeters, stage: options.mode == "direct" ? "bridge+store" : "perception+bridge+store", content: content))
         if !generationMeters.isEmpty { resources.append(merge(generationMeters, stage: "memory-generation", content: content)) }
 

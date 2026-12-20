@@ -1,4 +1,4 @@
-import AmaiCloud
+import AmaiModels
 import AmaiHostReadPath
 import SwiftUI
 

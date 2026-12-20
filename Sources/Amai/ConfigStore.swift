@@ -1,6 +1,5 @@
-import AmaiBridge
+import AmaiModels
 import AmaiCore
-import AmaiMemory
 import AmaiPerception
 import Foundation
 

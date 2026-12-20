@@ -1,5 +1,5 @@
 import AmaiCore
-import AmaiStore
+import AmaiModels
 import CoreGraphics
 import CoreText
 import Foundation

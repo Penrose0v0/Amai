@@ -1,6 +1,6 @@
 import AmaiCore
 import AmaiMemoryUI
-import AmaiStore
+import AmaiModels
 import CoreGraphics
 import Foundation
 

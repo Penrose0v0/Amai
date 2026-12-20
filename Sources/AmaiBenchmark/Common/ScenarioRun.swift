@@ -1,4 +1,3 @@
-import AmaiAgent
 import Foundation
 
 // 一个场景跑过整条正式管线之后留下的全部证据。十五个评价项都从这里取数：同一次运行、同一份 Ground Truth。
@@ -143,7 +142,6 @@ public struct ScenarioRun: Sendable {
 public struct RunOptions: Sendable {
     public var mode = "perception"
     public var engine: GenerationEngine?
-    public var relay: [String] = []
     /// 单次增量运行覆盖的时长。缺省 20 分钟：产品平时每 20 分钟整理一次（`GenerationPlanner.incrementalInterval`）。
     public var incrementalSpan: TimeInterval = 20 * 60
     public var overviewBudget = 6000
@@ -153,9 +151,7 @@ public struct RunOptions: Sendable {
     public var readClassification = true
     public var qa: QAOptions?
     public var log: @Sendable (String) -> Void = { _ in }
-    /// 测试用：代替引擎的执行器。
-    public var executorOverride: (@Sendable () -> any AgentExecutor)?
-    /// 被测系统的驱动；nil 时是进程内驱动（`InProcessDriver`，带上面的 `relay`、`executorOverride` 与 `qa.chatOverride`）。
+    /// 被测系统的驱动（`HostDriver`）。没有给出时场景跑不起来（`BenchError.noDriver`）。
     public var driver: (any SUTDriver)?
 
     public init() {}

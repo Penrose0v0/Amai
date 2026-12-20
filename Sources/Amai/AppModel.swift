@@ -8,19 +8,14 @@ import struct AmaiCore.PrivacyContext
 import enum AmaiCore.ScreenScope
 import struct AmaiCore.ScreenImage
 import enum AmaiCore.LiveContextError
-import AmaiAssistant
-import AmaiBridge
-import AmaiPrivacy
-import AmaiCloud
+import AmaiModels
 import AmaiHostClient
 import AmaiHostIngest
 import AmaiHostReadPath
 import AmaiHostSupervisor
-import AmaiMemory
 import AmaiMemoryUI
 import AmaiPerception
 import AmaiSealing
-import AmaiStore
 import AmaiUpgrade
 import AppKit
 import Foundation
@@ -64,7 +59,7 @@ final class AppModel {
     private(set) var hostSettingsError: String?
     /// 这台 Mac 的钥匙串：v0.3 在这里保存 API Key 与 ChatGPT 的登录，接管之后一次性交给 Hub（`importKeychainSecretsIntoHost`）。
     let keychain = KeychainStore(servicePrefix: AppModel.keychainServicePrefix)
-    private(set) var chatGPTStatus: ChatGPTSession.Status?
+    private(set) var chatGPTStatus: ChatGPTAccountStatus?
     private var configuration: AppConfiguration
     /// 设置界面只读展示用（截图间隔、原始数据保留、排除的应用）。这些项在配置文件中修改，重启后生效。
     var perceptionConfiguration: PerceptionConfiguration { configuration.perception }
@@ -528,7 +523,7 @@ final class AppModel {
         let adoption = (object["committed_at"] as? String) ?? (object["started_at"] as? String) ?? "committed"
         let markerKey = "amai.hostSecretsImportedFor"
         guard UserDefaults.standard.string(forKey: markerKey) != adoption else { return }
-        let names = [CloudProvider.anthropic.rawValue, CloudProvider.openai.rawValue, ChatGPTSession.credentialName, ChatGPTSession.hostIdName]
+        let names = KeychainStore.itemNames
         let items: [[String: String]] = names.compactMap { name in
             guard let value = keychain.data(name).flatMap({ String(data: $0, encoding: .utf8) }), !value.isEmpty else { return nil }
             return ["name": name, "value": value]
@@ -1033,7 +1028,7 @@ final class AppModel {
         NSWorkspace.shared.open(chatGPTUsageURL)
     }
 
-    let chatGPTUsageURL = SIWCConfiguration().manageUsageURL
+    let chatGPTUsageURL = ModelServiceOptions.chatGPTUsageURL
 
     // MARK: - Claude subscription (Claude Code CLI)
 

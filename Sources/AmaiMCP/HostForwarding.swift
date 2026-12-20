@@ -2,9 +2,9 @@ import AmaiCore
 import AmaiHostClient
 import Foundation
 
-/// amai-mcp 换成 Host 的薄转发（docs/host-client-architecture.md §8.3 阶段 4）。
+/// amai-mcp 是 Hub 的薄转发（docs/host-client-architecture.md §8.3 阶段 4）。
 ///
-/// amai-mcp 不自己打开主数据库（主数据库归 Hub；与 App 读同一套位置设置，`HostConnectionSettings`），而是把进程换成
+/// amai-mcp 不打开主数据库（主数据库归 Hub；与 App 读同一套位置设置，`HostConnectionSettings`），而是把进程换成
 /// `amai-host mcp`：它把 stdin 上的每条 MCP 帧转发到运行中的 Host 的对外 MCP（Streamable HTTP，经 Unix socket），回复写回 stdout。
 /// 外部客户端里配置的命令（`amai-mcp --client <名称>`）不用改；同一个 stdio 子进程上的 `server/discover` 与重复的 `initialize`
 ///（OpenAI Secure MCP Tunnel，eval/experiments/E22-mcp-tunnel-compat）由 Host 的无状态 MCP 处理。
@@ -16,21 +16,17 @@ import Foundation
 /// 2. 环境变量 `AMAI_MCP_TOKEN_FILE`；
 /// 3. `<Host 的数据目录>/mcp-tokens/<客户端名>.token`（`amai-host mcp-token issue --client <名称> --out` 写到这里）。
 ///
-/// 找不到令牌时不退回进程内的实现（那样会绕过 Host 的令牌），以退出码 2 结束并在 stderr 说明怎么签发。
+/// 找不到令牌时以退出码 2 结束，并在 stderr 说明怎么签发。
 /// `amai-host` 的位置：`--host-binary`、环境变量 `AMAI_HOST_BIN`、包里与 amai-mcp 同一目录的那一份（解析符号链接）；
 /// Host 由别人启动（`hostLaunch` 为 `external`）时最后再找 `PATH`。
 ///
 /// 一体形态（`managed`）下带 `--start-host`：App 没有运行时由转发进程按需起一个只读的 Host（`serve --memory-generation=off
 /// --exit-when-idle`，缺省空闲 10 分钟；`AMAI_MCP_HOST_IDLE` 可改），v0.3 里"App 退出后 MCP 仍可用"因此不退化。
-///
-/// 带 `--in-process` 时是原来的进程内实现（只给 Swift 的差分测试用；下一步删除）。
 public enum HostForwarding {
     public enum Plan: Equatable {
-        /// `--in-process`：进程内的 amai-mcp。
-        case inProcess
         /// 把进程换成 `executable arguments`，环境里加上 `environment`。
         case forward(executable: String, arguments: [String], environment: [String: String])
-        /// 没法转发：说明原因（写 stderr），不退回进程内的实现。
+        /// 没法转发：说明原因（写 stderr）。
         case failure(String)
     }
 
@@ -51,7 +47,6 @@ public enum HostForwarding {
             guard let i = arguments.firstIndex(of: name), i + 1 < arguments.count else { return nil }
             return arguments[i + 1]
         }
-        guard !arguments.contains("--in-process") else { return .inProcess }
         let host = HostConnectionSettings.locate(defaults: defaults, environment: environment, instance: instance)
         let client = clientName(argument("--client"))
 
@@ -109,7 +104,7 @@ public enum HostForwarding {
         URL(fileURLWithPath: executablePath).resolvingSymlinksInPath().deletingLastPathComponent().appendingPathComponent("amai-host").path
     }
 
-    /// 与 amai-mcp 进程内的写法相同：只留字母、数字与 `-_.`，最长 64，空时为 default。
+    /// 客户端名会成为 Hub 授权表里的主体名，也会出现在给用户看的提示里：只留字母、数字与 `-_.`，最长 64，空时为 default。
     public static func clientName(_ raw: String?) -> String {
         let cleaned = raw.map { String($0.filter { $0.isLetter || $0.isNumber || "-_.".contains($0) }.prefix(64)) } ?? ""
         return cleaned.isEmpty ? "default" : cleaned

@@ -1,6 +1,6 @@
 // 不整体引入 AmaiCore：它有一个名为 `Observation` 的类型，会挡住 `@Observable` 宏展开时用到的 Observation 模块。
 import enum AmaiCore.PrivacyLevel
-import AmaiStore
+import AmaiModels
 import Foundation
 
 /// 人物（ADR-0016）用到的主数据库操作。和记忆的那些一样：读取一律以 `AccessPrincipal.owner` 进行，
@@ -90,37 +90,5 @@ public struct PeopleEnvironment: Sendable {
         self.undoMerge = undoMerge
         self.rejectMerge = rejectMerge
         self.identify = identify
-    }
-
-    /// 真实实现：包一层主数据库。`identify` 留空，由 App 接上。
-    public static func database(_ database: AmaiDatabase) -> PeopleEnvironment {
-        PeopleEnvironment(
-            overview: { try await database.peopleOverview(as: .owner) },
-            person: { try await database.person(id: $0, as: .owner) },
-            memories: { try await database.memories(ofPerson: $0, as: .owner) },
-            linkedPeople: { try await database.people(linkedTo: $0, as: .owner) },
-            links: { try await database.personLinks(as: .owner) },
-            sources: { try await database.personSources(id: $0, as: .owner) },
-            revisions: { try await database.personRevisions(id: $0, as: .owner) },
-            search: { keywords in
-                var query = PersonQuery()
-                query.keywords = keywords
-                query.limit = 50
-                return try await database.searchPeople(query, as: .owner)
-            },
-            merges: { statuses, person in try await database.personMerges(statuses: statuses, involving: person, as: .owner) },
-            mergedProfiles: { try await database.profilesMerged(into: $0, as: .owner) },
-            create: { person, memories in try await database.createPerson(person, memories: memories, by: .user) },
-            update: { id, change in try await database.updatePerson(id: id, change, by: .user) },
-            delete: { try await database.deletePerson(id: $0, by: .user) },
-            setPrivacy: { id, level in try await database.setPersonPrivacy(id: id, level: level) },
-            link: { person, memory in try await database.linkPersonMemory(personId: person, memoryId: memory, by: .user) },
-            unlink: { person, memory in try await database.unlinkPersonMemory(personId: person, memoryId: memory, by: .user) },
-            merge: { keeping, merging, proposal in
-                try await database.mergePeople(keeping: keeping, merging: merging, by: .user, proposal: proposal)
-            },
-            undoMerge: { try await database.undoPersonMerge(id: $0) },
-            rejectMerge: { try await database.rejectPersonMerge(id: $0) }
-        )
     }
 }

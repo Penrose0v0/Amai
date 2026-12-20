@@ -1,5 +1,5 @@
 import AmaiCore
-import AmaiStore
+import AmaiModels
 import SwiftUI
 
 /// 右侧的详情：按选中条目的读取状态显示详情、加载中、已不存在或出错。
@@ -213,7 +213,7 @@ struct ObservationDetailView: View {
         }
     }
 
-    private func metadataRow(_ label: String, value: String, level: PrivacyLevel?, field: AmaiDatabase.ContextField) -> some View {
+    private func metadataRow(_ label: String, value: String, level: PrivacyLevel?, field: ContextField) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             Text(label)
                 .foregroundStyle(.secondary)

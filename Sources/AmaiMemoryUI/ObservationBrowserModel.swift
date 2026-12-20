@@ -1,6 +1,6 @@
 // 不整体引入 AmaiCore：它有一个名为 `Observation` 的类型，会挡住 `@Observable` 宏展开时用到的 Observation 模块。
 import enum AmaiCore.PrivacyLevel
-import AmaiStore
+import AmaiModels
 import Foundation
 import Observation
 
@@ -14,7 +14,7 @@ public struct ObservationBrowserEnvironment: Sendable {
     public var search: @Sendable (ObservationQuery) async throws -> [ObservationHit]
     public var detail: @Sendable (_ id: String) async throws -> ObservationDetail?
     public var setBlockPrivacy: @Sendable (_ blockIds: [Int64], PrivacyLevel) async throws -> Void
-    public var setContextPrivacy: @Sendable (_ observationId: String, AmaiDatabase.ContextField, PrivacyLevel) async throws -> Void
+    public var setContextPrivacy: @Sendable (_ observationId: String, ContextField, PrivacyLevel) async throws -> Void
     public var setObservationPrivacy: @Sendable (_ observationId: String, PrivacyLevel) async throws -> Void
     /// 删除时间段内的全部感知数据（两端都含）。不可恢复。
     public var erase: @Sendable (_ from: Date, _ to: Date) async throws -> EraseReport
@@ -28,7 +28,7 @@ public struct ObservationBrowserEnvironment: Sendable {
         search: @escaping @Sendable (ObservationQuery) async throws -> [ObservationHit],
         detail: @escaping @Sendable (_ id: String) async throws -> ObservationDetail?,
         setBlockPrivacy: @escaping @Sendable (_ blockIds: [Int64], PrivacyLevel) async throws -> Void,
-        setContextPrivacy: @escaping @Sendable (_ observationId: String, AmaiDatabase.ContextField, PrivacyLevel) async throws -> Void,
+        setContextPrivacy: @escaping @Sendable (_ observationId: String, ContextField, PrivacyLevel) async throws -> Void,
         setObservationPrivacy: @escaping @Sendable (_ observationId: String, PrivacyLevel) async throws -> Void,
         erase: @escaping @Sendable (_ from: Date, _ to: Date) async throws -> EraseReport,
         derivedImpact: (@Sendable (_ from: Date, _ to: Date) async throws -> ObservationEraseImpact)? = nil,
@@ -44,21 +44,6 @@ public struct ObservationBrowserEnvironment: Sendable {
         self.derivedImpact = derivedImpact
         self.image = image
         self.now = now
-    }
-
-    /// 真实实现：包一层主数据库。
-    public static func database(_ database: AmaiDatabase) -> ObservationBrowserEnvironment {
-        ObservationBrowserEnvironment(
-            search: { try await database.searchObservations($0, as: .owner) },
-            detail: { try await database.observation(id: $0, as: .owner) },
-            setBlockPrivacy: { ids, level in _ = try await database.setBlockPrivacy(ids: ids, level: level, basis: .user) },
-            setContextPrivacy: { id, field, level in
-                _ = try await database.setContextPrivacy(observationId: id, field: field, level: level, basis: .user)
-            },
-            setObservationPrivacy: { id, level in try await database.setObservationPrivacy(id: id, level: level, basis: .user) },
-            erase: { from, to in try await database.erase(from: from, to: to).report },
-            image: { id, maxHeight in try await database.observationImage(id: id, as: .owner, maxHeight: maxHeight) }
-        )
     }
 
     /// 主数据库没有打开时使用：每个操作都报同一个错误，界面显示"不可用"而不是"没有数据"。
@@ -432,7 +417,7 @@ public final class ObservationBrowserModel {
     }
 
     /// 分别调整"用了这个应用"与"窗口标题"的等级。两者都标在这一组窗口元数据（应用 + 窗口标题）上。
-    public func setMetadataLevel(_ field: AmaiDatabase.ContextField, to level: PrivacyLevel) async {
+    public func setMetadataLevel(_ field: ContextField, to level: PrivacyLevel) async {
         guard case .loaded(let current) = detail else { return }
         if field == .title, current.windowTitle == nil { return }
         await applyPrivacy(to: current.id) { env, id in try await env.setContextPrivacy(id, field, level) }

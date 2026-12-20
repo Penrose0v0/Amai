@@ -1,5 +1,5 @@
 import AmaiCore
-import AmaiStore
+import AmaiModels
 import SwiftUI
 
 /// 隐私等级、等级由来与错误在界面上的写法。感知数据窗口与隐私设置页共用同一套文案，等级的名称与说明只在这里出现。

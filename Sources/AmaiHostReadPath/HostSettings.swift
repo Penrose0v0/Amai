@@ -1,10 +1,9 @@
-import AmaiCloud
+import AmaiModels
 import enum AmaiCore.AccessScope
 import enum AmaiCore.PrivacyLevel
 import AmaiHostClient
 import struct AmaiMemoryUI.PrivacySettingsEnvironment
 import AmaiProtocol
-import AmaiStore
 import Foundation
 import SwiftProtobuf
 
@@ -435,21 +434,21 @@ extension HostReadPath {
 
     // MARK: ChatGPT 订阅（在 Host 上登录）
 
-    static func account(_ account: Amai_V1_ChatGPTAccount) -> ChatGPTSession.Status {
-        ChatGPTSession.Status(
+    static func account(_ account: Amai_V1_ChatGPTAccount) -> ChatGPTAccountStatus {
+        ChatGPTAccountStatus(
             signedIn: account.signedIn, email: account.email.isEmpty ? nil : account.email,
             planUsageGranted: account.planUsageGranted, needsWelcome: account.needsWelcome
         )
     }
 
-    public func chatGPTAccount() async throws -> ChatGPTSession.Status {
+    public func chatGPTAccount() async throws -> ChatGPTAccountStatus {
         let reply: Amai_V1_GetChatGPTAccountResponse = try await call("ModelAccountService/GetChatGPTAccount", Amai_V1_GetChatGPTAccountRequest())
         return Self.account(reply.account)
     }
 
     /// 浏览器登录：Host 在它所在机器的 127.0.0.1 上监听回调，这里用 `openURL` 打开授权页并等到登录完成。
     /// 只在这台设备与 Host 同机时可用（浏览器要能回调到 Host 的回环地址）。失败抛 `CloudError`。
-    public func signInChatGPT(timeout: TimeInterval = 300, openURL: @escaping @Sendable (URL) async -> Void) async throws -> ChatGPTSession.Status {
+    public func signInChatGPT(timeout: TimeInterval = 300, openURL: @escaping @Sendable (URL) async -> Void) async throws -> ChatGPTAccountStatus {
         var request = Amai_V1_SignInChatGPTRequest()
         request.timeoutSeconds = Int32(timeout)
         let stream: AsyncThrowingStream<Amai_V1_SignInChatGPTResponse, Error> = client.serverStream(

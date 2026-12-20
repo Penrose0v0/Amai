@@ -1,7 +1,7 @@
 import AmaiCore
 import AmaiHostClient
 import AmaiProtocol
-import AmaiStore
+import AmaiModels
 import Foundation
 import SwiftProtobuf
 

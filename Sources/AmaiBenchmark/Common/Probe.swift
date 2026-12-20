@@ -2,12 +2,13 @@ import Foundation
 
 /// 开发时用的探针：把一个场景跑过采集与入库，打印每个事实在各阶段的情况。不写结果文件。
 public enum ScenarioProbe {
-    public static func run(_ url: URL, mode: String) async throws {
+    public static func run(_ url: URL, mode: String, driver: any SUTDriver) async throws {
         let scenario = try Scenario.load(url)
         let work = FileManager.default.temporaryDirectory.appendingPathComponent("amai-bench-probe-\(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: work) }
         var options = RunOptions()
         options.mode = mode
+        options.driver = driver
         options.log = { print("  \($0)") }
         let started = Date()
         let run = try await ScenarioRunner.run(scenario, datasetId: scenario.id, options: options, work: work)
