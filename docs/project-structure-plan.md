@@ -367,7 +367,7 @@ Precision@1 同，Recall@1 32.0% → 29.9%），K≥3 全部持平。这条检�
 - `go vet` 与 `go test -race`（全部包，两种构建标签）在 D5 之后全部通过。
 - Swift 全量（`scripts/test.sh swift`）在最终代码上：600 个测试全部通过（5 个是标记为已知问题的测试）。
   令牌补发的新测试在 `HubMCPForwardingTests`（起真实 Hub）。
-- `scripts/switch/selftest.sh`：8 项通过。
+- `scripts/switch/selftest.sh`：7 项全部通过（新增升级的往返一项）。
 - 日常实例的升级路径在合成数据上演练（`c486d87` 的 `amai-host` 接管冻结的 v0.3 库、助手设为本机模型、`host.toml` 里有推理服务的配置
   → 新的 `amai-hub` 打开：推理配置记"已忽略"、记忆模型保持 Claude Code、助手读作未配置、向量未配置、完整性检查通过 →
   再用旧的 `amai-host` 打开：照常服务、数量一致）。`c486d87` 到本分支没有新的数据库迁移。
