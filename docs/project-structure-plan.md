@@ -337,3 +337,48 @@ Precision@1 同，Recall@1 32.0% → 29.9%），K≥3 全部持平。这条检�
 - 观察任务 `com.amai.observe` 自 2026-12-19 起每小时都失败（运行 18 次，只记下一条样本，退出码 126），与本分支无关：
   launchd 下的 bash 很可能读不到 ~/Desktop 里的脚本（文件夹权限）。涉及日常实例的部署，等用户决定。
 - 文档的概念措辞（Host / Client → Hub / Node）与 `docs/host-client-architecture.md` 的路径留到阶段 6。
+
+### 阶段 6（2026-12-21，文档、ADR、发布说明与部署脚本，`b5cc15c` … `a95c55b`）
+
+**改了什么**
+
+- 观察任务（用户 2026-12-21 要求修复）：launchd 下的进程没有读 `~/Desktop` 的权限（TCC），直接运行仓库里的脚本时 bash 以 126 退出
+  （`Operation not permitted`，用一个临时的 launchd 任务把错误输出写到文件后确认）。plist 改为运行复制到 `Amai-observation/` 的副本，
+  错误输出写到 `observe.err`；已重新安装，`launchctl kickstart` 后退出码 0、样本完整（进程、磁盘、Hub 状态、doctor）。同时修正
+  `observe.sh` 找 Hub 进程的方式：原来按路径取第一个，会取到外部客户端拉起的 `amai-host mcp` 转发进程，现在只认 `serve`。
+- `switch-daily.sh`：新增 `upgrade-preflight` / `upgrade` / `upgrade-rollback`，把已是 Hub 模式的 `/Applications/Amai.app` 原地换成新包
+  （退出 → `pre-upgrade` 备份 → 原包移进备份目录 → 安装），回滚换回原包，数据库、偏好与外部 MCP 配置都不动。安装包检查不再要求
+  `amai-inference`；`verify` 检查运行的 `serve` 来自新包。`selftest.sh` 覆盖升级的往返与 serve / mcp 的区分。
+- D5 补做：Go 的 `internal/agent` → `internal/toolloop`，`internal/agentmcp` → `internal/claudecode`（阶段 5 漏了这一项）。用一个按语法树
+  改写的小工具只改指向这个包的选择子；错误字符串的 `agent:` / `agentmcp:` 前缀不改（有的会进入模型看到的工具结果）。
+- 升级路径的缺陷：v0.3.x 的授权随主数据库接管过来，但对外 MCP 的令牌只在设置页保存授权时签发，升级之后外部客户端连不上。
+  App 在每次 Hub 就绪之后新增一步 `mcp-tokens`，给每个有授权、还没有可用令牌的 MCP 客户端签发（`HubMCPTokens.ensureTokens`）。
+- ADR-0022（命名、目录、Swift 后端的清理、v0.2.x 先升级到 v0.3.x）与 ADR-0023（移除内置推理、外部模型服务、本机与远程的判定、向量）；
+  ADR-0007 标为被取代，0011、0017、0019 追加带日期的说明，正文不改。`AGENTS.md` 改用 Hub / Node 并更新 §11 的状态。
+- 现行文档按实现更新：README（三种语言；当前发布版本仍是 v0.3.0，与下一个版本不同之处单独标出）、product、memory、mcp、qa-eval、
+  architecture（模块表、接管、模型接入、§11.6 持久化名称对照表）、benchmark、release、roadmap、`src/hub`、`src/proto`、`eval/benchmark`
+  的 README。`host-client-architecture.md` 开头加一段说明它是旧名称下的记录。cask 模板不再说"zap 之后重装会再导入""会迁移 0.2.x"。
+- 发布说明草稿 `docs/releases/unreleased.md`（版本号未定；发布时改名为 `vX.Y.Z.md`，补上验证范围）。
+- 与计划不同的一处：§5 写的"Unix socket 是本机"没有实现，OpenAI 兼容的客户端只接受 HTTP 地址，本机判定是 `localhost` 与回环地址。
+  ADR-0023 按实现写。
+
+**测试**
+
+- `go vet` 与 `go test -race`（全部包，两种构建标签）在 D5 之后全部通过。
+- Swift 全量（`scripts/test.sh swift`）在最终代码上：600 个测试全部通过（5 个是标记为已知问题的测试）。
+  令牌补发的新测试在 `HubMCPForwardingTests`（起真实 Hub）。
+- `scripts/switch/selftest.sh`：8 项通过。
+- 日常实例的升级路径在合成数据上演练（`c486d87` 的 `amai-host` 接管冻结的 v0.3 库、助手设为本机模型、`host.toml` 里有推理服务的配置
+  → 新的 `amai-hub` 打开：推理配置记"已忽略"、记忆模型保持 Claude Code、助手读作未配置、向量未配置、完整性检查通过 →
+  再用旧的 `amai-host` 打开：照常服务、数量一致）。`c486d87` 到本分支没有新的数据库迁移。
+- 没有运行 Benchmark：用户 2026-12-21 决定暂不重录带模型的基线；阶段 1、3 的离线运行没有退化，本阶段的代码改动（包改名、令牌补发）不影响评测的阶段。
+
+**遗留（需要用户决定）**
+
+- `brew uninstall --zap` 之后重装：Markdown 导出留在 `~/.amai/memory`，新版本把"有 Markdown、没有数据库"当成 v0.2.x 的数据而拒绝，
+  并提示先安装 v0.3.x（v0.3.0 会重新导入）。导出与 v0.2 的记忆文件格式相同，没有可靠的区分标记。cask 的说明已如实写明要先移走目录。
+- 只有 v0.2 数据、接管被拒时，引导完成过的用户的采集可能照常写进发件箱（`AppModel` 没有因 `legacyData` 停止采集）；未验证。
+- 代码里的残留说法：`settings.proto` 中 `AssistantSettings.model` 的注释仍提到 `local_model_tag`；`amai-hub adoption rollback` 的输出仍提示
+  "关掉 hostReadPath"（只对 `refactor/host-client` 的构建有意义）；`AmaiCore` 的 `Observation` / `ActivitySegment` 已无人使用。
+- `eval/benchmark/run-gpu-batch.sh` 已不能运行；`eval/memory/` 的场景文件已无代码读取；README 的模型页截图是 v0.3.0 的界面。
+- `--build-system native` 当初是为绕开 MLX 的 `.metal` 文件，这个原因已经不存在；缺省构建系统能否使用没有验证。
