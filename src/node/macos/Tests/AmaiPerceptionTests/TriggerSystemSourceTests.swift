@@ -35,7 +35,7 @@ struct TriggerSystemSourceTests {
 /// 被动实测：系统计数源 + 检测器 + 调度器在这台机器上跑一段时间，只统计数量与开销。
 /// 不注入任何事件，不读、不输出任何内容（没有键值、窗口标题、应用名、鼠标坐标）。默认不运行：
 ///
-///     AMAI_TRIGGER_LIVE_SECONDS=150 swift test --build-system native --filter TriggerLive
+///     AMAI_TRIGGER_LIVE_SECONDS=150 scripts/test.sh swift TriggerLive
 ///
 /// 输出若干行 `TRIGGER|…`。电源档位固定为 performance、系统状态固定为"允许采集"，只测触发与调度本身。
 @Suite(

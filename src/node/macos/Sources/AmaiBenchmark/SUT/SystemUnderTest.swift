@@ -14,7 +14,7 @@ import Foundation
 
 /// 建库的一方：一个驱动对应一种被测实现。
 public protocol SUTDriver: Sendable {
-    /// 写进结果的驱动名（`hub`）。
+    /// 写进结果的驱动名（`host`：改名之前的名字，保留它，已有的结果与基线才能接着比）。
     var name: String { get }
     /// 建一个空的被测数据库。每个场景、每次重复、每档压力各建一个。
     func createStore(_ spec: SUTStoreSpec) async throws -> any SystemUnderTest

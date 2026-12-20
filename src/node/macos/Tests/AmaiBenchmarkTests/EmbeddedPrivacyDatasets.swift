@@ -8,7 +8,7 @@ import Testing
 // E11 开发集原来由 `AmaiPrivacyEval.PrivacyClassDataset.windows(split: .dev)` 导出；那份 Swift 定义已随 Swift 后端删除，
 // 现在 JSON 文件就是唯一的定义：测试只核对它能加载、是规范写法、窗口数与标题不变。
 //
-// 有意改动访问矩阵之后重新导出：`AMAI_BENCH_RECORD_PRIVACY_DATASETS=1 swift test --build-system native --filter PrivacyDataset`
+// 有意改动访问矩阵之后重新导出：`AMAI_BENCH_RECORD_PRIVACY_DATASETS=1 scripts/test.sh swift PrivacyDataset`
 //（随后要重录基线：数据集的摘要变了）。
 
 private let datasetRepository = URL(fileURLWithPath: #filePath)

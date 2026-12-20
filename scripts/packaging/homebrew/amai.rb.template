@@ -25,8 +25,9 @@ cask "amai" do
 
   # `zap` removes the main database (screen history, activities and memories)
   # together with the rest of Application Support. The Markdown export
-  # (~/.amai/memory by default) is never removed by Homebrew, not even by `zap`;
-  # a later install imports it again.
+  # (~/.amai/memory by default) is never removed by Homebrew, not even by `zap`.
+  # A later install that finds Markdown memory but no database treats it as
+  # 0.2.x data and does not start from it: move the folder away first.
   zap trash: [
     "~/Library/Application Support/Amai",
     "~/Library/Caches/com.amai.app",
@@ -43,8 +44,8 @@ cask "amai" do
     is kept in ~/.amai/memory by default; both stay when Amai is uninstalled
     (only `brew uninstall --zap` removes the database).
 
-    Upgrading from 0.2.x: the first launch asks to back up and migrate your
-    existing memory into the database. Nothing is recorded until that is done.
+    Upgrading from 0.2.x: install 0.3.x first and let it migrate your memory
+    into the database. This version does not migrate 0.2.x data.
 
     The read-only MCP server for external agents is at:
       #{appdir}/Amai.app/Contents/MacOS/amai-mcp

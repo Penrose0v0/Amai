@@ -2,7 +2,9 @@
 
 Amai 带有一个只读的 MCP Server `amai-mcp`（ADR-0008）。Claude Desktop、Atd、Claude Code 等支持 MCP 的 Agent 可以通过它搜索和读取你的记忆、活动与屏幕记录。它**默认关闭**，打开之后每个客户端还要单独授权。
 
-> v0.3.0 起（ADR-0017）记忆的真相在主数据库里，`amai-mcp` 从主数据库读取，权限按客户端的授权记录判断。唯一的例外是从 0.2.x 升级后、还没有在应用里完成迁移的那段时间：那时主数据库里没有真相标记，`amai-mcp` 仍按 0.2.x 的方式读 Markdown（见文末「迁移之前」）。
+> v0.3.0 起（ADR-0017）记忆的真相在主数据库里，`amai-mcp` 从主数据库读取，权限按客户端的授权记录判断。v0.3.0 里唯一的例外是从 0.2.x 升级后、还没有在应用里完成迁移的那段时间：那时主数据库里没有真相标记，`amai-mcp` 仍按 0.2.x 的方式读 Markdown（见文末「迁移之前」）。
+>
+> **下一个版本起**（ADR-0019、ADR-0022；改动在分支上，尚未发布）：对外 MCP 由 Amai Hub 提供。`amai-mcp` 只是转发程序：把 stdio 交给 `amai-hub mcp`，由它转发到运行中的 Hub，自己不打开数据库、不调用模型；授权、检索与按需分类都在 Hub 上。客户端的身份由 Hub 签发的令牌决定（在「设置 → 隐私」里给 MCP 客户端加授权时自动签发），总开关保存在 Hub 的设置里（见「启用」）。没有 Markdown 来源。外部客户端里配置的命令（`amai-mcp --client <名称>`）不用改。
 
 ## 能读到什么
 
@@ -40,9 +42,9 @@ Amai 带有一个只读的 MCP Server `amai-mcp`（ADR-0008）。Claude Desktop�
 
 - 只有你已经在 Amai 里确认过这个云端模型的发送范围（记忆生成的授权）时才会调用；否则不调用，这些内容继续不可见。
 - 分类失败、超时或不完整的内容不会交付。
-- 记忆模型是本地模型时 `amai-mcp` 不分类（目前没有合格的本地分类器），未分类的内容对客户端不可见，除非你在主窗口里手动设定等级；ChatGPT 订阅不在 `amai-mcp` 里使用。
-- `amai-mcp` 因此需要写主数据库（只写分类结果与一条只有数量的记录，不迁移数据库）；用 API Key 时会读取钥匙串，系统可能会询问是否允许。
-- `amai-store privacy-class-stats` 查看触发次数、延迟、token 与失败率。
+- v0.3.0：记忆模型是内置的本地模型时 `amai-mcp` 不分类（目前没有合格的本地分类器），未分类的内容对客户端不可见，除非你在主窗口里手动设定等级；ChatGPT 订阅不在 `amai-mcp` 里使用。下一个版本没有内置的本地模型；Hub 按记忆模型的来源分类，ChatGPT 订阅与本机的外部模型服务也用来分类，没有配置记忆模型时不分类。
+- v0.3.0 的 `amai-mcp` 因此需要写主数据库（只写分类结果与一条只有数量的记录，不迁移数据库）；用 API Key 时会读取钥匙串，系统可能会询问是否允许。下一个版本里分类与写回都在 Hub 上，`amai-mcp` 不碰数据库与凭据。
+- v0.3.0 可以用 `amai-store privacy-class-stats` 查看触发次数、延迟、token 与失败率。`amai-store` 在下一个版本删除，统计仍记在主数据库里，目前没有对应的命令。
 - 分什么：带关键词的 `search_observations` 只分命中关键词的块与相邻 2 块（结果能否交付取决于命中的块，摘录以它为中心）；不带关键词的检索每个窗口最多分 40 块；`get_observation` 每个窗口最多分 120 块，其余的下次请求继续分，在那之前结果标为 partial（未分类部分不交付）。
 - 实测（2026-11-28，真实数据库的快照副本，Sonnet，测试客户端授权 L1）：命中尚未分类的内容时，关键词检索 3–13 秒、时间范围检索约 10 秒；分好之后再读不再等待。覆盖率（本机规则分类器、60 个随机词）：下游拿到用户本人结果的 98.7%，没拿到的是 L3 等授权之外的内容。
 
@@ -72,7 +74,7 @@ Amai 带有一个只读的 MCP Server `amai-mcp`（ADR-0008）。Claude Desktop�
 
 两步：打开总开关，再给客户端授权。
 
-**1. 总开关**。编辑 `~/Library/Application Support/Amai/config.json` 中的 `mcp` 段（Amai 启动后会自动写入默认值）：
+**1. 总开关**。v0.3.0：编辑 `~/Library/Application Support/Amai/config.json` 中的 `mcp` 段（Amai 启动后会自动写入默认值）：
 
 ```json
 "mcp" : {
@@ -84,15 +86,21 @@ Amai 带有一个只读的 MCP Server `amai-mcp`（ADR-0008）。Claude Desktop�
 - 修改后**立即生效**（每次调用都重新读取配置），不需要重启 Amai 或 Agent。随时改回 `false` 即可停止全部访问。
 - 段里的 `categories` 是 0.2.x 的设置，主数据库来源下不起作用（留在文件里只为兼容）。
 
+下一个版本起总开关保存在 Hub 的设置里：从 v0.3.x 升级时，Hub 第一次接管数据库会带上 `config.json` 里的 `mcp.enabled`；之后改 `config.json` 不再起作用，要在 Amai 运行时用包里的 `amai-hub` 修改（同样立即生效、每次调用重新读取）：
+
+```bash
+/Applications/Amai.app/Contents/MacOS/amai-hub settings --data-dir "$HOME/Library/Application Support/Amai/store" --mcp on   # off 关闭；不带 --mcp 只查看
+```
+
 **2. 授权**。在「设置 → 隐私 → 外部 Agent 的访问授权」里点"添加授权…"：
 
-- **标识**：客户端名称，就是启动 `amai-mcp` 时 `--client` 后面的名字（例如在 Agent 的 MCP 配置里写 `"args": ["--client", "claude-desktop"]`）；没有加 `--client` 的连接名称是 `default`。名称对不上的客户端读不到任何数据。
+- **标识**：客户端名称，就是启动 `amai-mcp` 时 `--client` 后面的名字（例如在 Agent 的 MCP 配置里写 `"args": ["--client", "claude-desktop"]`）；没有加 `--client` 的连接名称是 `default`。名称对不上的客户端读不到任何数据。下一个版本起，给一个 MCP 客户端加授权时 App 同时经 Hub 为它签发令牌，写到 `~/Library/Application Support/Amai/store/mcp-tokens/<名称>.token`（`amai-mcp --client <名称>` 在这里找）；撤销它的最后一条授权时吊销令牌、删除文件。从 v0.3.x 升级时授权随主数据库一起接管，App 在 Hub 就绪之后为已有授权的客户端补发令牌，不需要重新授权。
 - **范围**：`activity`（活动与当天的笔记）、`memory:<分区>`（每个分区单独授权）、`observation`（屏幕记录）。
 - **等级上限**：最高 L2；开放 L2 需要单独确认。未分类、L3 与 L4 的内容不会开放给任何外部 Agent。
 - 屏幕画面另有单独的"允许读取图像"，默认关闭。
 - 授权与撤销立即生效，由主数据库强制执行，不依赖 Agent 遵守提示词。
 
-开发时也可以用命令行（`amai-store` 不随 App 分发）。它不带 `--store` 时拒绝运行；要改正式库（缺省位置），显式加 `--default-store`：
+v0.3.0 开发时也可以用命令行（`amai-store` 不随 App 分发，下一个版本删除；授权只在设置里管理，令牌可以用 `amai-hub mcp-token issue | list | revoke` 查看与吊销）。它不带 `--store` 时拒绝运行；要改正式库（缺省位置），显式加 `--default-store`：
 
 ```bash
 amai-store grant --default-store --principal mcp:claude-desktop --scope observation --level 1
@@ -102,11 +110,11 @@ amai-store revoke --default-store --principal mcp:claude-desktop --scope observa
 
 > **注意**：Agent 读到的内容会作为上下文发送给它所使用的模型服务（例如 Anthropic、OpenAI）。这部分外发不受 Amai 控制。只授权你愿意让该 Agent 使用的范围。`general` 中可能包含其他分区的高层概括。
 >
-> 客户端名称是启动参数给的，由客户端自报：授权约束的是守规矩的客户端，不防本机上能直接读取数据库文件的程序。
+> v0.3.0 里客户端名称是启动参数给的，由客户端自报：授权约束的是守规矩的客户端，不防本机上能直接读取数据库文件的程序。下一个版本起身份由令牌决定（令牌文件只有你本人可读），同样不防本机上以你的身份运行、能读取这些文件的程序。
 
 ## 接入
 
-下面的路径假设 Amai 位于 `/Applications/Amai.app`。开发构建位于 `<仓库>/.build/Amai.app`，请相应替换。
+下面的路径假设 Amai 位于 `/Applications/Amai.app`。开发构建（`scripts/bundle.sh` 缺省的开发变体）位于 `<仓库>/.build/dev/Amai Dev.app`，它的 `amai-mcp` 连开发变体自己的 Hub 与数据（`~/Library/Application Support/Amai-Dev`），请相应替换。
 
 ### Claude Desktop
 
@@ -145,13 +153,17 @@ claude mcp add amai -- /Applications/Amai.app/Contents/MacOS/amai-mcp --client c
 
 任何支持 stdio 的 MCP 客户端都可以：命令是 `amai-mcp`，建议加 `--client <名称>`；不加时按 `default` 授权。
 
-## 迁移之前（从 0.2.x 升级、尚未在应用里完成迁移）
+## 迁移之前（v0.3.0：从 0.2.x 升级、尚未在应用里完成迁移）
+
+> 下一个版本没有这段时间：Hub 不接管只有 v0.2 数据的安装（要先装 v0.3.x 完成迁移，ADR-0022），`amai-mcp` 也没有 Markdown 来源与 `--memory-source`。
 
 主数据库里还没有真相标记时，`amai-mcp` 缺省按 0.2.x 的方式工作：只读记忆目录里的 Markdown，`mcp.enabled` 是总开关，`mcp.categories` 列出可读的分区（默认 `general`、`work`、`goals`；`daily` 对应时间线）。记忆与活动的三个工具返回 0.2.x 的结构（`search_memory` 带 `file` 与 `score`，没有 `id` 与 `kind`），没有 `get_evidence`。完成迁移之后自动改为上面的行为。
 
 `--memory-source markdown|database` 可以显式指定来源（开发与测试用）。
 
-## 用示例数据试用
+## 用示例数据试用（v0.3.0）
+
+下一个版本的 `amai-mcp` 只有 `--client`、`--token-file`、`--hub-binary`，没有下面的 `--config`、`--store`、`--memory-source`。
 
 `--config <路径>` 让 `amai-mcp` 使用另一份配置，`--store <目录>` 指定主数据库所在的目录，`--memory-source markdown` 指定读 Markdown。三者一起用，可以指向合成示例而不碰真实数据：
 
@@ -167,5 +179,6 @@ JSON
 
 ## 开发
 
-- MCP 适配：`src/node/macos/Sources/AmaiMCP/`（主数据库来源在 `AmaiMCPServer+Database.swift`；Markdown 来源经 `src/node/macos/Sources/AmaiMemory/MemoryAPI.swift`）；入口：`src/node/macos/Sources/AmaiMCPServer/main.swift`。
-- 测试：`swift build --product amai-mcp && swift test --filter "MemoryAPITests|AmaiMCPServerTests"`。其中一个测试以子进程方式启动构建出的 `amai-mcp`，经 stdio 完整走一遍握手与调用。
+- 对外 MCP 的实现在 Hub：`src/hub/internal/mcpserver`（六个工具、按需分类、Streamable HTTP，以及 `amai-hub mcp` 的 stdio 转发）。`amai-mcp` 是 Swift 的转发程序：`src/node/macos/Sources/AmaiMCP/HubForwarding.swift`（找令牌与 `amai-hub`），入口 `src/node/macos/Sources/AmaiMCPServer/main.swift`。
+- 测试：`scripts/test.sh go ./internal/mcpserver/...`、`scripts/test.sh swift AmaiMCPTests`。打包后的检查 `scripts/verify-bundle.sh` 在临时 Hub 上签发令牌，经包里的 `amai-mcp` 握手并列出只读工具。
+- v0.3.0 的进程内实现（`AmaiMCPServer+Database.swift`、Markdown 来源的 `AmaiMemory/MemoryAPI.swift`）已随 Swift 后端删除。

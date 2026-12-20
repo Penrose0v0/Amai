@@ -6,7 +6,7 @@ import Testing
 // 这里的快照把内容补上：`eval/benchmark/datasets/stress/snapshots/<名字>.json` 是 8 份参数的每一档生成结果的完整内容
 //（36 个场景），在生成器还是各实验函数里的闭包时录下。测试断言生成器现在的输出与快照逐值相等。
 //
-// 有意改动生成器或参数之后重新生成：`AMAI_BENCH_RECORD_STRESS=1 swift test --build-system native --filter StressSnapshot`
+// 有意改动生成器或参数之后重新生成：`AMAI_BENCH_RECORD_STRESS=1 scripts/test.sh swift StressSnapshot`
 //（随后要重录基线：压力曲线与 14 条压力测量的含义变了）。
 
 private let snapshotRepository = URL(fileURLWithPath: #filePath)

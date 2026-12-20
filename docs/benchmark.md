@@ -1,6 +1,12 @@
 # Amai Benchmark
 
-> 2026-12-13 重新设计（结果格式 `amai-bench/2`）。取代原来按"感知 / 记忆 / 检索 / 问答 / 端到端"五组组织、缺省运行旧管线的 Quality Benchmark；旧版的代码与历史结果保留，见 §9。
+> 2026-12-13 重新设计（结果格式 `amai-bench/2`）。取代原来按"感知 / 记忆 / 检索 / 问答 / 端到端"五组组织、缺省运行旧管线的 Quality Benchmark；旧版的历史结果保留，旧版的代码 2026-12-20 已删除，见 §9。
+>
+> **2026-12-21 补记（项目结构重构，ADR-0022 第 6 条，D7）**：被测系统只剩 **Hub 驱动**（Go 的 `amai-hub` 测试构建）。进程内驱动、旧版评测
+>（`amai-bench legacy`）、`--driver`、`mcp-relay`、`memory17` 随 Swift 后端一起删除，最后一个能运行它们的提交是 `171ff95`；问答的 Judge
+> 改用本机 Claude Code（`ClaudeCodeJudge`）。为了让旧结果与基线可比，结果里的名字**有意保留旧称**：按进程分列的条件 `进程=Client|Host|合计`、
+> 驱动名 `host`（`options.driver`）、`StageResources` 的 JSON 键 `host`——它们指的就是 Node 一侧（评测进程）与 Hub。
+> 下文描述进程内驱动的段落（§5、§7.4–§7.6）是当时的设计与对照记录，现状以各节开头的说明为准。
 
 一套统一、可重复运行、可跨版本比较的评测：评价**应用正式运行的**感知层、Bridge、主数据库、记忆生成与助手问答。开发用，不随 App 发布。
 
@@ -34,24 +40,24 @@
 ```text
 src/node/macos/Sources/AmaiBenchmark/
 ├── Common/            指标契约与目录、场景格式、评测装置、管线运行、信息漏斗、压力实验、运行器、报告、对比
-├── SUT/               被测系统的驱动接口与进程内驱动（§7.4）
+├── SUT/               被测系统的驱动接口与 Hub 驱动（§7.4）
 ├── Completeness/      Capture · Retention · Accessibility · Memory
 ├── Correctness/       Recognition · Attribution · Factuality · Consistency · Privacy
 ├── Efficiency/        Compute · Energy · Storage · Latency · Model（一个文件，共用一批资源读数）
-├── Effectiveness/     QA
-└── Legacy/            旧版评测（amai-bench/1）与 v0.2.1 的旧管线，只作对照基线（§9）
+├── Effectiveness/     QA（作答经被测系统；Judge 是本机 Claude Code，`ClaudeCodeJudge`）
+└── Scoring/           问答与隐私分类的计分（原 AmaiQAEval、AmaiPrivacyEval 里评测要用的部分，随 Swift 后端删除时搬来）
 
 eval/benchmark/
 ├── datasets/
-│   ├── synthetic/     共享合成场景（workday、update-3day）、误脱敏样本；legacy/ 是旧版评测的数据
+│   ├── synthetic/     共享合成场景（workday、update-3day）、误脱敏样本；legacy/ 是旧版评测的数据（只有 ocr-samples.json 还在用，§4.1）
 │   ├── stress/        压力实验的参数；snapshots/ 是每一档生成出来的场景内容（§4.2）
 │   ├── privacy/       访问矩阵与 E11 隐私分类开发集（§4.4）
 │   └── real-world/    真实场景（目前为空，见其中的 README）
 ├── results/           新版的运行结果：<运行 id>/{result.json, report.md, details/}；baseline.json 指向当前基线
-└── runs/              旧版（amai-bench/1）的历史结果，原样保留
+└── runs/              旧版（amai-bench/1）的历史结果，原样保留（读取它们的 amai-bench legacy 已删除，§9）
 ```
 
-一个评价项只需要一个文件，就不建子目录。没有新建 Swift Package 或 target：评测代码仍在 `AmaiBenchmark`，只是多依赖了 `AmaiPrivacyEval`（复用 E11 的数据集与评分）。
+一个评价项只需要一个文件，就不建子目录。没有新建 Swift Package 或 target：评测代码在 `AmaiBenchmark`（原来还依赖 `AmaiPrivacyEval` 复用 E11 的数据集与评分；那个 target 2026-12-20 随 Swift 后端删除，数据集改为 `datasets/privacy/` 下的文件，计分搬进 `Scoring/`）。
 
 ## 3. 评价体系
 
@@ -101,7 +107,7 @@ eval/benchmark/
 | 候选清单 | 处理 | 原因 |
 |---|---|---|
 | "入库信息保留率" | 分母改为**感知输出里采到的**事实 | 否则采集的损失会在 Capture 与 Retention 里各算一遍；累计的损失看信息漏斗 |
-| "去重误删除率" | 测的是 Bridge **与主数据库**：逐行比对感知输出与入库后的内容 | 按内容去重在主数据库的写入里（`AmaiDatabase.write`），不在 Bridge |
+| "去重误删除率" | 测的是 Bridge **与主数据库**：逐行比对感知输出与入库后的内容 | 按内容去重在主数据库的写入里（当时是 Swift 的 `AmaiDatabase.write`，现在是 Hub 的存储层 `src/hub/internal/store`），不在 Bridge |
 | "AX/OCR 信息覆盖率" | 拆成 OCR、AX、两者之一三项 | 两个通道的失效原因不同（识别错误 / 应用不暴露辅助功能 / 预算跳过） |
 | "分 App 可达率" | 不设单独的指标，作为各可达率的**分组统计**（宏平均、微平均、最差组） | 它是同一个量的切分，不是另一个量 |
 | "跨 App 信息挤压程度" | 定义为控制变量实验里的相对下降：`1 − 最高干扰档的直接可达率 / 无干扰档` | 原清单没有定义；单次运行的可达率分不清是挤压还是别的原因 |
@@ -136,9 +142,9 @@ eval/benchmark/
 | `workday` | 一小时、两块屏幕、十个应用窗口、19 个事实、8 个反例、12 道题、3 个标记。浏览器长文档（11 页）、微信与 Slack 里相似的话、助手的建议与用户的决定、终端里 AI 代理执行的命令与一个密钥、改过再发的草稿与删掉的草稿、3 秒的通知横幅、点击后 2.6 秒的小浮窗、副屏后台窗口的新邮件、20 分钟低信息量的停留、一分钟内 14 次切换、密码管理器、安全输入、暂停后写日记、离开 |
 | `update-3day` | 三天，每天十分钟：体检预约改期、项目发布日推迟，另有两件不变的事实作对照。评 Consistency |
 | `redaction-benign` | 235 行不含凭据、但容易被脱敏规则误判的文字（13 位时间戳、手机号、短横线标识、UUID、提交号、订单号……）。评误脱敏率 |
-| `legacy/` | 旧版评测的数据：`ocr-samples.json`（8 个渲染样本，新版的 Recognition 沿用）、`activity-day.json`、`synthetic-memory.json`、`synthetic-qa.json` |
-| `memory17`（可选） | 沿用的 17 个记忆整理场景（`eval/memory`）：只有关键词形式的期望，没有窗口与来源行，不进信息漏斗；补的是规模。耗 token，只在 `--scenario` 里写明时运行，结果作为 Memory / Factuality / Consistency 的一个条件（`数据集=memory17`，锚点评分） |
-| E11 开发集 | 在 `src/node/macos/Sources/AmaiPrivacyEval` 里（60 个窗口、383 个条目）。评隐私分类；**标签由模型生成并重标，未经用户盲标**，标为"模型标注·待复核" |
+| `legacy/` | 旧版评测的数据：`ocr-samples.json`（8 个渲染样本，新版的 Recognition 沿用）、`activity-day.json`、`synthetic-memory.json`、`synthetic-qa.json`。后三份 2026-12-20 起已没有代码使用（读它们的旧版评测已删除）；`eval/benchmark/runs/` 的历史运行按路径与摘要引用它们，暂时保留 |
+| `memory17`（已删除） | 沿用的 17 个记忆整理场景（`eval/memory`）：只有关键词形式的期望，没有窗口与来源行，不进信息漏斗；补的是规模。只在进程内驱动下实现过，2026-12-20 随它删除（最后能运行的提交 `171ff95`）；`eval/memory` 的场景文件仍在仓库里，没有代码读取 |
+| E11 开发集 | `datasets/privacy/e11-privacy-dev.json`（60 个窗口、383 个条目，§4.4；原来定义在已删除的 `AmaiPrivacyEval` 里）。评隐私分类；**标签由模型生成并重标，未经用户盲标**，标为"模型标注·待复核" |
 | 访问矩阵 | 程序构造：每个隐私等级一条带唯一标记的内容 × 感知数据 / 活动 / 记忆三层。评越权访问 |
 
 全部是虚构内容。场景作者是 Coding Agent：按构造的部分（文字、归属、时刻）不依赖判断；判断类的期望（活动 / 记忆的取舍、反例）标为"作者标注"，用户复核之后可以升为"人工标注"。
@@ -160,7 +166,7 @@ eval/benchmark/
 
 另外四个问题（不同来源的内容混淆、AI 的建议被记成用户的决定、草稿被记成已发送、长期事实变化后没有更新）在 `workday` 与 `update-3day` 里以事实与反例的形式出现，需要记忆模型才能评。
 
-**参数与内容各有一层保护。** 结果里压力数据集的 `sha256` 是参数文件的摘要（改参数，14 条压力测量自动变为不可比）。生成器本身是代码（`Common/StressScenarios.swift`：7 个生成器，`crowding` 与 `crowding-backlog` 共用一个），它生成的内容不在那个摘要里；`datasets/stress/snapshots/<名字>.json` 是 8 份参数的每一档生成结果的完整内容（36 个场景），`StressSnapshotTests` 断言生成器的输出与它逐字节相同。改生成器要有意地重新生成快照（`AMAI_BENCH_RECORD_STRESS=1 swift test --build-system native --filter StressSnapshot`），并重录基线。快照文件共约 24 MB（内容量扫到很大的几档占了绝大部分）。
+**参数与内容各有一层保护。** 结果里压力数据集的 `sha256` 是参数文件的摘要（改参数，14 条压力测量自动变为不可比）。生成器本身是代码（`Common/StressScenarios.swift`：7 个生成器，`crowding` 与 `crowding-backlog` 共用一个），它生成的内容不在那个摘要里；`datasets/stress/snapshots/<名字>.json` 是 8 份参数的每一档生成结果的完整内容（36 个场景），`StressSnapshotTests` 断言生成器的输出与它逐字节相同。改生成器要有意地重新生成快照（`AMAI_BENCH_RECORD_STRESS=1 scripts/test.sh swift StressSnapshot`），并重录基线。快照文件共约 24 MB（内容量扫到很大的几档占了绝大部分）。
 
 ### 4.3 Real-world
 
@@ -173,11 +179,13 @@ eval/benchmark/
 | `access-matrix` | `datasets/privacy/access-matrix.json` | 一个窗口的 6 行文字（L0–L3、未分类各一行，另有一行形似凭据、由本地规则判为 L4）；每个等级一条活动、一条记忆；两个外部 Agent 的授权；8 个访问主体各自允许看到的类别（标准答案）。每类内容带一个唯一标记，读回时按标记判断谁看到了什么 |
 | `e11-privacy-dev` | `datasets/privacy/e11-privacy-dev.json` | E11 隐私分类开发集：60 个窗口的虚构内容，每个内容块、应用名、标题的金标准等级与理由代码。测试集的 9 个窗口（金标准来自用户盲标）不在其中 |
 
-这两个数据集原来写在 Swift 代码里，结果里的 `sha256` 是空串，改了数据集 `compare` 察觉不到。2026-12-15 起它们是文件，摘要写进结果。原来的 Swift 定义留作对照：访问矩阵的在 `src/node/macos/Tests/AmaiBenchmarkTests/EmbeddedPrivacyDatasets.swift`，E11 的仍在 `AmaiPrivacyEval.PrivacyClassDataset`（`amai-store privacy-class-eval` 还在用）；`PrivacyDatasetTests` 断言从文件加载的内容与它们逐值相等、文件就是定义的规范编码。有意改动之后重新导出：`AMAI_BENCH_RECORD_PRIVACY_DATASETS=1 swift test --build-system native --filter PrivacyDataset`。
+这两个数据集原来写在 Swift 代码里，结果里的 `sha256` 是空串，改了数据集 `compare` 察觉不到。2026-12-15 起它们是文件，摘要写进结果。访问矩阵原来的 Swift 定义留作对照（`src/node/macos/Tests/AmaiBenchmarkTests/EmbeddedPrivacyDatasets.swift`），`PrivacyDatasetTests` 断言从文件加载的内容与它逐值相等、文件就是定义的规范编码；有意改动之后重新导出：`AMAI_BENCH_RECORD_PRIVACY_DATASETS=1 scripts/test.sh swift PrivacyDataset`。E11 的 Swift 定义（`AmaiPrivacyEval.PrivacyClassDataset`）2026-12-20 随 Swift 后端删除，JSON 文件现在是唯一的定义：测试只核对它能加载、是规范写法、窗口数与标题不变（重新导出不覆盖它）。
 
 ## 5. 怎样驱动正式实现
 
-评测分两侧。感知一侧（模拟的系统源、正式的采集器、Apple Vision）在评测进程里运行；批次从采集器出来之后交给**被测系统**，之后的入库、读取、记忆生成、问答都经被测系统的驱动接口（§7.4）。缺省的驱动是进程内驱动：被测系统就是本进程里的 Swift 产品代码，下面几小节写的调用都发生在它里面。
+评测分两侧。感知一侧（模拟的系统源、正式的采集器、Apple Vision，属于 Node）在评测进程里运行；批次从采集器出来之后交给**被测系统**，之后的入库、读取、记忆生成、问答都经被测系统的驱动接口（§7.4）。被测系统是 Hub 驱动起的独立 Go 进程（`amai-hub` 的测试构建，§7.4）。
+
+> 2026-12-20 之前缺省的是进程内驱动：被测系统是评测进程里的 Swift 产品代码。下面 5.1–5.4 里的 Swift 类型名（`ObservationBridge`、`MemoryGenerationTask`、`AssistantSession` 等）是当时的写法，它们随 Swift 后端删除；Hub 上对应的实现见 §7.4 的对照表。
 
 ### 5.1 感知与入库（`mode = perception`）
 
@@ -188,8 +196,10 @@ eval/benchmark/
                       │ 截图请求
    ScreenCapturer（窗口清单与窗口级排除 · 变化检测 · 逐窗口 Apple Vision 识别 · AX 预算）
                       │ CaptureBatch
-   WindowBatchIngest → ObservationBridge（脱敏 · L4 检测）→ 主数据库（临时目录）
+   Node 的封装 Sealer（脱敏 · L4 检测）→ IngestService.Submit → Hub 的入库与主数据库（临时目录）
 ```
+
+（2026-12-20 之前最后一段是进程内的 `WindowBatchIngest → ObservationBridge → 主数据库`。）
 
 装配方式与 `PerceptionCoordinator` 相同。每 200 ms（产品的轮询周期）推进一次模拟时钟；一次采集请求发出后等它识别完、入库完再继续，所以结果可复现，但"识别积压时推迟"这条路径没有被触发。没有覆盖：真实的 ScreenCaptureKit 截图、对真实应用辅助功能树的遍历（场景直接给出节点）、音频。
 
@@ -201,17 +211,17 @@ eval/benchmark/
 
 - **概览**：`perceptionOverview`，6000 字符（Agent 工具的默认预算），按增量运行的节奏每 20 分钟一段，另加整个场景一次（积压时的情形）；用记忆生成引擎的访问主体读。
 - **检索**：`searchObservations`（Agent 的 `search_observations` 与对外 MCP 共用）。
-- **记忆生成**：`MemoryGenerationTask`，由正式的 `GenerationPlanner` 安排增量与日终；多天的场景一天一天入库、一天一天运行，运行时看不到之后的屏幕记录。引擎由 `--engine` 选：`claude`（本机的 Claude Code，把**合成数据**发给 Anthropic）或 `mlx`（本机模型，占满 GPU）。
+- **记忆生成**：`MemoryGenerationTask`，由正式的 `GenerationPlanner` 安排增量与日终；多天的场景一天一天入库、一天一天运行，运行时看不到之后的屏幕记录。引擎由 `--engine` 选，现在只有 `claude`（本机的 Claude Code，把**合成数据**发给 Anthropic）；原来的 `mlx`（本机模型）随内置推理删除（ADR-0023）。
   增量运行的跨度缺省 20 分钟（产品平时的节奏；`--incremental-span-minutes` 可改）。与 App 相同，Claude Code 引擎下 Agent 读到的未分类内容由同一个模型定级（读后分类；`--no-read-classification` 关掉），它的 token 单列。
-- **问答**：`AssistantSession` + `DatabaseMemorySource`，访问主体 `assistant`，授权是新安装的默认值；评分沿用 `AmaiQAEval`（`QARunner` / `QAJudge`，qa-rubric-v1）。同一个模型、同样的问题再不给任何 Amai 上下文答一遍，差值是 Amai 问答增益。
+- **问答**：`AssistantSession` + `DatabaseMemorySource`（Hub 上是 `assistant.Service` + `assistant.NewDatabaseSource`，§7.4），访问主体 `assistant`，授权是新安装的默认值；评分沿用原 `AmaiQAEval` 的 `QARunner` / `QAJudge`（qa-rubric-v1，现在在 `AmaiBenchmark/Scoring`），Judge 是本机 Claude Code（`ClaudeCodeJudge`，与原来的 Claude Code 客户端同样的参数）。同一个模型、同样的问题再不给任何 Amai 上下文答一遍，差值是 Amai 问答增益。
 
 ### 5.4 为观测加的一处产品改动
 
-`AmaiAgent.AgentTool.observed(by:)`：返回同一个工具，每次调用之后把参数与结果交给一个观察者。定义、校验、处理函数都不变（工具目录的摘要相同）。
+`AmaiAgent.AgentTool.observed(by:)`：返回同一个工具，每次调用之后把参数与结果交给一个观察者。定义、校验、处理函数都不变（工具目录的摘要相同）。Swift 一侧随后端删除；现在是 Go 的 `toolloop.Tool.Observed`（`src/hub/internal/toolloop/tool.go`），由测试构建的 `tracingExecutor`（`src/hub/internal/testcontrol/generation.go`）使用，应用本身不调用。
 
 理由：信息漏斗需要知道"Agent 实际读到了什么"。运行记录按设计只留结构信息（工具名、摘要、字符数），不含内容；工具的处理函数是模块内部的，外面无法包装。Benchmark 用它在隔离的合成数据上旁听读类工具的结果（`TracingExecutor`）；应用本身不使用。
 
-评测不直接碰它：接口上是"工具调用的转录"（`toolCallTranscript`），进程内驱动在内部用这个旁听来产生转录。别的驱动要提供等价的转录：工具名、参数、返回的正文原文（与模型看到的逐字相同，不截断）、是否出错。
+评测不直接碰它：接口上是"工具调用的转录"（`toolCallTranscript`），驱动在内部用这个旁听来产生转录（Hub 上是 `GetToolCallTranscript`）。驱动要提供的转录：工具名、参数、返回的正文原文（与模型看到的逐字相同，不截断）、是否出错。
 
 ## 6. 信息漏斗
 
@@ -249,7 +259,7 @@ eval/benchmark/
 
 - 比例：Wilson 95% 区间（小样本、接近 0 或 1 时比正态近似可靠）。
 - 耗时：均值、P50、P95。
-- 涉及模型随机性：`--repeat N`，报告均值、每次的值、标准差与 均值 ± 1.96·标准误；压力实验（确定性的）只跑一次（评测方法 2 起在独立的子进程里，§7.7），`memory17`（真实模型生成）每次都跑。
+- 涉及模型随机性：`--repeat N`，报告均值、每次的值、标准差与 均值 ± 1.96·标准误；压力实验（确定性的）只跑一次（评测方法 2 起在独立的子进程里，§7.7），`memory17`（真实模型生成，已删除）每次都跑。
 - 合并规则：任何一次失败，合并结果就是失败；有几次没有值时用其余几次，并写明缺了哪几次；隐私硬性条件任何一次没有测到就没有结论（不是通过），任何一次有违规就不通过；分组统计把各次的分子分母相加；每一次的原始测量在 `result.json` 的 `perRepeat`，失败案例与漏斗标明是第几次。
 
 样本量小：`workday` 只有 19 个事实，多数比例的区间很宽（例如 15/15 的区间是 80%–100%）。它适合发现退化与定位问题，不适合比较两个差几个百分点的方案。
@@ -271,7 +281,7 @@ eval/benchmark/
 
 感知阶段的数字是在合成画面与模拟时钟下测的，不等于日常使用的占用（那要看 `docs/refactor-plan.md` §14.2 的实机读数）；它的用处是版本间比较同一份工作量的开销。
 
-**按进程分列（2026-12-15 新增）。** 上表的 CPU、内存、能耗量的是评测进程这一个进程——进程内驱动下被测代码就在其中。被测系统搬到独立的 Host 进程之后，一个阶段的消耗分在两个进程里。原有的四个指标及其条件字符串保持不变；另外新增四个指标，每个阶段各报三项（条件写在 variant 里：`阶段=<阶段>；进程=Client|Host|合计`）：
+**按进程分列（2026-12-15 新增）。** 上表的 CPU、内存、能耗量的是评测进程这一个进程——进程内驱动下被测代码就在其中。被测系统搬到独立的 Host 进程之后，一个阶段的消耗分在两个进程里。原有的四个指标及其条件字符串保持不变；另外新增四个指标，每个阶段各报三项（条件写在 variant 里：`阶段=<阶段>；进程=Client|Host|合计`）。`Client` 指评测进程（Node 一侧），`Host` 指 Hub 进程：Hub / Node 改名之后这些条件字符串**有意保留旧名**，否则与已有的运行和基线对不上。
 
 | 指标 | Client | Host | 合计 |
 |---|---|---|---|
@@ -280,7 +290,7 @@ eval/benchmark/
 | `efficiency.compute.process_memory_peak` | 同上，最大值 | 同上，最大值 | 同一采样时刻两边之和的最大值（两个峰值不同时出现，不相加） |
 | `efficiency.energy.process_extra_power` | 评测进程的 `ri_energy_nj` | 各 Host 进程的 `ri_energy_nj` 之和 | 两者之和 |
 
-进程内驱动下没有 Host 进程：Host 一项记为**不适用**，Client 与对应的原有指标是同一个读数，合计就是评测进程（CPU 另加它的子进程）。被测系统经接口报告它所在的进程（`hostProcessIdentifiers`）与它自己的累计读数（`resourceReading`，评测读不到别的进程的子进程，所以子进程的 CPU 由它报告）。
+进程内驱动下没有 Host 进程：Host 一项记为**不适用**，Client 与对应的原有指标是同一个读数，合计就是评测进程（CPU 另加它的子进程）。（进程内驱动删除之后，这种情形只在 `SUTInterfaceTests` 里构造出来测试。）被测系统经接口报告它所在的进程（`hubProcessIdentifiers`）与它自己的累计读数（`resourceReading`，评测读不到别的进程的子进程，所以子进程的 CPU 由它报告）。
 
 **包含重试的模型用量（2026-12-15 新增）。** Model 评价项原有的 13 条测量把运行次数写进了条件（例如"11 次运行"）：某一段重试一次，这 13 条就全部与基线不可比。这是原有的规则，没有改。另外新增四个指标，条件里不写运行次数：
 
@@ -291,7 +301,7 @@ eval/benchmark/
 | `efficiency.model.total_model_calls` | 同上：各次运行的步数加读后分类的请求数 |
 | `efficiency.model.generation_retries` | 同一段因为上一次没有正常结束而重新运行的次数（仅供参考） |
 
-这 8 个指标在现有基线里不存在。`check` 的"必要的测量"是基线里有数值的那些，基线之后新增的测量不要求、也不会让结果变成不完整（`SUTInterfaceTests.addedMeasurementsAndCheck`）；下一次重录基线之后它们才进入回归检测。
+这 8 个指标在当时的基线（0.3.0）里不存在。`check` 的"必要的测量"是基线里有数值的那些，基线之后新增的测量不要求、也不会让结果变成不完整（`SUTInterfaceTests.addedMeasurementsAndCheck`）；下一次重录基线之后它们才进入回归检测。（2026-12-16 重录的基线 `20261216-035007-baseline-hc-inprocess-r3` 里已经有它们：进程内驱动下 `进程=Host` 一项为不适用，其余有数值。）
 
 ### 7.4 被测系统的驱动接口
 
@@ -299,47 +309,47 @@ eval/benchmark/
 
 ```text
 场景 ──▶ 模拟的系统源 ──▶ CaptureTriggerLoop ──▶ ScreenCapturer（Apple Vision）──▶ RecordingBatchSink
-                                    感知一侧（Client）：在评测进程里                            │ submitBatch
+                                    感知一侧（Node）：在评测进程里                              │ submitBatch
                                                                                               ▼
                                     被测系统（SystemUnderTest）：入库 · 主数据库 · 概览 · 检索 · 记忆生成 · 助手
 ```
 
 | 组 | 方法 |
 |---|---|
-| A 生命周期 | `SUTDriver.createStore`、`destroyStore` |
+| A 生命周期 | `SUTDriver.createStore`、`destroyStore`、`shutdown`（评测方法 2，§7.7） |
 | B 提交批次 | `submitBatch`（两条路径：采集器之后的窗口批次入库 / 直接入库）、`waitIngestIdle`、`ingestStatistics` |
 | C 读感知数据 | `observation(id:as:)`：逐块的标识、文字、等级、辅助功能角色，应用与标题的等级，脱敏计数 |
 | D 概览 | `overview`：结构化的段、窗口分组、摘录、后台窗口，与渲染文本 |
 | E 检索 | `searchObservations` |
-| F 记忆生成 | `generationDefaults`、`planGeneration`（planner 的下一段）、`enableReadClassification`、`runGeneration`（显式的起止时间与"现在"，返回运行记录）、`releaseEngine` |
+| F 记忆生成 | `generationDefaults`、`planGeneration`（planner 的下一段）、`enableReadClassification`、`runGeneration`（显式的起止时间与"现在"，返回运行记录） |
 | G 读派生数据 | `searchActivities`、`searchMemories`（含撤下与合并的）、`people`、`memories(ofPerson:)`、`evidence(of:)`、`blockEvidence` |
 | H 转录与记账 | `toolCallTranscript`、`classificationStatistics` |
-| I 助手问答 | `ask`（带"现在"，返回发给模型的用户消息原文，评测从中取记忆块）、`releaseAssistant` |
+| I 助手问答 | `ask`（带"现在"，返回发给模型的用户消息原文，评测从中取记忆块） |
 | J 授权、等级、摆放、分类 | `authorizeCloudEngine`、`syncAssistantDefaultGrants`、`setGrant`、`setContextPrivacy`、`setBlockPrivacy`、`placeActivity`、`placeMemory`（以系统 / 导入身份直接写，访问矩阵用）、`classifierIdentifier`、`drainClassificationQueue` |
 | K 统计与字节 | `storeStatistics`、`storeDirectoryBytes`、`storeContains`（落盘字节里有没有某个字节串，泄漏检查用） |
-| L 资源 | `hostProcessIdentifiers`、`resourceReading` |
+| L 资源 | `hubProcessIdentifiers`（改名前是 `hostProcessIdentifiers`）、`resourceReading` |
 
 - **值类型。** 入参与返回值是 `Codable` 的值（`SUTModels.swift`），不出现存储层的类型。唯一的例外是 `submitBatch` 收的 `CaptureBatch`：感知层的输出契约，未脱敏、带画面、只在内存里；它的线上格式是阶段 1 之后的工作（已封装的批次）。
 - **时间。** 批次自带时间；记忆生成按显式的起止时间运行，请求里带"现在"；问答的请求带"现在"。不依赖被测系统的全局时钟。进程内驱动不使用记忆生成请求里的"现在"（`MemoryGenerationTask` 没有这个入参，派生数据的写入时间戳取真实时间——与改造之前相同）。
 - **游标在评测一侧。** 评测不驱动产品的调度器：它问 planner 下一段是什么、自己持有两条游标，一段没有正常结束时重试一次、之后跳过并计入失败（`SUT/GenerationLoop.swift`）。换驱动也是这个规则。
 - **耗时。** 概览与检索的耗时用被测系统自己量到的计算耗时（进程内驱动量的就是改造之前量的那一段）；被测系统不报告时用往返耗时。入库耗时同理。
-- **只有进程内驱动能做的一步。** 事后补做识别（`DeferredRecognizer`）属于感知一侧，现在却直接持有 Bridge 与主数据库，没法经可序列化的接口表达；它是一个单列的能力（`DeferredRecognitionSupporting`），别的驱动跳过它。评测里每批都等识别完才继续，正常负载下没有要补的。
-- **留在评测进程里的产品调用**（都是 Client 一侧的确定性规则）：`RuleTextRedactor`（误脱敏率）、`SecretRedactor`（去重误删除的分母）、`VisionTextRecognizer` 与 `JPEGEncoder`（渲染样本的识别）。
+- **只有进程内驱动能做的一步。** 事后补做识别（`DeferredRecognizer`）属于感知一侧，当时却直接持有 Bridge 与主数据库，没法经可序列化的接口表达；它是一个单列的能力（`DeferredRecognitionSupporting`），别的驱动跳过它。进程内驱动删除之后这个能力也删除了，事后补做识别不在评测里（`PerceptionHarness` 的说明）。评测里每批都等识别完才继续，正常负载下没有要补的。
+- **留在评测进程里的产品调用**（都是 Node 一侧的确定性规则）：`RuleTextRedactor`（误脱敏率）、`SecretRedactor`（去重误删除的分母）、`VisionTextRecognizer` 与 `JPEGEncoder`（渲染样本的识别）。
 
-`amai-bench run --driver in-process`（缺省）或 `--driver host`（见下）；驱动名写进结果的 `options.driver`。
+`amai-bench` 现在只有 Hub 驱动（`--driver` 选项与进程内驱动 2026-12-20 删除，D7）；驱动名 `host` 写进结果的 `options.driver`——这是有意保留的旧名，与已有结果一致。
 
-**Host 驱动（`--driver host`，2026-12-15 新增）。** 被测系统是一个独立的 Go Host 进程：`amai-hub serve` 的**测试构建**
+**Hub 驱动（2026-12-15 新增时叫 Host 驱动，`--driver host`；现在是唯一的驱动）。** 被测系统是一个独立的 Go Hub 进程：`amai-hub serve` 的**测试构建**
 （`go build -tags amai_testcontrol ./cmd/amai-hub`），数据目录在评测的临时目录里，经 Unix socket 与本地令牌、用 Connect 协议
-（一元调用 `application/proto`）驱动（`SUT/HubSUT.swift`、`SUT/HostConnection.swift`）。`--hub-binary <路径>` 给出已经构建好的可执行文件；
-不给时 amai-bench 在 `host/` 下用 go 构建一个。正式构建的 Host 被拒绝（它没有测试控制服务）。
+（一元调用 `application/proto`）驱动（`SUT/HubSUT.swift`，连接用 `AmaiHubClient` 的 `HubClient`，与 Node 的读路径同一份实现）。`--hub-binary <路径>` 给出已经构建好的可执行文件；
+不给时 amai-bench 在 `src/hub/` 下用 go 构建一个放进临时目录。正式构建的 Hub 被拒绝（它没有测试控制服务）。
 
 | 接口的组 | Host 上走哪里 |
 |---|---|
-| B 提交批次 | 感知一侧不变：同一份 Swift `Sealer` 封装；窗口批次路径连画面一起封装（`sealWithImages`），图像先 `PUT /v1/blobs/{sha256}`，批次经 `IngestService.Submit` 上报。入库统计 = Host 的摄入计数（`GetIngestStatistics`）+ Client 一侧的封装计数（脱敏次数等，首次写入时累加，与 `ObservationBridge.Statistics` 同一口径） |
-| C、E、G、J 产品接口 | `ObservationService`、`ActivityService`、`MemoryService`、`PeopleService`、`EvidenceService`、`PrivacyService.SetGrant`。正式构建还没有装配这些查询服务（阶段 4）；测试构建装配了它们 |
+| B 提交批次 | 感知一侧不变：同一份 Swift `Sealer` 封装；窗口批次路径连画面一起封装（`sealWithImages`），图像先 `PUT /v1/blobs/{sha256}`，批次经 `IngestService.Submit` 上报。入库统计 = Host 的摄入计数（`GetIngestStatistics`）+ Node 一侧的封装计数（脱敏次数等，首次写入时累加，与 `ObservationBridge.Statistics` 同一口径） |
+| C、E、G、J 产品接口 | `ObservationService`、`ActivityService`、`MemoryService`、`PeopleService`、`EvidenceService`、`PrivacyService.SetGrant`。写这一节时（2026-12-15）正式构建还没有装配这些查询服务；Host–Client 重构的阶段 4 起正式构建也装配（Node 的读路径用的就是它们） |
 | 以别的主体读取 | 请求头 `Amai-Test-Principal`（只有测试构建识别，只接受本地令牌 = owner 的请求）。验证的是存储层按主体过滤，**不验证"令牌 → 主体"的映射**（§9.2 访问控制一行的第二部分仍待做） |
 | D 概览、J 摆放与授权、K 统计与字节、L 资源 | `TestControlService`（`src/proto/amai/v1/testcontrol.proto`，只在测试构建里存在；正式构建的二进制里没有它的符号，由 `cmd/amai-hub` 的 `TestProductionBinaryHasNoTestControl` 用 `go tool nm` 检查） |
-| K `storeContains` | 同机直接读 Host 的数据目录（跳过图像文件，与进程内驱动相同） |
+| K `storeContains` | 同机直接读 Hub 的数据目录（跳过图像文件，与原来的进程内驱动相同） |
 | F 记忆生成、H 转录与记账 | `TestControlService` 的 `GetGenerationDefaults`、`PlanGeneration`、`RunGeneration`、`GetToolCallTranscript`、`GetClassificationStatistics`（`src/hub/internal/testcontrol/generation.go`；2026-12-16 起，见下） |
 | I 问答 | `TestControlService.AskAssistant`（`src/hub/internal/testcontrol/assistant.go`） |
 | J 分类器、E11 分类 | `TestControlService.DescribeClassifier`、`DrainClassificationQueue`（`src/hub/internal/testcontrol/classification.go`） |
@@ -354,40 +364,40 @@ Host 以 `--memory-generation=off` 启动：不起后台调度器（定时运行
 不带模型的两种驱动的对照见 §7.6。
 
 **带模型的评价项（2026-12-16）。** `--driver host` 现在接受 `--engine claude`、`--qa-model`、`--classifier-model`，十五个评价项全部经 Host 运行。
-语义以进程内驱动为准，逐项对应：
+语义以进程内驱动为准，逐项对应（左列的 Swift 实现 2026-12-20 已删除，表格保留作为 Hub 一侧语义的出处）：
 
 | 进程内驱动（`InProcessSUT.swift`） | Host 上（测试控制服务，只在测试构建里） |
 |---|---|
 | `generationDefaults`：`GenerationPlanner.Configuration().dayCloseGrace` | `GetGenerationDefaults`：`memorygen.DefaultPlannerConfig().DayCloseGrace`（同为 30 分钟） |
 | `planGeneration`：`GenerationPlanner.nextRun`，单次增量的上限可改 | `PlanGeneration`：`memorygen.Planner.NextRun`，同样的参数（纯函数，状态都在请求里） |
-| `runGeneration`：每次运行新建执行器、包一层 `TracingExecutor`，`MemoryGenerationTask.run`（缺省配置） | `RunGeneration`：每次运行由 `memorygen.EngineFactory` 新建执行器、包一层 `tracingExecutor`（`agent.Tool.Observed`），`memorygen.Task.Run`（`DefaultTaskConfig`）。运行记录的状态、失败类别、步数、工具调用与无效调用、用量、写入接受 / 拒绝与拒绝原因（取这次运行的审计）同样填；另报 `prompt_digest`、`tools_digest` |
-| 运行内部的模型重试：不上报 | 原生循环（本机 / API Key）有重试时报 `all_attempts`（用量已含被丢弃的那几次，调用数 = 步数 + 重试）；Claude Code 的重试在 CLI 内部，两边都看不到 |
+| `runGeneration`：每次运行新建执行器、包一层 `TracingExecutor`，`MemoryGenerationTask.run`（缺省配置） | `RunGeneration`：每次运行由 `memorygen.EngineFactory` 新建执行器、包一层 `tracingExecutor`（`toolloop.Tool.Observed`，改名前是 `agent.Tool.Observed`），`memorygen.Task.Run`（`DefaultTaskConfig`）。运行记录的状态、失败类别、步数、工具调用与无效调用、用量、写入接受 / 拒绝与拒绝原因（取这次运行的审计）同样填；另报 `prompt_digest`、`tools_digest` |
+| 运行内部的模型重试：不上报 | 原生循环（API Key / 外部模型服务；当时还有本机模型）有重试时报 `all_attempts`（用量已含被丢弃的那几次，调用数 = 步数 + 重试）；Claude Code 的重试在 CLI 内部，两边都看不到 |
 | 请求里的"现在"：不用（派生数据的时间戳取真实时间） | 同样不用 |
 | `enableReadClassification`：只对 Claude Code 引擎；`ReadClassificationBench.make` 用同一个记忆模型的分类器，写下分类器的云端引擎授权，单独建一个分类服务 | 同上：`DescribeClassifier` 判断可用，`RunGeneration` 带 `read_classification`；Host 用 `privacy.MakeClassifier`（同一个记忆模型，按顺序输出，经外发闸门）写下授权、单独建一个 `privacy.Service`（触发来源 `memory-agent:read` / `memory-agent:overview` 相同） |
 | `toolCallTranscript`：工具名、参数、正文原文、是否出错，运行序号从 1 起 | `GetToolCallTranscript`：同样的字段。参数里非字符串的值写成规范 JSON（Swift 写成 `JSONValue` 的调试描述）；评分只用工具名、正文与是否出错 |
 | `ask`：`AssistantSession` × 2（提供 / 不提供 Amai 上下文，共用一个作答模型）、`DatabaseMemorySource`（主体 `assistant`、新安装的默认授权、屏幕历史、没有向量）、检索索引在评测的临时目录、时钟固定在第一次提问的"现在"；`prepare → send`，返回提示词里最后一条用户消息 | `AskAssistant`：`assistant.Service`（`AssistantSession` 的移植）× 2，`assistant.NewDatabaseSource` 同样的分区与主体，检索索引在请求给的工作目录（评测的临时目录），时钟同样固定；`Prepare → Ask`，返回同样的字段。提示词里的时区与进程内相同（评测进程所在机器的时区，`prompt_time_zone`），检索的"一天"用场景的时区 |
 | `classifierIdentifier` / `drainClassificationQueue`：`MemoryEngineClassifierFactory`（Claude Code）+ `PrivacyClassificationWorker`（E11 的评测设置），反复 `runOnce` 到没有可做的 | `DescribeClassifier` / `DrainClassificationQueue`：`privacy.MakeClassifier` + 测试构建里的批处理（`drainOnce`：同样的取数、复用、组批 `privacy.Pack`、写回 `privacy.Apply`、退避；一批一个窗口、40 块、8 个上下文块、一轮 5 批，单批 300 秒，失败 3 次后停在长间隔）。Host 的正式代码没有这个后台循环（它从 2026-11-27 起不在 App 里运行） |
 
-模型的来源两边相同：`--engine claude --engine-model <m>` 在进程内是 Swift 的 `ClaudeCodeExecutor`（经 `mcp-relay` 转接），在 Host 上是
-`agentmcp.ClaudeCodeExecutor`（`memorygen.EngineFactory` 造出；内部 MCP 入口是回环 HTTP），都是本机已登录的 `claude -p`，参数除
+模型的来源两边相同：`--engine claude --engine-model <m>` 在进程内是 Swift 的 `ClaudeCodeExecutor`（经 `mcp-relay` 转接，已删除），在 Hub 上是
+`claudecode.ClaudeCodeExecutor`（改名前是 `agentmcp`；`memorygen.EngineFactory` 造出；内部 MCP 入口是回环 HTTP），都是本机已登录的 `claude -p`，参数除
 `--mcp-config` 外相同，访问主体都是 `claude-code`（Host 的正式装配给它的主体名是 `claude-code:<模型>`，测试构建按评测改回，正式构建不受影响）。
 作答模型 `--qa-model <m>` 两边都是 Claude Code 的一次性对话客户端（`ClaudeCodeClient`，Host 的助手选 Claude 订阅时用的同一个）；
-分类器 `--classifier-model <m>` 两边都是 Claude Code 的按顺序输出分类器。Judge 是评测自己的模型，不经被测系统。
+分类器 `--classifier-model <m>` 两边都是 Claude Code 的按顺序输出分类器。Judge 是评测自己的模型，不经被测系统：现在是评测进程里的 `ClaudeCodeJudge`（`Effectiveness/ClaudeCodeJudge.swift`，与原来 Swift 的 Claude Code 客户端同样的参数与 stream-json 输入）。
 
-评测起的 Host 没有配置本地推理服务：`--driver host` 不接受 `--engine mlx` 与 `mlx:` 开头的 `--qa-model`（Judge 不受限）。
+内置推理删除之后（ADR-0023）没有本机模型：`--engine` 只接受 `claude`，`--qa-model` / `--judge-model` 只接受 Claude Code 的模型别名，`mlx:` 开头的取值报错。
 
 **不调用模型的替身（测试构建）。** Host 进程的环境变量 `AMAI_HUB_TEST_GENERATION_ENGINE=scripted`、`AMAI_HUB_TEST_ASSISTANT_MODEL=scripted`、
 `AMAI_HUB_TEST_CLASSIFIER=scripted` 分别把记忆生成、作答、分类换成确定的脚本（`src/hub/internal/testcontrol/benchscript.go` 等），
 `HubDriver.environment` 传给 Host；正式运行不设，amai-bench 启动 Host 时还会去掉调用方环境里全部 `AMAI_HUB_` 开头的变量。
-进程内驱动用同样的脚本经 `InProcessDriver.executorOverride` / `chatOverride` / `classifierOverride` 注入（Swift 一侧的脚本在
-`src/node/macos/Tests/AmaiBenchmarkTests/HubModelItemsTests.swift`，与 Go 的逐条相同）。`HubModelItemsTests` 在小场景上用两种驱动各跑一遍
-记忆生成与问答、E11 的批处理，核对：运行次数、模式、状态、步数、工具调用、用量、写入与拒绝原因逐次相同；工具调用的转录调用序列、
+进程内驱动当时用同样的脚本经 `InProcessDriver.executorOverride` / `chatOverride` / `classifierOverride` 注入。`HubModelItemsTests` 原来在小场景上用两种驱动各跑一遍
+记忆生成与问答、E11 的批处理并逐项对照；进程内驱动删除之前把它一侧的结果录成冻结参照（`src/node/macos/Tests/AmaiBenchmarkTests/Fixtures/golden/host-model-items*.json`，录制时核对过与 Hub 一侧逐项相同），现在只跑 Hub 一侧、与参照比较。比较的内容：运行次数、模式、状态、步数、工具调用、用量、写入与拒绝原因逐次相同；工具调用的转录调用序列、
 运行序号、结局、参数的键与字符串值相同，概览原文抹掉标识后相同；活动与记忆条数相同；问答的回答、提示词里的记忆块（抹掉标识）、
 召回的证据与来源条数相同；Model 评价项的三项总用量两边有值且相同；增量 / 日终 × 中文 / 英文四种运行的提示词摘要与工具目录摘要两边相同
-（系统提示只随语言变，两种语言各一个摘要）；E11 的分类结果与分类器调用次数相同。读后分类在进程内驱动的替身下不开启（与改造前相同），
+（系统提示只随语言变，两种语言各一个摘要）；E11 的分类结果与分类器调用次数相同。改了 Go 的提示词或工具目录时摘要按预期变化，审阅之后从 Hub 一侧重录（见 `HubModelItemsTests` 的文件头）。读后分类在进程内驱动的替身下不开启（与改造前相同），
 它在 Host 一侧由 `src/hub/internal/testcontrol` 的 Go 测试覆盖（分类记账里出现 `memory-agent:*`，提示词摘要换成"自动分类"的那一版）。
 
-**正式对比的运行（需要模型，在空闲的机器上做）。** 参数与现有基线相同，两种驱动各跑一次，release 构建，运行前暂停日常 Amai 的记录：
+**正式对比的运行（需要模型，在空闲的机器上做）。** 参数与现有基线相同，两种驱动各跑一次，release 构建，运行前暂停日常 Amai 的记录。
+（2026-12-16 按下面的命令运行过，结果见 §10。这是当时的仓库布局与选项：`--driver` 与进程内驱动已删除，这组命令不能再运行；现在的命令见 §8。）
 
 ```sh
 swift build --build-system native -c release --product amai-bench --scratch-path .build/bench
@@ -432,11 +442,13 @@ $B compare eval/benchmark/results/<时间>-driver-inprocess-r3 eval/benchmark/re
 
 另有两项：`SUTInterfaceTests.roundTrip` 把 Host 驱动换成"每个值都做一次 JSON 往返"的包装，第一段的文档须与不包装时逐字相同（接口上有字段没有进入可序列化的值、或往返后变了，就对不上）；`baselineUntouched` 断言基线里 68 个指标的定义、公式、单位与现在的目录相同。原来的 `privacyClassification`（E11 经接口与经 `AmaiPrivacyEval` 的直接调用逐条比较）随 Swift 后端删除；E11 经 Host 的跑空与进程内录下的值比较，见 `HubModelItemsTests.classification`。
 
-**debug 与 release 两种构建都要跑。** `swift test` 缺省是 debug 构建，`amai-bench` 的正式运行是 release 构建，两者可以不一样：接口刚引入时，访问主体的值类型是"种类 + 名字"的结构体，debug 下参照测试全部通过，release 下（Swift 6.4）传给概览的本机引擎主体到了被调用的一侧却成了云端引擎主体——单独调用对应函数是对的，错在优化之后的调用处；换成云端引擎时它会被悄悄换成另一个主体而不报错。这是在 release 构建上试跑时发现的。现在这几个值类型（`SUTPrincipal`、`SUTScope`、`SUTDerivedRef`）与存储层的枚举同样的形状，进程内驱动在每次建库时核对一遍对应关系（`InProcessSUT.verifyMappings`），参照测试在 release 下也通过：
+**debug 与 release 两种构建都要跑。** `swift test` 缺省是 debug 构建，`amai-bench` 的正式运行是 release 构建，两者可以不一样：接口刚引入时，访问主体的值类型是"种类 + 名字"的结构体，debug 下参照测试全部通过，release 下（Swift 6.4）传给概览的本机引擎主体到了被调用的一侧却成了云端引擎主体——单独调用对应函数是对的，错在优化之后的调用处；换成云端引擎时它会被悄悄换成另一个主体而不报错。这是在 release 构建上试跑时发现的。现在这几个值类型（`SUTPrincipal`、`SUTScope`、`SUTDerivedRef`）与存储层的枚举同样的形状；对应关系原来由进程内驱动在每次建库时核对（`InProcessSUT.verifyMappings`，已随它删除），现在由 `SUTInterfaceTests.mapping` 核对（接口的主体与等级与产品类型逐字相同、Hub 驱动映射每一个等级）。参照测试在 release 下也通过：
 
 ```sh
-swift test --build-system native -c release -Xswiftc -enable-testing --scratch-path .build/bench-test --filter AmaiBenchmarkTests
+swift test --package-path src/node/macos --build-system native -c release -Xswiftc -enable-testing --scratch-path .build/bench-test --filter AmaiBenchmarkTests
 ```
+
+（debug 构建的同一组测试是 `scripts/test.sh swift AmaiBenchmarkTests`。）
 
 改动接口或驱动之后两种构建都要跑；只跑 debug 不能说明 release 下的数字没有变。
 
@@ -456,15 +468,30 @@ K=1 的三条不是改造带来的：同一个二进制连跑三次，Hit@1 是 
 
 这次对照没有用 `check` 下结论：登记的基线是带模型的三次重复，拿不带模型的运行去比，除了上面的 K=1，概览与检索两个阶段的内存也会被判为变差（带模型时这两个阶段排在记忆生成之后，不带模型时紧接着感知；改造之前的那次不带模型的运行是同样的读数）。带模型的 55 条测量在改造之后没有运行过。
 
+**项目结构重构的前后对照（2026-12-20，Hub 驱动，不带模型）。** 删除进程内驱动之后，参照测试只能经 Hub 驱动生成，"改造没有改变数字"
+改由不带模型的全量运行之间的 `compare` 判断（详细记录在 `docs/project-structure-plan.md` §8 的阶段 1、阶段 3）：
+
+| 对比 | 结果 |
+|---|---|
+| `20261216-042437-hc-host-r3`（Host–Client 重构时的 Hub 驱动运行）→ `20261220-194353-ps-phase1-host-offline`（阶段 1，`ec1df5b`） | 持平 66、变差 3。变差的都是 K=1 的屏幕记录检索（Hit@1、Precision@1、Recall@1），K≥3 全部持平；这条检索按时间排序，第一条取决于合成采集的时刻，判为已知噪声（上面的 K=1 一段）。隐私硬性条件全部通过 |
+| `20261220-194353-ps-phase1-host-offline` → `20261220-222603-ps-phase3-host-offline`（阶段 3，删除 Swift 后端之后，`56ebce5`） | 变好 8、变差 1、持平 108。变差的是 Recall@1（29.9% → 25.7%，同样代码的历次运行在 21.5%–33.4% 之间），判为同分排序的波动；变好的是感知阶段的 CPU 与能耗、检索阶段的平均内存。隐私硬性条件全部通过（越权访问 0/224） |
+
+结论：两次都没有归因于重构的退化。阶段 4（搬目录）与阶段 5（改名）不改感知、入库、检索、记忆生成、提示词与隐私分类的行为，没有再运行
+Benchmark（评测框架里保留旧名的标签与 JSON 键由 `SUTInterfaceTests`、`HarnessReferenceTests` 覆盖）。带模型的部分在重构之后没有运行过：
+2026-12-21 用户决定暂不重录带模型的基线，阶段 3 的离线运行无退化就不再重复（基线的现状见 §10）。
+
 **盲区：**
 
 - 实测的耗时与资源读数（Compute、Energy、Latency 三个评价项，目录字节数与全文索引字节数，渲染样本的识别）只比较测量的键、n 与条件字符串，不比较数值。接口层如果让这些读数系统性地变大，参照测试看不到。
 - 随机的标识换成了别名或抹掉；依赖标识具体取值的行为不在比较范围内。
-- 真实模型的输出不在其中：脚本化的执行器走的是同一个 `AgentRunHost`，但 Claude Code 经 MCP 转接、本机 MLX 循环、读后分类（需要真实的分类器）这三条路径没有被参照覆盖。
+- 真实模型的输出不在其中：脚本化的执行器走的是同一个 `AgentRunHost`，但 Claude Code 经 MCP 转接、本机 MLX 循环（已删除）、读后分类（需要真实的分类器）这三条路径没有被参照覆盖。
 - 参照本身规模小：一个 4 分钟的小场景与两个压力实验。`workday`、`update-3day` 与另外 6 个压力实验上的等价来自上面那一次全量对照，它没有固定成测试（走正式采集器的部分受机器负载影响，机器忙时逐值相等不是可靠的判据）。
 - 事后补做识别只在机器忙到有窗口没能当场识别时才发生，参照里没有出现过。
 
 ### 7.6 两种驱动的对照（不带模型，2026-12-15）
+
+> 当时的记录。进程内驱动 2026-12-20 已删除，这里的差异（存储增长量、检索耗时等）解释的是基线 `20261216-035007-baseline-hc-inprocess-r3`
+> （进程内驱动）与之后 Hub 驱动的运行之间为什么有些项不可比。
 
 同一份代码（`b23efd7` 加本节的文档改动）、release 构建，`amai-bench run`（不带模型的全量：两个共享场景、8 个压力实验的 36 档、误脱敏集、渲染样本、访问矩阵）
 分别用 `--driver in-process` 与 `--driver host` 各跑两次（交替：进程内、Host、Host、进程内）。机器上同时有别的构建：第一对开始时负载约 14（之前一分钟约 32），
@@ -557,7 +584,7 @@ Swift 12 个段、53。对两份副本各做一次 `'optimize'` 之后都是 18 
   子进程失败记为运行错误（结果不完整），不退回在评测进程里跑。单元测试不设子进程，仍在进程内运行。
 - 场景的 Host：`ScenarioRunner.run` 返回之后，评测先读下泄漏检查要的落盘字节（Host 收尾时会把 WAL 并回主库，读的必须是收尾之前的字节），
   再 `shutdown` 被测系统（Host 驱动：SIGTERM，10 秒内没退出就 SIGKILL，等到进程退出），并确认进程不在了；没有退出记为运行错误。
-  评价器只读 `ScenarioRun` 与数据目录里的文件，不需要运行中的 Host。进程内驱动没有单独的进程，这一步什么都不做。
+  评价器只读 `ScenarioRun` 与数据目录里的文件，不需要运行中的 Host。进程内驱动（已删除）没有单独的进程，这一步什么都不做。
 - 测试与评测启动的 Host 都带 `serve --exit-with-parent`：评测进程被杀时 Host 自己退出（见 `docs/audits/2026-12-16-memory-footprint.md` §9.2）。
 
 **原因。** 内存调查（`docs/audits/2026-12-16-memory-footprint.md` §2、§2.4、§7）：压力实验只在第 1 次重复里跑，它留在评测进程里的内存
@@ -575,14 +602,18 @@ Host 驱动下第 2、3 次比第 1 次高 30–38 MB；另外压力实验期间
 
 ## 8. 运行
 
+在仓库根目录运行（`amai-bench` 从当前目录找 `eval/benchmark/datasets`）：
+
 ```sh
-swift build --build-system native --product amai-bench     # debug 构建即可；用本机 MLX 模型时见 docs/release.md 的 metallib 说明
-B=.build/debug/amai-bench
+swift build --package-path src/node/macos --scratch-path .build/bench --build-system native -c release --product amai-bench
+B=.build/bench/release/amai-bench    # 正式的运行用 release 构建（§7.5），与 App 的构建产物分开放
+(cd src/hub && go build -tags amai_testcontrol -o ../../.build/bench/amai-hub-test ./cmd/amai-hub)   # 可选：先构建被测的 Hub
 
 $B list                 # 指标目录；$B list datasets 列数据集
-$B run --label offline  # 不需要模型：感知、Bridge、主数据库、概览、检索、隐私、资源、压力实验（release 构建约 10 分钟）
+$B run --label offline --hub-binary .build/bench/amai-hub-test
+                        # 不需要模型：感知、Bridge、主数据库、概览、检索、隐私、资源、压力实验（release 构建约 10 分钟）
 $B run --engine claude --engine-model sonnet --qa-model sonnet --judge-model opus --classifier-model sonnet --label full
-                        # 完整运行：记忆生成、问答与隐私分类经本机的 Claude Code，把合成数据发给 Anthropic
+                        # 完整运行：记忆生成、问答与隐私分类经本机的 Claude Code，把合成数据发给 Anthropic（先征得用户同意，AGENTS.md §8.1）
 
 $B run --dimension correctness                 # 只跑一个维度
 $B run --item capture,privacy                  # 只跑指定的评价项
@@ -593,15 +624,15 @@ $B report  eval/benchmark/results/<运行>       # 按 result.json 重新生成 
 $B compare eval/benchmark/results/<基线> eval/benchmark/results/<新版>
 $B check   eval/benchmark/results/<新版>       # 对照登记的基线做回归检测：0 通过；4 有变差或硬性条件不通过；5 结果不完整
 $B baseline                                    # 查看基线；$B baseline set <运行目录> 登记
-$B probe eval/benchmark/datasets/synthetic/workday.json   # 开发场景时用：打印每个事实的去向与概览原文
+$B probe eval/benchmark/datasets/synthetic/workday.json   # 开发场景时用：打印每个事实的去向与概览原文（--mode perception|direct）
 ```
 
-- 不加 `--engine` 时只运行不需要模型的部分，记忆与问答相关的指标记为"未测"。
-- `--driver in-process`（缺省）：被测系统的驱动（§7.4）。`--driver host [--hub-binary <路径>]`：经协议驱动 Go Host 的测试构建（全部评价项；本机模型 `mlx` 除外）。
-- `--engine mlx` 占满 GPU、占用十几 GB 内存，在日常使用的机器上运行前先确认。
+- 不加 `--engine` 时只运行不需要模型的部分，记忆与问答相关的指标记为"未测"。`--engine` 只接受 `claude`；`--qa-model` 需要同时选 `--engine`。
+- 被测系统总是 Hub 驱动（§7.4）。`--hub-binary <路径>` 给出 `amai-hub` 的测试构建；不给时 `run` 与 `probe` 在 `src/hub/` 下用 go 构建一个放进临时目录（需要 go）。正式构建的 `amai-hub` 被拒绝。
+- 其他选项：`--output <目录>`（缺省 `eval/benchmark/results`）、`--baseline <运行目录>|none`、`--incremental-span-minutes <分钟>`（缺省 20）、`--no-read-classification`。完整的用法是不带参数运行 `amai-bench` 打印的说明。
 - 所有数据库都建在系统临时目录里，带 `SYNTHETIC` 标记，运行结束删除；不读取也不写入 `~/Library/Application Support/Amai`。
-- Swift 6.4 默认的 `swiftbuild` 会尝试编译 mlx 的 `.metal` 源文件，没有 Metal Toolchain 时失败，因此用 `--build-system native`。
-- 运行时最好暂停日常运行的 Amai 的记录：它的文字识别会与评测争用，抬高耗时类的读数。
+- `--build-system native` 与 `scripts/test.sh` 的缺省一致。原来用它是因为 Swift 6.4 缺省的 `swiftbuild` 会去编译 mlx 的 `.metal` 源文件；MLX 删除之后这个原因已经不存在，缺省构建系统是否可用没有验证。
+- 运行时最好暂停日常运行的 Amai 的记录：它的文字识别会与评测争用，抬高耗时类的读数。何时运行、带模型的运行要先征得同意，见 AGENTS.md §8.1。
 
 ### 8.1 输出
 
@@ -624,11 +655,13 @@ eval/benchmark/results/<时间>-<label>/
 
 ## 9. 既有评测的迁移
 
-旧版评测（`amai-bench/1`）的代码在 `src/node/macos/Sources/AmaiBenchmark/Legacy`，经 `amai-bench legacy run|compare|report` 运行，结果仍写到 `eval/benchmark/runs`。它包含 v0.2.1 的旧管线（`--pipeline legacy`：整屏截图 → 视觉模型抽取 → Markdown 整理）与重构期间的"新管线对照"（`--pipeline new`）。保留它的理由：与 v0.2.1 的历史数字做对照时需要同一套代码。新版默认且只评当前架构，不运行旧管线。
+旧版评测（`amai-bench/1`）原来在 `AmaiBenchmark/Legacy`，经 `amai-bench legacy run|compare|report` 运行，结果写到 `eval/benchmark/runs`。它包含 v0.2.1 的旧管线（`--pipeline legacy`：整屏截图 → 视觉模型抽取 → Markdown 整理）与重构期间的"新管线对照"（`--pipeline new`）。保留它原本是为了与 v0.2.1 的历史数字做对照；2026-12-20 它随 Swift 后端一起删除（D7），这种对照不再能复现，最后一个能运行它的提交是 `171ff95`。新版只评当前架构。`amai-bench report|compare|check` 只读 `amai-bench/2` 的结果，遇到旧格式会报错并指向 `171ff95`；旧结果的 `report.md` 本身可以直接读。
 
-`eval/benchmark/runs/` 下的 20 次历史运行与 `eval/experiments/` 下各实验的记录原样保留，没有改动。旧数据的位置从 `eval/benchmark/fixtures/` 移到了 `eval/benchmark/datasets/synthetic/legacy/`（历史 `result.json` 里记的是旧路径与内容摘要，摘要仍然对得上）。
+`eval/benchmark/runs/` 下的 18 次历史运行与 `eval/experiments/` 下各实验的记录原样保留，没有改动。旧数据的位置从 `eval/benchmark/fixtures/` 移到了 `eval/benchmark/datasets/synthetic/legacy/`（历史 `result.json` 里记的是旧路径与内容摘要，摘要仍然对得上）；其中只有 `ocr-samples.json` 还被新版使用（§4.1）。
 
 ### 9.1 指标的去向
+
+2026-12-13 的对应表。旧版评测删除之后，下表里"只在旧版评测里"的指标已经没有可运行的实现；`AmaiMemoryMigrationTests` 随 Swift 后端删除（v0.2 的迁移只在 v0.3.x 里），Markdown 导出现在由 Hub 渲染、由 Go 的差分测试（`src/hub/internal/export`）覆盖；`ScreenFingerprintTests` 仍在（`AmaiCoreTests`）。
 
 | 既有评测 | 既有指标 | 新版 |
 |---|---|---|
@@ -659,6 +692,11 @@ E6（VLM 策略）与 E8（Agent Runtime）在文档里只有计划，没有实�
 ## 10. 当前基线
 
 见 `eval/benchmark/results/baseline.json` 指向的运行，以及它的 `report.md`。本节记录建立基线时的结论（数字以报告为准）。
+
+**现状（2026-12-21）。** 基线指针仍是 `20261216-035007-baseline-hc-inprocess-r3`，它是**进程内驱动**的运行，进程内驱动删除之后不能重跑。
+改成 Hub 驱动的基线需要一次带模型的完整运行（`--repeat 3`，约 35 分钟，经本机 Claude Code 发送合成数据）；用户 2026-12-21 决定暂不重录，
+项目结构重构以阶段 1、3 的离线 Hub 驱动运行无退化为准（§7.5）。在重录之前用 `check` 对照登记的基线时要注意：存储增长量、全文索引字节、
+检索与入库耗时等在两种驱动下数值本来就不同（§7.6），`check` 报出的变差要按这一点解读；不带模型的运行缺少带模型的测量会被判为不完整（退出码 5），K=1 的检索指标有已知噪声。
 
 **2026-12-16 重录。** `baseline.json` 现在指向 `20261216-035007-baseline-hc-inprocess-r3`（`refactor/host-client` 的 `9823721`、进程内驱动、参数与下面的 0.3.0 基线相同、3 次重复，日常实例暂停期间运行）。
 同时用 Host 驱动跑了一次（`20261216-042437-hc-host-r3`）。两份对比与逐题分析在 `docs/audits/2026-12-16-host-client-benchmark/`：0.3.0 → 重录是变好 10、变差 10、不可比 4，判为指标构造与噪声；
@@ -706,9 +744,9 @@ E6（VLM 策略）与 E8（Agent Runtime）在文档里只有计划，没有实�
 - **活动与记忆的评分是规则近似。** 要点组列不全时会把改写算成遗漏；反例的"免责写法"列不全时会误报。逐条产物在 `details/` 里，结论有疑问时以人工审计为准。
 - **判断类的 Ground Truth 是场景作者（Coding Agent）写的**，标为"作者标注"；隐私分类的标签是模型生成的，标为"待复核"。
 - **感知的模拟是分立的**：每次采集请求处理完才推进时钟，没有识别积压；辅助功能节点直接给出；没有音频。
-- **资源读数含评测装置的开销**，并且是合成工作量；GPU 时间与推理费用目前测不了。按进程分列的指标里 Host 一项在进程内驱动下没有数值；读另一个进程的那条路径只用一个冒充 Host 的子进程验证过，还没有真实的 Host 进程。
-- **被测系统接口只有一个实现。** 接口是按进程内的 Swift 实现归纳出来的；第二个驱动接上之后才知道哪些地方表达得不够（已知的一处：事后补做识别，见 §7.4）。
-- **问答用的 Judge 与作答模型同属一家**（Claude），独立性不如换一个家族的模型；本机 Judge 需要 GPU。
+- **资源读数含评测装置的开销**，并且是合成工作量；GPU 时间与推理费用目前测不了。按进程分列的指标里 Host 一项在进程内驱动下没有数值（现行基线就是这种情形）；Hub 驱动的运行（2026-12-16 起）才有真实的 Hub 进程读数。
+- **被测系统接口只有一个实现。** 接口是按进程内的 Swift 实现归纳出来的，Hub 驱动接上时补过一些表达不够的地方（已知没有覆盖的一处：事后补做识别，见 §7.4）；进程内驱动删除之后又只剩 Hub 一个实现，接口与 Hub 的耦合不再有第二个实现来检验。
+- **问答用的 Judge 与作答模型同属一家**（Claude），独立性不如换一个家族的模型。Judge 现在只能是本机的 Claude Code（`ClaudeCodeJudge`）；原来可选的本机 MLX Judge 随内置推理删除。
 - **事实准确率按条目计**：一条记忆对上几个事实时，只要求至少一个事实的证据对得上；其余事实的证据由证据关联准确率逐对统计。没有把生成内容拆成原子事实交给 Judge（成本高，超出规则评分的范围）。
 - **数字保护的代价**：OCR 恰好把数字认错时，那一行判为没有出现（偏保守）。合成画面上 OCR 字符错误率约 1%，影响小；真实屏幕上要重新看。
 

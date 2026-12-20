@@ -6,7 +6,7 @@ import Testing
 /// 把新界面用合成数据渲染成 PNG（浅色与深色各一张），供人检查实际排版。
 ///
 /// 只在设置了环境变量 `AMAI_UI_SNAPSHOTS=<输出目录>` 时运行：
-///   AMAI_UI_SNAPSHOTS=/tmp/amai-ui swift test --build-system native --filter UISnapshotRendering
+///   AMAI_UI_SNAPSHOTS=/tmp/amai-ui scripts/test.sh swift UISnapshotRendering
 /// 用 `NSHostingView.cacheDisplay` 离屏绘制（不显示窗口、不截取屏幕）；`ImageRenderer` 画不出这些基于 AppKit 的列表。
 /// 系统处于深色模式时必须显式设定外观并画出窗口背景，否则会得到深浅混杂的图。
 @MainActor

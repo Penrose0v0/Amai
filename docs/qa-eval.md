@@ -2,11 +2,15 @@
 
 用真实记忆的只读副本，测量助手问答管线（ADR-0011）的检索召回、答案正确率、无依据回答率和延迟。开发用，不随 App 发布。
 
+> **状态（2026-12-21）：这个工具已经删除。** 它是 Swift 实现，2026-12-20 随 Swift 后端与内置的本地推理一起删除（项目结构重构阶段 3，ADR-0022、ADR-0023；`docs/project-structure-plan.md` §8）：`AmaiQAEval`、`amai-memory`、被测的 Swift 问答管线（`AssistantSession`、`MemoryRecall`、`MemoryAPI`）与本地 MLX 的被测模型和 Judge 都不在了。最后能运行它的提交是 `171ff95`。本文保留为方法与历史结果的记录，下面的命令与代码位置都指那个提交。
+>
+> 评测要用的计分（`QARunner`、`QAJudge`，`qa-rubric-v1`）搬到了 `src/node/macos/Sources/AmaiBenchmark/Scoring`，Judge 改为本机的 Claude Code；合成数据上经 Hub 助手的问答评测见统一 Benchmark（`docs/benchmark.md`）。在真实记忆上、经 Hub 的问答评测目前没有对应的工具。
+
 代码：`Sources/AmaiQAEval`（逻辑，有单元测试）、`amai-memory qa-eval`（入口）、`AmaiInference/MLXTextChatModel`（纯文本 Judge 模型的加载）。
 
 > v0.3.0 起（ADR-0017）记忆目录是主数据库的 Markdown 导出，应用里的助手改为从主数据库检索（`DatabaseMemorySource`，memory.md §6.1）。本评测仍以记忆目录的只读副本为输入，经 `MemoryAPI` 走同样的混合检索与问答流水线：它衡量的是这条流水线在导出的 Markdown 上的表现，不包含只存在于主数据库里的信息（证据关联、隐私等级过滤、屏幕文字摘录）。主数据库来源上还没有对应的评测。
 
-合成数据上的问答评测（经主数据库来源的正式助手管线）以及感知、入库、记忆生成各层的评测，见统一 Benchmark（`docs/benchmark.md`）。旧版评测仍可以把这里的汇总导入它的报告：`amai-bench legacy run --qa-workdir <工作目录>`。
+合成数据上的问答评测（经主数据库来源的正式助手管线）以及感知、入库、记忆生成各层的评测，见统一 Benchmark（`docs/benchmark.md`）。旧版评测曾经可以把这里的汇总导入它的报告（`amai-bench legacy run --qa-workdir <工作目录>`）；`legacy` 子命令已随 Swift 后端删除（`docs/project-structure-plan.md` 的 D7）。
 
 ## 流程
 
