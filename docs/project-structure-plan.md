@@ -149,6 +149,13 @@ MCP `search_memory` 的结果顺序因此从"记忆与活动交替"变为按得�
 （31 个包）与 `go test -race -tags amai_testcontrol ./...`（32 个包）全部通过，没有数据竞争。偶尔出现的失败是 `internal/agent` 的 `TestRunHost_ConcurrentUseIsSafe`：它在 `HEAD`（本阶段之前）上同样不稳定（20 次失败 5 次，
 1 毫秒的取消时机），与本阶段无关，没有改。
 
+**Benchmark（Host 驱动，离线，`20261220-194353-ps-phase1-host-offline`）**：隐私硬性条件全部通过（禁止采集 0、敏感泄漏 0、
+越权访问 0/224）；与 `20261216-042437-hc-host-r3` 相比持平 66、变差 3。变差的三项都是 K=1 的屏幕记录检索（Hit@1 72.2% → 58.3%，
+Precision@1 同，Recall@1 32.0% → 29.9%），K≥3 全部持平。这条检索（`SearchObservations`）本阶段没有改动；它按 `last_seen DESC, id`
+排序（按时间、不按相关度），第一条是哪一条取决于合成采集的时刻，运行之间本来就会变：r3 的三次重复是 9/12、9/12、8/12。
+用阶段 0 的提交 `c250afc` 构建的 Host 在同样条件下只跑 accessibility 一项是 8/12，本阶段的 Host 是 6/12，K≥3 两边相同。
+结论：没有归因于本阶段的退化；Hit@1 的波动记为 Benchmark 的已知噪声。
+
 **遗留**
 
 - Swift 侧（Node）的 proto 还没有重新生成，Node 仍可能发 `MODEL_SOURCE_LOCAL`（Hub 当作不认识的来源拒绝）：阶段 2 处理。
