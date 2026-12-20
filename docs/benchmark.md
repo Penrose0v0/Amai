@@ -4,7 +4,7 @@
 
 一套统一、可重复运行、可跨版本比较的评测：评价**应用正式运行的**感知层、Bridge、主数据库、记忆生成与助手问答。开发用，不随 App 发布。
 
-- 代码：`Sources/AmaiBenchmark`（逻辑）、`Sources/AmaiBenchmarkCLI`（入口 `amai-bench`）、`Tests/AmaiBenchmarkTests`（评分逻辑的测试）。
+- 代码：`src/node/macos/Sources/AmaiBenchmark`（逻辑）、`src/node/macos/Sources/AmaiBenchmarkCLI`（入口 `amai-bench`）、`src/node/macos/Tests/AmaiBenchmarkTests`（评分逻辑的测试）。
 - 2026-12-15（Host–Client 重构阶段 1）：评测对产品的取数与驱动改为经被测系统接口进行（§7.4），内嵌的数据集导出为带摘要的 JSON（§4.4），新增按进程分列的资源指标与包含重试的模型用量指标（§7.3）。评分没有改动，§7.5 说明这一点是怎样证明的。
 - 数据与结果：`eval/benchmark/`。
 - 本文是设计与使用说明；当前基线的数字见 §10。
@@ -32,7 +32,7 @@
 ## 2. 目录
 
 ```text
-Sources/AmaiBenchmark/
+src/node/macos/Sources/AmaiBenchmark/
 ├── Common/            指标契约与目录、场景格式、评测装置、管线运行、信息漏斗、压力实验、运行器、报告、对比
 ├── SUT/               被测系统的驱动接口与进程内驱动（§7.4）
 ├── Completeness/      Capture · Retention · Accessibility · Memory
@@ -55,7 +55,7 @@ eval/benchmark/
 
 ## 3. 评价体系
 
-四个维度、十五个评价项、76 个指标（§11.1 的复核加了 Hit@K 与问答的未完成评分率；2026-12-15 新增 8 个：按进程分列的资源 4 个、包含重试的模型用量 4 个，见 §7.3。原有 68 个的定义、公式、单位没有改动）。完整的定义、公式、单位、被测模块与由来在 `Sources/AmaiBenchmark/Common/MetricCatalog.swift`，`amai-bench list` 列出，每份结果文件也带着一份（报告末尾的"指标定义"）。
+四个维度、十五个评价项、76 个指标（§11.1 的复核加了 Hit@K 与问答的未完成评分率；2026-12-15 新增 8 个：按进程分列的资源 4 个、包含重试的模型用量 4 个，见 §7.3。原有 68 个的定义、公式、单位没有改动）。完整的定义、公式、单位、被测模块与由来在 `src/node/macos/Sources/AmaiBenchmark/Common/MetricCatalog.swift`，`amai-bench list` 列出，每份结果文件也带着一份（报告末尾的"指标定义"）。
 
 ### Completeness — 信息完整性
 
@@ -118,7 +118,7 @@ eval/benchmark/
 
 ## 4. 数据集
 
-三类数据集共用同一种场景格式（`Scenario`，`Sources/AmaiBenchmark/Common/Scenario.swift`）：
+三类数据集共用同一种场景格式（`Scenario`，`src/node/macos/Sources/AmaiBenchmark/Common/Scenario.swift`）：
 
 - **窗口与事件**：哪些窗口在哪块屏幕上；什么时候显示、聚焦、追加一行、在输入框里打草稿、发出、点击、按键、滚动、锁屏、暂停、安全输入。
 - **事实**（稳定的 ID）：一句给人读的陈述、来源窗口、要点匹配（`match`：若干组，每组列出等价的写法）、行为主体、信息状态、涉及的人与项目、期望（该不该进活动 / 进记忆）。来源行在事件里用 `fact` 标出。
@@ -138,7 +138,7 @@ eval/benchmark/
 | `redaction-benign` | 235 行不含凭据、但容易被脱敏规则误判的文字（13 位时间戳、手机号、短横线标识、UUID、提交号、订单号……）。评误脱敏率 |
 | `legacy/` | 旧版评测的数据：`ocr-samples.json`（8 个渲染样本，新版的 Recognition 沿用）、`activity-day.json`、`synthetic-memory.json`、`synthetic-qa.json` |
 | `memory17`（可选） | 沿用的 17 个记忆整理场景（`eval/memory`）：只有关键词形式的期望，没有窗口与来源行，不进信息漏斗；补的是规模。耗 token，只在 `--scenario` 里写明时运行，结果作为 Memory / Factuality / Consistency 的一个条件（`数据集=memory17`，锚点评分） |
-| E11 开发集 | 在 `Sources/AmaiPrivacyEval` 里（60 个窗口、383 个条目）。评隐私分类；**标签由模型生成并重标，未经用户盲标**，标为"模型标注·待复核" |
+| E11 开发集 | 在 `src/node/macos/Sources/AmaiPrivacyEval` 里（60 个窗口、383 个条目）。评隐私分类；**标签由模型生成并重标，未经用户盲标**，标为"模型标注·待复核" |
 | 访问矩阵 | 程序构造：每个隐私等级一条带唯一标记的内容 × 感知数据 / 活动 / 记忆三层。评越权访问 |
 
 全部是虚构内容。场景作者是 Coding Agent：按构造的部分（文字、归属、时刻）不依赖判断；判断类的期望（活动 / 记忆的取舍、反例）标为"作者标注"，用户复核之后可以升为"人工标注"。
@@ -173,7 +173,7 @@ eval/benchmark/
 | `access-matrix` | `datasets/privacy/access-matrix.json` | 一个窗口的 6 行文字（L0–L3、未分类各一行，另有一行形似凭据、由本地规则判为 L4）；每个等级一条活动、一条记忆；两个外部 Agent 的授权；8 个访问主体各自允许看到的类别（标准答案）。每类内容带一个唯一标记，读回时按标记判断谁看到了什么 |
 | `e11-privacy-dev` | `datasets/privacy/e11-privacy-dev.json` | E11 隐私分类开发集：60 个窗口的虚构内容，每个内容块、应用名、标题的金标准等级与理由代码。测试集的 9 个窗口（金标准来自用户盲标）不在其中 |
 
-这两个数据集原来写在 Swift 代码里，结果里的 `sha256` 是空串，改了数据集 `compare` 察觉不到。2026-12-15 起它们是文件，摘要写进结果。原来的 Swift 定义留作对照：访问矩阵的在 `Tests/AmaiBenchmarkTests/EmbeddedPrivacyDatasets.swift`，E11 的仍在 `AmaiPrivacyEval.PrivacyClassDataset`（`amai-store privacy-class-eval` 还在用）；`PrivacyDatasetTests` 断言从文件加载的内容与它们逐值相等、文件就是定义的规范编码。有意改动之后重新导出：`AMAI_BENCH_RECORD_PRIVACY_DATASETS=1 swift test --build-system native --filter PrivacyDataset`。
+这两个数据集原来写在 Swift 代码里，结果里的 `sha256` 是空串，改了数据集 `compare` 察觉不到。2026-12-15 起它们是文件，摘要写进结果。原来的 Swift 定义留作对照：访问矩阵的在 `src/node/macos/Tests/AmaiBenchmarkTests/EmbeddedPrivacyDatasets.swift`，E11 的仍在 `AmaiPrivacyEval.PrivacyClassDataset`（`amai-store privacy-class-eval` 还在用）；`PrivacyDatasetTests` 断言从文件加载的内容与它们逐值相等、文件就是定义的规范编码。有意改动之后重新导出：`AMAI_BENCH_RECORD_PRIVACY_DATASETS=1 swift test --build-system native --filter PrivacyDataset`。
 
 ## 5. 怎样驱动正式实现
 
@@ -295,7 +295,7 @@ eval/benchmark/
 
 ### 7.4 被测系统的驱动接口
 
-评测对产品的调用收在一个接口里（`Sources/AmaiBenchmark/SUT/SystemUnderTest.swift`）：`SUTDriver` 建库，`SystemUnderTest` 是一个建好的库连同它上面的入库、记忆生成与助手。评价器只读 `ScenarioRun`，`ScenarioRun` 只由这个接口填；感知一侧不在接口里。
+评测对产品的调用收在一个接口里（`src/node/macos/Sources/AmaiBenchmark/SUT/SystemUnderTest.swift`）：`SUTDriver` 建库，`SystemUnderTest` 是一个建好的库连同它上面的入库、记忆生成与助手。评价器只读 `ScenarioRun`，`ScenarioRun` 只由这个接口填；感知一侧不在接口里。
 
 ```text
 场景 ──▶ 模拟的系统源 ──▶ CaptureTriggerLoop ──▶ ScreenCapturer（Apple Vision）──▶ RecordingBatchSink
@@ -338,11 +338,11 @@ eval/benchmark/
 | B 提交批次 | 感知一侧不变：同一份 Swift `Sealer` 封装；窗口批次路径连画面一起封装（`sealWithImages`），图像先 `PUT /v1/blobs/{sha256}`，批次经 `IngestService.Submit` 上报。入库统计 = Host 的摄入计数（`GetIngestStatistics`）+ Client 一侧的封装计数（脱敏次数等，首次写入时累加，与 `ObservationBridge.Statistics` 同一口径） |
 | C、E、G、J 产品接口 | `ObservationService`、`ActivityService`、`MemoryService`、`PeopleService`、`EvidenceService`、`PrivacyService.SetGrant`。正式构建还没有装配这些查询服务（阶段 4）；测试构建装配了它们 |
 | 以别的主体读取 | 请求头 `Amai-Test-Principal`（只有测试构建识别，只接受本地令牌 = owner 的请求）。验证的是存储层按主体过滤，**不验证"令牌 → 主体"的映射**（§9.2 访问控制一行的第二部分仍待做） |
-| D 概览、J 摆放与授权、K 统计与字节、L 资源 | `TestControlService`（`proto/amai/v1/testcontrol.proto`，只在测试构建里存在；正式构建的二进制里没有它的符号，由 `cmd/amai-host` 的 `TestProductionBinaryHasNoTestControl` 用 `go tool nm` 检查） |
+| D 概览、J 摆放与授权、K 统计与字节、L 资源 | `TestControlService`（`src/proto/amai/v1/testcontrol.proto`，只在测试构建里存在；正式构建的二进制里没有它的符号，由 `cmd/amai-host` 的 `TestProductionBinaryHasNoTestControl` 用 `go tool nm` 检查） |
 | K `storeContains` | 同机直接读 Host 的数据目录（跳过图像文件，与进程内驱动相同） |
-| F 记忆生成、H 转录与记账 | `TestControlService` 的 `GetGenerationDefaults`、`PlanGeneration`、`RunGeneration`、`GetToolCallTranscript`、`GetClassificationStatistics`（`host/internal/testcontrol/generation.go`；2026-12-16 起，见下） |
-| I 问答 | `TestControlService.AskAssistant`（`host/internal/testcontrol/assistant.go`） |
-| J 分类器、E11 分类 | `TestControlService.DescribeClassifier`、`DrainClassificationQueue`（`host/internal/testcontrol/classification.go`） |
+| F 记忆生成、H 转录与记账 | `TestControlService` 的 `GetGenerationDefaults`、`PlanGeneration`、`RunGeneration`、`GetToolCallTranscript`、`GetClassificationStatistics`（`src/hub/internal/testcontrol/generation.go`；2026-12-16 起，见下） |
+| I 问答 | `TestControlService.AskAssistant`（`src/hub/internal/testcontrol/assistant.go`） |
+| J 分类器、E11 分类 | `TestControlService.DescribeClassifier`、`DrainClassificationQueue`（`src/hub/internal/testcontrol/classification.go`） |
 
 耗时：概览用 Host 量到的计算耗时（`GetOverviewResponse.server_milliseconds`），检索用测试构建加的响应头 `Amai-Test-Server-Milliseconds`
 （处理器的耗时，不含编解码与传输）——与进程内驱动量的是同一段。**入库耗时不同**：进程内量的是 `receive` 的往返（封装文字 + 写库，画面在后台队列里），
@@ -377,22 +377,22 @@ Host 以 `--memory-generation=off` 启动：不起后台调度器（定时运行
 评测起的 Host 没有配置本地推理服务：`--driver host` 不接受 `--engine mlx` 与 `mlx:` 开头的 `--qa-model`（Judge 不受限）。
 
 **不调用模型的替身（测试构建）。** Host 进程的环境变量 `AMAI_HOST_TEST_GENERATION_ENGINE=scripted`、`AMAI_HOST_TEST_ASSISTANT_MODEL=scripted`、
-`AMAI_HOST_TEST_CLASSIFIER=scripted` 分别把记忆生成、作答、分类换成确定的脚本（`host/internal/testcontrol/benchscript.go` 等），
+`AMAI_HOST_TEST_CLASSIFIER=scripted` 分别把记忆生成、作答、分类换成确定的脚本（`src/hub/internal/testcontrol/benchscript.go` 等），
 `HostDriver.environment` 传给 Host；正式运行不设，amai-bench 启动 Host 时还会去掉调用方环境里全部 `AMAI_HOST_` 开头的变量。
 进程内驱动用同样的脚本经 `InProcessDriver.executorOverride` / `chatOverride` / `classifierOverride` 注入（Swift 一侧的脚本在
-`Tests/AmaiBenchmarkTests/HostModelItemsTests.swift`，与 Go 的逐条相同）。`HostModelItemsTests` 在小场景上用两种驱动各跑一遍
+`src/node/macos/Tests/AmaiBenchmarkTests/HostModelItemsTests.swift`，与 Go 的逐条相同）。`HostModelItemsTests` 在小场景上用两种驱动各跑一遍
 记忆生成与问答、E11 的批处理，核对：运行次数、模式、状态、步数、工具调用、用量、写入与拒绝原因逐次相同；工具调用的转录调用序列、
 运行序号、结局、参数的键与字符串值相同，概览原文抹掉标识后相同；活动与记忆条数相同；问答的回答、提示词里的记忆块（抹掉标识）、
 召回的证据与来源条数相同；Model 评价项的三项总用量两边有值且相同；增量 / 日终 × 中文 / 英文四种运行的提示词摘要与工具目录摘要两边相同
 （系统提示只随语言变，两种语言各一个摘要）；E11 的分类结果与分类器调用次数相同。读后分类在进程内驱动的替身下不开启（与改造前相同），
-它在 Host 一侧由 `host/internal/testcontrol` 的 Go 测试覆盖（分类记账里出现 `memory-agent:*`，提示词摘要换成"自动分类"的那一版）。
+它在 Host 一侧由 `src/hub/internal/testcontrol` 的 Go 测试覆盖（分类记账里出现 `memory-agent:*`，提示词摘要换成"自动分类"的那一版）。
 
 **正式对比的运行（需要模型，在空闲的机器上做）。** 参数与现有基线相同，两种驱动各跑一次，release 构建，运行前暂停日常 Amai 的记录：
 
 ```sh
 swift build --build-system native -c release --product amai-bench --scratch-path .build/bench
 B=.build/bench/release/amai-bench
-(cd host && go build -tags amai_testcontrol -o ../.build/bench/amai-host-test ./cmd/amai-host)
+(cd src/hub && go build -tags amai_testcontrol -o ../../.build/bench/amai-host-test ./cmd/amai-host)
 
 $B run --driver in-process \
   --engine claude --engine-model sonnet --qa-model sonnet --judge-model opus --classifier-model sonnet --repeat 3 --label driver-inprocess-r3
@@ -420,7 +420,7 @@ $B compare eval/benchmark/results/<时间>-driver-inprocess-r3 eval/benchmark/re
 
 ### 7.5 参照测试：改造没有改变数字
 
-`Tests/AmaiBenchmarkTests/Fixtures/harness-reference/` 是在接口引入**之前**（提交 `ec4796d`，评测仍直接调用产品类型）由 `HarnessReferenceTests` 生成并提交的参照；之后每次运行测试都重新生成同一份文档比较。Swift 后端删除之后（2026-12-20），三段都改经 Host 驱动（amai-host 的测试构建）重新生成；录参照的进程内实现已经没有了，参照文件不再重录。参照录下之后有意改动的文字（例如"没有选择引擎"的说明不再提 mlx）在 `HarnessReferenceTests.intendedChanges` 里逐条列出，比较前在参照上替换。
+`src/node/macos/Tests/AmaiBenchmarkTests/Fixtures/harness-reference/` 是在接口引入**之前**（提交 `ec4796d`，评测仍直接调用产品类型）由 `HarnessReferenceTests` 生成并提交的参照；之后每次运行测试都重新生成同一份文档比较。Swift 后端删除之后（2026-12-20），三段都改经 Host 驱动（amai-host 的测试构建）重新生成；录参照的进程内实现已经没有了，参照文件不再重录。参照录下之后有意改动的文字（例如"没有选择引擎"的说明不再提 mlx）在 `HarnessReferenceTests.intendedChanges` 里逐条列出，比较前在参照上替换。
 
 | 段 | 运行 | 经过 |
 |---|---|---|
@@ -483,7 +483,7 @@ K=1 的三条不是改造带来的：同一个二进制连跑三次，Hit@1 是 
 | 差异 | 进程内 | Host | 解释 |
 |---|---|---|---|
 | 检索 Hit@1 / Recall@1 / Precision@1 | 6/12、9/12 | 8/12、7/12 | 不是驱动造成的：同一驱动两次之间也在变（§7.5 已记录的相关度并列时排第一的不稳定）。K=5、K=10 每次都相同 |
-| 存储增长量（主数据库目录） | 4.57、4.50 MB/h | 8.90、8.91 MB/h | **Go Host 的行为差异。** 文字块、图像两项相同；差在 SQLite 文件。① WAL：系统自带的 SQLite（Swift 经 GRDB 使用）缺省 `journal_size_limit = 32768`，检查点之后把 WAL 截回 32 KB；Go 的 `modernc.org/sqlite` 缺省是 -1（不截断），WAL 长到约 4.3 MB 后一直保持。最小复现：`/usr/bin/sqlite3 x.db "PRAGMA journal_mode=WAL; PRAGMA journal_size_limit;"` 得 32768；在 `host/internal/store` 用 `store.Open` 打开后查 `PRAGMA journal_size_limit` 得 -1（`host/internal/store/store.go` 的连接参数没有设它）。workday 运行中每 0.5 秒的目录快照：进程内的 WAL 在 0.03–4.1 MB 之间锯齿状起落，Host 的停在 4.2–4.3 MB。② 主库文件本身也大约 40%（workday 结束时 1.93 MB 对 1.38 MB），没有逐表核对来源。③ Host 自己的文件（身份证书与私钥、令牌、运行信息）约 1 KB，可以忽略 |
+| 存储增长量（主数据库目录） | 4.57、4.50 MB/h | 8.90、8.91 MB/h | **Go Host 的行为差异。** 文字块、图像两项相同；差在 SQLite 文件。① WAL：系统自带的 SQLite（Swift 经 GRDB 使用）缺省 `journal_size_limit = 32768`，检查点之后把 WAL 截回 32 KB；Go 的 `modernc.org/sqlite` 缺省是 -1（不截断），WAL 长到约 4.3 MB 后一直保持。最小复现：`/usr/bin/sqlite3 x.db "PRAGMA journal_mode=WAL; PRAGMA journal_size_limit;"` 得 32768；在 `src/hub/internal/store` 用 `store.Open` 打开后查 `PRAGMA journal_size_limit` 得 -1（`src/hub/internal/store/store.go` 的连接参数没有设它）。workday 运行中每 0.5 秒的目录快照：进程内的 WAL 在 0.03–4.1 MB 之间锯齿状起落，Host 的停在 4.2–4.3 MB。② 主库文件本身也大约 40%（workday 结束时 1.93 MB 对 1.38 MB），没有逐表核对来源。③ Host 自己的文件（身份证书与私钥、令牌、运行信息）约 1 KB，可以忽略 |
 | 全文索引字节 | 79.5 KB/h | 82.2 KB/h | Go 的索引大约 3%，两次相同；没有核对来源 |
 | 检索耗时（服务端） | 3.30、3.41 ms | 5.31、5.85 ms | 两边量的都是存储层检索那一段（Host 由测试构建的响应头报告处理器耗时），Go 一侧稳定地慢约 60%。没有定位原因 |
 | 入库耗时 | 1.22、1.31 ms | 3.13、3.44 ms | 定义不同（§7.4）：Host 驱动量的是封装文字与画面、上传、进程间往返与写库的整段 |
@@ -553,7 +553,7 @@ Swift 12 个段、53。对两份副本各做一次 `'optimize'` 之后都是 18 
 **方法 2 的变化。**
 
 - 压力实验：`run` 在原来的位置（第 1 次重复的评价末尾）启动 `amai-bench stress-worker`，子进程读同一份数据集、用同一个驱动跑 `StressSuite.runAll`，
-  把测量、曲线、数据集、说明、失败案例与运行错误写成 JSON，父进程原样并进评测上下文（`Sources/AmaiBenchmark/Common/StressWorker.swift`）。
+  把测量、曲线、数据集、说明、失败案例与运行错误写成 JSON，父进程原样并进评测上下文（`src/node/macos/Sources/AmaiBenchmark/Common/StressWorker.swift`）。
   子进程失败记为运行错误（结果不完整），不退回在评测进程里跑。单元测试不设子进程，仍在进程内运行。
 - 场景的 Host：`ScenarioRunner.run` 返回之后，评测先读下泄漏检查要的落盘字节（Host 收尾时会把 WAL 并回主库，读的必须是收尾之前的字节），
   再 `shutdown` 被测系统（Host 驱动：SIGTERM，10 秒内没退出就 SIGKILL，等到进程退出），并确认进程不在了；没有退出记为运行错误。
@@ -624,7 +624,7 @@ eval/benchmark/results/<时间>-<label>/
 
 ## 9. 既有评测的迁移
 
-旧版评测（`amai-bench/1`）的代码在 `Sources/AmaiBenchmark/Legacy`，经 `amai-bench legacy run|compare|report` 运行，结果仍写到 `eval/benchmark/runs`。它包含 v0.2.1 的旧管线（`--pipeline legacy`：整屏截图 → 视觉模型抽取 → Markdown 整理）与重构期间的"新管线对照"（`--pipeline new`）。保留它的理由：与 v0.2.1 的历史数字做对照时需要同一套代码。新版默认且只评当前架构，不运行旧管线。
+旧版评测（`amai-bench/1`）的代码在 `src/node/macos/Sources/AmaiBenchmark/Legacy`，经 `amai-bench legacy run|compare|report` 运行，结果仍写到 `eval/benchmark/runs`。它包含 v0.2.1 的旧管线（`--pipeline legacy`：整屏截图 → 视觉模型抽取 → Markdown 整理）与重构期间的"新管线对照"（`--pipeline new`）。保留它的理由：与 v0.2.1 的历史数字做对照时需要同一套代码。新版默认且只评当前架构，不运行旧管线。
 
 `eval/benchmark/runs/` 下的 20 次历史运行与 `eval/experiments/` 下各实验的记录原样保留，没有改动。旧数据的位置从 `eval/benchmark/fixtures/` 移到了 `eval/benchmark/datasets/synthetic/legacy/`（历史 `result.json` 里记的是旧路径与内容摘要，摘要仍然对得上）。
 

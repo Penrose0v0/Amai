@@ -13,7 +13,7 @@
 
 输入库：
 
-- `preview-zh` / `preview-en` / `preview-ja`：仓库 `samples/` 下三种语言的示例记忆目录，经 `amai-store memory-migrate-dry-run` 导入。
+- `preview-zh` / `preview-en` / `preview-ja`：仓库 `eval/samples/` 下三种语言的示例记忆目录，经 `amai-store memory-migrate-dry-run` 导入。
 - `hard`：`make_hard_input.py` 的难例（CRLF、BOM、行尾空白、代码块里的标记、缺结束标记、不规范的条目、三种语言的小节名、
   没有区块的文件、只有片段 / 只有摘要 / 只有手写内容的日子、跨午夜的活动、标题里有注释符号与换行的活动）。
 - `hard-edited`：`hard` 再经 `mutate`：导入过的文件里新增 / 撤下 / 合并的记忆，没有区块的文件后来有了记忆（加不上区块的两种情况），

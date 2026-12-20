@@ -10,4 +10,4 @@
 
 在提交 `171ff95`（分支 `refactor/project-structure`）上录制，2026-12-20，macOS 27.2.1；录制时核对过经发件箱到 Host 的结果与它逐行相同
 （原来的测试就是这两条路径的对照，允许的差异见测试的注释）。**录制它的进程内路径已随 Swift 后端删除**，不能重新生成。
-它与 `Tests/AmaiBridgeTests/Fixtures/ingest-equivalence.json` 不是同一份流（组成相近，但批次、补写与统计都不同），不共用。
+它与 `src/node/macos/Tests/AmaiBridgeTests/Fixtures/ingest-equivalence.json` 不是同一份流（组成相近，但批次、补写与统计都不同），不共用。

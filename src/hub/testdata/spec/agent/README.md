@@ -1,6 +1,6 @@
 # Agent 运行时与外发闸门的一致性向量
 
-Go Host 的 `internal/agent` 与 `internal/llm` 里，凡是会进入模型上下文的字符串（工具结果的封装、参数校验的错误说明、宿主的拒绝说明、系统提示里的固定规则）都必须与 Swift 实现逐字节一致。这里的向量是**当时的 Swift 实现**（`Sources/AmaiAgent`、`Sources/AmaiCore`）对一批固定输入的输出，Go 的测试读取并逐字节比较。
+Go Host 的 `internal/agent` 与 `internal/llm` 里，凡是会进入模型上下文的字符串（工具结果的封装、参数校验的错误说明、宿主的拒绝说明、系统提示里的固定规则）都必须与 Swift 实现逐字节一致。这里的向量是**当时的 Swift 实现**（`src/node/macos/Sources/AmaiAgent`、`src/node/macos/Sources/AmaiCore`）对一批固定输入的输出，Go 的测试读取并逐字节比较。
 
 | 文件 | 内容 | 来源 |
 |---|---|---|
@@ -16,13 +16,13 @@ Go Host 的 `internal/agent` 与 `internal/llm` 里，凡是会进入模型上�
 
 ## 来源与更新
 
-生成它们的 Swift 实现已在项目结构重构的阶段 3 移除，最后一个还能重新生成的提交是 `171ff95`（生成器在该提交的 `spec/agent/gen/`）。这些文件现在是**冻结的参照**：Go 的行为有意改变时，在同一次提交里手工更新相应的条目，并在提交说明里写明原因。
+生成它们的 Swift 实现已在项目结构重构的阶段 3 移除，最后一个还能重新生成的提交是 `171ff95`（生成器在该提交的 `src/hub/testdata/spec/agent/gen/`）。这些文件现在是**冻结的参照**：Go 的行为有意改变时，在同一次提交里手工更新相应的条目，并在提交说明里写明原因。
 
 `charclasses.json` 改动之后，Go 的字符表仍由脚本生成：
 
 ```sh
-python3 spec/agent/gen/tables.py spec/agent/charclasses.json > host/internal/agent/chartables.go
-gofmt -w host/internal/agent/chartables.go
+python3 src/hub/testdata/spec/agent/gen/tables.py src/hub/testdata/spec/agent/charclasses.json > src/hub/internal/agent/chartables.go
+gofmt -w src/hub/internal/agent/chartables.go
 ```
 
 ## 已知的、被接受的差异

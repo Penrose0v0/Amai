@@ -12,7 +12,7 @@
 
 ## 怎么生成的
 
-在提交 `171ff95`（分支 `refactor/project-structure`）上，用当时的 `ReadPathFixture.seed`（`Tests/AmaiBenchmarkTests/HostReadPathTests.swift`）
+在提交 `171ff95`（分支 `refactor/project-structure`）上，用当时的 `ReadPathFixture.seed`（`src/node/macos/Tests/AmaiBenchmarkTests/HostReadPathTests.swift`）
 写一个新库：五批采集经 `ObservationBridge` 入库，活动、记忆（含一次修改与一次撤下）、笔记、人物（含一个合并建议）、证据关联按用户与
 Agent 两种身份写入，再加两条授权。生成于 2026-12-20，时区 Asia/Tokyo（数据在 2026-12-17 10:00–11:00 JST）。之后用
 `sqlite3 amai.sqlite "PRAGMA wal_checkpoint(TRUNCATE)"` 把 WAL 并进主文件，再 `gzip -9 -n`。

@@ -52,7 +52,7 @@ FROZEN="${REPO}/src/node/macos/Tests/AmaiBenchmarkTests/Fixtures/frozen-v0.3-sto
 # Swift 的存储层按迁移记录判断库的版本：v0.3.x 的库是这七条。
 SWIFT_MIGRATIONS="v1-observations v2-derived v3-images v4-classification-cache v5-run-diagnostics v6-people v7-p6-recheck-l0"
 FAULT="${WORK}/amai-host-faultinject"
-(cd host && CGO_ENABLED=0 go build -tags amai_faultinject -o "${FAULT}" ./cmd/amai-host)
+(cd src/hub && CGO_ENABLED=0 go build -tags amai_faultinject -o "${FAULT}" ./cmd/amai-host)
 "${FAULT}" version | grep -q "fault injection" || { echo "✗ the fault-injection build does not report itself" >&2; exit 1; }
 
 # 隔离：子进程看不到真实的主目录与 Host 的环境变量。

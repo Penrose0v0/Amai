@@ -3,12 +3,12 @@
 Protobuf 是 Host 与各 Client 之间唯一的契约（ADR-0019，[host-client-architecture.md](../docs/host-client-architecture.md) §5.3、§6.1）。
 Host 用 connect-go 提供服务：同一个 handler 同时支持 Connect、gRPC、gRPC-Web。图像走独立的 HTTP 端点。
 
-生成：`buf lint && buf generate`（工具在 `$HOME/go/bin`）。Go 代码生成到 `host/gen/amai/v1`。
+生成：`buf lint && buf generate`（工具在 `$HOME/go/bin`）。Go 代码生成到 `src/hub/gen/amai/v1`。
 
-- 测试控制服务（`testcontrol.proto`）：`buf generate --template buf.gen.testcontrol.yaml`，Go 代码生成到 `host/internal/testcontrol/gen`
-  （go_package 在模板里改写），只被带构建标签 `amai_testcontrol` 的代码导入；`buf.gen.yaml` 不生成它。
-- Swift：`./scripts/generate-swift-protos.sh`。正式契约生成到 target `AmaiProtocol`（`Sources/AmaiProtocol/Generated`），测试控制服务生成到
-  `Sources/AmaiBenchmark/SUT/Generated`。插件 `protoc-gen-swift` 从 `Package.swift` 锁定的 `apple/swift-protobuf` 构建（`go install` 装不了它），
+- 测试控制服务（`testcontrol.proto`）：`buf generate --template src/proto/buf.gen.testcontrol.yaml`，Go 代码生成到 `src/hub/internal/testcontrol/gen`
+  （go_package 在模板里改写），只被带构建标签 `amai_testcontrol` 的代码导入；`src/proto/buf.gen.yaml` 不生成它。
+- Swift：`./scripts/generate-swift-protos.sh`。正式契约生成到 target `AmaiProtocol`（`src/node/macos/Sources/AmaiProtocol/Generated`），测试控制服务生成到
+  `src/node/macos/Sources/AmaiBenchmark/SUT/Generated`。插件 `protoc-gen-swift` 从 `src/node/macos/Package.swift` 锁定的 `apple/swift-protobuf` 构建（`go install` 装不了它），
   生成代码与运行库版本一致。生成的文件提交进仓库，不手改。
 
 **Swift 一侧为什么用生成代码（2026-12-15）。** 阶段 1 的摄入消息是手写的编解码（`AmaiSealing/ProtobufWire.swift`，与 Go 交叉核对过），

@@ -16,7 +16,7 @@ brew uninstall --cask amai                  # 卸载（数据保留；--zap 会�
 |---|---|
 | `Penrose0v0/Amai` 的 GitHub Releases | `Amai-X.Y.Z.zip`（仓库公开，brew 可直接下载；Eira 仓库为私有，所以 Eira 的 zip 放在 tap 仓库） |
 | `Penrose0v0/homebrew-tap` 的 `Casks/amai.rb` | cask，与 Eira 共用同一个 tap |
-| `packaging/homebrew/amai.rb.template` | cask 模板；`release.sh` 填入版本与 sha256 |
+| `scripts/packaging/homebrew/amai.rb.template` | cask 模板；`release.sh` 填入版本与 sha256 |
 | `scripts/release.sh` | Release 构建、检查、打包、生成 cask 与发布说明，打印发布命令；**不发布** |
 | `scripts/verify-bundle.sh` | 检查 App 是否完整可分发 |
 | `scripts/build-host.sh` | 构建随 App 分发的 Go Host（正式构建，检查没有测试代码；`bundle.sh` 调用） |
@@ -30,7 +30,7 @@ brew uninstall --cask amai                  # 卸载（数据保留；--zap 会�
 
 发布前按 AGENTS.md §8.1 的发布质量门槛完成验收：`scripts/test.sh`、与基线对比的 Benchmark、完整的界面走查，涉及安装、升级或数据接管时加上 `verify-host-adoption.sh` 与 `verify-instance.sh`。`verify-bundle.sh` 由下面的 `release.sh` 执行。
 
-1. 设置版本号（唯一来源是 `Resources/Info.plist`；`amai-mcp` 从 App 的 Info.plist 读取同一版本）：
+1. 设置版本号（唯一来源是 `src/node/macos/Resources/Info.plist`；`amai-mcp` 从 App 的 Info.plist 读取同一版本）：
 
    ```bash
    ./scripts/set-version.sh 0.2.0     # 版本号设为 0.2.0，构建号加 1
@@ -102,7 +102,7 @@ H=$(mktemp -d)
 ./scripts/verify-instance.sh defaults read                      # 隔离实例自己的偏好设置；另有 defaults write <键> <值> 与 defaults reset
 ```
 
-`run` 后面的参数原样传给 App。下面三个参数**只在变体包里生效**（包标识符形如 `com.amai.app.*`，正式的包忽略它们；`Sources/Amai/VerifyRun.swift`）：
+`run` 后面的参数原样传给 App。下面三个参数**只在变体包里生效**（包标识符形如 `com.amai.app.*`，正式的包忽略它们；`src/node/macos/Sources/Amai/VerifyRun.swift`）：
 
 | 参数 | 作用 |
 |---|---|
@@ -132,7 +132,7 @@ v0.3.0 的验证记录在 roadmap.md「v0.3.0 发布准备」。在真实数据�
 ## Host 接管的隔离验证（阶段 5）
 
 `scripts/verify-host-adoption.sh` 用打包好的 `amai-host`，在 `/tmp` 下的临时目录里（`HOME` 也指过去，凭据存文件、不做定时备份、不运行记忆生成、
-不启动推理服务）走三种情形：全新安装；冻结的 v0.3 合成库（`Tests/AmaiBenchmarkTests/Fixtures/frozen-v0.3-store`，补上 v0.3.x 应用建库时写的
+不启动推理服务）走三种情形：全新安装；冻结的 v0.3 合成库（`src/node/macos/Tests/AmaiBenchmarkTests/Fixtures/frozen-v0.3-store`，补上 v0.3.x 应用建库时写的
 记忆真相标记）的接管、经协议读、接管后删除再按快照回滚、不写入按 reverse 回滚；故障注入的构建在 13 个检查点各 kill -9 一次之后的恢复与再接管。
 每种情形断言接管前后逐表等价（基线表的行数与内容摘要）、全文索引重建后检索结果一致、回滚之后回到原状（或者删除的数据不回来；reverse 回滚
 不比较 Host 定时导出记下的 `export_file`），回滚后的库是 Swift 应用能用的 v7 库（sqlite3 的完整性检查、迁移记录正好是 v1–v7、各表行数）。

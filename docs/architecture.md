@@ -147,7 +147,7 @@ v0.3.0 起应用里没有独立的、基于模型的抽取层（ADR-0013、ADR-0
   - 路由集中在 `MainWindowModel`：证据跳转（记忆 → 活动 / 屏幕记录）、助手回答里的来源（某个分类，或某一天的活动）、活动页发起的时间段删除（走屏幕记录的删除流程：先预览、再单独确认，删完各页重新读取）、工具栏的搜索框。
   - 视图都在 `AmaiMemoryUI`，状态与操作在三个视图模型里（`ActivityPageModel`、`MemoryPageModel`、`ObservationBrowserModel`），存储操作以闭包注入（`MemoryManagementEnvironment`、`ObservationBrowserEnvironment`）；视图不直接接触数据库。
   - 截图都来自隔离预览里的合成数据（`docs/assets/main-window/`）；另有[活动详情 · 英文 · 深色](assets/main-window/activity-inspector-en-dark.png)。
-  - 隔离预览（`--memory-preview <目录>`）：不打开任何数据库，主窗口与设置页的闭包接到内存里的合成数据（`Sources/Amai/Preview/`：`PreviewSeed` 生成全部是编出来的内容，包含各种边界情况；`PreviewData` 按主数据库的规则读写——去重、等级、证据、合并、人物、删除时间段；`PreviewFixture` 提供 `MemoryManagementEnvironment`、`ObservationBrowserEnvironment` 与 `PrivacySettingsEnvironment`）。预览里的修改只在这次启动里有效，退出后不保留；导出 Markdown / JSON 在预览里不可用；预览不看开关 `hostReadPath`（不连接任何 Host）。`--memory-preview-tour <输出目录>` 依次截取三个页面、各记忆分类、Inspector、空状态与不同窗口大小（`MainWindowTour`；`--tour-appearance light|dark`、`--tour-only <前缀>`），`--tour-only flow` 在真实窗口里走查证据跳转、助手引用跳转、编辑、删除与隐私调整并把结果记进 `tour.log`。`--preview-recording paused|generation-off` 用来看活动页的另外两种状态。`--preview-scale empty|large` 换成空库或数据很多的合成数据（几百条记忆、十几个项目、几十份人物档案），用来检查空状态与大量数据下的排版；`--tour-only flow` 还会检查 Inspector 的连续开合与三个页面的方向键（往窗口发真实的按键）。预览里的设置窗口只有模型页：`-preview-model-source local|apiKey|chatgptPlan|claudeCode` 直接选中一个来源，`-preview-claude ok|loggedOut|missing` 给出 Claude Code 的检测结果（预览不启动外部程序、不读钥匙串）。
+  - 隔离预览（`--memory-preview <目录>`）：不打开任何数据库，主窗口与设置页的闭包接到内存里的合成数据（`src/node/macos/Sources/Amai/Preview/`：`PreviewSeed` 生成全部是编出来的内容，包含各种边界情况；`PreviewData` 按主数据库的规则读写——去重、等级、证据、合并、人物、删除时间段；`PreviewFixture` 提供 `MemoryManagementEnvironment`、`ObservationBrowserEnvironment` 与 `PrivacySettingsEnvironment`）。预览里的修改只在这次启动里有效，退出后不保留；导出 Markdown / JSON 在预览里不可用；预览不看开关 `hostReadPath`（不连接任何 Host）。`--memory-preview-tour <输出目录>` 依次截取三个页面、各记忆分类、Inspector、空状态与不同窗口大小（`MainWindowTour`；`--tour-appearance light|dark`、`--tour-only <前缀>`），`--tour-only flow` 在真实窗口里走查证据跳转、助手引用跳转、编辑、删除与隐私调整并把结果记进 `tour.log`。`--preview-recording paused|generation-off` 用来看活动页的另外两种状态。`--preview-scale empty|large` 换成空库或数据很多的合成数据（几百条记忆、十几个项目、几十份人物档案），用来检查空状态与大量数据下的排版；`--tour-only flow` 还会检查 Inspector 的连续开合与三个页面的方向键（往窗口发真实的按键）。预览里的设置窗口只有模型页：`-preview-model-source local|apiKey|chatgptPlan|claudeCode` 直接选中一个来源，`-preview-claude ok|loggedOut|missing` 给出 Claude Code 的检测结果（预览不启动外部程序、不读钥匙串）。
 - 不包含业务逻辑；通过各层公开接口工作（`AppModel` 是装配根）。原来写在 `AppModel` 里的几段逻辑已归位（host-client-architecture §8.3 的 1.7）：能否做重活 `HeavyWorkPolicy`（AmaiPerception）、文本与图像的保留清理 `RetentionJobs` 与时间段删除的跨存储编排 `EraseCoordinator`（AmaiStore）、启动维护 `StartupMaintenance`（AmaiBridge）、Markdown 定期导出 `MarkdownExportJob`（AmaiMemoryMigration）。仍留在 `AppModel` 的有：引擎授权同步与调度器启停、菜单问题列表与运行状态的推导、采集意图的持久化（审计见 `docs/audits/2026-12-15-host-client/audit-app-assistant-mcp.md` §1.4）。
 
 ### 2.6 模型运行时与内置助手（ADR-0010、ADR-0011，2026-11-18）
@@ -226,7 +226,7 @@ App 中的 `AssistantController` 负责装配：按 `config.json` 的 `assistant
                        记忆生成 Agent（AmaiMemoryAgent）· 对外 MCP · 内置助手 · 主窗口 · amai-store ──────┘
 ```
 
-- **感知到入库**（host-client-architecture §8.3 的 1.5，2026-12-15）：分成**封装**与**入库**两段。采集器把窗口批次（`CaptureBatch`，未脱敏，只在内存里）推给 `WindowBatchIngest` → `ObservationBridge`，后者先交给 `AmaiSealing.Sealer` 封装（标题、识别文字、AX 文字逐段凭据脱敏，AX 逐节点与整段两遍；逐块与标题做 L4 规则判定；存储上限与截断），得到不含任何未脱敏内容的 `SealedBatch`（AmaiCore；字段与 `proto/amai/v1/ingest.proto` 一一对应，编解码在 `AmaiSealing`），再交给存储层的 `AmaiDatabase.write(_:origin:)` 入库（墓碑、幂等、按内容去重、一个事务；批次没有声明 L4 规则版本时全部按 L4 保存）。画面在有界队列里由 `ImageSealing` 封装（放上与窗口对齐的画布 → 按未脱敏的识别原文与密码框永久脱敏 → HEIC 编码，做不成就是 withheld），再经 `AmaiDatabase.ingestImage` 同屏去重后落盘——进程内图像与文字分开交付，契约里对应 `ImageRef` 与先行上传的图像字节。当场没识别的窗口由 `DeferredRecognizer`（1.6 起在 `AmaiSealing`，设备侧）在允许做重活时从原始缓冲补做识别，同样先封装（`Sealer.sealRecognition`、`ImageSealing`），再经 `RecognitionCompletionSink`（AmaiCore 的协议，进程内由 `ObservationBridge` 实现）以已封装的补写（`RecognitionCompletion`）入库；它不直接访问存储。阶段 1 里等待中的任务仍记在主数据库的 `deferred_ocr`（schema 未变），所以这个接口还包括取出与推迟两项。开关 `hostReadPath` 打开时（阶段 5），批次的接收方换成 `AmaiHostIngest` 的 `OutboxBatchIngest`：同样先经 `Sealer` / `ImageSealing` 封装，然后写进设备上的发件箱、经 `IngestService` 交给 Host，本机主数据库不写感知数据；等待事后识别的任务也在发件箱里。只在采集设备上有意义的两项（原始缓冲的位置、事后识别的裁剪范围）作为本机字段随批次进入存储（schema 未变），不进入契约。
+- **感知到入库**（host-client-architecture §8.3 的 1.5，2026-12-15）：分成**封装**与**入库**两段。采集器把窗口批次（`CaptureBatch`，未脱敏，只在内存里）推给 `WindowBatchIngest` → `ObservationBridge`，后者先交给 `AmaiSealing.Sealer` 封装（标题、识别文字、AX 文字逐段凭据脱敏，AX 逐节点与整段两遍；逐块与标题做 L4 规则判定；存储上限与截断），得到不含任何未脱敏内容的 `SealedBatch`（AmaiCore；字段与 `src/proto/amai/v1/ingest.proto` 一一对应，编解码在 `AmaiSealing`），再交给存储层的 `AmaiDatabase.write(_:origin:)` 入库（墓碑、幂等、按内容去重、一个事务；批次没有声明 L4 规则版本时全部按 L4 保存）。画面在有界队列里由 `ImageSealing` 封装（放上与窗口对齐的画布 → 按未脱敏的识别原文与密码框永久脱敏 → HEIC 编码，做不成就是 withheld），再经 `AmaiDatabase.ingestImage` 同屏去重后落盘——进程内图像与文字分开交付，契约里对应 `ImageRef` 与先行上传的图像字节。当场没识别的窗口由 `DeferredRecognizer`（1.6 起在 `AmaiSealing`，设备侧）在允许做重活时从原始缓冲补做识别，同样先封装（`Sealer.sealRecognition`、`ImageSealing`），再经 `RecognitionCompletionSink`（AmaiCore 的协议，进程内由 `ObservationBridge` 实现）以已封装的补写（`RecognitionCompletion`）入库；它不直接访问存储。阶段 1 里等待中的任务仍记在主数据库的 `deferred_ocr`（schema 未变），所以这个接口还包括取出与推迟两项。开关 `hostReadPath` 打开时（阶段 5），批次的接收方换成 `AmaiHostIngest` 的 `OutboxBatchIngest`：同样先经 `Sealer` / `ImageSealing` 封装，然后写进设备上的发件箱、经 `IngestService` 交给 Host，本机主数据库不写感知数据；等待事后识别的任务也在发件箱里。只在采集设备上有意义的两项（原始缓冲的位置、事后识别的裁剪范围）作为本机字段随批次进入存储（schema 未变），不进入契约。
 - **`AmaiStore`**：主数据库 `store/amai.sqlite`，不可重建，版本化迁移（最新为 `v7-p6-recheck-l0`：分类标准 p6 的数据迁移，把旧标准下由模型给出的 L0 改回未分类，只改数据，见 ADR-0018）。
   - 感知数据：`capture`、`observation`（显示器、窗口或应用级的面）、`context`、内容块 `block`（文字识别的行与 AX 节点，按"上下文 + 文字 + 位置"去重）。文本默认永久保留，可在「隐私」里改成只保留一段时间。
   - 派生数据：活动 `activity`、长期记忆 `memory`（含历史版本）、笔记 `note`、人物（`person` 等）、来源关联 `link`、Agent 运行与写入审计；记忆迁移的台账（文件版式、对应关系、导出哈希）。
@@ -387,7 +387,7 @@ MemoryItem（系统区块中的一条记忆，见 memory.md §3.2）
 
 ## 8. 实现层约定
 
-单个 Swift Package，依赖方向在包层面强制（`Package.swift`）。
+单个 Swift Package，依赖方向在包层面强制（`src/node/macos/Package.swift`）。
 
 | Target | 职责 | 依赖（包内） | App 是否链接 |
 |---|---|---|---|
@@ -399,7 +399,7 @@ MemoryItem（系统区块中的一条记忆，见 memory.md §3.2）
 | `AmaiSealing` | 封装：凭据脱敏、L4 判定、图像永久脱敏与编码、契约的二进制编解码；事后识别（设备侧） | Core | 是 |
 | `AmaiBridge` | 进程内的入库路径（封装 → 入库）、图像队列、事后识别补写的入库、旧缓冲供数 | Core、Sealing、Store | 是 |
 | `AmaiPrivacy` | L0–L3 按需分类 | Core、Store、Cloud | 是 |
-| `AmaiProtocol` | `proto/amai/v1` 的 swift-protobuf 生成代码（不手改） | — （swift-protobuf） | 是 |
+| `AmaiProtocol` | `src/proto/amai/v1` 的 swift-protobuf 生成代码（不手改） | — （swift-protobuf） | 是 |
 | `AmaiHostClient` | Go Host 的协议客户端：Unix socket 上的 Connect 一元调用与服务端流、设备身份（本地令牌或设备密钥）、错误、超时与取消（host-client-architecture §8.7） | Core、Protocol | 是 |
 | `AmaiHostSupervisor` | 一体形态下启动与监管 `amai-host`、`amai-inference`：布局与 socket 路径、接管、握手、退避重启、按需 Host 的交接（host-client-architecture §8.8） | HostClient | 是 |
 | `AmaiHostReadPath` | 阶段 4 的读路径：界面接口的协议实现，开关 `hostReadPath` 默认关闭 | Core、HostClient、Protocol、Store、MemoryUI、MemoryMigration | 是 |
@@ -418,9 +418,9 @@ MemoryItem（系统区块中的一条记忆，见 memory.md §3.2）
 | `AmaiMemoryEval`、`AmaiQAEval`、`AmaiBenchmark`、`AmaiPrivacyEval` | 评测 | — | 否，仅开发工具 |
 | `amai-store`、`amai-memory`、`amai-extraction`、`amai-bench`、`amai-agent` | 开发用命令行 | — | 不随 App 分发 |
 
-- iOS（探索中）：包声明了 iOS 18，目前只有 `AmaiCore` 与 `AmaiMemory` 以库的形式提供给 `Apps/AmaiIOSPoC`（屏幕感知 PoC，见 `references/ios-screen-capture.md`）；其余 target 仍只面向 macOS，跨平台拆分尚未开始。
+- iOS（探索中）：包声明了 iOS 18，目前只有 `AmaiCore` 与 `AmaiMemory` 以库的形式提供给 `src/node/ios-poc`（屏幕感知 PoC，见 `references/ios-screen-capture.md`）；其余 target 仍只面向 macOS，跨平台拆分尚未开始。
 - `swift build` 编译；`scripts/bundle.sh` 组装 `.app`（缺省是开发变体 "Amai Dev"，`AMAI_VARIANT=official` 是正式身份，见 `docs/switch-to-host.md`；含 MLX metallib、`amai-mcp`、`amai-agent-relay`、`amai-inference`、经 `scripts/build-host.sh` 构建的 Go `amai-host`、Swift 运行库、签名）；`swift test` 运行不依赖 MLX 权重的测试。
-- 分发：`scripts/release.sh` 以 Release 配置组装到 `.build/dist/Amai.app`、用 `scripts/verify-bundle.sh` 检查后打包，经 GitHub Releases 与 Homebrew Cask（`Penrose0v0/tap/amai`）分发；版本号唯一来源是 `Resources/Info.plist`。安装与升级用 `scripts/verify-instance.sh` 在隔离环境里验证。见 `docs/release.md`。
+- 分发：`scripts/release.sh` 以 Release 配置组装到 `.build/dist/Amai.app`、用 `scripts/verify-bundle.sh` 检查后打包，经 GitHub Releases 与 Homebrew Cask（`Penrose0v0/tap/amai`）分发；版本号唯一来源是 `src/node/macos/Resources/Info.plist`。安装与升级用 `scripts/verify-instance.sh` 在隔离环境里验证。见 `docs/release.md`。
 - 日志统一用 `os.Logger`，subsystem `com.amai.app`，category 为模块名；内容字段一律不记录。
 - 外部接口（ADR-0008、ADR-0015）：可执行文件 `amai-mcp`（`AmaiMCPServer`）由外部 Agent 以 stdio 启动，是独立的短命进程，不与 App 通信；总开关在 `config.json` 的 `mcp.enabled`，每次调用重新读取。数据库里有真相标记时从主数据库读取，权限按客户端的授权记录判断，并可为按需分类写回等级；没有标记（旧版数据尚未迁移）时只读 Markdown，按 `mcp.categories` 开放分区。接入说明见 `docs/mcp.md`。
 
@@ -456,7 +456,7 @@ Amai.app（Swift Client）── 子进程监管（AmaiHostSupervisor）──�
 
 | 进程 | 实现 | 职责 |
 |---|---|---|
-| `amai-host` | Go，`host/cmd/amai-host`，随 App 打包在 `Contents/MacOS`（`scripts/build-host.sh`，纯 Go、正式构建不含测试控制与故障注入） | 摄入与复检、去重、主数据库、访问控制、记忆生成、按需隐私分类、人物、检索、助手的检索与模型编排、对外 MCP、导出、保留与清扫、备份、接管与回滚（`adoption`） |
+| `amai-host` | Go，`src/hub/cmd/amai-host`，随 App 打包在 `Contents/MacOS`（`scripts/build-host.sh`，纯 Go、正式构建不含测试控制与故障注入） | 摄入与复检、去重、主数据库、访问控制、记忆生成、按需隐私分类、人物、检索、助手的检索与模型编排、对外 MCP、导出、保留与清扫、备份、接管与回滚（`adoption`） |
 | `amai-inference` | Swift，`AmaiInferenceServer`，与 `mlx.metallib` 同目录 | 本地 MLX 推理服务，接口以 `ChatModel` 契约为准（E20）；令牌每次启动重新生成 |
 | Amai.app | Swift | 采集、封装、发件箱与上传、界面、助手面板（经 `AssistantService`）、交互式读屏与外发闸门、子进程监管 |
 | `amai-mcp` | Swift 可执行文件 | 开关打开时把进程换成 `amai-host mcp --token-file <令牌>`，外部客户端的配置不用改；找不到令牌时以退出码 2 结束，不退回进程内实现 |
@@ -495,7 +495,7 @@ Amai.app（Swift Client）── 子进程监管（AmaiHostSupervisor）──�
 
 ### 11.4 契约
 
-`proto/amai/v1`（[proto/README.md](../proto/README.md)）：会话与配对、摄入、感知数据、活动、记忆、笔记、证据、人物、隐私、设置、模型账户、状态与变更、导出、助手，共 14 个服务；
+`src/proto/amai/v1`（[src/proto/README.md](../proto/README.md)）：会话与配对、摄入、感知数据、活动、记忆、笔记、证据、人物、隐私、设置、模型账户、状态与变更、导出、助手，共 14 个服务；
 图像走 `PUT /v1/blobs/{sha256}` 与 `GET /v1/observations/{id}/image`。Connect RPC（一元调用 `application/proto`，服务端流 `application/connect+proto`）。
 只追加、不改编号与含义，`buf lint` 与 `buf breaking` 检查；访问主体由连接的认证得出，请求里没有主体字段。`testcontrol.proto` 只在测试构建里。
 
@@ -526,10 +526,10 @@ Amai.app（Swift Client）── 子进程监管（AmaiHostSupervisor）──�
 ## 界面本地化（2026-11-05）
 
 - 界面语言：简体中文（源语言）、English、日本語，或跟随系统。设置写入本应用偏好的 `AppleLanguages`，与 macOS 系统设置中"按 App 设置语言"是同一个设置，选择后立即生效、不需要重启：启动时主 bundle 被换成 `InterfaceLanguageBundle`，所有文字查找（`String(localized:)` 实测走非公开的 `_localizedStringForKey:value:table:localizations:`，公开入口也一并转发）转到所选语言的 `.lproj`；各界面入口套 `followsInterfaceLanguage()`，语言变化时以新 locale 重建。系统将来不再经过这些入口时，退化为按启动语言显示（需重启），不会出错。与记忆语言相互独立。
-- 文字集中在 `Resources/Localizable.xcstrings`（String Catalog）。SwiftUI 文本字面量会自动查找翻译；代码中拼出来的字符串使用 `String(localized:)`。记忆内容、提示词与语言自称（"简体中文"等）不走界面本地化。
+- 文字集中在 `src/node/macos/Resources/Localizable.xcstrings`（String Catalog）。SwiftUI 文本字面量会自动查找翻译；代码中拼出来的字符串使用 `String(localized:)`。记忆内容、提示词与语言自称（"简体中文"等）不走界面本地化。
 - `./scripts/localize.sh` 让编译器提取全部可本地化字符串（含插值占位符）并同步到 String Catalog，已有翻译保留，最后统一回仓库的 JSON 格式。新增界面文字后运行它，再补英文与日文翻译。
 - 品牌名与 OpenAI 规定的英文按钮文字（"Continue with ChatGPT"、"Manage usage" 等）标为 `shouldTranslate: false`，各语言相同。同一中文在不同位置含义不同、日文需要不同译法时，用带 `defaultValue` 的独立键（旧时间线视图用过这种键；该视图随 ADR-0017 删除后，目前代码里没有这样的键）。
-- `Tests/AmaiCoreTests/LocalizationTests.swift` 检查每个需翻译的键都有英文与日文译文、占位符一致、日文中没有简体字，以及三种语言的权限说明齐全。界面排版用隔离预览检查：`--memory-preview <目录> --memory-preview-tour <输出目录> -AppleLanguages '(ja)'`（`--onboarding-tour` 同理；合成数据的语言跟随界面语言）。
+- `src/node/macos/Tests/AmaiCoreTests/LocalizationTests.swift` 检查每个需翻译的键都有英文与日文译文、占位符一致、日文中没有简体字，以及三种语言的权限说明齐全。界面排版用隔离预览检查：`--memory-preview <目录> --memory-preview-tour <输出目录> -AppleLanguages '(ja)'`（`--onboarding-tour` 同理；合成数据的语言跟随界面语言）。
 - 日期与时间一律用系统格式化（`formatted(...)`），随界面语言显示；界面语言设置识别带地区的标签（`ja-JP`、`en-GB` 等）。
-- `scripts/bundle.sh` 把 String Catalog 编译成各语言的 `.lproj` 放进 App 主 bundle，权限说明的翻译在 `Resources/InfoPlist/*.lproj`；`Info.plist` 声明 `CFBundleLocalizations`。
+- `scripts/bundle.sh` 把 String Catalog 编译成各语言的 `.lproj` 放进 App 主 bundle，权限说明的翻译在 `src/node/macos/Resources/InfoPlist/*.lproj`；`Info.plist` 声明 `CFBundleLocalizations`。
 

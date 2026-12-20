@@ -1,6 +1,6 @@
 # 跨语言规范与一致性向量
 
-Host（Go）与各平台 Client 必须行为一致的确定性逻辑，以"规范 + 向量"的形式放在这里。每种语言各自实现，用同一份向量测试。向量由当时的 Swift 实现生成（它是参照）。`textrules/` 的生成器（`eval/experiments/E18-host-client-phase0/`）只编译 `Sources/AmaiCore`，仍可重跑；其余（`hashes/`、`llm/`、`schema/`）依赖的 Swift 后端已在项目结构重构的阶段 3 移除，最后一个还能重新生成的提交是 `171ff95`，它们现在是冻结的参照：Go 的行为有意改变时，在同一次提交里手工更新相应的条目，并写明原因。
+Host（Go）与各平台 Client 必须行为一致的确定性逻辑，以"规范 + 向量"的形式放在这里。每种语言各自实现，用同一份向量测试。向量由当时的 Swift 实现生成（它是参照）。`textrules/` 的生成器（`eval/experiments/E18-host-client-phase0/`）只编译 `src/node/macos/Sources/AmaiCore`，仍可重跑；其余（`hashes/`、`llm/`、`schema/`）依赖的 Swift 后端已在项目结构重构的阶段 3 移除，最后一个还能重新生成的提交是 `171ff95`，它们现在是冻结的参照：Go 的行为有意改变时，在同一次提交里手工更新相应的条目，并写明原因。
 
 | 文件 | 内容 | 来源 |
 |---|---|---|

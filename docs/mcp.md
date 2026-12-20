@@ -157,7 +157,7 @@ claude mcp add amai -- /Applications/Amai.app/Contents/MacOS/amai-mcp --client c
 
 ```bash
 DIR=$(mktemp -d)
-cp -R samples/memory-preview "$DIR/memory"
+cp -R eval/samples/memory-preview "$DIR/memory"
 cat > "$DIR/config.json" <<JSON
 {"memory": {"root": "$DIR/memory"}, "mcp": {"enabled": true, "categories": ["general", "work", "goals", "daily"]}}
 JSON
@@ -167,5 +167,5 @@ JSON
 
 ## 开发
 
-- MCP 适配：`Sources/AmaiMCP/`（主数据库来源在 `AmaiMCPServer+Database.swift`；Markdown 来源经 `Sources/AmaiMemory/MemoryAPI.swift`）；入口：`Sources/AmaiMCPServer/main.swift`。
+- MCP 适配：`src/node/macos/Sources/AmaiMCP/`（主数据库来源在 `AmaiMCPServer+Database.swift`；Markdown 来源经 `src/node/macos/Sources/AmaiMemory/MemoryAPI.swift`）；入口：`src/node/macos/Sources/AmaiMCPServer/main.swift`。
 - 测试：`swift build --product amai-mcp && swift test --filter "MemoryAPITests|AmaiMCPServerTests"`。其中一个测试以子进程方式启动构建出的 `amai-mcp`，经 stdio 完整走一遍握手与调用。

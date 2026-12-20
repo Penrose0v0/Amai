@@ -46,7 +46,7 @@ host-client-architecture.md §8.7、§8.8）。在此之前，从仓库打包的
 - **不再写 `.build/Amai.app`**：选择"缺省改成开发变体、并且改路径"，而不是只改路径——只改路径时仓库里打出来的仍是与正式安装同一身份的应用（共享偏好、TCC、钥匙串）；
   只改变体不改路径时会覆盖日常实例正在运行的包。`bundle.sh` 对 `.build/Amai.app` 直接拒绝（`AMAI_ALLOW_LEGACY_APP_DIR=1` 才放行），
   并且只退出可执行文件路径就是被替换的那个包的进程。`release.sh` 打正式变体；`verify-instance.sh` 的验证包去掉变体键，沿用正式布局（在替身主目录里）。
-- **测试**：`Tests/AmaiCoreTests/AmaiInstanceTests`（正式变体的 11 个名字与改动前的硬编码值逐项相同；开发变体每一项都不同、路径互不包含；解析顺序；包里的辅助程序与符号链接）、
+- **测试**：`src/node/macos/Tests/AmaiCoreTests/AmaiInstanceTests`（正式变体的 11 个名字与改动前的硬编码值逐项相同；开发变体每一项都不同、路径互不包含；解析顺序；包里的辅助程序与符号链接）、
   `AmaiHostSupervisorTests`（正式布局的每个路径与旧值相同；开发布局全部在 `Amai-Dev/` 下、与正式布局没有交集；/tmp 退路；钥匙串前缀只在设置时传给 serve）、
   `HostForwardingTests`（开发包里的 `amai-mcp` 用 `Amai-Dev/store` 的令牌、不认正式安装的令牌、按需 Host 带开发前缀）、Go `TestKeyringPrefix_*`。
 
@@ -63,7 +63,7 @@ host-client-architecture.md §8.7、§8.8）。在此之前，从仓库打包的
 
 | 步骤 | 命令 | 说明 |
 |---|---|---|
-| 0 | `scripts/switch/build-official.sh` | `git worktree add --detach` 一个干净检出（仓库里 `Apps/AmaiIOSPoC/` 的未提交改动会让 `release.sh` 拒绝），在里面打正式变体的 release 包并跑 `verify-bundle.sh`；输出 `dist/switch/Amai-<版本>-<提交>/Amai.app` 与 zip、`BUILD-INFO.txt`（签名身份、版本、SHA-256）。包里有 `amai-host`、`amai-inference`、`amai-mcp` |
+| 0 | `scripts/switch/build-official.sh` | `git worktree add --detach` 一个干净检出（仓库里 `src/node/ios-poc/` 的未提交改动会让 `release.sh` 拒绝），在里面打正式变体的 release 包并跑 `verify-bundle.sh`；输出 `dist/switch/Amai-<版本>-<提交>/Amai.app` 与 zip、`BUILD-INFO.txt`（签名身份、版本、SHA-256）。包里有 `amai-host`、`amai-inference`、`amai-mcp` |
 | 1 | `switch-daily.sh preflight <包>` | 只读：正式变体、签名有效、与 `.build/Amai.app` 的签名身份（Authority 与 TeamIdentifier）是否相同、`/Applications/Amai.app` 不存在、外部 MCP 配置里的客户端名 |
 | 2 | `switch-daily.sh quit` | 按路径退出旧实例，等 Host 子进程退出；列出仍在运行的旧 `amai-mcp`（进程内模式会打开主库，接管的预检会拒绝） |
 | 3 | `switch-daily.sh backup` | 调 `backup-daily.sh`，见下 |

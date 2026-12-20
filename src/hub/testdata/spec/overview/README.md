@@ -1,6 +1,6 @@
 # 感知概览的一致性向量
 
-感知概览（记忆生成的上下文构建）纯算法部分的输入与 **Swift 参照实现**的输出。Go 的实现在 `host/internal/overview`，用这些向量逐字节核对（`cd host && go test ./internal/overview`）。生成方法、覆盖范围与已知的不一致见 `eval/experiments/E21-overview-golden/README.md`。
+感知概览（记忆生成的上下文构建）纯算法部分的输入与 **Swift 参照实现**的输出。Go 的实现在 `src/hub/internal/overview`，用这些向量逐字节核对（`cd src/hub && go test ./internal/overview`）。生成方法、覆盖范围与已知的不一致见 `eval/experiments/E21-overview-golden/README.md`。
 
 每个文件是 JSON Lines；除 `sources.jsonl` 外每行是 `{"in": 输入, "out": 参照实现的输出}`。浮点数在输出里一律写成 IEEE 754 位模式的 16 位十六进制字符串（比较位模式，不比较十进制写法）。
 
@@ -13,7 +13,7 @@
 | `duration.jsonl` | 秒数（位模式） | 时长的写法 |
 | `annotate.jsonl` | `{"ax", "text"（内容块：`id`、`text`、`role`、`box`）, "unit", "parameters"}` | `drafts`（草稿的块标识，升序）、`labels`（`line` → `id` 与开销，按 `line` 升序） |
 
-`source` 的字段（与 Go 的 `overview.Source` 相同，各字段由取数层如何填见 `host/internal/overview/doc.go`）：
+`source` 的字段（与 Go 的 `overview.Source` 相同，各字段由取数层如何填见 `src/hub/internal/overview/doc.go`）：
 
 - `captures`：采集，按时间。`time`、`idleSeconds`、`skipReason`、`primary`（代表这次采集的面：`observation`、`context`、`content`）、`background`（没有焦点的窗口面）。
 - `contexts`：`id`、`appName`、`bundleId`、`windowTitle`、`appVisible`、`titleVisible`。

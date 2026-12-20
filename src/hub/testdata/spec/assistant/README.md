@@ -1,9 +1,9 @@
-# spec/assistant
+# src/hub/testdata/spec/assistant
 
-内置助手后端（Swift `Sources/AmaiAssistant` 中不碰数据库的部分与 `MemoryHybridSearch` 的纯函数）的参照向量。
-Go 侧 `host/internal/assistant/vectors_test.go` 与 `host/internal/retrieval/vectors_test.go` 逐字节 / 逐值比较。
+内置助手后端（Swift `src/node/macos/Sources/AmaiAssistant` 中不碰数据库的部分与 `MemoryHybridSearch` 的纯函数）的参照向量。
+Go 侧 `src/hub/internal/assistant/vectors_test.go` 与 `src/hub/internal/retrieval/vectors_test.go` 逐字节 / 逐值比较。
 
-生成它们的 Swift 实现已在项目结构重构的阶段 3 移除，最后一个还能重新生成的提交是 `171ff95`（生成器在该提交的 `spec/assistant/gen/`）。这些文件现在是**冻结的参照**：Go 的行为有意改变时，在同一次提交里手工更新相应的条目，并在提交说明里写明原因。
+生成它们的 Swift 实现已在项目结构重构的阶段 3 移除，最后一个还能重新生成的提交是 `171ff95`（生成器在该提交的 `src/hub/testdata/spec/assistant/gen/`）。这些文件现在是**冻结的参照**：Go 的行为有意改变时，在同一次提交里手工更新相应的条目，并在提交说明里写明原因。
 
 | 文件 | 内容 |
 |---|---|
