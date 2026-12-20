@@ -61,7 +61,7 @@ struct EmbeddingSettingsSection: View {
     }
 
     private var status: String {
-        guard let current else { return String(localized: "连不上 Amai Hub。") }
+        guard let current else { return String(localized: "连不上 Amai Host。") }
         switch current.readiness {
         case .notConfigured: return String(localized: "未配置：只按关键词检索")
         case .ready: return current.remote ? String(localized: "已启用 · 远程 · \(current.model)") : String(localized: "已启用 · 本机 · \(current.model)")

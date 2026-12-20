@@ -169,9 +169,9 @@ struct MemoryModelSections: View {
             Text("API Key")
         } footer: {
             if draft.apiKeyOptional {
-                Text("这个接口地址可以不填 API Key（本机的 Ollama、llama.cpp 等通常不需要）；服务要求时再填。保存在 Amai Hub 的凭据存储中。")
+                Text("这个接口地址可以不填 API Key（本机的 Ollama、llama.cpp 等通常不需要）；服务要求时再填。保存在 Amai Host 的凭据存储中，不留在这台 Mac 上。")
             } else {
-                Text("保存在 Amai Hub 的凭据存储中。")
+                Text("保存在 Amai Host 的凭据存储中，不留在这台 Mac 上。")
             }
         }
     }
@@ -372,7 +372,7 @@ struct MemoryModelSections: View {
                 keyInput = ""
                 storedKeys = await model.storedAPIKeys()
                 // Hub 换了凭据会自己重建模型。
-                message = String(localized: "\(provider.displayName) API Key 已保存到 Amai Hub")
+                message = String(localized: "\(provider.displayName) API Key 已保存到 Amai Host")
             } catch {
                 message = String(localized: "保存 Key 失败：\(String(describing: error))")
             }
