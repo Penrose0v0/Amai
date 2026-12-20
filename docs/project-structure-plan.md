@@ -1,0 +1,119 @@
+# 项目结构重构：Hub / Node / Agent、目录整理、移除内置推理、清理 Swift 后端
+
+> 状态：实施中（分支 `refactor/project-structure`，从 `refactor/host-client` 创建，2026-12-20）。
+> 未经用户确认不部署到日常实例、不合并 `main`。进度见 §8。
+
+## 1. 目标
+
+1. 现有的 Host / Client 统一改称 **Hub / Node**；未来的独立 AI Agent 称 **Agent**。
+2. 仓库整理为 `src/{hub,node,agent,proto}`、`eval/`、`scripts/`、`docs/`（`src/packages/` 只在确有复用需求时建立，目前不建）。
+3. 移除 Amai 内置的本地模型推理（MLX、`amai-inference`），保留订阅、API Key 与外部模型服务的接入。系统 AX、OCR 不受影响。
+4. 删除已被 Go Hub 取代的 Swift 后端代码及不再需要的依赖。
+
+约束：简约、低耦合，不为未来需求预先抽象；不改记忆生成算法、提示词和已确认的隐私规则；不破坏已有用户数据与升级路径。
+不决定 Node 的跨平台感知与界面技术方案，不设计新的 Agent 系统。
+
+## 2. 用户的决定（2026-12-20）
+
+| # | 决定 |
+|---|---|
+| D1 | 保留 Embedding 接口、向量索引与混合检索，只移除内置的推理实现。向量由外部服务计算：云端 API、Ollama、llama.cpp 等。Onboarding 里可以跳过；未配置或服务不可用时退回关键词检索；更换模型后自动重建索引。内置助手与 MCP 共用 Hub 的检索逻辑 |
+| D2 | v0.2.x 用户需先升级到 v0.3.x；新版本检测到旧版数据时拒绝并说明 |
+| D3 | 持久化的名称与线上协议保持兼容（§4） |
+| D4 | 二进制 `amai-host` 改为 `amai-hub`；`amai-mcp` 不改名 |
+| D5 | 记忆生成的 Agent 运行时在代码里改名：Go 的 `internal/agent` → `internal/toolloop`，`internal/agentmcp` → `internal/claudecode`。`src/agent/` 暂时只放 README；保留现有助手功能 |
+| D6 | `spec/` 拆分（§3）；`samples/` 移到 `eval/`，`packaging/` 移到 `scripts/`；iOS 原型连同被忽略的本地文件一起移动 |
+| D7 | 删除 Benchmark 的进程内驱动与 Legacy（与 v0.2.1 的历史对照不再能复现，旧结果保留可读）；基线改为 Host 驱动的运行 |
+| D8 | 截图走查与预览改用固定数据（界面本来就经闭包取数），不删除 |
+| D9 | 外部模型服务不强制要求 API Key；区分本地调用与远程数据外发，遵守现有隐私原则（§5） |
+| D10 | 现有的两个缺陷先在 `refactor/host-client` 上修复（§7 阶段 0） |
+
+这些决定取代 ADR-0019 的第 1 条（名称）与第 6 条（本地推理作为独立服务）、ADR-0007（本地模型选择）、ADR-0011 里"向量模型在本机进程内"的部分。新的 ADR 在阶段 6 写入；旧 ADR 只追加"部分被取代"的说明，不改正文。
+
+## 3. 目标结构
+
+```
+src/
+  hub/            Go 模块（原 host/）；module github.com/Penrose0v0/Amai/src/hub；二进制 cmd/amai-hub
+    testdata/spec/  只由 Hub 使用的冻结向量（原 spec/ 的 llm、schema、memorygen、privacy、agent、assistant、
+                    overview、hashes、auth、mcp）。生成脚本依赖已删除的 Swift 源码，删除；README 记下生成时的提交
+  node/
+    macos/        Swift 包（Package.swift、Sources、Tests、Resources）
+    ios-poc/      原 Apps/AmaiIOSPoC
+  agent/          README：未来独立 Agent 的边界说明，没有代码
+  proto/          buf.yaml、buf.gen*.yaml、amai/v1/*.proto
+    conformance/  Node 与 Hub 都要满足的一致性向量（原 spec/textrules）
+eval/             benchmark、experiments、memory、samples/（原 samples/）
+scripts/          构建、打包、发布、切换；packaging/homebrew（原 packaging/）
+docs/
+```
+
+仓库根目录只留 `AGENTS.md`、`README*`、`LICENSE`、`.gitignore`。根目录下不在 git 里的 `.build/`（其中 `.build/Amai.app` 是日常实例的回滚副本）原样保留。
+
+## 4. 命名
+
+| 类别 | 处理 |
+|---|---|
+| 代码标识符、Swift target、Go 包、日志类别、文档 | 改为 Hub / Node（`AmaiHostClient` → `AmaiHubClient` 等） |
+| 二进制 | `amai-host` → `amai-hub`；`amai-mcp` 不变 |
+| App 与 Hub 之间的环境变量 | `AMAI_HOST_*` → `AMAI_HUB_*`（两者随同一个包发布） |
+| **持久化与线上名称（不改）** | 数据目录里的 `store/host.json`、`host.lock`、`host-adoption.json`、`host.sock`、`host-mcp.sock`、`host-run/`、`store-adoption-backups/`、日志文件名；数据库表 `host_settings`、`host_migration`，`gap.declared_by` 的 `host`/`client`，lineage `host`；钥匙串服务 `com.amai.host*` 与 `Amai Host Client`；UserDefaults 的 `host*` 键；proto 的字段名（JSON 名 `hostVersion`、`clientName` 等，`buf breaking` 用 WIRE_JSON）；`agent_run` 表与 `origin = "agent:"`；`config.json` 与设置里的 `agent` 键 |
+| 不能被批量替换误伤 | `RunHost` / `AgentRunHost`（"宿主"的意思）、ChatGPT 的 `host-id`、`AXNode` |
+
+持久化名称的对照表写进 `docs/architecture.md`。
+
+## 5. 模型来源、外部服务与隐私（D1、D9）
+
+**来源**：订阅（Claude Code、ChatGPT）、API Key（Anthropic、OpenAI）、外部模型服务（OpenAI 兼容接口：自定义 base URL，API Key 可空）。
+"本机模型"这一来源删除；`config.json` / 设置里已有的 `local`、空值、缺省值一律读作**未配置**，不改写数据库。
+未配置时记忆生成按现有逻辑退回备用时间线（感知数据照常保存），助手提示需要选择模型。proto 里本机来源的枚举值与 `local_model_tag` 标为 reserved，不复用编号。
+
+**本地调用与远程外发**：以服务地址判定，与现有推理客户端的规则相同——Unix socket、`localhost`、`127.0.0.1`、`::1` 是本机；其他地址（包括局域网）都是远程。
+
+| | 本机服务 | 远程服务 |
+|---|---|---|
+| 记忆生成的访问主体 | `onDevice:<模型>`（与原来的本机模型相同：L4 之外的全部） | `cloudEngine:<模型>`，需要用户确认发送范围 |
+| 外发闸门（凭据替换、L4 规则） | 不经过 | 经过 |
+| API Key | 可空 | 可空（服务自己决定是否要求） |
+
+**向量（D1）**：Hub 的 `retrieval.Embedder` 接口、索引与混合检索不变，只把实现从推理服务换成 OpenAI 兼容的 `/v1/embeddings`
+（覆盖 OpenAI、Ollama、llama.cpp、LM Studio 等）。配置是 base URL、模型名与可选的 API Key；没有配置时没有 embedder，检索只用关键词。
+
+- 向量按模型标识（`embed:<模型名>`）存放：换模型时旧向量在下一次补算时清掉、全部重算（现有的 `PruneEmbeddings`）。
+- 服务不可用：检索退回关键词（现有逻辑）；补算任务失败后按任务调度的退避重试。
+- 远程服务：被检索的段落与问题经过外发闸门（现有 `InferenceEmbedder` 在服务不在本机时的做法），并且像云端引擎一样需要用户确认后才调用。
+- 已知局限：相似度刻度（`SimilarityRange`）沿用 Qwen3-Embedding 的实测值；Qwen3-Embedding 系列沿用原来的问题前缀，其他模型不加前缀。别的模型的刻度没有实测。
+
+**助手与 MCP 共用检索**：MCP 的 `search_memory` 改用助手同一套检索（`assistant.DatabaseSource` + `retrieval.Index` 的混合检索），
+按调用方的访问主体同步与读取。每个访问主体一个索引文件（索引里的记录由主体的授权决定，共用一个文件会互相覆盖）；删除后的清理覆盖所有索引文件。
+MCP `search_memory` 的结果顺序因此从"记忆与活动交替"变为按得分排序，`docs/mcp.md` 同步更新。
+
+## 6. 升级路径
+
+| 起点 | 新版本的行为 |
+|---|---|
+| v0.3.x（单进程，Swift 持有数据库） | 第一次启动时 App 经监管进程运行 `amai-hub adoption run` 接管（现有流程）。App 不再用 Swift 打开数据库 |
+| `refactor/host-client` 的构建（Hub 已接管） | 直接使用；`inference.*` 运行文件由监管进程清理；Hugging Face 缓存不碰 |
+| 全新安装 | Hub 建库并写入"数据库是记忆的真相"标记 |
+| v0.2.x（只有 Markdown 记忆或旧抽取结果，没有主数据库） | 拒绝接管，界面说明需要先安装 v0.3.x 完成迁移；不创建数据库、不动旧数据 |
+| 回滚到 v0.3.x | `amai-hub adoption rollback`（reverse）不变 |
+
+## 7. 阶段
+
+先删除、再搬目录、最后改名：改名只涉及留下的代码，搬目录也不带死代码。每个阶段独立提交、各自验收。
+
+| 阶段 | 内容 | 验收 |
+|---|---|---|
+| 0 | 在 `refactor/host-client` 上修复：Hub 全新安装不写真相标记；Go 接管把 v0.2.x 的旧数据当成全新安装。修正 `switch-to-host.md` 的状态行。再并入本分支 | 新增测试：全新安装后连续启动；v0.2 数据被拒绝 |
+| 1 | Hub：删除推理客户端与本机来源，新增"未配置"；外部服务的本机/远程判定与可空 API Key；OpenAI 兼容的 embedder 与设置；MCP 检索改用共用的检索；e2e 测试的假模型改为假的 HTTP 服务 | `go test -race ./...`（两种构建标签）；Benchmark（Host 驱动，离线） |
+| 2 | Node：只保留 Hub 模式（删开关 `hostReadPath` 与进程内分支）；删除本地模型的界面、下载与 MLX；设置与 Onboarding 加外部服务与向量配置（可跳过）；启动判定不再打开数据库，v0.2 数据的拒绝界面；监管进程不再启动 `amai-inference`；走查改用固定数据 | Swift 测试；起真实 Hub 的测试；监管进程在合成的 v0.3.0 库上接管；隔离实例上走查界面 |
+| 3 | 删除 Swift 后端：抽出值类型模块；删除约 25 个 target；`amai-mcp` 缩成转发程序；Benchmark 只留 Host 驱动、基线改用 Host 运行；删除开发用命令行，冻结 Go 的测试库；删除依赖（MLX 系列、swift-huggingface、swift-transformers、MCP swift-sdk） | 全部 Swift / Go 测试；Benchmark 对比；`verify-bundle.sh` |
+| 4 | 搬目录（§3）：先一次纯 `git mv` 的提交，再提交路径修正 | 干净的 worktree 里完整构建与测试；重新生成协议代码与之前一致 |
+| 5 | 改名（§4） | `buf breaking` 通过；旧包遗留的 `amai-host` 进程在升级时能被识别；全部测试 |
+| 6 | 文档与 ADR；发布说明草稿 | 文档与实现一致 |
+
+部署到日常实例与合并都要用户确认，并且排在 `refactor/host-client` 的观察期与合并之后。
+
+## 8. 进度
+
+（每个阶段完成时记录：提交、测试结果、实测数据、遗留问题。）
