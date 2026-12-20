@@ -1,6 +1,6 @@
 # Agent 运行时与外发闸门的一致性向量
 
-Go Host 的 `internal/agent` 与 `internal/llm` 里，凡是会进入模型上下文的字符串（工具结果的封装、参数校验的错误说明、宿主的拒绝说明、系统提示里的固定规则）都必须与 Swift 实现逐字节一致。这里的向量是**现有 Swift 实现**（`Sources/AmaiAgent`、`Sources/AmaiCore`）对一批固定输入的输出，Go 的测试读取并逐字节比较。
+Go Host 的 `internal/agent` 与 `internal/llm` 里，凡是会进入模型上下文的字符串（工具结果的封装、参数校验的错误说明、宿主的拒绝说明、系统提示里的固定规则）都必须与 Swift 实现逐字节一致。这里的向量是**当时的 Swift 实现**（`Sources/AmaiAgent`、`Sources/AmaiCore`）对一批固定输入的输出，Go 的测试读取并逐字节比较。
 
 | 文件 | 内容 | 来源 |
 |---|---|---|
@@ -14,16 +14,16 @@ Go Host 的 `internal/agent` 与 `internal/llm` 里，凡是会进入模型上�
 | `egress.jsonl` | 每行 `{"in": {"text", "bundleId"?}, "out": {"screen", "data"}}` | `EgressGate.screen` / `screenData` |
 | `charclasses.json` | 码位的区间表：不可见字符、`White_Space`、`CharacterSet.whitespacesAndNewlines`，以及字形簇规则 GB9c 用到的三类码位 | Swift 运行时的 Unicode 属性与 `String` 的切分行为（后者是反推的） |
 
-## 重新生成
+## 来源与更新
+
+生成它们的 Swift 实现已在项目结构重构的阶段 3 移除，最后一个还能重新生成的提交是 `171ff95`（生成器在该提交的 `spec/agent/gen/`）。这些文件现在是**冻结的参照**：Go 的行为有意改变时，在同一次提交里手工更新相应的条目，并在提交说明里写明原因。
+
+`charclasses.json` 改动之后，Go 的字符表仍由脚本生成：
 
 ```sh
-spec/agent/gen/build.sh /tmp/agentref          # 用 swiftc 直接编译两份源码的副本，不经 SwiftPM，不改正式源码
-/tmp/agentref/agentref spec/agent              # 输入全在 gen/main.swift 里（手写 + 固定种子的随机），输出是确定的
 python3 spec/agent/gen/tables.py spec/agent/charclasses.json > host/internal/agent/chartables.go
 gofmt -w host/internal/agent/chartables.go
 ```
-
-Swift 实现里这些字符串或规则变化时必须重新生成，并在同一次提交里更新 Go 实现。
 
 ## 已知的、被接受的差异
 

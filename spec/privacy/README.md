@@ -1,6 +1,6 @@
 # 隐私分类（L0–L3）的一致性向量
 
-Go Host 的 `internal/privacy` 里，分类标准 p6、各种系统提示、对一批窗口构造出的用户消息，以及对模型回复的解析，都必须与 Swift 实现一致：前者逐字节（它们进入模型的上下文），后者逐值。这里的向量是**现有 Swift 实现**（`Sources/AmaiPrivacy/PrivacyStandard.swift`、`PrivacyClassifier.swift`，`Sources/AmaiCore/PrivacyTopicExamples.swift`）对一批固定输入的输出，Go 的测试（`host/internal/privacy/vectors_test.go`）读取并比较。全部是合成内容。
+Go Host 的 `internal/privacy` 里，分类标准 p6、各种系统提示、对一批窗口构造出的用户消息，以及对模型回复的解析，都必须与 Swift 实现一致：前者逐字节（它们进入模型的上下文），后者逐值。这里的向量是**当时的 Swift 实现**（`Sources/AmaiPrivacy/PrivacyStandard.swift`、`PrivacyClassifier.swift`，`Sources/AmaiCore/PrivacyTopicExamples.swift`）对一批固定输入的输出，Go 的测试（`host/internal/privacy/vectors_test.go`）读取并比较。全部是合成内容。
 
 | 文件 | 内容 | 来源 |
 |---|---|---|
@@ -11,16 +11,11 @@ Go Host 的 `internal/privacy` 里，分类标准 p6、各种系统提示、对�
 
 假模型的回答规则（生成器与 Go 的测试相同）：直接四分类第 i 项（从 0 起）的等级是 `(i * 7 + N) % 4`；"是否敏感"是 `i % 3 == 1`；"是否 L1"是 `i % 2 == 0`；"是否 L3"是 `i % 2 == 1`。N 是用户消息里写明的条目数。
 
-## 重新生成
+## 来源与更新
 
-```sh
-spec/privacy/gen/build.sh /tmp/privacyref      # 用 swiftc 直接编译源码的副本，不经 SwiftPM，不改正式源码
-/tmp/privacyref/privacyref spec/privacy        # 输入全在 gen/main.swift 里（手写 + 固定种子的随机），输出是确定的
-```
+生成它们的 Swift 实现已在项目结构重构的阶段 3 移除，最后一个还能重新生成的提交是 `171ff95`（生成器在该提交的 `spec/privacy/gen/`）。这些文件现在是**冻结的参照**：Go 的行为有意改变时，在同一次提交里手工更新相应的条目，并在提交说明里写明原因。
 
-`AmaiPrivacy` 整体依赖 `AmaiStore`（GRDB），不能单独编译。生成器只编译含提示词、请求构造与回复解析的两个文件，加上从 `AmaiStore` 里原样截出的 `PrivacyClassificationWindow` 结构体定义。`PrivacyClassificationService`、`PrivacyClassificationWorker`、`MemoryEngineClassifier` 不在其中：服务的行为由 Go 的测试对照 Swift 的测试用例移植，没有向量。
-
-标准或提示词变化时（`PrivacyStandard.version` 变化）必须重新生成，并在同一次提交里更新 Go 实现。
+标准或提示词有意改变时（标准版本随之变化），必须同时更新这里的向量与 Go 实现。
 
 ## 已知的、被接受的差异
 

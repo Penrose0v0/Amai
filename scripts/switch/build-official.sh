@@ -71,7 +71,7 @@ if /usr/libexec/PlistBuddy -c 'Print AmaiInstanceVariant' "${APP}/Contents/Info.
     echo "✗ the official package carries AmaiInstanceVariant" >&2
     exit 1
 fi
-for helper in amai-host amai-inference amai-mcp; do
+for helper in amai-host amai-mcp; do
     [ -x "${APP}/Contents/MacOS/${helper}" ] || { echo "✗ ${helper} is missing from the package" >&2; exit 1; }
 done
 

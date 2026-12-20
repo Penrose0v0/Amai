@@ -65,7 +65,7 @@ func Vectors[T any](t testing.TB, name string) []T {
 	return cases
 }
 
-// RequestJSON 是 spec/llm/gen/main.swift 里 ChatRequest 的 JSON 表示。
+// RequestJSON 是 ChatRequest 在 spec/llm/bodies.jsonl 里的 JSON 表示（原由 spec/llm/gen/main.swift 写出；生成器已随 Swift 后端移除（最后能重新生成的提交是 171ff95），向量现在是冻结的参照）。
 type RequestJSON struct {
 	System string `json:"system"`
 	Tools  []struct {

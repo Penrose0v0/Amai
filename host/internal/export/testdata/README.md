@@ -4,10 +4,10 @@
 
 | 路径 | 内容 | 由谁生成 |
 |---|---|---|
-| `stores/<名称>.sqlite.gz` | 输入库（主数据库文件的压缩副本） | `regen.sh` |
+| `stores/<名称>.sqlite.gz` | 输入库（主数据库文件的压缩副本） | `regen.sh`（已移除，见下） |
 | `golden/<名称>/<zh-Hans\|en\|ja>/` | Swift 的 `MemoryExporter` 对该库导出的 Markdown | `regen.sh`（`amai-store export`） |
 | `golden/<名称>/json/` | Swift 的 `MemoryJSONExporter` 对该库导出的 JSON | 同上（`--json`） |
-| `swift-json-format.json` | Swift 的 `JSONEncoder` 对一组键、字符串、浮点数、时间的输出 | `swift_json_format.swift` |
+| `swift-json-format.json` | Swift 的 `JSONEncoder` 对一组键、字符串、浮点数、时间的输出 | `swift_json_format.swift`（已移除，见下） |
 | `make_hard_input.py` | 写出覆盖边界情况的合成 Markdown 记忆目录与旧片段目录 | 手写 |
 | `mutate/` | 对 `hard` 库的副本做一组"导入之后"的改动（经 Host 的存储层） | 手写 |
 
@@ -20,5 +20,6 @@
   新增与删除的笔记，新增与删除的活动，之后才有的日终摘要，没有导入过的日期。
 - `people`：`amai-agent synth --scenario people`（没有导入过任何文件的库：记忆、人物、来源关联）。
 
-导出时区固定为 `Asia/Tokyo`，导出时间固定为 `1800000000`。重新生成见 `regen.sh` 开头的说明；
-生成之后 `go test ./internal/export/` 的差分测试逐文件逐字节比较 Go 与 Swift 的输出。
+导出时区固定为 `Asia/Tokyo`，导出时间固定为 `1800000000`。`go test ./internal/export/` 的差分测试逐文件逐字节比较 Go 的输出与这些文件。
+
+生成它们的 Swift 实现（`amai-store`、`amai-agent synth`）与 `regen.sh`、`swift_json_format.swift` 已在项目结构重构的阶段 3 移除，最后一个还能重新生成的提交是 `171ff95`。这些文件现在是**冻结的参照**：导出格式有意改变时，在同一次提交里更新相应的文件，并在提交说明里写明原因。

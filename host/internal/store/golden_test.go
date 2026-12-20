@@ -12,7 +12,7 @@ import (
 // 差分核对：同一份合成数据库（grdb-attribution-window）上，Go 的检索与 Swift 的 `amai-store search` 给出相同的结果——
 // 同样的条目、同样的顺序、同样的合并次数、同样的应用与标题、**逐字相同的摘录**。
 //
-// testdata/swift-search-golden.txt 是 Swift 工具的原始输出（生成脚本在旁边的 swift-search-golden.sh）；
+// testdata/swift-search-golden.txt 是 Swift 工具的原始输出（生成脚本 swift-search-golden.sh 已随 Swift 后端移除，最后能重新生成的提交是 171ff95；现在是冻结的参照）；
 // 每一节以 "### <参数>" 开头。时间的写法随区域设置变化，不比较。
 
 type goldenHit struct {

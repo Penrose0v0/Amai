@@ -14,8 +14,8 @@ import (
 	"github.com/Penrose0v0/Amai/host/internal/llm"
 )
 
-// 与 Swift 参照实现逐字节比较。向量在仓库根目录的 spec/agent/ 下，由 spec/agent/gen 里的生成器
-// （直接编译 Sources/AmaiCore 与 Sources/AmaiAgent 的副本）产出。
+// 与 Swift 参照实现逐字节比较。向量在仓库根目录的 spec/agent/ 下，原由 spec/agent/gen 里的生成器
+// （直接编译 Sources/AmaiCore 与 Sources/AmaiAgent 的副本）产出；生成器已随 Swift 后端移除（最后能重新生成的提交是 171ff95），向量现在是冻结的参照。
 
 func specPath(name string) string {
 	return filepath.Join("..", "..", "..", "spec", "agent", name)

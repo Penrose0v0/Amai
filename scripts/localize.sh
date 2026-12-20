@@ -20,7 +20,7 @@ mkdir -p "${OUT}"
 # 增量构建只为改动过的文件输出字符串，sync 会删掉其余文件的键。先让本项目的源文件全部重新编译（依赖包不受影响）。
 find Sources -name '*.swift' -exec touch {} +
 
-# 额外的 swift build 参数（与 bundle.sh 相同）：没有安装 Metal 工具链时用
+# 额外的 swift build 参数（与 bundle.sh 相同），例如
 #   AMAI_SWIFT_FLAGS="--build-system native" ./scripts/localize.sh
 read -r -a SWIFT_FLAGS <<< "${AMAI_SWIFT_FLAGS:-}"
 
@@ -31,8 +31,8 @@ swift build --scratch-path .build/loc ${SWIFT_FLAGS[@]+"${SWIFT_FLAGS[@]}"} \
 # 只收集本项目的界面模块（依赖包与开发工具的字符串不进入 String Catalog）。
 FILES=()
 while IFS= read -r f; do FILES+=("$f"); done < <(
-    grep -l -E '"source" *: *"[^"]*/Sources/(Amai|AmaiMemoryUI|AmaiMemory|AmaiCloud|AmaiExtraction|AmaiInference|AmaiPerception)/' "${OUT}"/*.stringsdata \
-        | grep -v -E 'MemoryEvalCommand|MemoryPreviewTour|MainWindowTour|PreviewSeed|PreviewData|PreviewFixture|PreviewTimeline'
+    grep -l -E '"source" *: *"[^"]*/Sources/(Amai|AmaiMemoryUI|AmaiModels|AmaiPerception)/' "${OUT}"/*.stringsdata \
+        | grep -v -E 'MemoryPreviewTour|MainWindowTour|PreviewSeed|PreviewData|PreviewFixture|PreviewTimeline'
 )
 
 if [ ! -f "${CATALOG}" ]; then

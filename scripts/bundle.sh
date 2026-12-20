@@ -65,8 +65,7 @@ case "${APP_DIR%/}" in
 esac
 echo "→ variant ${VARIANT} (${BUNDLE_ID}, \"${DISPLAY_NAME}\")"
 
-# 额外的 swift build 参数。没有安装 Metal 工具链时，Swift 6.4 默认的构建系统会在 mlx 的 .metal 文件上失败，
-# 这时用：AMAI_SWIFT_FLAGS="--build-system native" ./scripts/bundle.sh
+# 额外的 swift build 参数，例如 AMAI_SWIFT_FLAGS="--build-system native" ./scripts/bundle.sh
 read -r -a SWIFT_FLAGS <<< "${AMAI_SWIFT_FLAGS:-}"
 
 echo "→ swift build -c ${CONFIG} ${SWIFT_FLAGS[*]:-}"
@@ -113,8 +112,6 @@ mkdir -p "${APP_DIR}/Contents/Resources"
 cp "${EXEC_PATH}" "${APP_DIR}/Contents/MacOS/${APP_NAME}"
 # 只读 MCP Server（ADR-0008）：外部 Agent 以 stdio 启动它，路径固定在 App 内。
 cp "${BIN_DIR}/amai-mcp" "${APP_DIR}/Contents/MacOS/amai-mcp"
-# 记忆生成以 Claude Code 为引擎时的内部 MCP 转接进程（只在一次运行期间由 claude -p 启动，不出现在任何用户可见的 MCP 配置里）。
-cp "${BIN_DIR}/amai-agent-relay" "${APP_DIR}/Contents/MacOS/amai-agent-relay"
 # 一体形态（docs/host-client-architecture.md §5.10、§8.8）：Hub 由 App 以子进程启动。
 cp "${HOST_STAGE}" "${APP_DIR}/Contents/MacOS/amai-host"
 cp Resources/Info.plist "${APP_DIR}/Contents/Info.plist"
@@ -175,12 +172,11 @@ mkdir -p "${APP_DIR}/Contents/Frameworks"
 xcrun swift-stdlib-tool --copy \
     --scan-executable "${APP_DIR}/Contents/MacOS/${APP_NAME}" \
     --scan-executable "${APP_DIR}/Contents/MacOS/amai-mcp" \
-    --scan-executable "${APP_DIR}/Contents/MacOS/amai-agent-relay" \
     --platform macosx \
     --destination "${APP_DIR}/Contents/Frameworks"
 
 # amai-host 是纯 Go 的静态可执行文件，没有 Swift 运行库与 rpath，不在这里处理。
-for exe in "${APP_NAME}" amai-mcp amai-agent-relay; do
+for exe in "${APP_NAME}" amai-mcp; do
     install_name_tool -add_rpath "@executable_path/../Frameworks" \
         "${APP_DIR}/Contents/MacOS/${exe}" 2>/dev/null || true
     otool -l "${APP_DIR}/Contents/MacOS/${exe}" \
@@ -220,9 +216,9 @@ sign() { codesign --force ${CODESIGN_FLAGS[@]+"${CODESIGN_FLAGS[@]}"} --sign "${
 while IFS= read -r item; do
     sign "${item}"
 done < <(find "${APP_DIR}" -depth \
-    \( -name "*.bundle" -o -name "*.dylib" -o -name "*.framework" -o -name "*.metallib" \))
+    \( -name "*.bundle" -o -name "*.dylib" -o -name "*.framework" \))
 # Contents/MacOS 里的每个辅助可执行文件单独签名（包括 Go 的 amai-host：它不是 Mach-O bundle 的一部分，--deep 也不会补签）。
-for helper in amai-mcp amai-agent-relay amai-host; do
+for helper in amai-mcp amai-host; do
     sign "${APP_DIR}/Contents/MacOS/${helper}"
 done
 sign "${APP_DIR}"

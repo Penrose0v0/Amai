@@ -9,7 +9,7 @@ import (
 	"time"
 )
 
-// 格式代码的单元测试。期望值来自 Swift：swift-json-format.json 由 testdata/swift_json_format.swift 生成；
+// 格式代码的单元测试。期望值来自 Swift：swift-json-format.json 原由 testdata/swift_json_format.swift 生成（已移除，最后能重新生成的提交是 171ff95，现在是冻结的参照）；
 // 字符串操作的期望值是在 Swift 6.4 / macOS 27 上对同样的输入实测得到的（见各用例的注释）。
 
 func TestJSONFormat_MatchesSwiftJSONEncoder(t *testing.T) {

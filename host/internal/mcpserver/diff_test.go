@@ -16,7 +16,8 @@ import (
 
 // 与 Swift 的 amai-mcp 的差分：同一份数据库、同一组工具调用，返回逐字节比较（isError 与文本）。
 //
-// 生成（testdata/swift-diff.sh）：
+// 生成（testdata/swift-diff.sh；Swift 的进程内 amai-mcp 与这个脚本已移除，最后能重新生成的提交是 171ff95，
+// 下面的数据现在是冻结的参照）：
 //  1. TestDifferential_WriteFixtures（只在设置了 AMAI_MCP_DIFF_OUT 时运行）用 Go 的存储层建两份合成数据库并写下调用清单：
 //     derived：本包测试的合成数据（记忆、活动、笔记、人物、两条感知数据，各种等级）；
 //     people：store/testdata 里 Swift（GRDB）建的合成库，经 Go 接管后加上授权。
@@ -43,7 +44,7 @@ type diffGolden struct {
 func TestDifferential_WriteFixtures(t *testing.T) {
 	out := os.Getenv("AMAI_MCP_DIFF_OUT")
 	if out == "" {
-		t.Skip("set AMAI_MCP_DIFF_OUT to write the differential fixtures (testdata/swift-diff.sh)")
+		t.Skip("set AMAI_MCP_DIFF_OUT to write the differential fixtures (the Swift side was removed after 171ff95)")
 	}
 	writeFixture := func(name string, s *store.Store, calls []diffCall) {
 		dir := filepath.Join(out, name)

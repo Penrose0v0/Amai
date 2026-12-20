@@ -17,8 +17,9 @@ import (
 	"github.com/Penrose0v0/Amai/host/internal/store"
 )
 
-// 与 Swift 的差分：testdata/stores/ 下是几份合成数据库（由 testdata/regen.sh 生成），testdata/golden/ 下是
+// 与 Swift 的差分：testdata/stores/ 下是几份合成数据库，testdata/golden/ 下是
 // Swift 的 MemoryExporter / MemoryJSONExporter 对同一份数据库导出的文件。这里用 Go 的实现各导出一次，逐文件逐字节比较。
+// 生成它们的 Swift 实现与 regen.sh 已移除（最后能重新生成的提交是 171ff95），这些文件现在是冻结的参照（见 testdata/README.md）。
 
 var differentialStores = []string{"preview-zh", "preview-en", "preview-ja", "hard", "hard-edited", "people"}
 

@@ -1,13 +1,13 @@
 # 跨语言规范与一致性向量
 
-Host（Go）与各平台 Client 必须行为一致的确定性逻辑，以"规范 + 向量"的形式放在这里。每种语言各自实现，用同一份向量测试。向量由**现有的 Swift 实现**生成（它是参照），生成方法见 `eval/experiments/E18-host-client-phase0/`。
+Host（Go）与各平台 Client 必须行为一致的确定性逻辑，以"规范 + 向量"的形式放在这里。每种语言各自实现，用同一份向量测试。向量由当时的 Swift 实现生成（它是参照）。`textrules/` 的生成器（`eval/experiments/E18-host-client-phase0/`）只编译 `Sources/AmaiCore`，仍可重跑；其余（`hashes/`、`llm/`、`schema/`）依赖的 Swift 后端已在项目结构重构的阶段 3 移除，最后一个还能重新生成的提交是 `171ff95`，它们现在是冻结的参照：Go 的行为有意改变时，在同一次提交里手工更新相应的条目，并写明原因。
 
 | 文件 | 内容 | 来源 |
 |---|---|---|
 | `textrules/redaction.jsonl` | 每行 `{"in": 文本, "out": {"text": 脱敏后的文本, "count": 替换次数, "l4": 对脱敏后的文本做 L4 规则判定的结果, "mask": 图像遮挡要涂的行号}}` | `SecretRedactor.redact`、`RuleCloudProhibitionDetector`（`rules-2`，不带应用上下文）、`SecretRedactor.linesToMask`。输入是 Benchmark 数据集里的字符串、测试源码里的字符串字面量（共 12,153 条），加按规则片段随机拼接的 400,000 条里每 50 条取 1 条 |
 | `textrules/searchterms.jsonl` | 每行 `{"in": 文本, "out": {"index": 写入索引的词, "phrases": 查询短语, "query": 查询词}}` | `SearchTerms`。输入是 Unicode 标量的抽样（每 101 个取 1 个，外加 U+F800–U+F900 全部）、数据集字符串、随机混排的抽样 |
 | `hashes/dedup.jsonl` | 上下文、内容块、一次提取三种去重哈希的输入与期望值 | 由 `amai-agent synth` 生成的合成数据库里读出 |
-| `llm/bodies.jsonl` | 每行一个 `ChatRequest`（多轮、工具、工具结果、图像、providerState、ephemeral、各推理强度）与 Swift 为 Anthropic、OpenAI 兼容接口、ChatGPT 订阅（Responses）各自构造的请求体。Go 的测试断言自己发出的请求体与之在 JSON 语义上相等（键顺序无关，值逐一相等） | `AnthropicClient.chatBody`、`OpenAIClient.chatBody`、`ChatGPTPlanClient.chatBody`。由 `llm/gen/` 生成：`spec/llm/gen/build.sh <构建目录> && <构建目录>/llmref spec/llm`（用 `swiftc` 直接编译 `AmaiCore` 与 `AmaiCloud` 源码的副本，不发任何网络请求） |
+| `llm/bodies.jsonl` | 每行一个 `ChatRequest`（多轮、工具、工具结果、图像、providerState、ephemeral、各推理强度）与 Swift 为 Anthropic、OpenAI 兼容接口、ChatGPT 订阅（Responses）各自构造的请求体。Go 的测试断言自己发出的请求体与之在 JSON 语义上相等（键顺序无关，值逐一相等） | `AnthropicClient.chatBody`、`OpenAIClient.chatBody`、`ChatGPTPlanClient.chatBody`。原由 `llm/gen/` 生成（已随 Swift 后端移除，见上） |
 | `llm/streams.jsonl` | 每行一串流式事件（SSE 的 data 内容）与解析的结局：事件（工具调用的参数、providerState 逐字节）、错误的类别、是否瞬时、失败之前已报告的用量 | `AnthropicStreamParser`、`OpenAIStreamParser`、`ResponsesStreamParser`，按各客户端 `stream` 里的方式驱动 |
 | `llm/status.jsonl`、`llm/retry-after.jsonl` | HTTP 状态码到错误类别的映射；`Retry-After` 头的解析 | `HTTPTransport.standardError`、`ChatGPTPlanClient.mapError`、`RetryAfter.seconds` |
 | `llm/siwc.json` | Sign in with ChatGPT：PKCE、授权页地址的参数、表单编码、令牌记录的 JSON、令牌端点的错误归类、配置常量 | `PKCE`、`SIWCEndpoints`、`ChatGPTCredential`、`SIWCConfiguration` |

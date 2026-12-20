@@ -245,7 +245,7 @@ func TestGatedModel_LocalModel(t *testing.T) {
 	}
 }
 
-// 与 Swift 参照实现逐字节比较（spec/agent/egress.jsonl，由 spec/agent/gen 生成）。
+// 与 Swift 参照实现逐字节比较（spec/agent/egress.jsonl，原由 spec/agent/gen 生成；生成器已随 Swift 后端移除（最后能重新生成的提交是 171ff95），向量现在是冻结的参照）。
 func TestEgressGate_MatchesReference(t *testing.T) {
 	type vector struct {
 		In struct {

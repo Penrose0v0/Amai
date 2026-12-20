@@ -11,8 +11,8 @@ import (
 )
 
 // 与 Swift 产物的差分：testdata/grdb-people 是 Swift（amai-agent synth --scenario people）写下的 15 条记忆；
-// testdata/swift-memory-golden.txt 是现有的 Swift 工具（amai-mcp 的数据库读取路径）在它的副本上的输出
-// （生成脚本 swift-memory-golden.sh）。Go 接管同一份数据库后，读出的内容、memory_fts 的检索结果与顺序要与之逐条相同。
+// testdata/swift-memory-golden.txt 是当时的 Swift 工具（amai-mcp 的数据库读取路径）在它的副本上的输出
+// （生成脚本 swift-memory-golden.sh 已随 Swift 后端移除，最后能重新生成的提交是 171ff95；现在是冻结的参照）。Go 接管同一份数据库后，读出的内容、memory_fts 的检索结果与顺序要与之逐条相同。
 
 type goldenSection struct {
 	tool, argument string

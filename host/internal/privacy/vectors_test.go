@@ -19,7 +19,7 @@ import (
 )
 
 // 与 Swift 实现的一致性：spec/privacy 下的向量是 Swift（AmaiCore + AmaiPrivacy 的提示词与解析部分）对一批固定输入的输出，
-// 由 spec/privacy/gen 生成。这里逐字节 / 逐值比较；唯一被接受的差异在 TestParsingMatchesReference 里单独计数。
+// 原由 spec/privacy/gen 生成；生成器已随 Swift 后端移除（最后能重新生成的提交是 171ff95），向量现在是冻结的参照。这里逐字节 / 逐值比较；唯一被接受的差异在 TestParsingMatchesReference 里单独计数。
 
 const specDirectory = "../../../spec/privacy"
 

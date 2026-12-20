@@ -22,7 +22,7 @@ import (
 //
 // testdata/overview/<名字>.sqlite.gz 是合成数据库（`amai-agent synth` 的四种场景，与 Benchmark 的 workday 场景经真实管线
 // 写成的一份），<名字>.golden.jsonl.gz 是 Swift 的 `amai-store overview --cases` 在它的副本上的输出：每行一组参数
-// （时间范围、预算、访问主体、时区）与结果。生成方法见 testdata/overview/generate.sh。
+// （时间范围、预算、访问主体、时区）与结果。生成脚本已随 Swift 后端移除（最后能重新生成的提交是 171ff95），这些文件现在是冻结的参照。
 
 var overviewGoldenDatabases = []string{"morning", "window", "ocr", "session", "workday"}
 

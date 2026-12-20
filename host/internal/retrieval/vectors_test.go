@@ -12,7 +12,7 @@ import (
 	"time"
 )
 
-// 混合检索的纯函数与 Swift 的逐值比较：spec/assistant/hybrid.jsonl（由 spec/assistant/gen 从 MemoryHybridSearch.swift 生成）。
+// 混合检索的纯函数与 Swift 的逐值比较：spec/assistant/hybrid.jsonl（原由 spec/assistant/gen 从 MemoryHybridSearch.swift 生成；生成器已随 Swift 后端移除（最后能重新生成的提交是 171ff95），向量现在是冻结的参照）。
 // 浮点数在向量里是 IEEE 754 的位模式。除时间衰减（exp/log 的实现不同，允许 1e-12 的相对误差）外一律逐位相等。
 
 func refSpecPath(t *testing.T, name string) string {

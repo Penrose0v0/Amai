@@ -42,7 +42,7 @@ build)
     # 验证实例沿用正式变体的目录布局（Application Support/Amai，在替身主目录里）：源包是开发变体时去掉变体键。
     /usr/libexec/PlistBuddy -c "Delete :AmaiInstanceVariant" "${APP}/Contents/Info.plist" 2>/dev/null || true
     # 改了 Info.plist 之后外层签名失效：重新做 ad-hoc 签名（只在本机运行，不分发）。
-    codesign --force --sign - "${APP}/Contents/MacOS/amai-mcp" "${APP}/Contents/MacOS/amai-agent-relay" 2>/dev/null || true
+    codesign --force --sign - "${APP}/Contents/MacOS/amai-mcp" 2>/dev/null || true
     codesign --force --sign - "${APP}"
     echo "✓ ${APP}（${BUNDLE_ID}，版本 $(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "${APP}/Contents/Info.plist")）"
     ;;
