@@ -3,9 +3,11 @@ package adopt
 import (
 	"compress/gzip"
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"io"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -64,6 +66,18 @@ func writeFile(t *testing.T, path, content string) {
 	}
 }
 
+func markSwiftMemoryTruth(t *testing.T, file string) {
+	t.Helper()
+	db, err := sql.Open("sqlite", file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if _, err := db.Exec("INSERT INTO cursor (name, position, updated_at) VALUES (?, 1790000000, 1790000000)", store.MemoryTruthCursor); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func newInstall(t *testing.T, fixture string) *swiftInstall {
 	t.Helper()
 	root := t.TempDir()
@@ -72,6 +86,8 @@ func newInstall(t *testing.T, fixture string) *swiftInstall {
 		t.Fatal(err)
 	}
 	gunzipTo(t, fixture, filepath.Join(in.store, store.DatabaseFileName))
+	// v0.3.x 的库都有"数据库是记忆的真相"的标记（迁移完成或全新安装时写下）；没有标记时下面的 Markdown 会被当成没迁移的旧记忆。
+	markSwiftMemoryTruth(t, filepath.Join(in.store, store.DatabaseFileName))
 	// 一张不被数据库引用的图像文件：接管不读也不删图像，只备份。
 	writeFile(t, filepath.Join(in.store, "blobs", "2026-10-20", "0123abcd.heic"), "synthetic image bytes")
 	writeFile(t, filepath.Join(in.memory, "work.md"), "# Work\n\n- synthetic memory export\n")
@@ -549,6 +565,53 @@ func TestRun_RefusesLegacyDataWithoutADatabase(t *testing.T) {
 			t.Fatalf("%+v %v", report, err)
 		}
 	})
+}
+
+// Swift 的库还没有"数据库是记忆的真相"的标记、记忆目录里却有 Markdown：v0.3.x 的应用内迁移没做或没做完。
+// 拒绝，不写日志、不动数据库与旧记忆；没有旧数据时照常接管（标记缺失本身不是问题）。
+func TestRun_RefusesASwiftDatabaseWhoseLegacyDataWasNotMigrated(t *testing.T) {
+	in := newInstall(t, "grdb-people.sqlite.gz")
+	db := filepath.Join(in.store, store.DatabaseFileName)
+	clear := func() {
+		conn, err := sql.Open("sqlite", db)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer conn.Close()
+		if _, err := conn.Exec("DELETE FROM cursor WHERE name = ?", store.MemoryTruthCursor); err != nil {
+			t.Fatal(err)
+		}
+	}
+	clear()
+	before, err := store.BaselineFingerprints(ctxBg, db, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	report, err := Run(ctxBg, in.options())
+	if !errors.Is(err, ErrLegacyData) || report.Outcome != "" {
+		t.Fatalf("%+v %v", report, err)
+	}
+	if _, ok, _ := ReadJournal(in.store); ok {
+		t.Fatal("a journal was written")
+	}
+	after, err := store.BaselineFingerprints(ctxBg, db, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !maps.Equal(before, after) {
+		t.Fatal("the database changed")
+	}
+	if _, err := os.Stat(filepath.Join(in.memory, "work.md")); err != nil {
+		t.Fatal(err)
+	}
+
+	// 没有旧数据：照常接管。
+	if err := os.RemoveAll(in.memory); err != nil {
+		t.Fatal(err)
+	}
+	if report, err := Run(ctxBg, in.options()); err != nil || report.Outcome != OutcomeAdopted {
+		t.Fatalf("%+v %v", report, err)
+	}
 }
 
 // 有其他进程打开着数据库（这里是 sqlite3 命令行，代表 Swift 应用或进程内模式的 amai-mcp）：拒绝，不做任何改动。

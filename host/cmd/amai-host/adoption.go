@@ -97,7 +97,7 @@ func runAdoption(args []string, stdout, stderr io.Writer, getenv func(string) st
 		case errors.Is(err, adopt.ErrNotEnoughSpace):
 			fmt.Fprintf(stderr, "amai-host adoption: %v。没有做任何改动。\n", err)
 		case errors.Is(err, adopt.ErrLegacyData):
-			fmt.Fprintf(stderr, "amai-host adoption: 发现 Amai v0.2.x 的旧数据，而没有主数据库（%v）。先安装 Amai v0.3.x 完成迁移，再升级。没有做任何改动。\n", err)
+			fmt.Fprintf(stderr, "amai-host adoption: 发现还没迁移的 Amai v0.2.x 旧数据（%v）。先安装 Amai v0.3.x 完成迁移，再升级。没有做任何改动。\n", err)
 		default:
 			fmt.Fprintf(stderr, "amai-host adoption %s: %v\n", sub, err)
 		}

@@ -66,9 +66,10 @@ var ErrInUse = errors.New("adopt: the database is in use by another process; qui
 // ErrNotEnoughSpace：磁盘空间不够做快照与演练。
 var ErrNotEnoughSpace = errors.New("adopt: not enough free disk space for the backup and the rehearsal")
 
-// ErrLegacyData：没有主数据库，却有 v0.2.x 的旧数据（Markdown 记忆或旧的抽取结果）。Host 不迁移它们：
+// ErrLegacyData：有 v0.2.x 的旧数据（Markdown 记忆或旧的抽取结果）还没迁移——没有主数据库，或者 Swift 的数据库
+// 还没有"数据库是记忆的真相"的标记（v0.3.x 的应用内迁移没做或没做完）。Host 不迁移它们：
 // 必须先安装 v0.3.x，由它在应用内完成迁移，再升级。没有做任何改动。
-var ErrLegacyData = errors.New("adopt: data from Amai v0.2.x was found and there is no database; install Amai v0.3.x first to migrate it")
+var ErrLegacyData = errors.New("adopt: data from Amai v0.2.x has not been migrated; install Amai v0.3.x first to migrate it")
 
 // Outcome 是一次 Run 的结局。
 type Outcome string
@@ -355,6 +356,16 @@ func (r *run) preflight(ctx context.Context) error {
 	}
 	if err := store.CheckSwiftMigrations(ctx, r.dbFile); err != nil {
 		return err
+	}
+	// v0.3.x 在应用内迁移 v0.2.x 的记忆，迁移完成时写下"数据库是记忆的真相"；全新安装一开始就写。没有标记而有旧数据：
+	// 迁移没做或在途中被打断（v0.3.x 会恢复现场再迁移）。接管它会让 Host 的导出与没迁移的旧记忆混在同一个目录里。
+	switched, err := store.SwiftMemoryTruthSwitched(ctx, r.dbFile)
+	if err != nil {
+		return err
+	}
+	if legacy := r.legacyData(); !switched && legacy.present() {
+		r.log.Warn("legacy (v0.2.x) data has not been migrated into the Swift database; refusing", "memory_files", legacy.MemoryFiles, "extracted_days", legacy.ExtractedDays)
+		return fmt.Errorf("%w (%d memory files, %d extracted days)", ErrLegacyData, legacy.MemoryFiles, legacy.ExtractedDays)
 	}
 	problems, err := store.CheckFile(ctx, r.dbFile, false)
 	if err != nil {

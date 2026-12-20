@@ -690,6 +690,20 @@ func SchemaMatchesBaseline(ctx context.Context, file string) (string, error) {
 var ErrSwiftMigrations = errors.New("store: the Swift database is not exactly at schema v1–v7")
 
 // CheckSwiftMigrations 只读地检查一个 Swift 应用的数据库的迁移台账是否恰好是 v1–v7（接管的前提，§8.4 预检）。
+// SwiftMemoryTruthSwitched 只读地看 Swift 数据库里有没有"数据库是记忆的真相"的标记（MemoryTruthCursor）。
+func SwiftMemoryTruthSwitched(ctx context.Context, file string) (bool, error) {
+	db, err := openFile(file, false, true)
+	if err != nil {
+		return false, err
+	}
+	defer db.Close()
+	var n int
+	if err := db.QueryRowContext(ctx, "SELECT COUNT(*) FROM cursor WHERE name = ?", MemoryTruthCursor).Scan(&n); err != nil {
+		return false, domain.Unusable("schema", err)
+	}
+	return n > 0, nil
+}
+
 func CheckSwiftMigrations(ctx context.Context, file string) error {
 	db, err := openFile(file, false, true)
 	if err != nil {
