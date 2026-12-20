@@ -3,10 +3,10 @@
 # 把 SwiftPM 可执行文件组装成 .app：
 #   - LSUIElement 生效（无 Dock 图标，仅菜单栏）
 #   - 稳定的代码签名让 TCC 记住权限授予
-#   - 附带 MLX metallib 与 Swift 运行库
-#   - 附带 Go Host（amai-host，scripts/build-host.sh：正式构建、-trimpath、注入版本号）与本地推理服务（amai-inference）。
-#     两者与 amai-mcp 一样放在 Contents/MacOS：amai-inference 在可执行文件旁边找 mlx.metallib，amai-mcp 在同一目录找 amai-host。
-#     开关 hostReadPath 打开时由 App 启动与监管（AmaiHostSupervisor）。
+#   - 附带 Swift 运行库（包里的程序都不再链接 MLX，不再附带 mlx.metallib）
+#   - 附带 Go Hub（amai-host，scripts/build-host.sh：正式构建、-trimpath、注入版本号），与 amai-mcp 一样放在 Contents/MacOS：
+#     amai-mcp 在同一目录找 amai-host。内置的本地推理服务（amai-inference）已经移除。
+#     由 App 启动与监管（AmaiHostSupervisor）。
 #
 # 变体（docs/switch-to-host.md「实例隔离」）：
 #   AMAI_VARIANT=dev（缺省）     开发变体 "Amai Dev"：包标识符 com.amai.app.dev，Info.plist 里写 AmaiInstanceVariant=dev。
@@ -115,9 +115,8 @@ cp "${EXEC_PATH}" "${APP_DIR}/Contents/MacOS/${APP_NAME}"
 cp "${BIN_DIR}/amai-mcp" "${APP_DIR}/Contents/MacOS/amai-mcp"
 # 记忆生成以 Claude Code 为引擎时的内部 MCP 转接进程（只在一次运行期间由 claude -p 启动，不出现在任何用户可见的 MCP 配置里）。
 cp "${BIN_DIR}/amai-agent-relay" "${APP_DIR}/Contents/MacOS/amai-agent-relay"
-# 一体形态（docs/host-client-architecture.md §5.10、§8.8）：Host 与本地推理服务，由 App 以子进程启动。
+# 一体形态（docs/host-client-architecture.md §5.10、§8.8）：Hub 由 App 以子进程启动。
 cp "${HOST_STAGE}" "${APP_DIR}/Contents/MacOS/amai-host"
-cp "${BIN_DIR}/amai-inference" "${APP_DIR}/Contents/MacOS/amai-inference"
 cp Resources/Info.plist "${APP_DIR}/Contents/Info.plist"
 # 变体的身份（AmaiInstance 从 AmaiInstanceVariant 推导全部路径与名字）。正式变体不写这个键，Info.plist 与仓库里的相同。
 if [ "${VARIANT}" != official ]; then
@@ -170,10 +169,6 @@ EOF
     fi
 done
 
-# MLX Metal kernel：SwiftPM 不编译 .metal，这里单独编译。输出放在二进制旁边，
-# 因为 MLX 首先在那里查找（mlx/backend/metal/device.cpp:load_default_library）。
-./scripts/build-mlx-metallib.sh "${APP_DIR}/Contents/MacOS/mlx.metallib"
-
 # 嵌入 Swift 运行库的 back-deployment 副本（Span 兼容库等只在 macOS 26+ 的
 # /usr/lib/swift 中存在），并去掉指向 Xcode 工具链的 rpath。
 mkdir -p "${APP_DIR}/Contents/Frameworks"
@@ -181,12 +176,11 @@ xcrun swift-stdlib-tool --copy \
     --scan-executable "${APP_DIR}/Contents/MacOS/${APP_NAME}" \
     --scan-executable "${APP_DIR}/Contents/MacOS/amai-mcp" \
     --scan-executable "${APP_DIR}/Contents/MacOS/amai-agent-relay" \
-    --scan-executable "${APP_DIR}/Contents/MacOS/amai-inference" \
     --platform macosx \
     --destination "${APP_DIR}/Contents/Frameworks"
 
 # amai-host 是纯 Go 的静态可执行文件，没有 Swift 运行库与 rpath，不在这里处理。
-for exe in "${APP_NAME}" amai-mcp amai-agent-relay amai-inference; do
+for exe in "${APP_NAME}" amai-mcp amai-agent-relay; do
     install_name_tool -add_rpath "@executable_path/../Frameworks" \
         "${APP_DIR}/Contents/MacOS/${exe}" 2>/dev/null || true
     otool -l "${APP_DIR}/Contents/MacOS/${exe}" \
@@ -228,7 +222,7 @@ while IFS= read -r item; do
 done < <(find "${APP_DIR}" -depth \
     \( -name "*.bundle" -o -name "*.dylib" -o -name "*.framework" -o -name "*.metallib" \))
 # Contents/MacOS 里的每个辅助可执行文件单独签名（包括 Go 的 amai-host：它不是 Mach-O bundle 的一部分，--deep 也不会补签）。
-for helper in amai-mcp amai-agent-relay amai-inference amai-host; do
+for helper in amai-mcp amai-agent-relay amai-host; do
     sign "${APP_DIR}/Contents/MacOS/${helper}"
 done
 sign "${APP_DIR}"

@@ -260,19 +260,15 @@ let package = Package(
         .executableTarget(
             name: "Amai",
             dependencies: [
-                "AmaiCore", "AmaiPerception", "AmaiInference", "AmaiMemory",
+                "AmaiCore", "AmaiPerception", "AmaiMemory",
                 "AmaiMemoryUI", "AmaiCloud", "AmaiAssistant", "AmaiStore", "AmaiSealing", "AmaiBridge", "AmaiPrivacy",
-                // 记忆生成任务的定时运行。
-                "AmaiAgent", "AmaiAgentMCP", "AmaiMemoryAgent",
-                // 把主数据库定期导出为 Markdown（ADR-0014）。
-                "AmaiMemoryMigration",
-                // 安装状态的判定与旧版数据的应用内迁移。
+                // 升级前留下的备份与旧数据（设置的「高级」里列出、由用户删除）。
                 "AmaiUpgrade",
-                // 阶段 4 的读路径（开关 hostReadPath，默认关闭）：界面经协议读写同机的 Go Host。
+                // 界面经协议读写同机的 Hub。
                 "AmaiHostClient", "AmaiHostReadPath",
-                // 阶段 5（同一个开关）：采集经发件箱提交给 Host，本机主数据库不再写入感知数据。
+                // 采集经发件箱提交给 Hub。
                 "AmaiHostIngest",
-                // 阶段 5：开关打开时启动并监管同机的 amai-host 与 amai-inference。
+                // 一体形态：启动并监管同机的 amai-host。
                 "AmaiHostSupervisor",
             ]
         ),

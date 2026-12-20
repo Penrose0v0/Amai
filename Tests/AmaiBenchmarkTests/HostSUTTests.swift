@@ -135,11 +135,11 @@ struct HostSUTTests {
     func unavailableModels() async throws {
         let sut = try await HostDriver(binary: try HostTestSupport.build(tags: ["amai_testcontrol"])).createStore(SUTStoreSpec(directory: nil))
         let window = SUTGenerationWindow(mode: "incremental", start: Date(timeIntervalSince1970: 1_795_000_000), end: Date(timeIntervalSince1970: 1_795_001_200))
-        // 评测起的 Host 没有推理服务：本机模型的运行是一条失败的运行记录，不是抛错。
+        // 内置的本机模型已经移除，Hub 不认 `mlx:` 引擎：这是一条失败的运行记录，不是抛错。
         let record = await sut.runGeneration(SUTGenerationRequest(
             window: window, now: window.end, engine: .mlx(tag: "some-model"), language: "en", timeZone: "UTC"
         ))
-        #expect(record.status == "failed" && (record.error ?? "").contains("engine unavailable"))
+        #expect(record.status == "failed" && !(record.error ?? "").isEmpty)
         #expect(await sut.toolCallTranscript().isEmpty)
         #expect(await sut.generationDefaults().dayCloseGrace == 30 * 60)
         await #expect(throws: (any Error).self) {

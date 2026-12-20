@@ -26,14 +26,14 @@ public nonisolated enum Amai_V1_MemoryEngineReadiness: SwiftProtobuf.Enum, Swift
   case unspecified // = 0
   case ready // = 1
 
-  /// 来源是本机模型，但推理服务上还没有这个模型（或推理服务不可用）。
-  case localModelMissing // = 2
-
   /// 来源是云端模型，还没有确认发送范围：确认之前不调用它，只写无模型的占位时间线。
   case cloudNotConfirmed // = 3
 
   /// 云端来源建不出引擎（没有 API Key、找不到 Claude Code、没有登录 ChatGPT 等）。
   case unavailable // = 4
+
+  /// 还没有选记忆模型（2026-12-20 追加）：不调用模型，只写无模型的占位时间线。
+  case notConfigured // = 5
   case UNRECOGNIZED(Int)
 
   public init() {
@@ -44,9 +44,9 @@ public nonisolated enum Amai_V1_MemoryEngineReadiness: SwiftProtobuf.Enum, Swift
     switch rawValue {
     case 0: self = .unspecified
     case 1: self = .ready
-    case 2: self = .localModelMissing
     case 3: self = .cloudNotConfirmed
     case 4: self = .unavailable
+    case 5: self = .notConfigured
     default: self = .UNRECOGNIZED(rawValue)
     }
   }
@@ -55,9 +55,9 @@ public nonisolated enum Amai_V1_MemoryEngineReadiness: SwiftProtobuf.Enum, Swift
     switch self {
     case .unspecified: return 0
     case .ready: return 1
-    case .localModelMissing: return 2
     case .cloudNotConfirmed: return 3
     case .unavailable: return 4
+    case .notConfigured: return 5
     case .UNRECOGNIZED(let i): return i
     }
   }
@@ -66,9 +66,9 @@ public nonisolated enum Amai_V1_MemoryEngineReadiness: SwiftProtobuf.Enum, Swift
   public static let allCases: [Amai_V1_MemoryEngineReadiness] = [
     .unspecified,
     .ready,
-    .localModelMissing,
     .cloudNotConfirmed,
     .unavailable,
+    .notConfigured,
   ]
 
 }
@@ -481,7 +481,7 @@ public nonisolated struct Amai_V1_WatchChangesResponse: Sendable {
 fileprivate nonisolated let _protobuf_package = "amai.v1"
 
 nonisolated extension Amai_V1_MemoryEngineReadiness: SwiftProtobuf._ProtoNameProviding {
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0MEMORY_ENGINE_READINESS_UNSPECIFIED\0\u{1}MEMORY_ENGINE_READINESS_READY\0\u{1}MEMORY_ENGINE_READINESS_LOCAL_MODEL_MISSING\0\u{1}MEMORY_ENGINE_READINESS_CLOUD_NOT_CONFIRMED\0\u{1}MEMORY_ENGINE_READINESS_UNAVAILABLE\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0MEMORY_ENGINE_READINESS_UNSPECIFIED\0\u{1}MEMORY_ENGINE_READINESS_READY\0\u{2}\u{2}MEMORY_ENGINE_READINESS_CLOUD_NOT_CONFIRMED\0\u{1}MEMORY_ENGINE_READINESS_UNAVAILABLE\0\u{1}MEMORY_ENGINE_READINESS_NOT_CONFIGURED\0")
 }
 
 nonisolated extension Amai_V1_ChangeKind: SwiftProtobuf._ProtoNameProviding {

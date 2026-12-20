@@ -31,7 +31,7 @@ import Testing
         #expect(store == support.appendingPathComponent("Amai-Dev/store").path)
         let token = store + "/mcp-tokens/claude.token"
         let plan = Self.plan(
-            ["--client", "claude"], environment: ["AMAI_HOST_READ_PATH": "1"], files: [token], executables: ["/opt/amai/amai-host"], instance: .dev
+            ["--client", "claude"], files: [token], executables: ["/opt/amai/amai-host"], instance: .dev
         )
         #expect(plan == .forward(
             executable: "/opt/amai/amai-host", arguments: [
@@ -45,32 +45,34 @@ import Testing
         // 正式安装的令牌文件不会被开发变体当作自己的。
         let officialToken = support.appendingPathComponent("Amai/store/mcp-tokens/claude.token").path
         guard case .failure = Self.plan(
-            ["--client", "claude"], environment: ["AMAI_HOST_READ_PATH": "1"], files: [officialToken], executables: ["/opt/amai/amai-host"], instance: .dev
+            ["--client", "claude"], files: [officialToken], executables: ["/opt/amai/amai-host"], instance: .dev
         ) else {
             Issue.record("the dev instance picked up the official instance's token")
             return
         }
     }
 
-    @Test func switchOffKeepsTheInProcessServer() {
-        #expect(Self.plan(["--client", "claude"]) == .inProcess)
-        #expect(Self.plan(["--client", "claude"], environment: ["AMAI_HOST_READ_PATH": "0"], defaults: Self.defaults(["hostReadPath": true])) == .inProcess)
-        // 开关打开但显式要求进程内（诊断用）。
-        #expect(Self.plan(["--in-process"], environment: ["AMAI_HOST_READ_PATH": "1"]) == .inProcess)
+    /// 总是转发给 Hub；只有显式要求时才在进程内运行（诊断与发布前的检查用）。旧的开关不再起作用。
+    @Test func onlyAnExplicitFlagRunsInProcess() {
+        #expect(Self.plan(["--in-process"]) == .inProcess)
+        guard case .failure = Self.plan(["--client", "claude"], environment: ["AMAI_HOST_READ_PATH": "0"], defaults: Self.defaults(["hostReadPath": false])) else {
+            Issue.record("the retired switch must not select the in-process server")
+            return
+        }
     }
 
-    @Test func switchOnForwardsWithTheClientsOwnToken() {
-        let environment = ["AMAI_HOST_READ_PATH": "1", "AMAI_HOST_DATA_DIR": "/data/host"]
+    @Test func forwardsWithTheClientsOwnToken() {
+        let environment = ["AMAI_HOST_DATA_DIR": "/data/host"]
         let token = "/data/host/mcp-tokens/claude.token"
         // amai-host 与 amai-mcp 在同一目录。
         #expect(Self.plan(["--client", "claude"], environment: environment, files: [token], executables: ["/opt/amai/amai-host"]) == .forward(
             executable: "/opt/amai/amai-host", arguments: ["/opt/amai/amai-host", "mcp", "--token-file", token],
             environment: ["AMAI_HOST_DATA_DIR": "/data/host"]
         ))
-        // App 的偏好也能打开开关；显式的令牌文件与 amai-host 位置优先。
+        // Hub 的数据目录也可以来自 App 的偏好；显式的令牌文件与 amai-host 位置优先。
         let explicit = Self.plan(
             ["--client", "claude", "--token-file", "/tmp/t.token", "--host-binary", "/usr/local/bin/amai-host"],
-            defaults: Self.defaults(["hostReadPath": true, "hostDataDirectory": "/data/other"]),
+            defaults: Self.defaults(["hostDataDirectory": "/data/other"]),
             files: ["/tmp/t.token"], executables: ["/usr/local/bin/amai-host"]
         )
         #expect(explicit == .forward(
@@ -89,7 +91,7 @@ import Testing
         let layout = ManagedHostLayout(supportRoot: support.appendingPathComponent("Amai", isDirectory: true))
         let store = layout.dataDirectory.path
         let token = store + "/mcp-tokens/claude.token"
-        let environment = ["AMAI_HOST_READ_PATH": "1", "PATH": "/usr/local/bin"]
+        let environment = ["PATH": "/usr/local/bin"]
         // App 不在时按需起 Host：带上 socket、启动配置、Swift 根目录与日志的位置。
         #expect(Self.plan(["--client", "claude"], environment: environment, files: [token], executables: ["/opt/amai/amai-host"]) == .forward(
             executable: "/opt/amai/amai-host", arguments: [
@@ -106,8 +108,8 @@ import Testing
         }
     }
 
-    @Test func switchOnWithoutTokenOrHostFailsInsteadOfFallingBack() {
-        let environment = ["AMAI_HOST_READ_PATH": "1", "AMAI_HOST_DATA_DIR": "/data/host"]
+    @Test func withoutTokenOrHostItFailsInsteadOfFallingBack() {
+        let environment = ["AMAI_HOST_DATA_DIR": "/data/host"]
         guard case .failure(let message) = Self.plan(["--client", "claude"], environment: environment, executables: ["/opt/amai/amai-host"]) else {
             Issue.record("expected a failure without a token")
             return

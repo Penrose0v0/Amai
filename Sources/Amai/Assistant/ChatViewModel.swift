@@ -4,7 +4,6 @@ import AmaiHostClient
 import AmaiHostReadPath
 // 只按需导入：AmaiCore 的 `Observation` 类型会与 @Observable 宏依赖的 Observation 模块同名冲突。
 import struct AmaiCore.FocusSnapshot
-import AmaiInference
 import AppKit
 import Foundation
 import Observation
@@ -127,10 +126,7 @@ final class ChatViewModel {
     func newSession() {
         clearForNewSession()
         // 先清掉旧对话的状态，再为新对话做准备（顺序反了的话，刚准备好的上下文会被清掉）。
-        Task { [weak self] in
-            await self?.assistant.session?.reset()
-            self?.onPopoverOpened()
-        }
+        Task { [weak self] in self?.onPopoverOpened() }
     }
 
     private func clearForNewSession() {
@@ -163,7 +159,6 @@ final class ChatViewModel {
               !isStreaming, !messages.isEmpty
         else { return }
         clearForNewSession()
-        await assistant.session?.reset()
     }
 
     func loadSession(id: UUID) {
@@ -175,22 +170,14 @@ final class ChatViewModel {
         lastTurnFocus = nil
         lastTurnIncludesMemory = true
         currentSessionId = id
-        if let host = assistant.host {
-            // 对话记录在 Host：读回来显示。Host 在这段对话下一次被用到时自己从记录恢复会话状态。
-            messages = []
-            Task { [weak self] in
-                let saved = (try? await host.messages(in: id)) ?? []
-                guard let self, self.currentSessionId == id else { return }
-                self.messages = saved.map(Self.item)
-                self.onPopoverOpened()
-            }
-            return
-        }
-        let saved = (try? assistant.store?.messages(in: id)) ?? []
-        messages = saved.map(Self.item)
+        // 对话记录在 Hub：读回来显示。Hub 在这段对话下一次被用到时自己从记录恢复会话状态。
+        messages = []
+        let host = assistant.host
         Task { [weak self] in
-            await self?.assistant.session?.restore(saved)
-            self?.onPopoverOpened()
+            let saved = (try? await host.messages(in: id)) ?? []
+            guard let self, self.currentSessionId == id else { return }
+            self.messages = saved.map(Self.item)
+            self.onPopoverOpened()
         }
     }
 
@@ -199,34 +186,24 @@ final class ChatViewModel {
     }
 
     func deleteSession(id: UUID) {
-        if let host = assistant.host {
-            Task { try? await host.deleteSession(id) }
-        } else {
-            try? assistant.store?.deleteSession(id)
-        }
+        let host = assistant.host
+        Task { try? await host.deleteSession(id) }
         if id == currentSessionId { newSession() }
     }
 
     func deleteAllSessions() {
-        if let host = assistant.host {
-            Task { try? await host.deleteSession(nil) }
-        } else {
-            try? assistant.store?.deleteAll()
-        }
+        let host = assistant.host
+        Task { try? await host.deleteSession(nil) }
         newSession()
     }
 
     func recentSessions() async -> [SessionSummary] {
-        if let host = assistant.host { return (try? await host.recentSessions(limit: 50)) ?? [] }
-        return (try? assistant.store?.recentSessions(limit: 50)) ?? []
+        (try? await assistant.host.recentSessions(limit: 50)) ?? []
     }
 
-    /// Agent 被重新配置（换模型、改访问授权）：当前对话接到新的会话对象上。经 Host 时会话在 Host，不需要恢复。
+    /// Agent 被重新配置（换模型、改访问授权）：会话在 Hub，这里只停下正在生成的回答。
     func sessionDidChange() {
-        let history = Self.history(messages[...])
         cancelStreaming()
-        guard assistant.host == nil else { return }
-        Task { await assistant.session?.restore(history) }
     }
 
     // MARK: - Sending
@@ -235,7 +212,7 @@ final class ChatViewModel {
     func send(includeMemory: Bool = true) {
         let text = input.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, !isStreaming else { return }
-        guard let backend else {
+        guard let host else {
             errorBanner = assistant.setupMessage ?? String(localized: "还没有选择 Agent 模型。请在设置的「助手」中选择。")
             return
         }
@@ -251,27 +228,14 @@ final class ChatViewModel {
         handedOverFocus = nil
 
         let user = ChatItem(role: .user, content: text)
+        // 问题由 Hub 在发送时写进记录。
         messages.append(user)
-        // 经 Host 时问题由 Host 在发送时写进记录（与这里的时机相同）。
-        if case .local = backend {
-            try? assistant.store?.save(
-                DisplayMessage(id: user.id, role: .user, text: text, createdAt: user.createdAt),
-                in: currentSessionId, suggestedTitle: text
-            )
-        }
-        startTurn(text, backend: backend, options: options, rewindTo: nil)
+        startTurn(text, host: host, options: options, regenerate: false)
     }
 
-    /// 一轮回答由谁生成：进程内的会话，或 Host 的 `AssistantService`（开关 hostReadPath）。
-    private enum Backend {
-        case local(AssistantSession)
-        case host(HostAssistantSession)
-    }
-
-    private var backend: Backend? {
-        // 经 Host 时：Host 设置里的助手段说明不能用时（没选模型、云端没确认等）不发请求，与进程内一样给出说明。
-        if let host = assistant.host { return assistant.isReady ? .host(host) : nil }
-        return assistant.session.map { .local($0) }
+    /// Hub 的助手；Hub 设置里的助手段说明不能用时（没选模型、云端没确认等）为 nil：不发请求，给出说明。
+    private var host: HostAssistantSession? {
+        assistant.isReady ? assistant.host : nil
     }
 
     /// 最后一条消息是已完成的回答时，可以重新生成。
@@ -282,34 +246,23 @@ final class ChatViewModel {
 
     /// 撤回最后一条回答，把会话退回到那个问题之前，再问一次同样的问题。
     func regenerate() {
-        guard canRegenerate, let backend,
+        guard canRegenerate, let host,
               let userIndex = messages.lastIndex(where: { $0.role == .user })
         else { return }
-        let old = messages.removeLast()
-        // 经 Host 时由 Host 撤回最后一条回答（记录与会话状态都在那边）。
-        if case .local = backend { try? assistant.store?.deleteMessage(old.id) }
+        // 由 Hub 撤回最后一条回答（记录与会话状态都在那边）。
+        messages.removeLast()
         errorBanner = nil
         let text = messages[userIndex].content
         var options = AssistantSession.TurnOptions()
         options.focus = lastTurnFocus
         options.includeMemory = lastTurnIncludesMemory
-        startTurn(text, backend: backend, options: options, rewindTo: Self.history(messages[..<userIndex]))
+        startTurn(text, host: host, options: options, regenerate: true)
     }
 
-    private static func history(_ items: ArraySlice<ChatItem>) -> [DisplayMessage] {
-        items.filter { $0.role != .system && !$0.content.isEmpty }.map {
-            DisplayMessage(id: $0.id, role: $0.role == .user ? .user : .assistant, text: $0.content, sources: $0.sources, createdAt: $0.createdAt)
-        }
-    }
-
-    /// 生成一轮回答。`rewindTo` 不为 nil 时先把会话恢复到这段历史（重新生成）。
-    private func startTurn(
-        _ text: String, backend: Backend, options: AssistantSession.TurnOptions, rewindTo history: [DisplayMessage]?
-    ) {
-        // 发送时就记下会话：生成过程中用户新建对话，回答仍写回原来的会话。
+    /// 生成一轮回答。`regenerate` 时 Hub 先撤回最后一条回答、退回到那个问题之前再问一次。
+    private func startTurn(_ text: String, host: HostAssistantSession, options: AssistantSession.TurnOptions, regenerate: Bool) {
+        // 发送时就记下会话：生成过程中用户新建对话，回答仍写回原来的会话。回答由 Hub 在完整结束时写进记录。
         let sessionId = currentSessionId
-        // 经 Host 时回答由 Host 在完整结束时写进记录。
-        let store: ChatSessionStore? = if case .local = backend { assistant.store } else { nil }
 
         var reply = ChatItem(role: .assistant, content: "")
         reply.activity = String(localized: "正在检索记忆…")
@@ -318,15 +271,7 @@ final class ChatViewModel {
         isStreaming = true
 
         streamingTask = Task { [weak self] in
-            let events: AsyncThrowingStream<AssistantEvent, Error>
-            switch backend {
-            case .local(let session):
-                if let history { await session.restore(history) }
-                events = session.send(text, options: options)
-            case .host(let host):
-                // 重新生成：Host 撤回最后一条回答、退回到那个问题之前再问一次。
-                events = Self.events(host.send(session: sessionId, text: text, options: options, regenerate: history != nil))
-            }
+            let events = Self.events(host.send(session: sessionId, text: text, options: options, regenerate: regenerate))
             var finished: (text: String, sources: [MemorySource])?
             do {
                 for try await event in events {
@@ -353,14 +298,6 @@ final class ChatViewModel {
             }
             // 面板还开着的话，用户很可能接着问：为下一轮做准备。
             if finished != nil { _ = Task { await self.assistant.prepareSession(conversation: sessionId) } }
-            // 只有完整结束的回答才写入记录。
-            if let finished, !finished.text.isEmpty, !Task.isCancelled {
-                try? store?.save(
-                    DisplayMessage(id: replyId, role: .assistant, text: finished.text, sources: finished.sources),
-                    in: sessionId
-                )
-                try? store?.prune()
-            }
         }
     }
 
@@ -415,16 +352,10 @@ final class ChatViewModel {
         switch error {
         case let error as CloudError:
             return error.description
-        case ModelProviderError.modelNotInstalled:
-            return String(localized: "本地模型尚未下载，请在设置中下载或改选其他模型。")
-        case ModelProviderError.loadFailed:
-            return String(localized: "本地模型加载失败。")
-        case ModelProviderError.generationFailed:
-            return String(localized: "本地模型生成失败，请重试。")
         case AssistantError.busy:
             return String(localized: "上一条消息还在生成中。")
         case let error as HostCallError where error.code == .unavailable:
-            // 经 Host 时：Host 上的助手不可用（助手模型没有就绪、云端模型没有确认发送范围、模型调用失败）。
+            // Host 上的助手不可用（助手模型没有就绪、云端模型没有确认发送范围、模型调用失败）。
             return String(localized: "助手现在不可用：Amai Host 上的助手模型没有就绪。")
         case is HostTransportError:
             return String(localized: "连不上 Amai Host。")

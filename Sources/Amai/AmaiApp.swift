@@ -1,5 +1,4 @@
 import AmaiCore
-import AmaiInference
 import AmaiMemoryUI
 import AmaiPerception
 import SwiftUI
@@ -47,25 +46,13 @@ struct AmaiApp: App {
         .restorationBehavior(.disabled)
         .defaultLaunchBehavior(model.showsOnboarding ? .presented : .suppressed)
 
-        // 旧版数据的迁移（从 v0.2.1 及更早升级后的第一次启动）；完成前不记录、不生成记忆。
-        Window("升级 Amai", id: "upgrade") {
-            if let upgrade = model.upgrade {
-                UpgradeView(model: model, upgrade: upgrade)
-                    .followsInterfaceLanguage()
-            }
-        }
-        .windowResizability(.contentSize)
-        .restorationBehavior(.disabled)
-        .defaultLaunchBehavior(model.upgrade != nil ? .presented : .suppressed)
-
         Settings {
-            // 预览模式只显示模型页（只读磁盘上的安装状态；下载、改选与保存被禁用，不读写钥匙串）。
+            // 预览模式只显示模型页（改选与保存被禁用，不读写钥匙串）。
             Group {
                 if model.isMemoryPreview {
                     Form {
                         MemoryGenerationSection(model: model)
-                        MemoryModelSections(model: model, showsLocalModels: false)
-                        LocalModelSection(model: model)
+                        MemoryModelSections(model: model)
                     }
                     .formStyle(.grouped)
                     .frame(width: 620, height: 560)
@@ -78,8 +65,8 @@ struct AmaiApp: App {
     }
 
     private static func icon(for model: AppModel) -> MenuBarIcon.Kind {
-        // 引导与升级期间还没有开始记录：不是异常，显示"现在不记录"的图标。
-        if model.startupError == nil, model.showsOnboarding || model.upgrade != nil { return .paused }
+        // 引导期间还没有开始记录：不是异常，显示"现在不记录"的图标。
+        if model.startupError == nil, model.showsOnboarding { return .paused }
         if !model.issues.isEmpty { return .warning }
         switch model.status?.state {
         case .running: return .recording
@@ -91,21 +78,24 @@ struct AmaiApp: App {
 }
 
 /// 主窗口的内容：活动、记忆、屏幕记录三个页面，读主数据库。
-/// 主数据库还不可用时（旧版数据等待迁移、启动失败）只说明原因。
+/// 读不到时（v0.2 的数据还没迁移、启动失败）只说明原因。
 private struct MainWindowContent: View {
     let model: AppModel
 
     var body: some View {
         if model.isPreparingPreview {
             ProgressView().frame(minWidth: 760, minHeight: 520)
+        } else if model.needsLegacyMigration {
+            ContentUnavailableView {
+                Label("需要先迁移以前的记忆", systemImage: "arrow.triangle.2.circlepath")
+            } description: {
+                Text(AppModel.legacyDataMessage)
+            } actions: {
+                Button("打开下载页面") { model.updates.openReleasesPage() }
+            }
+            .frame(minWidth: 760, minHeight: 520)
         } else if let main = model.mainWindow {
             MainWindowView(model: main)
-        } else if model.upgrade != nil {
-            ContentUnavailableView(
-                "需要先完成升级", systemImage: "arrow.triangle.2.circlepath",
-                description: Text("Amai 要先把以前的记忆迁移到新的存储。请在菜单栏的 Amai 菜单里选择「继续升级…」。")
-            )
-            .frame(minWidth: 760, minHeight: 520)
         } else {
             ContentUnavailableView(
                 "Amai 无法启动", systemImage: "exclamationmark.triangle",
@@ -240,13 +230,6 @@ private struct MenuContent: View {
             Divider()
             Button("退出预览") { model.quit() }
                 .keyboardShortcut("q")
-        } else if model.upgrade != nil {
-            Text("Amai 需要先完成升级")
-            Divider()
-            Button("继续升级…") { showUpgrade() }
-            Divider()
-            Button("退出 Amai") { model.quit() }
-                .keyboardShortcut("q")
         } else if model.showsOnboarding {
             Text("Amai 尚未开始记录")
             Divider()
@@ -357,6 +340,7 @@ private struct MenuContent: View {
         case .openStatus: showSettings(tab: .status)
         case .revealConfig: model.revealConfig()
         case .relaunch: model.relaunch()
+        case .openDownloads: model.updates.openReleasesPage()
         }
     }
 
@@ -369,11 +353,6 @@ private struct MenuContent: View {
 
     private func showOnboarding() {
         openWindow(id: "onboarding")
-        NSApp.activate(ignoringOtherApps: true)
-    }
-
-    private func showUpgrade() {
-        openWindow(id: "upgrade")
         NSApp.activate(ignoringOtherApps: true)
     }
 

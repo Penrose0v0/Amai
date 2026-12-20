@@ -124,7 +124,6 @@ struct HostMCPForwardingTests {
         try FileManager.default.createDirectory(at: tokens, withIntermediateDirectories: true)
         try host.command(["mcp-token", "issue"], ["--client", client, "--out", tokens.appendingPathComponent("\(client).token").path])
         var environment = ProcessInfo.processInfo.environment.filter { !$0.key.hasPrefix("AMAI_") }
-        environment["AMAI_HOST_READ_PATH"] = "1"
         environment["AMAI_HOST_DATA_DIR"] = host.dataDirectory.path
         environment["AMAI_HOST_BIN"] = host.binary.path
         return (host, environment)
@@ -242,7 +241,6 @@ struct HostMCPForwardingTests {
 
         // 使用：外部客户端照旧用 `amai-mcp --client <名称>`，经 Host 读到授权范围内的工具。
         var environment = ProcessInfo.processInfo.environment.filter { !$0.key.hasPrefix("AMAI_") }
-        environment["AMAI_HOST_READ_PATH"] = "1"
         environment["AMAI_HOST_DATA_DIR"] = host.dataDirectory.path
         environment["AMAI_HOST_BIN"] = host.binary.path
         let binary = try #require(MCPTestSupport.amaiMCP)

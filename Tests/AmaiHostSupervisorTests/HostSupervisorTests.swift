@@ -14,8 +14,8 @@ struct ManagedHostLayoutTests {
         #expect(layout.dataDirectory.path == "/Users/someone/Library/Application Support/Amai/store")
         #expect(layout.hostSocketPath == "/Users/someone/Library/Application Support/Amai/store/host.sock")
         #expect(layout.mcpSocketPath == "/Users/someone/Library/Application Support/Amai/store/host-mcp.sock")
-        #expect(layout.inferenceSocketPath == "/Users/someone/Library/Application Support/Amai/store/inference.sock")
-        #expect(layout.inferenceTokenFile.path == "/Users/someone/Library/Application Support/Amai/host-run/inference.token")
+        #expect(layout.legacyInferenceSocketPath == "/Users/someone/Library/Application Support/Amai/store/inference.sock")
+        #expect(layout.legacyInferenceTokenFile.path == "/Users/someone/Library/Application Support/Amai/host-run/inference.token")
     }
 
     @Test func longHomesFallBackToAShortPerUserDirectory() {
@@ -23,7 +23,7 @@ struct ManagedHostLayoutTests {
         let layout = ManagedHostLayout(supportRoot: URL(fileURLWithPath: long), uid: 501)
         #expect(layout.dataDirectory.path == long + "/store")
         #expect(layout.socketDirectory.path.hasPrefix("/tmp/amai-501-"))
-        for path in [layout.hostSocketPath, layout.mcpSocketPath, layout.inferenceSocketPath] {
+        for path in [layout.hostSocketPath, layout.mcpSocketPath, layout.legacyInferenceSocketPath] {
             #expect(path.utf8.count <= ManagedHostLayout.socketPathLimit)
         }
         // 同一个数据目录总是同一个短目录（amai-mcp 与 App 各自推导出同一个位置）。
@@ -66,9 +66,9 @@ struct ManagedHostLayoutTests {
         #expect(official.dataDirectory.path == legacy + "/store")
         #expect(official.hostSocketPath == legacy + "/store/host.sock")
         #expect(official.mcpSocketPath == legacy + "/store/host-mcp.sock")
-        #expect(official.inferenceSocketPath == legacy + "/store/inference.sock")
+        #expect(official.legacyInferenceSocketPath == legacy + "/store/inference.sock")
         #expect(official.runDirectory.path == legacy + "/host-run")
-        #expect(official.inferenceTokenFile.path == legacy + "/host-run/inference.token")
+        #expect(official.legacyInferenceTokenFile.path == legacy + "/host-run/inference.token")
         #expect(official.hostConfigFile.path == legacy + "/host-run/host.toml")
         #expect(official.supervisorLockFile.path == legacy + "/host-run/supervisor.lock")
         #expect(official.logDirectory.path == legacy + "/logs")
@@ -76,12 +76,12 @@ struct ManagedHostLayoutTests {
         let dev = ManagedHostLayout(supportRoot: AmaiInstance.dev.supportRoot(in: support), uid: 501, instance: .dev)
         let devRoot = home + "/Library/Application Support/Amai-Dev/"
         let devPaths = [
-            dev.supportRoot.path + "/", dev.dataDirectory.path, dev.hostSocketPath, dev.mcpSocketPath, dev.inferenceSocketPath,
-            dev.runDirectory.path, dev.inferenceTokenFile.path, dev.hostConfigFile.path, dev.supervisorLockFile.path, dev.logDirectory.path,
+            dev.supportRoot.path + "/", dev.dataDirectory.path, dev.hostSocketPath, dev.mcpSocketPath, dev.legacyInferenceSocketPath,
+            dev.runDirectory.path, dev.legacyInferenceTokenFile.path, dev.hostConfigFile.path, dev.supervisorLockFile.path, dev.logDirectory.path,
         ]
         let officialPaths = [
-            official.supportRoot.path, official.dataDirectory.path, official.hostSocketPath, official.mcpSocketPath, official.inferenceSocketPath,
-            official.runDirectory.path, official.inferenceTokenFile.path, official.hostConfigFile.path, official.supervisorLockFile.path,
+            official.supportRoot.path, official.dataDirectory.path, official.hostSocketPath, official.mcpSocketPath, official.legacyInferenceSocketPath,
+            official.runDirectory.path, official.legacyInferenceTokenFile.path, official.hostConfigFile.path, official.supervisorLockFile.path,
             official.logDirectory.path,
         ]
         for path in devPaths {
@@ -151,9 +151,9 @@ struct HostSupervisorTests {
         return script
     }
 
-    static func configuration(_ root: URL, host: URL, inference: URL? = nil) -> HostSupervisor.Configuration {
+    static func configuration(_ root: URL, host: URL) -> HostSupervisor.Configuration {
         var configuration = HostSupervisor.Configuration(
-            layout: ManagedHostLayout(supportRoot: root), executables: .init(host: host, inference: inference),
+            layout: ManagedHostLayout(supportRoot: root), executables: .init(host: host),
             swiftRoot: root, memoryDirectory: root.appendingPathComponent("memory"), clientVersion: "test"
         )
         configuration.restart.delays = [0.05, 0.1, 0.2]
@@ -233,6 +233,46 @@ struct HostSupervisorTests {
         #expect(await supervisor.phase == .failed(.rejected(2)))
     }
 
+    /// v0.2 的数据还没迁移：接管以退出码 4 拒绝，不重试、不启动 serve（数据没有任何改动，由 Host 的接管测试保证）。
+    @Test func unmigratedLegacyDataIsReportedAndServeNeverStarts() async throws {
+        let root = Self.root()
+        let host = try Self.fakeHost(root, serve: "exit 0", adoption: #"echo '{"error":"adopt: data from Amai v0.2.x has not been migrated"}'; exit 4"#)
+        let supervisor = HostSupervisor(configuration: Self.configuration(root, host: host))
+        await supervisor.start()
+        #expect(await supervisor.phase == .failed(.legacyData))
+        #expect(!FileManager.default.fileExists(atPath: root.appendingPathComponent("calls").path))
+    }
+
+    /// 从带内置推理的版本升级上来：上一次运行留下的推理服务进程被结束，它的 socket、令牌与日志被删掉。
+    @Test func leftoversOfTheRemovedInferenceServiceAreCleanedUp() async throws {
+        let root = Self.root()
+        let host = try Self.fakeHost(root, serve: "exit 2")
+        let inference = root.appendingPathComponent("amai-inference")
+        try FileManager.default.copyItem(at: URL(fileURLWithPath: "/bin/sleep"), to: inference)
+        let orphan = Process()
+        orphan.executableURL = inference
+        orphan.arguments = ["30"]
+        try orphan.run()
+        let layout = ManagedHostLayout(supportRoot: root)
+        try FileManager.default.createDirectory(at: layout.runDirectory, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: layout.logDirectory, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: layout.dataDirectory, withIntermediateDirectories: true)
+        try Data("\(orphan.processIdentifier)\n".utf8).write(to: layout.runDirectory.appendingPathComponent("inference.pid"))
+        try Data("token".utf8).write(to: layout.legacyInferenceTokenFile)
+        try Data("log".utf8).write(to: layout.logDirectory.appendingPathComponent("inference.log"))
+        try Data().write(to: URL(fileURLWithPath: layout.legacyInferenceSocketPath))
+        let supervisor = HostSupervisor(configuration: Self.configuration(root, host: host))
+        await supervisor.start()
+        await Self.wait { !orphan.isRunning }
+        #expect(!orphan.isRunning)
+        await Self.wait { if case .failed = supervisor.phaseSnapshot() { true } else { false } }
+        #expect(!FileManager.default.fileExists(atPath: layout.legacyInferenceTokenFile.path))
+        #expect(!FileManager.default.fileExists(atPath: layout.legacyInferenceSocketPath))
+        #expect(!FileManager.default.fileExists(atPath: layout.logDirectory.appendingPathComponent("inference.log").path))
+        #expect(!FileManager.default.fileExists(atPath: layout.runDirectory.appendingPathComponent("inference.pid").path))
+        await supervisor.stop(timeout: 2)
+    }
+
     @Test func adoptionFailureIsReportedAndServeNeverStarts() async throws {
         let root = Self.root()
         let host = try Self.fakeHost(root, serve: "exit 0", adoption: #"echo '{"error":"adopt: integrity check failed"}'; exit 1"#)
@@ -270,7 +310,7 @@ struct HostSupervisorTests {
         orphan.executableURL = host
         orphan.arguments = ["30"]
         try orphan.run()
-        // 另一个不相干的进程，pid 写进推理服务的 pid 文件：路径不是包里的程序，不能被杀。
+        // 另一个不相干的进程，pid 写进旧版推理服务的 pid 文件：路径不是包里的程序，不能被杀。
         let stranger = Process()
         stranger.executableURL = URL(fileURLWithPath: "/bin/sleep")
         stranger.arguments = ["30"]
@@ -280,9 +320,7 @@ struct HostSupervisorTests {
         try FileManager.default.createDirectory(at: layout.runDirectory, withIntermediateDirectories: true)
         try Data("\(orphan.processIdentifier)\n".utf8).write(to: layout.runDirectory.appendingPathComponent("host.pid"))
         try Data("\(stranger.processIdentifier)\n".utf8).write(to: layout.runDirectory.appendingPathComponent("inference.pid"))
-        let inference = root.appendingPathComponent("amai-inference")
-        try FileManager.default.copyItem(at: URL(fileURLWithPath: "/bin/sleep"), to: inference)
-        var configuration = Self.configuration(root, host: host, inference: inference)
+        var configuration = Self.configuration(root, host: host)
         configuration.restart.delays = [60]
         let supervisor = HostSupervisor(configuration: configuration)
         await supervisor.start()

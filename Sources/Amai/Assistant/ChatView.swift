@@ -143,7 +143,7 @@ struct ChatView: View {
                 .foregroundStyle(.secondary)
                 .help(viewModel.sendsDataOffDevice
                       ? String(localized: "云端模型：对话内容、屏幕上下文和检索到的记忆会发送给该服务。")
-                      : String(localized: "本地模型：内容不离开这台 Mac。"))
+                      : String(localized: "本机的模型服务：内容不离开这台 Mac。"))
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

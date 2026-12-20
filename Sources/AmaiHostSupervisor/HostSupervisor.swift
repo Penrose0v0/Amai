@@ -3,13 +3,14 @@ import Darwin
 import Foundation
 import Security
 
-/// 一体形态下 App 对 `amai-host` 与 `amai-inference` 的启动与监管（docs/host-client-architecture.md §5.10、§8.3 阶段 5）。
+/// 一体形态下 App 对 `amai-host`（Hub）的启动与监管（docs/host-client-architecture.md §5.10、§8.3 阶段 5）。
+/// 内置的推理服务（`amai-inference`）已经移除：模型都是外部服务，由 Hub 直接调用（docs/project-structure-plan.md §5）。
 ///
 /// 方式是**子进程**（不是 SMAppService 的 LaunchAgent），理由见 docs/host-client-architecture.md §8.8：崩溃重启的退避与界面状态
 /// 由 App 掌握；退出 App 即停止全部后台处理（与 v0.3 的单进程行为一致）；日志与资源归属在 Amai 名下；不在用户的 launchd 域里
 /// 登记任何东西，隔离实例可以完整验证。Host 与 Client 仍是独立的程序，只经契约通信（ADR-0019）；独立形态由 Homebrew 登记 LaunchAgent。
 ///
-/// 启动顺序：清理上一次 App 异常退出留下的子进程 → 推理服务（有的话）→ `amai-host adoption run`（接管 Swift 的主数据库；
+/// 启动顺序：清理上一次 App 异常退出留下的子进程（以及上一版本的推理服务留下的进程与文件）→ `amai-host adoption run`（接管 Swift 的主数据库；
 /// 已经接管过时立即返回；上一次中途被杀时先恢复再接管）→ `amai-host serve` → `Hello` 握手（协议版本兼容才算就绪）。
 /// 意外退出按退避重启（Host 每次重启都先走一遍 adoption run，它在已接管时什么都不做）。
 public actor HostSupervisor {
@@ -21,7 +22,7 @@ public actor HostSupervisor {
         case running(HostHandshake)
         /// Host 意外退出，第 attempt 次重启在 delay 秒之后。
         case restarting(attempt: Int, delay: TimeInterval, reason: String)
-        /// 不再自动重试：程序不在包里、接管失败、版本不兼容、启动配置被拒绝。
+        /// 不再自动重试：程序不在包里、接管失败、有没迁移的 v0.2 数据、版本不兼容、启动配置被拒绝。
         case failed(Failure)
         case stopped
     }
@@ -32,6 +33,8 @@ public actor HostSupervisor {
         case adoption(String)
         /// 数据库正被其他进程使用（另一个 Amai、进程内模式的 amai-mcp）。
         case databaseInUse
+        /// 有 Amai v0.2.x 的旧数据还没迁移（`adoption run` 退出码 4）：要先装 v0.3.x 在应用内迁移。什么都没有改动。
+        case legacyData
         case incompatible(HostHandshake)
         /// serve 以用法或配置错误（退出码 2）连续退出。
         case rejected(Int32)
@@ -39,21 +42,17 @@ public actor HostSupervisor {
 
     public struct Executables: Sendable, Equatable {
         public var host: URL
-        public var inference: URL?
-        public init(host: URL, inference: URL?) {
+        public init(host: URL) {
             self.host = host
-            self.inference = inference
         }
 
-        /// 包里的两个程序（`Contents/MacOS`，与 App 同一个版本）。推理服务不在包里（开发构建）时为 nil。
+        /// 包里的 Hub（`Contents/MacOS`，与 App 同一个版本）。
         public static func bundled(in bundle: Bundle = .main) -> Executables {
-            let dir = bundle.bundleURL.appendingPathComponent("Contents/MacOS", isDirectory: true)
-            let inference = dir.appendingPathComponent("amai-inference")
-            return Executables(
-                host: dir.appendingPathComponent("amai-host"),
-                inference: FileManager.default.isExecutableFile(atPath: inference.path) ? inference : nil
-            )
+            Executables(host: bundle.bundleURL.appendingPathComponent("Contents/MacOS/amai-host"))
         }
+
+        /// 上一版本的包里的推理服务（与 Hub 同目录）：升级之后它可能还在运行，只用来识别并结束它。
+        var legacyInference: URL { host.deletingLastPathComponent().appendingPathComponent("amai-inference") }
     }
 
     public struct Configuration: Sendable {
@@ -71,7 +70,7 @@ public actor HostSupervisor {
         /// Host 在系统钥匙串里的服务名前缀（`AMAI_HOST_KEYRING_PREFIX`）。nil 时用 Host 的缺省 `com.amai.host`（正式安装）；
         /// 开发变体传 `com.amai.host.dev`（`AmaiInstance.hostKeyringPrefix`），不读写正式安装的 Host 凭据。
         public var hostKeyringPrefix: String?
-        /// 子进程的环境（缺省：本进程的环境，去掉 AMAI_HOST_* 与 AMAI_INFERENCE_*）。
+        /// 子进程的环境（缺省：本进程的环境，去掉 AMAI_HOST_*）。
         public var environment: [String: String]
         /// 本次进程不运行记忆生成（`serve --memory-generation=off`；验证用）。
         public var memoryGenerationOff = false
@@ -85,7 +84,7 @@ public actor HostSupervisor {
             self.swiftRoot = swiftRoot
             self.memoryDirectory = memoryDirectory
             self.clientVersion = clientVersion
-            environment = ProcessInfo.processInfo.environment.filter { !$0.key.hasPrefix("AMAI_HOST_") && !$0.key.hasPrefix("AMAI_INFERENCE_") }
+            environment = ProcessInfo.processInfo.environment.filter { !$0.key.hasPrefix("AMAI_HOST_") }
         }
     }
 
@@ -96,13 +95,10 @@ public actor HostSupervisor {
 
     private let onPhase: @Sendable (Phase) -> Void
     private var host: Child?
-    private var inference: Child?
     private var hostAttempts = 0
-    private var inferenceAttempts = 0
     private var rejectedExits = 0
     private var stopping = false
     private var restartTask: Task<Void, Never>?
-    private var inferenceRestartTask: Task<Void, Never>?
     private var readinessTask: Task<Void, Never>?
     /// 给同步的收尾（`terminateNow`）用：当前子进程的进程号。
     private let pids = PIDBox()
@@ -141,9 +137,7 @@ public actor HostSupervisor {
         }
         acquireSupervisorLock()
         await reapOrphans()
-        if configuration.executables.inference != nil {
-            startInference()
-        }
+        removeLegacyInferenceFiles()
         await startHost()
     }
 
@@ -151,9 +145,8 @@ public actor HostSupervisor {
     public func stop(timeout: TimeInterval = 25) async {
         stopping = true
         restartTask?.cancel()
-        inferenceRestartTask?.cancel()
         readinessTask?.cancel()
-        let children = [host, inference].compactMap { $0 }
+        let children = [host].compactMap { $0 }
         for child in children where child.process.isRunning { child.process.terminate() }
         let deadline = Date().addingTimeInterval(timeout)
         while children.contains(where: { $0.process.isRunning }), Date() < deadline {
@@ -161,11 +154,10 @@ public actor HostSupervisor {
         }
         for child in children where child.process.isRunning { kill(child.process.processIdentifier, SIGKILL) }
         host = nil
-        inference = nil
         pids.clear()
         removePIDFiles()
         releaseSupervisorLock()
-        // /tmp 下的短 socket 目录：Host 与推理服务退出时删掉了各自的 socket，空了就不留。
+        // /tmp 下的短 socket 目录：Host 退出时删掉了自己的 socket，空了就不留。
         if configuration.layout.socketDirectory.path.hasPrefix("/tmp/") {
             rmdir(configuration.layout.socketDirectory.path)
         }
@@ -175,49 +167,6 @@ public actor HostSupervisor {
     /// App 正在被终止、来不及异步收尾时（willTerminate）：给子进程发 SIGTERM，不等待。
     public nonisolated func terminateNow() {
         for pid in pids.all() { kill(pid, SIGTERM) }
-    }
-
-    // MARK: 推理服务
-
-    private func startInference() {
-        guard !stopping, let executable = configuration.executables.inference else { return }
-        let layout = configuration.layout
-        do {
-            try Self.writeToken(to: layout.inferenceTokenFile)
-            unlink(layout.inferenceSocketPath)
-            let child = try Child.launch(
-                executable: executable,
-                arguments: ["--socket", layout.inferenceSocketPath, "--token-file", layout.inferenceTokenFile.path],
-                environment: configuration.environment,
-                log: layout.logDirectory.appendingPathComponent("inference.log"),
-                pidFile: layout.runDirectory.appendingPathComponent("inference.pid")
-            ) { [weak self] status, reason in
-                Task { await self?.inferenceExited(status: status, reason: reason) }
-            }
-            inference = child
-            pids.set(.inference, child.process.processIdentifier)
-        } catch {
-            scheduleInferenceRestart()
-        }
-    }
-
-    private func inferenceExited(status: Int32, reason: Process.TerminationReason) {
-        guard let child = inference else { return }
-        inference = nil
-        pids.set(.inference, nil)
-        guard !stopping else { return }
-        if Date().timeIntervalSince(child.startedAt) >= configuration.restart.stableAfter { inferenceAttempts = 0 }
-        scheduleInferenceRestart()
-    }
-
-    private func scheduleInferenceRestart() {
-        inferenceAttempts += 1
-        let delay = configuration.restart.delay(forAttempt: inferenceAttempts)
-        inferenceRestartTask = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(delay))
-            guard !Task.isCancelled else { return }
-            await self?.startInference()
-        }
     }
 
     // MARK: Host
@@ -235,6 +184,9 @@ public actor HostSupervisor {
         case .inUse:
             phase = .failed(.databaseInUse)
             return
+        case .legacyData:
+            phase = .failed(.legacyData)
+            return
         case .failed(let detail):
             phase = .failed(.adoption(detail))
             return
@@ -250,10 +202,6 @@ public actor HostSupervisor {
         if configuration.memoryGenerationOff { arguments.append("--memory-generation=off") }
         if configuration.exitWithParent { arguments.append("--exit-with-parent") }
         var environment = configuration.environment
-        if configuration.executables.inference != nil {
-            environment["AMAI_HOST_INFERENCE"] = "unix:" + layout.inferenceSocketPath
-            environment["AMAI_HOST_INFERENCE_TOKEN_FILE"] = layout.inferenceTokenFile.path
-        }
         if configuration.secretsInFile { environment["AMAI_HOST_SECRETS"] = "file" }
         if let prefix = configuration.hostKeyringPrefix { environment["AMAI_HOST_KEYRING_PREFIX"] = prefix }
         do {
@@ -346,7 +294,7 @@ public actor HostSupervisor {
 
     // MARK: 接管
 
-    enum AdoptionResult: Equatable { case ok, inUse, failed(String) }
+    enum AdoptionResult: Equatable { case ok, inUse, legacyData, failed(String) }
 
     /// `amai-host adoption run --json`。数据库正被别人使用时（App 自己刚关上数据库、还没放开）稍等重试几次。
     private func runAdoption() async -> AdoptionResult {
@@ -369,6 +317,8 @@ public actor HostSupervisor {
                 // 锁在别人手里：按需启动的 Host 就让它退出，再试。
                 await retireOnDemandHost()
                 continue
+            case .success(let output) where output.status == Self.legacyDataExitStatus:
+                return .legacyData
             case .success(let output):
                 let message = (try? JSONSerialization.jsonObject(with: output.stdout) as? [String: Any])?["error"] as? String
                     ?? "exit \(output.status)"
@@ -416,6 +366,8 @@ public actor HostSupervisor {
 
     /// `amai-host serve` 与 `adoption` 拿不到数据目录的锁（`<数据目录>/host.lock` 的 flock）时的退出码。
     static let lockHeldExitStatus: Int32 = 3
+    /// `amai-host adoption run` 发现没迁移的 v0.2.x 数据、拒绝接管时的退出码（host/cmd/amai-host 的 exitLegacyData）。
+    static let legacyDataExitStatus: Int32 = 4
 
     private func acquireSupervisorLock() {
         guard supervisorLock < 0 else { return }
@@ -478,16 +430,16 @@ public actor HostSupervisor {
     // MARK: 上一次留下的进程
 
     /// App 被强制退出（或崩溃）时子进程留了下来：按 pid 文件找到它们，确认是这个包里的程序之后结束掉，再重新启动。
+    /// 上一版本的推理服务（`inference.pid`）也一样：升级换掉了包，它的可执行文件路径仍是包里原来的位置。
     private func reapOrphans() async {
         let layout = configuration.layout
-        let candidates: [(URL, URL?)] = [
+        let candidates: [(URL, URL)] = [
             (layout.runDirectory.appendingPathComponent("host.pid"), configuration.executables.host),
-            (layout.runDirectory.appendingPathComponent("inference.pid"), configuration.executables.inference),
+            (layout.runDirectory.appendingPathComponent("inference.pid"), configuration.executables.legacyInference),
         ]
         for (pidFile, executable) in candidates {
             defer { try? FileManager.default.removeItem(at: pidFile) }
-            guard let executable,
-                  let text = try? String(contentsOf: pidFile, encoding: .utf8),
+            guard let text = try? String(contentsOf: pidFile, encoding: .utf8),
                   let pid = pid_t(text.trimmingCharacters(in: .whitespacesAndNewlines)), pid > 1,
                   Self.executablePath(of: pid) == executable.resolvingSymlinksInPath().path
             else { continue }
@@ -508,24 +460,16 @@ public actor HostSupervisor {
     }
 
     private func removePIDFiles() {
-        for name in ["host.pid", "inference.pid"] {
-            try? FileManager.default.removeItem(at: configuration.layout.runDirectory.appendingPathComponent(name))
-        }
+        try? FileManager.default.removeItem(at: configuration.layout.runDirectory.appendingPathComponent("host.pid"))
     }
 
-    /// 推理服务的令牌：每次启动重新生成，只有当前用户可读（amai-inference 拒绝权限更宽的文件）。
-    static func writeToken(to url: URL) throws {
-        var bytes = [UInt8](repeating: 0, count: 32)
-        guard SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes) == errSecSuccess else { throw POSIXError(.EIO) }
-        let token = bytes.map { String(format: "%02x", $0) }.joined()
-        let temporary = url.deletingLastPathComponent().appendingPathComponent(".\(url.lastPathComponent).\(UUID().uuidString)")
-        guard FileManager.default.createFile(atPath: temporary.path, contents: Data(token.utf8), attributes: [.posixPermissions: 0o600]) else {
-            throw POSIXError(.EIO)
-        }
-        guard rename(temporary.path, url.path) == 0 else {
-            unlink(temporary.path)
-            throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
-        }
+    /// 上一版本的推理服务留下的 socket、令牌与日志（进程已在 `reapOrphans` 里结束）。Hugging Face 缓存里下载过的模型不碰：
+    /// 那是用户的文件，可能也给别的程序用。
+    private func removeLegacyInferenceFiles() {
+        let layout = configuration.layout
+        unlink(layout.legacyInferenceSocketPath)
+        try? FileManager.default.removeItem(at: layout.legacyInferenceTokenFile)
+        try? FileManager.default.removeItem(at: layout.logDirectory.appendingPathComponent("inference.log"))
     }
 }
 
@@ -602,7 +546,7 @@ final class DataBox: @unchecked Sendable {
 }
 
 final class PIDBox: @unchecked Sendable {
-    enum Slot { case host, inference }
+    enum Slot { case host }
     private let lock = NSLock()
     private var values: [Slot: pid_t] = [:]
     func set(_ slot: Slot, _ pid: pid_t?) { lock.withLock { values[slot] = pid } }

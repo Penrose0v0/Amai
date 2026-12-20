@@ -4,13 +4,13 @@ import ApplicationServices
 import Observation
 import SwiftUI
 
-/// 首次启动引导：语言 → 会记录什么、数据去向 → 权限 → 记忆模型 → 助手 → 开始记录。
+/// 首次启动引导：语言 → 会记录什么、数据去向 → 权限 → 记忆模型 → 助手与检索 → 开始记录。
 ///
 /// - 引导完成前不采集任何内容；最后一页点"开始记录"才开始。
 /// - 在第一页选择界面语言后立即生效，引导与其他窗口一起换成新语言。
 /// - 权限页有两项：屏幕录制（必需）与辅助功能（可选，没有它也能记录）。新授予的屏幕录制权限要重启 Amai 才生效，
 ///   需要时在完成时自动重启。
-/// - 记忆模型页的四种来源平等列出，不预选；用户可以选一个并应用，也可以"稍后设置"——那样只保存屏幕记录、不生成记忆。
+/// - 记忆模型页的三种来源平等列出，不预选；用户可以选一个并应用，也可以"稍后设置"——那样只保存屏幕记录、不生成记忆。
 @MainActor
 @Observable
 final class OnboardingState {
@@ -228,7 +228,7 @@ private struct PrivacyPage: View {
                 InfoRow("rectangle.on.rectangle", "屏幕", "每 \(Int(model.perceptionConfiguration.screen.interval)) 秒看一次屏幕上的窗口，记下应用名、窗口标题和窗口里的文字，并保存一张涂掉敏感内容的画面。文字默认一直保留，画面默认保留 30 天。没有涂掉的原始画面只在临时缓冲里保留最多 \(Int(model.perceptionConfiguration.spool.maxAge / 3600)) 小时，用来补做文字识别。")
                 InfoRow("lock", "不会记录", "输入密码时、密码管理器等被排除的应用、浏览器的无痕窗口，以及暂停期间。识别出的密码、密钥等凭据在保存前被涂掉。")
                 InfoRow("brain", "记忆", "Amai 用你在后面选的模型，把屏幕记录整理成活动记录和长期记忆。你可以在主窗口查看、修改、删除，也会导出一份 Markdown。")
-                InfoRow("icloud", "数据去向", "屏幕记录与记忆都保存在本机。只有当你选择云端模型时，生成记忆所需的屏幕文字才会发送给你选的服务；密码、密钥和密码管理器里的内容不会发送。选择本地模型时，没有内容离开这台 Mac。")
+                InfoRow("icloud", "数据去向", "屏幕记录与记忆都保存在本机。只有当你选择云端模型时，生成记忆所需的屏幕文字才会发送给你选的服务；密码、密钥和密码管理器里的内容不会发送。选择在这台 Mac 上运行的模型服务时，没有内容离开这台 Mac。")
             }
             Spacer()
         }
@@ -332,19 +332,21 @@ private struct MemoryModelPage: View {
     }
 }
 
-/// 助手：选择 Agent 模型，并为每个范围选择等级上限（与外部 Agent 同一套授权）。可以不选直接下一步，助手保持不可用，之后在设置里再选。
+/// 助手：选择 Agent 模型，并为每个范围选择等级上限（与外部 Agent 同一套授权）；检索用的向量服务。
+/// 都可以不选直接下一步：助手保持不可用，检索只按关键词，之后在设置里再选。
 private struct AssistantPage: View {
     let model: AppModel
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            PageHeader(title: "设置助手（可选）", subtitle: "助手可以回答关于你过去活动的问题，也可以对任意应用里选中的文字做翻译、润色和解释。选一个模型，再为记忆的各个主题、活动记录和屏幕历史选择助手最多能读到哪个隐私等级，点「保存并应用」。展开「各主题的等级示例」可以看到每个等级大致包含什么。不想现在决定可以直接下一步，之后在设置的「助手」里选择。")
+            PageHeader(title: "设置助手（可选）", subtitle: "助手可以回答关于你过去活动的问题，也可以对任意应用里选中的文字做翻译、润色和解释。选一个模型，再为记忆的各个主题、活动记录和屏幕历史选择助手最多能读到哪个隐私等级，点「保存并应用」。展开「各主题的等级示例」可以看到每个等级大致包含什么。检索用的向量服务也是可选的。不想现在决定可以直接下一步，之后在设置的「助手」里选择。")
             Form {
                 // 隔离预览也显示（只能看，保存会提示预览模式不能修改设置），供 `--onboarding-tour` 截图检查排版。
                 if model.assistant == nil, !model.isMemoryPreview {
                     Section { Text("现在无法设置助手，可以稍后在设置的「助手」里选择。").foregroundStyle(.secondary) }
                 } else {
                     AssistantModelSections(model: model)
+                    EmbeddingSettingsSection(model: model)
                 }
             }
             .formStyle(.grouped)

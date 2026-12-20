@@ -1,19 +1,17 @@
 import AmaiCloud
 import SwiftUI
 
-/// 「记忆模型」（ADR-0004 / ADR-0005）：本地模型、API Key、ChatGPT 订阅、Claude 订阅四种来源，平等列出。
-/// 设置的模型页、首次使用引导与升级窗口共用。
+/// 「记忆模型」（ADR-0004 / ADR-0005）：API Key 或模型服务（Anthropic、OpenAI 兼容接口，包括本机的 Ollama、llama.cpp 等）、
+/// ChatGPT 订阅、Claude 订阅三种来源，平等列出。设置的模型页与首次使用引导共用。设置与账户都在 Hub 上。
 ///
-/// 只显示当前选中来源的配置。保存云端来源时，如果还没有对这个模型确认过发送范围，先说明会发送哪些数据、发往哪里；
-/// 确认与保存是同一步（ADR-0015：云端模型只有确认之后才有读取主数据库的授权）。
+/// 只显示当前选中来源的配置。保存会发出这台 Mac 的来源时，如果还没有对这个模型确认过发送范围，先说明会发送哪些数据、发往哪里；
+/// 确认与保存是同一步（ADR-0015：云端模型只有确认之后才有读取主数据库的授权）。接口地址在本机时不需要确认（D9）。
 struct MemoryModelSections: View {
     let model: AppModel
     /// 不预选来源（首次使用引导）：用户选定并成功应用后才回调 `onApplied`。
     var requiresChoice = false
-    /// 应用时同时开启记忆生成（引导与升级流程：选好模型就是要用它生成记忆）。设置页里开关单独控制。
+    /// 应用时同时开启记忆生成（引导：选好模型就是要用它生成记忆）。设置页里开关单独控制。
     var enablesGeneration = false
-    /// 来源选「本地模型」时是否在这里列出本地模型。设置的模型页另有常驻的本地模型列表（助手也用它下载模型），传 false。
-    var showsLocalModels = true
     var onApplied: () -> Void = {}
 
     @State private var draft = ConsolidationModelConfiguration.default
@@ -39,10 +37,10 @@ struct MemoryModelSections: View {
         Group {
             Section {
                 Picker("来源", selection: modeSelection) {
-                    if requiresChoice && !chosen {
+                    if needsChoice {
                         Text("请选择").tag(ConsolidationModelConfiguration.Mode?.none)
                     }
-                    ForEach(ConsolidationModelConfiguration.Mode.allCases, id: \.self) { Text($0.title).tag(Optional($0)) }
+                    ForEach(ConsolidationModelConfiguration.Mode.selectable, id: \.self) { Text($0.title).tag(Optional($0)) }
                 }
             } header: {
                 Text("记忆模型")
@@ -50,7 +48,7 @@ struct MemoryModelSections: View {
                 Text("Amai 用这个模型把屏幕记录整理成活动记录与长期记忆，并给内容划分隐私等级。屏幕记录本身不经过模型，没有选模型时也照常保存。")
             }
 
-            if !requiresChoice || chosen {
+            if !needsChoice {
                 modeSections
             }
         }
@@ -76,7 +74,7 @@ struct MemoryModelSections: View {
 
     private var modeSelection: Binding<ConsolidationModelConfiguration.Mode?> {
         Binding(
-            get: { requiresChoice && !chosen ? nil : draft.mode },
+            get: { needsChoice ? nil : draft.mode },
             set: { mode in
                 guard let mode else { return }
                 chosen = true
@@ -85,12 +83,16 @@ struct MemoryModelSections: View {
         )
     }
 
+    /// 还没有选来源：引导里总是先选；设置页里是 Hub 上还没有配置记忆模型。
+    private var needsChoice: Bool {
+        !chosen && (requiresChoice || model.consolidationModel == nil)
+    }
+
     @ViewBuilder
     private var modeSections: some View {
         Group {
             switch draft.mode {
-            case .local:
-                if showsLocalModels { LocalModelSection(model: model) }
+            case .local: EmptyView()
             case .apiKey: apiKeySections
             case .chatgptPlan: chatGPTSections
             case .claudeCode: claudeSections
@@ -106,21 +108,17 @@ struct MemoryModelSections: View {
                 }
                 HStack {
                     Spacer()
-                    if draft.mode.isCloud {
-                        Button("测试连接") { test() }.disabled(busy || signingIn)
-                    }
+                    Button("测试连接") { test() }.disabled(busy || signingIn)
                     Button("保存并应用") { save() }
                         .keyboardShortcut(.defaultAction)
                         .disabled(busy || signingIn)
                 }
             } footer: {
-                if draft.mode.isCloud {
+                if draft.sendsDataOffDevice {
                     Text("生成记忆时，屏幕上的文字、窗口标题与应用名，以及已有的活动记录与记忆，会发送给 \(draft.serviceName)。密码、密钥与密码管理器里的内容不会发送。")
                         .help(Self.privacyNote(draft))
                 } else {
-                    Text(showsLocalModels
-                         ? "使用上面选定的本地模型。所有内容都在这台 Mac 上处理，不会发送到任何服务。"
-                         : "使用下面「本地模型」里选定的模型。所有内容都在这台 Mac 上处理，不会发送到任何服务。")
+                    Text("接口地址在这台 Mac 上：所有内容都在本机处理，不会发送到其他服务。")
                 }
             }
         }
@@ -170,10 +168,10 @@ struct MemoryModelSections: View {
         } header: {
             Text("API Key")
         } footer: {
-            if model.hostReadPath != nil {
-                Text("保存在 Amai Host 的凭据存储中，不留在这台 Mac 上。")
+            if draft.apiKeyOptional {
+                Text("这个接口地址可以不填 API Key（本机的 Ollama、llama.cpp 等通常不需要）；服务要求时再填。保存在 Amai Hub 的凭据存储中。")
             } else {
-                Text("保存在 macOS 钥匙串中。")
+                Text("保存在 Amai Hub 的凭据存储中。")
             }
         }
     }
@@ -321,13 +319,13 @@ struct MemoryModelSections: View {
         String(localized: """
         生成记忆时，Amai 会让 \(config.serviceName) 的模型检索并读取这台 Mac 上保存的屏幕记录：屏幕上的文字、窗口标题与应用名，以及已有的活动记录与记忆，都可能发送给它。
         不会发送：密码、密钥、令牌等凭据，以及密码管理器里的内容。截图只有在「隐私」里允许把图像发给云端模型时才会发送。
-        数据按该服务的数据政策处理。云端调用失败时不会改用其他模型，稍后自动重试。随时可以在设置里改回本地模型或关闭记忆生成。
+        数据按该服务的数据政策处理。云端调用失败时不会改用其他模型，稍后自动重试。随时可以在设置里换成本机的模型服务或关闭记忆生成。
         """)
     }
 
     // MARK: - Actions
 
-    /// 隔离预览里检查各个来源的页面用：`-preview-model-source local|apiKey|chatgptPlan|claudeCode` 直接选中一个来源，
+    /// 隔离预览里检查各个来源的页面用：`-preview-model-source apiKey|chatgptPlan|claudeCode` 直接选中一个来源，
     /// `-preview-claude ok|loggedOut|missing` 给出 Claude Code 的检测结果（预览不启动任何外部程序、不读钥匙串）。
     /// 用 `-键 值` 的写法（进程的参数域）：不带连字符的裸参数会被 AppKit 当成要打开的文件，窗口就不出现了。
     private static func previewArgument(_ name: String) -> String? {
@@ -335,7 +333,7 @@ struct MemoryModelSections: View {
     }
 
     private func load() {
-        draft = model.consolidationModel
+        draft = model.consolidationModel ?? .default
         if model.isMemoryPreview, let mode = Self.previewArgument("preview-model-source").flatMap(ConsolidationModelConfiguration.Mode.init(rawValue:)) {
             chosen = true
             draft.mode = mode
@@ -360,7 +358,7 @@ struct MemoryModelSections: View {
         }
     }
 
-    /// 已保存的 Key 的掩码（预览模式不读钥匙串；开关 hostReadPath 打开时读 Host 的凭据存储）。
+    /// 已保存的 Key 的掩码（Hub 的凭据存储；预览模式不读）。
     private func refreshStoredKeys() {
         Task { storedKeys = await model.storedAPIKeys() }
     }
@@ -373,13 +371,8 @@ struct MemoryModelSections: View {
                 try await model.saveAPIKey(key, for: provider)
                 keyInput = ""
                 storedKeys = await model.storedAPIKeys()
-                message = model.hostReadPath != nil
-                    ? String(localized: "\(provider.displayName) API Key 已保存到 Amai Host")
-                    : String(localized: "\(provider.displayName) API Key 已保存到钥匙串")
-                // 本机：重新同步引擎授权。经 Host 时 Host 换了凭据会自己重建模型。
-                if model.hostReadPath == nil, model.consolidationModel.mode == .apiKey {
-                    _ = await model.applyConsolidationModel(model.consolidationModel)
-                }
+                // Hub 换了凭据会自己重建模型。
+                message = String(localized: "\(provider.displayName) API Key 已保存到 Amai Hub")
             } catch {
                 message = String(localized: "保存 Key 失败：\(String(describing: error))")
             }
@@ -392,9 +385,6 @@ struct MemoryModelSections: View {
             await model.deleteAPIKey(for: provider)
             storedKeys = await model.storedAPIKeys()
             message = String(localized: "已删除 \(provider.displayName) API Key")
-            if model.hostReadPath == nil, model.consolidationModel.mode == .apiKey {
-                _ = await model.applyConsolidationModel(model.consolidationModel)
-            }
         }
     }
 
@@ -492,7 +482,7 @@ struct MemoryModelSections: View {
             onApplied()
             message = String(localized: "已应用：\(model.consolidationModelLabel)")
             switch draft.mode {
-            case .apiKey where storedKeys[draft.provider] == nil:
+            case .apiKey where storedKeys[draft.provider] == nil && !draft.apiKeyOptional:
                 message! += String(localized: "。注意：尚未保存 \(draft.provider.displayName) API Key，暂时无法生成记忆。")
             case .chatgptPlan where model.chatGPTStatus?.signedIn != true:
                 message! += String(localized: "。注意：尚未登录 ChatGPT，暂时无法生成记忆。")

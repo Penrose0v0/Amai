@@ -788,7 +788,7 @@ nonisolated struct Amai_V1_RunGenerationRequest: Sendable {
   /// Clears the value of `now`. Subsequent reads from it will return its default value.
   mutating func clearNow() {self._now = nil}
 
-  /// 引擎：claude-code:<模型> 或 mlx:<标签>。
+  /// 引擎：claude-code:<模型>。
   var engine: String = String()
 
   /// en 或 zh-Hans。
@@ -1087,7 +1087,7 @@ nonisolated struct Amai_V1_AskAssistantRequest: Sendable {
 
   var timeZone: String = String()
 
-  /// 作答模型：claude-code:<模型别名> 或 mlx:<标签>。
+  /// 作答模型：claude-code:<模型别名>。
   var model: String = String()
 
   /// 作答一侧的工作目录（检索索引、Claude Code 子进程的工作目录）：评测自己的临时目录，不在 Host 的数据目录里。

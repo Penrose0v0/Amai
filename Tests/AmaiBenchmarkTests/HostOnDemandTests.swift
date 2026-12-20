@@ -35,7 +35,6 @@ struct HostOnDemandTests {
             try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
             env["HOME"] = home.path
             env["CFFIXED_USER_HOME"] = home.path
-            env["AMAI_HOST_READ_PATH"] = "1"
             env["AMAI_HOST_LAUNCH"] = "managed"
             env["AMAI_SUPPORT_DIR"] = layout.supportRoot.path
             env["AMAI_HOST_BIN"] = binary.path
@@ -47,7 +46,7 @@ struct HostOnDemandTests {
 
         func supervisor(memoryGeneration: Bool, phases: Phases) -> HostSupervisor {
             var configuration = HostSupervisor.Configuration(
-                layout: layout, executables: .init(host: binary, inference: nil), swiftRoot: layout.supportRoot,
+                layout: layout, executables: .init(host: binary), swiftRoot: layout.supportRoot,
                 memoryDirectory: root.appendingPathComponent("memory", isDirectory: true), clientVersion: "test"
             )
             configuration.environment = environment.filter { !$0.key.hasPrefix("AMAI_HOST_") }

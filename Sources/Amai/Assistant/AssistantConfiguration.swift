@@ -1,44 +1,23 @@
 import AmaiCloud
 import AmaiCore
-import AmaiInference
-import AmaiMemory
 import AmaiStore
 import Carbon.HIToolbox
 import Foundation
 
-/// 一个模型的选择：本地 MLX 模型，或云端的某种来源。
-/// 云端部分直接复用记忆整理的配置结构（来源、Provider、模型名），API Key 与登录状态也共用同一份钥匙串条目，
-/// 不为助手另建一套账户设置。
+/// 助手模型的选择：与记忆模型同一套来源（API Key 或 OpenAI 兼容的模型服务、ChatGPT 订阅、Claude Code），
+/// 账户（API Key、ChatGPT 登录）在 Hub 上，与记忆模型共用，不为助手另建一套。
+/// 旧配置里的 `localModelTag`（内置的本地模型，已经移除）读取时忽略。
 struct AssistantModelChoice: Codable, Equatable {
-    /// `mode == .local` 时使用 `localModelTag`；其余取值的含义与记忆整理相同。
     var source: ConsolidationModelConfiguration
-    var localModelTag: String
 
-    static func local(_ tag: String) -> AssistantModelChoice {
-        AssistantModelChoice(source: ConsolidationModelConfiguration(), localModelTag: tag)
-    }
-
-    var isCloud: Bool { source.mode.isCloud }
+    /// 内容会离开 Hub 所在的机器（使用前要确认发送范围）。
+    var isCloud: Bool { source.sendsDataOffDevice }
 
     /// 设置与聊天面板中显示的名称。
-    var label: String {
-        if source.mode == .local {
-            return LocalModelCatalog.option(for: localModelTag)?.displayName ?? localModelTag
-        }
-        return ConsolidationModelFactory.label(source, localIdentifier: "")
-    }
+    var label: String { ConsolidationModelFactory.label(source) }
 
-    private enum CodingKeys: String, CodingKey { case source, localModelTag }
-
-    init(source: ConsolidationModelConfiguration, localModelTag: String) {
+    init(source: ConsolidationModelConfiguration) {
         self.source = source
-        self.localModelTag = localModelTag
-    }
-
-    init(from decoder: any Decoder) throws {
-        let c = try decoder.container(keyedBy: CodingKeys.self)
-        source = try c.decodeIfPresent(ConsolidationModelConfiguration.self, forKey: .source) ?? .default
-        localModelTag = try c.decodeIfPresent(String.self, forKey: .localModelTag) ?? LocalInferenceBackend.defaultModelTag
     }
 }
 
@@ -89,7 +68,7 @@ struct HotKeyBinding: Codable, Equatable, Hashable {
 ///
 /// - Agent 模型没有默认值：用户在引导或设置里选定之前，助手不可用，也不会加载任何模型；
 /// - `memoryAccess` 是助手的访问授权：每个范围（六个记忆主题、活动记录、屏幕历史）一个等级上限，没有上限即禁止访问。
-///   本地与云端模型用同一份；启动与保存时写进主数据库的授权表，由存储层执行（`AssistantAccess`）。
+///   本机与云端模型用同一份；启动与保存时同步到 Hub 的授权表，由 Hub 的存储层执行（`AssistantAccess`）。
 ///   旧版的 `memoryCategories`（按分区勾选）在读取时迁移：勾选的开放到 L1，不勾的禁止访问；
 /// - `cloudAcknowledged`：用户已确认过"选用云端模型会把对话内容、屏幕上下文和检索到的记忆发给该服务"。
 ///   确认在选择云端模型时进行一次，之后的每次调用不再询问；发送范围变大时重新确认。
@@ -118,17 +97,7 @@ struct AssistantConfiguration: Codable, Equatable {
         self.screenUserInput = screenUserInput
     }
 
-    /// 检索时可以跳过的部分：有授权的记忆主题，加上（活动记录有授权时）每日记录。权限本身由存储层执行。
-    var recallCategories: Set<MemoryCategory> {
-        var categories = Set(memoryAccess.memoryCategories.compactMap(MemoryCategory.init(rawValue:)))
-        if memoryAccess.grantsActivity { categories.insert(.daily) }
-        return categories
-    }
-
-    /// 没有主数据库时（隔离预览）读 Markdown 记忆目录用：Markdown 没有隐私等级，只能按主题过滤。
-    var markdownAccess: MemoryAccess { MemoryAccess(categories: recallCategories) }
-
-    /// 是否有任何内容会离开本机。
+    /// 是否有任何内容会离开 Hub 所在的机器。
     var usesCloud: Bool { agent?.isCloud == true }
 
     private enum CodingKeys: String, CodingKey {
@@ -160,36 +129,5 @@ struct AssistantConfiguration: Codable, Equatable {
         try c.encode(cloudAcknowledged, forKey: .cloudAcknowledged)
         try c.encode(chatHotKey, forKey: .chatHotKey)
         try c.encode(screenUserInput, forKey: .screenUserInput)
-    }
-}
-
-/// 把模型选择变成可用的 `ChatModel`。
-enum AssistantModelFactory {
-    struct Context {
-        let keychain: KeychainStore
-        let chatGPT: ChatGPTSession
-        let claudeWorkdir: URL
-    }
-
-    static func make(_ choice: AssistantModelChoice, context: Context) -> Result<any ChatModel, CloudError> {
-        if choice.source.mode == .local {
-            guard LocalInferenceBackend.isInstalled(tag: choice.localModelTag) else {
-                return .failure(.local(String(localized: "本地模型尚未下载：\(choice.label)")))
-            }
-            return .success(MLXChatModel(modelTag: choice.localModelTag))
-        }
-        // 云端客户端的构建与记忆模型共用一个工厂。
-        let consolidation = ConsolidationModelContext(
-            keychain: context.keychain, chatGPT: context.chatGPT, claudeWorkdir: context.claudeWorkdir
-        )
-        switch ConsolidationModelFactory.client(choice.source, context: consolidation) {
-        case .success(let client):
-            guard let model = client as? any ChatModel else {
-                return .failure(.local(String(localized: "这个模型来源不支持对话")))
-            }
-            return .success(model)
-        case .failure(let error):
-            return .failure(error)
-        }
     }
 }

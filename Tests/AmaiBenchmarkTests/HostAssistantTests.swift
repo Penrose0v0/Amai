@@ -44,10 +44,15 @@ struct HostAssistantTests {
             copying: store, tags: ["amai_testcontrol"], extraEnvironment: ["AMAI_HOST_TEST_ASSISTANT_MODEL": "scripted"]
         )
         let readPath = host.readPath()
-        // 助手没有默认模型：选一个本机模型（脚本模型只在选了模型、云端已确认之后取代它）。
+        // 助手没有默认模型：选一个在本机运行的模型服务（不发出这台机器，不用确认、不要 Key；脚本模型取代它，不联网）。
         if selectAssistant {
+            var onDevice = ConsolidationModelConfiguration()
+            onDevice.mode = .apiKey
+            onDevice.provider = .openai
+            onDevice.openaiModel = "local-test"
+            onDevice.openaiBaseURL = "http://127.0.0.1:9/v1"
             _ = try await readPath.setAssistant(HostAssistantSettings(
-                model: ConsolidationModelConfiguration(), localModelTag: "mlx-community/test", cloudAcknowledged: false, screenUserInput: true
+                model: onDevice, cloudAcknowledged: false, screenUserInput: true
             ))
         }
         return (host, readPath, directory)
@@ -173,10 +178,10 @@ struct HostAssistantTests {
         model.mode = .apiKey
         model.provider = .anthropic
         model.anthropicModel = "claude-sonnet-5-5"
-        let described = try await readPath.describeMemoryEngine(model, localModelTag: "")
+        let described = try await readPath.describeMemoryEngine(model)
         #expect(described.cloud && !described.principalName.isEmpty && !described.confirmed)
         var saved = try await readPath.setMemoryModel(model, generation: true)
-        #expect(saved.memoryModel.mode == .apiKey && saved.memoryModel.anthropicModel == "claude-sonnet-5-5")
+        #expect(saved.memoryModel?.mode == .apiKey && saved.memoryModel?.anthropicModel == "claude-sonnet-5-5")
         #expect(saved.memoryGenerationEnabled)
         #expect(saved.engine.principalName == described.principalName && !saved.engine.confirmed)
         saved = try await readPath.setMemoryGeneration(enabled: true, confirmCloudEngine: described.principalName)
@@ -197,14 +202,13 @@ struct HostAssistantTests {
         try await readPath.deleteAPIKey(for: .anthropic)
         #expect(try await readPath.apiKeys().isEmpty)
 
-        // 没有 Key 的 API Key 来源：Host 在调用之前就判定，不联网。本机模型不在这里测。
-        switch try await readPath.testConnection(model, apiKey: nil, localModelTag: "") {
+        // 没有 Key 的 API Key 来源：Host 在调用之前就判定，不联网。
+        switch try await readPath.testConnection(model, apiKey: nil) {
         case .failure(.missingAPIKey(.anthropic)): break
         case let other: Issue.record("unexpected: \(other)")
         }
-        var local = ConsolidationModelConfiguration()
-        local.mode = .local
-        await #expect(throws: StoreError.self) { _ = try await readPath.testConnection(local, apiKey: nil, localModelTag: "") }
+        // 没有选来源（旧配置里的内置本地模型也读作没有选）：不能测试。
+        await #expect(throws: StoreError.self) { _ = try await readPath.testConnection(ConsolidationModelConfiguration(), apiKey: nil) }
 
         // Claude Code 的检测在 Host 所在的机器上进行；给一个不存在的路径。
         switch try await readPath.detectClaudeCode(configuredPath: "/nonexistent/amai-test/claude") {
@@ -254,7 +258,7 @@ struct HostAssistantTests {
         cloud.mode = .apiKey
         cloud.provider = .anthropic
         cloud.anthropicModel = "claude-sonnet-5-5"
-        var section = HostAssistantSettings(model: cloud, localModelTag: "", cloudAcknowledged: false, screenUserInput: true)
+        var section = HostAssistantSettings(model: cloud, cloudAcknowledged: false, screenUserInput: true)
         settings = try await readPath.setAssistant(section)
         #expect(settings.assistant.model?.anthropicModel == "claude-sonnet-5-5" && settings.assistant.readiness == .cloudNotAcknowledged)
         // 确认之后可用（测试构建里由脚本模型取代它，不联网）。
@@ -283,7 +287,7 @@ struct HostAssistantTests {
         #expect(raw == "Scripted answer to: \(question)")
 
         // 清除选择：又不可用。
-        settings = try await readPath.setAssistant(HostAssistantSettings(model: nil, localModelTag: "", cloudAcknowledged: false, screenUserInput: true))
+        settings = try await readPath.setAssistant(HostAssistantSettings(model: nil, cloudAcknowledged: false, screenUserInput: true))
         #expect(settings.assistant.model == nil && settings.assistant.readiness == .noModel)
     }
 }

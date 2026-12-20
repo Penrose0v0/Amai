@@ -1,5 +1,4 @@
 import AmaiCloud
-import AmaiInference
 import AmaiMemory
 import AmaiMemoryUI
 import AmaiPerception
@@ -8,19 +7,18 @@ import enum AmaiCore.AccessScope
 import enum AmaiCore.PrivacyLevel
 import struct AmaiStore.AssistantAccess
 
-/// 模型来源的选项（界面用）。云端来源与记忆整理相同，账户（API Key、ChatGPT 登录、Claude Code）
+/// 模型来源的选项（界面用）。来源与记忆模型相同，账户（API Key、ChatGPT 登录、Claude Code）
 /// 在「模型」页里设置，这里只选来源与模型名。
 private enum ModelSourceKind: String, CaseIterable, Identifiable {
-    case none, local, anthropic, openai, chatgpt, claudeCode
+    case none, anthropic, openai, chatgpt, claudeCode
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
         case .none: String(localized: "未选择")
-        case .local: String(localized: "本地模型（不联网）")
         case .anthropic: "Anthropic API Key"
-        case .openai: String(localized: "OpenAI 兼容接口（API Key）")
+        case .openai: String(localized: "OpenAI 兼容接口或模型服务")
         case .chatgpt: String(localized: "ChatGPT 订阅")
         case .claudeCode: String(localized: "Claude 订阅（本机 Claude Code）")
         }
@@ -29,7 +27,7 @@ private enum ModelSourceKind: String, CaseIterable, Identifiable {
     init(_ choice: AssistantModelChoice?) {
         guard let choice else { self = .none; return }
         switch choice.source.mode {
-        case .local: self = .local
+        case .local: self = .none
         case .apiKey: self = choice.source.provider == .anthropic ? .anthropic : .openai
         case .chatgptPlan: self = .chatgpt
         case .claudeCode: self = .claudeCode
@@ -44,48 +42,31 @@ private struct ModelChoiceEditor: View {
     /// "未选择"这一项的文字。
     let noneTitle: String
 
-    @State private var installed: [LocalModelOption] = []
-
     var body: some View {
         Picker("来源", selection: Binding(get: { ModelSourceKind(choice) }, set: { select($0) })) {
             ForEach(ModelSourceKind.allCases) { kind in
                 Text(verbatim: kind == .none ? noneTitle : kind.title).tag(kind)
             }
         }
-        // 挂在选择器上：挂在 EmptyView 上的 task 不会执行，已下载的模型就列不出来。
-        .task(id: model.installedModelsVersion) {
-            installed = LocalModelCatalog.all.filter { LocalInferenceBackend.isInstalled(tag: $0.tag) }
-        }
         if let current = choice {
             switch ModelSourceKind(current) {
             case .none:
                 EmptyView()
-            case .local:
-                if installed.isEmpty {
-                    Text("还没有下载本地模型。可以在「模型」页的本地模型里下载。")
-                        .foregroundStyle(.secondary)
-                } else {
-                    Picker("模型", selection: Binding(
-                        get: { current.localModelTag },
-                        set: { tag in update { $0.localModelTag = tag } }
-                    )) {
-                        ForEach(installed) { option in
-                            Text(verbatim: "\(option.displayName) · \(String(localized: "占约 \(option.memoryGB) GB 内存"))").tag(option.tag)
-                        }
-                    }
-                    if current.localModelTag == model.modelTag, model.consolidationModel.mode == .local {
-                        Text("与记忆模型是同一个模型，共用一份权重，不额外占用内存。")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                }
             case .anthropic:
                 TextField("模型", text: text(\.anthropicModel), prompt: Text(verbatim: AnthropicClient.defaultModel))
                 accountNote(model.hasAPIKey(for: .anthropic))
             case .openai:
                 TextField("模型", text: text(\.openaiModel), prompt: Text(verbatim: "gpt-…"))
                 TextField("接口地址", text: text(\.openaiBaseURL))
-                accountNote(model.hasAPIKey(for: .openai))
+                if choice?.source.apiKeyOptional == true, !model.hasAPIKey(for: .openai) {
+                    Text(choice?.source.sendsDataOffDevice == false
+                         ? String(localized: "本机的模型服务：内容不会离开这台 Mac，可以不填 API Key。")
+                         : String(localized: "自定义的接口地址：可以不填 API Key，需要时在「模型」页里填写。"))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                } else {
+                    accountNote(model.hasAPIKey(for: .openai))
+                }
             case .chatgpt:
                 TextField("模型", text: text(\.chatgptModel))
                 accountNote(model.chatGPTStatus?.signedIn == true)
@@ -122,20 +103,17 @@ private struct ModelChoiceEditor: View {
     /// 切换来源时，云端的模型名等沿用记忆整理里已填的值，省得再填一遍。
     private func select(_ kind: ModelSourceKind) {
         guard kind != ModelSourceKind(choice) else { return }
-        var source = choice?.source ?? model.consolidationModel
-        let localTag = choice?.localModelTag
-            ?? installed.first { $0.tag == model.modelTag }?.tag ?? installed.first?.tag ?? model.modelTag
+        var source = choice?.source ?? model.consolidationModel ?? ConsolidationModelConfiguration()
         switch kind {
         case .none:
             choice = nil
             return
-        case .local: source.mode = .local
         case .anthropic: source.mode = .apiKey; source.provider = .anthropic
         case .openai: source.mode = .apiKey; source.provider = .openai
         case .chatgpt: source.mode = .chatgptPlan
         case .claudeCode: source.mode = .claudeCode
         }
-        choice = AssistantModelChoice(source: source, localModelTag: localTag)
+        choice = AssistantModelChoice(source: source)
     }
 }
 
@@ -163,7 +141,7 @@ struct AssistantModelSections: View {
             } header: {
                 Text("Agent 模型")
             } footer: {
-                Text("对话、记忆问答和对选中文字的翻译润色都用这个模型。本地模型不联网；云端模型更强，但内容会发给该服务。")
+                Text("对话、记忆问答和对选中文字的翻译润色都用这个模型。接口地址在本机（localhost）的模型服务不联网；其他服务会收到对话内容。")
             }
 
             Section {
@@ -187,7 +165,7 @@ struct AssistantModelSections: View {
             } header: {
                 Text("助手可以读取的内容")
             } footer: {
-                Text("每一项选一个等级上限：助手只读得到不超过上限的内容，选「禁止访问」就完全读不到。L3、L4 和还没有分类的内容助手读不到，这与外部 Agent 的规则相同，由 Amai 的数据库执行。还没有分类的内容会在助手用到时先由记忆模型分类（记忆模型是你确认过的云端模型时）。本地模型与云端模型使用同一份授权，助手只读，不会修改。")
+                Text("每一项选一个等级上限：助手只读得到不超过上限的内容，选「禁止访问」就完全读不到。L3、L4 和还没有分类的内容助手读不到，这与外部 Agent 的规则相同，由 Amai 的数据库执行。还没有分类的内容会在助手用到时先由记忆模型分类（记忆模型是你确认过的云端模型时）。本机与云端模型使用同一份授权，助手只读，不会修改。")
             }
 
             Section {
@@ -238,7 +216,7 @@ struct AssistantModelSections: View {
         if assistant.isReady {
             return assistant.sendsDataOffDevice
                 ? String(localized: "已启用 · 云端 · \(assistant.modelLabel)")
-                : String(localized: "已启用 · 本地 · \(assistant.modelLabel)")
+                : String(localized: "已启用 · 本机 · \(assistant.modelLabel)")
         }
         return String(localized: "尚未选择 Agent 模型")
     }
@@ -286,7 +264,7 @@ struct AssistantModelSections: View {
             if !services.contains(choice.source.serviceName) { services.append(choice.source.serviceName) }
         }
         let names = services.joined(separator: "、")
-        var text = String(localized: "使用助手时，以下内容会发送给 \(names)：你的提问与对话、选中的文字、当前窗口的应用名与屏幕文字、你要求查看屏幕时的截图，以及助手从这些范围读到的内容（括号里是等级上限）：\(grantedList(configuration.memoryAccess))。\n\n只在你使用助手时发送；后台的截图与屏幕理解仍然只在本机进行。之后每次使用不再询问，可以随时在这里改回本地模型。")
+        var text = String(localized: "使用助手时，以下内容会发送给 \(names)：你的提问与对话、选中的文字、当前窗口的应用名与屏幕文字、你要求查看屏幕时的截图，以及助手从这些范围读到的内容（括号里是等级上限）：\(grantedList(configuration.memoryAccess))。\n\n只在你使用助手时发送；后台的截图与屏幕理解仍然只在本机进行。之后每次使用不再询问，可以随时在这里换成本机的模型服务。")
         if !newlySensitive(configuration, current: current).isEmpty {
             text += "\n\n" + sensitiveNote(configuration, current: current)
         }
@@ -295,7 +273,7 @@ struct AssistantModelSections: View {
 
     private func save() {
         // 第一次选用云端模型，或云端的发送范围（服务、可读范围与上限）变大时，重新确认一次（同时说明新开放的 L2）。
-        // 本地模型新开放 L2 时单独确认。
+        // 本机的模型新开放 L2 时单独确认。
         let current = model.assistantConfiguration
         let needsCloudConfirmation = draft.usesCloud && (
             !current.cloudAcknowledged || !current.usesCloud
@@ -328,7 +306,6 @@ struct AssistantSettingsView: View {
     @State private var accessibilityGranted = AccessibilityReader().isTrusted
     @State private var confirmDelete = false
     @State private var message: String?
-    @State private var embedderInstalled = false
 
     var body: some View {
         Form {
@@ -336,7 +313,7 @@ struct AssistantSettingsView: View {
                 Text("预览模式下助手不可用。").foregroundStyle(.secondary)
             } else {
                 AssistantModelSections(model: model)
-                semanticSearch
+                EmbeddingSettingsSection(model: model)
                 shortcuts
                 permissions
                 history
@@ -348,45 +325,6 @@ struct AssistantSettingsView: View {
                 accessibilityGranted = AccessibilityReader().isTrusted
                 try? await Task.sleep(for: .seconds(1))
             }
-        }
-    }
-
-    /// 记忆的语义检索：一个可选的本地向量模型。下载后自动启用，没有它时只按关键词检索。
-    private var semanticSearch: some View {
-        let tag = MLXTextEmbedder.defaultModelTag
-        return Section {
-            LabeledContent {
-                if let progress = model.modelDownloads[tag] {
-                    HStack(spacing: 6) {
-                        if let progress {
-                            ProgressView(value: progress).frame(width: 80)
-                            Text("\(Int(progress * 100))%").font(.caption.monospacedDigit())
-                        } else {
-                            ProgressView().controlSize(.small)
-                            Text("准备中").font(.caption).foregroundStyle(.secondary)
-                        }
-                        Button("取消") { model.cancelLocalModelDownload(tag) }
-                    }
-                } else if embedderInstalled {
-                    Text("已安装").foregroundStyle(.secondary)
-                } else {
-                    Button("下载") { model.downloadLocalModel(tag) }
-                        .disabled(model.isMemoryPreview)
-                }
-            } label: {
-                Text("语义检索模型")
-                Text("Qwen3 Embedding 0.6B · 下载约 \(MLXTextEmbedder.downloadMB) MB")
-                if let error = model.modelDownloadErrors[tag] {
-                    Text(error).foregroundStyle(.red)
-                }
-            }
-        } header: {
-            Text("记忆检索")
-        } footer: {
-            Text("助手在回答前会先检索你的记忆。有了这个模型，问法与记录的措辞不同、或语言不同时也能找到；没有它时只按关键词检索。模型只在本机运行。")
-        }
-        .task(id: model.installedModelsVersion) {
-            embedderInstalled = LocalInferenceBackend.isInstalled(tag: tag)
         }
     }
 
@@ -443,7 +381,7 @@ struct AssistantSettingsView: View {
                 Button("全部删除…", role: .destructive) { confirmDelete = true }
             }
         } footer: {
-            Text("对话记录只保存在这台 Mac 上，包含你的提问、助手的回答和引用的记忆来源，不保存截图和屏幕文字。它不是记忆的一部分。")
+            Text("对话记录保存在 Amai 的数据库里，包含你的提问、助手的回答和引用的记忆来源，不保存截图和屏幕文字。它不是记忆的一部分。")
         }
         .confirmationDialog("删除全部对话记录？", isPresented: $confirmDelete) {
             Button("删除", role: .destructive) { model.assistant?.chat.deleteAllSessions() }

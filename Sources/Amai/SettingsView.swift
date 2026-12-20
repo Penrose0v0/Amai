@@ -215,15 +215,14 @@ private struct PerceptionSettingsView: View {
 
 // MARK: - 模型
 
-/// 记忆生成的开关与状态、记忆模型（四种来源），以及本地模型的下载与选择（记忆模型选「本地模型」时用它，助手也可以用）。
+/// 记忆生成的开关与状态、记忆模型（API Key 与外部模型服务、ChatGPT 订阅、Claude Code）。
 private struct ModelSettingsTab: View {
     let model: AppModel
 
     var body: some View {
         Form {
             MemoryGenerationSection(model: model)
-            MemoryModelSections(model: model, showsLocalModels: false)
-            LocalModelSection(model: model)
+            MemoryModelSections(model: model)
         }
         .formStyle(.grouped)
     }
@@ -276,7 +275,7 @@ private struct AdvancedSettingsView: View {
 
             Section("诊断") {
                 LabeledContent("重新启动 Amai") { Button("重新启动") { model.relaunch() } }
-                    .help("修改配置文件或更换本地模型后使用。")
+                    .help("修改配置文件后使用。")
                 LabeledContent("首次使用引导") {
                     Button("重新显示") {
                         model.reopenOnboarding()

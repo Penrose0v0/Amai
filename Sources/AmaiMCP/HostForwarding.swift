@@ -4,7 +4,7 @@ import Foundation
 
 /// amai-mcp 换成 Host 的薄转发（docs/host-client-architecture.md §8.3 阶段 4）。
 ///
-/// 开关 `hostReadPath` 打开时（与 App 读同一套设置，`HostConnectionSettings`），amai-mcp 不再自己打开主数据库，而是把进程换成
+/// amai-mcp 不自己打开主数据库（主数据库归 Hub；与 App 读同一套位置设置，`HostConnectionSettings`），而是把进程换成
 /// `amai-host mcp`：它把 stdin 上的每条 MCP 帧转发到运行中的 Host 的对外 MCP（Streamable HTTP，经 Unix socket），回复写回 stdout。
 /// 外部客户端里配置的命令（`amai-mcp --client <名称>`）不用改；同一个 stdio 子进程上的 `server/discover` 与重复的 `initialize`
 ///（OpenAI Secure MCP Tunnel，eval/experiments/E22-mcp-tunnel-compat）由 Host 的无状态 MCP 处理。
@@ -23,18 +23,18 @@ import Foundation
 /// 一体形态（`managed`）下带 `--start-host`：App 没有运行时由转发进程按需起一个只读的 Host（`serve --memory-generation=off
 /// --exit-when-idle`，缺省空闲 10 分钟；`AMAI_MCP_HOST_IDLE` 可改），v0.3 里"App 退出后 MCP 仍可用"因此不退化。
 ///
-/// 开关关闭时（或带 `--in-process`）行为与以前完全相同。
+/// 带 `--in-process` 时是原来的进程内实现（只给 Swift 的差分测试用；下一步删除）。
 public enum HostForwarding {
     public enum Plan: Equatable {
-        /// 开关关闭：进程内的 amai-mcp。
+        /// `--in-process`：进程内的 amai-mcp。
         case inProcess
         /// 把进程换成 `executable arguments`，环境里加上 `environment`。
         case forward(executable: String, arguments: [String], environment: [String: String])
-        /// 开关打开但没法转发：说明原因（写 stderr），不退回进程内的实现。
+        /// 没法转发：说明原因（写 stderr），不退回进程内的实现。
         case failure(String)
     }
 
-    /// App 的偏好域：amai-mcp 由外部 Agent 启动、不在 App 的进程里，按这个域读开关。
+    /// App 的偏好域：amai-mcp 由外部 Agent 启动、不在 App 的进程里，按这个域读 Hub 的位置设置。
     public static var appDefaultsDomain: String { HostConnectionSettings.appDefaultsDomain }
 
     /// - Parameters:
@@ -51,9 +51,7 @@ public enum HostForwarding {
             guard let i = arguments.firstIndex(of: name), i + 1 < arguments.count else { return nil }
             return arguments[i + 1]
         }
-        guard !arguments.contains("--in-process"), HostConnectionSettings.isEnabled(defaults: defaults, environment: environment) else {
-            return .inProcess
-        }
+        guard !arguments.contains("--in-process") else { return .inProcess }
         let host = HostConnectionSettings.locate(defaults: defaults, environment: environment, instance: instance)
         let client = clientName(argument("--client"))
 

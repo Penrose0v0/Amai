@@ -38,7 +38,7 @@ struct HostSupervisorIntegrationTests {
 
         let binary = try HostTestSupport.build(tags: [])
         var configuration = HostSupervisor.Configuration(
-            layout: ManagedHostLayout(supportRoot: root), executables: .init(host: binary, inference: nil),
+            layout: ManagedHostLayout(supportRoot: root), executables: .init(host: binary),
             swiftRoot: root, memoryDirectory: root.appendingPathComponent("memory", isDirectory: true), clientVersion: "test"
         )
         configuration.restart.delays = [0.2, 0.5]

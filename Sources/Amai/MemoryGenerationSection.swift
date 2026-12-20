@@ -42,7 +42,7 @@ struct MemoryGenerationSection: View {
             Button("取消", role: .cancel) {}
             Button("确认") { confirm() }
         } message: {
-            Text(MemoryModelSections.privacyNote(model.consolidationModel))
+            Text(MemoryModelSections.privacyNote(model.consolidationModel ?? .default))
         }
     }
 
@@ -50,7 +50,7 @@ struct MemoryGenerationSection: View {
         guard state.enabled else { return String(localized: "未开启") }
         return switch state.engine {
         case .ready: String(localized: "运行中")
-        case .localModelMissing: String(localized: "本地模型还没有下载")
+        case .notConfigured: String(localized: "还没有选择记忆模型")
         case .cloudNotConfirmed: String(localized: "等待确认发送范围")
         case .unavailable: String(localized: "记忆模型不可用")
         }
@@ -58,7 +58,7 @@ struct MemoryGenerationSection: View {
 
     private func load() {
         enabled = model.memoryGenerationConfiguration.enabled
-        message = model.memoryGenerationError
+        message = nil
     }
 
     private func change(_ value: Bool) {

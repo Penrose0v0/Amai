@@ -1,14 +1,13 @@
 #!/usr/bin/env bash
 #
 # 检查组装好的 Amai.app 是否完整、可分发（由 release.sh 调用，也可单独运行）：
-#   - 可执行文件（Amai、amai-mcp、amai-agent-relay）、MLX metallib、界面翻译、SwiftPM 资源 bundle、Swift 运行库都在；
+#   - 可执行文件（Amai、amai-mcp、amai-agent-relay、amai-host）、界面翻译、SwiftPM 资源 bundle、Swift 运行库都在，没有已移除的 mlx.metallib；
 #   - 架构为 arm64，链接的动态库与 rpath 不指向本机开发路径；
 #   - 代码签名完整有效；
 #   - amai-mcp 能完成 MCP 握手并列出五个工具，版本号与 App 一致（使用临时的关闭状态配置，不读取任何记忆）；
 #   - amai-agent-relay 缺参数时报用法、连不上套接字时以失败退出（不连接任何真实的运行）。
 #   - amai-host 是正式构建（没有测试控制服务与故障注入）、版本号与 App 一致；在临时数据目录里启动，`Hello` 握手的协议版本
 #     与这个 App 兼容（Host 与 Client 能握手，docs §7.10），然后正常停止；
-#   - amai-inference 能启动到参数解析（--help），mlx.metallib 在它旁边（不加载模型、不做推理）。
 #
 # 用法：
 #   ./scripts/verify-bundle.sh <Amai.app> [期望的版本号]
@@ -33,7 +32,7 @@ else
     ok "version ${VERSION}"
 fi
 
-for exe in Amai amai-mcp amai-agent-relay amai-inference amai-host; do
+for exe in Amai amai-mcp amai-agent-relay amai-host; do
     if [ -x "${MACOS}/${exe}" ]; then
         archs="$(lipo -archs "${MACOS}/${exe}")"
         [ "${archs}" = "arm64" ] && ok "${exe} (${archs})" || fail "${exe} architectures: ${archs}"
@@ -42,11 +41,11 @@ for exe in Amai amai-mcp amai-agent-relay amai-inference amai-host; do
     fi
 done
 
-# MLX 在可执行文件旁边查找 metallib（见 bundle.sh）。
-if [ -s "${MACOS}/mlx.metallib" ]; then
-    ok "mlx.metallib ($(du -h "${MACOS}/mlx.metallib" | awk '{print $1}'))"
+# 内置推理已经移除，包里没有程序再用 MLX。
+if [ -e "${MACOS}/mlx.metallib" ]; then
+    fail "mlx.metallib is still bundled"
 else
-    fail "missing mlx.metallib"
+    ok "no mlx.metallib"
 fi
 
 for lang in zh-Hans en ja; do
@@ -70,7 +69,7 @@ done
 ok "${bundles} resource bundle(s)"
 
 # 动态库：只允许系统路径、@rpath（指向 Contents/Frameworks）与可执行文件相对路径。
-for exe in Amai amai-mcp amai-agent-relay amai-inference amai-host; do
+for exe in Amai amai-mcp amai-agent-relay amai-host; do
     bad="$(otool -L "${MACOS}/${exe}" | tail -n +2 | awk '{print $1}' \
         | grep -vE '^(/usr/lib/|/System/Library/|@rpath/|@executable_path/)' || true)"
     [ -z "${bad}" ] && ok "${exe} links only system and bundled libraries" || fail "${exe} links outside the bundle: ${bad}"
@@ -81,7 +80,7 @@ for exe in Amai amai-mcp amai-agent-relay amai-inference amai-host; do
         ok "${exe} rpaths: $(echo "${rpaths}" | tr '\n' ' ')"
     fi
 done
-for lib in $(otool -L "${MACOS}/Amai" "${MACOS}/amai-mcp" "${MACOS}/amai-agent-relay" "${MACOS}/amai-inference" | awk '/@rpath\//{print $1}' | sort -u); do
+for lib in $(otool -L "${MACOS}/Amai" "${MACOS}/amai-mcp" "${MACOS}/amai-agent-relay" | awk '/@rpath\//{print $1}' | sort -u); do
     name="${lib#@rpath/}"
     if [ -e "${APP}/Contents/Frameworks/${name}" ] || [ -e "/usr/lib/swift/${name}" ]; then
         :
@@ -98,7 +97,6 @@ else
 fi
 codesign --verify --strict "${MACOS}/amai-mcp" 2>/dev/null && ok "amai-mcp signed" || fail "amai-mcp signature invalid"
 codesign --verify --strict "${MACOS}/amai-agent-relay" 2>/dev/null && ok "amai-agent-relay signed" || fail "amai-agent-relay signature invalid"
-codesign --verify --strict "${MACOS}/amai-inference" 2>/dev/null && ok "amai-inference signed" || fail "amai-inference signature invalid"
 codesign --verify --strict "${MACOS}/amai-host" 2>/dev/null && ok "amai-host signed" || fail "amai-host signature invalid"
 
 # amai-host：正式构建、版本与 App 一致。
@@ -118,12 +116,8 @@ else
     ok "amai-host has no test control service or fault injection"
 fi
 
-# amai-inference：只到参数解析，不加载模型。metallib 在它旁边（它启动时检查，见 AmaiInferenceServer/main.swift）。
-if "${MACOS}/amai-inference" --help 2>/dev/null | grep -q "usage: amai-inference"; then
-    ok "amai-inference starts (usage)"
-else
-    fail "amai-inference does not start"
-fi
+# 内置的推理服务已经移除：包里不应再有它。
+[ -e "${MACOS}/amai-inference" ] && fail "amai-inference is still bundled" || ok "no amai-inference"
 
 # amai-agent-relay 冒烟测试：缺参数退出码 2；套接字不存在时退出码 1（不会挂住，也不碰任何真实的运行）。
 relay_status=0
@@ -146,12 +140,9 @@ printf '{"memory":{"root":"%s"},"mcp":{"enabled":false}}' "${TMP}/memory" > "${T
 if python3 - "${MACOS}/amai-mcp" "${TMP}/config.json" "${VERSION}" "${TMP}/store" <<'EOF'
 import json, selectors, subprocess, sys, time
 exe, config, version, store = sys.argv[1:5]
-# 这里测的是带 --store 的进程内路径。显式关掉 hostReadPath：否则本机偏好里已打开的开关（例如日常实例切换到
-# Host 之后的 com.amai.app）会让包里的 amai-mcp 改走 Host 转发，检查结果取决于这台机器的状态。
-import os
-env = dict(os.environ, AMAI_HOST_READ_PATH="0")
-proc = subprocess.Popen([exe, "--config", config, "--store", store], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                        stderr=subprocess.DEVNULL, text=True, bufsize=1, env=env)
+# 这里测的是带 --store 的进程内路径（--in-process；缺省的 amai-mcp 转发到 Hub，检查结果会取决于这台机器上的 Hub）。
+proc = subprocess.Popen([exe, "--in-process", "--config", config, "--store", store], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                        stderr=subprocess.DEVNULL, text=True, bufsize=1)
 sel = selectors.DefaultSelector()
 sel.register(proc.stdout, selectors.EVENT_READ)
 

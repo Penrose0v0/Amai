@@ -93,10 +93,7 @@ struct RuntimeStatusView: View {
                     LabeledContent("连续失败", value: "\(g.consecutiveFailures)")
                 }
             }
-            if let error = model.memoryGenerationError {
-                LabeledContent("引擎授权", value: error)
-            }
-            if model.consolidationModel.mode == .chatgptPlan, let g = model.chatGPTStatus {
+            if model.consolidationModel?.mode == .chatgptPlan, let g = model.chatGPTStatus {
                 LabeledContent("ChatGPT", value: g.signedIn ? String(localized: "已登录 \(g.email ?? "")") + (g.planUsageGranted ? " · Using ChatGPT plan" : String(localized: " · 未授予套餐用量")) : String(localized: "未登录"))
             }
         }

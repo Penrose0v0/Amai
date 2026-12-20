@@ -3,13 +3,14 @@ import CryptoKit
 import Darwin
 import Foundation
 
-/// 一体形态（docs/host-client-architecture.md §5.10）下由 App 启动与监管的 Host 与推理服务的位置。App 与 amai-mcp 用同一套推导。
+/// 一体形态（docs/host-client-architecture.md §5.10）下由 App 启动与监管的 Hub 的位置。App 与 amai-mcp 用同一套推导。
 ///
 /// - Host 的数据目录就是 Swift 应用原来的 `store/`（主数据库与图像都在原处，§8.4"不变的东西"），Host 原地接管。
 /// - Unix socket 的路径受 `sun_path` 的 104 字节限制（含结尾的 0，最多 103 字节）。缺省放在数据目录里
-///   （`store/host.sock`，Host 的对外 MCP 是同目录的 `host-mcp.sock`，推理服务是 `inference.sock`）；
+///   （`store/host.sock`，Host 的对外 MCP 是同目录的 `host-mcp.sock`）；
 ///   主目录很长、放不下时改放 `/tmp/amai-<uid>-<数据目录的哈希>/`（开发变体是 `/tmp/amai-dev-…`；只有当前用户可进，启动前检查属主与权限）。
-/// - 运行用的文件（推理服务的令牌、Host 的启动配置）在 `<Swift 根目录>/host-run/`，日志在 `<Swift 根目录>/logs/`。
+/// - 运行用的文件（Host 的启动配置）在 `<Swift 根目录>/host-run/`，日志在 `<Swift 根目录>/logs/`。
+/// - 内置的推理服务（`amai-inference`）已经移除：它留下的 socket 与令牌文件只用来清理（`legacyInference…`）。
 public struct ManagedHostLayout: Equatable, Sendable {
     /// Swift 应用的数据根目录（`~/Library/Application Support/Amai`）。
     public let supportRoot: URL
@@ -20,10 +21,12 @@ public struct ManagedHostLayout: Equatable, Sendable {
     public let hostSocketPath: String
     /// Host 的对外 MCP 的 socket（Host 的缺省：`<host socket 去掉扩展名>-mcp.sock`）。
     public let mcpSocketPath: String
-    public let inferenceSocketPath: String
-    /// 运行用的文件：推理服务的令牌（每次启动重新生成，权限 0600）、Host 的启动配置。
+    /// 上一版本的推理服务的 socket（只用来清理）。
+    public let legacyInferenceSocketPath: String
+    /// 运行用的文件：Host 的启动配置。
     public let runDirectory: URL
-    public let inferenceTokenFile: URL
+    /// 上一版本的推理服务的令牌（只用来清理）。
+    public let legacyInferenceTokenFile: URL
     public let hostConfigFile: URL
     public let logDirectory: URL
     /// App 的监管者在运行期间持有它的 flock（进程死亡时内核释放）。`amai-host mcp --start-host` 见到它被持有时
@@ -39,7 +42,7 @@ public struct ManagedHostLayout: Equatable, Sendable {
         dataDirectory = root.appendingPathComponent("store", isDirectory: true)
         runDirectory = root.appendingPathComponent("host-run", isDirectory: true)
         logDirectory = root.appendingPathComponent("logs", isDirectory: true)
-        inferenceTokenFile = runDirectory.appendingPathComponent("inference.token")
+        legacyInferenceTokenFile = runDirectory.appendingPathComponent("inference.token")
         hostConfigFile = runDirectory.appendingPathComponent("host.toml")
         supervisorLockFile = runDirectory.appendingPathComponent("supervisor.lock")
         let preferred = dataDirectory
@@ -51,10 +54,10 @@ public struct ManagedHostLayout: Equatable, Sendable {
         }
         hostSocketPath = socketDirectory.appendingPathComponent("host.sock").path
         mcpSocketPath = socketDirectory.appendingPathComponent("host-mcp.sock").path
-        inferenceSocketPath = socketDirectory.appendingPathComponent("inference.sock").path
+        legacyInferenceSocketPath = socketDirectory.appendingPathComponent("inference.sock").path
     }
 
-    /// 三个 socket 放进 dir 是否都不超过限制（最长的是 `host-mcp.sock`）。
+    /// 三个 socket 放进 dir 是否都不超过限制。`inference.sock` 已经不用，仍按它算：socket 目录的位置与上一版本相同。
     static func fits(_ dir: URL) -> Bool {
         ["host.sock", "host-mcp.sock", "inference.sock"].allSatisfy {
             dir.appendingPathComponent($0).path.utf8.count <= socketPathLimit

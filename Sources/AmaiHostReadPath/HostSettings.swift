@@ -8,15 +8,14 @@ import AmaiStore
 import Foundation
 import SwiftProtobuf
 
-// 记忆生成归 Host（ADR-0019）：开关 hostReadPath 打开时，记忆模型、记忆生成开关、记忆语言、云端引擎的确认、API Key、
-// ChatGPT 订阅的登录、Claude Code 的检测与测试连接都以 Host 为准（docs/host-client-architecture.md §8.7）。
-// 这里是这些设置与账户在协议上的读写；App 把结果放进与进程内实现相同的类型里，设置页不变。
+// 记忆生成归 Hub（ADR-0019）：记忆模型、记忆生成开关、记忆语言、云端引擎的确认、API Key、向量服务、
+// ChatGPT 订阅的登录、Claude Code 的检测与测试连接都以 Hub 为准（docs/host-client-architecture.md §8.7）。
+// 这里是这些设置与账户在协议上的读写；App 把结果放进设置页用的类型里。
 
 /// Host 上的记忆模型与记忆生成设置在这台设备上的镜像（只读的一份快照）。
 public struct HostModelSettings: Sendable, Equatable {
-    public var memoryModel: ConsolidationModelConfiguration
-    /// Host 推理服务上的本机模型标签（契约的 `local_model_tag`）：App 的配置里没有对应的字段，写回时原样保留。
-    public var localModelTag: String
+    /// nil：还没有选记忆模型（契约里来源未指定；旧版的"本机模型"也读作未配置）。
+    public var memoryModel: ConsolidationModelConfiguration?
     public var memoryLanguage: String
     public var memoryGenerationEnabled: Bool
     public var confirmedCloudEngine: String?
@@ -27,18 +26,23 @@ public struct HostModelSettings: Sendable, Equatable {
     public var engine: HostMemoryEngine
     /// 助手的模型、云端确认、用户输入的检测开关，以及 Host 判断的"助手现在能不能用"。
     public var assistant: HostAssistantSettings
+    /// 检索用的向量服务（可选）与它现在能不能用。
+    public var embedding: HostEmbeddingSettings
     public var version: Int64
 
     public init(_ reply: Amai_V1_GetSettingsResponse) {
-        self.init(settings: reply.settings, engine: reply.memoryEngine, version: reply.version, assistantStatus: reply.assistantStatus)
+        self.init(
+            settings: reply.settings, engine: reply.memoryEngine, version: reply.version, assistantStatus: reply.assistantStatus,
+            embeddingStatus: reply.embeddingStatus
+        )
     }
 
     public init(
         settings: Amai_V1_HostSettings, engine: Amai_V1_MemoryEngine, version: Int64,
-        assistantStatus: Amai_V1_AssistantStatus = Amai_V1_AssistantStatus()
+        assistantStatus: Amai_V1_AssistantStatus = Amai_V1_AssistantStatus(),
+        embeddingStatus: Amai_V1_EmbeddingStatus = Amai_V1_EmbeddingStatus()
     ) {
         memoryModel = HostModelSettings.configuration(settings.memoryModel)
-        localModelTag = settings.memoryModel.localModelTag
         memoryLanguage = settings.memoryLanguage
         memoryGenerationEnabled = settings.memoryGenerationEnabled
         confirmedCloudEngine = settings.hasConfirmedCloudEngine && !settings.confirmedCloudEngine.isEmpty ? settings.confirmedCloudEngine : nil
@@ -47,17 +51,18 @@ public struct HostModelSettings: Sendable, Equatable {
         imageRetentionDays = settings.hasImageRetentionDays ? Int(settings.imageRetentionDays) : nil
         self.engine = HostMemoryEngine(engine)
         assistant = HostAssistantSettings(settings.assistant, status: assistantStatus)
+        embedding = HostEmbeddingSettings(settings.embedding, status: embeddingStatus)
         self.version = version
     }
 
-    /// 契约里的记忆模型设置 → App 的配置类型。来源未指定时按本机模型（契约的默认值）。
-    public static func configuration(_ model: Amai_V1_MemoryModelSettings) -> ConsolidationModelConfiguration {
+    /// 契约里的记忆模型设置 → App 的配置类型。来源未指定（或不认识）时为 nil：还没有选模型。
+    public static func configuration(_ model: Amai_V1_MemoryModelSettings) -> ConsolidationModelConfiguration? {
         var config = ConsolidationModelConfiguration()
-        config.mode = switch model.source {
-        case .apiKey: .apiKey
-        case .chatgptPlan: .chatgptPlan
-        case .claudeCode: .claudeCode
-        default: .local
+        switch model.source {
+        case .apiKey: config.mode = .apiKey
+        case .chatgptPlan: config.mode = .chatgptPlan
+        case .claudeCode: config.mode = .claudeCode
+        default: return nil
         }
         config.provider = model.provider == .openai ? .openai : .anthropic
         config.anthropicModel = model.anthropicModel
@@ -72,11 +77,12 @@ public struct HostModelSettings: Sendable, Equatable {
         return config
     }
 
-    /// App 的配置类型 → 契约里的记忆模型设置。`localModelTag` 是 Host 上原来的本机模型标签（App 的配置里没有它）。
-    public static func memoryModel(_ config: ConsolidationModelConfiguration, localModelTag: String) -> Amai_V1_MemoryModelSettings {
+    /// App 的配置类型 → 契约里的记忆模型设置。nil（以及已经没有的本机来源）写成未指定：未配置。
+    public static func memoryModel(_ config: ConsolidationModelConfiguration?) -> Amai_V1_MemoryModelSettings {
         var model = Amai_V1_MemoryModelSettings()
+        guard let config else { return model }
         model.source = switch config.mode {
-        case .local: .local
+        case .local: .unspecified
         case .apiKey: .apiKey
         case .chatgptPlan: .chatgptPlan
         case .claudeCode: .claudeCode
@@ -91,7 +97,6 @@ public struct HostModelSettings: Sendable, Equatable {
         model.chatgptReasoningEffort = config.chatgptReasoningEffort
         model.claudeCodeModel = config.claudeCodeModel
         model.claudeCodePath = config.claudeCodePath
-        model.localModelTag = localModelTag
         return model
     }
 }
@@ -101,26 +106,23 @@ public struct HostModelSettings: Sendable, Equatable {
 public struct HostAssistantSettings: Sendable, Equatable {
     /// Host 判断的"助手现在能不能用"。
     public enum Readiness: Sendable, Equatable {
-        case ready, noModel, cloudNotAcknowledged, localModelMissing
+        case ready, noModel, cloudNotAcknowledged
         /// 构造不出模型：原因类别与说明同 `ModelCallFailure`（`HostReadPath.cloudError` 还原成 `CloudError`）。
         case unavailable(kind: String, detail: String)
         /// Host 没有给出（旧版本，或没有接入助手）。
         case unknown
     }
 
-    /// 助手模型的来源与参数；nil 表示还没有选（助手不可用）。来源是本机模型时用 `localModelTag`。
+    /// 助手模型的来源与参数；nil 表示还没有选（助手不可用）。
     public var model: ConsolidationModelConfiguration?
-    public var localModelTag: String
     public var cloudAcknowledged: Bool
     public var screenUserInput: Bool
     public var readiness: Readiness
 
     public init(
-        model: ConsolidationModelConfiguration?, localModelTag: String, cloudAcknowledged: Bool, screenUserInput: Bool,
-        readiness: Readiness = .unknown
+        model: ConsolidationModelConfiguration?, cloudAcknowledged: Bool, screenUserInput: Bool, readiness: Readiness = .unknown
     ) {
         self.model = model
-        self.localModelTag = localModelTag
         self.cloudAcknowledged = cloudAcknowledged
         self.screenUserInput = screenUserInput
         self.readiness = readiness
@@ -128,14 +130,12 @@ public struct HostAssistantSettings: Sendable, Equatable {
 
     init(_ settings: Amai_V1_AssistantSettings, status: Amai_V1_AssistantStatus) {
         model = settings.hasModel ? HostModelSettings.configuration(settings.model) : nil
-        localModelTag = settings.model.localModelTag
         cloudAcknowledged = settings.cloudAcknowledged
         screenUserInput = settings.screenUserInput
         readiness = switch status.readiness {
         case .ready: .ready
         case .noModel: .noModel
         case .cloudNotAcknowledged: .cloudNotAcknowledged
-        case .localModelMissing: .localModelMissing
         case .unavailable: .unavailable(kind: status.failureKind, detail: status.failureDetail)
         default: .unknown
         }
@@ -144,7 +144,7 @@ public struct HostAssistantSettings: Sendable, Equatable {
     /// 契约里的助手设置（整段写回时用）。
     var proto: Amai_V1_AssistantSettings {
         var out = Amai_V1_AssistantSettings()
-        if let model { out.model = HostModelSettings.memoryModel(model, localModelTag: localModelTag) }
+        if let model, model.mode != .local { out.model = HostModelSettings.memoryModel(model) }
         out.cloudAcknowledged = cloudAcknowledged
         out.screenUserInput = screenUserInput
         return out
@@ -155,7 +155,7 @@ public struct HostAssistantSettings: Sendable, Equatable {
 public struct HostMemoryEngine: Sendable, Equatable {
     /// 会把内容发出 Host 所在的机器。
     public var cloud: Bool
-    /// 云端引擎的访问主体名；本机模型为空。
+    /// 云端引擎的访问主体名；在 Hub 所在的机器上运行的模型（本机的外部服务）为空。
     public var principalName: String
     public var confirmed: Bool
 
@@ -170,10 +170,50 @@ public struct HostMemoryEngine: Sendable, Equatable {
     }
 }
 
+/// 检索用的向量服务（契约的 `EmbeddingSettings` 与 `EmbeddingStatus`）。地址为空表示没有配置：检索只用关键词。
+public struct HostEmbeddingSettings: Sendable, Equatable {
+    public enum Readiness: Sendable, Equatable {
+        case notConfigured, ready
+        /// 远程服务（不在 Hub 所在的机器上）还没有确认：确认之前不调用它，检索只用关键词。
+        case remoteNotConfirmed
+        /// Hub 没有给出（旧版本）。
+        case unknown
+    }
+
+    public var baseURL: String
+    public var model: String
+    /// 用户确认过的远程地址（与 `baseURL` 相同时远程服务才会被调用）。
+    public var confirmedRemote: String
+    public var readiness: Readiness
+    /// 服务不在 Hub 所在的机器上：被检索的内容会发给它。
+    public var remote: Bool
+
+    public init(baseURL: String = "", model: String = "", confirmedRemote: String = "", readiness: Readiness = .notConfigured, remote: Bool = false) {
+        self.baseURL = baseURL
+        self.model = model
+        self.confirmedRemote = confirmedRemote
+        self.readiness = readiness
+        self.remote = remote
+    }
+
+    init(_ settings: Amai_V1_EmbeddingSettings, status: Amai_V1_EmbeddingStatus) {
+        baseURL = settings.baseURL
+        model = settings.model
+        confirmedRemote = settings.confirmedRemote
+        readiness = switch status.readiness {
+        case .notConfigured: .notConfigured
+        case .ready: .ready
+        case .remoteNotConfirmed: .remoteNotConfirmed
+        default: .unknown
+        }
+        remote = status.remote
+    }
+}
+
 /// Host 上记忆生成的运行状态（契约的 `MemoryGenerationStatus`）。
 public struct HostMemoryGenerationStatus: Sendable, Equatable {
     public enum Readiness: Sendable, Equatable {
-        case ready, localModelMissing, cloudNotConfirmed, unavailable
+        case ready, notConfigured, cloudNotConfirmed, unavailable
         /// Host 没有接入记忆生成（或本次进程以 `--memory-generation=off` 启动）。
         case notWired
     }
@@ -192,7 +232,7 @@ public struct HostMemoryGenerationStatus: Sendable, Equatable {
         running = status.running
         readiness = switch status.engineReadiness {
         case .ready: .ready
-        case .localModelMissing: .localModelMissing
+        case .notConfigured: .notConfigured
         case .cloudNotConfirmed: .cloudNotConfirmed
         case .unavailable: .unavailable
         default: .notWired
@@ -219,7 +259,8 @@ extension HostReadPath {
     ) async throws -> HostModelSettings {
         let reply = try await updateSettingsReply(paths, change)
         return HostModelSettings(
-            settings: reply.settings, engine: reply.memoryEngine, version: reply.version, assistantStatus: reply.assistantStatus
+            settings: reply.settings, engine: reply.memoryEngine, version: reply.version, assistantStatus: reply.assistantStatus,
+            embeddingStatus: reply.embeddingStatus
         )
     }
 
@@ -251,8 +292,8 @@ extension HostReadPath {
         var paths = ["memory_model"]
         if generation != nil { paths.append("memory_generation_enabled") }
         if confirmCloudEngine != nil { paths.append("confirmed_cloud_engine") }
-        return try await updateSettings(paths) { settings, current in
-            settings.memoryModel = HostModelSettings.memoryModel(config, localModelTag: current.settings.memoryModel.localModelTag)
+        return try await updateSettings(paths) { settings, _ in
+            settings.memoryModel = HostModelSettings.memoryModel(config)
             if let generation { settings.memoryGenerationEnabled = generation }
             if let confirmCloudEngine { settings.confirmedCloudEngine = confirmCloudEngine }
         }
@@ -277,6 +318,17 @@ extension HostReadPath {
         return try await updateSettings(["assistant"]) { settings, _ in settings.assistant = section }
     }
 
+    /// 保存向量服务（地址与模型；地址为空表示不用向量，检索只用关键词）。`confirmRemote` 为 true 时同时确认这个远程地址：
+    /// 被检索的内容与问题会发给它（Hub 只在确认的地址与当前地址相同时调用远程服务）。
+    public func setEmbedding(baseURL: String, model: String, confirmRemote: Bool) async throws -> HostModelSettings {
+        try await updateSettings(["embedding"]) { settings, current in
+            settings.embedding.baseURL = baseURL
+            settings.embedding.model = model
+            let previous = current.settings.embedding.confirmedRemote
+            settings.embedding.confirmedRemote = confirmRemote ? baseURL : previous
+        }
+    }
+
     // MARK: 定时备份
 
     /// Host 的定时备份设置（生效的取值与备份目录）。
@@ -297,9 +349,9 @@ extension HostReadPath {
     }
 
     /// 还没保存的记忆模型作为记忆生成引擎时是什么（引导与设置页在保存之前说明发送范围）。
-    public func describeMemoryEngine(_ config: ConsolidationModelConfiguration, localModelTag: String) async throws -> HostMemoryEngine {
+    public func describeMemoryEngine(_ config: ConsolidationModelConfiguration) async throws -> HostMemoryEngine {
         var request = Amai_V1_DescribeMemoryEngineRequest()
-        request.model = HostModelSettings.memoryModel(config, localModelTag: localModelTag)
+        request.model = HostModelSettings.memoryModel(config)
         let reply: Amai_V1_DescribeMemoryEngineResponse = try await call("ModelAccountService/DescribeMemoryEngine", request)
         return HostMemoryEngine(reply.engine)
     }
@@ -316,16 +368,39 @@ extension HostReadPath {
 
     /// 已保存的 API Key 的掩码（末 4 位），按 Provider。没有保存的不在结果里。不含明文。
     public func apiKeys() async throws -> [CloudProvider: String] {
+        try await secrets().providers
+    }
+
+    /// 已保存的凭据的掩码：模型的 API Key 按 Provider，向量服务的 Key 单独一项。
+    public func secrets() async throws -> (providers: [CloudProvider: String], embedding: String?) {
         let reply: Amai_V1_ListSecretsResponse = try await call("SettingsService/ListSecrets", Amai_V1_ListSecretsRequest())
         var out: [CloudProvider: String] = [:]
+        var embedding: String?
         for secret in reply.secrets where secret.isSet {
             switch secret.name {
             case .anthropicApiKey: out[.anthropic] = secret.masked
             case .openaiApiKey: out[.openai] = secret.masked
+            case .embeddingApiKey: embedding = secret.masked
             default: break
             }
         }
-        return out
+        return (out, embedding)
+    }
+
+    /// 向量服务的 API Key（可空：本机的服务通常不要）。存进 Hub 的凭据存储，返回掩码。
+    @discardableResult
+    public func setEmbeddingKey(_ key: String) async throws -> String {
+        var request = Amai_V1_SetSecretRequest()
+        request.name = .embeddingApiKey
+        request.value = key
+        let reply: Amai_V1_SetSecretResponse = try await call("SettingsService/SetSecret", request)
+        return reply.secret.masked
+    }
+
+    public func deleteEmbeddingKey() async throws {
+        var request = Amai_V1_DeleteSecretRequest()
+        request.name = .embeddingApiKey
+        let _: Amai_V1_DeleteSecretResponse = try await call("SettingsService/DeleteSecret", request)
     }
 
     /// 存进 Host 的凭据存储（不留在这台设备上）。返回掩码。
@@ -456,9 +531,9 @@ extension HostReadPath {
     }
 
     /// 用 Host 的凭据（或给出的、还没保存的 API Key）发一个极小的请求。
-    public func testConnection(_ config: ConsolidationModelConfiguration, apiKey: String?, localModelTag: String) async throws -> Result<ConnectionTest, CloudError> {
+    public func testConnection(_ config: ConsolidationModelConfiguration, apiKey: String?) async throws -> Result<ConnectionTest, CloudError> {
         var request = Amai_V1_TestModelConnectionRequest()
-        request.model = HostModelSettings.memoryModel(config, localModelTag: localModelTag)
+        request.model = HostModelSettings.memoryModel(config)
         request.apiKey = apiKey ?? ""
         let reply: Amai_V1_TestModelConnectionResponse = try await call("ModelAccountService/TestModelConnection", request)
         switch reply.result {

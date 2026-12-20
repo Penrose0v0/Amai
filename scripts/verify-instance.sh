@@ -10,16 +10,17 @@
 # 用法：
 #   ./scripts/verify-instance.sh build [源 App]            # 复制成 .build/verify/Amai.app 并改标识符（缺省取 .build/preview/Amai.app，
 #                                                        # 用 AMAI_VARIANT=official AMAI_APP_DIR=.build/preview/Amai.app ./scripts/bundle.sh 打包）
-#   ./scripts/verify-instance.sh fixture <替身主目录> [zh|en|ja]   # 写入一份 v0.2.1 格式的合成数据（记忆、抽取结果、配置）
-#   ./scripts/verify-instance.sh fixture <替身主目录> large [天数]  # 同上，另加很多天的合成时间线（缺省 400 天），让迁移跑得够久，
-#                                                                 # 用来在迁移途中杀掉进程、检查重新启动后的恢复
+#   ./scripts/verify-instance.sh fixture <替身主目录> [zh|en|ja]   # 写入一份 v0.2.1 格式的合成数据（记忆、抽取结果、配置）。
+#                                                        # 这个版本不再迁移它：Hub 拒绝接管、菜单说明要先装 v0.3.x
+#   ./scripts/verify-instance.sh fixture <替身主目录> large [天数]  # 同上，另加很多天的合成时间线（缺省 400 天）。在 v0.3.x 的包上
+#                                                                 # 验证迁移途中被杀掉之后的恢复用
 #   ./scripts/verify-instance.sh run <替身主目录> [App 参数…]      # 在替身主目录里启动（前台，Ctrl-C 或退出 App 结束）
 #   ./scripts/verify-instance.sh defaults write <键> <值> | read | reset   # 隔离实例自己的偏好设置
 #   ./scripts/verify-instance.sh state <替身主目录>         # 只打印数量：标记、各表行数、记忆文件数
 #
 # 注意：从终端直接启动的进程会沿用终端自己的屏幕录制授权。验证时不要给隔离实例设置"正在记录"的状态
 #（amai.captureIntent），也不要在它的引导里点「开始记录」：没有这个状态它不会开始采集。
-# 应用内的 --verify-report / --verify-migrate / --verify-finish-later 参数见 Sources/Amai/VerifyRun.swift。
+# 应用内的 --verify-report / --verify-open-settings 等参数见 Sources/Amai/VerifyRun.swift。
 #
 set -euo pipefail
 
