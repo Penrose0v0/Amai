@@ -27,10 +27,10 @@ const (
 type ModelSource int32
 
 const (
-	// 本机模型（默认）。
+	// 未配置（缺省）：没有选模型。
 	ModelSource_MODEL_SOURCE_UNSPECIFIED ModelSource = 0
-	ModelSource_MODEL_SOURCE_LOCAL       ModelSource = 1
-	// Anthropic / OpenAI 兼容接口的 API Key。
+	// Anthropic / OpenAI 兼容接口。OpenAI 兼容接口也用于外部模型服务（Ollama、llama.cpp 等）：openai_base_url 不是缺省值时
+	// API Key 可以不设置；地址是本机（localhost、回环地址）时内容不离开 Host 所在的机器。
 	ModelSource_MODEL_SOURCE_API_KEY ModelSource = 2
 	// ChatGPT 订阅。
 	ModelSource_MODEL_SOURCE_CHATGPT_PLAN ModelSource = 3
@@ -42,14 +42,12 @@ const (
 var (
 	ModelSource_name = map[int32]string{
 		0: "MODEL_SOURCE_UNSPECIFIED",
-		1: "MODEL_SOURCE_LOCAL",
 		2: "MODEL_SOURCE_API_KEY",
 		3: "MODEL_SOURCE_CHATGPT_PLAN",
 		4: "MODEL_SOURCE_CLAUDE_CODE",
 	}
 	ModelSource_value = map[string]int32{
 		"MODEL_SOURCE_UNSPECIFIED":  0,
-		"MODEL_SOURCE_LOCAL":        1,
 		"MODEL_SOURCE_API_KEY":      2,
 		"MODEL_SOURCE_CHATGPT_PLAN": 3,
 		"MODEL_SOURCE_CLAUDE_CODE":  4,
@@ -133,6 +131,62 @@ func (ModelProvider) EnumDescriptor() ([]byte, []int) {
 	return file_amai_v1_settings_proto_rawDescGZIP(), []int{1}
 }
 
+// 语义检索此刻的状态（只读，由向量服务的设置推出）。
+type EmbeddingReadiness int32
+
+const (
+	EmbeddingReadiness_EMBEDDING_READINESS_UNSPECIFIED EmbeddingReadiness = 0
+	// 没有配置：检索只用关键词。
+	EmbeddingReadiness_EMBEDDING_READINESS_NOT_CONFIGURED EmbeddingReadiness = 1
+	// 已配置、可以使用（服务暂时不可用时检索仍会退回关键词）。
+	EmbeddingReadiness_EMBEDDING_READINESS_READY EmbeddingReadiness = 2
+	// 服务是远程的，用户还没有确认发送范围：确认之前不调用它，检索只用关键词。
+	EmbeddingReadiness_EMBEDDING_READINESS_REMOTE_NOT_CONFIRMED EmbeddingReadiness = 3
+)
+
+// Enum value maps for EmbeddingReadiness.
+var (
+	EmbeddingReadiness_name = map[int32]string{
+		0: "EMBEDDING_READINESS_UNSPECIFIED",
+		1: "EMBEDDING_READINESS_NOT_CONFIGURED",
+		2: "EMBEDDING_READINESS_READY",
+		3: "EMBEDDING_READINESS_REMOTE_NOT_CONFIRMED",
+	}
+	EmbeddingReadiness_value = map[string]int32{
+		"EMBEDDING_READINESS_UNSPECIFIED":          0,
+		"EMBEDDING_READINESS_NOT_CONFIGURED":       1,
+		"EMBEDDING_READINESS_READY":                2,
+		"EMBEDDING_READINESS_REMOTE_NOT_CONFIRMED": 3,
+	}
+)
+
+func (x EmbeddingReadiness) Enum() *EmbeddingReadiness {
+	p := new(EmbeddingReadiness)
+	*p = x
+	return p
+}
+
+func (x EmbeddingReadiness) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (EmbeddingReadiness) Descriptor() protoreflect.EnumDescriptor {
+	return file_amai_v1_settings_proto_enumTypes[2].Descriptor()
+}
+
+func (EmbeddingReadiness) Type() protoreflect.EnumType {
+	return &file_amai_v1_settings_proto_enumTypes[2]
+}
+
+func (x EmbeddingReadiness) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use EmbeddingReadiness.Descriptor instead.
+func (EmbeddingReadiness) EnumDescriptor() ([]byte, []int) {
+	return file_amai_v1_settings_proto_rawDescGZIP(), []int{2}
+}
+
 // 助手此刻能不能用（只读，由助手设置、凭据与推理服务推出）。界面据此显示与进程内实现相同的说明。
 type AssistantReadiness int32
 
@@ -144,8 +198,6 @@ const (
 	AssistantReadiness_ASSISTANT_READINESS_NO_MODEL AssistantReadiness = 2
 	// 助手模型是云端来源，用户还没有确认发送范围（cloud_acknowledged）。
 	AssistantReadiness_ASSISTANT_READINESS_CLOUD_NOT_ACKNOWLEDGED AssistantReadiness = 3
-	// 助手模型是本机模型，但推理服务上还没有这个模型（或推理服务不可用）。
-	AssistantReadiness_ASSISTANT_READINESS_LOCAL_MODEL_MISSING AssistantReadiness = 4
 	// 构造不出模型（没有 API Key、找不到 Claude Code、没有选 ChatGPT 模型等），原因见 AssistantStatus。
 	AssistantReadiness_ASSISTANT_READINESS_UNAVAILABLE AssistantReadiness = 5
 )
@@ -157,7 +209,6 @@ var (
 		1: "ASSISTANT_READINESS_READY",
 		2: "ASSISTANT_READINESS_NO_MODEL",
 		3: "ASSISTANT_READINESS_CLOUD_NOT_ACKNOWLEDGED",
-		4: "ASSISTANT_READINESS_LOCAL_MODEL_MISSING",
 		5: "ASSISTANT_READINESS_UNAVAILABLE",
 	}
 	AssistantReadiness_value = map[string]int32{
@@ -165,7 +216,6 @@ var (
 		"ASSISTANT_READINESS_READY":                  1,
 		"ASSISTANT_READINESS_NO_MODEL":               2,
 		"ASSISTANT_READINESS_CLOUD_NOT_ACKNOWLEDGED": 3,
-		"ASSISTANT_READINESS_LOCAL_MODEL_MISSING":    4,
 		"ASSISTANT_READINESS_UNAVAILABLE":            5,
 	}
 )
@@ -181,11 +231,11 @@ func (x AssistantReadiness) String() string {
 }
 
 func (AssistantReadiness) Descriptor() protoreflect.EnumDescriptor {
-	return file_amai_v1_settings_proto_enumTypes[2].Descriptor()
+	return file_amai_v1_settings_proto_enumTypes[3].Descriptor()
 }
 
 func (AssistantReadiness) Type() protoreflect.EnumType {
-	return &file_amai_v1_settings_proto_enumTypes[2]
+	return &file_amai_v1_settings_proto_enumTypes[3]
 }
 
 func (x AssistantReadiness) Number() protoreflect.EnumNumber {
@@ -194,7 +244,7 @@ func (x AssistantReadiness) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use AssistantReadiness.Descriptor instead.
 func (AssistantReadiness) EnumDescriptor() ([]byte, []int) {
-	return file_amai_v1_settings_proto_rawDescGZIP(), []int{2}
+	return file_amai_v1_settings_proto_rawDescGZIP(), []int{3}
 }
 
 // 密钥的名称。
@@ -204,6 +254,8 @@ const (
 	SecretName_SECRET_NAME_UNSPECIFIED       SecretName = 0
 	SecretName_SECRET_NAME_ANTHROPIC_API_KEY SecretName = 1
 	SecretName_SECRET_NAME_OPENAI_API_KEY    SecretName = 2
+	// 外部向量服务的 API Key（2026-12-20 追加；可以不设置）。
+	SecretName_SECRET_NAME_EMBEDDING_API_KEY SecretName = 3
 )
 
 // Enum value maps for SecretName.
@@ -212,11 +264,13 @@ var (
 		0: "SECRET_NAME_UNSPECIFIED",
 		1: "SECRET_NAME_ANTHROPIC_API_KEY",
 		2: "SECRET_NAME_OPENAI_API_KEY",
+		3: "SECRET_NAME_EMBEDDING_API_KEY",
 	}
 	SecretName_value = map[string]int32{
 		"SECRET_NAME_UNSPECIFIED":       0,
 		"SECRET_NAME_ANTHROPIC_API_KEY": 1,
 		"SECRET_NAME_OPENAI_API_KEY":    2,
+		"SECRET_NAME_EMBEDDING_API_KEY": 3,
 	}
 )
 
@@ -231,11 +285,11 @@ func (x SecretName) String() string {
 }
 
 func (SecretName) Descriptor() protoreflect.EnumDescriptor {
-	return file_amai_v1_settings_proto_enumTypes[3].Descriptor()
+	return file_amai_v1_settings_proto_enumTypes[4].Descriptor()
 }
 
 func (SecretName) Type() protoreflect.EnumType {
-	return &file_amai_v1_settings_proto_enumTypes[3]
+	return &file_amai_v1_settings_proto_enumTypes[4]
 }
 
 func (x SecretName) Number() protoreflect.EnumNumber {
@@ -244,7 +298,7 @@ func (x SecretName) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use SecretName.Descriptor instead.
 func (SecretName) EnumDescriptor() ([]byte, []int) {
-	return file_amai_v1_settings_proto_rawDescGZIP(), []int{3}
+	return file_amai_v1_settings_proto_rawDescGZIP(), []int{4}
 }
 
 // 记忆模型的来源与参数。对应 ConsolidationModelConfiguration（字段同名）。
@@ -263,10 +317,8 @@ type MemoryModelSettings struct {
 	ClaudeCodeModel        string `protobuf:"bytes,10,opt,name=claude_code_model,json=claudeCodeModel,proto3" json:"claude_code_model,omitempty"`
 	// Host 所在机器上的程序路径；为空时自动查找。
 	ClaudeCodePath string `protobuf:"bytes,11,opt,name=claude_code_path,json=claudeCodePath,proto3" json:"claude_code_path,omitempty"`
-	// 本机模型的标签（推理服务上的模型）。
-	LocalModelTag string `protobuf:"bytes,12,opt,name=local_model_tag,json=localModelTag,proto3" json:"local_model_tag,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *MemoryModelSettings) Reset() {
@@ -376,19 +428,12 @@ func (x *MemoryModelSettings) GetClaudeCodePath() string {
 	return ""
 }
 
-func (x *MemoryModelSettings) GetLocalModelTag() string {
-	if x != nil {
-		return x.LocalModelTag
-	}
-	return ""
-}
-
 // 当前的记忆生成引擎（只读，由设置推出）。界面据此说明数据会不会离开 Host。对应 MemoryEngineKind。
 type MemoryEngine struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 是否会把内容发出 Host 所在的机器。
+	// 是否会把内容发出 Host 所在的机器（外部模型服务在本机时为 false）。
 	Cloud bool `protobuf:"varint,1,opt,name=cloud,proto3" json:"cloud,omitempty"`
-	// 云端引擎的访问主体名（anthropic:<模型>、claude-code:<模型> 等）；本机模型为空。
+	// 云端引擎的访问主体名（anthropic:<模型>、claude-code:<模型> 等）；不是云端时为空。
 	PrincipalName string `protobuf:"bytes,2,opt,name=principal_name,json=principalName,proto3" json:"principal_name,omitempty"`
 	// 用户是否已确认它的发送范围（confirmed_cloud_engine 与它一致）。
 	Confirmed     bool `protobuf:"varint,3,opt,name=confirmed,proto3" json:"confirmed,omitempty"`
@@ -472,7 +517,9 @@ type HostSettings struct {
 	// 助手的设置（2026-12-15 追加）。Host 总是给出它（没有修改过时是缺省值）。
 	Assistant *AssistantSettings `protobuf:"bytes,11,opt,name=assistant,proto3" json:"assistant,omitempty"`
 	// 定时备份（2026-12-17 追加）。Host 总是给出它（生效的取值）。
-	Backup        *BackupSettings `protobuf:"bytes,12,opt,name=backup,proto3" json:"backup,omitempty"`
+	Backup *BackupSettings `protobuf:"bytes,12,opt,name=backup,proto3" json:"backup,omitempty"`
+	// 语义检索的外部向量服务（2026-12-20 追加）。Host 总是给出它（没有配置时各项为空）。
+	Embedding     *EmbeddingSettings `protobuf:"bytes,13,opt,name=embedding,proto3" json:"embedding,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -591,6 +638,135 @@ func (x *HostSettings) GetBackup() *BackupSettings {
 	return nil
 }
 
+func (x *HostSettings) GetEmbedding() *EmbeddingSettings {
+	if x != nil {
+		return x.Embedding
+	}
+	return nil
+}
+
+// 语义检索的外部向量服务（OpenAI 兼容的 `/embeddings`：云端 API、Ollama、llama.cpp 等）。没有配置、服务不可用时检索只用关键词；
+// 换模型后索引里的向量自动重算。助手与对外 MCP 共用同一套检索。API Key 经 SetSecret 的 SECRET_NAME_EMBEDDING_API_KEY 写入，可以不设置。
+//
+// 修改：update_mask 写 "embedding" 时整段替换；也可以只写其中一项："embedding.base_url"、"embedding.model"、
+// "embedding.confirmed_remote"。
+type EmbeddingSettings struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 服务地址，例如 http://localhost:11434/v1。为空表示没有配置。
+	BaseUrl string `protobuf:"bytes,1,opt,name=base_url,json=baseUrl,proto3" json:"base_url,omitempty"`
+	// 模型名。为空表示没有配置。
+	Model string `protobuf:"bytes,2,opt,name=model,proto3" json:"model,omitempty"`
+	// 用户确认过"把检索的文字发给这个远程服务"的服务地址（与 base_url 相同才算确认）。服务在本机时不需要确认。
+	ConfirmedRemote string `protobuf:"bytes,3,opt,name=confirmed_remote,json=confirmedRemote,proto3" json:"confirmed_remote,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *EmbeddingSettings) Reset() {
+	*x = EmbeddingSettings{}
+	mi := &file_amai_v1_settings_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EmbeddingSettings) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EmbeddingSettings) ProtoMessage() {}
+
+func (x *EmbeddingSettings) ProtoReflect() protoreflect.Message {
+	mi := &file_amai_v1_settings_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EmbeddingSettings.ProtoReflect.Descriptor instead.
+func (*EmbeddingSettings) Descriptor() ([]byte, []int) {
+	return file_amai_v1_settings_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *EmbeddingSettings) GetBaseUrl() string {
+	if x != nil {
+		return x.BaseUrl
+	}
+	return ""
+}
+
+func (x *EmbeddingSettings) GetModel() string {
+	if x != nil {
+		return x.Model
+	}
+	return ""
+}
+
+func (x *EmbeddingSettings) GetConfirmedRemote() string {
+	if x != nil {
+		return x.ConfirmedRemote
+	}
+	return ""
+}
+
+// 语义检索的状态。
+type EmbeddingStatus struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	Readiness EmbeddingReadiness     `protobuf:"varint,1,opt,name=readiness,proto3,enum=amai.v1.EmbeddingReadiness" json:"readiness,omitempty"`
+	// 服务是否在 Host 所在的机器之外（检索的文字会离开本机）。没有配置时为 false。
+	Remote        bool `protobuf:"varint,2,opt,name=remote,proto3" json:"remote,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *EmbeddingStatus) Reset() {
+	*x = EmbeddingStatus{}
+	mi := &file_amai_v1_settings_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EmbeddingStatus) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EmbeddingStatus) ProtoMessage() {}
+
+func (x *EmbeddingStatus) ProtoReflect() protoreflect.Message {
+	mi := &file_amai_v1_settings_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EmbeddingStatus.ProtoReflect.Descriptor instead.
+func (*EmbeddingStatus) Descriptor() ([]byte, []int) {
+	return file_amai_v1_settings_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *EmbeddingStatus) GetReadiness() EmbeddingReadiness {
+	if x != nil {
+		return x.Readiness
+	}
+	return EmbeddingReadiness_EMBEDDING_READINESS_UNSPECIFIED
+}
+
+func (x *EmbeddingStatus) GetRemote() bool {
+	if x != nil {
+		return x.Remote
+	}
+	return false
+}
+
 // 定时备份的设置（docs/host-client-architecture.md §11.4）。每份备份是整个主数据库的快照（约一个数据库大小），
 // 图像在同一文件系统上用 clone，不额外占空间；已删除的内容留在较早的备份里，直到它们按份数轮换掉（恢复时重放删除记录）。
 //
@@ -615,7 +791,7 @@ type BackupSettings struct {
 
 func (x *BackupSettings) Reset() {
 	*x = BackupSettings{}
-	mi := &file_amai_v1_settings_proto_msgTypes[3]
+	mi := &file_amai_v1_settings_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -627,7 +803,7 @@ func (x *BackupSettings) String() string {
 func (*BackupSettings) ProtoMessage() {}
 
 func (x *BackupSettings) ProtoReflect() protoreflect.Message {
-	mi := &file_amai_v1_settings_proto_msgTypes[3]
+	mi := &file_amai_v1_settings_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -640,7 +816,7 @@ func (x *BackupSettings) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BackupSettings.ProtoReflect.Descriptor instead.
 func (*BackupSettings) Descriptor() ([]byte, []int) {
-	return file_amai_v1_settings_proto_rawDescGZIP(), []int{3}
+	return file_amai_v1_settings_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *BackupSettings) GetEnabled() bool {
@@ -695,7 +871,7 @@ type AssistantSettings struct {
 
 func (x *AssistantSettings) Reset() {
 	*x = AssistantSettings{}
-	mi := &file_amai_v1_settings_proto_msgTypes[4]
+	mi := &file_amai_v1_settings_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -707,7 +883,7 @@ func (x *AssistantSettings) String() string {
 func (*AssistantSettings) ProtoMessage() {}
 
 func (x *AssistantSettings) ProtoReflect() protoreflect.Message {
-	mi := &file_amai_v1_settings_proto_msgTypes[4]
+	mi := &file_amai_v1_settings_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -720,7 +896,7 @@ func (x *AssistantSettings) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AssistantSettings.ProtoReflect.Descriptor instead.
 func (*AssistantSettings) Descriptor() ([]byte, []int) {
-	return file_amai_v1_settings_proto_rawDescGZIP(), []int{4}
+	return file_amai_v1_settings_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *AssistantSettings) GetModel() *MemoryModelSettings {
@@ -759,7 +935,7 @@ type AssistantStatus struct {
 
 func (x *AssistantStatus) Reset() {
 	*x = AssistantStatus{}
-	mi := &file_amai_v1_settings_proto_msgTypes[5]
+	mi := &file_amai_v1_settings_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -771,7 +947,7 @@ func (x *AssistantStatus) String() string {
 func (*AssistantStatus) ProtoMessage() {}
 
 func (x *AssistantStatus) ProtoReflect() protoreflect.Message {
-	mi := &file_amai_v1_settings_proto_msgTypes[5]
+	mi := &file_amai_v1_settings_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -784,7 +960,7 @@ func (x *AssistantStatus) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AssistantStatus.ProtoReflect.Descriptor instead.
 func (*AssistantStatus) Descriptor() ([]byte, []int) {
-	return file_amai_v1_settings_proto_rawDescGZIP(), []int{5}
+	return file_amai_v1_settings_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *AssistantStatus) GetReadiness() AssistantReadiness {
@@ -816,7 +992,7 @@ type GetSettingsRequest struct {
 
 func (x *GetSettingsRequest) Reset() {
 	*x = GetSettingsRequest{}
-	mi := &file_amai_v1_settings_proto_msgTypes[6]
+	mi := &file_amai_v1_settings_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -828,7 +1004,7 @@ func (x *GetSettingsRequest) String() string {
 func (*GetSettingsRequest) ProtoMessage() {}
 
 func (x *GetSettingsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_amai_v1_settings_proto_msgTypes[6]
+	mi := &file_amai_v1_settings_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -841,7 +1017,7 @@ func (x *GetSettingsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSettingsRequest.ProtoReflect.Descriptor instead.
 func (*GetSettingsRequest) Descriptor() ([]byte, []int) {
-	return file_amai_v1_settings_proto_rawDescGZIP(), []int{6}
+	return file_amai_v1_settings_proto_rawDescGZIP(), []int{8}
 }
 
 type GetSettingsResponse struct {
@@ -853,13 +1029,15 @@ type GetSettingsResponse struct {
 	MemoryEngine *MemoryEngine          `protobuf:"bytes,4,opt,name=memory_engine,json=memoryEngine,proto3" json:"memory_engine,omitempty"`
 	// 助手此刻能不能用（2026-12-15 追加）。Host 没有接入助手时不设置。
 	AssistantStatus *AssistantStatus `protobuf:"bytes,5,opt,name=assistant_status,json=assistantStatus,proto3" json:"assistant_status,omitempty"`
+	// 语义检索的状态（2026-12-20 追加）。
+	EmbeddingStatus *EmbeddingStatus `protobuf:"bytes,6,opt,name=embedding_status,json=embeddingStatus,proto3" json:"embedding_status,omitempty"`
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
 }
 
 func (x *GetSettingsResponse) Reset() {
 	*x = GetSettingsResponse{}
-	mi := &file_amai_v1_settings_proto_msgTypes[7]
+	mi := &file_amai_v1_settings_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -871,7 +1049,7 @@ func (x *GetSettingsResponse) String() string {
 func (*GetSettingsResponse) ProtoMessage() {}
 
 func (x *GetSettingsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_amai_v1_settings_proto_msgTypes[7]
+	mi := &file_amai_v1_settings_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -884,7 +1062,7 @@ func (x *GetSettingsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSettingsResponse.ProtoReflect.Descriptor instead.
 func (*GetSettingsResponse) Descriptor() ([]byte, []int) {
-	return file_amai_v1_settings_proto_rawDescGZIP(), []int{7}
+	return file_amai_v1_settings_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *GetSettingsResponse) GetSettings() *HostSettings {
@@ -922,6 +1100,13 @@ func (x *GetSettingsResponse) GetAssistantStatus() *AssistantStatus {
 	return nil
 }
 
+func (x *GetSettingsResponse) GetEmbeddingStatus() *EmbeddingStatus {
+	if x != nil {
+		return x.EmbeddingStatus
+	}
+	return nil
+}
+
 type UpdateSettingsRequest struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
 	Settings *HostSettings          `protobuf:"bytes,1,opt,name=settings,proto3" json:"settings,omitempty"`
@@ -934,7 +1119,7 @@ type UpdateSettingsRequest struct {
 
 func (x *UpdateSettingsRequest) Reset() {
 	*x = UpdateSettingsRequest{}
-	mi := &file_amai_v1_settings_proto_msgTypes[8]
+	mi := &file_amai_v1_settings_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -946,7 +1131,7 @@ func (x *UpdateSettingsRequest) String() string {
 func (*UpdateSettingsRequest) ProtoMessage() {}
 
 func (x *UpdateSettingsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_amai_v1_settings_proto_msgTypes[8]
+	mi := &file_amai_v1_settings_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -959,7 +1144,7 @@ func (x *UpdateSettingsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateSettingsRequest.ProtoReflect.Descriptor instead.
 func (*UpdateSettingsRequest) Descriptor() ([]byte, []int) {
-	return file_amai_v1_settings_proto_rawDescGZIP(), []int{8}
+	return file_amai_v1_settings_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *UpdateSettingsRequest) GetSettings() *HostSettings {
@@ -990,13 +1175,15 @@ type UpdateSettingsResponse struct {
 	MemoryEngine *MemoryEngine          `protobuf:"bytes,3,opt,name=memory_engine,json=memoryEngine,proto3" json:"memory_engine,omitempty"`
 	// 保存之后助手能不能用（2026-12-15 追加）。
 	AssistantStatus *AssistantStatus `protobuf:"bytes,4,opt,name=assistant_status,json=assistantStatus,proto3" json:"assistant_status,omitempty"`
+	// 保存之后语义检索的状态（2026-12-20 追加）。
+	EmbeddingStatus *EmbeddingStatus `protobuf:"bytes,5,opt,name=embedding_status,json=embeddingStatus,proto3" json:"embedding_status,omitempty"`
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
 }
 
 func (x *UpdateSettingsResponse) Reset() {
 	*x = UpdateSettingsResponse{}
-	mi := &file_amai_v1_settings_proto_msgTypes[9]
+	mi := &file_amai_v1_settings_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1008,7 +1195,7 @@ func (x *UpdateSettingsResponse) String() string {
 func (*UpdateSettingsResponse) ProtoMessage() {}
 
 func (x *UpdateSettingsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_amai_v1_settings_proto_msgTypes[9]
+	mi := &file_amai_v1_settings_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1021,7 +1208,7 @@ func (x *UpdateSettingsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateSettingsResponse.ProtoReflect.Descriptor instead.
 func (*UpdateSettingsResponse) Descriptor() ([]byte, []int) {
-	return file_amai_v1_settings_proto_rawDescGZIP(), []int{9}
+	return file_amai_v1_settings_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *UpdateSettingsResponse) GetSettings() *HostSettings {
@@ -1052,6 +1239,13 @@ func (x *UpdateSettingsResponse) GetAssistantStatus() *AssistantStatus {
 	return nil
 }
 
+func (x *UpdateSettingsResponse) GetEmbeddingStatus() *EmbeddingStatus {
+	if x != nil {
+		return x.EmbeddingStatus
+	}
+	return nil
+}
+
 // 一个密钥的状态。不含明文。
 type SecretStatus struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -1065,7 +1259,7 @@ type SecretStatus struct {
 
 func (x *SecretStatus) Reset() {
 	*x = SecretStatus{}
-	mi := &file_amai_v1_settings_proto_msgTypes[10]
+	mi := &file_amai_v1_settings_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1077,7 +1271,7 @@ func (x *SecretStatus) String() string {
 func (*SecretStatus) ProtoMessage() {}
 
 func (x *SecretStatus) ProtoReflect() protoreflect.Message {
-	mi := &file_amai_v1_settings_proto_msgTypes[10]
+	mi := &file_amai_v1_settings_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1090,7 +1284,7 @@ func (x *SecretStatus) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SecretStatus.ProtoReflect.Descriptor instead.
 func (*SecretStatus) Descriptor() ([]byte, []int) {
-	return file_amai_v1_settings_proto_rawDescGZIP(), []int{10}
+	return file_amai_v1_settings_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *SecretStatus) GetName() SecretName {
@@ -1122,7 +1316,7 @@ type ListSecretsRequest struct {
 
 func (x *ListSecretsRequest) Reset() {
 	*x = ListSecretsRequest{}
-	mi := &file_amai_v1_settings_proto_msgTypes[11]
+	mi := &file_amai_v1_settings_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1134,7 +1328,7 @@ func (x *ListSecretsRequest) String() string {
 func (*ListSecretsRequest) ProtoMessage() {}
 
 func (x *ListSecretsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_amai_v1_settings_proto_msgTypes[11]
+	mi := &file_amai_v1_settings_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1147,7 +1341,7 @@ func (x *ListSecretsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSecretsRequest.ProtoReflect.Descriptor instead.
 func (*ListSecretsRequest) Descriptor() ([]byte, []int) {
-	return file_amai_v1_settings_proto_rawDescGZIP(), []int{11}
+	return file_amai_v1_settings_proto_rawDescGZIP(), []int{13}
 }
 
 type ListSecretsResponse struct {
@@ -1159,7 +1353,7 @@ type ListSecretsResponse struct {
 
 func (x *ListSecretsResponse) Reset() {
 	*x = ListSecretsResponse{}
-	mi := &file_amai_v1_settings_proto_msgTypes[12]
+	mi := &file_amai_v1_settings_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1171,7 +1365,7 @@ func (x *ListSecretsResponse) String() string {
 func (*ListSecretsResponse) ProtoMessage() {}
 
 func (x *ListSecretsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_amai_v1_settings_proto_msgTypes[12]
+	mi := &file_amai_v1_settings_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1184,7 +1378,7 @@ func (x *ListSecretsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSecretsResponse.ProtoReflect.Descriptor instead.
 func (*ListSecretsResponse) Descriptor() ([]byte, []int) {
-	return file_amai_v1_settings_proto_rawDescGZIP(), []int{12}
+	return file_amai_v1_settings_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *ListSecretsResponse) GetSecrets() []*SecretStatus {
@@ -1204,7 +1398,7 @@ type SetSecretRequest struct {
 
 func (x *SetSecretRequest) Reset() {
 	*x = SetSecretRequest{}
-	mi := &file_amai_v1_settings_proto_msgTypes[13]
+	mi := &file_amai_v1_settings_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1216,7 +1410,7 @@ func (x *SetSecretRequest) String() string {
 func (*SetSecretRequest) ProtoMessage() {}
 
 func (x *SetSecretRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_amai_v1_settings_proto_msgTypes[13]
+	mi := &file_amai_v1_settings_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1229,7 +1423,7 @@ func (x *SetSecretRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetSecretRequest.ProtoReflect.Descriptor instead.
 func (*SetSecretRequest) Descriptor() ([]byte, []int) {
-	return file_amai_v1_settings_proto_rawDescGZIP(), []int{13}
+	return file_amai_v1_settings_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *SetSecretRequest) GetName() SecretName {
@@ -1255,7 +1449,7 @@ type SetSecretResponse struct {
 
 func (x *SetSecretResponse) Reset() {
 	*x = SetSecretResponse{}
-	mi := &file_amai_v1_settings_proto_msgTypes[14]
+	mi := &file_amai_v1_settings_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1267,7 +1461,7 @@ func (x *SetSecretResponse) String() string {
 func (*SetSecretResponse) ProtoMessage() {}
 
 func (x *SetSecretResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_amai_v1_settings_proto_msgTypes[14]
+	mi := &file_amai_v1_settings_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1280,7 +1474,7 @@ func (x *SetSecretResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetSecretResponse.ProtoReflect.Descriptor instead.
 func (*SetSecretResponse) Descriptor() ([]byte, []int) {
-	return file_amai_v1_settings_proto_rawDescGZIP(), []int{14}
+	return file_amai_v1_settings_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *SetSecretResponse) GetSecret() *SecretStatus {
@@ -1299,7 +1493,7 @@ type DeleteSecretRequest struct {
 
 func (x *DeleteSecretRequest) Reset() {
 	*x = DeleteSecretRequest{}
-	mi := &file_amai_v1_settings_proto_msgTypes[15]
+	mi := &file_amai_v1_settings_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1311,7 +1505,7 @@ func (x *DeleteSecretRequest) String() string {
 func (*DeleteSecretRequest) ProtoMessage() {}
 
 func (x *DeleteSecretRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_amai_v1_settings_proto_msgTypes[15]
+	mi := &file_amai_v1_settings_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1324,7 +1518,7 @@ func (x *DeleteSecretRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteSecretRequest.ProtoReflect.Descriptor instead.
 func (*DeleteSecretRequest) Descriptor() ([]byte, []int) {
-	return file_amai_v1_settings_proto_rawDescGZIP(), []int{15}
+	return file_amai_v1_settings_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *DeleteSecretRequest) GetName() SecretName {
@@ -1342,7 +1536,7 @@ type DeleteSecretResponse struct {
 
 func (x *DeleteSecretResponse) Reset() {
 	*x = DeleteSecretResponse{}
-	mi := &file_amai_v1_settings_proto_msgTypes[16]
+	mi := &file_amai_v1_settings_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1354,7 +1548,7 @@ func (x *DeleteSecretResponse) String() string {
 func (*DeleteSecretResponse) ProtoMessage() {}
 
 func (x *DeleteSecretResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_amai_v1_settings_proto_msgTypes[16]
+	mi := &file_amai_v1_settings_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1367,14 +1561,14 @@ func (x *DeleteSecretResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteSecretResponse.ProtoReflect.Descriptor instead.
 func (*DeleteSecretResponse) Descriptor() ([]byte, []int) {
-	return file_amai_v1_settings_proto_rawDescGZIP(), []int{16}
+	return file_amai_v1_settings_proto_rawDescGZIP(), []int{18}
 }
 
 var File_amai_v1_settings_proto protoreflect.FileDescriptor
 
 const file_amai_v1_settings_proto_rawDesc = "" +
 	"\n" +
-	"\x16amai/v1/settings.proto\x12\aamai.v1\x1a google/protobuf/field_mask.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xab\x04\n" +
+	"\x16amai/v1/settings.proto\x12\aamai.v1\x1a google/protobuf/field_mask.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x9a\x04\n" +
 	"\x13MemoryModelSettings\x12,\n" +
 	"\x06source\x18\x01 \x01(\x0e2\x14.amai.v1.ModelSourceR\x06source\x122\n" +
 	"\bprovider\x18\x02 \x01(\x0e2\x16.amai.v1.ModelProviderR\bprovider\x12'\n" +
@@ -1387,12 +1581,11 @@ const file_amai_v1_settings_proto_rawDesc = "" +
 	"\x18chatgpt_reasoning_effort\x18\t \x01(\tR\x16chatgptReasoningEffort\x12*\n" +
 	"\x11claude_code_model\x18\n" +
 	" \x01(\tR\x0fclaudeCodeModel\x12(\n" +
-	"\x10claude_code_path\x18\v \x01(\tR\x0eclaudeCodePath\x12&\n" +
-	"\x0flocal_model_tag\x18\f \x01(\tR\rlocalModelTag\"i\n" +
+	"\x10claude_code_path\x18\v \x01(\tR\x0eclaudeCodePathJ\x04\b\f\x10\rR\x0flocal_model_tag\"i\n" +
 	"\fMemoryEngine\x12\x14\n" +
 	"\x05cloud\x18\x01 \x01(\bR\x05cloud\x12%\n" +
 	"\x0eprincipal_name\x18\x02 \x01(\tR\rprincipalName\x12\x1c\n" +
-	"\tconfirmed\x18\x03 \x01(\bR\tconfirmed\"\xc9\x05\n" +
+	"\tconfirmed\x18\x03 \x01(\bR\tconfirmed\"\x83\x06\n" +
 	"\fHostSettings\x12?\n" +
 	"\fmemory_model\x18\x01 \x01(\v2\x1c.amai.v1.MemoryModelSettingsR\vmemoryModel\x12'\n" +
 	"\x0fmemory_language\x18\x02 \x01(\tR\x0ememoryLanguage\x12*\n" +
@@ -1406,10 +1599,18 @@ const file_amai_v1_settings_proto_rawDesc = "" +
 	"\x13cloud_engine_images\x18\n" +
 	" \x01(\bR\x11cloudEngineImages\x128\n" +
 	"\tassistant\x18\v \x01(\v2\x1a.amai.v1.AssistantSettingsR\tassistant\x12/\n" +
-	"\x06backup\x18\f \x01(\v2\x17.amai.v1.BackupSettingsR\x06backupB\x16\n" +
+	"\x06backup\x18\f \x01(\v2\x17.amai.v1.BackupSettingsR\x06backup\x128\n" +
+	"\tembedding\x18\r \x01(\v2\x1a.amai.v1.EmbeddingSettingsR\tembeddingB\x16\n" +
 	"\x14_text_retention_daysB\x17\n" +
 	"\x15_image_retention_daysB\x19\n" +
-	"\x17_confirmed_cloud_engine\"\x83\x01\n" +
+	"\x17_confirmed_cloud_engine\"o\n" +
+	"\x11EmbeddingSettings\x12\x19\n" +
+	"\bbase_url\x18\x01 \x01(\tR\abaseUrl\x12\x14\n" +
+	"\x05model\x18\x02 \x01(\tR\x05model\x12)\n" +
+	"\x10confirmed_remote\x18\x03 \x01(\tR\x0fconfirmedRemote\"d\n" +
+	"\x0fEmbeddingStatus\x129\n" +
+	"\treadiness\x18\x01 \x01(\x0e2\x1b.amai.v1.EmbeddingReadinessR\treadiness\x12\x16\n" +
+	"\x06remote\x18\x02 \x01(\bR\x06remote\"\x83\x01\n" +
 	"\x0eBackupSettings\x12\x18\n" +
 	"\aenabled\x18\x01 \x01(\bR\aenabled\x12\x12\n" +
 	"\x04keep\x18\x02 \x01(\x05R\x04keep\x12%\n" +
@@ -1423,24 +1624,26 @@ const file_amai_v1_settings_proto_rawDesc = "" +
 	"\treadiness\x18\x01 \x01(\x0e2\x1b.amai.v1.AssistantReadinessR\treadiness\x12!\n" +
 	"\ffailure_kind\x18\x02 \x01(\tR\vfailureKind\x12%\n" +
 	"\x0efailure_detail\x18\x03 \x01(\tR\rfailureDetail\"\x14\n" +
-	"\x12GetSettingsRequest\"\xa0\x02\n" +
+	"\x12GetSettingsRequest\"\xe5\x02\n" +
 	"\x13GetSettingsResponse\x121\n" +
 	"\bsettings\x18\x01 \x01(\v2\x15.amai.v1.HostSettingsR\bsettings\x12\x18\n" +
 	"\aversion\x18\x02 \x01(\x03R\aversion\x12;\n" +
 	"\vupdate_time\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"updateTime\x12:\n" +
 	"\rmemory_engine\x18\x04 \x01(\v2\x15.amai.v1.MemoryEngineR\fmemoryEngine\x12C\n" +
-	"\x10assistant_status\x18\x05 \x01(\v2\x18.amai.v1.AssistantStatusR\x0fassistantStatus\"\xb2\x01\n" +
+	"\x10assistant_status\x18\x05 \x01(\v2\x18.amai.v1.AssistantStatusR\x0fassistantStatus\x12C\n" +
+	"\x10embedding_status\x18\x06 \x01(\v2\x18.amai.v1.EmbeddingStatusR\x0fembeddingStatus\"\xb2\x01\n" +
 	"\x15UpdateSettingsRequest\x121\n" +
 	"\bsettings\x18\x01 \x01(\v2\x15.amai.v1.HostSettingsR\bsettings\x12;\n" +
 	"\vupdate_mask\x18\x02 \x01(\v2\x1a.google.protobuf.FieldMaskR\n" +
 	"updateMask\x12)\n" +
-	"\x10expected_version\x18\x03 \x01(\x03R\x0fexpectedVersion\"\xe6\x01\n" +
+	"\x10expected_version\x18\x03 \x01(\x03R\x0fexpectedVersion\"\xab\x02\n" +
 	"\x16UpdateSettingsResponse\x121\n" +
 	"\bsettings\x18\x01 \x01(\v2\x15.amai.v1.HostSettingsR\bsettings\x12\x18\n" +
 	"\aversion\x18\x02 \x01(\x03R\aversion\x12:\n" +
 	"\rmemory_engine\x18\x03 \x01(\v2\x15.amai.v1.MemoryEngineR\fmemoryEngine\x12C\n" +
-	"\x10assistant_status\x18\x04 \x01(\v2\x18.amai.v1.AssistantStatusR\x0fassistantStatus\"f\n" +
+	"\x10assistant_status\x18\x04 \x01(\v2\x18.amai.v1.AssistantStatusR\x0fassistantStatus\x12C\n" +
+	"\x10embedding_status\x18\x05 \x01(\v2\x18.amai.v1.EmbeddingStatusR\x0fembeddingStatus\"f\n" +
 	"\fSecretStatus\x12'\n" +
 	"\x04name\x18\x01 \x01(\x0e2\x13.amai.v1.SecretNameR\x04name\x12\x15\n" +
 	"\x06is_set\x18\x02 \x01(\bR\x05isSet\x12\x16\n" +
@@ -1455,29 +1658,33 @@ const file_amai_v1_settings_proto_rawDesc = "" +
 	"\x06secret\x18\x01 \x01(\v2\x15.amai.v1.SecretStatusR\x06secret\">\n" +
 	"\x13DeleteSecretRequest\x12'\n" +
 	"\x04name\x18\x01 \x01(\x0e2\x13.amai.v1.SecretNameR\x04name\"\x16\n" +
-	"\x14DeleteSecretResponse*\x9a\x01\n" +
+	"\x14DeleteSecretResponse*\x9c\x01\n" +
 	"\vModelSource\x12\x1c\n" +
-	"\x18MODEL_SOURCE_UNSPECIFIED\x10\x00\x12\x16\n" +
-	"\x12MODEL_SOURCE_LOCAL\x10\x01\x12\x18\n" +
+	"\x18MODEL_SOURCE_UNSPECIFIED\x10\x00\x12\x18\n" +
 	"\x14MODEL_SOURCE_API_KEY\x10\x02\x12\x1d\n" +
 	"\x19MODEL_SOURCE_CHATGPT_PLAN\x10\x03\x12\x1c\n" +
-	"\x18MODEL_SOURCE_CLAUDE_CODE\x10\x04*h\n" +
+	"\x18MODEL_SOURCE_CLAUDE_CODE\x10\x04\"\x04\b\x01\x10\x01*\x12MODEL_SOURCE_LOCAL*h\n" +
 	"\rModelProvider\x12\x1e\n" +
 	"\x1aMODEL_PROVIDER_UNSPECIFIED\x10\x00\x12\x1c\n" +
 	"\x18MODEL_PROVIDER_ANTHROPIC\x10\x01\x12\x19\n" +
-	"\x15MODEL_PROVIDER_OPENAI\x10\x02*\xfc\x01\n" +
+	"\x15MODEL_PROVIDER_OPENAI\x10\x02*\xae\x01\n" +
+	"\x12EmbeddingReadiness\x12#\n" +
+	"\x1fEMBEDDING_READINESS_UNSPECIFIED\x10\x00\x12&\n" +
+	"\"EMBEDDING_READINESS_NOT_CONFIGURED\x10\x01\x12\x1d\n" +
+	"\x19EMBEDDING_READINESS_READY\x10\x02\x12,\n" +
+	"(EMBEDDING_READINESS_REMOTE_NOT_CONFIRMED\x10\x03*\xfe\x01\n" +
 	"\x12AssistantReadiness\x12#\n" +
 	"\x1fASSISTANT_READINESS_UNSPECIFIED\x10\x00\x12\x1d\n" +
 	"\x19ASSISTANT_READINESS_READY\x10\x01\x12 \n" +
 	"\x1cASSISTANT_READINESS_NO_MODEL\x10\x02\x12.\n" +
-	"*ASSISTANT_READINESS_CLOUD_NOT_ACKNOWLEDGED\x10\x03\x12+\n" +
-	"'ASSISTANT_READINESS_LOCAL_MODEL_MISSING\x10\x04\x12#\n" +
-	"\x1fASSISTANT_READINESS_UNAVAILABLE\x10\x05*l\n" +
+	"*ASSISTANT_READINESS_CLOUD_NOT_ACKNOWLEDGED\x10\x03\x12#\n" +
+	"\x1fASSISTANT_READINESS_UNAVAILABLE\x10\x05\"\x04\b\x04\x10\x04*'ASSISTANT_READINESS_LOCAL_MODEL_MISSING*\x8f\x01\n" +
 	"\n" +
 	"SecretName\x12\x1b\n" +
 	"\x17SECRET_NAME_UNSPECIFIED\x10\x00\x12!\n" +
 	"\x1dSECRET_NAME_ANTHROPIC_API_KEY\x10\x01\x12\x1e\n" +
-	"\x1aSECRET_NAME_OPENAI_API_KEY\x10\x022\x89\x03\n" +
+	"\x1aSECRET_NAME_OPENAI_API_KEY\x10\x02\x12!\n" +
+	"\x1dSECRET_NAME_EMBEDDING_API_KEY\x10\x032\x89\x03\n" +
 	"\x0fSettingsService\x12H\n" +
 	"\vGetSettings\x12\x1b.amai.v1.GetSettingsRequest\x1a\x1c.amai.v1.GetSettingsResponse\x12Q\n" +
 	"\x0eUpdateSettings\x12\x1e.amai.v1.UpdateSettingsRequest\x1a\x1f.amai.v1.UpdateSettingsResponse\x12H\n" +
@@ -1497,70 +1704,77 @@ func file_amai_v1_settings_proto_rawDescGZIP() []byte {
 	return file_amai_v1_settings_proto_rawDescData
 }
 
-var file_amai_v1_settings_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
-var file_amai_v1_settings_proto_msgTypes = make([]protoimpl.MessageInfo, 17)
+var file_amai_v1_settings_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
+var file_amai_v1_settings_proto_msgTypes = make([]protoimpl.MessageInfo, 19)
 var file_amai_v1_settings_proto_goTypes = []any{
 	(ModelSource)(0),               // 0: amai.v1.ModelSource
 	(ModelProvider)(0),             // 1: amai.v1.ModelProvider
-	(AssistantReadiness)(0),        // 2: amai.v1.AssistantReadiness
-	(SecretName)(0),                // 3: amai.v1.SecretName
-	(*MemoryModelSettings)(nil),    // 4: amai.v1.MemoryModelSettings
-	(*MemoryEngine)(nil),           // 5: amai.v1.MemoryEngine
-	(*HostSettings)(nil),           // 6: amai.v1.HostSettings
-	(*BackupSettings)(nil),         // 7: amai.v1.BackupSettings
-	(*AssistantSettings)(nil),      // 8: amai.v1.AssistantSettings
-	(*AssistantStatus)(nil),        // 9: amai.v1.AssistantStatus
-	(*GetSettingsRequest)(nil),     // 10: amai.v1.GetSettingsRequest
-	(*GetSettingsResponse)(nil),    // 11: amai.v1.GetSettingsResponse
-	(*UpdateSettingsRequest)(nil),  // 12: amai.v1.UpdateSettingsRequest
-	(*UpdateSettingsResponse)(nil), // 13: amai.v1.UpdateSettingsResponse
-	(*SecretStatus)(nil),           // 14: amai.v1.SecretStatus
-	(*ListSecretsRequest)(nil),     // 15: amai.v1.ListSecretsRequest
-	(*ListSecretsResponse)(nil),    // 16: amai.v1.ListSecretsResponse
-	(*SetSecretRequest)(nil),       // 17: amai.v1.SetSecretRequest
-	(*SetSecretResponse)(nil),      // 18: amai.v1.SetSecretResponse
-	(*DeleteSecretRequest)(nil),    // 19: amai.v1.DeleteSecretRequest
-	(*DeleteSecretResponse)(nil),   // 20: amai.v1.DeleteSecretResponse
-	(*timestamppb.Timestamp)(nil),  // 21: google.protobuf.Timestamp
-	(*fieldmaskpb.FieldMask)(nil),  // 22: google.protobuf.FieldMask
+	(EmbeddingReadiness)(0),        // 2: amai.v1.EmbeddingReadiness
+	(AssistantReadiness)(0),        // 3: amai.v1.AssistantReadiness
+	(SecretName)(0),                // 4: amai.v1.SecretName
+	(*MemoryModelSettings)(nil),    // 5: amai.v1.MemoryModelSettings
+	(*MemoryEngine)(nil),           // 6: amai.v1.MemoryEngine
+	(*HostSettings)(nil),           // 7: amai.v1.HostSettings
+	(*EmbeddingSettings)(nil),      // 8: amai.v1.EmbeddingSettings
+	(*EmbeddingStatus)(nil),        // 9: amai.v1.EmbeddingStatus
+	(*BackupSettings)(nil),         // 10: amai.v1.BackupSettings
+	(*AssistantSettings)(nil),      // 11: amai.v1.AssistantSettings
+	(*AssistantStatus)(nil),        // 12: amai.v1.AssistantStatus
+	(*GetSettingsRequest)(nil),     // 13: amai.v1.GetSettingsRequest
+	(*GetSettingsResponse)(nil),    // 14: amai.v1.GetSettingsResponse
+	(*UpdateSettingsRequest)(nil),  // 15: amai.v1.UpdateSettingsRequest
+	(*UpdateSettingsResponse)(nil), // 16: amai.v1.UpdateSettingsResponse
+	(*SecretStatus)(nil),           // 17: amai.v1.SecretStatus
+	(*ListSecretsRequest)(nil),     // 18: amai.v1.ListSecretsRequest
+	(*ListSecretsResponse)(nil),    // 19: amai.v1.ListSecretsResponse
+	(*SetSecretRequest)(nil),       // 20: amai.v1.SetSecretRequest
+	(*SetSecretResponse)(nil),      // 21: amai.v1.SetSecretResponse
+	(*DeleteSecretRequest)(nil),    // 22: amai.v1.DeleteSecretRequest
+	(*DeleteSecretResponse)(nil),   // 23: amai.v1.DeleteSecretResponse
+	(*timestamppb.Timestamp)(nil),  // 24: google.protobuf.Timestamp
+	(*fieldmaskpb.FieldMask)(nil),  // 25: google.protobuf.FieldMask
 }
 var file_amai_v1_settings_proto_depIdxs = []int32{
 	0,  // 0: amai.v1.MemoryModelSettings.source:type_name -> amai.v1.ModelSource
 	1,  // 1: amai.v1.MemoryModelSettings.provider:type_name -> amai.v1.ModelProvider
-	4,  // 2: amai.v1.HostSettings.memory_model:type_name -> amai.v1.MemoryModelSettings
-	8,  // 3: amai.v1.HostSettings.assistant:type_name -> amai.v1.AssistantSettings
-	7,  // 4: amai.v1.HostSettings.backup:type_name -> amai.v1.BackupSettings
-	4,  // 5: amai.v1.AssistantSettings.model:type_name -> amai.v1.MemoryModelSettings
-	2,  // 6: amai.v1.AssistantStatus.readiness:type_name -> amai.v1.AssistantReadiness
-	6,  // 7: amai.v1.GetSettingsResponse.settings:type_name -> amai.v1.HostSettings
-	21, // 8: amai.v1.GetSettingsResponse.update_time:type_name -> google.protobuf.Timestamp
-	5,  // 9: amai.v1.GetSettingsResponse.memory_engine:type_name -> amai.v1.MemoryEngine
-	9,  // 10: amai.v1.GetSettingsResponse.assistant_status:type_name -> amai.v1.AssistantStatus
-	6,  // 11: amai.v1.UpdateSettingsRequest.settings:type_name -> amai.v1.HostSettings
-	22, // 12: amai.v1.UpdateSettingsRequest.update_mask:type_name -> google.protobuf.FieldMask
-	6,  // 13: amai.v1.UpdateSettingsResponse.settings:type_name -> amai.v1.HostSettings
-	5,  // 14: amai.v1.UpdateSettingsResponse.memory_engine:type_name -> amai.v1.MemoryEngine
-	9,  // 15: amai.v1.UpdateSettingsResponse.assistant_status:type_name -> amai.v1.AssistantStatus
-	3,  // 16: amai.v1.SecretStatus.name:type_name -> amai.v1.SecretName
-	14, // 17: amai.v1.ListSecretsResponse.secrets:type_name -> amai.v1.SecretStatus
-	3,  // 18: amai.v1.SetSecretRequest.name:type_name -> amai.v1.SecretName
-	14, // 19: amai.v1.SetSecretResponse.secret:type_name -> amai.v1.SecretStatus
-	3,  // 20: amai.v1.DeleteSecretRequest.name:type_name -> amai.v1.SecretName
-	10, // 21: amai.v1.SettingsService.GetSettings:input_type -> amai.v1.GetSettingsRequest
-	12, // 22: amai.v1.SettingsService.UpdateSettings:input_type -> amai.v1.UpdateSettingsRequest
-	15, // 23: amai.v1.SettingsService.ListSecrets:input_type -> amai.v1.ListSecretsRequest
-	17, // 24: amai.v1.SettingsService.SetSecret:input_type -> amai.v1.SetSecretRequest
-	19, // 25: amai.v1.SettingsService.DeleteSecret:input_type -> amai.v1.DeleteSecretRequest
-	11, // 26: amai.v1.SettingsService.GetSettings:output_type -> amai.v1.GetSettingsResponse
-	13, // 27: amai.v1.SettingsService.UpdateSettings:output_type -> amai.v1.UpdateSettingsResponse
-	16, // 28: amai.v1.SettingsService.ListSecrets:output_type -> amai.v1.ListSecretsResponse
-	18, // 29: amai.v1.SettingsService.SetSecret:output_type -> amai.v1.SetSecretResponse
-	20, // 30: amai.v1.SettingsService.DeleteSecret:output_type -> amai.v1.DeleteSecretResponse
-	26, // [26:31] is the sub-list for method output_type
-	21, // [21:26] is the sub-list for method input_type
-	21, // [21:21] is the sub-list for extension type_name
-	21, // [21:21] is the sub-list for extension extendee
-	0,  // [0:21] is the sub-list for field type_name
+	5,  // 2: amai.v1.HostSettings.memory_model:type_name -> amai.v1.MemoryModelSettings
+	11, // 3: amai.v1.HostSettings.assistant:type_name -> amai.v1.AssistantSettings
+	10, // 4: amai.v1.HostSettings.backup:type_name -> amai.v1.BackupSettings
+	8,  // 5: amai.v1.HostSettings.embedding:type_name -> amai.v1.EmbeddingSettings
+	2,  // 6: amai.v1.EmbeddingStatus.readiness:type_name -> amai.v1.EmbeddingReadiness
+	5,  // 7: amai.v1.AssistantSettings.model:type_name -> amai.v1.MemoryModelSettings
+	3,  // 8: amai.v1.AssistantStatus.readiness:type_name -> amai.v1.AssistantReadiness
+	7,  // 9: amai.v1.GetSettingsResponse.settings:type_name -> amai.v1.HostSettings
+	24, // 10: amai.v1.GetSettingsResponse.update_time:type_name -> google.protobuf.Timestamp
+	6,  // 11: amai.v1.GetSettingsResponse.memory_engine:type_name -> amai.v1.MemoryEngine
+	12, // 12: amai.v1.GetSettingsResponse.assistant_status:type_name -> amai.v1.AssistantStatus
+	9,  // 13: amai.v1.GetSettingsResponse.embedding_status:type_name -> amai.v1.EmbeddingStatus
+	7,  // 14: amai.v1.UpdateSettingsRequest.settings:type_name -> amai.v1.HostSettings
+	25, // 15: amai.v1.UpdateSettingsRequest.update_mask:type_name -> google.protobuf.FieldMask
+	7,  // 16: amai.v1.UpdateSettingsResponse.settings:type_name -> amai.v1.HostSettings
+	6,  // 17: amai.v1.UpdateSettingsResponse.memory_engine:type_name -> amai.v1.MemoryEngine
+	12, // 18: amai.v1.UpdateSettingsResponse.assistant_status:type_name -> amai.v1.AssistantStatus
+	9,  // 19: amai.v1.UpdateSettingsResponse.embedding_status:type_name -> amai.v1.EmbeddingStatus
+	4,  // 20: amai.v1.SecretStatus.name:type_name -> amai.v1.SecretName
+	17, // 21: amai.v1.ListSecretsResponse.secrets:type_name -> amai.v1.SecretStatus
+	4,  // 22: amai.v1.SetSecretRequest.name:type_name -> amai.v1.SecretName
+	17, // 23: amai.v1.SetSecretResponse.secret:type_name -> amai.v1.SecretStatus
+	4,  // 24: amai.v1.DeleteSecretRequest.name:type_name -> amai.v1.SecretName
+	13, // 25: amai.v1.SettingsService.GetSettings:input_type -> amai.v1.GetSettingsRequest
+	15, // 26: amai.v1.SettingsService.UpdateSettings:input_type -> amai.v1.UpdateSettingsRequest
+	18, // 27: amai.v1.SettingsService.ListSecrets:input_type -> amai.v1.ListSecretsRequest
+	20, // 28: amai.v1.SettingsService.SetSecret:input_type -> amai.v1.SetSecretRequest
+	22, // 29: amai.v1.SettingsService.DeleteSecret:input_type -> amai.v1.DeleteSecretRequest
+	14, // 30: amai.v1.SettingsService.GetSettings:output_type -> amai.v1.GetSettingsResponse
+	16, // 31: amai.v1.SettingsService.UpdateSettings:output_type -> amai.v1.UpdateSettingsResponse
+	19, // 32: amai.v1.SettingsService.ListSecrets:output_type -> amai.v1.ListSecretsResponse
+	21, // 33: amai.v1.SettingsService.SetSecret:output_type -> amai.v1.SetSecretResponse
+	23, // 34: amai.v1.SettingsService.DeleteSecret:output_type -> amai.v1.DeleteSecretResponse
+	30, // [30:35] is the sub-list for method output_type
+	25, // [25:30] is the sub-list for method input_type
+	25, // [25:25] is the sub-list for extension type_name
+	25, // [25:25] is the sub-list for extension extendee
+	0,  // [0:25] is the sub-list for field type_name
 }
 
 func init() { file_amai_v1_settings_proto_init() }
@@ -1574,8 +1788,8 @@ func file_amai_v1_settings_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_amai_v1_settings_proto_rawDesc), len(file_amai_v1_settings_proto_rawDesc)),
-			NumEnums:      4,
-			NumMessages:   17,
+			NumEnums:      5,
+			NumMessages:   19,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

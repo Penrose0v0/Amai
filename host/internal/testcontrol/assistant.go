@@ -37,7 +37,7 @@ import (
 // 不经 AssistantService（正式的 RPC）：它按 Host 的设置选模型、用真实时钟，也不返回发给模型的消息原文。正式的 RPC 由
 // host/internal/assistantrpc 与 Swift 一侧的 HostAssistantTests 覆盖。
 //
-// 作答模型 `mlx:<标签>` 需要推理服务；评测起的 Host 没有配置它，所以返回 FAILED_PRECONDITION（与进程内驱动在模型不存在时抛错相同）。
+// 作答模型只接受 `claude-code:<模型>`（内置的本机模型已移除），其他的返回 FAILED_PRECONDITION。
 // 测试构建设了 EnvAssistantModel=scripted 时用 ScriptedAssistantModel，不管请求的模型。
 
 // assistantSessionID 是评测用的会话标识（每种条件一个 Service，各自只有这一段对话）。
@@ -59,7 +59,7 @@ func (s *service) answerModel(model, work string) (llm.Model, error) {
 	}
 	name, ok := strings.CutPrefix(model, "claude-code:")
 	if !ok {
-		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("the answer model needs claude-code:<model>; this host has no inference service for "+model))
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("the answer model needs claude-code:<model>, not "+model))
 	}
 	executable, found := agentmcp.Locate("", "")
 	if !found {

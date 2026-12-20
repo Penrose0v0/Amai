@@ -8,7 +8,6 @@ import (
 
 	amaiv1 "github.com/Penrose0v0/Amai/host/gen/amai/v1"
 	"github.com/Penrose0v0/Amai/host/internal/llm/chatgptplan"
-	"github.com/Penrose0v0/Amai/host/internal/llm/inference"
 	"github.com/Penrose0v0/Amai/host/internal/privacy"
 	"github.com/Penrose0v0/Amai/host/internal/query"
 	"github.com/Penrose0v0/Amai/host/internal/secrets"
@@ -89,8 +88,6 @@ type MemoryGenerationDeps struct {
 	Secrets                secrets.Store
 	// ChatGPT 是 Host 里唯一的 ChatGPT 会话；为 nil 时 ChatGPT 订阅不可用。
 	ChatGPT *chatgptplan.Session
-	// Inference 是本地推理服务的客户端；没有配置时为 nil。
-	Inference *inference.Client
 	// StartedAt 是本进程启动的时刻（之前开始的、停在 running 的运行已经收尾）。
 	StartedAt time.Time
 	Logger    *slog.Logger

@@ -11,7 +11,7 @@ import (
 )
 
 // 引擎可用性（GetStatus 的 engine_readiness）：与 Swift 的 AppModel.scanMemoryGeneration 同样的判断，缓存几秒。
-// 不调用任何模型：API Key 模式只构造客户端；本机模型没有推理服务。
+// 不调用任何模型：API Key 模式只构造客户端。
 func TestMemoryGenerationAdapter_EngineReadiness(t *testing.T) {
 	g, db, clock := newAdapter(t)
 	ctx := context.Background()
@@ -25,12 +25,22 @@ func TestMemoryGenerationAdapter_EngineReadiness(t *testing.T) {
 		return report.Readiness
 	}
 
-	// 本机模型，没有推理服务：模型不在。
-	if got := readiness(); got != amaiv1.MemoryEngineReadiness_MEMORY_ENGINE_READINESS_LOCAL_MODEL_MISSING {
-		t.Fatalf("local without inference = %v", got)
+	// 未配置（包括旧设置里已移除的本机模型）：NOT_CONFIGURED。
+	if got := readiness(); got != amaiv1.MemoryEngineReadiness_MEMORY_ENGINE_READINESS_NOT_CONFIGURED {
+		t.Fatalf("unconfigured = %v", got)
+	}
+	updateSettings(t, db, func(s *store.HostSettings) { s.MemoryModel = json.RawMessage(`{"mode":"local"}`) })
+	if got := readiness(); got != amaiv1.MemoryEngineReadiness_MEMORY_ENGINE_READINESS_NOT_CONFIGURED {
+		t.Fatalf("legacy local = %v", got)
+	}
+	// 本机的外部模型服务：不需要确认，也不强制要求 Key → READY。
+	model, _ := json.Marshal(map[string]string{"mode": "apiKey", "provider": "openai", "openaiModel": "qwen3.5", "openaiBaseURL": "http://127.0.0.1:11434/v1"})
+	updateSettings(t, db, func(s *store.HostSettings) { s.MemoryModel = model })
+	if got := readiness(); got != amaiv1.MemoryEngineReadiness_MEMORY_ENGINE_READINESS_READY {
+		t.Fatalf("on-device service = %v", got)
 	}
 	// 云端（有 Key）：没有确认 → CLOUD_NOT_CONFIRMED；确认之后 READY。
-	model, _ := json.Marshal(map[string]string{"mode": "apiKey", "provider": "anthropic", "anthropicModel": "claude-test-model"})
+	model, _ = json.Marshal(map[string]string{"mode": "apiKey", "provider": "anthropic", "anthropicModel": "claude-test-model"})
 	updateSettings(t, db, func(s *store.HostSettings) { s.MemoryModel = model })
 	if got := readiness(); got != amaiv1.MemoryEngineReadiness_MEMORY_ENGINE_READINESS_CLOUD_NOT_CONFIRMED {
 		t.Fatalf("unconfirmed = %v", got)

@@ -21,8 +21,8 @@ func TestEndToEnd_MemoryGenerationOffForTheProcess(t *testing.T) {
 	if testing.Short() {
 		t.Skip("builds and runs the real binary")
 	}
-	inferenceSocket, inferenceToken, fake := startFakeInference(t, shortDir(t))
-	e := newEnvironment(t, inferenceSocket, inferenceToken)
+	fake := startFakeModelService(t)
+	e := newEnvironment(t)
 
 	// 参数写错：用法错误，退出码 2。
 	if code, _, stderr := e.cli("serve", "--memory-generation=maybe"); code != 2 || !strings.Contains(stderr, "memory-generation") {
@@ -33,7 +33,7 @@ func TestEndToEnd_MemoryGenerationOffForTheProcess(t *testing.T) {
 	c := pair(t, e, p, auth.RoleSensor, auth.RoleOwner)
 	local := connectLocal(t, e, p)
 	updateHostSettings(t, c, &amaiv1.HostSettings{
-		MemoryModel:     &amaiv1.MemoryModelSettings{Source: amaiv1.ModelSource_MODEL_SOURCE_LOCAL, LocalModelTag: fakeModelTag},
+		MemoryModel:     fake.model(),
 		PrimaryTimeZone: noonZone(time.Now()),
 	}, "memory_model", "primary_time_zone")
 	submit(t, c, 1, at(60*time.Minute), canaryGenProcessOff)
@@ -83,7 +83,7 @@ func TestEndToEnd_MemoryGenerationOffForTheProcess(t *testing.T) {
 	}
 	_ = st.Close()
 
-	// 不带参数再启动：照设置表运行，引擎可用（假推理服务上有这个模型）。
+	// 不带参数再启动：照设置表运行，引擎可用（假模型服务在本机，不需要确认）。
 	p = e.start()
 	c = pair(t, e, p, auth.RoleSensor, auth.RoleOwner)
 	status, err = c.status().GetStatus(bg, connect.NewRequest(&amaiv1.GetStatusRequest{}))

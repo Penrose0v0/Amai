@@ -8,7 +8,8 @@ import "google/protobuf/timestamp.proto";
 option go_package = "github.com/Penrose0v0/Amai/host/gen/amai/v1;amaiv1";
 
 // Host 侧的设置（docs/host-client-architecture.md §5.7）：记忆模型来源与参数、记忆语言、主时区、保留期限、
-// 记忆生成开关、云端引擎的确认与"是否允许把图像发给云端引擎"、助手的模型与它的云端确认、用户输入的检测开关、定时备份。设置存在 Host 的数据库里，带单调递增的版本号；
+// 记忆生成开关、云端引擎的确认与"是否允许把图像发给云端引擎"、助手的模型与它的云端确认、用户输入的检测开关、定时备份、
+// 语义检索的外部向量服务。设置存在 Host 的数据库里，带单调递增的版本号；
 // 版本变化时 Client 重新拉取（摄入的响应与 StatusService 都带版本号）。
 //
 // 采集参数、快捷键、界面语言等设备本机的设置不在这里（真相在 Client）。排除名单与窗口规则的下发另行定义。
@@ -34,10 +35,14 @@ service SettingsService {
 
 // 记忆模型的来源。对应 ConsolidationModelConfiguration.Mode。
 enum ModelSource {
-  // 本机模型（默认）。
+  // 未配置（缺省）：没有选模型。
   MODEL_SOURCE_UNSPECIFIED = 0;
-  MODEL_SOURCE_LOCAL = 1;
-  // Anthropic / OpenAI 兼容接口的 API Key。
+  // 1 是已移除的内置本机模型（2026-12-20，docs/project-structure-plan.md §5）。本机运行的模型改经 API_KEY 的
+  // OpenAI 兼容接口（外部模型服务）接入。
+  reserved 1;
+  reserved "MODEL_SOURCE_LOCAL";
+  // Anthropic / OpenAI 兼容接口。OpenAI 兼容接口也用于外部模型服务（Ollama、llama.cpp 等）：openai_base_url 不是缺省值时
+  // API Key 可以不设置；地址是本机（localhost、回环地址）时内容不离开 Host 所在的机器。
   MODEL_SOURCE_API_KEY = 2;
   // ChatGPT 订阅。
   MODEL_SOURCE_CHATGPT_PLAN = 3;
@@ -67,15 +72,16 @@ message MemoryModelSettings {
   string claude_code_model = 10;
   // Host 所在机器上的程序路径；为空时自动查找。
   string claude_code_path = 11;
-  // 本机模型的标签（推理服务上的模型）。
-  string local_model_tag = 12;
+  // 12 是已移除的内置本机模型的标签。
+  reserved 12;
+  reserved "local_model_tag";
 }
 
 // 当前的记忆生成引擎（只读，由设置推出）。界面据此说明数据会不会离开 Host。对应 MemoryEngineKind。
 message MemoryEngine {
-  // 是否会把内容发出 Host 所在的机器。
+  // 是否会把内容发出 Host 所在的机器（外部模型服务在本机时为 false）。
   bool cloud = 1;
-  // 云端引擎的访问主体名（anthropic:<模型>、claude-code:<模型> 等）；本机模型为空。
+  // 云端引擎的访问主体名（anthropic:<模型>、claude-code:<模型> 等）；不是云端时为空。
   string principal_name = 2;
   // 用户是否已确认它的发送范围（confirmed_cloud_engine 与它一致）。
   bool confirmed = 3;
@@ -106,6 +112,40 @@ message HostSettings {
   AssistantSettings assistant = 11;
   // 定时备份（2026-12-17 追加）。Host 总是给出它（生效的取值）。
   BackupSettings backup = 12;
+  // 语义检索的外部向量服务（2026-12-20 追加）。Host 总是给出它（没有配置时各项为空）。
+  EmbeddingSettings embedding = 13;
+}
+
+// 语义检索的外部向量服务（OpenAI 兼容的 `/embeddings`：云端 API、Ollama、llama.cpp 等）。没有配置、服务不可用时检索只用关键词；
+// 换模型后索引里的向量自动重算。助手与对外 MCP 共用同一套检索。API Key 经 SetSecret 的 SECRET_NAME_EMBEDDING_API_KEY 写入，可以不设置。
+//
+// 修改：update_mask 写 "embedding" 时整段替换；也可以只写其中一项："embedding.base_url"、"embedding.model"、
+// "embedding.confirmed_remote"。
+message EmbeddingSettings {
+  // 服务地址，例如 http://localhost:11434/v1。为空表示没有配置。
+  string base_url = 1;
+  // 模型名。为空表示没有配置。
+  string model = 2;
+  // 用户确认过"把检索的文字发给这个远程服务"的服务地址（与 base_url 相同才算确认）。服务在本机时不需要确认。
+  string confirmed_remote = 3;
+}
+
+// 语义检索此刻的状态（只读，由向量服务的设置推出）。
+enum EmbeddingReadiness {
+  EMBEDDING_READINESS_UNSPECIFIED = 0;
+  // 没有配置：检索只用关键词。
+  EMBEDDING_READINESS_NOT_CONFIGURED = 1;
+  // 已配置、可以使用（服务暂时不可用时检索仍会退回关键词）。
+  EMBEDDING_READINESS_READY = 2;
+  // 服务是远程的，用户还没有确认发送范围：确认之前不调用它，检索只用关键词。
+  EMBEDDING_READINESS_REMOTE_NOT_CONFIRMED = 3;
+}
+
+// 语义检索的状态。
+message EmbeddingStatus {
+  EmbeddingReadiness readiness = 1;
+  // 服务是否在 Host 所在的机器之外（检索的文字会离开本机）。没有配置时为 false。
+  bool remote = 2;
 }
 
 // 定时备份的设置（docs/host-client-architecture.md §11.4）。每份备份是整个主数据库的快照（约一个数据库大小），
@@ -155,8 +195,9 @@ enum AssistantReadiness {
   ASSISTANT_READINESS_NO_MODEL = 2;
   // 助手模型是云端来源，用户还没有确认发送范围（cloud_acknowledged）。
   ASSISTANT_READINESS_CLOUD_NOT_ACKNOWLEDGED = 3;
-  // 助手模型是本机模型，但推理服务上还没有这个模型（或推理服务不可用）。
-  ASSISTANT_READINESS_LOCAL_MODEL_MISSING = 4;
+  // 4 是已移除的内置本机模型（推理服务上没有这个模型）。
+  reserved 4;
+  reserved "ASSISTANT_READINESS_LOCAL_MODEL_MISSING";
   // 构造不出模型（没有 API Key、找不到 Claude Code、没有选 ChatGPT 模型等），原因见 AssistantStatus。
   ASSISTANT_READINESS_UNAVAILABLE = 5;
 }
@@ -181,6 +222,8 @@ message GetSettingsResponse {
   MemoryEngine memory_engine = 4;
   // 助手此刻能不能用（2026-12-15 追加）。Host 没有接入助手时不设置。
   AssistantStatus assistant_status = 5;
+  // 语义检索的状态（2026-12-20 追加）。
+  EmbeddingStatus embedding_status = 6;
 }
 
 message UpdateSettingsRequest {
@@ -196,6 +239,8 @@ message UpdateSettingsResponse {
   MemoryEngine memory_engine = 3;
   // 保存之后助手能不能用（2026-12-15 追加）。
   AssistantStatus assistant_status = 4;
+  // 保存之后语义检索的状态（2026-12-20 追加）。
+  EmbeddingStatus embedding_status = 5;
 }
 
 // 密钥的名称。
@@ -203,6 +248,8 @@ enum SecretName {
   SECRET_NAME_UNSPECIFIED = 0;
   SECRET_NAME_ANTHROPIC_API_KEY = 1;
   SECRET_NAME_OPENAI_API_KEY = 2;
+  // 外部向量服务的 API Key（2026-12-20 追加；可以不设置）。
+  SECRET_NAME_EMBEDDING_API_KEY = 3;
 }
 
 // 一个密钥的状态。不含明文。

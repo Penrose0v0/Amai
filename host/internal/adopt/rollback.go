@@ -259,13 +259,17 @@ func checkpoint(ctx context.Context, dir string, log *slog.Logger) error {
 //
 //   - index/assistant.sqlite（连同 -wal、-shm）：Host 的对话记录副本。只在它已经复制回 Swift 的位置时删（Swift 的根目录不知道、
 //     或复制没有发生时留着：那时它是对话记录唯一的一份）。留着已经复制回去的这一份，之后在 Swift 里删除的对话在这里不会随之删除；
-//   - index/assistant-recall.sqlite（连同 -wal、-shm）：Host 的助手检索索引，可重建的派生数据（Swift 在自己的 index/ 里有一份）；
+//   - index/assistant-recall.sqlite（连同 -wal、-shm）与 index/recall/：Host 的检索索引（助手的、对外 MCP 各个客户端的），
+//     可重建的派生数据（Swift 在自己的 index/ 里有一份）；
 //   - identity/：Host 的 TLS 私钥与证书。回滚后没有 Host 使用它；再次接管时 Host 生成新的身份（设备需要重新配对）。
 //
 // index/ 删空之后一并删掉（Swift 的 store/ 里没有这个目录）。
 func removeHostResidue(opts Options) error {
 	recall := filepath.Join(indexDirectory, recallFileName)
-	residue := []string{auth.IdentityDirName, recall, recall + "-wal", recall + "-shm", recall + "-journal"}
+	residue := []string{
+		auth.IdentityDirName, recall, recall + "-wal", recall + "-shm", recall + "-journal",
+		filepath.Join(indexDirectory, store.PrincipalRecallDirectory),
+	}
 	hostChat := filepath.Join(opts.DataDir, indexDirectory, chatFileName)
 	if opts.SwiftRoot != "" {
 		swiftChat := filepath.Join(opts.SwiftRoot, indexDirectory, chatFileName)

@@ -13,7 +13,6 @@ import (
 	"github.com/Penrose0v0/Amai/host/internal/llm"
 	"github.com/Penrose0v0/Amai/host/internal/llm/anthropic"
 	"github.com/Penrose0v0/Amai/host/internal/llm/chatgptplan"
-	"github.com/Penrose0v0/Amai/host/internal/llm/inference"
 	"github.com/Penrose0v0/Amai/host/internal/llm/internal/clienttest"
 	"github.com/Penrose0v0/Amai/host/internal/llm/modelconfig"
 	"github.com/Penrose0v0/Amai/host/internal/llm/openaicompat"
@@ -47,8 +46,8 @@ func TestConfigurationMatchesSwift(t *testing.T) {
 		if !reflect.DeepEqual(got, c.Out.Config) {
 			t.Errorf("%s decoded as\n got %v\nwant %v", c.In, got, c.Out.Config)
 		}
-		if config.Mode.IsCloud() != c.Out.IsCloud {
-			t.Errorf("%s: isCloud %v", c.In, config.Mode.IsCloud())
+		if config.IsCloud() != c.Out.IsCloud {
+			t.Errorf("%s: isCloud %v", c.In, config.IsCloud())
 		}
 		encoded, _ := json.Marshal(config)
 		clienttest.SameJSON(t, c.In, encoded, []byte(c.Out.Encoded))
@@ -81,7 +80,7 @@ func TestConfigurationMatchesSwift(t *testing.T) {
 	if err := json.Unmarshal([]byte(`[1]`), new(modelconfig.Configuration)); err == nil {
 		t.Error("a non-object decoded as a configuration")
 	}
-	if modelconfig.Default().Mode != modelconfig.ModeLocal || modelconfig.RecommendedChatGPTModel != "gpt-6.2-sol" {
+	if modelconfig.Default().Mode != modelconfig.ModeUnconfigured || modelconfig.Default().IsConfigured() || modelconfig.RecommendedChatGPTModel != "gpt-6.2-sol" {
 		t.Error("defaults changed")
 	}
 }
@@ -154,19 +153,40 @@ func TestSelect(t *testing.T) {
 		t.Errorf("%v %v", sent.Header, sent.JSON(t))
 	}
 
-	config.Provider = modelconfig.ProviderOpenAI
-	config.OpenAIModel, config.OpenAIReasoningEffort, config.OpenAIBaseURL = " gpt-test ", "low", " https://example.test/compat "
+	// OpenAI 的缺省端点：没有 Key 时不可用（不拿 Anthropic 的 Key）。
+	config.Provider, config.OpenAIModel = modelconfig.ProviderOpenAI, " gpt-test "
 	if _, err := modelconfig.Select(config, deps); unavailable(t, err) != "no api key" {
 		t.Errorf("the anthropic key was used for openai: %v", err)
+	}
+	// 自定义端点（外部模型服务）不强制要求 Key：没有 Key 时请求不带 Authorization。
+	config.OpenAIReasoningEffort, config.OpenAIBaseURL = "low", " https://example.test/compat "
+	selection, err = modelconfig.Select(config, deps)
+	if err != nil || selection.PrincipalName() != "openai:gpt-test" || !selection.SendsDataOffDevice() || ask(selection) != "openai" {
+		t.Fatalf("%+v %v", selection, err)
+	}
+	if sent := server.Requests()[1]; sent.Header.Get("authorization") != "" {
+		t.Errorf("a request without a key carried %q", sent.Header.Get("authorization"))
 	}
 	_ = secrets.SetAPIKey(store, secrets.NameOpenAI, "sk-openai-test")
 	selection, err = modelconfig.Select(config, deps)
 	if err != nil || selection.PrincipalName() != "openai:gpt-test" || ask(selection) != "openai" {
 		t.Fatalf("%+v %v", selection, err)
 	}
-	sent = server.Requests()[1]
+	sent = server.Requests()[2]
 	if sent.Header.Get("authorization") != "Bearer sk-openai-test" || sent.JSON(t)["reasoning_effort"] != "low" || sent.JSON(t)["model"] != "gpt-test" {
 		t.Errorf("%v %v", sent.Header, sent.JSON(t))
+	}
+	// 回环地址上的服务是本机调用：不外发（D9：局域网也算远程）。
+	for base, offDevice := range map[string]bool{
+		"http://localhost:11434/v1": false, "http://127.0.0.1:8080/v1": false, "http://[::1]:8080/v1": false,
+		"http://192.168.1.20:11434/v1": true, "http://ollama.lan:11434/v1": true,
+	} {
+		local := config
+		local.OpenAIBaseURL = base
+		selection, err := modelconfig.Select(local, deps)
+		if err != nil || selection.SendsDataOffDevice() != offDevice || local.IsCloud() != offDevice {
+			t.Errorf("%s: off device %v, IsCloud %v, %v", base, selection.SendsDataOffDevice(), local.IsCloud(), err)
+		}
 	}
 
 	// ChatGPT 订阅：要选了模型、要有会话；是否已登录在调用时才知道。
@@ -189,7 +209,7 @@ func TestSelect(t *testing.T) {
 	if err != nil || selection.PrincipalName() != "chatgpt-plan:gpt-plan" || !selection.SendsDataOffDevice() || ask(selection) != "chatgpt" {
 		t.Fatalf("%+v %v", selection, err)
 	}
-	sent = server.Requests()[2]
+	sent = server.Requests()[3]
 	if sent.Header.Get("authorization") != "Bearer access-1" || !reflect.DeepEqual(sent.JSON(t)["reasoning"], map[string]any{"effort": "low"}) {
 		t.Errorf("%v %v", sent.Header, sent.JSON(t))
 	}
@@ -203,25 +223,14 @@ func TestSelect(t *testing.T) {
 		t.Errorf("%+v %v", selection, err)
 	}
 
-	// 本机模型：经推理服务；访问主体是模型标识，不外发。
-	config = modelconfig.Default()
-	if _, err := modelconfig.Select(config, deps); unavailable(t, err) != "no inference service" {
-		t.Errorf("%v", err)
-	}
-	deps.Inference = inference.NewClient(inference.UnixSocket("/nonexistent/amai.sock"), "token-0123456789abcdef")
-	if _, err := modelconfig.Select(config, deps); unavailable(t, err) != "no local model" {
-		t.Errorf("%v", err)
-	}
-	deps.LocalModelTag, deps.LocalPriority = "mlx-community/gemma-4-e4b-it-4bit", inference.PriorityBackground
-	selection, err = modelconfig.Select(config, deps)
-	local, isLocal := selection.Model.(*inference.Model)
-	if err != nil || !isLocal || selection.PrincipalName() != "mlx:gemma-4-e4b-it-4bit" || selection.SendsDataOffDevice() ||
-		local.Priority() != inference.PriorityBackground || local.ModelTag() != deps.LocalModelTag {
-		t.Errorf("%+v %v", selection, err)
-	}
-	// 推理服务不在本机时，本机模型也算外发。
-	deps.Inference = inference.NewClient(inference.TCP("192.168.1.20", 9000), "token-0123456789abcdef")
-	if selection, _ = modelconfig.Select(config, deps); !selection.SendsDataOffDevice() {
-		t.Error("a remote inference service counts as on-device")
+	// 未配置（包括旧配置里已移除的本机模型 `local`）：不可用。
+	for _, text := range []string{`{}`, `{"mode":"local"}`, `{"mode":""}`} {
+		var config modelconfig.Configuration
+		if err := json.Unmarshal([]byte(text), &config); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := modelconfig.Select(config, deps); config.IsConfigured() || unavailable(t, err) != modelconfig.ReasonNotConfigured {
+			t.Errorf("%s: %v", text, err)
+		}
 	}
 }

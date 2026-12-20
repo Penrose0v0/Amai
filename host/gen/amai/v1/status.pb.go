@@ -28,12 +28,12 @@ type MemoryEngineReadiness int32
 const (
 	MemoryEngineReadiness_MEMORY_ENGINE_READINESS_UNSPECIFIED MemoryEngineReadiness = 0
 	MemoryEngineReadiness_MEMORY_ENGINE_READINESS_READY       MemoryEngineReadiness = 1
-	// 来源是本机模型，但推理服务上还没有这个模型（或推理服务不可用）。
-	MemoryEngineReadiness_MEMORY_ENGINE_READINESS_LOCAL_MODEL_MISSING MemoryEngineReadiness = 2
 	// 来源是云端模型，还没有确认发送范围：确认之前不调用它，只写无模型的占位时间线。
 	MemoryEngineReadiness_MEMORY_ENGINE_READINESS_CLOUD_NOT_CONFIRMED MemoryEngineReadiness = 3
 	// 云端来源建不出引擎（没有 API Key、找不到 Claude Code、没有登录 ChatGPT 等）。
 	MemoryEngineReadiness_MEMORY_ENGINE_READINESS_UNAVAILABLE MemoryEngineReadiness = 4
+	// 还没有选记忆模型（2026-12-20 追加）：不调用模型，只写无模型的占位时间线。
+	MemoryEngineReadiness_MEMORY_ENGINE_READINESS_NOT_CONFIGURED MemoryEngineReadiness = 5
 )
 
 // Enum value maps for MemoryEngineReadiness.
@@ -41,16 +41,16 @@ var (
 	MemoryEngineReadiness_name = map[int32]string{
 		0: "MEMORY_ENGINE_READINESS_UNSPECIFIED",
 		1: "MEMORY_ENGINE_READINESS_READY",
-		2: "MEMORY_ENGINE_READINESS_LOCAL_MODEL_MISSING",
 		3: "MEMORY_ENGINE_READINESS_CLOUD_NOT_CONFIRMED",
 		4: "MEMORY_ENGINE_READINESS_UNAVAILABLE",
+		5: "MEMORY_ENGINE_READINESS_NOT_CONFIGURED",
 	}
 	MemoryEngineReadiness_value = map[string]int32{
 		"MEMORY_ENGINE_READINESS_UNSPECIFIED":         0,
 		"MEMORY_ENGINE_READINESS_READY":               1,
-		"MEMORY_ENGINE_READINESS_LOCAL_MODEL_MISSING": 2,
 		"MEMORY_ENGINE_READINESS_CLOUD_NOT_CONFIRMED": 3,
 		"MEMORY_ENGINE_READINESS_UNAVAILABLE":         4,
+		"MEMORY_ENGINE_READINESS_NOT_CONFIGURED":      5,
 	}
 )
 
@@ -1023,13 +1023,13 @@ const file_amai_v1_status_proto_rawDesc = "" +
 	"\achanges\x18\x01 \x03(\v2\x0f.amai.v1.ChangeR\achanges\x12\x1f\n" +
 	"\vnext_cursor\x18\x02 \x01(\tR\n" +
 	"nextCursor\x12%\n" +
-	"\x0ereset_required\x18\x03 \x01(\bR\rresetRequired*\xee\x01\n" +
+	"\x0ereset_required\x18\x03 \x01(\bR\rresetRequired*\x9c\x02\n" +
 	"\x15MemoryEngineReadiness\x12'\n" +
 	"#MEMORY_ENGINE_READINESS_UNSPECIFIED\x10\x00\x12!\n" +
 	"\x1dMEMORY_ENGINE_READINESS_READY\x10\x01\x12/\n" +
-	"+MEMORY_ENGINE_READINESS_LOCAL_MODEL_MISSING\x10\x02\x12/\n" +
 	"+MEMORY_ENGINE_READINESS_CLOUD_NOT_CONFIRMED\x10\x03\x12'\n" +
-	"#MEMORY_ENGINE_READINESS_UNAVAILABLE\x10\x04*\x99\x03\n" +
+	"#MEMORY_ENGINE_READINESS_UNAVAILABLE\x10\x04\x12*\n" +
+	"&MEMORY_ENGINE_READINESS_NOT_CONFIGURED\x10\x05\"\x04\b\x02\x10\x02*+MEMORY_ENGINE_READINESS_LOCAL_MODEL_MISSING*\x99\x03\n" +
 	"\n" +
 	"ChangeKind\x12\x1b\n" +
 	"\x17CHANGE_KIND_UNSPECIFIED\x10\x00\x12\x1b\n" +

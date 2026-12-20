@@ -2,11 +2,10 @@ package retrieval
 
 import (
 	"context"
-	"errors"
 	"strings"
 
+	"github.com/Penrose0v0/Amai/host/internal/domain"
 	"github.com/Penrose0v0/Amai/host/internal/llm"
-	"github.com/Penrose0v0/Amai/host/internal/llm/inference"
 )
 
 // EmbeddingKind 区分"问题"与"被检索的段落"：检索用的模型通常要求两者加不同的前缀。对应 TextEmbeddingKind。
@@ -31,99 +30,84 @@ type Embedder interface {
 	Embed(ctx context.Context, texts []string, kind EmbeddingKind) ([][]float32, error)
 }
 
-// DefaultEmbeddingModelTag 对应 MLXTextEmbedder.defaultModelTag。
-const DefaultEmbeddingModelTag = "mlx-community/Qwen3-Embedding-0.6B-4bit-DWQ"
-
-// EmbedClient 是推理服务客户端里计算向量的那一个方法（*inference.Client 满足它；测试用假实现）。
+// EmbedClient 是外部向量服务的客户端（*openaicompat.EmbeddingClient 满足它；测试用假实现）。
 type EmbedClient interface {
-	Embed(ctx context.Context, texts []string, kind inference.EmbedKind, model string) (inference.EmbedResponse, error)
+	Embed(ctx context.Context, texts []string) ([][]float32, error)
+	BaseURL() string
+	Model() string
 }
 
-// ErrEmbeddingModelMismatch：推理服务用来计算向量的模型不是索引记下的那一个。这样的向量不能与库里的比较。
-var ErrEmbeddingModelMismatch = errors.New("retrieval: the inference service answered with a different embedding model")
+// qwen3QueryInstruction 是 Qwen3-Embedding 对问题要求的任务说明（与原来的内置向量模型 MLXTextEmbedder 相同，ADR-0011）。
+// 段落不加前缀。
+const qwen3QueryInstruction = "Instruct: Given a question about the user's past activities and notes, retrieve the memory entries that answer it\nQuery:"
 
-// InferenceEmbedder 经本地推理服务计算向量。对应 Sources/AmaiInference/MLXTextEmbedder.swift
-// （模型在推理服务的进程里；问题与段落的前缀由服务按 kind 添加）。
+// ServiceEmbedder 经外部向量服务（OpenAI 兼容的 `/embeddings`：云端 API、Ollama、llama.cpp 等）计算向量
+// （docs/project-structure-plan.md §5）。
 //
-// 推理服务不在本机（跨设备部署）时，送去计算向量的文字会离开本机：这时与对话模型一样先过外发闸门——
-// 被检索的段落（记忆与活动的正文）按数据段处理（凭据替换 + 本地 L4 检测，命中的行换成占位说明），
-// 问题只做凭据替换。Swift 的向量模型在进程内，没有这一步；推理服务在本机时这里也不做任何改动，向量与 Swift 相同。
-type InferenceEmbedder struct {
-	client     EmbedClient
-	modelTag   string
-	identifier string
-	available  func() bool
-	// offDevice：推理服务不在本机。
-	offDevice bool
-	gate      llm.EgressGate
+// 服务不在本机（domain.IsOnDeviceURL）时，送去计算向量的文字会离开本机：与对话模型一样先过外发闸门——
+// 被检索的段落（记忆与活动的正文）按数据段处理（凭据替换 + 本地 L4 检测，命中的行换成占位说明），问题只做凭据替换。
+// 远程服务还要用户确认之后才会被构造（由装配的一方判断）。
+type ServiceEmbedder struct {
+	client      EmbedClient
+	identifier  string
+	queryPrefix string
+	offDevice   bool
+	gate        llm.EgressGate
 }
 
-// endpointReporter 是能报告服务地址的客户端（*inference.Client）。
-type endpointReporter interface {
-	Endpoint() inference.Endpoint
-}
-
-// NewInferenceEmbedder 创建向量模型的客户端。modelTag 为空时用 DefaultEmbeddingModelTag。
-// available 报告模型是否已经在推理服务那边就绪（例如从 `/v1/models` 得知已下载）；为 nil 时视为可用。
-func NewInferenceEmbedder(client EmbedClient, modelTag string, available func() bool) *InferenceEmbedder {
-	if modelTag == "" {
-		modelTag = DefaultEmbeddingModelTag
+// NewServiceEmbedder 创建外部向量服务的 embedder。
+func NewServiceEmbedder(client EmbedClient) *ServiceEmbedder {
+	model := strings.TrimSpace(client.Model())
+	embedder := &ServiceEmbedder{
+		client: client, identifier: EmbeddingIdentifier(model),
+		offDevice: !domain.IsOnDeviceURL(client.BaseURL()), gate: llm.StandardGate,
 	}
-	// 与 MLXTextEmbedder.identifier 相同：`mlx:` 加仓库 id 的最后一段。
-	name := modelTag
-	if i := strings.LastIndex(modelTag, "/"); i >= 0 && i+1 < len(modelTag) {
-		name = modelTag[i+1:]
-	}
-	embedder := &InferenceEmbedder{client: client, modelTag: modelTag, identifier: "mlx:" + name, available: available, gate: llm.StandardGate}
-	if reporter, ok := client.(endpointReporter); ok {
-		embedder.offDevice = !reporter.Endpoint().IsOnDevice()
+	// Qwen3-Embedding 系列（Ollama 的 `qwen3-embedding`、Hugging Face 的 `Qwen3-Embedding-0.6B` 等）沿用原来的问题前缀；
+	// 其他模型不加前缀。
+	if strings.Contains(strings.ToLower(model), "qwen3-embedding") {
+		embedder.queryPrefix = qwen3QueryInstruction
 	}
 	return embedder
 }
 
+// EmbeddingIdentifier 是向量在索引里的模型标识。换模型（模型名变了）时旧向量不再参与比较，在下一次补算时清掉、全部重算。
+func EmbeddingIdentifier(model string) string { return "embed:" + strings.TrimSpace(model) }
+
 // SendsDataOffDevice 报告送去计算向量的文字是否离开本机。
-func (e *InferenceEmbedder) SendsDataOffDevice() bool { return e.offDevice }
+func (e *ServiceEmbedder) SendsDataOffDevice() bool { return e.offDevice }
 
 // Identifier 实现 Embedder。
-func (e *InferenceEmbedder) Identifier() string { return e.identifier }
+func (e *ServiceEmbedder) Identifier() string { return e.identifier }
 
-// IsAvailable 实现 Embedder。
-func (e *InferenceEmbedder) IsAvailable() bool { return e.available == nil || e.available() }
+// IsAvailable 实现 Embedder：构造出来就是可用的。服务暂时不可用时 Embed 报错，检索退回关键词、补算下次再试。
+func (e *ServiceEmbedder) IsAvailable() bool { return true }
 
-// SimilarityRange 实现 Embedder。取值来自 MLXTextEmbedder.similarityRange（合成记忆库上的实测：
-// 无关内容的相似度中位数约 0.29、九成在 0.40 以下，相关内容平均 0.54）。
-func (e *InferenceEmbedder) SimilarityRange() (float32, float32) { return 0.30, 0.62 }
+// SimilarityRange 实现 Embedder。沿用 Qwen3-Embedding-0.6B 在合成记忆库上的实测（无关内容的相似度中位数约 0.29、
+// 九成在 0.40 以下，相关内容平均 0.54）。其他模型的刻度没有实测（已知局限，见 docs/project-structure-plan.md §5）。
+func (e *ServiceEmbedder) SimilarityRange() (float32, float32) { return 0.30, 0.62 }
 
 // Embed 实现 Embedder。
-func (e *InferenceEmbedder) Embed(ctx context.Context, texts []string, kind EmbeddingKind) ([][]float32, error) {
+func (e *ServiceEmbedder) Embed(ctx context.Context, texts []string, kind EmbeddingKind) ([][]float32, error) {
 	if len(texts) == 0 {
 		return nil, nil
 	}
-	wire := inference.EmbedPassage
-	if kind == EmbedQuery {
-		wire = inference.EmbedQuery
-	}
-	if e.offDevice {
-		screened := make([]string, len(texts))
-		for i, text := range texts {
+	prepared := make([]string, len(texts))
+	for i, text := range texts {
+		if e.offDevice {
 			if kind == EmbedQuery {
 				result, err := e.gate.Screen(text)
 				if err != nil {
 					return nil, err
 				}
-				screened[i] = result.Text
+				text = result.Text
 			} else {
-				screened[i] = e.gate.ScreenedData(text, llm.PrivacyContext{})
+				text = e.gate.ScreenedData(text, llm.PrivacyContext{})
 			}
 		}
-		texts = screened
+		if kind == EmbedQuery {
+			text = e.queryPrefix + text
+		}
+		prepared[i] = text
 	}
-	response, err := e.client.Embed(ctx, texts, wire, e.modelTag)
-	if err != nil {
-		return nil, err
-	}
-	if response.Identifier != e.identifier {
-		return nil, ErrEmbeddingModelMismatch
-	}
-	return response.Vectors, nil
+	return e.client.Embed(ctx, prepared)
 }

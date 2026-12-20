@@ -2,7 +2,6 @@ package retrieval
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -15,7 +14,6 @@ import (
 	"time"
 
 	"github.com/Penrose0v0/Amai/host/internal/llm"
-	"github.com/Penrose0v0/Amai/host/internal/llm/inference"
 	"github.com/Penrose0v0/Amai/host/internal/store"
 )
 
@@ -460,34 +458,28 @@ func TestScoreBM25(t *testing.T) {
 	}
 }
 
-// MARK: InferenceEmbedder
+// MARK: ServiceEmbedder
 
 type fakeEmbedClient struct {
-	endpoint   *inference.Endpoint
-	identifier string
-	calls      []inference.EmbedCall
+	baseURL, model string
+	calls          [][]string
 }
 
-func (c *fakeEmbedClient) Embed(_ context.Context, texts []string, kind inference.EmbedKind, model string) (inference.EmbedResponse, error) {
-	m := model
-	c.calls = append(c.calls, inference.EmbedCall{Model: &m, Texts: append([]string(nil), texts...), Kind: kind})
+func (c *fakeEmbedClient) Embed(_ context.Context, texts []string) ([][]float32, error) {
+	c.calls = append(c.calls, append([]string(nil), texts...))
 	vectors := make([][]float32, len(texts))
 	for i := range vectors {
 		vectors[i] = []float32{1, 0}
 	}
-	return inference.EmbedResponse{Identifier: c.identifier, Vectors: vectors}, nil
+	return vectors, nil
 }
+func (c *fakeEmbedClient) BaseURL() string { return c.baseURL }
+func (c *fakeEmbedClient) Model() string   { return c.model }
 
-type fakeEndpointClient struct {
-	*fakeEmbedClient
-}
-
-func (c fakeEndpointClient) Endpoint() inference.Endpoint { return *c.endpoint }
-
-func TestInferenceEmbedder(t *testing.T) {
-	client := &fakeEmbedClient{identifier: "mlx:Qwen3-Embedding-0.6B-4bit-DWQ"}
-	embedder := NewInferenceEmbedder(client, "", nil)
-	if embedder.Identifier() != "mlx:Qwen3-Embedding-0.6B-4bit-DWQ" || !embedder.IsAvailable() || embedder.SendsDataOffDevice() {
+func TestServiceEmbedder(t *testing.T) {
+	client := &fakeEmbedClient{baseURL: "http://localhost:11434/v1", model: " qwen3-embedding:0.6b "}
+	embedder := NewServiceEmbedder(client)
+	if embedder.Identifier() != "embed:qwen3-embedding:0.6b" || !embedder.IsAvailable() || embedder.SendsDataOffDevice() {
 		t.Fatalf("defaults: %s %v %v", embedder.Identifier(), embedder.IsAvailable(), embedder.SendsDataOffDevice())
 	}
 	if low, high := embedder.SimilarityRange(); low != 0.30 || high != 0.62 {
@@ -502,53 +494,47 @@ func TestInferenceEmbedder(t *testing.T) {
 	if _, err := embedder.Embed(bg, []string{"b"}, EmbedPassage); err != nil {
 		t.Fatal(err)
 	}
-	if client.calls[0].Kind != inference.EmbedQuery || client.calls[1].Kind != inference.EmbedPassage || *client.calls[0].Model != DefaultEmbeddingModelTag {
-		t.Fatalf("calls = %+v", client.calls)
+	// Qwen3-Embedding：问题加原来的任务说明，段落不加。
+	if client.calls[0][0] != qwen3QueryInstruction+"a" || client.calls[1][0] != "b" {
+		t.Fatalf("calls = %q", client.calls)
 	}
-	// 服务用别的模型算的向量不能与库里的比较。
-	client.identifier = "mlx:other"
-	if _, err := embedder.Embed(bg, []string{"a"}, EmbedQuery); !errors.Is(err, ErrEmbeddingModelMismatch) {
-		t.Fatalf("mismatch = %v", err)
-	}
-	if NewInferenceEmbedder(client, "org/custom-embed", func() bool { return false }).Identifier() != "mlx:custom-embed" {
-		t.Fatal("identifier is not derived from the tag")
+	// 其他模型不加前缀。
+	other := &fakeEmbedClient{baseURL: "http://127.0.0.1:8080/v1", model: "nomic-embed-text"}
+	if _, err := NewServiceEmbedder(other).Embed(bg, []string{"a"}, EmbedQuery); err != nil || other.calls[0][0] != "a" {
+		t.Fatalf("calls = %q %v", other.calls, err)
 	}
 }
 
-// 推理服务不在本机时，段落过外发闸门的数据段检查，问题只做凭据替换；在本机时原样发送。
-func TestInferenceEmbedderScreensTextLeavingTheDevice(t *testing.T) {
+// 服务不在本机时，段落过外发闸门的数据段检查，问题只做凭据替换；在本机时原样发送。
+func TestServiceEmbedderScreensTextLeavingTheDevice(t *testing.T) {
 	const key = "sk-ant-api03-abcdefghijklmnopqrstuv"
 	passage := "周五的会议改到三点\n密码：hunter2\n记得带电脑 " + key
 	question := "帮我找 " + key + " 相关的记录"
 
-	remote := inference.TCP("10.0.0.5", 8080)
-	client := fakeEndpointClient{&fakeEmbedClient{identifier: "mlx:Qwen3-Embedding-0.6B-4bit-DWQ", endpoint: &remote}}
-	embedder := NewInferenceEmbedder(client, "", nil)
-	if !embedder.SendsDataOffDevice() {
-		t.Fatal("a remote service is reported on-device")
-	}
-	if _, err := embedder.Embed(bg, []string{passage}, EmbedPassage); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := embedder.Embed(bg, []string{question}, EmbedQuery); err != nil {
-		t.Fatal(err)
-	}
-	sent := client.calls[0].Texts[0]
-	if strings.Contains(sent, "hunter2") || strings.Contains(sent, key) || !strings.Contains(sent, llm.WithheldLine) || !strings.Contains(sent, "周五的会议改到三点") {
-		t.Fatalf("passage sent off-device = %q", sent)
-	}
-	if q := client.calls[1].Texts[0]; strings.Contains(q, key) || strings.Contains(q, llm.WithheldLine) || !strings.Contains(q, "帮我找") {
-		t.Fatalf("question sent off-device = %q", q)
+	for _, base := range []string{"https://api.openai.com/v1", "http://10.0.0.5:8080/v1"} {
+		client := &fakeEmbedClient{baseURL: base, model: "text-embedding-3-small"}
+		embedder := NewServiceEmbedder(client)
+		if !embedder.SendsDataOffDevice() {
+			t.Fatalf("%s is reported on-device", base)
+		}
+		if _, err := embedder.Embed(bg, []string{passage}, EmbedPassage); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := embedder.Embed(bg, []string{question}, EmbedQuery); err != nil {
+			t.Fatal(err)
+		}
+		sent := client.calls[0][0]
+		if strings.Contains(sent, "hunter2") || strings.Contains(sent, key) || !strings.Contains(sent, llm.WithheldLine) || !strings.Contains(sent, "周五的会议改到三点") {
+			t.Fatalf("passage sent off-device = %q", sent)
+		}
+		if q := client.calls[1][0]; strings.Contains(q, key) || strings.Contains(q, llm.WithheldLine) || !strings.Contains(q, "帮我找") {
+			t.Fatalf("question sent off-device = %q", q)
+		}
 	}
 
-	local := inference.UnixSocket("/tmp/amai-inference.sock")
-	onDevice := fakeEndpointClient{&fakeEmbedClient{identifier: "mlx:Qwen3-Embedding-0.6B-4bit-DWQ", endpoint: &local}}
-	embedder = NewInferenceEmbedder(onDevice, "", nil)
-	if embedder.SendsDataOffDevice() {
-		t.Fatal("a unix socket is reported off-device")
-	}
-	_, _ = embedder.Embed(bg, []string{passage}, EmbedPassage)
-	if onDevice.calls[0].Texts[0] != passage {
-		t.Fatalf("on-device text changed: %q", onDevice.calls[0].Texts[0])
+	onDevice := &fakeEmbedClient{baseURL: "http://localhost:11434/v1", model: "text-embedding-3-small"}
+	_, _ = NewServiceEmbedder(onDevice).Embed(bg, []string{passage}, EmbedPassage)
+	if onDevice.calls[0][0] != passage {
+		t.Fatalf("on-device text changed: %q", onDevice.calls[0][0])
 	}
 }

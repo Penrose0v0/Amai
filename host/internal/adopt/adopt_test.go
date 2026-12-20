@@ -15,7 +15,6 @@ import (
 	"time"
 
 	"github.com/Penrose0v0/Amai/host/internal/domain"
-	"github.com/Penrose0v0/Amai/host/internal/llm/modelconfig"
 	"github.com/Penrose0v0/Amai/host/internal/store"
 )
 
@@ -111,6 +110,7 @@ func (in *swiftInstall) plantHostIdentity(t *testing.T) {
 	t.Helper()
 	// 检索索引同样是 Host 运行时建的（可重建）。
 	writeFile(t, filepath.Join(in.store, "index", "assistant-recall.sqlite"), "synthetic index")
+	writeFile(t, filepath.Join(in.store, "index", "recall", "0123456789abcdef.sqlite"), "synthetic index of an MCP client")
 	writeFile(t, filepath.Join(in.store, "identity", "host-key.pem"), "synthetic key")
 	writeFile(t, filepath.Join(in.store, "identity", "host-cert.pem"), "synthetic cert")
 }
@@ -274,7 +274,7 @@ func TestRun_AdoptsWithBackupAndVerification(t *testing.T) {
 				t.Fatal(err)
 			}
 			s := snap.Settings
-			if s.MemoryLanguage != "en" || s.LocalModelTag != "synthetic-model" || s.MemoryGenerationEnabled || s.InitialBackfillHours != 12 ||
+			if s.MemoryLanguage != "en" || s.MemoryGenerationEnabled || s.InitialBackfillHours != 12 ||
 				s.TextRetentionDays == nil || *s.TextRetentionDays != 90 || s.ImageRetentionDays != nil || !s.CloudEngineImages ||
 				!s.MCPEnabled() || s.MemoryExportDirectory != in.memory ||
 				string(s.MemoryModel) != `{"anthropicModel":"claude-test","mode":"apiKey","provider":"anthropic"}` ||
@@ -472,14 +472,14 @@ func TestRun_FreshInstall(t *testing.T) {
 	if _, err := os.Stat(dir + "-adoption-backups"); err == nil {
 		t.Fatal("a fresh install made a backup")
 	}
-	// 全新安装同样按 Swift 的缺省值写好设置：本机模型标签不为空（没有给 Swift 根目录时没有导出目录）。
+	// 全新安装同样写好缺省设置（没有给 Swift 根目录时没有导出目录；记忆模型未配置）。
 	st, err := store.Open(ctxBg, dir, store.Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	snap, _ := st.Settings(ctxBg)
 	_ = st.Close()
-	if snap.Version != 1 || snap.Settings.LocalModelTag != modelconfig.DefaultLocalModelTag {
+	if snap.Version != 1 || snap.Settings.MemoryModel != nil {
 		t.Fatalf("version %d, %+v", snap.Version, snap.Settings)
 	}
 	// 再跑一次不改动 Host 自己的设置。
@@ -503,8 +503,7 @@ func TestRun_FreshInstallTakesTheAppConfig(t *testing.T) {
 	}
 	snap, _ := st.Settings(ctxBg)
 	_ = st.Close()
-	if snap.Settings.MemoryLanguage != "ja" || snap.Settings.StoresImages || snap.Settings.MemoryExportDirectory != memory ||
-		snap.Settings.LocalModelTag != modelconfig.DefaultLocalModelTag {
+	if snap.Settings.MemoryLanguage != "ja" || snap.Settings.StoresImages || snap.Settings.MemoryExportDirectory != memory {
 		t.Fatalf("%+v", snap.Settings)
 	}
 }
@@ -774,7 +773,7 @@ func TestSwiftConfigImportFollowsTheSwiftDefaults(t *testing.T) {
 	// 只有记忆目录与语言（首次启动后 Swift 一定会写下的两项）：其余与 Swift 的缺省值相同。
 	got := apply(t, `{"memory":{"root":"~/.amai/memory","language":"ja"}}`)
 	want := store.DefaultHostSettings()
-	want.MemoryLanguage, want.LocalModelTag, want.MemoryExportDirectory = "ja", "mlx-community/gemma-4-e4b-it-4bit", "/export"
+	want.MemoryLanguage, want.MemoryExportDirectory = "ja", "/export"
 	backupOff := false
 	want.Backup.Enabled = &backupOff
 	if g, w := mustJSON(t, got), mustJSON(t, want); g != w {

@@ -74,7 +74,7 @@ func TestScriptedAssistantModelThroughTheAssistantService(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := f.host.Store.UpdateSettings(ctx, snap.Version, func(h *store.HostSettings) error {
-		h.Assistant.Agent = json.RawMessage(`{"source":{"mode":"local"},"localModelTag":"test/local"}`)
+		h.Assistant.Agent = json.RawMessage(`{"source":{"mode":"apiKey","provider":"openai","openaiModel":"test","openaiBaseURL":"http://127.0.0.1:9/v1"}}`)
 		return nil
 	}, time.Now()); err != nil {
 		t.Fatal(err)

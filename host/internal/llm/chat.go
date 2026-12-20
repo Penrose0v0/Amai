@@ -171,9 +171,9 @@ func (Finished) isEvent()      {}
 
 // Model 对应 ChatModel 协议。实现必须可以并发使用。
 type Model interface {
-	// 例如 `mlx:gemma-4-e4b-it-4bit`、`anthropic:claude-opus-5-5`。
+	// 例如 `anthropic:claude-opus-5-5`、`openai:gpt-x`。
 	Identifier() string
-	// 本地实现为 false；任何网络调用的实现必须为 true。
+	// 只调用本机服务（回环地址）的实现为 false；把内容发出本机的实现必须为 true。
 	SendsDataOffDevice() bool
 	SupportsImages() bool
 	SupportsTools() bool

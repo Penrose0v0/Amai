@@ -100,7 +100,7 @@ func TestMemoryGenerationAdapter_CloudEngineGrantFollowsTheSettings(t *testing.T
 	if err != nil {
 		t.Fatal(err)
 	}
-	name, offDevice, ok := g.engineFactory(settings).Principal(ctx, memoryModelConfiguration(settings))
+	name, offDevice, ok := g.engineFactory().Principal(ctx, memoryModelConfiguration(settings))
 	if !ok || !offDevice || name == "" {
 		t.Fatalf("principal %q %v %v", name, offDevice, ok)
 	}
@@ -152,7 +152,7 @@ func TestMemoryGenerationAdapter_CloudEngineGrantFollowsTheSettings(t *testing.T
 func TestMemoryGenerationAdapter_RuntimeHintsAndAssistantTurns(t *testing.T) {
 	g, _, clock := newAdapter(t)
 	ctx := context.Background()
-	gate := memorygen.HeavyWorkGate{Hints: &g.hints, InteractiveInference: g.interactive, Now: g.now}
+	gate := memorygen.HeavyWorkGate{Hints: &g.hints, AssistantActive: g.interactive, Now: g.now}
 	if !gate.Allowed(ctx) {
 		t.Fatal("no hints must not defer")
 	}

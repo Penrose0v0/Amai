@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"path/filepath"
 	"time"
+
+	"github.com/Penrose0v0/Amai/host/internal/domain"
 )
 
 // Host 的设置（docs/host-client-architecture.md §5.7）：记忆模型、记忆语言、主时区、保留期限、记忆生成开关、
@@ -21,11 +23,10 @@ import (
 
 // HostSettings 是 Host 的设置。用 DefaultHostSettings 取得缺省值；解码时缺的字段保留缺省值。
 type HostSettings struct {
-	// MemoryModel：记忆模型的来源与参数（modelconfig.Configuration 的 JSON）。为空表示缺省（本机模型）。
+	// MemoryModel：记忆模型的来源与参数（modelconfig.Configuration 的 JSON）。为空表示缺省（未配置）。
 	// 存储层不解析它：解析与校验在上层（modelconfig 不属于存储层的依赖）。
+	// 旧版本还有 `localModelTag`（已移除的内置本机模型的标签）：解码时忽略，下次写入时不再写出。
 	MemoryModel json.RawMessage `json:"consolidationModel,omitempty"`
-	// LocalModelTag：本机模型的标签。
-	LocalModelTag string `json:"localModelTag"`
 	// MemoryLanguage：zh-Hans | en | ja。
 	MemoryLanguage string `json:"memoryLanguage"`
 	// PrimaryTimeZone：IANA 时区名；为空表示 Host 进程的本地时区。
@@ -54,6 +55,30 @@ type HostSettings struct {
 	Assistant AssistantSettings `json:"assistant"`
 	// Backup：定时备份的开关、份数与间隔（2026-12-17 追加）。Swift 的 config.json 里没有这一段（v0.3.x 没有定时备份）。
 	Backup BackupSettings `json:"backup"`
+	// Embedding：语义检索用的外部向量服务（2026-12-20 追加，docs/project-structure-plan.md §5）。缺省没有配置：检索只用关键词。
+	Embedding EmbeddingSettings `json:"embedding"`
+}
+
+// EmbeddingSettings 是外部向量服务（OpenAI 兼容的 `/embeddings`）的设置。API Key 不在这里（凭据存储里的 `embedding`），可以没有。
+type EmbeddingSettings struct {
+	// BaseURL：服务地址，例如 `http://localhost:11434/v1`（Ollama）、`https://api.openai.com/v1`。为空表示没有配置。
+	BaseURL string `json:"baseURL,omitempty"`
+	// Model：模型名。为空表示没有配置。
+	Model string `json:"model,omitempty"`
+	// ConfirmedRemote：用户确认过"把检索的文字发给这个远程服务"的服务地址。服务在本机时不需要确认；
+	// 换了地址要重新确认（与云端引擎的确认一样按接收方记录）。
+	ConfirmedRemote string `json:"confirmedRemote,omitempty"`
+}
+
+// IsConfigured：地址与模型都有。
+func (e EmbeddingSettings) IsConfigured() bool { return e.BaseURL != "" && e.Model != "" }
+
+// Remote：已配置，并且服务不在本机（检索的文字会离开本机）。
+func (e EmbeddingSettings) Remote() bool { return e.IsConfigured() && !domain.IsOnDeviceURL(e.BaseURL) }
+
+// Usable：已配置，并且服务在本机、或用户确认过这个远程地址。
+func (e EmbeddingSettings) Usable() bool {
+	return e.IsConfigured() && (!e.Remote() || e.ConfirmedRemote == e.BaseURL)
 }
 
 // BackupSettings 是定时备份的设置（docs/host-client-architecture.md §11.4）。备份目录不在这里：它是 Host 的启动配置

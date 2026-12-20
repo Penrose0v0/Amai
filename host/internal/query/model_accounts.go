@@ -279,12 +279,12 @@ func (s modelAccountService) TestModelConnection(
 	if err := s.owner(ctx); err != nil {
 		return nil, err
 	}
-	config, _, err := modelFromProto(req.Msg.GetModel())
+	config, err := modelFromProto(req.Msg.GetModel())
 	if err != nil {
 		return nil, err
 	}
 	if config.Mode != modelconfig.ModeAPIKey && config.Mode != modelconfig.ModeChatGPTPlan {
-		return nil, invalid("only API key and ChatGPT sources can be tested here (local models: the inference service; Claude: DetectClaudeCode)")
+		return nil, invalid("only API key (including external model services) and ChatGPT sources can be tested here (Claude: DetectClaudeCode)")
 	}
 	deps := modelconfig.Dependencies{Secrets: s.secrets, ChatGPT: s.chatgpt}
 	if s.modelDeps != nil {
@@ -341,7 +341,7 @@ func (s modelAccountService) DescribeMemoryEngine(
 	if err := s.owner(ctx); err != nil {
 		return nil, err
 	}
-	config, tag, err := modelFromProto(req.Msg.GetModel())
+	config, err := modelFromProto(req.Msg.GetModel())
 	if err != nil {
 		return nil, err
 	}
@@ -354,6 +354,5 @@ func (s modelAccountService) DescribeMemoryEngine(
 	if draft.MemoryModel, err = marshalModel(config); err != nil {
 		return nil, s.fail("DescribeMemoryEngine", err)
 	}
-	draft.LocalModelTag = tag
 	return connectResponse(&amaiv1.DescribeMemoryEngineResponse{Engine: memoryEngine(draft)}), nil
 }

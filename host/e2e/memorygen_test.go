@@ -22,7 +22,7 @@ import (
 	"github.com/Penrose0v0/Amai/host/internal/store"
 )
 
-// 记忆生成的子进程端到端：真实的 amai-host serve，记忆模型是只在测试里存在的假推理服务（按脚本回放一次运行：
+// 记忆生成的子进程端到端：真实的 amai-host serve，记忆模型是只在测试里存在的假模型服务（按脚本回放一次运行：
 // 读概览、写一条活动、结束）。运行经管理端点立即触发（与定时运行互斥，结局相同）；断言不依赖是哪一方跑的。
 
 const (
@@ -138,8 +138,8 @@ func TestEndToEnd_MemoryGeneration(t *testing.T) {
 	if testing.Short() {
 		t.Skip("builds and runs the real binary")
 	}
-	inferenceSocket, inferenceToken, fake := startFakeInference(t, shortDir(t))
-	e := newEnvironment(t, inferenceSocket, inferenceToken)
+	fake := startFakeModelService(t)
+	e := newEnvironment(t)
 	p := e.start()
 	c := pair(t, e, p, auth.RoleSensor, auth.RoleOwner)
 	local := connectLocal(t, e, p)
@@ -154,7 +154,7 @@ func TestEndToEnd_MemoryGeneration(t *testing.T) {
 
 	zone := noonZone(time.Now())
 	updateHostSettings(t, c, &amaiv1.HostSettings{
-		MemoryModel:     &amaiv1.MemoryModelSettings{Source: amaiv1.ModelSource_MODEL_SOURCE_LOCAL, LocalModelTag: fakeModelTag},
+		MemoryModel:     fake.model(),
 		PrimaryTimeZone: zone,
 	}, "memory_model", "primary_time_zone")
 

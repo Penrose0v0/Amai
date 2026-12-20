@@ -15,10 +15,11 @@ import (
 //
 //	记忆模型                    分类器                                       访问主体（须与记忆生成引擎一致）
 //	Claude 订阅（Claude Code）  `claude -p`（一次性调用），按顺序输出          云端引擎 `claude-code:<模型>`
-//	API Key                     该云端模型，按顺序输出                        云端引擎 <模型标识>
+//	API Key / 外部模型服务      该模型，按顺序输出                            云端引擎 <模型标识>；服务在本机（回环地址）时本机，不需要授权
 //	ChatGPT 订阅                同上                                         云端引擎 `chatgpt-plan:<模型>`
-//	本机模型                    只有接入了合格的本地分类器时才可用            本机，不需要授权
-//	                            （E11：目前没有合格的，所以本机模式不自动分类）
+//	未配置                      没有分类器
+//
+// 内置的本机模型（MLX）已移除（docs/project-structure-plan.md §5），它原来就没有合格的本地分类器（E11）。
 //
 // 是否已授权由 Service 在每次分类前向存储层核对，这里只负责构造。
 
@@ -26,8 +27,8 @@ import (
 type EngineMode string
 
 const (
-	// 本机模型（默认，不联网）。
-	EngineLocal EngineMode = "local"
+	// 未配置（缺省）。
+	EngineUnconfigured EngineMode = ""
 	// Anthropic / OpenAI API Key。
 	EngineAPIKey EngineMode = "apiKey"
 	// ChatGPT 订阅额度。
@@ -50,8 +51,6 @@ type EngineConfiguration struct {
 // FactoryContext 是构造分类器时由上层提供的东西。API Key 与 ChatGPT 订阅的模型客户端在别的包里
 // （llm 的各个 Provider 子包与凭据存储），这里只接收构造好的模型，不依赖它们。
 type FactoryContext struct {
-	// 合格的本地分类器（将来）。nil、或返回 nil，表示本机模式下没有可用的分类器。
-	LocalClassifier func() Classifier
 	// 用当前配置与钥匙串里的 API Key 构造云端模型；没有 Key 时返回 nil。nil 等同于没有 Key。
 	APIKeyModel func() llm.Model
 	// 用当前的 ChatGPT 会话构造模型；这里没有会话时返回 nil。nil 等同于没有会话。
@@ -67,7 +66,7 @@ type FactoryContext struct {
 
 // 没有可用分类器时的原因，写进事件记录（与 Swift 的字符串相同）。
 const (
-	ReasonNoLocalClassifier  = "no qualified local classifier"
+	ReasonNotConfigured      = "not configured"
 	ReasonClaudeNotFound     = "claude not found"
 	ReasonNoAPIKey           = "no api key"
 	ReasonChatGPTUnavailable = "chatgpt not available here"
@@ -78,7 +77,7 @@ const classifierProcessTimeout = 120 * time.Second
 
 // MakeClassifier 按记忆模型配置给出分类器。对应 MemoryEngineClassifierFactory.make。
 func MakeClassifier(configuration EngineConfiguration, context FactoryContext) Availability {
-	var cloud llm.Model
+	var model llm.Model
 	switch configuration.Mode {
 	case EngineClaudeCode:
 		executable, ok := agentmcp.Locate(configuration.ClaudeCodePath, context.Home)
@@ -94,31 +93,29 @@ func MakeClassifier(configuration EngineConfiguration, context FactoryContext) A
 		client := agentmcp.NewClaudeCodeClient(executable, strings.Trim(configuration.ClaudeCodeModel, " \t"), directory)
 		client.Timeout = classifierProcessTimeout
 		// 按顺序输出不用 --json-schema：E11 里 Opus 不约束输出时格式错误 2/62，约束与否差别不大。
-		cloud = &agentmcp.OneShotModel{Client: client}
+		model = &agentmcp.OneShotModel{Client: client}
 	case EngineAPIKey:
 		if context.APIKeyModel != nil {
-			cloud = context.APIKeyModel()
+			model = context.APIKeyModel()
 		}
-		if cloud == nil {
+		if model == nil {
 			return Unavailable(ReasonNoAPIKey)
 		}
 	case EngineChatGPTPlan:
 		if context.ChatGPTModel != nil && configuration.ChatGPTModel != "" {
-			cloud = context.ChatGPTModel()
+			model = context.ChatGPTModel()
 		}
-		if cloud == nil {
+		if model == nil {
 			return Unavailable(ReasonChatGPTUnavailable)
 		}
 	default:
-		// 本机模式（以及认不出来的取值，Swift 解码时也归为本机）。
-		if context.LocalClassifier != nil {
-			if classifier := context.LocalClassifier(); classifier != nil {
-				return Available(classifier, "")
-			}
-		}
-		return Unavailable(ReasonNoLocalClassifier)
+		// 未配置（以及认不出来的取值，含已移除的 `local`）。
+		return Unavailable(ReasonNotConfigured)
 	}
-	// 外发闸门：存进数据库的内容已经脱敏，这里再做一次凭据替换（ADR-0015）。
-	gated := llm.NewGatedModel(cloud)
+	// 外发闸门：存进数据库的内容已经脱敏，这里再做一次凭据替换（ADR-0015）；本机服务的请求原样通过。
+	gated := llm.NewGatedModel(model)
+	if !gated.SendsDataOffDevice() {
+		return Available(NewOrderedClassifier(gated, ModeDirect), "")
+	}
 	return Available(NewOrderedClassifier(gated, ModeDirect), gated.Identifier())
 }

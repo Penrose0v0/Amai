@@ -15,8 +15,10 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/auth"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/Penrose0v0/Amai/host/internal/assistant"
 	"github.com/Penrose0v0/Amai/host/internal/domain"
 	"github.com/Penrose0v0/Amai/host/internal/privacy"
+	"github.com/Penrose0v0/Amai/host/internal/retrieval"
 	"github.com/Penrose0v0/Amai/host/internal/store"
 )
 
@@ -37,6 +39,15 @@ type Classifier interface {
 
 var _ Classifier = (*privacy.Service)(nil)
 
+// RecallSource 是一个访问主体的检索来源。*assistant.DatabaseSource 满足它。
+type RecallSource interface {
+	// Categories 是这个主体有授权的分区（记忆主题，活动记录有授权时加上 daily）；为空表示什么都没有授权。
+	Categories() retrieval.CategorySet
+	SearchForRecall(ctx context.Context, query string, limit int, now time.Time, days *assistant.DayRange) ([]assistant.RecallHit, error)
+}
+
+var _ RecallSource = (*assistant.DatabaseSource)(nil)
+
 // Options 配置对外 MCP。
 type Options struct {
 	// Store 是主数据库：全部读取以客户端的外部主体经它进行；令牌也在它里面。必须给出。
@@ -45,6 +56,9 @@ type Options struct {
 	Settings Settings
 	// Classifier 是按需分类；为 nil 时不分类（未分类的内容照旧不交付）。
 	Classifier Classifier
+	// Recall 给出调用方的检索来源：与助手共用的混合检索（关键词 + 向量），按调用方的访问主体同步与读取
+	// （docs/project-structure-plan.md §5）。为 nil、或给不出时 search_memory 退回主数据库上的关键词检索。
+	Recall func(ctx context.Context, principal domain.Principal) (RecallSource, error)
 	// Location 是用户的主时区：`today` / `yesterday` 的解析与时间线的 HH:mm 用它。nil 时用 time.Local。
 	Location *time.Location
 	// Now 是当前时间；nil 时用 time.Now。
@@ -64,6 +78,7 @@ type Server struct {
 	store          *store.Store
 	settings       Settings
 	classifier     Classifier
+	recall         func(ctx context.Context, principal domain.Principal) (RecallSource, error)
 	location       *time.Location
 	now            func() time.Time
 	allowedHosts   []string
@@ -84,7 +99,7 @@ func New(opts Options) (*Server, error) {
 		return nil, errors.New("mcpserver: a store is required")
 	}
 	s := &Server{
-		store: opts.Store, settings: opts.Settings, classifier: opts.Classifier, location: opts.Location, now: opts.Now,
+		store: opts.Store, settings: opts.Settings, classifier: opts.Classifier, recall: opts.Recall, location: opts.Location, now: opts.Now,
 		allowedHosts: slices.Clone(opts.AllowedHosts), allowedOrigins: slices.Clone(opts.AllowedOrigins), logger: opts.Logger,
 	}
 	if s.location == nil {

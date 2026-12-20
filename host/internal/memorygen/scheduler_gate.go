@@ -21,17 +21,17 @@ import (
 //
 // # Go 怎样
 //
-// Host 不在采集设备上，也不和助手、推理服务在同一个进程里，这三个信号都读不到了（审计 H.2、K.2）。改成：
+// Host 不在采集设备上，也不和助手在同一个进程里，这些信号都读不到了（审计 H.2、K.2）。改成：
 //
 //   - **电源档位**与**助手最近在用**：由同机的 Client 上报的"运行时提示"（RuntimeHints）。Host 与 Client 不在同一台
 //     机器上时，Client 的电源状态与 Host 做不做重活无关，不上报即可。
-//   - **本地推理服务最近有交互式请求**：向推理服务查询（InteractiveInference，接 llm/inference 的 Client）。
-//     Swift 里它与"助手最近在用"是同一个信号（进程内的 InferenceGate）；拆开之后助手可以在 Client 上、
-//     推理服务可以在另一台机器上，各自上报。
+//   - **Host 自己的助手最近在用**：AssistantActive（Host 的助手在回答或刚答完）。原来还向内置的本地推理服务查询
+//     "最近有没有交互式请求"；内置推理移除之后（docs/project-structure-plan.md §5）不再有这个信号，
+//     外部模型服务的资源争用由它自己管理。
 //
 // 判断顺序与 Swift 相同（先看交互，再看电源）。差别只有一条，而且是有意的：**信号缺失时按允许处理**——
-// 没有提示、提示过期、提示里某一项未知、推理服务查不到或不给出这一项，都不推迟运行。Swift 里信号总是读得到。
-// 这样 Client 不在线、推理服务不可用都不会让记忆生成永远不跑（引擎本身不可用是另一回事，那由 Engine 决定）。
+// 没有提示、提示过期、提示里某一项未知，都不推迟运行。Swift 里信号总是读得到。
+// 这样 Client 不在线不会让记忆生成永远不跑（引擎本身不可用是另一回事，那由 Engine 决定）。
 //
 // 不受它限制的情况照 Swift：兜底时间线、空白段只写规则占位、用户发起的"识别人物"（它们不调用模型，
 // 或是用户明确要求的操作）。
@@ -97,9 +97,8 @@ type HeavyWorkGate struct {
 	Hints RuntimeHints
 	// HintTTL：提示的有效期；不为正时用 DefaultHintTTL。
 	HintTTL time.Duration
-	// InteractiveInference：本地推理服务最近是否有交互式请求；nil 表示不查询。查询失败或未知时应返回 false
-	// （用 InteractiveInference 函数从推理服务的客户端得到）。
-	InteractiveInference func(ctx context.Context) bool
+	// AssistantActive：Host 自己的助手是否正在回答或刚答完；nil 表示没有这个信号。
+	AssistantActive func(ctx context.Context) bool
 	// Now：时钟；nil 按 time.Now。
 	Now func() time.Time
 }
@@ -110,8 +109,8 @@ func (g HeavyWorkGate) Allowed(ctx context.Context) bool {
 		return true
 	}
 	hint, hinted := g.freshHint(ctx)
-	// 用户正在用助手时后台任务整批推迟：Swift 里是进程内的同一个信号，这里是推理服务与 Client 各报各的。
-	if g.InteractiveInference != nil && g.InteractiveInference(ctx) {
+	// 用户正在用助手时后台任务整批推迟：Swift 里是进程内的同一个信号，这里是 Host 的助手与 Client 各报各的。
+	if g.AssistantActive != nil && g.AssistantActive(ctx) {
 		return false
 	}
 	if hinted && hint.AssistantRecentlyActive != nil && *hint.AssistantRecentlyActive {
@@ -144,29 +143,4 @@ func (g HeavyWorkGate) freshHint(ctx context.Context) (RuntimeHint, bool) {
 		return RuntimeHint{}, false
 	}
 	return hint, true
-}
-
-// InteractiveActivitySource 是本地推理服务的"最近有没有交互式请求"。*inference.Client
-// （host/internal/llm/inference）满足它：InteractiveRecentlyActive 报告服务那边是否有交互式请求正在进行、
-// 在排队，或刚刚结束（服务用的时间窗是 30 秒）；服务不给出这一项时返回 inference.ErrInteractiveActivityUnknown。
-type InteractiveActivitySource interface {
-	InteractiveRecentlyActive(ctx context.Context) (bool, error)
-}
-
-// DefaultInteractiveInferenceTimeout 是查询推理服务的时限：这只是调度前的一次健康检查，不应拖住调度。
-const DefaultInteractiveInferenceTimeout = 2 * time.Second
-
-// InteractiveInference 把推理服务的客户端接成 HeavyWorkGate.InteractiveInference。
-// 查询失败（服务不可用、超时）或服务不给出这一项时按"没有"处理：不因为推理服务不可用而永远不跑。
-// timeout 不为正时用 DefaultInteractiveInferenceTimeout。
-func InteractiveInference(source InteractiveActivitySource, timeout time.Duration) func(ctx context.Context) bool {
-	if timeout <= 0 {
-		timeout = DefaultInteractiveInferenceTimeout
-	}
-	return func(ctx context.Context) bool {
-		ctx, cancel := context.WithTimeout(ctx, timeout)
-		defer cancel()
-		active, err := source.InteractiveRecentlyActive(ctx)
-		return err == nil && active
-	}
 }

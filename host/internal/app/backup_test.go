@@ -241,6 +241,15 @@ func TestBackupAndRestore_DeletedDataDoesNotComeBack(t *testing.T) {
 		t.Fatalf("residue after the erase, before any restore: %v", found)
 	}
 
+	// 对外 MCP 客户端的检索索引是可重建的缓存，恢复时整个目录丢弃：放一份留有被删内容的，恢复之后不能还在。
+	planted := filepath.Join(dataDir, indexDirectory, store.PrincipalRecallDirectory, "0123456789abcdef.sqlite")
+	if err := os.MkdirAll(filepath.Dir(planted), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(planted, []byte("stale index "+canaryErase), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
 	// 3. 从备份恢复（备份里还有被删的数据：B7 的现状）。
 	report, err := Restore(ctxBg, RestoreConfig{DataDir: dataDir, From: result.Path})
 	if err != nil {

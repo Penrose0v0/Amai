@@ -117,3 +117,41 @@ MCP `search_memory` 的结果顺序因此从"记忆与活动交替"变为按得�
 ## 8. 进度
 
 （每个阶段完成时记录：提交、测试结果、实测数据、遗留问题。）
+
+### 阶段 0（2026-12-20，`c250afc`，在 `refactor/host-client` 上提交后快进并入本分支）
+
+- Hub 全新安装时写下"记忆以数据库为准"的标记（否则 Swift 把 Hub 导出的 Markdown 当成 v0.2 数据）。
+- Go 接管遇到 v0.2.x 的旧数据（Markdown 记忆、旧的抽取结果）而没有数据库时拒绝（`adopt.ErrLegacyData`，退出码 4），不建库、不动旧数据。
+- 测试：`go test ./internal/adopt ./internal/app ./cmd/amai-host` 通过。
+
+### 阶段 1（2026-12-20，Hub）
+
+**改了什么**
+
+- 删除 `internal/llm/inference`（推理服务的客户端与线上格式）及其向量（`spec/llm/inference-wire.jsonl`）。`host.toml` 的 `inference` /
+  `inference_token_file` 与对应的环境变量仍然认得（旧配置不报错），启动时记一条"已忽略"的警告。
+- 模型来源：本机来源删除，新增"未配置"（`mode` 为空串）。旧设置里的 `local`、空值与未知取值读作未配置，不改写数据库；
+  `localModelTag` 解码时忽略、下次写入时不再写出。proto：`MODEL_SOURCE_LOCAL`、`local_model_tag`、`ASSISTANT_READINESS` 4、
+  `MEMORY_ENGINE_READINESS` 2 标为 reserved；新增 `MEMORY_ENGINE_READINESS_NOT_CONFIGURED`。`buf breaking`（WIRE_JSON）通过。
+- 本机 / 远程（D9）：`domain.IsOnDeviceURL`。OpenAI 兼容接口指向回环地址时：不外发（访问主体 onDevice、不经外发闸门、不需要确认）；
+  自定义端点不强制要求 API Key（缺省端点仍要求）。按需分类在这种情况下同样可用，访问主体是本机、不需要授权。
+- 向量（D1）：`openaicompat.EmbeddingClient`（`POST {base}/embeddings`）+ `retrieval.ServiceEmbedder`（标识 `embed:<模型>`、
+  Qwen3-Embedding 的问题前缀、远程时过外发闸门）。设置 `embedding{base_url, model, confirmed_remote}`、凭据 `embedding`、
+  `EmbeddingStatus`（NOT_CONFIGURED / READY / REMOTE_NOT_CONFIRMED）。远程服务按地址确认，换地址要重新确认。
+- 后台任务的推迟只看 Hub 自己的助手与 Client 的提示（原来还问推理服务"最近有没有交互式请求"）。
+- MCP `search_memory` 改用与助手相同的检索（`assistant.DatabaseSource` + 混合检索），每个客户端一个索引文件
+  `index/recall/<主体标识的散列>.sqlite`；启动时打开已有的全部索引，删除后的清理覆盖每一个，恢复备份与回滚接管时整个目录丢弃。
+  字段不变，顺序改为按得分；没有索引时退回原来的关键词检索（Swift 的差分黄金文件仍然校验这条路径）。`docs/mcp.md` 已更新。
+- e2e：假推理服务换成回环地址上的假 OpenAI 兼容服务（对话 + 向量），并验证没有发送 Authorization、向量服务被调用。
+- `spec/llm/model-config.jsonl` 按 Hub 的新语义改写（`local` 等的期望改为未配置）；生成器的这一节不再与 Swift 的输出相同，已注明。
+
+**测试**：`go vet ./...`（两种构建标签）、`go test ./...`、`go test -tags amai_testcontrol ./...` 通过；`go test -race ./...`
+（31 个包）与 `go test -race -tags amai_testcontrol ./...`（32 个包）全部通过，没有数据竞争。偶尔出现的失败是 `internal/agent` 的 `TestRunHost_ConcurrentUseIsSafe`：它在 `HEAD`（本阶段之前）上同样不稳定（20 次失败 5 次，
+1 毫秒的取消时机），与本阶段无关，没有改。
+
+**遗留**
+
+- Swift 侧（Node）的 proto 还没有重新生成，Node 仍可能发 `MODEL_SOURCE_LOCAL`（Hub 当作不认识的来源拒绝）：阶段 2 处理。
+- 相似度刻度沿用 Qwen3-Embedding 的实测值（§5 的已知局限）。
+- 远程向量服务下，每个 MCP 客户端的索引各自计算向量（同一段文字按客户端各发一次）；客户端很少，暂不共享向量缓存。
+- MCP 检索与助手一样只返回得分足够高的条目：一长串关键词里只命中一两个的条目不再返回（关键词检索时会返回）。

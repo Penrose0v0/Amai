@@ -38,8 +38,7 @@ import (
 // 概览与检索也以它读）。Host 的正式装配给 Claude Code 的主体名是 `claude-code:<模型>`（随设置里的确认），这里按评测改回
 // `claude-code`——只在测试构建里，正式构建的记忆生成不经过这里。
 //
-// `mlx:<标签>` 映射到 Host 的本机模型（经推理服务）。评测起的 Host 没有配置推理服务，所以这条路径得到的是
-// "模型不可用"的运行记录（error 里写原因），不是 MLX 进程内的结果。
+// 内置的本机模型（`mlx:<标签>`）已移除（docs/project-structure-plan.md §5），只接受 `claude-code:<模型>`。
 //
 // 运行的"现在"（RunGenerationRequest.now）与进程内驱动一样不用：MemoryGenerationTask 没有这个入参，派生数据的写入时间戳
 // 取真实时间。为了两种驱动可比，这里也用真实时间。
@@ -113,7 +112,7 @@ func (t tracingExecutor) Run(ctx context.Context, request agent.RunRequest, onEv
 
 // MARK: 引擎
 
-// engineExecutor 按评测的引擎标签（claude-code:<模型> 或 mlx:<标签>）造一个执行器；造不出时给出原因。
+// engineExecutor 按评测的引擎标签（claude-code:<模型>）造一个执行器；造不出时给出原因。
 // 测试构建选了脚本化的引擎（EnvGenerationEngine）时一律用它，与进程内驱动的 executorOverride 相同。
 func (s *service) engineExecutor(ctx context.Context, label string) (memorygen.Engine, error) {
 	if s.fakes.generation {
@@ -121,16 +120,11 @@ func (s *service) engineExecutor(ctx context.Context, label string) (memorygen.E
 	}
 	config := modelconfig.Default()
 	factory := memorygen.EngineFactory{}
-	switch {
-	case strings.HasPrefix(label, "claude-code:"):
-		config.Mode = modelconfig.ModeClaudeCode
-		config.ClaudeCodeModel = strings.TrimPrefix(label, "claude-code:")
-	case strings.HasPrefix(label, "mlx:"):
-		config.Mode = modelconfig.ModeLocal
-		factory.Models.LocalModelTag = strings.TrimPrefix(label, "mlx:")
-	default:
-		return memorygen.Engine{}, invalid("engine must be claude-code:<model> or mlx:<tag>")
+	model, ok := strings.CutPrefix(label, "claude-code:")
+	if !ok {
+		return memorygen.Engine{}, invalid("engine must be claude-code:<model>")
 	}
+	config.Mode, config.ClaudeCodeModel = modelconfig.ModeClaudeCode, model
 	engine := factory.Make(ctx, config)
 	if engine.IsFallback() {
 		return engine, nil

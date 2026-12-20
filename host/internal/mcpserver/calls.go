@@ -16,6 +16,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/Penrose0v0/Amai/host/internal/assistant"
 	"github.com/Penrose0v0/Amai/host/internal/domain"
 	"github.com/Penrose0v0/Amai/host/internal/privacy"
 	"github.com/Penrose0v0/Amai/host/internal/store"
@@ -425,9 +426,61 @@ func (s *Server) anyMemoryGrant(ctx context.Context, principal domain.Principal)
 	return false, nil
 }
 
-// searchDatabase：记忆与活动各查一次，交替合并。两类结果的相关度没有可比的分数，交替保证哪一类都不会被另一类挤掉。
-// 没有授权的那一类直接略过；两类都没有授权才是拒绝。没有向量检索（与 Swift 相同）。
+// searchDatabase 是 search_memory 的检索：有检索来源时用与助手共用的混合检索（searchRecall），否则用主数据库上的关键词检索
+// （searchKeywords）。两者的结果字段相同。
 func (s *Server) searchDatabase(ctx context.Context, principal domain.Principal, query string, limit int) ([]object, error) {
+	if s.recall != nil {
+		source, err := s.recall(ctx, principal)
+		if err == nil {
+			return s.searchRecall(ctx, principal, source, query, limit)
+		}
+		s.logger.Warn("recall unavailable; search_memory uses keywords", "error", errorTypeName(err))
+	}
+	return s.searchKeywords(ctx, principal, query, limit)
+}
+
+// searchRecall：混合检索，按得分排序（记忆与活动一起排）。没有任何授权时拒绝。
+// 检索的命中已经按调用方的主体从主数据库读过（索引只是缓存）；活动再读一次，取标题与摘要（与关键词检索的字段相同）。
+func (s *Server) searchRecall(ctx context.Context, principal domain.Principal, source RecallSource, query string, limit int) ([]object, error) {
+	if len(source.Categories()) == 0 {
+		return nil, &unavailable{messageNotGranted(principal)}
+	}
+	hits, err := source.SearchForRecall(ctx, query, limit, s.now(), nil)
+	if err != nil {
+		return nil, err
+	}
+	results := []object{}
+	for _, hit := range hits {
+		switch hit.Kind {
+		case assistant.HitMemory:
+			result := object{
+				"kind": "memory", "id": hit.ID, "category": string(hit.Category), "section": hit.Section,
+				"content": hit.Content, "sources": nonNil(hit.Sources),
+			}
+			if hit.Date != "" {
+				result["date"] = hit.Date
+			}
+			putLevel(result, "privacy_level", hit.PrivacyLevel)
+			results = append(results, result)
+		case assistant.HitActivity:
+			activity, err := s.store.Activity(ctx, principal, hit.ID)
+			if err != nil || activity == nil {
+				continue
+			}
+			result := object{
+				"kind": "activity", "id": activity.ID, "category": "daily", "section": activity.Title,
+				"content": activity.Summary, "date": activity.Day, "sources": []string{activity.Day},
+			}
+			putLevel(result, "privacy_level", activity.PrivacyLevel)
+			results = append(results, result)
+		}
+	}
+	return results, nil
+}
+
+// searchKeywords：记忆与活动各查一次，交替合并。两类结果的相关度没有可比的分数，交替保证哪一类都不会被另一类挤掉。
+// 没有授权的那一类直接略过；两类都没有授权才是拒绝。没有向量检索（与 Swift 相同）。
+func (s *Server) searchKeywords(ctx context.Context, principal domain.Principal, query string, limit int) ([]object, error) {
 	granted := false
 	var memories, activities []object
 	memoryQuery := store.NewMemoryQuery()

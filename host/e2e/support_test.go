@@ -24,14 +24,14 @@ import (
 
 	"connectrpc.com/connect"
 
+	amaiv1 "github.com/Penrose0v0/Amai/host/gen/amai/v1"
 	"github.com/Penrose0v0/Amai/host/internal/app"
 	"github.com/Penrose0v0/Amai/host/internal/llm"
-	"github.com/Penrose0v0/Amai/host/internal/llm/inference"
 	"github.com/Penrose0v0/Amai/host/internal/transport"
 )
 
-// 子进程夹具：编译出真实的 amai-host，在临时数据目录、Unix socket 与 TLS 上启动它；一个只在测试里存在的假推理服务
-// （Unix socket，说 amai-inference 的协议）给出确定的回答与向量。没有任何真实的网络或模型调用。
+// 子进程夹具：编译出真实的 amai-host，在临时数据目录、Unix socket 与 TLS 上启动它；一个只在测试里存在的假模型服务
+// （回环地址上的 OpenAI 兼容服务）给出确定的回答与向量。没有任何真实的网络或模型调用。
 
 var (
 	buildOnce   sync.Once
@@ -109,7 +109,7 @@ type environment struct {
 	logs      *syncBuffer
 }
 
-func newEnvironment(t *testing.T, inferenceSocket, inferenceTokenFile string) *environment {
+func newEnvironment(t *testing.T) *environment {
 	t.Helper()
 	short := shortDir(t)
 	root := t.TempDir()
@@ -130,7 +130,6 @@ func newEnvironment(t *testing.T, inferenceSocket, inferenceTokenFile string) *e
 		"AMAI_HOST_DATA_DIR="+e.dataDir, "AMAI_HOST_SOCKET="+e.socket,
 		"AMAI_HOST_SECRETS=file", "AMAI_HOST_MCP_LISTEN=unix:"+e.mcpSocket,
 		"AMAI_HOST_BACKUP_DIR="+e.backupDir, "AMAI_HOST_LOG_LEVEL=debug",
-		"AMAI_HOST_INFERENCE=unix:"+inferenceSocket, "AMAI_HOST_INFERENCE_TOKEN_FILE="+inferenceTokenFile,
 	)
 	return e
 }
@@ -260,27 +259,32 @@ func (a authInterceptor) WrapStreamingHandler(next connect.StreamingHandlerFunc)
 	return next
 }
 
-// MARK: 假推理服务
+// MARK: 假模型服务
 
 const (
-	fakeModelTag  = "test/e2e-model"
+	fakeModelName = "e2e-model"
 	fakeAnswerOne = "这是假模型"
 	fakeAnswerTwo = "给出的回答。"
 )
 
-// fakeInference 说 amai-inference 的协议（GET /v1/health、/v1/models；POST /v1/chat、/v1/prepare、/v1/reset、/v1/embed）。
+// fakeModelService 是本机（回环地址）上的外部模型服务，说 OpenAI 兼容的协议（POST /v1/chat/completions、/v1/embeddings）。
+// 在回环地址上，所以不要 Key、不需要云端确认（docs/project-structure-plan.md §5）。
 // 对话总是回答两段固定的文字；向量按文字的长度确定地给出。
 //
-// 后台优先级、带工具的请求是记忆生成的运行：按脚本回放一次运行（见 memoryGenerationTurn）。
-type fakeInference struct {
-	token  string
+// 带工具的请求是记忆生成的运行（助手不带工具）：按脚本回放一次运行（见 memoryGenerationTurn）。
+type fakeModelService struct {
 	mu     sync.Mutex
 	chats  int
+	embeds int
 	server *http.Server
+	// URL 是 base URL（`http://127.0.0.1:<端口>/v1`）。
+	URL string
 	// background：记忆生成发来的模型调用次数。
 	background int
 	// hold：非 nil 时，下一次增量运行的第一次模型调用先发 held 信号，再等 release 关闭（模拟一次很慢的运行）。
 	hold *fakeHold
+	// authorizations：收到的 Authorization 头（外部服务不强制要求 Key：应当都是空的）。
+	authorizations []string
 }
 
 type fakeHold struct {
@@ -288,38 +292,58 @@ type fakeHold struct {
 	release chan struct{}
 }
 
-func startFakeInference(t *testing.T, dir string) (socket, tokenFile string, fake *fakeInference) {
+func startFakeModelService(t *testing.T) *fakeModelService {
 	t.Helper()
-	socket = filepath.Join(dir, "inf.sock")
-	tokenFile = filepath.Join(dir, "inf.token")
-	fake = &fakeInference{token: "e2e-inference-token"}
-	if err := os.WriteFile(tokenFile, []byte(fake.token+"\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	listener, err := net.Listen("unix", socket)
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
+	fake := &fakeModelService{URL: "http://" + listener.Addr().String() + "/v1"}
 	fake.server = &http.Server{Handler: fake}
 	go func() { _ = fake.server.Serve(listener) }()
 	t.Cleanup(func() { _ = fake.server.Close() })
-	return socket, tokenFile, fake
+	return fake
 }
 
-func (f *fakeInference) chatCount() int {
+// model 是指向这个服务的模型配置（记忆模型与助手共用）。
+func (f *fakeModelService) model() *amaiv1.MemoryModelSettings {
+	return &amaiv1.MemoryModelSettings{
+		Source: amaiv1.ModelSource_MODEL_SOURCE_API_KEY, Provider: amaiv1.ModelProvider_MODEL_PROVIDER_OPENAI,
+		OpenaiModel: fakeModelName, OpenaiBaseUrl: f.URL,
+	}
+}
+
+func (f *fakeModelService) chatCount() int {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.chats
 }
 
-func (f *fakeInference) backgroundCount() int {
+func (f *fakeModelService) embedCount() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.embeds
+}
+
+func (f *fakeModelService) backgroundCount() int {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.background
 }
 
+func (f *fakeModelService) sentAuthorization() bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for _, value := range f.authorizations {
+		if value != "" {
+			return true
+		}
+	}
+	return false
+}
+
 // holdNextRun 让下一次增量运行停在第一次模型调用上：返回"已经停住"的信号与放行的函数。
-func (f *fakeInference) holdNextRun() (held <-chan struct{}, release func()) {
+func (f *fakeModelService) holdNextRun() (held <-chan struct{}, release func()) {
 	hold := &fakeHold{held: make(chan struct{}), release: make(chan struct{})}
 	f.mu.Lock()
 	f.hold = hold
@@ -339,14 +363,56 @@ var (
 	fakeToolArgument = func(v map[string]any) string { data, _ := json.Marshal(v); return string(data) }
 )
 
+// chatRequest 是 OpenAI 兼容的对话请求里这里用到的部分。
+type chatRequest struct {
+	Model    string `json:"model"`
+	Messages []struct {
+		Role    string          `json:"role"`
+		Content json.RawMessage `json:"content"`
+	} `json:"messages"`
+	Tools []struct {
+		Function struct {
+			Name string `json:"name"`
+		} `json:"function"`
+	} `json:"tools"`
+}
+
+// text 是一条消息的文字（content 是字符串，或带图片时的分段数组）。
+func messageText(content json.RawMessage) string {
+	var text string
+	if json.Unmarshal(content, &text) == nil {
+		return text
+	}
+	var parts []struct {
+		Type string `json:"type"`
+		Text string `json:"text"`
+	}
+	_ = json.Unmarshal(content, &parts)
+	for _, part := range parts {
+		if part.Type == "text" {
+			return part.Text
+		}
+	}
+	return ""
+}
+
+func firstUserText(request chatRequest) string {
+	for _, message := range request.Messages {
+		if message.Role == "user" {
+			return messageText(message.Content)
+		}
+	}
+	return ""
+}
+
 // memoryGenerationTurn 是记忆生成一次运行里下一轮模型输出：
 //   - 识别人物（工具里没有 upsert_activity）：先 search_memories，再结束。
 //   - 增量 / 日终：先读这次运行时间范围的概览；增量运行里概览给出了内容块时，写一条覆盖整个范围、以第一个内容块为证据的活动；
 //     然后结束。范围从任务说明里的"<开始> 到 <结束>"读出（本地时间的写法，原样传回）。
-func memoryGenerationTurn(request inference.Request) []llm.Event {
+func memoryGenerationTurn(request chatRequest) []llm.Event {
 	writes := false
 	for _, tool := range request.Tools {
-		if tool.Name == "upsert_activity" {
+		if tool.Function.Name == "upsert_activity" {
 			writes = true
 		}
 	}
@@ -357,10 +423,10 @@ func memoryGenerationTurn(request inference.Request) []llm.Event {
 		case "assistant":
 			step++
 		case "tool":
-			lastTool = message.Text
+			lastTool = messageText(message.Content)
 		case "user":
 			if task == "" {
-				task = message.Text
+				task = messageText(message.Content)
 			}
 		}
 	}
@@ -401,44 +467,44 @@ func respondJSON(w http.ResponseWriter, status int, value any) {
 	_, _ = w.Write(data)
 }
 
-func (f *fakeInference) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	if r.Header.Get("Authorization") != "Bearer "+f.token {
-		respondJSON(w, 401, inference.ErrorResponse{Error: inference.ErrorBody{Code: inference.CodeUnauthorized, Message: "token"}})
-		return
-	}
+func (f *fakeModelService) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	body, _ := io.ReadAll(r.Body)
+	f.mu.Lock()
+	f.authorizations = append(f.authorizations, r.Header.Get("Authorization"))
+	f.mu.Unlock()
 	switch r.Method + " " + r.URL.Path {
-	case "GET /v1/health":
-		respondJSON(w, 200, inference.Health{Status: "ok", WireVersion: inference.WireVersion, Backend: "fake"})
-	case "GET /v1/models":
-		respondJSON(w, 200, inference.ModelsResponse{CacheScope: "model", Models: []inference.ModelInfo{
-			{Tag: fakeModelTag, Identifier: "fake:e2e", Kind: "chat", DisplayName: "Fake", Installed: true},
-		}})
-	case "POST /v1/prepare", "POST /v1/reset", "POST /v1/residency":
-		respondJSON(w, 200, map[string]string{})
-	case "POST /v1/embed":
-		var call inference.EmbedCall
-		_ = json.Unmarshal(body, &call)
-		response := inference.EmbedResponse{Identifier: "fake:embedder", Vectors: [][]float32{}}
-		for _, text := range call.Texts {
-			response.Vectors = append(response.Vectors, []float32{float32(len([]rune(text))%7) + 1, 1, 0.5})
+	case "POST /v1/embeddings":
+		var call struct {
+			Input []string `json:"input"`
 		}
-		respondJSON(w, 200, response)
-	case "POST /v1/chat":
-		var call inference.ChatCall
-		if json.Unmarshal(body, &call) != nil || call.Model != fakeModelTag {
-			respondJSON(w, 404, inference.ErrorResponse{Error: inference.ErrorBody{Code: inference.CodeModelNotInstalled, Message: call.Model}})
+		_ = json.Unmarshal(body, &call)
+		type item struct {
+			Index     int       `json:"index"`
+			Embedding []float32 `json:"embedding"`
+		}
+		data := []item{}
+		for index, text := range call.Input {
+			data = append(data, item{Index: index, Embedding: []float32{float32(len([]rune(text))%7) + 1, 1, 0.5}})
+		}
+		f.mu.Lock()
+		f.embeds++
+		f.mu.Unlock()
+		respondJSON(w, 200, map[string]any{"object": "list", "data": data})
+	case "POST /v1/chat/completions":
+		var call chatRequest
+		if json.Unmarshal(body, &call) != nil || call.Model != fakeModelName {
+			respondJSON(w, 404, map[string]any{"error": map[string]string{"message": "model not found: " + call.Model}})
 			return
 		}
 		events := []llm.Event{llm.TextDelta{Text: fakeAnswerOne}, llm.TextDelta{Text: fakeAnswerTwo}}
 		f.mu.Lock()
 		var hold *fakeHold
-		if call.Priority == inference.PriorityBackground && len(call.Request.Tools) > 0 {
+		if len(call.Tools) > 0 {
 			f.background++
-			events = memoryGenerationTurn(call.Request)
+			events = memoryGenerationTurn(call)
 			first, isCall := events[0].(llm.ToolCallEvent)
 			isIncrementalStart := isCall && first.Call.Name == "get_perception_overview" &&
-				!strings.HasPrefix(firstUserText(call.Request), dayClosePrefix)
+				!strings.HasPrefix(firstUserText(call), dayClosePrefix)
 			if f.hold != nil && isIncrementalStart {
 				hold, f.hold = f.hold, nil
 			}
@@ -454,30 +520,34 @@ func (f *fakeInference) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		}
-		w.Header().Set("Content-Type", "application/x-ndjson")
+		w.Header().Set("Content-Type", "text/event-stream")
 		w.WriteHeader(200)
 		flusher := w.(http.Flusher)
-		for _, event := range append(events, llm.Finished{}) {
-			wire, ok := inference.NewEvent(event)
-			if !ok {
-				continue
-			}
-			line, _ := json.Marshal(wire)
-			_, _ = w.Write(append(line, '\n'))
+		send := func(chunk any) {
+			data, _ := json.Marshal(chunk)
+			_, _ = fmt.Fprintf(w, "data: %s\n\n", data)
 			flusher.Flush()
 		}
-	default:
-		respondJSON(w, 404, inference.ErrorResponse{Error: inference.ErrorBody{Code: inference.CodeNotFound, Message: "unknown path"}})
-	}
-}
-
-func firstUserText(request inference.Request) string {
-	for _, message := range request.Messages {
-		if message.Role == "user" {
-			return message.Text
+		reason := "stop"
+		for index, event := range events {
+			switch event := event.(type) {
+			case llm.TextDelta:
+				send(map[string]any{"choices": []any{map[string]any{"delta": map[string]any{"content": event.Text}}}})
+			case llm.ToolCallEvent:
+				reason = "tool_calls"
+				send(map[string]any{"choices": []any{map[string]any{"delta": map[string]any{"tool_calls": []any{map[string]any{
+					"index": index, "id": event.Call.ID, "type": "function",
+					"function": map[string]any{"name": event.Call.Name, "arguments": event.Call.ArgumentsJSON},
+				}}}}}})
+			}
 		}
+		send(map[string]any{"choices": []any{map[string]any{"delta": map[string]any{}, "finish_reason": reason}}})
+		send(map[string]any{"choices": []any{}, "usage": map[string]any{"prompt_tokens": 10, "completion_tokens": 2}})
+		_, _ = io.WriteString(w, "data: [DONE]\n\n")
+		flusher.Flush()
+	default:
+		respondJSON(w, 404, map[string]any{"error": map[string]string{"message": "unknown path"}})
 	}
-	return ""
 }
 
 // MARK: 文件

@@ -159,23 +159,18 @@ func TestScriptedGenerationRun(t *testing.T) {
 	}
 }
 
-func TestUnavailableEngineIsARecordNotAnError(t *testing.T) {
+// 只接受 `claude-code:<模型>`：已移除的内置本机模型（`mlx:`）与认不出的引擎都是参数错误，不运行。
+// （引擎造不出时记为失败的运行而不是错误：claude 是否装在本机决定不了，由 memorygen 的 FallbackEngine 单元测试覆盖。）
+func TestOnlyClaudeCodeEnginesAreAccepted(t *testing.T) {
 	f := start(t)
 	ctx := context.Background()
 	window := &tcv1.GenerationWindow{Mode: "incremental", StartTime: timestamppb.New(ingesttest.At(0)), EndTime: timestamppb.New(ingesttest.At(600))}
-	resp, err := f.control("").RunGeneration(ctx, connect.NewRequest(&tcv1.RunGenerationRequest{
-		Window: window, Now: timestamppb.New(ingesttest.At(600)), Engine: "mlx:some-model", Language: "zh-Hans", TimeZone: "UTC",
-	}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if record := resp.Msg.GetRecord(); record.GetStatus() != "failed" || !strings.HasPrefix(record.GetError(), "engine unavailable") {
-		t.Fatalf("record: %+v", record)
-	}
-	if _, err := f.control("").RunGeneration(ctx, connect.NewRequest(&tcv1.RunGenerationRequest{
-		Window: window, Engine: "gpt", Language: "en", TimeZone: "UTC",
-	})); connect.CodeOf(err) != connect.CodeInvalidArgument {
-		t.Fatalf("an unknown engine: %v", err)
+	for _, engine := range []string{"mlx:some-model", "gpt"} {
+		if _, err := f.control("").RunGeneration(ctx, connect.NewRequest(&tcv1.RunGenerationRequest{
+			Window: window, Now: timestamppb.New(ingesttest.At(600)), Engine: engine, Language: "en", TimeZone: "UTC",
+		})); connect.CodeOf(err) != connect.CodeInvalidArgument {
+			t.Fatalf("%s: %v", engine, err)
+		}
 	}
 }
 

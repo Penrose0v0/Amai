@@ -14,7 +14,6 @@ import (
 	"github.com/Penrose0v0/Amai/host/internal/agentmcp"
 	"github.com/Penrose0v0/Amai/host/internal/domain"
 	"github.com/Penrose0v0/Amai/host/internal/llm"
-	"github.com/Penrose0v0/Amai/host/internal/llm/inference"
 	"github.com/Penrose0v0/Amai/host/internal/llm/modelconfig"
 	"github.com/Penrose0v0/Amai/host/internal/store"
 )
@@ -92,8 +91,8 @@ func ConfirmedEngine(executor agent.Executor, unavailableReason, confirmed strin
 //
 // | 记忆整理的来源 | 执行器 | 访问主体 |
 // |---|---|---|
-// | 本机模型（local） | NativeLoopEngine(推理服务上的模型，后台优先级) | onDevice（推理服务在本机时），不需要授权 |
-// | API Key（apiKey） | NativeLoopEngine(Anthropic / OpenAI 兼容客户端) | cloudEngine(<模型标识>) |
+// | 未配置 | FallbackEngine("not configured") | — |
+// | API Key（apiKey） | NativeLoopEngine(Anthropic / OpenAI 兼容客户端) | cloudEngine(<模型标识>)；OpenAI 兼容接口指向本机的外部模型服务时 onDevice，不需要授权 |
 // | ChatGPT 订阅（chatgptPlan） | NativeLoopEngine(ChatGPT 订阅客户端) | cloudEngine(<模型标识>) |
 // | Claude 订阅（claudeCode） | agentmcp.ClaudeCodeExecutor | cloudEngine("claude-code:<模型>") |
 //
@@ -101,15 +100,11 @@ func ConfirmedEngine(executor agent.Executor, unavailableReason, confirmed strin
 // 外发闸门与 Claude Code 的查找。云端引擎是否已确认由 Engine.Confirmed 判断（Engine 方法一并做）。
 //
 // 与 Swift 的差别：
-//   - 本机模型经推理服务调用（Swift 是进程内的 MLX）。Swift 在这里检查模型是否已安装（"local model not installed"）；
-//     Go 只在 LocalModelInstalled 给出时检查（它会访问推理服务），否则由推理服务在调用时报错，运行失败并退避。
+//   - 内置的本机模型（MLX）已移除（docs/project-structure-plan.md §5）。
 //   - Claude Code 没有转接进程（agentmcp 的内部入口是回环 HTTP），没有 "relay not bundled" 这一种不可用。
 type EngineFactory struct {
-	// Models 是构造模型的共享依赖（凭据、ChatGPT 会话、推理服务、本机模型标签）。LocalPriority 由工厂固定为
-	// inference.PriorityBackground：用户在用助手时让路（Swift 的 `priority: .background`，MemoryGenerationEngine.swift:49-50）。
+	// Models 是构造模型的共享依赖（凭据、ChatGPT 会话）。
 	Models modelconfig.Dependencies
-	// LocalModelInstalled 报告本机模型是否已下载；nil 时不检查。出错时按"不知道"处理，不阻止运行。
-	LocalModelInstalled func(ctx context.Context, modelTag string) (bool, error)
 	// Home 是查找 `claude` 时展开 `~` 与候选位置所用的主目录；空时由 agentmcp.Locate 自己取。
 	Home string
 	// NativeLoop 是原生循环的配置；nil 时用 agent.DefaultNativeLoopConfig()。
@@ -126,9 +121,7 @@ func (f EngineFactory) nativeLoopConfig() agent.NativeLoopConfig {
 // Make 按配置造出引擎（还没有检查云端引擎是否已确认）。造不出时是 FallbackEngine(原因)。
 // 对应 MemoryGenerationEngineFactory.make（MemoryGenerationEngine.swift:43-68）。
 func (f EngineFactory) Make(ctx context.Context, config modelconfig.Configuration) Engine {
-	deps := f.Models
-	deps.LocalPriority = inference.PriorityBackground
-	selection, err := modelconfig.Select(config, deps)
+	selection, err := modelconfig.Select(config, f.Models)
 	if err != nil {
 		var unavailable *modelconfig.Unavailable
 		if errors.As(err, &unavailable) {
@@ -144,11 +137,6 @@ func (f EngineFactory) Make(ctx context.Context, config modelconfig.Configuratio
 		executor := agentmcp.NewClaudeCodeExecutor(executable, selection.ClaudeCode.Model)
 		executor.Principal = selection.ClaudeCode.PrincipalName()
 		return AgentEngine(executor)
-	}
-	if config.Mode == modelconfig.ModeLocal && f.LocalModelInstalled != nil {
-		if installed, err := f.LocalModelInstalled(ctx, deps.LocalModelTag); err == nil && !installed {
-			return FallbackEngine("local model not installed")
-		}
 	}
 	return NativeLoopEngine(selection.Model, selection.PrincipalName(), f.nativeLoopConfig())
 }

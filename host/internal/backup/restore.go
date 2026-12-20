@@ -303,11 +303,14 @@ func swapIn(dataDir, staging, previous string, manifest Manifest, fail func(stri
 			return err
 		}
 	}
-	// 检索索引是可重建的缓存，内容来自恢复之前的数据库：丢弃，之后按恢复的数据重建。
+	// 检索索引是可重建的缓存，内容来自恢复之前的数据库：丢弃（助手的与各个对外 MCP 客户端的），之后按恢复的数据重建。
 	for _, suffix := range []string{"", "-wal", "-shm", "-journal"} {
-		if err := move(filepath.Join("index", "assistant-recall.sqlite"+suffix)); err != nil {
+		if err := move(filepath.Join("index", store.RecallIndexFileName+suffix)); err != nil {
 			return err
 		}
+	}
+	if err := move(filepath.Join("index", store.PrincipalRecallDirectory)); err != nil {
+		return err
 	}
 	return syncDir(dataDir)
 }

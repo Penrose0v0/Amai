@@ -106,8 +106,8 @@ func TestEndToEnd_TheWholeHost(t *testing.T) {
 	if testing.Short() {
 		t.Skip("builds and runs the real binary")
 	}
-	inferenceSocket, inferenceToken, fake := startFakeInference(t, shortDir(t))
-	e := newEnvironment(t, inferenceSocket, inferenceToken)
+	fake := startFakeModelService(t)
+	e := newEnvironment(t)
 	p := e.start()
 	if !strings.HasPrefix(p.info.MCP, "unix:") || p.info.TCP == "" {
 		t.Fatalf("runtime info %+v", p.info)
@@ -187,22 +187,25 @@ func TestEndToEnd_TheWholeHost(t *testing.T) {
 	}
 	updated, err := c.settings().UpdateSettings(bg, connect.NewRequest(&amaiv1.UpdateSettingsRequest{
 		Settings: &amaiv1.HostSettings{
-			MemoryModel: &amaiv1.MemoryModelSettings{Source: amaiv1.ModelSource_MODEL_SOURCE_LOCAL, LocalModelTag: fakeModelTag},
-			// 助手用自己的模型（没有默认值）：同一个假推理服务上的模型。
+			MemoryModel: fake.model(),
+			// 助手用自己的模型（没有默认值）：同一个假服务上的模型。
 			Assistant: &amaiv1.AssistantSettings{
-				Model: &amaiv1.MemoryModelSettings{Source: amaiv1.ModelSource_MODEL_SOURCE_LOCAL, LocalModelTag: fakeModelTag}, ScreenUserInput: true,
+				Model: fake.model(), ScreenUserInput: true,
 			},
+			// 向量也来自同一个本机服务：检索是混合检索。
+			Embedding: &amaiv1.EmbeddingSettings{BaseUrl: fake.URL, Model: "e2e-embedder"},
 		},
-		UpdateMask:      &fieldmaskpb.FieldMask{Paths: []string{"memory_model", "assistant"}},
+		UpdateMask:      &fieldmaskpb.FieldMask{Paths: []string{"memory_model", "assistant", "embedding"}},
 		ExpectedVersion: settings.Msg.GetVersion(),
 	}))
-	if err != nil || updated.Msg.GetSettings().GetMemoryModel().GetLocalModelTag() != fakeModelTag ||
+	if err != nil || updated.Msg.GetSettings().GetMemoryModel().GetOpenaiBaseUrl() != fake.URL ||
+		updated.Msg.GetEmbeddingStatus().GetReadiness() != amaiv1.EmbeddingReadiness_EMBEDDING_READINESS_READY ||
 		updated.Msg.GetAssistantStatus().GetReadiness() != amaiv1.AssistantReadiness_ASSISTANT_READINESS_READY {
 		t.Fatalf("update settings: %+v %v", updated, err)
 	}
 	waitForChange(t, changes, amaiv1.ChangeKind_CHANGE_KIND_SETTINGS)
 
-	// 5. 助手：一条 L1 的工作记忆，助手有 work 的授权；Prepare → Ask（假推理服务的流式回答）→ 来源。
+	// 5. 助手：一条 L1 的工作记忆，助手有 work 的授权；Prepare → Ask（假模型服务的流式回答）→ 来源。
 	created, err := c.memory().CreateMemory(bg, connect.NewRequest(&amaiv1.CreateMemoryRequest{
 		Category: "work", Section: ptr("Lumen"), Text: canaryMemory + " Lumen 决定放弃 CloudKit", PrivacyLevel: amaiv1.PrivacyLevel_PRIVACY_LEVEL_L1,
 	}))
@@ -247,6 +250,10 @@ func TestEndToEnd_TheWholeHost(t *testing.T) {
 	if strings.Join(deltas, "|") != fakeAnswerOne+"|"+fakeAnswerTwo || finished == nil || finished.GetText() != fakeAnswerOne+fakeAnswerTwo ||
 		len(finished.GetSources()) != 1 || finished.GetSources()[0].GetFile() != "work.md" || fake.chatCount() == 0 {
 		t.Fatalf("answer %v finished %+v", deltas, finished)
+	}
+	// 问题与记忆都算了向量；本机服务不要 Key，请求里没有 Authorization。
+	if fake.embedCount() == 0 || fake.sentAuthorization() {
+		t.Fatalf("embeddings %d, authorization sent %v", fake.embedCount(), fake.sentAuthorization())
 	}
 
 	// 6. 对外 MCP：总开关与令牌经命令行（管理端点）；外部 Agent 以子进程启动 `amai-host mcp`，官方 SDK 客户端经它调用。

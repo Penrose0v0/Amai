@@ -45,6 +45,20 @@ type ServiceClassification struct {
 	// Resolve 与交给 privacy.NewService 的是同一个：现在用哪个分类器。
 	Resolve privacy.Resolver
 	Store   CloudEngineAuthorization
+	// Trigger 与 Principal 写进分类事件：空时是助手的（"assistant:recall"、assistant）。
+	Trigger   string
+	Principal domain.Principal
+}
+
+func (c ServiceClassification) event() (trigger, principal string) {
+	trigger, reader := c.Trigger, c.Principal
+	if trigger == "" {
+		trigger = classificationTrigger
+	}
+	if !reader.IsValid() {
+		reader = domain.Assistant()
+	}
+	return trigger, reader.Identifier()
 }
 
 // IsAvailable 实现 Classification：有分类器，并且（云端分类器时）用户已授权它作为引擎处理数据。
@@ -65,12 +79,14 @@ func (c ServiceClassification) IsAvailable(ctx context.Context) bool {
 
 // Derived 实现 Classification。
 func (c ServiceClassification) Derived(ctx context.Context, targets []privacy.DerivedTarget) {
-	c.Service.ClassifyDerived(ctx, targets, classificationTrigger, domain.Assistant().Identifier())
+	trigger, principal := c.event()
+	c.Service.ClassifyDerived(ctx, targets, trigger, principal)
 }
 
 // Blocks 实现 Classification。
 func (c ServiceClassification) Blocks(ctx context.Context, ids []int64) {
-	c.Service.ClassifyBlocks(ctx, ids, classificationTrigger, domain.Assistant().Identifier())
+	trigger, principal := c.event()
+	c.Service.ClassifyBlocks(ctx, ids, trigger, principal)
 }
 
 // MainStore 是助手用到的主数据库接口。*store.Store 满足它。
@@ -343,6 +359,9 @@ func (s *DatabaseSource) allMemories(ctx context.Context, query store.MemoryQuer
 		query.Offset += len(page)
 	}
 }
+
+// HasEmbedder：有向量服务（语义检索可用）。
+func (s *DatabaseSource) HasEmbedder() bool { return s.embedder != nil }
 
 // EmbedPending 给还没有向量的记录补算向量（后台进行，由调用方决定时机）。limit 不大于零时用 Swift 的默认值 2000。
 func (s *DatabaseSource) EmbedPending(ctx context.Context, limit int, now time.Time) (int, error) {

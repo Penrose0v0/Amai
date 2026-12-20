@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"iter"
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -17,7 +16,6 @@ import (
 	"github.com/Penrose0v0/Amai/host/internal/agentmcp"
 	"github.com/Penrose0v0/Amai/host/internal/assistantrpc"
 	"github.com/Penrose0v0/Amai/host/internal/llm"
-	"github.com/Penrose0v0/Amai/host/internal/llm/inference"
 	"github.com/Penrose0v0/Amai/host/internal/llm/llmtest"
 	"github.com/Penrose0v0/Amai/host/internal/llm/modelconfig"
 	"github.com/Penrose0v0/Amai/host/internal/secrets"
@@ -39,18 +37,15 @@ func testModelDeps(t *testing.T) assistantModelDeps {
 	t.Helper()
 	keys := secrets.NewFile(t.TempDir())
 	return assistantModelDeps{
-		models: modelconfig.Dependencies{
-			Secrets: keys, Inference: inference.NewClient(inference.UnixSocket(filepath.Join(t.TempDir(), "none.sock")), ""),
-		},
-		localInstalled: func(_ context.Context, tag string) (bool, error) { return tag == "mlx/installed", nil },
-		locateClaude:   func(string) (string, bool) { return "", false },
-		claudeWorkdir:  t.TempDir(),
+		models:        modelconfig.Dependencies{Secrets: keys},
+		locateClaude:  func(string) (string, bool) { return "", false },
+		claudeWorkdir: t.TempDir(),
 	}
 }
 
 func readinessOf(err error) amaiv1.AssistantReadiness { return assistantStatus(err).GetReadiness() }
 
-const anthropicAgent = `{"source":{"mode":"apiKey","provider":"anthropic","anthropicModel":"claude-sonnet-5-5"},"localModelTag":"unused"}`
+const anthropicAgent = `{"source":{"mode":"apiKey","provider":"anthropic","anthropicModel":"claude-sonnet-5-5"}}`
 
 func TestAssistantModel_NotSelectedIsUnavailable(t *testing.T) {
 	deps := testModelDeps(t)
@@ -76,33 +71,26 @@ func TestAssistantModel_NotSelectedIsUnavailable(t *testing.T) {
 	}
 }
 
-func TestAssistantModel_LocalUsesTheInferenceServiceAtInteractivePriority(t *testing.T) {
+func TestAssistantModel_AnOnDeviceServiceNeedsNoKeyAndNoAcknowledgement(t *testing.T) {
 	deps := testModelDeps(t)
-	model, err := selectAssistantModel(ctxBg, assistantSettings(`{"source":{"mode":"local"},"localModelTag":"mlx/installed"}`, false), deps)
-	if err != nil {
-		t.Fatal(err)
+	// 本机的外部模型服务（回环地址）：不外发，不需要云端确认，也不强制要求 Key。
+	model, err := selectAssistantModel(ctxBg, assistantSettings(
+		`{"source":{"mode":"apiKey","provider":"openai","openaiModel":"qwen3.5","openaiBaseURL":"http://localhost:11434/v1"}}`, false), deps)
+	if err != nil || model.SendsDataOffDevice() || model.Identifier() != "openai:qwen3.5" {
+		t.Fatalf("on-device service: %v %v", model, err)
 	}
-	local, ok := model.(*inference.Model)
-	if !ok || model.SendsDataOffDevice() || local.ModelTag() != "mlx/installed" {
-		t.Fatalf("local model %T %q", model, model.Identifier())
+	// 同一个服务在局域网上：外发，要确认。
+	_, err = selectAssistantModel(ctxBg, assistantSettings(
+		`{"source":{"mode":"apiKey","provider":"openai","openaiModel":"qwen3.5","openaiBaseURL":"http://192.168.1.20:11434/v1"}}`, false), deps)
+	if readinessOf(err) != amaiv1.AssistantReadiness_ASSISTANT_READINESS_CLOUD_NOT_ACKNOWLEDGED {
+		t.Fatalf("LAN service: %v", err)
 	}
-	if local.Priority() != inference.PriorityInteractive {
-		t.Fatalf("priority %v", local.Priority())
+	// 旧设置里已移除的本机模型：读作没有选助手模型。
+	if _, ok := modelconfig.ParseAssistantChoice(json.RawMessage(`{"source":{"mode":"local"},"localModelTag":"mlx/x"}`)); ok {
+		t.Fatal("the removed local model was accepted")
 	}
-	// 本机模型不需要云端确认；推理服务上没有这个模型时与 Swift 一样是"本地模型尚未下载"。
-	_, err = selectAssistantModel(ctxBg, assistantSettings(`{"source":{"mode":"local"},"localModelTag":"mlx/missing"}`, false), deps)
-	if readinessOf(err) != amaiv1.AssistantReadiness_ASSISTANT_READINESS_LOCAL_MODEL_MISSING {
-		t.Fatalf("missing local model: %v", err)
-	}
-	// 缺 localModelTag 时是 Swift 的缺省标签。
-	choice, ok := modelconfig.ParseAssistantChoice(json.RawMessage(`{"source":{"mode":"local"}}`))
-	if !ok || choice.LocalModelTag != modelconfig.DefaultLocalModelTag || choice.Source.Mode != modelconfig.ModeLocal {
-		t.Fatalf("choice %+v", choice)
-	}
-	// 没有推理服务时同样不可用。
-	deps.models.Inference = nil
-	if _, err := selectAssistantModel(ctxBg, assistantSettings(`{"source":{"mode":"local"},"localModelTag":"mlx/installed"}`, false), deps); readinessOf(err) != amaiv1.AssistantReadiness_ASSISTANT_READINESS_LOCAL_MODEL_MISSING {
-		t.Fatalf("no inference service: %v", err)
+	if _, err := selectAssistantModel(ctxBg, assistantSettings(`{"source":{"mode":"local"}}`, false), deps); readinessOf(err) != amaiv1.AssistantReadiness_ASSISTANT_READINESS_NO_MODEL {
+		t.Fatalf("legacy local: %v", err)
 	}
 }
 
@@ -277,15 +265,19 @@ func TestAssistantSettingsThroughTheSettingsService(t *testing.T) {
 	}
 	// 设置表里的写法与 Swift 的 config.json 相同（assistant.agent / cloudAcknowledged / screenUserInput）。
 	reply = update([]string{"assistant"}, &amaiv1.HostSettings{Assistant: &amaiv1.AssistantSettings{
-		Model: &amaiv1.MemoryModelSettings{Source: amaiv1.ModelSource_MODEL_SOURCE_LOCAL, LocalModelTag: "mlx/x"}, ScreenUserInput: true,
+		Model: &amaiv1.MemoryModelSettings{
+			Source: amaiv1.ModelSource_MODEL_SOURCE_API_KEY, Provider: amaiv1.ModelProvider_MODEL_PROVIDER_OPENAI,
+			OpenaiModel: "qwen3.5", OpenaiBaseUrl: "http://localhost:11434/v1",
+		}, ScreenUserInput: true,
 	}})
 	snap, err := th.host.Store.Settings(ctxBg)
 	if err != nil {
 		t.Fatal(err)
 	}
 	document, _ := json.Marshal(snap.Settings)
-	if !strings.Contains(string(document), `"assistant":{"agent":{"source":{"mode":"local"`) ||
-		!strings.Contains(string(document), `"localModelTag":"mlx/x"},"cloudAcknowledged":false,"screenUserInput":true}`) {
+	if !strings.Contains(string(document), `"assistant":{"agent":{"source":{`) || !strings.Contains(string(document), `"mode":"apiKey"`) ||
+		!strings.Contains(string(document), `"openaiBaseURL":"http://localhost:11434/v1"`) ||
+		!strings.Contains(string(document), `}},"cloudAcknowledged":false,"screenUserInput":true}`) {
 		t.Fatalf("stored %s", document)
 	}
 }

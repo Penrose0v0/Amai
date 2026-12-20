@@ -64,8 +64,12 @@ func TestStreamTextAndToolCall(t *testing.T) {
 		"[DONE]",
 	)})
 	model := client(server)
-	if model.Identifier() != "openai:gpt-test" || !model.SendsDataOffDevice() || !model.SupportsImages() || !model.SupportsTools() {
+	// 测试服务在回环地址上：本机调用，不外发。
+	if model.Identifier() != "openai:gpt-test" || model.SendsDataOffDevice() || !model.SupportsImages() || !model.SupportsTools() {
 		t.Errorf("identifier %q or capabilities are wrong", model.Identifier())
+	}
+	if !New(Config{}).SendsDataOffDevice() || !New(Config{BaseURL: "http://192.168.1.20:11434/v1"}).SendsDataOffDevice() {
+		t.Error("a remote endpoint counts as on-device")
 	}
 	call := llm.ToolCall{ID: "call_1", Name: "look_at_screen", ArgumentsJSON: "{}"}
 	events, err := clienttest.Collect(model.Stream(context.Background(), llm.Request{
@@ -140,10 +144,10 @@ func TestReasoningEffortAndCustomBaseURL(t *testing.T) {
 	}
 }
 
-// "missing key or model fails before any request"
+// "missing key or model fails before any request"：缺省端点要 Key；自定义端点（外部模型服务）不强制要求。
 func TestMissingKeyOrModelFailsBeforeAnyRequest(t *testing.T) {
 	server := clienttest.NewServer(t)
-	_, err := clienttest.Collect(New(Config{Model: "m", BaseURL: server.URL}).Stream(context.Background(), clienttest.Hello))
+	_, err := clienttest.Collect(New(Config{Model: "m"}).Stream(context.Background(), clienttest.Hello))
 	if callError(t, err).Kind != llm.KindMissingAPIKey {
 		t.Errorf("%v", err)
 	}
@@ -153,6 +157,13 @@ func TestMissingKeyOrModelFailsBeforeAnyRequest(t *testing.T) {
 	}
 	if len(server.Requests()) != 0 {
 		t.Error("a request was sent")
+	}
+	keyless := clienttest.NewServer(t, clienttest.Response{Body: clienttest.SSE(`{"choices":[{"delta":{"content":"ok"},"finish_reason":"stop"}]}`, "[DONE]")})
+	if _, err := clienttest.Collect(New(Config{Model: "m", BaseURL: keyless.URL}).Stream(context.Background(), clienttest.Hello)); err != nil {
+		t.Fatal(err)
+	}
+	if sent := keyless.Requests(); len(sent) != 1 || sent[0].Header.Get("authorization") != "" {
+		t.Errorf("a keyless request: %+v", sent)
 	}
 }
 

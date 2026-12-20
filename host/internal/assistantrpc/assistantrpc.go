@@ -28,7 +28,6 @@ import (
 	"github.com/Penrose0v0/Amai/host/internal/assistant"
 	"github.com/Penrose0v0/Amai/host/internal/domain"
 	"github.com/Penrose0v0/Amai/host/internal/llm"
-	"github.com/Penrose0v0/Amai/host/internal/llm/inference"
 	"github.com/Penrose0v0/Amai/host/internal/retrieval"
 	"github.com/Penrose0v0/Amai/host/internal/store"
 )
@@ -163,13 +162,11 @@ func (h *Handler) fail(method string, err error) error {
 	return connect.NewError(connect.CodeInternal, errors.New("internal error"))
 }
 
-// isModelError：模型一侧的失败（网络、限流、服务端、推理服务的错误）对 Client 来说都是"模型不可用"。
+// isModelError：模型一侧的失败（网络、限流、服务端的错误）对 Client 来说都是"模型不可用"。
 func isModelError(err error) bool {
 	var call *llm.CallError
 	var transient llm.Transient
-	var service *inference.ServiceError
-	return errors.As(err, &call) || errors.As(err, &transient) || errors.As(err, &service) ||
-		errors.Is(err, llm.ErrRedactionFailed)
+	return errors.As(err, &call) || errors.As(err, &transient) || errors.Is(err, llm.ErrRedactionFailed)
 }
 
 func errorType(err error) string {

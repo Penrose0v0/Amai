@@ -211,3 +211,38 @@ func TestSettings_SurviveReopeningWithSwiftKeys(t *testing.T) {
 	equal(t, "version", snap.Version, int64(1))
 	equal(t, "swift key", count(t, s, "SELECT COUNT(*) FROM host_settings WHERE document LIKE '%\"consolidationModel\"%'"), 1)
 }
+
+// 旧版本的设置文档里有已移除的本机模型标签（`localModelTag`）：照常读出，其余的项不受影响；下次写入时不再写出。
+func TestSettings_ReadDocumentsWithTheRemovedLocalModelTag(t *testing.T) {
+	s := openStore(t)
+	_, err := s.UpdateSettings(ctxBg, 0, func(h *HostSettings) error { h.MemoryLanguage = "ja"; return nil }, at(1))
+	noError(t, err)
+	exec(t, s, `UPDATE host_settings SET document = json_set(document, '$.localModelTag', 'mlx-community/gemma-4-e4b-it-4bit') WHERE id = 1`)
+	snap, err := s.Settings(ctxBg)
+	noError(t, err)
+	equal(t, "language", snap.Settings.MemoryLanguage, "ja")
+	equal(t, "embedding", snap.Settings.Embedding.IsConfigured(), false)
+	_, err = s.UpdateSettings(ctxBg, snap.Version, func(h *HostSettings) error { return nil }, at(2))
+	noError(t, err)
+	equal(t, "tag dropped", count(t, s, "SELECT COUNT(*) FROM host_settings WHERE document LIKE '%localModelTag%'"), 0)
+}
+
+// 向量服务：本机（回环地址）直接可用；远程要确认过同一个地址；地址或模型缺一个就是没有配置。
+func TestEmbeddingSettings_LocalityAndConfirmation(t *testing.T) {
+	cases := []struct {
+		settings                   EmbeddingSettings
+		configured, remote, usable bool
+	}{
+		{EmbeddingSettings{}, false, false, false},
+		{EmbeddingSettings{BaseURL: "http://localhost:11434/v1"}, false, false, false},
+		{EmbeddingSettings{BaseURL: "http://localhost:11434/v1", Model: "m"}, true, false, true},
+		{EmbeddingSettings{BaseURL: "http://192.168.1.20:11434/v1", Model: "m"}, true, true, false},
+		{EmbeddingSettings{BaseURL: "https://api.openai.com/v1", Model: "m", ConfirmedRemote: "https://api.openai.com/v1"}, true, true, true},
+		{EmbeddingSettings{BaseURL: "https://other.example/v1", Model: "m", ConfirmedRemote: "https://api.openai.com/v1"}, true, true, false},
+	}
+	for _, c := range cases {
+		if c.settings.IsConfigured() != c.configured || c.settings.Remote() != c.remote || c.settings.Usable() != c.usable {
+			t.Errorf("%+v: %v %v %v", c.settings, c.settings.IsConfigured(), c.settings.Remote(), c.settings.Usable())
+		}
+	}
+}

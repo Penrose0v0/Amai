@@ -2,7 +2,6 @@ package memorygen
 
 import (
 	"context"
-	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -10,7 +9,6 @@ import (
 	"github.com/Penrose0v0/Amai/host/internal/agent"
 	"github.com/Penrose0v0/Amai/host/internal/agentmcp"
 	"github.com/Penrose0v0/Amai/host/internal/llm"
-	"github.com/Penrose0v0/Amai/host/internal/llm/inference"
 	"github.com/Penrose0v0/Amai/host/internal/llm/llmtest"
 	"github.com/Penrose0v0/Amai/host/internal/llm/modelconfig"
 	"github.com/Penrose0v0/Amai/host/internal/secrets"
@@ -49,32 +47,29 @@ func TestEngine_cloudEnginesRunOnlyWhenConfirmed(t *testing.T) {
 
 func TestEngine_factoryPicksTheExecutorForEachSource(t *testing.T) {
 	keys := secrets.NewMemory()
-	client := inference.NewClient(inference.UnixSocket(filepath.Join(t.TempDir(), "inference.sock")), "token")
-	factory := EngineFactory{
-		Models: modelconfig.Dependencies{Secrets: keys, Inference: client, LocalModelTag: "gemma-4"},
-		Home:   t.TempDir(),
-	}
+	factory := EngineFactory{Models: modelconfig.Dependencies{Secrets: keys}, Home: t.TempDir()}
 	config := modelconfig.Default()
 
-	// 本机模型：原生循环，经推理服务、本机主体，不需要确认。
-	config.Mode = modelconfig.ModeLocal
+	// 未配置（包括旧配置里已移除的本机模型）：兜底。
+	if engine := factory.Engine(wtCtx, config, ""); engine.Reason != modelconfig.ReasonNotConfigured {
+		t.Fatalf("engine = %+v", engine)
+	}
+	if _, _, ok := factory.Principal(wtCtx, config); ok {
+		t.Fatal("an unconfigured model has a principal")
+	}
+
+	// 本机的外部模型服务（OpenAI 兼容接口在回环地址上，不要 Key）：原生循环、不外发，不需要确认。
+	config.Mode, config.Provider = modelconfig.ModeAPIKey, modelconfig.ProviderOpenAI
+	config.OpenAIModel, config.OpenAIBaseURL = "qwen3.5", "http://localhost:11434/v1"
 	engine := factory.Engine(wtCtx, config, "")
-	if engine.IsFallback() || engine.Executor.Identifier() != "native-loop" || engine.Executor.Capabilities().SendsDataOffDevice || engine.ModelFailures == nil {
-		t.Fatalf("local engine = %+v", engine)
+	if engine.IsFallback() || engine.Executor.Identifier() != "native-loop" || engine.Executor.Capabilities().SendsDataOffDevice ||
+		engine.Executor.PrincipalName() != "openai:qwen3.5" || engine.ModelFailures == nil {
+		t.Fatalf("on-device engine = %+v", engine)
 	}
-	// 推理服务说模型没装：兜底。
-	notInstalled := factory
-	notInstalled.LocalModelInstalled = func(context.Context, string) (bool, error) { return false, nil }
-	if engine := notInstalled.Engine(wtCtx, config, ""); engine.Reason != "local model not installed" {
-		t.Fatalf("engine = %+v", engine)
-	}
-	unknown := factory
-	unknown.LocalModelInstalled = func(context.Context, string) (bool, error) { return false, errors.New("down") }
-	if engine := unknown.Engine(wtCtx, config, ""); engine.IsFallback() {
-		t.Fatalf("an unreachable inference service blocked the engine")
-	}
-	if engine := (EngineFactory{}).Engine(wtCtx, config, ""); engine.Reason != "no inference service" {
-		t.Fatalf("engine = %+v", engine)
+	// 同一个服务在局域网上：外发，要确认。
+	config.OpenAIBaseURL = "http://192.168.1.20:11434/v1"
+	if engine := factory.Engine(wtCtx, config, ""); engine.Reason != CloudEngineNotConfirmedReason {
+		t.Fatalf("LAN engine = %+v", engine)
 	}
 
 	// API Key：没有 Key 时兜底；有 Key 时是外发的原生循环，没有确认就不运行。

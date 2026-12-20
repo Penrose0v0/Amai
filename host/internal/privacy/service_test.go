@@ -415,7 +415,7 @@ func TestService_ALocalClassifierNeedsNoAuthorization(t *testing.T) {
 func TestService_WithoutAClassifierNothingIsCalledAndTheReasonIsRecorded(t *testing.T) {
 	database := openStore(t)
 	id := ingest(t, database, ingestSpec{title: title("plan"), lines: []string{"没有分类器"}})
-	service := NewService(database, nil, func(context.Context) Availability { return Unavailable(ReasonNoLocalClassifier) }, testOptions())
+	service := NewService(database, nil, func(context.Context) Availability { return Unavailable(ReasonNotConfigured) }, testOptions())
 	defer service.Close()
 	outcome := service.ClassifyObservations(background, []string{id}, "downstream:t", "", 0)
 	if outcome.Outcome != OutcomeUnavailable || outcome.Remaining != 1 {

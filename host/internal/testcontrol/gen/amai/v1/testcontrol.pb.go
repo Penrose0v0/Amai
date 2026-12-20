@@ -1965,7 +1965,7 @@ type RunGenerationRequest struct {
 	Window *GenerationWindow      `protobuf:"bytes,1,opt,name=window,proto3" json:"window,omitempty"`
 	// 这次运行时模拟的"现在"。
 	Now *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=now,proto3" json:"now,omitempty"`
-	// 引擎：claude-code:<模型> 或 mlx:<标签>。
+	// 引擎：claude-code:<模型>。
 	Engine string `protobuf:"bytes,3,opt,name=engine,proto3" json:"engine,omitempty"`
 	// en 或 zh-Hans。
 	Language string `protobuf:"bytes,4,opt,name=language,proto3" json:"language,omitempty"`
@@ -2728,7 +2728,7 @@ type AskAssistantRequest struct {
 	// 回答所用语言的英文名：English 或 Chinese。
 	Language string `protobuf:"bytes,5,opt,name=language,proto3" json:"language,omitempty"`
 	TimeZone string `protobuf:"bytes,6,opt,name=time_zone,json=timeZone,proto3" json:"time_zone,omitempty"`
-	// 作答模型：claude-code:<模型别名> 或 mlx:<标签>。
+	// 作答模型：claude-code:<模型别名>。
 	Model string `protobuf:"bytes,7,opt,name=model,proto3" json:"model,omitempty"`
 	// 作答一侧的工作目录（检索索引、Claude Code 子进程的工作目录）：评测自己的临时目录，不在 Host 的数据目录里。
 	WorkDirectory string `protobuf:"bytes,8,opt,name=work_directory,json=workDirectory,proto3" json:"work_directory,omitempty"`

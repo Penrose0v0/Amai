@@ -16,10 +16,7 @@ import (
 // 属于设备的项（采集、排除规则、原始缓冲、快捷键、助手的对话模型）留在 config.json 里不动。
 type swiftConfig struct {
 	ConsolidationModel json.RawMessage `json:"consolidationModel"`
-	Extraction         *struct {
-		ModelTag *string `json:"modelTag"`
-	} `json:"extraction"`
-	Memory *struct {
+	Memory             *struct {
 		Root     *string `json:"root"`
 		Language *string `json:"language"`
 	} `json:"memory"`
@@ -71,8 +68,9 @@ func (c swiftConfig) memoryRoot(home string) string {
 
 // apply 把 config.json 里属于 Host 的项写到 Host 的设置上，逐项按 Swift 的解码语义（缺字段、坏字段时的缺省值）：
 //
-//	consolidationModel          → 记忆模型（解码失败时 Swift 整份配置退回缺省；这里只让这一项取缺省：本机模型）
-//	extraction.modelTag         → 本机模型标签（缺时 LocalInferenceBackend.defaultModelTag）
+//	consolidationModel          → 记忆模型（解码失败时 Swift 整份配置退回缺省；这里只让这一项取缺省）。原样保存：
+//	                              已移除的本机模型（`local`）读作未配置（modelconfig）
+//	extraction.modelTag         → 不导入（已移除的内置本机模型的标签）
 //	memory.language             → 记忆语言（只认 zh-Hans / en / ja；Swift 首次启动时已按系统语言写下）
 //	memoryGeneration.*          → 开关（缺省开启）、确认过的云端引擎、初次回填小时数（缺省 24）
 //	observations.*              → 文本保留期（缺省永久）、是否存图（缺省是）、图像保留期（键缺失 30 天，null 永久）、云端引擎看图（缺省否）
@@ -89,10 +87,6 @@ func (c swiftConfig) apply(settings *store.HostSettings, exportDir string) error
 		if json.Unmarshal(c.ConsolidationModel, &parsed) == nil {
 			settings.MemoryModel = append(json.RawMessage(nil), c.ConsolidationModel...)
 		}
-	}
-	settings.LocalModelTag = modelconfig.DefaultLocalModelTag
-	if c.Extraction != nil && c.Extraction.ModelTag != nil && strings.TrimSpace(*c.Extraction.ModelTag) != "" {
-		settings.LocalModelTag = *c.Extraction.ModelTag
 	}
 	if c.Memory != nil && c.Memory.Language != nil {
 		switch *c.Memory.Language {

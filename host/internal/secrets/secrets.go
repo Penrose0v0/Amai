@@ -32,8 +32,10 @@ var ErrNotFound = errors.New("secrets: not found")
 
 // 条目的名称。前两个是 CloudProvider 的 rawValue，后两个是 ChatGPTSession.credentialName / hostIdName。
 const (
-	NameAnthropic         = "anthropic"
-	NameOpenAI            = "openai"
+	NameAnthropic = "anthropic"
+	NameOpenAI    = "openai"
+	// NameEmbedding：外部向量服务的 API Key（可以没有）。
+	NameEmbedding         = "embedding"
 	NameChatGPTCredential = "chatgpt.credential"
 	NameChatGPTHostID     = "chatgpt.host-id"
 )

@@ -59,12 +59,15 @@ message MemoryGenerationStatus {
 enum MemoryEngineReadiness {
   MEMORY_ENGINE_READINESS_UNSPECIFIED = 0;
   MEMORY_ENGINE_READINESS_READY = 1;
-  // 来源是本机模型，但推理服务上还没有这个模型（或推理服务不可用）。
-  MEMORY_ENGINE_READINESS_LOCAL_MODEL_MISSING = 2;
+  // 2 是已移除的内置本机模型（推理服务上没有这个模型）。
+  reserved 2;
+  reserved "MEMORY_ENGINE_READINESS_LOCAL_MODEL_MISSING";
   // 来源是云端模型，还没有确认发送范围：确认之前不调用它，只写无模型的占位时间线。
   MEMORY_ENGINE_READINESS_CLOUD_NOT_CONFIRMED = 3;
   // 云端来源建不出引擎（没有 API Key、找不到 Claude Code、没有登录 ChatGPT 等）。
   MEMORY_ENGINE_READINESS_UNAVAILABLE = 4;
+  // 还没有选记忆模型（2026-12-20 追加）：不调用模型，只写无模型的占位时间线。
+  MEMORY_ENGINE_READINESS_NOT_CONFIGURED = 5;
 }
 
 // 隐私分类队列的概况。只有数量。对应 PrivacyClassificationStatus。

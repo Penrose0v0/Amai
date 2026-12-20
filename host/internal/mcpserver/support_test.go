@@ -68,6 +68,7 @@ type fixture struct {
 type fixtureOptions struct {
 	disabled   bool
 	classifier Classifier
+	recall     func(ctx context.Context, principal domain.Principal) (RecallSource, error)
 	location   *time.Location
 	now        func() time.Time
 }
@@ -85,7 +86,7 @@ func newFixture(t *testing.T, s *store.Store, opts fixtureOptions) *fixture {
 		now = func() time.Time { return base }
 	}
 	server, err := New(Options{
-		Store: s, Settings: settings, Classifier: opts.classifier, Location: location, Now: now, Logger: discardLogger(),
+		Store: s, Settings: settings, Classifier: opts.classifier, Recall: opts.recall, Location: location, Now: now, Logger: discardLogger(),
 	})
 	if err != nil {
 		t.Fatal(err)

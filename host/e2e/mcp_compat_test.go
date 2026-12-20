@@ -22,8 +22,7 @@ func TestEndToEnd_MCPForwardingUnderTheTunnelSequence(t *testing.T) {
 	if err != nil {
 		t.Skipf("trace not available: %v", err)
 	}
-	inferenceSocket, inferenceToken, _ := startFakeInference(t, shortDir(t))
-	e := newEnvironment(t, inferenceSocket, inferenceToken)
+	e := newEnvironment(t)
 	p := e.start("--memory-generation=off")
 	defer p.stop()
 	if code, _, stderr := e.cli("settings", "--mcp", "on"); code != 0 {

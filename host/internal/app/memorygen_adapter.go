@@ -30,12 +30,9 @@ import (
 //   - 读后分类只在分类器可用时注入（与 Swift 的 readClassification 闭包相同）。
 //   - 初次回填的小时数在创建调度器时读一次（Swift 同样只在创建时读）。
 
-// assistantRecentWindow：助手一轮结束之后多久之内仍算"用户正在用助手"。与推理服务的交互窗口相同（30 秒，
-// InferenceGate.interactiveRecentlyActive）：用户读完回答常常紧接着再问，不在两轮之间插进一次后台运行。
+// assistantRecentWindow：助手一轮结束之后多久之内仍算"用户正在用助手"（30 秒，与 Swift 的
+// InferenceGate.interactiveRecentlyActive 相同）：用户读完回答常常紧接着再问，不在两轮之间插进一次后台运行。
 const assistantRecentWindow = 30 * time.Second
-
-// localModelCheckTimeout：查询推理服务"本机模型是否已下载"的时限。
-const localModelCheckTimeout = 5 * time.Second
 
 // DefaultMemoryGeneration 是缺省的记忆生成工厂（Config.MemoryGeneration 为 nil 时用它）。
 func DefaultMemoryGeneration(deps MemoryGenerationDeps) (MemoryGeneration, error) {
@@ -61,7 +58,7 @@ func DefaultMemoryGeneration(deps MemoryGenerationDeps) (MemoryGeneration, error
 	g.settings.Store(&settings)
 	options.InitialBackfill = time.Duration(settings.InitialBackfillHours) * time.Hour
 
-	gate := memorygen.HeavyWorkGate{Hints: &g.hints, InteractiveInference: g.interactive, Now: g.now}
+	gate := memorygen.HeavyWorkGate{Hints: &g.hints, AssistantActive: g.interactive, Now: g.now}
 	g.scheduler = memorygen.NewScheduler(memorygen.SchedulerDependencies{
 		Store:     deps.Store,
 		Language:  func(context.Context) memorygen.Language { return memoryLanguage(g.currentSettings().MemoryLanguage) },
@@ -100,7 +97,7 @@ type schedulerGeneration struct {
 	base       context.Context
 	cancelBase context.CancelFunc
 
-	// readiness：最近一次算出的引擎可用性与算出的时刻（本机模型要问推理服务，状态查询每 2 秒一次，不必每次都问）。
+	// readiness：最近一次算出的引擎可用性与算出的时刻（造引擎要查凭据、找 Claude Code；状态查询每 2 秒一次，不必每次都问）。
 	readinessMu   sync.Mutex
 	readinessKey  string
 	readinessAt   time.Time
@@ -142,30 +139,9 @@ func memoryLanguage(name string) memorygen.Language {
 	return memorygen.DefaultLanguage
 }
 
-// engineFactory 按设置造出引擎工厂：凭据、ChatGPT 会话、推理服务、本机模型标签都来自 Host。
-func (g *schedulerGeneration) engineFactory(settings store.HostSettings) memorygen.EngineFactory {
-	factory := memorygen.EngineFactory{
-		Models: modelconfig.Dependencies{
-			Secrets: g.deps.Secrets, ChatGPT: g.deps.ChatGPT, Inference: g.deps.Inference, LocalModelTag: settings.LocalModelTag,
-		},
-	}
-	if client := g.deps.Inference; client != nil {
-		factory.LocalModelInstalled = func(ctx context.Context, tag string) (bool, error) {
-			ctx, cancel := context.WithTimeout(ctx, localModelCheckTimeout)
-			defer cancel()
-			models, err := client.Models(ctx)
-			if err != nil {
-				return false, err
-			}
-			for _, model := range models.Models {
-				if model.Tag == tag {
-					return model.Installed, nil
-				}
-			}
-			return false, nil
-		}
-	}
-	return factory
+// engineFactory 是引擎工厂：凭据与 ChatGPT 会话来自 Host。
+func (g *schedulerGeneration) engineFactory() memorygen.EngineFactory {
+	return memorygen.EngineFactory{Models: modelconfig.Dependencies{Secrets: g.deps.Secrets, ChatGPT: g.deps.ChatGPT}}
 }
 
 func confirmedEngine(settings store.HostSettings) string {
@@ -184,7 +160,7 @@ func (g *schedulerGeneration) engine(ctx context.Context) memorygen.Engine {
 	if !settings.MemoryGenerationEnabled {
 		return memorygen.FallbackEngine("memory generation disabled")
 	}
-	return g.engineFactory(settings).Engine(ctx, memoryModelConfiguration(settings), confirmedEngine(settings))
+	return g.engineFactory().Engine(ctx, memoryModelConfiguration(settings), confirmedEngine(settings))
 }
 
 // readClassification：分类器可用时把读到的未分类数据交给 Host 唯一的 privacy.Service；不可用时不注入，
@@ -200,16 +176,8 @@ func (g *schedulerGeneration) readClassification(ctx context.Context) *memorygen
 	return &classification
 }
 
-// interactive 是"用户正在用助手"：Host 自己的助手在回答（或刚答完），或本地推理服务报告最近有交互式请求。
-func (g *schedulerGeneration) interactive(ctx context.Context) bool {
-	if g.assistantRecentlyActive() {
-		return true
-	}
-	if g.deps.Inference == nil {
-		return false
-	}
-	return memorygen.InteractiveInference(g.deps.Inference, 0)(ctx)
-}
+// interactive 是"用户正在用助手"：Host 自己的助手在回答（或刚答完）。
+func (g *schedulerGeneration) interactive(context.Context) bool { return g.assistantRecentlyActive() }
 
 func (g *schedulerGeneration) assistantRecentlyActive() bool {
 	g.assistantMu.Lock()
@@ -320,7 +288,7 @@ func (g *schedulerGeneration) setLooping(looping bool) {
 // syncGrant 让存储里的云端引擎授权与设置一致（ADR-0015：用户的选择即授权）。失败只记日志：
 // 授权没写上时云端引擎的读取被存储层拒绝（fail-closed），没撤掉时下一次同步再撤。
 func (g *schedulerGeneration) syncGrant(ctx context.Context, settings store.HostSettings) {
-	name, offDevice, ok := g.engineFactory(settings).Principal(ctx, memoryModelConfiguration(settings))
+	name, offDevice, ok := g.engineFactory().Principal(ctx, memoryModelConfiguration(settings))
 	desired, _ := memorygen.DesiredCloudEnginePrincipal(settings.MemoryGenerationEnabled, ok && offDevice, name, confirmedEngine(settings))
 	revoked, err := memorygen.SyncCloudEngineGrant(ctx, g.deps.Store, desired, settings.CloudEngineImages, g.now())
 	if err != nil {
@@ -410,8 +378,10 @@ const readinessTTL = 5 * time.Second
 
 // Report 实现 memoryGenerationReporter：引擎此刻能不能用（与 Swift 的 AppModel.scanMemoryGeneration 同样的判断）与运行计数。
 //
-//	本机模型 → 推理服务上有这个模型时 READY，没有（或推理服务不可用）时 LOCAL_MODEL_MISSING
-//	云端模型 → 造不出引擎（没有 Key、找不到 Claude Code……）时 UNAVAILABLE；确认过的引擎就是它时 READY，否则 CLOUD_NOT_CONFIRMED
+//	未配置 → NOT_CONFIGURED
+//	造不出引擎（没有 Key、找不到 Claude Code……） → UNAVAILABLE
+//	本机的外部模型服务 → READY（不需要确认）
+//	外发的模型 → 确认过的引擎就是它时 READY，否则 CLOUD_NOT_CONFIRMED
 func (g *schedulerGeneration) Report(ctx context.Context) (query.GenerationReport, bool) {
 	status := g.scheduler.Status()
 	report := query.GenerationReport{
@@ -428,7 +398,7 @@ func (g *schedulerGeneration) Report(ctx context.Context) (query.GenerationRepor
 
 func (g *schedulerGeneration) readiness(ctx context.Context, settings store.HostSettings) amaiv1.MemoryEngineReadiness {
 	config := memoryModelConfiguration(settings)
-	key := string(settings.MemoryModel) + "|" + settings.LocalModelTag + "|" + confirmedEngine(settings)
+	key := string(settings.MemoryModel) + "|" + confirmedEngine(settings)
 	g.readinessMu.Lock()
 	if key == g.readinessKey && g.now().Sub(g.readinessAt) < readinessTTL {
 		defer g.readinessMu.Unlock()
@@ -436,20 +406,18 @@ func (g *schedulerGeneration) readiness(ctx context.Context, settings store.Host
 	}
 	g.readinessMu.Unlock()
 
-	factory := g.engineFactory(settings)
+	factory := g.engineFactory()
 	var readiness amaiv1.MemoryEngineReadiness
-	if !config.Mode.IsCloud() {
-		readiness = amaiv1.MemoryEngineReadiness_MEMORY_ENGINE_READINESS_LOCAL_MODEL_MISSING
-		if factory.LocalModelInstalled != nil {
-			if installed, err := factory.LocalModelInstalled(ctx, settings.LocalModelTag); err == nil && installed {
-				readiness = amaiv1.MemoryEngineReadiness_MEMORY_ENGINE_READINESS_READY
-			}
-		}
+	if !config.IsConfigured() {
+		readiness = amaiv1.MemoryEngineReadiness_MEMORY_ENGINE_READINESS_NOT_CONFIGURED
 	} else {
 		name, offDevice, ok := factory.Principal(ctx, config)
 		switch {
-		case !ok || !offDevice:
+		case !ok:
 			readiness = amaiv1.MemoryEngineReadiness_MEMORY_ENGINE_READINESS_UNAVAILABLE
+		case !offDevice:
+			// 本机的外部模型服务：内容不离开本机，不需要确认（与原来的内置本机模型相同）。
+			readiness = amaiv1.MemoryEngineReadiness_MEMORY_ENGINE_READINESS_READY
 		case confirmedEngine(settings) == name:
 			readiness = amaiv1.MemoryEngineReadiness_MEMORY_ENGINE_READINESS_READY
 		default:

@@ -40,7 +40,6 @@ import (
 	"github.com/Penrose0v0/Amai/host/internal/jobs"
 	"github.com/Penrose0v0/Amai/host/internal/llm"
 	"github.com/Penrose0v0/Amai/host/internal/llm/chatgptplan"
-	"github.com/Penrose0v0/Amai/host/internal/llm/inference"
 	"github.com/Penrose0v0/Amai/host/internal/llm/modelconfig"
 	"github.com/Penrose0v0/Amai/host/internal/mcpserver"
 	"github.com/Penrose0v0/Amai/host/internal/memorygen"
@@ -68,7 +67,6 @@ const (
 	// indexDirectory：数据目录里助手的对话记录与检索索引所在的目录（与 Swift 的 index/ 相同）。
 	indexDirectory = "index"
 	chatFileName   = "assistant.sqlite"
-	recallFileName = "assistant-recall.sqlite"
 	// defaultShutdownTimeout：Shutdown 的 ctx 没有期限时的总时限。
 	defaultShutdownTimeout = 20 * time.Second
 )
@@ -88,12 +86,6 @@ var ErrAdoptionPending = errors.New("app: an adoption of the Swift database did 
 
 // ErrAlreadyRunning：另一个 Host 正在使用这个数据目录。
 var ErrAlreadyRunning = errors.New("app: another host is already using this data directory")
-
-// InferenceConfig 是本地推理服务的连接信息（由谁启动 amai-inference 属于部署，这里只连接）。
-type InferenceConfig struct {
-	Endpoint inference.Endpoint
-	Token    string
-}
 
 // AdoptionConfig 是接管的位置参数；为空的取 adopt.Options 的缺省值。
 type AdoptionConfig struct {
@@ -159,8 +151,6 @@ type Config struct {
 
 	// Secrets：凭据存储（API Key）。为 nil 时用一个空的内存实现（没有任何密钥）。
 	Secrets secrets.Store
-	// Inference：本地推理服务；为 nil 时本机模型与语义向量不可用（感知数据照常保存，助手与分类按"模型不可用"处理）。
-	Inference *InferenceConfig
 	// MCPListen：对外 MCP 的监听："unix:<路径>" 或回环地址 "127.0.0.1:<端口>"；"off" 不开；为空时与本机 socket
 	// 放在一起（host.sock → host-mcp.sock；没有本机 socket 时是 <数据目录>/mcp.sock），路径太长时不开。
 	// 总开关在设置表里（mcp.enabled），每次调用询问；令牌由存储层校验。
@@ -206,13 +196,13 @@ type Host struct {
 	MCP       *mcpserver.Server
 	Jobs      *jobs.Scheduler
 
-	secrets   secrets.Store
-	inference *inference.Client
+	secrets secrets.Store
 	// chatgpt 是 Host 里唯一的 ChatGPT 会话（令牌在凭据存储里）：记忆生成、助手、按需分类与登录界面共用。
 	chatgpt     *chatgptplan.Session
 	chat        *store.ChatSessions
-	recall      *store.RecallIndex
+	recalls     *recallIndexes
 	recallIndex *retrieval.Index
+	mcpRecall   *mcpRecall
 	assistant   *assistantHolder
 	memgen      MemoryGeneration
 	memgenReal  bool
@@ -384,7 +374,7 @@ func Start(ctx context.Context, cfg Config) (*Host, error) {
 	}
 	h.Ingest = ingest.New(ingestStore, ingest.Options{Logger: h.log, Now: cfg.Now})
 
-	// 4. 凭据、推理服务、按需分类。
+	// 4. 凭据、按需分类。
 	h.assistant = &assistantHolder{h: h}
 	base := cfg.Secrets
 	if base == nil {
@@ -393,9 +383,6 @@ func Start(ctx context.Context, cfg Config) (*Host, error) {
 	h.secrets = notifyingSecrets{Store: base, changed: h.assistant.invalidate}
 	// 会话直接用底层的凭据存储：令牌刷新时的写入不必让助手重建（客户端每次调用时向会话取令牌）。
 	h.chatgpt = chatgptplan.NewSession(chatgptplan.DefaultConfiguration(), base)
-	if cfg.Inference != nil {
-		h.inference = inference.NewClient(cfg.Inference.Endpoint, cfg.Inference.Token)
-	}
 	privacyOptions := privacy.DefaultServiceOptions()
 	privacyOptions.Logger, privacyOptions.Now = h.log, cfg.Now
 	h.Privacy = privacy.NewService(h.Store, privacy.StoreDerived(h.Store), h.classifierAvailability, privacyOptions)
@@ -406,21 +393,10 @@ func Start(ctx context.Context, cfg Config) (*Host, error) {
 		h.log.Error("chat history unavailable; the file was left as it is", "error_type", errorType(err))
 		h.chat = nil
 	}
-	h.recall, err = store.OpenRecallIndex(ctx, filepath.Join(indexDir, recallFileName), store.RecallIndexOptions{Logger: h.log})
-	if err != nil {
-		h.log.Warn("recall index unusable; rebuilding it", "error_type", errorType(err))
-		for _, suffix := range []string{"", "-wal", "-shm"} {
-			_ = os.Remove(filepath.Join(indexDir, recallFileName+suffix))
-		}
-		h.recall, err = store.OpenRecallIndex(ctx, filepath.Join(indexDir, recallFileName), store.RecallIndexOptions{Logger: h.log})
-		if err != nil {
-			h.log.Error("recall index unavailable; the assistant answers without memory", "error_type", errorType(err))
-			h.recall = nil
-		}
-	}
-	if h.recall != nil {
-		h.recallIndex = retrieval.NewIndex(h.recall, h.log)
-	}
+	// 每个访问主体一个检索索引：助手的，加上对外 MCP 各个客户端的（recall.go）。
+	h.recalls = openRecallIndexes(ctx, indexDir, h.log)
+	h.recallIndex = h.recalls.assistantIndex()
+	h.mcpRecall = &mcpRecall{h: h}
 
 	// 6. 记忆生成（只构造，最后才启动）。缺省是 memorygen 的调度器；开关在设置表里（memoryGenerationEnabled）。
 	factory := cfg.MemoryGeneration
@@ -433,7 +409,7 @@ func Start(ctx context.Context, cfg Config) (*Host, error) {
 	}
 	mg, err := factory(MemoryGenerationDeps{
 		Store: h.Store, Privacy: h.Privacy, ClassifierAvailability: h.classifierAvailability, Secrets: h.secrets,
-		ChatGPT: h.chatgpt, Inference: h.inference, StartedAt: h.startedAt, Logger: h.log, Now: h.now,
+		ChatGPT: h.chatgpt, StartedAt: h.startedAt, Logger: h.log, Now: h.now,
 	})
 	if err != nil {
 		return fail(fmt.Errorf("app: memory generation: %w", err))
@@ -444,7 +420,7 @@ func Start(ctx context.Context, cfg Config) (*Host, error) {
 	// 7. 对外 MCP。
 	h.MCP, err = mcpserver.New(mcpserver.Options{
 		Store: h.Store, Settings: mcpSettings{h.Store}, Classifier: h.Privacy, Now: cfg.Now, Version: Version, Logger: h.log,
-		Location: h.settingsLocation(ctx),
+		Location: h.settingsLocation(ctx), Recall: h.mcpRecall.source,
 	})
 	if err != nil {
 		return fail(err)
@@ -513,7 +489,7 @@ func Start(ctx context.Context, cfg Config) (*Host, error) {
 		return fail(err)
 	}
 	h.log.Info("host started", "version", Version, "socket", h.Transport.SocketPath(), "tcp", h.Transport.TCPAddr(),
-		"mcp", h.mcpAddress, "fingerprint", h.Identity.Fingerprint, "inference", h.inference != nil, "memory_generation", h.memgenReal)
+		"mcp", h.mcpAddress, "fingerprint", h.Identity.Fingerprint, "memory_generation", h.memgenReal)
 	return h, nil
 }
 
@@ -545,7 +521,7 @@ func (h *Host) register(mux *http.ServeMux, s *transport.Server, options connect
 		ChatGPT:          h.chatgpt,
 		DetectClaudeCode: query.DefaultClaudeCodeDetector(filepath.Join(h.cfg.DataDir, claudeWorkDirectory)),
 		ModelDependencies: func() modelconfig.Dependencies {
-			return modelconfig.Dependencies{Secrets: h.secrets, ChatGPT: h.chatgpt, Inference: h.inference}
+			return modelconfig.Dependencies{Secrets: h.secrets, ChatGPT: h.chatgpt}
 		},
 		AssistantStatus: h.assistant.status,
 		Backup:          query.BackupDefaults{Directory: h.cfg.Backup.Dir, Policy: h.backupFallback()},
@@ -887,9 +863,9 @@ func (h *Host) stop(ctx context.Context) error {
 		}
 		h.Privacy = nil
 	}
-	if h.recall != nil {
-		_ = h.recall.Close()
-		h.recall = nil
+	if h.recalls != nil {
+		h.recalls.close()
+		h.recalls, h.recallIndex = nil, nil
 	}
 	if h.chat != nil {
 		_ = h.chat.Close()

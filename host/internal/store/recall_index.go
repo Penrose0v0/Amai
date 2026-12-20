@@ -28,6 +28,14 @@ import (
 // 与主数据库同一标准的删除保证（缺陷 Q4 的修复）：每个连接开启 secure_delete；用户删除之后
 // RemoveRecordsNotIn + ScrubDeletedContent 把被删内容从文件里清掉（重建全文索引、截断 WAL），清不掉时报错。
 
+// 检索索引在数据目录的 index/ 里：助手的是 RecallIndexFileName；其他访问主体（对外 MCP 的客户端）每个一份，
+// 在 PrincipalRecallDirectory 里（docs/project-structure-plan.md §5：索引里的记录由主体的授权决定，共用一个文件会互相覆盖）。
+// 恢复备份、回滚接管时这些文件连同目录一起丢弃。
+const (
+	RecallIndexFileName      = "assistant-recall.sqlite"
+	PrincipalRecallDirectory = "recall"
+)
+
 // recallIndexSchemaVersion 记在 PRAGMA user_version 里。结构变化时加一：旧文件直接删除重建
 // （对应 GRDB 的 eraseDatabaseOnSchemaChange；索引是派生物，不需要兼容旧库）。
 const recallIndexSchemaVersion = 1

@@ -2,7 +2,6 @@ package memorygen
 
 import (
 	"context"
-	"errors"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -439,13 +438,6 @@ func TestWatermark_multipleDevicesHoldTheScheduleUntilTheWaitLimit(t *testing.T)
 
 // MARK: 能否做重活
 
-type ghSource struct {
-	active bool
-	err    error
-}
-
-func (s ghSource) InteractiveRecentlyActive(context.Context) (bool, error) { return s.active, s.err }
-
 func TestHeavyWorkGate_signalsAndTheirAbsence(t *testing.T) {
 	now := wtAt(0)
 	yes, no := true, false
@@ -466,8 +458,8 @@ func TestHeavyWorkGate_signalsAndTheirAbsence(t *testing.T) {
 		{"assistant in use", HeavyWorkGate{Hints: hint(&yes, &yes, 0), Now: clock}, false},
 		{"stale hint", HeavyWorkGate{Hints: hint(&no, &yes, 3*time.Minute), Now: clock}, true},
 		{"unknown fields", HeavyWorkGate{Hints: hint(nil, nil, 0), Now: clock}, true},
-		{"inference busy", HeavyWorkGate{InteractiveInference: InteractiveInference(ghSource{active: true}, 0)}, false},
-		{"inference unreachable", HeavyWorkGate{InteractiveInference: InteractiveInference(ghSource{err: errors.New("down")}, 0)}, true},
+		{"host assistant answering", HeavyWorkGate{AssistantActive: func(context.Context) bool { return true }}, false},
+		{"host assistant idle", HeavyWorkGate{AssistantActive: func(context.Context) bool { return false }}, true},
 		{"always allow", HeavyWorkGate{AlwaysAllow: true, Hints: hint(&no, &yes, 0), Now: clock}, true},
 		{"cleared", HeavyWorkGate{Hints: func() RuntimeHints { b := hint(&no, nil, 0).(*RuntimeHintBox); b.Clear(); return b }(), Now: clock}, true},
 	}

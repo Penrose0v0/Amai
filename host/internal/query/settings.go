@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"net/url"
 	"strings"
 	"time"
 	"unicode"
@@ -35,6 +36,7 @@ func (s settingsService) GetSettings(
 	return connectResponse(&amaiv1.GetSettingsResponse{
 		Settings: s.settingsToProto(snap.Settings), Version: snap.Version, UpdateTime: tsPtr(snap.UpdatedAt),
 		MemoryEngine: memoryEngine(snap.Settings), AssistantStatus: s.assistantStatus(ctx, snap.Settings),
+		EmbeddingStatus: embeddingStatus(snap.Settings.Embedding),
 	}), nil
 }
 
@@ -68,8 +70,20 @@ func (s settingsService) UpdateSettings(
 	}
 	return connectResponse(&amaiv1.UpdateSettingsResponse{
 		Settings: s.settingsToProto(snap.Settings), Version: snap.Version, MemoryEngine: memoryEngine(snap.Settings),
-		AssistantStatus: s.assistantStatus(ctx, snap.Settings),
+		AssistantStatus: s.assistantStatus(ctx, snap.Settings), EmbeddingStatus: embeddingStatus(snap.Settings.Embedding),
 	}), nil
+}
+
+// embeddingStatus 是语义检索此刻的状态（只由设置推出）。
+func embeddingStatus(e store.EmbeddingSettings) *amaiv1.EmbeddingStatus {
+	switch {
+	case !e.IsConfigured():
+		return &amaiv1.EmbeddingStatus{Readiness: amaiv1.EmbeddingReadiness_EMBEDDING_READINESS_NOT_CONFIGURED}
+	case !e.Usable():
+		return &amaiv1.EmbeddingStatus{Readiness: amaiv1.EmbeddingReadiness_EMBEDDING_READINESS_REMOTE_NOT_CONFIRMED, Remote: true}
+	default:
+		return &amaiv1.EmbeddingStatus{Readiness: amaiv1.EmbeddingReadiness_EMBEDDING_READINESS_READY, Remote: e.Remote()}
+	}
 }
 
 // assistantStatus 是助手此刻能不能用；Host 没有接入助手时为 nil（不设置）。
@@ -122,7 +136,7 @@ func (s *server) syncEngineGrant(ctx context.Context, h store.HostSettings) erro
 func applySettingsField(h *store.HostSettings, in *amaiv1.HostSettings, path string) error {
 	switch path {
 	case "memory_model":
-		config, tag, err := modelFromProto(in.GetMemoryModel())
+		config, err := modelFromProto(in.GetMemoryModel())
 		if err != nil {
 			return err
 		}
@@ -130,7 +144,7 @@ func applySettingsField(h *store.HostSettings, in *amaiv1.HostSettings, path str
 		if err != nil {
 			return err
 		}
-		h.MemoryModel, h.LocalModelTag = raw, tag
+		h.MemoryModel = raw
 	case "memory_language":
 		if !memoryLanguages[in.GetMemoryLanguage()] {
 			return invalid("memory_language must be zh-Hans, en or ja")
@@ -178,6 +192,23 @@ func applySettingsField(h *store.HostSettings, in *amaiv1.HostSettings, path str
 		h.Assistant.CloudAcknowledged = in.GetAssistant().GetCloudAcknowledged()
 	case "assistant.screen_user_input":
 		h.Assistant.ScreenUserInput = in.GetAssistant().GetScreenUserInput()
+	case "embedding":
+		e, err := embeddingFromProto(in.GetEmbedding())
+		if err != nil {
+			return err
+		}
+		h.Embedding = e
+	case "embedding.base_url":
+		e, err := embeddingFromProto(&amaiv1.EmbeddingSettings{BaseUrl: in.GetEmbedding().GetBaseUrl()})
+		if err != nil {
+			return err
+		}
+		h.Embedding.BaseURL = e.BaseURL
+	case "embedding.model":
+		h.Embedding.Model = strings.TrimSpace(in.GetEmbedding().GetModel())
+	case "embedding.confirmed_remote":
+		e, _ := embeddingFromProto(&amaiv1.EmbeddingSettings{ConfirmedRemote: in.GetEmbedding().GetConfirmedRemote()})
+		h.Embedding.ConfirmedRemote = e.ConfirmedRemote
 	case "backup":
 		// 整段替换：开关总是写下（成为"用户选过"）；份数与间隔为 0 时回到启动配置的缺省。
 		keep, hours, err := backupFromProto(in.GetBackup())
@@ -205,6 +236,21 @@ func applySettingsField(h *store.HostSettings, in *amaiv1.HostSettings, path str
 		return invalid("update_mask names an unknown field: " + path)
 	}
 	return nil
+}
+
+// embeddingFromProto 是向量服务的设置：去掉首尾空白；地址必须是 http(s) 的绝对地址（为空表示没有配置）。
+func embeddingFromProto(in *amaiv1.EmbeddingSettings) (store.EmbeddingSettings, error) {
+	out := store.EmbeddingSettings{
+		BaseURL: strings.TrimRight(strings.TrimSpace(in.GetBaseUrl()), "/"), Model: strings.TrimSpace(in.GetModel()),
+		ConfirmedRemote: strings.TrimRight(strings.TrimSpace(in.GetConfirmedRemote()), "/"),
+	}
+	if out.BaseURL != "" {
+		parsed, err := url.Parse(out.BaseURL)
+		if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
+			return store.EmbeddingSettings{}, invalid("embedding.base_url must be an http or https URL")
+		}
+	}
+	return out, nil
 }
 
 // backupFromProto 检查份数与间隔的范围；0 表示回到缺省（没有设置过）。
@@ -236,7 +282,7 @@ func assistantModelFromProto(m *amaiv1.MemoryModelSettings) (json.RawMessage, er
 	if m == nil {
 		return nil, nil
 	}
-	config, tag, err := modelFromProto(m)
+	config, err := modelFromProto(m)
 	if err != nil {
 		var ce *connect.Error
 		if errors.As(err, &ce) {
@@ -244,10 +290,10 @@ func assistantModelFromProto(m *amaiv1.MemoryModelSettings) (json.RawMessage, er
 		}
 		return nil, err
 	}
-	if tag == "" {
-		tag = modelconfig.DefaultLocalModelTag
+	if !config.IsConfigured() {
+		return nil, nil
 	}
-	return json.Marshal(modelconfig.AssistantChoice{Source: config, LocalModelTag: tag})
+	return json.Marshal(modelconfig.AssistantChoice{Source: config})
 }
 
 // marshalModel 是设置表里记忆模型配置的写法（JSON）。
@@ -273,14 +319,14 @@ func modelConfiguration(h store.HostSettings) modelconfig.Configuration {
 }
 
 var sourceToProto = map[modelconfig.Mode]amaiv1.ModelSource{
-	modelconfig.ModeLocal:       amaiv1.ModelSource_MODEL_SOURCE_LOCAL,
-	modelconfig.ModeAPIKey:      amaiv1.ModelSource_MODEL_SOURCE_API_KEY,
-	modelconfig.ModeChatGPTPlan: amaiv1.ModelSource_MODEL_SOURCE_CHATGPT_PLAN,
-	modelconfig.ModeClaudeCode:  amaiv1.ModelSource_MODEL_SOURCE_CLAUDE_CODE,
+	modelconfig.ModeUnconfigured: amaiv1.ModelSource_MODEL_SOURCE_UNSPECIFIED,
+	modelconfig.ModeAPIKey:       amaiv1.ModelSource_MODEL_SOURCE_API_KEY,
+	modelconfig.ModeChatGPTPlan:  amaiv1.ModelSource_MODEL_SOURCE_CHATGPT_PLAN,
+	modelconfig.ModeClaudeCode:   amaiv1.ModelSource_MODEL_SOURCE_CLAUDE_CODE,
 }
 
 // modelToProto 是契约里的模型设置（记忆模型与助手模型同一种结构）。
-func modelToProto(config modelconfig.Configuration, localModelTag string) *amaiv1.MemoryModelSettings {
+func modelToProto(config modelconfig.Configuration) *amaiv1.MemoryModelSettings {
 	provider := amaiv1.ModelProvider_MODEL_PROVIDER_ANTHROPIC
 	if config.Provider == modelconfig.ProviderOpenAI {
 		provider = amaiv1.ModelProvider_MODEL_PROVIDER_OPENAI
@@ -290,7 +336,7 @@ func modelToProto(config modelconfig.Configuration, localModelTag string) *amaiv
 		AnthropicModel: config.AnthropicModel, AnthropicEffort: config.AnthropicEffort,
 		OpenaiModel: config.OpenAIModel, OpenaiReasoningEffort: config.OpenAIReasoningEffort, OpenaiBaseUrl: config.OpenAIBaseURL,
 		ChatgptModel: config.ChatGPTModel, ChatgptReasoningEffort: config.ChatGPTReasoningEffort,
-		ClaudeCodeModel: config.ClaudeCodeModel, ClaudeCodePath: config.ClaudeCodePath, LocalModelTag: localModelTag,
+		ClaudeCodeModel: config.ClaudeCodeModel, ClaudeCodePath: config.ClaudeCodePath,
 	}
 }
 
@@ -298,7 +344,7 @@ func modelToProto(config modelconfig.Configuration, localModelTag string) *amaiv
 func assistantToProto(a store.AssistantSettings) *amaiv1.AssistantSettings {
 	out := &amaiv1.AssistantSettings{CloudAcknowledged: a.CloudAcknowledged, ScreenUserInput: a.ScreenUserInput}
 	if choice, ok := modelconfig.ParseAssistantChoice(a.Agent); ok {
-		out.Model = modelToProto(choice.Source, choice.LocalModelTag)
+		out.Model = modelToProto(choice.Source)
 	}
 	return out
 }
@@ -317,24 +363,27 @@ func (s *server) settingsToProto(h store.HostSettings) *amaiv1.HostSettings {
 func settingsToProto(h store.HostSettings) *amaiv1.HostSettings {
 	config := modelConfiguration(h)
 	return &amaiv1.HostSettings{
-		MemoryModel:    modelToProto(config, h.LocalModelTag),
+		MemoryModel:    modelToProto(config),
 		MemoryLanguage: h.MemoryLanguage, PrimaryTimeZone: h.PrimaryTimeZone,
 		TextRetentionDays: int32Ptr(h.TextRetentionDays), StoresImages: h.StoresImages,
 		ImageRetentionDays: int32Ptr(h.ImageRetentionDays), MemoryGenerationEnabled: h.MemoryGenerationEnabled,
 		ConfirmedCloudEngine: h.ConfirmedCloudEngine, InitialBackfillHours: int32(h.InitialBackfillHours),
 		CloudEngineImages: h.CloudEngineImages,
 		Assistant:         assistantToProto(h.Assistant),
+		Embedding: &amaiv1.EmbeddingSettings{
+			BaseUrl: h.Embedding.BaseURL, Model: h.Embedding.Model, ConfirmedRemote: h.Embedding.ConfirmedRemote,
+		},
 	}
 }
 
-func modelFromProto(m *amaiv1.MemoryModelSettings) (modelconfig.Configuration, string, error) {
+func modelFromProto(m *amaiv1.MemoryModelSettings) (modelconfig.Configuration, error) {
 	config := modelconfig.Default()
 	if m == nil {
-		return config, "", nil
+		return config, nil
 	}
 	switch m.GetSource() {
-	case amaiv1.ModelSource_MODEL_SOURCE_UNSPECIFIED, amaiv1.ModelSource_MODEL_SOURCE_LOCAL:
-		config.Mode = modelconfig.ModeLocal
+	case amaiv1.ModelSource_MODEL_SOURCE_UNSPECIFIED:
+		config.Mode = modelconfig.ModeUnconfigured
 	case amaiv1.ModelSource_MODEL_SOURCE_API_KEY:
 		config.Mode = modelconfig.ModeAPIKey
 	case amaiv1.ModelSource_MODEL_SOURCE_CHATGPT_PLAN:
@@ -342,7 +391,7 @@ func modelFromProto(m *amaiv1.MemoryModelSettings) (modelconfig.Configuration, s
 	case amaiv1.ModelSource_MODEL_SOURCE_CLAUDE_CODE:
 		config.Mode = modelconfig.ModeClaudeCode
 	default:
-		return config, "", invalid("memory_model.source is unknown")
+		return config, invalid("memory_model.source is unknown")
 	}
 	switch m.GetProvider() {
 	case amaiv1.ModelProvider_MODEL_PROVIDER_UNSPECIFIED, amaiv1.ModelProvider_MODEL_PROVIDER_ANTHROPIC:
@@ -350,17 +399,17 @@ func modelFromProto(m *amaiv1.MemoryModelSettings) (modelconfig.Configuration, s
 	case amaiv1.ModelProvider_MODEL_PROVIDER_OPENAI:
 		config.Provider = modelconfig.ProviderOpenAI
 	default:
-		return config, "", invalid("memory_model.provider is unknown")
+		return config, invalid("memory_model.provider is unknown")
 	}
 	config.AnthropicModel, config.AnthropicEffort = m.GetAnthropicModel(), m.GetAnthropicEffort()
 	config.OpenAIModel, config.OpenAIReasoningEffort, config.OpenAIBaseURL = m.GetOpenaiModel(), m.GetOpenaiReasoningEffort(), m.GetOpenaiBaseUrl()
 	config.ChatGPTModel, config.ChatGPTReasoningEffort = m.GetChatgptModel(), m.GetChatgptReasoningEffort()
 	config.ClaudeCodeModel, config.ClaudeCodePath = m.GetClaudeCodeModel(), m.GetClaudeCodePath()
-	return config, m.GetLocalModelTag(), nil
+	return config, nil
 }
 
 // enginePrincipalName 是云端来源的访问主体名，与各客户端的 Identifier() 相同（anthropic:<模型>、openai:<模型>、
-// chatgpt-plan:<模型>、claude-code:<模型>）。按配置推出，不构造客户端、不读密钥。本机模型为空。
+// chatgpt-plan:<模型>、claude-code:<模型>）。按配置推出，不构造客户端、不读密钥。未配置时为空。
 func enginePrincipalName(config modelconfig.Configuration) string {
 	trim := func(s string) string {
 		return strings.TrimFunc(s, func(r rune) bool { return r == '\t' || unicode.Is(unicode.Zs, r) })
@@ -383,7 +432,7 @@ func enginePrincipalName(config modelconfig.Configuration) string {
 // memoryEngine 是界面用的"当前的记忆生成引擎"。对应 AppModel.memoryEngineKind。
 func memoryEngine(h store.HostSettings) *amaiv1.MemoryEngine {
 	config := modelConfiguration(h)
-	if !config.Mode.IsCloud() {
+	if !config.IsCloud() {
 		return &amaiv1.MemoryEngine{}
 	}
 	name := enginePrincipalName(config)
@@ -398,6 +447,7 @@ func memoryEngine(h store.HostSettings) *amaiv1.MemoryEngine {
 var secretNames = map[amaiv1.SecretName]string{
 	amaiv1.SecretName_SECRET_NAME_ANTHROPIC_API_KEY: secrets.NameAnthropic,
 	amaiv1.SecretName_SECRET_NAME_OPENAI_API_KEY:    secrets.NameOpenAI,
+	amaiv1.SecretName_SECRET_NAME_EMBEDDING_API_KEY: secrets.NameEmbedding,
 }
 
 func (s settingsService) secretStore() (secrets.Store, error) {
@@ -428,6 +478,7 @@ func (s settingsService) ListSecrets(
 	return connectResponse(&amaiv1.ListSecretsResponse{Secrets: []*amaiv1.SecretStatus{
 		secretStatus(store, amaiv1.SecretName_SECRET_NAME_ANTHROPIC_API_KEY),
 		secretStatus(store, amaiv1.SecretName_SECRET_NAME_OPENAI_API_KEY),
+		secretStatus(store, amaiv1.SecretName_SECRET_NAME_EMBEDDING_API_KEY),
 	}}), nil
 }
 

@@ -572,67 +572,6 @@ for header in [
 }
 write("retry-after.jsonl", retryLines)
 
-// MARK: - 推理服务的线上格式（InferenceWire）
-
-func wireJSON<T: Encodable>(_ value: T) -> String {
-    let encoder = JSONEncoder()
-    encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
-    return String(decoding: try! encoder.encode(value), as: UTF8.self)
-}
-
-var wireLines: [String] = []
-// 对话请求：Swift 编码出的 `POST /v1/chat` 请求体（字符串形式，原样保留）。
-for (index, c) in bodyCases.enumerated() {
-    var request = c.request
-    if index % 7 == 3 {
-        // 带感知哈希的图片（含 64 位无符号整数的最大值）。
-        request.messages.append(.user("带哈希的图", images: [ChatImage(jpeg: Data([1, 2, 3]), perceptualHash: UInt64.max), jpegB]))
-    }
-    let call = InferenceWire.ChatCall(
-        model: "mlx-community/test-model", priority: index % 2 == 0 ? .background : .interactive, request: InferenceWire.Request(request)
-    )
-    var input = encode(request)
-    input["hashes"] = request.messages.map { $0.images.map { $0.perceptualHash.map { String($0) } ?? "" } }
-    wireLines.append(json([
-        "kind": "chat", "name": c.name, "request": input,
-        "priority": index % 2 == 0 ? "background" : "interactive", "wire": wireJSON(call),
-    ] as [String: Any]))
-}
-// 事件：Swift 编码出的每一行，与它对应的 ChatEvent。
-let wireEvents: [ChatEvent] = [
-    .text("he"), .text("换行\n与 \"引号\" / 斜杠"), .text(""),
-    .toolCall(ChatToolCall(id: "call_1", name: "search", argumentsJSON: #"{"q":"x"}"#)),
-    .toolCall(ChatToolCall(id: "", name: "search", argumentsJSON: "")),
-    .providerState("opaque"), .finished(ChatUsage(inputTokens: 12, outputTokens: 2, cachedInputTokens: 7)), .finished(ChatUsage()),
-]
-for event in wireEvents {
-    wireLines.append(json(["kind": "event", "event": encode(event), "wire": wireJSON(InferenceWire.Event(event))] as [String: Any]))
-}
-// 其他请求体与响应体。
-func other<T: Encodable>(_ name: String, _ value: T) {
-    wireLines.append(json(["kind": "other", "name": name, "wire": wireJSON(value)] as [String: Any]))
-}
-other("reset", InferenceWire.ModelCall(model: "m/x"))
-other("residency-resident", InferenceWire.ResidencyCall(model: "m/x", idleUnloadSeconds: nil, warmUp: true))
-other("residency-idle", InferenceWire.ResidencyCall(model: "m/x", idleUnloadSeconds: 90, warmUp: false))
-other("embed-default", InferenceWire.EmbedCall(model: nil, texts: ["ab", "汉字"], kind: "query"))
-other("embed-model", InferenceWire.EmbedCall(model: "m/e", texts: [], kind: "passage"))
-other("embed-response", InferenceWire.EmbedResponse(identifier: "fake:embedder", vectors: [[2, 1, 0.5], []]))
-other("error", InferenceWire.ErrorResponse(error: .init(code: InferenceWire.ErrorCode.modelNotInstalled, message: "missing/model")))
-other("error-event", InferenceWire.Event(type: "error", code: InferenceWire.ErrorCode.generationFailed, message: "boom"))
-other("models", InferenceWire.ModelsResponse(models: [
-    InferenceWire.ModelInfo(tag: "test/model", identifier: "mlx:model", kind: "chat", displayName: "Test", diskGB: 1, memoryGB: 2, verified: true, installed: true, loaded: false),
-    InferenceWire.ModelInfo(tag: "test/embed", identifier: "mlx:embed", kind: "embedding", displayName: "E", diskGB: nil, memoryGB: nil, verified: nil, installed: false, loaded: nil),
-]))
-other("health", InferenceWire.Health(
-    status: "ok", wireVersion: InferenceWire.version, backend: "mlx", gateBusy: true, activeRequests: 2, uptimeSeconds: 12.5,
-    interactiveRecentlyActive: true, interactiveWindowSeconds: 30
-))
-other("health-old", InferenceWire.Health(
-    status: "ok", wireVersion: InferenceWire.version, backend: "mlx", gateBusy: false, activeRequests: 0, uptimeSeconds: 1
-))
-write("inference-wire.jsonl", wireLines)
-
 // MARK: - Sign in with ChatGPT（SIWC）
 
 let siwc = SIWCEndpoints()
@@ -717,6 +656,9 @@ write("siwc.json", [json([
 ] as [String: Any])])
 
 // MARK: - 模型配置（ConsolidationModelConfiguration）的容错解码
+//
+// 内置的本机模型移除之后（docs/project-structure-plan.md §5），model-config.jsonl 里 `local`、空值与未知取值的
+// 期望改成了未配置（mode 为空串）：这一节的输出与 Swift 的 v0.3 实现不再相同，不要直接重新生成覆盖。
 
 func describe(_ c: ConsolidationModelConfiguration) -> [String: Any] {
     [

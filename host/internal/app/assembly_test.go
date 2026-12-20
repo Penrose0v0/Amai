@@ -159,8 +159,8 @@ func TestAssembly_AssistantAndQueryGoThroughTheTransport(t *testing.T) {
 		c.Jobs.Disabled = true
 		c.AssistantModel = func(store.HostSettings) (llm.Model, error) { return model, nil }
 	})
-	// 助手没有默认模型：先选一个本机模型（测试模型取代它）。
-	selectLocalAssistant(t, th.host.Store)
+	// 助手没有默认模型：先选一个本机的外部服务（测试模型取代它）。
+	selectOnDeviceAssistant(t, th.host.Store)
 	owner := connect.WithInterceptors(headerInterceptor{th.localToken})
 	assistantClient := amaiv1connect.NewAssistantServiceClient(th.local.HTTP, th.local.BaseURL, owner)
 	stream, err := assistantClient.Ask(ctxBg, connect.NewRequest(&amaiv1.AskRequest{SessionId: "s", Question: "在吗"}))
@@ -221,15 +221,15 @@ func TestAssembly_AssistantAndQueryGoThroughTheTransport(t *testing.T) {
 	}
 }
 
-// selectLocalAssistant 把助手模型设成本机模型（测试里由测试模型取代它）。
-func selectLocalAssistant(t *testing.T, st *store.Store) {
+// selectOnDeviceAssistant 把助手模型设成本机（回环地址）上的外部模型服务（测试里由测试模型取代它）。
+func selectOnDeviceAssistant(t *testing.T, st *store.Store) {
 	t.Helper()
 	snap, err := st.Settings(ctxBg)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if _, err := st.UpdateSettings(ctxBg, snap.Version, func(h *store.HostSettings) error {
-		h.Assistant.Agent = json.RawMessage(`{"source":{"mode":"local"},"localModelTag":"test/local"}`)
+		h.Assistant.Agent = json.RawMessage(`{"source":{"mode":"apiKey","provider":"openai","openaiModel":"test","openaiBaseURL":"http://127.0.0.1:9/v1"}}`)
 		return nil
 	}, time.Now()); err != nil {
 		t.Fatal(err)

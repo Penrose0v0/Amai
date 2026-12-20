@@ -20,6 +20,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/Penrose0v0/Amai/host/internal/domain"
 	"github.com/Penrose0v0/Amai/host/internal/llm"
 	"github.com/Penrose0v0/Amai/host/internal/llm/cloudhttp"
 )
@@ -66,10 +67,24 @@ func New(config Config) *Client {
 	}
 }
 
-func (c *Client) Identifier() string     { return "openai:" + c.model }
-func (*Client) SendsDataOffDevice() bool { return true }
-func (*Client) SupportsImages() bool     { return true }
-func (*Client) SupportsTools() bool      { return true }
+func (c *Client) Identifier() string { return "openai:" + c.model }
+
+// SendsDataOffDevice 按 base URL 判断（domain.IsOnDeviceURL）：指向本机的外部模型服务（Ollama、llama.cpp 等）时为 false。
+func (c *Client) SendsDataOffDevice() bool { return !domain.IsOnDeviceURL(c.baseURL) }
+func (*Client) SupportsImages() bool       { return true }
+func (*Client) SupportsTools() bool        { return true }
+
+// headers 是请求头。没有 Key 时不发 authorization：外部模型服务可以不要求 Key。
+func (c *Client) headers() map[string]string {
+	headers := map[string]string{"content-type": "application/json"}
+	if c.apiKey != "" {
+		headers["authorization"] = "Bearer " + c.apiKey
+	}
+	return headers
+}
+
+// missingKey：缺省的 OpenAI 地址必须有 Key；其他地址（外部模型服务）由服务自己决定。
+func (c *Client) missingKey() bool { return c.apiKey == "" && c.baseURL == DefaultBaseURL }
 
 // Prepare 实现 llm.Model：云端没有可以提前做的事。
 func (*Client) Prepare(context.Context, llm.Request) {}
@@ -80,7 +95,7 @@ func (*Client) Reset(context.Context) {}
 // Stream 实现 llm.Model。对应 OpenAIClient.stream。
 func (c *Client) Stream(ctx context.Context, request llm.Request) iter.Seq2[llm.Event, error] {
 	return func(yield func(llm.Event, error) bool) {
-		if c.apiKey == "" {
+		if c.missingKey() {
 			yield(nil, &llm.CallError{Kind: llm.KindMissingAPIKey})
 			return
 		}
@@ -93,10 +108,7 @@ func (c *Client) Stream(ctx context.Context, request llm.Request) iter.Seq2[llm.
 			yield(nil, &llm.CallError{Kind: llm.KindBadRequest, Err: err})
 			return
 		}
-		httpRequest, err := cloudhttp.NewRequest(ctx, cloudhttp.JoinURL(c.baseURL, "chat/completions"), body, map[string]string{
-			"content-type":  "application/json",
-			"authorization": "Bearer " + c.apiKey,
-		})
+		httpRequest, err := cloudhttp.NewRequest(ctx, cloudhttp.JoinURL(c.baseURL, "chat/completions"), body, c.headers())
 		if err != nil {
 			yield(nil, &llm.CallError{Kind: llm.KindBadRequest, Err: err})
 			return

@@ -141,9 +141,9 @@ func TestConvert_SettingsModelRoundTripAndEngineName(t *testing.T) {
 	in := &amaiv1.MemoryModelSettings{
 		Source: amaiv1.ModelSource_MODEL_SOURCE_API_KEY, Provider: amaiv1.ModelProvider_MODEL_PROVIDER_ANTHROPIC,
 		AnthropicModel: "claude-sonnet-5-5", AnthropicEffort: "high", OpenaiBaseUrl: "https://example.invalid/v1",
-		ClaudeCodeModel: "sonnet", LocalModelTag: "gemma",
+		ClaudeCodeModel: "sonnet",
 	}
-	config, tag, err := modelFromProto(in)
+	config, err := modelFromProto(in)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -152,9 +152,9 @@ func TestConvert_SettingsModelRoundTripAndEngineName(t *testing.T) {
 		t.Fatal(err)
 	}
 	h := store.DefaultHostSettings()
-	h.MemoryModel, h.LocalModelTag = raw, tag
+	h.MemoryModel = raw
 	out := settingsToProto(h).GetMemoryModel()
-	if out.GetSource() != in.GetSource() || out.GetAnthropicModel() != "claude-sonnet-5-5" || out.GetLocalModelTag() != "gemma" ||
+	if out.GetSource() != in.GetSource() || out.GetAnthropicModel() != "claude-sonnet-5-5" ||
 		out.GetOpenaiBaseUrl() != "https://example.invalid/v1" {
 		t.Fatalf("model = %v", out)
 	}
@@ -185,9 +185,9 @@ func TestConvert_SettingsModelRoundTripAndEngineName(t *testing.T) {
 		}
 	}
 	if enginePrincipalName(modelconfig.Default()) != "" {
-		t.Fatal("the local model has no engine principal")
+		t.Fatal("an unconfigured model has no engine principal")
 	}
-	if _, _, err := modelFromProto(&amaiv1.MemoryModelSettings{Source: amaiv1.ModelSource(99)}); connect.CodeOf(err) != connect.CodeInvalidArgument {
+	if _, err := modelFromProto(&amaiv1.MemoryModelSettings{Source: amaiv1.ModelSource(99)}); connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatal("an unknown source must be rejected")
 	}
 }

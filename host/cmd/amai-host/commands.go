@@ -8,12 +8,10 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
-	"net"
 	"net/http"
 	"os"
 	"os/signal"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"sync"
 	"syscall"
@@ -21,7 +19,6 @@ import (
 
 	"github.com/Penrose0v0/Amai/host/internal/app"
 	"github.com/Penrose0v0/Amai/host/internal/backup"
-	"github.com/Penrose0v0/Amai/host/internal/llm/inference"
 	"github.com/Penrose0v0/Amai/host/internal/mcpserver"
 	"github.com/Penrose0v0/Amai/host/internal/secrets"
 )
@@ -33,7 +30,7 @@ import (
 // （App 的开发变体用 com.amai.host.dev，与正式安装的条目互不相干）。
 const defaultKeyringPrefix = "com.amai.host"
 
-// lazySecrets 在第一次用到时才打开凭据存储：没有用到 API Key 的 Host（本机模型、测试）从不访问系统凭据存储。
+// lazySecrets 在第一次用到时才打开凭据存储：没有用到 API Key 的 Host（Claude 订阅、本机服务、测试）从不访问系统凭据存储。
 type lazySecrets struct {
 	once  sync.Once
 	open  func() secrets.Store
@@ -61,42 +58,6 @@ func openSecrets(cfg settings, logger *slog.Logger) secrets.Store {
 		}
 		return store
 	}}
-}
-
-// inferenceConfig 解析推理服务的地址：unix:<路径> 或回环的 host:port（跨设备的推理服务需要先有传输加密，这里不接受）。
-func inferenceConfig(cfg settings) (*app.InferenceConfig, error) {
-	if cfg.inference == "" {
-		return nil, nil
-	}
-	var endpoint inference.Endpoint
-	if path, ok := strings.CutPrefix(cfg.inference, "unix:"); ok {
-		if !filepath.IsAbs(path) {
-			return nil, fmt.Errorf("inference socket path %q must be absolute", path)
-		}
-		endpoint = inference.UnixSocket(path)
-	} else {
-		host, portText, err := net.SplitHostPort(cfg.inference)
-		if err != nil {
-			return nil, fmt.Errorf("inference address %q: %w", cfg.inference, err)
-		}
-		port, err := strconv.Atoi(portText)
-		if err != nil || port < 1 || port > 65535 {
-			return nil, fmt.Errorf("inference address %q: bad port", cfg.inference)
-		}
-		endpoint = inference.TCP(host, port)
-		if !endpoint.IsOnDevice() {
-			return nil, fmt.Errorf("inference address %q is not on this machine; only unix sockets and loopback addresses are supported", cfg.inference)
-		}
-	}
-	token := ""
-	if cfg.inferenceTokenFile != "" {
-		data, err := os.ReadFile(cfg.inferenceTokenFile)
-		if err != nil {
-			return nil, fmt.Errorf("inference token file: %w", err)
-		}
-		token = strings.TrimSpace(string(data))
-	}
-	return &app.InferenceConfig{Endpoint: endpoint, Token: token}, nil
 }
 
 // MARK: mcp（stdio 薄转发）

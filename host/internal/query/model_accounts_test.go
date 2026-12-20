@@ -176,10 +176,17 @@ func TestModelAccounts_TestModelConnection(t *testing.T) {
 		OpenaiModel: "gpt-test", OpenaiBaseUrl: server.URL + "/v1",
 	}
 
-	// 没有 Key：missing_api_key，不发请求。
-	out := must(c.accounts.TestModelConnection(ctx, req(&amaiv1.TestModelConnectionRequest{Model: model})))
+	// 缺省端点没有 Key：missing_api_key，不发请求。
+	out := must(c.accounts.TestModelConnection(ctx, req(&amaiv1.TestModelConnectionRequest{Model: &amaiv1.MemoryModelSettings{
+		Source: amaiv1.ModelSource_MODEL_SOURCE_API_KEY, Provider: amaiv1.ModelProvider_MODEL_PROVIDER_OPENAI, OpenaiModel: "gpt-test",
+	}})))
 	if out.GetFailure().GetKind() != "missing_api_key" || *calls != 0 {
 		t.Fatalf("no key: %v (%d calls)", out, *calls)
+	}
+	// 自定义端点（外部模型服务）不强制要求 Key：不带 Authorization 发出请求，由服务决定（这里要 Key → unauthorized）。
+	out = must(c.accounts.TestModelConnection(ctx, req(&amaiv1.TestModelConnectionRequest{Model: model})))
+	if out.GetFailure().GetKind() != "unauthorized" || *calls != 1 {
+		t.Fatalf("custom endpoint without a key: %v (%d calls)", out, *calls)
 	}
 	// 设置页里还没保存的 Key：用它，不写进凭据存储。
 	out = must(c.accounts.TestModelConnection(ctx, req(&amaiv1.TestModelConnectionRequest{Model: model, ApiKey: " sk-good-1234 "})))
@@ -201,8 +208,8 @@ func TestModelAccounts_TestModelConnection(t *testing.T) {
 		t.Fatal("a key leaked into the log")
 	}
 
-	// 本机模型与 Claude 订阅不在这里测。
-	for _, source := range []amaiv1.ModelSource{amaiv1.ModelSource_MODEL_SOURCE_LOCAL, amaiv1.ModelSource_MODEL_SOURCE_CLAUDE_CODE} {
+	// 未配置与 Claude 订阅不在这里测。
+	for _, source := range []amaiv1.ModelSource{amaiv1.ModelSource_MODEL_SOURCE_UNSPECIFIED, amaiv1.ModelSource_MODEL_SOURCE_CLAUDE_CODE} {
 		_, err := c.accounts.TestModelConnection(ctx, req(&amaiv1.TestModelConnectionRequest{Model: &amaiv1.MemoryModelSettings{Source: source}}))
 		expectCode(t, err, connect.CodeInvalidArgument)
 	}

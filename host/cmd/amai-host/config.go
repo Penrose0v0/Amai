@@ -29,8 +29,7 @@ import (
 //	shutdown_timeout_seconds = 20    优雅关闭的总时限
 //	secrets   = "keyring"            凭据（API Key）存在哪里：keyring（系统凭据存储，服务名前缀 com.amai.host）| file（<数据目录>/secrets，权限 0600）
 //	keyring_prefix = "com.amai.host" 系统凭据存储里的服务名前缀；由启动方给出（App 的开发变体传 com.amai.host.dev，见 docs/switch-to-host.md）
-//	inference = "unix:/path/to/sock" 本地推理服务（amai-inference）的地址：unix:<路径> 或回环的 host:port；不写表示没有
-//	inference_token_file = "/path"   推理服务的令牌文件
+//	inference、inference_token_file  已移除的内置本地推理服务（amai-inference）的地址与令牌：旧的配置文件里可能还有，读到时忽略
 //	mcp_listen = "unix:/path"        对外 MCP 的监听：unix:<路径> | 127.0.0.1:<端口> | off；不写时与本机 socket 放在一起
 //	backup_dir = "/path/to/backups"  备份的目录；不写时是 <数据目录>-backups；"off" 表示没有备份目录（定时与手动备份都不可用）。
 //	                                 定时备份的开关在 Host 的设置表里（backup.enabled），没有选过时：这里显式写了目录（或
@@ -40,15 +39,16 @@ import (
 //	backup_after_erase = false       用户删除之后立即重新备份并删除更早的全部备份（默认关闭，见 docs §11.4 的 B7）
 
 const (
-	envConfig           = "AMAI_HOST_CONFIG"
-	envDataDir          = "AMAI_HOST_DATA_DIR"
-	envSocket           = "AMAI_HOST_SOCKET"
-	envListen           = "AMAI_HOST_LISTEN"
-	envAdvertise        = "AMAI_HOST_ADVERTISE"
-	envLogLevel         = "AMAI_HOST_LOG_LEVEL"
-	envShutdownTimeout  = "AMAI_HOST_SHUTDOWN_TIMEOUT_SECONDS"
-	envSecrets          = "AMAI_HOST_SECRETS"
-	envKeyringPrefix    = "AMAI_HOST_KEYRING_PREFIX"
+	envConfig          = "AMAI_HOST_CONFIG"
+	envDataDir         = "AMAI_HOST_DATA_DIR"
+	envSocket          = "AMAI_HOST_SOCKET"
+	envListen          = "AMAI_HOST_LISTEN"
+	envAdvertise       = "AMAI_HOST_ADVERTISE"
+	envLogLevel        = "AMAI_HOST_LOG_LEVEL"
+	envShutdownTimeout = "AMAI_HOST_SHUTDOWN_TIMEOUT_SECONDS"
+	envSecrets         = "AMAI_HOST_SECRETS"
+	envKeyringPrefix   = "AMAI_HOST_KEYRING_PREFIX"
+	// 已移除的内置推理服务：旧版本的 App 仍会设置它们，读到时忽略（见 ignoredInference）。
 	envInference        = "AMAI_HOST_INFERENCE"
 	envInferenceToken   = "AMAI_HOST_INFERENCE_TOKEN_FILE"
 	envMCPListen        = "AMAI_HOST_MCP_LISTEN"
@@ -75,12 +75,12 @@ type settings struct {
 	adoptSwift      bool
 	configFile      string
 
-	secrets            string // keyring | file
-	keyringPrefix      string // 系统凭据存储的服务名前缀
-	inference          string // 为空表示没有
-	inferenceTokenFile string
-	mcpListen          string
-	backupDir          string // 为空表示没有备份目录（定时与手动备份都不可用）
+	secrets       string // keyring | file
+	keyringPrefix string // 系统凭据存储的服务名前缀
+	// ignoredInference：配置里还有已移除的内置推理服务的设置（忽略，启动时记一条日志）。
+	ignoredInference bool
+	mcpListen        string
+	backupDir        string // 为空表示没有备份目录（定时与手动备份都不可用）
 	// backupDirExplicit：备份目录是命令行、环境变量或配置文件显式给出的（不是缺省的 <数据目录>-backups）。
 	// 这时定时备份缺省开启（独立形态保持原来的语义）；否则缺省关闭。设置表里选过以后以设置表为准。
 	backupDirExplicit bool
@@ -339,11 +339,9 @@ func resolveSettings(flags commonFlags, getenv func(string) string) (settings, e
 	if !validKeyringPrefix(out.keyringPrefix) {
 		return out, fmt.Errorf("keyring_prefix %q must be 1–128 letters, digits, '.', '-' or '_'", out.keyringPrefix)
 	}
-	out.inference = pick("", envInference, "inference")
-	if out.inference == off {
-		out.inference = ""
+	if inference := pick("", envInference, "inference"); (inference != "" && inference != off) || pick("", envInferenceToken, "inference_token_file") != "" {
+		out.ignoredInference = true
 	}
-	out.inferenceTokenFile = pick("", envInferenceToken, "inference_token_file")
 	out.mcpListen = pick(flags.mcpListen, envMCPListen, "mcp_listen")
 	switch dir := pick(flags.backupDir, envBackupDir, "backup_dir"); dir {
 	case "":

@@ -24,12 +24,17 @@ var _ AccessStore = (*store.Store)(nil)
 
 // ReadAccess 从授权表读出助手现在的访问授权。
 func ReadAccess(ctx context.Context, database AccessStore) (domain.AssistantAccess, error) {
+	return ReadAccessFor(ctx, database, domain.Assistant())
+}
+
+// ReadAccessFor 从授权表读出某个下游主体（助手、对外 MCP 的客户端）现在的访问授权。
+func ReadAccessFor(ctx context.Context, database AccessStore, reader domain.Principal) (domain.AssistantAccess, error) {
 	grants, err := database.Grants(ctx)
 	if err != nil {
 		return domain.AssistantAccess{}, err
 	}
 	ceilings := map[domain.AccessScope]domain.PrivacyLevel{}
-	principal := domain.Assistant().Identifier()
+	principal := reader.Identifier()
 	for _, grant := range grants {
 		if grant.Principal != principal {
 			continue

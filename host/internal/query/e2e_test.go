@@ -480,10 +480,10 @@ func TestE2E_PrivacyAndSettings(t *testing.T) {
 	_, err = c.privacy.SetRetention(ctx, req(&amaiv1.SetRetentionRequest{TextRetentionDays: &bad, SettingsVersion: set.GetSettingsVersion()}))
 	expectCode(t, err, connect.CodeInvalidArgument)
 
-	// 设置：记忆模型改成云端、确认发送范围、开启图像 → 授权引擎；改回本机模型 → 撤销。
+	// 设置：记忆模型改成云端、确认发送范围、开启图像 → 授权引擎；改成未配置 → 撤销。
 	current := must(c.settings.GetSettings(ctx, req(&amaiv1.GetSettingsRequest{})))
 	if current.GetSettings().GetTextRetentionDays() != 90 || current.GetVersion() != set.GetSettingsVersion() ||
-		current.GetMemoryEngine().GetCloud() || current.GetSettings().GetMemoryModel().GetSource() != amaiv1.ModelSource_MODEL_SOURCE_LOCAL {
+		current.GetMemoryEngine().GetCloud() || current.GetSettings().GetMemoryModel().GetSource() != amaiv1.ModelSource_MODEL_SOURCE_UNSPECIFIED {
 		t.Fatalf("settings = %v", current)
 	}
 	engine := "anthropic:claude-sonnet-5-5"
@@ -527,7 +527,7 @@ func TestE2E_PrivacyAndSettings(t *testing.T) {
 	}))
 	expectCode(t, err, connect.CodeAborted)
 	local := must(c.settings.UpdateSettings(ctx, req(&amaiv1.UpdateSettingsRequest{
-		Settings:   &amaiv1.HostSettings{MemoryModel: &amaiv1.MemoryModelSettings{Source: amaiv1.ModelSource_MODEL_SOURCE_LOCAL}},
+		Settings:   &amaiv1.HostSettings{MemoryModel: &amaiv1.MemoryModelSettings{}},
 		UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"memory_model"}}, ExpectedVersion: updated.GetVersion(),
 	})))
 	if local.GetMemoryEngine().GetCloud() || engineGrant() != nil {
@@ -535,6 +535,47 @@ func TestE2E_PrivacyAndSettings(t *testing.T) {
 	}
 	if len(saved) != 3 || saved[len(saved)-1].Version != local.GetVersion() {
 		t.Fatalf("SettingsChanged calls = %d", len(saved))
+	}
+
+	// 向量服务：未配置时 NOT_CONFIGURED（检索退回关键词）；本机服务直接可用；远程服务要确认这个地址。
+	if s := local.GetEmbeddingStatus(); s.GetReadiness() != amaiv1.EmbeddingReadiness_EMBEDDING_READINESS_NOT_CONFIGURED {
+		t.Fatalf("embedding status = %v", s)
+	}
+	embedding := func(e *amaiv1.EmbeddingSettings, version int64, paths ...string) (*amaiv1.UpdateSettingsResponse, error) {
+		reply, err := c.settings.UpdateSettings(ctx, req(&amaiv1.UpdateSettingsRequest{
+			Settings: &amaiv1.HostSettings{Embedding: e}, UpdateMask: &fieldmaskpb.FieldMask{Paths: paths}, ExpectedVersion: version,
+		}))
+		if err != nil {
+			return nil, err
+		}
+		return reply.Msg, nil
+	}
+	onDevice, err := embedding(&amaiv1.EmbeddingSettings{BaseUrl: " http://localhost:11434/v1/ ", Model: " qwen3-embedding:0.6b "}, local.GetVersion(), "embedding")
+	if err != nil || onDevice.GetSettings().GetEmbedding().GetBaseUrl() != "http://localhost:11434/v1" ||
+		onDevice.GetSettings().GetEmbedding().GetModel() != "qwen3-embedding:0.6b" ||
+		onDevice.GetEmbeddingStatus().GetReadiness() != amaiv1.EmbeddingReadiness_EMBEDDING_READINESS_READY || onDevice.GetEmbeddingStatus().GetRemote() {
+		t.Fatalf("on-device embedding = %v %v", onDevice, err)
+	}
+	remote, err := embedding(&amaiv1.EmbeddingSettings{BaseUrl: "https://api.openai.com/v1"}, onDevice.GetVersion(), "embedding.base_url")
+	if err != nil || remote.GetSettings().GetEmbedding().GetModel() != "qwen3-embedding:0.6b" ||
+		remote.GetEmbeddingStatus().GetReadiness() != amaiv1.EmbeddingReadiness_EMBEDDING_READINESS_REMOTE_NOT_CONFIRMED || !remote.GetEmbeddingStatus().GetRemote() {
+		t.Fatalf("remote embedding = %v %v", remote, err)
+	}
+	confirmed, err := embedding(&amaiv1.EmbeddingSettings{ConfirmedRemote: "https://api.openai.com/v1/"}, remote.GetVersion(), "embedding.confirmed_remote")
+	if err != nil || confirmed.GetEmbeddingStatus().GetReadiness() != amaiv1.EmbeddingReadiness_EMBEDDING_READINESS_READY || !confirmed.GetEmbeddingStatus().GetRemote() {
+		t.Fatalf("confirmed embedding = %v %v", confirmed, err)
+	}
+	// 换了地址要重新确认。
+	moved, err := embedding(&amaiv1.EmbeddingSettings{BaseUrl: "https://embeddings.example.test/v1"}, confirmed.GetVersion(), "embedding.base_url")
+	if err != nil || moved.GetEmbeddingStatus().GetReadiness() != amaiv1.EmbeddingReadiness_EMBEDDING_READINESS_REMOTE_NOT_CONFIRMED {
+		t.Fatalf("moved embedding = %v %v", moved, err)
+	}
+	if _, err := embedding(&amaiv1.EmbeddingSettings{BaseUrl: "ftp://example.test"}, moved.GetVersion(), "embedding.base_url"); connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Fatalf("bad embedding URL: %v", err)
+	}
+	cleared, err := embedding(nil, moved.GetVersion(), "embedding")
+	if err != nil || cleared.GetEmbeddingStatus().GetReadiness() != amaiv1.EmbeddingReadiness_EMBEDDING_READINESS_NOT_CONFIGURED {
+		t.Fatalf("cleared embedding = %v %v", cleared, err)
 	}
 
 	// 密钥：写入只回掩码，读取只回掩码，任何响应里都没有明文。
@@ -548,7 +589,8 @@ func TestE2E_PrivacyAndSettings(t *testing.T) {
 		t.Fatalf("stored key = %q %v", stored, err)
 	}
 	list := must(c.settings.ListSecrets(ctx, req(&amaiv1.ListSecretsRequest{})))
-	if strings.Contains(list.String(), "SYNTHETIC") || len(list.GetSecrets()) != 2 || !list.GetSecrets()[0].GetIsSet() || list.GetSecrets()[1].GetIsSet() {
+	if strings.Contains(list.String(), "SYNTHETIC") || len(list.GetSecrets()) != 3 || !list.GetSecrets()[0].GetIsSet() || list.GetSecrets()[1].GetIsSet() ||
+		list.GetSecrets()[2].GetName() != amaiv1.SecretName_SECRET_NAME_EMBEDDING_API_KEY || list.GetSecrets()[2].GetIsSet() {
 		t.Fatalf("secrets = %v", list)
 	}
 	_, err = c.settings.SetSecret(ctx, req(&amaiv1.SetSecretRequest{Name: amaiv1.SecretName_SECRET_NAME_OPENAI_API_KEY, Value: "   "}))

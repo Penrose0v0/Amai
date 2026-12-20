@@ -6,10 +6,10 @@ import (
 	"os"
 	"time"
 
+	"github.com/Penrose0v0/Amai/host/internal/assistant"
 	"github.com/Penrose0v0/Amai/host/internal/backup"
 	"github.com/Penrose0v0/Amai/host/internal/export"
 	"github.com/Penrose0v0/Amai/host/internal/jobs"
-	"github.com/Penrose0v0/Amai/host/internal/retrieval"
 	"github.com/Penrose0v0/Amai/host/internal/store"
 )
 
@@ -121,26 +121,41 @@ func (h *Host) recheckCloudProhibition(ctx context.Context) error {
 }
 
 func (h *Host) cleanRecallIndex(ctx context.Context) error {
-	if h.recallIndex == nil {
+	if len(h.recalls.all()) == 0 {
 		return jobs.Skip("no_recall_index")
 	}
-	removed, err := retrieval.NewCleaner(h.Store, h.recallIndex).ScrubDeleted(ctx, true)
+	removed, err := h.scrubDeleted(ctx, true)
 	if removed > 0 {
 		h.log.Info("recall index cleaned", "removed", removed)
 	}
 	return err
 }
 
+// embedRecall 给助手与用过检索的对外 MCP 客户端的索引补算向量（每个主体的索引各算各的）。
 func (h *Host) embedRecall(ctx context.Context) error {
-	source := h.assistant.currentSource(ctx)
-	if source == nil || h.inference == nil {
+	var sources []*assistant.DatabaseSource
+	if source := h.assistant.currentSource(ctx); source != nil && source.HasEmbedder() {
+		sources = append(sources, source)
+	}
+	for _, source := range h.mcpRecall.all() {
+		if source.HasEmbedder() {
+			sources = append(sources, source)
+		}
+	}
+	if len(sources) == 0 {
 		return jobs.Skip("no_embedder")
 	}
-	n, err := source.EmbedPending(ctx, 0, h.now())
-	if n > 0 {
-		h.log.Info("embedded recall chunks", "count", n)
+	var errs []error
+	for _, source := range sources {
+		n, err := source.EmbedPending(ctx, 0, h.now())
+		if n > 0 {
+			h.log.Info("embedded recall chunks", "count", n)
+		}
+		if err != nil {
+			errs = append(errs, err)
+		}
 	}
-	return err
+	return errors.Join(errs...)
 }
 
 func (h *Host) purgeText(ctx context.Context) error {
@@ -246,8 +261,8 @@ func (h *Host) watchDeletions(ctx context.Context) error {
 	}
 	h.watchCursor.Store(cursor)
 	var errs []error
-	if deleted && h.recallIndex != nil {
-		if _, err := retrieval.NewCleaner(h.Store, h.recallIndex).ScrubDeleted(ctx, false); err != nil {
+	if deleted {
+		if _, err := h.scrubDeleted(ctx, false); err != nil {
 			errs = append(errs, jobs.Categorize("recall_scrub_failed", err))
 		}
 	}

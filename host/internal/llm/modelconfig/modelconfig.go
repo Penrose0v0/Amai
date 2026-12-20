@@ -1,5 +1,8 @@
 // Package modelconfig 是"用哪个模型"的配置，以及按配置与凭据构造 llm.Model 的工厂。
 //
+// 内置的本机模型（MLX 推理服务）已移除（docs/project-structure-plan.md §5）：配置里的 `local`、空值与未知取值一律是
+// 未配置。本机运行的模型经"外部模型服务"接入——OpenAI 兼容接口指向本机地址，API Key 可空，内容不离开本机。
+//
 // 对应 Sources/AmaiCloud/ConsolidationModelConfiguration.swift（配置结构与它的容错解码、apiKeyClient），
 // 以及 Sources/Amai/MemoryGenerationEngine.swift 里 MemoryGenerationEngineFactory.make 选模型的那一半。
 // 配置的 JSON 与 Swift 的相同（`config.json` 的 `consolidationModel` 字段、`assistant.agent.source`）。
@@ -20,10 +23,10 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/Penrose0v0/Amai/host/internal/domain"
 	"github.com/Penrose0v0/Amai/host/internal/llm"
 	"github.com/Penrose0v0/Amai/host/internal/llm/anthropic"
 	"github.com/Penrose0v0/Amai/host/internal/llm/chatgptplan"
-	"github.com/Penrose0v0/Amai/host/internal/llm/inference"
 	"github.com/Penrose0v0/Amai/host/internal/llm/openaicompat"
 	"github.com/Penrose0v0/Amai/host/internal/secrets"
 )
@@ -32,9 +35,11 @@ import (
 type Mode string
 
 const (
-	// 本机模型（默认，不联网）：经推理服务调用。
-	ModeLocal Mode = "local"
-	// Anthropic / OpenAI 兼容接口的 API Key（ADR-0004）。
+	// 未配置（缺省）：没有选模型。记忆生成只写无模型的占位时间线，助手不可用。
+	// 旧配置里的 `local`（已移除的内置本机模型）读作它。
+	ModeUnconfigured Mode = ""
+	// Anthropic / OpenAI 兼容接口（ADR-0004）。OpenAI 兼容接口也用于外部模型服务（Ollama、llama.cpp 等）：
+	// base URL 不是缺省值时 API Key 可以不填。
 	ModeAPIKey Mode = "apiKey"
 	// ChatGPT 订阅额度，经 Sign in with ChatGPT（ADR-0005）。
 	ModeChatGPTPlan Mode = "chatgptPlan"
@@ -42,8 +47,29 @@ const (
 	ModeClaudeCode Mode = "claudeCode"
 )
 
-// IsCloud：除了本机模型都会把内容发出本机。
-func (m Mode) IsCloud() bool { return m != ModeLocal }
+// IsConfigured：选了模型来源。
+func (c Configuration) IsConfigured() bool { return c.Mode != ModeUnconfigured }
+
+// IsCloud 报告这个来源是否会把内容发出 Host 所在的机器：订阅与 Anthropic 一定会；OpenAI 兼容接口看 base URL
+// （domain.IsOnDeviceURL：回环地址是本机，其他地址——包括局域网——都是远程）；未配置不发送任何东西。
+func (c Configuration) IsCloud() bool {
+	switch c.Mode {
+	case ModeUnconfigured:
+		return false
+	case ModeAPIKey:
+		if c.Provider == ProviderOpenAI {
+			return !domain.IsOnDeviceURL(c.OpenAIConfig("").BaseURL)
+		}
+		return true
+	default:
+		return true
+	}
+}
+
+// usesCustomEndpoint：OpenAI 兼容接口指向缺省之外的地址（外部模型服务）。这时 API Key 可以不填。
+func (c Configuration) usesCustomEndpoint() bool {
+	return c.Mode == ModeAPIKey && c.Provider == ProviderOpenAI && c.OpenAIConfig("").BaseURL != openaicompat.DefaultBaseURL
+}
 
 // Provider 是 API Key 模式下的云端 Provider。对应 CloudProvider；取值也是凭据存储里 API Key 的条目名。
 type Provider string
@@ -83,7 +109,7 @@ type Configuration struct {
 // Default 对应 ConsolidationModelConfiguration.default。
 func Default() Configuration {
 	return Configuration{
-		Mode: ModeLocal, Provider: ProviderAnthropic,
+		Mode: ModeUnconfigured, Provider: ProviderAnthropic,
 		AnthropicModel: RecommendedAnthropicModel, AnthropicEffort: anthropic.DefaultEffort,
 		OpenAIBaseURL:          openaicompat.DefaultBaseURL,
 		ChatGPTReasoningEffort: RecommendedOpenAIReasoningEffort,
@@ -92,7 +118,8 @@ func Default() Configuration {
 }
 
 // UnmarshalJSON：缺字段补默认值，未知取值回退默认，避免一处写错导致整份配置失效。
-// 兼容 ADR-0004 的旧值：mode 为 `cloud` 时按 apiKey。对应 ConsolidationModelConfiguration.init(from:)。
+// 兼容 ADR-0004 的旧值：mode 为 `cloud` 时按 apiKey。对应 ConsolidationModelConfiguration.init(from:)；
+// 已移除的 `local` 与其他未知取值读作未配置。
 func (c *Configuration) UnmarshalJSON(data []byte) error {
 	var fields map[string]json.RawMessage
 	if err := json.Unmarshal(data, &fields); err != nil {
@@ -115,10 +142,10 @@ func (c *Configuration) UnmarshalJSON(data []byte) error {
 	}
 	if hasMode {
 		switch Mode(mode) {
-		case ModeLocal, ModeAPIKey, ModeChatGPTPlan, ModeClaudeCode:
+		case ModeAPIKey, ModeChatGPTPlan, ModeClaudeCode:
 			c.Mode = Mode(mode)
 		default:
-			c.Mode = ModeLocal
+			c.Mode = ModeUnconfigured
 			if mode == "cloud" {
 				c.Mode = ModeAPIKey
 			}
@@ -166,12 +193,6 @@ type Dependencies struct {
 	Secrets secrets.Store
 	// Host 里唯一的 ChatGPT 会话（见 chatgptplan.Session）。没有时 ChatGPT 订阅不可用。
 	ChatGPT *chatgptplan.Session
-	// 本地推理服务的客户端。没有时本机模型不可用。
-	Inference *inference.Client
-	// 本机模型的标签（不在 Configuration 里：它与别的本地功能共用，另存在配置的其他位置）。
-	LocalModelTag string
-	// 本机模型请求的优先级。记忆生成用 inference.PriorityBackground（用户在用助手时让路）；为空时是 interactive。
-	LocalPriority inference.Priority
 	// 云端客户端用的 HTTP 客户端与空闲超时；零值用各客户端的缺省。
 	HTTPClient  *http.Client
 	IdleTimeout time.Duration
@@ -191,7 +212,7 @@ func (c ClaudeCode) PrincipalName() string { return "claude-code:" + c.Model }
 
 // Selection 是按配置选出的模型来源：两个字段里恰好有一个非 nil。
 type Selection struct {
-	// 经 llm.Model 调用的来源（本机模型、API Key、ChatGPT 订阅）。**还没有包外发闸门。**
+	// 经 llm.Model 调用的来源（API Key / 外部模型服务、ChatGPT 订阅）。**还没有包外发闸门。**
 	Model llm.Model
 	// Claude 订阅：由执行器处理。
 	ClaudeCode *ClaudeCode
@@ -219,20 +240,23 @@ type Unavailable struct{ Reason string }
 
 func (e *Unavailable) Error() string { return "modelconfig: " + e.Reason }
 
+// ReasonNotConfigured 是未配置时 Unavailable 的说明。
+const ReasonNotConfigured = "not configured"
+
 // Select 按配置与凭据选出模型来源。对应 MemoryGenerationEngineFactory.make 的判断：
 //
-//	local        → 推理服务上的本机模型（模型是否已下载由服务在调用时判断）
-//	apiKey       → 凭据存储里有 Key 时，Anthropic 或 OpenAI 兼容的客户端
+//	未配置       → Unavailable（ReasonNotConfigured）
+//	apiKey       → 凭据存储里有 Key 时，Anthropic 或 OpenAI 兼容的客户端；OpenAI 兼容接口指向外部模型服务时 Key 可空
 //	chatgptPlan  → 选了模型时，ChatGPT 订阅的客户端（不检查是否已登录，调用时才报错——与 Swift 相同）
 //	claudeCode   → 由执行器处理的标记
 func Select(config Configuration, deps Dependencies) (Selection, error) {
 	switch config.Mode {
 	case ModeAPIKey:
-		if deps.Secrets == nil {
-			return Selection{}, &Unavailable{Reason: "no api key"}
+		key, ok := "", false
+		if deps.Secrets != nil {
+			key, ok = secrets.APIKey(deps.Secrets, string(config.Provider))
 		}
-		key, ok := secrets.APIKey(deps.Secrets, string(config.Provider))
-		if !ok {
+		if !ok && !config.usesCustomEndpoint() {
 			return Selection{}, &Unavailable{Reason: "no api key"}
 		}
 		if config.Provider == ProviderOpenAI {
@@ -257,56 +281,40 @@ func Select(config Configuration, deps Dependencies) (Selection, error) {
 	case ModeClaudeCode:
 		return Selection{ClaudeCode: &ClaudeCode{Model: trim(config.ClaudeCodeModel), Path: config.ClaudeCodePath}}, nil
 	default:
-		if deps.Inference == nil {
-			return Selection{}, &Unavailable{Reason: "no inference service"}
-		}
-		if deps.LocalModelTag == "" {
-			return Selection{}, &Unavailable{Reason: "no local model"}
-		}
-		return Selection{Model: inference.NewModel(deps.Inference, deps.LocalModelTag, deps.LocalPriority)}, nil
+		return Selection{}, &Unavailable{Reason: ReasonNotConfigured}
 	}
 }
 
-// DefaultLocalModelTag 对应 LocalInferenceBackend.defaultModelTag（助手选择里缺 localModelTag 时的取值）。
-const DefaultLocalModelTag = "mlx-community/gemma-4-e4b-it-4bit"
-
 // AssistantChoice 是助手模型的选择。对应 Swift 的 AssistantModelChoice（JSON 相同：`config.json` 的 `assistant.agent`）：
-// 云端来源直接复用记忆模型的配置结构，API Key 与登录状态也与记忆模型共用；来源是本机模型时用 LocalModelTag。
+// 复用记忆模型的配置结构，API Key 与登录状态也与记忆模型共用。旧数据里的 `localModelTag`（已移除的本机模型）读时忽略。
 type AssistantChoice struct {
-	Source        Configuration `json:"source"`
-	LocalModelTag string        `json:"localModelTag"`
+	Source Configuration `json:"source"`
 }
 
-// UnmarshalJSON：缺 source 时用 Default()，缺 localModelTag 时用 DefaultLocalModelTag（与 Swift 的容错解码相同）。
+// UnmarshalJSON：缺 source 或解不出来时用 Default()（与 Swift 的容错解码相同）。
 func (c *AssistantChoice) UnmarshalJSON(data []byte) error {
 	var fields map[string]json.RawMessage
 	if err := json.Unmarshal(data, &fields); err != nil {
 		return err
 	}
-	*c = AssistantChoice{Source: Default(), LocalModelTag: DefaultLocalModelTag}
+	*c = AssistantChoice{Source: Default()}
 	if raw, ok := fields["source"]; ok && string(raw) != "null" {
 		if err := json.Unmarshal(raw, &c.Source); err != nil {
 			c.Source = Default()
 		}
 	}
-	if raw, ok := fields["localModelTag"]; ok && string(raw) != "null" {
-		var tag string
-		if json.Unmarshal(raw, &tag) == nil {
-			c.LocalModelTag = tag
-		}
-	}
 	return nil
 }
 
-// ParseAssistantChoice 解析设置里的助手模型选择。为空、`null` 或解不出来时返回 false（还没有选）——
-// 与 Swift 的 `agent = try? decodeIfPresent(...)` 相同。
+// ParseAssistantChoice 解析设置里的助手模型选择。为空、`null`、解不出来或来源未配置（包括旧数据里已移除的本机模型）时
+// 返回 false（还没有选）——与 Swift 的 `agent = try? decodeIfPresent(...)` 相同。
 func ParseAssistantChoice(raw json.RawMessage) (AssistantChoice, bool) {
 	trimmed := strings.TrimSpace(string(raw))
 	if trimmed == "" || trimmed == "null" {
 		return AssistantChoice{}, false
 	}
 	var choice AssistantChoice
-	if err := json.Unmarshal(raw, &choice); err != nil {
+	if err := json.Unmarshal(raw, &choice); err != nil || !choice.Source.IsConfigured() {
 		return AssistantChoice{}, false
 	}
 	return choice, true

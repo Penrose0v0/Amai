@@ -87,7 +87,7 @@ func TestAdoption_ImportsSettingsAndSecretsSoGenerationAndAssistantWork(t *testi
 	}
 	// 不用假模型时按设置真实地选（只构造客户端，不联网）：没有 Key 选不出来。
 	realDeps := func() assistantModelDeps {
-		deps := host.assistant.modelDeps(snap.Settings)
+		deps := host.assistant.modelDeps()
 		deps.testModel = nil
 		return deps
 	}
@@ -115,7 +115,7 @@ func TestAdoption_ImportsSettingsAndSecretsSoGenerationAndAssistantWork(t *testi
 		t.Fatalf("assistant after the import: %v", err)
 	}
 	// 测试构建的假模型：导入的助手选择通过了"选了模型、确认过云端"的检查之后才用它，回答一轮。
-	chosen, err := selectAssistantModel(ctxBg, snap.Settings, host.assistant.modelDeps(snap.Settings))
+	chosen, err := selectAssistantModel(ctxBg, snap.Settings, host.assistant.modelDeps())
 	if err != nil || chosen == nil {
 		t.Fatalf("assistant with the fake model: %v", err)
 	}

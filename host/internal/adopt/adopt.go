@@ -254,8 +254,8 @@ func Run(ctx context.Context, opts Options) (Report, error) {
 				r.log.Warn("legacy (v0.2.x) data found and no database; refusing", "memory_files", legacy.MemoryFiles, "extracted_days", legacy.ExtractedDays)
 				return report, fmt.Errorf("%w (%d memory files, %d extracted days)", ErrLegacyData, legacy.MemoryFiles, legacy.ExtractedDays)
 			}
-			// 新建数据库并写入设置：与接管时同一套导入（config.json 有就读它，没有就是 Swift 的缺省值——本机模型标签、
-			// 记忆目录作为导出目录等）。否则全新安装的 Host 设置表是空的，本机模型标签为空、不往记忆目录导出。
+			// 新建数据库并写入设置：与接管时同一套导入（config.json 有就读它，没有就是缺省值——
+			// 记忆目录作为导出目录等）。否则全新安装的 Host 设置表是空的，不往记忆目录导出。
 			if err := os.MkdirAll(opts.DataDir, 0o700); err != nil {
 				return report, err
 			}

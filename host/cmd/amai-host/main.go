@@ -170,10 +170,8 @@ func runServe(args []string, stderr io.Writer, getenv func(string) string) int {
 	}
 	logger := slog.New(slog.NewJSONHandler(stderr, &slog.HandlerOptions{Level: cfg.logLevel}))
 
-	inferenceCfg, err := inferenceConfig(cfg)
-	if err != nil {
-		fmt.Fprintf(stderr, "amai-host: 启动配置读不出来，拒绝启动：%v\n", err)
-		return 2
+	if cfg.ignoredInference {
+		logger.Warn("the built-in inference service was removed; the inference settings are ignored")
 	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -181,7 +179,7 @@ func runServe(args []string, stderr io.Writer, getenv func(string) string) int {
 	config := app.Config{
 		DataDir: cfg.dataDir, SocketPath: cfg.socket, TCPAddr: cfg.listen, AdvertisedAddresses: cfg.advertise,
 		AdoptSwiftDatabase: cfg.adoptSwift, Adoption: adoption, Logger: logger,
-		Secrets: openSecrets(cfg, logger), Inference: inferenceCfg, MCPListen: cfg.mcpListen,
+		Secrets: openSecrets(cfg, logger), MCPListen: cfg.mcpListen,
 		Backup: app.BackupConfig{
 			Dir: cfg.backupDir, DefaultEnabled: cfg.backupDirExplicit, Keep: cfg.backupKeep, Interval: cfg.backupInterval,
 			AfterErase: cfg.backupAfterErase,

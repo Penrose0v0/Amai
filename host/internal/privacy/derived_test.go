@@ -202,7 +202,7 @@ func TestDerived_AFailedOrUnauthorizedClassificationKeepsLegacyMemoriesUnclassif
 		t.Fatalf("failed = %+v", failed)
 	}
 	// 没有分类器。
-	none := NewService(database, derived, func(context.Context) Availability { return Unavailable(ReasonNoLocalClassifier) }, testOptions())
+	none := NewService(database, derived, func(context.Context) Availability { return Unavailable(ReasonNotConfigured) }, testOptions())
 	defer none.Close()
 	if unavailable := none.ClassifyDerived(background, []DerivedTarget{legacyMemory}, "downstream:t", ""); unavailable.Outcome != OutcomeUnavailable || unavailable.Remaining != 1 {
 		t.Fatalf("unavailable = %+v", unavailable)
@@ -323,19 +323,11 @@ func TestFactory_TheClassifierFollowsTheMemoryModel(t *testing.T) {
 	plan := llmtest.New(llmtest.Turns(), llmtest.WithIdentifier("chatgpt-plan:gpt-6.2-sol"), llmtest.OffDevice())
 	home := t.TempDir()
 
-	// 本机模式不自动分类：没有合格的本地分类器。
-	for _, context := range []FactoryContext{{}, {LocalClassifier: func() Classifier { return nil }}} {
-		if got := MakeClassifier(EngineConfiguration{Mode: EngineLocal}, context); got.Classifier != nil || got.Reason != "no qualified local classifier" {
-			t.Fatalf("local = %+v", got)
+	// 未配置（以及认不出来的取值，含已移除的 `local`）：没有分类器。
+	for _, mode := range []EngineMode{EngineUnconfigured, "local", "something-else"} {
+		if got := MakeClassifier(EngineConfiguration{Mode: mode}, FactoryContext{}); got.Classifier != nil || got.Reason != "not configured" {
+			t.Fatalf("%q = %+v", mode, got)
 		}
-	}
-	// 认不出来的取值按本机处理。
-	if got := MakeClassifier(EngineConfiguration{Mode: "something-else"}, FactoryContext{}); got.Reason != ReasonNoLocalClassifier {
-		t.Fatalf("unknown mode = %+v", got)
-	}
-	local := newFake(domain.Personal)
-	if got := MakeClassifier(EngineConfiguration{}, FactoryContext{LocalClassifier: func() Classifier { return local }}); got.Classifier != Classifier(local) || got.PrincipalName != "" {
-		t.Fatalf("local with a classifier = %+v", got)
 	}
 
 	// API Key：没有 Key 时不可用；有时是按顺序输出的直接四分类，主体名是模型标识。
@@ -353,6 +345,12 @@ func TestFactory_TheClassifierFollowsTheMemoryModel(t *testing.T) {
 	// 模型包在外发闸门里：发出去之前再做一次凭据替换。
 	if _, gated := ordered.Model.(*llm.GatedModel); !gated {
 		t.Fatalf("the cloud model is not gated: %T", ordered.Model)
+	}
+	// 指向本机的外部模型服务（回环地址）：同样分类，访问主体是本机，不需要授权。
+	onDevice := llmtest.New(llmtest.Turns(), llmtest.WithIdentifier("openai:qwen3.5"))
+	got = MakeClassifier(EngineConfiguration{Mode: EngineAPIKey}, FactoryContext{APIKeyModel: func() llm.Model { return onDevice }})
+	if got.Classifier == nil || got.PrincipalName != "" {
+		t.Fatalf("on-device service = %+v", got)
 	}
 
 	// ChatGPT 订阅：没有会话、或没有选模型时不可用。
