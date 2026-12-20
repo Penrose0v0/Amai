@@ -1,5 +1,12 @@
 # Amai 跨设备架构重构：代码审计、技术调研与架构设计报告
 
+> **2026-12-21 补记**：本文是 Host–Client 重构的记录，保留当时的名称、路径与状态，不再随实现更新。之后的变化：
+> Host / Client 改称 Hub / Node（ADR-0022）；仓库整理为 `src/{hub,node,agent,proto}`（`host/` → `src/hub`，根目录的 Swift 包 → `src/node/macos`，
+> `spec/` 拆到 `src/hub/testdata/spec` 与 `src/proto/conformance`），二进制 `amai-host` → `amai-hub`，Swift target `AmaiHost*` → `AmaiHub*`；
+> 内置推理（`amai-inference`、MLX，文中 §8 的"本地推理服务"）与 Swift 后端（文中的进程内路径、开关 `hostReadPath`）已删除（ADR-0023、
+> [project-structure-plan.md](project-structure-plan.md)）。现状以 [architecture.md](architecture.md) 为准。
+> 日常实例 2026-12-19 切换到 `c486d87` 的 Hub 模式，见 [switch-to-host.md](switch-to-host.md)。
+
 > 状态：**阶段 0–5 已在分支 `refactor/host-client` 上完成，等待最终验收**（2026-12-16）。日常实例的正式切换、合并 `main` 与发布在验收之后进行，尚未执行。验收报告见 [audits/2026-12-16-host-client-acceptance.md](audits/2026-12-16-host-client-acceptance.md)。
 > 架构方向已由用户确认并记入 ADR-0019、0020、0021；§0 列出已确认的决定与仍待确认的事项，**§0 与正文不一致时以 §0 与 ADR 为准**。§1–§7 是阶段 0 的审计与设计（写于 2026-12-15），实际实现以 §8.3 各阶段的进度段、§8.7、§8.8 为准。
 > 审计基于 `main` 分支 `46af608`（v0.3.0 之后的 Benchmark 重构）。本次工作只读：没有修改业务代码、数据库、Benchmark 基线与评价标准，没有构建、运行、提交或部署。

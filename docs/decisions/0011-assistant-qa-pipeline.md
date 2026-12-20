@@ -169,3 +169,8 @@ system（固定） → 历史（只追加） → <context> 屏幕上下文 → <
 - `AmaiPerception`：屏幕文字按画面哈希复用上次的 OCR 结果。
 - 设置「助手」页增加语义检索模型的下载。
 - 文档：`architecture.md`、`memory.md`、`roadmap.md`、`release.md` 同步更新。
+
+## 部分被取代（2026-12-20）
+
+ADR-0023：向量不再由进程内的 `MLXTextEmbedder` 计算，改为 Hub 调用外部 OpenAI 兼容的 `/v1/embeddings`；没有配置向量服务时只用关键词检索。
+检索流程（切块、关键词、融合）由 Hub 实现，内置助手与 MCP 共用。正文保留作记录。

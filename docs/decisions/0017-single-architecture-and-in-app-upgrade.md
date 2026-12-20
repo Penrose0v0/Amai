@@ -53,3 +53,7 @@
 - 应用不再链接 `AmaiExtraction` 与 `AmaiMemoryEval`；旧的时间线视图、Markdown 浏览窗口、手动维护入口与相关启动参数删除。
 - 首次使用引导按新架构重写（权限增加可选的辅助功能；去掉"屏幕理解模型"一步）。
 - 文档：`architecture.md`、`memory.md`、`product.md`、`release.md`、`mcp.md` 与 README 按本 ADR 更新。
+
+## 修订（2026-12-20）
+
+ADR-0022：v0.3.x 之后的版本删除了 Swift 的应用内迁移，v0.2.x 的用户要先升级到 v0.3.x；新版本遇到只有 v0.2 数据的安装时拒绝接管并说明原因，不动旧数据。
