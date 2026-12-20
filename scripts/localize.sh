@@ -32,7 +32,7 @@ swift build --scratch-path .build/loc ${SWIFT_FLAGS[@]+"${SWIFT_FLAGS[@]}"} \
 FILES=()
 while IFS= read -r f; do FILES+=("$f"); done < <(
     grep -l -E '"source" *: *"[^"]*/Sources/(Amai|AmaiMemoryUI|AmaiMemory|AmaiCloud|AmaiExtraction|AmaiInference|AmaiPerception)/' "${OUT}"/*.stringsdata \
-        | grep -v -E 'MemoryEvalCommand|MemoryPreviewTour|MainWindowTour|PreviewDatabaseSeed|PreviewTimeline'
+        | grep -v -E 'MemoryEvalCommand|MemoryPreviewTour|MainWindowTour|PreviewSeed|PreviewData|PreviewFixture|PreviewTimeline'
 )
 
 if [ ! -f "${CATALOG}" ]; then

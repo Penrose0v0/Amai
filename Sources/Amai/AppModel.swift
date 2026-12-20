@@ -95,8 +95,6 @@ final class AppModel {
     private let coordinator: PerceptionCoordinator?
     /// 原始缓冲的读取：事后识别在用。
     private let reader: (any PerceptionReading)?
-    /// 隔离预览自己的库（合成数据）。正式运行时为 nil：主数据库归 Hub。
-    let observationStore: AmaiDatabase?
     /// 事后识别：省电或识别积压时推迟的窗口文字，等允许做重活时从原始缓冲补上。
     private let deferredRecognizer: DeferredRecognizer?
     /// 采集经封装 → 发件箱 → `IngestService` 交给 Hub；等待事后识别的任务也在发件箱里。
@@ -119,25 +117,27 @@ final class AppModel {
 
     /// 开发用的隔离预览模式（`--memory-preview <目录>`）：只打开主窗口浏览合成数据。
     let isMemoryPreview: Bool
+    /// 隔离预览的数据：只在内存里，每次启动重新生成，修改不保留（`PreviewFixture`）。预览模式之外为 nil。
+    let previewFixture: PreviewFixture?
     /// 隔离预览正在准备合成数据；准备好之前主窗口只显示进度。
     private(set) var isPreparingPreview = false
 
     /// 初始化时提前结束的情况（不是错误）。
     private enum Startup: Error { case preview }
 
-    /// 隔离预览：第一次在这个目录里打开时写入合成数据。同一个目录再次打开时沿用上次的内容（包括在预览里做的修改）。
-    private func preparePreviewDatabase(_ database: AmaiDatabase) async {
+    /// 隔离预览：生成合成数据（`PreviewSeed`）交给 `previewFixture`。每次启动都重新生成，上次在预览里做的修改不保留。
+    private func preparePreview(_ fixture: PreviewFixture) async {
         defer { isPreparingPreview = false }
+        let language = Locale.preferredLanguages.first.flatMap(MemoryLanguage.init(languageTag:)) ?? .default
+        // `--preview-scale empty|large`：空状态与数据很多时的排版。
+        let args = CommandLine.arguments
+        let scale = args.firstIndex(of: "--preview-scale").flatMap { $0 + 1 < args.count ? PreviewSeed.Scale(rawValue: args[$0 + 1]) : nil }
         do {
-            guard try database.memoryTruthSwitchedAt() == nil else { return }
-            let language = Locale.preferredLanguages.first.flatMap(MemoryLanguage.init(languageTag:)) ?? .default
-            // `--preview-scale empty|large`：空库与数据很多时的排版。
-            let args = CommandLine.arguments
-            let scale = args.firstIndex(of: "--preview-scale").flatMap { $0 + 1 < args.count ? PreviewDatabaseSeed.Scale(rawValue: args[$0 + 1]) : nil }
-            try await PreviewDatabaseSeed.populate(
-                database, language: PreviewDatabaseSeed.Language(rawValue: language.rawValue) ?? .zhHans, scale: scale ?? .normal
-            )
-            try await database.markMemoryTruthDatabase()
+            // 要画几十张示意图：不在主线程上做。
+            let data = try await Task.detached(priority: .userInitiated) {
+                try PreviewSeed.make(language: PreviewSeed.Language(rawValue: language.rawValue) ?? .zhHans, scale: scale ?? .normal)
+            }.value
+            await fixture.replace(with: data)
         } catch {
             AmaiLog.logger("app").error("preview seed failed: \(String(describing: error), privacy: .public)")
         }
@@ -161,7 +161,6 @@ final class AppModel {
         var paths: AmaiPaths?
         var coordinator: PerceptionCoordinator?
         var reader: SpoolReader?
-        var observationStore: AmaiDatabase?
         var deferredRecognizer: DeferredRecognizer?
         var hostIngest: HostIngestPipeline?
         // 能否做重活（省电档时不做）。初始化失败或预览时为 nil。
@@ -183,8 +182,7 @@ final class AppModel {
                 try resolved.ensureDirectories()
                 paths = resolved
                 config.memory = MemoryConfiguration(root: preview.appendingPathComponent("memory", isDirectory: true).path)
-                // 主窗口读合成数据：预览目录里建一个独立的库，稍后写入（`PreviewDatabaseSeed`）。
-                observationStore = try AmaiDatabase(directory: resolved.store)
+                // 不打开任何数据库：主窗口读内存里的合成数据（`previewFixture`，稍后生成）。
                 throw Startup.preview
             }
             let resolved = try AmaiPaths.standard()
@@ -252,7 +250,6 @@ final class AppModel {
         self.upgradePaths = upgradePaths
         self.coordinator = coordinator
         self.reader = reader
-        self.observationStore = observationStore
         self.deferredRecognizer = deferredRecognizer
         self.hostIngest = hostIngest
         self.configuration = config
@@ -260,10 +257,11 @@ final class AppModel {
         self.configWarning = configWarning
         self.startupError = startupError
         self.isMemoryPreview = preview != nil
+        self.previewFixture = preview == nil ? nil : PreviewFixture()
         self.hostReadPath = hostReadPath
         self.hostImagePolicy = hostImagePolicy
         self.hostDataDirectory = hostSetting?.dataDirectory
-        self.isPreparingPreview = preview != nil && observationStore != nil
+        self.isPreparingPreview = preview != nil
         // 引导只在服务就绪时出现。
         self.showsOnboarding = preview == nil
             ? startupError == nil && Self.needsOnboarding()
@@ -272,8 +270,8 @@ final class AppModel {
         if let deferredRecognizer {
             Task { await deferredRecognizer.start() }
         }
-        if preview != nil, let observationStore {
-            Task { await self.preparePreviewDatabase(observationStore) }
+        if let previewFixture {
+            Task { await self.preparePreview(previewFixture) }
         }
         // 先恢复异常退出残留的分段，再恢复采集，避免新分段被误当成残留处理。
         // 批次的下游是发件箱；画面总是随批次交来（只在内存里），保存与否由发件箱按 Hub 的 `stores_images` 每批现定。
@@ -1164,19 +1162,9 @@ final class AppModel {
             }
             return ObservationBrowserModel(env: env)
         }
-        // 隔离预览：合成数据的库。
-        guard let database = observationStore else { return nil }
-        var env = ObservationBrowserEnvironment.database(database)
-        env.erase = { from, to in try await database.erase(from: from, to: to).report }
-        env.derivedImpact = { from, to in
-            let preview = try await database.previewErase(from: from, to: to, as: .owner)
-            return ObservationEraseImpact(
-                removed: (preview.deletedActivities + preview.deletedMemories).map(\.text),
-                retained: (preview.retainedActivities + preview.retainedMemories).map(\.text),
-                removedPeople: preview.deletedPeople.map(\.text)
-            )
-        }
-        return ObservationBrowserModel(env: env)
+        // 隔离预览：内存里的合成数据。
+        guard let previewFixture else { return nil }
+        return ObservationBrowserModel(env: previewFixture.observationBrowserEnvironment())
     }()
 
     @ObservationIgnored private(set) lazy var memoryManagementEnvironment: MemoryManagementEnvironment? = {
@@ -1189,12 +1177,10 @@ final class AppModel {
             env.people?.identify = { [weak self] in await self?.identifyPeople() }
             return env
         }
-        // 隔离预览：合成数据的库，"识别人物"是一个不调用模型的替身。
-        guard let database = observationStore else { return nil }
-        var env = MemoryManagementEnvironment.database(
-            database, isPreview: false, markdownLanguage: memoryLanguage,
-            reservedExportDirectories: [memoryRoot],
-            openEvidence: { [weak self] destination in self?.openEvidence(destination) }
+        // 隔离预览：内存里的合成数据，"识别人物"是一个不调用模型的替身。
+        guard let previewFixture else { return nil }
+        var env = previewFixture.memoryManagementEnvironment(
+            reservedExportDirectories: [memoryRoot], openEvidence: { [weak self] destination in self?.openEvidence(destination) }
         )
         env.recordingStatus = { [weak self] in await self?.recordingStatus() }
         env.people?.identify = Self.previewIdentify()
@@ -1232,20 +1218,26 @@ final class AppModel {
                 hostReadPath, memoryEngine: { [weak self] in await self?.hostMemoryEngineKind() }, mcpTokens: tokens
             ))
         }
-        // 隔离预览：合成数据的库，设置不保存。
+        // 隔离预览：内存里的合成数据；保留期限等显示缺省配置，不能修改。
+        let observations = configuration.observations
         let noSave: @Sendable (Int?) async throws -> Void = { _ in throw CocoaError(.fileWriteNoPermission) }
         let noSaveImages: @Sendable (Bool) async throws -> Void = { _ in throw CocoaError(.fileWriteNoPermission) }
-        guard let database = observationStore else {
+        let retention = observations.textRetentionDays, images = observations.cloudEngineImages
+        guard let previewFixture else {
             return PrivacySettingsModel(env: .unavailable(
-                .unusable, loadTextRetentionDays: { nil }, saveTextRetentionDays: noSave,
-                memoryEngine: { nil }, loadCloudEngineImages: { false }, saveCloudEngineImages: noSaveImages
+                .unusable, loadTextRetentionDays: { retention }, saveTextRetentionDays: noSave,
+                memoryEngine: { nil }, loadCloudEngineImages: { images }, saveCloudEngineImages: noSaveImages
             ))
         }
-        return PrivacySettingsModel(env: .database(
-            database, loadTextRetentionDays: { nil }, saveTextRetentionDays: noSave,
+        var env = previewFixture.privacySettingsEnvironment(
+            loadTextRetentionDays: { retention }, saveTextRetentionDays: noSave,
             memoryEngine: { .cloud(name: ConsolidationModelConfiguration.Mode.apiKey.title) },
-            loadCloudEngineImages: { false }, saveCloudEngineImages: noSaveImages
-        ))
+            loadCloudEngineImages: { images }, saveCloudEngineImages: noSaveImages
+        )
+        let imageRetention: PrivacySettingsEnvironment.ImageRetention =
+            !observations.storesImages ? .notStored : observations.imageRetentionDays.map { .days($0) } ?? .forever
+        env.imageRetention = { imageRetention }
+        return PrivacySettingsModel(env: env)
     }()
 
     /// Hub 的记忆生成引擎：名称用来源的标题，不显示 Hub 的主体名。
@@ -1386,8 +1378,8 @@ final class AppModel {
             lastObservationScan = Date()
             if let hostReadPath {
                 observationStatistics = try? await hostReadPath.statistics()
-            } else if let observationStore {
-                observationStatistics = try? await observationStore.statistics()
+            } else if let previewFixture {
+                observationStatistics = await previewFixture.statistics()
             }
         }
     }

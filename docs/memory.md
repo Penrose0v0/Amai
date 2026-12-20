@@ -130,9 +130,9 @@ daily 时间线使用行尾 `seg:` / `conf:` / `src:` 注释（见 3.3）。
 
 **主窗口中的记忆**：「记忆」页直接读主数据库（`MemoryPageView` / `MemoryPageModel`），不渲染 Markdown 文件。顶部是分类（综合 / 工作 / 社交 / 目标 / 健康 / 财务，默认综合），各分类的排版见 [architecture.md](architecture.md) §2.4；点一条记忆在右侧打开详情：来源日期、结构化字段、由来、隐私等级（可调整）、是否受你的保护、证据（可跳到对应的活动或屏幕记录）与历史版本，以及新建、编辑、确认、撤下、删除。升级时导入的手写笔记（系统区块之外的内容）显示在分类的最上面，目前只读。搜索总是检索所有分类，结果按分类分组。
 
-**Markdown 上的只读接口**（`AmaiMemory`）：`MemoryLibrary`（按分区读文档与系统条目、读 daily）与建立在它之上的 `MemoryAPI`（`search` / `timeline` / `memory`，每个调用先经过 `MemoryAccess` 的分区授权，ADR-0008）。应用运行时不靠它们读记忆；它们用在：升级迁移之前的 `amai-mcp`（数据库里还没有真相标记时读 Markdown，见 `docs/mcp.md`）、隔离预览里的助手检查、问答评测（`docs/qa-eval.md`）与 iOS 原型。
+**Markdown 上的只读接口**（`AmaiMemory`）：`MemoryLibrary`（按分区读文档与系统条目、读 daily）与建立在它之上的 `MemoryAPI`（`search` / `timeline` / `memory`，每个调用先经过 `MemoryAccess` 的分区授权，ADR-0008）。应用运行时不靠它们读记忆；它们用在：升级迁移之前的 `amai-mcp`（数据库里还没有真相标记时读 Markdown，见 `docs/mcp.md`）、问答评测（`docs/qa-eval.md`）与 iOS 原型。
 
-开发时可用 `./scripts/memory-preview.sh` 以隔离预览模式打开主窗口：在新的临时目录里建一个独立的主数据库并写入合成数据（`PreviewDatabaseSeed`），不读写真实记忆、配置与钥匙串，不启动采集、记忆生成或任何模型调用，也不影响正在运行的 Amai。`samples/memory-preview/` 仍复制进预览目录，供助手检查（`--assistant-check`）使用。
+开发时可用 `./scripts/memory-preview.sh` 以隔离预览模式打开主窗口：读内存里的合成数据（`PreviewFixture`，启动时由 `PreviewSeed` 生成），不打开任何数据库，不读写真实记忆、配置与钥匙串，不启动采集、记忆生成或任何模型调用，也不影响正在运行的 Amai。预览里的修改只在这次启动里有效，退出后不保留。
 
 ### 3.6 旧布局迁移（Schema v1）
 
@@ -262,7 +262,6 @@ MemoryWriter（每次写入单独校验）──▶ 主数据库：活动记录 
 - 时间线直接按天读活动与当天的笔记（日终摘要、用户手写），包括空闲 / 离开的时段。
 - 屏幕文字：按问题里的检索词找感知数据，只保留摘录命中至少两个检索词的，最多 3 段，作为优先级最低的一节。
 - 助手不借用引擎授权：它按自己的授权读取，云端助手只需要用户确认发送范围（`assistant.cloudAcknowledged`）。旧版为云端助手写下的引擎授权在启动时撤销。
-- 隔离预览里的助手检查（`--assistant-check`）仍读预览目录里的合成 Markdown 记忆（`MemoryAPI`）。
 
 ### 6.2 混合检索（2026-11-18 已实现）
 

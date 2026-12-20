@@ -335,7 +335,7 @@ enum MainWindowTour {
                 ("screen-04-withheld", "preview-withheld"), ("screen-05-app-switch", "preview-app-switch"),
                 ("screen-06-long", "preview-long-title"), ("screen-08-expired", "preview-expired"), ("screen-09-ax", "preview-ax"),
             ] {
-                guard let detail = try? await model.observationStore?.observation(id: id, as: .owner) else {
+                guard let detail = await model.previewFixture?.observation(id: id) else {
                     log.append("\(name)：合成数据里没有 \(id)")
                     continue
                 }
@@ -458,9 +458,9 @@ enum MainWindowTour {
 
             // 人物：打开、改别名、解除与重新关联、合并与撤销、新建、删除。
             await main.memory.show(category: "social")
-            let store = model.observationStore
+            let fixture = model.previewFixture
             func exists(_ memoryId: String) async -> Bool {
-                (try? await store?.memory(id: memoryId, as: .owner)) != nil
+                await fixture?.memory(id: memoryId) != nil
             }
             // 从别的分类的记忆详情打开人物页。
             await main.memory.show(category: "work")

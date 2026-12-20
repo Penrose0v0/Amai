@@ -2,12 +2,12 @@
 #
 # 用合成示例数据打开主窗口（隔离预览，开发用）。
 #
-# - 主窗口（活动 / 记忆 / 屏幕记录）读预览目录里一个独立的主数据库，启动时写入合成数据（PreviewDatabaseSeed）；
-#   合成数据的语言跟随界面语言（-AppleLanguages '(ja)'）；
-# - samples/memory-preview/（Markdown 记忆）仍复制进去，供助手检查（--assistant-check）使用；
-#   每次都是新的临时目录，预览中的修改不影响样本；
+# - 主窗口（活动 / 记忆 / 屏幕记录 / 人物）读内存里的合成数据（PreviewFixture，启动时由 PreviewSeed 生成），
+#   不打开任何数据库；合成数据的语言跟随界面语言（-AppleLanguages '(ja)'）；
+# - 在预览里做的修改（新建、编辑、删除、调整等级……）只在这次启动里有效，退出后不保留，下次启动又是同一份合成数据；
+# - 每次都用一个新的临时目录（走查的输出等放在里面）；
 # - 预览版打在 .build/preview/Amai.app，不替换、不退出正在运行的 Amai；
-# - 预览模式不读写真实记忆、配置与钥匙串，不启动采集、记忆生成或任何模型调用。
+# - 预览模式不读写真实记忆、配置与钥匙串，不连接 Host（不看开关 hostReadPath），不启动采集、记忆生成或任何模型调用。
 #
 # 用法：
 #   ./scripts/memory-preview.sh            # 已有预览版时直接启动
@@ -34,8 +34,6 @@ if [ "${REBUILD}" = 1 ] || [ ! -d "${APP}" ]; then
 fi
 
 DIR="$(mktemp -d -t amai-memory-preview)"
-mkdir -p "${DIR}/memory"
-cp -R samples/memory-preview/. "${DIR}/memory/"
 echo "→ 预览目录：${DIR}"
 
 open -n "${APP}" --args --memory-preview "${DIR}" ${EXTRA[@]+"${EXTRA[@]}"}

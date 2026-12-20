@@ -4,15 +4,16 @@ import CoreGraphics
 import CoreText
 import Foundation
 
-/// 隔离预览（--memory-preview）用的合成数据：往一个空的主数据库里写入一位虚构人物（东京的硕士生兼独立开发者，
+/// 隔离预览（--memory-preview）用的合成数据：生成一份内存里的 `PreviewData`，内容是一位虚构人物（东京的硕士生兼独立开发者，
 /// 在做笔记应用 Lumen、实验室官网与标注工具 Orbit）几天里的屏幕记录、活动、记忆与笔记。
+/// 写入经 `PreviewData` 的接口，规则与主数据库相同（去重、等级、证据、墓碑……），所以界面看到的和从前写进数据库的一样。
 ///
-/// **全部内容都是编出来的**：不读取任何真实数据，不接触真实的数据目录；"截图"是用 CoreGraphics 画的示意图。
+/// **全部内容都是编出来的**：不读取任何真实数据，不接触任何数据目录，不打开数据库；"截图"是用 CoreGraphics 画的示意图。
 /// 除了常规数据，还特意放进了界面需要处理的各种边界情况（重复画面、没有图像、图像未保存或已过期、超长标题、
 /// 用户改过的活动与记忆、撤下与合并的记忆、来源已删除的证据等），它们的标识以 `preview-` 开头、名字即含义。
 /// 人物（ADR-0016）也是编的：七份档案，其中有两位同名的人、一位有好几个别名的人、一位在好几个分类里都有记忆的人、
 /// 一条待确认的合并建议、一对已经合并的档案、一份用户自己建的与一份用户改过的；另外留了几条没有关联到人物的社交记忆。
-enum PreviewDatabaseSeed {
+enum PreviewSeed {
     enum Language: String, Sendable { case zhHans = "zh-Hans", en, ja }
 
     enum SeedError: Error, Equatable { case rejected(String) }
@@ -27,21 +28,20 @@ enum PreviewDatabaseSeed {
         case large
     }
 
-    /// 往一个空的主数据库里写入合成的感知数据、活动、记忆、笔记与来源关联。`now` 是"现在"，数据相对它往前排。
-    /// `now` 不应晚于真实时间：删除一个时刻（墓碑）只覆盖真实的过去。数据库需要开在目录上（图像要有地方放）。
-    static func populate(
-        _ database: AmaiDatabase, language: Language, scale: Scale = .normal, now: Date = Date(), calendar: Calendar = .current
-    ) async throws {
-        guard scale != .empty else { return }
-        var seeder = PreviewSeeder(database: database, language: language, clock: SeedClock(now: now, calendar: calendar))
-        try await seeder.writeObservations()
-        try await seeder.writeActivities()
-        try await seeder.writeNotes()
-        try await seeder.writeMemories()
-        try await seeder.writePeople()
-        if scale == .large { try await seeder.writeBulk() }
+    /// 生成合成的感知数据、活动、记忆、笔记、人物与来源关联。`now` 是"现在"，数据相对它往前排。
+    /// `now` 不应晚于真实时间：删除一个时刻（墓碑）只覆盖真实的过去。要画几十张示意图，不要在主线程上调用。
+    static func make(language: Language, scale: Scale = .normal, now: Date = Date(), calendar: Calendar = .current) throws -> PreviewData {
+        guard scale != .empty else { return PreviewData() }
+        var seeder = PreviewSeeder(data: PreviewData(), language: language, clock: SeedClock(now: now, calendar: calendar))
+        try seeder.writeObservations()
+        try seeder.writeActivities()
+        try seeder.writeNotes()
+        try seeder.writeMemories()
+        try seeder.writePeople()
+        if scale == .large { try seeder.writeBulk() }
         // 放在最后：删除会留下墓碑，之后与那一刻重叠的活动就写不进去了。
-        try await seeder.eraseOneMoment()
+        try seeder.eraseOneMoment()
+        return seeder.data
     }
 }
 
@@ -204,8 +204,8 @@ private struct SeedMemory {
 private struct PreviewSeeder {
     typealias Tri = (String, String, String)
 
-    let database: AmaiDatabase
-    let language: PreviewDatabaseSeed.Language
+    var data: PreviewData
+    let language: PreviewSeed.Language
     let clock: SeedClock
     var shots: [SeedShot] = []
     /// 活动与记忆的标识由存储层生成：按这里的名字记下，后面的关联与修改用它查。
@@ -239,28 +239,28 @@ private struct PreviewSeeder {
     func code(_ rows: [String]) -> [SeedLine] { code(.personal, rows) }
 
     func require(_ ids: [String: String], _ key: String) throws -> String {
-        guard let id = ids[key] else { throw PreviewDatabaseSeed.SeedError.rejected("unknown key \(key)") }
+        guard let id = ids[key] else { throw PreviewSeed.SeedError.rejected("unknown key \(key)") }
         return id
     }
 
     // MARK: 屏幕记录
 
-    mutating func writeObservations() async throws {
+    mutating func writeObservations() throws {
         planEarlierDays()
         planYesterday()
         planToday()
         // 按时间先后写入：内容块与图像的去重都以更早的那一条为准，和真实的采集顺序一致。
         shots.sort { $0.time < $1.time }
-        for (index, shot) in shots.enumerated() { try await write(shot, index: index) }
+        for (index, shot) in shots.enumerated() { try write(shot, index: index) }
         // 昨天下午暂停记录的那半小时：感知层只留下被跳过的采集，没有任何内容。
         for (index, minute) in [21, 35, 49].enumerated() {
-            _ = try await database.write(CaptureWrite(
+            _ = try data.write(CaptureWrite(
                 id: "capture-preview-paused-\(index + 1)", wallTime: clock.at(-1, 14, minute), monoTime: monoTime(clock.at(-1, 14, minute)),
                 triggerKind: "timer", skipReason: "userPaused", origin: "batch"
             ))
         }
         // 图像的保留期限：界线划在十天前，只有二十天前的那一张过期（文字仍在）。
-        _ = try await database.purgeImages(olderThan: clock.day(-10))
+        data.purgeImages(olderThan: clock.day(-10))
     }
 
     /// 记下一条屏幕记录。`count` 只取场景的前几行（同一个窗口在不同时刻写到、滚到了不同的位置）。
@@ -280,7 +280,7 @@ private struct PreviewSeeder {
         UInt64(max(0, time.timeIntervalSince(clock.day(-30))) * 1_000_000_000)
     }
 
-    private func write(_ shot: SeedShot, index: Int) async throws {
+    private mutating func write(_ shot: SeedShot, index: Int) throws {
         let scene = shot.scene
         let isAppSwitch = shot.scope == "app"
         let rendered = SeedScreen.render(scene.app, title: scene.title, lines: scene.lines.map(\.text), language: language)
@@ -305,32 +305,29 @@ private struct PreviewSeeder {
             axBlocks: shot.axBlocks.isEmpty ? nil : shot.axBlocks, axState: shot.axBlocks.isEmpty ? "none" : "fresh", axFocus: shot.axFocus
         )
         let triggers = ["timer", "typingPause", "windowFocus", "scrollStop", "click", "visualChange"]
-        let outcome = try await database.write(CaptureWrite(
+        let outcome = try data.write(CaptureWrite(
             id: "capture-\(shot.id)", wallTime: shot.time, monoTime: monoTime(shot.time),
             triggerKind: isAppSwitch ? "appSwitch" : triggers[index % triggers.count],
             idleSeconds: Double(index % 7) * 1.5, origin: "batch", observations: [observation], keyIdleSeconds: Double(index % 5) * 2.5
         ))
-        guard case .written = outcome else { throw PreviewDatabaseSeed.SeedError.rejected("capture \(shot.id): \(outcome)") }
+        guard case .written = outcome else { throw PreviewSeed.SeedError.rejected("capture \(shot.id): \(outcome)") }
 
         switch shot.image {
         case .none:
             break
         case .withheld(let reason):
-            _ = try await database.markImageWithheld(observationId: shot.id, reason: reason)
+            try data.markImageWithheld(observationId: shot.id, reason: reason)
         case .stored:
-            guard let image = rendered.image else { throw PreviewDatabaseSeed.SeedError.rejected("no image for \(shot.id)") }
-            // `alreadyRedacted` 是"这张图已经脱敏"的声明：这里的像素是上面自己画出来的示意图，没有任何真实画面。
-            switch try await database.attachImage(.alreadyRedacted(image, state: .noneNeeded, version: 1), to: shot.id) {
-            case .stored, .reused: break
-            case let other: throw PreviewDatabaseSeed.SeedError.rejected("image for \(shot.id): \(other)")
-            }
+            // 这里的像素是上面自己画出来的示意图，没有任何真实画面。
+            guard let image = rendered.image else { throw PreviewSeed.SeedError.rejected("no image for \(shot.id)") }
+            try data.attachImage(image, to: shot.id)
         }
     }
 
     // MARK: 活动
 
-    mutating func writeActivities() async throws {
-        for activity in twoDaysAgoActivities() + yesterdayActivities() + todayActivities() { try await write(activity) }
+    mutating func writeActivities() throws {
+        for activity in twoDaysAgoActivities() + yesterdayActivities() + todayActivities() { try write(activity) }
         // 用户事后改过的一条：标题与摘要换成自己的说法，从此受用户修改保护。
         if var edited = yesterdayActivities().first(where: { $0.key == "y-mail" }) {
             edited.title = t("回复佐藤教授关于论文初稿的意见", "Replying to Prof. Sato's comments on the draft", "論文ドラフトへの佐藤先生のコメントに返信")
@@ -339,7 +336,7 @@ private struct PreviewSeeder {
                 "He suggests two studies for the evaluation and aiming for UIST instead. Replied to confirm; I'll redo the schedule at the weekend.",
                 "評価を 2 つの実験に広げ、UIST を目指すよう勧められた。まず了承の返信を送り、スケジュールは週末に組み直す。"
             )
-            _ = try await database.upsertActivity(
+            _ = try data.upsertActivity(
                 write(of: edited, id: try require(activityIds, "y-mail")), by: .user, now: min(clock.at(-1, 21, 30), clock.now)
             )
         }
@@ -354,7 +351,7 @@ private struct PreviewSeeder {
         )
     }
 
-    private mutating func write(_ activity: SeedActivity) async throws {
+    private mutating func write(_ activity: SeedActivity) throws {
         var links: [LinkWrite] = []
         if activity.cites {
             // 证据是时间范围内有内容的屏幕记录：前三条是关键证据，其余只算覆盖范围；模型写的活动再引用其中两个内容块。
@@ -362,66 +359,66 @@ private struct PreviewSeeder {
             let isAgent = if case .agent = activity.author { true } else { false }
             links = inside.enumerated().map { LinkWrite(.observation($1.id), role: $0 < 3 || !isAgent ? .key : .coverage) }
             if isAgent, let first = inside.first {
-                links += try await blockIds(first.id).prefix(2).map { LinkWrite(.block($0)) }
+                links += try blockIds(first.id).prefix(2).map { LinkWrite(.block($0)) }
             }
         }
-        let outcome = try await database.upsertActivity(
+        let outcome = try data.upsertActivity(
             write(of: activity), links: links, by: activity.author, now: min(activity.end.addingTimeInterval(12 * 60), clock.now)
         )
-        guard let id = outcome.id else { throw PreviewDatabaseSeed.SeedError.rejected("activity \(activity.key): \(outcome)") }
+        guard let id = outcome.id else { throw PreviewSeed.SeedError.rejected("activity \(activity.key): \(outcome)") }
         activityIds[activity.key] = id
     }
 
-    func blockIds(_ observationId: String) async throws -> [Int64] {
-        guard let detail = try await database.observation(id: observationId, as: .owner) else {
-            throw PreviewDatabaseSeed.SeedError.rejected("observation \(observationId) is missing")
+    func blockIds(_ observationId: String) throws -> [Int64] {
+        guard let detail = data.observation(id: observationId) else {
+            throw PreviewSeed.SeedError.rejected("observation \(observationId) is missing")
         }
         return detail.blocks.map(\.id)
     }
 
     // MARK: 笔记
 
-    func writeNotes() async throws {
+    mutating func writeNotes() throws {
         let mine = PrivacyVerdict(level: .personal, basis: .user)
         let migrated = PrivacyVerdict(level: .personal, basis: .rule("migration"))
         let today = clock.dayString(clock.midnight), yesterday = clock.dayString(clock.day(-1)), earlier = clock.dayString(clock.day(-2))
 
         // 分区里的手写笔记（旧 Markdown 记忆里系统区块之外的内容）。
-        _ = try await database.createNote(scope: .category("general"), body: t(
+        _ = try data.createNote(scope: .category("general"), body: t(
             "## 关于我\n\n这一段是我自己写的，Amai 不会改动。\n\n- 硕士二年级，研究个人信息工具\n- 业余时间做独立应用 **Lumen**\n- 喜欢跑步、手冲咖啡和旧书店\n",
             "## About me\n\nI wrote this part myself; Amai leaves it alone.\n\n- Second-year master's student working on personal information tools\n- Building the indie app **Lumen** in my spare time\n- Fond of running, pour-over coffee and second-hand bookshops\n",
             "## 自分について\n\nここは自分で書いたメモで、Amai は変更しない。\n\n- 修士 2 年。個人情報ツールを研究している\n- 空いた時間に個人開発アプリ **Lumen** を作っている\n- ランニング、ハンドドリップのコーヒー、古書店が好き\n"
         ), privacy: mine, by: .user, now: clock.ago(18.4))
-        _ = try await database.createNote(scope: .category("work"), body: t(
+        _ = try data.createNote(scope: .category("work"), body: t(
             "每周五整理一次三个项目的进度。\n同步协议草案放在[设计文档](https://example.com/lumen/sync-protocol)。\n官网上线前要让佐藤教授过目。\n",
             "Review progress on all three projects every Friday.\nThe sync protocol draft lives in the [design doc](https://example.com/lumen/sync-protocol).\nProf. Sato has to see the lab site before it goes live.\n",
             "毎週金曜に 3 つのプロジェクトの進み具合を整理する。\n同期プロトコルの草案は[設計ドキュメント](https://example.com/lumen/sync-protocol)にある。\n研究室サイトは公開前に佐藤先生に見てもらう。\n"
         ), privacy: mine, by: .user, now: clock.ago(6.2))
 
         // 两天前与昨天：导入的日终摘要；今天还没有摘要。
-        _ = try await database.createNote(scope: .day(earlier), body: t(
+        _ = try data.createNote(scope: .day(earlier), body: t(
             "活跃 5 小时 10 分，10:00–16:30，午间有一段没有记录。\n\n上午给 Orbit 的批量标注脚本加上了去重，用第 3 批数据试跑后去掉了 14 条重复会话；随后在实验室频道里确认了标注进度，组会改到周四下午 3 点。下午在 Figma 里做 Lumen 编辑器的第三版改稿，又通读了 UIST 论文草稿的系统设计一节。\n\n- batch_label.py 支持去重\n- 同步状态改用不打断输入的小圆点提示\n- 周五 19:00 的聚餐已订位，四个人\n",
             "Active for 5 h 10 min between 10:00 and 16:30, with a stretch around midday that was not recorded.\n\nIn the morning Orbit's batch labelling script gained deduplication; a trial run on batch 3 removed 14 duplicate sessions. Labelling progress was then confirmed in the lab channel, and the lab meeting moved to Thursday at 3 pm. The afternoon went to the third pass on the Lumen editor redesign in Figma, followed by a read-through of the system design section of the UIST draft.\n\n- batch_label.py now removes duplicates\n- Sync status is shown as a small dot that never interrupts typing\n- Friday's dinner is booked for 19:00, table for four\n",
             "アクティブ 5 時間 10 分（10:00–16:30）。昼ごろに記録のない時間帯がある。\n\n午前は Orbit の一括ラベリングスクリプトに重複除去を追加し、第 3 バッチで試して重複した 14 件のセッションを取り除いた。続いて研究室チャンネルでラベリングの進み具合を確認し、ゼミは木曜 15 時からに変更になった。午後は Figma で Lumen エディタ画面の第 3 版を進め、UIST 論文ドラフトのシステム設計の節を通して読んだ。\n\n- batch_label.py が重複を取り除けるようになった\n- 同期状態は入力を妨げない小さな点で示す\n- 金曜 19:00 の食事会は 4 名で予約済み\n"
         ), privacy: migrated, by: .importedDigest, now: min(clock.at(-1, 0, 20), clock.now))
-        _ = try await database.createNote(scope: .day(yesterday), body: t(
+        _ = try data.createNote(scope: .day(yesterday), body: t(
             "活跃 9 小时 5 分，09:00–22:30，中午离开约一小时，下午暂停记录 30 分钟。\n\n上午集中在 Lumen 的离线同步：写完了同步队列的入队与合并逻辑，并找到冲突合并里用墙上时间比较时间戳的错误，改为比较混合逻辑时钟后 MergeTests 全部通过。下午读了 CRDT 的入门资料，对比 CloudKit 与自建同步服务，随后重写了实验室官网首页的布局。傍晚回复了佐藤教授关于论文初稿的意见。\n\n- 决定放弃 CloudKit，改用自建同步服务\n- 论文改投明年 4 月的 UIST\n- 官网成员列表改为从 members.json 生成\n- 晚上记录了本周的跑步并更新周计划\n",
             "Active for 9 h 5 min between 09:00 and 22:30, with about an hour away at midday and recording paused for 30 minutes in the afternoon.\n\nThe morning went to Lumen's offline sync: the enqueue and merge logic for the sync queue is written, and the merge bug turned out to be a wall-clock timestamp comparison — after switching to hybrid logical clocks every MergeTests case passed. The afternoon was spent reading an introduction to CRDTs, weighing CloudKit against a self-hosted sync service, and rebuilding the lab website's home page layout. In the early evening there was a reply to Prof. Sato's comments on the paper draft.\n\n- Decided to drop CloudKit for a self-hosted sync service\n- The paper will go to UIST next April\n- The member list on the lab site is now generated from members.json\n- Logged this week's runs and updated the weekly plan in the evening\n",
             "アクティブ 9 時間 5 分（09:00–22:30）。昼に 1 時間ほど離席し、午後は 30 分間記録を一時停止。\n\n午前は Lumen のオフライン同期に集中した。同期キューの追加処理とマージ処理を書き上げ、競合マージで壁時計の時刻を比較していた不具合を特定。ハイブリッド論理クロックの比較に直したところ、MergeTests はすべて通った。午後は CRDT の入門資料を読み、CloudKit と自前の同期サービスを比較したあと、研究室サイトのトップページのレイアウトを書き直した。夕方には、論文ドラフトへの佐藤先生のコメントに返信した。\n\n- CloudKit をやめ、自前の同期サービスに切り替えると決めた\n- 論文は来年 4 月の UIST に投稿する\n- サイトのメンバー一覧は members.json から生成するようにした\n- 夜は今週のランニングを記録し、週の予定を更新した\n"
         ), privacy: migrated, by: .importedDigest, now: min(clock.at(0, 0, 20), clock.now))
 
         // 用户写在某一天里的笔记：昨天两条（其中一条带一点 Markdown），今天一条。
-        _ = try await database.createNote(scope: .day(yesterday), body: t(
+        _ = try data.createNote(scope: .day(yesterday), body: t(
             "合并的 bug 终于找到了，是拿墙上时间比的。以后凡是排序都用逻辑时钟。\n",
             "Finally found the merge bug — it compared wall-clock time. From now on anything about ordering uses the logical clock.\n",
             "マージのバグをやっと突き止めた。壁時計の時刻を比べていたのが原因。今後、順序に関わるところはすべて論理クロックを使う。\n"
         ), privacy: mine, by: .user, now: clock.at(-1, 12, 5))
-        _ = try await database.createNote(scope: .day(yesterday), body: t(
+        _ = try data.createNote(scope: .day(yesterday), body: t(
             "**今天没做完的：**\n\n- 同步协议文档（答应了米娅，*周日前*）\n- 官网英文页面\n- 给健二回复仲裁规则\n\n晚上跑步 5 公里，状态不错。\n",
             "**Left over from today:**\n\n- Sync protocol doc (promised Mia, *by Sunday*)\n- English pages for the lab site\n- Reply to Kenji about the arbitration rule\n\nRan 5 km in the evening and felt good.\n",
             "**今日やり残したこと：**\n\n- 同期プロトコルの文書（ミアさんに約束、*日曜まで*）\n- 研究室サイトの英語ページ\n- 裁定ルールについて健二さんに返信\n\n夜は 5 km 走った。調子は悪くない。\n"
         ), privacy: mine, by: .user, now: clock.at(-1, 22, 40))
-        _ = try await database.createNote(scope: .day(today), body: t(
+        _ = try data.createNote(scope: .day(today), body: t(
             "下午把导出功能的几个想法记在备忘录里了，明天先做「每篇笔记一个文件夹」。\n周五聚餐记得把上次借的书带给小林。\n",
             "Jotted a few export ideas in Notes this afternoon; start with “one folder per note” tomorrow.\nRemember to bring Lin the book I borrowed to Friday's dinner.\n",
             "午後、書き出し機能のアイデアをいくつかメモに書いた。明日はまず「ノートごとに 1 フォルダ」から。\n金曜の食事会に、林さんから借りていた本を忘れずに持っていく。\n"
@@ -430,92 +427,92 @@ private struct PreviewSeeder {
 
     // MARK: 记忆
 
-    mutating func writeMemories() async throws {
-        for memory in try await memoryList() {
-            let created = try await database.createMemory(
+    mutating func writeMemories() throws {
+        for memory in try memoryList() {
+            let created = try data.createMemory(
                 MemoryWrite(
                     category: memory.category, section: memory.section, text: memory.text, attributes: memory.attributes,
                     sourceDays: memory.sourceDays, privacy: memory.privacy
                 ),
                 links: memory.evidence, by: memory.author, now: clock.ago(memory.age)
             )
-            guard !created.alreadyExisted else { throw PreviewDatabaseSeed.SeedError.rejected("duplicate memory text: \(memory.text)") }
+            guard !created.alreadyExisted else { throw PreviewSeed.SeedError.rejected("duplicate memory text: \(memory.text)") }
             if let key = memory.key { memoryIds[key] = created.id }
         }
-        try await reviseMemories()
+        try reviseMemories()
     }
 
     /// 创建之后发生的事：模型的改写、用户的确认与修改、撤下、合并。顺序有讲究——用户碰过的记忆模型就不能再改。
-    private func reviseMemories() async throws {
+    private mutating func reviseMemories() throws {
         func id(_ key: String) throws -> String { try require(memoryIds, key) }
-        func rewrite(_ key: String, _ text: Tri, age: Double, level: PrivacyLevel? = nil) async throws {
-            try await database.updateMemory(
+        func rewrite(_ key: String, _ text: Tri, age: Double, level: PrivacyLevel? = nil) throws {
+            try data.updateMemory(
                 id: try id(key), MemoryChange(text: t(text), floor: PrivacyFloor(level: level)), by: run(age), now: clock.ago(age)
             )
         }
 
         // 模型改写过的四条（其中一条两次）：留下历史版本，修改时间很近。
-        try await rewrite("status", (
+        try rewrite("status", (
             "这两周主要在做 Lumen 的离线同步", "The last two weeks have gone mostly to Lumen's offline sync", "この 2 週間は主に Lumen のオフライン同期を進めている"
         ), age: 4.3)
-        try await rewrite("status", (
+        try rewrite("status", (
             "这几周主要精力在 Lumen 的离线同步和 UIST 论文修改上，另外抽空推进官网改版与 Orbit 的标注",
             "Recent weeks have gone mostly to Lumen's offline sync and revising the UIST paper, with the lab website redesign and Orbit's labelling fitted in around them",
             "ここ数週間は Lumen のオフライン同期と UIST 論文の修正が中心で、合間に研究室サイトの改修と Orbit のラベリングを進めている"
         ), age: 0.11)
-        try await rewrite("sync-queue", (
+        try rewrite("sync-queue", (
             "正在实现离线同步队列，变更按混合逻辑时钟排序；入队与合并逻辑已经写完",
             "Building the offline sync queue, with changes ordered by a hybrid logical clock; the enqueue and merge logic is written",
             "オフライン同期キューを実装中。変更はハイブリッド論理クロックで順序づける。キューへの追加とマージの処理は書き終えた"
         ), age: 0.9)
-        try await rewrite("orbit-name", (
+        try rewrite("orbit-name", (
             "项目原名 Atlas，因为和别的项目重名，11 月初改名为 Orbit",
             "The project was called Atlas until early November, when it was renamed Orbit because the old name clashed with another project",
             "プロジェクトは当初 Atlas という名前だったが、ほかのプロジェクトと重なるため 11 月初めに Orbit に改名した"
         ), age: 2.2)
-        try await rewrite("sleep", (
+        try rewrite("sleep", (
             "最近经常凌晨 1 点后才睡，白天容易犯困",
             "Has often been going to bed after 1 am lately and feels drowsy during the day",
             "最近は午前 1 時過ぎに寝ることが多く、日中に眠くなりやすい"
         ), age: 0.6, level: .sensitive)
 
         // 用户确认过的两条。
-        try await database.confirmMemory(id: try id("morning-coding"), now: clock.ago(5.1))
-        try await database.confirmMemory(id: try id("site-deadline"), now: clock.ago(1.3))
+        try data.confirmMemory(id: try id("morning-coding"), now: clock.ago(5.1))
+        try data.confirmMemory(id: try id("site-deadline"), now: clock.ago(1.3))
 
         // 用户改过的三条：留下历史版本，并从此受用户修改保护。
-        try await database.updateMemory(id: try id("testflight"), MemoryChange(text: t(
+        try data.updateMemory(id: try id("testflight"), MemoryChange(text: t(
             "计划 12 月中旬发出 TestFlight 内测版", "Aiming to ship a TestFlight beta in mid-December", "12 月中旬に TestFlight のベータ版を出す予定"
         )), by: .user, now: clock.ago(1.6))
-        try await database.updateMemory(id: try id("no-phd"), MemoryChange(text: t(
+        try data.updateMemory(id: try id("no-phd"), MemoryChange(text: t(
             "经过考虑，决定不读博士，毕业后直接工作",
             "After thinking it over, decided not to pursue a PhD and to take a job after graduating",
             "よく考えた結果、博士課程には進まず、修了後に就職することにした"
         )), by: .user, now: clock.ago(8.5))
-        try await database.updateMemory(id: try id("dinner"), MemoryChange(text: t(
+        try data.updateMemory(id: try id("dinner"), MemoryChange(text: t(
             "周五晚上 7 点和小林、健二他们四个人吃饭，餐厅已订位",
             "Dinner for four with Lin, Kenji and others on Friday at 7 pm; the table is booked",
             "金曜 19 時に林さん、健二さんたちと 4 人で食事。お店は予約済み"
         )), by: .user, now: clock.ago(0.3))
 
         // 撤下的三条（目标、健康、工作各一），与一对合并的记忆。
-        try await database.retireMemory(id: try id("retired-goal"), by: run(6.4), now: clock.ago(6.4))
-        try await database.retireMemory(id: try id("retired-health"), by: run(3.2), now: clock.ago(3.2))
-        try await database.retireMemory(id: try id("retired-work"), by: run(11.5), now: clock.ago(11.5))
-        try await database.mergeMemories(keeping: try id("protocol"), merging: [try id("protocol-old")], by: run(0.85), now: clock.ago(0.85))
+        try data.retireMemory(id: try id("retired-goal"), by: run(6.4), now: clock.ago(6.4))
+        try data.retireMemory(id: try id("retired-health"), by: run(3.2), now: clock.ago(3.2))
+        try data.retireMemory(id: try id("retired-work"), by: run(11.5), now: clock.ago(11.5))
+        try data.mergeMemories(keeping: try id("protocol"), merging: [try id("protocol-old")], by: run(0.85), now: clock.ago(0.85))
     }
 
     // MARK: 人物
 
     /// 人物档案与它们关联的记忆。名字都是编的；谁关联了哪条记忆是这里直接写下的，不是从文字里认出来的。
-    func writePeople() async throws {
+    mutating func writePeople() throws {
         func memory(_ key: String) throws -> String { try require(memoryIds, key) }
         func values(_ attributes: [String: Tri]) -> [String: String] { attributes.mapValues { t($0) } }
         /// Amai 整理时建的档案：等级是它声明的下限，再与来源证据取高。
         func found(
             _ name: Tri, aliases: [Tri] = [], _ attributes: [String: Tri], age: Double, sources: [EvidenceTarget] = [], memories: [String]
-        ) async throws -> PersonRecord {
-            try await database.createPerson(
+        ) throws -> PersonRecord {
+            try data.createPerson(
                 PersonWrite(
                     displayName: t(name), aliases: aliases.map { t($0) }, attributes: values(attributes),
                     privacy: .inherited(floor: PrivacyFloor(level: .personal))
@@ -524,10 +521,10 @@ private struct PreviewSeeder {
             )
         }
         let lab: Tri = ("东都大学 人机交互实验室", "HCI Lab, Toto University", "東都大学 HCI 研究室")
-        let mail = try await blockIds("preview-advisor-mail"), chat = try await blockIds("preview-slack-dm")
+        let mail = try blockIds("preview-advisor-mail"), chat = try blockIds("preview-slack-dm")
 
         // 导师：好几个称呼，在社交、工作、综合、目标四个分类里都有记忆；用户后来补了一条备注（档案从此受保护）。
-        let sato = try await found(
+        let sato = try found(
             ("佐藤 诚", "Makoto Sato", "佐藤 誠"),
             aliases: [("佐藤教授", "Prof. Sato", "佐藤先生"), ("佐藤老师", "Sato-sensei", "佐藤教授")],
             [
@@ -537,7 +534,7 @@ private struct PreviewSeeder {
             age: 10.5, sources: [.activity(try require(activityIds, "y-mail")), .block(mail[0])],
             memories: [try memory("sato-relation"), try memory("sato-talk"), try memory("site-deadline"), try memory("key-people"), try memory("uist-plan")]
         )
-        try await database.updatePerson(
+        try data.updatePerson(
             id: sato.id,
             PersonChange(
                 aliases: sato.aliases + ["Sato Makoto"],
@@ -554,7 +551,7 @@ private struct PreviewSeeder {
         )
 
         // 合作者：Slack 里的"米娅"，与从邮件签名里记下的"Mia Chen"是两份档案——Amai 建议合并，等用户确认。
-        let mia = try await found(
+        let mia = try found(
             ("米娅", "Mia", "ミア"),
             [
                 PersonAttribute.relationship: ("Lumen 的合作者", "Collaborator on Lumen", "Lumen の共同開発者"),
@@ -563,11 +560,11 @@ private struct PreviewSeeder {
             age: 6.8, sources: [.block(chat[0])],
             memories: [try memory("mia-relation"), try memory("mia-promise"), try memory("protocol"), try memory("key-people")]
         )
-        let miaChen = try await found(
+        let miaChen = try found(
             ("Mia Chen", "Mia Chen", "Mia Chen"), [PersonAttribute.contact: ("mia.chen@lumen-lab.example", "mia.chen@lumen-lab.example", "mia.chen@lumen-lab.example")],
             age: 0.5, memories: [try memory("mia-mail")]
         )
-        _ = try await database.proposePersonMerge(
+        _ = try data.proposePersonMerge(
             keeping: mia.id, merging: miaChen.id,
             reason: t(
                 "两份档案都与 Lumen 的 Android 客户端有关；邮件的署名是 Mia Chen，Slack 里的显示名是米娅。",
@@ -578,16 +575,16 @@ private struct PreviewSeeder {
         )
 
         // 同实验室的博士生：早先只记了名字的一份旧档案，已经由用户并进来（人物页上可以撤销）。
-        let kenji = try await found(
+        let kenji = try found(
             ("高桥 健二", "Kenji Takahashi", "高橋 健二"),
             [PersonAttribute.relationship: ("同实验室的博士生", "PhD student in the same lab", "同じ研究室の博士課程の学生"), PersonAttribute.organization: lab],
             age: 8.1, sources: [.activity(try require(activityIds, "d2-chat"))], memories: [try memory("kenji-relation"), try memory("orbit-review")]
         )
-        let kenjiOld = try await found(("健二", "Kenji", "健二さん"), [:], age: 1.9, memories: [try memory("dinner")])
-        _ = try await database.mergePeople(keeping: kenji.id, merging: kenjiOld.id, by: .user, now: clock.ago(1.2))
+        let kenjiOld = try found(("健二", "Kenji", "健二さん"), [:], age: 1.9, memories: [try memory("dinner")])
+        _ = try data.mergePeople(keeping: kenji.id, merging: kenjiOld.id, by: .user, now: clock.ago(1.2))
 
         // 用户自己建的一份。
-        _ = try await database.createPerson(
+        _ = try data.createPerson(
             PersonWrite(
                 displayName: t("林 悠", "Lin Yu", "林 悠"), aliases: [t("小林", "Lin", "林さん")],
                 attributes: values([
@@ -601,7 +598,7 @@ private struct PreviewSeeder {
 
         // 两位同名的人：一位是一起做标注的本科生，一位是房东。同名不等于同一个人，各有各的档案与记忆。
         let tanaka: Tri = ("田中 大辅", "Daisuke Tanaka", "田中 大輔")
-        _ = try await found(
+        _ = try found(
             tanaka,
             [
                 PersonAttribute.relationship: ("一起做标注的本科生", "Undergraduate helping with labelling", "ラベリングを手伝っている学部生"),
@@ -609,20 +606,20 @@ private struct PreviewSeeder {
             ],
             age: 1.4, memories: [try memory("orbit-review")]
         )
-        _ = try await found(tanaka, [PersonAttribute.relationship: ("房东", "Landlord", "大家")], age: 9.8, memories: [try memory("rent")])
+        _ = try found(tanaka, [PersonAttribute.relationship: ("房东", "Landlord", "大家")], age: 9.8, memories: [try memory("rent")])
     }
 
     // MARK: 大量数据
 
     /// 检查数据很多时的排版用：十四个项目（最大的四十条）、每个分类几十条、六十条没有关联人物的社交记忆、四十份人物档案。
     /// 内容是编号的占位句子，没有任何含义。
-    func writeBulk() async throws {
+    mutating func writeBulk() throws {
         let privacy = DerivedPrivacy.inherited(floor: PrivacyFloor(level: .personal))
         var serial = 0
-        func add(_ category: String, _ section: String?, _ text: Tri, attributes: [String: String] = [:]) async throws -> String {
+        func add(_ category: String, _ section: String?, _ text: Tri, attributes: [String: String] = [:]) throws -> String {
             serial += 1
             let age = 0.3 + Double(serial) * 0.11
-            return try await database.createMemory(
+            return try data.createMemory(
                 MemoryWrite(category: category, section: section, text: t(text), attributes: attributes, privacy: privacy),
                 by: run(age), now: clock.ago(age)
             ).id
@@ -631,7 +628,7 @@ private struct PreviewSeeder {
             let name = t("合成项目 \(project + 1)", "Sample project \(project + 1)", "サンプル計画 \(project + 1)")
             for index in 1...count {
                 let lead = index % 7 == 0 ? t("〔决策〕", "[Decision] ", "〔決定〕") : (index % 11 == 0 ? t("〔待解决〕", "[Open] ", "〔未解決〕") : "")
-                _ = try await add("work", name, (
+                _ = try add("work", name, (
                     "\(lead)\(name)的第 \(index) 件事：这是一句用来检查排版的占位文字，长度和平常的记忆差不多",
                     "\(lead)Item \(index) of \(name): a placeholder sentence about as long as an ordinary memory, used to check layout",
                     "\(lead)\(name)の \(index) 件目：レイアウト確認用の文章で、ふだんの記憶と同じくらいの長さ"
@@ -640,7 +637,7 @@ private struct PreviewSeeder {
         }
         let general = [t("基本信息", "Basic information", "基本情報"), t("个人偏好", "Preferences", "好み"), t("其他", "Other", "その他")]
         for index in 1...36 {
-            _ = try await add("general", general[index % general.count], (
+            _ = try add("general", general[index % general.count], (
                 "占位的个人信息第 \(index) 条\(index % 5 == 0 ? "，这一条特意写得长一些，用来看一张卡片里长短不一的条目排在一起是什么样子" : "")",
                 "Placeholder profile fact \(index)\(index % 5 == 0 ? ", deliberately longer to see how entries of different lengths sit together in one card" : "")",
                 "プロフィールの仮の項目 \(index)\(index % 5 == 0 ? "。長さの違う項目が 1 枚のカードに並んだときの見え方を確かめるため、わざと長くしてある" : "")"
@@ -648,11 +645,11 @@ private struct PreviewSeeder {
         }
         let goals = [t("长期目标", "Long-term goals", "長期目標"), t("计划", "Plans", "計画"), t("决策", "Decisions", "決定"), t("已完成", "Completed", "達成済み")]
         for index in 1...28 {
-            _ = try await add("goals", goals[index % goals.count], ("占位的目标第 \(index) 条", "Placeholder goal \(index)", "仮の目標 \(index)"))
+            _ = try add("goals", goals[index % goals.count], ("占位的目标第 \(index) 条", "Placeholder goal \(index)", "仮の目標 \(index)"))
         }
         let health = [t("基本指标", "Basic metrics", "基本指標"), t("健康关注", "Health concerns", "気になること"), t("运动与饮食", "Exercise and diet", "運動と食事")]
         for index in 1...27 {
-            _ = try await add("health", health[index % health.count], ("占位的健康记录第 \(index) 条", "Placeholder health note \(index)", "仮の健康メモ \(index)"))
+            _ = try add("health", health[index % health.count], ("占位的健康记录第 \(index) 条", "Placeholder health note \(index)", "仮の健康メモ \(index)"))
         }
         let expenses = t("支出", "Expenses", "支出"), assets = t("资产", "Assets", "資産")
         for index in 1...30 {
@@ -662,23 +659,23 @@ private struct PreviewSeeder {
             let text: Tri = index % 2 == 0
                 ? ("\(date) 占位的一笔支出 \(amount.formatted(.number.grouping(.automatic))) 日元", "Placeholder expense of \(amount.formatted(.number.grouping(.automatic))) yen on \(date)", "\(date) に仮の支出 \(amount.formatted(.number.grouping(.automatic))) 円")
                 : ("占位的一笔支出第 \(index) 笔（交易日 \(date)）〔\(amount) JPY〕", "Placeholder expense no. \(index) (transaction date \(date))〔\(amount) JPY〕", "仮の支出 \(index) 件目（取引日 \(date)）〔\(amount) JPY〕")
-            _ = try await add("finance", expenses, text, attributes: ["amount": String(amount), "cur": "JPY", "txn": date])
+            _ = try add("finance", expenses, text, attributes: ["amount": String(amount), "cur": "JPY", "txn": date])
         }
         for index in 1...5 {
             let amount = 50_000 * index + 1234
             let date = clock.dayString(clock.day(-index))
-            _ = try await add("finance", assets, (
+            _ = try add("finance", assets, (
                 "占位的账户 \(index)（截至 \(date)）〔\(amount) JPY〕", "Placeholder account \(index) (as of \(date))〔\(amount) JPY〕", "仮の口座 \(index)（\(date) 時点）〔\(amount) JPY〕"
             ), attributes: ["amount": String(amount), "cur": "JPY", "asof": date])
         }
         let social = [t("关系", "Relationships", "人間関係"), t("重要交流", "Key conversations", "重要なやりとり"), t("约定", "Commitments", "約束")]
         for index in 1...60 {
-            _ = try await add("social", social[index % social.count], ("占位的社交记忆第 \(index) 条，没有关联到任何人", "Placeholder social memory \(index), not linked to anyone", "仮のソーシャル記憶 \(index)。誰にも関連付けられていない"))
+            _ = try add("social", social[index % social.count], ("占位的社交记忆第 \(index) 条，没有关联到任何人", "Placeholder social memory \(index), not linked to anyone", "仮のソーシャル記憶 \(index)。誰にも関連付けられていない"))
         }
         for index in 1...40 {
-            let memory = try await add("social", social[0], ("占位人物 \(index) 是一位虚构的联系人", "Sample person \(index) is a made-up contact", "サンプル人物 \(index) は架空の知り合い"))
+            let memory = try add("social", social[0], ("占位人物 \(index) 是一位虚构的联系人", "Sample person \(index) is a made-up contact", "サンプル人物 \(index) は架空の知り合い"))
             let age = 1.0 + Double(index) * 0.2
-            _ = try await database.createPerson(
+            _ = try data.createPerson(
                 PersonWrite(
                     displayName: t("占位人物 \(index)", "Sample Person \(index)", "サンプル人物 \(index)"),
                     aliases: index % 4 == 0 ? [t("别名 \(index)", "Alias \(index)", "別名 \(index)")] : [],
@@ -699,9 +696,9 @@ private struct PreviewSeeder {
 
     /// 删掉昨天下午的一个时刻。那一刻的屏幕记录是一条记忆（Lumen 的同步决策）与一条活动的关键证据之一，
     /// 两者都还有别的关键证据，所以保留下来，只是那条关联变成"来源已删除"。
-    func eraseOneMoment() async throws {
+    mutating func eraseOneMoment() throws {
         guard let moment = shots.first(where: { $0.id == "preview-erased" })?.time else { return }
-        _ = try await database.erase(from: moment.addingTimeInterval(-0.0005), to: moment.addingTimeInterval(0.0005))
+        data.erase(from: moment.addingTimeInterval(-0.0005), to: moment.addingTimeInterval(0.0005))
     }
 }
 
@@ -1033,7 +1030,7 @@ extension PreviewSeeder {
             "An object that coordinates a group of related, network data transfer tasks.",
             "class URLSession : NSObject",
             "Background sessions let you perform uploads and downloads while your app isn't running.",
-            "func upload(for request: URLRequest, from bodyData: Data) async throws -> (Data, URLResponse)",
+            "func upload(for request: URLRequest, from bodyData: Data) throws -> (Data, URLResponse)",
         ]))
     }
 
@@ -1245,9 +1242,9 @@ extension PreviewSeeder {
             "import Foundation",
             "actor ExportService {",
             "    private let exporter: NoteExporter",
-            "    func exportAll(to root: URL) async throws -> ExportReport {",
+            "    func exportAll(to root: URL) throws -> ExportReport {",
             "        var report = ExportReport()",
-            "        for note in try await store.allNotes() {",
+            "        for note in try store.allNotes() {",
             "            try exporter.export(note, to: root)",
             "            report.exported += 1",
             "        }",
@@ -1478,7 +1475,7 @@ extension PreviewSeeder {
 // MARK: - 记忆的内容
 
 extension PreviewSeeder {
-    private func memoryList() async throws -> [SeedMemory] {
+    private func memoryList() throws -> [SeedMemory] {
         func level(_ level: PrivacyLevel?) -> DerivedPrivacy { .inherited(floor: PrivacyFloor(level: level)) }
         /// 模型写的记忆：等级是它声明的下限，再与关键证据取高。`level` 为 nil 且没有关键证据时保持未分类。
         func agent(
@@ -1510,10 +1507,10 @@ extension PreviewSeeder {
         func day(_ daysAgo: Int) -> String { clock.dayString(clock.day(-daysAgo)) }
 
         // 被引用的内容块：标识由存储层分配，按屏幕记录读回来。
-        let chat = try await blockIds("preview-slack-dm"), mail = try await blockIds("preview-advisor-mail")
-        let tests = try await blockIds("preview-merge-tests"), exporter = try await blockIds("preview-exporter")
-        let labelling = try await blockIds("preview-orbit-run"), lab = try await blockIds("preview-lab-chat")
-        let running = try await blockIds("preview-running-log"), statement = try await blockIds("preview-restricted")
+        let chat = try blockIds("preview-slack-dm"), mail = try blockIds("preview-advisor-mail")
+        let tests = try blockIds("preview-merge-tests"), exporter = try blockIds("preview-exporter")
+        let labelling = try blockIds("preview-orbit-run"), lab = try blockIds("preview-lab-chat")
+        let running = try blockIds("preview-running-log"), statement = try blockIds("preview-restricted")
         func block(_ ids: [Int64], _ index: Int, _ role: LinkRole = .key) -> LinkWrite { LinkWrite(.block(ids[min(index, ids.count - 1)]), role: role) }
 
         // 小节名与 `MemorySections` 里当前语言的名称一致；Work 按项目分节。
@@ -1675,7 +1672,7 @@ extension PreviewSeeder {
 private enum SeedScreen {
     static let width = 1440.0, height = 900.0
 
-    static func render(_ app: SeedApp, title: String?, lines: [String], language: PreviewDatabaseSeed.Language) -> (image: CGImage?, boxes: [OCRBox]) {
+    static func render(_ app: SeedApp, title: String?, lines: [String], language: PreviewSeed.Language) -> (image: CGImage?, boxes: [OCRBox]) {
         guard app.look != .none, let space = CGColorSpace(name: CGColorSpace.sRGB),
               let ctx = CGContext(
                   data: nil, width: Int(width), height: Int(height), bitsPerComponent: 8, bytesPerRow: 0, space: space,

@@ -156,48 +156,7 @@ AMAI_VARIANT=official AMAI_APP_DIR=.build/host-client-bundle/Amai.app AMAI_SWIFT
 
 ## 发布前的推理检查
 
-`verify-bundle.sh` 不加载模型。每次升级 mlx-swift-lm / mlx-swift 或发布前，用组装好的 App 在隔离预览模式下检查本地推理：
-
-```bash
-DIR=$(mktemp -d); mkdir -p "$DIR/memory"
-.build/dist/Amai.app/Contents/MacOS/Amai --memory-preview "$DIR" \
-    --inference-check <输出目录> --inference-model mlx-community/gemma-4-e4b-it-4bit
-cat <输出目录>/inference.json
-```
-
-- 在本进程中加载模型（只读 Hugging Face 缓存中的权重），依次做纯文本生成与三项视觉对照：读出合成图片上的文字、说出纯色图片的颜色、同一问题不带图时答不出图中文字。`ok` 为 true 才说明图片真正进入了模型。
-- 预览模式不读写真实记忆、配置与原始数据，不启动采集，不影响正在运行的 Amai。
-- 加 `--inference-download` 时，未安装的模型先用设置中的同一个下载器下载。
-
-### 助手检查（2026-11-18）
-
-与推理检查同一类：隔离预览模式下用合成记忆和本地模型走一遍助手的真实装配路径，不影响正在运行的 Amai。
-
-```bash
-DIR=$(mktemp -d); mkdir -p "$DIR/memory" "$DIR/support/extracted"
-cp -R samples/memory-preview/. "$DIR/memory/"
-.build/dist/Amai.app/Contents/MacOS/Amai --memory-preview "$DIR" \
-    --assistant-check <输出目录> [--assistant-model <模型标签>]
-cat <输出目录>/assistant.json
-```
-
-- 依次检查：交互式屏幕读取（焦点、显示器与前台窗口截图、OCR；只记录尺寸与耗时）、记忆的向量索引、记忆问答（后端检索并带来源，全程没有工具调用）、追问（"那天"的指代、KV cache 复用）、措辞不同的问题能否靠语义检索答对。`ok` 为 true 表示全部通过。
-- 同一个问题问两次并记录各阶段耗时：`coldSubmit` 是不做任何准备直接提交；`conversation[0]` 是先按面板唤出时的流程准备（`prepare`）再提交。`preparedIsFaster`、`prefillHit`、`preparedContextUsed` 三项确认预填充确实被用上。
-- 语义检索模型没有下载时 `semanticRecall` 会失败（`memory.embedderInstalled` 为 false）；它是可选的，这种情况下只说明走的是关键词检索。
-- 同时截下聊天面板（`chat.png`），只截本应用自己的窗口。
-- 屏幕读取需要屏幕录制权限；窗口标题需要辅助功能权限，没有时相应字段为 false，不算失败。
-- 本地模型的集成测试：把 `mlx.metallib` 复制到 xctest 可执行文件旁，运行 `AMAI_MLX_INTEGRATION=1 swift test --filter "MLXIntegrationTests|EmbedderIntegration|RetrievalEval"`。分别验证对话的缓存复用与预填充（包括多轮工具调用：每一轮只处理新增的 token，接着缓存算的回答与从头算的一致）、向量模型、以及合成记忆库上的检索质量（关键词与混合检索的对比）。
-
-### 助手的访问控制检查（2026-12-08）
-
-```bash
-.build/preview/Amai.app/Contents/MacOS/Amai --memory-preview "$(mktemp -d)" \
-    --assistant-access-check <输出目录> [--assistant-access-model sonnet]
-cat <输出目录>/access.md
-```
-
-- 只用合成数据：旧版配置（`memoryCategories`）经 `ConfigStore` 读取、重写；新建一个合成的主数据库，六个主题、活动、笔记与屏幕文字各有 L0–L4 与未分类的条目，每条带唯一的标记。助手与按需分类都用本机已登录的 Claude Code（合成内容会发给 Anthropic），与 App 同一套装配；不读真实屏幕，不加载向量模型。
-- 分三段提问：分类器未授权、迁移后的授权、提高部分上限之后。每段按数据库里的最终等级算出助手应当读得到的标记，检查发给模型的全部内容里没有越权的标记，并逐条按助手的主体直接读一遍存储层作对照。`access.md` 末尾为"全部通过"才算通过；`<段名>-sent.txt` 是发给模型的原文。
+`verify-bundle.sh` 不加载模型。App 里原来的 `--inference-check`、`--assistant-check`、`--assistant-access-check`（在隔离预览里加载本地模型、走助手的装配路径）已删除（2026-12-20）：隔离预览不再打开任何数据库（改用内存里的合成数据），这几项检查依赖的主数据库与 Markdown 索引都不在了。本地模型的集成测试仍可用：把 `mlx.metallib` 复制到 xctest 可执行文件旁，运行 `AMAI_MLX_INTEGRATION=1 swift test --filter "MLXIntegrationTests|EmbedderIntegration|RetrievalEval"`。
 
 ### 设置页截图（2026-12-08）
 
@@ -216,7 +175,7 @@ cat <输出目录>/access.md
 
 ## 隔离预览的启动参数
 
-都要与 `--memory-preview <目录>` 一起用（`./scripts/memory-preview.sh` 会建临时目录并补上它）；预览不读写真实数据、配置与钥匙串，不启动采集、记忆生成或模型调用。
+都要与 `--memory-preview <目录>` 一起用（`./scripts/memory-preview.sh` 会建临时目录并补上它）；预览不打开任何数据库，读内存里的合成数据（修改只在这次启动里有效），不读写真实数据、配置与钥匙串，不启动采集、记忆生成或模型调用。
 
 | 参数 | 用途 |
 |---|---|
@@ -225,7 +184,8 @@ cat <输出目录>/access.md
 | `--onboarding-tour <输出目录>`、`--upgrade-tour <输出目录>` | 截取首次使用引导的每一步；截取升级窗口的每一步与迁移的各种结果（只摆状态，不执行迁移） |
 | `-preview-model-source local\|apiKey\|chatgptPlan\|claudeCode`、`-preview-claude ok\|loggedOut\|missing` | 模型页直接选中一个来源、给出 Claude Code 的检测结果（单连字符的"键 值"写法） |
 | `--menubar-tour <输出目录>`、`--preview-update <版本>` | 菜单栏图标与"有新版本"的菜单 |
-| `--inference-check …`、`--assistant-check …` | 见上面两节 |
+
+2026-12-20 删除的参数：`--inference-check`、`--assistant-check`、`--assistant-access-check`（见"发布前的推理检查"）。
 
 v0.3.0 删除的参数：`--memory-preview-legacy`（旧窗口）、`--consolidate-today`、`--update-general`、`--memory-eval`（旧整理与它的评测；评测改用 `amai-memory eval` 与 `amai-bench`）。
 
