@@ -400,14 +400,15 @@ step_verify() {
         fi
         rm -f "${now}"
     fi
-    # 一次真实的 MCP 调用：initialize + tools/list（只读），经新包里的 amai-mcp 转发给 Host。
+    # 一次真实的 MCP 调用：initialize + tools/list（只读），经新包里的 amai-mcp 转发给 Hub。
+    # 非交互的 bash 把后台命令的标准输入换成 /dev/null，所以要显式写 0<&0，请求才能经管道到达 amai-mcp。
     local client; client="$(claude_client)"; client="${client:-claude-code}"
     if [ -x "${NEW_MCP}" ]; then
         local reply
         reply="$(printf '%s\n%s\n%s\n' \
             '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"amai-switch-verify","version":"1"}}}' \
             '{"jsonrpc":"2.0","method":"notifications/initialized"}' \
-            '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' | ( "${NEW_MCP}" --client "${client}" 2>/dev/null & pid=$!; sleep 8; kill "${pid}" 2>/dev/null ) || true)"
+            '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' | ( "${NEW_MCP}" --client "${client}" 0<&0 2>/dev/null & pid=$!; sleep 8; kill "${pid}" 2>/dev/null ) || true)"
         local tools; tools="$(printf '%s\n' "${reply}" | jq -r 'select(.id == 2) | .result.tools | length' 2>/dev/null | head -1)"
         if [ -n "${tools}" ] && [ "${tools}" -gt 0 ] 2>/dev/null; then
             say "  ✓ amai-mcp --client ${client}：tools/list 返回 ${tools} 个工具"

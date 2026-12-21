@@ -373,6 +373,16 @@ Precision@1 同，Recall@1 32.0% → 29.9%），K≥3 全部持平。这条检�
   再用旧的 `amai-host` 打开：照常服务、数量一致）。`c486d87` 到本分支没有新的数据库迁移。
 - 没有运行 Benchmark：用户 2026-12-21 决定暂不重录带模型的基线；阶段 1、3 的离线运行没有退化，本阶段的代码改动（包改名、令牌补发）不影响评测的阶段。
 
+**部署（2026-12-21，用户确认后）**
+
+- 日常实例 `/Applications/Amai.app` 从 `c486d87` 升级为 `a95c55b` 的正式包（`switch-daily.sh upgrade` → `launch` → `verify`）。备份
+  `Amai-backups/pre-upgrade-20261221-132358`（原包在其中的 `replaced-Amai.app`，回滚用 `upgrade-rollback`）。Hub 直接打开已接管的库，
+  `verify` 全部通过：感知次数 156071 → 156075、完整性问题 0、钥匙串条目不变、经 `amai-mcp --client claude-code` 的 `tools/list` 返回 6 个工具。
+- `verify` 的 MCP 检查原来总是失败：非交互的 bash 把后台命令的标准输入换成 `/dev/null`，`amai-mcp` 收不到请求（手动运行正常）。
+  改为显式 `0<&0`，`selftest.sh` 7 项通过。
+- 观察期 13:28 重新开始：`c486d87` 的 13 条样本另存为 `samples-c486d87.jsonl`，新的第一条样本完整，Hub 一行是 `amai-hub serve`。
+- 用户在 App 里要做的：助手的模型来源（原来是内置的本机模型，升级后显示未配置）；可选配置外部向量服务（未配置时只用关键词检索）。
+
 **遗留（需要用户决定）**
 
 - `brew uninstall --zap` 之后重装：Markdown 导出留在 `~/.amai/memory`，新版本把"有 Markdown、没有数据库"当成 v0.2.x 的数据而拒绝，
