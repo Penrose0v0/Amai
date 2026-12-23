@@ -97,6 +97,8 @@ public struct FactTrace: Sendable {
     public var activityTimeError: Double?
     /// 表达它的记忆全在助手默认授权不开放的分区（社交、健康、财务）里：下游读不到是策略使然，不是检索的问题。
     public var blockedCategory: String?
+    /// 内置助手的哪些题（题号）拿到的上下文里有它。漏斗按事实统计：任何一道题取到就算到达；逐题归因要看这道题自己的。
+    public var shownIn: Set<String> = []
 
     public func stage(_ s: FunnelStage) -> StageResult { stages.first { $0.stage == s }! }
     public func present(_ s: FunnelStage) -> Bool { stage(s).present == true }
@@ -282,7 +284,8 @@ public enum FactTraces {
             if let qa = run.qa, !asking.isEmpty {
                 // 作答出错的题不算检索或回答的结果；Judge 没有结论的题不算回答的结果（这一级记为没有运行）。
                 let items = qa.items.filter { item in asking.contains { $0.id == item.question.id } && item.withAmai != nil && item.withAmai?.error == nil }
-                retrieved = items.isEmpty ? nil : items.contains { Evidence.mentions(fact, sources: sources, in: $0.withAmai?.memoryShown ?? "") }
+                trace.shownIn = Set(items.filter { Evidence.mentions(fact, sources: sources, in: $0.withAmai?.memoryShown ?? "") }.map(\.question.id))
+                retrieved = items.isEmpty ? nil : !trace.shownIn.isEmpty
                 let judged = items.filter { $0.withJudgment?.verdict != nil }
                 answered = judged.isEmpty ? nil : judged.contains { $0.withJudgment?.verdict == .correct }
             }

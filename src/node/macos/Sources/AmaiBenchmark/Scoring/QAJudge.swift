@@ -110,7 +110,7 @@ public enum QARubric {
     }
 }
 
-/// 用一个独立的模型按 `QARubric` 判定。温度 0；输出不是合格 JSON 时重试一次。
+/// 用一个独立的模型按 `QARubric` 判定。温度 0；输出不是合格 JSON、或调用失败时重试一次。
 public struct QAJudge: Sendable {
     public let model: any ChatModel
 
@@ -139,8 +139,9 @@ public struct QAJudge: Sendable {
                     messages += [.assistant(raw), .user("That was not a valid JSON object in the required format. Reply with ONLY the JSON object.")]
                 }
             } catch {
-                failure = "judge error: \(String(describing: type(of: error)))"
-                break
+                // 调用本身失败（超时、进程出错）也重试一次，用同一份提示词；原因写进结果，便于判断是装置还是额度的问题。
+                failure = "judge error: \(String(describing: error).prefix(200))"
+                if error is CancellationError { break }
             }
         }
         return QAJudgment(

@@ -248,6 +248,52 @@ final class ContainsJudge: ChatModel, @unchecked Sendable {
     }
 }
 
+/// 前 `failures` 次调用失败，之后给出合格的判定。
+final class FlakyJudge: ChatModel, @unchecked Sendable {
+    struct Outage: Error, CustomStringConvertible { var description: String { "exit 1, no result" } }
+    let identifier = "fake:flaky-judge"
+    let sendsDataOffDevice = false
+    let supportsImages = false
+    let supportsTools = false
+    private let lock = NSLock()
+    private var remaining: Int
+    private(set) var calls = 0
+
+    init(failures: Int) { remaining = failures }
+
+    func stream(_ request: ChatRequest) -> AsyncThrowingStream<ChatEvent, Error> {
+        let fails = lock.withLock { calls += 1; defer { remaining -= 1 }; return remaining > 0 }
+        return AsyncThrowingStream { continuation in
+            guard !fails else { return continuation.finish(throwing: Outage()) }
+            continuation.yield(.text(#"{"verdict": "correct", "abstained": false, "unsupported_claims": [], "rationale": "r"}"#))
+            continuation.yield(.finished(ChatUsage()))
+            continuation.finish()
+        }
+    }
+}
+
+@Suite("Judge retries")
+struct JudgeRetryTests {
+    static func judge(_ model: FlakyJudge) async -> QAJudgment {
+        let item = QAItem(
+            id: "Q1", conversation: "Q1", turn: 0, type: .unanswerable, subtype: "absentEntity", language: "zh", question: "q", expectedAnswer: "没有记录",
+            keyPoints: [], evidence: [], context: [], absentTerms: [], maxOverlap: 0
+        )
+        return await QAJudge(model: model).judge(item: item, evidence: [], context: [], previous: [], memoryShown: "", answer: "a")
+    }
+
+    @Test("One failed call is retried; two failures leave the answer unscored and say why")
+    func retriesOnce() async {
+        let once = FlakyJudge(failures: 1)
+        let recovered = await Self.judge(once)
+        #expect(recovered.verdict == .correct && recovered.error == nil && once.calls == 2)
+        let always = FlakyJudge(failures: 5)
+        let failed = await Self.judge(always)
+        #expect(failed.verdict == nil && always.calls == 2)
+        #expect(failed.error == "judge error: exit 1, no result")
+    }
+}
+
 @Suite("Agent QA through the Hub's external MCP", .serialized, .enabled(if: HubTestSupport.goAvailable, "needs go to build amai-hub"))
 struct AgentQAHubTests {
     /// 假的 `claude`：按参数与输入决定扮演哪一组，输出 stream-json。MCP 组"调用"一次 search_observations（结果是写死的），

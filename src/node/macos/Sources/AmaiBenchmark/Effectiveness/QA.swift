@@ -2,6 +2,14 @@ import Foundation
 
 /// QA：下游有效性。助手拿着 Amai 的记忆与屏幕记录，问题答得对不对；比不拿的时候好多少。
 enum QAEvaluator {
+    /// 答错的题断在哪里。事实在检索之前就断了的，用那一级；否则看**这道题自己**拿到的上下文里缺不缺它
+    /// （同一个事实可能只被另一道题检索到，漏斗里仍是到达）。
+    static func cause(_ traces: [FactTrace], question: String) -> String {
+        if let upstream = traces.compactMap(\.lossStage).first(where: { $0 != .answer }) { return FactTrace.cause(upstream) }
+        if traces.contains(where: { !$0.shownIn.contains(question) }) { return FactTrace.cause(.retrieval) }
+        return "记忆与检索都有，回答仍不对"
+    }
+
     static func evaluate(_ ctx: EvalContext) {
         let runs = ctx.runs.filter { $0.qa != nil && !$0.qa!.items.isEmpty }
         guard !runs.isEmpty else {
@@ -52,7 +60,7 @@ enum QAEvaluator {
                     if blocked == nil { permitted.add(correct, by) }
                     if !correct {
                         let loss = blocked.map { "记忆在 \($0) 分区：助手的默认授权不开放" }
-                            ?? traces.compactMap(\.lossStage).first.map(FactTrace.cause) ?? "记忆与检索都有，回答仍不对"
+                            ?? Self.cause(traces, question: q.id)
                         ctx.add(FailureCase(item: .qa, dataset: run.datasetId, subject: q.id, cause: loss,
                                             detail: "\(q.question) 期望：\(q.answer) 回答：\(answer.replacingOccurrences(of: "\n", with: " ").prefix(120))"))
                     }

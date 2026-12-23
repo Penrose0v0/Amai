@@ -759,6 +759,35 @@ struct ReviewFixTests {
         #expect(trace.stage(.answer).present == true)
     }
 
+    @Test(
+        "a wrong answer is attributed by what that question was shown, not by what another question about the same fact was shown",
+        .enabled(if: HubTestSupport.goAvailable, "needs go to build amai-hub")
+    )
+    func qaCausePerQuestion() async throws {
+        let f = try await EvaluatorTests.ingest()
+        defer { try? FileManager.default.removeItem(at: f.work) }
+        var run = f.run
+        func item(_ id: String, _ text: String, _ verdict: String, shown: String) throws -> QAArtifacts.Item {
+            let q = Scenario.Question(id: id, question: id, answer: "12 月 19 日", facts: ["B2"], match: MatchRule(all: [["12 月 19"]]), forbidden: nil, query: nil)
+            var answer = try Self.answer(id, text)
+            answer.memoryShown = shown
+            return .init(question: q, withAmai: answer, withJudgment: try Self.judgment(id, verdict),
+                         without: try Self.answer(id, "不知道"), withoutJudgment: try Self.judgment(id, "incorrect", abstained: true))
+        }
+        let evidence = "Orion 的发布日推迟到 12 月 19 日"
+        run.qa = QAArtifacts(items: [
+            try item("Q1", "12 月 19 日", "correct", shown: evidence),
+            try item("Q2", "没有记录", "incorrect", shown: ""),
+            try item("Q3", "12 月 12 日", "incorrect", shown: evidence),
+        ], answerer: "test", judge: "test")
+        // 漏斗按场景里的题目找事实，场景也要有这三道题。
+        run.scenario.questions = run.qa?.items.map(\.question)
+        let trace = try #require(FactTraces.build(run).first { $0.fact.id == "B2" })
+        #expect(trace.stage(.retrieval).present == true && trace.shownIn == ["Q1", "Q3"])
+        #expect(QAEvaluator.cause([trace], question: "Q2") == FactTrace.cause(.retrieval))
+        #expect(QAEvaluator.cause([trace], question: "Q3") == "记忆与检索都有，回答仍不对")
+    }
+
     @Test("merging repeats keeps later values, fails on any failure, and never passes a gate that was not measured every time")
     func mergeRepeats() {
         let recall = MetricWriter(MetricCatalog.memoryRecall), leak = MetricWriter(MetricCatalog.secretLeak), cpu = MetricWriter(MetricCatalog.cpuSeconds)
