@@ -101,6 +101,40 @@ func Apply(ctx context.Context, writer ClassificationWriter, result Result, batc
 	return applied, nil
 }
 
+// applyTopics 把一批的类别判定写回：与 Apply 一样只接受批次之内的目标，同一信息的其他表示（Covers）一起写。
+func applyTopics(ctx context.Context, writer interface {
+	ApplyScreenTopics(ctx context.Context, found store.ScreenTopics) (int, error)
+}, result Result, batch Batch) (int, error) {
+	total := 0
+	for _, window := range batch.Windows {
+		found := store.ScreenTopics{ContextID: window.ContextID, Blocks: map[int64]domain.Topics{}}
+		for _, block := range window.Blocks {
+			topics, ok := result.Topics[BlockTarget(block.ID)]
+			if !block.Pending || !ok {
+				continue
+			}
+			for _, id := range append([]int64{block.ID}, block.Covers...) {
+				found.Blocks[id] = topics
+			}
+		}
+		if topics, ok := result.Topics[AppTarget(window.ContextID)]; ok && window.NeedsApp {
+			found.App = &topics
+		}
+		if topics, ok := result.Topics[TitleTarget(window.ContextID)]; ok && window.NeedsTitle {
+			found.Title = &topics
+		}
+		if found.App == nil && found.Title == nil && len(found.Blocks) == 0 {
+			continue
+		}
+		written, err := writer.ApplyScreenTopics(ctx, found)
+		if err != nil {
+			return total, err
+		}
+		total += written
+	}
+	return total, nil
+}
+
 // Pack 按窗口组批：窗口按取出的顺序放进去，直到窗口数或待分类块数达到上限。
 // 待分类的块超过单批上限的窗口先拆开：按顺序输出时，一次要给出的值越多越容易数错（实测：一个窗口 100 块时
 // Sonnet 给出的个数不对，整批被拒）。对应 PrivacyClassificationWorker.pack。

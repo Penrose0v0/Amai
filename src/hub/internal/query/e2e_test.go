@@ -727,6 +727,11 @@ func TestE2E_ImageMasking(t *testing.T) {
 		store.GrantOptions{AllowsImages: true}, time.Now()); err != nil {
 		t.Fatal(err)
 	}
+	for _, category := range store.MemoryCategories() {
+		if err := h.store.SetGrant(ctx, domain.External("viewer"), domain.ScopeMemory(category), domain.Personal, store.GrantOptions{}, time.Now()); err != nil {
+			t.Fatal(err)
+		}
+	}
 	masked := get("external:viewer", "o-img", "")
 	if masked.StatusCode != http.StatusOK || masked.Header.Get("X-Amai-Masked-Regions") != "1" {
 		t.Fatalf("downstream image: %d masked=%q", masked.StatusCode, masked.Header.Get("X-Amai-Masked-Regions"))

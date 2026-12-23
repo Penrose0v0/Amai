@@ -737,6 +737,15 @@ func (x *RecallIndex) EmbeddingStatus(ctx context.Context, model string) (chunks
 	return chunks, embedded, err
 }
 
+// HoldsRecord 报告这条记录在索引里的内容哈希是不是 hash。
+func (x *RecallIndex) HoldsRecord(ctx context.Context, ref, hash string) (bool, error) {
+	var held bool
+	err := x.read(ctx, func(tx *sql.Tx) error {
+		return tx.QueryRow("SELECT EXISTS (SELECT 1 FROM chunk WHERE ref = ? AND hash = ?)", ref, hash).Scan(&held)
+	})
+	return held, err
+}
+
 // Refs 返回索引里全部记录的标识（不含内容）。
 func (x *RecallIndex) Refs(ctx context.Context) ([]string, error) {
 	var refs []string

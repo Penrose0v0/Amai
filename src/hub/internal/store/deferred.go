@@ -83,7 +83,7 @@ func (s *Store) PendingDeferredRecognitions(ctx context.Context, principal domai
 		for i := range tasks {
 			id := tasks[i].ObservationID
 			rows, err := tx.Query(
-				`SELECT o.id, o.wall_time, o.scope, x.app_name, x.bundle_id, x.window_title, x.app_level, x.title_level
+				`SELECT o.id, o.wall_time, o.scope, x.app_name, x.bundle_id, x.window_title, x.app_level, x.title_level, x.app_topics, x.title_topics
 				 FROM deferred_ocr d
 				 JOIN observation o ON o.id = d.observation_id
 				 JOIN context x ON x.id = o.context_id
@@ -97,17 +97,17 @@ func (s *Store) PendingDeferredRecognitions(ctx context.Context, principal domai
 				var wallTime float64
 				var scope string
 				var app, bundle, title sql.NullString
-				var appLevel, titleLevel sql.NullInt64
-				if err := rows.Scan(&target.ObservationID, &wallTime, &scope, &app, &bundle, &title, &appLevel, &titleLevel); err != nil {
+				var appLevel, titleLevel, appTopics, titleTopics sql.NullInt64
+				if err := rows.Scan(&target.ObservationID, &wallTime, &scope, &app, &bundle, &title, &appLevel, &titleLevel, &appTopics, &titleTopics); err != nil {
 					rows.Close()
 					return err
 				}
 				target.WallTime = fromUnix(wallTime)
 				target.ContentBelongsToApp = scope == "window"
-				if vis.allows(appLevel) {
+				if vis.allows(appLevel, appTopics) {
 					target.AppName, target.BundleID = stringPointer(app), stringPointer(bundle)
 				}
-				if vis.allows(titleLevel) {
+				if vis.allows(titleLevel, titleTopics) {
 					target.WindowTitle = stringPointer(title)
 				}
 				tasks[i].Targets = append(tasks[i].Targets, target)

@@ -8,12 +8,13 @@ import (
 	"time"
 
 	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/textrules"
 )
 
 // 活动记录：写入、用户修改保护、与墓碑重叠不写、读取与检索（不变式 35、36、44）。对应 AmaiDatabase+Activities.swift。
 
 const activityColumns = `seq, id, day, start_time, end_time, title, summary, category, apps, confidence, origin, status,
-	user_edited_at, privacy_level, privacy_basis, created_at, updated_at`
+	user_edited_at, privacy_level, privacy_basis, topics, topic_parts, created_at, updated_at`
 
 type activityRow struct {
 	seq                      int64
@@ -26,13 +27,17 @@ type activityRow struct {
 	userEditedAt             sql.NullFloat64
 	level                    sql.NullInt64
 	basis                    sql.NullString
+	topics                   sql.NullInt64
+	parts                    sql.NullString
 	createdAt, updatedAt     float64
+	// trimmed：按类别去掉过句子（visibleActivity）。
+	trimmed bool
 }
 
 func scanActivity(row rowScanner) (activityRow, error) {
 	var a activityRow
 	err := row.Scan(&a.seq, &a.id, &a.day, &a.start, &a.end, &a.title, &a.summary, &a.category, &a.apps, &a.confidence,
-		&a.origin, &a.status, &a.userEditedAt, &a.level, &a.basis, &a.createdAt, &a.updatedAt)
+		&a.origin, &a.status, &a.userEditedAt, &a.level, &a.basis, &a.topics, &a.parts, &a.createdAt, &a.updatedAt)
 	return a, err
 }
 
@@ -48,6 +53,7 @@ func (a activityRow) record() ActivityRecord {
 		Category: a.category, Apps: decodeStrings(a.apps), Confidence: floatPointer(a.confidence), Origin: a.origin,
 		Status: status, UserEditedAt: nullTime(a.userEditedAt), PrivacyLevel: levelPointer(a.level),
 		PrivacyBasis: basisPointer(a.basis), CreatedAt: fromUnix(a.createdAt), UpdatedAt: fromUnix(a.updatedAt),
+		Topics: topicsPointer(a.topics), TopicsByUser: a.topics.Int64&topicsByUser != 0, Partial: a.trimmed,
 	}
 }
 
@@ -236,6 +242,11 @@ func (s *Store) UpsertActivity(
 				return err
 			}
 		}
+		if existing.title != activity.Title || existing.summary != activity.Summary {
+			if err := resetActivityTopics(tx, id, isUser); err != nil {
+				return err
+			}
+		}
 		if !sameText {
 			if _, err := tx.Exec("DELETE FROM activity_fts WHERE rowid = ?", existing.seq); err != nil {
 				return err
@@ -356,7 +367,7 @@ func (s *Store) Activity(ctx context.Context, principal domain.Principal, id str
 		if !ok {
 			return nil
 		}
-		levelSQL, levelArgs := vis.condition("privacy_level")
+		levelSQL, levelArgs := vis.activityCondition("")
 		row, err := scanActivity(tx.QueryRow(
 			"SELECT "+activityColumns+" FROM activity WHERE id = ? AND "+levelSQL, append([]any{id}, levelArgs...)...))
 		if errors.Is(err, sql.ErrNoRows) {
@@ -365,8 +376,10 @@ func (s *Store) Activity(ctx context.Context, principal domain.Principal, id str
 		if err != nil {
 			return err
 		}
-		r := row.record()
-		record = &r
+		if row, ok = vis.visibleActivity(row); ok {
+			r := row.record()
+			record = &r
+		}
 		return nil
 	})
 	if err != nil {
@@ -396,7 +409,7 @@ func (s *Store) SearchActivities(ctx context.Context, principal domain.Principal
 		if err != nil || !searchable {
 			return err
 		}
-		levelSQL, args := vis.condition("a.privacy_level")
+		levelSQL, args := vis.activityCondition("a.")
 		conditions := []string{levelSQL}
 		if query.From != nil {
 			conditions = append(conditions, "a.end_time >= ?")
@@ -418,17 +431,30 @@ func (s *Store) SearchActivities(ctx context.Context, principal domain.Principal
 			conditions = append(conditions, "a.seq IN (SELECT rowid FROM activity_fts WHERE activity_fts MATCH ?)")
 			args = append(args, expression)
 		}
-		args = append(args, query.Limit, max(0, query.Offset))
+		// 有关键词时，去掉读不到的句子之后要重新核对命中（隐藏的句子不能让一条活动出现在结果里），所以在这里取条数。
+		recheck := hasExpression && vis.limitsTopics()
+		limit, offset := query.Limit, max(0, query.Offset)
+		if recheck {
+			limit, offset = -1, 0
+		}
+		args = append(args, limit, offset)
 		rows, err := queryRows(tx, scanActivityRows,
 			`SELECT a.seq, a.id, a.day, a.start_time, a.end_time, a.title, a.summary, a.category, a.apps, a.confidence, a.origin,
-			        a.status, a.user_edited_at, a.privacy_level, a.privacy_basis, a.created_at, a.updated_at
+			        a.status, a.user_edited_at, a.privacy_level, a.privacy_basis, a.topics, a.topic_parts, a.created_at, a.updated_at
 			 FROM activity a WHERE `+strings.Join(conditions, " AND ")+`
 			 ORDER BY a.start_time DESC, a.seq DESC LIMIT ? OFFSET ?`, args...)
 		if err != nil {
 			return err
 		}
 		for _, row := range rows {
-			out = append(out, row.record())
+			row, ok := vis.visibleActivity(row)
+			if ok && (!row.trimmed || !recheck || matchesTerms(indexTerms(row.title, row.summary), textrules.QueryPhrases(query.Keywords), query.Match)) {
+				out = append(out, row.record())
+			}
+		}
+		if recheck {
+			start := min(max(0, query.Offset), len(out))
+			out = out[start:min(start+query.Limit, len(out))]
 		}
 		return nil
 	})

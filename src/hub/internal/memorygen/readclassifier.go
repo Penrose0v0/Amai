@@ -5,6 +5,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 	"github.com/Penrose0v0/Amai/src/hub/internal/privacy"
 )
 
@@ -24,8 +25,8 @@ type ReadClassification struct {
 // ReadClassifyingService 是读后分类用到的那部分分类服务（接口隔离：只要这两个方法）。
 // internal/privacy 的 *Service 满足它。
 type ReadClassifyingService interface {
-	ClassifyObservations(ctx context.Context, ids []string, trigger, principal string, pendingBlocksPerContext int) privacy.Outcome
-	ClassifyBlocks(ctx context.Context, ids []int64, trigger, principal string) privacy.Outcome
+	ClassifyObservations(ctx context.Context, ids []string, trigger string, principal domain.Principal, pendingBlocksPerContext int) privacy.Outcome
+	ClassifyBlocks(ctx context.Context, ids []int64, trigger string, principal domain.Principal) privacy.Outcome
 }
 
 var _ ReadClassifyingService = (*privacy.Service)(nil)
@@ -43,10 +44,10 @@ const (
 func ReadClassificationFromService(service ReadClassifyingService) ReadClassification {
 	return ReadClassification{
 		Observations: func(ctx context.Context, ids []string) {
-			service.ClassifyObservations(ctx, ids, readClassificationObservationTrigger, "", 0)
+			service.ClassifyObservations(ctx, ids, readClassificationObservationTrigger, domain.Principal{}, 0)
 		},
 		Blocks: func(ctx context.Context, ids []int64) {
-			service.ClassifyBlocks(ctx, ids, readClassificationBlockTrigger, "")
+			service.ClassifyBlocks(ctx, ids, readClassificationBlockTrigger, domain.Principal{})
 		},
 	}
 }

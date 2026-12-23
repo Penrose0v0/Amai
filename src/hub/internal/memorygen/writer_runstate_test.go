@@ -156,17 +156,17 @@ type rsFakeService struct {
 	calls []string
 }
 
-func (s *rsFakeService) ClassifyObservations(_ context.Context, ids []string, trigger, principal string, pending int) privacy.Outcome {
+func (s *rsFakeService) ClassifyObservations(_ context.Context, ids []string, trigger string, principal domain.Principal, pending int) privacy.Outcome {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.calls = append(s.calls, fmt.Sprintf("observations %v %s %q %d", ids, trigger, principal, pending))
+	s.calls = append(s.calls, fmt.Sprintf("observations %v %s %q %d", ids, trigger, principal.Identifier(), pending))
 	return privacy.Outcome{}
 }
 
-func (s *rsFakeService) ClassifyBlocks(_ context.Context, ids []int64, trigger, principal string) privacy.Outcome {
+func (s *rsFakeService) ClassifyBlocks(_ context.Context, ids []int64, trigger string, principal domain.Principal) privacy.Outcome {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.calls = append(s.calls, fmt.Sprintf("blocks %v %s %q", ids, trigger, principal))
+	s.calls = append(s.calls, fmt.Sprintf("blocks %v %s %q", ids, trigger, principal.Identifier()))
 	return privacy.Outcome{}
 }
 
@@ -176,7 +176,7 @@ func TestReadClassificationFromService_usesTheAppTriggers(t *testing.T) {
 	classification := ReadClassificationFromService(service)
 	classification.Observations(context.Background(), []string{"o-1"})
 	classification.Blocks(context.Background(), []int64{5})
-	want := []string{`observations [o-1] memory-agent:read "" 0`, `blocks [5] memory-agent:overview ""`}
+	want := []string{`observations [o-1] memory-agent:read "none" 0`, `blocks [5] memory-agent:overview "none"`}
 	if fmt.Sprint(service.calls) != fmt.Sprint(want) {
 		t.Errorf("calls = %v", service.calls)
 	}

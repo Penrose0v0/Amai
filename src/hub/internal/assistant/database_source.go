@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -24,7 +25,7 @@ import (
 type Classification interface {
 	// IsAvailable：现在有没有可用的分类器（本机模式没有）。没有时不为分类准备候选。
 	IsAvailable(ctx context.Context) bool
-	// Derived 分类这些派生数据（记忆、活动、笔记）里还没有等级的。
+	// Derived 分类这些派生数据（记忆、活动、笔记）里还没有等级的，以及要先判定类别才知道能不能读的。
 	Derived(ctx context.Context, targets []privacy.DerivedTarget)
 	// Blocks 分类这些内容块（检索命中的屏幕文字），连同它们所在窗口的应用与标题。
 	Blocks(ctx context.Context, ids []int64)
@@ -45,12 +46,12 @@ type ServiceClassification struct {
 	// Resolve 与交给 privacy.NewService 的是同一个：现在用哪个分类器。
 	Resolve privacy.Resolver
 	Store   CloudEngineAuthorization
-	// Trigger 与 Principal 写进分类事件：空时是助手的（"assistant:recall"、assistant）。
+	// Trigger 与 Principal 写进分类事件：空时是助手的（"assistant:recall"、assistant）。Principal 还决定要不要判定类别。
 	Trigger   string
 	Principal domain.Principal
 }
 
-func (c ServiceClassification) event() (trigger, principal string) {
+func (c ServiceClassification) event() (trigger string, principal domain.Principal) {
 	trigger, reader := c.Trigger, c.Principal
 	if trigger == "" {
 		trigger = classificationTrigger
@@ -58,7 +59,7 @@ func (c ServiceClassification) event() (trigger, principal string) {
 	if !reader.IsValid() {
 		reader = domain.Assistant()
 	}
-	return trigger, reader.Identifier()
+	return trigger, reader
 }
 
 // IsAvailable 实现 Classification：有分类器，并且（云端分类器时）用户已授权它作为引擎处理数据。
@@ -98,8 +99,9 @@ type MainStore interface {
 	Evidence(ctx context.Context, principal domain.Principal, source store.DerivedRef) (*store.EvidenceList, error)
 	Notes(ctx context.Context, principal domain.Principal, scope store.NoteScope) ([]store.NoteRecord, error)
 	SearchObservations(ctx context.Context, principal domain.Principal, query store.ObservationQuery) ([]store.ObservationHit, error)
-	PendingBlocksMatching(ctx context.Context, keywords string, observationIDs []string, neighbors, limit int) ([]int64, error)
+	PendingBlocksMatching(ctx context.Context, reader domain.Principal, keywords string, observationIDs []string, neighbors, limit int) ([]int64, error)
 	HasAccess(ctx context.Context, principal domain.Principal, scope domain.AccessScope) (bool, error)
+	TopicNeed(ctx context.Context, principal domain.Principal, scope domain.AccessScope) (store.TopicNeed, error)
 }
 
 var _ MainStore = (*store.Store)(nil)
@@ -310,16 +312,7 @@ func (s *DatabaseSource) readRecords(ctx context.Context) ([]retrieval.Record, e
 	if s.categories[retrieval.Daily] {
 		query := store.NewActivityQuery()
 		query.Limit = 100_000
-		add := func(activity store.ActivityRecord) {
-			record := retrieval.Record{
-				Ref: retrieval.ActivityRef(activity.ID), File: retrieval.DailyFile(activity.Day), Heading: activity.Day,
-				Content: "- " + timelineLine(activity, s.location, true),
-			}
-			if day, ok := parseISODay(activity.Day, s.location); ok {
-				record.Day = &day
-			}
-			records = append(records, record)
-		}
+		add := func(activity store.ActivityRecord) { records = append(records, s.activityRecord(activity)) }
 		activities, err := s.database.SearchActivities(ctx, s.principal, query)
 		if err != nil && !errors.Is(err, domain.ErrAccessDenied) {
 			return nil, err
@@ -333,8 +326,12 @@ func (s *DatabaseSource) readRecords(ctx context.Context) ([]retrieval.Record, e
 				if err != nil {
 					return nil, err
 				}
+				need, err := s.database.TopicNeed(ctx, s.principal, domain.ScopeActivity)
+				if err != nil {
+					return nil, err
+				}
 				for _, activity := range candidates {
-					if activity.PrivacyLevel == nil {
+					if needsClassification(activity.PrivacyLevel, activity.Topics, need) {
 						add(activity)
 					}
 				}
@@ -342,6 +339,23 @@ func (s *DatabaseSource) readRecords(ctx context.Context) ([]retrieval.Record, e
 		}
 	}
 	return records, nil
+}
+
+// activityRecord 是一条活动在索引里的记录；activity 是按访问主体读出的，只含读得到的文字。
+func (s *DatabaseSource) activityRecord(activity store.ActivityRecord) retrieval.Record {
+	record := retrieval.Record{
+		Ref: retrieval.ActivityRef(activity.ID), File: retrieval.DailyFile(activity.Day), Heading: activity.Day,
+		Content: "- " + timelineLine(activity, s.location, true),
+	}
+	if day, ok := parseISODay(activity.Day, s.location); ok {
+		record.Day = &day
+	}
+	return record
+}
+
+// needsClassification：没有等级，或者要先判定类别才知道这个主体能不能读。
+func needsClassification(level *domain.PrivacyLevel, topics *domain.Topics, need store.TopicNeed) bool {
+	return level == nil || (topics == nil && need.Includes(level))
 }
 
 // allMemories 分页读完一个查询。
@@ -406,20 +420,50 @@ func (s *DatabaseSource) SearchForRecall(ctx context.Context, query string, limi
 		}
 		options.DayFrom, options.DayTo = &days.From, &days.To
 	}
+	for attempt := 0; ; attempt++ {
+		out, stale, err := s.searchIndex(ctx, query, options)
+		if err != nil || len(stale) == 0 {
+			return out, err
+		}
+		// 索引里还是整条文字（刚判定出类别、或授权刚收窄）：命中可能来自这个主体读不到的句子。按读得到的文字重新同步再检索，
+		// 仍然对不上的不交付。
+		if attempt > 0 {
+			return slices.DeleteFunc(out, func(hit RecallHit) bool { return stale[hit.ID] }), nil
+		}
+		if _, err := s.Sync(ctx, true, now); err != nil {
+			return nil, err
+		}
+	}
+}
+
+// searchIndex 检索一次，按需分类，再按访问主体读出命中。stale 是只有一部分可读、而索引里不是那一部分文字的活动。
+func (s *DatabaseSource) searchIndex(ctx context.Context, query string, options retrieval.SearchOptions) (out []RecallHit, stale map[string]bool, err error) {
 	hits, err := s.index.Search(ctx, query, s.embedder, options)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	// 索引的命中只有标识与得分。每一条都回主数据库、按助手的主体读取；读不到的可能只是还没有分类。
 	resolved := map[string]RecallHit{}
+	stale = map[string]bool{}
+	read := func(hit retrieval.ChunkHit) bool {
+		found, partial, ok := s.resolve(ctx, hit.Ref, hit.Score)
+		if !ok {
+			return false
+		}
+		resolved[hit.Ref] = found
+		if partial != nil {
+			if current, err := s.index.Holds(ctx, *partial); err != nil || !current {
+				stale[found.ID] = true
+			}
+		}
+		return true
+	}
 	var pending []privacy.DerivedTarget
 	for _, hit := range hits {
-		if hit.Ref == "" {
+		if hit.Ref == "" || read(hit) {
 			continue
 		}
-		if found, ok := s.resolve(ctx, hit.Ref, hit.Score); ok {
-			resolved[hit.Ref] = found
-		} else if target, ok := classificationTarget(hit.Ref); ok {
+		if target, ok := classificationTarget(hit.Ref); ok {
 			pending = append(pending, target)
 		}
 	}
@@ -430,18 +474,15 @@ func (s *DatabaseSource) SearchForRecall(ctx context.Context, query string, limi
 			if _, done := resolved[hit.Ref]; done || hit.Ref == "" {
 				continue
 			}
-			if found, ok := s.resolve(ctx, hit.Ref, hit.Score); ok {
-				resolved[hit.Ref] = found
-			}
+			read(hit)
 		}
 	}
-	var out []RecallHit
 	for _, hit := range hits {
 		if found, ok := resolved[hit.Ref]; ok {
 			out = append(out, found)
 		}
 	}
-	return out, nil
+	return out, stale, nil
 }
 
 func classificationTarget(ref string) (privacy.DerivedTarget, bool) {
@@ -456,21 +497,22 @@ func classificationTarget(ref string) (privacy.DerivedTarget, bool) {
 }
 
 // resolve 回主数据库按访问主体读取：已经不存在、不再有效、没有权限的不返回。
-func (s *DatabaseSource) resolve(ctx context.Context, ref string, score float64) (RecallHit, bool) {
+// 只有一部分可读的活动另外给出它应有的索引记录（partial）。
+func (s *DatabaseSource) resolve(ctx context.Context, ref string, score float64) (hit RecallHit, partial *retrieval.Record, ok bool) {
 	id, isMemory, isActivity := retrieval.ParseRef(ref)
 	switch {
 	case isMemory:
 		memory, err := s.database.Memory(ctx, s.principal, id)
 		if err != nil || memory == nil || memory.Status != store.MemoryActive {
-			return RecallHit{}, false
+			return RecallHit{}, nil, false
 		}
 		category, ok := retrieval.ParseCategory(memory.Category)
 		if !ok || !s.categories[category] {
-			return RecallHit{}, false
+			return RecallHit{}, nil, false
 		}
 		file, ok := category.File()
 		if !ok {
-			return RecallHit{}, false
+			return RecallHit{}, nil, false
 		}
 		hit := RecallHit{
 			Kind: HitMemory, ID: memory.ID, Category: category, File: file, Content: memory.Text,
@@ -485,22 +527,26 @@ func (s *DatabaseSource) resolve(ctx context.Context, ref string, score float64)
 				hit.Date = day
 			}
 		}
-		return hit, true
+		return hit, nil, true
 	case isActivity:
 		if !s.categories[retrieval.Daily] {
-			return RecallHit{}, false
+			return RecallHit{}, nil, false
 		}
 		activity, err := s.database.Activity(ctx, s.principal, id)
 		if err != nil || activity == nil {
-			return RecallHit{}, false
+			return RecallHit{}, nil, false
+		}
+		if activity.Partial {
+			record := s.activityRecord(*activity)
+			partial = &record
 		}
 		return RecallHit{
 			Kind: HitActivity, ID: activity.ID, Category: retrieval.Daily, File: retrieval.DailyFile(activity.Day),
 			Content: timelineLine(*activity, s.location, true), Date: activity.Day, Sources: []string{activity.Day},
 			Score: score, PrivacyLevel: activity.PrivacyLevel,
-		}, true
+		}, partial, true
 	}
-	return RecallHit{}, false
+	return RecallHit{}, nil, false
 }
 
 // evidence 是一条记忆的依据里的活动（日期、时间与标题），最多 evidencePerMemory 条，新的在前。读不到的不列。
@@ -542,20 +588,22 @@ func (s *DatabaseSource) Timeline(ctx context.Context, date string) (DayTimeline
 	query := store.NewActivityQuery()
 	query.Day = &date
 	query.Limit = 500
-	// 当天还没有等级的活动与笔记先分类（只在助手有活动记录的授权时）。
+	// 当天还没有等级、或要先判定类别的活动与笔记先分类（只在助手有活动记录的授权时）。
 	if s.classifies(ctx) {
 		if ok, err := s.database.HasAccess(ctx, s.principal, domain.ScopeActivity); err == nil && ok {
+			// 读不出来时按不需要处理：没有判定的内容照旧读不到。
+			need, _ := s.database.TopicNeed(ctx, s.principal, domain.ScopeActivity)
 			var pending []privacy.DerivedTarget
 			if activities, err := s.database.SearchActivities(ctx, domain.Owner(), query); err == nil {
 				for _, activity := range activities {
-					if activity.PrivacyLevel == nil {
+					if needsClassification(activity.PrivacyLevel, activity.Topics, need) {
 						pending = append(pending, privacy.DerivedTarget{Kind: privacy.DerivedActivity, ID: activity.ID})
 					}
 				}
 			}
 			if notes, err := s.database.Notes(ctx, domain.Owner(), store.DayNotes(date)); err == nil {
 				for _, note := range notes {
-					if note.PrivacyLevel == nil {
+					if needsClassification(note.PrivacyLevel, note.Topics, need) {
 						pending = append(pending, privacy.DerivedTarget{Kind: privacy.DerivedNote, ID: note.ID})
 					}
 				}
@@ -630,7 +678,7 @@ func (s *DatabaseSource) Observations(ctx context.Context, query string, days *D
 				for i, hit := range found {
 					ids[i] = hit.ID
 				}
-				if matched, err := s.database.PendingBlocksMatching(ctx, observationQuery.Keywords, ids, 2, 400); err == nil && len(matched) > 0 {
+				if matched, err := s.database.PendingBlocksMatching(ctx, s.principal, observationQuery.Keywords, ids, 2, 400); err == nil && len(matched) > 0 {
 					s.classification.Blocks(ctx, matched)
 				}
 			}

@@ -190,6 +190,11 @@ func TestDifferential_MatchesSwift(t *testing.T) {
 		s, err := store.Open(ctxBg, dir, store.Options{Logger: discardLogger()})
 		noError(t, err)
 		t.Cleanup(func() { _ = s.Close() })
+		// 参照里没有类别判定（ADR-0024 决定一）：把活动与屏幕内容都记为只涉及目标，并给读它们的客户端开放目标（那里没有记忆）。
+		judge(t, s, domain.TopicsOf("goals"))
+		for _, client := range []string{"diff", "activity-only"} {
+			noError(t, s.SetGrant(ctxBg, domain.External("mcp:"+client), domain.ScopeMemory("goals"), domain.Sensitive, store.GrantOptions{SensitiveConfirmed: true}, base))
+		}
 		srv, err := New(Options{Store: s, Settings: alwaysOn{}, Location: tokyo, Logger: discardLogger()})
 		noError(t, err)
 		servers[fixture] = srv

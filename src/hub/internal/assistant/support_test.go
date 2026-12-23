@@ -2,6 +2,7 @@ package assistant
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"io"
@@ -109,6 +110,27 @@ func (d *testDB) grant(a domain.AssistantAccess) {
 		d.t.Fatalf("grants: %v", err)
 	}
 }
+
+// judge 把现在的全部屏幕内容、活动与每天的笔记记为涉及这些类别（不经模型）。
+func (d *testDB) judge(topics domain.Topics) {
+	d.t.Helper()
+	db, err := sql.Open("sqlite", filepath.Join(d.store.Directory(), store.DatabaseFileName)+"?_pragma=busy_timeout(5000)")
+	if err != nil {
+		d.t.Fatal(err)
+	}
+	defer db.Close()
+	for _, statement := range []string{
+		"UPDATE block SET own_topics = ?1, topics = ?1", "UPDATE context SET app_topics = ?1, title_topics = ?1",
+		"UPDATE activity SET topics = ?1", "UPDATE note SET topics = ?1 WHERE scope LIKE 'daily:%'",
+	} {
+		if _, err := db.Exec(statement, int64(topics)); err != nil {
+			d.t.Fatal(err)
+		}
+	}
+}
+
+// goalsOnly 是不考察类别的测试用的类别：内容记为只涉及它，并给读活动或屏幕历史的助手开放它（这些测试里没有目标分区的记忆）。
+var goalsOnly = domain.TopicsOf("goals")
 
 // index 打开（必要时创建）这个夹具的检索索引：<dir>/<name>/index/assistant-recall.sqlite。
 func (d *testDB) index(name string) *retrieval.Index {

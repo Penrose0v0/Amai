@@ -193,6 +193,8 @@ func compatFixture(t *testing.T) (*fixture, string) {
 	s := openTestStore(t)
 	seedObservation(t, s)
 	f := newFixture(t, s, fixtureOptions{})
+	judge(t, s, domain.TopicsOf("goals"))
+	f.grant(desktop, domain.ScopeMemory("goals"), domain.Personal)
 	f.grant(desktop, domain.ScopeObservation, domain.Personal)
 	return f, writeTokenFile(t, f.issue(desktop))
 }

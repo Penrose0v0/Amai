@@ -63,7 +63,7 @@ func TestService_BackgroundRequestsWarmTheCacheWithTheFirstBatch(t *testing.T) {
 		id := ingest(t, database, ingestSpec{title: title("notes"), lines: longPage(100)})
 		overlap := &overlapClassifier{firstRanAlone: true}
 		service := newService(t, database, overlap, "", testOptions())
-		outcome := service.ClassifyObservations(background, []string{id}, trigger, "", 0)
+		outcome := service.ClassifyObservations(background, []string{id}, trigger, domain.Principal{}, 0)
 		if overlap.calls != 3 {
 			t.Fatalf("%s: %d calls", trigger, overlap.calls)
 		}
@@ -87,7 +87,7 @@ func TestService_PendingBlocksMatchingFindsTheHitAndItsNeighbours(t *testing.T) 
 	a := ingest(t, database, ingestSpec{title: title("notes"), lines: lines})
 	ingest(t, database, ingestSpec{title: title("other window"), lines: []string{"Zephyr in another window"}, at: 60})
 	matching := func(keywords string, neighbors int) []int64 {
-		ids, err := database.PendingBlocksMatching(background, keywords, []string{a}, neighbors, 100)
+		ids, err := database.PendingBlocksMatching(background, domain.Principal{}, keywords, []string{a}, neighbors, 100)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -101,7 +101,7 @@ func TestService_PendingBlocksMatchingFindsTheHitAndItsNeighbours(t *testing.T) 
 	if len(matching("nothing-like-this", 2)) != 0 {
 		t.Fatal("an unrelated keyword matched")
 	}
-	outcome := newService(t, database, newFake(domain.Personal), "", testOptions()).ClassifyBlocks(background, around, "test", "")
+	outcome := newService(t, database, newFake(domain.Personal), "", testOptions()).ClassifyBlocks(background, around, "test", domain.Principal{})
 	if outcome.Outcome != OutcomeOK {
 		t.Fatalf("outcome = %+v", outcome)
 	}
@@ -115,7 +115,7 @@ func TestService_ACloudClassifierIsNotCalledWithoutTheUsersAuthorization(t *test
 	id := ingest(t, database, ingestSpec{title: title("plan"), lines: []string{"周五之前把报告发给王老师"}})
 	fake := newFake(domain.Personal)
 	outcome := newService(t, database, fake, "fake-cloud", testOptions()).
-		ClassifyObservations(background, []string{id}, "downstream:get_observation", "external:mcp:x", 0)
+		ClassifyObservations(background, []string{id}, "downstream:get_observation", domain.External("mcp:x"), 0)
 	if fake.calls() != 0 {
 		t.Fatalf("the classifier was called %d times", fake.calls())
 	}
@@ -136,7 +136,7 @@ func TestService_AuthorizedClassificationWritesBackAndIsRecorded(t *testing.T) {
 	id := ingest(t, database, ingestSpec{title: title("plan"), lines: []string{"周五之前把报告发给王老师", "设置"}})
 	fake := newFake(domain.Personal)
 	service := newService(t, database, fake, "fake-cloud", testOptions())
-	outcome := service.ClassifyObservations(background, []string{id}, "downstream:get_observation", "external:mcp:x", 0)
+	outcome := service.ClassifyObservations(background, []string{id}, "downstream:get_observation", domain.External("mcp:x"), 0)
 	if fake.calls() != 1 {
 		t.Fatalf("calls = %d", fake.calls())
 	}
@@ -159,7 +159,7 @@ func TestService_AuthorizedClassificationWritesBackAndIsRecorded(t *testing.T) {
 		t.Fatalf("stats = %+v", groups)
 	}
 	// 第二次：没有未分类的内容，不调用，也不记事件。
-	again := service.ClassifyObservations(background, []string{id}, "downstream:get_observation", "", 0)
+	again := service.ClassifyObservations(background, []string{id}, "downstream:get_observation", domain.Principal{}, 0)
 	if fake.calls() != 1 || again.Contexts != 0 || again.Outcome != OutcomeOK {
 		t.Fatalf("calls = %d, outcome = %+v", fake.calls(), again)
 	}
@@ -181,7 +181,7 @@ func TestService_ConcurrentRequestsForTheSameDataShareOneClassification(t *testi
 		wait.Add(1)
 		go func() {
 			defer wait.Done()
-			outcomes[i] = service.ClassifyObservations(background, []string{id}, trigger, "", 0)
+			outcomes[i] = service.ClassifyObservations(background, []string{id}, trigger, domain.Principal{}, 0)
 		}()
 	}
 	wait.Wait()
@@ -212,7 +212,7 @@ func TestService_AllEntryPointsMergeIntoOneClassification(t *testing.T) {
 	wait.Add(1)
 	go func() {
 		defer wait.Done()
-		outcomes[0] = service.ClassifyObservations(background, []string{first, second}, "memory-agent:read", "", 0)
+		outcomes[0] = service.ClassifyObservations(background, []string{first, second}, "memory-agent:read", domain.Principal{}, 0)
 	}()
 	time.Sleep(50 * time.Millisecond)
 	for i := 1; i < requests; i++ {
@@ -221,11 +221,11 @@ func TestService_AllEntryPointsMergeIntoOneClassification(t *testing.T) {
 			defer wait.Done()
 			switch i % 3 {
 			case 0:
-				outcomes[i] = service.ClassifyObservations(background, []string{first}, "downstream:get_observation", "external:mcp:x", 0)
+				outcomes[i] = service.ClassifyObservations(background, []string{first}, "downstream:get_observation", domain.External("mcp:x"), 0)
 			case 1:
-				outcomes[i] = service.ClassifyBlocks(background, []int64{blocks[0].ID}, "memory-agent:overview", "")
+				outcomes[i] = service.ClassifyBlocks(background, []int64{blocks[0].ID}, "memory-agent:overview", domain.Principal{})
 			default:
-				outcomes[i] = service.ClassifyObservations(background, []string{second, first}, "assistant:recall", "assistant", 40)
+				outcomes[i] = service.ClassifyObservations(background, []string{second, first}, "assistant:recall", domain.Assistant(), 40)
 			}
 		}()
 	}
@@ -256,7 +256,7 @@ func TestService_AllEntryPointsMergeIntoOneClassification(t *testing.T) {
 		t.Fatalf("%d events for %d requests: %+v", events, requests, groups)
 	}
 	// 之后再来的请求：没有未分类的内容，不调用。
-	if again := service.ClassifyObservations(background, []string{first, second}, "downstream:t", "", 0); again.Contexts != 0 || fake.calls() != 2 {
+	if again := service.ClassifyObservations(background, []string{first, second}, "downstream:t", domain.Principal{}, 0); again.Contexts != 0 || fake.calls() != 2 {
 		t.Fatalf("again = %+v, calls = %d", again, fake.calls())
 	}
 }
@@ -275,12 +275,12 @@ func TestService_AJoinedRequestDoesNotWidenTheScope(t *testing.T) {
 	wait.Add(2)
 	go func() {
 		defer wait.Done()
-		narrow = service.ClassifyBlocks(background, []int64{shown}, "memory-agent:overview", "")
+		narrow = service.ClassifyBlocks(background, []int64{shown}, "memory-agent:overview", domain.Principal{})
 	}()
 	go func() {
 		defer wait.Done()
 		time.Sleep(50 * time.Millisecond)
-		wide = service.ClassifyObservations(background, []string{id}, "downstream:get_observation", "", 0)
+		wide = service.ClassifyObservations(background, []string{id}, "downstream:get_observation", domain.Principal{}, 0)
 	}()
 	wait.Wait()
 	if narrow.Outcome != OutcomeOK || wide.Joined != 1 || wide.Outcome != OutcomePartial && wide.Outcome != OutcomeFailed || wide.Remaining != 1 {
@@ -289,7 +289,7 @@ func TestService_AJoinedRequestDoesNotWidenTheScope(t *testing.T) {
 	if levels := levelsOf(t, database, id); levels["给出的摘录"] != 1 || levels["没有给出的一行"] != -1 {
 		t.Fatalf("levels = %v", levels)
 	}
-	if again := service.ClassifyObservations(background, []string{id}, "downstream:get_observation", "", 0); again.Outcome != OutcomeOK || !allLevels(t, database, id, 1) {
+	if again := service.ClassifyObservations(background, []string{id}, "downstream:get_observation", domain.Principal{}, 0); again.Outcome != OutcomeOK || !allLevels(t, database, id, 1) {
 		t.Fatalf("again = %+v", again)
 	}
 }
@@ -300,7 +300,7 @@ func TestService_FailuresTimeoutsAndMissingItemsLeaveTheDataUnclassified(t *test
 	failing := ingest(t, database, ingestSpec{title: title("a"), lines: []string{"第一行"}})
 	broken := newFake(domain.Personal)
 	broken.fails = true
-	failed := newService(t, database, broken, "fake-cloud", testOptions()).ClassifyObservations(background, []string{failing}, "downstream:t", "", 0)
+	failed := newService(t, database, broken, "fake-cloud", testOptions()).ClassifyObservations(background, []string{failing}, "downstream:t", domain.Principal{}, 0)
 	if failed.Outcome != OutcomeFailed || failed.Remaining != 1 {
 		t.Fatalf("failed = %+v", failed)
 	}
@@ -311,7 +311,7 @@ func TestService_FailuresTimeoutsAndMissingItemsLeaveTheDataUnclassified(t *test
 	hanging := newFake(domain.Personal)
 	hanging.delay = 2 * time.Second
 	started := time.Now()
-	timedOut := newService(t, database, hanging, "fake-cloud", quick).ClassifyObservations(background, []string{slow}, "downstream:t", "", 0)
+	timedOut := newService(t, database, hanging, "fake-cloud", quick).ClassifyObservations(background, []string{slow}, "downstream:t", domain.Principal{}, 0)
 	if timedOut.Outcome != OutcomeFailed || time.Since(started) > time.Second {
 		t.Fatalf("timed out = %+v after %s", timedOut, time.Since(started))
 	}
@@ -322,7 +322,7 @@ func TestService_FailuresTimeoutsAndMissingItemsLeaveTheDataUnclassified(t *test
 	partial := ingest(t, database, ingestSpec{title: title("c"), lines: []string{"第三行"}, at: 20})
 	dropping := newFake(domain.Personal)
 	dropping.dropsBlocks = true
-	incomplete := newService(t, database, dropping, "fake-cloud", testOptions()).ClassifyObservations(background, []string{partial}, "downstream:t", "", 0)
+	incomplete := newService(t, database, dropping, "fake-cloud", testOptions()).ClassifyObservations(background, []string{partial}, "downstream:t", domain.Principal{}, 0)
 	if incomplete.Outcome != OutcomeFailed && incomplete.Outcome != OutcomePartial {
 		t.Fatalf("incomplete = %+v", incomplete)
 	}
@@ -356,7 +356,7 @@ func TestService_BlocksClassifiesOnlyTheGivenBlocks(t *testing.T) {
 	if shown.Text != "给出的摘录" {
 		t.Fatalf("first block = %q", shown.Text)
 	}
-	outcome := newService(t, database, newFake(domain.Personal), "fake-cloud", testOptions()).ClassifyBlocks(background, []int64{shown.ID}, "memory-agent:overview", "")
+	outcome := newService(t, database, newFake(domain.Personal), "fake-cloud", testOptions()).ClassifyBlocks(background, []int64{shown.ID}, "memory-agent:overview", domain.Principal{})
 	if outcome.Outcome != OutcomeOK || outcome.Contexts != 1 {
 		t.Fatalf("outcome = %+v", outcome)
 	}
@@ -368,7 +368,7 @@ func TestService_BlocksClassifiesOnlyTheGivenBlocks(t *testing.T) {
 	}
 	// 已分类的不重复分类。
 	again := newFake(domain.Personal)
-	repeated := newService(t, database, again, "fake-cloud", testOptions()).ClassifyBlocks(background, []int64{shown.ID}, "memory-agent:overview", "")
+	repeated := newService(t, database, again, "fake-cloud", testOptions()).ClassifyBlocks(background, []int64{shown.ID}, "memory-agent:overview", domain.Principal{})
 	if again.calls() != 0 || repeated.Contexts != 0 {
 		t.Fatalf("calls = %d, repeated = %+v", again.calls(), repeated)
 	}
@@ -385,7 +385,7 @@ func TestService_AMiscountedBatchIsSplitAndRetriedOnce(t *testing.T) {
 	id := ingest(t, database, ingestSpec{title: title("notes"), lines: lines, at: 60})
 	fake := newFake(domain.Personal)
 	fake.miscountsAbove = 8
-	outcome := newService(t, database, fake, "fake-cloud", testOptions()).ClassifyObservations(background, []string{id}, "memory-agent:read", "", 0)
+	outcome := newService(t, database, fake, "fake-cloud", testOptions()).ClassifyObservations(background, []string{id}, "memory-agent:read", domain.Principal{}, 0)
 	if fake.calls() != 3 || outcome.Outcome != OutcomeOK {
 		t.Fatalf("calls = %d, outcome = %+v", fake.calls(), outcome)
 	}
@@ -396,7 +396,7 @@ func TestService_AMiscountedBatchIsSplitAndRetriedOnce(t *testing.T) {
 	small := ingest(t, database, ingestSpec{title: title("small"), lines: lines[:6], at: 120})
 	stubborn := newFake(domain.Personal)
 	stubborn.miscountsAbove = 1
-	failed := newService(t, database, stubborn, "fake-cloud", testOptions()).ClassifyObservations(background, []string{small}, "memory-agent:read", "", 0)
+	failed := newService(t, database, stubborn, "fake-cloud", testOptions()).ClassifyObservations(background, []string{small}, "memory-agent:read", domain.Principal{}, 0)
 	if stubborn.calls() != 1 || failed.Outcome != OutcomeFailed {
 		t.Fatalf("calls = %d, outcome = %+v", stubborn.calls(), failed)
 	}
@@ -406,7 +406,7 @@ func TestService_ALocalClassifierNeedsNoAuthorization(t *testing.T) {
 	database := openStore(t)
 	id := ingest(t, database, ingestSpec{title: title("plan"), lines: []string{"本机分类"}})
 	fake := newFake(domain.Personal)
-	outcome := newService(t, database, fake, "", testOptions()).ClassifyObservations(background, []string{id}, "downstream:t", "", 0)
+	outcome := newService(t, database, fake, "", testOptions()).ClassifyObservations(background, []string{id}, "downstream:t", domain.Principal{}, 0)
 	if fake.calls() != 1 || outcome.Outcome != OutcomeOK {
 		t.Fatalf("calls = %d, outcome = %+v", fake.calls(), outcome)
 	}
@@ -417,7 +417,7 @@ func TestService_WithoutAClassifierNothingIsCalledAndTheReasonIsRecorded(t *test
 	id := ingest(t, database, ingestSpec{title: title("plan"), lines: []string{"没有分类器"}})
 	service := NewService(database, nil, func(context.Context) Availability { return Unavailable(ReasonNotConfigured) }, testOptions())
 	defer service.Close()
-	outcome := service.ClassifyObservations(background, []string{id}, "downstream:t", "", 0)
+	outcome := service.ClassifyObservations(background, []string{id}, "downstream:t", domain.Principal{}, 0)
 	if outcome.Outcome != OutcomeUnavailable || outcome.Remaining != 1 {
 		t.Fatalf("outcome = %+v", outcome)
 	}
@@ -443,7 +443,7 @@ func TestService_L4AndUserSetContentNeverEnterTheClassifierInput(t *testing.T) {
 	vault := ingest(t, database, ingestSpec{app: "1Password", bundle: "com.1password.1password", title: title("Vault"), lines: []string{"GitHub"}, at: 10})
 
 	fake := newFake(domain.Personal)
-	outcome := newService(t, database, fake, "", testOptions()).ClassifyObservations(background, []string{id, vault}, "memory-agent:read", "", 0)
+	outcome := newService(t, database, fake, "", testOptions()).ClassifyObservations(background, []string{id, vault}, "memory-agent:read", domain.Principal{}, 0)
 	if outcome.Outcome != OutcomeOK {
 		t.Fatalf("outcome = %+v", outcome)
 	}
@@ -496,7 +496,7 @@ func TestService_ClassificationFailureDoesNotAffectIngestOrEngineReads(t *testin
 	first := ingest(t, database, ingestSpec{title: title("plan"), lines: []string{"会议纪要：分类器上线"}})
 	broken := newFake(domain.Personal)
 	broken.answer = func(Batch) (Result, error) { return Result{}, errors.New("屏幕上的内容不该出现在这里") }
-	outcome := newService(t, database, broken, "", testOptions()).ClassifyObservations(background, []string{first}, "memory-agent:read", "", 0)
+	outcome := newService(t, database, broken, "", testOptions()).ClassifyObservations(background, []string{first}, "memory-agent:read", domain.Principal{}, 0)
 	if outcome.Outcome != OutcomeFailed {
 		t.Fatalf("outcome = %+v", outcome)
 	}
@@ -529,7 +529,7 @@ func TestService_TheRequestTimeoutStopsWaitingButNotTheWork(t *testing.T) {
 	options.RequestTimeout = 80 * time.Millisecond
 	service := newService(t, database, fake, "", options)
 	started := time.Now()
-	outcome := service.ClassifyObservations(background, []string{id}, "assistant:recall", "assistant", 0)
+	outcome := service.ClassifyObservations(background, []string{id}, "assistant:recall", domain.Assistant(), 0)
 	if elapsed := time.Since(started); elapsed > 300*time.Millisecond {
 		t.Fatalf("the request waited %s", elapsed)
 	}
@@ -537,7 +537,7 @@ func TestService_TheRequestTimeoutStopsWaitingButNotTheWork(t *testing.T) {
 		t.Fatalf("outcome = %+v", outcome)
 	}
 	// 此时再来的请求加入正在进行的那一次，不另外调用模型。
-	second := service.ClassifyObservations(background, []string{id}, "assistant:recall", "assistant", 0)
+	second := service.ClassifyObservations(background, []string{id}, "assistant:recall", domain.Assistant(), 0)
 	if second.Joined != 1 || fake.calls() != 1 {
 		t.Fatalf("second = %+v, calls = %d", second, fake.calls())
 	}
@@ -553,7 +553,7 @@ func TestService_TheRequestTimeoutStopsWaitingButNotTheWork(t *testing.T) {
 	ctx, cancel := context.WithCancel(background)
 	cancel()
 	options.RequestTimeout = time.Minute
-	cancelled := newService(t, database, fake, "", options).ClassifyObservations(ctx, []string{other}, "downstream:t", "", 0)
+	cancelled := newService(t, database, fake, "", options).ClassifyObservations(ctx, []string{other}, "downstream:t", domain.Principal{}, 0)
 	if cancelled.Outcome != OutcomeFailed {
 		t.Fatalf("cancelled = %+v", cancelled)
 	}
@@ -574,7 +574,9 @@ func TestService_CancelAllStopsWorkWithoutWriting(t *testing.T) {
 	for _, classifier := range []*fakeClassifier{fake, stubborn} {
 		service := newService(t, database, classifier, "", testOptions())
 		done := make(chan Outcome, 1)
-		go func() { done <- service.ClassifyObservations(background, []string{id}, "memory-agent:read", "", 0) }()
+		go func() {
+			done <- service.ClassifyObservations(background, []string{id}, "memory-agent:read", domain.Principal{}, 0)
+		}()
 		deadline := time.Now().Add(2 * time.Second)
 		for classifier.calls() == 0 && time.Now().Before(deadline) {
 			time.Sleep(5 * time.Millisecond)
@@ -601,7 +603,7 @@ func TestService_AStoreFailureIsRecorded(t *testing.T) {
 	failing := &failingStore{Store: database}
 	service := NewService(failing, nil, func(context.Context) Availability { return Available(newFake(domain.Personal), "") }, testOptions())
 	defer service.Close()
-	outcome := service.ClassifyObservations(background, []string{"x"}, "downstream:t", "", 0)
+	outcome := service.ClassifyObservations(background, []string{"x"}, "downstream:t", domain.Principal{}, 0)
 	if outcome.Outcome != OutcomeFailed || outcome.Contexts != 0 {
 		t.Fatalf("outcome = %+v", outcome)
 	}
@@ -626,14 +628,14 @@ func TestService_LimitsOnContextsAndBlocks(t *testing.T) {
 	options := testOptions()
 	options.MaxContexts = 2
 	fake := newFake(domain.Personal)
-	outcome := newService(t, database, fake, "", options).ClassifyObservations(background, ids, "downstream:t", "", 0)
+	outcome := newService(t, database, fake, "", options).ClassifyObservations(background, ids, "downstream:t", domain.Principal{}, 0)
 	if outcome.Contexts != 2 || fake.calls() != 2 || outcome.Outcome != OutcomeOK {
 		t.Fatalf("outcome = %+v, calls = %d", outcome, fake.calls())
 	}
 
 	page := ingest(t, database, ingestSpec{title: title("long"), lines: longPage(30), at: 100})
 	limited := newFake(domain.Personal)
-	partial := newService(t, database, limited, "", testOptions()).ClassifyObservations(background, []string{page}, "downstream:search_observations", "", 10)
+	partial := newService(t, database, limited, "", testOptions()).ClassifyObservations(background, []string{page}, "downstream:search_observations", domain.Principal{}, 10)
 	// 10 块 + 应用 + 标题
 	if partial.Outcome != OutcomePartial || partial.Requested != 12 || partial.Classified != 12 || partial.Remaining != 1 {
 		t.Fatalf("partial = %+v", partial)
@@ -659,16 +661,16 @@ func TestService_LogsCarryNoContent(t *testing.T) {
 	id := ingest(t, database, ingestSpec{title: title(secretTitle), lines: []string{secretLine, "第二行内容"}})
 	broken := newFake(domain.Personal)
 	broken.dropsBlocks = true
-	newService(t, database, broken, "", options).ClassifyObservations(background, []string{id}, "downstream:get_observation", "external:mcp:x", 0)
+	newService(t, database, broken, "", options).ClassifyObservations(background, []string{id}, "downstream:get_observation", domain.External("mcp:x"), 0)
 	failing := newFake(domain.Personal)
 	failing.answer = func(Batch) (Result, error) { return Result{}, errors.New(secretLine) }
-	newService(t, database, failing, "", options).ClassifyObservations(background, []string{id}, "downstream:get_observation", "external:mcp:x", 0)
+	newService(t, database, failing, "", options).ClassifyObservations(background, []string{id}, "downstream:get_observation", domain.External("mcp:x"), 0)
 	derived := newDerivedStore()
 	derived.add(DerivedTarget{DerivedMemory, "m1"}, secretLine, "memory · health / "+secretTitle)
 	failingDerived := newFake(domain.Personal)
 	failingDerived.fails = true
 	service := NewService(database, derived, func(context.Context) Availability { return Available(failingDerived, "") }, options)
-	service.ClassifyDerived(background, []DerivedTarget{{DerivedMemory, "m1"}}, "downstream:search_memory", "external:mcp:x")
+	service.ClassifyDerived(background, []DerivedTarget{{DerivedMemory, "m1"}}, "downstream:search_memory", domain.External("mcp:x"))
 	service.Close()
 
 	logged := buffer.String()

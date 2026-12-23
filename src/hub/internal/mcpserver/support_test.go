@@ -2,12 +2,14 @@ package mcpserver
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"io"
 	"log/slog"
 	"net"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -63,6 +65,8 @@ type fixture struct {
 	server   *Server
 	url      string
 	address  string
+	// chosen 是测试自己用 grant 开放过的范围，open 不改它们。
+	chosen map[string]bool
 }
 
 type fixtureOptions struct {
@@ -105,7 +109,7 @@ func newFixture(t *testing.T, s *store.Store, opts fixtureOptions) *fixture {
 		}
 	})
 	address := listener.Addr().String()
-	return &fixture{t: t, store: s, settings: settings, server: server, url: "http://" + address + EndpointPath, address: address}
+	return &fixture{t: t, store: s, settings: settings, server: server, url: "http://" + address + EndpointPath, address: address, chosen: map[string]bool{}}
 }
 
 func (f *fixture) issue(client string) string {
@@ -119,9 +123,42 @@ func (f *fixture) issue(client string) string {
 
 func (f *fixture) grant(client string, scope domain.AccessScope, level domain.PrivacyLevel) {
 	f.t.Helper()
+	f.chosen[client+"/"+scope.StorageValue()] = true
+	f.set(client, scope, level)
+}
+
+func (f *fixture) set(client string, scope domain.AccessScope, level domain.PrivacyLevel) {
+	f.t.Helper()
 	err := f.store.SetGrant(ctxBg, domain.External("mcp:"+client), scope, level, store.GrantOptions{SensitiveConfirmed: level > domain.Personal}, base)
 	if err != nil {
 		f.t.Fatal(err)
+	}
+}
+
+// open 开放一个范围，另把测试没有自己开放过的类别也开放到同样的等级：不考察类别的测试用它。
+func (f *fixture) open(client string, scope domain.AccessScope, level domain.PrivacyLevel) {
+	f.t.Helper()
+	f.grant(client, scope, level)
+	for _, category := range memoryCategories {
+		category := domain.ScopeMemory(category)
+		if !f.chosen[client+"/"+category.StorageValue()] {
+			f.set(client, category, level)
+		}
+	}
+}
+
+// judge 把现在的全部屏幕内容、活动与每天的笔记记为涉及这些类别（不经模型）。
+func judge(t *testing.T, s *store.Store, topics domain.Topics) {
+	t.Helper()
+	db, err := sql.Open("sqlite", filepath.Join(s.Directory(), store.DatabaseFileName)+"?_pragma=busy_timeout(5000)")
+	noError(t, err)
+	defer db.Close()
+	for _, statement := range []string{
+		"UPDATE block SET own_topics = ?1, topics = ?1", "UPDATE context SET app_topics = ?1, title_topics = ?1",
+		"UPDATE activity SET topics = ?1", "UPDATE note SET topics = ?1 WHERE scope LIKE 'daily:%'",
+	} {
+		_, err := db.Exec(statement, int64(topics))
+		noError(t, err)
 	}
 }
 

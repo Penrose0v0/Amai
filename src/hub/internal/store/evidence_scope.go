@@ -226,8 +226,13 @@ func derivedText(q querier, ref DerivedRef) (string, error) {
 // reviewEvidenceScope 判断一条派生数据整条引用的感知数据能不能缩小范围，结论记在关联上（link.located）。
 // 结论只在内容或证据改变时重做；之后内容块的等级变化、部分证据到期都沿用它。
 //
+// 证据涉及的类别也在这里累计：两件事都在内容或证据改变之后做。
+//
 // 只有新建时（created）能从"不缩小"变成"缩小"：已有的派生数据不因此降低等级，迁移之前写下的也一样。
 func reviewEvidenceScope(tx *sql.Tx, ref DerivedRef, created bool) error {
+	if err := gatherEvidenceTopics(tx, ref); err != nil {
+		return err
+	}
 	const wholeLinks = "from_kind = ? AND from_id = ? AND to_kind = 'observation' AND role = 'key' AND state = 'valid'"
 	var links, located int
 	if err := tx.QueryRow("SELECT COUNT(*), COALESCE(SUM(located), 0) FROM link WHERE "+wholeLinks, ref.kind, ref.id).Scan(&links, &located); err != nil {

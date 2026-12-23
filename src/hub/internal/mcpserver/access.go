@@ -27,7 +27,7 @@ func messageUnavailable(principal domain.Principal) string {
 }
 
 // accessNote 是 access 字段里固定的说明。
-const accessNote = "Results cover only what the user has opened to this client. Anything else may not exist or may not be open to it; Amai does not say which. The user can review this in Amai's settings."
+const accessNote = "Results cover only what the user has opened to this client. Anything else may not exist or may not be open to it; Amai does not say which. memory_categories also applies to activity and screen history: what touches any other category, or has not been checked for categories yet, is left out the same way. The user can review this in Amai's settings."
 
 // access 是这个客户端的授权概况。只由授权表决定。
 func (s *Server) access(ctx context.Context, principal domain.Principal) (object, error) {

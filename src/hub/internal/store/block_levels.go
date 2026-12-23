@@ -22,6 +22,9 @@ import (
 //   - 用户设定的等级作用于整组，压过其余来源；本地检测给单个块的 L4 仍然有效；
 //   - 升级之前就在、当时没有等级的块（level_history）不随同一信息得到等级，L4 除外：历史里有相同的文字，不是把旧内容
 //     开放出去的理由。读到时它自己重新定级，有了自己的等级之后与其他块一样取整组最高的。
+//
+// 涉及的类别（own_topics、topics）跟着同样的对应关系走：一组取并集；整段（mutual）的类别覆盖它的每一部分；一部分的类别并进整段，
+// 但只有一部分判定过时整段仍是未判定；升级之前的块只认自己得到的判定。类别没有用户设定，只增不减。
 
 // levelUnit 是一组整体对应的内容块（没有对应的块时只有它自己）。
 type levelUnit struct {
@@ -29,6 +32,8 @@ type levelUnit struct {
 	// level、basis 是这一组自己的等级，不含部分关系传来的。
 	level sql.NullInt64
 	basis sql.NullString
+	// topics 是这一组自己的类别（各份表示的并集）。
+	topics sql.NullInt64
 	// userSet：组里有用户设定的等级。
 	userSet bool
 	// linked：parts、wholes、longer 已经读过（neighbours）。
@@ -41,6 +46,8 @@ type levelMember struct {
 	own, level sql.NullInt64
 	ownBasis   sql.NullString
 	basis      sql.NullString
+	// ownTopics、topics：自己得到的与生效的类别。
+	ownTopics, topics sql.NullInt64
 }
 
 func (m levelMember) userSet() bool { return m.ownBasis.String == string(domain.BasisUser) }
@@ -86,15 +93,16 @@ func (g *levelGraph) unitOf(id int64) (*levelUnit, error) {
 	}
 	members, err := queryRows(g.tx, func(rows *sql.Rows) (levelMember, error) {
 		var m levelMember
-		err := rows.Scan(&m.id, &m.own, &m.ownBasis, &m.level, &m.basis)
+		err := rows.Scan(&m.id, &m.own, &m.ownBasis, &m.level, &m.basis, &m.ownTopics, &m.topics)
 		return m, err
-	}, "SELECT id, own_level, own_basis, privacy_level, privacy_basis FROM block WHERE "+where+" ORDER BY id", key)
+	}, "SELECT id, own_level, own_basis, privacy_level, privacy_basis, own_topics, topics FROM block WHERE "+where+" ORDER BY id", key)
 	if err != nil {
 		return nil, err
 	}
 	unit := &levelUnit{members: members}
 	undecided := false
 	for _, m := range members {
+		unit.topics = unionTopics(unit.topics, m.ownTopics)
 		if m.userSet() && !unit.userSet {
 			unit.userSet = true
 			unit.level, unit.basis = sql.NullInt64{}, sql.NullString{}
@@ -162,7 +170,7 @@ func (g *levelGraph) neighbours(unit *levelUnit) error {
 	return nil
 }
 
-// refreshBlockLevels 重算这些内容块所在的组、以及与它们有部分关系的组的生效等级，返回等级变了的块。
+// refreshBlockLevels 重算这些内容块所在的组、以及与它们有部分关系的组的生效等级，返回等级或类别变了的块。
 // 自己的等级写好之后、在同一个事务里调用；返回值交给 propagatePrivacy。
 func refreshBlockLevels(tx *sql.Tx, ids []int64) ([]privacyChange, error) {
 	through, err := unratedThrough(tx)
@@ -198,11 +206,19 @@ func refreshBlockLevels(tx *sql.Tx, ids []int64) ([]privacyChange, error) {
 	var changes []privacyChange
 	var updates []any
 	for _, unit := range affected {
-		level, basis := unit.level, unit.basis
-		if !unit.userSet {
-			if err := g.neighbours(unit); err != nil {
-				return nil, err
+		level, basis, topics := unit.level, unit.basis, unit.topics
+		if err := g.neighbours(unit); err != nil {
+			return nil, err
+		}
+		for _, whole := range unit.wholes {
+			topics = unionTopics(topics, whole.topics)
+		}
+		if topics.Valid {
+			for _, part := range unit.parts {
+				topics = unionTopics(topics, part.topics)
 			}
+		}
+		if !unit.userSet {
 			for _, whole := range unit.wholes {
 				if higherLevel(whole.level, level) {
 					level, basis = whole.level, whole.basis
@@ -226,11 +242,16 @@ func refreshBlockLevels(tx *sql.Tx, ids []int64) ([]privacyChange, error) {
 			case !unit.userSet && sameNullInt(m.own, level):
 				newBasis = m.ownBasis
 			}
-			if sameNullInt(newLevel, m.level) && newBasis == m.basis {
+			newTopics := topics
+			if m.id <= g.unratedThrough && !m.ownTopics.Valid {
+				newTopics = sql.NullInt64{}
+			}
+			sameTopics := sameNullInt(newTopics, m.topics)
+			if sameNullInt(newLevel, m.level) && newBasis == m.basis && sameTopics {
 				continue
 			}
-			updates = append(updates, m.id, newLevel, newBasis)
-			if !sameNullInt(newLevel, m.level) {
+			updates = append(updates, m.id, newLevel, newBasis, newTopics)
+			if !sameNullInt(newLevel, m.level) || !sameTopics {
 				changes = append(changes, privacyChange{kind: changedBlock, blockID: m.id})
 			}
 		}
@@ -238,14 +259,14 @@ func refreshBlockLevels(tx *sql.Tx, ids []int64) ([]privacyChange, error) {
 	return changes, writeEffectiveLevels(tx, updates)
 }
 
-// writeEffectiveLevels 写回生效等级，values 是连续的（id，等级，依据）。一条语句写一批：
+// writeEffectiveLevels 写回生效等级，values 是连续的（id，等级，依据，类别）。一条语句写一批：
 // SQLite 为每条语句单独记一次要改的页，逐行写在数据库迁移时占去大半时间。
 func writeEffectiveLevels(tx *sql.Tx, values []any) error {
-	const columns, batch = 3, 300 * 3
+	const columns, batch = 4, 250 * 4
 	for start := 0; start < len(values); start += batch {
 		chunk := values[start:min(start+batch, len(values))]
-		rows := strings.TrimSuffix(strings.Repeat("(?, ?, ?), ", len(chunk)/columns), ", ")
-		if _, err := tx.Exec("UPDATE block SET privacy_level = v.column2, privacy_basis = v.column3 FROM (VALUES "+rows+
+		rows := strings.TrimSuffix(strings.Repeat("(?, ?, ?, ?), ", len(chunk)/columns), ", ")
+		if _, err := tx.Exec("UPDATE block SET privacy_level = v.column2, privacy_basis = v.column3, topics = v.column4 FROM (VALUES "+rows+
 			") AS v WHERE block.id = v.column1", chunk...); err != nil {
 			return err
 		}
@@ -276,12 +297,15 @@ func groupMembers(q *sql.Tx, ids []int64) ([]int64, error) {
 // keepLevelsBeforeDelete：一个内容块删除之前，与它对应的块把此刻的生效等级记为自己的——
 // 同一信息的等级不因其中一份表示到期或被删而降低。用户设定的同样保留。
 func keepLevelsBeforeDelete(tx *sql.Tx, id int64) error {
+	const related = `id IN (SELECT id FROM block WHERE same_group = (SELECT same_group FROM block WHERE id = ?1)
+		              UNION SELECT whole_id FROM block_part WHERE part_id = ?1
+		              UNION SELECT part_id FROM block_part WHERE whole_id = ?1 AND mutual = 1) AND id <> ?1`
+	if _, err := tx.Exec("UPDATE block SET own_topics = topics WHERE topics IS NOT NULL AND own_topics IS NOT topics AND "+related, id); err != nil {
+		return err
+	}
 	_, err := tx.Exec(
 		`UPDATE block SET own_level = privacy_level, own_basis = privacy_basis
-		 WHERE id IN (SELECT id FROM block WHERE same_group = (SELECT same_group FROM block WHERE id = ?1)
-		              UNION SELECT whole_id FROM block_part WHERE part_id = ?1
-		              UNION SELECT part_id FROM block_part WHERE whole_id = ?1 AND mutual = 1)
-		   AND id <> ?1
+		 WHERE `+related+`
 		   AND ((privacy_basis = 'user' AND own_basis IS NOT 'user')
 		        OR (privacy_level IS NOT NULL AND (own_level IS NULL OR own_level < privacy_level)))`, id)
 	return err
@@ -319,12 +343,12 @@ func joinSame(tx *sql.Tx, a, b int64) error {
 // 整组有没有等级，照样重算。
 func linkSameText(tx *sql.Tx, contextID, id, key int64, level sql.NullInt64) ([]int64, error) {
 	var other int64
-	var otherLevel sql.NullInt64
+	var otherLevel, otherTopics sql.NullInt64
 	var otherBasis sql.NullString
 	var history bool
-	err := tx.QueryRow(`SELECT id, privacy_level, privacy_basis, id <= (SELECT unrated_through FROM level_history) FROM block
+	err := tx.QueryRow(`SELECT id, privacy_level, privacy_basis, topics, id <= (SELECT unrated_through FROM level_history) FROM block
 		WHERE context_id = ? AND text_key = ? AND id <> ? ORDER BY id DESC LIMIT 1`, contextID, key, id).
-		Scan(&other, &otherLevel, &otherBasis, &history)
+		Scan(&other, &otherLevel, &otherBasis, &otherTopics, &history)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
@@ -335,7 +359,7 @@ func linkSameText(tx *sql.Tx, contextID, id, key int64, level sql.NullInt64) ([]
 		return nil, err
 	}
 	// otherBasis：用户设成"判断不了"时等级是空的，同样要传给新的块。
-	if level.Valid || otherLevel.Valid || otherBasis.Valid || history {
+	if level.Valid || otherLevel.Valid || otherBasis.Valid || otherTopics.Valid || history {
 		return []int64{id}, nil
 	}
 	return nil, nil
@@ -356,7 +380,7 @@ func linkContents(tx *sql.Tx, textContentID, axContentID int64) ([]int64, error)
 		out := make([]matchBlock, len(blocks))
 		for i, b := range blocks {
 			out[i] = newMatchBlock(b.ID, b.Text, b.Box)
-			levels[b.ID] = b.PrivacyLevel != nil || b.PrivacyBasis != nil || b.ID <= through
+			levels[b.ID] = b.PrivacyLevel != nil || b.PrivacyBasis != nil || b.Topics != nil || b.ID <= through
 		}
 		return out, nil
 	}

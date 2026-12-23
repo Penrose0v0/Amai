@@ -32,6 +32,15 @@ func grant(t *testing.T, s *Store, principal domain.Principal, scope domain.Acce
 	noError(t, s.SetGrant(ctxBg, principal, scope, level, opts, at(0)))
 }
 
+// grantFully 开放活动或屏幕历史，连同六个类别：内容只受等级限制，与类别无关的测试用它（类别见 topics_test.go）。
+func grantFully(t *testing.T, s *Store, principal domain.Principal, scope domain.AccessScope, level domain.PrivacyLevel, opts GrantOptions) {
+	t.Helper()
+	grant(t, s, principal, scope, level, opts)
+	for _, category := range memoryCategories {
+		grant(t, s, principal, domain.ScopeMemory(category), level, opts)
+	}
+}
+
 func TestBlockLevelAccess_OwnerSeesEverything(t *testing.T) {
 	s := mixedStore(t)
 	detail := requireObservation(t, s, owner, "o-c-0.0")
@@ -57,7 +66,7 @@ func TestBlockLevelAccess_ExternalPrincipalWithoutGrantIsDenied(t *testing.T) {
 // 核心：同一条感知数据里，低等级的内容可以被检索，高等级与未分类的内容逐块滤掉。
 func TestBlockLevelAccess_ExternalPrincipalSeesOnlyTheBlocksItMayRead(t *testing.T) {
 	s := mixedStore(t)
-	grant(t, s, cloud, domain.ScopeObservation, domain.Personal, GrantOptions{})
+	grantFully(t, s, cloud, domain.ScopeObservation, domain.Personal, GrantOptions{})
 	detail := requireObservation(t, s, cloud, "o-c-0.0")
 	equalSlices(t, "texts", blockTexts(detail.Blocks), []string{"公开的发布说明 release", "我的项目笔记 project"})
 	equal(t, "partial", detail.IsPartial, true)
@@ -93,7 +102,7 @@ func TestBlockLevelAccess_ExternalPrincipalSeesOnlyTheBlocksItMayRead(t *testing
 // 窗口标题不能成为绕过的渠道：看不到的标题既不返回，也不能用来筛选（不变式 23）。
 func TestBlockLevelAccess_HiddenMetadataCannotBeProbedThroughFilters(t *testing.T) {
 	s := mixedStore(t)
-	grant(t, s, cloud, domain.ScopeObservation, domain.Personal, GrantOptions{})
+	grantFully(t, s, cloud, domain.ScopeObservation, domain.Personal, GrantOptions{})
 	byTitle := func(q *ObservationQuery) { q.WindowTitle = "混合" }
 	byApp := func(q *ObservationQuery) { q.AppName = "safari" }
 	equal(t, "downstream by title", len(search(t, s, cloud, byTitle)), 0)
@@ -116,7 +125,7 @@ func TestBlockLevelAccess_ObservationsWithNothingVisibleAreNotReturned(t *testin
 	s := openStore(t)
 	mustWrite(t, s, capture(0, withText("只有敏感内容"), withLevels(l2), withAppLevel(l2)))
 	mustWrite(t, s, capture(10, withText("尚未分类的内容"), withBundle("com.example.unknown")))
-	grant(t, s, cloud, domain.ScopeObservation, domain.Personal, GrantOptions{})
+	grantFully(t, s, cloud, domain.ScopeObservation, domain.Personal, GrantOptions{})
 	equal(t, "hits", len(search(t, s, cloud, nil)), 0)
 	if observation(t, s, cloud, "o-c-0.0") != nil || observation(t, s, cloud, "o-c-10.0") != nil {
 		t.Fatal("an observation with nothing visible was returned")
@@ -141,7 +150,7 @@ func TestBlockLevelAccess_DownstreamGrantsStopAtSensitiveAndNeedConfirmation(t *
 	}
 	// 引擎范围留给云端引擎。
 	expectError(t, s.SetGrant(ctxBg, cloud, domain.ScopeEngine, domain.Personal, GrantOptions{}, at(0)), domain.ErrInvalidGrant)
-	grant(t, s, cloud, domain.ScopeObservation, domain.Sensitive, GrantOptions{SensitiveConfirmed: true})
+	grantFully(t, s, cloud, domain.ScopeObservation, domain.Sensitive, GrantOptions{SensitiveConfirmed: true})
 	detail := requireObservation(t, s, cloud, "o-c-0.0")
 	equalSlices(t, "levels", levelsOf(detail.Blocks), []int{0, 1, 2})
 	equal(t, "title", str(detail.WindowTitle), "混合页面")
@@ -153,7 +162,7 @@ func TestBlockLevelAccess_DownstreamGrantsStopAtSensitiveAndNeedConfirmation(t *
 // 上限在读取时再钳制：授权表里的值即使被改大，没有确认的下游也不超过 L1，任何情况下都不超过 L2（不变式 20）。
 func TestBlockLevelAccess_CeilingIsClampedAgainAtReadTime(t *testing.T) {
 	s := mixedStore(t)
-	grant(t, s, cloud, domain.ScopeObservation, domain.Personal, GrantOptions{})
+	grantFully(t, s, cloud, domain.ScopeObservation, domain.Personal, GrantOptions{})
 	exec(t, s, "UPDATE access_grant SET max_level = 4 WHERE principal = 'external:claude'")
 	equalSlices(t, "unconfirmed", levelsOf(requireObservation(t, s, cloud, "o-c-0.0").Blocks), []int{0, 1})
 	exec(t, s, "UPDATE access_grant SET sensitive_confirmed = 1 WHERE principal = 'external:claude'")
@@ -228,7 +237,7 @@ func TestBlockLevelAccess_SameTextInAnotherContextIsClassifiedSeparately(t *test
 	mustWrite(t, s, capture(0, withText("余额 12,000"), withLevels(l1), withApp("Xcode", "com.apple.dt.Xcode"), withAppLevel(l1)))
 	mustWrite(t, s, capture(10, withText("余额 12,000"), withLevels(l2), withApp("Bank", "com.example.bank"), withAppLevel(l2)))
 	equal(t, "blocks", stats(t, s).Blocks, 2)
-	grant(t, s, cloud, domain.ScopeObservation, domain.Personal, GrantOptions{})
+	grantFully(t, s, cloud, domain.ScopeObservation, domain.Personal, GrantOptions{})
 	equalSlices(t, "apps", appNames(search(t, s, cloud, keywords("余额"))), []string{"Xcode"})
 }
 
@@ -394,19 +403,36 @@ func TestVisibility_SQLConditionAndInMemoryRuleAgree(t *testing.T) {
 	for ceiling := int64(0); ceiling <= 4; ceiling++ {
 		visibilities[fmt.Sprintf("downstream<=%d", ceiling)] = visibility{kind: visibleDownstream, ceiling: ceiling}
 	}
+	// 类别：六个都不开放、只缺健康、各等级不同。
+	for name, closed := range map[string][3]domain.Topics{
+		"all closed": {63, 63, 63}, "no health": {16, 16, 16}, "work only, up to L1": {61, 61, 63}, "general closed above L0": {0, 1, 1},
+	} {
+		visibilities[name] = visibility{kind: visibleDownstream, ceiling: 2, closed: closed}
+	}
 	levels := []sql.NullInt64{{}}
 	for l := int64(0); l <= 4; l++ {
 		levels = append(levels, sql.NullInt64{Int64: l, Valid: true})
 	}
 	for name, vis := range visibilities {
-		condition, args := vis.condition("lvl")
+		condition, args := vis.condition("lvl", "topics")
+		activity, activityArgs := vis.activityCondition("")
 		for _, level := range levels {
-			var bySQL bool
-			query := "SELECT " + condition + " FROM (SELECT CAST(? AS INTEGER) AS lvl)"
-			// 条件里的占位符在子查询的占位符之前。
-			noError(t, s.readDB.QueryRow(query, append(slices.Clone(args), level)...).Scan(&bySQL))
-			if inMemory := vis.allows(level); bySQL != inMemory {
-				t.Fatalf("%s, level %v: SQL says %v, in-memory rule says %v", name, level, bySQL, inMemory)
+			for _, topics := range []sql.NullInt64{{}, {Valid: true}, {Int64: 2, Valid: true}, {Int64: 18, Valid: true}, {Int64: 16 | topicsByUser, Valid: true}} {
+				var bySQL bool
+				// 条件里的占位符在子查询的占位符之前。
+				noError(t, s.readDB.QueryRow("SELECT "+condition+" FROM (SELECT CAST(? AS INTEGER) AS lvl, CAST(? AS INTEGER) AS topics)",
+					append(slices.Clone(args), level, topics)...).Scan(&bySQL))
+				if inMemory := vis.allows(level, topics); bySQL != inMemory {
+					t.Fatalf("%s, level %v, topics %v: SQL says %v, in-memory rule says %v", name, level, topics, bySQL, inMemory)
+				}
+				for _, parts := range []sql.NullString{{}, {String: "[1,2,2,16]", Valid: true}, {String: "[1,16,2,2]", Valid: true}, {String: "[1,0,0,16]", Valid: true}, {String: "[0,0,0,0]", Valid: true}} {
+					noError(t, s.readDB.QueryRow("SELECT "+activity+" FROM (SELECT CAST(? AS INTEGER) AS privacy_level, CAST(? AS INTEGER) AS topics, ? AS topic_parts)",
+						append(slices.Clone(activityArgs), level, topics, parts)...).Scan(&bySQL))
+					whole, some := vis.allowsActivity(level, topics, parts)
+					if inMemory := whole || some != nil; bySQL != inMemory {
+						t.Fatalf("%s, level %v, topics %v, parts %v: SQL says %v, in-memory rule says %v", name, level, topics, parts, bySQL, inMemory)
+					}
+				}
 			}
 		}
 	}
@@ -426,7 +452,7 @@ func TestVisibility_SQLConditionAndInMemoryRuleAgree(t *testing.T) {
 // 同步：设置里没有的范围撤销，其余按上限写入；L2 记为已确认；只动助手自己的授权。
 func TestAssistantAccess_SyncWritesTheSettingIntoTheGrantTable(t *testing.T) {
 	s := openStore(t)
-	grant(t, s, domain.External("mcp:desktop"), domain.ScopeActivity, domain.Personal, GrantOptions{})
+	grantFully(t, s, domain.External("mcp:desktop"), domain.ScopeActivity, domain.Personal, GrantOptions{})
 	assistantGrants := func() []AccessGrant {
 		t.Helper()
 		grants, err := s.Grants(ctxBg)
@@ -471,24 +497,27 @@ func TestAssistantAccess_TheAssistantFollowsDownstreamRules(t *testing.T) {
 	assistant := domain.Assistant()
 	_, err := s.SearchObservations(ctxBg, assistant, NewObservationQuery())
 	expectDenied(t, err, "assistant", "observation")
-	noError(t, s.SyncAssistantGrants(ctxBg, domain.NewAssistantAccess(map[domain.AccessScope]domain.PrivacyLevel{
-		domain.ScopeObservation: domain.Personal,
-	}), at(0)))
+	open := func(level domain.PrivacyLevel) {
+		ceilings := map[domain.AccessScope]domain.PrivacyLevel{domain.ScopeObservation: level}
+		for _, category := range memoryCategories {
+			ceilings[domain.ScopeMemory(category)] = level
+		}
+		noError(t, s.SyncAssistantGrants(ctxBg, domain.NewAssistantAccess(ceilings), at(0)))
+	}
+	open(domain.Personal)
 	detail := requireObservation(t, s, assistant, "o-c-0.0")
 	equalSlices(t, "levels", levelsOf(detail.Blocks), []int{0, 1})
 	equal(t, "unclassified", len(search(t, s, assistant, keywords("unknown"))), 0)
 	equal(t, "above the ceiling", len(search(t, s, assistant, keywords("salary"))), 0)
 	// 开放到 L2（同步时记为已确认）之后读得到 L2，仍读不到 L3、未分类与 L4。
-	noError(t, s.SyncAssistantGrants(ctxBg, domain.NewAssistantAccess(map[domain.AccessScope]domain.PrivacyLevel{
-		domain.ScopeObservation: domain.Sensitive,
-	}), at(1)))
+	open(domain.Sensitive)
 	equalSlices(t, "levels at L2", levelsOf(requireObservation(t, s, assistant, "o-c-0.0").Blocks), []int{0, 1, 2})
 }
 
 // 披露的概况：返回给主体的内容里的最高等级与是否含未分类的内容。读到过什么由宿主记录。
 func TestDisclosure_ReportsWhatWasActuallyReturned(t *testing.T) {
 	s := mixedStore(t)
-	grant(t, s, cloud, domain.ScopeObservation, domain.Personal, GrantOptions{})
+	grantFully(t, s, cloud, domain.ScopeObservation, domain.Personal, GrantOptions{})
 	downstream := requireObservation(t, s, cloud, "o-c-0.0").Disclosure
 	equal(t, "downstream max", levelInt(downstream.MaxLevel), 1)
 	equal(t, "downstream unclassified", downstream.IncludesUnclassified, false)

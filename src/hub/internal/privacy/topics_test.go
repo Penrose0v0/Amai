@@ -2,7 +2,6 @@ package privacy
 
 import (
 	"errors"
-	"strings"
 	"testing"
 
 	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
@@ -31,25 +30,5 @@ func TestParseOrderedTopics(t *testing.T) {
 		if _, err := ParseOrderedTopics(output, 2); !errors.Is(err, want) {
 			t.Errorf("%s: %v, want %v", output, err, want)
 		}
-	}
-}
-
-// 涉及某个人的内容（L1 及以上）不会没有类别。
-func TestSettledTopics(t *testing.T) {
-	if got := settledTopics(0, domain.Personal); got != domain.TopicGeneral {
-		t.Errorf("L1 without topics: %s", got)
-	}
-	if got := settledTopics(0, domain.Shareable); got != 0 {
-		t.Errorf("L0 without topics: %s", got)
-	}
-	if got := settledTopics(domain.TopicsOf("health"), domain.Sensitive); got != domain.TopicsOf("health") {
-		t.Errorf("L2 health: %s", got)
-	}
-}
-
-// 类别的判定不改变等级的标准：两者一起判定时，等级的定义原样在最前面。
-func TestJointPromptKeepsTheLevelStandard(t *testing.T) {
-	if !strings.HasPrefix(JointSystemPrompt(), strings.Join(StandardDefinitions(), "\n")+"\n") {
-		t.Error("the level standard is not the unchanged start of the joint prompt")
 	}
 }

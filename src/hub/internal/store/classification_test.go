@@ -168,7 +168,7 @@ func TestClassificationWindow_ContainsNoL4AndIsOnlyForEnginesAndTheOwner(t *test
 	_, err = s.PrivacyClassificationWindow(ctxBg, domain.CloudEngine("claude"), contextID, 10, 10, PrivacyBlockRestriction{})
 	expectError(t, err, domain.ErrAccessDenied)
 	// 下游 Agent 即使有感知数据的授权也拿不到：它们读不到未分类的内容。
-	grant(t, s, cloud, domain.ScopeObservation, domain.Personal, GrantOptions{})
+	grantFully(t, s, cloud, domain.ScopeObservation, domain.Personal, GrantOptions{})
 	_, err = s.PrivacyClassificationWindow(ctxBg, cloud, contextID, 10, 10, PrivacyBlockRestriction{})
 	expectError(t, err, domain.ErrAccessDenied)
 
@@ -258,13 +258,13 @@ func TestOnDemandClassification_FindsUnclassifiedContextsAndMatchingBlocks(t *te
 	contexts, err := s.UnclassifiedContextIDsForObservations(ctxBg, []string{"obs"})
 	noError(t, err)
 	equal(t, "contexts", len(contexts), 1)
-	matching, err := s.PendingBlocksMatching(ctxBg, "three", []string{"obs"}, 0, 10)
+	matching, err := s.PendingBlocksMatching(ctxBg, domain.Owner(), "three", []string{"obs"}, 0, 10)
 	noError(t, err)
 	equalSlices(t, "matching", matching, []int64{ids[2]})
-	withNeighbors, err := s.PendingBlocksMatching(ctxBg, "three", []string{"obs"}, 1, 10)
+	withNeighbors, err := s.PendingBlocksMatching(ctxBg, domain.Owner(), "three", []string{"obs"}, 1, 10)
 	noError(t, err)
 	equalSlices(t, "with neighbors", withNeighbors, []int64{ids[1], ids[2], ids[3]})
-	nothing, err := s.PendingBlocksMatching(ctxBg, "the of", []string{"obs"}, 0, 10)
+	nothing, err := s.PendingBlocksMatching(ctxBg, domain.Owner(), "the of", []string{"obs"}, 0, 10)
 	noError(t, err)
 	equal(t, "stop words", len(nothing), 0)
 
@@ -282,7 +282,7 @@ func TestOnDemandClassification_FindsUnclassifiedContextsAndMatchingBlocks(t *te
 	contexts, err = s.UnclassifiedContextIDsForObservations(ctxBg, []string{"obs"})
 	noError(t, err)
 	equal(t, "contexts after classifying", len(contexts), 0)
-	matching, err = s.PendingBlocksMatching(ctxBg, "three", []string{"obs"}, 0, 10)
+	matching, err = s.PendingBlocksMatching(ctxBg, domain.Owner(), "three", []string{"obs"}, 0, 10)
 	noError(t, err)
 	equal(t, "matching after classifying", len(matching), 0)
 }

@@ -282,7 +282,7 @@ func TestOverview_FocusedWindowRepresentsTheCapture(t *testing.T) {
 
 func grantOverview(t *testing.T, s *Store) {
 	t.Helper()
-	grant(t, s, cloud, domain.ScopeObservation, domain.Personal, GrantOptions{})
+	grantFully(t, s, cloud, domain.ScopeObservation, domain.Personal, GrantOptions{})
 }
 
 // mixedOverviewStore：三段活动接连发生：一段各等级混在一起（0–120 秒）；一段应用与内容可见、标题是 L2（120–240 秒）；
@@ -347,7 +347,7 @@ func TestOverviewAccess_EnginesSeeEverythingButCloudProhibited(t *testing.T) {
 				_, err := s.PerceptionOverview(ctxBg, principal, at(0), at(1000), overview.Tokens(4000))
 				expectDenied(t, err, "engine:claude", "engine")
 				// 给同名的下游主体的授权不算数。
-				grant(t, s, domain.External("claude"), domain.ScopeObservation, domain.Personal, GrantOptions{})
+				grantFully(t, s, domain.External("claude"), domain.ScopeObservation, domain.Personal, GrantOptions{})
 				_, err = s.PerceptionOverview(ctxBg, principal, at(0), at(1000), overview.Tokens(4000))
 				expectError(t, err, domain.ErrAccessDenied)
 				noError(t, s.AuthorizeCloudEngine(ctxBg, "claude", false, at(0)))

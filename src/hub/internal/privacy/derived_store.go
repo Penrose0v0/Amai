@@ -54,3 +54,35 @@ func (d storeDerived) ApplyDerivedClassification(ctx context.Context, levels map
 	}
 	return d.s.ApplyDerivedClassification(ctx, converted, basis)
 }
+
+func (d storeDerived) DerivedMissingTopics(ctx context.Context, principal domain.Principal, targets []DerivedTarget) ([]DerivedItem, error) {
+	need, err := d.s.TopicNeed(ctx, principal, domain.ScopeActivity)
+	if err != nil || !need.Any() {
+		return nil, err
+	}
+	converted := make([]store.DerivedClassificationTarget, 0, len(targets))
+	for _, target := range targets {
+		converted = append(converted, toStoreTarget(target))
+	}
+	items, err := d.s.DerivedMissingTopics(ctx, domain.Owner(), converted, need)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]DerivedItem, 0, len(items))
+	for _, item := range items {
+		out = append(out, DerivedItem{
+			Target:  DerivedTarget{Kind: DerivedKind(item.Target.Kind()), ID: item.Target.ID()},
+			Context: item.Context, Title: item.Title, Sentences: item.Sentences,
+		})
+	}
+	return out, nil
+}
+
+func (d storeDerived) ApplyDerivedTopics(ctx context.Context, item DerivedItem, topics []domain.Topics) (bool, error) {
+	if len(topics) != 1+len(item.Sentences) {
+		return false, domain.InvalidWrite("topics do not match the sentences")
+	}
+	return d.s.ApplyDerivedTopics(ctx, store.TopicItem{
+		Target: toStoreTarget(item.Target), Context: item.Context, Title: item.Title, Sentences: item.Sentences,
+	}, topics[0], topics[1:])
+}

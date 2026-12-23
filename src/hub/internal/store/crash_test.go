@@ -66,7 +66,7 @@ func crashStore(t *testing.T) *Store {
 	mustWrite(t, s, capture(0, withText("第一行\n第二行"), withTitle("文档")))
 	mustWrite(t, s, onStream(capture(100, withText("别的内容"), withApp("Notes", "com.apple.Notes")), 1))
 	mustWrite(t, s, deferredCapture(200))
-	grant(t, s, cloud, domain.ScopeObservation, domain.Personal, GrantOptions{})
+	grantFully(t, s, cloud, domain.ScopeObservation, domain.Personal, GrantOptions{})
 	noError(t, s.SyncAssistantGrants(ctxBg, domain.DefaultAssistantAccess(), at(0)))
 	noError(t, s.SetCursor(ctxBg, MemoryGenerationCursor, at(1000), at(1000)))
 	return s

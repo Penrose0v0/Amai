@@ -228,6 +228,9 @@ func propagatePrivacy(tx *sql.Tx, changes []privacyChange) (int, error) {
 	changed := 0
 	// 先活动：活动的等级变了，引用它的记忆才需要重新计算。
 	for _, id := range sortedKeys(activities) {
+		if err := gatherEvidenceTopics(tx, ActivityRef(id)); err != nil {
+			return 0, err
+		}
 		did, err := recalculatePrivacy(tx, ActivityRef(id))
 		if err != nil {
 			return 0, err

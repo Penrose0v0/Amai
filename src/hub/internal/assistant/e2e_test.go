@@ -59,9 +59,10 @@ func TestEndToEnd(t *testing.T) {
 	d.memory("work", "Lumen", "Lumen 的同步服务部署在 Fly.io", nil, migratedPrivacy())
 	// 假向量按"概念"给方向：每条都带一个概念，免得不含概念的条目与不含概念的问题向量完全重合、压过关键词命中。
 	d.memory("work", "Lumen", "Lumen 同步服务的合同报价是保密的", nil, migratedPrivacy())
-	// 助手的授权以授权表为准：work 与活动记录开放到 L2，health 与屏幕历史不开放。
+	d.judge(goalsOnly)
+	// 助手的授权以授权表为准：work、goals 与活动记录开放到 L2，health 与屏幕历史不开放。
 	if err := WriteAccess(bg, d.store, access(map[domain.AccessScope]domain.PrivacyLevel{
-		domain.ScopeMemory("work"): domain.Sensitive, domain.ScopeActivity: domain.Sensitive,
+		domain.ScopeMemory("work"): domain.Sensitive, domain.ScopeActivity: domain.Sensitive, domain.ScopeMemory("goals"): domain.Sensitive,
 	}), now); err != nil {
 		t.Fatal(err)
 	}

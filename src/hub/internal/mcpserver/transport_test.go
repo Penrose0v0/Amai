@@ -64,7 +64,7 @@ func TestTransport_ServesOldAndNewProtocolVersions(t *testing.T) {
 	s := openTestStore(t)
 	seedObservation(t, s)
 	f := newFixture(t, s, fixtureOptions{})
-	f.grant(desktop, domain.ScopeObservation, domain.Personal)
+	f.open(desktop, domain.ScopeObservation, domain.Personal)
 	token := f.issue(desktop)
 	for _, c := range []struct{ asked, negotiated string }{
 		{"", "2026-07-28"}, {"2025-11-25", "2025-11-25"}, {"2025-06-18", "2025-06-18"}, {"2025-03-26", "2025-03-26"},
@@ -106,7 +106,7 @@ func TestTransport_TokenHostAndOrigin(t *testing.T) {
 	s := openTestStore(t)
 	seedObservation(t, s)
 	f := newFixture(t, s, fixtureOptions{})
-	f.grant(desktop, domain.ScopeObservation, domain.Personal)
+	f.open(desktop, domain.ScopeObservation, domain.Personal)
 	token := f.issue(desktop)
 	bearer := "Bearer " + token
 
@@ -153,8 +153,8 @@ func TestTransport_TokenDeterminesTheClient(t *testing.T) {
 	s := openTestStore(t)
 	seedObservation(t, s)
 	f := newFixture(t, s, fixtureOptions{})
-	f.grant("atd", domain.ScopeObservation, domain.Shareable)
-	f.grant(desktop, domain.ScopeObservation, domain.Personal)
+	f.open("atd", domain.ScopeObservation, domain.Shareable)
+	f.open(desktop, domain.ScopeObservation, domain.Personal)
 	atd := call(t, f.client("atd"), "get_observation", map[string]any{"id": "obs-1"})
 	expect(t, strings.Contains(atd.text, "release") && !strings.Contains(atd.text, "project"), "atd (L0): %s", atd.text)
 	desktopResult := call(t, f.client(desktop), "get_observation", map[string]any{"id": "obs-1"})

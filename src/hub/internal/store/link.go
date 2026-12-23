@@ -174,8 +174,10 @@ type linkRow struct {
 	role, state      string
 	createdBy        string
 	createdAt        float64
-	// level、category：反向查询时起点的等级与分区（活动没有分区）。
+	// level、topics、category：反向查询时起点的等级、类别与分区（活动没有分区）。
 	level    sql.NullInt64
+	topics   sql.NullInt64
+	parts    sql.NullString
 	category sql.NullString
 }
 
@@ -305,13 +307,13 @@ func (s *Store) References(ctx context.Context, principal domain.Principal, targ
 		}
 		rows, err := queryRows(tx, func(rows *sql.Rows) (linkRow, error) {
 			var r linkRow
-			err := rows.Scan(&r.fromKind, &r.fromID, &r.toKind, &r.toID, &r.role, &r.state, &r.level, &r.category)
+			err := rows.Scan(&r.fromKind, &r.fromID, &r.toKind, &r.toID, &r.role, &r.state, &r.level, &r.topics, &r.parts, &r.category)
 			return r, err
 		},
-			`SELECT l.from_kind, l.from_id, l.to_kind, l.to_id, l.role, l.state, a.privacy_level AS level, NULL AS category
+			`SELECT l.from_kind, l.from_id, l.to_kind, l.to_id, l.role, l.state, a.privacy_level AS level, a.topics AS topics, a.topic_parts AS parts, NULL AS category
 			 FROM link l JOIN activity a ON a.id = l.from_id WHERE l.from_kind = 'activity' AND (`+condition+`)
 			 UNION ALL
-			 SELECT l.from_kind, l.from_id, l.to_kind, l.to_id, l.role, l.state, m.privacy_level, m.category
+			 SELECT l.from_kind, l.from_id, l.to_kind, l.to_id, l.role, l.state, m.privacy_level, NULL, NULL, m.category
 			 FROM link l JOIN memory m ON m.id = l.from_id WHERE l.from_kind = 'memory' AND (`+condition+`)
 			 ORDER BY 1, 2, 3, 4`, append(append([]any{}, args...), args...)...)
 		if err != nil {
@@ -327,13 +329,13 @@ func (s *Store) References(ctx context.Context, principal domain.Principal, targ
 			}
 			if row.category.Valid {
 				vis, granted := memoryVisibility[row.category.String]
-				if !granted || !vis.allows(row.level) {
+				if !granted || !vis.allows(row.level, sql.NullInt64{}) {
 					continue
 				}
 				out = append(out, DerivedReference{Source: MemoryRef(row.fromID), Target: link.Target, Role: link.Role, State: link.State})
 				continue
 			}
-			if !hasActivityAccess || !activityVisibility.allows(row.level) {
+			if whole, some := activityVisibility.allowsActivity(row.level, row.topics, row.parts); !hasActivityAccess || (!whole && some == nil) {
 				continue
 			}
 			out = append(out, DerivedReference{Source: ActivityRef(row.fromID), Target: link.Target, Role: link.Role, State: link.State})
@@ -383,13 +385,17 @@ func visibleSource(q querier, source DerivedRef, principal domain.Principal) (De
 		if !ok {
 			return DerivedRef{}, false, nil
 		}
-		var level sql.NullInt64
-		err = q.QueryRow("SELECT privacy_level FROM activity WHERE id = ?", id).Scan(&level)
+		var level, topics sql.NullInt64
+		var parts sql.NullString
+		err = q.QueryRow("SELECT privacy_level, topics, topic_parts FROM activity WHERE id = ?", id).Scan(&level, &topics, &parts)
 		if errors.Is(err, sql.ErrNoRows) {
 			return DerivedRef{}, false, nil
 		}
-		if err != nil || !vis.allows(level) {
+		if err != nil {
 			return DerivedRef{}, false, err
+		}
+		if whole, some := vis.allowsActivity(level, topics, parts); !whole && some == nil {
+			return DerivedRef{}, false, nil
 		}
 		return ActivityRef(id), true, nil
 	}
@@ -401,7 +407,7 @@ func visibleSource(q querier, source DerivedRef, principal domain.Principal) (De
 	if err != nil {
 		return DerivedRef{}, false, err
 	}
-	if !vis.allows(row.level) {
+	if !vis.allows(row.level, sql.NullInt64{}) {
 		return DerivedRef{}, false, nil
 	}
 	return MemoryRef(row.id), true, nil
@@ -417,7 +423,7 @@ func visibleTargets(q querier, source DerivedRef, principal domain.Principal) (v
 	if vis, ok, err := visibilityIfGranted(q, principal, domain.ScopeActivity); err != nil {
 		return nil, false, err
 	} else if ok {
-		levelSQL, levelArgs := vis.condition("a.privacy_level")
+		levelSQL, levelArgs := vis.activityCondition("a.")
 		ids, err := queryStringsQ(q,
 			`SELECT l.to_id FROM link l JOIN activity a ON a.id = l.to_id
 			 WHERE l.from_kind = ? AND l.from_id = ? AND l.to_kind = 'activity' AND l.state = 'valid' AND `+levelSQL,
@@ -432,9 +438,9 @@ func visibleTargets(q querier, source DerivedRef, principal domain.Principal) (v
 	if vis, ok, err := visibilityIfGranted(q, principal, domain.ScopeObservation); err != nil {
 		return nil, false, err
 	} else if ok {
-		blockSQL, blockArgs := vis.condition("b.privacy_level")
-		appSQL, appArgs := vis.condition("x.app_level")
-		titleSQL, titleArgs := vis.condition("x.title_level")
+		blockSQL, blockArgs := vis.condition("b.privacy_level", "b.topics")
+		appSQL, appArgs := vis.condition("x.app_level", "x.app_topics")
+		titleSQL, titleArgs := vis.condition("x.title_level", "x.title_topics")
 		blockIDs, err := queryRows(q, func(rows *sql.Rows) (int64, error) {
 			var id int64
 			err := rows.Scan(&id)

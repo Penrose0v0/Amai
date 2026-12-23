@@ -252,7 +252,7 @@ func TestDeferredRecognition_CompletionIsRecheckedLikeANormalWrite(t *testing.T)
 func TestDeferredRecognition_PendingTasksAreOnlyForTheOwner(t *testing.T) {
 	s := openStore(t)
 	mustWrite(t, s, deferredCapture(0))
-	grant(t, s, cloud, domain.ScopeObservation, domain.Personal, GrantOptions{})
+	grantFully(t, s, cloud, domain.ScopeObservation, domain.Personal, GrantOptions{})
 	for _, principal := range []domain.Principal{cloud, local, domain.Assistant(), {}} {
 		_, err := s.PendingDeferredRecognitions(ctxBg, principal, at(10), 20)
 		expectError(t, err, domain.ErrAccessDenied)

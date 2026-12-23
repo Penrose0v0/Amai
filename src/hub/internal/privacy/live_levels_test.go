@@ -87,7 +87,7 @@ func TestLiveLevels(t *testing.T) {
 			}
 		}
 		service := newService(t, database, availability.Classifier, availability.PrincipalName, options)
-		return database, service.ClassifyObservations(background, ids, "live", "test", 0)
+		return database, service.ClassifyObservations(background, ids, "live", domain.Principal{}, 0)
 	}
 	var results []liveResult
 	line := func(i int, text, kind string, height float64) store.BlockWrite {

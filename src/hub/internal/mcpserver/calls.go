@@ -127,7 +127,7 @@ func (s *Server) callObservationTool(ctx context.Context, principal domain.Princ
 				query.To = &at
 			}
 		}
-		// 先找出这次检索可能交付的感知数据（用户本人的视角，只在 Hub 里用，不交给客户端），把其中未分类的分好；
+		// 先找出这次检索可能交付的感知数据（用户本人的视角，只在 Hub 里用，不交给客户端），把其中未分类的、要先判定类别的分好；
 		// 再按这个客户端的权限检索。分类失败的内容保持未分类，权限检查不会交付它们。
 		granted, err := s.store.HasAccess(ctx, principal, domain.ScopeObservation)
 		if err != nil {
@@ -146,16 +146,16 @@ func (s *Server) callObservationTool(ctx context.Context, principal domain.Princ
 			}
 			if query.Keywords != "" {
 				// 有关键词：只分命中的块与相邻的块（连同它们所在上下文的应用与标题），摘录以命中的行为中心。
-				matched, err := s.store.PendingBlocksMatching(ctx, query.Keywords, ids, 2, 400)
+				matched, err := s.store.PendingBlocksMatching(ctx, principal, query.Keywords, ids, 2, 400)
 				if err != nil {
 					return nil, err
 				}
 				if len(matched) > 0 {
-					s.classifier.ClassifyBlocks(ctx, matched, "downstream:"+name, principal.Identifier())
+					s.classifier.ClassifyBlocks(ctx, matched, "downstream:"+name, principal)
 				}
 			} else if len(ids) > 0 {
 				// 没有关键词：摘录取开头的内容，每个窗口这次最多分 40 块。
-				s.classifier.ClassifyObservations(ctx, ids, "downstream:"+name, principal.Identifier(), 40)
+				s.classifier.ClassifyObservations(ctx, ids, "downstream:"+name, principal, 40)
 			}
 		}
 		hits, err := s.store.SearchObservations(ctx, principal, query)
@@ -185,7 +185,7 @@ func (s *Server) callObservationTool(ctx context.Context, principal domain.Princ
 		return nil, err
 	}
 	if granted && s.classifier != nil {
-		s.classifier.ClassifyObservations(ctx, []string{id}, "downstream:"+name, principal.Identifier(), 0)
+		s.classifier.ClassifyObservations(ctx, []string{id}, "downstream:"+name, principal, 0)
 	}
 	detail, err := s.store.Observation(ctx, principal, id)
 	if err != nil {
@@ -281,7 +281,7 @@ func (s *Server) callDatabaseMemoryTool(ctx context.Context, principal domain.Pr
 	}
 }
 
-// classifyCandidates 找出这次调用可能交付的派生数据中未分类的那些，交给按需分类：检索命中的记忆与活动、
+// classifyCandidates 找出这次调用可能交付的派生数据中未分类的、要先判定类别才知道能不能交付的，交给按需分类：检索命中的记忆与活动、
 // 某一天的活动与笔记、某个分区的记忆与笔记。客户端对相应范围没有任何授权时不分类（反正会被拒绝）。
 // 读取候选出错时只记日志、不分类，调用照常继续（与 Swift 相同）。
 func (s *Server) classifyCandidates(ctx context.Context, principal domain.Principal, name string, args arguments) {
@@ -294,12 +294,19 @@ func (s *Server) classifyCandidates(ctx context.Context, principal domain.Princi
 		return
 	}
 	if len(targets) > 0 {
-		s.classifier.ClassifyDerived(ctx, targets, "downstream:"+name, principal.Identifier())
+		s.classifier.ClassifyDerived(ctx, targets, "downstream:"+name, principal)
 	}
 }
 
 func (s *Server) candidates(ctx context.Context, principal domain.Principal, name string, args arguments) ([]privacy.DerivedTarget, error) {
 	owner := domain.Owner()
+	need, err := s.store.TopicNeed(ctx, principal, domain.ScopeActivity)
+	if err != nil {
+		return nil, err
+	}
+	pending := func(level *domain.PrivacyLevel, topics *domain.Topics) bool {
+		return level == nil || (topics == nil && need.Includes(level))
+	}
 	var targets []privacy.DerivedTarget
 	addMemories := func(records []store.MemoryRecord) {
 		for _, record := range records {
@@ -310,14 +317,15 @@ func (s *Server) candidates(ctx context.Context, principal domain.Principal, nam
 	}
 	addActivities := func(records []store.ActivityRecord) {
 		for _, record := range records {
-			if record.PrivacyLevel == nil {
+			if pending(record.PrivacyLevel, record.Topics) {
 				targets = append(targets, privacy.DerivedTarget{Kind: privacy.DerivedActivity, ID: record.ID})
 			}
 		}
 	}
 	addNotes := func(records []store.NoteRecord) {
 		for _, record := range records {
-			if record.PrivacyLevel == nil {
+			// 分区笔记按分区授权，没有类别；只有每天的笔记会判定（存储层按范围筛选）。
+			if pending(record.PrivacyLevel, record.Topics) {
 				targets = append(targets, privacy.DerivedTarget{Kind: privacy.DerivedNote, ID: record.ID})
 			}
 		}

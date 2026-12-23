@@ -110,6 +110,11 @@ func (x *Index) ScrubDeletedContent(ctx context.Context, compactFile bool) error
 	return x.db.ScrubDeletedContent(ctx, compactFile)
 }
 
+// Holds 报告索引里这条记录现在的文字是不是给出的这一份。
+func (x *Index) Holds(ctx context.Context, record Record) (bool, error) {
+	return x.db.HoldsRecord(ctx, record.Ref, RecordHash(record))
+}
+
 // Refs 返回索引里全部记录的标识。
 func (x *Index) Refs(ctx context.Context) ([]string, error) { return x.db.Refs(ctx) }
 

@@ -500,7 +500,7 @@ func TestPrivacyPropagation_VisibilityFollowsPropagation(t *testing.T) {
 	activity := dpActivity(t, s, activityWrite(0, actPrivacy(inherited(nil))), KeyLink(BlockTarget(block)))
 	memory := dpMemory(t, s, "派生的记忆 derivedtoken", inherited(nil), KeyLink(ActivityTarget(activity)))
 	grant(t, s, downstream, domain.ScopeMemory("work"), domain.Personal, GrantOptions{})
-	grant(t, s, downstream, domain.ScopeActivity, domain.Personal, GrantOptions{})
+	grantFully(t, s, downstream, domain.ScopeActivity, domain.Personal, GrantOptions{})
 	equal(t, "downstream reads memory", dpMemoryVisible(t, s, downstream, memory), true)
 	equal(t, "downstream reads activity", dpActivityVisible(t, s, downstream, activity), true)
 	token := func(q *MemoryQuery) { q.Keywords = "derivedtoken" }

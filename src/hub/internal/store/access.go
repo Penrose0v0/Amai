@@ -28,41 +28,45 @@ const (
 type visibility struct {
 	kind    visibilityKind
 	ceiling int64
+	// closed：活动与屏幕历史里，各等级的内容涉及了就读不到的类别（topics.go）。按分区授权的范围是零值。
+	closed [int(domain.MaxDelegated) + 1]domain.Topics
 }
 
-// condition 是加在 WHERE 里的条件；column 是等级列。
-func (v visibility) condition(column string) (string, []any) {
+// condition 是加在 WHERE 里的条件；column 是等级列，topics 是类别列（按分区授权的读取用 noTopics）。
+func (v visibility) condition(column, topics string) (string, []any) {
 	switch v.kind {
 	case visibleEverything:
 		return "1", nil
 	case visibleEngine:
 		return fmt.Sprintf("(%s IS NULL OR %s <= %d)", column, column, int(domain.MaxEngineReadable)), nil
 	case visibleDownstream:
-		return fmt.Sprintf("(%s IS NOT NULL AND %s <= ?)", column, column), []any{v.ceiling}
+		return fmt.Sprintf("(%s IS NOT NULL AND %s <= ? AND %s)", column, column, v.topicCondition(column, topics)), []any{v.ceiling}
 	default:
 		return "0", nil
 	}
 }
 
 // allows 是同一条规则的内存版本，用于已经取出来的行（上下文字段、内容块）。
-func (v visibility) allows(level sql.NullInt64) bool {
+func (v visibility) allows(level, topics sql.NullInt64) bool {
 	switch v.kind {
 	case visibleEverything:
 		return true
 	case visibleEngine:
 		return !level.Valid || level.Int64 <= int64(domain.MaxEngineReadable)
 	case visibleDownstream:
-		return level.Valid && level.Int64 <= v.ceiling
+		return level.Valid && level.Int64 >= 0 && level.Int64 <= v.ceiling && effectiveTopics(level, topics)&v.closedAt(level) == 0
 	default:
 		return false
 	}
 }
 
+// allowsLevel 用于按分区授权的内容（没有类别）。用在受类别限制的范围里时按没有判定处理。
 func (v visibility) allowsLevel(level *domain.PrivacyLevel) bool {
-	if level == nil {
-		return v.allows(sql.NullInt64{})
-	}
-	return v.allows(sql.NullInt64{Int64: int64(*level), Valid: true})
+	return v.allows(levelArg(level), sql.NullInt64{})
+}
+
+func (v visibility) allowsBlock(b ObservationBlock) bool {
+	return v.allows(levelArg(b.PrivacyLevel), topicsArg(b.Topics))
 }
 
 type querier interface {
@@ -74,6 +78,14 @@ type grantRow struct {
 	maxLevel           int64
 	sensitiveConfirmed bool
 	allowsImages       bool
+}
+
+// ceiling 在读取时再算一遍：即使授权表里的值被改大了，没有额外授权的下游 Agent 也不会超过 L1，任何情况下都不超过 L2。
+func (g grantRow) ceiling() int64 {
+	if g.sensitiveConfirmed {
+		return min(g.maxLevel, int64(domain.MaxDelegated))
+	}
+	return min(g.maxLevel, int64(domain.DefaultExternalCeiling))
 }
 
 func fetchGrant(q querier, principal domain.Principal, scope domain.AccessScope) (*grantRow, error) {
@@ -96,7 +108,7 @@ func fetchGrant(q querier, principal domain.Principal, scope domain.AccessScope)
 //   - Amai 自己的引擎：L4 之外的全部，包括尚未分类的内容。本机的不需要授权记录（内容不离开设备）；
 //     云端的必须有用户选择它作为引擎时写下的授权记录；
 //   - 下游 Agent（外部 Agent 与内置助手）：必须有对应范围的授权记录；只读得到已分类的内容，
-//     上限默认不超过 L1，记录了额外授权时不超过 L2。
+//     上限默认不超过 L1，记录了额外授权时不超过 L2。活动与屏幕历史还要内容涉及的每个类别都已开放（topics.go）。
 //
 // 没有授权时返回 domain.ErrAccessDenied，而不是一个什么都看不到的结果。没有给出主体（零值）同样被拒绝。
 func visibilityFor(q querier, principal domain.Principal, scope domain.AccessScope) (visibility, error) {
@@ -122,12 +134,13 @@ func visibilityFor(q querier, principal domain.Principal, scope domain.AccessSco
 		if grant == nil {
 			return visibility{}, domain.AccessDenied(principal, scope.StorageValue())
 		}
-		// 上限在读取时再算一遍：即使授权表里的值被改大了，没有额外授权的下游 Agent 也不会超过 L1，任何情况下都不超过 L2。
-		ceiling := int64(domain.DefaultExternalCeiling)
-		if grant.sensitiveConfirmed {
-			ceiling = int64(domain.MaxDelegated)
+		vis := visibility{kind: visibleDownstream, ceiling: grant.ceiling()}
+		if scope == domain.ScopeActivity || scope == domain.ScopeObservation {
+			if vis.closed, err = closedTopics(q, principal); err != nil {
+				return visibility{}, err
+			}
 		}
-		return visibility{kind: visibleDownstream, ceiling: min(grant.maxLevel, ceiling)}, nil
+		return vis, nil
 	default:
 		return visibility{}, domain.AccessDenied(principal, scope.StorageValue())
 	}

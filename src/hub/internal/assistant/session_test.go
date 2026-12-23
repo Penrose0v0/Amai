@@ -36,7 +36,8 @@ func (d *testDB) api(categories ...retrieval.Category) *DatabaseSource {
 	ceilings := map[domain.AccessScope]domain.PrivacyLevel{}
 	for _, category := range categories {
 		if category == retrieval.Daily {
-			ceilings[domain.ScopeActivity] = domain.Sensitive
+			d.judge(goalsOnly)
+			ceilings[domain.ScopeActivity], ceilings[domain.ScopeMemory("goals")] = domain.Sensitive, domain.Sensitive
 		} else {
 			ceilings[domain.ScopeMemory(string(category))] = domain.Sensitive
 		}

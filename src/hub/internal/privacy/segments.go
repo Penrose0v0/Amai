@@ -12,7 +12,7 @@ import (
 //
 // 分类器的提示词里每个条目最多 maxItemCharacters 个字符，超出的部分截掉；而等级用于整个条目。辅助功能的一个节点可以有
 // 一万个字符：只看开头定级时，后面的敏感内容会按开头的等级交付给下游。这里在组批之前把长条目切成几段，每段各自成为一个
-// 待评条目，**全部**段都有结果之后才写回，取其中最高的等级；任何一段没有结果（失败、超时、漏项），整个条目保持未分类、不交付。
+// 待评条目，**全部**段都有结果之后才写回，取其中最高的等级（判定类别时取各段的并集）；任何一段没有结果（失败、超时、漏项），整个条目保持未分类、不交付。
 //
 // 提示词与分类标准不变：模型看到的是相邻的几行，与其他内容块的写法相同。
 
@@ -51,13 +51,55 @@ func segmentText(text string, limit, overlap int) []string {
 	}
 }
 
-// segmentedItem 是一个被切开的条目：还差几段没有结果，已有结果里最高的等级。
+// segmentedItem 是一个被切开的条目：还差几段没有结果，已有结果合起来的等级或类别。
 type segmentedItem struct {
 	target    Target
 	remaining int
-	level     domain.PrivacyLevel
+	rating    rating
 	// covers 见 store.PrivacyClassificationBlock.Covers。
 	covers []int64
+}
+
+// rating 是一个条目的结果：定级给出等级，判定类别给出类别。
+type rating struct {
+	level  *domain.PrivacyLevel
+	topics *domain.Topics
+}
+
+func ratingOf(result Result, target Target) (rating, bool) {
+	var r rating
+	if level, ok := result.Levels[target]; ok {
+		r.level = &level
+	}
+	if topics, ok := result.Topics[target]; ok {
+		r.topics = &topics
+	}
+	return r, r != rating{}
+}
+
+// join：等级取较高的，类别取并集。
+func (r rating) join(other rating) rating {
+	if r.level != nil && other.level != nil {
+		r.level = domain.Level(max(*r.level, *other.level))
+	} else if r.level == nil {
+		r.level = other.level
+	}
+	if r.topics != nil && other.topics != nil {
+		joined := *r.topics | *other.topics
+		r.topics = &joined
+	} else if r.topics == nil {
+		r.topics = other.topics
+	}
+	return r
+}
+
+func (r rating) store(result Result, target Target) {
+	if r.level != nil {
+		result.Levels[target] = *r.level
+	}
+	if r.topics != nil {
+		result.Topics[target] = *r.topics
+	}
 }
 
 // segmenter 是一次分类里被切开的条目。段有自己的临时标识（负数，不与内容块的标识相撞），只在这次分类里有效，不写进数据库。
@@ -128,7 +170,7 @@ func (s *segmenter) expand(window Window, budget int) Window {
 }
 
 // collect 收下一批的结果，返回可以写回的部分：没有被切开的条目照旧；段的结果记到所属的条目上，
-// 最后一段到齐时，那个条目以最高的等级出现在返回的批次里。每段只计一次。
+// 最后一段到齐时，那个条目以合起来的结果出现在返回的批次里。每段只计一次。
 func (s *segmenter) collect(batch Batch, result Result) (Batch, Result) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -136,13 +178,13 @@ func (s *segmenter) collect(batch Batch, result Result) (Batch, Result) {
 		return batch, result
 	}
 	merged := result
-	merged.Levels = map[Target]domain.PrivacyLevel{}
+	merged.Levels, merged.Topics = map[Target]domain.PrivacyLevel{}, map[Target]domain.Topics{}
 	out := Batch{Windows: make([]Window, 0, len(batch.Windows))}
 	for _, window := range batch.Windows {
 		var blocks []Block
 		var completed []*segmentedItem
-		add := func(item *segmentedItem, level domain.PrivacyLevel) {
-			item.level = max(item.level, level)
+		add := func(item *segmentedItem, found rating) {
+			item.rating = item.rating.join(found)
 			if item.remaining--; item.remaining == 0 {
 				completed = append(completed, item)
 			}
@@ -151,38 +193,38 @@ func (s *segmenter) collect(batch Batch, result Result) (Batch, Result) {
 			if !*needed {
 				return
 			}
-			level, answered := result.Levels[target]
+			found, answered := ratingOf(result, target)
 			item := s.heads[target]
 			if item == nil {
 				if answered {
-					merged.Levels[target] = level
+					found.store(merged, target)
 				}
 				return
 			}
 			*needed = false
 			if answered {
 				delete(s.heads, target)
-				add(item, level)
+				add(item, found)
 			}
 		}
 		field(AppTarget(window.ContextID), &window.NeedsApp)
 		field(TitleTarget(window.ContextID), &window.NeedsTitle)
 		for _, block := range window.Blocks {
-			level, answered := result.Levels[BlockTarget(block.ID)]
+			found, answered := ratingOf(result, BlockTarget(block.ID))
 			if block.ID >= 0 || !block.Pending {
 				blocks = append(blocks, block)
 				if block.Pending && answered {
-					merged.Levels[BlockTarget(block.ID)] = level
+					found.store(merged, BlockTarget(block.ID))
 				}
 				continue
 			}
 			if item := s.parts[block.ID]; item != nil && answered {
 				delete(s.parts, block.ID)
-				add(item, level)
+				add(item, found)
 			}
 		}
 		for _, item := range completed {
-			merged.Levels[item.target] = item.level
+			item.rating.store(merged, item.target)
 			switch item.target.Kind {
 			case TargetApp:
 				window.NeedsApp = true

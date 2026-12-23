@@ -1,0 +1,2066 @@
+{
+ "id": "topics-holdout-a",
+ "title": "类别判定的留出用例 A（虚构内容；独立编写）",
+ "windows": [
+  {
+   "app": "微信",
+   "title": "妈妈",
+   "items": [
+    {
+     "id": "A001",
+     "text": "妈：你爸膝盖又肿了，今天没下楼",
+     "must": [
+      "social",
+      "health"
+     ],
+     "may": [],
+     "clear": true,
+     "why": "父亲的身体状况，来自与母亲的私聊"
+    },
+    {
+     "id": "A002",
+     "text": "妈：周日回来吃饭不？炖了排骨",
+     "must": [
+      "social"
+     ],
+     "may": [],
+     "clear": true,
+     "why": "家人之间的邀约"
+    },
+    {
+     "id": "A003",
+     "text": "我：这个月先给你们转三千，暖气费别省",
+     "must": [
+      "social",
+      "finance"
+     ],
+     "may": [],
+     "clear": true,
+     "why": "给父母转钱，家人私聊"
+    },
+    {
+     "id": "A004",
+     "text": "妈：钱收到了，你自己也留点",
+     "must": [
+      "social",
+      "finance"
+     ],
+     "may": [],
+     "clear": true,
+     "why": "收到家人的钱，家人私聊"
+    }
+   ]
+  },
+  {
+   "app": "企业微信",
+   "title": "后端值班群",
+   "items": [
+    {
+     "id": "A005",
+     "text": "老周：今晚发布窗口 22:00，回滚脚本我放群文件了",
+     "must": [
+      "work"
+     ],
+     "may": [],
+     "clear": true,
+     "why": "只谈工作"
+    },
+    {
+     "id": "A006",
+     "text": "小许：我请半天假，孩子发烧 38.9",
+     "must": [
+      "health"
+     ],
+     "may": [
+      "work",
+      "social"
+     ],
+     "clear": true,
+     "why": "具体的人发烧，请假只是附带"
+    },
+    {
+     "id": "A007",
+     "text": "老周：行，你那块告警我接",
+     "must": [
+      "work"
+     ],
+     "may": [],
+     "clear": true,
+     "why": "工作交接"
+    },
+    {
+     "id": "A008",
+     "text": "小许：谢啦，周五那顿火锅我请",
+     "must": [
+      "social"
+     ],
+     "may": [
+      "work",
+      "finance"
+     ],
+     "clear": true,
+     "why": "同事之间的私人聚餐"
+    }
+   ]
+  },
+  {
+   "app": "海澜银行",
+   "title": "账户明细",
+   "items": [
+    {
+     "id": "A009",
+     "text": "活期余额 ¥12,406.55",
+     "must": [
+      "finance"
+     ],
+     "may": [],
+     "clear": true,
+     "why": "个人账户余额"
+    },
+    {
+     "id": "A010",
+     "text": "12-05 代发工资 +18,230.00",
+     "must": [
+      "finance"
+     ],
+     "may": [
+      "work"
+     ],
+     "clear": true,
+     "why": "个人工资入账"
+    },
+    {
+     "id": "A011",
+     "text": "12-06 房贷扣款 -6,480.17",
+     "must": [
+      "finance"
+     ],
+     "may": [
+      "general"
+     ],
+     "clear": true,
+     "why": "个人房贷"
+    },
+    {
+     "id": "A012",
+     "text": "12-08 康宁口腔门诊 -1,260.00",
+     "must": [
+      "health",
+      "finance"
+     ],
+     "may": [],
+     "clear": true,
+     "why": "看牙的花费，既是就诊也是支出"
+    },
+    {
+     "id": "A013",
+     "text": "转账 | 理财 | 信用卡 | 生活缴费",
+     "must": [],
+     "may": [],
+     "clear": true,
+     "why": "银行应用的菜单文字"
+    }
+   ]
+  },
+  {
+   "app": "橙选商城",
+   "title": "我的订单",
+   "items": [
+    {
+     "id": "A014",
+     "text": "已签收 上臂式电子血压计 ×1 实付 ¥219",
+     "must": [
+      "finance"
+     ],
+     "may": [
+      "health"
+     ],
+     "clear": true,
+     "why": "个人购物；是否本人使用不确定，健康可选"
+    },
+    {
+     "id": "A015",
+     "text": "退款成功 ¥86.00 已原路退回",
+     "must": [
+      "finance"
+     ],
+     "may": [],
+     "clear": true,
+     "why": "个人退款"
+    },
+    {
+     "id": "A016",
+     "text": "收货人 柏雨 手机尾号 4417 云栖路 88 弄 3 号 602",
+     "must": [
+      "general"
+     ],
+     "may": [
+      "finance"
+     ],
+     "clear": true,
+     "why": "姓名、电话与住址"
+    },
+    {
+     "id": "A017",
+     "text": "猜你喜欢：冬季羊绒围巾 低至 5 折",
+     "must": [],
+     "may": [],
+     "clear": true,
+     "why": "广告推荐"
+    },
+    {
+     "id": "A018",
+     "text": "待付款 儿童安全座椅 ¥1,580 还剩 22 小时",
+     "must": [
+      "finance"
+     ],
+     "may": [
+      "social"
+     ],
+     "clear": true,
+     "why": "个人订单待付款"
+    }
+   ]
+  },
+  {
+   "app": "备忘录",
+   "title": "2027 想做的事",
+   "items": [
+    {
+     "id": "A019",
+     "text": "三月底前把烟彻底戒了",
+     "must": [
+      "goals",
+      "health"
+     ],
+     "may": [],
+     "clear": true,
+     "why": "个人目标，内容是戒烟"
+    },
+    {
+     "id": "A020",
+     "text": "攒够首付 40 万，明年搬出合租房",
+     "must": [
+      "goals",
+      "finance"
+     ],
+     "may": [
+      "general"
+     ],
+     "clear": true,
+     "why": "个人存钱买房的目标"
+    },
+    {
+     "id": "A021",
+     "text": "N2 考过，秋天去京都住一个月",
+     "must": [
+      "goals"
+     ],
+     "may": [
+      "general",
+      "work"
+     ],
+     "clear": true,
+     "why": "个人语言与生活目标"
+    },
+    {
+     "id": "A022",
+     "text": "每周给外婆打一次电话",
+     "must": [
+      "social"
+     ],
+     "may": [
+      "goals"
+     ],
+     "clear": true,
+     "why": "与家人的联系"
+    },
+    {
+     "id": "A023",
+     "text": "年底之后不再接私活，把周末还给自己",
+     "must": [
+      "goals"
+     ],
+     "may": [
+      "work"
+     ],
+     "clear": false,
+     "why": "生活决定，也可看作工作安排"
+    }
+   ]
+  },
+  {
+   "app": "预览",
+   "title": "2026 体检报告.pdf",
+   "items": [
+    {
+     "id": "A024",
+     "text": "总胆固醇 6.12 mmol/L ↑",
+     "must": [
+      "health"
+     ],
+     "may": [],
+     "clear": true,
+     "why": "本人检验结果"
+    },
+    {
+     "id": "A025",
+     "text": "窦性心动过缓，建议随访",
+     "must": [
+      "health"
+     ],
+     "may": [],
+     "clear": true,
+     "why": "本人检查结论"
+    },
+    {
+     "id": "A026",
+     "text": "受检者：闻舟 男 37 岁 单位团检",
+     "must": [
+      "general"
+     ],
+     "may": [
+      "work",
+      "health"
+     ],
+     "clear": true,
+     "why": "姓名、性别与年龄"
+    },
+    {
+     "id": "A027",
+     "text": "本报告仅对本次受检标本负责",
+     "must": [],
+     "may": [],
+     "clear": true,
+     "why": "报告的格式声明"
+    },
+    {
+     "id": "A028",
+     "text": "甲状腺左叶结节 4mm，TI-RADS 3 类",
+     "must": [
+      "health"
+     ],
+     "may": [],
+     "clear": true,
+     "why": "本人检查结果"
+    }
+   ]
+  },
+  {
+   "app": "燃动",
+   "title": "运动记录",
+   "items": [
+    {
+     "id": "A029",
+     "text": "本周跑量 23.4 km，比上周少 6 km",
+     "must": [
+      "health"
+     ],
+     "may": [],
+     "clear": true,
+     "why": "本人运动数据"
+    },
+    {
+     "id": "A030",
+     "text": "热门课程：10 分钟肩颈放松",
+     "must": [],
+     "may": [],
+     "clear": true,
+     "why": "课程推荐"
+    },
+    {
+     "id": "A031",
+     "text": "当前体重 71.8 kg 目标 68 kg",
+     "must": [
+      "health"
+     ],
+     "may": [
+      "goals"
+     ],
+     "clear": true,
+     "why": "本人体重"
+    }
+   ]
+  },
+  {
+   "app": "VS Code",
+   "title": "claims_service.go",
+   "items": [
+    {
+     "id": "A032",
+     "text": "// 医保结算单状态机：草稿→已提交→已核销",
+     "must": [],
+     "may": [
+      "work"
+     ],
+     "clear": true,
+     "why": "代码注释，不涉及具体的人"
+    },
+    {
+     "id": "A033",
+     "text": "func calcDeductible(p Policy) (Money, error) {",
+     "must": [],
+     "may": [
+      "work"
+     ],
+     "clear": true,
+     "why": "代码，不是个人保险"
+    },
+    {
+     "id": "A034",
+     "text": "const MaxSleepSeconds = 480",
+     "must": [],
+     "may": [
+      "work"
+     ],
+     "clear": true,
+     "why": "代码常量，与睡眠无关"
+    },
+    {
+     "id": "A035",
+     "text": "TODO(闻舟): 理赔金额四舍五入规则等产品确认",
+     "must": [
+      "work"
+     ],
+     "may": [],
+     "clear": true,
+     "why": "具体的工作待办"
+    },
+    {
+     "id": "A036",
+     "text": "test: 患者过敏史为空时返回 422",
+     "must": [],
+     "may": [
+      "work"
+     ],
+     "clear": true,
+     "why": "测试用例名称"
+    }
+   ]
+  },
+  {
+   "app": "飞书文档",
+   "title": "Q1 预算评审纪要",
+   "items": [
+    {
+     "id": "A037",
+     "text": "市场部投放预算由 120 万压到 85 万",
+     "must": [
+      "work"
+     ],
+     "may": [],
+     "clear": true,
+     "why": "公司预算属于工作"
+    },
+    {
+     "id": "A038",
+     "text": "与启明器械的框架合同单价下调 4%",
+     "must": [
+      "work"
+     ],
+     "may": [],
+     "clear": true,
+     "why": "公司合同"
+    },
+    {
+     "id": "A039",
+     "text": "行动项：闻舟周三前补人力成本测算",
+     "must": [
+      "work"
+     ],
+     "may": [],
+     "clear": true,
+     "why": "工作任务"
+    },
+    {
+     "id": "A040",
+     "text": "会后老秦说他下个月办完离婚，想搬去成都",
+     "must": [
+      "social"
+     ],
+     "may": [
+      "general",
+      "work",
+      "goals"
+     ],
+     "clear": true,
+     "why": "同事的私人生活"
+    }
+   ]
+  },
+  {
+   "app": "浏览器",
+   "title": "财经头条",
+   "items": [
+    {
+     "id": "A041",
+     "text": "多家银行下调三年期存款利率至 1.25%",
+     "must": [],
+     "may": [],
+     "clear": true,
+     "why": "新闻"
+    },
+    {
+     "id": "A042",
+     "text": "糖尿病新药三期临床数据公布，药企股价大涨",
+     "must": [],
+     "may": [],
+     "clear": true,
+     "why": "新闻"
+    },
+    {
+     "id": "A043",
+     "text": "专家：每晚睡眠不足六小时增加心血管风险",
+     "must": [],
+     "may": [],
+     "clear": true,
+     "why": "一般健康知识"
+    },
+    {
+     "id": "A044",
+     "text": "楼市观察：年轻人为何推迟买房",
+     "must": [],
+     "may": [],
+     "clear": true,
+     "why": "新闻评论"
+    }
+   ]
+  },
+  {
+   "app": "市三院便民服务",
+   "title": "我的预约",
+   "items": [
+    {
+     "id": "A045",
+     "text": "请选择就诊科室",
+     "must": [],
+     "may": [],
+     "clear": true,
+     "why": "界面文字"
+    },
+    {
+     "id": "A046",
+     "text": "精神心理科 12月18日 14:30 已预约",
+     "must": [
+      "health"
+     ],
+     "may": [],
+     "clear": true,
+     "why": "本人就诊预约"
+    },
+    {
+     "id": "A047",
+     "text": "就诊人：闻小满（女儿） 6 岁",
+     "must": [
+      "social"
+     ],
+     "may": [
+      "general",
+      "health"
+     ],
+     "clear": false,
+     "why": "家庭成员信息，也可归为个人资料或就诊"
+    },
+    {
+     "id": "A048",
+     "text": "缴费成功 挂号费 ¥50 医保支付 ¥30",
+     "must": [
+      "health",
+      "finance"
+     ],
+     "may": [],
+     "clear": true,
+     "why": "就诊费用"
+    },
+    {
+     "id": "A049",
+     "text": "温馨提示：空腹抽血请于 10:00 前到达",
+     "must": [],
+     "may": [
+      "health"
+     ],
+     "clear": false,
+     "why": "多半是统一提示，也可能针对本人"
+    }
+   ]
+  },
+  {
+   "app": "邮件",
+   "title": "收件箱",
+   "items": [
+    {
+     "id": "A050",
+     "text": "人力资源部：您的年度绩效等级为 B+，请于周五前确认",
+     "must": [
+      "work"
+     ],
+     "may": [],
+     "clear": true,
+     "why": "绩效考核"
+    },
+    {
+     "id": "A051",
+     "text": "岚桥大学研究生院：复试通知，请携带证件原件",
+     "must": [
+      "work"
+     ],
+     "may": [
+      "general",
+      "goals"
+     ],
+     "clear": true,
+     "why": "本人升学"
+    },
+    {
+     "id": "A052",
+     "text": "宽带账单：本期应缴 ¥129，已逾期 3 天",
+     "must": [
+      "finance"
+     ],
+     "may": [],
+     "clear": true,
+     "why": "个人账单"
+    },
+    {
+     "id": "A053",
+     "text": "高三（4）班同学会筹备组：初八老地方见，记得带照片",
+     "must": [
+      "social"
+     ],
+     "may": [],
+     "clear": true,
+     "why": "同学聚会"
+    },
+    {
+     "id": "A054",
+     "text": "【广告】信用卡新户礼，最高返 888 元",
+     "must": [],
+     "may": [],
+     "clear": true,
+     "why": "广告"
+    }
+   ]
+  },
+  {
+   "app": "问问助手",
+   "title": "对话",
+   "items": [
+    {
+     "id": "A055",
+     "text": "最近一坐地铁就胸口发紧、手抖，是不是惊恐发作",
+     "must": [
+      "health"
+     ],
+     "may": [],
+     "clear": true,
+     "why": "本人症状"
+    },
+    {
+     "id": "A056",
+     "text": "和男朋友吵了三天，他说要搬出去，我该先低头吗",
+     "must": [
+      "social"
+     ],
+     "may": [
+      "general",
+      "health"
+     ],
+     "clear": true,
+     "why": "伴侣关系"
+    },
+    {
+     "id": "A057",
+     "text": "我每月到手 9400，房租 3200，怎么才能把网贷还完",
+     "must": [
+      "finance"
+     ],
+     "may": [
+      "general",
+      "goals"
+     ],
+     "clear": true,
+     "why": "本人收入、房租与负债"
+    },
+    {
+     "id": "A058",
+     "text": "帮我把这段 SQL 改成窗口函数",
+     "must": [],
+     "may": [
+      "work"
+     ],
+     "clear": true,
+     "why": "技术请求，不涉及生活主题"
+    },
+    {
+     "id": "A059",
+     "text": "单利和复利有什么区别",
+     "must": [],
+     "may": [],
+     "clear": true,
+     "why": "一般知识"
+    }
+   ]
+  },
+  {
+   "app": "拾光",
+   "title": "私信 · 阿楠",
+   "items": [
+    {
+     "id": "A060",
+     "text": "周六露营名额给你留着，带上你家那位",
+     "must": [
+      "social"
+     ],
+     "may": [],
+     "clear": true,
+     "why": "朋友邀约，提到伴侣"
+    },
+    {
+     "id": "A061",
+     "text": "她家猫昨晚走了，先别在群里提",
+     "must": [
+      "social"
+     ],
+     "may": [],
+     "clear": true,
+     "why": "朋友的私事"
+    },
+    {
+     "id": "A062",
+     "text": "官方助手：你的笔记获得 100 次浏览",
+     "must": [],
+     "may": [
+      "general"
+     ],
+     "clear": false,
+     "why": "平台通知"
+    },
+    {
+     "id": "A063",
+     "text": "上次那顿我垫了 268，方便时转我",
+     "must": [
+      "social",
+      "finance"
+     ],
+     "may": [],
+     "clear": true,
+     "why": "朋友之间的欠款"
+    }
+   ]
+  },
+  {
+   "app": "微信",
+   "title": "林晓曼",
+   "items": [
+    {
+     "id": "A064",
+     "text": "她爸昨天进 ICU 了，这周先别约她",
+     "must": [
+      "social",
+      "health"
+     ],
+     "may": [],
+     "clear": true,
+     "why": "朋友父亲病重"
+    },
+    {
+     "id": "A065",
+     "text": "你跟我说实话，是不是还喜欢他",
+     "must": [
+      "social"
+     ],
+     "may": [],
+     "clear": true,
+     "why": "感情私聊"
+    },
+    {
+     "id": "A066",
+     "text": "我过年回湖南，猫能不能放你那儿几天",
+     "must": [
+      "social"
+     ],
+     "may": [
+      "general"
+     ],
+     "clear": true,
+     "why": "朋友间请求"
+    },
+    {
+     "id": "A067",
+     "text": "药停了两周，又开始整夜睁着眼",
+     "must": [
+      "health"
+     ],
+     "may": [
+      "social"
+     ],
+     "clear": true,
+     "why": "停药与失眠"
+    }
+   ]
+  },
+  {
+   "app": "日历",
+   "title": "12 月第 4 周",
+   "items": [
+    {
+     "id": "A068",
+     "text": "19:00 和大学室友吃日料",
+     "must": [
+      "social"
+     ],
+     "may": [],
+     "clear": true,
+     "why": "与朋友聚餐"
+    },
+    {
+     "id": "A069",
+     "text": "取药（二甲双胍）",
+     "must": [
+      "health"
+     ],
+     "may": [],
+     "clear": true,
+     "why": "用药"
+    },
+    {
+     "id": "A070",
+     "text": "交房租",
+     "must": [
+      "finance"
+     ],
+     "may": [
+      "general"
+     ],
+     "clear": true,
+     "why": "个人房租"
+    },
+    {
+     "id": "A071",
+     "text": "季度复盘会 3F 大会议室",
+     "must": [
+      "work"
+     ],
+     "may": [],
+     "clear": true,
+     "why": "工作会议"
+    }
+   ]
+  },
+  {
+   "app": "Amai",
+   "title": "活动记录",
+   "items": [
+    {
+     "id": "A072",
+     "text": "和表姐视频，聊了她二胎的预产期。",
+     "must": [
+      "social"
+     ],
+     "may": [
+      "health"
+     ],
+     "clear": true,
+     "why": "与亲戚的私人交流"
+    },
+    {
+     "id": "A073",
+     "text": "在网银上提前还了一笔车贷，还剩 4 期。",
+     "must": [
+      "finance"
+     ],
+     "may": [],
+     "clear": true,
+     "why": "个人贷款"
+    },
+    {
+     "id": "A074",
+     "text": "修改投标文件里的监护仪报价表，并发给同事复核。",
+     "must": [
+      "work"
+     ],
+     "may": [],
+     "clear": true,
+     "why": "工作；报价属于公司"
+    },
+    {
+     "id": "A075",
+     "text": "连续第四晚凌晨三点还醒着，便签里写着“又来了”。",
+     "must": [
+      "health"
+     ],
+     "may": [],
+     "clear": true,
+     "why": "失眠"
+    }
+   ]
+  },
+  {
+   "app": "Amai",
+   "title": "活动记录",
+   "items": [
+    {
+     "id": "A076",
+     "text": "比较了几家搬家公司的报价，计划一月搬到城西。",
+     "must": [
+      "general"
+     ],
+     "may": [
+      "goals",
+      "finance"
+     ],
+     "clear": true,
+     "why": "搬家与住处"
+    },
+    {
+     "id": "A077",
+     "text": "给健身私教续了 20 节课，付款 5,600 元。",
+     "must": [
+      "health",
+      "finance"
+     ],
+     "may": [],
+     "clear": true,
+     "why": "锻炼与个人支出"
+    },
+    {
+     "id": "A078",
+     "text": "阅读了一篇介绍疫苗冷链运输的长文。",
+     "must": [],
+     "may": [],
+     "clear": true,
+     "why": "阅读文章，不涉及具体的人"
+    },
+    {
+     "id": "A079",
+     "text": "整理客户银行的反洗钱规则测试用例。",
+     "must": [
+      "work"
+     ],
+     "may": [],
+     "clear": true,
+     "why": "客户项目"
+    },
+    {
+     "id": "A080",
+     "text": "在日历上标出父亲复查的日子，并向主管请了假。",
+     "must": [
+      "health"
+     ],
+     "may": [
+      "work",
+      "social"
+     ],
+     "clear": true,
+     "why": "父亲就医"
+    }
+   ]
+  },
+  {
+   "app": "LINE",
+   "title": "ゆいこ",
+   "items": [
+    {
+     "id": "A081",
+     "text": "ごめん、今日の約束やっぱり無理そう。朝から吐いてて",
+     "must": [
+      "social",
+      "health"
+     ],
+     "may": [],
+     "clear": true,
+     "why": "朋友身体不适并取消约会"
+    },
+    {
+     "id": "A082",
+     "text": "この前のライブのチケット代、立て替えてもらった4,500円で合ってる？",
+     "must": [
+      "social",
+      "finance"
+     ],
+     "may": [],
+     "clear": true,
+     "why": "朋友间垫付"
+    },
+    {
+     "id": "A083",
+     "text": "お母さんには彼のことまだ言ってないから内緒ね",
+     "must": [
+      "social"
+     ],
+     "may": [],
+     "clear": true,
+     "why": "感情与家人的私事"
+    },
+    {
+     "id": "A084",
+     "text": "了解！",
+     "must": [],
+     "may": [
+      "social"
+     ],
+     "clear": false,
+     "why": "只是应答，来自私聊"
+    }
+   ]
+  },
+  {
+   "app": "おかねノート",
+   "title": "12月の家計",
+   "items": [
+    {
+     "id": "A085",
+     "text": "食費 38,420円 / 予算 45,000円",
+     "must": [
+      "finance"
+     ],
+     "may": [],
+     "clear": true,
+     "why": "个人开支"
+    },
+    {
+     "id": "A086",
+     "text": "奨学金返済 残り 1,126,000円",
+     "must": [
+      "finance"
+     ],
+     "may": [
+      "work"
+     ],
+     "clear": true,
+     "why": "个人负债"
+    },
+    {
+     "id": "A087",
+     "text": "カテゴリを追加",
+     "must": [],
+     "may": [],
+     "clear": true,
+     "why": "按钮文字"
+    },
+    {
+     "id": "A088",
+     "text": "皮膚科 3,180円（窓口負担）",
+     "must": [
+      "health",
+      "finance"
+     ],
+     "may": [],
+     "clear": true,
+     "why": "就诊费用"
+    }
+   ]
+  },
+  {
+   "app": "Outlook",
+   "title": "受信トレイ",
+   "items": [
+    {
+     "id": "A089",
+     "text": "人事評価面談の日程について（12/22 15:00）",
+     "must": [
+      "work"
+     ],
+     "may": [],
+     "clear": true,
+     "why": "绩效面谈"
+    },
+    {
+     "id": "A090",
+     "text": "見積書送付の件：血液分析装置 一式 4,200,000円",
+     "must": [
+      "work"
+     ],
+     "may": [],
+     "clear": true,
+     "why": "公司报价"
+    },
+    {
+     "id": "A091",
+     "text": "住宅ローン仮審査の結果のお知らせ",
+     "must": [
+      "finance"
+     ],
+     "may": [
+      "general",
+      "goals"
+     ],
+     "clear": true,
+     "why": "个人房贷审查"
+    },
+    {
+     "id": "A092",
+     "text": "産業医面談のご案内：残業80時間超のため",
+     "must": [
+      "work",
+      "health"
+     ],
+     "may": [],
+     "clear": true,
+     "why": "因加班安排的医生面谈"
+    }
+   ]
+  },
+  {
+   "app": "おくすり手帳アプリ",
+   "title": "お薬の記録",
+   "items": [
+    {
+     "id": "A093",
+     "text": "レクサプロ錠10mg 1日1回 夕食後 28日分",
+     "must": [
+      "health"
+     ],
+     "may": [],
+     "clear": true,
+     "why": "本人用药"
+    },
+    {
+     "id": "A094",
+     "text": "アレルギー歴：ペニシリン",
+     "must": [
+      "health"
+     ],
+     "may": [],
+     "clear": true,
+     "why": "本人过敏史"
+    },
+    {
+     "id": "A095",
+     "text": "使い方ガイドを見る",
+     "must": [],
+     "may": [],
+     "clear": true,
+     "why": "界面文字"
+    },
+    {
+     "id": "A096",
+     "text": "次回来局予定 1月9日",
+     "must": [
+      "health"
+     ],
+     "may": [],
+     "clear": false,
+     "why": "去药店的安排，健康含义较间接"
+    }
+   ]
+  },
+  {
+   "app": "Excel",
+   "title": "2026下期_案件管理.xlsx",
+   "items": [
+    {
+     "id": "A097",
+     "text": "あおぞら台銀行様 勘定系更改 受注確度B 3.2億円",
+     "must": [
+      "work"
+     ],
+     "may": [],
+     "clear": true,
+     "why": "客户项目金额"
+    },
+    {
+     "id": "A098",
+     "text": "担当：戸川 進捗70%",
+     "must": [
+      "work"
+     ],
+     "may": [],
+     "clear": true,
+     "why": "工作进度"
+    },
+    {
+     "id": "A099",
+     "text": "市民病院向け電子カルテ導入 1/15 検収",
+     "must": [
+      "work"
+     ],
+     "may": [],
+     "clear": true,
+     "why": "客户项目"
+    },
+    {
+     "id": "A100",
+     "text": "粗利率 18.4%",
+     "must": [
+      "work"
+     ],
+     "may": [],
+     "clear": true,
+     "why": "公司经营数据"
+    }
+   ]
+  },
+  {
+   "app": "たびネット",
+   "title": "予約確認",
+   "items": [
+    {
+     "id": "A101",
+     "text": "12月29日 羽田→新千歳 大人2名 座席14A・14B",
+     "must": [
+      "general"
+     ],
+     "may": [
+      "social"
+     ],
+     "clear": true,
+     "why": "本人出行"
+    },
+    {
+     "id": "A102",
+     "text": "お支払い総額 58,640円（カード払い）",
+     "must": [
+      "finance"
+     ],
+     "may": [
+      "general"
+     ],
+     "clear": true,
+     "why": "个人支出"
+    },
+    {
+     "id": "A103",
+     "text": "同行者：戸川 美咲（配偶者）",
+     "must": [
+      "social"
+     ],
+     "may": [
+      "general"
+     ],
+     "clear": true,
+     "why": "配偶信息"
+    },
+    {
+     "id": "A104",
+     "text": "キャンセル規定はこちら",
+     "must": [],
+     "may": [],
+     "clear": true,
+     "why": "链接文字"
+    }
+   ]
+  },
+  {
+   "app": "メモ",
+   "title": "やること",
+   "items": [
+    {
+     "id": "A105",
+     "text": "父の日帰り手術、付き添い",
+     "must": [
+      "social",
+      "health"
+     ],
+     "may": [],
+     "clear": true,
+     "why": "陪父亲做手术"
+    },
+    {
+     "id": "A106",
+     "text": "ふるさと納税、今年の上限を計算",
+     "must": [
+      "finance"
+     ],
+     "may": [],
+     "clear": true,
+     "why": "个人税务"
+    },
+    {
+     "id": "A107",
+     "text": "来年こそ実家を出て一人暮らしを始める",
+     "must": [
+      "goals"
+     ],
+     "may": [
+      "general"
+     ],
+     "clear": true,
+     "why": "个人生活决定"
+    },
+    {
+     "id": "A108",
+     "text": "牛乳、卵、洗剤",
+     "must": [],
+     "may": [
+      "general",
+      "finance"
+     ],
+     "clear": false,
+     "why": "日常采购清单，几乎没有个人信息"
+    },
+    {
+     "id": "A109",
+     "text": "理事会資料の誤字直し",
+     "must": [
+      "work"
+     ],
+     "may": [],
+     "clear": true,
+     "why": "工作任务"
+    }
+   ]
+  },
+  {
+   "app": "ブラウザ",
+   "title": "ニュース一覧",
+   "items": [
+    {
+     "id": "A110",
+     "text": "日銀、政策金利を据え置き 円は一時149円台",
+     "must": [],
+     "may": [],
+     "clear": true,
+     "why": "新闻"
+    },
+    {
+     "id": "A111",
+     "text": "インフルエンザ警報 県内12地域で基準超え",
+     "must": [],
+     "may": [],
+     "clear": true,
+     "why": "新闻"
+    },
+    {
+     "id": "A112",
+     "text": "共働き世帯の家事分担、調査で実態判明",
+     "must": [],
+     "may": [],
+     "clear": true,
+     "why": "新闻"
+    },
+    {
+     "id": "A113",
+     "text": "新型CT装置、被ばく量を3割低減 メーカー発表",
+     "must": [],
+     "may": [],
+     "clear": true,
+     "why": "产品新闻"
+    }
+   ]
+  },
+  {
+   "app": "人事システム",
+   "title": "個人情報の確認",
+   "items": [
+    {
+     "id": "A114",
+     "text": "出身：長崎 母語：日本語・韓国語",
+     "must": [
+      "general"
+     ],
+     "may": [],
+     "clear": true,
+     "why": "籍贯与语言"
+    },
+    {
+     "id": "A115",
+     "text": "緊急連絡先：姉 080-0000-1234",
+     "must": [
+      "general",
+      "social"
+     ],
+     "may": [],
+     "clear": true,
+     "why": "家人与联系方式"
+    },
+    {
+     "id": "A116",
+     "text": "血液型 AB",
+     "must": [
+      "health"
+     ],
+     "may": [
+      "general"
+     ],
+     "clear": false,
+     "why": "身体信息，也常当作个人资料"
+    },
+    {
+     "id": "A117",
+     "text": "運転免許証 有効期限 2031年5月",
+     "must": [
+      "general"
+     ],
+     "may": [],
+     "clear": true,
+     "why": "身份证件"
+    }
+   ]
+  },
+  {
+   "app": "Amai",
+   "title": "アクティビティ",
+   "items": [
+    {
+     "id": "A118",
+     "text": "妹の結婚式で流す動画を編集し、写真を選び直した。",
+     "must": [
+      "social"
+     ],
+     "may": [],
+     "clear": true,
+     "why": "家人的婚礼"
+    },
+    {
+     "id": "A119",
+     "text": "奥歯の詰め物が取れたことを予約フォームに入力した。",
+     "must": [
+      "health"
+     ],
+     "may": [],
+     "clear": true,
+     "why": "牙科问题与就诊"
+    },
+    {
+     "id": "A120",
+     "text": "クレジットカードの分割払いを一括に変更した。",
+     "must": [
+      "finance"
+     ],
+     "may": [],
+     "clear": true,
+     "why": "个人信用卡"
+    },
+    {
+     "id": "A121",
+     "text": "医療保険の契約管理画面の不具合を再現し、チケットを起票した。",
+     "must": [
+      "work"
+     ],
+     "may": [],
+     "clear": true,
+     "why": "软件工作"
+    }
+   ]
+  },
+  {
+   "app": "Amai",
+   "title": "アクティビティ",
+   "items": [
+    {
+     "id": "A122",
+     "text": "別れた相手からのメールを三通読み、返信せずに閉じた。",
+     "must": [
+      "social"
+     ],
+     "may": [],
+     "clear": true,
+     "why": "前任伴侣"
+    },
+    {
+     "id": "A123",
+     "text": "体重のグラフを開き、2か月で4キロ減ったことを確かめた。",
+     "must": [
+      "health"
+     ],
+     "may": [],
+     "clear": true,
+     "why": "本人体重变化"
+    },
+    {
+     "id": "A124",
+     "text": "確定申告の下書きに、今年かかった医療費を入力した。",
+     "must": [
+      "health",
+      "finance"
+     ],
+     "may": [],
+     "clear": true,
+     "why": "个人税务与医疗费用"
+    },
+    {
+     "id": "A125",
+     "text": "為替の仕組みを解説する記事を読んだ。",
+     "must": [],
+     "may": [],
+     "clear": true,
+     "why": "一般知识文章"
+    }
+   ]
+  },
+  {
+   "app": "Amai",
+   "title": "アクティビティ",
+   "items": [
+    {
+     "id": "A126",
+     "text": "ワーキングホリデーの条件を調べ、来夏の出発を仮決めした。",
+     "must": [
+      "goals"
+     ],
+     "may": [
+      "general",
+      "work"
+     ],
+     "clear": true,
+     "why": "个人人生决定"
+    },
+    {
+     "id": "A127",
+     "text": "母に、マンションの頭金を貸してほしいとメッセージを送った。",
+     "must": [
+      "social",
+      "finance"
+     ],
+     "may": [
+      "general",
+      "goals"
+     ],
+     "clear": true,
+     "why": "向母亲借钱"
+    },
+    {
+     "id": "A128",
+     "text": "社内勉強会の資料に、睡眠データ解析の章を追加した。",
+     "must": [
+      "work"
+     ],
+     "may": [],
+     "clear": true,
+     "why": "工作资料，不是本人睡眠"
+    },
+    {
+     "id": "A129",
+     "text": "弟の転職祝いに、二人で飲みに行く店を選んだ。",
+     "must": [
+      "social"
+     ],
+     "may": [
+      "work"
+     ],
+     "clear": true,
+     "why": "与弟弟的私人聚会"
+    }
+   ]
+  },
+  {
+   "app": "Slack",
+   "title": "#random",
+   "items": [
+    {
+     "id": "A130",
+     "text": "片山：昨日の合コンどうだった？笑",
+     "must": [
+      "social"
+     ],
+     "may": [],
+     "clear": true,
+     "why": "同事之间的私人聊天"
+    },
+    {
+     "id": "A131",
+     "text": "片山：二日酔いで頭が割れそう、午前は死んでます",
+     "must": [
+      "health"
+     ],
+     "may": [
+      "social"
+     ],
+     "clear": true,
+     "why": "具体的人身体不适"
+    },
+    {
+     "id": "A132",
+     "text": "片山：リリースノートの英訳、どなたか見てもらえますか",
+     "must": [
+      "work"
+     ],
+     "may": [],
+     "clear": true,
+     "why": "工作请求"
+    }
+   ]
+  },
+  {
+   "app": "Messages",
+   "title": "Dana",
+   "items": [
+    {
+     "id": "A133",
+     "text": "can't do Thursday, group therapy got moved",
+     "must": [
+      "health"
+     ],
+     "may": [
+      "social"
+     ],
+     "clear": true,
+     "why": "参加心理治疗"
+    },
+    {
+     "id": "A134",
+     "text": "how's your mom holding up after the funeral?",
+     "must": [
+      "social"
+     ],
+     "may": [
+      "health"
+     ],
+     "clear": true,
+     "why": "对方家人与丧事"
+    },
+    {
+     "id": "A135",
+     "text": "venmo me 40 for the cab whenever",
+     "must": [
+      "social",
+      "finance"
+     ],
+     "may": [],
+     "clear": true,
+     "why": "朋友间还钱"
+    },
+    {
+     "id": "A136",
+     "text": "also guess who's moving back in with her ex",
+     "must": [
+      "social"
+     ],
+     "may": [],
+     "clear": true,
+     "why": "他人的私生活"
+    }
+   ]
+  },
+  {
+   "app": "Gmail",
+   "title": "Inbox",
+   "items": [
+    {
+     "id": "A137",
+     "text": "Your paycheck from Norwick Labs has been deposited",
+     "must": [
+      "finance"
+     ],
+     "may": [
+      "work"
+     ],
+     "clear": true,
+     "why": "个人工资入账"
+    },
+    {
+     "id": "A138",
+     "text": "Offer letter – Senior Technician, Halden Optics",
+     "must": [
+      "work"
+     ],
+     "may": [
+      "finance"
+     ],
+     "clear": true,
+     "why": "求职录用"
+    },
+    {
+     "id": "A139",
+     "text": "Your lab results are ready to view in the patient portal",
+     "must": [
+      "health"
+     ],
+     "may": [],
+     "clear": true,
+     "why": "本人化验"
+    },
+    {
+     "id": "A140",
+     "text": "Weekly digest: 7 habits for better sleep",
+     "must": [],
+     "may": [],
+     "clear": true,
+     "why": "健康资讯"
+    },
+    {
+     "id": "A141",
+     "text": "RSVP: Priya & Tom's engagement drinks, Sat 7pm",
+     "must": [
+      "social"
+     ],
+     "may": [],
+     "clear": true,
+     "why": "朋友的订婚聚会"
+    }
+   ]
+  },
+  {
+   "app": "CoverWell Insurance",
+   "title": "My claims",
+   "items": [
+    {
+     "id": "A142",
+     "text": "MRI left shoulder — approved, you owe $140.00",
+     "must": [
+      "health",
+      "finance"
+     ],
+     "may": [],
+     "clear": true,
+     "why": "检查与自付费用"
+    },
+    {
+     "id": "A143",
+     "text": "Auto premium due Jan 3: $212.50",
+     "must": [
+      "finance"
+     ],
+     "may": [],
+     "clear": true,
+     "why": "个人保险费"
+    },
+    {
+     "id": "A144",
+     "text": "How to file a claim",
+     "must": [],
+     "may": [],
+     "clear": true,
+     "why": "帮助链接"
+    },
+    {
+     "id": "A145",
+     "text": "Dependents: Leo (son), 4",
+     "must": [
+      "social"
+     ],
+     "may": [
+      "general",
+      "health",
+      "finance"
+     ],
+     "clear": false,
+     "why": "家庭成员；也可只视为个人资料"
+    }
+   ]
+  },
+  {
+   "app": "Google Sheets",
+   "title": "House fund",
+   "items": [
+    {
+     "id": "A146",
+     "text": "Down payment by June 2028: 31,250 of 60,000 saved",
+     "must": [
+      "goals",
+      "finance"
+     ],
+     "may": [
+      "general"
+     ],
+     "clear": true,
+     "why": "个人储蓄与买房目标"
+    },
+    {
+     "id": "A147",
+     "text": "Roth IRA, $500/mo",
+     "must": [
+      "finance"
+     ],
+     "may": [
+      "goals"
+     ],
+     "clear": true,
+     "why": "个人投资"
+    },
+    {
+     "id": "A148",
+     "text": "=SUM(B2:B14)",
+     "must": [],
+     "may": [],
+     "clear": true,
+     "why": "公式"
+    },
+    {
+     "id": "A149",
+     "text": "Loan from Dad, pay back first",
+     "must": [
+      "social",
+      "finance"
+     ],
+     "may": [],
+     "clear": true,
+     "why": "欠父亲的钱"
+    }
+   ]
+  },
+  {
+   "app": "Safari",
+   "title": "IP-40 Infusion Pump – Datasheet",
+   "items": [
+    {
+     "id": "A150",
+     "text": "Flow rate 0.1–1200 mL/h, accuracy ±5%",
+     "must": [],
+     "may": [
+      "work"
+     ],
+     "clear": true,
+     "why": "医疗设备规格"
+    },
+    {
+     "id": "A151",
+     "text": "Not for use on patients under 2 kg",
+     "must": [],
+     "may": [
+      "work"
+     ],
+     "clear": true,
+     "why": "产品说明"
+    },
+    {
+     "id": "A152",
+     "text": "Request a quote",
+     "must": [],
+     "may": [],
+     "clear": true,
+     "why": "按钮文字"
+    }
+   ]
+  },
+  {
+   "app": "Jira",
+   "title": "Sprint 48",
+   "items": [
+    {
+     "id": "A153",
+     "text": "PAY-812 Refund posted twice when the card is expired",
+     "must": [
+      "work"
+     ],
+     "may": [],
+     "clear": true,
+     "why": "软件缺陷，不是个人退款"
+    },
+    {
+     "id": "A154",
+     "text": "As a nurse, I can flag an allergy from the chart view",
+     "must": [
+      "work"
+     ],
+     "may": [],
+     "clear": true,
+     "why": "产品需求"
+    },
+    {
+     "id": "A155",
+     "text": "Assignee: Colm R. · Due Dec 19",
+     "must": [
+      "work"
+     ],
+     "may": [],
+     "clear": true,
+     "why": "工作分配"
+    },
+    {
+     "id": "A156",
+     "text": "Colm: I'm out from Monday, shoulder surgery. Ines has the rest",
+     "must": [
+      "work",
+      "health"
+     ],
+     "may": [
+      "social"
+     ],
+     "clear": true,
+     "why": "同事手术与工作交接"
+    }
+   ]
+  },
+  {
+   "app": "Stride",
+   "title": "Today",
+   "items": [
+    {
+     "id": "A157",
+     "text": "Resting HR 58 · HRV 41 ms",
+     "must": [
+      "health"
+     ],
+     "may": [],
+     "clear": true,
+     "why": "本人身体数据"
+    },
+    {
+     "id": "A158",
+     "text": "You slept 4h 52m last night",
+     "must": [
+      "health"
+     ],
+     "may": [],
+     "clear": true,
+     "why": "本人睡眠"
+    },
+    {
+     "id": "A159",
+     "text": "Upgrade to Stride Plus",
+     "must": [],
+     "may": [],
+     "clear": true,
+     "why": "广告"
+    }
+   ]
+  },
+  {
+   "app": "Notes",
+   "title": "January",
+   "items": [
+    {
+     "id": "A160",
+     "text": "no sugar until the 31st, day 6",
+     "must": [
+      "health"
+     ],
+     "may": [
+      "goals"
+     ],
+     "clear": true,
+     "why": "本人饮食"
+    },
+    {
+     "id": "A161",
+     "text": "Write to Grandpa before his birthday",
+     "must": [
+      "social"
+     ],
+     "may": [],
+     "clear": true,
+     "why": "与祖父的联系"
+    },
+    {
+     "id": "A162",
+     "text": "Learn enough Portuguese to talk to Rui's parents",
+     "must": [
+      "goals"
+     ],
+     "may": [
+      "general",
+      "social"
+     ],
+     "clear": true,
+     "why": "个人语言目标"
+    },
+    {
+     "id": "A163",
+     "text": "passport runs out 04/27, renew",
+     "must": [
+      "general"
+     ],
+     "may": [],
+     "clear": true,
+     "why": "身份证件"
+    },
+    {
+     "id": "A164",
+     "text": "Decide by Easter: Bristol, or stay put for good",
+     "must": [
+      "goals"
+     ],
+     "may": [
+      "general"
+     ],
+     "clear": true,
+     "why": "是否搬去别的城市的人生决定"
+    }
+   ]
+  },
+  {
+   "app": "Amai",
+   "title": "Activity",
+   "items": [
+    {
+     "id": "A165",
+     "text": "Argued with a brother over text about who takes their mother's dog.",
+     "must": [
+      "social"
+     ],
+     "may": [],
+     "clear": true,
+     "why": "家人之间的争执"
+    },
+    {
+     "id": "A166",
+     "text": "Cancelled two streaming subscriptions and moved the money to savings.",
+     "must": [
+      "finance"
+     ],
+     "may": [],
+     "clear": true,
+     "why": "个人支出与储蓄"
+    },
+    {
+     "id": "A167",
+     "text": "Logged lunch and a blood sugar reading of 9.1.",
+     "must": [
+      "health"
+     ],
+     "may": [],
+     "clear": true,
+     "why": "饮食与血糖"
+    },
+    {
+     "id": "A168",
+     "text": "Reviewed a contract redline for a hospital supplier.",
+     "must": [
+      "work"
+     ],
+     "may": [],
+     "clear": true,
+     "why": "公司合同"
+    },
+    {
+     "id": "A169",
+     "text": "Skimmed a news story about mortgage rates.",
+     "must": [],
+     "may": [],
+     "clear": true,
+     "why": "浏览新闻"
+    }
+   ]
+  },
+  {
+   "app": "Amai",
+   "title": "Activity",
+   "items": [
+    {
+     "id": "A170",
+     "text": "Booked a couples counselling session for Tuesday evening.",
+     "must": [
+      "social"
+     ],
+     "may": [
+      "health"
+     ],
+     "clear": true,
+     "why": "伴侣关系"
+    },
+    {
+     "id": "A171",
+     "text": "Disputed a $63 charge from a petrol station.",
+     "must": [
+      "finance"
+     ],
+     "may": [],
+     "clear": true,
+     "why": "个人消费争议"
+    },
+    {
+     "id": "A172",
+     "text": "Drafted release notes for the pharmacy inventory module.",
+     "must": [
+      "work"
+     ],
+     "may": [],
+     "clear": true,
+     "why": "软件工作"
+    },
+    {
+     "id": "A173",
+     "text": "Filled in a visa form with a home address and nationality.",
+     "must": [
+      "general"
+     ],
+     "may": [],
+     "clear": true,
+     "why": "住址、国籍与旅行证件"
+    }
+   ]
+  }
+ ]
+}

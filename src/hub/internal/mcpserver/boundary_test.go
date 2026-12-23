@@ -1,6 +1,7 @@
 package mcpserver
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"strings"
@@ -10,14 +11,13 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/privacy"
 	"github.com/Penrose0v0/Amai/src/hub/internal/store"
 )
 
 // 访问边界：隐私等级 × 授权上限 × 工具、分类授权之间、屏幕历史与派生数据之间。
 // 全部经真实的 HTTP MCP 读取；内容用不会互相包含的标记词，泄露与误拦都看得出来。
 //
-// 名称带 CurrentSemantics 的测试记录的是现在的行为，不表示它一定是想要的产品策略：
-// ADR-0024 已经决定改变其中几条，尚未实施（docs/permission-semantics-plan.md §7），实施时连同测试一起改。
 // 权限限制的提示与不可区分见 disclosure_test.go。
 
 var allTools = []string{"search_memory", "get_timeline", "get_memory", "search_observations", "get_observation", "get_evidence"}
@@ -172,6 +172,7 @@ func everyLevelThroughEveryTool(t *testing.T, s *store.Store, options fixtureOpt
 		must[string](t)(s.CreateNote(ctxBg, store.DayNotes(testDay), c.word("daynote"), note, store.NoteAuthorUser, base))
 	}
 	writeObservation(t, s, "obs-mixed", 3*time.Hour, domain.Level(domain.Shareable), mixed, nil)
+	judge(t, s, domain.TopicsOf("work"))
 	f := newFixture(t, s, options)
 
 	for ceiling := domain.Shareable; ceiling <= domain.MaxDelegated; ceiling++ {
@@ -225,6 +226,7 @@ func eachCategoryGrantIsIsolated(t *testing.T, s *store.Store, options fixtureOp
 	}
 	activity := writeActivity(t, s, 0, "Entry actwordx", "shared actwordx", fixed(domain.Shareable))
 	writeObservation(t, s, "obs-1", 0, domain.Level(domain.Shareable), []store.BlockWrite{block("shared obswordx", domain.Level(domain.Shareable))}, nil)
+	judge(t, s, 0)
 	f := newFixture(t, s, options)
 
 	for _, granted := range memoryCategories {
@@ -288,6 +290,7 @@ func derivedDataInheritsFromItsEvidence(t *testing.T, s *store.Store, options fi
 	part := writeActivity(t, s, 10*time.Minute, "Entry", "actpartx", declared(domain.Personal), store.KeyLink(store.BlockTarget(plain)))
 	writeMemory(t, s, "work", "memwholex", declared(domain.Personal), store.KeyLink(store.ActivityTarget(whole)))
 	partMemory := writeMemory(t, s, "work", "mempartx", declared(domain.Personal), store.KeyLink(store.ActivityTarget(part)))
+	judge(t, s, domain.TopicsOf("work"))
 	f := newFixture(t, s, options)
 	for name, ceiling := range map[string]domain.PrivacyLevel{"l1": domain.Personal, "l2": domain.Sensitive} {
 		for _, scope := range []domain.AccessScope{domain.ScopeMemory("work"), domain.ScopeActivity, domain.ScopeObservation} {
@@ -322,6 +325,7 @@ func TestBoundary_EvidenceNeverPointsAtUnreadableItems(t *testing.T) {
 	memory := writeMemory(t, s, "work", "memx", fixed(domain.Personal),
 		store.KeyLink(store.ActivityTarget(lowActivity)), store.KeyLink(store.ActivityTarget(highActivity)),
 		store.KeyLink(store.ObservationTarget("obs-low")), store.KeyLink(store.ObservationTarget("obs-high")))
+	judge(t, s, domain.TopicsOf("work"))
 	f := newFixture(t, s, fixtureOptions{})
 	f.grant("memory-only", domain.ScopeMemory("work"), domain.Personal)
 	f.grant("both", domain.ScopeMemory("work"), domain.Personal)
@@ -366,26 +370,85 @@ func TestBoundary_HiddenByLevelAndMissingLookTheSame(t *testing.T) {
 	expect(t, hidden.isError && hidden == absent, "observation: hidden %q, missing %q", hidden.text, absent.text)
 }
 
-// —— 以下记录现在的行为；ADR-0024 的后续阶段会改变它们 ——
+// 类别授权跟着内容走（ADR-0024 决定一）：没有开放健康的客户端，在活动记录与屏幕历史里也读不到健康信息；
+// 同一条活动里只说工作的句子仍然读得到，隐藏的那句既不出现，也不能用来检索到这条活动。
+func TestBoundary_CategoryGrantFollowsTheContent(t *testing.T) {
+	onBothSearchPaths(t, categoryGrantFollowsTheContent)
+}
 
-// 类别授权只管长期记忆：同一件健康信息出现在活动记录或屏幕历史里时，按那两个范围自己的授权与等级判断。
-func TestBoundary_CurrentSemantics_CategoryGrantDoesNotFollowTheContent(t *testing.T) {
-	s := openTestStore(t)
+func categoryGrantFollowsTheContent(t *testing.T, s *store.Store, options fixtureOptions) {
 	l1 := domain.Level(domain.Personal)
-	writeObservation(t, s, "obs-1", 0, l1, []store.BlockWrite{block("clinic visit obswordx", l1)}, nil)
-	activity := writeActivity(t, s, 0, "Clinic", "clinic visit actwordx", declared(domain.Personal), store.KeyLink(store.ObservationTarget("obs-1")))
-	writeMemory(t, s, "health", "clinic visit memwordx", declared(domain.Personal), store.KeyLink(store.ActivityTarget(activity)))
-	f := newFixture(t, s, fixtureOptions{})
+	writeObservation(t, s, "obs-1", 0, l1, []store.BlockWrite{block("clinic visit obswordx", l1), block("release plan workwordx", l1)}, nil)
+	health := writeActivity(t, s, 0, "Clinic", "clinic visit actwordx", fixed(domain.Personal))
+	mixed := writeActivity(t, s, 10*time.Minute, "Release plan", "Wrote the release plan mixworkx. Then booked the clinic mixhealthx.", fixed(domain.Personal))
+	writeMemory(t, s, "health", "clinic visit memwordx", fixed(domain.Personal))
+	options.classifier = privacy.NewService(s, privacy.StoreDerived(s), func(context.Context) privacy.Availability {
+		return privacy.Available(wordTopics{}, "").WithTopics(wordTopics{})
+	}, privacy.DefaultServiceOptions())
+	f := newFixture(t, s, options)
 	for _, scope := range []domain.AccessScope{domain.ScopeMemory("work"), domain.ScopeActivity, domain.ScopeObservation} {
 		f.grant("no-health", scope, domain.Personal)
+		f.grant("with-health", scope, domain.Personal)
 	}
+	f.grant("with-health", domain.ScopeMemory("health"), domain.Personal)
 	client := f.client("no-health")
-	expect(t, call(t, client, "get_memory", map[string]any{"category": "health"}).isError, "health was not refused")
-	search := call(t, client, "search_memory", map[string]any{"query": "clinic", "limit": 50}).text
-	expectAbsent(t, "search_memory", search, "memwordx")
-	expect(t, strings.Contains(search, "actwordx"), "activity about health: %s", search)
-	screen := call(t, client, "search_observations", map[string]any{"query": "clinic"}).text
-	expect(t, strings.Contains(screen, "obswordx"), "screen history about health: %s", screen)
+	// 第一次检索就用隐藏的那句里的词：判定之前索引里有整条文字，也不能因此命中。
+	hidden := call(t, client, "search_memory", map[string]any{"query": "mixhealthx", "limit": 50})
+	expect(t, hidden == call(t, client, "search_memory", map[string]any{"query": "nosuchwordx", "limit": 50}), "searching for a hidden sentence: %s", hidden.text)
+	search := call(t, client, "search_memory", map[string]any{"query": "release plan", "limit": 50}).text
+	expect(t, strings.Contains(search, "mixworkx"), "the sentence about work: %s", search)
+	expectAbsent(t, "search_memory", search, "memwordx", "actwordx", "mixhealthx", "Clinic")
+	timeline := call(t, client, "get_timeline", map[string]any{"date": testDay}).text
+	expect(t, strings.Contains(timeline, "mixworkx"), "the sentence about work: %s", timeline)
+	expectAbsent(t, "get_timeline", timeline, "actwordx", "mixhealthx", "Clinic")
+	screen := call(t, client, "get_observation", map[string]any{"id": "obs-1"}).text
+	expect(t, strings.Contains(screen, "workwordx"), "the line about work: %s", screen)
+	expectAbsent(t, "get_observation", screen, "obswordx")
+	expectAbsent(t, "search_observations", call(t, client, "search_observations", map[string]any{"query": "clinic"}).text, "obswordx", "obs-1")
+	refused := call(t, client, "get_evidence", map[string]any{"kind": "activity", "id": health})
+	expect(t, refused.isError && refused == call(t, client, "get_evidence", map[string]any{"kind": "activity", "id": missingID}), "evidence: %s", refused.text)
+	expect(t, !call(t, client, "get_evidence", map[string]any{"kind": "activity", "id": mixed}).isError, "evidence of the partly readable activity")
+
+	full := f.client("with-health")
+	timeline = call(t, full, "get_timeline", map[string]any{"date": testDay}).text
+	for _, word := range []string{"actwordx", "mixworkx", "mixhealthx"} {
+		expect(t, strings.Contains(timeline, word), "%s with both categories: %s", word, timeline)
+	}
+	expect(t, strings.Contains(call(t, full, "search_observations", map[string]any{"query": "clinic"}).text, "obswordx"), "screen history with health")
+
+	// 收窄授权之后立即生效：缓存索引里还有整条文字，不能再用隐藏的那句检索到。
+	expect(t, readable(t, full, "mixhealthx"), "before narrowing")
+	noError(t, s.RemoveGrant(ctxBg, domain.External("mcp:with-health"), domain.ScopeMemory("health")))
+	expect(t, call(t, full, "search_memory", map[string]any{"query": "mixhealthx", "limit": 50}).text ==
+		call(t, full, "search_memory", map[string]any{"query": "nosuchwordx", "limit": 50}).text, "after narrowing")
+}
+
+// wordTopics 是按词判断的假分类器：全部 L1；说到 clinic 的是健康，其余是工作。
+type wordTopics struct{}
+
+func (wordTopics) Identifier() string { return "test:words" }
+
+func (wordTopics) Classify(_ context.Context, batch privacy.Batch) (privacy.Result, error) {
+	result := privacy.Result{Levels: map[privacy.Target]domain.PrivacyLevel{}, Topics: map[privacy.Target]domain.Topics{}}
+	topicsOf := func(text string) domain.Topics {
+		if strings.Contains(strings.ToLower(text), "clinic") {
+			return domain.TopicsOf("health")
+		}
+		return domain.TopicsOf("work")
+	}
+	for _, window := range batch.Windows {
+		result.Topics[privacy.AppTarget(window.ContextID)] = 0
+		if window.WindowTitle != nil {
+			result.Topics[privacy.TitleTarget(window.ContextID)] = topicsOf(*window.WindowTitle)
+		}
+		for _, b := range window.Blocks {
+			result.Topics[privacy.BlockTarget(b.ID)] = topicsOf(b.Text)
+		}
+	}
+	for target := range batch.Targets() {
+		result.Levels[target] = domain.Personal
+	}
+	return result, nil
 }
 
 // 同一条消息的 OCR 与 AX 文字是同一信息，等级取高的那份：低的那份不能绕过它读到（ADR-0024 决定二）。
@@ -398,7 +461,7 @@ func TestBoundary_OCRAndAXCopiesShareTheHighestLevel(t *testing.T) {
 			[]store.BlockWrite{block("release moves to friday", domain.Level(copies[0])), block("lunch menu publicwordx", l1)},
 			[]store.BlockWrite{axNode("release moves to friday", domain.Level(copies[1]))})
 		f := newFixture(t, s, fixtureOptions{})
-		f.grant("agent", domain.ScopeObservation, domain.Personal)
+		f.open("agent", domain.ScopeObservation, domain.Personal)
 		client := f.client("agent")
 		detail := call(t, client, "get_observation", map[string]any{"id": "obs-1"}).text
 		expectAbsent(t, "get_observation", detail, "release moves to friday")

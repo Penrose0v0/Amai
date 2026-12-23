@@ -93,7 +93,7 @@ func (s *Store) perceptionOverview(
 			labels[id] = short
 			return short
 		}
-		condition, conditionArgs := vis.condition("privacy_level")
+		condition, conditionArgs := vis.condition("privacy_level", "topics")
 		texts := func(blockIDs []int64) (map[int64]string, error) {
 			if len(blockIDs) == 0 {
 				return map[int64]string{}, nil
@@ -261,18 +261,18 @@ func (s *Store) overviewTimeline(
 		d.Queries++
 		indexes := map[overviewContextKey]int{}
 		err := eachRow(tx, `
-			SELECT id, app_name, bundle_id, window_title, app_level, title_level FROM context
+			SELECT id, app_name, bundle_id, window_title, app_level, title_level, app_topics, title_topics FROM context
 			WHERE id IN (SELECT value FROM json_each(?)) ORDER BY id`,
 			[]any{jsonIDArray(sortedIDs(contextSet))},
 			func(rows *sql.Rows) error {
 				var id int64
 				var app, bundle, title sql.NullString
-				var appLevel, titleLevel sql.NullInt64
-				if err := rows.Scan(&id, &app, &bundle, &title, &appLevel, &titleLevel); err != nil {
+				var appLevel, titleLevel, appTopics, titleTopics sql.NullInt64
+				if err := rows.Scan(&id, &app, &bundle, &title, &appLevel, &titleLevel, &appTopics, &titleTopics); err != nil {
 					return err
 				}
-				appVisible := vis.allows(appLevel)
-				titleVisible := title.Valid && vis.allows(titleLevel)
+				appVisible := vis.allows(appLevel, appTopics)
+				titleVisible := title.Valid && vis.allows(titleLevel, titleTopics)
 				var key overviewContextKey
 				if appVisible {
 					key.app, key.bundle = app, bundle
@@ -302,7 +302,7 @@ func (s *Store) overviewTimeline(
 	contentIndex := map[int64]int{}
 	if len(contentSet) > 0 {
 		contentList := jsonIDArray(sortedIDs(contentSet))
-		condition, conditionArgs := vis.condition("b.privacy_level")
+		condition, conditionArgs := vis.condition("b.privacy_level", "b.topics")
 		d.Queries += 2
 		// 同一行文字（滚动、换了位置）是不同的块、相同的指纹：线索只按指纹算一次。
 		cues := map[uint64]int{}
@@ -392,7 +392,7 @@ func (s *Store) overviewTimeline(
 
 	// 5. 逐次采集判断可见性。规则与 Observation 相同：有可见的内容块、或应用可见、或标题可见。
 	//    没有等级的记录（被跳过的采集、没有任何面的采集）按未分类处理。
-	unclassifiedVisible := vis.allows(sql.NullInt64{})
+	unclassifiedVisible := vis.allows(sql.NullInt64{}, sql.NullInt64{})
 	reasonIndex := map[string]int{}
 	timeline.Steps = make([]overview.Step, 0, len(raw))
 	visibleStep := func(item *overviewRawStep) (overview.Step, bool) {

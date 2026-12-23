@@ -72,7 +72,7 @@ func (s *Store) SearchObservations(ctx context.Context, principal domain.Princip
 				}
 				var lines []string
 				for _, b := range all {
-					if !vis.allowsLevel(b.PrivacyLevel) {
+					if !vis.allowsBlock(b) {
 						hidden = true
 						continue
 					}
@@ -96,8 +96,8 @@ func (s *Store) SearchObservations(ctx context.Context, principal domain.Princip
 			if len(visibleText) == 0 || (!matchesText && len(visibleAX) > 0) {
 				source = visibleAX
 			}
-			appVisible := vis.allows(r.appLevel)
-			titleVisible := vis.allows(r.titleLevel)
+			appVisible := vis.allows(r.appLevel, r.appTopics)
+			titleVisible := vis.allows(r.titleLevel, r.titleTopics)
 			if appVisible && (r.app.Valid || r.bundle.Valid) {
 				disclosure.Include(levelPointer(r.appLevel))
 			}
@@ -132,6 +132,7 @@ type groupedRow struct {
 	textContent, axContent sql.NullInt64
 	app, bundle, title     sql.NullString
 	appLevel, titleLevel   sql.NullInt64
+	appTopics, titleTopics sql.NullInt64
 	firstSeen, lastSeen    float64
 	count                  int
 }
@@ -153,7 +154,7 @@ func groupedObservations(tx *sql.Tx, vis visibility, query ObservationQuery, phr
 	sqlText := `
 			WITH filtered AS (
 			    SELECT o.id, o.scope, o.context_id, o.wall_time, o.text_content_id, o.ax_content_id, COALESCE(o.text_content_id, -o.ax_content_id) AS group_content,
-			           x.app_name, x.bundle_id, x.window_title, x.app_level, x.title_level
+			           x.app_name, x.bundle_id, x.window_title, x.app_level, x.title_level, x.app_topics, x.title_topics
 			    FROM observation o JOIN context x ON x.id = o.context_id
 			    ` + where + `
 			), marked AS (
@@ -169,7 +170,7 @@ func groupedObservations(tx *sql.Tx, vis visibility, query ObservationQuery, phr
 			    FROM runs
 			    WINDOW g AS (PARTITION BY ` + key + `, run)
 			)
-			SELECT id, scope, text_content_id, ax_content_id, app_name, bundle_id, window_title, app_level, title_level,
+			SELECT id, scope, text_content_id, ax_content_id, app_name, bundle_id, window_title, app_level, title_level, app_topics, title_topics,
 			       first_seen, last_seen, n
 			FROM grouped WHERE position = 1
 			ORDER BY last_seen DESC, id
@@ -177,7 +178,7 @@ func groupedObservations(tx *sql.Tx, vis visibility, query ObservationQuery, phr
 	return queryRows(tx, func(rows *sql.Rows) (groupedRow, error) {
 		var r groupedRow
 		err := rows.Scan(&r.id, &r.scope, &r.textContent, &r.axContent, &r.app, &r.bundle, &r.title,
-			&r.appLevel, &r.titleLevel, &r.firstSeen, &r.lastSeen, &r.count)
+			&r.appLevel, &r.titleLevel, &r.appTopics, &r.titleTopics, &r.firstSeen, &r.lastSeen, &r.count)
 		return r, err
 	}, sqlText, args...)
 }
@@ -204,7 +205,7 @@ func groupedByVisibleContent(tx *sql.Tx, vis visibility, query ObservationQuery,
 		if known, ok := contents[contentID.Int64]; ok {
 			return known, nil
 		}
-		levelSQL, levelArgs := vis.condition("b.privacy_level")
+		levelSQL, levelArgs := vis.condition("b.privacy_level", "b.topics")
 		texts, err := queryStrings(tx, "SELECT b.text FROM content_block cb JOIN block b ON b.id = cb.block_id WHERE cb.content_id = ? AND "+
 			levelSQL+" ORDER BY cb.ordinal", append([]any{contentID.Int64}, levelArgs...)...)
 		if err != nil {
@@ -218,8 +219,8 @@ func groupedByVisibleContent(tx *sql.Tx, vis visibility, query ObservationQuery,
 		return found, nil
 	}
 	// 看不见的字段与没有这个字段写成一样：两者对访问主体不应可区分。
-	visibleField := func(value sql.NullString, level sql.NullInt64) string {
-		if !value.Valid || !vis.allows(level) {
+	visibleField := func(value sql.NullString, level, topics sql.NullInt64) string {
+		if !value.Valid || !vis.allows(level, topics) {
 			return ""
 		}
 		return "=" + value.String
@@ -246,10 +247,12 @@ func groupedByVisibleContent(tx *sql.Tx, vis visibility, query ObservationQuery,
 	for {
 		rows, err := queryRows(tx, func(rows *sql.Rows) (groupedRow, error) {
 			r := groupedRow{count: 1}
-			err := rows.Scan(&r.id, &r.scope, &r.lastSeen, &r.textContent, &r.axContent, &r.app, &r.bundle, &r.title, &r.appLevel, &r.titleLevel)
+			err := rows.Scan(&r.id, &r.scope, &r.lastSeen, &r.textContent, &r.axContent, &r.app, &r.bundle, &r.title,
+				&r.appLevel, &r.titleLevel, &r.appTopics, &r.titleTopics)
 			r.firstSeen = r.lastSeen
 			return r, err
-		}, `SELECT o.id, o.scope, o.wall_time, o.text_content_id, o.ax_content_id, x.app_name, x.bundle_id, x.window_title, x.app_level, x.title_level
+		}, `SELECT o.id, o.scope, o.wall_time, o.text_content_id, o.ax_content_id, x.app_name, x.bundle_id, x.window_title,
+		           x.app_level, x.title_level, x.app_topics, x.title_topics
 		    FROM observation o JOIN context x ON x.id = o.context_id WHERE `+strings.Join(page, " AND ")+`
 		    ORDER BY o.wall_time DESC, o.id LIMIT ?`, append(slices.Clone(pageArgs), groupPage)...)
 		if err != nil {
@@ -262,7 +265,7 @@ func groupedByVisibleContent(tx *sql.Tx, vis visibility, query ObservationQuery,
 				break
 			}
 			k := key{
-				scope: r.scope, app: visibleField(r.app, r.appLevel), bundle: visibleField(r.bundle, r.appLevel), title: visibleField(r.title, r.titleLevel),
+				scope: r.scope, app: visibleField(r.app, r.appLevel, r.appTopics), bundle: visibleField(r.bundle, r.appLevel, r.appTopics), title: visibleField(r.title, r.titleLevel, r.titleTopics),
 			}
 			// 有可见的识别文字时以它为准，否则用辅助功能的内容。
 			if k.content, err = signature(r.textContent); err != nil {
@@ -305,9 +308,9 @@ func visibleContentSQL(column, blockSQL string) string {
 // 访问主体至少能看到一样东西（某个内容块、应用或标题），加上查询里的时间、应用、标题、触发原因与关键词。
 // 两者看到的是同一个行集合：最新时间就是检索结果里第一条的末次出现时间。
 func observationConditions(vis visibility, query ObservationQuery, phrases [][]string) ([]string, []any) {
-	blockSQL, blockArgs := vis.condition("b.privacy_level")
-	appSQL, appArgs := vis.condition("x.app_level")
-	titleSQL, titleArgs := vis.condition("x.title_level")
+	blockSQL, blockArgs := vis.condition("b.privacy_level", "b.topics")
+	appSQL, appArgs := vis.condition("x.app_level", "x.app_topics")
+	titleSQL, titleArgs := vis.condition("x.title_level", "x.title_topics")
 	var conditions []string
 	var args []any
 	if vis.kind != visibleEverything {
@@ -435,6 +438,7 @@ func (s *Store) Observation(ctx context.Context, principal domain.Principal, id 
 			focusOrdinal                         sql.NullInt64
 			app, bundle, title                   sql.NullString
 			appLevel, titleLevel, redactionCount sql.NullInt64
+			appTopics, titleTopics               sql.NullInt64
 			truncated, axTruncated               sql.NullBool
 		)
 		err = tx.QueryRow(
@@ -442,7 +446,7 @@ func (s *Store) Observation(ctx context.Context, principal domain.Principal, id 
 			        o.z_order, o.layer, o.visible_fraction, o.is_focused, o.text_content_id, o.ocr_state,
 			        o.ax_content_id, o.ax_state, o.ax_focus_role, o.ax_focus_ordinal, o.raw_ref, o.redaction_version,
 			        c.trigger_kind, c.idle_seconds, c.key_idle_seconds,
-			        x.app_name, x.bundle_id, x.window_title, x.app_level, x.title_level,
+			        x.app_name, x.bundle_id, x.window_title, x.app_level, x.title_level, x.app_topics, x.title_topics,
 			        t.redaction_count, t.truncated, a.truncated
 			 FROM observation o
 			 JOIN capture c ON c.id = o.capture_id
@@ -455,7 +459,7 @@ func (s *Store) Observation(ctx context.Context, principal domain.Principal, id 
 			&d.ZOrder, &d.Layer, &d.VisibleFraction, &d.IsFocused, &textContent, &d.OCRState,
 			&axContent, &d.AXState, &focusRole, &focusOrdinal, &rawRef, &d.RedactionVersion,
 			&d.TriggerKind, &d.IdleSeconds, &d.KeyIdleSeconds,
-			&app, &bundle, &title, &appLevel, &titleLevel,
+			&app, &bundle, &title, &appLevel, &titleLevel, &appTopics, &titleTopics,
 			&redactionCount, &truncated, &axTruncated,
 		)
 		if errors.Is(err, sql.ErrNoRows) {
@@ -476,8 +480,8 @@ func (s *Store) Observation(ctx context.Context, principal domain.Principal, id 
 			}
 		}
 		visible, visibleAX := filterBlocks(all, vis), filterBlocks(allAX, vis)
-		appVisible := vis.allows(appLevel)
-		titleVisible := title.Valid && vis.allows(titleLevel)
+		appVisible := vis.allows(appLevel, appTopics)
+		titleVisible := title.Valid && vis.allows(titleLevel, titleTopics)
 		if len(visible) == 0 && len(visibleAX) == 0 && !appVisible && !titleVisible {
 			return nil
 		}
@@ -527,7 +531,7 @@ func (s *Store) Observation(ctx context.Context, principal domain.Principal, id 
 func filterBlocks(blocks []ObservationBlock, vis visibility) []ObservationBlock {
 	var out []ObservationBlock
 	for _, b := range blocks {
-		if vis.allowsLevel(b.PrivacyLevel) {
+		if vis.allowsBlock(b) {
 			out = append(out, b)
 		}
 	}
@@ -543,7 +547,7 @@ func focusOf(role sql.NullString, ordinal sql.NullInt64, blocks []ObservationBlo
 		return &ObservationFocus{Role: role.String, IsEmpty: true}
 	}
 	i := ordinal.Int64
-	if i < 0 || i >= int64(len(blocks)) || !vis.allowsLevel(blocks[i].PrivacyLevel) {
+	if i < 0 || i >= int64(len(blocks)) || !vis.allowsBlock(blocks[i]) {
 		return &ObservationFocus{Role: role.String}
 	}
 	id := blocks[i].ID
@@ -553,7 +557,7 @@ func focusOf(role sql.NullString, ordinal sql.NullInt64, blocks []ObservationBlo
 // blocksOf 返回一份内容的**全部**内容块，按阅读顺序。调用方负责按访问主体过滤：这个函数不导出。
 func blocksOf(q querier, contentID int64) ([]ObservationBlock, error) {
 	rows, err := q.Query(
-		`SELECT b.id, b.kind, b.text, b.x, b.y, b.w, b.h, b.confidence, b.privacy_level, b.privacy_basis, b.role
+		`SELECT b.id, b.kind, b.text, b.x, b.y, b.w, b.h, b.confidence, b.privacy_level, b.privacy_basis, b.topics, b.role
 		 FROM content_block cb JOIN block b ON b.id = cb.block_id
 		 WHERE cb.content_id = ? ORDER BY cb.ordinal`, contentID)
 	if err != nil {
@@ -563,9 +567,9 @@ func blocksOf(q querier, contentID int64) ([]ObservationBlock, error) {
 	var out []ObservationBlock
 	for rows.Next() {
 		var b ObservationBlock
-		var x, y, w, h, confidence, level sql.NullInt64
+		var x, y, w, h, confidence, level, topics sql.NullInt64
 		var basis, role sql.NullString
-		if err := rows.Scan(&b.ID, &b.Kind, &b.Text, &x, &y, &w, &h, &confidence, &level, &basis, &role); err != nil {
+		if err := rows.Scan(&b.ID, &b.Kind, &b.Text, &x, &y, &w, &h, &confidence, &level, &basis, &topics, &role); err != nil {
 			return nil, err
 		}
 		b.Box = unpackBox(x, y, w, h)
@@ -573,7 +577,7 @@ func blocksOf(q querier, contentID int64) ([]ObservationBlock, error) {
 			c := float32(confidence.Int64) / 100
 			b.Confidence = &c
 		}
-		b.PrivacyLevel = levelPointer(level)
+		b.PrivacyLevel, b.Topics = levelPointer(level), topicsPointer(topics)
 		if basis.Valid {
 			if parsed, ok := domain.ParsePrivacyBasis(basis.String); ok {
 				b.PrivacyBasis = &parsed
@@ -653,6 +657,25 @@ func matchExpression(phrases [][]string, match MatchMode) string {
 		return strings.Join(parts, " OR ")
 	}
 	return strings.Join(parts, " AND ")
+}
+
+// matchesTerms 是 matchExpression 的内存版本：terms 是 indexTerms 的结果。
+func matchesTerms(terms string, phrases [][]string, match MatchMode) bool {
+	terms = " " + terms + " "
+	for _, phrase := range phrases {
+		wanted := " " + strings.Join(phrase, " ")
+		if len(phrase) != 1 || uniseg.GraphemeClusterCount(phrase[0]) != 1 || !allAtLeast(phrase[0], 0x2E80) {
+			wanted += " "
+		}
+		found := strings.Contains(terms, wanted)
+		if found && match == MatchAny {
+			return true
+		}
+		if !found && match != MatchAny {
+			return false
+		}
+	}
+	return match != MatchAny
 }
 
 func allAtLeast(s string, floor rune) bool {

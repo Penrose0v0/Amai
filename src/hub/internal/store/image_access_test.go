@@ -2,7 +2,6 @@ package store
 
 import (
 	"bytes"
-	"database/sql"
 	"errors"
 	"os"
 	"testing"
@@ -16,7 +15,7 @@ import (
 
 func imageGrant(t *testing.T, s *Store, level domain.PrivacyLevel) {
 	t.Helper()
-	grant(t, s, imageAgent, domain.ScopeObservation, level, GrantOptions{AllowsImages: true, SensitiveConfirmed: level > domain.Personal})
+	grantFully(t, s, imageAgent, domain.ScopeObservation, level, GrantOptions{AllowsImages: true, SensitiveConfirmed: level > domain.Personal})
 }
 
 func blockCount(t *testing.T, s *Store, principal domain.Principal, id string) int {
@@ -127,13 +126,13 @@ func TestImageAccess_DownstreamAgentNeedsBothGrants(t *testing.T) {
 		expectDenied(t, err, "external:mcp:test", "observation")
 	}
 
-	grant(t, s, imageAgent, domain.ScopeObservation, domain.Personal, GrantOptions{})
+	grantFully(t, s, imageAgent, domain.ScopeObservation, domain.Personal, GrantOptions{})
 	expectImageDenied(t, readImage(t, s, imageAgent, "o-1"), ImageDenialNotAuthorized)
 	expectImageDenied(t, readImage(t, s, imageAgent, "missing"), ImageDenialNotAuthorized)
 	equal(t, "blocks", blockCount(t, s, imageAgent, "o-1"), 3)
 
 	// 别的范围的图像授权不算数。
-	grant(t, s, imageAgent, domain.ScopeActivity, domain.Personal, GrantOptions{AllowsImages: true})
+	grantFully(t, s, imageAgent, domain.ScopeActivity, domain.Personal, GrantOptions{AllowsImages: true})
 	expectImageDenied(t, readImage(t, s, imageAgent, "o-1"), ImageDenialNotAuthorized)
 
 	imageGrant(t, s, domain.Personal)
@@ -299,36 +298,6 @@ func TestImageAccess_MaxHeightScalesTheResultAfterMasking(t *testing.T) {
 	}
 }
 
-func TestImageAccess_ImageBaseLevelTakesTheHigherOfAppAndTitle(t *testing.T) {
-	level := func(v int64) sql.NullInt64 { return sql.NullInt64{Int64: v, Valid: true} }
-	none := sql.NullInt64{}
-	cases := []struct {
-		app, title sql.NullInt64
-		hasTitle   bool
-		want       int // -1：未分类
-	}{
-		{level(1), none, false, 1},
-		{level(1), level(2), true, 2},
-		{level(3), level(0), true, 3},
-		{none, level(0), true, -1},
-		{level(1), none, true, -1},
-		{none, none, false, -1},
-		// L4 压过未分类：未分类对引擎是放行的，L4 不是。
-		{none, level(4), true, 4},
-		{level(4), none, true, 4},
-		// 没有标题时，标题列里的值不参与。
-		{level(0), level(4), false, 0},
-		// 认不得的等级值不当成未分类（未分类对引擎是放行的）。
-		{level(9), none, false, 4},
-		{level(-1), level(1), true, 4},
-	}
-	for i, c := range cases {
-		if got := levelInt(imageBaseLevel(c.app, c.title, c.hasTitle)); got != c.want {
-			t.Errorf("case %d: imageBaseLevel = %d, want %d", i, got, c.want)
-		}
-	}
-}
-
 // MARK: Hub 特有
 
 // 判定的顺序：范围可见性 → 图像授权 → 存在性 → 文字状态 → 整体等级 → 逐块。每一步都先于后面的全部。
@@ -343,7 +312,7 @@ func TestImageAccess_ChecksRunInTheDocumentedOrder(t *testing.T) {
 	_, err = s.ObservationImage(ctxBg, imageAgent, "o-1", ImageReadOptions{})
 	expectError(t, err, domain.ErrAccessDenied)
 	// 2. 有范围授权、没有图像授权：先于存在性。
-	grant(t, s, imageAgent, domain.ScopeObservation, domain.Personal, GrantOptions{})
+	grantFully(t, s, imageAgent, domain.ScopeObservation, domain.Personal, GrantOptions{})
 	expectImageDenied(t, readImage(t, s, imageAgent, "o-1"), ImageDenialNotAuthorized)
 	expectImageDenied(t, readImage(t, s, imageAgent, "missing"), ImageDenialNotAuthorized)
 	// 3. 有图像授权：不存在的是 nil；存在的先报文字状态……

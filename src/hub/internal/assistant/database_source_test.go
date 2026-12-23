@@ -251,7 +251,8 @@ func TestDatabaseUnclassifiedMemoriesAreClassifiedOnDemandBeforeDelivery(t *test
 func TestDatabaseTheTimelineClassifiesUnclassifiedActivitiesFirst(t *testing.T) {
 	f := newDBFixture(t)
 	f.testDB.activity(dbDay, dbAt(700), dbAt(720), "整理 Orbit 的批次", "", migratedPrivacy())
-	a := access(map[domain.AccessScope]domain.PrivacyLevel{domain.ScopeActivity: domain.Personal})
+	f.judge(goalsOnly)
+	a := access(map[domain.AccessScope]domain.PrivacyLevel{domain.ScopeActivity: domain.Personal, domain.ScopeMemory("goals"): domain.Personal})
 	timeline, err := f.src(&a, nil).Timeline(bg, dbDay)
 	if err != nil || len(timeline.Entries) != 1 {
 		t.Fatalf("without classifier: %+v %v", timeline, err)
@@ -303,7 +304,7 @@ func ingestWindow(t *testing.T, database *store.Store, title string, lines []str
 }
 
 // setAllObservations 把全部感知数据定为 L1（对应测试里的假分类器）。
-func setAllObservations(t *testing.T, database *store.Store) {
+func setAllObservations(t *testing.T, database *store.Store, level domain.PrivacyLevel) {
 	t.Helper()
 	query := store.NewObservationQuery()
 	query.Limit = 1000
@@ -312,7 +313,7 @@ func setAllObservations(t *testing.T, database *store.Store) {
 		t.Fatal(err)
 	}
 	for _, hit := range hits {
-		if err := database.SetObservationPrivacy(bg, hit.ID, domain.Level(domain.Personal), domain.BasisModel("fake"), store.PrivacyWriteOptions{}); err != nil {
+		if err := database.SetObservationPrivacy(bg, hit.ID, domain.Level(level), domain.BasisModel("fake"), store.PrivacyWriteOptions{}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -329,7 +330,7 @@ func TestDatabaseScreenTextMatchingTheQuestionIsRecalled(t *testing.T) {
 	}
 	classification := &fakeClassification{database: f.store, available: true,
 		level:  func(privacy.DerivedTarget) *domain.PrivacyLevel { return nil },
-		blocks: func([]int64) { setAllObservations(t, f.store) },
+		blocks: func([]int64) { setAllObservations(t, f.store, domain.Personal) },
 	}
 	source := f.src(nil, classification)
 	seen := source.Observations(bg, question, nil, 3)
@@ -353,7 +354,9 @@ func TestDatabaseScreenTextMatchingTheQuestionIsRecalled(t *testing.T) {
 func TestDatabaseScreenHistoryAloneStillRecalls(t *testing.T) {
 	f := newDBFixture(t)
 	ingestWindow(t, f.store, "Stripe Docs", []string{"Stripe prorations guide"}, 700)
-	setAllObservations(t, f.store)
+	// 与任何人无关的公开内容（L0、不涉及任何类别）：不需要开放哪个类别。
+	setAllObservations(t, f.store, domain.Shareable)
+	f.judge(0)
 	a := access(map[domain.AccessScope]domain.PrivacyLevel{domain.ScopeObservation: domain.Personal})
 	source := f.src(&a, nil)
 	if len(source.Categories()) != 0 || !source.ReadsScreenHistory() {

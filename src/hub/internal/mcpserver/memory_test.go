@@ -90,7 +90,9 @@ func TestMemory_OneCategoryUpToItsCeiling(t *testing.T) {
 func TestMemory_TimelineInOrderWithNotes(t *testing.T) {
 	s := openTestStore(t)
 	seeded := seedDerived(t, s)
+	judge(t, s, domain.TopicsOf("goals"))
 	f := newFixture(t, s, fixtureOptions{})
+	f.grant(desktop, domain.ScopeMemory("goals"), domain.Sensitive)
 	f.grant(desktop, domain.ScopeActivity, domain.Personal)
 	client := f.client(desktop)
 
@@ -113,7 +115,7 @@ func TestMemory_TimelineInOrderWithNotes(t *testing.T) {
 	// 没有任何记录的一天：不是错误。
 	empty := call(t, client, "get_timeline", map[string]any{"date": "2026-01-02"})
 	expect(t, !empty.isError && strings.Contains(empty.text, `"exists" : false`), "empty day: %s", empty.text)
-	// 检索：有活动授权、没有任何记忆分区的授权时，只返回活动。
+	// 检索：有活动授权、开放的分区里没有记忆时，只返回活动。
 	search := call(t, client, "search_memory", map[string]any{"query": "project plan salary"})
 	expect(t, !search.isError && strings.Contains(search.text, `"kind" : "activity"`) && !strings.Contains(search.text, `"kind" : "memory"`), "search: %s", search.text)
 	expect(t, strings.Contains(search.text, `"category" : "daily"`), "search category: %s", search.text)
@@ -131,13 +133,13 @@ func TestMemory_EvidenceFollowedOnlyAsFarAsGranted(t *testing.T) {
 	expect(t, !memoryOnly.isError && !strings.Contains(memoryOnly.text, seeded.planning), "memory only: %s", memoryOnly.text)
 	expect(t, call(t, client, "get_evidence", map[string]any{"kind": "activity", "id": seeded.planning}).isError, "activity evidence without a grant")
 
-	f.grant(desktop, domain.ScopeActivity, domain.Personal)
+	f.open(desktop, domain.ScopeActivity, domain.Personal)
 	withActivity := call(t, client, "get_evidence", map[string]any{"kind": "memory", "id": seeded.project})
 	expect(t, strings.Contains(withActivity.text, seeded.planning) && strings.Contains(withActivity.text, `"role" : "key"`), "with activity: %s", withActivity.text)
 	activityOnly := call(t, client, "get_evidence", map[string]any{"kind": "activity", "id": seeded.planning})
 	expect(t, !activityOnly.isError && !strings.Contains(activityOnly.text, "obs-1"), "activity only: %s", activityOnly.text)
 
-	f.grant(desktop, domain.ScopeObservation, domain.Personal)
+	f.open(desktop, domain.ScopeObservation, domain.Personal)
 	full := call(t, client, "get_evidence", map[string]any{"kind": "activity", "id": seeded.planning})
 	expect(t, strings.Contains(full.text, "obs-1") && strings.Contains(full.text, `"kind" : "observation"`), "full: %s", full.text)
 
@@ -191,7 +193,7 @@ func TestMemory_FailClosedAndBadArguments(t *testing.T) {
 	seedDerived(t, s)
 	f := newFixture(t, s, fixtureOptions{})
 	f.grant(desktop, domain.ScopeMemory("work"), domain.Personal)
-	f.grant(desktop, domain.ScopeActivity, domain.Personal)
+	f.open(desktop, domain.ScopeActivity, domain.Personal)
 	client := f.client(desktop)
 	bad := []struct {
 		name string

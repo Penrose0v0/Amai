@@ -99,6 +99,26 @@ type PrivacyBlockRestriction struct {
 	kind         int
 	observations []string
 	blocks       []int64
+	// topics 非零时，"待分类"指的是已有等级、还没有判定类别的内容（topics.go），而不是没有等级的。
+	topics TopicNeed
+}
+
+// MissingTopics：同样的范围里，等级在 need 之内、还没有判定类别的内容。
+func (r PrivacyBlockRestriction) MissingTopics(need TopicNeed) PrivacyBlockRestriction {
+	r.topics = need
+	return r
+}
+
+// pendingSQL 是内容块（b）与应用、标题（x）"待分类"的条件。
+func (r PrivacyBlockRestriction) pendingSQL() (block, app, title string) {
+	if r.topics.Any() {
+		return r.topics.condition("b.privacy_level", "b.topics"),
+			"(" + r.topics.condition("x.app_level", "x.app_topics") + " AND (x.app_name IS NOT NULL OR x.bundle_id IS NOT NULL))",
+			"(x.window_title IS NOT NULL AND " + r.topics.condition("x.title_level", "x.title_topics") + ")"
+	}
+	return blockPendingSQL,
+		"(x.app_level IS NULL AND (x.app_basis IS NULL OR x.app_basis != 'user') AND (x.app_name IS NOT NULL OR x.bundle_id IS NOT NULL))",
+		"(x.window_title IS NOT NULL AND x.title_level IS NULL AND (x.title_basis IS NULL OR x.title_basis != 'user'))"
 }
 
 // RestrictToObservations：只取这些感知数据（的文字与辅助功能内容）里出现的块——下游检索命中的那几条。
@@ -180,15 +200,16 @@ func (s *Store) PrivacyClassificationWindow(
 		if vis.kind != visibleEverything && vis.kind != visibleEngine {
 			return domain.AccessDenied(principal, "privacy_classification")
 		}
-		var appName, bundleID, title, appBasis, titleBasis, observationID sql.NullString
-		var appLevel, titleLevel sql.NullInt64
-		var inWindow bool
+		blockPending, appPending, titlePending := restrict.pendingSQL()
+		var appName, bundleID, title, observationID sql.NullString
+		var titleLevel sql.NullInt64
+		var needsApp, needsTitle, inWindow bool
 		err = tx.QueryRow(
-			`SELECT x.app_name, x.bundle_id, x.window_title, x.app_level, x.app_basis, x.title_level, x.title_basis,
+			`SELECT x.app_name, x.bundle_id, x.window_title, x.title_level, `+appPending+`, `+titlePending+`,
 			        (SELECT o.id FROM observation o WHERE o.context_id = x.id ORDER BY o.wall_time DESC LIMIT 1) AS observation_id,
 			        EXISTS (SELECT 1 FROM observation o WHERE o.context_id = x.id AND o.scope = 'window') AS in_window
 			 FROM context x WHERE x.id = ?`, contextID,
-		).Scan(&appName, &bundleID, &title, &appLevel, &appBasis, &titleLevel, &titleBasis, &observationID, &inWindow)
+		).Scan(&appName, &bundleID, &title, &titleLevel, &needsApp, &needsTitle, &observationID, &inWindow)
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil
 		}
@@ -198,12 +219,10 @@ func (s *Store) PrivacyClassificationWindow(
 		if !observationID.Valid {
 			return nil
 		}
-		needsApp := !appLevel.Valid && appBasis.String != "user" && (appName.Valid || bundleID.Valid)
-		needsTitle := title.Valid && !titleLevel.Valid && titleBasis.String != "user"
 		// 只取某些感知数据里出现过的块（检索命中、被读取的那几条），或指定的块（概览里给出的摘录）。
 		scopeSQL, scopeArgs := restrict.blockCondition()
 		pendingIDs, covers, err := distinctPendingBlocks(tx,
-			"b.context_id = ? AND "+blockPendingSQL+" AND "+scopeSQL, append([]any{contextID}, scopeArgs...))
+			"b.context_id = ? AND "+blockPending+" AND "+scopeSQL, append([]any{contextID}, scopeArgs...))
 		if err != nil {
 			return err
 		}
@@ -233,10 +252,13 @@ func (s *Store) PrivacyClassificationWindow(
 			contextBlocks, err := classificationBlocks(tx,
 				`SELECT b.id, b.kind, b.text FROM block b
 				 WHERE b.context_id = ? AND b.privacy_level BETWEEN 0 AND 3
-				 ORDER BY ABS(b.id - ?) LIMIT ?`, false, contextID, anchor, maxContextBlocks)
+				 ORDER BY ABS(b.id - ?) LIMIT ?`, false, contextID, anchor, maxContextBlocks+len(pending))
 			if err != nil {
 				return err
 			}
+			// 判定类别时，待判定的块自己也有等级，不重复列出。
+			contextBlocks = slices.DeleteFunc(contextBlocks, func(b PrivacyClassificationBlock) bool { return slices.Contains(pendingIDs, b.ID) })
+			contextBlocks = contextBlocks[:min(len(contextBlocks), maxContextBlocks)]
 			blocks = append(blocks, contextBlocks...)
 		}
 		sort.SliceStable(blocks, func(i, j int) bool { return blocks[i].ID < blocks[j].ID })
@@ -574,28 +596,44 @@ func (s *Store) UnclassifiedContextIDsForBlocks(ctx context.Context, blockIDs []
 		"o.context_id IN (SELECT context_id FROM block WHERE id IN ("+placeholders(len(blockIDs))+"))", anySlice(blockIDs), RestrictToBlocks(blockIDs))
 }
 
+// ContextIDsMissingTopics 返回这个范围里（RestrictToObservations 或 RestrictToBlocks，加 MissingTopics）还有内容没有判定类别的上下文。
+func (s *Store) ContextIDsMissingTopics(ctx context.Context, restriction PrivacyBlockRestriction) ([]int64, error) {
+	switch {
+	case !restriction.topics.Any():
+		return nil, nil
+	case len(restriction.observations) > 0:
+		return s.unclassifiedContextIDs(ctx, "o.id IN ("+placeholders(len(restriction.observations))+")", anySlice(restriction.observations), restriction)
+	case len(restriction.blocks) > 0:
+		return s.unclassifiedContextIDs(ctx, "o.context_id IN (SELECT context_id FROM block WHERE id IN ("+placeholders(len(restriction.blocks))+"))",
+			anySlice(restriction.blocks), restriction)
+	default:
+		return nil, nil
+	}
+}
+
 func (s *Store) unclassifiedContextIDs(ctx context.Context, observationFilter string, args []any, restriction PrivacyBlockRestriction) ([]int64, error) {
 	blockScope, blockArgs := restriction.blockCondition()
+	blockPending, appPending, titlePending := restriction.pendingSQL()
 	var out []int64
 	err := s.read(ctx, func(tx *sql.Tx) error {
 		var err error
 		out, err = queryInt64s(tx,
 			`SELECT x.id FROM context x
 			 WHERE x.id IN (SELECT o.context_id FROM observation o WHERE `+observationFilter+`)
-			   AND (((x.app_level IS NULL AND (x.app_basis IS NULL OR x.app_basis != 'user') AND (x.app_name IS NOT NULL OR x.bundle_id IS NOT NULL))
-			         OR (x.window_title IS NOT NULL AND x.title_level IS NULL AND (x.title_basis IS NULL OR x.title_basis != 'user')))
-			        OR EXISTS (SELECT 1 FROM block b WHERE b.context_id = x.id AND `+blockPendingSQL+` AND `+blockScope+`))
+			   AND (`+appPending+` OR `+titlePending+`
+			        OR EXISTS (SELECT 1 FROM block b WHERE b.context_id = x.id AND `+blockPending+` AND `+blockScope+`))
 			 ORDER BY x.id`, append(append([]any{}, args...), blockArgs...)...)
 		return err
 	})
 	return out, err
 }
 
-// PendingBlocksMatching 返回这些感知数据里**命中关键词**、还没有等级的块的标识（按用户本人的视角，只给按需分类用）。
+// PendingBlocksMatching 返回这些感知数据里**命中关键词**、要先分类 reader 才可能读到的块的标识：还没有等级的，
+// 以及有等级、但要先判定类别的（按用户本人的视角，只给按需分类用）。
 //
 // 下游检索要求关键词命中一个它看得见的块，所以检索前先把这些块分好，结果才能交付。任意一个短语命中即可。
 // neighbors 另外带上同一份内容里与命中的块标识相差不超过这么多的块。最多 limit 个，按块的标识排序。
-func (s *Store) PendingBlocksMatching(ctx context.Context, keywords string, observationIDs []string, neighbors, limit int) ([]int64, error) {
+func (s *Store) PendingBlocksMatching(ctx context.Context, reader domain.Principal, keywords string, observationIDs []string, neighbors, limit int) ([]int64, error) {
 	if len(observationIDs) == 0 || limit <= 0 {
 		return nil, nil
 	}
@@ -603,14 +641,22 @@ func (s *Store) PendingBlocksMatching(ctx context.Context, keywords string, obse
 	if len(phrases) == 0 {
 		return nil, nil
 	}
+	need, err := s.TopicNeed(ctx, reader, domain.ScopeObservation)
+	if err != nil {
+		return nil, err
+	}
+	pending := blockPendingSQL
+	if need.Any() {
+		pending = "(" + blockPendingSQL + " OR " + need.condition("b.privacy_level", "b.topics") + ")"
+	}
 	args := anySlice(observationIDs)
 	args = append(args, matchExpression(phrases, MatchAny), max(0, neighbors), limit)
 	var out []int64
-	err := s.read(ctx, func(tx *sql.Tx) error {
+	err = s.read(ctx, func(tx *sql.Tx) error {
 		var err error
 		out, err = queryInt64s(tx,
 			`WITH candidate AS (
-			     SELECT DISTINCT cb.content_id, b.id, b.privacy_level, b.privacy_basis FROM observation o
+			     SELECT DISTINCT cb.content_id, b.id, b.privacy_level, b.privacy_basis, b.topics FROM observation o
 			     JOIN content_block cb ON cb.content_id IN (o.text_content_id, o.ax_content_id)
 			     JOIN block b ON b.id = cb.block_id AND b.context_id = o.context_id
 			     WHERE o.id IN (`+placeholders(len(observationIDs))+`)
@@ -618,7 +664,7 @@ func (s *Store) PendingBlocksMatching(ctx context.Context, keywords string, obse
 			     SELECT content_id, id FROM candidate WHERE id IN (SELECT rowid FROM block_fts WHERE block_fts MATCH ?)
 			 )
 			 SELECT DISTINCT b.id FROM candidate b
-			 WHERE `+blockPendingSQL+`
+			 WHERE `+pending+`
 			   AND EXISTS (SELECT 1 FROM matched m WHERE m.content_id = b.content_id AND ABS(m.id - b.id) <= ?)
 			 ORDER BY b.id LIMIT ?`, args...)
 		return err

@@ -30,7 +30,7 @@ func overviewSourceForTest(t *testing.T, s *Store, principal domain.Principal, f
 		if err != nil {
 			return err
 		}
-		src.UnclassifiedVisible = vis.allows(sql.NullInt64{})
+		src.UnclassifiedVisible = vis.allows(sql.NullInt64{}, sql.NullInt64{})
 		var previous string
 		err = eachRow(tx, `
 			SELECT c.id, c.wall_time, c.idle_seconds, c.skip_reason, o.id, o.context_id, o.text_content_id, o.scope, o.is_focused
@@ -86,7 +86,7 @@ func overviewSourceForTest(t *testing.T, s *Store, principal domain.Principal, f
 				if err := rows.Scan(&row.ID, &app, &bundle, &title, &appLevel, &titleLevel); err != nil {
 					return err
 				}
-				row.AppVisible, row.TitleVisible = vis.allows(appLevel), vis.allows(titleLevel)
+				row.AppVisible, row.TitleVisible = vis.allows(appLevel, sql.NullInt64{}), vis.allows(titleLevel, sql.NullInt64{})
 				if row.AppVisible {
 					row.AppName, row.BundleID = stringPointer(app), stringPointer(bundle)
 				}
@@ -105,7 +105,7 @@ func overviewSourceForTest(t *testing.T, s *Store, principal domain.Principal, f
 			if err := rows.Scan(&row.ID, &row.Text, &level); err != nil {
 				return err
 			}
-			if vis.allows(level) {
+			if vis.allows(level, sql.NullInt64{}) {
 				src.Blocks = append(src.Blocks, row)
 			}
 			return nil

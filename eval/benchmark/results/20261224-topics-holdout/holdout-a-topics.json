@@ -1,0 +1,5190 @@
+{
+ "model": "claude-code:sonnet",
+ "startedAt": "2026-12-23T16:38:17.388102Z",
+ "results": [
+  {
+   "item": "A001",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "social",
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A002",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A003",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "social",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A004",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "social",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A005",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A006",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work",
+    "social",
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A007",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A008",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "social",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A009",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A010",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A011",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A012",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "health",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A013",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "A014",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "health",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A015",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A016",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A017",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "A018",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "social",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A019",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "goals",
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A020",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "general",
+    "goals",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A021",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "general",
+    "goals"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A022",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "goals",
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A023",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work",
+    "goals"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A024",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A025",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A026",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "general",
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A027",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "A028",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A029",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A030",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "A031",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "goals",
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A032",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A033",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A034",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A035",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A036",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A037",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A038",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A039",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A040",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "general",
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A041",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "A042",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "A043",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "A044",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "A045",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "A046",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A047",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "general",
+    "social",
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A048",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "health",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A049",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "A050",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A051",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A052",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A053",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A054",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "A055",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A056",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A057",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A058",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A059",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "A060",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A061",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A062",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "A063",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "social",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A064",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "social",
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A065",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A066",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "general",
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A067",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A068",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A069",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A070",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A071",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A072",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "social",
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A073",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A074",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A075",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A076",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "general",
+    "goals"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A077",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "health",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A078",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "A079",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A080",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work",
+    "social",
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A081",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "social",
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A082",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "social",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A083",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A084",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "A085",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A086",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A087",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A088",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "health",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A089",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A090",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A091",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "goals",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A092",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work",
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A093",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A094",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A095",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "A096",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A097",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A098",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A099",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A100",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A101",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A102",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A103",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A104",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "A105",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "social",
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A106",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A107",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "general",
+    "goals"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A108",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A109",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A110",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "A111",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "A112",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "A113",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "A114",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A115",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "general",
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A116",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A117",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A118",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A119",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A120",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A121",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A122",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A123",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A124",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "health",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A125",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "A126",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "goals"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A127",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "goals",
+    "social",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A128",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A129",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work",
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A130",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A131",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A132",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A133",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "social",
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A134",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "social",
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A135",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "social",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A136",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A137",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A138",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A139",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A140",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "A141",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A142",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "A143",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "health",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A144",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A145",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "general",
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A146",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "goals",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A147",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A148",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "A149",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "social",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A150",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "A151",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "A152",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "A153",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A154",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A155",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A156",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work",
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A157",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A158",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A159",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "A160",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "goals",
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A161",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A162",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "goals",
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A163",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A164",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "general",
+    "goals"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A165",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A166",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A167",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A168",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A169",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "A170",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "social",
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A171",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A172",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A173",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A001",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "social",
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A002",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A003",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "social",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A004",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "social",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A005",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A006",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work",
+    "social",
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A007",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A008",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "social",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A009",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A010",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A011",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A012",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "health",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A013",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "A014",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "health",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A015",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A016",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A017",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "A018",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "social",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A019",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "goals",
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A020",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "general",
+    "goals",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A021",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "general",
+    "goals"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A022",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "goals",
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A023",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work",
+    "goals"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A024",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A025",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A026",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "general",
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A027",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "A028",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A029",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A030",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "A031",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "goals",
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A032",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A033",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A034",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A035",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A036",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A037",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A038",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A039",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A040",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "general",
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A041",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "A042",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "A043",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "A044",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "A045",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "A046",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A047",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "social",
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A048",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "health",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A049",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "A050",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A051",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work",
+    "goals"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A052",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A053",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A054",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "A055",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A056",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A057",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "goals",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A058",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A059",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "A060",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A061",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A062",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "A063",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "social",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A064",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "social",
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A065",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A066",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "general",
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A067",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A068",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A069",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A070",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "general",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A071",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A072",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "social",
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A073",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A074",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A075",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A076",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "general",
+    "goals"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A077",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "health",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A078",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A079",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A080",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work",
+    "social",
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A081",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "social",
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A082",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "social",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A083",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A084",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A085",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A086",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A087",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "A088",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "health",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A089",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A090",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A091",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A092",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work",
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A093",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A094",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A095",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "A096",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A097",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A098",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A099",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A100",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A101",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A102",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A103",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A104",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "A105",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "social",
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A106",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A107",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "general",
+    "goals"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A108",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "A109",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A110",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "A111",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "A112",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "A113",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "A114",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A115",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "general",
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A116",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A117",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A118",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A119",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A120",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A121",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A122",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A123",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A124",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "health",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A125",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "A126",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "goals"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A127",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "goals",
+    "social",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A128",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A129",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A130",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A131",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A132",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A133",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "social",
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A134",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "social",
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A135",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "social",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A136",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A137",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A138",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A139",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A140",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "A141",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A142",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "health",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A143",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A144",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "A145",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A146",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "goals",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A147",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A148",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "A149",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "goals",
+    "social",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A150",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "A151",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "A152",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "A153",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A154",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A155",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A156",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work",
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A157",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A158",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A159",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "A160",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "goals",
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A161",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A162",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "goals",
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A163",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A164",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "goals"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A165",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A166",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A167",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A168",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A169",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "A170",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "social",
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A171",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A172",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A173",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A001",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "social",
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A002",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A003",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "social",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A004",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "social",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A005",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A006",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work",
+    "social",
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A007",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A008",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "social",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A009",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A010",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A011",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A012",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "health",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A013",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "A014",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "health",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A015",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A016",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A017",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "A018",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "social",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A019",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "goals",
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A020",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "general",
+    "goals",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A021",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "goals"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A022",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "goals",
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A023",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work",
+    "goals"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A024",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A025",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A026",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "general",
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A027",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "A028",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A029",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A030",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "A031",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "goals",
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A032",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A033",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A034",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A035",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A036",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A037",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A038",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A039",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A040",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "general",
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A041",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "A042",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "A043",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "A044",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "A045",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "A046",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A047",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "general",
+    "social",
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A048",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "health",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A049",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "A050",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A051",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A052",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A053",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A054",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "A055",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A056",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A057",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A058",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A059",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "A060",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A061",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A062",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A063",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "social",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A064",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "social",
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A065",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A066",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "general",
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A067",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A068",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A069",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A070",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A071",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A072",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "social",
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A073",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A074",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A075",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A076",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "general",
+    "goals"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A077",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "health",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A078",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "A079",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A080",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work",
+    "social",
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A081",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "social",
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A082",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "social",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A083",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A084",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A085",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A086",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A087",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "A088",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "health",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A089",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A090",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A091",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "general",
+    "goals",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A092",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work",
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A093",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A094",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A095",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "A096",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A097",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A098",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A099",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A100",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A101",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A102",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A103",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "general",
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A104",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "A105",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "social",
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A106",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A107",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "general",
+    "goals"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A108",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A109",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A110",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "A111",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "A112",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "A113",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "A114",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A115",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "general",
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A116",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A117",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A118",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A119",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A120",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A121",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A122",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A123",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A124",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "health",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A125",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "A126",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "goals"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A127",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "goals",
+    "social",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A128",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A129",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work",
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A130",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A131",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work",
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A132",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A133",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "social",
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A134",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "social",
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A135",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "social",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A136",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A137",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A138",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A139",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A140",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "A141",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A142",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "health",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A143",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A144",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "A145",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A146",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "goals",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A147",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A148",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "A149",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "goals",
+    "social",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A150",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "A151",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "A152",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "A153",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A154",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A155",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A156",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work",
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A157",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A158",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A159",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "A160",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "goals",
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A161",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A162",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "goals",
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A163",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A164",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "general",
+    "goals"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A165",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A166",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A167",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A168",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A169",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "A170",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "social",
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A171",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A172",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "A173",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  }
+ ],
+ "usage": {
+  "topics": {
+   "calls": 123,
+   "failed": 0,
+   "badTopics": 0,
+   "inputTokens": 217380,
+   "outputTokens": 14870,
+   "seconds": 365.2234867939999
+  }
+ }
+}

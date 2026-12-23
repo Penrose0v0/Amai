@@ -74,6 +74,8 @@ func TestForward_StdioEndToEnd(t *testing.T) {
 	s := openTestStore(t)
 	seedObservation(t, s)
 	f := newFixture(t, s, fixtureOptions{})
+	judge(t, s, domain.TopicsOf("goals"))
+	f.grant(desktop, domain.ScopeMemory("goals"), domain.Personal)
 	f.grant(desktop, domain.ScopeObservation, domain.Personal)
 	tokenFile := writeTokenFile(t, f.issue(desktop))
 
@@ -195,7 +197,10 @@ func TestForward_OverUnixSocket(t *testing.T) {
 
 	token, _, err := s.IssueMCPToken(ctxBg, desktop, base)
 	noError(t, err)
-	noError(t, s.SetGrant(ctxBg, domain.External("mcp:"+desktop), domain.ScopeObservation, domain.Personal, store.GrantOptions{}, base))
+	judge(t, s, domain.TopicsOf("goals"))
+	for _, scope := range []domain.AccessScope{domain.ScopeObservation, domain.ScopeMemory("goals")} {
+		noError(t, s.SetGrant(ctxBg, domain.External("mcp:"+desktop), scope, domain.Personal, store.GrantOptions{}, base))
+	}
 	session, stderr, err := connectStdio(t, "", "--url", "unix:"+socket, "--token-file", writeTokenFile(t, token))
 	if err != nil {
 		t.Fatalf("connect: %v; %s", err, stderr)

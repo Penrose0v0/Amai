@@ -159,8 +159,13 @@ type ActivityRecord struct {
 	UserEditedAt *time.Time
 	PrivacyLevel *domain.PrivacyLevel
 	PrivacyBasis *domain.PrivacyBasis
-	CreatedAt    time.Time
-	UpdatedAt    time.Time
+	// Topics：涉及的类别，nil 是还没有判定；TopicsByUser：由用户设定。
+	Topics       *domain.Topics
+	TopicsByUser bool
+	// Partial：这个主体读不到其中一些句子，Summary 只有读得到的。只供 Hub 内部使用，不向客户端说明。
+	Partial   bool
+	CreatedAt time.Time
+	UpdatedAt time.Time
 }
 
 // MARK: 长期记忆
@@ -346,8 +351,10 @@ type NoteRecord struct {
 	Origin       string
 	PrivacyLevel *domain.PrivacyLevel
 	PrivacyBasis *domain.PrivacyBasis
-	CreatedAt    time.Time
-	UpdatedAt    time.Time
+	// Topics：每天的笔记涉及的类别，nil 是还没有判定；分区笔记不判定。
+	Topics    *domain.Topics
+	CreatedAt time.Time
+	UpdatedAt time.Time
 }
 
 // IsDayDigest：这条笔记是某一天的日终摘要，不是用户手写的内容。只凭主数据库里的 scope 与 origin 判断。

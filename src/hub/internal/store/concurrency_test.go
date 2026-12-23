@@ -12,7 +12,7 @@ import (
 func TestConcurrency_WritersAndReadersShareTheStoreSafely(t *testing.T) {
 	s := openStore(t)
 	registerPhone(t, s)
-	grant(t, s, cloud, domain.ScopeObservation, domain.Personal, GrantOptions{})
+	grantFully(t, s, cloud, domain.ScopeObservation, domain.Personal, GrantOptions{})
 	const writers, perWriter = 4, 25
 	var wg sync.WaitGroup
 	errs := make(chan error, writers*perWriter*2+64)

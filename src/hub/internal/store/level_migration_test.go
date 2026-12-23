@@ -38,6 +38,9 @@ func legacyDatabase(t *testing.T, populate func(s *Store), levels func(db *sql.D
 		"ALTER TABLE block DROP COLUMN own_level", "ALTER TABLE block DROP COLUMN own_basis",
 		"ALTER TABLE block DROP COLUMN text_key", "ALTER TABLE block DROP COLUMN same_group",
 		"ALTER TABLE link DROP COLUMN located", "ALTER TABLE person DROP COLUMN privacy_stale",
+		"ALTER TABLE block DROP COLUMN own_topics", "ALTER TABLE block DROP COLUMN topics",
+		"ALTER TABLE context DROP COLUMN app_topics", "ALTER TABLE context DROP COLUMN title_topics", "ALTER TABLE note DROP COLUMN topics",
+		"ALTER TABLE activity DROP COLUMN topics", "ALTER TABLE activity DROP COLUMN topic_parts", "ALTER TABLE activity DROP COLUMN evidence_topics",
 		"DELETE FROM host_migration WHERE version = 6",
 	} {
 		_, err := db.Exec(statement)

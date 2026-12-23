@@ -72,6 +72,7 @@ func hiddenItemsLeaveEveryResponseUnchanged(t *testing.T, s *store.Store, option
 	writeObservation(t, s, "obs-open", 0, l1, []store.BlockWrite{block("shared openline", l1)}, nil)
 	activity := writeActivity(t, s, 0, "Entry", "shared openact", fixed(domain.Personal), store.KeyLink(store.ObservationTarget("obs-open")))
 	memory := writeMemory(t, s, "work", "shared openmem", fixed(domain.Personal), store.KeyLink(store.ActivityTarget(activity)))
+	judge(t, s, domain.TopicsOf("work"))
 	f := newFixture(t, s, options)
 	for _, scope := range []domain.AccessScope{domain.ScopeMemory("work"), domain.ScopeMemory("goals"), domain.ScopeActivity, domain.ScopeObservation} {
 		f.grant("agent", scope, domain.Personal)
@@ -138,7 +139,7 @@ func TestDisclosure_HiddenBlocksLeaveNoGap(t *testing.T) {
 		}
 		writeObservation(t, s, "obs-1", 0, l1, blocks, ax)
 		f := newFixture(t, s, fixtureOptions{})
-		f.grant("agent", domain.ScopeObservation, domain.Personal)
+		f.open("agent", domain.ScopeObservation, domain.Personal)
 		client := f.client("agent")
 		search := call(t, client, "search_observations", map[string]any{"query": "open"})
 		detail := call(t, client, "get_observation", map[string]any{"id": "obs-1"})
@@ -167,7 +168,7 @@ func TestDisclosure_BlockIdentifiersAreOpaqueAndStable(t *testing.T) {
 	f := newFixture(t, s, fixtureOptions{})
 	read := func(name string) map[string]string {
 		f.grant(name, domain.ScopeMemory("work"), domain.Personal)
-		f.grant(name, domain.ScopeObservation, domain.Personal)
+		f.open(name, domain.ScopeObservation, domain.Personal)
 		client := f.client(name)
 		var detail struct{ Blocks []struct{ ID, Text string } }
 		noError(t, json.Unmarshal([]byte(call(t, client, "get_observation", map[string]any{"id": "obs-1"}).text), &detail))
@@ -209,6 +210,7 @@ func TestDisclosure_NoticesAreTheSameInEveryTool(t *testing.T) {
 	activity := writeActivity(t, s, 0, "Entry", "openwordx", fixed(domain.Personal))
 	memory := writeMemory(t, s, "work", "openwordx", fixed(domain.Personal))
 	writeMemory(t, s, "health", "closedwordx", fixed(domain.Shareable))
+	judge(t, s, domain.TopicsOf("work"))
 	f := newFixture(t, s, fixtureOptions{})
 	for _, scope := range []domain.AccessScope{domain.ScopeMemory("work"), domain.ScopeMemory("social"), domain.ScopeActivity, domain.ScopeObservation} {
 		f.grant("agent", scope, domain.Personal)
@@ -244,7 +246,7 @@ func TestDisclosure_ObservationPrefixesAreNotAccepted(t *testing.T) {
 	id := "ABCDEF01-0000-4000-8000-000000000001"
 	writeObservation(t, s, id, 0, l1, []store.BlockWrite{block("openwordx", l1)}, nil)
 	f := newFixture(t, s, fixtureOptions{})
-	f.grant("agent", domain.ScopeObservation, domain.Personal)
+	f.open("agent", domain.ScopeObservation, domain.Personal)
 	client := f.client("agent")
 	expect(t, !call(t, client, "get_observation", map[string]any{"id": id}).isError, "the full id")
 	prefix := call(t, client, "get_observation", map[string]any{"id": id[:8]})
@@ -287,7 +289,7 @@ func TestDisclosure_HiddenChangesDoNotSplitMergedResults(t *testing.T) {
 		noError(t, err)
 	}
 	f := newFixture(t, s, fixtureOptions{})
-	f.grant("agent", domain.ScopeObservation, domain.Personal)
+	f.open("agent", domain.ScopeObservation, domain.Personal)
 	var parsed struct{ Results []struct{ Count int } }
 	noError(t, json.Unmarshal([]byte(call(t, f.client("agent"), "search_observations", map[string]any{"query": "openwordx"}).text), &parsed))
 	expect(t, len(parsed.Results) == 1 && parsed.Results[0].Count == 2, "merged results: %+v", parsed.Results)

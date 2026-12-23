@@ -1,27 +1,77 @@
 package privacy
 
 import (
+	"context"
 	"strconv"
 	"strings"
 
 	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/llm"
 	"github.com/Penrose0v0/Amai/src/hub/internal/toolloop"
 )
 
-// 类别判定（ADR-0024 决定一）：每个条目涉及哪些类别。**还没有接入生产**：两种做法——与等级同一次调用（ModeJoint）、
-// 单独一次调用（ModeTopics）——在 2026-12-24 的评测里都没有达到"明确的健康、财务、社交用例 0 漏标"的门槛
-// （docs/permission-categories-design.md §8），这里只供 live_topics_test.go 使用。
+// 类别判定（ADR-0024 决定一）：每个条目涉及哪些类别。等级仍由 ModeDirect 单独判定，标准与提示词不变。
 //
-// ModeJoint：等级的定义一字不改，等级数组先输出：模型给等级时还没有写下任何类别。两个数组分别校验——等级合格而类别不合格时
-// 只用等级，类别保持未判定（按涉及全部类别处理，偏严），不让新增的内容拖累等级。
+// 单独一次调用总会漏掉一两个明确的健康、财务或社交条目（2026-12-24 的评测，docs/permission-categories-design.md §8）；
+// 两种问法——每个条目列出类别（ModeTopics）、每个类别逐条过一遍（ModeChecklist）——漏的条目不同，取并集之后在开发集与两份
+// 独立编写的验证集上都没有漏掉明确的条目。所以生产路径总是两次都做；任何一次失败，这一批保持未判定（按涉及全部类别处理，偏严）。
 
-// jointTask 接在等级的标准（StandardDefinitions）之后，引出类别的定义。
-var jointTask = []string{
-	"",
-	"Second task: topics. After rating every item, say which topics of the user's life each item discloses something about. Topics decide which part of the user's data a tool may read, so a missed topic leaks information. The topics never change the level.",
+// TopicClassifier 是生产环境的类别分类器：两种问法同时进行，结果取并集。
+type TopicClassifier struct {
+	listed, checked *OrderedClassifier
 }
 
-// topicsTask 是只判类别时的开头。
+// NewTopicClassifier 用默认参数创建。
+func NewTopicClassifier(model llm.Model) *TopicClassifier {
+	return &TopicClassifier{listed: NewOrderedClassifier(model, ModeTopics), checked: NewOrderedClassifier(model, ModeChecklist)}
+}
+
+// Identifier 只写进事件记录：类别没有自己的依据字段。
+func (c *TopicClassifier) Identifier() string { return c.listed.Identifier() + "+checklist" }
+
+// Classify 实现 Classifier：Result 只有 Topics。
+func (c *TopicClassifier) Classify(ctx context.Context, batch Batch) (Result, error) {
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	type answer struct {
+		result Result
+		err    error
+	}
+	answers := make(chan answer, 2)
+	for _, classifier := range []*OrderedClassifier{c.listed, c.checked} {
+		go func() {
+			result, err := classifier.Classify(ctx, batch)
+			answers <- answer{result, err}
+		}()
+	}
+	first, second := <-answers, answer{}
+	if first.err != nil {
+		return Result{}, first.err
+	}
+	if second = <-answers; second.err != nil {
+		return Result{}, second.err
+	}
+	merged := newResult()
+	for target, topics := range first.result.Topics {
+		// 两次都答到的才算判定过。
+		if other, ok := second.result.Topics[target]; ok {
+			merged.Topics[target] = topics | other
+		}
+	}
+	merged.Usage = &llm.Usage{}
+	for _, used := range []*llm.Usage{first.result.Usage, second.result.Usage} {
+		if used != nil {
+			merged.Usage.InputTokens += used.InputTokens
+			merged.Usage.OutputTokens += used.OutputTokens
+			merged.Usage.CachedInputTokens += used.CachedInputTokens
+		}
+	}
+	return merged, nil
+}
+
+var _ Classifier = (*TopicClassifier)(nil)
+
+// topicsTask 是系统提示的开头。
 var topicsTask = []string{
 	"You read text captured from the user's own computer screen and say which topics of the user's life each item discloses something about.",
 	"Topics decide which part of the user's data a downstream AI agent (a third-party tool the user connects) may read, so a missed topic leaks information.",
@@ -30,7 +80,7 @@ var topicsTask = []string{
 	"Topics:",
 }
 
-// topicDefinitions 是类别的定义与判断规则，两种做法共用。
+// topicDefinitions 是类别的定义与判断规则，两种问法共用。
 var topicDefinitions = []string{
 	"- work: work, study and research, by the user or people around them: projects, code, documents, meetings, deadlines, work plans, messages about work, HR and job applications; also the budgets, prices and contracts of a company or project.",
 	"- goals: the user's personal goals, plans to change something in their life, and decisions about them (learning a language, saving for a house, running a marathon, moving to another city). A task or plan at work is work, not goals.",
@@ -46,31 +96,10 @@ var topicDefinitions = []string{
 	"- Read a short item in its window (\"12 km\" in a training log is health), but do not add topics that only appear in other items.",
 }
 
-// jointLastRule：判过等级之后才说得出的一条。
-const jointLastRule = "- An item rated 1 or higher always has at least one topic; use general if no other fits."
-
-// topicsLastRule 是只判类别时对应的一条。
+// topicsLastRule：模型仍然没有给出类别的，由存储层兜底（L1 及以上没有类别的算 general）。
 const topicsLastRule = "- An item that says something about the user or a specific person always has at least one topic; use general if no other fits."
 
-// jointOutputRules 是两个数组的输出说明。
-func jointOutputRules() []string {
-	return []string{
-		"",
-		"Output exactly one JSON object and nothing else: {\"levels\":[...],\"topics\":[...]}. Do not explain your answers; the reply starts with { and ends with }.",
-		"levels has one integer (0–3) per numbered item, in the same order as the items: the first value is for item 1, the second for item 2, and so on. Write the whole levels array first.",
-		"topics has one string per numbered item, in the same order: the topic names separated by commas (for example \"work\" or \"social,finance\"), or \"none\".",
-		"The length of each array must equal the number of numbered items. Do not include the numbers themselves, and give nothing for context lines.",
-	}
-}
-
-// JointSystemPrompt 是等级与类别一起判定的系统提示。
-func JointSystemPrompt() string {
-	lines := append(StandardDefinitions(), jointTask...)
-	lines = append(append(lines, topicDefinitions...), jointLastRule)
-	return strings.Join(append(lines, jointOutputRules()...), "\n")
-}
-
-// TopicsSystemPrompt 是只判类别的系统提示。
+// TopicsSystemPrompt 让模型列出每个条目的类别。
 func TopicsSystemPrompt() string {
 	lines := append(append([]string{}, topicsTask...), topicDefinitions...)
 	return strings.Join(append(lines, topicsLastRule, "",
@@ -127,21 +156,52 @@ func parseTopics(text string) (domain.Topics, bool) {
 	return out, none != (out != 0)
 }
 
-// settledTopics 是代码的兜底：L1 及以上一定涉及某个人，模型却说不涉及时记为综合。
-// 否则"没有类别"会成为绕过类别授权的口子。
-func settledTopics(topics domain.Topics, level domain.PrivacyLevel) domain.Topics {
-	if topics == 0 && level > domain.Shareable {
-		return domain.TopicGeneral
-	}
-	return topics
-}
-
-func jointRequest(count int) string {
-	n := strconv.Itoa(count)
-	return "Answer for every numbered item from 1 to " + n + ", including the app and title items: {\"levels\":[" + n + " integers],\"topics\":[" + n + " strings]} and nothing else."
-}
-
 func topicsRequest(count int) string {
 	n := strconv.Itoa(count)
 	return "Answer for every numbered item from 1 to " + n + ", including the app and title items: {\"topics\":[" + n + " strings]} and nothing else."
+}
+
+// ChecklistSystemPrompt 是逐个类别过一遍的系统提示：定义与 TopicsSystemPrompt 相同，输出是每个类别一个 0/1 数组。
+// 漏标多半是没有想到某个类别；每个类别都要对每个条目答一次，漏的条目与直接列类别时不同。
+func ChecklistSystemPrompt() string {
+	lines := append(append([]string{}, topicsTask...), topicDefinitions...)
+	return strings.Join(append(lines, topicsLastRule, "",
+		"Go through the topics one at a time. For each topic, check every numbered item: 1 if the item discloses something about that topic, 0 if not. When in doubt about health, finance or social, answer 1.",
+		"Output exactly one JSON object and nothing else, with one array per topic: {\"health\":[...],\"finance\":[...],\"social\":[...],\"goals\":[...],\"work\":[...],\"general\":[...]}. Do not explain your answers; the reply starts with { and ends with }.",
+		"Each array has one integer (0 or 1) per numbered item, in the same order as the items. The length of each array must equal the number of numbered items. Give nothing for context lines.",
+	), "\n")
+}
+
+func checklistRequest(count int) string {
+	n := strconv.Itoa(count)
+	return "Answer for every numbered item from 1 to " + n + ", including the app and title items: six arrays of " + n + " integers (0 or 1) each, and nothing else."
+}
+
+// ParseChecklist 解析逐类别的 0/1 数组。缺一个类别、长度不等于条目数、有别的值时整个作废。
+func ParseChecklist(output string, count int) ([]domain.Topics, error) {
+	members, _, err := leadingObject(output)
+	if err != nil {
+		return nil, err
+	}
+	result := make([]domain.Topics, count)
+	for _, name := range domain.MemoryCategories {
+		topic, _ := domain.TopicOf(name)
+		array, ok := members[name].ArrayValue()
+		if !ok {
+			return nil, ErrUnparseable
+		}
+		if len(array) != count {
+			return nil, ErrLengthMismatch
+		}
+		for i, value := range array {
+			answer, ok := integerValue(value)
+			if !ok || answer < 0 || answer > 1 {
+				return nil, ErrInvalidValue
+			}
+			if answer == 1 {
+				result[i] |= topic
+			}
+		}
+	}
+	return result, nil
 }

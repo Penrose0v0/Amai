@@ -244,7 +244,7 @@ func TestExpiry_ExpiredUnclassifiedEvidenceChangesNothing(t *testing.T) {
 	equal(t, "declared after expiry", levelOfActivity(t, s, declared), 1)
 	equal(t, "undeclared after expiry", levelOfActivity(t, s, undeclared), -1)
 	// 可见范围也照旧：有等级的那条按授权开放给下游 Agent，没有等级的那条只有引擎与用户读得到。
-	noError(t, s.SetGrant(ctxBg, downstream, domain.ScopeActivity, domain.Personal, GrantOptions{}, at(0)))
+	grantFully(t, s, downstream, domain.ScopeActivity, domain.Personal, GrantOptions{})
 	dlPresent(t, "declared for downstream", dlActivity(t, s, downstream, declared), true)
 	dlPresent(t, "undeclared for downstream", dlActivity(t, s, downstream, undeclared), false)
 	dlPresent(t, "undeclared for the local engine", dlActivity(t, s, local, undeclared), true)

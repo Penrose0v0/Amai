@@ -218,7 +218,7 @@ func TestDevicesSyncMigration_AddsTablesAndColumnsWithoutTouchingExistingOnes(t 
 		if !ok {
 			t.Fatalf("baseline object %s is gone", name)
 		}
-		if slices.Contains([]string{"capture", "observation", "block", "link", "person"}, name) {
+		if slices.Contains([]string{"capture", "observation", "block", "link", "person", "context", "note", "activity"}, name) {
 			// 追加的列写在表级约束之前：原来的每一行都还在。
 			for _, line := range strings.Split(st.sql, "\n") {
 				if line = strings.TrimRight(strings.TrimSuffix(strings.TrimSuffix(line, " WITHOUT ROWID"), ")"), ","); !strings.Contains(got, line) {

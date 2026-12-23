@@ -584,7 +584,7 @@ func (s *Store) Memory(ctx context.Context, principal domain.Principal, id strin
 		if err != nil {
 			return err
 		}
-		if !vis.allows(row.level) {
+		if !vis.allows(row.level, sql.NullInt64{}) {
 			return nil
 		}
 		r := row.record()
@@ -634,7 +634,7 @@ func (s *Store) SearchMemories(ctx context.Context, principal domain.Principal, 
 			if !ok {
 				continue
 			}
-			levelSQL, levelArgs := vis.condition("m.privacy_level")
+			levelSQL, levelArgs := vis.condition("m.privacy_level", noTopics)
 			perCategory = append(perCategory, "(m.category = ? AND "+levelSQL+")")
 			args = append(args, category)
 			args = append(args, levelArgs...)

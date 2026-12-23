@@ -87,6 +87,15 @@ func (d *derivedStore) ApplyDerivedClassification(_ context.Context, levels map[
 	return written, nil
 }
 
+// 旧数据的替身没有类别：真正的行为由 topics_service_test.go 在主数据库上验证。
+func (d *derivedStore) DerivedMissingTopics(context.Context, domain.Principal, []DerivedTarget) ([]DerivedItem, error) {
+	return nil, nil
+}
+
+func (d *derivedStore) ApplyDerivedTopics(context.Context, DerivedItem, []domain.Topics) (bool, error) {
+	return false, errors.New("not expected")
+}
+
 var (
 	legacyMemory = DerivedTarget{Kind: DerivedMemory, ID: "m-1"}
 	legacyNote   = DerivedTarget{Kind: DerivedNote, ID: "n-1"}
@@ -114,7 +123,7 @@ func TestDerived_LegacyMemoriesAreClassifiedOnDemand(t *testing.T) {
 	derived := legacy()
 	fake := newFake(domain.Personal)
 	service := derivedService(t, derived, fake, "fake-cloud")
-	outcome := service.ClassifyDerived(background, []DerivedTarget{legacyMemory, legacyNote}, "downstream:search_memory", "external:mcp:x")
+	outcome := service.ClassifyDerived(background, []DerivedTarget{legacyMemory, legacyNote}, "downstream:search_memory", domain.External("mcp:x"))
 	// 记忆与笔记在不同的位置（分区 / 小节），各成一组、各一批。
 	if outcome.Outcome != OutcomeOK || outcome.Requested != 2 || outcome.Classified != 2 || outcome.Contexts != 2 || fake.calls() != 2 {
 		t.Fatalf("outcome = %+v, calls = %d", outcome, fake.calls())
@@ -127,7 +136,7 @@ func TestDerived_LegacyMemoriesAreClassifiedOnDemand(t *testing.T) {
 		t.Fatalf("basis = %q", derived.rows[legacyNote].basis)
 	}
 	// 已分类的不再分类。
-	again := service.ClassifyDerived(background, []DerivedTarget{legacyMemory, legacyNote}, "downstream:search_memory", "")
+	again := service.ClassifyDerived(background, []DerivedTarget{legacyMemory, legacyNote}, "downstream:search_memory", domain.Principal{})
 	if fake.calls() != 2 || again.Requested != 0 {
 		t.Fatalf("calls = %d, again = %+v", fake.calls(), again)
 	}
@@ -159,7 +168,7 @@ func TestDerived_ThePromptIsTheOrderedOne(t *testing.T) {
 		return llmtest.Turn{Events: llmtest.Say(scriptedReply(request))}
 	}, llmtest.WithIdentifier("local:test"))
 	service := derivedService(t, derived, NewOrderedClassifier(model, ModeDirect), "")
-	outcome := service.ClassifyDerived(background, []DerivedTarget{legacyMemory, {DerivedMemory, "m-2"}}, "downstream:search_memory", "")
+	outcome := service.ClassifyDerived(background, []DerivedTarget{legacyMemory, {DerivedMemory, "m-2"}}, "downstream:search_memory", domain.Principal{})
 	if outcome.Outcome != OutcomeOK || outcome.Contexts != 1 {
 		t.Fatalf("outcome = %+v", outcome)
 	}
@@ -187,7 +196,7 @@ func TestDerived_AFailedOrUnauthorizedClassificationKeepsLegacyMemoriesUnclassif
 	database := openStore(t)
 	service := NewService(database, derived, func(context.Context) Availability { return Available(unauthorizedFake, "fake-cloud") }, testOptions())
 	defer service.Close()
-	unauthorized := service.ClassifyDerived(background, []DerivedTarget{legacyMemory}, "downstream:t", "")
+	unauthorized := service.ClassifyDerived(background, []DerivedTarget{legacyMemory}, "downstream:t", domain.Principal{})
 	if unauthorized.Outcome != OutcomeUnauthorized || unauthorized.Remaining != 1 || unauthorizedFake.calls() != 0 {
 		t.Fatalf("unauthorized = %+v", unauthorized)
 	}
@@ -197,14 +206,14 @@ func TestDerived_AFailedOrUnauthorizedClassificationKeepsLegacyMemoriesUnclassif
 	broken.fails = true
 	failing := NewService(database, derived, func(context.Context) Availability { return Available(broken, "fake-cloud") }, testOptions())
 	defer failing.Close()
-	failed := failing.ClassifyDerived(background, []DerivedTarget{legacyMemory}, "downstream:t", "")
+	failed := failing.ClassifyDerived(background, []DerivedTarget{legacyMemory}, "downstream:t", domain.Principal{})
 	if failed.Outcome != OutcomeFailed || failed.Remaining != 1 || derived.level(legacyMemory) != -1 {
 		t.Fatalf("failed = %+v", failed)
 	}
 	// 没有分类器。
 	none := NewService(database, derived, func(context.Context) Availability { return Unavailable(ReasonNotConfigured) }, testOptions())
 	defer none.Close()
-	if unavailable := none.ClassifyDerived(background, []DerivedTarget{legacyMemory}, "downstream:t", ""); unavailable.Outcome != OutcomeUnavailable || unavailable.Remaining != 1 {
+	if unavailable := none.ClassifyDerived(background, []DerivedTarget{legacyMemory}, "downstream:t", domain.Principal{}); unavailable.Outcome != OutcomeUnavailable || unavailable.Remaining != 1 {
 		t.Fatalf("unavailable = %+v", unavailable)
 	}
 	// 三次请求各有一条记录：一次失败，两次没有调用。
@@ -223,7 +232,7 @@ func TestDerived_AFailedOrUnauthorizedClassificationKeepsLegacyMemoriesUnclassif
 	}
 	partial := NewService(database, half, func(context.Context) Availability { return Available(dropping, "") }, testOptions())
 	defer partial.Close()
-	if outcome := partial.ClassifyDerived(background, []DerivedTarget{legacyMemory, legacyNote}, "downstream:t", ""); outcome.Outcome != OutcomePartial ||
+	if outcome := partial.ClassifyDerived(background, []DerivedTarget{legacyMemory, legacyNote}, "downstream:t", domain.Principal{}); outcome.Outcome != OutcomePartial ||
 		outcome.Remaining != 1 || outcome.Classified != 1 || half.level(legacyMemory) != 2 || half.level(legacyNote) != -1 {
 		t.Fatalf("partial = %+v", outcome)
 	}
@@ -233,7 +242,7 @@ func TestDerived_AUserSetLevelIsNeverTouched(t *testing.T) {
 	derived := legacy()
 	derived.setUser(legacyMemory, domain.Shareable)
 	fake := newFake(domain.Sensitive)
-	outcome := derivedService(t, derived, fake, "fake-cloud").ClassifyDerived(background, []DerivedTarget{legacyMemory}, "downstream:t", "")
+	outcome := derivedService(t, derived, fake, "fake-cloud").ClassifyDerived(background, []DerivedTarget{legacyMemory}, "downstream:t", domain.Principal{})
 	if fake.calls() != 0 || outcome.Requested != 0 || derived.level(legacyMemory) != 0 {
 		t.Fatalf("calls = %d, outcome = %+v", fake.calls(), outcome)
 	}
@@ -251,7 +260,7 @@ func TestDerived_ConcurrentRequestsShareOneClassification(t *testing.T) {
 	wait.Add(1)
 	go func() {
 		defer wait.Done()
-		outcomes[0] = service.ClassifyDerived(background, []DerivedTarget{legacyMemory, legacyNote}, "downstream:search_memory", "")
+		outcomes[0] = service.ClassifyDerived(background, []DerivedTarget{legacyMemory, legacyNote}, "downstream:search_memory", domain.Principal{})
 	}()
 	time.Sleep(50 * time.Millisecond)
 	for i := 1; i < requests; i++ {
@@ -262,7 +271,7 @@ func TestDerived_ConcurrentRequestsShareOneClassification(t *testing.T) {
 			if i%2 == 0 {
 				targets = []DerivedTarget{legacyNote, legacyMemory}
 			}
-			outcomes[i] = service.ClassifyDerived(background, targets, "assistant:recall", "assistant")
+			outcomes[i] = service.ClassifyDerived(background, targets, "assistant:recall", domain.Assistant())
 		}()
 	}
 	wait.Wait()
@@ -286,16 +295,16 @@ func TestDerived_ConcurrentRequestsShareOneClassification(t *testing.T) {
 func TestDerived_WithoutADerivedStoreTheRequestFails(t *testing.T) {
 	fake := newFake(domain.Personal)
 	service := derivedService(t, nil, fake, "")
-	if outcome := service.ClassifyDerived(background, []DerivedTarget{legacyMemory}, "downstream:t", ""); outcome.Outcome != OutcomeFailed || fake.calls() != 0 {
+	if outcome := service.ClassifyDerived(background, []DerivedTarget{legacyMemory}, "downstream:t", domain.Principal{}); outcome.Outcome != OutcomeFailed || fake.calls() != 0 {
 		t.Fatalf("outcome = %+v", outcome)
 	}
-	if outcome := service.ClassifyDerived(background, nil, "downstream:t", ""); outcome.Outcome != OutcomeOK {
+	if outcome := service.ClassifyDerived(background, nil, "downstream:t", domain.Principal{}); outcome.Outcome != OutcomeOK {
 		t.Fatalf("empty = %+v", outcome)
 	}
 	// 存储出错：与没有未分类的条目一样，直接返回（与 Swift 的 `try?` 相同）。
 	broken := legacy()
 	broken.failing = true
-	if outcome := derivedService(t, broken, fake, "").ClassifyDerived(background, []DerivedTarget{legacyMemory}, "downstream:t", ""); outcome.Outcome != OutcomeOK || fake.calls() != 0 {
+	if outcome := derivedService(t, broken, fake, "").ClassifyDerived(background, []DerivedTarget{legacyMemory}, "downstream:t", domain.Principal{}); outcome.Outcome != OutcomeOK || fake.calls() != 0 {
 		t.Fatalf("outcome = %+v", outcome)
 	}
 	if (DerivedTarget{DerivedActivity, "a-1"}).Key() != "activity:a-1" || legacyMemory.Key() != "memory:m-1" || legacyNote.Key() != "note:n-1" {

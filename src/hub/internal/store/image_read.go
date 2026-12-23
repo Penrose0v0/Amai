@@ -83,20 +83,21 @@ func (s *Store) ObservationImage(
 			textContent, axContent   sql.NullInt64
 			title                    sql.NullString
 			appLevel, titleLevel     sql.NullInt64
+			appTopics, titleTopics   sql.NullInt64
 			layoutComplete           sql.NullBool
 			truncated                sql.NullBool
 			storedPath, storedFormat sql.NullString
 		)
 		err = tx.QueryRow(
 			`SELECT o.image_state, o.ocr_state, o.text_content_id, o.ax_content_id,
-			        x.window_title, x.app_level, x.title_level,
+			        x.window_title, x.app_level, x.title_level, x.app_topics, x.title_topics,
 			        t.layout_complete, t.truncated, b.path, b.format
 			 FROM observation o
 			 JOIN context x ON x.id = o.context_id
 			 LEFT JOIN content t ON t.id = o.text_content_id
 			 LEFT JOIN blob b ON b.id = o.image_blob_id
 			 WHERE o.id = ?`, full,
-		).Scan(&imageState, &ocrState, &textContent, &axContent, &title, &appLevel, &titleLevel,
+		).Scan(&imageState, &ocrState, &textContent, &axContent, &title, &appLevel, &titleLevel, &appTopics, &titleTopics,
 			&layoutComplete, &truncated, &storedPath, &storedFormat)
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil
@@ -119,12 +120,12 @@ func (s *Store) ObservationImage(
 		}
 		hasTitle := title.Valid
 		// 与 Observation 相同的"有没有任何可见内容"。
-		anyVisible := vis.allows(appLevel) || (hasTitle && vis.allows(titleLevel))
+		anyVisible := vis.allows(appLevel, appTopics) || (hasTitle && vis.allows(titleLevel, titleTopics))
 		for _, b := range blocks {
-			anyVisible = anyVisible || vis.allowsLevel(b.PrivacyLevel)
+			anyVisible = anyVisible || vis.allowsBlock(b)
 		}
 		for _, b := range axBlocks {
-			anyVisible = anyVisible || vis.allowsLevel(b.PrivacyLevel)
+			anyVisible = anyVisible || vis.allowsBlock(b)
 		}
 		if !anyVisible {
 			return nil
@@ -138,16 +139,17 @@ func (s *Store) ObservationImage(
 			}
 			candidates := make([]maskBlock, 0, len(blocks)+len(axBlocks))
 			for _, b := range blocks {
-				candidates = append(candidates, maskBlock{box: b.Box, level: b.PrivacyLevel})
+				candidates = append(candidates, maskBlock{box: b.Box, visible: vis.allowsBlock(b)})
 			}
 			for _, b := range axBlocks {
-				candidates = append(candidates, maskBlock{box: nil, level: b.PrivacyLevel})
+				candidates = append(candidates, maskBlock{visible: vis.allowsBlock(b)})
 			}
 			decision := decideMask(
-				candidates, imageBaseLevel(appLevel, titleLevel, hasTitle),
+				candidates,
+				// 图像整体（内容块之外的像素）：应用与标题各自都可见才可见。
+				vis.allows(appLevel, appTopics) && (!hasTitle || vis.allows(titleLevel, titleTopics)),
 				// 被截断的文字：图上有一部分文字不在内容块里。
 				(!layoutComplete.Valid || layoutComplete.Bool) && !(truncated.Valid && truncated.Bool),
-				vis.allowsLevel,
 			)
 			if decision.denial != "" {
 				denied(decision.denial)
@@ -168,7 +170,7 @@ func (s *Store) ObservationImage(
 				disclosure.Include(levelPointer(titleLevel))
 			}
 			for _, b := range blocks {
-				if vis.allowsLevel(b.PrivacyLevel) {
+				if vis.allowsBlock(b) {
 					disclosure.Include(b.PrivacyLevel)
 				}
 			}
@@ -222,46 +224,10 @@ func (s *Store) ObservationImage(
 	}, nil
 }
 
-// imageBaseLevel 是图像整体的等级（内容块之外的像素）：应用等级与窗口标题等级中较高的一个；没有标题时只看应用。
-//
-// 任一未分类则未分类（nil）——**除非另一个是 L4**：未分类对引擎是放行的，L4 不是，
-// 所以 L4 必须压过未分类，否则"应用未分类、标题是 L4"的画面会以图像的形式交给引擎。
-// 这样对每一种主体都有：整体可见 ⇔ 应用与标题各自都可见。
-// 数据库里出现认不得的等级值时按 L4 处理，而不是当成未分类。对应 AmaiDatabase.imageBaseLevel。
-func imageBaseLevel(appLevel, titleLevel sql.NullInt64, hasTitle bool) *domain.PrivacyLevel {
-	levels := []sql.NullInt64{appLevel}
-	if hasTitle {
-		levels = append(levels, titleLevel)
-	}
-	var highest *domain.PrivacyLevel
-	known := 0
-	for _, raw := range levels {
-		if !raw.Valid {
-			continue
-		}
-		level, ok := domain.LevelFromInt(raw.Int64)
-		if !ok {
-			level = domain.CloudProhibited
-		}
-		known++
-		if highest == nil || level > *highest {
-			l := level
-			highest = &l
-		}
-	}
-	if highest != nil && *highest == domain.CloudProhibited {
-		return highest
-	}
-	if known != len(levels) {
-		return nil
-	}
-	return highest
-}
-
-// maskBlock 是图像上的一个内容块：位置（没有时为 nil）与等级（未分类为 nil）。对应 PermissionMask.Block。
+// maskBlock 是图像上的一个内容块：位置（没有时为 nil）与对访问主体是否可见。对应 PermissionMask.Block。
 type maskBlock struct {
-	box   *Box
-	level *domain.PrivacyLevel
+	box     *Box
+	visible bool
 }
 
 // maskDecision 是权限遮挡的判定：denial 为空时可以提供，hidden 是要涂黑的区域（为空表示整张可见）。
@@ -272,19 +238,19 @@ type maskDecision struct {
 
 // decideMask 给定一张图像上的全部内容块与访问主体的可见范围，决定原样提供、遮挡后提供，还是拒绝。
 //
-// 图像与文本共用同一份分级数据：遮哪里由内容块的坐标与等级决定。
-// 没有被任何内容块覆盖的像素（图片、图表、没认出来的文字）按 baseLevel 处理——它是这张图整体的等级。
+// 图像与文本共用同一份分级数据：遮哪里由内容块的坐标与权限决定。
+// 没有被任何内容块覆盖的像素（图片、图表、没认出来的文字）按图像整体（baseVisible）处理。
 // 对应 ImageMasking.swift 的 PermissionMask.decide，判断的先后也相同：
 // 整体等级 → 有没有要遮的 → 坐标是否完整 → 每个要遮的块是否有坐标。
 func decideMask(
-	blocks []maskBlock, baseLevel *domain.PrivacyLevel, layoutComplete bool, allows func(*domain.PrivacyLevel) bool,
+	blocks []maskBlock, baseVisible, layoutComplete bool,
 ) maskDecision {
-	if !allows(baseLevel) {
+	if !baseVisible {
 		return maskDecision{denial: ImageDenialImageLevel}
 	}
 	var hidden []maskBlock
 	for _, b := range blocks {
-		if !allows(b.level) {
+		if !b.visible {
 			hidden = append(hidden, b)
 		}
 	}
@@ -328,8 +294,8 @@ func (s *Store) ObservationFrames(
 		if err != nil || !allowed {
 			return err
 		}
-		app, appArgs := vis.condition("x.app_level")
-		title, titleArgs := vis.condition("x.title_level")
+		app, appArgs := vis.condition("x.app_level", "x.app_topics")
+		title, titleArgs := vis.condition("x.title_level", "x.title_topics")
 		var args []any
 		args = append(args, appArgs...)
 		args = append(args, titleArgs...)

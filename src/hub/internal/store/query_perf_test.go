@@ -123,7 +123,7 @@ func TestLatestObservationTime_MatchesTheSearch(t *testing.T) {
 	// 同一份内容连续出现（合并成一组）。
 	mustWrite(t, s, capture(800, withText("连续 repeated"), withLevels(l0)))
 	mustWrite(t, s, capture(850, withText("连续 repeated"), withLevels(l0)))
-	noError(t, s.SetGrant(ctxBg, cloud, domain.ScopeObservation, domain.Personal, GrantOptions{}, at(0)))
+	grantFully(t, s, cloud, domain.ScopeObservation, domain.Personal, GrantOptions{})
 
 	ungranted := domain.External("nobody")
 	principals := []domain.Principal{owner, local, cloud, ungranted, domain.Assistant()}

@@ -310,7 +310,9 @@ type ObservationBlock struct {
 	Confidence   *float32
 	PrivacyLevel *domain.PrivacyLevel
 	PrivacyBasis *domain.PrivacyBasis
-	Role         *string
+	// Topics：涉及的类别；nil 是还没有判定。
+	Topics *domain.Topics
+	Role   *string
 }
 
 var editableRoles = map[string]bool{"AXTextField": true, "AXTextArea": true, "AXComboBox": true, "AXSearchField": true}

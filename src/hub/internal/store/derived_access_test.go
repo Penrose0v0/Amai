@@ -197,7 +197,7 @@ func TestActivityAccess_CloudEngineNeedsTheUsersAuthorization(t *testing.T) {
 	_, err = daActivitySearch(s, cloudEngine, func(q *ActivityQuery) { q.Keywords = "the of" })
 	daDenied(t, "engine", cloudEngine, err)
 	// 给同名的下游 Agent 的授权不是引擎授权。
-	grant(t, s, downstream, domain.ScopeActivity, domain.Personal, GrantOptions{})
+	grantFully(t, s, downstream, domain.ScopeActivity, domain.Personal, GrantOptions{})
 	_, err = s.SearchActivities(ctxBg, cloudEngine, NewActivityQuery())
 	daDenied(t, "engine", cloudEngine, err)
 
@@ -226,7 +226,7 @@ func TestActivityAccess_DownstreamAgentWithoutGrantIsDenied(t *testing.T) {
 	_, err = s.Activity(ctxBg, downstream, "not-a-uuid")
 	daDenied(t, "activity", downstream, err)
 	// 其他范围的授权不算数；同名云端引擎的授权也不算数。
-	grant(t, s, downstream, domain.ScopeObservation, domain.Personal, GrantOptions{})
+	grantFully(t, s, downstream, domain.ScopeObservation, domain.Personal, GrantOptions{})
 	grant(t, s, downstream, domain.ScopeMemory("work"), domain.Personal, GrantOptions{})
 	daAuthorizeEngine(t, s)
 	_, err = s.SearchActivities(ctxBg, downstream, NewActivityQuery())
@@ -236,9 +236,9 @@ func TestActivityAccess_DownstreamAgentWithoutGrantIsDenied(t *testing.T) {
 // 下游 Agent：默认上限 L1；L2 需要额外授权；未分类、L3、L4 永远读不到。
 func TestActivityAccess_DownstreamAgentSeesOnlyWhatItsGrantAllows(t *testing.T) {
 	s, ids := daSeededActivities(t)
-	grant(t, s, downstream, domain.ScopeActivity, domain.Shareable, GrantOptions{})
+	grantFully(t, s, downstream, domain.ScopeActivity, domain.Shareable, GrantOptions{})
 	sameSet(t, "at L0", daVisibleActivities(t, s, downstream), []string{"L0"})
-	grant(t, s, downstream, domain.ScopeActivity, domain.Personal, GrantOptions{})
+	grantFully(t, s, downstream, domain.ScopeActivity, domain.Personal, GrantOptions{})
 	sameSet(t, "at L1", daVisibleActivities(t, s, downstream), []string{"L0", "L1"})
 	for _, hidden := range []string{"L2", "L3", "L4", "unclassified"} {
 		if daActivity(t, s, downstream, daID(t, ids, hidden)) != nil {
@@ -255,7 +255,7 @@ func TestActivityAccess_DownstreamAgentSeesOnlyWhatItsGrantAllows(t *testing.T) 
 	equal(t, "hidden by range", len(searchActivities(t, s, downstream, func(q *ActivityQuery) { q.From, q.To = &from, &to })), 0)
 	equal(t, "by category", len(searchActivities(t, s, downstream, func(q *ActivityQuery) { q.Categories = []string{"work"} })), 2)
 
-	grant(t, s, downstream, domain.ScopeActivity, domain.Sensitive, GrantOptions{SensitiveConfirmed: true})
+	grantFully(t, s, downstream, domain.ScopeActivity, domain.Sensitive, GrantOptions{SensitiveConfirmed: true})
 	sameSet(t, "at L2", daVisibleActivities(t, s, downstream), []string{"L0", "L1", "L2"})
 	// L3 与 L4 不能授予下游 Agent。
 	for _, level := range []domain.PrivacyLevel{domain.Restricted, domain.CloudProhibited} {
@@ -508,7 +508,7 @@ func TestNoteAccess_NotesFollowTheScopeTheyLiveIn(t *testing.T) {
 	daDenied(t, "memory:health", downstream, err)
 	_, err = s.Notes(ctxBg, downstream, DayNotes("2026-10-19"))
 	daDenied(t, "activity", downstream, err)
-	grant(t, s, downstream, domain.ScopeActivity, domain.Sensitive, GrantOptions{SensitiveConfirmed: true})
+	grantFully(t, s, downstream, domain.ScopeActivity, domain.Sensitive, GrantOptions{SensitiveConfirmed: true})
 	equalSlices(t, "day", daNoteBodies(t, s, DayNotes("2026-10-19"), downstream), []string{"L0", "L1", "L2"})
 }
 
@@ -714,13 +714,13 @@ func TestEvidenceAccess_DownstreamAgentSeesOnlyEvidenceItMayRead(t *testing.T) {
 	equal(t, "links with only the memory grant", len(evidence.Links), 0)
 	daExpectHidden(t, evidence, -1)
 
-	grant(t, s, downstream, domain.ScopeActivity, domain.Personal, GrantOptions{})
+	grantFully(t, s, downstream, domain.ScopeActivity, domain.Personal, GrantOptions{})
 	evidence = daRequireEvidence(t, s, downstream, MemoryRef(f.memory))
 	// L3、L4 的活动与来源已删除的那条都不返回。
 	equal(t, "links with the activity grant", len(evidence.Links), 1)
 	equal(t, "the only link", evidence.Links[0].Target, ActivityTarget(f.personalActivity))
 
-	grant(t, s, downstream, domain.ScopeObservation, domain.Personal, GrantOptions{})
+	grantFully(t, s, downstream, domain.ScopeObservation, domain.Personal, GrantOptions{})
 	evidence = daRequireEvidence(t, s, downstream, MemoryRef(f.memory))
 	// 内容与应用都是 L2 / L4 的感知数据、未分类的内容块：不返回。
 	daExpectTargets(t, "targets at L1", evidence,
@@ -735,8 +735,8 @@ func TestEvidenceAccess_DownstreamAgentSeesOnlyEvidenceItMayRead(t *testing.T) {
 	equal(t, "reads the L3 activity", daActivity(t, s, downstream, f.restrictedActivity) != nil, false)
 
 	// 授权到最高（L2）：多出 L2 的那条感知数据；未分类的内容块、L3 与 L4 的仍然没有。
-	grant(t, s, downstream, domain.ScopeObservation, domain.Sensitive, GrantOptions{SensitiveConfirmed: true})
-	grant(t, s, downstream, domain.ScopeActivity, domain.Sensitive, GrantOptions{SensitiveConfirmed: true})
+	grantFully(t, s, downstream, domain.ScopeObservation, domain.Sensitive, GrantOptions{SensitiveConfirmed: true})
+	grantFully(t, s, downstream, domain.ScopeActivity, domain.Sensitive, GrantOptions{SensitiveConfirmed: true})
 	evidence = daRequireEvidence(t, s, downstream, MemoryRef(f.memory))
 	daExpectTargets(t, "targets at L2", evidence,
 		ActivityTarget(f.personalActivity), ObservationTarget("o-c-0.0"), ObservationTarget("o-c-100.0"), BlockTarget(f.personalBlock))
@@ -769,7 +769,7 @@ func TestEvidenceAccess_EvidenceOfAnInvisibleSourceIsNotReturned(t *testing.T) {
 	noError(t, err)
 	_, err = s.Evidence(ctxBg, downstream, ActivityRef(f.personalActivity))
 	daDenied(t, "activity", downstream, err)
-	grant(t, s, downstream, domain.ScopeActivity, domain.Personal, GrantOptions{})
+	grantFully(t, s, downstream, domain.ScopeActivity, domain.Personal, GrantOptions{})
 	// 没有感知数据的授权：活动读得到，它的证据看不到。
 	equal(t, "downstream links of the L1 activity", len(daRequireEvidence(t, s, downstream, ActivityRef(f.personalActivity)).Links), 0)
 	equal(t, "downstream evidence of the L3 activity", daEvidenceOf(t, s, downstream, ActivityRef(f.restrictedActivity)) != nil, false)
@@ -840,7 +840,11 @@ func TestEvidenceAccess_ReverseLookupIsFilteredBySourceVisibility(t *testing.T) 
 	expectSources("downstream with work", downstream, target, MemoryRef(work))
 	expectSources("downstream with work, by activity", downstream, ActivityTarget(personal), MemoryRef(work))
 	grant(t, s, downstream, domain.ScopeActivity, domain.Personal, GrantOptions{})
-	expectSources("downstream with activity", downstream, target, ActivityRef(personal), MemoryRef(work))
+	// 没有判定过类别的活动按涉及全部类别处理；判定为工作之后，开放了工作就看得到。
+	expectSources("downstream with activity", downstream, target, MemoryRef(work))
+	topic := domain.TopicsOf("work")
+	noError(t, s.SetActivityTopics(ctxBg, personal, &topic))
+	expectSources("downstream with activity about work", downstream, target, ActivityRef(personal), MemoryRef(work))
 	grant(t, s, downstream, domain.ScopeMemory("health"), domain.Personal, GrantOptions{})
 	expectSources("downstream with health", downstream, target, ActivityRef(personal), MemoryRef(work), MemoryRef(health))
 
@@ -941,8 +945,8 @@ func TestAccessibilityDerived_ReferencesAndEvidenceSeeAccessibilityBlocks(t *tes
 	equal(t, "source", references[0].Source, ActivityRef(id))
 	// 下游 Agent 只有 L1 的授权：辅助功能内容块（L2）不在证据里，文字识别的那块从来没被引用。
 	reader := domain.External("t")
-	grant(t, s, reader, domain.ScopeActivity, domain.Personal, GrantOptions{})
-	grant(t, s, reader, domain.ScopeObservation, domain.Personal, GrantOptions{})
+	grantFully(t, s, reader, domain.ScopeActivity, domain.Personal, GrantOptions{})
+	grantFully(t, s, reader, domain.ScopeObservation, domain.Personal, GrantOptions{})
 	if daActivity(t, s, reader, id) != nil {
 		t.Fatal("the downstream agent read an activity whose level comes from an L2 accessibility block")
 	}

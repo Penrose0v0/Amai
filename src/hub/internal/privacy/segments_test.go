@@ -85,7 +85,7 @@ func TestService_ALongBlockIsRatedByAllOfItsText(t *testing.T) {
 			long := longText(10_000, secretAt)
 			id := ingest(t, database, ingestSpec{title: title("notes"), lines: []string{"第一行", long, "最后一行"}})
 			outcome := newService(t, database, readingClassifier(t), "", testOptions()).
-				ClassifyObservations(background, []string{id}, "downstream:t", "", 0)
+				ClassifyObservations(background, []string{id}, "downstream:t", domain.Principal{}, 0)
 			if outcome.Outcome != OutcomeOK {
 				t.Fatalf("outcome = %+v", outcome)
 			}
@@ -98,8 +98,10 @@ func TestService_ALongBlockIsRatedByAllOfItsText(t *testing.T) {
 				t.Fatalf("long = %d, want %d; neighbours = %d, %d", levels[long], want, levels["第一行"], levels["最后一行"])
 			}
 			agent := domain.External("mcp:x")
-			if err := database.SetGrant(background, agent, domain.ScopeObservation, domain.Personal, store.GrantOptions{}, at(0)); err != nil {
-				t.Fatal(err)
+			for _, scope := range everyScope() {
+				if err := database.SetGrant(background, agent, scope, domain.Personal, store.GrantOptions{}, at(0)); err != nil {
+					t.Fatal(err)
+				}
 			}
 			readable := false
 			for _, block := range observation(t, database, agent, id).Blocks {
@@ -116,7 +118,7 @@ func TestService_ALongBlockIsRatedByAllOfItsText(t *testing.T) {
 func TestService_LongTitlesAndDerivedTextAreRatedByAllOfTheirText(t *testing.T) {
 	database := openStore(t)
 	id := ingest(t, database, ingestSpec{title: title(longText(700, 690)), lines: []string{"普通的一行"}})
-	newService(t, database, readingClassifier(t), "", testOptions()).ClassifyObservations(background, []string{id}, "downstream:t", "", 0)
+	newService(t, database, readingClassifier(t), "", testOptions()).ClassifyObservations(background, []string{id}, "downstream:t", domain.Principal{}, 0)
 	detail := observation(t, database, domain.Owner(), id)
 	if levelValue(detail.TitlePrivacyLevel) != 2 || levelValue(detail.AppPrivacyLevel) != 0 || !allLevels(t, database, id, 0) {
 		t.Fatalf("title = %d, app = %d", levelValue(detail.TitlePrivacyLevel), levelValue(detail.AppPrivacyLevel))
@@ -138,7 +140,7 @@ func TestService_LongTitlesAndDerivedTextAreRatedByAllOfTheirText(t *testing.T) 
 	for id := range want {
 		targets = append(targets, DerivedTarget{Kind: DerivedMemory, ID: id})
 	}
-	if outcome := service.ClassifyDerived(background, targets, "downstream:t", ""); outcome.Outcome != OutcomeOK {
+	if outcome := service.ClassifyDerived(background, targets, "downstream:t", domain.Principal{}); outcome.Outcome != OutcomeOK {
 		t.Fatalf("outcome = %+v", outcome)
 	}
 	for id, level := range want {
@@ -177,14 +179,14 @@ func TestService_ALongBlockWithAMissingSegmentStaysUnclassified(t *testing.T) {
 			options := testOptions()
 			options.BlocksPerBatch = 3
 			service := newService(t, database, fake, "", options)
-			first := service.ClassifyObservations(background, []string{id}, "downstream:t", "", 0)
+			first := service.ClassifyObservations(background, []string{id}, "downstream:t", domain.Principal{}, 0)
 			if levels := levelsOf(t, database, id); levels[long] != -1 || levels["第一行"] != 0 || first.Outcome == OutcomeOK {
 				t.Fatalf("levels = %d, %d; outcome = %+v", levels[long], levels["第一行"], first)
 			}
 			mu.Lock()
 			broken = false
 			mu.Unlock()
-			if again := service.ClassifyObservations(background, []string{id}, "downstream:t", "", 0); again.Outcome != OutcomeOK || levelsOf(t, database, id)[long] != 2 {
+			if again := service.ClassifyObservations(background, []string{id}, "downstream:t", domain.Principal{}, 0); again.Outcome != OutcomeOK || levelsOf(t, database, id)[long] != 2 {
 				t.Fatalf("again = %+v", again)
 			}
 		})
@@ -204,7 +206,7 @@ func TestService_SegmentsStayWithinTheBudgetAndMakeProgress(t *testing.T) {
 	options.MaxPendingBlocksPerContext = 5
 	service := newService(t, database, fake, "", options)
 	for round := 1; round <= len(lines); round++ {
-		service.ClassifyObservations(background, []string{id}, "downstream:t", "", 0)
+		service.ClassifyObservations(background, []string{id}, "downstream:t", domain.Principal{}, 0)
 		done := 0
 		for _, level := range levelsOf(t, database, id) {
 			if level == 1 {

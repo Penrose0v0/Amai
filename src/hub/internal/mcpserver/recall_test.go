@@ -70,9 +70,11 @@ func TestRecall_RefusedWithoutAnyGrant(t *testing.T) {
 func TestRecall_ReadsOnlyWhatTheClientMayReadInTheSameShape(t *testing.T) {
 	s := openTestStore(t)
 	seeded := seedDerived(t, s)
+	judge(t, s, domain.TopicsOf("goals"))
 	recall := newTestRecall(t, s)
 	f := newFixture(t, s, fixtureOptions{recall: recall.source})
 	f.grant(desktop, domain.ScopeMemory("work"), domain.Personal)
+	f.grant(desktop, domain.ScopeMemory("goals"), domain.Personal)
 	f.grant(desktop, domain.ScopeActivity, domain.Personal)
 	client := f.client(desktop)
 	search := call(t, client, "search_memory", map[string]any{"query": "project"})
@@ -97,9 +99,11 @@ func TestRecall_ReadsOnlyWhatTheClientMayReadInTheSameShape(t *testing.T) {
 func TestRecall_EachClientHasItsOwnIndex(t *testing.T) {
 	s := openTestStore(t)
 	seedDerived(t, s)
+	judge(t, s, domain.TopicsOf("goals"))
 	recall := newTestRecall(t, s)
 	f := newFixture(t, s, fixtureOptions{recall: recall.source})
 	f.grant(desktop, domain.ScopeMemory("work"), domain.Personal)
+	f.grant("timeline-agent", domain.ScopeMemory("goals"), domain.Personal)
 	f.grant("timeline-agent", domain.ScopeActivity, domain.Personal)
 	work, timeline := f.client(desktop), f.client("timeline-agent")
 	for range 2 {

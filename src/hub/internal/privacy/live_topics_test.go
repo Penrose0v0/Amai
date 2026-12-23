@@ -15,15 +15,10 @@ import (
 	"github.com/Penrose0v0/Amai/src/hub/internal/store"
 )
 
-// 用真实模型核对等级与类别能不能在一次调用里判定（默认跳过；`AMAI_LIVE_CLASSIFIER=sonnet` 时用本机已登录的 `claude`，
-// 只发送 eval/benchmark/datasets/privacy 里的虚构内容）。同一天、同一模型，"只给等级"与"等级加类别"各跑
-// `AMAI_LIVE_REPEAT` 次（缺省 1），逐条结果写进 `AMAI_LIVE_OUT`，由 eval/benchmark/tools/topics_report.py 计分。
+// 用真实模型测量类别判定（默认跳过；`AMAI_LIVE_CLASSIFIER=sonnet` 时用本机已登录的 `claude`，只发送
+// eval/benchmark/datasets/privacy 里的虚构内容）。两种问法各跑 `AMAI_LIVE_REPEAT` 次（缺省 1），逐条结果写进
+// `AMAI_LIVE_OUT`，并集的漏标与多标由 eval/benchmark/tools/topics_votes.py 计分。
 // 这是测量：测试只断言每次调用都有合格的输出，不断言准确率。
-
-type topicLabel struct {
-	Must []string `json:"must,omitempty"`
-	May  []string `json:"may,omitempty"`
-}
 
 type topicCase struct {
 	ID    string
@@ -68,7 +63,13 @@ func topicCases(t *testing.T) []topicCase {
 			} `json:"items"`
 		} `json:"windows"`
 	}
-	datasetFile(t, "topics-boundary.json", &boundary)
+	extra, name := "topics-boundary.json", "boundary"
+	if held := os.Getenv("AMAI_LIVE_DATASET"); held != "" {
+		// 独立编写的验证集：方案冻结之后才使用，不与开发集混在一起。
+		extra, name = "topics-"+held+".json", held
+		e11.Windows = nil
+	}
+	datasetFile(t, extra, &boundary)
 	var cases []topicCase
 	for i, w := range e11.Windows {
 		c := topicCase{ID: fmt.Sprintf("e11-%d", i), Items: map[Target]string{}}
@@ -88,7 +89,7 @@ func topicCases(t *testing.T) []topicCase {
 		cases = append(cases, c)
 	}
 	for i, w := range boundary.Windows {
-		c := topicCase{ID: fmt.Sprintf("boundary-%d", i), Items: map[Target]string{}}
+		c := topicCase{ID: fmt.Sprintf("%s-%d", name, i), Items: map[Target]string{}}
 		window := Window{ContextID: int64(i + 1), AppName: &w.App, BundleID: store.Str("test." + strings.ToLower(strings.ReplaceAll(w.App, " ", ""))), WindowTitle: &w.Title, ContentBelongsToApp: true}
 		for j, item := range w.Items {
 			window.Blocks = append(window.Blocks, Block{ID: int64(j + 1), Kind: "ocr_line", Text: item.Text, Pending: true})
@@ -97,7 +98,35 @@ func topicCases(t *testing.T) []topicCase {
 		c.Batch = Batch{Windows: []Window{window}}
 		cases = append(cases, c)
 	}
-	return cases
+	// 生产环境一批最多 20 个条目，这里的窗口多数更小：AMAI_LIVE_WINDOWS=4 把几个窗口合成一批，核对批次变大时不漏。
+	merge, _ := strconv.Atoi(os.Getenv("AMAI_LIVE_WINDOWS"))
+	if merge <= 1 {
+		return cases
+	}
+	var merged []topicCase
+	next := int64(1)
+	for start := 0; start < len(cases); start += merge {
+		c := topicCase{ID: cases[start].ID + "+", Items: map[Target]string{}}
+		for _, part := range cases[start:min(start+merge, len(cases))] {
+			window := part.Batch.Windows[0]
+			old := window.ContextID
+			window.ContextID = next
+			next++
+			for target, id := range part.Items {
+				if target.Kind != TargetBlock && target.ID == old {
+					c.Items[Target{Kind: target.Kind, ID: window.ContextID}] = id
+				}
+			}
+			for i, block := range window.Blocks {
+				window.Blocks[i].ID = next
+				c.Items[BlockTarget(next)] = part.Items[BlockTarget(block.ID)]
+				next++
+			}
+			c.Batch.Windows = append(c.Batch.Windows, window)
+		}
+		merged = append(merged, c)
+	}
+	return merged
 }
 
 type topicResult struct {
@@ -113,14 +142,13 @@ type topicRun struct {
 	Model     string        `json:"model"`
 	StartedAt time.Time     `json:"startedAt"`
 	Results   []topicResult `json:"results"`
-	// Usage：条件 → 调用次数、失败次数、类别不合格的次数、输入与输出 token。
+	// Usage：条件 → 调用次数、失败次数、输入与输出 token。
 	Usage map[string]*topicUsage `json:"usage"`
 }
 
 type topicUsage struct {
 	Calls        int     `json:"calls"`
 	Failed       int     `json:"failed"`
-	BadTopics    int     `json:"badTopics"`
 	InputTokens  int     `json:"inputTokens"`
 	OutputTokens int     `json:"outputTokens"`
 	Seconds      float64 `json:"seconds"`
@@ -139,8 +167,8 @@ func TestLiveTopics(t *testing.T) {
 	}
 	run := topicRun{Model: availability.PrincipalName, StartedAt: time.Now().UTC(), Usage: map[string]*topicUsage{}}
 	cases := topicCases(t)
-	// AMAI_LIVE_MODES=topics 只跑单独判类别的一种。
-	modes := []OrderedMode{ModeDirect, ModeJoint}
+	// AMAI_LIVE_MODES=topics 只跑其中一种，direct 是等级。
+	modes := []OrderedMode{ModeTopics, ModeChecklist}
 	if names := os.Getenv("AMAI_LIVE_MODES"); names != "" {
 		modes = nil
 		for _, name := range strings.Split(names, ",") {
@@ -182,9 +210,6 @@ func TestLiveTopics(t *testing.T) {
 					if err != nil {
 						t.Errorf("%s %s: %v", c.ID, mode, err)
 						return
-					}
-					if result.TopicsError != nil {
-						u.BadTopics++
 					}
 					if result.Usage != nil {
 						u.InputTokens += result.Usage.InputTokens

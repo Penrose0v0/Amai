@@ -114,8 +114,9 @@ func MakeClassifier(configuration EngineConfiguration, context FactoryContext) A
 	}
 	// 外发闸门：存进数据库的内容已经脱敏，这里再做一次凭据替换（ADR-0015）；本机服务的请求原样通过。
 	gated := llm.NewGatedModel(model)
-	if !gated.SendsDataOffDevice() {
-		return Available(NewOrderedClassifier(gated, ModeDirect), "")
+	principal := ""
+	if gated.SendsDataOffDevice() {
+		principal = gated.Identifier()
 	}
-	return Available(NewOrderedClassifier(gated, ModeDirect), gated.Identifier())
+	return Available(NewOrderedClassifier(gated, ModeDirect), principal).WithTopics(NewTopicClassifier(gated))
 }

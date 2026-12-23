@@ -119,11 +119,9 @@ func parseReason(raw string) (Reason, bool) {
 type Result struct {
 	// 只含批次之内的目标。
 	Levels map[Target]domain.PrivacyLevel
-	// Topics：判定出类别的条目。没有出现的保持未判定；模型给了等级、却没有给出合格的类别时整批都没有。
-	Topics map[Target]domain.Topics
-	// TopicsError 是类别不合格的原因（等级仍然有效）。
-	TopicsError error
-	Reasons     map[Target]Reason
+	// Topics：判定出类别的条目（只有类别分类器给出）。没有出现的保持未判定。
+	Topics  map[Target]domain.Topics
+	Reasons map[Target]Reason
 	// 模型输出里被丢弃的条目数：标识不在批次之内（含只作为上下文给出的行）、等级不合法、格式不对。
 	Discarded int
 	// 模型报告的用量；没有报告时为 nil。

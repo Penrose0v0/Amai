@@ -35,3 +35,17 @@ ALTER TABLE link ADD COLUMN located INTEGER NOT NULL DEFAULT 0;
 
 -- 人物档案的依据里有失效的定级：依据重新定级之前按未分类处理。活动与记忆用的是保留的列 privacy_floor_unclassified。
 ALTER TABLE person ADD COLUMN privacy_stale INTEGER NOT NULL DEFAULT 0;
+
+-- 内容涉及的类别（ADR-0024 决定一，topics.go）：六个长期记忆类别的位图（domain.Topics）。NULL 是未判定，按涉及全部类别处理；
+-- 0 是不涉及个人内容。已有的内容全部未判定，读到时按需判定。
+-- block.own_topics 是这个块自己得到的，topics 是与"同一信息"的各份表示合并之后生效的。
+ALTER TABLE block ADD COLUMN own_topics INTEGER;
+ALTER TABLE block ADD COLUMN topics INTEGER;
+ALTER TABLE context ADD COLUMN app_topics INTEGER;
+ALTER TABLE context ADD COLUMN title_topics INTEGER;
+ALTER TABLE note ADD COLUMN topics INTEGER;
+-- 活动：topics 是整条的，64 这一位表示由用户设定。topic_parts 是标题与各句各自的类别，JSON 数组，例如 [1,2,2,16]：
+-- 切句规则的版本、标题、第一句、第二句；为 NULL 时只能整条判断。evidence_topics 累计直接引用的内容块的类别，来源删除之后仍然保留。
+ALTER TABLE activity ADD COLUMN topics INTEGER;
+ALTER TABLE activity ADD COLUMN topic_parts TEXT;
+ALTER TABLE activity ADD COLUMN evidence_topics INTEGER NOT NULL DEFAULT 0;

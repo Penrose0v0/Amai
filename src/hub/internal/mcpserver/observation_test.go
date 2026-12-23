@@ -27,7 +27,7 @@ func TestObservations_OnlyBlocksWithinTheCeiling(t *testing.T) {
 	s := openTestStore(t)
 	seedObservation(t, s)
 	f := newFixture(t, s, fixtureOptions{})
-	f.grant(desktop, domain.ScopeObservation, domain.Personal)
+	f.open(desktop, domain.ScopeObservation, domain.Personal)
 	client := f.client(desktop)
 
 	search := call(t, client, "search_observations", map[string]any{"query": "project"})
@@ -51,7 +51,7 @@ func TestObservations_SwitchOffFailsClosed(t *testing.T) {
 	s := openTestStore(t)
 	seedObservation(t, s)
 	f := newFixture(t, s, fixtureOptions{disabled: true})
-	f.grant(desktop, domain.ScopeObservation, domain.Personal)
+	f.open(desktop, domain.ScopeObservation, domain.Personal)
 	result := call(t, f.client(desktop), "search_observations", nil)
 	expect(t, result.isError && strings.Contains(result.text, "turned off"), "disabled: %s", result.text)
 }
@@ -61,7 +61,7 @@ func TestObservations_BadArgumentsAreToolErrors(t *testing.T) {
 	s := openTestStore(t)
 	seedObservation(t, s)
 	f := newFixture(t, s, fixtureOptions{})
-	f.grant(desktop, domain.ScopeObservation, domain.Personal)
+	f.open(desktop, domain.ScopeObservation, domain.Personal)
 	client := f.client(desktop)
 	from := call(t, client, "search_observations", map[string]any{"from": "上周"})
 	expect(t, from.isError && from.text == "from must be an ISO 8601 time such as 2026-11-27T09:30:00+09:00", "from: %s", from.text)
@@ -87,7 +87,7 @@ func classifiedFixture(t *testing.T, level *domain.PrivacyLevel, authorize bool)
 	service := newService(s, fake)
 	t.Cleanup(service.Close)
 	f := newFixture(t, s, fixtureOptions{classifier: service})
-	f.grant(desktop, domain.ScopeObservation, domain.Personal)
+	f.open(desktop, domain.ScopeObservation, domain.Personal)
 	return f, fake
 }
 
@@ -144,7 +144,7 @@ func TestOnDemand_DerivedDataClassifiedThenDelivered(t *testing.T) {
 	t.Cleanup(service.Close)
 	f := newFixture(t, s, fixtureOptions{classifier: service})
 	f.grant(desktop, domain.ScopeMemory("general"), domain.Sensitive)
-	f.grant(desktop, domain.ScopeActivity, domain.Personal)
+	f.open(desktop, domain.ScopeActivity, domain.Personal)
 	client := f.client(desktop)
 
 	general := call(t, client, "get_memory", map[string]any{"category": "general"})

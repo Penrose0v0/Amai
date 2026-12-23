@@ -822,7 +822,7 @@ func (s *Store) PeopleOverview(ctx context.Context, principal domain.Principal) 
 			latest := 0.0
 			for _, memory := range memories {
 				categoryVisibility, granted := memoryVisibility[memory.category]
-				if memory.status != string(MemoryActive) || !granted || !categoryVisibility.allows(memory.level) {
+				if memory.status != string(MemoryActive) || !granted || !categoryVisibility.allows(memory.level, sql.NullInt64{}) {
 					continue
 				}
 				if overview.MemoryCount == 0 || memory.updatedAt > latest {
@@ -879,7 +879,7 @@ func (s *Store) MemoriesOfPerson(ctx context.Context, principal domain.Principal
 		}
 		memories = []MemoryRecord{}
 		for _, row := range rows {
-			if categoryVisibility, granted := memoryVisibility[row.category]; granted && categoryVisibility.allows(row.level) {
+			if categoryVisibility, granted := memoryVisibility[row.category]; granted && categoryVisibility.allows(row.level, sql.NullInt64{}) {
 				memories = append(memories, row.record())
 			}
 		}
@@ -922,7 +922,7 @@ func (s *Store) PeopleLinkedTo(ctx context.Context, principal domain.Principal, 
 			if !ok {
 				continue
 			}
-			if categoryVisibility, granted := memoryVisibility[memory.category]; !granted || !categoryVisibility.allows(memory.level) {
+			if categoryVisibility, granted := memoryVisibility[memory.category]; !granted || !categoryVisibility.allows(memory.level, sql.NullInt64{}) {
 				continue
 			}
 			owners, err := effectiveOwners(tx, memory.id)

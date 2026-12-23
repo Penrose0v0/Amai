@@ -72,7 +72,7 @@ func (s *Store) UpdateNote(ctx context.Context, id, body string, author NoteAuth
 		return domain.InvalidWrite("notes can only be written by the user or an import")
 	}
 	return s.write(ctx, func(tx *sql.Tx) error {
-		res, err := tx.Exec("UPDATE note SET body = ?, updated_at = ? WHERE id = ?", []byte(body), toUnix(now), id)
+		res, err := tx.Exec("UPDATE note SET body = ?1, updated_at = ?2, topics = CASE WHEN body = ?1 THEN topics END WHERE id = ?3", []byte(body), toUnix(now), id)
 		if err != nil {
 			return err
 		}
@@ -110,16 +110,16 @@ func (s *Store) DeleteNote(ctx context.Context, id string, author NoteAuthor) (b
 	return deleted, nil
 }
 
-const noteColumns = "id, scope, body, position, origin, privacy_level, privacy_basis, created_at, updated_at"
+const noteColumns = "id, scope, body, position, origin, privacy_level, privacy_basis, topics, created_at, updated_at"
 
 func scanNote(rows *sql.Rows) (*NoteRecord, error) {
 	var n NoteRecord
 	var scope string
 	var body []byte
-	var level sql.NullInt64
+	var level, topics sql.NullInt64
 	var basis sql.NullString
 	var createdAt, updatedAt float64
-	if err := rows.Scan(&n.ID, &scope, &body, &n.Position, &n.Origin, &level, &basis, &createdAt, &updatedAt); err != nil {
+	if err := rows.Scan(&n.ID, &scope, &body, &n.Position, &n.Origin, &level, &basis, &topics, &createdAt, &updatedAt); err != nil {
 		return nil, err
 	}
 	parsed, ok := ParseNoteScope(scope)
@@ -129,6 +129,7 @@ func scanNote(rows *sql.Rows) (*NoteRecord, error) {
 	}
 	n.Scope, n.Body = parsed, string(body)
 	n.PrivacyLevel, n.PrivacyBasis = levelPointer(level), basisPointer(basis)
+	n.Topics = topicsPointer(topics)
 	n.CreatedAt, n.UpdatedAt = fromUnix(createdAt), fromUnix(updatedAt)
 	return &n, nil
 }
@@ -157,7 +158,8 @@ func (s *Store) Notes(ctx context.Context, principal domain.Principal, scope Not
 		if err != nil {
 			return err
 		}
-		levelSQL, levelArgs := vis.condition("privacy_level")
+		// 分区的笔记不看类别：那里 vis 没有类别限制。每天的笔记按整条判断，不按句拆开。
+		levelSQL, levelArgs := vis.condition("privacy_level", "topics")
 		out, err = collectNotes(tx, "SELECT "+noteColumns+" FROM note WHERE scope = ? AND "+levelSQL+" ORDER BY position, id",
 			append([]any{scope.StorageValue()}, levelArgs...)...)
 		return err

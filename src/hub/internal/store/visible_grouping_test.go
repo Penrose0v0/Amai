@@ -14,7 +14,7 @@ import (
 
 func observationGrant(t *testing.T, s *Store, level domain.PrivacyLevel) {
 	t.Helper()
-	noError(t, s.SetGrant(ctxBg, downstream, domain.ScopeObservation, level, GrantOptions{SensitiveConfirmed: true}, at(0)))
+	grantFully(t, s, downstream, domain.ScopeObservation, level, GrantOptions{SensitiveConfirmed: true})
 }
 
 func TestVisibleGrouping_HiddenChangesDoNotSplitResults(t *testing.T) {

@@ -320,6 +320,13 @@ func openWithRecordedLevels(t *testing.T, dir string) *Store {
 	noError(t, errors.Join(rows.Err(), rows.Close(), db.Close()))
 	s := openStoreAt(t, dir)
 	noError(t, s.write(ctxBg, func(tx *sql.Tx) error {
+		// 旧版没有类别这一层：开放全部类别，比较的才是同样的权限。
+		for _, category := range memoryCategories {
+			if _, err := tx.Exec(`INSERT OR REPLACE INTO access_grant (principal, scope, max_level, sensitive_confirmed, allows_images, updated_at)
+				SELECT principal, 'memory:' || ?, max_level, sensitive_confirmed, 0, updated_at FROM access_grant WHERE scope = 'observation'`, category); err != nil {
+				return err
+			}
+		}
 		for id, level := range levels {
 			if _, err := tx.Exec("UPDATE block SET privacy_level = ? WHERE id = ? AND privacy_level IS NOT ?", level, id, level); err != nil {
 				return err

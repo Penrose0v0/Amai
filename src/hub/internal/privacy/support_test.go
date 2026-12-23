@@ -240,6 +240,15 @@ func newService(t testing.TB, database *store.Store, classifier Classifier, prin
 	return service
 }
 
+// everyScope 是屏幕历史、活动记录与六个类别：全部开放的主体不需要判定类别。
+func everyScope() []domain.AccessScope {
+	scopes := []domain.AccessScope{domain.ScopeObservation, domain.ScopeActivity}
+	for _, category := range store.MemoryCategories() {
+		scopes = append(scopes, domain.ScopeMemory(category))
+	}
+	return scopes
+}
+
 func authorize(t testing.TB, database *store.Store, name string) {
 	t.Helper()
 	if err := database.AuthorizeCloudEngine(background, name, false, at(0)); err != nil {

@@ -285,10 +285,10 @@ func ParseOrderedBinary(output string, count int) ([]bool, error) {
 type OrderedMode string
 
 const (
-	// ModeJoint：一次调用，先给 L0–L3，再给类别（topics.go）。2026-12-24 的评测没有达到漏标的门槛，只用于评测。
-	ModeJoint OrderedMode = "joint"
-	// ModeTopics：一次调用，只给类别（Result.Levels 为空）。同样没有达到门槛，只用于评测。
+	// ModeTopics：一次调用，只给类别（Result.Levels 为空），每个条目列出涉及的类别。
 	ModeTopics OrderedMode = "topics"
+	// ModeChecklist：一次调用，只给类别，逐个类别过一遍。生产路径是它与 ModeTopics 的并集（TopicClassifier）。
+	ModeChecklist OrderedMode = "checklist"
 	// ModeDirect：一次调用，只给 L0–L3。生产路径。
 	ModeDirect OrderedMode = "direct"
 	// ModeHierarchical：先问每一项"是否可能造成严重伤害"（是 → {L2, L3}，否 → {L0, L1}），
@@ -304,7 +304,7 @@ type OrderedOptions struct {
 	MaxCharactersPerBlock int
 	// 每个条目的输出预算：一个整数加分隔符，约 2–3 token；留出余量给模型的空白与格式。
 	MaxOutputTokensPerItem int
-	// 同时给类别时每个条目另加的输出预算：一个带引号的短字符串，几个类别时约 8 个 token。
+	// 给类别时每个条目另加的输出预算：一个带引号的短字符串，几个类别时约 8 个 token。
 	MaxTopicTokensPerItem int
 	MinOutputTokens       int
 	Temperature           float32
@@ -327,14 +327,14 @@ func NewOrderedClassifier(model llm.Model, mode OrderedMode) *OrderedClassifier 
 	return &OrderedClassifier{Model: model, Mode: mode, Options: DefaultOrderedOptions()}
 }
 
-// Identifier 是 `<模型标识>#p6-ordered`（分层为 `#p6-hier`，等级加类别为 `#p6-joint`，只给类别为 `#p6-topics`）。它写进 privacy_basis，格式不能变。
+// Identifier 是 `<模型标识>#p6-ordered`（分层为 `#p6-hier`，只给类别为 `#p6-topics`、`#p6-checklist`）。它写进 privacy_basis，格式不能变。
 func (c *OrderedClassifier) Identifier() string {
 	suffix := "hier"
 	switch c.Mode {
-	case ModeJoint:
-		suffix = "joint"
 	case ModeTopics:
 		suffix = "topics"
+	case ModeChecklist:
+		suffix = "checklist"
 	case ModeDirect:
 		suffix = "ordered"
 	}
@@ -409,48 +409,24 @@ func (c *OrderedClassifier) Classify(ctx context.Context, batch Batch) (Result, 
 	}
 
 	switch c.Mode {
-	case ModeJoint:
-		rendered := renderOrdered(batch, nil, c.Options.MaxCharactersPerBlock, jointRequest)
+	case ModeTopics, ModeChecklist:
+		system, request, parse, extra := TopicsSystemPrompt(), topicsRequest, ParseOrderedTopics, c.Options.MaxTopicTokensPerItem
+		if c.Mode == ModeChecklist {
+			system, request, parse, extra = ChecklistSystemPrompt(), checklistRequest, ParseChecklist, 2*c.Options.MaxTopicTokensPerItem
+		}
+		rendered := renderOrdered(batch, nil, c.Options.MaxCharactersPerBlock, request)
 		targets := rendered.Targets
 		if len(targets) == 0 {
 			break
 		}
-		text, used, err := c.complete(ctx, JointSystemPrompt(), rendered.Text, len(targets), c.Options.MaxTopicTokensPerItem)
+		text, used, err := c.complete(ctx, system, rendered.Text, len(targets), extra)
 		if err != nil {
 			return Result{}, err
 		}
 		if used != nil {
 			usage = *used
 		}
-		values, err := ParseOrdered(text, len(targets), 0, 3)
-		if err != nil {
-			return Result{}, err
-		}
-		for i, target := range targets {
-			result.Levels[target] = domain.PrivacyLevel(values[i])
-		}
-		// 类别不合格时只用等级：类别保持未判定。
-		if topics, err := ParseOrderedTopics(text, len(targets)); err == nil {
-			for i, target := range targets {
-				result.Topics[target] = settledTopics(topics[i], result.Levels[target])
-			}
-		} else {
-			result.TopicsError = err
-		}
-	case ModeTopics:
-		rendered := renderOrdered(batch, nil, c.Options.MaxCharactersPerBlock, topicsRequest)
-		targets := rendered.Targets
-		if len(targets) == 0 {
-			break
-		}
-		text, used, err := c.complete(ctx, TopicsSystemPrompt(), rendered.Text, len(targets), c.Options.MaxTopicTokensPerItem)
-		if err != nil {
-			return Result{}, err
-		}
-		if used != nil {
-			usage = *used
-		}
-		topics, err := ParseOrderedTopics(text, len(targets))
+		topics, err := parse(text, len(targets))
 		if err != nil {
 			return Result{}, err
 		}

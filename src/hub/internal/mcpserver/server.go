@@ -33,9 +33,9 @@ type Settings interface {
 // 对应 Swift 的 `onDemandClassification()`（AmaiMCPServer.swift:328-365）；Swift 在 amai-mcp 进程里自己建一个实例，
 // 这里共用 Hub 的那一个。
 type Classifier interface {
-	ClassifyObservations(ctx context.Context, ids []string, trigger, principal string, pendingBlocksPerContext int) privacy.Outcome
-	ClassifyBlocks(ctx context.Context, ids []int64, trigger, principal string) privacy.Outcome
-	ClassifyDerived(ctx context.Context, targets []privacy.DerivedTarget, trigger, principal string) privacy.Outcome
+	ClassifyObservations(ctx context.Context, ids []string, trigger string, principal domain.Principal, pendingBlocksPerContext int) privacy.Outcome
+	ClassifyBlocks(ctx context.Context, ids []int64, trigger string, principal domain.Principal) privacy.Outcome
+	ClassifyDerived(ctx context.Context, targets []privacy.DerivedTarget, trigger string, principal domain.Principal) privacy.Outcome
 }
 
 var _ Classifier = (*privacy.Service)(nil)
