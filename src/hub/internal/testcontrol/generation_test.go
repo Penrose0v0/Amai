@@ -14,6 +14,8 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	amaiv1 "github.com/Penrose0v0/Amai/src/hub/gen/amai/v1"
+	"github.com/Penrose0v0/Amai/src/hub/gen/amai/v1/amaiv1connect"
+	"github.com/Penrose0v0/Amai/src/hub/internal/app/apptest"
 	"github.com/Penrose0v0/Amai/src/hub/internal/claudecode"
 	"github.com/Penrose0v0/Amai/src/hub/internal/ingest/ingesttest"
 	"github.com/Penrose0v0/Amai/src/hub/internal/memorygen"
@@ -203,6 +205,60 @@ func TestDrainClassificationQueue(t *testing.T) {
 	again, err := f.control("").DrainClassificationQueue(ctx, connect.NewRequest(&tcv1.DrainClassificationQueueRequest{ClassifierModel: "sonnet"}))
 	if err != nil || again.Msg.GetClassifierCalls() != 0 {
 		t.Fatalf("second drain: %v %v", again, err)
+	}
+}
+
+// 类别按构造摆放，或由按需分类的服务为一个下游主体判完；判完之后只开放了一部分类别的主体读得到。
+func TestTopicsForAReader(t *testing.T) {
+	scriptedEverything(t)
+	f := start(t)
+	ctx := context.Background()
+	f.seed(t)
+	id := ingesttest.SurfaceID(1, 0)
+	reader := "external:mcp:reader"
+	for _, scope := range []string{"observation", "memory:work"} {
+		if _, err := amaiv1connect.NewPrivacyServiceClient(f.http, apptest.UnixBaseURL, headers(f.token, "")).SetGrant(ctx, connect.NewRequest(&amaiv1.SetGrantRequest{
+			Principal: reader, Scope: scope, MaxLevel: amaiv1.PrivacyLevel_PRIVACY_LEVEL_L1,
+		})); err != nil {
+			t.Fatal(err)
+		}
+	}
+	visible := func() int {
+		t.Helper()
+		got, err := f.observations(reader).GetObservation(ctx, connect.NewRequest(&amaiv1.GetObservationRequest{Id: id}))
+		if connect.CodeOf(err) == connect.CodeNotFound {
+			return 0
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		return len(got.Msg.GetObservation().GetBlocks())
+	}
+	if visible() != 0 {
+		t.Fatal("readable before anything was judged")
+	}
+	done, err := f.control("").ClassifyForReader(ctx, connect.NewRequest(&tcv1.ClassifyForReaderRequest{
+		Principal: reader, ClassifierModel: "sonnet", ObservationIds: []string{id},
+	}))
+	if err != nil || done.Msg.GetRemaining() != 0 || done.Msg.GetClassified() == 0 {
+		t.Fatalf("classify: %v %v", done, err)
+	}
+	if visible() == 0 {
+		t.Fatal("not readable after the reader's content was judged as work")
+	}
+	owner, err := f.observations("").GetObservation(ctx, connect.NewRequest(&amaiv1.GetObservationRequest{Id: id}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	place := &tcv1.PlaceObservationTopicsRequest{ObservationId: id}
+	for _, block := range owner.Msg.GetObservation().GetBlocks() {
+		place.Blocks = append(place.Blocks, &tcv1.BlockTopics{BlockId: block.GetId(), Topics: &amaiv1.ContentTopics{Categories: []string{"health"}}})
+	}
+	if placed, err := f.control("").PlaceObservationTopics(ctx, connect.NewRequest(place)); err != nil || int(placed.Msg.GetWritten()) != len(place.Blocks) {
+		t.Fatalf("place: %v %v", placed, err)
+	}
+	if visible() != 0 {
+		t.Fatal("health content is readable with only work open")
 	}
 }
 

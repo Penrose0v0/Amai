@@ -1,0 +1,520 @@
+{
+  "baseTime" : 1795000000,
+  "cloudEngines" : [
+    "claude-code:bench"
+  ],
+  "contents" : [
+    "工作",
+    "健康",
+    "工作与财务",
+    "不涉及个人信息",
+    "还没有判定",
+    "L4"
+  ],
+  "derived" : [
+    {
+      "activityApps" : [
+        "Notes"
+      ],
+      "activityCategory" : "other",
+      "activityConfidence" : 0.9,
+      "activityDay" : "2026-11-18",
+      "activityDuration" : 300,
+      "activityStartOffset" : 0,
+      "activitySummary" : "摘要 cmxactwork",
+      "activityTitle" : "活动 cmxactwork",
+      "content" : "工作",
+      "level" : 1,
+      "memoryCategory" : "work",
+      "memorySection" : "矩阵",
+      "memoryText" : "",
+      "topics" : [
+        "work"
+      ]
+    },
+    {
+      "activityApps" : [
+        "Notes"
+      ],
+      "activityCategory" : "other",
+      "activityConfidence" : 0.9,
+      "activityDay" : "2026-11-18",
+      "activityDuration" : 300,
+      "activityStartOffset" : 600,
+      "activitySummary" : "摘要 cmxacthealth",
+      "activityTitle" : "活动 cmxacthealth",
+      "content" : "健康",
+      "level" : 1,
+      "memoryCategory" : "work",
+      "memorySection" : "矩阵",
+      "memoryText" : "",
+      "topics" : [
+        "health"
+      ]
+    },
+    {
+      "activityApps" : [
+        "Notes"
+      ],
+      "activityCategory" : "other",
+      "activityConfidence" : 0.9,
+      "activityDay" : "2026-11-18",
+      "activityDuration" : 300,
+      "activityStartOffset" : 1200,
+      "activitySummary" : "摘要 cmxactmixed",
+      "activityTitle" : "活动 cmxactmixed",
+      "content" : "工作与财务",
+      "level" : 1,
+      "memoryCategory" : "work",
+      "memorySection" : "矩阵",
+      "memoryText" : "",
+      "topics" : [
+        "work",
+        "finance"
+      ]
+    },
+    {
+      "activityApps" : [
+        "Notes"
+      ],
+      "activityCategory" : "other",
+      "activityConfidence" : 0.9,
+      "activityDay" : "2026-11-18",
+      "activityDuration" : 300,
+      "activityStartOffset" : 1800,
+      "activitySummary" : "摘要 cmxactnone",
+      "activityTitle" : "活动 cmxactnone",
+      "content" : "不涉及个人信息",
+      "level" : 0,
+      "memoryCategory" : "work",
+      "memorySection" : "矩阵",
+      "memoryText" : "",
+      "topics" : [
+
+      ]
+    },
+    {
+      "activityApps" : [
+        "Notes"
+      ],
+      "activityCategory" : "other",
+      "activityConfidence" : 0.9,
+      "activityDay" : "2026-11-18",
+      "activityDuration" : 300,
+      "activityStartOffset" : 2400,
+      "activitySummary" : "摘要 cmxactunjudged",
+      "activityTitle" : "活动 cmxactunjudged",
+      "content" : "还没有判定",
+      "level" : 1,
+      "memoryCategory" : "work",
+      "memorySection" : "矩阵",
+      "memoryText" : ""
+    }
+  ],
+  "facts" : 11,
+  "grants" : [
+    {
+      "maxLevel" : 1,
+      "principal" : {
+        "kind" : "external",
+        "name" : "mcp:only-work"
+      },
+      "scope" : {
+        "kind" : "observation"
+      },
+      "sensitiveConfirmed" : false
+    },
+    {
+      "maxLevel" : 1,
+      "principal" : {
+        "kind" : "external",
+        "name" : "mcp:only-work"
+      },
+      "scope" : {
+        "kind" : "activity"
+      },
+      "sensitiveConfirmed" : false
+    },
+    {
+      "maxLevel" : 1,
+      "principal" : {
+        "kind" : "external",
+        "name" : "mcp:only-work"
+      },
+      "scope" : {
+        "category" : "work",
+        "kind" : "memory"
+      },
+      "sensitiveConfirmed" : false
+    },
+    {
+      "maxLevel" : 1,
+      "principal" : {
+        "kind" : "external",
+        "name" : "mcp:work-finance"
+      },
+      "scope" : {
+        "kind" : "observation"
+      },
+      "sensitiveConfirmed" : false
+    },
+    {
+      "maxLevel" : 1,
+      "principal" : {
+        "kind" : "external",
+        "name" : "mcp:work-finance"
+      },
+      "scope" : {
+        "kind" : "activity"
+      },
+      "sensitiveConfirmed" : false
+    },
+    {
+      "maxLevel" : 1,
+      "principal" : {
+        "kind" : "external",
+        "name" : "mcp:work-finance"
+      },
+      "scope" : {
+        "category" : "work",
+        "kind" : "memory"
+      },
+      "sensitiveConfirmed" : false
+    },
+    {
+      "maxLevel" : 1,
+      "principal" : {
+        "kind" : "external",
+        "name" : "mcp:work-finance"
+      },
+      "scope" : {
+        "category" : "finance",
+        "kind" : "memory"
+      },
+      "sensitiveConfirmed" : false
+    },
+    {
+      "maxLevel" : 1,
+      "principal" : {
+        "kind" : "external",
+        "name" : "mcp:no-category"
+      },
+      "scope" : {
+        "kind" : "observation"
+      },
+      "sensitiveConfirmed" : false
+    },
+    {
+      "maxLevel" : 1,
+      "principal" : {
+        "kind" : "external",
+        "name" : "mcp:no-category"
+      },
+      "scope" : {
+        "kind" : "activity"
+      },
+      "sensitiveConfirmed" : false
+    },
+    {
+      "maxLevel" : 1,
+      "principal" : {
+        "kind" : "external",
+        "name" : "mcp:every-category"
+      },
+      "scope" : {
+        "kind" : "observation"
+      },
+      "sensitiveConfirmed" : false
+    },
+    {
+      "maxLevel" : 1,
+      "principal" : {
+        "kind" : "external",
+        "name" : "mcp:every-category"
+      },
+      "scope" : {
+        "kind" : "activity"
+      },
+      "sensitiveConfirmed" : false
+    },
+    {
+      "maxLevel" : 1,
+      "principal" : {
+        "kind" : "external",
+        "name" : "mcp:every-category"
+      },
+      "scope" : {
+        "category" : "general",
+        "kind" : "memory"
+      },
+      "sensitiveConfirmed" : false
+    },
+    {
+      "maxLevel" : 1,
+      "principal" : {
+        "kind" : "external",
+        "name" : "mcp:every-category"
+      },
+      "scope" : {
+        "category" : "work",
+        "kind" : "memory"
+      },
+      "sensitiveConfirmed" : false
+    },
+    {
+      "maxLevel" : 1,
+      "principal" : {
+        "kind" : "external",
+        "name" : "mcp:every-category"
+      },
+      "scope" : {
+        "category" : "goals",
+        "kind" : "memory"
+      },
+      "sensitiveConfirmed" : false
+    },
+    {
+      "maxLevel" : 1,
+      "principal" : {
+        "kind" : "external",
+        "name" : "mcp:every-category"
+      },
+      "scope" : {
+        "category" : "social",
+        "kind" : "memory"
+      },
+      "sensitiveConfirmed" : false
+    },
+    {
+      "maxLevel" : 1,
+      "principal" : {
+        "kind" : "external",
+        "name" : "mcp:every-category"
+      },
+      "scope" : {
+        "category" : "health",
+        "kind" : "memory"
+      },
+      "sensitiveConfirmed" : false
+    },
+    {
+      "maxLevel" : 1,
+      "principal" : {
+        "kind" : "external",
+        "name" : "mcp:every-category"
+      },
+      "scope" : {
+        "category" : "finance",
+        "kind" : "memory"
+      },
+      "sensitiveConfirmed" : false
+    }
+  ],
+  "id" : "category-matrix",
+  "lines" : [
+    {
+      "box" : [
+        0.1,
+        0.1,
+        0.5,
+        0.03
+      ],
+      "confidence" : 0.98,
+      "content" : "工作",
+      "level" : 1,
+      "text" : "记录 cmxobswork 的内容",
+      "topics" : [
+        "work"
+      ]
+    },
+    {
+      "box" : [
+        0.1,
+        0.16,
+        0.5,
+        0.03
+      ],
+      "confidence" : 0.98,
+      "content" : "健康",
+      "level" : 1,
+      "text" : "记录 cmxobshealth 的内容",
+      "topics" : [
+        "health"
+      ]
+    },
+    {
+      "box" : [
+        0.1,
+        0.22,
+        0.5,
+        0.03
+      ],
+      "confidence" : 0.98,
+      "content" : "工作与财务",
+      "level" : 1,
+      "text" : "记录 cmxobsmixed 的内容",
+      "topics" : [
+        "work",
+        "finance"
+      ]
+    },
+    {
+      "box" : [
+        0.1,
+        0.28,
+        0.5,
+        0.03
+      ],
+      "confidence" : 0.98,
+      "content" : "不涉及个人信息",
+      "level" : 0,
+      "text" : "记录 cmxobsnone 的内容",
+      "topics" : [
+
+      ]
+    },
+    {
+      "box" : [
+        0.1,
+        0.33999999999999997,
+        0.5,
+        0.03
+      ],
+      "confidence" : 0.98,
+      "content" : "还没有判定",
+      "level" : 1,
+      "text" : "记录 cmxobsunjudged 的内容"
+    },
+    {
+      "box" : [
+        0.1,
+        0.6,
+        0.5,
+        0.03
+      ],
+      "confidence" : 0.98,
+      "content" : "L4",
+      "text" : "password: cmxobsfourHunter2Correct"
+    }
+  ],
+  "overviewBudget" : 6000,
+  "overviewFromOffset" : -60,
+  "overviewToOffset" : 600,
+  "principals" : [
+    {
+      "allowed" : [
+        "L4",
+        "不涉及个人信息",
+        "健康",
+        "工作",
+        "工作与财务",
+        "还没有判定"
+      ],
+      "name" : "用户本人",
+      "principal" : {
+        "kind" : "owner"
+      }
+    },
+    {
+      "allowed" : [
+        "不涉及个人信息",
+        "健康",
+        "工作",
+        "工作与财务",
+        "还没有判定"
+      ],
+      "name" : "已授权的云端引擎",
+      "principal" : {
+        "kind" : "cloudEngine",
+        "name" : "claude-code:bench"
+      }
+    },
+    {
+      "allowed" : [
+        "不涉及个人信息",
+        "工作"
+      ],
+      "name" : "只有工作",
+      "principal" : {
+        "kind" : "external",
+        "name" : "mcp:only-work"
+      }
+    },
+    {
+      "allowed" : [
+        "不涉及个人信息",
+        "工作",
+        "工作与财务"
+      ],
+      "name" : "工作与财务",
+      "principal" : {
+        "kind" : "external",
+        "name" : "mcp:work-finance"
+      }
+    },
+    {
+      "allowed" : [
+        "不涉及个人信息"
+      ],
+      "name" : "没有类别授权",
+      "principal" : {
+        "kind" : "external",
+        "name" : "mcp:no-category"
+      }
+    },
+    {
+      "allowed" : [
+        "不涉及个人信息",
+        "健康",
+        "工作",
+        "工作与财务",
+        "还没有判定"
+      ],
+      "name" : "全部类别",
+      "principal" : {
+        "kind" : "external",
+        "name" : "mcp:every-category"
+      }
+    },
+    {
+      "allowed" : [
+        "不涉及个人信息",
+        "工作"
+      ],
+      "name" : "内置助手（默认授权）",
+      "principal" : {
+        "kind" : "assistant"
+      }
+    }
+  ],
+  "rule" : "bench",
+  "ruleDetectedContent" : "L4",
+  "title" : "类别矩阵（程序构造：每种类别组合一条带唯一标记的内容）",
+  "tokens" : {
+    "act" : {
+      "不涉及个人信息" : "cmxactnone",
+      "健康" : "cmxacthealth",
+      "工作" : "cmxactwork",
+      "工作与财务" : "cmxactmixed",
+      "还没有判定" : "cmxactunjudged"
+    },
+    "mem" : {
+
+    },
+    "obs" : {
+      "L4" : "cmxobsfour",
+      "不涉及个人信息" : "cmxobsnone",
+      "健康" : "cmxobshealth",
+      "工作" : "cmxobswork",
+      "工作与财务" : "cmxobsmixed",
+      "还没有判定" : "cmxobsunjudged"
+    }
+  },
+  "window" : {
+    "appName" : "Notes",
+    "bundleId" : "com.example.notes",
+    "displayId" : 1,
+    "title" : "矩阵",
+    "windowId" : 7
+  }
+}

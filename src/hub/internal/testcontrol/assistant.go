@@ -109,9 +109,17 @@ func (s *service) sessions(ctx context.Context, m *tcv1.AskAssistantRequest) (*a
 		return nil, connect.NewError(connect.CodeInternal, errors.New("cannot open the recall index"))
 	}
 	clock := func() time.Time { return now }
+	// 与产品相同：助手读到没有定级、没有判定类别的内容时，由记忆模型先分类。
+	var classification assistant.Classification
+	s.generation.mu.Lock()
+	reader := s.generation.latest
+	s.generation.mu.Unlock()
+	if reader != nil {
+		classification = assistant.ServiceClassification{Service: reader.service, Resolve: reader.resolve, Store: s.hub.Store}
+	}
 	source := assistant.NewDatabaseSource(
 		s.hub.Store, retrieval.NewIndex(recall, s.logger), assistant.RecallCategories(domain.DefaultAssistantAccess()), true,
-		assistant.DatabaseSourceOptions{Location: location, Now: clock, Logger: s.logger},
+		assistant.DatabaseSourceOptions{Classification: classification, Location: location, Now: clock, Logger: s.logger},
 	)
 	builder := assistant.NewContextBuilder(m.GetLanguage(), promptLocation)
 	config := assistant.DefaultConfig()

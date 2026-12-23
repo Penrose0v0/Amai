@@ -574,6 +574,8 @@ public struct SUTActivityPlacement: Codable, Sendable {
     public var level: SUTPrivacyLevel?
     /// 等级的依据里写的规则名，也是系统身份的名字。
     public var rule: String
+    /// 涉及的类别；nil 是还没有判定。
+    public var topics: [String]?
 }
 
 /// 以导入身份直接写一条记忆。

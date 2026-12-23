@@ -409,6 +409,14 @@ public enum AgentQARunner {
     /// 每个被问到的事实：Amai 里有没有（用户本人），这个客户端读不读得到（它的访问主体）。
     static func presence(_ run: ScenarioRun, principal: SUTPrincipal, questions: [Scenario.Question]) async throws -> [String: AgentFactPresence] {
         let sut = run.sut
+        // 产品在客户端来读时才定级、判定类别；没被问到的内容此时还没有判定。先为这个主体判完，再看它读不读得到。
+        let askedFacts = Set(questions.flatMap(\.facts)).compactMap { run.scenario.fact($0) }
+        let asked = run.observations.values.filter { o in
+            askedFacts.contains { fact in
+                Evidence.mentions(fact, sources: Array(Set(run.sightings.filter { $0.fact == fact.id }.map(\.text))), in: o.allText)
+            }
+        }
+        try await sut.classify(for: principal, observationIds: asked.map(\.id).sorted())
         var activityQuery = SUTActivityQuery()
         activityQuery.limit = 2000
         var memoryQuery = SUTMemoryQuery()

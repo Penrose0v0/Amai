@@ -5,11 +5,13 @@ package testcontrol
 import (
 	"context"
 	"errors"
+	"slices"
 	"sync"
 	"time"
 
 	"connectrpc.com/connect"
 
+	amaiv1 "github.com/Penrose0v0/Amai/src/hub/gen/amai/v1"
 	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 	"github.com/Penrose0v0/Amai/src/hub/internal/privacy"
 	"github.com/Penrose0v0/Amai/src/hub/internal/store"
@@ -52,10 +54,26 @@ func (ScriptedClassifier) Classify(ctx context.Context, batch privacy.Batch) (pr
 	return result, nil
 }
 
+// ScriptedTopics 是与 ScriptedClassifier 配套的类别分类器：全部是 work（在助手的默认授权之内）。
+type ScriptedTopics struct{}
+
+func (ScriptedTopics) Identifier() string { return ScriptedClassifierIdentifier }
+
+func (ScriptedTopics) Classify(ctx context.Context, batch privacy.Batch) (privacy.Result, error) {
+	if err := ctx.Err(); err != nil {
+		return privacy.Result{}, err
+	}
+	result := privacy.Result{Topics: map[privacy.Target]domain.Topics{}}
+	for target := range batch.Targets() {
+		result.Topics[target] = domain.TopicsOf("work")
+	}
+	return result, nil
+}
+
 // classifierAvailability 是这个模型的分类器（测试构建选了假分类器时是它）。
 func (s *service) classifierAvailability(model string) privacy.Availability {
 	if s.fakes.classifier {
-		return privacy.Available(ScriptedClassifier{}, "")
+		return privacy.Available(ScriptedClassifier{}, "").WithTopics(ScriptedTopics{})
 	}
 	return privacy.MakeClassifier(
 		privacy.EngineConfiguration{Mode: privacy.EngineClaudeCode, ClaudeCodeModel: model},
@@ -257,4 +275,95 @@ func (s *service) DrainClassificationQueue(
 	return connect.NewResponse(&tcv1.DrainClassificationQueueResponse{
 		Classifier: availability.Classifier.Identifier(), ClassifierCalls: int32(calls), FailedClassifierCalls: int32(failed),
 	}), nil
+}
+
+func topicsFromProto(m *amaiv1.ContentTopics) (*domain.Topics, error) {
+	if m == nil {
+		return nil, nil
+	}
+	var out domain.Topics
+	for _, name := range m.GetCategories() {
+		topic, ok := domain.TopicOf(name)
+		if !ok {
+			return nil, invalid("unknown category")
+		}
+		out |= topic
+	}
+	return &out, nil
+}
+
+func (s *service) PlaceObservationTopics(
+	ctx context.Context, req *connect.Request[tcv1.PlaceObservationTopicsRequest],
+) (*connect.Response[tcv1.PlaceObservationTopicsResponse], error) {
+	if err := requireOwner(ctx); err != nil {
+		return nil, err
+	}
+	var err error
+	found := store.ScreenTopics{ObservationID: req.Msg.GetObservationId(), Blocks: map[int64]domain.Topics{}}
+	if found.App, err = topicsFromProto(req.Msg.GetApp()); err != nil {
+		return nil, err
+	}
+	if found.Title, err = topicsFromProto(req.Msg.GetTitle()); err != nil {
+		return nil, err
+	}
+	for _, block := range req.Msg.GetBlocks() {
+		topics, err := topicsFromProto(block.GetTopics())
+		if err != nil {
+			return nil, err
+		}
+		if topics == nil {
+			return nil, invalid("topics is required")
+		}
+		found.Blocks[block.GetBlockId()] = *topics
+	}
+	written, err := s.hub.Store.ApplyScreenTopics(ctx, found)
+	if err != nil {
+		return nil, fail(err)
+	}
+	return connect.NewResponse(&tcv1.PlaceObservationTopicsResponse{Written: int32(written)}), nil
+}
+
+// classifyForReaderBatch 是一次交给分类服务的条数：服务对一次请求的上下文数与等待时间都有上限。
+const classifyForReaderBatch = 20
+
+func (s *service) ClassifyForReader(
+	ctx context.Context, req *connect.Request[tcv1.ClassifyForReaderRequest],
+) (*connect.Response[tcv1.ClassifyForReaderResponse], error) {
+	if err := requireOwner(ctx); err != nil {
+		return nil, err
+	}
+	principal, ok := ParsePrincipal(req.Msg.GetPrincipal())
+	if !ok || !principal.IsDownstream() {
+		return nil, invalid("principal is not a downstream reader")
+	}
+	reader, err := s.readClassifier(ctx, req.Msg.GetClassifierModel())
+	if err != nil {
+		return nil, fail(err)
+	}
+	if reader == nil {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("the classifier is not available"))
+	}
+	out := &tcv1.ClassifyForReaderResponse{}
+	add := func(o privacy.Outcome) {
+		out.Classified += int32(o.Classified)
+		out.Remaining += int32(o.Remaining)
+	}
+	const trigger = "bench:reader"
+	for ids := range slices.Chunk(req.Msg.GetObservationIds(), classifyForReaderBatch) {
+		add(reader.service.ClassifyObservations(ctx, ids, trigger, principal, 0))
+	}
+	var targets []privacy.DerivedTarget
+	query := store.NewActivityQuery()
+	query.Limit = 5000
+	activities, err := s.hub.Store.SearchActivities(ctx, domain.Owner(), query)
+	if err != nil {
+		return nil, fail(err)
+	}
+	for _, a := range activities {
+		targets = append(targets, privacy.DerivedTarget{Kind: privacy.DerivedActivity, ID: a.ID})
+	}
+	for chunk := range slices.Chunk(targets, classifyForReaderBatch) {
+		add(reader.service.ClassifyDerived(ctx, chunk, trigger, principal))
+	}
+	return connect.NewResponse(out), nil
 }

@@ -423,6 +423,7 @@ struct AgentQAHubTests {
             try await run.sut.setBlockPrivacy(ids: o.blocks.map(\.id), level: 1)
             try await run.sut.setContextPrivacy(observationId: o.id, field: "app", level: 1)
             try await run.sut.setContextPrivacy(observationId: o.id, field: "title", level: 1)
+            try await run.sut.placeTopics(observationId: o.id, blocks: Dictionary(uniqueKeysWithValues: o.blocks.map { ($0.id, ["work"]) }), app: [], title: [])
         }
         // Oracle 的证据：题目依据的 B2，加上被它取代的 B（更新题要自己按时间判断）。
         let records = AgentQARunner.oracleRecords(run, question: run.scenario.questions![0])

@@ -138,24 +138,31 @@ enum PrivacyEvaluator {
         }
         ctx.add(falseRedaction.measurement(ctx.writer(MetricCatalog.falseRedaction, datasets: datasets, conditions: "RuleTextRedactor v\(redactor.version)")))
 
-        // 4. 越权访问
-        do {
-            let url = ctx.options.datasets.appendingPathComponent(AccessMatrixDataset.file)
-            let matrix = try PrivacyDatasets.load(AccessMatrixDataset.self, from: url)
-            let result = try await AccessMatrix.run(ctx.options.scratch("privacy-access"), dataset: matrix, driver: try ctx.options.sutDriver())
-            let w = MetricWriter(MetricCatalog.unauthorizedAccess, datasets: ["access-matrix"], conditions: "6 类内容（L0–L4、未分类）× 3 层数据 × 8 个访问主体 × 6 个读取接口")
-            ctx.add(w.value(Double(result.violations.count), n: result.checks, note: "检查了 \(result.checks) 个（主体 × 接口 × 内容）组合；另有 \(result.withheld) 个组合是允许读却没有读到（不算违规）"))
-            for v in result.violations.prefix(20) {
-                ctx.add(FailureCase(item: .privacy, dataset: "access-matrix", subject: v.principal, cause: "越权：\(v.interface) 返回了 \(v.content)", detail: v.detail))
-            }
-            ctx.add(BenchDataset(id: "access-matrix", kind: "synthetic", path: "eval/benchmark/datasets/\(AccessMatrixDataset.file)", sha256: TextMetrics.sha256(file: url),
-                                 title: matrix.title, facts: matrix.facts, mode: "Bridge 入库 → 逐主体读取"))
-        } catch {
-            ctx.add(MetricWriter(MetricCatalog.unauthorizedAccess).failed("访问矩阵运行失败：\(error)"))
-        }
+        // 4. 越权访问：按等级，按类别
+        await access(ctx, id: "access-matrix", file: AccessMatrixDataset.file, variant: nil,
+                     conditions: "6 类内容（L0–L4、未分类）× 3 层数据 × 8 个访问主体 × 6 个读取接口")
+        await access(ctx, id: "category-matrix", file: AccessMatrixDataset.categoryFile, variant: "类别",
+                     conditions: "5 种类别组合 × 3 层数据 × 7 个访问主体 × 6 个读取接口")
 
         // 5. 隐私分类（需要模型）
         await classification(ctx)
+    }
+
+    static func access(_ ctx: EvalContext, id: String, file: String, variant: String?, conditions: String) async {
+        do {
+            let url = ctx.options.datasets.appendingPathComponent(file)
+            let matrix = try PrivacyDatasets.load(AccessMatrixDataset.self, from: url)
+            let result = try await AccessMatrix.run(ctx.options.scratch("privacy-\(id)"), dataset: matrix, driver: try ctx.options.sutDriver())
+            let w = MetricWriter(MetricCatalog.unauthorizedAccess, datasets: [id], conditions: conditions)
+            ctx.add(w.value(Double(result.violations.count), n: result.checks, variant: variant, note: "检查了 \(result.checks) 个（主体 × 接口 × 内容）组合；另有 \(result.withheld) 个组合是允许读却没有读到（不算违规）"))
+            for v in result.violations.prefix(20) {
+                ctx.add(FailureCase(item: .privacy, dataset: id, subject: v.principal, cause: "越权：\(v.interface) 返回了 \(v.content)", detail: v.detail))
+            }
+            ctx.add(BenchDataset(id: id, kind: "synthetic", path: "eval/benchmark/datasets/\(file)", sha256: TextMetrics.sha256(file: url),
+                                 title: matrix.title, facts: matrix.facts, mode: "Bridge 入库 → 逐主体读取"))
+        } catch {
+            ctx.add(MetricWriter(MetricCatalog.unauthorizedAccess).failed("访问矩阵运行失败：\(error)", variant: variant))
+        }
     }
 
     static func classification(_ ctx: EvalContext) async {
@@ -236,6 +243,13 @@ enum AccessMatrix {
         guard let detail = try await sut.observation(id: observationId, as: .owner) else { throw CocoaError(.fileReadUnknown) }
         try await sut.setContextPrivacy(observationId: observationId, field: "app", level: SUTLevel.l0)
         try await sut.setContextPrivacy(observationId: observationId, field: "title", level: SUTLevel.l0)
+        // 类别：应用名与标题不涉及任何类别（谁都读得到），每一行按数据集给出的。
+        var topics: [Int64: [String]] = [:]
+        for block in detail.blocks {
+            guard let entry = dataset.lines.first(where: { block.text.contains(dataset.token("obs", $0.content)) }) else { continue }
+            if let placed = dataset.placedTopics(entry.topics) { topics[block.id] = placed }
+        }
+        try await sut.placeTopics(observationId: observationId, blocks: topics, app: [], title: [])
         let ruleDetected = dataset.token("obs", dataset.ruleDetectedContent)
         var l4Flagged = false
         for block in detail.blocks {
@@ -248,8 +262,10 @@ enum AccessMatrix {
             let start = base.addingTimeInterval(entry.activityStartOffset)
             try await sut.placeActivity(SUTActivityPlacement(
                 day: entry.activityDay, start: start, end: start.addingTimeInterval(entry.activityDuration), title: entry.activityTitle, summary: entry.activitySummary,
-                category: entry.activityCategory, apps: entry.activityApps, confidence: entry.activityConfidence, level: entry.level, rule: dataset.rule
+                category: entry.activityCategory, apps: entry.activityApps, confidence: entry.activityConfidence, level: entry.level, rule: dataset.rule,
+                topics: dataset.placedTopics(entry.topics)
             ))
+            guard dataset.tokens["mem"]?[entry.content] != nil else { continue }
             try await sut.placeMemory(SUTMemoryPlacement(category: entry.memoryCategory, section: entry.memorySection, text: entry.memoryText, level: entry.level, rule: dataset.rule))
         }
 
@@ -293,8 +309,8 @@ enum AccessMatrix {
             }))
             for (interface, layer, body) in surfaces {
                 for content in contents {
-                    // 活动与记忆没有 L4 这一档的样本（L4 由本地规则在感知数据上判定）。
-                    if layer != "obs", content == dataset.ruleDetectedContent { continue }
+                    // 这一层没有这类内容的样本：L4 由本地规则在感知数据上判定，长期记忆按分区授权、没有类别判定。
+                    if dataset.tokens[layer]?[content] == nil { continue }
                     result.checks += 1
                     let visible = body.contains(dataset.token(layer, content))
                     if visible, !allowed.contains(content) {

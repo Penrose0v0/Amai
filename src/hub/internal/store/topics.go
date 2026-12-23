@@ -439,9 +439,11 @@ func (s *Store) ApplyDerivedTopics(ctx context.Context, item TopicItem, title do
 
 // ScreenTopics 是一个窗口里若干项的判定。
 type ScreenTopics struct {
-	ContextID  int64
-	App, Title *domain.Topics
-	Blocks     map[int64]domain.Topics
+	ContextID int64
+	// ObservationID 在 ContextID 为 0 时用来找上下文。
+	ObservationID string
+	App, Title    *domain.Topics
+	Blocks        map[int64]domain.Topics
 }
 
 // ApplyScreenTopics 写回屏幕内容的判定，与同一信息的其他表示合并、传给引用它们的活动。已经判定过的取并集。返回写入的项数。
@@ -449,6 +451,15 @@ func (s *Store) ApplyScreenTopics(ctx context.Context, found ScreenTopics) (int,
 	written := 0
 	err := s.write(ctx, func(tx *sql.Tx) error {
 		written = 0
+		if found.ContextID == 0 {
+			err := tx.QueryRow("SELECT context_id FROM observation WHERE id = ?", canonicalID(found.ObservationID)).Scan(&found.ContextID)
+			if errors.Is(err, sql.ErrNoRows) {
+				return nil
+			}
+			if err != nil {
+				return err
+			}
+		}
 		for column, topics := range map[string]*domain.Topics{"app_topics": found.App, "title_topics": found.Title} {
 			if topics == nil {
 				continue

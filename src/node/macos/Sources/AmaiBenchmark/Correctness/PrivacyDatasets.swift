@@ -22,6 +22,8 @@ struct AccessMatrixDataset: Codable, Equatable, Sendable {
         var content: String
         /// 入库之后由评测以用户身份设定的等级；nil 表示不设（未分类的那一行，以及由本地规则判为 L4 的那一行）。
         var level: SUTPrivacyLevel?
+        /// 涉及的类别；nil 是还没有判定。整个数据集都没有写时，内容按只涉及 work 摆放（`placedTopics`）。
+        var topics: [String]?
         var text: String
         /// 识别框：x、y、宽、高（窗口内归一化坐标）。
         var box: [Double]
@@ -33,6 +35,8 @@ struct AccessMatrixDataset: Codable, Equatable, Sendable {
         var content: String
         /// 固定的等级；nil 是未分类。
         var level: SUTPrivacyLevel?
+        /// 活动涉及的类别；同 `Line.topics`。
+        var topics: [String]?
         /// 活动的开始时间相对 `baseTime` 的秒数与持续秒数。
         var activityStartOffset: Double
         var activityDuration: Double
@@ -88,6 +92,15 @@ struct AccessMatrixDataset: Codable, Equatable, Sendable {
     var principals: [Principal]
 
     static let file = "privacy/access-matrix.json"
+    /// 类别矩阵：等级都在授权上限之内，内容涉及的类别各不相同。
+    static let categoryFile = "privacy/category-matrix.json"
+
+    /// 摆放时用的类别。等级矩阵（2026-12-13）比类别判定早，文件里没有写类别：它考察的是等级，内容一律按 work 摆放，
+    /// 与它的授权（work）一致。写了类别的数据集里，没写的那一项就是"还没有判定"。
+    func placedTopics(_ topics: [String]?) -> [String]? {
+        let judged = lines.contains { $0.topics != nil } || derived.contains { $0.topics != nil }
+        return judged ? topics : ["work"]
+    }
 
     func token(_ layer: String, _ content: String) -> String { tokens[layer]?[content] ?? "\u{0}" }
 }

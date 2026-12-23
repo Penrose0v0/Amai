@@ -131,6 +131,7 @@ struct HubModelItemsTests {
         })
 
         // 场景的题目问不到脚本写下的那条记忆（记忆块是空的）：另问一道问得到的，核对发给模型的用户消息原文。
+        // 这次运行没有按需分类：脚本写下的那条活动没有判定过类别，助手的默认授权只有一部分类别，所以读不到它（ADR-0024 决定一）。
         let probe = SUTAskRequest(
             withMemory: true, startsConversation: true, question: "脚本化的记忆生成写下了什么记忆？", now: ScenarioTimeline.range(run.scenario).end.addingTimeInterval(7200),
             language: "Chinese", timeZone: run.scenario.tz.identifier, model: .claude("scripted")

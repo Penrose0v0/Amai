@@ -84,6 +84,12 @@ const (
 	// TestControlServiceDescribeClassifierProcedure is the fully-qualified name of the
 	// TestControlService's DescribeClassifier RPC.
 	TestControlServiceDescribeClassifierProcedure = "/amai.v1.TestControlService/DescribeClassifier"
+	// TestControlServicePlaceObservationTopicsProcedure is the fully-qualified name of the
+	// TestControlService's PlaceObservationTopics RPC.
+	TestControlServicePlaceObservationTopicsProcedure = "/amai.v1.TestControlService/PlaceObservationTopics"
+	// TestControlServiceClassifyForReaderProcedure is the fully-qualified name of the
+	// TestControlService's ClassifyForReader RPC.
+	TestControlServiceClassifyForReaderProcedure = "/amai.v1.TestControlService/ClassifyForReader"
 	// TestControlServiceAskAssistantProcedure is the fully-qualified name of the TestControlService's
 	// AskAssistant RPC.
 	TestControlServiceAskAssistantProcedure = "/amai.v1.TestControlService/AskAssistant"
@@ -125,6 +131,11 @@ type TestControlServiceClient interface {
 	DrainClassificationQueue(context.Context, *connect.Request[v1.DrainClassificationQueueRequest]) (*connect.Response[v1.DrainClassificationQueueResponse], error)
 	// 这个模型的分类器能不能用、标识是什么（不调用模型，也不分类）。
 	DescribeClassifier(context.Context, *connect.Request[v1.DescribeClassifierRequest]) (*connect.Response[v1.DescribeClassifierResponse], error)
+	// 直接摆放一条感知数据涉及的类别（不经分类器）：访问矩阵按构造给出类别。已经有判定时取并集。
+	PlaceObservationTopics(context.Context, *connect.Request[v1.PlaceObservationTopicsRequest]) (*connect.Response[v1.PlaceObservationTopicsResponse], error)
+	// 为一个下游主体把给定的感知数据、以及全部活动中还没有定级、没有判定类别的分好：与产品的按需分类同一个服务，
+	// 只是不等下游来读。评测用它在作答之后核对"这个主体最终读不读得到"。
+	ClassifyForReader(context.Context, *connect.Request[v1.ClassifyForReaderRequest]) (*connect.Response[v1.ClassifyForReaderResponse], error)
 	// 助手问一轮（与进程内驱动的 AssistantSession 同样的装配：助手主体、新安装的默认授权、没有屏幕上下文），
 	// 返回发给模型的用户消息原文。时间在请求里给出。
 	AskAssistant(context.Context, *connect.Request[v1.AskAssistantRequest]) (*connect.Response[v1.AskAssistantResponse], error)
@@ -243,6 +254,18 @@ func NewTestControlServiceClient(httpClient connect.HTTPClient, baseURL string, 
 			connect.WithSchema(testControlServiceMethods.ByName("DescribeClassifier")),
 			connect.WithClientOptions(opts...),
 		),
+		placeObservationTopics: connect.NewClient[v1.PlaceObservationTopicsRequest, v1.PlaceObservationTopicsResponse](
+			httpClient,
+			baseURL+TestControlServicePlaceObservationTopicsProcedure,
+			connect.WithSchema(testControlServiceMethods.ByName("PlaceObservationTopics")),
+			connect.WithClientOptions(opts...),
+		),
+		classifyForReader: connect.NewClient[v1.ClassifyForReaderRequest, v1.ClassifyForReaderResponse](
+			httpClient,
+			baseURL+TestControlServiceClassifyForReaderProcedure,
+			connect.WithSchema(testControlServiceMethods.ByName("ClassifyForReader")),
+			connect.WithClientOptions(opts...),
+		),
 		askAssistant: connect.NewClient[v1.AskAssistantRequest, v1.AskAssistantResponse](
 			httpClient,
 			baseURL+TestControlServiceAskAssistantProcedure,
@@ -271,6 +294,8 @@ type testControlServiceClient struct {
 	getToolCallTranscript       *connect.Client[v1.GetToolCallTranscriptRequest, v1.GetToolCallTranscriptResponse]
 	drainClassificationQueue    *connect.Client[v1.DrainClassificationQueueRequest, v1.DrainClassificationQueueResponse]
 	describeClassifier          *connect.Client[v1.DescribeClassifierRequest, v1.DescribeClassifierResponse]
+	placeObservationTopics      *connect.Client[v1.PlaceObservationTopicsRequest, v1.PlaceObservationTopicsResponse]
+	classifyForReader           *connect.Client[v1.ClassifyForReaderRequest, v1.ClassifyForReaderResponse]
 	askAssistant                *connect.Client[v1.AskAssistantRequest, v1.AskAssistantResponse]
 }
 
@@ -359,6 +384,16 @@ func (c *testControlServiceClient) DescribeClassifier(ctx context.Context, req *
 	return c.describeClassifier.CallUnary(ctx, req)
 }
 
+// PlaceObservationTopics calls amai.v1.TestControlService.PlaceObservationTopics.
+func (c *testControlServiceClient) PlaceObservationTopics(ctx context.Context, req *connect.Request[v1.PlaceObservationTopicsRequest]) (*connect.Response[v1.PlaceObservationTopicsResponse], error) {
+	return c.placeObservationTopics.CallUnary(ctx, req)
+}
+
+// ClassifyForReader calls amai.v1.TestControlService.ClassifyForReader.
+func (c *testControlServiceClient) ClassifyForReader(ctx context.Context, req *connect.Request[v1.ClassifyForReaderRequest]) (*connect.Response[v1.ClassifyForReaderResponse], error) {
+	return c.classifyForReader.CallUnary(ctx, req)
+}
+
 // AskAssistant calls amai.v1.TestControlService.AskAssistant.
 func (c *testControlServiceClient) AskAssistant(ctx context.Context, req *connect.Request[v1.AskAssistantRequest]) (*connect.Response[v1.AskAssistantResponse], error) {
 	return c.askAssistant.CallUnary(ctx, req)
@@ -400,6 +435,11 @@ type TestControlServiceHandler interface {
 	DrainClassificationQueue(context.Context, *connect.Request[v1.DrainClassificationQueueRequest]) (*connect.Response[v1.DrainClassificationQueueResponse], error)
 	// 这个模型的分类器能不能用、标识是什么（不调用模型，也不分类）。
 	DescribeClassifier(context.Context, *connect.Request[v1.DescribeClassifierRequest]) (*connect.Response[v1.DescribeClassifierResponse], error)
+	// 直接摆放一条感知数据涉及的类别（不经分类器）：访问矩阵按构造给出类别。已经有判定时取并集。
+	PlaceObservationTopics(context.Context, *connect.Request[v1.PlaceObservationTopicsRequest]) (*connect.Response[v1.PlaceObservationTopicsResponse], error)
+	// 为一个下游主体把给定的感知数据、以及全部活动中还没有定级、没有判定类别的分好：与产品的按需分类同一个服务，
+	// 只是不等下游来读。评测用它在作答之后核对"这个主体最终读不读得到"。
+	ClassifyForReader(context.Context, *connect.Request[v1.ClassifyForReaderRequest]) (*connect.Response[v1.ClassifyForReaderResponse], error)
 	// 助手问一轮（与进程内驱动的 AssistantSession 同样的装配：助手主体、新安装的默认授权、没有屏幕上下文），
 	// 返回发给模型的用户消息原文。时间在请求里给出。
 	AskAssistant(context.Context, *connect.Request[v1.AskAssistantRequest]) (*connect.Response[v1.AskAssistantResponse], error)
@@ -514,6 +554,18 @@ func NewTestControlServiceHandler(svc TestControlServiceHandler, opts ...connect
 		connect.WithSchema(testControlServiceMethods.ByName("DescribeClassifier")),
 		connect.WithHandlerOptions(opts...),
 	)
+	testControlServicePlaceObservationTopicsHandler := connect.NewUnaryHandler(
+		TestControlServicePlaceObservationTopicsProcedure,
+		svc.PlaceObservationTopics,
+		connect.WithSchema(testControlServiceMethods.ByName("PlaceObservationTopics")),
+		connect.WithHandlerOptions(opts...),
+	)
+	testControlServiceClassifyForReaderHandler := connect.NewUnaryHandler(
+		TestControlServiceClassifyForReaderProcedure,
+		svc.ClassifyForReader,
+		connect.WithSchema(testControlServiceMethods.ByName("ClassifyForReader")),
+		connect.WithHandlerOptions(opts...),
+	)
 	testControlServiceAskAssistantHandler := connect.NewUnaryHandler(
 		TestControlServiceAskAssistantProcedure,
 		svc.AskAssistant,
@@ -556,6 +608,10 @@ func NewTestControlServiceHandler(svc TestControlServiceHandler, opts ...connect
 			testControlServiceDrainClassificationQueueHandler.ServeHTTP(w, r)
 		case TestControlServiceDescribeClassifierProcedure:
 			testControlServiceDescribeClassifierHandler.ServeHTTP(w, r)
+		case TestControlServicePlaceObservationTopicsProcedure:
+			testControlServicePlaceObservationTopicsHandler.ServeHTTP(w, r)
+		case TestControlServiceClassifyForReaderProcedure:
+			testControlServiceClassifyForReaderHandler.ServeHTTP(w, r)
 		case TestControlServiceAskAssistantProcedure:
 			testControlServiceAskAssistantHandler.ServeHTTP(w, r)
 		default:
@@ -633,6 +689,14 @@ func (UnimplementedTestControlServiceHandler) DrainClassificationQueue(context.C
 
 func (UnimplementedTestControlServiceHandler) DescribeClassifier(context.Context, *connect.Request[v1.DescribeClassifierRequest]) (*connect.Response[v1.DescribeClassifierResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("amai.v1.TestControlService.DescribeClassifier is not implemented"))
+}
+
+func (UnimplementedTestControlServiceHandler) PlaceObservationTopics(context.Context, *connect.Request[v1.PlaceObservationTopicsRequest]) (*connect.Response[v1.PlaceObservationTopicsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("amai.v1.TestControlService.PlaceObservationTopics is not implemented"))
+}
+
+func (UnimplementedTestControlServiceHandler) ClassifyForReader(context.Context, *connect.Request[v1.ClassifyForReaderRequest]) (*connect.Response[v1.ClassifyForReaderResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("amai.v1.TestControlService.ClassifyForReader is not implemented"))
 }
 
 func (UnimplementedTestControlServiceHandler) AskAssistant(context.Context, *connect.Request[v1.AskAssistantRequest]) (*connect.Response[v1.AskAssistantResponse], error) {

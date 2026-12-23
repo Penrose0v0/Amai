@@ -331,15 +331,19 @@ struct HarnessReferenceTests {
         return derivedAttribution.contains(metric) || key.contains("阶段=活动记录") || key.contains("阶段=记忆")
     }
 
+    /// 参照录下之后新增的测量与数据集（类别矩阵，2026-12-24）：参照里没有，不比较；`HubSUTTests.accessMatrix` 测它。
+    static let addedSince = (measurement: "correctness.privacy.unauthorized_access[类别]", dataset: "category-matrix")
+
     /// 文档里与记忆生成、问答无关的部分：测量（按键）、数据集、说明、错误、存入与概览一级的混淆矩阵、运行的感知一侧证据。
     static func modelIndependent(_ text: String) throws -> [String: Any] {
         let document = try #require(try JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any])
         var out: [String: Any] = [:]
         for case let m as [String: Any] in document["measurements"] as? [Any] ?? [] {
-            guard let key = m["key"] as? String, !dependsOnGeneration(key) else { continue }
+            guard let key = m["key"] as? String, !dependsOnGeneration(key), key != addedSince.measurement else { continue }
             out["measurement \(key)"] = m
         }
-        for key in ["datasets", "notes", "errors", "stress"] { out[key] = document[key] }
+        for key in ["notes", "errors", "stress"] { out[key] = document[key] }
+        out["datasets"] = (document["datasets"] as? [[String: Any]] ?? []).filter { $0["id"] as? String != addedSince.dataset }
         out["confusions"] = (document["confusions"] as? [[String: Any]] ?? []).filter { ($0["id"] as? String).map { !$0.hasPrefix("memory.") } ?? true }
         out["runs"] = (document["runs"] as? [[String: Any]] ?? []).map { $0.filter { !["generation", "qa"].contains($0.key) } }
         return out

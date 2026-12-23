@@ -78,6 +78,8 @@ public final class HubSUT: SystemUnderTest, @unchecked Sendable {
         var destroyed = false
         /// 记忆生成时做读后分类（`enableReadClassification` 开启之后，每次运行都带上）。
         var readClassification = false
+        /// 读后分类用的记忆模型（Claude Code 的模型别名）。
+        var classifierModel: String?
         let streamId = UUID().uuidString.lowercased()
 
         func nextSeq() -> Int64 {
@@ -92,7 +94,7 @@ public final class HubSUT: SystemUnderTest, @unchecked Sendable {
             client.deferredSurfaces += report.deferredSurfaces
         }
 
-        func enableReadClassification() { readClassification = true }
+        func enableReadClassification(model: String) { (readClassification, classifierModel) = (true, model) }
 
         func markDestroyed() -> Bool {
             defer { destroyed = true }
@@ -498,7 +500,7 @@ public final class HubSUT: SystemUnderTest, @unchecked Sendable {
     public func enableReadClassification(engine: GenerationEngine) async throws -> Bool {
         guard case .claudeCode(let model) = engine else { return false }
         guard try await describeClassifier(model).available else { return false }
-        await state.enableReadClassification()
+        await state.enableReadClassification(model: model)
         return true
     }
 
@@ -716,6 +718,7 @@ public final class HubSUT: SystemUnderTest, @unchecked Sendable {
             return (try? JSONSerialization.jsonObject(with: response.body) as? [String: Any]) ?? [:]
         }
         _ = try await admin("PATCH", "/v1/admin/host-settings", ["mcp_enabled": true])
+        try await configureOnDemandClassification()
         let issued = try await admin("POST", "/v1/admin/mcp-tokens", ["client": name])
         guard let token = issued["token"] as? String, let url = issued["url"] as? String, !token.isEmpty, !url.isEmpty else {
             throw SUTError.unsupported("签发的令牌里没有 token 或 url（Hub 没有开对外 MCP 的监听？）")
@@ -729,6 +732,34 @@ public final class HubSUT: SystemUnderTest, @unchecked Sendable {
         }
         guard let executable = process.executableURL else { throw SUTError.unsupported("不知道 amai-hub 的路径") }
         return SUTExternalMCP(client: name, principal: principal, executable: executable, arguments: ["mcp", "--url", url, "--token-file", file.path])
+    }
+
+    /// 对外 MCP 的按需分类用 Hub 设置里的记忆模型：开启了读后分类的运行里把它配成同一个，并授权它处理数据。
+    /// 记忆生成的开关关着：定时运行不会在问答期间改动记忆。假分类器（没有云端主体）不需要也不能这样配置。
+    private func configureOnDemandClassification() async throws {
+        guard let model = await state.classifierModel else { return }
+        let described = try await describeClassifier(model)
+        guard described.available, !described.principalName.isEmpty else { return }
+        let current = try await call("amai.v1.SettingsService/GetSettings", Amai_V1_GetSettingsRequest(), as: Amai_V1_GetSettingsResponse.self).reply
+        var request = Amai_V1_UpdateSettingsRequest()
+        request.expectedVersion = current.version
+        request.settings = current.settings
+        request.settings.memoryModel.source = .claudeCode
+        request.settings.memoryModel.claudeCodeModel = model
+        request.settings.memoryGenerationEnabled = false
+        request.updateMask.paths = ["memory_model", "memory_generation_enabled"]
+        _ = try await call("amai.v1.SettingsService/UpdateSettings", request, as: Amai_V1_UpdateSettingsResponse.self)
+        // 记忆生成关着时 Hub 会撤销云端引擎的授权，所以在改完设置之后授权。
+        try await authorizeCloudEngine(described.principalName)
+    }
+
+    public func classify(for principal: SUTPrincipal, observationIds: [String]) async throws {
+        guard let model = await state.classifierModel else { return }
+        var request = Amai_V1_ClassifyForReaderRequest()
+        request.principal = principal.identifier
+        request.classifierModel = model
+        request.observationIds = observationIds
+        _ = try await control("ClassifyForReader", request, as: Amai_V1_ClassifyForReaderResponse.self)
     }
 
     public func syncAssistantDefaultGrants() async throws {
@@ -763,6 +794,25 @@ public final class HubSUT: SystemUnderTest, @unchecked Sendable {
         _ = try await call(Self.observations + "SetBlockPrivacy", request, as: Amai_V1_SetBlockPrivacyResponse.self)
     }
 
+    public func placeTopics(observationId: String, blocks: [Int64: [String]], app: [String]?, title: [String]?) async throws {
+        func topics(_ names: [String]) -> Amai_V1_ContentTopics {
+            var out = Amai_V1_ContentTopics()
+            out.categories = names
+            return out
+        }
+        var request = Amai_V1_PlaceObservationTopicsRequest()
+        request.observationID = observationId
+        request.blocks = blocks.sorted { $0.key < $1.key }.map { id, names in
+            var block = Amai_V1_BlockTopics()
+            block.blockID = id
+            block.topics = topics(names)
+            return block
+        }
+        if let app { request.app = topics(app) }
+        if let title { request.title = topics(title) }
+        _ = try await control("PlaceObservationTopics", request, as: Amai_V1_PlaceObservationTopicsResponse.self)
+    }
+
     public func placeActivity(_ a: SUTActivityPlacement) async throws {
         var request = Amai_V1_PlaceActivityRequest()
         request.day = a.day
@@ -775,7 +825,12 @@ public final class HubSUT: SystemUnderTest, @unchecked Sendable {
         if let confidence = a.confidence { request.confidence = confidence }
         request.level = try Self.level(a.level)
         request.rule = a.rule
-        _ = try await control("PlaceActivity", request, as: Amai_V1_PlaceActivityResponse.self)
+        let placed = try await control("PlaceActivity", request, as: Amai_V1_PlaceActivityResponse.self)
+        guard let topics = a.topics else { return }
+        var set = Amai_V1_SetActivityTopicsRequest()
+        set.id = placed.id
+        set.categories = topics
+        _ = try await call("amai.v1.ActivityService/SetActivityTopics", set, as: Amai_V1_SetActivityTopicsResponse.self)
     }
 
     public func placeMemory(_ m: SUTMemoryPlacement) async throws {

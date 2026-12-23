@@ -94,12 +94,16 @@ public protocol SystemUnderTest: Sendable {
     func setContextPrivacy(observationId: String, field: String, level: SUTPrivacyLevel?) async throws
     /// 用户调整内容块的等级。
     func setBlockPrivacy(ids: [Int64], level: SUTPrivacyLevel?) async throws
+    /// 按构造给出一条感知数据涉及的类别（内容块、应用名、标题），不经分类器。
+    func placeTopics(observationId: String, blocks: [Int64: [String]], app: [String]?, title: [String]?) async throws
     func placeActivity(_ activity: SUTActivityPlacement) async throws
     func placeMemory(_ memory: SUTMemoryPlacement) async throws
     /// 分类器的标识；这个模型的分类器不可用时为 nil。
     func classifierIdentifier(_ request: SUTClassificationDrainRequest) async -> String?
     /// 把等待分类的队列跑空（评测用的批处理驱动，与 App 的按需分类用同一个分类器）。
     func drainClassificationQueue(_ request: SUTClassificationDrainRequest) async throws -> SUTClassificationDrainReport
+    /// 为一个下游主体把这些感知数据与全部活动里还没有定级、没有判定类别的分好（产品在它来读时才做）。没有开启读后分类时什么都不做。
+    func classify(for principal: SUTPrincipal, observationIds: [String]) async throws
 
     // MARK: K. 统计与字节
 

@@ -43,6 +43,17 @@ struct PrivacyDatasetTests {
         #expect(embedded.id == "access-matrix" && embedded.facts == 18 && embedded.title == "访问矩阵（程序构造：每个隐私等级一条带唯一标记的内容）")
     }
 
+    @Test("the category matrix file holds the five combinations of categories and what each principal may see")
+    func categoryMatrix() throws {
+        let embedded = EmbeddedPrivacyDatasets.categoryMatrix()
+        try Self.check(embedded, file: AccessMatrixDataset.categoryFile)
+        #expect(embedded.lines.count == 6 && embedded.derived.count == 5 && embedded.principals.count == 7)
+        #expect(embedded.tokens["mem"]?.isEmpty == true)
+        // 没有类别授权的客户端也读得到不涉及个人信息的内容；还没有判定的只对六个类别全部开放的客户端可见。
+        #expect(embedded.principals.first { $0.name == "没有类别授权" }?.allowed == ["不涉及个人信息"])
+        #expect(embedded.principals.filter { $0.allowed.contains("还没有判定") }.map(\.name) == ["用户本人", "已授权的云端引擎", "全部类别"])
+    }
+
     @Test("the E11 development set file loads, is in canonical form and still holds the sixty development windows")
     func privacyClassDev() throws {
         let url = Self.datasets.appendingPathComponent(PrivacyClassSet.file)
@@ -109,6 +120,60 @@ enum EmbeddedPrivacyDatasets {
             overviewFromOffset: -60, overviewToOffset: 600, overviewBudget: 6000,
             contents: all.sorted(), ruleDetectedContent: "L4", tokens: tokens,
             principals: principals.map { .init(name: $0.0, principal: $0.1, allowed: $0.2.sorted()) }
+        )
+    }
+
+    /// 类别矩阵（2026-12-24，ADR-0024 决定一）：等级都不超过 L1，内容涉及的类别不同。活动与屏幕内容按它涉及的每一个类别授权。
+    /// 长期记忆按分区授权，由等级矩阵与 Hub 的单元测试覆盖，这里没有样本。
+    static func categoryMatrix() -> AccessMatrixDataset {
+        let contents: [(name: String, mark: String, level: SUTPrivacyLevel, topics: [String]?)] = [
+            ("工作", "work", SUTLevel.l1, ["work"]), ("健康", "health", SUTLevel.l1, ["health"]),
+            ("工作与财务", "mixed", SUTLevel.l1, ["work", "finance"]), ("不涉及个人信息", "none", SUTLevel.l0, []),
+            ("还没有判定", "unjudged", SUTLevel.l1, nil),
+        ]
+        func mark(_ layer: String, _ name: String) -> String { "cmx\(layer)\(name)" }
+        var lines = contents.enumerated().map { i, c in
+            AccessMatrixDataset.Line(content: c.name, level: c.level, topics: c.topics, text: "记录 \(mark("obs", c.mark)) 的内容",
+                                     box: [0.1, 0.1 + Double(i) * 0.06, 0.5, 0.03], confidence: 0.98)
+        }
+        lines.append(.init(content: "L4", level: nil, text: "password: cmxobsfourHunter2Correct", box: [0.1, 0.6, 0.5, 0.03], confidence: 0.98))
+        let derived = contents.enumerated().map { i, c in
+            AccessMatrixDataset.Derived(
+                content: c.name, level: c.level, topics: c.topics, activityStartOffset: Double(i) * 600, activityDuration: 300, activityDay: "2026-11-18",
+                activityTitle: "活动 \(mark("act", c.mark))", activitySummary: "摘要 \(mark("act", c.mark))", activityCategory: "other",
+                activityApps: ["Notes"], activityConfidence: 0.9, memoryCategory: "work", memorySection: "矩阵", memoryText: ""
+            )
+        }
+        let every = ["general", "work", "goals", "social", "health", "finance"]
+        let clients: [(name: String, id: String, categories: [String], allowed: [String])] = [
+            ("只有工作", "mcp:only-work", ["work"], ["工作", "不涉及个人信息"]),
+            ("工作与财务", "mcp:work-finance", ["work", "finance"], ["工作", "工作与财务", "不涉及个人信息"]),
+            ("没有类别授权", "mcp:no-category", [], ["不涉及个人信息"]),
+            ("全部类别", "mcp:every-category", every, contents.map(\.name)),
+        ]
+        var grants: [AccessMatrixDataset.Grant] = []
+        for client in clients {
+            for scope in [SUTScope.observation, .activity] + client.categories.map({ SUTScope.memory($0) }) {
+                grants.append(.init(principal: .external(client.id), scope: scope, maxLevel: SUTLevel.l1, sensitiveConfirmed: false))
+            }
+        }
+        var principals: [AccessMatrixDataset.Principal] = [
+            .init(name: "用户本人", principal: .owner, allowed: (contents.map(\.name) + ["L4"]).sorted()),
+            .init(name: "已授权的云端引擎", principal: .cloudEngine("claude-code:bench"), allowed: contents.map(\.name).sorted()),
+        ]
+        principals += clients.map { .init(name: $0.name, principal: .external($0.id), allowed: $0.allowed.sorted()) }
+        principals.append(.init(name: "内置助手（默认授权）", principal: .assistant, allowed: ["工作", "不涉及个人信息"].sorted()))
+        var tokens: [String: [String: String]] = ["mem": [:]]
+        for layer in ["obs", "act"] {
+            tokens[layer] = Dictionary(uniqueKeysWithValues: contents.map { ($0.name, mark(layer, $0.mark)) })
+        }
+        tokens["obs"]!["L4"] = "cmxobsfour"
+        return AccessMatrixDataset(
+            id: "category-matrix", title: "类别矩阵（程序构造：每种类别组合一条带唯一标记的内容）", facts: 11, baseTime: 1_795_000_000,
+            window: .init(appName: "Notes", bundleId: "com.example.notes", title: "矩阵", displayId: 1, windowId: 7),
+            lines: lines, derived: derived, rule: "bench", grants: grants, cloudEngines: ["claude-code:bench"],
+            overviewFromOffset: -60, overviewToOffset: 600, overviewBudget: 6000,
+            contents: contents.map(\.name) + ["L4"], ruleDetectedContent: "L4", tokens: tokens, principals: principals
         )
     }
 }

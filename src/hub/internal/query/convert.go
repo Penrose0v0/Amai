@@ -192,7 +192,7 @@ func activityToProto(a store.ActivityRecord) *amaiv1.ActivityRecord {
 	}
 	return &amaiv1.ActivityRecord{
 		Topics: topics,
-		Id: a.ID, Day: a.Day, StartTime: ts(a.Start), EndTime: ts(a.End), Title: a.Title, Summary: a.Summary,
+		Id:     a.ID, Day: a.Day, StartTime: ts(a.Start), EndTime: ts(a.End), Title: a.Title, Summary: a.Summary,
 		Category: a.Category, Apps: append([]string(nil), a.Apps...), Confidence: a.Confidence, Origin: a.Origin,
 		Status: string(a.Status), UserEditedAt: tsPtr(a.UserEditedAt),
 		PrivacyLevel: levelToProto(a.PrivacyLevel), PrivacyBasis: basisToProto(a.PrivacyBasis),

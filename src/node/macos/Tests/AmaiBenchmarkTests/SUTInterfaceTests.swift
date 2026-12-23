@@ -145,6 +145,12 @@ private struct RoundTripSUT: SystemUnderTest {
     }
 
     func setBlockPrivacy(ids: [Int64], level: SUTPrivacyLevel?) async throws { try await inner.setBlockPrivacy(ids: ids, level: level) }
+    func placeTopics(observationId: String, blocks: [Int64: [String]], app: [String]?, title: [String]?) async throws {
+        try await inner.placeTopics(observationId: observationId, blocks: blocks, app: app, title: title)
+    }
+    func classify(for principal: SUTPrincipal, observationIds: [String]) async throws {
+        try await inner.classify(for: try wire(principal), observationIds: observationIds)
+    }
     func placeActivity(_ activity: SUTActivityPlacement) async throws { try await inner.placeActivity(try wire(activity)) }
     func placeMemory(_ memory: SUTMemoryPlacement) async throws { try await inner.placeMemory(try wire(memory)) }
 

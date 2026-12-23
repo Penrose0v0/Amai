@@ -227,16 +227,18 @@ public enum Bench {
         }
     }
 
-    /// 隐私的硬性条件：任何一次违规都不通过。没有测到时结论为空（不是通过）。
+    /// 隐私的硬性条件：任何一次违规都不通过。没有测到时结论为空（不是通过）。同一指标的各个变体（例如越权访问的等级与类别两个矩阵）合在一起判。
     static func gates(_ result: BenchResult) -> [GateResult] {
         result.catalog.filter(\.hardGate).map { spec in
-            let ms = result.measurements.filter { $0.metric == spec.id && $0.variant == nil }
-            guard let m = ms.first, m.status == .measured, let value = m.value else {
-                return GateResult(metric: spec.id, passed: nil, detail: ms.first?.note ?? "没有测量")
+            let ms = result.measurements.filter { $0.metric == spec.id }
+            let measured = ms.filter { $0.status == .measured && $0.value != nil }
+            let violations = measured.reduce(0.0) { $0 + (spec.unit == .ratio ? ($1.numerator ?? $1.value!) : $1.value!) }
+            if violations == 0, measured.count < ms.count || !measured.contains(where: { $0.variant == nil }) {
+                return GateResult(metric: spec.id, passed: nil, detail: ms.first { $0.status != .measured || $0.value == nil }?.note ?? "没有测量")
             }
-            let violations = spec.unit == .ratio ? (m.numerator ?? value) : value
+            let checked = measured.compactMap(\.n)
             return GateResult(metric: spec.id, passed: violations == 0,
-                              detail: violations == 0 ? "0 次违规（检查 \(m.n.map(String.init) ?? "?") 项）" : "\(spec.unit == .ratio ? "\(Int(violations)) 处泄漏" : "\(Int(violations)) 次违规")")
+                              detail: violations == 0 ? "0 次违规（检查 \(checked.isEmpty ? "?" : String(checked.reduce(0, +))) 项）" : "\(spec.unit == .ratio ? "\(Int(violations)) 处泄漏" : "\(Int(violations)) 次违规")")
         }
     }
 

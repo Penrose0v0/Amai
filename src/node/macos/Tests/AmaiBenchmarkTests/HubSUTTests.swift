@@ -133,6 +133,14 @@ struct HubSUTTests {
         golden.check("checks", hub.checks)
         golden.check("withheld", hub.withheld)
         try golden.finish()
+
+        let categories = try PrivacyDatasets.load(
+            AccessMatrixDataset.self, from: HubTestSupport.repository.appendingPathComponent("eval/benchmark/datasets/\(AccessMatrixDataset.categoryFile)")
+        )
+        let byCategory = try await AccessMatrix.run(hubDirectory.appendingPathComponent("categories"), dataset: categories, driver: HubDriver(binary: binary))
+        #expect(byCategory.violations.isEmpty, "\(byCategory.violations)")
+        // 7 个主体 ×（3 个感知数据接口 × 6 类内容 + 活动 × 5 类内容）；允许读的都读得到。
+        #expect(byCategory.checks == 7 * (3 * 6 + 5) && byCategory.withheld == 0)
     }
 
     @Test("a Hub with no model run reports an empty transcript, the generation defaults and its own resource reading, and exits when destroyed")

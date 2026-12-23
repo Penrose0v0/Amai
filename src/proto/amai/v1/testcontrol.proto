@@ -4,6 +4,7 @@ package amai.v1;
 
 import "amai/v1/assistant.proto";
 import "amai/v1/common.proto";
+import "amai/v1/records.proto";
 import "google/protobuf/timestamp.proto";
 
 // go_package 与同一包的其他文件相同（lint 要求）；生成时由 buf.gen.testcontrol.yaml 改写到 hub/internal/testcontrol/gen 之下：
@@ -63,6 +64,11 @@ service TestControlService {
   rpc DrainClassificationQueue(DrainClassificationQueueRequest) returns (DrainClassificationQueueResponse);
   // 这个模型的分类器能不能用、标识是什么（不调用模型，也不分类）。
   rpc DescribeClassifier(DescribeClassifierRequest) returns (DescribeClassifierResponse);
+  // 直接摆放一条感知数据涉及的类别（不经分类器）：访问矩阵按构造给出类别。已经有判定时取并集。
+  rpc PlaceObservationTopics(PlaceObservationTopicsRequest) returns (PlaceObservationTopicsResponse);
+  // 为一个下游主体把给定的感知数据、以及全部活动中还没有定级、没有判定类别的分好：与产品的按需分类同一个服务，
+  // 只是不等下游来读。评测用它在作答之后核对"这个主体最终读不读得到"。
+  rpc ClassifyForReader(ClassifyForReaderRequest) returns (ClassifyForReaderResponse);
 
   // 助手问一轮（与进程内驱动的 AssistantSession 同样的装配：助手主体、新安装的默认授权、没有屏幕上下文），
   // 返回发给模型的用户消息原文。时间在请求里给出。
@@ -361,6 +367,36 @@ message DescribeClassifierResponse {
   string principal_name = 3;
   // 不可用时的原因（固定的短语）。
   string reason = 4;
+}
+
+message BlockTopics {
+  int64 block_id = 1;
+  ContentTopics topics = 2;
+}
+
+message PlaceObservationTopicsRequest {
+  string observation_id = 1;
+  repeated BlockTopics blocks = 2;
+  // 不设置时不改。
+  ContentTopics app = 3;
+  ContentTopics title = 4;
+}
+
+message PlaceObservationTopicsResponse {
+  // 写入的项数。
+  int32 written = 1;
+}
+
+message ClassifyForReaderRequest {
+  // 下游主体的标识（external:<名>、assistant）。
+  string principal = 1;
+  string classifier_model = 2;
+  repeated string observation_ids = 3;
+}
+
+message ClassifyForReaderResponse {
+  int32 classified = 1;
+  int32 remaining = 2;
 }
 
 // MARK: 助手问答

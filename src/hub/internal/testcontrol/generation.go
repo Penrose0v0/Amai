@@ -52,7 +52,9 @@ type generationState struct {
 	runs       int
 	transcript []*tcv1.ToolCall
 	// readClassifiers：按记忆模型缓存的读后分类服务（进程内驱动在 enableReadClassification 时建一次）。
-	readClassifiers map[string]*memorygen.ReadClassification
+	readClassifiers map[string]*readClassifier
+	// latest 是最近建好的一个：助手问答用它，相当于 Hub 设置里的记忆模型。没有开启读后分类的运行里为 nil。
+	latest *readClassifier
 }
 
 func (g *generationState) nextRun() int {
@@ -143,6 +145,22 @@ func (s *service) readClassification(ctx context.Context, label string) (*memory
 	if !ok {
 		return nil, nil
 	}
+	reader, err := s.readClassifier(ctx, model)
+	if err != nil || reader == nil {
+		return nil, err
+	}
+	return &reader.classification, nil
+}
+
+// readClassifier 是一个记忆模型的按需分类：记忆生成的读后分类、助手问答读到未分类内容时，用的是同一个服务。
+type readClassifier struct {
+	service        *privacy.Service
+	resolve        privacy.Resolver
+	classification memorygen.ReadClassification
+}
+
+// readClassifier 第一次用到时建好；分类器不可用时为 nil。
+func (s *service) readClassifier(ctx context.Context, model string) (*readClassifier, error) {
 	s.generation.mu.Lock()
 	cached, found := s.generation.readClassifiers[model]
 	s.generation.mu.Unlock()
@@ -150,7 +168,7 @@ func (s *service) readClassification(ctx context.Context, label string) (*memory
 		return cached, nil
 	}
 	availability := s.classifierAvailability(model)
-	var made *memorygen.ReadClassification
+	var made *readClassifier
 	if availability.Classifier != nil {
 		if availability.PrincipalName != "" {
 			if err := s.hub.Store.AuthorizeCloudEngine(ctx, availability.PrincipalName, false, time.Now()); err != nil {
@@ -159,15 +177,16 @@ func (s *service) readClassification(ctx context.Context, label string) (*memory
 		}
 		options := privacy.DefaultServiceOptions()
 		options.Logger = s.logger
-		service := privacy.NewService(s.hub.Store, privacy.StoreDerived(s.hub.Store), func(context.Context) privacy.Availability { return availability }, options)
-		classification := memorygen.ReadClassificationFromService(service)
-		made = &classification
+		resolve := func(context.Context) privacy.Availability { return availability }
+		service := privacy.NewService(s.hub.Store, privacy.StoreDerived(s.hub.Store), resolve, options)
+		made = &readClassifier{service: service, resolve: resolve, classification: memorygen.ReadClassificationFromService(service)}
 	}
 	s.generation.mu.Lock()
 	if s.generation.readClassifiers == nil {
-		s.generation.readClassifiers = map[string]*memorygen.ReadClassification{}
+		s.generation.readClassifiers = map[string]*readClassifier{}
 	}
 	s.generation.readClassifiers[model] = made
+	s.generation.latest = made
 	s.generation.mu.Unlock()
 	return made, nil
 }
