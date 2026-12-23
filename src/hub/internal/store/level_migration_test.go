@@ -1,12 +1,16 @@
 package store
 
 import (
+	"bufio"
 	"database/sql"
 	"errors"
 	"fmt"
 	"math/rand"
+	"os"
+	osexec "os/exec"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -30,7 +34,7 @@ func legacyDatabase(t *testing.T, populate func(s *Store), levels func(db *sql.D
 	noError(t, err)
 	db.SetMaxOpenConns(1)
 	for _, statement := range []string{
-		"DROP INDEX block_text_key", "DROP INDEX block_same_group", "DROP TABLE block_part",
+		"DROP INDEX block_text_key", "DROP INDEX block_same_group", "DROP TABLE block_part", "DROP TABLE level_history",
 		"ALTER TABLE block DROP COLUMN own_level", "ALTER TABLE block DROP COLUMN own_basis",
 		"ALTER TABLE block DROP COLUMN text_key", "ALTER TABLE block DROP COLUMN same_group",
 		"ALTER TABLE link DROP COLUMN located", "ALTER TABLE person DROP COLUMN privacy_stale",
@@ -122,10 +126,173 @@ func TestLevelMigration_UnifiesExistingRepresentations(t *testing.T) {
 	})
 	s := openStoreAt(t, dir)
 	pair := requireObservation(t, s, owner, "o-c-0.0")
-	equalSlices(t, "ocr", levelsOf(pair.Blocks), []int{3, 0})
+	equalSlices(t, "ocr", levelsOf(pair.Blocks), []int{3, -1}) // 原来未分类的那一行不随同一句话得到 L0
 	equalSlices(t, "ax", levelsOf(pair.AXBlocks), []int{3, 0})
 	equalSlices(t, "scrolled", levelsOf(requireObservation(t, s, owner, "o-c-10.0").Blocks), []int{-1, 1})
-	equalSlices(t, "scrolled back", levelsOf(requireObservation(t, s, owner, "o-c-20.0").Blocks), []int{1})
+	equalSlices(t, "scrolled back", levelsOf(requireObservation(t, s, owner, "o-c-20.0").Blocks), []int{-1}) // 同上
+}
+
+// 升级之前未分类的内容（用户 2026-12-24 的决定）：不随历史里相同的文字得到等级，只在自己被重新定级时开放；
+// 定级时仍然取同一信息里最高的。L4 照常传给它。
+func TestLevelMigration_UnratedHistoryIsOnlyOpenedByItsOwnRating(t *testing.T) {
+	const old, secret = "o-c-20.0", "o-c-30.0"
+	dir := legacyDatabase(t, func(s *Store) {
+		mustWrite(t, s, dualCapture(0, []placed{{salaryLine, 0.1, 0.03}}, nil))
+		mustWrite(t, s, dualCapture(10, []placed{{menuLine, 0.1, 0.03}}, nil))
+		// 同样两句话换了位置，各有两种表示，都没有等级。
+		mustWrite(t, s, dualCapture(20, []placed{{salaryLine, 0.3, 0.03}, {menuLine, 0.5, 0.03}}, []placed{{salaryLine, 0.3, 0.03}, {menuLine, 0.5, 0.03}}))
+		mustWrite(t, s, dualCapture(30, []placed{{"会议室 301 的预订已经确认", 0.1, 0.03}}, nil))
+		mustWrite(t, s, dualCapture(40, []placed{{"会议室 301 的预订已经确认", 0.4, 0.03}}, nil))
+	}, func(db *sql.DB) {
+		mustExec(t, db, "UPDATE block SET privacy_level = 2, privacy_basis = ? WHERE id = (SELECT MIN(id) FROM block WHERE text = ?)", legacyModel, salaryLine)
+		mustExec(t, db, "UPDATE block SET privacy_level = 0, privacy_basis = ? WHERE id = (SELECT MIN(id) FROM block WHERE text = ?)", legacyModel, menuLine)
+		mustExec(t, db, "UPDATE block SET privacy_level = 4, privacy_basis = 'auto:rules-9' WHERE id = (SELECT MAX(id) FROM block WHERE text LIKE '会议室%')")
+	})
+	s := openStoreAt(t, dir)
+	levels := func(id string) []int {
+		o := requireObservation(t, s, owner, id)
+		return append(levelsOf(o.Blocks), levelsOf(o.AXBlocks)...)
+	}
+	equalSlices(t, "after the upgrade", levels(old), []int{-1, -1, -1, -1})
+	equalSlices(t, "L4 still reaches the same sentence", levels(secret), []int{4})
+
+	// 升级之后写入的同一句话照常得到等级；旧的不因此改变。
+	mustWrite(t, s, dualCapture(50, []placed{{salaryLine, 0.7, 0.03}, {menuLine, 0.8, 0.03}}, nil))
+	equalSlices(t, "new content", levels("o-c-50.0"), []int{2, 0})
+	equalSlices(t, "after new content", levels(old), []int{-1, -1, -1, -1})
+	contexts, err := s.UnclassifiedContextIDsForObservations(ctxBg, []string{old})
+	noError(t, err)
+	_, err = s.ReusePrivacyClassifications(ctxBg, contexts)
+	noError(t, err)
+	equalSlices(t, "after reuse", levels(old), []int{-1, -1, -1, -1})
+	// 历史里的另一份重新定级，也不带动没有读到的这几份。
+	setBlock(t, s, blockID(t, s, "ocr_line", menuLine), l1, testModel)
+	equalSlices(t, "after another copy was rated", levels(old), []int{-1, -1, -1, -1})
+
+	// 读到时：同一信息只评一次，结果写给范围里的每一份；工资那一行仍是同一信息里最高的 L2。
+	window, err := s.PrivacyClassificationWindow(ctxBg, local, contexts[0], 100, 0, RestrictToObservations([]string{old}))
+	noError(t, err)
+	equal(t, "items", len(window.Blocks), 2)
+	for _, b := range window.Blocks {
+		equal(t, "covers", len(b.Covers), 1)
+		_, err := s.SetBlockPrivacy(ctxBg, append([]int64{b.ID}, b.Covers...), l0, testModel, noOpts)
+		noError(t, err)
+	}
+	equalSlices(t, "rated on demand", levels(old), []int{2, 1, 2, 1})
+}
+
+// 整段与它的各行都是升级之前留下的：只评整段，各行一起得到结果。
+func TestLevelMigration_UnratedLinesAreCoveredByTheirParagraph(t *testing.T) {
+	para, lines := paragraph(0)
+	dir := legacyDatabase(t, func(s *Store) {
+		mustWrite(t, s, dualCapture(0, lines, []placed{{para, 0.10, 0.09}}))
+	}, func(*sql.DB) {})
+	s := openStoreAt(t, dir)
+	contexts, err := s.UnclassifiedContextIDsForObservations(ctxBg, []string{"o-c-0.0"})
+	noError(t, err)
+	window, err := s.PrivacyClassificationWindow(ctxBg, local, contexts[0], 100, 0, PrivacyBlockRestriction{})
+	noError(t, err)
+	equal(t, "items", len(window.Blocks), 1)
+	equal(t, "text", window.Blocks[0].Text, para)
+	equal(t, "covers", len(window.Blocks[0].Covers), len(lines))
+}
+
+func TestLevelMigration_ReportsProgressAndNeedsDiskSpace(t *testing.T) {
+	populate := func(s *Store) {
+		for i := range 5 {
+			mustWrite(t, s, dualCapture(float64(i*10), []placed{{salaryLine, 0.1, 0.03}}, []placed{{salaryLine, 0.1, 0.03}}, withTitle(fmt.Sprint("窗口", i))))
+		}
+	}
+	dir := legacyDatabase(t, populate, func(db *sql.DB) { setLevel(t, db, "ax_node", salaryLine, 2, legacyModel) })
+	original := freeDiskSpace
+	t.Cleanup(func() { freeDiskSpace = original })
+	freeDiskSpace = func(string) (int64, error) { return 1 << 20, nil }
+	var reported []int
+	opts := testOptions()
+	opts.MigrationProgress = func(p MigrationProgress) { reported = append(reported, p.Percent) }
+	_, err := Open(ctxBg, dir, opts)
+	var failure *domain.Error
+	if !errors.As(err, &failure) || !IsDiskSpaceError(failure) || IsMigrationError(failure) {
+		t.Fatalf("not a disk space error: %v", err)
+	}
+	equal(t, "reported before the check", len(reported), 0)
+
+	freeDiskSpace = original
+	s, err := Open(ctxBg, dir, opts)
+	noError(t, err)
+	noError(t, s.Close())
+	if len(reported) < 8 || !slices.IsSorted(reported) || reported[len(reported)-1] != 99 {
+		t.Errorf("progress = %v", reported)
+	}
+	var cache int
+	s = openStoreAt(t, dir)
+	noError(t, s.writeDB.QueryRow("PRAGMA cache_size").Scan(&cache))
+	equal(t, "cache", cache, -2000)
+	// 新建的库与已经升级过的库没有什么要报告。
+	reported = nil
+	fresh, err := Open(ctxBg, t.TempDir(), opts)
+	noError(t, err)
+	noError(t, fresh.Close())
+	equal(t, "fresh", len(reported), 0)
+}
+
+// 升级进行到一半时进程被 kill -9：数据库与升级之前相同，下一次打开从头完成。每个阶段各杀一次。
+func TestLevelMigration_SurvivesBeingKilled(t *testing.T) {
+	if dir := os.Getenv("AMAI_TEST_KILL_DIR"); dir != "" {
+		// 被杀的那个进程（测试程序自己再启动一次）：到指定的进度时告诉父进程，然后停在事务中间。
+		at, _ := strconv.Atoi(os.Getenv("AMAI_TEST_KILL_AT"))
+		opts := testOptions()
+		opts.MigrationProgress = func(p MigrationProgress) {
+			if p.Percent >= at {
+				fmt.Println("reached")
+				select {}
+			}
+		}
+		_, err := Open(ctxBg, dir, opts)
+		t.Fatalf("not killed: %v", err)
+	}
+	dir := legacyDatabase(t, func(s *Store) {
+		for i := range 40 {
+			mustWrite(t, s, dualCapture(float64(i*10), []placed{{salaryLine, 0.1, 0.03}, {fmt.Sprint(longText, i), 0.3, 0.03}},
+				[]placed{{salaryLine, 0.1, 0.03}}, withTitle(fmt.Sprint("窗口", i))))
+		}
+	}, func(db *sql.DB) {
+		setLevel(t, db, "ax_node", salaryLine, 2, legacyModel)
+		mustExec(t, db, "UPDATE block SET privacy_level = 1, privacy_basis = ? WHERE privacy_level IS NULL", legacyModel)
+	})
+	state := func() (version, columns int, levels string) {
+		db, err := sql.Open("sqlite", filepath.Join(dir, DatabaseFileName))
+		noError(t, err)
+		defer db.Close()
+		noError(t, db.QueryRow(`SELECT (SELECT MAX(version) FROM host_migration), (SELECT COUNT(*) FROM pragma_table_info('block')),
+			(SELECT GROUP_CONCAT(id || ':' || COALESCE(privacy_level, '-')) FROM (SELECT * FROM block ORDER BY id))`).Scan(&version, &columns, &levels))
+		return version, columns, levels
+	}
+	version, columns, levels := state()
+	equal(t, "version before", version, 5)
+	for _, at := range []string{"3", "40", "75", "95", "99"} {
+		cmd := osexec.Command(os.Args[0], "-test.run=^TestLevelMigration_SurvivesBeingKilled$")
+		cmd.Env = append(os.Environ(), "AMAI_TEST_KILL_DIR="+dir, "AMAI_TEST_KILL_AT="+at)
+		out, err := cmd.StdoutPipe()
+		noError(t, err)
+		noError(t, cmd.Start())
+		line, err := bufio.NewReader(out).ReadString('\n')
+		noError(t, cmd.Process.Kill())
+		_ = cmd.Wait()
+		noError(t, err)
+		equal(t, "child", line, "reached\n")
+		v, c, l := state()
+		if v != version || c != columns || l != levels {
+			t.Fatalf("killed at %s%%: version %d with %d columns, levels unchanged: %v", at, v, c, l == levels)
+		}
+	}
+	s := openStoreAt(t, dir)
+	problems, err := s.IntegrityProblems(ctxBg)
+	noError(t, err)
+	equal(t, "problems", len(problems), 0)
+	equal(t, "version after", count(t, s, "SELECT MAX(version) FROM host_migration"), len(migrations))
+	equal(t, "salary lines", count(t, s, "SELECT COUNT(*) FROM block WHERE text = ? AND privacy_level = 2", salaryLine), 80)
+	equal(t, "cleared", count(t, s, "SELECT COUNT(*) FROM block WHERE privacy_level IS NULL"), 40)
 }
 
 // 用户给一份表示设的等级更低时，升级不替用户调低另一份；更高时一起升高。
@@ -415,6 +582,8 @@ func TestLevelMigration_NeverOpensAnythingFurther(t *testing.T) {
 					t.Errorf("%s: L%s (%s) became %s (%s)", key, old[0], old[1], now[0], now[1])
 				case now[0] != "-1" && now[0] < old[0]:
 					t.Errorf("%s was lowered from %s (%s) to %s (%s)", key, old[0], old[1], now[0], now[1])
+				case strings.HasPrefix(key, "block:") && old[0] == "-1" && now[0] != "-1" && now[0] != "4":
+					t.Errorf("%s was unclassified and became L%s", key, now[0])
 				case now[0] == "-1" && old[0] != "-1":
 					opened++
 				}
@@ -452,7 +621,7 @@ func TestLevelMigration_FailureAndReversal(t *testing.T) {
 	dir := fixtureDir(t, "grdb-attribution-window")
 	original := migrations
 	t.Cleanup(func() { migrations = original })
-	migrations = append(slices.Clone(original), migration{7, "always-fails", schemaOnly(func(*sql.Tx, float64) error { return errInjected })})
+	migrations = append(slices.Clone(original), migration{version: 7, name: "always-fails", apply: schemaOnly(func(*sql.Tx, float64) error { return errInjected })})
 	_, err := Open(ctxBg, dir, testOptions())
 	expectError(t, err, domain.ErrUnusable)
 	extras := func() (columns, blocks, rated int) {

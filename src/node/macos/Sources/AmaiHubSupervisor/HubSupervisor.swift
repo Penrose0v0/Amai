@@ -19,6 +19,8 @@ public actor HubSupervisor {
         /// 正在接管 Swift 的主数据库（备份、演练、核对；数据多时要几分钟）。
         case adopting
         case starting
+        /// Hub 正在升级主数据库（改写已有数据，耗时随数据增长）。percent 是它报告的进度。期间不能提供数据，也不能算超时。
+        case upgradingDatabase(percent: Int)
         case running(HubHandshake)
         /// Hub 意外退出，第 attempt 次重启在 delay 秒之后。
         case restarting(attempt: Int, delay: TimeInterval, reason: String)
@@ -36,6 +38,10 @@ public actor HubSupervisor {
         /// 有 Amai v0.2.x 的旧数据还没迁移（`adoption run` 退出码 4）：要先装 v0.3.x 在应用内迁移。什么都没有改动。
         case legacyData
         case incompatible(HubHandshake)
+        /// 升级数据库反复失败、中断或停住。每次都整体回滚，数据库与升级之前相同。
+        case databaseUpgrade
+        /// 磁盘空间不够升级数据库，什么都没有改动。
+        case diskSpace
         /// serve 以用法或配置错误（退出码 2）连续退出。
         case rejected(Int32)
     }
@@ -67,6 +73,8 @@ public actor HubSupervisor {
         public var restart = RestartPolicy()
         /// 启动之后多久还握不上手就当作失败（杀掉重启）。接管不算在内。
         public var readinessTimeout: TimeInterval = 60
+        /// Hub 报告过升级数据库的进度之后，进度停住多久当作卡住（杀掉重来；数据库整体回滚）。升级本身没有总时限。
+        public var upgradeStallTimeout: TimeInterval = 180
         /// 凭据存在 Hub 数据目录里的文件中，不进系统钥匙串（隔离的验证实例用）。
         public var secretsInFile = false
         /// Hub 在系统钥匙串里的服务名前缀（`AMAI_HUB_KEYRING_PREFIX`）。nil 时用 Hub 的缺省 `com.amai.host`（正式安装）；
@@ -99,6 +107,8 @@ public actor HubSupervisor {
     private var hub: Child?
     private var hubAttempts = 0
     private var rejectedExits = 0
+    /// 升级数据库连续没有完成的次数（失败、崩溃、停住）。
+    private var failedUpgrades = 0
     private var stopping = false
     private var restartTask: Task<Void, Never>?
     private var readinessTask: Task<Void, Never>?
@@ -227,13 +237,15 @@ public actor HubSupervisor {
             configuration: .init(socketPath: configuration.layout.hubSocketPath, defaultTimeout: 5),
             authenticator: LocalTokenAuthenticator(dataDirectory: configuration.layout.dataDirectory)
         )
-        let deadline = Date().addingTimeInterval(configuration.readinessTimeout)
+        var deadline = Date().addingTimeInterval(configuration.readinessTimeout)
+        var progress: DatabaseUpgradeProgress?
         while !Task.isCancelled, child.process.isRunning, Date() < deadline {
             if let handshake = try? await client.hello(clientName: "Amai", clientVersion: configuration.clientVersion, timeout: 2) {
                 guard hub === child else { return }
                 if handshake.isCompatible(clientProtocol: client.configuration.protocolVersion) {
                     rejectedExits = 0
                     lockHeldExits = 0
+                    failedUpgrades = 0
                     phase = .running(handshake)
                 } else {
                     // 版本不兼容：不重启（重启也一样），停掉它，界面说明。
@@ -243,10 +255,18 @@ public actor HubSupervisor {
                 }
                 return
             }
+            // 正在升级数据库：只要进度还在更新就继续等。
+            if let current = DatabaseUpgradeProgress.read(configuration.layout.dataDirectory),
+               current.pid == child.process.processIdentifier, current != progress {
+                guard hub === child else { return }
+                progress = current
+                deadline = Date().addingTimeInterval(configuration.upgradeStallTimeout)
+                if !stopping { phase = .upgradingDatabase(percent: current.percent) }
+            }
             try? await Task.sleep(for: .milliseconds(250))
         }
         guard !Task.isCancelled, hub === child, child.process.isRunning else { return }
-        // 起来了但一直握不上手：杀掉，按崩溃处理。
+        // 起来了但一直握不上手，或升级的进度停住了：杀掉，按崩溃处理。
         child.process.terminate()
     }
 
@@ -279,6 +299,19 @@ public actor HubSupervisor {
                 return
             }
         }
+        if reason == .exit, status == Self.diskSpaceExitStatus {
+            phase = .failed(.diskSpace)
+            return
+        }
+        // 升级没有完成：每次都从头开始（整个升级是一个事务），重试几次仍不行就停下来说明，不无限地重来。
+        let interrupted = if case .upgradingDatabase = phase { true } else { false }
+        if interrupted || (reason == .exit && status == Self.databaseUpgradeExitStatus) {
+            failedUpgrades += 1
+            if failedUpgrades >= configuration.restart.maxFailedUpgrades {
+                phase = .failed(.databaseUpgrade)
+                return
+            }
+        }
         let description = reason == .uncaughtSignal ? "signal \(status)" : "exit \(status)"
         scheduleHubRestart(reason: description)
     }
@@ -305,7 +338,9 @@ public actor HubSupervisor {
             "adoption", "run", "--data-dir", layout.dataDirectory.path, "--swift-root", configuration.swiftRoot.path,
             "--memory-dir", configuration.memoryDirectory.path, "--json",
         ]
-        for attempt in 0..<4 {
+        var attempt = -1
+        while attempt < 3 {
+            attempt += 1
             if attempt > 0 { try? await Task.sleep(for: .seconds(2)) }
             guard !stopping else { return .failed("stopped") }
             let result = await Self.runToCompletion(
@@ -318,6 +353,8 @@ public actor HubSupervisor {
             case .success(let output) where output.status == Self.lockHeldExitStatus:
                 // 锁在别人手里：按需启动的 Hub 就让它退出，再试。
                 await retireOnDemandHub()
+                // 那个 Hub 正在升级数据库：不打断，等它做完（之后它有了运行信息，下一轮让它退出）。
+                if await waitForUpgradeElsewhere() { attempt = 0 }
                 continue
             case .success(let output) where output.status == Self.legacyDataExitStatus:
                 return .legacyData
@@ -370,6 +407,27 @@ public actor HubSupervisor {
     static let lockHeldExitStatus: Int32 = 3
     /// `amai-hub adoption run` 发现没迁移的 v0.2.x 数据、拒绝接管时的退出码（src/hub/cmd/amai-hub 的 exitLegacyData）。
     static let legacyDataExitStatus: Int32 = 4
+
+    /// `amai-hub serve` 升级数据库失败（数据库没有变化）、磁盘空间不够升级时的退出码（src/hub/cmd/amai-hub 的 exitDatabaseUpgrade、exitDiskSpace）。
+    static let databaseUpgradeExitStatus: Int32 = 5
+    static let diskSpaceExitStatus: Int32 = 6
+
+    /// 按需启动的 Hub 正在升级数据库时等它做完；进度停住或进程不在了就不再等。返回有没有等过。
+    private func waitForUpgradeElsewhere() async -> Bool {
+        var progress: DatabaseUpgradeProgress?
+        var deadline = Date()
+        while !stopping, let current = DatabaseUpgradeProgress.read(configuration.layout.dataDirectory), kill(current.pid, 0) == 0 {
+            if current != progress {
+                progress = current
+                deadline = Date().addingTimeInterval(configuration.upgradeStallTimeout)
+                phase = .upgradingDatabase(percent: current.percent)
+            }
+            if Date() >= deadline { return false }
+            try? await Task.sleep(for: .milliseconds(250))
+        }
+        if progress != nil, !stopping { phase = .adopting }
+        return progress != nil
+    }
 
     private func acquireSupervisorLock() {
         guard supervisorLock < 0 else { return }
@@ -478,6 +536,25 @@ public actor HubSupervisor {
     }
 }
 
+/// Hub 升级数据库期间写在数据目录里的进度（src/hub/internal/app/startup.go）。
+struct DatabaseUpgradeProgress: Equatable, Decodable {
+    var pid: pid_t
+    var percent: Int
+    var updatedAt: String
+
+    enum CodingKeys: String, CodingKey {
+        case pid, percent
+        case updatedAt = "updated_at"
+    }
+
+    static func read(_ dataDirectory: URL) -> DatabaseUpgradeProgress? {
+        guard let data = try? Data(contentsOf: dataDirectory.appendingPathComponent("host-startup.json")),
+              let progress = try? JSONDecoder().decode(DatabaseUpgradeProgress.self, from: data), progress.pid > 1
+        else { return nil }
+        return progress
+    }
+}
+
 /// 崩溃重启的退避。
 public struct RestartPolicy: Sendable, Equatable {
     /// 第 n 次连续重启前等待的秒数（超出的取最后一个）。
@@ -486,6 +563,8 @@ public struct RestartPolicy: Sendable, Equatable {
     public var stableAfter: TimeInterval = 60
     /// serve 以退出码 2（用法或配置错误）连续退出多少次之后不再重试。
     public var maxRejectedExits = 2
+    /// 升级数据库连续多少次没有完成之后不再重试。
+    public var maxFailedUpgrades = 3
 
     public init() {}
 

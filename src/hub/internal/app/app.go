@@ -328,13 +328,15 @@ func Start(ctx context.Context, cfg Config) (*Hub, error) {
 		}
 	}
 
+	// 升级数据库期间的进度，直到启动结束（之后可以握手了）。上一次被杀的升级留下的先清掉。
+	startup := newStartupReporter(cfg.DataDir)
+	startup.finish()
+	defer startup.finish()
+
 	// 1. 存储。Open 里重放墓碑日志：日志里有、数据库里没有的墓碑在开始服务之前补完删除（崩溃、从旧快照恢复）。
-	h.Store, err = store.Open(ctx, cfg.DataDir, store.Options{Logger: h.log, Now: cfg.Now})
+	h.Store, err = store.Open(ctx, cfg.DataDir, store.Options{Logger: h.log, Now: cfg.Now, MigrationProgress: startup.progress})
 	if err != nil {
-		if errors.Is(err, domain.ErrUnusable) {
-			return fail(fmt.Errorf("app: the database in %s cannot be used (%w); the file was left as it is", cfg.DataDir, err))
-		}
-		return fail(fmt.Errorf("app: open the store: %w", err))
+		return fail(openError(cfg.DataDir, err))
 	}
 	if snap, err := h.Store.Settings(ctx); err != nil {
 		return fail(fmt.Errorf("app: read the settings: %w", err))

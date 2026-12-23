@@ -472,7 +472,7 @@ func TestMigration_AFailureLeavesTheDatabaseAsItWas(t *testing.T) {
 	dir := fixtureDir(t, "grdb-attribution-window")
 	original := migrations
 	t.Cleanup(func() { migrations = original })
-	migrations = append(slices.Clone(original), migration{4, "always-fails", func(tx *sql.Tx, _ float64, _ *slog.Logger) error {
+	migrations = append(slices.Clone(original), migration{version: 4, name: "always-fails", apply: func(tx *sql.Tx, _ float64, _ *slog.Logger, _ func(MigrationProgress)) error {
 		if _, err := tx.Exec("CREATE TABLE half_done (id INTEGER)"); err != nil {
 			return err
 		}

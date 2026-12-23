@@ -557,6 +557,8 @@ final class AppModel {
             return nil
         case .adopting:
             return String(localized: "正在把现有的记录交给 Amai Hub，完成之前暂时看不到记忆。")
+        case .upgradingDatabase(let percent):
+            return String(localized: "正在升级数据库（\(percent)%），完成之前暂时看不到记忆。现在退出的话，下次要从头再来。")
         case .restarting(let attempt, _, _):
             return unreachable + String(localized: "正在重新启动（第 \(attempt) 次）。")
         case .failed(let failure):
@@ -571,6 +573,10 @@ final class AppModel {
                 return Self.legacyDataMessage
             case .incompatible(let handshake):
                 return unreachable + String(localized: "Hub 的版本（\(handshake.hostVersion)）与这个 App 不兼容。")
+            case .databaseUpgrade:
+                return unreachable + String(localized: "升级数据库没有完成，数据保持原样。重新启动 Amai 会再试一次。")
+            case .diskSpace:
+                return unreachable + String(localized: "磁盘空间不够升级数据库，数据保持原样。腾出空间后重新启动 Amai。")
             case .rejected:
                 return unreachable + String(localized: "Hub 拒绝启动。")
             }
@@ -1312,7 +1318,9 @@ final class AppModel {
             list.append(AppIssue(id: "host-settings", message: hubSettingsError, action: .openSettings))
         }
         if let hubProcessIssue {
-            list.append(AppIssue(id: "host-process", message: hubProcessIssue, action: .relaunch))
+            // 升级数据库中途重新启动只会从头再来：不给这个按钮。
+            let upgrading = if case .upgradingDatabase = hubProcessPhase { true } else { false }
+            list.append(AppIssue(id: "host-process", message: hubProcessIssue, action: upgrading ? nil : .relaunch))
         }
         return list
     }

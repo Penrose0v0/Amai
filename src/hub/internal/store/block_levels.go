@@ -19,7 +19,9 @@ import (
 //   - 部分关系只传一步，而且传的是对方自己的等级：经过一行传来的等级不再往下传，两段话不会因为共有一行而互相抬高；
 //   - 自己这一组没有等级时，整段（mutual）的等级可以代替——不必再分类；一部分的等级不行（其余的部分还没有看过），
 //     只有 L4 例外：含有 L4 的整段不能发给云端模型；
-//   - 用户设定的等级作用于整组，压过其余来源；本地检测给单个块的 L4 仍然有效。
+//   - 用户设定的等级作用于整组，压过其余来源；本地检测给单个块的 L4 仍然有效；
+//   - 升级之前就在、当时没有等级的块（level_history）不随同一信息得到等级，L4 除外：历史里有相同的文字，不是把旧内容
+//     开放出去的理由。读到时它自己重新定级，有了自己的等级之后与其他块一样取整组最高的。
 
 // levelUnit 是一组整体对应的内容块（没有对应的块时只有它自己）。
 type levelUnit struct {
@@ -49,6 +51,20 @@ func higherLevel(a, b sql.NullInt64) bool { return a.Valid && (!b.Valid || a.Int
 type levelGraph struct {
 	tx    *sql.Tx
 	units map[int64]*levelUnit
+	// unratedThrough 见 unratedThrough()。
+	unratedThrough int64
+}
+
+// unratedThrough 是升级时已有的内容块的最大标识：不大于它、又没有自己的等级的块保持未分类。
+func unratedThrough(q querier) (int64, error) {
+	var id int64
+	err := q.QueryRow("SELECT unrated_through FROM level_history").Scan(&id)
+	return id, err
+}
+
+// staysUnrated：这个块不随同一信息得到等级。
+func (g *levelGraph) staysUnrated(m levelMember) bool {
+	return m.id <= g.unratedThrough && !m.own.Valid && !m.userSet()
 }
 
 // unitOf 返回一个内容块所在的组；块不存在时返回 nil。
@@ -149,7 +165,11 @@ func (g *levelGraph) neighbours(unit *levelUnit) error {
 // refreshBlockLevels 重算这些内容块所在的组、以及与它们有部分关系的组的生效等级，返回等级变了的块。
 // 自己的等级写好之后、在同一个事务里调用；返回值交给 propagatePrivacy。
 func refreshBlockLevels(tx *sql.Tx, ids []int64) ([]privacyChange, error) {
-	g := &levelGraph{tx: tx, units: map[int64]*levelUnit{}}
+	through, err := unratedThrough(tx)
+	if err != nil {
+		return nil, err
+	}
+	g := &levelGraph{tx: tx, units: map[int64]*levelUnit{}, unratedThrough: through}
 	var affected []*levelUnit
 	queued := map[*levelUnit]bool{}
 	enqueue := func(units ...*levelUnit) {
@@ -197,6 +217,8 @@ func refreshBlockLevels(tx *sql.Tx, ids []int64) ([]privacyChange, error) {
 		for _, m := range unit.members {
 			newLevel, newBasis := level, basis
 			switch {
+			case g.staysUnrated(m) && !(level.Valid && level.Int64 == int64(domain.CloudProhibited)):
+				newLevel, newBasis = sql.NullInt64{}, sql.NullString{}
 			case unit.userSet && m.userSet():
 				newLevel, newBasis = m.own, m.ownBasis
 			case unit.userSet && m.own.Valid && m.own.Int64 == int64(domain.CloudProhibited):
@@ -293,13 +315,16 @@ func joinSame(tx *sql.Tx, a, b int64) error {
 }
 
 // linkSameText 把一个新的内容块与同一窗口里文字相同（位置不同）的块归为一组。返回要重算等级的块：
-// 两边都没有等级时没有什么可算的。
+// 两边都没有等级时没有什么可算的。取最近写入的那一个来看：它的生效等级就是整组的；它是升级之前留下的未分类的块时看不出
+// 整组有没有等级，照样重算。
 func linkSameText(tx *sql.Tx, contextID, id, key int64, level sql.NullInt64) ([]int64, error) {
 	var other int64
 	var otherLevel sql.NullInt64
 	var otherBasis sql.NullString
-	err := tx.QueryRow("SELECT id, privacy_level, privacy_basis FROM block WHERE context_id = ? AND text_key = ? AND id <> ? LIMIT 1", contextID, key, id).
-		Scan(&other, &otherLevel, &otherBasis)
+	var history bool
+	err := tx.QueryRow(`SELECT id, privacy_level, privacy_basis, id <= (SELECT unrated_through FROM level_history) FROM block
+		WHERE context_id = ? AND text_key = ? AND id <> ? ORDER BY id DESC LIMIT 1`, contextID, key, id).
+		Scan(&other, &otherLevel, &otherBasis, &history)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
@@ -310,7 +335,7 @@ func linkSameText(tx *sql.Tx, contextID, id, key int64, level sql.NullInt64) ([]
 		return nil, err
 	}
 	// otherBasis：用户设成"判断不了"时等级是空的，同样要传给新的块。
-	if level.Valid || otherLevel.Valid || otherBasis.Valid {
+	if level.Valid || otherLevel.Valid || otherBasis.Valid || history {
 		return []int64{id}, nil
 	}
 	return nil, nil
@@ -318,6 +343,10 @@ func linkSameText(tx *sql.Tx, contextID, id, key int64, level sql.NullInt64) ([]
 
 // linkContents 比较同一条感知数据的两份内容（文字识别与辅助功能），记下对应关系。返回要重算等级的块。
 func linkContents(tx *sql.Tx, textContentID, axContentID int64) ([]int64, error) {
+	through, err := unratedThrough(tx)
+	if err != nil {
+		return nil, err
+	}
 	levels := map[int64]bool{}
 	load := func(contentID int64) ([]matchBlock, error) {
 		blocks, err := blocksOf(tx, contentID)
@@ -327,7 +356,7 @@ func linkContents(tx *sql.Tx, textContentID, axContentID int64) ([]int64, error)
 		out := make([]matchBlock, len(blocks))
 		for i, b := range blocks {
 			out[i] = newMatchBlock(b.ID, b.Text, b.Box)
-			levels[b.ID] = b.PrivacyLevel != nil || b.PrivacyBasis != nil
+			levels[b.ID] = b.PrivacyLevel != nil || b.PrivacyBasis != nil || b.ID <= through
 		}
 		return out, nil
 	}

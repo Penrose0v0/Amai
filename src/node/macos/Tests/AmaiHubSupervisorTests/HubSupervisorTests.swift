@@ -233,6 +233,84 @@ struct HubSupervisorTests {
         #expect(await supervisor.phase == .failed(.rejected(2)))
     }
 
+    /// 冒充的 Hub 在升级数据库：把进度写进数据目录（shell 的 $$ 就是子进程的进程号），步数与每步的秒数可调。
+    static func upgrading(_ root: URL, steps: Int, every seconds: Double, then: String, pid: String = "$$") -> String {
+        let file = ManagedHubLayout(supportRoot: root).dataDirectory.appendingPathComponent("host-startup.json").path
+        return #"i=1; while [ $i -le \#(steps) ]; do printf '{"pid":%s,"state":"upgrading_database","percent":%s,"updated_at":"%s"}' "#
+            + #""\#(pid)" $i $i > "\#(file).tmp"; mv "\#(file).tmp" "\#(file)"; sleep \#(seconds); i=$((i+1)); done; \#(then)"#
+    }
+
+    /// 升级数据库没有总时限：进度还在更新时不当作超时，界面看得到进度。
+    @Test func aDatabaseUpgradeMayTakeLongerThanTheReadinessTimeout() async throws {
+        let root = Self.root()
+        let hub = try Self.fakeHub(root, serve: Self.upgrading(root, steps: 12, every: 0.3, then: "exit 6"))
+        var configuration = Self.configuration(root, hub: hub)
+        configuration.readinessTimeout = 1
+        configuration.upgradeStallTimeout = 1.5
+        let phases = Phases()
+        let supervisor = HubSupervisor(configuration: configuration) { phases.append($0) }
+        await supervisor.start()
+        await Self.wait { if case .failed = supervisor.phaseSnapshot() { true } else { false } }
+        // 走完了全部 12 步（3.6 秒）才以自己的退出码结束，没有被中途杀掉重来。
+        #expect(await supervisor.phase == .failed(.diskSpace))
+        #expect(phases.all.contains(.upgradingDatabase(percent: 12)))
+        #expect(try String(contentsOf: root.appendingPathComponent("calls"), encoding: .utf8) == "serve\n")
+    }
+
+    /// 进度停住：杀掉重来，几次之后停下来说明，不无限重试。留下的进度文件属于别的进程时不当作进度。
+    @Test func aStalledUpgradeIsRetriedAFewTimesThenReported() async throws {
+        let root = Self.root()
+        let hub = try Self.fakeHub(root, serve: Self.upgrading(root, steps: 2, every: 0.1, then: "exec sleep 30"))
+        var configuration = Self.configuration(root, hub: hub)
+        configuration.upgradeStallTimeout = 0.5
+        let supervisor = HubSupervisor(configuration: configuration)
+        await supervisor.start()
+        await Self.wait { if case .failed = supervisor.phaseSnapshot() { true } else { false } }
+        #expect(await supervisor.phase == .failed(.databaseUpgrade))
+        #expect(try String(contentsOf: root.appendingPathComponent("calls"), encoding: .utf8) == "serve\nserve\nserve\n")
+
+        let other = Self.root()
+        let stale = try Self.fakeHub(other, serve: Self.upgrading(other, steps: 1, every: 0.1, then: "exec sleep 30", pid: "1"))
+        var short = Self.configuration(other, hub: stale)
+        short.readinessTimeout = 0.5
+        let phases = Phases()
+        let second = HubSupervisor(configuration: short) { phases.append($0) }
+        await second.start()
+        await Self.wait { phases.all.contains { if case .restarting = $0 { true } else { false } } }
+        await second.stop(timeout: 2)
+        #expect(!phases.all.contains { if case .upgradingDatabase = $0 { true } else { false } })
+    }
+
+    @Test func aFailedUpgradeIsRetriedThenReported() async throws {
+        let root = Self.root()
+        let supervisor = HubSupervisor(configuration: Self.configuration(root, hub: try Self.fakeHub(root, serve: "exit 5")))
+        await supervisor.start()
+        await Self.wait { if case .failed = supervisor.phaseSnapshot() { true } else { false } }
+        #expect(await supervisor.phase == .failed(.databaseUpgrade))
+        #expect(try String(contentsOf: root.appendingPathComponent("calls"), encoding: .utf8) == "serve\nserve\nserve\n")
+    }
+
+    /// 数据目录的锁在按需启动的 Hub 手里、它正在升级数据库：等它做完再接着走，不报告"数据库被占用"。
+    @Test func anUpgradeInAnotherHubIsWaitedFor() async throws {
+        let root = Self.root()
+        let layout = ManagedHubLayout(supportRoot: root)
+        try FileManager.default.createDirectory(at: layout.dataDirectory, withIntermediateDirectories: true)
+        let other = Process()
+        other.executableURL = URL(fileURLWithPath: "/bin/sh")
+        let status = layout.dataDirectory.appendingPathComponent("host-startup.json").path
+        other.arguments = ["-c", Self.upgrading(root, steps: 8, every: 0.4, then: "rm -f \"\(status)\"")]
+        try other.run()
+        await Self.wait { FileManager.default.fileExists(atPath: status) }
+        let hub = try Self.fakeHub(root, serve: "exit 6", adoption: "if [ -f \"\(status)\" ]; then exit 3; fi; exit 0")
+        let phases = Phases()
+        let supervisor = HubSupervisor(configuration: Self.configuration(root, hub: hub)) { phases.append($0) }
+        await supervisor.start()
+        await Self.wait { if case .failed = supervisor.phaseSnapshot() { true } else { false } }
+        other.waitUntilExit()
+        #expect(await supervisor.phase == .failed(.diskSpace)) // 接管放行之后走到了 serve
+        #expect(phases.all.contains(.upgradingDatabase(percent: 8)))
+    }
+
     /// v0.2 的数据还没迁移：接管以退出码 4 拒绝，不重试、不启动 serve（数据没有任何改动，由 Hub 的接管测试保证）。
     @Test func unmigratedLegacyDataIsReportedAndServeNeverStarts() async throws {
         let root = Self.root()

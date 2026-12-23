@@ -19,7 +19,8 @@ import (
 //  2. 为已有的内容块建立"同一信息"的对应关系，重算生效等级；
 //  3. 依据里有被清除的等级的派生数据，等级作废、等待重新分类；原来的等级留作底线。
 //
-// 不变式：任何一条数据的等级只会不变、升高、或变成未分类（不向下游开放），不会变成更低的等级。
+// 不变式：任何一条数据的等级只会不变、升高、或变成未分类（不向下游开放），不会变成更低的等级；
+// 原来未分类的内容块仍然未分类，唯一的例外是 L4（同一句话在别处已被判定为绝不外发）。
 // 用户设定的等级与 L4 原样保留。不调用模型，也不把内容写进日志。
 
 //go:embed migrations/0006_same_information_levels.sql
@@ -37,21 +38,45 @@ func wasTruncated(text string) bool {
 		uniseg.GraphemeClusterCount(strings.NewReplacer("\r", " ", "\n", " ").Replace(text)) > maxRatedCharacters
 }
 
-const levelMigrationBatch = 5000
+const (
+	levelMigrationBatch = 5000
+	// levelMigrationCacheKiB 是迁移期间写连接的页缓存。缺省的 2 MB 装不下反复改写的内容块与索引页，时间大半花在换页上。
+	levelMigrationCacheKiB = 32 << 10
+)
 
-func applySameInformationLevels(tx *sql.Tx, _ float64, log *slog.Logger) error {
+func applySameInformationLevels(tx *sql.Tx, _ float64, log *slog.Logger, progress func(MigrationProgress)) error {
+	var cache int64
+	if err := tx.QueryRow("PRAGMA cache_size").Scan(&cache); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(fmt.Sprintf("PRAGMA cache_size = -%d", levelMigrationCacheKiB)); err != nil {
+		return err
+	}
+	// 事务已经因为取消而回滚时这一句会失败，但那时连接也随之关闭。
+	defer func() { _, _ = tx.Exec(fmt.Sprintf("PRAGMA cache_size = %d", cache)) }()
 	for _, st := range splitSchema(sameInformationLevelsSQL) {
 		if _, err := tx.Exec(st.sql); err != nil {
 			return fmt.Errorf("same-information-levels statement %q: %w", firstLine(st.sql), err)
 		}
 	}
-	m := &levelMigration{tx: tx}
-	for _, step := range []func() error{
-		m.prepare, m.linkBlocks, m.clearContexts, m.settleBlocks, m.clearDerived, m.clearNotes, m.clearPersons, m.finish,
+	m := &levelMigration{tx: tx, progress: progress}
+	if err := tx.QueryRow("SELECT COUNT(*) FROM block").Scan(&m.total); err != nil {
+		return err
+	}
+	// through：这一步做完时的百分比，按日常库的实测耗时分配。只供界面显示。
+	for _, step := range []struct {
+		run     func() error
+		through int
+	}{
+		{m.prepare, 3}, {m.linkBlocks, 75}, {m.clearContexts, 76}, {m.settleBlocks, 95}, {m.clearDerived, 98},
+		{m.clearNotes, 98}, {m.clearPersons, 99}, {m.finish, 99},
 	} {
-		if err := step(); err != nil {
+		m.through = step.through
+		if err := step.run(); err != nil {
 			return err
 		}
+		m.percent = step.through
+		m.report(1, 1)
 	}
 	if m.blocks > 0 {
 		// 只有数量。
@@ -65,8 +90,18 @@ type levelMigration struct {
 	tx *sql.Tx
 	// 只用于日志的数量。
 	blocks, cleared, fields, changed, derived, notes, people int
+	// total 是内容块的总数。percent、through 是当前这一步开始与做完时的百分比。
+	total, percent, through int
+	progress                func(MigrationProgress)
 	// persons：迁移之前每份继承等级的人物档案的等级。
 	persons map[string]sql.NullInt64
+}
+
+// report 报告当前这一步做了 done / of。
+func (m *levelMigration) report(done, of int) {
+	if m.total > 0 {
+		m.progress(MigrationProgress{Name: "same-information-levels", Percent: m.percent + (m.through-m.percent)*min(done, of)/max(of, 1)})
+	}
 }
 
 func (m *levelMigration) exec(statements ...string) error {
@@ -215,6 +250,7 @@ func (m *levelMigration) linkBlocks() error {
 			return err
 		}
 		m.blocks += len(ids)
+		m.report(m.blocks, m.total)
 
 		contents := map[int64][]matchBlock{}
 		load := func(contentID int64) ([]matchBlock, error) {
@@ -280,7 +316,9 @@ func (m *levelMigration) linkBlocks() error {
 			}
 		}
 	}
-	return m.exec("UPDATE block SET own_level = NULL, own_basis = NULL WHERE id IN (SELECT id FROM cleared_block)")
+	return m.exec("UPDATE block SET own_level = NULL, own_basis = NULL WHERE id IN (SELECT id FROM cleared_block)",
+		"CREATE INDEX block_text_key ON block(context_id, text_key) WHERE text_key IS NOT NULL",
+		"CREATE INDEX block_same_group ON block(same_group) WHERE same_group IS NOT NULL")
 }
 
 func eachStatementRow(st *sql.Stmt, scan func(*sql.Rows) error, args ...any) error {
@@ -357,6 +395,7 @@ func (m *levelMigration) refresh(ids []int64) error {
 			return err
 		}
 		m.changed += len(changes)
+		m.report(start+levelMigrationBatch, len(ids))
 	}
 	return nil
 }
@@ -366,10 +405,11 @@ func (m *levelMigration) refresh(ids []int64) error {
 // 失效：有效的关键证据里有被清除的等级；自己的文字超过上限（按需分类同样只看过开头）；关键证据已经删除或到期
 // （当时并进下限的等级是不是截断得来的，已经无从核对）；记忆还包括引用了等级作废的活动的。
 func (m *levelMigration) clearDerived() error {
+	// CROSS JOIN 固定连接的顺序：被清除的块很少，而查询计划没有临时表的统计，会反过来先扫描上千万行 content_block。
 	if err := m.exec(`CREATE TEMP TABLE cleared_observation AS
 		SELECT o.id AS id FROM observation o WHERE o.context_id IN (SELECT id FROM cleared_context)
-		UNION SELECT o.id FROM cleared_block c JOIN content_block cb ON cb.block_id = c.id JOIN observation o ON o.text_content_id = cb.content_id
-		UNION SELECT o.id FROM cleared_block c JOIN content_block cb ON cb.block_id = c.id JOIN observation o ON o.ax_content_id = cb.content_id`,
+		UNION SELECT o.id FROM cleared_block c CROSS JOIN content_block cb ON cb.block_id = c.id CROSS JOIN observation o ON o.text_content_id = cb.content_id
+		UNION SELECT o.id FROM cleared_block c CROSS JOIN content_block cb ON cb.block_id = c.id CROSS JOIN observation o ON o.ax_content_id = cb.content_id`,
 		"CREATE UNIQUE INDEX temp.cleared_observation_id ON cleared_observation(id)"); err != nil {
 		return err
 	}

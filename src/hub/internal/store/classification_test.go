@@ -1,6 +1,7 @@
 package store
 
 import (
+	"fmt"
 	"testing"
 	"time"
 
@@ -179,8 +180,8 @@ func TestClassificationWindow_ContainsNoL4AndIsOnlyForEnginesAndTheOwner(t *test
 	equal(t, "title", str(window.WindowTitle), "plan")
 	// 一个待分类的块（上限 1），一个已分类的块作上下文；L4 的那块不在里面。按标识排序。
 	equal(t, "blocks", len(window.Blocks), 2)
-	equal(t, "context block", window.Blocks[0], PrivacyClassificationBlock{ID: ids[0], Kind: "ocr_line", Text: "one", Pending: false})
-	equal(t, "pending block", window.Blocks[1], PrivacyClassificationBlock{ID: ids[2], Kind: "ocr_line", Text: "three", Pending: true})
+	equal(t, "context block", fmt.Sprintf("%+v", window.Blocks[0]), fmt.Sprintf("%+v", PrivacyClassificationBlock{ID: ids[0], Kind: "ocr_line", Text: "one", Pending: false}))
+	equal(t, "pending block", fmt.Sprintf("%+v", window.Blocks[1]), fmt.Sprintf("%+v", PrivacyClassificationBlock{ID: ids[2], Kind: "ocr_line", Text: "three", Pending: true}))
 	equal(t, "remaining", window.RemainingPending, 1)
 	equal(t, "pending count", window.PendingCount(), 3)
 	equalSlices(t, "pending ids", window.PendingBlockIDs(), []int64{ids[2]})

@@ -41,6 +41,8 @@ type Options struct {
 	// AdditionalLocalOnlyApps 是用户追加的"内容绝不发给云端模型"的应用（bundle id，以 "." 结尾的是前缀）。
 	// 摄入时的 L4 复检与规则升级后的重检都用它，与 textrules 内置的清单取并集。
 	AdditionalLocalOnlyApps []string
+	// MigrationProgress 在打开时改写已有数据的迁移进行期间反复调用（同一个 goroutine），可为 nil。
+	MigrationProgress func(MigrationProgress)
 }
 
 // Store 是打开的主数据库。并发安全：写操作经唯一的写连接串行，每个业务写操作一个事务；读操作走读连接池。
@@ -56,6 +58,8 @@ type Store struct {
 	busyTimeout time.Duration
 	// eraseMu 串行化用户删除与墓碑重放：墓碑编号的分配、日志的追加与数据库里的墓碑必须按同一个顺序发生。
 	eraseMu sync.Mutex
+
+	progress func(MigrationProgress)
 
 	// derived 是派生数据逻辑接入感知数据事务的钩子（见 hooks.go）。默认什么都不做。
 	derived derivedHooks
@@ -75,13 +79,14 @@ type Store struct {
 //   - 其余（打不开、迁移集合对不上、来自更新的版本）：返回 domain.ErrUnusable，原文件原样保留，不删除重建。
 func Open(ctx context.Context, dir string, opts Options) (*Store, error) {
 	s := &Store{
-		dir:     dir,
-		now:     opts.Now,
-		log:     opts.Logger,
-		l4Apps:  append([]string(nil), opts.AdditionalLocalOnlyApps...),
-		derived: noDerivedData{},
-		blobs:   noBlobs{},
-		sleep:   sleepContext,
+		dir:      dir,
+		now:      opts.Now,
+		log:      opts.Logger,
+		l4Apps:   append([]string(nil), opts.AdditionalLocalOnlyApps...),
+		progress: opts.MigrationProgress,
+		derived:  noDerivedData{},
+		blobs:    noBlobs{},
+		sleep:    sleepContext,
 	}
 	// 图像部分（image_store.go）：在重放墓碑日志之前装上，重放删掉的图像文件才清得掉。
 	s.blobs = newImageStore(s)

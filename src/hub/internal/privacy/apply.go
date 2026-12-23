@@ -44,11 +44,13 @@ func Apply(ctx context.Context, writer ClassificationWriter, result Result, batc
 	var applied Applied
 	for _, window := range batch.Windows {
 		byLevel := map[domain.PrivacyLevel][]int64{}
-		pending := window.PendingBlockIDs()
 		answered := true
-		for _, id := range pending {
-			if value, ok := level(BlockTarget(id)); ok {
-				byLevel[value] = append(byLevel[value], id)
+		for _, block := range window.Blocks {
+			if !block.Pending {
+				continue
+			}
+			if value, ok := level(BlockTarget(block.ID)); ok {
+				byLevel[value] = append(append(byLevel[value], block.ID), block.Covers...)
 			} else {
 				answered = false
 			}

@@ -6,9 +6,12 @@ import (
 	_ "embed"
 	"fmt"
 	"log/slog"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 
+	"github.com/Penrose0v0/Amai/src/hub/internal/diskspace"
 	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 )
 
@@ -41,27 +44,38 @@ const migrationTable = "host_migration"
 type migration struct {
 	version int
 	name    string
-	apply   func(tx *sql.Tx, now float64, log *slog.Logger) error
+	// rewrites：改写已有的数据。事务提交之前改动的页都在 WAL 里，开始之前先确认磁盘放得下。
+	rewrites bool
+	apply    func(tx *sql.Tx, now float64, log *slog.Logger, progress func(MigrationProgress)) error
+}
+
+// MigrationProgress 是正在进行的迁移的进度（Options.MigrationProgress）。只有要改写已有数据、耗时随数据增长的迁移才报告。
+type MigrationProgress struct {
+	Name    string
+	Percent int
 }
 
 // schemaOnly 用于只改 schema、没有什么要记进日志的迁移。
-func schemaOnly(apply func(tx *sql.Tx, now float64) error) func(*sql.Tx, float64, *slog.Logger) error {
-	return func(tx *sql.Tx, now float64, _ *slog.Logger) error { return apply(tx, now) }
+func schemaOnly(apply func(tx *sql.Tx, now float64) error) func(*sql.Tx, float64, *slog.Logger, func(MigrationProgress)) error {
+	return func(tx *sql.Tx, now float64, _ *slog.Logger, _ func(MigrationProgress)) error { return apply(tx, now) }
 }
 
 // migrations 只能追加；已发布的迁移不得修改。
 var migrations = []migration{
-	{1, "baseline-v7-grdb", schemaOnly(applyBaseline)},
-	{2, "devices-sync", schemaOnly(applyDevicesSync)},
-	{3, "device-keys-content-refs", schemaOnly(applyDeviceKeysContentRefs)},
-	{4, "mcp-tokens", schemaOnly(applyMCPTokens)},
-	{5, "changes-settings", schemaOnly(applyChangesSettings)},
-	{6, "same-information-levels", applySameInformationLevels},
+	{version: 1, name: "baseline-v7-grdb", apply: schemaOnly(applyBaseline)},
+	{version: 2, name: "devices-sync", apply: schemaOnly(applyDevicesSync)},
+	{version: 3, name: "device-keys-content-refs", apply: schemaOnly(applyDeviceKeysContentRefs)},
+	{version: 4, name: "mcp-tokens", apply: schemaOnly(applyMCPTokens)},
+	{version: 5, name: "changes-settings", apply: schemaOnly(applyChangesSettings)},
+	{version: 6, name: "same-information-levels", rewrites: true, apply: applySameInformationLevels},
 }
 
 // migrate 在一个事务里完成接管与全部待执行的迁移：失败时数据库与打开之前完全相同。
 func (s *Store) migrate(ctx context.Context) error {
 	now := toUnix(s.now())
+	if s.progress == nil {
+		s.progress = func(MigrationProgress) {}
+	}
 	err := s.write(ctx, func(tx *sql.Tx) error {
 		applied, err := prepareMigrationTable(tx, now)
 		if err != nil {
@@ -71,11 +85,16 @@ func (s *Store) migrate(ctx context.Context) error {
 			if slices.Contains(applied, m.version) {
 				continue
 			}
-			if err := m.apply(tx, now, s.log); err != nil {
-				return domain.Unusable("migration:"+m.name, err)
+			if m.rewrites {
+				if err := s.checkUpgradeSpace(); err != nil {
+					return err
+				}
+			}
+			if err := m.apply(tx, now, s.log, s.progress); err != nil {
+				return domain.Unusable(migrationReason+m.name, err)
 			}
 			if _, err := tx.Exec("INSERT INTO "+migrationTable+" (version, name, applied_at) VALUES (?, ?, ?)", m.version, m.name, now); err != nil {
-				return domain.Unusable("migration:"+m.name, err)
+				return domain.Unusable(migrationReason+m.name, err)
 			}
 		}
 		return nil
@@ -85,6 +104,37 @@ func (s *Store) migrate(ctx context.Context) error {
 			return err
 		}
 		return domain.Unusable("migrate", err)
+	}
+	return nil
+}
+
+// 打开失败的原因（domain.Error.Reason）里，调用方要区别对待的两种。
+const (
+	migrationReason = "migration:"
+	diskSpaceReason = "disk-space"
+)
+
+// IsMigrationError：迁移中途失败，数据库与打开之前相同。
+func IsMigrationError(err *domain.Error) bool { return strings.HasPrefix(err.Reason, migrationReason) }
+
+// IsDiskSpaceError：磁盘空间不够迁移，还没有开始改动。
+func IsDiskSpaceError(err *domain.Error) bool { return err.Reason == diskSpaceReason }
+
+// freeDiskSpace 只供测试替换。
+var freeDiskSpace = diskspace.Free
+
+// checkUpgradeSpace：在日常库的副本上实测，改写过程里 WAL 与数据库的增长合计约为原大小的一半，这里要求四分之三。
+func (s *Store) checkUpgradeSpace() error {
+	info, err := os.Stat(filepath.Join(s.dir, DatabaseFileName))
+	if err != nil {
+		return err
+	}
+	free, err := freeDiskSpace(s.dir)
+	if err != nil {
+		return err
+	}
+	if need := info.Size()/4*3 + 16<<20; free < need {
+		return domain.Unusable(diskSpaceReason, fmt.Errorf("need %d MB, have %d MB", need>>20, free>>20))
 	}
 	return nil
 }

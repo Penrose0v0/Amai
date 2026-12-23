@@ -135,6 +135,13 @@ const exitLockHeld = 3
 // exitLegacyData：没有主数据库，却有 Amai v0.2.x 的旧数据（adoption run）。App 据此提示先安装 v0.3.x 完成迁移。
 const exitLegacyData = 4
 
+// exitDatabaseUpgrade：升级数据库失败，数据库与升级之前相同。exitDiskSpace：磁盘空间不够升级，什么都没有改动。
+// App 据此说明原因，并且不会无限地重来。
+const (
+	exitDatabaseUpgrade = 5
+	exitDiskSpace       = 6
+)
+
 func runServe(args []string, stderr io.Writer, getenv func(string) string) int {
 	// --memory-generation 只影响本次进程，不写设置表，也不进配置文件与环境变量：接管演练与截图比对时让 Hub 在启动时
 	// 就不生成记忆（不写兜底时间线），之后正常启动的 Hub 照设置表运行。
@@ -197,6 +204,14 @@ func runServe(args []string, stderr io.Writer, getenv func(string) string) int {
 		if errors.Is(err, app.ErrAlreadyRunning) {
 			// 另一个 Hub 持有数据目录的锁（flock，进程死亡时由内核释放）：明确的退出码，调用方据此改为连接它或等它退出。
 			return exitLockHeld
+		}
+		if ctx.Err() == nil { // 收到退出信号而中断的升级不算失败
+			if errors.Is(err, app.ErrDiskSpace) {
+				return exitDiskSpace
+			}
+			if errors.Is(err, app.ErrDatabaseUpgrade) {
+				return exitDatabaseUpgrade
+			}
 		}
 		return 1
 	}

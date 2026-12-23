@@ -9,8 +9,15 @@ ALTER TABLE block ADD COLUMN own_level INTEGER;
 ALTER TABLE block ADD COLUMN own_basis TEXT;
 ALTER TABLE block ADD COLUMN text_key INTEGER;
 ALTER TABLE block ADD COLUMN same_group INTEGER;
-CREATE INDEX block_text_key ON block(context_id, text_key) WHERE text_key IS NOT NULL;
-CREATE INDEX block_same_group ON block(same_group) WHERE same_group IS NOT NULL;
+-- 这两列的索引在对应关系写完之后才建（level_migration.go 的 linkBlocks）：几百万行逐行维护索引要慢一倍。
+
+-- 升级时已有的内容块的最大标识。其中没有等级的保持未分类：同一句话在别处已有的等级不传给它们（L4 除外），
+-- 读到时按需重新定级（用户 2026-12-24 的决定）。只有一行；新建的库是 0。
+CREATE TABLE level_history (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    unrated_through INTEGER NOT NULL
+);
+INSERT INTO level_history (id, unrated_through) SELECT 1, COALESCE(MAX(id), 0) FROM block;
 
 -- 一个块是另一个块的一部分（一段话与折行后的各行）。mutual：整段不超过分类器一个条目的上限，等级双向取高；
 -- 为 0 时等级只从 part 传到 whole。

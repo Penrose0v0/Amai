@@ -26,6 +26,7 @@ import (
 
 	"github.com/Penrose0v0/Amai/src/hub/internal/blob"
 	"github.com/Penrose0v0/Amai/src/hub/internal/dirlock"
+	"github.com/Penrose0v0/Amai/src/hub/internal/diskspace"
 	"github.com/Penrose0v0/Amai/src/hub/internal/store"
 )
 
@@ -386,7 +387,7 @@ func (r *run) preflight(ctx context.Context) error {
 		memory, _ := treeSize(r.memoryDir())
 		need += blobs + memory
 	}
-	free, err := freeBytes(r.opts.BackupRoot)
+	free, err := diskspace.Free(r.opts.BackupRoot)
 	if err != nil {
 		return err
 	}

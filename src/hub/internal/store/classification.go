@@ -48,6 +48,9 @@ type PrivacyClassificationBlock struct {
 	Text string
 	// Pending：需要分类；否则是同一上下文里已经有 L0–L3 等级的块，只作为上下文给模型看，不回写。
 	Pending bool
+	// Covers：这次请求范围里与它是同一信息、不单独分类的块（升级之前留下的未分类内容）。它们不随同一信息得到等级，
+	// 所以这次的结果要一并写给它们。
+	Covers []int64
 }
 
 // PrivacyClassificationWindow 是交给分类器的一个窗口：上下文元数据、需要分类的字段，以及按出现顺序排列的内容块。
@@ -199,7 +202,7 @@ func (s *Store) PrivacyClassificationWindow(
 		needsTitle := title.Valid && !titleLevel.Valid && titleBasis.String != "user"
 		// 只取某些感知数据里出现过的块（检索命中、被读取的那几条），或指定的块（概览里给出的摘录）。
 		scopeSQL, scopeArgs := restrict.blockCondition()
-		pendingIDs, err := distinctPendingBlocks(tx,
+		pendingIDs, covers, err := distinctPendingBlocks(tx,
 			"b.context_id = ? AND "+blockPendingSQL+" AND "+scopeSQL, append([]any{contextID}, scopeArgs...))
 		if err != nil {
 			return err
@@ -212,6 +215,9 @@ func (s *Store) PrivacyClassificationWindow(
 				"SELECT b.id, b.kind, b.text FROM block b WHERE b.id IN ("+placeholders(len(pendingIDs))+") ORDER BY b.id",
 				true, anySlice(pendingIDs)...); err != nil {
 				return err
+			}
+			for i := range pending {
+				pending[i].Covers = covers[pending[i].ID]
 			}
 		}
 		if !needsApp && !needsTitle && len(pending) == 0 {
@@ -254,48 +260,73 @@ func (s *Store) PrivacyClassificationWindow(
 }
 
 // distinctPendingBlocks 返回满足条件的待分类块，同一信息只取一个：整体对应的一组取第一个；整段也在其中时，
-// 折行后的各行不再单独分类。没有取的那些随取的这个得到等级（refreshBlockLevels）。
-func distinctPendingBlocks(tx *sql.Tx, condition string, args []any) ([]int64, error) {
+// 折行后的各行不再单独分类。没有取的那些随取的这个得到等级（refreshBlockLevels）；其中升级之前留下的不会，
+// covers 按取的那个块列出它们。
+func distinctPendingBlocks(tx *sql.Tx, condition string, args []any) (ids []int64, covers map[int64][]int64, err error) {
 	type candidate struct {
 		id    int64
 		group sql.NullInt64
 		// inWhole：有包含它、不超过分类器上限的整段。
 		inWhole bool
+		// history：升级之前留下的。
+		history bool
 	}
 	found, err := queryRows(tx, func(rows *sql.Rows) (candidate, error) {
 		var c candidate
-		err := rows.Scan(&c.id, &c.group, &c.inWhole)
+		err := rows.Scan(&c.id, &c.group, &c.inWhole, &c.history)
 		return c, err
-	}, `SELECT b.id, b.same_group, EXISTS (SELECT 1 FROM block_part p WHERE p.part_id = b.id AND p.mutual = 1)
+	}, `SELECT b.id, b.same_group, EXISTS (SELECT 1 FROM block_part p WHERE p.part_id = b.id AND p.mutual = 1),
+	           b.id <= (SELECT unrated_through FROM level_history)
 	    FROM block b WHERE `+condition+` ORDER BY b.id`, args...)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	selected := make(map[int64]bool, len(found))
 	for _, c := range found {
 		selected[c.id] = true
 	}
-	groups := map[int64]bool{}
-	var out []int64
+	groups := map[int64]int64{}
+	// insteadOf：没有取的块 → 代替它的块（那一个可能也没有取，再往下找）。
+	insteadOf := map[int64]int64{}
 	for _, c := range found {
-		if c.group.Valid && groups[c.group.Int64] {
+		if first, ok := groups[c.group.Int64]; c.group.Valid && ok {
+			insteadOf[c.id] = first
 			continue
 		}
 		if c.inWhole {
 			wholes, err := queryInt64s(tx, "SELECT whole_id FROM block_part WHERE part_id = ? AND mutual = 1", c.id)
 			if err != nil {
-				return nil, err
+				return nil, nil, err
 			}
-			if slices.ContainsFunc(wholes, func(id int64) bool { return selected[id] }) {
+			if i := slices.IndexFunc(wholes, func(id int64) bool { return selected[id] }); i >= 0 {
+				insteadOf[c.id] = wholes[i]
 				continue
 			}
 		}
 		if c.group.Valid {
-			groups[c.group.Int64] = true
+			groups[c.group.Int64] = c.id
 		}
-		out = append(out, c.id)
+		ids = append(ids, c.id)
 	}
-	return out, nil
+	covers = map[int64][]int64{}
+	for _, c := range found {
+		if !c.history {
+			continue
+		}
+		id, skipped := insteadOf[c.id]
+		// 整段比它的一部分长，代替的链不会成环；上限只防数据损坏。
+		for range len(found) {
+			next, more := insteadOf[id]
+			if !skipped || !more {
+				break
+			}
+			id = next
+		}
+		if skipped {
+			covers[id] = append(covers[id], c.id)
+		}
+	}
+	return ids, covers, nil
 }
 
 func classificationBlocks(q querier, query string, pending bool, args ...any) ([]PrivacyClassificationBlock, error) {
@@ -387,6 +418,7 @@ func (s *Store) ResetPrivacyClassificationRetries(ctx context.Context, exceptCla
 //     （不跨上下文复用：ADR-0015 "去重不共享权限"。）
 //  2. 同一个应用：同一 bundle id 与应用名的其他上下文已有模型或用户给的应用等级时，沿用其中最高的。
 //
+// 升级之前留下的未分类内容不在此列（level_history）：历史里有相同的文字不是开放它的理由，它按需重新定级。
 // 窗口标题不复用。返回填上等级的条目数。等级变化在同一个事务里传播到派生数据。
 func (s *Store) ReusePrivacyClassifications(ctx context.Context, contextIDs []int64) (int, error) {
 	if len(contextIDs) == 0 {
@@ -407,7 +439,7 @@ func (s *Store) ReusePrivacyClassifications(ctx context.Context, contextIDs []in
 				`SELECT b.id, MAX(s.privacy_level) AS level,
 				        MAX(CASE WHEN s.privacy_basis LIKE 'auto:llm:%' THEN s.privacy_basis END) AS basis
 				 FROM block b JOIN block s ON s.context_id = b.context_id AND s.text = b.text AND s.id != b.id
-				 WHERE b.context_id = ? AND `+blockPendingSQL+`
+				 WHERE b.context_id = ? AND `+blockPendingSQL+` AND b.id > (SELECT unrated_through FROM level_history)
 				   AND s.privacy_level BETWEEN 0 AND 3 AND (s.privacy_basis = 'user' OR s.privacy_basis LIKE 'auto:llm:%')
 				 GROUP BY b.id`, contextID)
 			if err != nil {

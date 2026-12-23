@@ -291,7 +291,7 @@ func ContentFingerprints(ctx context.Context, file string, immutable bool) (map[
 }
 
 // CompareLevels 核对接管前（snapshot）后的隐私等级，返回不合规则的表与列：等级只能不变、升高或变成未分类；
-// 用户设定的与 L4 不能变成别的。
+// 用户设定的与 L4 不能变成别的；没有等级的内容块仍然没有等级，或变成 L4。
 func CompareLevels(ctx context.Context, snapshot, adopted string) ([]string, error) {
 	type fields struct{ table, key, level, basis string }
 	before, err := openFile(snapshot, true, true)
@@ -330,7 +330,8 @@ func CompareLevels(ctx context.Context, snapshot, adopted string) ([]string, err
 			prohibited := oldLevel.Valid && oldLevel.Int64 == int64(domain.CloudProhibited)
 			switch {
 			case oldKey != newKey, user && (oldLevel != newLevel || oldBasis != newBasis), prohibited && newLevel != oldLevel,
-				newLevel.Valid && levelRank(newLevel) < levelRank(oldLevel):
+				newLevel.Valid && levelRank(newLevel) < levelRank(oldLevel),
+				f.table == "block" && !oldLevel.Valid && newLevel.Valid && newLevel.Int64 != int64(domain.CloudProhibited):
 				return false, nil
 			}
 		}

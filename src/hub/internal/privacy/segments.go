@@ -56,6 +56,8 @@ type segmentedItem struct {
 	target    Target
 	remaining int
 	level     domain.PrivacyLevel
+	// covers 见 store.PrivacyClassificationBlock.Covers。
+	covers []int64
 }
 
 // segmenter 是一次分类里被切开的条目。段有自己的临时标识（负数，不与内容块的标识相撞），只在这次分类里有效，不写进数据库。
@@ -119,7 +121,7 @@ func (s *segmenter) expand(window Window, budget int) Window {
 			items++
 			continue
 		}
-		pieces(&segmentedItem{target: BlockTarget(block.ID), remaining: len(segments)}, block.Kind, segments)
+		pieces(&segmentedItem{target: BlockTarget(block.ID), remaining: len(segments), covers: block.Covers}, block.Kind, segments)
 	}
 	window.Blocks = blocks
 	return window
@@ -187,7 +189,7 @@ func (s *segmenter) collect(batch Batch, result Result) (Batch, Result) {
 			case TargetTitle:
 				window.NeedsTitle = true
 			default:
-				blocks = append(blocks, Block{ID: item.target.ID, Pending: true})
+				blocks = append(blocks, Block{ID: item.target.ID, Pending: true, Covers: item.covers})
 			}
 		}
 		window.Blocks = blocks

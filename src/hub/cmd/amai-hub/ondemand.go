@@ -120,6 +120,10 @@ func (s *hubStarter) ensure(ctx context.Context, timeout time.Duration) (string,
 			}
 		}
 		if time.Now().After(deadline) {
+			// Hub 仍在后台继续升级，客户端下一次请求时再连。
+			if status, err := app.ReadStartupStatus(s.opts.dataDir); err == nil && processAlive(status.PID) {
+				return "", fmt.Errorf("the hub is upgrading its database (%d%%); try again in a minute", status.Percent)
+			}
 			return "", errors.New("the hub did not become ready")
 		}
 		select {

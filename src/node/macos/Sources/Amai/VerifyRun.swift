@@ -72,6 +72,7 @@ enum VerifyRun {
         case .idle: "idle"
         case .starting: "starting"
         case .adopting: "adopting"
+        case .upgradingDatabase: "upgradingDatabase"
         case .running: "running"
         case .restarting: "restarting"
         case .stopped: "stopped"
@@ -80,6 +81,8 @@ enum VerifyRun {
         case .failed(.databaseInUse): "failed(databaseInUse)"
         case .failed(.legacyData): "failed(legacyData)"
         case .failed(.incompatible): "failed(incompatible)"
+        case .failed(.databaseUpgrade): "failed(databaseUpgrade)"
+        case .failed(.diskSpace): "failed(diskSpace)"
         case .failed(.rejected(let status)): "failed(rejected \(status))"
         }
     }

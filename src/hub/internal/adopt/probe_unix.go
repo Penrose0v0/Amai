@@ -56,12 +56,3 @@ func probeRange(path string, start, length int64) error {
 	_ = unix.FcntlFlock(f.Fd(), unix.F_SETLK, &lock)
 	return nil
 }
-
-// freeBytes 是 path 所在文件系统上当前用户可用的字节数。
-func freeBytes(path string) (int64, error) {
-	var st unix.Statfs_t
-	if err := unix.Statfs(path, &st); err != nil {
-		return 0, err
-	}
-	return int64(st.Bavail) * int64(st.Bsize), nil
-}
