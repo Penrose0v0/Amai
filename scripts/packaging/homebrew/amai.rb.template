@@ -26,8 +26,10 @@ cask "amai" do
   # `zap` removes the main database (screen history, activities and memories)
   # together with the rest of Application Support. The Markdown export
   # (~/.amai/memory by default) is never removed by Homebrew, not even by `zap`.
-  # A later install that finds Markdown memory but no database treats it as
-  # 0.2.x data and does not start from it: move the folder away first.
+  # A later install recognises an unmodified export by its .amai-export.json and
+  # starts with an empty database. Other Markdown files there (exports written by
+  # 0.3.0, edited exports) are treated as 0.2.x data and block the start: move the
+  # folder away first.
   zap trash: [
     "~/Library/Application Support/Amai",
     "~/Library/Caches/com.amai.app",

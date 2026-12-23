@@ -60,6 +60,30 @@ func (s *Store) ExportedPaths(ctx context.Context, principal domain.Principal, r
 	return out, nil
 }
 
+// ExportedFiles 返回往 root 导出过的全部路径与最近一次写下的内容哈希。
+func (s *Store) ExportedFiles(ctx context.Context, principal domain.Principal, root string) (map[string]string, error) {
+	if err := requireOwner(principal, "export_file"); err != nil {
+		return nil, err
+	}
+	out := map[string]string{}
+	err := s.read(ctx, func(tx *sql.Tx) error {
+		clear(out)
+		rows, err := queryRows(tx, func(rows *sql.Rows) ([2]string, error) {
+			var row [2]string
+			err := rows.Scan(&row[0], &row[1])
+			return row, err
+		}, "SELECT path, sha256 FROM export_file WHERE root = ?", root)
+		for _, row := range rows {
+			out[row[0]] = row[1]
+		}
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // SetExportHash 记下这一次往 root 的 path 导出的内容哈希（已有的行被替换）。
 func (s *Store) SetExportHash(ctx context.Context, root, path, sha256Hex string, now time.Time) error {
 	return s.write(ctx, func(tx *sql.Tx) error {

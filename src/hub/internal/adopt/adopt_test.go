@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/export"
 	"github.com/Penrose0v0/Amai/src/hub/internal/store"
 )
 
@@ -628,6 +629,75 @@ func TestRun_RefusesLegacyDataWithoutADatabase(t *testing.T) {
 			t.Fatalf("%+v %v", report, err)
 		}
 	})
+}
+
+// 主数据库被删掉（`brew uninstall --zap`）、导出留在记忆目录里：重新安装时不当作 v0.2 的数据。
+// 只认标记里路径与内容都对得上的文件；v0.2 的文件、改过的导出、没有标记的目录（旧版本的导出）照旧拒绝。都不改动任何文件。
+func TestRun_LeftoverExportsAreNotLegacyData(t *testing.T) {
+	root := t.TempDir()
+	memory := filepath.Join(root, "memory")
+	source, err := store.Open(ctxBg, filepath.Join(root, "old"), store.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := source.CreateMemory(ctxBg, store.MemoryWrite{
+		Category: "work", Text: "合成的一条记忆", SourceDays: []string{"2026-10-19"},
+		Privacy: store.FixedPrivacy(*domain.Verdict(domain.Personal, domain.BasisUser)),
+	}, nil, domain.AuthorUser(), time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := export.New(source, export.Options{}).Run(ctxBg, memory, export.RunOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := source.Close(); err != nil {
+		t.Fatal(err)
+	}
+	marker := filepath.Join(memory, export.MarkerFileName)
+	work := filepath.Join(memory, "work.md")
+	exported, err := os.ReadFile(work)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cases := map[string]struct {
+		change func(memory string)
+		fresh  bool
+	}{
+		"only exports":       {func(string) {}, true},
+		"a v0.2 file beside": {func(m string) { writeFile(t, filepath.Join(m, "daily", "2026-10-19.md"), "- x\n") }, false},
+		"an edited export":   {func(m string) { writeFile(t, filepath.Join(m, "work.md"), string(exported)+"mine\n") }, false},
+		"an export moved":    {func(m string) { writeFile(t, filepath.Join(m, "goals.md"), string(exported)) }, false},
+		"no marker":          {func(m string) { _ = os.Remove(filepath.Join(m, export.MarkerFileName)) }, false},
+		"a damaged marker":   {func(m string) { writeFile(t, filepath.Join(m, export.MarkerFileName), "{") }, false},
+		"an unknown marker":  {func(m string) { writeFile(t, filepath.Join(m, export.MarkerFileName), `{"format":"x","version":1}`) }, false},
+		"extracted days as well": {func(m string) {
+			writeFile(t, filepath.Join(filepath.Dir(m), "extracted", "2026-10-19", "segments.json"), "[]")
+		}, false},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			root := t.TempDir()
+			copied := filepath.Join(root, "memory")
+			if err := os.CopyFS(copied, os.DirFS(memory)); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := os.Stat(marker); err != nil {
+				t.Fatal(err)
+			}
+			writeFile(t, filepath.Join(root, "config.json"), `{"memory": {"root": "`+copied+`"}}`)
+			c.change(copied)
+			before, err := os.ReadFile(filepath.Join(copied, "work.md"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			report, err := Run(ctxBg, Options{DataDir: filepath.Join(root, "store"), SwiftRoot: root})
+			if c.fresh && (err != nil || report.Outcome != OutcomeFresh) || !c.fresh && !errors.Is(err, ErrLegacyData) {
+				t.Fatalf("%+v %v", report, err)
+			}
+			if after, err := os.ReadFile(filepath.Join(copied, "work.md")); err != nil || string(after) != string(before) {
+				t.Fatalf("work.md changed: %v", err)
+			}
+		})
+	}
 }
 
 // Swift 的库还没有"数据库是记忆的真相"的标记、记忆目录里却有 Markdown：v0.3.x 的应用内迁移没做或没做完。

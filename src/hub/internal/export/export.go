@@ -323,6 +323,9 @@ func (e *Exporter) Run(ctx context.Context, root string, options RunOptions) (*R
 			report.Conflicts = append(report.Conflicts, Conflict{Path: file.Path, Reason: reason, Pending: pending})
 		}
 	}
+	if err := e.writeMarker(ctx, root, target); err != nil {
+		return nil, err
+	}
 	report.Duration = time.Since(started)
 	e.logger.Info("export finished",
 		"written", len(report.Written), "unchanged", len(report.Unchanged),

@@ -362,7 +362,8 @@ MemoryItem（系统区块中的一条记忆，见 memory.md §3.2）
 └── index/memory.sqlite 等      旧 Markdown 记忆的索引与同步、整理状态
 
 <记忆目录，默认 ~/.amai/memory/，可配置>    Markdown 导出，由 Hub 每 10 分钟更新；.conflicts/ 是被外部改过而没有覆盖的文件对应的数据库版本，
-                                            .archive/ 是 v0.3.x 迁移前的归档（升级的安装）
+                                            .archive/ 是 v0.3.x 迁移前的归档（升级的安装）；
+                                            .amai-export.json 列出导出写下的文件与哈希，重装时用来与 v0.2 的记忆文件区分
 ```
 
 - 主数据库在 Application Support 里，记忆目录里的 Markdown 是导出：卸载时 `brew uninstall --zap` 会删除前者、保留后者（见 [release.md](release.md)）。

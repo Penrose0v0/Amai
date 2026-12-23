@@ -862,3 +862,45 @@ func TestTargetKey_ResolvesSymlinks(t *testing.T) {
 		t.Errorf("the /private prefix should be dropped: %s", TargetKey(real))
 	}
 }
+
+// 标记文件列出导出写下的文件；没有变化的一轮不重写它，用户改过的文件对不上。
+func TestExport_MarkerListsTheExportedFiles(t *testing.T) {
+	s := newStore(t)
+	createMemory(t, s, "work", nil, "合成的一条记忆", "2026-10-19")
+	e := exporterFor(t, s, DefaultLanguage)
+	root := t.TempDir()
+	report, err := e.Run(ctx, root, RunOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	exported := ReadMarker(root)
+	if len(report.Written) == 0 || len(exported.hashes) != len(report.Written) {
+		t.Fatalf("written %v, marked %v", report.Written, exported.hashes)
+	}
+	for _, path := range report.Written {
+		if !exported.Contains(filepath.Join(root, filepath.FromSlash(path))) {
+			t.Fatalf("%s is not recognised", path)
+		}
+	}
+	marker := filepath.Join(root, MarkerFileName)
+	old := time.Unix(1_700_000_000, 0)
+	if err := os.Chtimes(marker, old, old); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.Run(ctx, root, RunOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	if info, err := os.Stat(marker); err != nil || !info.ModTime().Equal(old) {
+		t.Fatalf("an unchanged marker was rewritten: %v", err)
+	}
+	work := filepath.Join(root, "work.md")
+	if err := os.WriteFile(work, []byte("用户改过的内容\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.Run(ctx, root, RunOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	if ReadMarker(root).Contains(work) {
+		t.Fatal("an edited file is still taken for an export")
+	}
+}

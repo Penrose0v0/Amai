@@ -5,10 +5,12 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/Penrose0v0/Amai/src/hub/internal/export"
 )
 
 // legacyData 是 v0.2.x 留下的旧数据的数量。对应 Sources/AmaiUpgrade/InstallationState.swift 的 LegacyData.scan：
-// 记忆目录里的 `.md` 文件（不含隐藏的），以及 `extracted/<日期>/segments.json` 的天数。
+// 记忆目录里的 `.md` 文件（不含隐藏的，也不含 Amai 自己导出的，见 export.MarkerFileName），以及 `extracted/<日期>/segments.json` 的天数。
 type legacyData struct {
 	MemoryFiles   int
 	ExtractedDays int
@@ -24,6 +26,7 @@ func (r *run) legacyData() legacyData {
 		if resolved, err := filepath.EvalSymlinks(memory); err == nil {
 			memory = resolved
 		}
+		exported := export.ReadMarker(memory)
 		_ = filepath.WalkDir(memory, func(path string, entry fs.DirEntry, err error) error {
 			if err != nil {
 				return nil
@@ -35,7 +38,7 @@ func (r *run) legacyData() legacyData {
 				}
 				return nil
 			}
-			if !hidden && entry.Type().IsRegular() && filepath.Ext(path) == ".md" {
+			if !hidden && entry.Type().IsRegular() && filepath.Ext(path) == ".md" && !exported.Contains(path) {
 				result.MemoryFiles++
 			}
 			return nil
