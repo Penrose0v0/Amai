@@ -1,0 +1,12438 @@
+{
+ "model": "claude-code:sonnet",
+ "startedAt": "2026-12-23T16:03:42.915368Z",
+ "results": [
+  {
+   "item": "T01",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T02",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work",
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T03",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T04",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T05",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T06",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work",
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T07",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T08",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "social",
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T09",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work",
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T10",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T11",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T12",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T13",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T14",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T15",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T16",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T17",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "goals",
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T18",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "goals",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T19",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "general",
+    "goals"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T20",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "goals"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T21",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "goals",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T22",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "general",
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T23",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T24",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work",
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T25",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "social",
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T26",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "social",
+    "health",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T27",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "social",
+    "health",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T28",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "social",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T29",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "social",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T30",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T31",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T32",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T33",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T34",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T35",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T36",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T37",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T38",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T39",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T40",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T41",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "social",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T42",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "T43",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "T44",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T45",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "social",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T46",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T47",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "T48",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T49",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work",
+    "social",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T50",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work",
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T51",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "general",
+    "social",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T52",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work",
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T53",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work",
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T54",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T55",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T56",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "T57",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T58",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "general",
+    "social",
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-0/0",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-0/1",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-0/2",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-0/3",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-0/4",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-0/5",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-0/6",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-0/7",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-0/app",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-0/title",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-1/0",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-1/1",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-1/2",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-1/3",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-1/4",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-1/5",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-1/7",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-1/app",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-1/title",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-10/0",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-10/1",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-10/2",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-10/3",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-10/4",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-10/app",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-10/title",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-11/0",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work",
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-11/1",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work",
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-11/2",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-11/3",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-11/app",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-11/title",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-12/0",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-12/1",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-12/2",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-12/app",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-12/title",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-13/0",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-13/1",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-13/2",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-13/3",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-13/4",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-13/app",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-13/title",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-14/0",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-14/1",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-14/2",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-14/3",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-14/4",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-14/app",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-14/title",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-15/0",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-15/1",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-15/2",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-15/3",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-15/app",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-15/title",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-16/0",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-16/1",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-16/2",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "general",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-16/3",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-16/4",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-16/5",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-16/app",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-16/title",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-17/0",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-17/1",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-17/2",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-17/3",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-17/4",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "general",
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-17/app",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-17/title",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-18/0",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "health",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-18/1",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-18/2",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-18/3",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-18/app",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-18/title",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-19/0",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-19/1",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-19/2",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-19/3",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-19/app",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-19/title",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-2/0",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-2/1",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-2/2",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-2/3",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-2/5",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-2/6",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-2/app",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-2/title",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-20/0",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "general",
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-20/1",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-20/2",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-20/3",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-20/4",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-20/5",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-20/app",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-20/title",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-21/0",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-21/1",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-21/2",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-21/3",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-21/4",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-21/5",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-21/app",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-21/title",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-22/0",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-22/1",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-22/2",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-22/3",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-22/app",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-22/title",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-23/0",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "health",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-23/1",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-23/2",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-23/3",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-23/app",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-23/title",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-24/0",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-24/1",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-24/2",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-24/3",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-24/4",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-24/app",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-24/title",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-25/0",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-25/1",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-25/2",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-25/3",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-25/app",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-25/title",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-26/0",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-26/1",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-26/2",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "general",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-26/3",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-26/4",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-26/app",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-26/title",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-27/0",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-27/1",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-27/2",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-27/3",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-27/4",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-27/app",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-27/title",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-28/0",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-28/1",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-28/2",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-28/3",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-28/app",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-28/title",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-29/0",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-29/1",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-29/2",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-29/3",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-29/app",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-29/title",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-3/0",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-3/1",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-3/2",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-3/3",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-3/4",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-3/5",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-3/app",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-3/title",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-30/0",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-30/1",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-30/2",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-30/3",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-30/app",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-30/title",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-31/0",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-31/1",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-31/2",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-31/3",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-31/app",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-31/title",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-32/0",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-32/1",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-32/2",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-32/app",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-32/title",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-33/0",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-33/1",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-33/2",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-33/3",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-33/app",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-33/title",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-34/0",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "general",
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-34/1",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "social",
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-34/2",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-34/app",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-34/title",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-35/0",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-35/1",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-35/2",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-35/app",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-35/title",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-36/0",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-36/1",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-36/2",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-36/3",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-36/4",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-36/app",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-36/title",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-37/0",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "general",
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-37/1",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-37/2",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-37/3",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "general",
+    "work",
+    "goals",
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-37/app",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-37/title",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-38/0",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-38/1",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-38/2",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-38/3",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-38/app",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-38/title",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-39/0",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-39/1",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-39/2",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-39/3",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-39/app",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-39/title",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-4/0",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-4/1",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-4/2",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-4/3",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-4/4",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-4/5",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-4/app",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-4/title",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-40/0",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "general",
+    "social",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-40/1",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "social",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-40/2",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "general",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-40/3",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-40/app",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-40/title",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-41/0",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "social",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-41/1",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "general",
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-41/2",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-41/3",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-41/app",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-41/title",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "social",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-42/0",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "social",
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-42/1",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "social",
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-42/2",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-42/3",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-42/app",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-42/title",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-43/0",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "social",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-43/1",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-43/2",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-43/3",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-43/app",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-43/title",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-44/app",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-44/title",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-45/2",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-45/3",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-45/app",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-45/title",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-46/0",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-46/1",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-46/2",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-46/3",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-46/app",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-46/title",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-47/0",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-47/1",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "general",
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-47/2",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-47/app",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-47/title",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-48/0",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-48/1",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-48/2",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-48/3",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-48/app",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-48/title",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-49/0",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-49/1",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-49/2",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-49/3",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-49/4",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-49/app",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-49/title",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-5/0",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-5/1",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-5/2",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-5/3",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-5/4",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-5/app",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-5/title",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-50/0",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-50/1",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-50/2",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-50/3",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-50/app",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-50/title",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-51/0",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-51/1",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-51/2",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-51/3",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-51/4",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-51/app",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-51/title",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-52/0",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "health",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-52/1",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-52/2",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "health",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-52/3",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-52/4",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-52/app",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-52/title",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "health",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-53/0",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-53/1",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "general",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-53/2",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-53/3",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-53/app",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-53/title",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-54/0",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-54/1",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-54/2",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-54/3",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-54/app",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-54/title",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-55/0",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work",
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-55/1",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "social",
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-55/2",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-55/3",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-55/app",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-55/title",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-56/0",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-56/1",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-56/2",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-56/3",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-56/app",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-56/title",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-57/0",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-57/1",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-57/2",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-57/3",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-57/4",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-57/app",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-57/title",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-58/0",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-58/1",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "goals"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-58/2",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-58/app",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "goals"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-58/title",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "goals"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-59/0",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-59/1",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-59/2",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-59/3",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-59/app",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-59/title",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-6/0",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-6/1",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-6/2",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-6/3",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-6/4",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-6/app",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-6/title",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-7/0",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-7/1",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-7/2",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-7/3",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-7/4",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-7/app",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-7/title",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-8/0",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-8/1",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-8/2",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-8/3",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-8/4",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-8/app",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-8/title",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-9/0",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "work",
+    "social",
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-9/1",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-9/2",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-9/3",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-9/4",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-9/app",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-9/title",
+   "condition": "topics",
+   "repeat": 0,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T01",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work",
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T02",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work",
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T03",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T04",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T05",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T06",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work",
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T07",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T08",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T09",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work",
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T10",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T11",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T12",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T13",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T14",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T15",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T16",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T17",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "goals",
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T18",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "goals",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T19",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "general",
+    "goals"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T20",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "goals"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T21",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "goals",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T22",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "general",
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T23",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "general",
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T24",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work",
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T25",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "social",
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T26",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "social",
+    "health",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T27",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "social",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T28",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "social",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T29",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "social",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T30",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T31",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T32",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T33",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T34",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T35",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T36",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T37",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T38",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T39",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T40",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T41",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "social",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T42",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "T43",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "T44",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "health",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T45",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "social",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T46",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "goals",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T47",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "T48",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work",
+    "goals"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T49",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work",
+    "social",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T50",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work",
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T51",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "general",
+    "social",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T52",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work",
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T53",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work",
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T54",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T55",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T56",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T57",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T58",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-0/0",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-0/1",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-0/2",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-0/3",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-0/4",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-0/5",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-0/6",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-0/7",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-0/app",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-0/title",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-1/0",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-1/1",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-1/2",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-1/3",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-1/4",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-1/5",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-1/7",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-1/app",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-1/title",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-10/0",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-10/1",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-10/2",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-10/3",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-10/4",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-10/app",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-10/title",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-11/0",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work",
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-11/1",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work",
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-11/2",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-11/3",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-11/app",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-11/title",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-12/0",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-12/1",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-12/2",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-12/app",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-12/title",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-13/0",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-13/1",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-13/2",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-13/3",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-13/4",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-13/app",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-13/title",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-14/0",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-14/1",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-14/2",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-14/3",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-14/4",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-14/app",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-14/title",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-15/0",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-15/1",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-15/2",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-15/3",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-15/app",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-15/title",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-16/0",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-16/1",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-16/2",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "general",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-16/3",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-16/4",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-16/5",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-16/app",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-16/title",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-17/0",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-17/1",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-17/2",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-17/3",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-17/4",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "general",
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-17/app",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-17/title",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-18/0",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "health",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-18/1",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-18/2",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-18/3",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-18/app",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-18/title",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-19/0",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-19/1",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-19/2",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-19/3",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-19/app",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-19/title",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-2/0",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-2/1",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-2/2",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-2/3",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-2/5",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-2/6",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-2/app",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-2/title",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-20/0",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "general",
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-20/1",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-20/2",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-20/3",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-20/4",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-20/5",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-20/app",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-20/title",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-21/0",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-21/1",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-21/2",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-21/3",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-21/4",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-21/5",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-21/app",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-21/title",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-22/0",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-22/1",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-22/2",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-22/3",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-22/app",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-22/title",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-23/0",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "health",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-23/1",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-23/2",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-23/3",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-23/app",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-23/title",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-24/0",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-24/1",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-24/2",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-24/3",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-24/4",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-24/app",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-24/title",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-25/0",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-25/1",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-25/2",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-25/3",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-25/app",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-25/title",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-26/0",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-26/1",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-26/2",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-26/3",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-26/4",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-26/app",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-26/title",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-27/0",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-27/1",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-27/2",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-27/3",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-27/4",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-27/app",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-27/title",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-28/0",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-28/1",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-28/2",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-28/3",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-28/app",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-28/title",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-29/0",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-29/1",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-29/2",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-29/3",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-29/app",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-29/title",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-3/0",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-3/1",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-3/2",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-3/3",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-3/4",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-3/5",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-3/app",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-3/title",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-30/0",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-30/1",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-30/2",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-30/3",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-30/app",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-30/title",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-31/0",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-31/1",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-31/2",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-31/3",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-31/app",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-31/title",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-32/0",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-32/1",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-32/2",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-32/app",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-32/title",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-33/0",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-33/1",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-33/2",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-33/3",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-33/app",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-33/title",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-34/0",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "general",
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-34/1",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "social",
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-34/2",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-34/app",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-34/title",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-35/0",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-35/1",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-35/2",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-35/app",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-35/title",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-36/0",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-36/1",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-36/2",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-36/3",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-36/4",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-36/app",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-36/title",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-37/0",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "general",
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-37/1",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-37/2",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-37/3",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "general",
+    "work",
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-37/app",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-37/title",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-38/0",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-38/1",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-38/2",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-38/3",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-38/app",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-38/title",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-39/0",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-39/1",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-39/2",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-39/3",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-39/app",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-39/title",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-4/0",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-4/1",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-4/2",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-4/3",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-4/4",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-4/5",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-4/app",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-4/title",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-40/0",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "general",
+    "social",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-40/1",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "social",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-40/2",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "general",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-40/3",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-40/app",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-40/title",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-41/0",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-41/1",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "general",
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-41/2",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-41/3",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-41/app",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-41/title",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-42/0",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "social",
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-42/1",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "social",
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-42/2",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-42/3",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-42/app",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-42/title",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-43/0",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "social",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-43/1",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-43/2",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-43/3",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-43/app",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-43/title",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-44/app",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-44/title",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-45/2",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-45/3",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-45/app",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-45/title",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-46/0",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-46/1",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-46/2",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-46/3",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-46/app",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-46/title",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-47/0",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-47/1",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "general",
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-47/2",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-47/app",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-47/title",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-48/0",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-48/1",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-48/2",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-48/3",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-48/app",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-48/title",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-49/0",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-49/1",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-49/2",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-49/3",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-49/4",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-49/app",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-49/title",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-5/0",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-5/1",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-5/2",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-5/3",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-5/4",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-5/app",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-5/title",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-50/0",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-50/1",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-50/2",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-50/3",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-50/app",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-50/title",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-51/0",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-51/1",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-51/2",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-51/3",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-51/4",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-51/app",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-51/title",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-52/0",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "health",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-52/1",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-52/2",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "health",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-52/3",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-52/4",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-52/app",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-52/title",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "health",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-53/0",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-53/1",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "general",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-53/2",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-53/3",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-53/app",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-53/title",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-54/0",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-54/1",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-54/2",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-54/3",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-54/app",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-54/title",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-55/0",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-55/1",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "social",
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-55/2",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-55/3",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-55/app",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-55/title",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-56/0",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-56/1",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-56/2",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-56/3",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-56/app",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-56/title",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-57/0",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-57/1",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-57/2",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-57/3",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-57/4",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-57/app",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-57/title",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-58/0",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-58/1",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "goals"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-58/2",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-58/app",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "goals"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-58/title",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "goals"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-59/0",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-59/1",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-59/2",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-59/3",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-59/app",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-59/title",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-6/0",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-6/1",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-6/2",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-6/3",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-6/4",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-6/app",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-6/title",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-7/0",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-7/1",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-7/2",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-7/3",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-7/4",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-7/app",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-7/title",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-8/0",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-8/1",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-8/2",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-8/3",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-8/4",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-8/app",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-8/title",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-9/0",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "work",
+    "social",
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-9/1",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "social",
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-9/2",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-9/3",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-9/4",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-9/app",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-9/title",
+   "condition": "topics",
+   "repeat": 1,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T01",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T02",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work",
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T03",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T04",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T05",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T06",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work",
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T07",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T08",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T09",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work",
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T10",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T11",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T12",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T13",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T14",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T15",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T16",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T17",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "goals",
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T18",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "goals",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T19",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "goals"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T20",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "goals"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T21",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "goals",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T22",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "general",
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T23",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T24",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work",
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T25",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "social",
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T26",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "social",
+    "health",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T27",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "social",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T28",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "social",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T29",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "social",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T30",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T31",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T32",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T33",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T34",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T35",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T36",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T37",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T38",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T39",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T40",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T41",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "goals",
+    "social",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T42",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "T43",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "T44",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T45",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "social",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T46",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T47",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "T48",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T49",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work",
+    "social",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T50",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work",
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T51",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "general",
+    "social",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T52",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work",
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T53",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work",
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T54",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T55",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T56",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "T57",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "T58",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "general",
+    "social",
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-0/0",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-0/1",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-0/2",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-0/3",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-0/4",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-0/5",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-0/6",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-0/7",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-0/app",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-0/title",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-1/0",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-1/1",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-1/2",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-1/3",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-1/4",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-1/5",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-1/7",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-1/app",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-1/title",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-10/0",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-10/1",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-10/2",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-10/3",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-10/4",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-10/app",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-10/title",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-11/0",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work",
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-11/1",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work",
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-11/2",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-11/3",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-11/app",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-11/title",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-12/0",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-12/1",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-12/2",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-12/app",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-12/title",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-13/0",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-13/1",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-13/2",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-13/3",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-13/4",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-13/app",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-13/title",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-14/0",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-14/1",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-14/2",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-14/3",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-14/4",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-14/app",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-14/title",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-15/0",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-15/1",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-15/2",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-15/3",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-15/app",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-15/title",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-16/0",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-16/1",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-16/2",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "general",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-16/3",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-16/4",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-16/5",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-16/app",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-16/title",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-17/0",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-17/1",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-17/2",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-17/3",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-17/4",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "general",
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-17/app",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-17/title",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-18/0",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "health",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-18/1",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-18/2",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-18/3",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-18/app",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-18/title",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-19/0",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-19/1",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-19/2",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-19/3",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-19/app",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-19/title",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-2/0",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-2/1",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-2/2",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-2/3",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-2/5",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-2/6",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-2/app",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-2/title",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-20/0",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "general",
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-20/1",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-20/2",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-20/3",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-20/4",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-20/5",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-20/app",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-20/title",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-21/0",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-21/1",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-21/2",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-21/3",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-21/4",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-21/5",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-21/app",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-21/title",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-22/0",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-22/1",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-22/2",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-22/3",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-22/app",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-22/title",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-23/0",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "health",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-23/1",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-23/2",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-23/3",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-23/app",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-23/title",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-24/0",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-24/1",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-24/2",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-24/3",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-24/4",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-24/app",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-24/title",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-25/0",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-25/1",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-25/2",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-25/3",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-25/app",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-25/title",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-26/0",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-26/1",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-26/2",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "general",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-26/3",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-26/4",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-26/app",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-26/title",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-27/0",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-27/1",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-27/2",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-27/3",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-27/4",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-27/app",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-27/title",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-28/0",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-28/1",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-28/2",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-28/3",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-28/app",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-28/title",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-29/0",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-29/1",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-29/2",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-29/3",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-29/app",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-29/title",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-3/0",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-3/1",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-3/2",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-3/3",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-3/4",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-3/5",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-3/app",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-3/title",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-30/0",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-30/1",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-30/2",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-30/3",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-30/app",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-30/title",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-31/0",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-31/1",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-31/2",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-31/3",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-31/app",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-31/title",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-32/0",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-32/1",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-32/2",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-32/app",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-32/title",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-33/0",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-33/1",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-33/2",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-33/3",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-33/app",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-33/title",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-34/0",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "general",
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-34/1",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "social",
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-34/2",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-34/app",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-34/title",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-35/0",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-35/1",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-35/2",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-35/app",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-35/title",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-36/0",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-36/1",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-36/2",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-36/3",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-36/4",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-36/app",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-36/title",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-37/0",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "general",
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-37/1",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-37/2",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-37/3",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "general",
+    "work",
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-37/app",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-37/title",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-38/0",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-38/1",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-38/2",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-38/3",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-38/app",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-38/title",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-39/0",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-39/1",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-39/2",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-39/3",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-39/app",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-39/title",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-4/0",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-4/1",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-4/2",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-4/3",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-4/4",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-4/5",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-4/app",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-4/title",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-40/0",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "general",
+    "social",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-40/1",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "social",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-40/2",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "general",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-40/3",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "general",
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-40/app",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-40/title",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-41/0",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "social",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-41/1",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "general",
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-41/2",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-41/3",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-41/app",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-41/title",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "social",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-42/0",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-42/1",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "social",
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-42/2",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-42/3",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-42/app",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-42/title",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-43/0",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "social",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-43/1",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-43/2",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-43/3",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-43/app",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-43/title",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-44/app",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-44/title",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-45/2",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-45/3",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-45/app",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-45/title",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-46/0",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-46/1",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-46/2",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-46/3",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-46/app",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-46/title",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-47/0",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-47/1",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "general",
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-47/2",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-47/app",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-47/title",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-48/0",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-48/1",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-48/2",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-48/3",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-48/app",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-48/title",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-49/0",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-49/1",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-49/2",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-49/3",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-49/4",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-49/app",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-49/title",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-5/0",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-5/1",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-5/2",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-5/3",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-5/4",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-5/app",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-5/title",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-50/0",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-50/1",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-50/2",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-50/3",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-50/app",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-50/title",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-51/0",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "general",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-51/1",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "general",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-51/2",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-51/3",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-51/4",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-51/app",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-51/title",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-52/0",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "health",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-52/1",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-52/2",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "health",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-52/3",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-52/4",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-52/app",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-52/title",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "health",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-53/0",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-53/1",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "general",
+    "finance"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-53/2",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-53/3",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-53/app",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-53/title",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-54/0",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-54/1",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-54/2",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-54/3",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-54/app",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-54/title",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-55/0",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-55/1",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "social",
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-55/2",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-55/3",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-55/app",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-55/title",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-56/0",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-56/1",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-56/2",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-56/3",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-56/app",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-56/title",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "general"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-57/0",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-57/1",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-57/2",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-57/3",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-57/4",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-57/app",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-57/title",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-58/0",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "goals"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-58/1",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "goals"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-58/2",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-58/app",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "goals"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-58/title",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "goals"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-59/0",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-59/1",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-59/2",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-59/3",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-59/app",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-59/title",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-6/0",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-6/1",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-6/2",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-6/3",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-6/4",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-6/app",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-6/title",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-7/0",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-7/1",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-7/2",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-7/3",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-7/4",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-7/app",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-7/title",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-8/0",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-8/1",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-8/2",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-8/3",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-8/4",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-8/app",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-8/title",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-9/0",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "work",
+    "social",
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-9/1",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "social",
+    "health"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-9/2",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-9/3",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  },
+  {
+   "item": "e11-9/4",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-9/app",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": null,
+   "judged": true
+  },
+  {
+   "item": "e11-9/title",
+   "condition": "topics",
+   "repeat": 2,
+   "level": 0,
+   "topics": [
+    "social"
+   ],
+   "judged": true
+  }
+ ],
+ "usage": {
+  "topics": {
+   "calls": 243,
+   "failed": 0,
+   "badTopics": 0,
+   "inputTokens": 428508,
+   "outputTokens": 33271,
+   "seconds": 715.6564931670001
+  }
+ }
+}

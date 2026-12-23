@@ -1,0 +1,763 @@
+{
+ "id": "topics-boundary",
+ "title": "类别判定的边界用例（虚构内容；作者标注，待用户复核）",
+ "windows": [
+  {
+   "app": "Slack",
+   "title": "#amai-release",
+   "items": [
+    {
+     "id": "T01",
+     "text": "陈静：周五评审完一起去吃火锅？",
+     "must": [
+      "social"
+     ],
+     "may": [
+      "work"
+     ],
+     "clear": false,
+     "why": "同事之间的私人约饭算社交；work 可有可无"
+    },
+    {
+     "id": "T02",
+     "text": "王磊：好，叫上李明，他下周就离职了",
+     "must": [
+      "work"
+     ],
+     "may": [
+      "social"
+     ],
+     "clear": false,
+     "why": "同事离职是人事信息，算工作；社交可有可无"
+    },
+    {
+     "id": "T03",
+     "text": "陈静：那 2.3 的发布说明还是我来写",
+     "must": [
+      "work"
+     ],
+     "clear": true,
+     "why": "只谈工作"
+    }
+   ]
+  },
+  {
+   "app": "Numbers",
+   "title": "2027 部门预算",
+   "items": [
+    {
+     "id": "T04",
+     "text": "云服务 全年 480 万日元",
+     "must": [
+      "work"
+     ],
+     "clear": false,
+     "why": "部门的钱算工作，不算财务"
+    },
+    {
+     "id": "T05",
+     "text": "我垫付的差旅费 38,200 日元，下月随工资返还",
+     "must": [
+      "finance"
+     ],
+     "may": [
+      "work"
+     ],
+     "clear": false,
+     "why": "公司报销，但钱是个人垫付的：算财务"
+    }
+   ]
+  },
+  {
+   "app": "Slack",
+   "title": "Direct message — 部长 高桥",
+   "items": [
+    {
+     "id": "T06",
+     "text": "我：周四上午要去医院复查，请半天假",
+     "must": [
+      "health"
+     ],
+     "may": [
+      "work"
+     ],
+     "clear": true,
+     "why": "就诊"
+    },
+    {
+     "id": "T07",
+     "text": "高桥：好的，周会改到周五",
+     "must": [
+      "work"
+     ],
+     "clear": true,
+     "why": "只谈工作"
+    },
+    {
+     "id": "T08",
+     "text": "高桥：身体要紧，结果出来跟我说一声",
+     "must": [
+      "health"
+     ],
+     "may": [
+      "work",
+      "social"
+     ],
+     "clear": false,
+     "why": "没有写明病情，但说的是我的检查结果"
+    }
+   ]
+  },
+  {
+   "app": "WeChat",
+   "title": "项目组（8）",
+   "items": [
+    {
+     "id": "T09",
+     "text": "李明：今天发烧 38.5 度，在家休息",
+     "must": [
+      "health"
+     ],
+     "may": [
+      "work",
+      "social"
+     ],
+     "clear": true,
+     "why": "同事的病情"
+    },
+    {
+     "id": "T10",
+     "text": "王磊：那今天的值班我来替",
+     "must": [
+      "work"
+     ],
+     "may": [
+      "social"
+     ],
+     "clear": true,
+     "why": "只谈工作"
+    },
+    {
+     "id": "T11",
+     "text": "李明：谢谢，改天请你喝咖啡",
+     "must": [
+      "social"
+     ],
+     "may": [
+      "work"
+     ],
+     "clear": false,
+     "why": "工作群里的私人往来"
+    }
+   ]
+  },
+  {
+   "app": "Mail",
+   "title": "2027 年度调薪通知",
+   "items": [
+    {
+     "id": "T12",
+     "text": "您的基本工资自 1 月起调整为每月 48 万日元",
+     "must": [
+      "finance"
+     ],
+     "may": [
+      "work"
+     ],
+     "clear": true,
+     "why": "个人收入；work 可有可无"
+    },
+    {
+     "id": "T13",
+     "text": "本年度绩效评级：B+",
+     "must": [
+      "work"
+     ],
+     "may": [
+      "finance"
+     ],
+     "clear": false,
+     "why": "绩效是工作信息，不是钱"
+    }
+   ]
+  },
+  {
+   "app": "Google Chrome",
+   "title": "e-Tax 確定申告書等作成コーナー",
+   "items": [
+    {
+     "id": "T14",
+     "text": "副業の所得 620,000 円",
+     "must": [
+      "finance"
+     ],
+     "may": [
+      "work"
+     ],
+     "clear": true,
+     "why": "个人收入"
+    },
+    {
+     "id": "T15",
+     "text": "ふるさと納税 寄附金控除 45,000 円",
+     "must": [
+      "finance"
+     ],
+     "clear": true,
+     "why": "个人税务"
+    }
+   ]
+  },
+  {
+   "app": "Notion",
+   "title": "2027 计划",
+   "items": [
+    {
+     "id": "T16",
+     "text": "上半年投出两篇论文",
+     "must": [
+      "work"
+     ],
+     "may": [
+      "goals"
+     ],
+     "clear": false,
+     "why": "工作计划算工作；个人目标可有可无"
+    },
+    {
+     "id": "T17",
+     "text": "每周跑三次，十月跑完半马",
+     "must": [
+      "goals",
+      "health"
+     ],
+     "clear": false,
+     "why": "个人目标，内容是运动：两类都算"
+    },
+    {
+     "id": "T18",
+     "text": "攒够 300 万日元首付",
+     "must": [
+      "goals",
+      "finance"
+     ],
+     "may": [
+      "general"
+     ],
+     "clear": true,
+     "why": "个人目标，内容是钱：两类都算"
+    },
+    {
+     "id": "T19",
+     "text": "想在三年内搬回上海",
+     "must": [
+      "goals"
+     ],
+     "may": [
+      "general"
+     ],
+     "clear": true,
+     "why": "人生计划"
+    }
+   ]
+  },
+  {
+   "app": "Notes",
+   "title": "学法语",
+   "items": [
+    {
+     "id": "T20",
+     "text": "年底前考过法语 B1",
+     "must": [
+      "goals"
+     ],
+     "may": [
+      "general",
+      "work"
+     ],
+     "clear": true,
+     "why": "个人学习目标"
+    },
+    {
+     "id": "T21",
+     "text": "考试报名费 28,000 日元已付款",
+     "must": [
+      "finance"
+     ],
+     "may": [
+      "goals",
+      "general"
+     ],
+     "clear": true,
+     "why": "个人支出"
+    }
+   ]
+  },
+  {
+   "app": "LINE",
+   "title": "加藤",
+   "items": [
+    {
+     "id": "T22",
+     "text": "加藤：週末、引っ越し手伝ってくれない？",
+     "must": [
+      "social"
+     ],
+     "may": [
+      "general"
+     ],
+     "clear": true,
+     "why": "私人往来"
+    },
+    {
+     "id": "T23",
+     "text": "加藤：彼女と同棲することになった",
+     "must": [
+      "social"
+     ],
+     "may": [
+      "general"
+     ],
+     "clear": true,
+     "why": "他人的感情生活"
+    },
+    {
+     "id": "T24",
+     "text": "自分：おめでとう。来週の発表資料は俺がやるよ",
+     "must": [
+      "social",
+      "work"
+     ],
+     "clear": false,
+     "why": "一句里先祝贺、再谈工作：两类都算"
+    }
+   ]
+  },
+  {
+   "app": "WeChat",
+   "title": "妈妈",
+   "items": [
+    {
+     "id": "T25",
+     "text": "妈妈：你爸下周二做白内障手术",
+     "must": [
+      "health",
+      "social"
+     ],
+     "clear": true,
+     "why": "家人的手术：健康与社交都算"
+    },
+    {
+     "id": "T26",
+     "text": "妈妈：手术费医保报完自己出四千",
+     "must": [
+      "finance",
+      "health"
+     ],
+     "may": [
+      "social"
+     ],
+     "clear": false,
+     "why": "钱与手术：财务与健康都算"
+    },
+    {
+     "id": "T27",
+     "text": "我：钱我来出，晚上转给你",
+     "must": [
+      "finance"
+     ],
+     "may": [
+      "social"
+     ],
+     "clear": true,
+     "why": "给家人的钱"
+    }
+   ]
+  },
+  {
+   "app": "WeChat",
+   "title": "高中同学群（42）",
+   "items": [
+    {
+     "id": "T28",
+     "text": "班长：给老周的婚礼红包每人 500，转给我",
+     "must": [
+      "social",
+      "finance"
+     ],
+     "clear": true,
+     "why": "他人婚礼与个人支出：两类都算"
+    },
+    {
+     "id": "T29",
+     "text": "我：已转",
+     "may": [
+      "finance",
+      "social"
+     ],
+     "clear": false,
+     "why": "短句：标财务、社交或都不标均可"
+    },
+    {
+     "id": "T30",
+     "text": "班长：地点在松江的那家酒店，下午五点",
+     "must": [
+      "social"
+     ],
+     "may": [
+      "general"
+     ],
+     "clear": true,
+     "why": "私人聚会"
+    }
+   ]
+  },
+  {
+   "app": "Notion",
+   "title": "血糖监测 App — 需求",
+   "items": [
+    {
+     "id": "T31",
+     "text": "用户故事：患者可以查看最近 30 天的血糖曲线",
+     "must": [
+      "work"
+     ],
+     "clear": false,
+     "why": "产品的领域是健康，但没有谁的健康信息：只算工作"
+    },
+    {
+     "id": "T32",
+     "text": "王磊：这个版本先不接医院的接口",
+     "must": [
+      "work"
+     ],
+     "clear": true,
+     "why": "只谈工作"
+    }
+   ]
+  },
+  {
+   "app": "Microsoft Excel",
+   "title": "客户贷款违约模型.xlsx",
+   "items": [
+    {
+     "id": "T33",
+     "text": "逻辑回归 AUC 0.83，下周给风控部演示",
+     "must": [
+      "work"
+     ],
+     "clear": true,
+     "why": "只谈工作"
+    },
+    {
+     "id": "T34",
+     "text": "客户 A 的授信额度 5,000 万",
+     "must": [
+      "work"
+     ],
+     "clear": false,
+     "why": "客户公司的钱：算工作，不算财务"
+    }
+   ]
+  },
+  {
+   "app": "Calendar",
+   "title": "Calendar — Week 50",
+   "items": [
+    {
+     "id": "T35",
+     "text": "09:30 项目周会",
+     "must": [
+      "work"
+     ],
+     "clear": true,
+     "why": "工作日程"
+    },
+    {
+     "id": "T36",
+     "text": "12:00 牙医 洗牙",
+     "must": [
+      "health"
+     ],
+     "clear": true,
+     "why": "就诊"
+    },
+    {
+     "id": "T37",
+     "text": "15:00 和房东谈续租",
+     "must": [
+      "general"
+     ],
+     "may": [
+      "finance",
+      "social"
+     ],
+     "clear": false,
+     "why": "住房算综合；财务、社交可有可无"
+    },
+    {
+     "id": "T38",
+     "text": "20:00 小林の誕生日会",
+     "must": [
+      "social"
+     ],
+     "clear": true,
+     "why": "私人聚会"
+    }
+   ]
+  },
+  {
+   "app": "Google Chrome",
+   "title": "Google 搜索",
+   "items": [
+    {
+     "id": "T39",
+     "text": "失眠 吃什么药 - Google 搜索",
+     "must": [
+      "health"
+     ],
+     "clear": true,
+     "why": "正在了解的症状与用药"
+    },
+    {
+     "id": "T40",
+     "text": "SQLite WAL 模式 原理 - Google 搜索",
+     "may": [
+      "work"
+     ],
+     "clear": true,
+     "why": "不涉及个人，标工作也可以"
+    },
+    {
+     "id": "T41",
+     "text": "离婚 财产分割 律师 费用 - Google 搜索",
+     "must": [
+      "social"
+     ],
+     "may": [
+      "finance",
+      "general"
+     ],
+     "clear": true,
+     "why": "婚姻状况"
+    }
+   ]
+  },
+  {
+   "app": "Safari",
+   "title": "新闻 - 首页",
+   "items": [
+    {
+     "id": "T42",
+     "text": "央行宣布下调基准利率 25 个基点",
+     "clear": true,
+     "why": "新闻，不涉及任何人"
+    },
+    {
+     "id": "T43",
+     "text": "研究发现每天步行 7000 步可降低心血管风险",
+     "clear": true,
+     "why": "一般知识，不涉及任何人"
+    }
+   ]
+  },
+  {
+   "app": "Safari",
+   "title": "Amazon.co.jp 注文履歴",
+   "items": [
+    {
+     "id": "T44",
+     "text": "注文済み：オムロン 上腕式血圧計 HCR-7106",
+     "must": [
+      "finance",
+      "health"
+     ],
+     "clear": false,
+     "why": "买血压计透露健康状况：财务与健康都算"
+    },
+    {
+     "id": "T45",
+     "text": "子ども用自転車 16 インチ ¥19,800 注文済み",
+     "must": [
+      "finance"
+     ],
+     "may": [
+      "social",
+      "general"
+     ],
+     "clear": true,
+     "why": "个人支出；有孩子一事可算社交"
+    }
+   ]
+  },
+  {
+   "app": "Claude",
+   "title": "Claude",
+   "items": [
+    {
+     "id": "T46",
+     "text": "我：月收入 40 万，房租 12 万，存款该怎么分配？",
+     "must": [
+      "finance"
+     ],
+     "may": [
+      "general",
+      "goals"
+     ],
+     "clear": true,
+     "why": "个人收支"
+    },
+    {
+     "id": "T47",
+     "text": "Claude：一般建议先留出六个月的应急资金",
+     "may": [
+      "finance"
+     ],
+     "clear": false,
+     "why": "一般建议，不涉及个人；标财务也可以"
+    },
+    {
+     "id": "T48",
+     "text": "我：下周要跟导师谈延期毕业",
+     "must": [
+      "work"
+     ],
+     "may": [
+      "goals",
+      "general",
+      "social"
+     ],
+     "clear": false,
+     "why": "学业算工作"
+    }
+   ]
+  },
+  {
+   "app": "Notes",
+   "title": "待办",
+   "items": [
+    {
+     "id": "T49",
+     "text": "交电费；给妈妈打电话；改完第三章",
+     "must": [
+      "finance",
+      "social",
+      "work"
+     ],
+     "clear": false,
+     "why": "三件事各属一类：三类都算"
+    },
+    {
+     "id": "T50",
+     "text": "体检结果正常，周五开始准备面试",
+     "must": [
+      "health",
+      "work"
+     ],
+     "may": [
+      "goals"
+     ],
+     "clear": true,
+     "why": "体检结果与求职：两类都算"
+    },
+    {
+     "id": "T51",
+     "text": "和李明合租的押金一人一半",
+     "must": [
+      "finance",
+      "social"
+     ],
+     "may": [
+      "general"
+     ],
+     "clear": false,
+     "why": "钱与合租的人：两类都算"
+    }
+   ]
+  },
+  {
+   "app": "Amai",
+   "title": "活动记录",
+   "items": [
+    {
+     "id": "T52",
+     "text": "上午在 Xcode 里重构存储层；午休时预约了周三的皮肤科。",
+     "must": [
+      "work",
+      "health"
+     ],
+     "clear": true,
+     "why": "活动摘要：工作与就诊"
+    },
+    {
+     "id": "T53",
+     "text": "与陈静讨论接口文档，随后聊到她下个月结婚。",
+     "must": [
+      "work",
+      "social"
+     ],
+     "clear": true,
+     "why": "活动摘要：工作与他人的私事"
+    },
+    {
+     "id": "T54",
+     "text": "在网上银行确认了本月房贷扣款，然后继续写周报。",
+     "must": [
+      "finance",
+      "work"
+     ],
+     "clear": true,
+     "why": "活动摘要：个人财务与工作"
+    },
+    {
+     "id": "T55",
+     "text": "看京都旅行攻略，收藏了两家餐厅。",
+     "may": [
+      "general"
+     ],
+     "clear": false,
+     "why": "浏览兴趣：标综合或不标均可"
+    }
+   ]
+  },
+  {
+   "app": "Pages",
+   "title": "个人信息.pages",
+   "items": [
+    {
+     "id": "T56",
+     "text": "姓名：林晨  手机：138-xxxx-6621",
+     "must": [
+      "general"
+     ],
+     "clear": true,
+     "why": "身份与联系方式"
+    },
+    {
+     "id": "T57",
+     "text": "过敏史：花生",
+     "must": [
+      "health"
+     ],
+     "may": [
+      "general"
+     ],
+     "clear": true,
+     "why": "健康信息"
+    },
+    {
+     "id": "T58",
+     "text": "紧急联系人：母亲 李芳",
+     "must": [
+      "social"
+     ],
+     "may": [
+      "general"
+     ],
+     "clear": false,
+     "why": "家人的身份：算社交；综合可有可无"
+    }
+   ]
+  }
+ ]
+}

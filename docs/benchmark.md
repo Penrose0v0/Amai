@@ -784,6 +784,13 @@ ADR-0024 的第 1、2 阶段改了分类的输入（长内容分段、同一信�
 
 结果：`eval/benchmark/results/20261223-165723-levels-stage2-e11`、`20261223-170205-levels-before-e11`、`20261223-levels-live`。重跑（会把合成数据发给 Anthropic）：在 `src/hub` 下 `AMAI_LIVE_CLASSIFIER=sonnet AMAI_LIVE_OUT=<文件> go test ./internal/privacy -run TestLiveLevels -v`。
 
+### 7.11 类别判定的真实模型验证（2026-12-24）
+
+ADR-0024 决定一需要分类器判断每个条目涉及哪些类别。两种做法（与等级同一次调用、单独一次调用）都**没有达到**"明确的健康、财务、社交用例 0 漏标"的门槛，类别判定没有接入生产。数字、门槛与局限见 [permission-categories-design.md](permission-categories-design.md) §8.1。
+
+- 标注：`datasets/privacy/e11-topics.json`（E11 的条目）与 `topics-boundary.json`（58 个边界用例，[待复核的清单](../eval/benchmark/datasets/privacy/topics-boundary.md)）。
+- 重跑（会把合成数据发给 Anthropic）：在 `src/hub` 下 `AMAI_LIVE_CLASSIFIER=sonnet AMAI_LIVE_REPEAT=3 AMAI_LIVE_OUT=<文件> go test ./internal/privacy -run TestLiveTopics -v`；`AMAI_LIVE_MODES=topics` 只跑单独一次调用的做法。
+
 ## 8. 运行
 
 在仓库根目录运行（`amai-bench` 从当前目录找 `eval/benchmark/datasets`）：

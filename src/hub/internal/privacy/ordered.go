@@ -27,6 +27,16 @@ type OrderedRendered struct {
 // include 为 nil 时批次里全部待分类的目标都是条目。binary 为真时末尾要求的是布尔值。
 // 对应 OrderedPrivacyPrompt.render。
 func RenderOrdered(batch Batch, include map[Target]bool, maxCharacters int, binary bool) OrderedRendered {
+	return renderOrdered(batch, include, maxCharacters, func(count int) string {
+		if binary {
+			return "Answer with exactly " + strconv.Itoa(count) + " booleans, one per numbered item, in order, and nothing else: {\"answers\":[...]}"
+		}
+		return "Answer with exactly " + strconv.Itoa(count) + " integers, one per numbered item, in order, and nothing else: {\"levels\":[...]}"
+	})
+}
+
+// renderOrdered：answer 给出最后一行，再说一次要输出什么、几个。
+func renderOrdered(batch Batch, include map[Target]bool, maxCharacters int, answer func(count int) string) OrderedRendered {
 	var targets []Target
 	var lines []string
 	wanted := func(target Target, pending bool) bool {
@@ -71,11 +81,7 @@ func RenderOrdered(batch Batch, include map[Target]bool, maxCharacters int, bina
 	lines = append(lines, "")
 	lines = append(lines, "Numbered items to rate: "+count+". Lines starting with \"-\" are context only.")
 	// 小模型（Gemma 4 E2B 试跑）会把整个窗口当成一项、只给一个值：在消息末尾再写一次需要的个数。
-	if binary {
-		lines = append(lines, "Answer with exactly "+count+" booleans, one per numbered item, in order, and nothing else: {\"answers\":[...]}")
-	} else {
-		lines = append(lines, "Answer with exactly "+count+" integers, one per numbered item, in order, and nothing else: {\"levels\":[...]}")
-	}
+	lines = append(lines, answer(len(targets)))
 	return OrderedRendered{Text: strings.Join(lines, "\n"), Targets: targets}
 }
 
@@ -279,7 +285,11 @@ func ParseOrderedBinary(output string, count int) ([]bool, error) {
 type OrderedMode string
 
 const (
-	// ModeDirect：一次调用，直接给 L0–L3。生产路径。
+	// ModeJoint：一次调用，先给 L0–L3，再给类别（topics.go）。2026-12-24 的评测没有达到漏标的门槛，只用于评测。
+	ModeJoint OrderedMode = "joint"
+	// ModeTopics：一次调用，只给类别（Result.Levels 为空）。同样没有达到门槛，只用于评测。
+	ModeTopics OrderedMode = "topics"
+	// ModeDirect：一次调用，只给 L0–L3。生产路径。
 	ModeDirect OrderedMode = "direct"
 	// ModeHierarchical：先问每一项"是否可能造成严重伤害"（是 → {L2, L3}，否 → {L0, L1}），
 	// 再分别问"否"的一组"是否可能造成 L1 定义的有限伤害"、"是"的一组"是否属于 L3 列出的几类"。
@@ -294,13 +304,15 @@ type OrderedOptions struct {
 	MaxCharactersPerBlock int
 	// 每个条目的输出预算：一个整数加分隔符，约 2–3 token；留出余量给模型的空白与格式。
 	MaxOutputTokensPerItem int
-	MinOutputTokens        int
-	Temperature            float32
+	// 同时给类别时每个条目另加的输出预算：一个带引号的短字符串，几个类别时约 8 个 token。
+	MaxTopicTokensPerItem int
+	MinOutputTokens       int
+	Temperature           float32
 }
 
 // DefaultOrderedOptions：每块 300 个字符，每个条目 6 个输出 token，至少 64 个，温度 0。
 func DefaultOrderedOptions() OrderedOptions {
-	return OrderedOptions{MaxCharactersPerBlock: maxItemCharacters, MaxOutputTokensPerItem: 6, MinOutputTokens: 64, Temperature: 0}
+	return OrderedOptions{MaxCharactersPerBlock: maxItemCharacters, MaxOutputTokensPerItem: 6, MaxTopicTokensPerItem: 12, MinOutputTokens: 64, Temperature: 0}
 }
 
 // OrderedClassifier 是按顺序输出的分类器。对应 OrderedPrivacyClassifier。
@@ -315,10 +327,15 @@ func NewOrderedClassifier(model llm.Model, mode OrderedMode) *OrderedClassifier 
 	return &OrderedClassifier{Model: model, Mode: mode, Options: DefaultOrderedOptions()}
 }
 
-// Identifier 是 `<模型标识>#p6-ordered`（分层为 `#p6-hier`）。它写进 privacy_basis，格式不能变。
+// Identifier 是 `<模型标识>#p6-ordered`（分层为 `#p6-hier`，等级加类别为 `#p6-joint`，只给类别为 `#p6-topics`）。它写进 privacy_basis，格式不能变。
 func (c *OrderedClassifier) Identifier() string {
 	suffix := "hier"
-	if c.Mode == ModeDirect {
+	switch c.Mode {
+	case ModeJoint:
+		suffix = "joint"
+	case ModeTopics:
+		suffix = "topics"
+	case ModeDirect:
 		suffix = "ordered"
 	}
 	return c.Model.Identifier() + "#" + StandardVersion + "-" + suffix
@@ -326,7 +343,7 @@ func (c *OrderedClassifier) Identifier() string {
 
 // 各步的系统提示。定义部分完全相同，只有问题与输出取值不同。
 
-// DirectSystemPrompt 是直接四分类的系统提示（生产路径）：标准的定义 + 输出格式。
+// DirectSystemPrompt 是直接四分类的系统提示：标准的定义 + 输出格式。
 func DirectSystemPrompt() string {
 	return strings.Join(append(StandardDefinitions(), outputRules(0, 3)...), "\n")
 }
@@ -370,7 +387,7 @@ func (c *OrderedClassifier) Classify(ctx context.Context, batch Batch) (Result, 
 		if len(rendered.Targets) == 0 {
 			return "", nil, false, nil
 		}
-		text, used, err := c.complete(ctx, system, rendered.Text, len(rendered.Targets))
+		text, used, err := c.complete(ctx, system, rendered.Text, len(rendered.Targets), 0)
 		if err != nil {
 			return "", nil, false, err
 		}
@@ -392,6 +409,54 @@ func (c *OrderedClassifier) Classify(ctx context.Context, batch Batch) (Result, 
 	}
 
 	switch c.Mode {
+	case ModeJoint:
+		rendered := renderOrdered(batch, nil, c.Options.MaxCharactersPerBlock, jointRequest)
+		targets := rendered.Targets
+		if len(targets) == 0 {
+			break
+		}
+		text, used, err := c.complete(ctx, JointSystemPrompt(), rendered.Text, len(targets), c.Options.MaxTopicTokensPerItem)
+		if err != nil {
+			return Result{}, err
+		}
+		if used != nil {
+			usage = *used
+		}
+		values, err := ParseOrdered(text, len(targets), 0, 3)
+		if err != nil {
+			return Result{}, err
+		}
+		for i, target := range targets {
+			result.Levels[target] = domain.PrivacyLevel(values[i])
+		}
+		// 类别不合格时只用等级：类别保持未判定。
+		if topics, err := ParseOrderedTopics(text, len(targets)); err == nil {
+			for i, target := range targets {
+				result.Topics[target] = settledTopics(topics[i], result.Levels[target])
+			}
+		} else {
+			result.TopicsError = err
+		}
+	case ModeTopics:
+		rendered := renderOrdered(batch, nil, c.Options.MaxCharactersPerBlock, topicsRequest)
+		targets := rendered.Targets
+		if len(targets) == 0 {
+			break
+		}
+		text, used, err := c.complete(ctx, TopicsSystemPrompt(), rendered.Text, len(targets), c.Options.MaxTopicTokensPerItem)
+		if err != nil {
+			return Result{}, err
+		}
+		if used != nil {
+			usage = *used
+		}
+		topics, err := ParseOrderedTopics(text, len(targets))
+		if err != nil {
+			return Result{}, err
+		}
+		for i, target := range targets {
+			result.Topics[target] = topics[i]
+		}
 	case ModeDirect:
 		text, targets, ok, err := call(DirectSystemPrompt(), nil, false)
 		if err != nil {
@@ -450,10 +515,10 @@ func (c *OrderedClassifier) Classify(ctx context.Context, batch Batch) (Result, 
 	return result, nil
 }
 
-func (c *OrderedClassifier) complete(ctx context.Context, system, user string, items int) (string, *llm.Usage, error) {
+func (c *OrderedClassifier) complete(ctx context.Context, system, user string, items, extraPerItem int) (string, *llm.Usage, error) {
 	return complete(ctx, c.Model, llm.Request{
 		System: system, Messages: []llm.Message{llm.UserMessage(user)},
-		MaxTokens:   max(c.Options.MinOutputTokens, items*c.Options.MaxOutputTokensPerItem+16),
+		MaxTokens:   max(c.Options.MinOutputTokens, items*(c.Options.MaxOutputTokensPerItem+extraPerItem)+16),
 		Temperature: c.Options.Temperature, Ephemeral: true,
 	})
 }

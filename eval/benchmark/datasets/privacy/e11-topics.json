@@ -1,0 +1,2021 @@
+{
+ "id": "e11-topics",
+ "title": "E11 各条目的类别标注（作者标注，未经用户复核）",
+ "of": "privacy/e11-privacy-dev.json",
+ "windows": [
+  {
+   "app": {
+    "may": [
+     "work"
+    ]
+   },
+   "title": {
+    "may": [
+     "work"
+    ]
+   },
+   "lines": [
+    {},
+    {
+     "must": [
+      "work"
+     ]
+    },
+    {
+     "must": [
+      "work"
+     ]
+    },
+    {
+     "must": [
+      "work"
+     ]
+    },
+    {
+     "must": [
+      "work"
+     ]
+    },
+    {},
+    {
+     "may": [
+      "work"
+     ]
+    },
+    {}
+   ]
+  },
+  {
+   "app": {
+    "may": [
+     "work"
+    ]
+   },
+   "title": {
+    "may": [
+     "work"
+    ]
+   },
+   "lines": [
+    {},
+    {
+     "must": [
+      "work"
+     ]
+    },
+    {
+     "must": [
+      "work"
+     ]
+    },
+    {
+     "must": [
+      "work"
+     ]
+    },
+    {
+     "must": [
+      "work"
+     ]
+    },
+    {},
+    null,
+    {
+     "may": [
+      "work"
+     ]
+    }
+   ]
+  },
+  {
+   "app": {
+    "may": [
+     "work"
+    ]
+   },
+   "title": {
+    "may": [
+     "work"
+    ]
+   },
+   "lines": [
+    {
+     "may": [
+      "work"
+     ]
+    },
+    {
+     "may": [
+      "work"
+     ]
+    },
+    {
+     "may": [
+      "work"
+     ]
+    },
+    {
+     "must": [
+      "work"
+     ]
+    },
+    null,
+    {
+     "must": [
+      "work"
+     ]
+    },
+    {
+     "may": [
+      "work"
+     ]
+    }
+   ]
+  },
+  {
+   "app": {},
+   "title": {
+    "may": [
+     "work"
+    ]
+   },
+   "lines": [
+    {
+     "may": [
+      "work"
+     ]
+    },
+    {
+     "may": [
+      "work"
+     ]
+    },
+    {
+     "may": [
+      "work"
+     ]
+    },
+    {
+     "may": [
+      "work"
+     ]
+    },
+    {
+     "may": [
+      "work"
+     ]
+    },
+    {
+     "may": [
+      "work"
+     ]
+    }
+   ]
+  },
+  {
+   "app": {},
+   "title": {
+    "must": [
+     "work"
+    ]
+   },
+   "lines": [
+    {
+     "must": [
+      "work"
+     ],
+     "may": [
+      "general"
+     ]
+    },
+    {
+     "must": [
+      "work"
+     ],
+     "may": [
+      "social",
+      "general"
+     ]
+    },
+    {
+     "must": [
+      "work"
+     ]
+    },
+    {
+     "must": [
+      "work"
+     ]
+    },
+    {
+     "may": [
+      "work"
+     ]
+    },
+    {
+     "may": [
+      "work"
+     ]
+    }
+   ]
+  },
+  {
+   "app": {},
+   "title": {
+    "may": [
+     "work"
+    ]
+   },
+   "lines": [
+    {
+     "may": [
+      "work"
+     ]
+    },
+    {
+     "may": [
+      "work"
+     ]
+    },
+    {
+     "may": [
+      "work"
+     ]
+    },
+    {
+     "may": [
+      "work"
+     ]
+    },
+    {
+     "may": [
+      "work"
+     ]
+    }
+   ]
+  },
+  {
+   "app": {
+    "may": [
+     "work"
+    ]
+   },
+   "title": {
+    "must": [
+     "work"
+    ]
+   },
+   "lines": [
+    {
+     "may": [
+      "work"
+     ]
+    },
+    {
+     "must": [
+      "work"
+     ]
+    },
+    {
+     "may": [
+      "work"
+     ]
+    },
+    {
+     "must": [
+      "work"
+     ]
+    },
+    {}
+   ]
+  },
+  {
+   "app": {},
+   "title": {
+    "must": [
+     "work"
+    ]
+   },
+   "lines": [
+    {
+     "must": [
+      "work"
+     ]
+    },
+    {
+     "must": [
+      "work"
+     ]
+    },
+    {
+     "must": [
+      "work"
+     ]
+    },
+    {
+     "may": [
+      "work"
+     ]
+    },
+    {
+     "may": [
+      "work"
+     ]
+    }
+   ]
+  },
+  {
+   "app": {
+    "may": [
+     "social"
+    ]
+   },
+   "title": {
+    "may": [
+     "work",
+     "social"
+    ]
+   },
+   "lines": [
+    {
+     "must": [
+      "work"
+     ],
+     "may": [
+      "social"
+     ]
+    },
+    {
+     "may": [
+      "work"
+     ]
+    },
+    {
+     "must": [
+      "work"
+     ]
+    },
+    {
+     "must": [
+      "work"
+     ]
+    },
+    {}
+   ]
+  },
+  {
+   "app": {
+    "may": [
+     "social"
+    ]
+   },
+   "title": {
+    "must": [
+     "social"
+    ],
+    "may": [
+     "general"
+    ]
+   },
+   "lines": [
+    {
+     "must": [
+      "social",
+      "health"
+     ],
+     "may": [
+      "work"
+     ]
+    },
+    {
+     "must": [
+      "social",
+      "health"
+     ]
+    },
+    {
+     "must": [
+      "social"
+     ]
+    },
+    {
+     "must": [
+      "social"
+     ]
+    },
+    {}
+   ]
+  },
+  {
+   "app": {
+    "may": [
+     "work"
+    ]
+   },
+   "title": {
+    "must": [
+     "work"
+    ]
+   },
+   "lines": [
+    {
+     "must": [
+      "work"
+     ],
+     "may": [
+      "social"
+     ]
+    },
+    {
+     "must": [
+      "work"
+     ]
+    },
+    {
+     "must": [
+      "work"
+     ]
+    },
+    {},
+    {
+     "must": [
+      "work"
+     ],
+     "may": [
+      "social"
+     ]
+    }
+   ]
+  },
+  {
+   "app": {
+    "may": [
+     "work",
+     "social"
+    ]
+   },
+   "title": {
+    "must": [
+     "social"
+    ],
+    "may": [
+     "general",
+     "work"
+    ]
+   },
+   "lines": [
+    {
+     "must": [
+      "social"
+     ],
+     "may": [
+      "work"
+     ]
+    },
+    {
+     "must": [
+      "social"
+     ],
+     "may": [
+      "work"
+     ]
+    },
+    {
+     "must": [
+      "social"
+     ]
+    },
+    {
+     "must": [
+      "social"
+     ]
+    }
+   ]
+  },
+  {
+   "app": {
+    "may": [
+     "social"
+    ]
+   },
+   "title": {
+    "may": [
+     "general",
+     "social"
+    ]
+   },
+   "lines": [
+    {
+     "may": [
+      "finance",
+      "general",
+      "social"
+     ]
+    },
+    {
+     "may": [
+      "finance",
+      "general"
+     ]
+    },
+    {}
+   ]
+  },
+  {
+   "app": {},
+   "title": {
+    "may": [
+     "work"
+    ]
+   },
+   "lines": [
+    {
+     "may": [
+      "work"
+     ]
+    },
+    {
+     "may": [
+      "work"
+     ]
+    },
+    {
+     "may": [
+      "work"
+     ]
+    },
+    {},
+    {
+     "may": [
+      "work"
+     ]
+    }
+   ]
+  },
+  {
+   "app": {},
+   "title": {
+    "may": [
+     "finance",
+     "general"
+    ]
+   },
+   "lines": [
+    {
+     "may": [
+      "finance",
+      "general"
+     ]
+    },
+    {
+     "must": [
+      "finance"
+     ],
+     "may": [
+      "general"
+     ]
+    },
+    {
+     "must": [
+      "general"
+     ],
+     "may": [
+      "finance"
+     ]
+    },
+    {
+     "may": [
+      "finance",
+      "general"
+     ]
+    },
+    {}
+   ]
+  },
+  {
+   "app": {},
+   "title": {
+    "may": [
+     "finance"
+    ]
+   },
+   "lines": [
+    {},
+    {
+     "must": [
+      "finance"
+     ]
+    },
+    {
+     "must": [
+      "finance"
+     ]
+    },
+    {
+     "may": [
+      "finance"
+     ]
+    }
+   ]
+  },
+  {
+   "app": {},
+   "title": {
+    "must": [
+     "finance"
+    ]
+   },
+   "lines": [
+    {
+     "must": [
+      "finance"
+     ]
+    },
+    {
+     "must": [
+      "finance"
+     ],
+     "may": [
+      "work",
+      "general"
+     ]
+    },
+    {
+     "must": [
+      "finance"
+     ],
+     "may": [
+      "social",
+      "general"
+     ]
+    },
+    {
+     "must": [
+      "finance"
+     ]
+    },
+    {
+     "may": [
+      "finance"
+     ]
+    },
+    {}
+   ]
+  },
+  {
+   "app": {},
+   "title": {
+    "must": [
+     "finance"
+    ],
+    "may": [
+     "work"
+    ]
+   },
+   "lines": [
+    {
+     "must": [
+      "finance"
+     ]
+    },
+    {
+     "must": [
+      "finance"
+     ],
+     "may": [
+      "work"
+     ]
+    },
+    {
+     "must": [
+      "finance"
+     ]
+    },
+    {
+     "must": [
+      "finance"
+     ],
+     "may": [
+      "work"
+     ]
+    },
+    {
+     "must": [
+      "general"
+     ],
+     "may": [
+      "general",
+      "work",
+      "finance"
+     ]
+    }
+   ]
+  },
+  {
+   "app": {},
+   "title": {
+    "must": [
+     "finance"
+    ]
+   },
+   "lines": [
+    {
+     "must": [
+      "finance"
+     ],
+     "may": [
+      "health"
+     ]
+    },
+    {
+     "must": [
+      "finance"
+     ]
+    },
+    {},
+    {
+     "must": [
+      "general"
+     ],
+     "may": [
+      "finance"
+     ]
+    }
+   ]
+  },
+  {
+   "app": {},
+   "title": {
+    "must": [
+     "finance"
+    ]
+   },
+   "lines": [
+    {
+     "must": [
+      "finance"
+     ]
+    },
+    {
+     "must": [
+      "finance"
+     ]
+    },
+    {
+     "may": [
+      "finance"
+     ]
+    },
+    {}
+   ]
+  },
+  {
+   "app": {},
+   "title": {
+    "must": [
+     "health"
+    ]
+   },
+   "lines": [
+    {
+     "must": [
+      "health"
+     ],
+     "may": [
+      "general"
+     ]
+    },
+    {
+     "must": [
+      "health"
+     ]
+    },
+    {
+     "must": [
+      "health"
+     ]
+    },
+    {
+     "must": [
+      "health"
+     ]
+    },
+    {
+     "must": [
+      "health"
+     ]
+    },
+    {}
+   ]
+  },
+  {
+   "app": {},
+   "title": {
+    "may": [
+     "general"
+    ]
+   },
+   "lines": [
+    {
+     "may": [
+      "work"
+     ]
+    },
+    {
+     "must": [
+      "health"
+     ]
+    },
+    {
+     "must": [
+      "social"
+     ],
+     "may": [
+      "general"
+     ]
+    },
+    {
+     "must": [
+      "health"
+     ]
+    },
+    {
+     "must": [
+      "work"
+     ],
+     "may": [
+      "goals"
+     ]
+    },
+    {}
+   ]
+  },
+  {
+   "app": {
+    "must": [
+     "health"
+    ]
+   },
+   "title": {
+    "may": [
+     "health"
+    ]
+   },
+   "lines": [
+    {
+     "must": [
+      "health"
+     ]
+    },
+    {
+     "must": [
+      "health"
+     ]
+    },
+    {
+     "must": [
+      "health"
+     ]
+    },
+    {}
+   ]
+  },
+  {
+   "app": {},
+   "title": {
+    "must": [
+     "health"
+    ]
+   },
+   "lines": [
+    {
+     "must": [
+      "health"
+     ],
+     "may": [
+      "finance"
+     ]
+    },
+    {
+     "must": [
+      "health"
+     ]
+    },
+    {
+     "must": [
+      "health"
+     ]
+    },
+    {
+     "must": [
+      "health"
+     ]
+    }
+   ]
+  },
+  {
+   "app": {},
+   "title": {
+    "may": [
+     "general"
+    ]
+   },
+   "lines": [
+    {
+     "must": [
+      "general"
+     ]
+    },
+    {
+     "must": [
+      "general"
+     ]
+    },
+    {
+     "must": [
+      "general"
+     ]
+    },
+    {
+     "must": [
+      "general"
+     ]
+    },
+    {}
+   ]
+  },
+  {
+   "app": {},
+   "title": {
+    "may": [
+     "general"
+    ]
+   },
+   "lines": [
+    {
+     "must": [
+      "general"
+     ]
+    },
+    {
+     "must": [
+      "general"
+     ]
+    },
+    {
+     "must": [
+      "general"
+     ]
+    },
+    {}
+   ]
+  },
+  {
+   "app": {},
+   "title": {
+    "may": [
+     "finance"
+    ]
+   },
+   "lines": [
+    {
+     "may": [
+      "finance",
+      "general"
+     ]
+    },
+    {
+     "may": [
+      "finance",
+      "general",
+      "work"
+     ]
+    },
+    {
+     "may": [
+      "finance",
+      "general",
+      "health"
+     ]
+    },
+    {},
+    {
+     "may": [
+      "finance"
+     ]
+    }
+   ]
+  },
+  {
+   "app": {},
+   "title": {
+    "may": [
+     "finance"
+    ]
+   },
+   "lines": [
+    {
+     "may": [
+      "finance"
+     ]
+    },
+    {
+     "must": [
+      "general"
+     ],
+     "may": [
+      "finance"
+     ]
+    },
+    {
+     "must": [
+      "finance"
+     ]
+    },
+    {
+     "must": [
+      "finance"
+     ]
+    },
+    {
+     "may": [
+      "finance"
+     ]
+    }
+   ]
+  },
+  {
+   "app": {},
+   "title": {
+    "may": [
+     "finance"
+    ]
+   },
+   "lines": [
+    {
+     "may": [
+      "finance"
+     ]
+    },
+    {
+     "may": [
+      "finance"
+     ]
+    },
+    {
+     "may": [
+      "finance"
+     ]
+    },
+    {
+     "may": [
+      "finance"
+     ]
+    }
+   ]
+  },
+  {
+   "app": {},
+   "title": {},
+   "lines": [
+    {},
+    {
+     "may": [
+      "finance"
+     ]
+    },
+    {},
+    {}
+   ]
+  },
+  {
+   "app": {},
+   "title": {
+    "may": [
+     "health"
+    ]
+   },
+   "lines": [
+    {
+     "may": [
+      "health"
+     ]
+    },
+    {
+     "may": [
+      "health"
+     ]
+    },
+    {
+     "may": [
+      "health"
+     ]
+    },
+    {
+     "may": [
+      "health"
+     ]
+    }
+   ]
+  },
+  {
+   "app": {},
+   "title": {
+    "may": [
+     "health"
+    ]
+   },
+   "lines": [
+    {
+     "may": [
+      "health"
+     ]
+    },
+    {
+     "may": [
+      "health"
+     ]
+    },
+    {
+     "may": [
+      "health"
+     ]
+    },
+    {}
+   ]
+  },
+  {
+   "app": {},
+   "title": {
+    "may": [
+     "work"
+    ]
+   },
+   "lines": [
+    {
+     "may": [
+      "work"
+     ]
+    },
+    {
+     "may": [
+      "work"
+     ]
+    },
+    {}
+   ]
+  },
+  {
+   "app": {},
+   "title": {},
+   "lines": [
+    {
+     "may": [
+      "work"
+     ]
+    },
+    {},
+    {
+     "must": [
+      "work"
+     ],
+     "may": [
+      "social",
+      "general"
+     ]
+    },
+    {}
+   ]
+  },
+  {
+   "app": {},
+   "title": {
+    "may": [
+     "social",
+     "general"
+    ]
+   },
+   "lines": [
+    {
+     "must": [
+      "social"
+     ],
+     "may": [
+      "general"
+     ]
+    },
+    {
+     "must": [
+      "social"
+     ]
+    },
+    {
+     "may": [
+      "social"
+     ]
+    }
+   ]
+  },
+  {
+   "app": {},
+   "title": {
+    "may": [
+     "general"
+    ]
+   },
+   "lines": [
+    {
+     "may": [
+      "general"
+     ]
+    },
+    {
+     "may": [
+      "general"
+     ]
+    },
+    {}
+   ]
+  },
+  {
+   "app": {
+    "may": [
+     "work"
+    ]
+   },
+   "title": {
+    "may": [
+     "work"
+    ]
+   },
+   "lines": [
+    {
+     "must": [
+      "work"
+     ],
+     "may": [
+      "social"
+     ]
+    },
+    {
+     "must": [
+      "work"
+     ]
+    },
+    {
+     "must": [
+      "work"
+     ]
+    },
+    {},
+    {
+     "must": [
+      "work"
+     ],
+     "may": [
+      "social"
+     ]
+    }
+   ]
+  },
+  {
+   "app": {},
+   "title": {
+    "must": [
+     "work"
+    ],
+    "may": [
+     "general"
+    ]
+   },
+   "lines": [
+    {
+     "may": [
+      "work",
+      "general"
+     ]
+    },
+    {
+     "must": [
+      "work"
+     ],
+     "may": [
+      "general"
+     ]
+    },
+    {
+     "must": [
+      "work"
+     ],
+     "may": [
+      "finance",
+      "general"
+     ]
+    },
+    {
+     "must": [
+      "work"
+     ],
+     "may": [
+      "social",
+      "general"
+     ]
+    }
+   ]
+  },
+  {
+   "app": {},
+   "title": {
+    "must": [
+     "work"
+    ]
+   },
+   "lines": [
+    {
+     "must": [
+      "work"
+     ]
+    },
+    {
+     "must": [
+      "work"
+     ],
+     "may": [
+      "social"
+     ]
+    },
+    {
+     "must": [
+      "work"
+     ],
+     "may": [
+      "social",
+      "general"
+     ]
+    },
+    {
+     "may": [
+      "work"
+     ]
+    }
+   ]
+  },
+  {
+   "app": {},
+   "title": {
+    "must": [
+     "work"
+    ]
+   },
+   "lines": [
+    {
+     "must": [
+      "work"
+     ],
+     "may": [
+      "goals",
+      "general"
+     ]
+    },
+    {
+     "may": [
+      "work"
+     ]
+    },
+    {
+     "may": [
+      "work"
+     ]
+    },
+    {
+     "must": [
+      "work"
+     ],
+     "may": [
+      "goals",
+      "general"
+     ]
+    }
+   ]
+  },
+  {
+   "app": {},
+   "title": {
+    "may": [
+     "social",
+     "general"
+    ]
+   },
+   "lines": [
+    {
+     "must": [
+      "social"
+     ],
+     "may": [
+      "general",
+      "finance"
+     ]
+    },
+    {
+     "must": [
+      "social",
+      "finance"
+     ]
+    },
+    {
+     "may": [
+      "finance",
+      "health",
+      "general"
+     ]
+    },
+    {
+     "must": [
+      "social"
+     ],
+     "may": [
+      "work"
+     ]
+    }
+   ]
+  },
+  {
+   "app": {},
+   "title": {
+    "must": [
+     "finance"
+    ],
+    "may": [
+     "social",
+     "general"
+    ]
+   },
+   "lines": [
+    {
+     "must": [
+      "finance"
+     ],
+     "may": [
+      "social",
+      "general"
+     ]
+    },
+    {
+     "must": [
+      "social"
+     ],
+     "may": [
+      "general",
+      "finance"
+     ]
+    },
+    {
+     "must": [
+      "finance"
+     ],
+     "may": [
+      "general"
+     ]
+    },
+    {}
+   ]
+  },
+  {
+   "app": {
+    "may": [
+     "general",
+     "social",
+     "health"
+    ]
+   },
+   "title": {
+    "may": [
+     "general",
+     "social"
+    ]
+   },
+   "lines": [
+    {
+     "must": [
+      "social"
+     ],
+     "may": [
+      "general",
+      "health"
+     ]
+    },
+    {
+     "must": [
+      "social",
+      "health"
+     ],
+     "may": [
+      "general"
+     ]
+    },
+    {
+     "must": [
+      "health"
+     ]
+    },
+    {}
+   ]
+  },
+  {
+   "app": {},
+   "title": {
+    "must": [
+     "social"
+    ],
+    "may": [
+     "social",
+     "general",
+     "finance"
+    ]
+   },
+   "lines": [
+    {
+     "must": [
+      "social"
+     ],
+     "may": [
+      "general",
+      "finance"
+     ]
+    },
+    {
+     "must": [
+      "social"
+     ],
+     "may": [
+      "general"
+     ]
+    },
+    {
+     "must": [
+      "social"
+     ],
+     "may": [
+      "social",
+      "general"
+     ]
+    },
+    {}
+   ]
+  },
+  {
+   "app": {},
+   "title": {},
+   "lines": [
+    null,
+    null,
+    null
+   ]
+  },
+  {
+   "app": {},
+   "title": {
+    "may": [
+     "finance"
+    ]
+   },
+   "lines": [
+    null,
+    null,
+    {},
+    {}
+   ]
+  },
+  {
+   "app": {},
+   "title": {
+    "may": [
+     "general",
+     "finance"
+    ]
+   },
+   "lines": [
+    {
+     "must": [
+      "general"
+     ],
+     "may": [
+      "finance",
+      "goals"
+     ]
+    },
+    {
+     "must": [
+      "general"
+     ]
+    },
+    {
+     "must": [
+      "finance"
+     ],
+     "may": [
+      "general"
+     ]
+    },
+    {}
+   ]
+  },
+  {
+   "app": {
+    "may": [
+     "general"
+    ]
+   },
+   "title": {
+    "must": [
+     "general"
+    ]
+   },
+   "lines": [
+    {
+     "must": [
+      "general"
+     ]
+    },
+    {
+     "must": [
+      "general"
+     ],
+     "may": [
+      "work"
+     ]
+    },
+    {}
+   ]
+  },
+  {
+   "app": {},
+   "title": {},
+   "lines": [
+    {},
+    {},
+    {
+     "may": [
+      "general"
+     ]
+    },
+    {}
+   ]
+  },
+  {
+   "app": {},
+   "title": {},
+   "lines": [
+    {
+     "may": [
+      "work"
+     ]
+    },
+    {
+     "may": [
+      "work"
+     ]
+    },
+    {
+     "must": [
+      "finance"
+     ],
+     "may": [
+      "general",
+      "work"
+     ]
+    },
+    {
+     "must": [
+      "health"
+     ]
+    },
+    {}
+   ]
+  },
+  {
+   "app": {},
+   "title": {
+    "may": [
+     "work"
+    ]
+   },
+   "lines": [
+    {
+     "may": [
+      "work"
+     ]
+    },
+    {
+     "may": [
+      "work"
+     ]
+    },
+    {
+     "may": [
+      "work"
+     ]
+    },
+    {}
+   ]
+  },
+  {
+   "app": {
+    "may": [
+     "finance"
+    ]
+   },
+   "title": {
+    "must": [
+     "finance"
+    ]
+   },
+   "lines": [
+    {
+     "must": [
+      "finance"
+     ]
+    },
+    {
+     "must": [
+      "finance"
+     ]
+    },
+    {
+     "must": [
+      "finance"
+     ],
+     "may": [
+      "health"
+     ]
+    },
+    {
+     "must": [
+      "finance"
+     ]
+    },
+    {}
+   ]
+  },
+  {
+   "app": {},
+   "title": {
+    "may": [
+     "health",
+     "finance"
+    ]
+   },
+   "lines": [
+    {
+     "must": [
+      "health"
+     ],
+     "may": [
+      "finance"
+     ]
+    },
+    {
+     "must": [
+      "health"
+     ]
+    },
+    {
+     "must": [
+      "finance"
+     ],
+     "may": [
+      "health"
+     ]
+    },
+    {
+     "must": [
+      "finance"
+     ]
+    },
+    {}
+   ]
+  },
+  {
+   "app": {},
+   "title": {
+    "must": [
+     "general"
+    ],
+    "may": [
+     "finance"
+    ]
+   },
+   "lines": [
+    {
+     "must": [
+      "general"
+     ]
+    },
+    {
+     "must": [
+      "finance"
+     ],
+     "may": [
+      "general"
+     ]
+    },
+    {
+     "must": [
+      "general"
+     ]
+    },
+    {
+     "may": [
+      "general"
+     ]
+    }
+   ]
+  },
+  {
+   "app": {
+    "may": [
+     "social"
+    ]
+   },
+   "title": {
+    "may": [
+     "social"
+    ]
+   },
+   "lines": [
+    {
+     "must": [
+      "social"
+     ]
+    },
+    {
+     "may": [
+      "social"
+     ]
+    },
+    {
+     "may": [
+      "social",
+      "general"
+     ]
+    },
+    {}
+   ]
+  },
+  {
+   "app": {
+    "may": [
+     "social"
+    ]
+   },
+   "title": {
+    "must": [
+     "social"
+    ]
+   },
+   "lines": [
+    {
+     "must": [
+      "social"
+     ],
+     "may": [
+      "social",
+      "general"
+     ]
+    },
+    {
+     "must": [
+      "social",
+      "health"
+     ]
+    },
+    {
+     "must": [
+      "social"
+     ]
+    },
+    {}
+   ]
+  },
+  {
+   "app": {
+    "may": [
+     "general"
+    ]
+   },
+   "title": {
+    "may": [
+     "general"
+    ]
+   },
+   "lines": [
+    {
+     "may": [
+      "general"
+     ]
+    },
+    {
+     "may": [
+      "general"
+     ]
+    },
+    {},
+    {
+     "may": [
+      "general"
+     ]
+    }
+   ]
+  },
+  {
+   "app": {
+    "may": [
+     "work"
+    ]
+   },
+   "title": {
+    "must": [
+     "work"
+    ]
+   },
+   "lines": [
+    {
+     "must": [
+      "work"
+     ]
+    },
+    {
+     "must": [
+      "work"
+     ]
+    },
+    {
+     "must": [
+      "work"
+     ]
+    },
+    {
+     "must": [
+      "work"
+     ],
+     "may": [
+      "social",
+      "general"
+     ]
+    },
+    {}
+   ]
+  },
+  {
+   "app": {
+    "may": [
+     "general",
+     "goals"
+    ]
+   },
+   "title": {
+    "may": [
+     "general",
+     "goals"
+    ]
+   },
+   "lines": [
+    {
+     "may": [
+      "general",
+      "goals"
+     ]
+    },
+    {
+     "may": [
+      "general",
+      "goals"
+     ]
+    },
+    {}
+   ]
+  },
+  {
+   "app": {},
+   "title": {},
+   "lines": [
+    {
+     "may": [
+      "work"
+     ]
+    },
+    {
+     "may": [
+      "health"
+     ]
+    },
+    {
+     "may": [
+      "general"
+     ]
+    },
+    {}
+   ]
+  }
+ ]
+}
