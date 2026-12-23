@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"slices"
@@ -51,6 +52,7 @@ func TestStoreSchema_MigrationsAreAppendOnly(t *testing.T) {
 	equal(t, "third hub migration", migrations[2].name, "device-keys-content-refs")
 	equal(t, "fourth hub migration", migrations[3].name, "mcp-tokens")
 	equal(t, "fifth hub migration", migrations[4].name, "changes-settings")
+	equal(t, "sixth hub migration", migrations[5].name, "same-information-levels")
 	for i, m := range migrations {
 		equal(t, "migration version", m.version, i+1)
 	}
@@ -205,7 +207,7 @@ func TestDevicesSyncMigration_AddsTablesAndColumnsWithoutTouchingExistingOnes(t 
 			equal(t, table+"."+column, count(t, s, "SELECT COUNT(*) FROM pragma_table_info(?) WHERE name = ?", table, column), 1)
 		}
 	}
-	// 基线里的每个对象都还在、语句文本不变（追加的列出现在 capture 与 observation 的语句末尾）。
+	// 基线里的每个对象都还在、语句文本不变（追加的列除外）。
 	after := map[string]string{}
 	for _, r := range masterRows(t, s.readDB, "WHERE sql IS NOT NULL") {
 		after[r.name] = r.sql
@@ -216,9 +218,12 @@ func TestDevicesSyncMigration_AddsTablesAndColumnsWithoutTouchingExistingOnes(t 
 		if !ok {
 			t.Fatalf("baseline object %s is gone", name)
 		}
-		if name == "capture" || name == "observation" {
-			if !strings.HasPrefix(got, strings.TrimSuffix(st.sql, ")")) {
-				t.Fatalf("%s was rewritten rather than extended", name)
+		if slices.Contains([]string{"capture", "observation", "block", "link", "person"}, name) {
+			// 追加的列写在表级约束之前：原来的每一行都还在。
+			for _, line := range strings.Split(st.sql, "\n") {
+				if line = strings.TrimRight(strings.TrimSuffix(strings.TrimSuffix(line, " WITHOUT ROWID"), ")"), ","); !strings.Contains(got, line) {
+					t.Fatalf("%s was rewritten rather than extended", name)
+				}
 			}
 			continue
 		}
@@ -467,7 +472,7 @@ func TestMigration_AFailureLeavesTheDatabaseAsItWas(t *testing.T) {
 	dir := fixtureDir(t, "grdb-attribution-window")
 	original := migrations
 	t.Cleanup(func() { migrations = original })
-	migrations = append(slices.Clone(original), migration{4, "always-fails", func(tx *sql.Tx, _ float64) error {
+	migrations = append(slices.Clone(original), migration{4, "always-fails", func(tx *sql.Tx, _ float64, _ *slog.Logger) error {
 		if _, err := tx.Exec("CREATE TABLE half_done (id INTEGER)"); err != nil {
 			return err
 		}

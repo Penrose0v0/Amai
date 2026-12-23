@@ -238,6 +238,9 @@ func (s *Store) deleteCaptures(tx *sql.Tx, start, end float64, endInclusive bool
 			if err := loss.invalidateLinks("block", "to_id = ?", strconv.FormatInt(blockID, 10)); err != nil {
 				return report, err
 			}
+			if err := keepLevelsBeforeDelete(tx, blockID); err != nil {
+				return report, err
+			}
 			if _, err := tx.Exec("DELETE FROM block_fts WHERE rowid = ?", blockID); err != nil {
 				return report, err
 			}

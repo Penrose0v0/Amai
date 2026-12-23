@@ -271,6 +271,90 @@ type TableFingerprint struct {
 // 接管时追加的列（capture.device_id 等）与追加的表不参与：接管前后基线数据逐表等价，指纹就相同。
 // 全文索引不在内（它们是可重建的，用 FullTextMatches 比较检索结果）。
 func BaselineFingerprints(ctx context.Context, file string, immutable bool) (map[string]TableFingerprint, error) {
+	return fingerprints(ctx, file, immutable, nil)
+}
+
+// levelColumns 是各表里记录隐私等级的列。接管时的第六条迁移按规则改变它们（level_migration.go），所以不能要求逐行相同：
+// 内容用 ContentFingerprints 比较，等级用 CompareLevels 核对。
+var levelColumns = map[string][]string{
+	"block":    {"privacy_level", "privacy_basis"},
+	"context":  {"app_level", "app_basis", "title_level", "title_basis"},
+	"activity": {"privacy_level", "privacy_floor", "privacy_floor_unclassified"},
+	"memory":   {"privacy_level", "privacy_floor", "privacy_floor_unclassified"},
+	"note":     {"privacy_level", "privacy_basis"},
+	"person":   {"privacy_level", "privacy_floor"},
+}
+
+// ContentFingerprints 与 BaselineFingerprints 相同，但不含隐私等级的列；只返回有这种列的表。
+func ContentFingerprints(ctx context.Context, file string, immutable bool) (map[string]TableFingerprint, error) {
+	return fingerprints(ctx, file, immutable, levelColumns)
+}
+
+// CompareLevels 核对接管前（snapshot）后的隐私等级，返回不合规则的表与列：等级只能不变、升高或变成未分类；
+// 用户设定的与 L4 不能变成别的。
+func CompareLevels(ctx context.Context, snapshot, adopted string) ([]string, error) {
+	type fields struct{ table, key, level, basis string }
+	before, err := openFile(snapshot, true, true)
+	if err != nil {
+		return nil, err
+	}
+	defer before.Close()
+	after, err := openFile(adopted, false, true)
+	if err != nil {
+		return nil, err
+	}
+	defer after.Close()
+	compare := func(f fields) (bool, error) {
+		query := "SELECT " + f.key + ", " + f.level + ", " + f.basis + " FROM " + f.table + " ORDER BY " + f.key
+		old, err := before.QueryContext(ctx, query)
+		if err != nil {
+			return false, err
+		}
+		defer old.Close()
+		now, err := after.QueryContext(ctx, query)
+		if err != nil {
+			return false, err
+		}
+		defer now.Close()
+		for old.Next() {
+			if !now.Next() {
+				return false, now.Err()
+			}
+			var oldKey, newKey any
+			var oldLevel, newLevel sql.NullInt64
+			var oldBasis, newBasis sql.NullString
+			if err := errors.Join(old.Scan(&oldKey, &oldLevel, &oldBasis), now.Scan(&newKey, &newLevel, &newBasis)); err != nil {
+				return false, err
+			}
+			user := oldBasis.String == string(domain.BasisUser)
+			prohibited := oldLevel.Valid && oldLevel.Int64 == int64(domain.CloudProhibited)
+			switch {
+			case oldKey != newKey, user && (oldLevel != newLevel || oldBasis != newBasis), prohibited && newLevel != oldLevel,
+				newLevel.Valid && levelRank(newLevel) < levelRank(oldLevel):
+				return false, nil
+			}
+		}
+		return !now.Next(), errors.Join(old.Err(), now.Err())
+	}
+	var problems []string
+	for _, f := range []fields{
+		{"block", "id", "privacy_level", "privacy_basis"}, {"context", "id", "app_level", "app_basis"}, {"context", "id", "title_level", "title_basis"},
+		{"activity", "seq", "privacy_level", "privacy_basis"}, {"memory", "seq", "privacy_level", "privacy_basis"},
+		{"note", "CAST(id AS TEXT)", "privacy_level", "privacy_basis"}, {"person", "seq", "privacy_level", "privacy_basis"},
+	} {
+		ok, err := compare(f)
+		if err != nil {
+			return nil, fmt.Errorf("store: compare %s.%s: %w", f.table, f.level, err)
+		}
+		if !ok {
+			problems = append(problems, f.table+"."+f.level)
+		}
+	}
+	return problems, nil
+}
+
+// fingerprints：skip 为 nil 时计算每一张基线表的全部列；否则只算 skip 里的表，去掉列出的列。
+func fingerprints(ctx context.Context, file string, immutable bool, skip map[string][]string) (map[string]TableFingerprint, error) {
 	base, err := loadBaseline()
 	if err != nil {
 		return nil, err
@@ -293,11 +377,21 @@ func BaselineFingerprints(ctx context.Context, file string, immutable bool) (map
 	defer func() { _ = tx.Rollback() }()
 	out := map[string]TableFingerprint{}
 	for _, table := range keysOf(base.tables) {
-		fp, err := fingerprintTable(ctx, tx, table, base.tables[table])
+		columns := base.tables[table]
+		if skip != nil {
+			if skip[table] == nil {
+				continue
+			}
+			columns = slices.DeleteFunc(slices.Clone(columns), func(c baselineColumn) bool { return slices.Contains(skip[table], c.Name) })
+		}
+		fp, err := fingerprintTable(ctx, tx, table, columns)
 		if err != nil {
 			return nil, fmt.Errorf("store: fingerprint %s: %w", table, err)
 		}
 		out[table] = fp
+	}
+	if skip != nil {
+		return out, nil
 	}
 	seq, err := fingerprintTable(ctx, tx, "sqlite_sequence", []baselineColumn{{Name: "name", PK: 1}, {Name: "seq"}})
 	if err != nil {

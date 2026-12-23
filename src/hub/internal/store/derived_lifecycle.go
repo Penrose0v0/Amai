@@ -98,12 +98,13 @@ func (l *sourceLossRecord) invalidateLinks(toKind, where string, args ...any) er
 	}
 	type lostLink struct {
 		fromKind, fromID, toID, role string
+		located                      bool
 	}
 	rows, err := queryRows(tx, func(rows *sql.Rows) (lostLink, error) {
 		var r lostLink
-		err := rows.Scan(&r.fromKind, &r.fromID, &r.toID, &r.role)
+		err := rows.Scan(&r.fromKind, &r.fromID, &r.toID, &r.role, &r.located)
 		return r, err
-	}, "SELECT from_kind, from_id, to_id, role FROM link WHERE to_kind = ? AND state = 'valid' AND "+where, queryArgs...)
+	}, "SELECT from_kind, from_id, to_id, role, located FROM link WHERE to_kind = ? AND state = 'valid' AND "+where, queryArgs...)
 	if err != nil {
 		return err
 	}
@@ -121,7 +122,13 @@ func (l *sourceLossRecord) invalidateLinks(toKind, where string, args ...any) er
 			continue
 		}
 		lost, known := levels[row.toID]
-		if !known {
+		if row.located {
+			// 范围缩小过的证据：并进下限的也只是那几行的等级。
+			var terms scopeTerms
+			if lost, _, err = linkMix(tx, source, toKind, row.toID, true, &terms); err != nil {
+				return err
+			}
+		} else if !known {
 			// 找不到终点（不应出现）时没有可并入的等级。
 			found, _, err := targetMix(tx, toKind, row.toID)
 			if err != nil {

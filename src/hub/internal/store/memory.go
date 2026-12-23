@@ -314,7 +314,7 @@ func (s *Store) UpdateMemory(
 			_, err = applyRewritePrivacy(tx, InheritedPrivacy(change.Floor), MemoryRef(id))
 			return err
 		}
-		if added > 0 {
+		if added > 0 || contentChanged {
 			return refreshPrivacy(tx, MemoryRef(id))
 		}
 		return nil
@@ -520,7 +520,8 @@ func (s *Store) MergeMemories(ctx context.Context, keeping string, merging []str
 				  WHERE from_kind = 'memory' AND from_id = ?1 AND role != 'key' AND EXISTS (
 				      SELECT 1 FROM link o WHERE o.from_kind = 'memory' AND o.from_id = ?2
 				        AND o.to_kind = link.to_kind AND o.to_id = link.to_id AND o.role = 'key')`, []any{keeping, id}},
-				{`UPDATE link SET from_id = ?1
+				// 范围的判断是对原来那条的文字做的，换了起点就不再成立；末尾的 refreshPrivacy 按保留的那条的文字重新判断。
+				{`UPDATE link SET from_id = ?1, located = 0
 				  WHERE from_kind = 'memory' AND from_id = ?2 AND NOT EXISTS (
 				      SELECT 1 FROM link k WHERE k.from_kind = 'memory' AND k.from_id = ?1
 				        AND k.to_kind = link.to_kind AND k.to_id = link.to_id)`, []any{keeping, id}},

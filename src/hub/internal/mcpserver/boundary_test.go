@@ -388,18 +388,22 @@ func TestBoundary_CurrentSemantics_CategoryGrantDoesNotFollowTheContent(t *testi
 	expect(t, strings.Contains(screen, "obswordx"), "screen history about health: %s", screen)
 }
 
-// 同一条消息的 OCR 与 AX 文字各有等级：低的那份可读，而引用整条感知数据的记忆按高的那份隐藏。
-func TestBoundary_CurrentSemantics_OCRAndAXCopiesHaveTheirOwnLevels(t *testing.T) {
-	s := openTestStore(t)
-	l1, l2 := domain.Level(domain.Personal), domain.Level(domain.Sensitive)
-	writeObservation(t, s, "obs-1", 0, l1,
-		[]store.BlockWrite{block("release moves to friday", l1)}, []store.BlockWrite{axNode("release moves to friday", l2)})
-	writeMemory(t, s, "work", "release friday memwordx", declared(domain.Personal), store.KeyLink(store.ObservationTarget("obs-1")))
-	f := newFixture(t, s, fixtureOptions{})
-	f.grant("agent", domain.ScopeMemory("work"), domain.Personal)
-	f.grant("agent", domain.ScopeObservation, domain.Personal)
-	client := f.client("agent")
-	detail := call(t, client, "get_observation", map[string]any{"id": "obs-1"}).text
-	expect(t, strings.Contains(detail, "release moves to friday"), "the L1 copy: %s", detail)
-	expect(t, !readable(t, client, "memwordx"), "the memory follows the L2 copy")
+// 同一条消息的 OCR 与 AX 文字是同一信息，等级取高的那份：低的那份不能绕过它读到（ADR-0024 决定二）。
+// 同屏互不相关的一行不受影响。
+func TestBoundary_OCRAndAXCopiesShareTheHighestLevel(t *testing.T) {
+	for _, copies := range [][2]domain.PrivacyLevel{{domain.Personal, domain.Sensitive}, {domain.Sensitive, domain.Personal}} {
+		s := openTestStore(t)
+		l1 := domain.Level(domain.Personal)
+		writeObservation(t, s, "obs-1", 0, l1,
+			[]store.BlockWrite{block("release moves to friday", domain.Level(copies[0])), block("lunch menu publicwordx", l1)},
+			[]store.BlockWrite{axNode("release moves to friday", domain.Level(copies[1]))})
+		f := newFixture(t, s, fixtureOptions{})
+		f.grant("agent", domain.ScopeObservation, domain.Personal)
+		client := f.client("agent")
+		detail := call(t, client, "get_observation", map[string]any{"id": "obs-1"}).text
+		expectAbsent(t, "get_observation", detail, "release moves to friday")
+		expect(t, strings.Contains(detail, "publicwordx"), "the unrelated line: %s", detail)
+		expectAbsent(t, "search_observations", call(t, client, "search_observations", map[string]any{"query": "publicwordx"}).text, "release moves")
+		expectAbsent(t, "search by the hidden text", call(t, client, "search_observations", map[string]any{"query": "friday"}).text, "obs-1")
+	}
 }

@@ -317,6 +317,69 @@ func TestRun_AdoptsWithBackupAndVerification(t *testing.T) {
 
 // 升级中途被杀：在每个检查点模拟进程被杀（不做任何收尾）。之后 serve 会拒绝启动（Pending），Recover 回到接管前的原状，
 // 再 Run 一次完成接管。提交点之后被杀的，已经是接管完成的状态。
+// Swift 时代的库里有截断过的定级：接管时的迁移会清除它们（ADR-0024），接管的核对不把这当成数据损坏；
+// 但任何等级变低、用户设定的或 L4 被改动，仍然算核对失败。
+func TestRun_AdoptsADatabaseWhoseLevelsTheMigrationChanges(t *testing.T) {
+	in := newInstall(t, "grdb-attribution-window.sqlite.gz")
+	edit := func(file string, statements ...string) {
+		t.Helper()
+		db, err := sql.Open("sqlite", file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer db.Close()
+		for _, st := range statements {
+			if _, err := db.Exec(st); err != nil {
+				t.Fatal(st, err)
+			}
+		}
+	}
+	edit(in.db(),
+		"UPDATE block SET privacy_level = 2, privacy_basis = 'auto:llm:m'",
+		// 改标题而不是内容块：全文索引是 Swift 建的，这里不能一起改。
+		"UPDATE context SET window_title = replace(hex(zeroblob(200)), '0', 'synthetic '), title_level = 1, title_basis = 'auto:llm:m' WHERE id = (SELECT MIN(id) FROM context)",
+		"UPDATE block SET privacy_level = 1, privacy_basis = 'user' WHERE id = (SELECT MAX(id) FROM block)",
+		"UPDATE block SET privacy_level = 4, privacy_basis = 'auto:rules' WHERE id = (SELECT MAX(id) - 1 FROM block)")
+	snapshot := filepath.Join(t.TempDir(), "before.sqlite")
+	if err := store.SnapshotFile(ctxBg, in.db(), snapshot); err != nil {
+		t.Fatal(err)
+	}
+	report, err := Run(ctxBg, in.options())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !report.Verification.OK() {
+		t.Fatalf("verification %+v", report.Verification)
+	}
+	db, err := sql.Open("sqlite", in.db())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cleared int
+	err = db.QueryRow("SELECT COUNT(*) FROM context WHERE LENGTH(window_title) > 300 AND title_level IS NULL").Scan(&cleared)
+	_ = db.Close()
+	if err != nil || cleared != 1 {
+		t.Fatalf("cleared %d ratings (%v)", cleared, err)
+	}
+	for _, c := range []struct{ name, statement string }{
+		{"lowered", "UPDATE block SET privacy_level = 1 WHERE privacy_level = 2"},
+		{"a user setting", "UPDATE block SET privacy_level = NULL WHERE privacy_basis = 'user'"},
+		{"L4", "UPDATE block SET privacy_level = NULL WHERE privacy_level = 4"},
+	} {
+		damaged := filepath.Join(t.TempDir(), "damaged.sqlite")
+		if err := store.SnapshotFile(ctxBg, in.db(), damaged); err != nil {
+			t.Fatal(err)
+		}
+		if problems, err := store.CompareLevels(ctxBg, snapshot, damaged); err != nil || len(problems) != 0 {
+			t.Fatalf("%s: before the damage: %v %v", c.name, problems, err)
+		}
+		edit(damaged, c.statement)
+		if problems, err := store.CompareLevels(ctxBg, snapshot, damaged); err != nil || len(problems) != 1 {
+			t.Fatalf("%s: %v %v", c.name, problems, err)
+		}
+	}
+}
+
 func TestRun_CrashAtEveryCheckpoint(t *testing.T) {
 	for _, checkpoint := range Checkpoints {
 		t.Run(checkpoint, func(t *testing.T) {
@@ -678,7 +741,7 @@ func TestRollback_ReverseKeepsDataWrittenAfterTheCommit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(report.Reverse.DroppedObjects) == 0 || len(report.Reverse.DroppedColumns) != 6 || !report.ChatReturned {
+	if len(report.Reverse.DroppedObjects) == 0 || len(report.Reverse.DroppedColumns) != 12 || !report.ChatReturned {
 		t.Fatalf("report %+v", report)
 	}
 	if got := lineage(t, in.store); got != store.LineageSwift {

@@ -3,6 +3,7 @@ package store
 import (
 	"bufio"
 	"compress/gzip"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -301,13 +302,42 @@ func readOverviewGolden(t *testing.T, name string) []overviewGoldenCase {
 	return cases
 }
 
+// openWithRecordedLevels 打开一个 Swift 时代的数据库，并把内容块的等级放回文件里原来的样子：第六条迁移会按同一信息统一等级
+// （ADR-0024），而这里要比较的是"同样的等级之下，两个实现的输出相同"。
+func openWithRecordedLevels(t *testing.T, dir string) *Store {
+	t.Helper()
+	db, err := sql.Open("sqlite", filepath.Join(dir, DatabaseFileName))
+	noError(t, err)
+	levels := map[int64]sql.NullInt64{}
+	rows, err := db.Query("SELECT id, privacy_level FROM block")
+	noError(t, err)
+	for rows.Next() {
+		var id int64
+		var level sql.NullInt64
+		noError(t, rows.Scan(&id, &level))
+		levels[id] = level
+	}
+	noError(t, errors.Join(rows.Err(), rows.Close(), db.Close()))
+	s := openStoreAt(t, dir)
+	noError(t, s.write(ctxBg, func(tx *sql.Tx) error {
+		for id, level := range levels {
+			if _, err := tx.Exec("UPDATE block SET privacy_level = ? WHERE id = ? AND privacy_level IS NOT ?", level, id, level); err != nil {
+				return err
+			}
+		}
+		return nil
+	}))
+	return s
+}
+
 func TestOverview_MatchesTheSwiftImplementationOnSyntheticDatabases(t *testing.T) {
 	type tally struct{ cases, identical, denied, segments, excerpts, drafts, background, grouped, filtered int }
 	var total tally
 	var mismatches []string
 	for _, name := range overviewGoldenDatabases {
 		// 经存储层的接管路径打开 Swift 时代的数据库（GRDB 创建，迁移 v1–v7）。
-		s := openStoreAt(t, fixtureDir(t, filepath.Join("overview", name)))
+		dir := fixtureDir(t, filepath.Join("overview", name))
+		s := openWithRecordedLevels(t, dir)
 		cases := readOverviewGolden(t, name)
 		if len(cases) < 100 {
 			t.Fatalf("%s: only %d golden cases", name, len(cases))

@@ -53,6 +53,8 @@ type preparedBlock struct {
 	verdict storedVerdict
 	// cloudCheck 是写进 block.cloud_check 的值。
 	cloudCheck string
+	// textKey 识别同一窗口里位置变了的同一句话；太短的文字没有。
+	textKey sql.NullInt64
 }
 
 type preparedObservation struct {
@@ -115,6 +117,7 @@ func (s *Store) prepareBlocks(blocks []BlockWrite, bundleID *string) ([]prepared
 			terms:      strings.Join(textrules.IndexTerms(b.Text), " "),
 			verdict:    verdict,
 			cloudCheck: check,
+			textKey:    textKeyOf(b.Text),
 		})
 	}
 	return out, nil
@@ -291,20 +294,27 @@ func (s *Store) writeCapture(
 		return 0, err
 	}
 	newBlocks := 0
+	// 与已有的块对应上、需要重算生效等级的块（ADR-0024：同一信息取最高等级）。
+	var touched []int64
 	for _, item := range prepared {
 		contextID, err := contextIDFor(tx, item)
 		if err != nil {
 			return 0, err
 		}
 		o := item.observation
-		contentID, err := contentIDFor(tx, "ocr", item.blocks, item.contentHash, contextID, o.Truncated, o.RedactionCount, t, &newBlocks)
+		contentID, err := contentIDFor(tx, "ocr", item.blocks, item.contentHash, contextID, o.Truncated, o.RedactionCount, t, &newBlocks, &touched)
 		if err != nil {
 			return 0, err
 		}
-		axContentID, err := contentIDFor(tx, "ax", item.axBlocks, item.axHash, contextID, o.AXTruncated, o.AXRedactionCount, t, &newBlocks)
+		axContentID, err := contentIDFor(tx, "ax", item.axBlocks, item.axHash, contextID, o.AXTruncated, o.AXRedactionCount, t, &newBlocks, &touched)
 		if err != nil {
 			return 0, err
 		}
+		linked, err := linkObservation(tx, contentID, axContentID)
+		if err != nil {
+			return 0, err
+		}
+		touched = append(touched, linked...)
 		var displayID, windowID, x, y, w, h, focusRole, focusOrdinal any
 		if o.DisplayID != nil {
 			displayID = int64(*o.DisplayID)
@@ -339,6 +349,9 @@ func (s *Store) writeCapture(
 				return 0, err
 			}
 		}
+	}
+	if err := s.settleBlockLevels(tx, touched); err != nil {
+		return 0, err
 	}
 	if err := s.fail("write.after-observations"); err != nil {
 		return 0, err
@@ -395,7 +408,7 @@ func contextIDFor(tx *sql.Tx, item preparedObservation) (int64, error) {
 // 逐块去重：画面只变了几行时，其余的行复用已有的块，连同它们的等级。对应 Swift 的 contentId。
 func contentIDFor(
 	tx *sql.Tx, kind string, blocks []preparedBlock, hash []byte, contextID int64,
-	truncated bool, redactionCount int, t float64, newBlocks *int,
+	truncated bool, redactionCount int, t float64, newBlocks *int, touched *[]int64,
 ) (sql.NullInt64, error) {
 	if len(blocks) == 0 {
 		return sql.NullInt64{}, nil
@@ -432,10 +445,11 @@ func contentIDFor(
 			confidence = int64(math.Round(float64(*b.Confidence * 100)))
 		}
 		res, err := tx.Exec(
-			`INSERT INTO block (context_id, kind, hash, text, x, y, w, h, confidence, privacy_level, privacy_basis, cloud_check, role)
-			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			`INSERT INTO block (context_id, kind, hash, text, x, y, w, h, confidence, privacy_level, privacy_basis, own_level, own_basis,
+			                    cloud_check, role, text_key)
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			contextID, b.Kind, block.hash, b.Text, x, y, w, h, confidence,
-			block.verdict.level, block.verdict.basis, block.cloudCheck, b.Role,
+			block.verdict.level, block.verdict.basis, block.verdict.level, block.verdict.basis, block.cloudCheck, b.Role, block.textKey,
 		)
 		if err != nil {
 			return sql.NullInt64{}, err
@@ -445,6 +459,13 @@ func contentIDFor(
 		}
 		if _, err := tx.Exec("INSERT INTO block_fts (rowid, terms) VALUES (?, ?)", id, block.terms); err != nil {
 			return sql.NullInt64{}, err
+		}
+		if block.textKey.Valid {
+			linked, err := linkSameText(tx, contextID, id, block.textKey.Int64, block.verdict.level)
+			if err != nil {
+				return sql.NullInt64{}, err
+			}
+			*touched = append(*touched, linked...)
 		}
 		blockIDs = append(blockIDs, id)
 		*newBlocks++

@@ -270,9 +270,8 @@ func TestDisclosure_SocialIsListedAndStillNeedsAGrant(t *testing.T) {
 	expect(t, strings.Contains(call(t, client, "get_memory", map[string]any{"category": "social"}).text, "socialwordx"), "social with a grant")
 }
 
-// 现在的行为，记录在 docs/permission-semantics-plan.md §5 的剩余旁路里：检索把同一份内容的连续出现合并成一条，
-// 合并按整份内容判断；只有隐藏的部分变了时，客户端会看到两条相同的结果，而不是一条出现两次的。改它要动检索，暂不改。
-func TestDisclosure_CurrentSemantics_HiddenChangesSplitMergedResults(t *testing.T) {
+// 检索把同一份内容的连续出现合并成一条，按客户端看得见的部分判断：只有隐藏的部分变了时仍是一条，条数不泄漏隐藏内容的变化。
+func TestDisclosure_HiddenChangesDoNotSplitMergedResults(t *testing.T) {
 	s := openTestStore(t)
 	l1, l3 := domain.Level(domain.Personal), domain.Level(domain.Restricted)
 	for i, hidden := range []string{"closed one", "closed two"} {
@@ -291,5 +290,5 @@ func TestDisclosure_CurrentSemantics_HiddenChangesSplitMergedResults(t *testing.
 	f.grant("agent", domain.ScopeObservation, domain.Personal)
 	var parsed struct{ Results []struct{ Count int } }
 	noError(t, json.Unmarshal([]byte(call(t, f.client("agent"), "search_observations", map[string]any{"query": "openwordx"}).text), &parsed))
-	expect(t, len(parsed.Results) == 2, "merged results: %+v", parsed.Results)
+	expect(t, len(parsed.Results) == 1 && parsed.Results[0].Count == 2, "merged results: %+v", parsed.Results)
 }

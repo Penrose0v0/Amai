@@ -64,6 +64,7 @@ func nullableLevel(level *domain.PrivacyLevel) any {
 // SetBlockPrivacy 设置内容块的隐私等级。level 为 nil 表示"判断不了"（保持不可外发）。返回改动的块数。
 // 用户设定的等级不会被之后的自动分类覆盖：非用户的写入默认跳过用户设定过的块。
 // 注意：内容块按上下文去重，这里改的是"这个上下文里这个位置的这段文字"的所有出现。
+// 改的是块自己的等级；同一信息的其他表示随之重算（block_levels.go）。用户的设定作用于同一信息的全部表示，改动的块数包括它们。
 func (s *Store) SetBlockPrivacy(
 	ctx context.Context, ids []int64, level *domain.PrivacyLevel, basis domain.PrivacyBasis, opts PrivacyWriteOptions,
 ) (int, error) {
@@ -73,7 +74,7 @@ func (s *Store) SetBlockPrivacy(
 	if err := validPrivacyWrite(level, basis); err != nil {
 		return 0, err
 	}
-	guard, err := modelClassificationGuard(level, basis, "privacy_level")
+	guard, err := modelClassificationGuard(level, basis, "own_level")
 	if err != nil {
 		return 0, err
 	}
@@ -84,10 +85,17 @@ func (s *Store) SetBlockPrivacy(
 	changed := 0
 	err = s.write(ctx, func(tx *sql.Tx) error {
 		changed = 0
-		var touched []privacyChange
+		ids := ids
+		if basis.IsUser() {
+			var err error
+			if ids, err = groupMembers(tx, ids); err != nil {
+				return err
+			}
+		}
+		var touched []int64
 		for _, id := range ids {
 			res, err := tx.Exec(
-				"UPDATE block SET privacy_level = ?, privacy_basis = ? WHERE id = ? "+keepUser+" "+guard,
+				"UPDATE block SET own_level = ?, own_basis = ? WHERE id = ? "+keepUser+" "+guard,
 				nullableLevel(level), basis.StorageValue(), id,
 			)
 			if err != nil {
@@ -95,15 +103,20 @@ func (s *Store) SetBlockPrivacy(
 			}
 			if n, _ := res.RowsAffected(); n > 0 {
 				changed += int(n)
-				touched = append(touched, privacyChange{kind: changedBlock, blockID: id})
+				touched = append(touched, id)
 			}
+		}
+		// 生效等级随即重算，包括与它们对应的块（ADR-0024：同一信息取最高等级）。
+		changes, err := refreshBlockLevels(tx, touched)
+		if err != nil {
+			return err
 		}
 		if err := s.fail("privacy.before-propagate"); err != nil {
 			return err
 		}
 		// 同一个事务里把变化传播给由这些内容块派生的活动与记忆：不留"证据已调高、派生数据还是旧等级"的窗口。
 		if !opts.SkipPropagation {
-			return s.derived.propagatePrivacy(tx, touched)
+			return s.derived.propagatePrivacy(tx, changes)
 		}
 		return nil
 	})
@@ -167,12 +180,25 @@ func (s *Store) SetObservationPrivacy(
 	}
 	id = canonicalID(id)
 	return s.write(ctx, func(tx *sql.Tx) error {
-		if _, err := tx.Exec(
-			`UPDATE block SET privacy_level = ?, privacy_basis = ?
-			 WHERE id IN (SELECT cb.block_id FROM observation o
-			              JOIN content_block cb ON cb.content_id IN (o.text_content_id, o.ax_content_id) WHERE o.id = ?)`,
-			nullableLevel(level), basis.StorageValue(), id,
-		); err != nil {
+		blockIDs, err := queryInt64s(tx,
+			`SELECT DISTINCT cb.block_id FROM observation o
+			 JOIN content_block cb ON cb.content_id IN (o.text_content_id, o.ax_content_id) WHERE o.id = ?`, id)
+		if err != nil {
+			return err
+		}
+		if basis.IsUser() {
+			if blockIDs, err = groupMembers(tx, blockIDs); err != nil {
+				return err
+			}
+		}
+		for _, blockID := range blockIDs {
+			if _, err := tx.Exec("UPDATE block SET own_level = ?, own_basis = ? WHERE id = ?", nullableLevel(level), basis.StorageValue(), blockID); err != nil {
+				return err
+			}
+		}
+		// 同一窗口里、不在这条感知数据中的对应的块也可能变。
+		changes, err := refreshBlockLevels(tx, blockIDs)
+		if err != nil {
 			return err
 		}
 		if err := s.fail("privacy.observation-after-blocks"); err != nil {
@@ -188,7 +214,7 @@ func (s *Store) SetObservationPrivacy(
 			return err
 		}
 		if !opts.SkipPropagation {
-			return s.derived.propagatePrivacy(tx, []privacyChange{{kind: changedObservation, id: id}})
+			return s.derived.propagatePrivacy(tx, append(changes, privacyChange{kind: changedObservation, id: id}))
 		}
 		return nil
 	})
@@ -280,17 +306,17 @@ func (s *Store) ApplyCloudCheck(ctx context.Context, flagged, cleared []int64, v
 func (s *Store) applyCloudCheck(tx *sql.Tx, flagged, cleared []int64, version string) (int, error) {
 	l4 := int(domain.CloudProhibited)
 	basis := domain.BasisCloudCheck(version).StorageValue()
-	var touched []privacyChange
+	var touched []int64
 	for _, id := range flagged {
 		res, err := tx.Exec(
-			`UPDATE block SET privacy_level = ?, privacy_basis = ?
-			 WHERE id = ? AND (privacy_basis IS NULL OR privacy_basis != 'user') AND (privacy_level IS NULL OR privacy_level != ?)`,
+			`UPDATE block SET own_level = ?, own_basis = ?
+			 WHERE id = ? AND (own_basis IS NULL OR own_basis != 'user') AND (own_level IS NULL OR own_level != ?)`,
 			l4, basis, id, l4)
 		if err != nil {
 			return 0, err
 		}
 		if n, _ := res.RowsAffected(); n > 0 {
-			touched = append(touched, privacyChange{kind: changedBlock, blockID: id})
+			touched = append(touched, id)
 		}
 		if _, err := tx.Exec("UPDATE block SET cloud_check = ? WHERE id = ?", version, id); err != nil {
 			return 0, err
@@ -301,19 +327,19 @@ func (s *Store) applyCloudCheck(tx *sql.Tx, flagged, cleared []int64, version st
 	}
 	for _, id := range cleared {
 		res, err := tx.Exec(
-			"UPDATE block SET privacy_level = NULL, privacy_basis = NULL WHERE id = ? AND privacy_level = ? AND privacy_basis LIKE 'auto:l4-%'",
+			"UPDATE block SET own_level = NULL, own_basis = NULL WHERE id = ? AND own_level = ? AND own_basis LIKE 'auto:l4-%'",
 			id, l4)
 		if err != nil {
 			return 0, err
 		}
 		if n, _ := res.RowsAffected(); n > 0 {
-			touched = append(touched, privacyChange{kind: changedBlock, blockID: id})
+			touched = append(touched, id)
 		}
 		if _, err := tx.Exec("UPDATE block SET cloud_check = ? WHERE id = ?", version, id); err != nil {
 			return 0, err
 		}
 	}
-	if err := s.derived.propagatePrivacy(tx, touched); err != nil {
+	if err := s.settleBlockLevels(tx, touched); err != nil {
 		return 0, err
 	}
 	return len(touched), nil

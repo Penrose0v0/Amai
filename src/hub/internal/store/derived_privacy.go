@@ -296,6 +296,11 @@ func recalculatePrivacy(tx *sql.Tx, ref DerivedRef) (bool, error) {
 		return false, err
 	}
 	mix.addMix(evidence)
+	// 等级已作废、还没有重新分类：下限只是重新分类之后的底线，不作为等级交付。L4 照旧有效——
+	// 未分类的内容引擎可以处理，L4 的不行。
+	if row.stale && mix.highest.Int64 != int64(domain.CloudProhibited) {
+		mix.highest = sql.NullInt64{}
+	}
 	if sameNullInt(mix.highest, row.level) {
 		return false, nil
 	}
@@ -303,8 +308,11 @@ func recalculatePrivacy(tx *sql.Tx, ref DerivedRef) (bool, error) {
 	return err == nil, err
 }
 
-// refreshPrivacy 重新计算；等级变了的是活动时，继续传播到引用它的记忆。
+// refreshPrivacy 在证据或内容改变之后重新计算（整条引用的范围随之重新判断）；等级变了的是活动时，继续传播到引用它的记忆。
 func refreshPrivacy(tx *sql.Tx, ref DerivedRef) error {
+	if err := reviewEvidenceScope(tx, ref, false); err != nil {
+		return err
+	}
 	changed, err := recalculatePrivacy(tx, ref)
 	if err != nil || !changed {
 		return err
@@ -320,6 +328,12 @@ type linkEnd struct {
 	id   string
 }
 
+// keyEvidence 是一条有效的关键证据。located：整条引用的范围可以缩小（evidence_scope.go）。
+type keyEvidence struct {
+	linkEnd
+	located bool
+}
+
 func scanLinkEnd(rows *sql.Rows) (linkEnd, error) {
 	var e linkEnd
 	err := rows.Scan(&e.kind, &e.id)
@@ -329,14 +343,18 @@ func scanLinkEnd(rows *sql.Rows) (linkEnd, error) {
 // evidenceMix：一条派生数据全部有效关键证据里已有等级的最高者。
 func evidenceMix(tx *sql.Tx, ref DerivedRef) (levelMix, error) {
 	var mix levelMix
-	targets, err := queryRows(tx, scanLinkEnd,
-		"SELECT to_kind, to_id FROM link WHERE from_kind = ? AND from_id = ? AND role = 'key' AND state = 'valid'", ref.kind, ref.id)
+	targets, err := queryRows(tx, func(rows *sql.Rows) (keyEvidence, error) {
+		var e keyEvidence
+		err := rows.Scan(&e.kind, &e.id, &e.located)
+		return e, err
+	}, "SELECT to_kind, to_id, located FROM link WHERE from_kind = ? AND from_id = ? AND role = 'key' AND state = 'valid'", ref.kind, ref.id)
 	if err != nil {
 		return mix, err
 	}
+	var terms scopeTerms
 	for _, target := range targets {
 		// 标为有效的关联找不到终点（不应出现）：与没有等级的证据一样，不参与。
-		found, ok, err := targetMix(tx, target.kind, target.id)
+		found, ok, err := linkMix(tx, ref, target.kind, target.id, target.located, &terms)
 		if err != nil {
 			return mix, err
 		}
@@ -417,12 +435,14 @@ type privacyRow struct {
 	level sql.NullInt64
 	basis sql.NullString
 	floor levelMix
+	// stale：等级已作废，等待重新分类（privacy_floor_unclassified）。见 level_migration.go。
+	stale bool
 }
 
 func privacyRowOf(q querier, ref DerivedRef) (privacyRow, bool, error) {
 	var row privacyRow
-	err := q.QueryRow("SELECT privacy_level, privacy_basis, privacy_floor FROM "+ref.kind+" WHERE id = ?", ref.id).
-		Scan(&row.level, &row.basis, &row.floor.highest)
+	err := q.QueryRow("SELECT privacy_level, privacy_basis, privacy_floor, privacy_floor_unclassified FROM "+ref.kind+" WHERE id = ?", ref.id).
+		Scan(&row.level, &row.basis, &row.floor.highest, &row.stale)
 	if errors.Is(err, sql.ErrNoRows) {
 		return row, false, nil
 	}
@@ -430,8 +450,7 @@ func privacyRowOf(q querier, ref DerivedRef) (privacyRow, bool, error) {
 }
 
 func storeFloor(tx *sql.Tx, floor levelMix, ref DerivedRef) error {
-	// privacy_floor_unclassified 是保留的列：新的规则下恒为 0。
-	_, err := tx.Exec("UPDATE "+ref.kind+" SET privacy_floor = ?, privacy_floor_unclassified = 0 WHERE id = ?", floor.highest, ref.id)
+	_, err := tx.Exec("UPDATE "+ref.kind+" SET privacy_floor = ? WHERE id = ?", floor.highest, ref.id)
 	return err
 }
 
@@ -484,6 +503,9 @@ func applyInitialPrivacy(tx *sql.Tx, privacy DerivedPrivacy, ref DerivedRef) err
 	); err != nil {
 		return err
 	}
+	if err := reviewEvidenceScope(tx, ref, true); err != nil {
+		return err
+	}
 	_, err := recalculatePrivacy(tx, ref)
 	return err
 }
@@ -497,6 +519,9 @@ func applyInitialPrivacy(tx *sql.Tx, privacy DerivedPrivacy, ref DerivedRef) err
 //
 // 返回等级是否变了。
 func applyRewritePrivacy(tx *sql.Tx, privacy DerivedPrivacy, ref DerivedRef) (bool, error) {
+	if err := reviewEvidenceScope(tx, ref, false); err != nil {
+		return false, err
+	}
 	row, ok, err := privacyRowOf(tx, ref)
 	if err != nil || !ok {
 		return false, err
@@ -531,7 +556,29 @@ func applyRewritePrivacy(tx *sql.Tx, privacy DerivedPrivacy, ref DerivedRef) (bo
 				return false, err
 			}
 		}
-		return recalculatePrivacy(tx, ref)
+		// 这次声明的等级来自现在的全文：作废的等级到此为止，从下限与证据重新算起。
+		if row.stale && privacy.floor.Level != nil {
+			if _, err := tx.Exec("UPDATE "+ref.kind+" SET privacy_floor_unclassified = 0 WHERE id = ?", ref.id); err != nil {
+				return false, err
+			}
+		}
+		changed, err := recalculatePrivacy(tx, ref)
+		if err != nil || !changed || !row.level.Valid || row.level.Int64 == int64(domain.CloudProhibited) {
+			return changed, err
+		}
+		// 改写之后范围缩小的证据可能不再包含原来那几行：等级只升不降，原来的等级并进下限。
+		after, _, err := privacyRowOf(tx, ref)
+		if err != nil || levelRank(after.level) >= levelRank(row.level) {
+			return true, err
+		}
+		newFloor.add(row.level)
+		if err := storeFloor(tx, newFloor, ref); err != nil {
+			return false, err
+		}
+		if _, err := recalculatePrivacy(tx, ref); err != nil {
+			return false, err
+		}
+		return false, nil
 	}
 	mix := newFloor
 	evidence, err := evidenceMix(tx, ref)

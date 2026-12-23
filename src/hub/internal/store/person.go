@@ -39,26 +39,28 @@ const (
 )
 
 const personColumns = `seq, id, display_name, aliases, attributes, status, merged_into, origin, user_edited_at,
-	privacy_level, privacy_basis, privacy_floor, created_at, updated_at`
+	privacy_level, privacy_basis, privacy_floor, privacy_stale, created_at, updated_at`
 
 type personRow struct {
-	seq                  int64
-	id, displayName      string
-	aliases, attributes  string
-	status               string
-	mergedInto           sql.NullString
-	origin               string
-	userEditedAt         sql.NullFloat64
-	level                sql.NullInt64
-	basis                sql.NullString
-	floor                sql.NullInt64
+	seq                 int64
+	id, displayName     string
+	aliases, attributes string
+	status              string
+	mergedInto          sql.NullString
+	origin              string
+	userEditedAt        sql.NullFloat64
+	level               sql.NullInt64
+	basis               sql.NullString
+	floor               sql.NullInt64
+	// stale：依据里有失效的定级（level_migration.go），依据重新定级之前按未分类处理。
+	stale                bool
 	createdAt, updatedAt float64
 }
 
 func scanPerson(row rowScanner) (personRow, error) {
 	var p personRow
 	err := row.Scan(&p.seq, &p.id, &p.displayName, &p.aliases, &p.attributes, &p.status, &p.mergedInto, &p.origin,
-		&p.userEditedAt, &p.level, &p.basis, &p.floor, &p.createdAt, &p.updatedAt)
+		&p.userEditedAt, &p.level, &p.basis, &p.floor, &p.stale, &p.createdAt, &p.updatedAt)
 	return p, err
 }
 
@@ -1383,7 +1385,37 @@ func effectivePersonLevel(q querier, row personRow, family []personRow) (sql.Nul
 		return sql.NullInt64{}, err
 	}
 	mix.addMix(sources)
+	stale := false
+	for _, member := range append([]personRow{row}, family...) {
+		stale = stale || member.stale
+	}
+	if stale && mix.highest.Int64 != int64(domain.CloudProhibited) {
+		if stale, err = hasStaleSource(q, ids); err != nil {
+			return sql.NullInt64{}, err
+		}
+		if stale {
+			return sql.NullInt64{}, nil
+		}
+	}
 	return mix.highest, nil
+}
+
+// hasStaleSource：这些档案的有效来源里，还有没有等级已作废、尚未重新定级的（被清除的都是超过分类器上限的文字）。
+func hasStaleSource(q querier, ids []string) (bool, error) {
+	const reopened = "privacy_level IS NULL AND privacy_floor_unclassified = 1"
+	var stale bool
+	err := q.QueryRow(`SELECT EXISTS (SELECT 1 FROM person_source s WHERE s.state = 'valid' AND s.person_id IN (`+placeholders(len(ids))+`) AND (
+		    (s.to_kind = 'memory' AND EXISTS (SELECT 1 FROM memory WHERE id = s.to_id AND `+reopened+`))
+		    OR (s.to_kind = 'activity' AND EXISTS (SELECT 1 FROM activity WHERE id = s.to_id AND `+reopened+`))
+		    OR (s.to_kind = 'block' AND EXISTS (SELECT 1 FROM block WHERE id = CAST(s.to_id AS INTEGER) AND privacy_level IS NULL))
+		    OR (s.to_kind = 'observation' AND EXISTS (
+		        SELECT 1 FROM observation o JOIN context x ON x.id = o.context_id WHERE o.id = s.to_id AND (
+		            (LENGTH(x.window_title) > ? AND x.title_level IS NULL)
+		            OR EXISTS (SELECT 1 FROM content_block cb JOIN block b ON b.id = cb.block_id
+		                       WHERE cb.content_id IN (o.text_content_id, o.ax_content_id)
+		                         AND b.privacy_level IS NULL AND LENGTH(b.text) > ?))))))`,
+		append(anySlice(ids), maxRatedCharacters, maxRatedCharacters)...).Scan(&stale)
+	return stale, err
 }
 
 // personSourceMix：若干份档案（一份与并入它的旧档案）全部有效来源里已有等级的最高者。
@@ -1461,6 +1493,12 @@ func raisePersonFloor(tx *sql.Tx, id string, declared PrivacyFloor) error {
 	}
 	floor := levelMix{highest: row.floor}
 	floor.addMix(mixOfFloor(declared))
+	if declared.Level != nil {
+		// 这次声明的等级来自现在的整份档案。
+		if _, err := tx.Exec("UPDATE person SET privacy_stale = 0 WHERE id = ?", id); err != nil {
+			return err
+		}
+	}
 	if row.inherited() {
 		if _, err := tx.Exec("UPDATE person SET privacy_floor = ? WHERE id = ?", floor.highest, id); err != nil {
 			return err

@@ -258,7 +258,7 @@ func (s *Store) UpsertActivity(
 					return err
 				}
 			}
-			if added > 0 {
+			if added > 0 || !sameText {
 				if err := refreshPrivacy(tx, ref); err != nil {
 					return err
 				}

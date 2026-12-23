@@ -179,12 +179,13 @@ func (s *Store) CompleteDeferredRecognition(ctx context.Context, results []Defer
 			var contextID int64
 			var bundleID sql.NullString
 			var deviceID string
+			var axContentID sql.NullInt64
 			err := tx.QueryRow(
-				`SELECT o.wall_time, o.context_id, x.bundle_id, o.device_id FROM observation o
+				`SELECT o.wall_time, o.context_id, x.bundle_id, o.device_id, o.ax_content_id FROM observation o
 				 JOIN deferred_ocr d ON d.observation_id = o.id
 				 JOIN context x ON x.id = o.context_id
 				 WHERE o.id = ? AND o.ocr_state = ?`, result.ObservationID, deferredState,
-			).Scan(&t, &contextID, &bundleID, &deviceID)
+			).Scan(&t, &contextID, &bundleID, &deviceID, &axContentID)
 			if errors.Is(err, sql.ErrNoRows) {
 				outcome.Gone++
 				continue
@@ -209,9 +210,18 @@ func (s *Store) CompleteDeferredRecognition(ctx context.Context, results []Defer
 				return err
 			}
 			newBlocks := 0
+			var touched []int64
 			contentID, err := contentIDFor(tx, "ocr", blocks, extractionHash(hashesOf(blocks)), contextID,
-				result.Truncated, result.RedactionCount, t, &newBlocks)
+				result.Truncated, result.RedactionCount, t, &newBlocks, &touched)
 			if err != nil {
+				return err
+			}
+			// 事后补上的文字与当时的辅助功能内容对应起来。
+			linked, err := linkObservation(tx, contentID, axContentID)
+			if err != nil {
+				return err
+			}
+			if err := s.settleBlockLevels(tx, append(touched, linked...)); err != nil {
 				return err
 			}
 			state := result.OCRState

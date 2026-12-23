@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -159,7 +160,7 @@ func (s *Store) PendingPrivacyContexts(ctx context.Context, now time.Time, limit
 }
 
 // PrivacyClassificationWindow 读出一个上下文交给分类器的内容：最多 maxPendingBlocks 个待分类的块（按出现顺序），
-// 加上最多 maxContextBlocks 个已有 L0–L3 等级的块作为上下文。L4 的块与 L4 的标题不返回。
+// 加上最多 maxContextBlocks 个已有 L0–L3 等级的块作为上下文。同一信息的几种表示只取一个（distinctPendingBlocks）。L4 的块与 L4 的标题不返回。
 // 上下文已不存在或已经没有要分类的东西时返回 nil。
 //
 // 返回的是未分类的原文，所以只给能读未分类内容的主体：用户本人与 Amai 自己的引擎（云端引擎须有授权记录）。
@@ -198,20 +199,20 @@ func (s *Store) PrivacyClassificationWindow(
 		needsTitle := title.Valid && !titleLevel.Valid && titleBasis.String != "user"
 		// 只取某些感知数据里出现过的块（检索命中、被读取的那几条），或指定的块（概览里给出的摘录）。
 		scopeSQL, scopeArgs := restrict.blockCondition()
-		var pendingTotal int
-		if err := tx.QueryRow(
-			"SELECT COUNT(*) FROM block b WHERE b.context_id = ? AND "+blockPendingSQL+" AND "+scopeSQL,
-			append([]any{contextID}, scopeArgs...)...,
-		).Scan(&pendingTotal); err != nil {
-			return err
-		}
-		args := append([]any{contextID}, scopeArgs...)
-		args = append(args, max(0, maxPendingBlocks))
-		pending, err := classificationBlocks(tx,
-			"SELECT b.id, b.kind, b.text FROM block b WHERE b.context_id = ? AND "+blockPendingSQL+" AND "+scopeSQL+" ORDER BY b.id LIMIT ?",
-			true, args...)
+		pendingIDs, err := distinctPendingBlocks(tx,
+			"b.context_id = ? AND "+blockPendingSQL+" AND "+scopeSQL, append([]any{contextID}, scopeArgs...))
 		if err != nil {
 			return err
+		}
+		pendingTotal := len(pendingIDs)
+		pendingIDs = pendingIDs[:min(pendingTotal, max(0, maxPendingBlocks))]
+		var pending []PrivacyClassificationBlock
+		if len(pendingIDs) > 0 {
+			if pending, err = classificationBlocks(tx,
+				"SELECT b.id, b.kind, b.text FROM block b WHERE b.id IN ("+placeholders(len(pendingIDs))+") ORDER BY b.id",
+				true, anySlice(pendingIDs)...); err != nil {
+				return err
+			}
 		}
 		if !needsApp && !needsTitle && len(pending) == 0 {
 			return nil
@@ -250,6 +251,51 @@ func (s *Store) PrivacyClassificationWindow(
 		return nil, err
 	}
 	return window, nil
+}
+
+// distinctPendingBlocks 返回满足条件的待分类块，同一信息只取一个：整体对应的一组取第一个；整段也在其中时，
+// 折行后的各行不再单独分类。没有取的那些随取的这个得到等级（refreshBlockLevels）。
+func distinctPendingBlocks(tx *sql.Tx, condition string, args []any) ([]int64, error) {
+	type candidate struct {
+		id    int64
+		group sql.NullInt64
+		// inWhole：有包含它、不超过分类器上限的整段。
+		inWhole bool
+	}
+	found, err := queryRows(tx, func(rows *sql.Rows) (candidate, error) {
+		var c candidate
+		err := rows.Scan(&c.id, &c.group, &c.inWhole)
+		return c, err
+	}, `SELECT b.id, b.same_group, EXISTS (SELECT 1 FROM block_part p WHERE p.part_id = b.id AND p.mutual = 1)
+	    FROM block b WHERE `+condition+` ORDER BY b.id`, args...)
+	if err != nil {
+		return nil, err
+	}
+	selected := make(map[int64]bool, len(found))
+	for _, c := range found {
+		selected[c.id] = true
+	}
+	groups := map[int64]bool{}
+	var out []int64
+	for _, c := range found {
+		if c.group.Valid && groups[c.group.Int64] {
+			continue
+		}
+		if c.inWhole {
+			wholes, err := queryInt64s(tx, "SELECT whole_id FROM block_part WHERE part_id = ? AND mutual = 1", c.id)
+			if err != nil {
+				return nil, err
+			}
+			if slices.ContainsFunc(wholes, func(id int64) bool { return selected[id] }) {
+				continue
+			}
+		}
+		if c.group.Valid {
+			groups[c.group.Int64] = true
+		}
+		out = append(out, c.id)
+	}
+	return out, nil
 }
 
 func classificationBlocks(q querier, query string, pending bool, args ...any) ([]PrivacyClassificationBlock, error) {
@@ -350,6 +396,7 @@ func (s *Store) ReusePrivacyClassifications(ctx context.Context, contextIDs []in
 	count := 0
 	err := s.write(ctx, func(tx *sql.Tx) error {
 		var touched []privacyChange
+		var blocks []int64
 		for _, contextID := range contextIDs {
 			type reusable struct {
 				id    int64
@@ -383,12 +430,12 @@ func (s *Store) ReusePrivacyClassifications(ctx context.Context, contextIDs []in
 				if r.basis.Valid {
 					basis = r.basis.String
 				}
-				res, err := tx.Exec("UPDATE block SET privacy_level = ?, privacy_basis = ? WHERE id = ? AND privacy_level IS NULL", r.level, basis, r.id)
+				res, err := tx.Exec("UPDATE block SET own_level = ?, own_basis = ? WHERE id = ? AND own_level IS NULL", r.level, basis, r.id)
 				if err != nil {
 					return err
 				}
 				if n, _ := res.RowsAffected(); n > 0 {
-					touched = append(touched, privacyChange{kind: changedBlock, blockID: r.id})
+					blocks = append(blocks, r.id)
 				}
 			}
 			var level sql.NullInt64
@@ -417,8 +464,12 @@ func (s *Store) ReusePrivacyClassifications(ctx context.Context, contextIDs []in
 				}
 			}
 		}
-		count = len(touched)
-		return s.derived.propagatePrivacy(tx, touched)
+		count = len(touched) + len(blocks)
+		changes, err := refreshBlockLevels(tx, blocks)
+		if err != nil {
+			return err
+		}
+		return s.derived.propagatePrivacy(tx, append(changes, touched...))
 	})
 	if err != nil {
 		return 0, err

@@ -5,6 +5,7 @@ import (
 	"sync"
 
 	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/store"
 )
 
 // 长文本分段定级（ADR-0024）。
@@ -16,8 +17,9 @@ import (
 // 提示词与分类标准不变：模型看到的是相邻的几行，与其他内容块的写法相同。
 
 const (
-	// maxItemCharacters 是提示词里一个条目的字符数上限（字形簇）。分类器的缺省参数与分段用同一个值，两者不会错开。
-	maxItemCharacters = 300
+	// maxItemCharacters 是提示词里一个条目的字符数上限（字形簇）。分类器的缺省参数、分段、以及存储层"同一信息"
+	// 的规则用同一个值，不会错开。
+	maxItemCharacters = store.MaxRatedCharacters
 	// segmentOverlap 是相邻两段重叠的字符数：不超过这么长的一句话至少在某一段里是完整的，不会因为正好被切开而看不出含义。
 	segmentOverlap = 50
 	// segmentBudgetFactor：一个上下文一次最多评多少个条目，是 MaxPendingBlocksPerContext 的倍数。

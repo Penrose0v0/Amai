@@ -2,9 +2,11 @@ package store
 
 import (
 	"context"
+	"crypto/sha256"
 	"database/sql"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -51,75 +53,8 @@ func (s *Store) SearchObservations(ctx context.Context, principal domain.Princip
 		if err != nil {
 			return err
 		}
-		blockSQL, blockArgs := vis.condition("b.privacy_level")
-		// SELECT 里的占位符在 WHERE 之前出现，实参也按这个顺序排：先 select，后 where。
-		var selectArgs []any
-		// 分组用的"内容"：这个主体看不到其中任何一块时按没有内容处理。
-		// 否则内容全隐藏、只有应用可见的数据会按每份不同的隐藏内容各成一条，外部主体能从条数与时间看出隐藏内容的变化。
-		// 有文字识别的内容时以它为准（画面相同就是同一份）；只有辅助功能的内容时用后者（取负，不与前者的 id 相撞）。
-		groupContent := "COALESCE(o.text_content_id, -o.ax_content_id)"
-		if vis.kind != visibleEverything {
-			groupContent = "CASE WHEN " + visibleContentSQL("text_content_id", blockSQL) + " THEN o.text_content_id WHEN " +
-				visibleContentSQL("ax_content_id", blockSQL) + " THEN -o.ax_content_id END"
-			selectArgs = append(selectArgs, blockArgs...)
-			selectArgs = append(selectArgs, blockArgs...)
-		}
-		conditions, args := observationConditions(vis, query, phrases)
-		args = append(args, query.Limit, max(0, query.Offset))
-		where := ""
-		if len(conditions) > 0 {
-			where = "WHERE " + strings.Join(conditions, " AND ")
-		}
-		// 同一份内容在同一个上下文里**连续**出现时合并成一条（画面不变时每次感知都有一行）。
-		// 相隔超过 mergeGap 的两次出现是两条：上午和下午各看了一眼同一个页面，不能合成"从上午到下午"。
-		const key = "group_content, context_id, scope"
-		sqlText := `
-			WITH filtered AS (
-			    SELECT o.id, o.scope, o.context_id, o.wall_time, o.text_content_id, o.ax_content_id, ` + groupContent + ` AS group_content,
-			           x.app_name, x.bundle_id, x.window_title, x.app_level, x.title_level
-			    FROM observation o JOIN context x ON x.id = o.context_id
-			    ` + where + `
-			), marked AS (
-			    SELECT *, CASE WHEN wall_time - LAG(wall_time) OVER (PARTITION BY ` + key + ` ORDER BY wall_time, id) > ` + fmt.Sprint(mergeGap) + `
-			                   THEN 1 ELSE 0 END AS starts_run
-			    FROM filtered
-			), runs AS (
-			    SELECT *, SUM(starts_run) OVER (PARTITION BY ` + key + ` ORDER BY wall_time, id ROWS UNBOUNDED PRECEDING) AS run
-			    FROM marked
-			), grouped AS (
-			    SELECT *, MIN(wall_time) OVER g AS first_seen, MAX(wall_time) OVER g AS last_seen, COUNT(*) OVER g AS n,
-			           ROW_NUMBER() OVER (PARTITION BY ` + key + `, run ORDER BY wall_time DESC, id) AS position
-			    FROM runs
-			    WINDOW g AS (PARTITION BY ` + key + `, run)
-			)
-			SELECT id, scope, text_content_id, ax_content_id, app_name, bundle_id, window_title, app_level, title_level,
-			       first_seen, last_seen, n
-			FROM grouped WHERE position = 1
-			ORDER BY last_seen DESC, id
-			LIMIT ? OFFSET ?`
-		type hitRow struct {
-			id, scope              string
-			textContent, axContent sql.NullInt64
-			app, bundle, title     sql.NullString
-			appLevel, titleLevel   sql.NullInt64
-			firstSeen, lastSeen    float64
-			count                  int
-		}
-		rows, err := tx.Query(sqlText, append(selectArgs, args...)...)
+		fetched, err := groupedObservations(tx, vis, query, phrases)
 		if err != nil {
-			return err
-		}
-		var fetched []hitRow
-		for rows.Next() {
-			var r hitRow
-			if err := rows.Scan(&r.id, &r.scope, &r.textContent, &r.axContent, &r.app, &r.bundle, &r.title,
-				&r.appLevel, &r.titleLevel, &r.firstSeen, &r.lastSeen, &r.count); err != nil {
-				rows.Close()
-				return err
-			}
-			fetched = append(fetched, r)
-		}
-		if err := errors.Join(rows.Err(), rows.Close()); err != nil {
 			return err
 		}
 		hits = make([]ObservationHit, 0, len(fetched))
@@ -189,6 +124,175 @@ func (s *Store) SearchObservations(ctx context.Context, principal domain.Princip
 		return nil, err
 	}
 	return hits, nil
+}
+
+// groupedRow 是检索结果的一组：连续出现的同一份内容，以其中最新的一条代表。
+type groupedRow struct {
+	id, scope              string
+	textContent, axContent sql.NullInt64
+	app, bundle, title     sql.NullString
+	appLevel, titleLevel   sql.NullInt64
+	firstSeen, lastSeen    float64
+	count                  int
+}
+
+// groupedObservations 找出符合条件的感知数据，把同一份内容的**连续**出现合并成一条（画面不变时每次感知都有一行）。
+// 相隔超过 mergeGap 的两次出现是两条：上午和下午各看了一眼同一个页面，不能合成"从上午到下午"。
+func groupedObservations(tx *sql.Tx, vis visibility, query ObservationQuery, phrases [][]string) ([]groupedRow, error) {
+	conditions, args := observationConditions(vis, query, phrases)
+	if vis.kind != visibleEverything {
+		return groupedByVisibleContent(tx, vis, query, conditions, args)
+	}
+	args = append(args, query.Limit, max(0, query.Offset))
+	where := ""
+	if len(conditions) > 0 {
+		where = "WHERE " + strings.Join(conditions, " AND ")
+	}
+	// 有文字识别的内容时以它为准（画面相同就是同一份）；只有辅助功能的内容时用后者（取负，不与前者的 id 相撞）。
+	const key = "group_content, context_id, scope"
+	sqlText := `
+			WITH filtered AS (
+			    SELECT o.id, o.scope, o.context_id, o.wall_time, o.text_content_id, o.ax_content_id, COALESCE(o.text_content_id, -o.ax_content_id) AS group_content,
+			           x.app_name, x.bundle_id, x.window_title, x.app_level, x.title_level
+			    FROM observation o JOIN context x ON x.id = o.context_id
+			    ` + where + `
+			), marked AS (
+			    SELECT *, CASE WHEN wall_time - LAG(wall_time) OVER (PARTITION BY ` + key + ` ORDER BY wall_time, id) > ` + fmt.Sprint(mergeGap) + `
+			                   THEN 1 ELSE 0 END AS starts_run
+			    FROM filtered
+			), runs AS (
+			    SELECT *, SUM(starts_run) OVER (PARTITION BY ` + key + ` ORDER BY wall_time, id ROWS UNBOUNDED PRECEDING) AS run
+			    FROM marked
+			), grouped AS (
+			    SELECT *, MIN(wall_time) OVER g AS first_seen, MAX(wall_time) OVER g AS last_seen, COUNT(*) OVER g AS n,
+			           ROW_NUMBER() OVER (PARTITION BY ` + key + `, run ORDER BY wall_time DESC, id) AS position
+			    FROM runs
+			    WINDOW g AS (PARTITION BY ` + key + `, run)
+			)
+			SELECT id, scope, text_content_id, ax_content_id, app_name, bundle_id, window_title, app_level, title_level,
+			       first_seen, last_seen, n
+			FROM grouped WHERE position = 1
+			ORDER BY last_seen DESC, id
+			LIMIT ? OFFSET ?`
+	return queryRows(tx, func(rows *sql.Rows) (groupedRow, error) {
+		var r groupedRow
+		err := rows.Scan(&r.id, &r.scope, &r.textContent, &r.axContent, &r.app, &r.bundle, &r.title,
+			&r.appLevel, &r.titleLevel, &r.firstSeen, &r.lastSeen, &r.count)
+		return r, err
+	}, sqlText, args...)
+}
+
+// groupPage 是按可见内容分组时一次读入的行数。
+const groupPage = 500
+
+// groupedByVisibleContent 与上面的合并规则相同，只是"同一份内容"按这个主体**看得见**的部分判断：可见的应用、窗口标题与可见的
+// 文字都相同就是同一份，哪怕看不见的部分不同。按整份内容判断时，隐藏内容的每次变化都会让结果多出一条，条数与时间就泄漏了它
+// （ADR-0024 决定三）。匹配条件与排序不变。
+//
+// 从新到旧逐页读，凑够要返回的组、并且它们都不可能再合并进更早的行时停下，不必算出全部历史的可见内容。
+func groupedByVisibleContent(tx *sql.Tx, vis visibility, query ObservationQuery, conditions []string, args []any) ([]groupedRow, error) {
+	type key struct {
+		scope, app, bundle, title string
+		content                   [sha256.Size]byte
+	}
+	contents := map[int64][sha256.Size]byte{}
+	var none [sha256.Size]byte
+	signature := func(contentID sql.NullInt64) ([sha256.Size]byte, error) {
+		if !contentID.Valid {
+			return none, nil
+		}
+		if known, ok := contents[contentID.Int64]; ok {
+			return known, nil
+		}
+		levelSQL, levelArgs := vis.condition("b.privacy_level")
+		texts, err := queryStrings(tx, "SELECT b.text FROM content_block cb JOIN block b ON b.id = cb.block_id WHERE cb.content_id = ? AND "+
+			levelSQL+" ORDER BY cb.ordinal", append([]any{contentID.Int64}, levelArgs...)...)
+		if err != nil {
+			return none, err
+		}
+		found := none
+		if len(texts) > 0 {
+			found = sha256.Sum256([]byte(strings.Join(texts, unitSeparator)))
+		}
+		contents[contentID.Int64] = found
+		return found, nil
+	}
+	// 看不见的字段与没有这个字段写成一样：两者对访问主体不应可区分。
+	visibleField := func(value sql.NullString, level sql.NullInt64) string {
+		if !value.Valid || !vis.allows(level) {
+			return ""
+		}
+		return "=" + value.String
+	}
+
+	offset := max(0, query.Offset)
+	need := offset + query.Limit
+	var groups []*groupedRow
+	open := map[key]*groupedRow{}
+	// settled：前 need 组都不会再有更早的行并进来。
+	settled := func(wallTime float64) bool {
+		if len(groups) < need {
+			return false
+		}
+		for _, g := range groups[:need] {
+			if g.firstSeen-wallTime <= mergeGap {
+				return false
+			}
+		}
+		return true
+	}
+	page := append(slices.Clone(conditions), "1")
+	pageArgs := args
+	for {
+		rows, err := queryRows(tx, func(rows *sql.Rows) (groupedRow, error) {
+			r := groupedRow{count: 1}
+			err := rows.Scan(&r.id, &r.scope, &r.lastSeen, &r.textContent, &r.axContent, &r.app, &r.bundle, &r.title, &r.appLevel, &r.titleLevel)
+			r.firstSeen = r.lastSeen
+			return r, err
+		}, `SELECT o.id, o.scope, o.wall_time, o.text_content_id, o.ax_content_id, x.app_name, x.bundle_id, x.window_title, x.app_level, x.title_level
+		    FROM observation o JOIN context x ON x.id = o.context_id WHERE `+strings.Join(page, " AND ")+`
+		    ORDER BY o.wall_time DESC, o.id LIMIT ?`, append(slices.Clone(pageArgs), groupPage)...)
+		if err != nil {
+			return nil, err
+		}
+		for i := range rows {
+			r := &rows[i]
+			if settled(r.lastSeen) {
+				rows = nil
+				break
+			}
+			k := key{
+				scope: r.scope, app: visibleField(r.app, r.appLevel), bundle: visibleField(r.bundle, r.appLevel), title: visibleField(r.title, r.titleLevel),
+			}
+			// 有可见的识别文字时以它为准，否则用辅助功能的内容。
+			if k.content, err = signature(r.textContent); err != nil {
+				return nil, err
+			}
+			if k.content == none {
+				if k.content, err = signature(r.axContent); err != nil {
+					return nil, err
+				}
+			}
+			if g := open[k]; g != nil && g.firstSeen-r.lastSeen <= mergeGap {
+				g.firstSeen = r.firstSeen
+				g.count++
+				continue
+			}
+			open[k] = r
+			groups = append(groups, r)
+		}
+		if len(rows) < groupPage {
+			break
+		}
+		last := rows[len(rows)-1]
+		page[len(page)-1] = "(o.wall_time < ? OR (o.wall_time = ? AND o.id > ?))"
+		pageArgs = append(slices.Clone(args), last.lastSeen, last.lastSeen, last.id)
+	}
+	out := make([]groupedRow, 0, query.Limit)
+	for i := offset; i < min(need, len(groups)); i++ {
+		out = append(out, *groups[i])
+	}
+	return out, nil
 }
 
 // visibleContentSQL：一份内容（o.<column>）里有访问主体可见的内容块。
@@ -464,12 +568,7 @@ func blocksOf(q querier, contentID int64) ([]ObservationBlock, error) {
 		if err := rows.Scan(&b.ID, &b.Kind, &b.Text, &x, &y, &w, &h, &confidence, &level, &basis, &role); err != nil {
 			return nil, err
 		}
-		if x.Valid && y.Valid && w.Valid && h.Valid {
-			b.Box = &Box{
-				X: float64(x.Int64) / coordinateScale, Y: float64(y.Int64) / coordinateScale,
-				Width: float64(w.Int64) / coordinateScale, Height: float64(h.Int64) / coordinateScale,
-			}
-		}
+		b.Box = unpackBox(x, y, w, h)
 		if confidence.Valid {
 			c := float32(confidence.Int64) / 100
 			b.Confidence = &c
@@ -484,6 +583,17 @@ func blocksOf(q querier, contentID int64) ([]ObservationBlock, error) {
 		out = append(out, b)
 	}
 	return out, rows.Err()
+}
+
+// unpackBox 还原保存的坐标；缺少任何一项时没有位置。
+func unpackBox(x, y, w, h sql.NullInt64) *Box {
+	if !x.Valid || !y.Valid || !w.Valid || !h.Valid {
+		return nil
+	}
+	return &Box{
+		X: float64(x.Int64) / coordinateScale, Y: float64(y.Int64) / coordinateScale,
+		Width: float64(w.Int64) / coordinateScale, Height: float64(h.Int64) / coordinateScale,
+	}
 }
 
 func levelPointer(v sql.NullInt64) *domain.PrivacyLevel {

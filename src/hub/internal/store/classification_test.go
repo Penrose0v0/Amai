@@ -231,8 +231,8 @@ func TestReuseClassification_OnlyWithinTheSameContextTextOrTheSameApp(t *testing
 	}
 	reused, err := s.ReusePrivacyClassifications(ctxBg, []int64{contextOf("o-c-0.0"), contextOf("o-c-20.0"), contextOf("o-c-30.0")})
 	noError(t, err)
-	// 同一上下文里换了位置的那一块沿用了等级；另一个上下文沿用了应用的等级。
-	equal(t, "reused", reused, 2)
+	// 另一个上下文沿用了应用的等级。同一上下文里换了位置的那一块是同一信息，定级时已经一起有了等级。
+	equal(t, "reused", reused, 1)
 	second := requireObservation(t, s, owner, "o-c-10.0")
 	equalSlices(t, "same context", levelsOf(second.Blocks), []int{-1, 2})
 	equal(t, "reused basis", *second.Blocks[1].PrivacyBasis, testModel)

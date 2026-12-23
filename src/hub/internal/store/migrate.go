@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	_ "embed"
 	"fmt"
+	"log/slog"
 	"slices"
 	"strings"
 
@@ -40,16 +41,22 @@ const migrationTable = "host_migration"
 type migration struct {
 	version int
 	name    string
-	apply   func(tx *sql.Tx, now float64) error
+	apply   func(tx *sql.Tx, now float64, log *slog.Logger) error
+}
+
+// schemaOnly 用于只改 schema、没有什么要记进日志的迁移。
+func schemaOnly(apply func(tx *sql.Tx, now float64) error) func(*sql.Tx, float64, *slog.Logger) error {
+	return func(tx *sql.Tx, now float64, _ *slog.Logger) error { return apply(tx, now) }
 }
 
 // migrations 只能追加；已发布的迁移不得修改。
 var migrations = []migration{
-	{1, "baseline-v7-grdb", applyBaseline},
-	{2, "devices-sync", applyDevicesSync},
-	{3, "device-keys-content-refs", applyDeviceKeysContentRefs},
-	{4, "mcp-tokens", applyMCPTokens},
-	{5, "changes-settings", applyChangesSettings},
+	{1, "baseline-v7-grdb", schemaOnly(applyBaseline)},
+	{2, "devices-sync", schemaOnly(applyDevicesSync)},
+	{3, "device-keys-content-refs", schemaOnly(applyDeviceKeysContentRefs)},
+	{4, "mcp-tokens", schemaOnly(applyMCPTokens)},
+	{5, "changes-settings", schemaOnly(applyChangesSettings)},
+	{6, "same-information-levels", applySameInformationLevels},
 }
 
 // migrate 在一个事务里完成接管与全部待执行的迁移：失败时数据库与打开之前完全相同。
@@ -64,7 +71,7 @@ func (s *Store) migrate(ctx context.Context) error {
 			if slices.Contains(applied, m.version) {
 				continue
 			}
-			if err := m.apply(tx, now); err != nil {
+			if err := m.apply(tx, now, s.log); err != nil {
 				return domain.Unusable("migration:"+m.name, err)
 			}
 			if _, err := tx.Exec("INSERT INTO "+migrationTable+" (version, name, applied_at) VALUES (?, ?, ?)", m.version, m.name, now); err != nil {
