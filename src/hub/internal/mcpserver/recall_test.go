@@ -64,7 +64,7 @@ func TestRecall_RefusedWithoutAnyGrant(t *testing.T) {
 	recall := newTestRecall(t, s)
 	f := newFixture(t, s, fixtureOptions{recall: recall.source})
 	result := call(t, f.client(desktop), "search_memory", map[string]any{"query": "project"})
-	expect(t, result.isError && result.text == messageNotGranted(domain.External("mcp:"+desktop)), "search: %s", result.text)
+	expect(t, result.isError && result.text == unavailableTo(desktop), "search: %s", result.text)
 }
 
 func TestRecall_ReadsOnlyWhatTheClientMayReadInTheSameShape(t *testing.T) {

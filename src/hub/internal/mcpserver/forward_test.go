@@ -89,7 +89,7 @@ func TestForward_StdioEndToEnd(t *testing.T) {
 		detail := call(t, session, "get_observation", map[string]any{"id": "obs-1"})
 		expect(t, !detail.isError && strings.Contains(detail.text, "release") && !strings.Contains(detail.text, "salary"), "detail: %s", detail.text)
 		refused := call(t, session, "get_memory", map[string]any{"category": "work"})
-		expect(t, refused.isError && strings.Contains(refused.text, "has not been granted"), "refused: %s", refused.text)
+		expect(t, refused.isError && refused.text == unavailableTo(desktop), "refused: %s", refused.text)
 		// 越界的 limit：转发进程与 Hub 都不出错（Swift 曾因此崩溃，退出码 133）。
 		for _, limit := range []any{1e300, -1e300, 9223372036854775808.0} {
 			result := call(t, session, "search_observations", map[string]any{"query": "release", "limit": limit})

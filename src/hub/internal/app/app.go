@@ -422,8 +422,13 @@ func Start(ctx context.Context, cfg Config) (*Hub, error) {
 	if tb := cfg.TestBuild; tb != nil && tb.MCPNow != nil {
 		mcpNow = tb.MCPNow
 	}
+	identifierKey, err := h.Identity.DeriveKey("mcp-block-identifier")
+	if err != nil {
+		return fail(err)
+	}
 	h.MCP, err = mcpserver.New(mcpserver.Options{
-		Store: h.Store, Settings: mcpSettings{h.Store}, Classifier: h.Privacy, Now: mcpNow, Version: Version, Logger: h.log,
+		IdentifierKey: identifierKey,
+		Store:         h.Store, Settings: mcpSettings{h.Store}, Classifier: h.Privacy, Now: mcpNow, Version: Version, Logger: h.log,
 		Location: h.settingsLocation(ctx), Recall: h.mcpRecall.source,
 	})
 	if err != nil {

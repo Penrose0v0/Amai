@@ -2,6 +2,7 @@ package mcpserver
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
 	"fmt"
 	"io"
@@ -69,6 +70,9 @@ type Options struct {
 	AllowedHosts []string
 	// AllowedOrigins 是可以接受的 `Origin` 头。缺省为空：带 Origin 的请求（来自浏览器的网页）一律拒绝。
 	AllowedOrigins []string
+	// IdentifierKey 用来生成交给客户端的内容块标识（blockIdentifier）。应当在重启之间保持不变；
+	// 为空时用进程内的随机密钥（标识在重启后改变）。
+	IdentifierKey []byte
 	// Logger：只记录结构信息（工具名、状态、错误类型），不记录查询、参数、结果与令牌。nil 时用 slog.Default()。
 	Logger *slog.Logger
 }
@@ -83,6 +87,7 @@ type Server struct {
 	now            func() time.Time
 	allowedHosts   []string
 	allowedOrigins []string
+	identifierKey  []byte
 	logger         *slog.Logger
 	mcpServer      *mcp.Server
 
@@ -110,6 +115,11 @@ func New(opts Options) (*Server, error) {
 	}
 	if s.logger == nil {
 		s.logger = slog.Default()
+	}
+	s.identifierKey = slices.Clone(opts.IdentifierKey)
+	if len(s.identifierKey) == 0 {
+		s.identifierKey = make([]byte, 32)
+		_, _ = rand.Read(s.identifierKey) // crypto/rand.Read 不会失败（失败时进程终止）
 	}
 	version := opts.Version
 	if version == "" {
@@ -146,7 +156,7 @@ func (s *Server) newMCPServer(version string) *mcp.Server {
 				client := clientFromExtra(call.Extra)
 				if client == "" {
 					// 只经 Handler 提供服务，鉴权在前；走到这里说明接线错了。fail closed。
-					return failure(messageNotGranted(domain.External("mcp:"))), nil
+					return failure(messageUnavailable(domain.External("mcp:"))), nil
 				}
 				started := time.Now()
 				result := s.call(ctx, domain.External("mcp:"+client), call.Params.Name, call.Params.Arguments)

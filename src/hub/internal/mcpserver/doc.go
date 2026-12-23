@@ -3,7 +3,7 @@
 // Sources/AmaiMCPServer/main.swift。
 //
 //   - Server：六个只读工具（search_memory、get_timeline、get_memory、get_evidence、search_observations、get_observation）。
-//     工具名、说明、参数 schema、注解、返回的 JSON 文本、错误说明与 Swift 逐字节一致（testdata/spec/mcp/tools.json；
+//     工具名、注解、返回的 JSON 写法与 Swift 逐字节一致，有意的差别见下（testdata/spec/mcp/tools.json；
 //     testdata/swift-mcp-golden.jsonl 是 Swift amai-mcp 在同一份数据库上的返回）。
 //   - 访问主体是 external:mcp:<客户端名>，全部读取经 store 进行，由存储层按授权表过滤（范围、等级上限；未分类与 L4 不交付；
 //     人物没有工具）。这里不做任何权限判断。
@@ -18,6 +18,8 @@
 //     不读模型配置、不调用模型。
 //
 // 与 Swift 的有意差别：
+//   - 权限限制的提示（ADR-0024，access.go）：每次成功的返回带同一个 access 字段，没有 partial；读不到时只有一种回答；
+//     内容块的标识是不透明的；get_memory 的参数说明列出 social。
 //   - 只有主数据库来源；Markdown 来源（迁移之前的 0.2.x 行为）不移植，也没有 `--memory-source`。
 //   - 客户端名由令牌决定；名称不合规的令牌不签发（Swift 静默过滤 `--client` 的字符）。
 //   - Hub 总有主数据库，"observation store is not available" 只在存储层报告不可用时出现。

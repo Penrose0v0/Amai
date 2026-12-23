@@ -245,12 +245,12 @@ Hub（Go）                                                                     
   - **隐私等级标在内容块、元数据字段与每条派生数据上**。L4 由本地规则在入库前检测（Node 判定，Hub 复检）；L0–L3 由记忆模型给出（只能首次分类与升级，存储层强制）或用户调整；含义按分类标准 p6，即合理可预见的伤害及其发生概率（ADR-0018）。每个读取接口都要求访问主体：用户本人读全部；Amai 自己的引擎读 L4 之外的全部，含未分类；下游 Agent 必须有授权记录，只读已分类且不超过上限的内容。
   - "数据库是记忆的真相"的标记（`cursor` 表的 `memory.truth.database`）存在数据库自己里：全新安装时由 Hub 建库时写下；v0.3.x 的库里已经有（v0.3.x 建库时写下，或由它的应用内迁移在校验通过后写下）。Swift 的库没有这个标记、磁盘上又有 v0.2 的旧数据时，Hub 拒绝接管（§2.8）。
 - **`AmaiSealing`**（Node，只依赖 `AmaiCore`）：`Sealer`（文字的封装）、`DeferredRecognizer`（事后识别）、`ImageSealing` 与 `PermanentRedaction`（图像的永久脱敏与编码）、`EgressImageScreening`（助手截图外发前的遮挡）、`SealedBatch` / `RecognitionCompletion` 与 protobuf 二进制的相互转换（手写的最小线格式实现，与 Go 的生成代码交叉核对过）。L4 的规则检测 `RuleCloudProhibitionDetector` 与凭据规则 `SecretRedactor` 在 `AmaiCore`；Hub 的同一套规则在 `internal/textrules`，两边由 `src/proto/conformance/` 的一致性向量保证相同。
-- **按需隐私分类（Hub，`internal/privacy`）**：摄入不做 LLM 分类。记忆生成每次运行对实际读到的感知数据分类；对外 MCP 命中未分类内容时先分类再交付（[mcp.md](mcp.md)）。分类用记忆模型，会发出本机的模型只在它有引擎授权时调用；记忆模型是本机地址上的外部模型服务时同样可用（主体 `onDevice`，不需要授权）；未配置时没有分类器，读到的内容保持未分类。
+- **按需隐私分类（Hub，`internal/privacy`）**：摄入不做 LLM 分类。记忆生成每次运行对实际读到的感知数据分类；对外 MCP 命中未分类内容时先分类再交付（[mcp.md](mcp.md)）。超过 300 个字符的条目分段定级、取最高，缺一段就保持未分类（`segments.go`，ADR-0024）。分类用记忆模型，会发出本机的模型只在它有引擎授权时调用；记忆模型是本机地址上的外部模型服务时同样可用（主体 `onDevice`，不需要授权）；未配置时没有分类器，读到的内容保持未分类。
 - **外发闸门**：凭据替换 + 数据段逐行 L4 检测，失败即不发。Hub 的 `llm.NewGatedModel` 接在助手与记忆生成的原生循环（API Key、外部模型服务、ChatGPT 订阅）上，模型不发出本机时请求原样通过；Node 的 `AmaiCore.EgressGate` 与 `EgressImageScreening` 在屏幕上下文与截图离开设备之前执行（§2.6）。Claude 订阅经内部 MCP 入口读取，由存储层按访问主体过滤 L4。
 - **`internal/toolloop`**：Agent 运行时（预算、参数校验、工具串行、访问主体、写入审计、原生循环、脚本化执行器）。**`internal/claudecode`**：Claude Code 作为执行器时的内部 MCP 入口（回环 HTTP + 一次性令牌，没有转接进程），以及把 `claude -p` 当作单次对话模型（助手、隐私分类）。
 - **`internal/memorygen`**：见 §2.3。工具目录包括感知数据的概览与检索（`internal/overview`）、活动与记忆的读写、`classify_content` 与人物工具。
 - **人物（ADR-0016，2026-12-06）**：`internal/store` 里人物是一级对象（`person` 等七张表，Swift 时代的迁移 `v6-people` 只新增表）：稳定标识、别名、属性，与任何分区的记忆多对多关联；不按名字去重，合并只有用户能做并且可以撤销，档案归在社交分区的授权下并有自己的等级。记忆生成有人物工具（`search_person`、`get_person`、`create_person`、`update_person`、`link_person_memory`、`unlink_person_memory`、`merge_person`）与由用户发起的"识别人物"运行（`memorygen.ModePeople`，工具只有读记忆、读证据与读写人物）。对外 MCP 与内置助手不暴露人物。
-- **对外 MCP**（Hub，`internal/mcpserver`）：六个只读工具，权限按客户端的授权记录判断（每个客户端一个令牌，主体 `external:mcp:<名称>`）；`search_memory` 与助手共用混合检索，每个访问主体一个索引文件 `index/recall/<主体标识的散列>.sqlite`。外部 Agent 启动的 `amai-mcp`（Node 的包里）只把 stdio 转发给 Hub（§11.1，[mcp.md](mcp.md)）。
+- **对外 MCP**（Hub，`internal/mcpserver`）：六个只读工具，权限按客户端的授权记录判断（每个客户端一个令牌，主体 `external:mcp:<名称>`）；返回只说明客户端自己的授权，不说明有没有内容被略去，内容块的标识不透明（ADR-0024）；`search_memory` 与助手共用混合检索，每个访问主体一个索引文件 `index/recall/<主体标识的散列>.sqlite`。外部 Agent 启动的 `amai-mcp`（Node 的包里）只把 stdio 转发给 Hub（§11.1，[mcp.md](mcp.md)）。
 - **界面**：主窗口的活动、记忆、屏幕记录三个页面（§2.4「主窗口」）与隐私设置页，经 `AmaiHubReadPath` 读写 Hub。
 - **Health / Finance**（refactor-plan §7 D25）：不设"只引用用户本人原话"的类别级限制，按证据、归属与时效判断。
 

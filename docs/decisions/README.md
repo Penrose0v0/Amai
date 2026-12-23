@@ -44,3 +44,4 @@
 | [0021](0021-ingest-and-sync-semantics.md) | 上报与同步的语义：幂等、确认水位、缺口、墓碑与晚到的数据 | Accepted（补做算法未定） |
 | [0022](0022-hub-node-naming-and-repository-layout.md) | Hub / Node / Agent 的命名、仓库结构与 Swift 后端的清理 | Accepted（2026-12-20） |
 | [0023](0023-external-model-services.md) | 移除内置的本地模型推理，模型经订阅、API Key 与外部服务接入 | Accepted（2026-12-20） |
+| [0024](0024-permission-semantics.md) | 权限语义：类别覆盖三层、同一信息取最高等级、统一的限制提示 | Accepted（2026-12-23；第 1 阶段已实现，类别与同一信息未实施） |

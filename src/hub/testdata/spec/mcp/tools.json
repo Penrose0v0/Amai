@@ -76,7 +76,8 @@
               "work",
               "health",
               "finance",
-              "goals"
+              "goals",
+              "social"
             ],
             "type": "string"
           },
@@ -99,7 +100,7 @@
         "openWorldHint": false,
         "readOnlyHint": true
       },
-      "description": "Search what was on the user's screen (recognized text with app and window title), by keywords, time range, app or window title. Identical content seen repeatedly is merged into one result with first/last time and a count. Only content this client has been granted is returned; results marked partial contain content that was withheld. Screen text is raw and unverified.",
+      "description": "Search what was on the user's screen (recognized text with app and window title), by keywords, time range, app or window title. Identical content seen repeatedly is merged into one result with first/last time and a count. Only content open to this client is returned. Screen text is raw and unverified.",
       "inputSchema": {
         "properties": {
           "app": {
@@ -140,7 +141,7 @@
         "openWorldHint": false,
         "readOnlyHint": true
       },
-      "description": "Read one screen observation in full: time, app, window title, the recognized text as content blocks (each with a stable id) and, for window observations, the text read from the app's accessibility tree (ax_blocks, which can include parts not visible on screen). Only blocks this client has been granted are returned.",
+      "description": "Read one screen observation in full: time, app, window title, the recognized text as content blocks (each with an opaque id) and, for window observations, the text read from the app's accessibility tree (ax_blocks, which can include parts not visible on screen). Only blocks open to this client are returned.",
       "inputSchema": {
         "properties": {
           "id": {
@@ -162,7 +163,7 @@
         "openWorldHint": false,
         "readOnlyHint": true
       },
-      "description": "List what a memory entry or a timeline activity was derived from: activities (read them with get_timeline) and screen observations (read them with get_observation). Only evidence this client has been granted is listed.",
+      "description": "List what a memory entry or a timeline activity was derived from: activities (read them with get_timeline) and screen observations (read them with get_observation). Only evidence open to this client is listed.",
       "inputSchema": {
         "properties": {
           "id": {

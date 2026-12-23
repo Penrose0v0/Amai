@@ -22,16 +22,12 @@ import (
 	"github.com/Penrose0v0/Amai/src/hub/internal/store"
 )
 
-// 拒绝的说明文字与 Swift 逐字相同（AmaiMCPServer.swift:59-77），外部 Agent 会把它转述给用户。
+// 服务不可用时的说明文字（AmaiMCPServer.swift:59-77），外部 Agent 会把它转述给用户。权限限制的提示见 access.go。
 const (
 	messageNoObservationStore = "Amai's observation store is not available yet. It is created by the Amai app; make sure a recent version of Amai has been running."
 	messageDisabled           = "Amai memory access over MCP is turned off. The user can enable it by setting \"mcp\": {\"enabled\": true} in Amai's config.json."
 	messageUnreadableConfig   = "Amai's config.json is missing or invalid, so memory access over MCP is turned off."
 )
-
-func messageNotGranted(principal domain.Principal) string {
-	return "This MCP client (" + principal.Identifier() + ") has not been granted access to this part of Amai's data. The user can grant it in Amai's settings."
-}
 
 // unavailable 是工具层面的拒绝：说明文字直接交给客户端。
 type unavailable struct{ message string }
@@ -48,10 +44,6 @@ const (
 
 var observationTools = []string{"search_observations", "get_observation"}
 var databaseMemoryTools = []string{"search_memory", "get_timeline", "get_memory", "get_evidence"}
-
-func success(v any) *mcp.CallToolResult {
-	return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: encodeSwiftJSON(v)}}}
-}
 
 func failure(message string) *mcp.CallToolResult {
 	return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: message}}, IsError: true}
@@ -81,7 +73,7 @@ func (s *Server) call(ctx context.Context, principal domain.Principal, name stri
 	case errors.As(err, &refused):
 		return failure(refused.message)
 	case errors.Is(err, domain.ErrAccessDenied):
-		return failure(messageNotGranted(principal))
+		return failure(messageUnavailable(principal))
 	case errors.Is(err, domain.ErrUnusable):
 		return failure(messageNoObservationStore)
 	default:
@@ -174,14 +166,14 @@ func (s *Server) callObservationTool(ctx context.Context, principal domain.Princ
 		for _, hit := range hits {
 			result := object{
 				"id": hit.ID, "first_seen": hit.FirstSeen, "last_seen": hit.LastSeen, "count": hit.Count,
-				"excerpt": hit.Excerpt, "partial": hit.IsPartial,
+				"excerpt": hit.Excerpt,
 			}
 			putString(result, "app", hit.AppName)
 			putString(result, "bundle_id", hit.BundleID)
 			putString(result, "window_title", hit.WindowTitle)
 			results = append(results, result)
 		}
-		return success(object{"results": results}), nil
+		return s.success(ctx, principal, object{"results": results})
 	}
 
 	id, _ := args.string("id")
@@ -199,23 +191,24 @@ func (s *Server) callObservationTool(ctx context.Context, principal domain.Princ
 	if err != nil {
 		return nil, err
 	}
-	if detail == nil {
-		return failure("No such observation, or this client may not read it"), nil
+	// 只认完整的标识：存储层也接受唯一的前缀，而前缀是否唯一取决于这个客户端看不到的数据。
+	if detail == nil || !strings.EqualFold(detail.ID, id) {
+		return failure(messageUnavailable(principal)), nil
 	}
 	result := object{
-		"id": detail.ID, "time": detail.WallTime, "trigger": detail.TriggerKind, "partial": detail.IsPartial,
-		"blocks": blockResults(detail.Blocks), "ax_blocks": blockResults(detail.AXBlocks),
+		"id": detail.ID, "time": detail.WallTime, "trigger": detail.TriggerKind,
+		"blocks": s.blockResults(principal, detail.Blocks), "ax_blocks": s.blockResults(principal, detail.AXBlocks),
 	}
 	putString(result, "app", detail.AppName)
 	putString(result, "bundle_id", detail.BundleID)
 	putString(result, "window_title", detail.WindowTitle)
-	return success(result), nil
+	return s.success(ctx, principal, result)
 }
 
-func blockResults(blocks []store.ObservationBlock) []object {
+func (s *Server) blockResults(principal domain.Principal, blocks []store.ObservationBlock) []object {
 	out := make([]object, 0, len(blocks))
 	for _, block := range blocks {
-		item := object{"id": block.ID, "text": block.Text}
+		item := object{"id": s.blockIdentifier(principal, block.ID), "text": block.Text}
 		putLevel(item, "privacy_level", block.PrivacyLevel)
 		out = append(out, item)
 	}
@@ -237,7 +230,7 @@ func (s *Server) callDatabaseMemoryTool(ctx context.Context, principal domain.Pr
 		if err != nil {
 			return nil, err
 		}
-		return success(object{"results": results}), nil
+		return s.success(ctx, principal, object{"results": results})
 	case "get_timeline":
 		date, ok := args.string("date")
 		if !ok {
@@ -251,7 +244,7 @@ func (s *Server) callDatabaseMemoryTool(ctx context.Context, principal domain.Pr
 		if err != nil {
 			return nil, err
 		}
-		return success(timeline), nil
+		return s.success(ctx, principal, timeline)
 	case "get_memory":
 		category, _ := args.string("category")
 		if !slices.Contains(store.MemoryCategories(), category) {
@@ -262,7 +255,7 @@ func (s *Server) callDatabaseMemoryTool(ctx context.Context, principal domain.Pr
 		if err != nil {
 			return nil, err
 		}
-		return success(memory), nil
+		return s.success(ctx, principal, memory)
 	default: // get_evidence
 		id, _ := args.string("id")
 		if id == "" {
@@ -282,13 +275,9 @@ func (s *Server) callDatabaseMemoryTool(ctx context.Context, principal domain.Pr
 			return nil, err
 		}
 		if list == nil {
-			return failure("No such item, or this client may not read it"), nil
+			return failure(messageUnavailable(principal)), nil
 		}
-		evidence := make([]object, 0, len(list.Links))
-		for _, link := range list.Links {
-			evidence = append(evidence, object{"kind": link.Target.Kind(), "id": link.Target.StorageID(), "role": string(link.Role)})
-		}
-		return success(object{"kind": source.Kind(), "id": source.ID(), "evidence": evidence}), nil
+		return s.success(ctx, principal, object{"kind": source.Kind(), "id": source.ID(), "evidence": s.evidenceResults(principal, list.Links)})
 	}
 }
 
@@ -443,7 +432,7 @@ func (s *Server) searchDatabase(ctx context.Context, principal domain.Principal,
 // 检索的命中已经按调用方的主体从主数据库读过（索引只是缓存）；活动再读一次，取标题与摘要（与关键词检索的字段相同）。
 func (s *Server) searchRecall(ctx context.Context, principal domain.Principal, source RecallSource, query string, limit int) ([]object, error) {
 	if len(source.Categories()) == 0 {
-		return nil, &unavailable{messageNotGranted(principal)}
+		return nil, &unavailable{messageUnavailable(principal)}
 	}
 	hits, err := source.SearchForRecall(ctx, query, limit, s.now(), nil)
 	if err != nil {
@@ -521,7 +510,7 @@ func (s *Server) searchKeywords(ctx context.Context, principal domain.Principal,
 		return nil, err
 	}
 	if !granted {
-		return nil, &unavailable{messageNotGranted(principal)}
+		return nil, &unavailable{messageUnavailable(principal)}
 	}
 	merged := []object{}
 	for i := 0; i < max(len(memories), len(activities)) && len(merged) < limit; i++ {

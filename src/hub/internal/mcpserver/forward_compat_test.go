@@ -262,7 +262,7 @@ func TestForwardCompat_TunnelRepeatsDiscoverAndInitialize(t *testing.T) {
 			t.Fatalf("round %d get_observation: %s", round, text)
 		}
 		text, isError = callText(t, r.ok("tools/call", map[string]any{"name": "get_memory", "arguments": map[string]any{"category": "work"}}))
-		if !isError || !strings.Contains(text, "has not been granted") {
+		if !isError || !strings.Contains(text, "may not be open to this client") {
 			t.Fatalf("round %d get_memory: %s", round, text)
 		}
 	}

@@ -45,7 +45,7 @@ func TestMemory_RefusedWithoutGrant(t *testing.T) {
 	for _, c := range calls {
 		result := call(t, client, c.name, c.args)
 		expect(t, result.isError, "%s answered without a grant", c.name)
-		expect(t, result.text == messageNotGranted(domain.External("mcp:"+desktop)), "%s: %s", c.name, result.text)
+		expect(t, result.text == unavailableTo(desktop), "%s: %s", c.name, result.text)
 		expectAbsent(t, c.name, result.text, append([]string{"SQLite", "salary", "Sleeps", "Refactor", "Handwritten"}, neverVisible...)...)
 	}
 }
@@ -79,7 +79,7 @@ func TestMemory_OneCategoryUpToItsCeiling(t *testing.T) {
 		{"get_timeline", map[string]any{"date": testDay}},
 	} {
 		refused := call(t, client, c.name, c.args)
-		expect(t, refused.isError && strings.Contains(refused.text, "has not been granted"), "%s %v: %s", c.name, c.args, refused.text)
+		expect(t, refused.isError && refused.text == unavailableTo(desktop), "%s %v: %s", c.name, c.args, refused.text)
 	}
 	// 授权按客户端记：另一个客户端仍然什么都读不到。
 	other := f.client("another-agent")
@@ -210,7 +210,7 @@ func TestMemory_FailClosedAndBadArguments(t *testing.T) {
 		{"get_evidence", map[string]any{"id": "x"}, "kind must be memory or activity"},
 		{"get_evidence", map[string]any{"kind": "note", "id": "x"}, "kind must be memory or activity"},
 		{"get_evidence", map[string]any{"kind": "memory"}, "id is required"},
-		{"get_evidence", map[string]any{"kind": "activity", "id": "not-a-uuid"}, "No such item, or this client may not read it"},
+		{"get_evidence", map[string]any{"kind": "activity", "id": "not-a-uuid"}, unavailableTo(desktop)},
 		{"no_such_tool", map[string]any{}, "Unknown tool no_such_tool"},
 	}
 	for _, c := range bad {

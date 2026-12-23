@@ -8,6 +8,7 @@ package auth
 import (
 	"crypto/ecdsa"
 	"crypto/elliptic"
+	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
 	"crypto/tls"
@@ -167,4 +168,20 @@ func writeFileExclusive(path string, data []byte, mode os.FileMode) error {
 		return err
 	}
 	return f.Close()
+}
+
+// DeriveKey 从 Hub 的私钥导出一把用于别的用途的密钥（HMAC-SHA256，label 区分用途）：重启之后不变，
+// 不需要另存一份秘密，也推不回私钥。换了身份（重新生成密钥）时随之改变。
+func (h *HubIdentity) DeriveKey(label string) ([]byte, error) {
+	private, ok := h.Certificate.PrivateKey.(*ecdsa.PrivateKey)
+	if !ok {
+		return nil, errors.New("auth: hub key is not a P-256 key")
+	}
+	der, err := x509.MarshalECPrivateKey(private)
+	if err != nil {
+		return nil, fmt.Errorf("auth: derive key: %w", err)
+	}
+	mac := hmac.New(sha256.New, der)
+	mac.Write([]byte("amai derived key: " + label))
+	return mac.Sum(nil), nil
 }

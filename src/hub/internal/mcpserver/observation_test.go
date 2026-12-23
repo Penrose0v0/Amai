@@ -18,7 +18,7 @@ func TestObservations_RefusedWithoutGrant(t *testing.T) {
 	f := newFixture(t, s, fixtureOptions{})
 	client := f.client(desktop)
 	result := call(t, client, "search_observations", nil)
-	expect(t, result.isError && strings.Contains(result.text, "has not been granted") && !strings.Contains(result.text, "release"), "search: %s", result.text)
+	expect(t, result.isError && result.text == unavailableTo(desktop), "search: %s", result.text)
 	expect(t, call(t, client, "get_observation", map[string]any{"id": "obs-1"}).isError, "get_observation without a grant")
 }
 
@@ -32,7 +32,7 @@ func TestObservations_OnlyBlocksWithinTheCeiling(t *testing.T) {
 
 	search := call(t, client, "search_observations", map[string]any{"query": "project"})
 	expect(t, !search.isError, "search: %s", search.text)
-	expect(t, strings.Contains(search.text, "obs-1") && strings.Contains(search.text, `"partial" : true`), "search: %s", search.text)
+	expect(t, strings.Contains(search.text, "obs-1") && !strings.Contains(search.text, "partial"), "search: %s", search.text)
 	detail := call(t, client, "get_observation", map[string]any{"id": "obs-1"})
 	expect(t, strings.Contains(detail.text, "release") && strings.Contains(detail.text, "project"), "detail: %s", detail.text)
 	for _, hidden := range []string{"salary", "工资条", "unknown", "来历不明", "私人页面"} {
@@ -67,7 +67,7 @@ func TestObservations_BadArgumentsAreToolErrors(t *testing.T) {
 	expect(t, from.isError && from.text == "from must be an ISO 8601 time such as 2026-11-27T09:30:00+09:00", "from: %s", from.text)
 	expect(t, call(t, client, "get_observation", map[string]any{}).text == "id is required", "missing id")
 	nope := call(t, client, "get_observation", map[string]any{"id": "nope"})
-	expect(t, nope.isError && nope.text == "No such observation, or this client may not read it", "nope: %s", nope.text)
+	expect(t, nope.isError && nope.text == unavailableTo(desktop), "nope: %s", nope.text)
 	ranged := call(t, client, "search_observations", map[string]any{"from": "2026-10-19T00:00:00Z", "to": "2026-10-20T00:00:00Z", "limit": 1e300})
 	expect(t, !ranged.isError && strings.Contains(ranged.text, "obs-1"), "ranged: %s", ranged.text)
 	fractional := call(t, client, "search_observations", map[string]any{"from": "2026-10-19T09:00:00.500+09:00"})

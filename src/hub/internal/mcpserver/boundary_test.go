@@ -17,7 +17,8 @@ import (
 // 全部经真实的 HTTP MCP 读取；内容用不会互相包含的标记词，泄露与误拦都看得出来。
 //
 // 名称带 CurrentSemantics 的测试记录的是现在的行为，不表示它一定是想要的产品策略：
-// 这些语义在文档里没有写明（见 docs/benchmark.md §7.9 与 docs/permission-semantics-plan.md），策略改变时连同测试一起改。
+// ADR-0024 已经决定改变其中几条，尚未实施（docs/permission-semantics-plan.md §7），实施时连同测试一起改。
+// 权限限制的提示与不可区分见 disclosure_test.go。
 
 var allTools = []string{"search_memory", "get_timeline", "get_memory", "search_observations", "get_observation", "get_evidence"}
 
@@ -365,7 +366,7 @@ func TestBoundary_HiddenByLevelAndMissingLookTheSame(t *testing.T) {
 	expect(t, hidden.isError && hidden == absent, "observation: hidden %q, missing %q", hidden.text, absent.text)
 }
 
-// —— 以下记录文档没有写明的语义 ——
+// —— 以下记录现在的行为；ADR-0024 的后续阶段会改变它们 ——
 
 // 类别授权只管长期记忆：同一件健康信息出现在活动记录或屏幕历史里时，按那两个范围自己的授权与等级判断。
 func TestBoundary_CurrentSemantics_CategoryGrantDoesNotFollowTheContent(t *testing.T) {
@@ -401,57 +402,4 @@ func TestBoundary_CurrentSemantics_OCRAndAXCopiesHaveTheirOwnLevels(t *testing.T
 	detail := call(t, client, "get_observation", map[string]any{"id": "obs-1"}).text
 	expect(t, strings.Contains(detail, "release moves to friday"), "the L1 copy: %s", detail)
 	expect(t, !readable(t, client, "memwordx"), "the memory follows the L2 copy")
-}
-
-// 有内容被扣下时，屏幕历史用 partial 告诉客户端（工具说明里写了）；记忆、时间线与证据没有对应的标记。
-func TestBoundary_CurrentSemantics_OnlyScreenHistorySaysContentWasWithheld(t *testing.T) {
-	s := openTestStore(t)
-	l1, l2 := domain.Level(domain.Personal), domain.Level(domain.Sensitive)
-	writeObservation(t, s, "obs-1", 0, l1, []store.BlockWrite{block("openwordx", l1), block("closedwordx", l2)}, nil)
-	writeMemory(t, s, "work", "openwordx", fixed(domain.Personal))
-	writeMemory(t, s, "work", "closedwordx", fixed(domain.Sensitive))
-	writeActivity(t, s, 0, "Entry", "closedwordx", fixed(domain.Sensitive))
-	f := newFixture(t, s, fixtureOptions{})
-	for _, scope := range []domain.AccessScope{domain.ScopeMemory("work"), domain.ScopeActivity, domain.ScopeObservation} {
-		f.grant("agent", scope, domain.Personal)
-	}
-	client := f.client("agent")
-	detail := call(t, client, "get_observation", map[string]any{"id": "obs-1"}).text
-	expect(t, strings.Contains(detail, `"partial" : true`), "partial: %s", detail)
-	for name, args := range map[string]map[string]any{"get_memory": {"category": "work"}, "get_timeline": {"date": testDay}} {
-		text := call(t, client, name, args).text
-		expectAbsent(t, name, text, "closedwordx", "partial", "withheld")
-	}
-}
-
-// get_memory 的参数说明没有列出 social，但处理时接受它；是否可读仍由授权决定。
-func TestBoundary_CurrentSemantics_SocialIsAcceptedButNotAdvertised(t *testing.T) {
-	s := openTestStore(t)
-	writeMemory(t, s, "social", "socialwordx", fixed(domain.Personal))
-	for _, tool := range mcpTools() {
-		if tool.Name == "get_memory" {
-			expect(t, !strings.Contains(jsonString(tool.InputSchema), "social"), "social is advertised now")
-		}
-	}
-	f := newFixture(t, s, fixtureOptions{})
-	client := f.client("agent")
-	expect(t, call(t, client, "get_memory", map[string]any{"category": "social"}).isError, "social without a grant")
-	f.grant("agent", domain.ScopeMemory("social"), domain.Personal)
-	read := call(t, client, "get_memory", map[string]any{"category": "social"})
-	expect(t, strings.Contains(read.text, "socialwordx"), "social with a grant: %s", read.text)
-}
-
-// 记忆属于没有授权的类别时，get_evidence 回答"没有授权"而不是"没有这一项"：知道 id 的客户端能分辨出它存在。
-// 内容、类别名与等级都不出现；id 是随机的 UUID，正常接口不会把它交给这个客户端。
-func TestBoundary_CurrentSemantics_UngrantedCategoryIsDistinguishableFromMissing(t *testing.T) {
-	s := openTestStore(t)
-	memory := writeMemory(t, s, "health", "hiddenwordx", fixed(domain.Shareable))
-	f := newFixture(t, s, fixtureOptions{})
-	f.grant("agent", domain.ScopeMemory("work"), domain.Sensitive)
-	client := f.client("agent")
-	hidden := call(t, client, "get_evidence", map[string]any{"kind": "memory", "id": memory})
-	absent := call(t, client, "get_evidence", map[string]any{"kind": "memory", "id": missingID})
-	expect(t, hidden.isError && strings.Contains(hidden.text, "has not been granted"), "ungranted: %q", hidden.text)
-	expect(t, absent.isError && strings.Contains(absent.text, "No such item"), "missing: %q", absent.text)
-	expectAbsent(t, "refusal", hidden.text, "hiddenwordx", "health")
 }

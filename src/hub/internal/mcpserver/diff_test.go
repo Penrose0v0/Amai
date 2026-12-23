@@ -7,6 +7,9 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"regexp"
+	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -25,6 +28,9 @@ import (
 //     在每份数据库的副本上按客户端执行全部调用，结果写进 testdata/swift-mcp-golden.jsonl；数据库压缩存进 testdata。
 //
 // 比较（TestDifferential_MatchesSwift）：在同样的数据库上以同样的客户端执行同样的调用，Location 为 Asia/Tokyo、不分类。
+//
+// 参照不改写。ADR-0024 有意改变的三处（统一的拒绝说明、access 代替 partial、不透明的内容块标识）由 currentNotices
+// 换算到参照上，其余内容仍逐字节比较。
 
 type diffCall struct {
 	Client string         `json:"client"`
@@ -196,7 +202,9 @@ func TestDifferential_MatchesSwift(t *testing.T) {
 		var golden diffGolden
 		noError(t, json.Unmarshal(scanner.Bytes(), &golden))
 		total++
-		result := resultText(server(golden.Fixture).call(ctxBg, domain.External("mcp:"+golden.Client), golden.Name, golden.Args))
+		srv, principal := server(golden.Fixture), domain.External("mcp:"+golden.Client)
+		result := resultText(srv.call(ctxBg, principal, golden.Name, golden.Args))
+		golden.Text = currentNotices(t, srv, principal, golden)
 		if result.isError != golden.IsError || result.text != golden.Text {
 			mismatched++
 			t.Errorf("%s %s %s %s:\n go (error %v):\n%s\n swift (error %v):\n%s", golden.Fixture, golden.Client, golden.Name, golden.Args,
@@ -208,4 +216,35 @@ func TestDifferential_MatchesSwift(t *testing.T) {
 		t.Fatalf("only %d golden calls", total)
 	}
 	t.Logf("%d calls compared with Swift amai-mcp, %d mismatched", total, mismatched)
+}
+
+var (
+	goldenNotGranted = regexp.MustCompile(`^This MCP client \(external:mcp:[^)]*\) has not been granted access to this part of Amai's data\. The user can grant it in Amai's settings\.$`)
+	goldenPartial    = regexp.MustCompile(`\n *"partial" : (?:true|false),|,\n *"partial" : (?:true|false)`)
+	goldenBlock      = regexp.MustCompile(`(?m)^( *)"id" : ([0-9]+),$`)
+)
+
+// currentNotices 把 Swift 的一条返回换算成 ADR-0024 之后的写法。
+func currentNotices(t *testing.T, srv *Server, principal domain.Principal, golden diffGolden) string {
+	t.Helper()
+	text := golden.Text
+	if golden.IsError {
+		if goldenNotGranted.MatchString(text) || text == "No such observation, or this client may not read it" ||
+			text == "No such item, or this client may not read it" {
+			return messageUnavailable(principal)
+		}
+		return text
+	}
+	text = goldenPartial.ReplaceAllString(text, "")
+	text = goldenBlock.ReplaceAllStringFunc(text, func(line string) string {
+		parts := goldenBlock.FindStringSubmatch(line)
+		id, err := strconv.ParseInt(parts[2], 10, 64)
+		noError(t, err)
+		return parts[1] + `"id" : "` + srv.blockIdentifier(principal, id) + `",`
+	})
+	// access 按字母序排在每一种结果的第一个键。
+	access, err := srv.access(ctxBg, principal)
+	noError(t, err)
+	field := strings.TrimSuffix(strings.TrimPrefix(encodeSwiftJSON(object{"access": access}), "{\n"), "\n}")
+	return "{\n" + field + ",\n" + strings.TrimPrefix(text, "{\n")
 }

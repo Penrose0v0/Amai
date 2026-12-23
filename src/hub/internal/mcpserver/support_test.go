@@ -393,3 +393,6 @@ func jsonString(v any) string {
 	data, _ := json.Marshal(v)
 	return string(data)
 }
+
+// unavailableTo 是这个客户端读不到时得到的那一句话。
+func unavailableTo(client string) string { return messageUnavailable(domain.External("mcp:" + client)) }
