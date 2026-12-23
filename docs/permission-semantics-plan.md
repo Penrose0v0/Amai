@@ -1,6 +1,6 @@
 # 权限语义：类别覆盖三层、同一信息取最高等级、统一的限制提示
 
-> 状态：**已确认**（2026-12-23，决定见 [ADR-0024](decisions/0024-permission-semantics.md)）。第 1、2 阶段已实现，没有部署；第 3 阶段停在分类准确率的验证，见 [permission-categories-design.md](permission-categories-design.md) §8.1。
+> 状态：**已确认**（2026-12-23，决定见 [ADR-0024](decisions/0024-permission-semantics.md)）。三个阶段都已实现，没有部署；第 3 阶段的设计与结果见 [permission-categories-design.md](permission-categories-design.md)。
 > 不涉及检索算法。§2 描述的是实施之前的状态。背景与现状的测试见 [benchmark.md](benchmark.md) §7.9。
 
 ## 1. 用户的决定（2026-12-23）

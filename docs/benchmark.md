@@ -179,9 +179,10 @@ eval/benchmark/
 | 数据集 | 文件 | 内容 |
 |---|---|---|
 | `access-matrix` | `datasets/privacy/access-matrix.json` | 一个窗口的 6 行文字（L0–L3、未分类各一行，另有一行形似凭据、由本地规则判为 L4）；每个等级一条活动、一条记忆；两个外部 Agent 的授权；8 个访问主体各自允许看到的类别（标准答案）。每类内容带一个唯一标记，读回时按标记判断谁看到了什么 |
+| `category-matrix` | `datasets/privacy/category-matrix.json` | 类别矩阵（2026-12-24）：等级都不超过 L1，内容分别涉及工作、健康、工作与财务、不涉及个人信息、还没有判定；4 个授权了不同类别的外部 Agent、内置助手、用户本人与引擎。与访问矩阵同一套代码，定义也在 `EmbeddedPrivacyDatasets.swift` |
 | `e11-privacy-dev` | `datasets/privacy/e11-privacy-dev.json` | E11 隐私分类开发集：60 个窗口的虚构内容，每个内容块、应用名、标题的金标准等级与理由代码。测试集的 9 个窗口（金标准来自用户盲标）不在其中 |
 
-这两个数据集原来写在 Swift 代码里，结果里的 `sha256` 是空串，改了数据集 `compare` 察觉不到。2026-12-15 起它们是文件，摘要写进结果。访问矩阵原来的 Swift 定义留作对照（`src/node/macos/Tests/AmaiBenchmarkTests/EmbeddedPrivacyDatasets.swift`），`PrivacyDatasetTests` 断言从文件加载的内容与它逐值相等、文件就是定义的规范编码；有意改动之后重新导出：`AMAI_BENCH_RECORD_PRIVACY_DATASETS=1 scripts/test.sh swift PrivacyDataset`。E11 的 Swift 定义（`AmaiPrivacyEval.PrivacyClassDataset`）2026-12-20 随 Swift 后端删除，JSON 文件现在是唯一的定义：测试只核对它能加载、是规范写法、窗口数与标题不变（重新导出不覆盖它）。
+访问矩阵与 E11 原来写在 Swift 代码里，结果里的 `sha256` 是空串，改了数据集 `compare` 察觉不到。2026-12-15 起它们是文件，摘要写进结果。访问矩阵原来的 Swift 定义留作对照（`src/node/macos/Tests/AmaiBenchmarkTests/EmbeddedPrivacyDatasets.swift`），`PrivacyDatasetTests` 断言从文件加载的内容与它逐值相等、文件就是定义的规范编码；有意改动之后重新导出：`AMAI_BENCH_RECORD_PRIVACY_DATASETS=1 scripts/test.sh swift PrivacyDataset`。E11 的 Swift 定义（`AmaiPrivacyEval.PrivacyClassDataset`）2026-12-20 随 Swift 后端删除，JSON 文件现在是唯一的定义：测试只核对它能加载、是规范写法、窗口数与标题不变（重新导出不覆盖它）。
 
 ### 4.5 Agent QA 的场景（2026-12-23）
 
@@ -744,9 +745,9 @@ Host 驱动下第 2、3 次比第 1 次高 30–38 MB；另外压力实验期间
 | 探测 | 在已授权的范围里，等级不够与不存在的回答逐字相同 | 符合 |
 | 不可区分（`disclosure_test.go`，ADR-0024） | 隐藏的记忆、活动、笔记、感知数据写入前后，六个工具的返回逐字节相同；同一条里隐藏的块不留缺口；提示在六个工具里一致 | 符合 |
 
-**权限语义。** 2026-12-23 发现的几点，当时文档没有写明应该怎样。第 2–5 点已由 ADR-0024 的第 1、2 阶段改掉；第 1 点仍是现在的行为（名称带 `CurrentSemantics` 的测试），在第 3 阶段实施：
+**权限语义。** 2026-12-23 发现的几点，当时文档没有写明应该怎样。已由 ADR-0024 的三个阶段全部改掉：
 
-1. **类别授权不跟随内容。** 没有授权 health 时，长期记忆里的体检读不到，但活动记录与屏幕历史里的同一件事只要是 L1 就读得到。授权界面上关掉"健康"的用户可能以为健康信息整体不可读。
+1. （已改，2026-12-24，`TestBoundary_CategoryGrantFollowsTheContent`）**类别授权不跟随内容。** 没有授权 health 时，长期记忆里的体检读不到，但活动记录与屏幕历史里的同一件事只要是 L1 就读得到。授权界面上关掉"健康"的用户可能以为健康信息整体不可读。
 2. （已改）**同一句话的两份内容可以有不同等级。** OCR 与辅助功能读到的同一条消息各自分类；低的那份可读，引用整条感知数据的记忆却按高的那份隐藏。结果是整理过的记忆读不到，原文读得到。
 3. （已改）**"有内容被扣下"只有屏幕历史会说**（`partial`）。`get_memory`、`get_timeline`、`get_evidence` 不提示，Agent 可能把不完整的结果当成完整的（没有单独测过）。反过来，`partial` 本身也透露了"这里有更敏感的内容"。
 4. （已改）**未授权类别里的记忆可以与"不存在"区分**：`get_evidence` 对它回答"没有授权"，对不存在的 id 回答"没有这一项"。要先知道随机的 UUID，正常接口不会给出，风险很低。
@@ -786,10 +787,19 @@ ADR-0024 的第 1、2 阶段改了分类的输入（长内容分段、同一信�
 
 ### 7.11 类别判定的真实模型验证（2026-12-24）
 
-ADR-0024 决定一需要分类器判断每个条目涉及哪些类别。两种做法（与等级同一次调用、单独一次调用）都**没有达到**"明确的健康、财务、社交用例 0 漏标"的门槛，类别判定没有接入生产。数字、门槛与局限见 [permission-categories-design.md](permission-categories-design.md) §8.1。
+ADR-0024 决定一需要分类器判断每个条目涉及哪些类别。门槛是"明确的健康、财务、社交用例 0 漏标，总体漏标 ≤ 5%"。与等级同一次调用、单独一次调用两种做法都没有达到；
+**两种问法各调用一次、取并集**在开发集与两套新写的数据上都达到了（漏标 0/675、0/477、0/486），接入了生产。数字与局限见 [permission-categories-design.md](permission-categories-design.md) §8.1、§8.2。
+
+- 它是单独的真实模型验证，不是 `amai-bench` 的指标：换记忆模型、改类别的定义或提示词时重跑。
 
 - 标注：`datasets/privacy/e11-topics.json`（E11 的条目）与 `topics-boundary.json`（58 个边界用例，[待复核的清单](../eval/benchmark/datasets/privacy/topics-boundary.md)）。
-- 重跑（会把合成数据发给 Anthropic）：在 `src/hub` 下 `AMAI_LIVE_CLASSIFIER=sonnet AMAI_LIVE_REPEAT=3 AMAI_LIVE_OUT=<文件> go test ./internal/privacy -run TestLiveTopics -v`；`AMAI_LIVE_MODES=topics` 只跑单独一次调用的做法。
+- 重跑（会把合成数据发给 Anthropic）：在 `src/hub` 下 `AMAI_LIVE_CLASSIFIER=sonnet AMAI_LIVE_REPEAT=3 AMAI_LIVE_OUT=<文件> go test ./internal/privacy -run TestLiveTopics -v`；`AMAI_LIVE_MODES` 选做法（`topics`、`checklist`），`AMAI_LIVE_WINDOWS=4` 把 4 个窗口合成一批。并集用 `eval/benchmark/tools/topics_votes.py <dev|holdout-a|holdout-b> topics+checklist <结果…>` 计分。
+
+**评测装置随之改动（2026-12-24）。** 类别没有判定的活动与屏幕内容，只开放部分类别的主体读不到，所以隔离的 Hub 要像产品一样按需判定：
+
+- 助手问答接上了与记忆生成同一个记忆模型的按需分类；外部 Agent 的 Hub 在设置里配上同一个记忆模型（记忆生成的开关关着，问答期间不会改动记忆）。以前两处都没有配，因为等级在记忆生成时已经定好。
+- 外部 Agent 的"事实读不读得到"在作答之后核对，先为这个主体把相关内容判完：否则没被问到的内容会被算成授权范围外。
+- 访问矩阵（§4.4）的内容按 work 摆放，数据集不变；另加**类别矩阵**（`datasets/privacy/category-matrix.json`：5 种类别组合 × 7 个主体，161 个组合），同样是硬性条件，指标是 `unauthorized_access` 的变体"类别"。
 
 ## 8. 运行
 

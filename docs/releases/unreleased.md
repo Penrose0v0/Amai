@@ -14,8 +14,14 @@ Amai's storage and memory engine now run in a separate background service, Amai 
 - **Optional embedding service for search.** The assistant and external agents can use an embedding service (any OpenAI-compatible `/v1/embeddings` endpoint) for better search. You can skip it in onboarding; without it, search uses keywords only. When you change the embedding model, the search index is rebuilt automatically.
 - **One search for the assistant and external agents.** `search_memory` for MCP clients now uses the same search as the built-in assistant, and results are ordered by relevance instead of alternating between memories and activities.
 
+- **Category access now covers everything.** The memory categories you open to the assistant or an external agent (Health, Finance, Social…) now also limit activities and screen history: something about your health stays closed unless Health is open, even if screen history is open. When an activity mixes categories and can be split by sentence, only the open sentences are returned. You can see and change the categories of an activity in its details.
+- **Stricter privacy levels.** The same sentence read by text recognition and by accessibility now gets the higher of the two levels, long text is judged in full instead of by its beginning, and tool results no longer hint at whether something was left out.
+- **Source dates for external agents.** Memories returned to MCP clients now list the dates of their key evidence, as the tool description always said.
+
 ### Upgrading from 0.3.x
 
+- **External agents may see less.** Nothing is opened automatically. An agent that only had access to screen history can now read only content without personal information until you also open the categories it needs (Settings → Privacy). Categories are determined by your memory model the first time an agent reads the content, which adds a few seconds; without a usable model, undetermined content is visible only to agents with every category open.
+- The first launch also upgrades the database. With a large screen history this takes about a minute, and the app shows the progress.
 - On the first launch the Hub takes over your database: it makes a backup (in `~/Library/Application Support/Amai/store-adoption-backups`), rehearses the takeover on a copy, then checks the result. With a large screen history this can take a few minutes.
 - **If you used the local model** for memory generation or the assistant, that choice now reads as "not set". Amai keeps recording your screen; choose another model in Settings (or add your own model service) to resume memory generation and use the assistant. The downloaded model files are not deleted; they stay in the Hugging Face cache (`~/.cache/huggingface`) until you remove them.
 - External agents keep working: the `amai-mcp` path in their configuration does not change, and clients you had granted access to get a connection token automatically.
