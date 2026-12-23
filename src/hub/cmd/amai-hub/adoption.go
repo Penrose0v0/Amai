@@ -104,13 +104,7 @@ func runAdoption(args []string, stdout, stderr io.Writer, getenv func(string) st
 		if asJSON {
 			emit(map[string]string{"error": err.Error()})
 		}
-		if errors.Is(err, adopt.ErrInUse) {
-			return exitLockHeld
-		}
-		if errors.Is(err, adopt.ErrLegacyData) {
-			return exitLegacyData
-		}
-		return 1
+		return adoptionExitCode(err)
 	}
 
 	switch sub {
@@ -119,7 +113,7 @@ func runAdoption(args []string, stdout, stderr io.Writer, getenv func(string) st
 		if err != nil {
 			if asJSON {
 				emit(map[string]any{"error": err.Error(), "report": report})
-				return 1
+				return adoptionExitCode(err)
 			}
 			return fail(err)
 		}
@@ -251,5 +245,17 @@ func runAdoption(args []string, stdout, stderr io.Writer, getenv func(string) st
 	default:
 		fmt.Fprintf(stderr, "amai-hub adoption: 不认识的子命令 %q\n\n%s", sub, adoptionUsage)
 		return 2
+	}
+}
+
+// adoptionExitCode 是接管失败时的退出码。App 带 --json 调用、按它区分原因（HubSupervisor.runAdoption），所以两种输出方式的退出码必须相同。
+func adoptionExitCode(err error) int {
+	switch {
+	case errors.Is(err, adopt.ErrInUse):
+		return exitLockHeld
+	case errors.Is(err, adopt.ErrLegacyData):
+		return exitLegacyData
+	default:
+		return 1
 	}
 }

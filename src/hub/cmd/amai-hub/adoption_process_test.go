@@ -158,3 +158,35 @@ func TestProductionBinaryHasNoFaultInjection(t *testing.T) {
 		t.Fatal("the fault-injection build does not say so; the check above proves nothing")
 	}
 }
+
+// App 带 --json 调用接管，按退出码区分原因（HubSupervisor.runAdoption）：两种输出方式的退出码相同。
+func TestProcess_AdoptionExitCodesDoNotDependOnTheOutputFormat(t *testing.T) {
+	if testing.Short() {
+		t.Skip("builds a binary")
+	}
+	env := newProcessEnv(t)
+	root := t.TempDir()
+	memory := filepath.Join(root, "memory")
+	if err := os.MkdirAll(memory, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(memory, "work.md"), []byte("# 工作\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, format := range [][]string{nil, {"--json"}} {
+		out, errOut, code := env.cli(t, append([]string{"adoption", "run", "--swift-root", root, "--memory-dir", memory}, format...)...)
+		if code != exitLegacyData {
+			t.Fatalf("legacy data %v: exit %d\n%s\n%s", format, code, out, errOut)
+		}
+	}
+	// 另一个 Hub 正在运行。
+	running := newProcessEnv(t)
+	hub := running.start(t)
+	defer hub.stop()
+	for _, format := range [][]string{nil, {"--json"}} {
+		out, errOut, code := running.cli(t, append([]string{"adoption", "run", "--swift-root", t.TempDir()}, format...)...)
+		if code != exitLockHeld {
+			t.Fatalf("in use %v: exit %d\n%s\n%s", format, code, out, errOut)
+		}
+	}
+}
