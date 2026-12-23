@@ -17,7 +17,7 @@ import (
 // 全部经真实的 HTTP MCP 读取；内容用不会互相包含的标记词，泄露与误拦都看得出来。
 //
 // 名称带 CurrentSemantics 的测试记录的是现在的行为，不表示它一定是想要的产品策略：
-// 这些语义在文档里没有写明（见 docs/benchmark.md §7.9"权限语义：待确认"），策略改变时连同测试一起改。
+// 这些语义在文档里没有写明（见 docs/benchmark.md §7.9 与 docs/permission-semantics-plan.md），策略改变时连同测试一起改。
 
 var allTools = []string{"search_memory", "get_timeline", "get_memory", "search_observations", "get_observation", "get_evidence"}
 
