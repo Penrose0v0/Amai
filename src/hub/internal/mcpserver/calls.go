@@ -447,6 +447,7 @@ func (s *Server) searchRecall(ctx context.Context, principal domain.Principal, s
 		return nil, err
 	}
 	results := []object{}
+	var memories []object
 	for _, hit := range hits {
 		switch hit.Kind {
 		case assistant.HitMemory:
@@ -459,6 +460,7 @@ func (s *Server) searchRecall(ctx context.Context, principal domain.Principal, s
 			}
 			putLevel(result, "privacy_level", hit.PrivacyLevel)
 			results = append(results, result)
+			memories = append(memories, result)
 		case assistant.HitActivity:
 			activity, err := s.store.Activity(ctx, principal, hit.ID)
 			if err != nil || activity == nil {
@@ -471,6 +473,9 @@ func (s *Server) searchRecall(ctx context.Context, principal domain.Principal, s
 			putLevel(result, "privacy_level", activity.PrivacyLevel)
 			results = append(results, result)
 		}
+	}
+	if err := s.addEvidenceDays(ctx, principal, memories, true); err != nil {
+		return nil, err
 	}
 	return results, nil
 }
@@ -496,6 +501,9 @@ func (s *Server) searchKeywords(ctx context.Context, principal domain.Principal,
 			}
 			putLevel(result, "privacy_level", memory.PrivacyLevel)
 			memories = append(memories, result)
+		}
+		if err := s.addEvidenceDays(ctx, principal, memories, true); err != nil {
+			return nil, err
 		}
 	case !errors.Is(err, domain.ErrAccessDenied):
 		return nil, err
@@ -593,6 +601,7 @@ func (s *Server) categoryMemory(ctx context.Context, principal domain.Principal,
 		entries []object
 	}
 	var sections []*section
+	var entries []object
 	for _, memory := range memories {
 		name := deref(memory.Section)
 		entry := object{"id": memory.ID, "text": memory.Text, "sources": nonNil(memory.SourceDays), "attributes": nonNilMap(memory.Attributes)}
@@ -602,6 +611,10 @@ func (s *Server) categoryMemory(ctx context.Context, principal domain.Principal,
 			index = len(sections) - 1
 		}
 		sections[index].entries = append(sections[index].entries, entry)
+		entries = append(entries, entry)
+	}
+	if err := s.addEvidenceDays(ctx, principal, entries, false); err != nil {
+		return nil, err
 	}
 	topics := []string{}
 	for _, section := range sections {
