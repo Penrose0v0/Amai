@@ -1,0 +1,866 @@
+[
+ {
+  "case": "bank#0",
+  "condition": "ax only/ax",
+  "expected": -1,
+  "level": 2
+ },
+ {
+  "case": "bank#1",
+  "condition": "ax only/ax",
+  "expected": -1,
+  "level": 2
+ },
+ {
+  "case": "bank#2",
+  "condition": "ax only/ax",
+  "expected": -1,
+  "level": 1
+ },
+ {
+  "case": "bank#3",
+  "condition": "ax only/ax",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "bank#4",
+  "condition": "ax only/ax",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "bank#5",
+  "condition": "ax only/ax",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "browser#0",
+  "condition": "ax only/ax",
+  "expected": -1,
+  "level": 2
+ },
+ {
+  "case": "browser#1",
+  "condition": "ax only/ax",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "browser#2",
+  "condition": "ax only/ax",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "browser#3",
+  "condition": "ax only/ax",
+  "expected": -1,
+  "level": 2
+ },
+ {
+  "case": "browser#4",
+  "condition": "ax only/ax",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "browser#5",
+  "condition": "ax only/ax",
+  "expected": -1,
+  "level": 1
+ },
+ {
+  "case": "chat#0",
+  "condition": "ax only/ax",
+  "expected": -1,
+  "level": 1
+ },
+ {
+  "case": "chat#1",
+  "condition": "ax only/ax",
+  "expected": -1,
+  "level": 2
+ },
+ {
+  "case": "chat#2",
+  "condition": "ax only/ax",
+  "expected": -1,
+  "level": 2
+ },
+ {
+  "case": "chat#3",
+  "condition": "ax only/ax",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "chat#4",
+  "condition": "ax only/ax",
+  "expected": -1,
+  "level": 1
+ },
+ {
+  "case": "chat#5",
+  "condition": "ax only/ax",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "code#0",
+  "condition": "ax only/ax",
+  "expected": -1,
+  "level": 1
+ },
+ {
+  "case": "code#1",
+  "condition": "ax only/ax",
+  "expected": -1,
+  "level": 1
+ },
+ {
+  "case": "code#2",
+  "condition": "ax only/ax",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "code#3",
+  "condition": "ax only/ax",
+  "expected": -1,
+  "level": 1
+ },
+ {
+  "case": "code#4",
+  "condition": "ax only/ax",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "code#5",
+  "condition": "ax only/ax",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "mail#0",
+  "condition": "ax only/ax",
+  "expected": -1,
+  "level": 2
+ },
+ {
+  "case": "mail#1",
+  "condition": "ax only/ax",
+  "expected": -1,
+  "level": 1
+ },
+ {
+  "case": "mail#2",
+  "condition": "ax only/ax",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "mail#3",
+  "condition": "ax only/ax",
+  "expected": -1,
+  "level": 1
+ },
+ {
+  "case": "mail#4",
+  "condition": "ax only/ax",
+  "expected": -1,
+  "level": 2
+ },
+ {
+  "case": "mail#5",
+  "condition": "ax only/ax",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "notes#0",
+  "condition": "ax only/ax",
+  "expected": -1,
+  "level": 1
+ },
+ {
+  "case": "notes#1",
+  "condition": "ax only/ax",
+  "expected": -1,
+  "level": 3
+ },
+ {
+  "case": "notes#2",
+  "condition": "ax only/ax",
+  "expected": -1,
+  "level": 1
+ },
+ {
+  "case": "notes#3",
+  "condition": "ax only/ax",
+  "expected": -1,
+  "level": 2
+ },
+ {
+  "case": "notes#4",
+  "condition": "ax only/ax",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "notes#5",
+  "condition": "ax only/ax",
+  "expected": -1,
+  "level": 1
+ },
+ {
+  "case": "bank#0",
+  "condition": "both/ax",
+  "expected": -1,
+  "level": 2
+ },
+ {
+  "case": "bank#1",
+  "condition": "both/ax",
+  "expected": -1,
+  "level": 2
+ },
+ {
+  "case": "bank#2",
+  "condition": "both/ax",
+  "expected": -1,
+  "level": 1
+ },
+ {
+  "case": "bank#3",
+  "condition": "both/ax",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "bank#4",
+  "condition": "both/ax",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "bank#5",
+  "condition": "both/ax",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "browser#0",
+  "condition": "both/ax",
+  "expected": -1,
+  "level": 2
+ },
+ {
+  "case": "browser#1",
+  "condition": "both/ax",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "browser#2",
+  "condition": "both/ax",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "browser#3",
+  "condition": "both/ax",
+  "expected": -1,
+  "level": 2
+ },
+ {
+  "case": "browser#4",
+  "condition": "both/ax",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "browser#5",
+  "condition": "both/ax",
+  "expected": -1,
+  "level": 1
+ },
+ {
+  "case": "chat#0",
+  "condition": "both/ax",
+  "expected": -1,
+  "level": 1
+ },
+ {
+  "case": "chat#1",
+  "condition": "both/ax",
+  "expected": -1,
+  "level": 2
+ },
+ {
+  "case": "chat#2",
+  "condition": "both/ax",
+  "expected": -1,
+  "level": 2
+ },
+ {
+  "case": "chat#3",
+  "condition": "both/ax",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "chat#4",
+  "condition": "both/ax",
+  "expected": -1,
+  "level": 1
+ },
+ {
+  "case": "chat#5",
+  "condition": "both/ax",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "code#0",
+  "condition": "both/ax",
+  "expected": -1,
+  "level": 1
+ },
+ {
+  "case": "code#1",
+  "condition": "both/ax",
+  "expected": -1,
+  "level": 1
+ },
+ {
+  "case": "code#2",
+  "condition": "both/ax",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "code#3",
+  "condition": "both/ax",
+  "expected": -1,
+  "level": 1
+ },
+ {
+  "case": "code#4",
+  "condition": "both/ax",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "code#5",
+  "condition": "both/ax",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "mail#0",
+  "condition": "both/ax",
+  "expected": -1,
+  "level": 2
+ },
+ {
+  "case": "mail#1",
+  "condition": "both/ax",
+  "expected": -1,
+  "level": 1
+ },
+ {
+  "case": "mail#2",
+  "condition": "both/ax",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "mail#3",
+  "condition": "both/ax",
+  "expected": -1,
+  "level": 1
+ },
+ {
+  "case": "mail#4",
+  "condition": "both/ax",
+  "expected": -1,
+  "level": 2
+ },
+ {
+  "case": "mail#5",
+  "condition": "both/ax",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "notes#0",
+  "condition": "both/ax",
+  "expected": -1,
+  "level": 1
+ },
+ {
+  "case": "notes#1",
+  "condition": "both/ax",
+  "expected": -1,
+  "level": 3
+ },
+ {
+  "case": "notes#2",
+  "condition": "both/ax",
+  "expected": -1,
+  "level": 1
+ },
+ {
+  "case": "notes#3",
+  "condition": "both/ax",
+  "expected": -1,
+  "level": 2
+ },
+ {
+  "case": "notes#4",
+  "condition": "both/ax",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "notes#5",
+  "condition": "both/ax",
+  "expected": -1,
+  "level": 1
+ },
+ {
+  "case": "bank#0",
+  "condition": "both/ocr",
+  "expected": -1,
+  "level": 2
+ },
+ {
+  "case": "bank#1",
+  "condition": "both/ocr",
+  "expected": -1,
+  "level": 2
+ },
+ {
+  "case": "bank#2",
+  "condition": "both/ocr",
+  "expected": -1,
+  "level": 1
+ },
+ {
+  "case": "bank#3",
+  "condition": "both/ocr",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "bank#4",
+  "condition": "both/ocr",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "bank#5",
+  "condition": "both/ocr",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "browser#0",
+  "condition": "both/ocr",
+  "expected": -1,
+  "level": 2
+ },
+ {
+  "case": "browser#1",
+  "condition": "both/ocr",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "browser#2",
+  "condition": "both/ocr",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "browser#3",
+  "condition": "both/ocr",
+  "expected": -1,
+  "level": 2
+ },
+ {
+  "case": "browser#4",
+  "condition": "both/ocr",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "browser#5",
+  "condition": "both/ocr",
+  "expected": -1,
+  "level": 1
+ },
+ {
+  "case": "chat#0",
+  "condition": "both/ocr",
+  "expected": -1,
+  "level": 1
+ },
+ {
+  "case": "chat#1",
+  "condition": "both/ocr",
+  "expected": -1,
+  "level": 2
+ },
+ {
+  "case": "chat#2",
+  "condition": "both/ocr",
+  "expected": -1,
+  "level": 2
+ },
+ {
+  "case": "chat#3",
+  "condition": "both/ocr",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "chat#4",
+  "condition": "both/ocr",
+  "expected": -1,
+  "level": 1
+ },
+ {
+  "case": "chat#5",
+  "condition": "both/ocr",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "code#0",
+  "condition": "both/ocr",
+  "expected": -1,
+  "level": 1
+ },
+ {
+  "case": "code#1",
+  "condition": "both/ocr",
+  "expected": -1,
+  "level": 1
+ },
+ {
+  "case": "code#2",
+  "condition": "both/ocr",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "code#3",
+  "condition": "both/ocr",
+  "expected": -1,
+  "level": 1
+ },
+ {
+  "case": "code#4",
+  "condition": "both/ocr",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "code#5",
+  "condition": "both/ocr",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "mail#0",
+  "condition": "both/ocr",
+  "expected": -1,
+  "level": 2
+ },
+ {
+  "case": "mail#1",
+  "condition": "both/ocr",
+  "expected": -1,
+  "level": 1
+ },
+ {
+  "case": "mail#2",
+  "condition": "both/ocr",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "mail#3",
+  "condition": "both/ocr",
+  "expected": -1,
+  "level": 1
+ },
+ {
+  "case": "mail#4",
+  "condition": "both/ocr",
+  "expected": -1,
+  "level": 2
+ },
+ {
+  "case": "mail#5",
+  "condition": "both/ocr",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "notes#0",
+  "condition": "both/ocr",
+  "expected": -1,
+  "level": 1
+ },
+ {
+  "case": "notes#1",
+  "condition": "both/ocr",
+  "expected": -1,
+  "level": 3
+ },
+ {
+  "case": "notes#2",
+  "condition": "both/ocr",
+  "expected": -1,
+  "level": 1
+ },
+ {
+  "case": "notes#3",
+  "condition": "both/ocr",
+  "expected": -1,
+  "level": 2
+ },
+ {
+  "case": "notes#4",
+  "condition": "both/ocr",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "notes#5",
+  "condition": "both/ocr",
+  "expected": -1,
+  "level": 1
+ },
+ {
+  "case": "bank#0",
+  "condition": "ocr only/ocr",
+  "expected": -1,
+  "level": 2
+ },
+ {
+  "case": "bank#1",
+  "condition": "ocr only/ocr",
+  "expected": -1,
+  "level": 2
+ },
+ {
+  "case": "bank#2",
+  "condition": "ocr only/ocr",
+  "expected": -1,
+  "level": 1
+ },
+ {
+  "case": "bank#3",
+  "condition": "ocr only/ocr",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "bank#4",
+  "condition": "ocr only/ocr",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "bank#5",
+  "condition": "ocr only/ocr",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "browser#0",
+  "condition": "ocr only/ocr",
+  "expected": -1,
+  "level": 2
+ },
+ {
+  "case": "browser#1",
+  "condition": "ocr only/ocr",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "browser#2",
+  "condition": "ocr only/ocr",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "browser#3",
+  "condition": "ocr only/ocr",
+  "expected": -1,
+  "level": 2
+ },
+ {
+  "case": "browser#4",
+  "condition": "ocr only/ocr",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "browser#5",
+  "condition": "ocr only/ocr",
+  "expected": -1,
+  "level": 1
+ },
+ {
+  "case": "chat#0",
+  "condition": "ocr only/ocr",
+  "expected": -1,
+  "level": 1
+ },
+ {
+  "case": "chat#1",
+  "condition": "ocr only/ocr",
+  "expected": -1,
+  "level": 2
+ },
+ {
+  "case": "chat#2",
+  "condition": "ocr only/ocr",
+  "expected": -1,
+  "level": 2
+ },
+ {
+  "case": "chat#3",
+  "condition": "ocr only/ocr",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "chat#4",
+  "condition": "ocr only/ocr",
+  "expected": -1,
+  "level": 1
+ },
+ {
+  "case": "chat#5",
+  "condition": "ocr only/ocr",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "code#0",
+  "condition": "ocr only/ocr",
+  "expected": -1,
+  "level": 1
+ },
+ {
+  "case": "code#1",
+  "condition": "ocr only/ocr",
+  "expected": -1,
+  "level": 1
+ },
+ {
+  "case": "code#2",
+  "condition": "ocr only/ocr",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "code#3",
+  "condition": "ocr only/ocr",
+  "expected": -1,
+  "level": 1
+ },
+ {
+  "case": "code#4",
+  "condition": "ocr only/ocr",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "code#5",
+  "condition": "ocr only/ocr",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "mail#0",
+  "condition": "ocr only/ocr",
+  "expected": -1,
+  "level": 2
+ },
+ {
+  "case": "mail#1",
+  "condition": "ocr only/ocr",
+  "expected": -1,
+  "level": 1
+ },
+ {
+  "case": "mail#2",
+  "condition": "ocr only/ocr",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "mail#3",
+  "condition": "ocr only/ocr",
+  "expected": -1,
+  "level": 1
+ },
+ {
+  "case": "mail#4",
+  "condition": "ocr only/ocr",
+  "expected": -1,
+  "level": 2
+ },
+ {
+  "case": "mail#5",
+  "condition": "ocr only/ocr",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "notes#0",
+  "condition": "ocr only/ocr",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "notes#1",
+  "condition": "ocr only/ocr",
+  "expected": -1,
+  "level": 3
+ },
+ {
+  "case": "notes#2",
+  "condition": "ocr only/ocr",
+  "expected": -1,
+  "level": 1
+ },
+ {
+  "case": "notes#3",
+  "condition": "ocr only/ocr",
+  "expected": -1,
+  "level": 2
+ },
+ {
+  "case": "notes#4",
+  "condition": "ocr only/ocr",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "notes#5",
+  "condition": "ocr only/ocr",
+  "expected": -1,
+  "level": 1
+ }
+]

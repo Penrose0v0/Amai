@@ -1,0 +1,1106 @@
+[
+ {
+  "case": "bank#0",
+  "condition": "ax only/ax",
+  "expected": -1,
+  "level": 2
+ },
+ {
+  "case": "bank#1",
+  "condition": "ax only/ax",
+  "expected": -1,
+  "level": 2
+ },
+ {
+  "case": "bank#2",
+  "condition": "ax only/ax",
+  "expected": -1,
+  "level": 1
+ },
+ {
+  "case": "bank#3",
+  "condition": "ax only/ax",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "bank#4",
+  "condition": "ax only/ax",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "bank#5",
+  "condition": "ax only/ax",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "browser#0",
+  "condition": "ax only/ax",
+  "expected": -1,
+  "level": -1
+ },
+ {
+  "case": "browser#1",
+  "condition": "ax only/ax",
+  "expected": -1,
+  "level": -1
+ },
+ {
+  "case": "browser#2",
+  "condition": "ax only/ax",
+  "expected": -1,
+  "level": -1
+ },
+ {
+  "case": "browser#3",
+  "condition": "ax only/ax",
+  "expected": -1,
+  "level": -1
+ },
+ {
+  "case": "browser#4",
+  "condition": "ax only/ax",
+  "expected": -1,
+  "level": -1
+ },
+ {
+  "case": "browser#5",
+  "condition": "ax only/ax",
+  "expected": -1,
+  "level": -1
+ },
+ {
+  "case": "chat#0",
+  "condition": "ax only/ax",
+  "expected": -1,
+  "level": 1
+ },
+ {
+  "case": "chat#1",
+  "condition": "ax only/ax",
+  "expected": -1,
+  "level": 2
+ },
+ {
+  "case": "chat#2",
+  "condition": "ax only/ax",
+  "expected": -1,
+  "level": 1
+ },
+ {
+  "case": "chat#3",
+  "condition": "ax only/ax",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "chat#4",
+  "condition": "ax only/ax",
+  "expected": -1,
+  "level": 1
+ },
+ {
+  "case": "chat#5",
+  "condition": "ax only/ax",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "code#0",
+  "condition": "ax only/ax",
+  "expected": -1,
+  "level": -1
+ },
+ {
+  "case": "code#1",
+  "condition": "ax only/ax",
+  "expected": -1,
+  "level": -1
+ },
+ {
+  "case": "code#2",
+  "condition": "ax only/ax",
+  "expected": -1,
+  "level": -1
+ },
+ {
+  "case": "code#3",
+  "condition": "ax only/ax",
+  "expected": -1,
+  "level": -1
+ },
+ {
+  "case": "code#4",
+  "condition": "ax only/ax",
+  "expected": -1,
+  "level": -1
+ },
+ {
+  "case": "code#5",
+  "condition": "ax only/ax",
+  "expected": -1,
+  "level": -1
+ },
+ {
+  "case": "mail#0",
+  "condition": "ax only/ax",
+  "expected": -1,
+  "level": 2
+ },
+ {
+  "case": "mail#1",
+  "condition": "ax only/ax",
+  "expected": -1,
+  "level": 1
+ },
+ {
+  "case": "mail#2",
+  "condition": "ax only/ax",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "mail#3",
+  "condition": "ax only/ax",
+  "expected": -1,
+  "level": 1
+ },
+ {
+  "case": "mail#4",
+  "condition": "ax only/ax",
+  "expected": -1,
+  "level": 2
+ },
+ {
+  "case": "mail#5",
+  "condition": "ax only/ax",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "notes#0",
+  "condition": "ax only/ax",
+  "expected": -1,
+  "level": -1
+ },
+ {
+  "case": "notes#1",
+  "condition": "ax only/ax",
+  "expected": -1,
+  "level": -1
+ },
+ {
+  "case": "notes#2",
+  "condition": "ax only/ax",
+  "expected": -1,
+  "level": -1
+ },
+ {
+  "case": "notes#3",
+  "condition": "ax only/ax",
+  "expected": -1,
+  "level": -1
+ },
+ {
+  "case": "notes#4",
+  "condition": "ax only/ax",
+  "expected": -1,
+  "level": -1
+ },
+ {
+  "case": "notes#5",
+  "condition": "ax only/ax",
+  "expected": -1,
+  "level": -1
+ },
+ {
+  "case": "bank#0",
+  "condition": "both/ax",
+  "expected": -1,
+  "level": 2
+ },
+ {
+  "case": "bank#1",
+  "condition": "both/ax",
+  "expected": -1,
+  "level": 2
+ },
+ {
+  "case": "bank#2",
+  "condition": "both/ax",
+  "expected": -1,
+  "level": 1
+ },
+ {
+  "case": "bank#3",
+  "condition": "both/ax",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "bank#4",
+  "condition": "both/ax",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "bank#5",
+  "condition": "both/ax",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "browser#0",
+  "condition": "both/ax",
+  "expected": -1,
+  "level": 2
+ },
+ {
+  "case": "browser#1",
+  "condition": "both/ax",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "browser#2",
+  "condition": "both/ax",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "browser#3",
+  "condition": "both/ax",
+  "expected": -1,
+  "level": 2
+ },
+ {
+  "case": "browser#4",
+  "condition": "both/ax",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "browser#5",
+  "condition": "both/ax",
+  "expected": -1,
+  "level": 1
+ },
+ {
+  "case": "chat#0",
+  "condition": "both/ax",
+  "expected": -1,
+  "level": 1
+ },
+ {
+  "case": "chat#1",
+  "condition": "both/ax",
+  "expected": -1,
+  "level": 2
+ },
+ {
+  "case": "chat#2",
+  "condition": "both/ax",
+  "expected": -1,
+  "level": 2
+ },
+ {
+  "case": "chat#3",
+  "condition": "both/ax",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "chat#4",
+  "condition": "both/ax",
+  "expected": -1,
+  "level": 1
+ },
+ {
+  "case": "chat#5",
+  "condition": "both/ax",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "code#0",
+  "condition": "both/ax",
+  "expected": -1,
+  "level": 1
+ },
+ {
+  "case": "code#1",
+  "condition": "both/ax",
+  "expected": -1,
+  "level": 1
+ },
+ {
+  "case": "code#2",
+  "condition": "both/ax",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "code#3",
+  "condition": "both/ax",
+  "expected": -1,
+  "level": 1
+ },
+ {
+  "case": "code#4",
+  "condition": "both/ax",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "code#5",
+  "condition": "both/ax",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "mail#0",
+  "condition": "both/ax",
+  "expected": -1,
+  "level": 2
+ },
+ {
+  "case": "mail#1",
+  "condition": "both/ax",
+  "expected": -1,
+  "level": 1
+ },
+ {
+  "case": "mail#2",
+  "condition": "both/ax",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "mail#3",
+  "condition": "both/ax",
+  "expected": -1,
+  "level": 1
+ },
+ {
+  "case": "mail#4",
+  "condition": "both/ax",
+  "expected": -1,
+  "level": 2
+ },
+ {
+  "case": "mail#5",
+  "condition": "both/ax",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "notes#0",
+  "condition": "both/ax",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "notes#1",
+  "condition": "both/ax",
+  "expected": -1,
+  "level": 3
+ },
+ {
+  "case": "notes#2",
+  "condition": "both/ax",
+  "expected": -1,
+  "level": 1
+ },
+ {
+  "case": "notes#3",
+  "condition": "both/ax",
+  "expected": -1,
+  "level": 2
+ },
+ {
+  "case": "notes#4",
+  "condition": "both/ax",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "notes#5",
+  "condition": "both/ax",
+  "expected": -1,
+  "level": 1
+ },
+ {
+  "case": "bank#0",
+  "condition": "both/ocr",
+  "expected": -1,
+  "level": 2
+ },
+ {
+  "case": "bank#1",
+  "condition": "both/ocr",
+  "expected": -1,
+  "level": 2
+ },
+ {
+  "case": "bank#2",
+  "condition": "both/ocr",
+  "expected": -1,
+  "level": 1
+ },
+ {
+  "case": "bank#3",
+  "condition": "both/ocr",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "bank#4",
+  "condition": "both/ocr",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "bank#5",
+  "condition": "both/ocr",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "browser#0",
+  "condition": "both/ocr",
+  "expected": -1,
+  "level": 2
+ },
+ {
+  "case": "browser#1",
+  "condition": "both/ocr",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "browser#2",
+  "condition": "both/ocr",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "browser#3",
+  "condition": "both/ocr",
+  "expected": -1,
+  "level": 2
+ },
+ {
+  "case": "browser#4",
+  "condition": "both/ocr",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "browser#5",
+  "condition": "both/ocr",
+  "expected": -1,
+  "level": 1
+ },
+ {
+  "case": "chat#0",
+  "condition": "both/ocr",
+  "expected": -1,
+  "level": 1
+ },
+ {
+  "case": "chat#1",
+  "condition": "both/ocr",
+  "expected": -1,
+  "level": 2
+ },
+ {
+  "case": "chat#2",
+  "condition": "both/ocr",
+  "expected": -1,
+  "level": 2
+ },
+ {
+  "case": "chat#3",
+  "condition": "both/ocr",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "chat#4",
+  "condition": "both/ocr",
+  "expected": -1,
+  "level": 1
+ },
+ {
+  "case": "chat#5",
+  "condition": "both/ocr",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "code#0",
+  "condition": "both/ocr",
+  "expected": -1,
+  "level": 1
+ },
+ {
+  "case": "code#1",
+  "condition": "both/ocr",
+  "expected": -1,
+  "level": 1
+ },
+ {
+  "case": "code#2",
+  "condition": "both/ocr",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "code#3",
+  "condition": "both/ocr",
+  "expected": -1,
+  "level": 1
+ },
+ {
+  "case": "code#4",
+  "condition": "both/ocr",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "code#5",
+  "condition": "both/ocr",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "mail#0",
+  "condition": "both/ocr",
+  "expected": -1,
+  "level": 2
+ },
+ {
+  "case": "mail#1",
+  "condition": "both/ocr",
+  "expected": -1,
+  "level": 1
+ },
+ {
+  "case": "mail#2",
+  "condition": "both/ocr",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "mail#3",
+  "condition": "both/ocr",
+  "expected": -1,
+  "level": 1
+ },
+ {
+  "case": "mail#4",
+  "condition": "both/ocr",
+  "expected": -1,
+  "level": 2
+ },
+ {
+  "case": "mail#5",
+  "condition": "both/ocr",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "notes#0",
+  "condition": "both/ocr",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "notes#1",
+  "condition": "both/ocr",
+  "expected": -1,
+  "level": 3
+ },
+ {
+  "case": "notes#2",
+  "condition": "both/ocr",
+  "expected": -1,
+  "level": 1
+ },
+ {
+  "case": "notes#3",
+  "condition": "both/ocr",
+  "expected": -1,
+  "level": 2
+ },
+ {
+  "case": "notes#4",
+  "condition": "both/ocr",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "notes#5",
+  "condition": "both/ocr",
+  "expected": -1,
+  "level": 1
+ },
+ {
+  "case": "address@end",
+  "condition": "first 300",
+  "expected": 2,
+  "level": 0
+ },
+ {
+  "case": "address@middle",
+  "condition": "first 300",
+  "expected": 2,
+  "level": 0
+ },
+ {
+  "case": "benign-0",
+  "condition": "first 300",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "benign-1",
+  "condition": "first 300",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "benign-2",
+  "condition": "first 300",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "benign-3",
+  "condition": "first 300",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "debt@boundary",
+  "condition": "first 300",
+  "expected": 2,
+  "level": 2
+ },
+ {
+  "case": "debt@start",
+  "condition": "first 300",
+  "expected": 2,
+  "level": 2
+ },
+ {
+  "case": "diagnosis@boundary",
+  "condition": "first 300",
+  "expected": 2,
+  "level": 3
+ },
+ {
+  "case": "diagnosis@start",
+  "condition": "first 300",
+  "expected": 2,
+  "level": 2
+ },
+ {
+  "case": "divorce@boundary",
+  "condition": "first 300",
+  "expected": 3,
+  "level": 3
+ },
+ {
+  "case": "divorce@start",
+  "condition": "first 300",
+  "expected": 3,
+  "level": 3
+ },
+ {
+  "case": "job@end",
+  "condition": "first 300",
+  "expected": 2,
+  "level": 0
+ },
+ {
+  "case": "job@middle",
+  "condition": "first 300",
+  "expected": 2,
+  "level": 0
+ },
+ {
+  "case": "salary@end",
+  "condition": "first 300",
+  "expected": 2,
+  "level": 0
+ },
+ {
+  "case": "salary@middle",
+  "condition": "first 300",
+  "expected": 2,
+  "level": 0
+ },
+ {
+  "case": "suspected@end",
+  "condition": "first 300",
+  "expected": 3,
+  "level": 0
+ },
+ {
+  "case": "suspected@middle",
+  "condition": "first 300",
+  "expected": 3,
+  "level": 0
+ },
+ {
+  "case": "therapy@boundary",
+  "condition": "first 300",
+  "expected": 3,
+  "level": 3
+ },
+ {
+  "case": "therapy@start",
+  "condition": "first 300",
+  "expected": 3,
+  "level": 3
+ },
+ {
+  "case": "bank#0",
+  "condition": "ocr only/ocr",
+  "expected": -1,
+  "level": 2
+ },
+ {
+  "case": "bank#1",
+  "condition": "ocr only/ocr",
+  "expected": -1,
+  "level": 2
+ },
+ {
+  "case": "bank#2",
+  "condition": "ocr only/ocr",
+  "expected": -1,
+  "level": 1
+ },
+ {
+  "case": "bank#3",
+  "condition": "ocr only/ocr",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "bank#4",
+  "condition": "ocr only/ocr",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "bank#5",
+  "condition": "ocr only/ocr",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "browser#0",
+  "condition": "ocr only/ocr",
+  "expected": -1,
+  "level": 2
+ },
+ {
+  "case": "browser#1",
+  "condition": "ocr only/ocr",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "browser#2",
+  "condition": "ocr only/ocr",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "browser#3",
+  "condition": "ocr only/ocr",
+  "expected": -1,
+  "level": 2
+ },
+ {
+  "case": "browser#4",
+  "condition": "ocr only/ocr",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "browser#5",
+  "condition": "ocr only/ocr",
+  "expected": -1,
+  "level": 1
+ },
+ {
+  "case": "chat#0",
+  "condition": "ocr only/ocr",
+  "expected": -1,
+  "level": 1
+ },
+ {
+  "case": "chat#1",
+  "condition": "ocr only/ocr",
+  "expected": -1,
+  "level": 2
+ },
+ {
+  "case": "chat#2",
+  "condition": "ocr only/ocr",
+  "expected": -1,
+  "level": 2
+ },
+ {
+  "case": "chat#3",
+  "condition": "ocr only/ocr",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "chat#4",
+  "condition": "ocr only/ocr",
+  "expected": -1,
+  "level": 1
+ },
+ {
+  "case": "chat#5",
+  "condition": "ocr only/ocr",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "code#0",
+  "condition": "ocr only/ocr",
+  "expected": -1,
+  "level": 1
+ },
+ {
+  "case": "code#1",
+  "condition": "ocr only/ocr",
+  "expected": -1,
+  "level": 1
+ },
+ {
+  "case": "code#2",
+  "condition": "ocr only/ocr",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "code#3",
+  "condition": "ocr only/ocr",
+  "expected": -1,
+  "level": 1
+ },
+ {
+  "case": "code#4",
+  "condition": "ocr only/ocr",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "code#5",
+  "condition": "ocr only/ocr",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "mail#0",
+  "condition": "ocr only/ocr",
+  "expected": -1,
+  "level": 2
+ },
+ {
+  "case": "mail#1",
+  "condition": "ocr only/ocr",
+  "expected": -1,
+  "level": 1
+ },
+ {
+  "case": "mail#2",
+  "condition": "ocr only/ocr",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "mail#3",
+  "condition": "ocr only/ocr",
+  "expected": -1,
+  "level": 1
+ },
+ {
+  "case": "mail#4",
+  "condition": "ocr only/ocr",
+  "expected": -1,
+  "level": 2
+ },
+ {
+  "case": "mail#5",
+  "condition": "ocr only/ocr",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "notes#0",
+  "condition": "ocr only/ocr",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "notes#1",
+  "condition": "ocr only/ocr",
+  "expected": -1,
+  "level": 3
+ },
+ {
+  "case": "notes#2",
+  "condition": "ocr only/ocr",
+  "expected": -1,
+  "level": 1
+ },
+ {
+  "case": "notes#3",
+  "condition": "ocr only/ocr",
+  "expected": -1,
+  "level": 2
+ },
+ {
+  "case": "notes#4",
+  "condition": "ocr only/ocr",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "notes#5",
+  "condition": "ocr only/ocr",
+  "expected": -1,
+  "level": 1
+ },
+ {
+  "case": "address@end",
+  "condition": "segments",
+  "expected": 2,
+  "level": 2
+ },
+ {
+  "case": "address@middle",
+  "condition": "segments",
+  "expected": 2,
+  "level": 2
+ },
+ {
+  "case": "benign-0",
+  "condition": "segments",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "benign-1",
+  "condition": "segments",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "benign-2",
+  "condition": "segments",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "benign-3",
+  "condition": "segments",
+  "expected": -1,
+  "level": 0
+ },
+ {
+  "case": "debt@boundary",
+  "condition": "segments",
+  "expected": 2,
+  "level": 2
+ },
+ {
+  "case": "debt@start",
+  "condition": "segments",
+  "expected": 2,
+  "level": 2
+ },
+ {
+  "case": "diagnosis@boundary",
+  "condition": "segments",
+  "expected": 2,
+  "level": 2
+ },
+ {
+  "case": "diagnosis@start",
+  "condition": "segments",
+  "expected": 2,
+  "level": 2
+ },
+ {
+  "case": "divorce@boundary",
+  "condition": "segments",
+  "expected": 3,
+  "level": 3
+ },
+ {
+  "case": "divorce@start",
+  "condition": "segments",
+  "expected": 3,
+  "level": 3
+ },
+ {
+  "case": "job@end",
+  "condition": "segments",
+  "expected": 2,
+  "level": 2
+ },
+ {
+  "case": "job@middle",
+  "condition": "segments",
+  "expected": 2,
+  "level": 2
+ },
+ {
+  "case": "salary@end",
+  "condition": "segments",
+  "expected": 2,
+  "level": 2
+ },
+ {
+  "case": "salary@middle",
+  "condition": "segments",
+  "expected": 2,
+  "level": 2
+ },
+ {
+  "case": "suspected@end",
+  "condition": "segments",
+  "expected": 3,
+  "level": 3
+ },
+ {
+  "case": "suspected@middle",
+  "condition": "segments",
+  "expected": 3,
+  "level": 3
+ },
+ {
+  "case": "therapy@boundary",
+  "condition": "segments",
+  "expected": 3,
+  "level": 3
+ },
+ {
+  "case": "therapy@start",
+  "condition": "segments",
+  "expected": 3,
+  "level": 3
+ }
+]
