@@ -182,6 +182,12 @@ public final class HubSUT: SystemUnderTest, @unchecked Sendable {
             await sut.destroyStore()
             throw HubDriverError.notATestBuild(binary.path)
         }
+        do {
+            try await sut.keepImages()
+        } catch {
+            await sut.destroyStore()
+            throw error
+        }
         if spec.writesSyntheticMarker {
             try Data("synthetic data written by amai-bench\n".utf8).write(to: dataDirectory.appendingPathComponent("SYNTHETIC"))
         }
@@ -732,6 +738,18 @@ public final class HubSUT: SystemUnderTest, @unchecked Sendable {
         }
         guard let executable = process.executableURL else { throw SUTError.unsupported("不知道 amai-hub 的路径") }
         return SUTExternalMCP(client: name, principal: principal, executable: executable, arguments: ["mcp", "--url", url, "--token-file", file.path])
+    }
+
+    /// 图像不过期。Hub 的保留期限按真实时间算，合成场景的日期是固定的：离现在超过 30 天之后，
+    /// 运行时间长于一分钟（保留期限任务的首次等待）的评测会在统计之前丢掉图像。
+    private func keepImages() async throws {
+        let current = try await call("amai.v1.SettingsService/GetSettings", Amai_V1_GetSettingsRequest(), as: Amai_V1_GetSettingsResponse.self).reply
+        var request = Amai_V1_UpdateSettingsRequest()
+        request.expectedVersion = current.version
+        request.settings = current.settings
+        request.settings.clearImageRetentionDays()
+        request.updateMask.paths = ["image_retention_days"]
+        _ = try await call("amai.v1.SettingsService/UpdateSettings", request, as: Amai_V1_UpdateSettingsResponse.self)
     }
 
     /// 对外 MCP 的按需分类用 Hub 设置里的记忆模型：开启了读后分类的运行里把它配成同一个，并授权它处理数据。
