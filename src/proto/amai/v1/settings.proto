@@ -175,8 +175,8 @@ message BackupSettings {
 // "assistant.model"、"assistant.cloud_acknowledged"、"assistant.screen_user_input"。
 message AssistantSettings {
   // 助手（Agent）模型。不设置表示还没有选：助手不可用，也不会加载任何模型（没有默认值）。
-  // 结构与记忆模型相同，云端来源与记忆模型共用 API Key 与 ChatGPT 登录；来源是本机模型时用 local_model_tag
-  // （Hub 推理服务上的模型）。与记忆模型相互独立：改记忆模型不影响助手。
+  // 结构与记忆模型相同，云端来源与记忆模型共用 API Key 与 ChatGPT 登录。
+  // 与记忆模型相互独立：改记忆模型不影响助手。
   MemoryModelSettings model = 1;
   // 用户已确认"选用云端模型会把对话内容、屏幕上下文和检索到的记忆发给该服务"。与记忆引擎的确认
   // （confirmed_cloud_engine）分开。模型是云端来源而没有确认时，助手不可用。

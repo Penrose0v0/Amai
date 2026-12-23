@@ -515,8 +515,8 @@ public nonisolated struct Amai_V1_AssistantSettings: Sendable {
   // methods supported on all messages.
 
   /// 助手（Agent）模型。不设置表示还没有选：助手不可用，也不会加载任何模型（没有默认值）。
-  /// 结构与记忆模型相同，云端来源与记忆模型共用 API Key 与 ChatGPT 登录；来源是本机模型时用 local_model_tag
-  /// （Hub 推理服务上的模型）。与记忆模型相互独立：改记忆模型不影响助手。
+  /// 结构与记忆模型相同，云端来源与记忆模型共用 API Key 与 ChatGPT 登录。
+  /// 与记忆模型相互独立：改记忆模型不影响助手。
   public var model: Amai_V1_MemoryModelSettings {
     get {_model ?? Amai_V1_MemoryModelSettings()}
     set {_model = newValue}

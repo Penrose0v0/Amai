@@ -77,7 +77,7 @@ brew uninstall --cask amai                  # 卸载（数据保留；--zap 会�
 - `amai-hub` 是正式构建（构建标签、二进制里没有测试控制服务与故障注入、`version` 不报告测试构建），版本与 App 相同；在临时目录里启动
   （凭据存文件、不做定时备份、不运行记忆生成），`SessionService.Hello` 的协议版本与 App 兼容，SIGTERM 后正常退出；
 - `amai-mcp` 冒烟测试：在这个临时 Hub 上签发一个只给检查用的客户端令牌，`amai-mcp` 经它转发（`amai-mcp` → `amai-hub mcp` → Hub）完成 MCP 握手、
-  列出五个只读工具（`search_memory`、`get_timeline`、`get_memory`、`search_observations`、`get_observation`），版本号与 App 一致；不碰本机任何真实的 Hub 与数据。
+  列出六个只读工具（`search_memory`、`get_timeline`、`get_memory`、`get_evidence`、`search_observations`、`get_observation`），版本号与 App 一致；不碰本机任何真实的 Hub 与数据。
 
 ## 安装与升级的验证
 

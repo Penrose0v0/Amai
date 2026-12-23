@@ -292,7 +292,7 @@ App 不打开主数据库，安装状态由 Hub 判定。一体形态下监管�
 
 ## 3. 数据契约
 
-主数据库里三层数据的表与字段见 §2.7 与 refactor-plan.md §4；Hub 与 Node 之间的契约是 `src/proto/amai/v1` 的 protobuf（§11.4）；窗口批次在 Node 内部是 `AmaiCore.CaptureBatch`（未脱敏），封装之后是 `SealedBatch`。下面是概念定义：`PerceptionEvent`（`AmaiCore`）仍是原始缓冲的索引格式；`Observation` 与 `ActivitySegment` 是旧抽取层（§2.2）的输出格式，类型仍在 `AmaiCore`，产品代码已不再使用；`MemoryItem` 是记忆条目的概念结构。
+主数据库里三层数据的表与字段见 §2.7 与 refactor-plan.md §4；Hub 与 Node 之间的契约是 `src/proto/amai/v1` 的 protobuf（§11.4）；窗口批次在 Node 内部是 `AmaiCore.CaptureBatch`（未脱敏），封装之后是 `SealedBatch`。下面是概念定义：`PerceptionEvent`（`AmaiCore`）仍是原始缓冲的索引格式；`Observation` 与 `ActivitySegment` 是旧抽取层（§2.2）的输出格式，类型已从 `AmaiCore` 删除，只留作记录；`MemoryItem` 是记忆条目的概念结构。
 
 ```text
 PerceptionEvent

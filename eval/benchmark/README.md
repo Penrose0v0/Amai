@@ -11,4 +11,3 @@ Amai 统一 Benchmark 的数据与结果。设计、指标与用法见 [docs/ben
 | `datasets/real-world/` | 真实场景：目前为空，需要用户本人脱敏与标注 |
 | `results/` | 新版（`amai-bench/2`）的运行结果；`baseline.json` 指向当前基线（仍是 2026-12-16 进程内驱动的 `20261216-035007-baseline-hc-inprocess-r3`，见 docs/benchmark.md §10）。`details/` 不提交 |
 | `runs/` | 旧版（`amai-bench/1`）的历史结果，原样保留。读取它们的 `amai-bench legacy` 2026-12-20 已删除（最后一个能运行它的提交是 `171ff95`）；各运行的 `report.md` 可以直接读 |
-| `run-gpu-batch.sh` | 重构期间的本机模型批量脚本（E11 与旧版评测），保留作记录。它用到的 `amai-agent`、`amai-bench legacy` 与 `mlx.metallib` 都已删除，现在不能运行 |

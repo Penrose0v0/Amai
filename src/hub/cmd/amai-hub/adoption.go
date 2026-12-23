@@ -194,7 +194,7 @@ func runAdoption(args []string, stdout, stderr io.Writer, getenv func(string) st
 		for _, path := range report.SetAside {
 			fmt.Fprintf(stdout, "保留在：%s\n", path)
 		}
-		fmt.Fprintln(stdout, "关掉 hostReadPath 之后用 Swift 应用打开。")
+		fmt.Fprintln(stdout, "现在用接管之前的 App（v0.3.x）打开；这个版本的 App 一启动就会再次接管。")
 		return 0
 	case "discard-backup":
 		if !confirm {

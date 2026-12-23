@@ -22,7 +22,7 @@ public struct AmaiPaths: Sendable, Equatable {
     public var config: URL { root.appendingPathComponent("config.json") }
     /// RawSpool：截图 / 音频块，TTL 自动清理。
     public var raw: URL { root.appendingPathComponent("raw", isDirectory: true) }
-    /// 抽取结果（Observation / ActivitySegment）。
+    /// 旧架构（v0.2.x）的抽取结果。
     public var extracted: URL { root.appendingPathComponent("extracted", isDirectory: true) }
     /// 主数据库（ADR-0014）：感知数据等不可重建的数据。目录在首次打开数据库时创建。
     public var store: URL { root.appendingPathComponent("store", isDirectory: true) }

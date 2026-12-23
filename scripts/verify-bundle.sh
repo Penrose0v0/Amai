@@ -176,7 +176,7 @@ try:
 finally:
     proc.kill()
 assert info["name"] == "amai" and info["version"] == version, info
-assert {"search_memory", "get_timeline", "get_memory", "search_observations", "get_observation"} <= set(tools), tools
+assert {"search_memory", "get_timeline", "get_memory", "get_evidence", "search_observations", "get_observation"} <= set(tools), tools
 PYEOF
 then
     mcp_ok=1

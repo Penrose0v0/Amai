@@ -19,33 +19,6 @@ struct ContractsTests {
         #expect(decoded == event)
     }
 
-    @Test("TimeRange duration")
-    func timeRangeDuration() {
-        let start = Date(timeIntervalSince1970: 0)
-        let range = TimeRange(start: start, end: start.addingTimeInterval(900))
-        #expect(range.duration == 900)
-    }
-
-    @Test("ActivitySegment preserves category and confidence")
-    func activitySegmentCodable() throws {
-        let start = Date(timeIntervalSince1970: 0)
-        let segment = ActivitySegment(
-            timeRange: TimeRange(start: start, end: start.addingTimeInterval(600)),
-            title: "阅读架构文档",
-            summary: "在编辑器中阅读 architecture.md",
-            category: .research,
-            apps: ["com.microsoft.VSCode"],
-            observations: [],
-            confidence: 0.8,
-            provider: "test"
-        )
-        let decoded = try JSONDecoder().decode(
-            ActivitySegment.self, from: JSONEncoder().encode(segment)
-        )
-        #expect(decoded.category == .research)
-        #expect(decoded.confidence == 0.8)
-    }
-
     @Test("SystemClock is monotonic")
     func monotonicClock() {
         let clock = SystemClock()

@@ -385,10 +385,14 @@ Precision@1 同，Recall@1 32.0% → 29.9%），K≥3 全部持平。这条检�
 
 **遗留（需要用户决定）**
 
+（带"→"的几条 2026-12-24 已处理。）
+
 - `brew uninstall --zap` 之后重装：Markdown 导出留在 `~/.amai/memory`，新版本把"有 Markdown、没有数据库"当成 v0.2.x 的数据而拒绝，
   并提示先安装 v0.3.x（v0.3.0 会重新导入）。导出与 v0.2 的记忆文件格式相同，没有可靠的区分标记。cask 的说明已如实写明要先移走目录。
+  → 导出目录现在带标记文件 `.amai-export.json`，对得上的导出不再当作 v0.2 的数据（[release.md](release.md)「卸载时删除与保留的数据」）。
 - 只有 v0.2 数据、接管被拒时，引导完成过的用户的采集可能照常写进发件箱（`AppModel` 没有因 `legacyData` 停止采集）；未验证。
+  → 确实如此，已修复：接管因此被拒时采集停下，这次运行里不再开始。
 - 代码里的残留说法：`settings.proto` 中 `AssistantSettings.model` 的注释仍提到 `local_model_tag`；`amai-hub adoption rollback` 的输出仍提示
-  "关掉 hostReadPath"（只对 `refactor/host-client` 的构建有意义）；`AmaiCore` 的 `Observation` / `ActivitySegment` 已无人使用。
-- `eval/benchmark/run-gpu-batch.sh` 已不能运行；`eval/memory/` 的场景文件已无代码读取；README 的模型页截图是 v0.3.0 的界面。
+  "关掉 hostReadPath"（只对 `refactor/host-client` 的构建有意义）；`AmaiCore` 的 `Observation` / `ActivitySegment` 已无人使用。→ 都已清理。
+- `eval/benchmark/run-gpu-batch.sh` 已不能运行（→ 已删除）；`eval/memory/` 的场景文件已无代码读取；README 的模型页截图是 v0.3.0 的界面。
 - `--build-system native` 当初是为绕开 MLX 的 `.metal` 文件，这个原因已经不存在；缺省构建系统能否使用没有验证。

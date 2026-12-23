@@ -13,7 +13,7 @@ import (
 
 // 活动记录的写入：新建或更新。对应 MemoryWriter+Activities.swift。
 
-// activityCategories 对应 ActivityCategory.allCases（Sources/AmaiCore/ActivitySegment.swift:4-12）。
+// activityCategories 对应 ActivityCategory.allCases（Sources/AmaiCore/ActivityCategory.swift）。
 var activityCategories = []string{"work", "research", "communication", "reading", "entertainment", "idle", "other"}
 
 // minimumActivitySeconds：不到一分钟的活动在时间线上只是一道噪声（MemoryWriter+Activities.swift:87）。
