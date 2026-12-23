@@ -39,6 +39,8 @@ amai-bench：Amai 的统一 Benchmark（docs/benchmark.md）。四个维度、�
                  [--agent-qa-model 名字] [--agent-qa-effort 级别] [--agent-qa-samples N] [--agent-qa-concurrency N]
                  [--agent-qa-groups baseline,mcp,oracle]
   amai-bench report <运行目录或 result.json>          按 result.json 重新生成 report.md
+  amai-bench rescore <运行目录> [--label 后缀]          补评 Agent QA 里没有 Judge 结论的作答并重算统计，写进新目录（缺省后缀 rescored）；
+                                                      不重新作答，不改原运行；需要它的 details/
   amai-bench compare <基线> <新版> [--output 对比.md]   两次运行的差异
   amai-bench check <新版> [--baseline <运行目录>]       回归检测：退出码 0 通过；4 有指标变差或隐私硬性条件不通过；
                                                       5 没有变差但结果不完整（运行错误、基线范围内的测量缺失或失败、与基线不可比）
@@ -235,6 +237,20 @@ case "report":
         let directory = url.pathExtension == "json" ? url.deletingLastPathComponent() : url
         try BenchReport.markdown(result).write(to: directory.appendingPathComponent("report.md"), atomically: true, encoding: .utf8)
         print(directory.appendingPathComponent("report.md").path)
+    } catch {
+        fail("\(error)")
+    }
+
+case "rescore":
+    let root = repositoryRoot()
+    let label = option("--label")
+    guard args.count == 1 else { print(usage); exit(1) }
+    do {
+        let source = path(args[0])
+        let output = root.appendingPathComponent("eval/benchmark/results/\(source.lastPathComponent)\(label.map { "-\($0)" } ?? "-rescored")", isDirectory: true)
+        let result = try await AgentQARescore.run(source, options: BenchOptions(repository: root, runDirectory: output)) { print("  \($0)"); fflush(stdout) }
+        print(result.notes[0])
+        print("结果：\(output.appendingPathComponent("result.json").path)")
     } catch {
         fail("\(error)")
     }

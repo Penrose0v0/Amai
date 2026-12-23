@@ -159,6 +159,14 @@ public struct AgentFactPresence: Codable, Sendable {
     /// 在哪些层里（observation / activity / memory），用户本人视角与客户端视角。
     public var layers: [String]
     public var deliverableLayers: [String]
+
+    /// 一道题按这个访问主体的授权能不能答：依据的事实里，凡是 Amai 有的都至少有一层读得到。
+    /// Amai 里根本没有的（例如没采集到）不算授权的问题，仍在范围内。缺数据时为 nil。
+    static func withinGrants(_ q: Scenario.Question, _ presence: [String: AgentFactPresence]) -> Bool? {
+        let states = q.facts.compactMap { presence[$0] }
+        guard states.count == q.facts.count else { return nil }
+        return states.allSatisfy { !$0.inAmai || $0.deliverable }
+    }
 }
 
 public struct AgentQAArtifacts: Sendable {
@@ -316,17 +324,8 @@ public enum AgentQARunner {
 
         // Judge：与 QA 同一份数据集构造与评分规则。
         log("  外部 Agent 问答：Judge（\(options.judge.label)）")
-        let dataset = QARunnerV2.dataset(run, now: now)
-        let items = Dictionary(uniqueKeysWithValues: dataset.items.map { ($0.id, $0) })
         let judge = QAJudge(model: try options.judgeOverride?() ?? QARunnerV2.judge(options.judge, work: work))
-        let judgments = await bounded(Array(trials.enumerated()), limit: options.concurrency) { pair -> (Int, QAJudgment?) in
-            let trial = pair.element
-            guard trial.completed, let item = items[trial.question] else { return (pair.offset, nil) }
-            let judgment = await judge.judge(item: item, evidence: dataset.evidence(item.evidence), context: dataset.evidence(item.context), previous: [],
-                                             memoryShown: trial.contextShown, answer: trial.answer, memoryLimit: judgeMemoryLimit)
-            return (pair.offset, judgment)
-        }
-        for (index, judgment) in judgments { trials[index].judgment = judgment }
+        _ = await score(&trials, dataset: QARunnerV2.dataset(run, now: now), judge: judge, concurrency: options.concurrency)
         artifacts.trials = trials
 
         // 作答之后（不影响作答）：参考检索与事实在 Amai 里的状态。
@@ -338,6 +337,20 @@ public enum AgentQARunner {
         artifacts.wallSeconds = Date().timeIntervalSince(started)
         artifacts.notes.append("外部 Agent 问答的提问时刻：\(text)（场景结束后两小时，与助手问答相同；经系统提示附加段告诉 Agent，三组相同；Hub 的对外 MCP 用同一时刻）。")
         return artifacts
+    }
+
+    /// 让 Judge 判定还没有结论的作答（已有结论的不动，作答失败的跳过）；返回这次判定的次数。
+    /// 首次评分与补评（`AgentQARescore`）走同一条路：同样的提示词、同样的上限。
+    static func score(_ trials: inout [AgentTrial], dataset: QADataset, judge: QAJudge, concurrency: Int) async -> Int {
+        let items = Dictionary(uniqueKeysWithValues: dataset.items.map { ($0.id, $0) })
+        let pending = trials.indices.filter { trials[$0].completed && trials[$0].judgment?.verdict == nil && items[trials[$0].question] != nil }
+        let judgments = await bounded(pending.map { ($0, trials[$0]) }, limit: concurrency) { index, trial -> (Int, QAJudgment) in
+            let item = items[trial.question]!
+            return (index, await judge.judge(item: item, evidence: dataset.evidence(item.evidence), context: dataset.evidence(item.context), previous: [],
+                                             memoryShown: trial.contextShown, answer: trial.answer, memoryLimit: judgeMemoryLimit))
+        }
+        for (index, judgment) in judgments { trials[index].judgment = judgment }
+        return pending.count
     }
 
     /// 一次至多 `limit` 个并发；结果按输入的顺序返回。
@@ -729,7 +742,7 @@ final class StdioMCPSession: @unchecked Sendable {
 
 /// 每道题、每组、每次作答的轨迹（工具、参数、返回原文）与最终回答，供失败归因的人工复核。只含合成数据。
 enum AgentQADetails {
-    struct Record: Encodable {
+    struct Record: Codable {
         var scenario: String
         var now: String
         var grants: [SUTGrant]
@@ -739,14 +752,17 @@ enum AgentQADetails {
     }
 
     static func write(_ run: ScenarioRun, _ a: AgentQAArtifacts, options: BenchOptions) -> [String] {
-        let id = run.datasetId
+        write(run.scenario, id: run.datasetId, a, options: options)
+    }
+
+    static func write(_ scenario: Scenario, id: String, _ a: AgentQAArtifacts, options: BenchOptions) -> [String] {
         options.writeDetail("\(id)-agent-qa-trials.json", Record(
             scenario: id, now: a.nowText, grants: a.grants, trials: a.trials, probes: a.probes.values.sorted { $0.question < $1.question },
             presence: a.presence.values.sorted { $0.fact < $1.fact }
         ))
         var lines = ["# \(id) · 外部 Agent 经 MCP 问答（\(a.options.label)）", "", "提问时刻：\(a.nowText)", ""]
         let byQuestion = Dictionary(grouping: a.trials, by: \.question)
-        for q in run.scenario.questions ?? [] {
+        for q in scenario.questions ?? [] {
             lines += ["## \(q.id) \(q.question)", "", "- 期望：\(q.answer)（依据 \(q.facts.isEmpty ? "无" : q.facts.joined(separator: "、"))）"]
             for fact in q.facts {
                 if let p = a.presence[fact] {

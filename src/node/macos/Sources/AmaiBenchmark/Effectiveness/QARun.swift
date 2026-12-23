@@ -47,7 +47,28 @@ public struct QAArtifacts: Sendable {
     public var items: [Item]
     public var answerer: String
     public var judge: String
+    /// 题目依据的每个事实：Amai 里有没有、助手这个访问主体读不读得到（作答之后读）。
+    public var presence: [String: AgentFactPresence] = [:]
     public var notes: [String] = []
+}
+
+/// 内置助手问答的明细（`<场景>-qa-answers.json`）。只含合成数据。
+struct QADetailRecord: Codable {
+    struct Item: Codable {
+        var question: String
+        var withAmai: QAAnswer?
+        var withJudgment: QAJudgment?
+        var without: QAAnswer?
+        var withoutJudgment: QAJudgment?
+    }
+
+    var items: [Item]
+    var presence: [AgentFactPresence]
+
+    init(_ qa: QAArtifacts) {
+        items = qa.items.map { Item(question: $0.question.id, withAmai: $0.withAmai, withJudgment: $0.withJudgment, without: $0.without, withoutJudgment: $0.withoutJudgment) }
+        presence = qa.presence.values.sorted { $0.fact < $1.fact }
+    }
 }
 
 /// 作答的一方是被测系统：每一轮经 `SystemUnderTest.ask`。
@@ -86,8 +107,9 @@ enum QARunnerV2 {
         }
     }
 
-    static func dataset(_ run: ScenarioRun, now: Date) -> QADataset {
-        let scenario = run.scenario
+    static func dataset(_ run: ScenarioRun, now: Date) -> QADataset { dataset(run.scenario, sightings: run.sightings, now: now) }
+
+    static func dataset(_ scenario: Scenario, sightings: [FactSighting], now: Date) -> QADataset {
         // Judge 看到的证据：事实的陈述与它在屏幕上的原文。
         // 日期与时刻是它第一次出现的时候（2026-12-23 之前一律写场景的第一天：多天的场景里会误导 Judge）。
         let day = DateFormatter(), clock = DateFormatter()
@@ -95,11 +117,11 @@ enum QARunnerV2 {
         day.dateFormat = "yyyy-MM-dd"
         clock.dateFormat = "HH:mm"
         let evidence = scenario.facts.map { f in
-            let first = run.sightings.filter { $0.fact == f.id }.map(\.start).min()
+            let first = sightings.filter { $0.fact == f.id }.map(\.start).min()
             return QAEvidence(
                 id: f.id, kind: .userNote, category: .daily, file: "scenario:\(scenario.window(f.window)?.app ?? f.window)",
                 date: first.map(day.string) ?? scenario.date, time: first.map(clock.string) ?? "",
-                text: ([f.statement] + run.sightings.filter { $0.fact == f.id }.map(\.text)).joined(separator: "；")
+                text: ([f.statement] + sightings.filter { $0.fact == f.id }.map(\.text)).joined(separator: "；")
             )
         }
         let items = (scenario.questions ?? []).map { q in
@@ -153,6 +175,7 @@ enum QARunnerV2 {
                 .init(question: q, withAmai: with[q.id], withJudgment: withJudgments[q.id], without: without[q.id], withoutJudgment: withoutJudgments[q.id])
             },
             answerer: options.answer.label, judge: options.judge.label,
+            presence: try await AgentQARunner.presence(run, principal: .assistant, questions: questions),
             notes: ["助手的授权是新安装的默认值：综合、工作、目标、活动记录、屏幕历史开放到 L1；社交、健康、财务不开放。"]
         )
     }

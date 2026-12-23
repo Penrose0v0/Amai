@@ -2,6 +2,9 @@ import Foundation
 
 /// QA：下游有效性。助手拿着 Amai 的记忆与屏幕记录，问题答得对不对；比不拿的时候好多少。
 enum QAEvaluator {
+    /// 条件名：授权范围内（内置助手与外部 Agent 同一口径，`AgentFactPresence.withinGrants`）。
+    static let inScope = "授权范围内"
+
     /// 答错的题断在哪里。事实在检索之前就断了的，用那一级；否则看**这道题自己**拿到的上下文里缺不缺它
     /// （同一个事实可能只被另一道题检索到，漏斗里仍是到达）。
     static func cause(_ traces: [FactTrace], question: String) -> String {
@@ -9,6 +12,8 @@ enum QAEvaluator {
         if traces.contains(where: { !$0.shownIn.contains(question) }) { return FactTrace.cause(.retrieval) }
         return "记忆与检索都有，回答仍不对"
     }
+
+    static let inScopeNote = "去掉依据的内容在 Amai 里、但助手按授权与隐私等级一层都读不到的题；没有采集到的仍计入。主值是端到端（全部可回答题）"
 
     static func evaluate(_ ctx: EvalContext) {
         let runs = ctx.runs.filter { $0.qa != nil && !$0.qa!.items.isEmpty }
@@ -19,7 +24,7 @@ enum QAEvaluator {
         }
         let ids = runs.map(\.datasetId)
         var accuracy = Tally(), structured = Tally(), hallucination = Tally(), refusal = Tally(), falseRefusal = Tally()
-        var permitted = Tally(), unscored = Tally(), answerFailed = Tally(), judgeFailed = Tally()
+        var permitted = Tally(), withinGrants = Tally(), unscored = Tally(), answerFailed = Tally(), judgeFailed = Tally()
         // 配对：两种条件都完成评分的可回答题（增益只在这些题上算）。
         var pairs: [(a: Double, b: Double)] = [], bare = Tally()
         var errors: [String: Int] = [:]
@@ -58,6 +63,7 @@ enum QAEvaluator {
                     let traces = ctx.traces(run).filter { q.facts.contains($0.fact.id) }
                     let blocked = traces.compactMap(\.blockedCategory).first
                     if blocked == nil { permitted.add(correct, by) }
+                    if AgentFactPresence.withinGrants(q, run.qa!.presence) == true { withinGrants.add(correct, by) }
                     if !correct {
                         let loss = blocked.map { "记忆在 \($0) 分区：助手的默认授权不开放" }
                             ?? Self.cause(traces, question: q.id)
@@ -81,7 +87,8 @@ enum QAEvaluator {
         let excluded = unscored.hits > 0 ? "\(unscored.hits) 次作答未完成评分，不在分母里" : nil
         ctx.add(accuracy.measurement(w(MetricCatalog.qaAccuracy), note: excluded))
         ctx.add(structured.measurement(w(MetricCatalog.qaAccuracy), variant: "要点匹配（不用 Judge）", note: "回答里出现了题目的要点、且没有命中禁止说法；措辞不在匹配表里的算错，是保守的对照", gt: .authored))
-        ctx.add(permitted.measurement(w(MetricCatalog.qaAccuracy), variant: "默认授权范围内的题", note: "去掉答案只在社交 / 健康 / 财务分区里的题：那些题按默认授权本来就读不到"))
+        ctx.add(permitted.measurement(w(MetricCatalog.qaAccuracy), variant: "默认授权范围内的题", note: "旧口径，保留以便与历史结果比较：只去掉长期记忆全在社交 / 健康 / 财务分区里的题，不看隐私等级，也不看活动与屏幕历史"))
+        ctx.add(withinGrants.measurement(w(MetricCatalog.qaAccuracy), variant: inScope, note: inScopeNote))
         ctx.add(bare.measurement(w(MetricCatalog.qaAccuracy), variant: "不提供 Amai 上下文", note: "同一个模型、同样的问题"))
         ctx.add(hallucination.measurement(w(MetricCatalog.qaHallucination), note: excluded))
         ctx.add(refusal.measurement(w(MetricCatalog.qaCorrectRefusal), note: excluded))

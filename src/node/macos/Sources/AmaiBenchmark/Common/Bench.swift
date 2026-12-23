@@ -280,6 +280,9 @@ public enum Bench {
                 }
                 options.writeDetail("\(run.datasetId)-qa.md", text: lines.joined(separator: "\n"))
                 files.append("details/\(run.datasetId)-qa.md")
+                // 机器可读的一份，含每道题当时给助手看的上下文：之后复核归因或重算时用。
+                options.writeDetail("\(run.datasetId)-qa-answers.json", QADetailRecord(qa))
+                files.append("details/\(run.datasetId)-qa-answers.json")
             }
             if let agent = run.agentQA {
                 files += AgentQADetails.write(run, agent, options: options)

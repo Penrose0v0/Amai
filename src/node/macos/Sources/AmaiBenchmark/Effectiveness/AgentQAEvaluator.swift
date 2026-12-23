@@ -116,8 +116,19 @@ enum AgentAttributor {
 }
 
 enum AgentQAEvaluator {
+    /// 评分只用到场景（题目与事实）和作答明细，所以可以从保存的明细重算（`AgentQARescore`），不需要被测系统。
+    struct Input {
+        var datasetId: String
+        var scenario: Scenario
+        var agentQA: AgentQAArtifacts
+    }
+
     static func evaluate(_ ctx: EvalContext) {
-        let runs = ctx.runs.filter { $0.agentQA != nil && !$0.agentQA!.trials.isEmpty }
+        evaluate(ctx, ctx.runs.compactMap { run in run.agentQA.map { Input(datasetId: run.datasetId, scenario: run.scenario, agentQA: $0) } })
+    }
+
+    static func evaluate(_ ctx: EvalContext, _ inputs: [Input]) {
+        let runs = inputs.filter { !$0.agentQA.trials.isEmpty }
         guard !runs.isEmpty else {
             let reason = ctx.options.agentQA == nil ? "没有指定外部 Agent 的作答模型（--agent-qa-model）" : "场景里没有题目，或没有运行记忆生成"
             for s in MetricCatalog.specs(for: .agentQA) { ctx.add(MetricWriter(s).missing(reason)) }
@@ -126,14 +137,15 @@ enum AgentQAEvaluator {
         let types = AgentQuestionTypes.load(ctx.options.repository)
         if let d = types.dataset { ctx.add(d) }
         let ids = runs.map(\.datasetId) + (types.dataset.map { [$0.id] } ?? [])
-        let first = runs[0].agentQA!
-        let models = Set(runs.flatMap { $0.agentQA!.trials.compactMap(\.model) }).sorted().joined(separator: "、")
-        let versions = Set(runs.flatMap { $0.agentQA!.trials.compactMap(\.cliVersion) }).sorted().joined(separator: "、")
+        let first = runs[0].agentQA
+        let models = Set(runs.flatMap { $0.agentQA.trials.compactMap(\.model) }).sorted().joined(separator: "、")
+        let versions = Set(runs.flatMap { $0.agentQA.trials.compactMap(\.cliVersion) }).sorted().joined(separator: "、")
         let conditions = "Claude Code \(versions.isEmpty ? "?" : versions)，模型 \(models.isEmpty ? first.options.model : models)\(first.options.effort.map { "，effort \($0)" } ?? "（effort 用 CLI 缺省值）")；"
             + "每题每组 \(first.options.samples) 次、每次新进程；CLI 缺省的内置工具（关掉跨会话、定时与推送类；非交互，需批准的调用一律拒绝，只能碰空的工作目录），关掉 auto-memory；MCP 组的授权与助手默认相同（综合、工作、目标、活动、屏幕历史 L1）；Judge \(first.options.judge.label)（qa-rubric-v1，看到的工具结果至多 \(AgentQARunner.judgeMemoryLimit) 字符）"
         func w(_ s: MetricSpec) -> MetricWriter { MetricWriter(s, datasets: ids, conditions: conditions) }
 
         typealias Group = AgentQAOptions.Group
+        let inScope = QAEvaluator.inScope
         // 全部比例以题目为抽样单位（ClusterTally）：同一道题的几次作答不算独立样本。
         var overall: [Group: ClusterTally] = [:], accuracy: [Group: ClusterTally] = [:], falsePremise: [Group: ClusterTally] = [:], premiseCorrected: [Group: ClusterTally] = [:]
         var general: [Group: ClusterTally] = [:], hallucination: [Group: ClusterTally] = [:], refusal: [Group: ClusterTally] = [:], falseRefusal: [Group: ClusterTally] = [:]
@@ -150,15 +162,24 @@ enum AgentQAEvaluator {
         var uncached: [Group: [Double]] = [:], cacheWrite: [Group: [Double]] = [:], cacheRead: [Group: [Double]] = [:]
         var causes: [AgentFailureCause: Int] = [:], causeQuestions: [AgentFailureCause: Set<String>] = [:], confirmedCauses = 0, wrong = 0
         // 配对：每道题在每组里各次作答的对错。
+        // 授权范围内：去掉依据的事实在 Amai 里、但这个客户端一层都读不到的题。端到端与授权范围内分开报告。
+        var permitted: [Group: ClusterTally] = [:], permittedVerdicts: [String: [Group: [Bool]]] = [:], outside: [String] = [], unknownScope: [String] = []
         var verdicts: [String: [Group: [Bool]]] = [:], allVerdicts: [String: [Group: [Bool]]] = [:]
         var judgeDisagreements: [String] = []
         var errors: [String: Int] = [:]
         var totalCost = 0.0, totalWall = 0.0
 
         for run in runs {
-            let artifacts = run.agentQA!
+            let artifacts = run.agentQA
             totalWall += artifacts.wallSeconds
             let questions = Dictionary(uniqueKeysWithValues: (run.scenario.questions ?? []).map { ($0.id, $0) })
+            let scope = questions.mapValues { AgentFactPresence.withinGrants($0, artifacts.presence) }
+            for q in run.scenario.questions ?? [] where q.answerable {
+                if scope[q.id]! == false {
+                    let withheld = q.facts.compactMap { artifacts.presence[$0] }.filter { $0.inAmai && !$0.deliverable }
+                    outside.append("\(run.datasetId) \(q.id)（\(withheld.map { "\($0.fact) 只在 \($0.layers.joined(separator: "/"))" }.joined(separator: "，"))）")
+                } else if scope[q.id]! == nil { unknownScope.append("\(run.datasetId) \(q.id)") }
+            }
             for (id, probe) in artifacts.probes {
                 guard let q = questions[id] else { continue }
                 probeAll.add(q.facts.allSatisfy { probe.evidenceObtained[$0] == true }, cluster: "\(run.datasetId)|\(id)", ["scenario": run.datasetId, "type": types.type(run.datasetId, id)])
@@ -225,6 +246,10 @@ enum AgentQAEvaluator {
                     add(&accuracy, correct)
                     add(&falseRefusal, j.abstained == true)
                     verdicts[key, default: [:]][group, default: []].append(correct)
+                    if scope[q.id]! == true {
+                        add(&permitted, correct)
+                        permittedVerdicts[key, default: [:]][group, default: []].append(correct)
+                    }
                 } else if q.isFalsePremise { add(&falsePremise, correct) }
                 else if q.isGeneral { add(&general, correct) }
                 else { add(&refusal, correct) }
@@ -254,7 +279,12 @@ enum AgentQAEvaluator {
             }
         }
         add(MetricCatalog.agentOverall, overall)
-        add(MetricCatalog.agentAccuracy, accuracy)
+        add(MetricCatalog.agentAccuracy, accuracy, note: "端到端：全部可回答题，含按授权读不到的")
+        // 没有 MCP 组时没有可交付性的数据，授权范围无从判断。
+        if permitted.isEmpty { ctx.add(w(MetricCatalog.agentAccuracy).missing("没有事实的可交付性数据", variant: "mcp·\(inScope)")) }
+        else { add(MetricCatalog.agentAccuracy, permitted, suffix: inScope, note: "去掉依据的内容在 Amai 里、但按授权与隐私等级读不到的 \(outside.count) 道题；没有采集到的仍计入") }
+        if !outside.isEmpty { ctx.note("外部 Agent 问答里授权范围之外的可回答题 \(outside.count) 道：" + outside.joined(separator: "；") + "。它们计入端到端正确率，不计入授权范围内正确率；分级过高也会落在这里，所以两个数要一起看。") }
+        if !unknownScope.isEmpty { ctx.note("外部 Agent 问答里缺可交付性数据、没有计入授权范围内正确率的题：" + unknownScope.joined(separator: "、")) }
         ctx.add(structured.measurement(w(MetricCatalog.agentAccuracy), variant: "mcp·要点匹配", note: "MCP 组：回答里出现了题目的要点、且没有命中禁止说法（不用 Judge 的保守对照）", gt: .authored))
         add(MetricCatalog.agentFalsePremise, falsePremise)
         add(MetricCatalog.agentFalsePremise, premiseCorrected, suffix: "指出实际情况", note: "回答里出现了实际的情况（要点匹配，不用 Judge）", gt: .authored)
@@ -281,10 +311,12 @@ enum AgentQAEvaluator {
         if first.options.groups.contains(.baseline), first.options.groups.contains(.mcp) {
             paired(MetricCatalog.agentGain, .mcp, .baseline, label: "MCP − Baseline", over: verdicts, what: "可回答题")
             paired(MetricCatalog.agentGain, .mcp, .baseline, label: "MCP − Baseline", over: allVerdicts, variant: "全部题", what: "题（全部题型）")
+            if !permittedVerdicts.isEmpty { paired(MetricCatalog.agentGain, .mcp, .baseline, label: "MCP − Baseline", over: permittedVerdicts, variant: inScope, what: "授权范围内的可回答题") }
         } else { ctx.add(w(MetricCatalog.agentGain).missing("没有同时运行 MCP 与 Baseline 两组")) }
         if first.options.groups.contains(.oracle), first.options.groups.contains(.mcp) {
             paired(MetricCatalog.agentOracleGap, .oracle, .mcp, label: "Oracle − MCP", over: verdicts, what: "可回答题")
             paired(MetricCatalog.agentOracleGap, .oracle, .mcp, label: "Oracle − MCP", over: allVerdicts, variant: "全部题", what: "题（全部题型）")
+            if !permittedVerdicts.isEmpty { paired(MetricCatalog.agentOracleGap, .oracle, .mcp, label: "Oracle − MCP", over: permittedVerdicts, variant: inScope, what: "授权范围内的可回答题") }
         } else { ctx.add(w(MetricCatalog.agentOracleGap).missing("没有同时运行 Oracle 与 MCP 两组")) }
 
         if mcpRecallTrials > 0 {
@@ -340,7 +372,7 @@ enum AgentQAEvaluator {
             ctx.add(w(MetricCatalog.agentFailureShare).missing("MCP 组没有答错的作答"))
         }
         ctx.note(String(format: "外部 Agent 问答的开销：%d 次作答，Claude Code 报告的费用合计 $%.2f（按 API 标价折算；订阅计费不另付），墙钟 %.0f 分钟（含 Judge 与参考检索）。",
-                        runs.reduce(0) { $0 + $1.agentQA!.trials.count }, totalCost, totalWall / 60))
-        for run in runs { for note in run.agentQA!.notes { ctx.note(note) } }
+                        runs.reduce(0) { $0 + $1.agentQA.trials.count }, totalCost, totalWall / 60))
+        for run in runs { for note in run.agentQA.notes { ctx.note(note) } }
     }
 }

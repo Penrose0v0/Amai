@@ -294,6 +294,98 @@ struct JudgeRetryTests {
     }
 }
 
+@Suite("Agent QA: end-to-end and within-grants accuracy, rescoring a saved run")
+struct AgentQARescoreTests {
+    static func fact(_ id: String, inAmai: Bool, deliverable: Bool) -> AgentFactPresence {
+        AgentFactPresence(fact: id, inAmai: inAmai, deliverable: deliverable, layers: inAmai ? ["observation"] : [], deliverableLayers: deliverable ? ["observation"] : [])
+    }
+
+    static func question(_ id: String, _ text: String, _ answer: String, fact: String) -> Scenario.Question {
+        Scenario.Question(id: id, question: text, answer: answer, facts: [fact], match: nil, forbidden: nil, query: text)
+    }
+
+    @Test("a question is outside the grants only when Amai has a fact that no layer delivers; a fact Amai never captured stays inside")
+    func withinGrants() {
+        let q = Self.question("Q", "q", "a", fact: "A")
+        #expect(AgentFactPresence.withinGrants(q, ["A": Self.fact("A", inAmai: true, deliverable: true)]) == true)
+        #expect(AgentFactPresence.withinGrants(q, ["A": Self.fact("A", inAmai: true, deliverable: false)]) == false)
+        #expect(AgentFactPresence.withinGrants(q, ["A": Self.fact("A", inAmai: false, deliverable: false)]) == true)
+        #expect(AgentFactPresence.withinGrants(q, [:]) == nil)
+    }
+
+    /// 一次保存下来的运行：Q1（B2，读得到）答对两次，其中第 2 次没有 Judge 结论；Q2（A，读不到）答不出。
+    static func savedRun(_ root: URL) throws -> URL {
+        var scenario = ScenarioTests.tiny()
+        scenario.questions = [question("Q1", "Orion 发布日？", "12 月 19 日", fact: "B2"), question("Q2", "评审在什么时候？", "周四三点", fact: "A")]
+        let datasets = root.appendingPathComponent("eval/benchmark/datasets/synthetic", isDirectory: true)
+        try FileManager.default.createDirectory(at: datasets, withIntermediateDirectories: true)
+        let file = datasets.appendingPathComponent("tiny.json")
+        try JSONEncoder().encode(scenario).write(to: file)
+
+        func trial(_ q: Int, _ group: AgentQAOptions.Group, _ sample: Int, _ answer: String, _ verdict: String?) throws -> AgentTrial {
+            let id = "Q\(q)"
+            var t = AgentTrial(question: id, group: group, sample: sample, prompt: scenario.questions![q - 1].question, answer: answer)
+            if group == .mcp { t.steps = [AgentToolStep(id: "s", name: "mcp__amai__search_memory", input: "{}", result: "[]", isError: false)]; t.evidenceObtained = q == 1 ? ["B2": true] : ["A": false] }
+            var json: [String: Any] = ["item": id, "unsupportedClaims": [], "rationale": "kept", "judge": "fake:contains-judge", "rubric": QARubric.id]
+            if let verdict { json["verdict"] = verdict; json["abstained"] = verdict != "correct" } else { json["error"] = "judge error: Failure" }
+            t.judgment = try JSONDecoder().decode(QAJudgment.self, from: JSONSerialization.data(withJSONObject: json))
+            return t
+        }
+        var trials: [AgentTrial] = []
+        for sample in 1...2 {
+            trials.append(try trial(1, .baseline, sample, "不知道", "incorrect"))
+            trials.append(try trial(1, .mcp, sample, "12 月 19 日", sample == 1 ? "correct" : nil))
+            trials.append(try trial(2, .baseline, sample, "不知道", "incorrect"))
+            trials.append(try trial(2, .mcp, sample, "没有找到", "incorrect"))
+        }
+        let source = root.appendingPathComponent("saved", isDirectory: true)
+        var options = BenchOptions(repository: root, runDirectory: source)
+        options.scenarios = ["tiny"]
+        options.writeDetail("tiny-agent-qa-trials.json", AgentQADetails.Record(
+            scenario: "tiny", now: AgentQARunner.nowText(AgentQARunner.now(scenario), timeZone: scenario.tz), grants: AgentQARunner.grants, trials: trials, probes: [],
+            presence: [fact("A", inAmai: true, deliverable: false), fact("B2", inAmai: true, deliverable: true)]
+        ))
+        var result = BenchResult(runId: "saved", label: "t", startedAt: Date(timeIntervalSince1970: 0), gitCommit: "c", gitDirty: false, machine: "m", repeats: 1,
+                                 options: ["agentQA": "作答 claude-code:sonnet，Judge claude-code:opus，每题每组 2 次"])
+        result.datasets = [BenchDataset(id: "tiny", kind: "synthetic", path: "eval/benchmark/datasets/synthetic/tiny.json", sha256: TextMetrics.sha256(file: file), title: "tiny", facts: 6, mode: "perception")]
+        // 内置助手：两题里错了 Q2。
+        result.measurements = [MetricWriter(MetricCatalog.qaAccuracy, datasets: ["tiny"]).ratio(1, 2)]
+        result.failures = [FailureCase(item: .qa, dataset: "tiny", subject: "Q2", cause: "x", detail: "")]
+        result.notes = ["外部 Agent 问答未完成评分：Judge 失败：judge error: Failure ×1", "别的说明"]
+        try Bench.write(result, to: source)
+        return source
+    }
+
+    @Test("only answers without a verdict go to the Judge, statistics are recomputed, and the saved run is left untouched")
+    func rescore() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("rescore-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let source = try Self.savedRun(root)
+        let files = ["result.json", "report.md", "details/tiny-agent-qa-trials.json"]
+        let before = try files.map { try Data(contentsOf: source.appendingPathComponent($0)) }
+        let out = root.appendingPathComponent("out", isDirectory: true)
+        let result = try await AgentQARescore.run(source, options: BenchOptions(repository: root, runDirectory: out), judgeOverride: { ContainsJudge() }, log: { _ in })
+
+        #expect(try files.map { try Data(contentsOf: source.appendingPathComponent($0)) } == before)
+        func m(_ spec: MetricSpec, _ variant: String? = nil) throws -> AmaiBenchmark.Measurement { try #require(result.measurements.first { $0.metric == spec.id && $0.variant == variant }) }
+        // 端到端 2/4：Q2 按授权读不到，仍计入；授权范围内 2/2。
+        #expect(try m(MetricCatalog.agentAccuracy).numerator == 2 && m(MetricCatalog.agentAccuracy).denominator == 4)
+        #expect(try m(MetricCatalog.agentAccuracy, "mcp·授权范围内").numerator == 2 && m(MetricCatalog.agentAccuracy, "mcp·授权范围内").denominator == 2)
+        #expect(try m(MetricCatalog.agentGain, "授权范围内").value == 1 && m(MetricCatalog.agentGain).value == 0.5)
+        #expect(try m(MetricCatalog.agentUnscored).numerator == 0)
+        #expect(try m(MetricCatalog.qaAccuracy, "授权范围内").numerator == 1 && m(MetricCatalog.qaAccuracy, "授权范围内").denominator == 1)
+        #expect(result.notes[0].contains("补评 1 次（tiny Q1 mcp #2 correct）") && result.notes.contains("别的说明"))
+        #expect(!result.notes.contains { $0.hasPrefix("外部 Agent 问答未完成评分") })
+        // 已有的结论原样保留。
+        let record = try BenchmarkFiles.decoder().decode(AgentQADetails.Record.self, from: Data(contentsOf: out.appendingPathComponent("details/tiny-agent-qa-trials.json")))
+        #expect(record.trials.count { $0.judgment?.rationale == "kept" } == 7 && record.trials.count { $0.judgment?.rationale == "r" } == 1)
+        // 不覆盖已有的目录。
+        await #expect(throws: AgentQARescore.Failure.self) {
+            _ = try await AgentQARescore.run(source, options: BenchOptions(repository: root, runDirectory: out), judgeOverride: { ContainsJudge() }, log: { _ in })
+        }
+    }
+}
+
 @Suite("Agent QA through the Hub's external MCP", .serialized, .enabled(if: HubTestSupport.goAvailable, "needs go to build amai-hub"))
 struct AgentQAHubTests {
     /// 假的 `claude`：按参数与输入决定扮演哪一组，输出 stream-json。MCP 组"调用"一次 search_observations（结果是写死的），
@@ -360,6 +452,7 @@ struct AgentQAHubTests {
         func m(_ spec: MetricSpec, _ variant: String? = nil) throws -> AmaiBenchmark.Measurement { try #require(ctx.measurements.first { $0.metric == spec.id && $0.variant == variant }) }
         #expect(try m(MetricCatalog.agentAccuracy).value == 1)
         #expect(try m(MetricCatalog.agentAccuracy, "baseline").value == 0)
+        #expect(try m(MetricCatalog.agentAccuracy, "mcp·授权范围内").value == 1)
         #expect(try m(MetricCatalog.agentAccuracy, "oracle").value == 1)
         #expect(try m(MetricCatalog.agentGain).value == 1 && m(MetricCatalog.agentGain).n == 2)
         // 一道题作答两次：两个样本、一个抽样单位，区间按一道题算（很宽），不因为重复作答变窄。
