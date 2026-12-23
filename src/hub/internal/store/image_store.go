@@ -34,6 +34,9 @@ type imageStore struct {
 	codec *blob.Codec
 	// trashMu 串行化待删清单的处理与暂停计数：暂停返回之后，没有任何一次清单处理还在删文件。
 	trashMu sync.Mutex
+	// stagingMu：上传写暂存时取读锁，用户删除清空暂存时取写锁。清空因此不会删掉写到一半的临时文件（上传会改名失败），
+	// 也不会漏掉清空时正在写的上传。
+	stagingMu sync.RWMutex
 	// paused 是正在进行的备份数；大于 0 时不处理待删清单（见 blob_backup.go）。
 	paused int
 	// fileClock 给文件的修改时间用。文件的修改时间属于文件系统的时钟，清扫拿它与调用方给的 now 比较，
@@ -89,7 +92,10 @@ func (s *Store) StageImage(ctx context.Context, sha256Hex, contentType string, d
 	if err != nil {
 		return StagedImage{}, invalidImage(err)
 	}
-	if err := images.dir.WriteStaged(data, sha256Hex, format, images.fileClock()); err != nil {
+	images.stagingMu.RLock()
+	err = images.dir.WriteStaged(data, sha256Hex, format, images.fileClock())
+	images.stagingMu.RUnlock()
+	if err != nil {
 		return StagedImage{}, err
 	}
 	return StagedImage{SHA256: sha256Hex, ContentType: format.ContentType(), Width: info.Width, Height: info.Height, Bytes: len(data)}, nil

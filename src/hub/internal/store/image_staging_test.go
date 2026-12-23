@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -232,4 +233,47 @@ func TestStaging_ADamagedUploadIsNeverPromoted(t *testing.T) {
 	equal(t, "state", imageState(t, s, "o-1").state, "none")
 	equal(t, "files", len(blobFiles(t, s)), 0)
 	expectStored(t, attach(t, s, "o-1", upload))
+}
+
+// 用户删除会清空暂存；与它同时进行的上传要么已经到达（随之清掉），要么在之后到达，不会因为临时文件被清掉而失败。
+func TestStaging_AnUploadInProgressSurvivesTheEraseCleanup(t *testing.T) {
+	s := openStore(t)
+	done := make(chan struct{})
+	var cleaner sync.WaitGroup
+	cleaner.Add(1)
+	go func() {
+		defer cleaner.Done()
+		for {
+			select {
+			case <-done:
+				return
+			default:
+				if failed, err := s.images().removeUnreferencedUploads(ctxBg); err != nil || failed != 0 {
+					t.Errorf("cleanup: %d left, %v", failed, err)
+					return
+				}
+			}
+		}
+	}()
+	var uploads sync.WaitGroup
+	for i := range 4 {
+		uploads.Add(1)
+		go func() {
+			defer uploads.Done()
+			image := screen(i)
+			for range 100 {
+				if _, err := s.StageImage(ctxBg, image.ref.SHA256, image.ref.ContentType, image.data); err != nil {
+					t.Errorf("upload during the cleanup: %v", err)
+					return
+				}
+			}
+		}()
+	}
+	uploads.Wait()
+	close(done)
+	cleaner.Wait()
+	_, err := s.images().removeUnreferencedUploads(ctxBg)
+	noError(t, err)
+	listing := s.images().dir.Scan()
+	equal(t, "left in staging", len(listing.Staged)+len(listing.Temporaries), 0)
 }

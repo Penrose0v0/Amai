@@ -8,6 +8,7 @@ import (
 	"runtime"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -543,5 +544,34 @@ func TestStaging_ConcurrentUploadsOfTheSameImageLeaveOneFile(t *testing.T) {
 	}
 	if data, err := dir.ReadStaged(shaA, JPEG); err != nil || !bytes.Equal(data, payload) {
 		t.Fatalf("staged content is damaged: %v", err)
+	}
+}
+
+// 同一份上传被几处同时引用、又有人重新上传：转正要么成功，要么如实说"不在了"，不会报改名失败。
+func TestStaging_ConcurrentPromotionsOfTheSameUploadReportAbsentNotAnError(t *testing.T) {
+	dir := NewDirectory(t.TempDir())
+	payload := bytes.Repeat([]byte("p"), 1<<10)
+	var wg sync.WaitGroup
+	errs := make(chan error, 8)
+	for range 8 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for range 300 {
+				if err := dir.WriteStaged(payload, shaA, PNG, time.Now()); err != nil {
+					errs <- err
+					return
+				}
+				if err := dir.Promote(shaA, PNG, NewRelativePath(day, PNG), time.Now()); err != nil && !errors.Is(err, ErrAbsent) {
+					errs <- err
+					return
+				}
+			}
+		}()
+	}
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		t.Fatalf("concurrent promotion: %v", err)
 	}
 }

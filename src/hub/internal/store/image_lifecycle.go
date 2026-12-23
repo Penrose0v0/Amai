@@ -98,6 +98,8 @@ func (i *imageStore) removeTrashedFilesLocked(ctx context.Context) (int, error) 
 // 所以整个暂存清空；与删除无关的在途上传会在附图时得到 ImageNotUploaded，由设备重新上传。
 // 返回没能删掉的文件数。
 func (i *imageStore) removeUnreferencedUploads(context.Context) (int, error) {
+	i.stagingMu.Lock()
+	defer i.stagingMu.Unlock()
 	listing := i.dir.Scan()
 	failed := 0
 	for _, entry := range listing.Staged {

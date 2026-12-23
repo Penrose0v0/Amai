@@ -35,6 +35,8 @@ const (
 	filePrefix      = "b-"
 	stagedPrefix    = "u-"
 	temporarySuffix = ".tmp"
+	// promoteAttempts 是一次转正里改名的次数上限（见 Promote）。
+	promoteAttempts = 16
 	// MaxFileBytes 是读取一个图像文件时接受的最大字节数。超过它的文件不读进内存。
 	MaxFileBytes = 64 << 20
 )
@@ -462,30 +464,27 @@ func (d *Directory) Promote(sha256Hex string, format Format, relativePath string
 	if err := ensureDirectory(d.root); err != nil {
 		return err
 	}
-	if err := ensureDirectory(filepath.Dir(final)); err != nil {
-		return err
-	}
-	if err := os.Chtimes(staged, now, now); err != nil {
-		if errors.Is(err, fs.ErrNotExist) {
-			return ErrAbsent
-		}
-		return ioError("utimes", err)
-	}
-	err := os.Rename(staged, final)
-	if errors.Is(err, fs.ErrNotExist) {
-		if !d.Exists(stagedRelative) {
-			return ErrAbsent
-		}
-		// 清扫刚好删掉了空的日期目录：重建一次。
+	// 改名报"不存在"有两种原因：清扫刚好删掉了空的日期目录（重建），或暂存的文件被别的引用用掉了
+	// （ErrAbsent；同一张图刚好又上传了一次时，用新的那份再试）。
+	var err error
+	for range promoteAttempts {
 		if err := ensureDirectory(filepath.Dir(final)); err != nil {
 			return err
 		}
-		err = os.Rename(staged, final)
+		if err = os.Chtimes(staged, now, now); err == nil {
+			err = os.Rename(staged, final)
+		}
+		if err == nil {
+			return nil
+		}
+		if !errors.Is(err, fs.ErrNotExist) {
+			return ioError("rename", err)
+		}
+		if !d.Exists(stagedRelative) {
+			return ErrAbsent
+		}
 	}
-	if err != nil {
-		return ioError("rename", err)
-	}
-	return nil
+	return ioError("rename", err)
 }
 
 // Demote 把一张刚转正、却没能记进数据库的图像放回暂存目录（数据库出错时用：上传没有白费，重试时还在）。
