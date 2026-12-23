@@ -14614,6 +14614,22 @@
         }
       }
     },
+    "连不上 Amai Hub。%@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Can't connect to Amai Hub. %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amai Hub に接続できません。%@"
+          }
+        }
+      }
+    },
     "连接失败：%@": {
       "localizations": {
         "en": {

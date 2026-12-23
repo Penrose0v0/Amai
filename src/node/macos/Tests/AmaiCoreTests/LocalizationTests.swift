@@ -62,6 +62,15 @@ struct LocalizationTests {
         }
     }
 
+    @Test("English sentences are separated by a space")
+    func englishSentencesAreSeparated() throws {
+        for (key, values) in try Self.catalog() {
+            guard let en = values["en"] else { continue }
+            #expect(!en.contains(/[.!?]%(\d+\$)?@/), "\(key) → \(en)")
+        }
+        #expect(try Self.catalog()["连不上 Amai Hub。%@"]?["en"] == "Can't connect to Amai Hub. %@")
+    }
+
     @Test("Japanese text contains no Simplified Chinese characters")
     func japaneseIsNotChinese() throws {
         // 只在简体中文中使用、日文写法不同的常用字（日文分别写作 們 這 説 時 間 記 憶 録 為 …）。

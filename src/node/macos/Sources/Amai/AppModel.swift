@@ -553,7 +553,8 @@ final class AppModel {
 
     /// 菜单里的 Hub 进程问题。沿用"连不上 Amai Hub"，后面说明原因。
     var hubProcessIssue: String? {
-        let unreachable = String(localized: "连不上 Amai Hub。")
+        // 两句之间要不要空格由各语言的译文决定（英文要）。
+        func unreachable(_ reason: String) -> String { String(localized: "连不上 Amai Hub。\(reason)") }
         switch hubProcessPhase {
         case .idle, .starting, .running, .stopped:
             return nil
@@ -562,25 +563,25 @@ final class AppModel {
         case .upgradingDatabase(let percent):
             return String(localized: "正在升级数据库（\(percent)%），完成之前暂时看不到记忆。现在退出的话，下次要从头再来。")
         case .restarting(let attempt, _, _):
-            return unreachable + String(localized: "正在重新启动（第 \(attempt) 次）。")
+            return unreachable(String(localized: "正在重新启动（第 \(attempt) 次）。"))
         case .failed(let failure):
             switch failure {
             case .missingExecutable:
-                return unreachable + String(localized: "安装不完整，请重新安装 Amai。")
+                return unreachable(String(localized: "安装不完整，请重新安装 Amai。"))
             case .adoption:
-                return unreachable + String(localized: "接管现有数据没有完成，数据保持原样。")
+                return unreachable(String(localized: "接管现有数据没有完成，数据保持原样。"))
             case .databaseInUse:
-                return unreachable + String(localized: "主数据库正被其他程序使用（另一个 Amai 或外部 MCP 客户端），退出它们后重新启动 Amai。")
+                return unreachable(String(localized: "主数据库正被其他程序使用（另一个 Amai 或外部 MCP 客户端），退出它们后重新启动 Amai。"))
             case .legacyData:
                 return Self.legacyDataMessage
             case .incompatible(let handshake):
-                return unreachable + String(localized: "Hub 的版本（\(handshake.hostVersion)）与这个 App 不兼容。")
+                return unreachable(String(localized: "Hub 的版本（\(handshake.hostVersion)）与这个 App 不兼容。"))
             case .databaseUpgrade:
-                return unreachable + String(localized: "升级数据库没有完成，数据保持原样。重新启动 Amai 会再试一次。")
+                return unreachable(String(localized: "升级数据库没有完成，数据保持原样。重新启动 Amai 会再试一次。"))
             case .diskSpace:
-                return unreachable + String(localized: "磁盘空间不够升级数据库，数据保持原样。腾出空间后重新启动 Amai。")
+                return unreachable(String(localized: "磁盘空间不够升级数据库，数据保持原样。腾出空间后重新启动 Amai。"))
             case .rejected:
-                return unreachable + String(localized: "Hub 拒绝启动。")
+                return unreachable(String(localized: "Hub 拒绝启动。"))
             }
         }
     }
