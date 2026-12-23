@@ -27,6 +27,10 @@ public actor HubSupervisor {
         /// 不再自动重试：程序不在包里、接管失败、有没迁移的 v0.2 数据、版本不兼容、启动配置被拒绝。
         case failed(Failure)
         case stopped
+
+        /// 采集也要停：有没迁移的 v0.2 数据时，Hub 要等用户装 v0.3.x 完成迁移之后才会启动，采到的内容没有去处。
+        /// 其余失败时照常采集：内容留在发件箱里，Hub 恢复之后补传。
+        public var stopsCapture: Bool { self == .failed(.legacyData) }
     }
 
     public enum Failure: Equatable, Sendable {

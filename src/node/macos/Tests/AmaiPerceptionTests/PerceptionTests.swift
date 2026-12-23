@@ -1,3 +1,4 @@
+import AmaiCore
 import Foundation
 import Testing
 @testable import AmaiPerception
@@ -97,5 +98,24 @@ struct ExclusionListPolicyTests {
             for: CaptureContext(frontmostBundleId: "com.apple.dt.Xcode", frontmostAppName: "Xcode")
         )
         #expect(decision == .capture)
+    }
+}
+
+/// 有没迁移的 v0.2 数据时 Hub 不会启动，采集必须停下（`HubSupervisor.Phase.stopsCapture`）。
+@Suite("PerceptionCoordinator disabled")
+struct PerceptionCoordinatorDisabledTests {
+    @Test("a disabled coordinator never starts capturing again")
+    func staysStopped() async throws {
+        let root = try TempDir.make()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let coordinator = try PerceptionCoordinator(paths: AmaiPaths(root: root), configuration: .default)
+        await coordinator.disable()
+        // 启动时恢复上次的状态、用户点"继续记录"都走这两个入口。
+        await coordinator.start()
+        #expect(await coordinator.status().state == .stopped)
+        await coordinator.resume()
+        #expect(await coordinator.status().state == .stopped)
+        #expect(await coordinator.status().screen == ScreenCaptureStats())
+        await coordinator.stop()
     }
 }

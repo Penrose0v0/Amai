@@ -63,6 +63,8 @@ public actor PerceptionCoordinator {
     private let activations = AppActivationObserver()
 
     private var started = false
+    /// 见 `disable()`。
+    private var disabled = false
     private var userPaused = false
     private var purgeTask: Task<Void, Never>?
     private var pausedPlaceholderTask: Task<Void, Never>?
@@ -202,8 +204,15 @@ public actor PerceptionCoordinator {
         return await FrameStore.recoverInterruptedSegments(in: spool.root)
     }
 
+    /// 停止采集，并且这次运行里不再开始：之后的 `start()` 与 `resume()` 什么都不做，与正在进行的 `start()` 谁先谁后都一样。
+    /// 用于采到的内容没有去处的情形（有没迁移的 v0.2 数据，Hub 不会启动）。
+    public func disable() async {
+        disabled = true
+        await stop()
+    }
+
     public func start() async {
-        guard !started else { return }
+        guard !started, !disabled else { return }
         started = true
         userPaused = false
         interaction.setPaused(false)
@@ -217,6 +226,11 @@ public actor PerceptionCoordinator {
             await capturer.start()
         }
         await live.setBackgroundActive(true)
+        // 启动途中被停用：`stop()` 先于上面几步执行，把刚启动的再停掉。
+        if disabled {
+            await stopSources()
+            return
+        }
         purgeTask = Task { [spool] in
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(3600))
@@ -233,6 +247,11 @@ public actor PerceptionCoordinator {
         purgeTask = nil
         pausedPlaceholderTask?.cancel()
         pausedPlaceholderTask = nil
+        await stopSources()
+        log.info("perception stopped")
+    }
+
+    private func stopSources() async {
         await triggers?.stop()
         await activations.stop()
         await capturer.stop()
@@ -240,7 +259,6 @@ public actor PerceptionCoordinator {
         await interaction.stop()
         await systemState.stop()
         power.stop()
-        log.info("perception stopped")
     }
 
     /// 暂停所有感知通道：截图（含正在进行的一次）、焦点切换记录、后台最近画面。交互式读取不受影响（见 `startInteractiveTracking`）。
@@ -255,6 +273,7 @@ public actor PerceptionCoordinator {
     }
 
     public func resume() async {
+        guard !disabled else { return }
         userPaused = false
         interaction.setPaused(false)
         // 等占位任务真正结束再解除暂停：它可能正挂在一次 `performTick()` 里，解除暂停后那一次会变成真实截图，

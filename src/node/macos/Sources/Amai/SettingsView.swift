@@ -129,7 +129,7 @@ private struct GeneralSettingsView: View {
     private var recordingButton: some View {
         switch model.status?.state {
         case .paused: Button("继续") { model.resume() }
-        case .stopped: Button("继续") { model.start() }
+        case .stopped: Button("继续") { model.start() }.disabled(model.needsLegacyMigration)
         case nil: Button("暂停") {}.disabled(true)
         default: Button("暂停") { model.pause() }
         }

@@ -497,6 +497,8 @@ final class AppModel {
             if let hubReadySync { Task { await hubReadySync.hubReady() } }
         case .failed(let failure):
             AmaiLog.logger("app").error("amai-hub is not running: \(String(describing: failure), privacy: .public)")
+            // 用户选择的采集状态（captureIntent）不变：迁移、升级之后照常恢复。
+            if phase.stopsCapture, let coordinator { Task { await coordinator.disable(); await refresh() } }
             if let hubReadySync { Task { await hubReadySync.hubGone() } }
         case .restarting(let attempt, let delay, let reason):
             AmaiLog.logger("app").error("amai-hub exited (\(reason, privacy: .public)); restart \(attempt) in \(delay)s")

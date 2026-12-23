@@ -323,6 +323,7 @@ private struct MenuContent: View {
         switch model.status?.state {
         case .stopped:
             Button("继续记录") { model.start() }
+                .disabled(model.needsLegacyMigration)
         case .paused:
             Button("继续记录") { model.resume() }
         case .running, .error, .permissionMissing:

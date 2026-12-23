@@ -318,6 +318,7 @@ struct HubSupervisorTests {
         let supervisor = HubSupervisor(configuration: Self.configuration(root, hub: hub))
         await supervisor.start()
         #expect(await supervisor.phase == .failed(.legacyData))
+        #expect(await supervisor.phase.stopsCapture)
         #expect(!FileManager.default.fileExists(atPath: root.appendingPathComponent("calls").path))
     }
 
