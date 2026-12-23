@@ -101,6 +101,12 @@ extension PreviewFixture {
                 try data.setUserPrivacy(of: .activity(id), level: level)
             }
         }
+        env.setActivityTopics = { id, categories in
+            try await self.write { data in
+                guard let id = PreviewData.canonicalId(id) else { throw StoreError.notFound(kind: "activity", id: id) }
+                try data.setActivityTopics(id: id, categories: categories)
+            }
+        }
         env.notes = { scope in await self.read { $0.notes(scope: scope) } }
         env.createNote = { scope, body, level in
             try await self.write { try $0.createNote(scope: scope, body: body, privacy: PrivacyVerdict(level: level, basis: .user), by: .user) }

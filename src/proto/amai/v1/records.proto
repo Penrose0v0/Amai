@@ -53,6 +53,16 @@ message ActivityRecord {
   string privacy_basis = 14;
   google.protobuf.Timestamp create_time = 15;
   google.protobuf.Timestamp update_time = 16;
+  // 涉及的类别（ADR-0024 决定一）。还没有判定时不设置；去掉过读不到的句子时也不设置。
+  ContentTopics topics = 17;
+}
+
+// 一项内容涉及的类别。categories 为空表示不涉及任何个人信息。
+message ContentTopics {
+  // general | work | goals | social | health | finance。
+  repeated string categories = 1;
+  // 由用户设定：不再随来源与重新判定变化。
+  bool by_user = 2;
 }
 
 // 记忆的状态。对应 MemoryStatus。

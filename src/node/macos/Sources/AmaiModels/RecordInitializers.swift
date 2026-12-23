@@ -41,9 +41,9 @@ extension ActivityRecord {
     package static func restored(
         id: String, day: String, start: Date, end: Date, title: String, summary: String, category: String, apps: [String],
         confidence: Double?, origin: String, status: ActivityStatus, userEditedAt: Date?, privacyLevel: PrivacyLevel?,
-        privacyBasis: PrivacyBasis?, createdAt: Date, updatedAt: Date
+        privacyBasis: PrivacyBasis?, createdAt: Date, updatedAt: Date, topics: ActivityTopics? = nil
     ) -> Self {
-        Self(id: id, day: day, start: start, end: end, title: title, summary: summary, category: category, apps: apps, confidence: confidence, origin: origin, status: status, userEditedAt: userEditedAt, privacyLevel: privacyLevel, privacyBasis: privacyBasis, createdAt: createdAt, updatedAt: updatedAt)
+        Self(id: id, day: day, start: start, end: end, title: title, summary: summary, category: category, apps: apps, confidence: confidence, origin: origin, status: status, userEditedAt: userEditedAt, privacyLevel: privacyLevel, privacyBasis: privacyBasis, createdAt: createdAt, updatedAt: updatedAt, topics: topics)
     }
 }
 

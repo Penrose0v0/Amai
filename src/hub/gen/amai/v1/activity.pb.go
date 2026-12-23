@@ -812,6 +812,104 @@ func (*SetActivityPrivacyResponse) Descriptor() ([]byte, []int) {
 	return file_amai_v1_activity_proto_rawDescGZIP(), []int{12}
 }
 
+type SetActivityTopicsRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// 为空表示不涉及任何个人信息。
+	Categories []string `protobuf:"bytes,2,rep,name=categories,proto3" json:"categories,omitempty"`
+	// 撤掉用户的设定；此时忽略 categories。
+	Automatic     bool `protobuf:"varint,3,opt,name=automatic,proto3" json:"automatic,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetActivityTopicsRequest) Reset() {
+	*x = SetActivityTopicsRequest{}
+	mi := &file_amai_v1_activity_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetActivityTopicsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetActivityTopicsRequest) ProtoMessage() {}
+
+func (x *SetActivityTopicsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_amai_v1_activity_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetActivityTopicsRequest.ProtoReflect.Descriptor instead.
+func (*SetActivityTopicsRequest) Descriptor() ([]byte, []int) {
+	return file_amai_v1_activity_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *SetActivityTopicsRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *SetActivityTopicsRequest) GetCategories() []string {
+	if x != nil {
+		return x.Categories
+	}
+	return nil
+}
+
+func (x *SetActivityTopicsRequest) GetAutomatic() bool {
+	if x != nil {
+		return x.Automatic
+	}
+	return false
+}
+
+type SetActivityTopicsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetActivityTopicsResponse) Reset() {
+	*x = SetActivityTopicsResponse{}
+	mi := &file_amai_v1_activity_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetActivityTopicsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetActivityTopicsResponse) ProtoMessage() {}
+
+func (x *SetActivityTopicsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_amai_v1_activity_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetActivityTopicsResponse.ProtoReflect.Descriptor instead.
+func (*SetActivityTopicsResponse) Descriptor() ([]byte, []int) {
+	return file_amai_v1_activity_proto_rawDescGZIP(), []int{14}
+}
+
 var File_amai_v1_activity_proto protoreflect.FileDescriptor
 
 const file_amai_v1_activity_proto_rawDesc = "" +
@@ -873,21 +971,29 @@ const file_amai_v1_activity_proto_rawDesc = "" +
 	"\x19SetActivityPrivacyRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12+\n" +
 	"\x05level\x18\x02 \x01(\x0e2\x15.amai.v1.PrivacyLevelR\x05level\"\x1c\n" +
-	"\x1aSetActivityPrivacyResponse*\xf7\x01\n" +
+	"\x1aSetActivityPrivacyResponse\"h\n" +
+	"\x18SetActivityTopicsRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1e\n" +
+	"\n" +
+	"categories\x18\x02 \x03(\tR\n" +
+	"categories\x12\x1c\n" +
+	"\tautomatic\x18\x03 \x01(\bR\tautomatic\"\x1b\n" +
+	"\x19SetActivityTopicsResponse*\xf7\x01\n" +
 	"\x13ActivityWriteResult\x12%\n" +
 	"!ACTIVITY_WRITE_RESULT_UNSPECIFIED\x10\x00\x12!\n" +
 	"\x1dACTIVITY_WRITE_RESULT_CREATED\x10\x01\x12!\n" +
 	"\x1dACTIVITY_WRITE_RESULT_UPDATED\x10\x02\x12#\n" +
 	"\x1fACTIVITY_WRITE_RESULT_UNCHANGED\x10\x03\x12(\n" +
 	"$ACTIVITY_WRITE_RESULT_USER_EDIT_KEPT\x10\x04\x12$\n" +
-	" ACTIVITY_WRITE_RESULT_TOMBSTONED\x10\x052\x8f\x04\n" +
+	" ACTIVITY_WRITE_RESULT_TOMBSTONED\x10\x052\xeb\x04\n" +
 	"\x0fActivityService\x12Z\n" +
 	"\x11ListDayActivities\x12!.amai.v1.ListDayActivitiesRequest\x1a\".amai.v1.ListDayActivitiesResponse\x12H\n" +
 	"\vGetActivity\x12\x1b.amai.v1.GetActivityRequest\x1a\x1c.amai.v1.GetActivityResponse\x12W\n" +
 	"\x10SearchActivities\x12 .amai.v1.SearchActivitiesRequest\x1a!.amai.v1.SearchActivitiesResponse\x12K\n" +
 	"\fSaveActivity\x12\x1c.amai.v1.SaveActivityRequest\x1a\x1d.amai.v1.SaveActivityResponse\x12Q\n" +
 	"\x0eDeleteActivity\x12\x1e.amai.v1.DeleteActivityRequest\x1a\x1f.amai.v1.DeleteActivityResponse\x12]\n" +
-	"\x12SetActivityPrivacy\x12\".amai.v1.SetActivityPrivacyRequest\x1a#.amai.v1.SetActivityPrivacyResponseB7Z5github.com/Penrose0v0/Amai/src/hub/gen/amai/v1;amaiv1b\x06proto3"
+	"\x12SetActivityPrivacy\x12\".amai.v1.SetActivityPrivacyRequest\x1a#.amai.v1.SetActivityPrivacyResponse\x12Z\n" +
+	"\x11SetActivityTopics\x12!.amai.v1.SetActivityTopicsRequest\x1a\".amai.v1.SetActivityTopicsResponseB7Z5github.com/Penrose0v0/Amai/src/hub/gen/amai/v1;amaiv1b\x06proto3"
 
 var (
 	file_amai_v1_activity_proto_rawDescOnce sync.Once
@@ -902,7 +1008,7 @@ func file_amai_v1_activity_proto_rawDescGZIP() []byte {
 }
 
 var file_amai_v1_activity_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_amai_v1_activity_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
+var file_amai_v1_activity_proto_msgTypes = make([]protoimpl.MessageInfo, 15)
 var file_amai_v1_activity_proto_goTypes = []any{
 	(ActivityWriteResult)(0),           // 0: amai.v1.ActivityWriteResult
 	(*ListDayActivitiesRequest)(nil),   // 1: amai.v1.ListDayActivitiesRequest
@@ -918,38 +1024,42 @@ var file_amai_v1_activity_proto_goTypes = []any{
 	(*DeleteActivityResponse)(nil),     // 11: amai.v1.DeleteActivityResponse
 	(*SetActivityPrivacyRequest)(nil),  // 12: amai.v1.SetActivityPrivacyRequest
 	(*SetActivityPrivacyResponse)(nil), // 13: amai.v1.SetActivityPrivacyResponse
-	(*ActivityRecord)(nil),             // 14: amai.v1.ActivityRecord
-	(MatchMode)(0),                     // 15: amai.v1.MatchMode
-	(*timestamppb.Timestamp)(nil),      // 16: google.protobuf.Timestamp
-	(PrivacyLevel)(0),                  // 17: amai.v1.PrivacyLevel
+	(*SetActivityTopicsRequest)(nil),   // 14: amai.v1.SetActivityTopicsRequest
+	(*SetActivityTopicsResponse)(nil),  // 15: amai.v1.SetActivityTopicsResponse
+	(*ActivityRecord)(nil),             // 16: amai.v1.ActivityRecord
+	(MatchMode)(0),                     // 17: amai.v1.MatchMode
+	(*timestamppb.Timestamp)(nil),      // 18: google.protobuf.Timestamp
+	(PrivacyLevel)(0),                  // 19: amai.v1.PrivacyLevel
 }
 var file_amai_v1_activity_proto_depIdxs = []int32{
-	14, // 0: amai.v1.ListDayActivitiesResponse.activities:type_name -> amai.v1.ActivityRecord
-	14, // 1: amai.v1.GetActivityResponse.activity:type_name -> amai.v1.ActivityRecord
-	15, // 2: amai.v1.SearchActivitiesRequest.match:type_name -> amai.v1.MatchMode
-	16, // 3: amai.v1.SearchActivitiesRequest.from_time:type_name -> google.protobuf.Timestamp
-	16, // 4: amai.v1.SearchActivitiesRequest.to_time:type_name -> google.protobuf.Timestamp
-	14, // 5: amai.v1.SearchActivitiesResponse.activities:type_name -> amai.v1.ActivityRecord
-	16, // 6: amai.v1.ActivityInput.start_time:type_name -> google.protobuf.Timestamp
-	16, // 7: amai.v1.ActivityInput.end_time:type_name -> google.protobuf.Timestamp
-	17, // 8: amai.v1.ActivityInput.privacy_level:type_name -> amai.v1.PrivacyLevel
+	16, // 0: amai.v1.ListDayActivitiesResponse.activities:type_name -> amai.v1.ActivityRecord
+	16, // 1: amai.v1.GetActivityResponse.activity:type_name -> amai.v1.ActivityRecord
+	17, // 2: amai.v1.SearchActivitiesRequest.match:type_name -> amai.v1.MatchMode
+	18, // 3: amai.v1.SearchActivitiesRequest.from_time:type_name -> google.protobuf.Timestamp
+	18, // 4: amai.v1.SearchActivitiesRequest.to_time:type_name -> google.protobuf.Timestamp
+	16, // 5: amai.v1.SearchActivitiesResponse.activities:type_name -> amai.v1.ActivityRecord
+	18, // 6: amai.v1.ActivityInput.start_time:type_name -> google.protobuf.Timestamp
+	18, // 7: amai.v1.ActivityInput.end_time:type_name -> google.protobuf.Timestamp
+	19, // 8: amai.v1.ActivityInput.privacy_level:type_name -> amai.v1.PrivacyLevel
 	7,  // 9: amai.v1.SaveActivityRequest.activity:type_name -> amai.v1.ActivityInput
 	0,  // 10: amai.v1.SaveActivityResponse.result:type_name -> amai.v1.ActivityWriteResult
-	17, // 11: amai.v1.SetActivityPrivacyRequest.level:type_name -> amai.v1.PrivacyLevel
+	19, // 11: amai.v1.SetActivityPrivacyRequest.level:type_name -> amai.v1.PrivacyLevel
 	1,  // 12: amai.v1.ActivityService.ListDayActivities:input_type -> amai.v1.ListDayActivitiesRequest
 	3,  // 13: amai.v1.ActivityService.GetActivity:input_type -> amai.v1.GetActivityRequest
 	5,  // 14: amai.v1.ActivityService.SearchActivities:input_type -> amai.v1.SearchActivitiesRequest
 	8,  // 15: amai.v1.ActivityService.SaveActivity:input_type -> amai.v1.SaveActivityRequest
 	10, // 16: amai.v1.ActivityService.DeleteActivity:input_type -> amai.v1.DeleteActivityRequest
 	12, // 17: amai.v1.ActivityService.SetActivityPrivacy:input_type -> amai.v1.SetActivityPrivacyRequest
-	2,  // 18: amai.v1.ActivityService.ListDayActivities:output_type -> amai.v1.ListDayActivitiesResponse
-	4,  // 19: amai.v1.ActivityService.GetActivity:output_type -> amai.v1.GetActivityResponse
-	6,  // 20: amai.v1.ActivityService.SearchActivities:output_type -> amai.v1.SearchActivitiesResponse
-	9,  // 21: amai.v1.ActivityService.SaveActivity:output_type -> amai.v1.SaveActivityResponse
-	11, // 22: amai.v1.ActivityService.DeleteActivity:output_type -> amai.v1.DeleteActivityResponse
-	13, // 23: amai.v1.ActivityService.SetActivityPrivacy:output_type -> amai.v1.SetActivityPrivacyResponse
-	18, // [18:24] is the sub-list for method output_type
-	12, // [12:18] is the sub-list for method input_type
+	14, // 18: amai.v1.ActivityService.SetActivityTopics:input_type -> amai.v1.SetActivityTopicsRequest
+	2,  // 19: amai.v1.ActivityService.ListDayActivities:output_type -> amai.v1.ListDayActivitiesResponse
+	4,  // 20: amai.v1.ActivityService.GetActivity:output_type -> amai.v1.GetActivityResponse
+	6,  // 21: amai.v1.ActivityService.SearchActivities:output_type -> amai.v1.SearchActivitiesResponse
+	9,  // 22: amai.v1.ActivityService.SaveActivity:output_type -> amai.v1.SaveActivityResponse
+	11, // 23: amai.v1.ActivityService.DeleteActivity:output_type -> amai.v1.DeleteActivityResponse
+	13, // 24: amai.v1.ActivityService.SetActivityPrivacy:output_type -> amai.v1.SetActivityPrivacyResponse
+	15, // 25: amai.v1.ActivityService.SetActivityTopics:output_type -> amai.v1.SetActivityTopicsResponse
+	19, // [19:26] is the sub-list for method output_type
+	12, // [12:19] is the sub-list for method input_type
 	12, // [12:12] is the sub-list for extension type_name
 	12, // [12:12] is the sub-list for extension extendee
 	0,  // [0:12] is the sub-list for field type_name
@@ -969,7 +1079,7 @@ func file_amai_v1_activity_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_amai_v1_activity_proto_rawDesc), len(file_amai_v1_activity_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   13,
+			NumMessages:   15,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

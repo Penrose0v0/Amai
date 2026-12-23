@@ -2,6 +2,7 @@ package query
 
 import (
 	"context"
+	"errors"
 
 	"connectrpc.com/connect"
 
@@ -138,4 +139,28 @@ func (s activityService) SetActivityPrivacy(
 		return nil, s.fail("SetActivityPrivacy", err)
 	}
 	return connectResponse(&amaiv1.SetActivityPrivacyResponse{}), nil
+}
+
+func (s activityService) SetActivityTopics(
+	ctx context.Context, req *connect.Request[amaiv1.SetActivityTopicsRequest],
+) (*connect.Response[amaiv1.SetActivityTopicsResponse], error) {
+	if err := s.owner(ctx); err != nil {
+		return nil, err
+	}
+	var topics *domain.Topics
+	if !req.Msg.GetAutomatic() {
+		var chosen domain.Topics
+		for _, name := range req.Msg.GetCategories() {
+			topic, ok := domain.TopicOf(name)
+			if !ok {
+				return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("unknown category"))
+			}
+			chosen |= topic
+		}
+		topics = &chosen
+	}
+	if err := s.store.SetActivityTopics(ctx, req.Msg.GetId(), topics); err != nil {
+		return nil, s.fail("SetActivityTopics", err)
+	}
+	return connectResponse(&amaiv1.SetActivityTopicsResponse{}), nil
 }

@@ -93,6 +93,65 @@ struct DerivedPrivacyRow: View {
     }
 }
 
+/// 一条活动涉及的类别：活动记录对 Agent 开放时，还要它涉及的每个类别都开放（ADR-0024）。
+/// 由模型在 Agent 第一次读到之前判断，也可以手动设定；设定不需要模型。
+struct ActivityTopicsRow: View {
+    let topics: ActivityTopics?
+    let editable: Bool
+    /// 新的类别；nil 表示回到自动判断。
+    let onChange: ([String]?) -> Void
+
+    var body: some View {
+        MemoryFactRow(label: String(localized: "涉及类别")) {
+            VStack(alignment: .leading, spacing: 4) {
+                if editable {
+                    Menu {
+                        ForEach(MemoryCategory.topicNames, id: \.self) { name in
+                            Toggle(MemoryLabels.categoryName(name), isOn: Binding(
+                                get: { chosen.contains(name) }, set: { onChange(Self.toggled(name, on: $0, in: chosen)) }
+                            ))
+                        }
+                        Divider()
+                        Button("不涉及个人信息") { onChange([]) }
+                        Button("恢复自动判断") { onChange(nil) }
+                            .disabled(topics?.byUser != true)
+                    } label: {
+                        Text(Self.summary(topics))
+                    }
+                    .fixedSize()
+                    .help("外部 Agent 和助手要读到这条活动，这里的每个类别都得对它开放。你设定之后，它不再自动变化。")
+                } else {
+                    Text(Self.summary(topics))
+                }
+                Text(Self.note(topics))
+                    .font(.caption)
+                    .foregroundStyle(.tertiary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    private var chosen: [String] { topics?.categories ?? [] }
+
+    /// 勾选或取消一个类别之后的列表，按固定的顺序。
+    static func toggled(_ name: String, on: Bool, in chosen: [String]) -> [String] {
+        MemoryCategory.topicNames.filter { $0 == name ? on : chosen.contains($0) }
+    }
+
+    static func summary(_ topics: ActivityTopics?) -> String {
+        guard let topics else { return String(localized: "尚未判断") }
+        if topics.categories.isEmpty { return String(localized: "不涉及个人信息") }
+        return topics.categories.map(MemoryLabels.categoryName).formatted(.list(type: .and))
+    }
+
+    static func note(_ topics: ActivityTopics?) -> String {
+        guard let topics else {
+            return String(localized: "只有开放了全部类别的 Agent 能读到。其他 Agent 第一次读到之前，由记忆模型判断。")
+        }
+        return topics.byUser ? String(localized: "由你设定") : String(localized: "由模型判断")
+    }
+}
+
 /// 证据：活动与感知数据。失效的关联标明"来源已删除 / 已过期"；有效的可以跳过去。
 struct EvidenceSection: View {
     let phase: EvidencePhase

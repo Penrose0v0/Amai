@@ -51,6 +51,9 @@ const (
 	// ActivityServiceSetActivityPrivacyProcedure is the fully-qualified name of the ActivityService's
 	// SetActivityPrivacy RPC.
 	ActivityServiceSetActivityPrivacyProcedure = "/amai.v1.ActivityService/SetActivityPrivacy"
+	// ActivityServiceSetActivityTopicsProcedure is the fully-qualified name of the ActivityService's
+	// SetActivityTopics RPC.
+	ActivityServiceSetActivityTopicsProcedure = "/amai.v1.ActivityService/SetActivityTopics"
 )
 
 // ActivityServiceClient is a client for the amai.v1.ActivityService service.
@@ -68,6 +71,8 @@ type ActivityServiceClient interface {
 	DeleteActivity(context.Context, *connect.Request[v1.DeleteActivityRequest]) (*connect.Response[v1.DeleteActivityResponse], error)
 	// owner：设定活动的等级（用户设定）。不存在时 NOT_FOUND。对应 setActivityPrivacy。
 	SetActivityPrivacy(context.Context, *connect.Request[v1.SetActivityPrivacyRequest]) (*connect.Response[v1.SetActivityPrivacyResponse], error)
+	// owner：设定活动涉及的类别（用户设定），或撤掉设定、回到自动判定。不存在时 NOT_FOUND，类别不认识时 INVALID_ARGUMENT。
+	SetActivityTopics(context.Context, *connect.Request[v1.SetActivityTopicsRequest]) (*connect.Response[v1.SetActivityTopicsResponse], error)
 }
 
 // NewActivityServiceClient constructs a client for the amai.v1.ActivityService service. By default,
@@ -117,6 +122,12 @@ func NewActivityServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(activityServiceMethods.ByName("SetActivityPrivacy")),
 			connect.WithClientOptions(opts...),
 		),
+		setActivityTopics: connect.NewClient[v1.SetActivityTopicsRequest, v1.SetActivityTopicsResponse](
+			httpClient,
+			baseURL+ActivityServiceSetActivityTopicsProcedure,
+			connect.WithSchema(activityServiceMethods.ByName("SetActivityTopics")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -128,6 +139,7 @@ type activityServiceClient struct {
 	saveActivity       *connect.Client[v1.SaveActivityRequest, v1.SaveActivityResponse]
 	deleteActivity     *connect.Client[v1.DeleteActivityRequest, v1.DeleteActivityResponse]
 	setActivityPrivacy *connect.Client[v1.SetActivityPrivacyRequest, v1.SetActivityPrivacyResponse]
+	setActivityTopics  *connect.Client[v1.SetActivityTopicsRequest, v1.SetActivityTopicsResponse]
 }
 
 // ListDayActivities calls amai.v1.ActivityService.ListDayActivities.
@@ -160,6 +172,11 @@ func (c *activityServiceClient) SetActivityPrivacy(ctx context.Context, req *con
 	return c.setActivityPrivacy.CallUnary(ctx, req)
 }
 
+// SetActivityTopics calls amai.v1.ActivityService.SetActivityTopics.
+func (c *activityServiceClient) SetActivityTopics(ctx context.Context, req *connect.Request[v1.SetActivityTopicsRequest]) (*connect.Response[v1.SetActivityTopicsResponse], error) {
+	return c.setActivityTopics.CallUnary(ctx, req)
+}
+
 // ActivityServiceHandler is an implementation of the amai.v1.ActivityService service.
 type ActivityServiceHandler interface {
 	// 某一天（yyyy-MM-dd）的全部活动，顺序不限。Hub 自己分页读完。对应 activities(day)。
@@ -175,6 +192,8 @@ type ActivityServiceHandler interface {
 	DeleteActivity(context.Context, *connect.Request[v1.DeleteActivityRequest]) (*connect.Response[v1.DeleteActivityResponse], error)
 	// owner：设定活动的等级（用户设定）。不存在时 NOT_FOUND。对应 setActivityPrivacy。
 	SetActivityPrivacy(context.Context, *connect.Request[v1.SetActivityPrivacyRequest]) (*connect.Response[v1.SetActivityPrivacyResponse], error)
+	// owner：设定活动涉及的类别（用户设定），或撤掉设定、回到自动判定。不存在时 NOT_FOUND，类别不认识时 INVALID_ARGUMENT。
+	SetActivityTopics(context.Context, *connect.Request[v1.SetActivityTopicsRequest]) (*connect.Response[v1.SetActivityTopicsResponse], error)
 }
 
 // NewActivityServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -220,6 +239,12 @@ func NewActivityServiceHandler(svc ActivityServiceHandler, opts ...connect.Handl
 		connect.WithSchema(activityServiceMethods.ByName("SetActivityPrivacy")),
 		connect.WithHandlerOptions(opts...),
 	)
+	activityServiceSetActivityTopicsHandler := connect.NewUnaryHandler(
+		ActivityServiceSetActivityTopicsProcedure,
+		svc.SetActivityTopics,
+		connect.WithSchema(activityServiceMethods.ByName("SetActivityTopics")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/amai.v1.ActivityService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case ActivityServiceListDayActivitiesProcedure:
@@ -234,6 +259,8 @@ func NewActivityServiceHandler(svc ActivityServiceHandler, opts ...connect.Handl
 			activityServiceDeleteActivityHandler.ServeHTTP(w, r)
 		case ActivityServiceSetActivityPrivacyProcedure:
 			activityServiceSetActivityPrivacyHandler.ServeHTTP(w, r)
+		case ActivityServiceSetActivityTopicsProcedure:
+			activityServiceSetActivityTopicsHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -265,4 +292,8 @@ func (UnimplementedActivityServiceHandler) DeleteActivity(context.Context, *conn
 
 func (UnimplementedActivityServiceHandler) SetActivityPrivacy(context.Context, *connect.Request[v1.SetActivityPrivacyRequest]) (*connect.Response[v1.SetActivityPrivacyResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("amai.v1.ActivityService.SetActivityPrivacy is not implemented"))
+}
+
+func (UnimplementedActivityServiceHandler) SetActivityTopics(context.Context, *connect.Request[v1.SetActivityTopicsRequest]) (*connect.Response[v1.SetActivityTopicsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("amai.v1.ActivityService.SetActivityTopics is not implemented"))
 }

@@ -250,6 +250,20 @@ struct ObservationUIGrantTests {
         #expect(model.otherGrants.isEmpty)
     }
 
+    @Test("the note on categories appears only when activity or screen history is open and a category is not")
+    func topicNote() {
+        func grants(_ scopes: [AccessScope]) -> [AccessGrant] {
+            scopes.map { AccessGrant(principal: "external:mcp:x", scope: $0.storageValue, maxLevel: .personal) }
+        }
+        let all = MemoryCategory.topicNames.map { AccessScope.memory($0) }
+        #expect(GrantPresentation.topicNote(grants(all + [.activity, .observation])) == nil)
+        #expect(GrantPresentation.topicNote(grants([.memory("work")])) == nil)
+        #expect(GrantPresentation.topicNote(grants([.observation]))?.isWarning == true)
+        let partial = GrantPresentation.topicNote(grants([.activity] + all.dropLast()))
+        #expect(partial?.isWarning == false)
+        #expect(partial?.text.contains(MemoryCategory(rawValue: "finance")?.localizedName ?? "?") == true)
+    }
+
     @Test("only external agents are managed here: other records in the grant table are listed but cannot be edited or revoked")
     func otherRecords() async throws {
         let store = try await Fixture.seeded()

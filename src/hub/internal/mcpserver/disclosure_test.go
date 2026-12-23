@@ -221,7 +221,7 @@ func TestDisclosure_NoticesAreTheSameInEveryTool(t *testing.T) {
 	}
 	expect(t, len(calls) == len(allTools), "a tool is missing from this test")
 	client, nobody := f.client("agent"), f.client("nobody")
-	want := map[string]any{"memory_categories": []any{"work", "social"}, "activity": true, "screen_history": true, "note": accessNote}
+	want := map[string]any{"memory_categories": []any{"work", "social"}, "activity": true, "screen_history": true, "note": accessNote + accessUnjudged}
 	for name, args := range calls {
 		var parsed struct{ Access map[string]any }
 		result := call(t, client, name, args)

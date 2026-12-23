@@ -1828,6 +1828,22 @@
         }
       }
     },
+    "不涉及个人信息": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No personal information"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "個人情報に関わらない"
+          }
+        }
+      }
+    },
     "不能导出到 Amai 正在使用的记忆目录，请选择其他文件夹。": {
       "localizations": {
         "en": {
@@ -4170,6 +4186,22 @@
         }
       }
     },
+    "只有开放了全部类别的 Agent 能读到。其他 Agent 第一次读到之前，由记忆模型判断。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only agents with access to every category can read it. Before any other agent reads it for the first time, the memory model decides which categories it touches."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "すべてのカテゴリを許可されたエージェントだけが読み取れます。それ以外のエージェントが初めて読み取る前に、記憶モデルが関わるカテゴリを判定します。"
+          }
+        }
+      }
+    },
     "只看某一个应用的屏幕记录。菜单里是已显示的结果中出现过的应用。": {
       "localizations": {
         "en": {
@@ -4794,6 +4826,22 @@
         }
       }
     },
+    "外部 Agent 和助手要读到这条活动，这里的每个类别都得对它开放。你设定之后，它不再自动变化。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "External agents and the assistant can read this activity only if every category here is open to them. Once you set the categories, they no longer change automatically."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "外部エージェントとアシスタントがこの活動を読み取るには、ここにあるカテゴリがすべて許可されている必要があります。設定した後は自動では変わりません。"
+          }
+        }
+      }
+    },
     "外部 Agent 的上限最高是 L2：L3 和 L4 的内容不能授权。": {
       "localizations": {
         "en": {
@@ -5326,6 +5374,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "人物に関連付けられていない記憶"
+          }
+        }
+      }
+    },
+    "尚未判断": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not determined yet"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未判定"
           }
         }
       }
@@ -6564,6 +6628,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "まとめは Amai が生成したもので、ここでは編集できません。"
+          }
+        }
+      }
+    },
+    "恢复自动判断": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Determine automatically again"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自動判定に戻す"
           }
         }
       }
@@ -10342,18 +10422,18 @@
         }
       }
     },
-    "每一项选一个等级上限：助手只读得到不超过上限的内容，选「禁止访问」就完全读不到。L3、L4 和还没有分类的内容助手读不到，这与外部 Agent 的规则相同，由 Amai 的数据库执行。还没有分类的内容会在助手用到时先由记忆模型分类（记忆模型是你确认过的云端模型时）。本机与云端模型使用同一份授权，助手只读，不会修改。": {
+    "每一项选一个等级上限：助手只读得到不超过上限的内容，选「禁止访问」就完全读不到。L3、L4 和还没有分类的内容助手读不到，这与外部 Agent 的规则相同，由 Amai 的数据库执行。活动记录和屏幕历史里，内容涉及的每个主题都开放了才读得到。还没有分类的内容会在助手用到时先由记忆模型分类（记忆模型是你确认过的云端模型时）。本机与云端模型使用同一份授权，助手只读，不会修改。": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Choose a level limit for each item: the assistant can read only content at or below the limit, and nothing at all with “No access”. The assistant never reads L3, L4 or not-yet-classified content; these are the same rules as for external agents, enforced by Amai's database. Content that has not been classified yet is first classified by the memory model when the assistant needs it (when the memory model is a cloud model you have confirmed). Models on this Mac and cloud models share the same access, and the assistant only reads; it never changes anything."
+            "value": "Choose a level limit for each item: the assistant can read only content at or below the limit, and nothing at all with “No access”. The assistant never reads L3, L4 or not-yet-classified content; these are the same rules as for external agents, enforced by Amai's database. In activities and screen history, content can be read only if every category it touches is open. Content that has not been classified yet is first classified by the memory model when the assistant needs it (when the memory model is a cloud model you have confirmed). Models on this Mac and cloud models share the same access, and the assistant only reads; it never changes anything."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "項目ごとにレベルの上限を選んでください。アシスタントは上限以下の内容だけを読み取れ、「アクセスしない」を選ぶとまったく読み取れません。L3、L4、まだ分類されていない内容はアシスタントには読み取れません。これは外部エージェントと同じルールで、Amai のデータベースが適用します。まだ分類されていない内容は、アシスタントが必要としたときに記憶モデルが先に分類します（記憶モデルがあなたの確認済みのクラウドモデルの場合）。この Mac 上のモデルとクラウドモデルは同じ許可を使い、アシスタントは読み取るだけで変更はしません。"
+            "value": "項目ごとにレベルの上限を選んでください。アシスタントは上限以下の内容だけを読み取れ、「アクセスしない」を選ぶとまったく読み取れません。L3、L4、まだ分類されていない内容はアシスタントには読み取れません。これは外部エージェントと同じルールで、Amai のデータベースが適用します。活動と画面の記録では、内容が関わるカテゴリがすべて許可されている場合にだけ読み取れます。まだ分類されていない内容は、アシスタントが必要としたときに記憶モデルが先に分類します（記憶モデルがあなたの確認済みのクラウドモデルの場合）。この Mac 上のモデルとクラウドモデルは同じ許可を使い、アシスタントは読み取るだけで変更はしません。"
           }
         }
       }
@@ -10598,6 +10678,38 @@
         }
       }
     },
+    "没有开放任何记忆类别：在活动记录和屏幕历史里，只读得到不涉及个人信息的内容。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No memory category is open: in activities and screen history, only content without personal information can be read."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "許可された記憶カテゴリがありません。活動と画面の記録では、個人情報に関わらない内容だけを読み取れます。"
+          }
+        }
+      }
+    },
+    "没有开放的类别：%@。活动记录和屏幕历史里涉及它们的内容也读不到。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Categories without access: %@. Content touching them in activities and screen history cannot be read either."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "許可されていないカテゴリ：%@。活動と画面の記録のうち、これらに関わる内容も読み取れません。"
+          }
+        }
+      }
+    },
     "没有找到 Claude Code。请先安装 Claude Code 并用 Claude 订阅登录，然后点「重新检测」；装在不常见的位置时，在下面填写 claude 程序的路径。": {
       "localizations": {
         "en": {
@@ -10774,6 +10886,22 @@
         }
       }
     },
+    "活动记录和屏幕历史还受类别限制：内容涉及的每个类别都开放了，才读得到。类别由记忆模型在第一次读到之前判断；没有可用的模型时，没有判断过的内容只对开放了全部类别的 Agent 可见。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Activities and screen history are also limited by category: content can be read only if every category it touches is open. The memory model determines the categories before content is first read; when no model is available, content without determined categories is visible only to agents with access to every category."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "活動と画面の記録にはカテゴリの制限もあります。内容が関わるカテゴリがすべて許可されている場合にだけ読み取れます。カテゴリは最初に読み取られる前に記憶モデルが判定します。使えるモデルがないときは、未判定の内容はすべてのカテゴリを許可されたエージェントだけに見えます。"
+          }
+        }
+      }
+    },
     "活动记录（时间线与每日总结）": {
       "localizations": {
         "en": {
@@ -10818,6 +10946,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "接続をテスト"
+          }
+        }
+      }
+    },
+    "涉及类别": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Categories touched"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "関わるカテゴリ"
           }
         }
       }
@@ -11174,6 +11318,22 @@
         }
       }
     },
+    "由你设定": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set by you"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自分で設定"
+          }
+        }
+      }
+    },
     "由来": {
       "localizations": {
         "en": {
@@ -11202,6 +11362,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "モデルが分類"
+          }
+        }
+      }
+    },
+    "由模型判断": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Determined by the model"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "モデルが判定"
           }
         }
       }

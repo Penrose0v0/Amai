@@ -186,7 +186,12 @@ func previewItemsToProto(items []store.ErasePreviewItem) []*amaiv1.ErasePreviewI
 // MARK: 活动
 
 func activityToProto(a store.ActivityRecord) *amaiv1.ActivityRecord {
+	var topics *amaiv1.ContentTopics
+	if a.Topics != nil {
+		topics = &amaiv1.ContentTopics{Categories: a.Topics.Names(), ByUser: a.TopicsByUser}
+	}
 	return &amaiv1.ActivityRecord{
+		Topics: topics,
 		Id: a.ID, Day: a.Day, StartTime: ts(a.Start), EndTime: ts(a.End), Title: a.Title, Summary: a.Summary,
 		Category: a.Category, Apps: append([]string(nil), a.Apps...), Confidence: a.Confidence, Origin: a.Origin,
 		Status: string(a.Status), UserEditedAt: tsPtr(a.UserEditedAt),

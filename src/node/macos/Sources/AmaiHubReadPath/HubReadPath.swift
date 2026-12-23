@@ -247,6 +247,15 @@ public struct HubReadPath: Sendable {
         let _: Amai_V1_SetActivityPrivacyResponse = try await call("ActivityService/SetActivityPrivacy", request)
     }
 
+    /// `categories` 为 nil 时撤掉用户的设定，回到自动判断。
+    public func setActivityTopics(id: String, categories: [String]?) async throws {
+        var request = Amai_V1_SetActivityTopicsRequest()
+        request.id = id
+        request.categories = categories ?? []
+        request.automatic = categories == nil
+        let _: Amai_V1_SetActivityTopicsResponse = try await call("ActivityService/SetActivityTopics", request)
+    }
+
     // MARK: 记忆
 
     public func searchMemories(_ query: MemoryQuery) async throws -> [MemoryRecord] {

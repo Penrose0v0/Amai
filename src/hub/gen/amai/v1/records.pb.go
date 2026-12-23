@@ -359,11 +359,13 @@ type ActivityRecord struct {
 	// open | closed。
 	Status string `protobuf:"bytes,11,opt,name=status,proto3" json:"status,omitempty"`
 	// 用户编辑过的时刻；没有编辑过时不设置。
-	UserEditedAt  *timestamppb.Timestamp `protobuf:"bytes,12,opt,name=user_edited_at,json=userEditedAt,proto3" json:"user_edited_at,omitempty"`
-	PrivacyLevel  PrivacyLevel           `protobuf:"varint,13,opt,name=privacy_level,json=privacyLevel,proto3,enum=amai.v1.PrivacyLevel" json:"privacy_level,omitempty"`
-	PrivacyBasis  string                 `protobuf:"bytes,14,opt,name=privacy_basis,json=privacyBasis,proto3" json:"privacy_basis,omitempty"`
-	CreateTime    *timestamppb.Timestamp `protobuf:"bytes,15,opt,name=create_time,json=createTime,proto3" json:"create_time,omitempty"`
-	UpdateTime    *timestamppb.Timestamp `protobuf:"bytes,16,opt,name=update_time,json=updateTime,proto3" json:"update_time,omitempty"`
+	UserEditedAt *timestamppb.Timestamp `protobuf:"bytes,12,opt,name=user_edited_at,json=userEditedAt,proto3" json:"user_edited_at,omitempty"`
+	PrivacyLevel PrivacyLevel           `protobuf:"varint,13,opt,name=privacy_level,json=privacyLevel,proto3,enum=amai.v1.PrivacyLevel" json:"privacy_level,omitempty"`
+	PrivacyBasis string                 `protobuf:"bytes,14,opt,name=privacy_basis,json=privacyBasis,proto3" json:"privacy_basis,omitempty"`
+	CreateTime   *timestamppb.Timestamp `protobuf:"bytes,15,opt,name=create_time,json=createTime,proto3" json:"create_time,omitempty"`
+	UpdateTime   *timestamppb.Timestamp `protobuf:"bytes,16,opt,name=update_time,json=updateTime,proto3" json:"update_time,omitempty"`
+	// 涉及的类别（ADR-0024 决定一）。还没有判定时不设置；去掉过读不到的句子时也不设置。
+	Topics        *ContentTopics `protobuf:"bytes,17,opt,name=topics,proto3" json:"topics,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -510,6 +512,68 @@ func (x *ActivityRecord) GetUpdateTime() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *ActivityRecord) GetTopics() *ContentTopics {
+	if x != nil {
+		return x.Topics
+	}
+	return nil
+}
+
+// 一项内容涉及的类别。categories 为空表示不涉及任何个人信息。
+type ContentTopics struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// general | work | goals | social | health | finance。
+	Categories []string `protobuf:"bytes,1,rep,name=categories,proto3" json:"categories,omitempty"`
+	// 由用户设定：不再随来源与重新判定变化。
+	ByUser        bool `protobuf:"varint,2,opt,name=by_user,json=byUser,proto3" json:"by_user,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ContentTopics) Reset() {
+	*x = ContentTopics{}
+	mi := &file_amai_v1_records_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ContentTopics) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ContentTopics) ProtoMessage() {}
+
+func (x *ContentTopics) ProtoReflect() protoreflect.Message {
+	mi := &file_amai_v1_records_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ContentTopics.ProtoReflect.Descriptor instead.
+func (*ContentTopics) Descriptor() ([]byte, []int) {
+	return file_amai_v1_records_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *ContentTopics) GetCategories() []string {
+	if x != nil {
+		return x.Categories
+	}
+	return nil
+}
+
+func (x *ContentTopics) GetByUser() bool {
+	if x != nil {
+		return x.ByUser
+	}
+	return false
+}
+
 // 长期记忆。对应 MemoryRecord。
 type MemoryRecord struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -542,7 +606,7 @@ type MemoryRecord struct {
 
 func (x *MemoryRecord) Reset() {
 	*x = MemoryRecord{}
-	mi := &file_amai_v1_records_proto_msgTypes[2]
+	mi := &file_amai_v1_records_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -554,7 +618,7 @@ func (x *MemoryRecord) String() string {
 func (*MemoryRecord) ProtoMessage() {}
 
 func (x *MemoryRecord) ProtoReflect() protoreflect.Message {
-	mi := &file_amai_v1_records_proto_msgTypes[2]
+	mi := &file_amai_v1_records_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -567,7 +631,7 @@ func (x *MemoryRecord) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MemoryRecord.ProtoReflect.Descriptor instead.
 func (*MemoryRecord) Descriptor() ([]byte, []int) {
-	return file_amai_v1_records_proto_rawDescGZIP(), []int{2}
+	return file_amai_v1_records_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *MemoryRecord) GetId() string {
@@ -704,7 +768,7 @@ type EvidenceTarget struct {
 
 func (x *EvidenceTarget) Reset() {
 	*x = EvidenceTarget{}
-	mi := &file_amai_v1_records_proto_msgTypes[3]
+	mi := &file_amai_v1_records_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -716,7 +780,7 @@ func (x *EvidenceTarget) String() string {
 func (*EvidenceTarget) ProtoMessage() {}
 
 func (x *EvidenceTarget) ProtoReflect() protoreflect.Message {
-	mi := &file_amai_v1_records_proto_msgTypes[3]
+	mi := &file_amai_v1_records_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -729,7 +793,7 @@ func (x *EvidenceTarget) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EvidenceTarget.ProtoReflect.Descriptor instead.
 func (*EvidenceTarget) Descriptor() ([]byte, []int) {
-	return file_amai_v1_records_proto_rawDescGZIP(), []int{3}
+	return file_amai_v1_records_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *EvidenceTarget) GetTarget() isEvidenceTarget_Target {
@@ -803,7 +867,7 @@ type EvidenceLink struct {
 
 func (x *EvidenceLink) Reset() {
 	*x = EvidenceLink{}
-	mi := &file_amai_v1_records_proto_msgTypes[4]
+	mi := &file_amai_v1_records_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -815,7 +879,7 @@ func (x *EvidenceLink) String() string {
 func (*EvidenceLink) ProtoMessage() {}
 
 func (x *EvidenceLink) ProtoReflect() protoreflect.Message {
-	mi := &file_amai_v1_records_proto_msgTypes[4]
+	mi := &file_amai_v1_records_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -828,7 +892,7 @@ func (x *EvidenceLink) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EvidenceLink.ProtoReflect.Descriptor instead.
 func (*EvidenceLink) Descriptor() ([]byte, []int) {
-	return file_amai_v1_records_proto_rawDescGZIP(), []int{4}
+	return file_amai_v1_records_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *EvidenceLink) GetTarget() *EvidenceTarget {
@@ -890,7 +954,7 @@ type PersonRecord struct {
 
 func (x *PersonRecord) Reset() {
 	*x = PersonRecord{}
-	mi := &file_amai_v1_records_proto_msgTypes[5]
+	mi := &file_amai_v1_records_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -902,7 +966,7 @@ func (x *PersonRecord) String() string {
 func (*PersonRecord) ProtoMessage() {}
 
 func (x *PersonRecord) ProtoReflect() protoreflect.Message {
-	mi := &file_amai_v1_records_proto_msgTypes[5]
+	mi := &file_amai_v1_records_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -915,7 +979,7 @@ func (x *PersonRecord) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PersonRecord.ProtoReflect.Descriptor instead.
 func (*PersonRecord) Descriptor() ([]byte, []int) {
-	return file_amai_v1_records_proto_rawDescGZIP(), []int{5}
+	return file_amai_v1_records_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *PersonRecord) GetId() string {
@@ -1026,7 +1090,7 @@ type AttributeMap struct {
 
 func (x *AttributeMap) Reset() {
 	*x = AttributeMap{}
-	mi := &file_amai_v1_records_proto_msgTypes[6]
+	mi := &file_amai_v1_records_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1038,7 +1102,7 @@ func (x *AttributeMap) String() string {
 func (*AttributeMap) ProtoMessage() {}
 
 func (x *AttributeMap) ProtoReflect() protoreflect.Message {
-	mi := &file_amai_v1_records_proto_msgTypes[6]
+	mi := &file_amai_v1_records_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1051,7 +1115,7 @@ func (x *AttributeMap) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AttributeMap.ProtoReflect.Descriptor instead.
 func (*AttributeMap) Descriptor() ([]byte, []int) {
-	return file_amai_v1_records_proto_rawDescGZIP(), []int{6}
+	return file_amai_v1_records_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *AttributeMap) GetValues() map[string]string {
@@ -1071,7 +1135,7 @@ type StringList struct {
 
 func (x *StringList) Reset() {
 	*x = StringList{}
-	mi := &file_amai_v1_records_proto_msgTypes[7]
+	mi := &file_amai_v1_records_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1083,7 +1147,7 @@ func (x *StringList) String() string {
 func (*StringList) ProtoMessage() {}
 
 func (x *StringList) ProtoReflect() protoreflect.Message {
-	mi := &file_amai_v1_records_proto_msgTypes[7]
+	mi := &file_amai_v1_records_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1096,7 +1160,7 @@ func (x *StringList) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StringList.ProtoReflect.Descriptor instead.
 func (*StringList) Descriptor() ([]byte, []int) {
-	return file_amai_v1_records_proto_rawDescGZIP(), []int{7}
+	return file_amai_v1_records_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *StringList) GetValues() []string {
@@ -1114,7 +1178,7 @@ const file_amai_v1_records_proto_rawDesc = "" +
 	"\n" +
 	"Disclosure\x122\n" +
 	"\tmax_level\x18\x01 \x01(\x0e2\x15.amai.v1.PrivacyLevelR\bmaxLevel\x123\n" +
-	"\x15includes_unclassified\x18\x02 \x01(\bR\x14includesUnclassified\"\x85\x05\n" +
+	"\x15includes_unclassified\x18\x02 \x01(\bR\x14includesUnclassified\"\xb5\x05\n" +
 	"\x0eActivityRecord\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x10\n" +
 	"\x03day\x18\x02 \x01(\tR\x03day\x129\n" +
@@ -1137,8 +1201,14 @@ const file_amai_v1_records_proto_rawDesc = "" +
 	"\vcreate_time\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"createTime\x12;\n" +
 	"\vupdate_time\x18\x10 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
-	"updateTimeB\r\n" +
-	"\v_confidence\"\xbc\x06\n" +
+	"updateTime\x12.\n" +
+	"\x06topics\x18\x11 \x01(\v2\x16.amai.v1.ContentTopicsR\x06topicsB\r\n" +
+	"\v_confidence\"H\n" +
+	"\rContentTopics\x12\x1e\n" +
+	"\n" +
+	"categories\x18\x01 \x03(\tR\n" +
+	"categories\x12\x17\n" +
+	"\aby_user\x18\x02 \x01(\bR\x06byUser\"\xbc\x06\n" +
 	"\fMemoryRecord\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1a\n" +
 	"\bcategory\x18\x02 \x01(\tR\bcategory\x12\x1d\n" +
@@ -1254,7 +1324,7 @@ func file_amai_v1_records_proto_rawDescGZIP() []byte {
 }
 
 var file_amai_v1_records_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
-var file_amai_v1_records_proto_msgTypes = make([]protoimpl.MessageInfo, 11)
+var file_amai_v1_records_proto_msgTypes = make([]protoimpl.MessageInfo, 12)
 var file_amai_v1_records_proto_goTypes = []any{
 	(MatchMode)(0),                // 0: amai.v1.MatchMode
 	(MemoryStatus)(0),             // 1: amai.v1.MemoryStatus
@@ -1263,49 +1333,51 @@ var file_amai_v1_records_proto_goTypes = []any{
 	(PersonStatus)(0),             // 4: amai.v1.PersonStatus
 	(*Disclosure)(nil),            // 5: amai.v1.Disclosure
 	(*ActivityRecord)(nil),        // 6: amai.v1.ActivityRecord
-	(*MemoryRecord)(nil),          // 7: amai.v1.MemoryRecord
-	(*EvidenceTarget)(nil),        // 8: amai.v1.EvidenceTarget
-	(*EvidenceLink)(nil),          // 9: amai.v1.EvidenceLink
-	(*PersonRecord)(nil),          // 10: amai.v1.PersonRecord
-	(*AttributeMap)(nil),          // 11: amai.v1.AttributeMap
-	(*StringList)(nil),            // 12: amai.v1.StringList
-	nil,                           // 13: amai.v1.MemoryRecord.AttributesEntry
-	nil,                           // 14: amai.v1.PersonRecord.AttributesEntry
-	nil,                           // 15: amai.v1.AttributeMap.ValuesEntry
-	(PrivacyLevel)(0),             // 16: amai.v1.PrivacyLevel
-	(*timestamppb.Timestamp)(nil), // 17: google.protobuf.Timestamp
+	(*ContentTopics)(nil),         // 7: amai.v1.ContentTopics
+	(*MemoryRecord)(nil),          // 8: amai.v1.MemoryRecord
+	(*EvidenceTarget)(nil),        // 9: amai.v1.EvidenceTarget
+	(*EvidenceLink)(nil),          // 10: amai.v1.EvidenceLink
+	(*PersonRecord)(nil),          // 11: amai.v1.PersonRecord
+	(*AttributeMap)(nil),          // 12: amai.v1.AttributeMap
+	(*StringList)(nil),            // 13: amai.v1.StringList
+	nil,                           // 14: amai.v1.MemoryRecord.AttributesEntry
+	nil,                           // 15: amai.v1.PersonRecord.AttributesEntry
+	nil,                           // 16: amai.v1.AttributeMap.ValuesEntry
+	(PrivacyLevel)(0),             // 17: amai.v1.PrivacyLevel
+	(*timestamppb.Timestamp)(nil), // 18: google.protobuf.Timestamp
 }
 var file_amai_v1_records_proto_depIdxs = []int32{
-	16, // 0: amai.v1.Disclosure.max_level:type_name -> amai.v1.PrivacyLevel
-	17, // 1: amai.v1.ActivityRecord.start_time:type_name -> google.protobuf.Timestamp
-	17, // 2: amai.v1.ActivityRecord.end_time:type_name -> google.protobuf.Timestamp
-	17, // 3: amai.v1.ActivityRecord.user_edited_at:type_name -> google.protobuf.Timestamp
-	16, // 4: amai.v1.ActivityRecord.privacy_level:type_name -> amai.v1.PrivacyLevel
-	17, // 5: amai.v1.ActivityRecord.create_time:type_name -> google.protobuf.Timestamp
-	17, // 6: amai.v1.ActivityRecord.update_time:type_name -> google.protobuf.Timestamp
-	13, // 7: amai.v1.MemoryRecord.attributes:type_name -> amai.v1.MemoryRecord.AttributesEntry
-	1,  // 8: amai.v1.MemoryRecord.status:type_name -> amai.v1.MemoryStatus
-	17, // 9: amai.v1.MemoryRecord.confirm_time:type_name -> google.protobuf.Timestamp
-	17, // 10: amai.v1.MemoryRecord.user_edited_at:type_name -> google.protobuf.Timestamp
-	16, // 11: amai.v1.MemoryRecord.privacy_level:type_name -> amai.v1.PrivacyLevel
-	17, // 12: amai.v1.MemoryRecord.create_time:type_name -> google.protobuf.Timestamp
-	17, // 13: amai.v1.MemoryRecord.update_time:type_name -> google.protobuf.Timestamp
-	8,  // 14: amai.v1.EvidenceLink.target:type_name -> amai.v1.EvidenceTarget
-	2,  // 15: amai.v1.EvidenceLink.role:type_name -> amai.v1.EvidenceRole
-	3,  // 16: amai.v1.EvidenceLink.state:type_name -> amai.v1.EvidenceState
-	17, // 17: amai.v1.EvidenceLink.create_time:type_name -> google.protobuf.Timestamp
-	14, // 18: amai.v1.PersonRecord.attributes:type_name -> amai.v1.PersonRecord.AttributesEntry
-	4,  // 19: amai.v1.PersonRecord.status:type_name -> amai.v1.PersonStatus
-	17, // 20: amai.v1.PersonRecord.user_edited_at:type_name -> google.protobuf.Timestamp
-	16, // 21: amai.v1.PersonRecord.privacy_level:type_name -> amai.v1.PrivacyLevel
-	17, // 22: amai.v1.PersonRecord.create_time:type_name -> google.protobuf.Timestamp
-	17, // 23: amai.v1.PersonRecord.update_time:type_name -> google.protobuf.Timestamp
-	15, // 24: amai.v1.AttributeMap.values:type_name -> amai.v1.AttributeMap.ValuesEntry
-	25, // [25:25] is the sub-list for method output_type
-	25, // [25:25] is the sub-list for method input_type
-	25, // [25:25] is the sub-list for extension type_name
-	25, // [25:25] is the sub-list for extension extendee
-	0,  // [0:25] is the sub-list for field type_name
+	17, // 0: amai.v1.Disclosure.max_level:type_name -> amai.v1.PrivacyLevel
+	18, // 1: amai.v1.ActivityRecord.start_time:type_name -> google.protobuf.Timestamp
+	18, // 2: amai.v1.ActivityRecord.end_time:type_name -> google.protobuf.Timestamp
+	18, // 3: amai.v1.ActivityRecord.user_edited_at:type_name -> google.protobuf.Timestamp
+	17, // 4: amai.v1.ActivityRecord.privacy_level:type_name -> amai.v1.PrivacyLevel
+	18, // 5: amai.v1.ActivityRecord.create_time:type_name -> google.protobuf.Timestamp
+	18, // 6: amai.v1.ActivityRecord.update_time:type_name -> google.protobuf.Timestamp
+	7,  // 7: amai.v1.ActivityRecord.topics:type_name -> amai.v1.ContentTopics
+	14, // 8: amai.v1.MemoryRecord.attributes:type_name -> amai.v1.MemoryRecord.AttributesEntry
+	1,  // 9: amai.v1.MemoryRecord.status:type_name -> amai.v1.MemoryStatus
+	18, // 10: amai.v1.MemoryRecord.confirm_time:type_name -> google.protobuf.Timestamp
+	18, // 11: amai.v1.MemoryRecord.user_edited_at:type_name -> google.protobuf.Timestamp
+	17, // 12: amai.v1.MemoryRecord.privacy_level:type_name -> amai.v1.PrivacyLevel
+	18, // 13: amai.v1.MemoryRecord.create_time:type_name -> google.protobuf.Timestamp
+	18, // 14: amai.v1.MemoryRecord.update_time:type_name -> google.protobuf.Timestamp
+	9,  // 15: amai.v1.EvidenceLink.target:type_name -> amai.v1.EvidenceTarget
+	2,  // 16: amai.v1.EvidenceLink.role:type_name -> amai.v1.EvidenceRole
+	3,  // 17: amai.v1.EvidenceLink.state:type_name -> amai.v1.EvidenceState
+	18, // 18: amai.v1.EvidenceLink.create_time:type_name -> google.protobuf.Timestamp
+	15, // 19: amai.v1.PersonRecord.attributes:type_name -> amai.v1.PersonRecord.AttributesEntry
+	4,  // 20: amai.v1.PersonRecord.status:type_name -> amai.v1.PersonStatus
+	18, // 21: amai.v1.PersonRecord.user_edited_at:type_name -> google.protobuf.Timestamp
+	17, // 22: amai.v1.PersonRecord.privacy_level:type_name -> amai.v1.PrivacyLevel
+	18, // 23: amai.v1.PersonRecord.create_time:type_name -> google.protobuf.Timestamp
+	18, // 24: amai.v1.PersonRecord.update_time:type_name -> google.protobuf.Timestamp
+	16, // 25: amai.v1.AttributeMap.values:type_name -> amai.v1.AttributeMap.ValuesEntry
+	26, // [26:26] is the sub-list for method output_type
+	26, // [26:26] is the sub-list for method input_type
+	26, // [26:26] is the sub-list for extension type_name
+	26, // [26:26] is the sub-list for extension extendee
+	0,  // [0:26] is the sub-list for field type_name
 }
 
 func init() { file_amai_v1_records_proto_init() }
@@ -1315,20 +1387,20 @@ func file_amai_v1_records_proto_init() {
 	}
 	file_amai_v1_common_proto_init()
 	file_amai_v1_records_proto_msgTypes[1].OneofWrappers = []any{}
-	file_amai_v1_records_proto_msgTypes[2].OneofWrappers = []any{}
-	file_amai_v1_records_proto_msgTypes[3].OneofWrappers = []any{
+	file_amai_v1_records_proto_msgTypes[3].OneofWrappers = []any{}
+	file_amai_v1_records_proto_msgTypes[4].OneofWrappers = []any{
 		(*EvidenceTarget_ActivityId)(nil),
 		(*EvidenceTarget_ObservationId)(nil),
 		(*EvidenceTarget_BlockId)(nil),
 	}
-	file_amai_v1_records_proto_msgTypes[5].OneofWrappers = []any{}
+	file_amai_v1_records_proto_msgTypes[6].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_amai_v1_records_proto_rawDesc), len(file_amai_v1_records_proto_rawDesc)),
 			NumEnums:      5,
-			NumMessages:   11,
+			NumMessages:   12,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

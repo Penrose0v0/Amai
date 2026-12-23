@@ -784,6 +784,9 @@ struct ActivityDetailView: View {
                     DerivedPrivacyRow(level: record.privacyLevel, basis: record.privacyBasis, editable: editable) { level in
                         Task { await model.setActivityLevel(level) }
                     }
+                    ActivityTopicsRow(topics: record.topics, editable: editable && model.canSetActivityTopics) { categories in
+                        Task { await model.setActivityTopics(categories) }
+                    }
                     MemoryFactRow(label: String(localized: "由来")) { Text(MemoryLabels.origin(record.origin)) }
                     if let confidence = record.confidence {
                         MemoryFactRow(label: String(localized: "置信度")) {

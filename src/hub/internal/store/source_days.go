@@ -95,7 +95,7 @@ func evidenceDays(q querier, memory DerivedRef, principal domain.Principal, loca
 			return nil, err
 		}
 		// 没有等级的证据与计算记忆的等级时一样，不参与判断。
-		if !ok || (mix.highest.Valid && !vis.allows(mix.highest)) {
+		if !ok || (mix.highest.Valid && !vis.allows(mix.highest, sql.NullInt64{})) {
 			continue
 		}
 		switch {

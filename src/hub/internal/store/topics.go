@@ -242,8 +242,8 @@ func (v visibility) visibleActivity(a activityRow) (activityRow, bool) {
 		}
 	}
 	a.summary, a.trimmed = strings.TrimSpace(kept.String()), true
-	// 分类与应用说的是整条活动。
-	a.category, a.apps = "", "[]"
+	// 分类、应用与类别说的是整条活动。
+	a.category, a.apps, a.topics = "", "[]", sql.NullInt64{}
 	return a, true
 }
 

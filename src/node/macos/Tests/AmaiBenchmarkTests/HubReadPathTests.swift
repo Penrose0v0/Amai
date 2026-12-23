@@ -406,6 +406,11 @@ enum ReadPathScenario {
         try await s.env.updateNote(note.id, "手写：已决定自建同步")
         try await s.env.setNotePrivacy(note.id, .shareable)
         try await s.env.setActivityPrivacy(activity.id, .personal)
+        let setTopics = try #require(s.env.setActivityTopics)
+        try await setTopics(activity.id, ["work", "health"])
+        #expect(try await s.env.activity(activity.id)?.topics == ActivityTopics(categories: ["work", "health"], byUser: true))
+        try await setTopics(activity.id, nil)
+        #expect(try await s.env.activity(activity.id)?.topics == nil)
         let saved = try await s.env.saveActivity(ActivityWrite(
             id: activity.id, day: day, start: activity.start, end: activity.end, title: "整理笔记（改）", summary: "补了摘要", category: "other",
             privacy: .fixed(PrivacyVerdict(level: .shareable, basis: .user))

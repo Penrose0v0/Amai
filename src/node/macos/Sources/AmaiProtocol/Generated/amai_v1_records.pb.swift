@@ -370,11 +370,38 @@ public nonisolated struct Amai_V1_ActivityRecord: @unchecked Sendable {
   /// Clears the value of `updateTime`. Subsequent reads from it will return its default value.
   public mutating func clearUpdateTime() {_uniqueStorage()._updateTime = nil}
 
+  /// 涉及的类别（ADR-0024 决定一）。还没有判定时不设置；去掉过读不到的句子时也不设置。
+  public var topics: Amai_V1_ContentTopics {
+    get {_storage._topics ?? Amai_V1_ContentTopics()}
+    set {_uniqueStorage()._topics = newValue}
+  }
+  /// Returns true if `topics` has been explicitly set.
+  public var hasTopics: Bool {_storage._topics != nil}
+  /// Clears the value of `topics`. Subsequent reads from it will return its default value.
+  public mutating func clearTopics() {_uniqueStorage()._topics = nil}
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
 
   fileprivate var _storage = _StorageClass.defaultInstance
+}
+
+/// 一项内容涉及的类别。categories 为空表示不涉及任何个人信息。
+public nonisolated struct Amai_V1_ContentTopics: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  /// general | work | goals | social | health | finance。
+  public var categories: [String] = []
+
+  /// 由用户设定：不再随来源与重新判定变化。
+  public var byUser: Bool = false
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
 }
 
 /// 长期记忆。对应 MemoryRecord。
@@ -776,7 +803,7 @@ nonisolated extension Amai_V1_Disclosure: SwiftProtobuf.Message, SwiftProtobuf._
 
 nonisolated extension Amai_V1_ActivityRecord: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".ActivityRecord"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}day\0\u{3}start_time\0\u{3}end_time\0\u{1}title\0\u{1}summary\0\u{1}category\0\u{1}apps\0\u{1}confidence\0\u{1}origin\0\u{1}status\0\u{3}user_edited_at\0\u{3}privacy_level\0\u{3}privacy_basis\0\u{3}create_time\0\u{3}update_time\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}day\0\u{3}start_time\0\u{3}end_time\0\u{1}title\0\u{1}summary\0\u{1}category\0\u{1}apps\0\u{1}confidence\0\u{1}origin\0\u{1}status\0\u{3}user_edited_at\0\u{3}privacy_level\0\u{3}privacy_basis\0\u{3}create_time\0\u{3}update_time\0\u{1}topics\0")
 
   fileprivate class _StorageClass {
     var _id: String = String()
@@ -795,6 +822,7 @@ nonisolated extension Amai_V1_ActivityRecord: SwiftProtobuf.Message, SwiftProtob
     var _privacyBasis: String = String()
     var _createTime: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
     var _updateTime: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
+    var _topics: Amai_V1_ContentTopics? = nil
 
       // This property is used as the initial default value for new instances of the type.
       // The type itself is protecting the reference to its storage via CoW semantics.
@@ -821,6 +849,7 @@ nonisolated extension Amai_V1_ActivityRecord: SwiftProtobuf.Message, SwiftProtob
       _privacyBasis = source._privacyBasis
       _createTime = source._createTime
       _updateTime = source._updateTime
+      _topics = source._topics
     }
   }
 
@@ -855,6 +884,7 @@ nonisolated extension Amai_V1_ActivityRecord: SwiftProtobuf.Message, SwiftProtob
         case 14: try { try decoder.decodeSingularStringField(value: &_storage._privacyBasis) }()
         case 15: try { try decoder.decodeSingularMessageField(value: &_storage._createTime) }()
         case 16: try { try decoder.decodeSingularMessageField(value: &_storage._updateTime) }()
+        case 17: try { try decoder.decodeSingularMessageField(value: &_storage._topics) }()
         default: break
         }
       }
@@ -915,6 +945,9 @@ nonisolated extension Amai_V1_ActivityRecord: SwiftProtobuf.Message, SwiftProtob
       try { if let v = _storage._updateTime {
         try visitor.visitSingularMessageField(value: v, fieldNumber: 16)
       } }()
+      try { if let v = _storage._topics {
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 17)
+      } }()
     }
     try unknownFields.traverse(visitor: &visitor)
   }
@@ -940,10 +973,46 @@ nonisolated extension Amai_V1_ActivityRecord: SwiftProtobuf.Message, SwiftProtob
         if _storage._privacyBasis != rhs_storage._privacyBasis {return false}
         if _storage._createTime != rhs_storage._createTime {return false}
         if _storage._updateTime != rhs_storage._updateTime {return false}
+        if _storage._topics != rhs_storage._topics {return false}
         return true
       }
       if !storagesAreEqual {return false}
     }
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Amai_V1_ContentTopics: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".ContentTopics"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}categories\0\u{3}by_user\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeRepeatedStringField(value: &self.categories) }()
+      case 2: try { try decoder.decodeSingularBoolField(value: &self.byUser) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.categories.isEmpty {
+      try visitor.visitRepeatedStringField(value: self.categories, fieldNumber: 1)
+    }
+    if self.byUser != false {
+      try visitor.visitSingularBoolField(value: self.byUser, fieldNumber: 2)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Amai_V1_ContentTopics, rhs: Amai_V1_ContentTopics) -> Bool {
+    if lhs.categories != rhs.categories {return false}
+    if lhs.byUser != rhs.byUser {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

@@ -811,7 +811,7 @@ func TestRollback_ReverseKeepsDataWrittenAfterTheCommit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(report.Reverse.DroppedObjects) == 0 || len(report.Reverse.DroppedColumns) != 12 || !report.ChatReturned {
+	if len(report.Reverse.DroppedObjects) == 0 || len(report.Reverse.DroppedColumns) != 20 || !report.ChatReturned {
 		t.Fatalf("report %+v", report)
 	}
 	if got := lineage(t, in.store); got != store.LineageSwift {

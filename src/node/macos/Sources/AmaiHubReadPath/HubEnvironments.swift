@@ -77,6 +77,7 @@ extension MemoryManagementEnvironment {
         env.saveActivity = { try await hub.saveActivity($0) }
         env.deleteActivity = { try await hub.deleteActivity(id: $0) }
         env.setActivityPrivacy = { id, level in try await hub.setActivityPrivacy(id: id, level: level) }
+        env.setActivityTopics = { id, categories in try await hub.setActivityTopics(id: id, categories: categories) }
         env.notes = { try await hub.notes(scope: $0) }
         env.createNote = { scope, body, level in try await hub.createNote(scope: scope, body: body, level: level) }
         env.updateNote = { id, body in try await hub.updateNote(id: id, body: body) }

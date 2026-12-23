@@ -17,6 +17,7 @@
       "status" : "closed",
       "summary" : "邮件确认 7 点在 Ramen Ichiban",
       "title" : "约 Aiko 吃晚饭",
+      "topics" : null,
       "updatedAt" : "0001-01-01T00:00:00.000Z",
       "userEditedAt" : null
     },
@@ -37,6 +38,7 @@
       "status" : "closed",
       "summary" : "补了摘要",
       "title" : "整理笔记（改）",
+      "topics" : null,
       "updatedAt" : "0001-01-01T00:00:00.000Z",
       "userEditedAt" : null
     },
@@ -58,6 +60,7 @@
       "status" : "closed",
       "summary" : "读 Stripe 文档，改 Lumen 的同步代码",
       "title" : "研究 Stripe 的按比例计费",
+      "topics" : null,
       "updatedAt" : "0001-01-01T00:00:00.000Z",
       "userEditedAt" : null
     }

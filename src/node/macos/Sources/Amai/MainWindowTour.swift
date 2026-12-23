@@ -63,14 +63,14 @@ enum MainWindowTour {
         func day(_ offset: Int) -> Date {
             Calendar.current.date(byAdding: .day, value: -offset, to: Calendar.current.startOfDay(for: Date())) ?? Date()
         }
-        /// 把内容区（不含右侧的详情）的滚动视图滚到某个位置（0 顶端，1 底端）：人物页比一屏长。
-        func scroll(_ fraction: CGFloat) async {
+        /// 把内容区（或右侧的详情）的滚动视图滚到某个位置（0 顶端，1 底端）：人物页与活动的详情比一屏长。
+        func scroll(_ fraction: CGFloat, inspector: Bool = false) async {
             // 刚换的页面要等排版完成，才知道内容有多长。
             try? await Task.sleep(for: .milliseconds(600))
-            guard let root = window()?.contentView else { return }
+            guard let target = window(), let root = target.contentView else { return }
             func visit(_ view: NSView) {
-                if let scroller = view as? NSScrollView, let document = scroller.documentView,
-                   scroller.convert(scroller.bounds, to: nil).minX < 100, scroller.frame.width > 300 {
+                if let scroller = view as? NSScrollView, let document = scroller.documentView, scroller.frame.width > 300,
+                   case let x = scroller.convert(scroller.bounds, to: nil).minX, inspector ? x > target.frame.width * 0.4 : x < 100 {
                     let range = max(0, document.frame.height - scroller.contentView.bounds.height)
                     let y = document.isFlipped ? range * fraction : range * (1 - fraction)
                     scroller.contentView.scroll(to: NSPoint(x: 0, y: y))
@@ -283,6 +283,8 @@ enum MainWindowTour {
             if let record = main.activity.activities.last(where: { !$0.origin.hasPrefix("rule:") && $0.category != "idle" }) {
                 await main.activity.select(.activity(record.id))
                 await shot("activity-01-inspector", settle: 2200)
+                await scroll(1, inspector: true)
+                await shot("activity-01-inspector-bottom")
                 main.activity.beginEditActivity()
                 await shot("activity-02-editor")
                 main.activity.cancelActivityEditor()

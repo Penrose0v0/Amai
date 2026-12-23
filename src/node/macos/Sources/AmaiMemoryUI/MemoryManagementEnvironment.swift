@@ -41,6 +41,8 @@ public struct MemoryManagementEnvironment: Sendable {
     public var saveActivity: @Sendable (ActivityWrite) async throws -> ActivityWriteOutcome
     public var deleteActivity: @Sendable (_ id: String) async throws -> Bool
     public var setActivityPrivacy: @Sendable (_ id: String, PrivacyLevel) async throws -> Void
+    /// 设定一条活动涉及的类别；nil 表示撤掉设定，回到自动判断。没有提供时界面只显示、不能修改。
+    public var setActivityTopics: (@Sendable (_ id: String, _ categories: [String]?) async throws -> Void)? = nil
 
     // 笔记
     public var notes: @Sendable (NoteScope) async throws -> [NoteRecord]

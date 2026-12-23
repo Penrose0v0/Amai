@@ -153,6 +153,19 @@ public struct ActivityQuery: Sendable, Equatable {
     public init() {}
 }
 
+/// 一条活动涉及的类别（ADR-0024）：读它的 Agent 要开放其中的每一个。
+public struct ActivityTopics: Sendable, Equatable {
+    /// 记忆分区的名字；为空表示不涉及任何个人信息。
+    public let categories: [String]
+    /// 由用户设定：不再随来源与重新判定变化。
+    public let byUser: Bool
+
+    public init(categories: [String], byUser: Bool) {
+        self.categories = categories
+        self.byUser = byUser
+    }
+}
+
 public struct ActivityRecord: Sendable, Equatable, Identifiable {
     public let id: String
     public let day: String
@@ -170,6 +183,8 @@ public struct ActivityRecord: Sendable, Equatable, Identifiable {
     public let privacyBasis: PrivacyBasis?
     public let createdAt: Date
     public let updatedAt: Date
+    /// 还没有判定过时为 nil。
+    public let topics: ActivityTopics?
 }
 
 // MARK: - 长期记忆

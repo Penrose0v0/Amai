@@ -224,6 +224,24 @@ func TestE2E_MemoriesActivitiesNotesAndEvidence(t *testing.T) {
 		t.Fatalf("search = %v", found)
 	}
 	must(c.activities.SetActivityPrivacy(ctx, req(&amaiv1.SetActivityPrivacyRequest{Id: saved.GetId(), Level: pL2})))
+	topicsOf := func() *amaiv1.ContentTopics {
+		return must(c.activities.GetActivity(ctx, req(&amaiv1.GetActivityRequest{Id: saved.GetId()}))).GetActivity().GetTopics()
+	}
+	if got := topicsOf(); got != nil {
+		t.Fatalf("topics before anything judged them: %v", got)
+	}
+	must(c.activities.SetActivityTopics(ctx, req(&amaiv1.SetActivityTopicsRequest{Id: saved.GetId(), Categories: []string{"health", "work"}})))
+	if got := topicsOf(); !got.GetByUser() || strings.Join(got.GetCategories(), ",") != "work,health" {
+		t.Fatalf("topics set by the user: %v", got)
+	}
+	must(c.activities.SetActivityTopics(ctx, req(&amaiv1.SetActivityTopicsRequest{Id: saved.GetId(), Automatic: true})))
+	if got := topicsOf(); got != nil {
+		t.Fatalf("after the setting was withdrawn: %v", got)
+	}
+	_, topicErr := c.activities.SetActivityTopics(ctx, req(&amaiv1.SetActivityTopicsRequest{Id: saved.GetId(), Categories: []string{"money"}}))
+	expectCode(t, topicErr, connect.CodeInvalidArgument)
+	_, topicErr = h.as("external:viewer").activities.SetActivityTopics(ctx, req(&amaiv1.SetActivityTopicsRequest{Id: saved.GetId()}))
+	expectCode(t, topicErr, connect.CodePermissionDenied)
 	edited := must(c.activities.SaveActivity(ctx, req(&amaiv1.SaveActivityRequest{Activity: &amaiv1.ActivityInput{
 		Id: saved.GetId(), Day: "2026-10-19", StartTime: timestamppb.New(at(0)), EndTime: timestamppb.New(at(2400)),
 		Title: "读论文（续）", Category: "work",

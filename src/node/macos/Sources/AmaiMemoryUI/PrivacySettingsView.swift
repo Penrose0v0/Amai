@@ -102,6 +102,7 @@ public struct PrivacySettingsView: View {
                         PrivacyLevelBadge(level: grant.maxLevel)
                     }
                 }
+                topicNote(model.assistantGrants)
             }
         } header: {
             Text("助手的访问授权")
@@ -157,7 +158,10 @@ public struct PrivacySettingsView: View {
         } header: {
             Text("外部 Agent 的访问授权")
         } footer: {
-            Text("上限最高是 L2，开放 L2 需要你单独确认。未分类、L3 和 L4 的内容不会开放给任何外部 Agent。")
+            VStack(alignment: .leading, spacing: 6) {
+                Text("上限最高是 L2，开放 L2 需要你单独确认。未分类、L3 和 L4 的内容不会开放给任何外部 Agent。")
+                Text("活动记录和屏幕历史还受类别限制：内容涉及的每个类别都开放了，才读得到。类别由记忆模型在第一次读到之前判断；没有可用的模型时，没有判断过的内容只对开放了全部类别的 Agent 可见。")
+            }
         }
     }
 
@@ -167,6 +171,7 @@ public struct PrivacySettingsView: View {
             ForEach(model.agentGrants.filter { $0.principal == identifier }, id: \.scope) { grant in
                 grantRow(grant)
             }
+            topicNote(model.agentGrants.filter { $0.principal == identifier })
             Button("为这个 Agent 添加范围…") { model.beginAdd(principal: identifier) }
         } header: {
             VStack(alignment: .leading, spacing: 2) {
@@ -176,6 +181,16 @@ public struct PrivacySettingsView: View {
                     .foregroundStyle(.secondary)
                     .textSelection(.enabled)
             }
+        }
+    }
+
+    @ViewBuilder
+    private func topicNote(_ grants: [AccessGrant]) -> some View {
+        if let note = GrantPresentation.topicNote(grants) {
+            Text(note.text)
+                .font(.callout)
+                .foregroundStyle(note.isWarning ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 

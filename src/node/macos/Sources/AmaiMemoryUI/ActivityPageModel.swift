@@ -362,6 +362,15 @@ public final class ActivityPageModel {
         await perform { env in try await env.setActivityPrivacy(record.id, level) }
     }
 
+    /// 设定所选活动涉及的类别；nil 表示回到自动判断。
+    public func setActivityTopics(_ categories: [String]?) async {
+        guard let record = selectedActivity else { return }
+        await perform { env in try await env.setActivityTopics?(record.id, categories) }
+    }
+
+    /// 类别能不能在界面上修改。
+    public var canSetActivityTopics: Bool { env.setActivityTopics != nil }
+
     // MARK: 笔记
 
     public func beginNewNote() {

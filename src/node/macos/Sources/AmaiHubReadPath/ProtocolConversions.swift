@@ -123,7 +123,8 @@ enum Convert {
             apps: a.apps, confidence: a.hasConfidence ? a.confidence : nil, origin: a.origin,
             status: ActivityStatus(rawValue: a.status) ?? .closed, userEditedAt: date(a.userEditedAt, present: a.hasUserEditedAt),
             privacyLevel: level(a.privacyLevel), privacyBasis: basis(a.privacyBasis), createdAt: date(a.createTime),
-            updatedAt: date(a.updateTime)
+            updatedAt: date(a.updateTime),
+            topics: a.hasTopics ? ActivityTopics(categories: a.topics.categories, byUser: a.topics.byUser) : nil
         )
     }
 

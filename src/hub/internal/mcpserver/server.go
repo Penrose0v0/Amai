@@ -36,6 +36,8 @@ type Classifier interface {
 	ClassifyObservations(ctx context.Context, ids []string, trigger string, principal domain.Principal, pendingBlocksPerContext int) privacy.Outcome
 	ClassifyBlocks(ctx context.Context, ids []int64, trigger string, principal domain.Principal) privacy.Outcome
 	ClassifyDerived(ctx context.Context, targets []privacy.DerivedTarget, trigger string, principal domain.Principal) privacy.Outcome
+	// JudgesTopics：现在能不能判定内容涉及的类别（配置状态，与内容无关）。
+	JudgesTopics(ctx context.Context) bool
 }
 
 var _ Classifier = (*privacy.Service)(nil)

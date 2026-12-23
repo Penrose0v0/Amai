@@ -164,6 +164,23 @@ struct ActivityPageModelTests {
         #expect(model.pendingDeletion == nil)
     }
 
+    @Test("the categories an activity touches can be set by the user and handed back")
+    func topics() async throws {
+        let scene = try await Scene.make()
+        let model = scene.activityModel()
+        await model.load()
+        await model.select(.activity(scene.a2))
+        #expect(model.canSetActivityTopics)
+        #expect(model.selectedActivity?.topics == nil)
+        await model.setActivityTopics(["work", "health"])
+        #expect(model.selectedActivity?.topics == ActivityTopics(categories: ["work", "health"], byUser: true))
+        await model.setActivityTopics(nil)
+        #expect(model.selectedActivity?.topics == nil)
+
+        #expect(ActivityTopicsRow.toggled("health", on: true, in: ["finance", "work"]) == ["work", "health", "finance"])
+        #expect(ActivityTopicsRow.toggled("work", on: false, in: ["finance", "work"]) == ["finance"])
+    }
+
     @Test("notes can be created, edited and deleted; bodies are kept byte for byte")
     func notes() async throws {
         let scene = try await Scene.make()

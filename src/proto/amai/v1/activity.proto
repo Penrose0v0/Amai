@@ -27,6 +27,8 @@ service ActivityService {
   rpc DeleteActivity(DeleteActivityRequest) returns (DeleteActivityResponse);
   // owner：设定活动的等级（用户设定）。不存在时 NOT_FOUND。对应 setActivityPrivacy。
   rpc SetActivityPrivacy(SetActivityPrivacyRequest) returns (SetActivityPrivacyResponse);
+  // owner：设定活动涉及的类别（用户设定），或撤掉设定、回到自动判定。不存在时 NOT_FOUND，类别不认识时 INVALID_ARGUMENT。
+  rpc SetActivityTopics(SetActivityTopicsRequest) returns (SetActivityTopicsResponse);
 }
 
 message ListDayActivitiesRequest {
@@ -115,3 +117,13 @@ message SetActivityPrivacyRequest {
 }
 
 message SetActivityPrivacyResponse {}
+
+message SetActivityTopicsRequest {
+  string id = 1;
+  // 为空表示不涉及任何个人信息。
+  repeated string categories = 2;
+  // 撤掉用户的设定；此时忽略 categories。
+  bool automatic = 3;
+}
+
+message SetActivityTopicsResponse {}

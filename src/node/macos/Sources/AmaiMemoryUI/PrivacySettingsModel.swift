@@ -152,6 +152,19 @@ enum GrantPresentation {
     /// 可以新增授权的范围：感知数据、活动记录、主数据库的六个记忆分区（含 social）。
     static let scopes: [AccessScope] = [.observation, .activity] + MemoryCategory.topicNames.map { .memory($0) }
 
+    /// 活动记录与屏幕历史还受类别限制（ADR-0024）。六个类别全部开放，或者这两个范围都没有开放时为 nil。
+    static func topicNote(_ grants: [AccessGrant]) -> (text: String, isWarning: Bool)? {
+        let scopes = Set(grants.map(\.scope))
+        guard scopes.contains(AccessScope.activity.storageValue) || scopes.contains(AccessScope.observation.storageValue) else { return nil }
+        let closed = MemoryCategory.topicNames.filter { !scopes.contains(AccessScope.memory($0).storageValue) }
+        if closed.isEmpty { return nil }
+        if closed.count == MemoryCategory.topicNames.count {
+            return (String(localized: "没有开放任何记忆类别：在活动记录和屏幕历史里，只读得到不涉及个人信息的内容。"), true)
+        }
+        let names = closed.map { MemoryCategory(rawValue: $0)?.localizedName ?? $0 }.formatted(.list(type: .and))
+        return (String(localized: "没有开放的类别：\(names)。活动记录和屏幕历史里涉及它们的内容也读不到。"), false)
+    }
+
     static func scopeName(_ scope: AccessScope) -> String {
         switch scope {
         case .observation: String(localized: "感知数据")

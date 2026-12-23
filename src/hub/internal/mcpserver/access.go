@@ -29,7 +29,10 @@ func messageUnavailable(principal domain.Principal) string {
 // accessNote 是 access 字段里固定的说明。
 const accessNote = "Results cover only what the user has opened to this client. Anything else may not exist or may not be open to it; Amai does not say which. memory_categories also applies to activity and screen history: what touches any other category, or has not been checked for categories yet, is left out the same way. The user can review this in Amai's settings."
 
-// access 是这个客户端的授权概况。只由授权表决定。
+// accessUnjudged 在现在不能判定类别时接在 accessNote 之后。这是配置状态：每次返回都一样，不说明有没有内容因此被略去。
+const accessUnjudged = " Amai cannot check categories at the moment because no usable model is configured."
+
+// access 是这个客户端的授权概况。只由授权表与配置决定。
 func (s *Server) access(ctx context.Context, principal domain.Principal) (object, error) {
 	categories := []string{}
 	for _, category := range store.MemoryCategories() {
@@ -49,7 +52,11 @@ func (s *Server) access(ctx context.Context, principal domain.Principal) (object
 	if err != nil {
 		return nil, err
 	}
-	return object{"memory_categories": categories, "activity": activity, "screen_history": screen, "note": accessNote}, nil
+	note := accessNote
+	if (activity || screen) && len(categories) < len(store.MemoryCategories()) && (s.classifier == nil || !s.classifier.JudgesTopics(ctx)) {
+		note += accessUnjudged
+	}
+	return object{"memory_categories": categories, "activity": activity, "screen_history": screen, "note": note}, nil
 }
 
 // success 是一次成功的返回：结果加上 access 字段。

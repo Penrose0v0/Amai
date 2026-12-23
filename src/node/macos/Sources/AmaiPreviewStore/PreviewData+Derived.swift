@@ -30,6 +30,7 @@ extension PreviewData {
         var privacy: DerivedPrivacyRow
         let createdAt: Date
         var updatedAt: Date
+        var topics: ActivityTopics?
     }
 
     struct MemoryRow: Sendable {
@@ -259,8 +260,15 @@ extension PreviewData {
         .restored(
             id: row.id, day: row.day, start: row.start, end: row.end, title: row.title, summary: row.summary, category: row.category,
             apps: row.apps, confidence: row.confidence, origin: row.origin, status: row.status, userEditedAt: row.userEditedAt,
-            privacyLevel: level(of: .activity(row.id)), privacyBasis: row.privacy.basis, createdAt: row.createdAt, updatedAt: row.updatedAt
+            privacyLevel: level(of: .activity(row.id)), privacyBasis: row.privacy.basis, createdAt: row.createdAt, updatedAt: row.updatedAt,
+            topics: row.topics
         )
+    }
+
+    /// 用户设定的类别；nil 表示撤掉设定（预览里没有模型来重新判断，回到"尚未判断"）。
+    public mutating func setActivityTopics(id: String, categories: [String]?) throws {
+        guard activities[id] != nil else { throw StoreError.notFound(kind: "activity", id: id) }
+        activities[id]?.topics = categories.map { ActivityTopics(categories: $0, byUser: true) }
     }
 
     public mutating func upsertActivity(

@@ -218,6 +218,19 @@ func (s *Service) ClassifyObservations(ctx context.Context, ids []string, trigge
 	})
 }
 
+// JudgesTopics 报告现在能不能判定类别：配置了可用的模型，云端模型另外要有授权。只说明配置，与内容无关。
+func (s *Service) JudgesTopics(ctx context.Context) bool {
+	available := s.resolve(ctx)
+	if available.Classifier == nil || available.Topics == nil {
+		return false
+	}
+	if available.PrincipalName == "" {
+		return true
+	}
+	authorized, err := s.observations.IsCloudEngineAuthorized(ctx, available.PrincipalName)
+	return err == nil && authorized
+}
+
 // CancelAll 停止全部进行中的分类（删除数据之前）。被取消的批次不写入。
 func (s *Service) CancelAll() {
 	s.mu.Lock()
