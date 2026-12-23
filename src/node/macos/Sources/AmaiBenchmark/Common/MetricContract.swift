@@ -21,19 +21,20 @@ public enum Dimension: String, Codable, Sendable, CaseIterable {
     }
 }
 
-/// 十五个评价项。
+/// 十六个评价项。
 public enum EvalItem: String, Codable, Sendable, CaseIterable {
     case capture, retention, accessibility, memory
     case recognition, attribution, factuality, consistency, privacy
     case compute, energy, storage, latency, model
     case qa
+    case agentQA = "agent_qa"
 
     public var dimension: Dimension {
         switch self {
         case .capture, .retention, .accessibility, .memory: .completeness
         case .recognition, .attribution, .factuality, .consistency, .privacy: .correctness
         case .compute, .energy, .storage, .latency, .model: .efficiency
-        case .qa: .effectiveness
+        case .qa, .agentQA: .effectiveness
         }
     }
 
@@ -54,6 +55,7 @@ public enum EvalItem: String, Codable, Sendable, CaseIterable {
         case .latency: "Latency · 延迟"
         case .model: "Model · 模型用量"
         case .qa: "QA · 问答"
+        case .agentQA: "Agent QA · 外部 Agent 经 MCP 问答"
         }
     }
 }

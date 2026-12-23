@@ -207,6 +207,8 @@ public struct BenchOptions: Sendable {
     public var scenarios: Set<String>?
     public var engine: GenerationEngine?
     public var qa: QAOptions?
+    /// 外部 Agent 经对外 MCP 的问答（§7.8）；nil 时不运行。
+    public var agentQA: AgentQAOptions?
     /// 隐私分类器评测用的模型（Claude Code 的模型别名）；nil 时不运行。
     public var classifierModel: String?
     public var incrementalSpan: TimeInterval = 20 * 60

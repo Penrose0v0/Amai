@@ -1,6 +1,6 @@
 import Foundation
 
-// 一个场景跑过整条正式管线之后留下的全部证据。十五个评价项都从这里取数：同一次运行、同一份 Ground Truth。
+// 一个场景跑过整条正式管线之后留下的全部证据。十六个评价项都从这里取数：同一次运行、同一份 Ground Truth。
 // 这些证据全部经被测系统的驱动接口（`SystemUnderTest`）取回；感知一侧的记录（`PerceptionTrace`）来自 Node 侧的采集器。
 
 /// 主数据库里的一条感知数据（用户本人的视角）。
@@ -127,6 +127,8 @@ public struct ScenarioRun: Sendable {
     public var searches: [SearchSample] = []
     public var generation: GenerationArtifacts?
     public var qa: QAArtifacts?
+    /// 外部 Agent 经对外 MCP 的问答（§7.8）。
+    public var agentQA: AgentQAArtifacts?
     public var resources: [StageResources] = []
     public var statistics: SUTStoreStatistics?
     public var storeBytes: Int64 = 0
@@ -150,6 +152,7 @@ public struct RunOptions: Sendable {
     /// 记忆生成时对读到的未分类内容做隐私分类（App 的行为）。只有 Claude Code 引擎支持。
     public var readClassification = true
     public var qa: QAOptions?
+    public var agentQA: AgentQAOptions?
     public var log: @Sendable (String) -> Void = { _ in }
     /// 被测系统的驱动（`HubDriver`）。没有给出时场景跑不起来（`BenchError.noDriver`）。
     public var driver: (any SUTDriver)?

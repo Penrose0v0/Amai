@@ -34,12 +34,12 @@ enum ReferenceBuilder {
     /// 实测值（耗时、资源）：只比较测量的结构，不比较数值。
     static let timedItems: Set<EvalItem> = [.compute, .energy, .latency]
 
-    /// 参照录下之后新增的指标（按进程分列的资源、包含重试的模型用量）：参照里没有，这里不比较；
+    /// 参照录下之后新增的指标（按进程分列的资源、包含重试的模型用量、外部 Agent 问答）：参照里没有，这里不比较；
     /// 它们自己的测试在 `SUTInterfaceTests`。已有指标的测量一条都不能少、不能变。
-    static let addedAfterReference: Set<String> = [
+    static let addedAfterReference: Set<String> = Set([
         MetricCatalog.processCpuSeconds.id, MetricCatalog.processMemoryAverage.id, MetricCatalog.processMemoryPeak.id, MetricCatalog.processExtraPower.id,
         MetricCatalog.totalInputTokens.id, MetricCatalog.totalOutputTokens.id, MetricCatalog.totalModelCalls.id, MetricCatalog.generationRetries.id,
-    ]
+    ]).union(MetricCatalog.specs(for: .agentQA).map(\.id))
 
     static func temporary(_ name: String) -> URL {
         FileManager.default.temporaryDirectory.appendingPathComponent("amai-bench-reference-\(name)-\(UUID().uuidString)", isDirectory: true)
@@ -51,7 +51,7 @@ enum ReferenceBuilder {
         return o
     }
 
-    /// 小场景按构造入库 → Hub 测试构建里的假引擎（BenchScript）做记忆生成 → 假作答与固定 Judge 的问答 → 十五个评价项（含访问矩阵）。
+    /// 小场景按构造入库 → Hub 测试构建里的假引擎（BenchScript）做记忆生成 → 假作答与固定 Judge 的问答 → 各评价项（含访问矩阵；外部 Agent 问答没有配置，记为未测）。
     static func tinyDirect(driver: any SUTDriver) async throws -> String {
         let work = temporary("direct")
         defer { try? FileManager.default.removeItem(at: work) }

@@ -67,11 +67,11 @@ struct StatisticsTests {
         #expect(t.breakdowns(.lowerIsBetter)[0].worst?.key == "Safari")
     }
 
-    @Test("the catalog covers fifteen items with unique identifiers")
+    @Test("the catalog covers sixteen items with unique identifiers")
     func catalog() {
         #expect(Set(MetricCatalog.all.map(\.id)).count == MetricCatalog.all.count)
         for item in EvalItem.allCases { #expect(!MetricCatalog.specs(for: item).isEmpty, "\(item) has no metric") }
-        #expect(EvalItem.allCases.count == 15 && Dimension.allCases.count == 4)
+        #expect(EvalItem.allCases.count == 16 && Dimension.allCases.count == 4)
         #expect(MetricCatalog.all.filter(\.hardGate).allSatisfy { $0.item == .privacy })
         #expect(MetricCatalog.all.allSatisfy { $0.id.hasPrefix("\($0.item.dimension.rawValue).\($0.item.rawValue).") })
     }

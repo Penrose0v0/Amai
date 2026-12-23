@@ -30,12 +30,14 @@ func fail(_ message: String) -> Never {
 }
 
 let usage = """
-amai-bench：Amai 的统一 Benchmark（docs/benchmark.md）。四个维度、十五个评价项，被测的是 Node 的感知与封装，以及 Hub 的入库、主数据库、记忆生成与助手。
+amai-bench：Amai 的统一 Benchmark（docs/benchmark.md）。四个维度、十六个评价项，被测的是 Node 的感知与封装，以及 Hub 的入库、主数据库、记忆生成、助手与对外 MCP。
 
   amai-bench run [--dimension completeness,correctness,efficiency,effectiveness] [--item capture,retention,…] [--scenario workday,crowding,…]
                  [--label 名字] [--repeat N] [--output eval/benchmark/results] [--baseline <运行目录>|none]
                  [--engine claude] [--engine-model 名字] [--incremental-span-minutes 20]
                  [--qa-model 名字] [--judge-model 名字] [--classifier-model 名字] [--hub-binary 路径]
+                 [--agent-qa-model 名字] [--agent-qa-effort 级别] [--agent-qa-samples N] [--agent-qa-concurrency N]
+                 [--agent-qa-groups baseline,mcp,oracle]
   amai-bench report <运行目录或 result.json>          按 result.json 重新生成 report.md
   amai-bench compare <基线> <新版> [--output 对比.md]   两次运行的差异
   amai-bench check <新版> [--baseline <运行目录>]       回归检测：退出码 0 通过；4 有指标变差或隐私硬性条件不通过；
@@ -48,6 +50,10 @@ amai-bench：Amai 的统一 Benchmark（docs/benchmark.md）。四个维度、�
 --engine claude：记忆生成经本机的 Claude Code，把**合成数据**发给 Anthropic（--engine-model 缺省 sonnet）。
 --no-read-classification：记忆生成时不做读后分类（缺省与 App 相同：Agent 读到的未分类内容由同一个模型定级）。
 --qa-model / --judge-model：问答的作答与评分模型，Claude Code 的模型别名（sonnet、opus、haiku）。只在选了 --engine 时运行。
+--agent-qa-model：外部 Agent 问答（Effectiveness · Agent QA，docs/benchmark.md §7.8）。真实的 Claude Code CLI 经 Hub 的对外 MCP
+  回答场景里的问题，分 Baseline（不接入）、MCP（接入）、Oracle（直接给证据）三组；每次作答一个新进程。只在选了 --engine 时运行；
+  Judge 用 --judge-model（缺省 opus）。--agent-qa-effort 是 Claude Code 的 --effort（不给时用 CLI 缺省值）；
+  --agent-qa-samples 每题每组作答几次（缺省 1）；--agent-qa-concurrency 同时运行的 claude 进程数（缺省 3）。
 --classifier-model：隐私分类器的评测（E11 开发集，约 60 次模型调用）；Claude Code 的模型别名。
 --hub-binary：被测的 Hub（amai-hub 的测试构建，经 Unix socket 与 Connect 协议驱动，docs/benchmark.md §7.4）。
   不给时在 src/hub/ 下用 go 构建一个放进临时目录（go build -tags amai_testcontrol ./cmd/amai-hub）。
@@ -140,10 +146,14 @@ case "run":
     let baselineArg = option("--baseline")
     let noReadClassification = flag("--no-read-classification")
     let hubBinaryArg = option("--hub-binary")
+    let agentModel = option("--agent-qa-model"), agentEffort = option("--agent-qa-effort")
+    let agentSamples = option("--agent-qa-samples").flatMap(Int.init), agentConcurrency = option("--agent-qa-concurrency").flatMap(Int.init)
+    let agentGroups = option("--agent-qa-groups")
     guard args.isEmpty else { fail("无法识别的参数：\(args.joined(separator: " "))\n\(usage)") }
     // 被测系统：Hub 的测试构建。
     let driver = HubDriver(binary: hubBinaryArg.map(path) ?? buildTestHub(root))
     if qaArg != nil, engine == nil { fail("--qa-model 需要同时选择 --engine：问答评的是记忆生成之后的结果") }
+    if agentModel != nil, engine == nil { fail("--agent-qa-model 需要同时选择 --engine：外部 Agent 读的是记忆生成之后的数据库") }
 
     let stamp = DateFormatter()
     stamp.locale = Locale(identifier: "en_US_POSIX")
@@ -163,6 +173,19 @@ case "run":
         executable: Bundle.main.executableURL ?? URL(fileURLWithPath: CommandLine.arguments[0]).standardizedFileURL.resolvingSymlinksInPath()
     )
     if let qaArg { options.qa = QAOptions(answer: qaModel(qaArg), judge: qaModel(judgeArg ?? "opus")) }
+    if let agentModel {
+        var agent = AgentQAOptions(model: agentModel, judge: qaModel(judgeArg ?? "opus"))
+        agent.effort = agentEffort
+        if let agentSamples { agent.samples = max(1, agentSamples) }
+        if let agentConcurrency { agent.concurrency = max(1, agentConcurrency) }
+        if let agentGroups {
+            let wanted = agentGroups.split(separator: ",").map(String.init)
+            let groups = wanted.compactMap(AgentQAOptions.Group.init(rawValue:))
+            guard groups.count == wanted.count, !groups.isEmpty else { fail("未知的组：\(agentGroups)（baseline、mcp、oracle）") }
+            agent.groups = AgentQAOptions.Group.allCases.filter(groups.contains)
+        }
+        options.agentQA = agent
+    }
     options.log = { line in print("  \(line)"); fflush(stdout) }
     print("→ \(runDirectory.path)")
     do {
@@ -173,6 +196,7 @@ case "run":
             "driver": driver.name,
             "incrementalSpanMinutes": String(Int(span)),
             "qa": options.qa?.label ?? "none",
+            "agentQA": options.agentQA.map { "\($0.label)，组 \($0.groups.map(\.rawValue).joined(separator: ","))，并发 \($0.concurrency)" } ?? "none",
             "classifier": classifier.map { "claude-code:\($0)" } ?? "none",
             "readClassification": engine == nil ? "n/a" : (noReadClassification ? "off" : "on"),
         ])

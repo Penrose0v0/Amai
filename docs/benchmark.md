@@ -8,7 +8,7 @@
 > 驱动名 `host`（`options.driver`）、`StageResources` 的 JSON 键 `host`——它们指的就是 Node 一侧（评测进程）与 Hub。
 > 下文描述进程内驱动的段落（§5、§7.4–§7.6）是当时的设计与对照记录，现状以各节开头的说明为准。
 
-一套统一、可重复运行、可跨版本比较的评测：评价**应用正式运行的**感知层、Bridge、主数据库、记忆生成与助手问答。开发用，不随 App 发布。
+一套统一、可重复运行、可跨版本比较的评测：评价**应用正式运行的**感知层、Bridge、主数据库、记忆生成、助手问答与对外 MCP（外部 Agent 经 MCP 作答）。开发用，不随 App 发布。
 
 - 代码：`src/node/macos/Sources/AmaiBenchmark`（逻辑）、`src/node/macos/Sources/AmaiBenchmarkCLI`（入口 `amai-bench`）、`src/node/macos/Tests/AmaiBenchmarkTests`（评分逻辑的测试）。
 - 2026-12-15（Host–Client 重构阶段 1）：评测对产品的取数与驱动改为经被测系统接口进行（§7.4），内嵌的数据集导出为带摘要的 JSON（§4.4），新增按进程分列的资源指标与包含重试的模型用量指标（§7.3）。评分没有改动，§7.5 说明这一点是怎样证明的。
@@ -44,7 +44,7 @@ src/node/macos/Sources/AmaiBenchmark/
 ├── Completeness/      Capture · Retention · Accessibility · Memory
 ├── Correctness/       Recognition · Attribution · Factuality · Consistency · Privacy
 ├── Efficiency/        Compute · Energy · Storage · Latency · Model（一个文件，共用一批资源读数）
-├── Effectiveness/     QA（作答经被测系统；Judge 是本机 Claude Code，`ClaudeCodeJudge`）
+├── Effectiveness/     QA（作答经被测系统；Judge 是本机 Claude Code，`ClaudeCodeJudge`）· Agent QA（外部 Agent 经对外 MCP 作答，§7.8）
 └── Scoring/           问答与隐私分类的计分（原 AmaiQAEval、AmaiPrivacyEval 里评测要用的部分，随 Swift 后端删除时搬来）
 
 eval/benchmark/
@@ -52,6 +52,7 @@ eval/benchmark/
 │   ├── synthetic/     共享合成场景（workday、update-3day）、误脱敏样本；legacy/ 是旧版评测的数据（只有 ocr-samples.json 还在用，§4.1）
 │   ├── stress/        压力实验的参数；snapshots/ 是每一档生成出来的场景内容（§4.2）
 │   ├── privacy/       访问矩阵与 E11 隐私分类开发集（§4.4）
+│   ├── agent-qa/      共享场景题目的题型标注（Agent QA 按题型分组，§7.8）
 │   └── real-world/    真实场景（目前为空，见其中的 README）
 ├── results/           新版的运行结果：<运行 id>/{result.json, report.md, details/}；baseline.json 指向当前基线
 └── runs/              旧版（amai-bench/1）的历史结果，原样保留（读取它们的 amai-bench legacy 已删除，§9）
@@ -61,7 +62,7 @@ eval/benchmark/
 
 ## 3. 评价体系
 
-四个维度、十五个评价项、76 个指标（§11.1 的复核加了 Hit@K 与问答的未完成评分率；2026-12-15 新增 8 个：按进程分列的资源 4 个、包含重试的模型用量 4 个，见 §7.3。原有 68 个的定义、公式、单位没有改动）。完整的定义、公式、单位、被测模块与由来在 `src/node/macos/Sources/AmaiBenchmark/Common/MetricCatalog.swift`，`amai-bench list` 列出，每份结果文件也带着一份（报告末尾的"指标定义"）。
+四个维度、十六个评价项、91 个指标（§11.1 的复核加了 Hit@K 与问答的未完成评分率；2026-12-15 新增 8 个：按进程分列的资源 4 个、包含重试的模型用量 4 个，见 §7.3；2026-12-22 新增评价项 Agent QA 的 15 个，见 §7.8。原有指标的定义、公式、单位没有改动）。完整的定义、公式、单位、被测模块与由来在 `src/node/macos/Sources/AmaiBenchmark/Common/MetricCatalog.swift`，`amai-bench list` 列出，每份结果文件也带着一份（报告末尾的"指标定义"）。
 
 ### Completeness — 信息完整性
 
@@ -97,8 +98,9 @@ eval/benchmark/
 | 评价项 | 指标 |
 |---|---|
 | QA | 问答正确率、回答幻觉率、正确拒答率、错误拒答率、Amai 问答增益；另有未完成评分率（作答出错或 Judge 没有结论的作答不进入前几项的分母） |
+| Agent QA | 外部 Agent（Claude Code CLI）经正式对外 MCP 作答，Baseline / MCP / Oracle 三组：正确率、回答幻觉率、正确拒答率、错误拒答率、Amai 增益（MCP − Baseline）、Oracle 差距（Oracle − MCP）、应检索题的 MCP 调用率、相关证据获取率、MCP 工具调用次数、输入 / 输出 token、费用、端到端耗时、未完成评分率、失败归因占比（§7.8） |
 
-下游 Agent 的任务执行不在本次范围内；记忆生成 Agent 自身的评测保留（Memory、Factuality、Consistency、Model）。
+下游 Agent 的任务执行不在本次范围内（Agent QA 只评问答）；记忆生成 Agent 自身的评测保留（Memory、Factuality、Consistency、Model）。
 
 ### 3.1 对候选指标清单的修正
 
@@ -328,6 +330,7 @@ eval/benchmark/
 | J 授权、等级、摆放、分类 | `authorizeCloudEngine`、`syncAssistantDefaultGrants`、`setGrant`、`setContextPrivacy`、`setBlockPrivacy`、`placeActivity`、`placeMemory`（以系统 / 导入身份直接写，访问矩阵用）、`classifierIdentifier`、`drainClassificationQueue` |
 | K 统计与字节 | `storeStatistics`、`storeDirectoryBytes`、`storeContains`（落盘字节里有没有某个字节串，泄漏检查用） |
 | L 资源 | `hubProcessIdentifiers`（改名前是 `hostProcessIdentifiers`）、`resourceReading` |
+| M 对外 MCP | `enableExternalMCP`：打开对外 MCP、签发令牌并写成令牌文件、给 `external:mcp:<客户端>` 授权，返回 stdio 转发器的启动命令（Agent QA，§7.8）；建库时 `SUTStoreSpec.externalNow` 固定 MCP 服务的"现在" |
 
 - **值类型。** 入参与返回值是 `Codable` 的值（`SUTModels.swift`），不出现存储层的类型。唯一的例外是 `submitBatch` 收的 `CaptureBatch`：感知层的输出契约，未脱敏、带画面、只在内存里；它的线上格式是阶段 1 之后的工作（已封装的批次）。
 - **时间。** 批次自带时间；记忆生成按显式的起止时间运行，请求里带"现在"；问答的请求带"现在"。不依赖被测系统的全局时钟。进程内驱动不使用记忆生成请求里的"现在"（`MemoryGenerationTask` 没有这个入参，派生数据的写入时间戳取真实时间——与改造之前相同）。
@@ -600,6 +603,53 @@ Host 驱动下第 2、3 次比第 1 次高 30–38 MB；另外压力实验期间
   `StressWorkerTests` 在两个确定性的压力实验上逐项对照（计时类的数值不比）。
 - 单元测试与参照测试不设子进程（压力实验在评测进程内运行），条件字符串保持原样，参照不随之改变；`amai-bench run` 总是用子进程。
 
+### 7.8 外部 Agent 问答（Agent QA，2026-12-22）
+
+评价项 `agent_qa`（Effectiveness）回答的问题是：**一个真实的外部 Agent 按正常方式接入 Amai 的对外 MCP 之后，问题答得好不好；比不接入好多少，离"直接拿到正确证据"还差多少；没答对时问题在哪一段。** QA 评的是 Amai 自带的助手（检索由产品代码决定）；这里的检索由外部 Agent 自己决定（调不调用、调哪个工具、用什么参数）。
+
+代码：`Effectiveness/AgentQA.swift`（运行、Claude Code 的调用与输出解析、最小的 stdio MCP 客户端、明细）、`Effectiveness/AgentQAEvaluator.swift`（指标与归因），题型标注 `eval/benchmark/datasets/agent-qa/question-types.json`。
+
+**三组。** 同一道题、同一个模型、同样的 CLI 参数，只差 MCP 配置与可用工具：
+
+| 组 | Agent 拿到什么 |
+|---|---|
+| Baseline | 不接入 Amai（`--strict-mcp-config` 加一份空的 MCP 配置） |
+| MCP | 接入被测 Hub 的**正式对外 MCP**（`amai-hub mcp --url … --token-file …` 这个 stdio 转发器，与用户在 Claude Code 里配置的方式相同；服务端的 instructions 与工具说明原样）。用户消息只有问题本身，**不提示**使用 Amai；调不调用由 Agent 自己决定 |
+| Oracle | 不接入 Amai；用户消息里附上这道题依据的事实在屏幕上出现过的原文（应用 · 窗口 · 时刻），以及被它们取代的旧值的原文（更新题要能看到新旧两条）；**不给参考答案**。无记录的题附"没有找到相关记录" |
+
+**作答。** 真实的 Claude Code CLI（`claude -p --output-format stream-json`），每次作答一个新进程、一个新的空工作目录：
+
+- `--no-session-persistence`、`--setting-sources project`（工作目录是空的，等于不读用户与项目的设置、CLAUDE.md、插件、钩子）、`--disable-slash-commands`、环境变量 `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1`（不读写 Claude Code 的 auto-memory）。环境只传 `HOME`、`PATH`、`TMPDIR`、`LANG` 等几项。这样每道题与 Claude Code 自己的历史、记忆以及其他题目隔离。
+- 工具用 CLI 的缺省集合，`--permission-prompts none`：需要批准的调用（工作目录之外的读取、大部分 Bash）一律拒绝，Agent 实际只能碰空的工作目录；MCP 组另加 `--allowedTools mcp__amai`（只读工具，相当于用户在接入时点了"总是允许"）。最初只给 `ToolSearch` 一个工具，Baseline 在没有任何可用工具时把"伪工具调用"写成了回答正文，与正常使用差得太远，所以改成缺省工具集。
+- `--append-system-prompt` 只加一句当前时间（"现在" = 场景结束 + 2 小时，与 QA 相同），三组相同，不提 Amai、记忆或工具。Hub 的 MCP 服务用同一个"现在"解析"今天""昨天"、计算召回的时间衰减：测试构建的环境变量 `AMAI_HUB_TEST_MCP_NOW`（`src/hub/internal/testcontrol`，`TestBuildHooks.MCPNow`；正式构建没有这个入口）。
+- `--max-budget-usd 1`、600 秒超时，防止失控的循环；`--effort` 由 `--agent-qa-effort` 给出，不给时用 CLI 缺省值（结果的条件里注明）。
+- 记录每次作答的模型、CLI 版本、可用工具、MCP 连接状态、每一步工具调用与结果、最终回答、token、费用、轮数、权限拒绝与耗时（`details/<场景>-agent-qa-trials.json`）。
+
+**MCP 客户端的授权。** 评测经管理接口打开 MCP、签发令牌（客户端名 `bench-agent`，主体 `external:mcp:bench-agent`），授权与助手的默认授权相同（综合、工作、目标三类长期记忆，活动，屏幕历史，各到 L1），没有 health、social 等。Hub 在评测里没有配置记忆模型，MCP 的按需分类不可用，**未分类的内容不交付**；助手问答（QA）也没有按需分类，两个下游条件一致。
+
+**数据。** 沿用共享的合成场景（`workday` 12 题、`update-3day` 3 题）与它们的题目、要点匹配、禁止说法，没有改场景文件（保持与 QA 及历史结果可比）。题型是另外标注的：事实回忆 7、知识更新 5、时间推理 1、无记录拒答 2；跨来源 / 跨时间整合与用户偏好**没有题目**，也没有错误前提题——这是数据集的缺口，标注文件里写明。场景、参考答案、要点匹配只在评测进程里，Agent 能接触到的只有 Hub 里的合成数据（经 MCP）与 Oracle 组消息里的原文；参考答案不进入任何一组的输入。全部内容是合成的，没有真实个人数据。
+
+**评分。** 与 QA 相同：Judge 是本机 Claude Code（`--judge-model`，缺省 opus），规则 qa-rubric-v1，另有禁止说法与要点匹配。Judge 看到的"助手看到的记忆"：MCP 组是这次作答所有 Amai 工具结果的文字（从 JSON 里展开成行、去重），Oracle 组是附上的原文，Baseline 为空；Judge 的这一栏最多 6000 字符（`QAJudge.memoryLimit`，超出时注明截断），工具结果很长时 Judge 看不全，判"不受支持的说法"会偏严。
+
+**指标**（15 个，`MetricCatalog` 里的 `effectiveness.agent_qa.*`）：正确率、回答幻觉率、正确拒答率、错误拒答率（每个都有 Baseline、MCP、Oracle 三组，主值是 MCP 组）；Amai 增益（MCP − Baseline）与 Oracle 差距（Oracle − MCP），按同一题同一次样本配对（两组都完成评分的才算），95% 区间用不一致对的方差（McNemar 式的正态近似）；应检索题的 MCP 调用率；相关证据获取率（所需事实全部出现在工具结果里的比例；另列"至少一个事实"与"参考检索"）；每题的 MCP 工具调用次数（按工具分列；内置工具单列在说明里）；输入 / 输出 token、费用、端到端耗时（三组分列）；未完成评分率；失败归因占比。按题型、场景分组。
+
+**失败归因。** MCP 组每次没有判为正确的作答，按顺序取第一条成立的原因：
+
+| 原因 | 判定 | 可确认 / 推测 |
+|---|---|---|
+| 无记录的题作答了 | 题目不可回答，回答没有明确拒答 | 可确认 |
+| ① 没有调用 MCP | 轨迹里没有 `mcp__amai__*` 调用 | 可确认 |
+| ⑤ 已获取证据仍答错 | 所需事实都出现在工具结果里（`Evidence.mentions`，与漏斗同一个判定） | 证据到手是可确认的；为什么答错（没注意、取舍错、被干扰）是推测，看轨迹 |
+| ③ Amai 中不存在 | 作答之后以 owner 查感知数据、活动、长期记忆，缺的事实一处都没有 | 可确认 |
+| ③′ 存在但读不到 | 以 owner 查得到，以 `external:mcp:bench-agent` 查不到（授权、隐私等级、未分类） | 可确认 |
+| ② 工具或参数不当 | 缺的事实，用题目自带的检索词经正式 MCP 的 `search_memory` 与 `search_observations` 取得到（参考检索） | 推测（参考检索词由作者写，Agent 不知道它） |
+| ④ 存在、可读，但没有检索到 | 参考检索也取不到 | 有参考检索时可确认 |
+| 无法归因 | 缺诊断数据（参考检索或可交付性查询失败） | — |
+
+参考检索与可交付性查询都在全部作答完成之后进行，不影响 Agent 看到的内容。
+
+**局限。** 题目少（15 道，题型覆盖不全，见上）；Judge 与作答模型同属 Claude；Agent 的行为受 Claude Code 版本与系统提示词影响（结果里记了版本），跨版本比较要注意；"参考检索"只覆盖两个检索工具与一个检索词，② 与 ④ 的边界是近似的；Hub 没有配置记忆模型，按需分类不在评测范围里，真实使用时 MCP 能读到的未分类内容会比这里多。Claude Code 以本机登录的账号运行，CLI 会带进账号层面的信息（Baseline 有个别回答提到了用户所在的学校，来源推测是登录账号，没有核实），这与 Amai 的数据无关、三组相同，但说明"与 Claude Code 自身上下文隔离"只做到会话、设置与 auto-memory 这一层。
+
 ## 8. 运行
 
 在仓库根目录运行（`amai-bench` 从当前目录找 `eval/benchmark/datasets`）：
@@ -619,6 +669,8 @@ $B run --dimension correctness                 # 只跑一个维度
 $B run --item capture,privacy                  # 只跑指定的评价项
 $B run --scenario workday,crowding             # 只跑指定的场景 / 压力实验
 $B run --engine claude --item memory,factuality --repeat 3   # 重复运行
+$B run --engine claude --engine-model sonnet --item agent_qa --agent-qa-model sonnet --judge-model opus --agent-qa-samples 3 --label agent-qa
+                        # 外部 Agent 问答（§7.8）：三组 × 每题 3 次，经本机 Claude Code 发送合成数据（先征得同意）
 
 $B report  eval/benchmark/results/<运行>       # 按 result.json 重新生成 report.md
 $B compare eval/benchmark/results/<基线> eval/benchmark/results/<新版>
@@ -629,6 +681,7 @@ $B probe eval/benchmark/datasets/synthetic/workday.json   # 开发场景时用�
 
 - 不加 `--engine` 时只运行不需要模型的部分，记忆与问答相关的指标记为"未测"。`--engine` 只接受 `claude`；`--qa-model` 需要同时选 `--engine`。
 - 被测系统总是 Hub 驱动（§7.4）。`--hub-binary <路径>` 给出 `amai-hub` 的测试构建；不给时 `run` 与 `probe` 在 `src/hub/` 下用 go 构建一个放进临时目录（需要 go）。正式构建的 `amai-hub` 被拒绝。
+- Agent QA 的选项（都需要 `--engine`；Judge 用 `--judge-model`）：`--agent-qa-model`（选了才运行）、`--agent-qa-effort`（Claude Code 的 `--effort`，缺省用 CLI 的缺省值）、`--agent-qa-samples N`（每题每组作答次数，缺省 1）、`--agent-qa-concurrency N`（同时运行的 claude 进程，缺省 3）、`--agent-qa-groups baseline,mcp,oracle`。
 - 其他选项：`--output <目录>`（缺省 `eval/benchmark/results`）、`--baseline <运行目录>|none`、`--incremental-span-minutes <分钟>`（缺省 20）、`--no-read-classification`。完整的用法是不带参数运行 `amai-bench` 打印的说明。
 - 所有数据库都建在系统临时目录里，带 `SYNTHETIC` 标记，运行结束删除；不读取也不写入 `~/Library/Application Support/Amai`。
 - `--build-system native` 与 `scripts/test.sh` 的缺省一致。原来用它是因为 Swift 6.4 缺省的 `swiftbuild` 会去编译 mlx 的 `.metal` 源文件；MLX 删除之后这个原因已经不存在，缺省构建系统是否可用没有验证。
@@ -736,6 +789,59 @@ E6（VLM 策略）与 E8（Agent Runtime）在文档里只有计划，没有实�
 **撤回的结论**：第一版的"相似文本被记到另一个应用名下（概览 2/24、入库 3/24）"是评分器误判（§11.1）；本基线里相似文本 24/24 对、混淆矩阵是对角的。
 
 没有复现的：20 分钟一段时的信息挤压；不同应用 AX 树规模失衡对小应用的影响（大树 6000 个节点时，它自己被预算跳过 21 次、Bridge 截断 10 次，目标应用不受影响）；高频切换（每秒一次，118/118 采到且归属正确，采集延迟升到 2.9 秒）；长时间低信息量停留（存储不随时长增长，目标事实可达）；相似文本的归属混淆；AI 的建议被记成用户的决定、草稿被记成已发送、事实更新后旧值残留（3 次里反例都没有被违反）。**没有复现不等于问题已经解决**：合成场景比真实屏幕干净，样本量小。
+
+### 10.1 Agent QA 基线（2026-12-22）
+
+运行：`eval/benchmark/results/20261222-180931-agent-qa-baseline`（`refactor/project-structure` 的 `2b81b5b` + 本评测的未提交改动；release 构建；
+`--scenario workday,update-3day --item agent_qa,qa --engine claude --engine-model sonnet --qa-model sonnet --agent-qa-model sonnet --judge-model opus --agent-qa-samples 3`）。
+Claude Code 2.1.355，作答模型 `claude-sonnet-5-6`（effort 用 CLI 缺省值），Judge opus；15 题 × 3 组 × 3 次 = 135 次作答，0 次出错、0 次未完成评分；
+记忆生成每个场景一次（不重复）。整次运行 20 分钟，其中外部 Agent 问答 8 分钟（并发 3）；Claude Code 报告的作答费用合计 $3.70（按 API 标价折算，订阅计费不另付；不含记忆生成与 Judge）。
+同一份记忆上内置助手的 QA 作对照。
+
+| | Baseline | MCP | Oracle | 内置助手（QA） |
+|---|---|---|---|---|
+| 正确率（可回答题） | 0/39 | **36/39（92%）** | 39/39 | 11/13（85%） |
+| 正确拒答 | 6/6 | 6/6 | 6/6 | 2/2 |
+| 错误拒答 | 39/39 | 2/39 | 0/39 | 2/13 |
+| 回答幻觉 | 0/45 | 1/45 | 0/45 | 0/15 |
+| 平均输入 token | 4.9 万 | 9.5 万 | 2.2 万 | — |
+| 平均输出 token | 508 | 770 | 229 | — |
+| 每次费用（折算） | $0.021 | $0.047 | $0.014 | — |
+| 端到端耗时（均值 / 中位数） | 6.7 / 6.1 秒 | 9.0 / 7.8 秒 | 3.4 / 3.2 秒 | — |
+
+Amai 增益（MCP − Baseline）+92 pp（95% 区间 84–101）；Oracle 差距（Oracle − MCP）+8 pp（−1–16）。
+
+**按题型（MCP 组）**：事实回忆 21/21、知识更新 15/15、无记录拒答 6/6、时间推理 0/3（只有 1 道题）。Baseline 只在拒答题上得分；Oracle 全对。
+
+**MCP 调用**：45/45 次作答都调用了 Amai（应检索题的调用率 100%，没有提示）；服务器连接 45/45。每次作答平均 3.7 次 Amai 调用：
+`search_observations` 1.53、`search_memory` 1.38、`get_timeline` 0.38、`get_memory` 0.31、`get_observation` 0.07，`get_evidence` 从未使用；另外每次作答有 1 次 `ToolSearch`（MCP 工具是延迟加载的）。
+相关证据获取率 36/39，参考检索 12/13（缺的是同一个事实）。典型轨迹：先 `search_memory`，取不到或不完整再 `search_observations`，大多 1–2 次就够。
+无记录的题最贵：workday Q11（"上周去大阪出差住的哪家酒店"）每次 11–21 次调用（反复翻 `get_timeline`、换检索词），19–20 秒、17–21 万输入 token，是平均的两倍。
+
+**失败（MCP 组 3 次，原因都可确认）**：全部是 workday Q07"今天 Atlas 的评审改到了几点"，③ Amai 中不存在——答案只在 3 秒的通知横幅里（F02），感知层采不到（§10 复现了的问题 2）。
+Agent 三次都给出它看到的原定时间并提醒记录只到 10:02；两次说"没找到改期的记录"（判为拒答），一次断言"今天没有改时间，仍是 15:00"，被 Judge 记为不受支持的说法（全部的 1 条幻觉）。内置助手的 QA 在这道题上同样失败。
+
+**可交付性。** 作答之后按事实查了"在不在 Amai、MCP 客户端读不读得到"：
+- workday：F04、F10 的长期记忆在 social 类别（约定），不在默认授权里；活动与屏幕历史读得到。
+- update-3day 的 3 个事实（体检改期、Atlas 发布推迟、新办公室）都写进了活动与长期记忆，**MCP 客户端只读得到屏幕历史**：
+  体检的记忆在 health（不授权）；新办公室的记忆由模型定为 L2；Atlas 发布日的记忆写入时声明 L1，但引用的证据里有 L2 的内容，按派生数据的等级规则（与关键证据取高、只升不降）生效为 L2，超出 L1 授权。
+  客户端读那条微信记录时看不到辅助功能一侧的"陈默说:Atlas 的发布日推迟到 12 月 5 日"，而同一句话的 OCR 版是 L1、读得到——**同一条消息的两份内容被分成了不同的等级**，抬高记忆等级的很可能就是它（地址所在的内容块都是 L1，与此无关）。
+  外部 Agent 与内置助手都靠屏幕历史答对。
+
+**与内置助手的差别。** 同一份记忆、同样的 L1 默认授权：外部 Agent 92%，内置助手 85%。
+差在 workday Q06（"谁答应周三前把方案文档发给我"）：内置助手的检索没有找到而拒答；外部 Agent 三次都在 `search_memory` 之后又搜了屏幕历史，答对了。
+另外，答案只在 health 类别、不授权的长期记忆里时，外部 Agent 也能从屏幕历史读到同一件事——**按类别的长期记忆授权并不限制屏幕历史里的同一内容**。这是现行的访问模型，本次只记录不改动。
+
+**瓶颈。**
+1. 采集：通知横幅（唯一真正答不出的题）。
+2. 授权与等级：长期记忆与活动层因类别或 L2 继承而对下游不可见，Agent 退回到屏幕历史的原文——这次答对了，但原文更长、更贵，也没有经过整理（更新题要靠 Agent 自己比较新旧）。
+3. 开销：MCP 组的输入 token 约为 Baseline 的 2 倍、Oracle 的 4 倍，主要是 **Claude Code 自己的固定提示词 × 请求轮数**（每轮约 2.2 万，绝大部分命中缓存；Oracle 1 轮、Baseline 2–3 轮、MCP 多为 3 轮），不是工具结果：45 次作答里 Amai 工具返回的内容多数只有一千多到几千字符，最多约 2.1 万字符。无记录题的探索没有上限。
+4. 题目：15 道题里没有跨来源整合、偏好、错误前提题，时间推理只有 1 道；92% 与 85% 的区间重叠很大，样本还不足以区分两个下游。
+
+**建议（待讨论，本次未改）。** 补题（跨来源、偏好、错误前提、更多时间推理），再比较下游；
+看同一条消息的 OCR 与辅助功能两份内容为什么会得到不同的等级，以及它经证据继承对长期记忆可见性的影响；
+无记录题的探索成本，可以考虑在 MCP 的工具说明里讲清检索覆盖的范围，让 Agent 更早停下——但不能针对题目改 instructions；
+按类别的授权与屏幕历史之间的关系需要产品层面的决定（ADR-0015/0018 的范围）。
 
 ## 11. 已知局限
 

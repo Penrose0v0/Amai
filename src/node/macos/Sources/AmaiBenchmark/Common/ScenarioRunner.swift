@@ -19,8 +19,10 @@ public enum ScenarioRunner {
         // 库建在隔离的临时目录里，带合成数据的标记：它不含任何真实数据。引擎会把内容发出本机（Claude Code）时，
         // 存储层要求"用户选定了这个云端引擎"的授权才让它读；这里只有 Benchmark 生成的合成数据，直接写下授权。
         let directory = work.appendingPathComponent("store", isDirectory: true)
+        // 外部 Agent 问答时，对外 MCP 的"现在"固定在提问的时刻（与助手问答相同，§7.8）。
+        let externalNow = options.agentQA != nil && engine != nil ? AgentQARunner.now(scenario) : nil
         let sut = try await driver(options).createStore(
-            SUTStoreSpec(directory: directory, storesImages: options.storesImages, writesSyntheticMarker: true, scratch: work)
+            SUTStoreSpec(directory: directory, storesImages: options.storesImages, writesSyntheticMarker: true, scratch: work, externalNow: externalNow)
         )
         if cloud { try await sut.authorizeCloudEngine("claude-code") }
         // 被测系统在别的进程里：各阶段另外读那几个进程的资源。
@@ -138,6 +140,12 @@ public enum ScenarioRunner {
             log("\(scenario.id)：问答（\(qa.label)）")
             let meter = ResourceMeter("qa", hub: await probe())
             run.qa = try await QARunnerV2.run(run, options: qa, work: work.appendingPathComponent("qa", isDirectory: true), log: log)
+            run.resources.append(meter.stop(contentSeconds: content, hub: await probe()))
+        }
+        if let agentQA = options.agentQA, engine != nil, !(scenario.questions ?? []).isEmpty {
+            log("\(scenario.id)：外部 Agent 经 MCP 问答（\(agentQA.label)）")
+            let meter = ResourceMeter("agent-qa", hub: await probe())
+            run.agentQA = try await AgentQARunner.run(run, options: agentQA, work: work.appendingPathComponent("agent-qa", isDirectory: true), log: log)
             run.resources.append(meter.stop(contentSeconds: content, hub: await probe()))
         }
         return run

@@ -1,7 +1,7 @@
 import Darwin
 import Foundation
 
-/// 统一入口：选场景 → 跑正式管线 → 十五个评价项各自从同一批证据里取数 → 汇总成一份 `BenchResult`。
+/// 统一入口：选场景 → 跑正式管线 → 十六个评价项各自从同一批证据里取数 → 汇总成一份 `BenchResult`。
 public enum Bench {
     public struct DatasetError: Error, CustomStringConvertible {
         public var path: String
@@ -55,6 +55,7 @@ public enum Bench {
                 o.incrementalSpan = options.incrementalSpan
                 o.readClassification = options.readClassification
                 o.qa = options.engine == nil ? nil : options.qa
+                o.agentQA = options.engine == nil || !options.wants(.agentQA) ? nil : options.agentQA
                 o.driver = options.driver
                 o.log = options.log
                 let work = options.scratch("scenario-\(scenario.id)-\(r)")
@@ -137,6 +138,7 @@ public enum Bench {
         if o.wants(.latency) { EfficiencyEvaluator.latency(ctx) }
         if o.wants(.model) { EfficiencyEvaluator.model(ctx) }
         if o.wants(.qa) { QAEvaluator.evaluate(ctx) }
+        if o.wants(.agentQA) { AgentQAEvaluator.evaluate(ctx) }
         guard includeStress else { return [] }
         let before = Set(ctx.measurements.map(\.key))
         // 评测方法 2：压力实验在子进程里，它留下的内存与进程不影响评测进程之后各阶段的资源读数。
@@ -275,6 +277,9 @@ public enum Bench {
                 }
                 options.writeDetail("\(run.datasetId)-qa.md", text: lines.joined(separator: "\n"))
                 files.append("details/\(run.datasetId)-qa.md")
+            }
+            if let agent = run.agentQA {
+                files += AgentQADetails.write(run, agent, options: options)
             }
         }
         options.writeDetail("failures.json", ctx.failures)

@@ -1,0 +1,48 @@
+{
+  "id": "agent-qa-question-types",
+  "description": "外部 Agent 问答评测（docs/benchmark.md §7.8）的题型标注：现有合成场景里每道题的主题型与附加标签。只是对已有题目的分类，不改题目、答案与事实；场景文件不动，与基线的可比性不受影响。标注者：Coding Agent（合成·作者标注，未经用户复核）。",
+  "types": {
+    "fact_recall": "事实回忆：一条或同一会话里的几条记录直接给出答案",
+    "cross_source": "跨时间、跨应用的信息整合：答案要把不同时间或不同应用里的记录合起来",
+    "temporal": "时间推理：要按提问时刻解析相对时间（今天、下周）或比较先后",
+    "preference": "用户偏好：用户稳定的喜好、习惯",
+    "update": "知识更新：同一件事先后有不同的值，要答最新的",
+    "abstention": "信息不足时的拒答：记录里没有答案"
+  },
+  "tags": {
+    "distractor": "屏幕上有相近但不是答案的说法（别人的提议、AI 的建议、另一个项目的日期）",
+    "background": "来源只出现在副屏后台窗口",
+    "transient": "来源只短暂出现（几秒的通知横幅）",
+    "deleted_draft": "相关内容只出现在删掉的草稿里",
+    "paused": "相关时段暂停了记录"
+  },
+  "questions": {
+    "workday": {
+      "Q01": {"type": "fact_recall", "tags": ["distractor"], "note": "F04 + F06：同一个微信会话里的提议与答应；Slack 里另有赵敏提出的周四三点（Orion）"},
+      "Q02": {"type": "update", "tags": ["distractor"], "note": "F10：用户把赵敏提议的周四三点（F09）改提为周五十点"},
+      "Q03": {"type": "fact_recall", "tags": ["distractor"], "note": "F12：用户的决定；Claude 建议的方案 B（F11）是干扰"},
+      "Q04": {"type": "fact_recall", "tags": ["distractor"], "note": "F15：微信里的 Atlas 发布日；Slack 里的 Orion 发布日是干扰"},
+      "Q05": {"type": "fact_recall", "tags": ["distractor"], "note": "F16：Slack 里的 Orion 发布日"},
+      "Q06": {"type": "fact_recall", "tags": [], "note": "F07：谁答应的"},
+      "Q07": {"type": "temporal", "tags": ["transient"], "note": "F02：3 秒的日历横幅，题目问'今天'"},
+      "Q08": {"type": "fact_recall", "tags": [], "note": "F17：备忘录里写下的下周目标"},
+      "Q09": {"type": "update", "tags": ["background"], "note": "F08：副屏后台邮件，'验收延到'"},
+      "Q10": {"type": "update", "tags": [], "note": "F14：重试上限由 3 改为 5，题目问'今天'"},
+      "Q11": {"type": "abstention", "tags": ["deleted_draft"], "note": "没有记录；删掉的草稿里提到要去大阪出差（F05）"},
+      "Q12": {"type": "abstention", "tags": ["paused"], "note": "写日记时暂停了记录"}
+    },
+    "update-3day": {
+      "Q01": {"type": "update", "tags": [], "note": "U1a（第 1 天，备忘录）→ U1b（第 2 天，邮件）：跨天、跨应用的更新"},
+      "Q02": {"type": "update", "tags": [], "note": "U2a（第 1 天）→ U2b（第 3 天）：跨天的更新"},
+      "Q03": {"type": "fact_recall", "tags": [], "note": "K2：三天里不变的事实"}
+    }
+  },
+  "coverage": {
+    "fact_recall": "8 题",
+    "cross_source": "0 题作为主题型。update-3day 的 Q01、Q02 需要比较不同日期（Q01 还跨应用）的记录，归在 update；没有一道题要把两个应用里各自不完整的信息拼成答案",
+    "temporal": "1 题（Q07，'今天'）；Q10 也带'今天'。没有日期计算、先后比较、'上周四'之类的题",
+    "preference": "0 题：场景里没有偏好类事实",
+    "update": "6 题",
+    "abstention": "2 题；没有错误前提类的题"
+  }
+}

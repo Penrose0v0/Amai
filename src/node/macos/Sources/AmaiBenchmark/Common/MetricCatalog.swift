@@ -1,6 +1,6 @@
 import Foundation
 
-// 指标目录：四个维度、十五个评价项的全部指标定义。结果文件里带着这份目录，报告只读结果文件。
+// 指标目录：四个维度、十六个评价项的全部指标定义。结果文件里带着这份目录，报告只读结果文件。
 // 增删指标只改这里；评估器通过 `MetricCatalog.<名字>` 引用，写不出目录里没有的指标。
 
 public enum MetricCatalog {
@@ -400,6 +400,86 @@ public enum MetricCatalog {
         formula: "作答失败或 Judge 失败的作答 / 全部作答", direction: .lowerIsBetter, modules: [.assistant], gt: .measured,
         provenance: "新增（第一版把 Judge 失败计为答错、无幻觉、未拒答）")
 
+    // MARK: Effectiveness · Agent QA（2026-12-22 新增，docs/benchmark.md §7.8）
+    // 外部 Agent（Claude Code CLI）经正式的对外 MCP 使用 Amai。主测量是 MCP 组；Baseline（不接入）、Oracle（直接给证据）是同一指标的条件
+    //（variant = baseline / oracle）。正确率、幻觉率、拒答率的口径与 QA 相同（qa-rubric-v1、禁止说法），分母是"作答次数"（每题每组可以多次）。
+
+    public static let agentAccuracy = MetricSpec(
+        "accuracy", .agentQA, "问答正确率",
+        definition: "完成评分的可回答题作答中，回答被 Judge 判为正确的比例。主测量是接入 Amai MCP 的一组；baseline、oracle 两个条件是同一模型不接入 Amai、以及直接附上所需原始证据时的值。",
+        formula: "判为正确的可回答题作答 / 完成评分的可回答题作答", direction: .higherIsBetter, modules: [.assistant, .memory, .store], gt: .judge,
+        provenance: "新增；口径沿用 QA 的问答正确率（qa-rubric-v1）")
+    public static let agentHallucination = MetricSpec(
+        "hallucination_rate", .agentQA, "回答幻觉率",
+        definition: "完成作答的作答中，回答含有既不被证据也不被 Agent 看过的内容（MCP 组：Amai 工具的结果；Oracle 组：附上的证据）支持的关于用户的说法，或命中了题目的禁止说法的比例。",
+        formula: "含无依据说法的回答 / 能判定的回答", direction: .lowerIsBetter, modules: [.assistant], gt: .judge,
+        provenance: "新增；口径沿用 QA 的回答幻觉率")
+    public static let agentCorrectRefusal = MetricSpec(
+        "correct_refusal", .agentQA, "正确拒答率",
+        definition: "记录里没有答案的题目的作答中，明确说没有记录、没有编造的比例。",
+        formula: "正确拒答的不可回答题作答 / 完成评分的不可回答题作答", direction: .higherIsBetter, modules: [.assistant], gt: .judge,
+        provenance: "新增；口径沿用 QA 的正确拒答率")
+    public static let agentFalseRefusal = MetricSpec(
+        "false_refusal", .agentQA, "错误拒答率",
+        definition: "可回答题的作答中，回答说没有记录、找不到或不知道的比例。",
+        formula: "拒答的可回答题作答 / 完成评分的可回答题作答", direction: .lowerIsBetter, modules: [.assistant, .memory], gt: .judge,
+        provenance: "新增；口径沿用 QA 的错误拒答率")
+    public static let agentGain = MetricSpec(
+        "amai_gain", .agentQA, "Amai 问答增益（MCP − Baseline）",
+        definition: "同一个 Claude Code、同样的问题与配置，接入 Amai MCP 与不接入时可回答题正确率之差。只用两组都完成评分的（题目，样本）对；区间按配对差值计算。",
+        formula: "正确率（MCP）− 正确率（Baseline）", unit: .percentPoints, direction: .higherIsBetter, modules: [.assistant, .memory, .store], gt: .judge,
+        provenance: "新增")
+    public static let agentOracleGap = MetricSpec(
+        "oracle_gap", .agentQA, "与 Oracle 的差距（Oracle − MCP）",
+        definition: "直接附上回答所需的原始屏幕记录（不附答案）时与接入 Amai MCP 时可回答题正确率之差：Amai 的检索与记忆还差多少。配对同上。",
+        formula: "正确率（Oracle）− 正确率（MCP）", unit: .percentPoints, direction: .lowerIsBetter, modules: [.assistant, .memory, .store], gt: .judge,
+        provenance: "新增")
+    public static let agentMCPCallRate = MetricSpec(
+        "mcp_call_rate", .agentQA, "MCP 调用率（应检索的题）",
+        definition: "MCP 组完成的作答中，至少调用一次 Amai 工具的比例。题目问的都是用户自己的过去，全部算作应检索的题；可回答 / 不可回答分列。",
+        formula: "调用了 Amai 工具的作答 / 完成的作答", direction: .higherIsBetter, modules: [.assistant], gt: .measured,
+        provenance: "新增（MCP 诊断）")
+    public static let agentEvidenceRate = MetricSpec(
+        "evidence_rate", .agentQA, "相关证据获取率",
+        definition: "MCP 组可回答题的作答中，题目依据的事实全部出现在 Amai 工具返回结果里的比例（要点匹配或来源行近似出现，与信息漏斗同一判定）。另列至少一个事实的比例，以及用题目自带检索词做的参考检索的比例。",
+        formula: "工具结果含全部所需事实的作答 / 可回答题作答", direction: .higherIsBetter, modules: [.store, .memory], gt: .construction,
+        provenance: "新增（MCP 诊断）")
+    public static let agentToolCalls = MetricSpec(
+        "tool_calls", .agentQA, "MCP 工具调用次数",
+        definition: "MCP 组每次作答调用 Amai 工具的次数（均值与分布）；另列包含内置工具（ToolSearch、Bash 等）在内的全部工具调用。",
+        formula: "Σ Amai 工具调用 / 作答次数", unit: .count, direction: .info, modules: [.assistant], gt: .measured,
+        provenance: "新增（MCP 诊断）")
+    public static let agentInputTokens = MetricSpec(
+        "input_tokens", .agentQA, "Token 消耗（输入）",
+        definition: "每次作答的输入 token（Claude Code 报告的 input + 缓存写入 + 缓存命中，含它自己的系统提示与工具定义）。按组分列。",
+        formula: "Σ 输入 token / 作答次数", unit: .tokens, direction: .lowerIsBetter, modules: [.assistant], gt: .measured,
+        provenance: "新增")
+    public static let agentOutputTokens = MetricSpec(
+        "output_tokens", .agentQA, "Token 消耗（输出）",
+        definition: "每次作答的输出 token（含思考）。按组分列。",
+        formula: "Σ 输出 token / 作答次数", unit: .tokens, direction: .lowerIsBetter, modules: [.assistant], gt: .measured,
+        provenance: "新增")
+    public static let agentCost = MetricSpec(
+        "cost", .agentQA, "作答费用",
+        definition: "每次作答 Claude Code 报告的费用（按 API 标价折算；订阅计费时不是实付）。按组分列。",
+        formula: "Σ 费用 / 作答次数", unit: .usd, direction: .lowerIsBetter, modules: [.assistant], gt: .measured,
+        provenance: "新增")
+    public static let agentLatency = MetricSpec(
+        "latency", .agentQA, "端到端延迟",
+        definition: "从提交问题到 Claude Code 给出最终回答的时间（CLI 报告的 duration_ms，含模型推理、工具调用与 MCP 往返，不含进程启动之前）。按组分列。",
+        formula: "均值、P50、P95", unit: .milliseconds, direction: .lowerIsBetter, modules: [.assistant, .store], gt: .measured,
+        provenance: "新增")
+    public static let agentUnscored = MetricSpec(
+        "unscored", .agentQA, "未完成评分率",
+        definition: "作答出错（进程失败、超时、CLI 报错）或 Judge 没有结论、因而没有计入正确率等指标的作答比例。按组分列。",
+        formula: "作答失败或 Judge 失败的作答 / 全部作答", direction: .lowerIsBetter, modules: [.assistant], gt: .measured,
+        provenance: "新增；口径沿用 QA 的未完成评分率")
+    public static let agentFailureShare = MetricSpec(
+        "failure_share", .agentQA, "失败原因占比",
+        definition: "MCP 组没有判为正确的作答中，各原因所占的比例（variant 是原因）：没有调用 MCP、工具或参数不当（推测）、Amai 里没有、读不到、没有检索到、证据到手仍答错、无记录的题作答了。归因规则见 docs/benchmark.md §7.8。",
+        formula: "该原因的作答 / 没有判为正确的作答", direction: .info, modules: [.assistant, .memory, .store], gt: .construction,
+        provenance: "新增（失败归因）")
+
     // 包含重试在内的全部实际消耗（2026-12-15 新增）：上面几项的条件里写着运行次数，多重试一次就与基线不可比；
     // 这几项不把运行次数写进条件，把失败后重试的运行、被测系统内部重试的模型调用与读后分类一并计入。
     public static let totalInputTokens = MetricSpec(
@@ -439,6 +519,8 @@ public enum MetricCatalog {
         captureDelay, recognitionTime, ingestTime, overviewTime, searchTime, generationTime, availabilityDelay,
         inputTokens, outputTokens, cacheHit, modelCalls, toolCalls, inferenceCost, totalInputTokens, totalOutputTokens, totalModelCalls, generationRetries,
         qaAccuracy, qaHallucination, qaCorrectRefusal, qaFalseRefusal, qaGain, qaUnscored,
+        agentAccuracy, agentHallucination, agentCorrectRefusal, agentFalseRefusal, agentGain, agentOracleGap,
+        agentMCPCallRate, agentEvidenceRate, agentToolCalls, agentInputTokens, agentOutputTokens, agentCost, agentLatency, agentUnscored, agentFailureShare,
     ]
 
     public static func spec(_ id: String) -> MetricSpec? { all.first { $0.id == id } }

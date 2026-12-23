@@ -18,6 +18,7 @@ package testcontrol
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
@@ -60,7 +61,13 @@ func Install(cfg *app.Config) {
 	}
 	fakes := fakesFromEnv(os.Getenv)
 	override := principalOverride{}
+	mcpNow, err := mcpClockFromEnv(os.Getenv)
+	if err != nil {
+		// 评测给错了时钟：照常启动会让外部 Agent 在真实日期上提问，结果悄悄不可比。宁可起不来。
+		panic(err)
+	}
 	cfg.TestBuild = &app.TestBuildHooks{
+		MCPNow:            mcpNow,
 		Principal:         overriddenPrincipal,
 		QueryInterceptors: []connect.Interceptor{override},
 		Register: func(h *app.Hub, mux *http.ServeMux, options connect.HandlerOption) error {
@@ -92,6 +99,23 @@ func fakesFromEnv(getenv func(string) string) testFakes {
 		assistant:  getenv(EnvAssistantModel) == "scripted",
 		classifier: getenv(EnvClassifier) == "scripted",
 	}
+}
+
+// EnvMCPNow 固定对外 MCP 的"现在"（RFC 3339）。外部 Agent 的问答评测（docs/benchmark.md §7.8）在合成场景的时间上提问：
+// 与助手问答的固定时钟相同，`today` 与检索的时间衰减按场景结束后的时刻算，而不是运行评测的真实日期。只影响对外 MCP。
+const EnvMCPNow = "AMAI_HUB_TEST_MCP_NOW"
+
+// mcpClockFromEnv 读 EnvMCPNow；没有设置时为 nil（对外 MCP 用 Hub 的时钟）。
+func mcpClockFromEnv(getenv func(string) string) (func() time.Time, error) {
+	text := strings.TrimSpace(getenv(EnvMCPNow))
+	if text == "" {
+		return nil, nil
+	}
+	at, err := time.Parse(time.RFC3339, text)
+	if err != nil {
+		return nil, fmt.Errorf("testcontrol: %s is not an RFC 3339 time: %q", EnvMCPNow, text)
+	}
+	return func() time.Time { return at }, nil
 }
 
 // MARK: 访问主体

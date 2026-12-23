@@ -61,6 +61,7 @@ struct ClaudeCodeJudge: ChatModel {
         process.standardError = FileHandle.nullDevice
 
         let stdout = Task.detached { output.fileHandleForReading.readDataToEndOfFile() }
+        let exit = ProcessExit(process)
         do { try process.run() } catch { throw Failure(description: "找不到程序：\(executable.path)") }
         let timer = Task {
             try await Task.sleep(for: .seconds(timeout))
@@ -70,7 +71,7 @@ struct ClaudeCodeJudge: ChatModel {
         try? input.fileHandleForWriting.write(contentsOf: Self.input(request.messages))
         try? input.fileHandleForWriting.close()
         let data = await withTaskCancellationHandler { await stdout.value } onCancel: { process.terminate() }
-        process.waitUntilExit()
+        await exit.wait()
 
         for line in String(decoding: data, as: UTF8.self).split(separator: "\n").reversed() where line.hasPrefix("{") {
             guard let object = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any],

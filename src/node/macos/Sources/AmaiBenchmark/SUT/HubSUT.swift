@@ -33,7 +33,10 @@ public struct HubDriver: SUTDriver {
     public init(binary: URL) { self.binary = binary }
 
     public func createStore(_ spec: SUTStoreSpec) async throws -> any SystemUnderTest {
-        try await HubSUT.launch(binary: binary, spec: spec, startTimeout: startTimeout, environment: environment)
+        var environment = environment
+        // 测试构建：对外 MCP 的"现在"（src/hub/internal/testcontrol 的 EnvMCPNow）。
+        if let now = spec.externalNow { environment["AMAI_HUB_TEST_MCP_NOW"] = ISO8601DateFormatter().string(from: now) }
+        return try await HubSUT.launch(binary: binary, spec: spec, startTimeout: startTimeout, environment: environment)
     }
 }
 
@@ -698,6 +701,34 @@ public final class HubSUT: SystemUnderTest, @unchecked Sendable {
         var request = Amai_V1_AuthorizeCloudEngineRequest()
         request.name = name
         _ = try await control("AuthorizeCloudEngine", request, as: Amai_V1_AuthorizeCloudEngineResponse.self)
+    }
+
+    // MARK: M. 对外 MCP
+
+    /// 经管理端点（与 `amai-hub settings --mcp on`、`amai-hub mcp-token issue` 同一组）打开开关、签发令牌，再经正式的 SetGrant 写授权。
+    public func enableExternalMCP(client name: String, grants: [SUTGrant], tokenDirectory: URL) async throws -> SUTExternalMCP {
+        func admin(_ method: String, _ path: String, _ body: [String: Any]) async throws -> [String: Any] {
+            let data = try JSONSerialization.data(withJSONObject: body)
+            let response = try await client.http(method: method, path: path, contentType: "application/json", body: data)
+            guard (200..<300).contains(response.status) else {
+                throw SUTError.unsupported("\(method) \(path)：HTTP \(response.status)")
+            }
+            return (try? JSONSerialization.jsonObject(with: response.body) as? [String: Any]) ?? [:]
+        }
+        _ = try await admin("PATCH", "/v1/admin/host-settings", ["mcp_enabled": true])
+        let issued = try await admin("POST", "/v1/admin/mcp-tokens", ["client": name])
+        guard let token = issued["token"] as? String, let url = issued["url"] as? String, !token.isEmpty, !url.isEmpty else {
+            throw SUTError.unsupported("签发的令牌里没有 token 或 url（Hub 没有开对外 MCP 的监听？）")
+        }
+        try FileManager.default.createDirectory(at: tokenDirectory, withIntermediateDirectories: true)
+        let file = tokenDirectory.appendingPathComponent("\(name).token")
+        FileManager.default.createFile(atPath: file.path, contents: Data(token.utf8), attributes: [.posixPermissions: 0o600])
+        let principal = SUTPrincipal.external("mcp:\(name)")
+        for grant in grants {
+            try await setGrant(principal: principal, scope: grant.scope, maxLevel: grant.maxLevel, sensitiveConfirmed: false)
+        }
+        guard let executable = process.executableURL else { throw SUTError.unsupported("不知道 amai-hub 的路径") }
+        return SUTExternalMCP(client: name, principal: principal, executable: executable, arguments: ["mcp", "--url", url, "--token-file", file.path])
     }
 
     public func syncAssistantDefaultGrants() async throws {

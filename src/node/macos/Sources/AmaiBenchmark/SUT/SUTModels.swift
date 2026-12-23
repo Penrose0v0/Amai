@@ -123,13 +123,47 @@ public struct SUTStoreSpec: Codable, Sendable {
     public var writesSyntheticMarker: Bool
     /// 被测系统自己要落盘的临时文件（助手的检索索引、模型的工作目录）放在哪里。
     public var scratch: URL?
+    /// 对外 MCP 的"现在"（外部 Agent 的问答评测在场景结束后的时刻提问，docs/benchmark.md §7.8）；nil 用被测系统自己的时钟。
+    public var externalNow: Date?
 
-    public init(directory: URL?, ingestOrigin: String? = nil, storesImages: Bool = true, writesSyntheticMarker: Bool = false, scratch: URL? = nil) {
+    public init(
+        directory: URL?, ingestOrigin: String? = nil, storesImages: Bool = true, writesSyntheticMarker: Bool = false, scratch: URL? = nil,
+        externalNow: Date? = nil
+    ) {
         self.directory = directory
         self.ingestOrigin = ingestOrigin
         self.storesImages = storesImages
         self.writesSyntheticMarker = writesSyntheticMarker
         self.scratch = scratch
+        self.externalNow = externalNow
+    }
+}
+
+// MARK: - 对外 MCP
+
+/// 一项授权：范围与等级上限。
+public struct SUTGrant: Codable, Sendable, Hashable {
+    public var scope: SUTScope
+    public var maxLevel: SUTPrivacyLevel
+
+    public init(_ scope: SUTScope, maxLevel: SUTPrivacyLevel) {
+        self.scope = scope
+        self.maxLevel = maxLevel
+    }
+}
+
+/// 外部 Agent 接入对外 MCP 的方式：以子进程启动的 stdio 命令（与用户在 Agent 里配置的同一种），连同它的访问主体。
+public struct SUTExternalMCP: Codable, Sendable {
+    public var client: String
+    public var principal: SUTPrincipal
+    public var executable: URL
+    public var arguments: [String]
+
+    public init(client: String, principal: SUTPrincipal, executable: URL, arguments: [String]) {
+        self.client = client
+        self.principal = principal
+        self.executable = executable
+        self.arguments = arguments
     }
 }
 

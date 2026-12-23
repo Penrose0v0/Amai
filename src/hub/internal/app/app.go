@@ -418,8 +418,12 @@ func Start(ctx context.Context, cfg Config) (*Hub, error) {
 	h.memgen, h.memgenReal = mg, !isNone
 
 	// 7. 对外 MCP。
+	mcpNow := cfg.Now
+	if tb := cfg.TestBuild; tb != nil && tb.MCPNow != nil {
+		mcpNow = tb.MCPNow
+	}
 	h.MCP, err = mcpserver.New(mcpserver.Options{
-		Store: h.Store, Settings: mcpSettings{h.Store}, Classifier: h.Privacy, Now: cfg.Now, Version: Version, Logger: h.log,
+		Store: h.Store, Settings: mcpSettings{h.Store}, Classifier: h.Privacy, Now: mcpNow, Version: Version, Logger: h.log,
 		Location: h.settingsLocation(ctx), Recall: h.mcpRecall.source,
 	})
 	if err != nil {
@@ -591,6 +595,9 @@ type TestBuildHooks struct {
 	QueryInterceptors []connect.Interceptor
 	// Register 在正式的服务之后再挂测试构建自己的服务。options 是传输层统一的处理器选项。
 	Register func(h *Hub, mux *http.ServeMux, options connect.HandlerOption) error
+	// MCPNow 是对外 MCP 的"现在"（`today` / `yesterday` 的解析与检索的时间衰减）。评测在合成场景的时间上让外部 Agent 提问，
+	// 与助手问答的固定时钟相同（docs/benchmark.md §7.8）。nil 时用 Config.Now。
+	MCPNow func() time.Time
 }
 
 // runtimeHints 处理同机 Node 上报的运行时提示（传输层已确认它来自本机 socket 上的同一用户）。

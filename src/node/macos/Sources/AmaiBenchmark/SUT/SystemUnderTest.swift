@@ -109,6 +109,12 @@ public protocol SystemUnderTest: Sendable {
     /// 数据目录里除图像（HEIC）之外的全部文件字节（含 WAL）里，是否出现了这些字节串；与入参一一对应。
     func storeContains(_ needles: [Data]) async -> [Bool]
 
+    // MARK: M. 对外 MCP
+
+    /// 打开对外 MCP 的总开关、为客户端签发令牌（写进 `tokenDirectory`，权限 0600），并给它的访问主体写下授权。
+    /// 返回外部 Agent 启动 stdio 转发用的命令（产品给外部客户端的同一个入口：`amai-hub mcp --url … --token-file …`）。
+    func enableExternalMCP(client: String, grants: [SUTGrant], tokenDirectory: URL) async throws -> SUTExternalMCP
+
     // MARK: L. 资源
 
     /// 被测系统所在的进程（不含评测进程自己）。
