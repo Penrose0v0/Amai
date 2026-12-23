@@ -3882,6 +3882,22 @@
         }
       }
     },
+    "升级数据库没有完成，数据保持原样。重新启动 Amai 会再试一次。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The database upgrade did not finish; your data is unchanged. Restart Amai to try again."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "データベースのアップグレードが完了しませんでした。データは元のままです。Amai を再起動すると、もう一度試します。"
+          }
+        }
+      }
+    },
     "占用空间": {
       "localizations": {
         "en": {
@@ -10032,6 +10048,22 @@
         }
       }
     },
+    "正在升级数据库（%lld%%），完成之前暂时看不到记忆。现在退出的话，下次要从头再来。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Upgrading the database (%lld%%). Your memories are unavailable until it finishes. If you quit now, it starts over next time."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "データベースをアップグレードしています（%lld%%）。完了するまで記憶は表示できません。いま終了すると、次回は最初からやり直しになります。"
+          }
+        }
+      }
+    },
     "正在启动": {
       "localizations": {
         "en": {
@@ -11474,6 +11506,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "この記憶が正しいことを確認します。確認した記憶を Amai が自動で書き換え・統合・取り下げ・削除することはありません。"
+          }
+        }
+      }
+    },
+    "磁盘空间不够升级数据库，数据保持原样。腾出空间后重新启动 Amai。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not enough disk space to upgrade the database; your data is unchanged. Free up some space, then restart Amai."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ディスクの空き容量が足りないため、データベースをアップグレードできません。データは元のままです。空き容量を増やしてから Amai を再起動してください。"
           }
         }
       }
