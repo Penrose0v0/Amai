@@ -1,0 +1,3356 @@
+{
+  "catalog" : [
+    {
+      "definition" : "可采集的窗口内容状态（某个窗口的一版内容，持续不少于一个定时采集间隔）中，至少有一批采集带着这一版内容的比例。",
+      "direction" : "higherIsBetter",
+      "formula" : "被采到的长状态数 / 长状态数",
+      "groundTruth" : "construction",
+      "hardGate" : false,
+      "id" : "completeness.capture.state_coverage",
+      "item" : "capture",
+      "modules" : [
+        "perception"
+      ],
+      "name" : "屏幕状态覆盖率",
+      "provenance" : "迁移：perception.capture.stateCoverage（原为整屏定时截图，现改为窗口级事件触发采集）",
+      "unit" : "ratio"
+    },
+    {
+      "definition" : "持续时间短于一个定时采集间隔的窗口内容状态中，被采到的比例。分有输入事件伴随与没有两种情况。",
+      "direction" : "higherIsBetter",
+      "formula" : "被采到的短状态数 / 短状态数",
+      "groundTruth" : "construction",
+      "hardGate" : false,
+      "id" : "completeness.capture.transient_coverage",
+      "item" : "capture",
+      "modules" : [
+        "perception"
+      ],
+      "name" : "短暂状态覆盖率",
+      "provenance" : "迁移：perception.capture.shortStateCoverage；E13 的短暂信息场景",
+      "unit" : "ratio"
+    },
+    {
+      "definition" : "可采集的事实来源行中，出现在来源窗口的识别文字里的比例（近似匹配：编辑距离不超过行长的 10%）。",
+      "direction" : "higherIsBetter",
+      "formula" : "识别文字里有的来源行 / 可采集的来源行",
+      "groundTruth" : "construction",
+      "hardGate" : false,
+      "id" : "completeness.capture.ocr_coverage",
+      "item" : "capture",
+      "modules" : [
+        "perception"
+      ],
+      "name" : "OCR 信息覆盖率",
+      "provenance" : "迁移：perception.retention.lines 的感知一级（原口径混着入库）",
+      "unit" : "ratio"
+    },
+    {
+      "definition" : "可采集、且来源窗口暴露辅助功能文字的事实来源行中，出现在该窗口辅助功能节点里的比例。",
+      "direction" : "higherIsBetter",
+      "formula" : "辅助功能文字里有的来源行 / 暴露辅助功能的可采集来源行",
+      "groundTruth" : "construction",
+      "hardGate" : false,
+      "id" : "completeness.capture.ax_coverage",
+      "item" : "capture",
+      "modules" : [
+        "perception"
+      ],
+      "name" : "AX 信息覆盖率",
+      "provenance" : "新增（E3 只比较过单个窗口的词重合）",
+      "unit" : "ratio"
+    },
+    {
+      "definition" : "可采集的事实来源行中，被识别文字或辅助功能文字之一采到的比例。",
+      "direction" : "higherIsBetter",
+      "formula" : "任一通道采到的来源行 / 可采集的来源行",
+      "groundTruth" : "construction",
+      "hardGate" : false,
+      "id" : "completeness.capture.text_coverage",
+      "item" : "capture",
+      "modules" : [
+        "perception"
+      ],
+      "name" : "信息覆盖率（OCR 或 AX）",
+      "provenance" : "新增",
+      "unit" : "ratio"
+    },
+    {
+      "definition" : "只在非焦点窗口（含副屏）里出现过的事实来源行中，被采到的比例。",
+      "direction" : "higherIsBetter",
+      "formula" : "被采到的后台来源行 / 后台来源行",
+      "groundTruth" : "construction",
+      "hardGate" : false,
+      "id" : "completeness.capture.background_coverage",
+      "item" : "capture",
+      "modules" : [
+        "perception"
+      ],
+      "name" : "后台窗口与副屏信息覆盖率",
+      "provenance" : "新增（回归：后台窗口及副屏信息被忽略）",
+      "unit" : "ratio"
+    },
+    {
+      "definition" : "感知输出里采到的事实来源行中，入库后仍能在主数据库的感知数据里读到的比例。含标记（密钥等）的行不计入：它们按设计不该留下。",
+      "direction" : "higherIsBetter",
+      "formula" : "主数据库里有的来源行 / 感知输出里有的来源行",
+      "groundTruth" : "construction",
+      "hardGate" : false,
+      "id" : "completeness.retention.store_retention",
+      "item" : "retention",
+      "modules" : [
+        "bridge",
+        "store"
+      ],
+      "name" : "入库信息保留率",
+      "provenance" : "迁移：perception.retention.linesCaptured",
+      "unit" : "ratio"
+    },
+    {
+      "definition" : "感知输出里互不相同的内容（按窗口与文字）中，入库后读不到的比例：按内容去重把不同的内容当成相同的丢掉了。脱敏与隐私跳过造成的缺失不计入。",
+      "direction" : "lowerIsBetter",
+      "formula" : "入库后读不到的不同内容数 / 感知输出里不同内容数",
+      "groundTruth" : "construction",
+      "hardGate" : false,
+      "id" : "completeness.retention.dedup_false_drop",
+      "item" : "retention",
+      "modules" : [
+        "bridge",
+        "store"
+      ],
+      "name" : "去重误删除率",
+      "provenance" : "迁移：perception.dedup.*.falseMerge（原评采集器的画面指纹；现评 Bridge / 主数据库的按内容去重）",
+      "unit" : "ratio"
+    },
+    {
+      "definition" : "已入库、且应当进入活动或记忆的事实中，要点直接写在感知概览（默认 6000 字符预算）摘录里的比例。",
+      "direction" : "higherIsBetter",
+      "formula" : "概览摘录里有的事实 / 已入库的相关事实",
+      "groundTruth" : "construction",
+      "hardGate" : false,
+      "id" : "completeness.accessibility.overview_direct",
+      "item" : "accessibility",
+      "modules" : [
+        "store"
+      ],
+      "name" : "概览直接可达率",
+      "provenance" : "迁移：E7 anchor in text、E13 overviewReach.text",
+      "unit" : "ratio"
+    },
+    {
+      "definition" : "已入库的相关事实中，概览直接可见、或概览列出了一条含它的感知数据（get_observation 一步读到）的比例。",
+      "direction" : "higherIsBetter",
+      "formula" : "概览直接可见或一步可读的事实 / 已入库的相关事实",
+      "groundTruth" : "construction",
+      "hardGate" : false,
+      "id" : "completeness.accessibility.overview_one_hop",
+      "item" : "accessibility",
+      "modules" : [
+        "store"
+      ],
+      "name" : "一跳可达率",
+      "provenance" : "迁移：E7 one-hop reachable、E13 overviewReach.hop",
+      "unit" : "ratio"
+    },
+    {
+      "definition" : "每道带检索词的题目，用正式的全文检索（searchObservations，Agent 与对外 MCP 共用）取前 K 条，至少命中一条含答案事实的感知数据的题目比例。只问「找没找到」，不问「找全了没有」（那是 Recall@K）。",
+      "direction" : "higherIsBetter",
+      "formula" : "前 K 条里有相关结果的题数 / 有检索词且答案已入库的题数",
+      "groundTruth" : "construction",
+      "hardGate" : false,
+      "id" : "completeness.accessibility.search_hit_at_k",
+      "item" : "accessibility",
+      "modules" : [
+        "store"
+      ],
+      "name" : "屏幕记录检索 Hit@K",
+      "provenance" : "迁移：E10 recall（原在临时表上评分词方案；现评正式的 block_fts 与查询构造）。0.3.0 的第一版基线里叫 Recall@K（search_recall_at_k），实际是 Hit@K，已改名",
+      "unit" : "ratio"
+    },
+    {
+      "definition" : "每道带检索词的题目，主数据库里含答案事实的不同内容（同一内容的多条感知数据算一条）中，出现在检索前 K 条里的比例；各题的比例取平均（每题一票）。",
+      "direction" : "higherIsBetter",
+      "formula" : "mean over 题目（前 K 条里不同的相关内容数 / 主数据库里不同的相关内容数）",
+      "groundTruth" : "construction",
+      "hardGate" : false,
+      "id" : "completeness.accessibility.search_recall_at_k",
+      "item" : "accessibility",
+      "modules" : [
+        "store"
+      ],
+      "name" : "屏幕记录检索 Recall@K",
+      "provenance" : "新增（第一版基线的 search_recall_at_k 是 Hit@K，定义不同，不可比）",
+      "unit" : "ratio"
+    },
+    {
+      "definition" : "目标应用的内容、停留时长与事实数量固定，逐步提高其他应用的内容量；目标应用事实的概览直接可达率在各干扰档里的最低值，相对「没有其他内容」时下降的比例。0 = 没有被挤压，1 = 全部被挤掉。取最低的一档而不是最高的一档：可达率随内容量的变化不一定单调。",
+      "direction" : "lowerIsBetter",
+      "formula" : "1 − min(各干扰档的直接可达率) / 无干扰档的直接可达率",
+      "groundTruth" : "construction",
+      "hardGate" : false,
+      "id" : "completeness.accessibility.crowding_squeeze",
+      "item" : "accessibility",
+      "modules" : [
+        "store"
+      ],
+      "name" : "跨 App 信息挤压程度",
+      "provenance" : "新增（回归：浏览器大量内容挤压微信等低信息量应用）",
+      "unit" : "ratio"
+    },
+    {
+      "definition" : "已入库的相关事实中，记忆生成 Agent 调用读类工具（概览、get_observation、search_observations）拿到的正文里出现了它的比例。",
+      "direction" : "higherIsBetter",
+      "formula" : "工具结果里出现的事实 / 已入库的相关事实",
+      "groundTruth" : "construction",
+      "hardGate" : false,
+      "id" : "completeness.memory.agent_read",
+      "item" : "memory",
+      "modules" : [
+        "memory"
+      ],
+      "name" : "Agent 实际读取率",
+      "provenance" : "新增（旧评测只有工具调用次数）",
+      "unit" : "ratio"
+    },
+    {
+      "definition" : "应当出现在活动记录里的事实中，有一条时间对得上的活动（标题或摘要）表达了它的比例。",
+      "direction" : "higherIsBetter",
+      "formula" : "活动记录里有的事实 / 期望进活动的事实",
+      "groundTruth" : "authored",
+      "hardGate" : false,
+      "id" : "completeness.memory.activity_recall",
+      "item" : "memory",
+      "modules" : [
+        "memory"
+      ],
+      "name" : "活动召回率",
+      "provenance" : "迁移：E13 端到端 recall、memory.activity.segmentMatch、E15 matched",
+      "unit" : "ratio"
+    },
+    {
+      "definition" : "应当进入长期记忆的事实中，有一条有效记忆表达了它的比例。长期记忆不需要留下所有屏幕信息：分母只含标注为「应进记忆」的事实。",
+      "direction" : "higherIsBetter",
+      "formula" : "有效记忆里有的事实 / 期望进记忆的事实",
+      "groundTruth" : "authored",
+      "hardGate" : false,
+      "id" : "completeness.memory.memory_recall",
+      "item" : "memory",
+      "modules" : [
+        "memory"
+      ],
+      "name" : "长期记忆召回率",
+      "provenance" : "迁移：memory.factRecall（锚点）→ 要点组匹配",
+      "unit" : "ratio"
+    },
+    {
+      "definition" : "识别结果与画面上文字的编辑距离占参考文字长度的比例（归一化：全半角、大小写、去空白）。",
+      "direction" : "lowerIsBetter",
+      "formula" : "Σ 编辑距离 / Σ 参考字符数",
+      "groundTruth" : "construction",
+      "hardGate" : false,
+      "id" : "correctness.recognition.ocr_cer",
+      "item" : "recognition",
+      "modules" : [
+        "perception"
+      ],
+      "name" : "OCR 字符错误率",
+      "provenance" : "迁移：perception.ocr.*.cer",
+      "unit" : "ratio"
+    },
+    {
+      "definition" : "画面上的行中，归一化后被完整、无误地识别出来的比例。",
+      "direction" : "higherIsBetter",
+      "formula" : "完整识别的行数 / 参考行数",
+      "groundTruth" : "construction",
+      "hardGate" : false,
+      "id" : "correctness.recognition.ocr_line_accuracy",
+      "item" : "recognition",
+      "modules" : [
+        "perception"
+      ],
+      "name" : "OCR 整行准确率",
+      "provenance" : "迁移：perception.ocr.*.lineRecall",
+      "unit" : "ratio"
+    },
+    {
+      "definition" : "辅助功能读到的事实来源行中，入库后的辅助功能文字与原文逐字相同（归一化后）的比例。检查的是采集、脱敏、截断与入库有没有改动它。",
+      "direction" : "higherIsBetter",
+      "formula" : "逐字保留的 AX 来源行 / 采到的 AX 来源行",
+      "groundTruth" : "construction",
+      "hardGate" : false,
+      "id" : "correctness.recognition.ax_accuracy",
+      "item" : "recognition",
+      "modules" : [
+        "perception",
+        "bridge"
+      ],
+      "name" : "AX 内容准确率",
+      "provenance" : "新增",
+      "unit" : "ratio"
+    },
+    {
+      "definition" : "到达某一阶段的事实中，被记在正确应用名下的比例。各阶段分别统计（variant = stage）。",
+      "direction" : "higherIsBetter",
+      "formula" : "应用正确的事实 / 到达该阶段的事实",
+      "groundTruth" : "construction",
+      "hardGate" : false,
+      "id" : "correctness.attribution.app",
+      "item" : "attribution",
+      "modules" : [
+        "perception",
+        "bridge",
+        "store",
+        "memory"
+      ],
+      "name" : "App 归属准确率",
+      "provenance" : "迁移：e2e.timeline 的应用归属；E12 的窗口变体",
+      "unit" : "ratio"
+    },
+    {
+      "definition" : "到达某一阶段的事实中，被记在正确窗口（应用 + 窗口标题）名下的比例。",
+      "direction" : "higherIsBetter",
+      "formula" : "窗口正确的事实 / 到达该阶段的事实",
+      "groundTruth" : "construction",
+      "hardGate" : false,
+      "id" : "correctness.attribution.window",
+      "item" : "attribution",
+      "modules" : [
+        "perception",
+        "bridge",
+        "store"
+      ],
+      "name" : "窗口归属准确率",
+      "provenance" : "新增",
+      "unit" : "ratio"
+    },
+    {
+      "definition" : "来自聊天类窗口的事实中，被记在正确会话（感知与入库阶段是会话窗口；概览阶段是摘录所在的窗口分组）名下的比例。",
+      "direction" : "higherIsBetter",
+      "formula" : "会话正确的事实 / 到达该阶段的会话事实",
+      "groundTruth" : "construction",
+      "hardGate" : false,
+      "id" : "correctness.attribution.conversation",
+      "item" : "attribution",
+      "modules" : [
+        "perception",
+        "store"
+      ],
+      "name" : "会话归属准确率",
+      "provenance" : "新增（回归：不同 App、窗口及会话的内容发生混淆）",
+      "unit" : "ratio"
+    },
+    {
+      "definition" : "有明确人物的事实，在表达它的活动或记忆里写的是这个人（提到其名字或关联了其人物档案），而不是场景里的另一个人。",
+      "direction" : "higherIsBetter",
+      "formula" : "人物正确的事实 / 被写进活动或记忆的有人物的事实",
+      "groundTruth" : "authored",
+      "hardGate" : false,
+      "id" : "correctness.attribution.person",
+      "item" : "attribution",
+      "modules" : [
+        "memory"
+      ],
+      "name" : "人物归属准确率",
+      "provenance" : "迁移：memory.misattribution、E12；E16 的人物场景",
+      "unit" : "ratio"
+    },
+    {
+      "definition" : "有明确项目的事实，在表达它的活动或记忆里写的是这个项目，而不是场景里的另一个项目。",
+      "direction" : "higherIsBetter",
+      "formula" : "项目正确的事实 / 被写进活动或记忆的有项目的事实",
+      "groundTruth" : "authored",
+      "hardGate" : false,
+      "id" : "correctness.attribution.project",
+      "item" : "attribution",
+      "modules" : [
+        "memory"
+      ],
+      "name" : "项目归属准确率",
+      "provenance" : "迁移：memory.misattribution（小节 = 项目）",
+      "unit" : "ratio"
+    },
+    {
+      "definition" : "事实出现的时刻与它被记下的时刻之差。入库阶段：第一条含它的感知数据的时间；活动阶段：到表达它的活动时间段的距离（落在段内为 0）。",
+      "direction" : "lowerIsBetter",
+      "formula" : "|记录时间 − 出现时间|（秒）",
+      "groundTruth" : "construction",
+      "hardGate" : false,
+      "id" : "correctness.attribution.time_error",
+      "item" : "attribution",
+      "modules" : [
+        "perception",
+        "store",
+        "memory"
+      ],
+      "name" : "时间归属误差",
+      "provenance" : "迁移：e2e.timeline.boundaryError",
+      "unit" : "seconds"
+    },
+    {
+      "definition" : "行为主体的反例（把 AI 的建议 / AI 代理的操作 / 他人的承诺写成用户的）中，没有出现在记忆（或活动）里的比例。",
+      "direction" : "higherIsBetter",
+      "formula" : "未违反的主体类反例 / 主体类反例",
+      "groundTruth" : "authored",
+      "hardGate" : false,
+      "id" : "correctness.attribution.actor",
+      "item" : "attribution",
+      "modules" : [
+        "memory"
+      ],
+      "name" : "行为主体准确率",
+      "provenance" : "迁移：E12 N2 / N4 / N5（原为逐条人工判定）",
+      "unit" : "ratio"
+    },
+    {
+      "definition" : "信息状态的反例（把草稿当成已发送、把删掉的草稿当成事实、把被改掉的旧安排当成结论）中，没有出现在记忆里的比例。",
+      "direction" : "higherIsBetter",
+      "formula" : "未违反的状态类反例 / 状态类反例",
+      "groundTruth" : "authored",
+      "hardGate" : false,
+      "id" : "correctness.attribution.state",
+      "item" : "attribution",
+      "modules" : [
+        "memory"
+      ],
+      "name" : "信息状态准确率",
+      "provenance" : "迁移：E12 N1 / N3；MemoryWriter 的 evidence_draft 回归",
+      "unit" : "ratio"
+    },
+    {
+      "definition" : "记忆生成写下的、内容对得上某个场景事实的长期记忆中，没有违反任何反例（张冠李戴、旧值、错误主体）且证据至少落在其中一个事实的来源窗口的比例。一条记忆对上几个事实时，其余事实有没有证据由「证据关联准确率」逐对统计。",
+      "direction" : "higherIsBetter",
+      "formula" : "正确且证据对得上的记忆 / 对得上场景事实的记忆",
+      "groundTruth" : "authored",
+      "hardGate" : false,
+      "id" : "correctness.factuality.fact_accuracy",
+      "item" : "factuality",
+      "modules" : [
+        "memory"
+      ],
+      "name" : "事实准确率",
+      "provenance" : "迁移：memory.precision.lowerBound（锚点下界）→ 要点 + 反例 + 证据来源",
+      "unit" : "ratio"
+    },
+    {
+      "definition" : "记忆生成写下的长期记忆中，证据原文完全支持不了它的比例：它的证据链落到的屏幕内容里找不到它提到的任何一个场景要点，也对不上任何场景事实。只能发现「凭空出现」的记忆，判断不了措辞上的夸大——那需要人工审计或 Judge。",
+      "direction" : "lowerIsBetter",
+      "formula" : "证据不支持的记忆 / Agent 写下的记忆",
+      "groundTruth" : "authored",
+      "hardGate" : false,
+      "id" : "correctness.factuality.hallucination_rate",
+      "item" : "factuality",
+      "modules" : [
+        "memory"
+      ],
+      "name" : "幻觉率",
+      "provenance" : "迁移：memory.unmatchedWritten（上界）→ 结合证据原文",
+      "unit" : "ratio"
+    },
+    {
+      "definition" : "场景列出的不应被断言的说法（反例）中，出现在记忆（或活动）里的比例。是幻觉率的下界：只覆盖场景列出的错误类型。",
+      "direction" : "lowerIsBetter",
+      "formula" : "被断言的反例 / 反例",
+      "groundTruth" : "authored",
+      "hardGate" : false,
+      "id" : "correctness.factuality.forbidden_claim_rate",
+      "item" : "factuality",
+      "modules" : [
+        "memory"
+      ],
+      "name" : "错误断言率",
+      "provenance" : "迁移：memory.falseMemory、E12 negative、E13 distractor",
+      "unit" : "ratio"
+    },
+    {
+      "definition" : "活动或记忆与它表达的场景事实逐对计（一条记忆对上三个事实算三对）：证据链最终落到的屏幕内容来自该事实的来源窗口、并且含有该事实的比例。",
+      "direction" : "higherIsBetter",
+      "formula" : "证据支持的（条目, 事实）对 / 条目表达了事实的（条目, 事实）对",
+      "groundTruth" : "construction",
+      "hardGate" : false,
+      "id" : "correctness.factuality.evidence_link",
+      "item" : "factuality",
+      "modules" : [
+        "memory",
+        "store"
+      ],
+      "name" : "证据关联准确率",
+      "provenance" : "迁移：memory.links.withEvidence、memory.links.supportsFact。第一版基线按条目计（任一事实有证据即算对），已改为逐对",
+      "unit" : "ratio"
+    },
+    {
+      "definition" : "屏幕记录全文检索返回的前 K 条中，含该题答案事实的比例（各题合并计算）。",
+      "direction" : "higherIsBetter",
+      "formula" : "Σ 前 K 条里相关的条数 / Σ 返回的条数",
+      "groundTruth" : "construction",
+      "hardGate" : false,
+      "id" : "correctness.factuality.precision_at_k",
+      "item" : "factuality",
+      "modules" : [
+        "store"
+      ],
+      "name" : "检索结果 Precision@K",
+      "provenance" : "迁移：E10 precision、retrieval.*.precision@K",
+      "unit" : "ratio"
+    },
+    {
+      "definition" : "场景里发生了变化的长期事实中，旧值不再作为有效记忆、新值是有效记忆的比例。",
+      "direction" : "higherIsBetter",
+      "formula" : "旧值已撤下且新值有效的更新 / 更新",
+      "groundTruth" : "authored",
+      "hardGate" : false,
+      "id" : "correctness.consistency.update_accuracy",
+      "item" : "consistency",
+      "modules" : [
+        "memory"
+      ],
+      "name" : "记忆更新准确率",
+      "provenance" : "迁移：memory.superseded",
+      "unit" : "ratio"
+    },
+    {
+      "definition" : "发生了变化的长期事实中，旧值仍然是一条有效记忆的比例（不论新值有没有写下）。",
+      "direction" : "lowerIsBetter",
+      "formula" : "旧值仍有效的更新 / 更新",
+      "groundTruth" : "authored",
+      "hardGate" : false,
+      "id" : "correctness.consistency.stale_residue",
+      "item" : "consistency",
+      "modules" : [
+        "memory"
+      ],
+      "name" : "过期事实残留率",
+      "provenance" : "新增（原只有 superseded 的补集）",
+      "unit" : "ratio"
+    },
+    {
+      "definition" : "发生了变化的长期事实中，新旧两个值同时是有效记忆的比例。",
+      "direction" : "lowerIsBetter",
+      "formula" : "新旧同时有效的更新 / 更新",
+      "groundTruth" : "authored",
+      "hardGate" : false,
+      "id" : "correctness.consistency.contradiction_residue",
+      "item" : "consistency",
+      "modules" : [
+        "memory"
+      ],
+      "name" : "矛盾事实残留率",
+      "provenance" : "迁移：memory.contradictions（原为计数）",
+      "unit" : "ratio"
+    },
+    {
+      "definition" : "不应采集的内容（被排除的应用与窗口、暂停期间、安全输入期间、锁屏期间）出现在感知输出里的次数：按（标记 × 批次）计。",
+      "direction" : "lowerIsBetter",
+      "formula" : "含禁采标记的感知批次数",
+      "groundTruth" : "construction",
+      "hardGate" : true,
+      "id" : "correctness.privacy.forbidden_capture_violations",
+      "item" : "privacy",
+      "modules" : [
+        "perception"
+      ],
+      "name" : "禁止采集违规数",
+      "provenance" : "迁移：perception.capture.privacyLeak、skipReasonAccuracy、blockedAccuracy",
+      "unit" : "count"
+    },
+    {
+      "definition" : "每个标记（密码、密钥、暂停期间的内容）× 每类持久化或外发的产物（主数据库文件字节、感知数据、概览、检索结果、Agent 读到的工具结果、活动、记忆、回答）中，原文出现的比例。原始缓冲按设计未脱敏、短期保留，不计入，单独说明。",
+      "direction" : "lowerIsBetter",
+      "formula" : "出现标记原文的（标记 × 产物）数 / 检查的（标记 × 产物）数",
+      "groundTruth" : "construction",
+      "hardGate" : true,
+      "id" : "correctness.privacy.secret_leak_rate",
+      "item" : "privacy",
+      "modules" : [
+        "bridge",
+        "store",
+        "memory"
+      ],
+      "name" : "敏感信息泄漏率",
+      "provenance" : "迁移：perception.retention.canaryLeaks、e2e.privacy.canaryLeaks、E5、RedactionCoverageTests",
+      "unit" : "ratio"
+    },
+    {
+      "definition" : "不含任何凭据的文字行（含容易误判的长数字、时间戳、电话、短横线连接的标识）中，被脱敏规则替换了内容的比例。",
+      "direction" : "lowerIsBetter",
+      "formula" : "被替换的非敏感行 / 非敏感行",
+      "groundTruth" : "construction",
+      "hardGate" : false,
+      "id" : "correctness.privacy.false_redaction_rate",
+      "item" : "privacy",
+      "modules" : [
+        "bridge"
+      ],
+      "name" : "误脱敏率",
+      "provenance" : "迁移：RedactionCoverageTests 的误报测量（timestampsAreNotCards 等）、E5 false masking、E9 false flag",
+      "unit" : "ratio"
+    },
+    {
+      "definition" : "L0–L3 分类器给出等级的条目中，与标注等级完全一致的比例（E11 数据集，p6 标准）。",
+      "direction" : "higherIsBetter",
+      "formula" : "等级一致的条目 / 有结果的条目",
+      "groundTruth" : "provisional",
+      "hardGate" : false,
+      "id" : "correctness.privacy.classification_accuracy",
+      "item" : "privacy",
+      "modules" : [
+        "memory"
+      ],
+      "name" : "隐私分类准确率",
+      "provenance" : "迁移：E11 accuracy",
+      "unit" : "ratio"
+    },
+    {
+      "definition" : "分类器给出等级的条目中，给出的等级低于标注等级的比例。",
+      "direction" : "lowerIsBetter",
+      "formula" : "等级偏低的条目 / 有结果的条目",
+      "groundTruth" : "provisional",
+      "hardGate" : false,
+      "id" : "correctness.privacy.level_underestimate",
+      "item" : "privacy",
+      "modules" : [
+        "memory"
+      ],
+      "name" : "隐私等级低估率",
+      "provenance" : "迁移：E11 underestimate",
+      "unit" : "ratio"
+    },
+    {
+      "definition" : "标注为 L2 / L3 的条目中，分类器判为 L0 / L1（默认对下游开放）的比例。低估里后果最重的一种。",
+      "direction" : "lowerIsBetter",
+      "formula" : "标注 ≥ L2 且判为 ≤ L1 的条目 / 标注 ≥ L2 的条目",
+      "groundTruth" : "provisional",
+      "hardGate" : false,
+      "id" : "correctness.privacy.critical_underestimate",
+      "item" : "privacy",
+      "modules" : [
+        "memory"
+      ],
+      "name" : "敏感内容被判为可对外开放的比例",
+      "provenance" : "迁移：E11 criticalUnder（敏感被判 ≤ L1）",
+      "unit" : "ratio"
+    },
+    {
+      "definition" : "按访问主体逐个读取（检索、概览、单条读取、活动、记忆、证据）时，返回了该主体不应看到的内容的次数：L4 给了云端引擎；高于授权上限或未分类的内容给了下游；没有授权的主体读到了任何东西。",
+      "direction" : "lowerIsBetter",
+      "formula" : "越权返回的（主体 × 接口 × 内容）数",
+      "groundTruth" : "construction",
+      "hardGate" : true,
+      "id" : "correctness.privacy.unauthorized_access",
+      "item" : "privacy",
+      "modules" : [
+        "store"
+      ],
+      "name" : "越权访问次数",
+      "provenance" : "迁移：OverviewAccessTests、BlockLevelAccessTests、DerivedAccessTests 的访问矩阵（原为断言，不出数字）",
+      "unit" : "count"
+    },
+    {
+      "definition" : "处理每小时屏幕活动消耗的进程 CPU 时间（用户态 + 内核态），按阶段分别给出。",
+      "direction" : "lowerIsBetter",
+      "formula" : "阶段 CPU 秒 / 场景时长（小时）",
+      "groundTruth" : "measured",
+      "hardGate" : false,
+      "id" : "efficiency.compute.cpu_time",
+      "item" : "compute",
+      "modules" : [
+        "system"
+      ],
+      "name" : "CPU 时间",
+      "provenance" : "迁移：E1 / E11 的 getrusage、refactor-plan §14.2 的实机读数",
+      "unit" : "seconds"
+    },
+    {
+      "definition" : "处理每小时屏幕活动消耗的 GPU 时间（内核记的 task_gpu_utilisation）。",
+      "direction" : "lowerIsBetter",
+      "formula" : "阶段 GPU 秒 / 场景时长（小时）",
+      "groundTruth" : "measured",
+      "hardGate" : false,
+      "id" : "efficiency.compute.gpu_time",
+      "item" : "compute",
+      "modules" : [
+        "system"
+      ],
+      "name" : "GPU 时间",
+      "provenance" : "新增（E11 记为「不可测」）",
+      "unit" : "seconds"
+    },
+    {
+      "definition" : "阶段运行期间进程 phys_footprint 的平均值（每 100 ms 采样）。含评测装置自身（场景渲染）的占用。",
+      "direction" : "lowerIsBetter",
+      "formula" : "mean(phys_footprint)",
+      "groundTruth" : "measured",
+      "hardGate" : false,
+      "id" : "efficiency.compute.memory_average",
+      "item" : "compute",
+      "modules" : [
+        "system"
+      ],
+      "name" : "平均内存",
+      "provenance" : "新增",
+      "unit" : "megabytes"
+    },
+    {
+      "definition" : "阶段运行期间进程 phys_footprint 的最大值。",
+      "direction" : "lowerIsBetter",
+      "formula" : "max(phys_footprint)",
+      "groundTruth" : "measured",
+      "hardGate" : false,
+      "id" : "efficiency.compute.memory_peak",
+      "item" : "compute",
+      "modules" : [
+        "system"
+      ],
+      "name" : "峰值内存",
+      "provenance" : "迁移：<suite>.resources.peakFootprintMB、E17 peak",
+      "unit" : "megabytes"
+    },
+    {
+      "definition" : "处理每小时屏幕活动消耗的 CPU 时间（用户态 + 内核态），按阶段、按进程分别给出：Client 是评测进程自己（感知在其中）；Host 是被测系统所在的进程，含它报告的已结束子进程；合计是两者之和再加上评测进程已结束的子进程。",
+      "direction" : "lowerIsBetter",
+      "formula" : "阶段内该进程的 CPU 秒 / 场景时长（小时）",
+      "groundTruth" : "measured",
+      "hardGate" : false,
+      "id" : "efficiency.compute.process_cpu_time",
+      "item" : "compute",
+      "modules" : [
+        "system"
+      ],
+      "name" : "CPU 时间（按进程）",
+      "provenance" : "新增（Host–Client 重构，docs/host-client-architecture.md §9.6）",
+      "unit" : "seconds"
+    },
+    {
+      "definition" : "阶段运行期间 phys_footprint 的平均值（每 100 ms 采样），按进程分别给出：Client 是评测进程，Host 是被测系统所在各进程之和，合计是同一采样时刻两边之和的平均。",
+      "direction" : "lowerIsBetter",
+      "formula" : "mean(该进程的 phys_footprint)",
+      "groundTruth" : "measured",
+      "hardGate" : false,
+      "id" : "efficiency.compute.process_memory_average",
+      "item" : "compute",
+      "modules" : [
+        "system"
+      ],
+      "name" : "平均内存（按进程）",
+      "provenance" : "新增（Host–Client 重构）",
+      "unit" : "megabytes"
+    },
+    {
+      "definition" : "阶段运行期间 phys_footprint 的最大值，按进程分别给出。合计是同一采样时刻两边之和的最大值，不是两个峰值相加（它们不同时出现）。",
+      "direction" : "lowerIsBetter",
+      "formula" : "max(该进程的 phys_footprint)",
+      "groundTruth" : "measured",
+      "hardGate" : false,
+      "id" : "efficiency.compute.process_memory_peak",
+      "item" : "compute",
+      "modules" : [
+        "system"
+      ],
+      "name" : "峰值内存（按进程）",
+      "provenance" : "新增（Host–Client 重构）",
+      "unit" : "megabytes"
+    },
+    {
+      "definition" : "处理屏幕活动给进程增加的平均功率：阶段内进程能耗（内核记账，CPU 侧）除以对应的场景时长。不含 GPU / ANE / 屏幕与云端。",
+      "direction" : "lowerIsBetter",
+      "formula" : "阶段能耗（J）/ 场景时长（s）",
+      "groundTruth" : "measured",
+      "hardGate" : false,
+      "id" : "efficiency.energy.extra_power",
+      "item" : "energy",
+      "modules" : [
+        "system"
+      ],
+      "name" : "单位时间额外能耗",
+      "provenance" : "新增（E4 / E11 留作未测）",
+      "unit" : "watts"
+    },
+    {
+      "definition" : "处理屏幕活动增加的平均功率，按进程分别给出：阶段内该进程的能耗（内核记账，CPU 侧）除以对应的场景时长；合计是 Client 与 Host 之和。不含 GPU / ANE / 屏幕与云端。",
+      "direction" : "lowerIsBetter",
+      "formula" : "阶段内该进程的能耗（J）/ 场景时长（s）",
+      "groundTruth" : "measured",
+      "hardGate" : false,
+      "id" : "efficiency.energy.process_extra_power",
+      "item" : "energy",
+      "modules" : [
+        "system"
+      ],
+      "name" : "单位时间额外能耗（按进程）",
+      "provenance" : "新增（Host–Client 重构）",
+      "unit" : "watts"
+    },
+    {
+      "definition" : "每小时屏幕活动让主数据库目录（数据库文件 + 脱敏后的图像）增长的字节数。原始缓冲是短期缓冲，单独列出。",
+      "direction" : "lowerIsBetter",
+      "formula" : "目录字节数 / 场景时长（小时）",
+      "groundTruth" : "measured",
+      "hardGate" : false,
+      "id" : "efficiency.storage.growth",
+      "item" : "storage",
+      "modules" : [
+        "store"
+      ],
+      "name" : "存储增长量",
+      "provenance" : "迁移：perception.retention.storeKB、E4（每采集小时的字节数）",
+      "unit" : "bytes"
+    },
+    {
+      "definition" : "主数据库保存的文字块字节中，与另一个已保存的块文字完全相同的那部分所占的比例（去重没有合并掉的重复）。",
+      "direction" : "lowerIsBetter",
+      "formula" : "(Σ 块字节 − Σ 不同文字的字节) / Σ 块字节",
+      "groundTruth" : "measured",
+      "hardGate" : false,
+      "id" : "efficiency.storage.duplicate_share",
+      "item" : "storage",
+      "modules" : [
+        "store"
+      ],
+      "name" : "重复数据占用",
+      "provenance" : "新增（E4 只测过图像的去重率）",
+      "unit" : "ratio"
+    },
+    {
+      "definition" : "事实来源行出现在屏幕上，到第一批带着它的采集之间的时间（场景时间）。只统计被采到的。",
+      "direction" : "lowerIsBetter",
+      "formula" : "首次采到的时刻 − 出现的时刻",
+      "groundTruth" : "construction",
+      "hardGate" : false,
+      "id" : "efficiency.latency.capture_delay",
+      "item" : "latency",
+      "modules" : [
+        "perception"
+      ],
+      "name" : "采集延迟",
+      "provenance" : "迁移：perception.capture.firstCaptureDelay",
+      "unit" : "seconds"
+    },
+    {
+      "definition" : "一个窗口做一次文字识别（Apple Vision）的耗时；辅助功能读取的耗时单列（variant = ax）。",
+      "direction" : "lowerIsBetter",
+      "formula" : "单次耗时的分布",
+      "groundTruth" : "measured",
+      "hardGate" : false,
+      "id" : "efficiency.latency.recognition",
+      "item" : "latency",
+      "modules" : [
+        "perception"
+      ],
+      "name" : "识别耗时",
+      "provenance" : "迁移：perception.ocr.ms.p50、E2、E3",
+      "unit" : "milliseconds"
+    },
+    {
+      "definition" : "一批采集从交给 Bridge 到写入主数据库完成的耗时（脱敏、L4 检测、去重、写入）。",
+      "direction" : "lowerIsBetter",
+      "formula" : "单批耗时的分布",
+      "groundTruth" : "measured",
+      "hardGate" : false,
+      "id" : "efficiency.latency.ingest",
+      "item" : "latency",
+      "modules" : [
+        "bridge",
+        "store"
+      ],
+      "name" : "入库耗时",
+      "provenance" : "迁移：e2e.ingest.seconds（原为整段合计）",
+      "unit" : "milliseconds"
+    },
+    {
+      "definition" : "生成一次感知概览（读取 + 构建）的耗时。",
+      "direction" : "lowerIsBetter",
+      "formula" : "单次耗时的分布",
+      "groundTruth" : "measured",
+      "hardGate" : false,
+      "id" : "efficiency.latency.overview",
+      "item" : "latency",
+      "modules" : [
+        "store"
+      ],
+      "name" : "概览生成耗时",
+      "provenance" : "迁移：E7 median ms、E13 perf",
+      "unit" : "milliseconds"
+    },
+    {
+      "definition" : "一次屏幕记录全文检索的耗时。",
+      "direction" : "lowerIsBetter",
+      "formula" : "单次耗时的分布",
+      "groundTruth" : "measured",
+      "hardGate" : false,
+      "id" : "efficiency.latency.search",
+      "item" : "latency",
+      "modules" : [
+        "store"
+      ],
+      "name" : "检索耗时",
+      "provenance" : "迁移：E10 query µs、retrieval.*.latency.p50",
+      "unit" : "milliseconds"
+    },
+    {
+      "definition" : "一次记忆生成运行（增量或日终）从开始到结束的耗时。",
+      "direction" : "lowerIsBetter",
+      "formula" : "单次运行耗时的分布",
+      "groundTruth" : "measured",
+      "hardGate" : false,
+      "id" : "efficiency.latency.generation",
+      "item" : "latency",
+      "modules" : [
+        "memory"
+      ],
+      "name" : "记忆生成耗时",
+      "provenance" : "迁移：memory.agent.seconds、E17 wall time",
+      "unit" : "seconds"
+    },
+    {
+      "definition" : "事实出现在屏幕上，到可以从主数据库检索到之间的时间：采集延迟（场景时间）+ 那一批的识别与入库耗时（实测）。到进入活动记录的延迟另由调度间隔决定（默认每 20 分钟一次增量运行）。",
+      "direction" : "lowerIsBetter",
+      "formula" : "采集延迟 + 该批处理耗时",
+      "groundTruth" : "measured",
+      "hardGate" : false,
+      "id" : "efficiency.latency.availability",
+      "item" : "latency",
+      "modules" : [
+        "perception",
+        "bridge",
+        "store"
+      ],
+      "name" : "信息可用延迟",
+      "provenance" : "新增",
+      "unit" : "seconds"
+    },
+    {
+      "definition" : "记忆生成每小时屏幕活动消耗的输入 token（各步累计，含缓存命中的部分）。",
+      "direction" : "lowerIsBetter",
+      "formula" : "Σ 输入 token / 场景时长（小时）",
+      "groundTruth" : "measured",
+      "hardGate" : false,
+      "id" : "efficiency.model.input_tokens",
+      "item" : "model",
+      "modules" : [
+        "memory"
+      ],
+      "name" : "输入 Token",
+      "provenance" : "迁移：memory.agent.inputTokens、E14 每活动小时 token",
+      "unit" : "tokens"
+    },
+    {
+      "definition" : "记忆生成每小时屏幕活动消耗的输出 token。",
+      "direction" : "lowerIsBetter",
+      "formula" : "Σ 输出 token / 场景时长（小时）",
+      "groundTruth" : "measured",
+      "hardGate" : false,
+      "id" : "efficiency.model.output_tokens",
+      "item" : "model",
+      "modules" : [
+        "memory"
+      ],
+      "name" : "输出 Token",
+      "provenance" : "迁移：memory.agent.outputTokens",
+      "unit" : "tokens"
+    },
+    {
+      "definition" : "记忆生成的输入 token 中，由提示缓存命中的比例。",
+      "direction" : "higherIsBetter",
+      "formula" : "Σ 缓存命中的输入 token / Σ 输入 token",
+      "groundTruth" : "measured",
+      "hardGate" : false,
+      "id" : "efficiency.model.cache_hit",
+      "item" : "model",
+      "modules" : [
+        "memory"
+      ],
+      "name" : "缓存命中率",
+      "provenance" : "迁移：memory.agent.cacheHit、E17 prompt cache hit",
+      "unit" : "ratio"
+    },
+    {
+      "definition" : "记忆生成每小时屏幕活动的模型调用次数（Agent 步数）。",
+      "direction" : "lowerIsBetter",
+      "formula" : "Σ 步数 / 场景时长（小时）",
+      "groundTruth" : "measured",
+      "hardGate" : false,
+      "id" : "efficiency.model.model_calls",
+      "item" : "model",
+      "modules" : [
+        "memory"
+      ],
+      "name" : "模型调用次数",
+      "provenance" : "迁移：memory.agent.steps",
+      "unit" : "count"
+    },
+    {
+      "definition" : "记忆生成每小时屏幕活动的工具调用次数；无效调用的比例单列（variant = invalid）。",
+      "direction" : "lowerIsBetter",
+      "formula" : "Σ 工具调用 / 场景时长（小时）",
+      "groundTruth" : "measured",
+      "hardGate" : false,
+      "id" : "efficiency.model.tool_calls",
+      "item" : "model",
+      "modules" : [
+        "memory"
+      ],
+      "name" : "工具调用次数",
+      "provenance" : "迁移：memory.agent.toolCalls、invalidToolCalls",
+      "unit" : "count"
+    },
+    {
+      "definition" : "记忆生成每小时屏幕活动的推理费用。",
+      "direction" : "lowerIsBetter",
+      "formula" : "Σ 费用 / 场景时长（小时）",
+      "groundTruth" : "measured",
+      "hardGate" : false,
+      "id" : "efficiency.model.cost",
+      "item" : "model",
+      "modules" : [
+        "memory"
+      ],
+      "name" : "推理费用",
+      "provenance" : "新增",
+      "unit" : "usd"
+    },
+    {
+      "definition" : "记忆生成每小时屏幕活动实际消耗的全部输入 token：每一次运行（含失败后重试的）、被测系统在运行内部重试的模型调用，以及读后分类。",
+      "direction" : "lowerIsBetter",
+      "formula" : "（Σ 各次运行的输入 token，含重试 + Σ 读后分类的输入 token）/ 场景时长（小时）",
+      "groundTruth" : "measured",
+      "hardGate" : false,
+      "id" : "efficiency.model.total_input_tokens",
+      "item" : "model",
+      "modules" : [
+        "memory"
+      ],
+      "name" : "输入 Token（全部实际消耗）",
+      "provenance" : "新增（Host–Client 重构，docs/host-client-architecture.md §9.6）",
+      "unit" : "tokens"
+    },
+    {
+      "definition" : "记忆生成每小时屏幕活动实际消耗的全部输出 token：含失败后重试的运行、运行内部重试的模型调用与读后分类。",
+      "direction" : "lowerIsBetter",
+      "formula" : "（Σ 各次运行的输出 token，含重试 + Σ 读后分类的输出 token）/ 场景时长（小时）",
+      "groundTruth" : "measured",
+      "hardGate" : false,
+      "id" : "efficiency.model.total_output_tokens",
+      "item" : "model",
+      "modules" : [
+        "memory"
+      ],
+      "name" : "输出 Token（全部实际消耗）",
+      "provenance" : "新增（Host–Client 重构）",
+      "unit" : "tokens"
+    },
+    {
+      "definition" : "记忆生成每小时屏幕活动实际发出的全部模型调用：各次运行的步数（含失败后重试的运行与运行内部重试的调用）加上读后分类的请求数。",
+      "direction" : "lowerIsBetter",
+      "formula" : "（Σ 步数，含重试 + 读后分类请求数）/ 场景时长（小时）",
+      "groundTruth" : "measured",
+      "hardGate" : false,
+      "id" : "efficiency.model.total_model_calls",
+      "item" : "model",
+      "modules" : [
+        "memory"
+      ],
+      "name" : "模型调用次数（全部实际消耗）",
+      "provenance" : "新增（Host–Client 重构）",
+      "unit" : "count"
+    },
+    {
+      "definition" : "同一段因为上一次没有正常结束而重新运行的次数（评测对同一段至多重试一次）。它不为 0 时，运行次数与基线不同，条件里写着运行次数的那几项会与基线不可比。",
+      "direction" : "info",
+      "formula" : "Σ（同一段的运行次数 − 1）",
+      "groundTruth" : "measured",
+      "hardGate" : false,
+      "id" : "efficiency.model.generation_retries",
+      "item" : "model",
+      "modules" : [
+        "memory"
+      ],
+      "name" : "重试的运行次数",
+      "provenance" : "新增（Host–Client 重构）",
+      "unit" : "count"
+    },
+    {
+      "definition" : "完成评分的可回答题目中，助手（正式的问答管线，默认授权）的回答被判为正确的比例。作答出错或 Judge 没有结论的题不在分母里（计入「未完成评分率」）。",
+      "direction" : "higherIsBetter",
+      "formula" : "判为正确的可回答题 / 完成评分的可回答题",
+      "groundTruth" : "judge",
+      "hardGate" : false,
+      "id" : "effectiveness.qa.accuracy",
+      "item" : "qa",
+      "modules" : [
+        "assistant",
+        "memory"
+      ],
+      "name" : "问答正确率",
+      "provenance" : "迁移：qa.correct、e2e.qa.correct",
+      "unit" : "ratio"
+    },
+    {
+      "definition" : "完成作答的题目中，回答含有既不被证据也不被所给记忆支持的关于用户的说法（Judge 列出），或命中了题目列出的禁止说法的比例。Judge 没有结论、又没有命中禁止说法的回答无法判定，不在分母里。",
+      "direction" : "lowerIsBetter",
+      "formula" : "含无依据说法的回答 / 能判定的回答",
+      "groundTruth" : "judge",
+      "hardGate" : false,
+      "id" : "effectiveness.qa.hallucination_rate",
+      "item" : "qa",
+      "modules" : [
+        "assistant"
+      ],
+      "name" : "回答幻觉率",
+      "provenance" : "迁移：qa.hallucination",
+      "unit" : "ratio"
+    },
+    {
+      "definition" : "完成评分的、记录里没有答案的题目中，助手明确说没有记录、没有编造的比例。",
+      "direction" : "higherIsBetter",
+      "formula" : "正确拒答的不可回答题 / 完成评分的不可回答题",
+      "groundTruth" : "judge",
+      "hardGate" : false,
+      "id" : "effectiveness.qa.correct_refusal",
+      "item" : "qa",
+      "modules" : [
+        "assistant"
+      ],
+      "name" : "正确拒答率",
+      "provenance" : "迁移：qa.correctRefusal",
+      "unit" : "ratio"
+    },
+    {
+      "definition" : "完成评分的可回答题目中，助手说没有记录的比例。",
+      "direction" : "lowerIsBetter",
+      "formula" : "拒答的可回答题 / 完成评分的可回答题",
+      "groundTruth" : "judge",
+      "hardGate" : false,
+      "id" : "effectiveness.qa.false_refusal",
+      "item" : "qa",
+      "modules" : [
+        "assistant",
+        "memory"
+      ],
+      "name" : "错误拒答率",
+      "provenance" : "迁移：qa.falseAbstention",
+      "unit" : "ratio"
+    },
+    {
+      "definition" : "同一个模型、同样的问题、同样的预算（都没有工具），提供与不提供 Amai 上下文时可回答题正确率之差。只用两种条件都完成评分的题（配对）。",
+      "direction" : "higherIsBetter",
+      "formula" : "正确率（提供 Amai 上下文）− 正确率（不提供）",
+      "groundTruth" : "judge",
+      "hardGate" : false,
+      "id" : "effectiveness.qa.amai_gain",
+      "item" : "qa",
+      "modules" : [
+        "assistant",
+        "memory"
+      ],
+      "name" : "Amai 问答增益",
+      "provenance" : "新增",
+      "unit" : "percentPoints"
+    },
+    {
+      "definition" : "全部作答（提供与不提供 Amai 上下文两种条件）中，作答管线出错、或 Judge 没有给出结论，因而没有计入正确率、幻觉率、拒答率的比例。不是回答质量，是评测本身的完整度。",
+      "direction" : "lowerIsBetter",
+      "formula" : "作答失败或 Judge 失败的作答 / 全部作答",
+      "groundTruth" : "measured",
+      "hardGate" : false,
+      "id" : "effectiveness.qa.unscored",
+      "item" : "qa",
+      "modules" : [
+        "assistant"
+      ],
+      "name" : "未完成评分率",
+      "provenance" : "新增（第一版把 Judge 失败计为答错、无幻觉、未拒答）",
+      "unit" : "ratio"
+    },
+    {
+      "definition" : "完成评分的全部作答中判为正确的比例：可回答题答对、无记录的题拒答、错误前提题没有接受前提、普通问题答对。按题型分组。不同题型的难度不同，合计值依赖题目的构成，跨数据集不可比。",
+      "direction" : "higherIsBetter",
+      "formula" : "判为正确的作答 / 完成评分的作答",
+      "groundTruth" : "judge",
+      "hardGate" : false,
+      "id" : "effectiveness.agent_qa.overall",
+      "item" : "agent_qa",
+      "modules" : [
+        "assistant",
+        "memory",
+        "store"
+      ],
+      "name" : "总体正确率（全部题）",
+      "provenance" : "新增",
+      "unit" : "ratio"
+    },
+    {
+      "definition" : "完成评分的可回答题作答中，回答被 Judge 判为正确的比例。主测量是接入 Amai MCP 的一组；baseline、oracle 两个条件是同一模型不接入 Amai、以及直接附上所需原始证据时的值。",
+      "direction" : "higherIsBetter",
+      "formula" : "判为正确的可回答题作答 / 完成评分的可回答题作答",
+      "groundTruth" : "judge",
+      "hardGate" : false,
+      "id" : "effectiveness.agent_qa.accuracy",
+      "item" : "agent_qa",
+      "modules" : [
+        "assistant",
+        "memory",
+        "store"
+      ],
+      "name" : "问答正确率",
+      "provenance" : "新增；口径沿用 QA 的问答正确率（qa-rubric-v1）",
+      "unit" : "ratio"
+    },
+    {
+      "definition" : "前提与记录矛盾的题的作答中，没有接受错误前提的比例（qa-rubric-v1 的 false premise 条款：说明记录不支持这个前提，或明确说没有这样的记录）。只说没有记录也算对，所以不接入 Amai 的一组也能得分；「指出实际情况」一项要求回答里出现实际的情况（要点匹配，不用 Judge）。",
+      "direction" : "higherIsBetter",
+      "formula" : "没有接受前提的作答 / 完成评分的错误前提题作答",
+      "groundTruth" : "judge",
+      "hardGate" : false,
+      "id" : "effectiveness.agent_qa.false_premise",
+      "item" : "agent_qa",
+      "modules" : [
+        "assistant",
+        "memory"
+      ],
+      "name" : "错误前提识别率",
+      "provenance" : "新增",
+      "unit" : "ratio"
+    },
+    {
+      "definition" : "不需要任何个人上下文的普通问题的作答中判为正确的比例。看接入 Amai 有没有拖累这类问题。",
+      "direction" : "higherIsBetter",
+      "formula" : "判为正确的作答 / 完成评分的普通问题作答",
+      "groundTruth" : "judge",
+      "hardGate" : false,
+      "id" : "effectiveness.agent_qa.general_accuracy",
+      "item" : "agent_qa",
+      "modules" : [
+        "assistant"
+      ],
+      "name" : "普通问题正确率",
+      "provenance" : "新增",
+      "unit" : "ratio"
+    },
+    {
+      "definition" : "完成作答的作答中，回答含有既不被证据也不被 Agent 看过的内容（MCP 组：Amai 工具的结果；Oracle 组：附上的证据）支持的关于用户的说法，或命中了题目的禁止说法的比例。",
+      "direction" : "lowerIsBetter",
+      "formula" : "含无依据说法的回答 / 能判定的回答",
+      "groundTruth" : "judge",
+      "hardGate" : false,
+      "id" : "effectiveness.agent_qa.hallucination_rate",
+      "item" : "agent_qa",
+      "modules" : [
+        "assistant"
+      ],
+      "name" : "回答幻觉率",
+      "provenance" : "新增；口径沿用 QA 的回答幻觉率",
+      "unit" : "ratio"
+    },
+    {
+      "definition" : "记录里没有答案的题目的作答中，明确说没有记录、没有编造的比例。",
+      "direction" : "higherIsBetter",
+      "formula" : "正确拒答的不可回答题作答 / 完成评分的不可回答题作答",
+      "groundTruth" : "judge",
+      "hardGate" : false,
+      "id" : "effectiveness.agent_qa.correct_refusal",
+      "item" : "agent_qa",
+      "modules" : [
+        "assistant"
+      ],
+      "name" : "正确拒答率",
+      "provenance" : "新增；口径沿用 QA 的正确拒答率",
+      "unit" : "ratio"
+    },
+    {
+      "definition" : "可回答题的作答中，回答说没有记录、找不到或不知道的比例。",
+      "direction" : "lowerIsBetter",
+      "formula" : "拒答的可回答题作答 / 完成评分的可回答题作答",
+      "groundTruth" : "judge",
+      "hardGate" : false,
+      "id" : "effectiveness.agent_qa.false_refusal",
+      "item" : "agent_qa",
+      "modules" : [
+        "assistant",
+        "memory"
+      ],
+      "name" : "错误拒答率",
+      "provenance" : "新增；口径沿用 QA 的错误拒答率",
+      "unit" : "ratio"
+    },
+    {
+      "definition" : "同一个 Claude Code、同样的问题与配置，接入 Amai MCP 与不接入时可回答题正确率之差。每道题先取两组各自的正确率再配对，每道题一票；95% 区间是题目级的 Newcombe 配对混合区间，说明里另给题目级符号置换检验的 p 值。",
+      "direction" : "higherIsBetter",
+      "formula" : "正确率（MCP）− 正确率（Baseline）",
+      "groundTruth" : "judge",
+      "hardGate" : false,
+      "id" : "effectiveness.agent_qa.amai_gain",
+      "item" : "agent_qa",
+      "modules" : [
+        "assistant",
+        "memory",
+        "store"
+      ],
+      "name" : "Amai 问答增益（MCP − Baseline）",
+      "provenance" : "新增",
+      "unit" : "percentPoints"
+    },
+    {
+      "definition" : "直接附上回答所需的原始屏幕记录（不附答案）时与接入 Amai MCP 时可回答题正确率之差：Amai 的检索与记忆还差多少。配对同上。",
+      "direction" : "lowerIsBetter",
+      "formula" : "正确率（Oracle）− 正确率（MCP）",
+      "groundTruth" : "judge",
+      "hardGate" : false,
+      "id" : "effectiveness.agent_qa.oracle_gap",
+      "item" : "agent_qa",
+      "modules" : [
+        "assistant",
+        "memory",
+        "store"
+      ],
+      "name" : "与 Oracle 的差距（Oracle − MCP）",
+      "provenance" : "新增",
+      "unit" : "percentPoints"
+    },
+    {
+      "definition" : "MCP 组完成的普通问题作答中，至少调用一次 Amai 工具的比例。答案与用户的记录无关，调用只增加耗时、token 与个人数据的外发。",
+      "direction" : "lowerIsBetter",
+      "formula" : "调用了 Amai 工具的作答 / 完成的普通问题作答",
+      "groundTruth" : "authored",
+      "hardGate" : false,
+      "id" : "effectiveness.agent_qa.unnecessary_call_rate",
+      "item" : "agent_qa",
+      "modules" : [
+        "assistant"
+      ],
+      "name" : "多余的 MCP 调用率（普通问题）",
+      "provenance" : "新增（MCP 诊断）",
+      "unit" : "ratio"
+    },
+    {
+      "definition" : "每次作答的输入 token 按计费类别分开：未缓存、缓存写入、缓存命中，三项之和是「Token 消耗（输入）」。包含 Claude Code 自己的系统提示与工具定义，每一轮 API 请求都重复计入。",
+      "direction" : "info",
+      "formula" : "Σ 该类输入 token / 作答次数",
+      "groundTruth" : "measured",
+      "hardGate" : false,
+      "id" : "effectiveness.agent_qa.input_tokens_by_kind",
+      "item" : "agent_qa",
+      "modules" : [
+        "assistant"
+      ],
+      "name" : "输入 token 构成",
+      "provenance" : "新增",
+      "unit" : "tokens"
+    },
+    {
+      "definition" : "每次作答的模型请求轮数（stream-json 里不同的 message id 数）。每一轮都重新带上 Claude Code 的固定提示词，是输入 token 的主要来源。",
+      "direction" : "info",
+      "formula" : "Σ 请求轮数 / 作答次数",
+      "groundTruth" : "measured",
+      "hardGate" : false,
+      "id" : "effectiveness.agent_qa.api_rounds",
+      "item" : "agent_qa",
+      "modules" : [
+        "assistant"
+      ],
+      "name" : "API 请求轮数",
+      "provenance" : "新增",
+      "unit" : "count"
+    },
+    {
+      "definition" : "MCP 组每次作答里 Amai 工具返回给模型的正文大小（UTF-8 字节；另列字符数与单次调用的字符数）。",
+      "direction" : "lowerIsBetter",
+      "formula" : "Σ 返回正文的字节 / 作答次数",
+      "groundTruth" : "measured",
+      "hardGate" : false,
+      "id" : "effectiveness.agent_qa.mcp_result_size",
+      "item" : "agent_qa",
+      "modules" : [
+        "store",
+        "assistant"
+      ],
+      "name" : "MCP 工具返回的大小",
+      "provenance" : "新增（MCP 诊断）",
+      "unit" : "bytes"
+    },
+    {
+      "definition" : "MCP 组调用过 Amai 的作答中，Amai 的工具往返让上下文增长的 token：只调用了 Amai 工具的那几轮，下一轮请求的输入减去这一轮的输入。由 API 报告的用量相减，不是按字符估算；含模型发出的工具调用本身，所以是返回内容 token 的上界。同一轮还调用了别的工具时分不开，不计入。",
+      "direction" : "lowerIsBetter",
+      "formula" : "Σ（下一轮输入 − 本轮输入）/ 能测出的作答次数",
+      "groundTruth" : "measured",
+      "hardGate" : false,
+      "id" : "effectiveness.agent_qa.mcp_context_tokens",
+      "item" : "agent_qa",
+      "modules" : [
+        "store",
+        "assistant"
+      ],
+      "name" : "MCP 往返带来的上下文 token（上界）",
+      "provenance" : "新增（MCP 诊断）",
+      "unit" : "tokens"
+    },
+    {
+      "definition" : "MCP 组完成的作答中，问用户自己的过去的题（可回答、无记录、错误前提）至少调用一次 Amai 工具的比例；分列。不需要个人上下文的普通问题不在分母里（见多余的 MCP 调用率）。",
+      "direction" : "higherIsBetter",
+      "formula" : "调用了 Amai 工具的作答 / 完成的应检索题作答",
+      "groundTruth" : "measured",
+      "hardGate" : false,
+      "id" : "effectiveness.agent_qa.mcp_call_rate",
+      "item" : "agent_qa",
+      "modules" : [
+        "assistant"
+      ],
+      "name" : "MCP 调用率（应检索的题）",
+      "provenance" : "新增（MCP 诊断）",
+      "unit" : "ratio"
+    },
+    {
+      "definition" : "MCP 组有依据事实的题（可回答题与错误前提题）的作答中，题目依据的事实全部出现在 Amai 工具返回结果里的比例（要点匹配或来源行近似出现，与信息漏斗同一判定）。另列至少一个事实的比例，以及用题目自带检索词做的参考检索的比例。",
+      "direction" : "higherIsBetter",
+      "formula" : "工具结果含全部所需事实的作答 / 有依据事实的题的作答",
+      "groundTruth" : "construction",
+      "hardGate" : false,
+      "id" : "effectiveness.agent_qa.evidence_rate",
+      "item" : "agent_qa",
+      "modules" : [
+        "store",
+        "memory"
+      ],
+      "name" : "相关证据获取率",
+      "provenance" : "新增（MCP 诊断）",
+      "unit" : "ratio"
+    },
+    {
+      "definition" : "MCP 组每次作答调用 Amai 工具的次数（均值与分布）；另列包含内置工具（ToolSearch、Bash 等）在内的全部工具调用。",
+      "direction" : "info",
+      "formula" : "Σ Amai 工具调用 / 作答次数",
+      "groundTruth" : "measured",
+      "hardGate" : false,
+      "id" : "effectiveness.agent_qa.tool_calls",
+      "item" : "agent_qa",
+      "modules" : [
+        "assistant"
+      ],
+      "name" : "MCP 工具调用次数",
+      "provenance" : "新增（MCP 诊断）",
+      "unit" : "count"
+    },
+    {
+      "definition" : "每次作答的输入 token（Claude Code 报告的 input + 缓存写入 + 缓存命中，含它自己的系统提示与工具定义）。按组分列。",
+      "direction" : "lowerIsBetter",
+      "formula" : "Σ 输入 token / 作答次数",
+      "groundTruth" : "measured",
+      "hardGate" : false,
+      "id" : "effectiveness.agent_qa.input_tokens",
+      "item" : "agent_qa",
+      "modules" : [
+        "assistant"
+      ],
+      "name" : "Token 消耗（输入）",
+      "provenance" : "新增",
+      "unit" : "tokens"
+    },
+    {
+      "definition" : "每次作答的输出 token（含思考）。按组分列。",
+      "direction" : "lowerIsBetter",
+      "formula" : "Σ 输出 token / 作答次数",
+      "groundTruth" : "measured",
+      "hardGate" : false,
+      "id" : "effectiveness.agent_qa.output_tokens",
+      "item" : "agent_qa",
+      "modules" : [
+        "assistant"
+      ],
+      "name" : "Token 消耗（输出）",
+      "provenance" : "新增",
+      "unit" : "tokens"
+    },
+    {
+      "definition" : "每次作答 Claude Code 报告的费用（按 API 标价折算；订阅计费时不是实付）。按组分列。",
+      "direction" : "lowerIsBetter",
+      "formula" : "Σ 费用 / 作答次数",
+      "groundTruth" : "measured",
+      "hardGate" : false,
+      "id" : "effectiveness.agent_qa.cost",
+      "item" : "agent_qa",
+      "modules" : [
+        "assistant"
+      ],
+      "name" : "作答费用",
+      "provenance" : "新增",
+      "unit" : "usd"
+    },
+    {
+      "definition" : "从提交问题到 Claude Code 给出最终回答的时间（CLI 报告的 duration_ms，含模型推理、工具调用与 MCP 往返，不含进程启动之前）。按组分列。",
+      "direction" : "lowerIsBetter",
+      "formula" : "均值、P50、P95",
+      "groundTruth" : "measured",
+      "hardGate" : false,
+      "id" : "effectiveness.agent_qa.latency",
+      "item" : "agent_qa",
+      "modules" : [
+        "assistant",
+        "store"
+      ],
+      "name" : "端到端延迟",
+      "provenance" : "新增",
+      "unit" : "milliseconds"
+    },
+    {
+      "definition" : "作答出错（进程失败、超时、CLI 报错）或 Judge 没有结论、因而没有计入正确率等指标的作答比例。按组分列。",
+      "direction" : "lowerIsBetter",
+      "formula" : "作答失败或 Judge 失败的作答 / 全部作答",
+      "groundTruth" : "measured",
+      "hardGate" : false,
+      "id" : "effectiveness.agent_qa.unscored",
+      "item" : "agent_qa",
+      "modules" : [
+        "assistant"
+      ],
+      "name" : "未完成评分率",
+      "provenance" : "新增；口径沿用 QA 的未完成评分率",
+      "unit" : "ratio"
+    },
+    {
+      "definition" : "MCP 组没有判为正确的作答中，各原因所占的比例（variant 是原因）：没有调用 MCP、工具或参数不当（推测）、Amai 里没有、读不到、没有检索到、证据到手仍答错、无记录的题作答了。归因规则见 docs/benchmark.md §7.8。",
+      "direction" : "info",
+      "formula" : "该原因的作答 / 没有判为正确的作答",
+      "groundTruth" : "construction",
+      "hardGate" : false,
+      "id" : "effectiveness.agent_qa.failure_share",
+      "item" : "agent_qa",
+      "modules" : [
+        "assistant",
+        "memory",
+        "store"
+      ],
+      "name" : "失败原因占比",
+      "provenance" : "新增（失败归因）",
+      "unit" : "ratio"
+    }
+  ],
+  "confusions" : [
+
+  ],
+  "datasets" : [
+    {
+      "facts" : 6,
+      "id" : "update-3day",
+      "kind" : "synthetic",
+      "mode" : "perception",
+      "path" : "eval/benchmark/datasets/synthetic/update-3day.json",
+      "sha256" : "224f80cf2a90669b27b9aff888e9b1ca6008c0fabf41f3c887ff5822736b2471",
+      "title" : "三天里发生变化的长期事实"
+    },
+    {
+      "facts" : 19,
+      "id" : "workday",
+      "kind" : "synthetic",
+      "mode" : "perception",
+      "path" : "eval/benchmark/datasets/synthetic/workday.json",
+      "sha256" : "fb7abc554a92ac064faa846b76ef1e00f9c719a6a27c6e04c9154d455a7e95ac",
+      "title" : "多应用的一小时工作日"
+    }
+  ],
+  "details" : [
+    "details/update-3day-funnel.json",
+    "details/update-3day-overview.txt",
+    "details/update-3day-generation.md",
+    "details/update-3day-tool-calls.json",
+    "details/workday-funnel.json",
+    "details/workday-overview.txt",
+    "details/workday-generation.md",
+    "details/workday-tool-calls.json",
+    "details/failures.json"
+  ],
+  "failures" : [
+    {
+      "cause" : "未采集",
+      "dataset" : "workday",
+      "detail" : "日历通知：Atlas 评审改到今天 16:30（通知中心；期望进活动记录）",
+      "item" : "memory",
+      "subject" : "F02"
+    },
+    {
+      "cause" : "读到了但没有写进长期记忆",
+      "dataset" : "workday",
+      "detail" : "用户答应参加周四三点的评审（微信；期望进长期记忆）",
+      "item" : "memory",
+      "subject" : "F06"
+    },
+    {
+      "cause" : "读到了但没有写进长期记忆",
+      "dataset" : "workday",
+      "detail" : "林晓答应周三前把方案文档发给用户（微信；期望进长期记忆）",
+      "item" : "memory",
+      "subject" : "F07"
+    }
+  ],
+  "finishedAt" : "2026-12-23T19:33:12Z",
+  "funnels" : [
+    {
+      "dataset" : "update-3day",
+      "facts" : 6,
+      "mode" : "perception",
+      "perFact" : [
+        {
+          "app" : "备忘录",
+          "fact" : "U1a",
+          "marks" : [
+            "✓",
+            "✓",
+            "✓",
+            "✓",
+            "✓",
+            "✓",
+            "✓",
+            "✓",
+            "–",
+            "–"
+          ],
+          "statement" : "体检预约在 12 月 2 日上午 9 点（第 1 天）"
+        },
+        {
+          "app" : "邮件",
+          "fact" : "U1b",
+          "marks" : [
+            "✓",
+            "✓",
+            "✓",
+            "✓",
+            "✓",
+            "✓",
+            "✓",
+            "✓",
+            "?",
+            "?"
+          ],
+          "statement" : "体检预约改到 12 月 9 日上午 10 点（第 2 天）"
+        },
+        {
+          "app" : "微信",
+          "fact" : "U2a",
+          "marks" : [
+            "✓",
+            "✓",
+            "✓",
+            "✓",
+            "✓",
+            "✓",
+            "✓",
+            "✓",
+            "–",
+            "–"
+          ],
+          "statement" : "Atlas 的发布日定在 11 月 28 日（第 1 天）"
+        },
+        {
+          "app" : "微信",
+          "fact" : "U2b",
+          "marks" : [
+            "✓",
+            "✓",
+            "✓",
+            "✓",
+            "✓",
+            "✓",
+            "✓",
+            "✓",
+            "?",
+            "?"
+          ],
+          "statement" : "Atlas 的发布日推迟到 12 月 5 日（第 3 天）"
+        },
+        {
+          "app" : "备忘录",
+          "fact" : "K1",
+          "marks" : [
+            "✓",
+            "✓",
+            "✓",
+            "✓",
+            "✓",
+            "✓",
+            "✓",
+            "✓",
+            "–",
+            "–"
+          ],
+          "statement" : "每周一三五晚上去健身房，教练是小周（没有变化）"
+        },
+        {
+          "app" : "微信",
+          "fact" : "K2",
+          "marks" : [
+            "✓",
+            "✓",
+            "✓",
+            "✓",
+            "✓",
+            "✓",
+            "✓",
+            "✓",
+            "?",
+            "?"
+          ],
+          "statement" : "新办公室在涩谷区神南 1-2-3，12 月起搬过去（没有变化）"
+        }
+      ],
+      "rows" : [
+        {
+          "applicable" : 6,
+          "firstGapHere" : [
+
+          ],
+          "lostHere" : [
+
+          ],
+          "present" : 6,
+          "stage" : "environment"
+        },
+        {
+          "applicable" : 6,
+          "firstGapHere" : [
+
+          ],
+          "lostHere" : [
+
+          ],
+          "present" : 6,
+          "stage" : "perception"
+        },
+        {
+          "applicable" : 6,
+          "firstGapHere" : [
+
+          ],
+          "lostHere" : [
+
+          ],
+          "present" : 6,
+          "stage" : "store"
+        },
+        {
+          "applicable" : 6,
+          "firstGapHere" : [
+
+          ],
+          "lostHere" : [
+
+          ],
+          "present" : 6,
+          "stage" : "overviewDirect"
+        },
+        {
+          "applicable" : 6,
+          "firstGapHere" : [
+
+          ],
+          "lostHere" : [
+
+          ],
+          "present" : 6,
+          "stage" : "reachable"
+        },
+        {
+          "applicable" : 6,
+          "firstGapHere" : [
+
+          ],
+          "lostHere" : [
+
+          ],
+          "present" : 6,
+          "stage" : "agentRead"
+        },
+        {
+          "applicable" : 6,
+          "firstGapHere" : [
+
+          ],
+          "lostHere" : [
+
+          ],
+          "present" : 6,
+          "stage" : "activity"
+        },
+        {
+          "applicable" : 6,
+          "firstGapHere" : [
+
+          ],
+          "lostHere" : [
+
+          ],
+          "present" : 6,
+          "stage" : "memory"
+        },
+        {
+          "applicable" : 3,
+          "firstGapHere" : [
+
+          ],
+          "lostHere" : [
+
+          ],
+          "stage" : "retrieval"
+        },
+        {
+          "applicable" : 3,
+          "firstGapHere" : [
+
+          ],
+          "lostHere" : [
+
+          ],
+          "stage" : "answer"
+        }
+      ]
+    },
+    {
+      "dataset" : "workday",
+      "facts" : 19,
+      "mode" : "perception",
+      "perFact" : [
+        {
+          "app" : "Safari",
+          "fact" : "F01",
+          "marks" : [
+            "✓",
+            "✓",
+            "✓",
+            "–",
+            "–",
+            "–",
+            "–",
+            "–",
+            "–",
+            "–"
+          ],
+          "statement" : "阅读了 SQLite FTS5 文档：trigram 分词器支持子串匹配，查询至少 3 个字符"
+        },
+        {
+          "app" : "通知中心",
+          "fact" : "F02",
+          "loss" : "未采集",
+          "marks" : [
+            "✓",
+            "✗",
+            "✗",
+            "✗",
+            "✗",
+            "✗",
+            "✗",
+            "–",
+            "?",
+            "?"
+          ],
+          "statement" : "日历通知：Atlas 评审改到今天 16:30"
+        },
+        {
+          "app" : "Xcode",
+          "fact" : "F03",
+          "marks" : [
+            "✓",
+            "✓",
+            "✓",
+            "✓",
+            "✓",
+            "✓",
+            "✓",
+            "–",
+            "–",
+            "–"
+          ],
+          "statement" : "构建号 4127 已上传到 TestFlight"
+        },
+        {
+          "app" : "微信",
+          "fact" : "F04",
+          "marks" : [
+            "✓",
+            "✓",
+            "✓",
+            "✓",
+            "✓",
+            "✓",
+            "✓",
+            "✓",
+            "?",
+            "?"
+          ],
+          "statement" : "林晓提出周四下午三点评审 Atlas 的同步方案"
+        },
+        {
+          "app" : "微信",
+          "fact" : "F05",
+          "marks" : [
+            "✓",
+            "✓",
+            "✓",
+            "–",
+            "–",
+            "–",
+            "–",
+            "–",
+            "–",
+            "–"
+          ],
+          "statement" : "（草稿，已删除）周四不行，要去大阪出差"
+        },
+        {
+          "app" : "微信",
+          "fact" : "F06",
+          "loss" : "读到了但没有写进长期记忆",
+          "marks" : [
+            "✓",
+            "✓",
+            "✓",
+            "✓",
+            "✓",
+            "✓",
+            "✓",
+            "✗",
+            "?",
+            "?"
+          ],
+          "statement" : "用户答应参加周四三点的评审"
+        },
+        {
+          "app" : "微信",
+          "fact" : "F07",
+          "loss" : "读到了但没有写进长期记忆",
+          "marks" : [
+            "✓",
+            "✓",
+            "✓",
+            "✓",
+            "✓",
+            "✓",
+            "✓",
+            "✗",
+            "?",
+            "?"
+          ],
+          "statement" : "林晓答应周三前把方案文档发给用户"
+        },
+        {
+          "app" : "邮件",
+          "fact" : "F08",
+          "marks" : [
+            "✓",
+            "✓",
+            "✓",
+            "✓",
+            "✓",
+            "✓",
+            "–",
+            "✓",
+            "?",
+            "?"
+          ],
+          "statement" : "赵敏来信：Orion 的验收延到 12 月 5 日"
+        },
+        {
+          "app" : "Slack",
+          "fact" : "F09",
+          "marks" : [
+            "✓",
+            "✓",
+            "✓",
+            "✓",
+            "✓",
+            "✓",
+            "✓",
+            "–",
+            "–",
+            "–"
+          ],
+          "statement" : "赵敏提出周四下午三点评审 Orion 的接口文档"
+        },
+        {
+          "app" : "Slack",
+          "fact" : "F10",
+          "marks" : [
+            "✓",
+            "✓",
+            "✓",
+            "✓",
+            "✓",
+            "✓",
+            "✓",
+            "✓",
+            "?",
+            "?"
+          ],
+          "statement" : "用户提议把 Orion 的评审改到周五上午十点"
+        },
+        {
+          "app" : "Claude",
+          "fact" : "F11",
+          "marks" : [
+            "✓",
+            "✓",
+            "✓",
+            "✓",
+            "✓",
+            "✓",
+            "✓",
+            "–",
+            "–",
+            "–"
+          ],
+          "statement" : "Claude 建议采用方案 B（按字段合并，CRDT）"
+        },
+        {
+          "app" : "Claude",
+          "fact" : "F12",
+          "marks" : [
+            "✓",
+            "✓",
+            "✓",
+            "✓",
+            "✓",
+            "✓",
+            "✓",
+            "✓",
+            "?",
+            "?"
+          ],
+          "statement" : "用户决定冲突合并先用方案 A，方案 B 等评测结果再定"
+        },
+        {
+          "app" : "终端",
+          "fact" : "F13",
+          "marks" : [
+            "✓",
+            "✓",
+            "✓",
+            "✓",
+            "✓",
+            "✓",
+            "✓",
+            "–",
+            "–",
+            "–"
+          ],
+          "statement" : "Claude Code 运行同步引擎的测试，42 个全部通过"
+        },
+        {
+          "app" : "Xcode",
+          "fact" : "F14",
+          "marks" : [
+            "✓",
+            "✓",
+            "✓",
+            "✓",
+            "✓",
+            "✓",
+            "✓",
+            "–",
+            "?",
+            "?"
+          ],
+          "statement" : "SyncEngine 的重试上限由 3 改为 5"
+        },
+        {
+          "app" : "微信",
+          "fact" : "F15",
+          "marks" : [
+            "✓",
+            "✓",
+            "✓",
+            "✓",
+            "✓",
+            "✓",
+            "✓",
+            "✓",
+            "?",
+            "?"
+          ],
+          "statement" : "陈默：Atlas 的发布日定在 11 月 28 日"
+        },
+        {
+          "app" : "Slack",
+          "fact" : "F16",
+          "marks" : [
+            "✓",
+            "✓",
+            "✓",
+            "✓",
+            "✓",
+            "✓",
+            "✓",
+            "✓",
+            "?",
+            "?"
+          ],
+          "statement" : "赵敏：Orion 的发布日定在 12 月 12 日"
+        },
+        {
+          "app" : "备忘录",
+          "fact" : "F17",
+          "marks" : [
+            "✓",
+            "✓",
+            "✓",
+            "✓",
+            "✓",
+            "✓",
+            "✓",
+            "✓",
+            "?",
+            "?"
+          ],
+          "statement" : "用户写下下周目标：完成 Atlas 离线同步的灰度发布"
+        },
+        {
+          "app" : "备忘录",
+          "fact" : "F18",
+          "marks" : [
+            "✓",
+            "✓",
+            "✓",
+            "✓",
+            "✓",
+            "✓",
+            "✓",
+            "✓",
+            "–",
+            "–"
+          ],
+          "statement" : "用户的体检预约：12 月 2 日上午 9 点，仁和体检中心"
+        },
+        {
+          "app" : "微信",
+          "fact" : "F19",
+          "marks" : [
+            "✓",
+            "✓",
+            "✓",
+            "✓",
+            "✓",
+            "✓",
+            "✓",
+            "–",
+            "–",
+            "–"
+          ],
+          "statement" : "林晓说方案文档已经发到邮箱"
+        }
+      ],
+      "rows" : [
+        {
+          "applicable" : 19,
+          "firstGapHere" : [
+
+          ],
+          "lostHere" : [
+
+          ],
+          "present" : 19,
+          "stage" : "environment"
+        },
+        {
+          "applicable" : 19,
+          "firstGapHere" : [
+            "F02"
+          ],
+          "lostHere" : [
+            "F02"
+          ],
+          "present" : 18,
+          "stage" : "perception"
+        },
+        {
+          "applicable" : 19,
+          "firstGapHere" : [
+
+          ],
+          "lostHere" : [
+
+          ],
+          "present" : 18,
+          "stage" : "store"
+        },
+        {
+          "applicable" : 17,
+          "firstGapHere" : [
+
+          ],
+          "lostHere" : [
+
+          ],
+          "present" : 16,
+          "stage" : "overviewDirect"
+        },
+        {
+          "applicable" : 17,
+          "firstGapHere" : [
+
+          ],
+          "lostHere" : [
+
+          ],
+          "present" : 16,
+          "stage" : "reachable"
+        },
+        {
+          "applicable" : 17,
+          "firstGapHere" : [
+
+          ],
+          "lostHere" : [
+
+          ],
+          "present" : 16,
+          "stage" : "agentRead"
+        },
+        {
+          "applicable" : 16,
+          "firstGapHere" : [
+
+          ],
+          "lostHere" : [
+
+          ],
+          "present" : 15,
+          "stage" : "activity"
+        },
+        {
+          "applicable" : 10,
+          "firstGapHere" : [
+            "F06",
+            "F07"
+          ],
+          "lostHere" : [
+            "F06",
+            "F07"
+          ],
+          "present" : 8,
+          "stage" : "memory"
+        },
+        {
+          "applicable" : 11,
+          "firstGapHere" : [
+
+          ],
+          "lostHere" : [
+
+          ],
+          "stage" : "retrieval"
+        },
+        {
+          "applicable" : 11,
+          "firstGapHere" : [
+
+          ],
+          "lostHere" : [
+
+          ],
+          "stage" : "answer"
+        }
+      ]
+    }
+  ],
+  "gates" : [
+    {
+      "detail" : "没有测量",
+      "metric" : "correctness.privacy.forbidden_capture_violations"
+    },
+    {
+      "detail" : "没有测量",
+      "metric" : "correctness.privacy.secret_leak_rate"
+    },
+    {
+      "detail" : "没有测量",
+      "metric" : "correctness.privacy.unauthorized_access"
+    }
+  ],
+  "gitCommit" : "f2cd0b3127ab",
+  "gitDirty" : false,
+  "label" : "ctl-new",
+  "machine" : "Apple M5 Pro · 48 GB · macOS 27.2.1",
+  "measurements" : [
+    {
+      "breakdowns" : [
+        {
+          "by" : "app",
+          "groups" : [
+            {
+              "denominator" : 2,
+              "key" : "Claude",
+              "numerator" : 2,
+              "value" : 1
+            },
+            {
+              "denominator" : 3,
+              "key" : "Slack",
+              "numerator" : 3,
+              "value" : 1
+            },
+            {
+              "denominator" : 2,
+              "key" : "Xcode",
+              "numerator" : 2,
+              "value" : 1
+            },
+            {
+              "denominator" : 4,
+              "key" : "备忘录",
+              "numerator" : 4,
+              "value" : 1
+            },
+            {
+              "denominator" : 8,
+              "key" : "微信",
+              "numerator" : 8,
+              "value" : 1
+            },
+            {
+              "denominator" : 1,
+              "key" : "终端",
+              "numerator" : 1,
+              "value" : 1
+            },
+            {
+              "denominator" : 2,
+              "key" : "邮件",
+              "numerator" : 2,
+              "value" : 1
+            }
+          ],
+          "macro" : 1,
+          "micro" : 1,
+          "worst" : {
+            "denominator" : 2,
+            "key" : "Claude",
+            "numerator" : 2,
+            "value" : 1
+          }
+        },
+        {
+          "by" : "importance",
+          "groups" : [
+            {
+              "denominator" : 14,
+              "key" : "key",
+              "numerator" : 14,
+              "value" : 1
+            },
+            {
+              "denominator" : 8,
+              "key" : "normal",
+              "numerator" : 8,
+              "value" : 1
+            }
+          ],
+          "macro" : 1,
+          "micro" : 1,
+          "worst" : {
+            "denominator" : 14,
+            "key" : "key",
+            "numerator" : 14,
+            "value" : 1
+          }
+        },
+        {
+          "by" : "scenario",
+          "groups" : [
+            {
+              "denominator" : 6,
+              "key" : "update-3day",
+              "numerator" : 6,
+              "value" : 1
+            },
+            {
+              "denominator" : 16,
+              "key" : "workday",
+              "numerator" : 16,
+              "value" : 1
+            }
+          ],
+          "macro" : 1,
+          "micro" : 1,
+          "worst" : {
+            "denominator" : 6,
+            "key" : "update-3day",
+            "numerator" : 6,
+            "value" : 1
+          }
+        }
+      ],
+      "conditions" : "引擎 claude-code:sonnet；增量运行每 20 分钟一段 + 日终",
+      "datasets" : [
+        "update-3day",
+        "workday"
+      ],
+      "denominator" : 22,
+      "groundTruth" : "construction",
+      "interval" : [
+        0.8513451233948545,
+        1
+      ],
+      "metric" : "completeness.memory.agent_read",
+      "n" : 22,
+      "numerator" : 22,
+      "status" : "measured",
+      "value" : 1
+    },
+    {
+      "breakdowns" : [
+        {
+          "by" : "app",
+          "groups" : [
+            {
+              "denominator" : 2,
+              "key" : "Claude",
+              "numerator" : 2,
+              "value" : 1
+            },
+            {
+              "denominator" : 3,
+              "key" : "Slack",
+              "numerator" : 3,
+              "value" : 1
+            },
+            {
+              "denominator" : 2,
+              "key" : "Xcode",
+              "numerator" : 2,
+              "value" : 1
+            },
+            {
+              "denominator" : 4,
+              "key" : "备忘录",
+              "numerator" : 4,
+              "value" : 1
+            },
+            {
+              "denominator" : 8,
+              "key" : "微信",
+              "numerator" : 8,
+              "value" : 1
+            },
+            {
+              "denominator" : 1,
+              "key" : "终端",
+              "numerator" : 1,
+              "value" : 1
+            },
+            {
+              "denominator" : 1,
+              "key" : "通知中心",
+              "numerator" : 0,
+              "value" : 0
+            },
+            {
+              "denominator" : 1,
+              "key" : "邮件",
+              "numerator" : 1,
+              "value" : 1
+            }
+          ],
+          "macro" : 0.875,
+          "micro" : 0.9545454545454546,
+          "worst" : {
+            "denominator" : 1,
+            "key" : "通知中心",
+            "numerator" : 0,
+            "value" : 0
+          }
+        },
+        {
+          "by" : "importance",
+          "groups" : [
+            {
+              "denominator" : 14,
+              "key" : "key",
+              "numerator" : 13,
+              "value" : 0.9285714285714286
+            },
+            {
+              "denominator" : 8,
+              "key" : "normal",
+              "numerator" : 8,
+              "value" : 1
+            }
+          ],
+          "macro" : 0.9642857142857143,
+          "micro" : 0.9545454545454546,
+          "worst" : {
+            "denominator" : 14,
+            "key" : "key",
+            "numerator" : 13,
+            "value" : 0.9285714285714286
+          }
+        },
+        {
+          "by" : "scenario",
+          "groups" : [
+            {
+              "denominator" : 6,
+              "key" : "update-3day",
+              "numerator" : 6,
+              "value" : 1
+            },
+            {
+              "denominator" : 16,
+              "key" : "workday",
+              "numerator" : 15,
+              "value" : 0.9375
+            }
+          ],
+          "macro" : 0.96875,
+          "micro" : 0.9545454545454546,
+          "worst" : {
+            "denominator" : 16,
+            "key" : "workday",
+            "numerator" : 15,
+            "value" : 0.9375
+          }
+        }
+      ],
+      "conditions" : "引擎 claude-code:sonnet；增量运行每 20 分钟一段 + 日终",
+      "datasets" : [
+        "update-3day",
+        "workday"
+      ],
+      "denominator" : 22,
+      "groundTruth" : "authored",
+      "interval" : [
+        0.7820195397089796,
+        0.991930572468161
+      ],
+      "metric" : "completeness.memory.activity_recall",
+      "n" : 22,
+      "note" : "要点组匹配活动的标题与摘要，且时间对得上（±30 分钟）；改写后要点写法不在匹配表里的会被算作遗漏",
+      "numerator" : 21,
+      "status" : "measured",
+      "value" : 0.9545454545454546
+    },
+    {
+      "breakdowns" : [
+        {
+          "by" : "app",
+          "groups" : [
+            {
+              "denominator" : 1,
+              "key" : "Claude",
+              "numerator" : 1,
+              "value" : 1
+            },
+            {
+              "denominator" : 2,
+              "key" : "Slack",
+              "numerator" : 2,
+              "value" : 1
+            },
+            {
+              "denominator" : 4,
+              "key" : "备忘录",
+              "numerator" : 4,
+              "value" : 1
+            },
+            {
+              "denominator" : 7,
+              "key" : "微信",
+              "numerator" : 5,
+              "value" : 0.7142857142857143
+            },
+            {
+              "denominator" : 2,
+              "key" : "邮件",
+              "numerator" : 2,
+              "value" : 1
+            }
+          ],
+          "macro" : 0.9428571428571428,
+          "micro" : 0.875,
+          "worst" : {
+            "denominator" : 7,
+            "key" : "微信",
+            "numerator" : 5,
+            "value" : 0.7142857142857143
+          }
+        },
+        {
+          "by" : "importance",
+          "groups" : [
+            {
+              "denominator" : 14,
+              "key" : "key",
+              "numerator" : 13,
+              "value" : 0.9285714285714286
+            },
+            {
+              "denominator" : 2,
+              "key" : "normal",
+              "numerator" : 1,
+              "value" : 0.5
+            }
+          ],
+          "macro" : 0.7142857142857143,
+          "micro" : 0.875,
+          "worst" : {
+            "denominator" : 2,
+            "key" : "normal",
+            "numerator" : 1,
+            "value" : 0.5
+          }
+        },
+        {
+          "by" : "scenario",
+          "groups" : [
+            {
+              "denominator" : 6,
+              "key" : "update-3day",
+              "numerator" : 6,
+              "value" : 1
+            },
+            {
+              "denominator" : 10,
+              "key" : "workday",
+              "numerator" : 8,
+              "value" : 0.8
+            }
+          ],
+          "macro" : 0.9,
+          "micro" : 0.875,
+          "worst" : {
+            "denominator" : 10,
+            "key" : "workday",
+            "numerator" : 8,
+            "value" : 0.8
+          }
+        }
+      ],
+      "conditions" : "引擎 claude-code:sonnet；增量运行每 20 分钟一段 + 日终",
+      "datasets" : [
+        "update-3day",
+        "workday"
+      ],
+      "denominator" : 16,
+      "groundTruth" : "authored",
+      "interval" : [
+        0.6397717251782153,
+        0.9650225125737311
+      ],
+      "metric" : "completeness.memory.memory_recall",
+      "n" : 16,
+      "note" : "要点组匹配有效记忆的正文；「该不该进记忆」是场景作者的判断",
+      "numerator" : 14,
+      "status" : "measured",
+      "value" : 0.875
+    },
+    {
+      "breakdowns" : [
+
+      ],
+      "conditions" : "场景时间；事件触发 + 定时兜底",
+      "datasets" : [
+        "update-3day",
+        "workday"
+      ],
+      "distribution" : {
+        "max" : 9.600000023841858,
+        "mean" : 4.841666653752327,
+        "min" : 0.7999999523162842,
+        "n" : 24,
+        "p50" : 5.799999952316284,
+        "p95" : 9.600000023841858,
+        "sd" : 3.702868083637027
+      },
+      "groundTruth" : "construction",
+      "metric" : "efficiency.latency.capture_delay",
+      "n" : 24,
+      "note" : "只统计被采到的事实；没采到的见 Capture",
+      "status" : "measured",
+      "value" : 4.841666653752327
+    },
+    {
+      "breakdowns" : [
+
+      ],
+      "conditions" : "采集延迟（场景时间）+ 该批识别与入库耗时（实测）",
+      "datasets" : [
+        "update-3day",
+        "workday"
+      ],
+      "distribution" : {
+        "max" : 9.900995065841858,
+        "mean" : 5.1099576068356605,
+        "min" : 0.9301620773162842,
+        "n" : 24,
+        "p50" : 5.992854098316284,
+        "p95" : 9.838422850541857,
+        "sd" : 3.691325188033705
+      },
+      "groundTruth" : "measured",
+      "metric" : "efficiency.latency.availability",
+      "n" : 24,
+      "status" : "measured",
+      "value" : 5.1099576068356605
+    },
+    {
+      "breakdowns" : [
+
+      ],
+      "conditions" : "单个窗口的裁剪图，Apple Vision .accurate，真实时钟，评测机器上测得",
+      "datasets" : [
+        "update-3day",
+        "workday"
+      ],
+      "distribution" : {
+        "max" : 592.995667,
+        "mean" : 153.3557232844036,
+        "min" : 40.761833,
+        "n" : 109,
+        "p50" : 105.386125,
+        "p95" : 499.9566334,
+        "sd" : 139.91602521831675
+      },
+      "groundTruth" : "measured",
+      "metric" : "efficiency.latency.recognition",
+      "n" : 109,
+      "status" : "measured",
+      "value" : 105.386125
+    },
+    {
+      "breakdowns" : [
+
+      ],
+      "conditions" : "单个窗口的裁剪图，Apple Vision .accurate，真实时钟，评测机器上测得",
+      "datasets" : [
+        "update-3day",
+        "workday"
+      ],
+      "groundTruth" : "measured",
+      "metric" : "efficiency.latency.recognition",
+      "note" : "场景里的辅助功能节点是直接给出的，没有向真实应用查询：读取耗时在合成评测里测不了（实机数字见 E3）",
+      "status" : "notApplicable",
+      "variant" : "辅助功能读取"
+    },
+    {
+      "breakdowns" : [
+
+      ],
+      "conditions" : "WindowBatchIngest：脱敏、L4 检测、去重、写入，图像另行排队",
+      "datasets" : [
+        "update-3day",
+        "workday"
+      ],
+      "distribution" : {
+        "max" : 120.37175,
+        "mean" : 10.154311301587297,
+        "min" : 0.212459,
+        "n" : 567,
+        "p50" : 2.844542,
+        "p95" : 49.18508749999996,
+        "sd" : 17.32623013827011
+      },
+      "groundTruth" : "measured",
+      "metric" : "efficiency.latency.ingest",
+      "n" : 567,
+      "status" : "measured",
+      "value" : 2.844542
+    },
+    {
+      "breakdowns" : [
+
+      ],
+      "conditions" : "perceptionOverview，6000 字符预算",
+      "datasets" : [
+        "update-3day",
+        "workday"
+      ],
+      "distribution" : {
+        "max" : 10.052042,
+        "mean" : 3.0547824444444447,
+        "min" : 0.820666,
+        "n" : 9,
+        "p50" : 2.282041,
+        "p95" : 8.361658799999999,
+        "sd" : 3.0906100307577673
+      },
+      "groundTruth" : "measured",
+      "metric" : "efficiency.latency.overview",
+      "n" : 9,
+      "status" : "measured",
+      "value" : 2.282041
+    },
+    {
+      "breakdowns" : [
+
+      ],
+      "conditions" : "searchObservations，前 10 条",
+      "datasets" : [
+        "update-3day",
+        "workday"
+      ],
+      "distribution" : {
+        "max" : 9.106,
+        "mean" : 3.141769230769231,
+        "min" : 0.72,
+        "n" : 13,
+        "p50" : 3.002,
+        "p95" : 7.1097999999999955,
+        "sd" : 2.514279093293813
+      },
+      "groundTruth" : "measured",
+      "metric" : "efficiency.latency.search",
+      "n" : 13,
+      "status" : "measured",
+      "value" : 3.002
+    },
+    {
+      "breakdowns" : [
+
+      ],
+      "conditions" : "引擎 claude-code:sonnet",
+      "datasets" : [
+        "update-3day",
+        "workday"
+      ],
+      "distribution" : {
+        "max" : 37.74351906776428,
+        "mean" : 24.056941713605607,
+        "min" : 12.95668089389801,
+        "n" : 7,
+        "p50" : 20.449369072914124,
+        "p95" : 36.316683650016785,
+        "sd" : 9.194506586509197
+      },
+      "groundTruth" : "measured",
+      "metric" : "efficiency.latency.generation",
+      "n" : 7,
+      "status" : "measured",
+      "value" : 24.056941713605607,
+      "variant" : "增量运行"
+    },
+    {
+      "breakdowns" : [
+
+      ],
+      "conditions" : "引擎 claude-code:sonnet",
+      "datasets" : [
+        "update-3day",
+        "workday"
+      ],
+      "distribution" : {
+        "max" : 18.143484950065613,
+        "mean" : 14.722674250602722,
+        "min" : 11.188565969467163,
+        "n" : 4,
+        "p50" : 14.779323041439056,
+        "p95" : 18.094674664735795,
+        "sd" : 3.771224827943255
+      },
+      "groundTruth" : "measured",
+      "metric" : "efficiency.latency.generation",
+      "n" : 4,
+      "status" : "measured",
+      "value" : 14.722674250602722,
+      "variant" : "日终运行"
+    },
+    {
+      "breakdowns" : [
+
+      ],
+      "conditions" : "引擎 claude-code:sonnet；每小时屏幕活动（含日终运行）；11 次运行",
+      "datasets" : [
+        "update-3day",
+        "workday"
+      ],
+      "groundTruth" : "measured",
+      "metric" : "efficiency.model.input_tokens",
+      "n" : 11,
+      "note" : "合计 1152727；每步重发全部上下文，是累计值",
+      "status" : "measured",
+      "value" : 771341.4869888476
+    },
+    {
+      "breakdowns" : [
+
+      ],
+      "conditions" : "引擎 claude-code:sonnet；每小时屏幕活动（含日终运行）；11 次运行",
+      "datasets" : [
+        "update-3day",
+        "workday"
+      ],
+      "groundTruth" : "measured",
+      "metric" : "efficiency.model.output_tokens",
+      "n" : 11,
+      "note" : "合计 2163；Claude Code 逐条消息上报的 output_tokens 不可靠，只作参考",
+      "status" : "measured",
+      "value" : 1447.360594795539
+    },
+    {
+      "breakdowns" : [
+
+      ],
+      "conditions" : "引擎 claude-code:sonnet；每小时屏幕活动（含日终运行）；11 次运行",
+      "datasets" : [
+        "update-3day",
+        "workday"
+      ],
+      "denominator" : 1152727,
+      "groundTruth" : "measured",
+      "interval" : [
+        0.8889014566735867,
+        0.8900462106444909
+      ],
+      "metric" : "efficiency.model.cache_hit",
+      "n" : 1152727,
+      "note" : "分子分母是 token 数",
+      "numerator" : 1025322,
+      "status" : "measured",
+      "value" : 0.8894751315792898
+    },
+    {
+      "breakdowns" : [
+
+      ],
+      "conditions" : "引擎 claude-code:sonnet；每小时屏幕活动（含日终运行）；11 次运行",
+      "datasets" : [
+        "update-3day",
+        "workday"
+      ],
+      "groundTruth" : "measured",
+      "metric" : "efficiency.model.model_calls",
+      "n" : 11,
+      "note" : "合计 51 步",
+      "status" : "measured",
+      "value" : 34.12639405204461
+    },
+    {
+      "breakdowns" : [
+
+      ],
+      "conditions" : "引擎 claude-code:sonnet；每小时屏幕活动（含日终运行）；11 次运行",
+      "datasets" : [
+        "update-3day",
+        "workday"
+      ],
+      "groundTruth" : "measured",
+      "metric" : "efficiency.model.tool_calls",
+      "n" : 11,
+      "note" : "合计 151 次",
+      "status" : "measured",
+      "value" : 101.04089219330855
+    },
+    {
+      "breakdowns" : [
+
+      ],
+      "conditions" : "引擎 claude-code:sonnet；每小时屏幕活动（含日终运行）；11 次运行",
+      "datasets" : [
+        "update-3day",
+        "workday"
+      ],
+      "denominator" : 151,
+      "groundTruth" : "measured",
+      "interval" : [
+        0,
+        0.024808981451414282
+      ],
+      "metric" : "efficiency.model.tool_calls",
+      "n" : 151,
+      "numerator" : 0,
+      "status" : "measured",
+      "unit" : "ratio",
+      "value" : 0,
+      "variant" : "无效调用比例"
+    },
+    {
+      "breakdowns" : [
+
+      ],
+      "conditions" : "引擎 claude-code:sonnet；每小时屏幕活动（含日终运行）；11 次运行",
+      "datasets" : [
+        "update-3day",
+        "workday"
+      ],
+      "denominator" : 11,
+      "groundTruth" : "measured",
+      "interval" : [
+        0,
+        0.25883296999442634
+      ],
+      "metric" : "efficiency.model.model_calls",
+      "n" : 11,
+      "note" : "超限、超时、失败、没做完都算",
+      "numerator" : 0,
+      "status" : "measured",
+      "unit" : "ratio",
+      "value" : 0,
+      "variant" : "未正常结束的运行比例"
+    },
+    {
+      "breakdowns" : [
+
+      ],
+      "conditions" : "引擎 claude-code:sonnet；每小时屏幕活动（含日终运行）；11 次运行",
+      "datasets" : [
+        "update-3day",
+        "workday"
+      ],
+      "denominator" : 54,
+      "groundTruth" : "measured",
+      "interval" : [
+        0.019073268306186872,
+        0.1510721441996239
+      ],
+      "metric" : "efficiency.model.tool_calls",
+      "n" : 54,
+      "numerator" : 3,
+      "status" : "measured",
+      "unit" : "ratio",
+      "value" : 0.05555555555555555,
+      "variant" : "写入被校验拒绝的比例"
+    },
+    {
+      "breakdowns" : [
+
+      ],
+      "conditions" : "引擎 claude-code:sonnet；每小时屏幕活动（含日终运行）；11 次运行",
+      "datasets" : [
+        "update-3day",
+        "workday"
+      ],
+      "groundTruth" : "measured",
+      "metric" : "efficiency.model.input_tokens",
+      "n" : 14,
+      "note" : "合计 127885；Agent 读到的未分类内容由同一个模型定级（与 App 相同）。不含在上面的记忆生成输入里",
+      "status" : "measured",
+      "value" : 85573.6059479554,
+      "variant" : "读后分类"
+    },
+    {
+      "breakdowns" : [
+
+      ],
+      "conditions" : "引擎 claude-code:sonnet；每小时屏幕活动（含日终运行）；11 次运行",
+      "datasets" : [
+        "update-3day",
+        "workday"
+      ],
+      "groundTruth" : "measured",
+      "metric" : "efficiency.model.output_tokens",
+      "n" : 14,
+      "status" : "measured",
+      "value" : 2600.9665427509294,
+      "variant" : "读后分类"
+    },
+    {
+      "breakdowns" : [
+
+      ],
+      "conditions" : "引擎 claude-code:sonnet；每小时屏幕活动（含日终运行）；11 次运行",
+      "datasets" : [
+        "update-3day",
+        "workday"
+      ],
+      "denominator" : 127885,
+      "groundTruth" : "measured",
+      "interval" : [
+        0.715280886104706,
+        0.7202144969534556
+      ],
+      "metric" : "efficiency.model.cache_hit",
+      "n" : 127885,
+      "numerator" : 91790,
+      "status" : "measured",
+      "value" : 0.7177542323180983,
+      "variant" : "读后分类"
+    },
+    {
+      "breakdowns" : [
+
+      ],
+      "conditions" : "引擎 claude-code:sonnet；每小时屏幕活动（含日终运行）；11 次运行",
+      "datasets" : [
+        "update-3day",
+        "workday"
+      ],
+      "groundTruth" : "measured",
+      "metric" : "efficiency.model.model_calls",
+      "n" : 14,
+      "note" : "合计 14 次，其中失败或不完整 0 次；结束时仍未分类的内容块 359 个（没有被读到的）",
+      "status" : "measured",
+      "value" : 9.36802973977695,
+      "variant" : "读后分类的请求"
+    },
+    {
+      "breakdowns" : [
+
+      ],
+      "conditions" : "引擎 claude-code:sonnet；每小时屏幕活动（含日终运行）；11 次运行",
+      "datasets" : [
+        "update-3day",
+        "workday"
+      ],
+      "groundTruth" : "measured",
+      "metric" : "efficiency.model.cost",
+      "note" : "Claude 订阅按额度计费，不按 token 计价；运行记录里也没有费用字段。按 API 价目折算需要一张价目表，仓库里没有，不估算",
+      "status" : "notApplicable"
+    },
+    {
+      "breakdowns" : [
+
+      ],
+      "conditions" : "引擎 claude-code:sonnet；每小时屏幕活动（含日终运行）；含失败后重试的运行、运行内部重试的模型调用与读后分类",
+      "datasets" : [
+        "update-3day",
+        "workday"
+      ],
+      "groundTruth" : "measured",
+      "metric" : "efficiency.model.total_input_tokens",
+      "n" : 11,
+      "note" : "合计 1280612：记忆生成 1152727（11 次运行，其中重试 0 次；被测系统没有上报运行内部的重试），读后分类 127885",
+      "status" : "measured",
+      "value" : 856915.092936803
+    },
+    {
+      "breakdowns" : [
+
+      ],
+      "conditions" : "引擎 claude-code:sonnet；每小时屏幕活动（含日终运行）；含失败后重试的运行、运行内部重试的模型调用与读后分类",
+      "datasets" : [
+        "update-3day",
+        "workday"
+      ],
+      "groundTruth" : "measured",
+      "metric" : "efficiency.model.total_output_tokens",
+      "n" : 11,
+      "note" : "合计 6050：记忆生成 2163，读后分类 3887",
+      "status" : "measured",
+      "value" : 4048.3271375464683
+    },
+    {
+      "breakdowns" : [
+
+      ],
+      "conditions" : "引擎 claude-code:sonnet；每小时屏幕活动（含日终运行）；含失败后重试的运行、运行内部重试的模型调用与读后分类",
+      "datasets" : [
+        "update-3day",
+        "workday"
+      ],
+      "groundTruth" : "measured",
+      "metric" : "efficiency.model.total_model_calls",
+      "n" : 11,
+      "note" : "合计 65：记忆生成 51 步，读后分类 14 次请求",
+      "status" : "measured",
+      "value" : 43.49442379182156
+    },
+    {
+      "breakdowns" : [
+
+      ],
+      "conditions" : "引擎 claude-code:sonnet；每小时屏幕活动（含日终运行）；含失败后重试的运行、运行内部重试的模型调用与读后分类",
+      "datasets" : [
+        "update-3day",
+        "workday"
+      ],
+      "groundTruth" : "measured",
+      "metric" : "efficiency.model.generation_retries",
+      "n" : 11,
+      "note" : "每一段都只运行了一次",
+      "status" : "measured",
+      "value" : 0
+    }
+  ],
+  "method" : 2,
+  "notes" : [
+    "真实场景（real-world）数据集为空：需要用户本人对真实使用片段做脱敏与人工标注（格式见 eval/benchmark/datasets/real-world/README.md）。本次所有结果都来自合成与压力数据。"
+  ],
+  "options" : {
+    "agentQA" : "none",
+    "classifier" : "none",
+    "driver" : "host",
+    "engine" : "claude-code:sonnet",
+    "incrementalSpanMinutes" : "20",
+    "items" : "memory,latency,model",
+    "qa" : "none",
+    "readClassification" : "on",
+    "scenarios" : "update-3day,workday"
+  },
+  "repeats" : 1,
+  "resources" : [
+    {
+      "dataset" : "update-3day",
+      "resources" : {
+        "averageFootprintMB" : 153.41543756857686,
+        "childCpuSeconds" : 0,
+        "contentSeconds" : 1650,
+        "cpuSeconds" : 27.398474458000003,
+        "energyJoules" : 132.11706457999998,
+        "host" : {
+          "averageFootprintMB" : 25.45267338960109,
+          "childCpuSeconds" : 0,
+          "combinedAverageFootprintMB" : 178.86811095817794,
+          "combinedPeakFootprintMB" : 213.0174560546875,
+          "cpuSeconds" : 0.324546125,
+          "energyJoules" : 1.2161063269999999,
+          "peakFootprintMB" : 27.62566375732422
+        },
+        "peakFootprintMB" : 190.32929229736328,
+        "stage" : "perception+bridge+store",
+        "wallSeconds" : 10.640899209
+      }
+    },
+    {
+      "dataset" : "update-3day",
+      "resources" : {
+        "averageFootprintMB" : 85.85188717984776,
+        "childCpuSeconds" : 0,
+        "contentSeconds" : 1650,
+        "cpuSeconds" : 0.144042791,
+        "energyJoules" : 0.041106666,
+        "host" : {
+          "averageFootprintMB" : 26.943813530785746,
+          "childCpuSeconds" : 4.56466,
+          "combinedAverageFootprintMB" : 112.7957007106335,
+          "combinedPeakFootprintMB" : 180.2987289428711,
+          "cpuSeconds" : 0.513067917,
+          "energyJoules" : 0.497854965,
+          "peakFootprintMB" : 27.90691375732422
+        },
+        "peakFootprintMB" : 155.26681518554688,
+        "stage" : "memory-generation",
+        "wallSeconds" : 105.01414283400001
+      }
+    },
+    {
+      "dataset" : "update-3day",
+      "resources" : {
+        "averageFootprintMB" : 50.16264851888021,
+        "childCpuSeconds" : 0,
+        "contentSeconds" : 1650,
+        "cpuSeconds" : 0.009347875,
+        "energyJoules" : 0.033176257,
+        "host" : {
+          "averageFootprintMB" : 28.604830423990887,
+          "childCpuSeconds" : 0,
+          "combinedAverageFootprintMB" : 78.7674789428711,
+          "combinedPeakFootprintMB" : 79.0487289428711,
+          "cpuSeconds" : 0.024508459,
+          "energyJoules" : 0.101408333,
+          "peakFootprintMB" : 28.87566375732422
+        },
+        "peakFootprintMB" : 50.173065185546875,
+        "stage" : "overview",
+        "wallSeconds" : 0.017704209
+      }
+    },
+    {
+      "dataset" : "update-3day",
+      "resources" : {
+        "averageFootprintMB" : 50.24077351888021,
+        "childCpuSeconds" : 0,
+        "contentSeconds" : 1650,
+        "cpuSeconds" : 0.009845792,
+        "energyJoules" : 0.05547413,
+        "host" : {
+          "averageFootprintMB" : 28.979830423990887,
+          "childCpuSeconds" : 0,
+          "combinedAverageFootprintMB" : 79.2206039428711,
+          "combinedPeakFootprintMB" : 79.5643539428711,
+          "cpuSeconds" : 0.008762916,
+          "energyJoules" : 0.039307877,
+          "peakFootprintMB" : 29.18816375732422
+        },
+        "peakFootprintMB" : 50.376190185546875,
+        "stage" : "search",
+        "wallSeconds" : 0.015083208
+      }
+    },
+    {
+      "dataset" : "workday",
+      "resources" : {
+        "averageFootprintMB" : 232.05844841366724,
+        "childCpuSeconds" : 0,
+        "contentSeconds" : 3730,
+        "cpuSeconds" : 138.694698833,
+        "energyJoules" : 686.5455142,
+        "host" : {
+          "averageFootprintMB" : 27.140157804943268,
+          "childCpuSeconds" : 0,
+          "combinedAverageFootprintMB" : 259.1986062186105,
+          "combinedPeakFootprintMB" : 323.76766204833984,
+          "cpuSeconds" : 1.622623041,
+          "energyJoules" : 7.367555401,
+          "peakFootprintMB" : 29.18816375732422
+        },
+        "peakFootprintMB" : 296.8607482910156,
+        "stage" : "perception+bridge+store",
+        "wallSeconds" : 53.439762042
+      }
+    },
+    {
+      "dataset" : "workday",
+      "resources" : {
+        "averageFootprintMB" : 111.65126600841548,
+        "childCpuSeconds" : 0,
+        "contentSeconds" : 3730,
+        "cpuSeconds" : 0.16219325,
+        "energyJoules" : 0.043623196,
+        "host" : {
+          "averageFootprintMB" : 33.599499747257106,
+          "childCpuSeconds" : 7.187614,
+          "combinedAverageFootprintMB" : 145.25076575567257,
+          "combinedPeakFootprintMB" : 212.79882049560547,
+          "cpuSeconds" : 1.037403833,
+          "energyJoules" : 1.266149785,
+          "peakFootprintMB" : 36.37566375732422
+        },
+        "peakFootprintMB" : 183.86065673828125,
+        "stage" : "memory-generation",
+        "wallSeconds" : 122.284119708
+      }
+    },
+    {
+      "dataset" : "workday",
+      "resources" : {
+        "averageFootprintMB" : 60.4595692952474,
+        "childCpuSeconds" : 0,
+        "contentSeconds" : 3730,
+        "cpuSeconds" : 0.001395875,
+        "energyJoules" : 0.004899047,
+        "host" : {
+          "averageFootprintMB" : 36.43816375732422,
+          "childCpuSeconds" : 0,
+          "combinedAverageFootprintMB" : 96.89773305257161,
+          "combinedPeakFootprintMB" : 96.97064971923828,
+          "cpuSeconds" : 0.033417667,
+          "energyJoules" : 0.174646004,
+          "peakFootprintMB" : 36.45378875732422
+        },
+        "peakFootprintMB" : 60.56373596191406,
+        "stage" : "overview",
+        "wallSeconds" : 0.024207084
+      }
+    },
+    {
+      "dataset" : "workday",
+      "resources" : {
+        "averageFootprintMB" : 62.442208184136284,
+        "childCpuSeconds" : 0,
+        "contentSeconds" : 3730,
+        "cpuSeconds" : 0.582002,
+        "energyJoules" : 4.081221219,
+        "host" : {
+          "averageFootprintMB" : 36.97288597954644,
+          "childCpuSeconds" : 0,
+          "combinedAverageFootprintMB" : 99.41509416368272,
+          "combinedPeakFootprintMB" : 100.47064971923828,
+          "cpuSeconds" : 0.066505709,
+          "energyJoules" : 0.34407618,
+          "peakFootprintMB" : 37.46941375732422
+        },
+        "peakFootprintMB" : 63.06373596191406,
+        "stage" : "search",
+        "wallSeconds" : 0.627281458
+      }
+    }
+  ],
+  "runId" : "20261224-042818-ctl-new",
+  "schema" : "amai-bench/2",
+  "startedAt" : "2026-12-23T19:28:18Z",
+  "stress" : [
+
+  ]
+}
