@@ -612,6 +612,60 @@ struct ReviewFixTests {
         #expect(notRun.firstGap == nil && notRun.lossStage == nil)
     }
 
+    @Test("the built-in assistant and the external agent are separate paths: losing one does not touch the other")
+    func downstreamPaths() {
+        let trunk: [FunnelStage: Bool?] = [.environment: true, .perception: true, .store: true, .reachable: true, .agentRead: true, .activity: true, .memory: true]
+        // 内置助手没检索到，外部 Agent 取到并答对。
+        let external = Self.trace(trunk.merging([.retrieval: false, .answer: false, .externalRetrieval: true, .externalAnswer: true]) { a, _ in a })
+        #expect(external.lossStage == .retrieval && external.lossStage(.external) == nil && external.firstGap == .retrieval)
+        // 反过来：外部 Agent 取到了但答错，内置助手没有丢。
+        let builtin = Self.trace(trunk.merging([.retrieval: true, .answer: true, .externalRetrieval: true, .externalAnswer: false]) { a, _ in a })
+        #expect(builtin.lossStage == nil && builtin.firstGap == nil && builtin.lossStage(.external) == .externalAnswer)
+        // 主干上断掉的，两条路径都断在同一处。
+        let upstream = Self.trace([.environment: true, .perception: false, .store: false, .retrieval: false, .answer: false, .externalRetrieval: false, .externalAnswer: false])
+        #expect(upstream.lossStage == .perception && upstream.lossStage(.external) == .perception)
+    }
+
+    @Test("repeated answers to one question are one sampling unit")
+    func clusteredProportion() {
+        var repeated = ClusterTally(), distinct = ClusterTally()
+        for q in 0..<13 { for _ in 0..<3 { repeated.add(q != 0, cluster: "Q\(q)", ["type": q < 6 ? "a" : "b"]) } }
+        for q in 0..<39 { distinct.add(q >= 3, cluster: "Q\(q)") }
+        let w = MetricWriter(MetricCatalog.agentAccuracy)
+        let a = repeated.measurement(w), b = distinct.measurement(w)
+        // 同样是 36/39：13 道题各三次的区间比 39 道不同的题宽。
+        #expect(a.value == b.value && a.n == 39 && b.n == 39 && a.clusters == 13 && b.clusters == 39)
+        #expect(a.interval![1] - a.interval![0] > 1.5 * (b.interval![1] - b.interval![0]))
+        // 39 道不同的题：就是普通的 Wilson 区间。
+        let wilson = Stats.wilson(36, 39)
+        #expect(abs(b.interval![0] - wilson.low) < 1e-9 && abs(b.interval![1] - wilson.high) < 1e-9)
+        // 分组也按各自的题数。
+        let groups = a.breakdowns[0].groups
+        #expect(groups.map(\.clusters) == [6, 7] && groups.allSatisfy { $0.interval != nil } && a.breakdowns[0].worst?.key == "a")
+        // 全对时区间不退化成一个点，并且包含点估计。
+        let perfect = ClusteredStats.interval(rate: 1, clusters: 13)
+        #expect(perfect[1] == 1 && perfect[0] > 0.7 && perfect[0] < 0.8)
+        #expect(ClusterTally().measurement(w).status == .notMeasured)
+    }
+
+    @Test("paired differences use each question once, with a permutation test at question level")
+    func pairedDifference() throws {
+        // 13 道题，每道都由 0 变成 1：置换检验穷举 2^13，只有全正与全负两种同样极端。
+        let all = try #require(ClusteredStats.paired((0..<13).map { _ in (a: 1.0, b: 0.0) }))
+        #expect(all.difference == 1 && all.discordant == 13 && abs(all.pValue - 2.0 / 8192) < 1e-12)
+        #expect(all.interval[1] == 1 && all.interval[0] > 0.5 && all.interval[0] < 1)
+        // 只有一道题不同：不管重复几次，p 都是 1。
+        let one = try #require(ClusteredStats.paired((0..<13).map { (a: 1.0, b: $0 == 0 ? 0.0 : 1.0) }))
+        #expect(one.pValue == 1 && one.interval[0] < 0 && one.interval[1] > one.difference)
+        let same = try #require(ClusteredStats.paired((0..<5).map { _ in (a: 0.5, b: 0.5) }))
+        #expect(same.difference == 0 && same.pValue == 1 && same.interval[0] < 0 && same.interval[1] > 0)
+        // 差很多题时用固定种子抽样，结果可复现。
+        let many = (0..<40).map { (a: 1.0, b: $0 % 4 == 0 ? 1.0 : 0.0) }
+        #expect(ClusteredStats.paired(many) == ClusteredStats.paired(many))
+        #expect(try #require(ClusteredStats.paired(many)).pValue < 0.001)
+        #expect(ClusteredStats.paired([]) == nil)
+    }
+
     @Test("Hit@K asks whether anything relevant came back; Recall@K asks how much of it")
     func hitVersusRecall() {
         let s = SearchSample(question: "Q", query: "q", hits: [(id: "1", relevant: true), (id: "2", relevant: true), (id: "3", relevant: false), (id: "4", relevant: true)],

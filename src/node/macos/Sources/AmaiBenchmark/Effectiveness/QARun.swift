@@ -89,15 +89,24 @@ enum QARunnerV2 {
     static func dataset(_ run: ScenarioRun, now: Date) -> QADataset {
         let scenario = run.scenario
         // Judge 看到的证据：事实的陈述与它在屏幕上的原文。
+        // 日期与时刻是它第一次出现的时候（2026-12-23 之前一律写场景的第一天：多天的场景里会误导 Judge）。
+        let day = DateFormatter(), clock = DateFormatter()
+        for f in [day, clock] { f.locale = Locale(identifier: "en_US_POSIX"); f.timeZone = scenario.tz }
+        day.dateFormat = "yyyy-MM-dd"
+        clock.dateFormat = "HH:mm"
         let evidence = scenario.facts.map { f in
-            QAEvidence(
-                id: f.id, kind: .userNote, category: .daily, file: "scenario:\(scenario.window(f.window)?.app ?? f.window)", date: scenario.date, time: "",
+            let first = run.sightings.filter { $0.fact == f.id }.map(\.start).min()
+            return QAEvidence(
+                id: f.id, kind: .userNote, category: .daily, file: "scenario:\(scenario.window(f.window)?.app ?? f.window)",
+                date: first.map(day.string) ?? scenario.date, time: first.map(clock.string) ?? "",
                 text: ([f.statement] + run.sightings.filter { $0.fact == f.id }.map(\.text)).joined(separator: "；")
             )
         }
         let items = (scenario.questions ?? []).map { q in
             QAItem(
-                id: q.id, conversation: q.id, turn: 1, type: q.answerable ? .fact : .unanswerable, subtype: q.answerable ? "scenario" : "notRecorded",
+                // 普通问题也有标准答案（不依赖记录），按可回答的题评；错误前提题用评分规则里已有的 falsePremise 一类，证据是能推翻前提的事实。
+                id: q.id, conversation: q.id, turn: 1, type: q.answerable || q.isGeneral ? .fact : .unanswerable,
+                subtype: q.isFalsePremise ? "falsePremise" : (q.unrecorded ? "notRecorded" : (q.isGeneral ? "general" : "scenario")),
                 language: scenario.language ?? "zh", question: q.question, expectedAnswer: q.answer,
                 keyPoints: q.match?.all.compactMap(\.first) ?? [], evidence: q.facts, context: [], absentTerms: [], maxOverlap: 0
             )
@@ -109,12 +118,15 @@ enum QARunnerV2 {
     }
 
     static func run(_ run: ScenarioRun, options: QAOptions, work: URL, log: @Sendable (String) -> Void) async throws -> QAArtifacts {
-        let questions = run.scenario.questions ?? []
+        // 不需要个人上下文的普通问题只用来看外部 Agent 会不会多余地调用 MCP；内置助手每次都检索，不参与这一类。
+        let questions = (run.scenario.questions ?? []).filter { !$0.isGeneral }
         guard !questions.isEmpty else { return QAArtifacts(items: [], answerer: options.answer.label, judge: options.judge.label) }
         try FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
         let range = ScenarioTimeline.range(run.scenario)
         let now = range.end.addingTimeInterval(2 * 3600)
-        let dataset = dataset(run, now: now)
+        var dataset = dataset(run, now: now)
+        let asked = Set(questions.map(\.id))
+        dataset.items.removeAll { !asked.contains($0.id) }
         let language = run.scenario.language == "en" ? "English" : "Chinese"
 
         // 助手的授权：新安装的默认值（综合、工作、目标、活动记录、屏幕历史开放到 L1）。

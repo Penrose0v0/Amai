@@ -191,6 +191,9 @@ public struct Breakdown: Codable, Sendable, Equatable {
         public var numerator: Double
         public var denominator: Double
         public var value: Double?
+        /// 按题目聚类的统计（`ClusterTally`）：这一组的题数与按题数算的 95% 区间。其他统计没有。
+        public var clusters: Int?
+        public var interval: [Double]?
     }
 
     /// 分组的维度：`app`、`window`、`scenario`、`stage`、`level` 等。
@@ -238,6 +241,8 @@ public struct Measurement: Codable, Sendable, Equatable {
     public var denominator: Double?
     /// 样本数（比例类是分母；分布类是样本个数；重复运行时是每次的样本数）。
     public var n: Int?
+    /// 重复测量时独立的抽样单位数（题数）；`n` 是作答次数。区间按它算（`ClusteredStats`）。样本各自独立时为 nil。
+    public var clusters: Int?
     /// 95% 区间。比例类是 Wilson 区间；重复运行的均值是 均值 ± 1.96·标准误。
     public var interval: [Double]?
     public var distribution: Distribution?

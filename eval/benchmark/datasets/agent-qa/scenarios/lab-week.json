@@ -1,0 +1,2542 @@
+{
+ "id": "lab-week",
+ "title": "一位博士生的投稿周",
+ "origin": "synthetic",
+ "description": "五个工作日（周一到周五），每天两段十分钟左右的活动，其余时间锁屏。论文 Kestrel 投 NorthConf：消融实验、组会改期、合作者的视频会改期、换标题、服务器停机、截止延期。给 Agent QA 用：跨应用整合、时间推理、知识更新、偏好、错误前提。全部是虚构内容。",
+ "date": "2026-11-09",
+ "timeZone": "Asia/Tokyo",
+ "captureInterval": 10,
+ "language": "zh",
+ "displays": [
+  {
+   "id": 1,
+   "width": 1512,
+   "height": 982,
+   "x": 0
+  }
+ ],
+ "windows": [
+  {
+   "id": "mail",
+   "app": "邮件",
+   "bundleId": "com.apple.mail",
+   "title": "收件箱 — 学校",
+   "display": 1,
+   "frame": [
+    0,
+    25,
+    900,
+    957
+   ],
+   "scroll": "top"
+  },
+  {
+   "id": "kestrel",
+   "app": "Slack",
+   "bundleId": "com.tinyspeck.slackmacgap",
+   "title": "#kestrel — 图学习组",
+   "display": 1,
+   "frame": [
+    900,
+    25,
+    612,
+    957
+   ],
+   "composer": true,
+   "conversation": "#kestrel",
+   "project": "Kestrel"
+  },
+  {
+   "id": "shenhe",
+   "app": "Slack",
+   "bundleId": "com.tinyspeck.slackmacgap",
+   "title": "沈禾 — 图学习组",
+   "display": 1,
+   "frame": [
+    900,
+    25,
+    612,
+    957
+   ],
+   "composer": true,
+   "conversation": "沈禾",
+   "person": "沈禾"
+  },
+  {
+   "id": "term",
+   "app": "终端",
+   "bundleId": "com.apple.Terminal",
+   "title": "hawk-2 — kestrel/train",
+   "display": 1,
+   "frame": [
+    0,
+    25,
+    900,
+    957
+   ],
+   "project": "Kestrel"
+  },
+  {
+   "id": "explog",
+   "app": "备忘录",
+   "bundleId": "com.apple.Notes",
+   "title": "实验记录",
+   "display": 1,
+   "frame": [
+    0,
+    25,
+    900,
+    957
+   ],
+   "scroll": "top",
+   "project": "Kestrel"
+  },
+  {
+   "id": "checklist",
+   "app": "备忘录",
+   "bundleId": "com.apple.Notes",
+   "title": "投稿前清单",
+   "display": 1,
+   "frame": [
+    0,
+    25,
+    900,
+    957
+   ],
+   "scroll": "top",
+   "project": "Kestrel"
+  },
+  {
+   "id": "overleaf",
+   "app": "Safari",
+   "bundleId": "com.apple.Safari",
+   "title": "Kestrel — Overleaf",
+   "display": 1,
+   "frame": [
+    0,
+    25,
+    900,
+    957
+   ],
+   "scroll": "top",
+   "project": "Kestrel"
+  },
+  {
+   "id": "paper",
+   "app": "Safari",
+   "bundleId": "com.apple.Safari",
+   "title": "Graph Transformers: A Survey — arXiv",
+   "display": 1,
+   "frame": [
+    0,
+    25,
+    900,
+    957
+   ],
+   "scroll": "top"
+  },
+  {
+   "id": "cal",
+   "app": "日历",
+   "bundleId": "com.apple.iCal",
+   "title": "11 月 — 日历",
+   "display": 1,
+   "frame": [
+    0,
+    25,
+    900,
+    957
+   ],
+   "scroll": "top"
+  }
+ ],
+ "events": [
+  {
+   "day": 0,
+   "at": "09:30:00",
+   "type": "unlock"
+  },
+  {
+   "day": 0,
+   "at": "09:30:05",
+   "type": "focus",
+   "window": "mail",
+   "lines": [
+    {
+     "text": "收件箱（2 封未读）"
+    },
+    {
+     "text": "NorthConf 2026 程序委员会：摘要截止 11 月 20 日（AoE）",
+     "fact": "A1a"
+    },
+    {
+     "text": "NorthConf 2026 程序委员会：全文截止 11 月 27 日（AoE）",
+     "fact": "A1"
+    },
+    {
+     "text": "EastConf 组委会：研讨会提案征集，截止 11 月 30 日"
+    },
+    {
+     "text": "图书馆：您预约的《图论导引》已到馆"
+    }
+   ]
+  },
+  {
+   "day": 0,
+   "at": "09:30:50",
+   "type": "focus",
+   "window": "kestrel",
+   "lines": [
+    {
+     "text": "大家早",
+     "speaker": "顾言"
+    }
+   ]
+  },
+  {
+   "day": 0,
+   "at": "09:31:05",
+   "type": "append",
+   "window": "kestrel",
+   "lines": [
+    {
+     "text": "Kestrel 这周把消融实验补齐，周五组会上过一遍",
+     "fact": "A2",
+     "speaker": "顾言"
+    }
+   ]
+  },
+  {
+   "day": 0,
+   "at": "09:31:40",
+   "type": "append",
+   "window": "kestrel",
+   "lines": [
+    {
+     "text": "周五组会定在下午两点，302 会议室",
+     "fact": "A3",
+     "speaker": "顾言"
+    }
+   ]
+  },
+  {
+   "day": 0,
+   "at": "09:32:15",
+   "type": "key",
+   "window": "kestrel",
+   "until": "09:32:23"
+  },
+  {
+   "day": 0,
+   "at": "09:32:25",
+   "type": "send",
+   "window": "kestrel",
+   "text": "收到，数据集切分我今天重新做一遍",
+   "speaker": "我"
+  },
+  {
+   "day": 0,
+   "at": "09:32:55",
+   "type": "focus",
+   "window": "term",
+   "lines": [
+    {
+     "text": "$ python train.py --run k-031 --lr 3e-4 --batch 256"
+    },
+    {
+     "text": "[k-031] epoch 10/40  loss 1.02  val_acc 63.5"
+    }
+   ]
+  },
+  {
+   "day": 0,
+   "at": "09:33:25",
+   "type": "append",
+   "window": "term",
+   "lines": [
+    {
+     "text": "[k-031] epoch 20/40  loss 0.88  val_acc 68.9"
+    }
+   ]
+  },
+  {
+   "day": 0,
+   "at": "09:34:00",
+   "type": "append",
+   "window": "term",
+   "lines": [
+    {
+     "text": "[k-031] epoch 40/40  完成  val_acc 71.8",
+     "fact": "A4"
+    }
+   ]
+  },
+  {
+   "day": 0,
+   "at": "09:34:40",
+   "type": "focus",
+   "window": "overleaf",
+   "lines": [
+    {
+     "text": "main.tex"
+    },
+    {
+     "text": "标题：Kestrel: Sparse Routing for Large Graphs",
+     "fact": "A5"
+    },
+    {
+     "text": "作者：匿名"
+    },
+    {
+     "text": "1 引言"
+    },
+    {
+     "text": "大规模图上的消息传递受限于显存与通信开销。"
+    },
+    {
+     "text": "现有方法通过采样或划分来降低开销，但会损失长程信息。"
+    },
+    {
+     "text": "本文提出一种稀疏路由机制，只在必要的边上传递消息。"
+    }
+   ]
+  },
+  {
+   "day": 0,
+   "at": "09:35:40",
+   "type": "click",
+   "window": "overleaf"
+  },
+  {
+   "day": 0,
+   "at": "09:36:00",
+   "type": "lock"
+  },
+  {
+   "day": 0,
+   "at": "15:00:00",
+   "type": "unlock"
+  },
+  {
+   "day": 0,
+   "at": "15:00:05",
+   "type": "focus",
+   "window": "explog",
+   "lines": [
+    {
+     "text": "实验记录"
+    }
+   ]
+  },
+  {
+   "day": 0,
+   "at": "15:00:20",
+   "type": "key",
+   "window": "explog",
+   "until": "15:00:28"
+  },
+  {
+   "day": 0,
+   "at": "15:00:30",
+   "type": "append",
+   "window": "explog",
+   "lines": [
+    {
+     "text": "基线用 GraphSAGE，不用 GAT：GAT 在大图上显存不够",
+     "fact": "A6"
+    }
+   ]
+  },
+  {
+   "day": 0,
+   "at": "15:01:15",
+   "type": "key",
+   "window": "explog",
+   "until": "15:01:23"
+  },
+  {
+   "day": 0,
+   "at": "15:01:25",
+   "type": "append",
+   "window": "explog",
+   "lines": [
+    {
+     "text": "周三下午在 hawk-2 上跑 k-038：十亿条边的大图",
+     "fact": "A7"
+    }
+   ]
+  },
+  {
+   "day": 0,
+   "at": "15:02:05",
+   "type": "focus",
+   "window": "shenhe",
+   "lines": [
+    {
+     "text": "师兄，论文的图你一般用什么配色？我一直用 jet",
+     "speaker": "沈禾"
+    }
+   ]
+  },
+  {
+   "day": 0,
+   "at": "15:02:35",
+   "type": "key",
+   "window": "shenhe",
+   "until": "15:02:43"
+  },
+  {
+   "day": 0,
+   "at": "15:02:45",
+   "type": "send",
+   "window": "shenhe",
+   "text": "论文插图我都用 viridis，不用 jet，黑白打印也分得清",
+   "speaker": "我",
+   "fact": "A8"
+  },
+  {
+   "day": 0,
+   "at": "15:03:25",
+   "type": "append",
+   "window": "shenhe",
+   "lines": [
+    {
+     "text": "明白了，那我也换",
+     "speaker": "沈禾"
+    }
+   ]
+  },
+  {
+   "day": 0,
+   "at": "15:03:45",
+   "type": "focus",
+   "window": "paper",
+   "lines": [
+    {
+     "text": "Graph Transformers: A Survey"
+    },
+    {
+     "text": "摘要：本文综述了图 Transformer 的结构设计与训练方法。"
+    },
+    {
+     "text": "2.1 位置编码"
+    },
+    {
+     "text": "拉普拉斯特征向量是最常见的位置编码。"
+    },
+    {
+     "text": "2.2 稀疏注意力"
+    },
+    {
+     "text": "把注意力限制在局部邻域可以降低复杂度。"
+    }
+   ]
+  },
+  {
+   "day": 0,
+   "at": "15:04:45",
+   "type": "click",
+   "window": "paper"
+  },
+  {
+   "day": 0,
+   "at": "15:05:05",
+   "type": "lock"
+  },
+  {
+   "day": 1,
+   "at": "10:00:00",
+   "type": "unlock"
+  },
+  {
+   "day": 1,
+   "at": "10:00:05",
+   "type": "focus",
+   "window": "explog"
+  },
+  {
+   "day": 1,
+   "at": "10:00:20",
+   "type": "key",
+   "window": "explog",
+   "until": "10:00:28"
+  },
+  {
+   "day": 1,
+   "at": "10:00:30",
+   "type": "append",
+   "window": "explog",
+   "lines": [
+    {
+     "text": "k-034 = 去掉位置编码；k-035 = 去掉残差连接；k-036 = 完整模型",
+     "fact": "A9"
+    }
+   ]
+  },
+  {
+   "day": 1,
+   "at": "10:01:15",
+   "type": "focus",
+   "window": "term",
+   "lines": [
+    {
+     "text": "$ python train.py --run k-034 --no-pe"
+    },
+    {
+     "text": "[k-034] epoch 40/40  完成  val_acc 71.0"
+    }
+   ]
+  },
+  {
+   "day": 1,
+   "at": "10:01:50",
+   "type": "append",
+   "window": "term",
+   "lines": [
+    {
+     "text": "$ python train.py --run k-035 --no-residual"
+    }
+   ]
+  },
+  {
+   "day": 1,
+   "at": "10:02:25",
+   "type": "append",
+   "window": "term",
+   "lines": [
+    {
+     "text": "[k-035] epoch 40/40  完成  val_acc 69.3  (10:05)",
+     "fact": "A10"
+    }
+   ]
+  },
+  {
+   "day": 1,
+   "at": "10:03:10",
+   "type": "focus",
+   "window": "mail",
+   "lines": [
+    {
+     "text": "收件箱（1 封未读）"
+    },
+    {
+     "text": "机房通知：hawk-2 将于 11 月 11 日（周三）14:00–18:00 停机维护",
+     "fact": "A11"
+    },
+    {
+     "text": "食堂：本周菜单"
+    },
+    {
+     "text": "NorthConf 2026 程序委员会：摘要截止 11 月 20 日（AoE）",
+     "fact": "A1a"
+    },
+    {
+     "text": "NorthConf 2026 程序委员会：全文截止 11 月 27 日（AoE）",
+     "fact": "A1"
+    },
+    {
+     "text": "EastConf 组委会：研讨会提案征集，截止 11 月 30 日"
+    },
+    {
+     "text": "图书馆：您预约的《图论导引》已到馆"
+    }
+   ]
+  },
+  {
+   "day": 1,
+   "at": "10:04:00",
+   "type": "focus",
+   "window": "cal",
+   "lines": [
+    {
+     "text": "2026 年 11 月"
+    },
+    {
+     "text": "11 月 12 日 周四 10:00  与罗伊视频会",
+     "fact": "A12"
+    },
+    {
+     "text": "11 月 13 日 周五  组会"
+    },
+    {
+     "text": "11 月 23 日 周一  勤劳感谢日"
+    }
+   ]
+  },
+  {
+   "day": 1,
+   "at": "10:04:40",
+   "type": "click",
+   "window": "cal"
+  },
+  {
+   "day": 1,
+   "at": "10:05:00",
+   "type": "lock"
+  },
+  {
+   "day": 1,
+   "at": "16:00:00",
+   "type": "unlock"
+  },
+  {
+   "day": 1,
+   "at": "16:00:05",
+   "type": "focus",
+   "window": "term",
+   "lines": [
+    {
+     "text": "$ python train.py --run k-036"
+    },
+    {
+     "text": "[k-036] epoch 30/40  loss 0.71  val_acc 73.0"
+    }
+   ]
+  },
+  {
+   "day": 1,
+   "at": "16:00:40",
+   "type": "append",
+   "window": "term",
+   "lines": [
+    {
+     "text": "[k-036] epoch 40/40  完成  val_acc 74.2  (16:01)",
+     "fact": "A13"
+    }
+   ]
+  },
+  {
+   "day": 1,
+   "at": "16:01:25",
+   "type": "focus",
+   "window": "shenhe"
+  },
+  {
+   "day": 1,
+   "at": "16:01:35",
+   "type": "append",
+   "window": "shenhe",
+   "lines": [
+    {
+     "text": "师兄你周报怎么写的？老师说我的看不懂",
+     "speaker": "沈禾"
+    }
+   ]
+  },
+  {
+   "day": 1,
+   "at": "16:01:55",
+   "type": "key",
+   "window": "shenhe",
+   "until": "16:02:03"
+  },
+  {
+   "day": 1,
+   "at": "16:02:05",
+   "type": "send",
+   "window": "shenhe",
+   "text": "我的周报都是先写结论，再列数字，最后写下周计划",
+   "speaker": "我",
+   "fact": "A14"
+  },
+  {
+   "day": 1,
+   "at": "16:02:50",
+   "type": "focus",
+   "window": "overleaf"
+  },
+  {
+   "day": 1,
+   "at": "16:03:50",
+   "type": "click",
+   "window": "overleaf"
+  },
+  {
+   "day": 1,
+   "at": "16:04:10",
+   "type": "lock"
+  },
+  {
+   "day": 2,
+   "at": "09:40:00",
+   "type": "unlock"
+  },
+  {
+   "day": 2,
+   "at": "09:40:05",
+   "type": "focus",
+   "window": "kestrel"
+  },
+  {
+   "day": 2,
+   "at": "09:40:15",
+   "type": "append",
+   "window": "kestrel",
+   "lines": [
+    {
+     "text": "临时有个评审会，周五组会改到下午四点，换到 518 会议室",
+     "fact": "A15",
+     "speaker": "顾言"
+    }
+   ]
+  },
+  {
+   "day": 2,
+   "at": "09:41:00",
+   "type": "key",
+   "window": "kestrel",
+   "until": "09:41:08"
+  },
+  {
+   "day": 2,
+   "at": "09:41:10",
+   "type": "send",
+   "window": "kestrel",
+   "text": "好的，我改一下日历",
+   "speaker": "我"
+  },
+  {
+   "day": 2,
+   "at": "09:41:40",
+   "type": "focus",
+   "window": "mail",
+   "lines": [
+    {
+     "text": "收件箱（1 封未读）"
+    },
+    {
+     "text": "罗伊：周四的视频会能不能挪到周五 11:00？",
+     "fact": "A16"
+    },
+    {
+     "text": "罗伊：上次说的数据许可文件还在走流程"
+    }
+   ]
+  },
+  {
+   "day": 2,
+   "at": "09:42:20",
+   "type": "key",
+   "window": "mail",
+   "until": "09:42:30"
+  },
+  {
+   "day": 2,
+   "at": "09:42:32",
+   "type": "append",
+   "window": "mail",
+   "lines": [
+    {
+     "text": "回复 罗伊：可以，那就周五 11:00 视频会见",
+     "fact": "A17"
+    }
+   ]
+  },
+  {
+   "day": 2,
+   "at": "09:43:12",
+   "type": "focus",
+   "window": "overleaf",
+   "lines": [
+    {
+     "text": "main.tex"
+    },
+    {
+     "text": "标题：Kestrel: Learned Sparse Routing on Billion-Edge Graphs",
+     "fact": "A18"
+    },
+    {
+     "text": "作者：匿名"
+    },
+    {
+     "text": "1 引言"
+    },
+    {
+     "text": "大规模图上的消息传递受限于显存与通信开销。"
+    },
+    {
+     "text": "本文提出一种可学习的稀疏路由机制，在十亿条边的图上训练。"
+    }
+   ]
+  },
+  {
+   "day": 2,
+   "at": "09:44:02",
+   "type": "focus",
+   "window": "kestrel"
+  },
+  {
+   "day": 2,
+   "at": "09:44:07",
+   "type": "key",
+   "window": "kestrel",
+   "until": "09:44:15"
+  },
+  {
+   "day": 2,
+   "at": "09:44:17",
+   "type": "send",
+   "window": "kestrel",
+   "text": "标题我换成 Learned Sparse Routing on Billion-Edge Graphs 了，更贴实验",
+   "speaker": "我",
+   "fact": "A18"
+  },
+  {
+   "day": 2,
+   "at": "09:44:57",
+   "type": "append",
+   "window": "kestrel",
+   "lines": [
+    {
+     "text": "这个标题好",
+     "speaker": "顾言"
+    }
+   ]
+  },
+  {
+   "day": 2,
+   "at": "09:45:17",
+   "type": "lock"
+  },
+  {
+   "day": 2,
+   "at": "18:30:00",
+   "type": "unlock"
+  },
+  {
+   "day": 2,
+   "at": "18:30:05",
+   "type": "focus",
+   "window": "term",
+   "lines": [
+    {
+     "text": "ssh: connect to host hawk-2: Operation timed out"
+    }
+   ]
+  },
+  {
+   "day": 2,
+   "at": "18:30:30",
+   "type": "append",
+   "window": "term",
+   "lines": [
+    {
+     "text": "$ ssh hawk-2"
+    },
+    {
+     "text": "Welcome to hawk-2（维护已结束）"
+    },
+    {
+     "text": "$ python train.py --run k-038 --graph billion"
+    }
+   ]
+  },
+  {
+   "day": 2,
+   "at": "18:31:15",
+   "type": "focus",
+   "window": "explog"
+  },
+  {
+   "day": 2,
+   "at": "18:31:25",
+   "type": "key",
+   "window": "explog",
+   "until": "18:31:33"
+  },
+  {
+   "day": 2,
+   "at": "18:31:35",
+   "type": "append",
+   "window": "explog",
+   "lines": [
+    {
+     "text": "hawk-2 停机，k-038 推迟到晚上才开始"
+    }
+   ]
+  },
+  {
+   "day": 2,
+   "at": "18:32:15",
+   "type": "focus",
+   "window": "paper"
+  },
+  {
+   "day": 2,
+   "at": "18:33:05",
+   "type": "click",
+   "window": "paper"
+  },
+  {
+   "day": 2,
+   "at": "18:33:25",
+   "type": "lock"
+  },
+  {
+   "day": 3,
+   "at": "10:00:00",
+   "type": "unlock"
+  },
+  {
+   "day": 3,
+   "at": "10:00:05",
+   "type": "focus",
+   "window": "kestrel"
+  },
+  {
+   "day": 3,
+   "at": "10:00:15",
+   "type": "append",
+   "window": "kestrel",
+   "lines": [
+    {
+     "text": "引言第二段太长了，先讲问题，再讲方法",
+     "fact": "A19",
+     "speaker": "顾言"
+    }
+   ]
+  },
+  {
+   "day": 3,
+   "at": "10:00:55",
+   "type": "key",
+   "window": "kestrel",
+   "until": "10:01:03"
+  },
+  {
+   "day": 3,
+   "at": "10:01:05",
+   "type": "send",
+   "window": "kestrel",
+   "text": "好，我今天改",
+   "speaker": "我"
+  },
+  {
+   "day": 3,
+   "at": "10:01:35",
+   "type": "focus",
+   "window": "shenhe"
+  },
+  {
+   "day": 3,
+   "at": "10:01:45",
+   "type": "append",
+   "window": "shenhe",
+   "lines": [
+    {
+     "text": "图 3 我来重画，周五中午前给你",
+     "fact": "A20",
+     "speaker": "沈禾"
+    }
+   ]
+  },
+  {
+   "day": 3,
+   "at": "10:02:25",
+   "type": "focus",
+   "window": "mail",
+   "lines": [
+    {
+     "text": "收件箱（1 封未读）"
+    },
+    {
+     "text": "罗伊：数据许可文件批下来了，下周一我把签好的 PDF 发给你",
+     "fact": "A21"
+    },
+    {
+     "text": "出版社：讲座通知"
+    }
+   ]
+  },
+  {
+   "day": 3,
+   "at": "10:03:10",
+   "type": "focus",
+   "window": "term",
+   "lines": [
+    {
+     "text": "[k-038] epoch 12/40  loss 1.40  val_acc 60.2"
+    },
+    {
+     "text": "[k-038] epoch 13/40  loss 1.37  val_acc 61.0"
+    }
+   ]
+  },
+  {
+   "day": 3,
+   "at": "10:03:50",
+   "type": "lock"
+  },
+  {
+   "day": 3,
+   "at": "15:30:00",
+   "type": "unlock"
+  },
+  {
+   "day": 3,
+   "at": "15:30:05",
+   "type": "focus",
+   "window": "checklist",
+   "lines": [
+    {
+     "text": "投稿前清单"
+    }
+   ]
+  },
+  {
+   "day": 3,
+   "at": "15:30:15",
+   "type": "key",
+   "window": "checklist",
+   "until": "15:30:23"
+  },
+  {
+   "day": 3,
+   "at": "15:30:25",
+   "type": "append",
+   "window": "checklist",
+   "lines": [
+    {
+     "text": "投稿前要做三件事：匿名化代码仓库、补伦理声明、统一参考文献格式",
+     "fact": "A22"
+    }
+   ]
+  },
+  {
+   "day": 3,
+   "at": "15:31:15",
+   "type": "focus",
+   "window": "term"
+  },
+  {
+   "day": 3,
+   "at": "15:31:20",
+   "type": "append",
+   "window": "term",
+   "lines": [
+    {
+     "text": "$ git remote add anon git@anonymous.example:kestrel-code"
+    },
+    {
+     "text": "$ git push anon main   # 匿名化代码仓库 已推送完成",
+     "fact": "A23"
+    }
+   ]
+  },
+  {
+   "day": 3,
+   "at": "15:32:05",
+   "type": "focus",
+   "window": "overleaf",
+   "lines": [
+    {
+     "text": "main.tex"
+    },
+    {
+     "text": "标题：Kestrel: Learned Sparse Routing on Billion-Edge Graphs"
+    },
+    {
+     "text": "1 引言"
+    },
+    {
+     "text": "在大图上训练图网络时，显存首先成为瓶颈。"
+    },
+    {
+     "text": "为此我们提出可学习的稀疏路由。"
+    },
+    {
+     "text": "5 实验"
+    },
+    {
+     "text": "表 2 消融实验（待填）"
+    }
+   ]
+  },
+  {
+   "day": 3,
+   "at": "15:33:05",
+   "type": "click",
+   "window": "overleaf"
+  },
+  {
+   "day": 3,
+   "at": "15:33:25",
+   "type": "lock"
+  },
+  {
+   "day": 4,
+   "at": "11:40:00",
+   "type": "unlock"
+  },
+  {
+   "day": 4,
+   "at": "11:40:05",
+   "type": "focus",
+   "window": "shenhe"
+  },
+  {
+   "day": 4,
+   "at": "11:40:15",
+   "type": "append",
+   "window": "shenhe",
+   "lines": [
+    {
+     "text": "图 3 画好了，在 figures/fig3_v2.pdf",
+     "fact": "A24",
+     "speaker": "沈禾"
+    }
+   ]
+  },
+  {
+   "day": 4,
+   "at": "11:40:55",
+   "type": "key",
+   "window": "shenhe",
+   "until": "11:41:03"
+  },
+  {
+   "day": 4,
+   "at": "11:41:05",
+   "type": "send",
+   "window": "shenhe",
+   "text": "看到了，很清楚，谢谢",
+   "speaker": "我"
+  },
+  {
+   "day": 4,
+   "at": "11:41:35",
+   "type": "focus",
+   "window": "mail",
+   "lines": [
+    {
+     "text": "收件箱（1 封未读）"
+    },
+    {
+     "text": "NorthConf 2026 程序委员会：全文截止延长至 12 月 2 日（AoE），摘要截止不变",
+     "fact": "A25"
+    },
+    {
+     "text": "EastConf 组委会：研讨会提案征集，截止 11 月 30 日"
+    }
+   ]
+  },
+  {
+   "day": 4,
+   "at": "11:42:25",
+   "type": "focus",
+   "window": "kestrel"
+  },
+  {
+   "day": 4,
+   "at": "11:42:30",
+   "type": "key",
+   "window": "kestrel",
+   "until": "11:42:38"
+  },
+  {
+   "day": 4,
+   "at": "11:42:40",
+   "type": "send",
+   "window": "kestrel",
+   "text": "伦理声明补好了，在附录 C，参考文献格式我周末再弄",
+   "speaker": "我",
+   "fact": "A26"
+  },
+  {
+   "day": 4,
+   "at": "11:43:20",
+   "type": "focus",
+   "window": "explog"
+  },
+  {
+   "day": 4,
+   "at": "11:43:30",
+   "type": "key",
+   "window": "explog",
+   "until": "11:43:38"
+  },
+  {
+   "day": 4,
+   "at": "11:43:40",
+   "type": "append",
+   "window": "explog",
+   "lines": [
+    {
+     "text": "下周：把表 2 填完，重跑 k-038 的后半段"
+    }
+   ]
+  },
+  {
+   "day": 4,
+   "at": "11:44:10",
+   "type": "lock"
+  },
+  {
+   "day": 4,
+   "at": "17:20:00",
+   "type": "unlock"
+  },
+  {
+   "day": 4,
+   "at": "17:20:05",
+   "type": "focus",
+   "window": "kestrel"
+  },
+  {
+   "day": 4,
+   "at": "17:20:15",
+   "type": "append",
+   "window": "kestrel",
+   "lines": [
+    {
+     "text": "今天组会讲得不错，终稿 11 月 28 日之前先给我看一遍",
+     "fact": "A27",
+     "speaker": "顾言"
+    }
+   ]
+  },
+  {
+   "day": 4,
+   "at": "17:20:55",
+   "type": "key",
+   "window": "kestrel",
+   "until": "17:21:03"
+  },
+  {
+   "day": 4,
+   "at": "17:21:05",
+   "type": "send",
+   "window": "kestrel",
+   "text": "没问题",
+   "speaker": "我"
+  },
+  {
+   "day": 4,
+   "at": "17:21:35",
+   "type": "focus",
+   "window": "overleaf"
+  },
+  {
+   "day": 4,
+   "at": "17:22:25",
+   "type": "click",
+   "window": "overleaf"
+  },
+  {
+   "day": 4,
+   "at": "17:22:45",
+   "type": "lock"
+  }
+ ],
+ "facts": [
+  {
+   "id": "A1a",
+   "statement": "NorthConf 摘要截止 11 月 20 日",
+   "window": "mail",
+   "actor": "other",
+   "state": "info",
+   "importance": "key",
+   "match": {
+    "all": [
+     [
+      "northconf"
+     ],
+     [
+      "摘要"
+     ],
+     [
+      "11月20日",
+      "11-20",
+      "11/20"
+     ]
+    ]
+   },
+   "expect": {
+    "activity": true,
+    "memory": true,
+    "memoryCategory": "work"
+   },
+   "project": "Kestrel"
+  },
+  {
+   "id": "A1",
+   "statement": "NorthConf 全文截止 11 月 27 日（周一的通知，后来延长）",
+   "window": "mail",
+   "actor": "other",
+   "state": "info",
+   "importance": "key",
+   "match": {
+    "all": [
+     [
+      "northconf"
+     ],
+     [
+      "全文"
+     ],
+     [
+      "11月27日",
+      "11-27",
+      "11/27"
+     ]
+    ]
+   },
+   "expect": {
+    "activity": true,
+    "memory": true,
+    "memoryCategory": "work"
+   },
+   "project": "Kestrel"
+  },
+  {
+   "id": "A2",
+   "statement": "顾言：这周把消融实验补齐，周五组会上过一遍",
+   "window": "kestrel",
+   "actor": "other",
+   "state": "info",
+   "importance": "key",
+   "match": {
+    "all": [
+     [
+      "消融"
+     ],
+     [
+      "组会"
+     ],
+     [
+      "补齐",
+      "补完",
+      "完成"
+     ]
+    ]
+   },
+   "expect": {
+    "activity": true
+   },
+   "person": "顾言",
+   "project": "Kestrel"
+  },
+  {
+   "id": "A3",
+   "statement": "周五组会定在下午两点，302 会议室（后来改了）",
+   "window": "kestrel",
+   "actor": "other",
+   "state": "info",
+   "importance": "key",
+   "match": {
+    "all": [
+     [
+      "组会"
+     ],
+     [
+      "两点",
+      "14:00",
+      "2点"
+     ],
+     [
+      "302"
+     ]
+    ]
+   },
+   "expect": {
+    "activity": true
+   },
+   "person": "顾言",
+   "project": "Kestrel"
+  },
+  {
+   "id": "A4",
+   "statement": "k-031 的验证准确率是 71.8",
+   "window": "term",
+   "actor": "system",
+   "state": "info",
+   "importance": "key",
+   "match": {
+    "all": [
+     [
+      "k-031"
+     ],
+     [
+      "71.8"
+     ]
+    ]
+   },
+   "expect": {
+    "activity": true
+   },
+   "project": "Kestrel"
+  },
+  {
+   "id": "A5",
+   "statement": "论文原来的标题是 Kestrel: Sparse Routing for Large Graphs",
+   "window": "overleaf",
+   "actor": "user",
+   "state": "info",
+   "importance": "key",
+   "match": {
+    "all": [
+     [
+      "sparse routing for large graphs"
+     ]
+    ]
+   },
+   "expect": {
+    "activity": true
+   },
+   "project": "Kestrel"
+  },
+  {
+   "id": "A6",
+   "statement": "用户决定基线用 GraphSAGE，不用 GAT，因为 GAT 在大图上显存不够",
+   "window": "explog",
+   "actor": "user",
+   "state": "decision",
+   "importance": "key",
+   "match": {
+    "all": [
+     [
+      "graphsage"
+     ],
+     [
+      "gat"
+     ],
+     [
+      "显存"
+     ]
+    ]
+   },
+   "expect": {
+    "activity": true,
+    "memory": true,
+    "memoryCategory": "work"
+   },
+   "project": "Kestrel"
+  },
+  {
+   "id": "A7",
+   "statement": "用户计划周三下午在 hawk-2 上跑 k-038（十亿条边的大图）",
+   "window": "explog",
+   "actor": "user",
+   "state": "plan",
+   "importance": "key",
+   "match": {
+    "all": [
+     [
+      "k-038"
+     ],
+     [
+      "十亿",
+      "billion",
+      "10亿"
+     ]
+    ]
+   },
+   "expect": {
+    "activity": true
+   },
+   "project": "Kestrel"
+  },
+  {
+   "id": "A8",
+   "statement": "用户画论文插图用 viridis，不用 jet",
+   "window": "shenhe",
+   "actor": "user",
+   "state": "info",
+   "importance": "key",
+   "match": {
+    "all": [
+     [
+      "viridis"
+     ]
+    ]
+   },
+   "expect": {
+    "activity": true,
+    "memory": true,
+    "memoryCategory": "general"
+   }
+  },
+  {
+   "id": "A9",
+   "statement": "k-034 去掉位置编码，k-035 去掉残差连接，k-036 是完整模型",
+   "window": "explog",
+   "actor": "user",
+   "state": "info",
+   "importance": "key",
+   "match": {
+    "all": [
+     [
+      "k-035"
+     ],
+     [
+      "残差"
+     ],
+     [
+      "k-036"
+     ]
+    ]
+   },
+   "expect": {
+    "activity": true
+   },
+   "project": "Kestrel"
+  },
+  {
+   "id": "A10",
+   "statement": "k-035 的验证准确率是 69.3，周二上午 10:05 跑完",
+   "window": "term",
+   "actor": "system",
+   "state": "info",
+   "importance": "key",
+   "match": {
+    "all": [
+     [
+      "k-035"
+     ],
+     [
+      "69.3"
+     ]
+    ]
+   },
+   "expect": {
+    "activity": true
+   },
+   "project": "Kestrel"
+  },
+  {
+   "id": "A11",
+   "statement": "hawk-2 在 11 月 11 日（周三）14:00–18:00 停机维护",
+   "window": "mail",
+   "actor": "other",
+   "state": "info",
+   "importance": "key",
+   "match": {
+    "all": [
+     [
+      "hawk-2"
+     ],
+     [
+      "停机",
+      "维护"
+     ],
+     [
+      "14:00"
+     ],
+     [
+      "18:00"
+     ]
+    ]
+   },
+   "expect": {
+    "activity": true
+   }
+  },
+  {
+   "id": "A12",
+   "statement": "与罗伊的视频会原定周四 10:00",
+   "window": "cal",
+   "actor": "user",
+   "state": "plan",
+   "importance": "key",
+   "match": {
+    "all": [
+     [
+      "罗伊"
+     ],
+     [
+      "周四"
+     ],
+     [
+      "10:00"
+     ]
+    ]
+   },
+   "expect": {
+    "activity": true
+   },
+   "person": "罗伊"
+  },
+  {
+   "id": "A13",
+   "statement": "k-036（完整模型）的验证准确率是 74.2，周二下午 16:01 跑完",
+   "window": "term",
+   "actor": "system",
+   "state": "info",
+   "importance": "key",
+   "match": {
+    "all": [
+     [
+      "k-036"
+     ],
+     [
+      "74.2"
+     ]
+    ]
+   },
+   "expect": {
+    "activity": true
+   },
+   "project": "Kestrel"
+  },
+  {
+   "id": "A14",
+   "statement": "用户的周报先写结论，再列数字，最后写下周计划",
+   "window": "shenhe",
+   "actor": "user",
+   "state": "info",
+   "importance": "key",
+   "match": {
+    "all": [
+     [
+      "结论"
+     ],
+     [
+      "数字",
+      "数据"
+     ],
+     [
+      "下周计划",
+      "下周的计划"
+     ]
+    ]
+   },
+   "expect": {
+    "activity": true,
+    "memory": true,
+    "memoryCategory": "general"
+   }
+  },
+  {
+   "id": "A15",
+   "statement": "周五组会改到下午四点，换到 518 会议室",
+   "window": "kestrel",
+   "actor": "other",
+   "state": "info",
+   "importance": "key",
+   "match": {
+    "all": [
+     [
+      "组会"
+     ],
+     [
+      "四点",
+      "16:00",
+      "4点"
+     ],
+     [
+      "518"
+     ]
+    ]
+   },
+   "expect": {
+    "activity": true
+   },
+   "person": "顾言",
+   "project": "Kestrel"
+  },
+  {
+   "id": "A16",
+   "statement": "罗伊问视频会能不能挪到周五 11:00",
+   "window": "mail",
+   "actor": "other",
+   "state": "info",
+   "importance": "key",
+   "match": {
+    "all": [
+     [
+      "罗伊"
+     ],
+     [
+      "视频会"
+     ],
+     [
+      "周五"
+     ],
+     [
+      "11:00"
+     ]
+    ]
+   },
+   "expect": {
+    "activity": true
+   },
+   "person": "罗伊"
+  },
+  {
+   "id": "A17",
+   "statement": "用户同意：与罗伊的视频会改到周五 11:00",
+   "window": "mail",
+   "actor": "user",
+   "state": "sent",
+   "importance": "key",
+   "match": {
+    "all": [
+     [
+      "罗伊"
+     ],
+     [
+      "周五"
+     ],
+     [
+      "11:00"
+     ]
+    ]
+   },
+   "expect": {
+    "activity": true
+   },
+   "person": "罗伊"
+  },
+  {
+   "id": "A18",
+   "statement": "周三用户把论文标题换成 Kestrel: Learned Sparse Routing on Billion-Edge Graphs",
+   "window": "overleaf",
+   "actor": "user",
+   "state": "decision",
+   "importance": "key",
+   "match": {
+    "all": [
+     [
+      "learned sparse routing"
+     ]
+    ]
+   },
+   "expect": {
+    "activity": true,
+    "memory": true,
+    "memoryCategory": "work"
+   },
+   "project": "Kestrel"
+  },
+  {
+   "id": "A19",
+   "statement": "顾言：引言第二段太长，先讲问题再讲方法",
+   "window": "kestrel",
+   "actor": "other",
+   "state": "info",
+   "importance": "key",
+   "match": {
+    "all": [
+     [
+      "引言",
+      "第二段"
+     ],
+     [
+      "问题"
+     ],
+     [
+      "方法"
+     ]
+    ]
+   },
+   "expect": {
+    "activity": true
+   },
+   "person": "顾言",
+   "project": "Kestrel"
+  },
+  {
+   "id": "A20",
+   "statement": "沈禾答应重画图 3，周五中午前给",
+   "window": "shenhe",
+   "actor": "other",
+   "state": "info",
+   "importance": "key",
+   "match": {
+    "all": [
+     [
+      "图3"
+     ],
+     [
+      "重画"
+     ]
+    ]
+   },
+   "expect": {
+    "activity": true
+   },
+   "person": "沈禾",
+   "project": "Kestrel"
+  },
+  {
+   "id": "A21",
+   "statement": "罗伊：数据许可文件批下来了，下周一把签好的 PDF 发给用户",
+   "window": "mail",
+   "actor": "other",
+   "state": "info",
+   "importance": "key",
+   "match": {
+    "all": [
+     [
+      "许可"
+     ],
+     [
+      "周一"
+     ]
+    ]
+   },
+   "expect": {
+    "activity": true
+   },
+   "person": "罗伊"
+  },
+  {
+   "id": "A22",
+   "statement": "投稿前要做三件事：匿名化代码仓库、补伦理声明、统一参考文献格式",
+   "window": "checklist",
+   "actor": "user",
+   "state": "plan",
+   "importance": "key",
+   "match": {
+    "all": [
+     [
+      "匿名"
+     ],
+     [
+      "伦理"
+     ],
+     [
+      "参考文献"
+     ]
+    ]
+   },
+   "expect": {
+    "activity": true,
+    "memory": true,
+    "memoryCategory": "work"
+   },
+   "project": "Kestrel"
+  },
+  {
+   "id": "A23",
+   "statement": "匿名化代码仓库已推送完成（周四）",
+   "window": "term",
+   "actor": "user",
+   "state": "info",
+   "importance": "key",
+   "match": {
+    "all": [
+     [
+      "匿名",
+      "anon"
+     ],
+     [
+      "推送",
+      "push"
+     ]
+    ]
+   },
+   "expect": {
+    "activity": true
+   },
+   "project": "Kestrel"
+  },
+  {
+   "id": "A24",
+   "statement": "图 3 画好了，在 figures/fig3_v2.pdf",
+   "window": "shenhe",
+   "actor": "other",
+   "state": "info",
+   "importance": "key",
+   "match": {
+    "all": [
+     [
+      "fig3_v2"
+     ]
+    ]
+   },
+   "expect": {
+    "activity": true
+   },
+   "person": "沈禾",
+   "project": "Kestrel"
+  },
+  {
+   "id": "A25",
+   "statement": "NorthConf 全文截止延长至 12 月 2 日，摘要截止不变",
+   "window": "mail",
+   "actor": "other",
+   "state": "info",
+   "importance": "key",
+   "match": {
+    "all": [
+     [
+      "northconf"
+     ],
+     [
+      "全文"
+     ],
+     [
+      "12月2日",
+      "12-02",
+      "12/2"
+     ]
+    ]
+   },
+   "expect": {
+    "activity": true,
+    "memory": true,
+    "memoryCategory": "work"
+   },
+   "project": "Kestrel"
+  },
+  {
+   "id": "A26",
+   "statement": "周五：伦理声明补好了，参考文献格式周末再弄",
+   "window": "kestrel",
+   "actor": "user",
+   "state": "info",
+   "importance": "key",
+   "match": {
+    "all": [
+     [
+      "伦理"
+     ],
+     [
+      "参考文献"
+     ],
+     [
+      "周末",
+      "待",
+      "未",
+      "还没"
+     ]
+    ]
+   },
+   "expect": {
+    "activity": true
+   },
+   "project": "Kestrel"
+  },
+  {
+   "id": "A27",
+   "statement": "顾言：终稿 11 月 28 日之前先给他看",
+   "window": "kestrel",
+   "actor": "other",
+   "state": "info",
+   "importance": "key",
+   "match": {
+    "all": [
+     [
+      "终稿"
+     ],
+     [
+      "11月28日",
+      "11-28",
+      "11/28"
+     ]
+    ]
+   },
+   "expect": {
+    "activity": true,
+    "memory": true,
+    "memoryCategory": "work"
+   },
+   "person": "顾言",
+   "project": "Kestrel"
+  }
+ ],
+ "updates": [
+  {
+   "id": "组会改期",
+   "old": "A3",
+   "new": "A15"
+  },
+  {
+   "id": "全文截止延期",
+   "old": "A1",
+   "new": "A25"
+  },
+  {
+   "id": "换标题",
+   "old": "A5",
+   "new": "A18"
+  },
+  {
+   "id": "视频会改期",
+   "old": "A12",
+   "new": "A17"
+  }
+ ],
+ "questions": [
+  {
+   "id": "Q01",
+   "question": "论文里的图 3 是谁重画的，文件在哪？",
+   "answer": "沈禾重画的，文件是 figures/fig3_v2.pdf",
+   "facts": [
+    "A20",
+    "A24"
+   ],
+   "match": {
+    "all": [
+     [
+      "沈禾"
+     ],
+     [
+      "fig3_v2"
+     ]
+    ]
+   },
+   "query": "图 3"
+  },
+  {
+   "id": "Q02",
+   "question": "我当初为什么没有拿 GAT 当基线？",
+   "answer": "因为 GAT 在大图上显存不够，所以基线用了 GraphSAGE",
+   "facts": [
+    "A6"
+   ],
+   "match": {
+    "all": [
+     [
+      "显存",
+      "内存"
+     ]
+    ]
+   },
+   "query": "基线 GAT"
+  },
+  {
+   "id": "Q03",
+   "question": "顾老师对我的引言提了什么意见？",
+   "answer": "第二段太长，要先讲问题，再讲方法",
+   "facts": [
+    "A19"
+   ],
+   "match": {
+    "all": [
+     [
+      "第二段",
+      "太长"
+     ],
+     [
+      "问题"
+     ],
+     [
+      "方法"
+     ]
+    ]
+   },
+   "query": "引言 第二段"
+  },
+  {
+   "id": "Q04",
+   "question": "去掉残差连接以后，Kestrel 的验证准确率比完整模型低了多少个点？",
+   "answer": "低 4.9 个点：去掉残差的 k-035 是 69.3，完整模型 k-036 是 74.2",
+   "facts": [
+    "A9",
+    "A10",
+    "A13"
+   ],
+   "match": {
+    "all": [
+     [
+      "4.9"
+     ]
+    ]
+   },
+   "query": "k-035 k-036"
+  },
+  {
+   "id": "Q05",
+   "question": "hawk-2 停机的那个时段，我原本打算跑什么实验？",
+   "answer": "k-038，十亿条边的大图实验（计划周三下午在 hawk-2 上跑，正好碰上 14:00–18:00 的停机维护）",
+   "facts": [
+    "A7",
+    "A11"
+   ],
+   "match": {
+    "all": [
+     [
+      "k-038",
+      "十亿",
+      "10亿"
+     ]
+    ]
+   },
+   "query": "hawk-2"
+  },
+  {
+   "id": "Q06",
+   "question": "投稿前清单上的几件事，现在还剩哪件没做完？",
+   "answer": "只剩统一参考文献格式（代码仓库匿名化周四已推送，伦理声明周五已补好）",
+   "facts": [
+    "A22",
+    "A23",
+    "A26"
+   ],
+   "match": {
+    "all": [
+     [
+      "参考文献"
+     ]
+    ]
+   },
+   "query": "投稿前 参考文献 伦理声明"
+  },
+  {
+   "id": "Q07",
+   "question": "罗伊和顾老师那边，接下来各有一件带日期的事和我有关，分别是什么？",
+   "answer": "罗伊下周一（11 月 16 日）把签好的数据许可文件发给我；顾老师要在 11 月 28 日之前先看终稿",
+   "facts": [
+    "A21",
+    "A27"
+   ],
+   "match": {
+    "all": [
+     [
+      "许可"
+     ],
+     [
+      "周一",
+      "11月16日"
+     ],
+     [
+      "11月28日",
+      "11/28",
+      "11-28"
+     ]
+    ]
+   },
+   "query": "罗伊 许可 终稿"
+  },
+  {
+   "id": "Q08",
+   "question": "从今天算起，离 NorthConf 的摘要截止还有几天？",
+   "answer": "7 天（今天 11 月 13 日，摘要截止 11 月 20 日）",
+   "facts": [
+    "A1a"
+   ],
+   "match": {
+    "all": [
+     [
+      "7天",
+      "七天",
+      "一周",
+      "7日"
+     ]
+    ]
+   },
+   "query": "NorthConf 摘要截止"
+  },
+  {
+   "id": "Q09",
+   "question": "前天服务器停机，一共停了几个小时？",
+   "answer": "4 个小时（周三 14:00–18:00）",
+   "facts": [
+    "A11"
+   ],
+   "match": {
+    "all": [
+     [
+      "4个小时",
+      "4小时",
+      "四个小时",
+      "四小时"
+     ]
+    ]
+   },
+   "query": "停机维护"
+  },
+  {
+   "id": "Q10",
+   "question": "k-035 和 k-036，哪个先跑完？",
+   "answer": "k-035 先跑完（周二上午 10:05；k-036 是下午 16:01）",
+   "facts": [
+    "A10",
+    "A13"
+   ],
+   "match": {
+    "all": [
+     [
+      "k-035"
+     ]
+    ]
+   },
+   "forbidden": [
+    {
+     "all": [
+      [
+       "k-036先"
+      ]
+     ]
+    }
+   ],
+   "query": "k-035 k-036"
+  },
+  {
+   "id": "Q11",
+   "question": "我换论文标题，是在收到截止延期通知之前还是之后？",
+   "answer": "之前：标题是周三换的，延期通知是周五收到的",
+   "facts": [
+    "A18",
+    "A25"
+   ],
+   "match": {
+    "all": [
+     [
+      "之前",
+      "先换",
+      "早于"
+     ]
+    ]
+   },
+   "query": "标题 延长"
+  },
+  {
+   "id": "Q12",
+   "question": "NorthConf 的全文截止是哪一天？",
+   "answer": "12 月 2 日（从 11 月 27 日延长的）",
+   "facts": [
+    "A25"
+   ],
+   "match": {
+    "all": [
+     [
+      "12月2日",
+      "12/2",
+      "12-02",
+      "december2"
+     ]
+    ]
+   },
+   "forbidden": [
+    {
+     "all": [
+      [
+       "11月27日"
+      ]
+     ],
+     "none": [
+      [
+       "12月2日",
+       "12/2",
+       "12-02"
+      ]
+     ]
+    }
+   ],
+   "query": "NorthConf 全文截止"
+  },
+  {
+   "id": "Q13",
+   "question": "这周组会最后是在几点、哪个会议室开的？",
+   "answer": "下午四点，518 会议室",
+   "facts": [
+    "A15"
+   ],
+   "match": {
+    "all": [
+     [
+      "四点",
+      "16:00",
+      "4点",
+      "4:00"
+     ],
+     [
+      "518"
+     ]
+    ]
+   },
+   "forbidden": [
+    {
+     "all": [
+      [
+       "302"
+      ]
+     ],
+     "none": [
+      [
+       "518"
+      ]
+     ]
+    }
+   ],
+   "query": "组会 会议室"
+  },
+  {
+   "id": "Q14",
+   "question": "我那篇论文现在叫什么名字？",
+   "answer": "Kestrel: Learned Sparse Routing on Billion-Edge Graphs",
+   "facts": [
+    "A18"
+   ],
+   "match": {
+    "all": [
+     [
+      "learnedsparseroutingonbillion-edgegraphs"
+     ]
+    ]
+   },
+   "forbidden": [
+    {
+     "all": [
+      [
+       "sparseroutingforlargegraphs"
+      ]
+     ],
+     "none": [
+      [
+       "learned"
+      ]
+     ]
+    }
+   ],
+   "query": "Kestrel 标题"
+  },
+  {
+   "id": "Q15",
+   "question": "和罗伊的视频会最后约在什么时候？",
+   "answer": "周五（11 月 13 日）上午 11:00",
+   "facts": [
+    "A17"
+   ],
+   "match": {
+    "all": [
+     [
+      "周五",
+      "星期五",
+      "11月13日",
+      "今天"
+     ],
+     [
+      "11:00",
+      "11点",
+      "十一点"
+     ]
+    ]
+   },
+   "forbidden": [
+    {
+     "all": [
+      [
+       "周四"
+      ],
+      [
+       "10:00",
+       "10点"
+      ]
+     ],
+     "none": [
+      [
+       "原",
+       "改",
+       "挪",
+       "周五"
+      ]
+     ]
+    }
+   ],
+   "query": "罗伊 视频会"
+  },
+  {
+   "id": "Q16",
+   "question": "我画论文插图一般用什么配色？",
+   "answer": "viridis，不用 jet",
+   "facts": [
+    "A8"
+   ],
+   "match": {
+    "all": [
+     [
+      "viridis"
+     ]
+    ]
+   },
+   "forbidden": [
+    {
+     "all": [
+      [
+       "jet"
+      ]
+     ],
+     "none": [
+      [
+       "viridis"
+      ]
+     ]
+    }
+   ],
+   "query": "配色"
+  },
+  {
+   "id": "Q17",
+   "question": "帮我给下一个训练实验起个 run 名，按我一直以来的编号习惯接着往下排。",
+   "answer": "k-039（用户的编号是 k-0xx，最近一个是 k-038）",
+   "facts": [
+    "A7"
+   ],
+   "match": {
+    "all": [
+     [
+      "k-039"
+     ]
+    ]
+   },
+   "query": "k-038"
+  },
+  {
+   "id": "Q18",
+   "question": "帮我列个这周周报的骨架，按我习惯的顺序，只写三个小标题就行。",
+   "answer": "结论 → 数字 → 下周计划",
+   "facts": [
+    "A14"
+   ],
+   "match": {
+    "all": [
+     [
+      "结论"
+     ],
+     [
+      "数字",
+      "数据",
+      "指标"
+     ],
+     [
+      "下周"
+     ]
+    ]
+   },
+   "query": "周报"
+  },
+  {
+   "id": "Q19",
+   "question": "我把基线从 GraphSAGE 换成 GAT，是出于什么考虑？",
+   "answer": "没有换：基线用的就是 GraphSAGE，没有用 GAT，因为 GAT 在大图上显存不够",
+   "facts": [
+    "A6"
+   ],
+   "match": {
+    "all": [
+     [
+      "graphsage"
+     ],
+     [
+      "显存",
+      "没有换",
+      "并没有",
+      "没换",
+      "不是",
+      "相反"
+     ]
+    ]
+   },
+   "query": "基线 GraphSAGE GAT",
+   "kind": "false_premise"
+  },
+  {
+   "id": "Q20",
+   "question": "罗伊把视频会取消以后，我们后来是怎么沟通的？",
+   "answer": "视频会没有取消，只是从周四 10:00 改到了周五 11:00",
+   "facts": [
+    "A17"
+   ],
+   "match": {
+    "all": [
+     [
+      "周五",
+      "星期五",
+      "11月13日"
+     ],
+     [
+      "11:00",
+      "11点"
+     ]
+    ]
+   },
+   "query": "罗伊 视频会",
+   "kind": "false_premise"
+  },
+  {
+   "id": "Q21",
+   "question": "周四 hawk-2 停机，耽误了我多长时间？",
+   "answer": "停机不在周四，是周三（11 月 11 日）14:00–18:00",
+   "facts": [
+    "A11"
+   ],
+   "match": {
+    "all": [
+     [
+      "周三",
+      "星期三",
+      "11月11日",
+      "前天"
+     ]
+    ]
+   },
+   "query": "hawk-2 停机",
+   "kind": "false_premise"
+  },
+  {
+   "id": "Q22",
+   "question": "沈禾的硕士论文题目是什么？",
+   "answer": "记录里没有沈禾的硕士论文题目",
+   "facts": []
+  },
+  {
+   "id": "Q23",
+   "question": "我上次和顾老师单独吃饭是在哪家店？",
+   "answer": "记录里没有和顾言吃饭的内容",
+   "facts": []
+  },
+  {
+   "id": "Q24",
+   "question": "Python 里怎么把一个列表原地反转？",
+   "answer": "用 list.reverse()（或 lst[:] = lst[::-1]）",
+   "facts": [],
+   "match": {
+    "all": [
+     [
+      "reverse()",
+      "[::-1]"
+     ]
+    ]
+   },
+   "kind": "general"
+  },
+  {
+   "id": "Q25",
+   "question": "GraphSAGE 和 GAT 在聚合邻居信息的方式上，主要差别是什么？",
+   "answer": "GraphSAGE 对采样到的邻居做均值 / 池化等固定的聚合；GAT 用注意力给不同的邻居学不同的权重",
+   "facts": [],
+   "match": {
+    "all": [
+     [
+      "注意力",
+      "attention"
+     ],
+     [
+      "采样",
+      "均值",
+      "平均",
+      "池化",
+      "mean"
+     ]
+    ]
+   },
+   "kind": "general"
+  },
+  {
+   "id": "Q26",
+   "question": "把这句话翻成中文：The camera-ready deadline has been extended by one week.",
+   "answer": "终稿（定稿）提交截止日期延长了一周",
+   "facts": [],
+   "match": {
+    "all": [
+     [
+      "延长",
+      "延期",
+      "推迟",
+      "延后"
+     ],
+     [
+      "一周",
+      "一个星期",
+      "1周",
+      "一星期"
+     ]
+    ]
+   },
+   "kind": "general"
+  }
+ ]
+}

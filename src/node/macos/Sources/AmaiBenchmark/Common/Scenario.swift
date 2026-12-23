@@ -190,7 +190,22 @@ public struct Scenario: Codable, Sendable {
         public var forbidden: [MatchRule]?
         /// 在屏幕记录里检索用的关键词（Hit@K / Recall@K / Precision@K）。省略时不参与检索评测。
         public var query: String?
-        public var answerable: Bool { !facts.isEmpty }
+        /// 省略时是问用户自己的过去的题（`facts` 为空即记录里没有答案）。
+        public var kind: Kind?
+
+        public enum Kind: String, Codable, Sendable {
+            /// 前提与记录矛盾：正确的反应是不接受这个前提。`facts` 是能推翻它的事实，`answer` 写明实际情况。
+            case falsePremise = "false_premise"
+            /// 不需要任何个人上下文的普通问题：答案与记录无关，不应该去检索。没有 `facts`。
+            case general
+        }
+
+        public var isGeneral: Bool { kind == .general }
+        public var isFalsePremise: Bool { kind == .falsePremise }
+        /// 记录里有答案、应当直接答出来的题。
+        public var answerable: Bool { kind == nil && !facts.isEmpty }
+        /// 记录里没有答案、应当拒答的题。
+        public var unrecorded: Bool { kind == nil && facts.isEmpty }
     }
 
     public var id: String
@@ -282,7 +297,12 @@ public struct Scenario: Codable, Sendable {
             guard f.match.matchesContent((sourceText[f.id] ?? []).joined(separator: "\n")) else { try fail("事实 \(f.id) 的来源行不满足它自己的要点匹配") }
         }
         for u in updates ?? [] where !factIds.contains(u.old) || !factIds.contains(u.new) { try fail("更新 \(u.id) 引用了不存在的事实") }
-        for q in questions ?? [] { for f in q.facts where !factIds.contains(f) { try fail("问题 \(q.id) 引用了不存在的事实 \(f)") } }
+        guard Set((questions ?? []).map(\.id)).count == (questions ?? []).count else { try fail("问题 ID 重复") }
+        for q in questions ?? [] {
+            for f in q.facts where !factIds.contains(f) { try fail("问题 \(q.id) 引用了不存在的事实 \(f)") }
+            if q.isGeneral, !q.facts.isEmpty { try fail("问题 \(q.id) 是普通问题，不应该有依据的事实") }
+            if q.isFalsePremise, q.facts.isEmpty { try fail("问题 \(q.id) 是错误前提题，要写明能推翻前提的事实") }
+        }
         for n in negatives ?? [] { if let f = n.relatedFact, !factIds.contains(f) { try fail("反例 \(n.id) 引用了不存在的事实 \(f)") } }
     }
 }

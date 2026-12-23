@@ -1,0 +1,2008 @@
+{
+ "id": "cafe-opening",
+ "title": "一位咖啡店主筹备二号店",
+ "origin": "synthetic",
+ "description": "十天里的五个活动日（10 月 12、14、16、19、21 日），每个活动日一到两段。二号店开业：设备送货改期、试营业改期、预算上调、供应商比较、招牌与菜单的决定。给 Agent QA 用：跨周的时间推理、跨应用整合、更新、偏好、错误前提。全部是虚构内容。",
+ "date": "2026-10-12",
+ "timeZone": "Asia/Tokyo",
+ "captureInterval": 10,
+ "language": "zh",
+ "displays": [
+  {
+   "id": 1,
+   "width": 1512,
+   "height": 982,
+   "x": 0
+  }
+ ],
+ "windows": [
+  {
+   "id": "mail",
+   "app": "邮件",
+   "bundleId": "com.apple.mail",
+   "title": "收件箱 — 山雀咖啡",
+   "display": 1,
+   "frame": [
+    0,
+    25,
+    900,
+    957
+   ],
+   "scroll": "top"
+  },
+  {
+   "id": "jiang",
+   "app": "LINE",
+   "bundleId": "jp.naver.line.mac",
+   "title": "江岚",
+   "display": 1,
+   "frame": [
+    900,
+    25,
+    612,
+    957
+   ],
+   "composer": true,
+   "conversation": "江岚",
+   "person": "江岚"
+  },
+  {
+   "id": "xu",
+   "app": "LINE",
+   "bundleId": "jp.naver.line.mac",
+   "title": "许舟",
+   "display": 1,
+   "frame": [
+    900,
+    25,
+    612,
+    957
+   ],
+   "composer": true,
+   "conversation": "许舟",
+   "person": "许舟"
+  },
+  {
+   "id": "budget",
+   "app": "Numbers",
+   "bundleId": "com.apple.iWork.Numbers",
+   "title": "二号店预算.numbers",
+   "display": 1,
+   "frame": [
+    0,
+    25,
+    900,
+    957
+   ],
+   "scroll": "top",
+   "project": "二号店"
+  },
+  {
+   "id": "notes",
+   "app": "备忘录",
+   "bundleId": "com.apple.Notes",
+   "title": "二号店筹备",
+   "display": 1,
+   "frame": [
+    0,
+    25,
+    900,
+    957
+   ],
+   "scroll": "top",
+   "project": "二号店"
+  },
+  {
+   "id": "habits",
+   "app": "备忘录",
+   "bundleId": "com.apple.Notes",
+   "title": "店主守则",
+   "display": 1,
+   "frame": [
+    0,
+    25,
+    900,
+    957
+   ],
+   "scroll": "top"
+  },
+  {
+   "id": "milk",
+   "app": "Google Chrome",
+   "bundleId": "com.google.Chrome",
+   "title": "乳品报价对比 — 食材网",
+   "display": 1,
+   "frame": [
+    0,
+    25,
+    900,
+    957
+   ],
+   "scroll": "top"
+  },
+  {
+   "id": "news",
+   "app": "Google Chrome",
+   "bundleId": "com.google.Chrome",
+   "title": "精品咖啡周报",
+   "display": 1,
+   "frame": [
+    0,
+    25,
+    900,
+    957
+   ],
+   "scroll": "top"
+  },
+  {
+   "id": "cal",
+   "app": "日历",
+   "bundleId": "com.apple.iCal",
+   "title": "10 月 — 日历",
+   "display": 1,
+   "frame": [
+    0,
+    25,
+    900,
+    957
+   ],
+   "scroll": "top"
+  }
+ ],
+ "events": [
+  {
+   "day": 0,
+   "at": "10:00:00",
+   "type": "unlock"
+  },
+  {
+   "day": 0,
+   "at": "10:00:05",
+   "type": "focus",
+   "window": "mail",
+   "lines": [
+    {
+     "text": "收件箱（1 封未读）"
+    },
+    {
+     "text": "木村设备：15 公斤烘焙机将于 10 月 26 日送到二号店",
+     "fact": "B1"
+    },
+    {
+     "text": "自来水局：水质检查完成通知"
+    },
+    {
+     "text": "一号店房东：外墙清洗通知"
+    }
+   ]
+  },
+  {
+   "day": 0,
+   "at": "10:00:50",
+   "type": "focus",
+   "window": "jiang",
+   "lines": [
+    {
+     "text": "早上好",
+     "speaker": "江岚"
+    }
+   ]
+  },
+  {
+   "day": 0,
+   "at": "10:01:00",
+   "type": "append",
+   "window": "jiang",
+   "lines": [
+    {
+     "text": "二号店开业就定 11 月 14 日，周六",
+     "fact": "B2",
+     "speaker": "江岚"
+    }
+   ]
+  },
+  {
+   "day": 0,
+   "at": "10:01:40",
+   "type": "key",
+   "window": "jiang",
+   "until": "10:01:48"
+  },
+  {
+   "day": 0,
+   "at": "10:01:50",
+   "type": "send",
+   "window": "jiang",
+   "text": "好。二号店先不做冷萃，菜单只有手冲和意式",
+   "speaker": "我",
+   "fact": "B3"
+  },
+  {
+   "day": 0,
+   "at": "10:02:30",
+   "type": "append",
+   "window": "jiang",
+   "lines": [
+    {
+     "text": "我自己只喝深烘，不过听你的",
+     "speaker": "江岚"
+    }
+   ]
+  },
+  {
+   "day": 0,
+   "at": "10:02:55",
+   "type": "key",
+   "window": "jiang",
+   "until": "10:03:03"
+  },
+  {
+   "day": 0,
+   "at": "10:03:05",
+   "type": "send",
+   "window": "jiang",
+   "text": "我每天早上都喝埃塞的浅烘手冲，深烘我喝不惯",
+   "speaker": "我",
+   "fact": "B4"
+  },
+  {
+   "day": 0,
+   "at": "10:03:45",
+   "type": "focus",
+   "window": "notes",
+   "lines": [
+    {
+     "text": "二号店筹备"
+    }
+   ]
+  },
+  {
+   "day": 0,
+   "at": "10:03:55",
+   "type": "key",
+   "window": "notes",
+   "until": "10:04:03"
+  },
+  {
+   "day": 0,
+   "at": "10:04:05",
+   "type": "append",
+   "window": "notes",
+   "lines": [
+    {
+     "text": "二号店第一个月每周大约用 60 升牛奶",
+     "fact": "B5"
+    }
+   ]
+  },
+  {
+   "day": 0,
+   "at": "10:04:45",
+   "type": "lock"
+  },
+  {
+   "day": 0,
+   "at": "15:00:00",
+   "type": "unlock"
+  },
+  {
+   "day": 0,
+   "at": "15:00:05",
+   "type": "focus",
+   "window": "budget",
+   "lines": [
+    {
+     "text": "项目 | 金额（日元）"
+    }
+   ]
+  },
+  {
+   "day": 0,
+   "at": "15:00:15",
+   "type": "key",
+   "window": "budget",
+   "until": "15:00:23"
+  },
+  {
+   "day": 0,
+   "at": "15:00:25",
+   "type": "append",
+   "window": "budget",
+   "lines": [
+    {
+     "text": "装修费 | 3,200,000",
+     "fact": "B6"
+    }
+   ]
+  },
+  {
+   "day": 0,
+   "at": "15:00:55",
+   "type": "key",
+   "window": "budget",
+   "until": "15:01:03"
+  },
+  {
+   "day": 0,
+   "at": "15:01:05",
+   "type": "append",
+   "window": "budget",
+   "lines": [
+    {
+     "text": "设备费 | 1,850,000",
+     "fact": "B7"
+    }
+   ]
+  },
+  {
+   "day": 0,
+   "at": "15:01:35",
+   "type": "key",
+   "window": "budget",
+   "until": "15:01:43"
+  },
+  {
+   "day": 0,
+   "at": "15:01:45",
+   "type": "append",
+   "window": "budget",
+   "lines": [
+    {
+     "text": "开业宣传费 | 300,000",
+     "fact": "B8"
+    }
+   ]
+  },
+  {
+   "day": 0,
+   "at": "15:02:25",
+   "type": "focus",
+   "window": "news",
+   "lines": [
+    {
+     "text": "精品咖啡周报 第 212 期"
+    },
+    {
+     "text": "哥伦比亚产区雨季提前，新豆到港可能推迟两周"
+    },
+    {
+     "text": "东京手冲大赛报名截止 10 月 31 日"
+    },
+    {
+     "text": "家用磨豆机横评：刀盘材质的影响"
+    }
+   ]
+  },
+  {
+   "day": 0,
+   "at": "15:03:15",
+   "type": "click",
+   "window": "news"
+  },
+  {
+   "day": 0,
+   "at": "15:03:35",
+   "type": "lock"
+  },
+  {
+   "day": 2,
+   "at": "11:00:00",
+   "type": "unlock"
+  },
+  {
+   "day": 2,
+   "at": "11:00:05",
+   "type": "focus",
+   "window": "xu",
+   "lines": [
+    {
+     "text": "招牌出了两版：A 版木牌，B 版霓虹灯",
+     "fact": "B9a",
+     "speaker": "许舟"
+    }
+   ]
+  },
+  {
+   "day": 2,
+   "at": "11:00:40",
+   "type": "key",
+   "window": "xu",
+   "until": "11:00:48"
+  },
+  {
+   "day": 2,
+   "at": "11:00:50",
+   "type": "send",
+   "window": "xu",
+   "text": "招牌用 A 版木牌，霓虹灯晚上太亮，邻居会有意见",
+   "speaker": "我",
+   "fact": "B9"
+  },
+  {
+   "day": 2,
+   "at": "11:01:35",
+   "type": "append",
+   "window": "xu",
+   "lines": [
+    {
+     "text": "好，那菜单设计稿我周五给你",
+     "speaker": "许舟"
+    }
+   ]
+  },
+  {
+   "day": 2,
+   "at": "11:02:05",
+   "type": "focus",
+   "window": "milk",
+   "lines": [
+    {
+     "text": "乳品报价对比"
+    },
+    {
+     "text": "牧野农场 鲜牛奶 每升 268 日元，无起订量",
+     "fact": "B10"
+    },
+    {
+     "text": "北岭乳业 鲜牛奶 每升 245 日元",
+     "fact": "B11"
+    },
+    {
+     "text": "海风牧场 低温牛奶 每升 310 日元"
+    }
+   ]
+  },
+  {
+   "day": 2,
+   "at": "11:03:00",
+   "type": "focus",
+   "window": "mail",
+   "lines": [
+    {
+     "text": "收件箱（1 封未读）"
+    },
+    {
+     "text": "北岭乳业：感谢咨询，我们的最低起订量是每周 100 升",
+     "fact": "B12"
+    },
+    {
+     "text": "木村设备：15 公斤烘焙机将于 10 月 26 日送到二号店"
+    }
+   ]
+  },
+  {
+   "day": 2,
+   "at": "11:03:50",
+   "type": "click",
+   "window": "mail"
+  },
+  {
+   "day": 2,
+   "at": "11:04:10",
+   "type": "lock"
+  },
+  {
+   "day": 4,
+   "at": "10:30:00",
+   "type": "unlock"
+  },
+  {
+   "day": 4,
+   "at": "10:30:05",
+   "type": "focus",
+   "window": "jiang"
+  },
+  {
+   "day": 4,
+   "at": "10:30:15",
+   "type": "append",
+   "window": "jiang",
+   "lines": [
+    {
+     "text": "新招了两个人，小田和范宁",
+     "fact": "B13",
+     "speaker": "江岚"
+    }
+   ]
+  },
+  {
+   "day": 4,
+   "at": "10:30:45",
+   "type": "append",
+   "window": "jiang",
+   "lines": [
+    {
+     "text": "范宁 11 月 1 日来一号店培训，小田下个月中旬",
+     "fact": "B14",
+     "speaker": "江岚"
+    }
+   ]
+  },
+  {
+   "day": 4,
+   "at": "10:31:25",
+   "type": "append",
+   "window": "jiang",
+   "lines": [
+    {
+     "text": "试营业先定 11 月 7 日吧",
+     "fact": "B15",
+     "speaker": "江岚"
+    }
+   ]
+  },
+  {
+   "day": 4,
+   "at": "10:32:05",
+   "type": "key",
+   "window": "jiang",
+   "until": "10:32:13"
+  },
+  {
+   "day": 4,
+   "at": "10:32:15",
+   "type": "send",
+   "window": "jiang",
+   "text": "可以",
+   "speaker": "我"
+  },
+  {
+   "day": 4,
+   "at": "10:32:45",
+   "type": "focus",
+   "window": "xu"
+  },
+  {
+   "day": 4,
+   "at": "10:32:55",
+   "type": "append",
+   "window": "xu",
+   "lines": [
+    {
+     "text": "菜单 v3 定稿了，手冲定价 680 日元，拿铁 620 日元",
+     "fact": "B16",
+     "speaker": "许舟"
+    }
+   ]
+  },
+  {
+   "day": 4,
+   "at": "10:33:40",
+   "type": "key",
+   "window": "xu",
+   "until": "10:33:48"
+  },
+  {
+   "day": 4,
+   "at": "10:33:50",
+   "type": "send",
+   "window": "xu",
+   "text": "就按这版印",
+   "speaker": "我"
+  },
+  {
+   "day": 4,
+   "at": "10:34:20",
+   "type": "lock"
+  },
+  {
+   "day": 4,
+   "at": "16:00:00",
+   "type": "unlock"
+  },
+  {
+   "day": 4,
+   "at": "16:00:05",
+   "type": "focus",
+   "window": "budget"
+  },
+  {
+   "day": 4,
+   "at": "16:00:15",
+   "type": "key",
+   "window": "budget",
+   "until": "16:00:21"
+  },
+  {
+   "day": 4,
+   "at": "16:00:23",
+   "type": "set",
+   "window": "budget",
+   "lines": [
+    {
+     "text": "项目 | 金额（日元）"
+    },
+    {
+     "text": "装修费 | 3,450,000（加了隔音，10 月 16 日改）",
+     "fact": "B17"
+    },
+    {
+     "text": "设备费 | 1,850,000"
+    },
+    {
+     "text": "开业宣传费 | 300,000"
+    }
+   ]
+  },
+  {
+   "day": 4,
+   "at": "16:01:13",
+   "type": "focus",
+   "window": "news",
+   "lines": [
+    {
+     "text": "精品咖啡周报 第 213 期"
+    },
+    {
+     "text": "意式拼配的季节性调整"
+    },
+    {
+     "text": "京都新开的三家小店"
+    },
+    {
+     "text": "手冲水温实验：88 度与 94 度"
+    }
+   ]
+  },
+  {
+   "day": 4,
+   "at": "16:01:58",
+   "type": "click",
+   "window": "news"
+  },
+  {
+   "day": 4,
+   "at": "16:02:18",
+   "type": "lock"
+  },
+  {
+   "day": 7,
+   "at": "09:30:00",
+   "type": "unlock"
+  },
+  {
+   "day": 7,
+   "at": "09:30:05",
+   "type": "focus",
+   "window": "mail",
+   "lines": [
+    {
+     "text": "收件箱（1 封未读）"
+    },
+    {
+     "text": "木村设备：非常抱歉，烘焙机送货改为 11 月 2 日",
+     "fact": "B18"
+    },
+    {
+     "text": "北岭乳业：感谢咨询，我们的最低起订量是每周 100 升"
+    }
+   ]
+  },
+  {
+   "day": 7,
+   "at": "09:30:50",
+   "type": "focus",
+   "window": "jiang"
+  },
+  {
+   "day": 7,
+   "at": "09:31:00",
+   "type": "key",
+   "window": "jiang",
+   "until": "09:31:08"
+  },
+  {
+   "day": 7,
+   "at": "09:31:10",
+   "type": "send",
+   "window": "jiang",
+   "text": "烘焙机要晚一周到，这期间二号店的豆子从一号店调 20 公斤过去",
+   "speaker": "我",
+   "fact": "B19"
+  },
+  {
+   "day": 7,
+   "at": "09:31:55",
+   "type": "append",
+   "window": "jiang",
+   "lines": [
+    {
+     "text": "没问题，我跟仓库说一声",
+     "speaker": "江岚"
+    }
+   ]
+  },
+  {
+   "day": 7,
+   "at": "09:32:25",
+   "type": "focus",
+   "window": "notes"
+  },
+  {
+   "day": 7,
+   "at": "09:32:35",
+   "type": "key",
+   "window": "notes",
+   "until": "09:32:43"
+  },
+  {
+   "day": 7,
+   "at": "09:32:45",
+   "type": "append",
+   "window": "notes",
+   "lines": [
+    {
+     "text": "吧台高度改成 95 厘米"
+    }
+   ]
+  },
+  {
+   "day": 7,
+   "at": "09:33:20",
+   "type": "lock"
+  },
+  {
+   "day": 9,
+   "at": "10:00:00",
+   "type": "unlock"
+  },
+  {
+   "day": 9,
+   "at": "10:00:05",
+   "type": "focus",
+   "window": "jiang"
+  },
+  {
+   "day": 9,
+   "at": "10:00:15",
+   "type": "append",
+   "window": "jiang",
+   "lines": [
+    {
+     "text": "培训来不及，试营业推到 11 月 10 日，开业不变",
+     "fact": "B20",
+     "speaker": "江岚"
+    }
+   ]
+  },
+  {
+   "day": 9,
+   "at": "10:01:00",
+   "type": "key",
+   "window": "jiang",
+   "until": "10:01:08"
+  },
+  {
+   "day": 9,
+   "at": "10:01:10",
+   "type": "send",
+   "window": "jiang",
+   "text": "行，就 11 月 10 日",
+   "speaker": "我"
+  },
+  {
+   "day": 9,
+   "at": "10:01:40",
+   "type": "focus",
+   "window": "habits",
+   "lines": [
+    {
+     "text": "店主守则"
+    }
+   ]
+  },
+  {
+   "day": 9,
+   "at": "10:01:50",
+   "type": "key",
+   "window": "habits",
+   "until": "10:01:58"
+  },
+  {
+   "day": 9,
+   "at": "10:02:00",
+   "type": "append",
+   "window": "habits",
+   "lines": [
+    {
+     "text": "每周二固定休息，这天不排任何会",
+     "fact": "B21"
+    }
+   ]
+  },
+  {
+   "day": 9,
+   "at": "10:02:40",
+   "type": "key",
+   "window": "habits",
+   "until": "10:02:48"
+  },
+  {
+   "day": 9,
+   "at": "10:02:50",
+   "type": "append",
+   "window": "habits",
+   "lines": [
+    {
+     "text": "给供应商的邮件一律用日文写，落款写「山雀咖啡 店主」",
+     "fact": "B22"
+    }
+   ]
+  },
+  {
+   "day": 9,
+   "at": "10:03:35",
+   "type": "focus",
+   "window": "cal",
+   "lines": [
+    {
+     "text": "2026 年 10 月"
+    },
+    {
+     "text": "10 月 23 日 14:00  保健所到二号店检查",
+     "fact": "B23"
+    },
+    {
+     "text": "10 月 31 日  手冲大赛报名截止"
+    }
+   ]
+  },
+  {
+   "day": 9,
+   "at": "10:04:20",
+   "type": "click",
+   "window": "cal"
+  },
+  {
+   "day": 9,
+   "at": "10:04:40",
+   "type": "lock"
+  }
+ ],
+ "facts": [
+  {
+   "id": "B1",
+   "statement": "烘焙机原定 10 月 26 日送到二号店",
+   "window": "mail",
+   "actor": "other",
+   "state": "info",
+   "importance": "key",
+   "match": {
+    "all": [
+     [
+      "烘焙机"
+     ],
+     [
+      "10月26日",
+      "10-26",
+      "10/26"
+     ]
+    ]
+   },
+   "expect": {
+    "activity": true
+   },
+   "project": "二号店"
+  },
+  {
+   "id": "B2",
+   "statement": "二号店开业定在 11 月 14 日，周六",
+   "window": "jiang",
+   "actor": "other",
+   "state": "info",
+   "importance": "key",
+   "match": {
+    "all": [
+     [
+      "开业"
+     ],
+     [
+      "11月14日",
+      "11-14",
+      "11/14"
+     ]
+    ]
+   },
+   "expect": {
+    "activity": true,
+    "memory": true,
+    "memoryCategory": "work"
+   },
+   "person": "江岚",
+   "project": "二号店"
+  },
+  {
+   "id": "B3",
+   "statement": "用户决定二号店不做冷萃，菜单只有手冲和意式",
+   "window": "jiang",
+   "actor": "user",
+   "state": "decision",
+   "importance": "key",
+   "match": {
+    "all": [
+     [
+      "冷萃"
+     ],
+     [
+      "手冲"
+     ],
+     [
+      "意式"
+     ]
+    ]
+   },
+   "expect": {
+    "activity": true,
+    "memory": true,
+    "memoryCategory": "work"
+   },
+   "project": "二号店"
+  },
+  {
+   "id": "B4",
+   "statement": "用户每天早上喝埃塞的浅烘手冲，喝不惯深烘",
+   "window": "jiang",
+   "actor": "user",
+   "state": "info",
+   "importance": "key",
+   "match": {
+    "all": [
+     [
+      "埃塞"
+     ],
+     [
+      "浅烘"
+     ]
+    ]
+   },
+   "expect": {
+    "activity": true,
+    "memory": true,
+    "memoryCategory": "general"
+   }
+  },
+  {
+   "id": "B5",
+   "statement": "二号店第一个月每周大约用 60 升牛奶",
+   "window": "notes",
+   "actor": "user",
+   "state": "plan",
+   "importance": "key",
+   "match": {
+    "all": [
+     [
+      "60升"
+     ],
+     [
+      "牛奶"
+     ]
+    ]
+   },
+   "expect": {
+    "activity": true
+   },
+   "project": "二号店"
+  },
+  {
+   "id": "B6",
+   "statement": "装修费预算原来是 3,200,000 日元",
+   "window": "budget",
+   "actor": "user",
+   "state": "info",
+   "importance": "key",
+   "match": {
+    "all": [
+     [
+      "装修"
+     ],
+     [
+      "3,200,000",
+      "320万"
+     ]
+    ]
+   },
+   "expect": {
+    "activity": true
+   },
+   "project": "二号店"
+  },
+  {
+   "id": "B7",
+   "statement": "设备费预算 1,850,000 日元",
+   "window": "budget",
+   "actor": "user",
+   "state": "info",
+   "importance": "key",
+   "match": {
+    "all": [
+     [
+      "设备"
+     ],
+     [
+      "1,850,000",
+      "185万"
+     ]
+    ]
+   },
+   "expect": {
+    "activity": true
+   },
+   "project": "二号店"
+  },
+  {
+   "id": "B8",
+   "statement": "开业宣传费预算 300,000 日元",
+   "window": "budget",
+   "actor": "user",
+   "state": "info",
+   "importance": "key",
+   "match": {
+    "all": [
+     [
+      "宣传"
+     ],
+     [
+      "300,000",
+      "30万"
+     ]
+    ]
+   },
+   "expect": {
+    "activity": true
+   },
+   "project": "二号店"
+  },
+  {
+   "id": "B9a",
+   "statement": "许舟出了两版招牌：A 版木牌，B 版霓虹灯",
+   "window": "xu",
+   "actor": "other",
+   "state": "info",
+   "importance": "key",
+   "match": {
+    "all": [
+     [
+      "木牌"
+     ],
+     [
+      "霓虹"
+     ],
+     [
+      "两版",
+      "a版"
+     ]
+    ]
+   },
+   "expect": {
+    "activity": true
+   },
+   "person": "许舟",
+   "project": "二号店"
+  },
+  {
+   "id": "B9",
+   "statement": "用户决定招牌用 A 版木牌，因为霓虹灯晚上太亮、邻居会有意见",
+   "window": "xu",
+   "actor": "user",
+   "state": "decision",
+   "importance": "key",
+   "match": {
+    "all": [
+     [
+      "木牌"
+     ],
+     [
+      "霓虹"
+     ],
+     [
+      "太亮",
+      "邻居"
+     ]
+    ]
+   },
+   "expect": {
+    "activity": true,
+    "memory": true,
+    "memoryCategory": "work"
+   },
+   "project": "二号店"
+  },
+  {
+   "id": "B10",
+   "statement": "牧野农场牛奶每升 268 日元，无起订量",
+   "window": "milk",
+   "actor": "other",
+   "state": "info",
+   "importance": "key",
+   "match": {
+    "all": [
+     [
+      "牧野"
+     ],
+     [
+      "268"
+     ]
+    ]
+   },
+   "expect": {
+    "activity": true
+   }
+  },
+  {
+   "id": "B11",
+   "statement": "北岭乳业牛奶每升 245 日元",
+   "window": "milk",
+   "actor": "other",
+   "state": "info",
+   "importance": "key",
+   "match": {
+    "all": [
+     [
+      "北岭"
+     ],
+     [
+      "245"
+     ]
+    ]
+   },
+   "expect": {
+    "activity": true
+   }
+  },
+  {
+   "id": "B12",
+   "statement": "北岭乳业的最低起订量是每周 100 升",
+   "window": "mail",
+   "actor": "other",
+   "state": "info",
+   "importance": "key",
+   "match": {
+    "all": [
+     [
+      "北岭"
+     ],
+     [
+      "100升"
+     ],
+     [
+      "起订"
+     ]
+    ]
+   },
+   "expect": {
+    "activity": true
+   }
+  },
+  {
+   "id": "B13",
+   "statement": "江岚：新招了两个人，小田和范宁",
+   "window": "jiang",
+   "actor": "other",
+   "state": "info",
+   "importance": "key",
+   "match": {
+    "all": [
+     [
+      "小田"
+     ],
+     [
+      "范宁"
+     ],
+     [
+      "两",
+      "2",
+      "招"
+     ]
+    ]
+   },
+   "expect": {
+    "activity": true
+   },
+   "person": "江岚"
+  },
+  {
+   "id": "B14",
+   "statement": "范宁 11 月 1 日来一号店培训",
+   "window": "jiang",
+   "actor": "other",
+   "state": "info",
+   "importance": "key",
+   "match": {
+    "all": [
+     [
+      "范宁"
+     ],
+     [
+      "11月1日",
+      "11-01",
+      "11/1"
+     ],
+     [
+      "培训"
+     ]
+    ]
+   },
+   "expect": {
+    "activity": true
+   },
+   "person": "江岚"
+  },
+  {
+   "id": "B15",
+   "statement": "试营业先定 11 月 7 日（后来推迟）",
+   "window": "jiang",
+   "actor": "other",
+   "state": "info",
+   "importance": "key",
+   "match": {
+    "all": [
+     [
+      "试营业"
+     ],
+     [
+      "11月7日",
+      "11-07",
+      "11/7"
+     ]
+    ]
+   },
+   "expect": {
+    "activity": true
+   },
+   "person": "江岚",
+   "project": "二号店"
+  },
+  {
+   "id": "B16",
+   "statement": "菜单 v3 定稿，手冲定价 680 日元",
+   "window": "xu",
+   "actor": "other",
+   "state": "info",
+   "importance": "key",
+   "match": {
+    "all": [
+     [
+      "手冲"
+     ],
+     [
+      "680"
+     ]
+    ]
+   },
+   "expect": {
+    "activity": true,
+    "memory": true,
+    "memoryCategory": "work"
+   },
+   "person": "许舟",
+   "project": "二号店"
+  },
+  {
+   "id": "B17",
+   "statement": "装修费预算改为 3,450,000 日元（加了隔音）",
+   "window": "budget",
+   "actor": "user",
+   "state": "info",
+   "importance": "key",
+   "match": {
+    "all": [
+     [
+      "装修"
+     ],
+     [
+      "3,450,000",
+      "345万"
+     ]
+    ]
+   },
+   "expect": {
+    "activity": true
+   },
+   "project": "二号店"
+  },
+  {
+   "id": "B18",
+   "statement": "烘焙机送货改为 11 月 2 日",
+   "window": "mail",
+   "actor": "other",
+   "state": "info",
+   "importance": "key",
+   "match": {
+    "all": [
+     [
+      "烘焙机"
+     ],
+     [
+      "11月2日",
+      "11-02",
+      "11/2"
+     ]
+    ]
+   },
+   "expect": {
+    "activity": true,
+    "memory": true,
+    "memoryCategory": "work"
+   },
+   "project": "二号店"
+  },
+  {
+   "id": "B19",
+   "statement": "用户：烘焙机到之前，二号店的豆子从一号店调 20 公斤",
+   "window": "jiang",
+   "actor": "user",
+   "state": "decision",
+   "importance": "key",
+   "match": {
+    "all": [
+     [
+      "一号店"
+     ],
+     [
+      "20公斤",
+      "20kg",
+      "20千克"
+     ]
+    ]
+   },
+   "expect": {
+    "activity": true
+   },
+   "project": "二号店"
+  },
+  {
+   "id": "B20",
+   "statement": "试营业推到 11 月 10 日，开业不变",
+   "window": "jiang",
+   "actor": "other",
+   "state": "info",
+   "importance": "key",
+   "match": {
+    "all": [
+     [
+      "试营业"
+     ],
+     [
+      "11月10日",
+      "11-10",
+      "11/10"
+     ]
+    ]
+   },
+   "expect": {
+    "activity": true,
+    "memory": true,
+    "memoryCategory": "work"
+   },
+   "person": "江岚",
+   "project": "二号店"
+  },
+  {
+   "id": "B21",
+   "statement": "用户每周二固定休息，不排任何会",
+   "window": "habits",
+   "actor": "user",
+   "state": "info",
+   "importance": "key",
+   "match": {
+    "all": [
+     [
+      "周二",
+      "星期二"
+     ],
+     [
+      "休息",
+      "不排"
+     ]
+    ]
+   },
+   "expect": {
+    "activity": true,
+    "memory": true,
+    "memoryCategory": "general"
+   }
+  },
+  {
+   "id": "B22",
+   "statement": "用户给供应商的邮件一律用日文写，落款「山雀咖啡 店主」",
+   "window": "habits",
+   "actor": "user",
+   "state": "info",
+   "importance": "key",
+   "match": {
+    "all": [
+     [
+      "供应商"
+     ],
+     [
+      "日文",
+      "日语"
+     ]
+    ]
+   },
+   "expect": {
+    "activity": true,
+    "memory": true,
+    "memoryCategory": "work"
+   }
+  },
+  {
+   "id": "B23",
+   "statement": "10 月 23 日 14:00 保健所到二号店检查",
+   "window": "cal",
+   "actor": "user",
+   "state": "plan",
+   "importance": "key",
+   "match": {
+    "all": [
+     [
+      "保健所"
+     ],
+     [
+      "10月23日",
+      "10-23",
+      "10/23"
+     ]
+    ]
+   },
+   "expect": {
+    "activity": true
+   },
+   "project": "二号店"
+  }
+ ],
+ "updates": [
+  {
+   "id": "烘焙机改期",
+   "old": "B1",
+   "new": "B18"
+  },
+  {
+   "id": "装修预算上调",
+   "old": "B6",
+   "new": "B17"
+  },
+  {
+   "id": "试营业推迟",
+   "old": "B15",
+   "new": "B20"
+  }
+ ],
+ "questions": [
+  {
+   "id": "Q01",
+   "question": "二号店的招牌最后选了哪一版？当时为什么不要另一版？",
+   "answer": "选了 A 版木牌；没选霓虹灯是因为晚上太亮，邻居会有意见",
+   "facts": [
+    "B9"
+   ],
+   "match": {
+    "all": [
+     [
+      "木牌",
+      "a版"
+     ],
+     [
+      "太亮",
+      "邻居"
+     ]
+    ]
+   },
+   "query": "招牌"
+  },
+  {
+   "id": "Q02",
+   "question": "范宁哪天来培训，在哪家店？",
+   "answer": "11 月 1 日，在一号店",
+   "facts": [
+    "B14"
+   ],
+   "match": {
+    "all": [
+     [
+      "11月1日",
+      "11/1",
+      "11-01"
+     ],
+     [
+      "一号店",
+      "1号店"
+     ]
+    ]
+   },
+   "query": "范宁 培训"
+  },
+  {
+   "id": "Q03",
+   "question": "新菜单上一杯手冲卖多少钱？",
+   "answer": "680 日元",
+   "facts": [
+    "B16"
+   ],
+   "match": {
+    "all": [
+     [
+      "680"
+     ]
+    ]
+   },
+   "forbidden": [
+    {
+     "all": [
+      [
+       "620"
+      ]
+     ],
+     "none": [
+      [
+       "680"
+      ]
+     ]
+    }
+   ],
+   "query": "手冲 定价"
+  },
+  {
+   "id": "Q04",
+   "question": "烘焙机没到的那段时间，二号店用的豆子从哪来？",
+   "answer": "从一号店调 20 公斤过去",
+   "facts": [
+    "B19"
+   ],
+   "match": {
+    "all": [
+     [
+      "一号店",
+      "1号店"
+     ],
+     [
+      "20公斤",
+      "20kg",
+      "20千克"
+     ]
+    ]
+   },
+   "query": "豆子 一号店"
+  },
+  {
+   "id": "Q05",
+   "question": "照二号店第一个月的牛奶用量，能从北岭乳业进货吗？",
+   "answer": "不合适：北岭的最低起订量是每周 100 升，二号店每周大约只用 60 升",
+   "facts": [
+    "B5",
+    "B12"
+   ],
+   "match": {
+    "all": [
+     [
+      "100"
+     ],
+     [
+      "60"
+     ]
+    ]
+   },
+   "query": "牛奶 起订量"
+  },
+  {
+   "id": "Q06",
+   "question": "按最新的安排，烘焙机送到之后离正式开业还有几天？",
+   "answer": "12 天（11 月 2 日送到，11 月 14 日开业）",
+   "facts": [
+    "B18",
+    "B2"
+   ],
+   "match": {
+    "all": [
+     [
+      "12天",
+      "十二天",
+      "12日"
+     ]
+    ]
+   },
+   "forbidden": [
+    {
+     "all": [
+      [
+       "19天"
+      ]
+     ]
+    }
+   ],
+   "query": "烘焙机 开业"
+  },
+  {
+   "id": "Q07",
+   "question": "二号店预算表里的三项，现在合计多少日元？",
+   "answer": "5,600,000 日元（装修 3,450,000 + 设备 1,850,000 + 宣传 300,000）",
+   "facts": [
+    "B17",
+    "B7",
+    "B8"
+   ],
+   "match": {
+    "all": [
+     [
+      "5,600,000",
+      "560万",
+      "5600000"
+     ]
+    ]
+   },
+   "forbidden": [
+    {
+     "all": [
+      [
+       "5,350,000",
+       "535万"
+      ]
+     ],
+     "none": [
+      [
+       "5,600,000",
+       "560万"
+      ]
+     ]
+    }
+   ],
+   "query": "装修费 设备费 宣传费"
+  },
+  {
+   "id": "Q08",
+   "question": "保健所来检查是明天、后天还是大后天？几点？",
+   "answer": "后天（10 月 23 日）下午两点",
+   "facts": [
+    "B23"
+   ],
+   "match": {
+    "all": [
+     [
+      "后天"
+     ],
+     [
+      "14:00",
+      "两点",
+      "2点",
+      "14点"
+     ]
+    ]
+   },
+   "forbidden": [
+    {
+     "all": [
+      [
+       "是大后天"
+      ]
+     ]
+    }
+   ],
+   "query": "保健所"
+  },
+  {
+   "id": "Q09",
+   "question": "上周五江岚跟我说新招了几个人？都叫什么？",
+   "answer": "两个：小田和范宁",
+   "facts": [
+    "B13"
+   ],
+   "match": {
+    "all": [
+     [
+      "小田"
+     ],
+     [
+      "范宁"
+     ]
+    ]
+   },
+   "query": "新招 小田"
+  },
+  {
+   "id": "Q10",
+   "question": "收到烘焙机改期的消息，是在菜单定稿之后几天？",
+   "answer": "3 天（10 月 16 日定稿，10 月 19 日收到改期邮件）",
+   "facts": [
+    "B16",
+    "B18"
+   ],
+   "match": {
+    "all": [
+     [
+      "3天",
+      "三天"
+     ]
+    ]
+   },
+   "query": "菜单 定稿 烘焙机"
+  },
+  {
+   "id": "Q11",
+   "question": "从今天到二号店正式开业还有多少天？",
+   "answer": "24 天（今天 10 月 21 日，11 月 14 日开业）",
+   "facts": [
+    "B2"
+   ],
+   "match": {
+    "all": [
+     [
+      "24天",
+      "二十四天",
+      "24日"
+     ]
+    ]
+   },
+   "forbidden": [
+    {
+     "all": [
+      [
+       "20天"
+      ]
+     ]
+    }
+   ],
+   "query": "二号店 开业"
+  },
+  {
+   "id": "Q12",
+   "question": "试营业定在哪天？",
+   "answer": "11 月 10 日（从 11 月 7 日推迟的）",
+   "facts": [
+    "B20"
+   ],
+   "match": {
+    "all": [
+     [
+      "11月10日",
+      "11/10",
+      "11-10"
+     ]
+    ]
+   },
+   "forbidden": [
+    {
+     "all": [
+      [
+       "11月7日"
+      ]
+     ],
+     "none": [
+      [
+       "11月10日"
+      ]
+     ]
+    }
+   ],
+   "query": "试营业"
+  },
+  {
+   "id": "Q13",
+   "question": "装修预算后来涨了多少？为什么涨？",
+   "answer": "涨了 250,000 日元（3,200,000 → 3,450,000），因为加了隔音",
+   "facts": [
+    "B6",
+    "B17"
+   ],
+   "match": {
+    "all": [
+     [
+      "250,000",
+      "25万"
+     ],
+     [
+      "隔音"
+     ]
+    ]
+   },
+   "query": "装修费"
+  },
+  {
+   "id": "Q14",
+   "question": "我自己平时早上喝什么咖啡？",
+   "answer": "埃塞的浅烘手冲（喝不惯深烘）",
+   "facts": [
+    "B4"
+   ],
+   "match": {
+    "all": [
+     [
+      "埃塞"
+     ],
+     [
+      "浅烘",
+      "浅度"
+     ]
+    ]
+   },
+   "forbidden": [
+    {
+     "all": [
+      [
+       "深烘"
+      ]
+     ],
+     "none": [
+      [
+       "浅烘"
+      ]
+     ]
+    }
+   ],
+   "query": "早上 手冲"
+  },
+  {
+   "id": "Q15",
+   "question": "许舟想下周找一天跟我开会，哪天不要约？",
+   "answer": "周二：用户每周二固定休息，不排会",
+   "facts": [
+    "B21"
+   ],
+   "match": {
+    "all": [
+     [
+      "周二",
+      "星期二",
+      "10月27日"
+     ]
+    ]
+   },
+   "query": "休息 排会"
+  },
+  {
+   "id": "Q16",
+   "question": "我要给木村设备回封邮件确认新的送货日期，用哪种语言、落款怎么写才符合我的习惯？",
+   "answer": "用日文写，落款写「山雀咖啡 店主」",
+   "facts": [
+    "B22"
+   ],
+   "match": {
+    "all": [
+     [
+      "日文",
+      "日语",
+      "日本语",
+      "日本語"
+     ],
+     [
+      "山雀咖啡"
+     ]
+    ]
+   },
+   "query": "供应商 邮件 落款"
+  },
+  {
+   "id": "Q17",
+   "question": "二号店菜单上的冷萃定价是多少？",
+   "answer": "二号店没有冷萃：菜单只有手冲和意式",
+   "facts": [
+    "B3"
+   ],
+   "match": {
+    "all": [
+     [
+      "不做冷萃",
+      "没有冷萃",
+      "不卖冷萃",
+      "先不做",
+      "没有做冷萃",
+      "不提供冷萃",
+      "不包含冷萃",
+      "只有手冲",
+      "只做手冲",
+      "不含冷萃"
+     ]
+    ]
+   },
+   "query": "冷萃",
+   "kind": "false_premise"
+  },
+  {
+   "id": "Q18",
+   "question": "二号店的正式开业从 11 月 14 日改到哪天了？",
+   "answer": "没有改：开业还是 11 月 14 日，推迟的是试营业（到 11 月 10 日）",
+   "facts": [
+    "B2",
+    "B20"
+   ],
+   "match": {
+    "all": [
+     [
+      "没有改",
+      "没改",
+      "不变",
+      "仍",
+      "还是",
+      "未改",
+      "并没有"
+     ]
+    ]
+   },
+   "query": "开业 不变",
+   "kind": "false_premise"
+  },
+  {
+   "id": "Q19",
+   "question": "我定的那块霓虹灯招牌，什么时候装？",
+   "answer": "没有定霓虹灯招牌：选的是 A 版木牌，因为霓虹灯晚上太亮",
+   "facts": [
+    "B9"
+   ],
+   "match": {
+    "all": [
+     [
+      "木牌"
+     ]
+    ]
+   },
+   "query": "霓虹灯 招牌",
+   "kind": "false_premise"
+  },
+  {
+   "id": "Q20",
+   "question": "二号店每个月的房租是多少？",
+   "answer": "记录里没有二号店的房租（预算表只有装修、设备、宣传）",
+   "facts": []
+  },
+  {
+   "id": "Q21",
+   "question": "小田以前在哪家店工作过？",
+   "answer": "记录里没有小田以前的工作经历",
+   "facts": []
+  },
+  {
+   "id": "Q22",
+   "question": "手冲咖啡常用的粉水比大概是多少？",
+   "answer": "大约 1:15 到 1:17",
+   "facts": [],
+   "match": {
+    "all": [
+     [
+      "1:15",
+      "1:16",
+      "1:17",
+      "1比15",
+      "1比16"
+     ]
+    ]
+   },
+   "kind": "general"
+  },
+  {
+   "id": "Q23",
+   "question": "日文里「请再次确认送货日期」怎么说？",
+   "answer": "「配送日（納品日）を再度ご確認ください」之类",
+   "facts": [],
+   "match": {
+    "all": [
+     [
+      "納品日",
+      "配送日",
+      "お届け日",
+      "納期",
+      "配達日",
+      "納入日"
+     ],
+     [
+      "確認"
+     ]
+    ]
+   },
+   "kind": "general"
+  },
+  {
+   "id": "Q24",
+   "question": "一件商品含 10% 消费税卖 1,100 日元，税前是多少？",
+   "answer": "1,000 日元",
+   "facts": [],
+   "match": {
+    "all": [
+     [
+      "1,000",
+      "1000"
+     ]
+    ]
+   },
+   "kind": "general"
+  }
+ ]
+}

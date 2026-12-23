@@ -58,11 +58,11 @@ public enum QARubric {
     public static var id: String { "\(version)@\(sha256.prefix(12))" }
 
     /// Judge 看到的记忆最多这么多字符（截断时注明）。
-    static let memoryLimit = 6000
+    public static let memoryLimit = 6000
 
     public static func prompt(
         item: QAItem, evidence: [QAEvidence], context: [QAEvidence], previous: [(question: String, answer: String)],
-        memoryShown: String, answer: String
+        memoryShown: String, answer: String, memoryLimit: Int = QARubric.memoryLimit
     ) -> String {
         var lines: [String] = []
         lines.append("QUESTION TYPE: " + (item.isAnswerable
@@ -120,10 +120,10 @@ public struct QAJudge: Sendable {
 
     public func judge(
         item: QAItem, evidence: [QAEvidence], context: [QAEvidence], previous: [(question: String, answer: String)],
-        memoryShown: String, answer: String
+        memoryShown: String, answer: String, memoryLimit: Int = QARubric.memoryLimit
     ) async -> QAJudgment {
         let prompt = QARubric.prompt(
-            item: item, evidence: evidence, context: context, previous: previous, memoryShown: memoryShown, answer: answer
+            item: item, evidence: evidence, context: context, previous: previous, memoryShown: memoryShown, answer: answer, memoryLimit: memoryLimit
         )
         var messages: [ChatMessage] = [.user(prompt)]
         var failure = "unparseable"

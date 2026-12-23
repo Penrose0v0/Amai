@@ -229,7 +229,7 @@ struct SUTInterfaceTests {
         }
         // 76 个（2026-12-15）+ 外部 Agent 问答的 15 个（2026-12-22，docs/benchmark.md §7.8）。
         #expect(MetricCatalog.all.count == 76 + MetricCatalog.specs(for: .agentQA).count)
-        #expect(MetricCatalog.specs(for: .agentQA).count == 15)
+        #expect(MetricCatalog.specs(for: .agentQA).count == 23)
         #expect(Self.value(ctx, MetricCatalog.memoryPeak, "阶段=bridge+store")?.conditions == "进程 phys_footprint，每 100 ms 采样")
         #expect(Self.value(ctx, MetricCatalog.cpuSeconds, "阶段=bridge+store")?.conditions == "每小时屏幕活动；评测机器上测得")
     }

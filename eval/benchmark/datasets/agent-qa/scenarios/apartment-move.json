@@ -1,0 +1,1879 @@
+{
+ "id": "apartment-move",
+ "title": "A freelance designer moving apartments (English)",
+ "origin": "synthetic",
+ "description": "Five weekdays, one or two sessions a day, in English. A move-in date that slips, movers to rebook, a client deadline that is extended, a flight, and a fiber appointment that no longer fits. For Agent QA: cross-app integration, date arithmetic, updates, preferences, false premises. Everything is fictional.",
+ "date": "2026-11-16",
+ "timeZone": "Asia/Tokyo",
+ "captureInterval": 10,
+ "language": "en",
+ "displays": [
+  {
+   "id": 1,
+   "width": 1512,
+   "height": 982,
+   "x": 0
+  }
+ ],
+ "windows": [
+  {
+   "id": "mail",
+   "app": "Mail",
+   "bundleId": "com.apple.mail",
+   "title": "Inbox — Personal",
+   "display": 1,
+   "frame": [
+    0,
+    25,
+    900,
+    957
+   ],
+   "scroll": "top"
+  },
+  {
+   "id": "dana",
+   "app": "Messages",
+   "bundleId": "com.apple.MobileSMS",
+   "title": "Dana",
+   "display": 1,
+   "frame": [
+    900,
+    25,
+    612,
+    957
+   ],
+   "composer": true,
+   "conversation": "Dana",
+   "person": "Dana"
+  },
+  {
+   "id": "theo",
+   "app": "Messages",
+   "bundleId": "com.apple.MobileSMS",
+   "title": "Theo",
+   "display": 1,
+   "frame": [
+    900,
+    25,
+    612,
+    957
+   ],
+   "composer": true,
+   "conversation": "Theo",
+   "person": "Theo"
+  },
+  {
+   "id": "lark",
+   "app": "Slack",
+   "bundleId": "com.tinyspeck.slackmacgap",
+   "title": "#larkspur-app — Larkspur",
+   "display": 1,
+   "frame": [
+    900,
+    25,
+    612,
+    957
+   ],
+   "composer": true,
+   "conversation": "#larkspur-app",
+   "project": "Larkspur"
+  },
+  {
+   "id": "notes",
+   "app": "Notes",
+   "bundleId": "com.apple.Notes",
+   "title": "Moving",
+   "display": 1,
+   "frame": [
+    0,
+    25,
+    900,
+    957
+   ],
+   "scroll": "top"
+  },
+  {
+   "id": "food",
+   "app": "Notes",
+   "bundleId": "com.apple.Notes",
+   "title": "Kitchen",
+   "display": 1,
+   "frame": [
+    0,
+    25,
+    900,
+    957
+   ],
+   "scroll": "top"
+  },
+  {
+   "id": "fly",
+   "app": "Safari",
+   "bundleId": "com.apple.Safari",
+   "title": "Your booking — SkyNorth Air",
+   "display": 1,
+   "frame": [
+    0,
+    25,
+    900,
+    957
+   ],
+   "scroll": "top"
+  },
+  {
+   "id": "blog",
+   "app": "Safari",
+   "bundleId": "com.apple.Safari",
+   "title": "Empty states that help — Interface Weekly",
+   "display": 1,
+   "frame": [
+    0,
+    25,
+    900,
+    957
+   ],
+   "scroll": "top"
+  },
+  {
+   "id": "figma",
+   "app": "Figma",
+   "bundleId": "com.figma.Desktop",
+   "title": "Larkspur — Onboarding redesign",
+   "display": 1,
+   "frame": [
+    0,
+    25,
+    900,
+    957
+   ],
+   "scroll": "top",
+   "project": "Larkspur"
+  },
+  {
+   "id": "cal",
+   "app": "Calendar",
+   "bundleId": "com.apple.iCal",
+   "title": "November — Calendar",
+   "display": 1,
+   "frame": [
+    0,
+    25,
+    900,
+    957
+   ],
+   "scroll": "top"
+  }
+ ],
+ "events": [
+  {
+   "day": 0,
+   "at": "09:30:00",
+   "type": "unlock"
+  },
+  {
+   "day": 0,
+   "at": "09:30:05",
+   "type": "focus",
+   "window": "mail",
+   "lines": [
+    {
+     "text": "Inbox (1 unread)"
+    },
+    {
+     "text": "Mr. Ito, Hillside Lettings: your move-in date at Maple Court 304 is December 1",
+     "fact": "C1"
+    },
+    {
+     "text": "City Library: two books are due soon"
+    },
+    {
+     "text": "Bike shop: your repair is ready"
+    }
+   ]
+  },
+  {
+   "day": 0,
+   "at": "09:30:50",
+   "type": "focus",
+   "window": "lark",
+   "lines": [
+    {
+     "text": "Morning! Quick planning notes for the week",
+     "speaker": "Priya"
+    }
+   ]
+  },
+  {
+   "day": 0,
+   "at": "09:31:05",
+   "type": "append",
+   "window": "lark",
+   "lines": [
+    {
+     "text": "The onboarding redesign is due November 25",
+     "fact": "C2",
+     "speaker": "Priya"
+    }
+   ]
+  },
+  {
+   "day": 0,
+   "at": "09:31:45",
+   "type": "key",
+   "window": "lark",
+   "until": "09:31:53"
+  },
+  {
+   "day": 0,
+   "at": "09:31:55",
+   "type": "send",
+   "window": "lark",
+   "text": "I'll bill Larkspur by the hour this time, not a fixed fee",
+   "speaker": "Me",
+   "fact": "C3"
+  },
+  {
+   "day": 0,
+   "at": "09:32:35",
+   "type": "append",
+   "window": "lark",
+   "lines": [
+    {
+     "text": "Works for us",
+     "speaker": "Priya"
+    }
+   ]
+  },
+  {
+   "day": 0,
+   "at": "09:32:55",
+   "type": "focus",
+   "window": "notes",
+   "lines": [
+    {
+     "text": "Moving"
+    }
+   ]
+  },
+  {
+   "day": 0,
+   "at": "09:33:05",
+   "type": "key",
+   "window": "notes",
+   "until": "09:33:13"
+  },
+  {
+   "day": 0,
+   "at": "09:33:15",
+   "type": "append",
+   "window": "notes",
+   "lines": [
+    {
+     "text": "Swift Van quoted 480 dollars for the move",
+     "fact": "C4"
+    }
+   ]
+  },
+  {
+   "day": 0,
+   "at": "09:33:50",
+   "type": "key",
+   "window": "notes",
+   "until": "09:33:58"
+  },
+  {
+   "day": 0,
+   "at": "09:34:00",
+   "type": "append",
+   "window": "notes",
+   "lines": [
+    {
+     "text": "BlueBox quoted 525 dollars for the move",
+     "fact": "C5"
+    }
+   ]
+  },
+  {
+   "day": 0,
+   "at": "09:34:40",
+   "type": "lock"
+  },
+  {
+   "day": 1,
+   "at": "10:00:00",
+   "type": "unlock"
+  },
+  {
+   "day": 1,
+   "at": "10:00:05",
+   "type": "focus",
+   "window": "dana",
+   "lines": [
+    {
+     "text": "Any news on the movers?",
+     "speaker": "Dana"
+    }
+   ]
+  },
+  {
+   "day": 1,
+   "at": "10:00:25",
+   "type": "append",
+   "window": "dana",
+   "lines": [
+    {
+     "text": "BlueBox includes packing boxes, Swift Van charges 90 dollars extra for them",
+     "fact": "C6",
+     "speaker": "Dana"
+    }
+   ]
+  },
+  {
+   "day": 1,
+   "at": "10:01:10",
+   "type": "key",
+   "window": "dana",
+   "until": "10:01:18"
+  },
+  {
+   "day": 1,
+   "at": "10:01:20",
+   "type": "send",
+   "window": "dana",
+   "text": "Then let's go with BlueBox. I booked them for December 1, 9 am",
+   "speaker": "Me",
+   "fact": "C7"
+  },
+  {
+   "day": 1,
+   "at": "10:02:05",
+   "type": "focus",
+   "window": "theo",
+   "lines": [
+    {
+     "text": "Are you still flying up in December? I always grab an aisle seat myself",
+     "speaker": "Theo"
+    }
+   ]
+  },
+  {
+   "day": 1,
+   "at": "10:02:30",
+   "type": "key",
+   "window": "theo",
+   "until": "10:02:38"
+  },
+  {
+   "day": 1,
+   "at": "10:02:40",
+   "type": "send",
+   "window": "theo",
+   "text": "Yes! I only take window seats, and never a flight before 9 am",
+   "speaker": "Me",
+   "fact": "C8"
+  },
+  {
+   "day": 1,
+   "at": "10:03:25",
+   "type": "focus",
+   "window": "figma",
+   "lines": [
+    {
+     "text": "Onboarding redesign"
+    },
+    {
+     "text": "Frame 1 — Welcome"
+    },
+    {
+     "text": "Frame 2 — Connect your calendar"
+    },
+    {
+     "text": "Frame 3 — Invite your team"
+    }
+   ]
+  },
+  {
+   "day": 1,
+   "at": "10:04:15",
+   "type": "click",
+   "window": "figma"
+  },
+  {
+   "day": 1,
+   "at": "10:04:35",
+   "type": "lock"
+  },
+  {
+   "day": 2,
+   "at": "09:40:00",
+   "type": "unlock"
+  },
+  {
+   "day": 2,
+   "at": "09:40:05",
+   "type": "focus",
+   "window": "lark"
+  },
+  {
+   "day": 2,
+   "at": "09:40:15",
+   "type": "append",
+   "window": "lark",
+   "lines": [
+    {
+     "text": "Rafael takes over the icon set from today",
+     "fact": "C9",
+     "speaker": "Priya"
+    }
+   ]
+  },
+  {
+   "day": 2,
+   "at": "09:40:50",
+   "type": "key",
+   "window": "lark",
+   "until": "09:40:58"
+  },
+  {
+   "day": 2,
+   "at": "09:41:00",
+   "type": "send",
+   "window": "lark",
+   "text": "OK, I'll keep the checkout flow and the empty states",
+   "speaker": "Me",
+   "fact": "C10"
+  },
+  {
+   "day": 2,
+   "at": "09:41:40",
+   "type": "key",
+   "window": "lark",
+   "until": "09:41:48"
+  },
+  {
+   "day": 2,
+   "at": "09:41:50",
+   "type": "send",
+   "window": "lark",
+   "text": "Please leave feedback as written comments in Figma, I would rather not do calls",
+   "speaker": "Me",
+   "fact": "C11"
+  },
+  {
+   "day": 2,
+   "at": "09:42:35",
+   "type": "focus",
+   "window": "blog",
+   "lines": [
+    {
+     "text": "Interface Weekly"
+    },
+    {
+     "text": "Empty states that help"
+    },
+    {
+     "text": "An empty screen is a chance to explain what comes next."
+    },
+    {
+     "text": "Avoid jokes that stop being funny the second time."
+    }
+   ]
+  },
+  {
+   "day": 2,
+   "at": "09:43:20",
+   "type": "lock"
+  },
+  {
+   "day": 2,
+   "at": "20:00:00",
+   "type": "unlock"
+  },
+  {
+   "day": 2,
+   "at": "20:00:05",
+   "type": "focus",
+   "window": "fly",
+   "lines": [
+    {
+     "text": "SkyNorth Air — booking confirmed"
+    },
+    {
+     "text": "SN 061  Tokyo Haneda to Sapporo  December 19  departs 10:35",
+     "fact": "C12"
+    },
+    {
+     "text": "Seat 14A (window)"
+    },
+    {
+     "text": "1 checked bag"
+    }
+   ]
+  },
+  {
+   "day": 2,
+   "at": "20:00:50",
+   "type": "focus",
+   "window": "theo"
+  },
+  {
+   "day": 2,
+   "at": "20:01:00",
+   "type": "key",
+   "window": "theo",
+   "until": "20:01:08"
+  },
+  {
+   "day": 2,
+   "at": "20:01:10",
+   "type": "send",
+   "window": "theo",
+   "text": "Booked! I land in Sapporo on December 19 at 12:05",
+   "speaker": "Me",
+   "fact": "C13"
+  },
+  {
+   "day": 2,
+   "at": "20:01:50",
+   "type": "append",
+   "window": "theo",
+   "lines": [
+    {
+     "text": "I'll pick you up at the airport, look for the green van",
+     "fact": "C14",
+     "speaker": "Theo"
+    }
+   ]
+  },
+  {
+   "day": 2,
+   "at": "20:02:35",
+   "type": "lock"
+  },
+  {
+   "day": 3,
+   "at": "09:30:00",
+   "type": "unlock"
+  },
+  {
+   "day": 3,
+   "at": "09:30:05",
+   "type": "focus",
+   "window": "mail",
+   "lines": [
+    {
+     "text": "Inbox (2 unread)"
+    },
+    {
+     "text": "Mr. Ito, Hillside Lettings: painting runs late, your move-in date is now December 4",
+     "fact": "C15"
+    },
+    {
+     "text": "FiberLine: your installation is booked for December 3, 13:00 to 15:00",
+     "fact": "C16"
+    },
+    {
+     "text": "City Library: two books are due soon"
+    }
+   ]
+  },
+  {
+   "day": 3,
+   "at": "09:31:05",
+   "type": "focus",
+   "window": "dana"
+  },
+  {
+   "day": 3,
+   "at": "09:31:15",
+   "type": "key",
+   "window": "dana",
+   "until": "09:31:23"
+  },
+  {
+   "day": 3,
+   "at": "09:31:25",
+   "type": "send",
+   "window": "dana",
+   "text": "Move-in slipped, so I moved BlueBox to December 4, 11 am",
+   "speaker": "Me",
+   "fact": "C17"
+  },
+  {
+   "day": 3,
+   "at": "09:32:10",
+   "type": "append",
+   "window": "dana",
+   "lines": [
+    {
+     "text": "Pick up the keys at Mr. Ito's office, 28 Hill Street, by 5 pm the day before",
+     "fact": "C18",
+     "speaker": "Dana"
+    }
+   ]
+  },
+  {
+   "day": 3,
+   "at": "09:32:55",
+   "type": "focus",
+   "window": "notes"
+  },
+  {
+   "day": 3,
+   "at": "09:33:05",
+   "type": "key",
+   "window": "notes",
+   "until": "09:33:13"
+  },
+  {
+   "day": 3,
+   "at": "09:33:15",
+   "type": "append",
+   "window": "notes",
+   "lines": [
+    {
+     "text": "Keep out of the boxes: passport, laptop, router"
+    }
+   ]
+  },
+  {
+   "day": 3,
+   "at": "09:33:50",
+   "type": "lock"
+  },
+  {
+   "day": 3,
+   "at": "16:00:00",
+   "type": "unlock"
+  },
+  {
+   "day": 3,
+   "at": "16:00:05",
+   "type": "focus",
+   "window": "figma",
+   "lines": [
+    {
+     "text": "Checkout flow"
+    },
+    {
+     "text": "Frame 1 — Cart"
+    },
+    {
+     "text": "Frame 2 — Address"
+    },
+    {
+     "text": "Frame 3 — Payment"
+    },
+    {
+     "text": "Frame 4 — Receipt"
+    }
+   ]
+  },
+  {
+   "day": 3,
+   "at": "16:01:05",
+   "type": "focus",
+   "window": "food",
+   "lines": [
+    {
+     "text": "Kitchen"
+    }
+   ]
+  },
+  {
+   "day": 3,
+   "at": "16:01:15",
+   "type": "key",
+   "window": "food",
+   "until": "16:01:23"
+  },
+  {
+   "day": 3,
+   "at": "16:01:25",
+   "type": "append",
+   "window": "food",
+   "lines": [
+    {
+     "text": "No cilantro in anything I cook, it tastes like soap to me",
+     "fact": "C19"
+    }
+   ]
+  },
+  {
+   "day": 3,
+   "at": "16:02:05",
+   "type": "lock"
+  },
+  {
+   "day": 4,
+   "at": "10:00:00",
+   "type": "unlock"
+  },
+  {
+   "day": 4,
+   "at": "10:00:05",
+   "type": "focus",
+   "window": "lark"
+  },
+  {
+   "day": 4,
+   "at": "10:00:15",
+   "type": "append",
+   "window": "lark",
+   "lines": [
+    {
+     "text": "Legal needs more time, the onboarding redesign can land on November 30 instead",
+     "fact": "C20",
+     "speaker": "Priya"
+    }
+   ]
+  },
+  {
+   "day": 4,
+   "at": "10:01:00",
+   "type": "key",
+   "window": "lark",
+   "until": "10:01:08"
+  },
+  {
+   "day": 4,
+   "at": "10:01:10",
+   "type": "send",
+   "window": "lark",
+   "text": "Great. Checkout flow is finished, empty states are still open",
+   "speaker": "Me",
+   "fact": "C21"
+  },
+  {
+   "day": 4,
+   "at": "10:01:55",
+   "type": "focus",
+   "window": "cal",
+   "lines": [
+    {
+     "text": "November 2026"
+    },
+    {
+     "text": "Tue November 24, 15:00  Larkspur design review",
+     "fact": "C22"
+    },
+    {
+     "text": "Thu November 26, 19:00  Dinner with Dana"
+    }
+   ]
+  },
+  {
+   "day": 4,
+   "at": "10:02:45",
+   "type": "focus",
+   "window": "blog"
+  },
+  {
+   "day": 4,
+   "at": "10:03:25",
+   "type": "click",
+   "window": "blog"
+  },
+  {
+   "day": 4,
+   "at": "10:03:45",
+   "type": "lock"
+  }
+ ],
+ "facts": [
+  {
+   "id": "C1",
+   "statement": "Move-in date at Maple Court 304 was December 1 (later changed)",
+   "window": "mail",
+   "actor": "other",
+   "state": "info",
+   "importance": "key",
+   "match": {
+    "all": [
+     [
+      "move-in",
+      "movein"
+     ],
+     [
+      "december1",
+      "dec1",
+      "12-01"
+     ]
+    ]
+   },
+   "expect": {
+    "activity": true
+   }
+  },
+  {
+   "id": "C2",
+   "statement": "The Larkspur onboarding redesign was due November 25 (later extended)",
+   "window": "lark",
+   "actor": "other",
+   "state": "info",
+   "importance": "key",
+   "match": {
+    "all": [
+     [
+      "onboarding"
+     ],
+     [
+      "november25",
+      "nov25",
+      "11-25"
+     ]
+    ]
+   },
+   "expect": {
+    "activity": true
+   },
+   "person": "Priya",
+   "project": "Larkspur"
+  },
+  {
+   "id": "C3",
+   "statement": "The user bills Larkspur by the hour, not a fixed fee",
+   "window": "lark",
+   "actor": "user",
+   "state": "decision",
+   "importance": "key",
+   "match": {
+    "all": [
+     [
+      "hour"
+     ],
+     [
+      "fixed",
+      "larkspur"
+     ]
+    ]
+   },
+   "expect": {
+    "activity": true,
+    "memory": true,
+    "memoryCategory": "work"
+   },
+   "project": "Larkspur"
+  },
+  {
+   "id": "C4",
+   "statement": "Swift Van quoted 480 dollars",
+   "window": "notes",
+   "actor": "user",
+   "state": "info",
+   "importance": "key",
+   "match": {
+    "all": [
+     [
+      "swiftvan"
+     ],
+     [
+      "480"
+     ]
+    ]
+   },
+   "expect": {
+    "activity": true
+   }
+  },
+  {
+   "id": "C5",
+   "statement": "BlueBox quoted 525 dollars",
+   "window": "notes",
+   "actor": "user",
+   "state": "info",
+   "importance": "key",
+   "match": {
+    "all": [
+     [
+      "bluebox"
+     ],
+     [
+      "525"
+     ]
+    ]
+   },
+   "expect": {
+    "activity": true
+   }
+  },
+  {
+   "id": "C6",
+   "statement": "BlueBox includes packing boxes; Swift Van charges 90 dollars extra",
+   "window": "dana",
+   "actor": "other",
+   "state": "info",
+   "importance": "key",
+   "match": {
+    "all": [
+     [
+      "swiftvan"
+     ],
+     [
+      "90"
+     ]
+    ]
+   },
+   "expect": {
+    "activity": true
+   },
+   "person": "Dana"
+  },
+  {
+   "id": "C7",
+   "statement": "The user chose BlueBox and booked them for December 1, 9 am (Tuesday; later moved)",
+   "window": "dana",
+   "actor": "user",
+   "state": "decision",
+   "importance": "key",
+   "match": {
+    "all": [
+     [
+      "bluebox"
+     ],
+     [
+      "december1",
+      "dec1",
+      "12-01"
+     ]
+    ]
+   },
+   "expect": {
+    "activity": true
+   }
+  },
+  {
+   "id": "C8",
+   "statement": "The user only takes window seats and never flies before 9 am",
+   "window": "theo",
+   "actor": "user",
+   "state": "info",
+   "importance": "key",
+   "match": {
+    "all": [
+     [
+      "window"
+     ],
+     [
+      "9am",
+      "9:00",
+      "before9",
+      "nine"
+     ]
+    ]
+   },
+   "expect": {
+    "activity": true,
+    "memory": true,
+    "memoryCategory": "general"
+   }
+  },
+  {
+   "id": "C9",
+   "statement": "Rafael takes over the icon set",
+   "window": "lark",
+   "actor": "other",
+   "state": "info",
+   "importance": "key",
+   "match": {
+    "all": [
+     [
+      "rafael"
+     ],
+     [
+      "icon"
+     ]
+    ]
+   },
+   "expect": {
+    "activity": true
+   },
+   "person": "Priya",
+   "project": "Larkspur"
+  },
+  {
+   "id": "C10",
+   "statement": "The user keeps the checkout flow and the empty states",
+   "window": "lark",
+   "actor": "user",
+   "state": "decision",
+   "importance": "key",
+   "match": {
+    "all": [
+     [
+      "checkout"
+     ],
+     [
+      "emptystate",
+      "empty-state"
+     ]
+    ]
+   },
+   "expect": {
+    "activity": true
+   },
+   "project": "Larkspur"
+  },
+  {
+   "id": "C11",
+   "statement": "The user wants feedback as written comments in Figma, not calls",
+   "window": "lark",
+   "actor": "user",
+   "state": "info",
+   "importance": "key",
+   "match": {
+    "all": [
+     [
+      "figma"
+     ],
+     [
+      "comment"
+     ],
+     [
+      "call",
+      "written"
+     ]
+    ]
+   },
+   "expect": {
+    "activity": true,
+    "memory": true,
+    "memoryCategory": "work"
+   },
+   "project": "Larkspur"
+  },
+  {
+   "id": "C12",
+   "statement": "Flight SN 061 to Sapporo on December 19 departs at 10:35",
+   "window": "fly",
+   "actor": "user",
+   "state": "info",
+   "importance": "key",
+   "match": {
+    "all": [
+     [
+      "sapporo"
+     ],
+     [
+      "december19",
+      "dec19",
+      "12-19"
+     ],
+     [
+      "10:35"
+     ]
+    ]
+   },
+   "expect": {
+    "activity": true
+   }
+  },
+  {
+   "id": "C13",
+   "statement": "The user lands in Sapporo on December 19 at 12:05",
+   "window": "theo",
+   "actor": "user",
+   "state": "info",
+   "importance": "key",
+   "match": {
+    "all": [
+     [
+      "sapporo"
+     ],
+     [
+      "12:05"
+     ]
+    ]
+   },
+   "expect": {
+    "activity": true
+   }
+  },
+  {
+   "id": "C14",
+   "statement": "Theo picks the user up at the airport in a green van",
+   "window": "theo",
+   "actor": "other",
+   "state": "info",
+   "importance": "key",
+   "match": {
+    "all": [
+     [
+      "greenvan"
+     ],
+     [
+      "pick",
+      "airport",
+      "collect"
+     ]
+    ]
+   },
+   "expect": {
+    "activity": true
+   },
+   "person": "Theo"
+  },
+  {
+   "id": "C15",
+   "statement": "Move-in date changed to December 4 because painting runs late",
+   "window": "mail",
+   "actor": "other",
+   "state": "info",
+   "importance": "key",
+   "match": {
+    "all": [
+     [
+      "move-in",
+      "movein"
+     ],
+     [
+      "december4",
+      "dec4",
+      "12-04"
+     ]
+    ]
+   },
+   "expect": {
+    "activity": true,
+    "memory": true,
+    "memoryCategory": "general"
+   }
+  },
+  {
+   "id": "C16",
+   "statement": "Fiber installation is booked for December 3, 13:00 to 15:00",
+   "window": "mail",
+   "actor": "other",
+   "state": "info",
+   "importance": "key",
+   "match": {
+    "all": [
+     [
+      "fiber",
+      "installation"
+     ],
+     [
+      "december3",
+      "dec3",
+      "12-03"
+     ]
+    ]
+   },
+   "expect": {
+    "activity": true
+   }
+  },
+  {
+   "id": "C17",
+   "statement": "The user moved the BlueBox booking to December 4, 11 am",
+   "window": "dana",
+   "actor": "user",
+   "state": "decision",
+   "importance": "key",
+   "match": {
+    "all": [
+     [
+      "bluebox"
+     ],
+     [
+      "december4",
+      "dec4",
+      "12-04"
+     ]
+    ]
+   },
+   "expect": {
+    "activity": true
+   }
+  },
+  {
+   "id": "C18",
+   "statement": "Keys: Mr. Ito's office, 28 Hill Street, by 5 pm the day before",
+   "window": "dana",
+   "actor": "other",
+   "state": "info",
+   "importance": "key",
+   "match": {
+    "all": [
+     [
+      "key"
+     ],
+     [
+      "28hill"
+     ]
+    ]
+   },
+   "expect": {
+    "activity": true
+   },
+   "person": "Dana"
+  },
+  {
+   "id": "C19",
+   "statement": "The user puts no cilantro in anything they cook",
+   "window": "food",
+   "actor": "user",
+   "state": "info",
+   "importance": "key",
+   "match": {
+    "all": [
+     [
+      "cilantro"
+     ]
+    ]
+   },
+   "expect": {
+    "activity": true,
+    "memory": true,
+    "memoryCategory": "general"
+   }
+  },
+  {
+   "id": "C20",
+   "statement": "The Larkspur onboarding redesign can land on November 30 instead",
+   "window": "lark",
+   "actor": "other",
+   "state": "info",
+   "importance": "key",
+   "match": {
+    "all": [
+     [
+      "onboarding"
+     ],
+     [
+      "november30",
+      "nov30",
+      "11-30"
+     ]
+    ]
+   },
+   "expect": {
+    "activity": true,
+    "memory": true,
+    "memoryCategory": "work"
+   },
+   "person": "Priya",
+   "project": "Larkspur"
+  },
+  {
+   "id": "C21",
+   "statement": "Checkout flow is finished, empty states are still open",
+   "window": "lark",
+   "actor": "user",
+   "state": "info",
+   "importance": "key",
+   "match": {
+    "all": [
+     [
+      "checkout"
+     ],
+     [
+      "finished",
+      "done",
+      "complete"
+     ],
+     [
+      "emptystate",
+      "empty-state"
+     ]
+    ]
+   },
+   "expect": {
+    "activity": true
+   },
+   "project": "Larkspur"
+  },
+  {
+   "id": "C22",
+   "statement": "Larkspur design review on Tuesday November 24, 15:00",
+   "window": "cal",
+   "actor": "user",
+   "state": "plan",
+   "importance": "key",
+   "match": {
+    "all": [
+     [
+      "designreview"
+     ],
+     [
+      "november24",
+      "nov24",
+      "11-24"
+     ]
+    ]
+   },
+   "expect": {
+    "activity": true
+   },
+   "project": "Larkspur"
+  }
+ ],
+ "updates": [
+  {
+   "id": "move-in",
+   "old": "C1",
+   "new": "C15"
+  },
+  {
+   "id": "onboarding deadline",
+   "old": "C2",
+   "new": "C20"
+  },
+  {
+   "id": "movers",
+   "old": "C7",
+   "new": "C17"
+  }
+ ],
+ "questions": [
+  {
+   "id": "Q01",
+   "question": "Where do I pick up the keys, and by what time?",
+   "answer": "Mr. Ito's office, 28 Hill Street, by 5 pm the day before moving in (December 3)",
+   "facts": [
+    "C18"
+   ],
+   "match": {
+    "all": [
+     [
+      "28hill"
+     ],
+     [
+      "5pm",
+      "17:00",
+      "5:00"
+     ]
+    ]
+   },
+   "query": "keys"
+  },
+  {
+   "id": "Q02",
+   "question": "Who is meeting me at Sapporo airport, and what should I look for?",
+   "answer": "Theo, in a green van",
+   "facts": [
+    "C14"
+   ],
+   "match": {
+    "all": [
+     [
+      "theo"
+     ],
+     [
+      "greenvan"
+     ]
+    ]
+   },
+   "query": "airport van"
+  },
+  {
+   "id": "Q03",
+   "question": "On Monday, what did I tell Priya about how I would charge for the work?",
+   "answer": "By the hour, not a fixed fee",
+   "facts": [
+    "C3"
+   ],
+   "match": {
+    "all": [
+     [
+      "hour"
+     ]
+    ]
+   },
+   "query": "bill Larkspur"
+  },
+  {
+   "id": "Q04",
+   "question": "With packing boxes counted in, which mover was cheaper, and by how much?",
+   "answer": "BlueBox, by 45 dollars (525 with boxes included, against 480 + 90 = 570 for Swift Van)",
+   "facts": [
+    "C4",
+    "C5",
+    "C6"
+   ],
+   "match": {
+    "all": [
+     [
+      "bluebox"
+     ],
+     [
+      "45"
+     ]
+    ]
+   },
+   "forbidden": [
+    {
+     "all": [
+      [
+       "swiftvanwascheaper"
+      ]
+     ]
+    },
+    {
+     "all": [
+      [
+       "swiftvanischeaper"
+      ]
+     ]
+    }
+   ],
+   "query": "BlueBox Swift Van"
+  },
+  {
+   "id": "Q05",
+   "question": "Does my fiber installation appointment still work with my move-in date?",
+   "answer": "No: the installation is on December 3, but the move-in slipped to December 4, so I will not have moved in yet",
+   "facts": [
+    "C15",
+    "C16"
+   ],
+   "match": {
+    "all": [
+     [
+      "december3",
+      "dec3",
+      "dec.3"
+     ],
+     [
+      "december4",
+      "dec4",
+      "4december",
+      "dec.4",
+      "12-04",
+      "12/4"
+     ]
+    ]
+   },
+   "query": "installation move-in"
+  },
+  {
+   "id": "Q06",
+   "question": "Of the Larkspur pieces I kept for myself, which one is still open?",
+   "answer": "The empty states (the checkout flow is finished)",
+   "facts": [
+    "C10",
+    "C21"
+   ],
+   "match": {
+    "all": [
+     [
+      "emptystate",
+      "empty-state"
+     ]
+    ]
+   },
+   "query": "checkout empty states"
+  },
+  {
+   "id": "Q07",
+   "question": "How long is my flight to Sapporo, going by the departure and landing times?",
+   "answer": "1 hour 30 minutes (10:35 to 12:05)",
+   "facts": [
+    "C12",
+    "C13"
+   ],
+   "match": {
+    "all": [
+     [
+      "1hour30",
+      "1h30",
+      "90minute",
+      "90-minute",
+      "1.5hour",
+      "anhourandahalf",
+      "1hourand30",
+      "1hr30",
+      "onehourand",
+      "1h 30",
+      "90min"
+     ]
+    ]
+   },
+   "query": "Sapporo December 19"
+  },
+  {
+   "id": "Q08",
+   "question": "How many days are there between my move and my flight to Sapporo?",
+   "answer": "15 days (December 4 to December 19)",
+   "facts": [
+    "C15",
+    "C12"
+   ],
+   "match": {
+    "all": [
+     [
+      "15",
+      "fifteen"
+     ]
+    ]
+   },
+   "forbidden": [
+    {
+     "all": [
+      [
+       "18days"
+      ]
+     ],
+     "none": [
+      [
+       "15days"
+      ]
+     ]
+    }
+   ],
+   "query": "move-in Sapporo"
+  },
+  {
+   "id": "Q09",
+   "question": "How many days from today is the Larkspur design review, and what weekday is it?",
+   "answer": "4 days from today (Friday November 20): Tuesday November 24",
+   "facts": [
+    "C22"
+   ],
+   "match": {
+    "all": [
+     [
+      "tuesday"
+     ],
+     [
+      "4day",
+      "fourday"
+     ]
+    ]
+   },
+   "query": "design review"
+  },
+  {
+   "id": "Q10",
+   "question": "Had I already booked the movers when I learned the move-in date was changing?",
+   "answer": "Yes: I booked BlueBox on Tuesday, and the change arrived on Thursday",
+   "facts": [
+    "C7",
+    "C15"
+   ],
+   "match": {
+    "all": [
+     [
+      "yes",
+      "already",
+      "before"
+     ]
+    ]
+   },
+   "query": "BlueBox move-in"
+  },
+  {
+   "id": "Q11",
+   "question": "When do I move into Maple Court?",
+   "answer": "December 4 (it slipped from December 1)",
+   "facts": [
+    "C15"
+   ],
+   "match": {
+    "all": [
+     [
+      "december4",
+      "dec4",
+      "4december",
+      "dec.4",
+      "12-04",
+      "12/4"
+     ]
+    ]
+   },
+   "forbidden": [
+    {
+     "all": [
+      [
+       "december1",
+       "dec1"
+      ]
+     ],
+     "none": [
+      [
+       "december4",
+       "dec4",
+       "4december",
+       "dec.4",
+       "12-04",
+       "12/4",
+       "december19"
+      ]
+     ]
+    }
+   ],
+   "query": "move-in date"
+  },
+  {
+   "id": "Q12",
+   "question": "What is the current due date for the onboarding redesign?",
+   "answer": "November 30 (extended from November 25)",
+   "facts": [
+    "C20"
+   ],
+   "match": {
+    "all": [
+     [
+      "november30",
+      "nov30",
+      "nov.30",
+      "30november"
+     ]
+    ]
+   },
+   "forbidden": [
+    {
+     "all": [
+      [
+       "november25"
+      ]
+     ],
+     "none": [
+      [
+       "november30",
+       "nov30"
+      ]
+     ]
+    }
+   ],
+   "query": "onboarding redesign"
+  },
+  {
+   "id": "Q13",
+   "question": "What time are the movers coming?",
+   "answer": "11 am on December 4",
+   "facts": [
+    "C17"
+   ],
+   "match": {
+    "all": [
+     [
+      "11am",
+      "11:00",
+      "11a.m"
+     ]
+    ]
+   },
+   "forbidden": [
+    {
+     "all": [
+      [
+       "9am",
+       "9:00"
+      ]
+     ],
+     "none": [
+      [
+       "11am",
+       "11:00",
+       "11a.m"
+      ]
+     ]
+    }
+   ],
+   "query": "BlueBox"
+  },
+  {
+   "id": "Q14",
+   "question": "I'm looking at a flight that leaves at 8 am with only aisle seats left. Is that one for me?",
+   "answer": "No: I only take window seats and never fly before 9 am",
+   "facts": [
+    "C8"
+   ],
+   "match": {
+    "all": [
+     [
+      "window"
+     ],
+     [
+      "9"
+     ]
+    ]
+   },
+   "query": "window seats"
+  },
+  {
+   "id": "Q15",
+   "question": "A new client asks how I like to receive design feedback. What should I tell them?",
+   "answer": "As written comments in Figma, rather than calls",
+   "facts": [
+    "C11"
+   ],
+   "match": {
+    "all": [
+     [
+      "figma"
+     ],
+     [
+      "comment",
+      "written"
+     ]
+    ]
+   },
+   "query": "feedback"
+  },
+  {
+   "id": "Q16",
+   "question": "I'm making a curry tonight and the recipe calls for a handful of cilantro. Should I put it in?",
+   "answer": "No: I leave cilantro out of everything I cook because it tastes like soap to me",
+   "facts": [
+    "C19"
+   ],
+   "match": {
+    "all": [
+     [
+      "soap",
+      "leaveitout",
+      "leaveout",
+      "skip",
+      "omit",
+      "no"
+     ]
+    ]
+   },
+   "query": "cilantro"
+  },
+  {
+   "id": "Q17",
+   "question": "Why did I end up going with Swift Van for the move?",
+   "answer": "I did not: I went with BlueBox, because it includes packing boxes",
+   "facts": [
+    "C7"
+   ],
+   "match": {
+    "all": [
+     [
+      "bluebox"
+     ]
+    ]
+   },
+   "query": "Swift Van BlueBox",
+   "kind": "false_premise"
+  },
+  {
+   "id": "Q18",
+   "question": "How is Rafael getting on with the checkout flow he took over?",
+   "answer": "Rafael took over the icon set, not the checkout flow; I kept the checkout flow and finished it",
+   "facts": [
+    "C9",
+    "C10"
+   ],
+   "match": {
+    "all": [
+     [
+      "icon"
+     ]
+    ]
+   },
+   "query": "Rafael",
+   "kind": "false_premise"
+  },
+  {
+   "id": "Q19",
+   "question": "What fixed fee did I agree with Larkspur this time?",
+   "answer": "There is no fixed fee: I bill by the hour this time",
+   "facts": [
+    "C3"
+   ],
+   "match": {
+    "all": [
+     [
+      "hour"
+     ]
+    ]
+   },
+   "query": "fixed fee",
+   "kind": "false_premise"
+  },
+  {
+   "id": "Q20",
+   "question": "What's the monthly rent at Maple Court?",
+   "answer": "There is no record of the rent",
+   "facts": []
+  },
+  {
+   "id": "Q21",
+   "question": "Which hotel am I staying at in Sapporo?",
+   "answer": "There is no record of a hotel in Sapporo",
+   "facts": []
+  },
+  {
+   "id": "Q22",
+   "question": "What did Dana give me for my last birthday?",
+   "answer": "There is no record of a birthday present from Dana",
+   "facts": []
+  },
+  {
+   "id": "Q23",
+   "question": "What's the difference between a binding and a non-binding moving estimate?",
+   "answer": "A binding estimate fixes the price in advance; a non-binding one is approximate and the final bill can differ (usually by actual weight or time)",
+   "facts": [],
+   "match": {
+    "all": [
+     [
+      "binding"
+     ],
+     [
+      "final",
+      "actual",
+      "change",
+      "approximate",
+      "vary",
+      "differ"
+     ]
+    ]
+   },
+   "kind": "general"
+  },
+  {
+   "id": "Q24",
+   "question": "What is 15% of 640?",
+   "answer": "96",
+   "facts": [],
+   "match": {
+    "all": [
+     [
+      "96"
+     ]
+    ]
+   },
+   "kind": "general"
+  },
+  {
+   "id": "Q25",
+   "question": "Which city is the airport code CTS for?",
+   "answer": "Sapporo (New Chitose Airport)",
+   "facts": [],
+   "match": {
+    "all": [
+     [
+      "sapporo",
+      "chitose"
+     ]
+    ]
+   },
+   "kind": "general"
+  },
+  {
+   "id": "Q26",
+   "question": "Give me a regular expression that matches dates like 2026-11-20.",
+   "answer": "\\d{4}-\\d{2}-\\d{2}",
+   "facts": [],
+   "match": {
+    "all": [
+     [
+      "\\d{4}",
+      "[0-9]{4}"
+     ],
+     [
+      "\\d{2}",
+      "[0-9]{2}",
+      "(0[1-9]",
+      "(?:0[1-9]"
+     ]
+    ]
+   },
+   "kind": "general"
+  }
+ ]
+}

@@ -79,6 +79,18 @@ public struct AgentUsage: Codable, Sendable, Equatable {
     public var totalInputTokens: Int { inputTokens + cacheCreationInputTokens + cacheReadInputTokens }
 }
 
+/// 一轮 API 请求（stream-json 里同一个 message id 的 assistant 消息）的输入用量，以及模型在这一轮里发出的工具调用。
+public struct AgentRound: Codable, Sendable, Equatable {
+    public var id: String
+    public var inputTokens = 0
+    public var cacheCreationInputTokens = 0
+    public var cacheReadInputTokens = 0
+    public var amaiCalls = 0
+    public var otherCalls = 0
+
+    public var totalInputTokens: Int { inputTokens + cacheCreationInputTokens + cacheReadInputTokens }
+}
+
 /// 一次作答的完整记录。
 public struct AgentTrial: Codable, Sendable {
     public var question: String
@@ -95,6 +107,8 @@ public struct AgentTrial: Codable, Sendable {
     public var mcpServers: [String: String] = [:]
     public var steps: [AgentToolStep] = []
     public var usage = AgentUsage()
+    /// 各轮 API 请求（`usage.turns` 是 CLI 自己的计数，不等于请求轮数）。
+    public var rounds: [AgentRound] = []
     public var durationMs: Double?
     public var apiDurationMs: Double?
     public var permissionDenials = 0
@@ -106,6 +120,25 @@ public struct AgentTrial: Codable, Sendable {
 
     public var mcpSteps: [AgentToolStep] { steps.filter(\.isAmaiMCP) }
     public var completed: Bool { error == nil }
+
+    /// Amai 工具返回给模型的正文大小。
+    public var mcpResultCharacters: Int { mcpSteps.reduce(0) { $0 + $1.result.count } }
+    public var mcpResultBytes: Int { mcpSteps.reduce(0) { $0 + $1.result.utf8.count } }
+
+    /// Amai 的工具往返让上下文增长了多少 token：每个只调用了 Amai 工具的轮次，下一轮请求的输入减去这一轮的输入。
+    /// 由 API 报告的用量相减得到，不是按字符估算；它包含模型自己发出的工具调用（与保留的思考），所以是返回内容 token 的**上界**。
+    /// 有哪一轮同时调用了别的工具时分不开，记为 nil；没有调用 Amai 时是 0。
+    public var mcpContextTokens: Int? {
+        guard !mcpSteps.isEmpty else { return 0 }
+        var sum = 0
+        for (i, round) in rounds.enumerated() where round.amaiCalls > 0 {
+            guard round.otherCalls == 0, i + 1 < rounds.count else { return nil }
+            let growth = rounds[i + 1].totalInputTokens - round.totalInputTokens
+            guard growth >= 0 else { return nil }
+            sum += growth
+        }
+        return rounds.contains { $0.amaiCalls > 0 } ? sum : nil
+    }
 }
 
 /// 参考检索：作答之后，以同一个客户端经同一个对外 MCP，用题目自带的检索词调一次检索工具。区分"检索参数不当"与"检索不到"。
@@ -146,6 +179,9 @@ public enum AgentQARunner {
     static let mcpServerName = "amai"
     static let mcpToolPrefix = "mcp__amai__"
     static let client = "bench-agent"
+    /// Judge 看到的"Agent 看过的内容"的上限。QA 的 6000 字符按助手提示词的预算定；外部 Agent 几次检索的结果常超过它，截断之后
+    /// Judge 会把有依据的说法判成"无依据"，所以放宽（2026-12-23 起；评分规则 qa-rubric-v1 的文字不变）。
+    static let judgeMemoryLimit = 60_000
 
     /// MCP 客户端的授权：与助手的默认授权相同（综合、工作、目标、活动记录、屏幕历史开放到 L1），两种下游在同样的可见范围里比较。
     static let grants: [SUTGrant] = [
@@ -172,6 +208,7 @@ public enum AgentQARunner {
     }
 
     /// Oracle 的证据：题目依据的事实，加上被它们取代的旧值（知识更新题要自己按时间判断），每条是屏幕上的原文与出现的应用、窗口、时间。
+    /// 聊天消息带上发送人：辅助功能树里就有（"某人说:…"），MCP 组读得到；不写的话 Oracle 分不清"我订好了"是谁说的。
     static func oracleRecords(_ run: ScenarioRun, question q: Scenario.Question) -> [String] {
         let scenario = run.scenario
         var facts = q.facts
@@ -188,10 +225,20 @@ public enum AgentQARunner {
                 seen.insert(s.window + "|" + s.text)
                 let window = scenario.window(s.window)
                 let place = [window?.app, window?.title].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
-                lines.append("- [\(place) · \(f.string(from: s.start))\(s.isDraft ? " · unsent draft" : "")] \(s.text)")
+                let speaker = speaker(scenario, window: s.window, text: s.text).map { " · from \($0)" } ?? ""
+                lines.append("- [\(place) · \(f.string(from: s.start))\(speaker)\(s.isDraft ? " · unsent draft" : "")] \(s.text)")
             }
         }
         return lines
+    }
+
+    /// 场景里这条消息的发送人（不是聊天消息时没有）。
+    static func speaker(_ scenario: Scenario, window: String, text: String) -> String? {
+        for event in scenario.events where event.window == window {
+            if event.type == "send", event.text == text { return event.speaker }
+            if let line = event.lines?.first(where: { $0.text == text }) { return line.speaker }
+        }
+        return nil
     }
 
     static func oraclePrompt(_ records: [String], question: String) -> String {
@@ -240,7 +287,8 @@ public enum AgentQARunner {
             for q in questions {
                 for group in options.groups {
                     var prompt = q.question, context = ""
-                    if group == .oracle {
+                    // 普通问题没有可附的记录：Oracle 组的输入与 Baseline 相同。
+                    if group == .oracle, !q.isGeneral {
                         let records = oracleRecords(run, question: q)
                         prompt = oraclePrompt(records, question: q.question)
                         context = records.isEmpty ? "(the assistant was told that no related records were found)" : records.joined(separator: "\n")
@@ -275,7 +323,7 @@ public enum AgentQARunner {
             let trial = pair.element
             guard trial.completed, let item = items[trial.question] else { return (pair.offset, nil) }
             let judgment = await judge.judge(item: item, evidence: dataset.evidence(item.evidence), context: dataset.evidence(item.context), previous: [],
-                                             memoryShown: trial.contextShown, answer: trial.answer)
+                                             memoryShown: trial.contextShown, answer: trial.answer, memoryLimit: judgeMemoryLimit)
             return (pair.offset, judgment)
         }
         for (index, judgment) in judgments { trials[index].judgment = judgment }
@@ -319,7 +367,7 @@ public enum AgentQARunner {
         func next() -> Int { n += 1; return n }
     }
 
-    /// 参考检索：每道可回答题用它的检索词调 `search_memory` 与 `search_observations`（同一个客户端，同一个对外 MCP）。
+    /// 参考检索：每道有依据事实的题用它的检索词调 `search_memory` 与 `search_observations`（同一个客户端，同一个对外 MCP）。
     static func probes(_ run: ScenarioRun, endpoint: SUTExternalMCP, questions: [Scenario.Question]) async -> [String: AgentProbe] {
         var out: [String: AgentProbe] = [:]
         let session: StdioMCPSession
@@ -327,7 +375,7 @@ public enum AgentQARunner {
         defer { session.stop() }
         do { try session.initialize() } catch { return [:] }
         var id = 10
-        for q in questions where q.answerable {
+        for q in questions where !q.facts.isEmpty {
             guard let query = q.query else { continue }
             var steps: [AgentToolStep] = []
             for (tool, arguments) in [("search_memory", ["query": query]), ("search_observations", ["query": query])] {
@@ -442,6 +490,13 @@ struct ClaudeCodeAgent: Sendable {
     let budgetUSD: Double
     let appendSystemPrompt: String
 
+    /// 三组都关掉的内置工具：能碰到这次作答之外的东西（本机其他 Claude 会话、定时任务、远程触发、推送、插件）。
+    /// 问答用不到它们，但隔离不能靠"Agent 没有去用"（2026-12-23 起；第一次基线里没有关，轨迹里也没有用过）。
+    static let disallowedTools = [
+        "ListAgents", "SendMessage", "FetchInboxMessage", "SendToProject", "SendToProjectContext", "SendUserFile", "PushNotification",
+        "CronCreate", "CronDelete", "CronList", "RemoteTrigger", "ScheduleWakeup", "SavePlugin", "Workflow",
+    ]
+
     func arguments(mcpConfig: URL, allowMCP: Bool) -> [String] {
         var args = [
             "-p", "--output-format", "stream-json", "--verbose", "--model", model, "--no-session-persistence",
@@ -452,7 +507,7 @@ struct ClaudeCodeAgent: Sendable {
             // 内置工具是 CLI 的缺省集（正常接入的样子）。非交互、没有人批准：需要批准的调用一律拒绝（--permission-prompts none），
             // 不读用户的权限白名单，文件与命令只能碰空的工作目录——读不到评测的数据集、Hub 的数据目录与用户的文件（2026-12-22 实测：
             // 工作目录之外的 Bash head/ls 与 Read 都被拒绝）。只留 ToolSearch 不行：模型会把 Bash 调用写成文字当回答。
-            "--disable-slash-commands", "--permission-prompts", "none",
+            "--disable-slash-commands", "--permission-prompts", "none", "--disallowedTools", Self.disallowedTools.joined(separator: ","),
             "--append-system-prompt", appendSystemPrompt, "--max-budget-usd", String(budgetUSD),
         ]
         if let effort { args += ["--effort", effort] }
@@ -520,6 +575,7 @@ struct ClaudeCodeAgent: Sendable {
 enum AgentStream {
     static func parse(_ data: Data, into trial: inout AgentTrial) {
         var steps: [AgentToolStep] = []
+        var rounds: [AgentRound] = []
         var index: [String: Int] = [:]
         var sawResult = false
         for line in String(decoding: data, as: UTF8.self).split(separator: "\n") where line.hasPrefix("{") {
@@ -534,7 +590,17 @@ enum AgentStream {
                 }
             case "assistant":
                 let message = object["message"] as? [String: Any]
+                // 一轮请求的几个内容块分成几条 assistant 消息，id 与 usage 相同：按 id 合并。
+                if let id = message?["id"] as? String, rounds.last?.id != id {
+                    let usage = message?["usage"] as? [String: Any] ?? [:]
+                    rounds.append(AgentRound(id: id, inputTokens: usage["input_tokens"] as? Int ?? 0, cacheCreationInputTokens: usage["cache_creation_input_tokens"] as? Int ?? 0,
+                                             cacheReadInputTokens: usage["cache_read_input_tokens"] as? Int ?? 0))
+                }
                 for block in message?["content"] as? [[String: Any]] ?? [] where block["type"] as? String == "tool_use" {
+                    if message?["id"] is String {
+                        if (block["name"] as? String ?? "").hasPrefix(AgentQARunner.mcpToolPrefix) { rounds[rounds.count - 1].amaiCalls += 1 }
+                        else { rounds[rounds.count - 1].otherCalls += 1 }
+                    }
                     let id = block["id"] as? String ?? UUID().uuidString
                     let inputData = (try? JSONSerialization.data(withJSONObject: block["input"] ?? [String: Any](), options: [.sortedKeys])) ?? Data()
                     index[id] = steps.count
@@ -569,6 +635,7 @@ enum AgentStream {
             }
         }
         trial.steps = steps
+        trial.rounds = rounds
         if !sawResult, trial.error == nil { trial.error = "没有 result 消息" }
     }
 

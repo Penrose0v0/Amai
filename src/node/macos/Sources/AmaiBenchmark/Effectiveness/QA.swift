@@ -13,7 +13,7 @@ enum QAEvaluator {
         var accuracy = Tally(), structured = Tally(), hallucination = Tally(), refusal = Tally(), falseRefusal = Tally()
         var permitted = Tally(), unscored = Tally(), answerFailed = Tally(), judgeFailed = Tally()
         // 配对：两种条件都完成评分的可回答题（增益只在这些题上算）。
-        var pairedWith = Tally(), pairedWithout = Tally(), bare = Tally()
+        var pairs: [(a: Double, b: Double)] = [], bare = Tally()
         var errors: [String: Int] = [:]
         for run in runs {
             for item in run.qa!.items {
@@ -40,8 +40,7 @@ enum QAEvaluator {
                     if with.answered { structured.add((q.match?.matches(answer) ?? false) && !forbidden, by) }
                     if let w = without.verdict { bare.add(w.verdict == .correct, by) }
                     if let w = with.verdict, let wo = without.verdict {
-                        pairedWith.add(w.verdict == .correct, by)
-                        pairedWithout.add(wo.verdict == .correct, by)
+                        pairs.append((a: w.verdict == .correct ? 1 : 0, b: wo.verdict == .correct ? 1 : 0))
                     }
                     guard let j = with.verdict else { continue }
                     let correct = j.verdict == .correct
@@ -83,13 +82,11 @@ enum QAEvaluator {
                                      note: errors.isEmpty ? nil : errors.sorted { $0.key < $1.key }.map { "\($0.key) ×\($0.value)" }.joined(separator: "；")))
         ctx.add(answerFailed.measurement(w(MetricCatalog.qaUnscored), variant: "作答失败"))
         ctx.add(judgeFailed.measurement(w(MetricCatalog.qaUnscored), variant: "Judge 失败（作答成功的）"))
-        if pairedWith.total > 0 {
-            let with = Double(pairedWith.hits) / Double(pairedWith.total), without = Double(pairedWithout.hits) / Double(pairedWithout.total)
-            var m = w(MetricCatalog.qaGain).value(with - without, n: pairedWith.total, note: "两种条件都完成评分的 \(pairedWith.total) 道可回答题：提供 \(pairedWith.hits)，不提供 \(pairedWithout.hits)")
-            // 两个比例之差的 95% 区间（同一批题目，按独立样本近似，偏保守）。
-            let n = Double(pairedWith.total)
-            let se = ((with * (1 - with) + without * (1 - without)) / n).squareRoot()
-            m.interval = [with - without - 1.96 * se, with - without + 1.96 * se]
+        if let paired = ClusteredStats.paired(pairs) {
+            let with = pairs.count { $0.a == 1 }, without = pairs.count { $0.b == 1 }
+            var m = w(MetricCatalog.qaGain).value(paired.difference, n: pairs.count, note: "两种条件都完成评分的 \(pairs.count) 道可回答题：提供 \(with)，不提供 \(without)")
+            // 每题一次作答，按题配对（与 Agent QA 相同的区间，docs/benchmark.md §7.2）。
+            m.interval = paired.interval
             ctx.add(m)
         } else {
             ctx.add(w(MetricCatalog.qaGain).missing("没有两种条件都完成评分的可回答题"))

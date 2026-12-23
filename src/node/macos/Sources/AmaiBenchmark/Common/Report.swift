@@ -10,6 +10,12 @@ public enum BenchReport {
         return "\(f(n))/\(f(d))"
     }
 
+    /// 样本数；重复作答的指标同时写出题数（区间按题数算）。
+    static func samples(_ m: Measurement) -> String {
+        guard let n = m.n else { return "" }
+        return m.clusters.map { "\(n)（\($0) 题）" } ?? String(n)
+    }
+
     static func uncertainty(_ m: Measurement, _ spec: MetricSpec) -> String {
         let unit = m.unit ?? spec.unit
         if let d = m.distribution {
@@ -104,7 +110,7 @@ public enum BenchReport {
                 lines += ["", "### \(item.title)", "", "| 指标 | 条件 | 值 | 分子/分母 | n | 不确定性 | GT | 数据集 | 说明 |", "|---|---|---|---|---|---|---|---|---|"]
                 for m in ms {
                     guard let spec = r.spec(m.metric) else { continue }
-                    lines.append("| \(spec.name) \(arrow(spec.direction)) | \(escape(m.variant ?? "")) | \(value(m, spec)) | \(fraction(m, spec)) | \(m.n.map(String.init) ?? "") | \(uncertainty(m, spec)) | \(m.groundTruth.label) | \(m.datasets.joined(separator: ", ")) | \(escape(m.note ?? "")) |")
+                    lines.append("| \(spec.name) \(arrow(spec.direction)) | \(escape(m.variant ?? "")) | \(value(m, spec)) | \(fraction(m, spec)) | \(samples(m)) | \(uncertainty(m, spec)) | \(m.groundTruth.label) | \(m.datasets.joined(separator: ", ")) | \(escape(m.note ?? "")) |")
                 }
                 // 分组：分 App、分场景与最差组。
                 let grouped = ms.filter { $0.status == .measured && !$0.breakdowns.isEmpty }
@@ -114,7 +120,10 @@ public enum BenchReport {
                         guard let spec = r.spec(m.metric) else { continue }
                         for b in m.breakdowns {
                             let unit = m.unit ?? spec.unit
-                            let groups = b.groups.map { "\($0.key) \(unit.format($0.value))（\(Int($0.numerator))/\(Int($0.denominator))）" }.joined(separator: "；")
+                            let groups = b.groups.map { g in
+                                let clustered = g.clusters.map { "，\($0) 题" + (g.interval.map { "，\(unit.format($0[0]))–\(unit.format($0[1]))" } ?? "") } ?? ""
+                                return "\(g.key) \(unit.format(g.value))（\(Int(g.numerator))/\(Int(g.denominator))\(clustered)）"
+                            }.joined(separator: "；")
                             let worst = b.worst.map { "\($0.key) \(unit.format($0.value))" } ?? "—"
                             lines.append("| \(spec.name)\(m.variant.map { "〔\(escape($0))〕" } ?? "") | \(b.by) | \(unit.format(b.macro)) | \(unit.format(b.micro)) | \(escape(worst)) | \(escape(groups)) |")
                         }
@@ -131,17 +140,21 @@ public enum BenchReport {
         // 信息漏斗
         if !r.funnels.isEmpty {
             lines += ["", "## 信息漏斗", "",
-                      "同一批事实在各阶段的去向。每一级只统计对那个事实**适用**的（干扰项不该进记忆；没有题目问到的事实不参与问答）；「第一处缺口」是第一处适用却没有到达的一级；「最终丢失」是从这一级起后面再没有任何一级到达——中间缺了一级、后面又到达的（例如活动记录里没有、长期记忆里有）只算缺口，不算丢失。概览里不直接可见不算缺口，只要还能一步读到。"]
+                      "同一批事实在各阶段的去向。每一级只统计对那个事实**适用**的（干扰项不该进记忆；没有题目问到的事实不参与问答）；「第一处缺口」是第一处适用却没有到达的一级；「最终丢失」是从这一级起后面再没有任何一级到达——中间缺了一级、后面又到达的（例如活动记录里没有、长期记忆里有）只算缺口，不算丢失。概览里不直接可见不算缺口，只要还能一步读到。长期记忆之后分成两条并列的下游路径——内置助手、外部 Agent（经对外 MCP）——各自检索、各自回答，「最终丢失」按路径分列；「第一处缺口」是内置助手那一条的。"]
             for f in r.funnels where (f.run ?? 1) == 1 {
-                lines += ["", "### \(f.dataset)（\(f.facts) 个事实，\(f.mode == "perception" ? "正式采集器" : "按构造入库")）", "", "| 阶段 | 适用 | 到达 | 保留率 | 第一处缺口 | 最终丢失 |", "|---|---|---|---|---|---|"]
+                let external = f.rows.contains { $0.lostHereExternal != nil }
+                lines += ["", "### \(f.dataset)（\(f.facts) 个事实，\(f.mode == "perception" ? "正式采集器" : "按构造入库")）", "",
+                          "| 阶段 | 适用 | 到达 | 保留率 | 第一处缺口 | 最终丢失\(external ? "（内置助手） | 最终丢失（外部 Agent）" : "") |", "|---|---|---|---|---|---|\(external ? "---|" : "")"]
                 for row in f.rows {
                     let rate = row.present.map { row.applicable > 0 ? String(format: "%.0f%%", Double($0) / Double(row.applicable) * 100) : "—" } ?? "未运行"
-                    lines.append("| \(row.stage.title) | \(row.applicable) | \(row.present.map(String.init) ?? "—") | \(rate) | \((row.firstGapHere ?? []).joined(separator: " ")) | \(row.lostHere.joined(separator: " ")) |")
+                    lines.append("| \(row.stage.title) | \(row.applicable) | \(row.present.map(String.init) ?? "—") | \(rate) | \((row.firstGapHere ?? []).joined(separator: " ")) | \(row.lostHere.joined(separator: " ")) |"
+                        + (external ? " \((row.lostHereExternal ?? []).joined(separator: " ")) |" : ""))
                 }
-                lines += ["", "<details><summary>逐个事实</summary>", "", "| 事实 | 应用 | " + FunnelStage.allCases.map(\.title).joined(separator: " | ") + " | 最终丢失 | 中间缺口 |",
-                          "|---|---|" + FunnelStage.allCases.map { _ in "---" }.joined(separator: "|") + "|---|---|"]
+                // 逐事实标记按位置存，列数以这份结果自己的各级为准（旧结果没有外部 Agent 的两级）。
+                lines += ["", "<details><summary>逐个事实</summary>", "", "| 事实 | 应用 | " + f.rows.map(\.stage.title).joined(separator: " | ") + " | 最终丢失 | 中间缺口 |\(external ? " 最终丢失（外部 Agent） |" : "")",
+                          "|---|---|" + f.rows.map { _ in "---" }.joined(separator: "|") + "|---|---|\(external ? "---|" : "")"]
                 for p in f.perFact {
-                    lines.append("| \(p.fact) \(escape(String(p.statement.prefix(28)))) | \(p.app) | \(p.marks.joined(separator: " | ")) | \(p.loss ?? "") | \(p.firstGap ?? "") |")
+                    lines.append("| \(p.fact) \(escape(String(p.statement.prefix(28)))) | \(p.app) | \(p.marks.joined(separator: " | ")) | \(p.loss ?? "") | \(p.firstGap ?? "") |\(external ? " \(p.externalLoss ?? "") |" : "")")
                 }
                 lines += ["", "✓ 到达　✗ 没到　– 不适用　? 这一级没有运行", "", "</details>"]
             }

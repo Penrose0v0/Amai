@@ -13,12 +13,15 @@ public enum Bench {
     /// 读不了或不合格的文件直接报错，不静默跳过：少跑一个场景，结果就不能和基线比。
     public static func scenarios(_ options: BenchOptions) throws -> [(scenario: Scenario, dataset: BenchDataset)] {
         var out: [(Scenario, BenchDataset)] = []
-        for kind in ["synthetic", "real-world"] {
-            let directory = options.datasets.appendingPathComponent(kind, isDirectory: true)
+        // Agent QA 自己的场景（agent-qa/scenarios）也是合成数据，但只在 --scenario 点名时加载：
+        // 不点名就混进来的话，其他评价项的数据集会跟着变，与已有基线不可比，运行时间也成倍增加。
+        for (kind, folder) in [("synthetic", "synthetic"), ("synthetic", "agent-qa/scenarios"), ("real-world", "real-world")] {
+            if folder == "agent-qa/scenarios", options.scenarios == nil { continue }
+            let directory = options.datasets.appendingPathComponent(folder, isDirectory: true)
             let files = ((try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? [])
                 .filter { $0.pathExtension == "json" }.sorted { $0.lastPathComponent < $1.lastPathComponent }
             for url in files {
-                let path = "eval/benchmark/datasets/\(kind)/\(url.lastPathComponent)"
+                let path = "eval/benchmark/datasets/\(folder)/\(url.lastPathComponent)"
                 // 同一目录下不是场景的辅助文件（脱敏误报的句子集）。
                 if url.lastPathComponent == PrivacyEvaluator.benignFile { continue }
                 let scenario: Scenario

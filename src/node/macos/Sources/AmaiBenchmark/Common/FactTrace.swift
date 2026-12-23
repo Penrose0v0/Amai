@@ -3,12 +3,30 @@ import Foundation
 // 信息漏斗（docs/benchmark.md §5）：同一个事实在各阶段的去向。
 //
 //   原始环境 → 感知输出 → Bridge 入库 → 概览直接可见 → 概览及工具可达 → Agent 实际读取
-//            → 活动记录 → 长期记忆 → 下游检索 → 问答结果
+//            → 活动记录 → 长期记忆 ┬→ 内置助手检索 → 内置助手回答
+//                                  └→ 外部 Agent 获取 → 外部 Agent 回答
+//
+// 长期记忆之后是两条并列的下游路径（内置助手的 QA、外部 Agent 经对外 MCP 的问答）：各自检索、各自回答，一条路径上丢了不影响另一条，
+// 所以"第一处缺口"与"最终丢失"按路径分别计算。
 //
 // 不是每个事实都要走完每一级：干扰项不该进记忆，长期记忆不需要留下所有屏幕信息。每一级是否"适用"由事实的类型与期望决定。
 
 public enum FunnelStage: String, Codable, Sendable, CaseIterable {
     case environment, perception, store, overviewDirect, reachable, agentRead, activity, memory, retrieval, answer
+    // 外部 Agent 的两级排在最后：旧结果的逐事实标记（按位置存）只有前面十级，仍然对得上。
+    case externalRetrieval, externalAnswer
+
+    /// 长期记忆之后的下游路径。
+    public enum Path: String, Codable, Sendable { case assistant, external }
+
+    /// 这一级属于哪条下游路径；两条路径共用的主干为 nil。
+    public var path: Path? {
+        switch self {
+        case .retrieval, .answer: .assistant
+        case .externalRetrieval, .externalAnswer: .external
+        default: nil
+        }
+    }
 
     public var title: String {
         switch self {
@@ -20,8 +38,10 @@ public enum FunnelStage: String, Codable, Sendable, CaseIterable {
         case .agentRead: "Agent 实际读取"
         case .activity: "活动记录"
         case .memory: "长期记忆"
-        case .retrieval: "下游检索"
-        case .answer: "问答结果"
+        case .retrieval: "内置助手检索"
+        case .answer: "内置助手回答"
+        case .externalRetrieval: "外部 Agent 获取"
+        case .externalAnswer: "外部 Agent 回答"
         }
     }
 }
@@ -84,10 +104,11 @@ public struct FactTrace: Sendable {
     /// 该出现在活动或记忆里的事实（概览与工具的可达性对它有意义）。
     public var isRelevant: Bool { fact.expect?.activity == true || fact.expect?.memory == true }
 
-    /// 适用并且运行了的各级（概览里没有直接写出来不算缺口：只要还能一步读到，由「概览及工具可达」那一级判断）。
-    private var judged: [StageResult] {
-        stages.filter { $0.applicable && $0.present != nil && $0.stage != .overviewDirect }
+    /// 一条下游路径（连同共用的主干）上适用并且运行了的各级（概览里没有直接写出来不算缺口：只要还能一步读到，由「概览及工具可达」那一级判断）。
+    private func judged(_ path: FunnelStage.Path) -> [StageResult] {
+        stages.filter { $0.applicable && $0.present != nil && $0.stage != .overviewDirect && ($0.stage.path == nil || $0.stage.path == path) }
     }
+    private var judged: [StageResult] { judged(.assistant) }
 
     /// 第一处缺口：第一处"适用、运行了、但没有到达"的地方。后面的阶段可能又到达了
     /// （例如活动记录里没有、长期记忆里有），所以它不一定是信息最终丢掉的地方。全部到达时为 nil。
@@ -101,8 +122,11 @@ public struct FactTrace: Sendable {
 
     /// 最终丢失：最后一处到达之后的第一处缺口 —— 从这里起后面再没有任何一级到达，信息在这里断了。
     /// 全部到达、或缺口之后后面的阶段又到达了（已恢复）时为 nil。
-    public var lossStage: FunnelStage? {
-        let ran = judged
+    public var lossStage: FunnelStage? { lossStage(.assistant) }
+
+    /// 同上，沿指定的下游路径。没有 `path` 的写法是内置助手那一条（外部 Agent 的路径加入之前的口径）。
+    public func lossStage(_ path: FunnelStage.Path) -> FunnelStage? {
+        let ran = judged(path)
         guard let last = ran.lastIndex(where: { $0.present == true }) else { return ran.first?.stage }
         return ran[(last + 1)...].first?.stage
     }
@@ -122,6 +146,8 @@ public struct FactTrace: Sendable {
         case .memory: "读到了但没有写进长期记忆"
         case .retrieval: "记忆里有但下游没有检索到"
         case .answer: "检索到了但答错"
+        case .externalRetrieval: "Amai 里有但外部 Agent 没有取到"
+        case .externalAnswer: "外部 Agent 取到了但答错"
         }
     }
 }
@@ -261,6 +287,19 @@ public enum FactTraces {
                 answered = judged.isEmpty ? nil : judged.contains { $0.withJudgment?.verdict == .correct }
             }
 
+            // 外部 Agent（MCP 组）：同一道题作答几次，至少一半的作答取到 / 答对才算到达，不因为某一次碰巧取到就算。
+            var fetched: Bool?, externallyAnswered: Bool?
+            if let agentQA = run.agentQA, !asking.isEmpty {
+                let ids = Set(asking.map(\.id))
+                let trials = agentQA.trials.filter { $0.group == .mcp && $0.completed && ids.contains($0.question) }
+                func reached(_ ok: (AgentTrial) -> Bool, among: [AgentTrial]) -> Bool? {
+                    guard !among.isEmpty else { return nil }
+                    return Dictionary(grouping: among, by: \.question).values.contains { ts in 2 * ts.filter(ok).count >= ts.count }
+                }
+                fetched = reached({ $0.evidenceObtained[fact.id] == true }, among: trials)
+                externallyAnswered = reached({ $0.judgment?.verdict == .correct }, among: trials.filter { $0.judgment?.verdict != nil })
+            }
+
             let relevant = trace.isRelevant
             trace.stages = [
                 StageResult(stage: .environment, applicable: true, present: !sightings.isEmpty),
@@ -273,6 +312,8 @@ public enum FactTraces {
                 StageResult(stage: .memory, applicable: fact.expect?.memory == true, present: generation == nil ? nil : !trace.memories.isEmpty),
                 StageResult(stage: .retrieval, applicable: !asking.isEmpty, present: retrieved),
                 StageResult(stage: .answer, applicable: !asking.isEmpty, present: answered),
+                StageResult(stage: .externalRetrieval, applicable: !asking.isEmpty, present: fetched),
+                StageResult(stage: .externalAnswer, applicable: !asking.isEmpty, present: externallyAnswered),
             ]
             return trace
         }
@@ -290,6 +331,8 @@ public struct FunnelRow: Codable, Sendable, Equatable {
     public var lostHere: [String]
     /// 第一处缺口在这一级的事实（包括之后又恢复的）。2026-12-13 复核之前的结果里没有（读出来是 nil）。
     public var firstGapHere: [String]?
+    /// 沿外部 Agent 那条路径，最终丢在这一级的事实。没有运行外部 Agent 问答时（以及 2026-12-23 之前的结果）为 nil。
+    public var lostHereExternal: [String]?
 }
 
 public struct FunnelTable: Codable, Sendable, Equatable {
@@ -311,22 +354,28 @@ public struct FunnelTable: Codable, Sendable, Equatable {
         public var loss: String?
         /// 第一处缺口（与最终丢失不同时才有意义：说明中间缺了一级、后来又恢复了）。
         public var firstGap: String?
+        /// 沿外部 Agent 那条路径的最终丢失；没有丢或没有运行时为 nil。
+        public var externalLoss: String?
     }
 
     public static func build(_ run: ScenarioRun, traces: [FactTrace]) -> FunnelTable {
-        let rows = FunnelStage.allCases.map { stage -> FunnelRow in
+        // 外部 Agent 的两级只在运行了它的时候列出。
+        let external = run.agentQA != nil
+        let stages = FunnelStage.allCases.filter { external || $0.path != .external }
+        let rows = stages.map { stage -> FunnelRow in
             let applicable = traces.filter { $0.stage(stage).applicable }
             let ran = applicable.contains { $0.stage(stage).present != nil }
             return FunnelRow(
                 stage: stage, applicable: applicable.count, present: ran ? applicable.filter { $0.present(stage) }.count : nil,
                 lostHere: traces.filter { $0.lossStage == stage }.map(\.fact.id),
-                firstGapHere: traces.filter { $0.firstGap == stage }.map(\.fact.id)
+                firstGapHere: traces.filter { $0.firstGap == stage }.map(\.fact.id),
+                lostHereExternal: external ? traces.filter { $0.lossStage(.external) == stage }.map(\.fact.id) : nil
             )
         }
         let perFact = traces.map { t in
             PerFact(
                 fact: t.fact.id, statement: t.fact.statement, app: run.scenario.window(t.fact.window)?.app ?? "?",
-                marks: FunnelStage.allCases.map { s in
+                marks: stages.map { s in
                     let r = t.stage(s)
                     guard r.applicable else { return "–" }
                     return r.present.map { $0 ? "✓" : "✗" } ?? "?"
@@ -335,7 +384,8 @@ public struct FunnelTable: Codable, Sendable, Equatable {
                     if stage == .retrieval, let category = t.blockedCategory { return "记忆在 \(category) 分区：助手的默认授权不开放（策略，不是检索失败）" }
                     return FactTrace.cause(stage)
                 },
-                firstGap: t.recoveredAfterGap ? t.firstGap.map { "\(FactTrace.cause($0))（之后恢复）" } : nil
+                firstGap: t.recoveredAfterGap ? t.firstGap.map { "\(FactTrace.cause($0))（之后恢复）" } : nil,
+                externalLoss: external ? t.lossStage(.external).map(FactTrace.cause) : nil
             )
         }
         return FunnelTable(dataset: run.datasetId, mode: run.mode, facts: traces.count, rows: rows, perFact: perFact)
