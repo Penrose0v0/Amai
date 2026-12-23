@@ -27,7 +27,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 APP=".build/verify/Amai.app"
-BUNDLE_ID="com.amai.app.verify"
+# 另取一个：以前的验证在这个标识符下登录过模型来源时，钥匙串里的条目会让重新签名的包弹出授权框、停在那里。
+BUNDLE_ID="${AMAI_VERIFY_BUNDLE_ID:-com.amai.app.verify}"
 
 usage() { sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//'; exit 1; }
 

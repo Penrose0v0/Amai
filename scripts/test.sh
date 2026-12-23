@@ -52,7 +52,8 @@ go_tests() {
     echo "→ go vet ${packages[*]}"
     go vet "${packages[@]}"
     echo "→ go test -race ${packages[*]}"
-    go test -race "${packages[@]}"
+    # store 单独约 9 分钟，缺省的 10 分钟上限在机器有负载时不够。
+    go test -race -timeout 20m "${packages[@]}"
     # 只在跑全部包时补带标签的一轮；只跑某几个包时，它们用到标签的话自己加 -tags。
     if [ "${packages[*]}" = "./..." ]; then
         local tag tagged
