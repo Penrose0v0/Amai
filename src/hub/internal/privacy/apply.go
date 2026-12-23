@@ -124,15 +124,16 @@ func Pack(windows []Window, windowsPerBatch, blocksPerBatch int) []Batch {
 }
 
 // Split 把待分类块多于 maxPending 的窗口拆成几段，每段至多 maxPending 个待分类块。
-// 应用与标题只在第一段里分类；上下文块（已有等级的）每段都带上；段内按块的标识排序。
+// 应用与标题只在第一段里分类；上下文块（已有等级的）每段都带上；段内保持原来的顺序。
 // 对应 PrivacyClassificationWorker.split。
 func Split(window Window, maxPending int) []Window {
-	var pending, context []Block
-	for _, block := range window.Blocks {
+	// 段内保持窗口里原来的顺序（存储层按块的标识排序给出；被切开的长文本用临时标识，不能按标识排）。
+	var pending, context []int
+	for index, block := range window.Blocks {
 		if block.Pending {
-			pending = append(pending, block)
+			pending = append(pending, index)
 		} else {
-			context = append(context, block)
+			context = append(context, index)
 		}
 	}
 	if len(pending) <= maxPending {
@@ -141,8 +142,12 @@ func Split(window Window, maxPending int) []Window {
 	var parts []Window
 	for start := 0; start < len(pending); start += maxPending {
 		chunk := pending[start:min(start+maxPending, len(pending))]
-		blocks := append(append([]Block{}, chunk...), context...)
-		sort.SliceStable(blocks, func(i, j int) bool { return blocks[i].ID < blocks[j].ID })
+		indexes := append(append([]int{}, chunk...), context...)
+		sort.Ints(indexes)
+		blocks := make([]Block, len(indexes))
+		for i, index := range indexes {
+			blocks[i] = window.Blocks[index]
+		}
 		part := window
 		part.NeedsApp = start == 0 && window.NeedsApp
 		part.NeedsTitle = start == 0 && window.NeedsTitle

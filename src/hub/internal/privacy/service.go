@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"math"
 	"sort"
 	"strings"
 	"sync"
@@ -376,6 +377,7 @@ func (s *Service) work(
 	ctx context.Context, contexts []int64, restriction store.PrivacyBlockRestriction, reader domain.Principal,
 	classifier Classifier, options ServiceOptions, counter *counter,
 ) {
+	segments := newSegmenter()
 	var windows []Window
 	for _, id := range contexts {
 		if ctx.Err() != nil {
@@ -386,7 +388,8 @@ func (s *Service) work(
 		if err != nil || window == nil {
 			continue
 		}
-		windows = append(windows, *window)
+		expanded := segments.expand(*window, segmentBudgetFactor*options.MaxPendingBlocksPerContext)
+		windows = append(windows, expanded)
 		counter.request(window.PendingCount())
 	}
 	batches := Pack(windows, options.WindowsPerBatch, options.BlocksPerBatch)
@@ -403,7 +406,8 @@ func (s *Service) work(
 		}
 		if err == nil {
 			var applied Applied
-			if applied, err = Apply(ctx, s.observations, result, batch, basis); err == nil {
+			answered, levels := segments.collect(batch, result)
+			if applied, err = Apply(ctx, s.observations, levels, answered, basis); err == nil {
 				counter.add(applied.Blocks+applied.Fields, result.Usage)
 				return
 			}
@@ -610,6 +614,10 @@ func (s *Service) workDerived(ctx context.Context, items []DerivedItem, classifi
 	}
 	counter.request(0)
 	basis := domain.BasisModel(classifier.Identifier())
+	segments := newSegmenter()
+	for index := range windows {
+		windows[index] = segments.expand(windows[index], math.MaxInt)
+	}
 	for _, batch := range Pack(windows, options.WindowsPerBatch, options.BlocksPerBatch) {
 		if ctx.Err() != nil {
 			return
@@ -623,7 +631,8 @@ func (s *Service) workDerived(ctx context.Context, items []DerivedItem, classifi
 			continue
 		}
 		levels := map[DerivedTarget]domain.PrivacyLevel{}
-		for target, level := range result.Levels {
+		_, complete := segments.collect(batch, result)
+		for target, level := range complete.Levels {
 			if derived, ok := targets[target.ID]; ok && target.Kind == TargetBlock {
 				levels[derived] = level
 			}

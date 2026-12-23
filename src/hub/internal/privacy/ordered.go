@@ -97,11 +97,15 @@ func appLabel(window Window) string {
 
 // cleanText：内容块里的换行换成空格，按字符数（字形簇）截断并加省略号。对应 PrivacyClassificationPrompt.clean。
 func cleanText(text string, maxCharacters int) string {
-	flat := strings.ReplaceAll(strings.ReplaceAll(text, "\r", " "), "\n", " ")
+	flat := flattenText(text)
 	if maxCharacters > 0 && characterCountExceeds(flat, maxCharacters) {
 		flat = characterPrefix(flat, maxCharacters) + "…"
 	}
 	return flat
+}
+
+func flattenText(text string) string {
+	return strings.ReplaceAll(strings.ReplaceAll(text, "\r", " "), "\n", " ")
 }
 
 // binaryOutputRules 是二元问题的输出说明：用 true / false，不用 0 / 1——同一个提示里有 0–3 的等级定义，
@@ -286,6 +290,7 @@ const (
 // OrderedOptions 是按顺序输出的分类器的参数。用 DefaultOrderedOptions 取得默认值。
 type OrderedOptions struct {
 	// 每个内容块在提示词里最多保留多少个字符（超出的截掉）；不大于零时不截断。
+	// 按需分类（Service）先把更长的条目切成几段，不依赖这里的截断（见 segments.go）。
 	MaxCharactersPerBlock int
 	// 每个条目的输出预算：一个整数加分隔符，约 2–3 token；留出余量给模型的空白与格式。
 	MaxOutputTokensPerItem int
@@ -295,7 +300,7 @@ type OrderedOptions struct {
 
 // DefaultOrderedOptions：每块 300 个字符，每个条目 6 个输出 token，至少 64 个，温度 0。
 func DefaultOrderedOptions() OrderedOptions {
-	return OrderedOptions{MaxCharactersPerBlock: 300, MaxOutputTokensPerItem: 6, MinOutputTokens: 64, Temperature: 0}
+	return OrderedOptions{MaxCharactersPerBlock: maxItemCharacters, MaxOutputTokensPerItem: 6, MinOutputTokens: 64, Temperature: 0}
 }
 
 // OrderedClassifier 是按顺序输出的分类器。对应 OrderedPrivacyClassifier。

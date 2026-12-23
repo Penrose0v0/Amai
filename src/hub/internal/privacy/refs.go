@@ -207,7 +207,7 @@ type RefOptions struct {
 // DefaultRefOptions：每块 300 个字符，每个条目 24 个输出 token，至少 256 个，温度 0，要理由，提示词 p3。
 func DefaultRefOptions() RefOptions {
 	return RefOptions{
-		MaxCharactersPerBlock: 300, MaxOutputTokensPerItem: 24, MinOutputTokens: 256, Temperature: 0,
+		MaxCharactersPerBlock: maxItemCharacters, MaxOutputTokensPerItem: 24, MinOutputTokens: 256, Temperature: 0,
 		IncludeReasons: true, PromptVersion: "p3",
 	}
 }
