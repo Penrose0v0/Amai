@@ -104,19 +104,29 @@ public final class Outbox: Sendable {
 
     let queue: DatabaseQueue
     let blobDirectory: URL
+    /// 图像文件按内容哈希命名，相同的画面只有一份文件。"写文件 + 插入引用它的记录"与"删除记录、释放没人引用的图像 + 删文件"
+    /// 各自不在一个事务里，所以要互斥：否则一条记录的结论刚释放某张图、另一条记录又追加了同一张图时，事后删文件会删掉新记录要用的那份，
+    /// 上传时缺图（2026-12-24 日常实例出现过一次）。孤儿文件清扫也在其中。可重入：追加的路径里会调用清扫。
+    private let blobFiles = NSRecursiveLock()
     private let now: @Sendable () -> Date
     /// 测试用的故障点：图像文件已落盘、记录还没提交时调用（抛错即模拟写到一半中断）。
     let beforeCommit: (@Sendable () throws -> Void)?
+    /// 测试用：批次的图像文件已落盘、记录的事务还没开始时调用（用来让别的线程在这时释放同一张图）。
+    let afterImageFiles: (@Sendable () -> Void)?
 
     public convenience init(directory: URL, limits: Limits = Limits(), now: @escaping @Sendable () -> Date = { Date() }) throws {
         try self.init(directory: directory, limits: limits, now: now, beforeCommit: nil)
     }
 
-    init(directory: URL, limits: Limits, now: @escaping @Sendable () -> Date, beforeCommit: (@Sendable () throws -> Void)?) throws {
+    init(
+        directory: URL, limits: Limits, now: @escaping @Sendable () -> Date, beforeCommit: (@Sendable () throws -> Void)?,
+        afterImageFiles: (@Sendable () -> Void)? = nil
+    ) throws {
         self.directory = directory
         self.limits = limits
         self.now = now
         self.beforeCommit = beforeCommit
+        self.afterImageFiles = afterImageFiles
         blobDirectory = directory.appendingPathComponent("blobs", isDirectory: true)
         var recovered: URL?
         let opened: DatabaseQueue
@@ -277,6 +287,8 @@ public final class Outbox: Sendable {
 
     /// 没有被任何图像行引用的文件（写到一半中断留下的临时文件、记录提交之前崩溃留下的图像）删掉。
     func sweepOrphanFiles() throws {
+        blobFiles.lock()
+        defer { blobFiles.unlock() }
         let known = Set(try queue.read { db in try String.fetchAll(db, sql: "SELECT sha256 FROM blob") })
         let names = (try? FileManager.default.contentsOfDirectory(atPath: blobDirectory.path)) ?? []
         for name in names where !known.contains(name) {
@@ -289,6 +301,8 @@ public final class Outbox: Sendable {
     /// 追加一个已封装的批次（与它引用的图像、需要事后识别的面）。落在删除过的时间段里的不写。
     @discardableResult
     public func append(_ batch: SealedBatch) throws -> AppendResult {
+        blobFiles.lock()
+        defer { blobFiles.unlock() }
         var batch = batch
         // 图像先落盘（校验内容哈希），再在一个事务里写引用它的记录。
         var images: [(sha: String, type: String, bytes: Int64)] = []
@@ -303,6 +317,7 @@ public final class Outbox: Sendable {
             try writeBlobFile(image.sha256, image.data)
             images.append((image.sha256, type, Int64(image.data.count)))
         }
+        afterImageFiles?()
         let body = batch.protobuf()
         let deferrals = batch.surfaces.compactMap { surface -> (SealedSurface, DeferredRecognition)? in
             surface.local.deferral.map { (surface, $0) }
@@ -331,6 +346,8 @@ public final class Outbox: Sendable {
     /// 已封装的补写在一个事务里：只写还在等待中的面（取出等待记录、追加补写）。已不在等待中的计入 `gone`。
     /// 返回每条补写与它所在批次的时间（nil：已不在等待中，没有写入）。
     public func complete(_ completions: [RecognitionCompletion]) throws -> [(completion: RecognitionCompletion, wallTime: Date?)] {
+        blobFiles.lock()
+        defer { blobFiles.unlock() }
         var images: [String: (type: String, bytes: Int64)] = [:]
         var prepared: [RecognitionCompletion] = []
         for var completion in completions {
@@ -389,6 +406,8 @@ public final class Outbox: Sendable {
     /// 追加一条补写的画面（文字已经由 `complete` 追加过；这一条带着同样的文字与画面，Hub 对已补上的面只附图）。
     @discardableResult
     public func appendRecognitionImage(_ completion: RecognitionCompletion, wallTime: Date) throws -> AppendResult {
+        blobFiles.lock()
+        defer { blobFiles.unlock() }
         var blobs: [(String, String, Int64)] = []
         var completion = completion
         if case .encoded(let image) = completion.image {
@@ -713,6 +732,8 @@ public final class Outbox: Sendable {
 
     /// Hub 给了结论（已保存、重复、因墓碑丢弃）：删掉这条记录（版本对上才删）。
     public func conclude(seq: Int64, token: Int64) throws {
+        blobFiles.lock()
+        defer { blobFiles.unlock() }
         let released = try queue.write { db -> [String] in
             try db.execute(sql: "DELETE FROM record WHERE seq = ? AND token = ?", arguments: [seq, token])
             return try releaseOrphanBlobs(db)
@@ -722,6 +743,8 @@ public final class Outbox: Sendable {
 
     /// 连续确认水位：序号不大于它的记录全部已有结论。缺口声明要整段都不大于水位才删。
     public func concludeThrough(_ ack: Int64) throws {
+        blobFiles.lock()
+        defer { blobFiles.unlock() }
         guard ack > 0 else { return }
         let released = try queue.write { db -> [String] in
             try db.execute(sql: "DELETE FROM record WHERE last_seq <= ?", arguments: [ack])
@@ -732,6 +755,8 @@ public final class Outbox: Sendable {
 
     /// 永久拒绝：移入死信区（只留元数据：序号、种类、标识、时间与原因类别；记录体与图像删掉），不阻塞后续记录。
     public func deadLetter(seq: Int64, token: Int64, reason: String) throws {
+        blobFiles.lock()
+        defer { blobFiles.unlock() }
         let released = try queue.write { db -> [String] in
             guard let row = try Row.fetchOne(
                 db, sql: "SELECT kind, item_id, wall_time FROM record WHERE seq = ? AND token = ?", arguments: [seq, token]
@@ -760,6 +785,8 @@ public final class Outbox: Sendable {
 
     /// 一条记录里的图像发不出去（Hub 拒收、本机文件丢失）：去掉它的图像，另记一条缺口（reason = failure）。
     public func dropImages(seq: Int64, token: Int64) throws {
+        blobFiles.lock()
+        defer { blobFiles.unlock() }
         let released = try queue.write { db -> [String] in
             guard let time = try Row.fetchOne(db, sql: "SELECT wall_time FROM record WHERE seq = ? AND token = ?", arguments: [seq, token]) else { return [] }
             let outcome = try stripImages(seq: seq, db)
@@ -778,6 +805,8 @@ public final class Outbox: Sendable {
     /// 记下这段时间（之后落在其中的不再写入）与一条待在 Hub 上执行的删除。一个事务。返回那条待执行删除的编号。
     @discardableResult
     public func erase(from start: Date, to end: Date) throws -> Int64 {
+        blobFiles.lock()
+        defer { blobFiles.unlock() }
         let (id, released) = try queue.write { db -> (Int64, [String]) in
             try db.execute(
                 sql: "INSERT INTO erased_range (start_time, end_time, host_erased, created_at) VALUES (?, ?, 0, ?)",
@@ -805,6 +834,8 @@ public final class Outbox: Sendable {
 
     /// Hub 下发的墓碑：清掉发件箱里命中的记录与等待（同 `erase`，但不需要再在 Hub 上删），记下已处理到的墓碑编号。可重复执行。
     public func applyTombstone(seq: Int64, start: Date, end: Date) throws {
+        blobFiles.lock()
+        defer { blobFiles.unlock() }
         let released = try queue.write { db -> [String] in
             let known = try Bool.fetchOne(db, sql: "SELECT EXISTS(SELECT 1 FROM erased_range WHERE host_tombstone = ?)", arguments: [seq]) ?? false
             if !known {

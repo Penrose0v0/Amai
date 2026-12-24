@@ -155,6 +155,49 @@ struct OutboxTests {
         #expect(try reopened.append(Self.sealed(Synth.simple(3, at: 3))) == .appended(seq: 2))
     }
 
+    @Test("an image that one record's conclusion releases while another record appends the same image stays on disk")
+    func releaseDuringAppendOfTheSameImage() throws {
+        let dir = temporaryDirectory("outbox-same-image")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let first = Self.sealed(Synth.simple(1, at: 1, image: 7), images: true)
+        let second = Self.sealed(Synth.simple(2, at: 2, image: 7), images: true)
+        func imageHash(_ batch: SealedBatch) -> String? {
+            batch.surfaces.compactMap { surface -> String? in
+                if case .encoded(let image) = surface.image { return image.sha256 }
+                return nil
+            }.first
+        }
+        let sha = try #require(imageHash(first))
+        #expect(imageHash(second) == sha)
+        final class Shared: @unchecked Sendable {
+            var outbox: Outbox?
+            var armed = false
+            let concluded = DispatchSemaphore(value: 0)
+        }
+        let shared = Shared()
+        // 第二次追加写好图像文件、还没写记录时，另一个线程给第一条记录下结论（释放同一张图）。修复之前结论在这时完成，
+        // 事后删掉了第二条记录要用的文件；现在它要等追加结束，这里等待超时后继续。
+        let outbox = try Outbox(directory: dir, limits: Outbox.Limits(), now: { Date() }, beforeCommit: nil, afterImageFiles: {
+            guard shared.armed else { return }
+            shared.armed = false
+            DispatchQueue.global().async {
+                let token = try? shared.outbox?.next(now: Date(), limit: 1, maxBytes: 1 << 30).first?.token
+                try? shared.outbox?.conclude(seq: 1, token: token ?? 0)
+                shared.concluded.signal()
+            }
+            _ = shared.concluded.wait(timeout: .now() + 0.5)
+        })
+        shared.outbox = outbox
+        #expect(try outbox.append(first) == .appended(seq: 1))
+        shared.armed = true
+        #expect(try outbox.append(second) == .appended(seq: 2))
+        _ = shared.concluded.wait(timeout: .now() + 5)
+        let records = try outbox.next(now: Date(), limit: 10, maxBytes: 1 << 30)
+        #expect(records.map(\.seq) == [2])
+        #expect(records.first?.blobs.map(\.sha256) == [sha])
+        #expect(outbox.blobData(sha) != nil)
+    }
+
     @Test("deferred surfaces wait on the device; completions are written once and only while pending")
     func deferredQueue() throws {
         let dir = temporaryDirectory("outbox-deferred")
