@@ -140,7 +140,7 @@ public enum ChatEvent: Sendable, Equatable {
 }
 
 public protocol ChatModel: Sendable {
-    /// 例如 `mlx:gemma-4-e4b-it-4bit`、`anthropic:claude-opus-5-5`。
+    /// 例如 `anthropic:claude-opus-5-5`、`claude-code:sonnet`。
     var identifier: String { get }
     /// 本地实现为 false；任何网络调用的实现必须为 true。
     var sendsDataOffDevice: Bool { get }
