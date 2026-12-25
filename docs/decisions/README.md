@@ -46,3 +46,4 @@
 | [0023](0023-external-model-services.md) | 移除内置的本地模型推理，模型经订阅、API Key 与外部服务接入 | Accepted（2026-12-20） |
 | [0024](0024-permission-semantics.md) | 权限语义：类别覆盖三层、同一信息取最高等级、统一的限制提示 | Accepted（2026-12-23；第 1 阶段已实现，类别与同一信息未实施） |
 | [0025](0025-device-scoped-erase.md) | 设备可以删除自己上报的数据：墓碑带设备范围 | Accepted（2026-12-25；修订 0021 §6） |
+| [0026](0026-hub-as-authorization-center.md) | Hub 是账户与授权中心：设备与 Agent 各自授权、各自吊销；App 默认两种角色；重新配对后保留发件箱 | Accepted（2026-12-26；重新配对后的恢复未实现） |
