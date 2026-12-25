@@ -146,6 +146,12 @@ extension PrivacySettingsEnvironment {
             guard retention.storesImages else { return .notStored }
             return retention.hasImageRetentionDays ? .days(Int(retention.imageRetentionDays)) : .forever
         }
+        if let mcpTokens {
+            env.isOnAnotherDevice = { principal in
+                guard let name = HubMCPTokens.clientName(of: principal) else { return false }
+                return await (try? mcpTokens.isOnAnotherDevice(name)) ?? false
+            }
+        }
         // 定时备份是 Hub 才有的功能（v0.3.x 没有）：只在经 Hub 时提供。
         env.scheduledBackup = .init(
             load: { try await hub.scheduledBackup() },

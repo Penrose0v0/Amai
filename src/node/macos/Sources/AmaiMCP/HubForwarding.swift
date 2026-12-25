@@ -21,6 +21,8 @@ import Foundation
 /// 外部客户端的配置里可能还写着改名之前的 `--host-binary`、`AMAI_HOST_BIN`、`AMAI_MCP_HOST_IDLE`，照样接受；
 /// Hub 由别人启动（`hubLaunch` 为 `external`）时最后再找 `PATH`。
 ///
+/// App 连接的是另一台 Mac 上的 Hub（`remote`）时经 TLS 转发到那里，令牌在 `<数据根目录>/remote-hubs/<Hub>/mcp-tokens` 下。
+///
 /// 一体形态（`managed`）下带 `--start-hub`：App 没有运行时由转发进程按需起一个只读的 Hub（`serve --memory-generation=off
 /// --exit-when-idle`，缺省空闲 10 分钟；`AMAI_MCP_HUB_IDLE` 可改），v0.3 里"App 退出后 MCP 仍可用"因此不退化。
 public enum HubForwarding {
@@ -59,6 +61,12 @@ public enum HubForwarding {
             tokenFile = hub.dataDirectory.appendingPathComponent("mcp-tokens", isDirectory: true).appendingPathComponent("\(client).token").path
         }
         guard fileExists(tokenFile) else {
+            if hub.launch == .remote {
+                return .failure("""
+                    This Mac uses the Amai Hub on another Mac, and there is no token for "\(client)" here (\(tokenFile)). \
+                    In Amai on this Mac, open Settings > Privacy and add access for an MCP client named "\(client)".
+                    """)
+            }
             return .failure("""
                 Amai now serves MCP from the Amai Hub, which needs a token for each client. No token for "\(client)" at \(tokenFile). \
                 Issue one with: amai-hub mcp-token issue --client \(client) --out "\(tokenFile)"
@@ -78,6 +86,14 @@ public enum HubForwarding {
         }
         guard let binary = candidates.first(where: isExecutable) else {
             return .failure("Amai now serves MCP from the Amai Hub, but the amai-hub program was not found (set AMAI_HUB_BIN or pass --hub-binary).")
+        }
+        if let remote = hub.remote {
+            // Hub 在另一台机器上：经 TLS，固定配对时确认过的证书指纹。App 没有运行时照样可用，不在这台 Mac 上起 Hub。
+            return .forward(
+                executable: binary, arguments: [
+                    binary, "mcp", "--url", "https://\(remote.address.text)/mcp", "--fingerprint", remote.address.fingerprint, "--token-file", tokenFile,
+                ], environment: [:]
+            )
         }
         // `amai-hub mcp` 从数据目录里的运行信息找到 Hub 的对外 MCP 端点；令牌经文件传，不出现在进程列表里。
         var forwarded = [binary, "mcp", "--token-file", tokenFile]

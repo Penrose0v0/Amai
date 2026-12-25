@@ -9,18 +9,23 @@ import Foundation
 /// | Hub 的数据目录（本地令牌、运行信息在这里） | `hostDataDirectory` | `AMAI_HUB_DATA_DIR` |
 /// | Hub 的 Unix socket | `hostSocket` | `AMAI_HUB_SOCKET` |
 /// | 设备身份 | `hostAuth`：`device`（默认）或 `local` | `AMAI_HUB_AUTH` |
-/// | 谁启动 Hub | `hostLaunch`：`managed` 或 `external` | `AMAI_HUB_LAUNCH` |
+/// | 谁启动 Hub | `hostLaunch`：`managed`、`external` 或 `remote` | `AMAI_HUB_LAUNCH` |
+/// | 配对过的远程 Hub（`remote`） | `hostRemoteAddress`、`hostRemoteFingerprint`、`hostRemoteDevice`、`hostRemoteName` | — |
 ///
 /// 缺省是 `managed`（一体形态）：App 从自己的包里启动并监管 `amai-hub`（`HubSupervisor`），
 /// Hub 原地接管 Swift 应用的 `store/`，位置由 `ManagedHubLayout` 推导（App 与 amai-mcp 相同）。
 /// 显式给出了数据目录或 socket（开发与测试连接一个手工启动的 Hub）时缺省是 `external`：App 不启动任何进程，
 /// 数据目录与 socket 的默认值与 `amai-hub serve` 相同（`~/Library/Application Support/Amai-Host` 与其中的 `host.sock`）。
+///
+/// `remote`：连接另一台机器上的 Hub（配对之后由 App 写入，`RemoteHub`）。这台 Mac 上不启动 Hub，本机 Hub 的数据留在原处不动。
 public struct HubConnectionSettings: Equatable, Sendable {
     public enum Launch: String, Equatable, Sendable {
         /// App 启动并监管同机的 Hub（一体形态）。
         case managed
         /// Hub 由别人启动（开发、测试、独立部署）；App 只连接。
         case external
+        /// Hub 在另一台机器上，经 TLS 连接（配对过，`remote` 给出地址与身份）。
+        case remote
     }
 
     public enum Auth: String, Equatable, Sendable {
@@ -34,13 +39,18 @@ public struct HubConnectionSettings: Equatable, Sendable {
     public var launch: Launch
     /// `managed` 时的完整布局（推理服务、运行文件、日志）；`external` 时为 nil。
     public var managedLayout: ManagedHubLayout?
+    /// `remote` 时的 Hub；这时 `dataDirectory` 是它在这台设备上的目录（外部 MCP 客户端的令牌），`socketPath` 为空。
+    public var remote: RemoteHub?
 
-    public init(socketPath: String, dataDirectory: URL, auth: Auth, launch: Launch = .external, managedLayout: ManagedHubLayout? = nil) {
+    public init(
+        socketPath: String, dataDirectory: URL, auth: Auth, launch: Launch = .external, managedLayout: ManagedHubLayout? = nil, remote: RemoteHub? = nil
+    ) {
         self.socketPath = socketPath
         self.dataDirectory = dataDirectory
         self.auth = auth
         self.launch = launch
         self.managedLayout = managedLayout
+        self.remote = remote
     }
 
     /// App 的偏好域（按实例：正式安装 `com.amai.app`，开发变体 `com.amai.app.dev`）。amai-mcp 由外部 Agent 启动、
@@ -61,12 +71,22 @@ public struct HubConnectionSettings: Equatable, Sendable {
         let explicitDirectory = value("hostDataDirectory", "AMAI_HUB_DATA_DIR")
         let explicitSocket = value("hostSocket", "AMAI_HUB_SOCKET")
         let auth = value("hostAuth", "AMAI_HUB_AUTH").flatMap(Auth.init(rawValue:)) ?? .device
-        let launch = value("hostLaunch", "AMAI_HUB_LAUNCH").flatMap(Launch.init(rawValue:))
-            ?? (explicitDirectory == nil && explicitSocket == nil ? .managed : .external)
+        let inferred: Launch = explicitDirectory == nil && explicitSocket == nil ? .managed : .external
+        var launch = value("hostLaunch", "AMAI_HUB_LAUNCH").flatMap(Launch.init(rawValue:)) ?? inferred
+        // `AMAI_SUPPORT_DIR`：App 数据根目录的显式位置（隔离的验证实例与端到端测试用；正式运行不设）。
+        let root = environment["AMAI_SUPPORT_DIR"].flatMap { $0.isEmpty ? nil : URL(fileURLWithPath: ($0 as NSString).expandingTildeInPath, isDirectory: true) }
+            ?? instance.supportRoot(in: support)
+        if launch == .remote {
+            if let remote = RemoteHub.known(in: defaults) {
+                return HubConnectionSettings(
+                    socketPath: "", dataDirectory: RemoteHub.directory(root: root, fingerprint: remote.address.fingerprint), auth: .device,
+                    launch: .remote, remote: remote
+                )
+            }
+            // 配对信息不完整：按没有选过处理。
+            launch = inferred
+        }
         if launch == .managed {
-            // `AMAI_SUPPORT_DIR`：App 数据根目录的显式位置（隔离的验证实例与端到端测试用；正式运行不设）。
-            let root = environment["AMAI_SUPPORT_DIR"].flatMap { $0.isEmpty ? nil : URL(fileURLWithPath: ($0 as NSString).expandingTildeInPath, isDirectory: true) }
-                ?? instance.supportRoot(in: support)
             let layout = ManagedHubLayout(supportRoot: root, instance: instance)
             return HubConnectionSettings(
                 socketPath: layout.hubSocketPath, dataDirectory: layout.dataDirectory, auth: auth, launch: .managed, managedLayout: layout

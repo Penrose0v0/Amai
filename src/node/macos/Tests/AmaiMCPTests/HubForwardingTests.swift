@@ -52,6 +52,35 @@ import Testing
         }
     }
 
+    /// App 连接的是另一台 Mac 上的 Hub：经 TLS、固定指纹，用那个 Hub 的令牌，不在本机起 Hub。
+    @Test func forwardsToARemoteHub() throws {
+        let fingerprint = String(repeating: "0123456789abcdef", count: 4)
+        let defaults = Self.defaults()
+        let hub = RemoteHub(address: try #require(RemoteHubAddress(address: "[fd00::2]:47800", fingerprint: fingerprint)), deviceId: "dev-1", name: "Pro")
+        hub.save(to: defaults)
+        let token = "/amai/remote-hubs/0123456789abcdef/mcp-tokens/claude.token"
+        let environment = ["AMAI_SUPPORT_DIR": "/amai"]
+        // 只是配对过、没有在用：仍是本机的 Hub。
+        #expect(HubConnectionSettings.locate(defaults: defaults, environment: environment).launch == .managed)
+        RemoteHub.setInUse(true, defaults: defaults)
+        #expect(Self.plan(["--client", "claude"], environment: environment, defaults: defaults, files: [token], executables: ["/opt/amai/amai-hub"]) == .forward(
+            executable: "/opt/amai/amai-hub", arguments: [
+                "/opt/amai/amai-hub", "mcp", "--url", "https://[fd00::2]:47800/mcp", "--fingerprint", fingerprint, "--token-file", token,
+            ], environment: [:]
+        ))
+        // 本机 Hub 的令牌不拿去给远程的 Hub。
+        guard case .failure = Self.plan(
+            ["--client", "claude"], environment: environment, defaults: defaults, files: ["/amai/store/mcp-tokens/claude.token"],
+            executables: ["/opt/amai/amai-hub"]
+        ) else {
+            Issue.record("used the local hub's token")
+            return
+        }
+        RemoteHub.setInUse(false, defaults: defaults)
+        #expect(HubConnectionSettings.locate(defaults: defaults, environment: environment).launch == .managed)
+        #expect(RemoteHub.known(in: defaults) == hub)
+    }
+
     /// 总是转发给 Hub：旧的开关与已经删除的 `--in-process` 都不会让它退回别的实现。
     @Test func alwaysForwardsToTheHub() {
         for arguments in [["--in-process"], ["--client", "claude"]] {

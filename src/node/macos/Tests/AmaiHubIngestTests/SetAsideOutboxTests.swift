@@ -166,7 +166,7 @@ struct SetAsideOutboxTests {
         // 没有确认之前，旧的内容不上传。
         #expect(try await hub.readPath().statistics().captures == 3 + 2)
         let item = try #require(await pipeline.setAside?.waiting().first)
-        #expect(item.records == 6 && item.hub == SetAsideOutboxes.hubKey(after.address.fingerprint))
+        #expect(item.records == 6 && item.hub == RemoteHub.key(after.address.fingerprint))
         #expect(try await pipeline.recover(item) == 6)
         #expect(await pipeline.uploader.drain() == .idle)
         #expect(try await hub.readPath().statistics().captures == 8)

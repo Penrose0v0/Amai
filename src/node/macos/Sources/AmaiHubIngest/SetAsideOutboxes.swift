@@ -1,4 +1,5 @@
 import AmaiCore
+import AmaiHubClient
 import Foundation
 
 /// 换下来的发件箱（ADR-0026 第 4 条）：重新配对、换到另一个 Hub 之后，原来的身份下还没送到的记录留在它自己的发件箱里，
@@ -23,19 +24,10 @@ public struct SetAsideOutbox: Sendable, Equatable, Identifiable {
 ///
 /// 没有在用的发件箱不上传，但用户删除时间段与 Hub 的墓碑对它们同样生效，保留期限也照样过期。
 public actor SetAsideOutboxes {
-    public static let remoteDirectoryName = "remote-hubs"
-
-    public static func hubKey(_ fingerprint: String) -> String { String(fingerprint.prefix(16)) }
-
-    /// 远程 Hub 在这台设备上的目录（发件箱、外部 MCP 客户端的令牌）。
-    public static func hubDirectory(root: URL, fingerprint: String) -> URL {
-        root.appendingPathComponent(remoteDirectoryName, isDirectory: true).appendingPathComponent(hubKey(fingerprint), isDirectory: true)
-    }
-
     public static func localOutbox(root: URL) -> URL { root.appendingPathComponent("outbox", isDirectory: true) }
 
     public static func remoteOutbox(root: URL, fingerprint: String, deviceId: String) -> URL {
-        hubDirectory(root: root, fingerprint: fingerprint).appendingPathComponent("outbox", isDirectory: true)
+        RemoteHub.directory(root: root, fingerprint: fingerprint).appendingPathComponent("outbox", isDirectory: true)
             .appendingPathComponent(deviceId, isDirectory: true)
     }
 
@@ -50,7 +42,7 @@ public actor SetAsideOutboxes {
     public init(root: URL, current: Outbox, fingerprint: String?, limits: Outbox.Limits = Outbox.Limits()) {
         self.root = root
         self.current = current
-        currentHub = fingerprint.map(Self.hubKey)
+        currentHub = fingerprint.map(RemoteHub.key)
         self.limits = limits
     }
 
@@ -169,7 +161,7 @@ public actor SetAsideOutboxes {
 
     private func remoteDirectories() -> [URL] {
         let files = FileManager.default
-        let hubs = root.appendingPathComponent(Self.remoteDirectoryName, isDirectory: true)
+        let hubs = root.appendingPathComponent(RemoteHub.directoryName, isDirectory: true)
         var out: [URL] = []
         for hub in (try? files.contentsOfDirectory(atPath: hubs.path)) ?? [] where !hub.hasPrefix(".") {
             let parent = hubs.appendingPathComponent(hub, isDirectory: true).appendingPathComponent("outbox", isDirectory: true)

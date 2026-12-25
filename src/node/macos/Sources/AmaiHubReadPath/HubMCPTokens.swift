@@ -129,6 +129,12 @@ public struct HubMCPTokens: Sendable {
         for id in replaced { try await revoke(id: id) }
     }
 
+    /// 这个客户端有可用的令牌，但都签发给了别的设备。
+    public func isOnAnotherDevice(_ name: String) async throws -> Bool {
+        let active = try await records().filter { $0.client == name && !$0.revoked }
+        return !active.isEmpty && !active.contains { $0.deviceId == deviceId }
+    }
+
     /// 令牌文件里那个令牌的指纹；没有文件、读不出来时为 nil。
     func fileFingerprint(for name: String) -> String? {
         guard let text = try? String(contentsOf: file(for: name), encoding: .utf8) else { return nil }
