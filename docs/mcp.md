@@ -13,7 +13,7 @@ Amai 带有一个只读的 MCP Server `amai-mcp`（ADR-0008）。Claude Desktop�
 | `search_memory` | `query`（关键词或一个简短的问题），`limit`（1–50，默认 10） | 匹配的记忆与活动：`kind`（`memory` / `activity`）、稳定标识 `id`、分区、小节、内容、日期、来源日期、隐私等级 | 只搜索已授权的范围：`memory:<分区>` 与 `activity` |
 | `get_timeline` | `date`（`YYYY-MM-DD`、`today`、`yesterday`） | 当天的活动（起止时间、标题、摘要、置信度）与当天的笔记 | `activity` |
 | `get_memory` | `category`，`topic`（可选，小节名或项目名） | 按小节分组的条目（来源日期、结构化字段）与这个分区的笔记 | `memory:<分区>` |
-| `get_evidence` | `kind`（`memory` / `activity`），`id` | 一条记忆或活动的来源：活动（用 `get_timeline` 读）与屏幕记录（用 `get_observation` 读）。只列到已授权的范围为止 | 对应条目的范围 |
+| `get_evidence` | `kind`（`memory` / `activity`），`id` | 一条记忆或活动的来源：活动（用 `get_timeline` 读）与屏幕记录（用 `get_observation` 读）。只列到已授权的范围为止；读之前先对还没有判定的依据判定等级与类别 | 对应条目的范围 |
 | `search_observations`、`get_observation` | 见下一节 | 屏幕上出现过的文字 | `observation` |
 
 - 只读：不会修改、删除或新增任何记忆，也不触发记忆生成。唯一的写入是把按需分类的结果（隐私等级）写回主数据库，见下文。
