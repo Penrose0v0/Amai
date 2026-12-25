@@ -133,8 +133,23 @@ func (s *Server) admit(ctx context.Context, header http.Header, anonymous, versi
 	if !ok {
 		return ctx, deviceID, nil, connect.NewError(connect.CodeResourceExhausted, errors.New("too many concurrent requests; retry later"))
 	}
-	return ctx, deviceID, release, nil
+	if anonymous {
+		return ctx, deviceID, release, nil
+	}
+	// 设备在请求进行中被吊销：中止它（尤其是开着的流），不等令牌下一次被检查。
+	ctx, cancel := context.WithCancelCause(ctx)
+	unbind := context.AfterFunc(s.cfg.Auth.Alive(deviceID), func() { cancel(errRevoked) })
+	return ctx, deviceID, func() {
+		unbind()
+		cancel(nil)
+		release()
+	}, nil
 }
+
+// errRevoked 是请求因设备被吊销而中止的原因。
+var errRevoked = errors.New("transport: the device was revoked")
+
+func revokedDuring(ctx context.Context) bool { return errors.Is(context.Cause(ctx), errRevoked) }
 
 func transportName(ctx context.Context) string {
 	if auth.PeerFrom(ctx).Unix {
@@ -194,7 +209,11 @@ func (i *interceptor) WrapUnary(next connect.UnaryFunc) connect.UnaryFunc {
 			return nil, admitErr
 		}
 		defer release()
-		return next(admitted, req)
+		response, err = next(admitted, req)
+		if err != nil && revokedDuring(admitted) {
+			return nil, authError(auth.ErrUnauthenticated)
+		}
+		return response, err
 	}
 }
 
@@ -202,7 +221,7 @@ func (i *interceptor) WrapStreamingClient(next connect.StreamingClientFunc) conn
 	return next
 }
 
-// WrapStreamingHandler：现在的契约里没有流式方法；以后加上时同样先过认证与版本检查。
+// WrapStreamingHandler：流式方法同样先过认证与版本检查；设备在流开着时被吊销，流以"没有认证"结束。
 func (i *interceptor) WrapStreamingHandler(next connect.StreamingHandlerFunc) connect.StreamingHandlerFunc {
 	return func(ctx context.Context, conn connect.StreamingHandlerConn) error {
 		procedure := conn.Spec().Procedure
@@ -211,6 +230,10 @@ func (i *interceptor) WrapStreamingHandler(next connect.StreamingHandlerFunc) co
 			return err
 		}
 		defer release()
-		return next(admitted, conn)
+		streamErr := next(admitted, conn)
+		if revokedDuring(admitted) {
+			return authError(auth.ErrUnauthenticated)
+		}
+		return streamErr
 	}
 }

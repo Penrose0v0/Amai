@@ -25,6 +25,8 @@ type DatabaseSummary struct {
 	Streams []StreamWatermark
 	// LatestCaptureTime：最晚的一次感知的时间；没有感知数据时为 nil。
 	LatestCaptureTime *time.Time
+	// RevokedDevices：已吊销的设备的标识。
+	RevokedDevices []string
 }
 
 // StreamWatermark 是一个发件流的确认水位。
@@ -77,6 +79,9 @@ func InspectDatabase(ctx context.Context, file string, immutable bool) (Database
 		out.Streams = append(out.Streams, w)
 	}
 	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
+		return out, domain.Unusable("open", err)
+	}
+	if out.RevokedDevices, err = queryStringsQ(db, "SELECT id FROM device WHERE revoked_at IS NOT NULL ORDER BY id"); err != nil {
 		return out, domain.Unusable("open", err)
 	}
 	var wall sql.NullFloat64

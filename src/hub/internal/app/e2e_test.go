@@ -1073,7 +1073,7 @@ func TestStart_TLSOnlyAndTheRuntimeFile(t *testing.T) {
 		t.Fatalf("hello over TLS: %v", err)
 	}
 	// 配对信息里是配置的对外地址。配对码由进程内的认证服务生成（没有本机 socket 时命令行用不了）。
-	code, _, err := hub.Auth.CreatePairingCode([]string{auth.RoleOwner})
+	code, _, err := hub.Auth.CreatePairingCode(store.LocalDeviceID, []string{auth.RoleOwner})
 	if err != nil {
 		t.Fatal(err)
 	}

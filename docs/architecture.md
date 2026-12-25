@@ -479,15 +479,15 @@ Amai.app（Swift Node）── 子进程监管（AmaiHubSupervisor）──▶ a
   Hub 的日志 `logs/host.log`；启动配置与运行信息在 `host-run/`。数据目录的其余内容见 §4。发件箱在 `~/Library/Application Support/Amai/outbox/`。
 - **环境变量**：App 经 `AMAI_HUB_*` 告诉 Hub 凭据的存放方式与钥匙串前缀；App 与 `amai-mcp` 读 Hub 位置的变量是 `AMAI_HUB_DATA_DIR`、`AMAI_HUB_SOCKET`、`AMAI_HUB_AUTH`、`AMAI_HUB_LAUNCH`（改名之前的 `AMAI_HOST_*` 照样接受，新名优先）。
 - 独立形态（家用主机上单独运行 Hub、其他设备经 TLS 连接）的代码路径存在（`listen`、配对、设备密钥；Node 一侧是 `HubEndpoint.remote`，TLS 1.3 并固定 Hub 的证书指纹），
-  用合成数据在一台机器上验证过两个 Node 进程的上传、断线、补传与各自的删除（[E23](../eval/experiments/E23-remote-node/README.md)）。**App 还不能连接远程 Hub，也没有作为产品形态验证**（host-client-architecture 的阶段 6）。
+  用合成数据在一台机器上验证过两个 Node 进程的上传、断线、补传、各自的删除与吊销（[E23](../eval/experiments/E23-remote-node/README.md)）。**App 还不能连接远程 Hub，也没有作为产品形态验证**（host-client-architecture 的阶段 6）。
 
 ### 11.2 Hub 的包划分（`src/hub`，Go 模块）
 
 | 包 | 职责 |
 |---|---|
-| `cmd/amai-hub` | 命令：`serve`、`pair`、`doctor`、`settings`、`mcp-token`、`mcp`、`backup`、`restore`、`adoption`、`version`；启动配置 |
+| `cmd/amai-hub` | 命令：`serve`、`pair`、`devices`（列出与吊销设备）、`doctor`、`settings`、`mcp-token`、`mcp`、`backup`、`restore`、`adoption`、`version`；启动配置 |
 | `internal/app` | 装配、启动顺序、后台任务清单、管理端点、记忆生成的接线、检索索引与向量服务的接线、按需模式 |
-| `internal/transport`、`internal/auth` | Unix socket 与 TLS 1.3 监听、拦截器、图像上传端点；Hub 身份、设备配对、P-256 挑战登录、短期令牌、同机对端校验 |
+| `internal/transport`、`internal/auth` | Unix socket 与 TLS 1.3 监听、拦截器、图像上传端点；Hub 身份、设备配对、P-256 挑战登录、短期令牌、吊销（令牌、登录、未用的配对码与正在处理的请求一起失效）、同机对端校验 |
 | `internal/ingest` | `IngestService`：复检（L4 规则版本、脱敏版本）、幂等、墓碑、连续确认水位、缺口（ADR-0021）、设备删除自己的一段时间（ADR-0025） |
 | `internal/store`、`internal/blob` | 唯一可以导入 SQLite 驱动的包；全部表、访问过滤、等级继承、生命周期、人物、全文检索、墓碑日志、设备与流、设置；图像目录、解码与按主体遮挡 |
 | `internal/domain`、`internal/textrules` | 隐私等级、访问主体与范围、错误类别、服务地址的本机判定（`IsOnDeviceURL`）；与 Node 必须一致的确定性规则（凭据、L4、分词），由 `src/proto/conformance` 的向量保证 |

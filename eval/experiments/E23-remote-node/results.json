@@ -1,6 +1,6 @@
 {
   "passed": true,
-  "seconds": 26.6,
+  "seconds": 42.1,
   "batches_per_node": 720,
   "checks": [
     {
@@ -11,7 +11,7 @@
     {
       "check": "两个 Node 各自配对，设备身份不同",
       "ok": true,
-      "detail": "{'A': 'dev-b5aa7e9b39f06721', 'B': 'dev-dcf6db7cecd9d3d4'}"
+      "detail": "{'A': 'dev-5fe91c521ffbca02', 'B': 'dev-165dffadb1f959f6'}"
     },
     {
       "check": "用过的配对码不能再用",
@@ -41,7 +41,7 @@
     {
       "check": "并发上传全部到达",
       "ok": true,
-      "detail": "2×120 批，1.2 秒"
+      "detail": "2×120 批，1.1 秒"
     },
     {
       "check": "反复断线（A）与网络停住 3 秒（B）之后自动恢复",
@@ -51,7 +51,7 @@
     {
       "check": "Hub 已保存但响应丢失：重发后判为重复，不多不少",
       "ok": true,
-      "detail": "重复 A 8、B 13"
+      "detail": "重复 A 15、B 20"
     },
     {
       "check": "Hub 在上传途中被 kill -9 三次，重启后两台设备用原来的身份续传",
@@ -172,30 +172,51 @@
       "check": "线路上没有明文",
       "ok": true,
       "detail": "检查 3.5 MB"
+    },
+    {
+      "check": "上传途中吊销 A：立即停止，没有送到的留在它自己的发件箱里",
+      "ok": true,
+      "detail": "已送到 31 批，剩 89 批；HubAuthError.unauthenticated"
+    },
+    {
+      "check": "B 不受影响，全部传完",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "Hub 重启之后 A 仍然被拒绝，它已上报的数据保留；B 重新登录并继续上传",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "同一台机器用新的配对码重新配对，得到新的身份",
+      "ok": true,
+      "detail": ""
     }
   ],
   "metrics": {
     "phase_seconds": {
-      "配对与身份": 0.1,
-      "并发上传": 1.2,
-      "断线重连": 7.4,
-      "响应丢失": 4.7,
-      "Hub 崩溃": 4.6,
-      "离线补传": 2.5,
+      "配对与身份": 0.5,
+      "并发上传": 1.1,
+      "断线重连": 7.7,
+      "响应丢失": 5.6,
+      "Hub 崩溃": 5.4,
+      "离线补传": 2.6,
       "幂等": 0.3,
-      "删除": 5.4,
-      "数据完整性": 0.2
+      "删除": 6.1,
+      "数据完整性": 0.2,
+      "吊销": 12.5
     },
     "concurrent": {
       "batches": 240,
-      "seconds": 1.15,
+      "seconds": 1.11,
       "nodes": {
         "A": {
           "blobs": 0,
           "blobs_uploaded": 54,
           "dead_letters": 0,
           "dropped_by_tombstone": 0,
-          "duplicates": 0,
+          "duplicates": 2,
           "failures": 0,
           "gaps": 0,
           "hub_erases": 0,
@@ -205,17 +226,17 @@
           "pending_erases": 0,
           "records": 0,
           "rejected": 0,
-          "requests": 76,
-          "retry_later": 1,
-          "stored": 120,
-          "stream_id": "mac-b13ec978-e07c-4338-a169-f694fd41a299"
+          "requests": 84,
+          "retry_later": 5,
+          "stored": 118,
+          "stream_id": "mac-ba026ff8-d5a1-4615-87a2-2116fc0448be"
         },
         "B": {
           "blobs": 0,
-          "blobs_uploaded": 56,
+          "blobs_uploaded": 54,
           "dead_letters": 0,
           "dropped_by_tombstone": 0,
-          "duplicates": 14,
+          "duplicates": 3,
           "failures": 0,
           "gaps": 0,
           "hub_erases": 0,
@@ -225,10 +246,10 @@
           "pending_erases": 0,
           "records": 0,
           "rejected": 0,
-          "requests": 81,
+          "requests": 86,
           "retry_later": 19,
-          "stored": 106,
-          "stream_id": "mac-fb549462-9172-4112-ae7c-f055b9884c21"
+          "stored": 117,
+          "stream_id": "mac-2915cae1-068b-48c0-9bc3-eb0cb3d272d7"
         }
       }
     },
@@ -237,10 +258,10 @@
       "nodes": {
         "A": {
           "blobs": 0,
-          "blobs_uploaded": 55,
+          "blobs_uploaded": 54,
           "dead_letters": 0,
           "dropped_by_tombstone": 0,
-          "duplicates": 7,
+          "duplicates": 5,
           "failures": 11,
           "gaps": 0,
           "hub_erases": 0,
@@ -250,17 +271,17 @@
           "pending_erases": 0,
           "records": 0,
           "rejected": 0,
-          "requests": 96,
-          "retry_later": 7,
-          "stored": 113,
-          "stream_id": "mac-b13ec978-e07c-4338-a169-f694fd41a299"
+          "requests": 97,
+          "retry_later": 10,
+          "stored": 115,
+          "stream_id": "mac-ba026ff8-d5a1-4615-87a2-2116fc0448be"
         },
         "B": {
           "blobs": 0,
-          "blobs_uploaded": 55,
+          "blobs_uploaded": 54,
           "dead_letters": 0,
           "dropped_by_tombstone": 0,
-          "duplicates": 5,
+          "duplicates": 2,
           "failures": 1,
           "gaps": 0,
           "hub_erases": 0,
@@ -270,40 +291,20 @@
           "pending_erases": 0,
           "records": 0,
           "rejected": 0,
-          "requests": 118,
-          "retry_later": 7,
-          "stored": 115,
-          "stream_id": "mac-fb549462-9172-4112-ae7c-f055b9884c21"
+          "requests": 120,
+          "retry_later": 3,
+          "stored": 118,
+          "stream_id": "mac-2915cae1-068b-48c0-9bc3-eb0cb3d272d7"
         }
       }
     },
     "lost_responses": {
       "A": {
         "blobs": 0,
-        "blobs_uploaded": 55,
+        "blobs_uploaded": 58,
         "dead_letters": 0,
         "dropped_by_tombstone": 0,
-        "duplicates": 8,
-        "failures": 0,
-        "gaps": 0,
-        "hub_erases": 0,
-        "last_failure": "",
-        "last_seq": 360,
-        "outbox_recovered": false,
-        "pending_erases": 0,
-        "records": 0,
-        "rejected": 0,
-        "requests": 113,
-        "retry_later": 8,
-        "stored": 112,
-        "stream_id": "mac-b13ec978-e07c-4338-a169-f694fd41a299"
-      },
-      "B": {
-        "blobs": 0,
-        "blobs_uploaded": 61,
-        "dead_letters": 0,
-        "dropped_by_tombstone": 0,
-        "duplicates": 13,
+        "duplicates": 15,
         "failures": 0,
         "gaps": 0,
         "hub_erases": 0,
@@ -314,18 +315,38 @@
         "records": 0,
         "rejected": 0,
         "requests": 118,
-        "retry_later": 15,
-        "stored": 107,
-        "stream_id": "mac-fb549462-9172-4112-ae7c-f055b9884c21"
+        "retry_later": 12,
+        "stored": 105,
+        "stream_id": "mac-ba026ff8-d5a1-4615-87a2-2116fc0448be"
+      },
+      "B": {
+        "blobs": 0,
+        "blobs_uploaded": 63,
+        "dead_letters": 0,
+        "dropped_by_tombstone": 0,
+        "duplicates": 20,
+        "failures": 0,
+        "gaps": 0,
+        "hub_erases": 0,
+        "last_failure": "",
+        "last_seq": 360,
+        "outbox_recovered": false,
+        "pending_erases": 0,
+        "records": 0,
+        "rejected": 0,
+        "requests": 124,
+        "retry_later": 17,
+        "stored": 100,
+        "stream_id": "mac-2915cae1-068b-48c0-9bc3-eb0cb3d272d7"
       }
     },
     "hub_crash": {
       "A": {
         "blobs": 0,
-        "blobs_uploaded": 55,
+        "blobs_uploaded": 59,
         "dead_letters": 0,
         "dropped_by_tombstone": 0,
-        "duplicates": 1,
+        "duplicates": 8,
         "failures": 9,
         "gaps": 0,
         "hub_erases": 0,
@@ -335,17 +356,17 @@
         "pending_erases": 0,
         "records": 0,
         "rejected": 0,
-        "requests": 80,
-        "retry_later": 2,
-        "stored": 119,
-        "stream_id": "mac-b13ec978-e07c-4338-a169-f694fd41a299"
+        "requests": 95,
+        "retry_later": 9,
+        "stored": 112,
+        "stream_id": "mac-ba026ff8-d5a1-4615-87a2-2116fc0448be"
       },
       "B": {
         "blobs": 0,
-        "blobs_uploaded": 53,
+        "blobs_uploaded": 54,
         "dead_letters": 0,
         "dropped_by_tombstone": 0,
-        "duplicates": 1,
+        "duplicates": 11,
         "failures": 9,
         "gaps": 0,
         "hub_erases": 0,
@@ -355,10 +376,10 @@
         "pending_erases": 0,
         "records": 0,
         "rejected": 0,
-        "requests": 79,
-        "retry_later": 3,
-        "stored": 119,
-        "stream_id": "mac-fb549462-9172-4112-ae7c-f055b9884c21"
+        "requests": 99,
+        "retry_later": 11,
+        "stored": 109,
+        "stream_id": "mac-2915cae1-068b-48c0-9bc3-eb0cb3d272d7"
       }
     },
     "offline": {
@@ -385,7 +406,7 @@
         "requests": 13,
         "retry_later": 3,
         "stored": 120,
-        "stream_id": "mac-b13ec978-e07c-4338-a169-f694fd41a299"
+        "stream_id": "mac-ba026ff8-d5a1-4615-87a2-2116fc0448be"
       }
     },
     "replay": {
@@ -407,7 +428,7 @@
         "requests": 1,
         "retry_later": 0,
         "stored": 0,
-        "stream_id": "mac-b13ec978-e07c-4338-a169-f694fd41a299"
+        "stream_id": "mac-ba026ff8-d5a1-4615-87a2-2116fc0448be"
       },
       "new_stream": {
         "blobs": 0,
@@ -449,7 +470,7 @@
         "requests": 7,
         "retry_later": 1,
         "stored": 61,
-        "stream_id": "mac-b13ec978-e07c-4338-a169-f694fd41a299"
+        "stream_id": "mac-ba026ff8-d5a1-4615-87a2-2116fc0448be"
       },
       "replay_of_erased": {
         "blobs": 0,
@@ -470,6 +491,48 @@
         "retry_later": 0,
         "stored": 0,
         "stream_id": "mac-replayed-after-erase"
+      }
+    },
+    "revoke": {
+      "A": {
+        "blobs": 39,
+        "blobs_uploaded": 15,
+        "dead_letters": 0,
+        "dropped_by_tombstone": 0,
+        "duplicates": 5,
+        "failures": 16,
+        "gaps": 1,
+        "hub_erases": 0,
+        "last_failure": "HubAuthError.unauthenticated",
+        "last_seq": 840,
+        "outbox_recovered": false,
+        "pending_erases": 0,
+        "records": 89,
+        "rejected": 0,
+        "requests": 37,
+        "retry_later": 5,
+        "stored": 26,
+        "stream_id": "mac-ba026ff8-d5a1-4615-87a2-2116fc0448be"
+      },
+      "B": {
+        "blobs": 0,
+        "blobs_uploaded": 54,
+        "dead_letters": 0,
+        "dropped_by_tombstone": 0,
+        "duplicates": 2,
+        "failures": 0,
+        "gaps": 0,
+        "hub_erases": 0,
+        "last_failure": "",
+        "last_seq": 840,
+        "outbox_recovered": false,
+        "pending_erases": 0,
+        "records": 0,
+        "rejected": 0,
+        "requests": 123,
+        "retry_later": 2,
+        "stored": 118,
+        "stream_id": "mac-2915cae1-068b-48c0-9bc3-eb0cb3d272d7"
       }
     }
   }

@@ -127,7 +127,7 @@ class Run:
         self.hub.wait()
 
     def cli(self, *command):
-        done = subprocess.run([self.args.hub, *command[:1], *self.common(), *command[1:]], env=self.env, capture_output=True, text=True)
+        done = subprocess.run([self.args.hub, *command, *self.common()], env=self.env, capture_output=True, text=True)
         return json.loads(done.stdout) if done.stdout else {"error": done.stderr}
 
     def invite(self):
@@ -430,13 +430,44 @@ class Run:
         self.check("Hub 日志没有屏幕内容", b"walrus" not in log and b"shared page" not in log)
         self.check("线路上没有明文", sum(p.leaks for p in self.proxies.values()) == 0, f"检查 {sum(p.bytes for p in self.proxies.values()) / 1e6:.1f} MB")
 
+    def revoke(self, before, n):
+        """上传途中吊销 A：它停在已送到的地方，B 照常传完；Hub 重启之后仍然如此。"""
+        self.start_hub()
+        first = self.count("A")  # A 删除过一段，比产生的少
+        nodes = self.both(n, "--interval-ms", "25", "--timeout", "10")
+        deadline = time.time() + 10
+        while self.count("A") < first + (n - before) // 4 and time.time() < deadline:
+            time.sleep(0.02)
+        revoked = self.cli("devices", "revoke", self.devices["A"], "--json")
+        at = self.count("A")
+        b = self.finish(nodes["B"])
+        out, err = nodes["A"].communicate(timeout=30)
+        a = json.loads(out.strip().splitlines()[-1])
+        self.metrics["revoke"] = {"A": a, "B": b}
+        self.check("上传途中吊销 A：立即停止，没有送到的留在它自己的发件箱里", revoked.get("revoked_at") and nodes["A"].returncode == 1 and
+                   first < at < first + n - before and self.count("A") == at and a["records"] > 0 and a["dead_letters"] == 0 and "unauthenticated" in a["last_failure"],
+                   f"已送到 {at - first} 批，剩 {a['records']} 批；{a['last_failure']}")
+        self.check("B 不受影响，全部传完", self.count("B") == n and b["records"] == 0 and b["failures"] == 0)
+        self.kill_hub()
+        self.start_hub()
+        again = self.node("A", n, "--interval-ms", "0", "--timeout", "2")
+        again.communicate(timeout=30)
+        self.finish(self.node("B", n + 5))
+        listed = {d["id"]: "revoked_at" in d for d in self.cli("devices", "list", "--json")}
+        self.check("Hub 重启之后 A 仍然被拒绝，它已上报的数据保留；B 重新登录并继续上传",
+                   again.returncode == 1 and self.count("A") == at and self.count("B") == n + 5 and
+                   listed == {"local": False, self.devices["A"]: True, self.devices["B"]: False})
+        paired = self.pair("A2", self.invite(), self.port, "node-A2")
+        self.check("同一台机器用新的配对码重新配对，得到新的身份", paired.returncode == 0 and json.loads(paired.stdout)["device_id"] not in self.devices.values())
+
     def run(self):
         n = self.args.batches
         started, failure = time.time(), None
         phases = [("配对与身份", self.pairing), ("并发上传", lambda: self.concurrent(n)), ("断线重连", lambda: self.interruptions(2 * n)),
                   ("响应丢失", lambda: self.lost_responses(3 * n)), ("Hub 崩溃", lambda: self.hub_crash(4 * n)),
                   ("离线补传", lambda: self.offline(4 * n, 5 * n)), ("幂等", lambda: self.replay(5 * n)),
-                  ("删除", lambda: self.erase(5 * n, 6 * n)), ("数据完整性", lambda: self.integrity(6 * n))]
+                  ("删除", lambda: self.erase(5 * n, 6 * n)), ("数据完整性", lambda: self.integrity(6 * n)),
+                  ("吊销", lambda: self.revoke(6 * n, 7 * n))]
         try:
             self.start_hub()
             for name, phase in phases:

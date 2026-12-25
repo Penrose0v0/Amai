@@ -105,7 +105,7 @@ func (f *fixture) pair(roles ...string) testDevice {
 	if len(roles) == 0 {
 		roles = []string{RoleSensor}
 	}
-	code, _, err := f.auth.CreatePairingCode(roles)
+	code, _, err := f.auth.CreatePairingCode(store.LocalDeviceID, roles)
 	if err != nil {
 		f.t.Fatalf("pairing code: %v", err)
 	}
@@ -254,7 +254,7 @@ func TestIdentity_AnIncompleteOrDamagedIdentityIsAnErrorNotARegeneration(t *test
 
 func TestPairing_ACodeWorksExactlyOnce(t *testing.T) {
 	f := newFixture(t)
-	code, _, err := f.auth.CreatePairingCode([]string{RoleSensor, RoleOwner})
+	code, _, err := f.auth.CreatePairingCode(store.LocalDeviceID, []string{RoleSensor, RoleOwner})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -298,7 +298,7 @@ func TestPairing_WrongExpiredAndBurntCodesAreRejected(t *testing.T) {
 	_, err = f.auth.Pair(ctxBg, "", key, "x", "macos")
 	expectIs(t, err, ErrPermissionDenied)
 
-	code, expires, _ := f.auth.CreatePairingCode([]string{RoleSensor})
+	code, expires, _ := f.auth.CreatePairingCode(store.LocalDeviceID, []string{RoleSensor})
 	if got := expires.Sub(f.clock.Now()); got <= 0 || got > 10*time.Minute {
 		t.Fatalf("pairing code lifetime %v", got)
 	}
@@ -307,22 +307,22 @@ func TestPairing_WrongExpiredAndBurntCodesAreRejected(t *testing.T) {
 	expectIs(t, err, ErrPermissionDenied)
 
 	// 出示了有效的配对码而公钥不合法：配对码同样作废。
-	code, _, _ = f.auth.CreatePairingCode([]string{RoleSensor})
+	code, _, _ = f.auth.CreatePairingCode(store.LocalDeviceID, []string{RoleSensor})
 	_, err = f.auth.Pair(ctxBg, code, []byte{4, 1, 2, 3}, "x", "macos")
 	expectIs(t, err, ErrInvalidArgument)
 	_, err = f.auth.Pair(ctxBg, code, key, "x", "macos")
 	expectIs(t, err, ErrPermissionDenied)
 
 	// 不在曲线上的点。
-	code, _, _ = f.auth.CreatePairingCode([]string{RoleSensor})
+	code, _, _ = f.auth.CreatePairingCode(store.LocalDeviceID, []string{RoleSensor})
 	bad := bytes.Clone(key)
 	bad[64] ^= 1
 	_, err = f.auth.Pair(ctxBg, code, bad, "x", "macos")
 	expectIs(t, err, ErrInvalidArgument)
 
-	_, _, err = f.auth.CreatePairingCode([]string{"admin"})
+	_, _, err = f.auth.CreatePairingCode(store.LocalDeviceID, []string{"admin"})
 	expectIs(t, err, ErrInvalidArgument)
-	_, _, err = f.auth.CreatePairingCode(nil)
+	_, _, err = f.auth.CreatePairingCode(store.LocalDeviceID, nil)
 	expectIs(t, err, ErrInvalidArgument)
 }
 
@@ -330,7 +330,7 @@ func TestPairing_OutstandingCodesAreBounded(t *testing.T) {
 	f := newFixture(t)
 	var codes []string
 	for i := 0; i < maxPairingCodes+3; i++ {
-		code, _, err := f.auth.CreatePairingCode([]string{RoleSensor})
+		code, _, err := f.auth.CreatePairingCode(store.LocalDeviceID, []string{RoleSensor})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -718,7 +718,7 @@ func TestSwiftVectors_CryptoKitSignaturesVerifyThroughPairAndLogin(t *testing.T)
 			t.Fatalf("%s: malformed vector", v.Name)
 		}
 		f := newFixture(t)
-		code, _, _ := f.auth.CreatePairingCode([]string{RoleSensor})
+		code, _, _ := f.auth.CreatePairingCode(store.LocalDeviceID, []string{RoleSensor})
 		device, err := f.auth.Pair(ctxBg, code, public, v.Name, "macos")
 		if err != nil {
 			t.Fatalf("%s: pair: %v", v.Name, err)

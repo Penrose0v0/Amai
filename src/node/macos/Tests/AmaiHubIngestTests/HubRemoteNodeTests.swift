@@ -225,4 +225,46 @@ struct HubRemoteNodeTests {
         }
         #expect(try await hub.readPath().statistics().captures == 2)
     }
+
+    @Test("a revoked node stops at once and keeps its backlog; the other node goes on")
+    func revokedNodeStops() async throws {
+        let hub = try await TestHub.launch(remote: true)
+        defer { hub.cleanup() }
+        var nodes: [(outbox: Outbox, client: HubClient, keys: InMemoryDeviceKeyStore, uploader: OutboxUploader)] = []
+        for name in ["lost", "kept"] {
+            let outbox = try Outbox(directory: temporaryDirectory("remote-revoke-\(name)"))
+            let keys = InMemoryDeviceKeyStore()
+            let client = try Self.node(try await hub.invitation(), name: name, keys: keys)
+            nodes.append((outbox, client, keys, HubDeviceAuthUploadTests.uploader(client, outbox: outbox, eraseScope: .thisDevice)))
+        }
+        defer {
+            for node in nodes {
+                try? FileManager.default.removeItem(at: node.outbox.directory)
+                Task { await node.client.close() }
+            }
+        }
+        func fill(_ index: Int, _ batches: ClosedRange<Int>) throws {
+            for n in batches { try nodes[index].outbox.append(Sealer().sealWithImages(Synth.simple(n, at: Double(n) * 30, id: (index + 1) * 1000 + n)).batch) }
+        }
+        for index in nodes.indices {
+            try fill(index, 1...2)
+            #expect(await nodes[index].uploader.drain() == .idle)
+        }
+        let lost = try #require(try nodes[0].keys.load()?.deviceId)
+        let local = hub.client()
+        defer { Task { await local.close() } }
+        #expect(try await local.http(method: "POST", path: "/v1/admin/devices/\(lost)/revoke").status == 200)
+
+        for index in nodes.indices { try fill(index, 3...4) }
+        guard case .failed = await nodes[0].uploader.runOnce() else {
+            Issue.record("a revoked node uploaded")
+            return
+        }
+        #expect(await nodes[0].uploader.statistics.lastFailure == "HubAuthError.unauthenticated")
+        #expect(try nodes[0].outbox.counts().records == 2)
+        // 身份没有被悄悄换掉：重新配对要用户拿新的配对码。
+        #expect(try nodes[0].keys.load()?.deviceId == lost)
+        #expect(await nodes[1].uploader.drain() == .idle)
+        #expect(try await hub.readPath().statistics().captures == 2 + 4)
+    }
 }

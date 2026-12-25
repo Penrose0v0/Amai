@@ -624,3 +624,4 @@ Claude Code 的变化、驱动不同与波动（[验收记录 §5.1](audits/2026
 | 2026-12-25 | v0.4.0 收尾：清理已合并的本地分支与不再使用的 worktree；MCP 首次调用延迟、Go Hub 的 Benchmark 基线、隐私授权的一致性整理为「v0.4.0 之后的优先事项」（P1–P3），没有开始实施 |
 | 2026-12-25 | 跨设备 Hub–Node 的最小 PoC（分支 `feat/remote-node-poc`）：Node 经 TLS 连接远程 Hub，单机两个 Node 进程的验证通过（[E23](../eval/experiments/E23-remote-node/README.md)）；双机验收未做，App 未接入 |
 | 2026-12-25 | 设备可以删除自己上报的一段时间（ADR-0025，同一分支）：只有 sensor 的设备不再因待执行的删除而停止上传；数据库迁移 `0007`，v0.4.0 打不开升级后的数据库 |
+| 2026-12-25 | 吊销设备的本机命令 `amai-hub devices list \| revoke`（同一分支）：凭证、登录与开着的流立即失效，其他设备不受影响；还没有界面 |

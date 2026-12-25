@@ -29,13 +29,13 @@ swift build --package-path src/node/macos --scratch-path .build --build-system n
 python3 eval/experiments/E23-remote-node/run.py --hub "$PWD/.build/poc/amai-hub" --probe "$PWD/.build/debug/amai-node-probe"
 ```
 
-约 27 秒。一个 Hub 进程（回环 TLS，记忆生成关闭，HOME、数据、凭据都在临时目录），两个 `amai-node-probe` 进程，各有自己的身份、
+约 42 秒。一个 Hub 进程（回环 TLS，记忆生成关闭，HOME、数据、凭据都在临时目录），两个 `amai-node-probe` 进程，各有自己的身份、
 发件箱与 TCP 代理。`amai-node-probe` 用正式的封装、发件箱、上传器、认证与传输，只有采集换成合成数据；退避缩短为 0.1–1 秒
 （正式 1–300 秒）。回归测试在 `HubRemoteNodeTests`。
 
 ## 结果
 
-34/34（`results.json`）；每台 720 批，A 删除其中 120 批，核对其余 1320 批、1650 个窗口、594 张图像。
+38/38（`results.json`）；每台 720 批，A 删除其中 120 批，核对其余 1320 批、1650 个窗口、594 张图像。
 
 | 场景 | 结果 |
 |---|---|
@@ -48,6 +48,7 @@ python3 eval/experiments/E23-remote-node/run.py --hub "$PWD/.build/poc/amai-hub"
 | 幂等 | 旧发件箱在原来的流上与换成新流后各重放一次，数据库逐行不变 |
 | 删除 | A 离线时删除自己的 120 批（一半已在 Hub 上、一半在发件箱里）：Hub 恢复后先删除再补传，这段时间一条不剩，上传没有停住；B 同一时间段的 120 批一条不少，也没有收到墓碑；删除之前的旧发件箱重放，被删的没有重新出现 |
 | 完整性 | 每批、每个窗口恰好一份，设备、时间、标题、文字、图像字节都对；两台相同的文字只存一份；水位到最后一个序号，没有死信与缺口；线路、日志里没有明文 |
+| 吊销 | 两台同时上传途中吊销 A：立即停止，没有送到的留在它自己的发件箱里；B 没有一次失败地传完；Hub 重启之后 A 仍被拒绝、已上报的数据还在，B 重新登录并继续上传；同一台机器用新的配对码可以重新配对，得到新的身份 |
 
 **没有验证**：真实的两台机器与局域网（只用了回环地址）、macOS 的防火墙与"本地网络"权限、睡眠唤醒与换网络、IPv6、时钟偏差、
 长时间运行、令牌到期（15 分钟）时的远程续期（有单元测试，没有在 TLS 上等过）、Hub 从备份恢复之后与远程设备的衔接。
@@ -56,11 +57,13 @@ python3 eval/experiments/E23-remote-node/run.py --hub "$PWD/.build/poc/amai-hub"
 
 1. **已解决（ADR-0025）：只有 sensor 的设备一旦有待执行的删除，上传就永久停住。** 上传器先补做 `EraseRange`，它只给 owner；被拒之后
    每 5 分钟重试，之前不发任何记录。现在这样的设备用 `EraseDeviceRange` 删除自己的数据。
-2. **没有吊销设备的入口。** `auth.Service.Revoke` 已实现并有测试，但没有命令、管理端点或 RPC 调用它。设备丢失时无法让它失效。
+2. **已解决：没有吊销设备的入口。** 现在有 Hub 本机的命令 `amai-hub devices list | revoke <标识>`（host-client-architecture §5.4）。
 3. **App 监管的 Hub 固定 `--listen off`**，配置文件里写 `listen` 也会被命令行覆盖：远程 Node 只能连单独启动的 `amai-hub serve`。
 4. **App 还不能连远程 Hub**：位置设置只有 socket，界面的读取、设置、导出按本机 Hub 与 owner 写成。
-5. 配对的回复在途中丢失时，配对码已用掉，Hub 上留下一台没人持有密钥的设备；重新申请配对码即可，但那一行清不掉（见 2）。
-6. 上传器不区分"被吊销 / 需要重新配对 / 证书变了"与网络故障，都按退避一直重试；将来的界面需要能说明原因。
+5. 配对的回复在途中丢失时，配对码已用掉，Hub 上留下一台没人持有密钥的设备；重新申请配对码即可，留下的那台可以吊销（显示"从未登录"），记录本身不删除。
+6. 上传器对"被吊销 / 需要重新配对 / 证书变了"与网络故障的处理相同，都按退避一直重试（失败类别里能区分登录被拒）；将来的界面需要能说明原因。
+7. **重新配对之后，旧发件箱里的积压传不上来。** 发件流属于开始它的那台设备（Hub 据此拒绝冒用），而重新配对得到的是新的身份，
+   续用旧发件箱会一直被拒绝。现在要用新的目录；怎样把积压转到新的流上（或由用户选择丢弃），留到做配对界面时一起定。
 
 ## 双机验收
 
@@ -85,4 +88,6 @@ python3 eval/experiments/E23-remote-node/run.py --hub "$PWD/.build/poc/amai-hub"
 4. 上传途中分别：关掉另一台的 Wi-Fi 一分钟；合盖睡眠再唤醒；换一个网络再换回；重启 Hub。每次都应自动恢复。
 5. 断网时以 `--no-wait` 继续产生到 1000 批，联网后再跑一次 `run --through 1000`，应补传完并以 `"records":0` 结束。
 6. 核对：`amai-hub doctor --json`（参数同第 2 步）的 `integrity_problems` 为空、采集数等于两台之和；两台的 `status` 都没有死信与缺口。
-7. 结束后停掉 Hub，删除 `~/amai-poc` 与 `~/amai-node`。
+7. 吊销：在 Hub 所在的 Mac 上 `amai-hub devices list`、`amai-hub devices revoke <另一台的标识>`（参数同第 2 步）。另一台的 `run` 应停止上传、
+   以 `HubAuthError.unauthenticated` 失败；Hub 所在 Mac 上的那个 Node 照常。
+8. 结束后停掉 Hub，删除 `~/amai-poc` 与 `~/amai-node`。

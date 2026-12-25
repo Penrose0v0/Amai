@@ -282,6 +282,88 @@ func TestProcess_ServePairDoctorAndGracefulExit(t *testing.T) {
 	}
 }
 
+// 吊销命令：真实进程、真实的 TLS。目标设备的令牌与登录立即失效，另一台照常；kill -9 重启之后仍然如此。
+func TestProcess_DevicesListAndRevoke(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("signals and unix sockets")
+	}
+	ctx := context.Background()
+	env := newProcessEnv(t)
+	hub := env.start(t, "--listen", "127.0.0.1:0")
+	var remote apptest.Endpoint
+	pair := func(name string) (*apptest.Device, string) {
+		t.Helper()
+		stdout, stderr, _ := env.cli(t, "pair", "--json", "--roles", "sensor")
+		var info transport.PairingInfo
+		if err := json.Unmarshal([]byte(stdout), &info); err != nil {
+			t.Fatalf("pair: %v %s", err, stderr)
+		}
+		remote = apptest.Endpoint{HTTP: apptest.PinnedClient(info.Fingerprint), BaseURL: "https://" + info.Addresses[0]}
+		device, _ := apptest.NewDevice()
+		if err := device.Pair(ctx, remote, info.PairingCode, name); err != nil {
+			t.Fatal(err)
+		}
+		token, err := device.Login(ctx, remote)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return device, token
+	}
+	submit := func(token, stream string, n int) error {
+		_, err := remote.Ingest(token).Submit(ctx, connect.NewRequest(&amaiv1.SubmitRequest{
+			StreamId: stream, Records: []*amaiv1.StreamRecord{it.Record(int64(n), it.Batch(n, float64(n)))},
+		}))
+		return err
+	}
+	// 名称是设备自报的：里面的控制字符不能原样到终端上。
+	lost, lostToken := pair("lost\x1b[2Jlaptop")
+	kept, keptToken := pair("kept")
+	if err := submit(lostToken, "lost", 1); err != nil {
+		t.Fatal(err)
+	}
+
+	listed, stderr, exit := env.cli(t, "devices", "list")
+	if exit != 0 || strings.Count(listed, "\n") != 3 || !strings.Contains(listed, lost.ID) || !strings.Contains(listed, "本机") || strings.Contains(listed, "\x1b") {
+		t.Fatalf("list: exit %d %q %s", exit, listed, stderr)
+	}
+	for want, args := range map[int][]string{2: {"devices", "revoke", "local"}, 1: {"devices", "revoke", "dev-nobody"}} {
+		if _, stderr, exit := env.cli(t, args...); exit != want || stderr == "" {
+			t.Fatalf("%v: exit %d %s", args, exit, stderr)
+		}
+	}
+	if _, _, exit := env.cli(t, "devices", "revoke"); exit != 2 {
+		t.Fatalf("revoke without a device: exit %d", exit)
+	}
+
+	stdout, stderr, exit := env.cli(t, "devices", "revoke", lost.ID)
+	if exit != 0 || !strings.Contains(stdout, "已吊销 "+lost.ID) || strings.Contains(stdout, "\x1b") {
+		t.Fatalf("revoke: exit %d %q %s", exit, stdout, stderr)
+	}
+	if err := submit(lostToken, "lost", 2); connect.CodeOf(err) != connect.CodeUnauthenticated {
+		t.Fatalf("submit after the revocation: %v", err)
+	}
+	if _, err := lost.Login(ctx, remote); connect.CodeOf(err) != connect.CodeUnauthenticated {
+		t.Fatalf("login after the revocation: %v", err)
+	}
+	if err := submit(keptToken, "kept", 11); err != nil {
+		t.Fatalf("the other device: %v", err)
+	}
+
+	hub.kill()
+	env.start(t, "--listen", strings.TrimPrefix(remote.BaseURL, "https://"))
+	if _, err := lost.Login(ctx, remote); connect.CodeOf(err) != connect.CodeUnauthenticated {
+		t.Fatalf("login after a restart: %v", err)
+	}
+	if _, err := kept.Login(ctx, remote); err != nil {
+		t.Fatalf("the other device after a restart: %v", err)
+	}
+	stdout, _, exit = env.cli(t, "devices", "revoke", lost.ID, "--json")
+	var again app.RevokedDevice
+	if err := json.Unmarshal([]byte(stdout), &again); exit != 0 || err != nil || !again.AlreadyRevoked || again.RevokedAt == nil {
+		t.Fatalf("second revoke: exit %d %s", exit, stdout)
+	}
+}
+
 // 手动备份经正在运行的 Hub：命令开始一个异步任务，按任务编号查询直到完成（不受单个请求的超时限制），输出备份。
 func TestProcess_ManualBackupWaitsForTheAsynchronousTask(t *testing.T) {
 	if runtime.GOOS == "windows" {

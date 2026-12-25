@@ -273,6 +273,9 @@ public actor OutboxUploader {
             if let call = error as? HubCallError {
                 category = "HubCallError.\(call.code.name)"
                 if call.code == .permissionDenied { wait = max(wait, options.deniedBackoff) }
+            } else if case .rejected(let call)? = error as? HubAuthError {
+                // 登录被拒（例如设备被吊销）：记录留在发件箱里，照常退避。
+                category = "HubAuthError.\(call.code.name)"
             } else {
                 category = String(describing: type(of: error))
             }

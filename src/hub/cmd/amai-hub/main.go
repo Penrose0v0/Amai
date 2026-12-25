@@ -5,6 +5,7 @@
 //	amai-hub pair        让运行中的 Hub 生成一个配对码，打印配对信息（地址、指纹、配对码）
 //	amai-hub doctor      打印运行中的 Hub 的诊断状态（不含任何内容），含后台任务与备份
 //	amai-hub mcp         stdio 薄转发：外部 Agent 以子进程启动它，帧转发到运行中的 Hub 的对外 MCP
+//	amai-hub devices     列出、吊销登记过的设备
 //	amai-hub mcp-token   签发、列出、吊销对外 MCP 的令牌
 //	amai-hub settings    读或改契约里还没有的 Hub 设置（MCP 总开关、Hub 本机的导出目录）与定时备份的开关
 //	amai-hub backup      生成一份备份（Hub 运行时经它生成，停着时直接生成）
@@ -12,7 +13,7 @@
 //	amai-hub adoption    接管 Swift 应用的主数据库与回滚（run | status | recover | rollback，要求 Hub 已停止）
 //	amai-hub version     打印版本
 //
-// pair、doctor、mcp-token、settings 经本机的 Unix socket 与本地令牌向运行中的 Hub 提问，自己不打开数据库。
+// pair、doctor、devices、mcp-token、settings 经本机的 Unix socket 与本地令牌向运行中的 Hub 提问，自己不打开数据库。
 // 这个包不导入数据库驱动：数据库只由 internal/store 访问。
 package main
 
@@ -53,6 +54,7 @@ const usage = `用法：amai-hub <命令> [选项]
   serve       启动 Hub
   pair        让运行中的 Hub 生成一个配对码并打印配对信息
   doctor      打印运行中的 Hub 的诊断状态（不含内容）
+  devices     登记过的设备：list | revoke <标识>
   mcp         stdio 薄转发到运行中的 Hub 的对外 MCP（外部 Agent 以子进程启动）
   mcp-token   对外 MCP 的令牌：issue --client <名称> | list | revoke <标识>
   settings    读或改 MCP 总开关、Hub 本机的导出目录与定时备份的开关
@@ -77,6 +79,8 @@ func run(args []string, stdout, stderr io.Writer, getenv func(string) string) in
 		return runPair(args[1:], stdout, stderr, getenv)
 	case "doctor":
 		return runDoctor(args[1:], stdout, stderr, getenv)
+	case "devices":
+		return runDevices(args[1:], stdout, stderr, getenv)
 	case "mcp":
 		return runMCP(args[1:], os.Stdin, stdout, stderr, getenv)
 	case "mcp-token":

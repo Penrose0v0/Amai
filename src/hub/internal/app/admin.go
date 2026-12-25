@@ -20,8 +20,10 @@ import (
 	"github.com/Penrose0v0/Amai/src/hub/internal/transport"
 )
 
-// 管理端点（契约里还没有对应的 RPC；给本机命令行与已认证的 owner 用）。全部要求 owner 角色。
+// 管理端点（契约里还没有对应的 RPC；给本机命令行与已认证的 owner 用）。全部要求 owner 角色；两个设备端点只接受本机设备（本地令牌）。
 //
+//	GET    /v1/admin/devices              列出登记过的设备（含已吊销的）
+//	POST   /v1/admin/devices/{id}/revoke  吊销一台设备（立即生效，可以重复执行）；本机设备不能吊销
 //	GET    /v1/admin/backups              列出备份（只有清单里的路径、哈希、序号与时间）
 //	POST   /v1/admin/backups              开始一份手动备份（写到启动配置里的备份目录；不受定时备份的开关影响）：202 与任务（BackupTask）；
 //	                                      已有一份在进行时返回那一个
@@ -88,6 +90,7 @@ func readJSON(r *http.Request, out any) bool {
 
 func (h *Hub) registerAdmin(mux *http.ServeMux, s *transport.Server) {
 	h.registerSecretImport(mux, s)
+	h.registerDevices(mux, s)
 	owner := auth.RoleOwner
 	mux.Handle("GET /v1/admin/backups", s.Admin("GET /v1/admin/backups", owner, func(*http.Request, auth.Caller) transport.AdminReply {
 		if h.cfg.Backup.Dir == "" {

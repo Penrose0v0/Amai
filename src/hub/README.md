@@ -23,6 +23,7 @@ amai-hub serve --memory-generation=off   # 本次进程不运行记忆生成（�
 amai-hub serve --exit-when-idle 10m      # 按需启动：没有连接、持续 10 分钟后自行退出（host.json 里 on_demand）
 amai-hub mcp --token-file t --start-hub --hub-socket … [--app-lock …] [--swift-root …]   # App 不在时按需起只读的 Hub
 amai-hub pair         # 让运行中的 Hub 生成配对码，打印地址、Hub 证书指纹与配对码
+amai-hub devices list | revoke <标识>   # 登记过的设备；吊销立即生效（令牌、登录、开着的流），已上报的数据保留
 amai-hub doctor       # 不含内容的诊断状态：完整性、水位与积压、缺口、墓碑确认、后台任务、备份、MCP、助手
 amai-hub settings --mcp on --export-dir /abs/path --backup on   # 契约里还没有的 Hub 设置与定时备份的开关（经运行中的 Hub）
 amai-hub mcp-token issue --client claude-desktop --out token.txt   # 对外 MCP 的令牌（list / revoke <标识>）
