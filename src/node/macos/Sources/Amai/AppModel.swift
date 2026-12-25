@@ -209,7 +209,7 @@ final class AppModel {
             // 采集 → 封装 → 发件箱（只存已封装的内容，`<数据目录>/outbox`）→ 经 IngestService 交给 Hub。
             // Hub 下发墓碑时清掉这台设备上那段时间的原始缓冲。
             let pipeline = try HubIngestPipeline(
-                directory: resolved.root.appendingPathComponent("outbox", isDirectory: true), client: hubReadPath.client,
+                root: resolved.root, remote: nil, client: hubReadPath.client,
                 storesImages: { [hubImagePolicy] in hubImagePolicy.storesImages },
                 purgeDevice: { [perception] start, end in _ = try await perception.erase(from: start, to: end) }
             )
@@ -1153,8 +1153,7 @@ final class AppModel {
         guard let hubReadPath else { throw CocoaError(.fileWriteNoPermission) }
         if let coordinator { _ = try await coordinator.erase(from: start, to: end) }
         guard let hubIngest else { return try await hubReadPath.eraseRange(from: start, to: end) }
-        await hubIngest.batches.forget()
-        return try await hubIngest.uploader.erase(from: start, to: end) {
+        return try await hubIngest.erase(from: start, to: end) {
             try await hubReadPath.eraseRange(from: start, to: end)
         }
     }

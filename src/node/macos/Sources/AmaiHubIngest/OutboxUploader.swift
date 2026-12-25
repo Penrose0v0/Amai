@@ -136,6 +136,9 @@ public actor OutboxUploader {
         Task { await self.wake(force: false) }
     }
 
+    /// 连接刚刚恢复：退避期间也马上再试。
+    public func retryNow() { wake(force: true) }
+
     private func wake(force: Bool) {
         if let waiter, force || waiter.wakeable {
             self.waiter = nil
