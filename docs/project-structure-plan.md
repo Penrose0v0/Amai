@@ -1,7 +1,6 @@
 # 项目结构重构：Hub / Node / Agent、目录整理、移除内置推理、清理 Swift 后端
 
-> 状态：实施中（分支 `refactor/project-structure`，从 `refactor/host-client` 创建，2026-12-20）。
-> 未经用户确认不部署到日常实例、不合并 `main`。进度见 §8。
+> 状态：已完成，随 v0.4.0 合并 `main` 并发布（2026-12-25；2026-12-20 开始，分支 `refactor/project-structure`）。各阶段的记录见 §8。
 
 ## 1. 目标
 

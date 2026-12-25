@@ -1,6 +1,6 @@
 # 0024 · 权限语义：类别覆盖三层、同一信息取最高等级、统一的限制提示
 
-- 状态：**Accepted**（2026-12-23 用户确认）。分阶段实施，进度见 [permission-semantics-plan.md](../permission-semantics-plan.md) §7：三个阶段都已实现，没有部署。
+- 状态：**Accepted**（2026-12-23 用户确认）。分阶段实施，进度见 [permission-semantics-plan.md](../permission-semantics-plan.md) §7：三个阶段都已实现，随 v0.4.0 发布（2026-12-25）。
 - 日期：2026-12-23
 - 修订：ADR-0015 的授权范围（类别只管长期记忆）、派生数据的等级继承（不变式 13）与对外返回里的 `partial`；ADR-0008 的工具说明。
   隐私等级的含义（ADR-0018）、授权表的结构、"未分类与 L4 不交付"不变。
