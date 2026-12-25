@@ -96,7 +96,7 @@ func (s statusService) GetStatus(
 	if err != nil {
 		return nil, s.fail("GetStatus", err)
 	}
-	behind, err := s.store.DevicesBehindTombstones(ctx)
+	unconfirmed, err := s.store.UnconfirmedTombstones(ctx)
 	if err != nil {
 		return nil, s.fail("GetStatus", err)
 	}
@@ -108,15 +108,11 @@ func (s statusService) GetStatus(
 	for _, g := range gaps {
 		gapCount[g.DeviceID]++
 	}
-	behindSet := map[string]bool{}
-	for _, id := range behind {
-		behindSet[id] = true
-	}
 	for _, d := range devices {
 		out.Devices = append(out.Devices, &amaiv1.DeviceSyncStatus{
 			DeviceId: d.ID, Name: d.Name, Platform: d.Platform, Roles: append([]string(nil), d.Roles...),
 			LastSeenTime: tsPtr(d.LastSeenAt), Revoked: d.RevokedAt != nil, TombstoneAcked: d.TombstoneAcked,
-			BehindTombstones: behindSet[d.ID], Gaps: gapCount[d.ID],
+			BehindTombstones: unconfirmed[d.ID] > 0, Gaps: gapCount[d.ID],
 		})
 	}
 	tombstones, err := s.store.Tombstones(ctx, 0)

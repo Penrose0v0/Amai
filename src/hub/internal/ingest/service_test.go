@@ -490,11 +490,8 @@ func TestTombstones_ErasedRangesDropRecordsAndNeverReviveThem(t *testing.T) {
 	if len(acked.GetTombstones()) != 0 {
 		t.Fatalf("tombstones after the acknowledgement: %+v", acked.GetTombstones())
 	}
-	behind, _ := h.store.DevicesBehindTombstones(ctxBg)
-	for _, id := range behind {
-		if id == "dev-a" {
-			t.Fatal("the acknowledgement was not written back")
-		}
+	if behind, err := h.store.UnconfirmedTombstones(ctxBg); err != nil || behind["dev-a"] != 0 {
+		t.Fatalf("the acknowledgement was not written back: %v, %v", behind, err)
 	}
 	// 设备声称确认了一个不存在的编号：不采纳，请求照常完成。
 	if _, err := h.trySubmit(ctx, "s1", seq+100); err != nil {

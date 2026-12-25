@@ -38,6 +38,9 @@ const (
 	// IngestServiceGetStreamStateProcedure is the fully-qualified name of the IngestService's
 	// GetStreamState RPC.
 	IngestServiceGetStreamStateProcedure = "/amai.v1.IngestService/GetStreamState"
+	// IngestServiceEraseDeviceRangeProcedure is the fully-qualified name of the IngestService's
+	// EraseDeviceRange RPC.
+	IngestServiceEraseDeviceRangeProcedure = "/amai.v1.IngestService/EraseDeviceRange"
 )
 
 // IngestServiceClient is a client for the amai.v1.IngestService service.
@@ -46,6 +49,9 @@ type IngestServiceClient interface {
 	Submit(context.Context, *connect.Request[v1.SubmitRequest]) (*connect.Response[v1.SubmitResponse], error)
 	// 读取 Hub 对某个发件流的确认状态。Node 重装或恢复后据此决定从哪里继续。
 	GetStreamState(context.Context, *connect.Request[v1.GetStreamStateRequest]) (*connect.Response[v1.GetStreamStateResponse], error)
+	// 删除调用方这台设备自己上报的一段时间（ADR-0025）。只需要 sensor 角色；其他设备的数据不受影响。
+	// 用户在界面上删除一个时间段（全部设备）是 ObservationService.EraseRange，只给 owner。
+	EraseDeviceRange(context.Context, *connect.Request[v1.EraseDeviceRangeRequest]) (*connect.Response[v1.EraseDeviceRangeResponse], error)
 }
 
 // NewIngestServiceClient constructs a client for the amai.v1.IngestService service. By default, it
@@ -71,13 +77,20 @@ func NewIngestServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(ingestServiceMethods.ByName("GetStreamState")),
 			connect.WithClientOptions(opts...),
 		),
+		eraseDeviceRange: connect.NewClient[v1.EraseDeviceRangeRequest, v1.EraseDeviceRangeResponse](
+			httpClient,
+			baseURL+IngestServiceEraseDeviceRangeProcedure,
+			connect.WithSchema(ingestServiceMethods.ByName("EraseDeviceRange")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // ingestServiceClient implements IngestServiceClient.
 type ingestServiceClient struct {
-	submit         *connect.Client[v1.SubmitRequest, v1.SubmitResponse]
-	getStreamState *connect.Client[v1.GetStreamStateRequest, v1.GetStreamStateResponse]
+	submit           *connect.Client[v1.SubmitRequest, v1.SubmitResponse]
+	getStreamState   *connect.Client[v1.GetStreamStateRequest, v1.GetStreamStateResponse]
+	eraseDeviceRange *connect.Client[v1.EraseDeviceRangeRequest, v1.EraseDeviceRangeResponse]
 }
 
 // Submit calls amai.v1.IngestService.Submit.
@@ -90,12 +103,20 @@ func (c *ingestServiceClient) GetStreamState(ctx context.Context, req *connect.R
 	return c.getStreamState.CallUnary(ctx, req)
 }
 
+// EraseDeviceRange calls amai.v1.IngestService.EraseDeviceRange.
+func (c *ingestServiceClient) EraseDeviceRange(ctx context.Context, req *connect.Request[v1.EraseDeviceRangeRequest]) (*connect.Response[v1.EraseDeviceRangeResponse], error) {
+	return c.eraseDeviceRange.CallUnary(ctx, req)
+}
+
 // IngestServiceHandler is an implementation of the amai.v1.IngestService service.
 type IngestServiceHandler interface {
 	// 提交发件流里的一条或多条记录。每条记录各自得到一个结果。
 	Submit(context.Context, *connect.Request[v1.SubmitRequest]) (*connect.Response[v1.SubmitResponse], error)
 	// 读取 Hub 对某个发件流的确认状态。Node 重装或恢复后据此决定从哪里继续。
 	GetStreamState(context.Context, *connect.Request[v1.GetStreamStateRequest]) (*connect.Response[v1.GetStreamStateResponse], error)
+	// 删除调用方这台设备自己上报的一段时间（ADR-0025）。只需要 sensor 角色；其他设备的数据不受影响。
+	// 用户在界面上删除一个时间段（全部设备）是 ObservationService.EraseRange，只给 owner。
+	EraseDeviceRange(context.Context, *connect.Request[v1.EraseDeviceRangeRequest]) (*connect.Response[v1.EraseDeviceRangeResponse], error)
 }
 
 // NewIngestServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -117,12 +138,20 @@ func NewIngestServiceHandler(svc IngestServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(ingestServiceMethods.ByName("GetStreamState")),
 		connect.WithHandlerOptions(opts...),
 	)
+	ingestServiceEraseDeviceRangeHandler := connect.NewUnaryHandler(
+		IngestServiceEraseDeviceRangeProcedure,
+		svc.EraseDeviceRange,
+		connect.WithSchema(ingestServiceMethods.ByName("EraseDeviceRange")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/amai.v1.IngestService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case IngestServiceSubmitProcedure:
 			ingestServiceSubmitHandler.ServeHTTP(w, r)
 		case IngestServiceGetStreamStateProcedure:
 			ingestServiceGetStreamStateHandler.ServeHTTP(w, r)
+		case IngestServiceEraseDeviceRangeProcedure:
+			ingestServiceEraseDeviceRangeHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -138,4 +167,8 @@ func (UnimplementedIngestServiceHandler) Submit(context.Context, *connect.Reques
 
 func (UnimplementedIngestServiceHandler) GetStreamState(context.Context, *connect.Request[v1.GetStreamStateRequest]) (*connect.Response[v1.GetStreamStateResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("amai.v1.IngestService.GetStreamState is not implemented"))
+}
+
+func (UnimplementedIngestServiceHandler) EraseDeviceRange(context.Context, *connect.Request[v1.EraseDeviceRangeRequest]) (*connect.Response[v1.EraseDeviceRangeResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("amai.v1.IngestService.EraseDeviceRange is not implemented"))
 }

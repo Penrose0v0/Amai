@@ -29,13 +29,13 @@ swift build --package-path src/node/macos --scratch-path .build --build-system n
 python3 eval/experiments/E23-remote-node/run.py --hub "$PWD/.build/poc/amai-hub" --probe "$PWD/.build/debug/amai-node-probe"
 ```
 
-约 22 秒。一个 Hub 进程（回环 TLS，记忆生成关闭，HOME、数据、凭据都在临时目录），两个 `amai-node-probe` 进程，各有自己的身份、
+约 27 秒。一个 Hub 进程（回环 TLS，记忆生成关闭，HOME、数据、凭据都在临时目录），两个 `amai-node-probe` 进程，各有自己的身份、
 发件箱与 TCP 代理。`amai-node-probe` 用正式的封装、发件箱、上传器、认证与传输，只有采集换成合成数据；退避缩短为 0.1–1 秒
 （正式 1–300 秒）。回归测试在 `HubRemoteNodeTests`。
 
 ## 结果
 
-两次独立运行都是 29/29（`results.json` 是其中一次）；每台 600 批，共 1500 个窗口、540 张图像。
+34/34（`results.json`）；每台 720 批，A 删除其中 120 批，核对其余 1320 批、1650 个窗口、594 张图像。
 
 | 场景 | 结果 |
 |---|---|
@@ -46,6 +46,7 @@ python3 eval/experiments/E23-remote-node/run.py --hub "$PWD/.build/poc/amai-hub"
 | Hub 崩溃 | 上传途中 kill -9 三次；重启后令牌失效，两台用原来的密钥重新登录并续传 |
 | 离线补传 | 各积压 120 批，A 在产生途中 kill -9 三次；先恢复 B，再恢复 A，全部补齐 |
 | 幂等 | 旧发件箱在原来的流上与换成新流后各重放一次，数据库逐行不变 |
+| 删除 | A 离线时删除自己的 120 批（一半已在 Hub 上、一半在发件箱里）：Hub 恢复后先删除再补传，这段时间一条不剩，上传没有停住；B 同一时间段的 120 批一条不少，也没有收到墓碑；删除之前的旧发件箱重放，被删的没有重新出现 |
 | 完整性 | 每批、每个窗口恰好一份，设备、时间、标题、文字、图像字节都对；两台相同的文字只存一份；水位到最后一个序号，没有死信与缺口；线路、日志里没有明文 |
 
 **没有验证**：真实的两台机器与局域网（只用了回环地址）、macOS 的防火墙与"本地网络"权限、睡眠唤醒与换网络、IPv6、时钟偏差、
@@ -53,8 +54,8 @@ python3 eval/experiments/E23-remote-node/run.py --hub "$PWD/.build/poc/amai-hub"
 
 ## 发现的问题
 
-1. **只有 sensor 的设备一旦有待执行的删除，上传就永久停住。** 上传器先补做 `EraseRange`，它只给 owner；被拒之后每 5 分钟重试，
-   之前不发任何记录。数据不丢，但发件箱满了会变成缺口。`HubRemoteNodeTests` 里记为 known issue。本机 App 有 owner，不受影响。
+1. **已解决（ADR-0025）：只有 sensor 的设备一旦有待执行的删除，上传就永久停住。** 上传器先补做 `EraseRange`，它只给 owner；被拒之后
+   每 5 分钟重试，之前不发任何记录。现在这样的设备用 `EraseDeviceRange` 删除自己的数据。
 2. **没有吊销设备的入口。** `auth.Service.Revoke` 已实现并有测试，但没有命令、管理端点或 RPC 调用它。设备丢失时无法让它失效。
 3. **App 监管的 Hub 固定 `--listen off`**，配置文件里写 `listen` 也会被命令行覆盖：远程 Node 只能连单独启动的 `amai-hub serve`。
 4. **App 还不能连远程 Hub**：位置设置只有 socket，界面的读取、设置、导出按本机 Hub 与 owner 写成。

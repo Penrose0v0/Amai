@@ -237,8 +237,8 @@ Hub（Go）                                                                     
 
 - **封装（Node）**：采集器把窗口批次（`CaptureBatch`，未脱敏，只在内存里）推给 `AmaiHubIngest.OutboxBatchIngest`，先交给 `AmaiSealing.Sealer` 封装（标题、识别文字、AX 文字逐段凭据脱敏，AX 逐节点与整段两遍；逐块与标题做 L4 规则判定；存储上限与截断），得到不含任何未脱敏内容的 `SealedBatch`（AmaiCore；字段与 `src/proto/amai/v1/ingest.proto` 一一对应，编解码在 `AmaiSealing`）。画面在有界队列里由 `ImageSealing` 封装（放上与窗口对齐的画布 → 按未脱敏的识别原文与密码框永久脱敏 → HEIC 编码，做不成就是 withheld）。未脱敏的内容到此为止。
 - **发件箱与上传（Node）**：已封装的批次与图像写进设备上的发件箱（`outbox/`：`outbox.sqlite` + `blobs/`，只存已封装的内容；有容量上限，超出时裁剪并声明缺口），`OutboxUploader` 先补做待执行的删除，再上传图像（`HEAD` / `PUT /v1/blobs/{sha256}`）与批次（`IngestService.Submit`），按逐条结论与连续确认水位清理。当场没识别的窗口由 `DeferredRecognizer`（`AmaiSealing`，设备侧）在允许做重活时从原始缓冲补做识别，同样先封装（`Sealer.sealRecognition`、`ImageSealing`），再经 `RecognitionCompletionSink`（发件箱的实现是 `OutboxRecognitionSink`）作为记录上传；等待事后识别的任务也在发件箱里。只在采集设备上有意义的两项（原始缓冲的位置、事后识别的裁剪范围）留在设备上，不进入契约。
-- **摄入（Hub，`internal/ingest`）**：复检（L4 规则版本、脱敏版本）、墓碑、幂等、按内容去重、一个事务；批次没有声明 L4 规则版本时全部按 L4 保存；离线期间的数据补传后照常参与记忆生成，已删除的数据不因重传而重新出现（ADR-0021）。
-- **主数据库（Hub，`internal/store`）**：`store/amai.sqlite`，不可重建，版本化迁移：基线是 v0.3 的 Swift schema（`v7-p6-recheck-l0`，分类标准 p6 的数据迁移，见 ADR-0018；`0001_baseline_v7_grdb.sql`），Hub 追加 `0002`–`0006`（设备与同步、设备密钥与内容引用、MCP 令牌、变更与设置、同一信息的等级），记在 `host_migration` 表。
+- **摄入（Hub，`internal/ingest`）**：复检（L4 规则版本、脱敏版本）、墓碑、幂等、按内容去重、一个事务；批次没有声明 L4 规则版本时全部按 L4 保存；离线期间的数据补传后照常参与记忆生成，已删除的数据不因重传而重新出现（ADR-0021）。删除有两个入口：用户删除一个时间段是 `ObservationService.EraseRange`（全部设备，只给 owner）；设备删除自己上报的是 `IngestService.EraseDeviceRange`（sensor 即可，墓碑只对它生效，ADR-0025）。
+- **主数据库（Hub，`internal/store`）**：`store/amai.sqlite`，不可重建，版本化迁移：基线是 v0.3 的 Swift schema（`v7-p6-recheck-l0`，分类标准 p6 的数据迁移，见 ADR-0018；`0001_baseline_v7_grdb.sql`），Hub 追加 `0002`–`0007`（设备与同步、设备密钥与内容引用、MCP 令牌、变更与设置、同一信息的等级、墓碑的设备范围），记在 `host_migration` 表。
   - 感知数据：`capture`、`observation`（显示器、窗口或应用级的面）、`context`、内容块 `block`（文字识别的行与 AX 节点，按"上下文 + 文字 + 位置"去重）。文本默认永久保留，可在「隐私」里改成只保留一段时间。
   - 派生数据：活动 `activity`、长期记忆 `memory`（含历史版本）、笔记 `note`、人物（`person` 等）、来源关联 `link`、Agent 运行与写入审计；记忆迁移的台账（文件版式、对应关系、导出哈希）。
   - 图像：单张 HEIC（`blob` + `store/blobs/`，`internal/blob`），只接受 Node 封装好的、经过永久脱敏的图像；读取时按访问主体动态遮挡（`GET /v1/observations/{id}/image`）；默认保留 30 天（Hub 设置 `imageRetentionDays`），到期清理、用户删除、孤儿清扫都是 Hub 的后台任务。
@@ -479,7 +479,7 @@ Amai.app（Swift Node）── 子进程监管（AmaiHubSupervisor）──▶ a
   Hub 的日志 `logs/host.log`；启动配置与运行信息在 `host-run/`。数据目录的其余内容见 §4。发件箱在 `~/Library/Application Support/Amai/outbox/`。
 - **环境变量**：App 经 `AMAI_HUB_*` 告诉 Hub 凭据的存放方式与钥匙串前缀；App 与 `amai-mcp` 读 Hub 位置的变量是 `AMAI_HUB_DATA_DIR`、`AMAI_HUB_SOCKET`、`AMAI_HUB_AUTH`、`AMAI_HUB_LAUNCH`（改名之前的 `AMAI_HOST_*` 照样接受，新名优先）。
 - 独立形态（家用主机上单独运行 Hub、其他设备经 TLS 连接）的代码路径存在（`listen`、配对、设备密钥；Node 一侧是 `HubEndpoint.remote`，TLS 1.3 并固定 Hub 的证书指纹），
-  用合成数据在一台机器上验证过两个 Node 进程的上传、断线与补传（[E23](../eval/experiments/E23-remote-node/README.md)）。**App 还不能连接远程 Hub，也没有作为产品形态验证**（host-client-architecture 的阶段 6）。
+  用合成数据在一台机器上验证过两个 Node 进程的上传、断线、补传与各自的删除（[E23](../eval/experiments/E23-remote-node/README.md)）。**App 还不能连接远程 Hub，也没有作为产品形态验证**（host-client-architecture 的阶段 6）。
 
 ### 11.2 Hub 的包划分（`src/hub`，Go 模块）
 
@@ -488,7 +488,7 @@ Amai.app（Swift Node）── 子进程监管（AmaiHubSupervisor）──▶ a
 | `cmd/amai-hub` | 命令：`serve`、`pair`、`doctor`、`settings`、`mcp-token`、`mcp`、`backup`、`restore`、`adoption`、`version`；启动配置 |
 | `internal/app` | 装配、启动顺序、后台任务清单、管理端点、记忆生成的接线、检索索引与向量服务的接线、按需模式 |
 | `internal/transport`、`internal/auth` | Unix socket 与 TLS 1.3 监听、拦截器、图像上传端点；Hub 身份、设备配对、P-256 挑战登录、短期令牌、同机对端校验 |
-| `internal/ingest` | `IngestService`：复检（L4 规则版本、脱敏版本）、幂等、墓碑、连续确认水位、缺口（ADR-0021） |
+| `internal/ingest` | `IngestService`：复检（L4 规则版本、脱敏版本）、幂等、墓碑、连续确认水位、缺口（ADR-0021）、设备删除自己的一段时间（ADR-0025） |
 | `internal/store`、`internal/blob` | 唯一可以导入 SQLite 驱动的包；全部表、访问过滤、等级继承、生命周期、人物、全文检索、墓碑日志、设备与流、设置；图像目录、解码与按主体遮挡 |
 | `internal/domain`、`internal/textrules` | 隐私等级、访问主体与范围、错误类别、服务地址的本机判定（`IsOnDeviceURL`）；与 Node 必须一致的确定性规则（凭据、L4、分词），由 `src/proto/conformance` 的向量保证 |
 | `internal/overview`、`internal/memorygen`、`internal/toolloop`、`internal/claudecode` | 感知概览；记忆生成的工具、提示词、写入校验、计划与调度；Agent 运行时；Claude Code 的执行器、单次对话模型与内部 MCP 入口（回环 HTTP + 一次性令牌） |

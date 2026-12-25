@@ -41,7 +41,8 @@
 | [0018](0018-privacy-standard-p6.md) | 隐私分类标准 p6：按可预见的伤害定级，公开与否不改变等级 | Accepted（修订 0015 的等级含义） |
 | [0019](0019-host-client-architecture.md) | 1 Host + N Clients 架构，Host 使用 Go | Accepted（阶段 0–5 完成；第 1 条名称由 0022 取代，现称 Hub / Node；第 6 条本地推理服务由 0023 取代） |
 | [0020](0020-client-side-sealing-and-l4-detection.md) | 凭据脱敏与 L4 规则判定在设备上完成；L4 内容可以上传到可信的自托管 Host | Accepted（2026-12-15 同日修订：维持现有 L4 语义） |
-| [0021](0021-ingest-and-sync-semantics.md) | 上报与同步的语义：幂等、确认水位、缺口、墓碑与晚到的数据 | Accepted（补做算法未定） |
+| [0021](0021-ingest-and-sync-semantics.md) | 上报与同步的语义：幂等、确认水位、缺口、墓碑与晚到的数据 | Accepted（补做算法未定；§6 由 0025 修订：墓碑可以限于一台设备） |
 | [0022](0022-hub-node-naming-and-repository-layout.md) | Hub / Node / Agent 的命名、仓库结构与 Swift 后端的清理 | Accepted（2026-12-20） |
 | [0023](0023-external-model-services.md) | 移除内置的本地模型推理，模型经订阅、API Key 与外部服务接入 | Accepted（2026-12-20） |
 | [0024](0024-permission-semantics.md) | 权限语义：类别覆盖三层、同一信息取最高等级、统一的限制提示 | Accepted（2026-12-23；第 1 阶段已实现，类别与同一信息未实施） |
+| [0025](0025-device-scoped-erase.md) | 设备可以删除自己上报的数据：墓碑带设备范围 | Accepted（2026-12-25；修订 0021 §6） |

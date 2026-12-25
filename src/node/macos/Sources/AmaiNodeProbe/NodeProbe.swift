@@ -12,10 +12,12 @@ import Foundation
 //   amai-hub pair --roles sensor --json | amai-node-probe pair --dir D [--address 主机:端口] [--name 名称]
 //   amai-node-probe run    --dir D --tag A --base <unix 秒> --through N [--images-every 5] [--interval-ms 20] [--no-wait]
 //                          [--call-timeout 30] [--timeout 300]
+//   amai-node-probe erase  --dir D --from <unix 秒> --to <unix 秒>
 //   amai-node-probe status --dir D
 //   amai-node-probe expect --tag A --base <unix 秒> --through N [--images-every 5]
 //
 // `run` 从上次的进度接着产生到第 N 批，同时上传，发件箱空了才退出；--no-wait 时产生完就退出（留给下次上传）。
+// `erase` 删除这台设备自己的一段时间：清发件箱、记下待执行的删除，不连接 Hub；下一次 `run` 在发送记录之前先在 Hub 上删除。
 // 角色由签发配对码的一方决定；这里只需要 sensor。
 
 @main
@@ -23,12 +25,13 @@ struct NodeProbe {
     static func main() async {
         do {
             var arguments = Array(CommandLine.arguments.dropFirst())
-            guard !arguments.isEmpty else { throw ProbeError("usage: amai-node-probe pair | run | status | expect …") }
+            guard !arguments.isEmpty else { throw ProbeError("usage: amai-node-probe pair | run | erase | status | expect …") }
             let command = arguments.removeFirst()
             let options = try Options(arguments)
             switch command {
             case "pair": try await pair(options)
             case "run": try await run(options)
+            case "erase": try erase(options)
             case "status": try emit(status(Outbox(directory: options.instance().outbox), nil))
             case "expect": try expect(options)
             default: throw ProbeError("unknown command \(command)")
@@ -119,7 +122,7 @@ struct NodeProbe {
         let callTimeout = try options.number("call-timeout", 30)
         let deadline = Date().addingTimeInterval(try options.number("timeout", 300))
         let (client, _) = try instance.client(enrollment: .none, timeout: callTimeout)
-        var transport = HubIngestTransport(client: client)
+        var transport = HubIngestTransport(client: client, eraseScope: .thisDevice)
         transport.submitTimeout = callTimeout
         var upload = OutboxUploader.Options()
         // 正式的缺省是 1–300 秒；验证时缩短，不必等很久。
@@ -157,6 +160,16 @@ struct NodeProbe {
         await client.close()
     }
 
+    // MARK: erase
+
+    static func erase(_ options: Options) throws {
+        let from = Date(timeIntervalSince1970: try options.number("from")), to = Date(timeIntervalSince1970: try options.number("to"))
+        guard from <= to else { throw ProbeError("--from is after --to") }
+        let outbox = try Outbox(directory: options.instance().outbox)
+        _ = try outbox.erase(from: from, to: to)
+        try emit(status(outbox, nil))
+    }
+
     // MARK: status、expect
 
     static func status(_ outbox: Outbox, _ statistics: OutboxUploader.Statistics?) throws -> [String: Any] {
@@ -164,12 +177,15 @@ struct NodeProbe {
         var out: [String: Any] = [
             "stream_id": outbox.streamId, "last_seq": Int(try outbox.lastAssignedSeq()), "records": counts.records, "blobs": counts.blobs,
             "dead_letters": counts.deadLetters, "gaps": counts.gapsDeclared, "outbox_recovered": outbox.recoveredFrom != nil,
+            "pending_erases": counts.pendingHubErases,
         ]
         if let s = statistics {
             out["requests"] = s.requests
             out["stored"] = s.stored
             out["duplicates"] = s.duplicates
             out["rejected"] = s.rejected
+            out["dropped_by_tombstone"] = s.droppedByTombstone
+            out["hub_erases"] = s.hubErases
             out["retry_later"] = s.retryLater
             out["failures"] = s.failures
             out["last_failure"] = s.lastFailure ?? ""

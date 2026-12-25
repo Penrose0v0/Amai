@@ -123,7 +123,7 @@ func (x SealedBatch_Modality) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use SealedBatch_Modality.Descriptor instead.
 func (SealedBatch_Modality) EnumDescriptor() ([]byte, []int) {
-	return file_amai_v1_ingest_proto_rawDescGZIP(), []int{8, 0}
+	return file_amai_v1_ingest_proto_rawDescGZIP(), []int{10, 0}
 }
 
 type Surface_Scope int32
@@ -175,7 +175,7 @@ func (x Surface_Scope) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use Surface_Scope.Descriptor instead.
 func (Surface_Scope) EnumDescriptor() ([]byte, []int) {
-	return file_amai_v1_ingest_proto_rawDescGZIP(), []int{11, 0}
+	return file_amai_v1_ingest_proto_rawDescGZIP(), []int{13, 0}
 }
 
 type TextContent_State int32
@@ -236,7 +236,7 @@ func (x TextContent_State) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use TextContent_State.Descriptor instead.
 func (TextContent_State) EnumDescriptor() ([]byte, []int) {
-	return file_amai_v1_ingest_proto_rawDescGZIP(), []int{14, 0}
+	return file_amai_v1_ingest_proto_rawDescGZIP(), []int{16, 0}
 }
 
 type SubmitRequest struct {
@@ -567,7 +567,7 @@ func (x *RecordResult) GetUnknownContentHashes() []string {
 	return nil
 }
 
-// 用户删除的时间段。seq 单调递增。
+// 已删除的时间段：用户删除的（全部设备），或这台设备自己删除的。seq 单调递增，不保证连续。
 type Tombstone struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Seq           int64                  `protobuf:"varint,1,opt,name=seq,proto3" json:"seq,omitempty"`
@@ -628,6 +628,121 @@ func (x *Tombstone) GetEndTime() *timestamppb.Timestamp {
 	return nil
 }
 
+// 时间是设备时间（批次里记录的 wall_time），两端都包含。设备身份由连接的认证得出。
+type EraseDeviceRangeRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	FromTime      *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=from_time,json=fromTime,proto3" json:"from_time,omitempty"`
+	ToTime        *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=to_time,json=toTime,proto3" json:"to_time,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *EraseDeviceRangeRequest) Reset() {
+	*x = EraseDeviceRangeRequest{}
+	mi := &file_amai_v1_ingest_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EraseDeviceRangeRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EraseDeviceRangeRequest) ProtoMessage() {}
+
+func (x *EraseDeviceRangeRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_amai_v1_ingest_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EraseDeviceRangeRequest.ProtoReflect.Descriptor instead.
+func (*EraseDeviceRangeRequest) Descriptor() ([]byte, []int) {
+	return file_amai_v1_ingest_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *EraseDeviceRangeRequest) GetFromTime() *timestamppb.Timestamp {
+	if x != nil {
+		return x.FromTime
+	}
+	return nil
+}
+
+func (x *EraseDeviceRangeRequest) GetToTime() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ToTime
+	}
+	return nil
+}
+
+type EraseDeviceRangeResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 删除的批次与感知数据的个数（都是这台设备的）。
+	Captures     int32 `protobuf:"varint,1,opt,name=captures,proto3" json:"captures,omitempty"`
+	Observations int32 `protobuf:"varint,2,opt,name=observations,proto3" json:"observations,omitempty"`
+	// 写下的墓碑编号；这段时间没有可删的（全在未来）时为 0。
+	TombstoneSeq  int64 `protobuf:"varint,3,opt,name=tombstone_seq,json=tombstoneSeq,proto3" json:"tombstone_seq,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *EraseDeviceRangeResponse) Reset() {
+	*x = EraseDeviceRangeResponse{}
+	mi := &file_amai_v1_ingest_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EraseDeviceRangeResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EraseDeviceRangeResponse) ProtoMessage() {}
+
+func (x *EraseDeviceRangeResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_amai_v1_ingest_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EraseDeviceRangeResponse.ProtoReflect.Descriptor instead.
+func (*EraseDeviceRangeResponse) Descriptor() ([]byte, []int) {
+	return file_amai_v1_ingest_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *EraseDeviceRangeResponse) GetCaptures() int32 {
+	if x != nil {
+		return x.Captures
+	}
+	return 0
+}
+
+func (x *EraseDeviceRangeResponse) GetObservations() int32 {
+	if x != nil {
+		return x.Observations
+	}
+	return 0
+}
+
+func (x *EraseDeviceRangeResponse) GetTombstoneSeq() int64 {
+	if x != nil {
+		return x.TombstoneSeq
+	}
+	return 0
+}
+
 type GetStreamStateRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	StreamId      string                 `protobuf:"bytes,1,opt,name=stream_id,json=streamId,proto3" json:"stream_id,omitempty"`
@@ -637,7 +752,7 @@ type GetStreamStateRequest struct {
 
 func (x *GetStreamStateRequest) Reset() {
 	*x = GetStreamStateRequest{}
-	mi := &file_amai_v1_ingest_proto_msgTypes[5]
+	mi := &file_amai_v1_ingest_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -649,7 +764,7 @@ func (x *GetStreamStateRequest) String() string {
 func (*GetStreamStateRequest) ProtoMessage() {}
 
 func (x *GetStreamStateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_amai_v1_ingest_proto_msgTypes[5]
+	mi := &file_amai_v1_ingest_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -662,7 +777,7 @@ func (x *GetStreamStateRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetStreamStateRequest.ProtoReflect.Descriptor instead.
 func (*GetStreamStateRequest) Descriptor() ([]byte, []int) {
-	return file_amai_v1_ingest_proto_rawDescGZIP(), []int{5}
+	return file_amai_v1_ingest_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *GetStreamStateRequest) GetStreamId() string {
@@ -676,15 +791,16 @@ type GetStreamStateResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	ContiguousAck int64                  `protobuf:"varint,1,opt,name=contiguous_ack,json=contiguousAck,proto3" json:"contiguous_ack,omitempty"`
 	// 水位之上已经到达的序号。
-	ReceivedAboveAck   []int64 `protobuf:"varint,2,rep,packed,name=received_above_ack,json=receivedAboveAck,proto3" json:"received_above_ack,omitempty"`
-	LatestTombstoneSeq int64   `protobuf:"varint,3,opt,name=latest_tombstone_seq,json=latestTombstoneSeq,proto3" json:"latest_tombstone_seq,omitempty"`
+	ReceivedAboveAck []int64 `protobuf:"varint,2,rep,packed,name=received_above_ack,json=receivedAboveAck,proto3" json:"received_above_ack,omitempty"`
+	// 对这台设备生效的最新墓碑编号。
+	LatestTombstoneSeq int64 `protobuf:"varint,3,opt,name=latest_tombstone_seq,json=latestTombstoneSeq,proto3" json:"latest_tombstone_seq,omitempty"`
 	unknownFields      protoimpl.UnknownFields
 	sizeCache          protoimpl.SizeCache
 }
 
 func (x *GetStreamStateResponse) Reset() {
 	*x = GetStreamStateResponse{}
-	mi := &file_amai_v1_ingest_proto_msgTypes[6]
+	mi := &file_amai_v1_ingest_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -696,7 +812,7 @@ func (x *GetStreamStateResponse) String() string {
 func (*GetStreamStateResponse) ProtoMessage() {}
 
 func (x *GetStreamStateResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_amai_v1_ingest_proto_msgTypes[6]
+	mi := &file_amai_v1_ingest_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -709,7 +825,7 @@ func (x *GetStreamStateResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetStreamStateResponse.ProtoReflect.Descriptor instead.
 func (*GetStreamStateResponse) Descriptor() ([]byte, []int) {
-	return file_amai_v1_ingest_proto_rawDescGZIP(), []int{6}
+	return file_amai_v1_ingest_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *GetStreamStateResponse) GetContiguousAck() int64 {
@@ -750,7 +866,7 @@ type GapNotice struct {
 
 func (x *GapNotice) Reset() {
 	*x = GapNotice{}
-	mi := &file_amai_v1_ingest_proto_msgTypes[7]
+	mi := &file_amai_v1_ingest_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -762,7 +878,7 @@ func (x *GapNotice) String() string {
 func (*GapNotice) ProtoMessage() {}
 
 func (x *GapNotice) ProtoReflect() protoreflect.Message {
-	mi := &file_amai_v1_ingest_proto_msgTypes[7]
+	mi := &file_amai_v1_ingest_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -775,7 +891,7 @@ func (x *GapNotice) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GapNotice.ProtoReflect.Descriptor instead.
 func (*GapNotice) Descriptor() ([]byte, []int) {
-	return file_amai_v1_ingest_proto_rawDescGZIP(), []int{7}
+	return file_amai_v1_ingest_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *GapNotice) GetSeqFrom() int64 {
@@ -855,7 +971,7 @@ type SealedBatch struct {
 
 func (x *SealedBatch) Reset() {
 	*x = SealedBatch{}
-	mi := &file_amai_v1_ingest_proto_msgTypes[8]
+	mi := &file_amai_v1_ingest_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -867,7 +983,7 @@ func (x *SealedBatch) String() string {
 func (*SealedBatch) ProtoMessage() {}
 
 func (x *SealedBatch) ProtoReflect() protoreflect.Message {
-	mi := &file_amai_v1_ingest_proto_msgTypes[8]
+	mi := &file_amai_v1_ingest_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -880,7 +996,7 @@ func (x *SealedBatch) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SealedBatch.ProtoReflect.Descriptor instead.
 func (*SealedBatch) Descriptor() ([]byte, []int) {
-	return file_amai_v1_ingest_proto_rawDescGZIP(), []int{8}
+	return file_amai_v1_ingest_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *SealedBatch) GetBatchId() string {
@@ -978,7 +1094,7 @@ type Trigger struct {
 
 func (x *Trigger) Reset() {
 	*x = Trigger{}
-	mi := &file_amai_v1_ingest_proto_msgTypes[9]
+	mi := &file_amai_v1_ingest_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -990,7 +1106,7 @@ func (x *Trigger) String() string {
 func (*Trigger) ProtoMessage() {}
 
 func (x *Trigger) ProtoReflect() protoreflect.Message {
-	mi := &file_amai_v1_ingest_proto_msgTypes[9]
+	mi := &file_amai_v1_ingest_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1003,7 +1119,7 @@ func (x *Trigger) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Trigger.ProtoReflect.Descriptor instead.
 func (*Trigger) Descriptor() ([]byte, []int) {
-	return file_amai_v1_ingest_proto_rawDescGZIP(), []int{9}
+	return file_amai_v1_ingest_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *Trigger) GetKind() string {
@@ -1033,7 +1149,7 @@ type Display struct {
 
 func (x *Display) Reset() {
 	*x = Display{}
-	mi := &file_amai_v1_ingest_proto_msgTypes[10]
+	mi := &file_amai_v1_ingest_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1045,7 +1161,7 @@ func (x *Display) String() string {
 func (*Display) ProtoMessage() {}
 
 func (x *Display) ProtoReflect() protoreflect.Message {
-	mi := &file_amai_v1_ingest_proto_msgTypes[10]
+	mi := &file_amai_v1_ingest_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1058,7 +1174,7 @@ func (x *Display) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Display.ProtoReflect.Descriptor instead.
 func (*Display) Descriptor() ([]byte, []int) {
-	return file_amai_v1_ingest_proto_rawDescGZIP(), []int{10}
+	return file_amai_v1_ingest_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *Display) GetDisplayId() uint32 {
@@ -1116,7 +1232,7 @@ type Surface struct {
 
 func (x *Surface) Reset() {
 	*x = Surface{}
-	mi := &file_amai_v1_ingest_proto_msgTypes[11]
+	mi := &file_amai_v1_ingest_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1128,7 +1244,7 @@ func (x *Surface) String() string {
 func (*Surface) ProtoMessage() {}
 
 func (x *Surface) ProtoReflect() protoreflect.Message {
-	mi := &file_amai_v1_ingest_proto_msgTypes[11]
+	mi := &file_amai_v1_ingest_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1141,7 +1257,7 @@ func (x *Surface) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Surface.ProtoReflect.Descriptor instead.
 func (*Surface) Descriptor() ([]byte, []int) {
-	return file_amai_v1_ingest_proto_rawDescGZIP(), []int{11}
+	return file_amai_v1_ingest_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *Surface) GetSurfaceId() string {
@@ -1248,7 +1364,7 @@ type AppIdentity struct {
 
 func (x *AppIdentity) Reset() {
 	*x = AppIdentity{}
-	mi := &file_amai_v1_ingest_proto_msgTypes[12]
+	mi := &file_amai_v1_ingest_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1260,7 +1376,7 @@ func (x *AppIdentity) String() string {
 func (*AppIdentity) ProtoMessage() {}
 
 func (x *AppIdentity) ProtoReflect() protoreflect.Message {
-	mi := &file_amai_v1_ingest_proto_msgTypes[12]
+	mi := &file_amai_v1_ingest_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1273,7 +1389,7 @@ func (x *AppIdentity) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AppIdentity.ProtoReflect.Descriptor instead.
 func (*AppIdentity) Descriptor() ([]byte, []int) {
-	return file_amai_v1_ingest_proto_rawDescGZIP(), []int{12}
+	return file_amai_v1_ingest_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *AppIdentity) GetPlatform() string {
@@ -1312,7 +1428,7 @@ type WindowGeometry struct {
 
 func (x *WindowGeometry) Reset() {
 	*x = WindowGeometry{}
-	mi := &file_amai_v1_ingest_proto_msgTypes[13]
+	mi := &file_amai_v1_ingest_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1324,7 +1440,7 @@ func (x *WindowGeometry) String() string {
 func (*WindowGeometry) ProtoMessage() {}
 
 func (x *WindowGeometry) ProtoReflect() protoreflect.Message {
-	mi := &file_amai_v1_ingest_proto_msgTypes[13]
+	mi := &file_amai_v1_ingest_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1337,7 +1453,7 @@ func (x *WindowGeometry) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WindowGeometry.ProtoReflect.Descriptor instead.
 func (*WindowGeometry) Descriptor() ([]byte, []int) {
-	return file_amai_v1_ingest_proto_rawDescGZIP(), []int{13}
+	return file_amai_v1_ingest_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *WindowGeometry) GetFrame() *DeviceRect {
@@ -1398,7 +1514,7 @@ type TextContent struct {
 
 func (x *TextContent) Reset() {
 	*x = TextContent{}
-	mi := &file_amai_v1_ingest_proto_msgTypes[14]
+	mi := &file_amai_v1_ingest_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1410,7 +1526,7 @@ func (x *TextContent) String() string {
 func (*TextContent) ProtoMessage() {}
 
 func (x *TextContent) ProtoReflect() protoreflect.Message {
-	mi := &file_amai_v1_ingest_proto_msgTypes[14]
+	mi := &file_amai_v1_ingest_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1423,7 +1539,7 @@ func (x *TextContent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TextContent.ProtoReflect.Descriptor instead.
 func (*TextContent) Descriptor() ([]byte, []int) {
-	return file_amai_v1_ingest_proto_rawDescGZIP(), []int{14}
+	return file_amai_v1_ingest_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *TextContent) GetState() TextContent_State {
@@ -1488,7 +1604,7 @@ type TextBlock struct {
 
 func (x *TextBlock) Reset() {
 	*x = TextBlock{}
-	mi := &file_amai_v1_ingest_proto_msgTypes[15]
+	mi := &file_amai_v1_ingest_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1500,7 +1616,7 @@ func (x *TextBlock) String() string {
 func (*TextBlock) ProtoMessage() {}
 
 func (x *TextBlock) ProtoReflect() protoreflect.Message {
-	mi := &file_amai_v1_ingest_proto_msgTypes[15]
+	mi := &file_amai_v1_ingest_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1513,7 +1629,7 @@ func (x *TextBlock) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TextBlock.ProtoReflect.Descriptor instead.
 func (*TextBlock) Descriptor() ([]byte, []int) {
-	return file_amai_v1_ingest_proto_rawDescGZIP(), []int{15}
+	return file_amai_v1_ingest_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *TextBlock) GetText() string {
@@ -1564,7 +1680,7 @@ type AccessibilityContent struct {
 
 func (x *AccessibilityContent) Reset() {
 	*x = AccessibilityContent{}
-	mi := &file_amai_v1_ingest_proto_msgTypes[16]
+	mi := &file_amai_v1_ingest_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1576,7 +1692,7 @@ func (x *AccessibilityContent) String() string {
 func (*AccessibilityContent) ProtoMessage() {}
 
 func (x *AccessibilityContent) ProtoReflect() protoreflect.Message {
-	mi := &file_amai_v1_ingest_proto_msgTypes[16]
+	mi := &file_amai_v1_ingest_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1589,7 +1705,7 @@ func (x *AccessibilityContent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AccessibilityContent.ProtoReflect.Descriptor instead.
 func (*AccessibilityContent) Descriptor() ([]byte, []int) {
-	return file_amai_v1_ingest_proto_rawDescGZIP(), []int{16}
+	return file_amai_v1_ingest_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *AccessibilityContent) GetState() string {
@@ -1662,7 +1778,7 @@ type AccessibilityBlock struct {
 
 func (x *AccessibilityBlock) Reset() {
 	*x = AccessibilityBlock{}
-	mi := &file_amai_v1_ingest_proto_msgTypes[17]
+	mi := &file_amai_v1_ingest_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1674,7 +1790,7 @@ func (x *AccessibilityBlock) String() string {
 func (*AccessibilityBlock) ProtoMessage() {}
 
 func (x *AccessibilityBlock) ProtoReflect() protoreflect.Message {
-	mi := &file_amai_v1_ingest_proto_msgTypes[17]
+	mi := &file_amai_v1_ingest_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1687,7 +1803,7 @@ func (x *AccessibilityBlock) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AccessibilityBlock.ProtoReflect.Descriptor instead.
 func (*AccessibilityBlock) Descriptor() ([]byte, []int) {
-	return file_amai_v1_ingest_proto_rawDescGZIP(), []int{17}
+	return file_amai_v1_ingest_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *AccessibilityBlock) GetText() string {
@@ -1749,7 +1865,7 @@ type ImageRef struct {
 
 func (x *ImageRef) Reset() {
 	*x = ImageRef{}
-	mi := &file_amai_v1_ingest_proto_msgTypes[18]
+	mi := &file_amai_v1_ingest_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1761,7 +1877,7 @@ func (x *ImageRef) String() string {
 func (*ImageRef) ProtoMessage() {}
 
 func (x *ImageRef) ProtoReflect() protoreflect.Message {
-	mi := &file_amai_v1_ingest_proto_msgTypes[18]
+	mi := &file_amai_v1_ingest_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1774,7 +1890,7 @@ func (x *ImageRef) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ImageRef.ProtoReflect.Descriptor instead.
 func (*ImageRef) Descriptor() ([]byte, []int) {
-	return file_amai_v1_ingest_proto_rawDescGZIP(), []int{18}
+	return file_amai_v1_ingest_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *ImageRef) GetSha256() string {
@@ -1863,7 +1979,7 @@ type RecognitionCompletion struct {
 
 func (x *RecognitionCompletion) Reset() {
 	*x = RecognitionCompletion{}
-	mi := &file_amai_v1_ingest_proto_msgTypes[19]
+	mi := &file_amai_v1_ingest_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1875,7 +1991,7 @@ func (x *RecognitionCompletion) String() string {
 func (*RecognitionCompletion) ProtoMessage() {}
 
 func (x *RecognitionCompletion) ProtoReflect() protoreflect.Message {
-	mi := &file_amai_v1_ingest_proto_msgTypes[19]
+	mi := &file_amai_v1_ingest_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1888,7 +2004,7 @@ func (x *RecognitionCompletion) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RecognitionCompletion.ProtoReflect.Descriptor instead.
 func (*RecognitionCompletion) Descriptor() ([]byte, []int) {
-	return file_amai_v1_ingest_proto_rawDescGZIP(), []int{19}
+	return file_amai_v1_ingest_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *RecognitionCompletion) GetSurfaceId() string {
@@ -1966,7 +2082,14 @@ const file_amai_v1_ingest_proto_rawDesc = "" +
 	"\x03seq\x18\x01 \x01(\x03R\x03seq\x129\n" +
 	"\n" +
 	"start_time\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\tstartTime\x125\n" +
-	"\bend_time\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\aendTime\"4\n" +
+	"\bend_time\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\aendTime\"\x87\x01\n" +
+	"\x17EraseDeviceRangeRequest\x127\n" +
+	"\tfrom_time\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\bfromTime\x123\n" +
+	"\ato_time\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x06toTime\"\x7f\n" +
+	"\x18EraseDeviceRangeResponse\x12\x1a\n" +
+	"\bcaptures\x18\x01 \x01(\x05R\bcaptures\x12\"\n" +
+	"\fobservations\x18\x02 \x01(\x05R\fobservations\x12#\n" +
+	"\rtombstone_seq\x18\x03 \x01(\x03R\ftombstoneSeq\"4\n" +
 	"\x15GetStreamStateRequest\x12\x1b\n" +
 	"\tstream_id\x18\x01 \x01(\tR\bstreamId\"\x9f\x01\n" +
 	"\x16GetStreamStateResponse\x12%\n" +
@@ -2112,10 +2235,11 @@ const file_amai_v1_ingest_proto_rawDesc = "" +
 	"\x04text\x18\x02 \x01(\v2\x14.amai.v1.TextContentR\x04text\x12'\n" +
 	"\x05image\x18\x03 \x01(\v2\x11.amai.v1.ImageRefR\x05image\x12(\n" +
 	"\x10l4_rules_version\x18\x04 \x01(\tR\x0el4RulesVersion\x12+\n" +
-	"\x11redaction_version\x18\x05 \x01(\x05R\x10redactionVersion2\x9d\x01\n" +
+	"\x11redaction_version\x18\x05 \x01(\x05R\x10redactionVersion2\xf6\x01\n" +
 	"\rIngestService\x129\n" +
 	"\x06Submit\x12\x16.amai.v1.SubmitRequest\x1a\x17.amai.v1.SubmitResponse\x12Q\n" +
-	"\x0eGetStreamState\x12\x1e.amai.v1.GetStreamStateRequest\x1a\x1f.amai.v1.GetStreamStateResponseB7Z5github.com/Penrose0v0/Amai/src/hub/gen/amai/v1;amaiv1b\x06proto3"
+	"\x0eGetStreamState\x12\x1e.amai.v1.GetStreamStateRequest\x1a\x1f.amai.v1.GetStreamStateResponse\x12W\n" +
+	"\x10EraseDeviceRange\x12 .amai.v1.EraseDeviceRangeRequest\x1a!.amai.v1.EraseDeviceRangeResponseB7Z5github.com/Penrose0v0/Amai/src/hub/gen/amai/v1;amaiv1b\x06proto3"
 
 var (
 	file_amai_v1_ingest_proto_rawDescOnce sync.Once
@@ -2130,78 +2254,84 @@ func file_amai_v1_ingest_proto_rawDescGZIP() []byte {
 }
 
 var file_amai_v1_ingest_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
-var file_amai_v1_ingest_proto_msgTypes = make([]protoimpl.MessageInfo, 20)
+var file_amai_v1_ingest_proto_msgTypes = make([]protoimpl.MessageInfo, 22)
 var file_amai_v1_ingest_proto_goTypes = []any{
-	(RecordResult_Disposition)(0),  // 0: amai.v1.RecordResult.Disposition
-	(SealedBatch_Modality)(0),      // 1: amai.v1.SealedBatch.Modality
-	(Surface_Scope)(0),             // 2: amai.v1.Surface.Scope
-	(TextContent_State)(0),         // 3: amai.v1.TextContent.State
-	(*SubmitRequest)(nil),          // 4: amai.v1.SubmitRequest
-	(*StreamRecord)(nil),           // 5: amai.v1.StreamRecord
-	(*SubmitResponse)(nil),         // 6: amai.v1.SubmitResponse
-	(*RecordResult)(nil),           // 7: amai.v1.RecordResult
-	(*Tombstone)(nil),              // 8: amai.v1.Tombstone
-	(*GetStreamStateRequest)(nil),  // 9: amai.v1.GetStreamStateRequest
-	(*GetStreamStateResponse)(nil), // 10: amai.v1.GetStreamStateResponse
-	(*GapNotice)(nil),              // 11: amai.v1.GapNotice
-	(*SealedBatch)(nil),            // 12: amai.v1.SealedBatch
-	(*Trigger)(nil),                // 13: amai.v1.Trigger
-	(*Display)(nil),                // 14: amai.v1.Display
-	(*Surface)(nil),                // 15: amai.v1.Surface
-	(*AppIdentity)(nil),            // 16: amai.v1.AppIdentity
-	(*WindowGeometry)(nil),         // 17: amai.v1.WindowGeometry
-	(*TextContent)(nil),            // 18: amai.v1.TextContent
-	(*TextBlock)(nil),              // 19: amai.v1.TextBlock
-	(*AccessibilityContent)(nil),   // 20: amai.v1.AccessibilityContent
-	(*AccessibilityBlock)(nil),     // 21: amai.v1.AccessibilityBlock
-	(*ImageRef)(nil),               // 22: amai.v1.ImageRef
-	(*RecognitionCompletion)(nil),  // 23: amai.v1.RecognitionCompletion
-	(*timestamppb.Timestamp)(nil),  // 24: google.protobuf.Timestamp
-	(*DeviceTime)(nil),             // 25: amai.v1.DeviceTime
-	(*DeviceRect)(nil),             // 26: amai.v1.DeviceRect
-	(*NormalizedBox)(nil),          // 27: amai.v1.NormalizedBox
+	(RecordResult_Disposition)(0),    // 0: amai.v1.RecordResult.Disposition
+	(SealedBatch_Modality)(0),        // 1: amai.v1.SealedBatch.Modality
+	(Surface_Scope)(0),               // 2: amai.v1.Surface.Scope
+	(TextContent_State)(0),           // 3: amai.v1.TextContent.State
+	(*SubmitRequest)(nil),            // 4: amai.v1.SubmitRequest
+	(*StreamRecord)(nil),             // 5: amai.v1.StreamRecord
+	(*SubmitResponse)(nil),           // 6: amai.v1.SubmitResponse
+	(*RecordResult)(nil),             // 7: amai.v1.RecordResult
+	(*Tombstone)(nil),                // 8: amai.v1.Tombstone
+	(*EraseDeviceRangeRequest)(nil),  // 9: amai.v1.EraseDeviceRangeRequest
+	(*EraseDeviceRangeResponse)(nil), // 10: amai.v1.EraseDeviceRangeResponse
+	(*GetStreamStateRequest)(nil),    // 11: amai.v1.GetStreamStateRequest
+	(*GetStreamStateResponse)(nil),   // 12: amai.v1.GetStreamStateResponse
+	(*GapNotice)(nil),                // 13: amai.v1.GapNotice
+	(*SealedBatch)(nil),              // 14: amai.v1.SealedBatch
+	(*Trigger)(nil),                  // 15: amai.v1.Trigger
+	(*Display)(nil),                  // 16: amai.v1.Display
+	(*Surface)(nil),                  // 17: amai.v1.Surface
+	(*AppIdentity)(nil),              // 18: amai.v1.AppIdentity
+	(*WindowGeometry)(nil),           // 19: amai.v1.WindowGeometry
+	(*TextContent)(nil),              // 20: amai.v1.TextContent
+	(*TextBlock)(nil),                // 21: amai.v1.TextBlock
+	(*AccessibilityContent)(nil),     // 22: amai.v1.AccessibilityContent
+	(*AccessibilityBlock)(nil),       // 23: amai.v1.AccessibilityBlock
+	(*ImageRef)(nil),                 // 24: amai.v1.ImageRef
+	(*RecognitionCompletion)(nil),    // 25: amai.v1.RecognitionCompletion
+	(*timestamppb.Timestamp)(nil),    // 26: google.protobuf.Timestamp
+	(*DeviceTime)(nil),               // 27: amai.v1.DeviceTime
+	(*DeviceRect)(nil),               // 28: amai.v1.DeviceRect
+	(*NormalizedBox)(nil),            // 29: amai.v1.NormalizedBox
 }
 var file_amai_v1_ingest_proto_depIdxs = []int32{
 	5,  // 0: amai.v1.SubmitRequest.records:type_name -> amai.v1.StreamRecord
-	12, // 1: amai.v1.StreamRecord.batch:type_name -> amai.v1.SealedBatch
-	23, // 2: amai.v1.StreamRecord.recognition:type_name -> amai.v1.RecognitionCompletion
-	11, // 3: amai.v1.StreamRecord.gap:type_name -> amai.v1.GapNotice
+	14, // 1: amai.v1.StreamRecord.batch:type_name -> amai.v1.SealedBatch
+	25, // 2: amai.v1.StreamRecord.recognition:type_name -> amai.v1.RecognitionCompletion
+	13, // 3: amai.v1.StreamRecord.gap:type_name -> amai.v1.GapNotice
 	7,  // 4: amai.v1.SubmitResponse.results:type_name -> amai.v1.RecordResult
 	8,  // 5: amai.v1.SubmitResponse.tombstones:type_name -> amai.v1.Tombstone
 	0,  // 6: amai.v1.RecordResult.disposition:type_name -> amai.v1.RecordResult.Disposition
-	24, // 7: amai.v1.Tombstone.start_time:type_name -> google.protobuf.Timestamp
-	24, // 8: amai.v1.Tombstone.end_time:type_name -> google.protobuf.Timestamp
-	24, // 9: amai.v1.GapNotice.start_time:type_name -> google.protobuf.Timestamp
-	24, // 10: amai.v1.GapNotice.end_time:type_name -> google.protobuf.Timestamp
-	25, // 11: amai.v1.SealedBatch.time:type_name -> amai.v1.DeviceTime
-	13, // 12: amai.v1.SealedBatch.trigger:type_name -> amai.v1.Trigger
-	15, // 13: amai.v1.SealedBatch.surfaces:type_name -> amai.v1.Surface
-	14, // 14: amai.v1.SealedBatch.displays:type_name -> amai.v1.Display
-	1,  // 15: amai.v1.SealedBatch.modality:type_name -> amai.v1.SealedBatch.Modality
-	26, // 16: amai.v1.Display.bounds:type_name -> amai.v1.DeviceRect
-	2,  // 17: amai.v1.Surface.scope:type_name -> amai.v1.Surface.Scope
-	16, // 18: amai.v1.Surface.app:type_name -> amai.v1.AppIdentity
-	18, // 19: amai.v1.Surface.text:type_name -> amai.v1.TextContent
-	20, // 20: amai.v1.Surface.accessibility:type_name -> amai.v1.AccessibilityContent
-	17, // 21: amai.v1.Surface.window:type_name -> amai.v1.WindowGeometry
-	22, // 22: amai.v1.Surface.image:type_name -> amai.v1.ImageRef
-	26, // 23: amai.v1.WindowGeometry.frame:type_name -> amai.v1.DeviceRect
-	3,  // 24: amai.v1.TextContent.state:type_name -> amai.v1.TextContent.State
-	19, // 25: amai.v1.TextContent.blocks:type_name -> amai.v1.TextBlock
-	27, // 26: amai.v1.TextBlock.box:type_name -> amai.v1.NormalizedBox
-	21, // 27: amai.v1.AccessibilityContent.blocks:type_name -> amai.v1.AccessibilityBlock
-	27, // 28: amai.v1.AccessibilityBlock.box:type_name -> amai.v1.NormalizedBox
-	18, // 29: amai.v1.RecognitionCompletion.text:type_name -> amai.v1.TextContent
-	22, // 30: amai.v1.RecognitionCompletion.image:type_name -> amai.v1.ImageRef
-	4,  // 31: amai.v1.IngestService.Submit:input_type -> amai.v1.SubmitRequest
-	9,  // 32: amai.v1.IngestService.GetStreamState:input_type -> amai.v1.GetStreamStateRequest
-	6,  // 33: amai.v1.IngestService.Submit:output_type -> amai.v1.SubmitResponse
-	10, // 34: amai.v1.IngestService.GetStreamState:output_type -> amai.v1.GetStreamStateResponse
-	33, // [33:35] is the sub-list for method output_type
-	31, // [31:33] is the sub-list for method input_type
-	31, // [31:31] is the sub-list for extension type_name
-	31, // [31:31] is the sub-list for extension extendee
-	0,  // [0:31] is the sub-list for field type_name
+	26, // 7: amai.v1.Tombstone.start_time:type_name -> google.protobuf.Timestamp
+	26, // 8: amai.v1.Tombstone.end_time:type_name -> google.protobuf.Timestamp
+	26, // 9: amai.v1.EraseDeviceRangeRequest.from_time:type_name -> google.protobuf.Timestamp
+	26, // 10: amai.v1.EraseDeviceRangeRequest.to_time:type_name -> google.protobuf.Timestamp
+	26, // 11: amai.v1.GapNotice.start_time:type_name -> google.protobuf.Timestamp
+	26, // 12: amai.v1.GapNotice.end_time:type_name -> google.protobuf.Timestamp
+	27, // 13: amai.v1.SealedBatch.time:type_name -> amai.v1.DeviceTime
+	15, // 14: amai.v1.SealedBatch.trigger:type_name -> amai.v1.Trigger
+	17, // 15: amai.v1.SealedBatch.surfaces:type_name -> amai.v1.Surface
+	16, // 16: amai.v1.SealedBatch.displays:type_name -> amai.v1.Display
+	1,  // 17: amai.v1.SealedBatch.modality:type_name -> amai.v1.SealedBatch.Modality
+	28, // 18: amai.v1.Display.bounds:type_name -> amai.v1.DeviceRect
+	2,  // 19: amai.v1.Surface.scope:type_name -> amai.v1.Surface.Scope
+	18, // 20: amai.v1.Surface.app:type_name -> amai.v1.AppIdentity
+	20, // 21: amai.v1.Surface.text:type_name -> amai.v1.TextContent
+	22, // 22: amai.v1.Surface.accessibility:type_name -> amai.v1.AccessibilityContent
+	19, // 23: amai.v1.Surface.window:type_name -> amai.v1.WindowGeometry
+	24, // 24: amai.v1.Surface.image:type_name -> amai.v1.ImageRef
+	28, // 25: amai.v1.WindowGeometry.frame:type_name -> amai.v1.DeviceRect
+	3,  // 26: amai.v1.TextContent.state:type_name -> amai.v1.TextContent.State
+	21, // 27: amai.v1.TextContent.blocks:type_name -> amai.v1.TextBlock
+	29, // 28: amai.v1.TextBlock.box:type_name -> amai.v1.NormalizedBox
+	23, // 29: amai.v1.AccessibilityContent.blocks:type_name -> amai.v1.AccessibilityBlock
+	29, // 30: amai.v1.AccessibilityBlock.box:type_name -> amai.v1.NormalizedBox
+	20, // 31: amai.v1.RecognitionCompletion.text:type_name -> amai.v1.TextContent
+	24, // 32: amai.v1.RecognitionCompletion.image:type_name -> amai.v1.ImageRef
+	4,  // 33: amai.v1.IngestService.Submit:input_type -> amai.v1.SubmitRequest
+	11, // 34: amai.v1.IngestService.GetStreamState:input_type -> amai.v1.GetStreamStateRequest
+	9,  // 35: amai.v1.IngestService.EraseDeviceRange:input_type -> amai.v1.EraseDeviceRangeRequest
+	6,  // 36: amai.v1.IngestService.Submit:output_type -> amai.v1.SubmitResponse
+	12, // 37: amai.v1.IngestService.GetStreamState:output_type -> amai.v1.GetStreamStateResponse
+	10, // 38: amai.v1.IngestService.EraseDeviceRange:output_type -> amai.v1.EraseDeviceRangeResponse
+	36, // [36:39] is the sub-list for method output_type
+	33, // [33:36] is the sub-list for method input_type
+	33, // [33:33] is the sub-list for extension type_name
+	33, // [33:33] is the sub-list for extension extendee
+	0,  // [0:33] is the sub-list for field type_name
 }
 
 func init() { file_amai_v1_ingest_proto_init() }
@@ -2215,18 +2345,18 @@ func file_amai_v1_ingest_proto_init() {
 		(*StreamRecord_Recognition)(nil),
 		(*StreamRecord_Gap)(nil),
 	}
-	file_amai_v1_ingest_proto_msgTypes[8].OneofWrappers = []any{}
-	file_amai_v1_ingest_proto_msgTypes[11].OneofWrappers = []any{}
-	file_amai_v1_ingest_proto_msgTypes[15].OneofWrappers = []any{}
-	file_amai_v1_ingest_proto_msgTypes[16].OneofWrappers = []any{}
+	file_amai_v1_ingest_proto_msgTypes[10].OneofWrappers = []any{}
+	file_amai_v1_ingest_proto_msgTypes[13].OneofWrappers = []any{}
 	file_amai_v1_ingest_proto_msgTypes[17].OneofWrappers = []any{}
+	file_amai_v1_ingest_proto_msgTypes[18].OneofWrappers = []any{}
+	file_amai_v1_ingest_proto_msgTypes[19].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_amai_v1_ingest_proto_rawDesc), len(file_amai_v1_ingest_proto_rawDesc)),
 			NumEnums:      4,
-			NumMessages:   20,
+			NumMessages:   22,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

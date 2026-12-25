@@ -660,6 +660,14 @@ func ReverseAdoption(ctx context.Context, dir string) (ReverseReport, error) {
 		}
 	}
 
+	// 只对一台设备生效的墓碑（ADR-0025）在 v7 里没有对应物：去掉设备列之后会变成对全部设备生效。它们仍在墓碑日志里，
+	// 再次接管时重放。
+	if slices.Contains(applied, 7) {
+		if _, err := tx.Exec("DELETE FROM tombstone WHERE device_id IS NOT NULL"); err != nil {
+			return report, err
+		}
+	}
+
 	current, err := readSchema(tx)
 	if err != nil {
 		return report, err

@@ -30,6 +30,9 @@ var deviceKeysContentRefsSQL string
 //go:embed migrations/0005_changes_settings.sql
 var changesSettingsSQL string
 
+//go:embed migrations/0007_device_tombstones.sql
+var deviceTombstonesSQL string
+
 // grdbMigrationNames 是 Swift 时代的迁移名（AmaiDatabase.migrationNames）。接管的条件是台账里恰好是这七条。
 var grdbMigrationNames = []string{
 	"v1-observations", "v2-derived", "v3-images", "v4-classification-cache", "v5-run-diagnostics", "v6-people", "v7-p6-recheck-l0",
@@ -68,6 +71,7 @@ var migrations = []migration{
 	{version: 4, name: "mcp-tokens", apply: schemaOnly(applyMCPTokens)},
 	{version: 5, name: "changes-settings", apply: schemaOnly(applyChangesSettings)},
 	{version: 6, name: "same-information-levels", rewrites: true, apply: applySameInformationLevels},
+	{version: 7, name: "device-tombstones", apply: schemaOnly(applyDeviceTombstones)},
 }
 
 // migrate 在一个事务里完成接管与全部待执行的迁移：失败时数据库与打开之前完全相同。
@@ -245,6 +249,16 @@ func applyDeviceKeysContentRefs(tx *sql.Tx, _ float64) error {
 	for _, st := range splitSchema(deviceKeysContentRefsSQL) {
 		if _, err := tx.Exec(st.sql); err != nil {
 			return fmt.Errorf("device-keys-content-refs statement %q: %w", firstLine(st.sql), err)
+		}
+	}
+	return nil
+}
+
+// applyDeviceTombstones 是第七条迁移：墓碑的设备范围（ADR-0025）。
+func applyDeviceTombstones(tx *sql.Tx, _ float64) error {
+	for _, st := range splitSchema(deviceTombstonesSQL) {
+		if _, err := tx.Exec(st.sql); err != nil {
+			return fmt.Errorf("device-tombstones statement %q: %w", firstLine(st.sql), err)
 		}
 	}
 	return nil

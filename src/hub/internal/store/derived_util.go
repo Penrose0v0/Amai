@@ -259,9 +259,19 @@ func canonicalOrRaw(raw string) string {
 }
 
 // overlapsTombstone 报告 [start, end] 是否与用户删除过的时间段有重叠（不变式 36）。
-func overlapsTombstone(q querier, start, end float64) (bool, error) {
+//
+// 只对一台设备生效的墓碑（ADR-0025）不挡住这段时间：别的设备的数据仍然可以产生活动。唯一的例外是删除发生时
+// 正在进行的运行——它可能已经读到了被删的内容，所以它的写入照样被挡住；之后开始的运行读不到，不受影响。
+// 找不到运行记录的 Agent 按"可能读到过"处理。不经模型的写入（rule:、fallback:）不需要这一条：它们的文字来自
+// 随写入一起校验的证据，证据已被删除时写入失败。
+func overlapsTombstone(q querier, author domain.WriteAuthor, start, end float64) (bool, error) {
+	const inRange = "start_time <= ? AND end_time >= ?"
+	run, isAgent := strings.CutPrefix(author.StorageValue(), "agent:")
 	var overlaps bool
-	err := q.QueryRow("SELECT EXISTS(SELECT 1 FROM tombstone WHERE start_time <= ? AND end_time >= ?)", end, start).Scan(&overlaps)
+	err := q.QueryRow(
+		`SELECT EXISTS(SELECT 1 FROM tombstone WHERE `+inRange+` AND (device_id IS NULL OR
+		     (? AND created_at >= COALESCE((SELECT started_at FROM agent_run WHERE id = ?), 0))))`, end, start, isAgent, run,
+	).Scan(&overlaps)
 	return overlaps, err
 }
 

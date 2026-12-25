@@ -16,7 +16,7 @@ import (
 // 数据库的快照（VACUUM INTO 的备份）不含这个文件；从任何备份恢复之后，Open 先重放这份日志、删除命中的数据，
 // 才开始服务——恢复旧备份不会让已删除的数据重新出现。墓碑不过期，日志只追加。
 //
-// 格式：每行一个 JSON 对象，只有编号与时间，没有任何内容。
+// 格式：每行一个 JSON 对象，只有编号、时间与（只对一台设备生效时的）设备标识，没有任何内容。
 
 const tombstoneJournalFileName = "tombstones.journal"
 
@@ -25,6 +25,8 @@ type journalEntry struct {
 	Start     float64 `json:"start"`
 	End       float64 `json:"end"`
 	CreatedAt float64 `json:"created_at"`
+	// Device：只对这台设备生效（ADR-0025）；为空时对全部设备生效。
+	Device string `json:"device,omitempty"`
 }
 
 type tombstoneJournal struct {

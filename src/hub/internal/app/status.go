@@ -133,6 +133,10 @@ func (h *Hub) Status(ctx context.Context) (*Status, error) {
 	if err != nil {
 		return nil, err
 	}
+	unconfirmed, err := st.UnconfirmedTombstones(ctx)
+	if err != nil {
+		return nil, err
+	}
 	streams, err := st.StreamStates(ctx)
 	if err != nil {
 		return nil, err
@@ -149,10 +153,7 @@ func (h *Hub) Status(ctx context.Context) (*Status, error) {
 	for _, d := range devices {
 		device := DeviceStatus{
 			ID: d.ID, Platform: d.Platform, Roles: d.Roles, Revoked: d.RevokedAt != nil, LastSeenAt: d.LastSeenAt,
-			TombstoneAcked: d.TombstoneAcked, Gaps: gapsByDevice[d.ID], Streams: []StreamStatus{},
-		}
-		if d.RevokedAt == nil && out.LatestTombstoneSeq > d.TombstoneAcked {
-			device.TombstonesBehind = out.LatestTombstoneSeq - d.TombstoneAcked
+			TombstoneAcked: d.TombstoneAcked, TombstonesBehind: unconfirmed[d.ID], Gaps: gapsByDevice[d.ID], Streams: []StreamStatus{},
 		}
 		for _, s := range streams {
 			if s.DeviceID != d.ID {

@@ -22,11 +22,11 @@ struct HubDeviceAuthUploadTests {
         return HubClient(configuration: .init(socketPath: hub.socket, defaultTimeout: 30), authenticator: auth)
     }
 
-    static func uploader(_ client: HubClient, outbox: Outbox) -> OutboxUploader {
+    static func uploader(_ client: HubClient, outbox: Outbox, eraseScope: HubEraseScope = .allDevices) -> OutboxUploader {
         var options = OutboxUploader.Options()
         options.minBackoff = 0.05
         options.maxBackoff = 0.2
-        return OutboxUploader(outbox: outbox, transport: HubIngestTransport(client: client), options: options)
+        return OutboxUploader(outbox: outbox, transport: HubIngestTransport(client: client, eraseScope: eraseScope), options: options)
     }
 
     static func fill(_ outbox: Outbox, batches: ClosedRange<Int>) throws {

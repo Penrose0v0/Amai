@@ -102,7 +102,7 @@ amai-hub version
   `serve` 与 `adoption` 以**退出码 3** 拒绝，什么都不打开。按需启动的 Hub（`mcp --start-hub` 起的 `serve --memory-generation=off
   --exit-when-idle`）不运行记忆生成；App 的监管者启动时让它退出、等锁放开后才起自己的（docs/host-client-architecture.md §8.8）。
 - 摄入的 Node 一侧在 Swift 的 `AmaiHubIngest`：持久化的发件箱、`HEAD` / `PUT /v1/blobs` 之后 `Submit`、逐条结论、连续确认、
-  缺口声明（原因除 `capacity` / `retention` / `failure` 之外还有 `erased`：用户删除或墓碑命中的发件箱记录）、墓碑的清除与确认。
+  待执行的删除（`EraseRange` 或只删这台设备的 `EraseDeviceRange`，ADR-0025）、缺口声明（原因除 `capacity` / `retention` / `failure` 之外还有 `erased`：用户删除或墓碑命中的发件箱记录）、墓碑的清除与确认。
   `HEAD /v1/blobs` 只看暂存：图像被批次引用之后就不在暂存里了。同一批里几个面引用同一个文件时，暂存留到最后一个引用才用掉
   （`store.AttachImageKeepingUpload`），一次上传一轮附完。
   起真实 Hub 的故障与对照测试在 `src/node/macos/Tests/AmaiHubIngestTests`。

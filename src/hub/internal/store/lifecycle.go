@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 	"strconv"
 	"time"
 
@@ -26,17 +27,48 @@ import (
 //
 // 第 2 步失败时墓碑已经在日志里：这次调用返回错误，墓碑在下一次 Erase 或下一次打开时重放。
 func (s *Store) Erase(ctx context.Context, from, to, now time.Time) (EraseOutcome, error) {
+	return s.erase(ctx, allDevices, from, to, now)
+}
+
+// EraseDevice 删除一台设备自己上报的、时间段内的感知数据（ADR-0025）。与 Erase 是同一个流程，只是范围限于这台设备：
+//   - 其他设备在同一时间段里的数据不动；几台设备共用的文字与图像在还有别处引用时保留；
+//   - 墓碑只挡住这台设备的补传，也只下发给它；
+//   - 派生数据只删除证据全部来自这次删除的（见 finishUserErase）。
+//
+// 设备必须已登记、未吊销；deviceID 只能来自连接的认证。
+func (s *Store) EraseDevice(ctx context.Context, deviceID string, from, to, now time.Time) (EraseOutcome, error) {
+	if deviceID == allDevices {
+		return EraseOutcome{}, domain.InvalidWrite("device id is empty")
+	}
+	return s.erase(ctx, deviceID, from, to, now)
+}
+
+// allDevices 是"对全部设备生效"的墓碑范围：tombstone.device_id 为 NULL，日志里没有 device。
+const allDevices = ""
+
+func (s *Store) erase(ctx context.Context, device string, from, to, now time.Time) (EraseOutcome, error) {
+	s.eraseMu.Lock()
+	defer s.eraseMu.Unlock()
 	// 墓碑只覆盖过去：结束时间在未来的话，之后正常采集到的数据会被它一直丢掉，而且没有任何提示。
-	if to.After(now) {
-		to = now
+	limit := now
+	if device != allDevices {
+		// 在写日志之前校验：墓碑一旦进了日志就一定会执行。
+		latest, err := s.latestDeviceCapture(ctx, device)
+		if err != nil {
+			return EraseOutcome{}, err
+		}
+		// 时间段用的是设备的时钟。它走得比 Hub 快时，已经上报的数据可能晚于 Hub 的现在：这些也要删得到。
+		if latest != nil && latest.After(limit) {
+			limit = *latest
+		}
+	}
+	if to.After(limit) {
+		to = limit
 	}
 	if to.Before(from) {
 		return EraseOutcome{}, nil
 	}
 	start, end := toUnix(from), toUnix(to)
-
-	s.eraseMu.Lock()
-	defer s.eraseMu.Unlock()
 	// 先补上之前没有完成的删除（日志里有、数据库里没有的墓碑）。
 	if err := s.reconcileTombstonesLocked(ctx); err != nil {
 		return EraseOutcome{}, err
@@ -45,7 +77,7 @@ func (s *Store) Erase(ctx context.Context, from, to, now time.Time) (EraseOutcom
 	if err := s.writeDB.QueryRowContext(ctx, "SELECT MAX(id) FROM tombstone").Scan(&latest); err != nil {
 		return EraseOutcome{}, err
 	}
-	entry := journalEntry{Seq: max(latest.Int64, s.journal.lastSeq()) + 1, Start: start, End: end, CreatedAt: toUnix(now)}
+	entry := journalEntry{Seq: max(latest.Int64, s.journal.lastSeq()) + 1, Start: start, End: end, CreatedAt: toUnix(now), Device: device}
 	if err := s.journal.append(entry); err != nil {
 		return EraseOutcome{}, fmt.Errorf("store: tombstone journal: %w", err)
 	}
@@ -55,12 +87,10 @@ func (s *Store) Erase(ctx context.Context, from, to, now time.Time) (EraseOutcom
 
 	outcome := EraseOutcome{TombstoneSeq: entry.Seq}
 	err := s.write(ctx, func(tx *sql.Tx) error {
-		if _, err := tx.Exec(
-			"INSERT INTO tombstone (id, start_time, end_time, created_at) VALUES (?, ?, ?, ?)", entry.Seq, start, end, entry.CreatedAt,
-		); err != nil {
+		if err := insertTombstone(tx, entry); err != nil {
 			return err
 		}
-		preview, derived, err := s.eraseCaptures(tx, start, end, false)
+		preview, derived, err := s.eraseCaptures(tx, device, start, end, false)
 		if err != nil {
 			return err
 		}
@@ -79,6 +109,30 @@ func (s *Store) Erase(ctx context.Context, from, to, now time.Time) (EraseOutcom
 			"activities", outcome.Derived.DeletedActivities, "memories", outcome.Derived.DeletedMemories)
 	}
 	return outcome, nil
+}
+
+func insertTombstone(tx *sql.Tx, e journalEntry) error {
+	var device any
+	if e.Device != allDevices {
+		device = e.Device
+	}
+	_, err := tx.Exec(
+		"INSERT INTO tombstone (id, start_time, end_time, created_at, device_id) VALUES (?, ?, ?, ?, ?)",
+		e.Seq, e.Start, e.End, e.CreatedAt, device,
+	)
+	return err
+}
+
+// latestDeviceCapture 确认设备可以写入，并返回它上报过的最晚的设备时间（没有上报过时为 nil）。
+func (s *Store) latestDeviceCapture(ctx context.Context, device string) (*time.Time, error) {
+	var latest sql.NullFloat64
+	err := s.read(ctx, func(tx *sql.Tx) error {
+		if err := requireUsableDevice(tx, device); err != nil {
+			return err
+		}
+		return tx.QueryRow("SELECT MAX(wall_time) FROM capture WHERE device_id = ?", device).Scan(&latest)
+	})
+	return nullTime(latest), err
 }
 
 // scrubAfterErase 清掉被删内容在文件里的残留：图像文件、全文索引的旧段、WAL。
@@ -118,7 +172,7 @@ func (s *Store) PreviewErase(ctx context.Context, principal domain.Principal, fr
 	var preview ErasePreview
 	err := s.write(ctx, func(tx *sql.Tx) error {
 		var err error
-		preview, _, err = s.eraseCaptures(tx, toUnix(from), toUnix(to), true)
+		preview, _, err = s.eraseCaptures(tx, allDevices, toUnix(from), toUnix(to), true)
 		if err != nil {
 			return err
 		}
@@ -131,10 +185,11 @@ func (s *Store) PreviewErase(ctx context.Context, principal domain.Principal, fr
 }
 
 // eraseCaptures 是用户主动删除对数据库的全部改动（墓碑除外）：删除感知数据，再清理依赖它们的派生内容。
-func (s *Store) eraseCaptures(tx *sql.Tx, start, end float64, wantPreview bool) (ErasePreview, DerivedErasure, error) {
+// device 不为空时只删这台设备的。
+func (s *Store) eraseCaptures(tx *sql.Tx, device string, start, end float64, wantPreview bool) (ErasePreview, DerivedErasure, error) {
 	var preview ErasePreview
 	loss := s.derived.beginSourceLoss(tx, sourceDeleted)
-	report, err := s.deleteCaptures(tx, start, end, true, loss)
+	report, err := s.deleteCaptures(tx, device, start, end, true, loss)
 	if err != nil {
 		return preview, DerivedErasure{}, err
 	}
@@ -143,7 +198,7 @@ func (s *Store) eraseCaptures(tx *sql.Tx, start, end float64, wantPreview bool) 
 	if wantPreview {
 		into = &preview
 	}
-	derived, err := loss.finishUserErase(start, end, into)
+	derived, err := loss.finishUserErase(device, start, end, into)
 	return preview, derived, err
 }
 
@@ -153,7 +208,7 @@ func (s *Store) PurgeObservations(ctx context.Context, before time.Time) (EraseO
 	var outcome EraseOutcome
 	err := s.write(ctx, func(tx *sql.Tx) error {
 		loss := s.derived.beginSourceLoss(tx, sourceExpired)
-		report, err := s.deleteCaptures(tx, -math.MaxFloat64, toUnix(before), false, loss)
+		report, err := s.deleteCaptures(tx, allDevices, -math.MaxFloat64, toUnix(before), false, loss)
 		if err != nil {
 			return err
 		}
@@ -172,36 +227,40 @@ func (s *Store) PurgeObservations(ctx context.Context, before time.Time) (EraseO
 }
 
 // deleteCaptures 删除 [start, end]（endInclusive 为 false 时是 [start, end)）里的感知数据，并清掉因此失去引用的
-// 内容、内容块、全文索引与上下文。loss 记下哪些派生数据因此失去了来源：关联的状态在删除终点之前改。
-func (s *Store) deleteCaptures(tx *sql.Tx, start, end float64, endInclusive bool, loss sourceLoss) (EraseReport, error) {
+// 内容、内容块、全文索引与上下文。device 不为空时只删这台设备的。loss 记下哪些派生数据因此失去了来源：关联的状态在删除终点之前改。
+func (s *Store) deleteCaptures(tx *sql.Tx, device string, start, end float64, endInclusive bool, loss sourceLoss) (EraseReport, error) {
 	upper := "<"
 	if endInclusive {
 		upper = "<="
 	}
-	timeRange := "wall_time >= ? AND wall_time " + upper + " ?"
+	// capture 与 observation 都有 wall_time 与 device_id，同一个条件两边都用。
+	scope, args := "wall_time >= ? AND wall_time "+upper+" ?", []any{start, end}
+	if device != allDevices {
+		scope, args = scope+" AND device_id = ?", append(args, device)
+	}
 	var report EraseReport
-	if err := tx.QueryRow("SELECT COUNT(*) FROM observation WHERE "+timeRange, start, end).Scan(&report.Observations); err != nil {
+	if err := tx.QueryRow("SELECT COUNT(*) FROM observation WHERE "+scope, args...).Scan(&report.Observations); err != nil {
 		return report, err
 	}
 	// 先记下这段时间引用过的内容与上下文，删除后只检查这些是否还有别处引用，不必扫全表。
 	// 文字识别与辅助功能两份内容都算。
 	contentIDs, err := queryInt64s(tx,
-		`SELECT text_content_id FROM observation WHERE text_content_id IS NOT NULL AND `+timeRange+`
-		 UNION SELECT ax_content_id FROM observation WHERE ax_content_id IS NOT NULL AND `+timeRange,
-		start, end, start, end)
+		`SELECT text_content_id FROM observation WHERE text_content_id IS NOT NULL AND `+scope+`
+		 UNION SELECT ax_content_id FROM observation WHERE ax_content_id IS NOT NULL AND `+scope,
+		slices.Concat(args, args)...)
 	if err != nil {
 		return report, err
 	}
-	contextIDs, err := queryInt64s(tx, "SELECT DISTINCT context_id FROM observation WHERE "+timeRange, start, end)
+	contextIDs, err := queryInt64s(tx, "SELECT DISTINCT context_id FROM observation WHERE "+scope, args...)
 	if err != nil {
 		return report, err
 	}
 	// 指向这些感知数据的来源关联先改状态：要在删除之前，失去的证据的等级才算得出来。
-	if err := loss.invalidateLinks("observation", "to_id IN (SELECT id FROM observation WHERE "+timeRange+")", start, end); err != nil {
+	if err := loss.invalidateLinks("observation", "to_id IN (SELECT id FROM observation WHERE "+scope+")", args...); err != nil {
 		return report, err
 	}
 	// observation 随 capture 级联删除（deferred_ocr 随 observation 级联删除）。
-	res, err := tx.Exec("DELETE FROM capture WHERE "+timeRange, start, end)
+	res, err := tx.Exec("DELETE FROM capture WHERE "+scope, args...)
 	if err != nil {
 		return report, err
 	}
@@ -357,18 +416,19 @@ func (s *Store) reconcileTombstonesLocked(ctx context.Context) error {
 	type key struct {
 		seq        int64
 		start, end float64
+		device     string
 	}
 	inJournal := map[key]bool{}
 	entries := s.journal.all()
 	for _, e := range entries {
-		inJournal[key{e.Seq, e.Start, e.End}] = true
+		inJournal[key{e.Seq, e.Start, e.End, e.Device}] = true
 	}
 	var missingInJournal []journalEntry
 	var renumbered []journalEntry
 	replayed := 0
 	err := s.write(ctx, func(tx *sql.Tx) error {
 		missingInJournal, renumbered, replayed = nil, nil, 0
-		rows, err := tx.Query("SELECT id, start_time, end_time, created_at FROM tombstone ORDER BY id")
+		rows, err := tx.Query("SELECT id, start_time, end_time, created_at, COALESCE(device_id, '') FROM tombstone ORDER BY id")
 		if err != nil {
 			return err
 		}
@@ -378,11 +438,11 @@ func (s *Store) reconcileTombstonesLocked(ctx context.Context) error {
 		for rows.Next() {
 			// 时间按存储的浮点数原样比较：经 time.Time 往返会丢掉最低位。
 			var e journalEntry
-			if err := rows.Scan(&e.Seq, &e.Start, &e.End, &e.CreatedAt); err != nil {
+			if err := rows.Scan(&e.Seq, &e.Start, &e.End, &e.CreatedAt, &e.Device); err != nil {
 				rows.Close()
 				return err
 			}
-			k := key{e.Seq, e.Start, e.End}
+			k := key{e.Seq, e.Start, e.End, e.Device}
 			inDB[k] = true
 			usedSeq[e.Seq] = true
 			maxSeq = max(maxSeq, e.Seq)
@@ -397,7 +457,7 @@ func (s *Store) reconcileTombstonesLocked(ctx context.Context) error {
 			maxSeq = max(maxSeq, e.Seq)
 		}
 		for _, e := range entries {
-			if inDB[key{e.Seq, e.Start, e.End}] {
+			if inDB[key{e.Seq, e.Start, e.End, e.Device}] {
 				continue
 			}
 			seq := e.Seq
@@ -405,15 +465,14 @@ func (s *Store) reconcileTombstonesLocked(ctx context.Context) error {
 				// 同一个编号在两边是不同的时间段（日志曾经丢失过）：两个都保留，日志里的这个换一个新编号。
 				maxSeq++
 				seq = maxSeq
-				renumbered = append(renumbered, journalEntry{Seq: seq, Start: e.Start, End: e.End, CreatedAt: e.CreatedAt})
+				e.Seq = seq
+				renumbered = append(renumbered, e)
 			}
 			usedSeq[seq] = true
-			if _, err := tx.Exec(
-				"INSERT INTO tombstone (id, start_time, end_time, created_at) VALUES (?, ?, ?, ?)", seq, e.Start, e.End, e.CreatedAt,
-			); err != nil {
+			if err := insertTombstone(tx, e); err != nil {
 				return err
 			}
-			if _, _, err := s.eraseCaptures(tx, e.Start, e.End, false); err != nil {
+			if _, _, err := s.eraseCaptures(tx, e.Device, e.Start, e.End, false); err != nil {
 				return err
 			}
 			replayed++

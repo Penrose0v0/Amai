@@ -20,7 +20,8 @@ import SwiftProtobuf
 ///
 /// 与删除的先后：`erase` 与每一轮互斥。删除开始时正在发的那一批先发完，然后发件箱里这段时间的记录换成缺口，
 /// 再在 Hub 上删除；在 Hub 上删完之前（包括 Hub 不可达、删除失败）不发任何记录——每一轮先补做待执行的删除。
-/// 所以被删的批次不会在删除之后补传出去，删除之前已经送到的由 Hub 的删除清掉。
+/// 所以被删的批次不会在删除之后补传出去，删除之前已经送到的由 Hub 的删除清掉。补做的删除必须是这台设备有权执行的
+///（`HubIngestTransport.eraseScope`），否则会一直被拒绝、上传停在这里。
 public actor OutboxUploader {
     public struct Options: Sendable, Equatable {
         public var maxRecordsPerRequest = 100

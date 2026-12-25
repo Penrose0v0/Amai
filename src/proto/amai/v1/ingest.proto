@@ -14,6 +14,9 @@ service IngestService {
   rpc Submit(SubmitRequest) returns (SubmitResponse);
   // 读取 Hub 对某个发件流的确认状态。Node 重装或恢复后据此决定从哪里继续。
   rpc GetStreamState(GetStreamStateRequest) returns (GetStreamStateResponse);
+  // 删除调用方这台设备自己上报的一段时间（ADR-0025）。只需要 sensor 角色；其他设备的数据不受影响。
+  // 用户在界面上删除一个时间段（全部设备）是 ObservationService.EraseRange，只给 owner。
+  rpc EraseDeviceRange(EraseDeviceRangeRequest) returns (EraseDeviceRangeResponse);
 }
 
 message SubmitRequest {
@@ -66,11 +69,25 @@ message RecordResult {
   }
 }
 
-// 用户删除的时间段。seq 单调递增。
+// 已删除的时间段：用户删除的（全部设备），或这台设备自己删除的。seq 单调递增，不保证连续。
 message Tombstone {
   int64 seq = 1;
   google.protobuf.Timestamp start_time = 2;
   google.protobuf.Timestamp end_time = 3;
+}
+
+// 时间是设备时间（批次里记录的 wall_time），两端都包含。设备身份由连接的认证得出。
+message EraseDeviceRangeRequest {
+  google.protobuf.Timestamp from_time = 1;
+  google.protobuf.Timestamp to_time = 2;
+}
+
+message EraseDeviceRangeResponse {
+  // 删除的批次与感知数据的个数（都是这台设备的）。
+  int32 captures = 1;
+  int32 observations = 2;
+  // 写下的墓碑编号；这段时间没有可删的（全在未来）时为 0。
+  int64 tombstone_seq = 3;
 }
 
 message GetStreamStateRequest {
@@ -81,6 +98,7 @@ message GetStreamStateResponse {
   int64 contiguous_ack = 1;
   // 水位之上已经到达的序号。
   repeated int64 received_above_ack = 2;
+  // 对这台设备生效的最新墓碑编号。
   int64 latest_tombstone_seq = 3;
 }
 

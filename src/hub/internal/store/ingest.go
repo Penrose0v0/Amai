@@ -259,7 +259,7 @@ func (s *Store) writeCapture(
 	outcome *WriteOutcome,
 ) (WriteResult, error) {
 	// 墓碑与批次的时间比较用同一个时间值：批次里记录的设备时间，也就是界面上向用户显示的时间（ADR-0021 第 6 条）。
-	erased, err := inTombstone(tx, t)
+	erased, err := inTombstone(tx, ref.DeviceID, t)
 	if err != nil {
 		return 0, err
 	}
@@ -375,9 +375,12 @@ func storedOCRState(o ObservationWrite) string {
 	return o.OCRState
 }
 
-func inTombstone(tx *sql.Tx, t float64) (bool, error) {
+// inTombstone 报告这台设备在时刻 t 的数据是否已被删除：对全部设备生效的墓碑，或只对它生效的。
+func inTombstone(tx *sql.Tx, deviceID string, t float64) (bool, error) {
 	var hit bool
-	err := tx.QueryRow("SELECT EXISTS(SELECT 1 FROM tombstone WHERE start_time <= ? AND end_time >= ?)", t, t).Scan(&hit)
+	err := tx.QueryRow(
+		"SELECT EXISTS(SELECT 1 FROM tombstone WHERE start_time <= ? AND end_time >= ? AND (device_id IS NULL OR device_id = ?))", t, t, deviceID,
+	).Scan(&hit)
 	return hit, err
 }
 

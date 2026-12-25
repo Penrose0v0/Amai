@@ -169,7 +169,7 @@ func (s *Store) commitImage(tx *sql.Tx, upload imageUpload, observationID string
 	if err != nil {
 		return imageCommit{}, err
 	}
-	erased, err := inTombstone(tx, wallTime)
+	erased, err := inTombstone(tx, deviceID, wallTime)
 	if err != nil {
 		return imageCommit{}, err
 	}

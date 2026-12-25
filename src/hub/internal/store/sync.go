@@ -446,25 +446,37 @@ func (s *Store) ResolvePendingRegenerations(ctx context.Context, from, to time.T
 
 // Tombstone 是一个已删除的时间段。Seq 是单调递增的编号（tombstone.id），Hub 按它把墓碑下发给设备。
 type Tombstone struct {
-	Seq       int64
+	Seq int64
+	// DeviceID：只对这台设备生效（ADR-0025）；为空时对全部设备生效。
+	DeviceID  string
 	Start     time.Time
 	End       time.Time
 	CreatedAt time.Time
 }
 
-// Tombstones 返回编号大于 afterSeq 的墓碑，按编号。设备据此清除本机的原始缓冲、本地缓冲里的记录与其他副本。
+// Tombstones 返回编号大于 afterSeq 的全部墓碑，按编号。
 func (s *Store) Tombstones(ctx context.Context, afterSeq int64) ([]Tombstone, error) {
+	return s.tombstones(ctx, "id > ?", afterSeq)
+}
+
+// DeviceTombstones 返回对一台设备生效的、编号大于 afterSeq 的墓碑，按编号。设备据此清除本机的原始缓冲、本地缓冲里的记录
+// 与其他副本。只对别的设备生效的不在其中：下发了会让它清掉自己没有被删除的数据。
+func (s *Store) DeviceTombstones(ctx context.Context, deviceID string, afterSeq int64) ([]Tombstone, error) {
+	return s.tombstones(ctx, "id > ? AND (device_id IS NULL OR device_id = ?)", afterSeq, deviceID)
+}
+
+func (s *Store) tombstones(ctx context.Context, where string, args ...any) ([]Tombstone, error) {
 	var out []Tombstone
 	err := s.read(ctx, func(tx *sql.Tx) error {
 		var err error
-		out, err = tombstonesAfter(tx, afterSeq)
+		out, err = queryTombstones(tx, where, args...)
 		return err
 	})
 	return out, err
 }
 
-func tombstonesAfter(tx *sql.Tx, afterSeq int64) ([]Tombstone, error) {
-	rows, err := tx.Query("SELECT id, start_time, end_time, created_at FROM tombstone WHERE id > ? ORDER BY id", afterSeq)
+func queryTombstones(tx *sql.Tx, where string, args ...any) ([]Tombstone, error) {
+	rows, err := tx.Query("SELECT id, COALESCE(device_id, ''), start_time, end_time, created_at FROM tombstone WHERE "+where+" ORDER BY id", args...)
 	if err != nil {
 		return nil, err
 	}
@@ -473,7 +485,7 @@ func tombstonesAfter(tx *sql.Tx, afterSeq int64) ([]Tombstone, error) {
 	for rows.Next() {
 		var t Tombstone
 		var start, end, created float64
-		if err := rows.Scan(&t.Seq, &start, &end, &created); err != nil {
+		if err := rows.Scan(&t.Seq, &t.DeviceID, &start, &end, &created); err != nil {
 			return nil, err
 		}
 		t.Start, t.End, t.CreatedAt = fromUnix(start), fromUnix(end), fromUnix(created)
@@ -505,15 +517,28 @@ func (s *Store) AcknowledgeTombstones(ctx context.Context, deviceID string, seq 
 	})
 }
 
-// DevicesBehindTombstones 返回还没有确认到最新墓碑的设备标识（未吊销的）。界面如实显示哪些设备尚未确认。
-func (s *Store) DevicesBehindTombstones(ctx context.Context) ([]string, error) {
-	var out []string
+// UnconfirmedTombstones 返回每台未吊销的设备还有几个对它生效的墓碑没有确认；都确认了的设备不在其中。
+// 界面如实显示哪些设备尚未确认。
+func (s *Store) UnconfirmedTombstones(ctx context.Context) (map[string]int64, error) {
+	out := map[string]int64{}
 	err := s.read(ctx, func(tx *sql.Tx) error {
-		var err error
-		out, err = queryStrings(tx,
-			`SELECT id FROM device WHERE revoked_at IS NULL
-			   AND tombstone_acked < COALESCE((SELECT MAX(id) FROM tombstone), 0) ORDER BY id`)
-		return err
+		rows, err := tx.Query(
+			`SELECT d.id, COUNT(*) FROM device d
+			 JOIN tombstone t ON t.id > d.tombstone_acked AND (t.device_id IS NULL OR t.device_id = d.id)
+			 WHERE d.revoked_at IS NULL GROUP BY d.id`)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var id string
+			var n int64
+			if err := rows.Scan(&id, &n); err != nil {
+				return err
+			}
+			out[id] = n
+		}
+		return rows.Err()
 	})
 	return out, err
 }

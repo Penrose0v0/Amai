@@ -214,12 +214,13 @@ func (s *Store) LatestCaptureTime(ctx context.Context, origin string) (*time.Tim
 	return s.readTime(ctx, "SELECT MAX(wall_time) FROM capture WHERE origin = ?", origin)
 }
 
-// IsErased 报告某个时刻是否落在已删除的时间段内。
-func (s *Store) IsErased(ctx context.Context, t time.Time) (bool, error) {
+// IsErased 报告一台设备在某个时刻的数据是否已被删除（落在对它生效的墓碑里）。
+func (s *Store) IsErased(ctx context.Context, deviceID string, t time.Time) (bool, error) {
 	var hit bool
 	err := s.read(ctx, func(tx *sql.Tx) error {
-		v := toUnix(t)
-		return tx.QueryRow("SELECT EXISTS(SELECT 1 FROM tombstone WHERE start_time <= ? AND end_time >= ?)", v, v).Scan(&hit)
+		var err error
+		hit, err = inTombstone(tx, deviceID, toUnix(t))
+		return err
 	})
 	return hit, err
 }

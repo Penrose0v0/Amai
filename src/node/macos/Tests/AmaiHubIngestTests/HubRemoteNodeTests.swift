@@ -147,23 +147,82 @@ struct HubRemoteNodeTests {
         #expect(devices.allSatisfy { $0.gaps == 0 })
     }
 
-    @Test("a sensor-only node that has an erase to carry out keeps uploading")
-    func sensorOnlyEraseBlocksUploads() async throws {
+    @Test("a sensor-only node erases its own range while the hub is down; the erase runs before its uploads and leaves the other node alone")
+    func eraseOwnRangeOffline() async throws {
         let hub = try await TestHub.launch(remote: true)
         defer { hub.cleanup() }
-        let dir = temporaryDirectory("remote-erase")
+        var nodes: [(outbox: Outbox, client: HubClient, uploader: OutboxUploader, first: Int)] = []
+        for (index, name) in ["one", "two"].enumerated() {
+            let outbox = try Outbox(directory: temporaryDirectory("remote-erase-\(name)"))
+            let client = try Self.node(try await hub.invitation(), name: name)
+            nodes.append((outbox, client, HubDeviceAuthUploadTests.uploader(client, outbox: outbox, eraseScope: .thisDevice), (index + 1) * 1000))
+        }
+        defer {
+            for node in nodes {
+                try? FileManager.default.removeItem(at: node.outbox.directory)
+                Task { await node.client.close() }
+            }
+        }
+        // 两台设备除了标识完全相同（文字与图像在 Hub 上共用）。第 1–4 批先送到。
+        func fill(_ outbox: Outbox, _ first: Int, _ batches: ClosedRange<Int>) throws {
+            for n in batches { try outbox.append(Sealer().sealWithImages(Synth.simple(n, at: Double(n) * 30, image: n, id: first + n)).batch) }
+        }
+        for node in nodes {
+            try fill(node.outbox, node.first, 1...4)
+            #expect(await node.uploader.drain() == .idle)
+        }
+        #expect(try await hub.readPath().statistics().captures == 8)
+
+        // Hub 不可达：第 5–8 批积压；第一台删除第 3–6 批（两批已经送到，两批还在发件箱里）。
+        hub.kill()
+        for node in nodes { try fill(node.outbox, node.first, 5...8) }
+        _ = try nodes[0].outbox.erase(from: Synth.at(75), to: Synth.at(195))
+        guard case .failed = await nodes[0].uploader.runOnce() else {
+            Issue.record("erasing without a hub should fail")
+            return
+        }
+        #expect(try nodes[0].outbox.counts().pendingHubErases == 1)
+
+        try await hub.start()
+        // 删除之前什么都不发：第一轮之后待执行的删除已经做完。
+        for node in nodes { #expect(await node.uploader.drain() == .idle) }
+        #expect(await nodes[0].uploader.statistics.hubErases == 1)
+        #expect(try nodes[0].outbox.counts().pendingHubErases == 0)
+        for node in nodes {
+            #expect(try node.outbox.counts().records == 0)
+            #expect(try node.outbox.counts().deadLetters == 0)
+        }
+        #expect(await nodes[1].uploader.statistics.tombstonesApplied == 0)
+
+        let readPath = hub.readPath()
+        #expect(try await readPath.statistics().captures == 4 + 8)
+        for (index, node) in nodes.enumerated() {
+            for n in 1...8 {
+                let kept: Bool
+                if case .image = try? await readPath.image(observationId: Synth.uid((node.first + n) * 100 + 1).uuidString, maxHeight: 200) { kept = true } else { kept = false }
+                #expect(kept == (index == 1 || !(3...6).contains(n)), "node \(index) batch \(n)")
+            }
+        }
+    }
+
+    @Test("a sensor-only node cannot erase on all devices, and choosing that scope does not fall back to another one")
+    func sensorCannotEraseEverything() async throws {
+        let hub = try await TestHub.launch(remote: true)
+        defer { hub.cleanup() }
+        let dir = temporaryDirectory("remote-erase-denied")
         defer { try? FileManager.default.removeItem(at: dir) }
         let outbox = try Outbox(directory: dir)
         let client = try Self.node(try await hub.invitation(), name: "sensor")
         defer { Task { await client.close() } }
-        _ = try outbox.erase(from: Synth.at(0), to: Synth.at(10))
         try HubDeviceAuthUploadTests.fill(outbox, batches: 1...2)
-        _ = await HubDeviceAuthUploadTests.uploader(client, outbox: outbox).drain()
-        // Hub 上的删除（EraseRange）只给 owner；上传器做完待执行的删除之前不发任何记录，所以只有 sensor 的设备会一直停在这里。
-        // 数据没有丢（留在发件箱里）。怎样处理要先定设备的删除权限，见 eval/experiments/E23-remote-node。
-        let waiting = try outbox.counts().records
-        withKnownIssue("a sensor-only device cannot erase on the hub, so its uploads stop") {
-            #expect(waiting == 0)
+        #expect(await HubDeviceAuthUploadTests.uploader(client, outbox: outbox, eraseScope: .thisDevice).drain() == .idle)
+        do {
+            try await HubIngestTransport(client: client, eraseScope: .allDevices).eraseRange(from: Synth.at(0), to: Synth.at(100))
+            Issue.record("a sensor erased data of all devices")
+        } catch let error as HubCallError {
+            // 只有 sensor 角色的设备没有访问主体：Hub 的查询服务一律以"没有认证"拒绝它。
+            #expect(error.code == .unauthenticated)
         }
+        #expect(try await hub.readPath().statistics().captures == 2)
     }
 }

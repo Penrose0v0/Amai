@@ -53,6 +53,7 @@ func TestStoreSchema_MigrationsAreAppendOnly(t *testing.T) {
 	equal(t, "fourth hub migration", migrations[3].name, "mcp-tokens")
 	equal(t, "fifth hub migration", migrations[4].name, "changes-settings")
 	equal(t, "sixth hub migration", migrations[5].name, "same-information-levels")
+	equal(t, "seventh hub migration", migrations[6].name, "device-tombstones")
 	for i, m := range migrations {
 		equal(t, "migration version", m.version, i+1)
 	}
@@ -218,7 +219,7 @@ func TestDevicesSyncMigration_AddsTablesAndColumnsWithoutTouchingExistingOnes(t 
 		if !ok {
 			t.Fatalf("baseline object %s is gone", name)
 		}
-		if slices.Contains([]string{"capture", "observation", "block", "link", "person", "context", "note", "activity"}, name) {
+		if slices.Contains([]string{"capture", "observation", "block", "link", "person", "context", "note", "activity", "tombstone"}, name) {
 			// 追加的列写在表级约束之前：原来的每一行都还在。
 			for _, line := range strings.Split(st.sql, "\n") {
 				if line = strings.TrimRight(strings.TrimSuffix(strings.TrimSuffix(line, " WITHOUT ROWID"), ")"), ","); !strings.Contains(got, line) {
@@ -231,6 +232,7 @@ func TestDevicesSyncMigration_AddsTablesAndColumnsWithoutTouchingExistingOnes(t 
 			t.Fatalf("baseline object %s changed", name)
 		}
 	}
+	equal(t, "tombstone.device_id", count(t, s, "SELECT COUNT(*) FROM pragma_table_info('tombstone') WHERE name = 'device_id' AND [notnull] = 0"), 1)
 	// 固定的本机设备。
 	devices, err := s.Devices(ctxBg)
 	noError(t, err)

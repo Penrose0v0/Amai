@@ -30,7 +30,7 @@ Hub 用 connect-go 提供服务：同一个 handler 同时支持 Connect、gRPC�
 | 文件 | 服务 | 调用方 | 方法 |
 |---|---|---|---|
 | `session.proto` | `SessionService` | 所有 Node | `Hello`、`Pair`、`CreateChallenge`、`Login`、`ReportRuntimeHints`（同机的 Node 上报电源档位与助手的使用，Hub 据此推迟记忆生成） |
-| `ingest.proto` | `IngestService` | 采集端 | `Submit`、`GetStreamState`（图像另走 `PUT /v1/blobs/{sha256}`） |
+| `ingest.proto` | `IngestService` | 采集端 | `Submit`、`GetStreamState`、`EraseDeviceRange`（只删调用方自己上报的；图像另走 `PUT /v1/blobs/{sha256}`） |
 | `observation.proto` | `ObservationService` | 界面 | `SearchObservations`、`GetObservation`、`ListFrames`、`GetLatestObservationTime`、`SetBlockPrivacy`、`SetContextPrivacy`、`SetObservationPrivacy`、`PreviewErase`、`EraseRange` |
 | `activity.proto` | `ActivityService` | 界面 | `ListDayActivities`、`GetActivity`、`SearchActivities`、`SaveActivity`、`DeleteActivity`、`SetActivityPrivacy` |
 | `memory.proto` | `MemoryService` | 界面 | `SearchMemories`、`GetMemory`、`CreateMemory`、`UpdateMemory`、`ConfirmMemory`、`RetireMemory`、`DeleteMemory`、`SetMemoryPrivacy`、`ListMemoryRevisions`、`ListMergedMemories` |

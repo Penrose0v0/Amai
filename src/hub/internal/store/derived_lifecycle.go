@@ -157,7 +157,10 @@ func (l *sourceLossRecord) invalidateLinks(toKind, where string, args ...any) er
 // 而规则生成的、只有覆盖范围关联的、证据早已过期的活动都没有会失效的关键证据，按证据清理轮不到它们——
 // 标题与摘要却原样留着，同时新的活动又被墓碑挡在这段时间之外。只是部分重叠的活动不在此列，仍按证据判断。
 // 然后清理失去全部关键证据的派生数据（迭代到不动点，不变式 46）。对应 eraseCaptures 的后半段。
-func (l *sourceLossRecord) finishUserErase(start, end float64, preview *ErasePreview) (DerivedErasure, error) {
+//
+// 只删一台设备的数据时（device 不为空），时间段本身不属于这台设备：里面的活动可能来自别的设备。
+// 只删证据（不论角色）全部来自这次删除的活动；没有证据关联、证据已过期或还有别的来源的都保留。
+func (l *sourceLossRecord) finishUserErase(device string, start, end float64, preview *ErasePreview) (DerivedErasure, error) {
 	tx := l.tx
 	var found ErasePreview
 	ids, err := queryStrings(tx, "SELECT id FROM activity WHERE start_time >= ? AND end_time <= ? ORDER BY seq", start, end)
@@ -165,6 +168,19 @@ func (l *sourceLossRecord) finishUserErase(start, end float64, preview *ErasePre
 		return DerivedErasure{}, err
 	}
 	for _, id := range ids {
+		if device != allDevices {
+			if !l.affected[ActivityRef(id)] {
+				continue
+			}
+			supported, err := existsRow(tx,
+				"SELECT 1 FROM link WHERE from_kind = 'activity' AND from_id = ? AND state <> ?", id, string(sourceDeleted))
+			if err != nil {
+				return DerivedErasure{}, err
+			}
+			if supported {
+				continue
+			}
+		}
 		item, ok, err := previewItem(tx, ActivityRef(id))
 		if err != nil {
 			return DerivedErasure{}, err

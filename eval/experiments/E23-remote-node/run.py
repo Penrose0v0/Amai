@@ -279,7 +279,7 @@ class Run:
         self.check("离线期间照常写进发件箱，Hub 没有新数据", all(waiting[t] >= n - before and self.count(t) == before for t in "AB"), f"积压 {waiting}")
         self.check("产生数据途中 Node 被 kill -9，发件箱没有损坏", kills > 0 and not any(self.root.glob("A/outbox.unreadable-*")), f"{kills} 次")
         # 上传之前的发件箱留两份，之后重放。
-        for copy in ("A-copy", "A-new-stream"):
+        for copy in ("A-copy", "A-new-stream", "A-before-erase"):
             shutil.copytree(self.root / "A", self.root / copy)
         self.proxies["B"].mode = "pass"
         self.finish(self.node("B", n))
@@ -301,9 +301,17 @@ class Run:
         self.check("旧发件箱在原来的流上重放：判为重复，按水位清空，数据库逐行不变",
                    same["stored"] == 0 and same["duplicates"] > 0 and same["records"] == 0 and self.snapshot() == before, f"重发 {same['duplicates']} 条后清空")
         # 二、换一个新的流：没有水位可依据，每一条都要靠批次标识判重。
-        db = sqlite3.connect(self.root / "A-new-stream" / "outbox" / "outbox.sqlite")
+        waiting = self.new_stream("A-new-stream", "mac-replayed")
+        new = self.finish(self.node("A", n, directory="A-new-stream"))
+        self.metrics["replay"] = {"same_stream": same, "new_stream": new}
+        self.check("旧发件箱在新的流上重放：每一条都按批次标识判为重复，数据库逐行不变",
+                   new["stored"] == 0 and new["duplicates"] >= waiting and self.snapshot() == before, f"{new['duplicates']}/{waiting} 条")
+
+    def new_stream(self, directory, stream):
+        """把一份停着的发件箱换到新的流上，返回待发的记录数。"""
+        db = sqlite3.connect(self.root / directory / "outbox" / "outbox.sqlite")
         waiting = db.execute("SELECT COUNT(*) FROM record").fetchone()[0]
-        db.execute("UPDATE meta SET value = 'mac-replayed' WHERE key = 'stream_id'")
+        db.execute("UPDATE meta SET value = ? WHERE key = 'stream_id'", (stream,))
         # 新流的序号从 1 开始连续（发件箱里现在的序号接在之前的后面）。
         first = db.execute("SELECT MIN(seq) FROM record").fetchone()[0]
         db.execute("PRAGMA defer_foreign_keys = ON")
@@ -313,10 +321,42 @@ class Run:
                            (seq - first + 1, *([seq - first + 1] if table == "record" else []), seq))
         db.commit()
         db.close()
-        new = self.finish(self.node("A", n, directory="A-new-stream"))
-        self.metrics["replay"] = {"same_stream": same, "new_stream": new}
-        self.check("旧发件箱在新的流上重放：每一条都按批次标识判为重复，数据库逐行不变",
-                   new["stored"] == 0 and new["duplicates"] >= waiting and self.snapshot() == before, f"{new['duplicates']}/{waiting} 条")
+        return waiting
+
+    def erase(self, before, n):
+        """A 离线时删除自己的一段时间：一半已经在 Hub 上，一半还在发件箱里。B 同一时间段的数据不动。"""
+        half = (n - before) // 2
+        self.erased = range(before - half + 1, before + half + 1)
+        self.proxies["A"].mode = "down"
+        self.proxies["A"].cut()
+        self.finish(self.node("A", n, "--interval-ms", "0", "--no-wait"))
+        state = json.loads(subprocess.run(
+            [self.args.probe, "erase", "--dir", str(self.root / "A"), "--from", str(self.base + self.erased[0] - 0.5), "--to", str(self.base + self.erased[-1] + 0.5)],
+            env=self.env, capture_output=True, text=True, check=True).stdout)
+        self.finish(self.node("B", n))
+        self.check("A 离线删除自己的一段时间：记为待执行，Hub 上还没有变化；B 照常上传",
+                   state["pending_erases"] == 1 and self.count("A") == before and self.count("B") == n)
+        self.kill_hub()
+        self.start_hub()
+        self.proxies["A"].mode = "pass"
+        done = self.finish(self.node("A", n))
+        inside = "SELECT COUNT(*) FROM capture WHERE device_id = ? AND wall_time BETWEEN ? AND ?"
+        window = (self.base + self.erased[0], self.base + self.erased[-1])
+        left = {t: self.query(inside, self.devices[t], *window)[0][0] for t in "AB"}
+        self.check("恢复之后先在 Hub 上删除再补传：A 这段时间一条不剩，其余补齐，上传没有停住",
+                   done["hub_erases"] == 1 and done["pending_erases"] == 0 and done["records"] == 0 and left["A"] == 0 and self.count("A") == n - len(self.erased),
+                   f"删除 {len(self.erased)} 批，其中 {half} 批已在 Hub 上")
+        self.check("B 同一时间段的数据一条不少，也没有收到这条墓碑", left["B"] == len(self.erased) and self.count("B") == n and
+                   self.query("SELECT device_id FROM tombstone") == [(self.devices["A"],)] and
+                   self.query("SELECT tombstone_acked FROM device WHERE id = ?", self.devices["B"]) == [(0,)])
+        # 删除之前的发件箱（设备从备份恢复）换到新的流上重放：Hub 上已经没有这些批次可以判重，只能靠墓碑挡住。
+        self.new_stream("A-before-erase", "mac-replayed-after-erase")
+        captures = "SELECT id FROM capture ORDER BY id"
+        rows = self.query(captures)
+        replayed = self.finish(self.node("A", before, directory="A-before-erase"))
+        self.metrics["erase"] = {"after_offline": done, "replay_of_erased": replayed}
+        self.check("删除之前的发件箱重放：被删的数据没有重新出现", replayed["stored"] == 0 and replayed["records"] == 0 and self.query(captures) == rows,
+                   f"重复 {replayed['duplicates']}，被墓碑挡住 {replayed['dropped_by_tombstone']}")
 
     def integrity(self, n):
         doctor = self.cli("doctor", "--json")
@@ -333,14 +373,20 @@ class Run:
             texts.setdefault(content, []).append(text)
         blobs = {p.relative_to(self.data).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest() for p in self.data.rglob("*") if p.is_file() and "blobs" in p.parts}
         by_name = {k.split("blobs/", 1)[1]: v for k, v in blobs.items()}
-        wrong, expected_batches, expected_surfaces, images = [], 0, 0, 0
+        wrong, gone, kept, expected_batches, expected_surfaces, images = [], set(), set(), 0, 0, 0
         for tag in "AB":
             sealed = {}
             for line in (self.root / tag / "images.jsonl").read_text().splitlines():
                 entry = json.loads(line)
                 sealed.setdefault(entry["surface"], set()).add(entry["sha256"])
             out = subprocess.run([self.args.probe, "expect", "--tag", tag, "--base", str(self.base), "--through", str(n)], env=self.env, capture_output=True, text=True, check=True).stdout
-            for batch in map(json.loads, out.splitlines()):
+            for number, batch in enumerate(map(json.loads, out.splitlines()), 1):
+                if tag == "A" and number in self.erased:
+                    if batch["batch"] in captures or any(s["id"] in observations for s in batch["surfaces"]):
+                        wrong.append(("erased batch is back", batch["batch"]))
+                    gone.update(*(sealed.get(s["id"], set()) for s in batch["surfaces"]))
+                    continue
+                kept.update(*(sealed.get(s["id"], set()) for s in batch["surfaces"]))
                 expected_batches += 1
                 if captures.get(batch["batch"]) != (self.devices[tag], batch["wall_time"]):
                     wrong.append(("batch", tag, batch["batch"], captures.get(batch["batch"])))
@@ -363,15 +409,21 @@ class Run:
         self.check("每一批、每个窗口恰好一份，设备、时间、标题、文字都对", not wrong and len(captures) == expected_batches and len(observations) == expected_surfaces,
                    wrong[:3] or f"{expected_batches} 批、{expected_surfaces} 个窗口")
         self.check("每张图像的字节与设备封装的一致", images > 0 and not any(w[0] == "image" for w in wrong), f"{images} 张")
+        # 合成的画面会重复（两台共有的、种子取模后相同的）：只查没有别的批次在用的。
+        only = gone - kept
+        leftover = only & set(blobs.values())
+        erased_text = [m for m in self.erased if self.query("SELECT 1 FROM block WHERE text = ?", f"only on node A: walrus {m}")]
+        self.check("被删批次独有的文字与图像文件都不在了", only and not leftover and not erased_text, leftover or erased_text[:3] or f"{len(only)} 张")
         shared = self.query("SELECT COUNT(*), COUNT(DISTINCT text) FROM block WHERE text LIKE 'shared page %'")[0]
         self.check("两台设备相同的文字只存一份", shared == (n // 4, n // 4), shared)
         for tag in "AB":
             state = json.loads(subprocess.run([self.args.probe, "status", "--dir", str(self.root / tag)], env=self.env, capture_output=True, text=True, check=True).stdout)
-            streams = self.query("SELECT id, acked_seq FROM ingest_stream WHERE device_id = ? AND id != 'mac-replayed'", self.devices[tag])
-            self.check(f"{tag} 的确认水位等于最后一个序号，发件箱空，没有死信与缺口",
-                       streams == [(state["stream_id"], state["last_seq"])] and not (state["records"] or state["blobs"] or state["dead_letters"] or state["gaps"]),
+            streams = self.query("SELECT id, acked_seq FROM ingest_stream WHERE device_id = ? AND id NOT LIKE 'mac-replayed%'", self.devices[tag])
+            self.check(f"{tag} 的确认水位等于最后一个序号，发件箱空，没有死信与缺口{'（用户删除的除外）' if tag == 'A' else ''}",
+                       streams == [(state["stream_id"], state["last_seq"])] and not (state["records"] or state["blobs"] or state["dead_letters"] or (state["gaps"] and tag != "A")),
                        f"序号 {state['last_seq']}")
-        self.check("没有悬着的乱序区间，也没有缺口", self.query("SELECT (SELECT COUNT(*) FROM ingest_stream_arrival) + (SELECT COUNT(*) FROM gap)") == [(0,)])
+        self.check("没有悬着的乱序区间；缺口只有 A 的用户删除", self.query("SELECT COUNT(*) FROM ingest_stream_arrival") == [(0,)] and
+                   set(self.query("SELECT DISTINCT device_id, reason FROM gap")) <= {(self.devices["A"], "erased")})
         raw = [p for p in self.root.rglob("*") if p.is_file() and SECRET.encode() in p.read_bytes()]
         self.check("假凭据没有出现在发件箱、数据库与日志里", not raw, raw)
         log = (self.root / "hub.log").read_bytes()
@@ -383,7 +435,8 @@ class Run:
         started, failure = time.time(), None
         phases = [("配对与身份", self.pairing), ("并发上传", lambda: self.concurrent(n)), ("断线重连", lambda: self.interruptions(2 * n)),
                   ("响应丢失", lambda: self.lost_responses(3 * n)), ("Hub 崩溃", lambda: self.hub_crash(4 * n)),
-                  ("离线补传", lambda: self.offline(4 * n, 5 * n)), ("幂等", lambda: self.replay(5 * n)), ("数据完整性", lambda: self.integrity(5 * n))]
+                  ("离线补传", lambda: self.offline(4 * n, 5 * n)), ("幂等", lambda: self.replay(5 * n)),
+                  ("删除", lambda: self.erase(5 * n, 6 * n)), ("数据完整性", lambda: self.integrity(6 * n))]
         try:
             self.start_hub()
             for name, phase in phases:
@@ -400,7 +453,7 @@ class Run:
                     p.kill()
                     p.wait()
         passed = all(c["ok"] for c in self.checks)
-        result = {"passed": passed, "seconds": round(time.time() - started, 1), "batches_per_node": 5 * n, "checks": self.checks, "metrics": self.metrics}
+        result = {"passed": passed, "seconds": round(time.time() - started, 1), "batches_per_node": 6 * n, "checks": self.checks, "metrics": self.metrics}
         if self.args.out:
             Path(self.args.out).write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n")
         print(f"{'通过' if passed else '失败'}：{sum(c['ok'] for c in self.checks)}/{len(self.checks)}，{result['seconds']} 秒")
