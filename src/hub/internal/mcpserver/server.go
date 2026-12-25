@@ -186,9 +186,36 @@ func clientFromExtra(extra *mcp.RequestExtra) string {
 // `Authorization: Bearer <令牌>` 必须是有效的令牌，令牌对应的客户端名决定访问主体。每个请求都查一次令牌，吊销立即生效。
 // 不通过时分别是 403、403、401，响应里不带任何数据。
 func (s *Server) Handler() http.Handler {
-	return s.handler(s.allowedHosts)
+	return s.handler(append([]string{}, s.allowedHosts...))
 }
 
+// maxNetworkRequests 是经 TLS 的 MCP 请求同时进行的上限（含还没有通过认证的）。
+const maxNetworkRequests = 32
+
+// NetworkHandler 是挂在 Hub 的 TLS 监听上的端点，给别的设备上的 Agent 用（ADR-0027）。只经 TLS 提供，令牌与授权同 Handler。
+//
+// 不检查 `Host`：那是防 DNS 重绑定的，针对的是本机明文端口；这里的客户端按指纹固定证书、地址由用户给出（可以是任意名称），
+// 而浏览器里的网页过不了自签证书，带 `Origin` 的请求也照样拒绝。
+func (s *Server) NetworkHandler() http.Handler {
+	next := s.handler(nil)
+	slots := make(chan struct{}, maxNetworkRequests)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.TLS == nil {
+			http.NotFound(w, r)
+			return
+		}
+		select {
+		case slots <- struct{}{}:
+			defer func() { <-slots }()
+			next.ServeHTTP(w, r)
+		default:
+			w.Header().Set("Retry-After", "1")
+			http.Error(w, http.StatusText(http.StatusServiceUnavailable), http.StatusServiceUnavailable)
+		}
+	})
+}
+
+// handler：allowedHosts 为 nil 时不检查 Host（只有 NetworkHandler 这样用）。
 func (s *Server) handler(allowedHosts []string) http.Handler {
 	streamable := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return s.mcpServer }, &mcp.StreamableHTTPOptions{
 		// 无状态：每个请求独立（2026-07-28 的方向）；旧版本（2025-11-25 等）的客户端照常握手，
@@ -201,7 +228,7 @@ func (s *Server) handler(allowedHosts []string) http.Handler {
 	})
 	authenticated := auth.RequireBearerToken(s.verifyToken, &auth.RequireBearerTokenOptions{AllowMissingExpiration: true})(streamable)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if !slices.Contains(allowedHosts, r.Host) {
+		if allowedHosts != nil && !slices.Contains(allowedHosts, r.Host) {
 			s.logger.Info("mcp request rejected", "reason", "host")
 			http.Error(w, http.StatusText(http.StatusForbidden), http.StatusForbidden)
 			return
@@ -237,7 +264,7 @@ func (s *Server) verifyToken(ctx context.Context, token string, _ *http.Request)
 // 可以接受的 Host 头是 AllowedHosts 加上监听地址（TCP 时还有 localhost:<端口>）；Unix 套接字时加上 "localhost"。
 // ctx 结束时返回 nil，其余情况返回监听出错的原因。
 func (s *Server) Serve(ctx context.Context, listener net.Listener) error {
-	hosts := slices.Clone(s.allowedHosts)
+	hosts := append([]string{}, s.allowedHosts...)
 	hosts = append(hosts, listenerHosts(listener.Addr())...)
 	mux := http.NewServeMux()
 	mux.Handle(EndpointPath, s.handler(hosts))

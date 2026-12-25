@@ -16,12 +16,16 @@ import (
 	"github.com/Penrose0v0/Amai/src/hub/internal/auth"
 )
 
-// 不需要令牌的方法：握手、配对、取挑战、登录（session.proto："配对与登录不需要令牌；其余服务都需要"）。
+// 不需要令牌的方法：握手、配对、取挑战、登录（session.proto、pairing.proto：其余服务都需要）。
 var anonymousProcedures = map[string]bool{
 	amaiv1connect.SessionServiceHelloProcedure:           true,
 	amaiv1connect.SessionServicePairProcedure:            true,
 	amaiv1connect.SessionServiceCreateChallengeProcedure: true,
 	amaiv1connect.SessionServiceLoginProcedure:           true,
+	// 在新设备上发起的配对（pairing.proto）：这时它还没有身份。
+	amaiv1connect.PairingServiceRequestPairingProcedure:    true,
+	amaiv1connect.PairingServiceGetPairingRequestProcedure: true,
+	amaiv1connect.PairingServiceCompletePairingProcedure:   true,
 }
 
 // limiter 是并发上限：每台设备一个，没有认证的请求共用一个。超出时立即拒绝（可重试），不排队——

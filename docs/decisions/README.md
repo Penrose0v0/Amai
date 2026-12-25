@@ -47,3 +47,4 @@
 | [0024](0024-permission-semantics.md) | 权限语义：类别覆盖三层、同一信息取最高等级、统一的限制提示 | Accepted（2026-12-23；第 1 阶段已实现，类别与同一信息未实施） |
 | [0025](0025-device-scoped-erase.md) | 设备可以删除自己上报的数据：墓碑带设备范围 | Accepted（2026-12-25；修订 0021 §6） |
 | [0026](0026-hub-as-authorization-center.md) | Hub 是账户与授权中心：设备与 Agent 各自授权、各自吊销；App 默认两种角色；重新配对后保留发件箱 | Accepted（2026-12-26；重新配对后的恢复未实现） |
+| [0027](0027-pairing-confirmed-on-a-paired-device.md) | 新设备的配对在已配对的设备上确认；远程设备上的 Agent 经 Hub 的 TLS 监听访问 MCP | Accepted（2026-12-26） |

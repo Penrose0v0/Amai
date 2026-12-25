@@ -1,0 +1,169 @@
+syntax = "proto3";
+
+package amai.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/Penrose0v0/Amai/src/hub/gen/amai/v1;amaiv1";
+
+// 在新设备上发起、由已配对的设备确认的配对（ADR-0027），以及 owner 设备上的设备管理（ADR-0026）。
+//
+//   新设备                          Hub                          已配对的 owner 设备
+//   RequestPairing  ─────────────▶  记下请求
+//   GetPairingRequest（轮询）        ◀──────────────  ListPairingRequests（轮询）→ 弹窗
+//                                   生成一次性验证码 ◀──  ApprovePairingRequest → 显示验证码
+//   用户输入验证码
+//   CompletePairing（证明） ─────▶  核对、登记设备
+//   核对 Hub 的证明，保存 Hub 的指纹与设备标识
+//
+// 验证码不经网络从新设备发出：双方各自证明自己知道它，并把 Hub 的证书指纹绑在证明里。新设备第一次连接时还不知道该信任哪张
+// 证书，中间人转发时两边算出的指纹不同，证明对不上，配对失败。
+//
+//   transcript   = SHA-256( "amai-pair-v1" 与下列各项，每项之前是 4 字节大端的长度：
+//                  Hub 证书指纹（32 字节）、设备公钥、request_id（UTF-8）、device_nonce、hub_nonce )
+//   key          = PBKDF2-HMAC-SHA256(验证码的规范形式, salt = transcript, 200000 次, 32 字节)
+//   device_proof = HMAC-SHA256(key, "amai-pair-v1 device")
+//   hub_proof    = HMAC-SHA256(key, "amai-pair-v1 hub" ‖ 0x00 ‖ device_id)
+//
+// 验证码的规范形式：去掉空白与 "-"，转成大写，O 当作 0，I 与 L 当作 1（Crockford base32，8 个字符，40 位）。
+//
+// RequestPairing、GetPairingRequest、CompletePairing 不需要令牌；其余的方法只给 owner 角色。
+service PairingService {
+  // 请求配对。同一把公钥的上一个请求作废。
+  // 待处理的请求太多、请求太频繁或刚被拒绝过时 RESOURCE_EXHAUSTED；Hub 没有对外的身份时 FAILED_PRECONDITION。
+  rpc RequestPairing(RequestPairingRequest) returns (RequestPairingResponse);
+  // 请求现在的状态。不认识或早已过期的 request_id 返回 EXPIRED。
+  rpc GetPairingRequest(GetPairingRequestRequest) returns (GetPairingRequestResponse);
+  // 出示知道验证码的证明。验证码不对时 accepted 为 false；次数用完后请求作废。
+  rpc CompletePairing(CompletePairingRequest) returns (CompletePairingResponse);
+
+  // 最近的配对请求（含刚结束的，界面据此告诉用户结果）。
+  rpc ListPairingRequests(ListPairingRequestsRequest) returns (ListPairingRequestsResponse);
+  // 确认一个请求，得到要在新设备上输入的验证码。对已经确认的请求再调用一次会换一个新的验证码（错误次数不清零）。
+  // 请求已经结束时 FAILED_PRECONDITION。
+  rpc ApprovePairingRequest(ApprovePairingRequestRequest) returns (ApprovePairingRequestResponse);
+  rpc DenyPairingRequest(DenyPairingRequestRequest) returns (DenyPairingRequestResponse);
+
+  // 登记过的设备（含已吊销的）。
+  rpc ListDevices(ListDevicesRequest) returns (ListDevicesResponse);
+  // 吊销一台设备：立即生效，不影响其他设备与任何 Agent，它上报过的数据保留。重复吊销没有副作用。
+  // 不存在时 NOT_FOUND；Hub 本机的管理身份（is_hub）不能吊销，FAILED_PRECONDITION。
+  rpc RevokeDevice(RevokeDeviceRequest) returns (RevokeDeviceResponse);
+}
+
+enum PairingState {
+  PAIRING_STATE_UNSPECIFIED = 0;
+  // 等已配对的设备确认。
+  PAIRING_STATE_PENDING = 1;
+  // 已确认，等新设备输入验证码。
+  PAIRING_STATE_APPROVED = 2;
+  PAIRING_STATE_COMPLETED = 3;
+  PAIRING_STATE_DENIED = 4;
+  // 过期，或不认识。
+  PAIRING_STATE_EXPIRED = 5;
+  // 验证码错误的次数用完。
+  PAIRING_STATE_FAILED = 6;
+}
+
+message RequestPairingRequest {
+  // 设备自报的名称与平台：只用来显示，不可信。
+  string device_name = 1;
+  string platform = 2;
+  // P-256 公钥，X9.63 未压缩格式（65 字节）。
+  bytes device_public_key = 3;
+  // 32 字节随机数。
+  bytes device_nonce = 4;
+}
+
+message RequestPairingResponse {
+  string request_id = 1;
+  bytes hub_nonce = 2;
+  // Hub 所在机器的名称：未经证明，只用来显示。
+  string hub_name = 3;
+  int32 expires_in_seconds = 4;
+}
+
+message GetPairingRequestRequest {
+  string request_id = 1;
+}
+
+message GetPairingRequestResponse {
+  PairingState state = 1;
+}
+
+message CompletePairingRequest {
+  string request_id = 1;
+  bytes device_proof = 2;
+}
+
+message CompletePairingResponse {
+  bool accepted = 1;
+  // 没有接受时还可以再试的次数。
+  int32 attempts_left = 2;
+  // 以下只在接受时有。
+  string device_id = 3;
+  repeated string roles = 4;
+  bytes hub_proof = 5;
+}
+
+message PairingRequest {
+  string request_id = 1;
+  // 设备自报，不可信。
+  string device_name = 2;
+  string platform = 3;
+  PairingState state = 4;
+  google.protobuf.Timestamp requested_at = 5;
+  google.protobuf.Timestamp expires_at = 6;
+}
+
+message ListPairingRequestsRequest {}
+
+message ListPairingRequestsResponse {
+  repeated PairingRequest requests = 1;
+}
+
+message ApprovePairingRequestRequest {
+  string request_id = 1;
+}
+
+message ApprovePairingRequestResponse {
+  // 显示给用户的形式（如 "K7QM-3XPD"）。
+  string code = 1;
+  int32 expires_in_seconds = 2;
+}
+
+message DenyPairingRequestRequest {
+  string request_id = 1;
+}
+
+message DenyPairingRequestResponse {}
+
+message Device {
+  string id = 1;
+  // 设备配对时自报，不可信。
+  string name = 2;
+  string platform = 3;
+  repeated string roles = 4;
+  google.protobuf.Timestamp paired_at = 5;
+  google.protobuf.Timestamp last_seen_at = 6;
+  // 没有吊销时不设。
+  google.protobuf.Timestamp revoked_at = 7;
+  // 发起这次请求的设备自己。
+  bool is_caller = 8;
+  // Hub 本机的管理身份（命令行用），不是一台配对的设备。
+  bool is_hub = 9;
+}
+
+message ListDevicesRequest {}
+
+message ListDevicesResponse {
+  repeated Device devices = 1;
+}
+
+message RevokeDeviceRequest {
+  string device_id = 1;
+}
+
+message RevokeDeviceResponse {
+  bool already_revoked = 1;
+}

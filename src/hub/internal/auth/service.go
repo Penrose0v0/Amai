@@ -185,8 +185,13 @@ type Service struct {
 	devices  map[string]*deviceRecord
 	// pairing、nonces、tokens 的键都是秘密值的 SHA-256：内存里不留明文。
 	pairing map[[32]byte]pairingCode
-	nonces  map[[32]byte]challenge
-	tokens  map[[32]byte]session
+	// requests：在新设备上发起的配对请求（pairing_requests.go），键是请求标识。
+	requests map[string]*pairingRequest
+	// requested 是最近一段时间里收到请求的时刻，denied 是最近被拒绝的公钥：限制弹窗的频率。
+	requested []time.Time
+	denied    map[[32]byte]time.Time
+	nonces    map[[32]byte]challenge
+	tokens    map[[32]byte]session
 	// localToken 是本地引导令牌的 SHA-256；没有启用时为 nil。
 	localToken     []byte
 	localTokenPath string
@@ -197,10 +202,12 @@ func New(ctx context.Context, st DeviceStore, opts Options) (*Service, error) {
 	s := &Service{
 		store: st, now: opts.Now, random: opts.Random,
 		tokenTTL: opts.TokenTTL, nonceTTL: opts.NonceTTL, pairingTTL: opts.PairingTTL,
-		devices: map[string]*deviceRecord{},
-		pairing: map[[32]byte]pairingCode{},
-		nonces:  map[[32]byte]challenge{},
-		tokens:  map[[32]byte]session{},
+		devices:  map[string]*deviceRecord{},
+		pairing:  map[[32]byte]pairingCode{},
+		requests: map[string]*pairingRequest{},
+		denied:   map[[32]byte]time.Time{},
+		nonces:   map[[32]byte]challenge{},
+		tokens:   map[[32]byte]session{},
 	}
 	if s.now == nil {
 		s.now = time.Now
@@ -290,6 +297,21 @@ func (s *Service) Devices() (devices []Device, revoked map[string]bool) {
 	return devices, revoked
 }
 
+// Registered 是存储里登记过的设备（含已吊销的），带配对与最近活跃的时间。
+func (s *Service) Registered(ctx context.Context) ([]store.Device, error) {
+	return s.store.Devices(ctx)
+}
+
+// HubName 是 Hub 所在机器的名称（本机设备登记的名称，去掉 .local）；没有启用本机设备时为空。
+func (s *Service) HubName() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if record := s.devices[store.LocalDeviceID]; record != nil {
+		return strings.TrimSuffix(record.device.Name, ".local")
+	}
+	return ""
+}
+
 // MARK: 配对
 
 // CreatePairingCode 生成一个一次性配对码：高熵（100 位）、几分钟过期、单次使用。roles 是用它配对的设备将得到的角色。
@@ -356,6 +378,11 @@ func (s *Service) Pair(ctx context.Context, code string, publicKey []byte, name,
 	if !ok || !now.Before(entry.expires) {
 		return Device{}, fmt.Errorf("%w: pairing code is not valid", ErrPermissionDenied)
 	}
+	return s.register(ctx, entry.issuer, entry.roles, publicKey, name, platform)
+}
+
+// register 登记一台配对成功的新设备。issuer 是批准这次配对的设备：它在此刻必须仍然可用。
+func (s *Service) register(ctx context.Context, issuer string, roles []string, publicKey []byte, name, platform string) (Device, error) {
 	parsed, err := parsePublicKey(publicKey)
 	if err != nil {
 		return Device{}, err
@@ -369,7 +396,7 @@ func (s *Service) Pair(ctx context.Context, code string, publicKey []byte, name,
 		ID:       "dev-" + id,
 		Name:     clip(strings.TrimSpace(name), maxDeviceNameBytes),
 		Platform: clip(strings.TrimSpace(platform), maxPlatformBytes),
-		Roles:    entry.roles,
+		Roles:    slices.Clone(roles),
 	}
 	if device.Name == "" {
 		device.Name = device.ID
@@ -379,9 +406,9 @@ func (s *Service) Pair(ctx context.Context, code string, publicKey []byte, name,
 	}
 	s.deviceMu.Lock()
 	defer s.deviceMu.Unlock()
-	// 取出配对码之后签发它的设备可能刚被吊销：登记之前再看一次。
+	// 批准之后签发它的设备可能刚被吊销：登记之前再看一次。
 	s.mu.Lock()
-	usable := s.usableLocked(entry.issuer)
+	usable := s.usableLocked(issuer)
 	s.mu.Unlock()
 	if !usable {
 		return Device{}, fmt.Errorf("%w: pairing code is not valid", ErrPermissionDenied)
@@ -389,7 +416,7 @@ func (s *Service) Pair(ctx context.Context, code string, publicKey []byte, name,
 	if err := s.store.RegisterDevice(ctx, store.Device{
 		ID: device.ID, Name: device.Name, Platform: device.Platform, Roles: device.Roles,
 		KeyFingerprint: hex.EncodeToString(fingerprint[:]), PublicKey: slices.Clone(publicKey),
-	}, now); err != nil {
+	}, s.now()); err != nil {
 		return Device{}, fmt.Errorf("auth: register device: %w", err)
 	}
 	s.mu.Lock()
@@ -655,6 +682,11 @@ func (s *Service) Revoke(ctx context.Context, deviceID string) error {
 			delete(s.pairing, k)
 		}
 	}
+	for _, r := range s.requests {
+		if r.state == PairingApproved && r.approver == deviceID {
+			r.close(PairingExpired, s.now())
+		}
+	}
 	for k, v := range s.tokens {
 		if v.deviceID == deviceID {
 			delete(s.tokens, k)
@@ -668,8 +700,9 @@ func (s *Service) Revoke(ctx context.Context, deviceID string) error {
 	return nil
 }
 
-// sweepLocked 清掉过期的配对码、挑战与令牌。调用时持有 mu。
+// sweepLocked 清掉过期的配对码、配对请求、挑战与令牌。调用时持有 mu。
 func (s *Service) sweepLocked(now time.Time) {
+	s.sweepPairingRequestsLocked(now)
 	for k, v := range s.pairing {
 		if !now.Before(v.expires) {
 			delete(s.pairing, k)

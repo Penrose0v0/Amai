@@ -165,6 +165,7 @@ func (s *Server) routes() (http.Handler, error) {
 	)
 	mux := http.NewServeMux()
 	mux.Handle(amaiv1connect.NewSessionServiceHandler(&sessionService{server: s}, options))
+	mux.Handle(amaiv1connect.NewPairingServiceHandler(&pairingService{server: s}, options))
 	mux.Handle(amaiv1connect.NewIngestServiceHandler(s.cfg.Ingest, options))
 	mux.Handle("PUT /v1/blobs/{sha256}", s.guard("PUT /v1/blobs", auth.RoleSensor, s.putBlob))
 	mux.Handle("HEAD /v1/blobs/{sha256}", s.guard("HEAD /v1/blobs", auth.RoleSensor, s.headBlob))

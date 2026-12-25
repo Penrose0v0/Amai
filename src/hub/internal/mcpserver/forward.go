@@ -4,7 +4,10 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"crypto/tls"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -30,12 +33,17 @@ const (
 	EnvForwardURL       = "AMAI_MCP_URL"
 	EnvForwardToken     = "AMAI_MCP_TOKEN"
 	EnvForwardTokenFile = "AMAI_MCP_TOKEN_FILE"
+	// EnvForwardFingerprint：Hub 在另一台机器上时，它的证书指纹。
+	EnvForwardFingerprint = "AMAI_MCP_HUB_FINGERPRINT"
 )
 
 // ForwardOptions 配置 stdio 转发。
 type ForwardOptions struct {
-	// URL 是 Hub 的对外 MCP 端点：`http://127.0.0.1:<端口>/mcp`，或 `unix:<套接字路径>`（路径为 EndpointPath）。
+	// URL 是 Hub 的对外 MCP 端点：`http://127.0.0.1:<端口>/mcp`，`unix:<套接字路径>`（路径为 EndpointPath），
+	// 或另一台机器上的 Hub：`https://<地址>:<端口>/mcp`。
 	URL string
+	// Fingerprint 是 https 端点的证书指纹（DER 的 SHA-256，十六进制）：Hub 用自签证书，只认指纹。https 时必须给出。
+	Fingerprint string
 	// Token 是这个客户端的令牌。
 	Token string
 	// Stderr 收诊断信息（不含消息内容与令牌）；nil 时用 os.Stderr。
@@ -51,6 +59,7 @@ type ForwardOptions struct {
 // ForwardOptionsFromArgs 从命令行参数与环境变量读取转发配置（参数优先）：
 //
 //	--url <端点>          或 AMAI_MCP_URL
+//	--fingerprint <指纹>  或 AMAI_MCP_HUB_FINGERPRINT（端点是 https 时必须给出）
 //	--token-file <路径>   或 AMAI_MCP_TOKEN_FILE（文件内容去掉首尾空白即令牌）
 //	--token <令牌>        或 AMAI_MCP_TOKEN（参数形式会出现在进程列表里，不建议）
 func ForwardOptionsFromArgs(args []string, getenv func(string) string) (ForwardOptions, error) {
@@ -58,9 +67,9 @@ func ForwardOptionsFromArgs(args []string, getenv func(string) string) (ForwardO
 	for i := 0; i < len(args); i++ {
 		name, value, hasValue := strings.Cut(args[i], "=")
 		switch name {
-		case "--url", "--token", "--token-file":
+		case "--url", "--fingerprint", "--token", "--token-file":
 		default:
-			return ForwardOptions{}, fmt.Errorf("unknown argument %q (expected --url, --token-file or --token)", name)
+			return ForwardOptions{}, fmt.Errorf("unknown argument %q (expected --url, --fingerprint, --token-file or --token)", name)
 		}
 		if !hasValue {
 			if i+1 >= len(args) {
@@ -78,6 +87,12 @@ func ForwardOptionsFromArgs(args []string, getenv func(string) string) (ForwardO
 		return getenv(env)
 	}
 	opts := ForwardOptions{URL: pick("--url", EnvForwardURL), Token: pick("--token", EnvForwardToken)}
+	if strings.HasPrefix(opts.URL, "https:") {
+		opts.Fingerprint = strings.ToLower(pick("--fingerprint", EnvForwardFingerprint))
+		if raw, err := hex.DecodeString(opts.Fingerprint); err != nil || len(raw) != sha256.Size {
+			return ForwardOptions{}, fmt.Errorf("an https endpoint needs the hub's certificate fingerprint: pass --fingerprint or set %s", EnvForwardFingerprint)
+		}
+	}
 	if file := pick("--token-file", EnvForwardTokenFile); file != "" && values["--token"] == "" {
 		data, err := os.ReadFile(file)
 		if err != nil {
@@ -180,10 +195,46 @@ func (f *forwarder) configure(url string) {
 		return
 	}
 	f.endpoint = url
-	if !f.custom {
+	switch {
+	case f.custom:
+	case f.remote():
+		f.client = &http.Client{Transport: pinnedTransport(f.opts.Fingerprint)}
+	default:
 		f.client = &http.Client{}
 	}
 }
+
+// remote：Hub 在另一台机器上。
+func (f *forwarder) remote() bool { return strings.HasPrefix(f.opts.URL, "https:") }
+
+// pinnedTransport 只认指纹对得上的证书。连不上（对方睡眠、换了网络）与断了却没有收到通知的连接要在十几秒内发现，
+// 否则 Agent 的一次调用会挂上一分多钟。
+func pinnedTransport(fingerprint string) *http.Transport {
+	return &http.Transport{
+		DialContext:         (&net.Dialer{Timeout: 10 * time.Second, KeepAlive: 15 * time.Second}).DialContext,
+		TLSHandshakeTimeout: 10 * time.Second,
+		IdleConnTimeout:     90 * time.Second,
+		ForceAttemptHTTP2:   true,
+		HTTP2:               &http.HTTP2Config{SendPingTimeout: 15 * time.Second, PingTimeout: 10 * time.Second},
+		TLSClientConfig: &tls.Config{
+			MinVersion: tls.VersionTLS13,
+			// 自签证书：默认的链校验换成指纹校验（每次握手都做，会话恢复时也做）。
+			InsecureSkipVerify: true,
+			VerifyConnection: func(state tls.ConnectionState) error {
+				if len(state.PeerCertificates) == 0 {
+					return errors.New("the hub presented no certificate")
+				}
+				sum := sha256.Sum256(state.PeerCertificates[0].Raw)
+				if hex.EncodeToString(sum[:]) != fingerprint {
+					return errHubIdentity
+				}
+				return nil
+			},
+		},
+	}
+}
+
+var errHubIdentity = errors.New("the hub's certificate does not match the paired one")
 
 func (f *forwarder) target() (string, *http.Client) {
 	f.connMu.Lock()
@@ -322,6 +373,11 @@ func (f *forwarder) forward(ctx context.Context, frame []byte) {
 		return client.Do(request)
 	}
 	response, err := send()
+	if err != nil && ctx.Err() == nil && f.remote() && !errors.Is(err, errHubIdentity) {
+		// 空闲之后断掉的连接：换一条新的再试一次。对外 MCP 只读，重复一次没有副作用。
+		f.configure(f.opts.URL)
+		response, err = send()
+	}
 	if err != nil && ctx.Err() == nil && f.opts.Reconnect != nil {
 		// Hub 不在（App 没有运行、按需启动的 Hub 空闲退出了）：把它起来，再试一次。
 		if url, reconnectErr := f.opts.Reconnect(ctx); reconnectErr == nil {
@@ -337,7 +393,14 @@ func (f *forwarder) forward(ctx context.Context, frame []byte) {
 		if ctx.Err() != nil {
 			return
 		}
-		f.fail(info, "unreachable", "Amai is not running, or its MCP endpoint cannot be reached. Start Amai and try again.")
+		switch {
+		case errors.Is(err, errHubIdentity):
+			f.fail(info, "identity", "The Amai Hub's identity has changed since this Mac was paired. Pair this Mac with the hub again in Amai's settings.")
+		case f.remote():
+			f.fail(info, "unreachable", "The Amai Hub on the other computer cannot be reached. Check that it is awake, Amai is running there, and both are on the same network.")
+		default:
+			f.fail(info, "unreachable", "Amai is not running, or its MCP endpoint cannot be reached. Start Amai and try again.")
+		}
 		return
 	}
 	defer response.Body.Close()
