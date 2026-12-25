@@ -226,7 +226,7 @@ func New(ctx context.Context, st DeviceStore, opts Options) (*Service, error) {
 	}
 	if opts.DataDir != "" {
 		// 本机设备：同机的 Node 不需要配对。沿用存储层固定的 local 设备（接管来的数据也归在它名下），补全平台。
-		name, _ := os.Hostname()
+		name := machineName()
 		if name == "" {
 			name = store.LocalDeviceID
 		}
@@ -302,12 +302,12 @@ func (s *Service) Registered(ctx context.Context) ([]store.Device, error) {
 	return s.store.Devices(ctx)
 }
 
-// HubName 是 Hub 所在机器的名称（本机设备登记的名称，去掉 .local）；没有启用本机设备时为空。
+// HubName 是 Hub 所在机器的名称（本机设备登记的名称）；没有启用本机设备时为空。
 func (s *Service) HubName() string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if record := s.devices[store.LocalDeviceID]; record != nil {
-		return strings.TrimSuffix(record.device.Name, ".local")
+		return record.device.Name
 	}
 	return ""
 }
