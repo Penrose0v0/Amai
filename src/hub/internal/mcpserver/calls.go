@@ -219,7 +219,10 @@ func (s *Server) blockResults(principal domain.Principal, blocks []store.Observa
 
 func (s *Server) callDatabaseMemoryTool(ctx context.Context, principal domain.Principal, name string, args arguments) (*mcp.CallToolResult, error) {
 	// 先把这次可能交付的派生数据里未分类的分好（用户本人视角，只在 Hub 里用），再按客户端的权限读取。
-	s.classifyCandidates(ctx, principal, name, args)
+	// get_evidence 要沿来源关联找候选，另由 classifyEvidence 处理。
+	if name != "get_evidence" {
+		s.classifyCandidates(ctx, principal, name, args)
+	}
 	switch name {
 	case "search_memory":
 		query, _ := args.string("query")
@@ -270,6 +273,7 @@ func (s *Server) callDatabaseMemoryTool(ctx context.Context, principal domain.Pr
 		default:
 			return failure("kind must be memory or activity"), nil
 		}
+		s.classifyEvidence(ctx, principal, source)
 		list, err := s.store.Evidence(ctx, principal, source)
 		if err != nil {
 			return nil, err
