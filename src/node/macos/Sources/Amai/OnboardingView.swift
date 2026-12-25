@@ -28,14 +28,18 @@ final class OnboardingState {
     var accessibilityGranted = AXIsProcessTrusted()
     var memoryModel: ModelDecision = .undecided
 
+    /// 要走的几步。连着另一台 Mac 上的 Hub 时没有记忆模型与助手两步：它们的设置在那台 Mac 上，已经有了。
+    @ObservationIgnored var steps = Step.allCases
+
     var canAdvance: Bool { step != .memoryModel || memoryModel != .undecided }
 
-    func next() {
-        if let next = Step(rawValue: step.rawValue + 1) { step = next }
-    }
+    func next() { move(1) }
 
-    func back() {
-        if let previous = Step(rawValue: step.rawValue - 1) { step = previous }
+    func back() { move(-1) }
+
+    private func move(_ offset: Int) {
+        guard let index = steps.firstIndex(of: step), steps.indices.contains(index + offset) else { return }
+        step = steps[index + offset]
     }
 }
 
@@ -84,7 +88,7 @@ struct OnboardingView: View {
 
     private var progress: some View {
         HStack(spacing: 6) {
-            ForEach(OnboardingState.Step.allCases, id: \.rawValue) { s in
+            ForEach(state.steps, id: \.rawValue) { s in
                 Capsule()
                     .fill(s.rawValue <= state.step.rawValue ? Color.accentColor : Color.secondary.opacity(0.25))
                     .frame(height: 3)
@@ -171,21 +175,41 @@ private struct WelcomePage: View {
                     }
                     // 预览版与正式版共用偏好域，预览中不改界面语言。
                     .disabled(model.isMemoryPreview)
-                    Picker("记忆语言", selection: Binding(
-                        get: { model.memoryLanguage },
-                        set: { memoryLanguageMessage = model.setMemoryLanguage($0) }
-                    )) {
-                        ForEach(MemoryLanguage.allCases, id: \.self) { Text(verbatim: $0.nativeName).tag($0) }
-                    }
-                    if let memoryLanguageMessage {
-                        Text(memoryLanguageMessage).foregroundStyle(.secondary)
+                    if model.remoteHub == nil {
+                        Picker("记忆语言", selection: Binding(
+                            get: { model.memoryLanguage },
+                            set: { memoryLanguageMessage = model.setMemoryLanguage($0) }
+                        )) {
+                            ForEach(MemoryLanguage.allCases, id: \.self) { Text(verbatim: $0.nativeName).tag($0) }
+                        }
+                        if let memoryLanguageMessage {
+                            Text(memoryLanguageMessage).foregroundStyle(.secondary)
+                        }
                     }
                 } footer: {
-                    Text("记忆语言是 Amai 写入记忆时使用的语言，之后可以在设置中修改。")
+                    if model.remoteHub == nil {
+                        Text("记忆语言是 Amai 写入记忆时使用的语言，之后可以在设置中修改。")
+                    }
+                }
+                Section {
+                    if let hub = model.remoteHub {
+                        LabeledContent("已连接到", value: hub.name)
+                    } else {
+                        LabeledContent("已经在另一台 Mac 上使用 Amai？") {
+                            Button("连接…") { model.devices.beginJoining() }.disabled(model.isMemoryPreview)
+                        }
+                    }
+                } footer: {
+                    Text(model.remoteHub == nil
+                         ? "连接之后，两台 Mac 共用同一份记忆。也可以之后在设置的「设备」里连接。"
+                         : "这台 Mac 的屏幕记录会存到那台 Mac，记忆也在那里。")
                 }
             }
             .formStyle(.grouped)
             .scrollDisabled(true)
+        }
+        .sheet(isPresented: Binding(get: { model.devices.joining != nil }, set: { if !$0 { model.devices.cancelJoining() } })) {
+            JoinHubView(model: model.devices)
         }
     }
 }
@@ -223,12 +247,14 @@ private struct PrivacyPage: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            PageHeader(title: "Amai 会记录什么", subtitle: "记录的内容保存在这台 Mac 上。你可以随时暂停记录，也可以查看和删除已经记录的内容。")
+            PageHeader(title: "Amai 会记录什么", subtitle: model.remoteHub == nil
+                ? "记录的内容保存在这台 Mac 上。你可以随时暂停记录，也可以查看和删除已经记录的内容。"
+                : "记录的内容保存在你连接的那台 Mac 上。你可以随时暂停记录，也可以查看和删除已经记录的内容。")
             VStack(alignment: .leading, spacing: 14) {
                 InfoRow("rectangle.on.rectangle", "屏幕", "每 \(Int(model.perceptionConfiguration.screen.interval)) 秒看一次屏幕上的窗口，记下应用名、窗口标题和窗口里的文字，并保存一张涂掉敏感内容的画面。文字默认一直保留，画面默认保留 30 天。没有涂掉的原始画面只在临时缓冲里保留最多 \(Int(model.perceptionConfiguration.spool.maxAge / 3600)) 小时，用来补做文字识别。")
                 InfoRow("lock", "不会记录", "输入密码时、密码管理器等被排除的应用、浏览器的无痕窗口，以及暂停期间。识别出的密码、密钥等凭据在保存前被涂掉。")
                 InfoRow("brain", "记忆", "Amai 用你在后面选的模型，把屏幕记录整理成活动记录和长期记忆。你可以在主窗口查看、修改、删除，也会导出一份 Markdown。")
-                InfoRow("icloud", "数据去向", "屏幕记录与记忆都保存在本机。只有当你选择云端模型时，生成记忆所需的屏幕文字才会发送给你选的服务；密码、密钥和密码管理器里的内容不会发送。选择在这台 Mac 上运行的模型服务时，没有内容离开这台 Mac。")
+                InfoRow("icloud", "数据去向", model.remoteHub.map { "屏幕记录涂掉敏感内容之后，经加密的连接直接存到「\($0.name)」，不经过其他服务器；连不上的时候先存在这台 Mac 上。生成记忆用的模型由那台 Mac 上的设置决定。" } ?? "屏幕记录与记忆都保存在本机。只有当你选择云端模型时，生成记忆所需的屏幕文字才会发送给你选的服务；密码、密钥和密码管理器里的内容不会发送。选择在这台 Mac 上运行的模型服务时，没有内容离开这台 Mac。")
             }
             Spacer()
         }
@@ -363,7 +389,9 @@ private struct DonePage: View {
             VStack(alignment: .leading, spacing: 14) {
                 InfoRow("menubar.rectangle", "菜单栏", "点 Amai 图标可以暂停或继续记录、打开 Amai、进入设置。")
                 InfoRow("rectangle.stack", "屏幕记录", "打开 Amai 的「屏幕记录」页，可以按时间和应用查看、搜索、删除记录下来的内容。")
-                if model.onboarding.memoryModel == .later {
+                if let hub = model.remoteHub {
+                    InfoRow("brain", "活动与记忆", "由「\(hub.name)」上的 Amai 整理，在两台 Mac 上都可以查看。")
+                } else if model.onboarding.memoryModel == .later {
                     InfoRow("brain", "活动与记忆", "还没有选择记忆模型，Amai 会先只保存屏幕记录。在设置的「模型」里选好之后，才会生成活动记录与长期记忆。")
                 } else {
                     InfoRow("brain", "活动与记忆", "开始记录后，Amai 大约每 20 分钟把新的屏幕记录整理成活动记录，每天结束后整理成长期记忆，分在综合、工作、社交、健康、财务、目标几类里。")

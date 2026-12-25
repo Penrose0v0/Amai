@@ -1,3 +1,4 @@
+import AmaiHubClient
 import AmaiHubSupervisor
 import AppKit
 import Foundation
@@ -25,6 +26,15 @@ enum VerifyRun {
         isVariantBundle && CommandLine.arguments.contains("--verify-allow-heavy-work")
     }
 
+    /// 变体包重新启动自己时要带上的 `open` 参数。`open` 不传环境：不带上替身主目录的话，隔离实例重新启动之后就会用真实的主目录，
+    /// 也就是正式安装的数据。正式的包永远是空的。
+    static var relaunchOptions: String {
+        guard isVariantBundle else { return "" }
+        return ["CFFIXED_USER_HOME", "AMAI_SUPPORT_DIR"].compactMap { name in
+            ProcessInfo.processInfo.environment[name].map { "--env '\(name)=\($0.replacingOccurrences(of: "'", with: "'\\''"))'" }
+        }.joined(separator: " ")
+    }
+
     static func runIfRequested(model: AppModel) {
         let args = CommandLine.arguments
         if isVariantBundle, let i = args.firstIndex(of: "--verify-open-settings"), i + 1 < args.count,
@@ -49,6 +59,7 @@ enum VerifyRun {
         lines.append("bundle=\(Bundle.main.bundleIdentifier ?? "-") version=\(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "-")")
         lines.append("startupError=\(model.startupError == nil ? "none" : "present")")
         lines.append("hub=\(describe(model.hubProcessPhase)) legacyData=\(model.needsLegacyMigration)")
+        if model.remoteHub != nil { lines.append("remoteHub=\(describe(model.devices.connection))") }
         lines.append("showsOnboarding=\(model.showsOnboarding) mainWindowReady=\(model.mainWindow != nil)")
         lines.append("capture=\(model.status.map { String(describing: $0.state) } ?? "not started") screenRecordingGranted=\(model.status?.screenRecordingGranted ?? false)")
         if let generation = model.memoryGenerationState {
@@ -64,6 +75,17 @@ enum VerifyRun {
         lines.append("windows=\(shoot(into: output, prefix: "launch").joined(separator: ","))")
         write()
         model.quit()
+    }
+
+    private static func describe(_ phase: HubConnectionPhase) -> String {
+        switch phase {
+        case .connecting: "connecting"
+        case .connected: "connected"
+        case .unreachable: "unreachable"
+        case .needsPairing: "needsPairing"
+        case .identityChanged: "identityChanged"
+        case .incompatible: "incompatible"
+        }
     }
 
     /// Hub 进程的状态，只有种类（失败的细节可能带路径）。

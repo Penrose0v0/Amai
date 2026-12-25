@@ -14,6 +14,15 @@ public struct SetAsideOutbox: Sendable, Equatable, Identifiable {
     public let end: Date?
 
     public var id: String { directory.path }
+
+    public init(directory: URL, hub: String, records: Int, bytes: Int64, start: Date?, end: Date?) {
+        self.directory = directory
+        self.hub = hub
+        self.records = records
+        self.bytes = bytes
+        self.start = start
+        self.end = end
+    }
 }
 
 /// 这台设备上各个 Hub、各个身份的发件箱的位置，以及对没有在用的那些的操作。

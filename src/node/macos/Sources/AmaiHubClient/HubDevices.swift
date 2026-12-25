@@ -55,6 +55,11 @@ public struct HubNetworkAccess: Sendable, Equatable, Codable {
     /// 实际监听的地址；为空表示不接受其他设备的连接。
     public var listen: String
     public var fingerprint: String
+
+    public init(listen: String, fingerprint: String) {
+        self.listen = listen
+        self.fingerprint = fingerprint
+    }
 }
 
 /// owner 设备上的配对确认与设备管理（ADR-0026、ADR-0027）。

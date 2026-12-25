@@ -7,11 +7,11 @@ import SwiftUI
 
 /// 设置窗口的标签页。菜单中的"查看运行状态…"会直接打开运行状态页。
 enum SettingsTab: String, CaseIterable {
-    case general, perception, model, assistant, privacy, status, advanced
+    case general, perception, model, assistant, privacy, devices, status, advanced
     static let storageKey = "settings.tab"
 }
 
-/// 原生"设置"窗口（⌘,）：通用、感知、模型、助手、隐私、运行状态、高级。
+/// 原生"设置"窗口（⌘,）：通用、感知、模型、助手、隐私、设备、运行状态、高级。
 /// 每页使用 grouped Form：Section 有标题，设置行统一为左侧名称、右侧值或操作。
 struct SettingsView: View {
     let model: AppModel
@@ -26,14 +26,20 @@ struct SettingsView: View {
                 .tabItem { Label("感知", systemImage: "eye") }
                 .tag(SettingsTab.perception.rawValue)
             ModelSettingsTab(model: model)
+                .remoteHubNotice(model.remoteHub)
                 .tabItem { Label("模型", systemImage: "cpu") }
                 .tag(SettingsTab.model.rawValue)
             AssistantSettingsView(model: model)
+                .remoteHubNotice(model.remoteHub)
                 .tabItem { Label("助手", systemImage: "sparkles") }
                 .tag(SettingsTab.assistant.rawValue)
             PrivacySettingsView(model: model.privacySettings)
+                .remoteHubNotice(model.remoteHub)
                 .tabItem { Label("隐私", systemImage: "hand.raised") }
                 .tag(SettingsTab.privacy.rawValue)
+            DevicesSettingsView(model: model.devices, retryConnection: { model.retryConnection() })
+                .tabItem { Label("设备", systemImage: "macbook.and.iphone") }
+                .tag(SettingsTab.devices.rawValue)
             RuntimeStatusView(model: model)
                 .tabItem { Label("运行状态", systemImage: "gauge.with.dots.needle.33percent") }
                 .tag(SettingsTab.status.rawValue)
@@ -94,22 +100,32 @@ private struct GeneralSettingsView: View {
                 Text("记忆语言用于之后新写入或修改的活动记录与记忆，已保存的内容保持原样。")
             }
 
-            Section {
-                LabeledContent("位置") {
-                    HStack(spacing: 10) {
-                        Text(model.memoryRoot.path(percentEncoded: false))
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                            .truncationMode(.middle)
-                            .help(model.memoryRoot.path(percentEncoded: false))
-                        Button("在访达中显示") { model.openMemoryFolder() }
-                    }
+            if let hub = model.remoteHub {
+                Section {
+                    LabeledContent("位置", value: String(localized: "在「\(hub.name)」上"))
+                } header: {
+                    Text("Markdown 导出")
+                } footer: {
+                    Text("记忆保存在「\(hub.name)」的数据库里，在主窗口查看、修改与删除。定时的 Markdown 导出也在那台 Mac 上。")
                 }
-                LabeledContent("上次导出", value: model.lastMemoryUpdate?.formatted(date: .abbreviated, time: .shortened) ?? String(localized: "尚无"))
-            } header: {
-                Text("Markdown 导出")
-            } footer: {
-                Text("记忆保存在这台 Mac 的数据库里，在主窗口查看、修改与删除。这个文件夹是它的 Markdown 导出，每 10 分钟更新一次；直接改这里的文件不会改变记忆。")
+            } else {
+                Section {
+                    LabeledContent("位置") {
+                        HStack(spacing: 10) {
+                            Text(model.memoryRoot.path(percentEncoded: false))
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                                .truncationMode(.middle)
+                                .help(model.memoryRoot.path(percentEncoded: false))
+                            Button("在访达中显示") { model.openMemoryFolder() }
+                        }
+                    }
+                    LabeledContent("上次导出", value: model.lastMemoryUpdate?.formatted(date: .abbreviated, time: .shortened) ?? String(localized: "尚无"))
+                } header: {
+                    Text("Markdown 导出")
+                } footer: {
+                    Text("记忆保存在这台 Mac 的数据库里，在主窗口查看、修改与删除。这个文件夹是它的 Markdown 导出，每 10 分钟更新一次；直接改这里的文件不会改变记忆。")
+                }
             }
         }
         .formStyle(.grouped)
@@ -242,9 +258,13 @@ private struct AdvancedSettingsView: View {
     var body: some View {
         Form {
             Section("文件") {
-                LabeledContent("Markdown 导出") { Button("在访达中显示") { model.openMemoryFolder() } }
+                if model.remoteHub == nil {
+                    LabeledContent("Markdown 导出") { Button("在访达中显示") { model.openMemoryFolder() } }
+                }
                 LabeledContent("数据文件夹") { Button("在访达中显示") { model.revealDataFolder() } }
-                    .help("主数据库、屏幕记录的图像、原始缓冲与升级前的备份都在这里。")
+                    .help(model.remoteHub == nil
+                          ? "主数据库、屏幕记录的图像、原始缓冲与升级前的备份都在这里。"
+                          : "原始缓冲、还没上传的记录，以及这台 Mac 以前自己的数据都在这里。")
                 LabeledContent("配置文件") { Button("在访达中显示") { model.revealConfig() } }
             }
 

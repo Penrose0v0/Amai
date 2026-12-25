@@ -1,1 +1,2 @@
 "NSMicrophoneUsageDescription" = "Amai uses the microphone only when you explicitly turn on microphone capture, to transcribe speech on this Mac and organize it into your personal memory. Audio is never uploaded to any external service.";
+"NSLocalNetworkUsageDescription" = "Used to connect to Amai on another Mac of yours. Needed only when you connect to one or allow other devices in Devices settings.";

@@ -282,6 +282,28 @@
         }
       }
     },
+    "%lld 条 · %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld records · %2$@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld 件 · %2$@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$lld 条 · %2$@"
+          }
+        }
+      }
+    },
     "%lld 条记忆": {
       "localizations": {
         "en": {
@@ -950,6 +972,22 @@
         }
       }
     },
+    "Amai 要重新启动一次。之后这台 Mac 的屏幕记录会存到那台 Mac，这台 Mac 上现有的记忆留在原处。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amai needs to restart once. After that, screen records from this Mac are stored on that Mac. The memory already on this Mac stays where it is."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amai を一度再起動します。その後、この Mac の画面の記録はその Mac に保存されます。この Mac にある記憶はそのまま残ります。"
+          }
+        }
+      }
+    },
     "Amai 记录屏幕之后，截图与屏幕上的文字会按时间显示在这里。": {
       "localizations": {
         "en": {
@@ -1416,6 +1454,38 @@
         }
       }
     },
+    "「%@」上的 Amai": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amai on “%@”"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%@」の Amai"
+          }
+        }
+      }
+    },
+    "「%@」上的 Amai Hub 不再接受这台 Mac，需要重新配对。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amai Hub on “%@” no longer accepts this Mac. You need to pair again."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%@」の Amai Hub はこの Mac を受け付けなくなりました。もう一度ペアリングしてください。"
+          }
+        }
+      }
+    },
     "「%@」不在这台 Mac 上。启用后，助手与外部 Agent 检索时，可以读到的记忆、活动记录与你的问题会发给这个服务计算向量。密码、密钥与标为受保护（L4）的内容不会发送。": {
       "localizations": {
         "en": {
@@ -1476,6 +1546,38 @@
         }
       }
     },
+    "「%@」已连接": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” is connected"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%@」を接続しました"
+          }
+        }
+      }
+    },
+    "「%@」想要连接到 Amai": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” wants to connect to Amai"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%@」が Amai への接続を求めています"
+          }
+        }
+      }
+    },
     "「%@」此操作无法撤销。": {
       "localizations": {
         "en": {
@@ -1488,6 +1590,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "「%@」この操作は取り消せません。"
+          }
+        }
+      }
+    },
+    "「%@」没有连接": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” was not connected"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%@」は接続されませんでした"
           }
         }
       }
@@ -1556,6 +1674,22 @@
         }
       }
     },
+    "上一次配对时留下的": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Left over from the previous pairing"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "前回のペアリングのときに残ったもの"
+          }
+        }
+      }
+    },
     "上一步": {
       "localizations": {
         "en": {
@@ -1616,6 +1750,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "前回のスクリーンショット"
+          }
+        }
+      }
+    },
+    "上次连接：%@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last connected: %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最後の接続：%@"
           }
         }
       }
@@ -1748,6 +1898,22 @@
         }
       }
     },
+    "不允许": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Don't Allow"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "許可しない"
+          }
+        }
+      }
+    },
     "不再显示": {
       "localizations": {
         "en": {
@@ -1856,6 +2022,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Amai が使用中の記憶フォルダには書き出せません。別のフォルダを選んでください。"
+          }
+        }
+      }
+    },
+    "不要把验证码告诉别人。%@ 之前有效。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Don't share this code with anyone. Valid until %@."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このコードを他の人に教えないでください。%@ まで有効です。"
           }
         }
       }
@@ -2000,6 +2182,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "メインデータベースが他のプログラム（別の Amai または外部の MCP クライアント）で使用中です。それを終了してから Amai を再起動してください。"
+          }
+        }
+      }
+    },
+    "之后的屏幕记录会上传到那台 Mac。这台 Mac 上现有的记忆留在原处，不会合并过去。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New screen records will be uploaded to that Mac. The memory already on this Mac stays where it is and is not merged."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "これからの画面の記録はその Mac にアップロードされます。この Mac にある記憶はそのまま残り、統合されません。"
+          }
+        }
+      }
+    },
+    "之后的屏幕记录保存在这台 Mac 上，看到的也是这台 Mac 自己的记忆。那台 Mac 上的内容保持不变，以后可以再连接回去。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New screen records will be kept on this Mac, and you will see this Mac's own memory. Nothing changes on the other Mac, and you can reconnect later."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "これからの画面の記録はこの Mac に保存され、表示されるのもこの Mac の記憶になります。もう一方の Mac の内容は変わらず、あとで接続し直せます。"
           }
         }
       }
@@ -2394,6 +2608,22 @@
         }
       }
     },
+    "使用另一台 Mac 上的记忆": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the memory on another Mac"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "別の Mac の記憶を使う"
+          }
+        }
+      }
+    },
     "使用完整模型 ID": {
       "localizations": {
         "en": {
@@ -2406,6 +2636,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "完全なモデル ID を使う"
+          }
+        }
+      }
+    },
+    "使用这台 Mac 自己的记忆": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use this Mac's own memory"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この Mac の記憶を使う"
           }
         }
       }
@@ -2790,6 +3036,54 @@
           "stringUnit": {
             "state": "translated",
             "value": "健康"
+          }
+        }
+      }
+    },
+    "允许": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "許可"
+          }
+        }
+      }
+    },
+    "允许之后，它可以查看、修改和删除你的全部记忆与屏幕记录，也可以修改设置、移除其他设备。名称是对方自己填的：只有你正在另一台 Mac 上操作时才允许。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "It will be able to view, change and delete all of your memory and screen records, change settings, and remove other devices. The name is supplied by that device: allow it only if you are setting up another Mac right now."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "許可すると、すべての記憶と画面の記録の表示・変更・削除、設定の変更、ほかのデバイスの削除ができるようになります。名前は相手が名乗っているものです。いま別の Mac を設定している場合だけ許可してください。"
+          }
+        }
+      }
+    },
+    "允许其他设备连接": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow other devices to connect"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ほかのデバイスの接続を許可"
           }
         }
       }
@@ -3354,6 +3648,22 @@
         }
       }
     },
+    "删除 %lld 条": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete %lld Records"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 件を削除"
+          }
+        }
+      }
+    },
     "删除…": {
       "localizations": {
         "en": {
@@ -3510,6 +3820,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "削除する範囲"
+          }
+        }
+      }
+    },
+    "删除还没上传的记录？": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete the records that were not uploaded?"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アップロードされていない記録を削除しますか？"
           }
         }
       }
@@ -4026,6 +4352,38 @@
         }
       }
     },
+    "原始缓冲、还没上传的记录，以及这台 Mac 以前自己的数据都在这里。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The raw buffer, records not uploaded yet, and the data this Mac kept on its own before are all here."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "元の画面のバッファ、まだアップロードされていない記録、この Mac が以前に保存していたデータがここにあります。"
+          }
+        }
+      }
+    },
+    "原来要存到另一台 Mac": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Was going to a different Mac"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "別の Mac に保存する予定だったもの"
+          }
+        }
+      }
+    },
     "又名 %@": {
       "localizations": {
         "en": {
@@ -4214,6 +4572,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "1 つのアプリの画面の記録だけを表示します。メニューには、これまでの結果に出てきたアプリが並びます。"
+          }
+        }
+      }
+    },
+    "可以在设置的「设备」里查看或移除它。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can view or remove it in Settings > Devices."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "設定の「デバイス」で確認や削除ができます。"
           }
         }
       }
@@ -4682,6 +5056,38 @@
         }
       }
     },
+    "在「%@」上": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On “%@”"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%@」にあります"
+          }
+        }
+      }
+    },
+    "在「%@」上输入验证码": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter this code on “%@”"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%@」でコードを入力してください"
+          }
+        }
+      }
+    },
     "在任意应用里选中文字后打开对话，可以翻译、润色、解释，或带着这段文字提问。": {
       "localizations": {
         "en": {
@@ -4710,6 +5116,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "この時間帯を画面の記録で見る"
+          }
+        }
+      }
+    },
+    "在新设备上输入": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter on the new device"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新しいデバイスで入力"
           }
         }
       }
@@ -4758,6 +5180,54 @@
           "stringUnit": {
             "state": "translated",
             "value": "Finder で表示"
+          }
+        }
+      }
+    },
+    "在那台 Mac 上打开 Amai 的设置，在「设备」里打开「允许其他设备连接」，然后在这里输入它显示的地址。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On that Mac, open Amai Settings > Devices, turn on “Allow other devices to connect”, then enter the address it shows here."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "その Mac で Amai の設定の「デバイス」を開き、「ほかのデバイスの接続を許可」をオンにして、表示されたアドレスをここに入力してください。"
+          }
+        }
+      }
+    },
+    "地址": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Address"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アドレス"
+          }
+        }
+      }
+    },
+    "地址的格式不对。可以输入 IP 地址或主机名，例如 192.168.1.5。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "That is not a valid address. Enter an IP address or host name, for example 192.168.1.5."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アドレスの形式が正しくありません。IP アドレスまたはホスト名を入力してください（例：192.168.1.5）。"
           }
         }
       }
@@ -4954,6 +5424,22 @@
         }
       }
     },
+    "好": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OK"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OK"
+          }
+        }
+      }
+    },
     "娱乐": {
       "localizations": {
         "en": {
@@ -5110,6 +5596,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "パスワード入力"
+          }
+        }
+      }
+    },
+    "对方没有允许这台 Mac 连接。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The other Mac did not allow this Mac to connect."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "相手の Mac で接続が許可されませんでした。"
           }
         }
       }
@@ -5586,6 +6088,22 @@
         }
       }
     },
+    "屏幕记录涂掉敏感内容之后，经加密的连接直接存到「%@」，不经过其他服务器；连不上的时候先存在这台 Mac 上。生成记忆用的模型由那台 Mac 上的设置决定。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "After sensitive content is redacted, screen records go straight to “%@” over an encrypted connection, without passing through any other server. When it cannot be reached, they are kept on this Mac first. The model used to generate memory is set on that Mac."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "画面の記録は、機密情報を塗りつぶしたあと、暗号化された接続で「%@」に直接保存され、ほかのサーバーは経由しません。接続できないときは、まずこの Mac に保存されます。記憶の生成に使うモデルは、その Mac の設定で決まります。"
+          }
+        }
+      }
+    },
     "屏幕记录的保存已关闭": {
       "localizations": {
         "en": {
@@ -5678,6 +6196,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "仕事"
+          }
+        }
+      }
+    },
+    "已与「%@」配对": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paired with “%@”"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%@」とペアリングしました"
           }
         }
       }
@@ -6008,6 +6542,22 @@
         }
       }
     },
+    "已恢复 %lld 条，正在上传。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restored %lld records. Uploading."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 件を復元しました。アップロードしています。"
+          }
+        }
+      }
+    },
     "已截图": {
       "localizations": {
         "en": {
@@ -6232,6 +6782,22 @@
         }
       }
     },
+    "已经在另一台 Mac 上使用 Amai？": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Already using Amai on another Mac?"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "別の Mac ですでに Amai を使っていますか？"
+          }
+        }
+      }
+    },
     "已经有一份同名的档案。同名不代表是同一个人：保存之后会是两份独立的档案。": {
       "localizations": {
         "en": {
@@ -6248,6 +6814,38 @@
         }
       }
     },
+    "已连接": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connected"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "接続済み"
+          }
+        }
+      }
+    },
+    "已连接到": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connected to"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "接続先"
+          }
+        }
+      }
+    },
     "已退出 ChatGPT 登录并撤销授权": {
       "localizations": {
         "en": {
@@ -6260,6 +6858,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "ChatGPT からログアウトし、認証を取り消しました"
+          }
+        }
+      }
+    },
+    "已配对的设备": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paired Devices"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ペアリング済みのデバイス"
           }
         }
       }
@@ -6388,6 +7002,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "開始"
+          }
+        }
+      }
+    },
+    "开始…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "開始…"
           }
         }
       }
@@ -6628,6 +7258,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "まとめは Amai が生成したもので、ここでは編集できません。"
+          }
+        }
+      }
+    },
+    "恢复": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restore"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "復元"
           }
         }
       }
@@ -6984,6 +7630,22 @@
         }
       }
     },
+    "所有网络": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All networks"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "すべてのネットワーク"
+          }
+        }
+      }
+    },
     "所选模型在云端运行。请先在设置的「助手」中确认发送范围。": {
       "localizations": {
         "en": {
@@ -7064,6 +7726,22 @@
         }
       }
     },
+    "打开后，你的其他 Mac 可以把屏幕记录存到这台 Mac，并查看这里的记忆。每台新设备都要在这里确认一次；连接经过加密。Amai 退出或这台 Mac 睡眠时，其他设备先把记录存在自己那里，之后自动补传。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When on, your other Macs can store their screen records on this Mac and view the memory here. Each new device has to be confirmed here once, and connections are encrypted. While Amai is not running or this Mac is asleep, other devices keep their records and upload them later."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "オンにすると、ほかの Mac が画面の記録をこの Mac に保存し、ここの記憶を表示できます。新しいデバイスは、ここで一度確認する必要があります。接続は暗号化されます。Amai が終了しているときやこの Mac がスリープしているとき、ほかのデバイスは記録を手元に保存し、あとで自動的にアップロードします。"
+          }
+        }
+      }
+    },
     "打开对话": {
       "localizations": {
         "en": {
@@ -7108,6 +7786,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "モデル設定を開く…"
+          }
+        }
+      }
+    },
+    "打开设备设置…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Devices Settings…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "デバイスの設定を開く…"
           }
         }
       }
@@ -7456,6 +8150,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "許可…"
+          }
+        }
+      }
+    },
+    "授权已保存。「%@」是另一台设备上的 Agent，这项授权对它生效；要在这台 Mac 上使用，请换一个名称另外授权。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Access saved. “%@” is an agent on another device, and this access applies to it. To use an agent on this Mac, grant access under a different name."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アクセス権を保存しました。「%@」は別のデバイスにあるエージェントで、このアクセス権はそちらに適用されます。この Mac で使うには、別の名前でアクセス権を追加してください。"
           }
         }
       }
@@ -7812,6 +8522,22 @@
         }
       }
     },
+    "改用这台 Mac 上的 Amai？": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Switch to Amai on this Mac?"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この Mac の Amai に切り替えますか？"
+          }
+        }
+      }
+    },
     "数据去向": {
       "localizations": {
         "en": {
@@ -8020,6 +8746,22 @@
         }
       }
     },
+    "断开…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Disconnect…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "接続を解除…"
+          }
+        }
+      }
+    },
     "新写入或更新 %lld 个文件，%lld 个文件内容没有变化。": {
       "localizations": {
         "en": {
@@ -8208,6 +8950,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ を登録できません。ほかのアプリが使用している可能性があります。別の組み合わせを選んでください。"
+          }
+        }
+      }
+    },
+    "无法确认对方就是你要连接的 Mac，没有完成配对。请检查地址后重新开始。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not confirm that this is the Mac you want to connect to, so pairing was not completed. Check the address and start again."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "接続したい Mac であることを確認できなかったため、ペアリングは完了していません。アドレスを確認して、もう一度やり直してください。"
           }
         }
       }
@@ -8608,6 +9366,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "その他の操作"
+          }
+        }
+      }
+    },
+    "更换连接或重新配对之前留下的屏幕记录。选择恢复，会把它们上传到现在使用的 Amai；不处理就一直留在这台 Mac 上。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Screen records left from before you changed the connection or paired again. Restore uploads them to the Amai you use now. If you do nothing, they stay on this Mac."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "接続先の変更や再ペアリングの前に残った画面の記録です。復元すると、現在使っている Amai にアップロードされます。何もしなければ、この Mac に残ります。"
+          }
+        }
+      }
+    },
+    "更改…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Change…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "変更…"
           }
         }
       }
@@ -10192,6 +10982,22 @@
         }
       }
     },
+    "正在恢复…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restoring…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "復元しています…"
+          }
+        }
+      }
+    },
     "正在把现有的记录交给 Amai Hub，完成之前暂时看不到记忆。": {
       "localizations": {
         "en": {
@@ -10220,6 +11026,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "回答をまとめています…"
+          }
+        }
+      }
+    },
+    "正在核对…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checking…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "確認しています…"
           }
         }
       }
@@ -10304,6 +11126,22 @@
         }
       }
     },
+    "正在等待确认…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting for confirmation…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "確認を待っています…"
+          }
+        }
+      }
+    },
     "正在统计这段时间内的屏幕记录…": {
       "localizations": {
         "en": {
@@ -10348,6 +11186,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "読み込み中…"
+          }
+        }
+      }
+    },
+    "正在连接…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connecting…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "接続しています…"
           }
         }
       }
@@ -10598,6 +11452,22 @@
         }
       }
     },
+    "没有全部恢复，剩下的还在，可以再试一次。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not everything was restored. The rest is still here, and you can try again."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "すべては復元できませんでした。残りは保存されているので、もう一度試せます。"
+          }
+        }
+      }
+    },
     "没有其他人物。": {
       "localizations": {
         "en": {
@@ -10610,6 +11480,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "ほかの人物はいません。"
+          }
+        }
+      }
+    },
+    "没有删除，请稍后再试。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not deleted. Try again later."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "削除できませんでした。あとでもう一度お試しください。"
           }
         }
       }
@@ -10790,6 +11676,22 @@
         }
       }
     },
+    "没有移除「%@」，请稍后再试。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” was not removed. Try again later."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%@」を削除できませんでした。あとでもう一度お試しください。"
+          }
+        }
+      }
+    },
     "没有符合的人物。": {
       "localizations": {
         "en": {
@@ -10834,6 +11736,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "このデータを読むためのアクセス許可がありません。"
+          }
+        }
+      }
+    },
+    "没能把这台 Mac 的密钥保存到钥匙串，没有完成配对。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This Mac's key could not be saved to the keychain, so pairing was not completed."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この Mac の鍵をキーチェーンに保存できなかったため、ペアリングは完了していません。"
           }
         }
       }
@@ -11142,6 +12060,22 @@
         }
       }
     },
+    "版本不兼容": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Incompatible version"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "バージョンに互換性がありません"
+          }
+        }
+      }
+    },
     "状态": {
       "localizations": {
         "en": {
@@ -11314,6 +12248,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Amai が画面の内容からまとめたもので、誤りを含むことがあります。あなたが編集すると、以後はあなたの保護下に置かれます。"
+          }
+        }
+      }
+    },
+    "由「%@」上的 Amai 整理，在两台 Mac 上都可以查看。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Organized by Amai on “%@”. You can view them on both Macs."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%@」の Amai が整理し、どちらの Mac でも表示できます。"
           }
         }
       }
@@ -11730,6 +12680,54 @@
           "stringUnit": {
             "state": "translated",
             "value": "アクセスしない"
+          }
+        }
+      }
+    },
+    "移除": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "削除"
+          }
+        }
+      }
+    },
+    "移除…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "削除…"
+          }
+        }
+      }
+    },
+    "移除「%@」？": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove “%@”?"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%@」を削除しますか？"
           }
         }
       }
@@ -12422,6 +13420,22 @@
         }
       }
     },
+    "网络": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Network"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ネットワーク"
+          }
+        }
+      }
+    },
     "网络错误：%@": {
       "localizations": {
         "en": {
@@ -12870,6 +13884,22 @@
         }
       }
     },
+    "记录的内容保存在你连接的那台 Mac 上。你可以随时暂停记录，也可以查看和删除已经记录的内容。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What is recorded is stored on the Mac you connected to. You can pause recording at any time, and view or delete what has been recorded."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "記録した内容は、接続先の Mac に保存されます。記録はいつでも一時停止でき、記録済みの内容の確認や削除もできます。"
+          }
+        }
+      }
+    },
     "记录的内容保存在这台 Mac 上。你可以随时暂停记录，也可以查看和删除已经记录的内容。": {
       "localizations": {
         "en": {
@@ -12914,6 +13944,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "記憶 · %@"
+          }
+        }
+      }
+    },
+    "记忆保存在「%@」的数据库里，在主窗口查看、修改与删除。定时的 Markdown 导出也在那台 Mac 上。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Memory is stored in the database on “%@”. View, edit and delete it in the main window. The scheduled Markdown export is on that Mac too."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "記憶は「%@」のデータベースに保存されています。表示・編集・削除はメインウィンドウで行います。定期的な Markdown の書き出しもその Mac にあります。"
           }
         }
       }
@@ -13222,6 +14268,22 @@
         }
       }
     },
+    "设备": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Devices"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "デバイス"
+          }
+        }
+      }
+    },
     "设置…": {
       "localizations": {
         "en": {
@@ -13398,6 +14460,38 @@
         }
       }
     },
+    "请在「%@」上允许这台 Mac 连接。允许之后，那边会显示一个验证码。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow this Mac to connect on “%@”. A verification code will then appear there."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%@」で、この Mac の接続を許可してください。許可すると、そちらに確認コードが表示されます。"
+          }
+        }
+      }
+    },
+    "请在「%@」上的 Amai 里登录": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign in from Amai on “%@”"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%@」の Amai でサインインしてください"
+          }
+        }
+      }
+    },
     "请填写 Agent 的名称，名称里不能有空格。": {
       "localizations": {
         "en": {
@@ -13458,6 +14552,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "選択した内容を日本語に翻訳してください。"
+          }
+        }
+      }
+    },
+    "请求已经失效，请在新设备上重新开始。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The request is no longer valid. Start again on the new device."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "リクエストは無効になりました。新しいデバイスでもう一度やり直してください。"
+          }
+        }
+      }
+    },
+    "请求已过期，请重新开始。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The request expired. Start again."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "リクエストの有効期限が切れました。もう一度やり直してください。"
           }
         }
       }
@@ -13670,6 +14796,22 @@
         }
       }
     },
+    "输入「%@」上显示的验证码。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter the verification code shown on “%@”."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%@」に表示された確認コードを入力してください。"
+          }
+        }
+      }
+    },
     "输入密码时、密码管理器等被排除的应用、浏览器的无痕窗口，以及暂停期间。识别出的密码、密钥等凭据在保存前被涂掉。": {
       "localizations": {
         "en": {
@@ -13778,6 +14920,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "ほかの出典があるため残る内容（%lld）"
+          }
+        }
+      }
+    },
+    "还没上传的记录": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Records Not Uploaded Yet"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "まだアップロードされていない記録"
           }
         }
       }
@@ -14278,6 +15436,54 @@
         }
       }
     },
+    "这个地址上的不是现在连接的 Hub。要换成它，请重新配对。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This address belongs to a different Hub from the one in use. To switch to it, pair again."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このアドレスにあるのは、現在接続している Hub ではありません。切り替えるには、もう一度ペアリングしてください。"
+          }
+        }
+      }
+    },
+    "这个地址上的不是配对时的 Amai Hub。如果那台 Mac 重装过 Amai，请重新配对。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The Amai Hub at this address is not the one you paired with. If Amai was reinstalled on that Mac, pair again."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このアドレスにあるのは、ペアリングしたときの Amai Hub ではありません。その Mac で Amai を再インストールした場合は、もう一度ペアリングしてください。"
+          }
+        }
+      }
+    },
+    "这个地址现在用不了（网络没有连上，或端口被其他程序占用）。Amai 会自动重试。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This address cannot be used right now (the network is not connected, or another program is using the port). Amai will keep retrying."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このアドレスは現在使えません（ネットワークに接続していないか、ほかのプログラムがポートを使っています）。Amai が自動的に再試行します。"
+          }
+        }
+      }
+    },
     "这个接口地址可以不填 API Key（本机的 Ollama、llama.cpp 等通常不需要）；服务要求时再填。保存在 Amai Hub 的凭据存储中，不留在这台 Mac 上。": {
       "localizations": {
         "en": {
@@ -14290,6 +15496,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "この API アドレスは API キーなしでも使えます（この Mac 上の Ollama、llama.cpp などは通常不要です）。サービスが求める場合に入力してください。Amai Hub の認証情報ストアに保存され、この Mac には残りません。"
+          }
+        }
+      }
+    },
+    "这些屏幕记录只在这台 Mac 上，删除后无法恢复。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "These screen records exist only on this Mac. They cannot be recovered after deletion."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "これらの画面の記録はこの Mac にしかありません。削除すると元に戻せません。"
           }
         }
       }
@@ -14326,6 +15548,28 @@
         }
       }
     },
+    "这些设置保存在「%@」上，对连接它的所有设备生效。这一页里的「本机」「这台 Mac」指的是「%@」。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "These settings are stored on “%1$@” and apply to every device connected to it. On this page, “this Mac” means “%2$@”."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "これらの設定は「%1$@」に保存され、接続しているすべてのデバイスに適用されます。このページの「この Mac」は「%2$@」を指します。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "new",
+            "value": "这些设置保存在「%1$@」上，对连接它的所有设备生效。这一页里的「本机」「这台 Mac」指的是「%2$@」。"
+          }
+        }
+      }
+    },
     "这份档案已经并入另一份，请修改保留下来的那份。": {
       "localizations": {
         "en": {
@@ -14358,6 +15602,22 @@
         }
       }
     },
+    "这台 Mac": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This Mac"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この Mac"
+          }
+        }
+      }
+    },
     "这台 Mac 上有 Amai v0.2 的记忆还没有迁移。这个版本不再包含迁移工具：请先安装 Amai v0.3，打开它完成迁移，然后再升级到这个版本。你的数据没有任何改动。": {
       "localizations": {
         "en": {
@@ -14370,6 +15630,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "この Mac には、まだ移行されていない Amai v0.2 の記憶があります。このバージョンには移行ツールが含まれていません。先に Amai v0.3 をインストールして開き、移行を完了してから、このバージョンにアップグレードしてください。データは一切変更されていません。"
+          }
+        }
+      }
+    },
+    "这台 Mac 的屏幕记录会存到那台 Mac，记忆也在那里。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Screen records from this Mac will be stored on that Mac, and so is the memory."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この Mac の画面の記録はその Mac に保存され、記憶もそこにあります。"
+          }
+        }
+      }
+    },
+    "这台 Mac 的屏幕记录存到那台 Mac，记忆也在那里。连不上的时候照常记录，之后自动补传。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Screen records from this Mac are stored on that Mac, and so is the memory. When it cannot be reached, recording continues and records are uploaded later."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この Mac の画面の記録はその Mac に保存され、記憶もそこにあります。接続できないときも記録は続き、あとで自動的にアップロードされます。"
           }
         }
       }
@@ -14774,6 +16066,22 @@
         }
       }
     },
+    "连不上": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not reachable"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "接続できません"
+          }
+        }
+      }
+    },
     "连不上 Amai Hub。": {
       "localizations": {
         "en": {
@@ -14802,6 +16110,102 @@
           "stringUnit": {
             "state": "translated",
             "value": "Amai Hub に接続できません。%@"
+          }
+        }
+      }
+    },
+    "连不上「%@」上的 Amai Hub。屏幕记录先保存在这台 Mac 上，连上之后自动补传。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cannot reach Amai Hub on “%@”. Screen records are kept on this Mac and uploaded once it is reachable."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%@」の Amai Hub に接続できません。画面の記録はこの Mac に保存し、接続できたら自動的にアップロードします。"
+          }
+        }
+      }
+    },
+    "连不上这个地址。请确认两台 Mac 在同一个网络、那台 Mac 上的 Amai 正在运行，并且在设置的「设备」里打开了「允许其他设备连接」。如果系统问过是否允许 Amai 查找本地网络上的设备，需要选择允许。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cannot reach this address. Make sure both Macs are on the same network, Amai is running on that Mac, and “Allow other devices to connect” is on in its Settings > Devices. If macOS asked whether Amai may find devices on your local network, you need to allow it."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このアドレスに接続できません。2 台の Mac が同じネットワークにあり、その Mac で Amai が動作していて、設定の「デバイス」で「ほかのデバイスの接続を許可」がオンになっていることを確認してください。Amai がローカルネットワーク上のデバイスを検索することについて macOS に尋ねられた場合は、許可する必要があります。"
+          }
+        }
+      }
+    },
+    "连接…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connect…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "接続…"
+          }
+        }
+      }
+    },
+    "连接之后，两台 Mac 共用同一份记忆。也可以之后在设置的「设备」里连接。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Once connected, both Macs share the same memory. You can also connect later in Settings > Devices."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "接続すると、2 台の Mac で同じ記憶を共有します。あとで設定の「デバイス」から接続することもできます。"
+          }
+        }
+      }
+    },
+    "连接之后，这台 Mac 的屏幕记录存到那台 Mac，看到的也是那台 Mac 上的记忆。这台 Mac 上现有的记忆留在原处，不会合并过去。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Once connected, screen records from this Mac are stored on that Mac, and you see that Mac's memory. The memory already on this Mac stays where it is and is not merged."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "接続すると、この Mac の画面の記録はその Mac に保存され、表示されるのもその Mac の記憶になります。この Mac にある記憶はそのまま残り、統合されません。"
+          }
+        }
+      }
+    },
+    "连接到另一台 Mac 上的 Amai": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connect to Amai on Another Mac"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "別の Mac の Amai に接続"
           }
         }
       }
@@ -14998,6 +16402,54 @@
         }
       }
     },
+    "那台 Mac 上的 Amai 版本太旧，请先更新。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amai on that Mac is too old. Update it first."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "その Mac の Amai のバージョンが古すぎます。先にアップデートしてください。"
+          }
+        }
+      }
+    },
+    "那台 Mac 暂时不接受新的请求（刚拒绝过，或请求太多）。几分钟后再试。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "That Mac is not accepting new requests for now (it just declined one, or there were too many). Try again in a few minutes."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "その Mac は現在、新しいリクエストを受け付けていません（直前に拒否したか、リクエストが多すぎます）。数分後にもう一度お試しください。"
+          }
+        }
+      }
+    },
+    "那台设备马上不能再上传和查看记忆，要重新配对才能恢复。它已经上传的内容保留。上面的外部 Agent 单独授权，要在「隐私」里另外撤销。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "That device immediately loses the ability to upload and view memory until it is paired again. What it already uploaded is kept. External agents on it have their own access, which you revoke separately in Privacy."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "そのデバイスは、すぐにアップロードも記憶の表示もできなくなり、元に戻すには再ペアリングが必要です。アップロード済みの内容は残ります。そのデバイスの外部エージェントのアクセス権は別に管理されているため、「プライバシー」で個別に取り消してください。"
+          }
+        }
+      }
+    },
     "那里已经有一个不是由导出生成的同名文件。": {
       "localizations": {
         "en": {
@@ -15026,6 +16478,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "そこにあるファイルを読み込めません。"
+          }
+        }
+      }
+    },
+    "配对": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pair"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ペアリング"
+          }
+        }
+      }
+    },
+    "配对没有完成，请重新开始。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pairing was not completed. Start again."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ペアリングは完了しませんでした。もう一度やり直してください。"
           }
         }
       }
@@ -15206,6 +16690,38 @@
         }
       }
     },
+    "重新连接…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reconnect…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "再接続…"
+          }
+        }
+      }
+    },
+    "重新连接到「%@」？": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reconnect to “%@”?"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%@」に再接続しますか？"
+          }
+        }
+      }
+    },
     "重新选择": {
       "localizations": {
         "en": {
@@ -15218,6 +16734,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "選び直す"
+          }
+        }
+      }
+    },
+    "重新配对": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pair again"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "もう一度ペアリング"
           }
         }
       }
@@ -15430,6 +16962,22 @@
         }
       }
     },
+    "需要重新配对": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Needs pairing again"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "再ペアリングが必要です"
+          }
+        }
+      }
+    },
     "页面": {
       "localizations": {
         "en": {
@@ -15538,6 +17086,86 @@
           "stringUnit": {
             "state": "translated",
             "value": "初回セットアップ"
+          }
+        }
+      }
+    },
+    "验证码": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verification code"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "確認コード"
+          }
+        }
+      }
+    },
+    "验证码不对，还可以再试 %lld 次。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wrong code. Attempts left: %lld."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "コードが違います。あと %lld 回試せます。"
+          }
+        }
+      }
+    },
+    "验证码已过期，请在新设备上重新开始。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The code expired. Start again on the new device."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "コードの有効期限が切れました。新しいデバイスでもう一度やり直してください。"
+          }
+        }
+      }
+    },
+    "验证码输错的次数太多，请在新设备上重新开始。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Too many wrong codes. Start again on the new device."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "コードを間違えた回数が多すぎます。新しいデバイスでもう一度やり直してください。"
+          }
+        }
+      }
+    },
+    "验证码输错的次数太多，请重新开始。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Too many wrong codes. Start again."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "コードを間違えた回数が多すぎます。もう一度やり直してください。"
           }
         }
       }

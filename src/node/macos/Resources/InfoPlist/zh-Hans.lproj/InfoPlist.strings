@@ -1,1 +1,2 @@
 "NSMicrophoneUsageDescription" = "Amai 仅在你明确开启麦克风采集时使用麦克风，用于在本机转录语音并整理为你的个人记忆。音频不会上传到任何外部服务。";
+"NSLocalNetworkUsageDescription" = "用来与你自己的另一台 Mac 上的 Amai 连接。只有你在「设备」里连接或允许其他设备时才会用到。";

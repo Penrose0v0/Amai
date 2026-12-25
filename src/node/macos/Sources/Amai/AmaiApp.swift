@@ -339,6 +339,7 @@ private struct MenuContent: View {
         case .openSettings: showSettings()
         case .openModelSettings: showSettings(tab: .model)
         case .openStatus: showSettings(tab: .status)
+        case .openDevices: showSettings(tab: .devices)
         case .revealConfig: model.revealConfig()
         case .relaunch: model.relaunch()
         case .openDownloads: model.updates.openReleasesPage()
