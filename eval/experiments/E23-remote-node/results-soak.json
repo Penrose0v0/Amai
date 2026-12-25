@@ -1,0 +1,107 @@
+{
+  "passed": true,
+  "seconds": 1165.9,
+  "batches_per_node": 1080,
+  "checks": [
+    {
+      "check": "冒充的 Hub（另一张证书）被拒绝，没有收到任何应用数据",
+      "ok": true,
+      "detail": "amai-node-probe: 对方不是配对时的那个 Hub（证书指纹不符）"
+    },
+    {
+      "check": "两个 Node 各自配对，设备身份不同",
+      "ok": true,
+      "detail": "{'A': 'dev-3feb987b974d0d89', 'B': 'dev-54123d3edf1f7563'}"
+    },
+    {
+      "check": "用过的配对码不能再用",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "Hub 只登记了这两台设备，角色只有 sensor",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "设备私钥文件只有本人可读",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "连续上传 18.0 分钟，两台都越过令牌有效期并重新登录，没有丢批次",
+      "ok": true,
+      "detail": "{'A': 0, 'B': 0}"
+    },
+    {
+      "check": "期间没有一次上传失败",
+      "ok": true,
+      "detail": "{'A': '', 'B': ''}"
+    }
+  ],
+  "metrics": {
+    "clock_offset_seconds": {
+      "A": -0.004,
+      "B": -0.003
+    },
+    "phase_seconds": {
+      "配对与身份": 1.5,
+      "长时间上传": 1163.0
+    },
+    "soak": {
+      "minutes": 18.0,
+      "nodes": {
+        "A": {
+          "blobs": 0,
+          "blobs_uploaded": 486,
+          "dead_letters": 0,
+          "dropped_by_tombstone": 0,
+          "duplicates": 0,
+          "failures": 0,
+          "gaps": 0,
+          "hub_erases": 0,
+          "last_failure": "",
+          "last_seq": 1080,
+          "outbox_recovered": false,
+          "pending_erases": 0,
+          "records": 0,
+          "rejected": 0,
+          "requests": 1080,
+          "retry_later": 0,
+          "stored": 1079,
+          "stream_id": "mac-4768c64c-fd54-40c3-b1f3-7b211b01fce9"
+        },
+        "B": {
+          "blobs": 0,
+          "blobs_uploaded": 486,
+          "dead_letters": 0,
+          "dropped_by_tombstone": 0,
+          "duplicates": 0,
+          "failures": 0,
+          "gaps": 0,
+          "hub_erases": 0,
+          "last_failure": "",
+          "last_seq": 1080,
+          "outbox_recovered": false,
+          "pending_erases": 0,
+          "records": 0,
+          "rejected": 0,
+          "requests": 1080,
+          "retry_later": 0,
+          "stored": 1079,
+          "stream_id": "mac-5bddd193-bd2f-44ea-88c3-21afa4816e3f"
+        }
+      },
+      "login": {
+        "A": [
+          1798216119.91009,
+          1798216840.043713
+        ],
+        "B": [
+          1798216119.922987,
+          1798216841.002799
+        ]
+      }
+    }
+  }
+}

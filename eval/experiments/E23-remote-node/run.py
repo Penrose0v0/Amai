@@ -92,12 +92,14 @@ class Run:
         (self.root / "hub.toml").write_text("")
         with socket.create_server(("127.0.0.1", 0)) as s:
             self.port = s.getsockname()[1]
+        self.hub_address = f"127.0.0.1:{self.port}"
         keep = {k: v for k, v in os.environ.items() if k in ("PATH", "TMPDIR", "TZ", "LANG")}
         # HOME 换到临时目录、凭据用文件：测试进程够不到日常实例的数据与钥匙串。
         self.env = keep | {"HOME": str(self.home), "AMAI_HUB_SECRETS": "file", "AMAI_HUB_BACKUP_DIR": "off"}
         self.hub, self.children = None, []
         self.base = int(time.time()) - 2 * 86400
         self.proxies = {t: Proxy(self.port) for t in "AB"}
+        self.addresses = {t: f"127.0.0.1:{p.port}" for t, p in self.proxies.items()}
 
     def check(self, name, ok, detail=""):
         self.checks.append({"check": name, "ok": bool(ok), "detail": str(detail)})
@@ -133,9 +135,9 @@ class Run:
     def invite(self):
         return self.cli("pair", "--roles", "sensor", "--json")
 
-    def pair(self, directory, invitation, port, name):
+    def pair(self, directory, invitation, address, name):
         return subprocess.run(
-            [self.args.probe, "pair", "--dir", str(self.root / directory), "--address", f"127.0.0.1:{port}", "--name", name, "--call-timeout", "5"],
+            [self.args.probe, "pair", "--dir", str(self.root / directory), "--address", address, "--name", name, "--call-timeout", "5"],
             input=json.dumps(invitation), env=self.env, capture_output=True, text=True)
 
     def node(self, tag, through, *extra, directory=None):
@@ -146,8 +148,8 @@ class Run:
         return p
 
     @staticmethod
-    def finish(p):
-        out, err = p.communicate(timeout=90)
+    def finish(p, timeout=90):
+        out, err = p.communicate(timeout=timeout)
         if p.returncode != 0:
             raise RuntimeError(f"node exited {p.returncode}: {err} {out}")
         return json.loads(out.strip().splitlines()[-1])
@@ -161,6 +163,23 @@ class Run:
 
     def count(self, tag):
         return self.query("SELECT COUNT(*) FROM capture WHERE device_id = ?", self.devices[tag])[0][0]
+
+    def disconnect(self, *tags):
+        for tag in tags:
+            self.proxies[tag].mode = "down"
+            self.proxies[tag].cut()
+
+    def reconnect(self, tag):
+        self.proxies[tag].mode = "pass"
+
+    def isolation(self, nodes):
+        listening = subprocess.run(["lsof", "-nP", "-a", "-p", str(self.hub.pid), "-iTCP", "-sTCP:LISTEN", "-Fn"], capture_output=True, text=True).stdout
+        self.check("Hub 只监听回环地址", listening.count("\nn") == 1 and f"n127.0.0.1:{self.port}" in listening)
+        files = subprocess.run(["lsof", "-Fn", "-p", ",".join(str(p.pid) for p in [self.hub, *nodes.values()])], capture_output=True, text=True).stdout
+        self.check("测试进程没有打开日常实例的文件", "Application Support/Amai" not in files and "/.amai" not in files)
+
+    def identity_mode(self, tag):
+        return oct((self.root / tag / "identity.json").stat().st_mode & 0o777)
 
     # MARK: 阶段
 
@@ -185,20 +204,21 @@ class Run:
         threading.Thread(target=impostor, daemon=True).start()
 
         first = self.invite()
-        refused = self.pair("mitm", first, listener.getsockname()[1], "mitm")
+        refused = self.pair("mitm", first, f"127.0.0.1:{listener.getsockname()[1]}", "mitm")
         self.check("冒充的 Hub（另一张证书）被拒绝，没有收到任何应用数据", refused.returncode != 0 and "指纹" in refused.stderr and not any(got),
                    refused.stderr.strip())
         for tag, invitation in (("A", first), ("B", self.invite())):
-            done = self.pair(tag, invitation, self.proxies[tag].port, f"node-{tag}")
+            done = self.pair(tag, invitation, self.addresses[tag], f"node-{tag}")
             if done.returncode != 0:
                 raise RuntimeError(done.stderr)
             self.devices[tag] = json.loads(done.stdout)["device_id"]
+            self.metrics.setdefault("clock_offset_seconds", {})[tag] = json.loads(done.stdout)["clock_offset_seconds"]
         self.check("两个 Node 各自配对，设备身份不同", len(set(self.devices.values())) == 2, self.devices)
-        again = self.pair("reuse", first, self.port, "reuse")
+        again = self.pair("reuse", first, self.hub_address, "reuse")
         self.check("用过的配对码不能再用", again.returncode != 0 and "permission_denied" in again.stderr)
         rows = self.query("SELECT id, roles, length(public_key) FROM device WHERE id != 'local'")
         self.check("Hub 只登记了这两台设备，角色只有 sensor", sorted(rows) == sorted((d, "sensor", 65) for d in self.devices.values()))
-        modes = {oct((self.root / t / "identity.json").stat().st_mode & 0o777) for t in "AB"}
+        modes = {self.identity_mode(t) for t in "AB"}
         self.check("设备私钥文件只有本人可读", modes == {"0o600"})
 
     def both(self, through, *extra):
@@ -207,10 +227,7 @@ class Run:
     def concurrent(self, n):
         started = time.time()
         nodes = self.both(n, "--interval-ms", "0")
-        listening = subprocess.run(["lsof", "-nP", "-a", "-p", str(self.hub.pid), "-iTCP", "-sTCP:LISTEN", "-Fn"], capture_output=True, text=True).stdout
-        self.check("Hub 只监听回环地址", listening.count("\nn") == 1 and f"n127.0.0.1:{self.port}" in listening)
-        files = subprocess.run(["lsof", "-Fn", "-p", ",".join(str(p.pid) for p in [self.hub, *nodes.values()])], capture_output=True, text=True).stdout
-        self.check("测试进程没有打开日常实例的文件", "Application Support/Amai" not in files and "/.amai" not in files)
+        self.isolation(nodes)
         result = {t: self.finish(p) for t, p in nodes.items()}
         elapsed = time.time() - started
         self.metrics["concurrent"] = {"batches": 2 * n, "seconds": round(elapsed, 2), "nodes": result}
@@ -262,9 +279,7 @@ class Run:
         self.check("Hub 在上传途中被 kill -9 三次，重启后两台设备用原来的身份续传", all(self.count(t) == n for t in "AB") and all(r["failures"] > 0 for r in result.values()))
 
     def offline(self, before, n):
-        for p in self.proxies.values():
-            p.mode = "down"
-            p.cut()
+        self.disconnect("A", "B")
         b = self.node("B", n, "--interval-ms", "5", "--no-wait")
         kills = 0
         for _ in range(3):
@@ -281,10 +296,10 @@ class Run:
         # 上传之前的发件箱留两份，之后重放。
         for copy in ("A-copy", "A-new-stream", "A-before-erase"):
             shutil.copytree(self.root / "A", self.root / copy)
-        self.proxies["B"].mode = "pass"
+        self.reconnect("B")
         self.finish(self.node("B", n))
         self.check("一台恢复、另一台仍离线：互不影响", self.count("B") == n and self.count("A") == before)
-        self.proxies["A"].mode = "pass"
+        self.reconnect("A")
         late = self.finish(self.node("A", n))
         self.metrics["offline"] = {"waiting": waiting, "node_kills": kills, "backfill_A": late}
         self.check("晚恢复的一台补传全部积压", self.count("A") == n and late["records"] == 0)
@@ -327,8 +342,7 @@ class Run:
         """A 离线时删除自己的一段时间：一半已经在 Hub 上，一半还在发件箱里。B 同一时间段的数据不动。"""
         half = (n - before) // 2
         self.erased = range(before - half + 1, before + half + 1)
-        self.proxies["A"].mode = "down"
-        self.proxies["A"].cut()
+        self.disconnect("A")
         self.finish(self.node("A", n, "--interval-ms", "0", "--no-wait"))
         state = json.loads(subprocess.run(
             [self.args.probe, "erase", "--dir", str(self.root / "A"), "--from", str(self.base + self.erased[0] - 0.5), "--to", str(self.base + self.erased[-1] + 0.5)],
@@ -338,7 +352,7 @@ class Run:
                    state["pending_erases"] == 1 and self.count("A") == before and self.count("B") == n)
         self.kill_hub()
         self.start_hub()
-        self.proxies["A"].mode = "pass"
+        self.reconnect("A")
         done = self.finish(self.node("A", n))
         inside = "SELECT COUNT(*) FROM capture WHERE device_id = ? AND wall_time BETWEEN ? AND ?"
         window = (self.base + self.erased[0], self.base + self.erased[-1])
@@ -428,7 +442,8 @@ class Run:
         self.check("假凭据没有出现在发件箱、数据库与日志里", not raw, raw)
         log = (self.root / "hub.log").read_bytes()
         self.check("Hub 日志没有屏幕内容", b"walrus" not in log and b"shared page" not in log)
-        self.check("线路上没有明文", sum(p.leaks for p in self.proxies.values()) == 0, f"检查 {sum(p.bytes for p in self.proxies.values()) / 1e6:.1f} MB")
+        if self.proxies:
+            self.check("线路上没有明文", sum(p.leaks for p in self.proxies.values()) == 0, f"检查 {sum(p.bytes for p in self.proxies.values()) / 1e6:.1f} MB")
 
     def revoke(self, before, n):
         """上传途中吊销 A：它停在已送到的地方，B 照常传完；Hub 重启之后仍然如此。"""
@@ -457,17 +472,28 @@ class Run:
         self.check("Hub 重启之后 A 仍然被拒绝，它已上报的数据保留；B 重新登录并继续上传",
                    again.returncode == 1 and self.count("A") == at and self.count("B") == n + 5 and
                    listed == {"local": False, self.devices["A"]: True, self.devices["B"]: False})
-        paired = self.pair("A2", self.invite(), self.port, "node-A2")
+        paired = self.pair("A2", self.invite(), self.hub_address, "node-A2")
         self.check("同一台机器用新的配对码重新配对，得到新的身份", paired.returncode == 0 and json.loads(paired.stdout)["device_id"] not in self.devices.values())
 
-    def run(self):
+    def phases(self):
         n = self.args.batches
+        self.total = 6 * n
+        return [("配对与身份", self.pairing), ("并发上传", lambda: self.concurrent(n)), ("断线重连", lambda: self.interruptions(2 * n)),
+                ("响应丢失", lambda: self.lost_responses(3 * n)), ("Hub 崩溃", lambda: self.hub_crash(4 * n)),
+                ("离线补传", lambda: self.offline(4 * n, 5 * n)), ("幂等", lambda: self.replay(5 * n)),
+                ("删除", lambda: self.erase(5 * n, 6 * n)), ("数据完整性", lambda: self.integrity(6 * n)),
+                ("吊销", lambda: self.revoke(6 * n, 7 * n))]
+
+    def clean(self, keep):
+        if keep:
+            print(f"数据留在 {self.root}")
+        else:
+            shutil.rmtree(self.root)
+        shutil.rmtree(self.short)
+
+    def run(self):
+        phases = self.phases()
         started, failure = time.time(), None
-        phases = [("配对与身份", self.pairing), ("并发上传", lambda: self.concurrent(n)), ("断线重连", lambda: self.interruptions(2 * n)),
-                  ("响应丢失", lambda: self.lost_responses(3 * n)), ("Hub 崩溃", lambda: self.hub_crash(4 * n)),
-                  ("离线补传", lambda: self.offline(4 * n, 5 * n)), ("幂等", lambda: self.replay(5 * n)),
-                  ("删除", lambda: self.erase(5 * n, 6 * n)), ("数据完整性", lambda: self.integrity(6 * n)),
-                  ("吊销", lambda: self.revoke(6 * n, 7 * n))]
         try:
             self.start_hub()
             for name, phase in phases:
@@ -484,15 +510,11 @@ class Run:
                     p.kill()
                     p.wait()
         passed = all(c["ok"] for c in self.checks)
-        result = {"passed": passed, "seconds": round(time.time() - started, 1), "batches_per_node": 6 * n, "checks": self.checks, "metrics": self.metrics}
+        result = {"passed": passed, "seconds": round(time.time() - started, 1), "batches_per_node": self.total, "checks": self.checks, "metrics": self.metrics}
         if self.args.out:
             Path(self.args.out).write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n")
         print(f"{'通过' if passed else '失败'}：{sum(c['ok'] for c in self.checks)}/{len(self.checks)}，{result['seconds']} 秒")
-        if self.args.keep or not passed:
-            print(f"数据留在 {self.root}")
-        else:
-            shutil.rmtree(self.root)
-        shutil.rmtree(self.short)
+        self.clean(self.args.keep or not passed)
         return 0 if passed else 1
 
 

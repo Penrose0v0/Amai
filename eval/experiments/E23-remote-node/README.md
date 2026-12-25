@@ -1,6 +1,6 @@
 # E23 · 其他设备上的 Node 经 TLS 连接 Hub（阶段 6 的最小 PoC）
 
-日期：2026-12-25。分支 `feat/remote-node-poc`。
+日期：2026-12-25（单机）、2026-12-26（双机）。分支 `feat/remote-node-poc`。
 
 ## 问题
 
@@ -50,8 +50,7 @@ python3 eval/experiments/E23-remote-node/run.py --hub "$PWD/.build/poc/amai-hub"
 | 完整性 | 每批、每个窗口恰好一份，设备、时间、标题、文字、图像字节都对；两台相同的文字只存一份；水位到最后一个序号，没有死信与缺口；线路、日志里没有明文 |
 | 吊销 | 两台同时上传途中吊销 A：立即停止，没有送到的留在它自己的发件箱里；B 没有一次失败地传完；Hub 重启之后 A 仍被拒绝、已上报的数据还在，B 重新登录并继续上传；同一台机器用新的配对码可以重新配对，得到新的身份 |
 
-**没有验证**：真实的两台机器与局域网（只用了回环地址）、macOS 的防火墙与"本地网络"权限、睡眠唤醒与换网络、IPv6、时钟偏差、
-长时间运行、令牌到期（15 分钟）时的远程续期（有单元测试，没有在 TLS 上等过）、Hub 从备份恢复之后与远程设备的衔接。
+以上只用回环地址；两台机器上的结果见下面的「双机验收」。
 
 ## 发现的问题
 
@@ -63,31 +62,40 @@ python3 eval/experiments/E23-remote-node/run.py --hub "$PWD/.build/poc/amai-hub"
 5. 配对的回复在途中丢失时，配对码已用掉，Hub 上留下一台没人持有密钥的设备；重新申请配对码即可，留下的那台可以吊销（显示"从未登录"），记录本身不删除。
 6. 上传器对"被吊销 / 需要重新配对 / 证书变了"与网络故障的处理相同，都按退避一直重试（失败类别里能区分登录被拒）；将来的界面需要能说明原因。
 7. **重新配对之后，旧发件箱里的积压传不上来。** 发件流属于开始它的那台设备（Hub 据此拒绝冒用），而重新配对得到的是新的身份，
-   续用旧发件箱会一直被拒绝。现在要用新的目录；怎样把积压转到新的流上（或由用户选择丢弃），留到做配对界面时一起定。
+   续用旧发件箱会一直被拒绝。已经决定保留旧发件箱、由用户确认后恢复（ADR-0026），做法见 [App 接入方案](../../../docs/remote-app-plan.md) §5，未实现。
 
 ## 双机验收
 
-两台 Mac（Apple Silicon，macOS 15 以上），同一局域网或同一个覆盖网络。不使用日常实例。
+2026-12-26，两台 Apple Silicon 的 MacBook（macOS 27），经 Tailscale 直连（同一 Wi-Fi，往返约 9 毫秒）。隔离的 Hub 与 Node B 在一台上，
+Node A 在另一台上直接连接 Hub 的 Tailscale 地址；数据全部是合成的，没有用到日常实例。
 
-1. **Hub 所在的 Mac**：启动隔离的 Hub，监听局域网地址（`<IP>` 换成这台的地址；防火墙询问时允许）：
-   ```bash
-   mkdir -p ~/amai-poc && touch ~/amai-poc/hub.toml
-   AMAI_HUB_SECRETS=file AMAI_HUB_BACKUP_DIR=off .build/poc/amai-hub serve --config ~/amai-poc/hub.toml --data-dir ~/amai-poc/hub \
-     --socket ~/amai-poc/h.sock --listen <IP>:47800 --memory-generation=off --mcp-listen off
-   ```
-2. **同一台**，另一个终端，每台设备申请一份配对信息（5 分钟有效，单次使用；含配对码，经可信的途径传过去）：
-   ```bash
-   .build/poc/amai-hub pair --config ~/amai-poc/hub.toml --data-dir ~/amai-poc/hub --socket ~/amai-poc/h.sock --roles sensor --json > invite.json
-   ```
-3. **另一台 Mac**：拷贝 `amai-node-probe` 与 `invite.json`，配对并上传：
-   ```bash
-   ./amai-node-probe pair --dir ~/amai-node --name laptop < invite.json
-   ./amai-node-probe run --dir ~/amai-node --tag B --base $(date +%s) --through 500 --interval-ms 200
-   ```
-   记下 `--base` 的值，续跑时用同一个。Hub 所在的 Mac 上用另一个目录、`--tag A` 同时运行一个。
-4. 上传途中分别：关掉另一台的 Wi-Fi 一分钟；合盖睡眠再唤醒；换一个网络再换回；重启 Hub。每次都应自动恢复。
-5. 断网时以 `--no-wait` 继续产生到 1000 批，联网后再跑一次 `run --through 1000`，应补传完并以 `"records":0` 结束。
-6. 核对：`amai-hub doctor --json`（参数同第 2 步）的 `integrity_problems` 为空、采集数等于两台之和；两台的 `status` 都没有死信与缺口。
-7. 吊销：在 Hub 所在的 Mac 上 `amai-hub devices list`、`amai-hub devices revoke <另一台的标识>`（参数同第 2 步）。另一台的 `run` 应停止上传、
-   以 `HubAuthError.unauthenticated` 失败；Hub 所在 Mac 上的那个 Node 照常。
-8. 结束后停掉 Hub，删除 `~/amai-poc` 与 `~/amai-node`。
+```bash
+python3 eval/experiments/E23-remote-node/two_machines.py --ssh <主机> --address <那台的 Tailscale IP> --hub "$PWD/.build/poc/amai-hub" --probe "$PWD/.build/debug/amai-node-probe"
+python3 eval/experiments/E23-remote-node/two_machines.py …（同上） --soak-minutes 18
+```
+
+另一台只需要能用密钥 SSH 登录，不必装开发工具；脚本把程序拷到它主目录下的临时目录，结束后删除。核对的逻辑与 `run.py` 相同，
+不同的是进程真的在两台机器上，**断网是真的关掉 Hub 那台的 Wi-Fi 一分钟**（由它自己的脚本恢复）。
+
+39/39，246 秒（`results-two-machines.json`）；每台 1400 批，A 删除其中 200 批，核对其余 2600 批、3250 个窗口、1170 张图像。与单机不同或新增的部分：
+
+| 场景 | 结果 |
+|---|---|
+| 连接 | Hub 只监听指定的 Tailscale 地址；从 Hub 一侧看到 A 从另一台的地址直接连接；冒充的 Hub 被拒绝 |
+| Hub 那台的 Wi-Fi 断开一分钟 | A 有 63 秒连不上，积压到 235 条，恢复后自动补齐；与 Hub 同机的 B 没有一次失败 |
+| A 的进程停住 30 秒再继续 | 自动接着传完 |
+| Hub 三次 kill -9、离线补传、重放、删除、完整性 | 与单机相同，全部通过 |
+| 吊销远程的 A | 立即停止，剩下的 146 批留在它自己的发件箱里；B 照常传完；Hub 重启之后仍然如此 |
+| 连续上传 18 分钟（`results-soak.json`，7/7） | 两台各 1080 批，没有一次失败；令牌在第 12 分钟到期之前自动续期 |
+
+"响应丢失"需要在中间放代理，只在单机的 `run.py` 里测。
+
+**仍没有验证**：
+
+- 真的合盖睡眠与唤醒（用停住进程 30 秒代替，不等于睡眠）；换到另一个网络再换回；Hub 所在机器重启。这几项要有人在机器旁边操作。
+- macOS 的"本地网络"权限：这里的程序由终端与 SSH 启动，不能代表 App。两台的防火墙都没有参与（Hub 那台关着）。
+- 不经 Tailscale 的局域网地址、IPv6、经中继的慢速链路、明显的时钟偏差；超过 18 分钟的运行；Hub 从备份恢复之后与远程设备的衔接。
+
+手动补做时：用 `two_machines.py --keep` 同样的参数起 Hub，或按 `src/hub/README.md` 用 `amai-hub serve --listen <IP>:47800` 起一个隔离的 Hub，
+`amai-hub pair --roles sensor --json` 的输出交给另一台的 `amai-node-probe pair`，再用 `run --interval-ms 200` 持续上传，期间睡眠、换网络、重启，
+最后看 `run` 以 `"records":0` 结束、`amai-hub doctor --json` 的 `integrity_problems` 为空。

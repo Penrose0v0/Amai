@@ -1,0 +1,549 @@
+{
+  "passed": true,
+  "seconds": 245.8,
+  "batches_per_node": 1400,
+  "checks": [
+    {
+      "check": "冒充的 Hub（另一张证书）被拒绝，没有收到任何应用数据",
+      "ok": true,
+      "detail": "amai-node-probe: 对方不是配对时的那个 Hub（证书指纹不符）"
+    },
+    {
+      "check": "两个 Node 各自配对，设备身份不同",
+      "ok": true,
+      "detail": "{'A': 'dev-5a81cfef80fb4874', 'B': 'dev-881cff09203466d0'}"
+    },
+    {
+      "check": "用过的配对码不能再用",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "Hub 只登记了这两台设备，角色只有 sensor",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "设备私钥文件只有本人可读",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "Hub 只监听指定的那一个地址",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "两台上的测试进程都没有打开 Amai 的正式数据",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "Hub 看到 A 从这台机器的地址直接连接（没有经过代理）",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "并发上传全部到达",
+      "ok": true,
+      "detail": "2×200 批，3.3 秒"
+    },
+    {
+      "check": "Hub 那台的 Wi-Fi 断开一段时间：A 积压、恢复后自动补齐",
+      "ok": true,
+      "detail": "连不上 63.4 秒，最多积压 235 条，失败后重试 3 次"
+    },
+    {
+      "check": "与 Hub 同机的 B 在断网期间没有一次失败",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "A 的进程停住 30 秒再继续：自动接着传完",
+      "ok": true,
+      "detail": "停住时已送到 643 批"
+    },
+    {
+      "check": "Hub 在上传途中被 kill -9 三次，重启后两台设备用原来的身份续传",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "离线期间照常写进发件箱，Hub 没有新数据",
+      "ok": true,
+      "detail": "积压 {'A': 200, 'B': 200}"
+    },
+    {
+      "check": "产生数据途中 Node 被 kill -9，发件箱没有损坏",
+      "ok": true,
+      "detail": "3 次"
+    },
+    {
+      "check": "一台恢复、另一台仍离线：互不影响",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "晚恢复的一台补传全部积压",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "旧发件箱在原来的流上重放：判为重复，按水位清空，数据库逐行不变",
+      "ok": true,
+      "detail": "重发 10 条后清空"
+    },
+    {
+      "check": "旧发件箱在新的流上重放：每一条都按批次标识判为重复，数据库逐行不变",
+      "ok": true,
+      "detail": "200/200 条"
+    },
+    {
+      "check": "A 离线删除自己的一段时间：记为待执行，Hub 上还没有变化；B 照常上传",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "恢复之后先在 Hub 上删除再补传：A 这段时间一条不剩，其余补齐，上传没有停住",
+      "ok": true,
+      "detail": "删除 200 批，其中 100 批已在 Hub 上"
+    },
+    {
+      "check": "B 同一时间段的数据一条不少，也没有收到这条墓碑",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "删除之前的发件箱重放：被删的数据没有重新出现",
+      "ok": true,
+      "detail": "重复 100，被墓碑挡住 100"
+    },
+    {
+      "check": "Hub 的完整性检查没有问题",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "check": "Hub 正常退出",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "SQLite 完整性与外键",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "每一批、每个窗口恰好一份，设备、时间、标题、文字都对",
+      "ok": true,
+      "detail": "2600 批、3250 个窗口"
+    },
+    {
+      "check": "每张图像的字节与设备封装的一致",
+      "ok": true,
+      "detail": "1170 张"
+    },
+    {
+      "check": "被删批次独有的文字与图像文件都不在了",
+      "ok": true,
+      "detail": "79 张"
+    },
+    {
+      "check": "两台设备相同的文字只存一份",
+      "ok": true,
+      "detail": "(350, 350)"
+    },
+    {
+      "check": "A 的确认水位等于最后一个序号，发件箱空，没有死信与缺口（用户删除的除外）",
+      "ok": true,
+      "detail": "序号 1400"
+    },
+    {
+      "check": "B 的确认水位等于最后一个序号，发件箱空，没有死信与缺口",
+      "ok": true,
+      "detail": "序号 1400"
+    },
+    {
+      "check": "没有悬着的乱序区间；缺口只有 A 的用户删除",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "假凭据没有出现在发件箱、数据库与日志里",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "check": "Hub 日志没有屏幕内容",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "上传途中吊销 A：立即停止，没有送到的留在它自己的发件箱里",
+      "ok": true,
+      "detail": "已送到 54 批，剩 146 批；HubAuthError.unauthenticated"
+    },
+    {
+      "check": "B 不受影响，全部传完",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "Hub 重启之后 A 仍然被拒绝，它已上报的数据保留；B 重新登录并继续上传",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "同一台机器用新的配对码重新配对，得到新的身份",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "metrics": {
+    "clock_offset_seconds": {
+      "A": -0.001,
+      "B": -0.003
+    },
+    "phase_seconds": {
+      "配对与身份": 1.5,
+      "并发上传": 3.5,
+      "Wi-Fi 断开": 118.6,
+      "进程停住": 44.6,
+      "Hub 崩溃": 10.1,
+      "离线补传": 11.0,
+      "幂等": 20.3,
+      "删除": 19.1,
+      "数据完整性": 1.7,
+      "吊销": 14.1
+    },
+    "concurrent": {
+      "batches": 400,
+      "seconds": 3.34,
+      "nodes": {
+        "A": {
+          "blobs": 0,
+          "blobs_uploaded": 90,
+          "dead_letters": 0,
+          "dropped_by_tombstone": 0,
+          "duplicates": 0,
+          "failures": 0,
+          "gaps": 0,
+          "hub_erases": 0,
+          "last_failure": "",
+          "last_seq": 200,
+          "outbox_recovered": false,
+          "pending_erases": 0,
+          "records": 0,
+          "rejected": 0,
+          "requests": 24,
+          "retry_later": 7,
+          "stored": 200,
+          "stream_id": "mac-315612f5-36b9-4d8b-a5b5-58b2e28a003d"
+        },
+        "B": {
+          "blobs": 0,
+          "blobs_uploaded": 90,
+          "dead_letters": 0,
+          "dropped_by_tombstone": 0,
+          "duplicates": 0,
+          "failures": 0,
+          "gaps": 0,
+          "hub_erases": 0,
+          "last_failure": "",
+          "last_seq": 200,
+          "outbox_recovered": false,
+          "pending_erases": 0,
+          "records": 0,
+          "rejected": 0,
+          "requests": 139,
+          "retry_later": 0,
+          "stored": 200,
+          "stream_id": "mac-172a6e61-7fd7-47de-b4e3-9d2173140b03"
+        }
+      }
+    },
+    "wifi_outage": {
+      "unreachable_seconds": 63.4,
+      "max_backlog_A": 235,
+      "nodes": {
+        "A": {
+          "blobs": 0,
+          "blobs_uploaded": 180,
+          "dead_letters": 0,
+          "dropped_by_tombstone": 0,
+          "duplicates": 0,
+          "failures": 3,
+          "gaps": 0,
+          "hub_erases": 0,
+          "last_failure": "HubTransportError",
+          "last_seq": 600,
+          "outbox_recovered": false,
+          "pending_erases": 0,
+          "records": 0,
+          "rejected": 0,
+          "requests": 164,
+          "retry_later": 10,
+          "stored": 400,
+          "stream_id": "mac-315612f5-36b9-4d8b-a5b5-58b2e28a003d"
+        },
+        "B": {
+          "blobs": 0,
+          "blobs_uploaded": 180,
+          "dead_letters": 0,
+          "dropped_by_tombstone": 0,
+          "duplicates": 0,
+          "failures": 0,
+          "gaps": 0,
+          "hub_erases": 0,
+          "last_failure": "",
+          "last_seq": 600,
+          "outbox_recovered": false,
+          "pending_erases": 0,
+          "records": 0,
+          "rejected": 0,
+          "requests": 401,
+          "retry_later": 0,
+          "stored": 400,
+          "stream_id": "mac-172a6e61-7fd7-47de-b4e3-9d2173140b03"
+        }
+      }
+    },
+    "suspended": {
+      "A": {
+        "blobs": 0,
+        "blobs_uploaded": 90,
+        "dead_letters": 0,
+        "dropped_by_tombstone": 0,
+        "duplicates": 0,
+        "failures": 0,
+        "gaps": 0,
+        "hub_erases": 0,
+        "last_failure": "",
+        "last_seq": 800,
+        "outbox_recovered": false,
+        "pending_erases": 0,
+        "records": 0,
+        "rejected": 0,
+        "requests": 191,
+        "retry_later": 0,
+        "stored": 200,
+        "stream_id": "mac-315612f5-36b9-4d8b-a5b5-58b2e28a003d"
+      },
+      "B": {
+        "blobs": 0,
+        "blobs_uploaded": 90,
+        "dead_letters": 0,
+        "dropped_by_tombstone": 0,
+        "duplicates": 0,
+        "failures": 0,
+        "gaps": 0,
+        "hub_erases": 0,
+        "last_failure": "",
+        "last_seq": 800,
+        "outbox_recovered": false,
+        "pending_erases": 0,
+        "records": 0,
+        "rejected": 0,
+        "requests": 201,
+        "retry_later": 0,
+        "stored": 200,
+        "stream_id": "mac-172a6e61-7fd7-47de-b4e3-9d2173140b03"
+      }
+    },
+    "hub_crash": {
+      "A": {
+        "blobs": 0,
+        "blobs_uploaded": 90,
+        "dead_letters": 0,
+        "dropped_by_tombstone": 0,
+        "duplicates": 0,
+        "failures": 8,
+        "gaps": 0,
+        "hub_erases": 0,
+        "last_failure": "HubTransportError",
+        "last_seq": 1000,
+        "outbox_recovered": false,
+        "pending_erases": 0,
+        "records": 0,
+        "rejected": 0,
+        "requests": 108,
+        "retry_later": 3,
+        "stored": 200,
+        "stream_id": "mac-315612f5-36b9-4d8b-a5b5-58b2e28a003d"
+      },
+      "B": {
+        "blobs": 0,
+        "blobs_uploaded": 90,
+        "dead_letters": 0,
+        "dropped_by_tombstone": 0,
+        "duplicates": 0,
+        "failures": 11,
+        "gaps": 0,
+        "hub_erases": 0,
+        "last_failure": "HubTransportError",
+        "last_seq": 1000,
+        "outbox_recovered": false,
+        "pending_erases": 0,
+        "records": 0,
+        "rejected": 0,
+        "requests": 148,
+        "retry_later": 0,
+        "stored": 200,
+        "stream_id": "mac-172a6e61-7fd7-47de-b4e3-9d2173140b03"
+      }
+    },
+    "offline": {
+      "waiting": {
+        "A": 200,
+        "B": 200
+      },
+      "node_kills": 3,
+      "backfill_A": {
+        "blobs": 0,
+        "blobs_uploaded": 90,
+        "dead_letters": 0,
+        "dropped_by_tombstone": 0,
+        "duplicates": 0,
+        "failures": 0,
+        "gaps": 0,
+        "hub_erases": 0,
+        "last_failure": "",
+        "last_seq": 1200,
+        "outbox_recovered": false,
+        "pending_erases": 0,
+        "records": 0,
+        "rejected": 0,
+        "requests": 21,
+        "retry_later": 7,
+        "stored": 200,
+        "stream_id": "mac-315612f5-36b9-4d8b-a5b5-58b2e28a003d"
+      }
+    },
+    "replay": {
+      "same_stream": {
+        "blobs": 0,
+        "blobs_uploaded": 4,
+        "dead_letters": 0,
+        "dropped_by_tombstone": 0,
+        "duplicates": 10,
+        "failures": 0,
+        "gaps": 0,
+        "hub_erases": 0,
+        "last_failure": "",
+        "last_seq": 1200,
+        "outbox_recovered": false,
+        "pending_erases": 0,
+        "records": 0,
+        "rejected": 0,
+        "requests": 1,
+        "retry_later": 0,
+        "stored": 0,
+        "stream_id": "mac-315612f5-36b9-4d8b-a5b5-58b2e28a003d"
+      },
+      "new_stream": {
+        "blobs": 0,
+        "blobs_uploaded": 79,
+        "dead_letters": 0,
+        "dropped_by_tombstone": 0,
+        "duplicates": 200,
+        "failures": 0,
+        "gaps": 0,
+        "hub_erases": 0,
+        "last_failure": "",
+        "last_seq": 1200,
+        "outbox_recovered": false,
+        "pending_erases": 0,
+        "records": 0,
+        "rejected": 0,
+        "requests": 20,
+        "retry_later": 0,
+        "stored": 0,
+        "stream_id": "mac-replayed"
+      }
+    },
+    "erase": {
+      "after_offline": {
+        "blobs": 0,
+        "blobs_uploaded": 45,
+        "dead_letters": 0,
+        "dropped_by_tombstone": 0,
+        "duplicates": 0,
+        "failures": 0,
+        "gaps": 1,
+        "hub_erases": 1,
+        "last_failure": "",
+        "last_seq": 1400,
+        "outbox_recovered": false,
+        "pending_erases": 0,
+        "records": 0,
+        "rejected": 0,
+        "requests": 11,
+        "retry_later": 2,
+        "stored": 101,
+        "stream_id": "mac-315612f5-36b9-4d8b-a5b5-58b2e28a003d"
+      },
+      "replay_of_erased": {
+        "blobs": 0,
+        "blobs_uploaded": 83,
+        "dead_letters": 0,
+        "dropped_by_tombstone": 100,
+        "duplicates": 100,
+        "failures": 0,
+        "gaps": 0,
+        "hub_erases": 0,
+        "last_failure": "",
+        "last_seq": 1200,
+        "outbox_recovered": false,
+        "pending_erases": 0,
+        "records": 0,
+        "rejected": 0,
+        "requests": 20,
+        "retry_later": 0,
+        "stored": 0,
+        "stream_id": "mac-replayed-after-erase"
+      }
+    },
+    "revoke": {
+      "A": {
+        "blobs": 62,
+        "blobs_uploaded": 24,
+        "dead_letters": 0,
+        "dropped_by_tombstone": 0,
+        "duplicates": 0,
+        "failures": 13,
+        "gaps": 1,
+        "hub_erases": 0,
+        "last_failure": "HubAuthError.unauthenticated",
+        "last_seq": 1600,
+        "outbox_recovered": false,
+        "pending_erases": 0,
+        "records": 146,
+        "rejected": 0,
+        "requests": 50,
+        "retry_later": 0,
+        "stored": 54,
+        "stream_id": "mac-315612f5-36b9-4d8b-a5b5-58b2e28a003d"
+      },
+      "B": {
+        "blobs": 0,
+        "blobs_uploaded": 90,
+        "dead_letters": 0,
+        "dropped_by_tombstone": 0,
+        "duplicates": 0,
+        "failures": 0,
+        "gaps": 0,
+        "hub_erases": 0,
+        "last_failure": "",
+        "last_seq": 1600,
+        "outbox_recovered": false,
+        "pending_erases": 0,
+        "records": 0,
+        "rejected": 0,
+        "requests": 201,
+        "retry_later": 0,
+        "stored": 200,
+        "stream_id": "mac-172a6e61-7fd7-47de-b4e3-9d2173140b03"
+      }
+    }
+  }
+}
