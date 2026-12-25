@@ -8,7 +8,7 @@
 
 **项目结构重构**（2026-12-20 起，分支 `refactor/project-structure`，ADR-0022 / 0023）：Host / Client 改称 Hub / Node、仓库整理为 `src/{hub,node,agent,proto}`、移除内置的本地推理、删除被 Go Hub 取代的 Swift 后端。阶段 0–5 已完成，阶段 6（文档、ADR、发布说明、部署脚本的修正）已完成，随 v0.4.0 发布。见下面的「项目结构重构」与 [project-structure-plan.md](project-structure-plan.md)。
 
-**Host–Client 架构重构**（2026-12-15 起）：迁移到 1 Hub + N Nodes（当时称 Host / Client），Hub 用 Go（ADR-0019 / 0020 / 0021）。阶段 0–5 已在分支 `refactor/host-client` 上完成（2026-12-16）。2026-12-19 起日常实例运行这个分支的 `c486d87`（Hub 模式，[switch-to-host.md](switch-to-host.md)）；2026-12-21 用户决定不再等这一版的观察期，下一步是部署 `refactor/project-structure` 的构建并重新开始观察期（尚未部署）。随 v0.4.0 合并 `main` 并发布（2026-12-25）。见下面的「Host–Client 架构重构」、[host-client-architecture.md](host-client-architecture.md) 与[验收报告](audits/2026-12-16-host-client-acceptance.md)。
+**Host–Client 架构重构**（2026-12-15 起）：迁移到 1 Hub + N Nodes（当时称 Host / Client），Hub 用 Go（ADR-0019 / 0020 / 0021）。阶段 0–5 已在分支 `refactor/host-client` 上完成（2026-12-16）。2026-12-19 起日常实例运行这个分支的 `c486d87`（Hub 模式，[switch-to-host.md](switch-to-host.md)）；2026-12-21 用户决定不再等这一版的观察期，换成 `refactor/project-structure` 的构建。随 v0.4.0 合并 `main` 并发布（2026-12-25）。见下面的「Host–Client 架构重构」、[host-client-architecture.md](host-client-architecture.md) 与[验收报告](audits/2026-12-16-host-client-acceptance.md)。
 
 **v0.3.0**（2026-12-06 起准备，2026-12-08 发布，tag `v0.3.0` = `2cf4b83`）：把 2026-11 重构出来的新架构作为唯一的运行路径发布，并让 v0.2.1 的用户在应用内完成数据迁移（ADR-0017）。已完成与未完成的事项见下面的「v0.3.0 发布准备」。工作在分支 `release/0.3.0`。
 
