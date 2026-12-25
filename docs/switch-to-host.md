@@ -5,6 +5,8 @@
 > `refactor/project-structure` 的 `a95c55b`（§3「升级」，备份 `Amai-backups/pre-upgrade-20261221-132358`，原包在其中的
 > `replaced-Amai.app`），观察期从 13:28 重新开始，之前的样本另存为 `samples-c486d87.jsonl`。观察任务在 2026-12-19 至 12-21
 > 之间每次都没有运行成功（§4），c486d87 那段只有 12-21 修复之后的样本。
+> 2026-12-25 11:52 升级为 v0.4.0（`d32c194`，备份 `Amai-backups/pre-upgrade-20261225-115315`）。这次有新的数据库迁移 `0006`，回滚要连同数据库一起
+> 恢复（§3「升级」）。用户决定不再延长观察期。
 > （2026-12-17 的状态：隔离已实现，切换用的脚本已写好并用合成数据自测，日常实例当时没有切换。）
 >
 > 项目结构重构（project-structure-plan.md）之后，Host / Client 改称 Hub / Node，二进制 `amai-host` 改为 `amai-hub`，环境变量
@@ -113,7 +115,7 @@ host-client-architecture.md §8.7、§8.8）。在此之前，从仓库打包的
 ### 升级（`/Applications/Amai.app` 已是 Hub 模式）
 
 把已切换的日常实例换成更新的安装包，数据库不动：新包的 Hub 直接打开已接管的库（不重新接管），回滚只要换回原来的包。
-前提是两个版本之间**没有新的数据库迁移**（`src/hub/internal/store/migrations/`）；有的话回滚要另行设计。`c486d87` → `refactor/project-structure` 没有。
+前提是两个版本之间**没有新的数据库迁移**（`src/hub/internal/store/migrations/`）。`c486d87` → `a95c55b` 没有；`a95c55b` → v0.4.0 有（`0006`），见下面「有新迁移时的回滚」。
 
 | 步骤 | 命令 | 说明 |
 |---|---|---|
@@ -132,6 +134,11 @@ host-client-architecture.md §8.7、§8.8）。在此之前，从仓库打包的
   现在显式写 `0<&0`。
 - 日常实例的升级（2026-12-21，`c486d87` → `a95c55b`）：`upgrade` 约 1 分钟（App 已退出，备份 15G 逻辑大小、APFS 克隆），`launch`
   不重新接管，`verify` 全部通过（感知次数 156071 → 156075，完整性问题 0，钥匙串条目不变，`amai-mcp` 返回 6 个工具）。
+- 日常实例的升级（2026-12-25，`a95c55b` → v0.4.0 `d32c194`）：`upgrade` 约 2.5 分钟，`launch` 59 秒后就绪（含迁移 `0006`，384.7 万个内容块），
+  `verify` 全部通过。结果见[验收记录 §8](audits/2026-12-24-closeout-acceptance.md)。
+- **有新迁移时的回滚**（没有在日常实例上执行过）：旧的 Hub 拒绝打开带未知迁移的库，只换回旧包不够，而且会丢掉升级之后记录的内容。
+  退出 App → `switch-daily.sh upgrade-rollback --no-launch` 换回旧包 → 把 `Amai/store` 移到别处保留 → 用备份里的 `support/store` 复制回 `Amai/store` → 启动。
+  `upgrade-preflight` 不检查有没有新迁移，升级前要自己确认。
 - 合成数据上的演练（2026-12-21）：`c486d87` 的 `amai-host` 接管冻结的 v0.3 库（助手设为本机模型、`host.toml` 里有推理服务的配置）→
   新的 `amai-hub` 打开它（推理服务的配置记一条"已忽略"、记忆模型保持 Claude Code、助手读作未配置、向量未配置、完整性检查通过）→
   再用旧的 `amai-host` 打开（照常服务、数量一致、完整性检查通过）。

@@ -358,7 +358,7 @@ Precision@1 同，Recall@1 32.0% → 29.9%），K≥3 全部持平。这条检�
 - 现行文档按实现更新：README（三种语言；当前发布版本仍是 v0.3.0，与下一个版本不同之处单独标出）、product、memory、mcp、qa-eval、
   architecture（模块表、接管、模型接入、§11.6 持久化名称对照表）、benchmark、release、roadmap、`src/hub`、`src/proto`、`eval/benchmark`
   的 README。`host-client-architecture.md` 开头加一段说明它是旧名称下的记录。cask 模板不再说"zap 之后重装会再导入""会迁移 0.2.x"。
-- 发布说明草稿 `docs/releases/unreleased.md`（版本号未定；发布时改名为 `vX.Y.Z.md`，补上验证范围）。
+- 发布说明草稿 `docs/releases/unreleased.md`（2026-12-25 随 v0.4.0 改名为 [`v0.4.0.md`](releases/v0.4.0.md)）。
 - 与计划不同的一处：§5 写的"Unix socket 是本机"没有实现，OpenAI 兼容的客户端只接受 HTTP 地址，本机判定是 `localhost` 与回环地址。
   ADR-0023 按实现写。
 

@@ -47,6 +47,9 @@ brew uninstall --cask amai                  # 卸载（数据保留；--zap 会�
    - 依次执行 `AMAI_VARIANT=official bundle.sh release`（Swift 构建、`build-hub.sh` 构建 `amai-hub`、`amai-mcp`、界面翻译、SwiftPM 资源 bundle、Swift 运行库、逐个签名）→ `verify-bundle.sh` → `ditto` 打包。构建需要 `go`。
    - 产出 `dist/Amai-X.Y.Z.zip`、`dist/amai.rb`、`dist/RELEASE_NOTES-X.Y.Z.md`（`dist/` 不提交）。发布说明取自 `docs/releases/vX.Y.Z.md`（有的话；v0.3.0 有），否则列出提交记录。
 
+   要发布已经在日常实例上验证过的包时，不重新构建：`scripts/switch/build-official.sh` 与 `release.sh` 的构建和检查相同，把它输出的 zip 复制为 `dist/Amai-X.Y.Z.zip`，
+   按它的 SHA-256 生成 cask（v0.4.0 准备这样发布）。前提是 tag 与构建的提交之间只有文档改动（`git diff <构建的提交>..<tag> -- src scripts` 为空）。
+
 3. 按脚本最后打印的命令发布：推送 tag → `gh release create` 上传 zip → 把 `dist/amai.rb` 复制到 tap 仓库的 `Casks/amai.rb` 并推送。
 
 ## App 里的程序（阶段 5 起）
