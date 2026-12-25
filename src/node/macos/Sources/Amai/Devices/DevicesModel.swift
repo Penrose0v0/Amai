@@ -5,6 +5,7 @@ import AmaiHubIngest
 import AppKit
 import Foundation
 import Observation
+import SystemConfiguration
 
 /// 设置的「设备」页与配对确认窗口的状态（ADR-0026、ADR-0027）。
 ///
@@ -514,8 +515,8 @@ enum LocalAddresses {
                 if !text.hasPrefix("169.254."), !out.contains(text) { out.append(text) }
             }
         }
-        let name = ProcessInfo.processInfo.hostName
-        if name.hasSuffix(".local") { out.append(name) }
+        // 不用 ProcessInfo.hostName：它反查每个地址的 DNS，查不到时在主线程上等半分钟以上。
+        if let name = SCDynamicStoreCopyLocalHostName(nil) as String?, !name.isEmpty { out.append("\(name).local") }
         return out
     }
 }
