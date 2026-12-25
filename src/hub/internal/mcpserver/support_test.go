@@ -114,7 +114,7 @@ func newFixture(t *testing.T, s *store.Store, opts fixtureOptions) *fixture {
 
 func (f *fixture) issue(client string) string {
 	f.t.Helper()
-	token, _, err := f.store.IssueMCPToken(ctxBg, client, base)
+	token, _, err := f.store.IssueMCPToken(ctxBg, client, "", base)
 	if err != nil {
 		f.t.Fatal(err)
 	}

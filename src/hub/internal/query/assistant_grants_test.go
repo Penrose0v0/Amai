@@ -72,3 +72,41 @@ func TestE2E_SyncAssistantGrants(t *testing.T) {
 		expectCode(t, err, connect.CodePermissionDenied)
 	}
 }
+
+// 初始值只在从来没有设定过时写入：不覆盖用户改过的授权，全部撤销之后也不会被重新放宽（ADR-0026）。
+func TestE2E_AssistantGrantsInitialValueNeverOverridesTheHub(t *testing.T) {
+	h := newHarness(t)
+	ctx := context.Background()
+	c := h.owner()
+	level := func(scope string) amaiv1.PrivacyLevel {
+		for _, g := range must(c.privacy.ListGrants(ctx, req(&amaiv1.ListGrantsRequest{}))).GetGrants() {
+			if g.GetPrincipal() == "assistant" && g.GetScope() == scope {
+				return g.GetMaxLevel()
+			}
+		}
+		return amaiv1.PrivacyLevel_PRIVACY_LEVEL_UNSPECIFIED
+	}
+	sync := func(onlyIfUnset bool, ceilings ...*amaiv1.AssistantGrantCeiling) bool {
+		return must(c.privacy.SyncAssistantGrants(ctx, req(&amaiv1.SyncAssistantGrantsRequest{
+			Ceilings: ceilings, OnlyIfUnset: onlyIfUnset,
+		}))).GetApplied()
+	}
+	work := func(l amaiv1.PrivacyLevel) *amaiv1.AssistantGrantCeiling {
+		return &amaiv1.AssistantGrantCeiling{Scope: "memory:work", MaxLevel: l}
+	}
+
+	if !sync(true, work(pL1)) || level("memory:work") != pL1 {
+		t.Fatal("the first initial value was not written")
+	}
+	if sync(true, work(pL2)) || level("memory:work") != pL1 {
+		t.Fatal("a second initial value replaced the grants")
+	}
+	if !sync(false, work(pL0)) || level("memory:work") != pL0 {
+		t.Fatal("the user's change was not written")
+	}
+	// 用户撤销了全部授权：初始值不能再放宽。
+	sync(false)
+	if sync(true, work(pL2)) || level("memory:work") != amaiv1.PrivacyLevel_PRIVACY_LEVEL_UNSPECIFIED {
+		t.Fatal("an initial value came back after the user revoked everything")
+	}
+}

@@ -411,6 +411,10 @@ public nonisolated struct Amai_V1_SyncAssistantGrantsRequest: Sendable {
   /// 空表示撤销助手的全部授权。同一范围出现两次时 INVALID_ARGUMENT。
   public var ceilings: [Amai_V1_AssistantGrantCeiling] = []
 
+  /// 只在 Hub 上从来没有设定过助手授权时写入（初始值）。授权以 Hub 为准（ADR-0026）：Hub 本机的 App 启动时带这一项给出
+  /// 初始值，不覆盖别的设备改过的、或用户已经全部撤销的授权；用户修改授权时不带。
+  public var onlyIfUnset: Bool = false
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -420,6 +424,9 @@ public nonisolated struct Amai_V1_SyncAssistantGrantsResponse: Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
   // methods supported on all messages.
+
+  /// 是否写入了。只有 only_if_unset 的请求会得到 false：已经设定过，授权保持 Hub 上的样子。
+  public var applied: Bool = false
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -1111,7 +1118,7 @@ nonisolated extension Amai_V1_AssistantGrantCeiling: SwiftProtobuf.Message, Swif
 
 nonisolated extension Amai_V1_SyncAssistantGrantsRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".SyncAssistantGrantsRequest"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}ceilings\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}ceilings\0\u{3}only_if_unset\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -1120,6 +1127,7 @@ nonisolated extension Amai_V1_SyncAssistantGrantsRequest: SwiftProtobuf.Message,
       // enabled. https://github.com/apple/swift-protobuf/issues/1034
       switch fieldNumber {
       case 1: try { try decoder.decodeRepeatedMessageField(value: &self.ceilings) }()
+      case 2: try { try decoder.decodeSingularBoolField(value: &self.onlyIfUnset) }()
       default: break
       }
     }
@@ -1129,11 +1137,15 @@ nonisolated extension Amai_V1_SyncAssistantGrantsRequest: SwiftProtobuf.Message,
     if !self.ceilings.isEmpty {
       try visitor.visitRepeatedMessageField(value: self.ceilings, fieldNumber: 1)
     }
+    if self.onlyIfUnset != false {
+      try visitor.visitSingularBoolField(value: self.onlyIfUnset, fieldNumber: 2)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: Amai_V1_SyncAssistantGrantsRequest, rhs: Amai_V1_SyncAssistantGrantsRequest) -> Bool {
     if lhs.ceilings != rhs.ceilings {return false}
+    if lhs.onlyIfUnset != rhs.onlyIfUnset {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -1141,18 +1153,29 @@ nonisolated extension Amai_V1_SyncAssistantGrantsRequest: SwiftProtobuf.Message,
 
 nonisolated extension Amai_V1_SyncAssistantGrantsResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".SyncAssistantGrantsResponse"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap()
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}applied\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
-    // Load everything into unknown fields
-    while try decoder.nextFieldNumber() != nil {}
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularBoolField(value: &self.applied) }()
+      default: break
+      }
+    }
   }
 
   public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if self.applied != false {
+      try visitor.visitSingularBoolField(value: self.applied, fieldNumber: 1)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: Amai_V1_SyncAssistantGrantsResponse, rhs: Amai_V1_SyncAssistantGrantsResponse) -> Bool {
+    if lhs.applied != rhs.applied {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

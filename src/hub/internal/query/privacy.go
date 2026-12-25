@@ -182,8 +182,15 @@ func (s privacyService) SyncAssistantGrants(
 		}
 		ceilings[scope] = level
 	}
-	if err := s.store.SyncAssistantGrants(ctx, domain.NewAssistantAccess(ceilings), s.now()); err != nil {
+	access, applied := domain.NewAssistantAccess(ceilings), true
+	var err error
+	if req.Msg.GetOnlyIfUnset() {
+		applied, err = s.store.InitAssistantGrants(ctx, access, s.now())
+	} else {
+		err = s.store.SyncAssistantGrants(ctx, access, s.now())
+	}
+	if err != nil {
 		return nil, s.fail("SyncAssistantGrants", err)
 	}
-	return connectResponse(&amaiv1.SyncAssistantGrantsResponse{}), nil
+	return connectResponse(&amaiv1.SyncAssistantGrantsResponse{Applied: applied}), nil
 }

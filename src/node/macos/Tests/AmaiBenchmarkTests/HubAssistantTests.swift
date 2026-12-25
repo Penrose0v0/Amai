@@ -212,6 +212,10 @@ struct HubAssistantTests {
         // ChatGPT：在 Hub 上没有登录。
         #expect(try await readPath.chatGPTAccount().signedIn == false)
 
+        // 初始值只写一次；之后以 Hub 为准，读回来的就是 Hub 上的授权。
+        #expect(try await readPath.initializeAssistantGrants(AssistantAccess([.memory("goals"): .personal])))
+        #expect(try await !readPath.initializeAssistantGrants(.default))
+        #expect(try await readPath.assistantAccess() == AssistantAccess([.memory("goals"): .personal]))
         // 助手的授权整体同步到 Hub 的授权表；空的授权撤销全部。
         try await readPath.syncAssistantGrants(AssistantAccess([.memory("work"): .personal, .activity: .shareable]))
         var grants = try await readPath.grants().filter { $0.principal == "assistant" }
@@ -222,6 +226,8 @@ struct HubAssistantTests {
         #expect(grants.map(\.scope) == ["observation"] && grants.first?.sensitiveConfirmed == true)
         try await readPath.syncAssistantGrants(AssistantAccess())
         #expect(try await readPath.grants().filter { $0.principal == "assistant" }.isEmpty)
+        #expect(try await !readPath.initializeAssistantGrants(.default))
+        #expect(try await readPath.assistantAccess() == AssistantAccess())
 
         // 画面的保留方式从 Hub 读（界面接口是异步的）。
         let retention = try await readPath.retention()

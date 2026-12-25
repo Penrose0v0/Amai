@@ -33,6 +33,9 @@ var changesSettingsSQL string
 //go:embed migrations/0007_device_tombstones.sql
 var deviceTombstonesSQL string
 
+//go:embed migrations/0008_mcp_token_device.sql
+var mcpTokenDeviceSQL string
+
 // grdbMigrationNames 是 Swift 时代的迁移名（AmaiDatabase.migrationNames）。接管的条件是台账里恰好是这七条。
 var grdbMigrationNames = []string{
 	"v1-observations", "v2-derived", "v3-images", "v4-classification-cache", "v5-run-diagnostics", "v6-people", "v7-p6-recheck-l0",
@@ -72,6 +75,7 @@ var migrations = []migration{
 	{version: 5, name: "changes-settings", apply: schemaOnly(applyChangesSettings)},
 	{version: 6, name: "same-information-levels", rewrites: true, apply: applySameInformationLevels},
 	{version: 7, name: "device-tombstones", apply: schemaOnly(applyDeviceTombstones)},
+	{version: 8, name: "mcp-token-device", apply: schemaOnly(applyMCPTokenDevice)},
 }
 
 // migrate 在一个事务里完成接管与全部待执行的迁移：失败时数据库与打开之前完全相同。

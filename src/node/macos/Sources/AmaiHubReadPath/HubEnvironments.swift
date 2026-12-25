@@ -117,10 +117,11 @@ extension PrivacySettingsEnvironment {
         var env = PrivacySettingsEnvironment(
             grants: { try await hub.grants() },
             setGrant: { principal, scope, level, sensitiveConfirmed, allowsImages in
-                try await hub.setGrant(principal: principal, scope: scope, level: level, sensitiveConfirmed: sensitiveConfirmed, allowsImages: allowsImages)
+                // 先有令牌再写授权：令牌本身不带任何权限；反过来的话，中途失败会留下没有令牌的授权，别的设备会以为它属于自己。
                 if let mcpTokens, let name = HubMCPTokens.clientName(of: principal) {
                     try await mcpTokens.ensureToken(for: name)
                 }
+                try await hub.setGrant(principal: principal, scope: scope, level: level, sensitiveConfirmed: sensitiveConfirmed, allowsImages: allowsImages)
             },
             removeGrant: { principal, scope in
                 try await hub.removeGrant(principal: principal, scope: scope)

@@ -185,3 +185,35 @@ func TestRestore_KeepsDevicesRevokedAfterTheBackup(t *testing.T) {
 		t.Fatalf("the other device: %v", err)
 	}
 }
+
+// 令牌记在提出请求的设备名下（经 TLS）；经本机 socket 的都算 Hub 所在的机器，包括同机 App 自己的设备密钥。
+// 吊销那台设备不影响它的 Agent 的令牌（ADR-0026：不连带吊销）。
+func TestMCPTokens_BelongToTheDeviceThatAsked(t *testing.T) {
+	th := startHub(t, nil)
+	laptop, laptopToken := th.pairDevice(auth.RoleSensor, auth.RoleOwner)
+	issue := func(on apptest.Endpoint, bearer string) IssuedMCPToken {
+		t.Helper()
+		status, data, err := on.Do(http.MethodPost, "/v1/admin/mcp-tokens", bearer, "application/json", []byte(`{"client":"claude-code"}`))
+		if err != nil || status != http.StatusOK {
+			t.Fatalf("issue: HTTP %d %v", status, err)
+		}
+		var out IssuedMCPToken
+		if err := json.Unmarshal(data, &out); err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	remote := issue(th.remote, laptopToken)
+	if remote.DeviceID != laptop.ID || remote.Fingerprint == "" {
+		t.Fatalf("remote token = %+v", remote.MCPTokenView)
+	}
+	for name, bearer := range map[string]string{"local token": th.localToken, "device key on the socket": laptopToken} {
+		if token := issue(th.local, bearer); token.DeviceID != "" {
+			t.Fatalf("%s: recorded device %q", name, token.DeviceID)
+		}
+	}
+	th.revoke(laptop.ID)
+	if _, ok, err := th.hub.Store.MCPTokenClient(ctxBg, remote.Token); err != nil || !ok {
+		t.Fatalf("revoking the device revoked its agent: %v %v", ok, err)
+	}
+}

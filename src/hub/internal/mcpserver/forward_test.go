@@ -195,7 +195,7 @@ func TestForward_OverUnixSocket(t *testing.T) {
 	go func() { done <- server.Serve(ctx, listener) }()
 	t.Cleanup(func() { cancel(); <-done })
 
-	token, _, err := s.IssueMCPToken(ctxBg, desktop, base)
+	token, _, err := s.IssueMCPToken(ctxBg, desktop, "", base)
 	noError(t, err)
 	judge(t, s, domain.TopicsOf("goals"))
 	for _, scope := range []domain.AccessScope{domain.ScopeObservation, domain.ScopeMemory("goals")} {

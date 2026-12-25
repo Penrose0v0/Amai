@@ -1,7 +1,7 @@
 import AmaiBenchmark
 import enum AmaiCore.AccessPrincipal
 import enum AmaiCore.AccessScope
-import AmaiHubReadPath
+@testable import AmaiHubReadPath
 import AmaiMemoryUI
 import Foundation
 import Testing
@@ -237,6 +237,51 @@ struct HubMCPForwardingTests {
         try await tokens.ensureTokens(forGrants: readPath.grants())
         #expect(try String(contentsOf: file, encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines) == token)
         #expect(try await tokens.records().filter { !$0.revoked }.count == 1)
+    }
+
+    /// 同一个 Hub 由几台设备上的 App 管理：每台设备只补签、替换自己名下的令牌（ADR-0026）。
+    @Test("a device keeps, replaces or leaves MCP tokens according to the device they were issued to")
+    func tokenPlanAcrossDevices() {
+        typealias Record = HubMCPTokens.Record
+        let here = Record(id: "1", client: "a", fingerprint: "f1")
+        let laptop = Record(id: "2", client: "a", deviceId: "laptop", fingerprint: "f2")
+        func plan(_ records: [Record], file: String? = nil, device: String? = nil, requested: Bool = false) -> HubMCPTokens.Plan {
+            HubMCPTokens.plan(for: "a", records: records, fileFingerprint: file, deviceId: device, requested: requested)
+        }
+        // 手里的令牌还有效：不动（重新配对之后设备 ID 变了也一样）。
+        #expect(plan([here, laptop], file: "f1") == .keep)
+        #expect(plan([here, laptop], file: "f2", device: "laptop-again") == .keep)
+        // 这个 Agent 在别的设备上：例行补签与用户授权都不动它。
+        #expect(plan([laptop]) == .leaveToOtherDevice)
+        #expect(plan([here], device: "laptop", requested: true) == .leaveToOtherDevice)
+        // 自己的令牌丢了、文件里的已经失效：只替换自己名下的。
+        #expect(plan([here, laptop]) == .issue(replacing: ["1"]))
+        #expect(plan([here, laptop], file: "gone", device: "laptop") == .issue(replacing: ["2"]))
+        // 哪里都没有：Hub 所在的机器补签（接管过来的授权）；别的设备只在用户授权时签发。
+        #expect(plan([]) == .issue(replacing: []))
+        #expect(plan([], device: "laptop") == .leaveToOtherDevice)
+        #expect(plan([], device: "laptop", requested: true) == .issue(replacing: []))
+        var revoked = here
+        revoked.revoked = true
+        #expect(plan([revoked], file: "f1") == .issue(replacing: []))
+    }
+
+    /// 令牌文件丢失或不再有效：补签一个，只吊销这台设备名下原来的。
+    @Test("a lost or stale token file is replaced")
+    func replacesALostToken() async throws {
+        let hub = try await AdoptedHub(copying: nil)
+        defer { hub.stop() }
+        let tokens = HubMCPTokens(client: hub.readPath().client, hubDataDirectory: hub.dataDirectory)
+        try await tokens.ensureToken(for: "lost")
+        let file = tokens.file(for: "lost")
+        let first = try String(contentsOf: file, encoding: .utf8)
+        #expect(try await tokens.records().map(\.fingerprint) == [tokens.fileFingerprint(for: "lost")])
+        try "amai_mcp_stale\n".write(to: file, atomically: true, encoding: .utf8)
+        try await tokens.ensureToken(for: "lost")
+        #expect(try String(contentsOf: file, encoding: .utf8) != first)
+        let records = try await tokens.records()
+        #expect(records.map(\.revoked) == [true, false])
+        #expect(records.last?.fingerprint == tokens.fileFingerprint(for: "lost"))
     }
 
     /// 开关打开时，隐私设置页里给 MCP 客户端加授权、撤销授权的操作经 Hub 签发与吊销令牌，令牌写在 amai-mcp 约定的位置。

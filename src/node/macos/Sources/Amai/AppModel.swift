@@ -50,6 +50,8 @@ final class AppModel {
     private(set) var hubModelSettings: HubModelSettings? {
         didSet { if let stores = hubModelSettings?.storesImages { hubImagePolicy.update(stores) } }
     }
+    /// 助手现在的访问授权：Hub 授权表的镜像，与 `hubModelSettings` 一起更新（ADR-0026：以 Hub 为准，别的设备上的 App 也可以改）。
+    private(set) var assistantAccess: AssistantAccess?
     /// "保存画面"的开关（以 Hub 为准；Hub 不可达时沿用最近一次已知的值，从未连上过时不保存）。
     @ObservationIgnored let hubImagePolicy: HubImagePolicy
     /// Hub 上已保存的 API Key 的掩码。
@@ -71,14 +73,15 @@ final class AppModel {
     /// 内置助手（对话面板、全局快捷键）。预览模式与初始化失败时为 nil。
     private(set) var assistant: AssistantController?
     /// 当前的助手配置。修改通过 `applyAssistant` 进行。
-    /// 助手模型、云端确认与用户输入的检测开关以 Hub 为准（Hub 设置的镜像；连不上 Hub 时按"没有选模型"），
-    /// 访问授权与快捷键在这台设备的配置里（授权同步到 Hub）。
+    /// 助手模型、云端确认、用户输入的检测开关与访问授权以 Hub 为准（Hub 设置的镜像；连不上 Hub 时按"没有选模型"），
+    /// 快捷键在这台设备的配置里。
     var assistantConfiguration: AssistantConfiguration {
         var merged = configuration.assistant
         let hub = hubModelSettings?.assistant
         merged.agent = hub?.model.map { AssistantModelChoice(source: $0) }
         merged.cloudAcknowledged = hub?.cloudAcknowledged ?? false
         merged.screenUserInput = hub?.screenUserInput ?? AssistantConfiguration.default.screenUserInput
+        if let assistantAccess { merged.memoryAccess = assistantAccess }
         return merged
     }
     /// 新版本提示与 Homebrew 升级。
@@ -306,7 +309,7 @@ final class AppModel {
                 steps: [
                     .init(name: Self.hubSecretsStep) { [weak self] in try await self?.importKeychainSecretsIntoHub() },
                     .init(name: Self.hubSettingsStep) { [weak self] in try await self?.loadHubSettingsMirror() },
-                    .init(name: Self.hubGrantsStep) { [weak self] in try await self?.pushAssistantGrantsToHub() },
+                    .init(name: Self.hubGrantsStep) { [weak self] in try await self?.initializeAssistantGrants() },
                     .init(name: Self.hubMCPTokensStep) { [weak self] in try await self?.ensureMCPTokens() },
                 ],
                 report: { step, attempt, error, retryIn in
@@ -785,13 +788,14 @@ final class AppModel {
 
     // MARK: - Assistant
 
-    /// 保存助手设置：助手模型、云端确认、用户输入的检测开关写到 Hub（界面先显示新的设置，写入失败时恢复原来的并在菜单里提示）；
-    /// 访问授权与快捷键保存在这台设备的配置文件里，授权同步到 Hub。返回错误说明（成功为 nil）。
+    /// 保存助手设置：助手模型、云端确认、用户输入的检测开关与访问授权写到 Hub（界面先显示新的设置，写入失败时恢复原来的
+    /// 并在菜单里提示）；快捷键保存在这台设备的配置文件里。返回错误说明（成功为 nil）。
     func applyAssistant(_ new: AssistantConfiguration) -> String? {
         guard let paths, !isMemoryPreview else { return String(localized: "预览模式不能修改设置") }
-        guard let hubReadPath, let current = hubModelSettings else { return String(localized: "连不上 Amai Hub。") }
+        guard let hubReadPath, let current = hubModelSettings, let currentAccess = assistantAccess else {
+            return String(localized: "连不上 Amai Hub。")
+        }
         var updated = configuration
-        updated.assistant.memoryAccess = new.memoryAccess
         updated.assistant.chatHotKey = new.chatHotKey
         if updated != configuration {
             do {
@@ -817,22 +821,29 @@ final class AppModel {
                 }
             }
         }
+        // 只在用户改动时写：别的设备上的 App 也管理同一份授权，不能用这台设备上记着的值盖掉它。
+        if new.memoryAccess != currentAccess {
+            assistantAccess = new.memoryAccess
+            Task {
+                do {
+                    try await hubReadPath.syncAssistantGrants(new.memoryAccess)
+                    self.hubSettingsError = nil
+                } catch {
+                    self.assistantAccess = currentAccess
+                    self.hubSettingsError = String(localized: "保存配置失败：\(String(describing: error))")
+                }
+            }
+        }
         assistant?.apply(assistantConfiguration)
-        Task { await self.syncAssistantAccess() }
         return nil
     }
 
-    /// 让 Hub 授权表里助手（主体 `assistant`）的授权与设置一致（启动时、保存助手设置之后）。交给 `HubReadySync`：
-    /// 失败退避重试；Hub 不在时等下一次就绪，那时会做。同步失败时授权表保持原样，助手读不到的内容不会因此变多。
-    func syncAssistantAccess() async {
-        guard !isMemoryPreview else { return }
-        await hubReadySync?.rerun(Self.hubGrantsStep)
-    }
-
-    /// 授权整体同步到 Hub 的授权表（一个事务，幂等）。失败时抛出，由 `HubReadySync` 重试。
-    private func pushAssistantGrantsToHub() async throws {
+    /// Hub 上从来没有设定过助手授权时（新安装、从旧版接管），给出这台设备配置里的初始值；然后读回 Hub 上的授权。
+    /// 设定过之后以 Hub 为准，这里不再写。失败时抛出，由 `HubReadySync` 重试。
+    private func initializeAssistantGrants() async throws {
         guard let hubReadPath, !isMemoryPreview else { return }
-        try await hubReadPath.syncAssistantGrants(configuration.assistant.memoryAccess)
+        try await hubReadPath.initializeAssistantGrants(configuration.assistant.memoryAccess)
+        assistantAccess = try await hubReadPath.assistantAccess()
     }
 
     /// 有授权的 MCP 客户端都有令牌（`HubMCPTokens.ensureTokens`）：从 v0.3.x 接管过来的授权没有令牌。失败时由 `HubReadySync` 重试。
@@ -1122,6 +1133,7 @@ final class AppModel {
         guard let hubReadPath else { return }
         var failure: (any Error)?
         do { hubModelSettings = try await hubReadPath.modelSettings() } catch { failure = error }
+        if let access = try? await hubReadPath.assistantAccess() { assistantAccess = access }
         if let secrets = try? await hubReadPath.secrets() {
             hubAPIKeys = secrets.providers
             embeddingKeyMasked = secrets.embedding
