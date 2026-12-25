@@ -479,7 +479,7 @@ Amai.app（Swift Node）── 子进程监管（AmaiHubSupervisor）──▶ a
   Hub 的日志 `logs/host.log`；启动配置与运行信息在 `host-run/`。数据目录的其余内容见 §4。发件箱在 `~/Library/Application Support/Amai/outbox/`。
 - **环境变量**：App 经 `AMAI_HUB_*` 告诉 Hub 凭据的存放方式与钥匙串前缀；App 与 `amai-mcp` 读 Hub 位置的变量是 `AMAI_HUB_DATA_DIR`、`AMAI_HUB_SOCKET`、`AMAI_HUB_AUTH`、`AMAI_HUB_LAUNCH`（改名之前的 `AMAI_HOST_*` 照样接受，新名优先）。
 - 独立形态（家用主机上单独运行 Hub、其他设备经 TLS 连接）的代码路径存在（`listen`、配对、设备密钥；Node 一侧是 `HubEndpoint.remote`，TLS 1.3 并固定 Hub 的证书指纹），
-  用合成数据在一台机器上验证过两个 Node 进程的上传、断线、补传、各自的删除与吊销（[E23](../eval/experiments/E23-remote-node/README.md)）。**App 还不能连接远程 Hub，也没有作为产品形态验证**（host-client-architecture 的阶段 6）。
+  用合成数据在一台与两台机器上验证过两个 Node 进程的上传、断线、补传、各自的删除与吊销（[E23](../eval/experiments/E23-remote-node/README.md)）。**App 还不能连接远程 Hub，也没有作为产品形态验证**（host-client-architecture 的阶段 6；方案见 [remote-app-plan.md](remote-app-plan.md)，待确认）。
 - **授权**（ADR-0026）：Hub 是账户与授权中心，Node 只代表用户发起管理请求；设备与 Agent 各自授权、各自吊销，没有连带与继承。App 默认同时有 `sensor` 与 `owner`，不区分本机与远程。
 
 ### 11.2 Hub 的包划分（`src/hub`，Go 模块）

@@ -1571,6 +1571,9 @@ flowchart LR
 - **设备删除自己的数据（ADR-0025）**：只有 `sensor` 的设备原来会因为一条待执行的删除而永久停止上传。现在它经 `IngestService.EraseDeviceRange`
   删除自己上报的一段时间，其他设备的数据、墓碑与上传不受影响；Hub 离线时删除留在设备上，恢复后先补做再上传。数据库多一条迁移（`0007`）。
 - **吊销设备**：`amai-hub devices list | revoke`（§5.4）。没有界面，也没有对应的 RPC。
+- **双机验收（2026-12-26）**：隔离的 Hub 与一个 Node 在一台 Mac 上，另一个 Node 在另一台上经 Tailscale 直接连接，39/39 通过，包括真实断开 Wi-Fi、
+  吊销与连续 18 分钟的上传；睡眠唤醒、换网络与 App 本身没有验证（E23「双机验收」）。
+- **App 接入**：调查与方案见 [remote-app-plan.md](remote-app-plan.md)，待确认，没有实现。
 
 #### 阶段 7：清理
 
