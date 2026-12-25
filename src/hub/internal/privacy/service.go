@@ -82,6 +82,8 @@ type ServiceOptions struct {
 	// 同时开始时它们都在第一批写完缓存之前发出，全部错过（2026-11-28 实测）。代价是多等一批的时间，
 	// 所以只用于后台（记忆生成读到的数据）；下游 Agent 在等的请求不用。trigger 以 `memory-agent` 开头时总是打开。
 	WarmCacheFirst bool
+	// 输出格式不对时不把这一批拆半重试（保持未分类，下次读到时再分）。派生数据的定级用。
+	KeepBatchesWhole bool
 	// 单批的时限。
 	BatchTimeout time.Duration
 	// 整个请求的等待上限：下游 Agent 在等，超时的部分不交付（进行中的分类继续，结果之后照常写回）。
@@ -547,7 +549,7 @@ func classifyBatches(
 
 	first := 0
 	if options.WarmCacheFirst && len(batches) > 1 {
-		classifyBatch(batches[0], true)
+		classifyBatch(batches[0], !options.KeepBatchesWhole)
 		first = 1
 	}
 	queue := make(chan Batch)
@@ -557,7 +559,7 @@ func classifyBatches(
 		go func() {
 			defer workers.Done()
 			for batch := range queue {
-				classifyBatch(batch, true)
+				classifyBatch(batch, !options.KeepBatchesWhole)
 			}
 		}()
 	}
@@ -729,18 +731,9 @@ func (s *Service) workDerived(ctx context.Context, items []DerivedItem, classifi
 	for index := range windows {
 		windows[index] = segments.expand(windows[index], math.MaxInt)
 	}
-	for _, batch := range Pack(windows, options.WindowsPerBatch, options.BlocksPerBatch) {
-		if ctx.Err() != nil {
-			return
-		}
-		result, err := classifyWithTimeout(ctx, options.BatchTimeout, classifier, batch)
-		if err == nil {
-			err = ctx.Err()
-		}
-		if err != nil {
-			counter.fail(failureName(err))
-			continue
-		}
+	// 只复用并发：格式错误时不拆开重试，每次交给模型的批次与逐批执行时相同。
+	options.KeepBatchesWhole = true
+	classifyBatches(ctx, Pack(windows, options.WindowsPerBatch, options.BlocksPerBatch), classifier, options, counter, func(batch Batch, result Result) (int, error) {
 		levels := map[DerivedTarget]domain.PrivacyLevel{}
 		_, complete := segments.collect(batch, result)
 		for target, level := range complete.Levels {
@@ -748,13 +741,8 @@ func (s *Service) workDerived(ctx context.Context, items []DerivedItem, classifi
 				levels[derived] = level
 			}
 		}
-		written, err := s.derived.ApplyDerivedClassification(ctx, levels, basis)
-		if err != nil {
-			counter.fail(failureName(err))
-			continue
-		}
-		counter.add(written, result.Usage)
-	}
+		return s.derived.ApplyDerivedClassification(ctx, levels, basis)
+	})
 }
 
 // derivedWindows 把派生数据按所在的位置分组，每组一个窗口；blocks 给出一条数据的各个待评条目。

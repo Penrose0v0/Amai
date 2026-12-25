@@ -2,10 +2,13 @@ package privacy
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -288,6 +291,133 @@ func TestDerived_ConcurrentRequestsShareOneClassification(t *testing.T) {
 	}
 	if len(derived.applied) != 2 {
 		t.Fatalf("%d writes", len(derived.applied))
+	}
+}
+
+// sectionedMemories 是分在多个小节里的旧记忆：sizes 是各小节的条数。
+func sectionedMemories(sizes ...int) (*derivedStore, []DerivedTarget) {
+	derived := newDerivedStore()
+	var targets []DerivedTarget
+	for section, size := range sizes {
+		for i := range size {
+			target := DerivedTarget{DerivedMemory, fmt.Sprintf("m-%02d-%02d", section, i)}
+			derived.add(target, fmt.Sprintf("note %d of section %d", i, section), fmt.Sprintf("memory · work / section %02d", section))
+			targets = append(targets, target)
+		}
+	}
+	return derived, targets
+}
+
+// gatedClassifier 等到同时有 want 个调用在进行才放行，记录同时进行的最大个数。不靠耗时判断并发。
+type gatedClassifier struct {
+	*fakeClassifier
+	want    int
+	gate    chan struct{}
+	mu      sync.Mutex
+	running int
+	peak    int
+}
+
+func (g *gatedClassifier) Classify(ctx context.Context, batch Batch) (Result, error) {
+	g.mu.Lock()
+	g.running++
+	g.peak = max(g.peak, g.running)
+	if g.running == g.want {
+		select {
+		case <-g.gate:
+		default:
+			close(g.gate)
+		}
+	}
+	g.mu.Unlock()
+	defer func() {
+		g.mu.Lock()
+		g.running--
+		g.mu.Unlock()
+	}()
+	select {
+	case <-g.gate:
+	case <-ctx.Done():
+		return Result{}, ctx.Err()
+	}
+	// 让其余的调用有机会超过上限（如果上限没有生效）。
+	time.Sleep(5 * time.Millisecond)
+	return g.fakeClassifier.Classify(ctx, batch)
+}
+
+// 一个分区的旧记忆分在很多小节里时，各批并发分类，不超过并发上限。v0.4.0 的日常实例上 17 个小节逐批执行用了 51 秒。
+func TestDerived_SectionsAreClassifiedConcurrently(t *testing.T) {
+	derived, targets := sectionedMemories(31, 14, 12, 9, 7, 5, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1)
+	gated := &gatedClassifier{fakeClassifier: newFake(domain.Personal), want: DefaultServiceOptions().Concurrency, gate: make(chan struct{})}
+	database := openStore(t)
+	options := testOptions()
+	// 逐批执行时第一批等不到第二批，到时限失败。
+	options.BatchTimeout, options.RequestTimeout = 5*time.Second, 5*time.Second
+	service := NewService(database, derived, func(context.Context) Availability { return Available(gated, "") }, options)
+	t.Cleanup(service.Close)
+	outcome := service.ClassifyDerived(background, targets, "downstream:get_memory", domain.External("mcp:x"))
+	if outcome.Outcome != OutcomeOK || outcome.Requested != 90 || outcome.Classified != 90 || outcome.Contexts != 17 {
+		t.Fatalf("outcome = %+v", outcome)
+	}
+	if gated.peak != options.Concurrency || gated.calls() != 17 {
+		t.Fatalf("peak = %d, calls = %d", gated.peak, gated.calls())
+	}
+	for _, target := range targets {
+		if derived.level(target) != 1 {
+			t.Fatalf("%s was not classified", target.Key())
+		}
+	}
+}
+
+// 并发不改变交给模型的内容：并发 3 与逐批执行（并发 1）的批次相同；每个小节一批，超过 40 条的拆开。
+func TestDerived_ConcurrencyDoesNotChangeTheBatches(t *testing.T) {
+	batches := func(concurrency int) []string {
+		derived, targets := sectionedMemories(3, 95, 1, 40, 2)
+		fake := newFake(domain.Personal)
+		options := testOptions()
+		options.Concurrency = concurrency
+		service := NewService(openStore(t), derived, func(context.Context) Availability { return Available(fake, "") }, options)
+		t.Cleanup(service.Close)
+		if outcome := service.ClassifyDerived(background, targets, "downstream:get_memory", domain.Principal{}); outcome.Classified != 141 {
+			t.Fatalf("outcome = %+v", outcome)
+		}
+		var seen []string
+		for _, batch := range fake.seen() {
+			if len(batch.Windows) != 1 {
+				t.Fatalf("%d windows in one batch", len(batch.Windows))
+			}
+			encoded, err := json.Marshal(batch)
+			if err != nil {
+				t.Fatal(err)
+			}
+			seen = append(seen, string(encoded))
+		}
+		slices.Sort(seen)
+		return seen
+	}
+	serial, concurrent := batches(1), batches(3)
+	if len(serial) != 7 || !slices.Equal(serial, concurrent) {
+		t.Fatalf("%d batches one at a time, %d concurrently", len(serial), len(concurrent))
+	}
+}
+
+// 一批失败不影响其他批；个数不符的那批不拆开重试（交给模型的批次保持原样），条目保持未分类。
+func TestDerived_AFailedSectionLeavesTheOthersClassified(t *testing.T) {
+	derived, targets := sectionedMemories(12, 3, 3, 3)
+	fake := newFake(domain.Personal)
+	fake.miscountsAbove = 10
+	outcome := derivedService(t, derived, fake, "").ClassifyDerived(background, targets, "downstream:get_memory", domain.Principal{})
+	if outcome.Outcome != OutcomePartial || outcome.Classified != 9 || outcome.Remaining != 12 || fake.calls() != 4 {
+		t.Fatalf("outcome = %+v, calls = %d", outcome, fake.calls())
+	}
+	for _, target := range targets {
+		want := 1
+		if strings.HasPrefix(target.ID, "m-00") {
+			want = -1
+		}
+		if got := derived.level(target); got != want {
+			t.Fatalf("%s = %d, want %d", target.Key(), got, want)
+		}
 	}
 }
 
