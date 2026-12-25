@@ -4,7 +4,7 @@ import Foundation
 import SwiftProtobuf
 
 /// 上传器与 Hub 之间的接口：图像的查询与上传、`IngestService.Submit`、在 Hub 上删除一个时间段。
-/// 正式实现是 `HubIngestTransport`（同机 Unix socket 上的 `HubClient`）；测试用它注入延迟与故障。
+/// 正式实现是 `HubIngestTransport`（`HubClient`，同机或远程）；测试用它注入延迟与故障。
 public protocol IngestTransport: Sendable {
     /// `HEAD /v1/blobs/{sha256}`：Hub 是否已经有这张（暂存的）图像。
     func blobExists(sha256: String, contentType: String) async throws -> Bool

@@ -1,7 +1,8 @@
 import Foundation
 import Network
 
-// 同机 Hub 的一条连接：Network.framework 的 NWConnection 走 Unix socket，手写 HTTP/1.1（keep-alive）。
+// 到 Hub 的一条连接：Network.framework 的 NWConnection，手写 HTTP/1.1（keep-alive）。同机走 Unix socket；
+// 其他设备走 TLS 1.3 并固定 Hub 的证书指纹（`PinnedTLS`）。两者只有建立连接不同，之后是同一份代码。
 // URLSession 不支持 Unix socket，只用系统框架就要自己说 HTTP/1.1（E19，eval/experiments/E19-protocol-auth-transport）。
 //
 // 一条连接同一时刻只承载一个请求：一元调用读完响应后放回连接池；服务端流独占一条连接直到流结束。
@@ -18,9 +19,10 @@ struct HTTPHead: Sendable {
 }
 
 final class HTTPConnection: @unchecked Sendable {
-    let socketPath: String
     private let queue: DispatchQueue
     private let connection: NWConnection
+    /// 只在 TLS 时有。
+    private let pinned: PinnedTLS?
     /// 只由持有这条连接的一个调用者读写（连接池保证）。
     private var buffer = Data()
     /// 分块传输里当前块还剩多少字节没读（流式读取用）。
@@ -30,10 +32,19 @@ final class HTTPConnection: @unchecked Sendable {
     private var bodyDone = false
     private(set) var isBroken = false
 
-    init(socketPath: String) {
-        self.socketPath = socketPath
+    init(endpoint: HubEndpoint) {
         queue = DispatchQueue(label: "amai.host-client.connection")
-        connection = NWConnection(to: .unix(path: socketPath), using: .tcp)
+        switch endpoint {
+        case .unixSocket(let path):
+            pinned = nil
+            connection = NWConnection(to: .unix(path: path), using: .tcp)
+        case .remote(let address):
+            let pinned = PinnedTLS(fingerprint: address.fingerprint)
+            self.pinned = pinned
+            connection = NWConnection(
+                host: NWEndpoint.Host(address.host), port: NWEndpoint.Port(rawValue: address.port)!, using: pinned.parameters(queue: queue)
+            )
+        }
     }
 
     deinit { connection.cancel() }
@@ -45,6 +56,7 @@ final class HTTPConnection: @unchecked Sendable {
 
     func open() async throws {
         let conn = connection
+        let pinned = pinned
         try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { (c: CheckedContinuation<Void, Error>) in
                 let resumed = ResumeOnce()
@@ -52,7 +64,9 @@ final class HTTPConnection: @unchecked Sendable {
                     switch state {
                     case .ready: if resumed.claim() { c.resume() }
                     case .failed(let error), .waiting(let error):
-                        if resumed.claim() { c.resume(throwing: HubTransportError.connectionFailed("\(error)")) }
+                        guard resumed.claim() else { return }
+                        c.resume(throwing: pinned?.sawAnotherCertificate == true
+                            ? HubTransportError.hubIdentityMismatch : HubTransportError.connectionFailed("\(error)"))
                     case .cancelled: if resumed.claim() { c.resume(throwing: CancellationError()) }
                     default: break
                     }

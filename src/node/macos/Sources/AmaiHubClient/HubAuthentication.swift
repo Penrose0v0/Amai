@@ -81,7 +81,7 @@ public enum HubEnrollment: Sendable {
     /// 同机：用本地引导令牌向 Hub 申请一次性配对码（`POST /v1/admin/pairing-codes`，只给 owner），再用它配对。
     /// 用户不需要做任何事（§5.4）。
     case localPairing(LocalTokenAuthenticator)
-    /// 用户给出的配对码（其他设备；阶段 6）。
+    /// 用户给出的一次性配对码（其他设备，经 `HubEndpoint.remote` 连接）。角色由签发配对码的一方决定。
     case pairingCode(String)
     /// 不配对：没有身份时报 `HubAuthError.notPaired`。
     case none

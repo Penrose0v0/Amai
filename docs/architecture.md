@@ -428,6 +428,7 @@ macOS Node 是一个 Swift Package，依赖方向在包层面强制（`src/node/
 | `AmaiUpgrade` | 列出与删除升级留下的旧数据与备份（`UpgradeRemnants`） | Core、Models | 是 |
 | `Amai` | 菜单栏应用（装配根 `AppModel`、设置、引导、助手面板） | 以上全部 | — |
 | `AmaiMCP` / `AmaiMCPServer` | `amai-mcp`：把 stdio 转发给 Hub 的对外 MCP（§11.1） | Core、HubClient | 否（独立可执行文件，随 App 打包） |
+| `AmaiNodeProbe` | `amai-node-probe`：没有界面、只产生合成数据的 Node 测试实例，验证远程 Hub（E23） | Core、Sealing、HubClient、HubIngest、Protocol | 否，仅开发工具 |
 | `AmaiBenchmark` / `AmaiBenchmarkCLI` | 统一 Benchmark 与 `amai-bench`（§2.6） | Core、Perception、Sealing、Models、Protocol、HubClient | 否，仅开发工具 |
 | `AmaiImageTesting` | 测试之间共用的图像比较 | Core | 否，只给测试 target |
 
@@ -477,7 +478,8 @@ Amai.app（Swift Node）── 子进程监管（AmaiHubSupervisor）──▶ a
 - **位置**（`ManagedHubLayout`）：Hub 的数据目录就是 `~/Library/Application Support/Amai/store`；socket 在数据目录里，路径超过 `sun_path` 时改放 `/tmp/amai-<uid>-<哈希>/`；
   Hub 的日志 `logs/host.log`；启动配置与运行信息在 `host-run/`。数据目录的其余内容见 §4。发件箱在 `~/Library/Application Support/Amai/outbox/`。
 - **环境变量**：App 经 `AMAI_HUB_*` 告诉 Hub 凭据的存放方式与钥匙串前缀；App 与 `amai-mcp` 读 Hub 位置的变量是 `AMAI_HUB_DATA_DIR`、`AMAI_HUB_SOCKET`、`AMAI_HUB_AUTH`、`AMAI_HUB_LAUNCH`（改名之前的 `AMAI_HOST_*` 照样接受，新名优先）。
-- 独立形态（家用主机上单独运行 Hub、其他设备经 TLS 连接）的代码路径存在（`listen`、配对、设备密钥），**没有作为产品形态验证**（host-client-architecture 的阶段 6）。
+- 独立形态（家用主机上单独运行 Hub、其他设备经 TLS 连接）的代码路径存在（`listen`、配对、设备密钥；Node 一侧是 `HubEndpoint.remote`，TLS 1.3 并固定 Hub 的证书指纹），
+  用合成数据在一台机器上验证过两个 Node 进程的上传、断线与补传（[E23](../eval/experiments/E23-remote-node/README.md)）。**App 还不能连接远程 Hub，也没有作为产品形态验证**（host-client-architecture 的阶段 6）。
 
 ### 11.2 Hub 的包划分（`src/hub`，Go 模块）
 

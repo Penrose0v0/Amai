@@ -1554,6 +1554,10 @@ flowchart LR
 | 回滚 | 跨设备能力由开关控制；关闭后 Host 只接受同机 Client |
 | 风险 | 概览的设备维度与晚到数据的补做是新的记忆算法，不是移植 |
 
+**进度（2026-12-25，最小 PoC）**：Node 的协议客户端可以经 TLS 连接其他机器上的 Hub（`HubEndpoint.remote`，按 §6.2 固定证书指纹、用配对码登记）。
+一个隔离的 Hub 与两个 Node 进程在一台机器上通过了配对、并发上传、断线重连、离线补传、幂等与完整性的检查；步骤、结果、没有验证的部分、
+发现的问题与双机验收步骤见 [E23](../eval/experiments/E23-remote-node/README.md)。没有接入 App，没有改变 Hub。
+
 #### 阶段 7：清理
 
 删除 Swift 里已由 Host 取代的模块（`AmaiStore`、`AmaiAgent`、`AmaiMemoryAgent`、`AmaiPrivacy`、`AmaiCloud`、`AmaiAssistant` 的 Host 侧部分、`AmaiMCP`、`AmaiMemoryMigration` 的导出部分）、双写开关、进程内驱动之外不再需要的评测代码。更新 `AGENTS.md`、`architecture.md`、`memory.md`、`release.md`。这一步在阶段 5 的观察期结束后即可开始，与阶段 6 并行。

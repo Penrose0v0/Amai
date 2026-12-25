@@ -103,6 +103,8 @@ public struct HubCallError: Error, CustomStringConvertible, Sendable, Equatable 
 /// 传输层的失败：连不上、连接中途断开、响应格式不对、超时。都不是 Hub 的业务结论。
 public enum HubTransportError: Error, CustomStringConvertible, Sendable, Equatable {
     case connectionFailed(String)
+    /// 对方出示的证书不是配对时固定的那一张：不是这个 Hub，或 Hub 换了身份（需要重新配对）。请求没有发出。
+    case hubIdentityMismatch
     case malformedResponse(String)
     case closed
     /// 调用超过了给定的时限（`HubClient` 的超时）。
@@ -110,7 +112,8 @@ public enum HubTransportError: Error, CustomStringConvertible, Sendable, Equatab
 
     public var description: String {
         switch self {
-        case .connectionFailed(let reason): "连不上 Hub 的 Unix socket：\(reason)"
+        case .connectionFailed(let reason): "连不上 Hub：\(reason)"
+        case .hubIdentityMismatch: "对方不是配对时的那个 Hub（证书指纹不符）"
         case .malformedResponse(let reason): "Hub 的响应格式不对：\(reason)"
         case .closed: "Hub 关闭了连接"
         case .timedOut(let procedure, let seconds): "\(procedure) 在 \(seconds) 秒内没有完成"

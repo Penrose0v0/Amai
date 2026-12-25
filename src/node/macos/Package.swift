@@ -11,6 +11,7 @@ let package = Package(
         .executable(name: "Amai", targets: ["Amai"]),
         .executable(name: "amai-mcp", targets: ["AmaiMCPServer"]),
         .executable(name: "amai-bench", targets: ["AmaiBenchmarkCLI"]),
+        .executable(name: "amai-node-probe", targets: ["AmaiNodeProbe"]),
     ],
     dependencies: [
         // 发件箱的本机持久化（AmaiHubIngest）。
@@ -127,6 +128,13 @@ let package = Package(
 
         // amai-bench：统一 Benchmark 的命令行（run / report / compare / check / baseline / list）。
         .executableTarget(name: "AmaiBenchmarkCLI", dependencies: ["AmaiBenchmark"]),
+
+        // amai-node-probe：没有界面、只产生合成数据的 Node 测试实例，验证 Node 经 TLS 连接另一台机器上的 Hub
+        //（eval/experiments/E23-remote-node）。封装、发件箱、上传与设备认证是正式代码。开发工具，不随 App 打包。
+        .executableTarget(
+            name: "AmaiNodeProbe",
+            dependencies: ["AmaiCore", "AmaiSealing", "AmaiProtocol", "AmaiHubClient", "AmaiHubIngest"]
+        ),
 
         // 测试之间共用的图像比较（HEIC 编码不确定时按解码后的像素与遮挡区域比较）。只有测试 target 依赖它，不进任何产品。
         .target(name: "AmaiImageTesting", dependencies: ["AmaiCore"], path: "Tests/AmaiImageTesting"),

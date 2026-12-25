@@ -169,6 +169,20 @@ struct HubClientTests {
         return try reply.serializedData()
     }
 
+    @Test("a remote hub address needs a host, a port and a whole certificate fingerprint")
+    func remoteAddress() {
+        let pin = String(repeating: "0a", count: 32)
+        let named = RemoteHubAddress(address: "hub.local:47800", fingerprint: " \(pin.uppercased())\n")
+        #expect(named?.host == "hub.local" && named?.port == 47800 && named?.fingerprint == pin)
+        #expect(RemoteHubAddress(address: "[fd00::1]:47800", fingerprint: pin)?.host == "fd00::1")
+        for address in ["hub.local", "hub.local:", "hub.local:0", "hub.local:70000", ":47800", "fd00::1:47800", ""] {
+            #expect(RemoteHubAddress(address: address, fingerprint: pin) == nil, "\(address)")
+        }
+        for bad in ["", String(pin.dropLast()), pin + "0", String(repeating: "zz", count: 32)] {
+            #expect(RemoteHubAddress(address: "hub.local:1", fingerprint: bad) == nil)
+        }
+    }
+
     @Test("a unary call sends the protocol headers and decodes the reply; the connection is reused")
     func unary() async throws {
         let first = try Self.memoryReply("m-1")

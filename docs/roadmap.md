@@ -622,3 +622,4 @@ Claude Code 的变化、驱动不同与波动（[验收记录 §5.1](audits/2026
 | 2026-12-24 | 收尾计划：类别判定改用两种问法的并集，在新写的数据上通过门槛，类别授权覆盖活动与屏幕历史；六类已知缺陷修复；统一验收见[验收记录](audits/2026-12-24-closeout-acceptance.md)。未部署
 | 2026-12-25 | v0.4.0 候选版本：`main` 上的 `docs/vision.md` 与 README 的定位调整并入分支；部署到日常实例，冒烟测试发现 `get_evidence` 的回归，修复（`fe5499a`）、重新部署并复验后发布。用户接受已解释的 Benchmark 回归，不重新登记基线、不延长观察期 |
 | 2026-12-25 | v0.4.0 收尾：清理已合并的本地分支与不再使用的 worktree；MCP 首次调用延迟、Go Hub 的 Benchmark 基线、隐私授权的一致性整理为「v0.4.0 之后的优先事项」（P1–P3），没有开始实施 |
+| 2026-12-25 | 跨设备 Hub–Node 的最小 PoC（分支 `feat/remote-node-poc`）：Node 经 TLS 连接远程 Hub，单机两个 Node 进程的验证通过（[E23](../eval/experiments/E23-remote-node/README.md)）；双机验收未做，App 未接入 |

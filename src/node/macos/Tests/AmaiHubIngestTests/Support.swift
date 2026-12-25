@@ -62,10 +62,13 @@ final class TestHub: @unchecked Sendable {
     let dataDirectory: URL
     let runtimeDirectory: URL
     let socket: String
+    /// TLS 的监听地址；nil 表示只开 Unix socket。固定端口，重启后设备用原来的地址还能连上。
+    let listen: String?
     private let lock = NSLock()
     private var process: Process?
 
-    init() throws {
+    init(remote: Bool = false) throws {
+        listen = remote ? "127.0.0.1:\(try Self.freePort())" : nil
         binary = try GoHub.binary()
         dataDirectory = temporaryDirectory("host")
         var template = Array("/tmp/amai-hi-XXXXXX".utf8CString)
@@ -75,10 +78,41 @@ final class TestHub: @unchecked Sendable {
         try Data().write(to: runtimeDirectory.appendingPathComponent("host.toml"))
     }
 
-    static func launch() async throws -> TestHub {
-        let hub = try TestHub()
+    static func launch(remote: Bool = false) async throws -> TestHub {
+        let hub = try TestHub(remote: remote)
         try await hub.start()
         return hub
+    }
+
+    /// 系统分配的一个空闲回环端口（取得之后就放开，随后由 Hub 监听）。
+    private static func freePort() throws -> UInt16 {
+        let fd = Darwin.socket(AF_INET, SOCK_STREAM, 0)
+        defer { close(fd) }
+        var address = sockaddr_in()
+        address.sin_family = sa_family_t(AF_INET)
+        address.sin_addr.s_addr = inet_addr("127.0.0.1")
+        var size = socklen_t(MemoryLayout<sockaddr_in>.size)
+        let ok = withUnsafeMutablePointer(to: &address) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { bind(fd, $0, size) == 0 && getsockname(fd, $0, &size) == 0 }
+        }
+        guard ok else { throw POSIXError(.EADDRINUSE) }
+        return UInt16(bigEndian: address.sin_port)
+    }
+
+    /// 与 `amai-hub pair --json` 相同的配对信息（经本机的管理端点）。
+    struct Invitation: Decodable {
+        var pairing_code: String
+        var fingerprint: String
+        var addresses: [String]
+    }
+
+    func invitation(roles: [String] = ["sensor"]) async throws -> Invitation {
+        let client = client()
+        defer { Task { await client.close() } }
+        let response = try await client.http(
+            method: "POST", path: "/v1/admin/pairing-codes", contentType: "application/json", body: JSONEncoder().encode(["roles": roles])
+        )
+        return try JSONDecoder().decode(Invitation.self, from: response.body)
     }
 
     var isRunning: Bool { lock.withLock { process?.isRunning ?? false } }
@@ -92,7 +126,7 @@ final class TestHub: @unchecked Sendable {
         process.executableURL = binary
         process.arguments = [
             "serve", "--config", runtimeDirectory.appendingPathComponent("host.toml").path, "--data-dir", dataDirectory.path,
-            "--socket", socket, "--listen", "off", "--log-level", "warn", "--memory-generation=off",
+            "--socket", socket, "--listen", listen ?? "off", "--log-level", "warn", "--memory-generation=off",
             // 测试进程被杀（来不及 cleanup 与 deinit）时 Hub 自己退出。
             "--exit-with-parent",
         ]
@@ -296,11 +330,11 @@ enum Synth {
         )
     }
 
-    /// 第 n 批：一个窗口，带几行文字；`image` 时带一张画面（种子决定像素）。
-    static func simple(_ n: Int, at seconds: TimeInterval, image: Int? = nil, title: String = "Notes") -> CaptureBatch {
-        batch(n, at: seconds, [
+    /// 第 n 批：一个窗口，带几行文字；`image` 时带一张画面（种子决定像素）。`id` 只换标识（两台设备上内容相同的批次）。
+    static func simple(_ n: Int, at seconds: TimeInterval, image: Int? = nil, title: String = "Notes", id: Int? = nil) -> CaptureBatch {
+        batch(id ?? n, at: seconds, [
             windowSurface(
-                uid(n * 100 + 1), window: UInt32(n % 5 + 1), title: "\(title) \(n)",
+                uid((id ?? n) * 100 + 1), window: UInt32(n % 5 + 1), title: "\(title) \(n)",
                 text: .fresh(text(["line one of batch \(n)", "second line \(n) walrus"])),
                 image: image.map { CapturedImage(jpeg: picture(width: 400, height: 300, seed: $0), displayPixelHeight: 800) }
             ),
