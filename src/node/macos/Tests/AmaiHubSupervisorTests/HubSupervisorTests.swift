@@ -306,7 +306,8 @@ struct HubSupervisorTests {
         let supervisor = HubSupervisor(configuration: Self.configuration(root, hub: hub)) { phases.append($0) }
         await supervisor.start()
         await Self.wait { if case .failed = supervisor.phaseSnapshot() { true } else { false } }
-        other.waitUntilExit()
+        // 不用 waitUntilExit()：在并发线程池的线程上它可能等不到退出通知，一直不返回（2026-12-26 遇到）。
+        await Self.wait { !other.isRunning }
         #expect(await supervisor.phase == .failed(.diskSpace)) // 接管放行之后走到了 serve
         #expect(phases.all.contains(.upgradingDatabase(percent: 8)))
     }
