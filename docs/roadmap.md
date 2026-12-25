@@ -4,11 +4,11 @@
 
 ## 当前阶段
 
-**收尾**（2026-12-24 起，分支 `refactor/project-structure`）：权限的类别授权、已知缺陷与统一验收，见下面的「收尾计划」。2026-12-25 v0.4.0 候选版本部署到日常实例，冒烟测试发现的 `get_evidence` 回归已修复并复验，合并 `main` 并发布 v0.4.0。
+**收尾**（2026-12-24 起，分支 `refactor/project-structure`）：权限的类别授权、已知缺陷与统一验收，见下面的「收尾计划」。2026-12-25 v0.4.0 候选版本部署到日常实例，冒烟测试发现的 `get_evidence` 回归已修复并复验，**v0.4.0 已合并 `main` 并发布**（[验收记录 §8.4](audits/2026-12-24-closeout-acceptance.md)）。
 
-**项目结构重构**（2026-12-20 起，分支 `refactor/project-structure`，ADR-0022 / 0023）：Host / Client 改称 Hub / Node、仓库整理为 `src/{hub,node,agent,proto}`、移除内置的本地推理、删除被 Go Hub 取代的 Swift 后端。阶段 0–5 已完成，阶段 6（文档、ADR、发布说明、部署脚本的修正）正在完成。部署到日常实例与合并 `main` 都要用户确认，尚未进行。见下面的「项目结构重构」与 [project-structure-plan.md](project-structure-plan.md)。
+**项目结构重构**（2026-12-20 起，分支 `refactor/project-structure`，ADR-0022 / 0023）：Host / Client 改称 Hub / Node、仓库整理为 `src/{hub,node,agent,proto}`、移除内置的本地推理、删除被 Go Hub 取代的 Swift 后端。阶段 0–5 已完成，阶段 6（文档、ADR、发布说明、部署脚本的修正）已完成，随 v0.4.0 发布。见下面的「项目结构重构」与 [project-structure-plan.md](project-structure-plan.md)。
 
-**Host–Client 架构重构**（2026-12-15 起）：迁移到 1 Hub + N Nodes（当时称 Host / Client），Hub 用 Go（ADR-0019 / 0020 / 0021）。阶段 0–5 已在分支 `refactor/host-client` 上完成（2026-12-16）。2026-12-19 起日常实例运行这个分支的 `c486d87`（Hub 模式，[switch-to-host.md](switch-to-host.md)）；2026-12-21 用户决定不再等这一版的观察期，下一步是部署 `refactor/project-structure` 的构建并重新开始观察期（尚未部署）。合并 `main` 与发布尚未进行。见下面的「Host–Client 架构重构」、[host-client-architecture.md](host-client-architecture.md) 与[验收报告](audits/2026-12-16-host-client-acceptance.md)。
+**Host–Client 架构重构**（2026-12-15 起）：迁移到 1 Hub + N Nodes（当时称 Host / Client），Hub 用 Go（ADR-0019 / 0020 / 0021）。阶段 0–5 已在分支 `refactor/host-client` 上完成（2026-12-16）。2026-12-19 起日常实例运行这个分支的 `c486d87`（Hub 模式，[switch-to-host.md](switch-to-host.md)）；2026-12-21 用户决定不再等这一版的观察期，下一步是部署 `refactor/project-structure` 的构建并重新开始观察期（尚未部署）。随 v0.4.0 合并 `main` 并发布（2026-12-25）。见下面的「Host–Client 架构重构」、[host-client-architecture.md](host-client-architecture.md) 与[验收报告](audits/2026-12-16-host-client-acceptance.md)。
 
 **v0.3.0**（2026-12-06 起准备，2026-12-08 发布，tag `v0.3.0` = `2cf4b83`）：把 2026-11 重构出来的新架构作为唯一的运行路径发布，并让 v0.2.1 的用户在应用内完成数据迁移（ADR-0017）。已完成与未完成的事项见下面的「v0.3.0 发布准备」。工作在分支 `release/0.3.0`。
 
@@ -477,7 +477,7 @@ HEVC 分段实测（2026-10-20 中午，同参数，质量 0.55，1662×1080）�
 | 3 | 删除 Swift 后端（41 → 18 个 target，依赖只剩 GRDB 与 swift-protobuf）；`amai-mcp` 只转发；Benchmark 只留 Hub 驱动 | **已完成**（2026-12-20，`68b596c` … `56ebce5`）；离线 Benchmark 无退化 |
 | 4 | 搬目录 | **已完成**（2026-12-20，`ee204dd`、`b94c843`、`c7da4d8`） |
 | 5 | 改名 Host → Hub、Client → Node（二进制 `amai-hub`、脚本、Swift target、环境变量；持久化名称不改） | **已完成**（2026-12-21，`af915eb`） |
-| 6 | 文档与 ADR（ADR-0022、0023）、发布说明草稿、部署脚本的修正（`b5cc15c`：观察任务改从 `~/Desktop` 之外运行、`switch-daily.sh` 的原地升级与包检查） | **进行中** |
+| 6 | 文档与 ADR（ADR-0022、0023）、发布说明草稿、部署脚本的修正（`b5cc15c`：观察任务改从 `~/Desktop` 之外运行、`switch-daily.sh` 的原地升级与包检查） | **已完成**（2026-12-25） |
 
 - [x] 每个阶段的测试按 AGENTS.md §8.1；阶段 4（干净的检出里）与阶段 5 各跑过一次全量（`scripts/test.sh`；阶段 5 的失败已修复、单独重跑通过），正式变体的包 `verify-bundle.sh`、`verify-hub-adoption.sh` 通过，阶段 5 另有 `scripts/switch/selftest.sh`。
 - [x] Benchmark：阶段 1、3 的离线 Hub 驱动运行（`20261220-194353-ps-phase1-host-offline`、`20261220-222603-ps-phase3-host-offline`）没有归因于重构的退化（benchmark.md §7.5）。

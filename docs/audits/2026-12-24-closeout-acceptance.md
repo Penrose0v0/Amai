@@ -218,3 +218,11 @@
 | 升级回滚脚本不处理新迁移 | 手动步骤写在 [switch-to-host.md](../switch-to-host.md) §3 |
 
 其余已知问题见 [roadmap.md](../roadmap.md) 的「收尾计划」。
+
+### 8.4 发布（2026-12-25）
+
+- `main` 快进到 `cf51179`，tag `v0.4.0` 指向它；`git diff fe5499a..v0.4.0 -- src scripts` 为空，发布的就是日常实例上验证过的包。
+- GitHub Release：下载的 zip 的 SHA-256（`afc79434…`）与构建产物一致，签名有效，`verify-bundle.sh` 通过，内容与 `/Applications/Amai.app` 相同。
+- Homebrew（tap `8f90736`，临时 `--appdir`）：先装 0.3.0，`brew upgrade` 升级到 0.4.0；再全新安装 0.4.0。两次得到的 App 都与发布的包相同，升级后没有隔离标记。
+  升级时 cask 退出正在运行的 `com.amai.app`，Homebrew 随后重新打开它；日常实例重启后继续采集，没有 WARN / ERROR。
+- 没有验证：装有 v0.3.0 真实数据的机器上经 Homebrew 升级后的第一次启动（接管流程在合成数据上验证过，见 §3）。
