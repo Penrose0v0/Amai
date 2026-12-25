@@ -354,6 +354,7 @@ final class AppModel {
 
         // 发布前的隔离验证（只在变体包里生效）。
         VerifyRun.runIfRequested(model: self)
+        VerifyControl.startIfRequested(model: self)
 
         let args = CommandLine.arguments
         if isMemoryPreview, let i = args.firstIndex(of: "--memory-preview-tour"), i + 1 < args.count {
@@ -1212,7 +1213,7 @@ final class AppModel {
     /// 在 Hub 上删除。Hub 不可达时删除留在发件箱里待执行，补做完之前不发任何记录。
     /// 升级前的备份与旧数据（`UpgradeRemnants`）是另外保留的副本，不在这里删除，由用户在设置的「高级」里处理。
     @discardableResult
-    private func eraseEverything(from start: Date, to end: Date) async throws -> EraseReport {
+    func eraseEverything(from start: Date, to end: Date) async throws -> EraseReport {
         guard let hubReadPath else { throw CocoaError(.fileWriteNoPermission) }
         if let coordinator { _ = try await coordinator.erase(from: start, to: end) }
         guard let hubIngest else { return try await hubReadPath.eraseRange(from: start, to: end) }

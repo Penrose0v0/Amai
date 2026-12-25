@@ -38,6 +38,7 @@ final class DevicesModel {
 
     var remote: RemoteHub? { env.remote }
     var managesHub: Bool { env.managesHub }
+    var ingest: HubIngestPipeline? { env.ingest }
     /// 配对过、现在没有在用的 Hub（可以直接接回去）。
     private(set) var known: RemoteHub?
 
@@ -421,8 +422,8 @@ final class DevicesModel {
     private(set) var recoveryMessage: String?
 
     func loadSetAside() async {
-        guard recovering == nil else { return }
-        setAside = await env.ingest?.setAside?.waiting() ?? []
+        guard recovering == nil, let outboxes = env.ingest?.setAside else { return }
+        setAside = await outboxes.waiting()
     }
 
     /// 换下来的发件箱是不是同一个 Hub 上的。

@@ -70,7 +70,7 @@ struct JoinHubView: View {
                         .buttonStyle(.borderedProminent)
                         .disabled(code.filter { $0.isLetter || $0.isNumber }.count != 8)
                 } else {
-                    Button("继续") { model.requestJoining() }
+                    Button("下一步") { model.requestJoining() }
                         .buttonStyle(.borderedProminent)
                         .disabled(model.joining != .address || model.joiningAddress.trimmingCharacters(in: .whitespaces).isEmpty)
                 }

@@ -16,7 +16,7 @@ struct DevicesSettingsView: View {
     var body: some View {
         Form {
             if let hub = model.remote { remoteSections(hub) } else { localSections }
-            devicesSection
+            if !model.devices.isEmpty || model.devicesError != nil { devicesSection }
             if !model.setAside.isEmpty || model.recoveryMessage != nil { setAsideSection }
         }
         .formStyle(.grouped)

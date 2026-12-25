@@ -77,7 +77,7 @@ enum VerifyRun {
         model.quit()
     }
 
-    private static func describe(_ phase: HubConnectionPhase) -> String {
+    static func describe(_ phase: HubConnectionPhase) -> String {
         switch phase {
         case .connecting: "connecting"
         case .connected: "connected"
@@ -89,7 +89,7 @@ enum VerifyRun {
     }
 
     /// Hub 进程的状态，只有种类（失败的细节可能带路径）。
-    private static func describe(_ phase: HubSupervisor.Phase) -> String {
+    static func describe(_ phase: HubSupervisor.Phase) -> String {
         switch phase {
         case .idle: "idle"
         case .starting: "starting"
