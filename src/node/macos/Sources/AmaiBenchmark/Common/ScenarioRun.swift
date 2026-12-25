@@ -129,6 +129,8 @@ public struct ScenarioRun: Sendable {
     public var qa: QAArtifacts?
     /// 外部 Agent 经对外 MCP 的问答（§7.8）。
     public var agentQA: AgentQAArtifacts?
+    /// 对外 MCP 首次与再次读取的代价（§7.12）。
+    public var mcpLatency: MCPLatencyArtifacts?
     public var resources: [StageResources] = []
     public var statistics: SUTStoreStatistics?
     public var storeBytes: Int64 = 0
@@ -153,6 +155,8 @@ public struct RunOptions: Sendable {
     public var readClassification = true
     public var qa: QAOptions?
     public var agentQA: AgentQAOptions?
+    /// 测量对外 MCP 首次与再次读取的代价（§7.12）。只在有引擎、读后分类可用时运行。
+    public var mcpLatency = false
     public var log: @Sendable (String) -> Void = { _ in }
     /// 被测系统的驱动（`HubDriver`）。没有给出时场景跑不起来（`BenchError.noDriver`）。
     public var driver: (any SUTDriver)?

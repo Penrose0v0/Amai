@@ -51,6 +51,11 @@ service TestControlService {
   rpc GetResourceUsage(GetResourceUsageRequest) returns (GetResourceUsageResponse);
   // 读后分类的记账，按触发来源分组。
   rpc GetClassificationStatistics(GetClassificationStatisticsRequest) returns (GetClassificationStatisticsResponse);
+  // 对外 MCP 首次读取的评测（docs/benchmark.md §7.12）：按需分类的模型调用次数、逐条事件，以及现在各层数据的分类覆盖。
+  // 只有数量、耗时与标识，不含内容。
+  rpc GetOnDemandClassification(GetOnDemandClassificationRequest) returns (GetOnDemandClassificationResponse);
+  // 把主数据库复制成一个独立的文件（事务一致的快照）。评测在快照上另起 Hub 测量首次读取，不改变场景自己的库。
+  rpc SnapshotDatabase(SnapshotDatabaseRequest) returns (SnapshotDatabaseResponse);
 
   // 记忆生成：一天结束后等多久做日终整理（planner 的配置）。
   rpc GetGenerationDefaults(GetGenerationDefaultsRequest) returns (GetGenerationDefaultsResponse);
@@ -244,6 +249,58 @@ message GetClassificationStatisticsRequest {}
 message GetClassificationStatisticsResponse {
   repeated ClassificationGroup groups = 1;
 }
+
+message GetOnDemandClassificationRequest {
+  // 只返回编号大于它的事件；0 返回全部。
+  int64 after_event_id = 1;
+  // 读取方的等级上限：超过它的内容判定了类别也读不到，不需要判定。用来算 ClassificationCoverage.settled。
+  int32 max_level = 2;
+}
+
+// 一次按需分类请求（privacy_classification_event 的一行）。
+message ClassificationEvent {
+  int64 id = 1;
+  // 触发来源：downstream:<工具名>。
+  string trigger = 2;
+  int32 contexts = 3;
+  int32 requested = 4;
+  int32 classified = 5;
+  int32 joined = 6;
+  string outcome = 7;
+  int32 latency_milliseconds = 8;
+  int64 input_tokens = 9;
+  int64 cached_input_tokens = 10;
+  int64 output_tokens = 11;
+  // 分类器的标识；定级与判定类别的不同。
+  string classifier = 12;
+}
+
+// 一层数据现在的分类情况。L4（从不分类、从不交付）不计入。
+message ClassificationCoverage {
+  // memory（有效的长期记忆）、activity、block（屏幕内容块）、title（窗口标题）。
+  string layer = 1;
+  int32 total = 2;
+  // 已有等级的。
+  int32 leveled = 3;
+  // 已判定类别的（长期记忆按所在分区授权，没有这一项，恒为 0）。
+  int32 with_topics = 4;
+  // 只开放一部分类别、上限为 max_level 的读取方来读时不用再等判定的：等级超过上限，或等级与类别都有了（长期记忆只看等级）。
+  int32 settled = 5;
+}
+
+message GetOnDemandClassificationResponse {
+  // Hub 启动以来，正式的按需分类（对外 MCP、助手）实际发出的模型调用次数。类别判定每一批是两次调用。
+  int64 model_calls = 1;
+  repeated ClassificationEvent events = 2;
+  repeated ClassificationCoverage coverage = 3;
+}
+
+message SnapshotDatabaseRequest {
+  // 目标文件的绝对路径；已存在时拒绝。
+  string path = 1;
+}
+
+message SnapshotDatabaseResponse {}
 
 // MARK: 记忆生成与分类
 

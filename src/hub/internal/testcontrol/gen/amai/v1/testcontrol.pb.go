@@ -1672,6 +1672,418 @@ func (x *GetClassificationStatisticsResponse) GetGroups() []*ClassificationGroup
 	return nil
 }
 
+type GetOnDemandClassificationRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 只返回编号大于它的事件；0 返回全部。
+	AfterEventId int64 `protobuf:"varint,1,opt,name=after_event_id,json=afterEventId,proto3" json:"after_event_id,omitempty"`
+	// 读取方的等级上限：超过它的内容判定了类别也读不到，不需要判定。用来算 ClassificationCoverage.settled。
+	MaxLevel      int32 `protobuf:"varint,2,opt,name=max_level,json=maxLevel,proto3" json:"max_level,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetOnDemandClassificationRequest) Reset() {
+	*x = GetOnDemandClassificationRequest{}
+	mi := &file_amai_v1_testcontrol_proto_msgTypes[29]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetOnDemandClassificationRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetOnDemandClassificationRequest) ProtoMessage() {}
+
+func (x *GetOnDemandClassificationRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_amai_v1_testcontrol_proto_msgTypes[29]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetOnDemandClassificationRequest.ProtoReflect.Descriptor instead.
+func (*GetOnDemandClassificationRequest) Descriptor() ([]byte, []int) {
+	return file_amai_v1_testcontrol_proto_rawDescGZIP(), []int{29}
+}
+
+func (x *GetOnDemandClassificationRequest) GetAfterEventId() int64 {
+	if x != nil {
+		return x.AfterEventId
+	}
+	return 0
+}
+
+func (x *GetOnDemandClassificationRequest) GetMaxLevel() int32 {
+	if x != nil {
+		return x.MaxLevel
+	}
+	return 0
+}
+
+// 一次按需分类请求（privacy_classification_event 的一行）。
+type ClassificationEvent struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    int64                  `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	// 触发来源：downstream:<工具名>。
+	Trigger             string `protobuf:"bytes,2,opt,name=trigger,proto3" json:"trigger,omitempty"`
+	Contexts            int32  `protobuf:"varint,3,opt,name=contexts,proto3" json:"contexts,omitempty"`
+	Requested           int32  `protobuf:"varint,4,opt,name=requested,proto3" json:"requested,omitempty"`
+	Classified          int32  `protobuf:"varint,5,opt,name=classified,proto3" json:"classified,omitempty"`
+	Joined              int32  `protobuf:"varint,6,opt,name=joined,proto3" json:"joined,omitempty"`
+	Outcome             string `protobuf:"bytes,7,opt,name=outcome,proto3" json:"outcome,omitempty"`
+	LatencyMilliseconds int32  `protobuf:"varint,8,opt,name=latency_milliseconds,json=latencyMilliseconds,proto3" json:"latency_milliseconds,omitempty"`
+	InputTokens         int64  `protobuf:"varint,9,opt,name=input_tokens,json=inputTokens,proto3" json:"input_tokens,omitempty"`
+	CachedInputTokens   int64  `protobuf:"varint,10,opt,name=cached_input_tokens,json=cachedInputTokens,proto3" json:"cached_input_tokens,omitempty"`
+	OutputTokens        int64  `protobuf:"varint,11,opt,name=output_tokens,json=outputTokens,proto3" json:"output_tokens,omitempty"`
+	// 分类器的标识；定级与判定类别的不同。
+	Classifier    string `protobuf:"bytes,12,opt,name=classifier,proto3" json:"classifier,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ClassificationEvent) Reset() {
+	*x = ClassificationEvent{}
+	mi := &file_amai_v1_testcontrol_proto_msgTypes[30]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ClassificationEvent) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ClassificationEvent) ProtoMessage() {}
+
+func (x *ClassificationEvent) ProtoReflect() protoreflect.Message {
+	mi := &file_amai_v1_testcontrol_proto_msgTypes[30]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ClassificationEvent.ProtoReflect.Descriptor instead.
+func (*ClassificationEvent) Descriptor() ([]byte, []int) {
+	return file_amai_v1_testcontrol_proto_rawDescGZIP(), []int{30}
+}
+
+func (x *ClassificationEvent) GetId() int64 {
+	if x != nil {
+		return x.Id
+	}
+	return 0
+}
+
+func (x *ClassificationEvent) GetTrigger() string {
+	if x != nil {
+		return x.Trigger
+	}
+	return ""
+}
+
+func (x *ClassificationEvent) GetContexts() int32 {
+	if x != nil {
+		return x.Contexts
+	}
+	return 0
+}
+
+func (x *ClassificationEvent) GetRequested() int32 {
+	if x != nil {
+		return x.Requested
+	}
+	return 0
+}
+
+func (x *ClassificationEvent) GetClassified() int32 {
+	if x != nil {
+		return x.Classified
+	}
+	return 0
+}
+
+func (x *ClassificationEvent) GetJoined() int32 {
+	if x != nil {
+		return x.Joined
+	}
+	return 0
+}
+
+func (x *ClassificationEvent) GetOutcome() string {
+	if x != nil {
+		return x.Outcome
+	}
+	return ""
+}
+
+func (x *ClassificationEvent) GetLatencyMilliseconds() int32 {
+	if x != nil {
+		return x.LatencyMilliseconds
+	}
+	return 0
+}
+
+func (x *ClassificationEvent) GetInputTokens() int64 {
+	if x != nil {
+		return x.InputTokens
+	}
+	return 0
+}
+
+func (x *ClassificationEvent) GetCachedInputTokens() int64 {
+	if x != nil {
+		return x.CachedInputTokens
+	}
+	return 0
+}
+
+func (x *ClassificationEvent) GetOutputTokens() int64 {
+	if x != nil {
+		return x.OutputTokens
+	}
+	return 0
+}
+
+func (x *ClassificationEvent) GetClassifier() string {
+	if x != nil {
+		return x.Classifier
+	}
+	return ""
+}
+
+// 一层数据现在的分类情况。L4（从不分类、从不交付）不计入。
+type ClassificationCoverage struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// memory（有效的长期记忆）、activity、block（屏幕内容块）、title（窗口标题）。
+	Layer string `protobuf:"bytes,1,opt,name=layer,proto3" json:"layer,omitempty"`
+	Total int32  `protobuf:"varint,2,opt,name=total,proto3" json:"total,omitempty"`
+	// 已有等级的。
+	Leveled int32 `protobuf:"varint,3,opt,name=leveled,proto3" json:"leveled,omitempty"`
+	// 已判定类别的（长期记忆按所在分区授权，没有这一项，恒为 0）。
+	WithTopics int32 `protobuf:"varint,4,opt,name=with_topics,json=withTopics,proto3" json:"with_topics,omitempty"`
+	// 只开放一部分类别、上限为 max_level 的读取方来读时不用再等判定的：等级超过上限，或等级与类别都有了（长期记忆只看等级）。
+	Settled       int32 `protobuf:"varint,5,opt,name=settled,proto3" json:"settled,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ClassificationCoverage) Reset() {
+	*x = ClassificationCoverage{}
+	mi := &file_amai_v1_testcontrol_proto_msgTypes[31]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ClassificationCoverage) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ClassificationCoverage) ProtoMessage() {}
+
+func (x *ClassificationCoverage) ProtoReflect() protoreflect.Message {
+	mi := &file_amai_v1_testcontrol_proto_msgTypes[31]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ClassificationCoverage.ProtoReflect.Descriptor instead.
+func (*ClassificationCoverage) Descriptor() ([]byte, []int) {
+	return file_amai_v1_testcontrol_proto_rawDescGZIP(), []int{31}
+}
+
+func (x *ClassificationCoverage) GetLayer() string {
+	if x != nil {
+		return x.Layer
+	}
+	return ""
+}
+
+func (x *ClassificationCoverage) GetTotal() int32 {
+	if x != nil {
+		return x.Total
+	}
+	return 0
+}
+
+func (x *ClassificationCoverage) GetLeveled() int32 {
+	if x != nil {
+		return x.Leveled
+	}
+	return 0
+}
+
+func (x *ClassificationCoverage) GetWithTopics() int32 {
+	if x != nil {
+		return x.WithTopics
+	}
+	return 0
+}
+
+func (x *ClassificationCoverage) GetSettled() int32 {
+	if x != nil {
+		return x.Settled
+	}
+	return 0
+}
+
+type GetOnDemandClassificationResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Hub 启动以来，正式的按需分类（对外 MCP、助手）实际发出的模型调用次数。类别判定每一批是两次调用。
+	ModelCalls    int64                     `protobuf:"varint,1,opt,name=model_calls,json=modelCalls,proto3" json:"model_calls,omitempty"`
+	Events        []*ClassificationEvent    `protobuf:"bytes,2,rep,name=events,proto3" json:"events,omitempty"`
+	Coverage      []*ClassificationCoverage `protobuf:"bytes,3,rep,name=coverage,proto3" json:"coverage,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetOnDemandClassificationResponse) Reset() {
+	*x = GetOnDemandClassificationResponse{}
+	mi := &file_amai_v1_testcontrol_proto_msgTypes[32]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetOnDemandClassificationResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetOnDemandClassificationResponse) ProtoMessage() {}
+
+func (x *GetOnDemandClassificationResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_amai_v1_testcontrol_proto_msgTypes[32]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetOnDemandClassificationResponse.ProtoReflect.Descriptor instead.
+func (*GetOnDemandClassificationResponse) Descriptor() ([]byte, []int) {
+	return file_amai_v1_testcontrol_proto_rawDescGZIP(), []int{32}
+}
+
+func (x *GetOnDemandClassificationResponse) GetModelCalls() int64 {
+	if x != nil {
+		return x.ModelCalls
+	}
+	return 0
+}
+
+func (x *GetOnDemandClassificationResponse) GetEvents() []*ClassificationEvent {
+	if x != nil {
+		return x.Events
+	}
+	return nil
+}
+
+func (x *GetOnDemandClassificationResponse) GetCoverage() []*ClassificationCoverage {
+	if x != nil {
+		return x.Coverage
+	}
+	return nil
+}
+
+type SnapshotDatabaseRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 目标文件的绝对路径；已存在时拒绝。
+	Path          string `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SnapshotDatabaseRequest) Reset() {
+	*x = SnapshotDatabaseRequest{}
+	mi := &file_amai_v1_testcontrol_proto_msgTypes[33]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SnapshotDatabaseRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SnapshotDatabaseRequest) ProtoMessage() {}
+
+func (x *SnapshotDatabaseRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_amai_v1_testcontrol_proto_msgTypes[33]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SnapshotDatabaseRequest.ProtoReflect.Descriptor instead.
+func (*SnapshotDatabaseRequest) Descriptor() ([]byte, []int) {
+	return file_amai_v1_testcontrol_proto_rawDescGZIP(), []int{33}
+}
+
+func (x *SnapshotDatabaseRequest) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+type SnapshotDatabaseResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SnapshotDatabaseResponse) Reset() {
+	*x = SnapshotDatabaseResponse{}
+	mi := &file_amai_v1_testcontrol_proto_msgTypes[34]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SnapshotDatabaseResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SnapshotDatabaseResponse) ProtoMessage() {}
+
+func (x *SnapshotDatabaseResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_amai_v1_testcontrol_proto_msgTypes[34]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SnapshotDatabaseResponse.ProtoReflect.Descriptor instead.
+func (*SnapshotDatabaseResponse) Descriptor() ([]byte, []int) {
+	return file_amai_v1_testcontrol_proto_rawDescGZIP(), []int{34}
+}
+
 type GetGenerationDefaultsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -1680,7 +2092,7 @@ type GetGenerationDefaultsRequest struct {
 
 func (x *GetGenerationDefaultsRequest) Reset() {
 	*x = GetGenerationDefaultsRequest{}
-	mi := &file_amai_v1_testcontrol_proto_msgTypes[29]
+	mi := &file_amai_v1_testcontrol_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1692,7 +2104,7 @@ func (x *GetGenerationDefaultsRequest) String() string {
 func (*GetGenerationDefaultsRequest) ProtoMessage() {}
 
 func (x *GetGenerationDefaultsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_amai_v1_testcontrol_proto_msgTypes[29]
+	mi := &file_amai_v1_testcontrol_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1705,7 +2117,7 @@ func (x *GetGenerationDefaultsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetGenerationDefaultsRequest.ProtoReflect.Descriptor instead.
 func (*GetGenerationDefaultsRequest) Descriptor() ([]byte, []int) {
-	return file_amai_v1_testcontrol_proto_rawDescGZIP(), []int{29}
+	return file_amai_v1_testcontrol_proto_rawDescGZIP(), []int{35}
 }
 
 type GetGenerationDefaultsResponse struct {
@@ -1718,7 +2130,7 @@ type GetGenerationDefaultsResponse struct {
 
 func (x *GetGenerationDefaultsResponse) Reset() {
 	*x = GetGenerationDefaultsResponse{}
-	mi := &file_amai_v1_testcontrol_proto_msgTypes[30]
+	mi := &file_amai_v1_testcontrol_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1730,7 +2142,7 @@ func (x *GetGenerationDefaultsResponse) String() string {
 func (*GetGenerationDefaultsResponse) ProtoMessage() {}
 
 func (x *GetGenerationDefaultsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_amai_v1_testcontrol_proto_msgTypes[30]
+	mi := &file_amai_v1_testcontrol_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1743,7 +2155,7 @@ func (x *GetGenerationDefaultsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetGenerationDefaultsResponse.ProtoReflect.Descriptor instead.
 func (*GetGenerationDefaultsResponse) Descriptor() ([]byte, []int) {
-	return file_amai_v1_testcontrol_proto_rawDescGZIP(), []int{30}
+	return file_amai_v1_testcontrol_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *GetGenerationDefaultsResponse) GetDayCloseGraceSeconds() float64 {
@@ -1765,7 +2177,7 @@ type GenerationWindow struct {
 
 func (x *GenerationWindow) Reset() {
 	*x = GenerationWindow{}
-	mi := &file_amai_v1_testcontrol_proto_msgTypes[31]
+	mi := &file_amai_v1_testcontrol_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1777,7 +2189,7 @@ func (x *GenerationWindow) String() string {
 func (*GenerationWindow) ProtoMessage() {}
 
 func (x *GenerationWindow) ProtoReflect() protoreflect.Message {
-	mi := &file_amai_v1_testcontrol_proto_msgTypes[31]
+	mi := &file_amai_v1_testcontrol_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1790,7 +2202,7 @@ func (x *GenerationWindow) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GenerationWindow.ProtoReflect.Descriptor instead.
 func (*GenerationWindow) Descriptor() ([]byte, []int) {
-	return file_amai_v1_testcontrol_proto_rawDescGZIP(), []int{31}
+	return file_amai_v1_testcontrol_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *GenerationWindow) GetMode() string {
@@ -1831,7 +2243,7 @@ type PlanGenerationRequest struct {
 
 func (x *PlanGenerationRequest) Reset() {
 	*x = PlanGenerationRequest{}
-	mi := &file_amai_v1_testcontrol_proto_msgTypes[32]
+	mi := &file_amai_v1_testcontrol_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1843,7 +2255,7 @@ func (x *PlanGenerationRequest) String() string {
 func (*PlanGenerationRequest) ProtoMessage() {}
 
 func (x *PlanGenerationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_amai_v1_testcontrol_proto_msgTypes[32]
+	mi := &file_amai_v1_testcontrol_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1856,7 +2268,7 @@ func (x *PlanGenerationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PlanGenerationRequest.ProtoReflect.Descriptor instead.
 func (*PlanGenerationRequest) Descriptor() ([]byte, []int) {
-	return file_amai_v1_testcontrol_proto_rawDescGZIP(), []int{32}
+	return file_amai_v1_testcontrol_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *PlanGenerationRequest) GetNow() *timestamppb.Timestamp {
@@ -1925,7 +2337,7 @@ type PlanGenerationResponse struct {
 
 func (x *PlanGenerationResponse) Reset() {
 	*x = PlanGenerationResponse{}
-	mi := &file_amai_v1_testcontrol_proto_msgTypes[33]
+	mi := &file_amai_v1_testcontrol_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1937,7 +2349,7 @@ func (x *PlanGenerationResponse) String() string {
 func (*PlanGenerationResponse) ProtoMessage() {}
 
 func (x *PlanGenerationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_amai_v1_testcontrol_proto_msgTypes[33]
+	mi := &file_amai_v1_testcontrol_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1950,7 +2362,7 @@ func (x *PlanGenerationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PlanGenerationResponse.ProtoReflect.Descriptor instead.
 func (*PlanGenerationResponse) Descriptor() ([]byte, []int) {
-	return file_amai_v1_testcontrol_proto_rawDescGZIP(), []int{33}
+	return file_amai_v1_testcontrol_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *PlanGenerationResponse) GetWindow() *GenerationWindow {
@@ -1978,7 +2390,7 @@ type RunGenerationRequest struct {
 
 func (x *RunGenerationRequest) Reset() {
 	*x = RunGenerationRequest{}
-	mi := &file_amai_v1_testcontrol_proto_msgTypes[34]
+	mi := &file_amai_v1_testcontrol_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1990,7 +2402,7 @@ func (x *RunGenerationRequest) String() string {
 func (*RunGenerationRequest) ProtoMessage() {}
 
 func (x *RunGenerationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_amai_v1_testcontrol_proto_msgTypes[34]
+	mi := &file_amai_v1_testcontrol_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2003,7 +2415,7 @@ func (x *RunGenerationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunGenerationRequest.ProtoReflect.Descriptor instead.
 func (*RunGenerationRequest) Descriptor() ([]byte, []int) {
-	return file_amai_v1_testcontrol_proto_rawDescGZIP(), []int{34}
+	return file_amai_v1_testcontrol_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *RunGenerationRequest) GetWindow() *GenerationWindow {
@@ -2060,7 +2472,7 @@ type TokenUsage struct {
 
 func (x *TokenUsage) Reset() {
 	*x = TokenUsage{}
-	mi := &file_amai_v1_testcontrol_proto_msgTypes[35]
+	mi := &file_amai_v1_testcontrol_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2072,7 +2484,7 @@ func (x *TokenUsage) String() string {
 func (*TokenUsage) ProtoMessage() {}
 
 func (x *TokenUsage) ProtoReflect() protoreflect.Message {
-	mi := &file_amai_v1_testcontrol_proto_msgTypes[35]
+	mi := &file_amai_v1_testcontrol_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2085,7 +2497,7 @@ func (x *TokenUsage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TokenUsage.ProtoReflect.Descriptor instead.
 func (*TokenUsage) Descriptor() ([]byte, []int) {
-	return file_amai_v1_testcontrol_proto_rawDescGZIP(), []int{35}
+	return file_amai_v1_testcontrol_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *TokenUsage) GetInputTokens() int64 {
@@ -2146,7 +2558,7 @@ type GenerationRunRecord struct {
 
 func (x *GenerationRunRecord) Reset() {
 	*x = GenerationRunRecord{}
-	mi := &file_amai_v1_testcontrol_proto_msgTypes[36]
+	mi := &file_amai_v1_testcontrol_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2158,7 +2570,7 @@ func (x *GenerationRunRecord) String() string {
 func (*GenerationRunRecord) ProtoMessage() {}
 
 func (x *GenerationRunRecord) ProtoReflect() protoreflect.Message {
-	mi := &file_amai_v1_testcontrol_proto_msgTypes[36]
+	mi := &file_amai_v1_testcontrol_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2171,7 +2583,7 @@ func (x *GenerationRunRecord) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GenerationRunRecord.ProtoReflect.Descriptor instead.
 func (*GenerationRunRecord) Descriptor() ([]byte, []int) {
-	return file_amai_v1_testcontrol_proto_rawDescGZIP(), []int{36}
+	return file_amai_v1_testcontrol_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *GenerationRunRecord) GetStatus() string {
@@ -2302,7 +2714,7 @@ type RunGenerationResponse struct {
 
 func (x *RunGenerationResponse) Reset() {
 	*x = RunGenerationResponse{}
-	mi := &file_amai_v1_testcontrol_proto_msgTypes[37]
+	mi := &file_amai_v1_testcontrol_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2314,7 +2726,7 @@ func (x *RunGenerationResponse) String() string {
 func (*RunGenerationResponse) ProtoMessage() {}
 
 func (x *RunGenerationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_amai_v1_testcontrol_proto_msgTypes[37]
+	mi := &file_amai_v1_testcontrol_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2327,7 +2739,7 @@ func (x *RunGenerationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunGenerationResponse.ProtoReflect.Descriptor instead.
 func (*RunGenerationResponse) Descriptor() ([]byte, []int) {
-	return file_amai_v1_testcontrol_proto_rawDescGZIP(), []int{37}
+	return file_amai_v1_testcontrol_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *RunGenerationResponse) GetRecord() *GenerationRunRecord {
@@ -2351,7 +2763,7 @@ type ToolCall struct {
 
 func (x *ToolCall) Reset() {
 	*x = ToolCall{}
-	mi := &file_amai_v1_testcontrol_proto_msgTypes[38]
+	mi := &file_amai_v1_testcontrol_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2363,7 +2775,7 @@ func (x *ToolCall) String() string {
 func (*ToolCall) ProtoMessage() {}
 
 func (x *ToolCall) ProtoReflect() protoreflect.Message {
-	mi := &file_amai_v1_testcontrol_proto_msgTypes[38]
+	mi := &file_amai_v1_testcontrol_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2376,7 +2788,7 @@ func (x *ToolCall) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ToolCall.ProtoReflect.Descriptor instead.
 func (*ToolCall) Descriptor() ([]byte, []int) {
-	return file_amai_v1_testcontrol_proto_rawDescGZIP(), []int{38}
+	return file_amai_v1_testcontrol_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *ToolCall) GetRun() int32 {
@@ -2422,7 +2834,7 @@ type GetToolCallTranscriptRequest struct {
 
 func (x *GetToolCallTranscriptRequest) Reset() {
 	*x = GetToolCallTranscriptRequest{}
-	mi := &file_amai_v1_testcontrol_proto_msgTypes[39]
+	mi := &file_amai_v1_testcontrol_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2434,7 +2846,7 @@ func (x *GetToolCallTranscriptRequest) String() string {
 func (*GetToolCallTranscriptRequest) ProtoMessage() {}
 
 func (x *GetToolCallTranscriptRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_amai_v1_testcontrol_proto_msgTypes[39]
+	mi := &file_amai_v1_testcontrol_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2447,7 +2859,7 @@ func (x *GetToolCallTranscriptRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetToolCallTranscriptRequest.ProtoReflect.Descriptor instead.
 func (*GetToolCallTranscriptRequest) Descriptor() ([]byte, []int) {
-	return file_amai_v1_testcontrol_proto_rawDescGZIP(), []int{39}
+	return file_amai_v1_testcontrol_proto_rawDescGZIP(), []int{45}
 }
 
 type GetToolCallTranscriptResponse struct {
@@ -2459,7 +2871,7 @@ type GetToolCallTranscriptResponse struct {
 
 func (x *GetToolCallTranscriptResponse) Reset() {
 	*x = GetToolCallTranscriptResponse{}
-	mi := &file_amai_v1_testcontrol_proto_msgTypes[40]
+	mi := &file_amai_v1_testcontrol_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2471,7 +2883,7 @@ func (x *GetToolCallTranscriptResponse) String() string {
 func (*GetToolCallTranscriptResponse) ProtoMessage() {}
 
 func (x *GetToolCallTranscriptResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_amai_v1_testcontrol_proto_msgTypes[40]
+	mi := &file_amai_v1_testcontrol_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2484,7 +2896,7 @@ func (x *GetToolCallTranscriptResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetToolCallTranscriptResponse.ProtoReflect.Descriptor instead.
 func (*GetToolCallTranscriptResponse) Descriptor() ([]byte, []int) {
-	return file_amai_v1_testcontrol_proto_rawDescGZIP(), []int{40}
+	return file_amai_v1_testcontrol_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *GetToolCallTranscriptResponse) GetCalls() []*ToolCall {
@@ -2504,7 +2916,7 @@ type DrainClassificationQueueRequest struct {
 
 func (x *DrainClassificationQueueRequest) Reset() {
 	*x = DrainClassificationQueueRequest{}
-	mi := &file_amai_v1_testcontrol_proto_msgTypes[41]
+	mi := &file_amai_v1_testcontrol_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2516,7 +2928,7 @@ func (x *DrainClassificationQueueRequest) String() string {
 func (*DrainClassificationQueueRequest) ProtoMessage() {}
 
 func (x *DrainClassificationQueueRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_amai_v1_testcontrol_proto_msgTypes[41]
+	mi := &file_amai_v1_testcontrol_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2529,7 +2941,7 @@ func (x *DrainClassificationQueueRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DrainClassificationQueueRequest.ProtoReflect.Descriptor instead.
 func (*DrainClassificationQueueRequest) Descriptor() ([]byte, []int) {
-	return file_amai_v1_testcontrol_proto_rawDescGZIP(), []int{41}
+	return file_amai_v1_testcontrol_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *DrainClassificationQueueRequest) GetClassifierModel() string {
@@ -2551,7 +2963,7 @@ type DrainClassificationQueueResponse struct {
 
 func (x *DrainClassificationQueueResponse) Reset() {
 	*x = DrainClassificationQueueResponse{}
-	mi := &file_amai_v1_testcontrol_proto_msgTypes[42]
+	mi := &file_amai_v1_testcontrol_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2563,7 +2975,7 @@ func (x *DrainClassificationQueueResponse) String() string {
 func (*DrainClassificationQueueResponse) ProtoMessage() {}
 
 func (x *DrainClassificationQueueResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_amai_v1_testcontrol_proto_msgTypes[42]
+	mi := &file_amai_v1_testcontrol_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2576,7 +2988,7 @@ func (x *DrainClassificationQueueResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DrainClassificationQueueResponse.ProtoReflect.Descriptor instead.
 func (*DrainClassificationQueueResponse) Descriptor() ([]byte, []int) {
-	return file_amai_v1_testcontrol_proto_rawDescGZIP(), []int{42}
+	return file_amai_v1_testcontrol_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *DrainClassificationQueueResponse) GetClassifier() string {
@@ -2610,7 +3022,7 @@ type DescribeClassifierRequest struct {
 
 func (x *DescribeClassifierRequest) Reset() {
 	*x = DescribeClassifierRequest{}
-	mi := &file_amai_v1_testcontrol_proto_msgTypes[43]
+	mi := &file_amai_v1_testcontrol_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2622,7 +3034,7 @@ func (x *DescribeClassifierRequest) String() string {
 func (*DescribeClassifierRequest) ProtoMessage() {}
 
 func (x *DescribeClassifierRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_amai_v1_testcontrol_proto_msgTypes[43]
+	mi := &file_amai_v1_testcontrol_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2635,7 +3047,7 @@ func (x *DescribeClassifierRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DescribeClassifierRequest.ProtoReflect.Descriptor instead.
 func (*DescribeClassifierRequest) Descriptor() ([]byte, []int) {
-	return file_amai_v1_testcontrol_proto_rawDescGZIP(), []int{43}
+	return file_amai_v1_testcontrol_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *DescribeClassifierRequest) GetClassifierModel() string {
@@ -2660,7 +3072,7 @@ type DescribeClassifierResponse struct {
 
 func (x *DescribeClassifierResponse) Reset() {
 	*x = DescribeClassifierResponse{}
-	mi := &file_amai_v1_testcontrol_proto_msgTypes[44]
+	mi := &file_amai_v1_testcontrol_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2672,7 +3084,7 @@ func (x *DescribeClassifierResponse) String() string {
 func (*DescribeClassifierResponse) ProtoMessage() {}
 
 func (x *DescribeClassifierResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_amai_v1_testcontrol_proto_msgTypes[44]
+	mi := &file_amai_v1_testcontrol_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2685,7 +3097,7 @@ func (x *DescribeClassifierResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DescribeClassifierResponse.ProtoReflect.Descriptor instead.
 func (*DescribeClassifierResponse) Descriptor() ([]byte, []int) {
-	return file_amai_v1_testcontrol_proto_rawDescGZIP(), []int{44}
+	return file_amai_v1_testcontrol_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *DescribeClassifierResponse) GetAvailable() bool {
@@ -2726,7 +3138,7 @@ type BlockTopics struct {
 
 func (x *BlockTopics) Reset() {
 	*x = BlockTopics{}
-	mi := &file_amai_v1_testcontrol_proto_msgTypes[45]
+	mi := &file_amai_v1_testcontrol_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2738,7 +3150,7 @@ func (x *BlockTopics) String() string {
 func (*BlockTopics) ProtoMessage() {}
 
 func (x *BlockTopics) ProtoReflect() protoreflect.Message {
-	mi := &file_amai_v1_testcontrol_proto_msgTypes[45]
+	mi := &file_amai_v1_testcontrol_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2751,7 +3163,7 @@ func (x *BlockTopics) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BlockTopics.ProtoReflect.Descriptor instead.
 func (*BlockTopics) Descriptor() ([]byte, []int) {
-	return file_amai_v1_testcontrol_proto_rawDescGZIP(), []int{45}
+	return file_amai_v1_testcontrol_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *BlockTopics) GetBlockId() int64 {
@@ -2781,7 +3193,7 @@ type PlaceObservationTopicsRequest struct {
 
 func (x *PlaceObservationTopicsRequest) Reset() {
 	*x = PlaceObservationTopicsRequest{}
-	mi := &file_amai_v1_testcontrol_proto_msgTypes[46]
+	mi := &file_amai_v1_testcontrol_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2793,7 +3205,7 @@ func (x *PlaceObservationTopicsRequest) String() string {
 func (*PlaceObservationTopicsRequest) ProtoMessage() {}
 
 func (x *PlaceObservationTopicsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_amai_v1_testcontrol_proto_msgTypes[46]
+	mi := &file_amai_v1_testcontrol_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2806,7 +3218,7 @@ func (x *PlaceObservationTopicsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PlaceObservationTopicsRequest.ProtoReflect.Descriptor instead.
 func (*PlaceObservationTopicsRequest) Descriptor() ([]byte, []int) {
-	return file_amai_v1_testcontrol_proto_rawDescGZIP(), []int{46}
+	return file_amai_v1_testcontrol_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *PlaceObservationTopicsRequest) GetObservationId() string {
@@ -2847,7 +3259,7 @@ type PlaceObservationTopicsResponse struct {
 
 func (x *PlaceObservationTopicsResponse) Reset() {
 	*x = PlaceObservationTopicsResponse{}
-	mi := &file_amai_v1_testcontrol_proto_msgTypes[47]
+	mi := &file_amai_v1_testcontrol_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2859,7 +3271,7 @@ func (x *PlaceObservationTopicsResponse) String() string {
 func (*PlaceObservationTopicsResponse) ProtoMessage() {}
 
 func (x *PlaceObservationTopicsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_amai_v1_testcontrol_proto_msgTypes[47]
+	mi := &file_amai_v1_testcontrol_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2872,7 +3284,7 @@ func (x *PlaceObservationTopicsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PlaceObservationTopicsResponse.ProtoReflect.Descriptor instead.
 func (*PlaceObservationTopicsResponse) Descriptor() ([]byte, []int) {
-	return file_amai_v1_testcontrol_proto_rawDescGZIP(), []int{47}
+	return file_amai_v1_testcontrol_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *PlaceObservationTopicsResponse) GetWritten() int32 {
@@ -2894,7 +3306,7 @@ type ClassifyForReaderRequest struct {
 
 func (x *ClassifyForReaderRequest) Reset() {
 	*x = ClassifyForReaderRequest{}
-	mi := &file_amai_v1_testcontrol_proto_msgTypes[48]
+	mi := &file_amai_v1_testcontrol_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2906,7 +3318,7 @@ func (x *ClassifyForReaderRequest) String() string {
 func (*ClassifyForReaderRequest) ProtoMessage() {}
 
 func (x *ClassifyForReaderRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_amai_v1_testcontrol_proto_msgTypes[48]
+	mi := &file_amai_v1_testcontrol_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2919,7 +3331,7 @@ func (x *ClassifyForReaderRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ClassifyForReaderRequest.ProtoReflect.Descriptor instead.
 func (*ClassifyForReaderRequest) Descriptor() ([]byte, []int) {
-	return file_amai_v1_testcontrol_proto_rawDescGZIP(), []int{48}
+	return file_amai_v1_testcontrol_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *ClassifyForReaderRequest) GetPrincipal() string {
@@ -2953,7 +3365,7 @@ type ClassifyForReaderResponse struct {
 
 func (x *ClassifyForReaderResponse) Reset() {
 	*x = ClassifyForReaderResponse{}
-	mi := &file_amai_v1_testcontrol_proto_msgTypes[49]
+	mi := &file_amai_v1_testcontrol_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2965,7 +3377,7 @@ func (x *ClassifyForReaderResponse) String() string {
 func (*ClassifyForReaderResponse) ProtoMessage() {}
 
 func (x *ClassifyForReaderResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_amai_v1_testcontrol_proto_msgTypes[49]
+	mi := &file_amai_v1_testcontrol_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2978,7 +3390,7 @@ func (x *ClassifyForReaderResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ClassifyForReaderResponse.ProtoReflect.Descriptor instead.
 func (*ClassifyForReaderResponse) Descriptor() ([]byte, []int) {
-	return file_amai_v1_testcontrol_proto_rawDescGZIP(), []int{49}
+	return file_amai_v1_testcontrol_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *ClassifyForReaderResponse) GetClassified() int32 {
@@ -3020,7 +3432,7 @@ type AskAssistantRequest struct {
 
 func (x *AskAssistantRequest) Reset() {
 	*x = AskAssistantRequest{}
-	mi := &file_amai_v1_testcontrol_proto_msgTypes[50]
+	mi := &file_amai_v1_testcontrol_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3032,7 +3444,7 @@ func (x *AskAssistantRequest) String() string {
 func (*AskAssistantRequest) ProtoMessage() {}
 
 func (x *AskAssistantRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_amai_v1_testcontrol_proto_msgTypes[50]
+	mi := &file_amai_v1_testcontrol_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3045,7 +3457,7 @@ func (x *AskAssistantRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AskAssistantRequest.ProtoReflect.Descriptor instead.
 func (*AskAssistantRequest) Descriptor() ([]byte, []int) {
-	return file_amai_v1_testcontrol_proto_rawDescGZIP(), []int{50}
+	return file_amai_v1_testcontrol_proto_rawDescGZIP(), []int{56}
 }
 
 func (x *AskAssistantRequest) GetWithMemory() bool {
@@ -3130,7 +3542,7 @@ type AskAssistantResponse struct {
 
 func (x *AskAssistantResponse) Reset() {
 	*x = AskAssistantResponse{}
-	mi := &file_amai_v1_testcontrol_proto_msgTypes[51]
+	mi := &file_amai_v1_testcontrol_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3142,7 +3554,7 @@ func (x *AskAssistantResponse) String() string {
 func (*AskAssistantResponse) ProtoMessage() {}
 
 func (x *AskAssistantResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_amai_v1_testcontrol_proto_msgTypes[51]
+	mi := &file_amai_v1_testcontrol_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3155,7 +3567,7 @@ func (x *AskAssistantResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AskAssistantResponse.ProtoReflect.Descriptor instead.
 func (*AskAssistantResponse) Descriptor() ([]byte, []int) {
-	return file_amai_v1_testcontrol_proto_rawDescGZIP(), []int{51}
+	return file_amai_v1_testcontrol_proto_rawDescGZIP(), []int{57}
 }
 
 func (x *AskAssistantResponse) GetAnswer() string {
@@ -3352,7 +3764,43 @@ const file_amai_v1_testcontrol_proto_rawDesc = "" +
 	"\routput_tokens\x18\a \x01(\x03R\foutputTokens\"$\n" +
 	"\"GetClassificationStatisticsRequest\"[\n" +
 	"#GetClassificationStatisticsResponse\x124\n" +
-	"\x06groups\x18\x01 \x03(\v2\x1c.amai.v1.ClassificationGroupR\x06groups\"\x1e\n" +
+	"\x06groups\x18\x01 \x03(\v2\x1c.amai.v1.ClassificationGroupR\x06groups\"e\n" +
+	" GetOnDemandClassificationRequest\x12$\n" +
+	"\x0eafter_event_id\x18\x01 \x01(\x03R\fafterEventId\x12\x1b\n" +
+	"\tmax_level\x18\x02 \x01(\x05R\bmaxLevel\"\x96\x03\n" +
+	"\x13ClassificationEvent\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x18\n" +
+	"\atrigger\x18\x02 \x01(\tR\atrigger\x12\x1a\n" +
+	"\bcontexts\x18\x03 \x01(\x05R\bcontexts\x12\x1c\n" +
+	"\trequested\x18\x04 \x01(\x05R\trequested\x12\x1e\n" +
+	"\n" +
+	"classified\x18\x05 \x01(\x05R\n" +
+	"classified\x12\x16\n" +
+	"\x06joined\x18\x06 \x01(\x05R\x06joined\x12\x18\n" +
+	"\aoutcome\x18\a \x01(\tR\aoutcome\x121\n" +
+	"\x14latency_milliseconds\x18\b \x01(\x05R\x13latencyMilliseconds\x12!\n" +
+	"\finput_tokens\x18\t \x01(\x03R\vinputTokens\x12.\n" +
+	"\x13cached_input_tokens\x18\n" +
+	" \x01(\x03R\x11cachedInputTokens\x12#\n" +
+	"\routput_tokens\x18\v \x01(\x03R\foutputTokens\x12\x1e\n" +
+	"\n" +
+	"classifier\x18\f \x01(\tR\n" +
+	"classifier\"\x99\x01\n" +
+	"\x16ClassificationCoverage\x12\x14\n" +
+	"\x05layer\x18\x01 \x01(\tR\x05layer\x12\x14\n" +
+	"\x05total\x18\x02 \x01(\x05R\x05total\x12\x18\n" +
+	"\aleveled\x18\x03 \x01(\x05R\aleveled\x12\x1f\n" +
+	"\vwith_topics\x18\x04 \x01(\x05R\n" +
+	"withTopics\x12\x18\n" +
+	"\asettled\x18\x05 \x01(\x05R\asettled\"\xb7\x01\n" +
+	"!GetOnDemandClassificationResponse\x12\x1f\n" +
+	"\vmodel_calls\x18\x01 \x01(\x03R\n" +
+	"modelCalls\x124\n" +
+	"\x06events\x18\x02 \x03(\v2\x1c.amai.v1.ClassificationEventR\x06events\x12;\n" +
+	"\bcoverage\x18\x03 \x03(\v2\x1f.amai.v1.ClassificationCoverageR\bcoverage\"-\n" +
+	"\x17SnapshotDatabaseRequest\x12\x12\n" +
+	"\x04path\x18\x01 \x01(\tR\x04path\"\x1a\n" +
+	"\x18SnapshotDatabaseResponse\"\x1e\n" +
 	"\x1cGetGenerationDefaultsRequest\"V\n" +
 	"\x1dGetGenerationDefaultsResponse\x125\n" +
 	"\x17day_close_grace_seconds\x18\x01 \x01(\x01R\x14dayCloseGraceSeconds\"\x98\x01\n" +
@@ -3482,7 +3930,7 @@ const file_amai_v1_testcontrol_proto_rawDesc = "" +
 	"\x0epreparation_ms\x18\a \x01(\x05R\rpreparationMs\x12\x1b\n" +
 	"\tmemory_ms\x18\b \x01(\x05R\bmemoryMs\x12'\n" +
 	"\rfirst_text_ms\x18\t \x01(\x05H\x00R\vfirstTextMs\x88\x01\x01B\x10\n" +
-	"\x0e_first_text_ms2\xfa\x0e\n" +
+	"\x0e_first_text_ms2\xc7\x10\n" +
 	"\x12TestControlService\x12H\n" +
 	"\vGetOverview\x12\x1b.amai.v1.GetOverviewRequest\x1a\x1c.amai.v1.GetOverviewResponse\x12N\n" +
 	"\rPlaceActivity\x12\x1d.amai.v1.PlaceActivityRequest\x1a\x1e.amai.v1.PlaceActivityResponse\x12H\n" +
@@ -3494,7 +3942,9 @@ const file_amai_v1_testcontrol_proto_rawDesc = "" +
 	"\x12GetStoreStatistics\x12\".amai.v1.GetStoreStatisticsRequest\x1a#.amai.v1.GetStoreStatisticsResponse\x12f\n" +
 	"\x15GetDataDirectoryBytes\x12%.amai.v1.GetDataDirectoryBytesRequest\x1a&.amai.v1.GetDataDirectoryBytesResponse\x12W\n" +
 	"\x10GetResourceUsage\x12 .amai.v1.GetResourceUsageRequest\x1a!.amai.v1.GetResourceUsageResponse\x12x\n" +
-	"\x1bGetClassificationStatistics\x12+.amai.v1.GetClassificationStatisticsRequest\x1a,.amai.v1.GetClassificationStatisticsResponse\x12f\n" +
+	"\x1bGetClassificationStatistics\x12+.amai.v1.GetClassificationStatisticsRequest\x1a,.amai.v1.GetClassificationStatisticsResponse\x12r\n" +
+	"\x19GetOnDemandClassification\x12).amai.v1.GetOnDemandClassificationRequest\x1a*.amai.v1.GetOnDemandClassificationResponse\x12W\n" +
+	"\x10SnapshotDatabase\x12 .amai.v1.SnapshotDatabaseRequest\x1a!.amai.v1.SnapshotDatabaseResponse\x12f\n" +
 	"\x15GetGenerationDefaults\x12%.amai.v1.GetGenerationDefaultsRequest\x1a&.amai.v1.GetGenerationDefaultsResponse\x12Q\n" +
 	"\x0ePlanGeneration\x12\x1e.amai.v1.PlanGenerationRequest\x1a\x1f.amai.v1.PlanGenerationResponse\x12N\n" +
 	"\rRunGeneration\x12\x1d.amai.v1.RunGenerationRequest\x1a\x1e.amai.v1.RunGenerationResponse\x12f\n" +
@@ -3518,7 +3968,7 @@ func file_amai_v1_testcontrol_proto_rawDescGZIP() []byte {
 	return file_amai_v1_testcontrol_proto_rawDescData
 }
 
-var file_amai_v1_testcontrol_proto_msgTypes = make([]protoimpl.MessageInfo, 54)
+var file_amai_v1_testcontrol_proto_msgTypes = make([]protoimpl.MessageInfo, 60)
 var file_amai_v1_testcontrol_proto_goTypes = []any{
 	(*GetOverviewRequest)(nil),                  // 0: amai.v1.GetOverviewRequest
 	(*OverviewExcerpt)(nil),                     // 1: amai.v1.OverviewExcerpt
@@ -3549,39 +3999,45 @@ var file_amai_v1_testcontrol_proto_goTypes = []any{
 	(*ClassificationGroup)(nil),                 // 26: amai.v1.ClassificationGroup
 	(*GetClassificationStatisticsRequest)(nil),  // 27: amai.v1.GetClassificationStatisticsRequest
 	(*GetClassificationStatisticsResponse)(nil), // 28: amai.v1.GetClassificationStatisticsResponse
-	(*GetGenerationDefaultsRequest)(nil),        // 29: amai.v1.GetGenerationDefaultsRequest
-	(*GetGenerationDefaultsResponse)(nil),       // 30: amai.v1.GetGenerationDefaultsResponse
-	(*GenerationWindow)(nil),                    // 31: amai.v1.GenerationWindow
-	(*PlanGenerationRequest)(nil),               // 32: amai.v1.PlanGenerationRequest
-	(*PlanGenerationResponse)(nil),              // 33: amai.v1.PlanGenerationResponse
-	(*RunGenerationRequest)(nil),                // 34: amai.v1.RunGenerationRequest
-	(*TokenUsage)(nil),                          // 35: amai.v1.TokenUsage
-	(*GenerationRunRecord)(nil),                 // 36: amai.v1.GenerationRunRecord
-	(*RunGenerationResponse)(nil),               // 37: amai.v1.RunGenerationResponse
-	(*ToolCall)(nil),                            // 38: amai.v1.ToolCall
-	(*GetToolCallTranscriptRequest)(nil),        // 39: amai.v1.GetToolCallTranscriptRequest
-	(*GetToolCallTranscriptResponse)(nil),       // 40: amai.v1.GetToolCallTranscriptResponse
-	(*DrainClassificationQueueRequest)(nil),     // 41: amai.v1.DrainClassificationQueueRequest
-	(*DrainClassificationQueueResponse)(nil),    // 42: amai.v1.DrainClassificationQueueResponse
-	(*DescribeClassifierRequest)(nil),           // 43: amai.v1.DescribeClassifierRequest
-	(*DescribeClassifierResponse)(nil),          // 44: amai.v1.DescribeClassifierResponse
-	(*BlockTopics)(nil),                         // 45: amai.v1.BlockTopics
-	(*PlaceObservationTopicsRequest)(nil),       // 46: amai.v1.PlaceObservationTopicsRequest
-	(*PlaceObservationTopicsResponse)(nil),      // 47: amai.v1.PlaceObservationTopicsResponse
-	(*ClassifyForReaderRequest)(nil),            // 48: amai.v1.ClassifyForReaderRequest
-	(*ClassifyForReaderResponse)(nil),           // 49: amai.v1.ClassifyForReaderResponse
-	(*AskAssistantRequest)(nil),                 // 50: amai.v1.AskAssistantRequest
-	(*AskAssistantResponse)(nil),                // 51: amai.v1.AskAssistantResponse
-	nil,                                         // 52: amai.v1.GenerationRunRecord.RejectReasonsEntry
-	nil,                                         // 53: amai.v1.ToolCall.ArgumentsEntry
-	(*timestamppb.Timestamp)(nil),               // 54: google.protobuf.Timestamp
-	(v1.PrivacyLevel)(0),                        // 55: amai.v1.PrivacyLevel
-	(*v1.ContentTopics)(nil),                    // 56: amai.v1.ContentTopics
-	(*v1.AssistantMemorySource)(nil),            // 57: amai.v1.AssistantMemorySource
+	(*GetOnDemandClassificationRequest)(nil),    // 29: amai.v1.GetOnDemandClassificationRequest
+	(*ClassificationEvent)(nil),                 // 30: amai.v1.ClassificationEvent
+	(*ClassificationCoverage)(nil),              // 31: amai.v1.ClassificationCoverage
+	(*GetOnDemandClassificationResponse)(nil),   // 32: amai.v1.GetOnDemandClassificationResponse
+	(*SnapshotDatabaseRequest)(nil),             // 33: amai.v1.SnapshotDatabaseRequest
+	(*SnapshotDatabaseResponse)(nil),            // 34: amai.v1.SnapshotDatabaseResponse
+	(*GetGenerationDefaultsRequest)(nil),        // 35: amai.v1.GetGenerationDefaultsRequest
+	(*GetGenerationDefaultsResponse)(nil),       // 36: amai.v1.GetGenerationDefaultsResponse
+	(*GenerationWindow)(nil),                    // 37: amai.v1.GenerationWindow
+	(*PlanGenerationRequest)(nil),               // 38: amai.v1.PlanGenerationRequest
+	(*PlanGenerationResponse)(nil),              // 39: amai.v1.PlanGenerationResponse
+	(*RunGenerationRequest)(nil),                // 40: amai.v1.RunGenerationRequest
+	(*TokenUsage)(nil),                          // 41: amai.v1.TokenUsage
+	(*GenerationRunRecord)(nil),                 // 42: amai.v1.GenerationRunRecord
+	(*RunGenerationResponse)(nil),               // 43: amai.v1.RunGenerationResponse
+	(*ToolCall)(nil),                            // 44: amai.v1.ToolCall
+	(*GetToolCallTranscriptRequest)(nil),        // 45: amai.v1.GetToolCallTranscriptRequest
+	(*GetToolCallTranscriptResponse)(nil),       // 46: amai.v1.GetToolCallTranscriptResponse
+	(*DrainClassificationQueueRequest)(nil),     // 47: amai.v1.DrainClassificationQueueRequest
+	(*DrainClassificationQueueResponse)(nil),    // 48: amai.v1.DrainClassificationQueueResponse
+	(*DescribeClassifierRequest)(nil),           // 49: amai.v1.DescribeClassifierRequest
+	(*DescribeClassifierResponse)(nil),          // 50: amai.v1.DescribeClassifierResponse
+	(*BlockTopics)(nil),                         // 51: amai.v1.BlockTopics
+	(*PlaceObservationTopicsRequest)(nil),       // 52: amai.v1.PlaceObservationTopicsRequest
+	(*PlaceObservationTopicsResponse)(nil),      // 53: amai.v1.PlaceObservationTopicsResponse
+	(*ClassifyForReaderRequest)(nil),            // 54: amai.v1.ClassifyForReaderRequest
+	(*ClassifyForReaderResponse)(nil),           // 55: amai.v1.ClassifyForReaderResponse
+	(*AskAssistantRequest)(nil),                 // 56: amai.v1.AskAssistantRequest
+	(*AskAssistantResponse)(nil),                // 57: amai.v1.AskAssistantResponse
+	nil,                                         // 58: amai.v1.GenerationRunRecord.RejectReasonsEntry
+	nil,                                         // 59: amai.v1.ToolCall.ArgumentsEntry
+	(*timestamppb.Timestamp)(nil),               // 60: google.protobuf.Timestamp
+	(v1.PrivacyLevel)(0),                        // 61: amai.v1.PrivacyLevel
+	(*v1.ContentTopics)(nil),                    // 62: amai.v1.ContentTopics
+	(*v1.AssistantMemorySource)(nil),            // 63: amai.v1.AssistantMemorySource
 }
 var file_amai_v1_testcontrol_proto_depIdxs = []int32{
-	54, // 0: amai.v1.GetOverviewRequest.from_time:type_name -> google.protobuf.Timestamp
-	54, // 1: amai.v1.GetOverviewRequest.to_time:type_name -> google.protobuf.Timestamp
+	60, // 0: amai.v1.GetOverviewRequest.from_time:type_name -> google.protobuf.Timestamp
+	60, // 1: amai.v1.GetOverviewRequest.to_time:type_name -> google.protobuf.Timestamp
 	1,  // 2: amai.v1.OverviewWindow.excerpts:type_name -> amai.v1.OverviewExcerpt
 	1,  // 3: amai.v1.OverviewBackgroundWindow.excerpt:type_name -> amai.v1.OverviewExcerpt
 	2,  // 4: amai.v1.OverviewSegment.contexts:type_name -> amai.v1.OverviewContext
@@ -3590,78 +4046,84 @@ var file_amai_v1_testcontrol_proto_depIdxs = []int32{
 	4,  // 7: amai.v1.OverviewSegment.background_windows:type_name -> amai.v1.OverviewBackgroundWindow
 	6,  // 8: amai.v1.GetOverviewResponse.apps:type_name -> amai.v1.OverviewAppShare
 	5,  // 9: amai.v1.GetOverviewResponse.segments:type_name -> amai.v1.OverviewSegment
-	54, // 10: amai.v1.PlaceActivityRequest.start_time:type_name -> google.protobuf.Timestamp
-	54, // 11: amai.v1.PlaceActivityRequest.end_time:type_name -> google.protobuf.Timestamp
-	55, // 12: amai.v1.PlaceActivityRequest.level:type_name -> amai.v1.PrivacyLevel
-	55, // 13: amai.v1.PlaceMemoryRequest.level:type_name -> amai.v1.PrivacyLevel
+	60, // 10: amai.v1.PlaceActivityRequest.start_time:type_name -> google.protobuf.Timestamp
+	60, // 11: amai.v1.PlaceActivityRequest.end_time:type_name -> google.protobuf.Timestamp
+	61, // 12: amai.v1.PlaceActivityRequest.level:type_name -> amai.v1.PrivacyLevel
+	61, // 13: amai.v1.PlaceMemoryRequest.level:type_name -> amai.v1.PrivacyLevel
 	26, // 14: amai.v1.GetClassificationStatisticsResponse.groups:type_name -> amai.v1.ClassificationGroup
-	54, // 15: amai.v1.GenerationWindow.start_time:type_name -> google.protobuf.Timestamp
-	54, // 16: amai.v1.GenerationWindow.end_time:type_name -> google.protobuf.Timestamp
-	54, // 17: amai.v1.PlanGenerationRequest.now:type_name -> google.protobuf.Timestamp
-	54, // 18: amai.v1.PlanGenerationRequest.incremental_cursor:type_name -> google.protobuf.Timestamp
-	54, // 19: amai.v1.PlanGenerationRequest.day_close_cursor:type_name -> google.protobuf.Timestamp
-	54, // 20: amai.v1.PlanGenerationRequest.ingested_until:type_name -> google.protobuf.Timestamp
-	54, // 21: amai.v1.PlanGenerationRequest.next_after_incremental:type_name -> google.protobuf.Timestamp
-	54, // 22: amai.v1.PlanGenerationRequest.next_after_day_close:type_name -> google.protobuf.Timestamp
-	31, // 23: amai.v1.PlanGenerationResponse.window:type_name -> amai.v1.GenerationWindow
-	31, // 24: amai.v1.RunGenerationRequest.window:type_name -> amai.v1.GenerationWindow
-	54, // 25: amai.v1.RunGenerationRequest.now:type_name -> google.protobuf.Timestamp
-	52, // 26: amai.v1.GenerationRunRecord.reject_reasons:type_name -> amai.v1.GenerationRunRecord.RejectReasonsEntry
-	35, // 27: amai.v1.GenerationRunRecord.all_attempts:type_name -> amai.v1.TokenUsage
-	36, // 28: amai.v1.RunGenerationResponse.record:type_name -> amai.v1.GenerationRunRecord
-	53, // 29: amai.v1.ToolCall.arguments:type_name -> amai.v1.ToolCall.ArgumentsEntry
-	38, // 30: amai.v1.GetToolCallTranscriptResponse.calls:type_name -> amai.v1.ToolCall
-	56, // 31: amai.v1.BlockTopics.topics:type_name -> amai.v1.ContentTopics
-	45, // 32: amai.v1.PlaceObservationTopicsRequest.blocks:type_name -> amai.v1.BlockTopics
-	56, // 33: amai.v1.PlaceObservationTopicsRequest.app:type_name -> amai.v1.ContentTopics
-	56, // 34: amai.v1.PlaceObservationTopicsRequest.title:type_name -> amai.v1.ContentTopics
-	54, // 35: amai.v1.AskAssistantRequest.now:type_name -> google.protobuf.Timestamp
-	57, // 36: amai.v1.AskAssistantResponse.sources:type_name -> amai.v1.AssistantMemorySource
-	0,  // 37: amai.v1.TestControlService.GetOverview:input_type -> amai.v1.GetOverviewRequest
-	8,  // 38: amai.v1.TestControlService.PlaceActivity:input_type -> amai.v1.PlaceActivityRequest
-	10, // 39: amai.v1.TestControlService.PlaceMemory:input_type -> amai.v1.PlaceMemoryRequest
-	12, // 40: amai.v1.TestControlService.AuthorizeCloudEngine:input_type -> amai.v1.AuthorizeCloudEngineRequest
-	14, // 41: amai.v1.TestControlService.SyncAssistantDefaultGrants:input_type -> amai.v1.SyncAssistantDefaultGrantsRequest
-	16, // 42: amai.v1.TestControlService.WaitIngestIdle:input_type -> amai.v1.WaitIngestIdleRequest
-	18, // 43: amai.v1.TestControlService.GetIngestStatistics:input_type -> amai.v1.GetIngestStatisticsRequest
-	20, // 44: amai.v1.TestControlService.GetStoreStatistics:input_type -> amai.v1.GetStoreStatisticsRequest
-	22, // 45: amai.v1.TestControlService.GetDataDirectoryBytes:input_type -> amai.v1.GetDataDirectoryBytesRequest
-	24, // 46: amai.v1.TestControlService.GetResourceUsage:input_type -> amai.v1.GetResourceUsageRequest
-	27, // 47: amai.v1.TestControlService.GetClassificationStatistics:input_type -> amai.v1.GetClassificationStatisticsRequest
-	29, // 48: amai.v1.TestControlService.GetGenerationDefaults:input_type -> amai.v1.GetGenerationDefaultsRequest
-	32, // 49: amai.v1.TestControlService.PlanGeneration:input_type -> amai.v1.PlanGenerationRequest
-	34, // 50: amai.v1.TestControlService.RunGeneration:input_type -> amai.v1.RunGenerationRequest
-	39, // 51: amai.v1.TestControlService.GetToolCallTranscript:input_type -> amai.v1.GetToolCallTranscriptRequest
-	41, // 52: amai.v1.TestControlService.DrainClassificationQueue:input_type -> amai.v1.DrainClassificationQueueRequest
-	43, // 53: amai.v1.TestControlService.DescribeClassifier:input_type -> amai.v1.DescribeClassifierRequest
-	46, // 54: amai.v1.TestControlService.PlaceObservationTopics:input_type -> amai.v1.PlaceObservationTopicsRequest
-	48, // 55: amai.v1.TestControlService.ClassifyForReader:input_type -> amai.v1.ClassifyForReaderRequest
-	50, // 56: amai.v1.TestControlService.AskAssistant:input_type -> amai.v1.AskAssistantRequest
-	7,  // 57: amai.v1.TestControlService.GetOverview:output_type -> amai.v1.GetOverviewResponse
-	9,  // 58: amai.v1.TestControlService.PlaceActivity:output_type -> amai.v1.PlaceActivityResponse
-	11, // 59: amai.v1.TestControlService.PlaceMemory:output_type -> amai.v1.PlaceMemoryResponse
-	13, // 60: amai.v1.TestControlService.AuthorizeCloudEngine:output_type -> amai.v1.AuthorizeCloudEngineResponse
-	15, // 61: amai.v1.TestControlService.SyncAssistantDefaultGrants:output_type -> amai.v1.SyncAssistantDefaultGrantsResponse
-	17, // 62: amai.v1.TestControlService.WaitIngestIdle:output_type -> amai.v1.WaitIngestIdleResponse
-	19, // 63: amai.v1.TestControlService.GetIngestStatistics:output_type -> amai.v1.GetIngestStatisticsResponse
-	21, // 64: amai.v1.TestControlService.GetStoreStatistics:output_type -> amai.v1.GetStoreStatisticsResponse
-	23, // 65: amai.v1.TestControlService.GetDataDirectoryBytes:output_type -> amai.v1.GetDataDirectoryBytesResponse
-	25, // 66: amai.v1.TestControlService.GetResourceUsage:output_type -> amai.v1.GetResourceUsageResponse
-	28, // 67: amai.v1.TestControlService.GetClassificationStatistics:output_type -> amai.v1.GetClassificationStatisticsResponse
-	30, // 68: amai.v1.TestControlService.GetGenerationDefaults:output_type -> amai.v1.GetGenerationDefaultsResponse
-	33, // 69: amai.v1.TestControlService.PlanGeneration:output_type -> amai.v1.PlanGenerationResponse
-	37, // 70: amai.v1.TestControlService.RunGeneration:output_type -> amai.v1.RunGenerationResponse
-	40, // 71: amai.v1.TestControlService.GetToolCallTranscript:output_type -> amai.v1.GetToolCallTranscriptResponse
-	42, // 72: amai.v1.TestControlService.DrainClassificationQueue:output_type -> amai.v1.DrainClassificationQueueResponse
-	44, // 73: amai.v1.TestControlService.DescribeClassifier:output_type -> amai.v1.DescribeClassifierResponse
-	47, // 74: amai.v1.TestControlService.PlaceObservationTopics:output_type -> amai.v1.PlaceObservationTopicsResponse
-	49, // 75: amai.v1.TestControlService.ClassifyForReader:output_type -> amai.v1.ClassifyForReaderResponse
-	51, // 76: amai.v1.TestControlService.AskAssistant:output_type -> amai.v1.AskAssistantResponse
-	57, // [57:77] is the sub-list for method output_type
-	37, // [37:57] is the sub-list for method input_type
-	37, // [37:37] is the sub-list for extension type_name
-	37, // [37:37] is the sub-list for extension extendee
-	0,  // [0:37] is the sub-list for field type_name
+	30, // 15: amai.v1.GetOnDemandClassificationResponse.events:type_name -> amai.v1.ClassificationEvent
+	31, // 16: amai.v1.GetOnDemandClassificationResponse.coverage:type_name -> amai.v1.ClassificationCoverage
+	60, // 17: amai.v1.GenerationWindow.start_time:type_name -> google.protobuf.Timestamp
+	60, // 18: amai.v1.GenerationWindow.end_time:type_name -> google.protobuf.Timestamp
+	60, // 19: amai.v1.PlanGenerationRequest.now:type_name -> google.protobuf.Timestamp
+	60, // 20: amai.v1.PlanGenerationRequest.incremental_cursor:type_name -> google.protobuf.Timestamp
+	60, // 21: amai.v1.PlanGenerationRequest.day_close_cursor:type_name -> google.protobuf.Timestamp
+	60, // 22: amai.v1.PlanGenerationRequest.ingested_until:type_name -> google.protobuf.Timestamp
+	60, // 23: amai.v1.PlanGenerationRequest.next_after_incremental:type_name -> google.protobuf.Timestamp
+	60, // 24: amai.v1.PlanGenerationRequest.next_after_day_close:type_name -> google.protobuf.Timestamp
+	37, // 25: amai.v1.PlanGenerationResponse.window:type_name -> amai.v1.GenerationWindow
+	37, // 26: amai.v1.RunGenerationRequest.window:type_name -> amai.v1.GenerationWindow
+	60, // 27: amai.v1.RunGenerationRequest.now:type_name -> google.protobuf.Timestamp
+	58, // 28: amai.v1.GenerationRunRecord.reject_reasons:type_name -> amai.v1.GenerationRunRecord.RejectReasonsEntry
+	41, // 29: amai.v1.GenerationRunRecord.all_attempts:type_name -> amai.v1.TokenUsage
+	42, // 30: amai.v1.RunGenerationResponse.record:type_name -> amai.v1.GenerationRunRecord
+	59, // 31: amai.v1.ToolCall.arguments:type_name -> amai.v1.ToolCall.ArgumentsEntry
+	44, // 32: amai.v1.GetToolCallTranscriptResponse.calls:type_name -> amai.v1.ToolCall
+	62, // 33: amai.v1.BlockTopics.topics:type_name -> amai.v1.ContentTopics
+	51, // 34: amai.v1.PlaceObservationTopicsRequest.blocks:type_name -> amai.v1.BlockTopics
+	62, // 35: amai.v1.PlaceObservationTopicsRequest.app:type_name -> amai.v1.ContentTopics
+	62, // 36: amai.v1.PlaceObservationTopicsRequest.title:type_name -> amai.v1.ContentTopics
+	60, // 37: amai.v1.AskAssistantRequest.now:type_name -> google.protobuf.Timestamp
+	63, // 38: amai.v1.AskAssistantResponse.sources:type_name -> amai.v1.AssistantMemorySource
+	0,  // 39: amai.v1.TestControlService.GetOverview:input_type -> amai.v1.GetOverviewRequest
+	8,  // 40: amai.v1.TestControlService.PlaceActivity:input_type -> amai.v1.PlaceActivityRequest
+	10, // 41: amai.v1.TestControlService.PlaceMemory:input_type -> amai.v1.PlaceMemoryRequest
+	12, // 42: amai.v1.TestControlService.AuthorizeCloudEngine:input_type -> amai.v1.AuthorizeCloudEngineRequest
+	14, // 43: amai.v1.TestControlService.SyncAssistantDefaultGrants:input_type -> amai.v1.SyncAssistantDefaultGrantsRequest
+	16, // 44: amai.v1.TestControlService.WaitIngestIdle:input_type -> amai.v1.WaitIngestIdleRequest
+	18, // 45: amai.v1.TestControlService.GetIngestStatistics:input_type -> amai.v1.GetIngestStatisticsRequest
+	20, // 46: amai.v1.TestControlService.GetStoreStatistics:input_type -> amai.v1.GetStoreStatisticsRequest
+	22, // 47: amai.v1.TestControlService.GetDataDirectoryBytes:input_type -> amai.v1.GetDataDirectoryBytesRequest
+	24, // 48: amai.v1.TestControlService.GetResourceUsage:input_type -> amai.v1.GetResourceUsageRequest
+	27, // 49: amai.v1.TestControlService.GetClassificationStatistics:input_type -> amai.v1.GetClassificationStatisticsRequest
+	29, // 50: amai.v1.TestControlService.GetOnDemandClassification:input_type -> amai.v1.GetOnDemandClassificationRequest
+	33, // 51: amai.v1.TestControlService.SnapshotDatabase:input_type -> amai.v1.SnapshotDatabaseRequest
+	35, // 52: amai.v1.TestControlService.GetGenerationDefaults:input_type -> amai.v1.GetGenerationDefaultsRequest
+	38, // 53: amai.v1.TestControlService.PlanGeneration:input_type -> amai.v1.PlanGenerationRequest
+	40, // 54: amai.v1.TestControlService.RunGeneration:input_type -> amai.v1.RunGenerationRequest
+	45, // 55: amai.v1.TestControlService.GetToolCallTranscript:input_type -> amai.v1.GetToolCallTranscriptRequest
+	47, // 56: amai.v1.TestControlService.DrainClassificationQueue:input_type -> amai.v1.DrainClassificationQueueRequest
+	49, // 57: amai.v1.TestControlService.DescribeClassifier:input_type -> amai.v1.DescribeClassifierRequest
+	52, // 58: amai.v1.TestControlService.PlaceObservationTopics:input_type -> amai.v1.PlaceObservationTopicsRequest
+	54, // 59: amai.v1.TestControlService.ClassifyForReader:input_type -> amai.v1.ClassifyForReaderRequest
+	56, // 60: amai.v1.TestControlService.AskAssistant:input_type -> amai.v1.AskAssistantRequest
+	7,  // 61: amai.v1.TestControlService.GetOverview:output_type -> amai.v1.GetOverviewResponse
+	9,  // 62: amai.v1.TestControlService.PlaceActivity:output_type -> amai.v1.PlaceActivityResponse
+	11, // 63: amai.v1.TestControlService.PlaceMemory:output_type -> amai.v1.PlaceMemoryResponse
+	13, // 64: amai.v1.TestControlService.AuthorizeCloudEngine:output_type -> amai.v1.AuthorizeCloudEngineResponse
+	15, // 65: amai.v1.TestControlService.SyncAssistantDefaultGrants:output_type -> amai.v1.SyncAssistantDefaultGrantsResponse
+	17, // 66: amai.v1.TestControlService.WaitIngestIdle:output_type -> amai.v1.WaitIngestIdleResponse
+	19, // 67: amai.v1.TestControlService.GetIngestStatistics:output_type -> amai.v1.GetIngestStatisticsResponse
+	21, // 68: amai.v1.TestControlService.GetStoreStatistics:output_type -> amai.v1.GetStoreStatisticsResponse
+	23, // 69: amai.v1.TestControlService.GetDataDirectoryBytes:output_type -> amai.v1.GetDataDirectoryBytesResponse
+	25, // 70: amai.v1.TestControlService.GetResourceUsage:output_type -> amai.v1.GetResourceUsageResponse
+	28, // 71: amai.v1.TestControlService.GetClassificationStatistics:output_type -> amai.v1.GetClassificationStatisticsResponse
+	32, // 72: amai.v1.TestControlService.GetOnDemandClassification:output_type -> amai.v1.GetOnDemandClassificationResponse
+	34, // 73: amai.v1.TestControlService.SnapshotDatabase:output_type -> amai.v1.SnapshotDatabaseResponse
+	36, // 74: amai.v1.TestControlService.GetGenerationDefaults:output_type -> amai.v1.GetGenerationDefaultsResponse
+	39, // 75: amai.v1.TestControlService.PlanGeneration:output_type -> amai.v1.PlanGenerationResponse
+	43, // 76: amai.v1.TestControlService.RunGeneration:output_type -> amai.v1.RunGenerationResponse
+	46, // 77: amai.v1.TestControlService.GetToolCallTranscript:output_type -> amai.v1.GetToolCallTranscriptResponse
+	48, // 78: amai.v1.TestControlService.DrainClassificationQueue:output_type -> amai.v1.DrainClassificationQueueResponse
+	50, // 79: amai.v1.TestControlService.DescribeClassifier:output_type -> amai.v1.DescribeClassifierResponse
+	53, // 80: amai.v1.TestControlService.PlaceObservationTopics:output_type -> amai.v1.PlaceObservationTopicsResponse
+	55, // 81: amai.v1.TestControlService.ClassifyForReader:output_type -> amai.v1.ClassifyForReaderResponse
+	57, // 82: amai.v1.TestControlService.AskAssistant:output_type -> amai.v1.AskAssistantResponse
+	61, // [61:83] is the sub-list for method output_type
+	39, // [39:61] is the sub-list for method input_type
+	39, // [39:39] is the sub-list for extension type_name
+	39, // [39:39] is the sub-list for extension extendee
+	0,  // [0:39] is the sub-list for field type_name
 }
 
 func init() { file_amai_v1_testcontrol_proto_init() }
@@ -3676,15 +4138,15 @@ func file_amai_v1_testcontrol_proto_init() {
 	file_amai_v1_testcontrol_proto_msgTypes[8].OneofWrappers = []any{}
 	file_amai_v1_testcontrol_proto_msgTypes[10].OneofWrappers = []any{}
 	file_amai_v1_testcontrol_proto_msgTypes[21].OneofWrappers = []any{}
-	file_amai_v1_testcontrol_proto_msgTypes[32].OneofWrappers = []any{}
-	file_amai_v1_testcontrol_proto_msgTypes[51].OneofWrappers = []any{}
+	file_amai_v1_testcontrol_proto_msgTypes[38].OneofWrappers = []any{}
+	file_amai_v1_testcontrol_proto_msgTypes[57].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_amai_v1_testcontrol_proto_rawDesc), len(file_amai_v1_testcontrol_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   54,
+			NumMessages:   60,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

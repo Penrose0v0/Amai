@@ -429,6 +429,44 @@ public struct SUTClassificationGroup: Codable, Sendable, Equatable {
     public var outputTokens: Int
 }
 
+/// 正式的按需分类（对外 MCP 读取之前）到目前为止的记账。只有数量、耗时与标识。
+public struct SUTOnDemandClassification: Codable, Sendable, Equatable {
+    /// 被测系统启动以来实际发出的模型调用次数。
+    public var modelCalls: Int
+    public var events: [SUTClassificationEvent]
+    /// 现在各层的分类覆盖。
+    public var coverage: [SUTClassificationCoverage]
+
+    public var lastEventId: Int64 { events.map(\.id).max() ?? 0 }
+}
+
+/// 一次按需分类请求。
+public struct SUTClassificationEvent: Codable, Sendable, Equatable {
+    public var id: Int64
+    public var trigger: String
+    public var classifier: String
+    public var contexts: Int
+    public var requested: Int
+    public var classified: Int
+    public var joined: Int
+    public var outcome: String
+    public var milliseconds: Int
+    public var inputTokens: Int
+    public var cachedInputTokens: Int
+    public var outputTokens: Int
+}
+
+/// 一层数据的分类覆盖（不含 L4）。
+public struct SUTClassificationCoverage: Codable, Sendable, Equatable {
+    /// memory、activity、block、title。
+    public var layer: String
+    public var total: Int
+    public var leveled: Int
+    public var withTopics: Int
+    /// 只开放一部分类别的读取方来读时不用再等判定的。
+    public var settled: Int
+}
+
 // MARK: - 活动、记忆、人物、证据
 
 public struct SUTActivity: Codable, Sendable, Equatable, Identifiable {

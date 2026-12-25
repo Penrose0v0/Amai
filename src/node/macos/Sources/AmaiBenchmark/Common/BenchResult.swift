@@ -218,6 +218,8 @@ public struct BenchOptions: Sendable {
     public var driver: (any SUTDriver)?
     /// 压力实验在哪里运行：给了就在子进程里（`amai-bench stress-worker`，评测方法 2）；nil 时在评测进程里（单元测试用）。
     public var stressWorker: StressWorker?
+    /// 每次重复、每个场景结束时把主数据库（合成数据）的快照留在明细目录里：查"为什么读不到"时要看当时的等级与类别。
+    public var keepsDatabases = false
     public var log: @Sendable (String) -> Void = { _ in }
     let scratchRoot: URL
 

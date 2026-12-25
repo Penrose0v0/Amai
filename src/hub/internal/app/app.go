@@ -605,6 +605,10 @@ type TestBuildHooks struct {
 	// MCPNow 是对外 MCP 的"现在"（`today` / `yesterday` 的解析与检索的时间衰减）。评测在合成场景的时间上让外部 Agent 提问，
 	// 与助手问答的固定时钟相同（docs/benchmark.md §7.8）。nil 时用 Config.Now。
 	MCPNow func() time.Time
+	// WrapClassifierModel 包住正式的按需分类用的模型（数调用次数）。
+	WrapClassifierModel func(llm.Model) llm.Model
+	// Classifier 代替正式的按需分类的分类器（不调用模型的替身）；nil 时按设置里的记忆模型。
+	Classifier func() privacy.Availability
 }
 
 // runtimeHints 处理同机 Node 上报的运行时提示（传输层已确认它来自本机 socket 上的同一用户）。

@@ -703,8 +703,8 @@ final class StdioMCPSession: @unchecked Sendable {
         try send(["jsonrpc": "2.0", "method": "notifications/initialized"])
     }
 
-    func callTool(id: Int, name: String, arguments: [String: Any]) throws -> (text: String, isError: Bool) {
-        let response = try request(id: id, "tools/call", ["name": name, "arguments": arguments])
+    func callTool(id: Int, name: String, arguments: [String: Any], timeout: TimeInterval = 120) throws -> (text: String, isError: Bool) {
+        let response = try request(id: id, "tools/call", ["name": name, "arguments": arguments], timeout: timeout)
         if let error = response["error"] { throw Failure(description: "JSON-RPC error: \(error)") }
         let result = response["result"] as? [String: Any] ?? [:]
         let text = (result["content"] as? [[String: Any]] ?? []).compactMap { $0["text"] as? String }.joined(separator: "\n")
@@ -728,7 +728,7 @@ final class StdioMCPSession: @unchecked Sendable {
                 return line
             }
             guard let line else {
-                Thread.sleep(forTimeInterval: 0.02)
+                Thread.sleep(forTimeInterval: 0.002) // 再次调用只有几毫秒，轮询间隔要比它小
                 continue
             }
             guard let object = try? JSONSerialization.jsonObject(with: line) as? [String: Any] else { continue }

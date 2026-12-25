@@ -62,6 +62,8 @@ type FactoryContext struct {
 	Home string
 	// Claude Code 子进程的工作目录的上级；为空时用系统临时目录。
 	TemporaryDirectory string
+	// WrapModel 包住构造好的模型（外发闸门之内）；nil 时不包。只有测试构建设置它，用来数实际的模型调用次数。
+	WrapModel func(llm.Model) llm.Model
 }
 
 // 没有可用分类器时的原因，写进事件记录（与 Swift 的字符串相同）。
@@ -111,6 +113,9 @@ func MakeClassifier(configuration EngineConfiguration, context FactoryContext) A
 	default:
 		// 未配置（以及认不出来的取值，含已移除的 `local`）。
 		return Unavailable(ReasonNotConfigured)
+	}
+	if context.WrapModel != nil {
+		model = context.WrapModel(model)
 	}
 	// 外发闸门：存进数据库的内容已经脱敏，这里再做一次凭据替换（ADR-0015）；本机服务的请求原样通过。
 	gated := llm.NewGatedModel(model)

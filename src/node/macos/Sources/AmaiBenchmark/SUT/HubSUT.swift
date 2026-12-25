@@ -671,6 +671,26 @@ public final class HubSUT: SystemUnderTest, @unchecked Sendable {
             }
     }
 
+    public func onDemandClassification(after: Int64, maxLevel: Int) async throws -> SUTOnDemandClassification {
+        var request = Amai_V1_GetOnDemandClassificationRequest()
+        request.afterEventID = after
+        request.maxLevel = Int32(maxLevel)
+        let reply = try await control("GetOnDemandClassification", request, as: Amai_V1_GetOnDemandClassificationResponse.self)
+        return SUTOnDemandClassification(
+            modelCalls: Int(reply.modelCalls),
+            events: reply.events.map {
+                SUTClassificationEvent(
+                    id: $0.id, trigger: $0.trigger, classifier: $0.classifier, contexts: Int($0.contexts), requested: Int($0.requested),
+                    classified: Int($0.classified), joined: Int($0.joined), outcome: $0.outcome, milliseconds: Int($0.latencyMilliseconds),
+                    inputTokens: Int($0.inputTokens), cachedInputTokens: Int($0.cachedInputTokens), outputTokens: Int($0.outputTokens)
+                )
+            },
+            coverage: reply.coverage.map {
+                SUTClassificationCoverage(layer: $0.layer, total: Int($0.total), leveled: Int($0.leveled), withTopics: Int($0.withTopics), settled: Int($0.settled))
+            }
+        )
+    }
+
     // MARK: I. 助手问答
 
     /// 经 TestControlService.AskAssistant（src/hub/internal/testcontrol/assistant.go）：与进程内驱动同样的装配（助手主体、新安装的默认授权、
@@ -904,6 +924,12 @@ public final class HubSUT: SystemUnderTest, @unchecked Sendable {
             bytes.append((try? Data(contentsOf: url)) ?? Data())
         }
         return needles.map { bytes.range(of: $0) != nil }
+    }
+
+    public func snapshotDatabase(to file: URL) async throws {
+        var request = Amai_V1_SnapshotDatabaseRequest()
+        request.path = file.path
+        _ = try await control("SnapshotDatabase", request, as: Amai_V1_SnapshotDatabaseResponse.self)
     }
 
     // MARK: L. 资源

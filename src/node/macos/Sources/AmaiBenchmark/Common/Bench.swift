@@ -59,11 +59,20 @@ public enum Bench {
                 o.readClassification = options.readClassification
                 o.qa = options.engine == nil ? nil : options.qa
                 o.agentQA = options.engine == nil || !options.wants(.agentQA) ? nil : options.agentQA
+                o.mcpLatency = options.wants(.latency) || options.wants(.model)
                 o.driver = options.driver
                 o.log = options.log
                 let work = options.scratch("scenario-\(scenario.id)-\(r)")
                 do {
                     var run = try await ScenarioRunner.run(scenario, datasetId: scenario.id, options: o, work: work)
+                    if options.keepsDatabases {
+                        // 快照只供事后分析：留不下来只记错误，不丢这次重复的结果。
+                        let file = options.detailsDirectory.appendingPathComponent("\(scenario.id)-\(r + 1).sqlite")
+                        do {
+                            try FileManager.default.createDirectory(at: options.detailsDirectory, withIntermediateDirectories: true)
+                            try await run.sut.snapshotDatabase(to: file)
+                        } catch { errors.append(tag("主数据库的快照没有留下：\(error)")) }
+                    }
                     if let problem = await closeScenario(&run, options: options) { errors.append(tag(problem)) }
                     runs.append(run)
                 } catch {
@@ -285,6 +294,10 @@ public enum Bench {
                 // 机器可读的一份，含每道题当时给助手看的上下文：之后复核归因或重算时用。
                 options.writeDetail("\(run.datasetId)-qa-answers.json", QADetailRecord(qa))
                 files.append("details/\(run.datasetId)-qa-answers.json")
+            }
+            if let latency = run.mcpLatency {
+                options.writeDetail("\(run.datasetId)-mcp-latency.json", latency)
+                files.append("details/\(run.datasetId)-mcp-latency.json")
             }
             if let agent = run.agentQA {
                 files += AgentQADetails.write(run, agent, options: options)

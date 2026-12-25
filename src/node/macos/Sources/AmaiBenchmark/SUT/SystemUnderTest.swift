@@ -78,6 +78,8 @@ public protocol SystemUnderTest: Sendable {
     /// 只在评测的合成数据上存在，不进普通日志。
     func toolCallTranscript() async -> [ToolCallRecord]
     func classificationStatistics() async throws -> [SUTClassificationGroup]
+    /// 正式的按需分类的模型调用次数、编号大于 `after` 的事件，以及对上限为 `maxLevel` 的读取方的分类覆盖。
+    func onDemandClassification(after: Int64, maxLevel: Int) async throws -> SUTOnDemandClassification
 
     // MARK: I. 助手问答
 
@@ -112,6 +114,9 @@ public protocol SystemUnderTest: Sendable {
     func storeDirectoryBytes() async -> Int64
     /// 数据目录里除图像（HEIC）之外的全部文件字节（含 WAL）里，是否出现了这些字节串；与入参一一对应。
     func storeContains(_ needles: [Data]) async -> [Bool]
+
+    /// 把主数据库复制成一个独立的文件（事务一致的快照）；目标已存在时抛错。
+    func snapshotDatabase(to file: URL) async throws
 
     // MARK: M. 对外 MCP
 

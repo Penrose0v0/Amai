@@ -32,6 +32,7 @@ import (
 	"github.com/Penrose0v0/Amai/src/hub/internal/auth"
 	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 	"github.com/Penrose0v0/Amai/src/hub/internal/ingest"
+	"github.com/Penrose0v0/Amai/src/hub/internal/privacy"
 	"github.com/Penrose0v0/Amai/src/hub/internal/testcontrol/gen/amai/v1/testcontrolv1connect"
 )
 
@@ -66,16 +67,23 @@ func Install(cfg *app.Config) {
 		// 评测给错了时钟：照常启动会让外部 Agent 在真实日期上提问，结果悄悄不可比。宁可起不来。
 		panic(err)
 	}
+	calls := &modelCallCounter{}
+	var classifier func() privacy.Availability
+	if fakes.mcpClassifier {
+		classifier = calls.scripted
+	}
 	cfg.TestBuild = &app.TestBuildHooks{
-		MCPNow:            mcpNow,
-		Principal:         overriddenPrincipal,
-		QueryInterceptors: []connect.Interceptor{override},
+		MCPNow:              mcpNow,
+		WrapClassifierModel: calls.wrap,
+		Classifier:          classifier,
+		Principal:           overriddenPrincipal,
+		QueryInterceptors:   []connect.Interceptor{override},
 		Register: func(h *app.Hub, mux *http.ServeMux, options connect.HandlerOption) error {
 			logger := cfg.Logger
 			if logger == nil {
 				logger = slog.Default()
 			}
-			svc := &service{hub: h, counting: counting, dataDir: cfg.DataDir, logger: logger, fakes: fakes}
+			svc := &service{hub: h, counting: counting, dataDir: cfg.DataDir, logger: logger, fakes: fakes, onDemandCalls: calls}
 			mux.Handle(testcontrolv1connect.NewTestControlServiceHandler(svc, options, connect.WithInterceptors(override)))
 			return nil
 		},
@@ -87,10 +95,11 @@ func Install(cfg *app.Config) {
 //	AMAI_HUB_TEST_GENERATION_ENGINE=scripted   记忆生成用 BenchScriptExecutor
 //	AMAI_HUB_TEST_ASSISTANT_MODEL=scripted     助手（正式的 AssistantService 与 AskAssistant）用 ScriptedAssistantModel
 //	AMAI_HUB_TEST_CLASSIFIER=scripted          隐私分类（DrainClassificationQueue、读后分类）用 ScriptedClassifier
+//	AMAI_HUB_TEST_MCP_CLASSIFIER=scripted      正式的按需分类（对外 MCP 读取之前的分类）用 ScriptedClassifier
 //
 // 都不设置时，测试控制服务按请求里的模型调用本机的 Claude Code（与进程内驱动相同的来源）。
 type testFakes struct {
-	generation, assistant, classifier bool
+	generation, assistant, classifier, mcpClassifier bool
 }
 
 func fakesFromEnv(getenv func(string) string) testFakes {
@@ -98,6 +107,8 @@ func fakesFromEnv(getenv func(string) string) testFakes {
 		generation: getenv(EnvGenerationEngine) == "scripted",
 		assistant:  getenv(EnvAssistantModel) == "scripted",
 		classifier: getenv(EnvClassifier) == "scripted",
+
+		mcpClassifier: getenv(EnvMCPClassifier) == "scripted",
 	}
 }
 

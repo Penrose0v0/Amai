@@ -127,6 +127,11 @@ private struct RoundTripSUT: SystemUnderTest {
 
     func classificationStatistics() async throws -> [SUTClassificationGroup] { try wire(try await inner.classificationStatistics()) }
 
+    func onDemandClassification(after: Int64, maxLevel: Int) async throws -> SUTOnDemandClassification {
+        try wire(try await inner.onDemandClassification(after: after, maxLevel: maxLevel))
+    }
+    func snapshotDatabase(to file: URL) async throws { try await inner.snapshotDatabase(to: file) }
+
     func ask(_ request: SUTAskRequest) async throws -> SUTAnswer { try wire(try await inner.ask(try wire(request))) }
 
     func authorizeCloudEngine(_ name: String) async throws { try await inner.authorizeCloudEngine(name) }
@@ -233,8 +238,8 @@ struct SUTInterfaceTests {
                      MetricCatalog.totalInputTokens, MetricCatalog.totalOutputTokens, MetricCatalog.totalModelCalls, MetricCatalog.generationRetries] {
             #expect(MetricCatalog.spec(spec.id) == spec)
         }
-        // 76 个（2026-12-15）+ 外部 Agent 问答的 15 个（2026-12-22，docs/benchmark.md §7.8）。
-        #expect(MetricCatalog.all.count == 76 + MetricCatalog.specs(for: .agentQA).count)
+        // 76 个（2026-12-15）+ 对外 MCP 首次读取的 5 个（2026-12-25，§7.12）+ 外部 Agent 问答的 23 个（docs/benchmark.md §7.8）。
+        #expect(MetricCatalog.all.count == 76 + 5 + MetricCatalog.specs(for: .agentQA).count)
         #expect(MetricCatalog.specs(for: .agentQA).count == 23)
         #expect(Self.value(ctx, MetricCatalog.memoryPeak, "阶段=bridge+store")?.conditions == "进程 phys_footprint，每 100 ms 采样")
         #expect(Self.value(ctx, MetricCatalog.cpuSeconds, "阶段=bridge+store")?.conditions == "每小时屏幕活动；评测机器上测得")

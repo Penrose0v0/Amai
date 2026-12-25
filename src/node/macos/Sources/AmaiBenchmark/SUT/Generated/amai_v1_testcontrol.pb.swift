@@ -601,6 +601,124 @@ nonisolated struct Amai_V1_GetClassificationStatisticsResponse: Sendable {
   init() {}
 }
 
+nonisolated struct Amai_V1_GetOnDemandClassificationRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  /// 只返回编号大于它的事件；0 返回全部。
+  var afterEventID: Int64 = 0
+
+  /// 读取方的等级上限：超过它的内容判定了类别也读不到，不需要判定。用来算 ClassificationCoverage.settled。
+  var maxLevel: Int32 = 0
+
+  var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  init() {}
+}
+
+/// 一次按需分类请求（privacy_classification_event 的一行）。
+nonisolated struct Amai_V1_ClassificationEvent: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  var id: Int64 = 0
+
+  /// 触发来源：downstream:<工具名>。
+  var trigger: String = String()
+
+  var contexts: Int32 = 0
+
+  var requested: Int32 = 0
+
+  var classified: Int32 = 0
+
+  var joined: Int32 = 0
+
+  var outcome: String = String()
+
+  var latencyMilliseconds: Int32 = 0
+
+  var inputTokens: Int64 = 0
+
+  var cachedInputTokens: Int64 = 0
+
+  var outputTokens: Int64 = 0
+
+  /// 分类器的标识；定级与判定类别的不同。
+  var classifier: String = String()
+
+  var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  init() {}
+}
+
+/// 一层数据现在的分类情况。L4（从不分类、从不交付）不计入。
+nonisolated struct Amai_V1_ClassificationCoverage: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  /// memory（有效的长期记忆）、activity、block（屏幕内容块）、title（窗口标题）。
+  var layer: String = String()
+
+  var total: Int32 = 0
+
+  /// 已有等级的。
+  var leveled: Int32 = 0
+
+  /// 已判定类别的（长期记忆按所在分区授权，没有这一项，恒为 0）。
+  var withTopics: Int32 = 0
+
+  /// 只开放一部分类别、上限为 max_level 的读取方来读时不用再等判定的：等级超过上限，或等级与类别都有了（长期记忆只看等级）。
+  var settled: Int32 = 0
+
+  var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  init() {}
+}
+
+nonisolated struct Amai_V1_GetOnDemandClassificationResponse: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  /// Hub 启动以来，正式的按需分类（对外 MCP、助手）实际发出的模型调用次数。类别判定每一批是两次调用。
+  var modelCalls: Int64 = 0
+
+  var events: [Amai_V1_ClassificationEvent] = []
+
+  var coverage: [Amai_V1_ClassificationCoverage] = []
+
+  var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  init() {}
+}
+
+nonisolated struct Amai_V1_SnapshotDatabaseRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  /// 目标文件的绝对路径；已存在时拒绝。
+  var path: String = String()
+
+  var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  init() {}
+}
+
+nonisolated struct Amai_V1_SnapshotDatabaseResponse: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  init() {}
+}
+
 nonisolated struct Amai_V1_GetGenerationDefaultsRequest: Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
@@ -2312,6 +2430,265 @@ nonisolated extension Amai_V1_GetClassificationStatisticsResponse: SwiftProtobuf
 
   static func ==(lhs: Amai_V1_GetClassificationStatisticsResponse, rhs: Amai_V1_GetClassificationStatisticsResponse) -> Bool {
     if lhs.groups != rhs.groups {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Amai_V1_GetOnDemandClassificationRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  static let protoMessageName: String = _protobuf_package + ".GetOnDemandClassificationRequest"
+  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}after_event_id\0\u{3}max_level\0")
+
+  mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularInt64Field(value: &self.afterEventID) }()
+      case 2: try { try decoder.decodeSingularInt32Field(value: &self.maxLevel) }()
+      default: break
+      }
+    }
+  }
+
+  func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if self.afterEventID != 0 {
+      try visitor.visitSingularInt64Field(value: self.afterEventID, fieldNumber: 1)
+    }
+    if self.maxLevel != 0 {
+      try visitor.visitSingularInt32Field(value: self.maxLevel, fieldNumber: 2)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  static func ==(lhs: Amai_V1_GetOnDemandClassificationRequest, rhs: Amai_V1_GetOnDemandClassificationRequest) -> Bool {
+    if lhs.afterEventID != rhs.afterEventID {return false}
+    if lhs.maxLevel != rhs.maxLevel {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Amai_V1_ClassificationEvent: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  static let protoMessageName: String = _protobuf_package + ".ClassificationEvent"
+  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}trigger\0\u{1}contexts\0\u{1}requested\0\u{1}classified\0\u{1}joined\0\u{1}outcome\0\u{3}latency_milliseconds\0\u{3}input_tokens\0\u{3}cached_input_tokens\0\u{3}output_tokens\0\u{1}classifier\0")
+
+  mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularInt64Field(value: &self.id) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.trigger) }()
+      case 3: try { try decoder.decodeSingularInt32Field(value: &self.contexts) }()
+      case 4: try { try decoder.decodeSingularInt32Field(value: &self.requested) }()
+      case 5: try { try decoder.decodeSingularInt32Field(value: &self.classified) }()
+      case 6: try { try decoder.decodeSingularInt32Field(value: &self.joined) }()
+      case 7: try { try decoder.decodeSingularStringField(value: &self.outcome) }()
+      case 8: try { try decoder.decodeSingularInt32Field(value: &self.latencyMilliseconds) }()
+      case 9: try { try decoder.decodeSingularInt64Field(value: &self.inputTokens) }()
+      case 10: try { try decoder.decodeSingularInt64Field(value: &self.cachedInputTokens) }()
+      case 11: try { try decoder.decodeSingularInt64Field(value: &self.outputTokens) }()
+      case 12: try { try decoder.decodeSingularStringField(value: &self.classifier) }()
+      default: break
+      }
+    }
+  }
+
+  func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if self.id != 0 {
+      try visitor.visitSingularInt64Field(value: self.id, fieldNumber: 1)
+    }
+    if !self.trigger.isEmpty {
+      try visitor.visitSingularStringField(value: self.trigger, fieldNumber: 2)
+    }
+    if self.contexts != 0 {
+      try visitor.visitSingularInt32Field(value: self.contexts, fieldNumber: 3)
+    }
+    if self.requested != 0 {
+      try visitor.visitSingularInt32Field(value: self.requested, fieldNumber: 4)
+    }
+    if self.classified != 0 {
+      try visitor.visitSingularInt32Field(value: self.classified, fieldNumber: 5)
+    }
+    if self.joined != 0 {
+      try visitor.visitSingularInt32Field(value: self.joined, fieldNumber: 6)
+    }
+    if !self.outcome.isEmpty {
+      try visitor.visitSingularStringField(value: self.outcome, fieldNumber: 7)
+    }
+    if self.latencyMilliseconds != 0 {
+      try visitor.visitSingularInt32Field(value: self.latencyMilliseconds, fieldNumber: 8)
+    }
+    if self.inputTokens != 0 {
+      try visitor.visitSingularInt64Field(value: self.inputTokens, fieldNumber: 9)
+    }
+    if self.cachedInputTokens != 0 {
+      try visitor.visitSingularInt64Field(value: self.cachedInputTokens, fieldNumber: 10)
+    }
+    if self.outputTokens != 0 {
+      try visitor.visitSingularInt64Field(value: self.outputTokens, fieldNumber: 11)
+    }
+    if !self.classifier.isEmpty {
+      try visitor.visitSingularStringField(value: self.classifier, fieldNumber: 12)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  static func ==(lhs: Amai_V1_ClassificationEvent, rhs: Amai_V1_ClassificationEvent) -> Bool {
+    if lhs.id != rhs.id {return false}
+    if lhs.trigger != rhs.trigger {return false}
+    if lhs.contexts != rhs.contexts {return false}
+    if lhs.requested != rhs.requested {return false}
+    if lhs.classified != rhs.classified {return false}
+    if lhs.joined != rhs.joined {return false}
+    if lhs.outcome != rhs.outcome {return false}
+    if lhs.latencyMilliseconds != rhs.latencyMilliseconds {return false}
+    if lhs.inputTokens != rhs.inputTokens {return false}
+    if lhs.cachedInputTokens != rhs.cachedInputTokens {return false}
+    if lhs.outputTokens != rhs.outputTokens {return false}
+    if lhs.classifier != rhs.classifier {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Amai_V1_ClassificationCoverage: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  static let protoMessageName: String = _protobuf_package + ".ClassificationCoverage"
+  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}layer\0\u{1}total\0\u{1}leveled\0\u{3}with_topics\0\u{1}settled\0")
+
+  mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.layer) }()
+      case 2: try { try decoder.decodeSingularInt32Field(value: &self.total) }()
+      case 3: try { try decoder.decodeSingularInt32Field(value: &self.leveled) }()
+      case 4: try { try decoder.decodeSingularInt32Field(value: &self.withTopics) }()
+      case 5: try { try decoder.decodeSingularInt32Field(value: &self.settled) }()
+      default: break
+      }
+    }
+  }
+
+  func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.layer.isEmpty {
+      try visitor.visitSingularStringField(value: self.layer, fieldNumber: 1)
+    }
+    if self.total != 0 {
+      try visitor.visitSingularInt32Field(value: self.total, fieldNumber: 2)
+    }
+    if self.leveled != 0 {
+      try visitor.visitSingularInt32Field(value: self.leveled, fieldNumber: 3)
+    }
+    if self.withTopics != 0 {
+      try visitor.visitSingularInt32Field(value: self.withTopics, fieldNumber: 4)
+    }
+    if self.settled != 0 {
+      try visitor.visitSingularInt32Field(value: self.settled, fieldNumber: 5)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  static func ==(lhs: Amai_V1_ClassificationCoverage, rhs: Amai_V1_ClassificationCoverage) -> Bool {
+    if lhs.layer != rhs.layer {return false}
+    if lhs.total != rhs.total {return false}
+    if lhs.leveled != rhs.leveled {return false}
+    if lhs.withTopics != rhs.withTopics {return false}
+    if lhs.settled != rhs.settled {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Amai_V1_GetOnDemandClassificationResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  static let protoMessageName: String = _protobuf_package + ".GetOnDemandClassificationResponse"
+  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}model_calls\0\u{1}events\0\u{1}coverage\0")
+
+  mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularInt64Field(value: &self.modelCalls) }()
+      case 2: try { try decoder.decodeRepeatedMessageField(value: &self.events) }()
+      case 3: try { try decoder.decodeRepeatedMessageField(value: &self.coverage) }()
+      default: break
+      }
+    }
+  }
+
+  func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if self.modelCalls != 0 {
+      try visitor.visitSingularInt64Field(value: self.modelCalls, fieldNumber: 1)
+    }
+    if !self.events.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.events, fieldNumber: 2)
+    }
+    if !self.coverage.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.coverage, fieldNumber: 3)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  static func ==(lhs: Amai_V1_GetOnDemandClassificationResponse, rhs: Amai_V1_GetOnDemandClassificationResponse) -> Bool {
+    if lhs.modelCalls != rhs.modelCalls {return false}
+    if lhs.events != rhs.events {return false}
+    if lhs.coverage != rhs.coverage {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Amai_V1_SnapshotDatabaseRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  static let protoMessageName: String = _protobuf_package + ".SnapshotDatabaseRequest"
+  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}path\0")
+
+  mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.path) }()
+      default: break
+      }
+    }
+  }
+
+  func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.path.isEmpty {
+      try visitor.visitSingularStringField(value: self.path, fieldNumber: 1)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  static func ==(lhs: Amai_V1_SnapshotDatabaseRequest, rhs: Amai_V1_SnapshotDatabaseRequest) -> Bool {
+    if lhs.path != rhs.path {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Amai_V1_SnapshotDatabaseResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  static let protoMessageName: String = _protobuf_package + ".SnapshotDatabaseResponse"
+  static let _protobuf_nameMap = SwiftProtobuf._NameMap()
+
+  mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    // Load everything into unknown fields
+    while try decoder.nextFieldNumber() != nil {}
+  }
+
+  func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  static func ==(lhs: Amai_V1_SnapshotDatabaseResponse, rhs: Amai_V1_SnapshotDatabaseResponse) -> Bool {
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

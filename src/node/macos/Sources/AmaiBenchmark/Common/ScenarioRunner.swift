@@ -136,6 +136,12 @@ public enum ScenarioRunner {
         }
         run.resources = resources
 
+        // 在问答之前：快照里只有记忆生成留下的分类，没有问答时为助手补上的。
+        if options.mcpLatency, readClassification, let engine {
+            log("\(scenario.id)：对外 MCP 的首次与再次读取")
+            run.mcpLatency = try await MCPLatencyRunner.run(run, engine: engine, options: options, work: work.appendingPathComponent("mcp-latency", isDirectory: true))
+        }
+
         if let qa = options.qa {
             log("\(scenario.id)：问答（\(qa.label)）")
             let meter = ResourceMeter("qa", hub: await probe())

@@ -39,6 +39,9 @@ enum ReferenceBuilder {
     static let addedAfterReference: Set<String> = Set([
         MetricCatalog.processCpuSeconds.id, MetricCatalog.processMemoryAverage.id, MetricCatalog.processMemoryPeak.id, MetricCatalog.processExtraPower.id,
         MetricCatalog.totalInputTokens.id, MetricCatalog.totalOutputTokens.id, MetricCatalog.totalModelCalls.id, MetricCatalog.generationRetries.id,
+        // 对外 MCP 的首次与再次读取（2026-12-25，docs/benchmark.md §7.12）；测试在 `MCPLatencyTests`。
+        MetricCatalog.mcpFirstCall.id, MetricCatalog.mcpRepeatCall.id, MetricCatalog.classificationCoverage.id, MetricCatalog.onDemandCompletion.id,
+        MetricCatalog.mcpModelCalls.id,
     ]).union(MetricCatalog.specs(for: .agentQA).map(\.id))
 
     static func temporary(_ name: String) -> URL {

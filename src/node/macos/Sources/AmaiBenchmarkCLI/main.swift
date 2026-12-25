@@ -37,7 +37,7 @@ amai-bench：Amai 的统一 Benchmark（docs/benchmark.md）。四个维度、�
                  [--engine claude] [--engine-model 名字] [--incremental-span-minutes 20]
                  [--qa-model 名字] [--judge-model 名字] [--classifier-model 名字] [--hub-binary 路径]
                  [--agent-qa-model 名字] [--agent-qa-effort 级别] [--agent-qa-samples N] [--agent-qa-concurrency N]
-                 [--agent-qa-groups baseline,mcp,oracle]
+                 [--agent-qa-groups baseline,mcp,oracle] [--keep-databases]
   amai-bench report <运行目录或 result.json>          按 result.json 重新生成 report.md
   amai-bench rescore <运行目录> [--label 后缀]          补评 Agent QA 里没有 Judge 结论的作答并重算统计，写进新目录（缺省后缀 rescored）；
                                                       不重新作答，不改原运行；需要它的 details/
@@ -59,7 +59,8 @@ amai-bench：Amai 的统一 Benchmark（docs/benchmark.md）。四个维度、�
 --classifier-model：隐私分类器的评测（E11 开发集，约 60 次模型调用）；Claude Code 的模型别名。
 --hub-binary：被测的 Hub（amai-hub 的测试构建，经 Unix socket 与 Connect 协议驱动，docs/benchmark.md §7.4）。
   不给时在 src/hub/ 下用 go 构建一个放进临时目录（go build -tags amai_testcontrol ./cmd/amai-hub）。
-所有数据库都建在系统临时目录里，运行结束删除；不读取也不写入用户的数据目录。
+--keep-databases：每次重复、每个场景结束时把主数据库的快照留在 details/<场景>-<第几次>.sqlite（只有合成数据，不提交）。
+所有数据库都建在系统临时目录里，运行结束删除（除上面这一项）；不读取也不写入用户的数据目录。
 """
 
 @MainActor
@@ -147,6 +148,7 @@ case "run":
     let classifier = option("--classifier-model")
     let baselineArg = option("--baseline")
     let noReadClassification = flag("--no-read-classification")
+    let keepDatabases = flag("--keep-databases")
     let hubBinaryArg = option("--hub-binary")
     let agentModel = option("--agent-qa-model"), agentEffort = option("--agent-qa-effort")
     let agentSamples = option("--agent-qa-samples").flatMap(Int.init), agentConcurrency = option("--agent-qa-concurrency").flatMap(Int.init)
@@ -170,6 +172,7 @@ case "run":
     options.classifierModel = classifier
     options.readClassification = !noReadClassification
     options.driver = driver
+    options.keepsDatabases = keepDatabases
     // 压力实验在子进程里运行（评测方法 2，docs/benchmark.md §7.7）：子进程就是这个可执行文件的 stress-worker 子命令。
     options.stressWorker = StressWorker(
         executable: Bundle.main.executableURL ?? URL(fileURLWithPath: CommandLine.arguments[0]).standardizedFileURL.resolvingSymlinksInPath()

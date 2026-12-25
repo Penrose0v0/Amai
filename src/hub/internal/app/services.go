@@ -41,6 +41,13 @@ func memoryModelConfiguration(settings store.HubSettings) modelconfig.Configurat
 
 // classifierAvailability 是按需分类的 Resolver：每次请求前按当前的记忆模型给出分类器（ADR-0015：分类用记忆模型）。
 func (h *Hub) classifierAvailability(ctx context.Context) privacy.Availability {
+	var wrapModel func(llm.Model) llm.Model
+	if tb := h.cfg.TestBuild; tb != nil {
+		if tb.Classifier != nil {
+			return tb.Classifier()
+		}
+		wrapModel = tb.WrapClassifierModel
+	}
 	snap, err := h.Store.Settings(ctx)
 	if err != nil {
 		return privacy.Unavailable("settings unavailable")
@@ -71,6 +78,7 @@ func (h *Hub) classifierAvailability(ctx context.Context) privacy.Availability {
 			return selection.Model
 		},
 		TemporaryDirectory: filepath.Join(h.cfg.DataDir, "tmp"),
+		WrapModel:          wrapModel,
 	})
 }
 

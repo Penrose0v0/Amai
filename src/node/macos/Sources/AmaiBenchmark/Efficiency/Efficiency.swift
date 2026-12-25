@@ -262,12 +262,14 @@ enum EfficiencyEvaluator {
                 if !seconds.isEmpty { ctx.add(generationWriter.samples(seconds, variant: mode == "incremental" ? "增量运行" : "日终运行")) }
             }
         }
+        MCPLatencyEvaluator.latency(ctx)
     }
 
     static func model(_ ctx: EvalContext) {
+        MCPLatencyEvaluator.model(ctx)
         let runs = ctx.runs.filter { $0.generation != nil }
         guard !runs.isEmpty else {
-            for s in MetricCatalog.specs(for: .model) { ctx.add(MetricWriter(s).missing("没有选择记忆生成引擎（--engine claude）")) }
+            for s in MetricCatalog.specs(for: .model) where s.id != MetricCatalog.mcpModelCalls.id { ctx.add(MetricWriter(s).missing("没有选择记忆生成引擎（--engine claude）")) }
             return
         }
         let ids = runs.map(\.datasetId)

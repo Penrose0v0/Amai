@@ -336,6 +336,32 @@ public enum MetricCatalog {
         definition: "事实出现在屏幕上，到可以从主数据库检索到之间的时间：采集延迟（场景时间）+ 那一批的识别与入库耗时（实测）。到进入活动记录的延迟另由调度间隔决定（默认每 20 分钟一次增量运行）。",
         formula: "采集延迟 + 该批处理耗时", unit: .seconds, direction: .lowerIsBetter, modules: [.perception, .bridge, .store], gt: .measured,
         provenance: "新增")
+    // 对外 MCP 的首次与再次读取（2026-12-25 新增，docs/benchmark.md §7.12）。
+    public static let mcpFirstCall = MetricSpec(
+        "mcp_first_call", .latency, "MCP 首次调用耗时",
+        definition: "外部客户端第一次读一项内容时，一次工具调用从发出到收到结果的耗时：包含读之前的按需定级与类别判定。六个工具各取几组参数，每一组都从同一份没有被读过的数据库开始。",
+        formula: "单次耗时的分布，数值取中位数", unit: .milliseconds, direction: .lowerIsBetter, modules: [.store, .memory], gt: .measured,
+        provenance: "新增（v0.4.0 之后的优先事项 P1）")
+    public static let mcpRepeatCall = MetricSpec(
+        "mcp_repeat_call", .latency, "MCP 再次调用耗时",
+        definition: "同一个会话里紧接着用同样的参数再调用一次的耗时：内容已经分好时只剩检索与转发。",
+        formula: "单次耗时的分布，数值取中位数", unit: .milliseconds, direction: .lowerIsBetter, modules: [.store], gt: .measured,
+        provenance: "新增（v0.4.0 之后的优先事项 P1）")
+    public static let classificationCoverage = MetricSpec(
+        "classification_coverage", .latency, "首次读取之前的分类覆盖率",
+        definition: "记忆生成结束、还没有任何外部客户端读过时，各层数据中已经不用再等判定的比例（对只开放一部分类别、上限 L1 的客户端：等级已超过上限，或等级与类别都有了；长期记忆只看等级）。其余的在第一次读到时才判定。不含 L4。产品按设计不预先全量分类，所以不分好坏。",
+        formula: "不用再等判定的条目 / 全部条目，按层", direction: .info, modules: [.memory, .store], gt: .measured,
+        provenance: "新增（v0.4.0 之后的优先事项 P1）")
+    public static let onDemandCompletion = MetricSpec(
+        "on_demand_completion", .latency, "按需分类完成率",
+        definition: "首次调用触发的分类请求里，要求判定的条目有多少在这次调用之内得到了结果。没有得到的保持未分类、不交付，下次读到时再判定。",
+        formula: "Σ 判定了的条目 / Σ 要求判定的条目", direction: .higherIsBetter, modules: [.memory], gt: .measured,
+        provenance: "新增（v0.4.0 之后的优先事项 P1）")
+    public static let mcpModelCalls = MetricSpec(
+        "mcp_model_calls", .model, "MCP 单次调用的模型调用次数",
+        definition: "外部客户端一次工具调用让 Hub 发出的分类模型调用次数（定级每批一次，类别判定每批两次；含失败的）。主测量是首次调用，再次调用与各工具单列。",
+        formula: "Σ 模型调用 / 工具调用次数", unit: .count, direction: .lowerIsBetter, modules: [.memory], gt: .measured,
+        provenance: "新增（v0.4.0 之后的优先事项 P1）")
     public static let inputTokens = MetricSpec(
         "input_tokens", .model, "输入 Token",
         definition: "记忆生成每小时屏幕活动消耗的输入 token（各步累计，含缓存命中的部分）。",
@@ -561,6 +587,7 @@ public enum MetricCatalog {
         extraPower, processExtraPower,
         storageGrowth, duplicateShare,
         captureDelay, recognitionTime, ingestTime, overviewTime, searchTime, generationTime, availabilityDelay,
+        mcpFirstCall, mcpRepeatCall, classificationCoverage, onDemandCompletion, mcpModelCalls,
         inputTokens, outputTokens, cacheHit, modelCalls, toolCalls, inferenceCost, totalInputTokens, totalOutputTokens, totalModelCalls, generationRetries,
         qaAccuracy, qaHallucination, qaCorrectRefusal, qaFalseRefusal, qaGain, qaUnscored,
         agentOverall, agentAccuracy, agentFalsePremise, agentGeneralAccuracy, agentHallucination, agentCorrectRefusal, agentFalseRefusal, agentGain, agentOracleGap,

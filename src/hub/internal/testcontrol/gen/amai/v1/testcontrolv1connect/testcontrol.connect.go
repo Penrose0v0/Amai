@@ -66,6 +66,12 @@ const (
 	// TestControlServiceGetClassificationStatisticsProcedure is the fully-qualified name of the
 	// TestControlService's GetClassificationStatistics RPC.
 	TestControlServiceGetClassificationStatisticsProcedure = "/amai.v1.TestControlService/GetClassificationStatistics"
+	// TestControlServiceGetOnDemandClassificationProcedure is the fully-qualified name of the
+	// TestControlService's GetOnDemandClassification RPC.
+	TestControlServiceGetOnDemandClassificationProcedure = "/amai.v1.TestControlService/GetOnDemandClassification"
+	// TestControlServiceSnapshotDatabaseProcedure is the fully-qualified name of the
+	// TestControlService's SnapshotDatabase RPC.
+	TestControlServiceSnapshotDatabaseProcedure = "/amai.v1.TestControlService/SnapshotDatabase"
 	// TestControlServiceGetGenerationDefaultsProcedure is the fully-qualified name of the
 	// TestControlService's GetGenerationDefaults RPC.
 	TestControlServiceGetGenerationDefaultsProcedure = "/amai.v1.TestControlService/GetGenerationDefaults"
@@ -119,6 +125,11 @@ type TestControlServiceClient interface {
 	GetResourceUsage(context.Context, *connect.Request[v1.GetResourceUsageRequest]) (*connect.Response[v1.GetResourceUsageResponse], error)
 	// 读后分类的记账，按触发来源分组。
 	GetClassificationStatistics(context.Context, *connect.Request[v1.GetClassificationStatisticsRequest]) (*connect.Response[v1.GetClassificationStatisticsResponse], error)
+	// 对外 MCP 首次读取的评测（docs/benchmark.md §7.12）：按需分类的模型调用次数、逐条事件，以及现在各层数据的分类覆盖。
+	// 只有数量、耗时与标识，不含内容。
+	GetOnDemandClassification(context.Context, *connect.Request[v1.GetOnDemandClassificationRequest]) (*connect.Response[v1.GetOnDemandClassificationResponse], error)
+	// 把主数据库复制成一个独立的文件（事务一致的快照）。评测在快照上另起 Hub 测量首次读取，不改变场景自己的库。
+	SnapshotDatabase(context.Context, *connect.Request[v1.SnapshotDatabaseRequest]) (*connect.Response[v1.SnapshotDatabaseResponse], error)
 	// 记忆生成：一天结束后等多久做日终整理（planner 的配置）。
 	GetGenerationDefaults(context.Context, *connect.Request[v1.GetGenerationDefaultsRequest]) (*connect.Response[v1.GetGenerationDefaultsResponse], error)
 	// planner 的下一段。纯函数：状态都在请求里。
@@ -218,6 +229,18 @@ func NewTestControlServiceClient(httpClient connect.HTTPClient, baseURL string, 
 			connect.WithSchema(testControlServiceMethods.ByName("GetClassificationStatistics")),
 			connect.WithClientOptions(opts...),
 		),
+		getOnDemandClassification: connect.NewClient[v1.GetOnDemandClassificationRequest, v1.GetOnDemandClassificationResponse](
+			httpClient,
+			baseURL+TestControlServiceGetOnDemandClassificationProcedure,
+			connect.WithSchema(testControlServiceMethods.ByName("GetOnDemandClassification")),
+			connect.WithClientOptions(opts...),
+		),
+		snapshotDatabase: connect.NewClient[v1.SnapshotDatabaseRequest, v1.SnapshotDatabaseResponse](
+			httpClient,
+			baseURL+TestControlServiceSnapshotDatabaseProcedure,
+			connect.WithSchema(testControlServiceMethods.ByName("SnapshotDatabase")),
+			connect.WithClientOptions(opts...),
+		),
 		getGenerationDefaults: connect.NewClient[v1.GetGenerationDefaultsRequest, v1.GetGenerationDefaultsResponse](
 			httpClient,
 			baseURL+TestControlServiceGetGenerationDefaultsProcedure,
@@ -288,6 +311,8 @@ type testControlServiceClient struct {
 	getDataDirectoryBytes       *connect.Client[v1.GetDataDirectoryBytesRequest, v1.GetDataDirectoryBytesResponse]
 	getResourceUsage            *connect.Client[v1.GetResourceUsageRequest, v1.GetResourceUsageResponse]
 	getClassificationStatistics *connect.Client[v1.GetClassificationStatisticsRequest, v1.GetClassificationStatisticsResponse]
+	getOnDemandClassification   *connect.Client[v1.GetOnDemandClassificationRequest, v1.GetOnDemandClassificationResponse]
+	snapshotDatabase            *connect.Client[v1.SnapshotDatabaseRequest, v1.SnapshotDatabaseResponse]
 	getGenerationDefaults       *connect.Client[v1.GetGenerationDefaultsRequest, v1.GetGenerationDefaultsResponse]
 	planGeneration              *connect.Client[v1.PlanGenerationRequest, v1.PlanGenerationResponse]
 	runGeneration               *connect.Client[v1.RunGenerationRequest, v1.RunGenerationResponse]
@@ -352,6 +377,16 @@ func (c *testControlServiceClient) GetResourceUsage(ctx context.Context, req *co
 // GetClassificationStatistics calls amai.v1.TestControlService.GetClassificationStatistics.
 func (c *testControlServiceClient) GetClassificationStatistics(ctx context.Context, req *connect.Request[v1.GetClassificationStatisticsRequest]) (*connect.Response[v1.GetClassificationStatisticsResponse], error) {
 	return c.getClassificationStatistics.CallUnary(ctx, req)
+}
+
+// GetOnDemandClassification calls amai.v1.TestControlService.GetOnDemandClassification.
+func (c *testControlServiceClient) GetOnDemandClassification(ctx context.Context, req *connect.Request[v1.GetOnDemandClassificationRequest]) (*connect.Response[v1.GetOnDemandClassificationResponse], error) {
+	return c.getOnDemandClassification.CallUnary(ctx, req)
+}
+
+// SnapshotDatabase calls amai.v1.TestControlService.SnapshotDatabase.
+func (c *testControlServiceClient) SnapshotDatabase(ctx context.Context, req *connect.Request[v1.SnapshotDatabaseRequest]) (*connect.Response[v1.SnapshotDatabaseResponse], error) {
+	return c.snapshotDatabase.CallUnary(ctx, req)
 }
 
 // GetGenerationDefaults calls amai.v1.TestControlService.GetGenerationDefaults.
@@ -423,6 +458,11 @@ type TestControlServiceHandler interface {
 	GetResourceUsage(context.Context, *connect.Request[v1.GetResourceUsageRequest]) (*connect.Response[v1.GetResourceUsageResponse], error)
 	// 读后分类的记账，按触发来源分组。
 	GetClassificationStatistics(context.Context, *connect.Request[v1.GetClassificationStatisticsRequest]) (*connect.Response[v1.GetClassificationStatisticsResponse], error)
+	// 对外 MCP 首次读取的评测（docs/benchmark.md §7.12）：按需分类的模型调用次数、逐条事件，以及现在各层数据的分类覆盖。
+	// 只有数量、耗时与标识，不含内容。
+	GetOnDemandClassification(context.Context, *connect.Request[v1.GetOnDemandClassificationRequest]) (*connect.Response[v1.GetOnDemandClassificationResponse], error)
+	// 把主数据库复制成一个独立的文件（事务一致的快照）。评测在快照上另起 Hub 测量首次读取，不改变场景自己的库。
+	SnapshotDatabase(context.Context, *connect.Request[v1.SnapshotDatabaseRequest]) (*connect.Response[v1.SnapshotDatabaseResponse], error)
 	// 记忆生成：一天结束后等多久做日终整理（planner 的配置）。
 	GetGenerationDefaults(context.Context, *connect.Request[v1.GetGenerationDefaultsRequest]) (*connect.Response[v1.GetGenerationDefaultsResponse], error)
 	// planner 的下一段。纯函数：状态都在请求里。
@@ -518,6 +558,18 @@ func NewTestControlServiceHandler(svc TestControlServiceHandler, opts ...connect
 		connect.WithSchema(testControlServiceMethods.ByName("GetClassificationStatistics")),
 		connect.WithHandlerOptions(opts...),
 	)
+	testControlServiceGetOnDemandClassificationHandler := connect.NewUnaryHandler(
+		TestControlServiceGetOnDemandClassificationProcedure,
+		svc.GetOnDemandClassification,
+		connect.WithSchema(testControlServiceMethods.ByName("GetOnDemandClassification")),
+		connect.WithHandlerOptions(opts...),
+	)
+	testControlServiceSnapshotDatabaseHandler := connect.NewUnaryHandler(
+		TestControlServiceSnapshotDatabaseProcedure,
+		svc.SnapshotDatabase,
+		connect.WithSchema(testControlServiceMethods.ByName("SnapshotDatabase")),
+		connect.WithHandlerOptions(opts...),
+	)
 	testControlServiceGetGenerationDefaultsHandler := connect.NewUnaryHandler(
 		TestControlServiceGetGenerationDefaultsProcedure,
 		svc.GetGenerationDefaults,
@@ -596,6 +648,10 @@ func NewTestControlServiceHandler(svc TestControlServiceHandler, opts ...connect
 			testControlServiceGetResourceUsageHandler.ServeHTTP(w, r)
 		case TestControlServiceGetClassificationStatisticsProcedure:
 			testControlServiceGetClassificationStatisticsHandler.ServeHTTP(w, r)
+		case TestControlServiceGetOnDemandClassificationProcedure:
+			testControlServiceGetOnDemandClassificationHandler.ServeHTTP(w, r)
+		case TestControlServiceSnapshotDatabaseProcedure:
+			testControlServiceSnapshotDatabaseHandler.ServeHTTP(w, r)
 		case TestControlServiceGetGenerationDefaultsProcedure:
 			testControlServiceGetGenerationDefaultsHandler.ServeHTTP(w, r)
 		case TestControlServicePlanGenerationProcedure:
@@ -665,6 +721,14 @@ func (UnimplementedTestControlServiceHandler) GetResourceUsage(context.Context, 
 
 func (UnimplementedTestControlServiceHandler) GetClassificationStatistics(context.Context, *connect.Request[v1.GetClassificationStatisticsRequest]) (*connect.Response[v1.GetClassificationStatisticsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("amai.v1.TestControlService.GetClassificationStatistics is not implemented"))
+}
+
+func (UnimplementedTestControlServiceHandler) GetOnDemandClassification(context.Context, *connect.Request[v1.GetOnDemandClassificationRequest]) (*connect.Response[v1.GetOnDemandClassificationResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("amai.v1.TestControlService.GetOnDemandClassification is not implemented"))
+}
+
+func (UnimplementedTestControlServiceHandler) SnapshotDatabase(context.Context, *connect.Request[v1.SnapshotDatabaseRequest]) (*connect.Response[v1.SnapshotDatabaseResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("amai.v1.TestControlService.SnapshotDatabase is not implemented"))
 }
 
 func (UnimplementedTestControlServiceHandler) GetGenerationDefaults(context.Context, *connect.Request[v1.GetGenerationDefaultsRequest]) (*connect.Response[v1.GetGenerationDefaultsResponse], error) {

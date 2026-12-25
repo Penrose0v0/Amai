@@ -32,6 +32,8 @@ type service struct {
 	fakes      testFakes
 	generation generationState
 	assistant  assistantState
+	// onDemandCalls：正式的按需分类发出的模型调用次数。
+	onDemandCalls *modelCallCounter
 }
 
 var _ testcontrolv1connect.TestControlServiceHandler = (*service)(nil)
