@@ -11,8 +11,8 @@ public enum HubEndpoint: Sendable, Equatable {
     case remote(RemoteHubAddress)
 }
 
-/// 另一台机器上的 Hub：地址与它的证书指纹。指纹经带外通道得到（`amai-hub pair` 的输出），不从连接本身学习——
-/// 没有"第一次连接时信任"：没有指纹就构造不出这个值。
+/// 另一台机器上的 Hub：地址与它的证书指纹。没有"第一次连接时信任"：指纹来自带外通道（`amai-hub pair` 的输出），
+/// 或在配对时看到、并由验证码的双向证明确认过（`RemotePairing`，ADR-0027）。
 public struct RemoteHubAddress: Sendable, Equatable {
     public let host: String
     public let port: UInt16
@@ -37,16 +37,24 @@ public struct RemoteHubAddress: Sendable, Equatable {
         self.port = port
         self.fingerprint = normalized
     }
+
+    /// `主机:端口`，IPv6 带方括号。
+    public var text: String { host.contains(":") ? "[\(host)]:\(port)" : "\(host):\(port)" }
 }
 
 /// 一条 TLS 连接的指纹校验。只看叶证书的指纹：Hub 的证书是自签的，不做链校验，也不看名称与系统的信任设置
 ///（系统信任的证书指纹不符照样拒绝）。TLS 握手同时证明对方持有这张证书的私钥。
 final class PinnedTLS: @unchecked Sendable {
-    private let fingerprint: String
+    /// nil：接受任何证书，只记下它的指纹（配对前看一眼证书用，之后的连接都固定记下的指纹）。
+    private let fingerprint: String?
     private let lock = NSLock()
     private var mismatch = false
+    private var seen: String?
 
-    init(fingerprint: String) { self.fingerprint = fingerprint }
+    init(fingerprint: String?) { self.fingerprint = fingerprint }
+
+    /// 握手时对方出示的叶证书的指纹。
+    var seenFingerprint: String? { lock.withLock { seen } }
 
     /// 握手时见到的是别的证书：不是普通的连接失败，重试也不会好。
     var sawAnotherCertificate: Bool { lock.withLock { mismatch } }
@@ -60,8 +68,12 @@ final class PinnedTLS: @unchecked Sendable {
         sec_protocol_options_add_tls_application_protocol(options, "http/1.1")
         sec_protocol_options_set_verify_block(options, { [self] _, trust, complete in
             let chain = SecTrustCopyCertificateChain(sec_trust_copy_ref(trust).takeRetainedValue()) as? [SecCertificate]
-            let matches = chain?.first.map { Self.fingerprint(of: SecCertificateCopyData($0) as Data) == fingerprint } ?? false
-            if !matches { lock.withLock { mismatch = true } }
+            let presented = chain?.first.map { Self.fingerprint(of: SecCertificateCopyData($0) as Data) }
+            let matches = presented != nil && (fingerprint == nil || presented == fingerprint)
+            lock.withLock {
+                seen = presented
+                if !matches { mismatch = true }
+            }
             complete(matches)
         }, queue)
         let tcp = NWProtocolTCP.Options()

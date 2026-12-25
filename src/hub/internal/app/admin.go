@@ -109,6 +109,7 @@ func readJSON(r *http.Request, out any) bool {
 func (h *Hub) registerAdmin(mux *http.ServeMux, s *transport.Server) {
 	h.registerSecretImport(mux, s)
 	h.registerDevices(mux, s)
+	h.registerNetwork(mux, s)
 	owner := auth.RoleOwner
 	mux.Handle("GET /v1/admin/backups", s.Admin("GET /v1/admin/backups", owner, func(*http.Request, auth.Caller) transport.AdminReply {
 		if h.cfg.Backup.Dir == "" {
