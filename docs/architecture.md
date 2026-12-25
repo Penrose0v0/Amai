@@ -104,7 +104,7 @@ v0.2.1 的 Markdown 整理（`MemoryStore`、`MemorySync`、`Consolidator`，ADR
 ### 2.4 App Shell
 
 - **菜单栏**（面向普通用户）：一行运行状态与"记忆整理到 …"（记忆生成没有开启时显示"记忆生成未开启"）；暂停 / 继续记录；打开 Amai（主窗口）；问 Amai；设置；退出。正常运行时只显示状态，出现异常（缺权限、截图连续失败、还没选记忆模型、记忆模型没确认发送范围或不可用、生成记忆连续失败、配置无效、设置没能写到 Hub、连不上 Hub 或接管没有完成）时才列出问题与建议操作，图标同时变为警示。有新版本时图标变蓝，菜单最上方出现「更新到 vX」（见 [release.md](release.md)「应用内更新」）。引导没有完成时，菜单只有"继续设置…"与退出；有未迁移的 v0.2 数据时问题只列这一条说明与"打开下载页面…"（§2.8）。
-- **设置窗口**（原生 ⌘,）：顶部七个标签，均为 grouped Form。
+- **设置窗口**（原生 ⌘,）：顶部八个标签，均为 grouped Form。「设备」页：允许其他设备连接、连接到另一台 Mac 上的 Hub、已配对的设备、换下来的发件箱（[remote-app-plan.md](remote-app-plan.md)）。
   - 通用：记录状态与暂停 / 继续、界面语言与记忆语言（见 memory.md §3.7）、Markdown 导出的位置与上次导出时间。
   - 感知：采集间隔、显示器、原始缓冲的上限，屏幕录制与辅助功能权限，不记录的内容（密码输入、排除的应用）。采集参数与排除名单在配置文件中修改，这里只读展示。
   - 模型：记忆生成的开关与状态；记忆模型（三种来源并列：API Key 或模型服务（Anthropic、OpenAI 兼容接口，包括本机的 Ollama、llama.cpp 等）、ChatGPT 订阅、Claude 订阅，只显示当前来源的配置，不标注倾向性标签）。设置与账户都在 Hub 上。保存会把内容发出这台 Mac 的来源时，如果还没有对这个模型确认过发送范围，确认与保存是同一步；接口地址在本机时不需要确认（ADR-0023）。
@@ -479,7 +479,8 @@ Amai.app（Swift Node）── 子进程监管（AmaiHubSupervisor）──▶ a
   Hub 的日志 `logs/host.log`；启动配置与运行信息在 `host-run/`。数据目录的其余内容见 §4。发件箱在 `~/Library/Application Support/Amai/outbox/`。
 - **环境变量**：App 经 `AMAI_HUB_*` 告诉 Hub 凭据的存放方式与钥匙串前缀；App 与 `amai-mcp` 读 Hub 位置的变量是 `AMAI_HUB_DATA_DIR`、`AMAI_HUB_SOCKET`、`AMAI_HUB_AUTH`、`AMAI_HUB_LAUNCH`（改名之前的 `AMAI_HOST_*` 照样接受，新名优先）。
 - 独立形态（家用主机上单独运行 Hub、其他设备经 TLS 连接）的代码路径存在（`listen`、配对、设备密钥；Node 一侧是 `HubEndpoint.remote`，TLS 1.3 并固定 Hub 的证书指纹），
-  用合成数据在一台与两台机器上验证过两个 Node 进程的上传、断线、补传、各自的删除与吊销（[E23](../eval/experiments/E23-remote-node/README.md)）。**App 还不能连接远程 Hub，也没有作为产品形态验证**（host-client-architecture 的阶段 6；方案见 [remote-app-plan.md](remote-app-plan.md)，待确认）。
+  用合成数据在一台与两台机器上验证过两个 Node 进程的上传、断线、补传、各自的删除与吊销（[E23](../eval/experiments/E23-remote-node/README.md)）。正式的 App 可以连接另一台 Mac 上由 App 监管的 Hub（设置的「设备」页；做法与限制见 [remote-app-plan.md](remote-app-plan.md)，双机验收见 [E24](../eval/experiments/E24-remote-app/README.md)）；
+  没有界面、单独常驻的 Hub 还不是产品形态。记忆生成不区分设备。
 - **授权**（ADR-0026）：Hub 是账户与授权中心，Node 只代表用户发起管理请求；设备与 Agent 各自授权、各自吊销，没有连带与继承。App 默认同时有 `sensor` 与 `owner`，不区分本机与远程。
 
 ### 11.2 Hub 的包划分（`src/hub`，Go 模块）

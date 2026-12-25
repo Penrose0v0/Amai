@@ -40,7 +40,8 @@ amai-hub version
   凭据 `secrets`（keyring | file）与 `keyring_prefix`、对外 MCP `mcp_listen`、备份 `backup_dir` / `backup_keep` / `backup_interval_hours` / `backup_after_erase` 也在这里。
   已移除的内置推理服务的 `inference` / `inference_token_file`（与环境变量 `AMAI_HUB_INFERENCE`、`AMAI_HUB_INFERENCE_TOKEN_FILE`）仍然认得：读到时忽略，
   启动时记一条警告（旧的配置不报错）。模型都是外部服务，由 Hub 按设置直接调用（见下面的"模型"）。
-- 其他设备要连接时设置 `listen`（TLS 1.3，自签证书，Node 按指纹固定）。同机的 Node 经 Unix socket 与数据目录里的本地令牌连接，不需要配对。
+- 其他设备要连接时设置 `listen`（TLS 1.3，自签证书，Node 按指纹固定），或在运行中用 `PUT /v1/admin/network {"listen": "<地址>:<端口>"}` 打开、改换与关闭（空字符串；
+  只接受本机 socket 上的 owner；地址打不开是 409，不影响正在用的本机 socket；不保存，重启后回到启动配置）。App 用的是后一种。同机的 Node 经 Unix socket 与数据目录里的本地令牌连接，不需要配对。
 - 数据目录里是 v0.3.x（Swift 应用）的数据库时拒绝启动，除非带 `--adopt-swift-database`：它走与 `adoption run` 相同的完整流程（`internal/adopt`，
   docs/host-client-architecture.md §8.8）。有一次没有完成的接管时 serve 以退出码 2 拒绝启动。只有 v0.2.x 的旧数据（Markdown 记忆、旧的抽取结果）而没有数据库，
   或 Swift 的库还没有"数据库是记忆的真相"的标记而有旧数据时，`adoption run` 以**退出码 4** 拒绝（`adopt.ErrLegacyData`），不建库、不动旧数据：要先用 v0.3.x 完成迁移。

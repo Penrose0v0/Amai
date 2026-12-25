@@ -170,6 +170,15 @@ claude mcp add amai -- /Applications/Amai.app/Contents/MacOS/amai-mcp --client c
 
 任何支持 stdio 的 MCP 客户端都可以：命令是 `amai-mcp`，建议加 `--client <名称>`；不加时按 `default` 授权。
 
+### 连接着另一台 Mac 的 Mac
+
+这台 Mac 的 Amai 连接着另一台 Mac 上的 Hub 时（设置的「设备」），上面的命令不用改：`amai-mcp` 经加密连接转发到那台 Mac。要点：
+
+- **在这台 Mac 上**打开「设置 → 隐私」给客户端加授权，令牌才会签发到这台 Mac。授权保存在 Hub 上，在任何一台已配对的 Mac 上都看得到、都可以撤销。
+- 两台 Mac 上的 Agent 用**不同的名称**（例如 `claude-code` 与 `claude-code-air`），这样可以分别授权、分别撤销。用同一个名称时，后一台不会得到令牌，隐私页会提示。
+- 移除一台设备不影响它上面的 Agent；要停用 Agent，另外撤销它的授权。
+- Hub 所在的 Mac 睡眠或 Amai 退出时，另一台 Mac 上的 Agent 用不了。
+
 ## 迁移之前（v0.3.0：从 0.2.x 升级、尚未在应用里完成迁移）
 
 > v0.4.0 没有这段时间：Hub 不接管只有 v0.2 数据的安装（要先装 v0.3.x 完成迁移，ADR-0022），`amai-mcp` 也没有 Markdown 来源与 `--memory-source`。

@@ -1,0 +1,204 @@
+{
+  "passed": 43,
+  "total": 43,
+  "seconds": 218,
+  "timings": {
+    "copy_s": 8.6,
+    "step_start_s": 4.1,
+    "step_pairing_s": 12.0,
+    "step_reading_s": 0.6,
+    "concurrent_upload_s": 0.7,
+    "step_uploading_s": 1.3,
+    "step_settings_s": 20.9,
+    "step_mcp_s": 11.9,
+    "reconnect_after_hub_restart_s": 2.0,
+    "step_restarts_s": 39.8,
+    "drained_after_network_back_s": 0.5,
+    "step_offline_s": 37.1,
+    "step_erasing_s": 1.5,
+    "step_revoking_s": 20.2,
+    "step_moving_s": 43.0,
+    "step_switching_s": 4.7,
+    "step_ungranting_s": 8.7
+  },
+  "skipped": [
+    {
+      "check": "改成 Hub 的另一个地址（局域网）：同一个 Hub，不用重新配对",
+      "why": "新设备没有给 App「本地网络」权限，要在那台 Mac 上点允许"
+    }
+  ],
+  "checks": [
+    {
+      "check": "hub：App 启动自己的 Hub，默认不接受其他设备",
+      "ok": true
+    },
+    {
+      "check": "node：App 启动自己的 Hub，默认不接受其他设备",
+      "ok": true
+    },
+    {
+      "check": "Hub 没有允许其他设备时：新设备连不上，说明原因",
+      "ok": true
+    },
+    {
+      "check": "打开「允许其他设备连接」：不重启就开始监听，列出可以输入的地址",
+      "ok": true
+    },
+    {
+      "check": "Hub 那台弹出确认，显示新设备的名称",
+      "ok": true
+    },
+    {
+      "check": "不允许：新设备说明被拒绝，没有登记",
+      "ok": true
+    },
+    {
+      "check": "输错验证码：说明还剩几次，可以接着输",
+      "ok": true
+    },
+    {
+      "check": "允许并输入验证码：配对完成，重新启动后连着 Hub",
+      "ok": true
+    },
+    {
+      "check": "这台不再启动自己的 Hub，主窗口可用",
+      "ok": true
+    },
+    {
+      "check": "新设备同时有 owner 与 sensor",
+      "ok": true
+    },
+    {
+      "check": "新设备读到 Hub 上已有的记录",
+      "ok": true
+    },
+    {
+      "check": "新设备原来自己的记录没有混进来，也没有上传",
+      "ok": true
+    },
+    {
+      "check": "两台同时记录：在Hub上两边的都在，不重不漏",
+      "ok": true
+    },
+    {
+      "check": "两台同时记录：在新设备上两边的都在，不重不漏",
+      "ok": true
+    },
+    {
+      "check": "在新设备上改助手授权：Hub 那台跟着变，其余不动",
+      "ok": true
+    },
+    {
+      "check": "在 Hub 那台改记忆语言：新设备跟着变",
+      "ok": true
+    },
+    {
+      "check": "在Hub上给 agent-hub 授权",
+      "ok": true
+    },
+    {
+      "check": "在新设备上给 agent-air 授权",
+      "ok": true
+    },
+    {
+      "check": "没有分类的内容不给远程的 Agent",
+      "ok": true
+    },
+    {
+      "check": "agent-hub 经 amai-mcp 列出工具并搜到内容",
+      "ok": true
+    },
+    {
+      "check": "agent-air 经 amai-mcp 列出工具并搜到内容",
+      "ok": true
+    },
+    {
+      "check": "第二个 Agent 在新设备上授权不影响别的",
+      "ok": true
+    },
+    {
+      "check": "Hub 那台退出：新设备说明连不上",
+      "ok": true
+    },
+    {
+      "check": "这期间照常记录，存在新设备上",
+      "ok": true
+    },
+    {
+      "check": "Hub 重新打开：自动恢复监听，新设备自动连上并补齐",
+      "ok": true
+    },
+    {
+      "check": "两边重启之后助手授权保持用户设定的样子",
+      "ok": true
+    },
+    {
+      "check": "两边重启之后两个 Agent 的令牌都还有效",
+      "ok": true
+    },
+    {
+      "check": "新设备断网：说明连不上，记录存在本机",
+      "ok": true
+    },
+    {
+      "check": "网络恢复：自动连上并补齐，不重不漏",
+      "ok": true
+    },
+    {
+      "check": "在新设备上删除一段时间：两台设备在这段时间的记录都删掉，其余保留",
+      "ok": true
+    },
+    {
+      "check": "在 Hub 上移除新设备：它说明需要重新配对",
+      "ok": true
+    },
+    {
+      "check": "被移除之后的记录留在它自己那里",
+      "ok": true
+    },
+    {
+      "check": "那台上的 Agent 单独授权，不受影响",
+      "ok": true
+    },
+    {
+      "check": "重新配对得到新的身份",
+      "ok": true
+    },
+    {
+      "check": "旧发件箱列出来等用户决定，没有自动上传",
+      "ok": true
+    },
+    {
+      "check": "用户确认恢复：全部补上，不重不漏，删除过的没有回来",
+      "ok": true
+    },
+    {
+      "check": "重新配对之后 Agent 的令牌仍然有效",
+      "ok": true
+    },
+    {
+      "check": "改成连不上的地址：说明原因，仍连着原来的",
+      "ok": true
+    },
+    {
+      "check": "断开、改用自己的记忆：原来的记录都在，没有远程的",
+      "ok": true
+    },
+    {
+      "check": "重新连接：不用再配对",
+      "ok": true
+    },
+    {
+      "check": "在 Hub 上撤销远程 Agent 的授权：它马上读不到",
+      "ok": true
+    },
+    {
+      "check": "另一个 Agent 不受影响",
+      "ok": true
+    },
+    {
+      "check": "关掉「允许其他设备连接」：马上断开",
+      "ok": true
+    }
+  ]
+}

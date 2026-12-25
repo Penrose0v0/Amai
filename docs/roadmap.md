@@ -625,4 +625,5 @@ Claude Code 的变化、驱动不同与波动（[验收记录 §5.1](audits/2026
 | 2026-12-25 | 跨设备 Hub–Node 的最小 PoC（分支 `feat/remote-node-poc`）：Node 经 TLS 连接远程 Hub，单机两个 Node 进程的验证通过（[E23](../eval/experiments/E23-remote-node/README.md)）；双机验收未做，App 未接入 |
 | 2026-12-25 | 设备可以删除自己上报的一段时间（ADR-0025，同一分支）：只有 sensor 的设备不再因待执行的删除而停止上传；数据库迁移 `0007`，v0.4.0 打不开升级后的数据库 |
 | 2026-12-25 | 吊销设备的本机命令 `amai-hub devices list \| revoke`（同一分支）：凭证、登录与开着的流立即失效，其他设备不受影响；还没有界面 |
-| 2026-12-26 | 跨设备的双机验收通过（[E23](../eval/experiments/E23-remote-node/README.md)，同一分支；睡眠唤醒与换网络未测）；授权原则写入 ADR-0026；App 连接远程 Hub 的[方案](remote-app-plan.md)待确认，没有实现 |
+| 2026-12-26 | 跨设备的双机验收通过（[E23](../eval/experiments/E23-remote-node/README.md)，同一分支；睡眠唤醒与换网络未测）；授权原则写入 ADR-0026；App 连接远程 Hub 的[方案](remote-app-plan.md) |
+| 2026-12-26 | App 可以连接另一台 Mac 上的 Hub（同一分支，未合并）：设备页、配对确认、远程 MCP、旧发件箱恢复（[ADR-0027](decisions/0027-pairing-confirmed-on-a-paired-device.md)，双机验收 [E24](../eval/experiments/E24-remote-app/README.md)）；多设备的记忆生成未改，先看实际效果 |
