@@ -150,7 +150,8 @@ async fn revoked_while_uploading(owner: &Node, lost: &Node, other: &Node) -> Res
 
     ensure(lost.id().await? == id, "身份换了")?;
     // 吊销的那一刻正在处理的一批可能已经保存，只是没有收到答复。
-    let (uploaded, saved) = (*uploaded.borrow(), i64::from(owner.saved().await?.0 - before));
+    let uploaded = *uploaded.borrow();
+    let saved = i64::from(owner.saved().await?.0 - before);
     ensure(saved == uploaded || saved == uploaded + 1, format!("上传了 {uploaded} 批，保存了 {saved} 批"))?;
     other.submit("upload", 2..=2).await?.all_are(STORED)
 }
