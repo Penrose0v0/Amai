@@ -883,7 +883,8 @@ $B compare eval/benchmark/results/<node-swift> eval/benchmark/results/<node-rust
 
 - 采集与入库阶段（`perception+bridge+store`）的 CPU、内存、能耗，以及按进程分列的 `进程=Client`，改读 Node 进程（`proc_pid_rusage`）。画合成画面在评测进程里，不在其中；
   从管道收下画面的开销在其中，它的墙钟时间作为上界写在 CPU 时间的备注里，与 Swift 一样给出"扣除后"的数。别的进程的 GPU 时间读不到，标 N/A。其余阶段照旧。
-- Swift 的同名读数是整个评测进程的（含画画面的开销与评测装置的内存）。条件不同，条件字符串里写明"感知在独立的 Node 进程"，`compare` 因此把资源类指标判为**不可比**。
+- Swift 的同名读数是整个评测进程的（含画画面、上传图像与 `Submit` 的开销，以及评测装置的内存；`--node rust` 时这些都在评测进程里，不算 Node 的）。
+  条件不同，条件字符串里写明"感知在独立的 Node 进程"，`compare` 因此把资源类指标判为**不可比**。
   内存没有办法扣除，Swift 一侧的读数只能当作上界。其余指标的条件没有变，可以直接比。
 - **Swift 一侧的 CPU 与能耗读数含评测装置的空转，"扣除后"的数也含**：`PerceptionSession.step` 等一次采集结束时反复 `Task.yield()`，识别期间一直占着 CPU
   （已有的结果里，这个阶段的 CPU 时间多在墙钟时间的 2.6 倍上下）。占多少还没有量过；在那之前，不能拿两个 Node 的 CPU、能耗读数得出差距。
@@ -918,7 +919,8 @@ $B compare eval/benchmark/results/<node-swift> eval/benchmark/results/<node-rust
   Rust 用 Lanczos3；CoreGraphics 的 `.high` 更软（恰好缩到一半时就是 2×2 平均）。同一批 22 张画面编码后再识别一遍，与原分辨率的识别结果相比，Swift 错 3.1%，Lanczos3 错 1.4%；
   换成 `Hamming` 时错 1.3%，体积只比 Swift 大 2.2%。另外，Swift 把画面按小数尺寸画进整数的画布，最下一行、最右一列会混进黑色；Rust 直接缩到整数尺寸，两边最多错开半个像素。
 - **浏览器窗口多一次浅的控件树读取**（只看最上面几个元素），在窗口第一次出现或换标题时：Rust 用它核对无痕窗口，因为 Chromium 只把 `(Incognito)` 写进给辅助功能的标题，
-  不写进系统的窗口清单。Swift 没有这一步，只看清单里的标题。这些场景里两边排除的窗口相同。
+  不写进系统的窗口清单。Swift 没有这一步，只看清单里的标题。共享场景里没有无痕窗口，多读的这几次没有误排除任何窗口；清单的标题写明无痕的，两边都排除（`NodeComparisonTests`）；
+  只有辅助功能的标题写明的，由 `core` 的单元测试检查，没有做成场景。
 - **只改了几个数字的画面，Rust 少漏几次。** 两边都把窗口缩成 128×128 的灰度网格判断内容变没变，Rust 精确平均每一格，Swift 由 CoreGraphics 缩小，落在阈值边上的变化判得不一样。
   `background` 的编辑器里 29 次改动 Swift 漏掉 9 次，Rust 漏掉 5 次；没有 Swift 认出而 Rust 漏掉的，共享场景里两边都没有漏。
 - **检索的 Hit@1、Recall@1 不能用来区分两个 Node。** 同分的结果按随机的标识排先后：同一个 Swift Node 跑两遍，单个场景就会差一题。三次运行里 Hit@5 都是 63 / 72。
