@@ -4,13 +4,14 @@
 //!
 //! 每次启动都按这个顺序：
 //!
-//! 1. 等数据目录空出来。外部 MCP 的转发程序启动的、应用上次崩溃时留下的 Hub 请它退出；正在升级数据库的等它做完。
+//! 1. 等到这份数据归自己监管，数据目录也空出来。外部 MCP 的转发程序启动的、应用上次崩溃时留下的 Hub 请它退出；
+//!    正在升级数据库的等它做完；另一个 Amai 正在监管的不插手。
 //! 2. `amai-hub adoption run`：接管旧版应用的数据库，或者新建一个并导入设置。做过的立即返回，上次中断了的先恢复。
 //! 3. `amai-hub serve`，直到能完成握手。升级数据库没有时限，只要它报告的进度还在变就继续等。
 //!
 //! 意外退出按退避重新启动；重来也不会好的，停下来说明（[`HubProcessFailure`]）。
 
-use std::fs::{self, File};
+use std::fs::{self, File, TryLockError};
 use std::io;
 use std::path::{Path, PathBuf};
 use std::pin::pin;
@@ -93,7 +94,7 @@ pub enum HubProcessFailure {
     MissingExecutable,
     /// 接管没有完成，数据保持原样。附 Hub 的说明，没有内容。
     Adoption(String),
-    /// 别的进程一直在使用数据库。
+    /// 别的进程一直在使用数据库，或者另一个 Amai 正在监管它。
     DatabaseInUse,
     /// 有 v0.2 的数据还没有迁移，什么都没有改动。
     LegacyData,
@@ -301,7 +302,6 @@ struct Worker {
 
 impl Worker {
     async fn run(self, stop: CancellationToken) {
-        // 一直拿着，直到停止：转发程序见到它就只等应用的 Hub，不另外启动一个。
         let mut lock = None;
         tokio::select! {
             failure = self.supervise(&mut lock) => {
@@ -324,17 +324,16 @@ impl Worker {
         self.publish(HubProcessPhase::Stopped);
     }
 
-    /// 启动、看着、重新启动，直到遇上重来也不会好的失败。
+    /// 启动、看着、重新启动，直到遇上重来也不会好的失败。`lock` 是监管的锁，失败之后也拿着，直到停止。
     async fn supervise(&self, lock: &mut Option<File>) -> HubProcessFailure {
         if let Err(error) = prepare(&self.config.layout) {
             return HubProcessFailure::Adoption(format!("cannot prepare the directories: {error}"));
         }
-        *lock = claim(&self.config.layout.supervisor_lock_file()).await;
         let timing = &self.config.timing;
         let mut attempts = Attempts::default();
         loop {
             self.publish(HubProcessPhase::Starting);
-            let result = self.run_once().await;
+            let result = self.run_once(lock).await;
             self.forget();
             let ended = match result {
                 Ok(ended) => ended,
@@ -354,8 +353,8 @@ impl Worker {
     }
 
     /// 启动一次，直到它退出。
-    async fn run_once(&self) -> Result<Ended, HubProcessFailure> {
-        self.vacate().await?;
+    async fn run_once(&self, lock: &mut Option<File>) -> Result<Ended, HubProcessFailure> {
+        self.vacate(lock).await?;
         if let Some(ended) = self.adopt().await? {
             return Ok(ended);
         }
@@ -384,14 +383,19 @@ impl Worker {
         Ok(Ended { ready_for: Some(since.elapsed()), ..Ended::new(status) })
     }
 
-    /// 等到没有别的进程使用数据目录。
-    async fn vacate(&self) -> Result<(), HubProcessFailure> {
+    /// 等到这份数据归自己监管，并且没有别的进程在使用它。
+    async fn vacate(&self, lock: &mut Option<File>) -> Result<(), HubProcessFailure> {
         let (directory, timing) = (&self.config.layout.data_directory, &self.config.timing);
         // 停在这里不变的，是被强行结束的 Hub 留下的。
         let mut progress = UpgradeProgress::read(directory);
         let mut deadline = Instant::now() + timing.patience;
         let mut asked: Option<Instant> = None;
-        while data_directory::in_use(directory) {
+        loop {
+            // 另一个 Amai 正在监管时，占着数据目录的是它的 Hub，不是留下来的。
+            let in_charge = claim(&self.config.layout.supervisor_lock_file(), lock);
+            if in_charge && !data_directory::in_use(directory) {
+                return Ok(());
+            }
             if Instant::now() >= deadline {
                 return Err(HubProcessFailure::DatabaseInUse);
             }
@@ -402,7 +406,7 @@ impl Worker {
                 self.publish(current.as_ref().map_or(HubProcessPhase::Starting, UpgradeProgress::phase));
                 progress = current;
             } else if asked.is_none() {
-                if self.retire(false).await {
+                if in_charge && self.retire(false).await {
                     asked = Some(Instant::now());
                     deadline = Instant::now() + timing.patience;
                 }
@@ -411,7 +415,6 @@ impl Worker {
             }
             sleep(POLL).await;
         }
-        Ok(())
     }
 
     /// 请占着数据目录的 Hub 退出（或者强行结束它）。那不是可以请它退出的 Hub 时返回 `false`。
@@ -668,15 +671,18 @@ fn prepare_socket_directory(directory: &Path) -> io::Result<()> {
     Ok(())
 }
 
-/// 占住一把锁，直到返回的文件关掉。拿不到时照常运行：另一个 Amai 占着它，两个 Hub 之间由数据目录的锁分开。
-async fn claim(path: &Path) -> Option<File> {
-    let file = files::open_or_create().read(true).write(true).open(path).ok()?;
-    // 转发程序会短暂地占一下，看应用在不在：等一会儿再试。
-    for _ in 0..20 {
-        if file.try_lock().is_ok() {
-            return Some(file);
-        }
-        sleep(POLL).await;
+/// 占住监管的锁，直到 `lock` 里的文件关掉。转发程序见到有人占着就只等应用的 Hub，不另外启动一个；它自己只占一瞬间，看应用在不在。
+/// 别的程序占着时返回 `false`。
+fn claim(path: &Path, lock: &mut Option<File>) -> bool {
+    if lock.is_some() {
+        return true;
     }
-    None
+    // 打不开、文件系统不支持时照常运行：两个 Hub 之间还有数据目录的锁。
+    let Ok(file) = files::open_or_create().read(true).write(true).open(path) else { return true };
+    match file.try_lock() {
+        Ok(()) => *lock = Some(file),
+        Err(TryLockError::WouldBlock) => return false,
+        Err(TryLockError::Error(_)) => {}
+    }
+    true
 }

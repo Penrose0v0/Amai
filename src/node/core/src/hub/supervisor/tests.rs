@@ -101,11 +101,7 @@ esac
 
     /// 占着数据目录，像另一个 Hub 那样。
     fn occupy(&self) -> File {
-        let data = &self.config.layout.data_directory;
-        fs::create_dir_all(data).unwrap();
-        let lock = File::create(data.join("host.lock")).unwrap();
-        lock.lock().unwrap();
-        lock
+        hold(&self.config.layout.data_directory.join("host.lock"))
     }
 
     fn write_progress(&self, process: u32, percent: i32) {
@@ -115,6 +111,14 @@ esac
         });
         files::replace(&data.join("host-startup.json"), progress.to_string().as_bytes()).unwrap();
     }
+}
+
+/// 占着一把锁，像另一个程序那样。
+fn hold(path: &Path) -> File {
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    let lock = File::create(path).unwrap();
+    lock.lock().unwrap();
+    lock
 }
 
 fn handshake(protocol_version: i32, min_client_protocol_version: i32) -> HubHandshake {
@@ -416,6 +420,23 @@ async fn progress_left_by_another_process_does_not_count() {
 }
 
 // MARK: 占着数据目录的别的进程
+
+#[tokio::test]
+async fn another_application_in_charge_of_the_data_is_waited_for() {
+    let mut fake = Fake::healthy();
+    let other = hold(&fake.config.layout.supervisor_lock_file());
+    let supervisor = fake.start();
+    sleep(Duration::from_millis(300)).await;
+    assert!(fake.calls().is_empty());
+    drop(other);
+    running(&supervisor, None).await;
+    supervisor.stop().await;
+
+    let _other = hold(&fake.config.layout.supervisor_lock_file());
+    fake.config.timing.patience = Duration::from_millis(300);
+    assert_eq!(failure(&fake.start()).await, HubProcessFailure::DatabaseInUse);
+    assert_eq!(fake.starts(), 1);
+}
 
 #[tokio::test]
 async fn an_upgrade_in_another_hub_is_waited_for() {
