@@ -18,6 +18,8 @@ export function createQueryClient(): QueryClient {
         // 对面是本机的 Node，与电脑有没有连上网络无关：不能因为断网就把请求挂起。
         networkMode: 'always',
         retry: (failures, error) => failures < 2 && isTemporary(error),
+        // 只盖过一闪而过的中断，不到一秒就说明连不上；之后连上了会整体重读（changes.ts），不靠重试。
+        retryDelay: (failures) => 200 * 3 ** failures,
       },
       mutations: { networkMode: 'always', retry: false },
     },
