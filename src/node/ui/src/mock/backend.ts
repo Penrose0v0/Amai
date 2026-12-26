@@ -27,6 +27,7 @@ import { StatusService } from '@/gen/amai/v1/status_pb'
 import type { Backend } from '@/lib/backend'
 import { HUB_UNREACHABLE } from '@/lib/errors'
 import { matchLocale } from '@/lib/i18n'
+import { setPlatform } from '@/lib/platform'
 import { renderScreen } from './screen'
 import type { Scale } from './seed'
 import { activityService, evidenceService, memoryService, noteService, observationService } from './services/content'
@@ -40,6 +41,8 @@ const SCALES: readonly Scale[] = ['normal', 'empty', 'large']
 export function createMockBackend(params: URLSearchParams): Backend & { world: MockWorld } {
   const theme = params.get('theme')
   if (theme) document.documentElement.dataset.theme = theme
+  const platform = params.get('platform')
+  if (platform === 'macos' || platform === 'windows') setPlatform(platform)
   const world = new MockWorld({
     locale: matchLocale(params.get('lang') ?? navigator.language),
     scale: SCALES.find((scale) => scale === params.get('scale')) ?? 'normal',
