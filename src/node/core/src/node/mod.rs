@@ -6,8 +6,10 @@ use connectrpc::ConnectError;
 
 pub mod assistant;
 pub mod changes;
+pub mod connection;
 mod hub_link;
 pub mod recording;
+pub mod sealing;
 pub mod settings;
 pub mod shell;
 pub mod status;
