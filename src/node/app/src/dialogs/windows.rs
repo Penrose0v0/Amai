@@ -1,21 +1,23 @@
 use std::path::PathBuf;
 
 use tokio::sync::oneshot::Sender;
-use windows::Win32::Foundation::HWND;
+use windows::Win32::Foundation::{HWND, LPARAM, S_OK, WPARAM};
 use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance, CoTaskMemFree};
+use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Threading::GetCurrentProcessId;
 use windows::Win32::UI::Controls::{
-    TASKDIALOG_BUTTON, TASKDIALOGCONFIG, TDF_ALLOW_DIALOG_CANCELLATION, TDF_POSITION_RELATIVE_TO_WINDOW,
-    TDF_SIZE_TO_CONTENT, TaskDialogIndirect,
+    TASKDIALOG_BUTTON, TASKDIALOG_NOTIFICATIONS, TASKDIALOGCONFIG, TDF_ALLOW_DIALOG_CANCELLATION,
+    TDF_POSITION_RELATIVE_TO_WINDOW, TDF_SIZE_TO_CONTENT, TDN_DIALOG_CONSTRUCTED, TaskDialogIndirect,
 };
 use windows::Win32::UI::HiDpi::{DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetProcessDpiAwarenessContext};
 use windows::Win32::UI::Shell::{
     FOS_FORCEFILESYSTEM, FOS_PICKFOLDERS, FileOpenDialog, IFileOpenDialog, SIGDN_FILESYSPATH,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    GetForegroundWindow, GetWindowThreadProcessId, IDCANCEL, MB_ICONERROR, MB_SETFOREGROUND, MessageBoxW,
+    GetForegroundWindow, GetWindowThreadProcessId, ICON_BIG, ICON_SMALL, IDCANCEL, IDI_APPLICATION, LoadIconW,
+    MB_ICONERROR, MB_SETFOREGROUND, MessageBoxW, SendMessageW, WM_SETICON,
 };
-use windows::core::{HSTRING, PCWSTR, Result, w};
+use windows::core::{HRESULT, HSTRING, PCWSTR, Result, w};
 
 use super::Question;
 use crate::win32::in_apartment;
@@ -63,12 +65,35 @@ fn ask(question: &Question) -> Result<bool> {
         cButtons: buttons.len() as u32,
         pButtons: buttons.as_ptr(),
         nDefaultButton: ACCEPT,
+        pfCallback: Some(show_icon),
         ..Default::default()
     };
     let mut pressed = 0;
     // SAFETY: 结构体里的字符串与按钮在调用期间有效，对话框关掉之后才返回。
     unsafe { TaskDialogIndirect(&config, Some(&mut pressed), None, None) }?;
     Ok(pressed == ACCEPT)
+}
+
+/// 标题栏与任务栏上用应用的图标：缺省的那一个与应用无关。
+unsafe extern "system" fn show_icon(
+    dialog: HWND,
+    notification: TASKDIALOG_NOTIFICATIONS,
+    _: WPARAM,
+    _: LPARAM,
+    _: isize,
+) -> HRESULT {
+    if notification == TDN_DIALOG_CONSTRUCTED {
+        // SAFETY: 对话框正在建立，句柄有效。应用的图标编进程序时用的编号就是这个；它是共享的，不需要释放。
+        unsafe {
+            let icon = GetModuleHandleW(None).and_then(|module| LoadIconW(Some(module.into()), IDI_APPLICATION));
+            if let Ok(icon) = icon {
+                for size in [ICON_SMALL, ICON_BIG] {
+                    SendMessageW(dialog, WM_SETICON, Some(WPARAM(size as usize)), Some(LPARAM(icon.0 as isize)));
+                }
+            }
+        }
+    }
+    S_OK
 }
 
 fn pick_folder() -> Result<PathBuf> {
