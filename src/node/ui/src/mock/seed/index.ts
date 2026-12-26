@@ -118,9 +118,10 @@ export function seedStore(store: Store, { locale, scale, now }: SeedOptions): vo
     )
     activityIds.set(activity.key, row.id)
     if (activity.origin === 'rule:idle' || activity.origin === 'rule:privacy') continue
-    // 来源是时间范围内有内容的屏幕记录：前三条是关键证据，其余只算覆盖范围；模型写的活动再引用其中两个内容块。
+    // 来源是时间范围内有内容的屏幕记录（同时进行的几件事按应用分开）：前三条是关键证据，其余只算覆盖范围；模型写的活动再引用其中
+    // 两个内容块。
     const isAgent = activity.origin === 'agent'
-    const inside = shots.filter((shot) => shot.time >= activity.start && shot.time <= activity.end && shot.scope !== 'app')
+    const inside = shots.filter((shot) => shot.time >= activity.start && shot.time <= activity.end && shot.scope !== 'app' && activity.apps.includes(shot.scene.app))
     const links: { target: Target; role: EvidenceRole }[] = inside.map((shot, index) => ({
       target: { kind: 'observation', id: shot.id },
       role: index < 3 || !isAgent ? EvidenceRole.KEY : EvidenceRole.COVERAGE,

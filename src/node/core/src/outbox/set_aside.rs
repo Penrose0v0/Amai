@@ -22,7 +22,7 @@ use jiff::Timestamp;
 use tokio::time::{Instant, sleep};
 use tokio_util::sync::CancellationToken;
 
-use super::store::{Outbox, Settlement, Verdict};
+use super::store::Outbox;
 use super::{OutboxError, TimeRange, run_blocking, schema};
 use crate::hub::remote::RemoteHub;
 use crate::instance::NodePaths;
@@ -154,21 +154,18 @@ impl SetAsideOutboxes {
         let outbox = self.current.open_another(&place.directory)?;
         outbox.trim()?;
         let status = outbox.status()?;
-        if status.pending() > 0 {
-            return Ok(Some(SetAsideOutbox {
-                id: id.to_owned(),
-                records: status.pending(),
-                oldest: status.oldest,
-                newest: status.newest,
-                is_same_hub: place.is_same_hub,
-            }));
+        drop(outbox);
+        if status.pending() == 0 {
+            self.remove_if_done(&place.directory)?;
+            return Ok(None);
         }
-        // 还有没执行的删除时留着：以后再连上那个 Hub 时执行。
-        if status.pending_erases == 0 {
-            drop(outbox);
-            remove(&place.directory);
-        }
-        Ok(None)
+        Ok(Some(SetAsideOutbox {
+            id: id.to_owned(),
+            records: status.pending(),
+            oldest: status.oldest,
+            newest: status.newest,
+            is_same_hub: place.is_same_hub,
+        }))
     }
 
     /// 清掉它们里面的一个时间段。读不出来的发件箱无法按时间段处理，整个删掉。
@@ -194,10 +191,17 @@ impl SetAsideOutboxes {
         let outbox = self.current.open_another(&place.directory)?;
         self.carry_erases(&outbox, &place)?;
         // 先清空再删目录：目录暂时删不掉（文件正被别的程序打开）时，内容也已经不在了。
-        outbox.erase_locally(TimeRange::new(Timestamp::MIN, Timestamp::MAX))?;
-        if outbox.status()?.pending_erases == 0 {
-            drop(outbox);
-            remove(&place.directory);
+        outbox.clear()?;
+        drop(outbox);
+        self.remove_if_done(&place.directory)
+    }
+
+    /// 已经空了、也不欠别的 Hub 上的删除：删掉。还欠着的留着，以后再连上那个 Hub 时执行。
+    fn remove_if_done(&self, directory: &Path) -> Result<()> {
+        // 看完就关上：Windows 上打开着的文件删不掉。
+        let status = self.current.open_another(directory)?.status()?;
+        if status.pending() == 0 && status.pending_erases == 0 {
+            remove(directory);
         }
         Ok(())
     }
@@ -376,8 +380,7 @@ impl Recovery {
             images.push(data);
         }
         let is_kept = current.adopt(&record, &images, &self.source)?;
-        let (seq, token) = (record.seq, record.token);
-        self.source.settle(&[Settlement { seq, token, verdict: Verdict::Concluded }])?;
+        self.source.hand_over(&record)?;
         Ok(if is_kept { Step::Moved } else { Step::Again })
     }
 
@@ -385,10 +388,9 @@ impl Recovery {
     fn finish(self) -> Result<()> {
         let (others, stream_id) = (self.others.clone(), self.source.stream_id());
         let directory = self.source.directory().to_owned();
-        // 先关上数据库：Windows 上打开着的文件删不掉。
         drop(self);
         let _turn = others.lock();
-        remove(&directory);
+        others.remove_if_done(&directory)?;
         others.current.forget_adopted(&stream_id)
     }
 }

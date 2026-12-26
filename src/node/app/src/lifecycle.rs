@@ -1,0 +1,121 @@
+//! 收尾、退出与重新打开。
+//!
+//! 退出、重新启动、升级、注销与关机都先收尾（[`Node::stop`]）：只做一次，而且限时——到时就退出，没有做完的由核心在下次启动时接着做。
+
+#[cfg(target_os = "macos")]
+#[path = "lifecycle/macos.rs"]
+mod system;
+#[cfg(windows)]
+#[path = "lifecycle/windows.rs"]
+mod system;
+
+use std::time::Duration;
+
+use tauri::{AppHandle, Manager};
+use tokio::sync::OnceCell;
+
+use crate::app::Parts;
+use crate::node::Node;
+use crate::pages;
+
+pub(crate) use system::{exit, install};
+#[cfg(windows)]
+pub(crate) use system::{session_is_ending, wait_for_exit};
+
+#[derive(Default)]
+pub(crate) struct Lifecycle(OnceCell<()>);
+
+impl Lifecycle {
+    /// 正常退出时给核心的时间。系统注销时等应用的时间更短，由各平台自己缩短。
+    const LIMIT: Duration = Duration::from_secs(15);
+
+    /// 收尾。已经在收尾时等它结束。
+    pub async fn finish(&self, node: &dyn Node) {
+        let stop = async {
+            if tokio::time::timeout(Self::LIMIT, node.stop()).await.is_err() {
+                tracing::error!("the node did not stop in time");
+            }
+        };
+        self.0.get_or_init(|| stop).await;
+    }
+
+    /// 已经收尾，可以直接退出。
+    #[cfg(any(test, target_os = "macos"))]
+    pub fn is_finished(&self) -> bool {
+        self.0.initialized()
+    }
+}
+
+/// 收尾。窗口先收起来：核心停下之后，里面的操作都不会成功。
+pub(crate) async fn finish(app: &AppHandle) {
+    let handle = app.clone();
+    let hidden = app.run_on_main_thread(move || {
+        handle.state::<Parts>().panel.close(&handle);
+        pages::hide_all(&handle);
+    });
+    if let Err(error) = hidden {
+        tracing::warn!(%error, "the windows could not be hidden");
+    }
+    let parts = app.state::<Parts>();
+    parts.lifecycle.finish(&*parts.node).await;
+}
+
+/// 用户要退出。立即返回。
+pub(crate) fn quit(app: &AppHandle) {
+    system::quit(app);
+}
+
+/// 收尾之后重新打开应用。立即返回。
+pub(crate) fn relaunch(app: &AppHandle) {
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        finish(&app).await;
+        reopen(&app);
+    });
+}
+
+/// 已经收尾：安排好在退出之后重新打开，然后退出。
+pub(crate) fn reopen(app: &AppHandle) {
+    if let Err(error) = system::open_after_exit() {
+        // 打不开也要退出：核心已经停了，留着只是一个空壳。
+        tracing::error!(%error, "the app could not be opened again");
+    }
+    exit(app);
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+    use std::time::Duration;
+
+    use super::*;
+    use crate::demo::fake::{Behavior, FakeNode, no_handles};
+
+    fn node(stop_takes: Duration) -> FakeNode {
+        FakeNode::new(no_handles(), Behavior { stop_takes, ..Default::default() })
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn the_node_stops_once_and_everyone_waits_for_it() {
+        let node = node(Duration::from_secs(3));
+        let lifecycle = Arc::new(Lifecycle::default());
+        let started = tokio::time::Instant::now();
+        tokio::join!(lifecycle.finish(&node), lifecycle.finish(&node));
+        assert_eq!(started.elapsed().as_secs(), 3);
+        assert_eq!(node.events(), ["stopping", "stopped"]);
+        assert!(lifecycle.is_finished());
+        lifecycle.finish(&node).await;
+        assert_eq!(node.events().len(), 2);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_node_that_hangs_does_not_keep_the_app_open() {
+        let node = node(Duration::from_secs(3600));
+        let started = tokio::time::Instant::now();
+        let lifecycle = Lifecycle::default();
+        lifecycle.finish(&node).await;
+        assert_eq!(started.elapsed(), Lifecycle::LIMIT);
+        assert!(lifecycle.is_finished());
+        assert_eq!(node.events(), ["stopping"]);
+    }
+}

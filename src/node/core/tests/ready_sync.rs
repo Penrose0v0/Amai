@@ -1,5 +1,4 @@
 //! 就绪之后的五步在真实的 Hub 上做一遍。隔离启动 `AMAI_HUB_BIN` 指向的程序，没有设置时跳过。
-#![cfg(unix)]
 
 use std::net::TcpListener;
 use std::path::Path;

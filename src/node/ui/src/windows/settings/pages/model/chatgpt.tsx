@@ -113,17 +113,13 @@ function ModelSection({ config, onChange, access: { models } }: ChatGPTSectionsP
       <FormRow label={t('模型')}>
         {(control) => (
           <>
-            {listed.length === 0 ? (
-              <Input
-                {...control}
-                className="w-[260px]"
-                value={config.chatgptModel}
-                placeholder={t('点击刷新获取可用模型')}
-                onChange={(event) => onChange({ chatgptModel: event.target.value })}
-              />
-            ) : (
-              <Select {...control} value={config.chatgptModel} onValueChange={(chatgptModel) => onChange({ chatgptModel })} options={modelOptions(listed, config.chatgptModel)} />
-            )}
+            <ChatGPTModelField
+              {...control}
+              value={config.chatgptModel}
+              models={listed}
+              placeholder={t('点击刷新获取可用模型')}
+              onChange={(chatgptModel) => onChange({ chatgptModel })}
+            />
             <Button disabled={models.isFetching} onClick={() => void models.refetch()}>
               {models.isFetching ? <Spinner className="icon-12" /> : null}
               {t('刷新')}
@@ -136,10 +132,23 @@ function ModelSection({ config, onChange, access: { models } }: ChatGPTSectionsP
   )
 }
 
-/** 正在用的模型不在列表里时也列出来：不能因为服务端改了列表就悄悄换成别的。 */
-function modelOptions(models: readonly ChatGPTModel[], current: string) {
+interface ChatGPTModelFieldProps {
+  id: string
+  value: string
+  /** 账号可用的模型；读不到时为空，这时直接填写。 */
+  models: readonly ChatGPTModel[]
+  placeholder?: string
+  onChange: (value: string) => void
+}
+
+export function ChatGPTModelField({ value, models, placeholder, onChange, ...control }: ChatGPTModelFieldProps) {
+  if (models.length === 0) {
+    return <Input {...control} className="w-[260px]" value={value} placeholder={placeholder} onChange={(event) => onChange(event.target.value)} />
+  }
   const options = models.map(({ slug, displayName }) => ({ value: slug, label: displayName || slug }))
-  return current === '' || options.some(({ value }) => value === current) ? options : [...options, { value: current, label: current }]
+  // 正在用的模型不在列表里时也列出来：不能因为服务端改了列表就悄悄换成别的。
+  if (value !== '' && !options.some((option) => option.value === value)) options.push({ value, label: value })
+  return <Select {...control} value={value} onValueChange={onChange} options={options} />
 }
 
 /** 第一次用套餐额度登录之后显示一次。这是 OpenAI 对使用 ChatGPT 登录的应用的要求。 */

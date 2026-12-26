@@ -232,7 +232,9 @@ impl Uploader {
             result = on_hub => result.map_err(EraseError::Hub)?,
         };
         self.count().hub_erases += 1;
-        if let Err(error) = self.on_outbox(move |outbox| outbox.mark_hub_erased(id)).await {
+        if let Some(id) = id
+            && let Err(error) = self.on_outbox(move |outbox| outbox.mark_hub_erased(id)).await
+        {
             // 已经删成了，之后再补做一次也无妨。
             tracing::error!(%error, "a finished deletion could not be marked as done");
         }

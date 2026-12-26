@@ -34,11 +34,7 @@ pub(crate) fn is_configured(config: &tauri::Config) -> bool {
 
 impl SystemInstaller {
     pub fn new(app: AppHandle, state_directory: &Path, running_version: &str) -> Self {
-        Self {
-            app,
-            record: Record(state_directory.join("update.json")),
-            running_version: running_version.to_owned(),
-        }
+        Self { app, record: Record(state_directory.join("update.json")), running_version: running_version.to_owned() }
     }
 
     async fn check(&self, timeout: Duration) -> tauri_plugin_updater::Result<Option<Update>> {
@@ -102,10 +98,10 @@ impl ReleaseFeed for SystemInstaller {
 /// 开发构建：只问 GitHub 上最新的正式版本是多少。
 async fn latest_published() -> Option<Bytes> {
     // 已经有人装过时返回错误，用已有的那个。
+    #[expect(deprecated, reason = "the provider the whole app uses; it only lacks post-quantum key exchange")]
     let _ = rustls::crypto::ring::default_provider().install_default();
     let client = reqwest::Client::builder().timeout(CHECK_TIMEOUT).user_agent("amai-node").build().ok()?;
-    let response =
-        client.get(LATEST_RELEASE_API).header("Accept", "application/vnd.github+json").send().await.ok()?;
+    let response = client.get(LATEST_RELEASE_API).header("Accept", "application/vnd.github+json").send().await.ok()?;
     if response.status() != reqwest::StatusCode::OK {
         return None;
     }

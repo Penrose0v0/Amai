@@ -122,7 +122,12 @@ mod tests {
             let stored = serde_json::json!({ "keyCode": code, "modifiers": 0x1A00 });
             let hot_key: HotKey = serde_json::from_value(stored).unwrap();
             let modifiers = Modifiers { control: true, option: true, shift: true, command: false };
-            assert_eq!(Combination::parse(&hot_key.id()), Some(Combination { modifiers, key: code }), "{}", hot_key.id());
+            assert_eq!(
+                Combination::parse(&hot_key.id()),
+                Some(Combination { modifiers, key: code }),
+                "{}",
+                hot_key.id()
+            );
         }
     }
 

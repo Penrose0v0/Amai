@@ -6,3 +6,6 @@
 pub mod macos;
 #[cfg(windows)]
 pub mod windows;
+
+#[cfg(target_os = "macos")]
+pub use macos::{device, instance, own_app_id, platform, preferences};

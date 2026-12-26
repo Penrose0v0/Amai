@@ -6,7 +6,6 @@ import (
 	"math"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strconv"
 	"testing"
 	"time"
@@ -17,8 +16,7 @@ import (
 
 func refSpecPath(t *testing.T, name string) string {
 	t.Helper()
-	_, file, _, _ := runtime.Caller(0)
-	return filepath.Join(filepath.Dir(file), "..", "..", "testdata", "spec", "assistant", name)
+	return filepath.Join("..", "..", "testdata", "spec", "assistant", name)
 }
 
 func refLines(t *testing.T, name string) []map[string]json.RawMessage {

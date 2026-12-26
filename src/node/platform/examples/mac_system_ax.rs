@@ -4,7 +4,8 @@
 //! cargo run -p amai-node-platform --example mac_system_ax -- [选项]
 //!
 //! （没有选项）          只读自己启动的合成应用，不打断使用；全部通过时以 0 退出
-//! --clipboard          再检查"复制"的后备：要点一下合成窗口，期间短暂借用剪贴板并还原
+//! --front              再检查要它在前台的部分：网页（看不见的网页会被系统挂起），与"复制"的后备。要点一下合成窗口，
+//!                      期间短暂借用剪贴板并还原
 //! --app <应用标识>      读一个正在运行的应用最前面的窗口，并像正式运行时那样让它提供网页内容；只打印数量与耗时
 //! --selection [秒]     过几秒读一次你在别的应用里选中的文字，读不到时会让它复制一次；只打印长度与来源
 //! ```
@@ -25,7 +26,7 @@ fn main() -> std::process::ExitCode {
 
 #[cfg(target_os = "macos")]
 mod checks {
-    use std::fmt::Display;
+    use std::fmt::{self, Display, Formatter};
     use std::io::{BufRead, BufReader, Write};
     use std::process::{Child, ChildStdout, Command, ExitCode, Stdio};
     use std::time::{Duration, Instant};
@@ -57,15 +58,15 @@ mod checks {
             return ExitCode::SUCCESS;
         }
         let mode = match arguments[..] {
-            [] => Mode::Synthetic { clipboard: false },
-            ["--clipboard"] => Mode::Synthetic { clipboard: true },
+            [] => Mode::Synthetic { in_front: false },
+            ["--front"] => Mode::Synthetic { in_front: true },
             ["--app", app_id] => Mode::App(app_id.to_owned()),
             ["--selection"] => Mode::Selection(Duration::from_secs(5)),
             ["--selection", seconds] => {
                 Mode::Selection(Duration::from_secs(seconds.parse().expect("a number of seconds")))
             }
             _ => {
-                eprintln!("options: --clipboard | --app <bundle id> | --selection [seconds]");
+                eprintln!("options: --front | --app <bundle id> | --selection [seconds]");
                 return ExitCode::from(64);
             }
         };
@@ -79,7 +80,7 @@ mod checks {
         // 复制要在主线程上操作剪贴板，"前台应用是谁"也靠主线程的 run loop 更新。
         main_loop::block_on(&runtime, async move {
             match mode {
-                Mode::Synthetic { clipboard } => check_synthetic(clipboard),
+                Mode::Synthetic { in_front } => check_synthetic(in_front),
                 Mode::App(app_id) => read_app(&app_id),
                 Mode::Selection(delay) => read_selection(delay),
             }
@@ -87,14 +88,14 @@ mod checks {
     }
 
     enum Mode {
-        Synthetic { clipboard: bool },
+        Synthetic { in_front: bool },
         App(String),
         Selection(Duration),
     }
 
     // MARK: 合成应用
 
-    fn check_synthetic(with_clipboard: bool) -> ExitCode {
+    fn check_synthetic(in_front: bool) -> ExitCode {
         let mut report = Report::default();
         let mut app = Fixture::launch("Synthetic.framework");
         let before = app.signals();
@@ -107,8 +108,14 @@ mod checks {
         let after = app.signals();
         report.check("an ordinary application is never alerted", after == before, format!("{after:?}"));
         check_web_engines(&mut report);
-        if with_clipboard {
-            check_clipboard(&mut report, &mut app, &source);
+        if in_front {
+            if bring_to_front(&mut app) {
+                check_web_page(&mut report, &mut app);
+                check_web_selection(&mut report, &mut app, &source);
+                check_clipboard(&mut report, &mut app, &source);
+            } else {
+                report.skip("the application in front", "nobody clicked its window");
+            }
         }
         println!("{} failed", report.failed);
         if report.failed == 0 { ExitCode::SUCCESS } else { ExitCode::FAILURE }
@@ -119,28 +126,21 @@ mod checks {
         let capture = read(&target);
         report.check("the window is found", capture.is_ok(), describe(&capture));
         let Ok(snapshot) = capture else { return };
-        for (role, text, editable) in [
+        let controls = [
             ("AXWindow", fixture::TITLE, None),
             ("AXStaticText", fixture::LABEL, None),
             ("AXTextField", fixture::FIELD, Some(EditableRole::TextField)),
             ("AXTextField", fixture::SEARCH, Some(EditableRole::SearchField)),
             ("AXComboBox", fixture::COMBO, Some(EditableRole::ComboBox)),
             ("AXCheckBox", fixture::CHECKBOX, None),
-        ] {
-            let node = snapshot.nodes.iter().find(|node| node.platform_role == role && node.texts().contains(&text));
-            let is_placed = node.and_then(|node| node.frame).is_some_and(|frame| frame.intersects(&target.frame));
-            report.check(text, node.is_some_and(|node| node.editable == editable) && is_placed, role);
-        }
+        ];
+        check_controls(report, &snapshot, &target, &controls);
 
-        let frames = &snapshot.secure_field_frames;
         // 控件报告的范围比视图略大一圈。
         let field = app.secure_field;
-        let is_located =
-            matches!(frames[..], [frame] if covers(&frame, &field) && covers(&field.outset(4.0, 4.0), &frame));
-        report.check("the password field is located", is_located, format!("{frames:?}"));
-        let text = snapshot.text();
-        let is_hidden = !text.contains(fixture::SECRET) && !text.contains(['\u{2022}', '\u{25CF}']);
-        report.check("the password is not read, not even its length", is_hidden, "");
+        let is_located = matches!(snapshot.secure_field_frames[..], [frame]
+            if covers(&frame, &field) && covers(&field.outset(4.0, 4.0), &frame));
+        check_password(report, &snapshot, is_located);
 
         check_visible_lines(report, "before scrolling", &target, 0);
         app.send("scroll end");
@@ -157,6 +157,26 @@ mod checks {
         let is_clipped =
             capture.as_ref().is_ok_and(|snapshot| row_count(snapshot) == 0 && snapshot.text().contains(fixture::LABEL));
         report.check("covered parts of a window are left out", is_clipped, describe(&capture));
+    }
+
+    fn check_controls(
+        report: &mut Report,
+        snapshot: &AxSnapshot,
+        target: &AxTarget,
+        controls: &[(&str, &str, Option<EditableRole>)],
+    ) {
+        for (role, text, editable) in controls {
+            let node = snapshot.nodes.iter().find(|node| node.platform_role == *role && node.texts().contains(text));
+            let is_placed = node.and_then(|node| node.frame).is_some_and(|frame| frame.intersects(&target.frame));
+            report.check(text, node.is_some_and(|node| node.editable == *editable) && is_placed, role);
+        }
+    }
+
+    fn check_password(report: &mut Report, snapshot: &AxSnapshot, is_located: bool) {
+        report.check("the password field is located", is_located, format!("{:?}", snapshot.secure_field_frames));
+        let text = snapshot.text();
+        let is_hidden = !text.contains(fixture::SECRET) && !text.contains(['\u{2022}', '\u{25CF}']);
+        report.check("the password is not read, not even its length", is_hidden, "");
     }
 
     /// 文本区里只有可见的一段，其中有第 `expected` 行。滚动之后排版要过一会儿才更新。
@@ -233,9 +253,9 @@ mod checks {
         }
 
         app.send("focus editor");
-        let changes = clipboard().changes;
+        let changes = clipboard_changes();
         let reading = source.read(&app.identity, true);
-        let is_untouched = reading.selected_text.is_none() && clipboard().changes == changes;
+        let is_untouched = reading.selected_text.is_none() && clipboard_changes() == changes;
         report.check("nothing is copied from an application in the background", is_untouched, "");
 
         app.send("block 3000");
@@ -266,14 +286,62 @@ mod checks {
         }
     }
 
-    fn check_clipboard(report: &mut Report, app: &mut Fixture, source: &SystemSelectionSource) {
+    fn bring_to_front(app: &mut Fixture) -> bool {
         app.send("show");
         println!("Click the window \"{}\" and leave it in front for a few seconds.", fixture::TITLE);
-        let is_in_front =
-            || SystemFrontmostAppSource.frontmost_app().is_some_and(|front| front.pid == app.identity.pid);
-        if !eventually(Duration::from_secs(60), is_in_front) {
-            return report.check("the synthetic application is in front", false, "nobody clicked it");
+        eventually(Duration::from_secs(60), || {
+            SystemFrontmostAppSource.frontmost_app().is_some_and(|front| front.pid == app.identity.pid)
+        })
+    }
+
+    fn check_web_page(report: &mut Report, app: &mut Fixture) {
+        app.send("page");
+        let target = app.target(0, fixture::TITLE);
+        let [paragraph, textarea, editable, _] = fixture::WEB_TEXTS.map(|(_, text)| text);
+        // 要等它载入。WebKit 还在第一次被问到时才建立网页的控件树。
+        let is_loaded = eventually(Duration::from_secs(10), || {
+            read(&target).is_ok_and(|snapshot| snapshot.text().contains(paragraph))
+        });
+        let capture = SystemAccessibilityReader.read(&target, &AxReadLimits::default());
+        let is_complete = capture.as_ref().is_ok_and(|snapshot| !snapshot.is_truncated());
+        report.check("a web page is read within the default limits", is_loaded && is_complete, describe(&capture));
+        let Ok(snapshot) = capture else { return };
+        let controls = [
+            ("AXStaticText", paragraph, None),
+            ("AXTextArea", textarea, Some(EditableRole::TextArea)),
+            ("AXTextArea", editable, Some(EditableRole::TextArea)),
+        ];
+        check_controls(report, &snapshot, &target, &controls);
+        let page = snapshot.nodes.iter().find(|node| node.platform_role == "AXWebArea").and_then(|page| page.frame);
+        // 另一个是窗口里原来的密码框。
+        let in_page = |frame: &&Rect| page.is_some_and(|page| covers(&page, frame));
+        let is_located = snapshot.secure_field_frames.iter().filter(in_page).count() == 1;
+        check_password(report, &snapshot, is_located);
+    }
+
+    /// 网页的选区以不透明的标记给出，走的是另一条路。
+    fn check_web_selection(report: &mut Report, app: &mut Fixture, source: &SystemSelectionSource) {
+        let becomes = |state| eventually(Duration::from_secs(2), || SystemSecureInputDetector.secure_input() == state);
+        let changes = clipboard_changes();
+        for (id, text) in fixture::WEB_TEXTS {
+            let is_selected = app.send(&format!("select {id}")) == text;
+            let expected = (text != fixture::SECRET).then_some(text);
+            // 网页的控件树比页面更新得晚。
+            let is_shown = eventually(Duration::from_secs(2), || {
+                source.read(&app.identity, false).selected_text.as_deref() == expected
+            });
+            let reading = source.read(&app.identity, true);
+            let is_right = is_shown && reading.selected_text.as_deref() == expected && !reading.selection_is_copied;
+            report.check(&format!("the selection in the web page: {id}"), is_selected && is_right, "");
         }
+        report.check("nothing was copied for it", clipboard_changes() == changes, "");
+        // 最后选中的是密码框。
+        report.check("a password field turns on secure input", becomes(SecureInput::Active), "");
+        app.send("focus nothing");
+        report.check("secure input ends when it loses the focus", becomes(SecureInput::Inactive), "");
+    }
+
+    fn check_clipboard(report: &mut Report, app: &mut Fixture, source: &SystemSelectionSource) {
         let original = clipboard();
         app.send("focus editor");
 
@@ -282,16 +350,16 @@ mod checks {
         report.check("a selection the control tree does not show is copied", is_copied, format!("{elapsed:.0?}"));
         let title = reading.window_title.as_deref() == Some(fixture::TITLE);
         report.check("the title of the window in front", title, "");
-        report.check("the clipboard is restored", clipboard().items == original.items, original.describe());
+        report.check("the clipboard is restored", clipboard() == original, original.to_string());
 
         app.send("copy late");
         let reading = source.read(&app.identity, true);
         report.check("a copy that arrives late is not returned", reading.selected_text.is_none(), "");
         std::thread::sleep(Duration::from_millis(1500));
-        report.check("the clipboard is restored after a late copy", clipboard().items == original.items, "");
+        report.check("the clipboard is restored after a late copy", clipboard() == original, "");
 
         app.send("copy never");
-        let changes = clipboard().changes;
+        let changes = clipboard_changes();
         let (reading, elapsed) = timed(|| source.read(&app.identity, true));
         report.check("nothing copied, nothing returned", reading.selected_text.is_none(), format!("{elapsed:.0?}"));
         app.send("copy now");
@@ -301,8 +369,10 @@ mod checks {
             let is_right = reading.selected_text.as_deref() == expected && !reading.selection_is_copied;
             report.check(&format!("no copy with the focus on: {focus}"), is_right, "");
         }
-        report.check("the clipboard was not touched in between", clipboard().changes == changes, "");
+        report.check("the clipboard was not touched in between", clipboard_changes() == changes, "");
     }
+
+    const BUNDLE_NAME: &str = "Amai Synthetic Controls.app";
 
     /// 自己启动的合成应用。释放时退出。
     struct Fixture {
@@ -311,7 +381,7 @@ mod checks {
         identity: FrontmostApp,
         windows: [u32; 3],
         secure_field: Rect,
-        _bundle: tempfile::TempDir,
+        bundle: tempfile::TempDir,
     }
 
     impl Fixture {
@@ -321,7 +391,7 @@ mod checks {
             let program = std::env::current_exe().expect("this program");
             // 从系统的临时目录启动应用包，系统会抱怨不能授权别的进程读它。
             let bundle = tempfile::tempdir_in(program.parent().expect("a directory")).expect("a temporary directory");
-            let contents = bundle.path().join("Amai Synthetic Controls.app/Contents");
+            let contents = bundle.path().join(BUNDLE_NAME).join("Contents");
             let executable = contents.join("MacOS/controls");
             let directories = [contents.join("MacOS"), contents.join("Frameworks").join(framework)];
             directories.iter().try_for_each(std::fs::create_dir_all).expect("creating the bundle");
@@ -347,7 +417,7 @@ mod checks {
             let output = BufReader::new(child.stdout.take().expect("a pipe"));
             let identity = FrontmostApp { name: None, app_id: Some(APP_ID.into()), pid: child.id() };
             let (windows, secure_field) = ([0; 3], Rect::new(0.0, 0.0, 0.0, 0.0));
-            let mut fixture = Self { child, output, identity, windows, secure_field, _bundle: bundle };
+            let mut fixture = Self { child, output, identity, windows, secure_field, bundle };
             let ready = fixture.line();
             let numbers: Vec<f64> = ready.split(' ').skip(1).map(|part| part.parse().expect("a number")).collect();
             let [a, b, c, x, y, width, height] = numbers[..] else { panic!("unexpected output: {ready}") };
@@ -394,8 +464,12 @@ mod checks {
 
     impl Drop for Fixture {
         fn drop(&mut self) {
+            const LSREGISTER: &str = "/System/Library/Frameworks/CoreServices.framework/Frameworks/\
+                LaunchServices.framework/Support/lsregister";
             let _ = self.child.kill();
             let _ = self.child.wait();
+            // 启动过的应用包会留在系统的登记里，只删掉文件去不掉它。
+            let _ = Command::new(LSREGISTER).arg("-u").arg(self.bundle.path().join(BUNDLE_NAME)).status();
         }
     }
 
@@ -453,7 +527,7 @@ mod checks {
             length(&reading.selected_text),
             reading.selection_is_copied,
         );
-        println!("the clipboard is unchanged: {} ({})", after.items == before.items, before.describe());
+        println!("the clipboard is unchanged: {} ({before})", after == before);
         ExitCode::SUCCESS
     }
 
@@ -528,30 +602,32 @@ mod checks {
         (result, started.elapsed())
     }
 
-    /// 剪贴板的内容，只用来比较前后是否一样。
-    #[derive(Default)]
-    struct Clipboard {
-        changes: isize,
-        items: Vec<Vec<(String, Vec<u8>)>>,
+    /// 剪贴板变过几次。不读内容：系统可以要求每次读内容都先问用户。
+    fn clipboard_changes() -> isize {
+        let mut changes = 0;
+        DispatchQueue::main().exec_sync(|| changes = NSPasteboard::generalPasteboard().changeCount());
+        changes
     }
 
-    impl Clipboard {
-        fn describe(&self) -> String {
-            format!("{} items, {} types", self.items.len(), self.items.iter().map(Vec::len).sum::<usize>())
+    /// 剪贴板的内容，只用来比较前后是否一样。
+    #[derive(PartialEq)]
+    struct Clipboard(Vec<Vec<(String, Vec<u8>)>>);
+
+    impl Display for Clipboard {
+        fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+            write!(f, "{} items, {} types", self.0.len(), self.0.iter().map(Vec::len).sum::<usize>())
         }
     }
 
     fn clipboard() -> Clipboard {
-        let mut contents = Clipboard::default();
+        let mut contents = Vec::new();
         DispatchQueue::main().exec_sync(|| {
-            let clipboard = NSPasteboard::generalPasteboard();
-            contents.changes = clipboard.changeCount();
-            for item in clipboard.pasteboardItems().iter().flatten() {
+            for item in NSPasteboard::generalPasteboard().pasteboardItems().iter().flatten() {
                 let types = item.types();
                 let data = types.iter().filter_map(|kind| Some((kind.to_string(), item.dataForType(&kind)?.to_vec())));
-                contents.items.push(data.collect());
+                contents.push(data.collect());
             }
         });
-        contents
+        Clipboard(contents)
     }
 }
