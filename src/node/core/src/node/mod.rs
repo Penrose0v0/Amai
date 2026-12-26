@@ -24,7 +24,7 @@ use crate::hub::ready_sync::secrets_import::SecretsImport;
 use crate::hub::ready_sync::{ReadySync, Step, assistant_grants};
 use crate::hub::remote::RemoteHubSettings;
 use crate::hub::settings_mirror::SettingsMirror;
-use crate::hub::supervisor::{HubSupervisor, SupervisorConfig};
+use crate::hub::supervisor::{HubProgram, HubSupervisor, SupervisorConfig};
 use crate::hub::{HubClient, HubEndpoint};
 use crate::instance::{BaseDirectories, Environment, Instance, NodePaths};
 use crate::leftovers::Leftovers;
@@ -117,8 +117,7 @@ pub struct NodeOptions<'a> {
     pub app_version: String,
     /// 这个应用自己的标识（macOS 是 bundle id，Windows 是可执行文件名）：它的窗口从不采集。
     pub own_app_ids: Vec<String>,
-    /// 随应用安装的 `amai-hub`。
-    pub hub_executable: std::path::PathBuf,
+    pub hub_program: HubProgram,
 }
 
 /// 一台设备上的 Node。释放即停止，但不等收尾：正常退出要先 [`stop`](Self::stop)。
@@ -138,7 +137,7 @@ struct Parts {
     configuration: Configuration,
     device: Device,
     app_version: String,
-    hub_executable: std::path::PathBuf,
+    hub_program: HubProgram,
     /// 数据目录没有建成时的原因。
     directories: std::io::Result<()>,
 
@@ -184,7 +183,7 @@ impl Node {
             clock,
             app_version,
             own_app_ids,
-            hub_executable,
+            hub_program,
         } = options;
 
         let directories = paths.create();
@@ -364,7 +363,7 @@ impl Node {
             configuration,
             device,
             app_version,
-            hub_executable,
+            hub_program,
             directories,
             location,
             hub,
@@ -475,8 +474,8 @@ impl Parts {
         let source = match &self.location {
             HubLocation::Managed(layout) => {
                 let memory = self.settings.folders().memory.clone();
-                let executable = self.hub_executable.clone();
-                let config = SupervisorConfig::new(executable, layout.clone(), &self.instance, &self.paths, memory);
+                let program = self.hub_program.clone();
+                let config = SupervisorConfig::new(program, layout.clone(), &self.instance, &self.paths, memory);
                 HubSource::Process(HubSupervisor::start(config, &self.hub, info))
             }
             _ => HubSource::Connection(ConnectionMonitor::start(self.hub.clone(), info, &*self.platform.system)),
