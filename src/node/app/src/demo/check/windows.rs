@@ -30,9 +30,9 @@ use windows::Win32::UI::WindowsAndMessaging::{
     EndMenu, FindWindowExW, FindWindowW, GA_ROOT, GUI_POPUPMENUMODE, GUITHREADINFO, GWL_EXSTYLE, GetAncestor,
     GetClientRect, GetForegroundWindow, GetGUIThreadInfo, GetSystemMetrics, GetWindowLongPtrW, GetWindowRect,
     GetWindowTextW, GetWindowThreadProcessId, IsWindowVisible, MINMAXINFO, PostMessageW, SM_CXSCREEN, SM_CYSCREEN,
-    SMTO_NORMAL, SWP_NOACTIVATE, SWP_NOZORDER, SendMessageTimeoutW, SendMessageW, SetWindowPos, WINDOW_EX_STYLE,
-    WM_CLOSE, WM_ENDSESSION, WM_GETMINMAXINFO, WM_QUERYENDSESSION, WM_RBUTTONUP, WS_EX_APPWINDOW, WS_EX_TOOLWINDOW,
-    WS_EX_TOPMOST, WindowFromPoint,
+    SMTO_NORMAL, SWP_NOACTIVATE, SWP_NOZORDER, SendMessageTimeoutW, SendMessageW, SendNotifyMessageW, SetWindowPos,
+    WINDOW_EX_STYLE, WM_CLOSE, WM_ENDSESSION, WM_GETMINMAXINFO, WM_QUERYENDSESSION, WM_RBUTTONUP, WS_EX_APPWINDOW,
+    WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WindowFromPoint,
 };
 use windows::core::{HSTRING, PCWSTR, w};
 
@@ -283,10 +283,11 @@ pub(super) fn switch_to(other: &mut Running) {
 
 // MARK: 菜单
 
+/// 托盘图标的库用的消息。
+const TRAY_ICON: u32 = 6002;
+
 /// 打开托盘的菜单，做 `change`，看它是不是一直开着，再关掉。菜单的样子存成 `<name>.bmp`。
 pub(super) async fn menu_while(check: &Check, name: &str, change: impl AsyncFn(&Check)) -> bool {
-    /// 托盘图标的库用的消息。
-    const TRAY_ICON: u32 = 6002;
     // SAFETY: 主线程的编号在主线程上取；`info` 可写，大小已经填好。
     let main = check.on_main(|_| unsafe { GetCurrentThreadId() }).await;
     let is_open = || {
@@ -310,13 +311,37 @@ pub(super) async fn menu_while(check: &Check, name: &str, change: impl AsyncFn(&
     opened && stayed && closed
 }
 
+/// 打开另一份应用的托盘菜单。还没有打开时返回假，过一会儿再来。
+///
+/// 像任务栏那样发过去：不等对方处理完，对方在等消息的时候直接处理，不经过它的消息队列。
+pub(super) fn open_menu_of(process: u32) -> bool {
+    if has_open_menu(process) {
+        return true;
+    }
+    if let Some(tray) = window_of_class(process, w!("tray_icon_app")) {
+        // SAFETY: 窗口随时可能没有了，那时调用失败。
+        let _ = unsafe { SendNotifyMessageW(tray, TRAY_ICON, WPARAM(0), LPARAM(WM_RBUTTONUP as isize)) };
+    }
+    sleep(Duration::from_millis(200));
+    false
+}
+
+fn has_open_menu(process: u32) -> bool {
+    // SAFETY: 窗口没有了时是假。
+    window_of_class(process, w!("#32768")).is_some_and(|menu| unsafe { IsWindowVisible(menu) }.as_bool())
+}
+
 /// 这个进程的一个顶层窗口。
 fn own_window(class: PCWSTR) -> Option<HWND> {
+    window_of_class(std::process::id(), class)
+}
+
+fn window_of_class(process: u32, class: PCWSTR) -> Option<HWND> {
     let mut after = None;
     loop {
         // SAFETY: 字符串是静态的；窗口在两次调用之间没有了时，从头开始或失败。
         after = Some(unsafe { FindWindowExW(None, after, class, PCWSTR::null()) }.ok()?);
-        if after.is_some_and(|window| process_of(window) == std::process::id()) {
+        if after.is_some_and(|window| process_of(window) == process) {
             return after;
         }
     }

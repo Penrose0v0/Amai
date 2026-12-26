@@ -74,7 +74,11 @@ pub(super) async fn run(app: AppHandle, node: FakeNode, state_directory: PathBuf
             "confinement" => pages::confinement(&mut check).await,
             "windows" => pages::windows(&mut check).await,
             "crash" => pages::crash(&mut check).await,
-            "tray" => app::tray(&mut check).await,
+            "tray" => {
+                app::tray(&mut check).await;
+                #[cfg(windows)]
+                app::quit_with_an_open_menu(&mut check).await;
+            }
             "single" => app::single_instance(&mut check).await,
             "memory" => app::memory(&mut check).await,
             #[cfg(target_os = "macos")]
