@@ -10,6 +10,7 @@ import { formatMonthDay, parseDay } from '@/lib/format'
 import { t } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 import { useBoard } from './board'
+import { useRevealed } from './board-scroll'
 import { levelNote, memoryLocation } from './labels'
 import { financeDisplay, leadingTag, listText, memoryDay, sectionName, type Amount, type FinanceDisplay } from './organizer'
 
@@ -29,11 +30,11 @@ export interface MemoryRowOptions {
 export function MemoryRow({ memory, caption = 'date', lead = false, dimmed = false, onUnlink }: MemoryRowOptions & { memory: MemoryRecord }) {
   const { selectedId, select } = useBoard()
   const selected = selectedId === memory.id
+  const button = useRevealed<HTMLButtonElement>(selected)
   const finance = financeDisplay(memory)
   const place = caption === 'location' ? memoryLocation(memory) : caption === 'section' ? sectionName(memory) : undefined
   const row = (
-    // 方向键按页面上的先后走，靠这个标记找到各行（memories-page.tsx）。
-    <SelectableRow compact selected={selected} data-memory-id={memory.id} onClick={() => select(selected ? undefined : memory.id)}>
+    <SelectableRow ref={button} compact selected={selected} data-memory-id={memory.id} className="scroll-my-3" onClick={() => select(selected ? undefined : memory.id)}>
       <span className="flex items-baseline gap-3">
         <span className="flex min-w-0 flex-1 flex-col gap-[3px]">
           <MemoryText memory={memory} finance={finance} lead={lead} dimmed={dimmed} />
