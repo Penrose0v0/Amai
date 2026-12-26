@@ -193,10 +193,14 @@ fn records_past_the_retention_period_become_a_gap_even_without_new_ones() {
     let directory = tempfile::tempdir().unwrap();
     let clock = clock();
     let outbox = open_with(directory.path(), Limits::default(), &clock);
-    outbox.append(&batch_with_image(1, 0, 1)).unwrap();
+    let mut expiring = batch_with_image(1, 0, 1);
+    expiring.surfaces.push(deferred_surface(surface_id(1, 2), None));
+    outbox.append(&expiring).unwrap();
     outbox.append(&batch(2, 7200)).unwrap();
     clock.set_now(at(30 * 86400 + 60));
     outbox.trim().unwrap();
+    // Hub 上不会有这一批了，它的面不必再识别。
+    assert_eq!(outbox.status().unwrap().awaiting_recognition, 0);
     let records = due(&outbox);
     assert_eq!(gap(&records[0]).reason, "retention");
     assert_eq!((gap(&records[0]).dropped_batches, gap(&records[0]).dropped_images), (1, 1));
@@ -627,6 +631,16 @@ fn a_surface_whose_leader_is_gone_waits_on_its_own() {
     // 删除时正在识别的那个面，结果不写回来。
     assert_eq!(outbox.complete(&[completion(a, "late"), completion(b, "kept")]).unwrap(), [b]);
     assert_eq!(due(&outbox).iter().filter(|record| record.kind == RecordKind::Recognition).count(), 1);
+
+    // 领头的那一批并进了别的发件箱，之后停在半路。
+    let (c, d) = (surface_id(3, 1), surface_id(4, 1));
+    let outbox = open(&directory.path().join("moved"));
+    outbox.append(&batch_of(3, 30, vec![deferred_surface(c, None)])).unwrap();
+    outbox.append(&batch_of(4, 40, vec![deferred_surface(d, Some(c))])).unwrap();
+    outbox.hand_over(&outbox.next_to_move().unwrap().unwrap()).unwrap();
+    drop(outbox);
+    let tasks = open(&directory.path().join("moved")).pending_recognitions(10).unwrap();
+    assert_eq!(tasks.iter().map(|task| task.surface_id).collect::<Vec<_>>(), [d]);
 }
 
 #[test]

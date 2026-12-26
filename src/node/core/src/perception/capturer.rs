@@ -34,6 +34,7 @@ use super::extraction::{
     unless_superseded,
 };
 use super::fingerprint::ScreenFingerprint;
+use super::live::TargetApp;
 use super::power::PowerProfile;
 use super::privacy::{ExclusionRules, SkipReason};
 use super::spool::{RawSpool, SpoolError, SpoolEvent, SpoolEventContent, SpoolWriter};
@@ -49,8 +50,8 @@ use crate::clock::Clock;
 use crate::geometry::Point;
 use crate::image::PixelImage;
 use crate::platform::{
-    AccessibilityReader, FrontmostApp, FrontmostAppSource, IdleTimeSource, Platform, ScreenCaptureError, ScreenSource,
-    SecureInputDetector, TextRecognizer, WindowListError, WindowListSnapshot, WindowListSource,
+    AccessibilityReader, FrontmostApp, FrontmostAppSource, IdleTimeSource, Platform, RawWindow, ScreenCaptureError,
+    ScreenSource, SecureInputDetector, TextRecognizer, WindowListError, WindowListSnapshot, WindowListSource,
 };
 
 // MARK: 依赖
@@ -65,11 +66,13 @@ pub struct CaptureSources {
     pub idle: Arc<dyn IdleTimeSource>,
     pub secure_input: Arc<dyn SecureInputDetector>,
     pub frontmost: Arc<dyn FrontmostAppSource>,
+    /// 助手面板在前台时，用户在用的是它后面的哪个应用。
+    pub target: Arc<TargetApp>,
     pub clock: Arc<dyn Clock>,
 }
 
 impl CaptureSources {
-    pub fn new(platform: &Platform, clock: Arc<dyn Clock>) -> Self {
+    pub fn new(platform: &Platform, target: Arc<TargetApp>, clock: Arc<dyn Clock>) -> Self {
         Self {
             screen: platform.screen.clone(),
             windows: platform.windows.clone(),
@@ -78,9 +81,29 @@ impl CaptureSources {
             idle: platform.idle.clone(),
             secure_input: platform.secure_input.clone(),
             frontmost: platform.frontmost.clone(),
+            target,
             clock,
         }
     }
+
+    /// 用户正在用的应用：一般就是系统报告的前台应用。
+    ///
+    /// 助手面板除外。它在 Windows 上要成为前台窗口才能打字（托盘菜单也是），而用户在用的仍是它后面的应用：谁是焦点窗口、
+    /// 要不要整个跳过，都按那个应用来。Amai 的主窗口与设置不同，用户确实在看它们，前台就是 Amai。
+    fn app_in_use(&self, frontmost: Option<FrontmostApp>, windows: &[RawWindow]) -> Option<FrontmostApp> {
+        match frontmost {
+            Some(app) if self.target.is_own(app.pid) && !is_in_normal_window(app.pid, windows) => self.target.current(),
+            frontmost => frontmost,
+        }
+    }
+}
+
+/// 这个进程在前台时，前台的是它的普通窗口，还是只有浮在别的窗口上面的面板。
+fn is_in_normal_window(pid: u32, windows: &[RawWindow]) -> bool {
+    let frontmost_own = windows.iter().find(|window| window.pid == pid);
+    let frontmost_normal = windows.iter().find(|window| window.layer == 0);
+    // 面板钉在最前面时，主窗口在前台也排在它后面；别的窗口钉在最前面时，主窗口不是第一个普通窗口。
+    frontmost_own.is_some_and(|window| window.layer == 0) || frontmost_normal.is_some_and(|window| window.pid == pid)
 }
 
 /// 采集接到哪里。
@@ -152,6 +175,8 @@ pub enum BlockReason {
     NoDisplay,
     /// 采到一半时停止、锁屏、改了规则或删除了数据：这次的画面丢弃。
     Interrupted,
+    /// 已经停止（[`ScreenCapturer::stop`]）。
+    Stopped,
 }
 
 impl CaptureOutcome {
@@ -212,6 +237,7 @@ pub struct ScreenCapturer {
 
 struct Control {
     is_paused: bool,
+    is_stopped: bool,
     rules: Arc<ExclusionRules>,
     settings: CaptureSettings,
 }
@@ -242,6 +268,7 @@ impl Progress {
 struct Attempt {
     generation: u64,
     is_paused: bool,
+    is_stopped: bool,
     rules: Arc<ExclusionRules>,
     settings: CaptureSettings,
     trigger: CaptureTrigger,
@@ -315,7 +342,7 @@ impl ScreenCapturer {
         Self {
             private_windows: PrivateWindows::new(sources.accessibility.clone(), accessibility),
             checks: BlockingLane::new("amai-window-list"),
-            control: Mutex::new(Control { is_paused: false, rules: Arc::new(rules), settings }),
+            control: Mutex::new(Control { is_paused: false, is_stopped: false, rules: Arc::new(rules), settings }),
             progress: tokio::sync::Mutex::new(progress),
             stats: Mutex::default(),
             sources,
@@ -325,6 +352,11 @@ impl ScreenCapturer {
             generation,
             queue,
         }
+    }
+
+    /// 在后台让系统加载识别文字的模型（macOS 上十几秒）：不等到第一次采集之后才开始。
+    pub fn warm_up_recognizer(&self) {
+        self.queue.warm_up();
     }
 
     // MARK: 控制
@@ -346,9 +378,19 @@ impl ScreenCapturer {
     /// 作废正在进行的采集与还没有交出去的批次，丢掉最新的画面，收尾写入中的分段。
     /// 返回之后没有打开着的分段，这之前截到的画面也不会再写入。
     ///
-    /// 停止、锁屏、睡眠、进入不采集的档位时调用：之后没有采集来做这些事了。
+    /// 锁屏、睡眠、进入不采集的档位时调用：之后没有采集来做这些事了。
     pub async fn interrupt(&self) {
         self.generation.advance();
+        self.wind_down().await;
+    }
+
+    /// 与 [`Self::interrupt`] 相同，而且不再采集：之后的 [`Self::capture`] 什么都不做。
+    pub async fn stop(&self) {
+        {
+            let mut control = self.control.lock().unwrap();
+            control.is_stopped = true;
+            self.generation.advance();
+        }
         self.wind_down().await;
     }
 
@@ -422,6 +464,9 @@ impl ScreenCapturer {
         let attempt = self.begin(request);
         progress.follow(attempt.generation);
 
+        if attempt.is_stopped {
+            return CaptureOutcome::Blocked(BlockReason::Stopped);
+        }
         if let Some(reason) = self.block_reason() {
             return self.blocked(reason, progress).await;
         }
@@ -445,6 +490,7 @@ impl ScreenCapturer {
         Attempt {
             generation: self.generation.current(),
             is_paused: control.is_paused,
+            is_stopped: control.is_stopped,
             rules: control.rules.clone(),
             settings: control.settings,
             trigger: request.trigger,
@@ -476,13 +522,16 @@ impl ScreenCapturer {
             if is_paused {
                 return Err(skip(SkipReason::UserPaused));
             }
-            let frontmost = sources.frontmost.frontmost_app();
             let secure_input = sources.secure_input.secure_input();
-            if let Some(reason) = rules.apps.skip_reason(frontmost.as_ref(), secure_input, false) {
-                return Err(skip(reason));
-            }
+            let check = |app: Option<&FrontmostApp>| {
+                rules.apps.skip_reason(app, secure_input, false).map_or(Ok(()), |reason| Err(skip(reason)))
+            };
+            let frontmost = sources.frontmost.frontmost_app();
+            check(frontmost.as_ref())?;
             let windows = sources.windows.snapshot();
             let windows = windows.map_err(|error| Halt::without_window_list(Some(error), Some(idle_seconds)))?;
+            let frontmost = sources.app_in_use(frontmost, &windows.windows);
+            check(frontmost.as_ref())?;
             let key_idle_seconds = sources.idle.seconds_since_last_key_down();
             Ok(Survey { idle_seconds, key_idle_seconds, frontmost, windows })
         });
@@ -566,8 +615,12 @@ impl ScreenCapturer {
         frontmost_pid: Option<u32>,
         policy: &WindowPrivacyPolicy,
     ) -> bool {
-        let (window_list, frontmost) = (self.sources.windows.clone(), self.sources.frontmost.clone());
-        let look = move || Some((frontmost.frontmost_app().map(|app| app.pid), window_list.snapshot().ok()?));
+        let sources = self.sources.clone();
+        let look = move || {
+            let frontmost = sources.frontmost.frontmost_app();
+            let snapshot = sources.windows.snapshot().ok()?;
+            Some((sources.app_in_use(frontmost, &snapshot.windows).map(|app| app.pid), snapshot))
+        };
         let Some((pid, mut snapshot)) = self.checks.call(Self::CHECK_LIMIT, look).await.flatten() else {
             return false;
         };

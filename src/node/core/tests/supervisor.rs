@@ -40,15 +40,15 @@ impl Installation {
         #[cfg(windows)]
         let user = 0;
         let layout = HubLayout::new(&paths, &instance, user);
-        let mut config = SupervisorConfig::new(binary, layout, &instance, &paths, directory.path().join("memory"));
+        let mut config = SupervisorConfig::new(binary.into(), layout, &instance, &paths, directory.path().join("memory"));
         assert!(config.secrets_in_file, "a test must not touch the system's credential store");
         // 测试进程被杀时 Hub 也不留下。
-        config.extra_arguments =
+        config.program.arguments =
             ["--memory-generation=off", "--mcp-listen", "off", "--exit-with-parent"].map(Into::into).into();
-        config.environment = ["HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA"]
+        config.program.environment = ["HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA"]
             .map(|variable| (variable.into(), home.to_str().unwrap().into()))
             .into();
-        config.environment.push(("AMAI_HUB_BACKUP_DIR".into(), "off".into()));
+        config.program.environment.push(("AMAI_HUB_BACKUP_DIR".into(), "off".into()));
         config.timing.restart_delays = vec![Duration::from_millis(100)];
         Some(Self { config, _directory: directory })
     }
@@ -77,14 +77,14 @@ impl Installation {
         let layout = &self.config.layout;
         fs::create_dir_all(&layout.data_directory).unwrap();
         fs::create_dir_all(&layout.run_directory).unwrap();
-        let mut command = Command::new(&self.config.executable);
+        let mut command = Command::new(&self.config.program.executable);
         for (variable, _) in std::env::vars_os().filter(|(name, _)| name.to_string_lossy().starts_with("AMAI_")) {
             command.env_remove(variable);
         }
-        command.envs(self.config.environment.clone()).env("AMAI_HUB_SECRETS", "file");
+        command.envs(self.config.program.environment.clone()).env("AMAI_HUB_SECRETS", "file");
         command.arg("serve").arg("--data-dir").arg(&layout.data_directory);
         command.arg("--socket").arg(layout.endpoint.as_os_str());
-        command.args(["--listen", "off"]).args(&self.config.extra_arguments).args(extra);
+        command.args(["--listen", "off"]).args(&self.config.program.arguments).args(extra);
         let hub = OtherHub(command.stdin(Stdio::null()).stderr(Stdio::null()).spawn().unwrap());
         until("the other hub", || self.data("host.json").exists()).await;
         hub

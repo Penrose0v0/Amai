@@ -34,9 +34,11 @@ export function hubServices(world: MockWorld) {
   // 设置
 
   let version = 7n
+  // 第一次运行时用户还什么都没有选，也没有登录过。连着别的设备上的 Hub 时，那里早就设置好了。
+  const fresh = world.node.value.onboardingRequired && !world.node.value.remote
   // 真的 Hub 总是带上各个来源的缺省值，不只是选中的那一个。
   const model = {
-    source: ModelSource.CHATGPT_PLAN,
+    source: fresh ? ModelSource.UNSPECIFIED : ModelSource.CHATGPT_PLAN,
     provider: ModelProvider.ANTHROPIC,
     anthropicModel: 'example-large',
     anthropicEffort: 'high',
@@ -52,10 +54,10 @@ export function hubServices(world: MockWorld) {
     storesImages: true,
     imageRetentionDays: 10,
     memoryGenerationEnabled: true,
-    confirmedCloudEngine: 'chatgpt-plan:example-large',
+    ...(fresh ? {} : { confirmedCloudEngine: 'chatgpt-plan:example-large' }),
     initialBackfillHours: 24,
     cloudEngineImages: false,
-    assistant: { model, cloudAcknowledged: true, screenUserInput: true },
+    assistant: fresh ? { screenUserInput: true } : { model, cloudAcknowledged: true, screenUserInput: true },
     backup: {
       enabled: true,
       keep: 7,
@@ -65,7 +67,7 @@ export function hubServices(world: MockWorld) {
     embedding: {},
   })
   const secrets = new Map<SecretName, string>()
-  const account = { signedIn: true, email: 'demo@example.com', planUsageGranted: true, needsWelcome: false }
+  const account = { signedIn: !fresh, email: fresh ? '' : 'demo@example.com', planUsageGranted: !fresh, needsWelcome: false }
 
   const hasSecret = (name: SecretName) => secrets.has(name)
   const described = (model = settings.memoryModel) => {

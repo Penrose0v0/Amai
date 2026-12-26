@@ -1,1 +1,4 @@
-{}
+{
+  "第 {0} 步，共 {1} 步": { "en": "Step {0} of {1}", "ja": "ステップ {0} / {1}" },
+  "已经授权，完成设置时 Amai 会重新启动一次。": { "en": "Access granted. Amai restarts once when you finish setup.", "ja": "許可されました。設定を終えると、Amai が一度再起動します。" }
+}

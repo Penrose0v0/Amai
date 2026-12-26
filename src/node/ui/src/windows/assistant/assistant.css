@@ -1,0 +1,25 @@
+/*
+ * 助手面板自己的样子。面板总是深色（assistant.html 里固定）：它浮在各种窗口上面，深色的底最不受后面内容的影响。
+ */
+
+/* 后面有毛玻璃时只加深上下两头，标题与输入行的文字在再亮的桌面上也读得清；中间透出一点后面的颜色。 */
+:root[data-material='translucent'] body {
+  background: linear-gradient(to bottom, rgb(0 0 0 / 0.9), transparent 150%), linear-gradient(to top, rgb(0 0 0 / 0.72), transparent 40%);
+}
+
+/* 对话在上下边缘淡出，不和标题、输入行撞在一起。 */
+.assistant-scroll {
+  mask-image: linear-gradient(to bottom, transparent, black 14px, black calc(100% - 14px), transparent);
+}
+
+/* KaTeX 的字号是按西文的正文定的，夹在中文、日文里偏大；成块公式的间距由外面的容器给。 */
+:root .katex {
+  font-size: 1.1em;
+}
+:root .katex-display {
+  margin: 0;
+}
+/* 公式里的中文、日文（`\text{其他情况}`）与正文用同样的字体，不掉回系统的宋体。 */
+:root .katex .cjk_fallback {
+  font-family: var(--font-interface);
+}

@@ -16,6 +16,8 @@ use futures::future::BoxFuture;
 use tokio::sync::{Mutex, watch};
 
 pub(crate) use system::SystemInstaller;
+#[cfg(windows)]
+pub(crate) use system::is_configured;
 
 /// 菜单与页面要显示的。
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -82,11 +84,8 @@ pub(crate) struct Updates {
 
 impl Updates {
     pub fn new(installer: Box<dyn Installer>, running_version: &str) -> Self {
-        let state = UpdateState {
-            can_install: installer.can_install(),
-            failure: installer.take_failure(),
-            available: None,
-        };
+        let state =
+            UpdateState { can_install: installer.can_install(), failure: installer.take_failure(), available: None };
         Self {
             installer,
             checker: UpdateChecker::new(running_version),

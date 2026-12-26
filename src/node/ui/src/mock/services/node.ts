@@ -234,7 +234,11 @@ export function nodeServices(world: MockWorld) {
     if (exports.failing) throw new ConnectError('the export could not be written: storage full', Code.Internal)
   }
   const exportService: ServiceImpl<typeof ExportService> = {
-    chooseFolder: () => (exports.choice === 'cancel' ? {} : { folder: { ...folder, reserved: exports.choice === 'reserved' } }),
+    async chooseFolder(_, { signal }) {
+      // 系统的选择框要由人来点，页面在这之前早已把菜单收好、把焦点还给了按钮。
+      await pause(150, signal)
+      return exports.choice === 'cancel' ? {} : { folder: { ...folder, reserved: exports.choice === 'reserved' } }
+    },
     async exportMarkdown({ replace }, { signal }) {
       await writing(signal)
       lastExport = Date.now()

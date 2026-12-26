@@ -76,11 +76,15 @@ export function useBoardScroll(): { scroller: RefObject<HTMLDivElement | null>; 
 
   useLayoutEffect(() => {
     const element = scroller.current!
-    const observer = new ResizeObserver(([entry]) => {
+    const content = element.firstElementChild!
+    const observer = new ResizeObserver((entries) => {
+      const next = entries.find(({ target }) => target === content)?.contentRect.width
       // 页面隐藏时宽度是 0。
-      if (entry && entry.contentRect.width > 0) onResize(entry.contentRect.width)
+      if (next) onResize(next)
     })
-    observer.observe(element.firstElementChild!)
+    // 重新分栏之后内容的高度又变一次。只观察内容的话，这第二次要到下一帧才报来；外层先报，浏览器就在同一帧里接着报内容的。
+    observer.observe(element)
+    observer.observe(content)
     const onScroll = () => {
       if (anchor.current) locate(anchor.current.id)
     }

@@ -1,0 +1,333 @@
+//! 页面的窗口：需要时创建，关闭就连同网页视图一起销毁——一个网页视图常驻要占几十 MB。
+//!
+//! 助手面板也在这里创建与销毁，什么时候显示由 [`crate::panel`] 决定。
+
+#[cfg(target_os = "macos")]
+#[path = "pages/macos.rs"]
+mod system;
+#[cfg(windows)]
+#[path = "pages/windows.rs"]
+mod system;
+
+use std::collections::{HashMap, HashSet};
+use std::path::PathBuf;
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
+
+use tauri::webview::{NewWindowResponse, PageLoadEvent, PermissionResponse};
+use tauri::{AppHandle, Manager, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent, Wry};
+
+use crate::app::Parts;
+use crate::bridge::{Calls, Page};
+use crate::panics::finished;
+use crate::strings::Strings;
+
+/// 页面迟迟没有加载好时也先把窗口显示出来，不能让点击没有反应。
+const SHOW_ANYWAY: Duration = Duration::from_millis(1500);
+/// 销毁一个窗口至多等多久。
+const DESTROY_LIMIT: Duration = Duration::from_secs(2);
+
+pub(crate) struct Pages {
+    calls: Calls,
+    /// 应用的名字，主窗口的标题。
+    name: String,
+    /// 网页视图自己的数据（界面记住的宽度之类）放在哪里。macOS 由系统按包标识安排，不用给。
+    state_directory: PathBuf,
+    /// 打开网页的调试工具。
+    allows_inspection: bool,
+    /// 创建窗口要等网页视图起来，不能在主线程上等；一次只创建一个，连着点两下不会得到两个。
+    opening: Mutex<()>,
+    /// 已经创建、还没有加载好的：加载好之后才显示。
+    unseen: Mutex<HashSet<Page>>,
+    crashes: Mutex<HashMap<Page, Crashes>>,
+}
+
+/// 窗口的样子。
+struct Look<'a> {
+    title: &'a str,
+    size: (f64, f64),
+    /// 能调整大小的最小尺寸；没有时大小固定。
+    minimum: Option<(f64, f64)>,
+}
+
+impl Pages {
+    pub fn new(calls: Calls, name: String, state_directory: PathBuf, allows_inspection: bool) -> Self {
+        Self {
+            calls,
+            name,
+            state_directory,
+            allows_inspection,
+            opening: Mutex::default(),
+            unseen: Mutex::default(),
+            crashes: Mutex::default(),
+        }
+    }
+
+    fn look<'a>(&'a self, page: Page, strings: &'a Strings) -> Look<'a> {
+        let fixed = |title, size| Look { title, size, minimum: None };
+        match page {
+            Page::Main => Look { title: &self.name, size: (1100.0, 720.0), minimum: Some((760.0, 520.0)) },
+            Page::Settings => fixed(&strings.window_settings, (620.0, 560.0)),
+            Page::Onboarding => fixed(&strings.window_onboarding, (600.0, 560.0)),
+            Page::Join => fixed(&strings.window_join, (440.0, 300.0)),
+            Page::Pairing => fixed(&self.name, (380.0, 270.0)),
+            Page::Assistant => Look { title: &self.name, size: (460.0, 580.0), minimum: Some((380.0, 400.0)) },
+        }
+    }
+
+    /// 打开并带到最前；已经打开的只带到最前。立即返回。
+    pub fn open(&self, app: &AppHandle, page: Page) {
+        let app = app.clone();
+        tauri::async_runtime::spawn_blocking(move || {
+            let pages = &app.state::<Parts>().pages;
+            match pages.obtain(&app, page) {
+                // 还没有加载好的，加载好之后自己会显示。
+                Ok(window) if !pages.unseen.lock().unwrap().contains(&page) => show(&window, page),
+                Ok(_) => {}
+                Err(error) => tracing::error!(page = page.label(), %error, "a window could not be opened"),
+            }
+        });
+    }
+
+    /// 准备好一个页面，不显示。返回它可不可以用。
+    pub async fn prepare(&self, app: &AppHandle, page: Page) -> bool {
+        let app = app.clone();
+        let prepared = tauri::async_runtime::spawn_blocking(move || {
+            let window = app.state::<Parts>().pages.obtain(&app, page);
+            window.map(|_| ()).inspect_err(|error| {
+                tracing::error!(page = page.label(), %error, "a page could not be prepared");
+            })
+        });
+        matches!(finished("prepare a page", prepared).await, Some(Ok(())))
+    }
+
+    /// 已经有的窗口，没有时创建一个。会等主线程，只在后台线程上调用。
+    fn obtain(&self, app: &AppHandle, page: Page) -> tauri::Result<WebviewWindow> {
+        let _opening = self.opening.lock().unwrap();
+        match app.get_webview_window(page.label()) {
+            Some(window) => Ok(window),
+            None => self.create(app, page),
+        }
+    }
+
+    pub fn close(&self, app: &AppHandle, page: Page) {
+        if let Some(window) = app.get_webview_window(page.label())
+            && let Err(error) = window.close()
+        {
+            tracing::warn!(page = page.label(), %error, "a window could not be closed");
+        }
+    }
+
+    /// 销毁一个没有显示的页面。`is_unwanted` 在没有别人能创建或取用窗口的时候调用；返回之后再要这个页面，得到的是新的。
+    pub async fn discard(
+        &self,
+        app: &AppHandle,
+        page: Page,
+        is_unwanted: impl FnOnce(&Parts) -> bool + Send + 'static,
+    ) {
+        let app = app.clone();
+        let discarded = tauri::async_runtime::spawn_blocking(move || {
+            let parts = app.state::<Parts>();
+            let _opening = parts.pages.opening.lock().unwrap();
+            let Some(window) = app.get_webview_window(page.label()).filter(|_| is_unwanted(&parts)) else { return };
+            if let Err(error) = window.destroy() {
+                tracing::warn!(page = page.label(), %error, "a page could not be destroyed");
+                return;
+            }
+            let deadline = Instant::now() + DESTROY_LIMIT;
+            while app.get_webview_window(page.label()).is_some() && Instant::now() < deadline {
+                std::thread::sleep(Duration::from_millis(10));
+            }
+        });
+        finished("discard a page", discarded).await;
+    }
+
+    /// 界面语言变了：窗口的标题跟着变，页面里的文字由页面自己换。在主线程上调用。
+    pub fn retitle(&self, app: &AppHandle, strings: &Strings) {
+        for page in Page::ALL {
+            if let Some(window) = app.get_webview_window(page.label())
+                && let Err(error) = system::retitle(&window, page, self.look(page, strings).title)
+            {
+                tracing::warn!(page = page.label(), %error, "a window could not be renamed");
+            }
+        }
+    }
+
+    /// 页面加载好了，返回该不该显示它的窗口。重新加载的不用：窗口早就在了，或者用户已经切到别处。
+    pub fn is_first_load(&self, page: Page) -> bool {
+        self.unseen.lock().unwrap().remove(&page)
+    }
+
+    /// 窗口已经销毁，或者页面的进程没有了：它的调用没有人要。
+    pub fn cancel_calls(&self, page: Page) {
+        self.calls.cancel_all(page);
+    }
+
+    fn create(&self, app: &AppHandle, page: Page) -> tauri::Result<WebviewWindow> {
+        let look = self.look(page, app.state::<Parts>().strings());
+        let mut builder = self
+            .webview(app, page)
+            .title(look.title)
+            .inner_size(look.size.0, look.size.1)
+            .resizable(look.minimum.is_some())
+            .maximizable(look.minimum.is_some())
+            .center()
+            // 加载好再显示，不闪一下空白。
+            .visible(false)
+            .focused(false);
+        if let Some((width, height)) = look.minimum {
+            builder = builder.min_inner_size(width, height);
+        }
+        // 面板什么时候显示由面板决定。
+        if page != Page::Assistant {
+            self.unseen.lock().unwrap().insert(page);
+        }
+        let window = system::decorate(builder, page).build()?;
+
+        let events = window.clone();
+        window.on_window_event(move |event| on_window_event(&events, page, event));
+        system::prepare(&window, page, &self.state_directory)?;
+        if page != Page::Assistant {
+            let late = window.clone();
+            tauri::async_runtime::spawn(async move {
+                tokio::time::sleep(SHOW_ANYWAY).await;
+                if late.state::<Parts>().pages.is_first_load(page) {
+                    tracing::warn!(page = page.label(), "a page took too long to load");
+                    show(&late, page);
+                }
+            });
+        }
+        Ok(window)
+    }
+
+    /// 显示某个页面的网页视图，还没有决定窗口的样子。
+    ///
+    /// 页面只有应用自己打包的内容：不去别的地址，不开新窗口，不下载，不要任何浏览器的权限。
+    fn webview<'a>(&self, app: &'a AppHandle, page: Page) -> WebviewWindowBuilder<'a, Wry, AppHandle> {
+        let file = if page == Page::Main { "index.html".into() } else { format!("{}.html", page.label()) };
+        let mut builder = WebviewWindowBuilder::new(app, page.label(), WebviewUrl::App(file.into()))
+            .on_navigation(is_page)
+            .on_new_window(|_, _| NewWindowResponse::Deny)
+            .on_download(|_, _| false)
+            .on_permission_request(|_, _| PermissionResponse::Deny)
+            .on_page_load(move |window, load| {
+                let parts = window.state::<Parts>();
+                match load.event() {
+                    // 重新加载：原来的页面不在了，它的调用没有人要。
+                    PageLoadEvent::Started => parts.pages.cancel_calls(page),
+                    PageLoadEvent::Finished => parts.page_loaded(&window, page),
+                }
+            })
+            .devtools(self.allows_inspection)
+            .zoom_hotkeys_enabled(false)
+            .general_autofill_enabled(false);
+        if !self.allows_inspection {
+            builder = builder.initialization_script(include_str!("scripts/context_menu.js"));
+        }
+        system::configure(builder, &self.state_directory)
+    }
+
+    /// 网页的进程崩溃了。返回该不该重新加载：反复崩溃时不再试，留着只会一直占用处理器。
+    pub fn should_reload(&self, page: Page) -> bool {
+        self.crashes.lock().unwrap().entry(page).or_default().record(Instant::now())
+    }
+}
+
+fn on_window_event(window: &WebviewWindow, page: Page, event: &WindowEvent) {
+    let app = window.app_handle();
+    let parts = window.state::<Parts>();
+    match event {
+        // 面板的窗口留着，下次马上能用。
+        WindowEvent::CloseRequested { api, .. } if page == Page::Assistant => {
+            api.prevent_close();
+            parts.panel.close(app);
+        }
+        // 从面板到了应用的另一个窗口，又从那里离开了应用：面板也该收起。
+        WindowEvent::Focused(false) => parts.panel.lost_focus(app),
+        WindowEvent::Destroyed => {
+            parts.pages.is_first_load(page);
+            parts.pages.cancel_calls(page);
+            system::closed(page);
+            parts.page_closed(app, page);
+        }
+        _ => {}
+    }
+}
+
+/// 显示窗口并带到最前。
+pub(crate) fn show(window: &WebviewWindow, page: Page) {
+    if let Err(error) = system::reveal(window, page) {
+        tracing::warn!(page = page.label(), %error, "a window could not be shown");
+    }
+}
+
+/// 带到最前并切换到应用：菜单栏（托盘）应用不会因为窗口出现就自己到前面来。
+fn bring_to_front(window: &WebviewWindow) -> tauri::Result<()> {
+    if window.is_minimized()? {
+        window.unminimize()?;
+    }
+    window.show()?;
+    window.set_focus()
+}
+
+/// 应用要退出了，先从眼前消失。在主线程上调用。
+pub(crate) fn hide_all(app: &AppHandle) {
+    system::hide(app.webview_windows().into_values());
+}
+
+/// 应用自己打包的页面。
+fn is_page(url: &Url) -> bool {
+    let (scheme, host) = if cfg!(windows) { ("http", "tauri.localhost") } else { ("tauri", "localhost") };
+    url.scheme() == scheme && url.host_str() == Some(host)
+}
+
+/// 一个页面最近的崩溃。
+#[derive(Default)]
+struct Crashes(Vec<Instant>);
+
+impl Crashes {
+    const WINDOW: Duration = Duration::from_secs(60);
+    const LIMIT: usize = 3;
+
+    fn record(&mut self, now: Instant) -> bool {
+        self.0.retain(|crash| now.duration_since(*crash) < Self::WINDOW);
+        self.0.push(now);
+        self.0.len() <= Self::LIMIT
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_the_packaged_pages_may_be_shown() {
+        let own = if cfg!(windows) { "http://tauri.localhost" } else { "tauri://localhost" };
+        assert!(is_page(&format!("{own}/index.html").parse().unwrap()));
+        assert!(is_page(&format!("{own}/settings.html?x=1#y").parse().unwrap()));
+        for url in [
+            "https://example.com/",
+            "http://localhost/index.html",
+            "http://tauri.localhost.example.com/",
+            "about:blank",
+            "file:///etc/hosts",
+            "data:text/html,x",
+            "javascript:alert(1)",
+        ] {
+            assert!(!is_page(&url.parse().unwrap()), "{url}");
+        }
+    }
+
+    #[test]
+    fn a_page_that_keeps_crashing_is_given_up() {
+        let mut crashes = Crashes::default();
+        let start = Instant::now();
+        let after = |seconds| start + Duration::from_secs(seconds);
+        assert!(crashes.record(after(0)));
+        assert!(crashes.record(after(1)));
+        assert!(crashes.record(after(2)));
+        assert!(!crashes.record(after(3)));
+        // 很久以后偶尔一次又可以重新加载。
+        assert!(crashes.record(after(200)));
+    }
+}

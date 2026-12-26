@@ -2,6 +2,7 @@
 import { AlertDialog as AlertPrimitive, Dialog as DialogPrimitive } from 'radix-ui'
 import { useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode, type RefObject } from 'react'
 import { t } from '@/lib/i18n'
+import { isComposing } from '@/lib/platform'
 import { cn } from '@/lib/utils'
 import { Button } from './button'
 import { Spinner } from './feedback'
@@ -9,8 +10,9 @@ import { Spinner } from './feedback'
 const overlay = 'fixed inset-0 z-40 bg-scrim animate-appear'
 /** 主要操作在 macOS 上放最右边，在 Windows 上放在取消的左边；书写的顺序都是先取消、后主要操作。 */
 const actions = 'flex shrink-0 items-center justify-end gap-2 windows:flex-row-reverse windows:justify-start'
+/** 里面没有可用的控件时（正在进行），焦点放在对话框本身：它不是控件，不画焦点的边框。 */
 const panel =
-  'fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100vh-48px)] max-w-[calc(100vw-48px)] -translate-x-1/2 -translate-y-1/2 flex-col rounded-card bg-popover text-body shadow-dialog animate-appear'
+  'fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100vh-48px)] max-w-[calc(100vw-48px)] -translate-x-1/2 -translate-y-1/2 flex-col rounded-card bg-popover text-body shadow-dialog animate-appear focus-visible:outline-none'
 
 /**
  * 关闭之后把焦点还给打开对话框的地方。Radix 只还给 `DialogTrigger`，而这里的对话框多半由状态打开、没有触发按钮：
@@ -67,7 +69,11 @@ export function DialogContent({ title, description, footer, locked = false, clas
       <DialogPrimitive.Overlay className={overlay} />
       <DialogPrimitive.Content
         className={cn(panel, 'w-[460px]', className)}
-        onEscapeKeyDown={keep}
+        onEscapeKeyDown={(event) => {
+          // 组字时的 Esc 取消的是输入法里的几个字：对话框要是跟着关上，已经写好的内容就没有了。
+          if (isComposing(event)) event.preventDefault()
+          else keep(event)
+        }}
         onInteractOutside={keep}
         onCloseAutoFocus={restore}
         {...(description ? {} : { 'aria-describedby': undefined })}
