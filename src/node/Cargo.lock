@@ -188,6 +188,7 @@ dependencies = [
  "bytes",
  "connectrpc",
  "futures",
+ "hex",
  "http",
  "http-body-util",
  "hyper",
