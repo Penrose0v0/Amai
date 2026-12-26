@@ -60,6 +60,8 @@ pub mod sealing;
 pub mod settings;
 pub mod shell;
 pub mod status;
+#[cfg(test)]
+mod tests;
 mod upkeep;
 
 /// 启动之后才有的部分（采集、发件箱）。

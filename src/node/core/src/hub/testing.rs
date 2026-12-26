@@ -59,7 +59,7 @@ pub fn local_endpoint(endpoint: &LocalEndpoint) -> HubEndpoint {
 }
 
 #[cfg(windows)]
-struct UncheckedPipes;
+pub(crate) struct UncheckedPipes;
 
 #[cfg(windows)]
 impl crate::platform::PipeConnector for UncheckedPipes {

@@ -3,7 +3,6 @@
 //! Hub 由这台设备上的应用监管、由别人启动，还是在另一台设备上，在别处看来是同一回事：一份给界面的状态，
 //! 与"现在能不能调用"。
 
-use std::future::Future;
 use std::sync::{Arc, OnceLock};
 
 use amai_contract::node as pb;

@@ -91,12 +91,13 @@ impl Token {
     }
 
     /// 一项带有 SID 的信息：开头是固定的部分，后面跟着变长的 SID，按 8 字节对齐。
-    fn information(&self, class: TOKEN_INFORMATION_CLASS) -> windows::core::Result<[u64; 16]> {
-        let mut buffer = [0; 16];
+    /// 开头的指针指向后面的 SID，所以内容放在堆上，交出去时不会挪动。
+    fn information(&self, class: TOKEN_INFORMATION_CLASS) -> windows::core::Result<Box<[u64; 16]>> {
+        let mut buffer = Box::new([0; 16]);
         let mut length = 0;
         // SAFETY: 缓冲区的大小照实给出。
         unsafe {
-            let size = size_of_val(&buffer) as u32;
+            let size = size_of_val(&*buffer) as u32;
             GetTokenInformation(self.0, class, Some(buffer.as_mut_ptr().cast()), size, &mut length)
         }?;
         Ok(buffer)
