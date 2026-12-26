@@ -101,6 +101,7 @@ dependencies = [
  "tokio",
  "tracing",
  "windows",
+ "zune-jpeg",
 ]
 
 [[package]]
