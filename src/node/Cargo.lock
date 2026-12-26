@@ -97,6 +97,7 @@ dependencies = [
  "objc2-service-management",
  "objc2-system-configuration",
  "objc2-vision",
+ "regex",
  "serde_json",
  "tempfile",
  "thiserror",

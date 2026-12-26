@@ -65,7 +65,7 @@ impl<'a> WindowTree<'a> {
     }
 
     fn find_window(&self, app: &Element<'a>, target: &AxTarget) -> AxResult<Option<Element<'a>>> {
-        let windows = app.all_related(&*app.get("AXWindows")?).ok_or(AxFailure::Unavailable)?;
+        let windows = app.wrap_all(&*app.get("AXWindows")?).ok_or(AxFailure::Unavailable)?;
         let mut candidates = Vec::new();
         let mut descriptions = Vec::new();
         for window in windows {
@@ -88,8 +88,8 @@ impl<'a> WindowTree<'a> {
             is_secure: is_secure(&role, subrole.as_deref()),
             clips_children: matches!(&*role, "AXScrollArea" | "AXWebArea"),
             frame: position.zip(size).and_then(|(position, size)| ax::frame(&position, &size)),
-            children: children.and_then(|children| element.all_related(&children)).unwrap_or_default(),
-            visible_rows: visible_rows.and_then(|rows| element.all_related(&rows)),
+            children: children.and_then(|children| element.wrap_all(&children)).unwrap_or_default(),
+            visible_rows: visible_rows.and_then(|rows| element.wrap_all(&rows)),
             is_focused: focused.and_then(|focused| ax::flag(&focused)).unwrap_or(false),
             platform_role: role,
         })
