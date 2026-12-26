@@ -67,7 +67,6 @@
     "ago_days": "{0} days ago",
     "window_settings": "Amai Settings",
     "window_onboarding": "Welcome to Amai",
-    "window_join": "Connect to Amai on Another Mac",
     "update_confirm": "Update to Amai v{0}?",
     "update_confirm_detail": "Amai will quit, install the new version with Homebrew, and reopen automatically, usually within a minute. The screen isn't recorded in the meantime; your memory and settings stay as they are.",
     "update": "Update",
@@ -93,7 +92,6 @@
     "remote_unreachable": "Cannot reach Amai Hub on “{0}”. Screen records are kept on this PC and uploaded once it is reachable.",
     "remote_needs_pairing": "Amai Hub on “{0}” no longer accepts this PC. You need to pair again.",
     "remote_identity_changed": "The Amai Hub at this address is not the one you paired with. If Amai was reinstalled on that device, pair again.",
-    "window_join": "Connect to Amai on Another Device",
     "update_confirm_detail": "Amai will quit, install the new version, and reopen automatically, usually within a minute. The screen isn't recorded in the meantime; your memory and settings stay as they are."
   }
 }

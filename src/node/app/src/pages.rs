@@ -71,7 +71,6 @@ impl Pages {
             Page::Main => Look { title: &self.name, size: (1100.0, 720.0), minimum: Some((760.0, 520.0)) },
             Page::Settings => fixed(&strings.window_settings, (620.0, 560.0)),
             Page::Onboarding => fixed(&strings.window_onboarding, (600.0, 560.0)),
-            Page::Join => fixed(&strings.window_join, (440.0, 300.0)),
             Page::Pairing => fixed(&self.name, (380.0, 270.0)),
             Page::Assistant => Look { title: &self.name, size: (460.0, 580.0), minimum: Some((380.0, 400.0)) },
         }

@@ -204,7 +204,6 @@ pub(super) async fn windows(check: &mut Check) {
     let expected = [
         (Page::Settings, &english.window_settings, json!([620, 560])),
         (Page::Onboarding, &english.window_onboarding, json!([600, 560])),
-        (Page::Join, &english.window_join, json!([440, 300])),
     ];
     for (page, title, size) in expected {
         // 连着点几下只有一个窗口。
@@ -226,8 +225,8 @@ pub(super) async fn windows(check: &mut Check) {
     check.expect("window titles follow the interface language at once", renamed, japanese);
     check.node.set_language(Language::En);
 
-    let _ = check.script(Page::Join, "window.close()").await;
-    let closed = check.until(|check| !check.exists(Page::Join)).await;
+    let _ = check.script(Page::Settings, "window.close()").await;
+    let closed = check.until(|check| !check.exists(Page::Settings)).await;
     check.expect("a page can close its own window", closed, "");
     check.close(Page::Onboarding).await;
 

@@ -24,7 +24,7 @@ pub(super) fn decorate<'a>(builder: Builder<'a>, _: &AppHandle, page: Page) -> B
         Page::Assistant => panel::decorate(builder),
         // 浮在别的窗口之上，但不抢走键盘（见 `reveal`）。
         Page::Pairing => builder.always_on_top(true).minimizable(false).background_color(background()),
-        Page::Main | Page::Settings | Page::Onboarding | Page::Join => builder.background_color(background()),
+        Page::Main | Page::Settings | Page::Onboarding => builder.background_color(background()),
     }
 }
 
@@ -39,7 +39,7 @@ pub(super) fn prepare(window: &WebviewWindow, page: Page, state_directory: &Path
     match page {
         Page::Main => {}
         Page::Assistant => return panel::prepare(window, state_directory),
-        Page::Settings | Page::Onboarding | Page::Join | Page::Pairing => return Ok(()),
+        Page::Settings | Page::Onboarding | Page::Pairing => return Ok(()),
     }
     let file = state_directory.join("main-window.json");
     if let Some(placement) = Placement::read(&file) {

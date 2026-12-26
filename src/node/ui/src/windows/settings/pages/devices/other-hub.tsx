@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button'
 import { DeviceService, JoinError, JoinStep, type JoinState } from '@/gen/amai/node/v1/devices_pb'
 import { t } from '@/lib/i18n'
 import { useWatch } from '@/lib/streams'
-import { JoinHubDialog } from '@/windows/join/join-dialog'
+import { JoinHubDialog } from '@/components/join/join-dialog'
 import { SwitchHubDialog } from './switch-hub-dialog'
 
 /** 用着自己的 Hub 时：改用另一台设备上的。配对过的可以直接接回去。 */

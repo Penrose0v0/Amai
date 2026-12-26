@@ -11,7 +11,6 @@ const windows = {
   onboarding: 'onboarding.html',
   assistant: 'assistant.html',
   pairing: 'pairing.html',
-  join: 'join.html',
 }
 
 /**

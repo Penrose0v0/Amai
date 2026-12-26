@@ -1,6 +1,6 @@
 /**
  * 把这台设备连接到另一台设备上的 Hub：输入地址，等那边允许，输入那边显示的验证码，重新启动（ADR-0027）。
- * 对话框（join-dialog.tsx）与单独的窗口（join-window.tsx）各自排版，内容与按钮都在这里。
+ * 内容与按钮在这里，排版在 join-dialog.tsx。
  *
  * 过程由 Node 推进，这里只显示它给出的步骤：窗口关掉再打开，还在原来的那一步。
  */
@@ -58,8 +58,8 @@ export function useJoin() {
       if (step === JoinStep.CODE) submitCode.mutate({ code })
       else start.mutate({ address })
     },
-    /** 放弃这一次。`afterwards` 在 Node 收到之后调用。 */
-    cancel: (afterwards?: () => void) => cancel.mutate({}, { onSettled: afterwards }),
+    /** 放弃这一次。没有送到也不要紧，请求会自己过期。 */
+    cancel: () => cancel.mutate({}),
     relaunch,
     /** Node 自己没有接受这次操作，与配对的结果无关。 */
     failure: relaunch.error ?? submitCode.error ?? start.error,

@@ -39,7 +39,7 @@ pub(super) fn decorate<'a>(builder: Builder<'a>, app: &AppHandle, page: Page) ->
             }
         }
         Page::Assistant => panel::decorate(builder),
-        Page::Settings | Page::Onboarding | Page::Join | Page::Pairing => builder,
+        Page::Settings | Page::Onboarding | Page::Pairing => builder,
     }
 }
 
@@ -80,7 +80,7 @@ pub(super) fn prepare(window: &WebviewWindow, page: Page, _: &Path) -> tauri::Re
             }
             Page::Assistant => panel::prepare(app, &window, webview, main),
             Page::Pairing => prepare_pairing(app, &window, webview, main),
-            Page::Settings | Page::Onboarding | Page::Join => {
+            Page::Settings | Page::Onboarding => {
                 make_room_for_title_bar(&window);
                 window.center();
             }

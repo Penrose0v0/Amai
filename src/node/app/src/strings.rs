@@ -85,7 +85,6 @@ pub struct Strings {
 
     pub window_settings: String,
     pub window_onboarding: String,
-    pub window_join: String,
 
     pub update_confirm: String,
     pub update_confirm_detail: String,
@@ -203,7 +202,6 @@ mod tests {
             let windows = Strings::parse_for(source, true).unwrap();
             assert!(mac.remote_unreachable.contains("Mac"));
             assert!(!windows.remote_unreachable.contains("Mac"));
-            assert!(!windows.window_join.contains("Mac"));
             assert!(!windows.update_confirm_detail.contains("Homebrew"));
         }
     }
