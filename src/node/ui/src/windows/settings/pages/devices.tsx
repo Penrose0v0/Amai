@@ -2,6 +2,7 @@
 import { FormPage } from '@/components/form'
 import { LoadingState } from '@/components/states'
 import { useNodeStatus } from '@/lib/node-status'
+import { outdatedSideText } from '../shared/issue-text'
 import { NetworkAccessSection } from './devices/network-access'
 import { OtherHubSection } from './devices/other-hub'
 import { PairedDevicesSection } from './devices/paired-devices'
@@ -9,12 +10,13 @@ import { RemoteHubSection } from './devices/remote-hub'
 import { SetAsideSection } from './devices/set-aside'
 
 export default function DevicesPage() {
-  const hub = useNodeStatus()?.hub
-  if (!hub) return <LoadingState />
+  const status = useNodeStatus()
+  if (!status?.hub) return <LoadingState />
+  const { hub } = status
   return (
     <FormPage>
       {hub.remote ? (
-        <RemoteHubSection hub={hub} />
+        <RemoteHubSection hub={hub} outdated={outdatedSideText(status)} />
       ) : (
         <>
           <NetworkAccessSection />

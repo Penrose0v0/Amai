@@ -34,6 +34,8 @@ impl ImageEncoder for JpegImages {
         // 多扫一遍，换来小 8%。
         encoder.set_optimized_huffman_tables(true);
         encoder.encode_image(rows).map_err(|error| EncodeError(error.to_string()))?;
+        // 等着上传的图像会在内存里放一阵，不带着多余的容量。
+        jpeg.shrink_to_fit();
         Ok(jpeg.into())
     }
 }

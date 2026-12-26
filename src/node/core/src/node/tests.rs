@@ -8,6 +8,7 @@ use std::time::Duration;
 
 use amai_contract::hub;
 use buffa::Message;
+use buffa_types::google::protobuf::FieldMask;
 use bytes::Bytes;
 use http::{Request, StatusCode};
 use http_body_util::BodyExt;
@@ -19,7 +20,7 @@ use super::shell::{NoShell, Reveal, ShellError};
 use super::*;
 use crate::clock::SystemClock;
 use crate::geometry::Rect;
-use crate::hub::testing::{HUB_BINARY, IsolatedHub, MemorySecrets};
+use crate::hub::testing::{HUB_BINARY, IsolatedHub, MemorySecrets, local_endpoint};
 use crate::image::PixelImage;
 use crate::instance::Os;
 use crate::perception::capturer::fixtures::{Desk, DeskCodec, Step, vault};
@@ -403,6 +404,31 @@ async fn what_is_recorded_without_the_hub_is_delivered_later() {
     let counts: i32 = observations(&node).await.unwrap().iter().map(|hit| hit.count).sum();
     assert!(counts >= 2, "{counts}");
     assert_eq!(device.desk.count(Step::Screenshot), recorded);
+    node.stop().await;
+}
+
+/// 保不保存画面由 Hub 决定。在别处改了，这台设备几秒之内照做，不等下一次定时的重读。
+#[tokio::test(flavor = "multi_thread")]
+async fn a_setting_changed_elsewhere_is_followed_within_seconds() {
+    let Some(device) = Installation::with_hub() else { return };
+    let node = device.open().await;
+    let mirror = &node.parts.mirror;
+    until("the settings", async || mirror.stores_images()).await;
+
+    let HubLocation::Managed(layout) = &node.parts.location else { panic!("the hub is its own") };
+    let token = LocalTokenAuthenticator::new(&device.paths().hub_data());
+    let elsewhere = HubClient::new(local_endpoint(&layout.endpoint), Arc::new(token));
+    let settings = elsewhere.service(hub::SettingsServiceClient::new);
+    let current = settings.get_settings(hub::GetSettingsRequest::default()).await.unwrap().into_owned();
+    let change = hub::UpdateSettingsRequest {
+        settings: Some(hub::HostSettings { stores_images: false, ..Default::default() }).into(),
+        update_mask: Some(FieldMask { paths: vec!["stores_images".into()], ..Default::default() }).into(),
+        expected_version: current.version,
+        ..Default::default()
+    };
+    settings.update_settings(change).await.unwrap();
+    let followed = until("the change", async || !mirror.stores_images());
+    timeout(Duration::from_secs(10), followed).await.expect("within ten seconds");
     node.stop().await;
 }
 

@@ -68,12 +68,10 @@ const ANONYMOUS: [&str; 7] = [
 ];
 
 /// 界面的请求转发给 Hub 时保留的头。其余的（来源、Cookie、浏览器自己加的）与 Hub 无关，不带过去。
-const FORWARDED: [HeaderName; 9] = [
+const FORWARDED: [HeaderName; 7] = [
     http::header::ACCEPT,
-    http::header::ACCEPT_ENCODING,
     http::header::CONTENT_ENCODING,
     http::header::CONTENT_TYPE,
-    http::header::IF_NONE_MATCH,
     TIMEOUT_HEADER,
     HeaderName::from_static("connect-protocol-version"),
     HeaderName::from_static("connect-accept-encoding"),

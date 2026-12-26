@@ -29,10 +29,11 @@ if (!options.target || !options.hub || !options.out) {
   process.exit(2)
 }
 
-// 只要求保留版权与许可文字的，以及只对自己那份源码要求公开的（MPL-2.0：我们没有改动，注明取得源码的地址即可）。
+// 只要求保留版权与许可文字的，以及只对自己那份源码要求公开的（MPL-2.0：我们没有改动，注明取得源码的地址即可）。CPL-1.0 只有 Windows
+// 安装程序里 NSIS 的解压代码用到，作者另外允许与它链接的程序不受约束。
 const ALLOWED = new Set([
-  '0BSD', 'Apache-2.0', 'Apache-2.0 WITH LLVM-exception', 'BSD-2-Clause', 'BSD-3-Clause', 'BlueOak-1.0.0', 'CC0-1.0', 'IJG', 'ISC',
-  'MIT', 'MIT-0', 'MPL-2.0', 'Python-2.0', 'Unicode-3.0', 'Unlicense', 'Zlib',
+  '0BSD', 'Apache-2.0', 'Apache-2.0 WITH LLVM-exception', 'BSD-2-Clause', 'BSD-3-Clause', 'BlueOak-1.0.0', 'CC0-1.0',
+  'CPL-1.0 WITH LZMA-exception', 'IJG', 'ISC', 'MIT', 'MIT-0', 'MPL-2.0', 'Python-2.0', 'Unicode-3.0', 'Unlicense', 'Zlib',
 ])
 const LICENSE_FILE = /^(licen[sc]e|copying|unlicense|notice|copyright)/i
 

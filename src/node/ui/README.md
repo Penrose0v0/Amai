@@ -163,4 +163,5 @@ t('已显示全部 {0} 条结果', count)
   ```
 
   从 `e2e-node/node.ts` 引入 `test`：`node` 是一个第一次打开的应用，`startNode({ record: true, name })` 再启动一台设备。
+  在 Windows 上命令相同，用系统里的 Edge（与 WebView2 同一个内核），不必下载浏览器，不需要登录桌面。
 - 测试与截图只用合成数据。

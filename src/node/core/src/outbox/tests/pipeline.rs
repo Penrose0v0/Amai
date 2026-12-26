@@ -114,6 +114,29 @@ async fn batches_are_kept_in_order_and_delivered_once_uploading_starts() {
     pipeline.stop().await;
 }
 
+/// Hub 启动要一会儿：在那之前不去试，采到的照常写进发件箱。
+#[tokio::test(start_paused = true)]
+async fn nothing_is_tried_before_the_hub_is_ready() {
+    let fixture = Fixture::new();
+    let pipeline = fixture.open().await;
+    let (ready, is_ready) = tokio::sync::oneshot::channel::<()>();
+    pipeline.start_after(async { is_ready.await.unwrap() });
+    pipeline.submit(batch(1, 1)).await.unwrap();
+    pipeline.retry_now();
+    tokio::time::sleep(Duration::from_secs(600)).await;
+    assert_eq!(pipeline.status().await.unwrap().pending(), 1);
+    assert_eq!((fixture.hub.take_calls(), pipeline.statistics().upload.failures), (vec![], 0));
+
+    ready.send(()).unwrap();
+    until("the batch is delivered", async || is_empty(&pipeline).await).await;
+    pipeline.stop().await;
+
+    // 一直没有就绪时也停得下来。
+    let pipeline = fixture.open().await;
+    pipeline.start_after(std::future::pending());
+    timeout(SECOND, pipeline.stop()).await.unwrap();
+}
+
 /// 用真的时间：有阻塞的操作在进行时，虚拟的时间不会前进。
 #[tokio::test]
 async fn a_full_queue_makes_the_sender_wait_and_stopping_writes_what_is_queued() {

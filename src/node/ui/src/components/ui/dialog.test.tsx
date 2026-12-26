@@ -100,6 +100,22 @@ test('escape that belongs to the input method leaves the dialog open', async () 
   await waitFor(() => expect(field).not.toBeInTheDocument())
 })
 
+test('a dialog that appears just after its menu is gone knows the button of the menu too', async () => {
+  const { user } = await renderWithMock(<Page />)
+  const opener = screen.getByRole('button', { name: '更多' })
+  await user.click(opener)
+  const menu = await screen.findByRole('menu')
+  // 菜单收起时焦点先落到页面上，下一个宏任务里才还给按钮；加载好的对话框可能赶在它前面渲染。
+  const place = menu.parentElement!
+  place.remove()
+  expect(document.body).toHaveFocus()
+  document.body.append(place)
+  fireEvent.click(screen.getByRole('menuitem', { name: '编辑' }))
+  expect(await screen.findByLabelText('名称')).toHaveFocus()
+  await user.keyboard('{Escape}')
+  await waitFor(() => expect(opener).toHaveFocus())
+})
+
 test('content that takes the focus while the dialog closes keeps it', async () => {
   const { user } = await renderWithMock(<Page />)
   await user.click(screen.getByRole('button', { name: '新建' }))

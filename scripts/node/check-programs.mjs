@@ -19,6 +19,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createInterface } from 'node:readline'
 
+import { fail, finish, ok, sleep } from './report.mjs'
+
 const [directory, version] = process.argv.slice(2)
 if (!directory || !version) {
   console.error('usage: check-programs.mjs <directory with the programs> <version>')
@@ -28,14 +30,6 @@ const windows = process.platform === 'win32'
 const suffix = windows ? '.exe' : ''
 const hub = join(directory, `amai-hub${suffix}`)
 const mcp = join(directory, `amai-mcp${suffix}`)
-
-let failures = 0
-const ok = (text) => console.log(`  ✓ ${text}`)
-const fail = (text) => {
-  failures += 1
-  console.log(`  ✗ ${text}`)
-}
-const sleep = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds))
 
 // macOS 的 socket 路径最长 104 字节，用户的临时目录太深。
 const work = mkdtempSync(join(windows ? tmpdir() : '/tmp', 'amai-check-'))
@@ -58,7 +52,7 @@ try {
 } finally {
   rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 })
 }
-process.exit(failures > 0 ? 1 : 0)
+finish()
 
 function checkBuild() {
   const reported = spawnSync(hub, ['version'], { encoding: 'utf8' }).stdout ?? ''

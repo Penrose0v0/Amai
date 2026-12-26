@@ -51,13 +51,7 @@ pub(super) async fn single_instance(check: &mut Check) {
 
     let left = start(&[]);
     let shown = check.shown(Page::Main).await.is_some();
-    // 直接运行的程序（不在应用包里）系统叫不醒。
-    let can_be_woken = check.on_main(|_| system::can_be_woken()).await;
-    check.expect(
-        "a second copy brings up the first one's window",
-        left.0 && shown == can_be_woken,
-        (left, can_be_woken),
-    );
+    check.expect("a second copy brings up the first one's window", left.0 && shown, left);
 }
 
 /// 终端或者系统的工具要求结束：先收尾；再催一次就立即结束。
