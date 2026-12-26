@@ -60,6 +60,55 @@ pub(super) async fn single_instance(check: &mut Check) {
     );
 }
 
+/// 终端或者系统的工具要求结束：先收尾；再催一次就立即结束。
+#[cfg(target_os = "macos")]
+pub(super) async fn signals(check: &mut Check) {
+    use std::cell::RefCell;
+    use std::io::{BufRead, BufReader};
+    use std::sync::{Arc, Mutex};
+
+    use rustix::process::{Pid, Signal, kill_process};
+
+    let program = std::env::current_exe().expect("this program has a path");
+    for (what, signal, stop_takes, is_impatient) in [
+        ("SIGTERM winds the app down", Signal::TERM, "0.5", false),
+        ("SIGINT winds the app down", Signal::INT, "0.5", false),
+        ("a second signal does not wait", Signal::TERM, "60", true),
+    ] {
+        // 另一份应用，用自己的数据目录：这一份还要接着检查。
+        let mut copy = Command::new(&program)
+            .args([IN_BACKGROUND, "--stop-takes", stop_takes, "--state"])
+            .arg(check.state_directory.join("another"))
+            .stderr(Stdio::piped())
+            .spawn()
+            .expect("this program can run again");
+        let process = Pid::from_child(&copy);
+        let log = Arc::new(Mutex::new(Vec::new()));
+        let lines = BufReader::new(copy.stderr.take().expect("piped")).lines();
+        let seen = log.clone();
+        std::thread::spawn(move || lines.map_while(Result::ok).for_each(|line| seen.lock().unwrap().push(line)));
+        let copy = RefCell::new(copy);
+        let logged = async |line: &str| check.until(|_| log.lock().unwrap().iter().any(|logged| logged == line)).await;
+
+        let started = logged("node: started").await;
+        let asked = Instant::now();
+        let _ = kill_process(process, signal);
+        let stopping = logged("node: stopping").await;
+        if is_impatient {
+            let _ = kill_process(process, signal);
+        }
+        let ended = check.within(Duration::from_secs(5), async || copy.borrow_mut().try_wait().ok().flatten()).await;
+        let took = asked.elapsed().as_millis();
+        if ended.is_none() {
+            let _ = copy.borrow_mut().kill();
+        }
+        // 立即结束的没有正常的退出码。
+        let is_right = ended.is_some_and(|status| status.success() != is_impatient);
+        let has_stopped = log.lock().unwrap().iter().any(|line| line == "node: stopped");
+        check.expect(what, started && stopping && is_right && has_stopped != is_impatient, (ended, took));
+    }
+}
+
 /// 各个状态下全部进程占用的内存。每一步等几秒，让系统把不用的收回去。
 pub(super) async fn memory(check: &mut Check) {
     let measure = async |check: &Check, what: &str| {

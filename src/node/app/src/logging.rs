@@ -12,7 +12,8 @@ use tracing_subscriber::EnvFilter;
 /// 改变详细程度的环境变量，写法同 `RUST_LOG`。
 const FILTER: &str = "AMAI_LOG";
 /// 依赖的日志只留警告：窗口与网页视图的库在 info 里会带上标题与地址。
-const DEFAULT_FILTER: &str = "warn,amai_node_core=info,amai_node_platform=info,amai_node_app=info,hub=info,perception=info";
+const DEFAULT_FILTER: &str =
+    "warn,amai_node_core=info,amai_node_platform=info,amai_node_app=info,hub=info,perception=info";
 
 /// 到这么大时换一个新的，只留上一个。
 const MAX_BYTES: u64 = 5 << 20;

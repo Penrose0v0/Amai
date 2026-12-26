@@ -3,12 +3,15 @@
 // 从资源管理器启动时不带控制台窗口。
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
+use std::io::ErrorKind;
+use std::path::PathBuf;
 use std::process::ExitCode;
 use std::sync::Arc;
 
 use amai_node_app::node::Handles;
-use amai_node_app::{CoreNode, Options, logging, record_only_where, run};
+use amai_node_app::{CoreNode, Options, RunError, explain, logging, record_only_where, run};
 use amai_node_core::clock::SystemClock;
+use amai_node_core::config::Language;
 use amai_node_core::hub::supervisor::HubProgram;
 use amai_node_core::instance::{BaseDirectories, Environment, Instance, NodePaths, Os};
 use amai_node_core::node::{Node, NodeOptions};
@@ -18,9 +21,18 @@ const VERSION: &str = env!("CARGO_PKG_VERSION");
 fn main() -> ExitCode {
     record_only_where();
     let instance = amai_node_platform::instance(&environment);
+    // 应用内选过的语言在核心里，它起不来时用系统的。
+    let language = Language::for_interface(&amai_node_platform::device().languages);
+    let Err(error) = start(instance, language) else { return ExitCode::SUCCESS };
+    tracing::error!(%error, "the app could not run");
+    eprintln!("{error}");
+    explain(&error, language);
+    ExitCode::FAILURE
+}
+
+fn start(instance: Instance, language: Language) -> Result<(), RunError> {
     let Some(base) = BaseDirectories::from_environment(Os::CURRENT, &environment) else {
-        eprintln!("the home directory is unknown");
-        return ExitCode::FAILURE;
+        return Err(RunError::DataDirectory { directory: PathBuf::new(), error: ErrorKind::NotFound.into() });
     };
     let paths = NodePaths::locate(&instance, &base, Os::CURRENT, &environment);
     // 建不出来时外壳也用不了这个目录，由它报告。
@@ -30,15 +42,8 @@ fn main() -> ExitCode {
     tracing::info!(version = VERSION, instance = instance.id(), "starting");
 
     let state_directory = paths.root().to_owned();
-    let options = Options { instance: instance.clone(), state_directory, version: VERSION.into() };
-    match run(options, move |handles| Arc::new(node(instance, base, paths, handles))) {
-        Ok(()) => ExitCode::SUCCESS,
-        Err(error) => {
-            tracing::error!(%error, "the app could not run");
-            eprintln!("{error}");
-            ExitCode::FAILURE
-        }
-    }
+    let options = Options { instance: instance.clone(), state_directory, version: VERSION.into(), language };
+    run(options, move |handles| Arc::new(node(instance, base, paths, handles)))
 }
 
 fn node(instance: Instance, base: BaseDirectories, paths: NodePaths, handles: Handles) -> CoreNode {

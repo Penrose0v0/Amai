@@ -33,6 +33,7 @@ mod run {
     use super::fake::{Behavior, FakeNode};
     use super::{bystander, check};
     use crate::app::{Options, run_with};
+    use crate::startup::explain;
 
     #[derive(Default)]
     struct Arguments {
@@ -84,12 +85,11 @@ mod run {
         tracing_subscriber::fmt().with_writer(std::io::stderr).with_ansi(false).init();
 
         let state_directory = arguments.state.unwrap_or_else(|| std::env::temp_dir().join("amai-shell-demo"));
-        if let Err(error) = std::fs::create_dir_all(&state_directory) {
-            eprintln!("{}: {error}", state_directory.display());
-            return ExitCode::FAILURE;
-        }
+        // 建不出来时由外壳报告。
+        let _ = std::fs::create_dir_all(&state_directory);
         let instance = Instance::test("shell").expect("a valid instance name");
-        let options = Options { instance, state_directory: state_directory.clone(), version: "0.5.0".into() };
+        let language = arguments.behavior.language;
+        let options = Options { instance, state_directory: state_directory.clone(), version: "0.5.0".into(), language };
         let node = Arc::new(OnceLock::new());
         let created = node.clone();
         let behavior = arguments.behavior;
@@ -110,6 +110,7 @@ mod run {
         });
         if let Err(error) = ran {
             eprintln!("{error}");
+            explain(&error, language);
             return ExitCode::FAILURE;
         }
         ExitCode::SUCCESS

@@ -64,6 +64,7 @@ objc2-core-foundation = "0.3"
 objc2-foundation = "0.3"
 objc2-quartz-core = "0.3"
 objc2-web-kit = "0.3"
+rustix.workspace = true
 
 [target.'cfg(windows)'.dependencies]
 # 与升级插件用的是同一份；只在没有配置升级的构建里直接用，查最新的版本号。

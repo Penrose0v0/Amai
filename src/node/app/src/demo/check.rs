@@ -30,7 +30,19 @@ use crate::bridge::Page;
 use crate::lifecycle;
 
 /// 不指名时做的检查，按这个次序。另有 `memory`（要好几分钟）与 `session`（Windows，之后假的 Node 就停了）。
-const ALL: &[&str] = &["bridge", "confinement", "windows", "tray", "hot-key", "panel", "pairing", "single", "crash"];
+const ALL: &[&str] = &[
+    "bridge",
+    "confinement",
+    "windows",
+    "tray",
+    "hot-key",
+    "panel",
+    "pairing",
+    "single",
+    "crash",
+    #[cfg(target_os = "macos")]
+    "signals",
+];
 
 /// 一项等多久算失败。
 const LIMIT: Duration = Duration::from_secs(10);
@@ -54,6 +66,8 @@ pub(super) async fn run(app: AppHandle, node: FakeNode, state_directory: PathBuf
             "tray" => app::tray(&mut check).await,
             "single" => app::single_instance(&mut check).await,
             "memory" => app::memory(&mut check).await,
+            #[cfg(target_os = "macos")]
+            "signals" => app::signals(&mut check).await,
             #[cfg(windows)]
             "session" => app::session(&mut check).await,
             "hot-key" => panel::hot_key(&mut check).await,

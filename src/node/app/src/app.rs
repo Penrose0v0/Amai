@@ -23,6 +23,7 @@ use crate::node::{Handles, Node};
 use crate::pages::{self, Pages};
 use crate::panel::Panel;
 use crate::single_instance::{self, Claim};
+use crate::startup::explain;
 use crate::strings::Strings;
 use crate::tray::Tray;
 use crate::update::{SystemInstaller, Updates};
@@ -40,19 +41,23 @@ pub struct Options {
     pub state_directory: PathBuf,
     /// 正在运行的版本，例如 `0.5.0`。
     pub version: String,
+    /// 起不来时用什么语言告诉用户。起来之后跟随 [`Node::language`]。
+    pub language: Language,
 }
 
+/// 应用没有起来的原因。
 #[derive(Debug, thiserror::Error)]
 pub enum RunError {
-    #[error("the data directory cannot be used: {0}")]
-    State(io::Error),
-    #[error("the runtime could not be started: {0}")]
-    Runtime(io::Error),
+    /// 找不到、建不出来或者写不进去。`directory` 不进日志：里面有用户名。
+    #[error("the data directory cannot be used: {error}")]
+    DataDirectory { directory: PathBuf, error: io::Error },
+    #[error("the system did not provide what the app needs: {0}")]
+    System(#[from] io::Error),
     #[error("the app could not be created: {0}")]
     App(#[from] tauri::Error),
 }
 
-/// 运行应用，直到退出。在主线程上调用。
+/// 运行应用，直到退出。在主线程上调用。返回错误时用户还不知道，由调用的一方说（[`explain`]）。
 ///
 /// 已经有一个在运行时让它打开主窗口，然后立即返回。`create` 在事件循环开始之后、在主线程上调用一次，处在 tokio 的运行时里；
 /// 它返回之前还不能使用给它的 [`Handles`]。
@@ -75,19 +80,19 @@ pub(crate) fn run_with(
     if let Some(process) = arguments.after {
         lifecycle::wait_for_exit(process);
     }
-    let Claim::First(_lock) = single_instance::claim(&options.state_directory).map_err(RunError::State)? else {
+    let claim = single_instance::claim(&options.state_directory).map_err(|error| {
+        let directory = options.state_directory.clone();
+        RunError::DataDirectory { directory, error }
+    });
+    let Claim::First(_lock) = claim? else {
         if !arguments.in_background {
             single_instance::wake_running(&options.state_directory);
         }
         return Ok(());
     };
 
-    let runtime = tokio::runtime::Builder::new_multi_thread()
-        .worker_threads(WORKERS)
-        .thread_name("amai")
-        .enable_all()
-        .build()
-        .map_err(RunError::Runtime)?;
+    let runtime =
+        tokio::runtime::Builder::new_multi_thread().worker_threads(WORKERS).thread_name("amai").enable_all().build()?;
     tauri::async_runtime::set(runtime.handle().clone());
     let _entered = runtime.enter();
 
@@ -102,7 +107,13 @@ pub(crate) fn run_with(
             }
         })
         .setup(move |app| {
-            set_up(app.handle(), options, &arguments, create)?;
+            let language = options.language;
+            if let Err(error) = set_up(app.handle(), options, &arguments, create) {
+                // 事件循环已经在转，错误回不到 `run` 的调用者那里；交给 Tauri 的话它会直接崩溃。
+                tracing::error!(%error, "the app could not be set up");
+                explain(&error, language);
+                std::process::exit(1);
+            }
             ready(app.handle());
             Ok(())
         });
@@ -183,8 +194,8 @@ fn set_up(
     options: Options,
     arguments: &Arguments,
     create: impl FnOnce(Handles) -> Arc<dyn Node>,
-) -> Result<(), Box<dyn std::error::Error>> {
-    let Options { instance, state_directory, version } = options;
+) -> Result<(), RunError> {
+    let Options { instance, state_directory, version, .. } = options;
     let actions = Arc::new(Actions::new(app.clone(), &instance));
     let node = create(Handles { shell: actions.clone(), updater: actions });
 
@@ -212,7 +223,7 @@ fn set_up(
 
     lifecycle::install(app);
     #[cfg(windows)]
-    crate::system_window::install(app, &state_directory)?;
+    crate::system_window::install(app, &state_directory).map_err(io::Error::from)?;
     listen_for_hot_key(app);
     follow::start(app);
     tauri::async_runtime::spawn(node.start());
