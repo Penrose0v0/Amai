@@ -18,6 +18,8 @@ use tauri::{AppHandle, Manager};
 use crate::app::{Parts, on_main};
 use crate::bridge::Page;
 
+#[cfg(all(feature = "demo", windows))]
+pub(crate) use system::paint;
 pub(crate) use system::{decorate, prepare};
 
 /// 等核心读焦点的时间。平常几十毫秒；要经目标应用的"复制"才读得到选区、对方又迟迟没有反应时才会等到头，那时先显示。

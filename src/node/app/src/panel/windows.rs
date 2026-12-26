@@ -54,7 +54,14 @@ thread_local! {
 // MARK: 准备
 
 pub(crate) fn decorate(builder: WebviewWindowBuilder<'_, Wry, AppHandle>) -> WebviewWindowBuilder<'_, Wry, AppHandle> {
-    builder.decorations(false).minimizable(false).maximizable(false).always_on_top(true).transparent(true)
+    builder
+        .decorations(false)
+        .minimizable(false)
+        .maximizable(false)
+        .always_on_top(true)
+        .transparent(true)
+        // 透明的只是网页；窗口自己的画面没有人画时是白的，会盖住材质。系统画的黑色不透明度为 0，材质从那里露出来。
+        .background_color(Color(0, 0, 0, 0))
 }
 
 /// 窗口刚建好，还没有显示。
@@ -82,12 +89,17 @@ fn style(window: &WebviewWindow, hwnd: HWND) {
     let is_styled = set_attribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, &BOOL::from(true)).and_then(|()| {
         set_attribute::<DWM_SYSTEMBACKDROP_TYPE>(hwnd, DWMWA_SYSTEMBACKDROP_TYPE, &DWMSBT_TRANSIENTWINDOW)
     });
-    // Windows 11 22H2 之前没有这种材质：窗口是透明的，要自己铺上底色，否则文字直接叠在后面的窗口上。
+    // Windows 11 22H2 之前没有这种材质。
     if is_styled.is_err()
-        && let Err(error) = window.set_background_color(Some(Color(0x20, 0x20, 0x20, 0xFF)))
+        && let Err(error) = paint(window)
     {
         tracing::warn!(%error, "the assistant panel has no background");
     }
+}
+
+/// 没有材质时由网页视图铺一层底色，否则文字直接叠在后面的窗口上。
+pub(crate) fn paint(window: &WebviewWindow) -> tauri::Result<()> {
+    window.set_background_color(Some(Color(0x20, 0x20, 0x20, 0xFF)))
 }
 
 fn set_attribute<T>(hwnd: HWND, attribute: DWMWINDOWATTRIBUTE, value: &T) -> Result<()> {

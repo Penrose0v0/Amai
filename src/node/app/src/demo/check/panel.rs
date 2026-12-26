@@ -1,5 +1,7 @@
 //! 助手面板、快捷键与配对确认：什么时候出现，键盘在谁那里。
 
+#[cfg(windows)]
+use std::path::Path;
 use std::time::{Duration, Instant};
 
 use amai_node_core::config::HotKey;
@@ -81,9 +83,12 @@ pub(super) async fn panel(check: &mut Check) {
     pause(300).await;
     let before = check.seen(Page::Assistant).await;
     let is_reading = check.has_event(from, "panel will open") && !check.has_event(from, "panel did open");
-    let is_untouched = other.as_ref().is_none_or(|other| other.seen().has_keyboard);
     let is_hidden = before.as_ref().is_none_or(|seen| !seen.is_visible);
-    check.expect("the focus is read before the panel appears", is_reading && is_untouched && is_hidden, before);
+    check.expect("the focus is read before the panel appears", is_reading && is_hidden, before);
+    if let Some(other) = &other {
+        let seen = other.seen();
+        check.expect("until then the keyboard stays in the other app", seen.has_keyboard, seen);
+    }
     let shown = check.shown(Page::Assistant).await;
     let noted = check.until(|check| check.has_event(from, "panel did open")).await;
     check.expect("the panel appears", shown.is_some() && noted, &shown);
@@ -174,6 +179,28 @@ pub(super) async fn panel(check: &mut Check) {
     pause(800).await;
     let never_shown = !check.has_event(from, "panel did open") && hidden(check).await;
     check.expect("a second press while it opens cancels", never_shown, "");
+}
+
+/// 材质是深色的，盖住后面的窗口。后面垫着写满黑字的白窗口：材质没有起作用时面板是白的，在白色前面它自己是中灰，
+/// 页面再在上面压暗。
+#[cfg(windows)]
+pub(super) async fn material(check: &mut Check) {
+    let Some(mut other) = another_app(check).await else { return };
+    other.tell("cover");
+    pause(300).await;
+    toggle(check).await;
+    check.shown(Page::Assistant).await;
+    pause(1000).await;
+    let color = system::capture_around(check, Page::Assistant, Path::new("panel.bmp")).await;
+    let is_dark = color.is_some_and(|color| color.iter().all(|&part| part < 140));
+    check.expect("the panel is dark in front of a white window", is_dark, color);
+
+    let painted = check.on_main(system::paint_panel).await;
+    pause(500).await;
+    let color = system::capture_around(check, Page::Assistant, Path::new("painted.bmp")).await;
+    // 页面声明了深色，网页视图用的是它自己的深灰。
+    let is_plain = color.is_some_and(|color| color.iter().all(|&part| part < 0x40));
+    check.expect("without a material it has a plain dark background", painted && is_plain, color);
 }
 
 pub(super) async fn pairing(check: &mut Check) {

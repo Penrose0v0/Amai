@@ -7,7 +7,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     CS_HREDRAW, CreateWindowExW, DefWindowProcW, DispatchMessageW, ES_AUTOVSCROLL, ES_MULTILINE, GetClientRect,
     GetForegroundWindow, GetMessageW, GetWindowTextLengthW, GetWindowTextW, MSG, MoveWindow, RegisterClassExW,
     SW_MAXIMIZE, SW_SHOW, SetForegroundWindow, SetTimer, SetWindowTextW, ShowWindow, TranslateMessage, WINDOW_EX_STYLE,
-    WINDOW_STYLE, WM_ACTIVATE, WM_TIMER, WNDCLASSEXW, WS_CHILD, WS_EX_TOPMOST, WS_OVERLAPPEDWINDOW, WS_VISIBLE,
+    WINDOW_STYLE, WM_SETFOCUS, WM_TIMER, WNDCLASSEXW, WS_CHILD, WS_EX_TOPMOST, WS_OVERLAPPEDWINDOW, WS_VISIBLE,
 };
 use windows::core::{HSTRING, Result, w};
 
@@ -97,7 +97,7 @@ unsafe extern "system" fn procedure(window: HWND, message: u32, wparam: WPARAM, 
         unsafe {
             match message {
                 // 换到这个窗口时，键盘给里面的输入框。
-                WM_ACTIVATE if wparam.0 & 0xFFFF != 0 => {
+                WM_SETFOCUS => {
                     let _ = SetFocus(Some(shown.edit));
                 }
                 WM_TIMER => tick(shown),

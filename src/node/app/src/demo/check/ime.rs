@@ -95,7 +95,7 @@ async fn type_with(check: &mut Check, language: u16, name: &str) {
     let mut typed = type_keys(check, letters).await;
     pause(700).await;
     let composing = field(check).await;
-    system::capture_around(check, Page::Assistant, Path::new(&format!("ime-{name}.bmp"))).await;
+    let _ = system::capture_around(check, Page::Assistant, Path::new(&format!("ime-{name}.bmp"))).await;
     for &key in confirm {
         typed &= press(check, key).await;
         pause(500).await;
