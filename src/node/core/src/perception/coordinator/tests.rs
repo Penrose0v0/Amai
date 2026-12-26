@@ -172,6 +172,11 @@ impl Rig {
         shot.reused_background_frame
     }
 
+    /// 助手说得出用户刚才在看的几屏。
+    async fn recent_screens(&self) -> usize {
+        self.live.recent_states().await.len()
+    }
+
     /// 原始缓冲里的文件，扩展名是 `extension` 的。
     fn files(&self, extension: &str) -> usize {
         let entries = |path: &Path| std::fs::read_dir(path).unwrap().map(|entry| entry.unwrap().path());
@@ -245,7 +250,7 @@ async fn what_the_user_does_triggers_captures() {
 #[tokio::test(start_paused = true)]
 async fn pausing_takes_effect_at_once_and_leaves_placeholders() {
     let rig = Rig::recording().await;
-    assert!(rig.has_latest_screen().await);
+    assert_eq!((rig.has_latest_screen().await, rig.recent_screens().await), (true, 1));
     let screenshot = rig.desk.hold(Step::Screenshot, 1);
     screenshot.reached().await;
     // 不等正在截的那一张。
@@ -262,7 +267,7 @@ async fn pausing_takes_effect_at_once_and_leaves_placeholders() {
     assert_eq!(rig.screenshots(), taken);
     let metrics = rig.coordinator.metrics();
     assert_eq!((metrics.focus_changes, metrics.interval_seconds, metrics.skipped), (0, 0, 4));
-    assert!(!rig.has_latest_screen().await);
+    assert_eq!((rig.has_latest_screen().await, rig.recent_screens().await), (false, 0));
 
     rig.coordinator.start().await;
     assert_eq!(rig.now(), (State::Running, false));
@@ -345,13 +350,15 @@ async fn what_was_captured_is_delivered_before_stopping() {
     tokio::join!(rig.coordinator.stop(), recognized);
     assert_eq!(rig.sink.take().len(), 1);
 
-    // 识别没有回应时不一直等下去。
-    let rig = Rig::with(Setup { recognizer: FakeRecognizer::held(), ..Default::default() }).await;
+    // 识别没有回应时不一直等下去。等的时候到了下一次采集的时刻，也不再截屏。
+    let setup = Setup { trigger: CaptureTrigger::Timer, recognizer: FakeRecognizer::held(), ..Default::default() };
+    let rig = Rig::with(setup).await;
     rig.coordinator.start().await;
-    pass(5.0).await;
+    pass(9.0).await;
     let stopping = Instant::now();
     rig.coordinator.stop().await;
     assert_eq!((stopping.elapsed(), rig.sink.take().len()), (DELIVERY_LIMIT, 0));
+    assert_eq!(rig.screenshots(), 1);
 }
 
 #[tokio::test(start_paused = true)]
@@ -558,9 +565,10 @@ async fn erasing_removes_what_was_captured_and_goes_on_recording() {
     let rig = Rig::recording().await;
     pass(20.0).await;
     let everything = (started_at(), started_at() + Duration::from_secs(3600));
+    assert_eq!(rig.recent_screens().await, 1);
     assert_eq!(rig.coordinator.erase(everything.0, everything.1).await.unwrap(), 1);
     assert_eq!((rig.files("mp4"), rig.files("part")), (0, 0));
-    assert!(!rig.has_latest_screen().await);
+    assert_eq!((rig.has_latest_screen().await, rig.recent_screens().await), (false, 0));
 
     pass(20.0).await;
     assert!(rig.open_segments() == 1 && rig.now() == (State::Running, false));
