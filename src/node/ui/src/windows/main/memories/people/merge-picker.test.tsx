@@ -4,8 +4,7 @@ import { expect, test } from 'vitest'
 import { PrivacyLevel } from '@/gen/amai/v1/common_pb'
 import { PeopleService } from '@/gen/amai/v1/people_pb'
 import { call } from '@/lib/rpc'
-import { failing } from '@/test/failures'
-import { cardOf, expectNoDialog, openSocial, personPage, settled, type SocialPage } from './test-people'
+import { BROKEN, cardOf, expectNoDialog, openSocial, personPage, settled, type SocialPage } from './test-people'
 
 async function openPicker(view: SocialPage, card: RegExp, name: string) {
   const person = await view.openPerson(card, name)
@@ -56,10 +55,10 @@ test('a merge that is refused can be tried again', async () => {
   const view = await openSocial()
   const picker = await openPicker(view, /林 悠/, '林 悠')
   await view.user.click(picker.getByRole('button', { name: /^佐藤 诚/ }))
-  const recover = failing(PeopleService.method.mergePeople)
+  view.world.fail(PeopleService.method.mergePeople, BROKEN)
   await view.user.click(picker.getByRole('button', { name: '合并' }))
   expect(await picker.findByRole('alert')).toHaveTextContent('出错了，请重试。')
-  recover()
+  view.world.recover(PeopleService.method.mergePeople)
   await view.user.click(picker.getByRole('button', { name: '合并' }))
   expect(await (await personPage('林 悠')).findByText('又名 小林、佐藤 诚、佐藤教授、佐藤老师、Sato Makoto')).toBeInTheDocument()
 })
