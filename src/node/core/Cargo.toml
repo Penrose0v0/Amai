@@ -8,7 +8,7 @@ publish.workspace = true
 license-file.workspace = true
 
 [features]
-# 测试用的时钟与假实现，供其他 crate 的测试使用。
+# 测试用的时钟、假实现与隔离启动的 Hub，供集成测试与 probe 使用。
 testing = []
 
 [dependencies]
@@ -55,7 +55,11 @@ zune-jpeg.workspace = true
 
 [dev-dependencies]
 buffa-descriptor.workspace = true
+# 自己的集成测试也用 `testing` 里的部分。
+amai-node-core = { workspace = true, features = ["testing"] }
+rcgen.workspace = true
 tokio = { workspace = true, features = ["test-util"] }
+tracing-subscriber.workspace = true
 
 [lints.rust]
 unsafe_code = "deny"
