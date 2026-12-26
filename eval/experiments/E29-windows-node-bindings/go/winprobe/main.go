@@ -75,11 +75,24 @@ func main() {
 	}
 	out["windows"] = object{"ms": listMS, "count": len(list), "monitors": screens, "fixtures": fixtures}
 
-	origin := monitors[0].rect
+	// 只截合成窗口所在的显示器；合成窗口不齐就不截图。
+	if public == nil || secret == nil {
+		out["error"] = "fixture windows not found; nothing captured"
+		return
+	}
+	at := slices.IndexFunc(monitors, func(m monitor) bool {
+		return m.rect[0] <= public.rect[0] && public.rect[0] < m.rect[2] && m.rect[1] <= public.rect[1] && public.rect[1] < m.rect[3]
+	})
+	if at < 0 {
+		out["error"] = "no monitor contains the fixture; nothing captured"
+		return
+	}
+	screen := monitors[at]
+	origin := screen.rect
 	local := func(r rect) rect { return rect{r[0] - origin[0], r[1] - origin[1], r[2] - origin[0], r[3] - origin[1]} }
 	var first frame
 	step("capture", func() (object, error) {
-		g, err := newGrabber(monitors[0])
+		g, err := newGrabber(screen)
 		if err != nil {
 			return nil, err
 		}
@@ -92,7 +105,7 @@ func main() {
 		var times []float64
 		for range 10 {
 			t := time.Now()
-			if _, err := grabOnce(newGrabber(monitors[0])); err != nil {
+			if _, err := grabOnce(newGrabber(screen)); err != nil {
 				return nil, err
 			}
 			times = append(times, ms(t))
@@ -106,9 +119,7 @@ func main() {
 		step("redaction", func() (object, error) {
 			masked := first.clone()
 			t := time.Now()
-			if secret != nil {
-				masked.blackout(local(secret.rect))
-			}
+			masked.blackout(local(secret.rect))
 			blackoutMS := ms(t)
 			t = time.Now()
 			masked.fingerprint()
@@ -116,43 +127,41 @@ func main() {
 			t = time.Now()
 			encoded := masked.jpeg(80)
 			v := object{"blackout_ms": blackoutMS, "fingerprint_ms": fingerprintMS, "jpeg_ms": ms(t), "jpeg_bytes": len(encoded)}
-			if secret != nil {
-				for name, f := range map[string]frame{"secret_readable_before": first, "secret_readable_after": masked} {
-					r, err := recognize(f.crop(local(secret.rect)), "en-US")
-					if err != nil {
-						return nil, err
-					}
-					v[name] = strings.Contains(strings.ToUpper(r.text), "SECRET")
+			for name, f := range map[string]frame{"secret_readable_before": first, "secret_readable_after": masked} {
+				r, err := recognize(f.crop(local(secret.rect)), "en-US")
+				if err != nil {
+					return nil, err
 				}
+				v[name] = strings.Contains(strings.ToUpper(r.text), "SECRET")
 			}
 			return v, nil
 		})
-		step("ocr", func() (object, error) {
-			languages, err := ocrLanguages()
-			if err != nil {
-				return nil, err
-			}
-			limit, err := ocr.OcrEngineGetMaxImageDimension()
-			v := object{"languages": languages, "max_dimension": limit}
-			if public != nil {
-				image := first.crop(local(public.rect))
-				for _, language := range []string{"en-US", "zh-Hans-CN", "ja"} {
-					t := time.Now()
-					if r, err := recognize(image, language); err != nil {
-						v[language] = object{"error": err.Error()}
-					} else {
-						v[language] = object{"ms": ms(t), "lines": r.lines, "words": r.words, "text": r.text}
-					}
-				}
-			}
-			return v, err
-		})
 	}
 
-	step("window_capture", func() (object, error) {
-		if public == nil {
-			return nil, nil
+	// 识别出的文字会写进结果，所以图像只来自逐窗口截取：盖在上面的真实窗口不会进来。
+	step("ocr", func() (object, error) {
+		image, err := grabOnce(newWindowGrabber(public.hwnd))
+		if err != nil {
+			return nil, err
 		}
+		languages, err := ocrLanguages()
+		if err != nil {
+			return nil, err
+		}
+		limit, err := ocr.OcrEngineGetMaxImageDimension()
+		v := object{"languages": languages, "max_dimension": limit}
+		for _, language := range []string{"en-US", "zh-Hans-CN", "ja"} {
+			t := time.Now()
+			if r, err := recognize(image, language); err != nil {
+				v[language] = object{"error": err.Error()}
+			} else {
+				v[language] = object{"ms": ms(t), "lines": r.lines, "words": r.words, "text": r.text}
+			}
+		}
+		return v, err
+	})
+
+	step("window_capture", func() (object, error) {
 		var image frame
 		var times []float64
 		for range 10 {
@@ -202,13 +211,11 @@ func main() {
 		before := processStats()
 		t := time.Now()
 		for range loops {
-			f, err := grabOnce(newGrabber(monitors[0]))
+			f, err := grabOnce(newGrabber(screen))
 			if err != nil {
 				return nil, err
 			}
-			if public != nil {
-				recognize(f.crop(local(public.rect)), "en-US")
-			}
+			recognize(f.crop(local(public.rect)), "en-US")
 		}
 		wall := ms(t)
 		after := processStats()
