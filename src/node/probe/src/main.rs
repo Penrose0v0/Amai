@@ -22,10 +22,20 @@
 //!
 //! `bench-node` 由评测程序逐步驱动（[`bench`]）。
 //!
+//! `serve` 是没有外壳的完整 Node（[`headless`]），界面在浏览器里打开输出的 `url`，或接在 Vite 的开发服务上
+//! （`src/node/ui/README.md`）：
+//!
+//! ```text
+//! amai-node-probe serve --dir D --hub-bin <amai-hub 程序> [--hub-arguments "…"] [--record] [--language zh-Hans]
+//!                       [--assets <界面的 dist>] [--origin <来源>[,…]] [--port 0] [--jpeg] [--seconds N]
+//! ```
+//!
 //! 开发工具，不随应用打包。
 
 mod bench;
 mod capture;
+mod desktop;
+mod headless;
 mod hub_check;
 mod node;
 mod options;
@@ -56,7 +66,7 @@ impl ProbeError {
 
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error + Send + Sync>>;
 
-const USAGE: &str = "usage: amai-node-probe pair | run | erase | status | expect | hub-check | bench-node …";
+const USAGE: &str = "usage: amai-node-probe pair | run | erase | status | expect | hub-check | serve | bench-node …";
 
 fn main() -> ExitCode {
     let mut arguments = std::env::args().skip(1);
@@ -82,7 +92,7 @@ async fn main_with_runtime(command: Option<String>, arguments: impl Iterator<Ite
 }
 
 async fn run(command: Option<String>, arguments: impl Iterator<Item = String>) -> Result<()> {
-    let options = Options::parse(arguments, &["no-wait", "json"])?;
+    let options = Options::parse(arguments, &["no-wait", "json", "jpeg", "record"])?;
     match command.as_deref() {
         Some("pair") => pair(&options).await,
         Some("run") => capture::run(&options).await,
@@ -90,6 +100,7 @@ async fn run(command: Option<String>, arguments: impl Iterator<Item = String>) -
         Some("status") => capture::status(&options).await,
         Some("expect") => expect(&options),
         Some("hub-check") => hub_check::run(&options).await,
+        Some("serve") => headless::serve(&options).await,
         Some(unknown) => Err(ProbeError::new(format!("unknown command {unknown}")).into()),
         None => Err(ProbeError::new(USAGE).into()),
     }

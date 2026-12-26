@@ -99,6 +99,14 @@ fn foreground() -> HWND {
     if class_name(front) == "Ghost" { window_behind(front).unwrap_or(front) } else { front }
 }
 
+/// 应用正在用的窗口：它在前台时是前台的那个，否则是它最靠前的普通窗口。
+pub(super) fn window_of(pid: u32) -> Option<HWND> {
+    let _pixels = PhysicalPixels::enter();
+    let is_its = |window: &HWND| is_app_window(*window) && window_process(*window) == pid;
+    let on_top = || top_level_windows()?.into_iter().find(|window| is_plain(*window) && is_its(window));
+    Some(foreground()).filter(is_its).or_else(on_top)
+}
+
 /// 普通窗口或者桌面，不是浮在上面的面板与提示。
 fn is_plain(window: HWND) -> bool {
     is_normal(window) || class_name(window) == "Progman"

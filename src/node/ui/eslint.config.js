@@ -50,7 +50,7 @@ export default defineConfig([
     rules: { '@typescript-eslint/require-await': 'off' },
   },
   {
-    files: ['*.config.ts', 'e2e/**'],
+    files: ['*.config.ts', 'e2e/**', 'e2e-node/**'],
     languageOptions: { globals: globals.node },
   },
   { files: ['**/*.js'], extends: [js.configs.recommended], languageOptions: { globals: globals.node } },

@@ -160,7 +160,7 @@ impl Node {
 pub const PLATFORM: &str = if cfg!(windows) { "windows" } else { "macos" };
 
 /// 身份放在文件里而不是系统的凭据存储：测试实例不碰用户的钥匙串。
-struct FileSecrets(PathBuf);
+pub struct FileSecrets(pub PathBuf);
 
 impl SecretStore for FileSecrets {
     fn get(&self, _: &str, _: &str) -> std::result::Result<Option<Vec<u8>>, SecretStoreError> {

@@ -95,12 +95,17 @@ fn pump(stop: &Event, pace: Duration) {
     }
 }
 
-struct HiddenWindow(HWND);
+/// 看不见的窗口，属于创建它的线程。
+pub(super) struct HiddenWindow(HWND);
 
 impl HiddenWindow {
     const CLASS: PCWSTR = w!("AmaiNodeMessages");
 
-    fn new(kind: WindowKind) -> Option<Self> {
+    pub fn handle(&self) -> HWND {
+        self.0
+    }
+
+    pub fn new(kind: WindowKind) -> Option<Self> {
         static INSTANCE: OnceLock<usize> = OnceLock::new();
         let instance = *INSTANCE.get_or_init(|| {
             // SAFETY: 取本进程自己的模块；窗口过程一直有效。重复登记只会失败。

@@ -1,10 +1,11 @@
 /** 屏幕记录页的状态：筛选、检索与翻页、选中的是哪一条。 */
-import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query'
+import { timestampFromDate, type Timestamp } from '@bufbuild/protobuf/wkt'
+import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { useCallback, useEffect, useEffectEvent, useMemo, useState } from 'react'
 import { ObservationService, type ObservationHit } from '@/gen/amai/v1/observation_pb'
-import { call, scopeKey } from '@/lib/rpc'
-import type { Destinations } from '../frame'
-import { criteria, defaultFilter, searchRequest, type Criteria, type Filter } from './criteria'
+import { call, rpcQuery, scopeKey } from '@/lib/rpc'
+import type { Destinations, PageFrame } from '../frame'
+import { criteria, defaultFilter, searchRequest, type Criteria, type Filter, type Range } from './criteria'
 
 const METHOD = ObservationService.method.searchObservations
 
@@ -14,23 +15,25 @@ const STALE_AFTER = 60_000
 const KEEP_FOR = 30 * 60_000
 /** 从证据跳来时，看那一刻前后各这么久。 */
 const AROUND = 60_000
+/** 截止到"现在"的范围：新的记录会落在里面。 */
+const LIVE = new Set<Range>(['today', 'week'])
 
-/** 一次检索。`sequence` 让条件与上一次相同的（点了刷新）也算新的一次。 */
+/** 一次检索。`sequence` 让条件与上一次相同的（点了刷新、又按了一次回车）也算新的一次。 */
 interface Search {
   criteria: Criteria
+  submission: number
   startedAt: number
   sequence: number
 }
 
-function begin(filter: Filter, keywords: string, previous?: Search): Search {
-  const now = new Date()
-  return { criteria: criteria(filter, keywords, now), startedAt: now.getTime(), sequence: (previous?.sequence ?? 0) + 1 }
-}
-
-export function useRecords(keywords: string) {
+export function useRecords({ keywords, submission }: Pick<PageFrame, 'keywords' | 'submission'>) {
+  const begin = (filter: Filter, previous?: Search): Search => {
+    const now = new Date()
+    return { criteria: criteria(filter, keywords, now), submission, startedAt: now.getTime(), sequence: (previous?.sequence ?? 0) + 1 }
+  }
   const [filter, setFilter] = useState(() => defaultFilter(new Date()))
-  const [search, setSearch] = useState(() => begin(filter, keywords))
-  if (search.criteria.keywords !== keywords.trim()) setSearch(begin(filter, keywords, search))
+  const [search, setSearch] = useState(() => begin(filter))
+  if (search.submission !== submission || search.criteria.keywords !== keywords.trim()) setSearch(begin(filter, search))
 
   const results = useInfiniteQuery({
     // 键是这一次检索，不只是条件：点了刷新、换回看过的范围时都要重新读，不用上一次的结果。
@@ -59,7 +62,7 @@ export function useRecords(keywords: string) {
   const update = (change: Partial<Filter>) => {
     const next = { ...filter, ...change }
     setFilter(next)
-    setSearch((previous) => begin(next, keywords, previous))
+    setSearch((previous) => begin(next, previous))
   }
   const refresh = () => update({})
 
@@ -72,6 +75,15 @@ export function useRecords(keywords: string) {
     const timer = setTimeout(refreshIfStale)
     return () => clearTimeout(timer)
   }, [])
+
+  // 一条都没有时没有会跳动的列表：刚开始记录的人等在这里，第一条到了就给他看，不用去点刷新。
+  const waiting = settled && !failed && hits.length === 0 && LIVE.has(filter.range) && search.criteria.keywords === '' && search.criteria.app === ''
+  const firstRecord = useFirstRecord(search.criteria.from, waiting)
+  const [shownFirst, setShownFirst] = useState<string>()
+  if (waiting && firstRecord !== undefined && firstRecord !== shownFirst) {
+    setShownFirst(firstRecord)
+    refresh()
+  }
 
   return {
     filter,
@@ -108,6 +120,14 @@ export function useRecords(keywords: string) {
 }
 
 export type Records = ReturnType<typeof useRecords>
+
+/** 从 `from` 起记录到了什么时候。只在等着第一条时问，变更流让它跟着新的记录更新。 */
+function useFirstRecord(from: Date, waiting: boolean): string | undefined {
+  const { data } = useQuery({ ...rpcQuery(ObservationService.method.getLatestObservationTime, { fromTime: timestampFromDate(from) }), enabled: waiting })
+  return data?.latestTime && instant(data.latestTime)
+}
+
+const instant = ({ seconds, nanos }: Timestamp) => `${seconds}.${nanos}`
 
 /** 翻页期间有别的设备补传更早的内容时，一条可能在两页里各出现一次。 */
 function distinct(hits: readonly ObservationHit[]): ObservationHit[] {

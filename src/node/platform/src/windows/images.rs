@@ -7,6 +7,10 @@ use amai_node_core::platform::{EncodeError, ImageEncoder};
 use amai_node_core::sealed::ImageFormat;
 use bytes::Bytes;
 use jpeg_encoder::{Encoder, ImageBuffer, JpegColorType, SamplingFactor, rgb_to_ycbcr};
+use zune_jpeg::JpegDecoder;
+use zune_jpeg::zune_core::bytestream::ZCursor;
+use zune_jpeg::zune_core::colorspace::ColorSpace;
+use zune_jpeg::zune_core::options::DecoderOptions;
 
 pub struct JpegImages;
 
@@ -32,6 +36,17 @@ impl ImageEncoder for JpegImages {
         encoder.encode_image(rows).map_err(|error| EncodeError(error.to_string()))?;
         Ok(jpeg.into())
     }
+}
+
+/// 解开自己编码的一张；读不出来时为 `None`。
+pub(super) fn decode(jpeg: &[u8]) -> Option<PixelImage> {
+    let side = usize::from(u16::MAX);
+    let options = DecoderOptions::default().set_max_width(side).set_max_height(side);
+    let options = options.jpeg_set_out_colorspace(ColorSpace::BGRA);
+    let mut decoder = JpegDecoder::new_with_options(ZCursor::new(jpeg), options);
+    let pixels = decoder.decode().ok()?;
+    let (width, height) = decoder.dimensions()?;
+    PixelImage::from_bgra(width as u32, height as u32, width * 4, pixels).ok()
 }
 
 /// 逐行换成 YCbCr。编码器降低色度的分辨率时每 2×2 只取左上一个像素，彩色文字的边缘会出现杂色：这里先换成四个的平均。
@@ -86,11 +101,6 @@ impl ImageBuffer for Rows<'_> {
 
 #[cfg(test)]
 mod tests {
-    use zune_jpeg::JpegDecoder;
-    use zune_jpeg::zune_core::bytestream::ZCursor;
-    use zune_jpeg::zune_core::colorspace::ColorSpace;
-    use zune_jpeg::zune_core::options::DecoderOptions;
-
     use super::*;
 
     /// 行尾带填充：编码时不能把它当成像素。
