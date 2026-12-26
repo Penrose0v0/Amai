@@ -26,7 +26,7 @@ use windows::Win32::UI::Accessibility::{
 };
 use windows::Win32::UI::WindowsAndMessaging::IsHungAppWindow;
 
-use super::engine::{Engine, OPENED, chromium_process};
+use super::engine::{Engine, OPENED, web_content};
 use super::focus::Focus;
 use super::frontmost::window_of;
 use super::process::is_more_privileged;
@@ -64,7 +64,7 @@ impl SelectionSource for SystemSelectionSource {
     /// Chromium 平时没有网页的控件树，问过之后要过一会儿才读得到。其他应用不需要。
     fn prepare(&self, app: &FrontmostApp) {
         let Some(window) = window_of(app.pid).filter(|window| can_ask(*window, app.pid)) else { return };
-        if chromium_process(window).is_some_and(|pid| OPENED.enter(window, pid).is_some()) {
+        if web_content(window).is_some_and(|(_, pid)| OPENED.enter(window, pid).is_some()) {
             let id = window_id(window);
             // 做不成也不要紧：读的时候还会再问。
             let _ = self.thread.call(PREPARE_LIMIT, move |_| {
@@ -169,7 +169,7 @@ fn find_selection(client: &Client, window: HWND, deadline: Instant) -> Fetched<S
         Some(Focused::Edit(control)) => selection_of_edit(control)?,
         Some(Focused::Page(place)) => place.selection(MOST_TEXT, deadline),
         Some(Focused::Element(element)) => search_around(client, &requests, element, deadline)?,
-        None if now.is_none() && chromium_process(window).is_some() => search_pages(window, deadline)?,
+        None if now.is_none() && web_content(window).is_some() => search_pages(window, deadline)?,
         None => return Ok(Selection::NoFocus),
     };
     Ok(match found {
@@ -187,9 +187,9 @@ fn focused_place(client: &Client, requests: &Requests, focus: Focus) -> Fetched<
     if let Some(control) = focus.control.filter(|control| controls::is_unicode_edit(*control)) {
         return Ok(Some(Focused::Edit(control)));
     }
-    let is_web = |control: &HWND| Engine::of_class(&class_name(*control)) == Some(Engine::Chromium);
+    let is_web = |control: &HWND| Engine::of_class(&class_name(*control)).is_some();
     if let Some(control) = focus.control.filter(is_web) {
-        let is_open = chromium_process(focus.front).is_some_and(|pid| OPENED.enter(focus.front, pid).is_some());
+        let is_open = web_content(focus.front).is_some_and(|(_, pid)| OPENED.enter(focus.front, pid).is_some());
         return if is_open { Ok(Place::focused(control)?.map(Focused::Page)) } else { Ok(None) };
     }
     let element = match client.focused(&requests.element) {

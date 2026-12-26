@@ -9,7 +9,9 @@
 //! | 角色、名字、值、是不是密码框 | 网页内容 |
 //! | 文字模式（TextPattern），哪怕只问有没有 | 完整模式。Electron 应用会认为有屏幕阅读器在用（`accessibilitySupportEnabled` 变为真），VS Code 据此切换到读屏模式并弹出提示 |
 //!
-//! 所以这里的规则是：只读到过前台的应用；不向 Chromium 要文字模式，选中的文字走另一套接口（[`super::web_selection`]），
+//! Firefox 162 也是第一次被问到时才启动，一直到退出，不分档。启动之前就有的键盘焦点与选区它不知道，要等它们再变一次。
+//!
+//! 所以这里的规则是：只读到过前台的应用；不向 Chromium 要文字模式，网页里选中的文字走另一套接口（[`super::web_selection`]），
 //! 它只要求第二档。
 
 use std::collections::VecDeque;
@@ -57,25 +59,23 @@ impl Engine {
     }
 }
 
-/// 窗口里看得见的 Chromium 内容由哪个进程提供：窗口本身，或嵌在里面的 WebView2。只查窗口，不发消息。
-pub(super) fn chromium_process(window: HWND) -> Option<u32> {
-    if Engine::of_class(&class_name(window)) == Some(Engine::Chromium) {
-        return Some(creator_of(window));
+/// 窗口里看得见的网页由什么引擎、哪个进程提供：窗口本身，或嵌在里面的 WebView2。只查窗口，不发消息。
+pub(super) fn web_content(window: HWND) -> Option<(Engine, u32)> {
+    if let Some(engine) = Engine::of_class(&class_name(window)) {
+        return Some((engine, creator_of(window)));
     }
-    let mut found = None::<u32>;
+    let mut found = None::<(Engine, u32)>;
     // SAFETY: 回调只在调用期间执行，`found` 在这期间独占地交给它。返回值没有意义。
-    let _ = unsafe { EnumChildWindows(Some(window), Some(find_chromium), LPARAM(&raw mut found as isize)) };
+    let _ = unsafe { EnumChildWindows(Some(window), Some(find_web_content), LPARAM(&raw mut found as isize)) };
     found
 }
 
-unsafe extern "system" fn find_chromium(window: HWND, found: LPARAM) -> BOOL {
+unsafe extern "system" fn find_web_content(window: HWND, found: LPARAM) -> BOOL {
     // SAFETY: 句柄来自枚举。
     let is_visible = unsafe { IsWindowVisible(window) }.as_bool();
-    if !is_visible || Engine::of_class(&class_name(window)) != Some(Engine::Chromium) {
-        return TRUE;
-    }
-    // SAFETY: `found` 是 `chromium_process` 里那个变量的地址，枚举期间没有别的引用。
-    unsafe { *(found.0 as *mut Option<u32>) = Some(creator_of(window)) };
+    let Some(engine) = Engine::of_class(&class_name(window)).filter(|_| is_visible) else { return TRUE };
+    // SAFETY: `found` 是 `web_content` 里那个变量的地址，枚举期间没有别的引用。
+    unsafe { *(found.0 as *mut Option<(Engine, u32)>) = Some((engine, creator_of(window))) };
     BOOL(0)
 }
 
@@ -86,7 +86,7 @@ pub(super) fn is_in_front(window: HWND) -> bool {
     !front.is_invalid() && (front == window || window_process(front) == window_process(window))
 }
 
-/// 已经打开了网页控件树的 Chromium 进程，与第一次去问的时刻。
+/// 已经打开了网页控件树的浏览器进程，与第一次去问的时刻。
 pub(super) struct OpenedProcesses(Mutex<VecDeque<(u32, Instant)>>);
 
 /// 读控件树、查密码框、取选区都会打开它，所以是进程里共用的一份。
