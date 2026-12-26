@@ -16,12 +16,18 @@ http.workspace = true
 http-body-util.workspace = true
 hyper.workspace = true
 hyper-util.workspace = true
+jiff.workspace = true
+jpeg-encoder.workspace = true
 rand.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
 subtle.workspace = true
+thiserror.workspace = true
 tokio.workspace = true
 tokio-util.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
+uuid.workspace = true
 
 [dev-dependencies]
 amai-contract.workspace = true
@@ -29,5 +35,4 @@ buffa.workspace = true
 connectrpc.workspace = true
 futures.workspace = true
 hyper-util = { workspace = true, features = ["client-legacy", "http1"] }
-serde_json.workspace = true
 tempfile.workspace = true
