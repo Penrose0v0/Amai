@@ -3,7 +3,7 @@ import type { KeyboardEvent, Ref } from 'react'
 import { Button } from '@/components/ui/button'
 import { Tooltip } from '@/components/ui/feedback'
 import { t } from '@/lib/i18n'
-import { hasCommandModifier } from '@/lib/platform'
+import { hasCommandModifier, isComposing } from '@/lib/platform'
 import { cn } from '@/lib/utils'
 
 interface ComposerProps {
@@ -26,8 +26,8 @@ const ROUND = 'size-[34px] rounded-full px-0 windows:rounded-toolbar'
 export function Composer({ ref, draft, onDraftChange, canSend, onSend, answering, onStop, attachScreen, onAttachScreenChange }: ComposerProps) {
   const sendOnEnter = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.key !== 'Enter' || event.shiftKey || event.altKey) return
-    // 输入法里的回车是确定正在写的词，不是发送。Safari 在组字结束之后才给出这次按键，只剩 229 能认出来。
-    if (event.nativeEvent.isComposing || event.keyCode === 229) return
+    // 输入法里的回车是确定正在写的词，不是发送。
+    if (isComposing(event.nativeEvent)) return
     // 单独的回车，或 ⌘ / Ctrl 加回车；其他组合交给输入框自己处理。
     if ((event.metaKey || event.ctrlKey) && !hasCommandModifier(event)) return
     event.preventDefault()
