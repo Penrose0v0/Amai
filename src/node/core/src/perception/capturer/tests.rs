@@ -717,6 +717,82 @@ async fn an_event_in_a_window_reads_its_tree_again() {
     assert_eq!(repeat(TriggerKind::ScrollStop.into(), vec![Point::new(5.0, 5.0)]).await, [] as [u32; 0]);
 }
 
+// MARK: 前台是 Amai 自己
+
+/// 打开 Amai 的一个窗口，它成为前台窗口。
+fn open_amai(desk: &Desk, layer: i32) {
+    desk.change(|scene| {
+        let mut window = vault(80 + layer as u32, Rect::new(650.0, 50.0, 300.0, 200.0));
+        window.raw.pid = Desk::OWN_PID;
+        (window.raw.app_id, window.raw.app_name) = (Some("com.amai.node".into()), Some("Amai".into()));
+        window.raw.layer = layer;
+        // 面板总在最前面，普通窗口在它后面。
+        let index = scene.windows.iter().take_while(|other| other.raw.layer > layer).count();
+        scene.windows.insert(index, window);
+    });
+    desk.activate(Desk::OWN_PID);
+}
+
+const PANEL: i32 = 3;
+const MAIN_WINDOW: i32 = 0;
+
+/// 索引里这一帧的应用，以及焦点窗口。
+async fn app_in_use(rig: &Rig) -> (Option<String>, Option<u32>) {
+    let id = rig.captured().await[0];
+    let batch = rig.batch().await;
+    let focused =
+        window_surfaces(&batch).iter().find(|surface| surface.is_focused).and_then(|surface| surface.window_id);
+    let app = rig.event(id)["metadata"]["bundleId"].as_str().map(str::to_owned);
+    assert_eq!(batch.surfaces[0].app_id, app);
+    (app, focused)
+}
+
+/// 在 Windows 上助手面板要成为前台窗口才能打字，用户在用的仍是它后面的应用。
+#[tokio::test]
+async fn with_the_assistant_panel_in_front_the_app_behind_it_is_in_use() {
+    let editor = (Some("com.example.editor".to_owned()), Some(1));
+    let rig = Rig::new();
+    rig.desk.change(|scene| scene.windows.push(browser(2, Rect::new(500.0, 500.0, 400.0, 300.0))));
+    // 读控件树的时候弹出来，焦点没有变。
+    rig.desk.on(Step::ControlTree, 1, |desk| open_amai(desk, PANEL));
+    assert_eq!(app_in_use(&rig).await, editor);
+    assert_eq!(rig.capturer.stats().accessibility.unpaired, 0);
+    assert_eq!(app_in_use(&rig).await, editor);
+    assert_eq!(rig.desk.last_screenshot().frontmost_pid, Some(100));
+    // 面板自己照样不留在画面里。
+    assert!(!shows_secret(&rig.observer.take()[1].image));
+    // 从面板切到别的应用。
+    rig.desk.activate(200);
+    rig.desk.change(|scene| scene.windows.retain(|window| window.raw.pid != Desk::OWN_PID));
+    open_amai(&rig.desk, PANEL);
+    assert_eq!(app_in_use(&rig).await, (Some("com.google.Chrome".into()), Some(2)));
+
+    // 主窗口与设置不同：用户在看它们。面板同时钉在前面也一样。
+    for windows in [&[MAIN_WINDOW][..], &[MAIN_WINDOW, PANEL]] {
+        let rig = Rig::new();
+        windows.iter().for_each(|layer| open_amai(&rig.desk, *layer));
+        assert_eq!(app_in_use(&rig).await, (Some("com.amai.node".into()), None));
+    }
+    // 主窗口开着但不在前面。
+    let rig = Rig::new();
+    open_amai(&rig.desk, MAIN_WINDOW);
+    rig.desk.change(|scene| scene.windows.rotate_left(1));
+    rig.desk.activate(100);
+    open_amai(&rig.desk, PANEL);
+    assert_eq!(app_in_use(&rig).await, editor);
+}
+
+/// 面板盖着被排除的应用时，与它自己在前台一样，什么都不留。
+#[tokio::test]
+async fn an_excluded_app_behind_the_assistant_panel_still_rules_out_the_capture() {
+    let rig = Rig::new();
+    rig.desk.change(|scene| scene.windows.insert(0, vault(9, HERE)));
+    rig.desk.activate(300);
+    open_amai(&rig.desk, PANEL);
+    assert_eq!(rig.capture().await, CaptureOutcome::Skipped(SkipReason::ExcludedApp));
+    assert_eq!(rig.desk.count(Step::Screenshot), 0);
+}
+
 // MARK: 控制
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -725,6 +801,7 @@ enum Control {
     Interrupt,
     NewRules,
     Erase,
+    Stop,
 }
 
 impl Control {
@@ -736,6 +813,7 @@ impl Control {
             Self::Erase => {
                 rig.capturer.erase(Timestamp::MIN, Timestamp::MAX).await.unwrap();
             }
+            Self::Stop => rig.capturer.stop().await,
         }
     }
 }
@@ -750,7 +828,7 @@ async fn a_control_operation_discards_the_capture_in_progress() {
         (Step::ControlTree, 1),
         (Step::WindowList, 3),
     ];
-    for control in [Control::Pause, Control::Interrupt, Control::NewRules, Control::Erase] {
+    for control in [Control::Pause, Control::Interrupt, Control::NewRules, Control::Erase, Control::Stop] {
         for (step, nth) in steps {
             let rig = Rig::new();
             let held = rig.desk.hold(step, nth);
@@ -769,13 +847,13 @@ async fn a_control_operation_discards_the_capture_in_progress() {
             assert!(rig.batches().await.is_empty() && rig.recognizer.calls() == 0, "{case}");
             assert!(rig.observer.take().is_empty() && !rig.observer.has_latest(), "{case}");
 
-            // 下一次照常，按现在的规则。
+            // 下一次照常，按现在的规则；停止之后没有下一次。
             rig.capturer.set_paused(false).await;
             let next = rig.capture().await;
-            if control == Control::NewRules {
-                assert_eq!(next, CaptureOutcome::Skipped(SkipReason::ExcludedApp), "{case}");
-            } else {
-                assert!(matches!(next, CaptureOutcome::Captured(_)), "{case}: {next:?}");
+            match control {
+                Control::NewRules => assert_eq!(next, CaptureOutcome::Skipped(SkipReason::ExcludedApp), "{case}"),
+                Control::Stop => assert_eq!(next, CaptureOutcome::Blocked(BlockReason::Stopped), "{case}"),
+                _ => assert!(matches!(next, CaptureOutcome::Captured(_)), "{case}: {next:?}"),
             }
         }
     }
