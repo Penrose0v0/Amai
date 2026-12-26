@@ -1,5 +1,6 @@
 //! 从 AppKit 那里看实际的样子。除了注明的，都在主线程上调用。
 
+use std::cell::RefCell;
 use std::ffi::{c_int, c_void};
 use std::ptr;
 use std::time::Duration;
@@ -9,17 +10,22 @@ use objc2::rc::Retained;
 use objc2::runtime::NSObjectProtocol;
 use objc2::{MainThreadMarker, msg_send, sel};
 use objc2_app_kit::{
-    NSApplication, NSApplicationActivationPolicy, NSFloatingWindowLevel, NSRunningApplication, NSScreen, NSWindow,
-    NSWindowButton, NSWindowCollectionBehavior, NSWindowStyleMask, NSWorkspace,
+    NSAppearance, NSAppearanceCustomization, NSAppearanceNameAqua, NSAppearanceNameDarkAqua, NSApplication,
+    NSApplicationActivationPolicy, NSBitmapImageFileType, NSEventModifierFlags, NSFloatingWindowLevel, NSMenu,
+    NSMenuItem, NSRunningApplication, NSScreen, NSStatusItem, NSWindow, NSWindowButton, NSWindowCollectionBehavior,
+    NSWindowStyleMask, NSWorkspace,
 };
-use objc2_foundation::{NSPoint, NSSize, NSString, NSUserDefaults};
+use objc2_foundation::{NSDictionary, NSPoint, NSSize, NSString, NSUserDefaults};
 use objc2_web_kit::WKWebView;
+use tauri::tray::TrayIcon;
 use tauri::{AppHandle, Manager};
+use tokio::sync::oneshot;
 
-use super::{Check, Seen, pause};
+use super::{Check, Seen};
 use crate::bridge::Page;
 use crate::demo::bystander::Running;
 use crate::floating;
+use crate::macos::{When, on_main_loop};
 use crate::pages::FRAME_NAME;
 
 fn main_thread() -> MainThreadMarker {
@@ -175,49 +181,119 @@ unsafe extern "C" {
     fn GetApplicationEventTarget() -> *mut c_void;
 }
 
-// MARK: 菜单
+// MARK: 菜单栏
+
+fn tray(app: &AppHandle) -> TrayIcon {
+    app.tray_by_id("amai").expect("the tray icon exists")
+}
+
+fn with_status_item<T: Send + 'static>(
+    app: &AppHandle,
+    look: impl FnOnce(&NSStatusItem) -> T + Send + 'static,
+) -> Option<T> {
+    tray(app).with_inner_tray_icon(|tray| tray.ns_status_item().map(|item| look(&item))).ok()?
+}
+
+/// 图标的颜色是不是由系统按菜单栏的深浅决定，以及读屏软件念的。
+pub(super) fn icon(app: &AppHandle) -> Option<(bool, String)> {
+    let read = |item: &NSStatusItem| {
+        let image = item.button(main_thread())?.image()?;
+        Some((image.isTemplate(), image.accessibilityDescription()?.to_string()))
+    };
+    with_status_item(app, read)?
+}
+
+/// 像点了图标那样打开菜单，随即关掉，然后交给 `look`：点菜单里的一项时，系统也是先关掉菜单再执行。
+/// 系统没有打开它时没有。
+async fn with_menu<T: Send + 'static>(check: &Check, look: impl FnOnce(&NSMenu) -> T + Send + 'static) -> Option<T> {
+    let (reply, seen) = oneshot::channel();
+    let app = check.app.clone();
+    on_main_loop(When::Now, move |_| {
+        // 菜单开着的时候转的是它自己的事件循环，由那里来执行这一段。
+        let app_with_menu = app.clone();
+        on_main_loop(When::Now, move |_| {
+            with_status_item(&app_with_menu, |item| {
+                if let Some(menu) = item.menu(main_thread()) {
+                    menu.cancelTrackingWithoutAnimation();
+                    let _ = reply.send(look(&menu));
+                }
+            });
+        });
+        // 菜单关掉之后才返回。
+        let _ = tray(&app).show_menu();
+    });
+    tokio::time::timeout(Duration::from_secs(3), seen).await.ok()?.ok()
+}
+
+/// 菜单里每一行的文字与快捷键。不能点的在括号里，分隔线是 `—`。
+pub(super) async fn menu_rows(check: &Check) -> Option<Vec<String>> {
+    with_menu(check, |menu| menu.itemArray().iter().map(|item| row(&item)).collect()).await
+}
+
+fn row(item: &NSMenuItem) -> String {
+    let title = item.title();
+    let key = item.keyEquivalent().to_string();
+    if item.isSeparatorItem() {
+        "—".into()
+    } else if !item.isEnabled() {
+        format!("({title})")
+    } else if key.is_empty() {
+        title.to_string()
+    } else {
+        let has_command = item.keyEquivalentModifierMask() == NSEventModifierFlags::Command;
+        format!("{title} {}{}", if has_command { "⌘" } else { "?" }, key.to_uppercase())
+    }
+}
+
+/// 点菜单里的一项。
+pub(super) async fn choose(check: &Check, title: &'static str) -> bool {
+    let choose = |menu: &NSMenu| {
+        let index = menu.indexOfItemWithTitle(&NSString::from_str(title));
+        (index >= 0).then(|| menu.performActionForItemAtIndex(index)).is_some()
+    };
+    with_menu(check, choose).await == Some(true)
+}
+
+/// 图标在浅色与深色的菜单栏上的样子，存成 `<name>-light.png` 与 `<name>-dark.png`。
+pub(super) fn draw_status_item(app: &AppHandle, name: String) {
+    let draw = move |item: &NSStatusItem| {
+        let button = item.button(main_thread())?;
+        // SAFETY: 系统的常量。
+        for (kind, appearance) in unsafe { [("light", NSAppearanceNameAqua), ("dark", NSAppearanceNameDarkAqua)] } {
+            button.setAppearance(NSAppearance::appearanceNamed(appearance).as_deref());
+            let picture = button.bitmapImageRepForCachingDisplayInRect(button.bounds())?;
+            button.cacheDisplayInRect_toBitmapImageRep(button.bounds(), &picture);
+            // SAFETY: 没有给任何选项。
+            let png =
+                unsafe { picture.representationUsingType_properties(NSBitmapImageFileType::PNG, &NSDictionary::new()) };
+            std::fs::write(format!("{name}-{kind}.png"), png?.to_vec()).ok()?;
+        }
+        button.setAppearance(None);
+        Some(())
+    };
+    if with_status_item(app, draw).flatten().is_none() {
+        println!("      no picture of the icon");
+    }
+}
 
 /// 打开菜单栏的菜单，做 `change`，看它是不是一直开着，再关掉。
 pub(super) async fn menu_while(check: &Check, _: &str, change: impl AsyncFn(&Check)) -> bool {
     let is_open = async || {
-        let look = |app: &AppHandle| {
-            let tray = app.tray_by_id("amai").expect("the tray icon exists");
-            tray.with_inner_tray_icon(|tray| {
-                let button = tray.ns_status_item().and_then(|item| item.button(main_thread()));
-                button.is_some_and(|button| button.isHighlighted())
-            })
-        };
-        check.on_main(look).await.unwrap_or_default()
+        // 只在开着的时候挂着菜单。
+        let look = |item: &NSStatusItem| item.menu(main_thread()).is_some();
+        check.on_main(move |app| with_status_item(app, look)).await.unwrap_or_default()
     };
-    // 菜单开着的时候 `performClick` 不返回：由主线程的事件循环去点，这里接着往下走。
-    crate::macos::on_main_loop(crate::macos::When::Now, {
-        let app = check.app.clone();
-        move |_| {
-            let tray = app.tray_by_id("amai").expect("the tray icon exists");
-            let _ = tray.with_inner_tray_icon(|tray| {
-                if let Some(button) = tray.ns_status_item().and_then(|item| item.button(main_thread())) {
-                    // SAFETY: 发送者可以是空。
-                    unsafe { button.performClick(None) };
-                }
-            });
-        }
+    // 菜单关掉之后 `show_menu` 才返回：由主线程的事件循环去打开，这里接着往下走。
+    let app = check.app.clone();
+    on_main_loop(When::Now, move |_| {
+        let _ = tray(&app).show_menu();
     });
     let opened = check.within(Duration::from_secs(3), async || is_open().await.then_some(())).await.is_some();
     change(check).await;
     let stayed = is_open().await;
-    check
-        .on_main(|app| {
-            let tray = app.tray_by_id("amai").expect("the tray icon exists");
-            let _ = tray.with_inner_tray_icon(|tray| {
-                let menu = tray.ns_status_item().and_then(|item| item.menu(main_thread()));
-                if let Some(menu) = menu {
-                    menu.cancelTracking();
-                }
-            });
-        })
-        .await;
-    pause(300).await;
-    opened && stayed
+    check.on_main(|app| with_status_item(app, |item| item.menu(main_thread()).map(|menu| menu.cancelTracking()))).await;
+    let closed = check.within(Duration::from_secs(3), async || (!is_open().await).then_some(())).await.is_some();
+    opened && stayed && closed
 }
 
 // MARK: 网页的进程
@@ -264,7 +340,6 @@ pub(super) fn crash(app: &AppHandle, _: Page) -> bool {
 
 /// 每个进程占用的物理内存（MB，与活动监视器的"内存"一列相同）。网页视图销毁之后，还在的辅助进程继续算。
 pub(super) fn processes(app: &AppHandle) -> Vec<(String, f64)> {
-    use std::cell::RefCell;
     thread_local! {
         static KNOWN: RefCell<Vec<(&'static str, i32)>> = const { RefCell::new(Vec::new()) };
     }

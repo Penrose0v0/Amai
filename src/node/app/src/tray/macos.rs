@@ -23,9 +23,13 @@ impl Look {
     }
 }
 
-/// 换掉菜单不影响正开着的那一个。
-pub(super) fn is_menu_open() -> bool {
-    false
+/// 菜单开着的时候图标是选中的样子。此时换掉菜单，旧的一份释放时会把它关掉。
+pub(super) fn is_menu_open(tray: &TrayIcon) -> bool {
+    let is_open = tray.with_inner_tray_icon(|tray| {
+        let main = MainThreadMarker::new().expect("the tray icon lives on the main thread");
+        tray.ns_status_item().and_then(|item| item.button(main)).is_some_and(|button| button.isHighlighted())
+    });
+    is_open.unwrap_or_default()
 }
 
 pub(super) fn set_icon(tray: &TrayIcon, look: super::Look, description: String) -> tauri::Result<()> {

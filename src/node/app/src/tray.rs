@@ -16,7 +16,7 @@ use tauri::tray::{MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, Tray
 use tauri::{AppHandle, Wry};
 
 use self::model::{Input, Row};
-use crate::menu::{Command, Commands, label};
+use crate::menu::{Command, Commands, paragraph};
 use crate::strings::Strings;
 
 const ID: &str = "amai";
@@ -108,7 +108,7 @@ impl Tray {
         let shown_differs =
             |differs: fn(&Content, &Content) -> bool| shown.as_ref().is_none_or(|shown| differs(shown, &next));
         if shown_differs(|shown, next| shown.rows != next.rows) {
-            if system::is_menu_open() {
+            if system::is_menu_open(&self.icon) {
                 return Ok(Shown::MenuOpen);
             }
             self.icon.set_menu(Some(menu(app, commands, &next.rows)?))?;
@@ -125,7 +125,11 @@ fn menu(app: &AppHandle, commands: &Commands, rows: &[Row]) -> tauri::Result<Men
     let menu = Menu::new(app)?;
     for row in rows {
         match row {
-            Row::Text(text) => menu.append(&MenuItem::new(app, label(text), false, None::<&str>)?)?,
+            Row::Text(text) => {
+                for line in paragraph(text) {
+                    menu.append(&MenuItem::new(app, line, false, None::<&str>)?)?;
+                }
+            }
             Row::Item { title, command, enabled } => menu.append(&commands.item(app, title, *command, *enabled)?)?,
             Row::Separator => menu.append(&PredefinedMenuItem::separator(app)?)?,
         }

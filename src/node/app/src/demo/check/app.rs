@@ -3,10 +3,16 @@
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
+use amai_contract::node::RecordingState;
 use amai_node_core::config::Language;
 #[cfg(windows)]
 use amai_node_core::node::shell::Reveal;
 use tauri::Manager;
+#[cfg(target_os = "macos")]
+use {
+    crate::app::Parts, crate::strings::Strings, crate::tray::model::Input, crate::update::UpdateState,
+    amai_contract::node as pb, jiff::Timestamp, tauri::AppHandle,
+};
 
 use super::{Check, pause, system};
 use crate::app::IN_BACKGROUND;
@@ -17,24 +23,113 @@ pub(super) async fn tray(check: &mut Check) {
     let place = check.on_main(|app| app.tray_by_id("amai").and_then(|tray| tray.rect().ok().flatten())).await;
     check.expect("the icon is in the menu bar or the tray", place.is_some(), place);
 
-    if !check.on_main(|_| system::is_desktop_usable()).await {
-        check.note("skipping the menu: the screen is locked", "");
-        return;
-    }
     // 菜单开着的时候状态变了：开着的菜单不能消失，关掉之后换成新的。
-    for language in [Language::En, Language::ZhHans, Language::Ja] {
+    for (language, state) in [
+        (Language::En, RecordingState::Paused),
+        (Language::ZhHans, RecordingState::Running),
+        (Language::Ja, RecordingState::Paused),
+    ] {
         check.node.set_language(language);
         pause(300).await;
         let name = format!("menu-{}", language.tag());
         let menu = system::menu_while(check, &name, async |check: &Check| {
-            check.node.change_status(|status| status.node.onboarding_required = false);
-            check.node.set_language(Language::En);
+            check.node.change_status(|status| status.node.recording.get_or_insert_default().state = state.into());
             pause(300).await;
         });
         let stayed = menu.await;
         check.expect("an open menu survives a change", stayed, language.tag());
     }
+    check.node.set_language(Language::En);
     pause(800).await;
+    #[cfg(target_os = "macos")]
+    menu_bar(check).await;
+}
+
+/// 每一种状态的图标与菜单里的每一行；点一项要走到它该做的事。锁着屏也能检查。
+#[cfg(target_os = "macos")]
+async fn menu_bar(check: &mut Check) {
+    use pb::{IssueAction, IssueKind};
+    const REST: &str = "— / Open Amai / Ask Amai (⌃⌥T) / — / Settings… ⌘, / — / Quit Amai ⌘Q";
+    const GRANT: &str = "Open Screen Recording Settings…";
+
+    let shows = async |check: &mut Check, name: &str, description: &str, is_template: bool, rows: &str| {
+        let icon = Some((is_template, format!("Amai Test shell {description}")));
+        let has_changed =
+            check.within(super::LIMIT, async || (check.on_main(system::icon).await == icon).then_some(()));
+        let has_changed = has_changed.await.is_some();
+        let menu = system::menu_rows(check).await.map(|rows| rows.join(" / "));
+        let is_right = has_changed && menu.as_deref() == Some(rows);
+        check.expect(&format!("the menu bar while {name}"), is_right, (has_changed, menu));
+        let picture = format!("tray-{}", name.replace(' ', "-"));
+        check.on_main(move |app| system::draw_status_item(app, picture)).await;
+    };
+
+    let paused = format!("(Amai is paused) / — / Resume Recording / {REST}");
+    shows(check, "paused", "is paused", true, &paused).await;
+    let windows = [("Open Amai", Page::Main), ("Settings…", Page::Settings), ("Ask Amai (⌃⌥T)", Page::Assistant)];
+    for (title, page) in windows {
+        let chosen = system::choose(check, title).await;
+        let shown = check.shown(page).await.is_some();
+        check.expect("an entry of the menu opens its window", chosen && shown, (title, chosen, shown));
+        check.close(page).await;
+    }
+    let chosen = system::choose(check, "Resume Recording").await;
+    let recording = format!("(Amai is recording) / — / Pause Recording / {REST}");
+    shows(check, "recording", "is recording", true, &recording).await;
+    let is_asked = check.has_event(0, "set recording: true");
+    check.expect("recording is resumed from the menu", chosen && is_asked, (chosen, is_asked));
+
+    check.node.change_status(|status| {
+        status.node.recording.get_or_insert_default().state = RecordingState::PermissionMissing.into();
+        status.node.issues.push(pb::Issue {
+            kind: IssueKind::ScreenRecordingPermission.into(),
+            actions: vec![IssueAction::GrantScreenRecording.into(), IssueAction::Relaunch.into()],
+            ..Default::default()
+        });
+    });
+    let needs_permission = format!(
+        "(Amai is waiting for screen recording permission) / — / \
+         (⚠︎ Screen recording permission is required to record. After allowing it in) / \
+         (\u{2003} System Settings, restart Amai for it to take effect) / {GRANT} / Restart Amai / — / \
+         Pause Recording / {REST}"
+    );
+    let waiting = "is waiting for screen recording permission";
+    shows(check, "permission missing", waiting, true, &needs_permission).await;
+    let chosen = system::choose(check, GRANT).await;
+    let asked = check.until(|check| check.has_event(0, "request permission")).await;
+    check.expect("what to do about a problem is one click away", chosen && asked, (chosen, asked));
+
+    check.node.change_status(|status| {
+        status.node.issues.clear();
+        status.node.onboarding_required = true;
+    });
+    let onboarding = "(Amai hasn't started recording) / — / Continue Setup… / — / Quit Amai ⌘Q";
+    shows(check, "onboarding", waiting, true, onboarding).await;
+    check.close(Page::Onboarding).await;
+    let chosen = system::choose(check, "Continue Setup…").await;
+    let shown = check.shown(Page::Onboarding).await.is_some();
+    check.expect("setup is continued from the menu", chosen && shown, (chosen, shown));
+    check.node.change_status(|status| {
+        status.node.recording.get_or_insert_default().state = RecordingState::Paused.into();
+        status.node.onboarding_required = false;
+    });
+    check.close(Page::Onboarding).await;
+    shows(check, "paused again", "is paused", true, &paused).await;
+
+    // 演示查不到新版本，直接给出。
+    let update = UpdateState { available: Some("0.6.0".into()), ..Default::default() };
+    let content = {
+        let status = check.node.status().borrow().clone();
+        let input = Input { status: &status, update: &update, hot_key: Some("⌃⌥T"), now: Timestamp::now() };
+        check.parts().tray.changed(&input, Strings::of(Language::En))
+    };
+    let show = |app: &AppHandle| {
+        let parts = app.state::<Parts>();
+        content.is_some_and(|content| parts.tray.show(app, &parts.commands, content).is_ok())
+    };
+    check.on_main(show).await;
+    let update = format!("Update to v0.6.0 / — / {paused}");
+    shows(check, "an update is available", "is paused", false, &update).await;
 }
 
 /// 升级与卸载时安装程序请应用退出，那时菜单可能还开着。
