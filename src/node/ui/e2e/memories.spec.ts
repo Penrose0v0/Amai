@@ -1,6 +1,6 @@
 /** 记忆页里要有真的排版、滚动与键盘才看得出来的部分；其余在 src/windows/main/memories/ 的组件测试里。人物见 people.spec.ts。 */
 import type { Locator, Page } from '@playwright/test'
-import { expect, expectNoHorizontalOverflow, test } from './app'
+import { expect, expectNoHorizontalOverflow, painted, test } from './app'
 
 const list = (page: Page) => page.getByRole('main', { name: '记忆' })
 const rows = (page: Page) => list(page).locator('[data-memory-id]')
@@ -13,8 +13,6 @@ const scrollTop = (page: Page) => board(page).evaluate((element) => element.scro
 const y = async (target: Locator) => (await target.boundingBox())!.y
 /** 卡片排成了几栏。 */
 const columns = (page: Page) => rows(page).evaluateAll((elements) => new Set(elements.map((element) => element.getBoundingClientRect().x)).size)
-/** 打开、关上详情之后，下一帧才按新的宽度排好。 */
-const settled = (page: Page) => page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
 
 async function showCategory(page: Page, name: string) {
   await page.getByRole('radio', { name: '记忆', exact: true }).click()
@@ -59,7 +57,7 @@ test('the arrow keys walk over all the cards, with the selection and the focus i
     await page.keyboard.press('ArrowDown')
     await expect(rows(page).nth(index)).toHaveAttribute('aria-pressed', 'true')
     await expect(rows(page).nth(index)).toBeFocused()
-    await settled(page)
+    await painted(page)
     await expectInView(page, selected(page))
   }
   await page.keyboard.press('ArrowUp')
@@ -78,7 +76,7 @@ test('another page and back finds the memories as they were; another category st
   await board(page).evaluate((element) => element.scrollTo(0, 700))
   await rows(page).nth(20).click()
   await expect(inspector(page)).toBeVisible()
-  await settled(page)
+  await painted(page)
   // 选中之后又往下看了一段。
   await board(page).evaluate((element) => element.scrollBy(0, 300))
   const before = await scrollTop(page)
@@ -163,7 +161,7 @@ test('a memory is written, changed and deleted with the keyboard alone', async (
     await expect(page.getByRole('menuitem', { name: '删除…' })).toBeFocused()
     await page.keyboard.press('Enter')
     await expect(prompt.getByRole('button', { name: '取消' })).toBeFocused()
-    await settled(page)
+    await painted(page)
   }
   await more.focus()
   await askToDelete()

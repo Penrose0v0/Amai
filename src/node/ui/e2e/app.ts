@@ -36,8 +36,12 @@ export const test = base.extend<Fixtures>({
 
 export { expect }
 
+/** 等画出下一帧。按宽度排版的内容在画之前才照新的宽度排好，机器慢的时候测试会抢在它前面。 */
+export const painted = (page: Page) => page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+
 /** 窗口里没有哪一处撑出横向滚动，也没有内容跑到窗口外面。 */
 export async function expectNoHorizontalOverflow(page: Page) {
+  await painted(page)
   const overflowing = await page.evaluate(() => {
     const visible = (element: Element) => element.checkVisibility({ visibilityProperty: true })
     return [...document.querySelectorAll('body, body *')]
