@@ -12,6 +12,7 @@ use zune_jpeg::zune_core::colorspace::ColorSpace;
 use zune_jpeg::zune_core::options::DecoderOptions;
 
 use super::{BackgroundFrame, LiveContext, LiveSources, TargetApp};
+use crate::blocking::BlockingLane;
 use crate::capture::{AxCapture, AxUnavailable, OcrLine, OcrResult};
 use crate::clock::{Clock, ManualClock};
 use crate::geometry::Rect;
@@ -19,7 +20,7 @@ use crate::image::PixelImage;
 use crate::perception::fingerprint::ScreenFingerprint;
 use crate::perception::privacy::{ExcludedApps, ExclusionRules};
 use crate::perception::windows::fixtures::{Color, MAIN, RED, SECRET, canvas, window};
-use crate::perception::windows::{PixelRect, PixelView, WindowPrivacyRule};
+use crate::perception::windows::{PixelRect, PixelView, PrivateWindows, WindowPrivacyRule};
 use crate::platform::{
     AccessibilityReader, AxReadLimits, AxTarget, CapturedFrame, FocusReading, FrontmostApp, FrontmostAppSource,
     Permission, PermissionSource, PermissionStatus, RawWindow, RecognizeError, ScreenCapture, ScreenCaptureError,
@@ -392,7 +393,9 @@ impl Harness {
             clock: clock.clone(),
         };
         let target = Arc::new(TargetApp::follow(&*frontmost, OWN_PID));
-        let live = Arc::new(LiveContext::new(sources, target, rules));
+        let private_windows =
+            Arc::new(PrivateWindows::new(accessibility.clone(), Arc::new(BlockingLane::new("private windows"))));
+        let live = Arc::new(LiveContext::new(sources, target, private_windows, rules));
         live.set_background_active(true);
         Self { live, frontmost, screen, windows, recognizer, selection, accessibility, status, clock }
     }
