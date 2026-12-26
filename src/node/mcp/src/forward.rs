@@ -38,15 +38,15 @@ pub enum CannotForward {
          an MCP client named \"{client}\"",
         file.display()
     )]
-    NoToken { client: String, file: PathBuf },
+    TokenNotSaved { client: String, file: PathBuf },
     #[error(
         "there is no token for \"{client}\" ({file}). Issue one with: amai-hub mcp-token issue --client {client} \
          --out \"{file}\"",
         file = file.display()
     )]
-    NoTokenFromHub { client: String, file: PathBuf },
+    TokenNotIssued { client: String, file: PathBuf },
     #[error("the amai-hub program was not found (set AMAI_HUB_BIN or pass --hub-binary)")]
-    NoHub,
+    HubNotFound,
 }
 
 impl Inputs<'_> {
@@ -75,8 +75,8 @@ impl Inputs<'_> {
             return Ok(file);
         }
         Err(match self.location {
-            HubLocation::External { .. } => CannotForward::NoTokenFromHub { client, file },
-            HubLocation::Managed(_) | HubLocation::Remote(_) => CannotForward::NoToken { client, file },
+            HubLocation::External { .. } => CannotForward::TokenNotIssued { client, file },
+            HubLocation::Managed(_) | HubLocation::Remote(_) => CannotForward::TokenNotSaved { client, file },
         })
     }
 
@@ -89,7 +89,7 @@ impl Inputs<'_> {
             let path = (self.environment)("PATH").unwrap_or_default();
             candidates.extend(env::split_paths(&path).map(|directory| directory.join(name)));
         }
-        candidates.into_iter().find(|program| program.is_file()).ok_or(CannotForward::NoHub)
+        candidates.into_iter().find(|program| program.is_file()).ok_or(CannotForward::HubNotFound)
     }
 }
 
@@ -302,7 +302,7 @@ mod tests {
         let token = mcp_tokens::file(&official.hub_data(), "claude");
         device.add(token.strip_prefix(device.root.path()).unwrap().to_str().unwrap());
         let refused = device.plan(&["--client", "claude"]).unwrap_err();
-        assert!(matches!(refused, CannotForward::NoToken { .. }));
+        assert!(matches!(refused, CannotForward::TokenNotSaved { .. }));
         assert!(refused.to_string().contains("add access for an MCP client named \"claude\""), "{refused}");
     }
 
@@ -327,7 +327,7 @@ mod tests {
         let paths = device.paths();
         let local = mcp_tokens::file(&paths.hub_data(), "claude");
         device.add(local.strip_prefix(device.root.path()).unwrap().to_str().unwrap());
-        assert!(matches!(device.plan(&["--client", "claude"]), Err(CannotForward::NoToken { .. })));
+        assert!(matches!(device.plan(&["--client", "claude"]), Err(CannotForward::TokenNotSaved { .. })));
 
         let token = mcp_tokens::file(&hub.directory(&paths), "claude");
         device.add(token.strip_prefix(device.root.path()).unwrap().to_str().unwrap());
@@ -364,14 +364,14 @@ mod tests {
             let arguments = ["--token-file", &text(&own_token), option, &text(&other)];
             assert_eq!(device.plan(&arguments), Ok(expected(other.clone(), &own_token)));
         }
-        assert_eq!(device.plan(&["--client", "claude"]), Err(CannotForward::NoHub));
+        assert_eq!(device.plan(&["--client", "claude"]), Err(CannotForward::HubNotFound));
         device.set("AMAI_HOST_BIN", &other);
         assert_eq!(device.plan(&["--client", "claude"]), Ok(expected(other.clone(), &token)));
 
         // 没有装在一起的程序时才找 PATH。
         device.environment.remove("AMAI_HOST_BIN");
         std::fs::remove_file(&bundled).unwrap();
-        assert_eq!(device.plan(&["--client", "claude"]), Err(CannotForward::NoHub));
+        assert_eq!(device.plan(&["--client", "claude"]), Err(CannotForward::HubNotFound));
         device.set("PATH", device.path("other"));
         assert_eq!(device.plan(&["--client", "claude"]), Ok(expected(other, &token)));
 
@@ -388,7 +388,7 @@ mod tests {
         device.set("PATH", device.path("other"));
         assert!(device.plan(&["--client", "claude"]).is_ok());
         std::fs::remove_file(device.path("app/amai-hub")).unwrap();
-        assert_eq!(device.plan(&["--client", "claude"]), Err(CannotForward::NoHub));
+        assert_eq!(device.plan(&["--client", "claude"]), Err(CannotForward::HubNotFound));
     }
 
     #[test]

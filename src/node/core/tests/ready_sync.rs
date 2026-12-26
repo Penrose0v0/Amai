@@ -14,7 +14,7 @@ use amai_node_core::hub::ready_sync::network_access::NetworkAccess;
 use amai_node_core::hub::ready_sync::secrets_import::SecretsImport;
 use amai_node_core::hub::ready_sync::{ReadySync, assistant_grants};
 use amai_node_core::hub::settings_mirror::SettingsMirror;
-use amai_node_core::hub::testing::{HUB_BINARY, IsolatedHub, MemorySecrets};
+use amai_node_core::hub::testing::{HUB_BINARY, IsolatedHub, MemorySecrets, free_port};
 use amai_node_core::platform::SecretStore;
 use amai_node_core::preferences::{ImagePolicy, MemoryPreferences, Preference, PreferenceStore, keys};
 
@@ -103,7 +103,7 @@ async fn a_hub_that_becomes_ready_is_brought_up_to_date() {
     let data = hub.data_directory();
     let journal = data.join("host-adoption.json");
     std::fs::write(&journal, r#"{"state":"committed","committed_at":"T"}"#).unwrap();
-    let port = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+    let port = free_port().unwrap();
     let node = Node::new(hub.local(), &data, port);
     // 从旧版本接管过来的授权：没有令牌。
     grant(&node.client, AGENT).await;
