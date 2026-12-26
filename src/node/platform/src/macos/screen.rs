@@ -68,22 +68,28 @@ async fn capture_displays(request: ScreenCaptureRequest) -> Result<ScreenCapture
         Ok(CapturedFrame { display_id, image })
     }))
     .await;
+    Ok(ScreenCapture { frames: usable_frames(results)?, focus_display_id: started.focus_display_id })
+}
 
+/// 有的显示器截不到时用其余的画面，全部失败才报错。
+fn usable_frames(
+    results: Vec<Result<CapturedFrame, ScreenCaptureError>>,
+) -> Result<Vec<CapturedFrame>, ScreenCaptureError> {
     let mut frames = Vec::new();
-    let mut errors = Vec::new();
+    let mut failure = None;
     for result in results {
         match result {
             Ok(frame) => frames.push(frame),
-            Err(error) => errors.push(error),
+            // 权限问题要让用户知道，优先于其他原因。
+            Err(ScreenCaptureError::PermissionDenied) => failure = Some(ScreenCaptureError::PermissionDenied),
+            Err(error) => failure = failure.or(Some(error)),
         }
     }
     if frames.is_empty() {
-        // 权限问题要让用户知道，优先于其他原因。
-        let denied = errors.iter().position(|error| *error == ScreenCaptureError::PermissionDenied);
-        return Err(errors.into_iter().nth(denied.unwrap_or(0)).unwrap_or(ScreenCaptureError::NoDisplay));
+        return Err(failure.unwrap_or(ScreenCaptureError::NoDisplay));
     }
     frames.sort_by_key(|frame| frame.display_id);
-    Ok(ScreenCapture { frames, focus_display_id: started.focus_display_id })
+    Ok(frames)
 }
 
 async fn capture_window(window_id: u32, max_height: u32) -> Result<Option<PixelImage>, ScreenCaptureError> {
@@ -201,6 +207,8 @@ fn start_screenshot(filter: &SCContentFilter, width: usize, height: usize) -> on
         config.setWidth(width);
         config.setHeight(height);
         config.setScalesToFit(true);
+        // 单窗口截图缺省带阴影，窗口会为它缩小一圈。整屏截图不受这一项影响。
+        config.setIgnoreShadowsSingleWindow(true);
         config.setShowsCursor(false);
         config.setCapturesAudio(false);
         config.setPixelFormat(kCVPixelFormatType_32BGRA);
@@ -379,6 +387,20 @@ mod tests {
             ScreenCaptureError::Failed("com.example.other#-3801".into())
         );
         assert_eq!(capture_error(None), ScreenCaptureError::Failed("no image".into()));
+    }
+
+    #[test]
+    fn one_failed_display_does_not_lose_the_others() {
+        let frame = |display_id| Ok(CapturedFrame { display_id, image: PixelImage::filled(2, 2, [0, 0, 0]) });
+        let failed = |reason: &str| Err(ScreenCaptureError::Failed(reason.into()));
+        let frames = usable_frames(vec![frame(5), failed("timeout"), frame(2)]).expect("two displays");
+        assert_eq!(frames.iter().map(|frame| frame.display_id).collect::<Vec<_>>(), [2, 5]);
+
+        let error = |results| usable_frames(results).expect_err("no frames");
+        assert_eq!(error(vec![failed("a"), failed("b")]), ScreenCaptureError::Failed("a".into()));
+        let denied = || Err(ScreenCaptureError::PermissionDenied);
+        assert_eq!(error(vec![failed("a"), denied(), failed("b")]), ScreenCaptureError::PermissionDenied);
+        assert_eq!(error(Vec::new()), ScreenCaptureError::NoDisplay);
     }
 
     #[test]

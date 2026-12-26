@@ -26,7 +26,7 @@ use objc2_core_graphics::CGDisplayPixelsWide;
 
 /// 不缩小。
 const FULL: u32 = 100_000;
-const PAGE: &str = "Amai synthetic page,120,120,760,560,page";
+const PAGE: &str = "Amai synthetic page,120,120,760,560,page,shadow";
 
 macro_rules! needs_screen {
     () => {
