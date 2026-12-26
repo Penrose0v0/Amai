@@ -14,14 +14,17 @@ use tempfile::TempDir;
 use super::fixtures::{Desk, Painted, editor, vault};
 use super::shot::Prepared;
 use super::*;
-use crate::capture::{OcrLine, OcrResult, TriggerKind};
+use crate::capture::{AxNode, AxSnapshot, OcrLine, OcrResult, TriggerKind};
 use crate::clock::ManualClock;
 use crate::geometry::{DisplayGeometry, Rect, UnitRect};
 use crate::perception::extraction::fixtures::{FakeRecognizer, RecordingSink};
 use crate::perception::privacy::ExcludedApps;
 use crate::perception::spool::SpoolSettings;
 use crate::perception::windows::fixtures::VAULT;
-use crate::perception::windows::{PixelRect, PixelView, WindowResults, crop_window, downscaled};
+use crate::perception::windows::{
+    AxChanges, AxReadBudget, ChangeLimits, PixelRect, PixelView, WindowObservation, WindowResults, crop_window,
+    downscaled,
+};
 use crate::platform::{
     CapturedFrame, FrameCodec, FrameCodecError, ScreenCapture, ScreenCaptureRequest, SegmentSettings, SegmentWriter,
 };
@@ -144,20 +147,44 @@ fn each_step() {
         });
     }
 
-    // 画面没变的窗口沿用上一次的文字：每个窗口每一批复制一份。
-    let bounds = Some(UnitRect::new(0.1, 0.1, 0.5, 0.02));
-    let line =
-        |index| OcrLine {
-            text: format!("line {index}: 会议纪要，确认采样间隔 2 秒"), confidence: Some(0.5), bounds
-        };
-    let mut results = WindowResults::new(crate::perception::windows::ChangeLimits::default());
+    // 画面没变的窗口沿用上一次的文字与控件树：每个窗口每一批复制一份。
     let still = ScreenFingerprint::of(&small);
+    let text = |index: u32| format!("line {index}: 会议纪要，确认采样间隔 2 秒");
+    let bounds = Some(UnitRect::new(0.1, 0.1, 0.5, 0.02));
+    let lines = (0..100).map(|index| OcrLine { text: text(index), confidence: Some(0.5), bounds }).collect();
+    let recognized = OcrResult { lines };
+    let node = |index| AxNode {
+        platform_role: "AXStaticText".into(),
+        editable: None,
+        title: None,
+        value: Some(text(index)),
+        description: None,
+        frame: Some(Rect::new(0.0, 0.0, 100.0, 20.0)),
+        depth: 8,
+        child_count: 0,
+        is_focused: false,
+    };
+    let tree = AxSnapshot { nodes: (0..400).map(node).collect(), ..Default::default() };
+    let (mut texts, mut trees) = (WindowResults::new(ChangeLimits::default()), AxChanges::new(ChangeLimits::default()));
+    let observation = |window_id| WindowObservation {
+        window_id,
+        fingerprint: &still,
+        title: Some("Untitled"),
+        frame: DISPLAY.bounds,
+        is_focused: false,
+        event_in_window: false,
+    };
     for window in 0..12 {
-        results.plan(window, &still, 0);
-        results.record(window, OcrResult { lines: (0..100).map(line).collect() }, still.clone(), 0);
+        texts.plan(window, &still, 0);
+        texts.record(window, recognized.clone(), still.clone(), 0);
+        trees.plan(&observation(window), AxReadBudget::Allowed, 0);
+        trees.record(window, Ok(tree.clone()), still.clone(), 0);
     }
-    time("reuse 12 windows with 100 lines each", || {
-        (0..12).map(|window| results.plan(window, &still, 0)).collect::<Vec<_>>()
+    time("reuse the text of 12 windows, 100 lines each", || {
+        (0..12).map(|window| texts.plan(window, &still, 0)).collect::<Vec<_>>()
+    });
+    time("reuse the control trees of 12 windows, 400 controls each", || {
+        (0..12).map(|window| trees.plan(&observation(window), AxReadBudget::Allowed, 0)).collect::<Vec<_>>()
     });
 }
 

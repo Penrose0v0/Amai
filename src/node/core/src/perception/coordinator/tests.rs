@@ -220,6 +220,8 @@ impl Rig {
         let rig = Self::with(setup).await;
         rig.coordinator.start().await;
         assert_eq!(rig.sink.next().await.skip_reason, None);
+        // 批次交出时，那次采集可能还没有收尾。时钟走动，说明都做完了。
+        pass(0.001).await;
         rig
     }
 
