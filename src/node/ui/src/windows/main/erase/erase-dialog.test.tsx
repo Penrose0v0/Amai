@@ -1,7 +1,7 @@
+import { Code, ConnectError } from '@connectrpc/connect'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, expect, test, vi } from 'vitest'
 import { ObservationService } from '@/gen/amai/v1/observation_pb'
-import { failing } from '@/test/failures'
 import { renderWithMock } from '@/test/render'
 import type { EraseRequest } from '../frame'
 import { MainWindow } from '../main-window'
@@ -90,15 +90,15 @@ test('everything derived from the records is named before it goes', async () => 
 })
 
 test('nothing can be erased before it is known what would go', async () => {
-  const { user } = await openRange(at('04T12:00:00'), at('04T13:00:00'))
+  const { user, world } = await openRange(at('04T12:00:00'), at('04T13:00:00'))
   await waitFor(() => expect(proceed()).toBeEnabled())
 
-  const recover = failing(ObservationService.method.previewErase)
+  world.fail(ObservationService.method.previewErase, new ConnectError('', Code.Internal))
   fireEvent.change(dialog().getByLabelText('开始'), { target: { value: '2026-12-04T11:00:00' } })
   expect(await dialog().findByRole('alert')).toHaveTextContent('无法统计这段时间内的屏幕记录')
   expect(proceed()).toBeDisabled()
 
-  recover()
+  world.recover(ObservationService.method.previewErase)
   await user.click(dialog().getByRole('button', { name: '重试' }))
   await waitFor(() => expect(proceed()).toBeEnabled())
 })
@@ -125,14 +125,14 @@ test('a failed erase is reported and can be tried again', async () => {
   const { user, world, close } = await openRange(at('04T00:00:00'), at('04T23:00:00'))
   const before = world.store.observations.size
   await waitFor(() => expect(proceed()).toBeEnabled())
-  const recover = failing(ObservationService.method.eraseRange)
+  world.fail(ObservationService.method.eraseRange, new ConnectError('', Code.Internal))
   await user.click(proceed())
   await user.click(confirmation().getByRole('button', { name: '永久删除' }))
   expect(await dialog().findByRole('alert')).toHaveTextContent('没有删除：出错了，请重试。')
   expect(world.store.observations.size).toBe(before)
   expect(close).not.toHaveBeenCalled()
 
-  recover()
+  world.recover(ObservationService.method.eraseRange)
   await waitFor(() => expect(proceed()).toBeEnabled())
   await user.click(proceed())
   await user.click(confirmation().getByRole('button', { name: '永久删除' }))
