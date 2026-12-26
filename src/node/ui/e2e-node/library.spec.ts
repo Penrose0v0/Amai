@@ -1,7 +1,7 @@
 /** 用户自己写下、修改、删除与导出的内容：都在 Hub 的数据库里，重新启动之后还是那样。 */
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import { button, expect, inspector, showPage, test } from './node'
 
 const list = (page: Page) => page.getByRole('main', { name: '记忆' })
@@ -95,6 +95,69 @@ test('a memory is confirmed, classified and retired', async ({ node }) => {
   await expect(inspector(page).getByText('受你的保护（你写的、你改过、你确认过）')).toBeVisible()
   await expect(inspector(page).getByRole('button', { name: /^隐私等级: L3/ })).toBeVisible()
   await expect(button(inspector(page), '确认')).toBeDisabled()
+})
+
+test('people are described, linked, merged, separated and deleted', async ({ node }) => {
+  let page = await node.open('index.html')
+  const profile = (name: string) => person(page, name)
+  const create = async (name: string, relationship: string) => {
+    await button(page, '新建').click()
+    await page.getByRole('menuitem', { name: '新建人物' }).click()
+    await dialog(page).getByRole('textbox', { name: '名称' }).fill(name)
+    await dialog(page).getByRole('textbox', { name: '关系' }).fill(relationship)
+    await button(dialog(page), '保存').click()
+    await expect(profile(name)).toBeVisible()
+    await button(page, '回到人物列表').click()
+  }
+  const choose = async (scope: Locator, menu: string, item: string) => {
+    await button(scope, menu).click()
+    await page.getByRole('menuitem', { name: item }).click()
+  }
+  await showCategory(page, '社交')
+  await create('周 然', '朋友')
+  await create('Zhou Ran', '同事')
+
+  await showCategory(page, '目标')
+  await write(page, '和周然一起跑一次半程马拉松')
+  await choose(inspector(page), '添加人物', '周 然（朋友）')
+  await inspector(page).getByRole('button', { name: /^周 然/ }).click()
+  await expect(profile('周 然').getByRole('button', { name: '和周然一起跑一次半程马拉松' })).toBeVisible()
+
+  await button(profile('周 然'), '编辑').click()
+  await button(dialog(page), '添加别名').click()
+  await dialog(page).getByRole('textbox', { name: '别名' }).fill('小周')
+  await dialog(page).getByRole('textbox', { name: '所在地' }).fill('横滨')
+  await button(dialog(page), '保存').click()
+  await expect(profile('周 然').getByText('横滨')).toBeVisible()
+
+  await choose(profile('周 然'), '更多操作', '合并其他人物…')
+  await dialog(page).getByRole('button', { name: /^Zhou Ran/ }).click()
+  await button(dialog(page), '合并').click()
+  await expect(profile('周 然').getByText('又名 小周、Zhou Ran')).toBeVisible()
+
+  await node.quit()
+  await node.start()
+  page = await node.open('index.html')
+  await showCategory(page, '社交')
+  await expect(page.getByText('1 位', { exact: true })).toBeVisible()
+  await list(page).getByRole('button', { name: /^周 然/ }).click()
+  const memoryRow = profile('周 然').getByRole('button', { name: '和周然一起跑一次半程马拉松' })
+  await expect(memoryRow).toBeVisible()
+  await expect(profile('周 然').getByText('横滨')).toBeVisible()
+
+  await button(profile('周 然'), '撤销合并…').click()
+  await button(page.getByRole('alertdialog'), '撤销合并').click()
+  await expect(profile('周 然').getByText('又名 小周', { exact: true })).toBeVisible()
+  await memoryRow.click({ button: 'right' })
+  await page.getByRole('menuitem', { name: '解除关联…' }).click()
+  await button(page.getByRole('alertdialog'), '解除关联').click()
+  await expect(profile('周 然').getByText(/^还没有关联的记忆。/)).toBeVisible()
+  await choose(profile('周 然'), '更多操作', '删除…')
+  await button(page.getByRole('alertdialog'), '删除').click()
+  await expect(page.getByText('1 位', { exact: true })).toBeVisible()
+  await expect(list(page).getByRole('button', { name: /^Zhou Ran.*同事/ })).toBeVisible()
+  await showCategory(page, '目标')
+  await expect(memory(page, '和周然一起跑一次半程马拉松')).toBeVisible()
 })
 
 // 活动由记忆生成写下，这里没有模型：先写好一条，再像用户那样修改。
