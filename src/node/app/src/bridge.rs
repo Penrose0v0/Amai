@@ -41,14 +41,12 @@ pub enum Page {
     Main,
     Settings,
     Onboarding,
-    Join,
     Pairing,
     Assistant,
 }
 
 impl Page {
-    pub const ALL: [Self; 6] =
-        [Self::Main, Self::Settings, Self::Onboarding, Self::Join, Self::Pairing, Self::Assistant];
+    pub const ALL: [Self; 5] = [Self::Main, Self::Settings, Self::Onboarding, Self::Pairing, Self::Assistant];
 
     /// 窗口的标识，也是 `capabilities/pages.json` 里的名字。
     pub const fn label(self) -> &'static str {
@@ -56,7 +54,6 @@ impl Page {
             Self::Main => "main",
             Self::Settings => "settings",
             Self::Onboarding => "onboarding",
-            Self::Join => "join",
             Self::Pairing => "pairing",
             Self::Assistant => "assistant",
         }
@@ -74,7 +71,7 @@ impl Page {
         };
         let reads = ["Get", "List", "Search", "Watch", "Describe"].iter().any(|prefix| method.starts_with(prefix));
         match self {
-            Self::Main | Self::Settings | Self::Onboarding | Self::Join => true,
+            Self::Main | Self::Settings | Self::Onboarding => true,
             Self::Assistant => {
                 reads
                     || matches!(service, "amai.node.v1.AssistantService" | "amai.v1.AssistantService")

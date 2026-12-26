@@ -1,21 +1,20 @@
 import { Code, ConnectError } from '@connectrpc/connect'
 import { act, screen, waitFor, within } from '@testing-library/react'
 import type { UserEvent } from '@testing-library/user-event'
-import { useState } from 'react'
-import { beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest'
+import { useEffect, useState } from 'react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { DeviceService } from '@/gen/amai/node/v1/devices_pb'
 import { NodeService } from '@/gen/amai/node/v1/node_pb'
 import { PAIRING_CODE } from '@/mock/services/hub'
 import { renderWithMock } from '@/test/render'
 import { fill } from '@/windows/settings/shared/testing'
 import { JoinHubDialog } from './join-dialog'
-import { JoinWindow } from './join-window'
 
-/** 代替真的关闭：jsdom 会拆掉整个窗口。 */
-let closeWindow: MockInstance<typeof window.close>
-beforeEach(() => {
-  closeWindow = vi.spyOn(window, 'close').mockImplementation(() => undefined)
-})
+const close = vi.fn()
+beforeEach(() => close.mockClear())
+
+/** 一直开着的对话框：要求关闭时只记下来，还能看到之后的样子。 */
+const Joining = () => <JoinHubDialog open onOpenChange={close} />
 
 const button = (name: string) => screen.getByRole('button', { name })
 const codeField = () => screen.findByRole('textbox', { name: '验证码' })
@@ -25,19 +24,20 @@ async function request(user: UserEvent, address: string) {
   await user.keyboard('{Enter}')
 }
 
+/** 窗口关掉再打开：页面从头开始，Node 里的过程还在。 */
 function Reopenable() {
   const [opening, setOpening] = useState(1)
-  return (
-    <>
-      <button onClick={() => setOpening(opening + 1)}>reopen</button>
-      <JoinWindow key={opening} />
-    </>
-  )
+  useEffect(() => {
+    const reopen = () => setOpening((count) => count + 1)
+    window.addEventListener('reopen', reopen)
+    return () => window.removeEventListener('reopen', reopen)
+  }, [])
+  return <Joining key={opening} />
 }
 
 describe('joining the hub on another device', () => {
   it('goes from the address over the code to the restart', async () => {
-    const { user, world } = await renderWithMock(<JoinWindow />)
+    const { user, world } = await renderWithMock(<Joining />)
     const address = await screen.findByRole('textbox', { name: '地址' })
     expect(address).toHaveFocus()
     expect(button('下一步')).toBeDisabled()
@@ -71,9 +71,9 @@ describe('joining the hub on another device', () => {
     expect(button('重新启动 Amai')).toHaveFocus()
     // 已经配对了，Esc 不能把它作废。
     await user.keyboard('{Escape}')
-    expect(closeWindow).not.toHaveBeenCalled()
+    expect(close).not.toHaveBeenCalled()
     await user.keyboard('{Enter}')
-    await waitFor(() => expect(closeWindow).toHaveBeenCalledOnce())
+    await waitFor(() => expect(close).toHaveBeenCalledOnce())
     expect(world.opened).toEqual(['relaunch'])
   })
 
@@ -85,7 +85,7 @@ describe('joining the hub on another device', () => {
     ['denied.local', '对方没有允许这台 Mac 连接。'],
     ['expired.local', '请求已过期，请重新开始。'],
   ])('says why %s could not be joined, and lets the address be corrected', async (address, reason) => {
-    const { user } = await renderWithMock(<JoinWindow />)
+    const { user } = await renderWithMock(<Joining />)
     await request(user, address)
     expect(await screen.findByRole('alert')).toHaveTextContent(reason)
     expect(screen.getByRole('textbox', { name: '地址' })).toHaveValue(address)
@@ -100,7 +100,7 @@ describe('joining the hub on another device', () => {
     ['keychain.local', '没能把这台 Mac 的密钥保存到钥匙串，没有完成配对。'],
     ['broken.local', '配对没有完成，请重新开始。'],
   ])('starts over when the pairing with %s fails after the code', async (address, reason) => {
-    const { user } = await renderWithMock(<JoinWindow />)
+    const { user } = await renderWithMock(<Joining />)
     await request(user, address)
     await user.type(await codeField(), `${PAIRING_CODE}{Enter}`)
     expect(await screen.findByRole('alert')).toHaveTextContent(reason)
@@ -108,7 +108,7 @@ describe('joining the hub on another device', () => {
   })
 
   it('starts over after too many wrong codes', async () => {
-    const { user } = await renderWithMock(<JoinWindow />)
+    const { user } = await renderWithMock(<Joining />)
     await request(user, '192.168.1.5')
     const code = await codeField()
     for (const left of ['2', '1']) {
@@ -122,7 +122,7 @@ describe('joining the hub on another device', () => {
   })
 
   it('keeps the code when only the network dropped while it was checked', async () => {
-    const { user } = await renderWithMock(<JoinWindow />)
+    const { user } = await renderWithMock(<Joining />)
     await request(user, 'flaky.local')
     const code = await codeField()
     await user.type(code, `${PAIRING_CODE}{Enter}`)
@@ -135,17 +135,17 @@ describe('joining the hub on another device', () => {
   it.each([
     ['the button', (user: UserEvent) => user.click(button('取消'))],
     ['Escape', (user: UserEvent) => user.keyboard('{Escape}')],
-  ])('is given up with %s, and only then closes its window', async (_, give) => {
-    const { user, world } = await renderWithMock(<JoinWindow />)
+  ])('is given up with %s', async (_, give) => {
+    const { user, world } = await renderWithMock(<Joining />)
     await request(user, '192.168.1.5')
     await screen.findByText('正在等待确认…')
     world.fail(DeviceService.method.cancelJoin, new ConnectError('', Code.Internal))
     await give(user)
     // 没有送到也关：请求会自己过期。
-    await waitFor(() => expect(closeWindow).toHaveBeenCalledOnce())
+    await waitFor(() => expect(close).toHaveBeenCalledOnce())
     world.recover(DeviceService.method.cancelJoin)
     await give(user)
-    await waitFor(() => expect(closeWindow).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(close).toHaveBeenCalledTimes(2))
     expect(screen.getByRole('textbox', { name: '地址' })).toHaveValue('192.168.1.5')
     // 放弃的那一次之后得到什么结果都不再显示。
     await new Promise((resolve) => setTimeout(resolve, 200))
@@ -153,27 +153,27 @@ describe('joining the hub on another device', () => {
   })
 
   it('cannot be given up while the code is checked', async () => {
-    const { user } = await renderWithMock(<JoinWindow />)
+    const { user } = await renderWithMock(<Joining />)
     await request(user, '192.168.1.5')
     await user.type(await codeField(), `${PAIRING_CODE}{Enter}`)
     await screen.findByText('正在核对…')
     expect(button('取消')).toBeDisabled()
     await user.keyboard('{Escape}')
     expect(await screen.findByText('已与「Demo Hub」配对')).toBeVisible()
-    expect(closeWindow).not.toHaveBeenCalled()
+    expect(close).not.toHaveBeenCalled()
   })
 
   it('is still at the same step when the window is opened again', async () => {
     const { user } = await renderWithMock(<Reopenable />)
     await request(user, '192.168.1.5')
     await user.type(await codeField(), 'K7QM')
-    await user.click(button('reopen'))
+    act(() => void window.dispatchEvent(new Event('reopen')))
     expect(await codeField()).toHaveValue('')
     expect(screen.getByText('输入「Demo Hub」上显示的验证码。')).toBeVisible()
   })
 
   it('says when the restart was not accepted', async () => {
-    const { user, world } = await renderWithMock(<JoinWindow />)
+    const { user, world } = await renderWithMock(<Joining />)
     await request(user, '192.168.1.5')
     await user.type(await codeField(), `${PAIRING_CODE}{Enter}`)
     const restart = await screen.findByRole('button', { name: '重新启动 Amai' })
@@ -242,7 +242,7 @@ describe('the join dialog', () => {
 })
 
 it('suggests the address of the hub it was connected to before', async () => {
-  const { user, world } = await renderWithMock(<JoinWindow />, { remote: '1' })
+  const { user, world } = await renderWithMock(<Joining />, { remote: '1' })
   const field = await screen.findByRole('textbox', { name: '地址' })
   expect(field).toHaveValue('192.0.2.10:7419')
   await user.clear(field)

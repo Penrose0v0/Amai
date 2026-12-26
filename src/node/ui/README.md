@@ -11,7 +11,7 @@ npm run typecheck && npm run lint && npm test      # 或在仓库根目录运行
 npm run build         # 发布用的页面，写到 dist/
 ```
 
-六个窗口各有一个入口：`index.html`（主窗口）、`settings.html`、`onboarding.html`、`assistant.html`、`pairing.html`、`join.html`。
+五个窗口各有一个入口：`index.html`（主窗口）、`settings.html`、`onboarding.html`、`assistant.html`、`pairing.html`。
 
 ### 三种数据来源
 

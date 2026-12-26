@@ -113,14 +113,6 @@
 
   "window_settings": { "zh-Hans": "Amai 设置", "en": "Amai Settings", "ja": "Amai の設定" },
   "window_onboarding": { "key": "欢迎使用 Amai" },
-  "window_join": {
-    "key": "连接到另一台 Mac 上的 Amai",
-    "windows": {
-      "zh-Hans": "连接到另一台设备上的 Amai",
-      "en": "Connect to Amai on Another Device",
-      "ja": "別のデバイスの Amai に接続"
-    }
-  },
 
   "update_confirm": { "key": "更新到 Amai v%@？" },
   "update_confirm_detail": {

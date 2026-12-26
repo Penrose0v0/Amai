@@ -1,14 +1,13 @@
 /**
- * 设置的「设备」页、加入另一台设备上的 Hub 的窗口、配对确认窗口里要有真的排版、焦点与键盘才看得出来的部分；其余在旁边的组件测试里。
+ * 设置的「设备」页、加入另一台设备上的 Hub 的对话框、配对确认窗口里要有真的排版、焦点与键盘才看得出来的部分；其余在旁边的组件测试里。
  *
- * 三个窗口的大小都是固定的，测试就用那个大小。
+ * 两个窗口的大小都是固定的，测试就用那个大小。
  */
 import type { Locator, Page, TestInfo } from '@playwright/test'
 import { HubPhase } from '../src/gen/amai/node/v1/node_pb'
 import { expect, expectNoHorizontalOverflow, test, type Parameters } from './app'
 
 const SETTINGS = { width: 620, height: 560 }
-const JOIN = { width: 440, height: 300 }
 const PAIRING = { width: 380, height: 270 }
 
 /** 每种语言、深浅色与平台都覆盖到，不逐一组合。 */
@@ -208,14 +207,18 @@ test.describe('with the keyboard alone', () => {
   })
 })
 
-test.describe('the join window', () => {
-  test.use({ viewport: JOIN })
+test.describe('the join dialog', () => {
+  test.use({ viewport: SETTINGS })
 
   for (const parameters of LOOKS) {
-    test(`fits its window: ${nameOf(parameters)}`, async ({ open }, info) => {
-      const page = await open('join.html', parameters)
-      const field = page.getByRole('textbox')
-      const buttons = page.locator('footer').getByRole('button')
+    test(`fits the settings window: ${nameOf(parameters)}`, async ({ open }, info) => {
+      const page = await open('settings.html', parameters)
+      await showDevices(page)
+      // 没有允许其他设备连接时，这一页的第一个按钮是「连接…」。
+      await panel(page).getByRole('button').first().click()
+      const join = dialog(page)
+      const field = join.getByRole('textbox')
+      const buttons = join.getByRole('button')
       const take = looker(page, info)
       const look = async (step: string) => {
         // 不管说明多长，按钮总在窗口里。

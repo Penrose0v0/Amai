@@ -274,7 +274,7 @@ impl Parts {
                     self.node.pairing_dismissed(&request_id);
                 }
             }
-            Page::Main | Page::Settings | Page::Onboarding | Page::Join => {}
+            Page::Main | Page::Settings | Page::Onboarding => {}
         }
     }
 

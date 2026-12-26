@@ -67,7 +67,6 @@
     "ago_days": "{0} 日前",
     "window_settings": "Amai の設定",
     "window_onboarding": "Amai へようこそ",
-    "window_join": "別の Mac の Amai に接続",
     "update_confirm": "Amai v{0} にアップデートしますか？",
     "update_confirm_detail": "Amai はいったん終了し、Homebrew で新しいバージョンをインストールしたあと自動で再び開きます。通常は 1 分以内に終わります。そのあいだ画面は記録されません。記憶と設定はそのまま残ります。",
     "update": "アップデート",
@@ -93,7 +92,6 @@
     "remote_unreachable": "「{0}」の Amai Hub に接続できません。画面の記録はこの PC に保存し、接続できたら自動的にアップロードします。",
     "remote_needs_pairing": "「{0}」の Amai Hub はこの PC を受け付けなくなりました。もう一度ペアリングしてください。",
     "remote_identity_changed": "このアドレスにあるのは、ペアリングしたときの Amai Hub ではありません。そのデバイスで Amai を再インストールした場合は、もう一度ペアリングしてください。",
-    "window_join": "別のデバイスの Amai に接続",
     "update_confirm_detail": "Amai はいったん終了し、新しいバージョンをインストールしたあと自動で再び開きます。通常は 1 分以内に終わります。そのあいだ画面は記録されません。記憶と設定はそのまま残ります。"
   }
 }

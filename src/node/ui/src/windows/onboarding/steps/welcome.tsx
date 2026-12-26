@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button'
 import type { HubConnection } from '@/gen/amai/node/v1/node_pb'
 import { t } from '@/lib/i18n'
 import { usePreferences } from '@/lib/preferences'
-import { JoinHubDialog } from '@/windows/join/join-dialog'
+import { JoinHubDialog } from '@/components/join/join-dialog'
 import { InterfaceLanguageRow, MemoryLanguageRow } from '@/windows/settings/shared/language-rows'
 import { StepPage } from '../step-page'
 
