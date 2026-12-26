@@ -1,10 +1,11 @@
-//! 发件箱与上传的日志里没有屏幕上的内容，也没有这台设备上的路径，不管出了什么错。
+//! 发件箱与上传的日志里没有屏幕上的内容，也没有这台设备上的路径，不管出了什么错；落盘的内容里没有认得出的密钥。
 //!
 //! 单独一个文件：数据库与文件的操作在阻塞线程上，要看到那里写的日志，得装上整个进程的订阅者。
 
 mod outbox_support;
 mod seal_fixtures;
 
+use std::path::Path;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::{fs, io};
@@ -131,6 +132,12 @@ fn private(n: u32) -> CapturedSurface {
     with_picture(surface, n)
 }
 
+/// 一个目录下全部文件的内容，连在一起。
+fn everything_below(directory: &Path) -> Vec<u8> {
+    let entries = fs::read_dir(directory).unwrap().map(|entry| entry.unwrap().path());
+    entries.flat_map(|path| if path.is_dir() { everything_below(&path) } else { fs::read(path).unwrap() }).collect()
+}
+
 #[tokio::test]
 async fn nothing_from_the_screen_and_no_path_reaches_the_log() {
     let log = Log::default();
@@ -174,6 +181,9 @@ async fn nothing_from_the_screen_and_no_path_reaches_the_log() {
     let waiting = CapturedSurface { text: TextExtraction::Deferred(deferral), image: None, ..private(13) };
     pipeline.submit(seal(batch_id(1, 13), time_of(13), vec![waiting])).await.unwrap();
     pipeline.flush().await.unwrap();
+    let on_disk = everything_below(root.path());
+    let is_on_disk = |text: &str| on_disk.windows(text.len()).any(|part| part == text.as_bytes());
+    assert!(is_on_disk("walrus") && !is_on_disk(SECRET));
     {
         let other = Connection::open(&database).unwrap();
         other.execute("UPDATE record SET body = x'00ff' WHERE seq = (SELECT MAX(seq) - 4 FROM record)", []).unwrap();
