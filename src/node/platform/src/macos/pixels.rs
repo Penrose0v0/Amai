@@ -134,3 +134,88 @@ unsafe extern "C-unwind" fn release_image(info: *mut c_void, _data: NonNull<c_vo
     // SAFETY: `info` 是 `cg_image` 里 `Box::into_raw` 的结果，系统只调用一次。
     drop(unsafe { Box::from_raw(info.cast::<PixelImage>()) });
 }
+
+#[cfg(test)]
+mod tests {
+    use objc2_core_video::{CVPixelBufferCreate, kCVPixelFormatType_420YpCbCr8BiPlanarFullRange};
+
+    use super::*;
+
+    const WIDTH: usize = 13;
+    const HEIGHT: usize = 5;
+
+    fn buffer(format: u32) -> CFRetained<CVPixelBuffer> {
+        let mut buffer = std::ptr::null_mut();
+        // SAFETY: `buffer` 可写；成功时交出一个加过引用的缓冲。
+        unsafe {
+            let status = CVPixelBufferCreate(None, WIDTH, HEIGHT, format, None, NonNull::from(&mut buffer));
+            assert_eq!(status, kCVReturnSuccess);
+            CFRetained::from_raw(NonNull::new(buffer).expect("a buffer"))
+        }
+    }
+
+    /// 每个像素都不同，行尾有 8 字节填充。
+    fn pattern() -> PixelImage {
+        let stride = WIDTH * 4 + 8;
+        let mut pixels = vec![0xEE; stride * HEIGHT];
+        for y in 0..HEIGHT {
+            for x in 0..WIDTH {
+                pixels[y * stride + x * 4..][..4].copy_from_slice(&[x as u8, y as u8, (x * y) as u8, 255]);
+            }
+        }
+        PixelImage::from_bgra(WIDTH as u32, HEIGHT as u32, stride, pixels).expect("valid pixels")
+    }
+
+    fn rows(image: &PixelImage) -> Vec<&[u8]> {
+        (0..image.height()).map(|y| image.row(y)).collect()
+    }
+
+    #[test]
+    fn a_system_buffer_is_used_in_place_and_given_back() {
+        let source = pattern();
+        let buffer = buffer(kCVPixelFormatType_32BGRA);
+        copy_into_buffer(&source, &buffer).expect("same size and format");
+        // 两边的行宽不同：整块复制会错位。
+        assert_ne!(CVPixelBufferGetBytesPerRow(&buffer), source.stride());
+
+        let holders = buffer.retain_count();
+        let image = image_from_buffer(buffer.clone()).expect("a BGRA buffer");
+        assert!(rows(&image) == rows(&source));
+        assert_eq!(image.bytes().as_ptr(), CVPixelBufferGetBaseAddress(&buffer).cast_const().cast());
+
+        // 改像素时先复制，不写系统的内存。
+        let mut changed = image.clone();
+        changed.make_mut()[0] = 200;
+        assert!(rows(&image) == rows(&source));
+
+        drop(image);
+        assert_eq!(buffer.retain_count(), holders);
+    }
+
+    #[test]
+    fn a_buffer_of_another_kind_is_refused() {
+        let planar = buffer(kCVPixelFormatType_420YpCbCr8BiPlanarFullRange);
+        assert!(copy_into_buffer(&pattern(), &planar).is_err());
+        assert!(image_from_buffer(planar).is_err());
+        let narrower = PixelImage::filled(WIDTH as u32 - 1, HEIGHT as u32, [0, 0, 0]);
+        assert!(copy_into_buffer(&narrower, &buffer(kCVPixelFormatType_32BGRA)).is_err());
+    }
+
+    #[test]
+    fn a_system_image_keeps_the_pixels_alive_and_then_releases_them() {
+        struct Pixels(Vec<u8>);
+        impl PixelStorage for Pixels {
+            fn bytes(&self) -> &[u8] {
+                &self.0
+            }
+        }
+        let pixels = Arc::new(Pixels(vec![7; 8 * 4 * 2]));
+        let released = Arc::downgrade(&pixels);
+        let image = PixelImage::from_platform(8, 2, 32, pixels).expect("valid pixels");
+        let shared = cg_image(&image).expect("an image");
+        drop(image);
+        assert_eq!(released.strong_count(), 1, "the system image still needs the pixels");
+        drop(shared);
+        assert_eq!(released.strong_count(), 0, "nothing else holds them");
+    }
+}

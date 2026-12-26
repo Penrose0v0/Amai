@@ -183,6 +183,7 @@ mod tests {
 
     #[test]
     fn optional_fields_have_defaults() {
+        // SAFETY: 系统的常量。
         let entry = entry(|entry| unsafe {
             entry.remove(kCGWindowName);
             entry.remove(kCGWindowOwnerName);
@@ -195,6 +196,7 @@ mod tests {
 
     #[test]
     fn an_entry_that_cannot_be_judged_is_rejected() {
+        // SAFETY: 系统的常量。
         let broken: [fn(&CFMutableDictionary<CFString, CFType>); 6] = unsafe {
             [
                 |entry| entry.remove(kCGWindowNumber),

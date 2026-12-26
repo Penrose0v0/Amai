@@ -3,7 +3,8 @@
 //! 第 N 帧放在第 N 秒：时间轴只当帧号用，真实时间由核心另记。相邻的画面大多相似，由编码器压缩，
 //! 磁盘占用约为逐张 JPEG 的三分之一。
 //!
-//! AVFoundation 的对象在状态不对时抛 Objective-C 异常，而异常会中止进程，所以每一步之前都先核对状态。
+//! AVFoundation 遇到用法错误（没有开始就读、没有就绪就追加、设置不支持）时抛 Objective-C 异常，而异常会中止进程，
+//! 所以这些条件都先核对，不成立时报错。
 
 use std::path::Path;
 use std::ptr::NonNull;
@@ -97,16 +98,12 @@ impl HevcSegmentWriter {
         // SAFETY: 系统声明过的文件类型。文件已经存在时后面的 `startWriting` 会失败，不会覆盖。
         let writer = unsafe { AVAssetWriter::assetWriterWithURL_fileType_error(&url, mp4()) }
             .map_err(|error| failure("create", Some(&error)))?;
-        let quality = output_settings(width, height, settings, true);
-        // SAFETY: 设置里的键与值的类型都符合系统的要求（下同）。
-        let video_settings = if unsafe { writer.canApplyOutputSettings_forMediaType(Some(&quality), video()) } {
-            quality
-        } else {
-            output_settings(width, height, settings, false)
-        };
-        if !unsafe { writer.canApplyOutputSettings_forMediaType(Some(&video_settings), video()) } {
-            return Err(failure("unsupported settings", None));
-        }
+        let video_settings = [true, false]
+            .into_iter()
+            .map(|uses_quality| output_settings(width, height, settings, uses_quality))
+            // SAFETY: 设置里的键与值的类型都符合系统的要求。
+            .find(|settings| unsafe { writer.canApplyOutputSettings_forMediaType(Some(settings), video()) })
+            .ok_or_else(|| failure("unsupported settings", None))?;
         // SAFETY: 设置刚核对过；输入只加给这一个写入器；全部属性都在开始写入之前设置。
         let (input, adaptor) = unsafe {
             // 分片写入：进程被强制结束时，已经写下的分片仍然可读。
@@ -156,11 +153,12 @@ impl HevcSegmentWriter {
     fn wait_until_ready(&self) -> Result<(), FrameCodecError> {
         let deadline = Instant::now() + READY_LIMIT;
         loop {
-            // SAFETY: 只读属性。
-            if !self.is_writing() {
+            // SAFETY: 都是只读属性。
+            let (status, is_ready) = unsafe { (self.writer.status(), self.input.isReadyForMoreMediaData()) };
+            if status != AVAssetWriterStatus::Writing {
                 return Err(self.failure("append"));
             }
-            if unsafe { self.input.isReadyForMoreMediaData() } {
+            if is_ready {
                 return Ok(());
             }
             if Instant::now() >= deadline {
@@ -171,10 +169,7 @@ impl HevcSegmentWriter {
     }
 
     fn finish_file(&self) -> Result<(), FrameCodecError> {
-        // 磁盘写满等原因会让写入器在后台失败；这时再收尾会抛异常。
-        if !self.is_writing() {
-            return Err(self.failure("finish"));
-        }
+        // 没有画面的文件打不开，不能当成一个完整的分段。
         if self.frames == 0 {
             return Err(failure("no frames", None));
         }
@@ -183,7 +178,7 @@ impl HevcSegmentWriter {
             // 等的一方可能已经超时离开。
             let _ = reply.try_send(());
         });
-        // SAFETY: 正在写入；没有别的线程在追加。
+        // SAFETY: 写入已经开始，没有别的线程在追加。写入器已经失败（例如磁盘写满）时回调照样会来。
         unsafe { self.writer.finishWritingWithCompletionHandler(&completion) };
         finished.recv_timeout(FINISH_LIMIT).map_err(|_| failure("finish: timeout", None))?;
         // SAFETY: 只读属性。
@@ -191,11 +186,6 @@ impl HevcSegmentWriter {
             return Err(self.failure("finish"));
         }
         Ok(())
-    }
-
-    fn is_writing(&self) -> bool {
-        // SAFETY: 只读属性。
-        unsafe { self.writer.status() == AVAssetWriterStatus::Writing }
     }
 
     fn failure(&self, step: &str) -> FrameCodecError {
@@ -255,14 +245,14 @@ impl Segment {
         let settings = dictionary(&[(Some(format.as_ref()), &NSNumber::new_u32(kCVPixelFormatType_32BGRA))]);
         let range = CMTimeRange { start: time, duration };
         let (reader, output) = self.start_reading(Some(&settings), Some(range))?;
-        // SAFETY: 已经开始读取。
-        let Some(sample) = (unsafe { output.copyNextSampleBuffer() }) else {
-            return Err(failure("no such frame", unsafe { reader.error() }.as_deref()));
+        // SAFETY: 已经开始读取；其余都是只读的查询。
+        let (is_requested, buffer) = unsafe {
+            let sample =
+                output.copyNextSampleBuffer().ok_or_else(|| failure("no such frame", reader.error().as_deref()))?;
+            (sample.presentation_time_stamp().compare(time) == 0, sample.image_buffer())
         };
-        // SAFETY: 都是只读的查询。
-        let (shown_at, buffer) = unsafe { (sample.presentation_time_stamp(), sample.image_buffer()) };
         // 要的那一帧不存在时，系统可能给出相邻的一帧。宁可报错，也不把别的时刻的画面当成它。
-        if unsafe { shown_at.compare(time) } != 0 {
+        if !is_requested {
             return Err(failure("no such frame", None));
         }
         let buffer = buffer.ok_or_else(|| failure("no image", None))?;
@@ -287,9 +277,10 @@ impl Segment {
             }
             frames += 1;
         }
-        // SAFETY: 只读属性。
-        if unsafe { reader.status() } != AVAssetReaderStatus::Completed {
-            return Err(failure("read", unsafe { reader.error() }.as_deref()));
+        // SAFETY: 都是只读属性。
+        let (status, error) = unsafe { (reader.status(), reader.error()) };
+        if status != AVAssetReaderStatus::Completed {
+            return Err(failure("read", error.as_deref()));
         }
         Ok(frames)
     }

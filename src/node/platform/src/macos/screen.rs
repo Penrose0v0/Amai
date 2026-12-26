@@ -201,12 +201,14 @@ fn start_screenshot(filter: &SCContentFilter, width: usize, height: usize) -> on
     let reply = Once::new(reply);
     let completion = RcBlock::new(move |sample: *mut CMSampleBuffer, error: *mut NSError| {
         let Some(reply) = reply.take() else { return };
-        // SAFETY: 系统交来的指针为空或在回调期间有效；像素缓冲自己加了引用。
-        let result = autoreleasepool(|_| match unsafe { sample.as_ref().and_then(|sample| sample.image_buffer()) } {
+        // SAFETY: 系统交来的指针为空或在回调期间有效。
+        let (sample, error) = unsafe { (sample.as_ref(), error.as_ref()) };
+        // SAFETY: 只读的查询，返回的缓冲自己加了引用。
+        let result = autoreleasepool(|_| match sample.and_then(|sample| unsafe { sample.image_buffer() }) {
             Some(buffer) => {
                 pixels::image_from_buffer(buffer).map_err(|reason| ScreenCaptureError::Failed(reason.into()))
             }
-            None => Err(capture_error(unsafe { error.as_ref() })),
+            None => Err(capture_error(error)),
         });
         // 请求已经取消或超时：结果在这里释放。
         let _ = reply.send(result);
@@ -246,10 +248,8 @@ async fn with_shareable_content<T: Send + 'static>(
                 return;
             }
             // SAFETY: 系统交来的指针为空或在回调期间有效。
-            let result = autoreleasepool(|_| match unsafe { content.as_ref() } {
-                Some(content) => Ok(then(content)),
-                None => Err(capture_error(unsafe { error.as_ref() })),
-            });
+            let (content, error) = unsafe { (content.as_ref(), error.as_ref()) };
+            let result = autoreleasepool(|_| content.map(then).ok_or_else(|| capture_error(error)));
             let _ = reply.send(result);
         });
         // SAFETY: 系统自己复制回调的 block。

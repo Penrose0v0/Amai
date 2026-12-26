@@ -251,3 +251,81 @@ fn unusual_sizes_do_not_crash() {
         }
     }
 }
+
+/// 磁盘写满时写入器在后台失败：要报错，不能因为系统抛异常而中止进程。
+#[test]
+#[ignore = "mounts a small disk image"]
+fn a_full_disk_is_reported_not_fatal() {
+    let volume = SmallVolume::mount();
+    let path = volume.mount_point.join("segment.mp4.part");
+    let mut writer = start(&path, &noise(0), &SHORT);
+    let mut failed_at = None;
+    for index in 0..400 {
+        if let Err(error) = writer.append(&noise(index)) {
+            println!("append {index}: {error}");
+            failed_at = Some(index);
+            break;
+        }
+    }
+    println!("failed at {failed_at:?}");
+    // 失败之后再追加、再收尾，仍然只是报错。
+    assert!(writer.append(&noise(0)).is_err());
+    let error = writer.finish().expect_err("the disk is full");
+    println!("finish: {error}");
+    println!("recover: {:?}", HevcFrameCodec.recover(&path));
+}
+
+/// 压不动的画面，很快写满磁盘。
+fn noise(seed: u32) -> PixelImage {
+    let mut state = 0x9E37_79B9_7F4A_7C15u64 ^ u64::from(seed);
+    let pixels = (0..512 * 512)
+        .flat_map(|_| {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            state.to_le_bytes()[..4].to_vec()
+        })
+        .collect();
+    PixelImage::from_bgra(512, 512, 512 * 4, pixels).expect("matching size")
+}
+
+struct SmallVolume {
+    mount_point: PathBuf,
+    _directory: tempfile::TempDir,
+}
+
+impl SmallVolume {
+    fn mount() -> Self {
+        let directory = tempfile::tempdir().expect("temporary directory");
+        let (image, mount_point) = (directory.path().join("small.dmg"), directory.path().join("volume"));
+        std::fs::create_dir(&mount_point).expect("mount point");
+        let hdiutil = |arguments: &[&std::ffi::OsStr]| {
+            let output = std::process::Command::new("hdiutil").args(arguments).output().expect("hdiutil");
+            assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+        };
+        hdiutil(&[
+            "create".as_ref(),
+            "-size".as_ref(),
+            "4m".as_ref(),
+            "-fs".as_ref(),
+            "HFS+".as_ref(),
+            "-volname".as_ref(),
+            "AmaiNodeTest".as_ref(),
+            image.as_ref(),
+        ]);
+        hdiutil(&[
+            "attach".as_ref(),
+            "-nobrowse".as_ref(),
+            "-mountpoint".as_ref(),
+            mount_point.as_ref(),
+            image.as_ref(),
+        ]);
+        Self { mount_point, _directory: directory }
+    }
+}
+
+impl Drop for SmallVolume {
+    fn drop(&mut self) {
+        let _ = std::process::Command::new("hdiutil").args(["detach", "-force"]).arg(&self.mount_point).output();
+    }
+}

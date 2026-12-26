@@ -84,17 +84,18 @@ mod stage {
         };
         // AppKit 的原点在主屏左下。
         let frame = NSRect::new(NSPoint::new(x, primary_height - y - height), NSSize::new(width, height));
-        // SAFETY: 参数有效；下面关掉了关闭时释放。
+        // SAFETY: 参数有效；引用计数由 `Retained` 管理，所以关掉关闭时的自动释放。
         let window = unsafe {
-            NSWindow::initWithContentRect_styleMask_backing_defer(
+            let window = NSWindow::initWithContentRect_styleMask_backing_defer(
                 NSWindow::alloc(mtm),
                 frame,
                 NSWindowStyleMask::Borderless,
                 NSBackingStoreType::Buffered,
                 false,
-            )
+            );
+            window.setReleasedWhenClosed(false);
+            window
         };
-        unsafe { window.setReleasedWhenClosed(false) };
         window.setTitle(&NSString::from_str(title));
         window.setBackgroundColor(Some(&NSColor::whiteColor()));
         window.setHasShadow(false);
