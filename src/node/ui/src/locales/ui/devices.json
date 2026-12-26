@@ -1,3 +1,4 @@
 {
-  "{0} 条屏幕记录": { "en": "Screen records: {0}", "ja": "画面の記録 {0} 件" }
+  "{0} 条屏幕记录": { "en": "Screen records: {0}", "ja": "画面の記録 {0} 件" },
+  "这台 Mac 上的 Amai 版本太旧，请先更新。": { "en": "Amai on this Mac is too old. Update it first.", "ja": "この Mac の Amai のバージョンが古すぎます。先にアップデートしてください。" }
 }
