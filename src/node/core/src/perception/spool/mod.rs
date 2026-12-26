@@ -39,25 +39,14 @@ use jiff::tz::TimeZone;
 use self::index::IndexEntry;
 pub use self::index::{FrameEvent, SpoolEvent, SpoolEventContent};
 use crate::clock::Clock;
+use crate::config::ScreenConfiguration;
+pub use crate::config::SpoolLimits;
 use crate::image::PixelImage;
 use crate::platform::{FrameCodec, FrameCodecError, SegmentSettings, SegmentWriter};
 
 const INDEX: &str = "events.jsonl";
 const WRITING: &str = "part";
 const BROKEN: &str = "broken";
-
-/// 两个上限都满足才保留。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct SpoolLimits {
-    pub max_bytes: u64,
-    pub max_age: Duration,
-}
-
-impl Default for SpoolLimits {
-    fn default() -> Self {
-        Self { max_bytes: 2 << 30, max_age: Duration::from_secs(72 * 3600) }
-    }
-}
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SpoolSettings {
@@ -68,15 +57,21 @@ pub struct SpoolSettings {
     pub max_segment_duration: Duration,
 }
 
-impl Default for SpoolSettings {
-    fn default() -> Self {
+impl SpoolSettings {
+    /// `quality`：画面的编码质量，0–1。
+    pub fn new(limits: SpoolLimits, quality: f64) -> Self {
         Self {
-            limits: SpoolLimits::default(),
-            // 0.55 是小号界面文字仍然可读的最低质量。
-            segment: SegmentSettings { quality: 0.55, key_frame_interval: 30, fallback_bit_rate: 2_000_000 },
+            limits,
+            segment: SegmentSettings { quality, key_frame_interval: 30, fallback_bit_rate: 2_000_000 },
             max_segment_frames: 600,
             max_segment_duration: Duration::from_secs(600),
         }
+    }
+}
+
+impl Default for SpoolSettings {
+    fn default() -> Self {
+        Self::new(SpoolLimits::default(), ScreenConfiguration::default().encode_quality)
     }
 }
 

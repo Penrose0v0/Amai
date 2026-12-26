@@ -6,25 +6,11 @@
 use std::collections::HashSet;
 use std::sync::LazyLock;
 
-use serde::{Deserialize, Serialize};
 use unicode_normalization::UnicodeNormalization;
 
+pub use crate::config::WindowPrivacyRule;
 use crate::perception::privacy::{AppIds, ExcludedApps};
 use crate::platform::{RawWindow, WindowListSnapshot};
-
-/// 某个应用里标题含指定文字的窗口不采集。
-///
-/// 两个条件都留空的规则匹配所有窗口：宁可多排除。设置界面应当拒绝保存这样的规则。
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct WindowPrivacyRule {
-    /// 只对这个应用生效；`None` 表示任何应用。
-    #[serde(rename = "bundleId", default, skip_serializing_if = "Option::is_none")]
-    pub app_id: Option<String>,
-    /// 标题包含这段文字即命中（不分大小写与全半角）。留空表示这个应用的所有窗口。
-    #[serde(default)]
-    pub title_contains: String,
-}
 
 impl WindowPrivacyRule {
     fn applies_to(&self, app_id: Option<&str>) -> bool {
