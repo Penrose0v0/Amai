@@ -20,11 +20,13 @@ public struct MacDevice: DeviceOperating {
     /// - Parameters:
     ///   - live: 感知层的实时读取。隐私规则（排除名单、涂黑）在那里面生效。
     ///   - ownWindows: Amai 自己的窗口怎么让开。
-    public init(live: LiveContextReader, ownWindows: any OwnWindowsYielding) {
+    ///   - screenIsSynthetic: `live` 读的是验收用的合成屏幕：真实的屏幕锁没锁、有没有屏幕录制权限，与它无关。
+    public init(live: LiveContextReader, ownWindows: any OwnWindowsYielding, screenIsSynthetic: Bool = false) {
         self.init(
             live: live, desktop: Desktop(.init(live: live, privacy: { await live.windowPrivacy }, ownWindows: ownWindows)),
-            opener: Opener(workspace: SystemWorkspace()), commands: CommandRunner(), isLocked: Desktop.systemIsLocked,
-            canReadScreen: ScreenRecordingPermission.isGranted, canInput: { AccessibilityReader().isTrusted }
+            opener: Opener(workspace: SystemWorkspace()), commands: CommandRunner(),
+            isLocked: { !screenIsSynthetic && Desktop.systemIsLocked() },
+            canReadScreen: { screenIsSynthetic || ScreenRecordingPermission.isGranted() }, canInput: { AccessibilityReader().isTrusted }
         )
     }
 

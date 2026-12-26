@@ -151,7 +151,9 @@ final class ChatViewModel {
     }
 
     private static func items(_ exchange: AgentConversation.Exchange, isWaiting: Bool) -> [ChatItem] {
-        let question = ChatItem(id: .init(exchange: exchange.id, role: .user), content: exchange.question)
+        // 发出之前被拦下的行（「检查我输入的内容」）在 Agent 那里是给模型看的英文说明。
+        let asked = exchange.question.replacing(EgressGate.withheldLine, with: String(localized: "（这里含有密码一类的字样，没有发出）"))
+        let question = ChatItem(id: .init(exchange: exchange.id, role: .user), content: asked)
         var answer = ChatItem(id: .init(exchange: exchange.id, role: .assistant), content: exchange.answer)
         answer.sources = exchange.sources.compactMap(source)
         answer.tools = exchange.tools
@@ -235,8 +237,14 @@ final class ChatViewModel {
     func send() {
         let text = input.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, !isStreaming, !isArchive, setup == nil else { return }
+        let question = env.screensInput() ? EgressGate.standard.screenedData(text) : text
+        // 一句都不剩时发出去也得不到回答：留在输入框里，让用户改。
+        guard question != EgressGate.withheldLine else {
+            errorBanner = String(localized: "这句话含有密码、验证码一类的字样，没有发出。请换个说法，或在设置里关闭「检查我输入的内容」。")
+            return
+        }
         input = ""
-        ask(env.screensInput() ? EgressGate.standard.screenedData(text) : text, typed: text)
+        ask(question, typed: text)
     }
 
     /// 最后一问可以重新生成：换掉它的回答。

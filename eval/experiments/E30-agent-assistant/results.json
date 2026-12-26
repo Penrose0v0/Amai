@@ -1,32 +1,33 @@
 {
-  "passed": 56,
-  "total": 56,
-  "seconds": 65,
+  "passed": 64,
+  "total": 64,
+  "seconds": 78,
   "timings": {
     "conversation": {
-      "step_start_s": 4.1,
-      "step_install_s": 1.5,
-      "step_chat_s": 13.3,
-      "step_stopping_s": 2.2,
-      "step_approvals_s": 11.9,
-      "step_memories_s": 10.2,
-      "step_views_s": 17.2
+      "step_start_s": 3.3,
+      "step_install_s": 1.6,
+      "step_chat_s": 15.3,
+      "step_screen_s": 11.0,
+      "step_stopping_s": 2.1,
+      "step_approvals_s": 12.5,
+      "step_memories_s": 10.7,
+      "step_views_s": 17.1
     },
     "control": {
-      "step_start_s": 4.5,
-      "step_install_s": 1.3,
-      "step_device_s": 16.1,
-      "reconnect_after_crash_s": 0.6,
-      "step_restarts_s": 4.7,
+      "step_start_s": 4.1,
+      "step_install_s": 1.5,
+      "step_device_s": 34.2,
+      "reconnect_after_crash_s": 0.4,
+      "step_restarts_s": 4.6,
       "step_disabling_s": 5.3,
-      "step_removing_s": 1.1
+      "step_removing_s": 1.2
     },
     "remote": {
-      "step_start_s": 3.9,
-      "step_pairing_s": 5.1,
+      "step_start_s": 3.8,
+      "step_pairing_s": 5.6,
       "reconnect_after_offline_s": 2.1,
-      "step_remote_s": 10.2,
-      "step_revoked_s": 19.8
+      "step_remote_s": 9.8,
+      "step_revoked_s": 20.3
     }
   },
   "checks": [
@@ -83,6 +84,46 @@
     {
       "flow": "conversation",
       "check": "恢复的对话接着用",
+      "ok": true
+    },
+    {
+      "flow": "conversation",
+      "check": "按快捷键：面板出现，已经读好用户正在看的窗口",
+      "ok": true
+    },
+    {
+      "flow": "conversation",
+      "check": "应用、窗口标题、选中的文字和屏幕上的文字随问题一起交出",
+      "ok": true
+    },
+    {
+      "flow": "conversation",
+      "check": "屏幕上的凭据没有交出，留下了说明",
+      "ok": true
+    },
+    {
+      "flow": "conversation",
+      "check": "打开「带上屏幕」：截图随问题一起交出",
+      "ok": true
+    },
+    {
+      "flow": "conversation",
+      "check": "前台是密码管理器：什么都不读，也不截图，告诉 Agent 没有读",
+      "ok": true
+    },
+    {
+      "flow": "conversation",
+      "check": "面板说明屏幕被隐私规则拦下",
+      "ok": true
+    },
+    {
+      "flow": "conversation",
+      "check": "输入里含有密码：没有发出，说明原因",
+      "ok": true
+    },
+    {
+      "flow": "conversation",
+      "check": "只拦下含有密码的那一行",
       "ok": true
     },
     {
@@ -202,7 +243,7 @@
     },
     {
       "flow": "control",
-      "check": "直接允许的不问：Agent 主动读到实时上下文",
+      "check": "直接允许的不问：Agent 自己去读这台设备现在的屏幕，凭据同样不交出",
       "ok": true
     },
     {

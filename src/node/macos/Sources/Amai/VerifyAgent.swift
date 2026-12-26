@@ -140,7 +140,7 @@ extension VerifyControl {
             "chat": [
                 "visible": NSApp.windows.contains { isPanel($0) && $0.isVisible },
                 "size": NSApp.windows.first(where: isPanel).map { "\(Int($0.frame.width))×\(Int($0.frame.height))" } ?? "", "setup": chat.setup.map { String(describing: $0) } ?? "",
-                "busy": chat.isStreaming, "banner": chat.errorBanner ?? "", "focus": chat.focus?.appName ?? "", "blocked": chat.isScreenBlocked,
+                "busy": chat.isStreaming, "banner": chat.errorBanner ?? "", "focus": chat.focus?.windowTitle ?? "", "blocked": chat.isScreenBlocked,
                 "messages": chat.messages.map { item in
                     [
                         "role": item.role == .user ? "user" : "assistant", "text": item.content, "activity": item.activity ?? "", "note": item.note ?? "",

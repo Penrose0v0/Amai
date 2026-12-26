@@ -73,9 +73,20 @@ class App:
         sh("defaults", "write", bundle, "verifyControl", self.control)
         sh("defaults", "write", bundle, "verifyHome", self.home)
         sh("defaults", "write", bundle, "amai.onboardingCompleted", "-bool", "true")
+        sh("defaults", "write", bundle, "verifyScreen", root / "screen.json")
+        self.show(*self.PRIVATE)
 
     def tool(self, name):
         return self.app / "Contents/MacOS" / name
+
+    # 平时停在一个被排除的应用上：不读屏幕，也就不做文字识别。每个新签名的副本第一次识别要等系统编译模型，约 10 秒。
+    PRIVATE = ("1Password", "com.1password.1password", "Vault", "Wifi of the harbour office", "hunter2hunter2")
+
+    def show(self, app, bundle, title, text, selection=""):
+        """换一屏：用户正在看的那个窗口（`VerifyScreen`）。"""
+        fresh = self.root / "screen.tmp"
+        fresh.write_text(json.dumps({"app": app, "bundle": bundle, "title": title, "text": text, "selection": selection}))
+        fresh.rename(self.root / "screen.json")
 
     def launch(self, *arguments):
         (self.control / "status.json").unlink(missing_ok=True)
@@ -131,11 +142,12 @@ class App:
 
 class Run:
     STEPS = {
-        "conversation": ["start", "install", "chat", "stopping", "approvals", "memories", "views"],
+        "conversation": ["start", "install", "chat", "screen", "stopping", "approvals", "memories", "views"],
         "control": ["start", "install", "device", "restarts", "disabling", "removing"],
         "remote": ["start", "pairing", "remote", "revoked"],
     }
 
+    SECRET = "sk-proj-" + "a1B2c3D4" * 5
     SCOPES = {f"memory:{topic}": 1 for topic in ("general", "work", "goals", "social", "health", "finance")} | {"activity": 1, "observation": 1}
 
     def __init__(self, args, flow):
@@ -190,6 +202,11 @@ class Run:
         s = self.app.wait(lambda s: not s["chat"]["busy"] and not s["chat"]["approvals"], "the turn to end")
         return card, s["chat"]["messages"][-1]
 
+    def heard(self, question):
+        """Agent 收到的这一问，连同随它交出的内容，原样（模拟的执行层存着）。"""
+        prompts = [p for file in (self.here.home / "mock").glob("*.json") for p in json.loads(file.read_text())["prompts"] or []]
+        return next(p for p in prompts if p.strip().endswith(question) and "<amai-agent-extract>" not in p)
+
     def connected(self, s):
         return s["agent"]["status"] == "connected"
 
@@ -242,6 +259,38 @@ class Run:
         self.check("切换回第一段：内容都在", s["chat"]["messages"][0]["text"] == "你好" and s["chat"]["messages"][1]["text"] == "echo: 你好", s["chat"]["messages"])
         got = self.answer("SEEN 你好")
         self.check("恢复的对话接着用", got["text"] == "yes", got)
+
+    def screen(self):
+        self.app.do("panel", on=0)
+        self.app.show("Notes", "com.apple.Notes", "Juniper launch", selection="Harbour freight is 4200 yen",
+                      text=f"Budget review moved to Thursday\nOPENAI_API_KEY={self.SECRET}\nBring the blue folder")
+        self.app.do("hot-key")
+        s = self.app.wait(lambda s: s["chat"]["visible"] and s["chat"]["focus"] == "Juniper launch", "the panel")
+        self.check("按快捷键：面板出现，已经读好用户正在看的窗口", True)
+        self.shoot("panel-screen")
+        self.answer("屏幕上有什么")
+        got = self.heard("屏幕上有什么")
+        self.check("应用、窗口标题、选中的文字和屏幕上的文字随问题一起交出", all(text in got for text in (
+            'Active app: Notes — window "Juniper launch"', "Harbour freight is 4200 yen", "Budget review moved to Thursday", "Bring the blue folder")), got)
+        self.check("屏幕上的凭据没有交出，留下了说明", "a1B2" not in got and "[withheld by Amai's privacy rules]" in got, got)
+        self.app.do("attach-screen", on=1)
+        got = self.answer("LOOK 截图")
+        self.check("打开「带上屏幕」：截图随问题一起交出", re.fullmatch(r"sees image/jpeg of \d{4,} bytes", got["text"]), got)
+        self.app.show(*App.PRIVATE)
+        got = self.answer("LOOK 被排除的应用")
+        told = self.heard("LOOK 被排除的应用")
+        self.check("前台是密码管理器：什么都不读，也不截图，告诉 Agent 没有读",
+                   got["text"].strip() == "sees" and "Screen: not read" in told and not re.search("Vault|harbour office|hunter2", told), (got, told))
+        self.check("面板说明屏幕被隐私规则拦下", self.app.status()["chat"]["blocked"])
+        self.app.do("attach-screen", on=0)
+        before = len(self.app.status()["chat"]["messages"])
+        self.app.do("ask", text="我的密码是 hunter2")
+        s = self.app.wait(lambda s: s["chat"]["banner"], "the explanation")
+        self.check("输入里含有密码：没有发出，说明原因", len(s["chat"]["messages"]) == before and not s["chat"]["busy"], s["chat"])
+        self.shoot("panel-withheld")
+        self.answer("第一行\n密码：hunter2\n第三行")
+        s = self.app.status()
+        self.check("只拦下含有密码的那一行", "hunter2" not in json.dumps(s["chat"]["messages"]) and "第三行" in s["chat"]["messages"][-1]["text"], s["chat"]["messages"][-2:])
 
     def views(self):
         """设置、引导与配对窗口各种语言截一遍，检查排版用。"""
@@ -324,8 +373,11 @@ class Run:
         card, got = self.asked(f"CALL amai/run_command {command}", "once")
         self.check("允许一次：在这台设备上执行，结果回到对话里", "from-Darwin" in got["text"], got)
         self.app.do("device-grant", capability="view", mode="allow", device=self.mac)
+        self.app.show("Safari", "com.apple.Safari", "Ferry timetable", text=f"Last boat leaves at 21:40\n{self.SECRET}")
         got = self.answer("CALL amai/get_current_context " + json.dumps({"device": self.mac_name}, ensure_ascii=False))
-        self.check("直接允许的不问：Agent 主动读到实时上下文", "tool" not in got["text"][:12] and not got["note"], got)
+        self.check("直接允许的不问：Agent 自己去读这台设备现在的屏幕，凭据同样不交出",
+                   "Ferry timetable" in got["text"] and "21:40" in got["text"] and "a1B2" not in got["text"], got)
+        self.app.show(*App.PRIVATE)
         self.app.do("device-control", on=0)
         self.app.wait(lambda s: s["device_control"]["node"] == "stopped" and not s["device_control"]["attached"], "this Mac to be detached")
         got = self.answer(f"CALL amai/run_command {command}")

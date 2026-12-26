@@ -284,7 +284,8 @@ final class AppModel {
             }
         }
         if preview == nil, startupError == nil, let hubReadPath, let hubDataDirectory {
-            let assistant = makeAssistant(hub: hubReadPath, tokens: hubDataDirectory, live: coordinator?.live)
+            let live = VerifyScreen.reader(config.perception.exclusions) ?? coordinator?.live
+            let assistant = makeAssistant(hub: hubReadPath, tokens: hubDataDirectory, live: live)
             self.assistant = assistant
             assistant.start()
             // 引导完成之前不注册快捷键。

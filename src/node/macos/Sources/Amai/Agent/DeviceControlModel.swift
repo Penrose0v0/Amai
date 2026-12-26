@@ -77,7 +77,9 @@ final class DeviceControlModel {
         guard node == nil, let live = env.live else { return }
         let node = DeviceControlNode(
             transport: HubDeviceControlTransport(client: env.client),
-            device: MacDevice(live: live, ownWindows: OwnWindows(willYieldKeyboard: env.willYieldKeyboard))
+            device: MacDevice(
+                live: live, ownWindows: OwnWindows(willYieldKeyboard: env.willYieldKeyboard), screenIsSynthetic: VerifyScreen.file != nil
+            )
         ) { [weak self] state in
             Task { @MainActor in self?.nodeState = state }
         }

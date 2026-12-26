@@ -18077,6 +18077,22 @@
         }
       }
     },
+    "这句话含有密码、验证码一类的字样，没有发出。请换个说法，或在设置里关闭「检查我输入的内容」。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This mentions a password, verification code or similar, so it was not sent. Rephrase it, or turn off “Check what I type” in Settings."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "パスワードや確認コードなどの語句が含まれているため、送信しませんでした。言い換えるか、設定で「入力内容をチェックする」をオフにしてください。"
+          }
+        }
+      }
+    },
     "这台 Mac": {
       "localizations": {
         "en": {
@@ -19967,6 +19983,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "（回答がありませんでした）"
+          }
+        }
+      }
+    },
+    "（这里含有密码一类的字样，没有发出）": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "(Mentions a password or similar; not sent)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "（パスワードなどの語句を含むため、送信していません）"
           }
         }
       }
