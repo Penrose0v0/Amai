@@ -1,3 +1,4 @@
+import { Code, ConnectError } from '@connectrpc/connect'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { PrivacyLevel } from '@/gen/amai/v1/common_pb'
@@ -5,7 +6,6 @@ import { ObservationService } from '@/gen/amai/v1/observation_pb'
 import { writeObservation } from '@/mock/domain/observations'
 import { SEED_APPS } from '@/mock/seed/apps'
 import type { MockWorld } from '@/mock/world'
-import { failing } from '@/test/failures'
 import { renderWithMock } from '@/test/render'
 import { NOW } from '@/test/setup'
 import { MainWindowContext, PageContext, type Destinations } from '../frame'
@@ -42,6 +42,9 @@ const findRecord = async (id: string) => {
 const inspector = () => within(screen.getByRole('complementary', { name: '详情' }))
 /** 详情里某一行文字旁边的等级。 */
 const levelBeside = (text: string) => inspector().getByText(text).parentElement!.querySelector('button')!
+
+/** 某一个调用出错，而 Hub 仍然连着。 */
+const FAILURE = new ConnectError('', Code.Internal)
 
 /** 别的设备补传、或刚刚采集到的一条。 */
 function observe(world: MockWorld, id: string, time: Date, text: string) {
@@ -139,15 +142,15 @@ describe('nothing to show', () => {
   })
 
   test('a failure is not an empty result: it replaces the old records, closes the record and can be retried', async () => {
-    const { page, user } = await openScreen()
+    const { page, user, world } = await openScreen()
     await user.click(await findRecord('preview-exporter'))
-    const recover = failing(ObservationService.method.searchObservations)
+    world.fail(ObservationService.method.searchObservations, FAILURE)
     await user.click(screen.getByRole('button', { name: '刷新' }))
     expect(await page.findByRole('alert')).toHaveTextContent('无法读取屏幕记录')
     expect(recordIds()).toEqual([])
     expect(screen.queryByRole('complementary', { name: '详情' })).toBeNull()
 
-    recover()
+    world.recover(ObservationService.method.searchObservations)
     await user.click(page.getByRole('button', { name: '重试' }))
     await findRecord('preview-exporter')
   })
@@ -224,15 +227,15 @@ describe('long lists', () => {
 
   test('a page that cannot be read leaves the others, and is read again on request', async () => {
     viewport(1100, 720)
-    const { page, user } = await openWeek()
-    const recover = failing(ObservationService.method.searchObservations)
+    const { page, user, world } = await openWeek()
+    world.fail(ObservationService.method.searchObservations, FAILURE)
     const height = listHeight()
     scrollTo(height - 720)
     expect(await page.findByRole('alert')).toHaveTextContent('后面的结果没有读出来')
     expect(listHeight()).toBe(height)
     expect(recordIds()).not.toEqual([])
 
-    recover()
+    world.recover(ObservationService.method.searchObservations)
     await user.click(page.getByRole('button', { name: '重试' }))
     await waitFor(() => expect(listHeight()).toBeGreaterThan(height))
     expect(page.queryByRole('alert')).toBeNull()
@@ -306,10 +309,10 @@ describe('one record', () => {
   })
 
   test('a level that could not be saved is reported, and stays what it was', async () => {
-    const { user } = await openScreen()
+    const { user, world } = await openScreen()
     await user.click(await findRecord('preview-exporter'))
     await inspector().findByRole('button', { name: '窗口标题: L1 中' })
-    failing(ObservationService.method.setContextPrivacy)
+    world.fail(ObservationService.method.setContextPrivacy, FAILURE)
     await user.click(inspector().getByRole('button', { name: '窗口标题: L1 中' }))
     await user.click(screen.getByRole('menuitemradio', { name: 'L3 极高' }))
     expect(await inspector().findByRole('alert')).toHaveTextContent('等级没有修改：出错了，请重试。')
@@ -318,10 +321,10 @@ describe('one record', () => {
 
   test('a record that is gone is told apart from one that cannot be read', async () => {
     const { user, world } = await openScreen()
-    const recover = failing(ObservationService.method.getObservation)
+    world.fail(ObservationService.method.getObservation, FAILURE)
     await user.click(await findRecord('preview-exporter'))
     expect(await inspector().findByRole('alert')).toHaveTextContent('无法读取这条屏幕记录')
-    recover()
+    world.recover(ObservationService.method.getObservation)
     world.store.observations.delete('preview-exporter')
     await user.click(inspector().getByRole('button', { name: '重试' }))
     expect(await inspector().findByText('这条屏幕记录已不存在')).toBeInTheDocument()
