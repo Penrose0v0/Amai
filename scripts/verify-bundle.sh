@@ -213,7 +213,8 @@ agent_version="$("${MACOS}/amai-agent" --version 2>/dev/null | awk '{print $NF}'
 agent_reply=""
 for _ in $(seq 1 100); do
     kill -0 "${agent_pid}" 2>/dev/null || break
-    agent_reply="$(curl -s --max-time 5 -H "Authorization: Bearer $(cat "${AGENT_TMP}/credentials/api-token" 2>/dev/null)" "http://127.0.0.1:${agent_port}/v1/settings" || true)"
+    # -f：令牌刚写好之前的 401 不算回答。
+    agent_reply="$(curl -sf --max-time 5 -H "Authorization: Bearer $(cat "${AGENT_TMP}/credentials/api-token" 2>/dev/null)" "http://127.0.0.1:${agent_port}/v1/settings" || true)"
     [ -n "${agent_reply}" ] && break
     sleep 0.1
 done
