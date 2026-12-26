@@ -1,27 +1,30 @@
 //! 原始缓冲的画面分段：把连续的画面按视频压缩，存进一种只追加的文件。
 //!
-//! 编码用系统自带的软件编码器（HEVC，没有装时 H.264）。几秒才有一帧，硬件编码器省下的计算，
-//! 抵不过一直占着显卡驱动的内存，还会与视频会议、录屏争用数量有限的编码会话。
-//! 没有媒体功能的系统（Windows N）退回逐张 JPEG。
+//! 编码器打开着就占一百多 MB，画面却几秒才来一张。所以来的画面先攒着（[`Group`]），攒满一个关键帧间隔才打开编码器
+//! 一次压完、写进文件。异常退出时丢掉的是还没有写下的这一组。
 //!
-//! 一帧一条记录，写下就是完整的：进程被强制结束时已经写下的都在，按序号取一帧也不需要另外的索引。
+//! 编码用系统自带的 H.264 软件编码器。硬件编码器省下的那点计算，抵不过每次建立它的时间与驱动占用的内存，
+//! 还会与视频会议、录屏争用数量有限的编码会话。没有媒体功能的系统（Windows N）逐张存成 JPEG。
+//!
+//! 一帧一条记录，写下就是完整的，按序号取一帧也不需要另外的索引。
 //!
 //! ```text
-//! 文件头   "AMFR" · 版本 u8 · 编码 u8 · 0 u16 · 宽 u32 · 高 u32
-//! 每一帧   长度 u32 · 校验 u32 · 是不是关键帧 u8 · 数据
+//! 文件头   "AMFR" · 版本 u8 · 0 0 0 · 宽 u32 · 高 u32
+//! 每一帧   长度 u32 · 校验 u32 · 种类 u8 · 数据
 //! ```
 
+mod group;
 mod media;
 
 use std::fs::File;
 use std::io::{self, BufReader, Read, Seek, Write};
 use std::path::Path;
-use std::sync::{Arc, Mutex, PoisonError};
-use std::time::{Duration, Instant};
 
 use amai_node_core::image::PixelImage;
 use amai_node_core::platform::{FrameCodec, FrameCodecError, ImageEncoder, SegmentSettings, SegmentWriter};
+use bytes::Bytes;
 
+use self::group::Group;
 use self::media::{Decoder, Encoder};
 use super::images::{self, JpegImages};
 
@@ -30,33 +33,45 @@ const VERSION: u8 = 1;
 const HEADER: usize = 16;
 const RECORD: usize = 9;
 
-/// 一帧用什么编码存着。数值写在文件里，不能改。
+/// 一条记录里是什么。数值写在文件里，不能改。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(u8)]
-pub(super) enum Format {
-    Hevc = 1,
-    H264 = 2,
-    Jpeg = 3,
+enum Kind {
+    /// 单独的一张 JPEG。
+    Image = 1,
+    /// H.264 的关键帧。
+    Key = 2,
+    /// H.264 里要从最近的关键帧解起的一帧。
+    Delta = 3,
+    /// 与前一帧相同，没有数据。
+    Repeat = 4,
 }
 
-impl Format {
-    /// 优先的在前。
-    const ALL: [Self; 3] = [Self::Hevc, Self::H264, Self::Jpeg];
+impl Kind {
+    fn decode(value: u8) -> Option<Self> {
+        [Self::Image, Self::Key, Self::Delta, Self::Repeat].into_iter().find(|kind| *kind as u8 == value)
+    }
+
+    /// 不依靠前面的记录就解得开。
+    fn is_start(self) -> bool {
+        matches!(self, Self::Image | Self::Key)
+    }
+}
+
+/// 编码之后的一帧。
+struct Packet {
+    kind: Kind,
+    data: Bytes,
 }
 
 /// 画面分段的读写。
 pub struct SegmentFiles {
-    formats: Vec<Format>,
-    failures: Arc<Failures>,
+    uses_video: bool,
 }
 
 impl SegmentFiles {
     pub fn new() -> Self {
-        Self::with_formats(Format::ALL.to_vec())
-    }
-
-    fn with_formats(formats: Vec<Format>) -> Self {
-        Self { formats, failures: Arc::default() }
+        Self { uses_video: true }
     }
 }
 
@@ -78,33 +93,15 @@ impl FrameCodec for SegmentFiles {
         height: u32,
         settings: &SegmentSettings,
     ) -> Result<Box<dyn SegmentWriter>, FrameCodecError> {
-        let mut result = Err(failure("no usable encoder"));
-        for &format in &self.formats {
-            if self.failures.contains(format) {
-                continue;
-            }
-            match Packer::open(format, width, height, settings) {
-                Ok(packer) => {
-                    result = Ok((format, packer));
-                    break;
-                }
-                Err(error) => {
-                    tracing::debug!(?format, %error, "frame encoder is not available");
-                    result = Err(error);
-                }
-            }
+        // 色度每 2×2 一个，奇数的宽高会丢掉最后一行或一列。
+        if width == 0 || height == 0 || !(width | height).is_multiple_of(2) {
+            return Err(failure("frame size"));
         }
-        let (format, packer) = result?;
+        let header = Header { width, height };
         let mut file = File::create_new(path).map_err(|error| io_failure("create", &error))?;
-        file.write_all(&Header { format, width, height }.encode()).map_err(|error| io_failure("write", &error))?;
-        Ok(Box::new(Segment {
-            file,
-            packer,
-            header: Header { format, width, height },
-            appended: 0,
-            written: 0,
-            failures: self.failures.clone(),
-        }))
+        file.write_all(&header.encode()).map_err(|error| io_failure("write", &error))?;
+        let (settings, uses_video) = (*settings, self.uses_video);
+        Ok(Box::new(Segment { file, header, settings, uses_video, group: None, appended: 0, written: 0 }))
     }
 
     fn read(&self, path: &Path, index: u32) -> Result<PixelImage, FrameCodecError> {
@@ -126,84 +123,15 @@ impl FrameCodec for SegmentFiles {
     }
 }
 
-/// 开得起来、却编不了画面的编码器：过一阵再试，这段时间用下一种。
-#[derive(Default)]
-struct Failures(Mutex<Vec<(Format, Instant)>>);
-
-impl Failures {
-    const PAUSE: Duration = Duration::from_secs(600);
-
-    fn contains(&self, format: Format) -> bool {
-        let mut failures = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        failures.retain(|(_, since)| since.elapsed() < Self::PAUSE);
-        failures.iter().any(|(failed, _)| *failed == format)
-    }
-
-    fn add(&self, format: Format) {
-        self.0.lock().unwrap_or_else(PoisonError::into_inner).push((format, Instant::now()));
-    }
-}
-
-/// 编码之后的一帧。
-pub(super) struct Packet {
-    pub data: Vec<u8>,
-    pub is_key: bool,
-}
-
-enum Packer {
-    Video(Encoder),
-    Images,
-}
-
-impl Packer {
-    fn open(format: Format, width: u32, height: u32, settings: &SegmentSettings) -> Result<Self, FrameCodecError> {
-        match format {
-            Format::Jpeg => Ok(Self::Images),
-            _ => Encoder::open(format, width, height, settings).map(Self::Video),
-        }
-    }
-
-    fn pack(&mut self, image: &PixelImage) -> Result<Vec<Packet>, FrameCodecError> {
-        match self {
-            Self::Video(encoder) => encoder.encode(image),
-            Self::Images => {
-                let data = JpegImages.encode(image).map_err(|_| failure("encode"))?;
-                Ok(vec![Packet { data: data.into(), is_key: true }])
-            }
-        }
-    }
-
-    fn finish(&mut self) -> Result<Vec<Packet>, FrameCodecError> {
-        match self {
-            Self::Video(encoder) => encoder.finish(),
-            Self::Images => Ok(Vec::new()),
-        }
-    }
-}
-
 struct Segment {
     file: File,
-    packer: Packer,
     header: Header,
+    settings: SegmentSettings,
+    uses_video: bool,
+    /// 还没有写进文件的一组。
+    group: Option<Group>,
     appended: u32,
     written: u32,
-    failures: Arc<Failures>,
-}
-
-impl Segment {
-    fn write(&mut self, packets: Vec<Packet>) -> Result<(), FrameCodecError> {
-        for Packet { data, is_key } in packets {
-            let length = u32::try_from(data.len()).map_err(|_| failure("frame is too large"))?;
-            let mut record = Vec::with_capacity(RECORD + data.len());
-            record.extend_from_slice(&length.to_le_bytes());
-            record.extend_from_slice(&checksum(&data).to_le_bytes());
-            record.push(is_key.into());
-            record.extend_from_slice(&data);
-            self.file.write_all(&record).map_err(|error| io_failure("write", &error))?;
-            self.written += 1;
-        }
-        Ok(())
-    }
 }
 
 impl SegmentWriter for Segment {
@@ -211,14 +139,22 @@ impl SegmentWriter for Segment {
         if (image.width(), image.height()) != (self.header.width, self.header.height) {
             return Err(failure("frame size"));
         }
-        let packets = self.packer.pack(image).inspect_err(|_| self.failures.add(self.header.format))?;
+        let group = match &mut self.group {
+            Some(group) => {
+                group.push(image);
+                group
+            }
+            none => none.insert(Group::new(image)),
+        };
         self.appended += 1;
-        self.write(packets)
+        if group.len() >= self.settings.key_frame_interval as usize || group.is_full() {
+            return self.flush();
+        }
+        Ok(())
     }
 
     fn finish(mut self: Box<Self>) -> Result<(), FrameCodecError> {
-        let packets = self.packer.finish()?;
-        self.write(packets)?;
+        self.flush()?;
         if self.appended == 0 {
             return Err(failure("no frames"));
         }
@@ -229,9 +165,66 @@ impl SegmentWriter for Segment {
     }
 }
 
+impl Segment {
+    /// 把等着的一组写进文件。
+    fn flush(&mut self) -> Result<(), FrameCodecError> {
+        let Some(group) = self.group.take() else { return Ok(()) };
+        let video = if self.uses_video { self.video(&group) } else { Err(failure("video is turned off")) };
+        let packets = video.or_else(|error| {
+            tracing::warn!(%error, "frames are stored as single images");
+            self.images(&group)
+        })?;
+        let mut packets = packets.into_iter();
+        for is_repeat in group.repeats() {
+            let packet =
+                if is_repeat { Some(Packet { kind: Kind::Repeat, data: Bytes::new() }) } else { packets.next() };
+            self.write(packet.ok_or_else(|| failure("frames are missing"))?)?;
+        }
+        Ok(())
+    }
+
+    /// 压成视频。交不出恰好这么多帧、或者开头不是关键帧的，不能用。
+    fn video(&self, group: &Group) -> Result<Vec<Packet>, FrameCodecError> {
+        let mut encoder = Encoder::open(self.header.width, self.header.height, &self.settings)?;
+        let (mut packets, mut frames) = (Vec::new(), 0);
+        group.replay(|frame| {
+            frames += 1;
+            packets.extend(encoder.encode(frame)?);
+            Ok(())
+        })?;
+        packets.extend(encoder.finish()?);
+        let is_whole = packets.len() == frames && packets[0].kind == Kind::Key;
+        if is_whole { Ok(packets) } else { Err(failure("the encoder lost frames")) }
+    }
+
+    fn images(&self, group: &Group) -> Result<Vec<Packet>, FrameCodecError> {
+        let Header { width, height } = self.header;
+        let mut packets = Vec::new();
+        group.replay(|frame| {
+            let image = media::from_nv12(frame, media::Layout::tight(width, height), width, height);
+            let image = image.ok_or_else(|| failure("frame size"))?;
+            let data = JpegImages.encode(&image).map_err(|_| failure("encode"))?;
+            packets.push(Packet { kind: Kind::Image, data });
+            Ok(())
+        })?;
+        Ok(packets)
+    }
+
+    fn write(&mut self, Packet { kind, data }: Packet) -> Result<(), FrameCodecError> {
+        let length = u32::try_from(data.len()).map_err(|_| failure("frame is too large"))?;
+        let mut record = Vec::with_capacity(RECORD + data.len());
+        record.extend_from_slice(&length.to_le_bytes());
+        record.extend_from_slice(&checksum(&data).to_le_bytes());
+        record.push(kind as u8);
+        record.extend_from_slice(&data);
+        self.file.write_all(&record).map_err(|error| io_failure("write", &error))?;
+        self.written += 1;
+        Ok(())
+    }
+}
+
 #[derive(Clone, Copy)]
 struct Header {
-    format: Format,
     width: u32,
     height: u32,
 }
@@ -240,18 +233,17 @@ impl Header {
     fn encode(&self) -> [u8; HEADER] {
         let mut bytes = [0; HEADER];
         bytes[..4].copy_from_slice(&MAGIC);
-        (bytes[4], bytes[5]) = (VERSION, self.format as u8);
+        bytes[4] = VERSION;
         bytes[8..12].copy_from_slice(&self.width.to_le_bytes());
         bytes[12..].copy_from_slice(&self.height.to_le_bytes());
         bytes
     }
 
     fn decode(bytes: &[u8; HEADER]) -> Option<Self> {
-        let format = Format::ALL.into_iter().find(|format| *format as u8 == bytes[5])?;
-        let number = |at: usize| u32::from_le_bytes([bytes[at], bytes[at + 1], bytes[at + 2], bytes[at + 3]]);
-        let (width, height) = (number(8), number(12));
-        let is_valid = bytes[..4] == MAGIC && bytes[4] == VERSION && (1..=65535).contains(&width.max(height));
-        (is_valid && width.min(height) > 0).then_some(Self { format, width, height })
+        let side = |at: usize| u32::from_le_bytes([bytes[at], bytes[at + 1], bytes[at + 2], bytes[at + 3]]);
+        let (width, height) = (side(8), side(12));
+        let is_valid = bytes[..4] == MAGIC && bytes[4] == VERSION && width > 0 && height > 0;
+        is_valid.then_some(Self { width, height })
     }
 }
 
@@ -261,7 +253,7 @@ struct Record {
     offset: u64,
     length: u32,
     sum: u32,
-    is_key: bool,
+    kind: Kind,
 }
 
 struct Records {
@@ -288,16 +280,12 @@ impl Records {
         }
         let mut head = [0; RECORD];
         self.file.read_exact(&mut head)?;
-        let [a, b, c, d, e, f, g, h, key] = head;
-        let record = Record {
-            offset,
-            length: u32::from_le_bytes([a, b, c, d]),
-            sum: u32::from_le_bytes([e, f, g, h]),
-            is_key: key == 1,
-        };
-        // 断电之后文件的末尾可能是一段零。
-        let is_complete = record.length > 0 && key <= 1 && offset + u64::from(record.length) <= self.size;
-        Ok(is_complete.then_some(record))
+        let [a, b, c, d, e, f, g, h, kind] = head;
+        // 断电之后文件的末尾可能是一段零，不是任何一种记录。
+        let Some(kind) = Kind::decode(kind) else { return Ok(None) };
+        let (length, sum) = (u32::from_le_bytes([a, b, c, d]), u32::from_le_bytes([e, f, g, h]));
+        let is_complete = offset + u64::from(length) <= self.size;
+        Ok(is_complete.then_some(Record { offset, length, sum, kind }))
     }
 
     fn rewind(&mut self) -> io::Result<()> {
@@ -311,24 +299,25 @@ impl Records {
         Ok((checksum(&data) == record.sum).then_some(data))
     }
 
-    /// 解出第 `index` 帧要用到的记录：从它前面最近的关键帧开始，到它为止。
+    /// 解出第 `index` 帧要用到的记录：从它前面最近的一条独立的开始，到它为止。
     fn group(&mut self, index: u32) -> Result<Vec<Record>, FrameCodecError> {
         let mut group: Vec<Record> = Vec::new();
         let mut scan = || {
             self.rewind()?;
             for _ in 0..=index {
                 let Some(record) = self.next()? else { return Ok(false) };
-                if record.is_key {
+                if record.kind.is_start() {
                     group.clear();
                 }
-                group.push(record);
+                if record.kind != Kind::Repeat {
+                    group.push(record);
+                }
                 self.file.seek_relative(record.length.into())?;
             }
             Ok(true)
         };
         match scan().map_err(|error: io::Error| io_failure("read", &error))? {
-            true if group[0].is_key => Ok(group),
-            true => Err(failure("no key frame")),
+            true => Ok(group),
             // 不给出相邻的帧：宁可报错，也不把别的时刻的画面当成它。
             false => Err(failure("no such frame")),
         }
@@ -341,10 +330,11 @@ impl Records {
             let data = self.data(record).map_err(|error| io_failure("read", &error))?;
             frames.push(data.ok_or_else(|| failure("damaged"))?);
         }
-        let Header { format, width, height } = self.header;
-        let image = match format {
-            Format::Jpeg => images::decode(&frames[frames.len() - 1]).ok_or_else(|| failure("decode"))?,
-            _ => Decoder::open(format, width, height)?.last(&frames)?,
+        let Header { width, height } = self.header;
+        let image = match group {
+            [Record { kind: Kind::Image, .. }] => images::decode(&frames[0]).ok_or_else(|| failure("decode"))?,
+            [Record { kind: Kind::Key, .. }, ..] => Decoder::open(width, height)?.last(&frames)?,
+            _ => return Err(failure("no key frame")),
         };
         if (image.width(), image.height()) != (width, height) {
             return Err(failure("decoded size"));
@@ -358,8 +348,7 @@ impl Records {
             self.rewind()?;
             let (mut frames, mut end) = (0, HEADER as u64);
             while let Some(record) = self.next()? {
-                // 关键帧之前的画面解不开，第一帧不是关键帧的文件没有用。
-                if (frames == 0 && !record.is_key) || self.data(&record)?.is_none() {
+                if (frames == 0 && !record.kind.is_start()) || self.data(&record)?.is_none() {
                     break;
                 }
                 frames += 1;
@@ -407,21 +396,12 @@ mod tests {
     /// 与核心使用的参数一致。
     const SETTINGS: SegmentSettings =
         SegmentSettings { quality: 0.55, key_frame_interval: 30, fallback_bit_rate: 2_000_000 };
-    /// 几帧就跨过一个关键帧。
+    /// 几帧就写下一组。
     const SHORT: SegmentSettings = SegmentSettings { key_frame_interval: 4, ..SETTINGS };
 
-    /// 每种编码各一个，只用这一种。HEVC 的编码器是商店里的扩展，不一定装着。
-    fn codecs() -> Vec<(Format, SegmentFiles)> {
-        let is_available = |format: &Format| match format {
-            Format::Hevc => {
-                let result = Encoder::open(*format, 256, 256, &SETTINGS).map(drop);
-                result.inspect_err(|error| println!("HEVC is not tested: {error}")).is_ok()
-            }
-            _ => true,
-        };
-        let formats = Format::ALL.into_iter().filter(is_available);
-        formats.map(|format| (format, SegmentFiles::with_formats(vec![format]))).collect()
-    }
+    /// 压成视频的，与没有媒体功能时逐张存图的。
+    const CODECS: [(&str, SegmentFiles); 2] =
+        [("video", SegmentFiles { uses_video: true }), ("images", SegmentFiles { uses_video: false })];
 
     struct Files(tempfile::TempDir);
 
@@ -493,32 +473,93 @@ mod tests {
         writer.finish().unwrap();
     }
 
+    /// 文件里依次是哪些记录。
+    fn kinds(path: &Path) -> Vec<Kind> {
+        let mut records = Records::open(File::open(path).unwrap()).unwrap();
+        let mut kinds = Vec::new();
+        while let Some(record) = records.next().unwrap() {
+            kinds.push(record.kind);
+            records.file.seek_relative(record.length.into()).unwrap();
+        }
+        kinds
+    }
+
     #[test]
     fn every_frame_comes_back_by_its_index() {
         let files = Files::new();
-        for (format, codec) in codecs() {
-            let path = files.path(&format!("{format:?}.frames"));
+        for (name, codec) in CODECS {
+            let path = files.path(name);
             // 跨过两个关键帧间隔。
             write(&codec, &path, 70, &SETTINGS);
-            assert_eq!(std::fs::read(&path).unwrap()[5], format as u8);
             for index in [0, 1, 29, 30, 31, 45, 60, 69] {
                 assert_is_frame(&codec.read(&path, index).unwrap(), index);
             }
             // 不存在的帧要报错，不能给出相邻的一帧。
             for index in [70, 71, 1000, u32::MAX] {
-                assert!(codec.read(&path, index).is_err(), "{format:?} frame {index}");
+                assert!(codec.read(&path, index).is_err(), "{name}: frame {index}");
             }
             assert_eq!(codec.recover(&path), Ok(70));
-            println!("{format:?}: {} bytes", path.metadata().unwrap().len());
+            let kinds = kinds(&path);
+            let expected = |index: usize| match (codec.uses_video, index % 30) {
+                (false, _) => Kind::Image,
+                (true, 0) => Kind::Key,
+                (true, _) => Kind::Delta,
+            };
+            assert!(kinds.iter().enumerate().all(|(index, kind)| *kind == expected(index)), "{name}: {kinds:?}");
+            println!("{name}: {} bytes", path.metadata().unwrap().len());
         }
+    }
+
+    #[test]
+    fn frames_that_did_not_change_take_no_space() {
+        let files = Files::new();
+        for (name, codec) in CODECS {
+            let path = files.path(name);
+            let mut writer = start(&codec, &path, &SHORT);
+            for index in [5, 5, 5, 6, 6, 5, 7] {
+                writer.append(&numbered(index)).unwrap();
+            }
+            writer.finish().unwrap();
+            let repeats: Vec<bool> = kinds(&path).iter().map(|kind| *kind == Kind::Repeat).collect();
+            // 每一组从完整的一帧开始，与上一组的最后一帧相同也一样。
+            assert_eq!(repeats, [false, true, true, false, false, false, false], "{name}");
+            for (index, shown) in [5, 5, 5, 6, 6, 5, 7].into_iter().enumerate() {
+                assert_is_frame(&codec.read(&path, index as u32).unwrap(), shown);
+            }
+            assert_eq!(codec.recover(&path), Ok(7));
+        }
+    }
+
+    #[test]
+    fn a_group_that_changes_everywhere_is_written_early() {
+        let mut state = 1u32;
+        let mut noise = || {
+            let pixels = (0..1024 * 768 * 4).map(|_| {
+                state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+                (state >> 24) as u8
+            });
+            PixelImage::from_bgra(1024, 768, 4096, pixels.collect()).unwrap()
+        };
+        let files = Files::new();
+        let path = files.path("noise");
+        let settings = SegmentSettings { quality: 0.1, ..SETTINGS };
+        let mut writer = SegmentFiles::new().create(&path, 1024, 768, &settings).unwrap();
+        for _ in 0..24 {
+            writer.append(&noise()).unwrap();
+        }
+        // 一张 1.1 MB，二十多张就到了上限。
+        assert_eq!(kinds(&path).len(), 23);
+        writer.finish().unwrap();
+        assert_eq!(SegmentFiles::new().recover(&path), Ok(24));
     }
 
     #[test]
     fn details_survive_at_sizes_that_do_not_fill_whole_blocks() {
         // 一两个像素宽的笔画，加上贴着右边与下边的细线。
-        let page = |width: u32, height: u32| {
+        let page = |width: u32, height: u32, index: u32| {
             image(width, height, |x, y| match (x, y) {
                 _ if x + 3 > width || y + 3 > height => [0, 90, 200],
+                _ if y / 24 == index + 1 => [200, 230, 200],
                 _ if y % 24 > 4 && y % 24 < 18 && (x / 7 + y / 24) % 5 != 0 && (x % 7 < 2 || y % 6 == 0) => {
                     [30, 30, 34]
                 }
@@ -526,23 +567,23 @@ mod tests {
             })
         };
         let files = Files::new();
-        for (format, codec) in codecs() {
+        for (name, codec) in CODECS {
             for (width, height) in [(642, 362), (1706, 1080), (130, 66)] {
-                let path = files.path(&format!("{format:?}-{width}"));
-                let original = page(width, height);
+                let path = files.path(&format!("{name}-{width}"));
+                let pages = [0, 1, 0].map(|index| page(width, height, index));
                 let mut writer = codec.create(&path, width, height, &SETTINGS).unwrap();
-                for _ in 0..3 {
-                    writer.append(&original).unwrap();
+                for page in &pages {
+                    writer.append(page).unwrap();
                 }
                 writer.finish().unwrap();
-                for index in 0..3 {
-                    let decoded = codec.read(&path, index).unwrap();
-                    let difference = mean_difference(&original, &decoded);
-                    println!("{format:?} {width}×{height} frame {index}: {difference:.2}");
-                    assert!(difference < 6.0, "{format:?} {width}×{height} frame {index}: {difference}");
+                for (index, page) in pages.iter().enumerate() {
+                    let decoded = codec.read(&path, index as u32).unwrap();
+                    let difference = mean_difference(page, &decoded);
+                    println!("{name} {width}×{height} frame {index}: {difference:.2}");
+                    assert!(difference < 6.0, "{name} {width}×{height} frame {index}: {difference}");
                     for (x, y) in [(width - 1, 20), (20, height - 1), (width - 1, height - 1)] {
                         let [r, _, b] = pixel(&decoded, x, y);
-                        assert!(r < 60 && b > 140, "{format:?} {width}×{height} at {x}, {y}: {r} {b}");
+                        assert!(r < 60 && b > 140, "{name} {width}×{height} at {x}, {y}: {r} {b}");
                     }
                 }
             }
@@ -550,41 +591,23 @@ mod tests {
     }
 
     #[test]
-    fn sizes_a_video_encoder_refuses_are_stored_as_images() {
+    fn sizes_the_video_encoder_refuses_are_stored_as_images() {
         let files = Files::new();
         let codec = SegmentFiles::new();
-        for (width, height) in [(1, 1), (2, 2), (255, 255), (20_000, 20)] {
+        for (width, height) in [(2, 2), (20_000, 20)] {
             let path = files.path(&format!("{width}x{height}"));
             let original = PixelImage::filled(width, height, [60, 160, 90]);
             let mut writer = codec.create(&path, width, height, &SETTINGS).unwrap();
-            // 开得起来、却不接受这个尺寸的编码器：这一段写不成，下一段换别的。
-            if writer.append(&original).is_err() {
-                drop(writer);
-                std::fs::remove_file(&path).unwrap();
-                writer = codec.create(&path, width, height, &SETTINGS).unwrap();
-                writer.append(&original).unwrap();
-            }
+            writer.append(&original).unwrap();
             writer.finish().unwrap();
-            println!("{width}×{height}: format {}", std::fs::read(&path).unwrap()[5]);
+            assert_eq!(kinds(&path), [Kind::Image], "{width}×{height}");
             assert!(mean_difference(&original, &codec.read(&path, 0).unwrap()) < 4.0);
         }
-    }
-
-    #[test]
-    fn a_format_that_failed_is_left_alone_for_a_while() {
-        let files = Files::new();
-        let codec = SegmentFiles::with_formats(vec![Format::H264, Format::Jpeg]);
-        let format = |name: &str| {
-            write(&codec, &files.path(name), 1, &SETTINGS);
-            std::fs::read(files.path(name)).unwrap()[5]
-        };
-        assert_eq!(format("before"), Format::H264 as u8);
-        codec.failures.add(Format::H264);
-        assert_eq!(format("after"), Format::Jpeg as u8);
-
-        let none = SegmentFiles::with_formats(Vec::new());
-        assert!(none.create(&files.path("none"), 256, 192, &SETTINGS).is_err());
-        assert!(!files.path("none").exists());
+        for (width, height) in [(255, 256), (256, 255), (0, 2), (2, 0)] {
+            let path = files.path("odd");
+            assert!(codec.create(&path, width, height, &SETTINGS).is_err());
+            assert!(!path.exists());
+        }
     }
 
     #[test]
@@ -597,21 +620,23 @@ mod tests {
         }
         let padded = PixelImage::from_bgra(256, 192, 256 * 4 + 52, padded).unwrap();
         let files = Files::new();
-        for (format, codec) in codecs() {
-            let path = files.path(&format!("{format:?}"));
+        for (name, codec) in CODECS {
+            let path = files.path(name);
             let mut writer = start(&codec, &path, &SETTINGS);
             writer.append(&padded).unwrap();
+            writer.append(&plain).unwrap();
             writer.finish().unwrap();
             assert_is_frame(&codec.read(&path, 0).unwrap(), 3);
+            assert_eq!(kinds(&path)[1], Kind::Repeat);
         }
     }
 
     /// 没有收尾的文件，可能停在任何一个字节上。
     #[test]
-    fn an_interrupted_segment_keeps_every_complete_frame() {
+    fn an_interrupted_segment_keeps_every_group_that_was_written() {
         let files = Files::new();
-        for (format, codec) in codecs() {
-            let part = files.path(&format!("{format:?}.part"));
+        for (name, codec) in CODECS {
+            let part = files.path(&format!("{name}.part"));
             let mut writer = start(&codec, &part, &SHORT);
             for index in 0..9 {
                 writer.append(&numbered(index)).unwrap();
@@ -620,13 +645,13 @@ mod tests {
 
             let mut best = 0;
             for step in 1..=24 {
-                let copy = files.path(&format!("{format:?}-{step}.part"));
+                let copy = files.path(&format!("{name}-{step}.part"));
                 std::fs::write(&copy, &bytes[..bytes.len() * step / 24]).unwrap();
                 let Ok(frames) = codec.recover(&copy) else {
-                    assert_eq!(best, 0, "{format:?}: a longer file never has fewer frames");
+                    assert_eq!(best, 0, "{name}: a longer file never has fewer frames");
                     continue;
                 };
-                assert!(frames >= best, "{format:?}: a longer file never has fewer frames");
+                assert!(frames >= best, "{name}: a longer file never has fewer frames");
                 best = frames;
                 // 恢复只是截掉尾部，再来一次结果一样。
                 assert_eq!(codec.recover(&copy), Ok(frames));
@@ -635,8 +660,8 @@ mod tests {
                 }
                 assert!(codec.read(&copy, frames).is_err());
             }
-            // 写下的一帧都没有少。
-            assert_eq!(best, 9, "{format:?}");
+            // 两组写下的一帧都没有少，还在等着的一帧没有了。
+            assert_eq!(best, 8, "{name}");
 
             // 原来的分段还能接着写完。
             writer.append(&numbered(9)).unwrap();
@@ -648,8 +673,8 @@ mod tests {
     #[test]
     fn what_follows_a_damaged_frame_is_cut() {
         let files = Files::new();
-        for (format, codec) in codecs() {
-            let path = files.path(&format!("{format:?}"));
+        for (name, codec) in CODECS {
+            let path = files.path(name);
             write(&codec, &path, 9, &SHORT);
             let intact = std::fs::read(&path).unwrap();
 
@@ -664,24 +689,9 @@ mod tests {
             let mut damaged = intact;
             damaged[sixth.offset as usize + sixth.length as usize / 2] ^= 0x10;
             std::fs::write(&path, damaged).unwrap();
-            assert!(codec.read(&path, 5).is_err(), "{format:?}");
+            assert!(codec.read(&path, 5).is_err(), "{name}");
             assert_eq!(codec.recover(&path), Ok(5));
             assert_eq!(path.metadata().unwrap().len(), sixth.offset - RECORD as u64);
-            assert_is_frame(&codec.read(&path, 4).unwrap(), 4);
-        }
-    }
-
-    #[test]
-    fn a_dropped_writer_leaves_what_was_written() {
-        let files = Files::new();
-        for (format, codec) in codecs() {
-            let path = files.path(&format!("{format:?}"));
-            let mut writer = start(&codec, &path, &SETTINGS);
-            for index in 0..5 {
-                writer.append(&numbered(index)).unwrap();
-            }
-            drop(writer);
-            assert_eq!(codec.recover(&path), Ok(5));
             assert_is_frame(&codec.read(&path, 4).unwrap(), 4);
         }
     }
@@ -691,33 +701,29 @@ mod tests {
     #[test]
     fn a_killed_process_leaves_what_was_written() {
         let files = Files::new();
-        for (format, codec) in codecs() {
-            let path = files.path(&format!("{format:?}"));
-            let mut child = Command::new(std::env::current_exe().unwrap())
-                .args(["--exact", "windows::frames::tests::writes_until_killed", "--ignored", "--nocapture"])
-                .env(CHILD, &path)
-                .env("AMAI_TEST_FORMAT", (format as u8).to_string())
-                .stdout(Stdio::piped())
-                .spawn()
-                .unwrap();
-            let mut lines = BufReader::new(child.stdout.take().unwrap()).lines().map_while(Result::ok);
-            assert!(lines.any(|line| line.contains("written 7")), "{format:?}: the child ended early");
-            child.kill().unwrap();
-            child.wait().unwrap();
-            let frames = codec.recover(&path).unwrap();
-            println!("{format:?}: {frames} frames survive");
-            assert!(frames >= 7);
-            assert_is_frame(&codec.read(&path, frames - 1).unwrap(), frames - 1);
-        }
+        let path = files.path("killed");
+        let mut child = Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", "windows::frames::tests::writes_until_killed", "--ignored", "--nocapture"])
+            .env(CHILD, &path)
+            .stdout(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let mut lines = BufReader::new(child.stdout.take().unwrap()).lines().map_while(Result::ok);
+        assert!(lines.any(|line| line.contains("written 8")), "the child ended early");
+        child.kill().unwrap();
+        child.wait().unwrap();
+        let codec = SegmentFiles::new();
+        let frames = codec.recover(&path).unwrap();
+        println!("{frames} frames survive");
+        assert!(frames >= 8);
+        assert_is_frame(&codec.read(&path, frames - 1).unwrap(), frames - 1);
     }
 
     #[test]
     #[ignore = "started by a_killed_process_leaves_what_was_written"]
     fn writes_until_killed() {
         let Some(path) = std::env::var_os(CHILD) else { return };
-        let format = std::env::var("AMAI_TEST_FORMAT").unwrap();
-        let format = Format::ALL.into_iter().find(|known| (*known as u8).to_string() == format).unwrap();
-        let mut writer = start(&SegmentFiles::with_formats(vec![format]), Path::new(&path), &SHORT);
+        let mut writer = start(&SegmentFiles::new(), Path::new(&path), &SHORT);
         for index in 0..10_000 {
             writer.append(&numbered(index)).unwrap();
             println!("written {}", index + 1);
@@ -730,9 +736,15 @@ mod tests {
         let codec = SegmentFiles::new();
         std::fs::write(files.path("garbage"), b"garbage that is longer than a header").unwrap();
         std::fs::write(files.path("empty"), b"").unwrap();
-        let header = Header { format: Format::Jpeg, width: 256, height: 192 }.encode();
+        let header = Header { width: 256, height: 192 }.encode();
         std::fs::write(files.path("header"), header).unwrap();
-        for name in ["garbage", "empty", "header", "missing"] {
+        // 关键帧丢了的：后面的一帧解不开。
+        write(&codec, &files.path("whole"), 2, &SETTINGS);
+        let whole = std::fs::read(files.path("whole")).unwrap();
+        let mut records = Records::open(File::open(files.path("whole")).unwrap()).unwrap();
+        let second = records.group(1).unwrap()[1].offset as usize - RECORD;
+        std::fs::write(files.path("keyless"), [&whole[..HEADER], &whole[second..]].concat()).unwrap();
+        for name in ["garbage", "empty", "header", "keyless", "missing"] {
             let path = files.path(name);
             for error in [codec.read(&path, 0).err(), codec.recover(&path).err()] {
                 let error = error.expect("must not be readable").to_string();
@@ -770,28 +782,27 @@ mod tests {
     #[test]
     fn segments_are_read_while_another_is_written() {
         let files = Files::new();
-        for (format, codec) in codecs() {
-            let finished = files.path(&format!("{format:?}-finished"));
-            write(&codec, &finished, 9, &SHORT);
-            // 写入器建在一个线程，用在另一个线程。
-            let mut writer = start(&codec, &files.path(&format!("{format:?}-current")), &SHORT);
-            std::thread::scope(|scope| {
-                scope.spawn(move || {
-                    for index in 0..30 {
-                        writer.append(&numbered(index)).unwrap();
-                    }
-                    writer.finish().unwrap();
-                });
-                for offset in 0..2 {
-                    let (codec, finished) = (&codec, &finished);
-                    scope.spawn(move || {
-                        for index in (offset..9).step_by(2) {
-                            assert_is_frame(&codec.read(finished, index).unwrap(), index);
-                        }
-                    });
+        let codec = SegmentFiles::new();
+        let (finished, current) = (files.path("finished"), files.path("current"));
+        write(&codec, &finished, 9, &SHORT);
+        // 写入器建在一个线程，用在另一个线程。
+        let mut writer = start(&codec, &current, &SHORT);
+        std::thread::scope(|scope| {
+            scope.spawn(move || {
+                for index in 0..30 {
+                    writer.append(&numbered(index)).unwrap();
                 }
+                writer.finish().unwrap();
             });
-            assert_eq!(codec.recover(&files.path(&format!("{format:?}-current"))), Ok(30));
-        }
+            for offset in 0..2 {
+                let (codec, finished) = (&codec, &finished);
+                scope.spawn(move || {
+                    for index in (offset..9).step_by(2) {
+                        assert_is_frame(&codec.read(finished, index).unwrap(), index);
+                    }
+                });
+            }
+        });
+        assert_eq!(codec.recover(&current), Ok(30));
     }
 }

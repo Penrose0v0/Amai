@@ -9,13 +9,15 @@ use std::path::Path;
 use std::time::Duration;
 
 use amai_contract::hub::PrivacyLevel;
-use amai_node_core::capture::{CapturedSurface, TextExtraction};
+use amai_node_core::capture::{CapturedSurface, OcrLine, OcrResult, TextExtraction};
+use amai_node_core::geometry::{Rect, UnitRect};
+use amai_node_core::image::PixelImage;
 use amai_node_core::outbox::{
     EraseError, EraseScope, HubIngestTransport, IngestOptions, IngestTransport, Limits, OutboxStatus, TimeRange,
 };
 use connectrpc::ErrorCode;
 use outbox_support::*;
-use seal_fixtures::{SECRET, recognized};
+use seal_fixtures::{SECRET, color, decoded, line, pictured, recognized, window};
 use uuid::Uuid;
 
 fn surfaces(device: u32, batches: std::ops::RangeInclusive<u32>) -> Vec<Uuid> {
@@ -315,6 +317,46 @@ async fn an_erase_made_on_the_hub_reaches_what_a_device_still_holds() {
     assert_eq!(node.pipeline.statistics().erased, 1);
 }
 
+/// 在 Hub 那台机器上删除时另一台不在线：它还没送到的那部分，回来之后也不再出现。
+#[tokio::test]
+async fn an_erase_on_one_node_covers_what_another_recorded_while_it_was_away() {
+    let Some(hub) = launch().await else { return };
+    let (root, contents) = (tempfile::tempdir().unwrap(), Contents::of(&hub));
+    let (home, laptop) = (Device::local(&hub), Device::remote(&hub, "laptop").await);
+    let [at_home, away] = ["home", "laptop"].map(|name| root.path().join(name));
+    let node = Node::open(&at_home, &home, options(100)).await;
+    node.capture((1..=6).map(|n| batch(1, n, 0))).await;
+    node.upload().await;
+    let other = Node::open(&away, &laptop, options(100)).await;
+    other.capture((1..=2).map(|n| batch(2, n, 0))).await;
+    other.upload().await;
+    other.pipeline.stop().await;
+    let other = Node::open(&away, &laptop, options(1)).await;
+    other.capture((3..=6).map(|n| batch(2, n, 0))).await;
+
+    let erased = during(2, 4);
+    node.erase(erased).await.unwrap();
+    for device in 1..=2 {
+        let kept = contents.stored(surfaces(device, 1..=6)).await;
+        assert!(!kept.iter().any(|id| surfaces(device, 2..=4).contains(id)), "device {device}: {kept:?}");
+    }
+
+    other.upload().await;
+    for device in 1..=2 {
+        assert_eq!(contents.stored(surfaces(device, 1..=6)).await, [1, 5, 6].map(|n| surface_id(device, n)));
+    }
+    // 第一批的回答里带着墓碑，从那以后这段时间的内容不再离开这台设备。
+    assert_eq!(other.line.batches(), [3, 5, 6].map(|n| id_text(batch_id(2, n))));
+    assert_eq!(*other.purged.lock().unwrap(), [erased]);
+    let id = laptop.id().await;
+    soon("the acknowledgement", async {
+        while contents.device(&id).await.behind_tombstones {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    })
+    .await;
+}
+
 /// 两种删除的范围不同：没有权限时不自己换成另一种，那不再是用户要的删除。
 #[tokio::test]
 async fn a_device_that_may_only_report_cannot_erase_for_every_device() {
@@ -380,12 +422,50 @@ async fn the_hub_checks_l4_again_and_what_it_cannot_take_yet_does_not_hold_up_th
     assert_eq!(node.pipeline.statistics().upload.retried_later, 1);
 }
 
+/// Hub 按内容块的坐标遮挡 L4 的行：坐标要正好落在那一行的像素上。只露出一部分的窗口，画面补到整个窗口大小之后也一样。
+#[tokio::test]
+async fn protected_lines_are_where_the_hub_masks_them() {
+    let Some(hub) = launch().await else { return };
+    let (root, contents) = (tempfile::tempdir().unwrap(), Contents::of(&hub));
+    let node = Node::open(root.path(), &Device::local(&hub), options(100)).await;
+    // 只有右下的四分之一露在屏幕上，一单位两像素；画面里那一行是红的，其余是蓝的。
+    let shown = Rect::new(300.0, 250.0, 200.0, 150.0);
+    let is_line = |x: u32, y: u32| (80..320).contains(&x) && (180..210).contains(&y);
+    let pixels = (0..300).flat_map(|y| (0..400).map(move |x| (x, y)));
+    let pixels = pixels.flat_map(|(x, y)| if is_line(x, y) { [0, 0, 255, 255] } else { [255, 0, 0, 255] }).collect();
+    let picture = PixelImage::from_bgra(400, 300, 400 * 4, pixels).unwrap();
+    let line = OcrLine { bounds: Some(UnitRect::new(0.6, 0.8, 0.3, 0.05)), ..line("password: hunter2", 0.0) };
+    let text = TextExtraction::Fresh(OcrResult { lines: vec![line] });
+    let id = surface_id(1, 1);
+    let surface = pictured(CapturedSurface { id, ..window(text) }, &picture, shown);
+    node.capture([seal(batch_id(1, 1), time_of(1), vec![surface])]).await;
+    node.upload().await;
+
+    let found = contents.observation(id).await.unwrap();
+    let [block] = &found.blocks[..] else { panic!("{:?}", found.blocks) };
+    assert_eq!(block.privacy_level, PrivacyLevel::PRIVACY_LEVEL_L4);
+    let image = decoded(&contents.image(id, 4320).await.unwrap());
+    assert_eq!((image.width(), image.height()), (800, 600));
+    let place = |unit: f64, length: u32| (unit * f64::from(length)).round() as u32;
+    let (left, right) = (place(block.r#box.x, 800), place(block.r#box.x + block.r#box.width, 800));
+    let (top, bottom) = (place(block.r#box.y, 600), place(block.r#box.y + block.r#box.height, 600));
+    // 压缩会让边缘的几个像素混色。
+    let is_red = |x, y| matches!(color(&image, x, y), [b, _, r] if r > 200 && b < 60);
+    let is_blue = |x, y| matches!(color(&image, x, y), [b, _, r] if b > 200 && r < 60);
+    for (x, y) in [(left + 4, top + 4), (right - 5, top + 4), (left + 4, bottom - 5), (right - 5, bottom - 5)] {
+        assert!(is_red(x, y), "({x}, {y}) is {:?}", color(&image, x, y));
+    }
+    let (middle, center) = ((left + right) / 2, (top + bottom) / 2);
+    for (x, y) in [(left - 9, center), (right + 8, center), (middle, top - 9), (middle, bottom + 8)] {
+        assert!(is_blue(x, y), "({x}, {y}) is {:?}", color(&image, x, y));
+    }
+}
+
 // MARK: 事后识别
 
 #[tokio::test]
 async fn text_that_is_recognized_later_completes_what_was_uploaded_before() {
     use amai_node_core::capture::DeferredRecognition;
-    use amai_node_core::geometry::UnitRect;
     use amai_node_core::seal::deferred::RecognitionQueue;
 
     let Some(hub) = launch().await else { return };

@@ -1,9 +1,17 @@
 use tauri::webview::PlatformWebview;
 use webview2_com::CapturePreviewCompletedHandler;
 use webview2_com::Microsoft::Web::WebView2::Win32::COREWEBVIEW2_CAPTURE_PREVIEW_IMAGE_FORMAT_PNG;
+use windows::Win32::Foundation::HWND;
 use windows::Win32::System::Com::{IStream, STATFLAG_NONAME, STATSTG, STREAM_SEEK_SET};
 use windows::Win32::UI::Shell::SHCreateMemStream;
+use windows::Win32::UI::WindowsAndMessaging::IsWindowVisible;
 use windows::core::{Error, HRESULT, Result};
+
+pub(super) fn is_visible(webview: &PlatformWebview) -> bool {
+    let mut window = HWND::default();
+    // SAFETY: 输出参数在调用期间有效；窗口由网页视图给出。
+    unsafe { webview.controller().ParentWindow(&mut window).is_ok() && IsWindowVisible(window).as_bool() }
+}
 
 /// 在主线程上调用；`done` 稍后在主线程上收到 PNG。
 pub(super) fn picture(webview: &PlatformWebview, done: impl Fn(Option<Vec<u8>>) + 'static) {

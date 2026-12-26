@@ -224,6 +224,8 @@ fn set_up(
     });
 
     lifecycle::install(app);
+    #[cfg(target_os = "macos")]
+    single_instance::listen(app, &state_directory);
     #[cfg(windows)]
     crate::system_window::install(app, &state_directory).map_err(io::Error::from)?;
     listen_for_hot_key(app);

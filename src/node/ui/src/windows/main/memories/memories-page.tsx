@@ -88,6 +88,7 @@ export default function MemoriesPage() {
     }),
     [category, selectedId, expanded, open],
   )
+  const closeMemory = () => board.select(undefined)
   const closePerson = () => setView((current) => ({ ...current, personId: undefined, selectedId: undefined }))
 
   const listArea = useRef<HTMLDivElement>(null)
@@ -133,10 +134,11 @@ export default function MemoriesPage() {
               memoryId={selectedId}
               notice={exists ? t('同一分类里已经有一条文字完全相同的记忆，没有新建；已为你选中它。') : undefined}
               onEdit={(memory) => setEditing({ kind: 'memory', memory })}
-              onClose={() => board.select(undefined)}
+              onClose={closeMemory}
             />
           ) : null
         }
+        onCollapse={closeMemory}
       >
         <PageActions>
           {category === 'social' ? (

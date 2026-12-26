@@ -26,7 +26,7 @@ use tokio_util::sync::CancellationToken;
 use crate::desktop::Desktop;
 use crate::node::FileSecrets;
 use crate::options::Options;
-use crate::serve::{Backend, ServeOptions, Server};
+use crate::serve::{Backend, ServeOptions, Server, ShellActions};
 use crate::{ProbeError, Result};
 
 pub async fn serve(options: &Options) -> Result<()> {
@@ -56,20 +56,21 @@ pub async fn serve(options: &Options) -> Result<()> {
     tokio::pin!(stopped);
     let stop_requested = stop_requested();
     tokio::pin!(stop_requested);
+    let quit = Arc::new(Notify::new());
     loop {
         let node = installation.start().await?;
         let cancel = CancellationToken::new();
-        let backend = Backend { api: node.api(), assistant: Some(node.assistant().clone()) };
+        let shell = ShellActions { assistant: node.assistant().clone(), quit: quit.clone() };
+        let backend = Backend { api: node.api(), shell: Some(shell) };
         let is_over = tokio::select! {
             () = server.run(backend, &cancel) => true,
             () = installation.shell.relaunch.notified() => false,
+            () = quit.notified() => true,
             () = &mut stopped => true,
             result = &mut stop_requested => { result?; true }
         };
-        if !is_over {
-            // 请求重新启动的那次调用还没有收到回答。
-            tokio::time::sleep(Duration::from_millis(200)).await;
-        }
+        // 请求退出、重新启动的那次调用还没有收到回答。
+        tokio::time::sleep(Duration::from_millis(200)).await;
         cancel.cancel();
         node.stop().await;
         if is_over {
@@ -194,7 +195,8 @@ impl RealSources {
 fn hub(options: &Options, home: &Path) -> Result<HubProgram> {
     let mut program = HubProgram::from(std::path::absolute(options.path("hub-bin")?)?);
     let given = options.text("hub-arguments").unwrap_or_default().split_whitespace();
-    program.arguments = ["--mcp-listen", "off", "--exit-with-parent"].into_iter().chain(given).map(Into::into).collect();
+    program.arguments =
+        ["--mcp-listen", "off", "--exit-with-parent"].into_iter().chain(given).map(Into::into).collect();
     let home = home.to_str().ok_or("the directory is not valid Unicode")?;
     program.environment = ["HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA"]
         .map(|variable| (variable, home))
@@ -202,7 +204,9 @@ fn hub(options: &Options, home: &Path) -> Result<HubProgram> {
         .chain([("AMAI_HUB_BACKUP_DIR", "off"), ("AMAI_HUB_SECRETS", "file")])
         .map(|(name, value)| (name.into(), value.into()))
         // 测试构建的 Hub 由它们选择按脚本回答的模型。监管者不把外面的 AMAI_* 带给 Hub。
-        .chain(std::env::vars().filter(|(name, _)| name.starts_with("AMAI_HUB_TEST_")).map(|(n, v)| (n.into(), v.into())))
+        .chain(
+            std::env::vars().filter(|(name, _)| name.starts_with("AMAI_HUB_TEST_")),
+        )
         .collect();
     Ok(program)
 }

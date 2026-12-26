@@ -108,6 +108,32 @@ fn one_bad_value_does_not_discard_the_rest() {
     }
 }
 
+/// 边界与已经安装的版本相同：它接受的都接受，过了边界的都不接受。
+#[test]
+fn values_are_accepted_up_to_their_limits() {
+    let limits = [
+        ("screen", "interval", json!([1, 5, 10, 20, 30, 60]), json!([0, 2, 59, 61])),
+        ("screen", "targetHeight", json!([720, 1080]), json!([719, 1081])),
+        ("screen", "recognitionHeight", json!([720, 4320]), json!([719, 4321])),
+        ("screen", "encodeQuality", json!([0, 1]), json!([-0.01, 1.01])),
+        ("spool", "maxBytes", json!([67_108_864]), json!([67_108_863])),
+        ("spool", "maxAge", json!([600]), json!([599])),
+        ("observations", "ocrDutyCycle", json!([0.01, 1]), json!([0, 1.01])),
+    ];
+    for (section, key, accepted, refused) in limits {
+        let problems = |value: &Value| {
+            let content = json!({ section: { key: value } });
+            Fixture::with(&content.to_string()).file.load().problems
+        };
+        for value in accepted.as_array().unwrap() {
+            assert_eq!(problems(value), Vec::<String>::new(), "{section}.{key} = {value}");
+        }
+        for value in refused.as_array().unwrap() {
+            assert_eq!(problems(value), [format!("{section}.{key}")], "{value}");
+        }
+    }
+}
+
 #[test]
 fn whole_numbers_may_be_written_as_decimals() {
     let fixture = Fixture::with(r#"{"screen": {"interval": 5.0, "targetHeight": 720.0, "recognitionHeight": 1440}}"#);

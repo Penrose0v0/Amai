@@ -108,6 +108,35 @@ test('the picture opens large and closes again', async ({ open }) => {
   await expect(inspector(page)).toBeVisible()
 })
 
+/** 没有画面的原因、列表里的几个字、详情里的说明。认不出的原因只说显示不出来。 */
+const MISSING = [
+  ['none', '未保存截图', '这一条没有保存截图。'],
+  ['withheld', '截图未保存', '这张截图没能完成脱敏，所以没有保存。'],
+  ['expired', '截图已过期', '截图已超过保留期限，已删除。'],
+  ['unreadable', '截图已损坏', '截图文件损坏，无法显示。'],
+  ['something new', '无法显示截图', '无法显示截图。'],
+] as const
+
+test('every reason why there is no picture is told apart, in the list and in the details', async ({ open }) => {
+  let page = await open('index.html')
+  await showScreenHistory(page)
+  const ids = await records(page).evaluateAll((elements) => elements.map((element) => (element as HTMLElement).dataset.record!))
+  const missing = MISSING.map(([reason, short, full], index) => ({ id: ids[index]!, reason, short, full }))
+  // 问过的原因会记住：重新打开，在显示这一页之前改好。
+  page = await open('index.html')
+  await expect(page.getByRole('radio', { name: '屏幕记录' })).toBeVisible()
+  await page.evaluate((changes) => {
+    const { observations } = (window as unknown as { amaiMock: { store: { observations: Map<string, { image: string }> } } }).amaiMock.store
+    for (const { id, reason } of changes) observations.get(id)!.image = reason
+  }, missing)
+  await showScreenHistory(page)
+  for (const { id, short, full } of missing) {
+    await expect(record(page, id)).toContainText(short)
+    await record(page, id).click()
+    await expect(inspector(page)).toContainText(full)
+  }
+})
+
 test('the inspector is resized by dragging, within its limits, and remembers its width', async ({ open }) => {
   const page = await open('index.html')
   await showScreenHistory(page)
@@ -126,6 +155,14 @@ test('the inspector is resized by dragging, within its limits, and remembers its
   await showScreenHistory(page)
   await records(page).first().click()
   expect(await width()).toBe(560)
+  // 拖到最右边就是收起，与点关闭按钮一样。
+  const right = page.viewportSize()!.width
+  await page.mouse.move(right - 560, 400)
+  await page.mouse.down()
+  await page.mouse.move(right - 20, 400, { steps: 5 })
+  await page.mouse.up()
+  await expect(inspector(page)).toBeHidden()
+  await expect(page.locator('[data-record][aria-pressed="true"]')).toHaveCount(0)
 })
 
 test('erasing the last hour takes its records off the page', async ({ open }) => {

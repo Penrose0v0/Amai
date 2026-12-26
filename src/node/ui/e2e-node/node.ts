@@ -60,8 +60,15 @@ export class RunningNode {
     const { process } = this
     this.process = undefined
     if (!process || process.exitCode !== null) return
-    process.kill('SIGTERM')
-    await once(process, 'exit')
+    const exited = once(process, 'exit')
+    await this.act('/quit')
+    await exited
+  }
+
+  /** 浏览器里没有快捷键与托盘，用请求代替。 */
+  private async act(path: string): Promise<void> {
+    const response = await fetch(this.address + path, { method: 'POST', headers: { authorization: `Bearer ${this.token}` } })
+    expect(response.status, path).toBe(204)
   }
 
   /** 像从系统的菜单里那样打开一个窗口。 */
@@ -73,15 +80,23 @@ export class RunningNode {
 
   /** 按快捷键唤出助手面板：先读好正在看的窗口与选中的文字，再显示。 */
   async summonAssistant(): Promise<Page> {
-    const response = await fetch(`${this.address}/panel/open`, { method: 'POST', headers: { authorization: `Bearer ${this.token}` } })
-    expect(response.status).toBe(204)
+    await this.act('/panel/open')
     return this.open('assistant.html')
+  }
+
+  /** 调用 Hub 的一个方法（JSON 编码），用来写好只有模型才会写的内容。 */
+  async call(method: string, request: object): Promise<void> {
+    const headers = { authorization: `Bearer ${this.token}`, 'content-type': 'application/json' }
+    const response = await fetch(`${this.address}/${method}`, { method: 'POST', headers, body: JSON.stringify(request) })
+    expect(response.status, await response.text()).toBe(200)
   }
 
   /** Hub 的进程突然没了。 */
   killHub(): void {
-    const hub = execFileSync('pgrep', ['-P', String(this.process!.pid)], { encoding: 'utf8' }).trim()
-    process.kill(Number(hub), 'SIGKILL')
+    const node = String(this.process!.pid)
+    const list = `(Get-CimInstance Win32_Process -Filter "ParentProcessId=${node} AND Name LIKE 'amai-hub%'").ProcessId`
+    const [command, ...options] = process.platform === 'win32' ? ['powershell', '-NoProfile', '-Command', list] : ['pgrep', '-P', node]
+    process.kill(Number(execFileSync(command, options, { encoding: 'utf8' })), 'SIGKILL')
   }
 
   async dispose(): Promise<void> {

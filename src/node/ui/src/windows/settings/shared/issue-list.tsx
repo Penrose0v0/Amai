@@ -31,7 +31,7 @@ const PAGES: Partial<Record<IssueAction, SettingsPage>> = {
 
 function IssueRow({ issue, status, page: current }: { issue: Issue; status: NodeStatus; page: SettingsPage | undefined }) {
   const show = useShowSettingsPage()
-  const run = useMutation({ mutationFn: (action: IssueAction) => perform(action) })
+  const run = useMutation({ mutationFn: performIssueAction })
   const { message, notes } = issueText(issue, status)
   const upgrading = issue.kind === IssueKind.HUB_PROCESS && status.hub?.phase === HubPhase.UPGRADING_DATABASE
   const actions = issue.actions.flatMap((action) => {
@@ -66,7 +66,8 @@ function IssueRow({ issue, status, page: current }: { issue: Issue; status: Node
   )
 }
 
-function perform(action: IssueAction): Promise<unknown> {
+/** 打开设置某一页的几种不在这里：它们属于显示问题的那个窗口。 */
+export function performIssueAction(action: IssueAction): Promise<unknown> {
   switch (action) {
     case IssueAction.GRANT_SCREEN_RECORDING:
       return call(NodeService.method.requestPermission, { kind: PermissionKind.SCREEN_RECORDING })
