@@ -128,7 +128,7 @@ for item in "${STAGE}/Contents/MacOS/amai-mcp" "${STAGE}/Contents/MacOS/amai-hub
 done
 
 # 从这个位置运行着的那一份要先退出：文件换掉之后，旧进程的签名与磁盘上的不再一致，系统会把它当成没有授权的程序。
-# 按可执行文件的路径找（各变体的进程名都是 Amai）。SIGTERM 是正常退出，它会先收尾（最多 15 秒）；第二次立即结束。
+# 按可执行文件的路径找（各变体的进程名都是 Amai）。SIGTERM 是正常退出，它会先收尾（最多 30 秒）；第二次立即结束。
 running_pids() {
     pgrep -x Amai 2>/dev/null | while read -r pid; do
         [ "$(ps -o comm= -p "${pid}" 2>/dev/null)" = "${APP_DIR}/Contents/MacOS/Amai" ] && echo "${pid}"
@@ -140,7 +140,7 @@ for _ in 1 2; do
     echo "→ quitting the copy that runs from there"
     # shellcheck disable=SC2086
     kill -TERM ${pids} 2>/dev/null || true
-    for _ in $(seq 1 40); do
+    for _ in $(seq 1 70); do
         [ -z "$(running_pids)" ] && break
         sleep 0.5
     done

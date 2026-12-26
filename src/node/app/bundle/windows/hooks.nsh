@@ -117,7 +117,7 @@ Var AsideMcp
 !macro FREE_PROGRAMS
   Delete "$TEMP\ns*.tmp.amai"
   Delete "$INSTDIR\ns*.tmp.amai"
-  ; 由已经安装的那一份去请正在运行的退出，它等到对方收尾完（最多 20 秒）。
+  ; 由已经安装的那一份去请正在运行的退出，它等到对方收尾完（最多 35 秒）。
   StrCpy $0 0
   ${If} ${FileExists} "$INSTDIR\${MAINBINARYNAME}.exe"
     ClearErrors

@@ -23,7 +23,7 @@ const TRAFFIC_LIGHTS_LEFT: f64 = 18.0;
 /// 主窗口的位置在应用的偏好里用这个名字。
 pub(crate) const FRAME_NAME: &str = "Amai.main";
 
-pub(super) fn configure<'a>(builder: Builder<'a>, _: &Path) -> Builder<'a> {
+pub(super) fn configure<'a>(builder: Builder<'a>, _: &AppHandle, _: &Path) -> Builder<'a> {
     // 按住链接不弹预览：预览会去加载链接。
     builder.initialization_script(window_requests::SCRIPT).allow_link_preview(false)
 }

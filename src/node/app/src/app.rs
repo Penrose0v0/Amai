@@ -211,7 +211,7 @@ fn set_up(
     #[cfg(windows)]
     let installer = SystemInstaller::new(app.clone(), &state_directory, &version);
     app.manage(Parts {
-        tray: Tray::new(app, badge, perform)?,
+        tray: Tray::new(app, name.clone(), badge, perform)?,
         pages: Pages::new(calls, name.clone(), state_directory.clone(), !instance.is_official()),
         panel: Panel::default(),
         commands: Commands::default(),
@@ -227,7 +227,10 @@ fn set_up(
     #[cfg(target_os = "macos")]
     single_instance::listen(app, &state_directory);
     #[cfg(windows)]
-    crate::system_window::install(app, &state_directory).map_err(io::Error::from)?;
+    {
+        crate::system_window::install(app, &state_directory).map_err(io::Error::from)?;
+        crate::webview2::discard_crash_dumps(&crate::webview2::directory(&state_directory));
+    }
     listen_for_hot_key(app);
     follow::start(app);
     if let Some(verification) = verification {

@@ -11,12 +11,19 @@ use crate::{panel, webview2};
 
 type Builder<'a> = WebviewWindowBuilder<'a, Wry, AppHandle>;
 
-pub(super) fn configure<'a>(builder: Builder<'a>, state_directory: &Path) -> Builder<'a> {
-    builder
+/// 在后台线程上调用。
+pub(super) fn configure<'a>(builder: Builder<'a>, app: &AppHandle, state_directory: &Path) -> Builder<'a> {
+    let directory = webview2::directory(state_directory);
+    let builder = builder
         .initialization_script(include_str!("../scripts/drag_regions.js"))
-        .data_directory(state_directory.join("webview"))
+        .data_directory(directory.clone())
         // 刷新、打印、查找这些是浏览器的快捷键；拷贝、粘贴、全选不受影响。
-        .browser_accelerator_keys(false)
+        .browser_accelerator_keys(false);
+    match webview2::environment(app, directory) {
+        Some(environment) => builder.with_environment(environment),
+        // 网页视图库会自己再建一次；还是不行时窗口打不开，由它报告。
+        None => builder,
+    }
 }
 
 pub(super) fn decorate<'a>(builder: Builder<'a>, _: &AppHandle, page: Page) -> Builder<'a> {
@@ -35,7 +42,7 @@ fn background() -> Color {
 
 /// 窗口建好、还没有显示时：放回上次的位置，之后关闭时记住。
 pub(super) fn prepare(window: &WebviewWindow, page: Page, state_directory: &Path) -> tauri::Result<()> {
-    webview2::configure(window, page)?;
+    webview2::configure(window, page, webview2::directory(state_directory))?;
     match page {
         Page::Main => {}
         Page::Assistant => return panel::prepare(window, state_directory),
