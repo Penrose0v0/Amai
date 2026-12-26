@@ -139,7 +139,12 @@ async fn revoked_while_uploading(owner: &Node, lost: &Node, other: &Node) -> Res
         Ok::<_, Failure>(owner.revoke(&id).await?)
     };
     let (stopped, ()) = tokio::try_join!(upload, revoke)?;
-    ensure(stopped.needs_pairing(), format!("上传停在 {stopped:?}"))?;
+    // 吊销时已经通过认证、正要写入的那一次由存储层拒绝，错误码不同；之后的每一次都说要重新配对。
+    let refused = matches!(stopped.code(), Some(ErrorCode::Unauthenticated | ErrorCode::PermissionDenied));
+    ensure(refused, format!("上传停在 {stopped:?}"))?;
+    let next = *uploaded.borrow() + 1;
+    let again = lost.submit("upload", next..=next).await.err();
+    ensure(again.as_ref().is_some_and(HubError::needs_pairing), format!("再次上传得到 {again:?}"))?;
     let ended = end(&mut changes).await;
     ensure(ended.as_ref().is_some_and(HubError::needs_pairing), format!("流停在 {ended:?}"))?;
 
