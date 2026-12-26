@@ -17,6 +17,7 @@ use http_body_util::BodyExt;
 use http_body_util::combinators::UnsyncBoxBody;
 use tower::ServiceExt;
 
+pub mod images;
 pub mod routes;
 
 use routes::{Priority, Route};
@@ -281,6 +282,26 @@ mod tests {
         let error: serde_json::Value = serde_json::from_slice(&bytes(response).await).unwrap();
         assert_eq!(error["code"], "unimplemented");
         assert!(hub.seen.lock().unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn images_are_fetched_with_a_low_priority_and_are_not_cached() {
+        use super::images::ImageFormats;
+
+        let hub = Arc::new(FakeHub::default());
+        let api = api(hub.clone());
+        let response = api.image("/obs-1?max_height=360", ImageFormats::JpegOnly).await;
+        assert_eq!(response.status(), 200);
+        // 假的 Hub 给的不是图像：不按它说的类型交给网页。
+        assert_eq!(response.headers()["content-type"], "application/octet-stream");
+        assert_eq!(response.headers()["cache-control"], "no-store");
+        assert_eq!(api.image("/../admin", ImageFormats::Any).await.status(), 404);
+
+        let seen = hub.seen.lock().unwrap();
+        assert_eq!(seen.len(), 1);
+        assert_eq!(seen[0].1, Priority::Background);
+        assert_eq!(seen[0].0.uri(), "/v1/observations/obs-1/image?max_height=360");
+        assert_eq!(seen[0].0.headers()["accept"], "image/jpeg");
     }
 
     #[tokio::test]

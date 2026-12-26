@@ -16,6 +16,7 @@ pub mod clock;
 pub mod geometry;
 pub mod hub;
 pub mod image;
+pub mod node;
 pub mod outbox;
 pub mod perception;
 pub mod platform;
