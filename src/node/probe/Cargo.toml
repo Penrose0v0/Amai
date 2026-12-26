@@ -16,6 +16,7 @@ base64.workspace = true
 bytes.workspace = true
 connectrpc.workspace = true
 futures.workspace = true
+hex.workspace = true
 http.workspace = true
 http-body-util.workspace = true
 hyper.workspace = true
@@ -28,7 +29,8 @@ serde_json.workspace = true
 sha2.workspace = true
 subtle.workspace = true
 thiserror.workspace = true
-tokio.workspace = true
+# `test-util`：评测里的场景时钟（bench-node）拨动的是 tokio 的计时器。
+tokio = { workspace = true, features = ["test-util"] }
 tokio-util.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true

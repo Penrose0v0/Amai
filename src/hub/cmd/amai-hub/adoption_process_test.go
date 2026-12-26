@@ -31,6 +31,9 @@ var (
 
 func faultInjectionBinary(t *testing.T) string {
 	t.Helper()
+	if _, err := exec.LookPath("go"); err != nil {
+		t.Skip("the go tool is not on PATH")
+	}
 	faultOnce.Do(func() {
 		dir, err := os.MkdirTemp("", "amai-hub-fault-")
 		if err != nil {

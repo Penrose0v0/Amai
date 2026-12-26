@@ -7,10 +7,19 @@ import { Tooltip } from './ui/feedback'
 
 const control = 'inline-flex h-(--toolbar-control) shrink-0 items-center justify-center border border-card-border bg-card rounded-toolbar'
 
-/** 顶栏上的图标按钮。`menu` 为真时带一个向下的箭头，作为 MenuTrigger 的内容使用。 */
-export function ToolbarButton({ icon: Icon, label, menu = false, className, ...props }: ComponentProps<'button'> & { icon: LucideIcon; label: string; menu?: boolean }) {
+interface ToolbarButtonProps extends ComponentProps<'button'> {
+  icon: LucideIcon
+  label: string
+  /** 悬停时更完整的说明；缺省与 `label` 相同。 */
+  hint?: string
+  /** 带一个向下的箭头，作为 MenuTrigger 的内容使用。 */
+  menu?: boolean
+}
+
+/** 顶栏上的图标按钮。 */
+export function ToolbarButton({ icon: Icon, label, hint, menu = false, className, ...props }: ToolbarButtonProps) {
   return (
-    <Tooltip content={label}>
+    <Tooltip content={hint ?? label}>
       <button
         type="button"
         aria-label={label}

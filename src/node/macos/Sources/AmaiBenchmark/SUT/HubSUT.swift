@@ -10,6 +10,7 @@ import SwiftProtobuf
 // 评测经 Unix socket 与本地令牌、用 Connect 协议调用它（docs/benchmark.md §7.4，docs/host-client-architecture.md §9.6）。
 //
 // 感知一侧不变：批次仍由本进程里同一份 Swift 代码（`Sealer`）封装，之后经 `IngestService.Submit` 上报，图像先 `PUT /v1/blobs/{sha256}`。
+// 评价另一个进程里的 Node 时（`HubDriver.node`）由它封装，上报的这一段相同。
 // 产品本来就有的读写走正式的服务（ObservationService、ActivityService、MemoryService、PeopleService、EvidenceService、PrivacyService）；
 // 只有测试需要的入口走 TestControlService（src/proto/amai/v1/testcontrol.proto，只在测试构建里存在）。
 // 以别的访问主体读取时带请求头 Amai-Test-Principal（测试构建才识别）：验证的是存储层按主体过滤，不是"令牌 → 主体"的映射。
@@ -29,6 +30,7 @@ public struct HubDriver: SUTDriver {
     /// 额外交给 Hub 进程的环境变量。测试用它选择测试构建里不调用模型的替身（`AMAI_HUB_TEST_GENERATION_ENGINE=scripted` 等，
     /// 见 src/hub/internal/testcontrol/testcontrol.go 的 testFakes）；正式运行不设。
     public var environment: [String: String] = [:]
+    public var node: NodeProgram?
 
     public init(binary: URL) { self.binary = binary }
 
@@ -36,7 +38,7 @@ public struct HubDriver: SUTDriver {
         var environment = environment
         // 测试构建：对外 MCP 的"现在"（src/hub/internal/testcontrol 的 EnvMCPNow）。
         if let now = spec.externalNow { environment["AMAI_HUB_TEST_MCP_NOW"] = ISO8601DateFormatter().string(from: now) }
-        return try await HubSUT.launch(binary: binary, spec: spec, startTimeout: startTimeout, environment: environment)
+        return try await HubSUT.launch(binary: binary, spec: spec, startTimeout: startTimeout, environment: environment, node: node)
     }
 }
 
@@ -67,6 +69,8 @@ public final class HubSUT: SystemUnderTest, @unchecked Sendable {
     /// 经 `AmaiHubClient` 连接（与 macOS Node 的读路径同一份实现）。请求一个一个地走（评测本来就是顺序调用的），
     /// 没有总时限：记忆生成的一次运行可能要几十分钟，由评测自己的超时管。
     let client: HubClient
+    /// 封装按构造生成的批次的另一个进程；nil 时用本进程里的 `Sealer`。
+    private let nodeTools: NodeTools?
     /// 删除数据目录：spec 没有给目录时，目录是驱动自己建的临时目录。
     private let ownsDirectory: Bool
     private let state = State()
@@ -74,7 +78,7 @@ public final class HubSUT: SystemUnderTest, @unchecked Sendable {
     /// 封装一侧（Node）的计数：只在批次首次写入时累加（与 `ObservationBridge.Statistics` 相同的口径）。
     private actor State {
         var seq: Int64 = 0
-        var client = Sealer.Report()
+        var client = (redactions: 0, withheldTexts: 0, truncatedAXContents: 0, deferredSurfaces: 0)
         var destroyed = false
         /// 记忆生成时做读后分类（`enableReadClassification` 开启之后，每次运行都带上）。
         var readClassification = false
@@ -87,11 +91,11 @@ public final class HubSUT: SystemUnderTest, @unchecked Sendable {
             return seq
         }
 
-        func add(_ report: Sealer.Report) {
-            client.redactions += report.redactions
-            client.withheldTexts += report.withheldTexts
-            client.truncatedAXContents += report.truncatedAXContents
-            client.deferredSurfaces += report.deferredSurfaces
+        func add(_ batch: SUTSealedBatch) {
+            client.redactions += batch.redactions
+            client.withheldTexts += batch.withheldTexts
+            client.truncatedAXContents += batch.truncatedAXContents
+            client.deferredSurfaces += batch.deferredSurfaces
         }
 
         func enableReadClassification(model: String) { (readClassification, classifierModel) = (true, model) }
@@ -102,8 +106,9 @@ public final class HubSUT: SystemUnderTest, @unchecked Sendable {
         }
     }
 
-    private init(spec: SUTStoreSpec, dataDirectory: URL, runtimeDirectory: URL, ownsDirectory: Bool, process: Process, client: HubClient) {
+    private init(spec: SUTStoreSpec, dataDirectory: URL, runtimeDirectory: URL, ownsDirectory: Bool, process: Process, client: HubClient, node: NodeProgram?) {
         self.spec = spec
+        nodeTools = node.map(NodeTools.init)
         self.dataDirectory = dataDirectory
         self.runtimeDirectory = runtimeDirectory
         self.ownsDirectory = ownsDirectory
@@ -121,7 +126,9 @@ public final class HubSUT: SystemUnderTest, @unchecked Sendable {
 
     // MARK: 启动
 
-    static func launch(binary: URL, spec: SUTStoreSpec, startTimeout: TimeInterval, environment extra: [String: String] = [:]) async throws -> HubSUT {
+    static func launch(
+        binary: URL, spec: SUTStoreSpec, startTimeout: TimeInterval, environment extra: [String: String] = [:], node: NodeProgram? = nil
+    ) async throws -> HubSUT {
         guard FileManager.default.isExecutableFile(atPath: binary.path) else { throw HubDriverError.binaryMissing(binary.path) }
         let fm = FileManager.default
         let ownsDirectory = spec.directory == nil
@@ -173,7 +180,8 @@ public final class HubSUT: SystemUnderTest, @unchecked Sendable {
             client: HubClient(
                 configuration: .init(socketPath: socket, defaultTimeout: 24 * 3600, maxConcurrentUnary: 1),
                 authenticator: LocalTokenAuthenticator(tokenFile: tokenFile)
-            )
+            ),
+            node: node
         )
         // 确认是测试构建：正式构建没有测试控制服务。
         do {
@@ -323,6 +331,7 @@ public final class HubSUT: SystemUnderTest, @unchecked Sendable {
     // MARK: A. 生命周期
 
     public func shutdown() async {
+        await nodeTools?.close()
         await client.close()
         await Self.terminate(process)
         HubProcesses.shared.remove(process)
@@ -341,24 +350,39 @@ public final class HubSUT: SystemUnderTest, @unchecked Sendable {
 
     @discardableResult
     public func submitBatch(_ batch: CaptureBatch, path: SUTIngestPath) async throws -> SUTIngestReceipt {
+        if let nodeTools { return try await submitSealed(try await nodeTools.seal(batch)) }
         // 封装与进程内驱动是同一份代码（Node 一侧）。进程内的窗口批次路径先入库文字、再在后台队列里封装画面；
         // 经 Hub 时画面要先于引用它的批次上传，所以这里一次连画面一起封装。
         let sealer = Sealer()
         let sealed = path == .windowBatch && spec.storesImages ? sealer.sealWithImages(batch) : sealer.seal(batch)
-        for surface in sealed.batch.surfaces {
-            guard case .encoded(let image) = surface.image else { continue }
-            try await upload(image)
+        let images = sealed.batch.surfaces.compactMap { surface -> SUTSealedBatch.Image? in
+            guard case .encoded(let image) = surface.image else { return nil }
+            let contentType = switch image.format {
+            case .heic: "image/heic"
+            case .jpeg: "image/jpeg"
+            case .png: "image/png"
+            }
+            return .init(sha256: image.sha256, contentType: contentType, data: image.data)
         }
+        return try await submitSealed(SUTSealedBatch(
+            protobuf: sealed.batch.protobuf(), images: images, redactions: sealed.report.redactions, withheldTexts: sealed.report.withheldTexts,
+            truncatedAXContents: sealed.report.truncatedAXContents, deferredSurfaces: sealed.report.deferredSurfaces
+        ))
+    }
+
+    @discardableResult
+    public func submitSealed(_ batch: SUTSealedBatch) async throws -> SUTIngestReceipt {
+        for image in batch.images { try await upload(image) }
         var record = Amai_V1_StreamRecord()
         record.seq = await state.nextSeq()
-        record.batch = try Amai_V1_SealedBatch(serializedBytes: sealed.batch.protobuf())
+        record.batch = try Amai_V1_SealedBatch(serializedBytes: batch.protobuf)
         var request = Amai_V1_SubmitRequest()
         request.streamID = state.streamId
         request.records = [record]
         let response: Amai_V1_SubmitResponse = try await call("amai.v1.IngestService/Submit", request).reply
         guard let result = response.results.first else { throw HubTransportError.malformedResponse("Submit 没有返回结论") }
         switch result.disposition {
-        case .stored: await state.add(sealed.report)
+        case .stored: await state.add(batch)
         case .duplicate, .droppedTombstone: break
         default:
             throw HubCallError(
@@ -370,13 +394,8 @@ public final class HubSUT: SystemUnderTest, @unchecked Sendable {
         return SUTIngestReceipt()
     }
 
-    private func upload(_ image: EncodedImage) async throws {
-        let contentType = switch image.format {
-        case .heic: "image/heic"
-        case .jpeg: "image/jpeg"
-        case .png: "image/png"
-        }
-        let response = try await client.http(method: "PUT", path: "/v1/blobs/\(image.sha256)", contentType: contentType, body: image.data)
+    private func upload(_ image: SUTSealedBatch.Image) async throws {
+        let response = try await client.http(method: "PUT", path: "/v1/blobs/\(image.sha256)", contentType: image.contentType, body: image.data)
         guard response.status == 200 || response.status == 201 else {
             throw HubCallError.decode(procedure: "PUT /v1/blobs", status: response.status, body: response.body)
         }

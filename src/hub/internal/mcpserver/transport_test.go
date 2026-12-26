@@ -13,6 +13,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/localipc"
 )
 
 // 工具清单与 Swift 的 amai-mcp 一致：testdata/spec/mcp/tools.json 起初是 Swift 实际列出的结果，之后有意的改动见它的 README（原由 testdata/spec/mcp/gen/gen.sh 生成；生成器已随 Swift 后端移除（最后能重新生成的提交是 171ff95），向量现在是冻结的参照）。
@@ -168,7 +169,7 @@ func TestTransport_TokenDeterminesTheClient(t *testing.T) {
 func TestTransport_ToolsRequireAnAuthenticatedClient(t *testing.T) {
 	expect(t, clientFromExtra(nil) == "", "nil extra")
 	expect(t, clientFromExtra(&mcp.RequestExtra{}) == "", "no token info")
-	expect(t, slices.Contains(listenerHosts(fakeAddr{"unix", "/tmp/amai.sock"}), "localhost"), "unix hosts")
+	expect(t, slices.Contains(listenerHosts(fakeAddr{localipc.Network, "endpoint"}), "localhost"), "local hosts")
 }
 
 type fakeAddr struct{ network, address string }

@@ -54,6 +54,9 @@ unicode-segmentation.workspace = true
 uuid.workspace = true
 zune-jpeg.workspace = true
 
+[target.'cfg(unix)'.dependencies]
+rustix.workspace = true
+
 [dev-dependencies]
 buffa-descriptor.workspace = true
 # 自己的集成测试也用 `testing` 里的部分。

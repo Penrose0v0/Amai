@@ -76,6 +76,14 @@ impl DeviceSettings {
         settings
     }
 
+    pub fn folders(&self) -> &Folders {
+        &self.options.folders
+    }
+
+    pub fn config_file(&self) -> &Path {
+        self.options.config.path()
+    }
+
     // MARK: 给外壳与状态的
 
     /// 现在生效的界面语言（`zh-Hans`、`en`、`ja`）。

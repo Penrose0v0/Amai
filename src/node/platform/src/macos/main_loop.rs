@@ -9,7 +9,7 @@
 
 use std::panic::resume_unwind;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, PoisonError, mpsc};
+use std::sync::{Arc, Mutex, Once, PoisonError, mpsc};
 use std::time::Duration;
 
 use dispatch2::{DispatchQoS, DispatchQueue, DispatchTime, GlobalQueueIdentifier};
@@ -99,21 +99,25 @@ fn run_on<R: Send + 'static>(
 }
 
 /// 主循环一直没有跑起来时记一条错误。少了它，通知不会到达，也不会有任何别的迹象：锁屏之后会继续采集。
-pub(super) fn expect_running(purpose: &'static str) {
+///
+/// 每次订阅系统通知时调用，整个进程只查一次。
+pub(super) fn expect_running() {
     /// 宿主通常先创建各个对象、再进入主循环。
     const GRACE: Duration = Duration::from_secs(30);
+    static IS_ALIVE: AtomicBool = AtomicBool::new(false);
+    static CHECK: Once = Once::new();
 
-    let is_alive = Arc::new(AtomicBool::new(false));
-    let mark = is_alive.clone();
-    DispatchQueue::main().exec_async(move || mark.store(true, Ordering::Relaxed));
-    let check = move || {
-        if !is_alive.load(Ordering::Relaxed) {
-            tracing::error!(purpose, "the main run loop is not running; system notifications will not arrive");
-        }
-    };
-    let queue = DispatchQueue::global_queue(GlobalQueueIdentifier::QualityOfService(DispatchQoS::Utility));
-    let scheduled = DispatchTime::try_from(GRACE).is_ok_and(|when| queue.after(when, check).is_ok());
-    debug_assert!(scheduled, "a delay of {GRACE:?} always fits");
+    CHECK.call_once(|| {
+        DispatchQueue::main().exec_async(|| IS_ALIVE.store(true, Ordering::Relaxed));
+        let check = || {
+            if !IS_ALIVE.load(Ordering::Relaxed) {
+                tracing::error!("the main run loop is not running; system notifications will not arrive");
+            }
+        };
+        let queue = DispatchQueue::global_queue(GlobalQueueIdentifier::QualityOfService(DispatchQoS::Utility));
+        let scheduled = DispatchTime::try_from(GRACE).is_ok_and(|when| queue.after(when, check).is_ok());
+        debug_assert!(scheduled, "a delay of {GRACE:?} always fits");
+    });
 }
 
 #[cfg(test)]

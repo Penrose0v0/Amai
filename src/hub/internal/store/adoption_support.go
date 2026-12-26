@@ -9,7 +9,6 @@ import (
 	"errors"
 	"fmt"
 	"math"
-	"net/url"
 	"os"
 	"path/filepath"
 	"slices"
@@ -39,7 +38,6 @@ func openFile(file string, immutable, readOnly bool) (*sql.DB, error) {
 	if _, err := os.Stat(abs); err != nil {
 		return nil, domain.Unusable("open", err)
 	}
-	u := url.URL{Scheme: "file", Path: abs}
 	var query string
 	switch {
 	case immutable:
@@ -49,7 +47,7 @@ func openFile(file string, immutable, readOnly bool) (*sql.DB, error) {
 	default:
 		query = "?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_pragma=foreign_keys(OFF)&_pragma=secure_delete(ON)&_txlock=immediate"
 	}
-	db, err := sql.Open("sqlite", u.String()+query)
+	db, err := sql.Open("sqlite", FileURI(abs)+query)
 	if err != nil {
 		return nil, domain.Unusable("open", err)
 	}
@@ -77,8 +75,7 @@ func SnapshotFile(ctx context.Context, src, dest string) error {
 		return domain.Unusable("open", err)
 	}
 	// 只读打开（mode=ro）：源文件不会被写。不能加 query_only——它连写到另一个文件的 VACUUM INTO 也拒绝。
-	u := url.URL{Scheme: "file", Path: abs}
-	db, err := sql.Open("sqlite", u.String()+"?mode=ro&_pragma=busy_timeout(5000)")
+	db, err := sql.Open("sqlite", FileURI(abs)+"?mode=ro&_pragma=busy_timeout(5000)")
 	if err != nil {
 		return domain.Unusable("open", err)
 	}

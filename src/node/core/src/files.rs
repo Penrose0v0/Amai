@@ -3,6 +3,7 @@
 //! 先写到同一目录里的临时文件，再换到目标位置：写到一半失败、进程被杀时，原来的文件还是完整的。
 //! 应用自己的新文件只有当前用户能读写（Unix 上是 0600）；Windows 上由用户目录的访问控制保证，不另设。
 
+use std::fs::{File, OpenOptions};
 use std::io::{self, Write};
 use std::path::Path;
 
@@ -42,10 +43,20 @@ pub(crate) fn replace_shared(path: &Path, contents: &[u8]) -> io::Result<()> {
 
 /// 用户自己的文件夹里的临时文件，权限是系统的缺省。
 pub(crate) fn shared_temporary(directory: &Path) -> io::Result<NamedTempFile> {
+    #[cfg_attr(not(unix), expect(unused_mut))]
     let mut builder = temporary_name();
     #[cfg(unix)]
     builder.permissions(std::os::unix::fs::PermissionsExt::from_mode(0o666));
     builder.tempfile_in(directory)
+}
+
+/// 打开应用自己的文件，没有就新建。
+pub(crate) fn open_or_create() -> OpenOptions {
+    let mut options = File::options();
+    options.create(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+    options
 }
 
 fn temporary_name<'a>() -> tempfile::Builder<'a, 'a> {

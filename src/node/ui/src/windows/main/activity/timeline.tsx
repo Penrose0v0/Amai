@@ -46,11 +46,7 @@ export function Timeline({ content: { day, activities, statistics }, status, isT
           })}
         </ol>
       </Card>
-      {status && status !== 'unknown' ? (
-        <QuietNotice icon={STATUS_ICON[status.kind]} className="px-1">
-          {statusNote(status)}
-        </QuietNotice>
-      ) : null}
+      {status && status !== 'unknown' ? <QuietNotice icon={STATUS_ICON[status.kind]}>{statusNote(status)}</QuietNotice> : null}
     </>
   )
 }

@@ -7,13 +7,14 @@ import Testing
 // 接口的值类型与产品类型的对应没有走样。被测系统是 Hub（amai-hub 的测试构建，假引擎，不调用任何模型）。
 
 /// 把每个入参与返回值都做一次 JSON 往返再转交给另一个被测系统：模拟"值要经过线上格式"的第二个驱动。
-private struct RoundTripDriver: SUTDriver {
+struct RoundTripDriver: SUTDriver {
     let name = "round-trip"
     let inner: any SUTDriver
     /// 每一段的第一次运行都报告失败（不真的运行），用来测评测一侧"重试一次"的规则。
     var failsFirstAttempt = false
     /// 不报告被测系统的进程与读数：评测看到的是"没有 Hub 进程"（原来的进程内驱动就是这样），用来测那一条规则。
     var hidesHub = false
+    var node: NodeProgram? { inner.node }
 
     func createStore(_ spec: SUTStoreSpec) async throws -> any SystemUnderTest {
         RoundTripSUT(inner: try await inner.createStore(try wire(spec)), failsFirstAttempt: failsFirstAttempt, hidesHub: hidesHub)
@@ -36,10 +37,12 @@ private func wire<T: Codable>(_ value: T) throws -> T {
     try JSONDecoder().decode([T].self, from: JSONEncoder().encode([value]))[0]
 }
 
-private struct RoundTripSUT: SystemUnderTest {
+struct RoundTripSUT: SystemUnderTest {
     let inner: any SystemUnderTest
     var failsFirstAttempt = false
     var hidesHub = false
+    /// 截下封装好的批次，不交给真正的被测系统（假的 Node 给出的不是能入库的 protobuf）。
+    var onSealed: (@Sendable (SUTSealedBatch) async throws -> SUTIngestReceipt)?
     private let attempts = AttemptLog()
 
     init(inner: any SystemUnderTest, failsFirstAttempt: Bool = false, hidesHub: Bool = false) {
@@ -54,6 +57,11 @@ private struct RoundTripSUT: SystemUnderTest {
     // 批次是感知层的输出契约，线上格式是阶段 1 的工作项 1.4：这里原样转交。
     func submitBatch(_ batch: CaptureBatch, path: SUTIngestPath) async throws -> SUTIngestReceipt {
         try wire(try await inner.submitBatch(batch, path: try wire(path)))
+    }
+
+    func submitSealed(_ batch: SUTSealedBatch) async throws -> SUTIngestReceipt {
+        if let onSealed { return try await onSealed(batch) }
+        return try wire(try await inner.submitSealed(try wire(batch)))
     }
 
     func waitIngestIdle() async { await inner.waitIngestIdle() }
@@ -245,11 +253,11 @@ struct SUTInterfaceTests {
         #expect(Self.value(ctx, MetricCatalog.cpuSeconds, "阶段=bridge+store")?.conditions == "每小时屏幕活动；评测机器上测得")
     }
 
-    @Test("another process named as the hub is read from outside: its CPU, memory and the combined peak are measured")
-    func perProcessWithHub() async throws {
-        // 用一个忙等的子进程冒充 Hub 进程（它不是被测系统，只用来验证"读另一个进程"这条路径）。
-        // 它由一个马上退出的 shell 在后台启动，所以不是测试进程的子进程：它的 CPU 时间不会进测试进程的"子进程 CPU"
-        //（那个读数是整个进程共用的，别的测试正在用它）。
+    /// 一个忙等的进程，用来验证"读另一个进程"这条路径。用完由调用方结束。
+    ///
+    /// 它由一个马上退出的 shell 在后台启动，所以不是测试进程的子进程：它的 CPU 时间不会进测试进程的"子进程 CPU"
+    ///（那个读数是整个进程共用的，别的测试正在用它）。
+    static func busyProcess() throws -> pid_t {
         let launcher = Process()
         launcher.executableURL = URL(fileURLWithPath: "/bin/sh")
         launcher.arguments = ["-c", "/usr/bin/yes > /dev/null 2>&1 & echo $!"]
@@ -258,7 +266,13 @@ struct SUTInterfaceTests {
         try launcher.run()
         launcher.waitUntilExit()
         let text = String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
-        let pid = try #require(Int32(text))
+        return try #require(Int32(text))
+    }
+
+    @Test("another process named as the hub is read from outside: its CPU, memory and the combined peak are measured")
+    func perProcessWithHub() async throws {
+        // 忙等的进程冒充 Hub（它不是被测系统）。
+        let pid = try Self.busyProcess()
         defer { kill(pid, SIGKILL) }
         let probe = HubProbe(pids: [pid], reading: SUTResourceReading(cpuSeconds: 0, childCpuSeconds: 1, energyJoules: nil))
         let meter = ResourceMeter("stage", hub: probe)

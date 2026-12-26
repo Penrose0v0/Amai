@@ -46,7 +46,7 @@ export function SearchResults({ keywords }: { keywords: string }) {
     <PageScroll contentClassName="flex flex-col gap-2.5">
       {search.isRefetchError ? <InlineError error={search.error} onRetry={() => void search.refetch()} /> : null}
       {/* 后面还有没读出来的：不能把已经读出的条数说成一共找到的。 */}
-      <MinorHeading className="px-1">{found.length === 1 ? t('找到 1 条活动') : t('找到 {0} 条活动', search.hasNextPage ? `${found.length}+` : found.length)}</MinorHeading>
+      <MinorHeading>{found.length === 1 ? t('找到 1 条活动') : t('找到 {0} 条活动', search.hasNextPage ? `${found.length}+` : found.length)}</MinorHeading>
       <Card>
         <ol>
           {found.map((activity) => (

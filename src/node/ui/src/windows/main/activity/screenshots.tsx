@@ -27,29 +27,21 @@ function framesOf(activity: ActivityRecord, limit: number) {
 export function ActivityThumbnail({ activity, className }: { activity: ActivityRecord; className?: string }) {
   const [ref, isSeen] = useSeen()
   const frames = useQuery({ ...framesOf(activity, 1), enabled: isSeen, placeholderData: keepPreviousData })
-  const [isLoaded, setLoaded] = useState(false)
   const frame = frames.data?.frames[0]
-  const isWaiting = frames.isPending || (frame && !isLoaded)
+  const box = 'block size-full overflow-hidden rounded-[7px]'
   return (
-    <span
-      ref={ref}
-      aria-hidden
-      className={cn(
-        'h-20 w-32 shrink-0 overflow-hidden rounded-[7px]',
-        isWaiting && 'bg-muted has-[[data-missing]]:bg-transparent',
-        isLoaded && 'ring-1 ring-border',
-        className,
-      )}
-    >
+    <span ref={ref} aria-hidden className={cn('h-20 w-32 shrink-0', className)}>
       {frame ? (
         <ObservationImage
           id={frame.id}
           maxHeight={IMAGE_HEIGHT.strip}
           alt=""
           className="size-full object-cover"
-          fallback={() => <span data-missing />}
-          onLoad={() => setLoaded(true)}
+          frame={(image, isLoaded) => <span className={cn(box, isLoaded ? 'ring-1 ring-border' : 'bg-muted')}>{image}</span>}
+          fallback={() => null}
         />
+      ) : frames.isPending ? (
+        <span className={cn(box, 'bg-muted')} />
       ) : null}
     </span>
   )

@@ -82,10 +82,10 @@ export default function ActivityPage() {
   return (
     <InspectorLayout panel={isSearching ? null : details}>
       <PageActions>
-        <ToolbarButton icon={SquarePen} label={t('为这一天写一条笔记')} aria-label={t('新建笔记')} disabled={isSearching} onClick={() => setEditor({ day })} />
+        <ToolbarButton icon={SquarePen} label={t('新建笔记')} hint={t('为这一天写一条笔记')} disabled={isSearching} onClick={() => setEditor({ day })} />
         <Menu>
           <MenuTrigger asChild>
-            <ToolbarButton icon={Ellipsis} menu label={t('更多操作')} aria-label={t('更多')} />
+            <ToolbarButton icon={Ellipsis} label={t('更多')} hint={t('更多操作')} menu />
           </MenuTrigger>
           <MenuContent align="end">
             <MenuItem onSelect={() => beginErase(eraseRange(day))}>{t('删除时间段…')}</MenuItem>

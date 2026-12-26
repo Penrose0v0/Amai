@@ -53,7 +53,7 @@ impl SelectionSource for SystemSelectionSource {
         });
     }
 
-    /// 最长约 1.2 秒；允许复制、又确实要复制时约 2.5 秒。
+    /// 通常几十毫秒。应用回应得慢时最长约 1.2 秒；允许复制、又确实要复制时再加约 2 秒。
     fn read(&self, app: &FrontmostApp, may_copy: bool) -> FocusReading {
         if !can_query(app.pid) {
             return FocusReading::default();

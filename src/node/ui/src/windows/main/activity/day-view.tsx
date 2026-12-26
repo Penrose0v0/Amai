@@ -65,11 +65,7 @@ export function DayView({ day, today, reading, selected, notice, onGo, onSelect,
           // 新的一天还没有读出来：看到的仍是原来那天，不能再对它操作；很快读完时不闪一下。
           <div inert={isLoading} aria-busy={isLoading} className={cn('flex flex-col gap-3.5', isLoading && 'opacity-50 transition-opacity delay-200')}>
             {error ? <InlineError error={error} onRetry={retry} className="px-1" /> : null}
-            {notice && !selected ? (
-              <QuietNotice icon={Info} className="px-1">
-                {notice}
-              </QuietNotice>
-            ) : null}
+            {notice && !selected ? <QuietNotice icon={Info}>{notice}</QuietNotice> : null}
             <DayDigests notes={content.digests} {...list} />
             <Timeline content={content} status={status} isToday={content.day === today} {...list} />
             <DayNotes notes={content.notes} onNew={onNewNote} {...list} />

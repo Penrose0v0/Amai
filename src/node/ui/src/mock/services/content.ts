@@ -6,10 +6,10 @@ import type { EvidenceService } from '@/gen/amai/v1/evidence_pb'
 import { MemoryOrder, type MemoryService } from '@/gen/amai/v1/memory_pb'
 import { type NoteScope, type NoteService } from '@/gen/amai/v1/note_pb'
 import { ContextField, type ObservationService } from '@/gen/amai/v1/observation_pb'
-import { MemoryStatus } from '@/gen/amai/v1/records_pb'
+import { EvidenceRole, MemoryStatus } from '@/gen/amai/v1/records_pb'
 import { ChangeKind } from '@/gen/amai/v1/status_pb'
 import { saveActivity } from '../domain/activities'
-import { activeMemory, confirmMemory, createMemory, deleteMemoryRows, retireMemory, updateMemory } from '../domain/memories'
+import { activeMemory, confirmMemory, createMemory, deleteMemoryRows, resolveMemory, retireMemory, updateMemory } from '../domain/memories'
 import {
   deleteActivityRow,
   erase,
@@ -22,7 +22,7 @@ import {
 } from '../domain/observations'
 import { activityRecord, disclosure, evidenceLink, evidenceTarget, memoryRecord, millis, observationBlock, stamp, targetOf } from '../records'
 import { dayString } from '../seed/clock'
-import { keywordsOf, matches, paged, targetKey, type NoteRow, type ObservationRow, type SourceLoss, type Store } from '../store'
+import { folded, keywordsOf, matches, paged, targetKey, type MemoryRow, type NoteRow, type ObservationRow, type SourceLoss, type Store } from '../store'
 import type { MockWorld } from '../world'
 
 const MEMORY_CATEGORIES = ['general', 'work', 'goals', 'social', 'health', 'finance']
@@ -177,7 +177,9 @@ export function evidenceService({ store }: MockWorld): ServiceImpl<typeof Eviden
       const ref = source?.ref
       if (!ref?.case) throw new ConnectError('the source is missing', Code.InvalidArgument)
       const kind = ref.case === 'activityId' ? 'activity' : 'memory'
-      return { links: (store.links.get(targetKey({ kind, id: ref.value })) ?? []).map(evidenceLink) }
+      const links = store.links.get(targetKey({ kind, id: ref.value })) ?? []
+      // 关键证据在前。
+      return { links: links.toSorted((a, b) => Number(b.role === EvidenceRole.KEY) - Number(a.role === EvidenceRole.KEY)).map(evidenceLink) }
     },
     describeEvidence({ targets }) {
       return {
@@ -288,11 +290,6 @@ export function activityService({ store }: MockWorld): ServiceImpl<typeof Activi
 }
 
 export function memoryService({ store }: MockWorld): ServiceImpl<typeof MemoryService> {
-  const find = (id: string) => {
-    const row = store.memories.get(id)
-    if (!row) throw new ConnectError('memory not found', Code.NotFound)
-    return row
-  }
   const category = (name: string) => {
     if (!MEMORY_CATEGORIES.includes(name)) throw new ConnectError('unknown memory category', Code.InvalidArgument)
     return name
@@ -308,23 +305,26 @@ export function memoryService({ store }: MockWorld): ServiceImpl<typeof MemorySe
           (request.section === undefined || (row.section ?? '') === request.section) &&
           matches([row.text, row.section], keywords, request.match),
       )
-      if (request.order === MemoryOrder.STRUCTURE) {
-        // 分区按第一条记忆出现的先后排，区内按位置。
-        const sections = new Map<string, number>()
-        for (const row of [...rows].sort((a, b) => a.serial - b.serial)) {
-          const key = `${row.category}\n${row.section ?? ''}`
-          if (!sections.has(key)) sections.set(key, sections.size)
-        }
-        const rank = (row: (typeof rows)[number]) => sections.get(`${row.category}\n${row.section ?? ''}`)!
-        rows.sort((a, b) => MEMORY_CATEGORIES.indexOf(a.category) - MEMORY_CATEGORIES.indexOf(b.category) || rank(a) - rank(b) || a.position - b.position)
-      } else {
+      if (keywords.length > 0) {
+        // 真的 Hub 按全文检索的相关度排；这里数命中的次数，够看出"不是按分类排的"。
+        const hits = (row: MemoryRow) => keywords.reduce((total, word) => total + folded(row.text).split(word).length - 1, 0)
+        rows.sort((a, b) => hits(b) - hits(a) || a.serial - b.serial)
+      } else if (request.order === MemoryOrder.RECENTLY_UPDATED) {
         rows.sort((a, b) => b.updatedAt - a.updatedAt || b.serial - a.serial)
+      } else {
+        const bytes = (a = '', b = '') => (a < b ? -1 : a > b ? 1 : 0)
+        rows.sort((a, b) => bytes(a.category, b.category) || bytes(a.section, b.section) || a.position - b.position || a.serial - b.serial)
       }
       const { page, nextPageToken } = paged(rows, request.pageSize, request.pageToken)
       return { memories: page.map((row) => memoryRecord(store, row)), nextPageToken }
     },
-    getMemory: ({ id }) => ({ memory: memoryRecord(store, find(id)) }),
+    getMemory({ id }) {
+      const row = resolveMemory(store, id)
+      if (!row) throw new ConnectError('memory not found', Code.NotFound)
+      return { memory: memoryRecord(store, row) }
+    },
     createMemory(request) {
+      if (request.privacyLevel === PrivacyLevel.UNSPECIFIED) throw new ConnectError('privacy_level must be a privacy level (L0–L4)', Code.InvalidArgument)
       const { row, existed } = createMemory(
         store,
         {
@@ -333,7 +333,7 @@ export function memoryService({ store }: MockWorld): ServiceImpl<typeof MemorySe
           text: request.text,
           attributes: request.attributes,
           sourceDays: request.sourceDays,
-          privacy: { level: request.privacyLevel || PrivacyLevel.L1, basis: 'user', floor: PrivacyLevel.UNSPECIFIED },
+          privacy: { level: request.privacyLevel, basis: 'user', floor: PrivacyLevel.UNSPECIFIED },
         },
         'user',
         Date.now(),
@@ -379,7 +379,8 @@ export function memoryService({ store }: MockWorld): ServiceImpl<typeof MemorySe
       return {}
     },
     listMemoryRevisions: ({ id }) => ({
-      revisions: [...(store.memoryRevisions.get(id) ?? [])].reverse().map((revision) => ({
+      // 从旧到新。
+      revisions: (store.memoryRevisions.get(id) ?? []).map((revision) => ({
         memoryId: id,
         text: revision.text,
         attributes: { ...revision.attributes },
