@@ -5,7 +5,7 @@
  * 点一条记忆，右侧打开详情；点一个人，人物页盖住列表。搜索总是在全部分类里找，当前分类的排在前面。
  */
 import { useIsFetching } from '@tanstack/react-query'
-import { Ellipsis, Plus, type LucideIcon } from 'lucide-react'
+import { CircleEllipsis, Plus, type LucideIcon } from 'lucide-react'
 import { Activity, useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from 'react'
 import { PageBar } from '@/components/layout'
 import { TabStrip } from '@/components/tab-strip'
@@ -20,7 +20,7 @@ import { categoryName } from '@/lib/memory-categories'
 import { scopeKey } from '@/lib/rpc'
 import { InspectorLayout, PageActions, useDestination, useMainWindow, usePage } from '../frame'
 import { MemoryBoardContext, type MemoryBoard } from './board'
-import { memoryRows } from './board-scroll'
+import { findRow, memoryRows } from './board-scroll'
 import { useMemoryExport } from './export-dialog'
 import { MemoryEditor } from './memory-editor'
 import { MemoryInspector } from './memory-inspector'
@@ -93,14 +93,21 @@ export default function MemoriesPage() {
   const personArea = useRef<HTMLDivElement>(null)
   useArrowKeys((direction) => {
     const area = personArea.current ?? listArea.current
-    const rows = area ? memoryRows(area) : []
-    const ids = rows.map((row) => row.dataset.memoryId)
+    const ids = area ? memoryRows(area).map((row) => row.dataset.memoryId) : []
     const target = moveSelection(ids, selectedId, direction === 'previous' || direction === 'up' ? -1 : 1)
-    if (target === undefined) return false
-    if (document.activeElement instanceof HTMLElement && rows.includes(document.activeElement)) rows[ids.indexOf(target)]?.focus({ preventScroll: true })
-    board.select(target)
-    return true
+    if (target !== undefined) board.select(target)
+    return target !== undefined
   })
+
+  // 焦点跟着选择走：停在上一条的话，按空格打开的就不是正看着的这一条。关掉详情之后回到它原来的那一条上。
+  const lastSelected = useRef(selectedId)
+  useEffect(() => {
+    const target = selectedId ?? lastSelected.current
+    lastSelected.current = selectedId
+    const area = personArea.current ?? listArea.current
+    if (target === undefined || !area) return
+    if (document.activeElement === document.body || area.contains(document.activeElement)) findRow(area, target)?.focus({ preventScroll: true })
+  }, [selectedId])
 
   // 详情开着时 Esc 先关详情（components/inspector.tsx），再按一次才离开人物页。
   const leavePerson = useEffectEvent((event: KeyboardEvent) => {
@@ -139,7 +146,7 @@ export default function MemoriesPage() {
           ) : (
             <ToolbarButton icon={Plus} label={t('新建记忆')} hint={t('写一条你自己的记忆')} onClick={() => setEditing({ kind: 'new-memory' })} />
           )}
-          <ToolbarMenu icon={Ellipsis} label={t('更多操作')}>
+          <ToolbarMenu icon={CircleEllipsis} label={t('更多')} hint={t('更多操作')}>
             <MenuItem onSelect={() => memoryExport.start('markdown')}>{t('导出为 Markdown…')}</MenuItem>
             <MenuItem onSelect={() => memoryExport.start('json')}>{t('导出为 JSON…')}</MenuItem>
           </ToolbarMenu>
@@ -202,7 +209,7 @@ function toggled(keys: ReadonlySet<string>, key: string): ReadonlySet<string> {
   return next
 }
 
-function ToolbarMenu({ icon, label, hint, children }: { icon: LucideIcon; label: string; hint?: string; children: ReactNode }) {
+function ToolbarMenu({ icon, label, hint, children }: { icon: LucideIcon; label: string; hint: string; children: ReactNode }) {
   return (
     <Menu>
       <MenuTrigger asChild>

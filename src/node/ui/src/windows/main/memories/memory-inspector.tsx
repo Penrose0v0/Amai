@@ -9,12 +9,12 @@
  */
 import { create } from '@bufbuild/protobuf'
 import { useMutation, useQuery, useQueryClient, type InfiniteData, type QueryClient } from '@tanstack/react-query'
-import { ChevronDown, Info, Lock, Sparkles, Trash2, TriangleAlert, type LucideIcon } from 'lucide-react'
+import { ChevronDown, Info, Lock, Sparkles, Trash2 } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { Inspector, InspectorSection } from '@/components/inspector'
 import { FactList, FactRow, TagChip } from '@/components/list'
 import { PrivacyBasis, PrivacyLevelMenu } from '@/components/privacy'
-import { InlineError, LoadingState, QuietNotice } from '@/components/states'
+import { EmptyState, ErrorState, InlineError, LoadingState, QuietNotice } from '@/components/states'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/dialog'
 import { Spinner, Tooltip } from '@/components/ui/feedback'
@@ -45,14 +45,10 @@ export function MemoryInspector({ memoryId, onClose, ...props }: MemoryInspector
   const client = useQueryClient()
   const detail = useQuery({ ...rpcQuery(MemoryService.method.getMemory, { id: memoryId }), placeholderData: () => listed(client, memoryId) })
   const content = () => {
-    if (isNotFound(detail.error)) return <Message icon={Trash2} title={t('这条记忆已不存在')} detail={t('它可能刚被删除。')} />
+    if (isNotFound(detail.error)) return <EmptyState icon={Trash2} title={t('这条记忆已不存在')} description={t('它可能刚被删除。')} />
     if (detail.data?.memory) return <MemoryDetail memory={detail.data.memory} onClose={onClose} {...props} />
-    if (!detail.error) return <LoadingState className="py-10" />
-    return (
-      <Message icon={TriangleAlert} title={t('无法读取这条记忆')} detail={memoryErrorText(detail.error)}>
-        <Button onClick={() => void detail.refetch()}>{t('重试')}</Button>
-      </Message>
-    )
+    if (!detail.error) return <LoadingState />
+    return <ErrorState title={t('无法读取这条记忆')} error={memoryErrorText(detail.error)} onRetry={() => void detail.refetch()} />
   }
   return (
     <Inspector title={t('记忆')} onClose={onClose}>
@@ -74,17 +70,6 @@ function listed(client: QueryClient, id: string): GetMemoryResponse | undefined 
     }
   }
   return undefined
-}
-
-function Message({ icon: Icon, title, detail, children }: { icon: LucideIcon; title: string; detail: string; children?: ReactNode }) {
-  return (
-    <div role="alert" className="flex flex-col items-center gap-1.5 py-10 text-center">
-      <Icon className="icon-20 text-faint-foreground" strokeWidth={1.6} aria-hidden />
-      <p className="text-headline">{title}</p>
-      <p className="text-callout text-muted-foreground">{detail}</p>
-      {children ? <div className="mt-2">{children}</div> : null}
-    </div>
-  )
 }
 
 function MemoryDetail({ memory, notice, onEdit, onClose }: Omit<MemoryInspectorProps, 'memoryId'> & { memory: MemoryRecord }) {

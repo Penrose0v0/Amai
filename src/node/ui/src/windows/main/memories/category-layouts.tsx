@@ -17,6 +17,7 @@ import { categoryName } from '@/lib/memory-categories'
 import { cn } from '@/lib/utils'
 import { useMainWindow } from '../frame'
 import { useBoard } from './board'
+import { useRevealed } from './board-scroll'
 import { categoryIcon, memoryCount } from './labels'
 import { Emphasized, RowCaption, financeCaption, type MemoryRowOptions } from './memory-row'
 import { MemorySection } from './memory-section'
@@ -160,13 +161,15 @@ function FinanceLayout({ groups }: { groups: readonly MemoryGroup[] }) {
 function BalanceTile({ memory, label, icon: Icon }: { memory: MemoryRecord; label: string; icon: LucideIcon | undefined }) {
   const { selectedId, select } = useBoard()
   const selected = selectedId === memory.id
+  const button = useRevealed<HTMLButtonElement>(selected)
   const finance = financeDisplay(memory)
   return (
     <button
+      ref={button}
       type="button"
       aria-pressed={selected}
       data-memory-id={memory.id}
-      className={cn('flex min-h-28 min-w-0 flex-col gap-2 rounded-card border bg-card p-4 text-left', selected ? 'border-selected-border bg-linear-0 from-selected to-selected' : 'border-card-border hover:border-input')}
+      className={cn('flex min-h-28 min-w-0 scroll-my-3 flex-col gap-2 rounded-card border bg-card p-4 text-left', selected ? 'border-selected-border bg-linear-0 from-selected to-selected' : 'border-card-border hover:border-input')}
       onClick={() => select(selected ? undefined : memory.id)}
     >
       <span className="flex items-center gap-1.5 text-sub font-semibold text-muted-foreground">

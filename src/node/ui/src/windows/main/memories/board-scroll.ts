@@ -12,7 +12,7 @@ export function memoryRows(area: HTMLElement): HTMLElement[] {
   return [...area.querySelectorAll<HTMLElement>('[data-memory-id]')]
 }
 
-function findRow(area: HTMLElement, id: string | undefined): HTMLElement | undefined {
+export function findRow(area: HTMLElement, id: string | undefined): HTMLElement | undefined {
   return memoryRows(area).find((row) => row.dataset.memoryId === id)
 }
 
@@ -35,7 +35,7 @@ export function useRevealed<Row extends HTMLElement>(selected: boolean): RefObje
  * 内容区的宽度变化时（打开、关上、拖宽详情，改变窗口的大小），选中的行停在原来的位置：上面的内容重新折行之后高度不同，
  * 不处理的话刚点的那一行会移开，甚至移出屏幕。WebKit 没有自动的滚动锚定。
  *
- * 卡片在一栏与两栏之间变化时行会重建，详情关上时里面的按钮会消失：原来在那里的焦点还给这一行。
+ * 卡片在一栏与两栏之间变化时行会重建，原来在行上的焦点还给新的那一个。
  *
  * `width` 是内容去掉边距之后的宽度。
  */
@@ -68,11 +68,7 @@ export function useBoardScroll(): { scroller: RefObject<HTMLDivElement | null>; 
   })
 
   useLayoutEffect(() => {
-    if (selectedId === undefined) {
-      const last = document.activeElement === document.body ? anchor.current?.id : undefined
-      if (last !== undefined) findRow(scroller.current!, last)?.focus({ preventScroll: true })
-      return
-    }
+    if (selectedId === undefined) return
     if (anchor.current?.id === selectedId) keepInPlace()
     findRow(scroller.current!, selectedId)?.scrollIntoView({ block: 'nearest' })
     locate(selectedId)

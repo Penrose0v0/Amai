@@ -78,7 +78,7 @@ export function RetiredMemories({ memories, collapseKey = 'retired', ...options 
   const expanded = isExpanded(collapseKey)
   return (
     <div className="flex flex-col items-start gap-1.5 pt-1.5">
-      <DisclosureLine expanded={expanded} onClick={() => toggle(collapseKey)}>
+      <DisclosureLine expanded={expanded} className="-ml-1.5" onClick={() => toggle(collapseKey)}>
         {t('历史 · 已撤下 {0} 条', memories.length)}
       </DisclosureLine>
       {expanded ? (
