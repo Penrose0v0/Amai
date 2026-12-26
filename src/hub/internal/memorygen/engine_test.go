@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	"github.com/Penrose0v0/Amai/src/hub/internal/claudecode"
@@ -107,7 +108,11 @@ func TestEngine_factoryPicksTheExecutorForEachSource(t *testing.T) {
 	if engine := factory.Engine(wtCtx, config, ""); engine.Reason != "claude not found" {
 		t.Fatalf("engine = %+v", engine)
 	}
-	executable := filepath.Join(t.TempDir(), "claude")
+	program := "claude"
+	if runtime.GOOS == "windows" {
+		program += ".exe"
+	}
+	executable := filepath.Join(t.TempDir(), program)
 	if err := os.WriteFile(executable, []byte("#!/bin/sh\nexit 1\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}

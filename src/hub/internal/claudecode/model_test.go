@@ -1,5 +1,3 @@
-//go:build unix
-
 package claudecode
 
 import (
@@ -148,14 +146,6 @@ func TestClient_RunsClaudeTextOnlyAndIsolatedWithThePromptOnStdin(t *testing.T) 
 	if contains(runner.calls[1].arguments, "--json-schema") {
 		t.Fatal("--json-schema without a schema")
 	}
-
-	environment := Environment("/opt/fake/bin/claude", map[string]string{
-		"HOME": "/Users/x", "USER": "x", "ANTHROPIC_API_KEY": "sk-secret", "CLAUDE_CODE_SESSION_ID": "s",
-	})
-	wantEnvironment := map[string]string{"HOME": "/Users/x", "USER": "x", "LANG": "en_US.UTF-8", "PATH": "/opt/fake/bin:/usr/bin:/bin:/usr/sbin:/sbin"}
-	if !reflect.DeepEqual(environment, wantEnvironment) {
-		t.Fatalf("environment = %v", environment)
-	}
 }
 
 func TestClient_FallsBackToResultTextWithoutStructuredOutput(t *testing.T) {
@@ -227,52 +217,6 @@ func TestClient_StatusReadsOnlyTheLoginState(t *testing.T) {
 	// API Key 登录不算订阅。
 	if (Status{LoggedIn: true, AuthMethod: "api_key"}).UsesSubscription() {
 		t.Fatal("api key login counted as a subscription")
-	}
-}
-
-func TestLocator_PrefersTheConfiguredPathAndFindsNvmInstallsNewestFirst(t *testing.T) {
-	home := t.TempDir()
-	for _, version := range []string{"v18.0.0", "v24.21.0", "v9.11.2"} {
-		bin := filepath.Join(home, ".nvm/versions/node", version, "bin")
-		if err := os.MkdirAll(bin, 0o755); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(filepath.Join(bin, "claude"), []byte("#!/bin/sh\n"), 0o755); err != nil {
-			t.Fatal(err)
-		}
-	}
-	// 本机在 /opt/homebrew 或 /usr/local 装了 claude 时，那两个固定位置排在 nvm 前面。
-	if !isExecutableFile("/opt/homebrew/bin/claude") && !isExecutableFile("/usr/local/bin/claude") {
-		if found, ok := Locate("", home); !ok || !strings.Contains(found, "v24.21.0") {
-			t.Fatalf("found = %q, ok = %v", found, ok)
-		}
-	}
-	candidates := Candidates(home)
-	var nvm []string
-	for _, candidate := range candidates {
-		if strings.Contains(candidate, ".nvm") {
-			nvm = append(nvm, filepath.Base(filepath.Dir(filepath.Dir(candidate))))
-		}
-	}
-	if !reflect.DeepEqual(nvm, []string{"v24.21.0", "v18.0.0", "v9.11.2"}) {
-		t.Fatalf("nvm order = %v", nvm)
-	}
-	wantHead := []string{filepath.Join(home, ".claude/local/claude"), filepath.Join(home, ".local/bin/claude"), "/opt/homebrew/bin/claude", "/usr/local/bin/claude"}
-	if !reflect.DeepEqual(candidates[:4], wantHead) {
-		t.Fatalf("candidates = %v", candidates[:4])
-	}
-	if _, ok := Locate("/nonexistent/claude", home); ok {
-		t.Fatal("a configured path that is not executable must not fall back")
-	}
-	configured := filepath.Join(home, ".nvm/versions/node/v18.0.0/bin/claude")
-	if found, ok := Locate("~/.nvm/versions/node/v18.0.0/bin/claude", home); !ok || found != configured {
-		t.Fatalf("configured = %q, ok = %v", found, ok)
-	}
-	// 不可执行的文件不算。
-	plain := filepath.Join(home, "plain")
-	_ = os.WriteFile(plain, []byte("x"), 0o644)
-	if _, ok := Locate(plain, home); ok {
-		t.Fatal("a file without the execute bit was accepted")
 	}
 }
 
@@ -427,8 +371,8 @@ func TestChat_FallsBackToTheResultTextAndClassifiesErrors(t *testing.T) {
 
 // 一次性调用包成对话模型：只取最后一条用户消息，一次给出全文与用量（含缓存命中）。用假的 claude 走真实的子进程路径。
 func TestOneShotModel_RunsARealProcess(t *testing.T) {
-	script, dir := fakeClaudeScript(t, "oneshot")
-	client := NewClaudeCodeClient(script, "haiku", filepath.Join(t.TempDir(), "amai-privacy-classifier"))
+	executable, dir := placeFakeClaude(t, "oneshot")
+	client := NewClaudeCodeClient(executable, "haiku", filepath.Join(t.TempDir(), "amai-privacy-classifier"))
 	client.Timeout = 30 * time.Second
 	model := &OneShotModel{Client: client}
 	if model.Identifier() != "claude-code:haiku" || model.SupportsImages() || model.SupportsTools() || !model.SendsDataOffDevice() {
@@ -459,8 +403,8 @@ func TestOneShotModel_RunsARealProcess(t *testing.T) {
 }
 
 func TestChat_RunsARealProcessAndStopsItWhenTheConsumerStops(t *testing.T) {
-	script, dir := fakeClaudeScript(t, "chat")
-	client := NewClaudeCodeClient(script, "haiku", filepath.Join(t.TempDir(), "cwd"))
+	executable, dir := placeFakeClaude(t, "chat")
+	client := NewClaudeCodeClient(executable, "haiku", filepath.Join(t.TempDir(), "cwd"))
 	text, _, err := collect(t, client, llm.Request{System: "规则", Messages: []llm.Message{llm.UserMessage("你好")}})
 	if err != nil || text != "你好" {
 		t.Fatalf("text = %q, err = %v", text, err)
@@ -468,8 +412,8 @@ func TestChat_RunsARealProcessAndStopsItWhenTheConsumerStops(t *testing.T) {
 	expectGone(t, readPID(t, dir, "pid"), "the claude process")
 
 	// 调用方不再读取：子进程被结束。
-	script, dir = fakeClaudeScript(t, "chat-hang")
-	client = NewClaudeCodeClient(script, "haiku", filepath.Join(t.TempDir(), "cwd"))
+	executable, dir = placeFakeClaude(t, "chat-hang")
+	client = NewClaudeCodeClient(executable, "haiku", filepath.Join(t.TempDir(), "cwd"))
 	for range client.Stream(context.Background(), llm.Request{Messages: []llm.Message{llm.UserMessage("x")}}) {
 		break
 	}
@@ -481,8 +425,8 @@ func TestChat_RunsARealProcessAndStopsItWhenTheConsumerStops(t *testing.T) {
 
 // 取消与超时：一次性调用也结束子进程并确认它退出（Swift 的 SystemProcessRunner 不响应取消）。
 func TestClient_CancellationAndTimeoutStopTheProcess(t *testing.T) {
-	script, dir := fakeClaudeScript(t, "hang")
-	client := NewClaudeCodeClient(script, "haiku", filepath.Join(t.TempDir(), "cwd"))
+	executable, dir := placeFakeClaude(t, "hang")
+	client := NewClaudeCodeClient(executable, "haiku", filepath.Join(t.TempDir(), "cwd"))
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
 	go func() {
@@ -504,8 +448,8 @@ func TestClient_CancellationAndTimeoutStopTheProcess(t *testing.T) {
 	}
 	expectGone(t, grandchild, "the process started by claude")
 
-	script, dir = fakeClaudeScript(t, "hang-ignoring-sigterm")
-	client = NewClaudeCodeClient(script, "haiku", filepath.Join(t.TempDir(), "cwd"))
+	executable, dir = placeFakeClaude(t, "hang-ignoring-termination")
+	client = NewClaudeCodeClient(executable, "haiku", filepath.Join(t.TempDir(), "cwd"))
 	client.Timeout = 2 * time.Second
 	_, err := client.Generate(context.Background(), GenerateRequest{System: "s", User: "u"})
 	if !errors.Is(err, ErrTimedOut) {

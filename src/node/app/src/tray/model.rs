@@ -6,26 +6,10 @@
 use amai_contract::node as pb;
 use jiff::Timestamp;
 
+use crate::menu::Command;
 use crate::node::ShellStatus;
 use crate::strings::{Strings, fill};
 use crate::update::UpdateState;
-
-/// 点一项菜单要做的事。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum Command {
-    SetRecording(bool),
-    OpenMain,
-    Ask,
-    OpenSettings(pb::SettingsPage),
-    ContinueSetup,
-    GrantScreenRecording,
-    RevealConfig,
-    OpenDownloads,
-    InstallUpdate,
-    DismissUpdateFailure,
-    Relaunch,
-    Quit,
-}
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Row {
@@ -156,7 +140,7 @@ fn recording_state(status: &pb::NodeStatus) -> pb::RecordingState {
     status.recording.state.as_known().unwrap_or_default()
 }
 
-fn status_title<'a>(status: &pb::NodeStatus, strings: &'a Strings) -> &'a str {
+pub(super) fn status_title<'a>(status: &pb::NodeStatus, strings: &'a Strings) -> &'a str {
     use pb::RecordingState as State;
     if startup_failed(status) {
         return &strings.startup_failed;

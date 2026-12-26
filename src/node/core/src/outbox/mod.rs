@@ -18,8 +18,10 @@
 
 mod deferred;
 mod files;
+mod pipeline;
 mod records;
 mod schema;
+mod set_aside;
 mod store;
 #[cfg(test)]
 mod tests;
@@ -33,8 +35,10 @@ use futures::future::BoxFuture;
 use jiff::Timestamp;
 
 pub use deferred::{DeferredRecognitionTask, RecognitionTarget};
-pub use store::Limits;
+pub use pipeline::{IngestOptions, IngestPipeline, IngestStatistics, Stopped};
+pub use set_aside::{OutboxLocation, Recovered, SetAsideOutbox};
 use store::Outbox;
+pub use store::{Limits, OutboxStatus};
 pub use transport::{EraseScope, HubIngestTransport, ImageUpload, IngestTransport, TransportError};
 pub use uploader::{UploadOptions, UploadStatistics};
 
@@ -94,7 +98,7 @@ impl From<io::Error> for OutboxError {
     }
 }
 
-/// 清掉这台设备上一个时间段的其他副本（原始缓冲、内存里最近的画面）。可以重复执行。
+/// 清掉这台设备上一个时间段的其他副本（原始缓冲、内存里最近的画面）。会重复执行：没有做完的删除之后从头再来。
 pub type PurgeDevice = Arc<dyn Fn(TimeRange) -> BoxFuture<'static, Result<(), PurgeFailed>> + Send + Sync>;
 
 /// 没有清干净。原因由实现记日志。
@@ -114,6 +118,9 @@ pub enum EraseError<E> {
     /// 这台设备上的已经删了，Hub 上的没有。之后会自动补做，补做完之前不上传。
     #[error("the hub did not delete the range")]
     Hub(E),
+    /// 正在停止。这台设备上的已经删了，Hub 上的在下次启动时补做。
+    #[error("stopped before the hub deleted the range")]
+    Stopped,
 }
 
 impl<E> From<OutboxError> for EraseError<E> {

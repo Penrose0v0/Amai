@@ -2,9 +2,15 @@
 import type { MessageInitShape } from '@bufbuild/protobuf'
 import { timestampFromMs, type Timestamp } from '@bufbuild/protobuf/wkt'
 import type { ObservationBlockSchema } from '@/gen/amai/v1/observation_pb'
-import type { ActivityRecordSchema, EvidenceLinkSchema, EvidenceTargetSchema, MemoryRecordSchema, PersonRecordSchema } from '@/gen/amai/v1/records_pb'
-import type { EvidenceTarget } from '@/gen/amai/v1/records_pb'
-import { MemoryStatus } from '@/gen/amai/v1/records_pb'
+import {
+  type ActivityRecordSchema,
+  type EvidenceLinkSchema,
+  type EvidenceTarget,
+  type EvidenceTargetSchema,
+  type MemoryRecordSchema,
+  MemoryStatus,
+  type PersonRecordSchema,
+} from '@/gen/amai/v1/records_pb'
 import { PrivacyLevel } from '@/gen/amai/v1/common_pb'
 import { isUserProtected } from './domain/memories'
 import { mergedView } from './domain/people'

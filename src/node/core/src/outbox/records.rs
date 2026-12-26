@@ -58,8 +58,6 @@ impl ToSql for RecordKind {
 /// 一条待上传的记录。
 pub(super) struct Record {
     pub seq: i64,
-    /// 缺口占住的最后一个序号；其余的与 `seq` 相同。
-    pub last_seq: i64,
     /// 这条记录在本机的版本。同一个序号的记录换成缺口、去掉图像之后会变，旧的结论因此不会作用在新的记录上。
     pub token: i64,
     pub kind: RecordKind,
@@ -86,15 +84,15 @@ impl Record {
     /// 内容与写进去时不同（磁盘损坏），或大得一次请求放不下时为 `None`。
     pub fn read(connection: &Connection, seq: i64) -> Result<Option<Self>> {
         let mut statement = connection.prepare_cached(
-            "SELECT last_seq, token, kind, item_id, wall_time, body, digest, attempts FROM record WHERE seq = ?1",
+            "SELECT token, kind, item_id, wall_time, body, digest, attempts FROM record WHERE seq = ?1",
         )?;
         let mut rows = statement.query([seq])?;
         let Some(row) = rows.next()? else { return Ok(None) };
-        let (body, digest) = (row.get_ref(5)?.as_blob()?, row.get_ref(6)?.as_blob()?);
+        let (body, digest) = (row.get_ref(4)?.as_blob()?, row.get_ref(5)?.as_blob()?);
         if body.len() > MAX_RECORD_BYTES || Sha256::digest(body)[..] != *digest {
             return Ok(None);
         }
-        let kind = row.get(2)?;
+        let kind = row.get(1)?;
         let bytes = body.len() as u64;
         let body = match kind {
             RecordKind::Batch => hub::SealedBatch::decode_from_slice(body).map(Body::from),
@@ -104,12 +102,11 @@ impl Record {
         let Ok(body) = body else { return Ok(None) };
         Ok(Some(Self {
             seq,
-            last_seq: row.get(0)?,
-            token: row.get(1)?,
+            token: row.get(0)?,
             kind,
-            item_id: row.get(3)?,
-            wall_time: row.get(4)?,
-            attempts: row.get(7)?,
+            item_id: row.get(2)?,
+            wall_time: row.get(3)?,
+            attempts: row.get(6)?,
             bytes,
             body,
             images: images_of(connection, seq)?,

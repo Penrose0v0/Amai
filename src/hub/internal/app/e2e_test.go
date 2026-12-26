@@ -27,6 +27,7 @@ import (
 	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 	"github.com/Penrose0v0/Amai/src/hub/internal/ingest"
 	it "github.com/Penrose0v0/Amai/src/hub/internal/ingest/ingesttest"
+	"github.com/Penrose0v0/Amai/src/hub/internal/localipc"
 	"github.com/Penrose0v0/Amai/src/hub/internal/store"
 	"github.com/Penrose0v0/Amai/src/hub/internal/textrules"
 	"github.com/Penrose0v0/Amai/src/hub/internal/transport"
@@ -69,7 +70,7 @@ func startHub(t *testing.T, configure func(*Config)) *testHub {
 	th := &testHub{t: t, logs: &lockedBuffer{}, dir: t.TempDir()}
 	cfg := Config{
 		DataDir:    th.dir,
-		SocketPath: filepath.Join(apptest.ShortDir(t), "h.sock"),
+		SocketPath: apptest.LocalEndpoint(t),
 		TCPAddr:    "127.0.0.1:0",
 		Logger:     slog.New(slog.NewJSONHandler(th.logs, &slog.HandlerOptions{Level: slog.LevelDebug})),
 	}
@@ -89,7 +90,7 @@ func startHub(t *testing.T, configure func(*Config)) *testHub {
 			_ = th.hub.Shutdown(ctx)
 		}
 	})
-	th.local = apptest.Endpoint{HTTP: apptest.UnixClient(hub.Transport.SocketPath()), BaseURL: apptest.UnixBaseURL}
+	th.local = apptest.Endpoint{HTTP: apptest.LocalClient(hub.Transport.SocketPath()), BaseURL: apptest.LocalBaseURL}
 	th.remote = apptest.Endpoint{HTTP: apptest.PinnedClient(hub.Identity.Fingerprint), BaseURL: "https://" + hub.Transport.TCPAddr()}
 	th.localToken, err = auth.ReadLocalToken(th.dir)
 	if err != nil {
@@ -266,18 +267,17 @@ func TestEndToEnd_PairLoginHelloUploadSubmitAndReadBack(t *testing.T) {
 	}
 }
 
-// 同机：经 Unix socket 出示本地令牌的连接是自动登记的本机设备（sensor + owner），不需要配对。
+// 同机：经本机通道出示本地令牌的连接是自动登记的本机设备（sensor + owner），不需要配对。
 func TestEndToEnd_TheLocalSocketNeedsNoPairing(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("peer credentials are not implemented on windows")
-	}
 	th := startHub(t, nil)
-	info, err := os.Stat(th.hub.Transport.SocketPath())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if info.Mode().Perm() != 0o600 {
-		t.Fatalf("socket mode %v, want 0600", info.Mode().Perm())
+	if runtime.GOOS != "windows" {
+		info, err := os.Stat(th.hub.Transport.SocketPath())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if info.Mode().Perm() != 0o600 {
+			t.Fatalf("socket mode %v, want 0600", info.Mode().Perm())
+		}
 	}
 	img := it.PNG(2)
 	if status, err := th.local.Upload(th.localToken, img); err != nil || status != http.StatusCreated {
@@ -292,8 +292,8 @@ func TestEndToEnd_TheLocalSocketNeedsNoPairing(t *testing.T) {
 		t.Fatalf("local observation %+v", detail)
 	}
 
-	// 本地令牌在 Unix socket 之外一律拒绝：经 TLS 出示它，值是对的也不行。
-	_, err = th.remote.Ingest(th.localToken).Submit(ctxBg, connect.NewRequest(&amaiv1.SubmitRequest{StreamId: "x"}))
+	// 本地令牌在本机通道之外一律拒绝：经 TLS 出示它，值是对的也不行。
+	_, err := th.remote.Ingest(th.localToken).Submit(ctxBg, connect.NewRequest(&amaiv1.SubmitRequest{StreamId: "x"}))
 	if code(err) != connect.CodePermissionDenied {
 		t.Fatalf("local token over TLS: %v", err)
 	}
@@ -925,11 +925,11 @@ func quietConfig(dir, socket string) Config {
 	return Config{DataDir: dir, SocketPath: socket, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))}
 }
 
-func TestStart_ASocketPathOverTheSystemLimitFailsWithAnExplanation(t *testing.T) {
+func TestStart_AnUnusableLocalEndpointFailsBeforeTouchingTheDataDirectory(t *testing.T) {
 	dir := t.TempDir()
-	long := filepath.Join(apptest.ShortDir(t), strings.Repeat("d", 120), "host.sock")
-	_, err := Start(ctxBg, quietConfig(dir, long))
-	if !errors.Is(err, transport.ErrSocketPathTooLong) || !strings.Contains(err.Error(), "limit") {
+	// 端点太长：超过 Unix socket 路径与管道名的上限。
+	_, err := Start(ctxBg, quietConfig(dir, apptest.LocalEndpoint(t)+strings.Repeat("d", 300)))
+	if !errors.Is(err, localipc.ErrInvalidAddress) {
 		t.Fatalf("got %v", err)
 	}
 	// 什么都没有创建。
@@ -942,11 +942,8 @@ func TestStart_ASocketPathOverTheSystemLimitFailsWithAnExplanation(t *testing.T)
 }
 
 func TestStart_OneHubPerDataDirectory(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("the data directory lock is not implemented on windows")
-	}
 	th := startHub(t, nil)
-	_, err := Start(ctxBg, quietConfig(th.dir, filepath.Join(apptest.ShortDir(t), "second.sock")))
+	_, err := Start(ctxBg, quietConfig(th.dir, apptest.LocalEndpoint(t)))
 	if !errors.Is(err, ErrAlreadyRunning) {
 		t.Fatalf("second hub on the same data directory: %v", err)
 	}
@@ -954,7 +951,7 @@ func TestStart_OneHubPerDataDirectory(t *testing.T) {
 	if _, err := th.local.PairingCode(th.localToken, auth.RoleSensor); err != nil {
 		t.Fatalf("the running hub was disturbed: %v", err)
 	}
-	// 同一个 socket 路径上已经有人在听：拒绝，不抢占。
+	// 同一个端点上已经有人在听：拒绝，不抢占。
 	_, err = Start(ctxBg, quietConfig(t.TempDir(), th.hub.Transport.SocketPath()))
 	if err == nil || !strings.Contains(err.Error(), "already listening") {
 		t.Fatalf("second hub on the same socket: %v", err)
@@ -995,7 +992,7 @@ func TestStart_ASwiftDatabaseIsNotTouchedWithoutTheAdoptFlag(t *testing.T) {
 	dir := swiftDatabase(t)
 	file := filepath.Join(dir, store.DatabaseFileName)
 	before, _ := os.ReadFile(file)
-	socket := filepath.Join(apptest.ShortDir(t), "h.sock")
+	socket := apptest.LocalEndpoint(t)
 
 	_, err := Start(ctxBg, quietConfig(dir, socket))
 	if !errors.Is(err, ErrSwiftDatabase) {
@@ -1035,7 +1032,7 @@ func TestStart_AnUnusableDatabaseIsPreserved(t *testing.T) {
 	if err := os.WriteFile(file, garbage, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	_, err := Start(ctxBg, quietConfig(dir, filepath.Join(apptest.ShortDir(t), "h.sock")))
+	_, err := Start(ctxBg, quietConfig(dir, apptest.LocalEndpoint(t)))
 	if !errors.Is(err, domain.ErrUnusable) || !strings.Contains(err.Error(), "left as it is") {
 		t.Fatalf("got %v", err)
 	}

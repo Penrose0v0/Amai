@@ -33,6 +33,7 @@ p256.workspace = true
 pbkdf2.workspace = true
 rand.workspace = true
 regex.workspace = true
+ring.workspace = true
 rusqlite.workspace = true
 rustls.workspace = true
 serde.workspace = true

@@ -20,7 +20,7 @@ impl FrontmostAppSource for SystemFrontmostAppSource {
     }
 
     fn on_activation(&self, handler: Arc<dyn Fn(FrontmostApp) + Send + Sync>) -> Subscription {
-        main_loop::expect_running("app activation");
+        main_loop::expect_running();
         // SAFETY: 读取系统提供的常量。
         let name = unsafe { NSWorkspaceDidActivateApplicationNotification };
         notifications::observe_workspace(name, move |notification| {

@@ -42,6 +42,8 @@ rustls = { version = "0.23", default-features = false, features = ["ring", "std"
 tokio-rustls = { version = "0.26", default-features = false }
 p256 = { version = "0.13", features = ["ecdsa", "pkcs8"] }
 sha2 = "0.10"
+# 已随 rustls 编入。对几 MB 的像素求 SHA-256 时用它：在 Apple Silicon 上走硬件指令，比 sha2 快 5 倍以上。
+ring = "0.17"
 hmac = "0.12"
 pbkdf2 = "0.12"
 subtle = "2"

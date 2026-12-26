@@ -1,6 +1,7 @@
 package secrets
 
 import (
+	"bytes"
 	"encoding/base64"
 	"errors"
 	"strconv"
@@ -137,8 +138,9 @@ func (k *Keyring) Set(name string, data []byte) error {
 	k.mu.Lock()
 	defer k.mu.Unlock()
 	previous := k.existingChunks(name)
-	// 恰好以分片标记开头的内容也分片保存，免得读的时候被当成标记。
-	direct := len(data) <= chunkSize && utf8.Valid(data) && !strings.HasPrefix(string(data), chunkedPrefix)
+	// 恰好以分片标记开头的内容也分片保存，免得读的时候被当成标记。含零字节的也是：Windows 上库会把它当成 UTF-16 解码。
+	direct := len(data) <= chunkSize && utf8.Valid(data) && !bytes.Contains(data, []byte{0}) &&
+		!strings.HasPrefix(string(data), chunkedPrefix)
 	count := 0
 	if direct {
 		if err := keyring.Set(k.service(name), account(name), string(data)); err != nil {
