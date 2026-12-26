@@ -110,6 +110,7 @@ dependencies = [
  "rcgen",
  "regex",
  "rusqlite",
+ "rustix",
  "rustls",
  "serde",
  "serde_json",
