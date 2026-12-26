@@ -120,8 +120,9 @@ if [ -n "${LIKE}" ]; then
     [ "$(requirement "${APP}")" = "$(requirement "${LIKE}")" ] && ok "same designated requirement as ${LIKE##*/}: permissions carry over" \
         || fail "the designated requirement differs from ${LIKE}: the system will ask for its permissions again"
     for exe in amai-mcp amai-hub; do
-        [ "$(requirement "${MACOS}/${exe}")" = "$(requirement "${LIKE}/Contents/MacOS/${exe}")" ] && ok "same designated requirement for ${exe}" \
-            || fail "the designated requirement of ${exe} differs: keychain items will ask again"
+        if [ ! -f "${LIKE}/Contents/MacOS/${exe}" ]; then echo "  · ${LIKE##*/} is older and has no ${exe} to compare with"
+        elif [ "$(requirement "${MACOS}/${exe}")" = "$(requirement "${LIKE}/Contents/MacOS/${exe}")" ]; then ok "same designated requirement for ${exe}"
+        else fail "the designated requirement of ${exe} differs: keychain items will ask again"; fi
     done
 fi
 
