@@ -5,6 +5,7 @@ import { Tooltip } from '@/components/ui/feedback'
 import type { PanelFocus, PanelState } from '@/gen/amai/node/v1/assistant_pb'
 import type { TurnContextSummary } from '@/gen/amai/v1/assistant_pb'
 import { t } from '@/lib/i18n'
+import { platform } from '@/lib/platform'
 import { cn } from '@/lib/utils'
 import type { ModelInUse } from './availability'
 import { closePanel, openAssistantSettings } from './panel'
@@ -90,7 +91,8 @@ function HeaderButton({ icon: Icon, label, hint, pressed, className, onClick }: 
 function Watching({ focus }: { focus: PanelFocus }) {
   const text = watchingText(focus)
   return (
-    <p className="flex min-w-0 items-center gap-1.5 text-muted-foreground" title={text}>
+    // Windows 上能拖动窗口的地方收不到鼠标：这一行让出来，截短的标题停一下才看得到全文。
+    <p data-tauri-drag-region={platform() === 'windows' ? 'false' : undefined} className="flex min-w-0 items-center gap-1.5 text-muted-foreground" title={text}>
       <Eye className="icon-12" aria-hidden />
       <span className="truncate">{text}</span>
     </p>

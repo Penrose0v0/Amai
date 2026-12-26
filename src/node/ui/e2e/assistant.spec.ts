@@ -23,10 +23,11 @@ test.use({ viewport: REGULAR })
 
 type Open = (entry: string, parameters?: Parameters) => Promise<Page>
 
-/** 面板总是深色。 */
 async function openAssistant(open: Open, parameters: Parameters = {}) {
-  const page = await open('assistant.html', { theme: 'dark', ...parameters })
+  const page = await open('assistant.html', { theme: '', ...parameters })
   await expect(input(page)).toBeFocused()
+  // 这里的系统是浅色的，也没有用参数指定：面板自己固定成深色。
+  await expect(page.locator('body')).toHaveCSS('color-scheme', 'dark')
   const mock: JSHandle<MockAssistant> = await page.evaluateHandle(() => (window as unknown as { amaiMock: { assistant: MockAssistant } }).amaiMock.assistant)
   return { page, mock }
 }
