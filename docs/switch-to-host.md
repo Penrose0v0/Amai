@@ -116,7 +116,7 @@ host-client-architecture.md §8.7、§8.8）。在此之前，从仓库打包的
 ### 升级（`/Applications/Amai.app` 已是 Hub 模式）
 
 把已切换的日常实例换成更新的安装包，数据库不动：新包的 Hub 直接打开已接管的库（不重新接管），回滚只要换回原来的包。
-前提是两个版本之间**没有新的数据库迁移**（`src/hub/internal/store/migrations/`）。`c486d87` → `a95c55b` 没有；`a95c55b` → v0.4.0 有（`0006`），见下面「有新迁移时的回滚」。
+前提是两个版本之间**没有新的数据库迁移**（`src/hub/internal/store/migrations/`）。`c486d87` → `a95c55b` 没有；`a95c55b` → v0.4.0 有（`0006`），v0.4.0 → 0.5.0 有（`0007`、`0008`），见下面「有新迁移时的回滚」。
 
 | 步骤 | 命令 | 说明 |
 |---|---|---|
@@ -137,6 +137,8 @@ host-client-architecture.md §8.7、§8.8）。在此之前，从仓库打包的
   不重新接管，`verify` 全部通过（感知次数 156071 → 156075，完整性问题 0，钥匙串条目不变，`amai-mcp` 返回 6 个工具）。
 - 日常实例的升级（2026-12-25，`a95c55b` → v0.4.0 `d32c194`）：`upgrade` 约 2.5 分钟，`launch` 59 秒后就绪（含迁移 `0006`，384.7 万个内容块），
   `verify` 全部通过。结果见[验收记录 §8](audits/2026-12-24-closeout-acceptance.md)。
+- 日常实例的升级（2026-12-26，v0.4.0 `fe5499a` → 0.5.0 `452baba`，未发布）：先在隔离布局里用正式包演练升级、回滚、再升级（[E27](../eval/experiments/E27-upgrade-rollback/README.md)）。`upgrade` 2 分 41 秒，
+  启动后迁移到 `0008`，`verify` 全部通过；与备份逐行比较，记忆、活动、授权没有变化，内容块没有缺少、没有等级被降低。之后打开网络监听（只绑定覆盖网络的地址），供另一台 Mac 上的 Agent 使用（[mcp.md](mcp.md)）。
 - **有新迁移时的回滚**（没有在日常实例上执行过；2026-12-26 在合成库与日常数据库的副本上演练，[E27](../eval/experiments/E27-upgrade-rollback/README.md)、[E28](../eval/experiments/E28-daily-copy-rehearsal/README.md)）：
   旧的 Hub 拒绝打开带未知迁移的库，只换回旧包不够。不要只把备份里的 `support/store` 复制回来：升级之后用户删除的数据会重新出现。
   1. 退出 App，`switch-daily.sh upgrade-rollback --no-launch` 换回旧包（不加 `--no-launch` 会立即启动，旧的 Hub 打不开库）；

@@ -179,6 +179,21 @@ claude mcp add amai -- /Applications/Amai.app/Contents/MacOS/amai-mcp --client c
 - 移除一台设备不影响它上面的 Agent；要停用 Agent，另外撤销它的授权。
 - Hub 所在的 Mac 睡眠或 Amai 退出时，另一台 Mac 上的 Agent 用不了。
 
+### 没有安装 Amai 的机器（经 TLS 直接访问 Hub）
+
+另一台机器上只有 Agent、没有 Amai App 时，用 `amai-hub mcp` 作转发（只需要这一个程序，不运行 Hub）。2026-12-26 起日常使用（Air 上的 `amai-agent` → Pro 上的 Hub，0.5.0）。
+
+1. Hub 那台：「设置 → 设备」允许其他设备连接，只选覆盖网络（例如 Tailscale）的地址；「设置 → 隐私」给一个单独的客户端名授权。
+2. `amai-hub mcp-token issue --client <名称> --out <文件>`（带 Hub 的 `--data-dir`），经可信的途径把文件放到那台机器上，权限 0600，再删掉这边的一份。
+3. 那台机器上 Agent 的 MCP 命令：
+
+```
+amai-hub mcp --url https://<Hub 的地址>:47800/mcp --fingerprint <Hub 的证书指纹> --token-file <令牌文件的绝对路径>
+```
+
+指纹在 `amai-hub pair` 的输出里（配对码不用，5 分钟后自己过期）。证书是 Hub 自签的，按指纹固定：指纹对不上时拒绝连接。令牌独立于设备与其他客户端，用 `amai-hub mcp-token revoke <标识>` 吊销，立即生效。
+Hub 与转发程序是同一个程序，协议不兼容的升级之后要把新的 `amai-hub` 也复制过去。
+
 ## 迁移之前（v0.3.0：从 0.2.x 升级、尚未在应用里完成迁移）
 
 > v0.4.0 没有这段时间：Hub 不接管只有 v0.2 数据的安装（要先装 v0.3.x 完成迁移，ADR-0022），`amai-mcp` 也没有 Markdown 来源与 `--memory-source`。
