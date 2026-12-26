@@ -372,6 +372,8 @@ mod checks {
         report.check("the clipboard was not touched in between", clipboard_changes() == changes, "");
     }
 
+    const BUNDLE_NAME: &str = "Amai Synthetic Controls.app";
+
     /// 自己启动的合成应用。释放时退出。
     struct Fixture {
         child: Child,
@@ -379,7 +381,7 @@ mod checks {
         identity: FrontmostApp,
         windows: [u32; 3],
         secure_field: Rect,
-        _bundle: tempfile::TempDir,
+        bundle: tempfile::TempDir,
     }
 
     impl Fixture {
@@ -389,7 +391,7 @@ mod checks {
             let program = std::env::current_exe().expect("this program");
             // 从系统的临时目录启动应用包，系统会抱怨不能授权别的进程读它。
             let bundle = tempfile::tempdir_in(program.parent().expect("a directory")).expect("a temporary directory");
-            let contents = bundle.path().join("Amai Synthetic Controls.app/Contents");
+            let contents = bundle.path().join(BUNDLE_NAME).join("Contents");
             let executable = contents.join("MacOS/controls");
             let directories = [contents.join("MacOS"), contents.join("Frameworks").join(framework)];
             directories.iter().try_for_each(std::fs::create_dir_all).expect("creating the bundle");
@@ -415,7 +417,7 @@ mod checks {
             let output = BufReader::new(child.stdout.take().expect("a pipe"));
             let identity = FrontmostApp { name: None, app_id: Some(APP_ID.into()), pid: child.id() };
             let (windows, secure_field) = ([0; 3], Rect::new(0.0, 0.0, 0.0, 0.0));
-            let mut fixture = Self { child, output, identity, windows, secure_field, _bundle: bundle };
+            let mut fixture = Self { child, output, identity, windows, secure_field, bundle };
             let ready = fixture.line();
             let numbers: Vec<f64> = ready.split(' ').skip(1).map(|part| part.parse().expect("a number")).collect();
             let [a, b, c, x, y, width, height] = numbers[..] else { panic!("unexpected output: {ready}") };
@@ -462,8 +464,12 @@ mod checks {
 
     impl Drop for Fixture {
         fn drop(&mut self) {
+            const LSREGISTER: &str = "/System/Library/Frameworks/CoreServices.framework/Frameworks/\
+                LaunchServices.framework/Support/lsregister";
             let _ = self.child.kill();
             let _ = self.child.wait();
+            // 启动过的应用包会留在系统的登记里，只删掉文件去不掉它。
+            let _ = Command::new(LSREGISTER).arg("-u").arg(self.bundle.path().join(BUNDLE_NAME)).status();
         }
     }
 
