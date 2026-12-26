@@ -4,6 +4,8 @@
 
 ## 当前阶段
 
+**跨平台 Node**（2026-12-26 起，分支 `research/cross-platform-node`）：以 Windows 为新增的首个平台。Phase 0（架构审计与技术选型）的[报告](cross-platform-node-plan.md)已完成，**待用户确认，没有进入开发**；Windows 真机验证未做。
+
 **收尾**（2026-12-24 – 12-25，已完成，分支 `refactor/project-structure`）：权限的类别授权、已知缺陷与统一验收，见下面的「收尾计划」。2026-12-25 v0.4.0 候选版本部署到日常实例，冒烟测试发现的 `get_evidence` 回归已修复并复验，**v0.4.0 已合并 `main` 并发布**（[验收记录 §8.4](audits/2026-12-24-closeout-acceptance.md)）。收尾结束，下一步见「v0.4.0 之后的优先事项」。
 
 **项目结构重构**（2026-12-20 起，分支 `refactor/project-structure`，ADR-0022 / 0023）：Host / Client 改称 Hub / Node、仓库整理为 `src/{hub,node,agent,proto}`、移除内置的本地推理、删除被 Go Hub 取代的 Swift 后端。阶段 0–5 已完成，阶段 6（文档、ADR、发布说明、部署脚本的修正）已完成，随 v0.4.0 发布。见下面的「项目结构重构」与 [project-structure-plan.md](project-structure-plan.md)。
@@ -684,3 +686,4 @@ HEVC 分段实测（2026-10-20 中午，同参数，质量 0.55，1662×1080）�
 | 2026-12-26 | 合并前的检查（同一分支，未合并）：与 main 试合并只有本文件冲突；完整 Benchmark 与 Agent QA 的质量没有退化，活动记录略粗（平均每次少一条，见 [benchmark.md §10.4](benchmark.md)）；从 v0.4.0 升级与回滚在合成库上通过，原来写的回滚步骤会让已删除的数据回来，已改正（[E27](../eval/experiments/E27-upgrade-rollback/README.md)）；经用户同意在日常数据库的本地副本上又演练一遍，数据完整、迁移不到半秒、删掉的数据没有恢复（[E28](../eval/experiments/E28-daily-copy-rehearsal/README.md)）。`TestIdle_OnDemandHubExpiresOnlyWithoutConnections` 在两套全量测试同时运行时失败过一次，单独重跑 15 次通过：空闲上限只有 1 秒，受负载影响 |
 | 2026-12-26 | `feat/remote-node-poc` 合并到本地 `main`，版本号改为 0.5.0（未发布，[发布说明草稿](releases/v0.5.0.md)）；上面各行写的"未合并"是当时的状态 |
 | 2026-12-26 | 0.5.0（`452baba`，未发布）部署到日常实例：接管、安装包升级与回滚、备用回滚都先在隔离环境里通过（[E27](../eval/experiments/E27-upgrade-rollback/README.md)）；另一台 Mac 上的 `amai-agent` 经 Hub 的 TLS 端口读取记忆，不经 SSH，令牌与授权独立。没有推送、没有发布 |
+| 2026-12-26 | 跨平台 Node 的 Phase 0（分支 `research/cross-platform-node`，未合并）：审计 macOS Node 与界面、研究参考项目、Go 与 Rust 的对照探针（[E29](../eval/experiments/E29-windows-node-bindings/README.md)），推荐见[报告](cross-platform-node-plan.md)与 [ADR-0029](decisions/0029-cross-platform-node.md)（Proposed）。没有改生产代码；探针没有在 Windows 上运行过 |
