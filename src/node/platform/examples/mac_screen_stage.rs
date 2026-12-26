@@ -28,7 +28,7 @@ mod stage {
     use objc2::{DefinedClass, MainThreadOnly, define_class, msg_send};
     use objc2_app_kit::{
         NSApplication, NSApplicationActivationPolicy, NSBackingStoreType, NSColor, NSFloatingWindowLevel, NSScreen,
-        NSView, NSWindow, NSWindowStyleMask,
+        NSView, NSWindow, NSWindowAnimationBehavior, NSWindowStyleMask,
     };
     use objc2_foundation::{MainThreadMarker, NSPoint, NSRect, NSSize, NSString};
 
@@ -104,6 +104,8 @@ mod stage {
         }
         window.setBackgroundColor(Some(&NSColor::whiteColor()));
         window.setHasShadow(false);
+        // 出现时的缩放动画会让最初几帧的位置与大小都不对。
+        window.setAnimationBehavior(NSWindowAnimationBehavior::None);
         window.setIgnoresMouseEvents(true);
         let view = StageView::alloc(mtm).set_ivars(Ivars { content, index: Cell::new(0) });
         // SAFETY: 调用父类的指定初始化方法。
