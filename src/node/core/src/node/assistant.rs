@@ -231,6 +231,8 @@ struct TurnState {
     closed_at: Option<Instant>,
     /// 正在生成的回答数。
     answering: usize,
+    /// 第几次打开面板。
+    opening: u64,
 }
 
 struct HandedOver {
@@ -299,6 +301,7 @@ impl Assistant {
             }
             // 上一次交接过来、没有用上的选区多半早已不是当前的选区。
             turn.handed_over = None;
+            turn.opening += 1;
             start
         };
         let focus = self.reader.live.focus_for_opening().await;
@@ -395,8 +398,7 @@ impl Assistant {
 
     /// 提问，或重新生成最后一条回答。丢弃返回的流即取消这一轮。
     pub async fn ask(self: &Arc<Self>, request: pb::AskRequest) -> Result<AnswerStream, ConnectError> {
-        let answering = Answering::begin(self.clone());
-        let (focus, include_memory) = self.begin_turn(&request);
+        let (mut answering, focus, include_memory) = self.begin_turn(&request);
         let mut message = hub::AskRequest {
             session_id: request.session_id,
             question: request.question,
@@ -417,46 +419,53 @@ impl Assistant {
         }
         let answer = self.hub.ask(message).await?;
         Ok(answer
-            .inspect(move |_| {
-                // 流结束或被丢弃时才算这一轮结束。
-                let _ = &answering;
+            .inspect(move |event| {
+                // 流结束或被丢弃时才算这一轮结束，`answering` 跟着流走。
+                if matches!(event, Ok(answer) if matches!(answer.event, Some(hub::ask_response::Event::Finished(_)))) {
+                    answering.used = None;
+                }
             })
             .boxed())
     }
 
-    /// 这一轮用哪份焦点、检索不检索记忆，并记下来供重新生成时沿用。
-    fn begin_turn(&self, request: &pb::AskRequest) -> (Option<FocusSnapshot>, bool) {
+    /// 开始一轮：用哪份焦点、检索不检索记忆，并记下来供重新生成时沿用。
+    fn begin_turn(self: &Arc<Self>, request: &pb::AskRequest) -> (Answering, Option<FocusSnapshot>, bool) {
         let mut turn = self.turn.lock().unwrap();
+        turn.answering += 1;
+        let mut answering = Answering { assistant: self.clone(), used: None, opening: turn.opening };
         if request.regenerate {
             return match turn.last.as_ref().filter(|last| last.session == request.session_id) {
-                Some(last) => (last.focus.clone(), last.include_memory),
-                None => (None, request.include_memory),
+                Some(last) => (answering, last.focus.clone(), last.include_memory),
+                None => (answering, None, request.include_memory),
             };
         }
         let focus = turn.handed_over_to(&request.session_id);
-        turn.handed_over = None;
+        answering.used = turn.handed_over.take();
         turn.last = Some(LastTurn {
             session: request.session_id.clone(),
             focus: focus.clone(),
             include_memory: request.include_memory,
         });
-        (focus, request.include_memory)
+        (answering, focus, request.include_memory)
     }
 }
 
 /// 一轮正在进行。
-struct Answering(Arc<Assistant>);
-
-impl Answering {
-    fn begin(assistant: Arc<Assistant>) -> Self {
-        assistant.turn.lock().unwrap().answering += 1;
-        Self(assistant)
-    }
+struct Answering {
+    assistant: Arc<Assistant>,
+    /// 这一轮用掉的选区。停止或出错、没有得到完整的回答时还回去：重试的那一轮再也读不到它。
+    used: Option<HandedOver>,
+    opening: u64,
 }
 
 impl Drop for Answering {
     fn drop(&mut self) {
-        self.0.turn.lock().unwrap().answering -= 1;
+        let mut turn = self.assistant.turn.lock().unwrap();
+        turn.answering -= 1;
+        // 这期间又打开过面板的话，那时的选区才是当前的。
+        if turn.opening == self.opening && turn.handed_over.is_none() {
+            turn.handed_over = self.used.take();
+        }
     }
 }
 
@@ -527,7 +536,7 @@ pub(crate) mod testing {
     pub struct FakeHub {
         pub prepared: Mutex<Vec<hub::PrepareTurnRequest>>,
         pub asked: Mutex<Vec<hub::AskRequest>>,
-        /// 下一次提问返回的流；没有时立即结束。
+        /// 下一次提问返回的流；没有时是一条完整的（空的）回答。
         pub answers: Mutex<Vec<AnswerStream>>,
     }
 
@@ -541,7 +550,10 @@ pub(crate) mod testing {
         }
         fn ask(&self, request: hub::AskRequest) -> BoxFuture<'static, Result<AnswerStream, ConnectError>> {
             self.asked.lock().unwrap().push(request);
-            let answer = self.answers.lock().unwrap().pop().unwrap_or_else(|| futures::stream::empty().boxed());
+            let answer = self.answers.lock().unwrap().pop().unwrap_or_else(|| {
+                let finished = hub::ask_response::Event::Finished(Box::default());
+                futures::stream::iter([Ok(hub::AskResponse { event: Some(finished), ..Default::default() })]).boxed()
+            });
             Box::pin(async { Ok(answer) })
         }
     }
@@ -646,8 +658,9 @@ mod tests {
     }
 
     impl Fixture {
+        /// 提问，读完回答。得到的是交给 Hub 的那个请求。
         async fn ask(&self, request: pb::AskRequest) -> hub::AskRequest {
-            drop(self.assistant.ask(request).await.unwrap());
+            let _: Vec<_> = self.assistant.ask(request).await.unwrap().collect().await;
             self.hub.asked.lock().unwrap().last().unwrap().clone()
         }
         fn panel(&self) -> pb::PanelState {
@@ -777,6 +790,31 @@ mod tests {
         let next = fixture.ask(question("s")).await;
         assert_eq!(selection(next.context.as_option().unwrap()), None);
         assert!(next.include_memory);
+    }
+
+    /// 停止或出错之后"重试"的是同一个问题：选区还要有。面板重新打开过就不是当前的了。
+    #[tokio::test]
+    async fn a_copied_selection_comes_back_when_the_question_was_not_answered() {
+        let fixture = fixture();
+        *fixture.live.opening.lock().unwrap() = copied("Chat", "hello");
+        fixture.assistant.will_open().await;
+        drop(fixture.assistant.ask(question("s")).await.unwrap());
+        let failed = futures::stream::iter([Err(ConnectError::unavailable("gone"))]).boxed();
+        fixture.hub.answers.lock().unwrap().push(failed);
+        let retried = fixture.ask(question("s")).await;
+        assert_eq!(selection(retried.context.as_option().unwrap()), Some("hello"));
+        let answered = fixture.ask(question("s")).await;
+        assert_eq!(selection(answered.context.as_option().unwrap()), Some("hello"));
+        let next = fixture.ask(question("s")).await;
+        assert_eq!(selection(next.context.as_option().unwrap()), None);
+
+        fixture.assistant.will_open().await;
+        let stopped = fixture.assistant.ask(question("s")).await.unwrap();
+        *fixture.live.opening.lock().unwrap() = focus("Notes", "Plan", None);
+        fixture.assistant.will_open().await;
+        drop(stopped);
+        let later = fixture.ask(question("s")).await;
+        assert_eq!(selection(later.context.as_option().unwrap()), None);
     }
 
     /// 打开面板之后换了会话（新建、切到旧的）：选区是给原来那个会话的。
