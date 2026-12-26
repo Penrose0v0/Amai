@@ -13,7 +13,6 @@ import (
 	"errors"
 	"io"
 	"log/slog"
-	"net"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -22,6 +21,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Penrose0v0/Amai/src/hub/internal/localipc"
 	"github.com/Penrose0v0/Amai/src/hub/internal/store"
 )
 
@@ -152,7 +152,7 @@ func expectIs(t *testing.T, err, target error) {
 
 var tcpPeer = Peer{}
 
-func localPeer() Peer { return Peer{Unix: true, UIDKnown: true, UID: uint32(os.Getuid())} }
+func localPeer() Peer { return Peer{Local: true, User: localipc.CurrentUser()} }
 
 // MARK: Hub 身份
 
@@ -552,21 +552,20 @@ func TestPrincipal_ComesFromTheDeviceRoles(t *testing.T) {
 
 // MARK: 同机
 
-func TestLocalToken_IsAcceptedOnlyOnTheLocalSocketFromTheSameUser(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("peer credentials are not implemented on windows")
-	}
+func TestLocalToken_IsAcceptedOnlyOnTheLocalChannelFromTheSameUser(t *testing.T) {
 	f := newFixture(t)
 	token, err := ReadLocalToken(f.dir)
 	if err != nil {
 		t.Fatal(err)
 	}
-	info, err := os.Stat(f.auth.LocalTokenPath())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if info.Mode().Perm() != 0o600 {
-		t.Fatalf("local token mode %v, want 0600", info.Mode().Perm())
+	if runtime.GOOS != "windows" {
+		info, err := os.Stat(f.auth.LocalTokenPath())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if info.Mode().Perm() != 0o600 {
+			t.Fatalf("local token mode %v, want 0600", info.Mode().Perm())
+		}
 	}
 
 	caller, err := f.auth.Authenticate(token, localPeer())
@@ -581,11 +580,14 @@ func TestLocalToken_IsAcceptedOnlyOnTheLocalSocketFromTheSameUser(t *testing.T) 
 	// TCP 上：值是对的也拒绝。
 	_, err = f.auth.Authenticate(token, tcpPeer)
 	expectIs(t, err, ErrPermissionDenied)
-	// Unix socket 上，但对端是别的用户。
-	_, err = f.auth.Authenticate(token, Peer{Unix: true, UIDKnown: true, UID: uint32(os.Getuid()) + 1})
+	// 本机通道上，但对端是别的用户。
+	_, err = f.auth.Authenticate(token, Peer{Local: true, User: localipc.CurrentUser() + "1"})
 	expectIs(t, err, ErrPermissionDenied)
-	// Unix socket 上，取不到对端凭据。
-	_, err = f.auth.Authenticate(token, Peer{Unix: true})
+	// 本机通道上，取不到对端用户。
+	_, err = f.auth.Authenticate(token, Peer{Local: true})
+	expectIs(t, err, ErrPermissionDenied)
+	// 用户对得上，但不是本机通道。
+	_, err = f.auth.Authenticate(token, Peer{User: localipc.CurrentUser()})
 	expectIs(t, err, ErrPermissionDenied)
 	// 同一用户，但值不对。
 	_, err = f.auth.Authenticate(localTokenPrefix+"wrong", localPeer())
@@ -605,9 +607,6 @@ func TestLocalToken_IsAcceptedOnlyOnTheLocalSocketFromTheSameUser(t *testing.T) 
 }
 
 func TestLocalToken_ARevokedLocalDeviceIsRefused(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("peer credentials are not implemented on windows")
-	}
 	f := newFixture(t)
 	token, _ := ReadLocalToken(f.dir)
 	if err := f.auth.Revoke(ctxBg, store.LocalDeviceID); err != nil {
@@ -615,63 +614,6 @@ func TestLocalToken_ARevokedLocalDeviceIsRefused(t *testing.T) {
 	}
 	_, err := f.auth.Authenticate(token, localPeer())
 	expectIs(t, err, ErrUnauthenticated)
-}
-
-// 真实的 Unix socket：服务端取到的对端用户就是当前用户；TCP 连接没有对端用户。
-func TestPeer_CredentialsOfARealUnixSocket(t *testing.T) {
-	if runtime.GOOS != "darwin" && runtime.GOOS != "linux" {
-		t.Skip("peer credentials are implemented on darwin and linux")
-	}
-	dir, err := os.MkdirTemp("/tmp", "amai-auth-")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = os.RemoveAll(dir) })
-	listener, err := net.Listen("unix", filepath.Join(dir, "s"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer listener.Close()
-	accepted := make(chan Peer, 1)
-	go func() {
-		conn, err := listener.Accept()
-		if err != nil {
-			return
-		}
-		defer conn.Close()
-		accepted <- PeerOf(conn)
-	}()
-	conn, err := net.Dial("unix", listener.Addr().String())
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer conn.Close()
-	peer := <-accepted
-	if !peer.Unix || !peer.UIDKnown || peer.UID != uint32(os.Getuid()) || !peer.SameUser() {
-		t.Fatalf("peer %+v", peer)
-	}
-
-	tcp, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer tcp.Close()
-	go func() {
-		conn, err := tcp.Accept()
-		if err != nil {
-			return
-		}
-		defer conn.Close()
-		accepted <- PeerOf(conn)
-	}()
-	client, err := net.Dial("tcp", tcp.Addr().String())
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer client.Close()
-	if peer := <-accepted; peer.Unix || peer.SameUser() {
-		t.Fatalf("tcp peer %+v", peer)
-	}
 }
 
 // MARK: 跨语言向量

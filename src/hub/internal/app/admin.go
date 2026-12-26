@@ -34,6 +34,7 @@ import (
 //	GET    /v1/admin/host-settings        契约里还没有的 Hub 设置（MCP 总开关、Hub 本机的导出目录），以及定时备份的开关与目录
 //	PATCH  /v1/admin/host-settings        修改它们：{"mcp_enabled": true, "memory_export_directory": "/abs/path", "backup_enabled": false}
 //	POST   /v1/admin/jobs/{name}/run      立即运行一个后台任务并返回它的状态
+//	POST   /v1/admin/shutdown             让 Hub 优雅退出（与 SIGTERM 相同，Windows 上没有 SIGTERM）；只接受本机通道：202
 
 // HubSettingsView 是管理端点读写的 Hub 设置。
 type HubSettingsView struct {
@@ -73,7 +74,7 @@ func tokenView(t store.MCPToken) MCPTokenView {
 // issuedTo 是令牌记在哪台设备名下。经本机 socket 来的请求在 Hub 所在的机器上，不记设备 ID：同机的 App 用自己的设备密钥
 // 登录，`amai-hub mcp-token` 用本机令牌，说的都是这台机器；App 重新配对之后设备 ID 会变，机器没有变。
 func issuedTo(r *http.Request, caller auth.Caller) string {
-	if auth.PeerFrom(r.Context()).Unix {
+	if auth.PeerFrom(r.Context()).Local {
 		return ""
 	}
 	return caller.Device.ID
@@ -104,6 +105,16 @@ func readJSON(r *http.Request, out any) bool {
 		return true
 	}
 	return json.Unmarshal(data, out) == nil
+}
+
+// localAdmin 是只给本机通道上的 owner 用的管理端点：它管的是 Hub 所在的机器上的事，远程的设备即使是 owner 也不能用。
+func localAdmin(s *transport.Server, name string, handle func(r *http.Request) transport.AdminReply) http.Handler {
+	return s.Admin(name, auth.RoleOwner, func(r *http.Request, _ auth.Caller) transport.AdminReply {
+		if !auth.PeerFrom(r.Context()).Local {
+			return failed(http.StatusForbidden, connect.CodePermissionDenied.String())
+		}
+		return handle(r)
+	})
 }
 
 func (h *Hub) registerAdmin(mux *http.ServeMux, s *transport.Server) {
@@ -231,6 +242,11 @@ func (h *Hub) registerAdmin(mux *http.ServeMux, s *transport.Server) {
 			}
 		}
 		return failed(http.StatusNotFound, connect.CodeNotFound.String())
+	}))
+
+	mux.Handle("POST /v1/admin/shutdown", localAdmin(s, "POST /v1/admin/shutdown", func(*http.Request) transport.AdminReply {
+		h.stopOnce.Do(func() { close(h.stopRequested) })
+		return transport.AdminReply{Status: http.StatusAccepted, Body: map[string]bool{"stopping": true}}
 	}))
 }
 

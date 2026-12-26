@@ -62,7 +62,7 @@ func (s *sessionService) Login(ctx context.Context, req *connect.Request[amaiv1.
 }
 
 // ReportRuntimeHints 接收同机 Node 上报的运行时提示。提示描述的是 Hub 所在机器的状态（电源、用户是否在用助手），
-// 所以只接受经本机 Unix socket 连接、与 Hub 同一用户的设备（与本地令牌相同的同机判定，取不到对端凭据时拒绝）；
+// 所以只接受经本机通道连接、与 Hub 同一用户的设备（与本地令牌相同的同机判定，取不到对端用户时拒绝）；
 // 经 TLS 连接的设备即使已配对也拒绝——它的电源与 Hub 做不做重活无关。
 func (s *sessionService) ReportRuntimeHints(
 	ctx context.Context, req *connect.Request[amaiv1.ReportRuntimeHintsRequest],

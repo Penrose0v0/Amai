@@ -2,7 +2,7 @@
 // 以及同机连接的本地引导令牌（docs/host-client-architecture.md §5.4、§6.2；E19 的实测结论）。
 //
 // 这个包不解析请求体里的任何身份声明：设备只由令牌得出，令牌只由"用登记过的密钥对 Hub 的一次性 nonce 签名"
-// 或"同机 Unix socket 上同一用户出示本地令牌"得到。访问主体（domain.Principal）由设备的角色得出。
+// 或"在本机通道上由同一用户出示本地令牌"得到。访问主体（domain.Principal）由设备的角色得出。
 package auth
 
 import (

@@ -6,7 +6,7 @@
 //
 //	数据目录的检查与加锁 → 打开存储（失败时原文件原样保留）→ 墓碑日志的重放检查（Open 已经补完缺的删除）→
 //	Hub 身份与认证 → 摄入 → 按需分类（Hub 里唯一的 privacy.Service）→ 检索索引、对话记录与助手 →
-//	导出（按需构造）→ 对外 MCP（同机 Unix socket 或回环地址）→ 查询服务与助手 RPC 注册到传输层并开始监听 →
+//	导出（按需构造）→ 对外 MCP（本机通道或回环地址）→ 查询服务与助手 RPC 注册到传输层并开始监听 →
 //	后台任务（启动时必须先完成的：中断运行的收尾）→ 记忆生成
 //
 // 关闭顺序与之相反，有总时限（Shutdown 的 ctx；没有期限时 20 秒）。
@@ -23,6 +23,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -41,6 +42,7 @@ import (
 	"github.com/Penrose0v0/Amai/src/hub/internal/llm"
 	"github.com/Penrose0v0/Amai/src/hub/internal/llm/chatgptplan"
 	"github.com/Penrose0v0/Amai/src/hub/internal/llm/modelconfig"
+	"github.com/Penrose0v0/Amai/src/hub/internal/localipc"
 	"github.com/Penrose0v0/Amai/src/hub/internal/mcpserver"
 	"github.com/Penrose0v0/Amai/src/hub/internal/memorygen"
 	"github.com/Penrose0v0/Amai/src/hub/internal/privacy"
@@ -56,14 +58,10 @@ import (
 var Version = "0.0.0-dev"
 
 const (
-	// RuntimeFileName：运行中的 Hub 在数据目录里写下的运行信息（权限 0600）：进程号、socket 路径、TLS 地址、证书指纹、
-	// MCP 的地址。本机命令行（pair、doctor、mcp）据此找到 Hub。不含任何秘密。
+	// RuntimeFileName：运行中的 Hub 在数据目录里写下的运行信息（权限 0600）：进程号、本机通道的端点、TLS 地址、证书指纹、
+	// MCP 的地址。本机命令行（pair、doctor、mcp）与同机的 Node 据此找到 Hub。不含任何秘密。
 	RuntimeFileName = "host.json"
 	lockFileName    = dirlock.FileName
-	// DefaultSocketName 是数据目录里 Unix socket 的默认文件名。
-	DefaultSocketName = "host.sock"
-	// DefaultMCPSocketName 是没有本机 socket 时，数据目录里对外 MCP 的 Unix socket 的默认文件名。
-	DefaultMCPSocketName = "mcp.sock"
 	// indexDirectory：数据目录里助手的对话记录与检索索引所在的目录（与 Swift 的 index/ 相同）。
 	indexDirectory = "index"
 	chatFileName   = "assistant.sqlite"
@@ -128,7 +126,8 @@ type JobsConfig struct {
 type Config struct {
 	// DataDir：数据目录（主数据库、图像、墓碑日志、Hub 身份、本地令牌）。必需。
 	DataDir string
-	// SocketPath：Unix socket 的路径；为空时不开。TCPAddr：TLS 的监听地址；为空时不开。两者至少开一个。
+	// SocketPath：本机通道的端点（internal/localipc：Unix socket 的路径或 Windows 的管道名）；为空时不开。
+	// TCPAddr：TLS 的监听地址；为空时不开。两者至少开一个。
 	SocketPath string
 	TCPAddr    string
 	// AdvertisedAddresses：配对信息里给设备的地址候选；为空时用实际的监听地址。
@@ -151,8 +150,8 @@ type Config struct {
 
 	// Secrets：凭据存储（API Key）。为 nil 时用一个空的内存实现（没有任何密钥）。
 	Secrets secrets.Store
-	// MCPListen：对外 MCP 的监听："unix:<路径>" 或回环地址 "127.0.0.1:<端口>"；"off" 不开；为空时与本机 socket
-	// 放在一起（host.sock → host-mcp.sock；没有本机 socket 时是 <数据目录>/mcp.sock），路径太长时不开。
+	// MCPListen：对外 MCP 的监听：本机通道（"unix:<路径>"，Windows 上是 "pipe:<管道名>"）或回环地址 "127.0.0.1:<端口>"；
+	// "off" 不开；为空时与本机通道放在一起（localipc.DefaultMCP），路径太长时不开。
 	// 总开关在设置表里（mcp.enabled），每次调用询问；令牌由存储层校验。
 	MCPListen string
 	// Backup：定时备份。
@@ -209,6 +208,9 @@ type Hub struct {
 
 	mcpListener net.Listener
 	mcpAddress  string
+	// stopRequested 在管理端点收到退出的要求之后关闭。
+	stopRequested chan struct{}
+	stopOnce      sync.Once
 	// idle：按需启动时的空闲计时（ExitWhenIdle 为零时为 nil）。
 	idle      *idleTracker
 	mcpCancel context.CancelFunc
@@ -248,9 +250,10 @@ func Start(ctx context.Context, cfg Config) (*Hub, error) {
 		return nil, errors.New("app: the data directory is not configured")
 	}
 	if cfg.SocketPath == "" && cfg.TCPAddr == "" {
-		return nil, errors.New("app: neither a unix socket nor a TCP address is configured; nothing to listen on")
+		return nil, errors.New("app: neither a local endpoint nor a TCP address is configured; nothing to listen on")
 	}
-	h := &Hub{cfg: cfg, log: cfg.Logger, now: cfg.Now, backupMu: make(chanMutex, 1), backupTasks: newBackupTasks()}
+	h := &Hub{cfg: cfg, log: cfg.Logger, now: cfg.Now, backupMu: make(chanMutex, 1), backupTasks: newBackupTasks(),
+		stopRequested: make(chan struct{})}
 	h.watchCursor.Store(-1)
 	if cfg.ExitWhenIdle > 0 {
 		clock := cfg.Now
@@ -266,9 +269,9 @@ func Start(ctx context.Context, cfg Config) (*Hub, error) {
 		h.now = time.Now
 	}
 	h.startedAt = h.now()
-	// socket 路径太长是配置问题：在碰数据目录之前就说清楚。
+	// 端点不能用（socket 路径太长）是配置问题：在碰数据目录之前就说清楚。
 	if cfg.SocketPath != "" {
-		if err := transport.CheckSocketPath(cfg.SocketPath); err != nil {
+		if err := localipc.Check(cfg.SocketPath); err != nil {
 			return nil, err
 		}
 	}
@@ -696,30 +699,24 @@ func (m mcpSettings) MCPEnabled(ctx context.Context) (bool, error) {
 
 // MARK: 对外 MCP
 
+// mcpListenAddress 给出对外 MCP 的监听：network 是 localipc.Network 或 "tcp"；不开时为空。
 func mcpListenAddress(cfg Config) (network, address string, err error) {
-	switch value := cfg.MCPListen; {
-	case value == "off":
-		return "", "", nil
-	case value == "":
-		// 缺省：与本机 socket 放在一起（<socket 去掉扩展名>-mcp.sock）；没有本机 socket 时在数据目录里。
-		path := filepath.Join(cfg.DataDir, DefaultMCPSocketName)
-		if cfg.SocketPath != "" {
-			path = strings.TrimSuffix(cfg.SocketPath, filepath.Ext(cfg.SocketPath)) + "-mcp.sock"
+	if endpoint, ok := localipc.ParseURL(cfg.MCPListen); ok {
+		if err := localipc.Check(endpoint); err != nil {
+			return "", "", err
 		}
-		if transport.CheckSocketPath(path) != nil {
+		return localipc.Network, endpoint, nil
+	}
+	switch value := cfg.MCPListen; value {
+	case "off":
+		return "", "", nil
+	case "":
+		endpoint := localipc.DefaultMCP(cfg.DataDir, cfg.SocketPath)
+		if localipc.Check(endpoint) != nil {
 			// 缺省的路径太长：不开对外 MCP（不因为一个可选的功能拒绝启动），启动日志里说明。
 			return "", "", nil
 		}
-		return "unix", path, nil
-	case strings.HasPrefix(value, "unix:"):
-		path := strings.TrimPrefix(value, "unix:")
-		if !filepath.IsAbs(path) {
-			return "", "", errors.New("app: the MCP socket path must be absolute")
-		}
-		if err := transport.CheckSocketPath(path); err != nil {
-			return "", "", err
-		}
-		return "unix", path, nil
+		return localipc.Network, endpoint, nil
 	default:
 		host, _, err := net.SplitHostPort(value)
 		if err != nil {
@@ -734,22 +731,18 @@ func mcpListenAddress(cfg Config) (network, address string, err error) {
 }
 
 func (h *Hub) startMCP(network, address string) error {
-	if network == "unix" {
-		_ = os.Remove(address)
+	var listener net.Listener
+	var err error
+	if network == localipc.Network {
+		// 只有当前用户可以连接；令牌另外校验。
+		if listener, err = localipc.Listen(address); err == nil {
+			h.mcpAddress = localipc.URL(address)
+		}
+	} else if listener, err = net.Listen(network, address); err == nil {
+		h.mcpAddress = "http://" + listener.Addr().String() + mcpserver.EndpointPath
 	}
-	listener, err := net.Listen(network, address)
 	if err != nil {
 		return fmt.Errorf("app: MCP listen: %w", err)
-	}
-	if network == "unix" {
-		// 只有当前用户可以连接；令牌另外校验。
-		if err := os.Chmod(address, 0o600); err != nil {
-			_ = listener.Close()
-			return fmt.Errorf("app: MCP socket permissions: %w", err)
-		}
-		h.mcpAddress = "unix:" + address
-	} else {
-		h.mcpAddress = "http://" + listener.Addr().String() + mcpserver.EndpointPath
 	}
 	h.mcpListener = listener
 	h.MCP.ConnState = h.connState()
@@ -812,6 +805,9 @@ func ReadRuntimeInfo(dataDir string) (RuntimeInfo, error) {
 	return info, nil
 }
 
+// StopRequested 在同机的进程要求 Hub 退出（POST /v1/admin/shutdown）之后关闭；调用方据此 Shutdown。
+func (h *Hub) StopRequested() <-chan struct{} { return h.stopRequested }
+
 // Wait 等到传输层停止服务（正常关闭返回 nil）。
 func (h *Hub) Wait() error { return h.Transport.Wait() }
 
@@ -863,8 +859,8 @@ func (h *Hub) stop(ctx context.Context) error {
 		case <-ctx.Done():
 			_ = h.mcpListener.Close()
 		}
-		if strings.HasPrefix(h.mcpAddress, "unix:") {
-			_ = os.Remove(strings.TrimPrefix(h.mcpAddress, "unix:"))
+		if endpoint, ok := localipc.ParseURL(h.mcpAddress); ok {
+			localipc.Remove(endpoint)
 		}
 		h.mcpCancel = nil
 	}

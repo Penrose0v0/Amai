@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -14,15 +13,17 @@ import (
 	"time"
 
 	"github.com/Penrose0v0/Amai/src/hub/internal/app"
+	"github.com/Penrose0v0/Amai/src/hub/internal/dirlock"
+	"github.com/Penrose0v0/Amai/src/hub/internal/localipc"
 )
 
 // 按需启动的 Hub（`amai-hub mcp --start-hub`）：App 没有运行时，对外 MCP 的转发进程自己把 Hub 起来。
 //
 //   - 起来的是 `amai-hub serve --memory-generation=off --exit-when-idle <时长>`：只服务读取，不运行记忆生成（记忆生成只在
 //     App 的 Hub 里跑，不会两边各跑一份）；没有连接、持续给定的时长之后自行退出。
-//   - 互斥靠数据目录的锁（`<数据目录>/host.lock` 的 flock，进程死亡时内核释放）：同时有几个转发进程在起 Hub 时，只有一个
+//   - 互斥靠数据目录的锁（internal/dirlock，进程死亡时系统释放）：同时有几个转发进程在起 Hub 时，只有一个
 //     serve 拿到锁，其余以退出码 3 结束，转发进程照样等到 socket 可以连接、连上拿到锁的那一个。App 的监管者在启动自己的
-//     Hub 之前让按需启动的 Hub 退出（运行信息里 on_demand），等锁放开之后才打开数据库。
+//     Hub 之前让按需启动的 Hub 退出（运行信息里 on_demand；SIGTERM，或管理端点 /v1/admin/shutdown），等锁放开之后才打开数据库。
 //   - 之前先跑一次 `adoption run`（已由 Hub 持有时什么都不做；App 从来没有以开关打开运行过时由它接管）。拿不到锁
 //     （有 Hub 在跑）时跳过。
 
@@ -91,12 +92,27 @@ type hubStarter struct {
 }
 
 func reachable(socket string) bool {
-	conn, err := net.DialTimeout("unix", socket, time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	conn, err := localipc.Dial(ctx, socket)
 	if err != nil {
 		return false
 	}
 	_ = conn.Close()
 	return true
+}
+
+// heldByOther：别的进程持有这个文件的锁（App 的监管者用它声明自己在运行）。试着拿一下就放开；路径为空时为 false。
+func heldByOther(path string) bool {
+	if path == "" {
+		return false
+	}
+	unlock, err := dirlock.Acquire(path)
+	if err != nil {
+		return errors.Is(err, dirlock.ErrHeld)
+	}
+	unlock()
+	return false
 }
 
 // ensure 返回 Hub 的对外 MCP 端点；Hub 不在时把它起来，等到它可以连接（至多 timeout）。
@@ -138,7 +154,7 @@ func (s *hubStarter) launch(ctx context.Context) error {
 	if err := os.MkdirAll(s.opts.dataDir, 0o700); err != nil {
 		return err
 	}
-	if err := os.MkdirAll(filepath.Dir(s.opts.socket), 0o700); err != nil {
+	if err := localipc.PrepareDirectory(s.opts.socket); err != nil {
 		return err
 	}
 	if s.opts.config != "" {
