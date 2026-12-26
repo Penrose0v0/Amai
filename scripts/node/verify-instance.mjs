@@ -83,6 +83,7 @@ process.exit(failures > 0 ? 1 : 0)
 
 async function verify() {
   step(`first start of ${installed.name} ${installed.version}`)
+  forgetPreferences()
   if (options.data) cpSync(resolve(options.data), own.data, { recursive: true })
   if (options.preferences) {
     execFileSync('defaults', ['import', installed.identifier, resolve(options.preferences)])
@@ -94,7 +95,9 @@ async function verify() {
   let status = await connected(node)
   const versions = [status.appVersion, status.hub.hubVersion]
   check(versions.every((version) => version === installed.version), `the app and the Hub are version ${installed.version}`, versions.join(', '))
-  check(status.issues.length === 0, 'no issues are reported', status.issues.map(({ kind }) => IssueKind[kind]).join(', '))
+  const issues = status.issues.map(({ kind }) => IssueKind[kind]).join(', ')
+  if (options.data) console.log(`    issues: ${issues || 'none'}`)
+  else check(status.onboardingRequired && issues === '', 'it asks to be set up and reports no issues', issues)
   for (const { kind, state } of status.permissions) console.log(`    ${PermissionKind[kind]}: ${PermissionState[state]}`)
   const before = await statistics()
   if (options.data) {
@@ -296,11 +299,16 @@ function running(name = '') {
   return listed.filter((line) => line.includes(`${installed.programs}/`) && (!name || line.endsWith(`/${name}`))).map((line) => Number.parseInt(line, 10))
 }
 
+/** macOS 的偏好不在数据目录里。Windows 的在。 */
+function forgetPreferences() {
+  if (!windows) execFileSync('sh', ['-c', 'defaults delete "$1" 2>/dev/null || true', 'sh', installed.identifier])
+}
+
 /** 这次检查留下的一切。只有测试实例的名字能走到这里。 */
 function erase() {
+  forgetPreferences()
   const left = [own.data, own.memory]
   if (!windows) {
-    execFileSync('sh', ['-c', 'defaults delete "$1" 2>/dev/null || true', 'sh', installed.identifier])
     for (const place of ['WebKit', 'Caches', 'HTTPStorages']) left.push(join(homedir(), 'Library', place, installed.identifier))
   }
   for (const path of left) rmSync(path, { recursive: true, force: true, maxRetries: 20, retryDelay: 200 })
