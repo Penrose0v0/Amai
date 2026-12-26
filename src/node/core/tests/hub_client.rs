@@ -835,6 +835,24 @@ async fn an_unpaired_device_does_not_contact_the_hub() {
     assert!(fake.received().is_empty());
 }
 
+/// 重新配对之后、重新启动之前，新的身份已经存在原来的地方。
+#[tokio::test]
+async fn a_device_that_was_paired_again_does_not_go_on_as_the_new_one() {
+    let fake = FakeHub::start([challenge(), login("a", 900), status(), challenge(), login("b", 900), status()]);
+    let device = Device::paired().await;
+    let signs_in_with = |keys| {
+        let description = DeviceDescription { name: "test".into(), platform: "macos" };
+        fake.client(DeviceKeyAuthenticator::new(keys, Enrollment::None, description, device.clock.clone()))
+    };
+    let running = signs_in_with(device.keys().only_for("dev-1"));
+    get_status(&running).await.unwrap();
+    device.keys().save(&DeviceIdentity { device_id: "dev-2".into(), key: DeviceKey::generate() }).await.unwrap();
+    device.clock.advance(900);
+    assert_eq!(get_status(&running).await.unwrap_err(), HubAuthError::NotPaired.into());
+    assert_eq!(paths(&fake).len(), 3, "the hub is not asked");
+    get_status(&signs_in_with(device.keys().only_for("dev-2"))).await.unwrap();
+}
+
 #[tokio::test]
 async fn a_refused_pairing_code_is_an_authentication_failure_without_the_code_in_it() {
     let refused = r#"{"code":"permission_denied","message":"the pairing code is not valid"}"#;
