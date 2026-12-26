@@ -218,7 +218,11 @@ impl WindowInventory {
 /// 它们的归属常常解析不出来，抹掉它们等于抹掉整块屏幕。
 fn is_known_excluded(privacy: &WindowPrivacyPolicy, raw: &RawWindow, apps_removed_by_system: bool) -> bool {
     match privacy.decide(raw) {
-        WindowDecision::Excluded(WindowExclusionReason::ExcludedApp) => !apps_removed_by_system,
+        WindowDecision::Excluded(WindowExclusionReason::ExcludedApp) => {
+            // 系统按标识去掉应用；只按名字命中的，不能指望它。
+            let is_removed_by_id = raw.app_id.as_deref().is_some_and(|id| privacy.excluded_apps.ids.contains(id));
+            !(apps_removed_by_system && is_removed_by_id)
+        }
         WindowDecision::Excluded(WindowExclusionReason::TitleRule | WindowExclusionReason::PrivateBrowsing) => true,
         WindowDecision::Excluded(WindowExclusionReason::Undetermined) | WindowDecision::Allowed => false,
     }

@@ -11,6 +11,7 @@ import {
   create,
   toJson,
   type DescMessage,
+  type DescMethodServerStreaming,
   type DescMethodUnary,
   type DescService,
   type JsonValue,
@@ -33,6 +34,30 @@ export async function call<I extends DescMessage, O extends DescMessage>(
 ): Promise<MessageShape<O>> {
   const response = await backend().transport.unary(method, options.signal, options.timeoutMs, undefined, input)
   return response.message
+}
+
+/**
+ * 读一条服务端流，到它结束为止（一次提问的回答、导出的进度）。停止读取或 `signal` 取消时，对面也会停下。
+ * 要一直跟着、断开后自动重连的用 `useWatch`。
+ */
+export async function* stream<I extends DescMessage, O extends DescMessage>(
+  method: DescMethodServerStreaming<I, O>,
+  input: MessageInitShape<I>,
+  signal?: AbortSignal,
+): AsyncGenerator<MessageShape<O>, void> {
+  // 使用处提前离开循环时 Connect 只是不再读，连接还开着：由这里取消。
+  const reading = new AbortController()
+  const either = signal ? AbortSignal.any([signal, reading.signal]) : reading.signal
+  try {
+    const response = await backend().transport.stream(method, either, undefined, undefined, once(input))
+    yield* response.message
+  } finally {
+    reading.abort()
+  }
+}
+
+async function* once<T>(value: T): AsyncIterable<T> {
+  yield await Promise.resolve(value)
 }
 
 function key<I extends DescMessage, O extends DescMessage>(method: DescMethodUnary<I, O>, input: MessageInitShape<I>, kind = 'one') {

@@ -1,7 +1,6 @@
 /** 人物档案与它们关联的记忆。名字都是编的；谁关联了哪条记忆是这里直接写下的，不是从文字里认出来的。 */
 import { createPerson, mergePeople, proposeMerge, updatePerson } from '../domain/people'
-import type { SeedContext } from '.'
-import { fixed, inherited } from '.'
+import { fixed, inherited, type SeedContext } from '.'
 import type { Tri } from './text'
 
 export function seedPeople({ store, clock, text, memory, target, run }: SeedContext): void {
