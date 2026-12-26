@@ -11,6 +11,8 @@ use std::fs::{File, OpenOptions, TryLockError};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
+#[cfg(windows)]
+pub use system::quit_running;
 /// 让正在运行的那个打开主窗口。
 pub(crate) use system::wake_running;
 

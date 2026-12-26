@@ -27,6 +27,7 @@ use crate::startup::explain;
 use crate::strings::Strings;
 use crate::tray::Tray;
 use crate::update::{SystemInstaller, Updates};
+use crate::verify::Verification;
 use crate::{context, follow};
 
 /// 由系统在登录时启动，或者自己重新打开：不打开窗口。
@@ -196,6 +197,7 @@ fn set_up(
     create: impl FnOnce(Handles) -> Arc<dyn Node>,
 ) -> Result<(), RunError> {
     let Options { instance, state_directory, version, .. } = options;
+    let verification = Verification::requested(&instance, &state_directory);
     let actions = Arc::new(Actions::new(app.clone(), &instance));
     let node = create(Handles { shell: actions.clone(), updater: actions });
 
@@ -226,6 +228,9 @@ fn set_up(
     crate::system_window::install(app, &state_directory).map_err(io::Error::from)?;
     listen_for_hot_key(app);
     follow::start(app);
+    if let Some(verification) = verification {
+        tauri::async_runtime::spawn(verification.serve(app.clone(), node.clone()));
+    }
     tauri::async_runtime::spawn(node.start());
     // Windows 上用户自己打开应用时要看到窗口：任务栏的角落里多一个图标不算有反应。
     if cfg!(windows) && !arguments.in_background && !node.status().borrow().node.onboarding_required {

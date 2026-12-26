@@ -80,6 +80,7 @@ dependencies = [
  "amai-contract",
  "amai-node-core",
  "amai-node-platform",
+ "base64 0.22.1",
  "block2",
  "buffa",
  "buffa-types",
