@@ -82,7 +82,7 @@ impl WindowListSource for DesktopWindows {
                 continue;
             };
             // 没有面积的什么也没有画：系统与一些程序留着几个这样的窗口。
-            if frame.width < 1.0 || frame.height < 1.0 {
+            if frame.is_empty() {
                 continue;
             }
             let traits = WindowTraits::of(hwnd);
@@ -169,12 +169,13 @@ fn dwm_attribute<T: Default>(hwnd: HWND, attribute: DWMWINDOWATTRIBUTE) -> Optio
 
 /// 窗口画出来的范围。要在 [`PhysicalPixels`] 里调用。
 pub(super) fn frame(hwnd: HWND) -> Option<Rect> {
-    let bounds = dwm_attribute::<RECT>(hwnd, DWMWA_EXTENDED_FRAME_BOUNDS).or_else(|| {
+    let bounds = dwm_attribute::<RECT>(hwnd, DWMWA_EXTENDED_FRAME_BOUNDS).map(rect);
+    // 没有这个范围时用窗口自己的位置：多出看不见的调整边框，但不会把一个看得见的窗口当成没有。
+    bounds.filter(|bounds| !bounds.is_empty()).or_else(|| {
         let mut bounds = RECT::default();
         // SAFETY: 输出指针有效。
-        unsafe { GetWindowRect(hwnd, &mut bounds) }.ok().map(|()| bounds)
-    })?;
-    Some(rect(bounds))
+        unsafe { GetWindowRect(hwnd, &mut bounds) }.ok().map(|()| rect(bounds))
+    })
 }
 
 // MARK: 显示器
