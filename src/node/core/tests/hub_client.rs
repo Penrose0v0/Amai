@@ -22,6 +22,7 @@ use amai_node_core::hub::auth::{
 };
 use amai_node_core::hub::errors::{HubAuthError, HubTransportError};
 use amai_node_core::hub::keys::{DeviceIdentity, DeviceKey, DeviceKeyStore};
+use amai_node_core::hub::testing::MemorySecrets;
 use amai_node_core::hub::{HubClient, HubEndpoint, HubError};
 use base64::Engine;
 use buffa::Message;
@@ -32,7 +33,7 @@ use futures::FutureExt;
 use futures::future::BoxFuture;
 use http::{HeaderMap, Method, Request, StatusCode};
 use http_body_util::BodyExt;
-use hub_support::{Logs, MemorySecrets};
+use hub_support::Logs;
 use p256::ecdsa::signature::Verifier;
 use p256::ecdsa::{Signature, VerifyingKey};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};

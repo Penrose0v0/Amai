@@ -16,7 +16,7 @@ pub mod monitor;
 pub mod pairing;
 mod permits;
 pub mod remote;
-#[cfg(all(unix, feature = "testing"))]
+#[cfg(feature = "testing")]
 pub mod testing;
 
 pub use client::HubClient;
