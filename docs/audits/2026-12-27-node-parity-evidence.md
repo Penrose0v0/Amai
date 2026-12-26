@@ -7,8 +7,8 @@
 
 | | 已验证 | 有意不同 | 不适用 | 已实现未验证 | 未开始 |
 |---|---|---|---|---|---|
-| macOS | 205 | 10 | 0 | 39 | 2 |
-| Windows | 211 | 16 | 10 | 17 | 2 |
+| macOS | 206 | 10 | 0 | 39 | 1 |
+| Windows | 212 | 16 | 10 | 17 | 1 |
 
 ## 2.1 感知：触发与调度
 
@@ -227,7 +227,7 @@
 | A22 | 已验证 | 已验证 | Hub 的 TestPrepareAskCancelListAndDelete（按设备分开、另一台全部删除时不受影响）；settings/pages/assistant.test "all conversations are deleted only after a confirmation"；e2e-node/assistant.spec.ts（从设置里全部删除，真 Hub） |  |
 | A23 | 已验证 | 已验证 | e2e/assistant.spec.ts "the memories an answer used open in the main window"；assistant-window.test "lists the memories it used, and opens them in the main window"；core/src/service/assistant.rs sources_open_in_the_main_window | 多于 8 条时可以展开全部 |
 | A24 | 有意不同 | 有意不同 | answer.test；blocks.test；e2e/assistant.spec.ts "formulas are set with the fonts of the app; nothing is loaded from elsewhere" | 列表按列表排、公式排版（已知差异），其余相同 |
-| A25 | 已验证 | 已验证 | availability.test（每种原因一例）；assistant-window.test 的 when the assistant cannot answer 一组；e2e-node/assistant.spec.ts "without a model the panel says so and leads to the settings" | 连着远程 Hub 而连不上时，"打开设置…"到的是「助手」页，不是「设备」页（小缺口） |
+| A25 | 已验证 | 已验证 | availability.test（每种原因一例）；assistant-window.test 的 when the assistant cannot answer 一组；e2e-node/assistant.spec.ts "without a model the panel says so and leads to the settings"；外壳扫描这两个窗口的源码，保证用到的方法都放行（app/src/bridge.rs，12-27） | 连着远程的 Hub 而连不上时，"打开设置…"到「设备」页。这次修好：助手里的"重试"与"重新启动 Amai"原来会被外壳拒绝；连着但还收不下记录的 Hub 被当成连不上 |
 | A26 | 已验证 | 已验证 | failure-text.test；conversation.test 的 failures 一组；Hub 的 TestModelFailuresAreUnavailable；e2e-node/assistant.spec.ts（回答途中停掉 Hub，说明"连不上 Amai Hub。"，记录里没有写到一半的回答） |  |
 
 ## 2.13 界面：主窗口与通用交互
@@ -242,7 +242,7 @@
 | W6 | 已验证 | 已验证 | activity-page.test.tsx lead to the evidence…、opens at the day another window asks for…、explains when a result was deleted…；memories-page.test.tsx arriving from elsewhere；screen-page.test.tsx arriving from another page；person-inspector.test.tsx a person who is merged into another one…；e2e/activity evidence leads from a memory to its activity…（新加） |  |
 | W7 | 已验证 | 已验证 | observation-image.test.tsx；lib/content.test.tsx images；e2e/screen-history every reason why there is no picture is told apart…（新加）、the picture opens large and closes again、scrolling through a thousand records keeps the page small；四档高度与 Swift 相同（lib/images.ts） | 不按 240 张计数：页面里只有看得见的几张图，解码后的图像由网页视图管理（observation-image.tsx 开头有说明）；删除之后换地址，旧图不再显示 |
 | W8 | 已验证 | 已验证 | lib/content.test.tsx names are taken from the identifier until the Node answers；真机：platform/tests/mac_system_live.rs installed_apps_have_a_name_and_an_icon…（访达与没装的）；platform/src/windows/apps.rs a_system_program_has_a_name_and_an_icon、unknown_apps_are_not_installed、a_program_that_ran_is_found_wherever_it_is |  |
-| W9 | 已验证 | 已验证 | main-window.test.tsx while the hub of this device cannot be used, the whole window says why（新加）；memories-page、screen-page、activity-page.test.tsx 的失败与空；e2e-node/recovery.spec.ts（真的 Hub 中途没了）、recording.spec.ts（空数据库） | 新版各页只说"暂时连不上…会自动恢复"，v0.2 没迁移、Hub 起不来、正在升级数据库时整个窗口都没有说明，已补上（a6f90218） |
+| W9 | 已验证 | 已验证 | main-window.test.tsx while the hub of this device cannot be used, the whole window says why（新加）；memories-page、screen-page、activity-page.test.tsx 的失败与空；e2e-node/recovery.spec.ts（真的 Hub 中途没了）、recording.spec.ts（空数据库）；main/hub-standstill.tsx：远程的 Hub 需要重新配对、证书变了、版本不兼容时，整个窗口说明原因并给出按钮（12-27） | 新版各页只说"暂时连不上…会自动恢复"，v0.2 没迁移、Hub 起不来、正在升级数据库时整个窗口都没有说明，已补上（a6f90218） |
 | W10 | 已验证 | 已验证 | activity-page、memory-inspector、memory-editor、person-editor、merge-picker、erase-dialog.test.tsx 里失败与确认的各项；components.test.tsx confirmation stays open while it is running…；settings/pages/model.test.tsx（版本冲突） |  |
 | W11 | 已验证 | 已验证 | lib/changes.test.ts；screen-page.test.tsx coming back to the page（假时钟）；activity-page.test.tsx keep their place while the day changes underneath；e2e-node/recording.spec.ts 第一条记录自己出现 | 用 Hub 的变更订阅代替每 60 秒重读（清单允许）；屏幕记录页的规则与 Swift 相同 |
 
@@ -305,7 +305,7 @@
 
 | 编号 | macOS | Windows | 依据 | 说明与还缺的 |
 |---|---|---|---|---|
-| F1 | 已验证 | 已验证 | settings-window.test（记住上次的页、菜单与问题直接打开对应的页、连着另一台的 Hub 时只有模型/助手/隐私三页说明）; e2e/settings「fit their window: …」（六种样子）「can be used with the keyboard alone」「go straight to the other page when an action leads there」 | Windows 上没有 Ctrl+, ，只能从托盘菜单打开 |
+| F1 | 已验证 | 已验证 | settings-window.test（记住上次的页、菜单与问题直接打开对应的页、连着另一台的 Hub 时只有模型/助手/隐私三页说明）; e2e/settings「fit their window: …」（六种样子）「can be used with the keyboard alone」「go straight to the other page when an action leads there」；Windows 上两个窗口里 Ctrl+, 可用（lib/settings-window.ts，12-27） |  |
 | F2 | 已验证 | 已验证 | general.test（开始与暂停 4、登录时打开 5、语言 4、导出 3）; perception.test（采集设置、缓冲、权限 4、不记录的内容 3）; platform 的 login_item（macOS）与 app/src/login/windows.rs; e2e/settings |  |
 | F3 | 已验证 | 已验证 | model.test（选择 11、测试连接 2、记忆生成 3、引导里 1）; e2e/models「the model page fits its window: …」「a model is set up with the keyboard alone」; e2e-node/settings（真 Hub，这次补的；Windows 上用 Edge 也通过）「a model service is tried and used…」（假的模型服务：没保存先测试，保存后才生效） |  |
 | F4 | 已验证 | 已验证 | model/config.test（地址的判定，含 Hub 的 TestIsOnDeviceURL 全部例子，这次补的）; model.test「choosing」; e2e-node/settings（真 Hub，这次补的；Windows 上用 Edge 也通过）（局域网外的地址先问，取消后仍用原来的）; Hub TestEngine_cloudEnginesRunOnlyWhenConfirmed、TestScheduler_theCloudEngineIsAuthorizedOnlyWhenEnabledChosenAndConfirmed、TestImageAccess_CloudEngineNeedsTheSeparateImageGrant |  |
@@ -318,7 +318,7 @@
 | F11 | 有意不同 | 有意不同 | privacy.test「how long observations are kept」5、「the memory engine」3、「backups and storage」3; e2e-node/settings（真 Hub，这次补的；Windows 上用 Edge 也通过）「what is kept is counted, and kept for a limited time only after a confirmation」 | 图像的期限也可以在这一页改（Swift 只读），两种天数都限 1–3650，缩短前同样确认 |
 | F12 | 已验证 | 已验证 | devices.test「letting other devices connect」8、「the paired devices」4; core ready_sync/network_access 4 项; e2e-node/devices 两项（真的两个 Node；第一项在 Windows 上用 Edge 也通过，第二项是这次补的）; platform 的 device（本机地址） | Hub 不归这个 Node 管时整段不出现（Swift 是停用的开关） |
 | F13 | 已实现未验证 | 已验证 | pairing-window.test 12 项; approval.test; e2e/devices「the pairing window fits its window」; core hub/pairing/requests 3 项; Windows 真机：shell 的 pairing 10 项（不抢键盘、每个请求各一个窗口、关掉就不再弹出） | macOS：检查时屏幕锁着，"正在别处打字时弹出，不抢焦点"没有验证。Windows 只出现在当前的虚拟桌面（没有公开的接口） |
-| F14 | 已验证 | 已验证 | status.test（约 17 项）; core node/status; e2e/settings 的截图 | 另有与 Hub 的连接、等待保存与没有保存的条数 |
+| F14 | 已验证 | 已验证 | status.test（约 17 项）; core node/status; e2e/settings 的截图；ui/e2e-node/settings.spec.ts：a value in the configuration file that cannot be used is named, with what may be written there（12-27） | 配置里不能用的值会写出允许的范围（Swift 只写是哪一项） |
 | F15 | 已验证 | 已验证 | advanced.test（文件 3、旧数据 4、重新启动与引导）; core leftovers 5 项 |  |
 | F16 | 已验证 | 已验证 | privacy.test「changing the access of an agent」（名称为空、有空格、重复；另一台设备上的 Agent；没有开放的类别的影响）; privacy/grants.test |  |
 | F17 | 已验证 | 已验证 | join.test 约 20 项; devices.test（另一台的 Hub 3、连接的状态 5、地址 5、换下来的记录 5）; e2e/devices「another hub is joined from the dialog, left again and reconnected」; e2e-node/devices「a device finds the other hub at its new address, goes back to its own, and pairs again」（这次补的：配对、换地址、连不上的地址、改回自己的、接回去、被移除后重新配对、恢复）; core tests/hub_join 7 项；Windows 真机 `e2e-node` 的 devices.spec.ts 两项都通过（12-27） | 这次修好：重新配对之后、重启之前，正在运行的 Node 会用新身份把没送到的记录传上去，不经用户确认（Swift 版也这样） |
@@ -353,9 +353,9 @@
 |---|---|---|---|---|
 | L1 | 已验证 | 已验证 | i18n.test「catalogs」5、「wording on Windows」4; scripts/export-ui-strings.mjs --check（npm test 会跑）; 外壳 strings.rs「every_language_has_every_string_on_both_platforms」「arguments_are_inserted_once_and_verbatim」; app/bundle/macos/{zh-Hans,en,ja}.lproj/InfoPlist.strings 与 Swift 版相同; e2e/appearance、settings、devices、models、assistant 的六种样子（三种语言 × 平台 × 深浅色）; 两个系统上打包的应用各显示一遍三种语言（shell/run/verify-mac-release.txt、win-setup.txt） | 另外扫描了没有经过 t() 的文字：只有名称、语言自己的名字与记忆的小节名（与 Swift 相同） |
 | L2 | 已验证 | 已验证 | core config/language 3 项（繁体不当作简体）、preferences「the_interface_language_follows_the_system_until_chosen」、node/settings「the_interface_language_follows_the_system_until_one_is_chosen」; general.test「languages」4; lib/preferences.test; e2e-node/library「the interface language is changed in the settings and kept」; 外壳的真机检查：窗口标题立即换、开着的菜单不消失、三种语言的菜单（shell/run/menu-*.png、win-three.txt）; platform mac_system_live「the_system_languages_are_not_the_one_chosen_in_the_app」（这次补的） | 这次修好：macOS 上选过语言再改回「跟随系统」、重新启动之后，仍然是之前选的那一种。「按 App 设置语言」只有 macOS 有 |
-| L3 | 未开始 | 未开始 | format.test（三种语言的日期、时段、相对时间、大小、数量）; i18n.test「English follows the number」（这次补的：1 个与多个，12 条）; memories/labels、person-text、search-results 等处对 1 单独写; 外壳 strings.rs（1 minute ago、yesterday） | 缺一部分：日期与数字的写法只看界面语言，不看系统的地区与 12/24 小时制（英文界面一律 3:48 PM、Dec 4, 2026）。契约里没有这一项，两个平台都要读，见缺口。英文单数这次修好 |
+| L3 | 已验证 | 已验证 | format.test（三种语言的日期、时段、相对时间、大小、数量）; i18n.test「English follows the number」（这次补的：1 个与多个，12 条）; memories/labels、person-text、search-results 等处对 1 单独写; 外壳 strings.rs（1 minute ago、yesterday）；core/src/config/regional_format.rs 的单元测试；ui/e2e-node/library.spec.ts：the interface language is changed in the settings and kept, with the dates of the region（macOS 与 Windows 真机，12-27） | 日期与数字按系统的地区与 12/24 小时制写，文字用界面语言；固定用公历。Windows 读的是短时间格式，与任务栏的时钟一致 |
 | J1 | 已验证 | 已验证 | e2e（只用键盘）：screen-history「a period is erased with the keyboard alone, and never by Return on its own」（这次补的，含 ⌘3 换页）、activity「the arrow keys walk through the day…」「an activity is edited from the keyboard…」「closing a dialog puts the focus back…」、memories「a memory is written, changed and deleted…」、people「a profile is created…」「two profiles are merged…」、settings 与引导各一、models 两项、devices「with the keyboard alone」两项、assistant「typing」与历史; accessibility「can be scrolled with the keyboard」（这次补的）; pairing-window.test（没有等着回车的按钮） | 这次修好：等级说明与「运行状态」页用键盘翻不动 |
-| J2 | 已实现未验证 | 已实现未验证 | e2e/accessibility 8 项 × 两个内核（这次补的：axe 检查每个窗口、每一页与主要的对话框）; ESLint jsx-a11y; assistant-window.test（回答写完之前读屏不打断：log + aria-busy）; 大图以标题为名（observation-image.tsx:160） | VoiceOver 与讲述人还没有听过一遍（要人来听） |
+| J2 | 已实现未验证 | 已实现未验证 | e2e/accessibility 8 项 × 两个内核（这次补的：axe 检查每个窗口、每一页与主要的对话框）; ESLint jsx-a11y; assistant-window.test（回答写完之前读屏不打断：log + aria-busy）; 大图以标题为名（observation-image.tsx:160）；accessibility.spec.ts 在浅色与深色里各查一遍对比度（12-27） | VoiceOver 与讲述人还没有听过一遍（要人来听）。悬停时的颜色 axe 不查 |
 | J3 | 已验证 | 已验证 | styles/index.css 的 prefers-reduced-motion; e2e/settings「show dialogs without animation when the system asks for less motion」 | 属于改进 |
 
 ## 2.22 在原来的位置接管 Swift 版的数据
