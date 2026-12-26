@@ -11,6 +11,7 @@ import (
 	"image/png"
 	"math"
 	"runtime"
+	"slices"
 	"time"
 
 	"github.com/gen2brain/h265/heic"
@@ -18,7 +19,8 @@ import (
 
 // 图像的格式识别、解码、缩小与输出编码。对应 ImageCodec.swift，差别在于 Hub 不编码 HEIC、不算像素哈希：
 // 图像由设备永久脱敏并编码好之后上传，Hub 入库不转码（docs/host-client-architecture.md §6.7）；
-// 读取时需要遮挡或缩小的，结果统一用标准库编码成 JPEG。
+// 读取时需要遮挡、缩小，或读取方不认识存储的格式的，结果统一用标准库编码成 JPEG。
+// 解码器都是纯 Go 的：哪个平台上的 Hub 都能存、能显示其他设备上传的 HEIC。
 // 任何一步失败都返回错误：调用方必须把它当作"做不到"，这里不会悄悄换一种做法或退回原图。
 
 // Format 是图像文件的格式。取值就是数据库 blob.format 里存的字符串（与 Swift 的 ImageCodec.Format 相同）。
@@ -331,7 +333,7 @@ func toRGBA(img image.Image) *image.RGBA {
 	return dst
 }
 
-// OutputJPEGQuality 是遮挡或缩小之后输出的 JPEG 质量。
+// OutputJPEGQuality 是重新编码的输出的 JPEG 质量。
 const OutputJPEGQuality = 85
 
 // EncodeJPEG 把图像编码成 JPEG（标准库）。透明的像素按铺在黑底上处理。
@@ -339,6 +341,12 @@ func EncodeJPEG(img image.Image) ([]byte, error) {
 	bounds := img.Bounds()
 	if bounds.Dx() <= 0 || bounds.Dy() <= 0 {
 		return nil, fmt.Errorf("blob: encode: empty image")
+	}
+	switch img.(type) {
+	case *image.RGBA, *image.YCbCr, *image.Gray:
+	default:
+		// 标准库的编码器只对上面几种有快速路径，其余逐个像素经接口取色（HEIC 解出来的是 NRGBA），慢一倍、每像素一次分配。
+		img = toRGBA(img)
 	}
 	var out bytes.Buffer
 	if err := jpeg.Encode(&out, img, &jpeg.Options{Quality: OutputJPEGQuality}); err != nil {
@@ -354,23 +362,32 @@ type Rendered struct {
 	Width, Height int
 }
 
-// Render 是读取一张已存图像的完整流程：按记录的格式校验 → 把 boxes 涂黑 → 可选地按 maxHeight 缩小 → 编码。
+// RenderOptions 是读取方对交付的图像的要求。
+type RenderOptions struct {
+	// MaxHeight：大于 0 时按这个高度等比缩小；0 表示不缩小；负数是错误。
+	MaxHeight int
+	// Accepts：读取方能显示的格式，其中必须有 JPEG（重新编码的输出总是 JPEG）；为空表示都能显示。
+	Accepts []Format
+}
+
+// Render 是读取一张已存图像的完整流程：按记录的格式校验 → 把 boxes 涂黑 → 按要求缩小 → 编码。
 //
-//   - 没有要遮的、也不需要缩小时，**直接返回原文件的字节**（只读文件头做格式与尺寸的校验，不解码也不重新编码）；
-//   - 否则解码，结果统一编码成 JPEG；
-//   - maxHeight 为 0 表示不缩小；为负数是错误。
+//   - 没有要遮的、不需要缩小、读取方也能显示存储的格式时，**直接返回原文件的字节**
+//     （只读文件头做格式与尺寸的校验，不解码也不重新编码）；
+//   - 否则解码，结果统一编码成 JPEG。
 //
 // 错误：ErrFormatMismatch / ErrUndecodable / ErrTooLarge / ErrDecodeTimeout（读不出来）、
 // ErrMaskingFailed（遮挡失败——不退回原图）、ErrScalingFailed。
-func (c *Codec) Render(ctx context.Context, data []byte, stored Format, boxes []Box, maxHeight int) (Rendered, error) {
-	if maxHeight < 0 {
+func (c *Codec) Render(ctx context.Context, data []byte, stored Format, boxes []Box, opts RenderOptions) (Rendered, error) {
+	if opts.MaxHeight < 0 {
 		return Rendered{}, ErrScalingFailed
 	}
 	info, err := c.Probe(data, stored)
 	if err != nil {
 		return Rendered{}, err
 	}
-	if len(boxes) == 0 && (maxHeight == 0 || info.Height <= maxHeight) {
+	if len(boxes) == 0 && (opts.MaxHeight == 0 || info.Height <= opts.MaxHeight) &&
+		(len(opts.Accepts) == 0 || slices.Contains(opts.Accepts, info.Format)) {
 		return Rendered{Data: data, Format: info.Format, Width: info.Width, Height: info.Height}, nil
 	}
 	img, err := c.Decode(ctx, data, stored)
@@ -384,8 +401,8 @@ func (c *Codec) Render(ctx context.Context, data []byte, stored Format, boxes []
 		}
 		img = masked
 	}
-	if maxHeight > 0 {
-		if img, err = Downscaled(img, maxHeight); err != nil {
+	if opts.MaxHeight > 0 {
+		if img, err = Downscaled(img, opts.MaxHeight); err != nil {
 			return Rendered{}, err
 		}
 	}

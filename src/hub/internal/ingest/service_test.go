@@ -300,6 +300,33 @@ func TestRuleVersions_NewerL4RulesWaitForAHubUpgrade(t *testing.T) {
 	expectDisposition(t, h.one(ctx, "s1", it.Record(3, older)), dStored, "")
 }
 
+// 上一版规则的 Node 名单里还没有的应用：照常接受，由 Hub 的名单收紧成 L4。
+func TestRuleVersions_AnEarlierNodeMissesAnAppThatTheHubKnows(t *testing.T) {
+	h := newHarness(t)
+	ctx := h.device("dev-a")
+	for i, c := range []struct {
+		app string
+		l4  bool
+	}{
+		{"1Password.exe", true}, {"Agilebits.1Password_amwd9z03whsfe!1Password", true}, {"notepad.exe", false},
+	} {
+		n := i + 1
+		batch := it.Batch(n, float64(n), it.SurfaceSpec{App: "Example", AppID: c.app, Title: "合成窗口", Lines: []string{"普通的一行"}, AX: []string{"另一行"}})
+		batch.L4RulesVersion = "rules-2"
+		batch.Surfaces[0].App.Platform = "windows"
+		expectDisposition(t, h.one(ctx, "s1", it.Record(int64(n), batch)), dStored, "")
+		detail := h.observation(it.SurfaceID(n, 0))
+		for _, block := range append(detail.Blocks, detail.AXBlocks...) {
+			if got := block.PrivacyLevel != nil && *block.PrivacyLevel == domain.CloudProhibited; got != c.l4 {
+				t.Errorf("%s: block is L4 = %v, want %v", c.app, got, c.l4)
+			}
+		}
+		if got := detail.TitlePrivacyLevel != nil && *detail.TitlePrivacyLevel == domain.CloudProhibited; got != c.l4 {
+			t.Errorf("%s: title is L4 = %v, want %v", c.app, got, c.l4)
+		}
+	}
+}
+
 func TestRuleVersions_ContentWithoutAnL4CheckIsStoredAsL4(t *testing.T) {
 	h := newHarness(t)
 	ctx := h.device("dev-a")
@@ -668,6 +695,65 @@ func TestImages_OneUploadReferencedByManySurfacesAttachesInOneRound(t *testing.T
 			t.Fatalf("digest %v: the staged upload was not used up by the last reference", withDigest)
 		}
 		expectDisposition(t, h.one(ctx, "s1", batch()), dDuplicate, "")
+	}
+}
+
+// MARK: 控件的角色
+
+func TestAccessibilityRoles(t *testing.T) {
+	h := newHarness(t)
+	ctx := h.device("dev-a")
+	for i, c := range []struct {
+		name                  string
+		platformRole, neutral string
+		stored                string
+		editable              bool
+	}{
+		{"a macOS name alone", "AXTextField", "", "AXTextField", true},
+		{"a macOS name with the neutral role", "AXTextArea", "text_area", "AXTextArea", true},
+		{"a Windows edit control", "UIA.Edit", "text_field", "text_field", true},
+		{"a Windows document that can be edited", "UIA.Document", "text_area", "text_area", true},
+		{"a Windows document that cannot", "UIA.Document", "", "UIA.Document", false},
+		{"only the neutral role", "", "search_field", "search_field", true},
+		{"a neutral role that this hub does not know", "UIA.Slider", "slider", "UIA.Slider", false},
+		{"a static text", "AXStaticText", "text", "AXStaticText", false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			batch := it.Batch(i+1, float64(i+1), it.SurfaceSpec{Title: "合成窗口", Lines: []string{"普通的一行"}, AX: []string{"第一个", "第二个"}})
+			accessibility := batch.Surfaces[0].Accessibility
+			for _, block := range accessibility.Blocks {
+				block.PlatformRole, block.Role = c.platformRole, c.neutral
+			}
+			ordinal := int32(1)
+			if c.platformRole != "" {
+				accessibility.FocusRole = &c.platformRole
+			}
+			accessibility.FocusEditableRole, accessibility.FocusOrdinal = c.neutral, &ordinal
+			expectDisposition(t, h.one(ctx, "s1", it.Record(int64(i+1), batch)), dStored, "")
+			detail := h.observation(it.SurfaceID(i+1, 0))
+			for _, block := range detail.AXBlocks {
+				if block.Role == nil || *block.Role != c.stored || block.IsEditable() != c.editable {
+					t.Errorf("block role %v editable %t, want %s %t", block.Role, block.IsEditable(), c.stored, c.editable)
+				}
+			}
+			focus := detail.AXFocus
+			if focus == nil || focus.Role != c.stored || focus.IsEditable() != c.editable || focus.BlockID == nil || *focus.BlockID != detail.AXBlocks[1].ID {
+				t.Errorf("focus %+v, want role %s on the second block", focus, c.stored)
+			}
+		})
+	}
+
+	// 同一份 macOS 内容，带不带平台无关的角色都是同一份：换一个 Node 之后不会存成两份。
+	one := func(n int, neutral string) *amaiv1.SealedBatch {
+		batch := it.Batch(n, float64(n), it.SurfaceSpec{Title: "同一个窗口", Lines: []string{"普通的一行"}, AX: []string{"草稿"}})
+		batch.Surfaces[0].Accessibility.Blocks[0].PlatformRole, batch.Surfaces[0].Accessibility.Blocks[0].Role = "AXTextField", neutral
+		return batch
+	}
+	expectDisposition(t, h.one(ctx, "s1", it.Record(101, one(101, ""))), dStored, "")
+	expectDisposition(t, h.one(ctx, "s1", it.Record(102, one(102, "text_field"))), dStored, "")
+	first, second := h.observation(it.SurfaceID(101, 0)), h.observation(it.SurfaceID(102, 0))
+	if first.AXBlocks[0].ID != second.AXBlocks[0].ID {
+		t.Errorf("the same macOS content was stored twice: blocks %d and %d", first.AXBlocks[0].ID, second.AXBlocks[0].ID)
 	}
 }
 

@@ -2,7 +2,9 @@
 # 依赖方向：app / probe → platform → core → contract。core 不调用任何系统 API，也不认识具体平台。
 [workspace]
 resolver = "3"
-members = ["contract", "core", "platform", "probe"]
+members = ["contract", "core", "platform", "probe", "app"]
+# 外壳要先有编好的界面，依赖也多（Tauri）：只在明确指定 -p amai-node-app 时构建。
+default-members = ["contract", "core", "platform", "probe"]
 
 [workspace.package]
 version = "0.5.0"
@@ -21,6 +23,8 @@ connectrpc = { version = "0.10", default-features = false, features = ["client",
 connectrpc-build = "0.10"
 buffa = { version = "0.9.2", default-features = false, features = ["std", "fast-utf8"] }
 buffa-types = { version = "0.9", default-features = false, features = ["std"] }
+# 只在测试里读描述符集：契约的方法都归了类，字段都有着落。
+buffa-descriptor = { version = "0.9", default-features = false, features = ["std"] }
 
 bytes = "1"
 futures = { version = "0.3", default-features = false, features = ["std", "async-await"] }
@@ -31,7 +35,7 @@ http = "1"
 http-body = "1"
 http-body-util = "0.1"
 hyper = { version = "1", features = ["client", "server", "http1"] }
-hyper-util = { version = "0.1", features = ["tokio"] }
+hyper-util = { version = "0.1", features = ["tokio", "client-legacy"] }
 tower = { version = "0.5", default-features = false, features = ["util"] }
 
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "logging"] }
@@ -64,6 +68,8 @@ zune-jpeg = "0.5"
 fast_image_resize = "5"
 
 tempfile = "3"
+# 只在测试里生成自签的证书。
+rcgen = { version = "0.14", default-features = false, features = ["ring"] }
 
 [profile.dev]
 debug = "line-tables-only"

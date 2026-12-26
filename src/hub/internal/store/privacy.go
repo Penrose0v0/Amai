@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 	"github.com/Penrose0v0/Amai/src/hub/internal/textrules"
@@ -229,11 +230,76 @@ type blockForCloudCheck struct {
 	bundleID sql.NullString
 }
 
-// blocksNeedingCloudCheck 返回需要重新做本地 L4 检测的内容块：没检测过的，或由其他版本的规则检测的。按 id 递增分页。
-func blocksNeedingCloudCheck(q querier, version string, after int64, limit int) ([]blockForCloudCheck, error) {
+// recheckScope 决定哪些内容要重新做本地 L4 检测：由 current 之外的版本检测的，以及没检测过的。
+//
+// 对文字的判定与当前相同、只是应用名单短一些的较早版本（textrules.EarlierRulesWithSameText）例外：由它们检测过的内容，只有所在的
+// 应用是后来才加入名单的才重新检测。否则每次只增加几个应用的升级都要重算整个库；较早版本的 Node 继续上报时，每次启动还要再算一遍。
+type recheckScope struct {
+	current string
+	earlier []earlierScope
+}
+
+// earlierScope 是一个较早的版本，与它的名单里缺的、并且在库里出现过的应用（bundle_id 的原样写法）。
+type earlierScope struct {
+	version string
+	missing []any
+}
+
+func currentRecheckScope(q querier) (recheckScope, error) {
+	scope := recheckScope{current: textrules.L4RulesVersion}
+	earlier := textrules.EarlierRulesWithSameText()
+	if len(earlier) == 0 {
+		return scope, nil
+	}
+	rows, err := q.Query("SELECT DISTINCT bundle_id FROM context WHERE bundle_id IS NOT NULL")
+	if err != nil {
+		return scope, err
+	}
+	defer rows.Close()
+	var apps []string
+	for rows.Next() {
+		var app string
+		if err := rows.Scan(&app); err != nil {
+			return scope, err
+		}
+		apps = append(apps, app)
+	}
+	if err := rows.Err(); err != nil {
+		return scope, err
+	}
+	for _, rules := range earlier {
+		e := earlierScope{version: rules.Version()}
+		for _, app := range apps {
+			if rules.Misses(app) {
+				e.missing = append(e.missing, app)
+			}
+		}
+		scope.earlier = append(scope.earlier, e)
+	}
+	return scope, nil
+}
+
+// condition 是"要重新检测"的 SQL 条件与参数；check 与 app 是检测版本与应用标识两列的名字。
+func (r recheckScope) condition(check, app string) (string, []any) {
+	versions := []any{r.current}
+	var added strings.Builder
+	var addedArgs []any
+	for _, e := range r.earlier {
+		versions = append(versions, e.version)
+		if len(e.missing) > 0 {
+			fmt.Fprintf(&added, " OR (%s = ? AND %s IN (%s))", check, app, placeholders(len(e.missing)))
+			addedArgs = append(append(addedArgs, e.version), e.missing...)
+		}
+	}
+	return fmt.Sprintf("(%s NOT IN (%s)%s)", check, placeholders(len(versions)), added.String()), append(versions, addedArgs...)
+}
+
+// blocksNeedingCloudCheck 返回 scope 里的内容块，按 id 递增分页。
+func blocksNeedingCloudCheck(q querier, scope recheckScope, after int64, limit int) ([]blockForCloudCheck, error) {
+	condition, args := scope.condition("b.cloud_check", "x.bundle_id")
 	rows, err := q.Query(
 		`SELECT b.id, b.text, x.bundle_id FROM block b JOIN context x ON x.id = b.context_id
-		 WHERE b.id > ? AND b.cloud_check != ? ORDER BY b.id LIMIT ?`, after, version, limit)
+		 WHERE b.id > ? AND `+condition+` ORDER BY b.id LIMIT ?`, append(append([]any{after}, args...), limit)...)
 	if err != nil {
 		return nil, err
 	}
@@ -255,9 +321,11 @@ type contextForCloudCheck struct {
 	title    sql.NullString
 }
 
-// contextsNeedingCloudCheck 返回需要重新做本地 L4 检测的窗口标题。同样是全部等级的原文，不导出。
-func contextsNeedingCloudCheck(q querier, version string, after int64, limit int) ([]contextForCloudCheck, error) {
-	rows, err := q.Query("SELECT id, bundle_id, window_title FROM context WHERE id > ? AND cloud_check != ? ORDER BY id LIMIT ?", after, version, limit)
+// contextsNeedingCloudCheck 返回 scope 里的窗口标题。同样是全部等级的原文，不导出。
+func contextsNeedingCloudCheck(q querier, scope recheckScope, after int64, limit int) ([]contextForCloudCheck, error) {
+	condition, args := scope.condition("cloud_check", "bundle_id")
+	rows, err := q.Query("SELECT id, bundle_id, window_title FROM context WHERE id > ? AND "+condition+" ORDER BY id LIMIT ?",
+		append(append([]any{after}, args...), limit)...)
 	if err != nil {
 		return nil, err
 	}
@@ -373,7 +441,8 @@ func applyContextCloudCheck(tx *sql.Tx, contextID int64, titleFlagged bool, vers
 }
 
 // RecheckCloudProhibition 在本地 L4 检测的规则升级后，把由其他版本检测的、以及没检测过的内容用当前规则
-// （textrules.L4RulesVersion）重新检测一遍。只改写本地检测给出的结论：用户手动设定的等级与模型给出的 L0–L3 分类不动。
+// （textrules.L4RulesVersion）重新检测一遍；只增加了应用的升级只看那些应用里的内容（recheckScope）。
+// 只改写本地检测给出的结论：用户手动设定的等级与模型给出的 L0–L3 分类不动。
 // 返回处理的条数。分批进行，每批一个事务，可随 ctx 取消。启动时调用一次：规则收紧后，旧内容不应继续按旧结论对模型可见。
 //
 // 对应 AmaiBridge/ObservationBridge.swift 的 recheckCloudProhibition。检测在存储层里做：待检测的是全部等级的原文，不出这个包。
@@ -382,6 +451,13 @@ func (s *Store) RecheckCloudProhibition(ctx context.Context, batchSize int) (int
 		batchSize = 500
 	}
 	const version = textrules.L4RulesVersion
+	var scope recheckScope
+	if err := s.read(ctx, func(tx *sql.Tx) (err error) {
+		scope, err = currentRecheckScope(tx)
+		return err
+	}); err != nil {
+		return 0, err
+	}
 	processed := 0
 	var last int64
 	for {
@@ -390,7 +466,7 @@ func (s *Store) RecheckCloudProhibition(ctx context.Context, batchSize int) (int
 		}
 		n := 0
 		err := s.write(ctx, func(tx *sql.Tx) error {
-			contexts, err := contextsNeedingCloudCheck(tx, version, last, batchSize)
+			contexts, err := contextsNeedingCloudCheck(tx, scope, last, batchSize)
 			if err != nil {
 				return err
 			}
@@ -419,7 +495,7 @@ func (s *Store) RecheckCloudProhibition(ctx context.Context, batchSize int) (int
 		}
 		n := 0
 		err := s.write(ctx, func(tx *sql.Tx) error {
-			blocks, err := blocksNeedingCloudCheck(tx, version, last, batchSize)
+			blocks, err := blocksNeedingCloudCheck(tx, scope, last, batchSize)
 			if err != nil {
 				return err
 			}
