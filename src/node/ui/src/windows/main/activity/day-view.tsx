@@ -41,7 +41,7 @@ export function DayView({ day, today, reading, selected, notice, onGo, onSelect,
     const latest = content.day === today ? content.activities.at(-1) : undefined
     if (selected) rowOf(selected)?.scrollIntoView({ block: 'center' })
     else if (latest) rowOf(activityItem(latest.id))?.scrollIntoView({ block: 'end' })
-    else scroller.current?.scrollTo({ top: 0 })
+    else if (scroller.current) scroller.current.scrollTop = 0
   }, [content, selected, today])
 
   useArrowKeys((direction) => {

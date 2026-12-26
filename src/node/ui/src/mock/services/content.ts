@@ -22,7 +22,7 @@ import {
 } from '../domain/observations'
 import { activityRecord, disclosure, evidenceLink, evidenceTarget, memoryRecord, millis, observationBlock, stamp, targetOf } from '../records'
 import { dayString } from '../seed/clock'
-import { folded, keywordsOf, matches, paged, targetKey, type MemoryRow, type NoteRow, type ObservationRow, type SourceLoss, type Store } from '../store'
+import { folded, keywordsOf, matches, paged, targetKey, type ContextRow, type MemoryRow, type NoteRow, type ObservationRow, type SourceLoss, type Store } from '../store'
 import type { MockWorld } from '../world'
 
 const MEMORY_CATEGORIES = ['general', 'work', 'goals', 'social', 'health', 'finance']
@@ -31,6 +31,15 @@ function observationOf(store: Store, id: string): ObservationRow {
   const row = store.observations.get(id)
   if (!row) throw new ConnectError('observation not found', Code.NotFound)
   return row
+}
+
+/** 一条活动的证据所在的窗口：引用的屏幕记录，以及引用的文字在这段时间里出现过的地方。 */
+function evidenceWindows(store: Store, activityId: string, rows: readonly ObservationRow[]): Set<ContextRow> {
+  const targets = (store.links.get(targetKey({ kind: 'activity', id: activityId })) ?? []).map(({ target }) => target)
+  const observations = targets.flatMap((target) => (target.kind === 'observation' ? (store.observations.get(target.id) ?? []) : []))
+  const blocks = new Set(targets.flatMap((target) => (target.kind === 'block' ? target.id : [])))
+  const showing = rows.filter((row) => [...row.blocks, ...row.axBlocks].some((block) => blocks.has(block.id)))
+  return new Set([...observations, ...showing].map((row) => row.context))
 }
 
 const optional = <K extends string, V>(key: K, value: V | undefined) => (value === undefined ? {} : { [key]: value }) as { [P in K]?: V }
@@ -112,9 +121,13 @@ export function observationService({ store }: MockWorld): ServiceImpl<typeof Obs
       const activity = request.activityId === '' ? undefined : store.activities.get(request.activityId)
       const from = request.fromTime ? millis(request.fromTime) : (activity?.start ?? -Infinity)
       const to = request.toTime ? millis(request.toTime) : (activity?.end ?? Infinity)
-      const rows = [...store.observations.values()].filter((row) => row.image === 'stored' && row.time >= from && row.time <= to).sort((a, b) => a.time - b.time)
+      const inRange = [...store.observations.values()].filter((row) => row.time >= from && row.time <= to).sort((a, b) => a.time - b.time)
+      const rows = inRange.filter((row) => row.image === 'stored')
+      // 同时进行的几件事各有各的窗口：给了活动时先取它的证据所在的窗口，那里没有画面才取别的。
+      const windows = activity ? evidenceWindows(store, activity.id, inRange) : new Set()
+      const own = rows.filter((row) => windows.has(row.context))
       return {
-        frames: evenlySampled(rows, request.limit || 12).map((row) => ({
+        frames: evenlySampled(own.length > 0 ? own : rows, request.limit || 24).map((row) => ({
           id: row.id,
           time: stamp(row.time),
           appName: row.context.app.name,
