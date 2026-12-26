@@ -23,7 +23,10 @@ use windows::Win32::Foundation::{HWND, POINT};
 use windows::Win32::UI::Accessibility::*;
 use windows::Win32::UI::WindowsAndMessaging::{GA_ROOT, GetAncestor, IsHungAppWindow, WindowFromPoint};
 
-use super::controls::{child_count, is_drop_down_list, is_multiline_edit, is_standard, slice, visible_characters};
+use super::controls::{
+    accessible, child_count, is_drop_down_list, is_multiline_edit, is_responding, is_standard, itself, slice,
+    visible_characters,
+};
 use super::engine::{Engine, OPENED, web_content};
 use super::uia::{
     CallError, Client, ClientThread, Element, Failure, Fetched, MESSAGE_TIMEOUT, Request, TextView, View, cached_flag,
@@ -50,27 +53,55 @@ impl Default for SystemAccessibilityReader {
 impl AccessibilityReader for SystemAccessibilityReader {
     /// 最长约 `limits.time_limit` 加两次往返的时限。
     fn read(&self, target: &AxTarget, limits: &AxReadLimits) -> AxCapture {
-        let window = window_handle(target.window_id);
-        // 窗口编号会被重用。
-        if !is_window(window) || (window_process(window) != target.pid && creator_of(window) != target.pid) {
-            return Err(AxUnavailable::WindowNotFound);
-        }
-        if process::is_more_privileged(target.pid) || is_fragile(target.pid) {
-            return Err(AxUnavailable::WindowNotFound);
-        }
-        // SAFETY: 句柄可以无效。
-        if unsafe { IsHungAppWindow(window) }.as_bool() {
-            return Err(AxUnavailable::Unresponsive);
-        }
+        reachable(target)?;
         let (target, limits) = (target.clone(), *limits);
         let longest = limits.time_limit + 2 * MESSAGE_TIMEOUT;
-        self.thread.call(longest, move |client| read_window(client, &target, &limits)).unwrap_or_else(|error| {
-            Err(match error {
-                CallError::TimedOut => AxUnavailable::TimedOut,
-                CallError::Unavailable => AxUnavailable::NotTrusted,
-            })
-        })
+        self.thread.call(longest, move |client| read_window(client, &target, &limits)).unwrap_or_else(unanswered)
     }
+
+    /// 经 MSAA 问：Chromium 因此打开的只有它自己的界面，没有网页（见 [`super::engine`]），所以没有到过前台的也能问，几毫秒就有回答。
+    fn window_name(&self, target: &AxTarget, time_limit: Duration) -> Result<Option<String>, AxUnavailable> {
+        let window = reachable(target)?;
+        if Engine::of_class(&class_name(window)) == Some(Engine::Gecko) {
+            // Firefox 把"隐私浏览"写在窗口自己的标题里；问它会启动它的整套辅助功能。
+            return Ok(target.title.clone());
+        }
+        let window_id = target.window_id;
+        let ask = move |_: &Client| {
+            let window = window_handle(window_id);
+            if !is_responding(window) {
+                return Err(AxUnavailable::Unresponsive);
+            }
+            // SAFETY: 只读查询。没有名字的窗口也是错误。
+            let name = accessible(window).and_then(|window| unsafe { window.get_accName(&itself()) }.ok());
+            Ok(name.map(|name| uia::text(&name)))
+        };
+        self.thread.call(time_limit, ask).unwrap_or_else(unanswered)
+    }
+}
+
+fn unanswered<T>(error: CallError) -> Result<T, AxUnavailable> {
+    Err(match error {
+        CallError::TimedOut => AxUnavailable::TimedOut,
+        CallError::Unavailable => AxUnavailable::NotTrusted,
+    })
+}
+
+/// 可以去问的窗口：还是当初那一个，问它不会出问题，它也在回应。
+fn reachable(target: &AxTarget) -> Result<HWND, AxUnavailable> {
+    let window = window_handle(target.window_id);
+    // 窗口编号会被重用。
+    if !is_window(window) || (window_process(window) != target.pid && creator_of(window) != target.pid) {
+        return Err(AxUnavailable::WindowNotFound);
+    }
+    if process::is_more_privileged(target.pid) || is_fragile(target.pid) {
+        return Err(AxUnavailable::WindowNotFound);
+    }
+    // SAFETY: 句柄可以无效。
+    if unsafe { IsHungAppWindow(window) }.as_bool() {
+        return Err(AxUnavailable::Unresponsive);
+    }
+    Ok(window)
 }
 
 /// 有用户报告说，外部程序读它的控件树会让它崩溃（经典版 Outlook 的"已发送邮件"）。没有条件验证，宁可只用文字识别。

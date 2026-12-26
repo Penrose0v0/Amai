@@ -4,6 +4,7 @@ use std::ops::Range;
 use std::time::Duration;
 
 use windows::Win32::Foundation::{HWND, LPARAM, RECT, WPARAM};
+use windows::Win32::System::Variant::VARIANT;
 use windows::Win32::UI::Accessibility::{AccessibleObjectFromWindow, IAccessible};
 use windows::Win32::UI::Controls::{
     EM_CHARFROMPOS, EM_GETFIRSTVISIBLELINE, EM_GETPASSWORDCHAR, EM_GETSEL, EM_LINEINDEX,
@@ -45,12 +46,23 @@ pub(super) fn is_drop_down_list(window: HWND) -> bool {
 
 /// 控件有几个孩子。
 pub(super) fn child_count(window: HWND) -> Option<i32> {
+    // SAFETY: 只读查询。
+    unsafe { accessible(window)?.accChildCount() }.ok()
+}
+
+/// 窗口的内容在旧式辅助功能（MSAA）里的对象。它与它的调用没有时限，先确认窗口在处理消息（[`is_responding`]）。
+pub(super) fn accessible(window: HWND) -> Option<IAccessible> {
     let mut object = std::ptr::null_mut();
     // SAFETY: 输出指针有效；成功时得到的引用归 `IAccessible`，离开时释放。
     unsafe {
         AccessibleObjectFromWindow(window, OBJID_CLIENT.0 as u32, &IAccessible::IID, &mut object).ok()?;
-        (!object.is_null()).then(|| IAccessible::from_raw(object))?.accChildCount().ok()
+        (!object.is_null()).then(|| IAccessible::from_raw(object))
     }
+}
+
+/// `CHILDID_SELF`：对象自己。
+pub(super) fn itself() -> VARIANT {
+    VARIANT::from(0i32)
 }
 
 /// 标准的输入框，而且位置是按 UTF-16 码元数的。旧式（非 Unicode）窗口按字节数，对不上取到的文字。

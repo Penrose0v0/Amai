@@ -11,15 +11,11 @@ use std::time::Instant;
 
 use windows::Win32::Foundation::{HWND, LPARAM, TRUE};
 use windows::Win32::System::Com::{IDispatch, IServiceProvider};
-use windows::Win32::System::Variant::VARIANT;
-use windows::Win32::UI::Accessibility::{
-    AccessibleObjectFromWindow, IAccessible, IAccessible_Vtbl, ROLE_SYSTEM_DOCUMENT,
-};
-use windows::Win32::UI::WindowsAndMessaging::{
-    EnumChildWindows, IsWindowVisible, OBJID_CLIENT, STATE_SYSTEM_PROTECTED,
-};
+use windows::Win32::UI::Accessibility::{IAccessible, IAccessible_Vtbl, ROLE_SYSTEM_DOCUMENT};
+use windows::Win32::UI::WindowsAndMessaging::{EnumChildWindows, IsWindowVisible, STATE_SYSTEM_PROTECTED};
 use windows::core::{BOOL, BSTR, GUID, HRESULT, IUnknown, Interface, interface_decl};
 
+use super::controls::{accessible, itself};
 use super::engine::Engine;
 use super::windows::class_name;
 use super::{controls, uia};
@@ -268,15 +264,6 @@ fn gap(attributes: &str) -> Gap {
     }
 }
 
-fn accessible(window: HWND) -> Option<IAccessible> {
-    let mut object = std::ptr::null_mut();
-    // SAFETY: 输出指针有效；成功时得到的引用归 `IAccessible`，离开时释放。
-    unsafe {
-        AccessibleObjectFromWindow(window, OBJID_CLIENT.0 as u32, &IAccessible::IID, &mut object).ok()?;
-        (!object.is_null()).then(|| IAccessible::from_raw(object))
-    }
-}
-
 fn hypertext(object: &IAccessible) -> Option<IAccessibleHypertext> {
     // 由窗口得到的对象外面包着一层系统的，不能直接问别的接口。
     let provider = object.cast::<IServiceProvider>().ok()?;
@@ -314,11 +301,6 @@ fn is_password(object: &IAccessible) -> bool {
     // SAFETY: 只读查询。
     let state = unsafe { object.get_accState(&itself()) }.ok().and_then(|state| i32::try_from(&state).ok());
     state.is_none_or(|state| state as u32 & STATE_SYSTEM_PROTECTED != 0)
-}
-
-/// `CHILDID_SELF`。
-fn itself() -> VARIANT {
-    VARIANT::from(0i32)
 }
 
 #[cfg(test)]
