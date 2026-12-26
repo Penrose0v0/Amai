@@ -230,7 +230,10 @@ impl HubClient {
         let reply = self.service(SessionServiceClient::new).hello(request).await?.into_owned();
         let needs_update = !rules::is_accepted_with(&reply.l4_rules_version);
         if needs_update && !self.shared.needs_update.load(Ordering::Relaxed) {
-            tracing::warn!(rules = reply.l4_rules_version, "the hub is too old for this device's records: they stay here");
+            tracing::warn!(
+                rules = reply.l4_rules_version,
+                "the hub is too old for this device's records: they stay here"
+            );
         }
         self.shared.needs_update.store(needs_update, Ordering::Relaxed);
         Ok(HubHandshake {
