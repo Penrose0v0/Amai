@@ -30,8 +30,8 @@ pub struct Status {
 pub struct StatusInputs {
     /// Node 没能启动时的错误类别。此时其余各项都没有意义。
     pub startup_error: Option<String>,
-    /// 配置文件里用了缺省值的那一项。
-    pub config_warning: Option<String>,
+    /// 配置文件里不能用、用了缺省值的那几项。
+    pub config_problems: Vec<pb::ConfigProblem>,
     pub recording: pb::Recording,
     /// 最近一次截图失败的类别。
     pub capture_error: Option<String>,
@@ -161,8 +161,9 @@ pub fn issues(inputs: &StatusInputs) -> Vec<pb::Issue> {
     let phase = inputs.hub.phase.as_known().unwrap_or_default();
 
     let mut list = Vec::new();
-    if let Some(item) = &inputs.config_warning {
-        list.push(issue(Kind::Config, &[Action::RevealConfig], item));
+    if !inputs.config_problems.is_empty() {
+        let config_problems = inputs.config_problems.clone();
+        list.push(pb::Issue { config_problems, ..issue(Kind::Config, &[Action::RevealConfig], "") });
     }
 
     match inputs.recording.state.as_known().unwrap_or_default() {
@@ -240,6 +241,7 @@ fn issue(kind: pb::IssueKind, actions: &[pb::IssueAction], detail: &str) -> pb::
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::config::problem;
     use hubpb::{MemoryEngineReadiness, MemoryGenerationStatus};
     use pb::{
         HubConnection, HubFailure, HubPhase, IssueAction as Action, IssueKind as Kind, Recording, RecordingState,
@@ -322,7 +324,7 @@ mod tests {
     fn a_startup_error_hides_everything_else() {
         let inputs = StatusInputs {
             startup_error: Some("data-directory".into()),
-            config_warning: Some("screen.interval".into()),
+            config_problems: vec![problem("screen.interval")],
             recording: recording(RecordingState::PermissionMissing),
             ..healthy()
         };
@@ -341,7 +343,7 @@ mod tests {
     #[test]
     fn issues_are_ordered_by_importance() {
         let inputs = StatusInputs {
-            config_warning: Some("screen.interval".into()),
+            config_problems: vec![problem("screen.interval")],
             recording: recording(RecordingState::Failing),
             capture_error: Some("noDisplay".into()),
             hub: hub(HubPhase::Restarting, false),
@@ -353,6 +355,7 @@ mod tests {
             kinds(&inputs),
             [Kind::Config, Kind::CaptureFailing, Kind::ModelUnavailable, Kind::HubProcess, Kind::HotKey]
         );
+        assert_eq!(issues(&inputs)[0].config_problems, inputs.config_problems);
         assert_eq!(issues(&inputs)[1].detail, "noDisplay");
     }
 

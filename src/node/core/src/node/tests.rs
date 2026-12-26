@@ -460,12 +460,16 @@ async fn the_users_choice_survives_a_restart() {
 #[tokio::test(flavor = "multi_thread")]
 async fn recording_is_not_resumed_with_an_unreadable_exclusion_list() {
     let device = Installation::without_hub().has_chosen(CaptureIntent::Running);
-    std::fs::write(device.paths().config(), r#"{"exclusions": {"bundleIds": "com.example.vault"}}"#).unwrap();
+    let config = r#"{"exclusions": {"bundleIds": "com.example.vault"}, "spool": {"maxAge": 60}}"#;
+    std::fs::write(device.paths().config(), config).unwrap();
     let node = device.open().await;
     sleep(Duration::from_millis(300)).await;
     let status = node.status().borrow().node.clone();
     assert_eq!((recording(&status), device.desk.count(Step::Screenshot)), (State::Paused, 0));
-    assert!(!status.issues.is_empty(), "the user is told");
+    // 告诉用户是哪几项，以及可以写什么。
+    let problems = status.issues.iter().flat_map(|issue| &issue.config_problems);
+    let problems: Vec<_> = problems.map(|problem| (problem.item.as_str(), problem.values.concat())).collect();
+    assert_eq!(problems, [("exclusions", String::new()), ("spool.maxAge", "600".into())]);
     // 看过之后可以自己开始。
     assert_eq!(set_recording(&node, true).await, Ok(State::Running));
     node.stop().await;

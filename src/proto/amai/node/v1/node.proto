@@ -177,7 +177,7 @@ enum IssueKind {
   ISSUE_KIND_UNSPECIFIED = 0;
   // Node 没能启动（detail 是错误的类别）。
   ISSUE_KIND_STARTUP = 1;
-  // 配置文件里有读不出来或不合规的部分（detail 是哪一项）：其余的照用，这几项用缺省值，原文件不被覆盖。
+  // 配置文件里有读不出来或不合规的部分（看 config_problems）：其余的照用，这几项用缺省值，原文件不被覆盖。
   // 排除名单不完整时不自动恢复记录，要用户自己开始。
   ISSUE_KIND_CONFIG = 2;
   ISSUE_KIND_SCREEN_RECORDING_PERMISSION = 3;
@@ -213,6 +213,38 @@ message Issue {
   repeated IssueAction actions = 2;
   // 见各种类的说明；不含采集到的内容。
   string detail = 3;
+  repeated ConfigProblem config_problems = 4;
+}
+
+// 配置文件里不能用的一项，以及它允许的值。
+message ConfigProblem {
+  // 文件里的路径，例如 screen.interval；整个文件读不出来时是 config.json。
+  string item = 1;
+  ConfigRule rule = 2;
+  // 按文件里的写法（JSON）与单位。
+  repeated string values = 3;
+  ConfigUnit unit = 4;
+}
+
+enum ConfigRule {
+  // 说不出范围：读不懂写的是什么。
+  CONFIG_RULE_UNSPECIFIED = 0;
+  // values 之一。
+  CONFIG_RULE_ONE_OF = 1;
+  // 从 values[0] 到 values[1]，含两端。
+  CONFIG_RULE_BETWEEN = 2;
+  // 大于 values[0]，不超过 values[1]。
+  CONFIG_RULE_ABOVE_UP_TO = 3;
+  // 不小于 values[0]。
+  CONFIG_RULE_AT_LEAST = 4;
+  // 绝对路径，或以 ~ 开头。
+  CONFIG_RULE_ABSOLUTE_PATH = 5;
+}
+
+enum ConfigUnit {
+  CONFIG_UNIT_UNSPECIFIED = 0;
+  CONFIG_UNIT_SECONDS = 1;
+  CONFIG_UNIT_BYTES = 2;
 }
 
 enum PermissionKind {

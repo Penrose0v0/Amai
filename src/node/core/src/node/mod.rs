@@ -9,7 +9,7 @@ use tokio::sync::watch;
 use tokio::task::JoinSet;
 
 use crate::clock::Clock;
-use crate::config::{ConfigFile, Configuration, Language, Loaded, RegionalFormat};
+use crate::config::{self, ConfigFile, Configuration, Language, Loaded, RegionalFormat};
 use crate::hub::auth::{
     DeviceDescription, DeviceKeyAuthenticator, Enrollment, HubAuthenticator, LocalTokenAuthenticator,
 };
@@ -315,7 +315,7 @@ impl Node {
         }
         let navigator = Navigator::new(shell.clone());
         let board = Arc::new(StatusBoard::new(StatusInputs {
-            config_warning: (!problems.is_empty()).then(|| problems.join(", ")),
+            config_problems: problems.iter().map(|item| config::problem(item)).collect(),
             hub: connection.state().borrow().clone(),
             recording: pb::Recording { state: pb::RecordingState::Paused.into(), ..Default::default() },
             onboarding_required: *recording.needs_onboarding().borrow(),
