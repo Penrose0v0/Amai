@@ -3,6 +3,7 @@ import { describe, expect, test } from 'vitest'
 import { PrivacyLevel } from '@/gen/amai/v1/common_pb'
 import { EvidenceService } from '@/gen/amai/v1/evidence_pb'
 import { MemoryService } from '@/gen/amai/v1/memory_pb'
+import { PeopleService } from '@/gen/amai/v1/people_pb'
 import { ChangeKind } from '@/gen/amai/v1/status_pb'
 import { deleteMemoryRows } from '@/mock/domain/memories'
 import { BROKEN, card, headings, inspector, inspectorIsOpen, openMemories, settled, shownTexts, stored } from './test-page'
@@ -115,6 +116,16 @@ describe('what a memory shows', () => {
     await user.click(inspector().getByRole('button', { name: '重试' }))
     expect(await inspector().findAllByText('关键证据')).not.toHaveLength(0)
   })
+})
+
+test('opening a memory leaves the list as it is, also when the people for the details cannot be read', async () => {
+  const { page, world, client, openMemory } = await openMemories('目标')
+  const row = await page.findByRole('button', { name: /^在毕业前以第一作者/ })
+  world.fail(PeopleService.method.listPeopleOverview, BROKEN)
+  await openMemory(/^在毕业前以第一作者/)
+  await waitFor(() => expect(client.getQueryCache().findAll({ predicate: ({ state }) => state.error !== null })).toHaveLength(1))
+  expect(row).toBeInTheDocument()
+  expect(within(screen.getByRole('main')).queryByRole('alert')).toBeNull()
 })
 
 describe('changing a memory', () => {

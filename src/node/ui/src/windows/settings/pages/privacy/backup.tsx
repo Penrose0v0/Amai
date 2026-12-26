@@ -14,9 +14,7 @@ export function BackupSection({ backup: { enabled, keep, intervalHours, director
       ) : (
         <>
           <FormRow label={t('保留')}>{t('最近 {0} 份 · 每 {1} 小时一份', keep, intervalHours)}</FormRow>
-          <FormRow label={t('位置')}>
-            <span className="max-w-[420px] break-all">{directory}</span>
-          </FormRow>
+          <FormRow label={t('位置')}>{directory}</FormRow>
         </>
       )}
     </FormSection>

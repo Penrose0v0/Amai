@@ -5,6 +5,7 @@ import { Tooltip } from '@/components/ui/feedback'
 import { t } from '@/lib/i18n'
 import { hasCommandModifier, isComposing } from '@/lib/platform'
 import { cn } from '@/lib/utils'
+import { dragsPanel } from './panel'
 
 interface ComposerProps {
   ref: Ref<HTMLTextAreaElement>
@@ -35,7 +36,7 @@ export function Composer({ ref, draft, onDraftChange, canSend, onSend, answering
   }
 
   return (
-    <div className="flex items-end gap-2.5 px-3.5 pt-1.5 pb-3.5">
+    <div {...dragsPanel()} className="flex items-end gap-2.5 px-3.5 pt-1.5 pb-3.5">
       <Tooltip side="top" content={attachScreen ? t('已开启：每条消息都会带上当前窗口的截图（发出前遮住密码、密钥等内容）。点击关闭。') : t('开启后，每条消息都会带上当前窗口的截图')}>
         <Button
           variant={attachScreen ? 'primary' : 'secondary'}
@@ -56,6 +57,8 @@ export function Composer({ ref, draft, onDraftChange, canSend, onSend, answering
           ref={ref}
           rows={1}
           autoFocus
+          // 问题里常有人名、项目名，几种语言混着写：不画一片红线。
+          spellCheck={false}
           className="col-start-1 row-start-1 h-full min-h-0 w-full resize-none overflow-y-auto bg-transparent wrap-anywhere focus-visible:outline-none"
           aria-label={t('问点什么…')}
           placeholder={t('问点什么…')}

@@ -118,7 +118,7 @@ function ExportSection({ preferences }: { preferences: Preferences | undefined }
       title={t('Markdown 导出')}
       footer={<p>{t('记忆保存在这台 Mac 的数据库里，在主窗口查看、修改与删除。这个文件夹是它的 Markdown 导出，每 10 分钟更新一次；直接改这里的文件不会改变记忆。')}</p>}
     >
-      <FolderRow label={t('位置')} description={<span className="break-all select-text">{preferences?.memoryFolder}</span>} folder={Folder.MEMORY} />
+      <FolderRow label={t('位置')} description={<span className="select-text">{preferences?.memoryFolder}</span>} folder={Folder.MEMORY} />
       <FormRow label={t('上次导出')}>{exported ? formatDateTime(exported) : t('尚无')}</FormRow>
     </FormSection>
   )

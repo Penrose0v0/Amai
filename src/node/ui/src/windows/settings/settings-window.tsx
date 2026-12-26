@@ -49,6 +49,9 @@ export function SettingsWindow() {
           <Tabs.Trigger
             key={id}
             value={String(id)}
+            // 用鼠标换页不拿走焦点：Radix 在按下时用脚本聚焦，浏览器会当成在用键盘，给点过的标签画上焦点的边框。
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => show(id)}
             className="flex min-w-[62px] flex-col items-center gap-0.5 rounded-compact px-2 py-1 text-sub text-muted-foreground hover:bg-accent data-[state=active]:bg-accent data-[state=active]:text-link"
           >
             <Icon className="icon-20" strokeWidth={1.6} aria-hidden />
