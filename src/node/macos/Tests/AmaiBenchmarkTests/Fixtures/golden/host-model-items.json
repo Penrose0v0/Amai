@@ -4,20 +4,20 @@
     "memories" : 1
   },
   "digests day_close en" : {
-    "prompt" : "1fde5059bcc0c678bc5f9a4e1de18eefb804ce68b83ecc3fd392189d95893c45",
-    "tools" : "120db51e2008f510755d9579925ed738d2372057744cba73a2d1525f0d7b8c82"
+    "prompt" : "f18ea81d3a67a4fe519ab7907ecc34ad690d934414f059737dfd8e1f134d3252",
+    "tools" : "cf2f6017ddab963aeff718d3be06f6cd4ef22090e98e4f65ad07dafd112d7982"
   },
   "digests day_close zh-Hans" : {
-    "prompt" : "f5c292d13592058ee9c5d634f078c50fa1781b524835ded5c2782295d9d46e89",
-    "tools" : "cc5783951465bae0d46b4831d3a418475b0c3ddc2ee2ac5d0b94728cf8917ec2"
+    "prompt" : "fab835c051bb9a6250cc3abf1f8626d0ea2bc886b8c7541caa12b95cc8aa8f9f",
+    "tools" : "85d5f9bc0edf02045b8d8f2fa6167d1d2e2926adf5581dca87dea0777638a019"
   },
   "digests incremental en" : {
-    "prompt" : "1fde5059bcc0c678bc5f9a4e1de18eefb804ce68b83ecc3fd392189d95893c45",
-    "tools" : "120db51e2008f510755d9579925ed738d2372057744cba73a2d1525f0d7b8c82"
+    "prompt" : "f18ea81d3a67a4fe519ab7907ecc34ad690d934414f059737dfd8e1f134d3252",
+    "tools" : "cf2f6017ddab963aeff718d3be06f6cd4ef22090e98e4f65ad07dafd112d7982"
   },
   "digests incremental zh-Hans" : {
-    "prompt" : "f5c292d13592058ee9c5d634f078c50fa1781b524835ded5c2782295d9d46e89",
-    "tools" : "cc5783951465bae0d46b4831d3a418475b0c3ddc2ee2ac5d0b94728cf8917ec2"
+    "prompt" : "fab835c051bb9a6250cc3abf1f8626d0ea2bc886b8c7541caa12b95cc8aa8f9f",
+    "tools" : "85d5f9bc0edf02045b8d8f2fa6167d1d2e2926adf5581dca87dea0777638a019"
   },
   "generation runs" : [
     {
@@ -42,7 +42,7 @@
       "mode" : "day_close",
       "outputTokens" : 240,
       "rejectReasons" : {
-        "overlaps_existing" : 1
+        "duplicate_activity" : 1
       },
       "status" : "completed",
       "steps" : 3,
