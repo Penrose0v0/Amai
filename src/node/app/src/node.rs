@@ -22,6 +22,9 @@ pub trait Node: Send + Sync + 'static {
     /// 外壳限时等待，到时就退出，所以中途被放弃也不能丢数据。
     fn stop(&self) -> BoxFuture<'static, ()>;
 
+    /// 来不及等 [`stop`](Self::stop) 做完就要结束时：请本机的 Hub 自己退出，不让它留在后台占着数据目录。
+    fn terminate_now(&self);
+
     /// 页面调用的入口。菜单里的操作（暂停、授权、显示配置文件）也走这里，与页面上的按钮是同一条路。
     fn api(&self) -> Api;
 

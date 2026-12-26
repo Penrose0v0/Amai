@@ -44,6 +44,9 @@ fn quit_on_signals(app: &AppHandle) -> io::Result<()> {
         quit(&app);
         let name = next().await;
         tracing::warn!(signal = name, "asked to quit again; not waiting any longer");
+        if let Some(parts) = app.try_state::<Parts>() {
+            parts.node.terminate_now();
+        }
         // 正常退出时还要做一些清理，没有响应的可能正是它们。
         let _ = kill_process(getpid(), Signal::KILL);
     });

@@ -98,8 +98,11 @@ pub(super) async fn signals(check: &mut Check) {
         }
         // 立即结束的没有正常的退出码。
         let is_right = ended.is_some_and(|status| status.success() != is_impatient);
-        let has_stopped = log.lock().unwrap().iter().any(|line| line == "node: stopped");
-        check.expect(what, started && stopping && is_right && has_stopped != is_impatient, (ended, took));
+        let has = |line: &str| log.lock().unwrap().iter().any(|logged| logged == line);
+        // 不等收尾的，至少要请 Hub 退出。
+        let is_wound_down =
+            has("node: stopped") != is_impatient && has("node: the hub was asked to quit") == is_impatient;
+        check.expect(what, started && stopping && is_right && is_wound_down, (ended, took));
     }
 }
 

@@ -31,6 +31,10 @@ impl Node for CoreNode {
         async move { node.stop().await }.boxed()
     }
 
+    fn terminate_now(&self) {
+        self.0.terminate_now();
+    }
+
     fn api(&self) -> Api {
         self.0.api()
     }

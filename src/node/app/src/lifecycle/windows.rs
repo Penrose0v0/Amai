@@ -11,6 +11,7 @@ use windows::Win32::System::Shutdown::{ShutdownBlockReasonCreate, ShutdownBlockR
 use windows::Win32::System::Threading::{OpenProcess, PROCESS_SYNCHRONIZE, WaitForSingleObject};
 use windows::core::HSTRING;
 
+use super::Lifecycle;
 use crate::app::{AFTER, IN_BACKGROUND, Parts};
 
 /// 注销时给核心的时间：系统等 5 秒就会结束没有答复的应用，留一点余量。
@@ -44,11 +45,12 @@ pub(super) fn open_after_exit() -> io::Result<()> {
 
 /// 等一个进程结束。已经结束的立即返回；等了很久还在的不再等。
 pub(crate) fn wait_for_exit(process: u32) {
-    const LIMIT: Duration = Duration::from_secs(20);
+    // 比它收尾的时限长一点。
+    let limit = Lifecycle::LIMIT + Duration::from_secs(5);
     // SAFETY: 句柄只在这里用，用完关闭。
     unsafe {
         let Ok(process) = OpenProcess(PROCESS_SYNCHRONIZE, false, process) else { return };
-        WaitForSingleObject(process, LIMIT.as_millis() as u32);
+        WaitForSingleObject(process, limit.as_millis() as u32);
         let _ = CloseHandle(process);
     }
 }
@@ -64,6 +66,7 @@ pub(crate) fn session_is_ending(app: &AppHandle, window: HWND) {
     });
     if finished.is_err() {
         tracing::warn!("the session ended before the node had stopped");
+        parts.node.terminate_now();
     }
     if is_explained {
         // SAFETY: 同上。

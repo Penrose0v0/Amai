@@ -26,14 +26,16 @@ pub(crate) use system::{session_is_ending, wait_for_exit};
 pub(crate) struct Lifecycle(OnceCell<()>);
 
 impl Lifecycle {
-    /// 正常退出时给核心的时间。系统注销时等应用的时间更短，由各平台自己缩短。
-    const LIMIT: Duration = Duration::from_secs(15);
+    /// 正常退出时给核心的时间。它先停下采集，再请 Hub 退出，等满 25 秒就强行结束 Hub：这里要更长，否则轮不到那一步。
+    /// 系统注销时等应用的时间更短，由各平台自己缩短。
+    pub const LIMIT: Duration = Duration::from_secs(30);
 
     /// 收尾。已经在收尾时等它结束。
     pub async fn finish(&self, node: &dyn Node) {
         let stop = async {
             if tokio::time::timeout(Self::LIMIT, node.stop()).await.is_err() {
                 tracing::error!("the node did not stop in time");
+                node.terminate_now();
             }
         };
         self.0.get_or_init(|| stop).await;
@@ -88,6 +90,8 @@ mod tests {
     use std::sync::Arc;
     use std::time::Duration;
 
+    use amai_node_core::hub::supervisor::Timing;
+
     use super::*;
     use crate::demo::fake::{Behavior, FakeNode, no_handles};
 
@@ -116,6 +120,12 @@ mod tests {
         lifecycle.finish(&node).await;
         assert_eq!(started.elapsed(), Lifecycle::LIMIT);
         assert!(lifecycle.is_finished());
-        assert_eq!(node.events(), ["stopping"]);
+        // 卡住的可能是前面的一步，那时还没有轮到请 Hub 退出。
+        assert_eq!(node.events(), ["stopping", "the hub was asked to quit"]);
+    }
+
+    #[test]
+    fn the_core_has_time_to_end_a_hub_that_does_not_quit() {
+        assert!(Lifecycle::LIMIT > Timing::default().grace);
     }
 }
