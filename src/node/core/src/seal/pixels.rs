@@ -8,7 +8,7 @@ use bytes::Bytes;
 use fast_image_resize::images::{Image, ImageRef};
 use fast_image_resize::{FilterType, PixelType, ResizeAlg, ResizeOptions, Resizer};
 use jpeg_encoder::{ColorType, Encoder, SamplingFactor};
-use sha2::{Digest, Sha256};
+use ring::digest::{Context, SHA256};
 use zune_jpeg::JpegDecoder;
 use zune_jpeg::zune_core::bytestream::ZCursor;
 use zune_jpeg::zune_core::colorspace::ColorSpace;
@@ -197,16 +197,16 @@ fn resized(image: &PixelImage, source: PixelRect, width: u32, height: u32) -> Op
 ///
 /// 同一个面的前后两张用它判断是不是同一幅画面。逐像素相等才算相同：宁可多存一张，不把不同的画面当成同一张。
 /// 只对已经涂黑的图像计算——没有脱敏的内容连摘要也不留下。
-pub(super) fn pixel_digest(image: &PixelImage) -> [u8; 32] {
-    let mut hasher = Sha256::new();
-    hasher.update(u64::from(image.width()).to_le_bytes());
-    hasher.update(u64::from(image.height()).to_le_bytes());
+pub(super) fn pixel_digest(image: &PixelImage) -> Vec<u8> {
+    let mut digest = Context::new(&SHA256);
+    digest.update(&u64::from(image.width()).to_le_bytes());
+    digest.update(&u64::from(image.height()).to_le_bytes());
     let mut row = vec![0; image.width() as usize * BYTES];
     for y in 0..image.height() {
         for (rgba, [b, g, r, _]) in row.as_chunks_mut::<BYTES>().0.iter_mut().zip(image.row(y).as_chunks::<BYTES>().0) {
             *rgba = [*r, *g, *b, 255];
         }
-        hasher.update(&row);
+        digest.update(&row);
     }
-    hasher.finalize().into()
+    digest.finish().as_ref().to_vec()
 }

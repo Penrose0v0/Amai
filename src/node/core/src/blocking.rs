@@ -1,57 +1,53 @@
 //! 带总时限的阻塞调用。
 
-use std::sync::mpsc::{SyncSender, sync_channel};
+use std::sync::Arc;
 use std::time::Duration;
 
-use tokio::sync::oneshot;
+use tokio::sync::Semaphore;
+use tokio::task::spawn_blocking;
 
-type Job = Box<dyn FnOnce() + Send>;
-
-/// 一条专用线程，依次执行会阻塞的系统调用（读控件树、读选区）。
+/// 依次执行会阻塞的系统调用（取窗口清单、读控件树、读选区）。
 ///
 /// 目标应用可以一直在回答、却每条都很慢，所以除了单条消息的超时还要有总时限：到时先返回 `None`，迟到的结果丢弃。
-/// 用专用线程而不是共享的阻塞线程池：多次读取不会并发打到同一个应用，一个卡住的应用也占不满线程池。
+/// 同一条通道里最多一个在执行：多次读取不会并发打到同一个应用，一个卡住的应用也最多占住一个线程。
 /// 排队等到时限的调用不再执行。
 pub struct BlockingLane {
-    jobs: SyncSender<Job>,
+    name: &'static str,
+    turn: Arc<Semaphore>,
 }
 
 impl BlockingLane {
-    /// 排队的上限。正常时队列里最多一两个；到了上限说明线程卡住了，新的调用直接当作超时。
-    const CAPACITY: usize = 16;
-
-    pub fn new(name: &str) -> Self {
-        let (jobs, queue) = sync_channel::<Job>(Self::CAPACITY);
-        std::thread::Builder::new()
-            .name(name.to_owned())
-            .spawn(move || {
-                for job in queue {
-                    job();
-                }
-            })
-            .expect("spawning a thread");
-        Self { jobs }
+    pub fn new(name: &'static str) -> Self {
+        Self { name, turn: Arc::new(Semaphore::new(1)) }
     }
 
+    /// 没有在时限内得到结果（或 `work` panic 了）时为 `None`。
     pub async fn call<T: Send + 'static>(
         &self,
         limit: Duration,
         work: impl FnOnce() -> T + Send + 'static,
     ) -> Option<T> {
-        let (reply, result) = oneshot::channel();
-        let job = Box::new(move || {
-            if !reply.is_closed() {
-                let _ = reply.send(work());
-            }
+        let turn = self.turn.clone();
+        let result = tokio::time::timeout(limit, async move {
+            let turn = turn.acquire_owned().await.ok()?;
+            spawn_blocking(move || {
+                // 跟着这段工作走：调用方不等了，也要等它真的结束才轮到下一个。
+                let _turn = turn;
+                work()
+            })
+            .await
+            .ok()
         });
-        self.jobs.try_send(job).ok()?;
-        tokio::time::timeout(limit, result).await.ok()?.ok()
+        let result = result.await.ok().flatten();
+        if result.is_none() {
+            tracing::debug!(lane = self.name, "a blocking call gave no result in time");
+        }
+        result
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use std::sync::Arc;
     use std::sync::atomic::{AtomicU32, Ordering};
 
     use super::*;
@@ -69,5 +65,23 @@ mod tests {
         release.send(()).unwrap();
         assert_eq!(lane.call(Duration::from_secs(5), || 7).await, Some(7));
         assert_eq!(ran.load(Ordering::SeqCst), 0);
+    }
+
+    #[tokio::test]
+    async fn a_panic_does_not_block_the_lane() {
+        let lane = BlockingLane::new("test");
+        assert_eq!(lane.call(Duration::from_secs(5), || panic!("in the middle of a call")).await, None::<u32>);
+        assert_eq!(lane.call(Duration::from_secs(5), || 7).await, Some(7));
+    }
+
+    /// 模拟的时钟下（测试、离线评测），正在执行的调用不会因为时钟自动前进而被判成超时。
+    #[tokio::test(start_paused = true)]
+    async fn a_call_in_progress_holds_a_paused_clock() {
+        let lane = BlockingLane::new("test");
+        let result = lane.call(Duration::from_millis(1), || {
+            std::thread::sleep(Duration::from_millis(30));
+            7
+        });
+        assert_eq!(result.await, Some(7));
     }
 }

@@ -6,8 +6,15 @@
 pub mod bridge;
 #[cfg(any(test, feature = "demo"))]
 pub mod demo;
+pub mod hot_key;
+#[cfg(target_os = "macos")]
+mod macos;
 pub mod node;
 pub mod strings;
+pub mod tray;
+pub mod update;
+#[cfg(windows)]
+mod win32;
 
 /// 配置、权限与随应用打包的页面。
 pub(crate) fn context<R: tauri::Runtime>() -> tauri::Context<R> {
