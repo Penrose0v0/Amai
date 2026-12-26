@@ -1,0 +1,180 @@
+//! 一次整屏截图的窗口级排除：**取清单 → 截图 → 再取清单 → 涂黑**。
+//!
+//! 后台采集与交互式读屏共用这一段，两边的判定与涂黑因此不会各走各的。用法固定为两步，中间由调用方截图：
+//!
+//! 1. [`WindowExclusionPass::begin`]：截图之前的窗口清单。读不到清单就无从确认屏幕上没有需要排除的窗口，不得截图。
+//! 2. [`WindowExclusionPass::redact`]：截图之后再取一次清单。截图要几十到上百毫秒，这期间才出现、或挪了位置的被排除窗口
+//!    不在第一次的清单里，所以两次的排除区域都涂黑。这一次读不到时必须丢弃截到的画面。
+
+use std::sync::Arc;
+
+use super::image::{DisplayMapping, blackout};
+use super::inventory::{WindowFilter, WindowInventory};
+use super::privacy::WindowPrivacyPolicy;
+use crate::image::PixelImage;
+use crate::platform::{ScreenCapture, WindowListSnapshot};
+
+pub struct WindowExclusionPass {
+    /// 截图之前的清单。
+    pub inventory: WindowInventory,
+    filter: WindowFilter,
+    privacy: Arc<WindowPrivacyPolicy>,
+    frontmost_pid: Option<u32>,
+    apps_removed_by_system: bool,
+}
+
+/// 一块显示器涂黑之后的画面，尺寸与截到的相同。
+#[derive(Clone, Debug)]
+pub struct RedactedDisplay {
+    pub display_id: u32,
+    pub image: PixelImage,
+    /// 窗口清单里没有这块显示器（且屏幕上没有要涂黑的窗口）时为 `None`。
+    pub mapping: Option<DisplayMapping>,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct RedactedScreens {
+    pub displays: Vec<RedactedDisplay>,
+    /// 因为无法确认已经涂黑而丢弃的画面数。
+    pub discarded: u32,
+}
+
+impl WindowExclusionPass {
+    /// `apps_removed_by_system` 见 [`crate::platform::ScreenSource::removes_excluded_apps`]。
+    pub fn begin(
+        before: &WindowListSnapshot,
+        frontmost_pid: Option<u32>,
+        filter: WindowFilter,
+        privacy: Arc<WindowPrivacyPolicy>,
+        apps_removed_by_system: bool,
+    ) -> Self {
+        let inventory = WindowInventory::build(before, frontmost_pid, &filter, &privacy, apps_removed_by_system);
+        Self { inventory, filter, privacy, frontmost_pid, apps_removed_by_system }
+    }
+
+    /// 涂不了的画面不在结果里，绝不退回未涂黑的原图。
+    pub fn redact(&self, captured: ScreenCapture, after: &WindowListSnapshot) -> RedactedScreens {
+        let after =
+            WindowInventory::build(after, self.frontmost_pid, &self.filter, &self.privacy, self.apps_removed_by_system);
+        let excluded = [self.inventory.excluded_regions.as_slice(), &after.excluded_regions].concat();
+        let mut result = RedactedScreens::default();
+        for frame in captured.frames {
+            let mut image = frame.image;
+            // 第一次清单里没有它（截图时才接上），或两次清单里它的范围不同（截图时换了排列或分辨率）：
+            // 画面对应哪一组坐标无从得知。
+            let display = self
+                .inventory
+                .display(frame.display_id)
+                .filter(|display| after.display(frame.display_id).is_none_or(|now| now.bounds == display.bounds));
+            let mapping = display.map(|display| DisplayMapping::new(*display, &image));
+            let redacted = match &mapping {
+                Some(mapping) => blackout(&mut image, &excluded, mapping).is_ok(),
+                None => excluded.is_empty(),
+            };
+            if redacted {
+                result.displays.push(RedactedDisplay { display_id: frame.display_id, image, mapping });
+            } else {
+                result.discarded += 1;
+            }
+        }
+        result
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::geometry::{DisplayGeometry, Rect};
+    use crate::perception::windows::PixelRect;
+    use crate::perception::windows::fixtures::{
+        BLACK, DESKTOP, MAIN, SECRET, VAULT, canvas, count, excluding, pixel, window,
+    };
+    use crate::platform::{CapturedFrame, RawWindow};
+
+    /// 主屏左上方的显示器：全局坐标为负。
+    const LEFT: DisplayGeometry = DisplayGeometry { display_id: 2, bounds: Rect::new(-1600.0, -200.0, 1600.0, 900.0) };
+
+    fn vault(x: f64, y: f64) -> RawWindow {
+        RawWindow { app_id: Some(VAULT.into()), ..window(9, Rect::new(x, y, 300.0, 200.0)) }
+    }
+
+    fn screen(displays: &[DisplayGeometry], windows: &[RawWindow]) -> WindowListSnapshot {
+        WindowListSnapshot { windows: windows.to_vec(), displays: displays.to_vec() }
+    }
+
+    fn begin(before: &WindowListSnapshot) -> WindowExclusionPass {
+        WindowExclusionPass::begin(before, None, WindowFilter::default(), Arc::new(excluding([VAULT])), false)
+    }
+
+    /// 与显示器同样大小的截图，`secrets` 是画着被排除窗口的位置（像素）。
+    fn frame(display: &DisplayGeometry, secrets: &[(u32, u32)]) -> CapturedFrame {
+        let fills: Vec<_> = secrets.iter().map(|(x, y)| (PixelRect::new(*x, *y, 300, 200), SECRET)).collect();
+        let (width, height) = (display.bounds.width as u32, display.bounds.height as u32);
+        CapturedFrame { display_id: display.display_id, image: canvas(width, height, &fills) }
+    }
+
+    fn capture(frames: Vec<CapturedFrame>) -> ScreenCapture {
+        ScreenCapture { frames, focus_display_id: None }
+    }
+
+    /// 截图发生在两次清单之间：画面上的窗口可能在前一处、后一处，或（拖动的残影、多块屏先后截取）两处都有。
+    #[test]
+    fn windows_that_appear_or_move_during_the_capture_are_blacked_out_in_both_places() {
+        let cases = [
+            (vec![vault(100.0, 100.0)], vec![vault(500.0, 400.0)]),
+            (vec![], vec![vault(100.0, 100.0), vault(500.0, 400.0)]),
+            (vec![vault(100.0, 100.0), vault(500.0, 400.0)], vec![]),
+        ];
+        for (before, after) in cases {
+            let pass = begin(&screen(&[MAIN], &before));
+            let captured = capture(vec![frame(&MAIN, &[(100, 100), (500, 400)])]);
+            let redacted = pass.redact(captured, &screen(&[MAIN], &after));
+            assert_eq!((redacted.displays.len(), redacted.discarded), (1, 0));
+            let image = &redacted.displays[0].image;
+            assert_eq!(count(image, SECRET), 0);
+            assert_eq!((pixel(image, 250, 200), pixel(image, 650, 500)), (BLACK, BLACK));
+            assert_eq!(pixel(image, 450, 350), DESKTOP);
+        }
+    }
+
+    #[test]
+    fn each_display_is_masked_with_its_own_coordinates() {
+        // 横跨两块屏的窗口：一半在主屏的左边缘，一半在左屏的右边缘。
+        let shared = [vault(-150.0, 300.0)];
+        let layout = [MAIN, LEFT];
+        let half = |display: &DisplayGeometry, x, y| {
+            let (width, height) = (display.bounds.width as u32, display.bounds.height as u32);
+            let image = canvas(width, height, &[(PixelRect::new(x, y, 150, 200), SECRET)]);
+            CapturedFrame { display_id: display.display_id, image }
+        };
+        let captured = capture(vec![half(&MAIN, 0, 300), half(&LEFT, 1450, 500)]);
+        let redacted = begin(&screen(&layout, &shared)).redact(captured, &screen(&layout, &shared));
+        assert_eq!(redacted.displays.len(), 2);
+        for display in &redacted.displays {
+            assert_eq!(count(&display.image, SECRET), 0);
+            // 朝屏幕内的三条边各多涂一个像素。
+            assert_eq!(count(&display.image, BLACK), 151 * 202);
+        }
+    }
+
+    #[test]
+    fn a_display_of_unknown_geometry_is_kept_only_when_nothing_has_to_be_masked() {
+        let resized = DisplayGeometry { bounds: Rect::new(0.0, 0.0, 1500.0, 1200.0), ..MAIN };
+        let unknown = [(vec![LEFT], vec![MAIN, LEFT]), (vec![MAIN], vec![resized])];
+        for (before, after) in unknown {
+            let clean = begin(&screen(&before, &[])).redact(capture(vec![frame(&MAIN, &[])]), &screen(&after, &[]));
+            assert_eq!((clean.displays.len(), clean.discarded), (1, 0));
+            assert!(clean.displays[0].mapping.is_none());
+
+            let present = [vault(100.0, 100.0), vault(-800.0, 100.0)];
+            let pass = begin(&screen(&before, &present));
+            let masked = pass.redact(capture(vec![frame(&MAIN, &[(100, 100)])]), &screen(&after, &present));
+            assert_eq!((masked.displays.len(), masked.discarded), (0, 1));
+        }
+        // 第二次清单里没有它（截图之后才断开）：第一次的坐标就是截图时的。
+        let pass = begin(&screen(&[MAIN, LEFT], &[vault(100.0, 100.0)]));
+        let kept = pass.redact(capture(vec![frame(&MAIN, &[(100, 100)])]), &screen(&[LEFT], &[]));
+        assert_eq!(count(&kept.displays[0].image, SECRET), 0);
+        assert!(kept.displays[0].mapping.is_some());
+    }
+}

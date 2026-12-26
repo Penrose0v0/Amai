@@ -167,6 +167,12 @@ pub enum ScreenCaptureError {
 }
 
 pub trait ScreenSource: Send + Sync {
+    /// `excluded_app_ids` 里的应用是否由系统在合成时去掉（macOS）：它们所有层上的窗口都不会出现在画面里。
+    /// 为 `false` 时，核心把这些应用的浮动窗口（不在普通层上的）也算进 `exclusions` 并涂黑。
+    fn removes_excluded_apps(&self) -> bool {
+        false
+    }
+
     /// 截取当前连接的所有显示器。部分失败时返回其余的画面；全部失败才报错。
     fn capture_displays(
         &self,
