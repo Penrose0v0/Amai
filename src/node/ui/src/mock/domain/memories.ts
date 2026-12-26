@@ -19,7 +19,8 @@ export function isUserProtected(row: MemoryRow): boolean {
 export function activeMemory(store: Store, id: string): MemoryRow {
   const row = store.memories.get(id)
   if (!row) throw new ConnectError('memory not found', Code.NotFound)
-  if (row.status === MemoryStatus.MERGED) throw new ConnectError('memory was merged into another one', Code.FailedPrecondition)
+  // 说明与 Hub 相同（src/hub/internal/store/memory.go）：同一个错误码下的几种情况，界面只能从它认出来。
+  if (row.mergedInto !== undefined) throw new ConnectError(`memory ${id} was merged into ${row.mergedInto}`, Code.InvalidArgument)
   return row
 }
 
@@ -29,7 +30,13 @@ export function resolveMemory(store: Store, id: string): MemoryRow | undefined {
   return row?.mergedInto === undefined ? row : resolveMemory(store, row.mergedInto)
 }
 
+function checkMemory(text: string, section: string | undefined): void {
+  if (text.trim() === '') throw new ConnectError('memory text is empty', Code.InvalidArgument)
+  if (section === '') throw new ConnectError('section is an empty string; pass nil for no section', Code.InvalidArgument)
+}
+
 export function createMemory(store: Store, input: MemoryInput, origin: string, now: number): { row: MemoryRow; existed: boolean } {
+  checkMemory(input.text, input.section)
   const existing = [...store.memories.values()].find((row) => row.category === input.category && row.status === MemoryStatus.ACTIVE && row.text === input.text)
   if (existing) return { row: existing, existed: true }
   const row: MemoryRow = {
@@ -69,14 +76,13 @@ export interface MemoryChange {
 export function updateMemory(store: Store, id: string, change: MemoryChange, author: string, now: number): boolean {
   const row = activeMemory(store, id)
   const text = change.text ?? row.text
-  if (text.trim() === '') throw new ConnectError('memory text is empty', Code.InvalidArgument)
   const section = 'section' in change ? change.section : row.section
+  checkMemory(text, section)
   const attributes = change.attributes ?? row.attributes
   const sameAttributes = JSON.stringify(Object.entries(attributes).sort()) === JSON.stringify(Object.entries(row.attributes).sort())
   if (text === row.text && section === row.section && sameAttributes) return false
-  if ([...store.memories.values()].some((other) => other !== row && other.category === row.category && other.status === MemoryStatus.ACTIVE && other.text === text)) {
-    throw new ConnectError('another memory in this category has exactly this text', Code.AlreadyExists)
-  }
+  const duplicate = [...store.memories.values()].find((other) => other !== row && other.category === row.category && other.status === MemoryStatus.ACTIVE && other.text === text)
+  if (duplicate) throw new ConnectError(`memory ${duplicate.id} in the same category already has exactly this text; merge the two instead`, Code.InvalidArgument)
   addRevision(store, row, author, now)
   if (section !== row.section) row.position = nextPosition(store, row.category, section)
   Object.assign(row, { text, section, attributes, updatedAt: now })
