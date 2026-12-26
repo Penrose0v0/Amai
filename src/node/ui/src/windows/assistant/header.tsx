@@ -22,6 +22,9 @@ interface HeaderProps {
 /** 面板的上沿：拖动窗口的地方，也说明助手此刻看着什么、用的是哪个模型。 */
 export function Header({ panel, context, model, history, onNew, onPinnedChange }: HeaderProps) {
   const pinned = panel?.pinned ?? false
+  const focus = panel?.focus
+  // 应用被排除时唤出面板就说明没有读取屏幕，不等用户问过之后才说。
+  const isBlocked = !focus?.appName && Boolean(context?.blockedReason)
   return (
     <header data-tauri-drag-region="deep" className="flex flex-col gap-2 px-4 pt-3.5 pb-2">
       <div className="flex items-center gap-1.5">
@@ -40,13 +43,18 @@ export function Header({ panel, context, model, history, onNew, onPinnedChange }
           <HeaderButton icon={X} label={t('关闭 (esc)')} onClick={closePanel} />
         </div>
       </div>
-      <div className="flex min-h-4 items-center gap-3 text-sub">
-        <Watching focus={panel?.focus} context={context} />
+      {/* 正在看的窗口可以截短；没有读取屏幕的说明不能，放不下时模型换到下一行。 */}
+      <div className={cn('flex min-h-4 items-center gap-x-3 gap-y-1 text-sub', isBlocked && 'flex-wrap justify-between')}>
+        {focus?.appName ? <Watching focus={focus} /> : null}
+        {isBlocked ? <NotRead /> : null}
         {model ? (
           <Tooltip content={model.explanation}>
             <button
               type="button"
-              className="ml-auto flex max-w-[55%] min-w-0 shrink-0 items-center gap-1 rounded-control text-caption text-muted-foreground hover:text-foreground"
+              className={cn(
+                'flex min-w-0 shrink-0 items-center gap-1 rounded-control text-caption text-muted-foreground hover:text-foreground',
+                isBlocked ? 'max-w-full' : 'ml-auto max-w-[55%]',
+              )}
               onClick={openAssistantSettings}
             >
               {model.elsewhere ? <Cloud className="icon-12" aria-hidden /> : <Monitor className="icon-12" aria-hidden />}
@@ -79,22 +87,21 @@ function HeaderButton({ icon: Icon, label, hint, pressed, className, onClick }: 
   )
 }
 
-/** 助手看得到什么。应用被排除时唤出面板就说明没有读取屏幕，不等用户问过之后才说。 */
-function Watching({ focus, context }: { focus: PanelFocus | undefined; context: TurnContextSummary | undefined }) {
-  if (focus?.appName) {
-    const text = watchingText(focus)
-    return (
-      <p className="flex min-w-0 items-center gap-1.5 text-muted-foreground" title={text}>
-        <Eye className="icon-12" aria-hidden />
-        <span className="truncate">{text}</span>
-      </p>
-    )
-  }
-  if (!context?.blockedReason) return null
+function Watching({ focus }: { focus: PanelFocus }) {
+  const text = watchingText(focus)
   return (
-    <p role="status" className="flex min-w-0 items-center gap-1.5 text-warning" title={t('当前应用在隐私排除范围内，未读取屏幕')}>
-      <EyeOff className="icon-12" aria-hidden />
-      <span className="truncate">{t('当前应用在隐私排除范围内，未读取屏幕')}</span>
+    <p className="flex min-w-0 items-center gap-1.5 text-muted-foreground" title={text}>
+      <Eye className="icon-12" aria-hidden />
+      <span className="truncate">{text}</span>
+    </p>
+  )
+}
+
+function NotRead() {
+  return (
+    <p role="status" className="flex items-start gap-1.5 text-warning">
+      <EyeOff className="relative top-0.5 icon-12" aria-hidden />
+      {t('当前应用在隐私排除范围内，未读取屏幕')}
     </p>
   )
 }

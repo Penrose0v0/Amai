@@ -48,7 +48,7 @@ export function Welcome({ focus, onAsk }: { focus: PanelFocus | undefined; onAsk
       <div className="my-auto flex w-full max-w-[400px] flex-col items-center">
         <Sparkles className="icon-26 text-link [@media(max-height:470px)]:hidden" strokeWidth={1.4} aria-hidden />
         <p className="mt-4 text-title3 font-medium [@media(max-height:470px)]:mt-0">{t('有什么想问的？')}</p>
-        <p className="mt-1 text-center text-callout text-muted-foreground">{t('选一个开始，或直接打字提问。')}</p>
+        <p className="mt-1 text-center text-callout text-balance text-muted-foreground">{t('选一个开始，或直接打字提问。')}</p>
         <ul className="mt-5 flex w-full flex-col gap-2 [@media(max-height:470px)]:mt-3 [@media(max-height:470px)]:gap-1.5">
           {(focus?.hasSelection ? forSelection() : forScreen()).map(({ icon: Icon, label, prompt, usesMemory = true }) => (
             <li key={prompt}>
@@ -73,7 +73,7 @@ export function Welcome({ focus, onAsk }: { focus: PanelFocus | undefined; onAsk
 function SelectionUnreadable() {
   const grant = useMutation({ mutationFn: () => call(NodeService.method.requestPermission, { kind: PermissionKind.ACCESSIBILITY }) })
   return (
-    <p className="mt-3 text-center text-callout text-muted-foreground">
+    <p className="mt-3 text-center text-callout text-balance text-muted-foreground">
       {t('没有辅助功能权限，读不到选中的文字。')}
       <Button variant="link" size="inline" className="ml-1.5 text-callout" disabled={grant.isPending} onClick={() => grant.mutate()}>
         {t('授权…')}
@@ -85,9 +85,9 @@ function SelectionUnreadable() {
 /** 对话已经开始之后，选中了别的文字再唤出面板：不用新开一段对话，也不用打字。 */
 export function SelectionActions({ disabled, onAsk }: { disabled: boolean; onAsk: Ask }) {
   return (
-    <div role="group" aria-label={t('处理选中的文字')} className="flex flex-wrap gap-1.5 px-4 pt-1 pb-1.5">
+    <div role="group" aria-label={t('处理选中的文字')} className="flex flex-wrap gap-1.5 px-4 pt-1 pb-1.5 max-[420px]:gap-1">
       {forSelection().map(({ icon: Icon, label, short, prompt, usesMemory = true }) => (
-        <Button key={prompt} className="rounded-full px-2.5 windows:rounded-control" title={label} disabled={disabled} onClick={() => onAsk(prompt, usesMemory)}>
+        <Button key={prompt} className="rounded-full px-2.5 windows:rounded-control max-[420px]:px-2" title={label} disabled={disabled} onClick={() => onAsk(prompt, usesMemory)}>
           <Icon className="icon-12 text-muted-foreground" aria-hidden />
           {short}
         </Button>

@@ -5,20 +5,26 @@ import type { AssistantMemorySource } from '@/gen/amai/v1/assistant_pb'
 import { call } from '@/lib/rpc'
 import { useWatch } from '@/lib/streams'
 
-/**
- * `onSummoned` 在每次唤出时调用一次，先于新的状态画出来：换成新的对话要赶在为它做准备之前。
- * `isFirst` 是这个页面第一次被唤出——页面可能刚被外壳重新加载，之前的对话要接回来。
- */
-export function usePanel(onSummoned: (panel: PanelState, isFirst: boolean) => void) {
+/** 唤出时这个页面的情况：一直都在、刚刚加载好，或者在这一次唤出期间重新加载过（网页的进程崩溃时外壳会这样做）。 */
+export type PageArrival = 'running' | 'loaded' | 'reloaded'
+
+/** 页面处理过的最近一次唤出，靠它认出重新加载。只是一个序号；页面被外壳丢掉时随之消失。 */
+const HANDLED = 'amai.assistant.summoned'
+
+/** `onSummoned` 在每次唤出时调用一次，先于新的状态画出来：换成新的对话要赶在为它做准备之前。 */
+export function usePanel(onSummoned: (panel: PanelState, page: PageArrival) => void) {
   const [panel, setPanel] = useState<PanelState>()
-  const seen = useRef<bigint>(undefined)
+  const handled = useRef<string>(undefined)
 
   useWatch(AssistantService.method.watchPanel, {}, ({ state }) => {
     if (!state) return
-    if (state.visible && state.shownCount !== seen.current) {
-      const isFirst = seen.current === undefined
-      seen.current = state.shownCount
-      onSummoned(state, isFirst)
+    const summon = String(state.shownCount)
+    if (state.visible && summon !== handled.current) {
+      const isRunning = handled.current !== undefined
+      const isReloaded = sessionStorage.getItem(HANDLED) === summon
+      handled.current = summon
+      sessionStorage.setItem(HANDLED, summon)
+      onSummoned(state, isRunning ? 'running' : isReloaded ? 'reloaded' : 'loaded')
     }
     setPanel(state)
   })

@@ -20,7 +20,7 @@ export function Unavailable({ availability }: { availability: Unusable }) {
       <div role="status" className="my-auto flex w-full max-w-[340px] flex-col items-center">
         {connecting ? <Spinner className="icon-22" /> : <Icon className="icon-26 text-muted-foreground" strokeWidth={1.4} aria-hidden />}
         {connecting ? null : <p className="mt-3.5 text-title3 font-medium">{availability.state === 'setup' ? availability.title : t('助手暂时不能用')}</p>}
-        <p className="mt-1.5 text-callout text-muted-foreground">{availability.reason}</p>
+        <p className="mt-1.5 text-callout text-balance text-muted-foreground">{availability.reason}</p>
         <div className="mt-4 flex flex-wrap justify-center gap-2 empty:hidden">
           <Remedies availability={availability} size="medium" />
         </div>
