@@ -86,8 +86,8 @@ export function ImageIssueMessage({ issue }: { issue: ImageIssue }) {
   )
 }
 
-/** 详情里的大图：点开放大。 */
-export function Screenshot({ id, maxHeight, alt }: { id: string; maxHeight: number; alt: string }) {
+/** 详情里的大图：点开放大。排成一格一格的小图时，放大用更高的一档（`enlargedHeight`）才看得清文字。 */
+export function Screenshot({ id, maxHeight, enlargedHeight = maxHeight, alt }: { id: string; maxHeight: number; enlargedHeight?: number; alt: string }) {
   const [state, setState] = useState<{ id: string; status: 'loading' | 'loaded' | 'failed' }>({ id, status: 'loading' })
   const [enlarged, setEnlarged] = useState(false)
   const status = state.id === id ? state.status : 'loading'
@@ -120,7 +120,7 @@ export function Screenshot({ id, maxHeight, alt }: { id: string; maxHeight: numb
             </DialogClose>
           }
         >
-          <ObservationImage id={id} maxHeight={maxHeight} alt={alt} className="size-full object-contain" fallback={(issue) => <ImageIssueMessage issue={issue} />} />
+          <ObservationImage id={id} maxHeight={enlargedHeight} alt={alt} className="size-full object-contain" fallback={(issue) => <ImageIssueMessage issue={issue} />} />
         </DialogContent>
       </Dialog>
     </>
