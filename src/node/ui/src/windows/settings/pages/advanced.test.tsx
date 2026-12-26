@@ -3,6 +3,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, test } from 'vitest'
 import { NodeService } from '@/gen/amai/node/v1/node_pb'
 import { renderWithMock } from '@/test/render'
+import { restoreProgress, saveProgress } from '@/windows/onboarding/progress'
 import { section } from '../shared/testing'
 import AdvancedPage from './advanced'
 
@@ -86,10 +87,12 @@ describe('data left behind by an upgrade', () => {
   })
 })
 
-test('relaunches, and shows the introduction again', async () => {
+test('relaunches, and shows the introduction again from its first step', async () => {
   const { user, world } = await renderWithMock(<AdvancedPage />)
+  saveProgress({ step: 'done', memoryModel: 'applied' })
   await user.click(screen.getByRole('button', { name: '重新启动' }))
   await waitFor(() => expect(world.opened).toEqual(['relaunch']))
   await user.click(screen.getByRole('button', { name: '重新显示' }))
   await waitFor(() => expect(world.node.value.onboardingRequired).toBe(true))
+  expect(restoreProgress().step).toBe('welcome')
 })
