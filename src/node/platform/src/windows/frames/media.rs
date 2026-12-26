@@ -239,10 +239,10 @@ pub(super) struct Encoder {
 }
 
 impl Encoder {
-    /// 核心的质量以 macOS 的编码器为准（0–1）；乘上它，这里的编码器（0–100）给出的画面误差与那边相当。
+    /// 核心的质量以 macOS 的编码器为准（0–1）；乘上它，这里的编码器（0–100）取回来的画面与那边一样读得清。
     const QUALITY_SCALE: f64 = 90.0;
-    /// 0 最快、100 最省空间。取中间时体积比最快小三分之一；再往上慢好几倍，体积几乎不变。
-    const EFFORT: u32 = 50;
+    /// 0 最快、100 最省空间。最快的比中间档大一成，一样读得清，画面整屏都在变时的计算量只有一半。
+    const EFFORT: u32 = 0;
     const THREADS: u32 = 2;
 
     pub fn open(width: u32, height: u32, settings: &SegmentSettings) -> Result<Self, FrameCodecError> {
@@ -269,7 +269,8 @@ impl Encoder {
             set(CODECAPI_AVEncMPVGOPSize, settings.key_frame_interval.into())?;
             // 有 B 帧时编码的次序与画面的次序不同，取一帧就要多解后面的。
             set(CODECAPI_AVEncMPVDefaultBPictureCount, 0u32.into())?;
-            // 不支持的只影响体积与速度。
+            // 不支持的只影响体积、速度与内存。低延迟时编码器不在里面攒画面，少占四十多 MB。
+            let _ = set(CODECAPI_AVLowLatencyMode, true.into());
             let _ = set(CODECAPI_AVEncCommonQualityVsSpeed, Self::EFFORT.into());
             let _ = set(CODECAPI_AVEncNumWorkerThreads, Self::THREADS.into());
 
