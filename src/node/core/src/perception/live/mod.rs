@@ -40,7 +40,7 @@ use crate::capture::AxSnapshot;
 use crate::clock::Clock;
 use crate::image::PixelImage;
 use crate::platform::{
-    AccessibilityReader, AxReadLimits, AxTarget, EncodeError, FrontmostApp, PermissionSource, Platform, ScreenSource,
+    AccessibilityReader, AxReadLimits, AxTarget, EncodeError, PermissionSource, Platform, ScreenSource,
     SecureInputDetector, SelectionSource, TextRecognizer, WindowListSource,
 };
 use crate::rules;
@@ -198,7 +198,8 @@ pub struct LiveContext {
     state: Arc<Mutex<State>>,
     /// 要目标应用回应的读取：焦点、控件树。
     target_reads: Arc<BlockingLane>,
-    /// 判定用的读取：窗口清单、无痕窗口的核对、密码输入。与上面的分开：目标应用卡住时，它们不跟着排队、不会因此被当作判断不了。
+    /// 判定用的读取：窗口清单、无痕窗口的核对、密码输入。与上面的分开：目标应用卡住时，它们不跟着排队，
+    /// 不会因此被当作判断不了。
     checks: Arc<BlockingLane>,
     /// 同时来的几次读取依次进行，后一次用得上前一次的结果：面板打开时的准备与用户提问常常紧挨着。
     text_reads: tokio::sync::Mutex<()>,
@@ -287,7 +288,8 @@ impl LiveContext {
 
     /// 换排除规则。内存里的画面与文字是按旧规则留下的，一并丢弃；正在进行的读取作废。
     ///
-    /// 先给后台采集换（[`super::capturer::ScreenCapturer::apply`]），再换这里的：反过来的话，它按旧规则截的画面可能在清空之后才交过来。
+    /// 先给后台采集换（[`super::capturer::ScreenCapturer::apply`]），再换这里的：反过来的话，它按旧规则截的画面
+    /// 可能在清空之后才交过来。
     pub fn set_rules(&self, rules: ExclusionRules) {
         let mut state = self.state();
         state.rules = Arc::new(rules);

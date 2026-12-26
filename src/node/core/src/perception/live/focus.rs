@@ -46,7 +46,8 @@ impl LiveContext {
         self.read_focus(false).await
     }
 
-    /// 面板打开**之前**调用一次：控件树给不出选区时，允许经目标应用自己的"复制"读取（平台确认有选区才做，之后还原剪贴板）。
+    /// 面板打开**之前**调用一次：控件树给不出选区时，允许经目标应用自己的"复制"读取（平台确认有选区才做，
+    /// 之后还原剪贴板）。
     pub async fn focus_for_opening(&self) -> FocusSnapshot {
         self.read_focus(true).await
     }
