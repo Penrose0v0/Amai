@@ -137,7 +137,7 @@ host-client-architecture.md §8.7、§8.8）。在此之前，从仓库打包的
   不重新接管，`verify` 全部通过（感知次数 156071 → 156075，完整性问题 0，钥匙串条目不变，`amai-mcp` 返回 6 个工具）。
 - 日常实例的升级（2026-12-25，`a95c55b` → v0.4.0 `d32c194`）：`upgrade` 约 2.5 分钟，`launch` 59 秒后就绪（含迁移 `0006`，384.7 万个内容块），
   `verify` 全部通过。结果见[验收记录 §8](audits/2026-12-24-closeout-acceptance.md)。
-- **有新迁移时的回滚**（没有在日常实例上执行过；2026-12-26 在合成库上演练，[E27](../eval/experiments/E27-upgrade-rollback/README.md)）：
+- **有新迁移时的回滚**（没有在日常实例上执行过；2026-12-26 在合成库与日常数据库的副本上演练，[E27](../eval/experiments/E27-upgrade-rollback/README.md)、[E28](../eval/experiments/E28-daily-copy-rehearsal/README.md)）：
   旧的 Hub 拒绝打开带未知迁移的库，只换回旧包不够。不要只把备份里的 `support/store` 复制回来：升级之后用户删除的数据会重新出现。
   1. 退出 App，`switch-daily.sh upgrade-rollback --no-launch` 换回旧包（不加 `--no-launch` 会立即启动，旧的 Hub 打不开库）；
   2. 把 `Amai/store` 整个另存一份；
@@ -146,6 +146,7 @@ host-client-architecture.md §8.7、§8.8）。在此之前，从仓库打包的
   5. 启动，`switch-daily.sh verify`。
 
   数据库本身坏了、不能撤回时，才用备份里的 `support/store` 换回，并且 `tombstones.journal` 仍用第 4 步处理过的那一份；升级之后记录的内容只在另存的库里。
+  这条路上，升级之后**单独**删掉的记忆与活动会重新出现（删除日志只记按时间段的删除），要重新删一遍；第一次启动要重放删除，日常规模约半分钟。
   `upgrade-preflight` 不检查有没有新迁移，升级前要自己确认。
 - 合成数据上的演练（2026-12-21）：`c486d87` 的 `amai-host` 接管冻结的 v0.3 库（助手设为本机模型、`host.toml` 里有推理服务的配置）→
   新的 `amai-hub` 打开它（推理服务的配置记一条"已忽略"、记忆模型保持 Claude Code、助手读作未配置、向量未配置、完整性检查通过）→
