@@ -85,11 +85,7 @@ function CaptureRows({ status: { recording, permissions }, metrics }: { status: 
       </FormRow>
       <FormRow label={t('失败')}>{formatNumber(metrics.failures)}</FormRow>
       {lastCapture ? <FormRow label={t('上次截图')}>{formatTimeSeconds(lastCapture)}</FormRow> : null}
-      {metrics.lastError ? (
-        <FormRow label={t('上次错误')}>
-          <span className="break-all">{metrics.lastError}</span>
-        </FormRow>
-      ) : null}
+      {metrics.lastError ? <FormRow label={t('上次错误')}>{metrics.lastError}</FormRow> : null}
       <FormRow label={t('应用切换')}>{formatNumber(metrics.focusChanges)}</FormRow>
       <FormRow label={t('原始数据缓冲')}>{formatBytes(metrics.spoolBytes)}</FormRow>
       {metrics.pendingRecognitions > 0 ? <FormRow label={t('等待识别文字')}>{t('{0} 条', formatNumber(metrics.pendingRecognitions))}</FormRow> : null}
@@ -148,9 +144,7 @@ function HubSection({ status: { hub, outbox } }: { status: NodeStatus }) {
           <InlineError error={retry.error} />
         </FormContent>
       ) : null}
-      <FormRow label={t('位置')}>
-        <span className="break-all">{hub.remote ? `${hub.name} · ${hub.address}` : t('这台 Mac')}</span>
-      </FormRow>
+      <FormRow label={t('位置')}>{hub.remote ? `${hub.name} · ${hub.address}` : t('这台 Mac')}</FormRow>
       {hub.hubVersion ? <FormRow label={t('版本')}>{hub.hubVersion}</FormRow> : null}
       <FormRow label={t('等待保存的记录')} description={oldest ? t('最早的一条：{0}', formatDateTime(oldest)) : undefined}>
         {pending > 0n ? `${t('{0} 条', formatNumber(pending))} · ${formatBytes(outbox?.pendingBytes ?? 0n)}` : t('没有')}
@@ -191,9 +185,7 @@ function GenerationSection() {
   if (!settings.data) return settings.error ? <Unreadable title={t('记忆生成')} error={settings.error} onRetry={() => void settings.refetch()} /> : null
   return (
     <FormSection title={t('记忆生成')}>
-      <FormRow label={t('记忆模型')}>
-        <span className="break-all">{model ? modelLabel(model) : t('未选择')}</span>
-      </FormRow>
+      <FormRow label={t('记忆模型')}>{model ? modelLabel(model) : t('未选择')}</FormRow>
       {data?.memoryGeneration ? <GenerationRows generation={data.memoryGeneration} /> : null}
       {usesChatGPT && account ? <FormRow label="ChatGPT">{accountState(account)}</FormRow> : null}
     </FormSection>

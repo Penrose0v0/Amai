@@ -52,7 +52,7 @@ interface FormRowProps {
   label: ReactNode
   /** 名称下面的一句说明。 */
   description?: ReactNode
-  /** 控件，或只读的取值。是可以操作的控件时写成函数，把给出的属性传给它，名称与说明才会关联到控件上。 */
+  /** 控件，或只读的取值（太长时换行）。是可以操作的控件时写成函数，把给出的属性传给它，名称与说明才会关联到控件上。 */
   children?: ReactNode | ((control: ControlProps) => ReactNode)
   /** 控件很宽（输入框、滑块）时放到名称下面。 */
   stacked?: boolean
@@ -65,7 +65,7 @@ export function FormRow({ label, description, children, stacked = false, classNa
   const interactive = typeof children === 'function'
   const Name = interactive ? 'label' : 'span'
   return (
-    <div className={cn('flex min-h-[38px] px-3 py-2', stacked ? 'flex-col gap-2' : 'items-center justify-between gap-4', className)}>
+    <div className={cn('flex min-h-[38px] px-3 py-2 [overflow-wrap:anywhere]', stacked ? 'flex-col gap-2' : 'items-center justify-between gap-4', className)}>
       <div className="min-w-0">
         <Name className="block text-body" {...(interactive ? { htmlFor: id } : {})}>
           {label}
@@ -77,7 +77,15 @@ export function FormRow({ label, description, children, stacked = false, classNa
         ) : null}
       </div>
       {children === undefined ? null : (
-        <div className={cn('flex min-w-0 items-center gap-2', stacked ? 'w-full' : 'shrink-0 justify-end text-right', !interactive && 'text-muted-foreground select-text')}>
+        <div
+          className={cn(
+            'flex min-w-0 items-center gap-2',
+            stacked ? 'w-full' : 'shrink-0 justify-end text-right',
+            !interactive && 'text-muted-foreground select-text',
+            // 路径、地址、模型名可以很长：名称至少留下三成的宽度。
+            !interactive && !stacked && 'max-w-[70%]',
+          )}
+        >
           {interactive ? children({ id, ...(describedBy ? { 'aria-describedby': describedBy } : {}) }) : children}
         </div>
       )}
