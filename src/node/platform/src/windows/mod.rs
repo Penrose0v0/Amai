@@ -9,6 +9,7 @@ mod d3d;
 pub mod device;
 mod engine;
 mod focus;
+pub mod frames;
 mod frontmost;
 pub mod images;
 mod input;
