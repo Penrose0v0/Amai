@@ -118,12 +118,12 @@ export function onDesktop(program, args = [], { wait = false } = {}) {
   }
   const task = `amai-verify-${randomUUID()}`
   const argument = args.length ? ` -Argument '${args.join(' ')}'` : ''
-  // 267009 是正在运行，267011 是还没有开始。
+  // 不写优先级时，计划任务启动的程序比用户打开的低一级。267009 是正在运行，267011 是还没有开始。
   const result = powershell(`
     $action = New-ScheduledTaskAction -Execute '${program}'${argument}
     $user = [Security.Principal.WindowsIdentity]::GetCurrent().Name
     $who = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited
-    $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit 0
+    $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit 0 -Priority 5
     Register-ScheduledTask -TaskName '${task}' -Action $action -Principal $who -Settings $settings | Out-Null
     try {
       Start-ScheduledTask -TaskName '${task}'

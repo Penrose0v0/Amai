@@ -15,7 +15,7 @@ import { existsSync, readdirSync, rmSync, statSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 
-import { Installation, powershell } from './installation.mjs'
+import { Installation, onDesktop, powershell } from './installation.mjs'
 import { InstanceClient } from './instance-client.mjs'
 import { sleep, step, until } from './report.mjs'
 
@@ -88,7 +88,7 @@ async function measure() {
 
 /** 请它退出：没有人检查时它不回答，用系统的办法。 */
 async function quit() {
-  if (windows) execFileSync(join(installed.programs, 'Amai.exe'), ['--quit'])
+  if (windows) onDesktop(join(installed.programs, 'Amai.exe'), ['--quit'], { wait: true })
   else for (const pid of installed.running('Amai')) process.kill(pid, 'SIGTERM')
   if (!(await until(() => installed.running().length === 0, 40_000))) throw new Error('the app does not quit')
 }

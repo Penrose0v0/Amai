@@ -14,6 +14,7 @@
 //
 //   --data <目录>          先放进一份已有的数据（数据目录的副本，只用合成的），检查它被原地接手
 //   --preferences <plist>  只在 macOS 上：同一份数据的偏好（`defaults export` 的结果）。"正在记录"会改成暂停
+//   --beside <应用>        另一个测试实例从头到尾都在旁边运行，检查两个互不影响
 //   --keep                 结束后留下实例的数据
 //
 import { execFileSync } from 'node:child_process'
@@ -28,10 +29,10 @@ import { check, fail, finish, ok, same, sleep, step, until } from './report.mjs'
 
 const { positionals, values: options } = parseArgs({
   allowPositionals: true,
-  options: { data: { type: 'string' }, preferences: { type: 'string' }, keep: { type: 'boolean' } },
+  options: { data: { type: 'string' }, preferences: { type: 'string' }, beside: { type: 'string' }, keep: { type: 'boolean' } },
 })
 if (positionals.length !== 1) {
-  console.error('usage: verify-instance.mjs <app> [--data <directory>] [--preferences <plist>] [--keep]')
+  console.error('usage: verify-instance.mjs <app> [--data <directory>] [--preferences <plist>] [--beside <app>] [--keep]')
   process.exit(2)
 }
 
@@ -42,28 +43,57 @@ const { NoteService } = await contract('amai/v1/note_pb')
 const { PrivacyService } = await contract('amai/v1/privacy_pb')
 const { PrivacyLevel } = await contract('amai/v1/common_pb')
 
-const installed = new Installation(resolve(positionals[0]))
-if (!installed.isTest) {
-  console.error(`✗ ${positionals[0]} is not a test instance; package one with AMAI_VARIANT=test-<name>`)
-  process.exit(2)
-}
-if (existsSync(installed.data)) {
-  console.error(`✗ ${installed.data} already exists; remove what an earlier check left behind first`)
-  process.exit(2)
-}
+const installed = testInstance(positionals[0])
+const other = options.beside && testInstance(options.beside)
+const general = { scope: { case: 'category', value: 'general' } }
 
 let app
+let beside
 try {
+  const running = other && await startBeside()
   await verify()
+  if (other) await isUntouched(running)
 } catch (error) {
   fail(error.message)
   await app?.quit().catch(() => {})
 } finally {
-  await until(() => installed.running().length === 0)
+  await beside?.quit().catch(() => {})
+  await until(() => installed.running().length === 0 && !other?.running().length)
   if (options.keep) console.log(`  the data was kept: ${installed.data}`)
   else installed.erase()
+  other?.erase()
 }
 finish(`${installed.name} ${installed.version} works`)
+
+function testInstance(path) {
+  const found = new Installation(resolve(path))
+  if (!found.isTest) {
+    console.error(`✗ ${path} is not a test instance; package one with AMAI_VARIANT=test-<name>`)
+    process.exit(2)
+  }
+  if (existsSync(found.data)) {
+    console.error(`✗ ${found.data} already exists; remove what an earlier check left behind first`)
+    process.exit(2)
+  }
+  return found
+}
+
+async function startBeside() {
+  step(`starting ${other.name}, which stays open all the time`)
+  other.forgetPreferences()
+  beside = new InstanceClient(other.data)
+  other.launch('--background')
+  await beside.setUpPaused()
+  ok('it runs with a Hub of its own')
+  return other.running()
+}
+
+async function isUntouched(running) {
+  step(other.name)
+  same('it runs on as before', other.running(), running)
+  await beside.connected()
+  same('nothing written in the first instance is in this one', (await beside.client(NoteService).listNotes({ scope: general })).notes, [])
+}
 
 async function verify() {
   step(`first start of ${installed.name} ${installed.version}`)
@@ -118,10 +148,9 @@ async function verify() {
 
   step('its Hub, through the app')
   const notes = () => app.client(NoteService)
-  const scope = { scope: { case: 'category', value: 'general' } }
   const body = 'A note written by verify-instance.mjs.'
-  await notes().createNote({ scope, body, privacyLevel: PrivacyLevel.L0 })
-  const isKept = async () => (await notes().listNotes({ scope })).notes.some((note) => note.body === body)
+  await notes().createNote({ scope: general, body, privacyLevel: PrivacyLevel.L0 })
+  const isKept = async () => (await notes().listNotes({ scope: general })).notes.some((note) => note.body === body)
   check(await isKept(), 'a note was written and read back')
 
   step('exporting to a folder')
@@ -129,9 +158,9 @@ async function verify() {
   const exports = () => app.client(ExportService)
   const { folder } = await exports().chooseFolder({})
   const exported = await exports().exportMarkdown({ folderId: folder.id })
-  const general = join(app.folder, 'general.md')
-  check(exported.written > 0 && readFileSync(general, 'utf8').includes(body), `${exported.written} files were written, with the note`, JSON.stringify(exported))
-  appendFileSync(general, 'Changed by hand.\n')
+  const file = join(app.folder, 'general.md')
+  check(exported.written > 0 && readFileSync(file, 'utf8').includes(body), `${exported.written} files were written, with the note`, JSON.stringify(exported))
+  appendFileSync(file, 'Changed by hand.\n')
   const again = await exports().exportMarkdown({ folderId: folder.id })
   same('exporting again leaves alone what was changed by hand', [again.written, again.conflicts.map(({ path }) => path)], [0, ['general.md']])
 
