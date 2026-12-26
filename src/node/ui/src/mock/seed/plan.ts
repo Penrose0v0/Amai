@@ -139,6 +139,9 @@ export function seedShots(clock: SeedClock, large: boolean): SeedShot[] {
   add(clock.tail(0.7), s.rawTerminal, undefined, { id: 'preview-no-image-3', image: 'none' })
   add(clock.tail(1), s.rawNotes)
 
+  // 与批量标注同时进行的另一件事。写在最后，前面各条按次序得到的标识不变。
+  add(clock.today(13, 24), s.recordedTalk, undefined, { id: 'preview-talk' })
+
   if (large) {
     // 更早的几天里每隔几分钟一条，用来看几千条记录时的滚动与内存。
     const pool = [s.syncEngine, s.crdtArticle, s.orbitScript, s.labChat, s.siteIndex, s.sitePreview, s.weeklyPlan, s.figmaEditor, s.paperDraft, s.advisorMail]
