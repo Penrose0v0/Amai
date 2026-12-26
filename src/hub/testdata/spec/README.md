@@ -4,7 +4,8 @@ Hub（Go，原称 Host）与各平台 Node（原称 Client）必须行为一致�
 
 | 文件 | 内容 | 来源 |
 |---|---|---|
-| `textrules/redaction.jsonl` | 每行 `{"in": 文本, "out": {"text": 脱敏后的文本, "count": 替换次数, "l4": 对脱敏后的文本做 L4 规则判定的结果, "mask": 图像遮挡要涂的行号}}` | `SecretRedactor.redact`、`RuleCloudProhibitionDetector`（`rules-2`，不带应用上下文）、`SecretRedactor.linesToMask`。输入是 Benchmark 数据集里的字符串、测试源码里的字符串字面量（共 12,153 条），加按规则片段随机拼接的 400,000 条里每 50 条取 1 条 |
+| `textrules/redaction.jsonl` | 每行 `{"in": 文本, "out": {"text": 脱敏后的文本, "count": 替换次数, "l4": 对脱敏后的文本做 L4 规则判定的结果, "mask": 图像遮挡要涂的行号}}` | `SecretRedactor.redact`、`RuleCloudProhibitionDetector`（`rules-2` 时生成；`rules-3` 只增加了应用，对文字的判定相同；不带应用上下文）、`SecretRedactor.linesToMask`。输入是 Benchmark 数据集里的字符串、测试源码里的字符串字面量（共 12,153 条），加按规则片段随机拼接的 400,000 条里每 50 条取 1 条 |
+| `textrules/l4apps.json` | `{"version", "apps", "cases"}`：L4 规则的版本、内容一律按 L4 处理的应用（各平台共用一张表，顺序固定）、应用标识到判定的例子 | 手写（不是由某个实现生成）。Windows 的标识取自各应用的安装包与 winget 清单。改名单时升级规则版本，同时更新 Go、Swift、Rust 三个实现 |
 | `textrules/searchterms.jsonl` | 每行 `{"in": 文本, "out": {"index": 写入索引的词, "phrases": 查询短语, "query": 查询词}}` | `SearchTerms`。输入是 Unicode 标量的抽样（每 101 个取 1 个，外加 U+F800–U+F900 全部）、数据集字符串、随机混排的抽样 |
 | `hashes/dedup.jsonl` | 上下文、内容块、一次提取三种去重哈希的输入与期望值 | 由 `amai-agent synth` 生成的合成数据库里读出 |
 | `llm/bodies.jsonl` | 每行一个 `ChatRequest`（多轮、工具、工具结果、图像、providerState、ephemeral、各推理强度）与 Swift 为 Anthropic、OpenAI 兼容接口、ChatGPT 订阅（Responses）各自构造的请求体。Go 的测试断言自己发出的请求体与之在 JSON 语义上相等（键顺序无关，值逐一相等） | `AnthropicClient.chatBody`、`OpenAIClient.chatBody`、`ChatGPTPlanClient.chatBody`。原由 `llm/gen/` 生成（已随 Swift 后端移除，见上） |

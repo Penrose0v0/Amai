@@ -11,11 +11,14 @@ import Foundation
 //
 // 接口里的类型都是可序列化的值（`SUTModels.swift`），只有一处例外：`submitBatch` 收的是 `CaptureBatch`，
 // 感知层的输出契约（AmaiCore；未脱敏、带画面，只在内存里）；`HubSUT` 在交出之前按 Node 的正式代码封装。
+// Node 在另一个进程里时（`NodeProcessSession`，docs/benchmark.md §7.13），批次在那里就已经封装好，经 `submitSealed` 交来。
 
 /// 建库的一方：一个驱动对应一种被测实现。
 public protocol SUTDriver: Sendable {
     /// 写进结果的驱动名（`host`：改名之前的名字，保留它，已有的结果与基线才能接着比）。
     var name: String { get }
+    /// 被评价的 Node 在另一个进程里时，怎样启动它；nil 时是本进程里的 Swift 实现。
+    var node: NodeProgram? { get }
     /// 建一个空的被测数据库。每个场景、每次重复、每档压力各建一个。
     func createStore(_ spec: SUTStoreSpec) async throws -> any SystemUnderTest
 }
@@ -35,6 +38,9 @@ public protocol SystemUnderTest: Sendable {
     /// 把感知输出的一批交给被测系统入库。
     @discardableResult
     func submitBatch(_ batch: CaptureBatch, path: SUTIngestPath) async throws -> SUTIngestReceipt
+    /// 把已经封装好的一批交给被测系统入库。
+    @discardableResult
+    func submitSealed(_ batch: SUTSealedBatch) async throws -> SUTIngestReceipt
     /// 等到目前为止提交的批次全部处理完（含另行排队的图像）。
     func waitIngestIdle() async
     func ingestStatistics() async -> SUTIngestStatistics
@@ -134,4 +140,8 @@ public protocol SystemUnderTest: Sendable {
 
 public extension SystemUnderTest {
     func shutdown() async {}
+}
+
+public extension SUTDriver {
+    var node: NodeProgram? { nil }
 }

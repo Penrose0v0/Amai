@@ -7,6 +7,7 @@ import (
 	"math/rand/v2"
 	"os"
 	"path/filepath"
+	"reflect"
 	"sort"
 	"strconv"
 	"testing"
@@ -162,6 +163,32 @@ func TestDurationVectors(t *testing.T) {
 	count.finish(t, "duration", 3000)
 }
 
+var neutralRoles = map[string]string{
+	"AXTextField": "text_field", "AXTextArea": "text_area", "AXComboBox": "combo_box", "AXSearchField": "search_field",
+}
+
+func TestDraftKind(t *testing.T) {
+	small, large := &Box{Height: 0.1}, &Box{Height: EditingAreaHeight}
+	for _, c := range []struct {
+		role string
+		box  *Box
+		want string
+	}{
+		{"AXTextField", small, "输入框"}, {"text_field", small, "输入框"}, {"search_field", nil, "输入框"}, {"combo_box", small, "输入框"},
+		{"AXTextArea", large, "编辑区"}, {"text_area", large, "编辑区"},
+		{"AXButton", small, "Button"}, {"UIA.Button", small, "Button"}, {"UIA.Edit", small, "Edit"}, {"Custom", small, "Custom"},
+	} {
+		if got := DraftKind(c.role, c.box); got != c.want {
+			t.Errorf("DraftKind(%s) = %q, want %q", c.role, got, c.want)
+		}
+	}
+	for _, role := range []string{"", "AXStaticText", "UIA.Edit", "UIA.Document", "textfield", "TEXT_FIELD", "text"} {
+		if IsEditableRole(role) {
+			t.Errorf("%q must not count as editable", role)
+		}
+	}
+}
+
 func TestAnnotateVectors(t *testing.T) {
 	var count tally
 	labelled, drafted := 0, 0
@@ -184,6 +211,16 @@ func TestAnnotateVectors(t *testing.T) {
 		var problems []string
 		if !sameJSON(marshal(got), v.Out) {
 			problems = append(problems, fmt.Sprintf("got  %s\n  want %s", marshal(got), v.Out))
+		}
+		// 平台无关的可编辑角色与 macOS 的角色名是同一回事。
+		for i := range in.Ax {
+			if role := in.Ax[i].Role; role != nil && neutralRoles[*role] != "" {
+				neutral := neutralRoles[*role]
+				in.Ax[i].Role = &neutral
+			}
+		}
+		if neutral := goAnnotate(&in); !reflect.DeepEqual(neutral, got) {
+			problems = append(problems, fmt.Sprintf("with neutral roles %s\n  want %s", marshal(neutral), marshal(got)))
 		}
 		count.record(t, string(v.In), problems)
 	})

@@ -319,6 +319,17 @@ export const exportQuestion = scene({
   ]),
 })
 
+/** 批量标注运行时在旁边播放的录像：同一时间里的另一件事。 */
+export const recordedTalk = scene({
+  app: 'safari',
+  title: ['离线编辑如何合并 — 本地优先软件讲座录像', 'How offline edits are merged — Local-first software, recorded talk', 'オフライン編集のマージ — ローカルファースト・ソフトウェアの講演動画'],
+  lines: lines(0, [
+    ['离线编辑如何合并', 'How offline edits are merged', 'オフライン編集のマージ'],
+    ['两台设备改了同一段：先比较时间，再比较设备', 'Two devices changed the same paragraph: compare times first, then devices', '2 台が同じ段落を変更：まず時刻、次にデバイスを比較'],
+    ['24:10 / 52:36', '24:10 / 52:36', '24:10 / 52:36'],
+  ]),
+})
+
 /** 超长的窗口标题（三百多个字符）与一行很长、中间没有空格的文字。 */
 export const longTitleSearch = scene({
   app: 'safari',

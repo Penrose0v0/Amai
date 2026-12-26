@@ -202,7 +202,7 @@ const (
 type ObservationImage struct {
 	Status ImageStatus
 	// 以下各项只在 ImageAvailable 时有值。
-	// Data 是交付的图像字节。没有遮挡也没有缩小时是落盘文件的原样字节（Format 是存储的格式）；否则是 JPEG。
+	// Data 是交付的图像字节。没有遮挡、没有缩小、读取方也能显示存储的格式时是落盘文件的原样字节（Format 是存储的格式）；否则是 JPEG。
 	Data          []byte
 	Format        blob.Format
 	Width, Height int
@@ -224,6 +224,8 @@ func (o ObservationImage) ContentType() string { return o.Format.ContentType() }
 type ImageReadOptions struct {
 	// MaxHeight：大于 0 时按这个高度等比缩小（在遮挡之后）；0 表示不缩小；负数是错误。
 	MaxHeight int
+	// Accepts：读取方能显示的格式，其中必须有 blob.JPEG；存储的格式不在里面时转成 JPEG。为空表示都能显示。
+	Accepts []blob.Format
 }
 
 // ErrImageScalingFailed：缩小图像失败。对应 ImageStoreError.scalingFailed。

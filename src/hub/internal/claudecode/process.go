@@ -18,8 +18,8 @@ import (
 //
 // Swift 的两处实现（ClaudeCodeExecutor 里的 Process、ClaudeCodeClient 的 SystemProcessRunner / SystemProcessStreamer）
 // 取消与超时时只调用 Process.terminate()（SIGTERM，只发给子进程本身），不确认它退出；一次性调用甚至不响应取消。
-// 这里统一为：子进程在自己的进程组里；结束 = 给整个组发 SIGTERM，限时内没有退出就发 SIGKILL，并等到 Wait 返回
-// （子进程已被回收）才算结束。
+// 这里统一为：子进程在自己的进程组里（Windows 上是 Job Object）；结束 = 请整个组退出（SIGTERM），限时内没有退出就
+// 强制结束（SIGKILL），并等到 Wait 返回（子进程已被回收）才算结束。Windows 没有前一步，直接是后一步。
 
 // 强制结束之后最多再等这么久确认退出。SIGKILL 之后内核会很快回收；等不到说明进程卡在内核里，只能如实报告。
 const killConfirmLimit = 5 * time.Second
@@ -40,9 +40,11 @@ type childSpec struct {
 	stderr io.Writer
 }
 
+// child 由启动它的一方独自操作（terminate、settle、stop 不并发调用）。
 type child struct {
-	cmd *exec.Cmd
-	pid int
+	cmd   *exec.Cmd
+	pid   int
+	group *processGroup
 	// 标准输出的读端。
 	stdout *os.File
 	// Wait 返回（子进程已被回收）之后关闭。
@@ -65,14 +67,13 @@ func startChild(spec childSpec) (*child, error) {
 		cmd.Stderr = spec.stderr
 	}
 	cmd.WaitDelay = pipeDrainLimit
-	setProcessGroup(cmd)
-	if err := cmd.Start(); err != nil {
+	group, err := startInGroup(cmd)
+	_ = writer.Close()
+	if err != nil {
 		_ = reader.Close()
-		_ = writer.Close()
 		return nil, err
 	}
-	_ = writer.Close()
-	c := &child{cmd: cmd, pid: cmd.Process.Pid, stdout: reader, exited: make(chan struct{})}
+	c := &child{cmd: cmd, pid: cmd.Process.Pid, group: group, stdout: reader, exited: make(chan struct{})}
 	go func() {
 		_ = cmd.Wait()
 		close(c.exited)
@@ -89,8 +90,8 @@ func environmentList(environment map[string]string) []string {
 	return list
 }
 
-// terminate 请子进程（连同它的进程组）退出。
-func (c *child) terminate() { terminateGroup(c.pid) }
+// terminate 请子进程（连同它启动的进程）退出。
+func (c *child) terminate() { c.group.terminate() }
 
 func (c *child) hasExited() bool {
 	select {
@@ -116,23 +117,24 @@ func (c *child) waitExit(limit time.Duration) bool {
 	}
 }
 
-// settle 确认子进程结束：等它自己退出至多 grace，等不到就强制结束整个进程组再确认。
-// 返回是否确认退出，以及是否动用了强制结束。之后顺手清掉进程组里剩下的进程，并关掉输出的读端。
+// settle 确认子进程结束：等它自己退出至多 grace，等不到就强制结束整个组再确认。
+// 返回是否确认退出，以及是否动用了强制结束。之后顺手清掉组里剩下的进程，并关掉输出的读端。
 func (c *child) settle(grace time.Duration) (exited, killed bool) {
 	exited = c.waitExit(grace)
 	if !exited {
 		killed = true
-		killGroup(c.pid)
+		c.group.kill()
 		exited = c.waitExit(killConfirmLimit)
 	}
-	// 组长已经退出，组里可能还有它启动的进程：一并结束。组里没有进程时这是空操作。
-	killGroup(c.pid)
-	groupGone(c.pid, time.Second)
+	// 子进程已经退出，组里可能还有它启动的进程：一并结束。组里没有进程时这是空操作。
+	c.group.kill()
+	c.group.waitEmpty(time.Second)
+	c.group.release()
 	_ = c.stdout.Close()
 	return exited, killed
 }
 
-// stop 结束子进程并确认：SIGTERM，等 grace，必要时 SIGKILL。
+// stop 结束子进程并确认：先请它退出，等 grace，必要时强制结束。
 func (c *child) stop(grace time.Duration) (exited, killed bool) {
 	if !c.hasExited() {
 		c.terminate()

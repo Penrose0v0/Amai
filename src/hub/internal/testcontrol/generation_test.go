@@ -217,7 +217,7 @@ func TestTopicsForAReader(t *testing.T) {
 	id := ingesttest.SurfaceID(1, 0)
 	reader := "external:mcp:reader"
 	for _, scope := range []string{"observation", "memory:work"} {
-		if _, err := amaiv1connect.NewPrivacyServiceClient(f.http, apptest.UnixBaseURL, headers(f.token, "")).SetGrant(ctx, connect.NewRequest(&amaiv1.SetGrantRequest{
+		if _, err := amaiv1connect.NewPrivacyServiceClient(f.http, apptest.LocalBaseURL, headers(f.token, "")).SetGrant(ctx, connect.NewRequest(&amaiv1.SetGrantRequest{
 			Principal: reader, Scope: scope, MaxLevel: amaiv1.PrivacyLevel_PRIVACY_LEVEL_L1,
 		})); err != nil {
 			t.Fatal(err)

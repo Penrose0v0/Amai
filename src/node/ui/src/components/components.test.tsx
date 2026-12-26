@@ -35,6 +35,12 @@ describe('markdown from models and users', () => {
     await user.click(link)
     await waitFor(() => expect(world.opened).toEqual(['https://example.com']))
   })
+
+  test('is plain text inside something that is itself a button', async () => {
+    await renderWithMock(<Markdown interactive={false}>{'[site](https://example.com)'}</Markdown>)
+    expect(screen.queryByRole('link')).not.toBeInTheDocument()
+    expect(screen.getByText('site')).toBeInTheDocument()
+  })
 })
 
 test('search hits are marked regardless of case, and patterns are taken literally', async () => {
@@ -131,6 +137,33 @@ test('a locked dialog cannot be dismissed', async () => {
   )
   await user.keyboard('{Escape}')
   expect(change).not.toHaveBeenCalled()
+})
+
+test('the focus returns to where it was when a dialog opened by state closes', async () => {
+  function Page() {
+    const [open, setOpen] = useState<'dialog' | 'confirm'>()
+    const close = () => setOpen(undefined)
+    return (
+      <>
+        <button onClick={() => setOpen('dialog')}>编辑</button>
+        <button onClick={() => setOpen('confirm')}>删除…</button>
+        <Dialog open={open === 'dialog'} onOpenChange={close}>
+          <DialogContent title="编辑活动" />
+        </Dialog>
+        <ConfirmDialog open={open === 'confirm'} onOpenChange={close} title="确认删除？" confirmLabel="删除" onConfirm={close} />
+      </>
+    )
+  }
+  const { user } = await renderWithMock(<Page />)
+  for (const [name, role] of [
+    ['编辑', 'dialog'],
+    ['删除…', 'alertdialog'],
+  ] as const) {
+    await user.click(screen.getByRole('button', { name }))
+    expect(screen.getByRole(role)).toContainElement(document.activeElement as HTMLElement)
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(screen.getByRole('button', { name })).toHaveFocus())
+  }
 })
 
 test('a form row names and describes its control', async () => {

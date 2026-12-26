@@ -2,6 +2,7 @@
 // 定时导出与备份。
 //
 //	amai-hub serve       启动 Hub
+//	amai-hub stop        让运行中的 Hub 优雅退出（与 SIGTERM 相同；Windows 上没有 SIGTERM）
 //	amai-hub pair        让运行中的 Hub 生成一个配对码，打印配对信息（地址、指纹、配对码）
 //	amai-hub doctor      打印运行中的 Hub 的诊断状态（不含任何内容），含后台任务与备份
 //	amai-hub mcp         stdio 薄转发：外部 Agent 以子进程启动它，帧转发到运行中的 Hub 的对外 MCP
@@ -13,7 +14,7 @@
 //	amai-hub adoption    接管 Swift 应用的主数据库与回滚（run | status | recover | rollback，要求 Hub 已停止）
 //	amai-hub version     打印版本
 //
-// pair、doctor、devices、mcp-token、settings 经本机的 Unix socket 与本地令牌向运行中的 Hub 提问，自己不打开数据库。
+// stop、pair、doctor、devices、mcp-token、settings 经本机通道（internal/localipc）与本地令牌向运行中的 Hub 提问，自己不打开数据库。
 // 这个包不导入数据库驱动：数据库只由 internal/store 访问。
 package main
 
@@ -29,14 +30,19 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
 	"syscall"
 	"time"
+	// 时区数据随程序发布：Windows 与精简的 Linux 镜像上系统没有它，设置主时区、按天划分都要用。系统有的时候用系统的。
+	_ "time/tzdata"
 
 	"github.com/Penrose0v0/Amai/src/hub/internal/app"
 	"github.com/Penrose0v0/Amai/src/hub/internal/auth"
+	"github.com/Penrose0v0/Amai/src/hub/internal/dirlock"
+	"github.com/Penrose0v0/Amai/src/hub/internal/localipc"
 	"github.com/Penrose0v0/Amai/src/hub/internal/textrules"
 	"github.com/Penrose0v0/Amai/src/hub/internal/transport"
 )
@@ -52,6 +58,7 @@ const usage = `用法：amai-hub <命令> [选项]
 
 命令：
   serve       启动 Hub
+  stop        让运行中的 Hub 优雅退出
   pair        让运行中的 Hub 生成一个配对码并打印配对信息
   doctor      打印运行中的 Hub 的诊断状态（不含内容）
   devices     登记过的设备：list | revoke <标识>
@@ -75,6 +82,8 @@ func run(args []string, stdout, stderr io.Writer, getenv func(string) string) in
 	switch args[0] {
 	case "serve":
 		return runServe(args[1:], stderr, getenv)
+	case "stop":
+		return runStop(args[1:], stdout, stderr, getenv)
 	case "pair":
 		return runPair(args[1:], stdout, stderr, getenv)
 	case "doctor":
@@ -132,7 +141,7 @@ func parseFlags(name string, args []string, stderr io.Writer, serve bool, extra 
 
 // MARK: serve
 
-// exitLockHeld：数据目录的锁（<数据目录>/host.lock 的 flock）在别的进程手里——另一个 Hub（serve）、接管或回滚正在进行。
+// exitLockHeld：数据目录的锁（internal/dirlock）在别的进程手里——另一个 Hub（serve）、接管或回滚正在进行。
 // serve 与 adoption 都以它拒绝启动，什么都没有打开。
 const exitLockHeld = 3
 
@@ -152,8 +161,7 @@ func runServe(args []string, stderr io.Writer, getenv func(string) string) int {
 	memoryGeneration := "on"
 	var exitWhenIdle time.Duration
 	var exitWithParent bool
-	// 父进程号在最开始读：初始化期间父进程退出也能发现（--exit-with-parent）。
-	parent := os.Getppid()
+	parentAlive := parentProcess() // 在最开始取：初始化期间父进程退出也能发现
 	var adoption app.AdoptionConfig
 	flags, ok := parseFlags("serve", args, stderr, true, func(fs *flag.FlagSet) {
 		fs.StringVar(&adoption.SwiftRoot, "swift-root", "", "接管时 Swift 应用的数据根目录（config.json、index/；缺省：数据目录名为 store 时取上一级）")
@@ -169,7 +177,7 @@ func runServe(args []string, stderr io.Writer, getenv func(string) string) int {
 		fs.DurationVar(&exitWhenIdle, "exit-when-idle", 0,
 			"按需启动（amai-hub mcp --start-hub 用）：本机 socket 与对外 MCP 上没有连接、持续这么久之后自行退出；0 表示一直运行")
 		fs.BoolVar(&exitWithParent, "exit-with-parent", false,
-			"测试与评测用：启动本进程的父进程退出之后自行退出（测试进程被杀时不留下 Hub）。按需启动与 App 监管的 Hub 不用")
+			"启动本进程的父进程关掉给它的标准输入（管道）、或者父进程退出之后，优雅退出。Windows 上没有 SIGTERM，监管 Hub 的进程用它")
 	})
 	if !ok {
 		return 2
@@ -187,6 +195,11 @@ func runServe(args []string, stderr io.Writer, getenv func(string) string) int {
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	ctx, release := context.WithCancelCause(ctx)
+	defer release(nil)
+	if exitWithParent {
+		watchParent(ctx, parentPipe(os.Stdin), parentAlive, parentWatchInterval, release)
+	}
 	config := app.Config{
 		DataDir: cfg.dataDir, SocketPath: cfg.socket, TCPAddr: cfg.listen, AdvertisedAddresses: cfg.advertise,
 		AdoptSwiftDatabase: cfg.adoptSwift, Adoption: adoption, Logger: logger,
@@ -202,14 +215,14 @@ func runServe(args []string, stderr io.Writer, getenv func(string) string) int {
 	hub, err := app.Start(ctx, config)
 	if err != nil {
 		fmt.Fprintf(stderr, "amai-hub: 启动失败：%v\n", err)
-		if errors.Is(err, app.ErrSwiftDatabase) || errors.Is(err, app.ErrAdoptionPending) || errors.Is(err, transport.ErrSocketPathTooLong) {
+		if errors.Is(err, app.ErrSwiftDatabase) || errors.Is(err, app.ErrAdoptionPending) || errors.Is(err, localipc.ErrInvalidAddress) {
 			return 2
 		}
 		if errors.Is(err, app.ErrAlreadyRunning) {
-			// 另一个 Hub 持有数据目录的锁（flock，进程死亡时由内核释放）：明确的退出码，调用方据此改为连接它或等它退出。
+			// 另一个 Hub 持有数据目录的锁（进程死亡时由系统释放）：明确的退出码，调用方据此改为连接它或等它退出。
 			return exitLockHeld
 		}
-		if ctx.Err() == nil { // 收到退出信号而中断的升级不算失败
+		if ctx.Err() == nil { // 被要求退出而中断的升级不算失败
 			if errors.Is(err, app.ErrDiskSpace) {
 				return exitDiskSpace
 			}
@@ -222,14 +235,16 @@ func runServe(args []string, stderr io.Writer, getenv func(string) string) int {
 
 	served := make(chan error, 1)
 	go func() { served <- hub.Wait() }()
-	var parentGone <-chan struct{} // nil：不检查，永远不就绪
-	if exitWithParent {
-		parentGone = watchParent(ctx, parent, parentWatchInterval, os.Getppid)
-	}
 	exit := 0
 	select {
 	case <-ctx.Done():
-		logger.Info("shutdown requested", "timeout_seconds", int(cfg.shutdownTimeout.Seconds()))
+		if cause := context.Cause(ctx); errors.Is(cause, errParentExited) || errors.Is(cause, errParentLetGo) {
+			logger.Info(cause.Error() + "; a hub started with --exit-with-parent exits")
+		} else {
+			logger.Info("shutdown requested", "timeout_seconds", int(cfg.shutdownTimeout.Seconds()))
+		}
+	case <-hub.StopRequested():
+		logger.Info("shutdown requested on the local endpoint", "timeout_seconds", int(cfg.shutdownTimeout.Seconds()))
 	case err := <-served:
 		if err != nil {
 			logger.Error("a listener stopped unexpectedly", "error", err.Error())
@@ -237,8 +252,6 @@ func runServe(args []string, stderr io.Writer, getenv func(string) string) int {
 		}
 	case <-hub.IdleExpired():
 		logger.Info("no connections for a while; an on-demand hub exits", "idle_seconds", int(exitWhenIdle.Seconds()))
-	case <-parentGone:
-		logger.Warn("the parent process exited; a hub started with --exit-with-parent exits", "parent_pid", parent)
 	}
 	// 再来一次信号：不再等，直接退出。
 	stop()
@@ -251,9 +264,44 @@ func runServe(args []string, stderr io.Writer, getenv func(string) string) int {
 	return exit
 }
 
-// MARK: 本机客户端（pair、doctor）
+// MARK: stop
 
-// localClient 经 Unix socket 与本地令牌访问运行中的 Hub。
+// runStop 让运行中的 Hub 优雅退出，等到它放开数据目录。
+func runStop(args []string, stdout, stderr io.Writer, getenv func(string) string) int {
+	flags, ok := parseFlags("stop", args, stderr, false, nil)
+	if !ok {
+		return 2
+	}
+	cfg, err := resolveSettings(flags, getenv)
+	if err != nil {
+		fmt.Fprintf(stderr, "amai-hub: 配置读不出来：%v\n", err)
+		return 2
+	}
+	client, err := newLocalClient(cfg)
+	if err != nil {
+		fmt.Fprintf(stderr, "amai-hub stop: %v\n", err)
+		return 1
+	}
+	if err := client.call(http.MethodPost, "/v1/admin/shutdown", nil, new(any)); err != nil {
+		fmt.Fprintf(stderr, "amai-hub stop: %v\n", err)
+		return 1
+	}
+	// Hub 自己有总时限；锁放开才说明数据库已经关好。
+	deadline := time.Now().Add(cfg.shutdownTimeout + 10*time.Second)
+	for heldByOther(filepath.Join(cfg.dataDir, dirlock.FileName)) {
+		if time.Now().After(deadline) {
+			fmt.Fprintln(stderr, "amai-hub stop: Hub 还没有退出")
+			return 1
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	fmt.Fprintln(stdout, "Hub 已停止。")
+	return 0
+}
+
+// MARK: 本机客户端（stop、pair、doctor）
+
+// localClient 经本机通道与本地令牌访问运行中的 Hub。
 type localClient struct {
 	http  *http.Client
 	token string
@@ -261,7 +309,7 @@ type localClient struct {
 
 func newLocalClient(cfg settings) (*localClient, error) {
 	socket := cfg.socket
-	// 运行中的 Hub 写下了它实际用的 socket；命令行没有另外指定时以它为准。
+	// 运行中的 Hub 写下了它实际用的端点，以它为准。
 	if info, err := app.ReadRuntimeInfo(cfg.dataDir); err == nil && info.Socket != "" {
 		socket = info.Socket
 	}
@@ -275,10 +323,7 @@ func newLocalClient(cfg settings) (*localClient, error) {
 	client := &http.Client{
 		Timeout: 3 * time.Minute,
 		Transport: &http.Transport{
-			DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
-				var dialer net.Dialer
-				return dialer.DialContext(ctx, "unix", socket)
-			},
+			DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) { return localipc.Dial(ctx, socket) },
 		},
 	}
 	return &localClient{http: client, token: token}, nil

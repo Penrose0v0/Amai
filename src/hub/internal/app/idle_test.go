@@ -2,10 +2,11 @@ package app
 
 import (
 	"errors"
-	"net"
-	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/Penrose0v0/Amai/src/hub/internal/app/apptest"
+	"github.com/Penrose0v0/Amai/src/hub/internal/localipc"
 )
 
 // 按需启动的 Hub：没有连接、持续给定的时长之后 IdleExpired 关闭；有打开着的连接（MCP 转发进程的 keep-alive）时不关闭。
@@ -16,7 +17,7 @@ func TestIdle_OnDemandHubExpiresOnlyWithoutConnections(t *testing.T) {
 		c.TCPAddr = ""
 	})
 	// 先连上（计时从启动开始：别的检查在 -race 下可能就要用掉一个空闲时长）。
-	conn, err := net.Dial("unix", th.hub.Transport.SocketPath())
+	conn, err := localipc.Dial(ctxBg, th.hub.Transport.SocketPath())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -24,7 +25,7 @@ func TestIdle_OnDemandHubExpiresOnlyWithoutConnections(t *testing.T) {
 	if err != nil || !info.OnDemand {
 		t.Fatalf("runtime info %+v %v", info, err)
 	}
-	if _, err := Start(ctxBg, quietConfig(th.dir, filepath.Join(filepath.Dir(th.hub.Transport.SocketPath()), "other.sock"))); !errors.Is(err, ErrAlreadyRunning) {
+	if _, err := Start(ctxBg, quietConfig(th.dir, apptest.LocalEndpoint(t))); !errors.Is(err, ErrAlreadyRunning) {
 		t.Fatalf("a second hub on the same data directory: %v", err)
 	}
 

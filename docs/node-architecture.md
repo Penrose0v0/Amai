@@ -83,13 +83,15 @@ src/node/
 
 1. `/amai.node.v1.*`：本机实现。
 2. `/amai.v1.*` 白名单里的方法：加上令牌与协议版本后转发给 Hub。请求与响应不解码。
-3. 白名单里要本机先做一部分的：`ObservationService/EraseRange`（先删原始缓冲与发件箱）、`PrivacyService/SetGrant` 与 `RemoveGrant`（MCP 令牌文件）。界面照常调用，绕不开本机的那部分。
+3. 白名单里要本机先做一部分的：`ObservationService/EraseRange`（先删原始缓冲与发件箱）、`PrivacyService/SetGrant` 与 `RemoveGrant`（MCP 令牌文件）、`StatusService/WatchChanges`（到 Hub 只保持一条流，分发给各个窗口与 Node 自己）。界面照常调用，绕不开本机的那部分。
+
+契约里的每个方法都在 `core::service::routes` 里归类，漏了的一律拒绝，测试也会失败。
 
 其余路径一律拒绝：上报、登录、配对的设备一侧、`AssistantService/Ask` 与 `PrepareTurn`（界面必须用 `amai.node.v1.AssistantService`，由 Node 读屏并检查）。
 
 Hub 对每台设备限制同时进行的请求数，转发在 Node 里排队：流式调用与界面的读写优先，图像靠后。
 
-图像走单独的通路（`observationImageUrl(id, maxHeight)`）：应用内是自定义协议，开发时是同一个回环服务。
+图像走单独的通路：地址是 `/<感知数据标识>?max_height=<像素>`，应用内挂在自定义协议 `amai-image` 上，开发时挂在回环服务的 `/images` 下。WebView2 不能显示 HEIC，在 Windows 上由 Hub 转成 JPEG 返回。
 
 ### 4.3 不进入页面的内容
 
