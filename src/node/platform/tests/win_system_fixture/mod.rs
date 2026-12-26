@@ -222,10 +222,25 @@ pub fn wheel(flags: MOUSE_EVENT_FLAGS, delta: i32) {
 
 /// 按下并松开一个键。先确认前台是测试窗口。
 pub fn press(key: VIRTUAL_KEY) {
-    for flags in [KEYBD_EVENT_FLAGS(0), KEYEVENTF_KEYUP] {
-        let input = KEYBDINPUT { wVk: key, dwFlags: flags, ..Default::default() };
-        send(INPUT { r#type: INPUT_KEYBOARD, Anonymous: INPUT_0 { ki: input } });
+    hold(key, || {});
+}
+
+/// 按住一个键做一件事。出错也会松开。
+pub fn hold(key: VIRTUAL_KEY, work: impl FnOnce()) {
+    struct Held(VIRTUAL_KEY);
+    impl Drop for Held {
+        fn drop(&mut self) {
+            key_event(self.0, KEYEVENTF_KEYUP);
+        }
     }
+    key_event(key, KEYBD_EVENT_FLAGS(0));
+    let _held = Held(key);
+    work();
+}
+
+fn key_event(key: VIRTUAL_KEY, flags: KEYBD_EVENT_FLAGS) {
+    let input = KEYBDINPUT { wVk: key, dwFlags: flags, ..Default::default() };
+    send(INPUT { r#type: INPUT_KEYBOARD, Anonymous: INPUT_0 { ki: input } });
 }
 
 fn send(input: INPUT) {

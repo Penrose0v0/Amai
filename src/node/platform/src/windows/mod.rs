@@ -5,6 +5,7 @@ mod apartment;
 mod controls;
 mod d3d;
 mod engine;
+mod frontmost;
 mod input;
 mod messages;
 mod process;
@@ -16,5 +17,6 @@ pub mod windows;
 mod worker;
 
 pub use accessibility::SystemAccessibilityReader;
+pub use frontmost::SystemFrontmostAppSource;
 pub use input::{SystemEventCounterSource, SystemIdleTimeSource};
 pub use secure_input::SystemSecureInputDetector;

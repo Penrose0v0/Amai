@@ -5,20 +5,28 @@
 
 mod win_system_fixture;
 
+use std::sync::mpsc::{Receiver, channel};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use amai_node_core::capture::{AxSnapshot, AxUnavailable, EditableRole};
 use amai_node_core::platform::{
-    AccessibilityReader, AxReadLimits, EventCounterSource, IdleTimeSource, SecureInput, SecureInputDetector,
+    AccessibilityReader, AxReadLimits, EventCounterSource, FrontmostApp, FrontmostAppSource, IdleTimeSource,
+    SecureInput, SecureInputDetector, Subscription,
 };
 use amai_node_platform::windows::{
-    SystemAccessibilityReader, SystemEventCounterSource, SystemIdleTimeSource, SystemSecureInputDetector,
+    SystemAccessibilityReader, SystemEventCounterSource, SystemFrontmostAppSource, SystemIdleTimeSource,
+    SystemSecureInputDetector,
 };
-use win_system_fixture::{Fixture, SECRET, Turn, bring_to_front, click, point_in, press, pump, serve, wheel};
+use win_system_fixture::{Fixture, SECRET, Turn, bring_to_front, click, hold, point_in, press, pump, serve, wheel};
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP, MOUSEEVENTF_RIGHTDOWN, MOUSEEVENTF_RIGHTUP, MOUSEEVENTF_WHEEL, VK_TAB,
+    MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP, MOUSEEVENTF_RIGHTDOWN, MOUSEEVENTF_RIGHTUP, MOUSEEVENTF_WHEEL,
+    VK_CONTROL, VK_ESCAPE, VK_LWIN, VK_MENU, VK_TAB,
 };
-use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, SetCursorPos, WindowFromPoint};
+use windows::Win32::UI::WindowsAndMessaging::{
+    FindWindowW, GetClassNameW, GetForegroundWindow, SetCursorPos, SetForegroundWindow, WindowFromPoint,
+};
+use windows::core::w;
 
 /// 合成应用自己：由 [`Fixture::open`] 启动。
 #[test]
@@ -193,4 +201,122 @@ fn presses_clicks_and_scrolling_are_counted() {
     std::thread::sleep(Duration::from_millis(300));
     let later = source.sample();
     assert_eq!((later.key_down, later.scroll_wheel), (after.key_down, after.scroll_wheel), "nothing is counted twice");
+}
+
+// MARK: 前台应用
+
+struct Activations {
+    source: SystemFrontmostAppSource,
+    queue: Receiver<(FrontmostApp, Option<u32>)>,
+    _subscription: Subscription,
+}
+
+impl Activations {
+    fn follow() -> Self {
+        let source = SystemFrontmostAppSource::default();
+        let (send, queue) = channel();
+        let send = Mutex::new(send);
+        let reader = source.clone();
+        let handler = move |app| {
+            let _ = send.lock().unwrap().send((app, reader.focused_window()));
+        };
+        let subscription = source.on_activation(Arc::new(handler));
+        Self { source, queue, _subscription: subscription }
+    }
+
+    /// 恰好通知了一次，是这个窗口。途中经过的测试自己的小窗口不算。
+    #[track_caller]
+    fn expect(&self, window: u32, pid: u32) {
+        let next = || self.queue.recv_timeout(Duration::from_secs(2)).expect("an activation");
+        let (app, focused) = std::iter::repeat_with(next).find(|(app, _)| app.pid != std::process::id()).unwrap();
+        assert_eq!((app.pid, focused), (pid, Some(window)));
+        self.expect_nothing();
+        assert_eq!(self.source.frontmost_app(), Some(app));
+    }
+
+    #[track_caller]
+    fn expect_nothing(&self) {
+        let next = self.queue.recv_timeout(Duration::from_millis(500)).map(|(app, _)| app.app_id);
+        assert!(next.is_err(), "an unexpected activation: {next:?}");
+    }
+}
+
+#[test]
+#[ignore = "needs a signed-in desktop"]
+fn switching_apps_and_windows_is_reported_once_each() {
+    let _turn = Turn::take();
+    let mut first = Fixture::open("Amai Test First");
+    let second = Fixture::open("Amai Test Second");
+    let activations = Activations::follow();
+    assert!(bring_to_front(first.window()));
+    activations.expect(first.id(), first.pid());
+    let app = activations.source.frontmost_app().unwrap();
+    let executable = std::env::current_exe().unwrap();
+    assert_eq!(app.app_id.as_deref(), executable.file_name().unwrap().to_str());
+    assert!(app.name.is_some_and(|name| !name.is_empty()));
+
+    // 同一个应用的另一个窗口。
+    let other = first.command("open Amai Test Other").parse::<isize>().unwrap() as u32;
+    activations.expect(other, first.pid());
+    first.command("activate");
+    activations.expect(first.id(), first.pid());
+    drop(second);
+    activations.expect_nothing();
+}
+
+#[test]
+#[ignore = "needs a signed-in desktop"]
+fn the_shell_never_becomes_the_frontmost_app() {
+    let _turn = Turn::take();
+    let first = Fixture::open("Amai Test First");
+    let second = Fixture::open("Amai Test Second");
+    assert!(bring_to_front(first.window()));
+    assert!(bring_to_front(second.window()));
+    let activations = Activations::follow();
+    let is_second = |source: &SystemFrontmostAppSource| {
+        source.focused_window() == Some(second.id())
+            && source.frontmost_app().is_some_and(|app| app.pid == second.pid())
+    };
+
+    // 开始菜单。
+    press(VK_LWIN);
+    std::thread::sleep(Duration::from_millis(800));
+    assert_eq!(front_class(), "Windows.UI.Core.CoreWindow", "the start menu is open");
+    assert!(is_second(&activations.source));
+    press(VK_ESCAPE);
+    std::thread::sleep(Duration::from_millis(600));
+    assert!(is_second(&activations.source));
+    activations.expect_nothing();
+
+    // 任务栏。前台归自己时才能指定下一个。
+    // SAFETY: 只把焦点交给任务栏。
+    unsafe {
+        assert_eq!(GetForegroundWindow(), second.window());
+        let taskbar = FindWindowW(w!("Shell_TrayWnd"), None).unwrap();
+        press(VK_CONTROL);
+        let _ = SetForegroundWindow(taskbar);
+    }
+    std::thread::sleep(Duration::from_millis(300));
+    println!("after asking for the taskbar: {}", front_class());
+    assert!(is_second(&activations.source));
+    assert!(bring_to_front(second.window()));
+    while activations.queue.recv_timeout(Duration::from_millis(500)).is_ok() {}
+
+    // Alt+Tab：最近的两个窗口都是测试自己的。
+    // SAFETY: 只读查询。
+    assert_eq!(unsafe { GetForegroundWindow() }, second.window());
+    hold(VK_MENU, || {
+        press(VK_TAB);
+        std::thread::sleep(Duration::from_millis(500));
+        assert!(is_second(&activations.source), "{}", front_class());
+        activations.expect_nothing();
+    });
+    activations.expect(first.id(), first.pid());
+}
+
+fn front_class() -> String {
+    let mut buffer = [0u16; 128];
+    // SAFETY: 缓冲区长度由切片给出。
+    let length = unsafe { GetClassNameW(GetForegroundWindow(), &mut buffer) };
+    String::from_utf16_lossy(&buffer[..length as usize])
 }
