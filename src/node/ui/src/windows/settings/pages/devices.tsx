@@ -1,5 +1,28 @@
-import { Unfinished } from '@/components/unfinished'
+/** 设置的「设备」：这台设备用的是哪一个 Hub、接不接受其他设备、已配对的设备，以及换 Hub 时留下的记录（ADR-0026、ADR-0027）。 */
+import { FormPage } from '@/components/form'
+import { LoadingState } from '@/components/states'
+import { useNodeStatus } from '@/lib/node-status'
+import { NetworkAccessSection } from './devices/network-access'
+import { OtherHubSection } from './devices/other-hub'
+import { PairedDevicesSection } from './devices/paired-devices'
+import { RemoteHubSection } from './devices/remote-hub'
+import { SetAsideSection } from './devices/set-aside'
 
-export default function DevicesSettings() {
-  return <Unfinished file="settings/pages/devices.tsx" />
+export default function DevicesPage() {
+  const hub = useNodeStatus()?.hub
+  if (!hub) return <LoadingState />
+  return (
+    <FormPage>
+      {hub.remote ? (
+        <RemoteHubSection hub={hub} />
+      ) : (
+        <>
+          <NetworkAccessSection />
+          <OtherHubSection />
+        </>
+      )}
+      <PairedDevicesSection />
+      <SetAsideSection />
+    </FormPage>
+  )
 }

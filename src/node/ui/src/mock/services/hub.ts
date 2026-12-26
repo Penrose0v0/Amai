@@ -23,6 +23,10 @@ import type { MockWorld } from '../world'
 
 const HOUR = 3_600_000
 
+/** 确认配对之后要在新设备上输入的验证码，与它的有效时间。 */
+export const PAIRING_CODE = 'K7QM-3XPD'
+const PAIRING_SECONDS = 300
+
 export function hubServices(world: MockWorld) {
   const { store } = world
   const now = world.options.now.getTime()
@@ -262,38 +266,57 @@ export function hubServices(world: MockWorld) {
 
   // 设备与配对
 
-  const devices = [
-    { id: 'mock-device', name: 'Demo Mac', platform: 'macos', roles: ['node', 'admin'], pairedAt: stamp(now - 60 * 24 * HOUR), lastSeenAt: stamp(now), isCaller: true, isHub: true, revokedAt: undefined as ReturnType<typeof stamp> | undefined },
-    { id: 'mock-laptop', name: 'Demo Laptop', platform: 'windows', roles: ['node'], pairedAt: stamp(now - 12 * 24 * HOUR), lastSeenAt: stamp(now - 3 * HOUR), isCaller: false, isHub: false, revokedAt: undefined as ReturnType<typeof stamp> | undefined },
+  const remote = world.node.value.remote
+  const devices: { id: string; name: string; platform: string; roles: string[]; pairedAt: number; lastSeenAt: number; revokedAt?: number; isCaller: boolean; isHub: boolean }[] = [
+    // Hub 本机的管理身份（命令行用）：登记在册，但不是一台配对的设备。
+    { id: 'mock-hub', name: remote ? 'Demo Hub' : 'Demo Mac', platform: 'macos', roles: ['owner'], pairedAt: now - 60 * 24 * HOUR, lastSeenAt: now - 9 * HOUR, isCaller: false, isHub: true },
+    ...(remote ? [{ id: 'mock-studio', name: 'Demo Hub', platform: 'macos', roles: ['sensor', 'owner'], pairedAt: now - 59 * 24 * HOUR, lastSeenAt: now - 2 * 60_000, isCaller: false, isHub: false }] : []),
+    { id: 'mock-device', name: 'Demo Mac', platform: 'macos', roles: ['sensor', 'owner'], pairedAt: now - 40 * 24 * HOUR, lastSeenAt: now, isCaller: true, isHub: false },
+    ...(world.options.scale === 'empty' ? [] : [{ id: 'mock-laptop', name: 'Demo Laptop', platform: 'windows', roles: ['sensor', 'owner'], pairedAt: now - 12 * 24 * HOUR, lastSeenAt: now - 3 * HOUR, isCaller: false, isHub: false }]),
   ]
   const requests = [
-    { requestId: 'mock-request', deviceName: 'Demo Tablet', platform: 'windows', state: PairingState.PENDING, requestedAt: stamp(now - 20_000), expiresAt: stamp(now + 280_000) },
+    { requestId: 'mock-request', deviceName: 'Demo Tablet', platform: 'windows', state: PairingState.PENDING, requestedAt: now - 20_000, expiresAt: now + 280_000 },
   ]
-  const pairingRequest = (id: string) => {
+  const openRequest = (id: string) => {
     const request = requests.find((row) => row.requestId === id)
-    if (request?.state !== PairingState.PENDING) throw new ConnectError('pairing request not found', Code.NotFound)
+    if (request?.state !== PairingState.PENDING && request?.state !== PairingState.APPROVED) throw new ConnectError('pairing_closed', Code.FailedPrecondition)
     return request
   }
-  const deviceRow = ({ revokedAt, ...device }: (typeof devices)[number]) => ({ ...device, ...(revokedAt ? { revokedAt } : {}) })
+  /** 新设备那一边的人输入了验证码。 */
+  const completePairing = (request: (typeof requests)[number]) => {
+    if (request.state !== PairingState.APPROVED) return
+    request.state = PairingState.COMPLETED
+    devices.push({ id: request.requestId, name: request.deviceName, platform: request.platform, roles: ['sensor', 'owner'], pairedAt: Date.now(), lastSeenAt: Date.now(), isCaller: false, isHub: false })
+    store.changed([ChangeKind.DEVICE, request.requestId])
+  }
 
   const pairingService: Partial<ServiceImpl<typeof PairingService>> = {
-    listPairingRequests: () => ({ requests }),
+    listPairingRequests: () => ({ requests: requests.map(({ requestedAt, expiresAt, ...request }) => ({ ...request, requestedAt: stamp(requestedAt), expiresAt: stamp(expiresAt) })) }),
     approvePairingRequest({ requestId }) {
-      pairingRequest(requestId).state = PairingState.APPROVED
-      store.changed([ChangeKind.DEVICE, requestId])
-      return { code: '482913', expiresInSeconds: 120 }
+      const request = openRequest(requestId)
+      request.state = PairingState.APPROVED
+      request.expiresAt = Date.now() + PAIRING_SECONDS * 1000
+      setTimeout(() => completePairing(request), 4000)
+      return { code: PAIRING_CODE, expiresInSeconds: PAIRING_SECONDS }
     },
     denyPairingRequest({ requestId }) {
-      pairingRequest(requestId).state = PairingState.DENIED
-      store.changed([ChangeKind.DEVICE, requestId])
+      openRequest(requestId).state = PairingState.DENIED
       return {}
     },
-    listDevices: () => ({ devices: devices.map(deviceRow) }),
+    listDevices: () => ({
+      devices: devices.map(({ pairedAt, lastSeenAt, revokedAt, ...device }) => ({
+        ...device,
+        pairedAt: stamp(pairedAt),
+        lastSeenAt: stamp(lastSeenAt),
+        ...(revokedAt === undefined ? {} : { revokedAt: stamp(revokedAt) }),
+      })),
+    }),
     revokeDevice({ deviceId }) {
       const device = devices.find((row) => row.id === deviceId)
       if (!device) throw new ConnectError('device not found', Code.NotFound)
+      if (device.isHub) throw new ConnectError('the hub itself cannot be revoked', Code.FailedPrecondition)
       const alreadyRevoked = device.revokedAt !== undefined
-      device.revokedAt ??= stamp(Date.now())
+      device.revokedAt ??= Date.now()
       store.changed([ChangeKind.DEVICE, deviceId])
       return { alreadyRevoked }
     },
@@ -331,7 +354,7 @@ export function hubServices(world: MockWorld) {
           name: device.name,
           platform: device.platform,
           roles: device.roles,
-          lastSeenTime: device.lastSeenAt,
+          lastSeenTime: stamp(device.lastSeenAt),
           revoked: device.revokedAt !== undefined,
         })),
         settingsVersion: version,

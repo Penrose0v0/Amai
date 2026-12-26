@@ -1,7 +1,5 @@
-/** Node 自己的服务：状态、窗口跳转、偏好、权限、设备连接与导出。助手面板在 assistant.ts。 */
-import type { MessageInitShape } from '@bufbuild/protobuf'
+/** Node 自己的服务：状态、窗口跳转、偏好、权限与导出。助手面板在 assistant.ts，设备连接在 devices.ts。 */
 import { Code, ConnectError, type ServiceImpl } from '@connectrpc/connect'
-import { type DeviceService, JoinError, type JoinState, type JoinStateSchema, JoinStep } from '@/gen/amai/node/v1/devices_pb'
 import { ExportConflictReason, type ExportService } from '@/gen/amai/node/v1/export_pb'
 import {
   Folder,
@@ -21,11 +19,11 @@ import {
 } from '@/gen/amai/node/v1/node_pb'
 import { HUB_UNREACHABLE } from '@/lib/errors'
 import { matchLocale, type Locale } from '@/lib/i18n'
-import { Cell } from '../cell'
 import { stamp } from '../records'
 import { renderIcon } from '../screen'
 import { seedApp } from '../seed/apps'
 import type { MockWorld } from '../world'
+import { deviceServices } from './devices'
 import { pause } from './hub'
 
 const LANGUAGES: Record<Locale, InterfaceLanguage> = { 'zh-Hans': InterfaceLanguage.ZH_HANS, en: InterfaceLanguage.EN, ja: InterfaceLanguage.JA }
@@ -34,6 +32,7 @@ export function nodeServices(world: MockWorld) {
   const { store, node } = world
   const mac = world.platform === Platform.MACOS
   const now = world.options.now.getTime()
+  const devices = deviceServices(world)
 
   // 第一次运行时还没有授权；屏幕录制刚授予时要重新启动才生效。
   const granted = !world.node.value.onboardingRequired
@@ -58,7 +57,7 @@ export function nodeServices(world: MockWorld) {
     ]
     return {
       recording: { state: recording, systemBlocked: false },
-      hub: { phase: hub, remote, name: remote ? 'Demo Hub' : '', address: remote ? '192.0.2.10:7419' : '', hubVersion: '0.5.0' },
+      hub: { phase: hub, remote, ...devices.remoteHub(), hubVersion: '0.5.0' },
       issues,
       permissions: [...permissions.values()],
       outbox: {
@@ -208,7 +207,7 @@ export function nodeServices(world: MockWorld) {
       return {}
     },
     relaunch() {
-      world.opened.push('relaunch')
+      devices.relaunch()
       return {}
     },
     listLeftovers: () => ({ items: leftovers }),
@@ -219,68 +218,6 @@ export function nodeServices(world: MockWorld) {
     },
     revealLeftovers() {
       world.opened.push('leftovers')
-      return {}
-    },
-  }
-
-  // 其他设备与其他 Hub
-
-  let network = { managesHub: true, enabled: false, host: '', listening: '', reachableAddresses: ['demo-mac.local:7419', '192.0.2.10:7419'] }
-  const join = new Cell<MessageInitShape<typeof JoinStateSchema>>({ step: JoinStep.UNSPECIFIED })
-  const step = (next: Partial<Omit<JoinState, '$typeName' | '$unknown'>>) => join.set({ ...join.value, error: JoinError.UNSPECIFIED, ...next })
-  let setAside = [{ id: 'set-aside-1', count: 128n, oldestTime: stamp(now - 5 * 86_400_000), newestTime: stamp(now - 3 * 86_400_000), sameHub: true }]
-
-  const deviceService: ServiceImpl<typeof DeviceService> = {
-    getNetworkAccess: () => ({ access: network }),
-    setNetworkAccess({ enabled, host }) {
-      network = { ...network, ...(enabled === undefined ? {} : { enabled, listening: enabled ? '0.0.0.0:7419' : '' }), ...(host === undefined ? {} : { host }) }
-      return { access: network }
-    },
-    dismissPairingRequest: () => ({}),
-    locateAgent: ({ principal }) => ({ onAnotherDevice: principal.includes('laptop') }),
-    async *watchJoin(_, { signal }) {
-      for await (const state of join.watch(signal)) yield { state }
-    },
-    async startJoin({ address }, { signal }) {
-      if (!/^[\w.-]+(:\d+)?$/.test(address)) {
-        step({ step: JoinStep.UNSPECIFIED, address, error: JoinError.INVALID_ADDRESS })
-        return {}
-      }
-      step({ step: JoinStep.REQUESTING, address })
-      await pause(600, signal)
-      if (address.includes('unreachable')) step({ step: JoinStep.UNSPECIFIED, error: JoinError.UNREACHABLE })
-      else {
-        step({ step: JoinStep.WAITING, hubName: 'Demo Hub' })
-        setTimeout(() => {
-          if (join.value.step === JoinStep.WAITING) step({ step: JoinStep.CODE, attemptsLeft: 5 })
-        }, 1500)
-      }
-      return {}
-    },
-    async submitJoinCode({ code }, { signal }) {
-      step({ step: JoinStep.CHECKING })
-      await pause(500, signal)
-      if (code === '482913') step({ step: JoinStep.DONE })
-      else step({ step: JoinStep.CODE, error: JoinError.WRONG_CODE, attemptsLeft: (join.value.attemptsLeft ?? 5) - 1 })
-      return {}
-    },
-    cancelJoin() {
-      step({ step: JoinStep.UNSPECIFIED })
-      return {}
-    },
-    switchHub({ remote }) {
-      node.set({ ...node.value, remote })
-      return {}
-    },
-    changeHubAddress: () => ({}),
-    listSetAsideRecords: () => ({ items: setAside }),
-    recoverSetAsideRecords({ id }) {
-      const recovered = setAside.find((item) => item.id === id)?.count ?? 0n
-      setAside = setAside.filter((item) => item.id !== id)
-      return { recovered, complete: true }
-    },
-    discardSetAsideRecords({ id }) {
-      setAside = setAside.filter((item) => item.id !== id)
       return {}
     },
   }
@@ -333,5 +270,5 @@ export function nodeServices(world: MockWorld) {
     },
   }
 
-  return { nodeService, deviceService, exportService }
+  return { nodeService, deviceService: devices.deviceService, exportService }
 }
