@@ -138,6 +138,19 @@ async function verify() {
     await closed('main')
   }
 
+  step('restarting itself')
+  const replaced = installed.running()
+  const asked = Date.now()
+  await node.relaunch({})
+  const isReplaced = () => {
+    const now = installed.running()
+    return now.length === replaced.length && !now.some((pid) => replaced.includes(pid))
+  }
+  await settles(isReplaced, 'the app and its Hub are new processes and nothing is left of the old ones', () => `${replaced} → ${installed.running()}`)
+  status = await connected()
+  console.log(`    after ${seconds(asked)} s`)
+  check(!status.onboardingRequired && status.recording.state === RecordingState.PAUSED, 'it is set up and paused as before', RecordingState[status.recording.state])
+
   step('quitting')
   await quit()
 
@@ -180,7 +193,11 @@ async function quit() {
   const asked = Date.now()
   await app.quit()
   await settles(() => installed.running().length === 0, 'the app and its Hub are gone')
-  console.log(`    after ${((Date.now() - asked) / 1000).toFixed(1)} s`)
+  console.log(`    after ${seconds(asked)} s`)
+}
+
+function seconds(since) {
+  return ((Date.now() - since) / 1000).toFixed(1)
 }
 
 async function closed(page) {
@@ -210,9 +227,15 @@ async function shown(page, locale) {
   return seen
 }
 
-/** 存下现在各窗口的样子。 */
+/** 存下现在各窗口的样子，等它们的内容不再变。 */
 async function keep(name) {
   if (!options.pictures) return
+  const text = async () => JSON.stringify((await app.look()).windows.map(({ content }) => content?.text))
+  await until(async () => {
+    const before = await text()
+    await sleep(500)
+    return (await text()) === before
+  })
   mkdirSync(options.pictures, { recursive: true })
   for (const { page, picture } of (await app.look({ pictures: true })).windows) if (picture) cpSync(picture, join(options.pictures, `${name}-${page}.png`))
 }
