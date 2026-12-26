@@ -4,6 +4,8 @@
 //! 没有别的进程的窗口（[`Stage::assert_only_ours`]），所以画面里只有合成内容。
 #![allow(dead_code, reason = "测试与探针各用一部分")]
 
+pub mod page;
+
 use std::ffi::c_void;
 use std::sync::mpsc;
 use std::sync::{Mutex, MutexGuard, Once, PoisonError};
@@ -293,15 +295,19 @@ impl Stage {
         listed.next().expect("window is listed")
     }
 
-    /// 幕布上面只有我们自己的窗口，截整屏不会带进用户的内容。点击穿透的浮层（显卡驱动、录屏工具的）没有内容，不算。
-    pub fn assert_only_ours(&self) {
+    /// 幕布上面第一个别的进程的窗口在哪一层；没有时截整屏不会带进用户的内容。点击穿透的浮层（显卡驱动、录屏工具的）
+    /// 没有内容，不算。
+    pub fn intruder(&self) -> Option<i32> {
         let windows = self.snapshot().windows;
-        let above = windows.iter().take_while(|window| window.window_id != self.curtain.id());
-        for window in above {
-            let ours = window.pid == std::process::id() || window.layer >= 1000 || window.frame.area() < 4.0;
-            assert!(ours, "a window of another program is above the curtain (layer {})", window.layer);
-        }
         assert!(windows.iter().any(|window| window.window_id == self.curtain.id()), "the curtain is not visible");
+        let mut above = windows.iter().take_while(|window| window.window_id != self.curtain.id());
+        let is_foreign =
+            |window: &&RawWindow| window.pid != std::process::id() && window.layer < 1000 && window.frame.area() >= 4.0;
+        above.find(is_foreign).map(|window| window.layer)
+    }
+
+    pub fn assert_only_ours(&self) {
+        assert_eq!(self.intruder(), None, "a window of another program is above the curtain");
     }
 }
 
