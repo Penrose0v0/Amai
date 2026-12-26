@@ -64,6 +64,8 @@ pub struct SetAsideOutbox {
     pub records: u64,
     pub oldest: Option<Timestamp>,
     pub newest: Option<Timestamp>,
+    /// 记录与图像文件的字节数。
+    pub bytes: u64,
     /// 原来就要交给现在连着的这个 Hub（换过身份），而不是另一个。
     pub is_same_hub: bool,
 }
@@ -164,6 +166,7 @@ impl SetAsideOutboxes {
             records: status.pending(),
             oldest: status.oldest,
             newest: status.newest,
+            bytes: status.bytes,
             is_same_hub: place.is_same_hub,
         }))
     }

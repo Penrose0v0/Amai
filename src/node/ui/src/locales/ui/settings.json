@@ -27,8 +27,11 @@
   "每秒": { "en": "Every second", "ja": "1 秒ごと" },
   "最多 {0} 分钟 · {1}": { "en": "up to {0} minutes · {1}", "ja": "最大 {0} 分 · {1}" },
   "已授权，重新启动后生效": { "en": "Allowed; takes effect after restart", "ja": "許可済み（再起動後に有効）" },
+  "会记录": { "en": "Recorded", "ja": "記録する" },
+  "全部窗口": { "en": "All windows", "ja": "すべてのウインドウ" },
+  "标题里有「{0}」的窗口": { "en": "Windows with “{0}” in the title", "ja": "タイトルに「{0}」を含むウインドウ" },
+  "{0}：标题里有「{1}」的窗口": { "en": "{0}: windows with “{1}” in the title", "ja": "{0}：タイトルに「{1}」を含むウインドウ" },
   "无痕窗口": { "en": "Private browsing windows", "ja": "プライベートブラウズのウインドウ" },
-  "默认不记录": { "en": "Not recorded by default", "ja": "デフォルトでは記録しない" },
   "按窗口标题识别浏览器的无痕窗口，可能认不出来：不想被记录时，请先暂停记录。可以在配置文件里关闭这一项。": {
     "en": "Private, Incognito and InPrivate windows are recognized by their window title, so some may be missed: pause recording first when something must not be recorded. You can turn this off in the configuration file.",
     "ja": "プライベートブラウズのウインドウはタイトルから判別するため、見落とすことがあります。記録されたくないときは、先に記録を一時停止してください。この項目は設定ファイルでオフにできます。"

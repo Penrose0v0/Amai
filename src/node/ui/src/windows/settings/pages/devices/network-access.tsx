@@ -1,5 +1,4 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
 import { FormContent, FormRow, FormSection } from '@/components/form'
 import { InlineError } from '@/components/states'
 import { Switch } from '@/components/ui/choice'
@@ -54,32 +53,20 @@ export function NetworkAccessSection() {
 }
 
 function NetworkRow({ access, host, onChange }: { access: NetworkAccess; host: string; onChange: (host: string) => void }) {
-  // 选定一个网络之后 Node 只给出它的地址。记下选之前看到的，可以直接换成另一个。
-  const [seen, setSeen] = useState<readonly string[]>([])
-  const available = access.host === '' ? access.reachableAddresses.flatMap(ipAddress) : seen
-  const hosts = [...new Set([...available, ...(host === '' ? [] : [host])])]
-  const choose = (value: string) => {
-    setSeen(hosts)
-    onChange(value === ALL ? '' : value)
-  }
+  // 选定的那个网络现在可能没有连上。
+  const hosts = [...new Set([...access.networks, ...(host === '' ? [] : [host])])]
   return (
     <FormRow label={t('网络')}>
       {(control) => (
         <Select
           {...control}
           value={host || ALL}
-          onValueChange={choose}
+          onValueChange={(value) => onChange(value === ALL ? '' : value)}
           options={[{ value: ALL, label: t('所有网络') }, ...hosts.map((address) => ({ value: address, label: address }))]}
         />
       )}
     </FormRow>
   )
-}
-
-/** 从 `192.0.2.7:7419`、`[fd00::7]:7419`、`fd00::7` 里取出 IP 地址。主机名不属于哪一个网络，不能选。 */
-function ipAddress(address: string): string[] {
-  const host = address.replace(/^\[(.+)\](:\d+)?$/, '$1').replace(/^([^:]+):\d+$/, '$1')
-  return host.includes(':') || /^\d+(\.\d+){3}$/.test(host) ? [host] : []
 }
 
 /** 新设备上该输入什么；现在连不进来时为什么。还没有结果时什么都不说。 */

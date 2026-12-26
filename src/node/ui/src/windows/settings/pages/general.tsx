@@ -1,6 +1,7 @@
 /** 设置的「通用」：开始与暂停记录、登录时打开、语言、记忆的 Markdown 导出。 */
 import { Code, ConnectError } from '@connectrpc/connect'
 import { useMutation } from '@tanstack/react-query'
+import type { ReactNode } from 'react'
 import { FormContent, FormPage, FormRow, FormSection } from '@/components/form'
 import { InlineError } from '@/components/states'
 import { Button } from '@/components/ui/button'
@@ -58,6 +59,7 @@ function RecordingSection() {
 
 function OpenAtLoginSection({ preferences, onFailure }: { preferences: Preferences | undefined; onFailure: () => void }) {
   const update = useUpdatePreferences()
+  const openSettings = useMutation(rpcMutation(NodeService.method.openLoginItemSettings))
   const state = preferences?.openAtLogin ?? OpenAtLogin.UNSPECIFIED
   const registered = state === OpenAtLogin.ON || state === OpenAtLogin.REQUIRES_APPROVAL
   return (
@@ -72,7 +74,14 @@ function OpenAtLoginSection({ preferences, onFailure }: { preferences: Preferenc
           />
         )}
       </FormRow>
-      {state === OpenAtLogin.REQUIRES_APPROVAL ? <Note text={t('macOS 还没有允许：请在系统设置的「登录项」里打开 Amai。')} /> : null}
+      {state === OpenAtLogin.REQUIRES_APPROVAL ? (
+        <Note text={t('macOS 还没有允许：请在系统设置的「登录项」里打开 Amai。')}>
+          <Button disabled={openSettings.isPending} onClick={() => openSettings.mutate({})}>
+            {t('打开系统设置')}
+          </Button>
+        </Note>
+      ) : null}
+      {openSettings.isError ? <Failure text={systemReason(openSettings.error)} /> : null}
       {state === OpenAtLogin.UNAVAILABLE ? <Note text={t('这份 Amai 不能登记为登录项：请先把它移到「应用程序」文件夹，再从那里打开。')} /> : null}
       {update.isError ? <Failure text={t('没有改成功：{0}', systemReason(update.error))} /> : null}
     </FormSection>
@@ -124,8 +133,13 @@ function ExportSection({ preferences }: { preferences: Preferences | undefined }
   )
 }
 
-function Note({ text }: { text: string }) {
-  return <FormContent className="text-callout text-muted-foreground">{text}</FormContent>
+function Note({ text, children }: { text: string; children?: ReactNode }) {
+  return (
+    <FormContent className="flex items-center gap-3 text-callout text-muted-foreground">
+      <p className="min-w-0 flex-1">{text}</p>
+      {children}
+    </FormContent>
+  )
 }
 
 function Failure({ text }: { text: string }) {

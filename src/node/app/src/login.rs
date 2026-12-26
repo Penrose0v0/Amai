@@ -7,4 +7,4 @@ mod system;
 #[path = "login/windows.rs"]
 mod system;
 
-pub(crate) use system::LoginItem;
+pub(crate) use system::{LoginItem, open_settings};

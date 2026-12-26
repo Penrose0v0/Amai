@@ -189,7 +189,8 @@ impl DeviceSettings {
     pub fn perception(&self) -> pb::GetPerceptionSettingsResponse {
         let DeviceSettingsOptions { configuration: Configuration { screen, spool, exclusions, .. }, apps, .. } =
             &self.options;
-        let named = exclusions.app_ids.iter().map(|id| apps.info(id, 0).map_or_else(|| id.clone(), |app| app.name));
+        let name = |id: &String| apps.info(id, 0).map_or_else(|| id.clone(), |app| app.name);
+        let named = exclusions.app_ids.iter().map(name);
         let mut excluded: Vec<String> = named.chain(exclusions.app_names.iter().cloned()).collect();
         excluded.sort_by_cached_key(|name| (name.to_lowercase(), name.clone()));
         excluded.dedup();
@@ -198,6 +199,16 @@ impl DeviceSettings {
             spool_max_age_seconds: whole_seconds(spool.max_age),
             spool_max_bytes: spool.max_bytes.try_into().unwrap_or(i64::MAX),
             excluded_apps: excluded,
+            excludes_private_windows: exclusions.exclude_private_browsing,
+            excluded_windows: exclusions
+                .window_rules
+                .iter()
+                .map(|rule| pb::ExcludedWindows {
+                    app: rule.app_id.as_ref().map(name).unwrap_or_default(),
+                    title_contains: rule.title_contains.clone(),
+                    ..Default::default()
+                })
+                .collect(),
             ..Default::default()
         }
     }
@@ -251,6 +262,7 @@ fn last_export(memory: &Path) -> Option<Timestamp> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::config::WindowPrivacyRule;
     use crate::instance::Instance;
     use crate::node::shell::RecordingShell;
     use crate::platform::AppInfo;
@@ -271,6 +283,10 @@ mod tests {
         let preferences = Arc::new(MemoryPreferences::default());
         let mut configuration = config.load().configuration;
         configuration.exclusions.app_names = vec!["Zebra".into(), "Passwords".into()];
+        configuration.exclusions.window_rules = vec![
+            WindowPrivacyRule { app_id: Some("com.apple.Passwords".into()), title_contains: String::new() },
+            WindowPrivacyRule { app_id: None, title_contains: "Payroll".into() },
+        ];
         let folders = Folders { data: directory.join("data"), memory: directory.join("memory") };
         let options = DeviceSettingsOptions {
             config,
@@ -360,6 +376,9 @@ mod tests {
         assert_eq!(shown.excluded_apps.iter().filter(|name| *name == "Passwords").count(), 1);
         assert_eq!(shown.excluded_apps.last().unwrap(), "Zebra");
         assert!(shown.excluded_apps.contains(&"com.bitwarden.desktop".to_owned()), "an app that is not installed");
+        assert!(shown.excludes_private_windows);
+        let rules = shown.excluded_windows.iter().map(|rule| (rule.app.as_str(), rule.title_contains.as_str()));
+        assert_eq!(rules.collect::<Vec<_>>(), [("Passwords", ""), ("", "Payroll")]);
     }
 
     #[test]

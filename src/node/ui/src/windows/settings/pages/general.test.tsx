@@ -80,6 +80,8 @@ describe('opening at login', () => {
     await waitFor(() => expect(toggle()).toBeEnabled())
     await user.click(toggle())
     expect(await screen.findByText('macOS 还没有允许：请在系统设置的「登录项」里打开 Amai。')).toBeInTheDocument()
+    await user.click(within(section('启动')).getByRole('button', { name: '打开系统设置' }))
+    await waitFor(() => expect(world.opened).toEqual(['login items']))
     expect(toggle()).toBeChecked()
     expect(within(section('启动')).queryByRole('alert')).not.toBeInTheDocument()
   })

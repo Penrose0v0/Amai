@@ -14,8 +14,9 @@ use tokio::sync::watch;
 
 pub use pb::watch_navigation_response::Destination;
 
+/// 系统给出的原因，会显示给用户。
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
-#[error("shell: {0}")]
+#[error("{0}")]
 pub struct ShellError(pub String);
 
 /// 在文件管理器里显示什么。
@@ -43,6 +44,8 @@ pub trait Shell: Send + Sync + 'static {
 
     fn open_at_login(&self) -> pb::OpenAtLogin;
     fn set_open_at_login(&self, enabled: bool) -> Result<pb::OpenAtLogin, ShellError>;
+    /// 打开系统设置里管理"登录时打开"的页面。
+    fn open_login_item_settings(&self) -> Result<(), ShellError>;
 
     /// 收尾（`Node::stop`）之后重新打开应用。立即返回。
     fn relaunch(&self);
@@ -82,6 +85,9 @@ impl Shell for NoShell {
     }
     fn set_open_at_login(&self, _: bool) -> Result<pb::OpenAtLogin, ShellError> {
         Ok(pb::OpenAtLogin::Unavailable)
+    }
+    fn open_login_item_settings(&self) -> Result<(), ShellError> {
+        Err(ShellError("no shell".into()))
     }
     fn relaunch(&self) {}
 }
@@ -205,6 +211,10 @@ impl Shell for RecordingShell {
     fn set_open_at_login(&self, enabled: bool) -> Result<pb::OpenAtLogin, ShellError> {
         self.record(format!("open at login {enabled}"));
         Ok(if enabled { pb::OpenAtLogin::On } else { pb::OpenAtLogin::Off })
+    }
+    fn open_login_item_settings(&self) -> Result<(), ShellError> {
+        self.record("open login items");
+        Ok(())
     }
     fn relaunch(&self) {
         self.record("relaunch");

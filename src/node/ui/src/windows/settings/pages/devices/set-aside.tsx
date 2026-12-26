@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/dialog'
 import { Spinner } from '@/components/ui/feedback'
 import { DeviceService, type RecoverSetAsideRecordsResponse, type SetAsideRecords } from '@/gen/amai/node/v1/devices_pb'
-import { formatDateTimeRange, toDate } from '@/lib/format'
+import { formatBytes, formatDateTimeRange, toDate } from '@/lib/format'
 import { t } from '@/lib/i18n'
 import { invalidate, rpcMutation, rpcQuery } from '@/lib/rpc'
 import { OutcomeText, type Outcome } from '../model/form-parts'
@@ -30,7 +30,9 @@ export function SetAsideSection() {
       {items.map((item) => (
         <FormContent key={item.id} className="flex items-center gap-4">
           <div className="min-w-0 flex-1">
-            <p>{t('{0} 条屏幕记录', item.count)}</p>
+            <p>
+              {t('{0} 条屏幕记录', item.count)} <span className="text-muted-foreground">· {formatBytes(item.bytes)}</span>
+            </p>
             <Origin item={item} />
             {recover.isPending && recover.variables.id === item.id ? (
               <p role="status" className="mt-1 flex items-center gap-1.5 text-callout text-muted-foreground">

@@ -1,7 +1,8 @@
+import { create } from '@bufbuild/protobuf'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, test } from 'vitest'
-import { IssueAction, IssueKind, NodeService, PermissionKind, PermissionState, RecordingState } from '@/gen/amai/node/v1/node_pb'
+import { ExcludedWindowsSchema, IssueAction, IssueKind, NodeService, PermissionKind, PermissionState, RecordingState } from '@/gen/amai/node/v1/node_pb'
 import { renderWithMock } from '@/test/render'
 import { section } from '../shared/testing'
 import PerceptionPage from './perception'
@@ -74,10 +75,26 @@ describe('what is not recorded', () => {
     const { user, world } = await renderWithMock(<PerceptionPage />)
     const excluded = within(section('不记录的内容'))
     expect(await excluded.findByText('Bitwarden')).toBeInTheDocument()
-    expect(excluded.getAllByText('不记录')).toHaveLength(5)
     expect(excluded.getByText(/按窗口标题识别浏览器的无痕窗口，可能认不出来/)).toBeInTheDocument()
+    expect(excluded.getByText('标题里有「Payroll」的窗口')).toBeInTheDocument()
+    expect(excluded.getAllByText('不记录')).toHaveLength(7)
     await user.click(excluded.getByRole('button', { name: '显示配置文件' }))
     await waitFor(() => expect(world.opened).toEqual(['folder:CONFIG']))
+  })
+
+  test('shows what the configuration file says about windows', async () => {
+    const { world } = await renderWithMock(<PerceptionPage />)
+    world.adjust(NodeService.method.getPerceptionSettings, (settings) => {
+      settings.excludesPrivateWindows = false
+      settings.excludedWindows = [
+        create(ExcludedWindowsSchema, { app: 'Editor', titleContains: 'Payroll' }),
+        create(ExcludedWindowsSchema, { app: 'Ledger' }),
+      ]
+    })
+    const excluded = within(section('不记录的内容'))
+    expect(await excluded.findByText('会记录')).toBeInTheDocument()
+    expect(excluded.getByText('Editor：标题里有「Payroll」的窗口')).toBeInTheDocument()
+    expect(excluded.getByText('Ledger')).toBeInTheDocument()
   })
 
   test('says when the list may be incomplete', async () => {

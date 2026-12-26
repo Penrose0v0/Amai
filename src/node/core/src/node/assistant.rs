@@ -422,7 +422,7 @@ impl Assistant {
             .inspect(move |event| {
                 // 流结束或被丢弃时才算这一轮结束，`answering` 跟着流走。
                 if matches!(event, Ok(answer) if matches!(answer.event, Some(hub::ask_response::Event::Finished(_)))) {
-                    answering.used = None;
+                    answering.finish();
                 }
             })
             .boxed())
@@ -456,6 +456,13 @@ struct Answering {
     /// 这一轮用掉的选区。停止或出错、没有得到完整的回答时还回去：重试的那一轮再也读不到它。
     used: Option<HandedOver>,
     opening: u64,
+}
+
+impl Answering {
+    /// 得到了完整的回答：选区用过了。
+    fn finish(&mut self) {
+        self.used = None;
+    }
 }
 
 impl Drop for Answering {
