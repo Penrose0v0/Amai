@@ -1,4 +1,4 @@
-import { act, screen, waitFor } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import { expect, test } from 'vitest'
 import { SettingsPage, Window } from '@/gen/amai/node/v1/node_pb'
 import { renderWithMock } from '@/test/render'
@@ -38,4 +38,16 @@ test('a page that is not known opens the first one', async () => {
   localStorage.setItem('amai.settings-page', '99')
   await renderWithMock(<SettingsWindow />)
   expect(selected()).toBe('通用')
+})
+
+test('the pages whose settings are kept by the hub on another device say so', async () => {
+  const { user } = await renderWithMock(<SettingsWindow />, { remote: '1' })
+  const pages: string[] = []
+  for (const { textContent: name } of screen.getAllByRole('tab')) {
+    await user.click(screen.getByRole('tab', { name }))
+    const page = screen.getByRole('tabpanel', { name })
+    await waitFor(() => expect(within(page).getAllByRole('heading')).not.toHaveLength(0))
+    if (within(page).queryByText(/^这些设置保存在「Demo Hub」上，对连接它的所有设备生效/)) pages.push(name)
+  }
+  expect(pages).toEqual(['模型', '助手', '隐私'])
 })
