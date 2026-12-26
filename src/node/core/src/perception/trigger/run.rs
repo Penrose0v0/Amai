@@ -520,4 +520,6 @@ impl Driver {
 }
 
 #[cfg(test)]
+mod day;
+#[cfg(test)]
 mod tests;

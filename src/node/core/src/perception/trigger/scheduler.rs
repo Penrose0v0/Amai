@@ -306,6 +306,15 @@ impl CaptureScheduler {
         }
     }
 
+    #[cfg(test)]
+    pub fn is_bounded(&self) -> bool {
+        self.recent.len() <= self.config.max_per_minute
+            && self.pending.as_ref().is_none_or(|window| {
+                window.reasons.len() <= TriggerKind::ALL.len()
+                    && window.pointer_locations.len() <= MAX_POINTER_LOCATIONS
+            })
+    }
+
     fn due_before_rate_limit(&self, window: &Pending) -> Instant {
         let Some(last) = self.last_request_at else { return window.ready_at };
         let is_soft = window.reasons.iter().all(|reason| is_soft(reason.kind));
@@ -360,7 +369,7 @@ fn merge(mut reasons: Vec<Reason>) -> CaptureTrigger {
 mod tests {
     use TriggerKind::*;
 
-    use super::super::fixtures::{ManualTime, ms};
+    use super::super::fixtures::{ManualTime, Random, ms};
     use super::*;
 
     const FULL: PowerProfile = PowerProfile::Performance;
@@ -779,19 +788,6 @@ mod tests {
     }
 
     // MARK: 不变式
-
-    /// 固定种子的伪随机数（SplitMix64）。
-    struct Random(u64);
-
-    impl Random {
-        fn below(&mut self, limit: u64) -> u64 {
-            self.0 = self.0.wrapping_add(0x9E37_79B9_7F4A_7C15);
-            let mut value = self.0;
-            value = (value ^ (value >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
-            value = (value ^ (value >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
-            (value ^ (value >> 31)) % limit
-        }
-    }
 
     /// 运行循环按 `next_deadline` 睡：算早了会空转，算晚了会漏采。
     #[test]

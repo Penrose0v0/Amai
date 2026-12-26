@@ -13,6 +13,19 @@ pub const fn ms(value: u64) -> Duration {
     Duration::from_millis(value)
 }
 
+/// 固定种子的伪随机数（SplitMix64）。
+pub struct Random(pub u64);
+
+impl Random {
+    pub fn below(&mut self, limit: u64) -> u64 {
+        self.0 = self.0.wrapping_add(0x9E37_79B9_7F4A_7C15);
+        let mut value = self.0;
+        value = (value ^ (value >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+        value = (value ^ (value >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+        (value ^ (value >> 31)) % limit
+    }
+}
+
 /// 测试手动拨动的时间。
 #[derive(Clone)]
 pub struct ManualTime {
@@ -81,8 +94,12 @@ impl BeatCounters {
 
     /// 从 `from` 到 `to`（含）每隔 `every` 毫秒一次输入。
     pub fn add_repeated(&self, input: Input, from: u64, to: u64, every: u64) {
+        self.extend((from..=to).step_by(every as usize).map(|at| (at, input)));
+    }
+
+    pub fn extend(&self, inputs: impl IntoIterator<Item = (u64, Input)>) {
         let mut state = self.state.lock().unwrap();
-        state.upcoming.extend((from..=to).step_by(every as usize).map(|at| (at, input)));
+        state.upcoming.extend(inputs);
         state.upcoming.sort_by_key(|(at, _)| std::cmp::Reverse(*at));
     }
 
