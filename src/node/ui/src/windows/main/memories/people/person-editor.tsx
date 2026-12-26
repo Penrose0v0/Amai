@@ -13,6 +13,7 @@ import { PrivacyLevel } from '@/gen/amai/v1/common_pb'
 import { PeopleService } from '@/gen/amai/v1/people_pb'
 import type { PersonRecord } from '@/gen/amai/v1/records_pb'
 import { t } from '@/lib/i18n'
+import { isComposing } from '@/lib/platform'
 import { ASSIGNABLE_LEVELS, privacyLevelAudience, privacyLevelName } from '@/lib/privacy'
 import { call, rpcQuery } from '@/lib/rpc'
 import { cn } from '@/lib/utils'
@@ -211,8 +212,7 @@ function GrowingField({ className, ...props }: ComponentProps<'textarea'>) {
     ref.current.style.height = `${ref.current.scrollHeight + 2}px`
   }, [props.value])
   const submitOnEnter = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    // 用输入法时 Enter 是选定候选的字；WebKit 在选定之后才报告这次按键，只能从 229 认出来。
-    if (event.key !== 'Enter' || event.shiftKey || event.altKey || event.nativeEvent.isComposing || event.keyCode === 229) return
+    if (event.key !== 'Enter' || event.shiftKey || event.altKey || isComposing(event.nativeEvent)) return
     event.preventDefault()
     event.currentTarget.form?.requestSubmit()
   }
