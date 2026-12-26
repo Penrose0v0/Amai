@@ -1,20 +1,20 @@
 //! 实时上下文测试用的假平台，以及合成的一屏：主屏 1000×800，左边是前台应用的窗口，右边是另一个应用的窗口。
 
 use std::collections::VecDeque;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, mpsc};
 use std::time::Duration;
 
 use bytes::Bytes;
 use futures::FutureExt;
 use futures::future::{BoxFuture, ready};
 use jiff::Timestamp;
+use tokio::sync::oneshot;
 use zune_jpeg::JpegDecoder;
 use zune_jpeg::zune_core::bytestream::ZCursor;
 use zune_jpeg::zune_core::colorspace::ColorSpace;
 use zune_jpeg::zune_core::options::DecoderOptions;
 
 use super::{BackgroundFrame, LiveContext, LiveContextError, LiveSources, ScreenImage, ScreenScope, TargetApp};
-use crate::blocking::BlockingLane;
 use crate::capture::{AxCapture, AxNode, AxSnapshot, AxUnavailable, OcrLine, OcrResult};
 use crate::clock::{Clock, ManualClock};
 use crate::geometry::Rect;
@@ -22,7 +22,7 @@ use crate::image::PixelImage;
 use crate::perception::fingerprint::ScreenFingerprint;
 use crate::perception::privacy::{ExcludedApps, ExclusionRules};
 use crate::perception::windows::fixtures::{Color, MAIN, RED, SECRET, canvas, fill, window};
-use crate::perception::windows::{PixelRect, PixelView, PrivateWindows, WindowPrivacyRule};
+use crate::perception::windows::{PixelRect, PixelView, WindowPrivacyRule};
 use crate::platform::{
     AccessibilityReader, AxReadLimits, AxTarget, CapturedFrame, FocusReading, FrontmostApp, FrontmostAppSource,
     Permission, PermissionSource, PermissionStatus, RawWindow, RecognizeError, ScreenCapture, ScreenCaptureError,
@@ -172,6 +172,26 @@ impl Meanwhile {
     }
 }
 
+/// 让一个调用卡住，直到这个值被释放。
+pub(super) struct Hang {
+    /// 已经卡在里面了。
+    pub entered: oneshot::Receiver<()>,
+    _release: mpsc::Sender<()>,
+}
+
+impl Hang {
+    /// 第二项交给 [`Meanwhile::set`]。
+    pub fn new() -> (Self, impl FnOnce() + Send + 'static) {
+        let (enter, entered) = oneshot::channel();
+        let (release, released) = mpsc::channel::<()>();
+        let wait = move || {
+            let _ = enter.send(());
+            let _ = released.recv();
+        };
+        (Self { entered, _release: release }, wait)
+    }
+}
+
 #[derive(Default)]
 pub(super) struct FakeScreen {
     pub displays: Mutex<Vec<(u32, PixelImage)>>,
@@ -302,6 +322,8 @@ impl TextRecognizer for FakeRecognizer {
         async move {
             *self.calls.lock().unwrap() += 1;
             self.during_recognition.happens();
+            // 识别要一会儿：同时进行的别的读取在这期间继续。
+            tokio::task::yield_now().await;
             let scripted = self.script.lock().unwrap().pop_front();
             if let Some(result) = scripted {
                 return result.await;
@@ -466,9 +488,7 @@ impl Harness {
             clock: clock.clone(),
         };
         let target = Arc::new(TargetApp::follow(&*frontmost, OWN_PID));
-        let private_windows =
-            Arc::new(PrivateWindows::new(accessibility.clone(), Arc::new(BlockingLane::new("private windows"))));
-        let live = Arc::new(LiveContext::new(sources, target, private_windows, rules));
+        let live = Arc::new(LiveContext::new(sources, target, rules));
         live.set_background_active(true);
         Self { live, frontmost, screen, windows, recognizer, selection, accessibility, status, clock }
     }

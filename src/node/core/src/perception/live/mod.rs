@@ -203,12 +203,12 @@ pub struct BackgroundFrame {
 pub struct LiveContext {
     sources: LiveSources,
     target: Arc<TargetApp>,
-    private_windows: Arc<PrivateWindows>,
+    private_windows: PrivateWindows,
     state: Arc<Mutex<State>>,
     /// 要目标应用回应的读取：焦点、控件树。
     target_reads: Arc<BlockingLane>,
-    /// 窗口清单与密码输入的判断。与上面的分开：目标应用卡住时，它们不跟着排队、不会因此被当作判断不了。
-    checks: BlockingLane,
+    /// 判定用的读取：窗口清单、无痕窗口的核对、密码输入。与上面的分开：目标应用卡住时，它们不跟着排队、不会因此被当作判断不了。
+    checks: Arc<BlockingLane>,
     /// 同时来的几次读取依次进行，后一次用得上前一次的结果：面板打开时的准备与用户提问常常紧挨着。
     text_reads: tokio::sync::Mutex<()>,
     recent_reads: tokio::sync::Mutex<()>,
@@ -260,14 +260,7 @@ impl State {
 
 impl LiveContext {
     /// 要在异步运行时里创建：从此刻起，每个来到前台的应用都会为读取选区做准备。
-    ///
-    /// `private_windows` 与后台采集共用同一个，核对过的窗口不再核对。
-    pub fn new(
-        sources: LiveSources,
-        target: Arc<TargetApp>,
-        private_windows: Arc<PrivateWindows>,
-        rules: ExclusionRules,
-    ) -> Self {
+    pub fn new(sources: LiveSources, target: Arc<TargetApp>, rules: ExclusionRules) -> Self {
         let state = Arc::new(Mutex::new(State {
             rules: Arc::new(rules),
             rules_version: 0,
@@ -279,15 +272,16 @@ impl LiveContext {
             recent: RecentScreens::default(),
         }));
         let target_reads = Arc::new(BlockingLane::new("live target"));
+        let checks = Arc::new(BlockingLane::new("live checks"));
         let preparing =
             focus::prepare_apps(target.watch(), state.clone(), sources.selection.clone(), target_reads.clone());
         Self {
+            private_windows: PrivateWindows::new(sources.accessibility.clone(), checks.clone()),
             sources,
             target,
-            private_windows,
             state,
             target_reads,
-            checks: BlockingLane::new("live checks"),
+            checks,
             text_reads: tokio::sync::Mutex::default(),
             recent_reads: tokio::sync::Mutex::default(),
             _preparing: AbortOnDropHandle::new(tokio::spawn(preparing)),

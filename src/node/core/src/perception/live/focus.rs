@@ -4,7 +4,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use tokio::sync::watch;
-use tokio::time::timeout;
+use tokio::time::{Instant, timeout};
 
 use super::capture::{EXCLUDED_WINDOW, ReadContext, blocked};
 use super::{FocusSnapshot, LiveContext, LiveContextError, State};
@@ -14,8 +14,8 @@ use crate::platform::{FocusReading, FrontmostApp, Permission, SecureInput, Selec
 
 /// 读一次焦点（判定窗口、读标题与选区）的时限，到时只给出是哪个应用。
 pub(super) const FOCUS_LIMIT: Duration = Duration::from_millis(1200);
-/// 控件树给不出选区时，再经目标应用的"复制"读一次的时限。
-const COPY_LIMIT: Duration = Duration::from_millis(1500);
+/// 打开面板前的读取总共最多这么久，包括经"复制"读选区：用户按下快捷键之后，面板要等它。
+pub(super) const OPENING_LIMIT: Duration = Duration::from_secs(2);
 const PREPARE_LIMIT: Duration = Duration::from_secs(1);
 
 /// 每次有应用来到前台都让它做准备（[`SelectionSource::prepare`]）。这会改变那个应用的状态，所以不允许读取的应用不去碰。
@@ -67,6 +67,7 @@ impl LiveContext {
     }
 
     async fn readable_focus(&self, empty: FocusSnapshot, may_copy: bool) -> Result<FocusSnapshot, LiveContextError> {
+        let started = Instant::now();
         let read = self.begin().await?;
         let Some(app) = read.app.clone() else { return Ok(empty) };
         let only_app =
@@ -78,7 +79,8 @@ impl LiveContext {
         if may_copy
             && reading.selected_text.is_none()
             && self.secure_input().await == SecureInput::Inactive
-            && let Some(copied) = self.read_app(&read, &app, true, COPY_LIMIT).await?
+            && let limit = OPENING_LIMIT.saturating_sub(started.elapsed())
+            && let Some(copied) = self.read_app(&read, &app, true, limit).await?
         {
             reading = copied;
         }

@@ -122,18 +122,13 @@ async fn the_control_tree_replaces_recognition_when_it_explains_the_picture() {
 #[tokio::test(start_paused = true)]
 async fn an_app_that_does_not_answer_only_delays_the_text_for_a_moment() {
     let h = Harness::plain();
-    let (release, hanging) = std::sync::mpsc::channel::<()>();
-    let (entered, reading) = tokio::sync::oneshot::channel();
-    h.accessibility.during_read.set(move || {
-        let _ = entered.send(());
-        let _ = hanging.recv();
-    });
+    let (hang, wait) = Hang::new();
+    h.accessibility.during_read.set(wait);
     let live = h.live.clone();
     let text = tokio::spawn(async move { live.screen_text(FocusedWindow, MAX_AGE).await });
-    reading.await.unwrap();
+    hang.entered.await.unwrap();
     tokio::time::advance(TREE_LIMIT).await;
     assert_eq!(text.await.unwrap().unwrap(), "public text");
-    release.send(()).unwrap();
 }
 
 #[tokio::test(start_paused = true)]
