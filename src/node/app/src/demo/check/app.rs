@@ -4,6 +4,8 @@ use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
 use amai_node_core::config::Language;
+#[cfg(windows)]
+use amai_node_core::node::shell::Reveal;
 use tauri::Manager;
 
 use super::{Check, pause, system};
@@ -52,6 +54,33 @@ pub(super) async fn quit_with_an_open_menu(check: &mut Check) {
     let _ = copy.kill();
     let _ = copy.wait();
     check.expect("the app quits while its menu is open", opened && has_quit, (opened, took));
+}
+
+/// 系统的选文件夹的对话框，与在资源管理器里显示。只取消，不选：选过的位置系统会记住。
+#[cfg(windows)]
+pub(super) async fn folders(check: &mut Check) {
+    let shell = check.node.shell().clone();
+    check.parts().pages.open(&check.app, Page::Settings);
+    check.shown(Page::Settings).await;
+    check.until_focused(Page::Settings).await;
+    let choice = tokio::spawn(shell.choose_folder());
+    let belongs = check.within(super::LIMIT, async || check.on_main(system::cancel_dialog_of_settings).await).await;
+    let choice = tokio::time::timeout(super::LIMIT, choice).await;
+    let is_cancelled = matches!(choice, Ok(Ok(None)));
+    check.expect("a folder is chosen in a dialog of the window in use", belongs == Some(true), belongs);
+    check.expect("cancelling it chooses nothing", is_cancelled, "");
+
+    let folder = check.state_directory.join("Synthetic folder 合成 フォルダ");
+    let file = folder.join("synthetic.md");
+    std::fs::create_dir_all(&folder).and_then(|()| std::fs::write(&file, "synthetic")).expect("a writable directory");
+    for (what, reveal) in [("a folder", Reveal::Folder(&folder)), ("a file in its folder", Reveal::Item(&file))] {
+        let already_open = system::explorer_windows();
+        let asked = shell.reveal(reveal);
+        let shown = check.until(|_| system::close_explorer("Synthetic folder", &already_open)).await;
+        check.expect("Explorer shows it", asked.is_ok() && shown, what);
+    }
+    let missing = shell.reveal(Reveal::Folder(&folder.join("missing")));
+    check.expect("a folder that is gone is an error", missing.is_err(), "");
 }
 
 pub(super) async fn single_instance(check: &mut Check) {
