@@ -9,11 +9,10 @@ use std::time::Duration;
 
 use amai_contract::hub::record_result::Disposition;
 use amai_contract::hub::{
-    AppIdentity, ApprovePairingRequestRequest, DenyPairingRequestRequest, Device, DeviceTime, GetStatusRequest,
-    IngestServiceClient, ListDevicesRequest, ListPairingRequestsRequest, ObservationServiceClient, PairingRequest,
-    PairingServiceClient, PairingState, PreviewEraseRequest, RevokeDeviceRequest, SealedBatch, StatusServiceClient,
-    StreamRecord, SubmitRequest, Surface, TextBlock, TextContent, Trigger, WatchChangesRequest,
-    WatchChangesResponseView, sealed_batch, stream_record, surface, text_content,
+    ApprovePairingRequestRequest, DenyPairingRequestRequest, Device, GetStatusRequest, IngestServiceClient,
+    ListDevicesRequest, ListPairingRequestsRequest, ObservationServiceClient, PairingRequest, PairingServiceClient,
+    PairingState, PreviewEraseRequest, RevokeDeviceRequest, StatusServiceClient, StreamRecord, SubmitRequest,
+    WatchChangesRequest, WatchChangesResponseView, stream_record,
 };
 use amai_contract::node::{JoinError, JoinState, JoinStep};
 use amai_node_core::clock::SystemClock;
@@ -27,13 +26,13 @@ use amai_node_core::hub::keys::{DeviceIdentity, DeviceKeyStore};
 use amai_node_core::hub::monitor::{ConnectionMonitor, HubConnectionPhase};
 use amai_node_core::hub::pairing::{HubJoin, JoinContext, PairingAttempt, PairingError, PairingRequestWatcher};
 use amai_node_core::hub::remote::RemoteHubSettings;
-use amai_node_core::hub::testing::{HUB_BINARY, IsolatedHub};
+use amai_node_core::hub::testing::{HUB_BINARY, IsolatedHub, MemorySecrets, synthetic_batch};
 use amai_node_core::hub::{HubBody, HubClient, HubEndpoint, HubError};
 use amai_node_core::platform::SystemEvent;
 use bytes::Bytes;
 use connectrpc::ErrorCode;
 use http::{HeaderMap, Method, StatusCode};
-use hub_support::{Logs, MemoryPreferences, MemorySecrets, SystemEvents};
+use hub_support::{Logs, MemoryPreferences, SystemEvents};
 use tokio::sync::watch;
 
 /// 等一件应该很快发生的事（含最慢的一次轮询）。真的卡住时测试会失败而不是挂住。
@@ -144,46 +143,10 @@ async fn set_listening(hub: &HubClient, listen: &str) -> StatusCode {
     hub.http(Method::PUT, "/v1/admin/network", headers, body, None).await.unwrap().status()
 }
 
-fn batch(stream: u32, seq: i64) -> SealedBatch {
-    let time = buffa_types::Timestamp::from_unix(1_800_000_000 + seq, 0);
-    let text = TextBlock { text: format!("合成的第 {seq} 行"), ..Default::default() };
-    let surface = Surface {
-        surface_id: format!("{stream:08x}-0000-7000-9000-{seq:012x}"),
-        scope: surface::Scope::SCOPE_WINDOW.into(),
-        app: Some(AppIdentity {
-            platform: "macos".into(),
-            app_id: "com.example.notes".into(),
-            name: "Example Notes".into(),
-            ..Default::default()
-        })
-        .into(),
-        window_title: Some("合成窗口".into()),
-        is_focused: true,
-        secure_fields_checked: true,
-        text: Some(TextContent {
-            state: text_content::State::STATE_FRESH.into(),
-            blocks: vec![text],
-            ..Default::default()
-        })
-        .into(),
-        ..Default::default()
-    };
-    SealedBatch {
-        batch_id: format!("{stream:08x}-0000-7000-8000-{seq:012x}"),
-        time: Some(DeviceTime { wall_time: Some(time).into(), ..Default::default() }).into(),
-        trigger: Some(Trigger { kind: "appSwitch".into(), ..Default::default() }).into(),
-        redaction_version: 2,
-        l4_rules_version: "rules-2".into(),
-        modality: sealed_batch::Modality::MODALITY_SCREEN.into(),
-        surfaces: vec![surface],
-        ..Default::default()
-    }
-}
-
 async fn submit(node: &Node, seqs: std::ops::RangeInclusive<i64>) -> Result<(Vec<Disposition>, i64), HubError> {
     let records = seqs.map(|seq| StreamRecord {
         seq,
-        body: Some(stream_record::Body::Batch(Box::new(batch(node.stream, seq)))),
+        body: Some(stream_record::Body::Batch(Box::new(synthetic_batch(node.stream, seq)))),
         ..Default::default()
     });
     let stream_id = format!("stream-{}", node.stream);
