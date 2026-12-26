@@ -381,3 +381,7 @@ fn readable_by_page(mut response: Response<Vec<u8>>) -> Response<Vec<u8>> {
     );
     response
 }
+
+#[cfg(test)]
+#[path = "bridge/tests.rs"]
+mod tests;

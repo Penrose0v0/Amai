@@ -1,121 +1,138 @@
-//! 打开助手的全局快捷键：可选的组合与它们的写法。登记到系统在各平台的 `hot_key` 里。
+//! 打开助手的全局快捷键：把核心给出的写法（`command+shift+space`）换成系统的键码，登记到系统里。
 //!
-//! 不提供任意录制：少数几个不与系统冲突的组合足够，也不会误设成常用按键。
+//! 有哪些可以选、缺省是哪一个由核心决定（`amai_node_core::config::HotKey`）。登记在主线程上进行，按下时的回调也在主线程上。
 
-use amai_contract::node as pb;
+#[cfg(target_os = "macos")]
+#[path = "hot_key/macos.rs"]
+mod system;
+#[cfg(windows)]
+#[path = "hot_key/windows.rs"]
+mod system;
 
-/// 一个可选的组合。
+pub use system::HotKeys;
+
+/// 一个组合。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct HotKeyPreset {
-    /// 保存与比较用的写法。
-    pub id: &'static str,
-    /// 按平台习惯显示的写法。
-    pub title: &'static str,
-    /// macOS 是 Carbon 的键码与修饰键，配置文件里存的就是这两个数；Windows 是虚拟键码与 `HOT_KEY_MODIFIERS`。
-    pub key_code: u32,
-    pub modifiers: u32,
+pub struct Combination {
+    pub modifiers: Modifiers,
+    /// 系统的虚拟键码。
+    pub key: u32,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Modifiers {
+    /// macOS 的 ⌘，Windows 的 Windows 键。
+    pub command: bool,
+    pub control: bool,
+    /// macOS 的 ⌥，Windows 的 Alt。
+    pub option: bool,
+    pub shift: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum HotKeyError {
     /// 被其他应用（或系统）占用。
-    #[error("the hot key is taken by another app")]
+    #[error("the hot key is taken")]
     Taken,
-    #[error("not one of the presets")]
+    /// 不认识的写法，或者这个键盘上没有这个键。
+    #[error("not a hot key this system can register")]
     Unknown,
     /// 系统给出的错误码。
     #[error("the system refused to register the hot key ({0})")]
     Refused(i32),
 }
 
-#[cfg(not(windows))]
-mod presets {
-    use super::HotKeyPreset;
-
-    const COMMAND: u32 = 1 << 8;
-    const SHIFT: u32 = 1 << 9;
-    const OPTION: u32 = 1 << 11;
-    const CONTROL: u32 = 1 << 12;
-
-    const fn preset(id: &'static str, title: &'static str, key_code: u32, modifiers: u32) -> HotKeyPreset {
-        HotKeyPreset { id, title, key_code, modifiers }
+impl Combination {
+    /// 从 `HotKey.id` 还原。修饰键之间没有次序。
+    pub fn parse(id: &str) -> Option<Self> {
+        let (modifiers, key) = id.rsplit_once('+')?;
+        let mut held = Modifiers::default();
+        for name in modifiers.split('+') {
+            *match name {
+                "command" => &mut held.command,
+                "control" => &mut held.control,
+                "option" => &mut held.option,
+                "shift" => &mut held.shift,
+                _ => return None,
+            } = true;
+        }
+        Some(Self { modifiers: held, key: key_code(key)? })
     }
-
-    pub const ALL: [HotKeyPreset; 6] = [
-        preset("command+shift+space", "⇧⌘Space", 49, COMMAND | SHIFT),
-        preset("option+shift+space", "⌥⇧Space", 49, OPTION | SHIFT),
-        preset("control+option+space", "⌃⌥Space", 49, CONTROL | OPTION),
-        preset("control+option+a", "⌃⌥A", 0, CONTROL | OPTION),
-        preset("control+option+e", "⌃⌥E", 14, CONTROL | OPTION),
-        preset("control+option+t", "⌃⌥T", 17, CONTROL | OPTION),
-    ];
 }
 
-/// Windows 上避开了 `Ctrl+Alt+E`（许多欧洲键盘布局的 €）与归输入法切换用的 `Win+Space`。
+/// macOS 的键码说的是键的位置：第 n 个字符是美式键盘上键码为 n 的键（`_` 是别的键）。没有名字的写成 `#键码`，
+/// 用户在配置文件里手写的组合会是这样。
+#[cfg(target_os = "macos")]
+fn key_code(name: &str) -> Option<u32> {
+    const KEYS: &str = "asdfhgzxcv_bqweryt123465_97_80_ou_ip_lj_k____nm";
+    const SPACE: u32 = 49;
+    if name == "space" {
+        return Some(SPACE);
+    }
+    if let Some(code) = name.strip_prefix('#') {
+        return code.parse().ok();
+    }
+    let [key] = name.as_bytes() else { return None };
+    if !key.is_ascii_alphanumeric() {
+        return None;
+    }
+    KEYS.bytes().position(|candidate| candidate == *key).and_then(|code| code.try_into().ok())
+}
+
+/// Windows 的虚拟键码：字母与数字就是它们的大写 ASCII，随键盘布局变化。
 #[cfg(windows)]
-mod presets {
-    use super::HotKeyPreset;
-
-    const ALT: u32 = 1;
-    const CONTROL: u32 = 2;
-    const SHIFT: u32 = 4;
-    const SPACE: u32 = 0x20;
-
-    const fn preset(id: &'static str, title: &'static str, key_code: u32, modifiers: u32) -> HotKeyPreset {
-        HotKeyPreset { id, title, key_code, modifiers }
-    }
-
-    pub const ALL: [HotKeyPreset; 6] = [
-        preset("ctrl+shift+space", "Ctrl+Shift+Space", SPACE, CONTROL | SHIFT),
-        preset("alt+shift+space", "Alt+Shift+Space", SPACE, ALT | SHIFT),
-        preset("ctrl+alt+space", "Ctrl+Alt+Space", SPACE, CONTROL | ALT),
-        preset("ctrl+alt+a", "Ctrl+Alt+A", b'A' as u32, CONTROL | ALT),
-        preset("ctrl+alt+k", "Ctrl+Alt+K", b'K' as u32, CONTROL | ALT),
-        preset("ctrl+alt+t", "Ctrl+Alt+T", b'T' as u32, CONTROL | ALT),
-    ];
-}
-
-impl HotKeyPreset {
-    pub const ALL: [Self; 6] = presets::ALL;
-
-    /// 没有选过时用的组合。开发变体用另一个，与正式安装同时运行时不抢同一个快捷键。
-    pub const fn default_for(development: bool) -> &'static Self {
-        const ALL: &[HotKeyPreset; 6] = &HotKeyPreset::ALL;
-        if development { &ALL[2] } else { &ALL[0] }
-    }
-
-    pub fn find(id: &str) -> Option<&'static Self> {
-        const ALL: &[HotKeyPreset; 6] = &HotKeyPreset::ALL;
-        ALL.iter().find(|preset| preset.id == id)
-    }
-
-    /// 配置文件里存的键码与修饰键对应的组合。
-    pub fn from_codes(key_code: u32, modifiers: u32) -> Option<&'static Self> {
-        const ALL: &[HotKeyPreset; 6] = &HotKeyPreset::ALL;
-        ALL.iter().find(|preset| (preset.key_code, preset.modifiers) == (key_code, modifiers))
-    }
-
-    pub fn message(&self) -> pb::HotKey {
-        pb::HotKey { id: self.id.into(), title: self.title.into(), ..Default::default() }
+fn key_code(name: &str) -> Option<u32> {
+    const VK_SPACE: u32 = 0x20;
+    match name.as_bytes() {
+        b"space" => Some(VK_SPACE),
+        [key] if key.is_ascii_alphanumeric() => Some(key.to_ascii_uppercase().into()),
+        _ => None,
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use std::collections::BTreeSet;
+    use amai_node_core::config::HotKey;
+    use amai_node_core::instance::Os;
 
     use super::*;
 
     #[test]
-    fn presets_are_distinct_and_can_be_found_again() {
-        let ids: BTreeSet<_> = HotKeyPreset::ALL.iter().map(|preset| preset.id).collect();
-        let titles: BTreeSet<_> = HotKeyPreset::ALL.iter().map(|preset| preset.title).collect();
-        assert_eq!((ids.len(), titles.len()), (6, 6));
-        for preset in &HotKeyPreset::ALL {
-            assert_eq!(HotKeyPreset::find(preset.id), Some(preset));
-            assert_eq!(HotKeyPreset::from_codes(preset.key_code, preset.modifiers), Some(preset));
+    fn every_preset_can_be_registered() {
+        let mut seen = Vec::new();
+        for preset in HotKey::presets(Os::CURRENT) {
+            let combination = Combination::parse(&preset.id()).unwrap();
+            assert!(!seen.contains(&combination));
+            seen.push(combination);
         }
-        assert_eq!(HotKeyPreset::find("command+q"), None);
-        assert_ne!(HotKeyPreset::default_for(true), HotKeyPreset::default_for(false));
+    }
+
+    #[test]
+    fn unknown_keys_are_refused() {
+        for id in ["", "a", "+a", "command+", "hyper+a", "command+f13", "command++a"] {
+            assert_eq!(Combination::parse(id), None, "{id:?}");
+        }
+    }
+
+    /// 键码与配置文件里存的一致：核心按键码给出写法，这里再还原。
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn key_codes_survive_the_round_trip_through_the_written_form() {
+        for code in 0..60 {
+            let stored = serde_json::json!({ "keyCode": code, "modifiers": 0x1A00 });
+            let hot_key: HotKey = serde_json::from_value(stored).unwrap();
+            let modifiers = Modifiers { control: true, option: true, shift: true, command: false };
+            assert_eq!(Combination::parse(&hot_key.id()), Some(Combination { modifiers, key: code }), "{}", hot_key.id());
+        }
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn letters_are_named_by_the_layout() {
+        let key = |id| Combination::parse(id).map(|combination| combination.key);
+        assert_eq!(key("control+option+k"), Some(0x4B));
+        assert_eq!(key("control+shift+space"), Some(0x20));
+        // 从 macOS 带来的键码在这里没有意义。
+        assert_eq!(key("control+#111"), None);
     }
 }

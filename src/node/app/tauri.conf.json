@@ -14,7 +14,7 @@
         "style-src": "'self' 'unsafe-inline'",
         "img-src": "'self' data: blob: amai-image: http://amai-image.localhost",
         "font-src": "'self'",
-        "connect-src": "ipc: http://ipc.localhost",
+        "connect-src": "ipc: http://ipc.localhost amai-image: http://amai-image.localhost",
         "object-src": "'none'",
         "base-uri": "'none'",
         "form-action": "'none'",

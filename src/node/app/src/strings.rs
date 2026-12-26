@@ -4,52 +4,9 @@
 
 use std::sync::OnceLock;
 
+use amai_node_core::config::Language;
 use jiff::Timestamp;
 use serde::Deserialize;
-
-/// 界面语言。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub enum Language {
-    ZhHans,
-    #[default]
-    En,
-    Ja,
-}
-
-impl Language {
-    /// 语言标签（`zh-Hans`、`ja-JP`、`zh-Hant-TW`）对应的界面语言；没有这种语言时是 `None`。
-    pub fn from_tag(tag: &str) -> Option<Self> {
-        let language = tag.split(['-', '_']).next()?;
-        [("zh", Self::ZhHans), ("en", Self::En), ("ja", Self::Ja)]
-            .into_iter()
-            .find_map(|(code, value)| language.eq_ignore_ascii_case(code).then_some(value))
-    }
-
-    /// 按用户在系统里排的次序，第一种有译文的语言；都没有时用英文。
-    pub fn preferred<'a>(tags: impl IntoIterator<Item = &'a str>) -> Self {
-        tags.into_iter().find_map(Self::from_tag).unwrap_or_default()
-    }
-
-    pub fn tag(self) -> &'static str {
-        match self {
-            Self::ZhHans => "zh-Hans",
-            Self::En => "en",
-            Self::Ja => "ja",
-        }
-    }
-
-    pub fn strings(self) -> &'static Strings {
-        static ZH_HANS: OnceLock<Strings> = OnceLock::new();
-        static EN: OnceLock<Strings> = OnceLock::new();
-        static JA: OnceLock<Strings> = OnceLock::new();
-        let (cell, source) = match self {
-            Self::ZhHans => (&ZH_HANS, include_str!("../strings/zh-Hans.json")),
-            Self::En => (&EN, include_str!("../strings/en.json")),
-            Self::Ja => (&JA, include_str!("../strings/ja.json")),
-        };
-        cell.get_or_init(|| Strings::parse(source).expect("the embedded strings match the fields below"))
-    }
-}
 
 /// 全部文字。字段与 `strings/source.json` 里的一一对应，多了少了都解析不过。
 #[derive(Debug, Deserialize)]
@@ -159,6 +116,18 @@ struct Source {
 }
 
 impl Strings {
+    pub fn of(language: Language) -> &'static Self {
+        static ZH_HANS: OnceLock<Strings> = OnceLock::new();
+        static EN: OnceLock<Strings> = OnceLock::new();
+        static JA: OnceLock<Strings> = OnceLock::new();
+        let (cell, source) = match language {
+            Language::ZhHans => (&ZH_HANS, include_str!("../strings/zh-Hans.json")),
+            Language::En => (&EN, include_str!("../strings/en.json")),
+            Language::Ja => (&JA, include_str!("../strings/ja.json")),
+        };
+        cell.get_or_init(|| Self::parse(source).expect("the embedded strings match the fields above"))
+    }
+
     fn parse(source: &str) -> serde_json::Result<Self> {
         Self::parse_for(source, cfg!(windows))
     }
@@ -217,12 +186,10 @@ pub fn fill(text: &str, arguments: &[&str]) -> String {
 mod tests {
     use super::*;
 
-    const ALL: [Language; 3] = [Language::ZhHans, Language::En, Language::Ja];
-
     #[test]
     fn every_language_has_every_string_on_both_platforms() {
-        for language in ALL {
-            assert!(!language.strings().open.is_empty());
+        for language in Language::ALL {
+            assert!(!Strings::of(language).open.is_empty());
         }
         for source in [
             include_str!("../strings/zh-Hans.json"),
@@ -239,20 +206,6 @@ mod tests {
     }
 
     #[test]
-    fn languages_are_recognized_from_system_tags() {
-        assert_eq!(Language::from_tag("zh-Hant-TW"), Some(Language::ZhHans));
-        assert_eq!(Language::from_tag("ja-JP"), Some(Language::Ja));
-        assert_eq!(Language::from_tag("en_US"), Some(Language::En));
-        assert_eq!(Language::from_tag("fr-FR"), None);
-        assert_eq!(Language::from_tag(""), None);
-        assert_eq!(Language::preferred(["fr-FR", "ja-JP", "en-US"]), Language::Ja);
-        assert_eq!(Language::preferred(["fr-FR"]), Language::En);
-        for language in ALL {
-            assert_eq!(Language::from_tag(language.tag()), Some(language));
-        }
-    }
-
-    #[test]
     fn arguments_are_inserted_once_and_verbatim() {
         assert_eq!(fill("v{0} → {1}", &["1.2", "{0}"]), "v1.2 → {0}");
         assert_eq!(fill("{1}：{0}", &["a", "b"]), "b：a");
@@ -262,7 +215,7 @@ mod tests {
     #[test]
     fn elapsed_time_reads_naturally() {
         let now: Timestamp = "2026-12-27T12:00:00Z".parse().unwrap();
-        let strings = Language::En.strings();
+        let strings = Strings::of(Language::En);
         let ago = |seconds: i64| strings.ago(now - jiff::SignedDuration::from_secs(seconds), now);
         assert_eq!(ago(-600), "just now");
         assert_eq!(ago(59), "just now");
@@ -272,6 +225,6 @@ mod tests {
         assert_eq!(ago(23 * 3600), "23 hours ago");
         assert_eq!(ago(25 * 3600), "yesterday");
         assert_eq!(ago(3 * 86400), "3 days ago");
-        assert_eq!(Language::ZhHans.strings().ago(now - jiff::SignedDuration::from_mins(3), now), "3 分钟前");
+        assert_eq!(Strings::of(Language::ZhHans).ago(now - jiff::SignedDuration::from_mins(3), now), "3 分钟前");
     }
 }

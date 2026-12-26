@@ -13,11 +13,11 @@ name = "amai_node_app"
 # 假的 Node 与静态页面：在没有核心与界面时验证外壳本身。不进入正式构建。
 [[bin]]
 name = "amai-shell-demo"
-path = "demo/main.rs"
+path = "src/bin/amai-shell-demo.rs"
 required-features = ["demo"]
 
 [features]
-demo = []
+demo = ["dep:jpeg-encoder", "dep:tokio-stream"]
 
 [build-dependencies]
 serde_json.workspace = true
@@ -33,6 +33,7 @@ futures.workspace = true
 http.workspace = true
 http-body-util.workspace = true
 jiff.workspace = true
+jpeg-encoder = { workspace = true, optional = true }
 serde.workspace = true
 serde_json.workspace = true
 # custom-protocol：界面总是随应用打包，从不连接开发服务器。common-controls-v6 让 Windows 的对话框用现在的样式。
@@ -40,6 +41,7 @@ serde_json.workspace = true
 tauri = { version = "2.13", default-features = false, features = ["wry", "compression", "common-controls-v6", "custom-protocol", "image-png", "macos-private-api", "tray-icon"] }
 thiserror.workspace = true
 tokio.workspace = true
+tokio-stream = { workspace = true, optional = true }
 tokio-util.workspace = true
 tracing.workspace = true
 
@@ -54,5 +56,10 @@ objc2-quartz-core = "0.3"
 objc2-web-kit = "0.3"
 
 [dev-dependencies]
+buffa-types.workspace = true
+http-body.workspace = true
+jpeg-encoder.workspace = true
+tauri = { version = "2.13", default-features = false, features = ["test"] }
 tempfile.workspace = true
+tokio-stream.workspace = true
 tokio = { workspace = true, features = ["test-util"] }
