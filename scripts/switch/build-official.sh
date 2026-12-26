@@ -12,6 +12,8 @@
 # 日常实例由同一台 Mac 上的 bundle.sh 打包，所以缺省会选到同一个 Apple Development 身份；
 # 切换脚本的 preflight 会再核对一次两者的 TeamIdentifier 与签名身份（TCC 与钥匙串的授权按它们判断）。
 #
+# 附带的 Amai Agent 从 AMAI_AGENT_SOURCE（它的检出）构建，见 bundle.sh。
+#
 # 用法：
 #   scripts/switch/build-official.sh [--ref <提交>] [--out <目录>] [--work <目录>] [--keep-worktree]
 #     --ref   要打包的提交（缺省 HEAD）
@@ -31,7 +33,7 @@ while [ $# -gt 0 ]; do
         --out) OUT="$2"; shift 2 ;;
         --work) WORK="$2"; shift 2 ;;
         --keep-worktree) KEEP=1; shift ;;
-        -h|--help) sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        -h|--help) sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
         *) echo "unknown argument $1" >&2; exit 2 ;;
     esac
 done
@@ -93,6 +95,7 @@ ditto -c -k --keepParent "${APP}" "${OUT}/${NAME}.zip"
     echo "bundle id: com.amai.app"
     codesign -dv "${APP}" 2>&1 | grep -E '^(Authority|TeamIdentifier|Identifier)=' | head -4
     echo "${HUB_NAME}: $("${APP}/Contents/MacOS/${HUB_NAME}" version | head -1)"
+    [ ! -x "${APP}/Contents/MacOS/amai-agent" ] || echo "amai-agent: $("${APP}/Contents/MacOS/amai-agent" --version)"
     echo "zip sha256: $(shasum -a 256 "${OUT}/${NAME}.zip" | awk '{print $1}')"
 } > "${OUT}/${NAME}/BUILD-INFO.txt"
 cat "${OUT}/${NAME}/BUILD-INFO.txt"

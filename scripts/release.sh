@@ -9,8 +9,8 @@
 #   - zip 发布到 Amai 仓库自己的 GitHub Releases（仓库公开，brew 可直接下载）；
 #     cask 放在公开的 Penrose0v0/homebrew-tap（与 Eira 共用）。
 #
-# 用法：
-#   ./scripts/release.sh                # 要求工作区干净
+# 用法（AMAI_AGENT_SOURCE：要附带的 Amai Agent 的检出，也要求干净）：
+#   AMAI_AGENT_SOURCE=../amai-agent ./scripts/release.sh   # 要求工作区干净
 #   ./scripts/release.sh --allow-dirty  # 本地试打包
 #
 set -euo pipefail
@@ -41,6 +41,10 @@ if [ -n "$(git status --porcelain)" ]; then
         echo "✗ working tree has uncommitted changes; commit first, or pass --allow-dirty for a local test build" >&2
         exit 1
     fi
+fi
+if [ -n "$(git -C "${AMAI_AGENT_SOURCE:?AMAI_AGENT_SOURCE must point to the checkout of amai-agent to ship}" status --porcelain)" ] && [ "${ALLOW_DIRTY}" = 0 ]; then
+    echo "✗ ${AMAI_AGENT_SOURCE} has uncommitted changes" >&2
+    exit 1
 fi
 if git rev-parse -q --verify "refs/tags/${TAG}" >/dev/null; then
     echo "⚠︎ tag ${TAG} already exists locally; bump the version with ./scripts/set-version.sh before publishing"
