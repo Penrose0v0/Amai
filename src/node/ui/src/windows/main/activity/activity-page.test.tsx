@@ -1,4 +1,5 @@
 /** 活动页的行为。数据是模拟 Hub 里的三天（src/mock/seed）：今天是 2026 年 12 月 4 日（星期五）18:00。 */
+import { Code, ConnectError } from '@connectrpc/connect'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, test, vi } from 'vitest'
 import { RecordingState, Window } from '@/gen/amai/node/v1/node_pb'
@@ -6,9 +7,10 @@ import { ActivityService } from '@/gen/amai/v1/activity_pb'
 import { PrivacyLevel } from '@/gen/amai/v1/common_pb'
 import { NoteService } from '@/gen/amai/v1/note_pb'
 import { ChangeKind, StatusService } from '@/gen/amai/v1/status_pb'
-import { failing } from '@/test/failures'
 import { renderWithMock } from '@/test/render'
 import { MainWindow } from '../main-window'
+
+const BROKEN = new ConnectError('', Code.Internal)
 
 async function openActivities(params: Record<string, string> = {}) {
   const view = await renderWithMock(<MainWindow />, params)
@@ -321,11 +323,11 @@ describe('editing an activity', () => {
     const { user, activity, world } = await openYesterday('实现 Lumen 的离线同步队列')
     await user.click(details().getByRole('button', { name: '编辑' }))
     await user.type(field('标题'), '（重写）')
-    const recover = failing(ActivityService.method.saveActivity)
+    world.fail(ActivityService.method.saveActivity, BROKEN)
     await user.click(save())
     expect(await dialog().findByRole('alert')).toHaveTextContent('出错了，请重试。')
     expect(field('标题')).toHaveValue('实现 Lumen 的离线同步队列（重写）')
-    recover()
+    world.recover(ActivityService.method.saveActivity)
 
     world.store.activities.delete(activity.id)
     await user.click(save())
@@ -346,10 +348,10 @@ describe('deleting', () => {
     expect(world.store.activities.has(activity.id)).toBe(true)
 
     await remove()
-    const recover = failing(ActivityService.method.deleteActivity)
+    world.fail(ActivityService.method.deleteActivity, BROKEN)
     await user.click(question().getByRole('button', { name: '删除' }))
     expect(await question().findByRole('alert')).toHaveTextContent('出错了，请重试。')
-    recover()
+    world.recover(ActivityService.method.deleteActivity)
     await user.click(question().getByRole('button', { name: '删除' }))
     await waitFor(isClosed)
     await waitFor(() => expect(page.queryByRole('button', { name: /^实现 Lumen 的离线同步队列/ })).toBeNull())
@@ -397,9 +399,9 @@ describe('privacy and categories', () => {
   })
 
   test('a change that failed is explained next to the actions, and the old value stays', async () => {
-    const { user } = await openYesterday('实现 Lumen 的离线同步队列')
+    const { user, world } = await openYesterday('实现 Lumen 的离线同步队列')
     const before = details().getByRole('button', { name: /^隐私等级: / }).getAttribute('aria-label')
-    failing(ActivityService.method.setActivityPrivacy)
+    world.fail(ActivityService.method.setActivityPrivacy, BROKEN)
     await user.click(details().getByRole('button', { name: /^隐私等级: / }))
     await user.click(await screen.findByRole('menuitemradio', { name: 'L4 受保护' }))
     expect(await details().findByRole('alert')).toHaveTextContent('出错了，请重试。')
@@ -435,11 +437,11 @@ describe('notes', () => {
     await user.click(details().getByRole('button', { name: '编辑' }))
     expect(dialog().queryByRole('combobox')).toBeNull()
     await user.type(written(), '补充。')
-    const recover = failing(NoteService.method.updateNote)
+    world.fail(NoteService.method.updateNote, BROKEN)
     await user.click(save())
     expect(await dialog().findByRole('alert')).toBeVisible()
     expect(written()).toHaveValue('合并的 bug 终于找到了，是拿墙上时间比的。以后凡是排序都用逻辑时钟。\n补充。')
-    recover()
+    world.recover(NoteService.method.updateNote)
     await user.click(save())
     expect(await details().findByText(/补充。/)).toBeVisible()
 
@@ -494,10 +496,10 @@ describe('searching', () => {
     const view = await openActivities()
     await search(view, '没有这样的活动')
     expect(await view.page.findByText('没有「没有这样的活动」的结果')).toBeVisible()
-    const recover = failing(ActivityService.method.searchActivities)
+    view.world.fail(ActivityService.method.searchActivities, BROKEN)
     await search(view, 'orbit')
     expect(await view.page.findByText('无法检索活动')).toBeVisible()
-    recover()
+    view.world.recover(ActivityService.method.searchActivities)
     await view.user.click(view.page.getByRole('button', { name: '重试' }))
     expect(await view.page.findByText(/^找到 \d 条活动$/)).toBeVisible()
   })
@@ -508,11 +510,11 @@ describe('searching', () => {
     const count = () => view.page.getAllByRole('listitem').length
     expect(await view.page.findByText('找到 50+ 条活动')).toBeVisible()
     expect(count()).toBe(50)
-    const recover = failing(ActivityService.method.searchActivities)
+    view.world.fail(ActivityService.method.searchActivities, BROKEN)
     await view.user.click(view.page.getByRole('button', { name: '加载更多' }))
     expect(await view.page.findByRole('alert')).toHaveTextContent('后面的结果没有读出来：出错了，请重试。')
     expect(count()).toBe(50)
-    recover()
+    view.world.recover(ActivityService.method.searchActivities)
     await view.user.click(view.page.getByRole('button', { name: '重试' }))
     await waitFor(() => expect(count()).toBe(100))
     expect(view.page.getByText('找到 100+ 条活动')).toBeVisible()
