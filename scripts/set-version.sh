@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 #
-# 设置发布版本号：CFBundleShortVersionString 设为给定值，CFBundleVersion（构建号）加 1。
-# 只改 src/node/macos/Resources/Info.plist 的这两行，不重排文件。
+# 设置发布版本号。Swift 版、跨平台 Node 与 Hub 用同一个：
+#   - src/node/macos/Resources/Info.plist 的 CFBundleShortVersionString（Swift 版；Hub 由构建脚本照它写入）；
+#   - src/node/Cargo.toml 的 workspace.package.version，与 Cargo.lock 里工作区的各个包（跨平台 Node；它带的 Hub 与界面照它写入）；
+#   - 两份 Info.plist 的 CFBundleVersion（构建号）加 1。
+# 只改这几行，不重排文件。
 #
 # 用法：
 #   ./scripts/set-version.sh 0.2.0
@@ -16,20 +19,38 @@ if ! [[ "${NEW}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
     exit 1
 fi
 
-PLIST="src/node/macos/Resources/Info.plist"
-OLD="$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "${PLIST}")"
-BUILD="$(/usr/libexec/PlistBuddy -c 'Print CFBundleVersion' "${PLIST}")"
-NEXT_BUILD=$((BUILD + 1))
+python3 - "${NEW}" <<'PYTHON'
+import pathlib, re, sys
 
-python3 - "${PLIST}" "${NEW}" "${NEXT_BUILD}" <<'EOF'
-import re, sys
-path, version, build = sys.argv[1], sys.argv[2], sys.argv[3]
-text = open(path).read()
-for key, value in (("CFBundleShortVersionString", version), ("CFBundleVersion", build)):
-    text, n = re.subn(rf"(<key>{key}</key>\s*<string>)[^<]*(</string>)", rf"\g<1>{value}\g<2>", text)
-    assert n == 1, key
-open(path, "w").write(text)
-EOF
+version = sys.argv[1]
+SWIFT, NODE = "src/node/macos/Resources/Info.plist", "src/node/app/bundle/macos/Info.plist"
+MANIFEST, LOCK = "src/node/Cargo.toml", "src/node/Cargo.lock"
+files = {path: pathlib.Path(path).read_text() for path in (SWIFT, NODE, MANIFEST, LOCK)}
 
-plutil -lint "${PLIST}" >/dev/null
-echo "✓ ${OLD} (${BUILD}) → ${NEW} (${NEXT_BUILD})"
+
+def key(name):
+    return rf"(<key>{name}</key>\s*<string>)([^<]*)(</string>)"
+
+
+def replace(path, pattern, value, is_repeated=False):
+    files[path], count = re.subn(pattern, rf"\g<1>{value}\g<3>", files[path])
+    assert count == 1 or is_repeated and count > 1, f"{path}: {count} places for {pattern}"
+
+
+SHORT, BUILD = key("CFBundleShortVersionString"), key("CFBundleVersion")
+before, build = (re.search(pattern, files[SWIFT])[2] for pattern in (SHORT, BUILD))
+next_build = int(build) + 1
+replace(SWIFT, SHORT, version)
+for path in (SWIFT, NODE):
+    replace(path, BUILD, next_build)
+replace(MANIFEST, r'(\[workspace\.package\]\nversion = ")([^"]+)(")', version)
+# 工作区自己的包没有 source 这一行。
+replace(LOCK, r'(\[\[package\]\]\nname = "amai-[a-z-]+"\nversion = ")([^"]+)("\n(?!source))', version, is_repeated=True)
+
+# 全部对得上之后才写。
+for path, text in files.items():
+    pathlib.Path(path).write_text(text)
+print(f"✓ {before} ({build}) → {version} ({next_build})")
+PYTHON
+
+plutil -lint src/node/macos/Resources/Info.plist src/node/app/bundle/macos/Info.plist >/dev/null

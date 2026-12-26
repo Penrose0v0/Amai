@@ -77,7 +77,7 @@ AMAI_INSTANCE=test-mine AMAI_HUB_BIN="$PWD/.build/amai-hub" cargo run --manifest
 | 升级 | Homebrew 换掉整个应用，没有另外的机制 | `scripts/node/verify-update-windows.mjs`（应用内升级） |
 | 原地接手 Swift 版，再换回去 | `scripts/node/verify-takeover.mjs` | – |
 
-发布新版本时改两处：`Cargo.toml` 的 `workspace.package.version`（之后 `cargo metadata` 更新 `Cargo.lock`），`app/bundle/macos/Info.plist` 的 `CFBundleVersion`（每次加一）。Hub 与界面用同一个版本号，由打包脚本写入。
+版本号用 `scripts/set-version.sh` 改，发布的步骤见 [docs/release.md](../../docs/release.md)「跨平台 Node 的发布」。
 
 ## 由脚本生成、不手改的
 
