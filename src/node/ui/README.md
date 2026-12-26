@@ -1,0 +1,140 @@
+# Amai Node 的界面
+
+macOS 与 Windows 共用的界面：React、TypeScript（严格模式）、Vite、Tailwind CSS、shadcn/ui 的写法（Radix UI 加自己的样式）。运行在 Tauri 的网页视图里，也能单独在浏览器里打开开发。界面只与本机的 Node 通信，不持有任何凭据；设计依据见 `docs/node-architecture.md` §4。
+
+## 开始
+
+```sh
+npm ci                # Node.js 22 或 24；.npmrc 规定只装发布满 7 天的版本
+npm run dev           # http://localhost:5173 ，模拟数据
+npm run typecheck && npm run lint && npm test      # 或在仓库根目录运行 scripts/test.sh ui
+npm run build         # 发布用的页面，写到 dist/
+```
+
+六个窗口各有一个入口：`index.html`（主窗口）、`settings.html`、`onboarding.html`、`assistant.html`、`pairing.html`、`join.html`。
+
+### 三种数据来源
+
+页面代码不区分，由 `lib/backend` 在启动时选定：
+
+| 环境 | 何时使用 |
+|---|---|
+| 应用内 | 在 Tauri 里运行时。发布的构建只有这一种 |
+| 模拟数据 | 开发构建的缺省。内容全部是合成的，可以修改与删除，刷新后复原 |
+| 真的 Node | 启动 `amai-node-probe serve --origin http://localhost:5173`，再打开 `http://localhost:5173/index.html?node=http://127.0.0.1:<端口>#token=<令牌>`。令牌只存在 sessionStorage，刷新后还能用 |
+
+模拟数据的查询参数：`lang`（zh-Hans、en、ja）、`platform`（macos、windows）、`theme`（light、dark）、`scale`（normal、empty、large）、`delay`（毫秒）、`offline=1`、`onboarding=1`、`remote=1`、`mock`（已有真 Node 的会话时仍用模拟数据）。例如 `http://localhost:5173/settings.html?lang=ja&theme=dark&platform=windows`。
+
+控制台里的 `amaiMock` 用来制造界面自己造不出来的情况：`amaiMock.setReachable(false)` 断开 Hub，`amaiMock.navigate(窗口, 目的地)` 像菜单那样跳转，`amaiMock.store` 是模拟 Hub 的全部内容。
+
+## 目录
+
+```text
+src/
+├── windows/<窗口>/        # 每个窗口一个目录；entry.tsx 只负责启动
+│   ├── main/              # frame.tsx 是框架与页面之间的接口；activity/ memories/ screen/ erase/ 各自独立
+│   └── settings/pages/    # 设置的八页，一页一个文件
+├── components/            # 几个窗口共用的组件
+│   └── ui/                # 基础控件（按钮、菜单、对话框……）
+├── lib/                   # 取数据、译文、格式、图像、键盘
+├── locales/               # 译文
+├── mock/                  # 模拟的 Hub 与 Node（只进开发构建）
+├── gen/                   # 由契约生成，不手改：scripts/generate-node-protos.sh
+├── styles/                # theme.css 是颜色、字号、尺寸的变量
+└── test/                  # 测试的公共部分
+```
+
+- 只有一个窗口用的东西放在那个窗口的目录里；第二个窗口也要用时再移到 `components/` 或 `lib/`。
+- 仓库的 `.gitignore` 会忽略名为 `memory`、`data`、`design`、`dist`、`target` 的目录：在这里新建目录不要用这些名字（记忆的目录叫 `memories`）。
+
+## 加一个页面
+
+**主窗口的页面**（`windows/main/{activity,memories,screen}`）经 `frame.tsx` 的接口与框架打交道：
+
+```tsx
+export default function ActivityPage() {
+  const { keywords } = usePage()                      // 顶栏里提交的关键词；空字符串是浏览
+  useDestination('activity', (to) => setDay(to.day))  // 从别处跳到这一页的某个位置，每次跳转只调用一次
+  const { open, beginErase } = useMainWindow()        // 跳到别的页面；打开删除时间段的流程
+  return (
+    <InspectorLayout panel={selected ? <Inspector title={…} onClose={…}>…</Inspector> : null}>
+      <PageActions><ToolbarButton icon={…} label={…} /></PageActions>
+      <PageBar>…</PageBar>
+      <PageScroll>…</PageScroll>
+    </InspectorLayout>
+  )
+}
+```
+
+打开过的页面一直留着：切走时 effect 会清理，状态与滚动位置保留。所以订阅与计时都要写在 effect 里，并能重复开始与停止。
+
+**设置的页面**是 `settings/pages/<页>.tsx` 的默认导出，用 `FormPage`、`FormSection`、`FormRow` 排版。
+
+**新的窗口**：一个 HTML 入口、`windows/<名称>/entry.tsx`（调用 `startWindow`），并加进 `vite.config.ts` 的 `windows`。
+
+## 取数据
+
+```tsx
+const day = useQuery(rpcQuery(ActivityService.method.listDayActivities, { day: '2026-12-04' }))
+const people = useInfiniteQuery(rpcPagedQuery(PeopleService.method.listPeople, (pageToken) => ({ pageToken }), (page) => page.nextPageToken))
+const confirm = useMutation(rpcMutation(MemoryService.method.confirmMemory))
+useWatch(NodeService.method.watchNavigation, { window: Window.MAIN }, (message) => …)   // 服务端流，断开后自动重连
+const status = useNodeStatus()                                                          // 采集、连接、权限
+```
+
+- **用 TanStack Query，不另设状态库**：要解决的是"同一份内容几处在用、什么时候重读、取消与重试"，它正好做这些；界面自己的状态用 `useState`。
+- **不轮询，也不在写完之后逐个刷新**：Hub 的每次变更（包括自己刚写的）都会经 `StatusService/WatchChanges` 回来，`lib/changes.ts` 按种类让相关的查询失效。记忆生成的状态不在变更里，只在显示它的页面打开时按 10 秒左右读一次。
+- **能调用哪些方法**以 `src/node/core/src/service/routes.rs` 为准。`amai.v1` 的 `Ask`、`PrepareTurn`、`ExportService`、`SessionService` 与配对的设备一侧要用 `amai.node.v1` 的对应方法。
+- **错误**：文字统一用 `errorText(error)`。连不上 Hub 用 `isHubUnreachable(error)` 判断（Hub 自己说"现在不行"是同一个错误码），需要重新配对用 `needsPairing(error)`；具体原因在 `useNodeStatus()?.hub`。
+- 契约里的 64 位整数是 `bigint`：消息不能直接 `JSON.stringify`。
+
+**图像**用 `<ObservationImage>`（列表）与 `<Screenshot>`（详情，可放大），高度取 `IMAGE_HEIGHT` 里的一档，让同一张图的地址相同。浏览器负责排队、解码与回收，所以列表只渲染看得见的那些行。用户删除内容之后 `forgetImages()` 会换掉全部地址。
+
+## 文字
+
+以中文原文为键，写错或参数个数不对通不过类型检查：
+
+```tsx
+t('已显示全部 {0} 条结果', count)
+```
+
+1. 先在 `locales/zh-Hans.json` 里找有没有现成的：它从 macOS 版的译文导出（`npm run strings`），不手改。
+2. 没有时加到 `locales/ui/<页面>.json`，英文、日文都要写：`"重新读取": { "en": "Reload", "ja": "再読み込み" }`。
+3. 提到访达、菜单栏、系统设置、⌘ 这类只属于 macOS 的说法时，在 `locales/windows.json` 里给出 Windows 上的三种语言。测试会列出漏掉的。
+
+日期、数量、大小、相对时间用 `lib/format.ts`，不自己拼。等级、分类、应用的名称用 `lib/privacy.ts`、`lib/memory-categories.ts`、`lib/apps.ts`。用了 `memo` 的组件要自己调用 `useLocale()`，否则切换语言时不会更新。
+
+## 样子
+
+- 颜色、字号、圆角只用 `styles/theme.css` 里的名称（`bg-card`、`text-callout`、`rounded-row`……），不写色值，也不用 `dark:`：深浅色由变量决定。
+- 两个系统的差异优先用变量表达；非得改排版时用 `windows:` 变体。
+- 观感与 macOS 版一致：克制、紧凑、靠留白分组。卡片不嵌套、不加阴影；一个区域里最多一个 `primary` 按钮。
+- 图标用 lucide，大小写成 `icon-14`。
+
+| 组件 | 内容 |
+|---|---|
+| `components/ui/*` | `Button`、`Input` `Textarea` `DateTimeInput`、`Switch` `Checkbox` `RadioGroup`、`Menu*` `Popover*` `Select`、`Dialog*` `ConfirmDialog`、`Segmented`、`Spinner` `Progress` `Tooltip` |
+| `layout` | `PageScroll` `PageBar`（同宽、同边距）、`GroupHeading` `MinorHeading`、尺寸 `LAYOUT` |
+| `card`、`list` | `Card` `CardHeader` `CardColumns`；`SelectableRow` `DisclosureLine` `TagChip` `FactList` `FactRow` `Highlighted` |
+| `form` | `FormPage` `FormSection` `FormRow` `FormContent` |
+| `states` | `LoadingState` `EmptyState` `ErrorState`（整块）；`InlineError` `QuietNotice`（一行） |
+| `inspector`、`toolbar`、`tab-strip` | 主窗口的检查器、顶栏按钮与搜索框、一排文字标签 |
+| `privacy` | `PrivacyBadge` `PrivacyLevelMenu` `PrivacyBasis` `PrivacyLegend` `PrivacyTopicExamples` |
+| `app-icon`、`observation-image`、`external-link`、`markdown` | 应用图标与名称、画面、外部链接、不可信的 Markdown |
+
+页面里没有 `<a href>` 与原始 HTML：外部链接用 `ExternalLink`（交给 Node 打开），Markdown 用 `<Markdown>`（不渲染 HTML、不加载图片）。这两条由 ESLint 检查。
+
+**键盘与读屏**：所有操作都能用键盘完成，焦点样式不要去掉；只有图标的按钮要有 `aria-label`；`useArrowKeys`、`useCommandKey` 处理窗口级的按键，对话框与菜单打开时自动让开。空、读取中、失败是三种不同的状态，读不出来时不能让用户以为数据没了。
+
+## 测试
+
+- **单元与组件测试**（Vitest、jsdom）放在被测文件旁边（`*.test.ts(x)`）。组件测试从 `renderWithMock(<Page />, { scale: 'empty' })` 开始，用真的查询与变更路径，"现在"固定在 2026-12-04 18:00（东京）。
+- **浏览器里的测试**（Playwright，Chromium 与 WebKit）在 `e2e/`，跑开发构建与模拟数据：
+
+  ```sh
+  PLAYWRIGHT_BROWSERS_PATH=<缓存目录> npx playwright install chromium webkit   # 第一次
+  PLAYWRIGHT_BROWSERS_PATH=<缓存目录> npm run e2e
+  ```
+
+  几个工作目录同时跑时各用各的端口：`AMAI_UI_PORT=5181 npm run e2e`。
+- 测试与截图只用合成数据。
