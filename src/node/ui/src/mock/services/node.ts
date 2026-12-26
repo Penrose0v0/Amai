@@ -1,6 +1,6 @@
 /** Node 自己的服务：状态、窗口跳转、偏好、权限、设备连接与导出。助手面板在 assistant.ts。 */
 import type { MessageInitShape } from '@bufbuild/protobuf'
-import type { ServiceImpl } from '@connectrpc/connect'
+import { Code, ConnectError, type ServiceImpl } from '@connectrpc/connect'
 import { type DeviceService, JoinError, type JoinState, type JoinStateSchema, JoinStep } from '@/gen/amai/node/v1/devices_pb'
 import { ExportConflictReason, type ExportService } from '@/gen/amai/node/v1/export_pb'
 import {
