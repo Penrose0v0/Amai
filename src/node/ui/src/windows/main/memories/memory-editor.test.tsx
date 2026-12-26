@@ -2,8 +2,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, test } from 'vitest'
 import { PrivacyLevel } from '@/gen/amai/v1/common_pb'
 import { MemoryService } from '@/gen/amai/v1/memory_pb'
-import { failing } from '@/test/failures'
-import { card, inspector, inspectorIsOpen, openMemories, settled, shownTexts, stored } from './test-page'
+import { BROKEN, card, inspector, inspectorIsOpen, openMemories, settled, shownTexts, stored } from './test-page'
 
 const selectedTab = () => screen.getAllByRole('radio', { checked: true }).map(({ textContent }) => textContent)
 const dialogIsClosed = () => waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
@@ -95,7 +94,7 @@ describe('writing a new memory', () => {
 
   test('is kept until it can be saved', async () => {
     const view = await openMemories('目标')
-    const { user } = view
+    const { user, world } = view
     const form = await create(view)
     await user.type(form.section, '计划')
     await form.save()
@@ -118,12 +117,12 @@ describe('writing a new memory', () => {
     await user.click(form.getAllByRole('button', { name: '删除这个字段' })[1]!)
     expect(form.getByRole('button', { name: '添加字段' })).toHaveFocus()
 
-    const restore = failing(MemoryService.method.createMemory)
+    world.fail(MemoryService.method.createMemory, BROKEN)
     await form.save()
     expect(await form.findByRole('alert')).toHaveTextContent('出错了，请重试。')
     expect(form.section).toHaveValue('计划')
     expect(form.text).toHaveValue('去九州徒步')
-    restore()
+    world.recover(MemoryService.method.createMemory)
     await form.save()
     await dialogIsClosed()
     expect(await inspector().findByText('去九州徒步')).toBeVisible()

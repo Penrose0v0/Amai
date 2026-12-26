@@ -5,8 +5,7 @@ import { EvidenceService } from '@/gen/amai/v1/evidence_pb'
 import { MemoryService } from '@/gen/amai/v1/memory_pb'
 import { ChangeKind } from '@/gen/amai/v1/status_pb'
 import { deleteMemoryRows } from '@/mock/domain/memories'
-import { failing } from '@/test/failures'
-import { card, headings, inspector, inspectorIsOpen, openMemories, settled, shownTexts, stored } from './test-page'
+import { BROKEN, card, headings, inspector, inspectorIsOpen, openMemories, settled, shownTexts, stored } from './test-page'
 
 /** 「详细信息」里某一行的内容。 */
 const fact = (label: string) => inspector().getByText(label, { selector: 'dt' }).nextElementSibling
@@ -82,14 +81,14 @@ describe('what a memory shows', () => {
   })
 
   test('its history only when asked for, the newest version first', async () => {
-    const { user, openMemory } = await openMemories()
+    const { user, world, openMemory } = await openMemories()
     // 没有点开时不去读：这时读会失败，也没有人看得到。
-    const restore = failing(MemoryService.method.listMemoryRevisions)
+    world.fail(MemoryService.method.listMemoryRevisions, BROKEN)
     await openMemory(/^这几周主要精力在 Lumen/)
     expect(inspector().queryByRole('alert')).toBeNull()
     await user.click(inspector().getByRole('button', { name: '查看历史版本' }))
     expect(await inspector().findByText('历史版本没有读出来：出错了，请重试。')).toBeVisible()
-    restore()
+    world.recover(MemoryService.method.listMemoryRevisions)
     await user.click(inspector().getByRole('button', { name: '重试' }))
     const latest = await inspector().findByText('这两周主要在做 Lumen 的离线同步')
     const first = inspector().getByText('最近在做 Lumen')
@@ -107,12 +106,12 @@ describe('what a memory shows', () => {
   })
 
   test('evidence that cannot be read, apart from the rest', async () => {
-    const { user, openMemory } = await openMemories('工作')
-    const restore = failing(EvidenceService.method.listEvidence)
+    const { user, world, openMemory } = await openMemories('工作')
+    world.fail(EvidenceService.method.listEvidence, BROKEN)
     await openMemory(/^同步协议已与米娅对齐/)
     expect(await inspector().findByText('证据没有读出来：出错了，请重试。')).toBeVisible()
     expect(fact('由来')).toBeVisible()
-    restore()
+    world.recover(EvidenceService.method.listEvidence)
     await user.click(inspector().getByRole('button', { name: '重试' }))
     expect(await inspector().findAllByText('关键证据')).not.toHaveLength(0)
   })
@@ -160,11 +159,11 @@ describe('changing a memory', () => {
   test('a write that fails says why, changes nothing, and can be tried again', async () => {
     const view = await openMemories('目标')
     await view.openMemory(/^在毕业前以第一作者/)
-    const restore = failing(MemoryService.method.confirmMemory)
+    view.world.fail(MemoryService.method.confirmMemory, BROKEN)
     await view.user.click(inspector().getByRole('button', { name: '确认' }))
     expect(await inspector().findByRole('alert')).toHaveTextContent('出错了，请重试。')
     expect(inspector().getByText('由 Amai 整理，之后的整理可以改写、合并或撤下它。')).toBeVisible()
-    restore()
+    view.world.recover(MemoryService.method.confirmMemory)
     await waitFor(() => expect(inspector().getByRole('button', { name: '确认' })).toBeEnabled())
     await view.user.click(inspector().getByRole('button', { name: '确认' }))
     expect(await inspector().findByText('受你的保护（你确认过）')).toBeVisible()
@@ -205,12 +204,12 @@ describe('deleting a memory', () => {
   test('a failure is explained where it was confirmed', async () => {
     const view = await openMemories('目标')
     await view.openMemory(/^在毕业前以第一作者/)
-    const restore = failing(MemoryService.method.deleteMemory)
+    view.world.fail(MemoryService.method.deleteMemory, BROKEN)
     const prompt = await askToDelete(view)
     await view.user.click(prompt.getByRole('button', { name: '删除' }))
     expect(await prompt.findByRole('alert')).toHaveTextContent('出错了，请重试。')
     stored(view.world, '在毕业前以第一作者')
-    restore()
+    view.world.recover(MemoryService.method.deleteMemory)
     await view.user.click(prompt.getByRole('button', { name: '删除' }))
     await waitFor(() => expect(inspectorIsOpen()).toBe(false))
   })
@@ -218,7 +217,7 @@ describe('deleting a memory', () => {
   test('can go ahead when what goes with it cannot be counted', async () => {
     const view = await openMemories('目标')
     await view.openMemory(/^在毕业前以第一作者/)
-    failing(MemoryService.method.listMergedMemories)
+    view.world.fail(MemoryService.method.listMergedMemories, BROKEN)
     const prompt = await askToDelete(view)
     expect(prompt.getByText('这条记忆、此前被合并进它的旧条目和它的全部历史版本会一起删除，无法恢复。')).toBeVisible()
     await view.user.click(prompt.getByRole('button', { name: '删除' }))

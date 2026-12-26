@@ -1,4 +1,5 @@
 /** 「记忆」页的测试共用的起点：主窗口打开时就在这一页。记忆是 src/mock/seed/memories.ts 里编的那些。 */
+import { Code, ConnectError } from '@connectrpc/connect'
 import { screen, waitFor, within } from '@testing-library/react'
 import type { MockWorld } from '@/mock/world'
 import type { MemoryRow } from '@/mock/store'
@@ -33,6 +34,9 @@ export async function openMemories(category = '综合', params: Record<string, s
   }
   return { ...view, page, show, search, openMemory, menu }
 }
+
+/** Hub 自己出了错。给界面看的话里不能带上它的说明。 */
+export const BROKEN = new ConnectError('disk I/O error', Code.Internal)
 
 /** 右侧的详情；没有开着时会失败。 */
 export const inspector = () => within(screen.getByRole('complementary', { name: '详情' }))

@@ -7,9 +7,8 @@ import { ChangeKind } from '@/gen/amai/v1/status_pb'
 import { createMemory } from '@/mock/domain/memories'
 import { inherited } from '@/mock/seed'
 import type { MockWorld } from '@/mock/world'
-import { failing } from '@/test/failures'
 import { NOW } from '@/test/setup'
-import { card, headings, inspector, inspectorIsOpen, openMemories, settled, shownRows, shownTexts, stored } from './test-page'
+import { BROKEN, card, headings, inspector, inspectorIsOpen, openMemories, settled, shownRows, shownTexts, stored } from './test-page'
 
 const selectedTab = () => screen.getAllByRole('radio', { checked: true }).map(({ textContent }) => textContent)
 
@@ -285,12 +284,12 @@ describe('when the hub is away, or changes', () => {
   })
 
   test('a part that cannot be read fails the whole page: leaving it out would look like there is none', async () => {
-    const { page, user, show } = await openMemories()
+    const { page, user, show, world } = await openMemories()
     await page.findByRole('heading', { name: '当前状态' })
-    const restore = failing(PeopleService.method.listPeopleOverview)
+    world.fail(PeopleService.method.listPeopleOverview, BROKEN)
     await show('社交')
     expect(await page.findByText('无法读取记忆')).toBeVisible()
-    restore()
+    world.recover(PeopleService.method.listPeopleOverview)
     await user.click(page.getByRole('button', { name: '重试' }))
     await page.findByRole('button', { name: /^林 悠/ })
   })
@@ -298,12 +297,12 @@ describe('when the hub is away, or changes', () => {
   test('what was read stays when reading it again fails', async () => {
     const { page, user, world } = await openMemories('目标')
     await page.findByRole('heading', { name: '长期目标' })
-    const restore = failing(MemoryService.method.searchMemories)
+    world.fail(MemoryService.method.searchMemories, BROKEN)
     const goal = stored(world, '在毕业前以第一作者')
     act(() => world.store.changed([ChangeKind.MEMORY, goal.id]))
     await waitFor(() => expect(page.getByRole('alert')).toBeVisible(), { timeout: 3000 })
     expect(page.getByRole('heading', { name: '长期目标' })).toBeVisible()
-    restore()
+    world.recover(MemoryService.method.searchMemories)
     await user.click(page.getByRole('button', { name: '重试' }))
     await waitFor(() => expect(page.queryByRole('alert')).toBeNull())
   })
