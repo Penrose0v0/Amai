@@ -137,9 +137,10 @@ function macProcesses() {
   }))
 }
 
+/** 系统的 WebKit 的进程。它们由系统启动，看不出属于哪个应用；测试用的浏览器自带另一份 WebKit，不在内。 */
 function webKitProcesses() {
   const listed = execFileSync('ps', ['-axo', 'pid=,comm='], { encoding: 'utf8' }).split('\n')
-  return listed.filter((line) => line.includes('/com.apple.WebKit.')).map((line) => Number.parseInt(line, 10))
+  return listed.filter((line) => line.includes('/System/Library/Frameworks/WebKit.framework/')).map((line) => Number.parseInt(line, 10))
 }
 
 function windowsProcesses() {
