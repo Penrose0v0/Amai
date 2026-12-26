@@ -44,7 +44,7 @@ python3 eval/experiments/E30-agent-assistant/run.py --app .build/preview/Amai.ap
 
 ## 结果
 
-模拟的执行层：64/64，见 [results.json](results.json)（移除 Hub 里原来的助手之后的包）。准备换到日常实例的正式包（`516c9f28`）再跑一次，也是 64/64。
+模拟的执行层：64/64，见 [results.json](results.json)（移除 Hub 里原来的助手之后的包）。准备换到日常实例的正式包（`6f229287`）再跑一次，也是 64/64。
 
 | 场景 | 结果 |
 |---|---|
