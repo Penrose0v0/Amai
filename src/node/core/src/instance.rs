@@ -153,8 +153,8 @@ impl Instance {
         }
     }
 
-    /// 数据目录放不下 socket 时，`/tmp` 里替代目录的名字前缀。
-    pub fn socket_directory_prefix(&self) -> String {
+    /// 短名：放在 `/tmp` 与用户临时目录里的东西以它开头。
+    pub fn short_name(&self) -> String {
         self.name("amai", "amai-dev", |name| format!("amai-test-{name}"))
     }
 
@@ -316,7 +316,7 @@ impl HubLayout {
             Os::MacOs => {
                 let short = (!Self::fits(&data_directory)).then(|| {
                     let digest = Sha256::digest(data_directory.to_string_lossy().as_bytes());
-                    let prefix = instance.socket_directory_prefix();
+                    let prefix = instance.short_name();
                     PathBuf::from(format!("/tmp/{prefix}-{uid}-{}", hex::encode(&digest[..4])))
                 });
                 let socket = short.as_ref().unwrap_or(&data_directory).join(Self::SOCKET);
@@ -419,7 +419,7 @@ mod tests {
             instance.hub_keyring_prefix(),
             instance.hub_device_key_service(),
             instance.hub_network_port().to_string(),
-            instance.socket_directory_prefix(),
+            instance.short_name(),
         ]
     }
 
