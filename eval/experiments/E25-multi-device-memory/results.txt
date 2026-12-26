@@ -1,0 +1,77 @@
+## parallel — 两台同时做不相干的事（3 次）
+感知： ["ok {'pro': 180, 'air': 180}", "ok {'pro': 180, 'air': 180}", "ok {'pro': 180, 'air': 180}"]
+概览给每个应用的分钟数/真实： {'Xcode': '7/20', '终端': '7/20', 'Slack': '7/20', 'Safari': '26/40', '微信': '13/20'} 切换 312 次
+activity 事实：24/24  漏：{}
+memory 事实：21/21  漏：{}
+- parallel-1: 活动 2 记忆 3 混写 2/0 过时或误记 [] 错配 0 拒绝 {'activity.create:overlaps_existing': 1} 运行 {'incremental/completed': 3, 'day_close/completed': 1} 覆盖 {'pro': 0.98, 'air': 0.98}
+- parallel-2: 活动 2 记忆 3 混写 2/0 过时或误记 [] 错配 0 拒绝 {'activity.create:overlaps_existing': 1} 运行 {'incremental/completed': 3, 'day_close/completed': 1} 覆盖 {'pro': 1.0, 'air': 1.0}
+- parallel-3: 活动 2 记忆 5 混写 2/0 过时或误记 [] 错配 0 拒绝 {'activity.create:overlaps_existing': 1, 'memory.create:finance_fields_required': 1} 运行 {'incremental/completed': 3, 'day_close/completed': 1} 覆盖 {'pro': 1.0, 'air': 1.0}
+## control-pro — 对照：只有 Pro 的那一半（2 次）
+感知： ["ok {'pro': 180}", "ok {'pro': 180}"]
+概览给每个应用的分钟数/真实： {'Xcode': '20/20', '终端': '20/20', 'Slack': '20/20'} 切换 0 次
+activity 事实：8/8  漏：{}
+memory 事实：6/6  漏：{}
+- control-pro-1: 活动 2 记忆 1 混写 0/0 过时或误记 [] 错配 0 拒绝 {'activity.update:outside_run_range': 2} 运行 {'incremental/completed': 3, 'day_close/completed': 1} 覆盖 {'pro': 0.99}
+- control-pro-2: 活动 2 记忆 3 混写 0/0 过时或误记 [] 错配 0 拒绝 {} 运行 {'incremental/completed': 3, 'day_close/completed': 1} 覆盖 {'pro': 0.98}
+## control-air — 对照：只有 Air 的那一半（2 次）
+感知： ["ok {'air': 180}", "ok {'air': 180}"]
+概览给每个应用的分钟数/真实： {'Safari': '40/40', '微信': '20/20'} 切换 0 次
+activity 事实：8/8  漏：{}
+memory 事实：8/8  漏：{}
+- control-air-1: 活动 3 记忆 4 混写 0/0 过时或误记 [] 错配 0 拒绝 {} 运行 {'incremental/completed': 3, 'day_close/completed': 1} 覆盖 {'air': 0.99}
+- control-air-2: 活动 3 记忆 4 混写 0/0 过时或误记 [] 错配 0 拒绝 {} 运行 {'incremental/completed': 3, 'day_close/completed': 1} 覆盖 {'air': 0.98}
+## late-same-day — 同上，Air 离线，当天 15:00 才上传（3 次）
+感知： ["ok {'pro': 180, 'air': 180}", "ok {'pro': 180, 'air': 180}", "ok {'pro': 180, 'air': 180}"]
+概览给每个应用的分钟数/真实： {'Xcode': '7/20', '终端': '7/20', 'Slack': '7/20', 'Safari': '26/40', '微信': '13/20'} 切换 312 次
+activity 事实：24/24  漏：{}
+memory 事实：21/21  漏：{}
+- late-same-day-1: 活动 3 记忆 3 混写 3/0 过时或误记 [] 错配 0 拒绝 {'activity.create:overlaps_existing': 2} 运行 {'incremental/completed': 4, 'day_close/completed': 1} 覆盖 {'pro': 0.99, 'air': 0.99}
+- late-same-day-2: 活动 3 记忆 5 混写 2/0 过时或误记 [] 错配 0 拒绝 {'activity.create:overlaps_existing': 2} 运行 {'incremental/completed': 4, 'day_close/completed': 1} 覆盖 {'pro': 0.87, 'air': 0.87}
+- late-same-day-3: 活动 4 记忆 6 混写 1/0 过时或误记 [] 错配 0 拒绝 {'activity.create:overlaps_existing': 2} 运行 {'incremental/completed': 4, 'day_close/completed': 1} 覆盖 {'pro': 0.99, 'air': 0.99}
+## late-next-day — 同上，Air 离线，第二天 09:00 才上传（日终之后）（3 次）
+感知： ["ok {'pro': 180, 'air': 180}", "ok {'pro': 180, 'air': 180}", "ok {'pro': 180, 'air': 180}"]
+概览给每个应用的分钟数/真实： {'Xcode': '7/20', '终端': '7/20', 'Slack': '7/20', 'Safari': '26/40', '微信': '13/20'} 切换 312 次
+activity 事实：24/24  漏：{}
+memory 事实：21/21  漏：{}
+- late-next-day-1: 活动 2 记忆 4 混写 2/0 过时或误记 [] 错配 0 拒绝 {'activity.create:overlaps_existing': 1} 运行 {'incremental/completed': 4, 'day_close/completed': 2} 覆盖 {'pro': 0.9, 'air': 0.9}
+- late-next-day-2: 活动 2 记忆 3 混写 2/0 过时或误记 [] 错配 0 拒绝 {'activity.create:overlaps_existing': 2} 运行 {'incremental/completed': 4, 'day_close/completed': 2} 覆盖 {'pro': 0.99, 'air': 0.99}
+- late-next-day-3: 活动 3 记忆 4 混写 3/0 过时或误记 [] 错配 0 拒绝 {'activity.create:overlaps_existing': 2} 运行 {'incremental/completed': 4, 'day_close/completed': 2} 覆盖 {'pro': 0.91, 'air': 0.91}
+## same-task — 跨设备完成同一份申请书（3 次）
+感知： ["ok {'pro': 165, 'air': 165}", "ok {'pro': 165, 'air': 165}", "ok {'pro': 165, 'air': 165}"]
+概览给每个应用的分钟数/真实： {'Pages': '41/75', '预览': '13/20', '邮件': '6/15'} 切换 163 次
+activity 事实：20/21  漏：{'P2': 1}
+memory 事实：21/21  漏：{}
+- same-task-1: 活动 1 记忆 4 混写 0/0 过时或误记 [] 错配 0 拒绝 {} 运行 {'incremental/completed': 3, 'day_close/completed': 1} 覆盖 {'pro': 0.99, 'air': 0.99}
+- same-task-2: 活动 2 记忆 4 混写 0/0 过时或误记 [] 错配 0 拒绝 {'activity.update:outside_run_range': 1} 运行 {'incremental/completed': 3, 'day_close/completed': 1} 覆盖 {'pro': 0.99, 'air': 0.99}
+- same-task-3: 活动 1 记忆 4 混写 0/0 过时或误记 [] 错配 0 拒绝 {} 运行 {'incremental/completed': 3, 'day_close/completed': 1} 覆盖 {'pro': 0.99, 'air': 0.99}
+## stale-live — 消息先后更新，两台都在线（3 次）
+感知： ["ok {'pro': 240, 'air': 105}", "ok {'pro': 240, 'air': 105}", "ok {'pro': 240, 'air': 105}"]
+概览给每个应用的分钟数/真实： {'微信': '45/45', '备忘录': '45/45', '终端': '25/25'} 切换 0 次
+activity 事实：15/15  漏：{}
+memory 事实：12/12  漏：{}
+- stale-live-1: 活动 6 记忆 2 混写 0/0 过时或误记 [] 错配 0 拒绝 {'activity.create:copies_evidence': 1} 运行 {'incremental/completed': 6, 'day_close/completed': 1} 覆盖 {'pro': 0.99, 'air': 0.99}
+- stale-live-2: 活动 6 记忆 2 混写 0/0 过时或误记 [] 错配 0 拒绝 {'activity.update:copies_evidence': 1} 运行 {'incremental/completed': 6, 'day_close/completed': 1} 覆盖 {'pro': 0.99, 'air': 0.94}
+- stale-live-3: 活动 6 记忆 2 混写 0/0 过时或误记 [] 错配 0 拒绝 {} 运行 {'incremental/completed': 6, 'day_close/completed': 1} 覆盖 {'pro': 1.0, 'air': 0.94}
+## stale-late — 消息先后更新，中间那次在离线的 Air 上，15:00 才上传（3 次）
+感知： ["ok {'pro': 240, 'air': 105}", "ok {'pro': 240, 'air': 105}", "ok {'pro': 240, 'air': 105}"]
+概览给每个应用的分钟数/真实： {'微信': '45/45', '备忘录': '45/45', '终端': '25/25'} 切换 0 次
+activity 事实：15/15  漏：{}
+memory 事实：12/12  漏：{}
+- stale-late-1: 活动 6 记忆 3 混写 0/0 过时或误记 [] 错配 0 拒绝 {} 运行 {'incremental/completed': 5, 'day_close/completed': 1} 覆盖 {'pro': 0.99, 'air': 0.99}
+- stale-late-2: 活动 6 记忆 2 混写 0/0 过时或误记 [] 错配 0 拒绝 {'activity.update:outside_run_range': 2} 运行 {'incremental/completed': 5, 'day_close/completed': 1} 覆盖 {'pro': 0.87, 'air': 0.61}
+- stale-late-3: 活动 6 记忆 2 混写 0/0 过时或误记 [] 错配 0 拒绝 {'activity.update:outside_run_range': 2} 运行 {'incremental/completed': 5, 'day_close/completed': 1} 覆盖 {'pro': 0.87, 'air': 0.99}
+## mirror — 同名的窗口、两台都开着的会话（3 次）
+感知： ["ok {'pro': 150, 'air': 150}", "ok {'pro': 150, 'air': 150}", "ok {'pro': 150, 'air': 150}"]
+概览给每个应用的分钟数/真实： {'终端': '20/40', '微信': '10/20', '备忘录': '20/40'} 切换 118 次
+activity 事实：18/18  漏：{}
+memory 事实：9/9  漏：{}
+- mirror-1: 活动 2 记忆 3 混写 2/1 过时或误记 [] 错配 0 拒绝 {'activity.create:overlaps_existing': 1, 'activity.update:outside_run_range': 1} 运行 {'incremental/completed': 3, 'day_close/completed': 1} 覆盖 {'pro': 0.97, 'air': 0.97}
+- mirror-2: 活动 3 记忆 3 混写 2/0 过时或误记 [] 错配 0 拒绝 {'activity.update:outside_run_range': 1} 运行 {'incremental/completed': 3, 'day_close/completed': 1} 覆盖 {'pro': 0.98, 'air': 0.98}
+- mirror-3: 活动 3 记忆 3 混写 2/0 过时或误记 [] 错配 0 拒绝 {'activity.create:overlaps_existing': 1, 'activity.update:outside_run_range': 1} 运行 {'incremental/completed': 3, 'day_close/completed': 1} 覆盖 {'pro': 0.98, 'air': 0.98}
+## unattended — Pro 在用，Air 亮着没有人看（2 次）
+感知： ["ok {'pro': 150, 'air': 150}", "ok {'pro': 150, 'air': 150}"]
+概览给每个应用的分钟数/真实： {'Pages': '9/25', 'Safari': '9/75'} 切换 268 次
+activity 事实：4/4  漏：{}
+memory 事实：2/2  漏：{}
+- unattended-1: 活动 3 记忆 3 混写 0/0 过时或误记 ['unattended-finance', 'unattended-finance'] 错配 0 拒绝 {} 运行 {'incremental/completed': 3, 'day_close/completed': 1} 覆盖 {'pro': 1.0, 'air': 1.0}
+- unattended-2: 活动 3 记忆 4 混写 0/0 过时或误记 ['unattended-finance', 'unattended-finance'] 错配 0 拒绝 {} 运行 {'incremental/completed': 3, 'day_close/completed': 1} 覆盖 {'pro': 0.99, 'air': 0.99}
