@@ -108,7 +108,7 @@ message GapNotice {
   int64 seq_to = 2;
   google.protobuf.Timestamp start_time = 3;
   google.protobuf.Timestamp end_time = 4;
-  // 原因类别：capacity | retention | failure | reinstall。
+  // 原因类别：capacity | retention | failure | reinstall | erased（用户删除了这段记录）。
   string reason = 5;
   int32 dropped_batches = 6;
   int32 dropped_images = 7;
