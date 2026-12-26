@@ -11,7 +11,7 @@ import { Code, ConnectError, createRouterTransport, type Interceptor } from '@co
 import { AssistantService as NodeAssistantService } from '@/gen/amai/node/v1/assistant_pb'
 import { DeviceService } from '@/gen/amai/node/v1/devices_pb'
 import { ExportService } from '@/gen/amai/node/v1/export_pb'
-import { NodeService } from '@/gen/amai/node/v1/node_pb'
+import { NodeService, RecordingState } from '@/gen/amai/node/v1/node_pb'
 import { ActivityService } from '@/gen/amai/v1/activity_pb'
 import { AssistantService } from '@/gen/amai/v1/assistant_pb'
 import { EvidenceService } from '@/gen/amai/v1/evidence_pb'
@@ -50,7 +50,8 @@ export function createMockBackend(params: URLSearchParams): Backend & { world: M
     delay: Number(params.get('delay') ?? 0),
     now: new Date(),
   })
-  world.node.set({ ...world.node.value, remote: params.has('remote'), onboardingRequired: params.has('onboarding') })
+  const onboardingRequired = params.has('onboarding')
+  world.node.set({ ...world.node.value, remote: params.has('remote'), onboardingRequired, recording: onboardingRequired ? RecordingState.PAUSED : RecordingState.RUNNING })
   if (params.has('offline')) world.setReachable(false)
   window.amaiMock = world
 
