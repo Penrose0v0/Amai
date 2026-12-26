@@ -7,12 +7,15 @@ mod markdown;
 mod path;
 
 use std::io;
+use std::path::{Path, PathBuf};
 
 use amai_contract::hub;
 use connectrpc::ConnectError;
 use futures::future::BoxFuture;
 use futures::stream::BoxStream;
 use sha2::{Digest, Sha256};
+
+use crate::instance::Os;
 
 pub use json::export_json;
 pub use markdown::export_markdown;
@@ -42,6 +45,11 @@ pub enum ExportError {
     Io(#[from] io::Error),
 }
 
+/// 导出文件夹里的一个文件（相对路径，以 "/" 分隔）。写法不对或会落到文件夹之外时为 `None`。
+pub fn file_in(folder: &Path, path: &str) -> Option<PathBuf> {
+    path::is_safe(path, Os::CURRENT).then(|| path::within(folder, path))
+}
+
 fn sha256_hex(data: &[u8]) -> String {
     hex::encode(Sha256::digest(data))
 }
@@ -52,4 +60,4 @@ async fn on_disk<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

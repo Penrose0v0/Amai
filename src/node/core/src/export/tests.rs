@@ -16,7 +16,7 @@ use super::*;
 
 /// 记着台账的假 Hub。
 #[derive(Default)]
-struct FakeHub(Mutex<State>);
+pub(crate) struct FakeHub(Mutex<State>);
 
 #[derive(Default)]
 struct State {
@@ -30,7 +30,7 @@ struct State {
 }
 
 impl FakeHub {
-    fn with(files: &[(&str, &str)]) -> Arc<Self> {
+    pub(crate) fn with(files: &[(&str, &str)]) -> Arc<Self> {
         let hub = Arc::new(Self::default());
         files.iter().for_each(|(path, contents)| hub.set(path, contents));
         hub

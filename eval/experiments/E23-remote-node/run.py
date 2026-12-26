@@ -205,7 +205,9 @@ class Run:
 
         first = self.invite()
         refused = self.pair("mitm", first, f"127.0.0.1:{listener.getsockname()[1]}", "mitm")
-        self.check("冒充的 Hub（另一张证书）被拒绝，没有收到任何应用数据", refused.returncode != 0 and "指纹" in refused.stderr and not any(got),
+        # Swift 版与 Rust 版的说法不同，都是"证书不是配对时的那张"。
+        mismatch = any(words in refused.stderr for words in ("指纹", "another certificate"))
+        self.check("冒充的 Hub（另一张证书）被拒绝，没有收到任何应用数据", refused.returncode != 0 and mismatch and not any(got),
                    refused.stderr.strip())
         for tag, invitation in (("A", first), ("B", self.invite())):
             done = self.pair(tag, invitation, self.addresses[tag], f"node-{tag}")
