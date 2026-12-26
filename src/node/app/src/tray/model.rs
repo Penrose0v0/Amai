@@ -153,6 +153,11 @@ pub(super) fn status_title<'a>(status: &pb::NodeStatus, strings: &'a Strings) ->
     }
 }
 
+/// 图标的说明，悬停的提示与读屏软件用它：状态说的是"Amai"，换成这一份的名字，和正式安装同时运行时分得出是哪一个。
+pub(super) fn description(name: &str, status_title: &str) -> String {
+    status_title.replacen("Amai", name, 1)
+}
+
 fn recording_row(status: &pb::NodeStatus, strings: &Strings) -> Row {
     use pb::RecordingState as State;
     let state = recording_state(status);
@@ -291,6 +296,34 @@ mod tests {
             Row::Item { title, command, enabled } if title == wanted => Some((*command, *enabled)),
             _ => None,
         })
+    }
+
+    #[test]
+    fn the_description_names_the_installation() {
+        let mut failed = status(RecordingState::Unspecified);
+        failed.node.issues.push(pb::Issue { kind: IssueKind::Startup.into(), ..Default::default() });
+        let mut all: Vec<ShellStatus> = vec![failed];
+        all.extend(
+            [
+                RecordingState::Unspecified,
+                RecordingState::Running,
+                RecordingState::Failing,
+                RecordingState::Paused,
+                RecordingState::PermissionMissing,
+            ]
+            .map(status),
+        );
+        for language in [Language::En, Language::Ja, Language::ZhHans] {
+            for status in &all {
+                let title = status_title(&status.node, Strings::of(language));
+                assert_eq!(description("Amai", title), title);
+                assert!(description("Amai Dev", title).contains("Amai Dev"), "{language:?}: {title}");
+            }
+        }
+        assert_eq!(
+            description("Amai Dev", status_title(&all[4].node, Strings::of(Language::En))),
+            "Amai Dev is paused"
+        );
     }
 
     #[test]
