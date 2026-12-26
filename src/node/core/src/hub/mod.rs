@@ -20,6 +20,7 @@ mod permits;
 pub mod ready_sync;
 pub mod remote;
 pub mod settings_mirror;
+pub mod supervisor;
 #[cfg(feature = "testing")]
 pub mod testing;
 

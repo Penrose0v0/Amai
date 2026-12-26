@@ -7,7 +7,6 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
@@ -38,7 +37,7 @@ func start(t *testing.T) *fixture {
 	dir := t.TempDir()
 	cfg := app.Config{
 		DataDir:    dir,
-		SocketPath: filepath.Join(apptest.ShortDir(t), "h.sock"),
+		SocketPath: apptest.LocalEndpoint(t),
 		Logger:     slog.New(slog.NewJSONHandler(io.Discard, nil)),
 		// 与评测启动 Hub 时相同（--memory-generation=off）：后台调度器不运行，它启动时的授权同步也就不会撤掉
 		// 测试经 AuthorizeCloudEngine 给的授权（否则两者竞争，生成运行的写入偶尔被拒）。
@@ -58,7 +57,7 @@ func start(t *testing.T) *fixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &fixture{hub: hub, http: apptest.UnixClient(hub.Transport.SocketPath()), token: token}
+	return &fixture{hub: hub, http: apptest.LocalClient(hub.Transport.SocketPath()), token: token}
 }
 
 // headers 加上令牌、协议版本与（可选的）读取主体。
@@ -76,20 +75,20 @@ func headers(token, principal string) connect.ClientOption {
 }
 
 func (f *fixture) control(principal string) testcontrolv1connect.TestControlServiceClient {
-	return testcontrolv1connect.NewTestControlServiceClient(f.http, apptest.UnixBaseURL, headers(f.token, principal))
+	return testcontrolv1connect.NewTestControlServiceClient(f.http, apptest.LocalBaseURL, headers(f.token, principal))
 }
 
 func (f *fixture) observations(principal string) amaiv1connect.ObservationServiceClient {
-	return amaiv1connect.NewObservationServiceClient(f.http, apptest.UnixBaseURL, headers(f.token, principal))
+	return amaiv1connect.NewObservationServiceClient(f.http, apptest.LocalBaseURL, headers(f.token, principal))
 }
 
 func (f *fixture) memories(principal string) amaiv1connect.MemoryServiceClient {
-	return amaiv1connect.NewMemoryServiceClient(f.http, apptest.UnixBaseURL, headers(f.token, principal))
+	return amaiv1connect.NewMemoryServiceClient(f.http, apptest.LocalBaseURL, headers(f.token, principal))
 }
 
 func (f *fixture) submit(t *testing.T, seq int64, batch *amaiv1.SealedBatch) *amaiv1.SubmitResponse {
 	t.Helper()
-	client := amaiv1connect.NewIngestServiceClient(f.http, apptest.UnixBaseURL, headers(f.token, ""))
+	client := amaiv1connect.NewIngestServiceClient(f.http, apptest.LocalBaseURL, headers(f.token, ""))
 	resp, err := client.Submit(context.Background(), connect.NewRequest(&amaiv1.SubmitRequest{
 		StreamId: "stream-1", Records: []*amaiv1.StreamRecord{ingesttest.Record(seq, batch)},
 	}))
@@ -213,7 +212,7 @@ func TestOnlyTheOwnerSwitchesPrincipals(t *testing.T) {
 	f := start(t)
 	ctx := context.Background()
 	// 配对一台只有 sensor 角色的设备：它带请求头也不能切换主体，也不能调用测试控制服务。
-	info, err := apptest.Endpoint{HTTP: f.http, BaseURL: apptest.UnixBaseURL}.PairingCode(f.token, auth.RoleSensor)
+	info, err := apptest.Endpoint{HTTP: f.http, BaseURL: apptest.LocalBaseURL}.PairingCode(f.token, auth.RoleSensor)
 	if err != nil {
 		t.Skipf("pairing over the unix socket is not available: %v", err)
 	}
@@ -221,7 +220,7 @@ func TestOnlyTheOwnerSwitchesPrincipals(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	endpoint := apptest.Endpoint{HTTP: f.http, BaseURL: apptest.UnixBaseURL}
+	endpoint := apptest.Endpoint{HTTP: f.http, BaseURL: apptest.LocalBaseURL}
 	if err := device.Pair(ctx, endpoint, info.PairingCode, "sensor"); err != nil {
 		t.Fatal(err)
 	}
@@ -229,11 +228,11 @@ func TestOnlyTheOwnerSwitchesPrincipals(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	client := testcontrolv1connect.NewTestControlServiceClient(f.http, apptest.UnixBaseURL, headers(token, "owner"))
+	client := testcontrolv1connect.NewTestControlServiceClient(f.http, apptest.LocalBaseURL, headers(token, "owner"))
 	if _, err := client.GetIngestStatistics(ctx, connect.NewRequest(&tcv1.GetIngestStatisticsRequest{})); connect.CodeOf(err) != connect.CodePermissionDenied {
 		t.Fatalf("a sensor device with the principal header: %v", err)
 	}
-	client = testcontrolv1connect.NewTestControlServiceClient(f.http, apptest.UnixBaseURL, headers(token, ""))
+	client = testcontrolv1connect.NewTestControlServiceClient(f.http, apptest.LocalBaseURL, headers(token, ""))
 	if _, err := client.GetIngestStatistics(ctx, connect.NewRequest(&tcv1.GetIngestStatisticsRequest{})); connect.CodeOf(err) != connect.CodePermissionDenied {
 		t.Fatalf("a sensor device without the principal header: %v", err)
 	}

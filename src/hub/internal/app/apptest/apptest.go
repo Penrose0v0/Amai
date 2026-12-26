@@ -1,4 +1,4 @@
-// Package apptest 是端到端测试里"Client 一侧"的夹具：按指纹固定证书的 TLS 客户端、走 Unix socket 的客户端、
+// Package apptest 是端到端测试里"Client 一侧"的夹具：按指纹固定证书的 TLS 客户端、走本机通道的客户端、
 // 设备密钥、带令牌与协议版本头的 Connect 客户端。它只说契约里的协议，不碰 Hub 的内部。
 package apptest
 
@@ -19,6 +19,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"runtime"
 	"strconv"
 	"testing"
 	"time"
@@ -28,13 +29,21 @@ import (
 	amaiv1 "github.com/Penrose0v0/Amai/src/hub/gen/amai/v1"
 	"github.com/Penrose0v0/Amai/src/hub/gen/amai/v1/amaiv1connect"
 	"github.com/Penrose0v0/Amai/src/hub/internal/ingest/ingesttest"
+	"github.com/Penrose0v0/Amai/src/hub/internal/localipc"
 	"github.com/Penrose0v0/Amai/src/hub/internal/transport"
 )
+
+// LocalEndpoint 是这个测试独占的本机通道端点（internal/localipc）。
+func LocalEndpoint(t testing.TB) string { return localipc.Default(ShortDir(t)) }
 
 // ShortDir 建一个路径很短的临时目录，放 Unix socket 用：t.TempDir() 在 macOS 上太深，超过 sun_path 的 104 字节。
 func ShortDir(t testing.TB) string {
 	t.Helper()
-	dir, err := os.MkdirTemp("/tmp", "amh-")
+	root := "/tmp"
+	if runtime.GOOS == "windows" {
+		root = "" // 管道名与目录的深度无关
+	}
+	dir, err := os.MkdirTemp(root, "amh-")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -42,21 +51,18 @@ func ShortDir(t testing.TB) string {
 	return dir
 }
 
-// UnixClient 返回经 Unix socket 说 HTTP/1.1 的客户端。
-func UnixClient(socket string) *http.Client {
+// LocalClient 返回经本机通道说 HTTP/1.1 的客户端。
+func LocalClient(endpoint string) *http.Client {
 	return &http.Client{
 		Timeout: 30 * time.Second,
 		Transport: &http.Transport{
-			DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
-				var dialer net.Dialer
-				return dialer.DialContext(ctx, "unix", socket)
-			},
+			DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) { return localipc.Dial(ctx, endpoint) },
 		},
 	}
 }
 
-// UnixBaseURL 是经 Unix socket 访问时用的基地址（主机名只是占位）。
-const UnixBaseURL = "http://amai-host"
+// LocalBaseURL 是经本机通道访问时用的基地址（主机名只是占位）。
+const LocalBaseURL = "http://amai-host"
 
 // PinnedClient 返回按证书指纹固定 Hub 的 TLS 客户端（TLS 1.3，HTTP/2）：不看证书链与名称，只认指纹。
 func PinnedClient(fingerprint string) *http.Client {

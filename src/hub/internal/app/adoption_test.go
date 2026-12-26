@@ -45,7 +45,7 @@ func TestAdoption_ImportsSettingsAndSecretsSoGenerationAndAssistantWork(t *testi
 		return llmtest.New(llmtest.Turns(llmtest.Say("scripted"))), nil
 	}
 	hub, err := Start(ctxBg, Config{
-		DataDir: dataDir, SocketPath: filepath.Join(apptest.ShortDir(t), "h.sock"),
+		DataDir: dataDir, SocketPath: apptest.LocalEndpoint(t),
 		Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Secrets: keys,
 		AdoptSwiftDatabase: true, Adoption: AdoptionConfig{SwiftRoot: root, MemoryDir: memory},
 		AssistantModel: fake, Jobs: JobsConfig{Disabled: true},

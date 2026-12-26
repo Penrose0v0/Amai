@@ -41,9 +41,13 @@ var (
 	buildErr    error
 )
 
-// hubBinary 编译一次 amai-hub（开着竞态检测），返回可执行文件的路径。
+// hubBinary 编译一次 amai-hub（开着竞态检测），返回可执行文件的路径。没有 Go 工具链的机器上（交叉编译的测试）由
+// AMAI_HUB_TEST_BINARY 给出编好的程序。
 func hubBinary(t *testing.T) string {
 	t.Helper()
+	if prebuilt := os.Getenv("AMAI_HUB_TEST_BINARY"); prebuilt != "" {
+		return prebuilt
+	}
 	buildOnce.Do(func() {
 		dir, err := os.MkdirTemp("", "amai-hub-bin-")
 		if err != nil {
@@ -63,6 +67,10 @@ func hubBinary(t *testing.T) string {
 }
 
 func TestMain(m *testing.M) {
+	if command := os.Getenv(hubParentEnv); command != "" {
+		runHubParent(command)
+		return
+	}
 	exit := m.Run()
 	if binaryPath != "" {
 		_ = os.RemoveAll(filepath.Dir(binaryPath))
@@ -76,6 +84,7 @@ func TestMain(m *testing.M) {
 type hubProcess struct {
 	t      *testing.T
 	cmd    *exec.Cmd
+	stdin  io.Closer
 	stderr *syncBuffer
 	// exited 在进程退出之后关闭；waitErr 在那之前写好。
 	exited  chan struct{}
@@ -108,7 +117,7 @@ func newProcessEnv(t *testing.T) processEnv {
 	t.Helper()
 	return processEnv{
 		binary: hubBinary(t), dataDir: filepath.Join(t.TempDir(), "data"),
-		socket: filepath.Join(apptest.ShortDir(t), "h.sock"), home: t.TempDir(),
+		socket: apptest.LocalEndpoint(t), home: t.TempDir(),
 	}
 }
 
@@ -126,6 +135,10 @@ func (e processEnv) start(t *testing.T, extra ...string) *hubProcess {
 	p := &hubProcess{t: t, cmd: exec.Command(e.binary, args...), stderr: &syncBuffer{}, exited: make(chan struct{})}
 	p.cmd.Env = e.environ()
 	p.cmd.Stderr = p.stderr
+	var err error
+	if p.stdin, err = p.cmd.StdinPipe(); err != nil {
+		t.Fatal(err)
+	}
 	if err := p.cmd.Start(); err != nil {
 		t.Fatal(err)
 	}
@@ -165,12 +178,24 @@ func (p *hubProcess) kill() {
 	}
 }
 
-// stop 发 SIGTERM，等它优雅退出，返回退出码。
+// stop 让它优雅退出，返回退出码：发 SIGTERM；Windows 上没有，关掉给它的标准输入。
 func (p *hubProcess) stop() int {
 	p.t.Helper()
-	if err := p.cmd.Process.Signal(syscall.SIGTERM); err != nil {
+	var err error
+	if runtime.GOOS == "windows" {
+		err = p.stdin.Close()
+	} else {
+		err = p.cmd.Process.Signal(syscall.SIGTERM)
+	}
+	if err != nil {
 		p.t.Fatal(err)
 	}
+	return p.wait("being asked to")
+}
+
+// wait 等它退出，返回退出码；reason 是它应当退出的原因。
+func (p *hubProcess) wait(reason string) int {
+	p.t.Helper()
 	select {
 	case <-p.exited:
 		var exit *exec.ExitError
@@ -182,7 +207,7 @@ func (p *hubProcess) stop() int {
 		}
 		return 0
 	case <-time.After(30 * time.Second):
-		p.t.Fatalf("amai-hub did not exit after SIGTERM:\n%s", p.stderr.String())
+		p.t.Fatalf("amai-hub did not exit after %s:\n%s", reason, p.stderr.String())
 		return -1
 	}
 }
@@ -207,9 +232,6 @@ func (e processEnv) cli(t *testing.T, args ...string) (string, string, int) {
 // 真实进程：serve 启动，pair 经本机 socket 取到配对信息，新设备据此经 TLS 配对、登录并上报；doctor 报告状态；
 // SIGTERM 优雅退出，socket 与运行信息被清掉。
 func TestProcess_ServePairDoctorAndGracefulExit(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("signals and unix sockets")
-	}
 	env := newProcessEnv(t)
 	hub := env.start(t, "--listen", "127.0.0.1:0")
 
@@ -284,9 +306,6 @@ func TestProcess_ServePairDoctorAndGracefulExit(t *testing.T) {
 
 // 吊销命令：真实进程、真实的 TLS。目标设备的令牌与登录立即失效，另一台照常；kill -9 重启之后仍然如此。
 func TestProcess_DevicesListAndRevoke(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("signals and unix sockets")
-	}
 	ctx := context.Background()
 	env := newProcessEnv(t)
 	hub := env.start(t, "--listen", "127.0.0.1:0")
@@ -366,9 +385,6 @@ func TestProcess_DevicesListAndRevoke(t *testing.T) {
 
 // 手动备份经正在运行的 Hub：命令开始一个异步任务，按任务编号查询直到完成（不受单个请求的超时限制），输出备份。
 func TestProcess_ManualBackupWaitsForTheAsynchronousTask(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("unix sockets")
-	}
 	env := newProcessEnv(t)
 	backups := filepath.Join(t.TempDir(), "backups")
 	hub := env.start(t, "--backup-dir", backups)
@@ -393,9 +409,6 @@ func TestProcess_ManualBackupWaitsForTheAsynchronousTask(t *testing.T) {
 
 // 数据目录里是 Swift 应用的数据库：serve 拒绝启动（用法错误），除非带上接管的标志。
 func TestProcess_ServeRefusesASwiftDatabaseWithoutTheAdoptFlag(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("unix sockets")
-	}
 	env := newProcessEnv(t)
 	if err := os.MkdirAll(env.dataDir, 0o700); err != nil {
 		t.Fatal(err)
@@ -431,9 +444,6 @@ func TestProcess_ServeRefusesASwiftDatabaseWithoutTheAdoptFlag(t *testing.T) {
 // 缺图像时上传后重发。最后核对：每个批次的文字与图像都在，没有重复，数据库完整。
 // 这验证的是"水位之内的记录确实已经落盘（连同图像）"，以及中途被杀的写入不留下半截的状态。
 func TestProcess_KillDashNineDuringSubmissionLosesNothingBelowTheWatermark(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("signals and unix sockets")
-	}
 	const total = 240
 	kills := 5
 	if testing.Short() {
@@ -461,7 +471,7 @@ func TestProcess_KillDashNineDuringSubmissionLosesNothingBelowTheWatermark(t *te
 		if err != nil {
 			t.Fatal(err)
 		}
-		local := apptest.Endpoint{HTTP: apptest.UnixClient(env.socket), BaseURL: apptest.UnixBaseURL}
+		local := apptest.Endpoint{HTTP: apptest.LocalClient(env.socket), BaseURL: apptest.LocalBaseURL}
 		client := local.Ingest(token)
 
 		// 重启之后先问水位：不大于它的记录已经交付。

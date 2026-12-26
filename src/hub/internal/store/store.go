@@ -14,7 +14,6 @@ import (
 	"fmt"
 	"log/slog"
 	"math"
-	"net/url"
 	"os"
 	"path/filepath"
 	"sync"
@@ -166,7 +165,6 @@ func Open(ctx context.Context, dir string, opts Options) (*Store, error) {
 // 检查点之后 WAL 文件从不截断（Benchmark 的 Hub 驱动对照里存储增长多出约 4 MB，docs/benchmark.md §7.6）。
 // 这里显式写成与 Swift 相同的值，WAL 里已经检查点的旧帧也不会长期留在文件里。
 func dataSourceName(absPath string, busy time.Duration, readOnly bool) string {
-	u := url.URL{Scheme: "file", Path: absPath}
 	q := "_pragma=busy_timeout(" + fmt.Sprint(busy.Milliseconds()) + ")" +
 		"&_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)&_pragma=foreign_keys(ON)&_pragma=secure_delete(ON)&_pragma=journal_size_limit(32768)"
 	if readOnly {
@@ -176,7 +174,7 @@ func dataSourceName(absPath string, busy time.Duration, readOnly bool) string {
 		// 写事务一开始就取写锁（BEGIN IMMEDIATE）：事务里"先查后写"不会在升级锁时失败。
 		q += "&_txlock=immediate"
 	}
-	return u.String() + "?" + q
+	return FileURI(absPath) + "?" + q
 }
 
 // verifyConnection 确认写连接真的打开了数据库，并且每连接的设置已经生效。

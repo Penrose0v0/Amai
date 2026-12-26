@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"net/url"
 	"os"
 	"path/filepath"
 	"time"
@@ -50,12 +49,11 @@ func InspectDatabase(ctx context.Context, file string, immutable bool) (Database
 	if _, err := os.Stat(abs); err != nil {
 		return out, domain.Unusable("open", err)
 	}
-	u := url.URL{Scheme: "file", Path: abs}
 	query := "?mode=ro&_pragma=query_only(ON)&_pragma=busy_timeout(5000)"
 	if immutable {
 		query = "?mode=ro&immutable=1&_pragma=query_only(ON)"
 	}
-	db, err := sql.Open("sqlite", u.String()+query)
+	db, err := sql.Open("sqlite", FileURI(abs)+query)
 	if err != nil {
 		return out, domain.Unusable("open", err)
 	}

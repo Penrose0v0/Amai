@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/files"
 	"github.com/Penrose0v0/Amai/src/hub/internal/store"
 )
 
@@ -165,7 +166,7 @@ func Restore(ctx context.Context, from, dataDir string, opts RestoreOptions) (Re
 			}
 		}
 		state.From, state.Phase = from, phaseStaging
-		if err := os.MkdirAll(dataDir, 0o700); err != nil {
+		if err := files.EnsurePrivateDirectory(dataDir); err != nil {
 			return report, err
 		}
 		if err := saveProgress(dataDir, state); err != nil {
@@ -212,10 +213,10 @@ func Restore(ctx context.Context, from, dataDir string, opts RestoreOptions) (Re
 	if err := os.RemoveAll(work); err != nil {
 		return report, err
 	}
-	if err := os.Remove(filepath.Join(dataDir, ProgressFileName)); err != nil && !errors.Is(err, os.ErrNotExist) {
+	if err := files.Remove(filepath.Join(dataDir, ProgressFileName)); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return report, err
 	}
-	_ = syncDir(dataDir)
+	_ = files.SyncDirectory(dataDir)
 	report.Duration = time.Since(started)
 	log.Info("restore finished", "replayed_tombstones", report.ReplayedTombstones, "gaps", report.Gaps,
 		"unknown_devices", report.UnknownDevices, "images", len(manifest.Images), "resumed", report.Resumed,
@@ -264,7 +265,7 @@ func swapIn(dataDir, staging, previous string, manifest Manifest, fail func(stri
 		if err := os.RemoveAll(dst); err != nil {
 			return err
 		}
-		return os.Rename(src, dst)
+		return files.Replace(src, dst)
 	}
 	swap := func(name string, companions ...string) error {
 		staged := filepath.Join(staging, name)
@@ -283,7 +284,7 @@ func swapIn(dataDir, staging, previous string, manifest Manifest, fail func(stri
 		if err := os.MkdirAll(filepath.Dir(filepath.Join(dataDir, name)), 0o700); err != nil {
 			return err
 		}
-		return os.Rename(staged, filepath.Join(dataDir, name))
+		return files.Replace(staged, filepath.Join(dataDir, name))
 	}
 	if err := swap(store.DatabaseFileName, "-wal", "-shm", "-journal"); err != nil {
 		return err
@@ -300,7 +301,7 @@ func swapIn(dataDir, staging, previous string, manifest Manifest, fail func(stri
 			return err
 		}
 		if _, err := os.Lstat(filepath.Join(staging, ChatFileName)); err == nil {
-			if err := os.Rename(filepath.Join(staging, ChatFileName), filepath.Join(staging, chat)); err != nil {
+			if err := files.Replace(filepath.Join(staging, ChatFileName), filepath.Join(staging, chat)); err != nil {
 				return err
 			}
 		}
@@ -317,7 +318,7 @@ func swapIn(dataDir, staging, previous string, manifest Manifest, fail func(stri
 	if err := move(filepath.Join("index", store.PrincipalRecallDirectory)); err != nil {
 		return err
 	}
-	return syncDir(dataDir)
+	return files.SyncDirectory(dataDir)
 }
 
 // finish 打开恢复后的存储：重放墓碑日志、重建全文索引、清扫图像、声明缺口、记下待补做范围、完整性检查。
@@ -445,8 +446,8 @@ func saveProgress(dataDir string, state progress) error {
 	if err := file.Close(); err != nil {
 		return err
 	}
-	if err := os.Rename(tmp, path); err != nil {
+	if err := files.Replace(tmp, path); err != nil {
 		return err
 	}
-	return syncDir(dataDir)
+	return files.SyncDirectory(dataDir)
 }

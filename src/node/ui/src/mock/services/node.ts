@@ -1,18 +1,17 @@
 /** Node 自己的服务：状态、窗口跳转、偏好、权限、设备连接、导出与助手面板。 */
-import { create } from '@bufbuild/protobuf'
+import { create, type MessageInitShape } from '@bufbuild/protobuf'
 import { Code, ConnectError, type ServiceImpl } from '@connectrpc/connect'
-import type { AssistantService as NodeAssistantService} from '@/gen/amai/node/v1/assistant_pb';
-import { PanelStateSchema, type PanelState } from '@/gen/amai/node/v1/assistant_pb'
-import { JoinError, JoinStep, type JoinState } from '@/gen/amai/node/v1/devices_pb'
+import { type AssistantService as NodeAssistantService, type PanelState, PanelStateSchema } from '@/gen/amai/node/v1/assistant_pb'
+import { type DeviceService, JoinError, type JoinState, type JoinStateSchema, JoinStep } from '@/gen/amai/node/v1/devices_pb'
 import type { ExportService } from '@/gen/amai/node/v1/export_pb'
-import type {
-  NodeService} from '@/gen/amai/node/v1/node_pb';
 import {
   HubPhase,
   InterfaceLanguage,
   IssueAction,
   IssueKind,
+  KnownPage,
   LeftoverKind,
+  type NodeService,
   OpenAtLogin,
   PermissionKind,
   PermissionState,
@@ -22,10 +21,10 @@ import {
 } from '@/gen/amai/node/v1/node_pb'
 import type { AssistantService } from '@/gen/amai/v1/assistant_pb'
 import { matchLocale, type Locale } from '@/lib/i18n'
-import type { MessageInitShape } from '@bufbuild/protobuf'
-import type { JoinStateSchema , DeviceService} from '@/gen/amai/node/v1/devices_pb'
 import { Cell } from '../cell'
 import { stamp } from '../records'
+import { renderIcon } from '../screen'
+import { seedApp } from '../seed/apps'
 import type { MockWorld } from '../world'
 import { pause } from './hub'
 
@@ -153,11 +152,17 @@ export function nodeServices(world: MockWorld) {
       chatHotKey = hotKeyPresets.find((preset) => preset.id === request.chatHotKey) ?? chatHotKey
       return { preferences: preferences() }
     },
-    getPerceptionSettings: () => ({ intervalSeconds: 10, spoolMaxAgeSeconds: 86_400, spoolMaxBytes: 536_870_912n, excludedApps: ['com.apple.keychainaccess', 'com.1password.1password'] }),
-    // 模拟数据里没有系统的应用图标：界面用名称与通用图标。
-    getAppInfo: ({ appIds }) => ({ apps: appIds.map((appId) => ({ appId, name: '' })) }),
+    getPerceptionSettings: () => ({ intervalSeconds: 10, spoolMaxAgeSeconds: 86_400, spoolMaxBytes: 536_870_912n, excludedApps: ['1Password', 'Bitwarden', ...(mac ? ['Keychain Access'] : [])] }),
+    // 不认识的应用不在结果里：界面自己从标识里取一个名称。
+    async getAppInfo({ appIds }) {
+      const known = appIds.map(seedApp).filter((app) => app !== undefined)
+      return { apps: await Promise.all(known.map(async (app) => ({ appId: app.bundle, name: app.name, iconPng: await renderIcon(app) }))) }
+    },
     revealFolder: () => ({}),
-    openExternal: () => ({}),
+    openExternal({ target }) {
+      world.opened.push(target.case === 'page' ? (KnownPage[target.value] ?? '') : (target.value ?? ''))
+      return {}
+    },
     installUpdate: () => ({}),
     dismissUpdateFailure: () => ({}),
     finishOnboarding() {
