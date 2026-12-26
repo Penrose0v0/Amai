@@ -15,15 +15,15 @@ export function JoinHubDialog({ open, onOpenChange }: JoinHubDialogProps) {
 
 function OpenDialog({ onClose }: { onClose: () => void }) {
   const join = useJoin()
-  const leave = () => {
+  const cancel = () => {
     join.cancel()
     onClose()
   }
   return (
-    <Dialog open onOpenChange={leave}>
+    <Dialog open onOpenChange={cancel}>
       <DialogContent
         title={t('连接到另一台 Mac 上的 Amai')}
-        footer={<JoinActions join={join} onLeave={leave} />}
+        footer={<JoinActions join={join} onCancel={cancel} onDone={onClose} />}
         locked={isJoinLocked(join)}
         // 正在等那边的人回答时，误点一下外面不应该作废整个过程。
         onInteractOutside={(event) => event.preventDefault()}
