@@ -145,5 +145,55 @@ for (const { name, viewport, parameters } of LOOKS) {
       await expect(page.getByRole('main').getByRole('listitem').first()).toBeVisible()
       await look('8-search')
     })
+
+    test('memories', async ({ open }, info) => {
+      const page = await open('index.html', parameters)
+      const look = looker(page, info)
+      const rows = page.getByRole('main').locator('[data-memory-id]')
+      const inspector = page.getByRole('complementary')
+      // 分类放不下时收成一个菜单，这时先关掉详情。
+      const showCategory = async (index: number) => {
+        await page.getByRole('radiogroup').nth(1).getByRole('radio').nth(index).click()
+        await expect(rows.first()).toBeVisible()
+      }
+      await page.getByRole('radiogroup').first().getByRole('radio').nth(1).click()
+      await expect(rows.first()).toBeVisible()
+      await look('1-general')
+      await showCategory(3)
+      await look('2-goals')
+      await showCategory(4)
+      await look('3-health')
+
+      await showCategory(1)
+      await look('4-work')
+      await rows.nth(4).click()
+      await expect(inspector.getByRole('listitem').first()).toBeVisible()
+      await look('5-details')
+      await inspector.locator('.overflow-y-auto').evaluate((element) => element.scrollTo(0, element.scrollHeight))
+      await look('6-facts')
+      await inspector.locator('.overflow-y-auto').evaluate((element) => element.scrollTo(0, 0))
+      await inspector.locator('header + div').getByRole('button').first().click()
+      await expect(page.getByRole('dialog').locator('textarea')).toBeFocused()
+      await page.getByRole('dialog').locator('textarea').fill('')
+      await page.getByRole('dialog').locator('button[type="submit"]').click()
+      await expect(page.getByRole('dialog').getByRole('alert')).toBeVisible()
+      await look('7-editor')
+      await page.keyboard.press('Escape')
+      await page.keyboard.press('Escape')
+      await expect(inspector).toBeHidden()
+
+      await showCategory(5)
+      await look('8-finance')
+      await page.getByRole('searchbox').fill('lumen')
+      await page.keyboard.press('Enter')
+      // 几个分类各一张卡片。
+      await expect(page.locator('section', { has: page.locator('[data-memory-id]') }).nth(3)).toBeVisible()
+      await look('9-search')
+
+      await page.getByRole('banner').getByRole('button', { expanded: false }).last().click()
+      await page.getByRole('menuitem').first().click()
+      await expect(page.getByRole('dialog').locator('footer button')).toBeEnabled()
+      await look('10-exported')
+    })
   })
 }
