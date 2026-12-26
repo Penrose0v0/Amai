@@ -1,6 +1,9 @@
 {
   "strings": {
     "startup_failed": "Amai 无法启动",
+    "startup_failed_disk_full": "磁盘空间不足，Amai 写不了自己的数据。请腾出一些空间，然后重新打开 Amai。",
+    "startup_failed_data": "Amai 不能读写它的数据文件夹。请确认你的账户可以写入这个文件夹、所在的磁盘已经连接，然后重新打开 Amai。",
+    "startup_failed_other": "启动时出了问题。请重新打开 Amai；如果仍然不行，请重新启动电脑，或者重新安装 Amai。已有的记录与记忆不受影响。",
     "recording": "Amai 正在记录",
     "paused": "Amai 已暂停记录",
     "permission_missing": "Amai 等待屏幕录制权限",
@@ -64,7 +67,6 @@
     "ago_days": "{0} 天前",
     "window_settings": "Amai 设置",
     "window_onboarding": "欢迎使用 Amai",
-    "window_join": "连接到另一台 Mac 上的 Amai",
     "update_confirm": "更新到 Amai v{0}？",
     "update_confirm_detail": "Amai 会先退出，用 Homebrew 安装新版本后自动重新打开，通常一分钟内完成。这段时间不会记录屏幕，记忆与设置保持不变。",
     "update": "更新",
@@ -90,7 +92,6 @@
     "remote_unreachable": "连不上「{0}」上的 Amai Hub。屏幕记录先保存在这台电脑上，连上之后自动补传。",
     "remote_needs_pairing": "「{0}」上的 Amai Hub 不再接受这台电脑，需要重新配对。",
     "remote_identity_changed": "这个地址上的不是配对时的 Amai Hub。如果那台设备重装过 Amai，请重新配对。",
-    "window_join": "连接到另一台设备上的 Amai",
     "update_confirm_detail": "Amai 会先退出，安装新版本后自动重新打开，通常一分钟内完成。这段时间不会记录屏幕，记忆与设置保持不变。"
   }
 }

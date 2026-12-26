@@ -6,8 +6,7 @@ import { IdentifyPeopleResult, PeopleService } from '@/gen/amai/v1/people_pb'
 import { HUB_UNREACHABLE } from '@/lib/errors'
 import { call } from '@/lib/rpc'
 import type { MockWorld } from '@/mock/world'
-import { failing } from '@/test/failures'
-import { cardOf, expectNoDialog, openSocial, settled, shownMemories, type SocialPage } from './test-people'
+import { BROKEN, cardOf, expectNoDialog, openSocial, settled, shownMemories, type SocialPage } from './test-people'
 
 const RUNNING = '正在从已有的记忆里识别人物…'
 
@@ -161,7 +160,7 @@ test('a finished run is not called a failure because the links could not be coun
   const { finish } = held(view.world)
   await start(view)
   await view.page.findByText(RUNNING)
-  failing(PeopleService.method.listPersonLinks)
+  view.world.fail(PeopleService.method.listPersonLinks, BROKEN)
   finish(IdentifyPeopleResult.COMPLETED)
   expect(await view.page.findByText('识别完成。')).toBeInTheDocument()
 })

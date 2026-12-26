@@ -33,7 +33,7 @@ use std::sync::Arc;
 use amai_node_core::instance::{Environment, Instance, NodePaths};
 use amai_node_core::node::Device;
 use amai_node_core::platform::Platform;
-use amai_node_core::preferences::PreferenceStore;
+use amai_node_core::preferences::{PreferenceError, PreferenceStore};
 use jiff::tz::TimeZone;
 use objc2::rc::autoreleasepool;
 use objc2_foundation::NSLocale;
@@ -104,6 +104,6 @@ pub fn uid() -> u32 {
 }
 
 /// 这个实例的偏好：以它的包标识命名的偏好域。早先的 Swift 应用用的是同一份。
-pub fn preferences(instance: &Instance, _: &NodePaths) -> Arc<dyn PreferenceStore> {
-    Arc::new(DefaultsPreferences::new(instance.bundle_identifier()))
+pub fn preferences(instance: &Instance, _: &NodePaths) -> Result<Arc<dyn PreferenceStore>, PreferenceError> {
+    Ok(Arc::new(DefaultsPreferences::new(instance.bundle_identifier())))
 }

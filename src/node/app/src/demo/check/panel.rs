@@ -1,0 +1,244 @@
+//! 助手面板、快捷键与配对确认：什么时候出现，键盘在谁那里。
+
+#[cfg(windows)]
+use std::path::Path;
+use std::time::{Duration, Instant};
+
+use amai_node_core::config::HotKey;
+use amai_node_core::instance::Os;
+use serde_json::{Value, json};
+use tauri::Manager;
+
+use super::{Check, Seen, pause, system};
+use crate::app::Parts;
+use crate::bridge::Page;
+use crate::demo::bystander::Running;
+use crate::node::Node;
+
+/// 另一个应用在前面，键盘在它那里。桌面不能用（锁着屏）时没有。
+pub(super) async fn another_app(check: &mut Check) -> Option<Running> {
+    if !check.on_main(|_| system::is_desktop_usable()).await {
+        check.note("skipping what depends on the keyboard: the screen is locked", "");
+        return None;
+    }
+    let mut other = Running::start().expect("this program can run again");
+    check.until(|_| system::window_of(other.id())).await;
+    let is_ready = give_keyboard(check, &mut other).await;
+    check.expect("another app is in front", is_ready, other.seen());
+    is_ready.then_some(other)
+}
+
+/// 像用户那样换到另一个应用。
+async fn give_keyboard(check: &Check, other: &mut Running) -> bool {
+    system::switch_to(other);
+    check.until(|_| other.seen().has_keyboard).await
+}
+
+pub(super) async fn hot_key(check: &mut Check) {
+    let registered = check.until(|check| check.has_event(0, "hot key registered: true")).await;
+    check.expect("the hot key is registered", registered, "");
+
+    system::press_hot_key(check).await;
+    let opened = check.shown(Page::Assistant).await;
+    check.expect("the hot key opens the assistant", opened.is_some(), opened);
+    system::press_hot_key(check).await;
+    let hidden = hidden(check).await;
+    check.expect("pressing it again closes the assistant", hidden, "");
+
+    let presets = HotKey::presets(Os::CURRENT);
+    let (own, taken) = (&presets[presets.len() - 1], &presets[presets.len() - 2]);
+    let mut other = Running::start().expect("this program can run again");
+    other.tell(&format!("hold {}", taken.id()));
+    let is_held = check.until(|_| other.seen().holds_hot_key).await;
+    let from = check.node.events().len();
+    check.node.set_hot_key(Some(taken.to_message(Os::CURRENT)));
+    let refused = check.until(|check| check.has_event(from, "hot key registered: false")).await;
+    let issues = check.node.status().borrow().node.issues.len();
+    check.expect("a hot key another app holds is reported", is_held && refused && issues == 1, issues);
+    drop(other);
+
+    let from = check.node.events().len();
+    check.node.set_hot_key(Some(own.to_message(Os::CURRENT)));
+    let registered = check.until(|check| check.has_event(from, "hot key registered: true")).await;
+    let issues = check.node.status().borrow().node.issues.len();
+    check.expect("choosing a free one clears the report", registered && issues == 0, issues);
+}
+
+/// 与按下快捷键相同。
+pub(super) async fn toggle(check: &Check) {
+    check.on_main(|app| app.state::<Parts>().panel.toggle(app)).await;
+}
+
+pub(super) async fn hidden(check: &Check) -> bool {
+    let is_hidden = async || check.seen(Page::Assistant).await.is_none_or(|seen| !seen.is_visible).then_some(());
+    check.within(Duration::from_secs(3), is_hidden).await.is_some()
+}
+
+pub(super) async fn panel(check: &mut Check) {
+    let mut other = another_app(check).await;
+    // 出现之前：核心读焦点的时候，面板还没有动静，键盘还在那个应用里。
+    check.node.change_behavior(|behavior| behavior.focus_takes = Duration::from_millis(600));
+    let from = check.node.events().len();
+    toggle(check).await;
+    pause(300).await;
+    let before = check.seen(Page::Assistant).await;
+    let is_reading = check.has_event(from, "panel will open") && !check.has_event(from, "panel did open");
+    let is_hidden = before.as_ref().is_none_or(|seen| !seen.is_visible);
+    check.expect("the focus is read before the panel appears", is_reading && is_hidden, before);
+    if let Some(other) = &other {
+        let seen = other.seen();
+        check.expect("until then the keyboard stays in the other app", seen.has_keyboard, seen);
+    }
+    let shown = check.shown(Page::Assistant).await;
+    let noted = check.until(|check| check.has_event(from, "panel did open")).await;
+    check.expect("the panel appears", shown.is_some() && noted, &shown);
+    check.node.change_behavior(|behavior| behavior.focus_takes = Duration::from_millis(30));
+
+    if other.is_some() {
+        let focused = check.until_focused(Page::Assistant).await;
+        let field = "return document.hasFocus() && document.activeElement?.id";
+        let field = check.script(Page::Assistant, field).await;
+        check.expect("the keyboard is in the panel's text field", focused && field == Ok("question".into()), field);
+    }
+    let problems = check.on_main(system::problems_of_panel).await;
+    check.expect("the panel floats the way it should", problems.is_empty(), problems);
+
+    let denied = "return demo.call(`${demo.NODE}/UpdatePreferences`, [[2, true]]).then(() => 'worked', String)";
+    let denied = check.script(Page::Assistant, denied).await.unwrap_or_default();
+    let is_denied = denied.as_str().is_some_and(|denied| denied.contains("may not call"));
+    check.expect("the panel's page cannot change settings", is_denied, denied);
+
+    let ask = "const field = document.querySelector('#question')
+        field.value = 'synthetic question'
+        field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', cancelable: true }))
+        window.isSame = true";
+    let _ = check.script(Page::Assistant, ask).await;
+    let answering = check.until(|check| check.node.is_answering()).await;
+    let _ = check.script(Page::Assistant, "document.querySelector('#close').click()").await;
+    let closed = hidden(check).await && check.until(|check| check.has_event(from, "panel did close")).await;
+    check.expect("the page can close the panel", closed, "");
+    if let Some(other) = &other {
+        let returned = check.until(|_| other.seen().has_keyboard).await;
+        check.expect("closing it gives the keyboard back", returned, other.seen());
+    }
+    let is_answering = check.node.is_answering();
+    let finished = check.until(|check| !check.node.is_answering()).await;
+    toggle(check).await;
+    check.shown(Page::Assistant).await;
+    let answer = "return [window.isSame === true, document.querySelector('.amai').textContent.length]";
+    let answer = check.script(Page::Assistant, answer).await;
+    let is_kept = answering && is_answering && finished && answer == Ok(json!([true, 40]));
+    check.expect("an answer goes on while the panel is hidden", is_kept, answer);
+
+    check.on_main(system::move_panel).await;
+    pause(200).await;
+    let moved = check.seen(Page::Assistant).await;
+    toggle(check).await;
+    hidden(check).await;
+    toggle(check).await;
+    check.shown(Page::Assistant).await;
+    pause(500).await;
+    let again = check.seen(Page::Assistant).await;
+    let place = |seen: &Option<Seen>| seen.as_ref().map(|seen| (seen.x, seen.y, seen.width, seen.height));
+    let is_moved = place(&moved) != place(&shown);
+    check.expect("the panel comes back where it was", is_moved && place(&moved) == place(&again), (&moved, &again));
+    system::drag_panel(check).await;
+
+    if let Some(other) = &mut other {
+        let started = Instant::now();
+        system::switch_to(other);
+        let left = check
+            .within(Duration::from_secs(3), async || check.seen(Page::Assistant).await.filter(|seen| !seen.is_visible));
+        let left = left.await.is_some();
+        let after = started.elapsed().as_millis();
+        check.expect("the panel closes shortly after the user leaves it", left && after >= 280, after);
+        pause(300).await;
+        check.expect("and leaves the keyboard where the user went", other.seen().has_keyboard, other.seen());
+
+        toggle(check).await;
+        check.shown(Page::Assistant).await;
+        check.until_focused(Page::Assistant).await;
+        check.node.set_pinned(true);
+        give_keyboard(check, other).await;
+        pause(1000).await;
+        let stays = check.seen(Page::Assistant).await;
+        let is_kept = stays.as_ref().is_some_and(|seen| seen.is_visible && !seen.has_keyboard);
+        check.expect("a pinned panel stays", is_kept, stays);
+        toggle(check).await;
+        let closed = hidden(check).await;
+        check.expect("the hot key closes a pinned panel", closed && other.seen().has_keyboard, other.seen());
+        check.node.set_pinned(false);
+    } else {
+        toggle(check).await;
+        hidden(check).await;
+    }
+
+    let from = check.node.events().len();
+    toggle(check).await;
+    toggle(check).await;
+    pause(800).await;
+    let never_shown = !check.has_event(from, "panel did open") && hidden(check).await;
+    check.expect("a second press while it opens cancels", never_shown, "");
+}
+
+/// 材质是深色的，盖住后面的窗口。后面垫着写满黑字的白窗口：材质没有起作用时面板是白的，在白色前面它自己是中灰，
+/// 页面再在上面压暗。
+#[cfg(windows)]
+pub(super) async fn material(check: &mut Check) {
+    let Some(mut other) = another_app(check).await else { return };
+    other.tell("cover");
+    pause(300).await;
+    toggle(check).await;
+    check.shown(Page::Assistant).await;
+    pause(1000).await;
+    let color = system::capture_around(check, Page::Assistant, Path::new("panel.bmp")).await;
+    let is_dark = color.is_some_and(|color| color.iter().all(|&part| part < 140));
+    check.expect("the panel is dark in front of a white window", is_dark, color);
+
+    let painted = check.on_main(system::paint_panel).await;
+    pause(500).await;
+    let color = system::capture_around(check, Page::Assistant, Path::new("painted.bmp")).await;
+    // 页面声明了深色，网页视图用的是它自己的深灰。
+    let is_plain = color.is_some_and(|color| color.iter().all(|&part| part < 0x40));
+    check.expect("without a material it has a plain dark background", painted && is_plain, color);
+}
+
+pub(super) async fn pairing(check: &mut Check) {
+    let other = another_app(check).await;
+    check.node.ask_for_pairing(Some("request-1"));
+    let shown = check.shown(Page::Pairing).await;
+    let size = check.script(Page::Pairing, "return [innerWidth, innerHeight]").await;
+    check.expect("a pairing request opens its window", shown.is_some() && size == Ok(json!([380, 270])), (shown, size));
+    if let Some(other) = &other {
+        pause(500).await;
+        check.expect("it does not take the keyboard", other.seen().has_keyboard, other.seen());
+    }
+    let device = "await new Promise((resolve) => setTimeout(resolve, 200))
+        return document.querySelector('#device').textContent";
+    let device_name = check.script(Page::Pairing, device).await;
+    check.expect("it names the device", device_name == Ok("Synthetic Laptop".into()), device_name);
+    let _ = check.script(Page::Pairing, "document.querySelector('#allow').click()").await;
+    let code = check.script(Page::Pairing, device).await;
+    check.expect("allowing shows the code", code == Ok(Value::from("K7QM-3XPD")), code);
+
+    let from = check.node.events().len();
+    check.node.ask_for_pairing(None);
+    let closed = check.until(|check| !check.exists(Page::Pairing)).await;
+    let is_quiet = !check.has_event(from, "pairing dismissed: request-1");
+    check.expect("it closes when the request is settled", closed && is_quiet, "");
+
+    check.node.ask_for_pairing(Some("request-2"));
+    check.shown(Page::Pairing).await;
+    let from = check.node.events().len();
+    check.node.ask_for_pairing(Some("request-3"));
+    // 前一个窗口先销毁，新的才出现。
+    pause(1000).await;
+    check.shown(Page::Pairing).await;
+    let request = check.script(Page::Pairing, "return new URLSearchParams(location.search).get('request')").await;
+    let is_quiet = !check.has_event(from, "pairing dismissed: request-2");
+    check.expect("another request gets a window of its own", request == Ok("request-3".into()) && is_quiet, request);
+    check.on_main(|app| system::click_close(app, Page::Pairing)).await;
+    let dismissed = check.until(|check| check.has_event(from, "pairing dismissed: request-3")).await;
+    let closed = check.until(|check| !check.exists(Page::Pairing)).await;
+    check.expect("closing it dismisses the request", dismissed && closed, "");
+}

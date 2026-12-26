@@ -73,6 +73,8 @@ test('reads why an image is missing from the response header', async () => {
   const backend = createLoopbackBackend()!
   request.mockResolvedValueOnce(new Response(null, { status: 404, headers: { 'x-amai-image-unavailable': 'withheld' } }))
   expect(await backend.imageFailure('obs?max_height=1', new AbortController().signal)).toBe('withheld')
+  request.mockResolvedValueOnce(new Response(null, { status: 200 }))
+  expect(await backend.imageFailure('obs?max_height=1', new AbortController().signal)).toBe('stored')
   request.mockResolvedValueOnce(new Response(null, { status: 404 }))
   expect(await backend.imageFailure('obs?max_height=1', new AbortController().signal)).toBeNull()
   request.mockRejectedValueOnce(new TypeError('blocked'))

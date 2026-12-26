@@ -13,7 +13,7 @@ use crate::app::Parts;
 use crate::bridge::Page;
 use crate::dialogs::{self, Question};
 use crate::lifecycle;
-use crate::login::LoginItem;
+use crate::login::{self, LoginItem};
 use crate::strings::fill;
 use crate::{external, update};
 
@@ -72,6 +72,10 @@ impl Shell for Actions {
 
     fn set_open_at_login(&self, enabled: bool) -> Result<pb::OpenAtLogin, ShellError> {
         self.login.set(enabled)
+    }
+
+    fn open_login_item_settings(&self) -> Result<(), ShellError> {
+        login::open_settings()
     }
 
     fn relaunch(&self) {

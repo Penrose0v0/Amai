@@ -151,16 +151,22 @@ async fn onboarding(app: AppHandle) {
     }
 }
 
-/// 有新设备请求连接时弹出确认，不再需要时收起。换成另一个请求时窗口留着，由页面换内容。
+/// 有新设备请求连接时弹出确认，不再需要时收起。每个请求一个新的窗口，页面从地址里知道问的是哪一个：对一台设备的回答不会用到
+/// 另一台上。
 async fn pairing(app: AppHandle) {
     let parts = app.state::<Parts>();
     let mut prompts = Values::of(parts.node.pairing());
+    let mut shown = None;
     while let Some(prompt) = prompts.next().await {
-        if prompt.is_some() {
-            parts.pages.open(&app, Page::Pairing);
-        } else {
-            parts.pages.close(&app, Page::Pairing);
+        let request = prompt.map(|prompt| prompt.request_id);
+        if request == shown {
+            continue;
         }
+        parts.pages.discard(&app, Page::Pairing, |_| true).await;
+        if request.is_some() {
+            parts.pages.open(&app, Page::Pairing);
+        }
+        shown = request;
     }
 }
 

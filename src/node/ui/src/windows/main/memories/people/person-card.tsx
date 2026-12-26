@@ -20,6 +20,7 @@ export function PersonCard({ person, caption }: { person: PersonRecord; caption:
     <li className="min-w-0">
       <button
         type="button"
+        data-person-id={person.id}
         className="flex h-20 w-full items-center gap-3 rounded-card border border-card-border bg-card px-3.5 text-left hover:border-input"
         onClick={() => openPerson(person.id)}
       >
@@ -42,4 +43,17 @@ export function PersonCard({ person, caption }: { person: PersonRecord; caption:
       </button>
     </li>
   )
+}
+
+const RETRY_MS = 50
+
+/**
+ * 把焦点放到列表或搜索结果里这个人的名片上。刚新建的人要等列表重新读取之后才有名片，所以等一会儿（默认最多一秒）；
+ * 这期间用户已经把焦点放到别处，就不再管。
+ */
+export function focusPersonCard(personId: string, attempts = 20): void {
+  if (document.activeElement !== document.body) return
+  const card = [...document.querySelectorAll<HTMLElement>('[data-person-id]')].find(({ dataset }) => dataset.personId === personId)
+  if (card) card.focus({ preventScroll: true })
+  else if (attempts > 1) setTimeout(() => focusPersonCard(personId, attempts - 1), RETRY_MS)
 }

@@ -60,7 +60,7 @@ function LoadingImage({ id, url, maxHeight, alt, className, frame, fallback }: O
       if (element && !element.isConnected) element.removeAttribute('src')
     }
   }, [])
-  if (state === 'failed') return <MissingImage id={id} url={url} maxHeight={maxHeight} fallback={fallback} />
+  if (state === 'failed') return <MissingImage id={id} url={url} maxHeight={maxHeight} fallback={fallback} onAvailable={() => setState('loading')} />
   const loaded = state === 'loaded'
   const picture = (
     <img
@@ -77,12 +77,26 @@ function LoadingImage({ id, url, maxHeight, alt, className, frame, fallback }: O
   return frame ? frame(picture, loaded) : picture
 }
 
-function MissingImage({ id, url, maxHeight, fallback }: Pick<ObservationImageProps, 'id' | 'maxHeight' | 'fallback'> & { url: string }) {
-  const issue = useQuery({
+type MissingImageProps = Pick<ObservationImageProps, 'id' | 'maxHeight' | 'fallback'> & { url: string; onAvailable: () => void }
+
+function MissingImage({ id, url, maxHeight, fallback, onAvailable }: MissingImageProps) {
+  const { data, isError } = useQuery({
     queryKey: ['observation-image-issue', id, url],
-    queryFn: ({ signal }) => imageIssue(id, maxHeight, signal),
+    queryFn: async ({ signal }) => {
+      const issue = await imageIssue(id, maxHeight, signal)
+      // 当作没有读到：重新连上 Hub 之后，失败的查询会再读一次（changes.ts）。
+      if (issue === 'unavailable') throw new Error('the image is not available at the moment')
+      return issue
+    },
   })
-  return issue.data ? fallback(issue.data) : null
+  // 之前取不到、现在取得到了才重新显示。一开始就取得到却画不出来的（浏览器不认识的格式）不反复试。
+  const wasUnavailable = useRef(false)
+  useEffect(() => {
+    if (isError) wasUnavailable.current = true
+    else if (data === 'stored' && wasUnavailable.current) onAvailable()
+  }, [data, isError, onAvailable])
+  if (isError || data === 'stored') return fallback('unavailable')
+  return data ? fallback(data) : null
 }
 
 /** 缩略图的位置上：图标加一句短的。 */

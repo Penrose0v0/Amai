@@ -74,6 +74,20 @@ test('a dialog opened from a menu gives the focus back to the button of the menu
   await waitFor(() => expect(menu).toHaveFocus())
 })
 
+test('what is typed right after a menu opened the dialog is not selected, so the next key does not replace it', async () => {
+  const { user } = await renderWithMock(<Page />)
+  await user.click(screen.getByRole('button', { name: '更多' }))
+  // 不经过 user-event：它在每一步之后都让出一次，菜单归还焦点会发生在打字之前。
+  fireEvent.keyDown(await screen.findByRole('menuitem', { name: '编辑' }), { key: 'Enter' })
+  const field = screen.getByRole<HTMLInputElement>('textbox', { name: '名称' })
+  expect(field).toHaveFocus()
+  fireEvent.change(field, { target: { value: '周' } })
+  await waitFor(() => expect(screen.queryByRole('menu', { hidden: true })).toBeNull())
+  await new Promise((resolve) => setTimeout(resolve, 20))
+  expect(field).toHaveFocus()
+  expect([field.selectionStart, field.selectionEnd]).toEqual([1, 1])
+})
+
 test('escape that belongs to the input method leaves the dialog open', async () => {
   const { user } = await renderWithMock(<Page />)
   await user.click(screen.getByRole('button', { name: '更多' }))

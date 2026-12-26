@@ -3,6 +3,7 @@
 //! 开不开由这台设备的用户决定，存在它的偏好里。Hub 不记住：每次就绪之后告诉它一次，改了设置再告诉一次。
 //! 只在 Hub 由这台设备上的应用启动时有意义。
 
+use std::net::IpAddr;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -120,6 +121,8 @@ impl NetworkAccess {
             enabled: settings.enabled,
             reachable_addresses: settings.reachable(&self.local_addresses),
             host: settings.host,
+            // 主机名不属于哪一个网络。
+            networks: (self.local_addresses)().into_iter().filter(|host| host.parse::<IpAddr>().is_ok()).collect(),
             listening,
             error: error.into(),
             ..Default::default()
@@ -236,6 +239,7 @@ mod tests {
         assert_eq!(f.access.current().reachable_addresses, ["192.0.2.7", "fd00::7", "desk.local"]);
         f.access.set(None, Some("192.0.2.9")).unwrap();
         assert_eq!(f.access.current().reachable_addresses, ["192.0.2.9"]);
+        assert_eq!(f.access.current().networks, ["192.0.2.7", "fd00::7"], "to choose another one");
         let other_port = fixture(47_810, &[]);
         assert_eq!(
             other_port.access.current().reachable_addresses,

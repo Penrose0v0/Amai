@@ -149,7 +149,7 @@ fn images(batch: &SealedBatch) -> Vec<(String, String)> {
 /// 与应用用的相同。
 fn image_encoder() -> Arc<dyn ImageEncoder> {
     #[cfg(target_os = "macos")]
-    return Arc::new(amai_node_platform::macos::HeicEncoder::default());
+    return Arc::new(amai_node_platform::macos::HeicEncoder);
     #[cfg(windows)]
-    return Arc::new(crate::synthetic::JpegEncoder);
+    return Arc::new(amai_node_platform::windows::images::JpegImages);
 }

@@ -49,6 +49,8 @@ message NetworkAccess {
   // 在新设备上可以输入的地址。
   repeated string reachable_addresses = 5;
   NetworkAccessError error = 6;
+  // 这台设备现在在各个网络上的 IP 地址，host 可以选其中一个。
+  repeated string networks = 7;
 }
 message GetNetworkAccessRequest {}
 message GetNetworkAccessResponse {
@@ -158,6 +160,8 @@ message SetAsideRecords {
   google.protobuf.Timestamp newest_time = 4;
   // 属于现在连接的这个 Hub：恢复之后直接上传到它。
   bool same_hub = 5;
+  // 占用的空间。
+  int64 bytes = 6;
 }
 message ListSetAsideRecordsRequest {}
 message ListSetAsideRecordsResponse {

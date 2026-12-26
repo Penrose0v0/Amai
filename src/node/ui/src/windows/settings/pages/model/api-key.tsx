@@ -9,6 +9,7 @@ import { ModelProvider } from '@/gen/amai/v1/settings_pb'
 import { errorText } from '@/lib/errors'
 import { useSecrets, writeSecret } from '@/lib/hub-settings'
 import { t } from '@/lib/i18n'
+import { isComposing } from '@/lib/platform'
 import { ANTHROPIC_EFFORTS, ANTHROPIC_MODEL_EXAMPLE, API_PROVIDERS, apiKeyName, isApiKeyOptional, providerName, type ModelConfig } from './config'
 import { EffortRow, OutcomeText, TextRow, type Outcome } from './form-parts'
 
@@ -41,7 +42,7 @@ export function ApiKeySections({ config, onChange, typedKey, onTypedKeyChange }:
   }
   /** 在密钥框里按回车是保存密钥，不是提交整个表单。 */
   const saveOnEnter = (event: KeyboardEvent) => {
-    if (event.key !== 'Enter' || event.nativeEvent.isComposing) return
+    if (event.key !== 'Enter' || isComposing(event.nativeEvent)) return
     event.preventDefault()
     save()
   }

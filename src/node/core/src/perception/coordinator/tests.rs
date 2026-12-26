@@ -6,6 +6,7 @@ use futures::poll;
 use jiff::tz::TimeZone;
 use tempfile::TempDir;
 
+use super::fixtures::{AC, Machine};
 use super::*;
 use crate::capture::{CaptureBatch, TextExtraction};
 use crate::geometry::Rect;
@@ -16,18 +17,9 @@ use crate::perception::privacy::ExcludedApps;
 use crate::perception::spool::SpoolSettings;
 use crate::perception::spool::fixtures::PlainCodec;
 use crate::perception::windows::fixtures::VAULT;
-use crate::platform::{
-    EventCounterSample, FocusReading, FrontmostApp, Permission, PermissionSource, PermissionStatus, PowerSnapshot,
-    SelectionSource, SystemEvent, ThermalLevel,
-};
+use crate::platform::{PowerSnapshot, SystemEvent};
 use pb::RecordingState as State;
 
-const AC: PowerSnapshot = PowerSnapshot {
-    on_ac_power: true,
-    battery_percent: Some(50),
-    low_power_mode: false,
-    thermal: ThermalLevel::Nominal,
-};
 const SAVING: PowerSnapshot = PowerSnapshot { low_power_mode: true, ..AC };
 const NEARLY_EMPTY: PowerSnapshot = PowerSnapshot { on_ac_power: false, battery_percent: Some(5), ..AC };
 
@@ -46,71 +38,6 @@ impl Clock for RuntimeClock {
     fn monotonic_nanos(&self) -> u64 {
         self.0.elapsed().as_nanos() as u64
     }
-}
-
-type EventHandler = Arc<dyn Fn(SystemEvent) + Send + Sync>;
-
-/// 桌面之外的平台：输入计数、电源、系统事件。
-struct Machine {
-    input: Mutex<EventCounterSample>,
-    input_delay: f64,
-    power: Mutex<PowerSnapshot>,
-    events: Mutex<Option<EventHandler>>,
-}
-
-impl Machine {
-    fn click(&self) {
-        self.input.lock().unwrap().left_mouse_down += 1;
-    }
-
-    fn set_power(&self, power: PowerSnapshot) {
-        *self.power.lock().unwrap() = power;
-    }
-
-    fn send(&self, event: SystemEvent) {
-        self.events.lock().unwrap().as_ref().unwrap()(event);
-    }
-}
-
-impl EventCounterSource for Machine {
-    fn sample(&self) -> EventCounterSample {
-        *self.input.lock().unwrap()
-    }
-
-    fn update_interval(&self) -> f64 {
-        self.input_delay
-    }
-}
-
-impl PowerSource for Machine {
-    fn snapshot(&self) -> PowerSnapshot {
-        *self.power.lock().unwrap()
-    }
-}
-
-impl SystemEventSource for Machine {
-    fn subscribe(&self, handler: EventHandler) -> Subscription {
-        *self.events.lock().unwrap() = Some(handler);
-        Subscription::new(|| {})
-    }
-}
-
-impl SelectionSource for Machine {
-    fn read(&self, _: &FrontmostApp, _: bool) -> FocusReading {
-        FocusReading::default()
-    }
-}
-
-impl PermissionSource for Machine {
-    fn status(&self, _: Permission) -> PermissionStatus {
-        PermissionStatus::Granted
-    }
-
-    fn request(&self, _: Permission) -> bool {
-        true
-    }
-
-    fn open_settings(&self, _: Permission) {}
 }
 
 struct Setup {
@@ -169,12 +96,7 @@ impl Rig {
         let root = TempDir::new().unwrap();
         let desk = Desk::new();
         desk.change(|scene| scene.windows.push(browser(2, Rect::new(500.0, 500.0, 400.0, 300.0))));
-        let machine = Arc::new(Machine {
-            input: Mutex::default(),
-            input_delay: setup.input_delay,
-            power: Mutex::new(setup.power),
-            events: Mutex::default(),
-        });
+        let machine = Arc::new(Machine::new(setup.power, setup.input_delay));
         let clock = Arc::new(RuntimeClock(Instant::now()));
         let (recognizer, sink) = (Arc::new(setup.recognizer), Arc::new(RecordingSink::default()));
         let capture = desk.sources(recognizer.clone(), clock.clone());

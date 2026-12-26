@@ -179,6 +179,15 @@ impl NodeService for NodeApi {
         Response::ok(pb::UpdatePreferencesResponse { preferences: Some(updated?).into(), ..Default::default() })
     }
 
+    async fn open_login_item_settings(
+        &self,
+        _: RequestContext,
+        _: ServiceRequest<'_, pb::OpenLoginItemSettingsRequest>,
+    ) -> ServiceResult<pb::OpenLoginItemSettingsResponse> {
+        self.shell.open_login_item_settings().map_err(shell_failed)?;
+        Response::ok(pb::OpenLoginItemSettingsResponse::default())
+    }
+
     async fn get_perception_settings(
         &self,
         _: RequestContext,

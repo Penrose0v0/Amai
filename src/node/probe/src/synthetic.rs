@@ -50,7 +50,7 @@ impl SyntheticCapture {
     pub fn surfaces(&self, n: u64) -> Vec<Surface> {
         let tag = &self.tag;
         let seed = tag.bytes().map(u64::from).sum::<u64>() * 1000 + n;
-        let has_picture = self.images_every > 0 && n % self.images_every == 0;
+        let has_picture = self.images_every > 0 && n.is_multiple_of(self.images_every);
         let mut lines = vec![format!("node {tag} batch {n}"), format!("only on node {tag}: walrus {n}")];
         if n % 7 == 0 {
             lines.push(format!("export ANTHROPIC_API_KEY={SECRET}"));
@@ -109,9 +109,7 @@ impl SyntheticCapture {
                     image_coverage: Some(frame),
                 }),
                 accessibility: AccessibilityExtraction::Skipped("budget".into()),
-                image: surface
-                    .image_seed
-                    .map(|seed| CapturedImage { jpeg: picture(seed), display_pixel_height: 800 }),
+                image: surface.image_seed.map(|seed| CapturedImage { jpeg: picture(seed), display_pixel_height: 800 }),
                 ..CapturedSurface::new(surface.id, SurfaceScope::Window)
             })
             .collect();
@@ -155,28 +153,6 @@ fn picture(seed: u64) -> Bytes {
         .encode(&pixels, WIDTH, HEIGHT, jpeg_encoder::ColorType::Rgb)
         .expect("a constant size and a buffer to match");
     jpeg.into()
-}
-
-/// 平台自己的编码还没有接上时，Windows 上合成图像的编码。
-#[cfg(windows)]
-pub struct JpegEncoder;
-
-#[cfg(windows)]
-impl amai_node_core::platform::ImageEncoder for JpegEncoder {
-    fn format(&self) -> amai_node_core::sealed::ImageFormat {
-        amai_node_core::sealed::ImageFormat::Jpeg
-    }
-
-    fn encode(&self, image: &amai_node_core::image::PixelImage) -> Result<Bytes, amai_node_core::platform::EncodeError> {
-        let failed = |_| amai_node_core::platform::EncodeError("jpeg".into());
-        let (width, height) = (u16::try_from(image.width()), u16::try_from(image.height()));
-        let (width, height) = (width.map_err(|_| failed(()))?, height.map_err(|_| failed(()))?);
-        let mut jpeg = Vec::new();
-        jpeg_encoder::Encoder::new(&mut jpeg, 80)
-            .encode(image.bgra(), width, height, jpeg_encoder::ColorType::Bgra)
-            .map_err(|_| failed(()))?;
-        Ok(jpeg.into())
-    }
 }
 
 #[cfg(test)]

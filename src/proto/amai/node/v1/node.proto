@@ -39,6 +39,8 @@ service NodeService {
   rpc GetPreferences(GetPreferencesRequest) returns (GetPreferencesResponse);
   // 只改请求里给出的项。返回改完之后的全部偏好。
   rpc UpdatePreferences(UpdatePreferencesRequest) returns (UpdatePreferencesResponse);
+  // 打开系统设置里管理"登录时打开"的页面：要用户在那里允许时（OPEN_AT_LOGIN_REQUIRES_APPROVAL）。
+  rpc OpenLoginItemSettings(OpenLoginItemSettingsRequest) returns (OpenLoginItemSettingsResponse);
 
   // 屏幕采集的参数与排除名单。在配置文件里修改，这里只读。
   rpc GetPerceptionSettings(GetPerceptionSettingsRequest) returns (GetPerceptionSettingsResponse);
@@ -406,6 +408,9 @@ message UpdatePreferencesResponse {
   Preferences preferences = 1;
 }
 
+message OpenLoginItemSettingsRequest {}
+message OpenLoginItemSettingsResponse {}
+
 message GetPerceptionSettingsRequest {}
 message GetPerceptionSettingsResponse {
   // 两次截图之间的基本间隔。电池供电或低电量时会自动拉长。
@@ -415,6 +420,17 @@ message GetPerceptionSettingsResponse {
   int64 spool_max_bytes = 3;
   // 不记录的应用，已经换成显示的名称并排好序。
   repeated string excluded_apps = 4;
+  // 按窗口标题识别浏览器的无痕窗口，不记录它们。
+  bool excludes_private_windows = 5;
+  // 用户另外写下的规则：符合的窗口不记录。
+  repeated ExcludedWindows excluded_windows = 6;
+}
+// 一条窗口规则。
+message ExcludedWindows {
+  // 只对这个应用生效，是显示的名称；空表示任何应用。
+  string app = 1;
+  // 标题里有这段文字的窗口；空表示全部窗口。
+  string title_contains = 2;
 }
 
 message GetAppInfoRequest {

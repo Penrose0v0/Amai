@@ -10,9 +10,7 @@ use std::time::Duration;
 
 use amai_contract::hub::{HelloRequest, SessionServiceClient};
 use amai_node_core::clock::{Clock, SystemClock};
-use amai_node_core::hub::auth::{
-    DeviceDescription, DeviceKeyAuthenticator, Enrollment, HubAuthenticator, PairingCode,
-};
+use amai_node_core::hub::auth::{DeviceDescription, DeviceKeyAuthenticator, Enrollment, HubAuthenticator, PairingCode};
 use amai_node_core::hub::endpoint::RemoteHubAddress;
 use amai_node_core::hub::keys::DeviceKeyStore;
 use amai_node_core::hub::{HubClient, HubEndpoint, HubError, MIN_HUB_PROTOCOL_VERSION, PROTOCOL_VERSION};

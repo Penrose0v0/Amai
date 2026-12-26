@@ -106,7 +106,7 @@ describe('images', () => {
   })
 
   test('explain why there is none, without guessing', async () => {
-    const reasons = { none: 'none', withheld: 'withheld', expired: 'expired', unreadable: 'unreadable', fileMissing: 'expired', somethingNew: 'unavailable' }
+    const reasons = { stored: 'stored', none: 'none', withheld: 'withheld', expired: 'expired', unreadable: 'unreadable', fileMissing: 'expired', somethingNew: 'unavailable' }
     for (const [reason, issue] of Object.entries(reasons)) {
       connect(reason)
       expect(await imageIssue('obs', 360, new AbortController().signal)).toBe(issue)

@@ -67,6 +67,9 @@ describe('steps', () => {
     expect(screen.queryByRole('button', { name: '连接…' })).toBeNull()
     await press(user, '下一步')
     expect(await screen.findByText(/经加密的连接直接存到「Demo Hub」/)).toBeVisible()
+    // 模型在那台设备上选，后面没有这一步。
+    expect(screen.getByText(/^「Demo Hub」上的 Amai 把屏幕记录整理成/)).toBeVisible()
+    expect(screen.queryByText(/后面选的模型/)).toBeNull()
     await press(user, '下一步')
     await at('权限')
     await press(user, '下一步')
