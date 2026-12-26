@@ -182,6 +182,7 @@ func (s *hubStarter) launch(ctx context.Context) error {
 	}
 	adopt := exec.CommandContext(ctx, s.self, adoption...)
 	adopt.Stdout, adopt.Stderr = io.Discard, logFile
+	withoutWindow(adopt)
 	if err := adopt.Run(); err != nil {
 		var exit *exec.ExitError
 		if errors.As(err, &exit) && exit.ExitCode() == exitLockHeld {
