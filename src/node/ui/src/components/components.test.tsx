@@ -120,6 +120,22 @@ describe('confirmation', () => {
     rerender(<ConfirmDialog open error="没有删除" onOpenChange={change} {...props} />)
     expect(screen.getByRole('alert')).toHaveTextContent('没有删除')
   })
+
+  test('gives the focus back to where it was', async () => {
+    function Page() {
+      const [open, setOpen] = useState(false)
+      return (
+        <>
+          <button onClick={() => setOpen(true)}>删除…</button>
+          <ConfirmDialog open={open} onOpenChange={setOpen} {...props} />
+        </>
+      )
+    }
+    const { user } = await renderWithMock(<Page />)
+    await user.tab()
+    await user.keyboard('{Enter}{Escape}')
+    await waitFor(() => expect(screen.getByRole('button', { name: '删除…' })).toHaveFocus())
+  })
 })
 
 test('a locked dialog cannot be dismissed', async () => {

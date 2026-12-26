@@ -1,6 +1,6 @@
 /** 对话框（一个小任务）与确认框（一个问题）。 */
 import { AlertDialog as AlertPrimitive, Dialog as DialogPrimitive } from 'radix-ui'
-import type { ComponentProps, ReactNode } from 'react'
+import { useRef, type ComponentProps, type ReactNode } from 'react'
 import { t } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 import { Button } from './button'
@@ -11,6 +11,26 @@ const overlay = 'fixed inset-0 z-40 bg-scrim animate-appear'
 const actions = 'flex shrink-0 items-center justify-end gap-2 windows:flex-row-reverse windows:justify-start'
 const panel =
   'fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100vh-48px)] max-w-[calc(100vw-48px)] -translate-x-1/2 -translate-y-1/2 flex-col rounded-card bg-popover text-body shadow-dialog animate-appear'
+
+/**
+ * 关闭之后把焦点还给打开之前的位置。Radix 只还给它自己的 Trigger；由状态控制打开的对话框没有 Trigger，
+ * 焦点会掉到页面开头，用键盘的人要从头找起。
+ */
+function useFocusReturn() {
+  const origin = useRef<Element | null>(null)
+  return {
+    onOpenAutoFocus: () => {
+      origin.current = document.activeElement
+    },
+    onCloseAutoFocus: (event: Event) => {
+      const { current } = origin
+      // WebKit 里用鼠标点按钮不会让它获得焦点：这时没有可以还的，照 Radix 的做法。
+      if (!(current instanceof HTMLElement) || current === document.body || !current.isConnected) return
+      event.preventDefault()
+      current.focus()
+    },
+  }
+}
 
 export const Dialog = DialogPrimitive.Root
 export const DialogTrigger = DialogPrimitive.Trigger
@@ -26,6 +46,7 @@ interface DialogContentProps extends Omit<ComponentProps<typeof DialogPrimitive.
 }
 
 export function DialogContent({ title, description, footer, locked = false, className, children, ...props }: DialogContentProps) {
+  const focus = useFocusReturn()
   const keep = (event: Event) => {
     if (locked) event.preventDefault()
   }
@@ -36,6 +57,7 @@ export function DialogContent({ title, description, footer, locked = false, clas
         className={cn(panel, 'w-[460px]', className)}
         onEscapeKeyDown={keep}
         onInteractOutside={keep}
+        {...focus}
         {...(description ? {} : { 'aria-describedby': undefined })}
         {...props}
       >
@@ -86,11 +108,12 @@ export function ConfirmDialog({
   error,
   onConfirm,
 }: ConfirmDialogProps) {
+  const focus = useFocusReturn()
   return (
     <AlertPrimitive.Root open={open} onOpenChange={(next) => (pending ? undefined : onOpenChange(next))}>
       <AlertPrimitive.Portal>
         <AlertPrimitive.Overlay className={overlay} />
-        <AlertPrimitive.Content className={cn(panel, 'w-[400px] p-5')} {...(description ? {} : { 'aria-describedby': undefined })}>
+        <AlertPrimitive.Content className={cn(panel, 'w-[400px] p-5')} {...focus} {...(description ? {} : { 'aria-describedby': undefined })}>
           <AlertPrimitive.Title className="text-headline">{title}</AlertPrimitive.Title>
           {description ? <AlertPrimitive.Description className="mt-1.5 text-callout whitespace-pre-line text-muted-foreground">{description}</AlertPrimitive.Description> : null}
           {children ? <div className="mt-3 min-h-0 overflow-y-auto">{children}</div> : null}
