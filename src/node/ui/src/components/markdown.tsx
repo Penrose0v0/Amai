@@ -64,13 +64,23 @@ const components: Components = {
     ),
 }
 
+/** 链接只显示文字。 */
+const staticComponents: Components = { ...components, a: ({ children }) => <span>{children}</span> }
+
 const plugins = [remarkGfm]
 const forbidden = ['img']
 
-export function Markdown({ children, className }: { children: string; className?: string }) {
+interface MarkdownProps {
+  children: string
+  className?: string
+  /** 放在可以点开的一行里时为 false：按钮里不能再有链接，拖动也不该变成选中文字。 */
+  interactive?: boolean
+}
+
+export function Markdown({ children, className, interactive = true }: MarkdownProps) {
   return (
-    <div className={cn('text-body wrap-anywhere select-text', className)}>
-      <ReactMarkdown remarkPlugins={plugins} components={components} disallowedElements={forbidden} skipHtml>
+    <div className={cn('text-body wrap-anywhere', interactive && 'select-text', className)}>
+      <ReactMarkdown remarkPlugins={plugins} components={interactive ? components : staticComponents} disallowedElements={forbidden} skipHtml>
         {children}
       </ReactMarkdown>
     </div>

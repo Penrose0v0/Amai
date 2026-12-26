@@ -1,6 +1,6 @@
 /** 对话框（一个小任务）与确认框（一个问题）。 */
 import { AlertDialog as AlertPrimitive, Dialog as DialogPrimitive } from 'radix-ui'
-import type { ComponentProps, ReactNode } from 'react'
+import { useRef, type ComponentProps, type ReactNode } from 'react'
 import { t } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 import { Button } from './button'
@@ -11,6 +11,24 @@ const overlay = 'fixed inset-0 z-40 bg-scrim animate-appear'
 const actions = 'flex shrink-0 items-center justify-end gap-2 windows:flex-row-reverse windows:justify-start'
 const panel =
   'fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100vh-48px)] max-w-[calc(100vw-48px)] -translate-x-1/2 -translate-y-1/2 flex-col rounded-card bg-popover text-body shadow-dialog animate-appear'
+
+/**
+ * 关闭之后焦点回到打开之前的地方。由使用处的状态打开的对话框没有触发按钮，Radix 不知道该还给谁，焦点会落到页面的最外层。
+ */
+function useReturnFocus() {
+  const opener = useRef<Element | null>(null)
+  return {
+    remember: () => {
+      opener.current = document.activeElement
+    },
+    restore: (event: Event) => {
+      const target = opener.current
+      if (!(target instanceof HTMLElement) || target === document.body || !target.isConnected) return
+      event.preventDefault()
+      target.focus({ preventScroll: true })
+    },
+  }
+}
 
 export const Dialog = DialogPrimitive.Root
 export const DialogTrigger = DialogPrimitive.Trigger
@@ -25,7 +43,8 @@ interface DialogContentProps extends Omit<ComponentProps<typeof DialogPrimitive.
   locked?: boolean
 }
 
-export function DialogContent({ title, description, footer, locked = false, className, children, ...props }: DialogContentProps) {
+export function DialogContent({ title, description, footer, locked = false, className, children, onOpenAutoFocus, onCloseAutoFocus, ...props }: DialogContentProps) {
+  const { remember, restore } = useReturnFocus()
   const keep = (event: Event) => {
     if (locked) event.preventDefault()
   }
@@ -36,6 +55,11 @@ export function DialogContent({ title, description, footer, locked = false, clas
         className={cn(panel, 'w-[460px]', className)}
         onEscapeKeyDown={keep}
         onInteractOutside={keep}
+        onOpenAutoFocus={(event) => {
+          remember()
+          onOpenAutoFocus?.(event)
+        }}
+        onCloseAutoFocus={onCloseAutoFocus ?? restore}
         {...(description ? {} : { 'aria-describedby': undefined })}
         {...props}
       >
@@ -86,11 +110,17 @@ export function ConfirmDialog({
   error,
   onConfirm,
 }: ConfirmDialogProps) {
+  const { remember, restore } = useReturnFocus()
   return (
     <AlertPrimitive.Root open={open} onOpenChange={(next) => (pending ? undefined : onOpenChange(next))}>
       <AlertPrimitive.Portal>
         <AlertPrimitive.Overlay className={overlay} />
-        <AlertPrimitive.Content className={cn(panel, 'w-[400px] p-5')} {...(description ? {} : { 'aria-describedby': undefined })}>
+        <AlertPrimitive.Content
+          className={cn(panel, 'w-[400px] p-5')}
+          onOpenAutoFocus={remember}
+          onCloseAutoFocus={restore}
+          {...(description ? {} : { 'aria-describedby': undefined })}
+        >
           <AlertPrimitive.Title className="text-headline">{title}</AlertPrimitive.Title>
           {description ? <AlertPrimitive.Description className="mt-1.5 text-callout whitespace-pre-line text-muted-foreground">{description}</AlertPrimitive.Description> : null}
           {children ? <div className="mt-3 min-h-0 overflow-y-auto">{children}</div> : null}
