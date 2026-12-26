@@ -13,7 +13,7 @@ export function Switch({ className, ...props }: ComponentProps<typeof SwitchPrim
       )}
       {...props}
     >
-      <SwitchPrimitive.Thumb className="block size-[14px] rounded-full bg-white shadow-popover transition-transform duration-150 data-[state=checked]:translate-x-[14px]" />
+      <SwitchPrimitive.Thumb className="block size-[14px] rounded-full bg-white ring-[0.5px] ring-input transition-transform duration-150 data-[state=checked]:translate-x-[14px]" />
     </SwitchPrimitive.Root>
   )
 }

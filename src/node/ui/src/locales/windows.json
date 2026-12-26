@@ -269,6 +269,11 @@
   "en": "Opens in the system tray after you sign in to Windows and picks up where you left off: it keeps recording if it was recording, and stays paused if it was paused.",
   "ja": "Windows にサインインするとシステムトレイで開き、前回の記録状態に戻ります。記録中だった場合は記録を続け、一時停止中だった場合は停止したままです。"
  },
+ "这份 Amai 不能登记为登录项：请先把它移到「应用程序」文件夹，再从那里打开。": {
+  "zh-Hans": "这份 Amai 不能设为登录时打开。请用安装程序重新安装 Amai。",
+  "en": "This copy of Amai can't be opened at sign-in. Reinstall Amai with the installer.",
+  "ja": "この Amai はサインイン時に開けません。インストーラーで Amai を入れ直してください。"
+ },
  "系统设置…": {
   "zh-Hans": "Windows 设置…",
   "en": "Windows Settings…",

@@ -79,13 +79,16 @@ export function createMockBackend(params: URLSearchParams): Backend & { world: M
   return { world, transport, ...images(world) }
 }
 
-/** 等待与断线。变更订阅由 Node 在本机实现，断开 Hub 时它仍然连着。 */
+/** 等待、断线与指定的失败。变更订阅由 Node 在本机实现，断开 Hub 时它仍然连着。 */
 function network(world: MockWorld): Interceptor {
   return (next) => async (request) => {
     if (world.options.delay > 0) await pause(world.options.delay, request.signal)
     const local = request.service.typeName.startsWith('amai.node.') || request.method.name === 'WatchChanges'
     if (!local && !world.reachable) throw new ConnectError(HUB_UNREACHABLE, Code.Unavailable)
-    return next(request)
+    const failure = world.failure(request.method)
+    if (failure) throw failure
+    const response = await next(request)
+    return response.stream ? response : { ...response, message: world.adjusted(request.method, response.message) }
   }
 }
 
