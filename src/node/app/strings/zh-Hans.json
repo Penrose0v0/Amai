@@ -1,6 +1,9 @@
 {
   "strings": {
     "startup_failed": "Amai 无法启动",
+    "startup_failed_disk_full": "磁盘空间不足，Amai 写不了自己的数据。请腾出一些空间，然后重新打开 Amai。",
+    "startup_failed_data": "Amai 不能读写它的数据文件夹。请确认你的账户可以写入这个文件夹、所在的磁盘已经连接，然后重新打开 Amai。",
+    "startup_failed_other": "启动时出了问题。请重新打开 Amai；如果仍然不行，请重新启动电脑，或者重新安装 Amai。已有的记录与记忆不受影响。",
     "recording": "Amai 正在记录",
     "paused": "Amai 已暂停记录",
     "permission_missing": "Amai 等待屏幕录制权限",

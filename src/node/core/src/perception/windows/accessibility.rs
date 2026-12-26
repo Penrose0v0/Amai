@@ -81,13 +81,16 @@ impl WindowTrees {
             let now = self.clock.monotonic_nanos();
             let elapsed = Duration::from_nanos(now.saturating_sub(started));
             let app = AxBudget::key(info.app_id.as_deref(), info.pid);
-            let budget = if elapsed >= 2 * Self::TIME_BUDGET || !self.budget.allows(&app, now, info.is_focused) {
-                AxReadBudget::Exhausted
-            } else if elapsed >= Self::TIME_BUDGET || background_reads >= Self::BACKGROUND_READS {
-                AxReadBudget::PriorityOnly
-            } else {
-                AxReadBudget::Allowed
-            };
+            // 过了时限的读取还停在某个应用里：排在它后面也只会等到时限，还会算成是这个应用慢。
+            let is_blocked = self.lane.is_busy();
+            let budget =
+                if is_blocked || elapsed >= 2 * Self::TIME_BUDGET || !self.budget.allows(&app, now, info.is_focused) {
+                    AxReadBudget::Exhausted
+                } else if elapsed >= Self::TIME_BUDGET || background_reads >= Self::BACKGROUND_READS {
+                    AxReadBudget::PriorityOnly
+                } else {
+                    AxReadBudget::Allowed
+                };
             let observation = WindowObservation {
                 window_id: info.window_id,
                 fingerprint,
@@ -165,5 +168,160 @@ impl WindowTrees {
     /// 丢掉读到过的内容。各应用读起来有多慢仍然记着。
     pub fn reset(&mut self) {
         self.changes.reset();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::fixtures::{FakeTrees, excluding, inventory, window};
+    use super::*;
+    use crate::geometry::Rect;
+
+    struct Rig {
+        trees: Arc<FakeTrees>,
+        windows: WindowTrees,
+        infos: Vec<WindowInfo>,
+        fingerprints: Vec<ScreenFingerprint>,
+    }
+
+    impl Rig {
+        /// 窗口从 1 编号，互不遮挡，`apps` 是它们各自的应用；`focused` 是焦点窗口。
+        fn new(apps: &[&str], focused: u32) -> Self {
+            let trees = Arc::new(FakeTrees::default());
+            let lane = Arc::new(BlockingLane::new("test"));
+            let raw: Vec<_> = apps
+                .iter()
+                .zip(1..)
+                .map(|(app, window_id)| {
+                    let (column, row) = (f64::from((window_id - 1) % 3), f64::from((window_id - 1) / 3));
+                    let mut raw = window(window_id, Rect::new(column * 330.0, row * 250.0, 320.0, 240.0));
+                    (raw.pid, raw.app_id) = (100 + window_id, Some((*app).into()));
+                    raw
+                })
+                .collect();
+            let infos = inventory(&raw, Some(100 + focused), &excluding([])).windows;
+            assert_eq!(infos.len(), apps.len());
+            Self {
+                windows: WindowTrees::new(trees.clone(), lane, trees.clock.clone()),
+                trees,
+                fingerprints: vec![ScreenFingerprint::layout_only(0); infos.len()],
+                infos,
+            }
+        }
+
+        /// 10 秒之后的一批：`events` 是有点击或输入的窗口。`is_paired` 为 `None` 时不应当问到。
+        async fn read(&mut self, events: &[u32], is_paired: Option<bool>) -> Vec<String> {
+            self.trees.clock.advance(Duration::from_secs(10));
+            let requests: Vec<_> = self
+                .infos
+                .iter()
+                .zip(&self.fingerprints)
+                .map(|(info, fingerprint)| TreeRequest {
+                    info,
+                    fingerprint,
+                    event_in_window: events.contains(&info.window_id),
+                })
+                .collect();
+            let is_paired = async { is_paired.expect("nothing new was read") };
+            let results = self.windows.read(&requests, is_paired).await;
+            let describe = |result: &AccessibilityExtraction| match result {
+                AccessibilityExtraction::Fresh(_) => "fresh".to_owned(),
+                AccessibilityExtraction::Reused(_) => "reused".to_owned(),
+                AccessibilityExtraction::Skipped(reason) => reason.clone(),
+                AccessibilityExtraction::Unavailable(reason) => format!("{reason:?}"),
+            };
+            results.iter().map(describe).collect()
+        }
+    }
+
+    #[tokio::test]
+    async fn the_focused_window_comes_first_and_the_rest_have_a_quota() {
+        let mut rig = Rig::new(&["a", "b", "c", "d", "e"], 3);
+        let first = rig.read(&[], Some(true)).await;
+        assert_eq!(rig.trees.take_reads(), [3, 1, 2]);
+        assert_eq!(first, ["fresh", "fresh", "fresh", "budget", "budget"]);
+        assert_eq!(rig.read(&[], Some(true)).await, ["reused", "reused", "reused", "fresh", "fresh"]);
+        assert_eq!(rig.trees.take_reads(), [4, 5]);
+        // 没有新读的，就不必核对焦点。
+        assert_eq!(rig.read(&[], None).await, ["reused"; 5]);
+        // 有事件的窗口不占名额。
+        assert_eq!(rig.read(&[1, 2, 4, 5], Some(true)).await, ["fresh", "fresh", "reused", "fresh", "fresh"]);
+        let stats = rig.windows.stats;
+        assert_eq!((stats.fresh, stats.reused, stats.budget_skipped, stats.unpaired), (9, 9, 2, 0));
+
+        // 离开过屏幕的、被清空过的从头开始。
+        rig.windows.prune(&HashSet::from([1, 2, 3, 4]));
+        assert_eq!(rig.read(&[], Some(true)).await, ["reused", "reused", "reused", "reused", "fresh"]);
+        rig.windows.reset();
+        rig.trees.take_reads();
+        rig.read(&[], Some(true)).await;
+        assert_eq!(rig.trees.take_reads(), [3, 1, 2]);
+    }
+
+    #[tokio::test]
+    async fn a_batch_stops_reading_when_its_time_is_used_up() {
+        let mut rig = Rig::new(&["a", "b", "c", "d", "e", "f"], 1);
+        rig.trees.set_cost(Duration::from_millis(250));
+        let results = rig.read(&[2, 3, 4, 5], Some(true)).await;
+        assert_eq!(rig.trees.take_reads(), [1, 2, 3, 4]);
+        assert_eq!(results, ["fresh", "fresh", "fresh", "fresh", "budget", "budget"]);
+        assert_eq!(rig.windows.stats.read_time, Duration::from_secs(1));
+        // 欠着的下一批补上。用掉一份时间之后不再读没有事件的窗口。
+        rig.fingerprints.fill(ScreenFingerprint::layout_only(u64::MAX));
+        rig.trees.set_cost(Duration::from_millis(400));
+        rig.read(&[], Some(true)).await;
+        assert_eq!(rig.trees.take_reads(), [1, 5]);
+    }
+
+    #[tokio::test]
+    async fn a_slow_app_uses_up_only_its_own_budget() {
+        let mut rig = Rig::new(&["slow", "slow", "other"], 1);
+        rig.trees.set_cost(Duration::from_millis(200));
+        assert_eq!(rig.read(&[2, 3], Some(true)).await, ["fresh", "budget", "fresh"]);
+        assert_eq!(rig.trees.take_reads(), [1, 3]);
+    }
+
+    /// 读到的可能已经是另一个窗口：一概不用，也不当作读过。
+    #[tokio::test]
+    async fn what_was_read_while_the_focus_moved_is_not_used() {
+        let mut rig = Rig::new(&["a", "b"], 1);
+        assert_eq!(rig.read(&[], Some(false)).await, ["unpaired"; 2]);
+        assert_eq!(rig.read(&[], Some(true)).await, ["fresh"; 2]);
+        assert_eq!(rig.read(&[2], Some(false)).await, ["reused", "unpaired"]);
+        assert_eq!(rig.read(&[], Some(true)).await, ["reused", "fresh"]);
+        assert_eq!((rig.windows.stats.fresh, rig.windows.stats.unpaired), (3, 3));
+    }
+
+    #[tokio::test]
+    async fn an_unreadable_window_is_not_asked_again_on_every_batch() {
+        let mut rig = Rig::new(&["a", "b"], 1);
+        rig.trees.set(1, Err(AxUnavailable::NotTrusted));
+        assert_eq!(rig.read(&[], Some(true)).await, ["NotTrusted", "fresh"]);
+        assert_eq!(rig.read(&[], None).await, ["NotTrusted", "reused"]);
+        assert_eq!((rig.windows.stats.unavailable, rig.windows.stats.reused), (1, 2));
+    }
+
+    /// 一个应用停在一次系统调用里：别的窗口这一批不读，但不算是它们的问题。
+    #[tokio::test(start_paused = true)]
+    async fn an_app_that_hangs_does_not_count_against_the_others() {
+        let mut rig = Rig::new(&["a", "b", "c"], 1);
+        let trees = rig.trees.clone();
+        let hanging = trees.hang(1);
+        let give_up = async {
+            while !trees.has_reads() {
+                tokio::task::yield_now().await;
+            }
+            tokio::time::advance(WindowTrees::READ_LIMIT).await;
+        };
+        let (results, ()) = tokio::join!(rig.read(&[2], Some(true)), give_up);
+        assert_eq!(results, ["TimedOut", "budget", "budget"]);
+        assert_eq!(rig.trees.take_reads(), [1]);
+
+        drop(hanging);
+        while rig.windows.lane.is_busy() {
+            tokio::task::yield_now().await;
+        }
+        assert_eq!(rig.read(&[], Some(true)).await, ["TimedOut", "fresh", "fresh"]);
+        assert_eq!(rig.trees.take_reads(), [2, 3]);
     }
 }

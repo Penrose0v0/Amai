@@ -173,10 +173,7 @@ mod tests {
         assert_eq!(remote, HubLocation::Remote(expected));
         assert!(remote.is_remote());
         let paths = NodePaths::new("/home/data/Amai", Os::MacOs);
-        assert_eq!(
-            remote.data_directory(&paths),
-            PathBuf::from("/home/data/Amai/remote-hubs/0a0a0a0a0a0a0a0a")
-        );
+        assert_eq!(remote.data_directory(&paths), PathBuf::from("/home/data/Amai/remote-hubs/0a0a0a0a0a0a0a0a"));
 
         preferences.pop();
         assert!(matches!(find(&[], &preferences), HubLocation::Managed(_)));

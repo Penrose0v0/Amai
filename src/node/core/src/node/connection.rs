@@ -84,7 +84,12 @@ impl HubConnection {
             _ => pb::HubConnection::default(),
         };
         let connecting = pb::HubConnection { phase: pb::HubPhase::Connecting.into(), ..place.clone() };
-        Self { place, state: watch::Sender::new(connecting), connected: watch::Sender::default(), running: OnceLock::new() }
+        Self {
+            place,
+            state: watch::Sender::new(connecting),
+            connected: watch::Sender::default(),
+            running: OnceLock::new(),
+        }
     }
 
     /// 开始跟着 `source`。`react` 要很快返回。只有第一次有效；在 tokio 运行时里调用。
@@ -111,9 +116,8 @@ impl HubConnection {
                 let pb::HubConnection { remote, name, address, .. } = self.place.clone();
                 self.state.send_replace(pb::HubConnection { remote, name, address, ..state });
                 // 先发布再通知：被通知的一方看到的已经是新的状态。
-                self.connected.send_if_modified(|connected| {
-                    std::mem::replace(connected, process.is_some()) != process.is_some()
-                });
+                self.connected
+                    .send_if_modified(|connected| std::mem::replace(connected, process.is_some()) != process.is_some());
                 if process != current {
                     react(if process.is_some() { HubChange::Ready } else { HubChange::Gone });
                 }
@@ -246,7 +250,8 @@ mod tests {
             name: "Studio".into(),
         };
         let harness = Harness::new(&HubLocation::Remote(remote));
-        let place = |state: pb::HubConnection| (state.remote, state.name, state.address, state.phase.as_known().unwrap());
+        let place =
+            |state: pb::HubConnection| (state.remote, state.name, state.address, state.phase.as_known().unwrap());
         let expected = |phase| (true, "Studio".to_owned(), "studio.local".to_owned(), phase);
         assert_eq!(place(harness.connection.state().borrow().clone()), expected(pb::HubPhase::Connecting));
 

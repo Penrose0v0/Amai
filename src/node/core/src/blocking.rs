@@ -21,6 +21,11 @@ impl BlockingLane {
         Self { name, turn: Arc::new(Semaphore::new(1)) }
     }
 
+    /// 有一次还在执行，包括过了时限、已经没有人等的。
+    pub fn is_busy(&self) -> bool {
+        self.turn.available_permits() == 0
+    }
+
     /// 没有在时限内得到结果（或 `work` panic 了）时为 `None`。
     pub async fn call<T: Send + 'static>(
         &self,
@@ -61,9 +66,10 @@ mod tests {
         assert!(slow.is_none());
         let counter = ran.clone();
         let queued = lane.call(Duration::from_millis(20), move || counter.fetch_add(1, Ordering::SeqCst)).await;
-        assert!(queued.is_none());
+        assert!(queued.is_none() && lane.is_busy());
         release.send(()).unwrap();
         assert_eq!(lane.call(Duration::from_secs(5), || 7).await, Some(7));
+        assert!(!lane.is_busy());
         assert_eq!(ran.load(Ordering::SeqCst), 0);
     }
 
