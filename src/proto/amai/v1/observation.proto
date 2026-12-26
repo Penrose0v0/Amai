@@ -112,7 +112,8 @@ message ObservationBlock {
   optional float confidence = 5;
   PrivacyLevel privacy_level = 6;
   string privacy_basis = 7;
-  // 辅助功能角色（AXTextField 等）。
+  // 辅助功能角色：平台的角色名（AXTextField、UIA.Button 等），或平台无关的可编辑角色（text_field 等，见 AccessibilityBlock.role）。
+  // 是否可编辑只看 editable，不要从这个名字推断。
   optional string role = 8;
   // 可编辑的输入框（由角色得出）。
   bool editable = 9;

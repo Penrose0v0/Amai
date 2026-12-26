@@ -28,20 +28,27 @@ type ElementBlock struct {
 	Box *Box `json:"box,omitempty"`
 }
 
-var editableRoles = map[string]bool{"AXTextField": true, "AXTextArea": true, "AXComboBox": true, "AXSearchField": true}
+// editableRoles 是可编辑的文字控件的角色：macOS 的标准角色名，与契约里平台无关的可编辑角色（AccessibilityBlock.role）。
+var editableRoles = map[string]bool{
+	"AXTextField": true, "AXTextArea": true, "AXComboBox": true, "AXSearchField": true,
+	"text_field": true, "text_area": true, "combo_box": true, "search_field": true,
+}
+
+// IsEditableRole 报告一个保存下来的角色是不是可编辑的文字控件（输入框、文本区）。
+func IsEditableRole(role string) bool { return editableRoles[role] }
 
 // IsEditable：可编辑的文字角色（输入框、文本区）。对应 `ObservationBlock.isEditable`。
-func (b *ElementBlock) IsEditable() bool { return b.Role != nil && editableRoles[*b.Role] }
+func (b *ElementBlock) IsEditable() bool { return b.Role != nil && IsEditableRole(*b.Role) }
 
 // ---- 输入框草稿。对应 Swift 的 `DraftGeometry`（DraftGeometry.swift）。 ----
 
 // EditingAreaHeight：可编辑元素的高度占窗口的比例不小于它时算"编辑区"（文档、代码、终端缓冲区），而不是输入框。
 const EditingAreaHeight = 0.35
 
-// DraftKind 是可编辑角色的种类：输入框或编辑区；其余角色返回去掉 AX 前缀的角色名。对应 `DraftGeometry.kind(role:box:)`。
+// DraftKind 是可编辑角色的种类：输入框或编辑区；其余角色返回去掉平台前缀（AX、UIA.）的角色名。对应 `DraftGeometry.kind(role:box:)`。
 func DraftKind(role string, box *Box) string {
-	if !editableRoles[role] {
-		return strings.TrimPrefix(role, "AX")
+	if !IsEditableRole(role) {
+		return strings.TrimPrefix(strings.TrimPrefix(role, "UIA."), "AX")
 	}
 	height := 0.0
 	if box != nil {

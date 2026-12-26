@@ -698,6 +698,65 @@ func TestImages_OneUploadReferencedByManySurfacesAttachesInOneRound(t *testing.T
 	}
 }
 
+// MARK: 控件的角色
+
+func TestAccessibilityRoles(t *testing.T) {
+	h := newHarness(t)
+	ctx := h.device("dev-a")
+	for i, c := range []struct {
+		name                  string
+		platformRole, neutral string
+		stored                string
+		editable              bool
+	}{
+		{"a macOS name alone", "AXTextField", "", "AXTextField", true},
+		{"a macOS name with the neutral role", "AXTextArea", "text_area", "AXTextArea", true},
+		{"a Windows edit control", "UIA.Edit", "text_field", "text_field", true},
+		{"a Windows document that can be edited", "UIA.Document", "text_area", "text_area", true},
+		{"a Windows document that cannot", "UIA.Document", "", "UIA.Document", false},
+		{"only the neutral role", "", "search_field", "search_field", true},
+		{"a neutral role that this hub does not know", "UIA.Slider", "slider", "UIA.Slider", false},
+		{"a static text", "AXStaticText", "text", "AXStaticText", false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			batch := it.Batch(i+1, float64(i+1), it.SurfaceSpec{Title: "合成窗口", Lines: []string{"普通的一行"}, AX: []string{"第一个", "第二个"}})
+			accessibility := batch.Surfaces[0].Accessibility
+			for _, block := range accessibility.Blocks {
+				block.PlatformRole, block.Role = c.platformRole, c.neutral
+			}
+			ordinal := int32(1)
+			if c.platformRole != "" {
+				accessibility.FocusRole = &c.platformRole
+			}
+			accessibility.FocusEditableRole, accessibility.FocusOrdinal = c.neutral, &ordinal
+			expectDisposition(t, h.one(ctx, "s1", it.Record(int64(i+1), batch)), dStored, "")
+			detail := h.observation(it.SurfaceID(i+1, 0))
+			for _, block := range detail.AXBlocks {
+				if block.Role == nil || *block.Role != c.stored || block.IsEditable() != c.editable {
+					t.Errorf("block role %v editable %t, want %s %t", block.Role, block.IsEditable(), c.stored, c.editable)
+				}
+			}
+			focus := detail.AXFocus
+			if focus == nil || focus.Role != c.stored || focus.IsEditable() != c.editable || focus.BlockID == nil || *focus.BlockID != detail.AXBlocks[1].ID {
+				t.Errorf("focus %+v, want role %s on the second block", focus, c.stored)
+			}
+		})
+	}
+
+	// 同一份 macOS 内容，带不带平台无关的角色都是同一份：换一个 Node 之后不会存成两份。
+	one := func(n int, neutral string) *amaiv1.SealedBatch {
+		batch := it.Batch(n, float64(n), it.SurfaceSpec{Title: "同一个窗口", Lines: []string{"普通的一行"}, AX: []string{"草稿"}})
+		batch.Surfaces[0].Accessibility.Blocks[0].PlatformRole, batch.Surfaces[0].Accessibility.Blocks[0].Role = "AXTextField", neutral
+		return batch
+	}
+	expectDisposition(t, h.one(ctx, "s1", it.Record(101, one(101, ""))), dStored, "")
+	expectDisposition(t, h.one(ctx, "s1", it.Record(102, one(102, "text_field"))), dStored, "")
+	first, second := h.observation(it.SurfaceID(101, 0)), h.observation(it.SurfaceID(102, 0))
+	if first.AXBlocks[0].ID != second.AXBlocks[0].ID {
+		t.Errorf("the same macOS content was stored twice: blocks %d and %d", first.AXBlocks[0].ID, second.AXBlocks[0].ID)
+	}
+}
+
 // MARK: 内容引用
 
 func TestContentRefs_ReuseByHashIsEquivalentToResendingInline(t *testing.T) {
