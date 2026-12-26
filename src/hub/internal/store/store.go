@@ -164,9 +164,12 @@ func Open(ctx context.Context, dir string, opts Options) (*Store, error) {
 // journal_size_limit(32768)：Swift 没有显式写，靠的是 macOS 系统 SQLite 的编译缺省值（32768）；modernc 的缺省是 -1，
 // 检查点之后 WAL 文件从不截断（Benchmark 的 Hub 驱动对照里存储增长多出约 4 MB，docs/benchmark.md §7.6）。
 // 这里显式写成与 Swift 相同的值，WAL 里已经检查点的旧帧也不会长期留在文件里。
+// checkpoint_fullfsync：在 macOS 上 fsync 不等磁盘写完，断电时顺序可能乱，检查点到一半会损坏数据库；打开之后检查点用
+// F_FULLFSYNC。同样是 Swift 靠系统 SQLite 的编译缺省值得到的，modernc 的缺省是关闭。其他平台上没有作用。
 func dataSourceName(absPath string, busy time.Duration, readOnly bool) string {
 	q := "_pragma=busy_timeout(" + fmt.Sprint(busy.Milliseconds()) + ")" +
-		"&_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)&_pragma=foreign_keys(ON)&_pragma=secure_delete(ON)&_pragma=journal_size_limit(32768)"
+		"&_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)&_pragma=foreign_keys(ON)&_pragma=secure_delete(ON)&_pragma=journal_size_limit(32768)" +
+		"&_pragma=checkpoint_fullfsync(ON)"
 	if readOnly {
 		// 读连接不能写：访问过滤之外再加一层，读路径上的 SQL 错误不会改动数据。
 		q += "&_pragma=query_only(ON)"
