@@ -25,7 +25,7 @@ npm run build         # 发布用的页面，写到 dist/
 
 模拟数据的查询参数：`lang`（zh-Hans、en、ja）、`platform`（macos、windows）、`theme`（light、dark）、`scale`（normal、empty、large）、`delay`（毫秒）、`offline=1`、`onboarding=1`、`remote=1`、`mock`（已有真 Node 的会话时仍用模拟数据）。例如 `http://localhost:5173/settings.html?lang=ja&theme=dark&platform=windows`。
 
-控制台里的 `amaiMock` 用来制造界面自己造不出来的情况：`amaiMock.setReachable(false)` 断开 Hub，`amaiMock.navigate(窗口, 目的地)` 像菜单那样跳转，`amaiMock.report({ … })` 改 Node 报告的状态，`amaiMock.store` 是模拟 Hub 的全部内容。测试里用同一个对象，见「测试」。
+控制台里的 `amaiMock` 用来制造界面自己造不出来的情况：`amaiMock.setReachable(false)` 断开 Hub，`amaiMock.navigate(窗口, 目的地)` 像菜单那样跳转，`amaiMock.report({ … })` 改 Node 报告的状态，`amaiMock.store` 是模拟 Hub 的全部内容。助手面板用 `amaiMock.assistant`：`summon()` 唤出、`look({ … })` 换正在看的窗口与选中的文字、`next({ … })` 决定下一个回答怎样给出（内容、停在哪里、怎样出错）。测试里用同一个对象，见「测试」。
 
 ## 目录
 
@@ -114,6 +114,7 @@ t('已显示全部 {0} 条结果', count)
 - 两个系统的差异优先用变量表达；非得改排版时用 `windows:` 变体。
 - 观感与 macOS 版一致：克制、紧凑、靠留白分组。卡片不嵌套、不加阴影；一个区域里最多一个 `primary` 按钮。
 - 图标用 lucide，大小写成 `icon-14`。
+- 助手面板例外：总是深色，页面没有不透明的底，后面的材质（玻璃、亚克力或一块底色）由外壳放好。
 
 | 组件 | 内容 |
 |---|---|
@@ -124,7 +125,7 @@ t('已显示全部 {0} 条结果', count)
 | `states` | `LoadingState` `EmptyState` `ErrorState`（整块）；`InlineError` `QuietNotice`（一行） |
 | `inspector`、`toolbar`、`tab-strip` | 主窗口的检查器、顶栏按钮与搜索框、一排文字标签 |
 | `privacy` | `PrivacyBadge` `PrivacyLevelMenu` `PrivacyBasis` `PrivacyLegend` `PrivacyTopicExamples` |
-| `app-icon`、`observation-image`、`external-link`、`markdown` | 应用图标与名称、画面、外部链接、不可信的 Markdown |
+| `app-icon`、`observation-image`、`external-link`、`markdown` | 应用图标与名称、画面、外部链接、不可信的 Markdown（公式只在助手的回答里排版） |
 
 页面里没有 `<a href>` 与原始 HTML：外部链接用 `ExternalLink`（交给 Node 打开），Markdown 用 `<Markdown>`（不渲染 HTML、不加载图片）。这两条由 ESLint 检查。
 

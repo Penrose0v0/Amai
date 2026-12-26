@@ -118,6 +118,12 @@ function HistoryRow({ session, isCurrent, onSelect, onRemove }: HistoryRowProps)
         className="flex min-w-0 flex-1 items-baseline gap-3 px-2 py-1.5 text-left focus-visible:outline-none"
         aria-current={isCurrent || undefined}
         onClick={onSelect}
+        onKeyDown={(event) => {
+          // macOS 上缺省时 Tab 走不到按钮：在这一行按删除键也可以，同样先确认。
+          if (event.key !== 'Backspace' && event.key !== 'Delete') return
+          event.preventDefault()
+          onRemove()
+        }}
       >
         <span className="min-w-0 flex-1 truncate text-callout">{session.title}</span>
         {updated ? (
@@ -138,7 +144,7 @@ function HistoryRow({ session, isCurrent, onSelect, onRemove }: HistoryRowProps)
   )
 }
 
-/** 上下方向键在各段对话之间走，Tab 走到这一行的删除按钮。 */
+/** 上下方向键在各段对话之间走。 */
 function moveBetweenRows(event: KeyboardEvent<HTMLElement>) {
   const step = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0
   // 确认删除的对话框也是列表的一部分，它里面的按键同样会传到这里。
