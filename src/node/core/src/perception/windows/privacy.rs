@@ -3,27 +3,14 @@
 //! **fail-closed**：窗口的所属应用解析不出来，或者有规则要看标题而标题读不到，一律按排除处理。
 //! 被排除的窗口不产生任何窗口数据，只在清单里留下可见区域，由截图在任何后续处理之前涂黑。
 
+use std::collections::HashSet;
 use std::sync::LazyLock;
 
-use serde::{Deserialize, Serialize};
 use unicode_normalization::UnicodeNormalization;
 
+pub use crate::config::WindowPrivacyRule;
 use crate::perception::privacy::{AppIds, ExcludedApps};
-use crate::platform::RawWindow;
-
-/// 某个应用里标题含指定文字的窗口不采集。
-///
-/// 两个条件都留空的规则匹配所有窗口：宁可多排除。设置界面应当拒绝保存这样的规则。
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct WindowPrivacyRule {
-    /// 只对这个应用生效；`None` 表示任何应用。
-    #[serde(rename = "bundleId", default, skip_serializing_if = "Option::is_none")]
-    pub app_id: Option<String>,
-    /// 标题包含这段文字即命中（不分大小写与全半角）。留空表示这个应用的所有窗口。
-    #[serde(default)]
-    pub title_contains: String,
-}
+use crate::platform::{RawWindow, WindowListSnapshot};
 
 impl WindowPrivacyRule {
     fn applies_to(&self, app_id: Option<&str>) -> bool {
@@ -65,6 +52,12 @@ impl WindowPrivacyPolicy {
         self.decide_title(window.app_id.as_deref(), window.app_name.as_deref(), window.title.as_deref())
     }
 
+    /// 清单里要排除的窗口。
+    pub fn excluded_ids(&self, snapshot: &WindowListSnapshot) -> HashSet<u32> {
+        let is_excluded = |window: &&RawWindow| self.decide(window) != WindowDecision::Allowed;
+        snapshot.windows.iter().filter(is_excluded).map(|window| window.window_id).collect()
+    }
+
     /// 归属已知的窗口。`title` 为 `None` 表示读不到，不是空标题。
     pub fn decide_title(&self, app_id: Option<&str>, app_name: Option<&str>, title: Option<&str>) -> WindowDecision {
         use WindowExclusionReason::{ExcludedApp, PrivateBrowsing as Private, TitleRule, Undetermined};
@@ -77,7 +70,7 @@ impl WindowPrivacyPolicy {
         if needles.iter().any(String::is_empty) {
             return WindowDecision::Excluded(TitleRule);
         }
-        let checks_private = self.excludes_private_browsing && app_id.is_some_and(PrivateBrowsing::is_browser);
+        let checks_private = self.checks_private_browsing(app_id);
         if needles.is_empty() && !checks_private {
             return WindowDecision::Allowed;
         }
@@ -91,6 +84,11 @@ impl WindowPrivacyPolicy {
             return WindowDecision::Excluded(Private);
         }
         WindowDecision::Allowed
+    }
+
+    /// 这个应用的窗口要不要按标题识别无痕浏览。
+    pub fn checks_private_browsing(&self, app_id: Option<&str>) -> bool {
+        self.excludes_private_browsing && app_id.is_some_and(PrivateBrowsing::is_browser)
     }
 }
 

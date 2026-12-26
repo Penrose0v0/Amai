@@ -6,6 +6,7 @@ import { LoadingState } from '@/components/states'
 import { NodeService, SettingsPage, Window } from '@/gen/amai/node/v1/node_pb'
 import { t } from '@/lib/i18n'
 import { useWatch } from '@/lib/streams'
+import { SettingsNavigation } from './shared/navigation'
 
 interface Page {
   id: SettingsPage
@@ -58,7 +59,9 @@ export function SettingsWindow() {
       {PAGES.map(({ id, content: Content }) => (
         <Tabs.Content key={id} value={String(id)} tabIndex={-1} className="flex min-h-0 flex-1 flex-col">
           <Suspense fallback={<LoadingState />}>
-            <Content />
+            <SettingsNavigation value={show}>
+              <Content />
+            </SettingsNavigation>
           </Suspense>
         </Tabs.Content>
       ))}

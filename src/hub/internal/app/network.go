@@ -6,9 +6,6 @@ import (
 	"net"
 	"net/http"
 
-	"connectrpc.com/connect"
-
-	"github.com/Penrose0v0/Amai/src/hub/internal/auth"
 	"github.com/Penrose0v0/Amai/src/hub/internal/transport"
 )
 
@@ -27,18 +24,10 @@ type NetworkAccess struct {
 // 一体形态下由 App 在 Hub 每次就绪之后设定（"允许其他设备连接"是这台 Mac 的设置，存在 App 里），所以这里不持久化。
 // 只接受本机 socket 上的 owner：是否对网络开放由 Hub 所在的机器决定，远程的设备不能打开、也不能关掉它。
 func (h *Hub) registerNetwork(mux *http.ServeMux, s *transport.Server) {
-	local := func(name string, handle func(r *http.Request) transport.AdminReply) http.Handler {
-		return s.Admin(name, auth.RoleOwner, func(r *http.Request, _ auth.Caller) transport.AdminReply {
-			if !auth.PeerFrom(r.Context()).Unix {
-				return failed(http.StatusForbidden, connect.CodePermissionDenied.String())
-			}
-			return handle(r)
-		})
-	}
-	mux.Handle("GET /v1/admin/network", local("GET /v1/admin/network", func(*http.Request) transport.AdminReply {
+	mux.Handle("GET /v1/admin/network", localAdmin(s, "GET /v1/admin/network", func(*http.Request) transport.AdminReply {
 		return ok(h.networkAccess())
 	}))
-	mux.Handle("PUT /v1/admin/network", local("PUT /v1/admin/network", func(r *http.Request) transport.AdminReply {
+	mux.Handle("PUT /v1/admin/network", localAdmin(s, "PUT /v1/admin/network", func(r *http.Request) transport.AdminReply {
 		var body struct {
 			Listen *string `json:"listen"`
 		}

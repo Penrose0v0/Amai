@@ -109,7 +109,7 @@ async fn a_unary_call_comes_back_in_one_frame() {
 #[tokio::test]
 async fn an_interrupted_response_becomes_a_connect_error() {
     use amai_node_core::service::HubForward;
-    use amai_node_core::service::routes::Priority;
+    use amai_node_core::hub::Priority;
     use futures::future::BoxFuture;
     use http_body_util::StreamBody;
 

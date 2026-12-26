@@ -76,15 +76,18 @@ enum RecognitionEvaluator {
         if let data = try? Data(contentsOf: url), let samples = try? JSONDecoder().decode([OCRSample].self, from: data) {
             ctx.add(BenchDataset(id: "ocr-samples", kind: "synthetic", path: "eval/benchmark/datasets/synthetic/legacy/ocr-samples.json",
                                  sha256: TextMetrics.sha256(file: url), title: "8 个渲染的识别样本（中、英、日、代码、数字、小字号、深色）", facts: nil, mode: "整屏渲染 → JPEG → Apple Vision"))
-            let recognizer = VisionTextRecognizer()
+            let recognizer = SampleRecognizer(ctx.options.driver?.node)
             var byLanguage: [String: (errors: Int, length: Int)] = [:]
             var recovered = Tally()
             var milliseconds: [Double] = []
             for s in samples {
                 guard let jpeg = try? JPEGEncoder.encode(SyntheticScreen.render(s.spec), quality: 0.9) else { continue }
-                let started = DispatchTime.now().uptimeNanoseconds
-                let text = (try? await recognizer.recognize(jpeg: jpeg).text) ?? ""
-                milliseconds.append(Double(DispatchTime.now().uptimeNanoseconds - started) / 1_000_000)
+                let text: String, elapsed: Double
+                do { (text, elapsed) = try await recognizer.recognize(jpeg: jpeg) } catch {
+                    ctx.error("识别样本 \(s.id) 没有测：\(error)")
+                    continue
+                }
+                milliseconds.append(elapsed)
                 let e = TextMetrics.characterErrors(reference: s.spec.visibleText.joined(separator: "\n"), hypothesis: text)
                 var l = byLanguage[s.language] ?? (0, 0)
                 l.errors += e.errors
@@ -93,6 +96,7 @@ enum RecognitionEvaluator {
                 let ok = TextMetrics.linesRecovered(reference: s.spec.visibleText, hypothesis: text)
                 for i in 0..<s.spec.visibleText.count { recovered.add(i < ok, ["language": s.language]) }
             }
+            await recognizer.close()
             let w = MetricWriter(MetricCatalog.ocrCER, datasets: ["ocr-samples"], conditions: "整屏渲染 1728×1080 → JPEG 0.9 → Apple Vision")
             let total = byLanguage.values.reduce((0, 0)) { ($0.0 + $1.errors, $0.1 + $1.length) }
             ctx.add(w.ratio(total.0, total.1, variant: "渲染样本", breakdowns: [Breakdown(by: "language", counts: byLanguage.map { ($0.key, Double($0.value.errors), Double($0.value.length)) }, direction: .lowerIsBetter)]))

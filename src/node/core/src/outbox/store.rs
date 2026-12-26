@@ -69,28 +69,46 @@ pub(super) struct PendingErase {
     pub range: TimeRange,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(super) struct Counts {
+/// 发件箱里还有什么。只有数量、时刻与流的标识。
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct OutboxStatus {
+    pub stream_id: String,
+    /// 用到的最后一个序号。
+    pub last_seq: i64,
     pub batches: u64,
+    /// 已经识别出来、等着上传的补写。
     pub recognitions: u64,
+    /// 还在等事后识别文字的面，包括与别的面画面相同、共用一次识别的。它们所在的批次可能已经上传。
+    pub awaiting_recognition: u64,
+    /// 还没有告诉 Hub 的缺口声明。
     pub gaps: u64,
     pub images: u64,
     /// 记录与图像文件的字节数。
     pub bytes: u64,
-    pub dead_letters: u64,
-    /// 因为容量或期限而放弃的批次与补写，跨重启累计。
-    pub overflowed: u64,
     /// 还没交出的批次与补写里最早、最晚的。
     pub oldest: Option<Timestamp>,
     pub newest: Option<Timestamp>,
     /// Hub 上一次收下记录的时刻。
     pub last_accepted: Option<Timestamp>,
+    /// 因为容量或期限而放弃的批次与补写，跨重启累计。
+    pub overflowed: u64,
+    /// 声明过的缺口，跨重启累计。
+    pub gaps_declared: u64,
+    /// Hub 永久拒绝的。只留着元数据。
+    pub dead_letters: u64,
+    /// 等着在 Hub 上执行的删除，做完之前不上传。
+    pub pending_erases: u64,
 }
 
-impl Counts {
+impl OutboxStatus {
     /// 还没有交给 Hub 的批次与补写。缺口声明不算：它不是用户的内容。
     pub fn pending(&self) -> u64 {
         self.batches + self.recognitions
+    }
+
+    /// 占着容量的全部记录。
+    pub fn records(&self) -> u64 {
+        self.pending() + self.gaps
     }
 }
 
@@ -130,7 +148,9 @@ impl Outbox {
             }
             opened => opened?,
         };
-        schema::remove_unreadable(directory, Some(schema::UNREADABLE_LIFETIME), now)?;
+        if let Some(parent) = directory.parent() {
+            schema::remove_unreadable(parent, Some(schema::name(directory)?), Some(schema::UNREADABLE_LIFETIME), now)?;
+        }
         let files = BlobFiles::new(directory.join(schema::BLOBS));
         let known = connection
             .prepare("SELECT sha256 FROM blob")?
@@ -145,6 +165,11 @@ impl Outbox {
             before_commit: None,
         };
         Ok(Self { directory: directory.to_owned(), platform, limits, clock, store: Mutex::new(store) })
+    }
+
+    /// 以同样的设置打开另一个发件箱。
+    pub fn open_another(&self, directory: &Path) -> Result<Self> {
+        Self::open(directory, self.platform, self.limits, self.clock.clone())
     }
 
     fn open_stream(directory: &Path, platform: &str) -> Result<(Connection, String)> {
@@ -288,33 +313,6 @@ impl Outbox {
         })
     }
 
-    /// 写入一条补写的画面。文字已经由 [`Outbox::complete`] 写过；这一条带着同样的文字与画面，Hub 只附上图像。
-    /// `wall_time` 是那个面所在批次的时间。返回 `false`：落在删除过的时间段里，或图像留不下来，没有写入。
-    pub fn attach_image(&self, completion: &RecognitionCompletion, wall_time: Timestamp) -> Result<bool> {
-        let message = wire::encode_completion(completion);
-        let wall_time = unix_seconds(wall_time);
-        let mut store = self.lock();
-        let mut images = KeptImages::default();
-        let is_kept = store.keep_image(wire::encoded(completion.image.as_ref()), &mut images);
-        let record = NewRecord {
-            kind: RecordKind::Recognition,
-            item_id: Some(&message.surface_id),
-            wall_time: Some(wall_time),
-            body: message.encode_to_vec(),
-        };
-        store.keeping(&images, |tx, released| {
-            if is_erased(tx, wall_time)? {
-                return Ok(false);
-            }
-            if is_kept {
-                record.append(tx, &images.kept)?;
-            }
-            images.declare_lost(tx, wall_time)?;
-            self.enforce_limits(tx, released)?;
-            Ok(is_kept)
-        })
-    }
-
     /// 按上限裁剪一次。写入时会自动做；没有新的写入时也要按期限过期的（没有在用的发件箱）由调用方来调。
     pub fn trim(&self) -> Result<()> {
         self.write(|tx, released| self.enforce_limits(tx, released))
@@ -430,46 +428,76 @@ impl Outbox {
     // MARK: 删除与墓碑
 
     /// 用户删除一个时间段，本机这一侧：这段时间的记录换成缺口、等待中的事后识别去掉、记下这段时间，
-    /// 并留下一条等着在 Hub 上执行的删除。返回它的编号。
-    pub fn erase(&self, range: TimeRange) -> Result<i64> {
-        self.erase_range(range, None, false)
+    /// 并留下一条等着在 Hub 上执行的删除。返回它的编号；整段都在未来、没有可删的时为 `None`。
+    pub fn erase(&self, range: TimeRange) -> Result<Option<i64>> {
+        self.erase_until_now(range, false)
     }
 
     /// 只清本机的一个时间段，不安排在 Hub 上的删除：这个发件箱现在不上传，Hub 上的由正在用的那个执行。
     pub fn erase_locally(&self, range: TimeRange) -> Result<()> {
-        self.erase_range(range, None, true).map(drop)
+        self.erase_until_now(range, true).map(drop)
+    }
+
+    /// 记下的时间段只到现在为止，与 Hub 一样：用户要删的是已经有的内容。记到未来的话，之后正常采到的会一直被它丢掉，
+    /// 欠着的删除在 Hub 恢复之后也会多删这期间的。时钟往回调过时，已经存着的可能晚于现在，那些也要删到。
+    fn erase_until_now(&self, range: TimeRange, is_done_on_hub: bool) -> Result<Option<i64>> {
+        let (start, end) = (unix_seconds(range.start()), unix_seconds(range.end()));
+        let now = unix_seconds(self.now());
+        let erased = self.write(|tx, released| {
+            let newest: f64 = tx.query_row(
+                "SELECT MAX(COALESCE((SELECT MAX(wall_time) FROM record WHERE wall_time <= ?1), ?2),
+                            COALESCE((SELECT MAX(wall_time) FROM deferred WHERE wall_time <= ?1), ?2), ?2)",
+                [end, now],
+                |row| row.get(0),
+            )?;
+            let end = end.min(newest);
+            if start > end {
+                return Ok(None);
+            }
+            tx.execute(
+                "INSERT INTO erased_range (start_time, end_time, host_erased, created_at) VALUES (?1, ?2, ?3, ?4)",
+                params![start, end, is_done_on_hub, now],
+            )?;
+            let id = tx.last_insert_rowid();
+            remove_between(tx, start, end, released)?;
+            Ok(Some(id))
+        })?;
+        self.forget_removed()?;
+        Ok(erased)
     }
 
     /// Hub 下发的墓碑：清掉命中的记录与等待，记下处理到的编号。可以重复执行。
     pub fn apply_tombstone(&self, seq: i64, range: TimeRange) -> Result<()> {
-        self.erase_range(range, Some(seq), true).map(drop)
-    }
-
-    fn erase_range(&self, range: TimeRange, tombstone: Option<i64>, is_done_on_hub: bool) -> Result<i64> {
         let (start, end) = (unix_seconds(range.start()), unix_seconds(range.end()));
-        let created_at = unix_seconds(self.now());
-        let id = self.write(|tx, released| {
+        let now = unix_seconds(self.now());
+        self.write(|tx, released| {
             tx.execute(
                 "INSERT INTO erased_range (start_time, end_time, host_tombstone, host_erased, created_at)
-                 SELECT ?1, ?2, ?3, ?4, ?5
-                 WHERE ?3 IS NULL OR NOT EXISTS (SELECT 1 FROM erased_range WHERE host_tombstone = ?3)",
-                params![start, end, tombstone, is_done_on_hub, created_at],
+                 SELECT ?1, ?2, ?3, 1, ?4 WHERE NOT EXISTS (SELECT 1 FROM erased_range WHERE host_tombstone = ?3)",
+                params![start, end, seq, now],
             )?;
-            let id = tx.last_insert_rowid();
-            deferred::remove_between(tx, start, end)?;
-            tx.execute("DELETE FROM dead_letter WHERE wall_time >= ?1 AND wall_time <= ?2", [start, end])?;
-            records::discard(tx, "r.wall_time >= ?1 AND r.wall_time <= ?2", [start, end], Reason::Erased, released)?;
-            if let Some(seq) = tombstone
-                && seq > records::counter(tx, "tombstone_ack")?.unwrap_or(0)
-            {
+            remove_between(tx, start, end, released)?;
+            if seq > records::counter(tx, "tombstone_ack")?.unwrap_or(0) {
                 records::set_meta(tx, "tombstone_ack", &seq.to_string())?;
             }
-            Ok(id)
+            Ok(())
         })?;
-        // 删掉的内容不能还留在预写日志里；读不出来而改名留下的发件箱无法按时间段处理，整个删掉。
+        self.forget_removed()
+    }
+
+    /// 用户不要里面还没有上传的内容了。以后还能接着用：不记成删除过的时间段，欠着的删除也留着。
+    pub fn clear(&self) -> Result<()> {
+        self.write(|tx, released| remove_between(tx, f64::MIN, f64::MAX, released))?;
+        self.forget_removed()
+    }
+
+    /// 删掉的内容不能还留在预写日志里；读不出来而改名留下的发件箱无法按时间段处理，整个删掉。
+    fn forget_removed(&self) -> Result<()> {
         self.lock().connection.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(()))?;
-        schema::remove_unreadable(&self.directory, None, self.now())?;
-        Ok(id)
+        if let Some(parent) = self.directory.parent() {
+            schema::remove_unreadable(parent, Some(schema::name(&self.directory)?), None, self.now())?;
+        }
+        Ok(())
     }
 
     /// 这台设备处理到的墓碑编号，随下一次请求告诉 Hub。
@@ -513,9 +541,9 @@ impl Outbox {
         })
     }
 
-    /// 把 `source` 的一条记录并进来：换成这个流的新序号，图像与还在等的事后识别一起带过来。重复调用不重复写入，
-    /// 落在这里删除过的时间段里的不写。之后由调用方在 `source` 里结束它。
-    pub fn adopt(&self, record: &Record, images: &[Bytes], source: &Outbox) -> Result<()> {
+    /// 把 `source` 的一条记录并进来：换成这个流的新序号，图像与还在等的事后识别一起带过来。重复调用不重复写入。
+    /// 返回 `false`：落在这里删除过的时间段里，没有写。之后由调用方在 `source` 里交代它（[`Self::hand_over`]）。
+    pub fn adopt(&self, record: &Record, images: &[Bytes], source: &Outbox) -> Result<bool> {
         let (stream_id, waiting) = {
             let source = source.lock();
             let waiting = match (record.kind, &record.item_id) {
@@ -546,12 +574,23 @@ impl Outbox {
                 None => false,
             };
             if is_known || is_erased {
-                return Ok(());
+                return Ok(is_known);
             }
             new.append(tx, &kept.kept)?;
             deferred::restore(tx, &waiting)?;
             tx.prepare_cached("INSERT INTO adopted (stream_id, seq) VALUES (?1, ?2)")?.execute(origin)?;
-            self.enforce_limits(tx, released)
+            self.enforce_limits(tx, released)?;
+            Ok(true)
+        })
+    }
+
+    /// 一条记录已经并进别的发件箱。序号用缺口占住：这个流以后接着用时，有空洞的话 Hub 的水位会一直停在那里。
+    pub fn hand_over(&self, record: &Record) -> Result<()> {
+        self.write(|tx, released| {
+            if records::is_current(tx, record.seq, record.token)? {
+                records::discard(tx, "r.seq = ?1", [record.seq], Reason::Moved, released)?;
+            }
+            Ok(())
         })
     }
 
@@ -565,36 +604,41 @@ impl Outbox {
 
     // MARK: 状态
 
-    pub fn counts(&self) -> Result<Counts> {
+    pub fn status(&self) -> Result<OutboxStatus> {
         let store = self.lock();
         let connection = &store.connection;
-        let mut counts = Counts::default();
+        let mut status = OutboxStatus { stream_id: store.stream_id.clone(), ..Default::default() };
         let mut statement = connection.prepare_cached("SELECT kind, items, bytes FROM temp.usage")?;
         let mut rows = statement.query([])?;
         while let Some(row) = rows.next()? {
             let items = row.get(1)?;
-            counts.bytes += row.get::<_, u64>(2)?;
+            status.bytes += row.get::<_, u64>(2)?;
             match row.get_ref(0)?.as_str()? {
-                "batch" => counts.batches = items,
-                "recognition" => counts.recognitions = items,
-                "gap" => counts.gaps = items,
-                _ => counts.images = items,
+                "batch" => status.batches = items,
+                "recognition" => status.recognitions = items,
+                "gap" => status.gaps = items,
+                _ => status.images = items,
             }
         }
-        counts.dead_letters =
-            connection.prepare_cached("SELECT COUNT(*) FROM dead_letter")?.query_row([], |row| row.get(0))?;
-        counts.overflowed =
-            records::counter(connection, "overflowed_records")?.map_or(0, |total| total.try_into().unwrap_or(0));
+        let count = |sql: &str| -> Result<u64> { Ok(connection.prepare_cached(sql)?.query_row([], |row| row.get(0))?) };
+        status.awaiting_recognition = count("SELECT COUNT(*) FROM deferred")?;
+        status.dead_letters = count("SELECT COUNT(*) FROM dead_letter")?;
+        status.pending_erases = count("SELECT COUNT(*) FROM erased_range WHERE host_erased = 0")?;
+        let total =
+            |key| -> Result<u64> { Ok(records::counter(connection, key)?.map_or(0, |n| n.try_into().unwrap_or(0))) };
+        status.overflowed = total("overflowed_records")?;
+        status.gaps_declared = total("gaps_declared")?;
+        status.last_seq = records::counter(connection, "next_seq")?.map_or(0, |next| next - 1);
         let time = |sql: &str| -> Result<Option<Timestamp>> {
             let seconds: Option<f64> = connection.prepare_cached(sql)?.query_row([], |row| row.get(0))?;
             seconds.map(from_unix_seconds).transpose()
         };
         // 分开查，各用一次索引。
-        counts.oldest = time("SELECT MIN(wall_time) FROM record WHERE wall_time IS NOT NULL")?;
-        counts.newest = time("SELECT MAX(wall_time) FROM record WHERE wall_time IS NOT NULL")?;
+        status.oldest = time("SELECT MIN(wall_time) FROM record WHERE wall_time IS NOT NULL")?;
+        status.newest = time("SELECT MAX(wall_time) FROM record WHERE wall_time IS NOT NULL")?;
         let accepted = records::meta(connection, "last_accepted")?.and_then(|text| text.parse().ok());
-        counts.last_accepted = accepted.map(from_unix_seconds).transpose()?;
-        Ok(counts)
+        status.last_accepted = accepted.map(from_unix_seconds).transpose()?;
+        Ok(status)
     }
 }
 
@@ -685,6 +729,13 @@ impl KeptImages {
 /// Hub 只收 `[A-Za-z0-9._:-]`。
 fn new_stream_id(platform: &str) -> String {
     format!("{platform}-{}", Uuid::new_v4())
+}
+
+/// 去掉一个时间段的记录、死信与等着的事后识别。
+fn remove_between(tx: &Transaction<'_>, start: f64, end: f64, released: &mut Released) -> Result<()> {
+    deferred::remove_between(tx, start, end)?;
+    tx.execute("DELETE FROM dead_letter WHERE wall_time >= ?1 AND wall_time <= ?2", [start, end])?;
+    records::discard(tx, "r.wall_time >= ?1 AND r.wall_time <= ?2", [start, end], Reason::Erased, released)
 }
 
 fn is_erased(tx: &Transaction<'_>, wall_time: f64) -> Result<bool> {

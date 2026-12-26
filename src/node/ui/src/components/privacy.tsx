@@ -1,6 +1,5 @@
 /** 隐私等级的标签、菜单与说明：活动、记忆、人物、屏幕记录与设置页共用。 */
-import type { PrivacyLevel } from '@/gen/amai/v1/common_pb'
-import { PrivacyLevel as Level } from '@/gen/amai/v1/common_pb'
+import { type PrivacyLevel, PrivacyLevel as Level } from '@/gen/amai/v1/common_pb'
 import { t, useLocale } from '@/lib/i18n'
 import { ASSIGNABLE_LEVELS, classifyingModel, privacyBasisName, privacyLevelAudience, privacyLevelName } from '@/lib/privacy'
 import { MEMORY_TOPICS, categoryName } from '@/lib/memory-categories'
@@ -22,7 +21,7 @@ export function PrivacyBadge({ level, className }: { level: PrivacyLevel; classN
   return (
     <span
       className={cn(
-        'relative inline-block shrink-0 overflow-hidden rounded-full px-[7px] py-0.5 text-caption font-medium whitespace-nowrap before:absolute before:inset-0 before:bg-current before:opacity-12',
+        'relative inline-block shrink-0 rounded-full px-[7px] py-0.5 text-caption font-medium whitespace-nowrap before:absolute before:inset-0 before:rounded-full before:bg-current before:opacity-12',
         COLORS[level] ?? 'text-muted-foreground',
         className,
       )}

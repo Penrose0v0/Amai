@@ -69,7 +69,7 @@ pub struct ScreenConfiguration {
     pub interval: Duration,
     /// 原始缓冲里画面的高度上限。
     pub target_height: u32,
-    /// 原始缓冲的编码质量，0–1。
+    /// 原始缓冲的编码质量，0–1。缺省值是小号界面文字仍然可读的最低质量。
     pub encode_quality: f64,
     pub trigger: CaptureTrigger,
     /// 识别文字用的画面的高度上限。缩得太小会让同一画面两次识别的结果不一致，而按内容去重靠的正是结果稳定（E2）。
@@ -114,12 +114,14 @@ impl Default for SpoolLimits {
 }
 
 /// 某个应用里标题含指定文字的窗口不采集。
+///
+/// 两个条件都留空的规则匹配所有窗口：宁可多排除。
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct WindowPrivacyRule {
     /// 只对这个应用生效；`None` 表示任何应用。
     #[serde(rename = "bundleId", default, skip_serializing_if = "Option::is_none")]
     pub app_id: Option<String>,
-    /// 留空表示这个应用的所有窗口。
+    /// 标题包含这段文字即命中（不分大小写与全半角）。留空表示这个应用的所有窗口。
     #[serde(rename = "titleContains", default)]
     pub title_contains: String,
 }
@@ -142,16 +144,23 @@ impl ExclusionConfiguration {
     const MACOS_APPS: [&'static str; 6] = [
         "com.1password.1password",
         "com.agilebits.onepassword7",
+        // macOS 15 起系统自带的"密码"。
         "com.apple.Passwords",
         "com.apple.keychainaccess",
         "com.bitwarden.desktop",
         "org.keepassxc.keepassxc",
     ];
+    /// 可执行文件名，打包应用是包名（不带随签名证书变化的发布者哈希，见 [`crate::perception::privacy::AppIds`]）。
     const WINDOWS_APPS: [&'static str; 6] = [
+        // MSI 与旧的安装包。
         "1Password.exe",
+        // 商店版（bitwarden/clients 的 electron-builder.json：appx.identityName）。
         "8bitSolutionsLLC.bitwardendesktop",
+        // MSIX 安装包（winget 清单 AgileBits.1Password：包系列名 `Agilebits.1Password_amwd9z03whsfe`）。
         "Agilebits.1Password",
+        // 安装包与便携版（同一个 electron-builder.json 的 productName）。
         "Bitwarden.exe",
+        // KeePass 2 与 KeePassXC 都没有打包应用。
         "KeePass.exe",
         "KeePassXC.exe",
     ];

@@ -97,6 +97,8 @@ final class ScenarioWorld: AmaiClock, ScreenFrameSource, WindowListSource, Windo
     var state: WorldState { lock.withLock { world } }
     var accessibilityReads: [String: Int] { lock.withLock { axReads } }
     var renderSeconds: Double { lock.withLock { Double(renderNanos) / 1e9 } }
+    /// 距场景开始的毫秒数。
+    var milliseconds: Int { lock.withLock { elapsedMs } }
 
     func advance(toMs ms: Int) { lock.withLock { elapsedMs = ms } }
 
@@ -194,10 +196,29 @@ final class ScenarioWorld: AmaiClock, ScreenFrameSource, WindowListSource, Windo
         return ScreenCapture(frames: frames, focusDisplayId: world.focused?.spec.display ?? scenario.displays[0].id)
     }
 
+    /// 单独截取一个窗口：得到的是它没有被别的窗口遮住的样子。不在屏幕上时为 nil。
+    func capture(windowId: UInt32, maxHeight: Int) -> CGImage? {
+        let (world, clock) = lock.withLock { (self.world, clockFormatter.string(from: start.addingTimeInterval(Double(elapsedMs) / 1000))) }
+        guard let window = world.stacked.first(where: { $0.numericId == windowId }) else { return nil }
+        let started = DispatchTime.now().uptimeNanoseconds
+        defer {
+            let spent = DispatchTime.now().uptimeNanoseconds - started
+            lock.withLock { renderNanos += spent }
+        }
+        var alone = world
+        for other in world.stacked where other.numericId != windowId { alone.apply(.init(at: "", type: "hide", window: other.spec.id)) }
+        let display = world.display(window.spec.display), frame = world.frame(window)
+        let scale = min(2.0, Double(maxHeight) / frame.height)
+        return SceneRenderer.render(alone, display: display, scale: scale, clock: clock)
+            .cropping(to: CGRect(x: (frame.minX - (display.x ?? 0)) * scale, y: frame.minY * scale, width: frame.width * scale, height: frame.height * scale))
+    }
+
     // WindowAccessibilityReading
-    func capture(of window: WindowInfo) async -> AXCapture {
+    func capture(of window: WindowInfo) async -> AXCapture { accessibility(windowId: window.windowId) }
+
+    func accessibility(windowId: UInt32) -> AXCapture {
         lock.withLock {
-            guard let w = world.windows.first(where: { $0.numericId == window.windowId }), w.visible else { return .unavailable(.windowNotFound) }
+            guard let w = world.windows.first(where: { $0.numericId == windowId }), w.visible else { return .unavailable(.windowNotFound) }
             axReads[w.spec.id, default: 0] += 1
             return .snapshot(Self.accessibility(of: w, in: world, focused: world.focused?.spec.id == w.spec.id))
         }
@@ -274,7 +295,9 @@ public struct SurfaceRecord: Sendable {
     public var ocrLines: [String]
     public var axState: String
     public var axNodes: [(role: String, text: String, focused: Bool)]
+}
 
+extension SurfaceRecord {
     init(_ s: CapturedSurface) {
         observationId = s.id.uuidString
         windowId = s.windowId
@@ -359,6 +382,8 @@ public struct PerceptionTrace: Sendable {
     public var deferredCompleted = 0
     public var deferredFailed = 0
     public var mode: String
+    /// 影响这次结果可信程度、要写进报告的情况。
+    public var notes: [String] = []
 }
 
 /// 一段场景的入库过程：可以分段推进（多天的场景一天一天喂，中间穿插记忆生成，运行看不到"未来"的数据）。
@@ -367,16 +392,13 @@ protocol ScenarioFeed: Sendable {
     func advance(to time: Date) async throws
     /// 到目前为止采到内容的批次的时刻。
     func captureTimes() async -> [Date]
-    func finish() async -> PerceptionTrace
+    func finish() async throws -> PerceptionTrace
 }
 
 /// 按场景驱动正式的采集与入库。
-final class PerceptionSession: ScenarioFeed, @unchecked Sendable {
-    /// 轮询周期（与 `CaptureTriggerConfiguration.default.pollInterval` 相同）。
-    static let pollMs = 200
-
-    private let scenario: Scenario
+final class PerceptionSession: ScenarioFeed, ScenarioDriven, @unchecked Sendable {
     private let range: (start: Date, end: Date)
+    private let driver: ScenarioDriver
     private let world: ScenarioWorld
     private let spoolRoot: URL
     private let spool: RawSpool
@@ -387,18 +409,14 @@ final class PerceptionSession: ScenarioFeed, @unchecked Sendable {
     private let triggers: CaptureTriggerLoop
     private let ticks = TickLog()
     private let recognizer = TimedRecognizer(VisionTextRecognizer())
-    private let interval: TimeInterval
-    private var pending: [(ms: Int, event: Scenario.Event)]
-    private var ms = 0
-    private var paused = false
-    private var lastPausedTick: Int?
-    private var focusedKey: String?
 
     /// `sut` 是建在隔离目录里的被测系统；`storesImages` 要与建库时的设置一致（采集器据此决定带不带画面）。
     init(_ scenario: Scenario, sut: any SystemUnderTest, work: URL, storesImages: Bool = true) throws {
-        self.scenario = scenario
         range = ScenarioTimeline.range(scenario)
-        let world = ScenarioWorld(scenario: scenario, start: range.start)
+        var configuration = ScreenCaptureConfiguration.default
+        if let interval = scenario.captureInterval { configuration.interval = interval }
+        driver = ScenarioDriver(scenario, interval: configuration.interval)
+        let world = driver.world
         self.world = world
         spoolRoot = work.appendingPathComponent("raw", isDirectory: true)
         let spool = try RawSpool(root: spoolRoot, limits: .default, clock: world, timeZone: scenario.tz)
@@ -406,9 +424,6 @@ final class PerceptionSession: ScenarioFeed, @unchecked Sendable {
         self.sut = sut
         frames = FrameStore(root: spoolRoot, clock: world, timeZone: scenario.tz) { bytes in try? await spool.noteExternalBytes(bytes) }
 
-        var configuration = ScreenCaptureConfiguration.default
-        if let interval = scenario.captureInterval { configuration.interval = interval }
-        interval = configuration.interval
         // 排除名单：产品的默认名单，加上场景追加的。
         let exclusions = ExclusionListPolicy(excludedBundleIds: ExclusionListPolicy.defaultExcludedBundleIds.union(scenario.excludedBundleIds ?? []))
         // 采集器之后的那条入库路径：脱敏、L4 检测、去重、写入，图像另行排队。
@@ -440,65 +455,31 @@ final class PerceptionSession: ScenarioFeed, @unchecked Sendable {
                                       milliseconds: Double(DispatchTime.now().uptimeNanoseconds - started) / 1_000_000))
             }
         )
-
-        // 展开事件：持续输入（`until`）变成每 150 ms 一次。
-        let start = range.start
-        func offset(_ date: Date) -> Int { Int((date.timeIntervalSince(start) * 1000).rounded()) }
-        var pending: [(ms: Int, event: Scenario.Event)] = []
-        for (time, event) in ScenarioTimeline.ordered(scenario) {
-            if ["key", "click", "scroll"].contains(event.type) {
-                let from = offset(time), to = event.until.map { offset(scenario.time($0, day: event.day)) } ?? from
-                for at in stride(from: from, through: to, by: 150) { world.addInput(event.type, atMs: at) }
-            } else {
-                pending.append((offset(time), event))
-            }
-        }
-        self.pending = pending
     }
 
     func advance(to time: Date) async throws {
-        let endMs = Int((min(time, range.end.addingTimeInterval(0.001)).timeIntervalSince(range.start) * 1000).rounded())
-        while ms < endMs {
-            world.advance(toMs: ms)
-            while let next = pending.first, next.ms <= ms {
-                pending.removeFirst()
-                world.apply(next.event, atMs: ms)
-            }
-            let state = world.state
-            if state.locked {
-                // 锁屏期间没有采集请求（触发循环处于 suspended）：直接跳到下一个事件，不必逐拍空转。
-                _ = await triggers.step()
-                ms = max(ms + Self.pollMs, min(endMs, pending.first?.ms ?? endMs))
-                continue
-            }
-            if state.paused != paused {
-                paused = state.paused
-                await capturer.setUserPaused(paused)
-                await triggers.setUserPaused(paused)
-            }
-            // 焦点变化通知触发循环（产品里由 `AppActivationObserver` 与窗口清单给出）。
-            let focus = state.focused
-            let key = focus.map { "\($0.pid)|\($0.numericId)" }
-            if key != focusedKey, let focus {
-                let previousPid = focusedKey.flatMap { Int32($0.split(separator: "|")[0]) }
-                if previousPid != focus.pid { await triggers.appActivated(pid: focus.pid) }
-                await triggers.focusedWindowChanged(windowId: focus.numericId, pid: focus.pid)
-            }
-            focusedKey = key
-            if paused {
-                // 暂停期间产品按采集间隔写"已暂停"的占位（`PerceptionCoordinator.startPausedPlaceholders`）。
-                if lastPausedTick.map({ ms - $0 >= Int(interval * 1000) }) ?? true {
-                    lastPausedTick = ms
-                    let outcome = await capturer.performTick()
-                    await ticks.add(.init(time: world.now(), trigger: "timer", outcome: Self.describe(outcome), milliseconds: 0))
-                }
-            } else if await triggers.step() != nil {
-                while await triggers.isCaptureInFlight { await Task.yield() }
-            }
-            ms += Self.pollMs
-        }
+        try await driver.advance(to: time, self)
         await capturer.flushBatches()
         await sut.waitIngestIdle()
+    }
+
+    func setUserPaused(_ paused: Bool) async {
+        await capturer.setUserPaused(paused)
+        await triggers.setUserPaused(paused)
+    }
+
+    func appActivated(pid: Int32) async { await triggers.appActivated(pid: pid) }
+
+    func focusedWindowChanged(windowId: UInt32, pid: Int32) async { await triggers.focusedWindowChanged(windowId: windowId, pid: pid) }
+
+    func step() async {
+        guard await triggers.step() != nil else { return }
+        while await triggers.isCaptureInFlight { await Task.yield() }
+    }
+
+    func capturePausedPlaceholder() async {
+        let outcome = await capturer.performTick()
+        await ticks.add(.init(time: world.now(), trigger: "timer", outcome: Self.describe(outcome), milliseconds: 0))
     }
 
     func captureTimes() async -> [Date] { await sink.records.filter { $0.skipReason == nil && !$0.surfaces.isEmpty }.map(\.time) }

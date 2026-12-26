@@ -15,11 +15,13 @@
 //!
 //! 用法（同一个窗口须按批次顺序串行）：`plan` 得到做法；是"重做"的，做完用 `record` 交回结果，没做成就不交，下一批仍会要求重做；
 //! 每一批结束时用 `prune` 清掉已经不在屏幕上的窗口。时间是单调钟的纳秒。
+//!
+//! 文字识别用 [`WindowResults`]，控件树用 [`AxChanges`]。
 
 use std::collections::{HashMap, HashSet};
 use std::time::Duration;
 
-use crate::capture::{AxCapture, OcrResult};
+use crate::capture::AxCapture;
 use crate::geometry::Rect;
 use crate::perception::fingerprint::ScreenFingerprint;
 
@@ -116,42 +118,49 @@ impl<S: Default> WindowTable<S> {
     }
 }
 
-// MARK: 文字识别
+// MARK: 只看画面的沿用
 
 #[derive(Clone, Debug, PartialEq)]
-pub enum OcrPlan {
+pub enum ResultPlan<V> {
     Redo(RedoReason),
-    Reuse(OcrResult),
+    Reuse(V),
 }
 
-/// 文字识别的沿用。
-pub struct OcrChanges {
+/// 每个窗口上一次由画面得出的结果：画面没变、也没有沿用太久，就不重做。
+pub struct WindowResults<V> {
     limits: ChangeLimits,
-    windows: WindowTable<Option<Extraction<OcrResult>>>,
+    windows: WindowTable<Option<Extraction<V>>>,
 }
 
-impl OcrChanges {
+impl<V: Clone> WindowResults<V> {
     pub fn new(limits: ChangeLimits) -> Self {
         Self { limits, windows: WindowTable::new(limits.max_tracked_windows) }
     }
 
-    pub fn plan(&mut self, window_id: u32, fingerprint: &ScreenFingerprint, now: u64) -> OcrPlan {
+    pub fn plan(&mut self, window_id: u32, fingerprint: &ScreenFingerprint, now: u64) -> ResultPlan<V> {
         let Some(previous) = self.windows.seen(window_id, now) else {
-            return OcrPlan::Redo(RedoReason::NoPrevious);
+            return ResultPlan::Redo(RedoReason::NoPrevious);
         };
         if !previous.fingerprint.is_same_screen(fingerprint) {
-            OcrPlan::Redo(RedoReason::ImageChanged)
+            ResultPlan::Redo(RedoReason::ImageChanged)
         } else if previous.refresh_due(now, &self.limits) {
-            OcrPlan::Redo(RedoReason::ForcedRefresh)
+            ResultPlan::Redo(RedoReason::ForcedRefresh)
         } else {
-            OcrPlan::Reuse(previous.reuse())
+            ResultPlan::Reuse(previous.reuse())
         }
     }
 
-    /// `fingerprint` 是识别所用的那张画面的指纹。
-    pub fn record(&mut self, window_id: u32, result: OcrResult, fingerprint: ScreenFingerprint, now: u64) {
+    /// `fingerprint` 是得出这个结果的那张画面的指纹。
+    pub fn record(&mut self, window_id: u32, value: V, fingerprint: ScreenFingerprint, now: u64) {
         if let Some(state) = self.windows.get_mut(window_id) {
-            *state = Some(Extraction::new(result, fingerprint, now));
+            *state = Some(Extraction::new(value, fingerprint, now));
+        }
+    }
+
+    /// 丢掉这个窗口的结果：下一次重做。
+    pub fn forget(&mut self, window_id: u32) {
+        if let Some(state) = self.windows.get_mut(window_id) {
+            *state = None;
         }
     }
 
@@ -283,10 +292,12 @@ impl AxChanges {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::capture::{AxNode, AxSnapshot, AxUnavailable, OcrLine};
+    use crate::capture::{AxNode, AxSnapshot, AxUnavailable, OcrLine, OcrResult};
 
     use AxReadBudget::{Allowed, Exhausted, PriorityOnly};
     use RedoReason::{Event, ForcedRefresh, ImageChanged, NoPrevious, StateChanged};
+
+    type OcrPlan = ResultPlan<OcrResult>;
 
     const FRAME: Rect = Rect::new(0.0, 0.0, 400.0, 300.0);
     const SECOND: u64 = 1_000_000_000;
@@ -340,13 +351,13 @@ mod tests {
 
     /// 文字与控件树一起规划，便于按表逐行核对。
     struct Detector {
-        ocr: OcrChanges,
+        ocr: WindowResults<OcrResult>,
         ax: AxChanges,
     }
 
     impl Detector {
         fn new(limits: ChangeLimits) -> Self {
-            Self { ocr: OcrChanges::new(limits), ax: AxChanges::new(limits) }
+            Self { ocr: WindowResults::new(limits), ax: AxChanges::new(limits) }
         }
 
         fn plan(&mut self, seen: &Seen, budget: AxReadBudget, now: u64) -> (OcrPlan, AxPlan) {
@@ -371,7 +382,7 @@ mod tests {
     fn primed_with(seen: &Seen, limits: ChangeLimits) -> Detector {
         let mut detector = Detector::new(limits);
         let plan = detector.plan(seen, Allowed, 0);
-        assert_eq!(plan, (OcrPlan::Redo(NoPrevious), AxPlan::Redo(NoPrevious)));
+        assert_eq!(plan, (ResultPlan::Redo(NoPrevious), AxPlan::Redo(NoPrevious)));
         detector.record("first", image_a(), 0);
         detector
     }
@@ -381,7 +392,7 @@ mod tests {
     }
 
     fn reused(text: &str) -> (OcrPlan, AxPlan) {
-        (OcrPlan::Reuse(ocr(text)), AxPlan::Reuse(ax(text)))
+        (ResultPlan::Reuse(ocr(text)), AxPlan::Reuse(ax(text)))
     }
 
     #[test]
@@ -389,9 +400,9 @@ mod tests {
         let mut detector = Detector::new(ChangeLimits::default());
         let focused = Seen { focused: true, ..Seen::default() };
         let first = detector.plan(&focused, PriorityOnly, 0);
-        assert_eq!(first, (OcrPlan::Redo(NoPrevious), AxPlan::Redo(NoPrevious)));
+        assert_eq!(first, (ResultPlan::Redo(NoPrevious), AxPlan::Redo(NoPrevious)));
         let background = detector.plan(&Seen { id: 2, ..Seen::default() }, PriorityOnly, 0);
-        assert_eq!(background, (OcrPlan::Redo(NoPrevious), AxPlan::SkippedForBudget));
+        assert_eq!(background, (ResultPlan::Redo(NoPrevious), AxPlan::SkippedForBudget));
         assert_eq!(detector.plan(&Seen { id: 3, ..Seen::default() }, Allowed, 0).1, AxPlan::Redo(NoPrevious));
         let exhausted = Seen { id: 4, focused: true, ..Seen::default() };
         assert_eq!(detector.plan(&exhausted, Exhausted, 0).1, AxPlan::SkippedForBudget);
@@ -413,7 +424,7 @@ mod tests {
             (Seen { focused: true, ..changed.clone() }, redo(ImageChanged), redo(ImageChanged), skipped()),
         ] {
             for (budget, expected) in [(Allowed, allowed), (PriorityOnly, priority_only), (Exhausted, exhausted)] {
-                assert_eq!(primed().plan(&seen, budget, 1), (OcrPlan::Redo(ImageChanged), expected), "{budget:?}");
+                assert_eq!(primed().plan(&seen, budget, 1), (ResultPlan::Redo(ImageChanged), expected), "{budget:?}");
             }
         }
         // 画面没变：文字一律沿用；有事件或状态变化时控件树重做。
@@ -429,7 +440,7 @@ mod tests {
                     Some(reason) if budget != Exhausted => redo(reason),
                     _ => reuse(),
                 };
-                assert_eq!(primed().plan(&seen, budget, 1), (OcrPlan::Reuse(ocr("first")), expected), "{budget:?}");
+                assert_eq!(primed().plan(&seen, budget, 1), (ResultPlan::Reuse(ocr("first")), expected), "{budget:?}");
             }
         }
     }
@@ -445,7 +456,7 @@ mod tests {
         detector.ocr.reset();
         detector.ax.reset();
         assert_eq!(earlier, reused("first"));
-        assert_eq!(detector.plan(&changed, Allowed, 4), (OcrPlan::Redo(NoPrevious), AxPlan::Redo(NoPrevious)));
+        assert_eq!(detector.plan(&changed, Allowed, 4), (ResultPlan::Redo(NoPrevious), AxPlan::Redo(NoPrevious)));
     }
 
     #[test]
@@ -464,13 +475,13 @@ mod tests {
         let mut detector = Detector::new(ChangeLimits::default());
         for now in 0..2 {
             let plan = detector.plan(&Seen::default(), Allowed, now);
-            assert_eq!(plan, (OcrPlan::Redo(NoPrevious), AxPlan::Redo(NoPrevious)));
+            assert_eq!(plan, (ResultPlan::Redo(NoPrevious), AxPlan::Redo(NoPrevious)));
         }
         // 画面变了但识别没做成：参照仍是旧画面，不会把旧文字当成新画面的。
         let mut failed = primed();
         let changed = Seen { image: image_b(), ..Seen::default() };
         for now in 1..3 {
-            assert_eq!(failed.plan(&changed, Allowed, now).0, OcrPlan::Redo(ImageChanged));
+            assert_eq!(failed.plan(&changed, Allowed, now).0, ResultPlan::Redo(ImageChanged));
         }
     }
 
@@ -493,7 +504,7 @@ mod tests {
         detector.ocr.record(1, ocr("second"), image_b(), 1);
         // 画面与上一批相同：文字沿用新的；手里的仍是旧画面的树，不能沿用。
         let still = detector.plan(&changed, PriorityOnly, 2);
-        assert_eq!(still, (OcrPlan::Reuse(ocr("second")), AxPlan::SkippedForBudget));
+        assert_eq!(still, (ResultPlan::Reuse(ocr("second")), AxPlan::SkippedForBudget));
         assert_eq!(detector.plan(&changed, Allowed, 3).1, AxPlan::Redo(ImageChanged));
     }
 
@@ -503,7 +514,10 @@ mod tests {
         // 每一批只比上一批多翻一位：相邻两批永远相同，但离最初的画面越来越远。
         let redone_at = (1..=12u32).find(|step| {
             let image = ScreenFingerprint::layout_only((1 << step) - 1);
-            matches!(detector.plan(&Seen { image, ..Seen::default() }, Allowed, u64::from(*step)).0, OcrPlan::Redo(_))
+            matches!(
+                detector.plan(&Seen { image, ..Seen::default() }, Allowed, u64::from(*step)).0,
+                ResultPlan::Redo(_)
+            )
         });
         assert_eq!(redone_at, Some(ScreenFingerprint::SAME_LAYOUT_DISTANCE + 1));
     }
@@ -522,7 +536,7 @@ mod tests {
         // 后台窗口的控件树仍要看预算。
         assert_eq!(detector.plan(&Seen::default(), PriorityOnly, 4).1, AxPlan::Reuse(ax("first")));
         let forced = detector.plan(&Seen::default(), Allowed, 5);
-        assert_eq!(forced, (OcrPlan::Redo(ForcedRefresh), AxPlan::Redo(ForcedRefresh)));
+        assert_eq!(forced, (ResultPlan::Redo(ForcedRefresh), AxPlan::Redo(ForcedRefresh)));
         detector.record("refreshed", image_a(), 5);
         assert_eq!(detector.plan(&Seen::default(), Allowed, 6), reused("refreshed"));
     }
@@ -532,10 +546,10 @@ mod tests {
         let limits = ChangeLimits { max_consecutive_reuses: 2, ..ChangeLimits::default() };
         let mut detector = primed_with(&Seen::default(), limits);
         for batch in 1..=10 {
-            assert_eq!(detector.plan(&Seen::default(), Allowed, batch * SECOND).0, OcrPlan::Reuse(ocr("first")));
+            assert_eq!(detector.plan(&Seen::default(), Allowed, batch * SECOND).0, ResultPlan::Reuse(ocr("first")));
         }
-        assert_eq!(detector.plan(&Seen::default(), Allowed, 30 * SECOND).0, OcrPlan::Redo(ForcedRefresh));
-        for (now, expected) in [(299, OcrPlan::Reuse(ocr("first"))), (300, OcrPlan::Redo(ForcedRefresh))] {
+        assert_eq!(detector.plan(&Seen::default(), Allowed, 30 * SECOND).0, ResultPlan::Redo(ForcedRefresh));
+        for (now, expected) in [(299, ResultPlan::Reuse(ocr("first"))), (300, ResultPlan::Redo(ForcedRefresh))] {
             let mut sparse = primed_with(&Seen::default(), limits);
             assert_eq!(sparse.plan(&Seen::default(), Allowed, now * SECOND).0, expected);
         }
@@ -550,21 +564,21 @@ mod tests {
         detector.record("late", image_a(), 1);
         assert!(detector.ocr.windows.entries.is_empty() && detector.ax.windows.entries.is_empty());
         let back = detector.plan(&Seen::default(), Allowed, 2);
-        assert_eq!(back, (OcrPlan::Redo(NoPrevious), AxPlan::Redo(NoPrevious)));
+        assert_eq!(back, (ResultPlan::Redo(NoPrevious), AxPlan::Redo(NoPrevious)));
     }
 
     #[test]
     fn the_window_seen_longest_ago_is_evicted() {
-        let mut changes = OcrChanges::new(ChangeLimits { max_tracked_windows: 3, ..ChangeLimits::default() });
+        let mut changes = WindowResults::new(ChangeLimits { max_tracked_windows: 3, ..ChangeLimits::default() });
         for id in 1..=3 {
             changes.plan(id, &image_a(), u64::from(id));
             changes.record(id, ocr("text"), image_a(), u64::from(id));
         }
         // 窗口 1 又出现了一次，最久没出现的变成窗口 2。
-        assert_eq!(changes.plan(1, &image_a(), 10), OcrPlan::Reuse(ocr("text")));
+        assert_eq!(changes.plan(1, &image_a(), 10), ResultPlan::Reuse(ocr("text")));
         changes.plan(4, &image_a(), 11);
         assert_eq!(changes.windows.entries.len(), 3);
-        assert_eq!(changes.plan(1, &image_a(), 12), OcrPlan::Reuse(ocr("text")));
-        assert_eq!(changes.plan(2, &image_a(), 13), OcrPlan::Redo(NoPrevious));
+        assert_eq!(changes.plan(1, &image_a(), 12), ResultPlan::Reuse(ocr("text")));
+        assert_eq!(changes.plan(2, &image_a(), 13), ResultPlan::Redo(NoPrevious));
     }
 }

@@ -1,6 +1,6 @@
 //! Hub 在哪里、怎样连上它（docs/host-client-architecture.md §6.2、§6.3）。
 //!
-//! 同机走 Unix socket：明文，身份由文件权限、对端用户与令牌保证。其他情况走 TCP 上的 TLS 1.3，按证书指纹固定：
+//! 同机走 Unix socket（Windows 上是命名管道）：明文，身份由访问权限、对端用户与令牌保证。其他情况走 TCP 上的 TLS 1.3，按证书指纹固定：
 //! Hub 的证书是自签的，不做链校验，也不看名称与系统的信任设置，系统信任的证书指纹不符照样拒绝。
 //! 没有"第一次连接时信任"：指纹来自带外通道，或在配对时看到、并由验证码的双向证明确认过（[`super::pairing`]）。
 
@@ -24,6 +24,8 @@ use tokio_rustls::TlsConnector;
 use tower::ServiceExt;
 
 use super::errors::{HubTransportError, io_kind};
+use crate::instance::LocalEndpoint;
+use crate::platform::Platform;
 
 /// 地址没有写端口时用它。
 pub const DEFAULT_PORT: u16 = 47_800;
@@ -166,13 +168,53 @@ impl RemoteHubAddress {
 
 /// Hub 在哪里。
 #[derive(Clone, Debug, PartialEq, Eq)]
-#[non_exhaustive]
 pub enum HubEndpoint {
     /// 同机的 Hub。
     #[cfg(unix)]
     UnixSocket(std::path::PathBuf),
-    /// 经 TCP 与 TLS：其他设备上的 Hub；在没有 Unix socket 的平台上，同机的 Hub 也走回环地址上的这一条。
+    /// 同机的 Hub。
+    #[cfg(windows)]
+    Pipe(HubPipe),
+    /// 其他设备上的 Hub，经 TCP 与 TLS。
     Remote(RemoteHubAddress),
+}
+
+impl HubEndpoint {
+    /// 同机的 Hub。
+    #[cfg_attr(unix, expect(unused_variables, reason = "Unix socket 不需要平台适配"))]
+    pub fn local(endpoint: &LocalEndpoint, platform: &Platform) -> Self {
+        let address = endpoint.as_os_str();
+        #[cfg(unix)]
+        let endpoint = Self::UnixSocket(address.into());
+        #[cfg(windows)]
+        let endpoint = Self::Pipe(HubPipe { name: address.to_string_lossy().into(), pipes: platform.pipes.clone() });
+        endpoint
+    }
+}
+
+/// 同机的 Hub 的命名管道。
+#[cfg(windows)]
+#[derive(Clone)]
+pub struct HubPipe {
+    pub name: String,
+    pub pipes: Arc<dyn crate::platform::PipeConnector>,
+}
+
+#[cfg(windows)]
+impl PartialEq for HubPipe {
+    fn eq(&self, other: &Self) -> bool {
+        self.name == other.name
+    }
+}
+
+#[cfg(windows)]
+impl Eq for HubPipe {}
+
+#[cfg(windows)]
+impl fmt::Debug for HubPipe {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.name)
+    }
 }
 
 /// 到 Hub 的字节流。
@@ -191,6 +233,8 @@ impl Dialer {
             HubEndpoint::Remote(remote) => Some(tls_config(Trust::Pinned(remote.fingerprint))),
             #[cfg(unix)]
             HubEndpoint::UnixSocket(_) => None,
+            #[cfg(windows)]
+            HubEndpoint::Pipe(_) => None,
         };
         Self { endpoint, tls }
     }
@@ -205,6 +249,12 @@ impl Dialer {
             (HubEndpoint::UnixSocket(path), _) => {
                 let stream = tokio::net::UnixStream::connect(path).await;
                 Ok(Box::new(stream.map_err(|error| HubTransportError::Unreachable(error.kind()))?))
+            }
+            #[cfg(windows)]
+            (HubEndpoint::Pipe(HubPipe { name, pipes }), _) => {
+                let connected = tokio::time::timeout(CONNECT_TIMEOUT, pipes.connect(name)).await;
+                let connected = connected.map_err(|_| HubTransportError::TimedOut)?;
+                Ok(Box::new(connected.map_err(|error| HubTransportError::Unreachable(error.kind()))?))
             }
             (HubEndpoint::Remote(remote), Some(tls)) => Ok(Box::new(open_tls(&remote.address, tls.clone()).await?)),
             (HubEndpoint::Remote(_), None) => unreachable!("a remote endpoint always has a TLS configuration"),

@@ -6,9 +6,10 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use amai_contract::hub::record_result::Disposition;
-use amai_contract::hub::{RecordResult, SubmitResponse, Tombstone, stream_record::Body};
+use amai_contract::hub::{RecordResult, SubmitResponse, stream_record::Body};
 use connectrpc::ErrorCode;
 use tokio::time::Instant;
+use tokio_util::sync::CancellationToken;
 
 use super::super::records::RecordKind;
 use super::super::store::{Limits, Outbox, Settlement, Verdict};
@@ -16,31 +17,14 @@ use super::super::uploader::{Round, Uploader};
 use super::super::{EraseError, OutboxError, PurgeDevice, PurgeFailed, TimeRange, UploadOptions};
 use super::hub::{Call, FakeHub, accept, all, call_error, result, unavailable};
 use super::*;
-use crate::clock::Clock;
-use crate::wire;
 
 const MINUTE: Duration = Duration::from_secs(60);
-
-/// 跟着 tokio 的时间走：测试里暂停时，记录的重试时刻与上传器的等待用的是同一个时间。
-struct TokioClock {
-    start: Timestamp,
-    origin: Instant,
-}
-
-impl Clock for TokioClock {
-    fn now(&self) -> Timestamp {
-        self.start + self.origin.elapsed()
-    }
-
-    fn monotonic_nanos(&self) -> u64 {
-        u64::try_from(self.origin.elapsed().as_nanos()).unwrap()
-    }
-}
 
 struct Fixture {
     outbox: Arc<Outbox>,
     hub: Arc<FakeHub>,
     uploader: Arc<Uploader>,
+    stop: CancellationToken,
     /// 墓碑让这台设备清掉的时间段。
     purged: Arc<Mutex<Vec<TimeRange>>>,
     is_purge_failing: Arc<AtomicBool>,
@@ -49,8 +33,8 @@ struct Fixture {
 
 fn fixture() -> Fixture {
     let directory = tempfile::tempdir().unwrap();
-    let clock = Arc::new(TokioClock { start: at(3600), origin: Instant::now() });
-    let outbox = Arc::new(Outbox::open(directory.path(), "macos", Limits::default(), clock).unwrap());
+    let outbox = Outbox::open(directory.path(), "macos", Limits::default(), Arc::new(TokioClock::new())).unwrap();
+    let outbox = Arc::new(outbox);
     let hub = Arc::new(FakeHub::default());
     let (purged, is_purge_failing) = (Arc::<Mutex<Vec<_>>>::default(), Arc::<AtomicBool>::default());
     let purge: PurgeDevice = {
@@ -63,8 +47,9 @@ fn fixture() -> Fixture {
             Box::pin(std::future::ready(result))
         })
     };
-    let uploader = Arc::new(Uploader::new(outbox.clone(), hub.clone(), purge, UploadOptions::default()));
-    Fixture { outbox, hub, uploader, purged, is_purge_failing, _directory: directory }
+    let stop = CancellationToken::new();
+    let uploader = Uploader::new(outbox.clone(), hub.clone(), purge, UploadOptions::default(), stop.clone());
+    Fixture { outbox, hub, uploader: Arc::new(uploader), stop, purged, is_purge_failing, _directory: directory }
 }
 
 impl Fixture {
@@ -75,7 +60,7 @@ impl Fixture {
     }
 
     fn pending(&self) -> u64 {
-        self.outbox.counts().unwrap().pending()
+        self.outbox.status().unwrap().pending()
     }
 
     /// 一轮接一轮，到没有可以马上发的为止。
@@ -99,24 +84,6 @@ impl Fixture {
             });
         }
     }
-}
-
-fn ids(range: std::ops::RangeInclusive<u32>) -> Vec<String> {
-    range.map(|n| wire::id_text(uid(n))).collect()
-}
-
-fn sha256(seed: u8) -> String {
-    let SealedImage::Encoded(image) = image(seed) else { unreachable!() };
-    image.sha256().to_owned()
-}
-
-fn range(start: i64, end: i64) -> TimeRange {
-    TimeRange::new(at(start), at(end))
-}
-
-fn tombstone(seq: i64, range: TimeRange) -> Tombstone {
-    let time = |time| Some(wire::timestamp(time)).into();
-    Tombstone { seq, start_time: time(range.start()), end_time: time(range.end()), ..Default::default() }
 }
 
 fn submits(calls: &[Call]) -> usize {
@@ -254,7 +221,7 @@ async fn images_are_asked_for_first_and_each_is_sent_once() {
         [Call::HasImage(sha256(1)), Call::HasImage(sha256(2)), Call::Upload(sha256(2)), Call::HasImage(sha256(2)),]
     );
     assert_eq!(calls[4..], [Call::Submit(vec![1, 2, 3])]);
-    assert_eq!(fixture.outbox.counts().unwrap().images, 0);
+    assert_eq!(fixture.outbox.status().unwrap().images, 0);
     assert_eq!(fixture.uploader.statistics().images_uploaded, 1);
 }
 
@@ -369,8 +336,8 @@ async fn a_rejected_record_does_not_hold_up_the_others() {
         Ok(response)
     });
     fixture.drain().await;
-    let counts = fixture.outbox.counts().unwrap();
-    assert_eq!((counts.pending(), counts.dead_letters), (0, 1));
+    let status = fixture.outbox.status().unwrap();
+    assert_eq!((status.pending(), status.dead_letters), (0, 1));
     let statistics = fixture.uploader.statistics();
     assert_eq!((statistics.rejected, statistics.dropped_by_tombstone, statistics.stored), (1, 1, 1));
 }
@@ -402,7 +369,7 @@ async fn a_revoked_device_rarely_asks_and_only_a_retry_wakes_it() {
 
     tokio::time::sleep(5 * MINUTE).await;
     assert_eq!(fixture.pending(), 0);
-    fixture.uploader.stop();
+    fixture.stop.cancel();
     running.await.unwrap();
 }
 
@@ -493,7 +460,7 @@ async fn an_idle_uploader_asks_for_tombstones_and_starts_at_once_for_new_records
     tokio::time::sleep(MINUTE).await;
     assert_eq!(fixture.hub.take_calls(), vec![Call::Submit(Vec::new()); 2]);
     assert_eq!(fixture.hub.state().requests.last().unwrap().acknowledged_tombstone_seq, 3);
-    fixture.uploader.stop();
+    fixture.stop.cancel();
     running.await.unwrap();
 }
 
@@ -507,7 +474,7 @@ async fn stopping_abandons_the_request_and_keeps_what_was_not_concluded() {
         async move { uploader.run().await }
     });
     reached.await.unwrap();
-    fixture.uploader.stop();
+    fixture.stop.cancel();
     tokio::time::timeout(Duration::from_secs(1), running).await.expect("the uploader stops at once").unwrap();
     assert_eq!(fixture.pending(), 2);
     assert_eq!(fixture.uploader.statistics().failures, 0);

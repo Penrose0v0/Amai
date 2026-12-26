@@ -88,6 +88,7 @@ pub(super) struct Uploader {
     round: tokio::sync::Mutex<RoundState>,
     new_records: Notify,
     retry: Notify,
+    /// 停止：进行中的请求立即放弃。没有收到结论的记录留在发件箱里，下次重发时 Hub 会判重。
     stop: CancellationToken,
     statistics: Mutex<UploadStatistics>,
 }
@@ -164,6 +165,7 @@ impl Uploader {
         transport: Arc<dyn IngestTransport>,
         purge_copies: PurgeDevice,
         options: UploadOptions,
+        stop: CancellationToken,
     ) -> Self {
         Self {
             outbox,
@@ -173,12 +175,12 @@ impl Uploader {
             round: tokio::sync::Mutex::default(),
             new_records: Notify::new(),
             retry: Notify::new(),
-            stop: CancellationToken::new(),
+            stop,
             statistics: Mutex::default(),
         }
     }
 
-    /// 一直上传，到 [`Uploader::stop`] 为止。
+    /// 一直上传，到停止为止。
     pub async fn run(&self) {
         loop {
             let (wait, is_wakeable) = match self.run_once().await {
@@ -194,11 +196,6 @@ impl Uploader {
                 () = tokio::time::sleep(wait) => {}
             }
         }
-    }
-
-    /// 停止。进行中的请求立即放弃：没有收到结论的记录留在发件箱里，下次重发时 Hub 会判重。
-    pub fn stop(&self) {
-        self.stop.cancel();
     }
 
     /// 有新记录：闲着时马上开始一轮。
@@ -219,7 +216,7 @@ impl Uploader {
         self.statistics.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// 与上传互斥地删除一个时间段：先清发件箱，再由 `on_hub` 在 Hub 上删除。`on_hub` 失败时删除留着，由之后的每一轮补做。
+    /// 与上传互斥地删除一个时间段：先清发件箱，再由 `on_hub` 在 Hub 上删除。在 Hub 上没有删成时删除留着，由之后的每一轮补做。
     pub async fn erase<T, E>(
         &self,
         range: TimeRange,
@@ -227,13 +224,20 @@ impl Uploader {
     ) -> Result<T, EraseError<E>> {
         let _round = self.round.lock().await;
         let id = self.on_outbox(move |outbox| outbox.erase(range)).await?;
-        let erased = on_hub.await.map_err(EraseError::Hub)?;
+        // 这一次结束之后马上开始一轮：告诉 Hub 空出来的序号，或者补做这次删除。
+        self.notify();
+        let erased = tokio::select! {
+            biased;
+            () = self.stop.cancelled() => return Err(EraseError::Stopped),
+            result = on_hub => result.map_err(EraseError::Hub)?,
+        };
         self.count().hub_erases += 1;
-        if let Err(error) = self.on_outbox(move |outbox| outbox.mark_hub_erased(id)).await {
+        if let Some(id) = id
+            && let Err(error) = self.on_outbox(move |outbox| outbox.mark_hub_erased(id)).await
+        {
             // 已经删成了，之后再补做一次也无妨。
             tracing::error!(%error, "a finished deletion could not be marked as done");
         }
-        self.notify();
         Ok(erased)
     }
 
@@ -273,8 +277,11 @@ impl Uploader {
         }
 
         let UploadOptions { max_records, max_bytes, .. } = self.options;
-        let (records, acknowledged) =
-            self.on_outbox(move |outbox| Ok((outbox.due(max_records, max_bytes)?, outbox.tombstone_ack()?))).await?;
+        let (stream_id, acknowledged, records) = self
+            .on_outbox(move |outbox| {
+                Ok((outbox.stream_id(), outbox.tombstone_ack()?, outbox.due(max_records, max_bytes)?))
+            })
+            .await?;
         let is_poll_due = state.next_poll.is_none_or(|at| at <= Instant::now());
         if records.is_empty() && !is_poll_due && state.acknowledged == Some(acknowledged) {
             return self.rest(state).await;
@@ -292,7 +299,7 @@ impl Uploader {
 
         let mut sent = HashMap::with_capacity(ready.len());
         let mut request = SubmitRequest {
-            stream_id: self.outbox.stream_id(),
+            stream_id: stream_id.clone(),
             acknowledged_tombstone_seq: acknowledged,
             records: Vec::with_capacity(ready.len()),
             ..Default::default()
@@ -304,7 +311,7 @@ impl Uploader {
         is_unfinished |= !sent.is_empty();
         let response = self.call(self.transport.submit(request)).await;
         if let Err(Failure::Hub(error)) = &response
-            && self.restart_foreign_stream(state, error).await?
+            && self.restart_foreign_stream(state, &stream_id, error).await?
         {
             return Ok(Round::Again);
         }
@@ -433,12 +440,16 @@ impl Uploader {
 
     /// Hub 不收这个流、却认可这台设备：流属于它以前的身份（换了电脑、凭据丢失后重新登记）。
     /// 旧的流永远不会再被接受，记录换到一个新的流里接着发。
-    async fn restart_foreign_stream(&self, state: &mut RoundState, error: &TransportError) -> Result<bool, Failure> {
+    async fn restart_foreign_stream(
+        &self,
+        state: &mut RoundState,
+        stream_id: &str,
+        error: &TransportError,
+    ) -> Result<bool, Failure> {
         if error.error.code() != Some(ErrorCode::PermissionDenied) || state.has_restarted_stream {
             return Ok(false);
         }
-        let stream_id = self.outbox.stream_id();
-        if self.call(self.transport.read_stream(&stream_id)).await.is_err() {
+        if self.call(self.transport.read_stream(stream_id)).await.is_err() {
             return Ok(false);
         }
         self.on_outbox(Outbox::restart_stream).await?;
