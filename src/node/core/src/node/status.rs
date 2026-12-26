@@ -9,6 +9,7 @@ use amai_contract::hub as hubpb;
 use amai_contract::node as pb;
 use tokio::sync::watch;
 
+use super::connection::stops_capture;
 use crate::outbox::OutboxStatus;
 use crate::platform::{Permission, PermissionStatus};
 use crate::wire::timestamp;
@@ -148,17 +149,16 @@ pub fn permission_message(reading: &PermissionReading) -> pb::Permission {
 
 /// 只在异常时有内容，按重要性排列；正常运行时为空。
 pub fn issues(inputs: &StatusInputs) -> Vec<pb::Issue> {
-    use pb::{HubFailure, HubPhase, IssueAction as Action, IssueKind as Kind, RecordingState};
+    use pb::{HubPhase, IssueAction as Action, IssueKind as Kind, RecordingState};
 
     // 这两种情况下别的提示都是它们的后果，只说这一条。
     if let Some(category) = &inputs.startup_error {
         return vec![issue(Kind::Startup, &[Action::Relaunch], category)];
     }
-    let phase = inputs.hub.phase.as_known().unwrap_or_default();
-    let failure = inputs.hub.failure.as_known().unwrap_or_default();
-    if phase == HubPhase::Failed && failure == HubFailure::LegacyData {
+    if stops_capture(&inputs.hub) {
         return vec![issue(Kind::HubProcess, &[Action::OpenDownloads], "")];
     }
+    let phase = inputs.hub.phase.as_known().unwrap_or_default();
 
     let mut list = Vec::new();
     if let Some(item) = &inputs.config_warning {

@@ -64,13 +64,9 @@ fn environment(name: &str) -> Option<String> {
     std::env::var(name).ok().filter(|value| !value.is_empty())
 }
 
-/// 与主程序装在一起的 `amai-hub`。
-///
-/// 正式安装只用它。别的实例可以换一个程序、附加参数：开发时直接运行编译出来的程序，以及打包之后的隔离验证。
+/// 正式安装只用装在一起的那一份。别的实例可以换一个程序、附加参数：开发时直接运行编译出来的程序，以及打包之后的隔离验证。
 fn hub_program(instance: &Instance, environment: Environment) -> HubProgram {
-    let name = if cfg!(windows) { "amai-hub.exe" } else { "amai-hub" };
-    let own = std::env::current_exe().and_then(|path| path.canonicalize()).unwrap_or_default();
-    let mut program = HubProgram::from(own.with_file_name(name));
+    let mut program = HubProgram::from(amai_node_platform::bundled_hub());
     if instance.is_official() {
         return program;
     }

@@ -1,15 +1,16 @@
 /**
  * 屏幕记录的滚动区域：只渲染看得见的那几行，并让选中的那一条一直在看得见的地方。
  *
- * - 几千条记录滚下来，页面里也只有几十张图像；
+ * - 几千条记录滚下来，页面里也只有几十张图像；滚得很快时先不取，慢下来再取；
  * - 换了一批结果时回到顶部，接上下一页时不动；
  * - 宽度变了（打开检查器、调整窗口）一排的张数跟着变，正在看的那一条留在原来的高度，不会一下子找不到；
  * - 接近末尾时读下一页。
  */
-import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type UIEvent } from 'react'
 import { flushSync } from 'react-dom'
 import { Card } from '@/components/card'
 import { LAYOUT, PageScroll, pagePadding } from '@/components/layout'
+import { HoldImages } from '@/components/observation-image'
 import { InlineError } from '@/components/states'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/feedback'
@@ -23,6 +24,10 @@ import type { Records } from './use-records'
 const STEP = 120
 /** 看得见的范围上下各多渲染这么多：正常滚动时，图像在进入视野之前就取好了。 */
 const OVERSCAN = 600
+/** 一次滚动比这更快（像素每毫秒）时先不取图像：预先画好的那一段来不及用上，取了也看不到。 */
+const FAST = 4
+/** 不再那么快之后，隔这么久（毫秒）开始取。 */
+const REST = 120
 /** 把一条滚进视野时上下留出的距离；上面放得下分组的标题。 */
 const REVEAL = { above: 48, below: 16 }
 
@@ -116,20 +121,33 @@ export function RecordScroll({ records, place, card = false, children }: RecordS
     if (nearEnd && records.canReadMore) readMore()
   }, [nearEnd, records.canReadMore, layout])
 
+  const scrolledAt = useRef(0)
+  /** 最近一次滚得很快是什么时候；0 是没有。 */
+  const [rushedAt, setRushedAt] = useState(0)
+  useEffect(() => {
+    if (rushedAt === 0) return
+    const timer = setTimeout(() => setRushedAt(0), REST)
+    return () => clearTimeout(timer)
+  }, [rushedAt])
+  const onScroll = (event: UIEvent<HTMLDivElement>) => {
+    const { scrollTop } = event.currentTarget
+    // 停了很久之后的第一下（拖动滚动条、翻一整页）也要算得出快慢，间隔最多按 50 毫秒算。
+    const elapsed = Math.min(event.timeStamp - scrolledAt.current, 50)
+    if (Math.abs(scrollTop - top.current) > FAST * elapsed) setRushedAt(event.timeStamp)
+    scrolledAt.current = event.timeStamp
+    top.current = scrollTop
+    setPosition(step(scrollTop))
+  }
+
   const list = (
     <div ref={content} className="relative" style={{ height: layout.height }}>
-      {measured ? children(visibleItems(layout.items, position - OVERSCAN, position + STEP + size.height + OVERSCAN)) : null}
+      <HoldImages value={rushedAt !== 0}>
+        {measured ? children(visibleItems(layout.items, position - OVERSCAN, position + STEP + size.height + OVERSCAN)) : null}
+      </HoldImages>
     </div>
   )
   return (
-    <PageScroll
-      ref={scroller}
-      className="relative"
-      onScroll={(event) => {
-        top.current = event.currentTarget.scrollTop
-        setPosition(step(top.current))
-      }}
-    >
+    <PageScroll ref={scroller} className="relative" onScroll={onScroll}>
       {card ? <Card>{list}</Card> : list}
       <div className="px-1 pt-4">
         <Footer records={records} />

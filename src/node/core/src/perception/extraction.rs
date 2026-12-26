@@ -4,6 +4,7 @@
 //!
 //! - 交给下游时，批次里的每个窗口都已经有了结果，或者明确标着待事后识别、跳过、失败。
 //! - 现在识别不了的（不允许做重活、积压时没有保留画面）不丢：记为待事后识别，指向原始缓冲里同一时刻的那一帧。
+//! - 识别器没有回应时，等到时限的窗口与之后的都留待事后识别，直到它回应为止：后面的批次不跟着等。
 //! - 要不要重新识别，轮到这个批次时才判断：那时前一个批次的结果已经有了，不会对同一张画面识别两次。
 //! - 暂停、停止、改规则、删除数据之后，之前的批次整批丢弃（正在识别的不再等它），沿用的文字也丢掉。
 //! - 排队的批次数，以及其中拿着画面的批次数，都有上限。
@@ -18,7 +19,8 @@ use futures::FutureExt;
 use futures::future::BoxFuture;
 use tokio::sync::{OwnedSemaphorePermit, Semaphore, mpsc, oneshot, watch};
 use tokio::task::spawn_blocking;
-use tokio::time::{Instant, timeout};
+use tokio::time::{Instant, timeout, timeout_at};
+use tokio_util::task::AbortOnDropHandle;
 use uuid::Uuid;
 
 use super::fingerprint::ScreenFingerprint;
@@ -28,7 +30,8 @@ use crate::capture::{
     ImageState, OcrLine, OcrResult, SurfaceScope, TextExtraction, WindowSurface,
 };
 use crate::geometry::Rect;
-use crate::platform::TextRecognizer;
+use crate::image::PixelImage;
+use crate::platform::{RecognizeError, TextRecognizer};
 
 /// 批次的下游：封装成可以离开这台设备的形式，放进发件箱。
 pub trait BatchSink: Send + Sync {
@@ -61,7 +64,9 @@ pub struct ExtractionStats {
     pub ocr_fresh: u64,
     pub ocr_reused: u64,
     pub ocr_failed: u64,
-    /// 因为积压推迟到事后识别的窗口。
+    /// 过了时限还没有结束的识别。
+    pub ocr_overdue: u64,
+    /// 因为积压（含识别器没有回应）推迟到事后识别的窗口。
     pub ocr_backlog: u64,
     /// 因为不允许做重活推迟到事后识别的窗口。
     pub ocr_deferred: u64,
@@ -132,6 +137,7 @@ pub(super) struct PendingWindow {
 enum Message {
     /// 拿着画面的批次带着名额，处理完才让出。
     Batch(Box<PendingBatch>, Option<OwnedSemaphorePermit>),
+    WarmUp,
     Flush(oneshot::Sender<()>),
 }
 
@@ -164,7 +170,7 @@ impl ExtractionQueue {
             generation: generation.watch(),
             results: WindowResults::new(ChangeLimits::default()),
             awaiting: WindowResults::new(ChangeLimits::default()),
-            recognition_limit: Worker::FIRST_RECOGNITION_LIMIT,
+            unfinished: None,
             stats: stats.clone(),
         };
         tokio::spawn(worker.run(queue));
@@ -194,6 +200,12 @@ impl ExtractionQueue {
         }
     }
 
+    /// 在后台让系统加载识别文字的模型，不等第一个窗口来触发。
+    pub fn warm_up(&self) {
+        // 队列满着说明早就在识别了，不需要预热。
+        let _ = self.messages.try_send(Message::WarmUp);
+    }
+
     /// 等到此刻之前提交的批次都处理完。
     pub async fn flush(&self) {
         let (done, finished) = oneshot::channel();
@@ -210,7 +222,7 @@ impl ExtractionQueue {
 /// 现在不识别的原因。
 #[derive(Clone, Copy)]
 enum Postponed {
-    /// 积压：画面没有保留。
+    /// 积压：画面没有保留，或识别器没有回应。
     Backlog,
     /// 不允许做重活。
     HeavyWork,
@@ -226,6 +238,21 @@ impl Postponed {
     }
 }
 
+type Recognition = AbortOnDropHandle<Result<OcrResult, RecognizeError>>;
+
+/// 不要它的结果、却还没有结束的一次识别：预热，或者过了时限的。
+struct Unfinished {
+    recognition: Recognition,
+    since: Instant,
+}
+
+/// 没有识别出文字。
+enum Unrecognized {
+    Failed,
+    /// 识别器没有回应。
+    Overdue,
+}
+
 struct Worker {
     recognizer: Arc<dyn TextRecognizer>,
     sink: Arc<dyn BatchSink>,
@@ -235,15 +262,14 @@ struct Worker {
     results: WindowResults<OcrResult>,
     /// 每个窗口最近一个待事后识别的面：画面没变的后续批次指向它，事后只识别一次。
     awaiting: WindowResults<Uuid>,
-    recognition_limit: Duration,
+    /// 它结束之前再叫识别器，也只是排在后面。
+    unfinished: Option<Unfinished>,
     stats: Arc<Mutex<ExtractionStats>>,
 }
 
 impl Worker {
-    /// 一次识别的时限。平时几百毫秒；识别服务卡住时，让出这个窗口，不拖住后面所有的批次。
+    /// 一次识别最多等这么久。平时几百毫秒；系统加载模型时十几秒，机器忙的时候一分多钟。
     const RECOGNITION_LIMIT: Duration = Duration::from_secs(30);
-    /// 进程里的第一次识别要加载模型：macOS 上平时十几秒，机器忙时更久。
-    const FIRST_RECOGNITION_LIMIT: Duration = Duration::from_secs(120);
 
     async fn run(mut self, mut queue: mpsc::Receiver<Message>) {
         loop {
@@ -263,6 +289,7 @@ impl Worker {
                         }
                         drop(slot);
                     }
+                    Some(Message::WarmUp) => self.warm_up(),
                     Some(Message::Flush(done)) => { let _ = done.send(()); }
                     None => return,
                 },
@@ -358,7 +385,7 @@ impl Worker {
                         let height = image.height();
                         let superseded = self.generation.clone();
                         match unless_superseded(superseded, generation, self.recognize(image)).await? {
-                            Some((result, jpeg)) => {
+                            Ok((result, jpeg)) => {
                                 let result = in_window(result, &window.coverage, &window.info.frame);
                                 self.results.record(
                                     window_id,
@@ -376,7 +403,8 @@ impl Worker {
                                 TextExtraction::Fresh(result)
                             }
                             // 没有记下结果：下一批仍会要求重新识别。
-                            None => TextExtraction::Failed,
+                            Err(Unrecognized::Failed) => TextExtraction::Failed,
+                            Err(Unrecognized::Overdue) => self.postpone(Postponed::Backlog, batch, &window),
                         }
                     }
                 }
@@ -408,33 +436,66 @@ impl Worker {
     }
 
     /// 识别出的文字，以及送去识别的那份 JPEG：保存的图像与文字必须出自同一张图。
-    async fn recognize(&mut self, image: PixelView) -> Option<(OcrResult, Bytes)> {
+    async fn recognize(&mut self, image: PixelView) -> Result<(OcrResult, Bytes), Unrecognized> {
+        if let Some(Unfinished { recognition, since }) = &mut self.unfinished {
+            if timeout_at(*since + Self::RECOGNITION_LIMIT, recognition).await.is_err() {
+                return Err(Unrecognized::Overdue);
+            }
+            self.unfinished = None;
+        }
         let started = Instant::now();
-        let recognition = async {
-            let jpeg = spawn_blocking(move || image.to_recognition_jpeg()).await.map_err(|_| "encoder".to_owned())?;
-            let jpeg = jpeg.map_err(|error| error.to_string())?;
-            let result = self.recognizer.recognize(jpeg.clone()).await.map_err(|error| error.to_string())?;
-            Ok((result, jpeg))
+        let jpeg = match spawn_blocking(move || image.to_recognition_jpeg()).await {
+            Ok(Ok(jpeg)) => jpeg,
+            Ok(Err(error)) => return Err(self.recognition_failed(&error.to_string())),
+            Err(_) => return Err(self.recognition_failed("the image encoder crashed")),
         };
-        match timeout(self.recognition_limit, recognition).await.unwrap_or_else(|_| Err("timed out".to_owned())) {
-            Ok(recognized) => {
-                self.recognition_limit = Self::RECOGNITION_LIMIT;
+        let mut recognition = self.start_recognizing(jpeg.clone());
+        match timeout(Self::RECOGNITION_LIMIT, &mut recognition).await {
+            Ok(Ok(Ok(result))) => {
                 self.update(|stats| {
                     stats.ocr_fresh += 1;
                     stats.recognition_time += started.elapsed();
                 });
-                Some(recognized)
+                Ok((result, jpeg))
             }
-            Err(error) => {
-                let failures = self.update(|stats| {
-                    stats.ocr_failed += 1;
-                    stats.ocr_failed
+            Ok(Ok(Err(error))) => Err(self.recognition_failed(&error.to_string())),
+            // 崩溃的消息可能引用了正在处理的内容，不能带出来。
+            Ok(Err(_)) => Err(self.recognition_failed("the recognizer crashed")),
+            Err(_) => {
+                self.unfinished = Some(Unfinished { recognition, since: started });
+                let overdue = self.update(|stats| {
+                    stats.ocr_overdue += 1;
+                    stats.ocr_overdue
                 });
-                if failures.is_power_of_two() {
-                    tracing::warn!(error, failures, "text recognition failed");
+                if overdue.is_power_of_two() {
+                    tracing::warn!(overdue, "the text recognizer does not respond; windows are recognized later");
                 }
-                None
+                Err(Unrecognized::Overdue)
             }
+        }
+    }
+
+    /// 放在自己的任务里：不等它了，它也照样做完，才知道识别器什么时候空出来。
+    fn start_recognizing(&self, jpeg: Bytes) -> Recognition {
+        let recognizer = self.recognizer.clone();
+        AbortOnDropHandle::new(tokio::spawn(async move { recognizer.recognize(jpeg).await }))
+    }
+
+    fn recognition_failed(&self, error: &str) -> Unrecognized {
+        let failures = self.update(|stats| {
+            stats.ocr_failed += 1;
+            stats.ocr_failed
+        });
+        if failures.is_power_of_two() {
+            tracing::warn!(error, failures, "text recognition failed");
+        }
+        Unrecognized::Failed
+    }
+
+    /// 识别一张空白图。没有做成也没有关系：第一个窗口会再试一次。
+    fn warm_up(&mut self) {
+        if let Ok(blank) = PixelView::whole(PixelImage::filled(64, 64, [0; 3])).to_recognition_jpeg() {
+            self.unfinished = Some(Unfinished { recognition: self.start_recognizing(blank), since: Instant::now() });
         }
     }
 

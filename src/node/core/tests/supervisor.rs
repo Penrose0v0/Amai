@@ -41,7 +41,8 @@ impl Installation {
         let user = 0;
         let layout = HubLayout::new(&paths, &instance, user);
         let mut config = SupervisorConfig::new(binary.into(), layout, &instance, &paths, directory.path().join("memory"));
-        assert!(config.secrets_in_file, "a test must not touch the system's credential store");
+        let keeps_secrets_in_a_file = config.environment.contains(&("AMAI_HUB_SECRETS", "file".into()));
+        assert!(keeps_secrets_in_a_file, "a test must not touch the system's credential store");
         // 测试进程被杀时 Hub 也不留下。
         config.program.arguments =
             ["--memory-generation=off", "--mcp-listen", "off", "--exit-with-parent"].map(Into::into).into();

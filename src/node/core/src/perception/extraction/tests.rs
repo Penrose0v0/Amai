@@ -252,18 +252,59 @@ async fn a_failed_recognition_is_tried_again() {
     assert_eq!(rig.queue.stats().ocr_failed, 1);
 }
 
+/// 等一次，之后的不再一个个等：文字留待事后识别，直到识别器回应为止。
 #[tokio::test(start_paused = true)]
-async fn a_recognizer_that_hangs_costs_one_window_at_a_time() {
+async fn a_recognizer_that_does_not_respond_does_not_hold_up_the_queue() {
     let rig = Rig::new(FakeRecognizer::held());
     let started = Instant::now();
-    // 第一次要加载模型，等得久一些。
-    assert_eq!(texts(&rig.deliver(1, vec![pending(7, A)]).await), [&TextExtraction::Failed]);
-    assert_eq!(started.elapsed().as_secs(), 120);
-    rig.recognizer.release(1);
-    rig.deliver(2, vec![pending(7, A)]).await;
+    let first = rig.deliver(1, vec![pending(7, A), pending(8, A)]).await;
+    let second = rig.deliver(2, vec![pending(7, B)]).await;
+    assert_eq!((started.elapsed().as_secs(), rig.recognizer.calls()), (30, 1));
+    for surface in first.surfaces[1..].iter().chain(&second.surfaces[1..]) {
+        assert_eq!(deferral(surface).reason, "backlog");
+    }
+    let stats = rig.queue.stats();
+    assert_eq!((stats.ocr_overdue, stats.ocr_backlog, stats.ocr_failed), (1, 3, 0));
+
+    rig.recognizer.release(2);
+    tokio::task::yield_now().await;
+    let after = rig.deliver(3, vec![pending(7, B)]).await;
+    assert_eq!(texts(&after), [&TextExtraction::Fresh(text(2))]);
+}
+
+#[tokio::test(start_paused = true)]
+async fn the_recognizer_loads_before_there_is_anything_to_recognize() {
+    let rig = Rig::new(FakeRecognizer::held());
+    rig.queue.warm_up();
+    rig.wait_for_recognition(1).await;
+    // 用不着识别器的批次不等它。
+    rig.may_recognize.store(false, Ordering::SeqCst);
     let started = Instant::now();
-    assert_eq!(texts(&rig.deliver(3, vec![pending(7, B)]).await), [&TextExtraction::Failed]);
-    assert_eq!(started.elapsed().as_secs(), 30);
+    assert_eq!(deferral(&rig.deliver(1, vec![pending(7, A)]).await.surfaces[1]).reason, "deferred");
+    assert!(started.elapsed().is_zero());
+    // 用得着的等它加载完，不再另外叫一次。
+    rig.may_recognize.store(true, Ordering::SeqCst);
+    rig.submit(2, vec![pending(7, B)]);
+    tokio::time::sleep(Duration::from_secs(20)).await;
+    assert_eq!((rig.recognizer.calls(), rig.sink.take().len()), (1, 0));
+    rig.recognizer.release(2);
+    rig.queue.flush().await;
+    assert_eq!(texts(&rig.sink.take()[0]), [&TextExtraction::Fresh(text(2))]);
+
+    // 一直没有加载完：从开始加载时算起等到时限，之后的留待事后识别。
+    let rig = Rig::new(FakeRecognizer::held());
+    rig.queue.warm_up();
+    tokio::time::sleep(Duration::from_secs(25)).await;
+    let started = Instant::now();
+    let batch = rig.deliver(1, vec![pending(7, A), pending(8, A)]).await;
+    assert!(batch.surfaces[1..].iter().all(|surface| deferral(surface).reason == "backlog"));
+    assert_eq!((started.elapsed().as_secs(), rig.recognizer.calls()), (5, 1));
+
+    // 没有加载成也不影响之后的识别。
+    let rig = Rig::new(FakeRecognizer::new());
+    rig.recognizer.fail_next("busy");
+    rig.queue.warm_up();
+    assert_eq!(texts(&rig.deliver(1, vec![pending(7, A)]).await), [&TextExtraction::Fresh(text(2))]);
 }
 
 /// 暂停、停止、改规则：正在识别的（不等它做完）与排在后面的都不交给下游，之前的文字也不带到之后。

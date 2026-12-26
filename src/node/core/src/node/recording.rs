@@ -7,33 +7,23 @@ use std::sync::Arc;
 
 use amai_contract::node as pb;
 use connectrpc::ConnectError;
-use futures::future::BoxFuture;
 use tokio::sync::watch;
 
 use super::Started;
 use super::shell::Shell;
 use super::status::PermissionReading;
 use crate::outbox::IngestPipeline;
+use crate::perception::coordinator::Coordinator;
 use crate::platform::{Permission, PermissionSource, PermissionStatus};
 use crate::preferences::{self, CaptureIntent, PreferenceStore};
 
 const PERMISSIONS: [Permission; 2] = [Permission::ScreenRecording, Permission::Accessibility];
 
-/// 采集（[`crate::perception::coordinator`]）。
-pub trait Recorder: Send + Sync + 'static {
-    fn start(&self) -> BoxFuture<'_, ()>;
-    /// 暂停。没有开始过时什么都不做。
-    fn pause(&self) -> BoxFuture<'_, ()>;
-    fn recording(&self) -> pb::Recording;
-    /// 不含 `pending_recognitions`：等待事后识别的在发件箱里。
-    fn metrics(&self) -> pb::CaptureMetrics;
-}
-
 pub struct RecordingOptions {
     pub preferences: Arc<dyn PreferenceStore>,
     pub permissions: Arc<dyn PermissionSource>,
     pub shell: Arc<dyn Shell>,
-    pub recorder: Started<dyn Recorder>,
+    pub capture: Started<Coordinator>,
     pub ingest: Started<IngestPipeline>,
     /// 排除规则与用户写的一致（[`crate::config::Loaded::exclusions_intact`]）。
     pub exclusions_intact: bool,
@@ -57,29 +47,30 @@ impl Recording {
 
     /// 用户开始或暂停记录。先记下选择：没能照做时，下次启动仍然知道用户要的是什么。
     pub async fn set(&self, recording: bool) -> Result<pb::Recording, ConnectError> {
-        let recorder = self.options.recorder.get()?;
+        let capture = self.options.capture.get()?;
         self.remember(if recording { CaptureIntent::Running } else { CaptureIntent::Paused })?;
         if recording {
-            recorder.start().await;
+            capture.start().await;
         } else {
-            recorder.pause().await;
+            capture.pause().await;
         }
-        Ok(recorder.recording())
+        Ok(capture.state().borrow().recording.clone())
     }
 
-    /// 启动时恢复用户上次的选择。
+    /// 启动时恢复用户上次的选择。还没有选过时什么都不做。
     pub async fn restore(&self) {
-        let RecordingOptions { preferences, recorder, exclusions_intact, .. } = &self.options;
-        if preferences::capture_intent(&**preferences) != Some(CaptureIntent::Running) || *self.needs_onboarding.borrow() {
-            return;
-        }
-        if !exclusions_intact {
+        let RecordingOptions { preferences, capture, exclusions_intact, .. } = &self.options;
+        let Ok(capture) = capture.get() else { return };
+        match preferences::capture_intent(&**preferences) {
+            _ if *self.needs_onboarding.borrow() => {}
+            Some(CaptureIntent::Running) if *exclusions_intact => capture.start().await,
             // 用户不许采集的内容可能就在读不出来的那部分里，要用户看过之后自己开始。
-            tracing::warn!("recording is not resumed: the exclusion list could not be read completely");
-            return;
-        }
-        if let Ok(recorder) = recorder.get() {
-            recorder.start().await;
+            Some(CaptureIntent::Running) => {
+                tracing::warn!("recording is not resumed: the exclusion list could not be read completely");
+            }
+            // 重新启动之后也是用户关掉的，时间线上不是缺了一段数据。
+            Some(CaptureIntent::Paused) => capture.pause().await,
+            None => {}
         }
     }
 
@@ -88,11 +79,11 @@ impl Recording {
     }
 
     pub async fn metrics(&self) -> Result<pb::CaptureMetrics, ConnectError> {
-        let RecordingOptions { recorder, ingest, .. } = &self.options;
+        let RecordingOptions { capture, ingest, .. } = &self.options;
         let outbox = ingest.get()?.status().await.map_err(|error| ConnectError::internal(error.to_string()))?;
         Ok(pb::CaptureMetrics {
             pending_recognitions: outbox.awaiting_recognition.try_into().unwrap_or(i32::MAX),
-            ..recorder.get()?.metrics()
+            ..capture.get()?.metrics()
         })
     }
 
