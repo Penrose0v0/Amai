@@ -246,7 +246,7 @@ fn key(code: VIRTUAL_KEY, is_down: bool) {
 }
 
 /// 依次按下，再倒着松开。
-fn press(keys: &[VIRTUAL_KEY]) {
+pub(super) fn press(keys: &[VIRTUAL_KEY]) {
     for &code in keys {
         key(code, true);
     }
@@ -319,6 +319,27 @@ fn own_window(class: PCWSTR) -> Option<HWND> {
         if after.is_some_and(|window| process_of(window) == std::process::id()) {
             return after;
         }
+    }
+}
+
+/// 把一个窗口与它周围的一圈存成图像。只在周围也都是检查自己的窗口时用。
+pub(super) async fn capture_around(check: &Check, page: Page, file: &Path) {
+    const MARGIN: i32 = 160;
+    let area = check.on_main(move |app| {
+        let window = window(app, page)?;
+        let mut monitor = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() };
+        // SAFETY: 窗口由本线程创建；结构体可写，大小已经填好。
+        unsafe { GetMonitorInfoW(MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST), &mut monitor) }.ok().ok()?;
+        let (own, work) = (rect(window), monitor.rcWork);
+        Some(RECT {
+            left: work.left.max(own.left - MARGIN),
+            top: work.top.max(own.top - MARGIN),
+            right: work.right.min(own.right + MARGIN),
+            bottom: work.bottom.min(own.bottom + MARGIN),
+        })
+    });
+    if let Some(area) = area.await {
+        capture(area, file);
     }
 }
 

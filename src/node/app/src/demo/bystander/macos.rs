@@ -8,7 +8,7 @@ use objc2_app_kit::{
 };
 use objc2_foundation::{NSPoint, NSRect, NSRunLoop, NSRunLoopCommonModes, NSSize, NSString, NSTimer};
 
-use super::{Act, Bystander, TITLE};
+use super::{Act, Bystander, FILLER, TITLE};
 
 pub(super) fn run(bystander: Bystander) -> ExitCode {
     let main = MainThreadMarker::new().expect("runs on the main thread");
@@ -43,6 +43,12 @@ pub(super) fn run(bystander: Bystander) -> ExitCode {
                     window.makeKeyAndOrderFront(None);
                 }
                 Act::Clear => text.setString(&NSString::new()),
+                Act::Cover => {
+                    text.setString(&NSString::from_str(&FILLER.repeat(400)));
+                    if let Some(screen) = window.screen() {
+                        window.setFrame_display(screen.visibleFrame(), true);
+                    }
+                }
                 Act::Leave => std::process::exit(0),
             };
             bystander.tick(act, has_keyboard, text.string().to_string());
