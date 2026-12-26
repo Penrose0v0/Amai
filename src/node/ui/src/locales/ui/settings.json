@@ -1,1 +1,88 @@
-{}
+{
+  "（{0}）": { "en": " ({0})", "ja": "（{0}）" },
+  "Amai 遇到了问题": { "en": "Amai ran into a problem", "ja": "Amai で問題が発生しました" },
+  "配置文件里有不能用的值，已使用默认值：{0}": {
+    "en": "The configuration file has a value that can't be used; using the default: {0}",
+    "ja": "設定ファイルに使えない値があるため、デフォルト値を使っています：{0}"
+  },
+  "配置文件读不出来，全部使用了默认值。": { "en": "The configuration file can't be read, so every setting uses its default.", "ja": "設定ファイルを読み込めないため、すべての設定でデフォルト値を使っています。" },
+  "原文件没有改动。": { "en": "The file itself was not changed.", "ja": "元のファイルは変更していません。" },
+  "其余的设置照常使用，原文件没有改动。": { "en": "The other settings still apply, and the file itself was not changed.", "ja": "ほかの設定はそのまま使われます。元のファイルは変更していません。" },
+  "不记录的内容没有完整读出来，所以 Amai 不会自动开始记录。请改好配置文件后重新启动；或者先在「感知」里核对不记录的内容，再自己点「继续」。": {
+    "en": "The list of what isn't recorded couldn't be read in full, so Amai won't start recording on its own. Fix the configuration file and restart, or check what isn't recorded in Perception and then click Resume yourself.",
+    "ja": "記録しない内容をすべては読み込めなかったため、Amai は自動では記録を始めません。設定ファイルを直して再起動するか、「キャプチャ」で記録しない内容を確認してから、自分で「再開」をクリックしてください。"
+  },
+  "现在按默认的名单排除：你在配置文件里另外排除的应用与窗口仍然会被记录。": {
+    "en": "Only the default exclusions apply right now: apps and windows you excluded in the configuration file are still being recorded.",
+    "ja": "いまはデフォルトの除外だけが有効です。設定ファイルで除外したアプリやウインドウも記録されます。"
+  },
+  "这份 Amai 不能登记为登录项：请先把它移到「应用程序」文件夹，再从那里打开。": {
+    "en": "This copy of Amai can't be opened at login. Move it to the Applications folder first, then open it from there.",
+    "ja": "この場所にある Amai はログイン時に開けません。先に「アプリケーション」フォルダへ移動し、そこから開いてください。"
+  },
+  "记忆语言保存在「{0}」上，对连接它的所有设备生效。": {
+    "en": "The memory language is stored on “{0}” and applies to every device connected to it.",
+    "ja": "記憶の言語は「{0}」に保存され、接続しているすべてのデバイスに適用されます。"
+  },
+  "每秒": { "en": "Every second", "ja": "1 秒ごと" },
+  "最多 {0} 分钟 · {1}": { "en": "up to {0} minutes · {1}", "ja": "最大 {0} 分 · {1}" },
+  "已授权，重新启动后生效": { "en": "Allowed; takes effect after restart", "ja": "許可済み（再起動後に有効）" },
+  "无痕窗口": { "en": "Private browsing windows", "ja": "プライベートブラウズのウインドウ" },
+  "默认不记录": { "en": "Not recorded by default", "ja": "デフォルトでは記録しない" },
+  "按窗口标题识别浏览器的无痕窗口，可能认不出来：不想被记录时，请先暂停记录。可以在配置文件里关闭这一项。": {
+    "en": "Private, Incognito and InPrivate windows are recognized by their window title, so some may be missed: pause recording first when something must not be recorded. You can turn this off in the configuration file.",
+    "ja": "プライベートブラウズのウインドウはタイトルから判別するため、見落とすことがあります。記録されたくないときは、先に記録を一時停止してください。この項目は設定ファイルでオフにできます。"
+  },
+  "有一项没能删除，可以在访达中手动处理。": { "en": "One item couldn't be deleted; you can deal with it manually in Finder.", "ja": "1 項目を削除できませんでした。Finder で手動で対応できます。" },
+  "连接": { "en": "Connection", "ja": "接続" },
+  "版本": { "en": "Version", "ja": "バージョン" },
+  "正在接管现有的数据…": { "en": "Taking over your existing data…", "ja": "既存のデータを引き継いでいます…" },
+  "正在升级数据库…": { "en": "Upgrading the database…", "ja": "データベースをアップグレードしています…" },
+  "正在重新启动…": { "en": "Restarting…", "ja": "再起動しています…" },
+  "没有运行": { "en": "Not running", "ja": "動作していません" },
+  "等待识别文字": { "en": "Waiting for text recognition", "ja": "文字認識待ち" },
+  "等待保存的记录": { "en": "Records waiting to be saved", "ja": "保存待ちの記録" },
+  "最早的一条：{0}": { "en": "Oldest: {0}", "ja": "最も古い記録：{0}" },
+  "上次保存": { "en": "Last saved", "ja": "最後に保存" },
+  "没有保存的记录": { "en": "Records not saved", "ja": "保存されなかった記録" },
+  "超过了缓冲的容量或期限，已经删除，没有交给 Amai Hub。": {
+    "en": "Deleted without reaching Amai Hub, because the buffer was full or they were too old.",
+    "ja": "バッファの容量または期限を超えたため、Amai Hub に渡さずに削除しました。"
+  },
+  "每个等级会开放给谁、哪些内容是 L4，以及各个主题的例子。": {
+    "en": "Who can read each level, what counts as L4, and examples for each topic.",
+    "ja": "各レベルの内容を誰が読めるか、どの内容が L4 になるか、トピックごとの例。"
+  },
+  "哪些内容是 L4": { "en": "What Counts as L4", "ja": "L4 になる内容" },
+  "L4 由本地规则在保存之前判定，不经过任何模型。下面这些内容是 L4：": {
+    "en": "Local rules decide what is L4 before anything is saved, without using a model. This content is L4:",
+    "ja": "L4 かどうかは、保存する前にローカルのルールが判定します。モデルは使いません。次の内容が L4 になります："
+  },
+  "含有密码、验证码、助记词、私钥、API Key、访问令牌或银行卡安全码等字样的整行文字；": {
+    "en": "Whole lines that mention a password, verification code, recovery phrase, private key, API key, access token or card security code",
+    "ja": "パスワード、認証コード、リカバリーフレーズ、秘密鍵、API キー、アクセストークン、カードのセキュリティコードなどの語を含む行全体"
+  },
+  "密码管理器里的全部内容，例如 1Password、Bitwarden、LastPass、Dashlane 和 KeePass；": {
+    "en": "Everything in password managers such as 1Password, Bitwarden, LastPass, Dashlane and KeePass",
+    "ja": "1Password、Bitwarden、LastPass、Dashlane、KeePass などのパスワード管理アプリの内容すべて"
+  },
+  "你自己设成 L4 的内容。": { "en": "Anything you set to L4 yourself", "ja": "自分で L4 に設定した内容" },
+  "规则只认得这些字样和应用：没有字样可依据的敏感内容会漏掉，普通的文字也可能被误拦。每一块文字的等级都可以在「屏幕记录」里修改。": {
+    "en": "The rules only know these words and apps: sensitive content without such words is missed, and ordinary text is sometimes caught. You can change the level of any block of text in Screen History.",
+    "ja": "ルールが見分けられるのは、これらの語とアプリだけです。手がかりになる語のない機密情報は見逃され、普通の文章が対象になることもあります。各ブロックのレベルは「画面の記録」で変更できます。"
+  },
+  "写法固定、能直接认出来的密钥和令牌，在保存之前就已经涂掉，不会留下原文。": {
+    "en": "Keys and tokens with a recognizable format are redacted before anything is saved, so the original is never kept.",
+    "ja": "決まった形式で見分けられるキーやトークンは保存する前に塗りつぶされ、元の文字列は残りません。"
+  },
+  "添加授权": { "en": "Add Grant", "ja": "アクセス許可を追加" },
+  "修改授权": { "en": "Edit Grant", "ja": "アクセス許可を編集" },
+  "保留天数要在 1 到 {0} 之间。": { "en": "Enter a number of days from 1 to {0}.", "ja": "保持日数は 1 から {0} までの範囲で入力してください。" },
+  "缩短图像的保留期限？": { "en": "Shorten the retention of images?", "ja": "画像の保持期間を短くしますか？" },
+  "保存之后，早于 {0} 天的屏幕画面会被自动删除，删除后无法恢复。这些记录的文本不受影响。": {
+    "en": "After saving, screen images are kept for {0} day(s); anything older is deleted automatically and can't be recovered. The text of those records is not affected.",
+    "ja": "保存すると、{0} 日より前の画面の画像は自動的に削除され、元に戻せません。それらの記録のテキストには影響しません。"
+  },
+  "保存并删除更早的图像": { "en": "Save and Delete Older Images", "ja": "保存して古い画像を削除" },
+  "一条记录的文本到期时，它的图像也一起删除。": { "en": "When the text of a record expires, its image is deleted with it.", "ja": "記録のテキストが期限切れになると、その画像も一緒に削除されます。" }
+}

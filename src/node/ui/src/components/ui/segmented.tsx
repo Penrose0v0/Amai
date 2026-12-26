@@ -19,6 +19,8 @@ export function Segmented<Value extends string>({ value, onValueChange, options,
       value={value}
       onValueChange={(next) => onValueChange(next as Value)}
       orientation="horizontal"
+      // 用鼠标切换不拿走焦点（WebKit 本来如此，Chromium 会拿）：切到一页之后，方向键归它的内容。
+      onMouseDown={(event) => event.preventDefault()}
       className={cn(
         'inline-flex shrink-0 items-center',
         size === 'toolbar' ? 'h-(--toolbar-control) rounded-toolbar border border-card-border bg-card p-[3px]' : 'h-6 rounded-control bg-secondary p-[2px]',

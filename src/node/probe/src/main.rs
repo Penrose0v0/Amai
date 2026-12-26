@@ -20,8 +20,12 @@
 //! amai-node-probe hub-check --hub <socket 路径> --data-dir <Hub 的数据目录> [--json]
 //! ```
 //!
+//! `bench-node` 由评测程序逐步驱动（[`bench`]）。
+//!
 //! 开发工具，不随应用打包。
 
+mod bench;
+mod capture;
 mod hub_check;
 mod node;
 mod options;
@@ -52,14 +56,23 @@ impl ProbeError {
 
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error + Send + Sync>>;
 
-const USAGE: &str = "usage: amai-node-probe pair | run | erase | status | expect | hub-check …";
+const USAGE: &str = "usage: amai-node-probe pair | run | erase | status | expect | hub-check | bench-node …";
+
+fn main() -> ExitCode {
+    let mut arguments = std::env::args().skip(1);
+    let command = arguments.next();
+    // 它有自己的运行时（拨动场景时钟）与日志。
+    if command.as_deref() == Some("bench-node") {
+        return bench::run(arguments);
+    }
+    main_with_runtime(command, arguments)
+}
 
 #[tokio::main]
-async fn main() -> ExitCode {
+async fn main_with_runtime(command: Option<String>, arguments: impl Iterator<Item = String>) -> ExitCode {
     // 日志只写标准错误，缺省只有错误；要看过程时设置 RUST_LOG。
     tracing_subscriber::fmt().with_env_filter(EnvFilter::from_default_env()).with_writer(std::io::stderr).init();
-    let mut arguments = std::env::args().skip(1);
-    match run(arguments.next(), arguments).await {
+    match run(command, arguments).await {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
             eprintln!("amai-node-probe: {error}");
@@ -72,6 +85,9 @@ async fn run(command: Option<String>, arguments: impl Iterator<Item = String>) -
     let options = Options::parse(arguments, &["no-wait", "json"])?;
     match command.as_deref() {
         Some("pair") => pair(&options).await,
+        Some("run") => capture::run(&options).await,
+        Some("erase") => capture::erase(&options).await,
+        Some("status") => capture::status(&options).await,
         Some("expect") => expect(&options),
         Some("hub-check") => hub_check::run(&options).await,
         Some(unknown) => Err(ProbeError::new(format!("unknown command {unknown}")).into()),

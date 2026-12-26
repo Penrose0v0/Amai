@@ -1,6 +1,7 @@
 /** Hub 的管理面：授权与保留期限、设置与密钥、模型账号、配对与设备、运行状态。 */
 import { clone, create } from '@bufbuild/protobuf'
 import { Code, ConnectError, type ServiceImpl } from '@connectrpc/connect'
+import { Platform } from '@/gen/amai/node/v1/node_pb'
 import { PrivacyLevel } from '@/gen/amai/v1/common_pb'
 import type { ModelAccountService } from '@/gen/amai/v1/model_accounts_pb'
 import { type PairingService, PairingState } from '@/gen/amai/v1/pairing_pb'
@@ -10,13 +11,13 @@ import {
   EmbeddingReadiness,
   type HostSettings,
   HostSettingsSchema,
-  type MemoryModelSettings,
   ModelProvider,
   ModelSource,
   SecretName,
   type SettingsService,
 } from '@/gen/amai/v1/settings_pb'
 import { ChangeKind, MemoryEngineReadiness, type StatusService } from '@/gen/amai/v1/status_pb'
+import { claudeCode, connectionResult, DEFAULT_OPENAI_URL, engineOf, isOnDevice, modelProblem } from '../domain/models'
 import { stamp } from '../records'
 import type { MockWorld } from '../world'
 
@@ -29,73 +30,69 @@ export function hubServices(world: MockWorld) {
   // 设置
 
   let version = 7n
+  // 第一次运行时用户还什么都没有选，也没有登录过。连着别的设备上的 Hub 时，那里早就设置好了。
+  const fresh = world.node.value.onboardingRequired && !world.node.value.remote
+  // 真的 Hub 总是带上各个来源的缺省值，不只是选中的那一个。
+  const model = {
+    source: fresh ? ModelSource.UNSPECIFIED : ModelSource.CHATGPT_PLAN,
+    provider: ModelProvider.ANTHROPIC,
+    anthropicModel: 'example-large',
+    anthropicEffort: 'high',
+    openaiBaseUrl: DEFAULT_OPENAI_URL,
+    chatgptModel: 'example-large',
+    chatgptReasoningEffort: 'low',
+    claudeCodeModel: 'sonnet',
+  }
   let settings = create(HostSettingsSchema, {
-    memoryModel: {
-      source: ModelSource.CHATGPT_PLAN,
-      provider: ModelProvider.ANTHROPIC,
-      anthropicModel: 'example-large',
-      openaiModel: 'example-large',
-      chatgptModel: 'example-large',
-      claudeCodeModel: 'example-large',
-    },
+    memoryModel: model,
     memoryLanguage: world.options.locale,
     primaryTimeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     storesImages: true,
     imageRetentionDays: 10,
     memoryGenerationEnabled: true,
-    confirmedCloudEngine: 'chatgpt:example-large',
+    ...(fresh ? {} : { confirmedCloudEngine: 'chatgpt-plan:example-large' }),
     initialBackfillHours: 24,
     cloudEngineImages: false,
-    assistant: { model: { source: ModelSource.CHATGPT_PLAN, provider: ModelProvider.ANTHROPIC, chatgptModel: 'example-large' }, cloudAcknowledged: true, screenUserInput: true },
-    backup: { enabled: true, keep: 7, intervalHours: 24, directory: '' },
+    assistant: fresh ? { screenUserInput: true } : { model, cloudAcknowledged: true, screenUserInput: true },
+    backup: {
+      enabled: true,
+      keep: 7,
+      intervalHours: 24,
+      directory: world.platform === Platform.WINDOWS ? 'C:\\Users\\demo\\AppData\\Local\\Amai\\backups' : '/Users/demo/Library/Application Support/Amai/backups',
+    },
     embedding: {},
   })
   const secrets = new Map<SecretName, string>()
-  const account = { signedIn: true, email: 'demo@example.com', planUsageGranted: true, needsWelcome: false }
+  const account = { signedIn: !fresh, email: fresh ? '' : 'demo@example.com', planUsageGranted: !fresh, needsWelcome: false }
 
-  /** 选用的模型会不会把内容发到别处，以及它在授权表里的名字。 */
-  const engineOf = (model: MemoryModelSettings | undefined) => {
-    if (!model) return undefined
-    switch (model.source) {
-      case ModelSource.CHATGPT_PLAN:
-        return { cloud: true, principalName: `chatgpt:${model.chatgptModel}` }
-      case ModelSource.CLAUDE_CODE:
-        return { cloud: true, principalName: `claude-code:${model.claudeCodeModel}` }
-      case ModelSource.API_KEY: {
-        if (model.provider === ModelProvider.ANTHROPIC) return { cloud: true, principalName: `anthropic:${model.anthropicModel}` }
-        const local = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])/.test(model.openaiBaseUrl)
-        return { cloud: !local, principalName: local ? '' : `openai:${model.openaiModel}` }
-      }
-      default:
-        return undefined
-    }
-  }
-  const memoryEngine = () => {
-    const engine = engineOf(settings.memoryModel)
-    return engine ? { ...engine, confirmed: !engine.cloud || settings.confirmedCloudEngine === engine.principalName } : undefined
+  const hasSecret = (name: SecretName) => secrets.has(name)
+  const described = (model = settings.memoryModel) => {
+    const engine = engineOf(model)
+    return engine ? { ...engine, confirmed: engine.cloud && settings.confirmedCloudEngine === engine.principalName } : { cloud: false, principalName: '', confirmed: false }
   }
   const assistantStatus = () => {
-    const engine = engineOf(settings.assistant?.model)
-    if (!engine) return { readiness: AssistantReadiness.NO_MODEL }
-    return { readiness: engine.cloud && !settings.assistant?.cloudAcknowledged ? AssistantReadiness.CLOUD_NOT_ACKNOWLEDGED : AssistantReadiness.READY }
+    if (world.assistant.problem) return world.assistant.problem
+    const model = settings.assistant?.model
+    const engine = engineOf(model)
+    if (!model || !engine) return { readiness: AssistantReadiness.NO_MODEL }
+    if (engine.cloud && !settings.assistant?.cloudAcknowledged) return { readiness: AssistantReadiness.CLOUD_NOT_ACKNOWLEDGED }
+    const problem = modelProblem(model, hasSecret)
+    return problem ? { readiness: AssistantReadiness.UNAVAILABLE, failureKind: problem.kind, failureDetail: problem.detail } : { readiness: AssistantReadiness.READY }
   }
   const embeddingStatus = () => {
-    const { baseUrl = '', confirmedRemote = '' } = settings.embedding ?? {}
-    if (baseUrl === '') return { readiness: EmbeddingReadiness.NOT_CONFIGURED, remote: false }
-    const remote = !/^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])/.test(baseUrl)
+    const { baseUrl = '', model = '', confirmedRemote = '' } = settings.embedding ?? {}
+    if (baseUrl === '' || model === '') return { readiness: EmbeddingReadiness.NOT_CONFIGURED, remote: false }
+    const remote = !isOnDevice(baseUrl)
     return { readiness: remote && confirmedRemote !== baseUrl ? EmbeddingReadiness.REMOTE_NOT_CONFIRMED : EmbeddingReadiness.READY, remote }
   }
-  const settingsResponse = () => {
-    const engine = memoryEngine()
-    return {
-      settings,
-      version,
-      updateTime: stamp(now),
-      ...(engine ? { memoryEngine: engine } : {}),
-      assistantStatus: assistantStatus(),
-      embeddingStatus: embeddingStatus(),
-    }
-  }
+  const settingsResponse = () => ({
+    settings,
+    version,
+    updateTime: stamp(now),
+    memoryEngine: described(),
+    assistantStatus: assistantStatus(),
+    embeddingStatus: embeddingStatus(),
+  })
   const settingsChanged = () => {
     version += 1n
     store.changed([ChangeKind.SETTINGS, ''])
@@ -107,6 +104,7 @@ export function hubServices(world: MockWorld) {
     updateSettings({ settings: next, updateMask, expectedVersion }) {
       if (expectedVersion !== 0n && expectedVersion !== version) throw new ConnectError('settings changed since they were read', Code.Aborted)
       if (!next || !updateMask) throw new ConnectError('nothing to update', Code.InvalidArgument)
+      if (!/^(https?:\/\/.+)?$/.test(next.embedding?.baseUrl ?? '')) throw new ConnectError('embedding.base_url is not a web address', Code.InvalidArgument)
       const updated = clone(HostSettingsSchema, settings)
       for (const path of updateMask.paths) copyPath(next, updated, path)
       settings = updated
@@ -119,15 +117,14 @@ export function hubServices(world: MockWorld) {
         return { name, isSet: value !== undefined, masked: value === undefined ? '' : mask(value) }
       }),
     }),
+    // 与真的 Hub 一样，密钥的改动不发变更通知。
     setSecret({ name, value }) {
       if (value.trim() === '') throw new ConnectError('the secret is empty', Code.InvalidArgument)
       secrets.set(name, value.trim())
-      settingsChanged()
       return { secret: { name, isSet: true, masked: mask(value.trim()) } }
     },
     deleteSecret({ name }) {
       secrets.delete(name)
-      settingsChanged()
       return {}
     },
   }
@@ -144,31 +141,31 @@ export function hubServices(world: MockWorld) {
       Object.assign(account, { signedIn: false, email: '', planUsageGranted: false, needsWelcome: false })
       return { revoked: true, account }
     },
-    listChatGPTModels: () => ({
-      models: [
-        { slug: 'example-large', displayName: 'Example Large' },
-        { slug: 'example-mini', displayName: 'Example Mini' },
-      ],
-    }),
+    listChatGPTModels() {
+      if (!account.signedIn) throw new ConnectError('sign_in_required', Code.FailedPrecondition)
+      return {
+        models: [
+          { slug: 'example-large', displayName: 'Example Large' },
+          { slug: 'example-mini', displayName: 'Example Mini' },
+        ],
+      }
+    },
     markChatGPTWelcomed() {
       account.needsWelcome = false
       return { account }
     },
-    detectClaudeCode: ({ configuredPath }) =>
-      configuredPath.includes('missing')
-        ? { result: { case: 'failure', value: { kind: 'tool_not_found', detail: configuredPath } } }
-        : { result: { case: 'status', value: { executable: '/usr/local/bin/claude', version: '9.9.9', loggedIn: true, authMethod: 'claude.ai', subscriptionType: 'pro' } } },
-    async testModelConnection({ model }, { signal }) {
+    async detectClaudeCode({ configuredPath }, { signal }) {
+      await pause(300, signal)
+      return claudeCode(configuredPath)
+    },
+    async testModelConnection({ model, apiKey }, { signal }) {
+      if (!model || (model.source !== ModelSource.API_KEY && model.source !== ModelSource.CHATGPT_PLAN)) {
+        throw new ConnectError('this source cannot be tested', Code.InvalidArgument)
+      }
       await pause(800, signal)
-      const name = model?.anthropicModel ?? model?.openaiModel ?? ''
-      return name.includes('missing')
-        ? { result: { case: 'failure', value: { kind: 'missing_model', statusCode: 404, detail: name } } }
-        : { result: { case: 'success', value: { model: name || 'example-large', inputTokens: 12, outputTokens: 3 } } }
+      return connectionResult(model, (name) => apiKey !== '' || secrets.has(name))
     },
-    describeMemoryEngine({ model }) {
-      const engine = engineOf(model)
-      return engine ? { engine: { ...engine, confirmed: false } } : {}
-    },
+    describeMemoryEngine: ({ model }) => ({ engine: described(model) }),
   }
 
   // 授权与保留期限
@@ -177,16 +174,20 @@ export function hubServices(world: MockWorld) {
   const grant = (principal: string, scope: string, maxLevel: PrivacyLevel, sensitiveConfirmed = false, allowsImages = false) =>
     grants.set(`${principal}\n${scope}`, { principal, scope, maxLevel, sensitiveConfirmed, allowsImages })
   for (const scope of ['observation', 'activity', 'memory:general', 'memory:work', 'memory:goals', 'memory:social']) grant('assistant', scope, PrivacyLevel.L1)
-  for (const scope of ['activity', 'memory:general', 'memory:work']) grant('external:claude-code', scope, PrivacyLevel.L1)
-  grant('external:notes-sync', 'memory:work', PrivacyLevel.L2, true)
-  let textRetentionDays: number | undefined
+  if (world.options.scale !== 'empty') {
+    for (const scope of ['activity', 'memory:general', 'memory:work']) grant('external:claude-code', scope, PrivacyLevel.L1)
+    grant('external:mcp:claude-desktop', 'observation', PrivacyLevel.L1, false, true)
+    grant('external:mcp:claude-desktop', 'activity', PrivacyLevel.L0)
+    grant('external:notes-sync', 'memory:work', PrivacyLevel.L2, true)
+    grant('engine:chatgpt:example-large', 'engine', PrivacyLevel.L3)
+  }
 
   const privacyService: ServiceImpl<typeof PrivacyService> = {
     listGrants: () => ({ grants: [...grants.values()].sort((a, b) => (a.principal + a.scope < b.principal + b.scope ? -1 : 1)) }),
     setGrant({ principal, scope, maxLevel, sensitiveConfirmed, allowsImages }) {
       if (principal !== 'assistant' && !/^external:.+/.test(principal)) throw new ConnectError('unknown principal', Code.InvalidArgument)
       if (maxLevel < PrivacyLevel.L0 || maxLevel > PrivacyLevel.L2) throw new ConnectError('this level cannot be granted', Code.InvalidArgument)
-      if (maxLevel === PrivacyLevel.L2 && !sensitiveConfirmed) throw new ConnectError('granting L2 needs a confirmation', Code.FailedPrecondition)
+      if (maxLevel === PrivacyLevel.L2 && !sensitiveConfirmed) throw new ConnectError('granting L2 needs a confirmation', Code.InvalidArgument)
       grant(principal, scope, maxLevel, sensitiveConfirmed, allowsImages)
       store.changed([ChangeKind.GRANT, principal])
       return {}
@@ -232,10 +233,21 @@ export function hubServices(world: MockWorld) {
         unclassifiedMemories: unclassified('memory', store.memories.keys()),
       }
     },
-    getRetention: () => ({ ...(textRetentionDays === undefined ? {} : { textRetentionDays }), storesImages: true, imageRetentionDays: 10, settingsVersion: version }),
-    setRetention({ textRetentionDays: days, settingsVersion }) {
-      if (settingsVersion !== 0n && settingsVersion !== version) throw new ConnectError('settings changed since they were read', Code.Aborted)
-      textRetentionDays = days
+    // 与设置里的是同一份，只是换了个入口。
+    getRetention() {
+      const { textRetentionDays, storesImages, imageRetentionDays } = settings
+      return {
+        ...(textRetentionDays === undefined ? {} : { textRetentionDays }),
+        ...(imageRetentionDays === undefined ? {} : { imageRetentionDays }),
+        storesImages,
+        settingsVersion: version,
+      }
+    },
+    setRetention({ textRetentionDays, settingsVersion }) {
+      if (settingsVersion !== version) throw new ConnectError('settings changed since they were read', Code.Aborted)
+      settings = clone(HostSettingsSchema, settings)
+      if (textRetentionDays === undefined) delete settings.textRetentionDays
+      else settings.textRetentionDays = textRetentionDays
       settingsChanged()
       return { settingsVersion: version }
     },
@@ -291,8 +303,15 @@ export function hubServices(world: MockWorld) {
 
   const statusService: Partial<ServiceImpl<typeof StatusService>> = {
     getStatus() {
-      const engine = memoryEngine()
-      const readiness = !engine ? MemoryEngineReadiness.NOT_CONFIGURED : engine.confirmed ? MemoryEngineReadiness.READY : MemoryEngineReadiness.CLOUD_NOT_CONFIRMED
+      const engine = described()
+      const model = settings.memoryModel
+      const readiness = !engineOf(model)
+        ? MemoryEngineReadiness.NOT_CONFIGURED
+        : engine.cloud && !engine.confirmed
+          ? MemoryEngineReadiness.CLOUD_NOT_CONFIRMED
+          : model && modelProblem(model, hasSecret)
+            ? MemoryEngineReadiness.UNAVAILABLE
+            : MemoryEngineReadiness.READY
       const pendingBlocks = [...store.blocks.values()].filter((block) => block.level === PrivacyLevel.UNSPECIFIED).length
       return {
         memoryGeneration: {

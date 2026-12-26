@@ -2,9 +2,12 @@
 //!
 //! 交给界面的错误只有两类要特别处理：没有得到 Hub 的结论，与 Hub 不再接受这台设备（[`interface_error`]）。
 
+use std::time::Duration;
+
 use amai_contract::hub;
 use bytes::Bytes;
 use connectrpc::ConnectError;
+use connectrpc::client::CallOptions;
 use futures::future::BoxFuture;
 use futures::stream::{BoxStream, StreamExt, TryStreamExt};
 use http::{Request, Response};
@@ -15,6 +18,9 @@ use super::changes::{ChangeSource, ChangeStream};
 use crate::export::{ExportHub, JsonStream, MarkdownStream};
 use crate::hub::{HubClient, HubError, Priority};
 use crate::service::{Body, HubForward, interface_error};
+
+/// 导出时 Hub 先把全部内容整理好才发出第一条，数据多时远不止平常调用的时限。
+const EXPORT_TIMEOUT: Duration = Duration::from_secs(600);
 
 impl HubForward for HubClient {
     fn forward(
@@ -82,7 +88,9 @@ impl ExportHub for HubClient {
     ) -> BoxFuture<'static, Result<MarkdownStream, ConnectError>> {
         let client = self.service(hub::ExportServiceClient::new);
         Box::pin(async move {
-            let stream = client.export_markdown(request).await.map_err(|error| interface_error(error.into()))?;
+            let options = CallOptions::default().with_timeout(EXPORT_TIMEOUT);
+            let stream = client.export_markdown_with_options(request, options).await;
+            let stream = stream.map_err(|error| interface_error(error.into()))?;
             let files: MarkdownStream = messages!(stream);
             Ok(files)
         })
@@ -99,7 +107,9 @@ impl ExportHub for HubClient {
         let client = self.service(hub::ExportServiceClient::new);
         Box::pin(async move {
             let request = hub::ExportJSONRequest::default();
-            let stream = client.export_json(request).await.map_err(|error| interface_error(error.into()))?;
+            let options = CallOptions::default().with_timeout(EXPORT_TIMEOUT);
+            let stream = client.export_json_with_options(request, options).await;
+            let stream = stream.map_err(|error| interface_error(error.into()))?;
             let pieces: JsonStream = messages!(stream);
             Ok(pieces)
         })

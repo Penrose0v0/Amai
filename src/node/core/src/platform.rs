@@ -41,6 +41,9 @@ pub struct Platform {
     pub selection: Arc<dyn SelectionSource>,
     pub secrets: Arc<dyn SecretStore>,
     pub apps: Arc<dyn AppCatalog>,
+    /// 没有 Unix socket，同机的 Hub 在命名管道上。
+    #[cfg(windows)]
+    pub pipes: Arc<dyn PipeConnector>,
 }
 
 /// 订阅的凭据：释放时取消订阅。
@@ -472,6 +475,20 @@ pub struct AppInfo {
 }
 
 pub trait AppCatalog: Send + Sync {
-    /// 这台设备上装着这个应用时，它的显示名与图标。`icon_size` 是边长（像素）。
+    /// 这台设备上装着这个应用时，它的显示名与图标。`icon_size` 是边长（像素），为 0 时只查名字。
     fn info(&self, app_id: &str, icon_size: u32) -> Option<AppInfo>;
+}
+
+// MARK: 同机的 Hub
+
+/// 连接 Windows 的命名管道。
+#[cfg(windows)]
+pub trait PipeConnector: Send + Sync {
+    /// 管道的实例都被占用时等到有空的为止。
+    ///
+    /// 只交出当前用户自己建的管道，否则是 `PermissionDenied`：名字可能被别的用户抢先占用，而随后要把引导令牌交给它。
+    fn connect<'a>(
+        &'a self,
+        name: &'a str,
+    ) -> BoxFuture<'a, std::io::Result<tokio::net::windows::named_pipe::NamedPipeClient>>;
 }

@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -571,7 +572,7 @@ func TestRun_FreshInstall(t *testing.T) {
 func TestRun_FreshInstallTakesTheAppConfig(t *testing.T) {
 	root := t.TempDir()
 	memory := filepath.Join(root, "memory")
-	writeFile(t, filepath.Join(root, "config.json"), `{"memory": {"root": "`+memory+`", "language": "ja"}, "observations": {"storesImages": false}}`)
+	writeFile(t, filepath.Join(root, "config.json"), `{"memory": {"root": `+strconv.Quote(memory)+`, "language": "ja"}, "observations": {"storesImages": false}}`)
 	dir := filepath.Join(root, "store")
 	report, err := Run(ctxBg, Options{DataDir: dir, SwiftRoot: root})
 	if err != nil || report.Outcome != OutcomeFresh || !report.SettingsImported {
@@ -601,7 +602,7 @@ func TestRun_RefusesLegacyDataWithoutADatabase(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			root := t.TempDir()
 			memory := filepath.Join(root, "memory")
-			writeFile(t, filepath.Join(root, "config.json"), `{"memory": {"root": "`+memory+`"}}`)
+			writeFile(t, filepath.Join(root, "config.json"), `{"memory": {"root": `+strconv.Quote(memory)+`}}`)
 			seed(root, memory)
 			dir := filepath.Join(root, "store")
 			report, err := Run(ctxBg, Options{DataDir: dir, SwiftRoot: root})
@@ -620,7 +621,7 @@ func TestRun_RefusesLegacyDataWithoutADatabase(t *testing.T) {
 	t.Run("not legacy", func(t *testing.T) {
 		root := t.TempDir()
 		memory := filepath.Join(root, "memory")
-		writeFile(t, filepath.Join(root, "config.json"), `{"memory": {"root": "`+memory+`"}}`)
+		writeFile(t, filepath.Join(root, "config.json"), `{"memory": {"root": `+strconv.Quote(memory)+`}}`)
 		writeFile(t, filepath.Join(memory, ".obsidian", "notes.md"), "x")
 		writeFile(t, filepath.Join(memory, "README.txt"), "x")
 		writeFile(t, filepath.Join(root, "extracted", "2026-10-19", "frames.json"), "[]")
@@ -683,7 +684,7 @@ func TestRun_LeftoverExportsAreNotLegacyData(t *testing.T) {
 			if _, err := os.Stat(marker); err != nil {
 				t.Fatal(err)
 			}
-			writeFile(t, filepath.Join(root, "config.json"), `{"memory": {"root": "`+copied+`"}}`)
+			writeFile(t, filepath.Join(root, "config.json"), `{"memory": {"root": `+strconv.Quote(copied)+`}}`)
 			c.change(copied)
 			before, err := os.ReadFile(filepath.Join(copied, "work.md"))
 			if err != nil {

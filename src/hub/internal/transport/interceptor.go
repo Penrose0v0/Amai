@@ -14,6 +14,7 @@ import (
 
 	"github.com/Penrose0v0/Amai/src/hub/gen/amai/v1/amaiv1connect"
 	"github.com/Penrose0v0/Amai/src/hub/internal/auth"
+	"github.com/Penrose0v0/Amai/src/hub/internal/localipc"
 )
 
 // 不需要令牌的方法：握手、配对、取挑战、登录（session.proto、pairing.proto：其余服务都需要）。
@@ -156,8 +157,8 @@ var errRevoked = errors.New("transport: the device was revoked")
 func revokedDuring(ctx context.Context) bool { return errors.Is(context.Cause(ctx), errRevoked) }
 
 func transportName(ctx context.Context) string {
-	if auth.PeerFrom(ctx).Unix {
-		return "unix"
+	if auth.PeerFrom(ctx).Local {
+		return localipc.Network
 	}
 	return "tls"
 }

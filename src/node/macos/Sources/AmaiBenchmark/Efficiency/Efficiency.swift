@@ -21,10 +21,17 @@ enum EfficiencyEvaluator {
     /// 资源读数（CPU、GPU、内存、能耗）的运行条件，带上评测方法（docs/benchmark.md §7.7）。
     /// 条件不同的测量 `compare` 标为不可比：方法 2 的资源读数不与方法 1（结果里没有这段说明）的比较；其余指标的条件不变。
     /// 压力实验在评测进程里运行时（没有设 `stressWorker`：单元测试与参照测试）条件保持原样，参照不随之改变。
+    /// 评价另一个进程里的 Node 时也写明：感知的读数是那个进程的，不与在评测进程里采集的比较。
     static func resourceConditions(_ ctx: EvalContext, _ base: String) -> String {
+        let base = hasNodeProcess(ctx) ? "\(base)；感知在独立的 Node 进程" : base
         guard ctx.options.stressWorker != nil else { return base }
         return "\(base)；评测方法 \(BenchResult.currentMethod)：压力实验在独立进程，场景结束即关闭 Host"
     }
+
+    /// 被评价的 Node 在另一个进程里（docs/benchmark.md §7.13）。
+    static func hasNodeProcess(_ ctx: EvalContext) -> Bool { ctx.options.driver?.node != nil }
+    /// 这一阶段量的是那个进程：不含画合成画面的开销，只含收下画面的。
+    static func measuresNode(_ ctx: EvalContext, _ stage: String) -> Bool { hasNodeProcess(ctx) && stage.hasPrefix("perception") }
 
     static func hours(_ rows: [(run: ScenarioRun, r: StageResources)]) -> Double {
         rows.reduce(0) { $0 + ($1.r.contentSeconds ?? $1.run.contentSeconds) } / 3600
@@ -43,10 +50,11 @@ enum EfficiencyEvaluator {
             let variant = "阶段=\(stage)"
             let cpu = rows.reduce(0) { $0 + $1.r.cpuSeconds }
             let harness = stage.hasPrefix("perception") ? rows.reduce(0) { $0 + $1.run.trace.harnessSeconds } : 0
+            let isolated = measuresNode(ctx, stage)
             let conditions = resourceConditions(ctx, "每小时屏幕活动；评测机器上测得")
             ctx.add(MetricWriter(MetricCatalog.cpuSeconds, datasets: ids, conditions: conditions).value(
                 h > 0 ? cpu / h : cpu, n: rows.count, variant: variant,
-                note: harness > 0 ? "含评测装置画合成画面的约 \(String(format: "%.0f", harness / max(h, 1e-9))) 秒/小时（墙钟，单线程，上界）；扣除后约 \(String(format: "%.0f", max(0, cpu - harness) / max(h, 1e-9))) 秒/小时" : nil
+                note: harness > 0 ? "含评测装置\(isolated ? "经管道送来合成画面" : "画合成画面")的约 \(String(format: "%.0f", harness / max(h, 1e-9))) 秒/小时（墙钟，单线程，上界）；扣除后约 \(String(format: "%.0f", max(0, cpu - harness) / max(h, 1e-9))) 秒/小时" : nil
             ))
             let child = rows.reduce(0) { $0 + $1.r.childCpuSeconds }
             if child > 0.5 {
@@ -62,7 +70,7 @@ enum EfficiencyEvaluator {
             let wall = rows.reduce(0) { $0 + $1.r.wallSeconds }
             ctx.add(MetricWriter(MetricCatalog.memoryAverage, datasets: ids, conditions: resourceConditions(ctx, "进程 phys_footprint，每 100 ms 采样")).value(
                 wall > 0 ? rows.reduce(0) { $0 + $1.r.averageFootprintMB * $1.r.wallSeconds } / wall : 0, n: rows.count, variant: variant,
-                note: stage.hasPrefix("perception") ? "含评测装置的合成画面（每块屏幕一张 2 倍分辨率的位图）" : nil
+                note: stage.hasPrefix("perception") ? "含评测装置的合成画面（每块屏幕一张 2 倍分辨率的位图\(isolated ? "，经管道收到的那一份" : "")）" : nil
             ))
             ctx.add(MetricWriter(MetricCatalog.memoryPeak, datasets: ids, conditions: resourceConditions(ctx, "进程 phys_footprint，每 100 ms 采样")).value(
                 rows.map(\.r.peakFootprintMB).max() ?? 0, n: rows.count, variant: variant
@@ -70,7 +78,7 @@ enum EfficiencyEvaluator {
         }
         if !anyGPU {
             ctx.add(MetricWriter(MetricCatalog.gpuSeconds).notApplicable(
-                "内核的进程 GPU 时间读数为 0：无法区分「没有用到 GPU」与「这台机器不上报」，不记为 0。Apple Vision 的识别可能用到 GPU / ANE，本机模型推理肯定用到——需要 powermetrics（root）才能测"
+                (hasNodeProcess(ctx) ? "读不到 Node 进程的 GPU 时间；其余阶段：" : "") + "内核的进程 GPU 时间读数为 0：无法区分「没有用到 GPU」与「这台机器不上报」，不记为 0。Apple Vision 的识别可能用到 GPU / ANE，本机模型推理肯定用到——需要 powermetrics（root）才能测"
             ))
         }
         // 按进程分列（另外的指标；上面几项不变，量的仍是评测进程）。
@@ -81,6 +89,10 @@ enum EfficiencyEvaluator {
     static let noHubProcess = "进程内驱动：被测系统与评测在同一个进程里，没有单独的 Host 进程"
 
     static func processVariant(_ stage: String, _ process: String) -> String { "阶段=\(stage)；进程=\(process)" }
+
+    static func clientNote(_ ctx: EvalContext, _ stage: String) -> String {
+        measuresNode(ctx, stage) ? "Node 进程（含收下合成画面的开销；评测装置在另一个进程里）" : "评测进程自己（感知与评测装置在其中）"
+    }
 
     /// CPU 与内存按进程分列：Node（评测进程，感知在其中）、Hub（被测系统所在的进程）、合计。
     static func processCompute(_ ctx: EvalContext, stage: String, rows: [(run: ScenarioRun, r: StageResources)]) {
@@ -94,12 +106,13 @@ enum EfficiencyEvaluator {
 
         let cpu = MetricWriter(MetricCatalog.processCpuSeconds, datasets: ids, conditions: resourceConditions(ctx, "每小时屏幕活动；评测机器上测得"))
         let client = rows.reduce(0) { $0 + $1.r.cpuSeconds }, children = rows.reduce(0) { $0 + $1.r.childCpuSeconds }
-        ctx.add(cpu.value(perHour(client), n: rows.count, variant: processVariant(stage, "Client"), note: "评测进程自己（感知与评测装置在其中）"))
+        ctx.add(cpu.value(perHour(client), n: rows.count, variant: processVariant(stage, "Client"), note: clientNote(ctx, stage)))
         if hasHub {
             let hub = hosts.reduce(0) { $0 + $1.cpuSeconds + ($1.childCpuSeconds ?? 0) }
             ctx.add(cpu.value(perHour(hub), n: rows.count, variant: processVariant(stage, "Host"),
                               note: hosts.contains { $0.childCpuSeconds == nil } ? "Host 没有报告它的子进程的 CPU 时间：不含在内" : "含 Host 报告的已结束子进程"))
-            ctx.add(cpu.value(perHour(client + children + hub), n: rows.count, variant: processVariant(stage, "合计"), note: "Client + 评测进程已结束的子进程 + Host"))
+            ctx.add(cpu.value(perHour(client + children + hub), n: rows.count, variant: processVariant(stage, "合计"),
+                              note: measuresNode(ctx, stage) ? "Client + Host" : "Client + 评测进程已结束的子进程 + Host"))
         } else {
             ctx.add(cpu.notApplicable(noHubProcess, variant: processVariant(stage, "Host")))
             ctx.add(cpu.value(perHour(client + children), n: rows.count, variant: processVariant(stage, "合计"), note: "没有 Host 进程：评测进程与它已结束的子进程"))
@@ -134,8 +147,8 @@ enum EfficiencyEvaluator {
             let seconds = hours(rows) * 3600
             ctx.add(MetricWriter(MetricCatalog.extraPower, datasets: rows.map(\.run.datasetId), conditions: resourceConditions(ctx, "内核按进程记账的能耗（proc_pid_rusage ri_energy_nj），评测机器上测得")).value(
                 seconds > 0 ? energies.reduce(0, +) / seconds : 0, n: rows.count, variant: "阶段=\(stage)",
-                note: "阶段能耗合计 \(MeasureUnit.joules.format(energies.reduce(0, +)))，对应 \(String(format: "%.0f", seconds)) 秒屏幕活动；只含本进程 CPU 侧的估算，不含 GPU / ANE、屏幕与云端"
-                    + (stage.hasPrefix("perception") ? "；含评测装置画合成画面的开销" : "")
+                note: "阶段能耗合计 \(MeasureUnit.joules.format(energies.reduce(0, +)))，对应 \(String(format: "%.0f", seconds)) 秒屏幕活动；只含\(measuresNode(ctx, stage) ? "Node 进程" : "本进程") CPU 侧的估算，不含 GPU / ANE、屏幕与云端"
+                    + (stage.hasPrefix("perception") ? "；含评测装置\(measuresNode(ctx, stage) ? "经管道送来" : "画")合成画面的开销" : "")
             ))
         }
         if !any {
@@ -150,7 +163,7 @@ enum EfficiencyEvaluator {
             func power(_ joules: Double) -> Double { seconds > 0 ? joules / seconds : 0 }
             let w = MetricWriter(MetricCatalog.processExtraPower, datasets: rows.map(\.run.datasetId), conditions: resourceConditions(ctx, "内核按进程记账的能耗（proc_pid_rusage ri_energy_nj），评测机器上测得"))
             let client = energies.reduce(0, +)
-            ctx.add(w.value(power(client), n: rows.count, variant: processVariant(stage, "Client"), note: "评测进程自己（感知与评测装置在其中）"))
+            ctx.add(w.value(power(client), n: rows.count, variant: processVariant(stage, "Client"), note: clientNote(ctx, stage)))
             let hosts = rows.compactMap(\.r.hub)
             if hosts.count == rows.count {
                 let hubEnergies = hosts.compactMap(\.energyJoules)

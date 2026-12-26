@@ -289,7 +289,7 @@ enum EquivalenceReference {
         let data = pipe.fileHandleForReading.readDataToEndOfFile()
         process.waitUntilExit()
         guard process.terminationStatus == 0 else { throw TestHubError("cannot read the equivalence reference") }
-        return shifted(try JSONDecoder().decode([String: [[String]]].self, from: data))
+        return withCurrentRules(shifted(try JSONDecoder().decode([String: [[String]]].self, from: data)))
     }
 
     /// 录制参照时 `Synth.base` 的值（2026-12-17 10:00 JST）。
@@ -309,6 +309,13 @@ enum EquivalenceReference {
                 }
             }
         }
+    }
+
+    /// 参照里记着录制时的 L4 规则版本（`rules-2`）。之后的版本只增加了应用，合成流里没有它们：判定相同，写下的是现在的版本号。
+    static func withCurrentRules(_ tables: [String: [[String]]]) -> [String: [[String]]] {
+        let current = RuleCloudProhibitionDetector().version
+        let renamed = ["t:rules-2": "t:\(current)", "t:auto:l4-rules-2": "t:auto:l4-\(current)"]
+        return tables.mapValues { rows in rows.map { row in row.map { renamed[$0] ?? $0 } } }
     }
 }
 

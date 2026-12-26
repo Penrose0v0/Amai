@@ -58,8 +58,8 @@ type SessionServiceClient interface {
 	// 用设备密钥对 nonce 的签名换取短期访问令牌。
 	Login(context.Context, *connect.Request[v1.LoginRequest]) (*connect.Response[v1.LoginResponse], error)
 	// 同机的 Node 上报运行时提示（电源档位、用户是否正在与助手交互），Hub 据此推迟记忆生成这类重活
-	// （docs/host-client-architecture.md §5.7）。只接受经本机 Unix socket 连接、与 Hub 属于同一用户的设备，
-	// 其他连接返回 PERMISSION_DENIED；Hub 与 Node 不在同一台机器上时不需要上报。
+	// （docs/host-client-architecture.md §5.7）。只接受经本机通道（Unix socket，Windows 上是命名管道）连接、与 Hub 属于同一用户
+	// 的设备，其他连接返回 PERMISSION_DENIED；Hub 与 Node 不在同一台机器上时不需要上报。
 	// 提示只在 valid_for_seconds 之内有效：Node 应在这之内重复上报（状态变化时立即上报）；过期的提示按没有处理。
 	// Hub 没有装记忆生成时 UNIMPLEMENTED。
 	ReportRuntimeHints(context.Context, *connect.Request[v1.ReportRuntimeHintsRequest]) (*connect.Response[v1.ReportRuntimeHintsResponse], error)
@@ -154,8 +154,8 @@ type SessionServiceHandler interface {
 	// 用设备密钥对 nonce 的签名换取短期访问令牌。
 	Login(context.Context, *connect.Request[v1.LoginRequest]) (*connect.Response[v1.LoginResponse], error)
 	// 同机的 Node 上报运行时提示（电源档位、用户是否正在与助手交互），Hub 据此推迟记忆生成这类重活
-	// （docs/host-client-architecture.md §5.7）。只接受经本机 Unix socket 连接、与 Hub 属于同一用户的设备，
-	// 其他连接返回 PERMISSION_DENIED；Hub 与 Node 不在同一台机器上时不需要上报。
+	// （docs/host-client-architecture.md §5.7）。只接受经本机通道（Unix socket，Windows 上是命名管道）连接、与 Hub 属于同一用户
+	// 的设备，其他连接返回 PERMISSION_DENIED；Hub 与 Node 不在同一台机器上时不需要上报。
 	// 提示只在 valid_for_seconds 之内有效：Node 应在这之内重复上报（状态变化时立即上报）；过期的提示按没有处理。
 	// Hub 没有装记忆生成时 UNIMPLEMENTED。
 	ReportRuntimeHints(context.Context, *connect.Request[v1.ReportRuntimeHintsRequest]) (*connect.Response[v1.ReportRuntimeHintsResponse], error)

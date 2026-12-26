@@ -28,6 +28,7 @@ func TestStartupReporter_WritesTheProgressAndRemovesIt(t *testing.T) {
 		t.Errorf("rewritten within a second: %+v", again)
 	}
 	r.status.UpdatedAt = r.status.UpdatedAt.Add(-2 * time.Second)
+	time.Sleep(20 * time.Millisecond) // Windows 的时钟最多约 16 毫秒才走一格。
 	r.progress(store.MigrationProgress{Name: "x", Percent: 10})
 	if again, _ := ReadStartupStatus(dir); again.UpdatedAt.Equal(first.UpdatedAt) || !again.StartedAt.Equal(first.StartedAt) {
 		t.Errorf("the heartbeat did not move: %+v", again)

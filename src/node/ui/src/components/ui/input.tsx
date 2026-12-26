@@ -1,4 +1,5 @@
 import type { ComponentProps } from 'react'
+import { dayString } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
 const field =
@@ -19,6 +20,8 @@ export function DateTimeInput({ value, onChange, className, ...props }: Omit<Com
     <input
       type="datetime-local"
       step={1}
+      // 年份只有四位：Chromium 才会在写完四位之后接着到"时"。
+      max="9999-12-31T23:59:59"
       className={cn(field, 'h-7 w-auto px-2 tabular-nums', className)}
       value={localValue(value)}
       onChange={(event) => {
@@ -31,7 +34,9 @@ export function DateTimeInput({ value, onChange, className, ...props }: Omit<Com
   )
 }
 
+/** 本地的年月日与时刻，与 `new Date(…)` 读它时互为逆运算：公元 2 年的时区差不是整分钟，自己换算会差几十秒。 */
 function localValue(date: Date): string {
-  const local = new Date(date.getTime() - date.getTimezoneOffset() * 60_000)
-  return local.toISOString().slice(0, 19)
+  const [hours, minutes, seconds] = [date.getHours(), date.getMinutes(), date.getSeconds()].map((value) => String(value).padStart(2, '0'))
+  // 浏览器自己把整分钟写成不带秒的样子。写法与它一致，React 才不会在每次渲染时都重设一遍、打断正在输入的人。
+  return `${dayString(date)}T${hours}:${minutes}${seconds === '00' ? '' : `:${seconds}`}`
 }

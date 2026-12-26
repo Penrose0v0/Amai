@@ -28,7 +28,7 @@ pub struct SystemNotificationSource;
 
 impl SystemEventSource for SystemNotificationSource {
     fn subscribe(&self, handler: Arc<dyn Fn(SystemEvent) + Send + Sync>) -> Subscription {
-        main_loop::expect_running("sleep and lock");
+        main_loop::expect_running();
         let delivery = Arc::new(Delivery { order: Mutex::new(()), handler });
 
         // 先订阅、再查现状：反过来会漏掉两步之间的变化。
@@ -158,8 +158,36 @@ unsafe extern "C-unwind" fn release_handler(info: NonNull<c_void>) {
     unsafe { Arc::decrement_strong_count(info.as_ptr().cast::<NetworkHandler>()) };
 }
 
-unsafe extern "C-unwind" fn changed(_store: NonNull<SCDynamicStore>, _keys: NonNull<CFArray>, info: *mut c_void) {
-    // SAFETY: 系统在回调期间持有 `info`，它指向 `NetworkHandler`。
-    let handler = unsafe { &*info.cast::<NetworkHandler>() };
-    handler();
+unsafe extern "C-unwind" fn changed(_store: NonNull<SCDynamicStore>, keys: NonNull<CFArray>, info: *mut c_void) {
+    // SAFETY: 数组在回调期间有效，里面是字符串。
+    let keys = unsafe { keys.as_ref().cast_unchecked::<CFString>() };
+    if keys.iter().any(|key| can_affect_connections(&key.to_string())) {
+        // SAFETY: 系统在回调期间持有 `info`，它指向 `NetworkHandler`。
+        let handler = unsafe { &*info.cast::<NetworkHandler>() };
+        handler();
+    }
+}
+
+/// 附近设备之间直连（隔空投送等）用的网卡不算：没有人在用电脑时，它们也每隔两三分钟起落一次。
+fn can_affect_connections(key: &str) -> bool {
+    const PEER_TO_PEER: [&str; 2] = ["awdl", "llw"];
+    let interface = key.strip_prefix("State:/Network/Interface/").and_then(|rest| rest.split('/').next());
+    !interface.is_some_and(|interface| PEER_TO_PEER.iter().any(|prefix| interface.starts_with(prefix)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn peer_to_peer_interfaces_do_not_count_as_a_network_change() {
+        for key in
+            ["State:/Network/Global/IPv4", "State:/Network/Interface/en0/IPv4", "State:/Network/Interface/utun2/IPv6"]
+        {
+            assert!(can_affect_connections(key), "{key}");
+        }
+        for key in ["State:/Network/Interface/awdl0/IPv6", "State:/Network/Interface/llw0/IPv6"] {
+            assert!(!can_affect_connections(key), "{key}");
+        }
+    }
 }

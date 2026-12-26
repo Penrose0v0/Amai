@@ -15,6 +15,7 @@ import type common from '@/locales/ui/common.json'
 import type devices from '@/locales/ui/devices.json'
 import type main from '@/locales/ui/main.json'
 import type memories from '@/locales/ui/memories.json'
+import type models from '@/locales/ui/models.json'
 import type onboarding from '@/locales/ui/onboarding.json'
 import type people from '@/locales/ui/people.json'
 import type screen from '@/locales/ui/screen.json'
@@ -30,6 +31,7 @@ type Supplements = typeof activity &
   typeof devices &
   typeof main &
   typeof memories &
+  typeof models &
   typeof onboarding &
   typeof people &
   typeof screen &

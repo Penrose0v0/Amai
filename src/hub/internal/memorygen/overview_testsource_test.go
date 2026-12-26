@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"net/url"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -53,8 +52,7 @@ func newTestOverviewSource(t testing.TB, s *store.Store) OverviewSource {
 	if err != nil {
 		t.Fatalf("overview test source: %v", err)
 	}
-	location := url.URL{Scheme: "file", Path: path}
-	db, err := sql.Open("sqlite", location.String()+"?_pragma=busy_timeout(5000)&_pragma=query_only(ON)")
+	db, err := sql.Open("sqlite", store.FileURI(path)+"?_pragma=busy_timeout(5000)&_pragma=query_only(ON)")
 	if err != nil {
 		t.Fatalf("overview test source: open: %v", err)
 	}

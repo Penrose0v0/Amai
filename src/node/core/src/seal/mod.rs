@@ -91,6 +91,17 @@ impl Sealer {
         Sealed { batch, report }
     }
 
+    /// 封装一整批，`stores_images` 时连同图像。每张图像占用 CPU 几十毫秒，在阻塞线程上调用。
+    pub fn seal_all(&self, batch: &CaptureBatch, stores_images: bool) -> Sealed {
+        let mut sealed = self.seal(batch);
+        if stores_images {
+            for (captured, surface) in batch.surfaces.iter().zip(&mut sealed.batch.surfaces) {
+                surface.image = ImageSource::of(captured).map(|source| self.seal_image(&source));
+            }
+        }
+        sealed
+    }
+
     /// 封装一张窗口画面。占用 CPU 几十毫秒，在阻塞线程上调用。
     pub fn seal_image(&self, source: &ImageSource) -> SealedImage {
         guarded(|| source.seal(&self.rules, self.encoder.as_ref())).unwrap_or(MASKING_FAILED)

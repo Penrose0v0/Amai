@@ -177,6 +177,31 @@ public enum SUTIngestPath: String, Codable, Sendable {
     case direct
 }
 
+/// 已经封装好的一批：可以离开采集设备的就是这些。
+public struct SUTSealedBatch: Codable, Sendable {
+    public struct Image: Codable, Sendable {
+        public var sha256: String
+        public var contentType: String
+        public var data: Data
+
+        public init(sha256: String, contentType: String, data: Data) { (self.sha256, self.contentType, self.data) = (sha256, contentType, data) }
+    }
+
+    /// `amai.v1.SealedBatch`。
+    public var protobuf: Data
+    public var images: [Image]
+    /// 封装一侧的计数。
+    public var redactions: Int
+    public var withheldTexts: Int
+    public var truncatedAXContents: Int
+    public var deferredSurfaces: Int
+
+    public init(protobuf: Data, images: [Image], redactions: Int, withheldTexts: Int, truncatedAXContents: Int, deferredSurfaces: Int) {
+        (self.protobuf, self.images) = (protobuf, images)
+        (self.redactions, self.withheldTexts, self.truncatedAXContents, self.deferredSurfaces) = (redactions, withheldTexts, truncatedAXContents, deferredSurfaces)
+    }
+}
+
 public struct SUTIngestReceipt: Codable, Sendable {
     /// 被测系统自己量到的处理耗时（毫秒）。nil 时评测用自己在调用前后量到的耗时。
     public var serverMilliseconds: Double?

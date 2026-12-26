@@ -16,6 +16,7 @@ use amai_node_core::hub::auth::{
 use amai_node_core::hub::endpoint::RemoteHubAddress;
 use amai_node_core::hub::keys::DeviceKeyStore;
 use amai_node_core::hub::{HubClient, HubEndpoint, HubError, MIN_HUB_PROTOCOL_VERSION, PROTOCOL_VERSION};
+use amai_node_core::instance::{NodePaths, Os};
 use amai_node_core::platform::{SecretStore, SecretStoreError};
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
@@ -61,6 +62,46 @@ impl Node {
     fn keys(&self) -> DeviceKeyStore {
         // 一个目录只有一个身份，服务名与账户没有用。
         DeviceKeyStore::new(Arc::new(FileSecrets(self.directory.join("identity.json"))), "", "")
+    }
+
+    /// 应用用的布局：发件箱在这个目录下的 `outbox`。
+    pub fn paths(&self) -> NodePaths {
+        NodePaths::new(&self.directory, if cfg!(windows) { Os::Windows } else { Os::MacOs })
+    }
+
+    /// 已经写进发件箱的最后一批。
+    pub fn progress(&self) -> Result<u64> {
+        match fs::read_to_string(self.progress_file()) {
+            Ok(text) => Ok(text.trim().parse()?),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(0),
+            Err(error) => Err(error.into()),
+        }
+    }
+
+    pub fn set_progress(&self, n: u64) -> Result<()> {
+        Ok(write_whole(&self.progress_file(), n.to_string().as_bytes())?)
+    }
+
+    fn progress_file(&self) -> PathBuf {
+        self.directory.join("progress")
+    }
+
+    /// 封装好的图像的（面，哈希）。先写它，再写发件箱：核对 Hub 收到的就是这台设备封装的。
+    pub fn record_images(&self, images: &[(String, String)]) -> Result<()> {
+        let mut ledger = fs::OpenOptions::new().create(true).append(true).open(self.directory.join("images.jsonl"))?;
+        for (surface, sha256) in images {
+            writeln!(ledger, "{}", json!({ "surface": surface, "sha256": sha256 }))?;
+        }
+        Ok(())
+    }
+
+    /// 读不出来而留在一边的发件箱有几个。
+    pub fn unreadable_outboxes(&self) -> Result<usize> {
+        let mut count = 0;
+        for entry in fs::read_dir(&self.directory)? {
+            count += usize::from(entry?.file_name().to_string_lossy().starts_with("outbox.unreadable-"));
+        }
+        Ok(count)
     }
 
     /// 已经配对过的 Hub。
@@ -118,7 +159,7 @@ impl Node {
     }
 }
 
-const PLATFORM: &str = if cfg!(windows) { "windows" } else { "macos" };
+pub const PLATFORM: &str = if cfg!(windows) { "windows" } else { "macos" };
 
 /// 身份放在文件里而不是系统的凭据存储：测试实例不碰用户的钥匙串。
 struct FileSecrets(PathBuf);

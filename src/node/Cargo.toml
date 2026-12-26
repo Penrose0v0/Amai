@@ -1,10 +1,10 @@
 # Amai Node 的 Rust 工作区（ADR-0029，docs/node-architecture.md）。
-# 依赖方向：app / probe → platform → core → contract。core 不调用任何系统 API，也不认识具体平台。
+# 依赖方向：app / mcp / probe → platform → core → contract。core 不调用任何系统 API，也不认识具体平台。
 [workspace]
 resolver = "3"
-members = ["contract", "core", "platform", "probe", "app"]
+members = ["contract", "core", "platform", "mcp", "probe", "app"]
 # 外壳要先有编好的界面，依赖也多（Tauri）：只在明确指定 -p amai-node-app 时构建。
-default-members = ["contract", "core", "platform", "probe"]
+default-members = ["contract", "core", "platform", "mcp", "probe"]
 
 [workspace.package]
 version = "0.5.0"
@@ -70,6 +70,8 @@ zune-jpeg = "0.5"
 fast_image_resize = "5"
 
 tempfile = "3"
+# macOS 上的进程信号与用户编号，不用写 unsafe。
+rustix = { version = "1", default-features = false, features = ["std", "process"] }
 # 只在测试里生成自签的证书。
 rcgen = { version = "0.14", default-features = false, features = ["ring"] }
 

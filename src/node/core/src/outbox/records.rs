@@ -58,8 +58,6 @@ impl ToSql for RecordKind {
 /// 一条待上传的记录。
 pub(super) struct Record {
     pub seq: i64,
-    /// 缺口占住的最后一个序号；其余的与 `seq` 相同。
-    pub last_seq: i64,
     /// 这条记录在本机的版本。同一个序号的记录换成缺口、去掉图像之后会变，旧的结论因此不会作用在新的记录上。
     pub token: i64,
     pub kind: RecordKind,
@@ -86,15 +84,15 @@ impl Record {
     /// 内容与写进去时不同（磁盘损坏），或大得一次请求放不下时为 `None`。
     pub fn read(connection: &Connection, seq: i64) -> Result<Option<Self>> {
         let mut statement = connection.prepare_cached(
-            "SELECT last_seq, token, kind, item_id, wall_time, body, digest, attempts FROM record WHERE seq = ?1",
+            "SELECT token, kind, item_id, wall_time, body, digest, attempts FROM record WHERE seq = ?1",
         )?;
         let mut rows = statement.query([seq])?;
         let Some(row) = rows.next()? else { return Ok(None) };
-        let (body, digest) = (row.get_ref(5)?.as_blob()?, row.get_ref(6)?.as_blob()?);
+        let (body, digest) = (row.get_ref(4)?.as_blob()?, row.get_ref(5)?.as_blob()?);
         if body.len() > MAX_RECORD_BYTES || Sha256::digest(body)[..] != *digest {
             return Ok(None);
         }
-        let kind = row.get(2)?;
+        let kind = row.get(1)?;
         let bytes = body.len() as u64;
         let body = match kind {
             RecordKind::Batch => hub::SealedBatch::decode_from_slice(body).map(Body::from),
@@ -104,12 +102,11 @@ impl Record {
         let Ok(body) = body else { return Ok(None) };
         Ok(Some(Self {
             seq,
-            last_seq: row.get(0)?,
-            token: row.get(1)?,
+            token: row.get(0)?,
             kind,
-            item_id: row.get(3)?,
-            wall_time: row.get(4)?,
-            attempts: row.get(7)?,
+            item_id: row.get(2)?,
+            wall_time: row.get(3)?,
+            attempts: row.get(6)?,
             bytes,
             body,
             images: images_of(connection, seq)?,
@@ -253,8 +250,8 @@ pub(super) enum Reason {
     Failure,
     /// 用户删除了这段时间。
     Erased,
-    /// 换了一个新的流，这些序号属于原来的流。没有丢东西。
-    Restarted,
+    /// 没有丢东西：换新的流之前已经送到的，或并进了另一个发件箱的。
+    Moved,
 }
 
 impl Reason {
@@ -264,7 +261,7 @@ impl Reason {
             Self::Retention => "retention",
             Self::Failure => "failure",
             Self::Erased => "erased",
-            Self::Restarted => "reinstall",
+            Self::Moved => "reinstall",
         }
     }
 }
@@ -341,7 +338,7 @@ pub(super) fn fill_holes(tx: &Transaction<'_>) -> Result<()> {
         }
         next = last + 1;
     }
-    holes.into_iter().try_for_each(|hole| Loss::default().declare(tx, Reason::Restarted, Some(hole)))
+    holes.into_iter().try_for_each(|hole| Loss::default().declare(tx, Reason::Moved, Some(hole)))
 }
 
 /// 要放弃的一条记录。
@@ -402,9 +399,11 @@ fn replace_with_gaps(tx: &Transaction<'_>, victims: &[Victim], reason: Reason, r
         let to = run.last().map_or(first.last_seq, |victim| victim.last_seq);
         let mut loss = Loss::default();
         for victim in run {
-            loss.batches += i64::from(victim.kind == RecordKind::Batch);
-            loss.images += victim.images;
-            loss.cover(victim.wall_time);
+            if reason != Reason::Moved {
+                loss.batches += i64::from(victim.kind == RecordKind::Batch);
+                loss.images += victim.images;
+                loss.cover(victim.wall_time);
+            }
             delete(tx, victim.seq, released)?;
             if let (RecordKind::Batch, Some(batch_id)) = (victim.kind, &victim.item_id) {
                 // 批次不会到 Hub 了，它的面不再等事后识别。
@@ -432,7 +431,8 @@ fn replace_with_gaps(tx: &Transaction<'_>, victims: &[Victim], reason: Reason, r
     if matches!(reason, Reason::Capacity | Reason::Retention) {
         add_counter(tx, "overflowed_records", i64::try_from(victims.len()).unwrap_or(i64::MAX))?;
     }
-    deferred::detach_orphans(tx)
+    // 并走的除外：跟着它等同一次识别的面随后也会并走，那时还要知道跟着谁。停在半路的，下次打开时再分开。
+    if reason == Reason::Moved { Ok(()) } else { deferred::detach_orphans(tx) }
 }
 
 /// 占住的最后一个序号是 `last_seq` 的缺口声明。读不出来的当作没有：只是少合并一次。

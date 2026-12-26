@@ -5,19 +5,17 @@ use std::time::Duration;
 
 use jiff::Timestamp;
 
-use super::{LiveContext, LiveContextError, ScreenScope, State, compute};
+use super::{LiveContext, LiveContextError, ScreenScope, State, TEXT_IMAGE_HEIGHT, compute};
 use crate::image::PixelImage;
 use crate::perception::privacy::{ExclusionRules, SkipReason};
 use crate::perception::recent::is_within;
 use crate::perception::windows::{WindowDecision, WindowExclusionPass, WindowFilter, WindowInfo, WindowInventory};
-use crate::platform::{
-    FrontmostApp, Permission, ScreenCaptureError, ScreenCaptureRequest, SecureInput, WindowListSnapshot,
-};
+use crate::platform::{FrontmostApp, Permission, ScreenCaptureError, SecureInput, WindowListSnapshot};
 
 /// 窗口清单、密码输入的判断平时几毫秒。到时按判断不了处理。
 const CHECK_LIMIT: Duration = Duration::from_secs(1);
 /// 前台窗口被窗口级规则排除时的原因代码。
-const EXCLUDED_WINDOW: &str = "excludedWindow";
+pub(super) const EXCLUDED_WINDOW: &str = "excludedWindow";
 
 /// 一次读取开始时的前台应用与规则。
 pub(super) struct ReadContext {
@@ -35,22 +33,8 @@ pub(super) struct Shot {
     pub reused: bool,
 }
 
-fn blocked(reason: &str) -> LiveContextError {
+pub(super) fn blocked(reason: &str) -> LiveContextError {
     LiveContextError::Blocked(reason.to_owned())
-}
-
-/// 前台应用最靠前的窗口。它被排除时报错；没有可以单独读的窗口时为 `None`。
-pub(super) fn front_window(
-    list: &WindowListSnapshot,
-    pid: u32,
-    rules: &ExclusionRules,
-) -> Result<Option<WindowInfo>, LiveContextError> {
-    // 最后一个参数只影响要涂黑的范围，与哪个窗口是焦点无关。
-    let inventory = WindowInventory::build(list, Some(pid), &WindowFilter::default(), &rules.windows, false);
-    if inventory.frontmost_window_excluded {
-        return Err(blocked(EXCLUDED_WINDOW));
-    }
-    Ok(inventory.focused_window().cloned())
 }
 
 impl LiveContext {
@@ -105,20 +89,27 @@ impl LiveContext {
         }
     }
 
-    /// 读不到窗口清单就无从确认屏幕上没有需要排除的窗口。
-    async fn window_list(&self) -> Result<WindowListSnapshot, LiveContextError> {
+    /// 屏幕上的窗口，辅助功能里注明的无痕窗口也认了出来。读不到清单就无从确认屏幕上没有需要排除的窗口。
+    async fn window_list(&self, rules: &ExclusionRules) -> Result<WindowListSnapshot, LiveContextError> {
         let windows = self.sources.windows.clone();
-        match self.checks.call(CHECK_LIMIT, move || windows.snapshot()).await {
-            Some(Ok(list)) => Ok(list),
-            Some(Err(_)) | None => Err(blocked(SkipReason::PolicyUnavailable.as_str())),
-        }
+        let Some(Ok(mut list)) = self.checks.call(CHECK_LIMIT, move || windows.snapshot()).await else {
+            return Err(blocked(SkipReason::PolicyUnavailable.as_str()));
+        };
+        self.private_windows.reveal(&mut list, &rules.windows).await;
+        Ok(list)
     }
 
+    /// 前台应用最靠前的窗口。它被排除时报错；没有可以单独读的窗口时为 `None`。
     pub(super) async fn front_window(&self, read: &ReadContext) -> Result<Option<WindowInfo>, LiveContextError> {
-        match &read.app {
-            Some(app) => front_window(&self.window_list().await?, app.pid, &read.rules),
-            None => Ok(None),
+        let Some(app) = &read.app else { return Ok(None) };
+        let list = self.window_list(&read.rules).await?;
+        // 最后一个参数只影响要涂黑的范围，与哪个窗口是焦点无关。
+        let inventory =
+            WindowInventory::build(&list, Some(app.pid), &WindowFilter::default(), &read.rules.windows, false);
+        if inventory.frontmost_window_excluded {
+            return Err(blocked(EXCLUDED_WINDOW));
         }
+        Ok(inventory.focused_window().cloned())
     }
 
     /// 单独截一个窗口。截到的画面里没有别的窗口，不需要涂黑，但用之前要经 [`Self::is_still_allowed`] 确认。
@@ -145,7 +136,7 @@ impl LiveContext {
         read: &ReadContext,
         window: &WindowInfo,
     ) -> Result<bool, LiveContextError> {
-        let list = self.window_list().await?;
+        let list = self.window_list(&read.rules).await?;
         let Some(current) = list.windows.iter().find(|current| current.window_id == window.window_id) else {
             return Ok(false);
         };
@@ -156,6 +147,8 @@ impl LiveContext {
     }
 
     /// 用户正在操作的那块显示器，被排除的窗口已经涂黑。
+    ///
+    /// 现截的不会比识别文字需要的更小，调用方再缩到 `max_height`：它会留下来，接着可能就用来识别。
     pub(super) async fn capture_display(
         &self,
         read: &ReadContext,
@@ -173,24 +166,18 @@ impl LiveContext {
         }
 
         let screen = &self.sources.screen;
-        let rules = &read.rules.windows;
-        let before = self.window_list().await?;
+        let rules = &read.rules;
+        let before = self.window_list(rules).await?;
         let removed_by_system = screen.removes_excluded_apps();
-        let pass = WindowExclusionPass::begin(&before, pid, WindowFilter::default(), rules.clone(), removed_by_system);
-        let captured = screen
-            .capture_displays(ScreenCaptureRequest {
-                excluded_app_ids: rules.excluded_apps.ids.iter().map(str::to_owned).collect(),
-                exclusions: pass.inventory.exclusion_plan(),
-                target_height: max_height,
-                frontmost_pid: pid,
-            })
-            .await
-            .map_err(|error| match error {
-                ScreenCaptureError::PermissionDenied => LiveContextError::ScreenRecordingDenied,
-                ScreenCaptureError::NoDisplay => LiveContextError::unavailable("no display"),
-                ScreenCaptureError::Failed(_) => LiveContextError::unavailable("capture failed"),
-            })?;
-        let after = self.window_list().await?;
+        let pass =
+            WindowExclusionPass::begin(&before, pid, WindowFilter::default(), rules.windows.clone(), removed_by_system);
+        let request = pass.capture_request(max_height.max(TEXT_IMAGE_HEIGHT));
+        let captured = screen.capture_displays(request).await.map_err(|error| match error {
+            ScreenCaptureError::PermissionDenied => LiveContextError::ScreenRecordingDenied,
+            ScreenCaptureError::NoDisplay => LiveContextError::unavailable("no display"),
+            ScreenCaptureError::Failed(_) => LiveContextError::unavailable("capture failed"),
+        })?;
+        let after = self.window_list(rules).await?;
         let focus = captured.focus_display_id;
         let mut redacted = compute(move || pass.redact(captured, &after)).await?;
         // 有任何一块屏幕涂不了就整次放弃：不拿另一块屏幕的画面顶替用户正在看的那块。
@@ -203,12 +190,7 @@ impl LiveContext {
             return Err(LiveContextError::unavailable("no display"));
         }
         let image = redacted.displays.swap_remove(chosen).image;
-        {
-            let state = self.state();
-            if state.cache_version == read.cache_version {
-                self.keep_latest(state, image.clone(), pid, now);
-            }
-        }
+        self.remember(read, |state| self.keep_latest(state, image.clone(), pid, now));
         Ok(Shot { image, scope: ScreenScope::Desktop, captured_at: now, reused: false })
     }
 }

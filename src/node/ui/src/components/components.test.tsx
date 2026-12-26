@@ -35,6 +35,12 @@ describe('markdown from models and users', () => {
     await user.click(link)
     await waitFor(() => expect(world.opened).toEqual(['https://example.com']))
   })
+
+  test('is plain text inside something that is itself a button', async () => {
+    await renderWithMock(<Markdown interactive={false}>{'[site](https://example.com)'}</Markdown>)
+    expect(screen.queryByRole('link')).not.toBeInTheDocument()
+    expect(screen.getByText('site')).toBeInTheDocument()
+  })
 })
 
 test('search hits are marked regardless of case, and patterns are taken literally', async () => {
@@ -68,13 +74,18 @@ describe('search field', () => {
     expect(submit).toHaveBeenLastCalledWith('')
   })
 
-  test('leaves return to the input method while composing', async () => {
+  test.each([
+    ['while composing', { isComposing: true }],
+    ['that ended the composition, as WebKit sends them', { keyCode: 229 }],
+  ])('leaves return and escape to the input method %s', async (_when, composing) => {
     const submit = vi.fn()
-    await renderWithMock(<Field submit={submit} />)
+    const { user } = await renderWithMock(<Field submit={submit} />)
     const field = screen.getByRole('searchbox')
-    fireEvent.compositionStart(field)
-    fireEvent.keyDown(field, { key: 'Enter', isComposing: true })
+    await user.type(field, '设计')
+    fireEvent.keyDown(field, { key: 'Enter', ...composing })
+    fireEvent.keyDown(field, { key: 'Escape', ...composing })
     expect(submit).not.toHaveBeenCalled()
+    expect(field).toHaveValue('设计')
   })
 })
 
@@ -133,6 +144,33 @@ test('a locked dialog cannot be dismissed', async () => {
   expect(change).not.toHaveBeenCalled()
 })
 
+test('the focus returns to where it was when a dialog opened by state closes', async () => {
+  function Page() {
+    const [open, setOpen] = useState<'dialog' | 'confirm'>()
+    const close = () => setOpen(undefined)
+    return (
+      <>
+        <button onClick={() => setOpen('dialog')}>编辑</button>
+        <button onClick={() => setOpen('confirm')}>删除…</button>
+        <Dialog open={open === 'dialog'} onOpenChange={close}>
+          <DialogContent title="编辑活动" />
+        </Dialog>
+        <ConfirmDialog open={open === 'confirm'} onOpenChange={close} title="确认删除？" confirmLabel="删除" onConfirm={close} />
+      </>
+    )
+  }
+  const { user } = await renderWithMock(<Page />)
+  for (const [name, role] of [
+    ['编辑', 'dialog'],
+    ['删除…', 'alertdialog'],
+  ] as const) {
+    await user.click(screen.getByRole('button', { name }))
+    expect(screen.getByRole(role)).toContainElement(document.activeElement as HTMLElement)
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(screen.getByRole('button', { name })).toHaveFocus())
+  }
+})
+
 test('a form row names and describes its control', async () => {
   const toggle = vi.fn()
   const { user } = await renderWithMock(
@@ -164,7 +202,10 @@ test('tabs move with the arrow keys and stop at the ends', async () => {
     )
   }
   const { user } = await renderWithMock(<Tabs />)
+  // 用鼠标选不拿走焦点：方向键留给下面的内容。
   await user.click(screen.getByRole('radio', { name: '甲' }))
+  expect(document.body).toHaveFocus()
+  screen.getByRole('radio', { name: '甲' }).focus()
   await user.keyboard('{ArrowRight}')
   expect(screen.getByRole('radio', { name: '乙' })).toBeChecked()
   expect(screen.getByRole('radio', { name: '乙' })).toHaveFocus()

@@ -21,7 +21,7 @@ export function PrivacyBadge({ level, className }: { level: PrivacyLevel; classN
   return (
     <span
       className={cn(
-        'relative inline-block shrink-0 overflow-hidden rounded-full px-[7px] py-0.5 text-caption font-medium whitespace-nowrap before:absolute before:inset-0 before:bg-current before:opacity-12',
+        'relative inline-block shrink-0 rounded-full px-[7px] py-0.5 text-caption font-medium whitespace-nowrap before:absolute before:inset-0 before:rounded-full before:bg-current before:opacity-12',
         COLORS[level] ?? 'text-muted-foreground',
         className,
       )}

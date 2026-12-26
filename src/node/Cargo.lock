@@ -46,6 +46,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "amai-mcp"
+version = "0.5.0"
+dependencies = [
+ "amai-node-core",
+ "amai-node-platform",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.24",
+ "tokio",
+]
+
+[[package]]
 name = "amai-node-app"
 version = "0.5.0"
 dependencies = [
@@ -118,6 +130,7 @@ dependencies = [
  "regex",
  "ring",
  "rusqlite",
+ "rustix",
  "rustls",
  "serde",
  "serde_json",
@@ -149,6 +162,7 @@ dependencies = [
  "dispatch2",
  "fast_image_resize",
  "futures",
+ "jiff",
  "jpeg-encoder",
  "libc",
  "objc2",
@@ -167,13 +181,16 @@ dependencies = [
  "objc2-service-management",
  "objc2-system-configuration",
  "objc2-vision",
+ "objc2-web-kit",
  "regex",
  "serde_json",
  "tempfile",
  "thiserror 2.0.24",
  "tokio",
  "tracing",
+ "tracing-subscriber",
  "windows 0.101.0",
+ "zune-jpeg",
 ]
 
 [[package]]
@@ -188,6 +205,7 @@ dependencies = [
  "bytes",
  "connectrpc",
  "futures",
+ "hex",
  "http",
  "http-body-util",
  "hyper",
