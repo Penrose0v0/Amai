@@ -15,7 +15,7 @@
 //   - 应用正在运行、外部的 Agent 正开着 amai-mcp 时再装一次：应用先正常退出，文件都换成新的，登录启动与数据都在；
 //   - 卸载：程序、登记、快捷方式都没有了，数据还在。
 //
-import { execFileSync, spawn, spawnSync } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { appendFileSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -23,40 +23,26 @@ import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 
-import { Installation, onDesktop, powershell } from './installation.mjs'
-import { InstanceClient, contract, sleep } from './instance-client.mjs'
+import { powershell } from './installation.mjs'
+import { InstanceClient, contract } from './instance-client.mjs'
+import { check, fail, finish, ok, same, sleep, step, until } from './report.mjs'
+import { Setup } from './windows-setup.mjs'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '../..')
 const { positionals, values: options } = parseArgs({
   allowPositionals: true, options: { debug: { type: 'boolean' }, pictures: { type: 'string' } },
 })
-const [, name, version] = /^(Amai Test [a-z0-9-]+)_(.+)_x64-setup\.exe$/.exec(basename(positionals[0] ?? '')) ?? []
-if (process.platform !== 'win32' || positionals.length !== 1 || !name) {
+if (process.platform !== 'win32' || positionals.length !== 1) {
   console.error('usage, on Windows: verify-bundle-windows.mjs "<...>\\Amai Test <name>_<version>_x64-setup.exe" [--debug] [--pictures <directory>]')
   process.exit(2)
 }
-const { HubPhase, NodeService, OpenAtLogin, RecordingState } = await contract('amai/node/v1/node_pb')
+const { NodeService, OpenAtLogin, RecordingState } = await contract('amai/node/v1/node_pb')
 
-const setup = resolve(positionals[0])
-const directory = join(process.env.LOCALAPPDATA, 'Programs', name)
 const FILES = ['Amai.exe', 'ThirdPartyLicenses.txt', 'amai-hub.exe', 'amai-mcp.exe', 'uninstall.exe']
-const MENU = join(process.env.APPDATA, 'Microsoft/Windows/Start Menu/Programs', `${name}.lnk`)
-const RUN = 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run'
-const UNINSTALL = `HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\${name}`
-const OWN = `HKCU:\\Software\\Amai\\${name}`
-
-let failures = 0
-const step = (text) => console.log(`→ ${text}`)
-const ok = (text) => console.log(`  ✓ ${text}`)
-const fail = (text) => {
-  failures += 1
-  console.log(`  ✗ ${text}`)
-}
-const check = (holds, text, found = '') => (holds ? ok(text) : fail(`${text}${found === '' ? '' : `: ${found}`}`))
-const same = (text, found, expected) => check(JSON.stringify(found) === JSON.stringify(expected), text, `${JSON.stringify(found)}, expected ${JSON.stringify(expected)}`)
-
-if (existsSync(directory) || registry(UNINSTALL)) {
-  console.error(`✗ ${name} is already installed; uninstall it first`)
+const setup = new Setup(positionals[0])
+const { directory } = setup
+if (setup.isInstalled) {
+  console.error(`✗ ${setup.name} is already installed; uninstall it first`)
   process.exit(2)
 }
 let installed
@@ -68,29 +54,22 @@ try {
   fail(error.message)
 } finally {
   agent?.kill()
-  if (existsSync(join(directory, 'uninstall.exe'))) onDesktop(join(directory, 'uninstall.exe'), ['/S'], { wait: true })
-  await until(() => !existsSync(directory), 60_000)
-  if (installed) {
-    for (let waited = 0; installed.running().length > 0 && waited < 60; waited += 1) await sleep(500)
-    installed.erase()
-  }
+  await setup.erase(installed)
   rmSync(work, { recursive: true, force: true })
 }
-console.log(failures === 0 ? `✓ ${basename(setup)} installs, upgrades and uninstalls` : `✗ ${failures} check(s) failed`)
-process.exit(failures > 0 ? 1 : 0)
+finish(`${basename(setup.path)} installs, upgrades and uninstalls`)
 
 async function verify() {
-  step(`installing ${name} ${version}`)
-  const signature = powershell(`(Get-AuthenticodeSignature -LiteralPath '${setup}').Status`)
-  console.log(`    signature: ${signature}`)
-  same('the installer finished', install(), 0)
+  step(`installing ${setup.name} ${setup.version}`)
+  console.log(`    signature: ${powershell(`(Get-AuthenticodeSignature -LiteralPath '${setup.path}').Status`)}`)
+  same('the installer finished', setup.install(), 0)
   same('the files', readdirSync(directory).sort(), FILES)
-  installed = new Installation(directory)
-  same('Amai.exe says what it is', [installed.name, installed.version], [name, version])
-  check(!existsSync(join(process.env.LOCALAPPDATA, name)), 'nothing was left where the data would go')
-  const entry = registry(UNINSTALL) ?? {}
-  same('Windows lists it as an installed app', [entry.DisplayName, entry.DisplayVersion, entry.Publisher, entry.UninstallString], [name, version, 'Amai', `"${join(directory, 'uninstall.exe')}"`])
-  same('the Start menu opens it', shortcut(MENU), join(directory, 'Amai.exe'))
+  installed = setup.installation
+  same('Amai.exe says what it is', [installed.name, installed.version], [setup.name, setup.version])
+  check(!existsSync(join(process.env.LOCALAPPDATA, setup.name)), 'nothing was left where the data would go')
+  const entry = setup.entry ?? {}
+  same('Windows lists it as an installed app', [entry.DisplayName, entry.DisplayVersion, entry.Publisher, entry.UninstallString], [setup.name, setup.version, 'Amai', `"${join(directory, 'uninstall.exe')}"`])
+  check(setup.isShortcut(setup.menu), 'the Start menu opens it')
 
   step('the programs')
   for (const program of ['Amai.exe', 'amai-hub.exe', 'amai-mcp.exe']) inspect(program)
@@ -105,28 +84,26 @@ async function verify() {
   const licenses = readFileSync(join(directory, 'ThirdPartyLicenses.txt'), 'utf8')
   const unmentioned = ['tauri 2', 'react 19', 'modernc.org/sqlite', 'The Rust standard library', 'The Go standard library', 'WebView2', 'NSIS'].filter((text) => !licenses.includes(text))
   check(unmentioned.length === 0, 'third-party licenses', `no mention of ${unmentioned.join(', ')}`)
-  script('check-programs.mjs', directory, version)
+  script('check-programs.mjs', directory, setup.version)
 
   step('the app itself')
   script('verify-instance.mjs', directory, ...(options.pictures ? ['--pictures', resolve(options.pictures)] : []))
 
   const contents = hashes()
-  await whileInUse('installing over it', async (node) => {
-    same('the installer finished', install(), 0)
+  await whileInUse('installing over it', async (app) => {
+    same('the installer finished', setup.install(), 0)
     same('every file is the new one', hashes(), contents)
-    same('it still opens at login', registry(RUN)?.[name], `"${join(directory, 'Amai.exe')}" --background`)
-    same('the Start menu opens it', shortcut(MENU), join(directory, 'Amai.exe'))
+    same('it still opens at login', setup.loginCommand, `"${join(directory, 'Amai.exe')}" --background`)
+    check(setup.isShortcut(setup.menu), 'the Start menu opens it')
     installed.launch('--background')
-    const { status } = await connected(node())
+    const status = await app().connected()
     check(!status.onboardingRequired && status.recording.state === RecordingState.PAUSED, 'the new one starts and continues with the data')
   })
 
   await whileInUse('uninstalling it', async () => {
-    onDesktop(join(directory, 'uninstall.exe'), ['/S'], { wait: true })
-    // 卸载程序把自己复制到临时目录再运行，原来的进程立即结束。
-    check(await until(() => !existsSync(directory), 60_000), 'the programs are gone', existsSync(directory) ? readdirSync(directory).join(', ') : '')
-    check(!existsSync(MENU) && !existsSync(join(desktop(), `${name}.lnk`)), 'the shortcuts are gone')
-    check(!registry(UNINSTALL) && !registry(OWN) && !registry(RUN)?.[name], 'the registry entries are gone')
+    check(await setup.uninstall(), 'the programs are gone', existsSync(directory) ? readdirSync(directory).join(', ') : '')
+    check(!existsSync(setup.menu) && !existsSync(setup.desktopShortcut), 'the shortcuts are gone')
+    check(!setup.entry && !setup.record && !setup.loginCommand, 'the registry entries are gone')
     check(existsSync(join(installed.data, 'host')) && readdirSync(join(installed.data, 'host')).some((file) => file.endsWith('.sqlite')), 'the data is still there')
   })
 }
@@ -138,10 +115,8 @@ async function whileInUse(what, act) {
   for (const file of FILES) if (file !== 'uninstall.exe') appendFileSync(join(directory, file), '\0')
   let app = new InstanceClient(installed.data)
   installed.launch('--background')
+  await app.setUpPaused()
   const node = app.client(NodeService)
-  const { status } = await connected(node)
-  await node.setRecording({ recording: false })
-  if (status.onboardingRequired) await node.finishOnboarding({})
   await node.updatePreferences({ openAtLogin: true })
   same('it opens at login', OpenAtLogin[(await node.getPreferences({})).preferences.openAtLogin], 'ON')
 
@@ -156,10 +131,7 @@ async function whileInUse(what, act) {
 
   const stops = () => (readFileSync(join(installed.data, 'logs/host.log'), 'utf8').match(/"msg":"hub stopped"/g) ?? []).length
   const before = stops()
-  await act(() => {
-    app = new InstanceClient(installed.data)
-    return app.client(NodeService)
-  })
+  await act(() => (app = new InstanceClient(installed.data)))
   check(stops() > before, 'the app quit first and its Hub stopped cleanly')
   check(agent.exitCode === null, 'the agent was left alone')
   agent.stdin.end()
@@ -170,26 +142,6 @@ async function whileInUse(what, act) {
   }
 }
 
-async function connected(node) {
-  for (const deadline = Date.now() + 120_000; Date.now() < deadline; await sleep(300)) {
-    const answer = await node.getStatus({})
-    if (answer.status.hub?.phase === HubPhase.CONNECTED) return answer
-  }
-  throw new Error('the Hub is not connected after 120 s')
-}
-
-async function until(holds, limit) {
-  for (const deadline = Date.now() + limit; Date.now() < deadline; await sleep(200)) if (holds()) return true
-  return holds()
-}
-
-function install() {
-  const started = Date.now()
-  const code = onDesktop(setup, ['/S'], { wait: true })
-  console.log(`    after ${((Date.now() - started) / 1000).toFixed(1)} s`)
-  return code
-}
-
 /** 另一个脚本的每一行都照原样打印；它失败时这里也失败。 */
 function script(file, ...args) {
   const { status } = spawnSync(process.execPath, ['--no-warnings', join(root, 'scripts/node', file), ...args], { stdio: ['ignore', 'inherit', 'inherit'] })
@@ -198,20 +150,6 @@ function script(file, ...args) {
 
 function hashes() {
   return FILES.filter((file) => file !== 'uninstall.exe').map((file) => createHash('sha256').update(readFileSync(join(directory, file))).digest('hex').slice(0, 16))
-}
-
-/** 一个注册表键下的值；没有这个键时是 null。 */
-function registry(key) {
-  return JSON.parse(powershell(`if (Test-Path -LiteralPath '${key}') { Get-ItemProperty -LiteralPath '${key}' | Select-Object * -ExcludeProperty PS* | ConvertTo-Json -Compress } else { 'null' }`) || '{}')
-}
-
-/** 快捷方式指向哪里。 */
-function shortcut(path) {
-  return existsSync(path) ? powershell(`(New-Object -ComObject WScript.Shell).CreateShortcut('${path}').TargetPath`) : ''
-}
-
-function desktop() {
-  return powershell(`[Environment]::GetFolderPath('Desktop')`)
 }
 
 /** 64 位、有没有控制台、依赖哪些库、有没有留下构建机器的路径。 */

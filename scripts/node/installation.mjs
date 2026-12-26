@@ -78,10 +78,15 @@ export class Installation {
   }
 }
 
-/** 运行一段 PowerShell，返回标准输出；出错时抛出。 */
+/** 运行一段 PowerShell，返回标准输出；出错时抛出，说明是它给出的那一句。 */
 export function powershell(script) {
-  const encoded = Buffer.from(`$ProgressPreference='SilentlyContinue'; $ErrorActionPreference='Stop'; [Console]::OutputEncoding=[Text.Encoding]::UTF8; ${script}`, 'utf16le').toString('base64')
-  return execFileSync('powershell', ['-NoProfile', '-NonInteractive', '-EncodedCommand', encoded], { encoding: 'utf8', windowsHide: true }).trim()
+  const whole = `$ProgressPreference = 'SilentlyContinue'; $ErrorActionPreference = 'Stop'; [Console]::OutputEncoding = [Text.Encoding]::UTF8
+    try { ${script}
+      exit 0 } catch { [Console]::Error.WriteLine($_); exit 1 }`
+  const encoded = Buffer.from(whole, 'utf16le').toString('base64')
+  const { status, stdout, stderr } = spawnSync('powershell', ['-NoProfile', '-NonInteractive', '-EncodedCommand', encoded], { encoding: 'utf8', windowsHide: true })
+  if (status !== 0) throw new Error(`PowerShell: ${stderr.trim() || `exit code ${status}`}`)
+  return stdout.trim()
 }
 
 /**
@@ -99,7 +104,8 @@ export function onDesktop(program, args = [], { wait = false } = {}) {
   // 267009 是正在运行，267011 是还没有开始。
   const result = powershell(`
     $action = New-ScheduledTaskAction -Execute '${program}'${argument}
-    $who = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\\$env:USERNAME" -LogonType Interactive -RunLevel Limited
+    $user = [Security.Principal.WindowsIdentity]::GetCurrent().Name
+    $who = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited
     $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit 0
     Register-ScheduledTask -TaskName '${task}' -Action $action -Principal $who -Settings $settings | Out-Null
     try {
