@@ -68,7 +68,7 @@ func (s *Store) perceptionOverview(
 		if !principal.IsOwner() {
 			d.Queries++
 		}
-		timeline, err := s.overviewTimeline(tx, from, to, vis, budget, parameters, &d)
+		timelines, err := s.overviewTimelines(tx, from, to, vis, budget, parameters, &d)
 		if err != nil {
 			return err
 		}
@@ -122,7 +122,7 @@ func (s *Store) perceptionOverview(
 			}
 			return found, rows.Err()
 		}
-		result, err = overview.Build(timeline, from, to, budget, vis.kind != visibleEverything, parameters, label, texts)
+		result, err = overview.BuildDevices(timelines, from, to, budget, vis.kind != visibleEverything, parameters, label, texts)
 		if err != nil {
 			return err
 		}
@@ -153,6 +153,66 @@ func (s *Store) perceptionOverview(
 	return result, d, nil
 }
 
+// overviewTimelines 读出各设备的时间线，按设备登记的先后（Hub 所在的设备在最前）。
+//
+// 每台设备的采集各自成一条时间线：停留时长、窗口切换与空闲都由相邻两次采集算出来，把几台设备的采集交错在一起算出来的
+// 切换与时长都是假的（eval/experiments/E25-multi-device-memory）。对这个主体没有任何可见采集的设备当作不存在。
+// 只有一台设备有数据时，结果与不分设备时逐字节相同。
+func (s *Store) overviewTimelines(
+	tx *sql.Tx, from, to float64, vis visibility, budget overview.Budget, p overview.Parameters, d *overviewDiagnostics,
+) ([]overview.DeviceTimeline, error) {
+	var ids []string
+	if from < to {
+		err := eachRow(tx, "SELECT DISTINCT device_id FROM capture WHERE wall_time >= ? AND wall_time < ?", []any{from, to},
+			func(rows *sql.Rows) error {
+				var id string
+				if err := rows.Scan(&id); err != nil {
+					return err
+				}
+				ids = append(ids, id)
+				return nil
+			})
+		if err != nil {
+			return nil, err
+		}
+	}
+	if len(ids) < 2 {
+		timeline, err := s.overviewTimeline(tx, from, to, "", vis, budget, p, d)
+		if err != nil {
+			return nil, err
+		}
+		return []overview.DeviceTimeline{{Number: 1, Timeline: timeline}}, nil
+	}
+	// 编号取自登记的先后，与这段时间里有哪些设备的数据无关：同一台设备在每次运行里都是同一个编号。
+	numbers := map[string]int{}
+	err := eachRow(tx, "SELECT id FROM device ORDER BY id <> ?, created_at, id", []any{LocalDeviceID}, func(rows *sql.Rows) error {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return err
+		}
+		numbers[id] = len(numbers) + 1
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	slices.SortFunc(ids, func(a, b string) int { return numbers[a] - numbers[b] })
+	var timelines []overview.DeviceTimeline
+	for _, id := range ids {
+		timeline, err := s.overviewTimeline(tx, from, to, id, vis, budget, p, d)
+		if err != nil {
+			return nil, err
+		}
+		if len(timeline.Steps) > 0 {
+			timelines = append(timelines, overview.DeviceTimeline{ID: id, Number: numbers[id], Timeline: timeline})
+		}
+	}
+	if len(timelines) == 0 {
+		timelines = []overview.DeviceTimeline{{Number: 1, Timeline: &overview.Timeline{}}}
+	}
+	return timelines, nil
+}
+
 // overviewRawStep 是一次采集与代表它的面（查询 1 的一行）。
 type overviewRawStep struct {
 	time          float64
@@ -179,8 +239,9 @@ type overviewContextKey struct {
 // overviewTimeline 读出时间范围内的采集，并投影成访问主体看得到的样子。四条查询，行数分别与采集数、窗口数、内容块数、
 // 内容到块的引用数成正比；内容块的文字只在计算指纹与长度时经过内存，不保留。
 // 对应 `AmaiDatabase.overviewTimeline`（AmaiDatabase+Overview.swift:87-295），逐步照搬。
+// device 不为空时只读这台设备的采集。
 func (s *Store) overviewTimeline(
-	tx *sql.Tx, from, to float64, vis visibility, budget overview.Budget, p overview.Parameters, d *overviewDiagnostics,
+	tx *sql.Tx, from, to float64, device string, vis visibility, budget overview.Budget, p overview.Parameters, d *overviewDiagnostics,
 ) (*overview.Timeline, error) {
 	timeline := &overview.Timeline{}
 	if !(from < to) {
@@ -191,14 +252,18 @@ func (s *Store) overviewTimeline(
 	var raw []overviewRawStep
 	var rawBackground []overviewRawBackground
 	d.Queries++
+	onDevice, captureArgs := "", []any{from, to}
+	if device != "" {
+		onDevice, captureArgs = " AND c.device_id = ?", append(captureArgs, device)
+	}
 	err := eachRow(tx, `
 		SELECT c.id, c.wall_time, c.idle_seconds, c.skip_reason, o.id, o.context_id, o.text_content_id,
 		       o.scope, o.is_focused
 		FROM capture c LEFT JOIN observation o ON o.capture_id = c.id
-		WHERE c.wall_time >= ? AND c.wall_time < ?
+		WHERE c.wall_time >= ? AND c.wall_time < ?`+onDevice+`
 		ORDER BY c.wall_time, c.id, o.is_focused DESC,
 		         CASE o.scope WHEN 'window' THEN 0 WHEN 'display' THEN 1 ELSE 2 END, o.id`,
-		[]any{from, to},
+		captureArgs,
 		func() func(rows *sql.Rows) error {
 			var previous string
 			first := true
@@ -232,7 +297,7 @@ func (s *Store) overviewTimeline(
 	if err != nil {
 		return nil, err
 	}
-	d.Captures = len(raw)
+	d.Captures += len(raw)
 	if err := s.fail("overview.after-captures"); err != nil {
 		return nil, err
 	}
@@ -387,8 +452,8 @@ func (s *Store) overviewTimeline(
 		}
 		closeContent()
 	}
-	d.Blocks = len(timeline.Blocks)
-	d.Contents = len(timeline.Contents)
+	d.Blocks += len(timeline.Blocks)
+	d.Contents += len(timeline.Contents)
 
 	// 5. 逐次采集判断可见性。规则与 Observation 相同：有可见的内容块、或应用可见、或标题可见。
 	//    没有等级的记录（被跳过的采集、没有任何面的采集）按未分类处理。
@@ -470,7 +535,7 @@ func (s *Store) overviewTimeline(
 			shown = append(shown, side.observationID)
 		}
 	}
-	d.VisibleCaptures = len(timeline.Steps)
+	d.VisibleCaptures += len(timeline.Steps)
 	if err := s.overviewAnnotations(tx, timeline, shown, vis, budget, p); err != nil {
 		return nil, err
 	}

@@ -230,7 +230,7 @@ func TestOverview_FetchMatchesAssemble(t *testing.T) {
 							if err != nil {
 								return err
 							}
-							fetched, err = s.overviewTimeline(tx, r[0], r[1], vis, budget, p, &d)
+							fetched, err = s.overviewTimeline(tx, r[0], r[1], "", vis, budget, p, &d)
 							return err
 						}))
 						assembled := overview.Assemble(src, budget, p)

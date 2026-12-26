@@ -25,10 +25,23 @@ func swiftInterval(a, b float64) float64 {
 
 // Render 是给模型看的紧凑文本。对应 `PerceptionOverview.rendered(timeZone:)`（PerceptionOverview.swift:210-237）。
 // 输出与 Swift 逐字节相同。loc 为 nil 时按 UTC。
+//
+// 有几台设备的数据时（Devices 不为空）按设备分开写，见 renderDevices。
 func (o *Overview) Render(loc *time.Location) string {
 	st := newStyle(o.From, o.To, loc)
 	var b strings.Builder
-	b.WriteString(preambleText(o, st))
+	if len(o.Devices) > 0 {
+		o.renderDevices(&b, st)
+		return b.String()
+	}
+	b.WriteString(titleLine(o, st))
+	o.renderBody(&b, st)
+	return b.String()
+}
+
+// renderBody 写出标题行之后的部分：统计与各段。
+func (o *Overview) renderBody(b *strings.Builder, st style) {
+	b.WriteString(statisticsText(o))
 	labels := func(ids []string) []string {
 		out := make([]string, len(ids))
 		for i, id := range ids {
@@ -68,7 +81,6 @@ func (o *Overview) Render(loc *time.Location) string {
 			}
 		}
 	}
-	return b.String()
 }
 
 // 以下对应 Swift 的 `enum OverviewText`（PerceptionOverview.swift:241-437）。
@@ -95,8 +107,10 @@ const (
 )
 
 // preambleText 对应 `OverviewText.preamble`。
-func preambleText(o *Overview, st style) string {
-	s := &o.Statistics
+func preambleText(o *Overview, st style) string { return titleLine(o, st) + statisticsText(o) }
+
+// titleLine 是概览的第一行：时间范围、时区、是否按权限过滤。
+func titleLine(o *Overview, st style) string {
 	var b strings.Builder
 	b.WriteString("感知概览 " + dateTimeText(o.From, st) + " – " + dateTimeText(o.To, st) + "（" + offsetLabel(st.loc, o.From) + "）")
 	if o.IsFiltered {
@@ -104,6 +118,13 @@ func preambleText(o *Overview, st style) string {
 	} else {
 		b.WriteString("\n")
 	}
+	return b.String()
+}
+
+// statisticsText 是统计的几行。
+func statisticsText(o *Overview) string {
+	s := &o.Statistics
+	var b strings.Builder
 	b.WriteString("采集 " + strconv.Itoa(s.CaptureCount) + " 次｜活动 " + durationText(s.ActiveSeconds) + "｜空闲 " + durationText(s.IdleSeconds))
 	if !o.IsFiltered || s.SkippedSeconds > 0 {
 		b.WriteString("｜隐私跳过 " + durationText(s.SkippedSeconds))
