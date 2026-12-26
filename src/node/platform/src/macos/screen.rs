@@ -201,6 +201,8 @@ fn start_screenshot(filter: &SCContentFilter, width: usize, height: usize) -> on
         config.setWidth(width);
         config.setHeight(height);
         config.setScalesToFit(true);
+        // 单窗口截图缺省带阴影，窗口会为它缩小一圈。整屏截图不受这一项影响。
+        config.setIgnoreShadowsSingleWindow(true);
         config.setShowsCursor(false);
         config.setCapturesAudio(false);
         config.setPixelFormat(kCVPixelFormatType_32BGRA);

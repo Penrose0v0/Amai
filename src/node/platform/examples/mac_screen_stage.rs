@@ -1,7 +1,7 @@
 //! 合成窗口：截图测试只截它。
 //!
-//! 每个参数一个窗口：`标题,x,y,宽,高,内容[,floating]`，坐标是全局坐标（主屏左上为原点，点），内容是 `page` 或 `#rrggbb`，
-//! `floating` 表示放在浮动面板的层上。
+//! 每个参数一个窗口：`标题,x,y,宽,高,内容[,选项…]`，坐标是全局坐标（主屏左上为原点，点），内容是 `page` 或 `#rrggbb`。
+//! 选项：`shadow` 带阴影，`floating` 放在浮动面板的层上。
 //! 窗口编号逐行打印到标准输出。标准输入上一行一个命令：`page N` 换内容，`quit` 或输入结束时退出。
 //! 窗口不激活、不接收鼠标事件，不打断正在使用电脑的人。
 
@@ -72,9 +72,8 @@ mod stage {
     );
 
     fn window(mtm: MainThreadMarker, spec: &str, primary_height: f64) -> (Retained<NSWindow>, Retained<StageView>) {
-        let (plain, is_floating) = spec.strip_suffix(",floating").map_or((spec, false), |plain| (plain, true));
-        let parts: Vec<&str> = plain.split(',').collect();
-        let [title, x, y, width, height, content] = parts[..] else { panic!("bad window: {spec}") };
+        let parts: Vec<&str> = spec.split(',').collect();
+        let [title, x, y, width, height, content, ref options @ ..] = parts[..] else { panic!("bad window: {spec}") };
         let number = |text: &str| text.parse::<f64>().expect("number");
         let (x, y, width, height) = (number(x), number(y), number(width), number(height));
         let content = match content.strip_prefix('#') {
@@ -99,11 +98,11 @@ mod stage {
             window
         };
         window.setTitle(&NSString::from_str(title));
-        if is_floating {
+        if options.contains(&"floating") {
             window.setLevel(NSFloatingWindowLevel);
         }
         window.setBackgroundColor(Some(&NSColor::whiteColor()));
-        window.setHasShadow(false);
+        window.setHasShadow(options.contains(&"shadow"));
         // 出现时的缩放动画会让最初几帧的位置与大小都不对。
         window.setAnimationBehavior(NSWindowAnimationBehavior::None);
         window.setIgnoresMouseEvents(true);
