@@ -3,6 +3,7 @@
 // 从资源管理器启动时不带控制台窗口。
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
+use std::error::Error;
 use std::process::ExitCode;
 use std::sync::Arc;
 
@@ -12,26 +13,13 @@ use amai_node_core::clock::SystemClock;
 use amai_node_core::hub::supervisor::HubProgram;
 use amai_node_core::instance::{BaseDirectories, Environment, Instance, NodePaths, Os};
 use amai_node_core::node::{Node, NodeOptions};
+use amai_node_core::preferences::PreferenceStore;
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 fn main() -> ExitCode {
     record_only_where();
-    let instance = amai_node_platform::instance(&environment);
-    let Some(base) = BaseDirectories::from_environment(Os::CURRENT, &environment) else {
-        eprintln!("the home directory is unknown");
-        return ExitCode::FAILURE;
-    };
-    let paths = NodePaths::locate(&instance, &base, Os::CURRENT, &environment);
-    // 建不出来时外壳也用不了这个目录，由它报告。
-    if let Err(error) = paths.create().and_then(|()| logging::start(&paths.logs())) {
-        eprintln!("there will be no log: {error}");
-    }
-    tracing::info!(version = VERSION, instance = instance.id(), "starting");
-
-    let state_directory = paths.root().to_owned();
-    let options = Options { instance: instance.clone(), state_directory, version: VERSION.into() };
-    match run(options, move |handles| Arc::new(node(instance, base, paths, handles))) {
+    match start() {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
             tracing::error!(%error, "the app could not run");
@@ -41,13 +29,37 @@ fn main() -> ExitCode {
     }
 }
 
-fn node(instance: Instance, base: BaseDirectories, paths: NodePaths, handles: Handles) -> CoreNode {
+fn start() -> Result<(), Box<dyn Error>> {
+    let instance = amai_node_platform::instance(&environment);
+    let base = BaseDirectories::from_environment(Os::CURRENT, &environment).ok_or("the home directory is unknown")?;
+    let paths = NodePaths::locate(&instance, &base, Os::CURRENT, &environment);
+    // 建不出来时外壳也用不了这个目录，由它报告。
+    if let Err(error) = paths.create().and_then(|()| logging::start(&paths.logs())) {
+        eprintln!("there will be no log: {error}");
+    }
+    tracing::info!(version = VERSION, instance = instance.id(), "starting");
+
+    // 读不出来时不当作空的继续：连着哪个 Hub、有没有选择暂停都在里面。
+    let preferences = amai_node_platform::preferences(&instance, &paths)?;
+    let state_directory = paths.root().to_owned();
+    let options = Options { instance: instance.clone(), state_directory, version: VERSION.into() };
+    run(options, move |handles| Arc::new(node(instance, base, paths, preferences, handles)))?;
+    Ok(())
+}
+
+fn node(
+    instance: Instance,
+    base: BaseDirectories,
+    paths: NodePaths,
+    preferences: Arc<dyn PreferenceStore>,
+    handles: Handles,
+) -> CoreNode {
     let Handles { shell, updater } = handles;
     CoreNode::new(Node::new(NodeOptions {
         environment: &environment,
         platform: amai_node_platform::platform(),
         device: amai_node_platform::device(),
-        preferences: amai_node_platform::preferences(&instance, &paths),
+        preferences,
         shell,
         updater,
         clock: Arc::new(SystemClock),
