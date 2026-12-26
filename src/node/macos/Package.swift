@@ -63,6 +63,16 @@ let package = Package(
                 .product(name: "GRDB", package: "GRDB.swift"),
             ]
         ),
+        // 设备操控的设备一侧（ADR-0031）：连上 Hub 等待操作，在这台 Mac 上读取画面、打开应用与文件、运行命令、点击与输入，再把结果交回去。
+        // 屏幕内容复用感知层的读取与隐私规则，交出前经过外发闸门。界面（批准、授权）不在这里。
+        .target(
+            name: "AmaiDeviceControl",
+            dependencies: [
+                "AmaiCore", "AmaiPerception", "AmaiSealing", "AmaiProtocol", "AmaiHubClient",
+                .product(name: "SwiftProtobuf", package: "swift-protobuf"),
+            ]
+        ),
+
         // 一体形态：App 启动并监管包里的 amai-hub（子进程、崩溃重启的退避、接管、握手），host-client-architecture §8.8。
         // 只依赖协议客户端与系统框架。
         .target(name: "AmaiHubSupervisor", dependencies: ["AmaiHubClient"]),
@@ -105,6 +115,8 @@ let package = Package(
                 "AmaiHubClient", "AmaiHubReadPath",
                 // 采集经发件箱提交给 Hub。
                 "AmaiHubIngest",
+                // 执行得到授权的 Agent 经 Hub 发来的操作。
+                "AmaiDeviceControl",
                 // 一体形态：启动并监管同机的 amai-hub。
                 "AmaiHubSupervisor",
             ]
@@ -153,6 +165,8 @@ let package = Package(
                 "AmaiHubClient", "AmaiHubReadPath", "AmaiMemoryUI",
                 // 一体形态：App 的 Hub 监管经真实的 amai-hub 接管合成库、握手、崩溃重启。
                 "AmaiHubSupervisor",
+                // 设备操控：Agent 经 Hub 的 MCP 到这台 Mac 上的执行，用户一侧批准。
+                "AmaiDeviceControl",
             ],
             // 参照结果与冻结的 v0.3 数据库是数据文件，测试按路径读取，不作为资源打包。
             exclude: ["Fixtures"]
@@ -169,6 +183,7 @@ let package = Package(
             // 冻结的进程内参照（投影与图像文件）是数据文件，测试按路径读取，不作为资源打包。
             exclude: ["Fixtures"]
         ),
+        .testTarget(name: "AmaiDeviceControlTests", dependencies: ["AmaiDeviceControl", "AmaiPerception", "AmaiHubClient", "AmaiProtocol", "AmaiCore"]),
         .testTarget(name: "AmaiHubSupervisorTests", dependencies: ["AmaiHubSupervisor", "AmaiHubClient"]),
         .testTarget(name: "AmaiMCPTests", dependencies: ["AmaiMCP", "AmaiHubClient"]),
     ]

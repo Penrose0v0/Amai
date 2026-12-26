@@ -664,6 +664,7 @@ public nonisolated struct Amai_V1_CompleteRequest: Sendable {
   }
 
   /// ReadScreenAction 的结果；InputAction 完成之后的画面。
+  /// 输入已经做了、之后的画面却读不到（隐私规则、权限）时，id 与 jpeg 为空：不能报成没有做。
   public var screenshot: Amai_V1_DeviceScreenshot {
     get {
       if case .screenshot(let v)? = outcome {return v}
@@ -697,6 +698,7 @@ public nonisolated struct Amai_V1_CompleteRequest: Sendable {
     /// ReadContextAction 的结果。文字已在设备上经过外发闸门。
     case context(Amai_V1_ScreenContext)
     /// ReadScreenAction 的结果；InputAction 完成之后的画面。
+    /// 输入已经做了、之后的画面却读不到（隐私规则、权限）时，id 与 jpeg 为空：不能报成没有做。
     case screenshot(Amai_V1_DeviceScreenshot)
     /// OpenAction 的结果。
     case opened(Amai_V1_OpenResult)

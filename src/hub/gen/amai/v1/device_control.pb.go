@@ -1413,6 +1413,7 @@ type CompleteRequest_Context struct {
 
 type CompleteRequest_Screenshot struct {
 	// ReadScreenAction 的结果；InputAction 完成之后的画面。
+	// 输入已经做了、之后的画面却读不到（隐私规则、权限）时，id 与 jpeg 为空：不能报成没有做。
 	Screenshot *DeviceScreenshot `protobuf:"bytes,4,opt,name=screenshot,proto3,oneof"`
 }
 

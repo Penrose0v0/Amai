@@ -1,0 +1,55 @@
+@testable import AmaiCore
+import Foundation
+import Testing
+
+private struct FakeLive: LiveContextReading {
+    var snapshot = FocusSnapshot(appName: "Notes", bundleId: "com.apple.Notes", windowTitle: "Plan", accessibilityGranted: true)
+    var text: Result<String, LiveContextError> = .success("")
+    var recent: [RecentTextState] = []
+
+    func focus() async -> FocusSnapshot { snapshot }
+    func screen(_ scope: ScreenScope, maxAge: TimeInterval, maxHeight: Int) async throws -> ScreenImage { throw LiveContextError.unavailable("") }
+    func screenText(_ scope: ScreenScope, maxAge: TimeInterval) async throws -> String { try text.get() }
+    func recentStates() async -> [RecentTextState] { recent }
+}
+
+@Suite("live context leaves the device only after the egress gate")
+struct ScreenedContextTests {
+    private let secret = "sk-ant-api03-" + String(repeating: "A", count: 40)
+
+    @Test("secrets are replaced and L4 lines withheld, in every part")
+    func screened() async {
+        var live = FakeLive()
+        live.text = .success("deploy notes\nANTHROPIC key \(secret)\nmy password is hunter2")
+        live.snapshot.selectedText = "token \(secret)"
+        live.snapshot.windowTitle = "title \(secret)"
+        live.recent = [RecentTextState(firstSeen: Date(), lastSeen: Date(), appName: "Terminal", windowTitle: "zsh \(secret)", text: "export KEY=\(secret)", source: .ocr)]
+        let context = await ScreenedContext.read(live)
+        for text in [context.screenText, context.focus.selectedText, context.focus.windowTitle, context.recentStates.first?.text, context.recentStates.first?.windowTitle] {
+            #expect(text?.isEmpty == false && text?.contains(secret) == false)
+        }
+        #expect(context.screenText.contains("deploy notes") && context.screenText.contains(EgressGate.withheldLine) && !context.screenText.contains("hunter2"))
+        #expect(!context.rulesVersion.isEmpty && context.focus.appName == "Notes" && context.blockedReason == nil)
+    }
+
+    @Test("everything on a password manager's window is withheld")
+    func passwordManager() async {
+        var live = FakeLive()
+        live.snapshot = FocusSnapshot(appName: "1Password", bundleId: "com.1password.1password", windowTitle: "Vault", accessibilityGranted: true)
+        live.text = .success("GitHub\nuser octocat")
+        let context = await ScreenedContext.read(live)
+        #expect(!context.screenText.contains("octocat") && context.focus.windowTitle?.contains("Vault") == false)
+    }
+
+    @Test("the focus read before the panel opened is used; what cannot be read is left out")
+    func givenFocus() async {
+        var live = FakeLive()
+        live.text = .failure(.blocked(reason: "excludedApp"))
+        let given = FocusSnapshot(appName: "Safari", bundleId: "com.apple.Safari", windowTitle: "News", selectedText: "hello", accessibilityGranted: true)
+        var context = await ScreenedContext.read(live, focus: given)
+        #expect(context.focus == given && context.screenText.isEmpty && context.blockedReason == "excludedApp")
+        live.text = .failure(.screenRecordingDenied)
+        context = await ScreenedContext.read(live, focus: given)
+        #expect(context.blockedReason == nil && context.screenText.isEmpty)
+    }
+}

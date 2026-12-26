@@ -350,6 +350,9 @@ func deviceResult(device control.Device, result *amaiv1.CompleteRequest) *mcp.Ca
 		return text(contextResult(device, outcome.Context))
 	case *amaiv1.CompleteRequest_Screenshot:
 		shot := outcome.Screenshot
+		if len(shot.GetJpeg()) == 0 {
+			return text(object{"device": device.Name, "done": true, "note": "The input was sent, but the screen could not be read afterwards."})
+		}
 		item := object{"device": device.Name, "screenshot": shot.GetId(), "width": int(shot.GetWidth()), "height": int(shot.GetHeight())}
 		addText(item, "app", shot.GetAppName(), llm.PrivacyContext{})
 		addText(item, "window_title", shot.GetWindowTitle(), llm.PrivacyContext{})
