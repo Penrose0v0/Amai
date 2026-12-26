@@ -235,6 +235,10 @@ impl NodePaths {
         &self.root
     }
 
+    pub fn os(&self) -> Os {
+        self.os
+    }
+
     pub fn config(&self) -> PathBuf {
         self.root.join("config.json")
     }
@@ -289,6 +293,20 @@ pub enum LocalEndpoint {
 }
 
 impl LocalEndpoint {
+    /// 数据目录在 `data_directory` 的 Hub 缺省的端点，与它自己推导出的相同。
+    pub fn in_directory(data_directory: &Path, os: Os) -> Self {
+        match os {
+            Os::MacOs => Self::Socket(data_directory.join(HubLayout::SOCKET)),
+            Os::Windows => Self::Pipe(pipe_name(&data_directory.to_string_lossy())),
+        }
+    }
+
+    /// 设置里写的端点：socket 的路径，或 `\\.\pipe\…`。
+    pub fn parse(text: &str, base: &BaseDirectories) -> Self {
+        let is_pipe = text.get(..PIPE_PREFIX.len()).is_some_and(|start| start.eq_ignore_ascii_case(PIPE_PREFIX));
+        if is_pipe { Self::Pipe(text.to_owned()) } else { Self::Socket(base.expand(text)) }
+    }
+
     /// 交给 `amai-hub --socket` 的写法。
     pub fn as_os_str(&self) -> &OsStr {
         match self {
@@ -333,7 +351,7 @@ impl HubLayout {
                 let socket = short.as_ref().unwrap_or(&data_directory).join(Self::SOCKET);
                 (LocalEndpoint::Socket(socket), short)
             }
-            Os::Windows => (LocalEndpoint::Pipe(pipe_name(&data_directory.to_string_lossy())), None),
+            Os::Windows => (LocalEndpoint::in_directory(&data_directory, Os::Windows), None),
         };
         Self {
             run_directory: paths.root.join("host-run"),
@@ -373,12 +391,14 @@ impl HubLayout {
     }
 }
 
+const PIPE_PREFIX: &str = r"\\.\pipe\";
+
 /// 与 `amai-hub` 的缺省相同（src/hub/internal/localipc）：外部 MCP 的转发程序不经过应用也算得出来。
 /// 名字由数据目录得出，不同数据目录上的 Hub 可以同时运行；路径不分大小写。
 fn pipe_name(data_directory: &str) -> String {
     // 逐个字符取简单映射，与 Go 的 `strings.ToLower` 一致。整个字符串一起转换时，个别字母（İ、词尾的 Σ）的结果不同。
     let folded: String = data_directory.chars().map(|c| c.to_lowercase().next().unwrap_or(c)).collect();
-    format!(r"\\.\pipe\amai-hub-{}", hex::encode(&Sha256::digest(folded.as_bytes())[..8]))
+    format!("{PIPE_PREFIX}amai-hub-{}", hex::encode(&Sha256::digest(folded.as_bytes())[..8]))
 }
 
 /// 去掉路径里的 `.` 与 `..`，不访问文件系统。路径的写法要唯一：socket 的短目录由它的散列得出。

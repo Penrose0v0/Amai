@@ -13,6 +13,7 @@ mod connection;
 pub mod endpoint;
 pub mod errors;
 pub mod keys;
+pub mod location;
 pub mod mcp_tokens;
 pub mod monitor;
 pub mod pairing;
