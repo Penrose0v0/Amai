@@ -18,14 +18,14 @@
 //   --keep                 结束后留下实例的数据
 //
 import { execFileSync } from 'node:child_process'
-import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync } from 'node:fs'
+import { appendFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 
 import { Installation } from './installation.mjs'
 import { InstanceClient, contract } from './instance-client.mjs'
-import { check, fail, finish, ok, sleep, step, until } from './report.mjs'
+import { check, fail, finish, ok, same, sleep, step, until } from './report.mjs'
 
 const { positionals, values: options } = parseArgs({
   allowPositionals: true,
@@ -40,6 +40,7 @@ if (positionals.length !== 1) {
 
 const { InterfaceLanguage, IssueKind, NodeService, PermissionKind, PermissionState, RecordingState } = await contract('amai/node/v1/node_pb')
 const { AssistantService } = await contract('amai/node/v1/assistant_pb')
+const { ExportService } = await contract('amai/node/v1/export_pb')
 const { NoteService } = await contract('amai/v1/note_pb')
 const { PrivacyService } = await contract('amai/v1/privacy_pb')
 const { PrivacyLevel } = await contract('amai/v1/common_pb')
@@ -128,6 +129,17 @@ async function verify() {
   await notes().createNote({ scope, body, privacyLevel: PrivacyLevel.L0 })
   const isKept = async () => (await notes().listNotes({ scope })).notes.some((note) => note.body === body)
   check(await isKept(), 'a note was written and read back')
+
+  step('exporting to a folder')
+  mkdirSync(app.folder)
+  const exports = () => app.client(ExportService)
+  const { folder } = await exports().chooseFolder({})
+  const exported = await exports().exportMarkdown({ folderId: folder.id })
+  const general = join(app.folder, 'general.md')
+  check(exported.written > 0 && readFileSync(general, 'utf8').includes(body), `${exported.written} files were written, with the note`, JSON.stringify(exported))
+  appendFileSync(general, 'Changed by hand.\n')
+  const again = await exports().exportMarkdown({ folderId: folder.id })
+  same('exporting again leaves alone what was changed by hand', [again.written, again.conflicts.map(({ path }) => path)], [0, ['general.md']])
 
   step('opening it again while it runs')
   for (const again of ['reopen', 'launch']) {

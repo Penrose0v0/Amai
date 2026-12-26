@@ -198,7 +198,8 @@ fn set_up(
 ) -> Result<(), RunError> {
     let Options { instance, state_directory, version, .. } = options;
     let verification = Verification::requested(&instance, &state_directory);
-    let actions = Arc::new(Actions::new(app.clone(), &instance));
+    let chosen_folder = verification.as_ref().map(Verification::chosen_folder);
+    let actions = Arc::new(Actions::new(app.clone(), &instance, chosen_folder));
     let node = create(Handles { shell: actions.clone(), updater: actions });
 
     let calls = Calls::default();

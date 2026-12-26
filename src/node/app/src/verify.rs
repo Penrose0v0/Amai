@@ -63,6 +63,11 @@ impl Verification {
         (instance.id().starts_with("test-") && directory.is_dir()).then_some(Self { directory })
     }
 
+    /// 没有人来操作系统的对话框：要选文件夹时，选中的总是这一个（还没有时算取消）。
+    pub(crate) fn chosen_folder(&self) -> PathBuf {
+        self.directory.join("folder")
+    }
+
     /// 一直回答，直到应用退出。
     pub(crate) async fn serve(self, app: AppHandle, node: Arc<dyn Node>) {
         tracing::info!("this instance is being verified; the screen stays unseen");
