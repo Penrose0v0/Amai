@@ -11,7 +11,8 @@ import Foundation
 /// `<Hub 数据目录>/mcp-tokens/<名称>.token`（目录 0700，文件 0600）；撤销它的最后一条授权时吊销 Hub 上它的令牌并删掉文件。
 ///
 /// 授权与令牌以 Hub 为准，几台设备上的 App 都能管理（ADR-0026）。Hub 记下每个令牌签发给哪台设备，这里只补签、替换
-/// 这台设备自己的；别的设备上的 Agent 的令牌，这台设备没有文件是正常的，不能因此吊销重签。
+/// 这台设备自己的；别的设备上的 Agent 的令牌，这台设备没有文件是正常的，不能因此吊销重签。用命令行签发、交给没有 App 的
+/// 机器的令牌（docs/mcp.md）记的是 Hub 这台，同样没有文件。
 public struct HubMCPTokens: Sendable {
     public let client: HubClient
     /// `<Hub 数据目录>/mcp-tokens`。
@@ -110,7 +111,7 @@ public struct HubMCPTokens: Sendable {
         case keep
         /// 这个客户端不在这台设备上：不签发，也不动它的令牌。
         case leaveToOtherDevice
-        /// 签发一个新的，再吊销这台设备名下原来的（原文 Hub 不保存，丢了只能重签）。
+        /// 签发一个新的（原文 Hub 不保存，丢了只能重签），再吊销它替换的。
         case issue(replacing: [String])
     }
 
@@ -121,7 +122,11 @@ public struct HubMCPTokens: Sendable {
         let active = records.filter { $0.client == name && !$0.revoked }
         if let fileFingerprint, active.contains(where: { $0.fingerprint == fileFingerprint }) { return .keep }
         let mine = active.filter { $0.deviceId == deviceId }
-        if !mine.isEmpty { return .issue(replacing: mine.map(\.id)) }
+        if !mine.isEmpty {
+            // 有文件、里面的已经失效：这个客户端在这台设备上，换掉。没有文件：令牌可能在别的机器上用着，不能作废它。
+            if fileFingerprint != nil { return .issue(replacing: mine.map(\.id)) }
+            return requested ? .issue(replacing: []) : .leaveToOtherDevice
+        }
         if !active.isEmpty, !shared { return .leaveToOtherDevice }
         // 哪里都没有令牌：从 v0.3.x 接管过来的授权只可能属于 Hub 所在的机器；别的设备等用户在它上面授权时才签发。
         return requested || deviceId == nil ? .issue(replacing: []) : .leaveToOtherDevice

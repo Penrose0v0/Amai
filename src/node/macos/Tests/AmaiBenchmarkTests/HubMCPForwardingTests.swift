@@ -254,9 +254,12 @@ struct HubMCPForwardingTests {
         // 这个 Agent 在别的设备上：例行补签与用户授权都不动它。
         #expect(plan([laptop]) == .leaveToOtherDevice)
         #expect(plan([here], device: "laptop", requested: true) == .leaveToOtherDevice)
-        // 自己的令牌丢了、文件里的已经失效：只替换自己名下的。
-        #expect(plan([here, laptop]) == .issue(replacing: ["1"]))
+        // 文件里的已经失效：只替换自己名下的。
+        #expect(plan([here, laptop], file: "gone") == .issue(replacing: ["1"]))
         #expect(plan([here, laptop], file: "gone", device: "laptop") == .issue(replacing: ["2"]))
+        // 自己名下有、却没有文件：可能是用命令行签发、交给别的机器的。例行补签不动它，用户授权时另签一个。
+        #expect(plan([here, laptop]) == .leaveToOtherDevice)
+        #expect(plan([here, laptop], requested: true) == .issue(replacing: []))
         // 哪里都没有：Hub 所在的机器补签（接管过来的授权）；别的设备只在用户授权时签发。
         #expect(plan([]) == .issue(replacing: []))
         #expect(plan([], device: "laptop") == .leaveToOtherDevice)
@@ -268,22 +271,41 @@ struct HubMCPForwardingTests {
         #expect(plan([revoked], file: "f1") == .issue(replacing: []))
     }
 
-    /// 令牌文件丢失或不再有效：补签一个，只吊销这台设备名下原来的。
-    @Test("a lost or stale token file is replaced")
-    func replacesALostToken() async throws {
+    /// 令牌文件里的不再有效：补签一个，只吊销这台设备名下原来的。
+    @Test("a stale token file is replaced")
+    func replacesAStaleToken() async throws {
         let hub = try await AdoptedHub(copying: nil)
         defer { hub.stop() }
         let tokens = HubMCPTokens(client: hub.readPath().client, hubDataDirectory: hub.dataDirectory)
-        try await tokens.ensureToken(for: "lost")
-        let file = tokens.file(for: "lost")
+        try await tokens.ensureToken(for: "stale")
+        let file = tokens.file(for: "stale")
         let first = try String(contentsOf: file, encoding: .utf8)
-        #expect(try await tokens.records().map(\.fingerprint) == [tokens.fileFingerprint(for: "lost")])
+        #expect(try await tokens.records().map(\.fingerprint) == [tokens.fileFingerprint(for: "stale")])
         try "amai_mcp_stale\n".write(to: file, atomically: true, encoding: .utf8)
-        try await tokens.ensureToken(for: "lost")
+        try await tokens.ensureToken(for: "stale")
         #expect(try String(contentsOf: file, encoding: .utf8) != first)
         let records = try await tokens.records()
         #expect(records.map(\.revoked) == [true, false])
-        #expect(records.last?.fingerprint == tokens.fileFingerprint(for: "lost"))
+        #expect(records.last?.fingerprint == tokens.fileFingerprint(for: "stale"))
+    }
+
+    /// 用命令行签发、文件交给了另一台机器的令牌（docs/mcp.md）：App 每次就绪时不作废它，那边才不会突然连不上。
+    @Test("a token without a file here keeps working: it may be in use on a machine without the app")
+    func keepsATokenThatLeftThisMac() async throws {
+        let hub = try await AdoptedHub(copying: nil)
+        defer { hub.stop() }
+        let readPath = hub.readPath()
+        let tokens = HubMCPTokens(client: readPath.client, hubDataDirectory: hub.dataDirectory)
+        _ = try await tokens.issue("elsewhere")
+        try await readPath.setGrant(principal: .external("mcp:elsewhere"), scope: .memory("work"), level: .personal,
+                                    sensitiveConfirmed: false, allowsImages: false)
+        try await tokens.ensureTokens(forGrants: readPath.grants())
+        #expect(try await tokens.records().map(\.revoked) == [false])
+        #expect(!FileManager.default.fileExists(atPath: tokens.file(for: "elsewhere").path))
+        // 用户在这台 Mac 上给同名的客户端授权：这里另有一个，那边的照常。
+        try await tokens.ensureToken(for: "elsewhere")
+        #expect(try await tokens.records().map(\.revoked) == [false, false])
+        #expect(try await tokens.records().last?.fingerprint == tokens.fileFingerprint(for: "elsewhere"))
     }
 
     /// 开关打开时，隐私设置页里给 MCP 客户端加授权、撤销授权的操作经 Hub 签发与吊销令牌，令牌写在 amai-mcp 约定的位置。
