@@ -137,7 +137,8 @@ impl Engines {
         let read = |engine: &Option<OcrEngine>| -> Result<Vec<Vec<Word>>, RecognizeError> {
             let Some(engine) = engine else { return Ok(Vec::new()) };
             let lines = run(engine, &bitmap)?.into_iter();
-            Ok(lines.map(|line| line.into_iter().map(|word| picture.place(word)).collect()).collect())
+            let place = |line: Vec<Word>| line.into_iter().map(|word| picture.place(word)).collect();
+            Ok(lines.flat_map(|line| merge::levels(place(line))).collect())
         };
         readings.latin.extend(read(&self.latin)?);
         let chinese = read(&self.chinese)?;
