@@ -427,7 +427,7 @@ struct DeviceControlSections: View {
     let control: DeviceControlModel
     let devices: DevicesModel
 
-    private static let principal = AgentAccessModel.principal.identifier
+    private static let principal = AssistantAccess.principal.identifier
 
     var body: some View {
         Section {

@@ -5049,22 +5049,6 @@
         }
       }
     },
-    "助手和外部 Agent 用同一套规则：只读得到授权范围里、不超过上限的内容，未分类、L3 和 L4 的内容读不到。在设置的「助手」里修改。": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The assistant follows the same rules as external agents: it can read only content within the granted areas and at or below the limit, and never unclassified, L3 or L4 content. Change this under Assistant in Settings."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "アシスタントは外部エージェントと同じルールに従います。許可された範囲の上限以下の内容だけを読み取れ、未分類、L3、L4 の内容は読み取れません。設定の「アシスタント」で変更できます。"
-          }
-        }
-      }
-    },
     "助手和外部 Agent 读不到": {
       "localizations": {
         "en": {
@@ -5081,18 +5065,18 @@
         }
       }
     },
-    "助手现在读不到任何记忆、活动或屏幕历史。": {
+    "助手由 Amai Agent 执行，用同一套规则；它的授权在「助手」设置里也能修改。": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The assistant currently cannot read any memories, activities or screen history."
+            "value": "The assistant runs on Amai Agent and follows the same rules; its access can also be changed in the Assistant settings."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "アシスタントは現在、記憶、活動、画面の記録のいずれも読み取れません。"
+            "value": "アシスタントは Amai Agent が実行し、同じルールに従います。アクセス権は「アシスタント」設定でも変更できます。"
           }
         }
       }
@@ -5125,22 +5109,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "アシスタントは Amai Agent で動作します。見ている内容を把握し、あなたの記憶を使い、代わりにタスクを実行できます。この Mac にインストールすることも、別のマシンのものに接続することもできます。"
-          }
-        }
-      }
-    },
-    "助手的访问授权": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Assistant access"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "アシスタントのアクセス許可"
           }
         }
       }
@@ -17991,18 +17959,18 @@
         }
       }
     },
-    "这些记录不属于外部 Agent 或助手，在这里只能查看。": {
+    "这些记录不属于外部 Agent，在这里只能查看。": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "These records belong to neither an external agent nor the assistant and can only be viewed here."
+            "value": "These entries don't belong to an external agent; you can only view them here."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "これらの記録は外部エージェントにもアシスタントにも属さず、ここでは表示のみできます。"
+            "value": "これらの記録は外部エージェントのものではなく、ここでは表示のみできます。"
           }
         }
       }

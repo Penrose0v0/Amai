@@ -183,13 +183,9 @@ enum GrantPresentation {
         principal(identifier)?.isExternal == true
     }
 
-    /// 内置助手的授权（主体 `assistant`）：在「助手」设置里修改，这里只读显示。
-    static func isAssistant(_ identifier: String) -> Bool {
-        identifier == AccessPrincipal.assistant.identifier
-    }
-
     /// 外部 Agent 的名称（去掉类别前缀）与类别说明。
     static func agentName(_ identifier: String) -> (name: String, kind: String) {
+        if identifier == AssistantAccess.principal.identifier { return ("Amai Agent", String(localized: "助手")) }
         if identifier.hasPrefix("external:mcp:") {
             return (String(identifier.dropFirst(13)), String(localized: "MCP 客户端"))
         }
@@ -416,16 +412,9 @@ public final class PrivacySettingsModel {
         grants.filter { GrantPresentation.isAgent($0.principal) }
     }
 
-    /// 内置助手的授权，按 `AssistantAccess.scopes` 的顺序。只显示，在「助手」设置里修改。
-    public var assistantGrants: [AccessGrant] {
-        let order = AssistantAccess.scopes.map(\.storageValue)
-        return grants.filter { GrantPresentation.isAssistant($0.principal) }
-            .sorted { (order.firstIndex(of: $0.scope) ?? order.count) < (order.firstIndex(of: $1.scope) ?? order.count) }
-    }
-
-    /// 授权表里既不属于外部 Agent、也不属于助手的记录。只显示，不在这里修改。
+    /// 授权表里不属于外部 Agent 的记录。只显示，不在这里修改。以前的内置助手留下的不列：没有程序再以它读取（`AccessPrincipal.assistant`）。
     public var otherGrants: [AccessGrant] {
-        grants.filter { !GrantPresentation.isAgent($0.principal) && !GrantPresentation.isAssistant($0.principal) }
+        grants.filter { !GrantPresentation.isAgent($0.principal) && $0.principal != AccessPrincipal.assistant.identifier }
     }
 
     /// 新增授权。`principal` 非 nil 时为已有的主体再加一个范围（标识形如 `external:mcp:claude-desktop`）。

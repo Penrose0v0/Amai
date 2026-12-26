@@ -9,7 +9,7 @@ import Observation
 
 /// Agent 与 Amai 之间的连接（对外 MCP），以及它能读到哪些个人记忆。
 ///
-/// 对 Hub 来说它是一个外部 Agent（`external:mcp:amai-agent`），与其他 MCP 客户端用同一套授权；操控设备另外授权（`DeviceControlModel`）。
+/// 对 Hub 来说它是一个外部 Agent（`AssistantAccess.principal`），与其他 MCP 客户端用同一套授权；操控设备另外授权（`DeviceControlModel`）。
 /// 两边由这里接起来：Hub 签发令牌、写授权，再告诉 Agent 怎样连过来。
 @MainActor
 @Observable
@@ -29,9 +29,6 @@ final class AgentAccessModel {
         var devices: DevicesModel
     }
 
-    nonisolated static let client = "amai-agent"
-    nonisolated static let principal = AccessPrincipal.external("mcp:\(client)")
-
     /// 现在的授权（以 Hub 为准）；nil：还没有读到。
     private(set) var access: AssistantAccess?
     /// 还没有授权过时建议的一份：以前的内置助手有的，或默认的。
@@ -50,8 +47,8 @@ final class AgentAccessModel {
     var opensNetwork: Bool { !env.agent.isLocal && env.devices.remote == nil && !env.devices.networkEnabled }
 
     func load() async {
-        if let access = try? await env.hub.access(of: Self.principal) { self.access = access }
-        if let former = try? await env.hub.assistantAccess(), !former.ceilings.isEmpty { suggestion = former }
+        if let access = try? await env.hub.access(of: AssistantAccess.principal) { self.access = access }
+        if let former = try? await env.hub.access(of: .assistant), !former.ceilings.isEmpty { suggestion = former }
         await check()
     }
 
@@ -76,17 +73,17 @@ final class AgentAccessModel {
     /// 保存授权，再让 Agent 连过来。L2 与打开网络由界面先确认。
     func apply(_ new: AssistantAccess) async {
         await work {
-            let hub = self.env.hub, old = try await hub.access(of: Self.principal)
+            let hub = self.env.hub, old = try await hub.access(of: AssistantAccess.principal)
             try await self.env.tokens.enableMCP()
             // 先有令牌再写授权，与隐私设置页相同。
-            try await self.env.tokens.ensureToken(for: Self.client, shared: true)
+            try await self.env.tokens.ensureToken(for: AssistantAccess.client, shared: true)
             for scope in AssistantAccess.scopes where new.ceiling(scope) != old.ceiling(scope) {
                 if let level = new.ceiling(scope) {
                     try await hub.setGrant(
-                        principal: Self.principal, scope: scope, level: level, sensitiveConfirmed: level == .sensitive, allowsImages: false
+                        principal: AssistantAccess.principal, scope: scope, level: level, sensitiveConfirmed: level == .sensitive, allowsImages: false
                     )
                 } else {
-                    try await hub.removeGrant(principal: Self.principal, scope: scope)
+                    try await hub.removeGrant(principal: AssistantAccess.principal, scope: scope)
                 }
             }
             self.access = new
@@ -100,7 +97,7 @@ final class AgentAccessModel {
     func reconnect() async {
         await work {
             try await self.env.tokens.enableMCP()
-            try await self.env.tokens.ensureToken(for: Self.client, shared: true)
+            try await self.env.tokens.ensureToken(for: AssistantAccess.client, shared: true)
             try await self.connect()
         }
     }
@@ -109,18 +106,18 @@ final class AgentAccessModel {
     func revokeAll() async {
         await work {
             let tokens = self.env.tokens
-            guard try await !tokens.records().contains(where: { $0.client == Self.client && !$0.revoked && $0.deviceId != tokens.deviceId })
+            guard try await !tokens.records().contains(where: { $0.client == AssistantAccess.client && !$0.revoked && $0.deviceId != tokens.deviceId })
             else { return }
             if self.env.agent.connection?.hub != nil, self.env.agent.state.isConnected {
                 try? await self.env.agent.state.change(.init(amai: .init(enabled: false)))
             }
-            for scope in try await self.env.hub.access(of: Self.principal).ceilings.keys {
-                try await self.env.hub.removeGrant(principal: Self.principal, scope: scope)
+            for scope in try await self.env.hub.access(of: AssistantAccess.principal).ceilings.keys {
+                try await self.env.hub.removeGrant(principal: AssistantAccess.principal, scope: scope)
             }
-            for grant in try await self.env.hub.client.deviceControl().grants where grant.principal == Self.principal.identifier {
+            for grant in try await self.env.hub.client.deviceControl().grants where grant.principal == AssistantAccess.principal.identifier {
                 try await self.env.hub.client.setDeviceGrant(principal: grant.principal, device: grant.deviceId, grant.capability, nil)
             }
-            try await tokens.revokeTokens(for: Self.client)
+            try await tokens.revokeTokens(for: AssistantAccess.client)
             self.access = AssistantAccess()
             self.link = .unknown
         }
@@ -158,9 +155,9 @@ final class AgentAccessModel {
     private func route() async throws -> AgentSettingsChange.Amai {
         if env.agent.isLocal {
             guard let forwarder = Bundle.main.url(forAuxiliaryExecutable: "amai-mcp") else { throw Failure.noForwarder }
-            return .init(enabled: true, command: VerifyRun.helperPrefix + [forwarder.path, "--client", Self.client])
+            return .init(enabled: true, command: VerifyRun.helperPrefix + [forwarder.path, "--client", AssistantAccess.client])
         }
-        let token = try String(contentsOf: env.tokens.file(for: Self.client), encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines)
+        let token = try String(contentsOf: env.tokens.file(for: AssistantAccess.client), encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines)
         if let hub = env.devices.remote {
             return .init(enabled: true, url: "https://\(hub.address.text)/mcp", fingerprint: hub.address.fingerprint, token: token)
         }

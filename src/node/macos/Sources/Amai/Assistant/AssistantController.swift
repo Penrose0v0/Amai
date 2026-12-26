@@ -16,7 +16,7 @@ final class AssistantController {
         var access: AgentAccessModel
         var control: DeviceControlModel
         /// 旧的内置助手留下的对话。
-        var archive: HubAssistantSession
+        var archive: HubAssistantArchive
         /// 这台 Mac 在 Amai 里的名称。
         var deviceName: @MainActor () -> String?
         /// 用户输入的内容要不要也经过本地检测（设置里的「检查我输入的内容」）。

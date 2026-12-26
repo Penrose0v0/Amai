@@ -844,7 +844,7 @@ final class AppModel {
             control: DeviceControlModel(env: .init(
                 client: hub.client, live: live, willYieldKeyboard: { [weak self] in self?.assistant?.willYieldKeyboard() }
             )),
-            archive: HubAssistantSession(client: hub.client, device: .init(live: nil)),
+            archive: HubAssistantArchive(client: hub.client),
             deviceName: { [weak self] in self?.devices.devices.first(where: \.isCaller)?.name },
             screensInput: { [weak self] in self?.screensAssistantInput ?? true },
             openSource: { [weak self] source in self?.openMemorySource(source) },
@@ -868,19 +868,17 @@ final class AppModel {
     }
 
     /// 用户输入给助手的内容是否也先在本机检查（凭据替换、L4）。在 Hub 的设置里，连着同一个 Hub 的设备共用；连不上时按"检查"。
-    var screensAssistantInput: Bool { hubModelSettings?.assistant.screenUserInput ?? true }
+    var screensAssistantInput: Bool { hubModelSettings?.screensAssistantInput ?? true }
 
     func setScreensAssistantInput(_ on: Bool) {
         guard let hubReadPath, let current = hubModelSettings else {
             hubSettingsError = String(localized: "连不上 Amai Hub。")
             return
         }
-        hubModelSettings?.assistant.screenUserInput = on
+        hubModelSettings?.screensAssistantInput = on
         Task {
             do {
-                var section = current.assistant
-                section.screenUserInput = on
-                hubModelSettings = try await hubReadPath.setAssistant(section)
+                hubModelSettings = try await hubReadPath.setScreensAssistantInput(on)
                 hubSettingsError = nil
             } catch {
                 hubModelSettings = current

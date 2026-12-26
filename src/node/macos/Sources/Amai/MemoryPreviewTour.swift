@@ -68,12 +68,16 @@ enum MemoryPreviewTour {
     /// 设置里与隐私等级有关的两页（`--memory-preview <目录> --settings-tour <输出目录>`）：助手、隐私；「通用」页，以及「设备」页与配对的界面。
     /// 加上 `-tour-expand-examples YES` 时助手页的"各主题的等级示例"一开始就展开。每页从上到下逐屏截图。
     /// 两页放在检查自己的窗口里（与设置窗口同宽），不切换设置窗口的标签：那会写进与正式安装共用的偏好设置。
-    /// 预览模式里保存不生效；为了让隐私页显示助手的授权，把默认的助手授权写进预览的合成数据（只在内存里）。
+    /// 预览模式里保存不生效；为了让隐私页有授权可看，把建议给助手的那一份写进预览的合成数据（只在内存里）。
     static func runSettings(model: AppModel, output: URL) async {
         try? FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
         var log: [String] = []
         for _ in 0..<120 where model.isPreparingPreview { try? await Task.sleep(for: .milliseconds(250)) }
-        await model.previewFixture?.syncAssistantGrants(.default)
+        try? await model.previewFixture?.write { data in
+            for (scope, level) in AssistantAccess.default.ceilings {
+                try data.setGrant(principal: AssistantAccess.principal, scope: scope, maxLevel: level, sensitiveConfirmed: false, allowsImages: false)
+            }
+        }
         let waiting = OpenAtLogin(service: .init(state: { .needsApproval }, register: {}, unregister: {}, openSystemSettings: {}))
         let pages: [(String, AnyView)] = [
             ("general", AnyView(GeneralSettingsView(model: model).frame(width: 620, height: 560))),

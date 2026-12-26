@@ -1,5 +1,6 @@
 import AmaiAgentClient
 import AmaiHubClient
+import struct AmaiModels.AssistantAccess
 import SwiftUI
 
 /// 等用户决定的一件事：Agent 在它那台机器上要做的，或经 Hub 对某台设备的操作（ADR-0031）。
@@ -122,7 +123,7 @@ extension PendingApproval {
     }
 
     static func name(ofPrincipal principal: String) -> String {
-        if principal == AgentAccessModel.principal.identifier { return "Amai Agent" }
+        if principal == AssistantAccess.principal.identifier { return "Amai Agent" }
         return principal.split(separator: ":").last.map { String($0).showingHiddenCharacters } ?? principal
     }
 }

@@ -260,8 +260,10 @@ struct ObservationUIRenderingTests {
             )
             // 授权表里不属于外部 Agent 的记录：Amai 自己的云端引擎的授权。
             data.authorizeCloudEngine("summarizer")
-            // 内置助手的授权：与外部 Agent 同一套规则，这里只读显示。
-            data.syncAssistantGrants(AssistantAccess([.memory("work"): .personal]))
+            // 助手（Amai Agent）是外部 Agent 之一；以前的内置助手留下的授权不列。
+            for principal in [AssistantAccess.principal, .assistant] {
+                try data.setGrant(principal: principal, scope: .memory("goals"), maxLevel: .personal, sensitiveConfirmed: false, allowsImages: false)
+            }
         }
         let model = PrivacySettingsModel(env: Fixture.settingsEnvironment(store, retention: .init(30), engine: .cloud(name: "Example Cloud")))
         await model.load()
@@ -278,9 +280,9 @@ struct ObservationUIRenderingTests {
         #expect(texts.shows("未分类、L3 和 L4 的内容不会开放给任何外部 Agent"))
         // v0.3.0 起活动与记忆都在主数据库里：不再有"尚未生效"的说明。
         #expect(!texts.shows("目前只有感知数据的授权由数据库强制执行"))
-        // 助手的授权单独一节，只读。
-        #expect(texts.shows("助手的访问授权"))
-        #expect(texts.shows("助手和外部 Agent 用同一套规则"))
+        // 助手与其他外部 Agent 列在一起。
+        #expect(texts.shows("Amai Agent · 助手"))
+        #expect(texts.shows("助手由 Amai Agent 执行，用同一套规则"))
         #expect(!texts.shows("assistant · "))
         // 不属于外部 Agent 的记录只读列出。
         #expect(texts.shows("engine:summarizer"))

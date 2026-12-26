@@ -24,22 +24,20 @@ public struct HubModelSettings: Sendable, Equatable {
     public var imageRetentionDays: Int?
     /// 当前设置推出的记忆生成引擎。
     public var engine: HubMemoryEngine
-    /// 助手的模型、云端确认、用户输入的检测开关，以及 Hub 判断的"助手现在能不能用"。
-    public var assistant: HubAssistantSettings
+    /// 用户输入给助手的内容是否先在设备上检查（凭据替换、L4）。这一段里以前的内置助手的模型与确认不再使用（ADR-0030）。
+    public var screensAssistantInput: Bool
     /// 检索用的向量服务（可选）与它现在能不能用。
     public var embedding: HubEmbeddingSettings
     public var version: Int64
 
     public init(_ reply: Amai_V1_GetSettingsResponse) {
         self.init(
-            settings: reply.settings, engine: reply.memoryEngine, version: reply.version, assistantStatus: reply.assistantStatus,
-            embeddingStatus: reply.embeddingStatus
+            settings: reply.settings, engine: reply.memoryEngine, version: reply.version, embeddingStatus: reply.embeddingStatus
         )
     }
 
     public init(
         settings: Amai_V1_HostSettings, engine: Amai_V1_MemoryEngine, version: Int64,
-        assistantStatus: Amai_V1_AssistantStatus = Amai_V1_AssistantStatus(),
         embeddingStatus: Amai_V1_EmbeddingStatus = Amai_V1_EmbeddingStatus()
     ) {
         memoryModel = HubModelSettings.configuration(settings.memoryModel)
@@ -50,7 +48,7 @@ public struct HubModelSettings: Sendable, Equatable {
         storesImages = settings.storesImages
         imageRetentionDays = settings.hasImageRetentionDays ? Int(settings.imageRetentionDays) : nil
         self.engine = HubMemoryEngine(engine)
-        assistant = HubAssistantSettings(settings.assistant, status: assistantStatus)
+        screensAssistantInput = settings.assistant.screenUserInput
         embedding = HubEmbeddingSettings(settings.embedding, status: embeddingStatus)
         self.version = version
     }
@@ -98,56 +96,6 @@ public struct HubModelSettings: Sendable, Equatable {
         model.claudeCodeModel = config.claudeCodeModel
         model.claudeCodePath = config.claudeCodePath
         return model
-    }
-}
-
-/// Hub 上的助手设置（契约的 `AssistantSettings` 与 `AssistantStatus`）。对应 App 的 `AssistantConfiguration` 里
-/// 的 agent、cloudAcknowledged、screenUserInput；访问授权与快捷键不在这里。
-public struct HubAssistantSettings: Sendable, Equatable {
-    /// Hub 判断的"助手现在能不能用"。
-    public enum Readiness: Sendable, Equatable {
-        case ready, noModel, cloudNotAcknowledged
-        /// 构造不出模型：原因类别与说明同 `ModelCallFailure`（`HubReadPath.cloudError` 还原成 `CloudError`）。
-        case unavailable(kind: String, detail: String)
-        /// Hub 没有给出（旧版本，或没有接入助手）。
-        case unknown
-    }
-
-    /// 助手模型的来源与参数；nil 表示还没有选（助手不可用）。
-    public var model: ConsolidationModelConfiguration?
-    public var cloudAcknowledged: Bool
-    public var screenUserInput: Bool
-    public var readiness: Readiness
-
-    public init(
-        model: ConsolidationModelConfiguration?, cloudAcknowledged: Bool, screenUserInput: Bool, readiness: Readiness = .unknown
-    ) {
-        self.model = model
-        self.cloudAcknowledged = cloudAcknowledged
-        self.screenUserInput = screenUserInput
-        self.readiness = readiness
-    }
-
-    init(_ settings: Amai_V1_AssistantSettings, status: Amai_V1_AssistantStatus) {
-        model = settings.hasModel ? HubModelSettings.configuration(settings.model) : nil
-        cloudAcknowledged = settings.cloudAcknowledged
-        screenUserInput = settings.screenUserInput
-        readiness = switch status.readiness {
-        case .ready: .ready
-        case .noModel: .noModel
-        case .cloudNotAcknowledged: .cloudNotAcknowledged
-        case .unavailable: .unavailable(kind: status.failureKind, detail: status.failureDetail)
-        default: .unknown
-        }
-    }
-
-    /// 契约里的助手设置（整段写回时用）。
-    var proto: Amai_V1_AssistantSettings {
-        var out = Amai_V1_AssistantSettings()
-        if let model, model.mode != .local { out.model = HubModelSettings.memoryModel(model) }
-        out.cloudAcknowledged = cloudAcknowledged
-        out.screenUserInput = screenUserInput
-        return out
     }
 }
 
@@ -259,8 +207,7 @@ extension HubReadPath {
     ) async throws -> HubModelSettings {
         let reply = try await updateSettingsReply(paths, change)
         return HubModelSettings(
-            settings: reply.settings, engine: reply.memoryEngine, version: reply.version, assistantStatus: reply.assistantStatus,
-            embeddingStatus: reply.embeddingStatus
+            settings: reply.settings, engine: reply.memoryEngine, version: reply.version, embeddingStatus: reply.embeddingStatus
         )
     }
 
@@ -312,10 +259,8 @@ extension HubReadPath {
         try await updateSettings(["memory_language"]) { settings, _ in settings.memoryLanguage = language }
     }
 
-    /// 保存助手的设置（整段：模型、云端确认、用户输入的检测开关）。对应 `AppModel.applyAssistant` 里写 `config.json` 的这三项。
-    public func setAssistant(_ assistant: HubAssistantSettings) async throws -> HubModelSettings {
-        let section = assistant.proto
-        return try await updateSettings(["assistant"]) { settings, _ in settings.assistant = section }
+    public func setScreensAssistantInput(_ on: Bool) async throws -> HubModelSettings {
+        try await updateSettings(["assistant.screen_user_input"]) { settings, _ in settings.assistant.screenUserInput = on }
     }
 
     /// 保存向量服务（地址与模型；地址为空表示不用向量，检索只用关键词）。`confirmRemote` 为 true 时同时确认这个远程地址：
@@ -419,41 +364,14 @@ extension HubReadPath {
         let _: Amai_V1_DeleteSecretResponse = try await call("SettingsService/DeleteSecret", request)
     }
 
-    // MARK: 助手的授权
+    // MARK: 下游主体的授权
 
-    /// 助手（`assistant`）现在的授权。以 Hub 的授权表为准（ADR-0026），设备上不另存一份。
-    public func assistantAccess() async throws -> AssistantAccess { try await access(of: .assistant) }
-
-    /// 一个下游主体（内置助手、外部 Agent）现在的授权。
+    /// 一个下游主体（助手、其他外部 Agent）现在的授权。以 Hub 的授权表为准（ADR-0026），设备上不另存一份。
     public func access(of principal: AccessPrincipal) async throws -> AssistantAccess {
         AssistantAccess(try await grants().reduce(into: [:]) { ceilings, grant in
             guard grant.principal == principal.identifier, let scope = AccessScope(storageValue: grant.scope) else { return }
             ceilings[scope] = grant.maxLevel
         })
-    }
-
-    /// 用户修改了助手的授权：整体替换 Hub 上的。
-    public func syncAssistantGrants(_ access: AssistantAccess) async throws {
-        _ = try await sendAssistantGrants(access, onlyIfUnset: false)
-    }
-
-    /// 助手授权的初始值：只在 Hub 上从来没有设定过时写入，返回是否写入。由 Hub 所在机器上的 App 给出。
-    @discardableResult
-    public func initializeAssistantGrants(_ access: AssistantAccess) async throws -> Bool {
-        try await sendAssistantGrants(access, onlyIfUnset: true)
-    }
-
-    private func sendAssistantGrants(_ access: AssistantAccess, onlyIfUnset: Bool) async throws -> Bool {
-        var request = Amai_V1_SyncAssistantGrantsRequest()
-        request.ceilings = access.ceilings.sorted { $0.key.storageValue < $1.key.storageValue }.map { scope, level in
-            var ceiling = Amai_V1_AssistantGrantCeiling()
-            ceiling.scope = scope.storageValue
-            ceiling.maxLevel = Self.level(level)
-            return ceiling
-        }
-        request.onlyIfUnset = onlyIfUnset
-        let reply: Amai_V1_SyncAssistantGrantsResponse = try await call("PrivacyService/SyncAssistantGrants", request)
-        return reply.applied
     }
 
     // MARK: ChatGPT 订阅（在 Hub 上登录）

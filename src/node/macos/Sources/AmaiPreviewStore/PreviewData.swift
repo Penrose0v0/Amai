@@ -530,7 +530,7 @@ public struct PreviewData: Sendable {
         return stats
     }
 
-    // MARK: - 授权（AmaiDatabase+Access、AssistantAccess.syncAssistantGrants）
+    // MARK: - 授权（AmaiDatabase+Access）
 
     private static func grantKey(_ principal: String, _ scope: String) -> String { principal + "\u{1F}" + scope }
 
@@ -567,19 +567,6 @@ public struct PreviewData: Sendable {
 
     mutating func removeGrant(principal: AccessPrincipal, scope: AccessScope) {
         grantRows[Self.grantKey(principal.identifier, scope.storageValue)] = nil
-    }
-
-    /// 让助手（主体 `assistant`）的授权与助手设置一致。
-    public mutating func syncAssistantGrants(_ access: AssistantAccess) {
-        let principal = AccessPrincipal.assistant.identifier
-        let wanted = Set(access.ceilings.keys.map(\.storageValue))
-        for (key, grant) in grantRows where grant.principal == principal && !wanted.contains(grant.scope) { grantRows[key] = nil }
-        for (scope, level) in access.ceilings {
-            grantRows[Self.grantKey(principal, scope.storageValue)] = AccessGrant(
-                principal: principal, scope: scope.storageValue, maxLevel: level,
-                sensitiveConfirmed: level > PrivacyLevel.defaultExternalCeiling, allowsImages: false
-            )
-        }
     }
 
     // MARK: - 检索词

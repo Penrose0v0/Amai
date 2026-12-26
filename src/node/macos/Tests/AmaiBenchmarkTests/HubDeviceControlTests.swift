@@ -1,3 +1,4 @@
+import AmaiCore
 @testable import AmaiDeviceControl
 import AmaiHubClient
 import AmaiPerception
@@ -6,6 +7,20 @@ import Testing
 
 // 设备操控的整条路径（ADR-0031），两种语言各自的正式代码：外部 Agent（amai-mcp，stdio）→ Hub 的 MCP → 授权与批准 →
 // 这台 Mac 上的 Node（Attach 的流）→ 执行 → 结果。屏幕是假的，命令是真的（合成的，只写临时文件）。
+
+/// 只读屏幕的替身：给出固定的焦点、屏幕文字与最近状态。
+struct FakeLiveContext: LiveContextReading {
+    var focusSnapshot = FocusSnapshot(appName: "Notes", bundleId: "com.apple.Notes", windowTitle: "Plan", selectedText: nil, accessibilityGranted: true)
+    var text = "Quarterly plan\nfinish the Lumen sync"
+    var recent: [RecentTextState] = []
+
+    func focus() async -> FocusSnapshot { focusSnapshot }
+    func screen(_ scope: ScreenScope, maxAge: TimeInterval, maxHeight: Int) async throws -> ScreenImage {
+        throw LiveContextError.unavailable("no screen in tests")
+    }
+    func screenText(_ scope: ScreenScope, maxAge: TimeInterval) async throws -> String { text }
+    func recentStates() async -> [RecentTextState] { recent }
+}
 
 @Suite("device control through a real hub", .serialized, .enabled(if: MCPTestSupport.available, "needs go and a built amai-mcp"))
 struct HubDeviceControlTests {

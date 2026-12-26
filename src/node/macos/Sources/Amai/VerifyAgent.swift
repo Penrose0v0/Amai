@@ -70,7 +70,7 @@ extension VerifyControl {
         case "device-grant":
             guard let capability = HubDeviceCapability(rawValue: text("capability")) else { return "unknown capability" }
             await control.set(
-                HubDeviceGrantMode(rawValue: text("mode")), capability, principal: AgentAccessModel.principal.identifier, device: text("device")
+                HubDeviceGrantMode(rawValue: text("mode")), capability, principal: AssistantAccess.principal.identifier, device: text("device")
             )
             return control.problem ?? ""
         case "stop-leases": for lease in control.leases { await control.stop(lease) }
@@ -126,7 +126,7 @@ extension VerifyControl {
         guard let assistant = model.assistant else { return [:] }
         let agent = assistant.agent, chat = assistant.chat, control = assistant.control
         await control.load()
-        let granted = try? await model.hubReadPath?.access(of: AgentAccessModel.principal)
+        let granted = try? await model.hubReadPath?.access(of: AssistantAccess.principal)
         return [
             "agent": [
                 "status": String(describing: agent.status), "place": agent.place, "problem": agent.problem ?? "", "working": agent.isWorking,
