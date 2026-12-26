@@ -39,7 +39,8 @@ export function DayNotes({ notes, selected, onToggle, onNew }: NotesProps & { on
   return (
     <Card>
       <CardHeader title={t('笔记')} icon={PencilLine}>
-        <Button variant="ghost" onClick={onNew}>
+        {/* 带图标的按钮以图标的底边为基线：往下挪一点，文字才与标题在同一条线上。 */}
+        <Button variant="ghost" className="relative top-[2px]" onClick={onNew}>
           <Plus className="icon-13" aria-hidden />
           {t('新建笔记')}
         </Button>
