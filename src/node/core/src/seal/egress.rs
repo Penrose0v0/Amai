@@ -101,19 +101,16 @@ pub async fn screen_image(
     let screened = async {
         // 没有文字时，只剩应用这一项依据。
         if gate.rules.is_prohibited("", context.app_id) {
-            return Err("the app is never shown to a model");
+            return Err("the app is never shown to a model".to_owned());
         }
         let text = tokio::time::timeout(RECOGNITION_TIMEOUT, recognizer.recognize(jpeg.clone()))
             .await
             .map_err(|_| "text recognition timed out")?
-            .map_err(|_| "text recognition failed")?;
+            .map_err(|error| error.to_string())?;
         let rules = gate.rules.clone();
         // 解码、涂黑、编码要十几毫秒，不占用异步线程。
-        tokio::task::spawn_blocking(move || guarded(|| hide_secrets(&rules, jpeg, &text)))
-            .await
-            .ok()
-            .flatten()
-            .unwrap_or(Err("the check itself failed"))
+        let checked = tokio::task::spawn_blocking(move || guarded(|| hide_secrets(&rules, jpeg, &text)));
+        Ok(checked.await.ok().flatten().ok_or("the check itself failed")??)
     };
     screened.await.inspect_err(|reason| tracing::info!(target: "seal.egress", reason, "a screenshot was withheld")).ok()
 }

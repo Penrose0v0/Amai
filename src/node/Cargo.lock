@@ -109,6 +109,7 @@ dependencies = [
  "rand",
  "rcgen",
  "regex",
+ "ring",
  "rusqlite",
  "rustls",
  "serde",
