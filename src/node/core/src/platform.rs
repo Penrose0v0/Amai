@@ -194,14 +194,33 @@ pub trait TextRecognizer: Send + Sync {
 
 // MARK: 辅助功能
 
-/// 一次控件树读取的上限。
+/// 一次控件树读取的上限。缺省值按 E3 的测量定。
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct AxReadLimits {
-    pub max_nodes: u32,
-    pub max_depth: u32,
-    /// 单个节点保留的文字长度（字素簇）。
-    pub max_text_length: u32,
+    /// 整次读取的时限。到时就停，已读到的部分照常返回并标记。
     pub time_limit: std::time::Duration,
+    /// 快照里最多保留的节点数。
+    pub max_nodes: u32,
+    /// 最多访问的元素数（含被可见区域过滤掉的）：屏幕外有几万行的列表时，过滤本身也要逐个询问位置。
+    pub max_visited: u32,
+    pub max_depth: u32,
+    /// 单段文字的上限（字素簇），超出截短。
+    pub max_text_length: u32,
+    /// 整个快照的文字总量上限（字素簇），到达后停止读取。
+    pub max_total_text_length: u32,
+}
+
+impl Default for AxReadLimits {
+    fn default() -> Self {
+        Self {
+            time_limit: std::time::Duration::from_millis(250),
+            max_nodes: 5000,
+            max_visited: 15_000,
+            max_depth: 64,
+            max_text_length: 10_000,
+            max_total_text_length: 300_000,
+        }
+    }
 }
 
 /// 要读的窗口：编号、进程与可见区域。
@@ -214,10 +233,10 @@ pub struct AxTarget {
     pub visible_region: Vec<Rect>,
 }
 
-/// 读一个窗口的控件树。阻塞调用。
+/// 读一个窗口的控件树。阻塞调用，核心在专用线程上执行并另加总时限。
 ///
 /// 必须是**只读**的：不设置属性、不执行动作，也不得为了读到更多而打开目标应用的辅助功能模式。
-/// 密码框不读任何文字，只记录位置；位置不明时标记 `has_unlocated_secure_field`。
+/// 遍历、裁剪与密码框的保护在 [`crate::ax::read_tree`] 里，平台实现 [`crate::ax::AxTreeSource`] 后调用它。
 pub trait AccessibilityReader: Send + Sync {
     fn read(&self, target: &AxTarget, limits: &AxReadLimits) -> AxCapture;
 }

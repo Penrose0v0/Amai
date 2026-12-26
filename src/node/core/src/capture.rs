@@ -384,7 +384,7 @@ impl AxNode {
     }
 }
 
-/// 一个窗口的控件树快照：先序（文档顺序）排列。
+/// 一个窗口的控件树快照：先序（文档顺序）排列，只有与窗口可见区域相交的节点。
 #[derive(Clone, Default, PartialEq)]
 pub struct AxSnapshot {
     pub nodes: Vec<AxNode>,
@@ -392,8 +392,6 @@ pub struct AxSnapshot {
     pub secure_field_frames: Vec<Rect>,
     /// 有密码框没有报告位置：无法遮挡它，这个窗口的图像不能保存。
     pub has_unlocated_secure_field: bool,
-    /// 是否只保留了与可见区域相交的节点。
-    pub visible_only: bool,
     /// 没有读完整棵树的原因。
     pub truncations: Vec<AxTruncation>,
     /// 实际访问的元素个数（含被过滤掉的）。
