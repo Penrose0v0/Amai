@@ -37,6 +37,9 @@ extension VerifyControl {
         case "agent-remote":
             await agent.change(.init(remote: text("address")))
             return agent.problem ?? ""
+        case "agent-backend":
+            await agent.change(.init(defaultBackend: text("name")))
+            return agent.problem ?? ""
         case "agent-login": agent.setUp(text("backend"))
         case "access":
             // `scopes`：范围到等级，负数是禁止访问；没有给出的不变。

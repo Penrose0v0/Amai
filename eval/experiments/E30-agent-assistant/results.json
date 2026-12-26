@@ -1,33 +1,33 @@
 {
   "passed": 64,
   "total": 64,
-  "seconds": 79,
+  "seconds": 76,
   "timings": {
     "conversation": {
-      "step_start_s": 4.2,
-      "step_install_s": 1.9,
-      "step_chat_s": 14.9,
-      "step_screen_s": 10.2,
+      "step_start_s": 4.0,
+      "step_install_s": 1.5,
+      "step_chat_s": 13.4,
+      "step_screen_s": 10.9,
       "step_stopping_s": 2.1,
-      "step_approvals_s": 12.4,
-      "step_memories_s": 10.1,
-      "step_views_s": 17.5
+      "step_approvals_s": 11.9,
+      "step_memories_s": 10.6,
+      "step_views_s": 17.2
     },
     "control": {
       "step_start_s": 4.7,
-      "step_install_s": 1.4,
-      "step_device_s": 43.2,
+      "step_install_s": 1.3,
+      "step_device_s": 33.1,
       "reconnect_after_crash_s": 0.6,
-      "step_restarts_s": 4.8,
+      "step_restarts_s": 4.7,
       "step_disabling_s": 5.3,
-      "step_removing_s": 1.1
+      "step_removing_s": 1.0
     },
     "remote": {
       "step_start_s": 4.2,
       "step_pairing_s": 5.4,
       "reconnect_after_offline_s": 2.1,
-      "step_remote_s": 9.9,
-      "step_revoked_s": 20.1
+      "step_remote_s": 9.5,
+      "step_revoked_s": 20.3
     }
   },
   "checks": [

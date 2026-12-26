@@ -12,8 +12,11 @@
 
 第四条流程 model 只在 --flow model 时跑：换成真实的 Claude Code（当前用户的登录，Haiku），问 7 个问题，会用掉少量额度。
 执行层取自 AMAI_E2E_CLAUDE（缺省 ~/.amai-agent/runtime）。回答由模型给出，偶尔不同；看的是它有没有用上屏幕、选区、两套记忆与设备。
+
+--flow remote --there <ssh 别名>：Agent 真的在另一台 Mac 上，由那台的 launchd 运行；另外操作这台 Mac，再换成真实的 Claude Code 问 5 个问题。
+那台机器上要装好 Amai Agent（借用它的执行层与它自己的 Claude 登录，不改动它的数据）。ssh 只用来放程序、起停和收尾，App 与 Agent 之间只有 TLS。
 """
-import argparse, json, os, re, shutil, signal, socket, subprocess, sys, tempfile, threading, time, urllib.request
+import argparse, json, os, re, shlex, shutil, signal, socket, subprocess, sys, tempfile, threading, time, urllib.request
 from pathlib import Path
 
 
@@ -36,6 +39,7 @@ class Agent:
     def __init__(self, home, program, mock, runtime, remote=False):
         self.home, self.program, self.port, self.process = home, program, free_port(), None
         self.remote = free_port() if remote else None
+        self.address = f"127.0.0.1:{self.remote}"
         home.mkdir(parents=True)
         # 复制而不是链接：launchd 运行的程序读「桌面」「文稿」里的文件时，macOS 要先问用户，问的时候它就停在那里。
         sh("cp", "-Rc", runtime, home / "runtime")
@@ -62,6 +66,49 @@ class Agent:
     def cli(self, *arguments, check=True):
         return sh(self.program, "--home", self.home, *arguments, check=check)
 
+    def remove(self):
+        self.stop()
+
+
+class Distant:
+    """另一台 Mac 上的 Agent，与 Agent 同样的用法。自己的数据目录与端口，由那台的 launchd 运行。"""
+
+    def __init__(self, host, program, mock):
+        self.host, self.port, self.remote = host, 17717, 17718
+        address = next(line.split()[1] for line in sh("ssh", "-G", host).splitlines() if line.startswith("hostname "))
+        self.address = f"{address}:{self.remote}"
+        self.root = self.run("mktemp -d ~/amai-e30.XXXXXX")
+        self.home = f"{self.root}/home"
+        sh("scp", "-q", program, mock, f"{host}:{self.root}/")
+        config = (f'default_backend = "one"\nwarm_ttl = "5s"\n[server]\nlisten = "127.0.0.1:{self.port}"\nremote = "{self.address}"\n'
+                  f'[memory]\nauto_extract = false\n[backends.one]\nargv = ["{self.root}/mock-acp", "one"]\nenv = {{ MOCK_ACP_DIR = "{self.home}/mock" }}\n[backends.claude]\nmodel = "haiku"\n')
+        self.run(f"mkdir -pm 700 {self.home}/credentials && cp -Rc ~/.amai-agent/runtime {self.home}/runtime"
+                 f" && ln -s ~/.amai-agent/credentials/claude-oauth-token {self.home}/credentials/ && cat > {self.home}/config.toml", input=config)
+
+    def run(self, command, check=True, **options):
+        return sh("ssh", "-o", "BatchMode=yes", self.host, command, check=check, **options)
+
+    def cli(self, *arguments, check=True):
+        return self.run(shlex.join([f"{self.root}/amai-agent", "--home", self.home, *arguments]), check=check)
+
+    def api(self, path):
+        return json.loads(self.run(f'curl -sSf -H "Authorization: Bearer $(cat {self.home}/credentials/api-token)" http://127.0.0.1:{self.port}{path}'))
+
+    def start(self):
+        self.cli("service", "install")
+
+    def stop(self):
+        self.cli("service", "uninstall")
+
+    def signal(self, name):
+        label = re.search(r"com\.amai\.agent\S*", self.cli("service", "status"))[0]
+        self.run(f"launchctl kill {name} gui/$UID/{label}")
+
+    def remove(self):
+        # 它与真实的 Claude Code 在那台机器上留下的，都在这次自己的目录名下面。执行层空闲几秒才退出，先等它。
+        self.cli("service", "uninstall", check=False)
+        self.run(f"while pgrep -qf '[a]{Path(self.root).name[1:]}/'; do sleep 1; done; rm -rf {self.root} ~/.claude/projects/{re.sub('[^A-Za-z0-9]', '-', self.root)}-*(N)")
+
 
 class App:
     def __init__(self, source, root, bundle):
@@ -77,6 +124,8 @@ class App:
         sh("defaults", "write", bundle, "verifyHome", self.home)
         sh("defaults", "write", bundle, "amai.onboardingCompleted", "-bool", "true")
         sh("defaults", "write", bundle, "verifyScreen", root / "screen.json")
+        # 缺省端口上可能是日常实例的 Hub。
+        sh("defaults", "write", bundle, "hubNetworkPort", "-int", free_port())
         self.show(*self.PRIVATE)
 
     def tool(self, name):
@@ -168,7 +217,9 @@ class Run:
             sh("go", "build", "-o", mock, "./cmd/mock-acp", cwd=source)
         self.app = App(args.app, self.root, f"com.amai.app.verify.e30-{flow}")
         self.here = Agent(self.app.home / ".amai-agent", self.app.tool("amai-agent"), mock, runtime)
-        self.there = Agent(self.root / "there", self.app.tool("amai-agent"), mock, runtime, remote=True)
+        self.is_distant = flow == "remote" and bool(args.there)
+        self.there = Distant(args.there, self.app.tool("amai-agent"), mock) if self.is_distant \
+            else Agent(self.root / "there", self.app.tool("amai-agent"), mock, runtime, remote=True)
 
     # MARK: 工具
 
@@ -427,7 +478,7 @@ class Run:
         self.check("它的数据留在原处", (self.here.home / "state").exists())
 
     def pairing(self):
-        address = f"127.0.0.1:{self.there.remote}"
+        address = self.there.address
         self.app.do("agent-pair", address=address)
         s = self.app.wait(lambda s: s["agent"]["pairing_problem"], "the unreachable message")
         self.check("另一台机器上的 Agent 没有运行：说明连不上", s["agent"]["pairing"] == "address", s["agent"])
@@ -437,8 +488,8 @@ class Run:
         self.app.wait(lambda s: s["agent"]["pairing"] == "code", "the code field")
         code = self.there.api("/v1/pairing")[0]["code"]
         self.app.do("agent-code", code="0000-0000")
-        s = self.app.status()
-        self.check("验证码不对：可以再试", s["agent"]["pairing"] == "code" and "2" in self.app.wait(lambda s: s["agent"]["pairing_problem"], "the message")["agent"]["pairing_problem"], s["agent"])
+        s = self.app.wait(lambda s: s["agent"]["pairing_problem"], "the message")
+        self.check("验证码不对：可以再试", s["agent"]["pairing"] == "code" and "2" in s["agent"]["pairing_problem"], s["agent"])
         self.app.do("agent-code", code=code.lower())
         s = self.app.wait(self.connected, "the remote agent")
         self.check("输入验证码：配对完成，连上另一台机器上的 Agent", s["agent"]["place"] and s["chat"]["setup"] == "", s["agent"])
@@ -448,7 +499,9 @@ class Run:
     def remote(self):
         problem = self.app.do("access", scopes=self.SCOPES)
         s = self.app.wait(lambda s: s["access"]["link"].startswith("connected"), "the remote agent to reach the hub")
-        self.check("授权之后 Hub 开始接受网络连接，远程的 Agent 经 TLS 连上", problem == "" and s["agent"]["hub"].startswith("https://127.0.0.1:") and s["listen"], (s["access"], s["agent"], s["listen"]))
+        self.check("授权之后 Hub 开始接受网络连接，远程的 Agent 经 TLS 连上",
+                   problem == "" and s["agent"]["hub"].startswith("https://") and s["agent"]["hub"].startswith("https://127.") != self.is_distant and s["listen"],
+                   (s["access"], s["agent"], s["listen"]))
         got = self.answer('CALL amai/search_observations {"query": "walruse30"}')
         self.check("远程的 Agent 读到 Amai 的个人记录", "Verify e30" in got["text"], got)
         self.ask("SLEEP", lambda s: s["chat"]["busy"] and s["chat"]["messages"][-1]["activity"] == "正在思考…")
@@ -462,6 +515,62 @@ class Run:
         self.timings["reconnect_after_offline_s"] = round(time.time() - began, 1)
         got = self.answer("回来了")
         self.check("重新上线：自动恢复，接着用", got["text"] == "echo: 回来了", got)
+
+    def operate(self):
+        """另一台 Mac 上的 Agent 经 Hub 操作这台；它没有响应、崩溃时界面怎样。"""
+        version = sh("sw_vers", "-productVersion")
+        self.app.do("device-control", on=1)
+        for capability, mode in (("command", "ask"), ("view", "allow")):
+            self.app.do("device-grant", capability=capability, mode=mode, device=self.mac)
+        self.app.wait(lambda s: self.mac in s["device_control"]["attached"], "this Mac to be attached")
+        card, got = self.asked("CALL amai/run_command " + json.dumps({"device": self.mac_name, "command": "sw_vers -productVersion"}, ensure_ascii=False), "once")
+        self.check("另一台机器上的 Agent 在这台 Mac 上运行命令，面板先问过", self.mac_name in card["title"] and version in got["text"], (card, got))
+        self.app.show("Safari", "com.apple.Safari", "Ferry timetable", text=f"Last boat leaves at 21:40\n{self.SECRET}")
+        got = self.answer("CALL amai/get_current_context " + json.dumps({"device": self.mac_name}, ensure_ascii=False))
+        self.check("它读到这台 Mac 现在的屏幕，凭据没有交出", "21:40" in got["text"] and "a1B2" not in got["text"], got)
+        self.app.show(*App.PRIVATE)
+        self.there.signal("SIGSTOP")
+        began = time.time()
+        self.app.wait(lambda s: s["agent"]["status"].startswith("offline"), "the frozen agent to be noticed", 90)
+        self.timings["frozen_noticed_s"] = round(time.time() - began, 1)
+        self.there.signal("SIGCONT")
+        began = time.time()
+        self.app.wait(self.connected, "the agent to answer again", 60)
+        self.timings["frozen_back_s"] = round(time.time() - began, 1)
+        got = self.answer("醒了吗")
+        self.check("那台机器睡着又醒来（冻结进程）：说明连不上，之后自动恢复", got["text"] == "echo: 醒了吗", got)
+        self.ask("SLEEP", lambda s: s["chat"]["busy"] and s["chat"]["messages"][-1]["activity"] == "正在思考…")
+        self.there.signal("SIGKILL")
+        began = time.time()
+        s = self.app.wait(lambda s: self.connected(s) and not s["chat"]["busy"], "the agent to come back", 60)
+        self.timings["reconnect_after_crash_s"] = round(time.time() - began, 1)
+        self.check("它崩溃后由那台的 launchd 重新启动，界面自动恢复，中断的一轮说明了结果", s["chat"]["messages"][-1]["note"] != "", s["chat"]["messages"][-1])
+
+    def claude(self):
+        """换成真实的 Claude Code：任务在那台机器上执行，也操作这台。"""
+        for text in ("用户的牙医是佐藤医生，诊所在中野", "用户下一次看牙约在 2027 年 1 月 14 日 10:30", "用户每周三晚上去游泳", "用户订了 2 月去札幌的机票"):
+            self.told(text)
+        problem = self.app.do("agent-backend", name="claude")
+        self.app.wait(lambda s: s["agent"]["backend"] == "claude", f"the backend to change ({problem})")
+        self.fresh()
+        here, there = sh("sw_vers", "-productVersion"), self.there.run("sw_vers -productVersion")
+        assert here != there, "两台的系统版本相同，分不清是谁执行的"
+        place = self.app.status()["agent"]["place"]
+        _, cards = self.asks("在那台机器上执行任务", "你运行在哪台机器上？运行 sw_vers -productVersion 看看它的 macOS 版本。", [re.escape(there)])
+        self.check("在那台机器上执行任务：先在面板里问过，写明是哪台", len(cards) == 1 and place in cards[0]["title"], (place, cards))
+        _, cards = self.asks("操作这台 Mac", f"在我的「{self.mac_name}」上也查一下。", [re.escape(here)])
+        self.check("操作这台 Mac：先在面板里问过，写明是哪台", len(cards) == 1 and self.mac_name in cards[0]["title"], cards)
+        self.app.show("Mail", "com.apple.mail", "Re: Quarterly review", selection="Please bring the blue folder.", text=(
+            f"The quarterly review has moved to Thursday at 15:00 in room Juniper.\nOPENAI_API_KEY={self.SECRET}\nPlease bring the blue folder."))
+        self.app.do("panel", on=0)
+        self.app.do("hot-key")
+        self.fresh()
+        self.asks("屏幕与选中的文字", "会议改到什么时候？我选中的这句话是什么意思？", ["15|3 ?点|三点", "蓝"])
+        self.app.show(*App.PRIVATE)
+        self.asks("写进它自己的记忆", "记住：Juniper 的发布会定在 2027 年 1 月 14 日上午 10 点。", [""])
+        self.fresh()
+        got, _ = self.asks("两套记忆", "Juniper 发布会那天，我有没有别的安排会撞上？", ["牙", "10"])
+        self.check("两套记忆：没有提醒，自己都查了", {"mcp__amai__search_memory", "mcp__amai-agent__memory_search"} <= {t.split()[0] for t in got["tools"]} or got["sources"], got)
 
     def told(self, text):
         """往这个实例的 Hub 里写一条合成的个人记忆，等于在主窗口里新建一条。"""
@@ -491,7 +600,7 @@ class Run:
         got = chat["messages"][-1]
         self.timings[f"model_{name}"] = {"first_text_s": first, "done_s": round(time.time() - began, 1), "tools": got["tools"]}
         self.say(f"  {question}\n    → {got['text']!r} {got['note']}\n    {self.timings[f'model_{name}']} {cards}")
-        self.check(f"{name}：{question}", all(re.search(w, got["text"]) for w in wanted), got)
+        self.check(f"{name}：回答里有该有的内容", all(re.search(w, got["text"]) for w in wanted), got)
         self.shoot(f"model-{name}")
         return got, cards
 
@@ -536,7 +645,9 @@ class Run:
         self.app.wait(lambda s: s["agent"]["status"] == "notSetUp", "the agent to be removed")
 
     def run(self):
-        steps = [s for s in self.STEPS[self.flow] if s == "start" or not self.args.only or s in self.args.only.split(",")]
+        steps = self.STEPS[self.flow] + (["operate", "claude"] if self.is_distant else [])
+        steps = [s for s in steps if s == "start" or not self.args.only or s in self.args.only.split(",")]
+        steps.sort(key=lambda s: s == "revoked")
         step = ""
         try:
             for step in steps:
@@ -555,7 +666,7 @@ class Run:
     def cleanup(self):
         socket_path = self.app.home / "Library/Application Support/Amai/store/host.sock"
         for step in (
-            self.app.quit, lambda: self.here.cli("service", "uninstall", check=False), self.there.stop,
+            self.app.quit, lambda: self.here.cli("service", "uninstall", check=False), self.there.remove,
             lambda: sh("security", "delete-generic-password", "-s", "Amai Host Client", "-a", socket_path, check=False),
             # 没有正常退出的：只按这次运行自己的目录找。
             lambda: sh("pkill", "-f", f"{self.root}/", check=False), lambda: time.sleep(1),
@@ -578,6 +689,7 @@ if __name__ == "__main__":
     parser.add_argument("--keep", action="store_true")
     parser.add_argument("--out")
     parser.add_argument("--flow", choices=Run.STEPS)
+    parser.add_argument("--there", metavar="SSH")
     arguments = parser.parse_args()
     started = time.time()
     runs = [Run(arguments, flow) for flow in Run.STEPS if flow == (arguments.flow or flow) and (arguments.flow or flow != "model")]

@@ -6,7 +6,7 @@
 
 助手的对话与执行换成 Amai Agent 之后，真实的 App 包、Hub 与 Agent 连在一起是否按设计工作：安装、对话、批准、两套记忆、设备操控，
 以及崩溃、离线、停用、移除和被远程撤销。三条流程的执行层是模拟的，不调用模型；另有一条 `model` 流程用真实的模型，
-看 Agent 会不会自己用上屏幕、两套记忆与命令。
+看 Agent 会不会自己用上屏幕、两套记忆与命令。最后把 Agent 放到另一台真实的 Mac 上再走一遍。
 
 ## 做法
 
@@ -17,7 +17,7 @@
 |---|---|---|
 | conversation | 由 App 装在这台 Mac 上，launchd 运行 | 对话、历史、实时上下文、中断、批准、两套记忆 |
 | control | 同上 | 设备操控、Agent 崩溃、App 重新启动、停用、移除 |
-| remote | 另一个数据目录里的进程，只经 TLS 与配对访问 | 配对、远程对话、离线与恢复、被撤销 |
+| remote | 另一个数据目录里的进程，只经 TLS 与配对访问；给出 `--there` 时在另一台 Mac 上，由那台的 launchd 运行 | 配对、远程对话、离线与恢复、被撤销；在另一台 Mac 上时还有操作这台、冻结与崩溃、真实的模型 |
 | model（只在点名时运行） | 由 App 装在这台 Mac 上 | 真实的 Claude Code（Haiku），合成的屏幕与记录，七个问题 |
 
 按钮由包里的 `VerifyControl` 来按（只在 `com.amai.app.verify…` 的包里生效），调用的是界面按钮调用的同一批方法。
@@ -34,14 +34,17 @@ AMAI_VARIANT=official AMAI_APP_DIR=.build/preview/Amai.app AMAI_SWIFT_FLAGS="--b
 python3 eval/experiments/E30-agent-assistant/run.py --app .build/preview/Amai.app [--flow control] [--shots <目录>] [--out results.json]
 # 真实模型：用当前用户的 Claude 登录与 ~/.amai-agent/runtime 里装好的执行层，七个问题，会用掉少量额度
 python3 eval/experiments/E30-agent-assistant/run.py --app .build/preview/Amai.app --flow model
+# 两台真机：那台要能 ssh，并且装好了 Amai Agent（借用它的执行层与它自己的 Claude 登录，不改动它的数据）；五个问题用真实模型
+python3 eval/experiments/E30-agent-assistant/run.py --app .build/preview/Amai.app --flow remote --there <ssh 别名>
 ```
 
 约 1 分 20 秒（新签名的副本第一次识别文字时，系统要先编译模型，约 10 秒）。结束时退出 App，停掉并注销 Agent 的后台服务，删掉这次的数据、偏好与钥匙串条目。
 `--shots` 另外画出面板、设置、引导与配对窗口（设置类的画中英日三种语言）；锁着屏幕时也能画，但没有毛玻璃效果。
+两台真机时 ssh 只用来放程序、起停和收尾，App 与 Agent、Agent 与 Hub 之间只有 TLS；那台机器上用自己的临时目录、端口与后台服务，结束时全部移除。
 
 ## 结果
 
-模拟的执行层：64/64，见 [results.json](results.json)。移除 Hub 里原来的助手之后重跑过一次，结果相同。
+模拟的执行层：64/64，见 [results.json](results.json)（移除 Hub 里原来的助手之后的包）。
 
 | 场景 | 结果 |
 |---|---|
@@ -71,8 +74,32 @@ python3 eval/experiments/E30-agent-assistant/run.py --app .build/preview/Amai.ap
 
 单独量过：执行层没有启动着时第一个字约 3.8 秒，两分钟内接着问约 1.3 秒。需要查记忆的问题慢在检索的几轮调用，不在连接。
 
+### 两台真机（`--flow remote --there …`，2026-12-27）
+
+App 与 Hub 在 MacBook Pro（macOS 27.2.1）上，Agent 在 MacBook Air（8 GB，macOS 27.3.1）上，经 Tailscale。
+22/23：没过的一项是脚本在回复到达之前就读了状态，改正后重跑不用模型的步骤，15/15。
+
+| 场景 | 结果 |
+|---|---|
+| 配对 | 验证码显示在 Air 上，在 Pro 的 App 里输入；输错可以再试；完成后 Air 上的窗口自己关闭 |
+| 个人记忆与设备 | 授权后 Air 上的 Agent 经 TLS 连上 Pro 的 Hub；读到个人记录；在 Pro 上运行命令前面板先问；读到 Pro 现在的屏幕，密钥没有交出 |
+| 恢复 | Agent 停下再启动：1.9 秒恢复。冻结（模拟睡着）：20 秒内说明连不上，醒来 0.4 秒恢复。崩溃：0.8 秒恢复，中断的一轮说明了结果 |
+| 在那台 Mac 上撤销 | 3 秒内说明需要重新配对 |
+
+真实的 Claude Haiku 用 Air 上自己的登录，问题里没有提示它去查什么：
+
+| 问题 | 它做了什么 | 第一个字 / 完成 |
+|---|---|---|
+| 你运行在哪台机器上？运行 sw_vers -productVersion…… | 面板问过一次，写明是 Air；在 Air 上执行 | 12.7 / 14.3 秒（第一次启动 Claude Code） |
+| 在我的「〈Pro 的名字〉」上也查一下 | 面板问过一次，写明是 Pro；经 Hub 在 Pro 上执行 | 7.2 / 8.8 秒 |
+| 会议改到什么时候？我选中的这句话是什么意思？ | 用随问题交出的屏幕文字与选区回答 | 7.2 / 9.3 秒 |
+| 记住：Juniper 的发布会定在…… | 写进自己的长期记忆 | 4.6 / 6.1 秒 |
+| Juniper 发布会那天，我有没有别的安排会撞上？（新的对话） | 两套记忆都查，找到与看牙的冲突，标出来源 | 8.3 / 13.5 秒 |
+
 ## 验收中发现并修复的
 
+- Agent 恰好在后端收到提问之前崩溃时，那句提问仍会被执行，没有人看管，也批准不了，整个对话被堵住。
+  第一次用新包重跑时偶然出现（56/57），在 amai-agent 里按不同时机杀进程能稳定复现；现在中继先确认提问的人还在，再交给后端。
 - 要批准的内容出现时面板从 580 撑到 1146 点高：托管视图把内容的最小高度变成了窗口大小。
 - 批准卡片里放不下的内容被直接截掉，没有办法看全。现在可以滚动，并且说明还有。
 - 打开历史里的长对话时停在开头：首次出现时那次带动画的滚动取消了"从末尾开始"。
@@ -83,6 +110,6 @@ python3 eval/experiments/E30-agent-assistant/run.py --app .build/preview/Amai.ap
 
 ## 没有验证的
 
-- 回答质量没有系统的评测：真实模型只跑过上面七个问题、一次。
+- 回答质量没有系统的评测：真实模型只跑过上面十二个问题、各一次。
 - 真实的屏幕截图、读选区、点击与键盘输入：隔离的包没有屏幕录制与辅助功能授权。权限不足时的说明在设置截图里看过。
-- 两台真实的机器：这里"另一台机器"是同一台上的另一个进程。
+- 那台机器真的睡着、换网络：只冻结过进程。
