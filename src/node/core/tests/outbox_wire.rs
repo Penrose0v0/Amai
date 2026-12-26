@@ -264,27 +264,33 @@ fn windows_applications_carry_their_own_platform() {
     assert!(message.surfaces[3].app.is_unset());
 }
 
-/// Hub 靠角色名认出"可以编辑的文字"（没发出的草稿）。
+/// Hub 据此认出"可以编辑的文字"（没发出的草稿）。macOS 的标准角色名自己就说明了，不重复填。
 #[test]
-fn editable_controls_keep_a_role_the_hub_recognises() {
+fn editable_controls_are_recognisable_on_every_platform() {
+    let mut batch = windows_like_batch();
+    batch.surfaces[0].accessibility.blocks[1].platform_role = Some("AXTextField".into());
+    batch.surfaces[0].accessibility.blocks[1].editable = Some(EditableRole::TextField);
+    let message = wire::encode_batch(&batch, "windows");
+    let accessibility = message.surfaces[0].accessibility.as_option().unwrap();
+    let roles: Vec<_> =
+        accessibility.blocks[..2].iter().map(|block| (block.platform_role.as_str(), block.role.as_str())).collect();
+    assert_eq!(roles, [("UIA.Document", "text_area"), ("AXTextField", "")]);
+    assert_eq!(accessibility.focus_role.as_deref(), Some("UIA.Edit"));
+    assert_eq!(accessibility.focus_editable_role, "text_field");
+    assert_eq!(wire::decode_batch(message, &images(&batch)), Ok(batch));
+}
+
+fn windows_like_batch() -> SealedBatch {
     let mut batch = sample_batch();
     let accessibility = &mut batch.surfaces[0].accessibility;
     accessibility.blocks[0].platform_role = Some("UIA.Document".into());
     accessibility.blocks[0].editable = Some(EditableRole::TextArea);
-    accessibility.blocks[1].platform_role = Some("UIA.Text".into());
     accessibility.focus = Some(SealedFocus {
         platform_role: "UIA.Edit".into(),
         editable: Some(EditableRole::TextField),
         ordinal: Some(0),
     });
-    let message = wire::encode_batch(&batch, "windows");
-    let accessibility = message.surfaces[0].accessibility.as_option().unwrap();
-    assert_eq!(accessibility.blocks[0].platform_role, "AXTextArea");
-    assert_eq!(accessibility.blocks[1].platform_role, "UIA.Text");
-    assert_eq!(accessibility.focus_role.as_deref(), Some("AXTextField"));
-    let decoded = wire::decode_batch(message, &images(&batch)).unwrap();
-    assert_eq!(decoded.surfaces[0].accessibility.blocks[0].editable, Some(EditableRole::TextArea));
-    assert_eq!(decoded.surfaces[0].accessibility.blocks[1].editable, None);
+    batch
 }
 
 /// 时区名、角色、标题这些取值来自系统与各个应用，任何一个不合 Hub 的格式都会让整批被永久拒绝。
@@ -368,16 +374,11 @@ fn malformed_messages_are_rejected() {
 
 // MARK: 契约的每个字段
 
-/// 有意不填的字段，以及原因。
-const UNFILLED: [(&str, &str); 3] = [
-    // 沿用上一次的内容也总是内联：发件箱里的记录可能晚几天才到，那时 Hub 未必还有它引用的内容。
-    ("amai.v1.TextContent", "content_hash"),
-    ("amai.v1.AccessibilityContent", "content_hash"),
-    // 平台无关的角色：见 `wire` 里角色名的说明。
-    ("amai.v1.AccessibilityBlock", "role"),
-];
+/// 有意不填的字段。沿用上一次的内容也总是内联：发件箱里的记录可能晚几天才到，那时 Hub 未必还有它引用的内容。
+const UNFILLED: [(&str, &str); 2] =
+    [("amai.v1.TextContent", "content_hash"), ("amai.v1.AccessibilityContent", "content_hash")];
 
-/// 契约新增字段时失败：在 `wire` 里填上它（并让 `sample_batch` 带上非默认值），或在 `UNFILLED` 里写明为什么不填。
+/// 契约新增字段时失败：在 `wire` 里填上它（并让这里的批次带上非默认值），或在 `UNFILLED` 里写明为什么不填。
 #[test]
 fn every_contract_field_is_accounted_for() {
     let set = FileDescriptorSet::decode_from_slice(include_bytes!("../../contract/contract.binpb")).unwrap();
@@ -386,9 +387,9 @@ fn every_contract_field_is_accounted_for() {
         collect(file.package.as_deref().unwrap_or_default(), &file.message_type, &mut types);
     }
     let mut filled: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
-    let mut batch = sample_batch();
+    let mut batch = windows_like_batch();
     batch.skip_reason = Some("privacy".into());
-    let encoded = wire::encode_batch(&batch, "macos").encode_to_vec();
+    let encoded = wire::encode_batch(&batch, "windows").encode_to_vec();
     record_fields("amai.v1.SealedBatch", &encoded, &types, &mut filled);
     let encoded = wire::encode_completion(&sample_completion()).encode_to_vec();
     record_fields("amai.v1.RecognitionCompletion", &encoded, &types, &mut filled);
