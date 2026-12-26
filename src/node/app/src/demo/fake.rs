@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use amai_contract::{hub, node as pb};
-use amai_node_core::config::{HotKey, Language};
+use amai_node_core::config::{HotKey, Language, RegionalFormat};
 use amai_node_core::hub::Priority;
 use amai_node_core::hub::pairing::PairingPrompt;
 use amai_node_core::instance::Os;
@@ -90,6 +90,7 @@ impl FakeNode {
         let preferences = pb::Preferences {
             interface_language: pb::InterfaceLanguage::System.into(),
             locale: behavior.language.tag().into(),
+            format_locale: format_locale(behavior.language),
             chat_hot_key: Some(hot_key.clone()).into(),
             hot_key_presets: HotKey::presets(Os::CURRENT).iter().map(|key| key.to_message(Os::CURRENT)).collect(),
             ..Default::default()
@@ -171,7 +172,9 @@ impl State {
     }
 
     fn set_language(&self, language: Language) {
-        self.preferences.lock().unwrap().locale = language.tag().into();
+        let mut preferences = self.preferences.lock().unwrap();
+        preferences.locale = language.tag().into();
+        preferences.format_locale = format_locale(language);
         self.language.send_replace(language.tag().into());
     }
 
@@ -296,6 +299,11 @@ impl Node for FakeNode {
     fn update_changed(&self, update: pb::Update) {
         self.0.status.send_modify(|status| status.node.update = Some(update).into());
     }
+}
+
+/// 日期按语言的习惯写，不随运行检查的电脑变。
+fn format_locale(language: Language) -> String {
+    RegionalFormat::default().tag(language)
 }
 
 fn set_recording(status: &mut ShellStatus, recording: bool) {

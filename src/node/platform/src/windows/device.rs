@@ -1,10 +1,13 @@
-//! 这台电脑的名字、语言与地址。
+//! 这台电脑的名字、语言、地区与地址。
 
 use std::net::Ipv4Addr;
 
+use amai_node_core::config::RegionalFormat;
 use windows::System::UserProfile::GlobalizationPreferences;
 use windows::Win32::Foundation::{ERROR_BUFFER_OVERFLOW, ERROR_NO_DATA, ERROR_SUCCESS, WIN32_ERROR};
-use windows::Win32::Globalization::{GetUserPreferredUILanguages, MUI_LANGUAGE_NAME};
+use windows::Win32::Globalization::{
+    GetLocaleInfoEx, GetUserPreferredUILanguages, LOCALE_SISO3166CTRYNAME, LOCALE_SSHORTTIME, MUI_LANGUAGE_NAME,
+};
 use windows::Win32::NetworkManagement::IpHelper::{
     GAA_FLAG_INCLUDE_GATEWAYS, GAA_FLAG_SKIP_ANYCAST, GAA_FLAG_SKIP_DNS_SERVER, GAA_FLAG_SKIP_FRIENDLY_NAME,
     GAA_FLAG_SKIP_MULTICAST, GetAdaptersAddresses, IP_ADAPTER_ADDRESSES_LH,
@@ -12,7 +15,7 @@ use windows::Win32::NetworkManagement::IpHelper::{
 use windows::Win32::NetworkManagement::Ndis::IfOperStatusUp;
 use windows::Win32::Networking::WinSock::{AF_INET, SOCKADDR_IN};
 use windows::Win32::System::SystemInformation::{ComputerNamePhysicalDnsHostname, GetComputerNameExW};
-use windows::core::PWSTR;
+use windows::core::{PCWSTR, PWSTR};
 
 /// 系统设置里的设备名称。
 pub fn device_name() -> String {
@@ -31,6 +34,22 @@ pub fn languages() -> Vec<String> {
         }
     }
     languages
+}
+
+/// 设置里"区域格式"的地区，以及 12 还是 24 小时制。时制看短时间的格式：任务栏的时钟用的是它，界面上多数时刻也只写到分。
+pub fn regional_format() -> RegionalFormat {
+    RegionalFormat::new(&locale_info(LOCALE_SISO3166CTRYNAME), &locale_info(LOCALE_SSHORTTIME))
+}
+
+/// 用户的区域格式里的一项，包括用户自己改过的。读不出来时为空。
+fn locale_info(item: u32) -> String {
+    // 每一项至多 80 个字符。
+    let mut text = [0; 80];
+    // SAFETY: 名称为空表示用户现在的区域格式；缓冲区的长度照实给出。
+    let length = unsafe { GetLocaleInfoEx(PCWSTR::null(), item, Some(&mut text)) };
+    // 写回的长度包括结尾的 0，失败时是 0。
+    let text = usize::try_from(length).ok().and_then(|length| text.get(..length.checked_sub(1)?));
+    text.map(String::from_utf16_lossy).unwrap_or_default()
 }
 
 /// 已连接的网络接口的 IPv4 地址，最后是经 mDNS 解析的主机名（`….local`）。
@@ -132,6 +151,8 @@ fn adapters() -> Option<Vec<u64>> {
 
 #[cfg(test)]
 mod tests {
+    use amai_node_core::config::Language;
+
     use super::*;
 
     #[test]
@@ -145,6 +166,9 @@ mod tests {
         for tag in &languages {
             assert!(tag.is_ascii() && !tag.contains('\0') && tag.len() >= 2, "{languages:?}");
         }
+
+        let format = regional_format().tag(Language::En);
+        assert!(format.starts_with("en-") && format.contains("-hc-h"), "both the region and the clock: {format}");
     }
 
     #[test]

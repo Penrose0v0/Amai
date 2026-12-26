@@ -394,6 +394,9 @@ message Preferences {
   string data_folder = 8;
   // 记忆导出的文件上次更新的时刻；还没有导出过时不设置。
   google.protobuf.Timestamp last_export_time = 9;
+  // 日期、时刻与数字的写法，一个 BCP 47 标签：语言与 locale 相同，地区与 12/24 小时制取自系统，历法总是公历，
+  // 例如 "en-GB-u-ca-gregory-hc-h23"。系统没有给出的部分不写。
+  string format_locale = 10;
 }
 
 message GetPreferencesRequest {}

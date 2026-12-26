@@ -89,6 +89,7 @@ pub fn device() -> Device {
     Device {
         name: device::device_name(),
         languages: device::languages(),
+        regional_format: device::regional_format(),
         time_zone: TimeZone::system(),
         uid: uid(),
         local_addresses: Arc::new(device::local_addresses),

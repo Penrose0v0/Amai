@@ -16,6 +16,8 @@ import { Store } from './store'
 
 export interface MockOptions {
   locale: Locale
+  /** 系统的地区与时制，接在语言后面（`GB-u-hc-h23`）。没有时按语言的习惯。 */
+  region?: string
   scale: Scale
   /** 每次调用之前等多久（毫秒）：看读取中的样子。 */
   delay: number

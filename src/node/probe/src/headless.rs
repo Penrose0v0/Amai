@@ -10,6 +10,7 @@ use std::time::Duration;
 
 use amai_contract::node as pb;
 use amai_node_core::clock::SystemClock;
+use amai_node_core::config::RegionalFormat;
 use amai_node_core::hub::supervisor::HubProgram;
 use amai_node_core::instance::{BaseDirectories, Instance, NodePaths, Os};
 use amai_node_core::node::shell::{NoShell, Reveal, Shell, ShellError};
@@ -116,7 +117,9 @@ impl Installation {
         }
         let languages = options.text("language").unwrap_or("zh-Hans").split(',').map(str::to_owned).collect();
         let name = options.text("name").unwrap_or("Amai 测试设备").to_owned();
-        let device = Device { name, languages, ..amai_node_platform::device() };
+        let text = |name| options.text(name).unwrap_or_default();
+        let regional_format = RegionalFormat::new(text("region"), text("time-format"));
+        let device = Device { name, languages, regional_format, ..amai_node_platform::device() };
         let shell = Arc::new(Browser {
             relaunch: Notify::new(),
             opens_at_login: AtomicBool::new(false),

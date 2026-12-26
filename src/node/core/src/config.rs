@@ -8,6 +8,7 @@
 
 mod hot_key;
 mod language;
+mod regional_format;
 
 use std::collections::BTreeMap;
 use std::io;
@@ -23,6 +24,7 @@ use crate::instance::{BaseDirectories, Instance, Os};
 
 pub use hot_key::HotKey;
 pub use language::Language;
+pub use regional_format::RegionalFormat;
 
 type Object = Map<String, Value>;
 

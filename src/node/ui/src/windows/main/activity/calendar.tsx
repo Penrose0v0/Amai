@@ -3,8 +3,8 @@ import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
 import { Button } from '@/components/ui/button'
 import { Tooltip } from '@/components/ui/feedback'
-import { dayString, formatDate, formatWeekday } from '@/lib/format'
-import { locale, t } from '@/lib/i18n'
+import { dayString, firstDayOfWeek, formatDate, formatMonth, formatWeekday } from '@/lib/format'
+import { t } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 import { dayStart, shiftDay } from './day'
 
@@ -30,7 +30,7 @@ export function DayCalendar({ value, today, onSelect }: DayCalendarProps) {
   }, [current])
 
   const date = dayStart(current)
-  const firstWeekday = weekStart()
+  const firstWeekday = firstDayOfWeek()
   const show = (day: string) => setCurrent(day > today ? today : day)
   const onKeyDown = (event: KeyboardEvent) => {
     const column = (date.getDay() - firstWeekday + 7) % 7
@@ -51,13 +51,12 @@ export function DayCalendar({ value, today, onSelect }: DayCalendarProps) {
   }
 
   const weekdays = Array.from({ length: 7 }, (_, index) => dayStart(shiftDay(SUNDAY, firstWeekday + index)))
-  const narrow = new Intl.DateTimeFormat(locale(), { weekday: 'narrow' })
   const isLastMonth = current.slice(0, 7) >= today.slice(0, 7)
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-center gap-0.5">
         <h2 id={title} aria-live="polite" className="mr-auto pl-2 text-headline">
-          {new Intl.DateTimeFormat(locale(), { year: 'numeric', month: 'long' }).format(date)}
+          {formatMonth(date)}
         </h2>
         <Tooltip content={t('上个月')}>
           <Button variant="ghost" size="icon" aria-label={t('上个月')} onClick={() => show(shiftMonth(current, -1))}>
@@ -75,7 +74,7 @@ export function DayCalendar({ value, today, onSelect }: DayCalendarProps) {
           <tr>
             {weekdays.map((weekday) => (
               <th key={weekday.getDay()} scope="col" abbr={formatWeekday(weekday)} className="h-6 text-caption font-medium text-faint-foreground">
-                {narrow.format(weekday)}
+                {formatWeekday(weekday, 'narrow')}
               </th>
             ))}
           </tr>
@@ -114,12 +113,6 @@ export function DayCalendar({ value, today, onSelect }: DayCalendarProps) {
 
 /** 任意一个星期日，用来排出星期的名称。 */
 const SUNDAY = '2023-01-01'
-
-/** 一周从星期几开始（0 是星期日），按系统的地区；引擎不知道时按星期日。 */
-function weekStart(): number {
-  const region: Intl.Locale & { getWeekInfo?: () => { firstDay: number }; weekInfo?: { firstDay: number } } = new Intl.Locale(navigator.language)
-  return ((region.getWeekInfo?.() ?? region.weekInfo)?.firstDay ?? 7) % 7
-}
 
 /** 同一天的前后若干个月；那个月没有这一天时取它的最后一天。 */
 function shiftMonth(day: string, months: number): string {

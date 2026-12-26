@@ -13,15 +13,17 @@ const query = () => rpcQuery(NodeService.method.getPreferences, {})
 /** 这个窗口用来通知其他窗口的那一个。一个对象收不到自己发出的消息：刚改了偏好的窗口不会再去读一遍。 */
 let peers: BroadcastChannel | undefined
 
+const speak = ({ locale, formatLocale }: Preferences) => setLocale(matchLocale(locale), formatLocale)
+
 /** 启动时用：读出语言并换上。读不到时按系统的语言，不挡住窗口。 */
 export async function applyPreferredLocale(): Promise<void> {
-  let locale = navigator.language
+  let preferences: Preferences | undefined
   try {
-    locale = (await call(NodeService.method.getPreferences, {}, { timeoutMs: 3000 })).preferences?.locale ?? locale
+    preferences = (await call(NodeService.method.getPreferences, {}, { timeoutMs: 3000 })).preferences
   } catch (error) {
     console.error('preferences are not available, using the system language', error)
   }
-  await setLocale(matchLocale(locale))
+  await (preferences ? speak(preferences) : setLocale(matchLocale(navigator.language)))
 }
 
 export function usePreferences(): Preferences | undefined {
@@ -36,7 +38,7 @@ export function useUpdatePreferences() {
     onSuccess: async ({ preferences }) => {
       if (!preferences) return
       client.setQueryData(query().queryKey, (current) => current && { ...current, preferences })
-      await setLocale(matchLocale(preferences.locale))
+      await speak(preferences)
       peers?.postMessage('changed')
     },
   })
@@ -46,7 +48,7 @@ export function useUpdatePreferences() {
 export function followPreferences(client: QueryClient): void {
   const reread = async () => {
     const { preferences } = await client.fetchQuery({ ...query(), staleTime: 0 })
-    if (preferences) await setLocale(matchLocale(preferences.locale))
+    if (preferences) await speak(preferences)
   }
   peers = new BroadcastChannel('amai-preferences')
   peers.addEventListener('message', () => {

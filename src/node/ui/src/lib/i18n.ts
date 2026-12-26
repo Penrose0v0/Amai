@@ -66,17 +66,22 @@ const supplements = import.meta.glob<SupplementCatalog>('../locales/ui/*.json', 
 
 interface State {
   locale: Locale
+  formatLocale: string
   messages: Messages
   number: Intl.NumberFormat
 }
 
-let state: State = { locale: 'zh-Hans', messages: {}, number: new Intl.NumberFormat('zh-Hans') }
+let state: State = { locale: 'zh-Hans', formatLocale: 'zh-Hans', messages: {}, number: new Intl.NumberFormat('zh-Hans') }
 const listeners = new Set<() => void>()
 
-/** 换成另一种语言。读到译文之后才生效，期间界面保持原来的语言。 */
-export async function setLocale(locale: Locale): Promise<void> {
+/**
+ * 换成另一种语言。读到译文之后才生效，期间界面保持原来的语言。
+ *
+ * `formatLocale` 是写日期与数字用的标签：同一种语言，加上系统的地区与时制（`en-GB-u-ca-gregory-hc-h23`）。没有时按语言的习惯。
+ */
+export async function setLocale(locale: Locale, formatLocale: string = locale): Promise<void> {
   const messages = await loadMessages(locale)
-  state = { locale, messages, number: new Intl.NumberFormat(locale) }
+  state = { locale, formatLocale, messages, number: new Intl.NumberFormat(formatLocale) }
   document.documentElement.lang = locale
   for (const listener of listeners) listener()
 }
@@ -100,6 +105,11 @@ export function locale(): Locale {
   return state.locale
 }
 
+/** 给 `Intl` 用的标签：日期、时刻与数字跟随系统的地区与时制。 */
+export function formatLocale(): string {
+  return state.formatLocale
+}
+
 /** 当前语言；语言变化时重新渲染调用它的组件。 */
 export function useLocale(): Locale {
   return useSyncExternalStore(subscribe, locale)
@@ -110,7 +120,7 @@ function subscribe(listener: () => void): () => void {
   return () => listeners.delete(listener)
 }
 
-/** 取一条文字。数字按当前语言分组（1,234）；标识、年份这类不该分组的先转成字符串。 */
+/** 取一条文字。数字分组（1,234）；标识、年份这类不该分组的先转成字符串。 */
 export function t<Key extends MessageKey>(key: Key, ...values: ArgumentCount<Key>): string {
   const text = state.messages[key] ?? key
   if (values.length === 0) return text
