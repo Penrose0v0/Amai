@@ -10,7 +10,6 @@
 
 use std::cell::{Cell, OnceCell};
 use std::collections::VecDeque;
-use std::ops::Range;
 use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::AtomicUsize;
@@ -20,23 +19,18 @@ use amai_node_core::ax::{self, AxContent, AxFetch, AxStructure, AxTreeSource};
 use amai_node_core::capture::{AxCapture, AxUnavailable, EditableRole};
 use amai_node_core::geometry::{Point, Rect};
 use amai_node_core::platform::{AccessibilityReader, AxReadLimits, AxTarget};
-use windows::Win32::Foundation::{HWND, LPARAM, POINT, RECT, WPARAM};
+use windows::Win32::Foundation::{HWND, POINT};
 use windows::Win32::UI::Accessibility::*;
-use windows::Win32::UI::Controls::{EM_CHARFROMPOS, EM_GETFIRSTVISIBLELINE, EM_LINEINDEX};
-use windows::Win32::UI::WindowsAndMessaging::{
-    CBS_DROPDOWN, CBS_DROPDOWNLIST, CBS_SIMPLE, ES_MULTILINE, GA_ROOT, GWL_STYLE, GetAncestor, GetClientRect,
-    GetWindowLongPtrW, IsHungAppWindow, IsWindowUnicode, OBJID_CLIENT, SMTO_ABORTIFHUNG, SendMessageTimeoutW,
-    WindowFromPoint,
-};
-use windows::core::Interface;
+use windows::Win32::UI::WindowsAndMessaging::{GA_ROOT, GetAncestor, IsHungAppWindow, WindowFromPoint};
 
+use super::controls::{child_count, is_drop_down_list, is_multiline_edit, is_standard, slice, visible_characters};
 use super::engine::{Engine, OPENED, chromium_process};
-use super::process;
 use super::uia::{
     CallError, Client, ClientThread, Element, Failure, Fetched, MESSAGE_TIMEOUT, Request, TextView, View, cached_flag,
-    cached_text, children, normalized, refreshed,
+    cached_text, cached_units, children, refreshed,
 };
 use super::windows::{class_name, creator_of, is_window, rect, window_handle, window_process};
+use super::{process, uia};
 
 /// 网页的控件树是异步送到的，第一次去问之后的这段时间里值得等一等。
 const WEB_WARM_UP: Duration = Duration::from_secs(5);
@@ -535,9 +529,9 @@ impl Tree<'_> {
         };
         if text.is_none() && has_value {
             // 不支持文字模式，只有全文。
-            let whole = cached_text(&refreshed(&node.element, &self.requests.value)?, UIA_ValueValuePropertyId);
+            let whole = cached_units(&refreshed(&node.element, &self.requests.value)?, UIA_ValueValuePropertyId);
             let visible = node.facts.window.and_then(visible_characters).unwrap_or(0..usize::MAX);
-            text = whole.map(|whole| normalized(&slice(&whole, visible)));
+            text = whole.map(|whole| uia::text(slice(&whole, visible)));
         }
         Ok((Shape::Document, is_writable.then_some(EditableRole::TextArea), text))
     }
@@ -755,8 +749,8 @@ fn is_item(kind: UIA_CONTROLTYPE_ID) -> bool {
 fn is_multiline(facts: &Facts) -> bool {
     /// 单行输入框连同边距也不到这么高（像素）。
     const TALLER_THAN_ONE_LINE: f64 = 64.0;
-    if let Some(window) = facts.window.filter(|window| is_standard(*window, "Edit")) {
-        return style(window) & ES_MULTILINE != 0;
+    if let Some(is_multiline) = facts.window.and_then(is_multiline_edit) {
+        return is_multiline;
     }
     facts.frame.is_some_and(|frame| frame.height > TALLER_THAN_ONE_LINE)
 }
@@ -796,75 +790,6 @@ fn root_at(point: Point) -> HWND {
     let point = POINT { x: point.x.round() as i32, y: point.y.round() as i32 };
     // SAFETY: 没有前提；那里没有窗口时返回空句柄。
     unsafe { GetAncestor(WindowFromPoint(point), GA_ROOT) }
-}
-
-// MARK: 标准控件
-
-/// 窗口是某一种标准控件。WinForms 的类名把原来的名字夹在中间：`WindowsForms10.EDIT.app.0.34f5582_r6_ad1`。
-fn is_standard(window: HWND, class: &str) -> bool {
-    class_name(window).split('.').any(|part| part.eq_ignore_ascii_case(class))
-}
-
-fn style(window: HWND) -> i32 {
-    // SAFETY: 只读查询，句柄无效时返回 0。
-    unsafe { GetWindowLongPtrW(window, GWL_STYLE) as i32 }
-}
-
-fn is_drop_down_list(window: HWND) -> bool {
-    const KIND: i32 = CBS_SIMPLE | CBS_DROPDOWN | CBS_DROPDOWNLIST;
-    is_standard(window, "ComboBox") && style(window) & KIND == CBS_DROPDOWNLIST
-}
-
-/// 控件有几个孩子。
-fn child_count(window: HWND) -> Option<i32> {
-    let mut object = std::ptr::null_mut();
-    // SAFETY: 输出指针有效；成功时得到的引用归 `IAccessible`，离开时释放。
-    unsafe {
-        AccessibleObjectFromWindow(window, OBJID_CLIENT.0 as u32, &IAccessible::IID, &mut object).ok()?;
-        (!object.is_null()).then(|| IAccessible::from_raw(object))?.accChildCount().ok()
-    }
-}
-
-/// 多行输入框里看得见的那些行，在全文里的位置（UTF-16 码元）。
-fn visible_characters(window: HWND) -> Option<Range<usize>> {
-    // SAFETY: 句柄可以无效。
-    if !is_standard(window, "Edit") || !unsafe { IsWindowUnicode(window) }.as_bool() {
-        return None;
-    }
-    let mut area = RECT::default();
-    // SAFETY: 输出指针有效。
-    unsafe { GetClientRect(window, &mut area) }.ok()?;
-    let first = ask(window, EM_GETFIRSTVISIBLELINE, 0, 0).ok()?;
-    // 回答的高 16 位是左下角那个字所在的行号的低 16 位。
-    let corner = ask(window, EM_CHARFROMPOS, 0, (area.bottom - 1) << 16).ok()?;
-    let last = first + (((corner >> 16) - first) & 0xffff);
-    let start = ask(window, EM_LINEINDEX, first, 0).ok()?;
-    let end = ask(window, EM_LINEINDEX, last + 1, 0).ok()?;
-    Some(usize::try_from(start).ok()?..usize::try_from(end).unwrap_or(usize::MAX))
-}
-
-/// 向标准控件问一个数。参数里没有指针，可以跨进程发。
-fn ask(window: HWND, message: u32, wide: i32, long: i32) -> Fetched<i32> {
-    let mut answer = 0usize;
-    // SAFETY: 两个参数都是数；输出指针有效。
-    let sent = unsafe {
-        SendMessageTimeoutW(
-            window,
-            message,
-            WPARAM(wide as usize),
-            LPARAM(long as isize),
-            SMTO_ABORTIFHUNG,
-            MESSAGE_TIMEOUT.as_millis() as u32,
-            Some(&mut answer),
-        )
-    };
-    if sent.0 == 0 { Err(Failure::Unresponsive) } else { Ok(answer as i32) }
-}
-
-/// 按 UTF-16 码元取一段，超出的部分不算。
-fn slice(text: &str, range: Range<usize>) -> String {
-    let units: Vec<u16> = text.encode_utf16().skip(range.start).take(range.end.saturating_sub(range.start)).collect();
-    String::from_utf16_lossy(&units)
 }
 
 /// 角色的稳定名字。系统另有一个按界面语言翻译过的，不能用。
@@ -930,14 +855,6 @@ mod tests {
         assert!(!covered(&["Inbox"], "Inbox, 12"));
         assert!(!covered(&[], "Inbox"));
         assert!(!covered(&["Size", "Date"], "report.txt"));
-    }
-
-    #[test]
-    fn a_slice_counts_utf16_units() {
-        assert_eq!(slice("ab\r\n一二\r\ncd", 4..8), "一二\r\n");
-        assert_eq!(slice("😀ab", 2..usize::MAX), "ab");
-        assert_eq!(slice("ab", 5..9), "");
-        assert_eq!(slice("ab", 1..0), "");
     }
 
     #[test]
