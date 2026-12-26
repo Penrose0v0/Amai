@@ -1,6 +1,6 @@
 # 用 MCP 读取 Amai 的记忆
 
-Amai 带有一个只读的 MCP Server `amai-mcp`（ADR-0008）。Claude Desktop、Atd、Claude Code 等支持 MCP 的 Agent 可以通过它搜索和读取你的记忆、活动与屏幕记录。它**默认关闭**，打开之后每个客户端还要单独授权。
+Amai 带有一个 MCP Server `amai-mcp`（ADR-0008）。Claude Desktop、Atd、Claude Code 等支持 MCP 的 Agent 可以通过它搜索和读取你的记忆、活动与屏幕记录；另外得到设备授权的，还可以操作你的设备（见「操作设备」）。它**默认关闭**，打开之后每个客户端还要单独授权。记忆的工具全部只读。
 
 > v0.3.0 起（ADR-0017）记忆的真相在主数据库里，`amai-mcp` 从主数据库读取，权限按客户端的授权记录判断。v0.3.0 里唯一的例外是从 0.2.x 升级后、还没有在应用里完成迁移的那段时间：那时主数据库里没有真相标记，`amai-mcp` 仍按 0.2.x 的方式读 Markdown（见文末「迁移之前」）。
 >
@@ -64,6 +64,29 @@ Amai 带有一个只读的 MCP Server `amai-mcp`（ADR-0008）。Claude Desktop�
 - v0.3.0 可以用 `amai-store privacy-class-stats` 查看触发次数、延迟、token 与失败率。`amai-store` 在 v0.4.0 删除，统计仍记在主数据库里，目前没有对应的命令。
 - 分什么：带关键词的 `search_observations` 只分命中关键词的块与相邻 2 块（结果能否交付取决于命中的块，摘录以它为中心）；不带关键词的检索每个窗口最多分 40 块；`get_observation` 每个窗口最多分 120 块，其余的下次请求继续分，未分类的部分不交付。超过 300 个字符的内容分段定级、取最高，全部段都有结果才写回（ADR-0024）；一个窗口一次最多评 240 段。同一句话有识别与辅助功能两份文字时只分一次。从旧版升级之后，旧版只看过开头的长文本、以及依据它们的活动与记忆，要重新分类之后才交付。
 - 实测（2026-11-28，真实数据库的快照副本，Sonnet，测试客户端授权 L1）：命中尚未分类的内容时，关键词检索 3–13 秒、时间范围检索约 10 秒；分好之后再读不再等待。覆盖率（本机规则分类器、60 个随机词）：下游拿到用户本人结果的 98.7%，没拿到的是 L3 等授权之外的内容。
+
+## 操作设备（ADR-0031）
+
+得到设备授权的客户端多出六个工具。没有任何设备授权的客户端看不到它们，调用时的回答与不存在的工具相同。
+
+| Tool | 参数 | 返回 | 能力 |
+|---|---|---|---|
+| `list_devices` | 无 | 授权给这个客户端的设备：`id`、名称、平台、是否在线、每项能力是 `allow` / `ask` / `unavailable`、运行命令所用的 shell | 任一 |
+| `get_current_context` | `device` | 现在的前台应用与窗口、选中的文字、窗口里的文字、最近几分钟的变化。实时读取，不经过记忆 | 查看 |
+| `get_current_screen` | `device` | 用户正在用的那块屏幕的截图，以及它的标识 | 查看 |
+| `open_on_device` | `application`、`path`、`url`（至少一项；后两项不能同时给） | 实际打开它的应用 | 打开 |
+| `run_command` | `command`，`working_directory`，`timeout_seconds`（1–600，默认 60） | 退出码、输出、错误输出，是否截断、是否超时 | 命令 |
+| `control_screen` | `screenshot`（截图的标识），`action`（`click`、`double_click`、`right_click`、`scroll`、`type`、`key`）与各自的参数 | 操作之后的新截图 | 输入 |
+
+`device` 是设备的标识或名称；只有一台时可以省略。
+
+- **三道关**：那台设备上打开了「允许 Agent 操作这台 Mac」（默认关闭）；这个客户端得到了那台设备的那项能力；方式是「每次询问」时用户在 Amai 里批准。读取记忆的授权与设备授权互不相干。
+- 命令只能逐次批准。其他能力可以设为直接允许，或在批准时允许 10 分钟。
+- 没有界面连着、两分钟没有答复、设备断开、授权被改动，都按拒绝处理。
+- 操作至多执行一次。失去联系时返回「不知道有没有完成」，转发程序也不会重发；读取类的工具照常重试一次。
+- 客户端取消调用（或断开）时，等待批准的操作撤下，设备中止正在执行的操作。
+- 屏幕上的文字与图像经过与助手相同的设备侧闸门；被排除的应用在前台时不读取也不输入。
+- 日志只记录操作的种类、设备、客户端、结果类别与耗时。
 
 ## 0.2.x 的 `mcp.categories` 不换算成授权（v0.3.0 的决定）
 
@@ -220,6 +243,6 @@ JSON
 
 ## 开发
 
-- 对外 MCP 的实现在 Hub：`src/hub/internal/mcpserver`（六个工具、按需分类、Streamable HTTP，以及 `amai-hub mcp` 的 stdio 转发）。`amai-mcp` 是 Swift 的转发程序：`src/node/macos/Sources/AmaiMCP/HubForwarding.swift`（找令牌与 `amai-hub`），入口 `src/node/macos/Sources/AmaiMCPServer/main.swift`。
+- 对外 MCP 的实现在 Hub：`src/hub/internal/mcpserver`（六个记忆工具、按需分类、设备工具的参数与结果、Streamable HTTP，以及 `amai-hub mcp` 的 stdio 转发）；设备操控的授权、批准与转交在 `src/hub/internal/control`。`amai-mcp` 是 Swift 的转发程序：`src/node/macos/Sources/AmaiMCP/HubForwarding.swift`（找令牌与 `amai-hub`），入口 `src/node/macos/Sources/AmaiMCPServer/main.swift`。
 - 测试：`scripts/test.sh go ./internal/mcpserver/...`、`scripts/test.sh swift AmaiMCPTests`。打包后的检查 `scripts/verify-bundle.sh` 在临时 Hub 上签发令牌，经包里的 `amai-mcp` 握手并列出只读工具。
 - v0.3.0 的进程内实现（`AmaiMCPServer+Database.swift`、Markdown 来源的 `AmaiMemory/MemoryAPI.swift`）已随 Swift 后端删除。

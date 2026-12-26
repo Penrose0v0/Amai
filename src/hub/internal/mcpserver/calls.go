@@ -61,6 +61,8 @@ func (s *Server) call(ctx context.Context, principal domain.Principal, name stri
 			result, err = s.callObservationTool(ctx, principal, name, args)
 		case slices.Contains(databaseMemoryTools, name):
 			result, err = s.callDatabaseMemoryTool(ctx, principal, name, args)
+		case isDeviceTool(name):
+			result, err = s.callDeviceTool(ctx, principal, name, args)
 		default:
 			result = failure("Unknown tool " + name)
 		}
@@ -718,6 +720,9 @@ func toolLogName(name string) string {
 		if d.name == name {
 			return name
 		}
+	}
+	if isDeviceTool(name) {
+		return name
 	}
 	return "unknown"
 }

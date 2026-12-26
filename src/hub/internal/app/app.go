@@ -6,7 +6,7 @@
 //
 //	数据目录的检查与加锁 → 打开存储（失败时原文件原样保留）→ 墓碑日志的重放检查（Open 已经补完缺的删除）→
 //	Hub 身份与认证 → 摄入 → 按需分类（Hub 里唯一的 privacy.Service）→ 检索索引、对话记录与助手 →
-//	导出（按需构造）→ 对外 MCP（同机 Unix socket 或回环地址）→ 查询服务与助手 RPC 注册到传输层并开始监听 →
+//	导出（按需构造）→ 设备操控 → 对外 MCP（同机 Unix socket 或回环地址）→ 查询服务与助手 RPC 注册到传输层并开始监听 →
 //	后台任务（启动时必须先完成的：中断运行的收尾）→ 记忆生成
 //
 // 关闭顺序与之相反，有总时限（Shutdown 的 ctx；没有期限时 20 秒）。
@@ -34,6 +34,7 @@ import (
 	"github.com/Penrose0v0/Amai/src/hub/internal/assistantrpc"
 	"github.com/Penrose0v0/Amai/src/hub/internal/auth"
 	"github.com/Penrose0v0/Amai/src/hub/internal/backup"
+	"github.com/Penrose0v0/Amai/src/hub/internal/control"
 	"github.com/Penrose0v0/Amai/src/hub/internal/dirlock"
 	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 	"github.com/Penrose0v0/Amai/src/hub/internal/ingest"
@@ -75,7 +76,7 @@ const (
 var Capabilities = []string{
 	"ingest.batches", "ingest.recognition_completion", "ingest.gaps", "ingest.content_refs",
 	"blobs", "image/heic", "image/jpeg", "image/png",
-	"query", "assistant", "mcp", "runtime_hints",
+	"query", "assistant", "mcp", "runtime_hints", "device_control",
 }
 
 // ErrSwiftDatabase：数据目录里是 Swift 应用的数据库，而启动时没有要求接管。
@@ -194,6 +195,7 @@ type Hub struct {
 	Transport *transport.Server
 	Privacy   *privacy.Service
 	MCP       *mcpserver.Server
+	Control   *control.Controller
 	Jobs      *jobs.Scheduler
 
 	secrets secrets.Store
@@ -419,7 +421,11 @@ func Start(ctx context.Context, cfg Config) (*Hub, error) {
 	_, isNone := mg.(noMemoryGeneration)
 	h.memgen, h.memgenReal = mg, !isNone
 
-	// 7. 对外 MCP。
+	// 7. 设备操控与对外 MCP。
+	h.Control, err = control.New(control.Options{Store: h.Store, Logger: h.log, Now: cfg.Now})
+	if err != nil {
+		return fail(err)
+	}
 	mcpNow := cfg.Now
 	if tb := cfg.TestBuild; tb != nil && tb.MCPNow != nil {
 		mcpNow = tb.MCPNow
@@ -431,7 +437,7 @@ func Start(ctx context.Context, cfg Config) (*Hub, error) {
 	h.MCP, err = mcpserver.New(mcpserver.Options{
 		IdentifierKey: identifierKey,
 		Store:         h.Store, Settings: mcpSettings{h.Store}, Classifier: h.Privacy, Now: mcpNow, Version: Version, Logger: h.log,
-		Location: h.settingsLocation(ctx), Recall: h.mcpRecall.source,
+		Location: h.settingsLocation(ctx), Recall: h.mcpRecall.source, Devices: h.Control,
 	})
 	if err != nil {
 		return fail(err)
@@ -587,6 +593,7 @@ func (h *Hub) register(mux *http.ServeMux, s *transport.Server, options connect.
 		return err
 	}
 	handler.Register(mux, options)
+	h.Control.Register(mux, options)
 
 	h.registerAdmin(mux, s)
 	if tb := h.cfg.TestBuild; tb != nil && tb.Register != nil {
@@ -847,6 +854,10 @@ func (h *Hub) stop(ctx context.Context) error {
 	// 进行中的手动备份：取消（生成到一半的目录由 backup.Create 删掉），在关掉存储之前等它结束。
 	if h.backupTasks != nil {
 		h.backupTasks.stop(ctx)
+	}
+	// 常开的流不会自己结束：先结束它们，传输层才能等到在途的请求都完成。
+	if h.Control != nil {
+		h.Control.Close()
 	}
 	if h.Transport != nil {
 		if err := h.Transport.Shutdown(ctx); err != nil {
