@@ -31,6 +31,11 @@ const tabKey = (page: Page) => (page.context().browser()?.browserType().name() =
 
 const panel = (page: Page) => page.getByRole('tabpanel')
 const settled = (page: Page) => expect(page.locator('.animate-spin')).toHaveCount(0)
+const scroll = (page: Page, to: 'top' | 'bottom') =>
+  panel(page).evaluate((element, end) => {
+    const area = element.querySelector('.overflow-y-auto')
+    area?.scrollTo(0, end === 'top' ? 0 : area.scrollHeight)
+  }, to)
 
 /** 按 Tab 直到焦点落在要找的控件上：不靠鼠标，也不假设中间有几个。 */
 async function tabTo(page: Page, name: string) {
@@ -51,13 +56,13 @@ test.describe('settings', () => {
       const look = async (step: string) => {
         await settled(page)
         await expectNoHorizontalOverflow(page)
-        await page.screenshot({ path: info.outputPath(`${step}.png`) })
+        await page.screenshot({ path: info.outputPath(`${step}.png`), animations: 'disabled' })
       }
       for (const [name, index] of Object.entries(PAGES)) {
         await page.getByRole('tab').nth(index).click()
         await expect(panel(page).getByRole('region').first()).toBeVisible()
         await look(name)
-        await panel(page).getByRole('region').last().scrollIntoViewIfNeeded()
+        await scroll(page, 'bottom')
         await look(`${name}-end`)
       }
 
@@ -71,7 +76,7 @@ test.describe('settings', () => {
         [IssueKind.CONFIG, IssueKind.HUB_CONNECTION, IssueAction.REVEAL_CONFIG, IssueAction.RELAUNCH, IssueAction.OPEN_DEVICES, HubPhase.UNREACHABLE] as const,
       )
       await expect(panel(page).getByRole('region').first().getByRole('button')).toHaveCount(3)
-      await panel(page).evaluate((element) => element.querySelector('.overflow-y-auto')?.scrollTo(0, 0))
+      await scroll(page, 'top')
       await look('status-issues')
 
       await page.getByRole('tab').nth(PAGES.privacy).click()
@@ -130,6 +135,8 @@ test.describe('settings', () => {
   test('go straight to the other page when an action leads there', async ({ open }) => {
     const page = await open('settings.html', { ...MACOS, remote: '1' })
     await page.getByRole('tab', { name: '运行状态' }).click()
+    // 用鼠标时标签上没有焦点的边框。
+    await expect(page.locator(':focus-visible')).toHaveCount(0)
     await page.evaluate(() => (window as unknown as { amaiMock: { setReachable: (reachable: boolean) => void } }).amaiMock.setReachable(false))
     await panel(page).getByRole('button', { name: '打开设备设置…' }).click()
     await expect(page.getByRole('tab', { name: '设备' })).toHaveAttribute('aria-selected', 'true')
@@ -175,6 +182,39 @@ test.describe('onboarding', () => {
       }
     })
   }
+
+  test('can go on with the memory of another device', async ({ open }, info) => {
+    const page = await open('onboarding.html', { ...MACOS, onboarding: '1' })
+    const steps = page.getByRole('progressbar')
+    await expect(steps).toHaveAttribute('aria-valuemax', '6')
+    await tabTo(page, '连接…')
+    await page.keyboard.press('Enter')
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.getByRole('textbox', { name: '地址' })).toBeFocused()
+    await page.screenshot({ path: info.outputPath('address.png'), animations: 'disabled' })
+    await page.keyboard.press('Escape')
+    await expect(dialog).toHaveCount(0)
+    await expect(page.getByRole('button', { name: '连接…' })).toBeFocused()
+
+    // 对话框里的回车归它自己，引导停在这一步。
+    await page.keyboard.press('Enter')
+    await expect(dialog.getByRole('textbox', { name: '地址' })).toBeFocused()
+    await page.keyboard.type('192.0.2.10')
+    await page.keyboard.press('Enter')
+    await expect(dialog.getByRole('textbox', { name: '验证码' })).toBeFocused()
+    await page.keyboard.type('K7QM-3XPD')
+    await page.keyboard.press('Enter')
+    await expect(dialog.getByRole('button', { name: '重新启动 Amai' })).toBeFocused()
+    await page.screenshot({ path: info.outputPath('paired.png'), animations: 'disabled' })
+    await page.keyboard.press('Enter')
+    await expect(dialog).toHaveCount(0)
+
+    // 重新启动之后还在第一步，少了在那台设备上设置的两步。
+    await expect(page.getByRole('heading', { level: 1, name: '欢迎使用 Amai' })).toBeVisible()
+    await expect(page.getByText('已连接到')).toBeVisible()
+    await expect(steps).toHaveAttribute('aria-valuemax', '4')
+    await page.screenshot({ path: info.outputPath('connected.png') })
+  })
 
   test('can be finished with the keyboard alone, and goes on after a restart', async ({ open }) => {
     const page = await open('onboarding.html', { ...MACOS, onboarding: '1' })

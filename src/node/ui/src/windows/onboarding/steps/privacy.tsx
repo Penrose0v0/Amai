@@ -34,7 +34,9 @@ export function PrivacyStep({ hub }: { hub: HubConnection | undefined }) {
         {t('输入密码时、密码管理器等被排除的应用、浏览器的无痕窗口，以及暂停期间。识别出的密码、密钥等凭据在保存前被涂掉。')}
       </InfoRow>
       <InfoRow icon={Brain} title={t('记忆')}>
-        {t('Amai 用你在后面选的模型，把屏幕记录整理成活动记录和长期记忆。你可以在主窗口查看、修改、删除，也会导出一份 Markdown。')}
+        {hub?.remote
+          ? t('「{0}」上的 Amai 把屏幕记录整理成活动记录和长期记忆。你可以在主窗口查看、修改、删除。', hub.name)
+          : t('Amai 用你在后面选的模型，把屏幕记录整理成活动记录和长期记忆。你可以在主窗口查看、修改、删除，也会导出一份 Markdown。')}
       </InfoRow>
       <InfoRow icon={Cloud} title={t('数据去向')}>
         {hub?.remote

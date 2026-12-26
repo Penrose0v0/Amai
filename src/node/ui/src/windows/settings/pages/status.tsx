@@ -17,12 +17,13 @@ import {
 } from '@/gen/amai/node/v1/node_pb'
 import { ModelAccountService, type ChatGPTAccount } from '@/gen/amai/v1/model_accounts_pb'
 import { ModelSource } from '@/gen/amai/v1/settings_pb'
-import { MemoryEngineReadiness, type MemoryGenerationStatus } from '@/gen/amai/v1/status_pb'
+import type { MemoryGenerationStatus } from '@/gen/amai/v1/status_pb'
 import { formatBytes, formatDateTime, formatDateTimeSeconds, formatNumber, formatTimeSeconds, toDate } from '@/lib/format'
 import { useHubSettings } from '@/lib/hub-settings'
 import { t } from '@/lib/i18n'
 import { useNodeStatus } from '@/lib/node-status'
 import { rpcMutation, rpcQuery } from '@/lib/rpc'
+import { generationState } from '../shared/generation-state'
 import { hubPhaseName } from '../shared/hub-connection'
 import { IssueList } from '../shared/issue-list'
 import { useLivePreferences } from '../shared/live-preferences'
@@ -210,20 +211,6 @@ function GenerationRows({ generation }: { generation: MemoryGenerationStatus }) 
       ) : null}
     </>
   )
-}
-
-function generationState({ enabled, engineReadiness }: MemoryGenerationStatus): string {
-  if (!enabled) return t('未开启')
-  switch (engineReadiness) {
-    case MemoryEngineReadiness.READY:
-      return t('运行中')
-    case MemoryEngineReadiness.NOT_CONFIGURED:
-      return t('还没有选择记忆模型')
-    case MemoryEngineReadiness.CLOUD_NOT_CONFIRMED:
-      return t('等待确认发送范围')
-    default:
-      return t('记忆模型不可用')
-  }
 }
 
 function accountState({ signedIn, email, planUsageGranted }: ChatGPTAccount): string {
