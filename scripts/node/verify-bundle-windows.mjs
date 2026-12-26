@@ -3,10 +3,9 @@
 // 检查 scripts/node/bundle-windows.mjs 打出的安装包：真的安装、升级、卸载一遍。在 Windows 上运行，要先登录到桌面，可以从 SSH 里。
 //
 //   AMAI_VARIANT=test-<名字> 打包之后：
-//   node scripts\node\verify-bundle-windows.mjs ".build\node-test\Amai Test <名字>_0.5.0_x64-setup.exe" [--debug] [--pictures <目录>]
+//   node scripts\node\verify-bundle-windows.mjs ".build\node-test\Amai Test <名字>_0.5.0_x64-setup.exe" [--debug]
 //
-//   --debug             开发构建：二进制里有构建机器的路径，不算失败
-//   --pictures <目录>   交给 verify-instance.mjs：把各窗口的样子存成 PNG
+//   --debug   开发构建：二进制里有构建机器的路径，不算失败
 //
 // 只接受测试的变体，它有自己的安装目录、数据、凭据与登录启动的登记；结束时全部清理掉。依次检查：
 //   - 静默安装：文件、卸载的登记、开始菜单；程序是 64 位的，只依赖系统自带的库，编进去的是真正的界面；
@@ -19,7 +18,7 @@ import { spawn, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { appendFileSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { basename, dirname, join, resolve } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 
@@ -30,10 +29,10 @@ import { Setup } from './windows-setup.mjs'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '../..')
 const { positionals, values: options } = parseArgs({
-  allowPositionals: true, options: { debug: { type: 'boolean' }, pictures: { type: 'string' } },
+  allowPositionals: true, options: { debug: { type: 'boolean' } },
 })
 if (process.platform !== 'win32' || positionals.length !== 1) {
-  console.error('usage, on Windows: verify-bundle-windows.mjs "<...>\\Amai Test <name>_<version>_x64-setup.exe" [--debug] [--pictures <directory>]')
+  console.error('usage, on Windows: verify-bundle-windows.mjs "<...>\\Amai Test <name>_<version>_x64-setup.exe" [--debug]')
   process.exit(2)
 }
 const { NodeService, OpenAtLogin, RecordingState } = await contract('amai/node/v1/node_pb')
@@ -87,7 +86,7 @@ async function verify() {
   script('check-programs.mjs', directory, setup.version)
 
   step('the app itself')
-  script('verify-instance.mjs', directory, ...(options.pictures ? ['--pictures', resolve(options.pictures)] : []))
+  script('verify-instance.mjs', directory)
 
   const contents = hashes()
   await whileInUse('installing over it', async (app) => {

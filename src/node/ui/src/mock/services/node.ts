@@ -16,6 +16,7 @@ import {
   Platform,
   PowerProfile,
   RecordingState,
+  SettingsPage,
 } from '@/gen/amai/node/v1/node_pb'
 import { HUB_UNREACHABLE } from '@/lib/errors'
 import { matchLocale, type Locale } from '@/lib/i18n'
@@ -91,10 +92,11 @@ export function nodeServices(world: MockWorld) {
   let chatHotKey = hotKeyPresets[0]!
   let lastExport = world.options.scale === 'empty' ? undefined : now - 7 * 60_000
   const preferences = () => {
-    const chosen = Object.entries(LANGUAGES).find(([, value]) => value === language)?.[0]
+    const locale = Object.entries(LANGUAGES).find(([, value]) => value === language)?.[0] ?? matchLocale(navigator.language)
     return {
       interfaceLanguage: language,
-      locale: chosen ?? matchLocale(navigator.language),
+      locale,
+      formatLocale: world.options.region ? `${locale}-${world.options.region}` : locale,
       openAtLogin: world.loginItem.state,
       chatHotKey,
       hotKeyPresets,
@@ -199,6 +201,10 @@ export function nodeServices(world: MockWorld) {
     },
     openExternal({ target }) {
       world.opened.push(target.case === 'page' ? (KnownPage[target.value] ?? '') : (target.value ?? ''))
+      return {}
+    },
+    openSettings({ page }) {
+      world.opened.push(`settings:${SettingsPage[page]}`)
       return {}
     },
     installUpdate: () => ({}),

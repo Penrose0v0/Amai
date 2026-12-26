@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 //
 // 从外面检查一份打好的应用真的能用：第一次打开、走完引导、打开每个窗口、换界面语言、经它使用 Hub、退出、再次启动，
-// 看数据与选择有没有留下。macOS 与 Windows 通用。
+// 看数据与选择有没有留下。macOS 与 Windows 通用。各页的样子由 tour-instance.mjs 拍下来给人看。
 //
 // 只检查测试实例（AMAI_VARIANT=test-<名字> 打出来的包）：程序与要发布的相同，标识、数据与凭据是自己的，不碰正式与开发的安装。
 // 全程不记录屏幕：先暂停再完成引导，而且被检查的实例什么也看不见（src/node/app/src/verify.rs）。会打开几个窗口，内容都是空的
@@ -14,7 +14,6 @@
 //
 //   --data <目录>          先放进一份已有的数据（数据目录的副本，只用合成的），检查它被原地接手
 //   --preferences <plist>  只在 macOS 上：同一份数据的偏好（`defaults export` 的结果）。"正在记录"会改成暂停
-//   --pictures <目录>      把各窗口在三种语言下的样子存成 PNG
 //   --keep                 结束后留下实例的数据
 //
 import { execFileSync } from 'node:child_process'
@@ -29,12 +28,10 @@ import { check, fail, finish, ok, same, sleep, step, until } from './report.mjs'
 
 const { positionals, values: options } = parseArgs({
   allowPositionals: true,
-  options: {
-    data: { type: 'string' }, preferences: { type: 'string' }, pictures: { type: 'string' }, keep: { type: 'boolean' },
-  },
+  options: { data: { type: 'string' }, preferences: { type: 'string' }, keep: { type: 'boolean' } },
 })
 if (positionals.length !== 1) {
-  console.error('usage: verify-instance.mjs <app> [--data <directory>] [--preferences <plist>] [--pictures <directory>] [--keep]')
+  console.error('usage: verify-instance.mjs <app> [--data <directory>] [--preferences <plist>] [--keep]')
   process.exit(2)
 }
 
@@ -97,7 +94,6 @@ async function verify() {
     step('onboarding')
     const seen = await shown('onboarding')
     check(seen.windows.length === 1, 'nothing else is open', pages(seen))
-    await keep('first')
     await node.finishOnboarding({})
   }
   status = (await node.getStatus({})).status
@@ -111,7 +107,6 @@ async function verify() {
       await app.open(page)
       await shown(page, locale)
     }
-    await keep(locale)
     // 从外面改的语言，打开着的页面不知道。
     for (const page of ['main', 'settings']) await closed(page)
   }
@@ -119,7 +114,6 @@ async function verify() {
   await app.client(AssistantService).setPanelOptions({ pinned: true })
   await app.open('assistant')
   await shown('assistant', 'zh-Hans')
-  await keep('zh-Hans')
   await node.updatePreferences({ interfaceLanguage: preferences.interfaceLanguage })
 
   step('its Hub, through the app')
@@ -152,8 +146,12 @@ async function verify() {
 
   step('restarting itself')
   const replaced = installed.running()
+  await app.open('settings')
+  await shown('settings')
+  // 「高级」里的最后一组：第一个按钮是「重新启动」。
+  await app.press('settings', '[role=tab]:last-of-type')
+  await settles(() => app.press('settings', '[role=tabpanel][data-state=active] section:last-of-type button').then(() => true, () => false), 'the button in the settings was pressed')
   const asked = Date.now()
-  await node.relaunch({})
   const isReplaced = () => {
     const now = installed.running()
     return now.length === replaced.length && !now.some((pid) => replaced.includes(pid))
@@ -237,19 +235,6 @@ async function shown(page, locale) {
   }, `the ${page} window shows its content${locale ? ` in ${locale}` : ''}`, () => JSON.stringify(content()))
   if (content()?.alerts > 0) fail(`the ${page} window reports ${content().alerts} problem(s)`)
   return seen
-}
-
-/** 存下现在各窗口的样子，等它们的内容不再变。 */
-async function keep(name) {
-  if (!options.pictures) return
-  const text = async () => JSON.stringify((await app.look()).windows.map(({ content }) => content?.text))
-  await until(async () => {
-    const before = await text()
-    await sleep(500)
-    return (await text()) === before
-  })
-  mkdirSync(options.pictures, { recursive: true })
-  for (const { page, picture } of (await app.look({ pictures: true })).windows) if (picture) cpSync(picture, join(options.pictures, `${name}-${page}.png`))
 }
 
 function pages(seen) {

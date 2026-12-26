@@ -19,7 +19,7 @@ pub(super) struct Word {
     pub bottom: f32,
 }
 
-/// 各引擎的输出：每个引擎若干行，每行若干词。没有运行的引擎为空。
+/// 各引擎的输出：每个引擎若干行，每行若干词，一行里的词在同一高度上（见 [`levels`]）。没有运行的引擎为空。
 #[derive(Clone, Default)]
 pub(super) struct Readings {
     pub latin: Vec<Vec<Word>>,
@@ -34,6 +34,25 @@ pub(super) struct Line {
     pub top: f32,
     pub right: f32,
     pub bottom: f32,
+}
+
+/// 引擎的一行按高度拆开，通常只有一份。日文引擎认得竖排，会把上下排列的几个短标签（菜单、侧栏）当成竖着的一行；
+/// 照它的分法，几行文字会混在一起。
+pub(super) fn levels(words: Vec<Word>) -> Vec<Vec<Word>> {
+    let mut levels: Vec<(Word, Vec<Word>)> = Vec::new();
+    for word in words.into_iter().filter(|word| !word.text.trim().is_empty()) {
+        let same = levels.iter_mut().find(|(bounds, _)| {
+            word.bottom.min(bounds.bottom) - word.top.max(bounds.top) >= 0.3 * word.height().min(bounds.height())
+        });
+        match same {
+            Some((bounds, words)) => {
+                (bounds.top, bounds.bottom) = (bounds.top.min(word.top), bounds.bottom.max(word.bottom));
+                words.push(word);
+            }
+            None => levels.push((word.clone(), vec![word])),
+        }
+    }
+    levels.into_iter().map(|(_, words)| words).collect()
 }
 
 /// 中文引擎读出的一行像是日文：据此决定要不要再用日文引擎读一遍（它占整个识别三分之一以上的计算）。
@@ -138,7 +157,7 @@ impl Row {
 fn rows(readings: Readings) -> Vec<Row> {
     let mut segments: Vec<(usize, Vec<Word>, Word)> = Vec::new();
     for (engine, lines) in [readings.latin, readings.chinese, readings.japanese].into_iter().enumerate() {
-        for words in lines.into_iter().flat_map(levels) {
+        for words in lines {
             if let Some(bounds) = union(&words) {
                 segments.push((engine, words, bounds));
             }
@@ -182,25 +201,6 @@ fn rows(readings: Readings) -> Vec<Row> {
         }
     }
     rows
-}
-
-/// 引擎的一行按高度拆开，通常只有一份。日文引擎认得竖排，会把上下排列的几个短标签（菜单、侧栏）当成竖着的一行；
-/// 照它的分法，几行文字会混在一起。
-fn levels(words: Vec<Word>) -> Vec<Vec<Word>> {
-    let mut levels: Vec<(Word, Vec<Word>)> = Vec::new();
-    for word in words.into_iter().filter(|word| !word.text.trim().is_empty()) {
-        let same = levels.iter_mut().find(|(bounds, _)| {
-            word.bottom.min(bounds.bottom) - word.top.max(bounds.top) >= 0.3 * word.height().min(bounds.height())
-        });
-        match same {
-            Some((bounds, words)) => {
-                (bounds.top, bounds.bottom) = (bounds.top.min(word.top), bounds.bottom.max(word.bottom));
-                words.push(word);
-            }
-            None => levels.push((word.clone(), vec![word])),
-        }
-    }
-    levels.into_iter().map(|(_, words)| words).collect()
 }
 
 /// 这一行是不是等宽字体。等宽字体的词里，两个字符之间最多能空出大半个字符（`j`、`.` 的两侧），比例字体的空格也只有这么宽：
@@ -946,7 +946,8 @@ mod tests {
             .flat_map(|(top, words)| row(*top, words))
             .collect();
         let sentence = row(45.0, "変@0-10 更@10-20 を@20-30 保@30-40 存@40-50 し@50-60 ま@60-70 す@70-80");
-        let readings = Readings { japanese: vec![vertical, sentence], ..Readings::default() };
+        let japanese = [vertical, sentence].into_iter().flat_map(levels).collect();
+        let readings = Readings { japanese, ..Readings::default() };
         let texts: Vec<String> = merge(readings).into_iter().map(|line| line.text).collect();
         assert_eq!(texts, ["検索", "設定", "戻る", "変更を保存します"]);
     }

@@ -180,6 +180,8 @@ impl Segment {
                 if is_repeat { Some(Packet { kind: Kind::Repeat, data: Bytes::new() }) } else { packets.next() };
             self.write(packet.ok_or_else(|| failure("frames are missing"))?)?;
         }
+        drop(group);
+        media::return_free_memory();
         Ok(())
     }
 

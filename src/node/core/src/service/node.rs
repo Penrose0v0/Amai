@@ -107,6 +107,15 @@ impl NodeService for NodeApi {
         }))
     }
 
+    async fn open_settings(
+        &self,
+        _: RequestContext,
+        request: ServiceRequest<'_, pb::OpenSettingsRequest>,
+    ) -> ServiceResult<pb::OpenSettingsResponse> {
+        self.navigator.show_settings(request.page.as_known().unwrap_or_default());
+        Response::ok(pb::OpenSettingsResponse::default())
+    }
+
     async fn set_recording(
         &self,
         _: RequestContext,

@@ -18,6 +18,28 @@ const LOOKS: { name: string; viewport: typeof REGULAR; parameters: Parameters }[
   { name: 'ja-light-windows-smallest', viewport: SMALLEST, parameters: { lang: 'ja', theme: 'light', platform: 'windows' } },
 ]
 
+// 两个引擎随附的语言数据不同，同一个标签不一定写得一样。
+test('dates and times are written as the region and the clock of the system ask', async ({ open }) => {
+  for (const { lang, region, day, start, weekday } of [
+    { lang: 'en', region: 'GB-u-ca-gregory-hc-h23', day: '3 Dec', start: '09:00', weekday: 'Monday' },
+    { lang: 'en', region: 'US-u-ca-gregory-hc-h12', day: 'Dec 3', start: '9:00 AM', weekday: 'Sunday' },
+    { lang: 'zh-Hans', region: 'US-u-ca-gregory-hc-h12', day: '12月3日', start: '上午9:00', weekday: '星期日' },
+    { lang: 'ja', region: 'JP-u-ca-gregory-hc-h11', day: '12月3日', start: '午前9:00', weekday: '日曜日' },
+  ]) {
+    const page = await open('index.html', { lang, region, platform: 'macos' })
+    await page.getByRole('radiogroup').first().getByRole('radio').first().click()
+    const rows = page.locator('[data-item]')
+    await expect(rows.last()).toBeVisible()
+    await page.keyboard.press('Meta+ArrowLeft')
+    const chooser = page.getByRole('heading', { level: 1 }).getByRole('button')
+    await expect(chooser).toHaveText(day)
+    // 第一行是这一天的总结。
+    await expect(rows.nth(1)).toContainText(start)
+    await chooser.click()
+    await expect(page.getByRole('columnheader').first()).toHaveAttribute('abbr', weekday)
+  }
+})
+
 /** 看一眼现在的样子：没有内容被挤出去，留一张截图。 */
 function looker(page: Page, info: TestInfo) {
   return async (step: string) => {

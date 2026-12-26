@@ -230,7 +230,7 @@ impl ProductNode {
         let captures = Arc::new(Captures { is_running: watch::Sender::new(false), done: Mutex::default() });
         let inputs = TriggerInputs { counters: system.clone(), power: power.subscribe(), gate: gate.subscribe() };
         let handler = Self::handler(capturer.clone(), captures.clone());
-        let triggers = TriggerLoop::spawn(TriggerConfig::with_interval(interval), inputs, handler, None);
+        let triggers = TriggerLoop::spawn(TriggerConfig::with_interval(interval), inputs, handler);
         let triggers = triggers.map_err(|error| error.to_string())?;
         Ok(Self { system, gate, _power: power, capturer, triggers, captures, sink, recognizer })
     }

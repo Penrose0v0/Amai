@@ -30,8 +30,7 @@ const DISPLAY: Rect = Rect::new(0.0, 0.0, 1440.0, 900.0);
 const PIXELS_PER_POINT: f64 = 2.0;
 const DISPLAY_ID: u32 = 1;
 
-/// 多久写下一行，写几行之后换下一个应用。
-const PACE: Duration = Duration::from_secs(4);
+/// 写几行之后换下一个应用。
 const LINES_PER_VISIT: usize = 9;
 
 const BACKGROUND: Color = [66, 58, 52];
@@ -202,10 +201,10 @@ pub struct Desktop {
 }
 
 impl Desktop {
-    /// 打开桌面，从现在起自己变化，直到被释放。
-    pub fn open() -> Result<Arc<Self>> {
+    /// 打开桌面，从现在起每隔 `pace` 写下一行，直到被释放。
+    pub fn open(pace: Duration) -> Result<Arc<Self>> {
         let desktop = Arc::new(Self::still()?);
-        tokio::spawn(work(Arc::downgrade(&desktop)));
+        tokio::spawn(work(Arc::downgrade(&desktop), pace));
         Ok(desktop)
     }
 
@@ -286,8 +285,8 @@ impl Desktop {
 }
 
 /// 桌面还在时每隔一会儿往前走一步。
-async fn work(desktop: Weak<Desktop>) {
-    let mut pace = tokio::time::interval(PACE);
+async fn work(desktop: Weak<Desktop>, pace: Duration) {
+    let mut pace = tokio::time::interval(pace);
     loop {
         pace.tick().await;
         let Some(desktop) = desktop.upgrade() else { return };

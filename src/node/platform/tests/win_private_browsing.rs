@@ -14,9 +14,7 @@ use std::time::{Duration, Instant};
 use amai_node_core::blocking::BlockingLane;
 use amai_node_core::clock::SystemClock;
 use amai_node_core::perception::privacy::ExcludedApps;
-use amai_node_core::perception::windows::{
-    PrivateWindows, WindowDecision, WindowExclusionReason, WindowPrivacyPolicy,
-};
+use amai_node_core::perception::windows::{PrivateWindows, WindowDecision, WindowExclusionReason, WindowPrivacyPolicy};
 use amai_node_core::platform::{RawWindow, WindowListSnapshot, WindowListSource};
 use amai_node_platform::windows::SystemAccessibilityReader;
 use amai_node_platform::windows::windows::DesktopWindows;
@@ -34,21 +32,42 @@ struct Browser {
 
 fn installed() -> impl Iterator<Item = Browser> {
     let folder = |variable: &str| PathBuf::from(std::env::var_os(variable).unwrap_or_default());
-    let browser = |app_id, folder: PathBuf, path: &str, private| Browser { app_id, program: folder.join(path), private };
+    let browser =
+        |app_id, folder: PathBuf, path: &str, private| Browser { app_id, program: folder.join(path), private };
     [
         browser("chrome.exe", folder("ProgramFiles"), "Google/Chrome/Application/chrome.exe", "--incognito"),
         browser("msedge.exe", folder("ProgramFiles(x86)"), "Microsoft/Edge/Application/msedge.exe", "--inprivate"),
-        browser("brave.exe", folder("ProgramFiles"), "BraveSoftware/Brave-Browser/Application/brave.exe", "--incognito"),
+        browser(
+            "brave.exe",
+            folder("ProgramFiles"),
+            "BraveSoftware/Brave-Browser/Application/brave.exe",
+            "--incognito",
+        ),
         browser("vivaldi.exe", folder("LOCALAPPDATA"), "Vivaldi/Application/vivaldi.exe", "--incognito"),
     ]
     .into_iter()
     .filter(|browser| browser.program.exists())
 }
 
-struct Session {
+/// 浏览器的一次运行，用临时的配置目录。
+struct Running {
     process: Child,
-    window: RawWindow,
     _profile: TempDir,
+}
+
+impl Drop for Running {
+    fn drop(&mut self) {
+        let id = self.process.id().to_string();
+        let _ = Command::new("taskkill").args(["/T", "/F", "/PID", &id]).stdout(Stdio::null()).status();
+        let _ = self.process.wait();
+        // 子进程退出之后，配置目录才删得掉。
+        std::thread::sleep(Duration::from_millis(500));
+    }
+}
+
+struct Session {
+    window: RawWindow,
+    _browser: Running,
 }
 
 impl Session {
@@ -60,15 +79,16 @@ impl Session {
         command.args(["--no-first-run", "--no-default-browser-check", "--disable-sync", "--disable-extensions"]);
         command.args(is_private.then_some(browser.private));
         command.arg(format!("data:text/html,<title>{PAGE}</title><h1>{PAGE}</h1>"));
-        let process = command.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn().unwrap();
+        command.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+        let running = Running { process: command.spawn().unwrap(), _profile: profile };
         let started = Instant::now();
         loop {
             let shows_the_page = |window: &RawWindow| {
-                window.pid == process.id() && window.title.as_ref().is_some_and(|title| title.contains(PAGE))
+                window.pid == running.process.id() && window.title.as_ref().is_some_and(|title| title.contains(PAGE))
             };
             let windows = DesktopWindows::new().snapshot().unwrap().windows;
             if let Some(window) = windows.into_iter().find(shows_the_page) {
-                return Self { process, window, _profile: profile };
+                return Self { window, _browser: running };
             }
             assert!(started.elapsed() < Duration::from_secs(30), "{} did not open", browser.app_id);
             sleep(Duration::from_millis(100)).await;
@@ -79,16 +99,6 @@ impl Session {
         let mut snapshot = DesktopWindows::new().snapshot().unwrap();
         snapshot.windows.retain(|window| window.window_id == self.window.window_id);
         snapshot
-    }
-}
-
-impl Drop for Session {
-    fn drop(&mut self) {
-        let id = self.process.id().to_string();
-        let _ = Command::new("taskkill").args(["/T", "/F", "/PID", &id]).stdout(Stdio::null()).status();
-        let _ = self.process.wait();
-        // 子进程退出之后，配置目录才删得掉。
-        std::thread::sleep(Duration::from_millis(500));
     }
 }
 

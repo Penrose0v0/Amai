@@ -1,4 +1,6 @@
+import { create } from '@bufbuild/protobuf'
 import { expect, test } from 'vitest'
+import { HubConnectionSchema } from '@/gen/amai/node/v1/node_pb'
 import { dayStatus, type DayFacts } from './day-status'
 
 const at = (time: string) => new Date(`2026-12-04T${time}+09:00`)
@@ -12,6 +14,7 @@ const facts: DayFacts = {
   generationEnabled: true,
   processedUntil: undefined,
   recordingPaused: false,
+  outdatedHub: undefined,
 }
 
 test('screen records after the last activity are waiting to be organized', () => {
@@ -36,6 +39,12 @@ test('paused recording is told only for today, and after what is still waiting',
   expect(dayStatus({ ...paused, processedUntil: at('14:55:00') })).toEqual({ kind: 'paused' })
   expect(dayStatus({ ...paused, processedUntil: at('14:55:00'), isToday: false })).toBeUndefined()
   expect(dayStatus(paused)).toEqual({ kind: 'pending', since: at('14:30:00') })
+})
+
+test('records that the hub cannot take explain today before anything else', () => {
+  const hub = create(HubConnectionSchema, { name: 'Demo Hub', needsUpdate: true })
+  expect(dayStatus({ ...facts, recordingPaused: true, outdatedHub: hub })).toEqual({ kind: 'hub-outdated', hub })
+  expect(dayStatus({ ...facts, isToday: false, outdatedHub: hub })).toEqual({ kind: 'pending', since: at('14:30:00') })
 })
 
 test('a day with records but no activity at all', () => {

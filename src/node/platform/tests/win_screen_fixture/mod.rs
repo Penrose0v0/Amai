@@ -1,7 +1,7 @@
 //! 桌面测试用的合成窗口。
 //!
-//! 每个测试先搭一座台（[`Stage`]）：一块铺满主屏的幕布盖住用户的桌面，测试窗口都在它上面。截整屏之前先确认幕布上面
-//! 没有别的进程的窗口（[`Stage::assert_only_ours`]），所以画面里只有合成内容。
+//! 每个测试先搭一座台（[`Stage`]）：一块铺满屏幕的幕布盖住用户的桌面，测试窗口都在它上面。截整屏之前先确认幕布上面
+//! 没有别的进程的窗口（[`Stage::assert_only_ours`]），所以画面里只有合成内容。只能在一块屏幕的机器上运行。
 #![allow(dead_code, reason = "测试与探针各用一部分")]
 
 pub mod page;
@@ -10,16 +10,16 @@ use std::ffi::c_void;
 use std::sync::mpsc;
 use std::sync::{Mutex, MutexGuard, Once, PoisonError};
 use std::thread::JoinHandle;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use amai_node_core::geometry::Rect;
 use amai_node_core::image::PixelImage;
 use amai_node_core::platform::{RawWindow, VisibleWindow, WindowListSnapshot, WindowListSource};
 use amai_node_platform::windows::windows::DesktopWindows;
-use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, LRESULT, RECT, WPARAM};
+use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
 use windows::Win32::Graphics::Gdi::{
-    BITMAPINFO, BITMAPINFOHEADER, BeginPaint, CreateSolidBrush, DIB_RGB_COLORS, DeleteObject, EndPaint, FillRect,
-    PAINTSTRUCT, SRCCOPY, StretchDIBits, UpdateWindow,
+    BITMAPINFO, BITMAPINFOHEADER, BeginPaint, ClientToScreen, CreateSolidBrush, DIB_RGB_COLORS, DeleteObject, EndPaint,
+    FillRect, PAINTSTRUCT, SRCCOPY, StretchDIBits, UpdateWindow,
 };
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::HiDpi::{DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetThreadDpiAwarenessContext};
@@ -133,6 +133,14 @@ impl Window {
 
     pub fn id(&self) -> u32 {
         self.handle as u32
+    }
+
+    /// 客户区的左上角在屏幕上的哪里。
+    pub fn client_origin(&self) -> (usize, usize) {
+        let mut origin = POINT::default();
+        // SAFETY: 自己的窗口；输出指针有效。
+        assert!(unsafe { ClientToScreen(self.hwnd(), &mut origin) }.as_bool());
+        (origin.x as usize, origin.y as usize)
     }
 
     /// 放到所有窗口的最前面，不取得焦点。
@@ -284,6 +292,7 @@ impl Stage {
         let stage =
             Self { curtain, list: DesktopWindows::new(), width: width as u32, height: height as u32, _turn: turn };
         std::thread::sleep(Duration::from_millis(300));
+        assert_eq!(stage.snapshot().displays.len(), 1, "the curtain covers only one display");
         stage
     }
 
@@ -313,7 +322,12 @@ impl Stage {
         foreign.next().map(|window| Intruder { layer: window.layer, app_id: window.app_id })
     }
 
+    /// 通知画在幕布前面，通常几秒后消失：等一等。一直不消失的就不截。
     pub fn assert_only_ours(&self) {
+        let started = Instant::now();
+        while self.intruder().is_some() && started.elapsed() < Duration::from_secs(10) {
+            std::thread::sleep(Duration::from_millis(200));
+        }
         assert_eq!(self.intruder(), None, "a window of another program is above the curtain");
     }
 }

@@ -10,6 +10,7 @@ use std::time::Duration;
 
 use amai_contract::node as pb;
 use amai_node_core::clock::SystemClock;
+use amai_node_core::config::RegionalFormat;
 use amai_node_core::hub::supervisor::HubProgram;
 use amai_node_core::instance::{BaseDirectories, Instance, NodePaths, Os};
 use amai_node_core::node::shell::{NoShell, Reveal, Shell, ShellError};
@@ -97,6 +98,7 @@ async fn stop_requested() -> std::io::Result<()> {
 struct Installation {
     directory: PathBuf,
     real: RealSources,
+    pace: Duration,
     hub: HubProgram,
     device: Device,
     preferences: Arc<JsonPreferences>,
@@ -106,6 +108,7 @@ struct Installation {
 impl Installation {
     fn open(options: &Options) -> Result<Self> {
         let real = options.text("real").map(RealSources::parse).transpose()?.unwrap_or_default();
+        let pace = Duration::from_millis(options.number_or("pace", 4000)?);
         let directory = std::path::absolute(options.path("dir")?)?;
         let home = directory.join("home");
         std::fs::create_dir_all(&home)?;
@@ -116,13 +119,15 @@ impl Installation {
         }
         let languages = options.text("language").unwrap_or("zh-Hans").split(',').map(str::to_owned).collect();
         let name = options.text("name").unwrap_or("Amai 测试设备").to_owned();
-        let device = Device { name, languages, ..amai_node_platform::device() };
+        let text = |name| options.text(name).unwrap_or_default();
+        let regional_format = RegionalFormat::new(text("region"), text("time-format"));
+        let device = Device { name, languages, regional_format, ..amai_node_platform::device() };
         let shell = Arc::new(Browser {
             relaunch: Notify::new(),
             opens_at_login: AtomicBool::new(false),
             folder: home.join("Documents"),
         });
-        Ok(Self { hub: hub(options, &home)?, directory, real, device, preferences, shell })
+        Ok(Self { hub: hub(options, &home)?, directory, real, pace, device, preferences, shell })
     }
 
     async fn start(&self) -> Result<Node> {
@@ -148,7 +153,7 @@ impl Installation {
 
     /// 桌面、系统事件与凭据是合成的，识别、编码与其余的都是这个系统真正的。`--real` 点名的也是。
     fn platform(&self) -> Result<Platform> {
-        let desktop = Desktop::open()?;
+        let desktop = Desktop::open(self.pace)?;
         let system = platform();
         Ok(Platform {
             screen: desktop.clone(),

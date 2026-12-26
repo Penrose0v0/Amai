@@ -18,8 +18,6 @@ service AssistantService {
   rpc ClosePanel(ClosePanelRequest) returns (ClosePanelResponse);
   // 在主窗口里打开回答引用的一条来源。
   rpc OpenSource(OpenSourceRequest) returns (OpenSourceResponse);
-  // 打开设置的「助手」页。
-  rpc OpenAssistantSettings(OpenAssistantSettingsRequest) returns (OpenAssistantSettingsResponse);
 }
 
 message PrepareTurnRequest {
@@ -88,5 +86,3 @@ message OpenSourceRequest {
   amai.v1.AssistantMemorySource source = 1;
 }
 message OpenSourceResponse {}
-message OpenAssistantSettingsRequest {}
-message OpenAssistantSettingsResponse {}

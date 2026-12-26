@@ -25,16 +25,12 @@ impl Rig {
         let power = watch::Sender::new(PowerProfile::Performance);
         let gate = watch::Sender::new(CaptureGate::OpenFrom(time.at(0)));
         let inputs = TriggerInputs { counters: counters.clone(), power: power.subscribe(), gate: gate.subscribe() };
-        let driver = Driver::new(config, inputs, false).unwrap();
+        let driver = Driver::new(config, inputs).unwrap();
         Self { time, counters, power, gate, driver }
     }
 
     fn step(&mut self, at: u64) -> Option<CaptureRequest> {
-        match self.driver.step(self.time.set(at)) {
-            Some(Action::Capture(request)) => Some(request),
-            Some(Action::Look) => panic!("no look was provided"),
-            None => None,
-        }
+        self.driver.step(self.time.set(at))
     }
 
     /// 每 `every` 毫秒迭代一次，返回（毫秒数, 请求）。
@@ -317,13 +313,6 @@ fn handler(
 }
 
 fn live(work: impl Fn(CaptureRequest) -> BoxFuture<'static, CaptureFeedback> + Send + Sync + 'static) -> Live {
-    live_with(work, None)
-}
-
-fn live_with(
-    work: impl Fn(CaptureRequest) -> BoxFuture<'static, CaptureFeedback> + Send + Sync + 'static,
-    look: Option<LookHandler>,
-) -> Live {
     let start = Instant::now();
     let counters = Arc::new(BeatCounters::with_time(move || start.elapsed().as_millis() as u64));
     let power = watch::Sender::new(PowerProfile::Performance);
@@ -331,7 +320,7 @@ fn live_with(
     let captures = Captures::default();
     let inputs = TriggerInputs { counters: counters.clone(), power: power.subscribe(), gate: gate.subscribe() };
     let capture = handler(start, &captures, work);
-    let triggers = TriggerLoop::spawn(TriggerConfig::default(), inputs, capture, look).unwrap();
+    let triggers = TriggerLoop::spawn(TriggerConfig::default(), inputs, capture).unwrap();
     Live { start, counters, power, gate, captures, triggers }
 }
 
@@ -500,56 +489,5 @@ async fn the_loop_wakes_only_to_read_the_counters_or_when_something_is_due() {
     assert_eq!(wakeups_in_an_hour(&live).await, 1);
     live.triggers.set_paused(true);
     assert_eq!(wakeups_in_an_hour(&live).await, 1);
-    live.triggers.stop().await;
-}
-
-// MARK: 画面变化
-
-#[tokio::test(start_paused = true)]
-async fn a_changed_screen_is_captured_after_activity_but_not_while_typing() {
-    let start = Instant::now();
-    let looks = Arc::new(Mutex::new(Vec::new()));
-    let seen = looks.clone();
-    // 第二眼看出变化。
-    let look: LookHandler = Arc::new(move || {
-        let mut seen = seen.lock().unwrap();
-        seen.push(start.elapsed().as_millis() as u64);
-        Box::pin(std::future::ready(seen.len() == 2))
-    });
-    let live = live_with(succeed, Some(look));
-    let taken = || std::mem::take(&mut *looks.lock().unwrap());
-
-    live.until(20_100).await;
-    assert!(taken().is_empty(), "nothing to look for before any activity");
-    live.triggers.app_activated(7);
-    live.take();
-    live.until(45_000).await;
-    // 采到切换之后的画面是在 20850；23850 看一眼没有变，29850 变了。之后回到定时兜底。
-    assert_eq!(taken(), [23_850, 29_850]);
-    assert_eq!(live.take(), [(20_850, AppSwitch), (29_850, VisualChange), (39_850, Timer)]);
-
-    // 点击之后开始打字：画面随着打字在变，不看，等停顿。
-    live.counters.add(Input::LeftClick, 45_000);
-    live.counters.add_repeated(Input::Key, 47_000, 54_000, 100);
-    live.until(56_000).await;
-    assert!(taken().is_empty());
-    live.triggers.stop().await;
-}
-
-/// 看一眼迟迟不返回时，既不再看第二眼，也不空转。
-#[tokio::test(start_paused = true)]
-async fn a_look_that_hangs_does_not_spin_the_loop() {
-    let looks = Arc::new(Mutex::new(0));
-    let count = looks.clone();
-    let look: LookHandler = Arc::new(move || {
-        *count.lock().unwrap() += 1;
-        Box::pin(std::future::pending())
-    });
-    let live = live_with(succeed, Some(look));
-    live.until(1000).await;
-    live.triggers.app_activated(7);
-    live.until(60_000).await;
-    assert_eq!(*looks.lock().unwrap(), 1);
-    assert!(live.counters.reads() < 60 * 5 + 20);
     live.triggers.stop().await;
 }

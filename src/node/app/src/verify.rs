@@ -108,26 +108,34 @@ impl Verification {
                 let page = Page::from_label(&page).ok_or_else(|| format!("no such page: {page}"))?;
                 app.state::<Parts>().pages.close(app, page);
             }
+            Action::Press { page, what } => {
+                let window = app.get_webview_window(&page).ok_or_else(|| format!("{page} is not open"))?;
+                press(&window, &what).await?;
+            }
             // 写完回答还要一点时间，退出前的收尾比它长得多。
             Action::Quit => lifecycle::quit(app),
         }
         Ok(Value::Null)
     }
 
-    /// 现在有哪些窗口，页面起来没有。只有大小与文字的长度，没有内容；要看样子时另存成图片。
+    /// 现在有哪些窗口，页面起来没有。只有大小与文字的长度，没有内容；要看样子时另存成图片，并给出没有显示全的文字。
     async fn look(&self, app: &AppHandle, pictures: bool) -> Value {
         let mut windows = Vec::new();
         for page in Page::ALL {
             let Some(window) = app.get_webview_window(page.label()) else { continue };
             let is_visible = with_webview(&window, |webview, reply| reply.send(system::is_visible(webview))).await;
             let mut seen = json!({
-                "page": page.label(), "visible": is_visible.unwrap_or(false), "content": content(&window).await,
+                "page": page.label(), "visible": is_visible.unwrap_or(false), "content": ask(&window, CONTENT).await,
             });
-            if pictures && let Some(picture) = picture(&window).await {
-                let file = format!("{}.png", page.label());
-                match self.put(&file, &picture).await {
-                    Ok(()) => seen["picture"] = file.into(),
-                    Err(error) => tracing::warn!(%error, "a picture could not be saved"),
+            if pictures {
+                ask(&window, SETTLE).await;
+                seen["cut"] = ask(&window, CUT).await;
+                if let Some(picture) = picture(&window).await {
+                    let file = format!("{}.png", page.label());
+                    match self.put(&file, &picture).await {
+                        Ok(()) => seen["picture"] = file.into(),
+                        Err(error) => tracing::warn!(%error, "a picture could not be saved"),
+                    }
                 }
             }
             windows.push(seen);
@@ -166,6 +174,11 @@ enum Action {
     /// 页面的名字；`assistant` 与按一次快捷键相同。
     Open(String),
     Close(String),
+    /// 点一下页面里的一处；`what` 是 CSS 选择器。
+    Press {
+        page: String,
+        what: String,
+    },
     Quit,
 }
 
@@ -203,14 +216,44 @@ async fn first_message(mut body: Body) -> Result<Vec<u8>, BoxError> {
     Ok(received)
 }
 
-/// 问页面自己：加载完没有、多大、用的什么语言、有多少文字、有没有报错的地方。
-async fn content(window: &WebviewWindow) -> Value {
-    const ASK: &str = "JSON.stringify({ ready: document.readyState, size: [innerWidth, innerHeight],
-        language: document.documentElement.lang, text: document.body.innerText.trim().length,
-        alerts: document.querySelectorAll('[role=alert]').length })";
-    let answer = answered(|reply| window.eval_with_callback(ASK, move |json| reply.send(json))).await;
+/// 加载完没有、多大、用的什么语言、有多少文字、有没有报错的地方。
+const CONTENT: &str = "({ ready: document.readyState, size: [innerWidth, innerHeight],
+    language: document.documentElement.lang, text: document.body.innerText.trim().length,
+    alerts: document.querySelectorAll('[role=alert]').length })";
+
+/// 过渡直接走到结尾：看不见的窗口里（锁着屏、被盖住），动画是停着的。没有尽头的那些照旧。
+const SETTLE: &str = "document.getAnimations().forEach((it) => { try { it.finish() } catch {} })";
+
+/// 比放它的地方大的文字：被截断，或者伸到了外面。能滚动着看全的、只给读屏软件的（一个像素大）不算。
+const CUT: &str = "(() => {
+    const boxes = new Set(), texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+    while (texts.nextNode()) {
+        let box = texts.currentNode.parentElement
+        // 行内的元素没有自己的大小。
+        while (box && box.clientWidth === 0) box = box.parentElement
+        if (texts.currentNode.data.trim() && box?.clientWidth > 1 && box.checkVisibility({ visibilityProperty: true })) boxes.add(box)
+    }
+    return [...boxes].filter((box) => {
+        const { overflowX, overflowY } = getComputedStyle(box)
+        const isCut = /hidden|clip/.test(overflowY) && box.scrollHeight > box.clientHeight + 4
+        return isCut || (!/auto|scroll/.test(overflowX) && box.scrollWidth > box.clientWidth + 1)
+    }).map((box) => box.innerText.trim().slice(0, 100))
+})()";
+
+/// 在页面里求一个表达式的值；页面没有回答时为空。
+async fn ask(window: &WebviewWindow, what: &str) -> Value {
+    let what = format!("JSON.stringify({what})");
+    let answer = answered(|reply| window.eval_with_callback(what, move |json| reply.send(json))).await;
+    // 网页视图把结果再写成一遍 JSON。
     let text: Option<String> = answer.and_then(|json| serde_json::from_str(&json).ok());
     text.and_then(|text| serde_json::from_str(&text).ok()).unwrap_or_default()
+}
+
+async fn press(window: &WebviewWindow, what: &str) -> Result<(), String> {
+    let selector = Value::from(what);
+    let click =
+        format!("(() => {{ const it = document.querySelector({selector}); it?.click(); return Boolean(it) }})()");
+    if ask(window, &click).await == true { Ok(()) } else { Err(format!("nothing to press: {what}")) }
 }
 
 /// 页面画出来的样子（PNG）。由网页视图自己给出，不经过屏幕，锁着屏也能用。
@@ -314,7 +357,9 @@ mod tests {
             matches!(action(r#"{"id":2,"open":"settings"}"#).unwrap(), (2, Action::Open(page)) if page == "settings")
         );
         assert!(matches!(action(r#"{"id":3,"quit":null}"#).unwrap(), (3, Action::Quit)));
-        assert!(action(r#"{"id":4,"erase":{}}"#).is_err());
+        let press = action(r##"{"id":4,"press":{"page":"main","what":"#a"}}"##).unwrap();
+        assert!(matches!(press, (4, Action::Press { page, what }) if page == "main" && what == "#a"));
+        assert!(action(r#"{"id":5,"erase":{}}"#).is_err());
     }
 
     #[tokio::test]

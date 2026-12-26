@@ -100,10 +100,10 @@ describe('what is not recorded', () => {
   test('says when the list may be incomplete', async () => {
     const { world } = await renderWithMock(<PerceptionPage />)
     const issue = { kind: IssueKind.CONFIG, actions: [IssueAction.REVEAL_CONFIG] }
-    world.report({ recording: { state: RecordingState.RUNNING }, issues: [{ ...issue, detail: 'spool.maxBytes' }] })
+    world.report({ recording: { state: RecordingState.RUNNING }, issues: [{ ...issue, configProblems: [{ item: 'spool.maxBytes' }] }] })
     await screen.findByText('Bitwarden')
     expect(screen.queryByText(/按默认的名单排除/)).not.toBeInTheDocument()
-    world.report({ issues: [{ ...issue, detail: 'exclusions' }] })
+    world.report({ issues: [{ ...issue, configProblems: [{ item: 'exclusions' }] }] })
     expect(await within(section('不记录的内容')).findByText(/现在按默认的名单排除/)).toBeInTheDocument()
   })
 })

@@ -1,6 +1,9 @@
 /** 这一天的屏幕记录整理到哪里了，或为什么没有整理。只看状态与时刻，不读内容。 */
+import type { HubConnection } from '@/gen/amai/node/v1/node_pb'
 
 export type DayStatus =
+  /** 今天的记录还留在这台设备上：另一台设备上的 Hub 太旧，收不下。 */
+  | { kind: 'hub-outdated'; hub: HubConnection }
   /** 今天暂停着记录。 */
   | { kind: 'paused' }
   /** 有还没整理成活动的屏幕记录。`since` 是最后一条活动结束的时刻；一条都没有时为 undefined。 */
@@ -24,10 +27,14 @@ export interface DayFacts {
   /** 记忆生成已经整理到的时刻。 */
   processedUntil: Date | undefined
   recordingPaused: boolean
+  /** 见 `useOutdatedHub`。 */
+  outdatedHub: HubConnection | undefined
 }
 
 export function dayStatus(facts: DayFacts): DayStatus | undefined {
-  const { day, isToday, lastActivityEnd, latestObservation, generationEnabled, processedUntil, recordingPaused } = facts
+  const { day, isToday, lastActivityEnd, latestObservation, generationEnabled, processedUntil, recordingPaused, outdatedHub } = facts
+  // 等多久都不会来，别的情况都轮不到它们来解释。
+  if (isToday && outdatedHub) return { kind: 'hub-outdated', hub: outdatedHub }
   if (latestObservation && latestObservation.getTime() - (lastActivityEnd ?? day).getTime() > PENDING_SLACK) {
     if (generationEnabled === false) return { kind: 'generation-off' }
     // 已经整理过那一刻、却没有形成活动（例如太短）：不算待整理。

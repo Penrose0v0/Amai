@@ -95,6 +95,16 @@ test('another device joins, its records arrive, and it can be removed', async ({
   await removeLaptop(home)
   // 上传先发现不再被接受，界面随即跟上。
   await expect(remote(onLaptop)).toContainText('重新配对', { timeout: 10_000 })
+
+  // 主窗口说的是真正的原因，不是"会自动恢复"；从那里直接到能重新配对的那一页。
+  await showTab(onLaptop, '通用')
+  const main = await laptop.open('index.html')
+  const notice = main.getByRole('alert')
+  await expect(notice).toContainText('不再接受这台')
+  await Promise.all([main.waitForResponse(/OpenSettings/), button(notice, '打开设备设置…').click()])
+  onLaptop = await laptop.open('settings.html')
+  await expect(onLaptop.getByRole('tab', { selected: true })).toHaveText('设备')
+  await expect(button(remote(onLaptop), '开始…')).toBeVisible()
 })
 
 test('a device finds the other hub at its new address, goes back to its own, and pairs again', async ({ startNode }) => {

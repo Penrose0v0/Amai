@@ -30,10 +30,10 @@ describe('the connection to the hub', () => {
     ['not coming up', node({ phase: HubPhase.FAILED, failure: HubFailure.DATABASE_IN_USE }, process(IssueAction.RELAUNCH)), '主数据库正被其他程序使用', false, ['relaunch']],
     ['data of v0.2', node({ phase: HubPhase.FAILED, failure: HubFailure.LEGACY_DATA }, process(IssueAction.OPEN_DOWNLOADS)), '请先安装 Amai v0.3', false, ['downloads']],
     ['the app did not start', node({ phase: HubPhase.CONNECTED }, { kind: IssueKind.STARTUP, actions: [IssueAction.RELAUNCH], detail: 'keychain' }), '初始化失败：keychain', false, ['relaunch']],
-    ['another device is unreachable', node({ ...remote, phase: HubPhase.UNREACHABLE }, connection), '连不上「Demo Hub」上的 Amai Hub', false, ['retry', 'settings']],
-    ['no longer paired', node({ ...remote, phase: HubPhase.NEEDS_PAIRING }, connection), '需要重新配对', false, ['settings']],
-    ['another hub at the address', node({ ...remote, phase: HubPhase.IDENTITY_CHANGED }, connection), '不是配对时的 Amai Hub', false, ['settings']],
-    ['versions that do not fit', node({ ...remote, phase: HubPhase.INCOMPATIBLE, hubVersion: '9.0' }, connection), 'Hub 的版本（9.0）与这个 App 不兼容。', false, ['settings']],
+    ['another device is unreachable', node({ ...remote, phase: HubPhase.UNREACHABLE }, connection), '连不上「Demo Hub」上的 Amai Hub', false, ['retry', 'devices']],
+    ['no longer paired', node({ ...remote, phase: HubPhase.NEEDS_PAIRING }, connection), '需要重新配对', false, ['devices']],
+    ['another hub at the address', node({ ...remote, phase: HubPhase.IDENTITY_CHANGED }, connection), '不是配对时的 Amai Hub', false, ['devices']],
+    ['versions that do not fit', node({ ...remote, phase: HubPhase.INCOMPATIBLE, hubVersion: '9.0' }, connection), 'Hub 的版本（9.0）与这个 App 不兼容。', false, ['devices']],
   ])('%s', (_, status, reason, waiting, remedies) => {
     // 断开之前读到的设置还在，也不能拿它当结论；没有读到时更不能说成没有选模型。
     for (const found of [availabilityOf(status, ready), availabilityOf(status, undefined, true)]) {
@@ -49,6 +49,10 @@ describe('the connection to the hub', () => {
       { kind: IssueKind.MODEL_NOT_CONFIGURED, actions: [IssueAction.OPEN_MODEL_SETTINGS] },
     )
     expect(availabilityOf(status, ready)).toEqual({ state: 'ready' })
+  })
+
+  test('a hub that is too old for the records of this device still answers', () => {
+    expect(availabilityOf(node({ ...remote, phase: HubPhase.CONNECTED, needsUpdate: true }, connection), ready)).toEqual({ state: 'ready' })
   })
 
   test('nothing is claimed before the settings were read; when they cannot be read, the hub decides', () => {

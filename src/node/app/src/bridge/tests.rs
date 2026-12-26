@@ -1,3 +1,5 @@
+use std::collections::BTreeSet;
+use std::path::Path;
 use std::time::Duration;
 
 use amai_contract::{hub, node as pb};
@@ -303,6 +305,7 @@ fn pages_showing_foreign_content_are_narrowed() {
         "/amai.node.v1.AssistantService/ClosePanel",
         "/amai.v1.AssistantService/DeleteSession",
         "/amai.node.v1.NodeService/OpenExternal",
+        "/amai.node.v1.NodeService/OpenSettings",
     ] {
         assert!(Page::Assistant.may_call(path), "{path}");
     }
@@ -314,6 +317,45 @@ fn pages_showing_foreign_content_are_narrowed() {
     for page in Page::ALL {
         assert_eq!(Page::from_label(page.label()), Some(page));
     }
+}
+
+/// 这两个页面的代码里直接调用的方法都在名单里。漏掉的只有在打包的应用里才会被拒绝，界面自己的测试不经过这一层。
+#[test]
+fn what_the_narrowed_pages_call_is_allowed() {
+    for (page, known) in
+        [(Page::Assistant, "NodeService/RetryHubConnection"), (Page::Pairing, "PairingService/ApprovePairingRequest")]
+    {
+        let calls = calls_in_page(page);
+        assert!(calls.contains(known), "{calls:?}");
+        for call in calls {
+            let mut paths = ["amai.v1", "amai.node.v1"].iter().map(|package| format!("/{package}.{call}"));
+            assert!(paths.any(|path| page.may_call(&path)), "{call}");
+        }
+    }
+}
+
+/// 页面的源码里写成 `NodeService.method.retryHubConnection` 的调用，换成 `NodeService/RetryHubConnection`。
+fn calls_in_page(page: Page) -> BTreeSet<String> {
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../ui/src/windows").join(page.label());
+    let mut calls = BTreeSet::new();
+    for file in std::fs::read_dir(folder).unwrap() {
+        let file = file.unwrap().path();
+        if file.to_str().unwrap().contains(".test.") {
+            continue;
+        }
+        let source = std::fs::read_to_string(file).unwrap();
+        let mut service = "";
+        for (index, part) in source.split(".method.").enumerate() {
+            let method = part.split(|c: char| !c.is_alphanumeric()).next().unwrap();
+            if index > 0 {
+                // 同名的两个服务，界面引入时把 Node 的那个改叫这个名字。
+                let service = service.replace("NodeAssistantService", "AssistantService");
+                calls.insert(format!("{service}/{}{}", method[..1].to_uppercase(), &method[1..]));
+            }
+            service = part.rsplit(|c: char| !c.is_alphanumeric()).next().unwrap();
+        }
+    }
+    calls
 }
 
 // MARK: 经过 Tauri

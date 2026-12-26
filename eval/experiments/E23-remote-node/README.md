@@ -99,3 +99,15 @@ python3 eval/experiments/E23-remote-node/two_machines.py …（同上） --soak-
 手动补做时：用 `two_machines.py --keep` 同样的参数起 Hub，或按 `src/hub/README.md` 用 `amai-hub serve --listen <IP>:47800` 起一个隔离的 Hub，
 `amai-hub pair --roles sensor --json` 的输出交给另一台的 `amai-node-probe pair`，再用 `run --interval-ms 200` 持续上传，期间睡眠、换网络、重启，
 最后看 `run` 以 `"records":0` 结束、`amai-hub doctor --json` 的 `integrity_problems` 为空。
+
+## 跨平台的 Node
+
+2026-12-27，同一个脚本换成 Rust 的 `amai-node-probe`（`cargo build -p amai-node-probe`，在 `src/node`）：
+
+| 运行 | 结果 |
+|---|---|
+| 两台都是 Rust | 38/38 |
+| 同一个目录每启动一次换一个实现（`--probe <Swift 的> --probe <Rust 的>`）：A 从 Swift 开始，B 从 Rust 开始，各换过十来次 | 38/38 |
+
+后一种核对的是换版本与换回去：一个版本写下的身份、连接、发件箱（包括产生数据途中被 kill -9 的）与待执行的删除，另一个版本原样接着用，
+不重新配对，不丢、不重，被删的不会重新出现。
