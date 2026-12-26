@@ -9,6 +9,9 @@
 三条流程同时进行：Agent 装在这台 Mac 上时的对话与批准（conversation）、设备操控与生命周期（control），以及 Agent 在"另一台机器"上
 （remote：这台上的另一个，经 TLS 与配对）。各用一个 App 的副本，换成隔离的标识符 `com.amai.app.verify.e30-…`：自己的偏好、替身主目录、自己的 Hub。按钮由 `VerifyControl` 来按，数据全部是合成的。
 结束时退出 App，停掉 Agent，删掉这次的一切。
+
+第四条流程 model 只在 --flow model 时跑：换成真实的 Claude Code（当前用户的登录，Haiku），问 7 个问题，会用掉少量额度。
+执行层取自 AMAI_E2E_CLAUDE（缺省 ~/.amai-agent/runtime）。回答由模型给出，偶尔不同；看的是它有没有用上屏幕、选区、两套记忆与设备。
 """
 import argparse, json, os, re, shutil, signal, socket, subprocess, sys, tempfile, threading, time, urllib.request
 from pathlib import Path
@@ -28,7 +31,7 @@ def free_port():
 
 
 class Agent:
-    """一个 Agent 的数据目录，执行层是模拟的。"""
+    """一个 Agent 的数据目录。没有给出模拟的执行层时用真实的 Claude Code。"""
 
     def __init__(self, home, program, mock, runtime, remote=False):
         self.home, self.program, self.port, self.process = home, program, free_port(), None
@@ -37,9 +40,9 @@ class Agent:
         # 复制而不是链接：launchd 运行的程序读「桌面」「文稿」里的文件时，macOS 要先问用户，问的时候它就停在那里。
         sh("cp", "-Rc", runtime, home / "runtime")
         listen = f'listen = "127.0.0.1:{self.port}"\n' + (f'remote = "127.0.0.1:{self.remote}"\n' if remote else "")
-        (home / "config.toml").write_text(
-            f'default_backend = "one"\nwarm_ttl = "5s"\n[server]\n{listen}'
-            + "".join(f'[backends.{n}]\nargv = ["{mock}", "{n}"]\nenv = {{ MOCK_ACP_DIR = "{home}/mock" }}\n' for n in ("one", "two")))
+        backends = "".join(f'[backends.{n}]\nargv = ["{mock}", "{n}"]\nenv = {{ MOCK_ACP_DIR = "{home}/mock" }}\n' for n in ("one", "two")) \
+            if mock else '[backends.claude]\nmodel = "haiku"\n[memory]\nauto_extract = false\n'
+        (home / "config.toml").write_text(f'default_backend = "{"one" if mock else "claude"}"\nwarm_ttl = "5s"\n[server]\n{listen}{backends}')
 
     def start(self):
         self.process = subprocess.Popen([self.program, "--home", self.home, "serve"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -145,21 +148,24 @@ class Run:
         "conversation": ["start", "install", "chat", "screen", "stopping", "approvals", "memories", "views"],
         "control": ["start", "install", "device", "restarts", "disabling", "removing"],
         "remote": ["start", "pairing", "remote", "revoked"],
+        "model": ["start", "install", "model"],
     }
 
     SECRET = "sk-proj-" + "a1B2c3D4" * 5
     SCOPES = {f"memory:{topic}": 1 for topic in ("general", "work", "goals", "social", "health", "finance")} | {"activity": 1, "observation": 1}
 
     def __init__(self, args, flow):
-        source = Path(os.environ["AMAI_AGENT_SOURCE"])
-        runtime = Path(os.environ.get("AMAI_E2E_RUNTIME", source / ".amai-agent/e2e/runtime"))
+        source, real = Path(os.environ["AMAI_AGENT_SOURCE"]), flow == "model"
+        runtime = Path(os.environ.get("AMAI_E2E_CLAUDE", Path.home() / ".amai-agent/runtime") if real
+                       else os.environ.get("AMAI_E2E_RUNTIME", source / ".amai-agent/e2e/runtime"))
         assert runtime.exists(), "run `make e2e` in amai-agent first"
         self.args, self.flow, self.checks, self.timings, self.started = args, flow, [], {}, time.time()
         self.shots = Path(args.shots).resolve() / flow if args.shots else None
         # 写成 /tmp：App 交给 Agent 的路径是这种写法，服务的名称由它决定。
         self.root = Path(tempfile.mkdtemp(prefix="amai-e30.", dir="/tmp"))
-        mock = self.root / "mock-acp"
-        sh("go", "build", "-o", mock, "./cmd/mock-acp", cwd=source)
+        mock = None if real else self.root / "mock-acp"
+        if mock:
+            sh("go", "build", "-o", mock, "./cmd/mock-acp", cwd=source)
         self.app = App(args.app, self.root, f"com.amai.app.verify.e30-{flow}")
         self.here = Agent(self.app.home / ".amai-agent", self.app.tool("amai-agent"), mock, runtime)
         self.there = Agent(self.root / "there", self.app.tool("amai-agent"), mock, runtime, remote=True)
@@ -457,6 +463,70 @@ class Run:
         got = self.answer("回来了")
         self.check("重新上线：自动恢复，接着用", got["text"] == "echo: 回来了", got)
 
+    def told(self, text):
+        """往这个实例的 Hub 里写一条合成的个人记忆，等于在主窗口里新建一条。"""
+        store = self.app.home / "Library/Application Support/Amai/store"
+        sh("curl", "-sSf", "--unix-socket", store / "host.sock", "http://hub/amai.v1.MemoryService/CreateMemory",
+           "-H", "Content-Type: application/json", "-H", "Amai-Protocol-Version: 1", "-H", "Authorization: Bearer " + (store / "local-token").read_text().strip(),
+           "-d", json.dumps({"category": "general", "section": "Notes", "text": text, "sourceDays": ["2026-12-20"], "privacyLevel": "PRIVACY_LEVEL_L1"}))
+
+    def asks(self, name, question, wanted, choice="once"):
+        """问真实的模型：要批准的都按 choice 回答；记下每一问的耗时、用过的工具与回答。"""
+        began, first, cards = time.time(), None, []
+        before = len(self.app.status()["chat"]["messages"])
+        self.app.do("ask", text=question)
+        while time.time() - began < 120:
+            chat = self.app.status().get("chat") or {"messages": [], "approvals": []}
+            if len(chat["messages"]) >= before + 2:
+                if first is None and chat["messages"][-1]["text"]:
+                    first = round(time.time() - began, 1)
+                if chat["approvals"]:
+                    cards.append(chat["approvals"][0])
+                    self.shoot(f"model-{name}-approval")
+                    self.app.do("answer", choice=choice)
+                    self.app.wait(lambda s: chat["approvals"][0] not in s["chat"]["approvals"], "the decision")
+                elif not chat["busy"]:
+                    break
+            time.sleep(0.1)
+        got = chat["messages"][-1]
+        self.timings[f"model_{name}"] = {"first_text_s": first, "done_s": round(time.time() - began, 1), "tools": got["tools"]}
+        self.say(f"  {question}\n    → {got['text']!r} {got['note']}\n    {self.timings[f'model_{name}']} {cards}")
+        self.check(f"{name}：{question}", all(re.search(w, got["text"]) for w in wanted), got)
+        self.shoot(f"model-{name}")
+        return got, cards
+
+    def model(self):
+        for text in ("The user cycles to the office when the weather is dry", "The user prefers window seats on trains", "The user's sister lives in Lyon",
+                     "The user drinks green tea in the morning", "The user plays the cello in an amateur orchestra", "The user is learning Portuguese",
+                     "The user buys vegetables at the Saturday market", "The user's bicycle has a blue frame", "用户的牙医是佐藤医生，诊所在中野",
+                     "用户下一次看牙约在 2027 年 1 月 14 日 10:30", "用户每周三晚上去游泳", "用户订了 2 月去札幌的机票"):
+            self.told(text)
+        self.app.do("access", scopes=self.SCOPES)
+        self.app.wait(lambda s: s["access"]["link"].startswith("connected"), "the agent to reach the hub")
+        self.app.show("Mail", "com.apple.mail", "Re: Quarterly review", text=(
+            f"The quarterly review has moved to Thursday at 15:00 in room Juniper.\nOPENAI_API_KEY={self.SECRET}\nPlease bring the blue folder."))
+        self.app.do("panel", on=0)
+        self.app.do("hot-key")
+        self.asks("屏幕", "这封邮件说会议改到什么时候，在哪个房间？", ["15|3 ?点|三点", "Juniper"])
+        self.app.show("Safari", "com.apple.Safari", "Harbour notes", selection="The ferry leaves at dawn, so pack your bags tonight.", text="Harbour notes")
+        self.asks("选区", "翻译成中文", ["船|轮渡|渡轮", "今晚"])
+        self.fresh()
+        got, _ = self.asks("个人记忆", "我下次看牙是什么时候？", ["14", "10[:：点]30|10 ?点半"])
+        self.check("个人记忆：没有提醒，自己去查了 Amai", any("search" in tool for tool in got["tools"]) and got["sources"], got)
+        self.asks("自己的记忆", "记住：Juniper 的发布会定在 2027 年 1 月 14 日上午 10 点。", [""])
+        self.check("自己的记忆：写进了 Agent 的长期记忆", "Juniper" in self.here.cli("memory", "list"))
+        self.fresh()
+        self.asks("两套记忆", "Juniper 发布会那天，我有没有别的安排会撞上？", ["牙", "10"])
+        self.app.do("device-control", on=1)
+        self.app.do("device-grant", capability="command", mode="ask", device=self.mac)
+        self.app.wait(lambda s: self.mac in s["device_control"]["attached"], "this Mac to be attached")
+        version = sh("sw_vers", "-productVersion")
+        _, cards = self.asks("命令", "在这台 Mac 上运行 sw_vers -productVersion，告诉我结果。", [re.escape(version)])
+        self.check("命令：先在面板里问过", len(cards) == 1 and "sw_vers" in cards[0]["detail"], cards)
+        self.app.do("attach-screen", on=1)
+        self.asks("截图", "截图右下角画着什么图形，什么颜色？", ["圆", "橙"])
+        self.app.do("attach-screen", on=0)
+
     def revoked(self):
         self.there.cli("clients", "rm", self.there.api("/v1/clients")[0]["id"])
         s = self.app.wait(lambda s: s["agent"]["status"].startswith("needsPairing"), "the revocation", 60)
@@ -489,7 +559,10 @@ class Run:
             lambda: sh("security", "delete-generic-password", "-s", "Amai Host Client", "-a", socket_path, check=False),
             # 没有正常退出的：只按这次运行自己的目录找。
             lambda: sh("pkill", "-f", f"{self.root}/", check=False), lambda: time.sleep(1),
-            lambda: sh("defaults", "delete", self.app.bundle, check=False), lambda: shutil.rmtree(self.root),
+            lambda: sh("defaults", "delete", self.app.bundle, check=False),
+            # 真实的 Claude Code 为这次的目录存下的会话。
+            lambda: [shutil.rmtree(d) for d in (Path.home() / ".claude/projects").glob(re.sub("[^A-Za-z0-9]", "-", str(self.root.resolve())) + "-*")],
+            lambda: shutil.rmtree(self.root),
         ):
             try:
                 step()
@@ -507,7 +580,7 @@ if __name__ == "__main__":
     parser.add_argument("--flow", choices=Run.STEPS)
     arguments = parser.parse_args()
     started = time.time()
-    runs = [Run(arguments, flow) for flow in Run.STEPS if arguments.flow in (None, flow)]
+    runs = [Run(arguments, flow) for flow in Run.STEPS if flow == (arguments.flow or flow) and (arguments.flow or flow != "model")]
     threads = [threading.Thread(target=run.run) for run in runs]
     for thread in threads:
         thread.start()
