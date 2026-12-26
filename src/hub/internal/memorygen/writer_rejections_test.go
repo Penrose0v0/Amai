@@ -219,8 +219,8 @@ func TestWriterRejections_everySwiftTemplateAppearsInTheGoSource(t *testing.T) {
 		t.Errorf("codes not found as Go literals: %v", missingCodes)
 	}
 	t.Logf("rejections: %d templates, %d codes, %d fragments, %d missing", len(rejections), len(codes), fragments, missing)
-	if len(rejections) != 89 || len(codes) != 52 {
-		t.Errorf("spec changed: %d templates, %d codes (expected 89, 52)", len(rejections), len(codes))
+	if len(rejections) != 90 || len(codes) != 53 {
+		t.Errorf("spec changed: %d templates, %d codes (expected 90, 53)", len(rejections), len(codes))
 	}
 
 	// literals.jsonl 里来自 MemoryWriter*.swift 的条目。

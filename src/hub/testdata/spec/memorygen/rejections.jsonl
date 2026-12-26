@@ -8,7 +8,8 @@
 {"code": "too_short", "file": "MemoryWriter+Activities.swift", "line": 95, "template": "活动至少要一分钟。这么短的事并入相邻的活动，或者不记。"}
 {"code": "outside_run_range", "file": "MemoryWriter+Activities.swift", "line": 100, "template": "活动的时间范围超出了这次运行可以写入的范围（{}，并且要与本次运行的时间段有交集）。只记录这段时间里的活动；还在继续的活动先记到本次运行结束为止。"}
 {"code": "outside_run_range", "file": "MemoryWriter+Activities.swift", "line": 106, "template": "活动 [a:{}] 原来的时间范围不在这次运行可以修改的范围内（{}）。不要修改它；这段时间里的事另记一条。"}
-{"code": "overlaps_existing", "file": "MemoryWriter+Activities.swift", "line": 131, "template": "这段时间已经有活动记录：{}。同一件事就更新那一条（在 id 里给出它的标识）；确实是另一件事，就把时间范围改成不与它大段重叠。"}
+{"code": "overlaps_existing", "file": "MemoryWriter+Activities.swift", "line": 131, "template": "这段时间已经有活动记录：{}。是同一件事，就更新那一条（在 id 里给出它的标识）；是同时进行的另一件事，就在 alongside 里列出它们的标识，再写一次，时间照实写。"}
+{"code": "duplicate_activity", "file": "MemoryWriter+Activities.swift", "line": 131, "template": "已有的 {} 看起来就是这件事（标题或证据相同）。更新那一条（在 id 里给出它的标识），不要另写一条。确实是同时进行的另一件事时，用能区分两者的标题，并引用这件事自己的内容块（b:…）。"}
 {"code": "classification_empty", "file": "MemoryWriter+Classification.swift", "line": 20, "template": "items 不能为空。"}
 {"code": "too_many_items", "file": "MemoryWriter+Classification.swift", "line": 23, "template": "一次最多给 {} 项定级；其余的分几次调用。"}
 {"code": "invalid_evidence_ref", "file": "MemoryWriter+Classification.swift", "line": 29, "template": "items 的第 {} 项的 ref 不是合法的标识。写成 b:数字（内容块）或 o:标识（一条感知数据的应用与窗口标题）。"}

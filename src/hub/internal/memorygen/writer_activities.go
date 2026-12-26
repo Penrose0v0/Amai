@@ -76,11 +76,7 @@ func (w *Writer) UpsertActivity(ctx context.Context, draft ActivityDraft, princi
 		if err := w.checkNotCopied(summary, "summary", cited.sourceTexts); err != nil {
 			return nil, err
 		}
-		excluding := ""
-		if existing != nil {
-			excluding = existing.ID
-		}
-		if err := w.checkActivityOverlap(ctx, start, end, excluding, principal); err != nil {
+		if err := w.checkActivityDuplicate(ctx, start, end, title, existing, cited, draft.Alongside, principal); err != nil {
 			return nil, err
 		}
 
@@ -135,6 +131,10 @@ func (w *Writer) UpsertActivity(ctx context.Context, draft ActivityDraft, princi
 			note := levelNote(level, visible, storedLevel)
 			switch outcome.Kind {
 			case store.ActivityCreated:
+				if w.newActivities == nil {
+					w.newActivities = map[string]bool{}
+				}
+				w.newActivities[id] = true
 				return committed{
 					target:  toolloop.WriteTarget{Kind: "activity", ID: id, Operation: "create"},
 					message: "已新建活动 [a:" + id + "]。" + note + hint,
@@ -195,45 +195,113 @@ func (w *Writer) checkActivityRange(start, end time.Time, existing *store.Activi
 	return nil
 }
 
-// checkActivityOverlap：不得与已有活动大段重叠——那种情况应当更新已有的那条。
-// 对应 checkActivityOverlap（MemoryWriter+Activities.swift:114-135）。excluding 为空表示不排除任何一条。
-func (w *Writer) checkActivityOverlap(ctx context.Context, start, end time.Time, excluding string, principal domain.Principal) error {
+// checkActivityDuplicate 防止同一件事被记两次；**不限制活动在时间上重叠**：用户可以同时做几件事（边看视频边写代码，
+// 或者两台设备各做各的），这样的活动各自成条、时间照实重叠。
+//
+// 时间重叠只用来找出需要对照的已有活动（重叠达到较短一方的 ActivityOverlapFraction），是不是同一件事由语义与证据决定：
+//   - 标题相同，或给出的证据那一条全都已经引用过，或标题几乎相同、证据也有重合：同一件事，应当更新那一条
+//     （duplicate_activity）。只是标题相近不算：两个项目各写一份进度，标题可以只差项目名；
+//   - 对方是**之前的运行**或用户写的：这次运行的模型未必知道它（重跑同一段、晚到的数据补上来之后重新生成），
+//     要模型看过标题之后在 alongside 里确认是另一件事（overlaps_existing）。这次运行自己写的不必确认。
+//
+// 更新已有的活动时只看范围改动带来的新的重叠：把一条拉长到盖住另一条，与新建一条重复的是同一类错误。
+func (w *Writer) checkActivityDuplicate(
+	ctx context.Context, start, end time.Time, title string, existing *store.ActivityRecord, cited *resolvedEvidence,
+	alongside []string, principal domain.Principal,
+) error {
 	query := store.NewActivityQuery()
 	query.From, query.To = &start, &end
-	query.Limit = 50
+	query.Limit = 200
 	neighbours, err := w.database.SearchActivities(ctx, principal, query)
 	if err != nil {
 		return err
 	}
-	startAt, endAt := unixSeconds(start), unixSeconds(end)
-	var clashes []*store.ActivityRecord
+	confirmed := map[string]bool{}
+	for _, raw := range alongside {
+		if id, ok := toolActivityID(raw, true); ok {
+			confirmed[id] = true
+		}
+	}
+	var unconfirmed []*store.ActivityRecord
 	for i := range neighbours {
 		other := &neighbours[i]
 		// 兜底时间线的占位活动不算：正式的活动会取代它们（运行完成后由 Task 清掉）。
-		if (excluding != "" && other.ID == excluding) || IsPlaceholderActivity(other) {
+		if (existing != nil && other.ID == existing.ID) || IsPlaceholderActivity(other) {
 			continue
 		}
-		otherStart, otherEnd := unixSeconds(other.Start), unixSeconds(other.End)
-		overlap := math.Min(endAt, otherEnd) - math.Max(startAt, otherStart)
-		shorter := math.Max(1, math.Min(endAt-startAt, otherEnd-otherStart))
-		if overlap > 0 && overlap/shorter >= w.policy.ActivityOverlapFraction {
-			clashes = append(clashes, other)
+		if overlapOfShorter(start, end, other) < w.policy.ActivityOverlapFraction {
+			continue
+		}
+		if existing != nil && overlapOfShorter(existing.Start, existing.End, other) >= w.policy.ActivityOverlapFraction {
+			continue
+		}
+		same := NormalizeText(title) == NormalizeText(other.Title)
+		if !same && !cited.isEmpty() {
+			known, err := w.alreadyCited(ctx, cited, other.ID, principal)
+			if err != nil {
+				return err
+			}
+			same = existing == nil && known == len(cited.links) ||
+				known > 0 && NearlySameText(title, other.Title, w.policy.DuplicateCoverage)
+		}
+		if same {
+			return reject(
+				"duplicate_activity",
+				"已有的 "+w.activityLabel(other)+" 看起来就是这件事（标题或证据相同）。更新那一条（在 id 里给出它的标识），不要另写一条。"+
+					"确实是同时进行的另一件事时，用能区分两者的标题，并引用这件事自己的内容块（b:…）。",
+			)
+		}
+		if !confirmed[other.ID] && (existing != nil || !w.newActivities[other.ID]) {
+			unconfirmed = append(unconfirmed, other)
 		}
 	}
-	if len(clashes) == 0 {
+	if len(unconfirmed) == 0 {
 		return nil
 	}
-	if len(clashes) > 3 {
-		clashes = clashes[:3]
+	if len(unconfirmed) > 5 {
+		unconfirmed = unconfirmed[:5]
 	}
-	listed := make([]string, len(clashes))
-	for i, clash := range clashes {
-		listed[i] = "[a:" + clash.ID + "]（" + FormatToolTime(clash.Start, w.location) + " – " + FormatToolTime(clash.End, w.location) + "）"
+	listed := make([]string, len(unconfirmed))
+	for i, other := range unconfirmed {
+		listed[i] = w.activityLabel(other)
 	}
 	return reject(
 		"overlaps_existing",
-		"这段时间已经有活动记录："+strings.Join(listed, "、")+"。同一件事就更新那一条（在 id 里给出它的标识）；确实是另一件事，就把时间范围改成不与它大段重叠。",
+		"这段时间已经有活动记录："+strings.Join(listed, "、")+"。是同一件事，就更新那一条（在 id 里给出它的标识）；是同时进行的另一件事，就在 alongside 里列出它们的标识，再写一次，时间照实写。",
 	)
+}
+
+// overlapOfShorter 是 [start, end] 与一条活动的重叠时长占较短一方的比例。
+func overlapOfShorter(start, end time.Time, other *store.ActivityRecord) float64 {
+	startAt, endAt := unixSeconds(start), unixSeconds(end)
+	otherStart, otherEnd := unixSeconds(other.Start), unixSeconds(other.End)
+	overlap := math.Min(endAt, otherEnd) - math.Max(startAt, otherStart)
+	return math.Max(0, overlap) / math.Max(1, math.Min(endAt-startAt, otherEnd-otherStart))
+}
+
+// alreadyCited 是这次给出的证据里，那条活动已经引用过的个数。
+func (w *Writer) alreadyCited(ctx context.Context, cited *resolvedEvidence, activity string, principal domain.Principal) (int, error) {
+	list, err := w.database.Evidence(ctx, principal, store.ActivityRef(activity))
+	if err != nil || list == nil {
+		return 0, err
+	}
+	known := map[store.EvidenceTarget]bool{}
+	for _, link := range list.Links {
+		known[link.Target] = true
+	}
+	count := 0
+	for _, target := range cited.targets() {
+		if known[target] {
+			count++
+		}
+	}
+	return count, nil
+}
+
+// activityLabel 是拒绝说明里指代一条已有活动的写法。标题是带着访问主体读出来的。
+func (w *Writer) activityLabel(activity *store.ActivityRecord) string {
+	return "[a:" + activity.ID + "]「" + activity.Title + "」（" +
+		FormatToolTime(activity.Start, w.location) + " – " + FormatToolTime(activity.End, w.location) + "）"
 }
 
 // activityDay 是活动所属的日期：开始时刻在本地时区的那一天。由代码决定，不由模型给出。

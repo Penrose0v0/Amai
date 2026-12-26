@@ -52,7 +52,8 @@ func newUpsertActivityTool(environment ToolEnvironment) (toolloop.Tool, error) {
 		"upsert_activity",
 		"新建或更新一条活动记录。写之前先用 search_activities 看这段时间是否已有记录：同一件事在延续，就在 id 里给出它的标识来更新（标识不变）；"+
 			"不给 id 表示新建。更新时要给出完整的新内容（时间范围、标题、摘要），不是只给变化的部分。"+
-			"新建必须有证据。时间范围要落在本次运行的时间段附近，不能与已有的另一条活动大段重叠。"+
+			"新建必须有证据。时间范围要落在本次运行的时间段附近。同时进行的不同的事各写一条，时间照实写，可以重叠；"+
+			"与之前的运行或用户写下的活动重叠时，确认不是同一件事，并在 alongside 里列出它们。"+
 			"用户修改过的活动只接受时间范围的延长与新的证据。被拒绝时会说明原因与怎么改。",
 		`{"type":"object","required":["start","end","title","privacy_level"],"properties":{
   "id":{"type":"string","minLength":1,"maxLength":64,"description":"要更新的活动的标识（[a:…] 中的部分）。新建时不要给。"},
@@ -61,6 +62,7 @@ func newUpsertActivityTool(environment ToolEnvironment) (toolloop.Tool, error) {
   "title":{"type":"string","minLength":1,"maxLength":400,"description":"一句话说明在做什么，具体到项目、文档、对象。最多 `+strconv.Itoa(environment.Policy.MaxActivityTitleLength)+` 个字符。"},
   "summary":{"type":"string","maxLength":4000,"description":"做了什么、涉及什么、得到什么结果；保留名称、数字、期限。最多 `+strconv.Itoa(environment.Policy.MaxActivitySummaryLength)+` 个字符。不要照抄屏幕文字。"},
   "status":{"type":"string","enum":["open","closed"],"description":"open：到本次运行结束时还在继续，下一次运行可以延续它。closed：已经结束（新建时的默认值）。"},
+  "alongside":{"type":"array","maxItems":10,"items":{"type":"string","minLength":3,"maxLength":70},"description":"与这条活动同时进行、但确实是另一件事的已有活动的标识（a:…）。"},
   `+privacyLevelProperty+`,
   `+evidenceProperty("内容块 b:…、感知数据 o:…")+`
 }}`,
@@ -71,6 +73,7 @@ func newUpsertActivityTool(environment ToolEnvironment) (toolloop.Tool, error) {
 				Title: stringArgument(arguments, "title"), Summary: stringArgument(arguments, "summary"),
 				PrivacyLevel: levelArgument(arguments, "privacy_level"),
 				Evidence:     stringsArgument(arguments, "evidence"),
+				Alongside:    stringsArgument(arguments, "alongside"),
 			}
 			// 认不出的时间留给 Writer 拒绝：每一次被拒绝的写入都要进审计。
 			if text, ok := arguments.String("start"); ok {

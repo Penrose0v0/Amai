@@ -26,7 +26,7 @@ var wtWriteToolBuilders = []func(ToolEnvironment) (toolloop.Tool, error){
 // 这个测试只防止之后无意中改动。设置 WT_DUMP_TOOLS=<路径> 时把定义写成 JSON，供再次核对。
 func TestWriteToolDefinitionsArePinned(t *testing.T) {
 	want := map[string]string{
-		"upsert_activity":      "fcd186bc3cd2ed97d2b7330345bbbb9b4c859ff381688eebd873f4340da63761",
+		"upsert_activity":      "d2d3b9300d4f4a88fea5bf40f65e482c24a069c85663178a2327a77aea86baf3",
 		"create_memory":        "3f1064766bc76582a1500820dade96d15e94497abfd1dc2699c15b662ce95772",
 		"update_memory":        "590cc727020c309fac29f1cb0036d4a2d8b68ba5779da21abbab52876e4424a7",
 		"merge_memories":       "90ac52ef7ce97b98b929611928596244a6ccd5e66f5c079f294e263da60e7b76",

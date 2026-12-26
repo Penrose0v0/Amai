@@ -312,7 +312,7 @@ func TestTask_rerunningTheSameRangeCreatesNoDuplicates(t *testing.T) {
 	audit := tkAudit(t, database, second.RunID)
 	overlaps, classified := 0, false
 	for _, write := range audit {
-		if wtDeref(write.RejectReason) == "overlaps_existing" {
+		if wtDeref(write.RejectReason) == "duplicate_activity" {
 			overlaps++
 		}
 		classified = classified || wtSameWrite(write, wtWrite("classification", "", "classify", true, ""))

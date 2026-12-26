@@ -331,30 +331,86 @@ func TestActivityWrite_updatingAnUnknownActivityIsRejectedInsteadOfCreatingIt(t 
 
 // MARK: 重叠
 
-// Swift: ActivityWriteTests.swift:aNewActivityMustNotOverlapAnExistingOne
-func TestActivityWrite_aNewActivityMustNotOverlapAnExistingOne(t *testing.T) {
+// 同一件事不记两次：时间重叠、并且标题几乎相同或没有给出新的证据，就要更新已有的那条。
+func TestActivityWrite_theSameThingIsNotRecordedTwice(t *testing.T) {
 	database, _ := wtActivitySeed(t)
+	wtObserve(t, database, 12, "obs-more", []wtLine{{"回滚演练的检查清单", wtL1}})
 	session := wtNewSession(t, database)
-	first := session.call("upsert_activity", wtActivityArguments(wtSpan(5, 30)))
-	id := wtActivityID(t, first)
+	id := wtActivityID(t, session.call("upsert_activity", wtActivityArguments(wtSpan(5, 30), map[string]any{"evidence": []string{"o:obs-plan"}})))
 	before := wtCount(t, database)
 
-	// 同一段时间再写一条：应当更新已有的那条。
-	duplicate := session.call("upsert_activity", wtActivityArguments(wtSpan(5, 30), map[string]any{"title": "编辑重构方案"}))
-	session.expectRejected(duplicate, "overlaps_existing",
-		"这段时间已经有活动记录：[a:"+id+"]（2026-10-19 03:05:00 – 2026-10-19 03:30:00）。同一件事就更新那一条（在 id 里给出它的标识）；确实是另一件事，就把时间范围改成不与它大段重叠。")
-	// 大部分重叠也不行。
-	session.expectRejected(session.call("upsert_activity", wtActivityArguments(wtSpan(10, 40), map[string]any{"title": "编辑重构方案"})), "overlaps_existing")
+	// 换了标题，证据还是同一条：同一件事。
+	session.expectRejected(session.call("upsert_activity", wtActivityArguments(wtSpan(5, 30), map[string]any{"title": "编辑文档"})), "duplicate_activity",
+		"已有的 [a:"+id+"]「修改重构方案的数据迁移一节」（2026-10-19 03:05:00 – 2026-10-19 03:30:00） 看起来就是这件事（标题或证据相同）。更新那一条（在 id 里给出它的标识），不要另写一条。"+
+			"确实是同时进行的另一件事时，用能区分两者的标题，并引用这件事自己的内容块（b:…）。")
+	// 换了证据，标题几乎一样：同一件事。已经在 alongside 里确认过也不行。
+	session.expectRejected(session.call("upsert_activity", wtActivityArguments(wtSpan(10, 40), map[string]any{
+		"title": "修改重构方案的数据迁移一节。", "evidence": []string{"o:obs-more"}, "alongside": []string{"a:" + id},
+	})), "duplicate_activity")
 	if wtCount(t, database) != before {
 		t.Errorf("a rejected write changed the database")
 	}
+	// 只是标题相近、证据完全不同：两个对象各写各的，不算同一件事。
+	session.expectAccepted(session.call("upsert_activity", wtActivityArguments(wtSpan(10, 40), map[string]any{
+		"title": "修改部署方案的数据迁移一节", "evidence": []string{"o:obs-more"},
+	})))
+	// 时间错开：标题相同也是之后的另一次。
+	session.expectAccepted(session.call("upsert_activity", wtActivityArguments(wtSpan(30, 50))))
+}
 
-	// 首尾相接、少量重叠：是另一件事。
-	session.expectAccepted(session.call("upsert_activity", wtActivityArguments(wtSpan(30, 50), map[string]any{"title": "回复评审意见"})))
+// 同时进行的不同的事各写一条，时间照实重叠：同一台设备上边看视频边写代码，或者两台设备各做各的，都不受限制。
+func TestActivityWrite_differentThingsMayOverlapInTime(t *testing.T) {
+	database, _ := wtActivitySeed(t)
+	wtObserve(t, database, 12, "obs-talk", []wtLine{{"字幕：分块缩到 160 毫秒", wtL1}}, wtApp("Safari", "com.apple.Safari"))
+	first := wtNewSession(t, database)
+	coding := wtActivityID(t, first.call("upsert_activity", wtActivityArguments(wtSpan(5, 30))))
+	// 同一次运行里写的，模型自己知道：不需要确认，时间完全相同也可以。
+	talk := map[string]any{"title": "听语音识别讲座", "evidence": []string{"o:obs-talk"}}
+	second := first.call("upsert_activity", wtActivityArguments(wtSpan(5, 30), talk))
+	first.expectAccepted(second)
+	id := wtActivityID(t, second)
+	if got := wtActivity(t, database, id); !got.Start.Equal(wtAt(5)) || !got.End.Equal(wtAt(30)) {
+		t.Errorf("range = %v – %v", got.Start, got.End)
+	}
+
+	// 之前的运行写的（晚到的数据补上来、重跑同一段）：先对照，确认是另一件事之后照写。
+	wtObserve(t, database, 14, "obs-trip", []wtLine{{"预订已确认 恩纳村", wtL1}}, wtApp("Safari", "com.apple.Safari"))
+	later := wtNewSession(t, database)
+	trip := map[string]any{"title": "订冲绳的酒店", "evidence": []string{"o:obs-trip"}}
+	rejected := later.call("upsert_activity", wtActivityArguments(wtSpan(6, 28), trip))
+	later.expectRejected(rejected, "overlaps_existing")
+	for _, want := range []string{
+		"[a:" + coding + "]「修改重构方案的数据迁移一节」（2026-10-19 03:05:00 – 2026-10-19 03:30:00）", "[a:" + id + "]「听语音识别讲座」",
+		"。是同一件事，就更新那一条（在 id 里给出它的标识）；是同时进行的另一件事，就在 alongside 里列出它们的标识，再写一次，时间照实写。",
+	} {
+		if !wtContains(rejected.Text, want) {
+			t.Errorf("rejection = %s, want %s", rejected.Text, want)
+		}
+	}
+	// 只确认了一条不够；写法带不带 a: 都可以。
+	trip["alongside"] = []string{"a:" + coding}
+	later.expectRejected(later.call("upsert_activity", wtActivityArguments(wtSpan(6, 28), trip)), "overlaps_existing")
+	trip["alongside"] = []string{"a:" + coding, id}
+	accepted := later.call("upsert_activity", wtActivityArguments(wtSpan(6, 28), trip))
+	later.expectAccepted(accepted)
+	// 已经并存的两条：之后更新其中一条不必再确认。
+	later.expectAccepted(later.call("upsert_activity", wtActivityArguments(wtSpan(6, 31), map[string]any{
+		"id": wtActivityID(t, accepted), "title": "订冲绳的酒店与租车", "evidence": []string{"o:obs-trip"},
+	})))
+}
+
+// 把一条活动拉长到盖住另一条：与新建重复的一条是同一类错误，要确认。首尾相接、少量重叠不受影响。
+func TestActivityWrite_stretchingOverAnotherActivityNeedsConfirmation(t *testing.T) {
+	database, _ := wtActivitySeed(t)
+	session := wtNewSession(t, database)
+	id := wtActivityID(t, session.call("upsert_activity", wtActivityArguments(wtSpan(5, 30))))
+	next := session.call("upsert_activity", wtActivityArguments(wtSpan(30, 50), map[string]any{"title": "回复评审意见"}))
+	session.expectAccepted(next)
 	session.expectAccepted(session.call("upsert_activity", wtActivityArguments(wtSpan(48, 80), map[string]any{"title": "运行全量测试"})))
-	// 把一条活动延长到盖住另一条：同样被拒绝。
-	stretched := session.call("upsert_activity", wtActivityArguments(wtSpan(5, 50), map[string]any{"id": id}))
-	session.expectRejected(stretched, "overlaps_existing")
+	stretched := wtActivityArguments(wtSpan(5, 50), map[string]any{"id": id})
+	session.expectRejected(session.call("upsert_activity", stretched), "overlaps_existing")
+	stretched["alongside"] = []string{"a:" + wtActivityID(t, next)}
+	session.expectAccepted(session.call("upsert_activity", stretched))
 }
 
 // 兜底时间线的占位活动不算重叠，也不能当作证据引用（MemoryWriter+Activities.swift:121-122、MemoryWriter.swift:571-576）。

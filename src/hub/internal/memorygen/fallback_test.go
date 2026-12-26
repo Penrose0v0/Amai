@@ -288,3 +288,66 @@ func TestFallbackTimeline_aUserEditedPlaceholderBelongsToTheUser(t *testing.T) {
 		t.Fatalf("the user's title changed")
 	}
 }
+
+// 几台设备：活动段各写各的，可以重叠；只要有一台在用就不是"离开或空闲"，两台都空闲的时间只写一次。
+func TestFallbackTimeline_severalDevices(t *testing.T) {
+	database := fbSeeded(t) // Hub 自己的设备：0–20 分钟写代码，30–40 空闲，50 跳过一次
+	if err := database.RegisterDevice(wtCtx, store.Device{ID: "air", Name: "air", Platform: "macos", Roles: []string{"sensor"}}, wtBase); err != nil {
+		t.Fatal(err)
+	}
+	app, bundle, title := "Safari", "com.apple.Safari", "酒店预订"
+	verdict := wtVerdict(wtL1)
+	for minute := 5; minute <= 45; minute++ {
+		n := strconv.Itoa(minute)
+		idle := 2.0
+		if minute >= 35 { // 35 分钟起也没有人用
+			idle = 900
+		}
+		if _, err := database.Write(wtCtx, store.SealedBatch{
+			Stream: store.StreamRef{DeviceID: "air", StreamID: "s", Seq: int64(minute)},
+			Capture: store.CaptureWrite{
+				ID: "air-" + n, WallTime: wtAt(float64(minute) + 0.25), MonoTime: uint64(minute)*60*1e9 + 1, TriggerKind: "timer", IdleSeconds: &idle, Origin: "test",
+				Observations: []store.ObservationWrite{{
+					ID: "obs-air-" + n, Scope: "window", IsFocused: true, OCRState: "fresh", RedactionVersion: 1,
+					Context: store.ContextWrite{AppName: &app, BundleID: &bundle, WindowTitle: &title, AppPrivacy: verdict, TitlePrivacy: verdict, CloudCheck: "test"},
+					Blocks:  []store.BlockWrite{{Text: "第 " + n + " 间 海景房", Privacy: verdict, CloudCheck: "test"}},
+				}},
+			},
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	fbFill(t, database, wtBase, wtAt(60), nil)
+	written := sgActivities(t, database)
+	var work, idle []store.ActivityRecord
+	for _, activity := range written {
+		switch activity.Origin {
+		case OverviewPlaceholderOrigin:
+			work = append(work, activity)
+		case IdlePlaceholderOrigin:
+			idle = append(idle, activity)
+		}
+	}
+	covered := map[string]time.Duration{}
+	for _, activity := range work {
+		if len(activity.Apps) != 1 { // 一条只来自一台设备
+			t.Fatalf("apps = %v", activity.Apps)
+		}
+		covered[activity.Apps[0]] += activity.End.Sub(activity.Start)
+	}
+	// 两台各自完整，时间照实重叠。
+	if covered["com.apple.dt.Xcode"] < 19*time.Minute || covered[bundle] < 29*time.Minute {
+		t.Fatalf("covered = %v", covered)
+	}
+	// Air 用到 35 分钟：Hub 那台 30–35 的空闲不算。两台空闲的并集只写一条；40 分钟起 Hub 那台是隐私跳过，写跳过、不写空闲。
+	if len(idle) != 1 || !idle[0].Start.Equal(wtAt(35.25)) || !idle[0].End.Equal(wtAt(40)) {
+		t.Fatalf("idle = %+v", idle)
+	}
+	if skipped := fbFirst(written, PrivacyPlaceholderOrigin); skipped == nil || skipped.Start.Before(wtAt(40)) {
+		t.Fatalf("skipped = %+v", skipped)
+	}
+	before := len(written)
+	if again := fbFill(t, database, wtBase, wtAt(60), nil); again.Created != 0 || len(sgActivities(t, database)) != before {
+		t.Fatalf("again = %+v", again)
+	}
+}
