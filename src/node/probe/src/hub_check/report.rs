@@ -2,8 +2,9 @@
 
 use std::error::Error;
 use std::future::Future;
-use std::process::ExitCode;
 use std::time::Duration;
+
+use crate::ProbeError;
 
 /// 一项检查的上限。真的卡住时算没有通过，接着做下一项。
 const LIMIT: Duration = Duration::from_secs(120);
@@ -59,14 +60,14 @@ impl Report {
         passed
     }
 
-    pub fn finish(self) -> ExitCode {
+    pub fn finish(self) -> Result<(), Failure> {
         let failed = self.outcomes.iter().filter(|outcome| !outcome.passed).count();
         let passed = self.outcomes.len() - failed;
         if self.json {
             println!("{}", serde_json::json!({ "passed": passed, "failed": failed, "checks": self.outcomes }));
         } else {
-            println!("通过 {passed} 项，没有通过 {failed} 项");
+            println!("通过 {passed} 项");
         }
-        ExitCode::from(u8::from(failed > 0))
+        ensure(failed == 0, ProbeError::new(format!("没有通过 {failed} 项")))
     }
 }

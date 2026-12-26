@@ -29,10 +29,11 @@ use amai_node_core::hub::remote::RemoteHubSettings;
 use amai_node_core::hub::testing::{HUB_BINARY, IsolatedHub, MemorySecrets, synthetic_batch};
 use amai_node_core::hub::{HubBody, HubClient, HubEndpoint, HubError};
 use amai_node_core::platform::SystemEvent;
+use amai_node_core::preferences::MemoryPreferences;
 use bytes::Bytes;
 use connectrpc::ErrorCode;
 use http::{HeaderMap, Method, StatusCode};
-use hub_support::{Logs, MemoryPreferences, SystemEvents};
+use hub_support::{Logs, SystemEvents};
 use tokio::sync::watch;
 
 /// 等一件应该很快发生的事（含最慢的一次轮询）。真的卡住时测试会失败而不是挂住。

@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 	"unicode"
@@ -109,26 +110,62 @@ func TestSearchTermsMatchReference(t *testing.T) {
 	t.Logf("%d vectors, %d exempt (private use), %d query differences (Unicode 16 grapheme data)", n, exempt, badQuery)
 }
 
+// 应用名单与判定，各语言的实现读同一份向量（l4apps.json）。
 func TestCloudProhibitedByApp(t *testing.T) {
-	for _, c := range []struct {
-		bundle string
-		extra  []string
-		want   bool
-	}{
-		{"com.1password.1password", nil, true},
-		{"COM.AgileBits.onepassword7", nil, true},
-		{"com.apple.keychainaccess", nil, true},
-		{"com.apple.Passwords.extension", nil, true},
-		{"com.apple.Terminal", nil, false},
-		{"com.example.vault", []string{"com.example.vault"}, true},
-		{"com.example.vaultx", []string{"com.example.vault"}, false},
-		{"", nil, false},
-	} {
-		if got := IsCloudProhibited("plain text", c.bundle, c.extra); got != c.want {
-			t.Errorf("%s: got %v want %v", c.bundle, got, c.want)
+	data, err := os.ReadFile(filepath.Join("..", "..", "..", "proto", "conformance", "textrules", "l4apps.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var vectors struct {
+		Version string   `json:"version"`
+		Apps    []string `json:"apps"`
+		Cases   []struct {
+			App        string   `json:"app_id"`
+			Additional []string `json:"additional_apps"`
+			L4         bool     `json:"l4"`
+		} `json:"cases"`
+	}
+	if err := json.Unmarshal(data, &vectors); err != nil {
+		t.Fatal(err)
+	}
+	if vectors.Version != L4RulesVersion || L4RulesVersion != "rules-"+strconv.Itoa(l4RulesNumber) {
+		t.Fatalf("vectors are for %s, the rules are %s (%d)", vectors.Version, L4RulesVersion, l4RulesNumber)
+	}
+	var apps []string
+	for _, app := range localOnlyApps {
+		apps = append(apps, app.id)
+		if app.since < credentialTextSince || app.since > l4RulesNumber {
+			t.Errorf("%s: added in version %d", app.id, app.since)
+		}
+	}
+	if !reflect.DeepEqual(apps, vectors.Apps) {
+		t.Fatalf("app list\n got  %q\n want %q", apps, vectors.Apps)
+	}
+	if len(vectors.Cases) < 30 {
+		t.Fatalf("only %d cases", len(vectors.Cases))
+	}
+	for _, c := range vectors.Cases {
+		if got := IsCloudProhibited("plain text", c.App, c.Additional); got != c.L4 {
+			t.Errorf("%q (additional %q): got %v, want %v", c.App, c.Additional, got, c.L4)
 		}
 	}
 	if !IsCloudProhibited("密码：hunter2", "com.apple.Terminal", nil) || IsCloudProhibited(strings.Repeat("a", 10), "com.apple.Terminal", nil) {
 		t.Error("text rule")
+	}
+}
+
+// 只增加了应用的升级：较早的版本只在新加的应用上缺判定，别的应用里的内容不必重新检测。
+func TestEarlierRulesOnlyMissTheAppsAddedLater(t *testing.T) {
+	earlier := EarlierRulesWithSameText()
+	if len(earlier) != 1 || earlier[0].Version() != "rules-2" {
+		t.Fatalf("earlier rules with the same text: %v", earlier)
+	}
+	for app, want := range map[string]bool{
+		"1password.exe": true, "Agilebits.1Password_amwd9z03whsfe!1Password": true, "KEEPASSXC.EXE": true,
+		"com.1password.1password": false, "com.apple.Passwords": false, "chrome.exe": false, "com.apple.Terminal": false, "": false,
+	} {
+		if got := earlier[0].Misses(app); got != want {
+			t.Errorf("%q: missed by rules-2 = %v, want %v", app, got, want)
+		}
 	}
 }

@@ -263,7 +263,8 @@ func TextContentHash(blocks []*amaiv1.TextBlock) string {
 }
 
 // AXContentHash 计算一组辅助功能节点的内容哈希（AccessibilityContent.content_hash）：
-// 与识别文字相同，种类是 "ax_node"，并在末尾追加角色（平台角色名；没有时是平台无关的类别；都没有时不追加）。
+// 与识别文字相同，种类是 "ax_node"，并在末尾追加角色（平台角色名；没有时是平台无关的角色；都没有时不追加）。
+// 只用于不可编辑的节点：可编辑的节点保存哪个角色名见契约 AccessibilityBlock.role 的说明。
 func AXContentHash(blocks []*amaiv1.AccessibilityBlock) string {
 	var hashes [][]byte
 	for _, b := range blocks {

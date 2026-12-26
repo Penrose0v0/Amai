@@ -7,66 +7,43 @@ mod network;
 mod node;
 mod report;
 
-use std::process::ExitCode;
-
 use amai_node_core::hub::endpoint::HostPort;
 use amai_node_core::hub::testing::{Invitation, IsolatedHub};
 
+use crate::ProbeError;
+use crate::options::Options;
 use report::{Failure, Report, ensure};
 
-pub const USAGE: &str = "\
-用法：
-  amai-node-probe hub-check --hub-bin <amai-hub 程序> [--json]
-      自己启动隔离的 Hub，检查同机与经网络两种连接，以及它崩溃又重新启动之后。
-  amai-hub pair --json | amai-node-probe hub-check --hub <主机:端口> [--json]
-      检查经网络连接的 Hub，可以在另一台机器上。配对信息从标准输入读。
-  amai-node-probe hub-check --hub <socket 路径> --data-dir <Hub 的数据目录> [--json]
-      检查同一台机器上的 Hub，和应用一样自动登记。
-
-Hub 要是隔离的空实例：已经登记过设备时拒绝运行。";
-
 enum Target {
+    /// 自己启动隔离的 Hub，检查同机与经网络两种连接，以及它崩溃又重新启动之后。
     Launch(String),
+    /// 经网络连接的 Hub，可以在另一台机器上。配对信息从标准输入读，角色要有 `sensor` 与 `owner`。
     Network(HostPort),
+    /// 同一台机器上的 Hub，和应用一样自动登记。
     #[cfg(unix)]
-    Local {
-        socket: String,
-        data_directory: String,
-    },
+    Local { socket: String, data_directory: String },
 }
 
-fn parse(mut arguments: impl Iterator<Item = String>) -> Option<(Target, bool)> {
-    let (mut binary, mut hub, mut data_directory, mut json) = (None, None, None, false);
-    while let Some(argument) = arguments.next() {
-        match argument.as_str() {
-            "--hub-bin" => binary = Some(arguments.next()?),
-            "--hub" => hub = Some(arguments.next()?),
-            "--data-dir" => data_directory = Some(arguments.next()?),
-            "--json" => json = true,
-            _ => return None,
-        }
-    }
-    let target = match (binary, hub, data_directory) {
-        (Some(binary), None, None) => Target::Launch(binary),
-        (None, Some(address), None) => Target::Network(HostPort::from_typed(&address).ok()?),
+fn target(options: &Options) -> Result<Target, ProbeError> {
+    match (options.text("hub-bin"), options.text("hub"), options.text("data-dir")) {
+        (Some(binary), None, None) => Ok(Target::Launch(binary.to_owned())),
+        (None, Some(address), None) => match HostPort::from_typed(address) {
+            Ok(address) => Ok(Target::Network(address)),
+            Err(error) => Err(ProbeError::new(format!("--hub: {error}"))),
+        },
         #[cfg(unix)]
-        (None, Some(socket), Some(data_directory)) => Target::Local { socket, data_directory },
-        _ => return None,
-    };
-    Some((target, json))
+        (None, Some(socket), Some(directory)) => {
+            Ok(Target::Local { socket: socket.to_owned(), data_directory: directory.to_owned() })
+        }
+        _ => Err(ProbeError::new("hub-check needs --hub-bin, --hub, or --hub with --data-dir")),
+    }
 }
 
-/// 全部通过时是 0，有没通过的是 1，没有条件检查时是 2。
-pub async fn run(arguments: impl Iterator<Item = String>) -> ExitCode {
-    let Some((target, json)) = parse(arguments) else {
-        eprintln!("{USAGE}");
-        return ExitCode::from(2);
-    };
-    let mut report = Report::new(json);
-    if let Err(error) = check(target, &mut report).await {
-        eprintln!("hub-check: {error}");
-        return ExitCode::from(2);
-    }
+/// 有没通过的检查，或没有条件检查时，是错误。
+pub async fn run(options: &Options) -> Result<(), Failure> {
+    let target = target(options)?;
+    let mut report = Report::new(options.is_on("json"));
+    check(target, &mut report).await?;
     report.finish()
 }
 
@@ -140,25 +117,19 @@ mod local {
 mod tests {
     use super::*;
 
-    fn target(arguments: &[&str]) -> Option<(Target, bool)> {
-        parse(arguments.iter().map(ToString::to_string))
+    fn parsed(arguments: &[&str]) -> Result<Target, ProbeError> {
+        target(&Options::parse(arguments.iter().map(ToString::to_string), &["json"])?)
     }
 
     #[test]
-    fn each_form_of_the_command_is_recognized() {
-        assert!(matches!(target(&["--hub-bin", "amai-hub", "--json"]), Some((Target::Launch(_), true))));
-        let Some((Target::Network(address), false)) = target(&["--hub", "mini.local"]) else { panic!("not a hub") };
+    fn the_hub_to_check_is_one_of_three_kinds() {
+        assert!(matches!(parsed(&["--hub-bin", "amai-hub", "--json"]), Ok(Target::Launch(_))));
+        let Ok(Target::Network(address)) = parsed(&["--hub", "mini.local"]) else { panic!("not a hub") };
         assert_eq!(address.to_string(), "mini.local:47800");
         #[cfg(unix)]
-        assert!(matches!(target(&["--hub", "/tmp/h.sock", "--data-dir", "/tmp/hub"]), Some((Target::Local { .. }, _))));
-    }
-
-    #[test]
-    fn anything_else_is_refused() {
-        for arguments in
-            [&[][..], &["--hub"], &["--hub", "/tmp/h.sock"], &["--hub", "a", "--hub-bin", "b"], &["--verbose"]]
-        {
-            assert!(target(arguments).is_none(), "{arguments:?}");
+        assert!(matches!(parsed(&["--hub", "/tmp/h.sock", "--data-dir", "/tmp/hub"]), Ok(Target::Local { .. })));
+        for unclear in [&[][..], &["--hub", "/tmp/h.sock"], &["--hub", "a", "--hub-bin", "b"], &["--data-dir", "c"]] {
+            assert!(parsed(unclear).is_err(), "{unclear:?}");
         }
     }
 }

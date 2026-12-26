@@ -72,11 +72,14 @@ async fn a_hub_in_use_is_left_alone() {
     assert_eq!(before.len(), 1);
 
     let refused = hub_check(&local, "");
-    assert_eq!((refused.status.code(), text(&refused.stdout).as_str()), (Some(2), ""));
+    assert_eq!((refused.status.code(), text(&refused.stdout).as_str()), (Some(1), ""));
+    assert!(text(&refused.stderr).contains("已经登记过设备"));
     assert_eq!(devices(&hub).await.len(), 1);
 
     let invitation = hub.command("pair", &["--json"]).await.unwrap();
-    assert_eq!(hub_check(&["--hub", &hub.address().to_string()], &invitation).status.code(), Some(2));
+    let refused = hub_check(&["--hub", &hub.address().to_string()], &invitation);
+    assert_eq!(refused.status.code(), Some(1));
+    assert!(text(&refused.stderr).contains("已经登记过设备"));
     let after = devices(&hub).await;
     let valid: Vec<_> = after.iter().filter(|device| !device.revoked_at.is_set()).map(|device| &device.id).collect();
     assert_eq!((after.len(), valid), (2, vec![&before[0].id]));
