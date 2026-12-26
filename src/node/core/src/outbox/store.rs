@@ -76,7 +76,10 @@ pub struct OutboxStatus {
     /// 用到的最后一个序号。
     pub last_seq: i64,
     pub batches: u64,
+    /// 已经识别出来、等着上传的补写。
     pub recognitions: u64,
+    /// 还在等事后识别文字的面，包括与别的面画面相同、共用一次识别的。它们所在的批次可能已经上传。
+    pub awaiting_recognition: u64,
     /// 还没有告诉 Hub 的缺口声明。
     pub gaps: u64,
     pub images: u64,
@@ -580,6 +583,7 @@ impl Outbox {
             }
         }
         let count = |sql: &str| -> Result<u64> { Ok(connection.prepare_cached(sql)?.query_row([], |row| row.get(0))?) };
+        status.awaiting_recognition = count("SELECT COUNT(*) FROM deferred")?;
         status.dead_letters = count("SELECT COUNT(*) FROM dead_letter")?;
         status.pending_erases = count("SELECT COUNT(*) FROM erased_range WHERE host_erased = 0")?;
         let total =
