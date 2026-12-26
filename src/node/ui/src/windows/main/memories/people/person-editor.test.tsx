@@ -132,6 +132,25 @@ describe('editing', () => {
     expect(personNamed(world, '佐藤').aliases).toEqual(['佐藤老师', 'Sato Makoto'])
   })
 
+  test('leaves the name of a merged profile alone and says how to remove it; the aliases it brought can go', async () => {
+    const view = await openSocial({}, (world) =>
+      call(PeopleService.method.mergePeople, { keepingId: personNamed(world, '林 悠').id, mergingId: personNamed(world, '佐藤 诚').id }),
+    )
+    const { user } = view
+    const { person, form } = await edit(view, /林 悠/, '林 悠')
+    const aliases = () => form.getAllByRole<HTMLInputElement>('textbox', { name: '别名' }).map(({ value, disabled }) => (disabled ? `${value} *` : value))
+    await waitFor(() => expect(aliases()).toEqual(['小林', '佐藤 诚 *', '佐藤教授', '佐藤老师', 'Sato Makoto']))
+    expect(form.getByText('并入的档案的名称始终是别名（佐藤 诚）。要去掉，请撤销那次合并。')).toBeInTheDocument()
+    const remove = (index: number) => form.getAllByRole('button', { name: '删除这个别名' })[index]!
+    expect(remove(1)).toBeDisabled()
+    await user.click(remove(2))
+    await user.click(remove(0))
+    expect(aliases()).toEqual(['佐藤 诚 *', '佐藤老师', 'Sato Makoto'])
+    await user.click(form.getByRole('button', { name: '保存' }))
+    await waitFor(expectNoDialog)
+    expect(await person.findByText('又名 佐藤 诚、佐藤老师、Sato Makoto')).toBeInTheDocument()
+  })
+
   test('cannot be left halfway while it is being saved', async () => {
     const view = await openSocial()
     const { user, world } = view
