@@ -14,6 +14,8 @@ mod shot;
 mod store;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod timing;
 
 use std::collections::HashMap;
 use std::fmt;
