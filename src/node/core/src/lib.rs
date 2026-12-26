@@ -22,3 +22,4 @@ pub mod platform;
 pub mod rules;
 pub mod seal;
 pub mod sealed;
+pub mod service;
