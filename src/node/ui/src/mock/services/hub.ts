@@ -3,23 +3,20 @@ import { clone, create } from '@bufbuild/protobuf'
 import { Code, ConnectError, type ServiceImpl } from '@connectrpc/connect'
 import { PrivacyLevel } from '@/gen/amai/v1/common_pb'
 import type { ModelAccountService } from '@/gen/amai/v1/model_accounts_pb'
-import type { PairingService} from '@/gen/amai/v1/pairing_pb';
-import { PairingState } from '@/gen/amai/v1/pairing_pb'
+import { type PairingService, PairingState } from '@/gen/amai/v1/pairing_pb'
 import type { PrivacyService } from '@/gen/amai/v1/privacy_pb'
-import type {
-  SettingsService} from '@/gen/amai/v1/settings_pb';
 import {
   AssistantReadiness,
   EmbeddingReadiness,
+  type HostSettings,
   HostSettingsSchema,
+  type MemoryModelSettings,
   ModelProvider,
   ModelSource,
   SecretName,
-  type HostSettings,
-  type MemoryModelSettings,
+  type SettingsService,
 } from '@/gen/amai/v1/settings_pb'
-import type { StatusService } from '@/gen/amai/v1/status_pb';
-import { ChangeKind, MemoryEngineReadiness } from '@/gen/amai/v1/status_pb'
+import { ChangeKind, MemoryEngineReadiness, type StatusService } from '@/gen/amai/v1/status_pb'
 import { stamp } from '../records'
 import type { MockWorld } from '../world'
 

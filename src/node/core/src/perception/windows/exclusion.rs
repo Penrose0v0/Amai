@@ -3,16 +3,18 @@
 //! 后台采集与交互式读屏共用这一段，两边的判定与涂黑因此不会各走各的。用法固定为两步，中间由调用方截图：
 //!
 //! 1. [`WindowExclusionPass::begin`]：截图之前的窗口清单。读不到清单就无从确认屏幕上没有需要排除的窗口，不得截图。
+//!    截图请求由 [`WindowExclusionPass::capture_request`] 给出。
 //! 2. [`WindowExclusionPass::redact`]：截图之后再取一次清单。截图要几十到上百毫秒，这期间才出现、或挪了位置的被排除窗口
 //!    不在第一次的清单里，所以两次的排除区域都涂黑。这一次读不到时必须丢弃截到的画面。
 
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use super::image::{DisplayMapping, blackout};
 use super::inventory::{WindowFilter, WindowInventory};
 use super::privacy::WindowPrivacyPolicy;
 use crate::image::PixelImage;
-use crate::platform::{ScreenCapture, WindowListSnapshot};
+use crate::platform::{ScreenCapture, ScreenCaptureRequest, WindowListSnapshot};
 
 pub struct WindowExclusionPass {
     /// 截图之前的清单。
@@ -21,6 +23,7 @@ pub struct WindowExclusionPass {
     privacy: Arc<WindowPrivacyPolicy>,
     frontmost_pid: Option<u32>,
     apps_removed_by_system: bool,
+    excluded_app_ids: BTreeSet<String>,
 }
 
 /// 一块显示器涂黑之后的画面，尺寸与截到的相同。
@@ -49,7 +52,22 @@ impl WindowExclusionPass {
         apps_removed_by_system: bool,
     ) -> Self {
         let inventory = WindowInventory::build(before, frontmost_pid, &filter, &privacy, apps_removed_by_system);
-        Self { inventory, filter, privacy, frontmost_pid, apps_removed_by_system }
+        // 名单里只写了名字的应用，从清单里找出它的标识，一样交给系统去掉。
+        let is_excluded = |app_id: &str, name: Option<&str>| privacy.excluded_apps.contains(Some(app_id), name);
+        let on_screen = before.windows.iter().filter_map(|window| {
+            window.app_id.as_deref().filter(|app_id| is_excluded(app_id, window.app_name.as_deref()))
+        });
+        let excluded_app_ids = privacy.excluded_apps.ids.iter().chain(on_screen).map(str::to_owned).collect();
+        Self { inventory, filter, privacy, frontmost_pid, apps_removed_by_system, excluded_app_ids }
+    }
+
+    pub fn capture_request(&self, target_height: u32) -> ScreenCaptureRequest {
+        ScreenCaptureRequest {
+            excluded_app_ids: self.excluded_app_ids.clone(),
+            exclusions: self.inventory.exclusion_plan(),
+            target_height,
+            frontmost_pid: self.frontmost_pid,
+        }
     }
 
     /// 涂不了的画面不在结果里，绝不退回未涂黑的原图。
@@ -85,6 +103,7 @@ impl WindowExclusionPass {
 mod tests {
     use super::*;
     use crate::geometry::{DisplayGeometry, Rect};
+    use crate::perception::privacy::ExcludedApps;
     use crate::perception::windows::PixelRect;
     use crate::perception::windows::fixtures::{
         BLACK, DESKTOP, MAIN, SECRET, VAULT, canvas, count, excluding, pixel, window,
@@ -154,6 +173,35 @@ mod tests {
             assert_eq!(count(&display.image, SECRET), 0);
             // 朝屏幕内的三条边各多涂一个像素。
             assert_eq!(count(&display.image, BLACK), 151 * 202);
+        }
+    }
+
+    /// 排除名单里只有名字时，系统的"排除应用"不认得它：普通层之外的小窗也必须抹掉。
+    #[test]
+    fn floating_windows_of_apps_excluded_by_name_never_reach_the_picture() {
+        let policy = Arc::new(WindowPrivacyPolicy {
+            excluded_apps: ExcludedApps::new([VAULT], ["Secret Notes"]),
+            ..excluding([])
+        });
+        for app_id in [Some("com.example.notes".to_owned()), None] {
+            let panel = RawWindow {
+                app_id: app_id.clone(),
+                app_name: Some("secret notes".into()),
+                layer: 3,
+                ..window(9, Rect::new(100.0, 100.0, 300.0, 200.0))
+            };
+            let list = screen(&[MAIN], &[panel, window(1, MAIN.bounds)]);
+            for (before, after) in [(&list, &list), (&screen(&[MAIN], &[]), &list), (&list, &screen(&[MAIN], &[]))] {
+                let pass = WindowExclusionPass::begin(before, None, WindowFilter::default(), policy.clone(), true);
+                let requested = pass.capture_request(800).excluded_app_ids;
+                assert!(requested.contains(VAULT));
+                // 截图之前就在屏幕上的，另外交给系统去掉：拖动它时，涂黑的位置可能追不上。
+                let is_listed = before == &list && app_id.is_some();
+                assert_eq!(requested.contains("com.example.notes"), is_listed);
+                let redacted = pass.redact(capture(vec![frame(&MAIN, &[(100, 100)])]), after);
+                assert_eq!(count(&redacted.displays[0].image, SECRET), 0);
+                assert_eq!(count(&redacted.displays[0].image, BLACK), 302 * 202);
+            }
         }
     }
 

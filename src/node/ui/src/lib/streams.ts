@@ -2,7 +2,7 @@
 import type { DescMessage, DescMethodServerStreaming, MessageInitShape, MessageShape } from '@bufbuild/protobuf'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { useEffect, useEffectEvent } from 'react'
-import { backend } from './backend'
+import { stream } from './rpc'
 
 const FIRST_RETRY = 500
 const LAST_RETRY = 15_000
@@ -25,8 +25,7 @@ export async function watch<I extends DescMessage, O extends DescMessage>(
   let retry = FIRST_RETRY
   while (!signal.aborted) {
     try {
-      const response = await backend().transport.stream(method, signal, undefined, undefined, once(input()))
-      for await (const message of response.message) {
+      for await (const message of stream(method, input(), signal)) {
         retry = FIRST_RETRY
         onMessage(message)
       }
@@ -40,10 +39,6 @@ export async function watch<I extends DescMessage, O extends DescMessage>(
     await delay(retry, signal)
     retry = Math.min(retry * 2, LAST_RETRY)
   }
-}
-
-async function* once<T>(value: T): AsyncIterable<T> {
-  yield await Promise.resolve(value)
 }
 
 function delay(milliseconds: number, signal: AbortSignal): Promise<void> {

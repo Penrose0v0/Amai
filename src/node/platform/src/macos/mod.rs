@@ -32,7 +32,7 @@ pub use images::HeicEncoder;
 pub use input::{SystemEventCounterSource, SystemIdleTimeSource, SystemSecureInputDetector};
 pub use permissions::SystemPermissionSource;
 pub use power::SystemPowerSource;
-pub use preferences::{DefaultsPreferences, Preference};
+pub use preferences::DefaultsPreferences;
 pub use screen::ScreenCaptureKitSource;
 pub use secrets::KeychainSecretStore;
 pub use selection::SystemSelectionSource;

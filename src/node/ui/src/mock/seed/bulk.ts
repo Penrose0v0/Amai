@@ -1,8 +1,7 @@
 /** 检查内容很多时的排版：几百条记忆与几十份人物档案，都是编号的占位句子，没有任何含义。 */
 import { createMemory } from '../domain/memories'
 import { createPerson } from '../domain/people'
-import type { SeedContext } from '.'
-import { inherited } from '.'
+import { inherited, type SeedContext } from '.'
 import type { Text, Tri } from './text'
 
 export function seedBulk({ store, clock, text, run }: SeedContext): void {

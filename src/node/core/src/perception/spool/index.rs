@@ -21,7 +21,7 @@ pub struct SpoolEvent {
     pub wall_time: Timestamp,
     pub mono_time: u64,
     /// 距上次输入的秒数。
-    pub idle_seconds: f64,
+    pub idle_seconds: Option<f64>,
     pub content: SpoolEventContent,
 }
 
@@ -88,7 +88,8 @@ struct Metadata<'a> {
     focus_display_id: Option<u32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     frame_index: Option<u32>,
-    idle_seconds: f64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    idle_seconds: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     image_hash: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]

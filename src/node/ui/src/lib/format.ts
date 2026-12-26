@@ -4,8 +4,7 @@
  * 日期与时刻分开格式化再拼接：整体交给 Intl 时，几个引擎随附的语言数据不同，日文会写成 2026/12/04，时间段的写法也各不相同。
  * "哪一天"按这台设备的时区。
  */
-import type { Timestamp } from '@bufbuild/protobuf/wkt'
-import { timestampDate } from '@bufbuild/protobuf/wkt'
+import { type Timestamp, timestampDate } from '@bufbuild/protobuf/wkt'
 import { locale, t } from './i18n'
 
 type Options = Intl.DateTimeFormatOptions

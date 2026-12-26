@@ -171,7 +171,8 @@ enum IssueKind {
   ISSUE_KIND_UNSPECIFIED = 0;
   // Node 没能启动（detail 是错误的类别）。
   ISSUE_KIND_STARTUP = 1;
-  // 配置文件读不出来或有不合规的值，用了缺省值（detail 是哪一项）。
+  // 配置文件里有读不出来或不合规的部分（detail 是哪一项）：其余的照用，这几项用缺省值，原文件不被覆盖。
+  // 排除名单不完整时不自动恢复记录，要用户自己开始。
   ISSUE_KIND_CONFIG = 2;
   ISSUE_KIND_SCREEN_RECORDING_PERMISSION = 3;
   // 截图连续失败（detail 是错误的类别）。
