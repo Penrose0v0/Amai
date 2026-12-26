@@ -83,8 +83,10 @@ public struct HubReadPath: Sendable {
         return reply.map { Convert.detail($0.observation) }
     }
 
-    public func frames(from: Date, to: Date, limit: Int) async throws -> [ObservationFrame] {
+    /// `activity` 是活动的标识：只列它的证据所在的那台设备上的那些窗口。
+    public func frames(activity: String, from: Date, to: Date, limit: Int) async throws -> [ObservationFrame] {
         var request = Amai_V1_ListFramesRequest()
+        request.activityID = activity
         request.fromTime = Convert.timestamp(from)
         request.toTime = Convert.timestamp(to)
         request.limit = Int32(clamping: limit)

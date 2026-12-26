@@ -184,6 +184,38 @@ func TestDatabaseTimelineComesFromActivities(t *testing.T) {
 	}
 }
 
+// 同时进行的活动：交给模型的内容里说明合计，各条的时长不能相加。
+func TestDatabaseRecallCountsOverlappingTimeOnce(t *testing.T) {
+	f := newDBFixture(t)
+	recall := func() string {
+		return NewMemoryRecall(f.src(nil, nil), time.UTC, DefaultTokenBudget).Recall(bg, dbDay+" 做了什么？", "", nil, nil, dbAt(2000)).Text
+	}
+	const note = "some activities ran at the same time"
+	if text := recall(); strings.Contains(text, note) {
+		t.Fatalf("nothing overlaps: %s", text)
+	}
+	only, err := f.src(nil, nil).Timeline(bg, dbDay)
+	if err != nil {
+		t.Fatal(err)
+	}
+	records, err := f.store.SearchActivities(bg, domain.Owner(), store.NewActivityQuery())
+	if err != nil || len(records) != 1 {
+		t.Fatalf("activities: %d %v", len(records), err)
+	}
+	coding := records[0]
+	// 后半段同时在看讲座，看到写完之后 30 分钟。
+	half := coding.Start.Add(coding.End.Sub(coding.Start) / 2)
+	f.testDB.activity(dbDay, half, coding.End.Add(30*time.Minute), "看讲座", "一边写代码一边看", store.InheritedPrivacy(store.PrivacyFloor{Level: domain.Level(domain.Personal)}))
+	f.judge(domain.TopicsOf("work"))
+	timeline, err := f.src(nil, nil).Timeline(bg, dbDay)
+	if err != nil || timeline.Time.Total != only.Time.Total+30*time.Minute || timeline.Time.Parallel != coding.End.Sub(half) {
+		t.Fatalf("time: %+v (alone %+v) %v", timeline.Time, only.Time, err)
+	}
+	if text := recall(); !strings.Contains(text, note) || !strings.Contains(text, "Do not add up") {
+		t.Fatalf("missing note: %s", text)
+	}
+}
+
 // 助手按自己的授权读取，不借用引擎授权。
 func TestDatabaseTheAssistantReadsOnlyWithItsOwnGrants(t *testing.T) {
 	f := newDBFixture(t)

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/store"
 )
 
 // 对外 MCP 的记忆与活动工具：权限由主数据库按客户端强制，逐条按隐私等级过滤。
@@ -119,6 +120,35 @@ func TestMemory_TimelineInOrderWithNotes(t *testing.T) {
 	search := call(t, client, "search_memory", map[string]any{"query": "project plan salary"})
 	expect(t, !search.isError && strings.Contains(search.text, `"kind" : "activity"`) && !strings.Contains(search.text, `"kind" : "memory"`), "search: %s", search.text)
 	expect(t, strings.Contains(search.text, `"category" : "daily"`), "search category: %s", search.text)
+}
+
+// 有活动同时进行时给出不重复计算的合计；主体看不到的活动不影响它。
+func TestMemory_TimelineCountsOverlappingTimeOnce(t *testing.T) {
+	s := openTestStore(t)
+	seedDerived(t, s)
+	judge(t, s, domain.TopicsOf("goals"))
+	f := newFixture(t, s, fixtureOptions{})
+	f.grant(desktop, domain.ScopeMemory("goals"), domain.Sensitive)
+	f.grant(desktop, domain.ScopeActivity, domain.Personal)
+	client := f.client(desktop)
+	add := func(from, to time.Duration, title string, level domain.PrivacyLevel) {
+		t.Helper()
+		_, err := s.UpsertActivity(ctxBg, store.ActivityWrite{
+			Day: testDay, Start: base.Add(from), End: base.Add(to), Title: title, Category: "other", Privacy: fixed(level),
+		}, nil, domain.AuthorSystem("test"), base)
+		noError(t, err)
+		judge(t, s, domain.TopicsOf("goals"))
+	}
+	// 已有 0–25 分钟的 Refactor planning。L2 的活动与它重叠，但这个客户端看不到。
+	add(5*time.Minute, 20*time.Minute, "Hidden overlap", domain.Sensitive)
+	first := call(t, client, "get_timeline", map[string]any{"date": testDay}).text
+	expectAbsent(t, "no visible overlap", first, "activeMinutes", "durationNote", "Hidden overlap")
+
+	add(10*time.Minute, 40*time.Minute, "Watching a talk", domain.Personal)
+	second := call(t, client, "get_timeline", map[string]any{"date": testDay}).text
+	expect(t, strings.Contains(second, `"activeMinutes" : 40`) && strings.Contains(second, `"parallelMinutes" : 15`), "union: %s", second)
+	expect(t, strings.Contains(second, "do not add up the entries"), "note: %s", second)
+	expectAbsent(t, "hidden", second, "Hidden overlap")
 }
 
 // evidence

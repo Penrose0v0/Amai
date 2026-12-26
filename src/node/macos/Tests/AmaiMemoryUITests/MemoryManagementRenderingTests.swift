@@ -257,6 +257,31 @@ struct MemoryManagementRenderingTests {
         #expect(detail.contains("在屏幕记录中查看这段时间"))
     }
 
+    @Test("activities that ran at the same time are both listed, say so, and count once in the day's total")
+    func parallelActivities() async throws {
+        let scene = try await Scene.make()
+        let model = scene.activityModel()
+        await model.load()
+        var page = ObservationUIRender.texts(of: ActivityDayView(model: model), size: Self.page)
+        #expect(page.shows("活动合计 40 分钟") && !page.shows("同时进行"))
+        // 写代码的后 20 分钟同时在看讲座，写完之后又看了 10 分钟。
+        _ = try await scene.store.write { data in
+            try data.upsertActivity(
+                ActivityWrite(day: Scene.today, start: Scene.time(-3000), end: Scene.time(-1200), title: "看讲座录像", summary: "",
+                              category: "learning", privacy: .inherited(floor: PrivacyFloor(level: .personal))),
+                by: Scene.run
+            )
+        }
+        await model.load()
+        page = ObservationUIRender.texts(of: ActivityDayView(model: model), size: Self.page)
+        #expect(page.shows("实现截图采集") && page.shows("看讲座录像"))
+        #expect(page.shows("活动合计 50 分钟，其中 20 分钟同时进行多件事"))
+        #expect(page.shows("与另一件事同时进行"))
+        await model.select(.activity(scene.a1))
+        let detail = ObservationUIRender.texts(of: ActivityInspector(model: model, openScreenHistory: nil), size: Self.inspector)
+        #expect(detail.shows("同时进行") && detail.shows("看讲座录像 · "))
+    }
+
     @Test("a day without activities says why: nothing recorded, paused, not processed yet, or generation off")
     func dayStates() async throws {
         #expect(DayEmptyView.text(status: nil, isToday: true).title == "今天还没有活动")

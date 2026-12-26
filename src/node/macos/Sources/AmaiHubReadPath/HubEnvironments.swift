@@ -96,7 +96,7 @@ extension MemoryManagementEnvironment {
             query.limit = 100
             return try await hub.searchActivities(query)
         }
-        env.frames = { from, to, limit in try await hub.frames(from: from, to: to, limit: limit) }
+        env.frames = { activity, from, to, limit in try await hub.frames(activity: activity, from: from, to: to, limit: limit) }
         env.image = { id, maxHeight in try await hub.image(observationId: id, maxHeight: maxHeight) }
         env.latestObservation = { from, to in try await hub.latestObservation(from: from, to: to) }
         env.people = .hub(hub)

@@ -1453,6 +1453,13 @@ extension PreviewSeeder {
                   ("用第 3 批数据跑 Orbit 批量标注", "Running Orbit's batch labelling on batch 3", "第 3 バッチで Orbit の一括ラベリングを実行"),
                   ("脚本处理了 200 条会话，其中 23 条标为需要复核。", "The script handled 200 sessions and marked 23 of them as needing review.", "スクリプトで 200 件のセッションを処理し、うち 23 件が要確認になった。"),
                   .research, [.vscode, .terminal], confidence: 0.92),
+            // 与上一条同时进行：脚本在跑，旁边放着讲座录像。
+            agent("t-talk", clock.today(13, 15), clock.today(13, 55),
+                  ("看本地优先软件的讲座录像", "Watching a recorded talk on local-first software", "ローカルファースト・ソフトウェアの講演動画を視聴"),
+                  ("标注脚本运行时在旁边的窗口播放，讲到离线编辑如何合并。",
+                   "Played in a window next to the running labelling script; covered how offline edits are merged.",
+                   "ラベリングのスクリプトを動かしながら隣のウィンドウで再生。オフライン編集のマージの話まで進んだ。"),
+                  .reading, [.safari], confidence: 0.74),
             agent("t-figma", clock.today(14, 10), clock.today(15, 0),
                   ("调整编辑器改稿的同步状态提示", "Refining the sync status indicator in the editor redesign", "エディタ改修案の同期状態の表示を調整"),
                   ("在 Figma 里给同步状态徽标试了两种位置。", "Tried two placements for the sync status badge in Figma.", "Figma で同期状態バッジの位置を 2 通り試した。"),

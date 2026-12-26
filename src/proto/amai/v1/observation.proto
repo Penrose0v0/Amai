@@ -165,6 +165,9 @@ message ListFramesRequest {
   google.protobuf.Timestamp to_time = 2;
   // 至多返回的条数；0 取 24，上限 500。
   int32 limit = 3;
+  // 给出时只列这条活动的证据所在的那台设备上的那些窗口：同一时间可以有几件事在进行（同一台或另一台设备上）。
+  // 活动不存在、或没有证据指向的窗口时，与不给相同。
+  string activity_id = 4;
 }
 
 message ListFramesResponse {

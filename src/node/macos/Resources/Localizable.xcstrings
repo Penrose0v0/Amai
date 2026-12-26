@@ -2090,6 +2090,38 @@
         }
       }
     },
+    "与另一件事同时进行": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alongside another activity"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "別のアクティビティと同時進行"
+          }
+        }
+      }
+    },
+    "与另外 %lld 件事同时进行": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alongside %lld other activities"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ほかの %lld 件と同時進行"
+          }
+        }
+      }
+    },
     "中敏感：可能造成有限、可以挽回的伤害，例如姓名、联系方式、所属机构、带时间地点的日程、普通的身体状态。助手和外部 Agent 获得授权后可以读取，这是默认的上限。": {
       "localizations": {
         "en": {
@@ -4828,6 +4860,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "このカテゴリにはまったく同じ文面の記憶がすでにあるため、新しくは作成しませんでした。既存の記憶を選択しています。"
+          }
+        }
+      }
+    },
+    "同时进行": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "At the same time"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同時に行っていたこと"
+          }
+        }
+      }
+    },
+    "同时进行的几件事只算一次时间，所以合计会少于各条活动的时长之和。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Time when several things happened at once is counted only once, so the total is less than the sum of the activities."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同時に進めていた時間は 1 回だけ数えるため、合計は各アクティビティの長さを足した値より短くなります。"
           }
         }
       }
@@ -11784,6 +11848,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "アクティビティと記憶"
+          }
+        }
+      }
+    },
+    "活动合计 %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ of activity"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アクティビティの合計 %@"
+          }
+        }
+      }
+    },
+    "活动合计 %@，其中 %@同时进行多件事": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ of activity, %2$@ of it with more than one thing going on"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アクティビティの合計 %1$@（うち %2$@は複数のことを同時進行）"
           }
         }
       }

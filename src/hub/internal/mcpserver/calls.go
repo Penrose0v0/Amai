@@ -585,6 +585,12 @@ func (s *Server) timeline(ctx context.Context, principal domain.Principal, day s
 	if summary := strings.Join(digest, "\n\n"); summary != "" {
 		result["summary"] = summary
 	}
+	// 有活动同时进行时，把各条的时长相加会重复计算：直接给出合计。
+	if spent := store.TimeOfActivities(activities); spent.Parallel >= time.Minute {
+		result["activeMinutes"] = int(spent.Total.Round(time.Minute) / time.Minute)
+		result["parallelMinutes"] = int(spent.Parallel.Round(time.Minute) / time.Minute)
+		result["durationNote"] = "Some activities ran at the same time. activeMinutes counts overlapping time once; do not add up the entries."
+	}
 	return result, nil
 }
 

@@ -309,7 +309,7 @@ enum ReadPathScenario {
             #expect(describe(try await s.browser.image!(id, 200)) == "unavailable(none)")
         }
         #expect(try await s.browser.detail("o-does-not-exist") == nil)
-        g.check("frames", try await s.env.frames!(from, to, 10))
+        g.check("frames", try await s.env.frames!("", from, to, 10))
         g.check("latest observation", ms(try await s.env.latestObservation!(from, to)))
         #expect(try await s.env.latestObservation!(ReadPathFixture.at(-600), ReadPathFixture.at(-300)) == nil)
         let impact = try await s.browser.derivedImpact!(ReadPathFixture.at(25), ReadPathFixture.at(35))
