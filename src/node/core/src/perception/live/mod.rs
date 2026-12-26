@@ -4,13 +4,14 @@
 //!
 //! - 前台是被排除的应用、用户正在输入密码（或判断不了）时拒绝。用户暂停后台采集不影响读取：那是用户当下主动发起的。
 //! - 前台窗口被窗口级规则排除时拒绝，**不退回整屏**：用户问的就是这个窗口。
-//! - 整屏画面与后台采集走同一段涂黑（[`super::windows::WindowExclusionPass`]），留在内存里的画面都是涂黑之后的。
+//! - 窗口清单、无痕窗口的核对、整屏画面的涂黑与后台采集是同一段代码，留在内存里的画面都是涂黑之后的。
 //! - 窗口清单读不到、画面涂不了、读到一半规则改了时，不返回任何画面与文字。
 
 mod capture;
 mod elements;
 #[cfg(test)]
 mod fixtures;
+mod focus;
 mod target;
 #[cfg(test)]
 mod tests;
@@ -21,22 +22,23 @@ use std::time::Duration;
 
 use bytes::Bytes;
 use jiff::Timestamp;
+use tokio_util::task::AbortOnDropHandle;
 use unicode_segmentation::UnicodeSegmentation;
 
 pub use target::TargetApp;
 
-use self::capture::{ReadContext, Shot, front_window};
+use self::capture::{ReadContext, Shot};
 use super::fingerprint::ScreenFingerprint;
 use super::privacy::ExclusionRules;
 use super::recent::{RecentScreens, SeenScreen, is_within};
-use super::windows::{PixelView, WindowDecision, WindowInfo, downscaled};
+use super::windows::{PixelView, PrivateWindows, WindowInfo, downscaled};
 use crate::blocking::BlockingLane;
 use crate::capture::AxSnapshot;
 use crate::clock::Clock;
 use crate::image::PixelImage;
 use crate::platform::{
-    AccessibilityReader, AxReadLimits, AxTarget, EncodeError, FrontmostApp, Permission, PermissionSource, Platform,
-    ScreenSource, SecureInput, SecureInputDetector, SelectionSource, TextRecognizer, WindowListSource,
+    AccessibilityReader, AxReadLimits, AxTarget, EncodeError, FrontmostApp, PermissionSource, Platform, ScreenSource,
+    SecureInputDetector, SelectionSource, TextRecognizer, WindowListSource,
 };
 use crate::rules;
 
@@ -58,10 +60,6 @@ const LATEST_FRAME_LIFETIME: Duration = Duration::from_secs(5);
 const RECENT_IMAGE_HEIGHT: u32 = 1080;
 const RECENT_TEXT_LIMIT: usize = 1200;
 
-/// 读一次焦点（窗口标题与选区）的时限，到时就当作没有读到。
-const FOCUS_LIMIT: Duration = Duration::from_millis(1200);
-/// 经目标应用的"复制"读选区的时限。
-const COPY_LIMIT: Duration = Duration::from_millis(1500);
 /// 等控件树的时限：再久就不比识别文字快了。
 const TREE_LIMIT: Duration = Duration::from_millis(600);
 const RECOGNITION_LIMIT: Duration = Duration::from_secs(15);
@@ -205,14 +203,16 @@ pub struct BackgroundFrame {
 pub struct LiveContext {
     sources: LiveSources,
     target: Arc<TargetApp>,
+    private_windows: Arc<PrivateWindows>,
     state: Arc<Mutex<State>>,
     /// 要目标应用回应的读取：焦点、控件树。
-    target_reads: BlockingLane,
-    /// 窗口清单与密码输入的判断。单独一条线程：目标应用卡住时，它们不跟着排队、不会因此被当作判断不了。
+    target_reads: Arc<BlockingLane>,
+    /// 窗口清单与密码输入的判断。与上面的分开：目标应用卡住时，它们不跟着排队、不会因此被当作判断不了。
     checks: BlockingLane,
     /// 同时来的几次读取依次进行，后一次用得上前一次的结果：面板打开时的准备与用户提问常常紧挨着。
     text_reads: tokio::sync::Mutex<()>,
     recent_reads: tokio::sync::Mutex<()>,
+    _preparing: AbortOnDropHandle<()>,
 }
 
 struct State {
@@ -259,8 +259,16 @@ impl State {
 }
 
 impl LiveContext {
-    pub fn new(sources: LiveSources, target: Arc<TargetApp>, rules: ExclusionRules) -> Self {
-        let state = State {
+    /// 要在异步运行时里创建：从此刻起，每个来到前台的应用都会为读取选区做准备。
+    ///
+    /// `private_windows` 与后台采集共用同一个，核对过的窗口不再核对。
+    pub fn new(
+        sources: LiveSources,
+        target: Arc<TargetApp>,
+        private_windows: Arc<PrivateWindows>,
+        rules: ExclusionRules,
+    ) -> Self {
+        let state = Arc::new(Mutex::new(State {
             rules: Arc::new(rules),
             rules_version: 0,
             cache_version: 0,
@@ -269,15 +277,20 @@ impl LiveContext {
             frames_kept: 0,
             last_text: None,
             recent: RecentScreens::default(),
-        };
+        }));
+        let target_reads = Arc::new(BlockingLane::new("live target"));
+        let preparing =
+            focus::prepare_apps(target.watch(), state.clone(), sources.selection.clone(), target_reads.clone());
         Self {
             sources,
             target,
-            state: Arc::new(Mutex::new(state)),
-            target_reads: BlockingLane::new("amai-live-target"),
-            checks: BlockingLane::new("amai-live-checks"),
+            private_windows,
+            state,
+            target_reads,
+            checks: BlockingLane::new("live checks"),
             text_reads: tokio::sync::Mutex::default(),
             recent_reads: tokio::sync::Mutex::default(),
+            _preparing: AbortOnDropHandle::new(tokio::spawn(preparing)),
         }
     }
 
@@ -313,10 +326,14 @@ impl LiveContext {
     pub async fn did_capture(&self, frame: BackgroundFrame) {
         let BackgroundFrame { image, fingerprint, app, window_title, captured_at } = frame;
         let (pid, app_id, app_name) = app.map_or((None, None, None), |app| (Some(app.pid), app.app_id, app.name));
-        self.keep_latest(self.state(), image.clone(), pid, captured_at);
         let cache_version = {
             let mut state = self.state();
-            if !state.background_active || state.recent.touch(&fingerprint, app_id.as_deref(), captured_at) {
+            // 暂停或停止时才到的，不留。
+            if !state.background_active {
+                return;
+            }
+            self.keep_latest(&mut state, image.clone(), pid, captured_at);
+            if state.recent.touch(&fingerprint, app_id.as_deref(), captured_at) {
                 return;
             }
             state.cache_version
@@ -337,99 +354,17 @@ impl LiveContext {
         self.state().latest = None;
     }
 
-    fn keep_latest(
-        &self,
-        mut state: MutexGuard<'_, State>,
-        image: PixelImage,
-        pid: Option<u32>,
-        captured_at: Timestamp,
-    ) {
+    fn keep_latest(&self, state: &mut State, image: PixelImage, pid: Option<u32>, captured_at: Timestamp) {
         state.frames_kept += 1;
         let number = state.frames_kept;
         state.latest = Some(LatestFrame { number, image, pid, captured_at });
-        drop(state);
         let state = Arc::downgrade(&self.state);
+        let expiry = tokio::time::sleep(LATEST_FRAME_LIFETIME);
         tokio::spawn(async move {
-            tokio::time::sleep(LATEST_FRAME_LIFETIME).await;
+            expiry.await;
             let Some(state) = state.upgrade() else { return };
             state.lock().unwrap().latest.take_if(|latest| latest.number == number);
         });
-    }
-
-    // MARK: 焦点
-
-    /// 只读控件树，不碰剪贴板。面板打开后的定期刷新用它。
-    pub async fn focus(&self) -> FocusSnapshot {
-        self.read_focus(false).await
-    }
-
-    /// 面板打开**之前**调用一次：控件树给不出选区时，允许经目标应用自己的"复制"读取（平台确认有选区才做，之后还原剪贴板）。
-    pub async fn focus_for_opening(&self) -> FocusSnapshot {
-        self.read_focus(true).await
-    }
-
-    async fn read_focus(&self, may_copy: bool) -> FocusSnapshot {
-        let nothing = FocusSnapshot {
-            app_name: None,
-            app_id: None,
-            pid: None,
-            window_title: None,
-            selected_text: None,
-            selection_is_copied: false,
-            accessibility_granted: self.sources.permissions.status(Permission::Accessibility).allows(),
-            captured_at: self.sources.clock.now(),
-        };
-        let Ok(read) = self.begin().await else { return nothing };
-        let Some(app) = read.app.clone() else { return nothing };
-        let only_app = FocusSnapshot {
-            app_name: app.name.clone(),
-            app_id: app.app_id.clone(),
-            pid: Some(app.pid),
-            ..nothing.clone()
-        };
-        if !nothing.accessibility_granted {
-            return only_app;
-        }
-
-        let rules = read.rules.clone();
-        let read_selection = |may_copy| {
-            let (windows, selection) = (self.sources.windows.clone(), self.sources.selection.clone());
-            let (rules, app) = (rules.clone(), app.clone());
-            // 先判定窗口：被排除的窗口，标题与选区根本不去读。
-            move || {
-                front_window(&windows.snapshot().ok()?, app.pid, &rules).ok()?;
-                Some(selection.read(&app, may_copy))
-            }
-        };
-        // 控件树给的标题通常与窗口清单里的相同，但不保证，所以读到的标题本身也过一遍规则。
-        let is_allowed = |title: Option<&str>| {
-            let decide = |title| rules.windows.decide_title(app.app_id.as_deref(), app.name.as_deref(), Some(title));
-            title.is_none_or(|title| decide(title) == WindowDecision::Allowed)
-        };
-
-        let mut reading = match self.target_reads.call(FOCUS_LIMIT, read_selection(false)).await {
-            Some(Some(reading)) if is_allowed(reading.window_title.as_deref()) => reading,
-            Some(_) => return nothing,
-            // 应用没有及时回应：没有判定，也没有读到内容。
-            None => return only_app,
-        };
-        if may_copy
-            && reading.selected_text.is_none()
-            && self.secure_input().await == SecureInput::Inactive
-            && let Some(Some(copied)) = self.target_reads.call(COPY_LIMIT, read_selection(true)).await
-            && is_allowed(copied.window_title.as_deref())
-        {
-            reading = copied;
-        }
-        if self.ensure_current(&read).is_err() {
-            return nothing;
-        }
-        FocusSnapshot {
-            window_title: reading.window_title,
-            selected_text: reading.selected_text,
-            selection_is_copied: reading.selection_is_copied,
-            ..only_app
-        }
     }
 
     // MARK: 屏幕
@@ -567,7 +502,8 @@ impl LiveContext {
             pid: window.pid,
             title: window.title.clone(),
             frame: window.frame,
-            visible_region: window.visible_region.clone(),
+            // 与单独截下来的画面同一个范围，包括被别的窗口盖住的部分：助手面板自己就常常盖着它。
+            visible_region: vec![window.frame],
         };
         let reader = self.sources.accessibility.clone();
         self.target_reads.call(TREE_LIMIT, move || reader.read(&target, &AxReadLimits::default())).await?.ok()
