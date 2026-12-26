@@ -921,6 +921,23 @@ async fn erasing_removes_the_frames_and_nothing_from_before_arrives_afterwards()
     assert!(rig.event(rig.captured().await[0])["metadata"]["duplicateOf"].is_null());
 }
 
+/// 正在交给下游的那一批已经收不回来：删除等它交完才返回，调用方接着删下游的数据就不会漏掉它。
+#[tokio::test(start_paused = true)]
+async fn erasing_waits_for_the_batch_being_handed_on() {
+    let rig = Rig::new();
+    let turn = rig.sink.turn.lock().await;
+    rig.captured().await;
+    // 其他任务都做完能做的之后，时钟才往前走。
+    tokio::time::sleep(Duration::from_millis(1)).await;
+    let capturer = rig.capturer.clone();
+    let mut erasing = tokio::spawn(async move { capturer.erase(Timestamp::MIN, Timestamp::MAX).await });
+    let is_waiting = tokio::time::timeout(Duration::from_millis(1), &mut erasing).await.is_err();
+    assert!(is_waiting && rig.sink.take().is_empty());
+    drop(turn);
+    assert!(erasing.await.unwrap().is_ok());
+    assert_eq!(rig.sink.take().len(), 1);
+}
+
 #[tokio::test]
 async fn new_settings_apply_to_the_next_capture_without_discarding_anything() {
     let rig = Rig::new();
