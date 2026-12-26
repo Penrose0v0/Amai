@@ -39,7 +39,7 @@ use windows::core::{HSTRING, PCWSTR, w};
 use super::{Check, Seen, pause};
 use crate::bridge::Page;
 use crate::demo::bystander::{Running, TITLE};
-use crate::system_window;
+use crate::{panel, system_window};
 
 fn window(app: &AppHandle, page: Page) -> Option<HWND> {
     app.get_webview_window(page.label())?.hwnd().ok()
@@ -127,6 +127,10 @@ pub(super) fn problems_of_panel(app: &AppHandle) -> Vec<String> {
     let gap = (work.right - own.right, work.bottom - own.bottom);
     require(gap == (20, 20), &format!("it is {gap:?} from the corner"));
     problems
+}
+
+pub(super) fn paint_panel(app: &AppHandle) -> bool {
+    app.get_webview_window(Page::Assistant.label()).is_some_and(|panel| panel::paint(&panel).is_ok())
 }
 
 pub(super) fn move_panel(app: &AppHandle) {
@@ -323,7 +327,9 @@ fn own_window(class: PCWSTR) -> Option<HWND> {
 }
 
 /// 把一个窗口与它周围的一圈存成图像。只在周围也都是检查自己的窗口时用。
-pub(super) async fn capture_around(check: &Check, page: Page, file: &Path) {
+///
+/// 返回窗口中间一块（面板里那里什么也没有）的平均颜色：红、绿、蓝。
+pub(super) async fn capture_around(check: &Check, page: Page, file: &Path) -> Option<[u8; 3]> {
     const MARGIN: i32 = 160;
     let area = check.on_main(move |app| {
         let window = window(app, page)?;
@@ -331,20 +337,33 @@ pub(super) async fn capture_around(check: &Check, page: Page, file: &Path) {
         // SAFETY: 窗口由本线程创建；结构体可写，大小已经填好。
         unsafe { GetMonitorInfoW(MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST), &mut monitor) }.ok().ok()?;
         let (own, work) = (rect(window), monitor.rcWork);
-        Some(RECT {
+        let around = RECT {
             left: work.left.max(own.left - MARGIN),
             top: work.top.max(own.top - MARGIN),
             right: work.right.min(own.right + MARGIN),
             bottom: work.bottom.min(own.bottom + MARGIN),
-        })
+        };
+        Some((own, around))
     });
-    if let Some(area) = area.await {
-        capture(area, file);
+    let (own, around) = area.await?;
+    let pixels = capture(around, file);
+    let (width, height) = (around.right - around.left, around.bottom - around.top);
+    let (middle, across) = ((own.top + own.bottom) / 2 - around.top, (own.left + own.right) / 2 - around.left);
+    let mut sum = [0u64; 3];
+    for y in middle - 40..middle + 40 {
+        for x in across - 100..across + 100 {
+            // 从最下面一行开始，每点是蓝、绿、红与一个空的字节。
+            let at = (((height - 1 - y) * width + x) * 4) as usize;
+            for (sum, value) in sum.iter_mut().zip([pixels[at + 2], pixels[at + 1], pixels[at]]) {
+                *sum += u64::from(value);
+            }
+        }
     }
+    Some(sum.map(|sum| (sum / (80 * 200)) as u8))
 }
 
-/// 把屏幕上的一块存成图像。只用来看检查自己的窗口。
-fn capture(area: RECT, file: &Path) {
+/// 把屏幕上的一块存成图像，并返回它的各点。只用来看检查自己的窗口。
+fn capture(area: RECT, file: &Path) -> Vec<u8> {
     let (width, height) = (area.right - area.left, area.bottom - area.top);
     let mut pixels = vec![0u8; (width * height * 4) as usize];
     let header = BITMAPINFOHEADER {
@@ -378,10 +397,11 @@ fn capture(area: RECT, file: &Path) {
     bytes.extend(offset.to_le_bytes());
     // SAFETY: 结构体里都是整数，没有空隙。
     bytes.extend(unsafe { std::slice::from_raw_parts((&raw const header).cast::<u8>(), header.biSize as usize) });
-    bytes.extend(pixels);
+    bytes.extend(&pixels);
     if let Err(error) = std::fs::write(file, bytes) {
         println!("      {}: {error}", file.display());
     }
+    pixels
 }
 
 // MARK: 进程

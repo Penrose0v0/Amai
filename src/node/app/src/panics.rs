@@ -48,8 +48,8 @@ mod tests {
         let output = format!("{}{}", String::from_utf8_lossy(&child.stdout), String::from_utf8_lossy(&child.stderr));
         assert!(child.status.success(), "{output}");
         assert!(!output.contains(SECRET), "{output}");
-        // 位置里有文件、行与列。
-        let places = output.matches(&format!("location=\"{}:", file!())).count();
+        // 位置里有文件、行与列。日志里的反斜杠是转义过的。
+        let places = output.matches(&format!("location=\"{}:", file!().escape_debug())).count();
         assert_eq!(places, 2, "{output}");
         assert!(output.contains("thread=\"reader\""), "{output}");
         assert!(output.contains("task=\"recognition\""), "{output}");

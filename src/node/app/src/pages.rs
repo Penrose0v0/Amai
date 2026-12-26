@@ -12,7 +12,7 @@ mod system;
 #[cfg(all(feature = "demo", target_os = "macos"))]
 pub(crate) use system::FRAME_NAME;
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
@@ -40,8 +40,7 @@ pub(crate) struct Pages {
     allows_inspection: bool,
     /// 创建窗口要等网页视图起来，不能在主线程上等；一次只创建一个，连着点两下不会得到两个。
     opening: Mutex<()>,
-    /// 已经创建、还没有加载好的：加载好之后才显示。
-    unseen: Mutex<HashSet<Page>>,
+    unseen: Mutex<Unseen>,
     crashes: Mutex<HashMap<Page, Crashes>>,
 }
 
@@ -85,7 +84,7 @@ impl Pages {
             let pages = &app.state::<Parts>().pages;
             match pages.obtain(&app, page) {
                 // 还没有加载好的，加载好之后自己会显示。
-                Ok(window) if !pages.unseen.lock().unwrap().contains(&page) => show(&window, page),
+                Ok(window) if !pages.unseen.lock().unwrap().contains(page) => show(&window, page),
                 Ok(_) => {}
                 Err(error) => tracing::error!(page = page.label(), %error, "a window could not be opened"),
             }
@@ -158,7 +157,7 @@ impl Pages {
 
     /// 页面加载好了，返回该不该显示它的窗口。重新加载的不用：窗口早就在了，或者用户已经切到别处。
     pub fn is_first_load(&self, page: Page) -> bool {
-        self.unseen.lock().unwrap().remove(&page)
+        self.unseen.lock().unwrap().loaded(page)
     }
 
     /// 窗口已经销毁，或者页面的进程没有了：它的调用没有人要。
@@ -182,19 +181,17 @@ impl Pages {
             builder = builder.min_inner_size(width, height);
         }
         // 面板什么时候显示由面板决定。
-        if page != Page::Assistant {
-            self.unseen.lock().unwrap().insert(page);
-        }
+        let unseen = (page != Page::Assistant).then(|| self.unseen.lock().unwrap().add(page));
         let window = system::decorate(builder, app, page).build()?;
 
         let events = window.clone();
-        window.on_window_event(move |event| on_window_event(&events, page, event));
+        window.on_window_event(move |event| on_window_event(&events, page, unseen, event));
         system::prepare(&window, page, &self.state_directory)?;
-        if page != Page::Assistant {
+        if let Some(unseen) = unseen {
             let late = window.clone();
             tauri::async_runtime::spawn(async move {
                 tokio::time::sleep(SHOW_ANYWAY).await;
-                if late.state::<Parts>().pages.is_first_load(page) {
+                if late.state::<Parts>().pages.unseen.lock().unwrap().forget(page, unseen) {
                     tracing::warn!(page = page.label(), "a page took too long to load");
                     show(&late, page);
                 }
@@ -236,7 +233,7 @@ impl Pages {
     }
 }
 
-fn on_window_event(window: &WebviewWindow, page: Page, event: &WindowEvent) {
+fn on_window_event(window: &WebviewWindow, page: Page, unseen: Option<u64>, event: &WindowEvent) {
     let app = window.app_handle();
     let parts = window.state::<Parts>();
     match event {
@@ -248,7 +245,9 @@ fn on_window_event(window: &WebviewWindow, page: Page, event: &WindowEvent) {
         // 从面板到了应用的另一个窗口，又从那里离开了应用：面板也该收起。
         WindowEvent::Focused(false) => parts.panel.lost_focus(app),
         WindowEvent::Destroyed => {
-            parts.pages.is_first_load(page);
+            if let Some(unseen) = unseen {
+                parts.pages.unseen.lock().unwrap().forget(page, unseen);
+            }
             parts.pages.cancel_calls(page);
             system::closed(page);
             parts.page_closed(app, page);
@@ -282,6 +281,37 @@ pub(crate) fn hide_all(app: &AppHandle) {
 fn is_page(url: &Url) -> bool {
     let (scheme, host) = if cfg!(windows) { ("http", "tauri.localhost") } else { ("tauri", "localhost") };
     url.scheme() == scheme && url.host_str() == Some(host)
+}
+
+/// 已经创建、还没有加载好的窗口，加载好之后才显示。
+///
+/// 一个页面的窗口关掉之后可以马上再打开，所以每个窗口有自己的编号：前一个留下的计时与事件不能算到后一个头上，否则它永远不会显示。
+#[derive(Default)]
+struct Unseen {
+    last: u64,
+    windows: HashMap<Page, u64>,
+}
+
+impl Unseen {
+    fn add(&mut self, page: Page) -> u64 {
+        self.last += 1;
+        self.windows.insert(page, self.last);
+        self.last
+    }
+
+    fn contains(&self, page: Page) -> bool {
+        self.windows.contains_key(&page)
+    }
+
+    /// 页面加载好了。返回它的窗口是不是还没有显示过。
+    fn loaded(&mut self, page: Page) -> bool {
+        self.windows.remove(&page).is_some()
+    }
+
+    /// 不再等这一个窗口。返回它是不是还没有显示过。
+    fn forget(&mut self, page: Page, window: u64) -> bool {
+        self.windows.get(&page) == Some(&window) && self.loaded(page)
+    }
 }
 
 /// 一个页面最近的崩溃。
@@ -319,6 +349,30 @@ mod tests {
         ] {
             assert!(!is_page(&url.parse().unwrap()), "{url}");
         }
+    }
+
+    #[test]
+    fn a_window_is_shown_once_by_its_page_or_its_deadline() {
+        let mut unseen = Unseen::default();
+        let first = unseen.add(Page::Settings);
+        assert!(unseen.contains(Page::Settings) && !unseen.contains(Page::Main));
+        assert!(unseen.loaded(Page::Settings));
+        assert!(!unseen.loaded(Page::Settings) && !unseen.forget(Page::Settings, first));
+
+        let second = unseen.add(Page::Settings);
+        assert!(unseen.forget(Page::Settings, second));
+        assert!(!unseen.loaded(Page::Settings));
+    }
+
+    #[test]
+    fn a_closed_window_does_not_affect_the_next_one_of_its_page() {
+        let mut unseen = Unseen::default();
+        let closed = unseen.add(Page::Settings);
+        assert!(unseen.forget(Page::Settings, closed));
+        let current = unseen.add(Page::Settings);
+        assert!(!unseen.forget(Page::Settings, closed));
+        assert!(unseen.contains(Page::Settings));
+        assert!(unseen.forget(Page::Settings, current));
     }
 
     #[test]

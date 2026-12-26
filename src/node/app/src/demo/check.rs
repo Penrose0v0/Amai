@@ -39,6 +39,8 @@ const ALL: &[&str] = &[
     "tray",
     "hot-key",
     "panel",
+    #[cfg(windows)]
+    "material",
     "pairing",
     "single",
     "crash",
@@ -56,6 +58,13 @@ pub(super) async fn run(app: AppHandle, node: FakeNode, state_directory: PathBuf
     check.on_main(|_| system::forget_places()).await;
     let started = check.until(|check| check.node.events().iter().any(|event| event == "started")).await;
     check.expect("the node starts after the app is up", started, "");
+    #[cfg(windows)]
+    if !std::env::args().any(|argument| argument == crate::app::IN_BACKGROUND) {
+        // 先等它出来再关掉，否则它会在后面的检查中途抢走键盘。
+        let shown = check.shown(Page::Main).await;
+        check.expect("opening the app brings up its main window", shown.is_some(), shown);
+        check.close(Page::Main).await;
+    }
 
     let names = if names.is_empty() { ALL.iter().map(|name| (*name).to_owned()).collect() } else { names };
     for name in names {
@@ -76,6 +85,8 @@ pub(super) async fn run(app: AppHandle, node: FakeNode, state_directory: PathBuf
             "session" => app::session(&mut check).await,
             "hot-key" => panel::hot_key(&mut check).await,
             "panel" => panel::panel(&mut check).await,
+            #[cfg(windows)]
+            "material" => panel::material(&mut check).await,
             "pairing" => panel::pairing(&mut check).await,
             _ => check.expect("a known check", false, name),
         }
