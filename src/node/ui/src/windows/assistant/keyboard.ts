@@ -1,10 +1,11 @@
 import { type RefObject, useEffect, useEffectEvent } from 'react'
 import { hasOpenLayer } from '@/lib/list-navigation'
+import { isComposing } from '@/lib/platform'
 
 /** Esc 收起面板。输入法正在组字时它是放弃这次输入；开着菜单、对话框时先关掉它们。 */
 export function useEscape(close: () => void): void {
   const handle = useEffectEvent((event: KeyboardEvent) => {
-    if (event.key !== 'Escape' || event.isComposing || event.keyCode === 229 || event.defaultPrevented || hasOpenLayer()) return
+    if (event.key !== 'Escape' || isComposing(event) || event.defaultPrevented || hasOpenLayer()) return
     event.preventDefault()
     close()
   })
