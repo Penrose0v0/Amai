@@ -3,8 +3,7 @@
  * 用来制造界面自己造不出来的情况：断开 Hub、别处的修改、菜单栏发来的跳转。
  */
 import type { MessageInitShape } from '@bufbuild/protobuf'
-import type { WatchNavigationResponseSchema} from '@/gen/amai/node/v1/node_pb';
-import { HubPhase, Platform, RecordingState, type Window } from '@/gen/amai/node/v1/node_pb'
+import { HubPhase, Platform, RecordingState, type WatchNavigationResponseSchema, type Window } from '@/gen/amai/node/v1/node_pb'
 import type { Locale } from '@/lib/i18n'
 import { platform } from '@/lib/platform'
 import { Cell } from './cell'
@@ -32,6 +31,8 @@ export class MockWorld {
   readonly store = new Store()
   readonly node = new Cell<NodeState>({ recording: RecordingState.RUNNING, hub: HubPhase.CONNECTED, remote: false, onboardingRequired: false })
   readonly navigation = new Cell<{ window: Window; destination: Destination } | undefined>(undefined)
+  /** 交给系统浏览器打开的地址与页面：只记下来，不真的打开。 */
+  readonly opened: string[] = []
   readonly options: MockOptions
 
   constructor(options: MockOptions) {

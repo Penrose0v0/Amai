@@ -2,7 +2,7 @@
 // 以及同机连接的本地引导令牌（docs/host-client-architecture.md §5.4、§6.2；E19 的实测结论）。
 //
 // 这个包不解析请求体里的任何身份声明：设备只由令牌得出，令牌只由"用登记过的密钥对 Hub 的一次性 nonce 签名"
-// 或"同机 Unix socket 上同一用户出示本地令牌"得到。访问主体（domain.Principal）由设备的角色得出。
+// 或"在本机通道上由同一用户出示本地令牌"得到。访问主体（domain.Principal）由设备的角色得出。
 package auth
 
 import (
@@ -22,8 +22,9 @@ import (
 	"net"
 	"os"
 	"path/filepath"
-	"runtime"
 	"time"
+
+	"github.com/Penrose0v0/Amai/src/hub/internal/files"
 )
 
 const (
@@ -70,11 +71,9 @@ func LoadOrCreateIdentity(dataDir string, now time.Time) (*HubIdentity, error) {
 }
 
 func loadIdentity(keyPath, certPath string) (*HubIdentity, error) {
-	// 私钥文件的权限被放宽过（复制、恢复备份）时收紧回 0600；收紧不了就不用它。
-	if info, err := os.Stat(keyPath); err == nil && runtime.GOOS != "windows" && info.Mode().Perm()&0o077 != 0 {
-		if err := os.Chmod(keyPath, 0o600); err != nil {
-			return nil, fmt.Errorf("auth: hub key is readable by other users and cannot be restricted: %w", err)
-		}
+	// 私钥文件的访问权限被放宽过（复制、恢复备份）时收紧；收紧不了就不用它。
+	if err := files.EnsurePrivate(keyPath); err != nil {
+		return nil, fmt.Errorf("auth: hub key: %w", err)
 	}
 	keyPEM, err := os.ReadFile(keyPath)
 	if err != nil {
@@ -100,7 +99,7 @@ func loadIdentity(keyPath, certPath string) (*HubIdentity, error) {
 }
 
 func createIdentity(dir, keyPath, certPath string, now time.Time) (*HubIdentity, error) {
-	if err := os.MkdirAll(dir, 0o700); err != nil {
+	if err := files.EnsurePrivateDirectory(dir); err != nil {
 		return nil, fmt.Errorf("auth: identity directory: %w", err)
 	}
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)

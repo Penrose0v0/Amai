@@ -7,8 +7,10 @@ use std::time::Duration;
 
 use amai_contract::{hub, node as pb};
 use amai_node_core::config::{HotKey, Language};
-use amai_node_core::instance::Os;
 use amai_node_core::hub::Priority;
+use amai_node_core::hub::pairing::PairingPrompt;
+use amai_node_core::instance::Os;
+use amai_node_core::node::shell::Shell;
 use amai_node_core::service::{Api, Body, HubForward, full_body};
 use buffa::Message;
 use bytes::Bytes;
@@ -19,7 +21,7 @@ use http::{Request, Response};
 use tokio::sync::watch;
 use tokio_stream::wrappers::WatchStream;
 
-use crate::node::{Handles, Node, PairingPrompt, Shell, ShellStatus};
+use crate::node::{Handles, Node, ShellStatus};
 
 const NODE: &str = "amai.node.v1.NodeService";
 const ASSISTANT: &str = "amai.node.v1.AssistantService";
@@ -543,37 +545,6 @@ fn image(id: &str) -> Result<Response<Body>, ConnectError> {
 /// 单元测试用：没有外壳的 [`Handles`]。
 #[cfg(test)]
 pub fn no_handles() -> Handles {
+    use amai_node_core::node::shell::NoShell;
     Handles { shell: Arc::new(NoShell), updater: Arc::new(NoShell) }
-}
-
-#[cfg(test)]
-struct NoShell;
-
-#[cfg(test)]
-impl Shell for NoShell {
-    fn show_window(&self, _: pb::Window) {}
-    fn show_onboarding(&self) {}
-    fn hide_panel(&self) {}
-    fn choose_folder(&self) -> BoxFuture<'static, Option<std::path::PathBuf>> {
-        Box::pin(std::future::ready(None))
-    }
-    fn reveal(&self, _: crate::node::Reveal) -> Result<(), crate::node::ShellError> {
-        Ok(())
-    }
-    fn open_url(&self, _: &str) -> Result<(), crate::node::ShellError> {
-        Ok(())
-    }
-    fn open_at_login(&self) -> pb::OpenAtLogin {
-        pb::OpenAtLogin::Unavailable
-    }
-    fn set_open_at_login(&self, _: bool) -> Result<pb::OpenAtLogin, crate::node::ShellError> {
-        Ok(pb::OpenAtLogin::Unavailable)
-    }
-    fn relaunch(&self) {}
-}
-
-#[cfg(test)]
-impl crate::node::Updater for NoShell {
-    fn install(&self) {}
-    fn dismiss_failure(&self) {}
 }
