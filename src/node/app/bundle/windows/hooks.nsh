@@ -29,10 +29,13 @@ Var Aside
   ; 开始菜单里已经有了；要不要再放一个到桌面上由用户勾选。
   !define MUI_FINISHPAGE_SHOWREADME_NOTCHECKED
 
+  ; 数据目录的名字，与 src/node/core/src/instance.rs 相同："Amai"、"Amai-Dev"。
+  !searchreplace DATAFOLDER "${PRODUCTNAME}" " " "-"
+
   ; 语言文件还没有载入，只能写语言的编号。英语在最前面：系统是其他语言时用第一个。
-  LangString keepsData 1033 "${PRODUCTNAME} will be uninstalled from the folder below. Your data is not deleted: it stays in $LOCALAPPDATA\${PRODUCTNAME}, and ${PRODUCTNAME} finds it again if you reinstall. Delete that folder yourself if you no longer want it."
-  LangString keepsData 2052 "将从下面的文件夹卸载 ${PRODUCTNAME}。你的数据不会被删除：它留在 $LOCALAPPDATA\${PRODUCTNAME}，重新安装之后 ${PRODUCTNAME} 会接着使用。不再需要时，请自己删除那个文件夹。"
-  LangString keepsData 1041 "以下のフォルダから ${PRODUCTNAME} をアンインストールします。データは削除されず、$LOCALAPPDATA\${PRODUCTNAME} に残ります。再インストールすると、そのまま引き続き使えます。不要な場合は、このフォルダをご自身で削除してください。"
+  LangString keepsData 1033 "${PRODUCTNAME} will be uninstalled from the folder below. Your data is not deleted: it stays in $LOCALAPPDATA\${DATAFOLDER}, and ${PRODUCTNAME} finds it again if you reinstall. Delete that folder yourself if you no longer want it."
+  LangString keepsData 2052 "将从下面的文件夹卸载 ${PRODUCTNAME}。你的数据不会被删除：它留在 $LOCALAPPDATA\${DATAFOLDER}，重新安装之后 ${PRODUCTNAME} 会接着使用。不再需要时，请自己删除那个文件夹。"
+  LangString keepsData 1041 "以下のフォルダから ${PRODUCTNAME} をアンインストールします。データは削除されず、$LOCALAPPDATA\${DATAFOLDER} に残ります。再インストールすると、そのまま引き続き使えます。不要な場合は、このフォルダをご自身で削除してください。"
 
   ; 窗口出现之前。
   Function Prepare
@@ -44,7 +47,7 @@ Var Aside
 
   ; 在选择目录的页面上，每次改动之后调用；Abort 表示不能装在这里。
   Function .onVerifyInstDir
-    ${If} $INSTDIR == "$LOCALAPPDATA\${PRODUCTNAME}"
+    ${If} $INSTDIR == "$LOCALAPPDATA\${DATAFOLDER}"
       Abort
     ${EndIf}
   FunctionEnd

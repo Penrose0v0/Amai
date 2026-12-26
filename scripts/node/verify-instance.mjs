@@ -17,12 +17,13 @@
 //   --pictures <目录>      把各窗口在三种语言下的样子存成 PNG
 //   --keep                 结束后留下实例的数据
 //
-import { execFileSync, spawn } from 'node:child_process'
-import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 
+import { Installation } from './installation.mjs'
 import { InstanceClient, contract, sleep } from './instance-client.mjs'
 
 const { positionals, values: options } = parseArgs({
@@ -42,19 +43,13 @@ const { NoteService } = await contract('amai/v1/note_pb')
 const { PrivacyService } = await contract('amai/v1/privacy_pb')
 const { PrivacyLevel } = await contract('amai/v1/common_pb')
 
-const windows = process.platform === 'win32'
-const installed = locate(resolve(positionals[0]))
-if (!/^test-[a-z0-9-]{1,24}$/.test(installed.variant)) {
+const installed = new Installation(resolve(positionals[0]))
+if (!installed.isTest) {
   console.error(`✗ ${positionals[0]} is not a test instance; package one with AMAI_VARIANT=test-<name>`)
   process.exit(2)
 }
-// 与 src/node/core/src/instance.rs 相同。
-const own = {
-  data: join(windows ? process.env.LOCALAPPDATA : join(homedir(), 'Library/Application Support'), installed.variant.replace('test-', 'Amai-Test-')),
-  memory: join(homedir(), `.amai-${installed.variant}`),
-}
-if (existsSync(own.data)) {
-  console.error(`✗ ${own.data} already exists; remove what an earlier check left behind first`)
+if (existsSync(installed.data)) {
+  console.error(`✗ ${installed.data} already exists; remove what an earlier check left behind first`)
   process.exit(2)
 }
 
@@ -74,22 +69,22 @@ try {
   fail(error.message)
   await app?.quit().catch(() => {})
 } finally {
-  for (let waited = 0; running().length > 0 && waited < 200; waited += 1) await sleep(100)
-  if (options.keep) console.log(`  the data was kept: ${own.data}`)
-  else erase()
+  for (let waited = 0; installed.running().length > 0 && waited < 200; waited += 1) await sleep(100)
+  if (options.keep) console.log(`  the data was kept: ${installed.data}`)
+  else installed.erase()
 }
 console.log(failures === 0 ? `✓ ${installed.name} ${installed.version} works` : `✗ ${failures} check(s) failed`)
 process.exit(failures > 0 ? 1 : 0)
 
 async function verify() {
   step(`first start of ${installed.name} ${installed.version}`)
-  forgetPreferences()
-  if (options.data) cpSync(resolve(options.data), own.data, { recursive: true })
+  installed.forgetPreferences()
+  if (options.data) cpSync(resolve(options.data), installed.data, { recursive: true })
   if (options.preferences) {
     execFileSync('defaults', ['import', installed.identifier, resolve(options.preferences)])
     execFileSync('defaults', ['write', installed.identifier, 'amai.captureIntent', 'paused'])
   }
-  app = new InstanceClient(own.data)
+  app = new InstanceClient(installed.data)
   let node = app.client(NodeService)
   const { pid } = await start()
   let status = await connected(node)
@@ -144,10 +139,10 @@ async function verify() {
   check(await isKept(), 'a note was written and read back')
 
   step('opening it again while it runs')
-  for (const again of windows ? [launch] : [reopen, launch]) {
-    again()
+  for (const again of ['reopen', 'launch']) {
+    installed[again]()
     const seen = await shown('main')
-    await until(() => running('Amai').length === 1, 'only one copy is running')
+    await until(() => installed.running('Amai').length === 1, 'only one copy is running')
     check(seen.pid === pid, 'it is the first one')
     await closed('main')
   }
@@ -156,7 +151,7 @@ async function verify() {
   await quit()
 
   step('starting at login')
-  app = new InstanceClient(own.data)
+  app = new InstanceClient(installed.data)
   node = app.client(NodeService)
   await start('--background')
   status = await connected(node)
@@ -169,7 +164,7 @@ async function verify() {
   await quit()
 
   step('the logs')
-  const logs = join(own.data, 'logs')
+  const logs = join(installed.data, 'logs')
   const lines = readdirSync(logs).flatMap((name) => readFileSync(join(logs, name), 'utf8').split('\n').map((text) => ({ name, text })))
   // Hub 的日志是 JSON。
   const errors = lines.filter(({ text }) => / ERROR |"level":"ERROR"/.test(text))
@@ -180,18 +175,18 @@ async function verify() {
 
 /** 启动，等它能回答。 */
 async function start(...args) {
-  launch(...args)
+  installed.launch(...args)
   try {
     return await app.look()
   } catch (error) {
-    throw new Error(`the app did not start (${error.message}); see ${join(own.data, 'logs')}`)
+    throw new Error(`the app did not start (${error.message}); see ${join(installed.data, 'logs')}`)
   }
 }
 
 async function quit() {
   const asked = Date.now()
   await app.quit()
-  await until(() => running().length === 0, 'the app and its Hub are gone')
+  await until(() => installed.running().length === 0, 'the app and its Hub are gone')
   console.log(`    after ${((Date.now() - asked) / 1000).toFixed(1)} s`)
 }
 
@@ -244,77 +239,4 @@ async function until(holds, what, limit = 20_000, found = () => '') {
   for (const deadline = Date.now() + limit; Date.now() < deadline; await sleep(200)) if (await holds()) return ok(what)
   const last = found()
   fail(`${what}: not within ${limit / 1000} s${last ? ` (${last})` : ''}`)
-}
-
-// 各平台的部分
-
-/** 包是什么：名字、版本、变体与程序。 */
-function locate(path) {
-  if (!windows) {
-    const about = JSON.parse(execFileSync('plutil', ['-convert', 'json', '-o', '-', join(path, 'Contents/Info.plist')], { encoding: 'utf8' }))
-    return {
-      path, name: about.CFBundleDisplayName, version: about.CFBundleShortVersionString, identifier: about.CFBundleIdentifier,
-      variant: about.AmaiInstanceVariant ?? '', programs: join(path, 'Contents/MacOS'),
-    }
-  }
-  // 变体编在程序里，从外面只看得到产品的名字。
-  const about = powershell(`$v = (Get-Item -LiteralPath '${join(path, 'Amai.exe')}').VersionInfo; "$($v.ProductName)|$($v.ProductVersion)"`)
-  const [name, version] = about.split('|')
-  return { path, name, version, variant: name.replace(/^Amai Test /, 'test-'), programs: path }
-}
-
-/** 像从访达里那样再打开一次：系统只通知正在运行的那个。 */
-function reopen() {
-  execFileSync('open', [installed.path])
-}
-
-/** 启动一个新的进程，不管有没有在运行的。 */
-function launch(...args) {
-  if (!windows) {
-    // 经 LaunchServices：直接启动的进程会沿用终端的屏幕录制授权。
-    execFileSync('open', ['-n', installed.path, ...(args.length ? ['--args', ...args] : [])])
-  } else if (process.env.SESSIONNAME) {
-    spawn(join(installed.path, 'Amai.exe'), args, { detached: true, stdio: 'ignore' }).unref()
-  } else {
-    // SSH 的会话没有桌面。计划任务直接启动程序，在已经登录的桌面上。
-    const task = `amai-verify-${installed.variant}`
-    const argument = args.length ? ` -Argument '${args.join(' ')}'` : ''
-    powershell(`
-      $action = New-ScheduledTaskAction -Execute '${join(installed.path, 'Amai.exe')}'${argument}
-      $who = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\\$env:USERNAME" -LogonType Interactive -RunLevel Limited
-      $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit 0
-      Register-ScheduledTask -TaskName '${task}' -Action $action -Principal $who -Settings $settings -Force | Out-Null
-      Start-ScheduledTask -TaskName '${task}'
-      Unregister-ScheduledTask -TaskName '${task}' -Confirm:$false`)
-  }
-}
-
-/** 从这个包里运行着的程序的进程号；给出名字时只有那一个，否则是应用与它的 Hub。 */
-function running(name = '') {
-  if (windows) {
-    const listed = powershell(`Get-Process ${name || 'Amai, amai-hub'} -ErrorAction SilentlyContinue | Where-Object { $_.Path -like '${installed.programs}\\*' } | ForEach-Object Id`)
-    return listed.split(/\s+/).filter(Boolean).map(Number)
-  }
-  const listed = execFileSync('ps', ['-axo', 'pid=,comm='], { encoding: 'utf8' }).split('\n')
-  return listed.filter((line) => line.includes(`${installed.programs}/`) && (!name || line.endsWith(`/${name}`))).map((line) => Number.parseInt(line, 10))
-}
-
-/** macOS 的偏好不在数据目录里。Windows 的在。 */
-function forgetPreferences() {
-  if (!windows) execFileSync('sh', ['-c', 'defaults delete "$1" 2>/dev/null || true', 'sh', installed.identifier])
-}
-
-/** 这次检查留下的一切。只有测试实例的名字能走到这里。 */
-function erase() {
-  forgetPreferences()
-  const left = [own.data, own.memory]
-  if (!windows) {
-    for (const place of ['WebKit', 'Caches', 'HTTPStorages']) left.push(join(homedir(), 'Library', place, installed.identifier))
-  }
-  for (const path of left) rmSync(path, { recursive: true, force: true, maxRetries: 20, retryDelay: 200 })
-}
-
-function powershell(script) {
-  const encoded = Buffer.from(`$ProgressPreference='SilentlyContinue'; $ErrorActionPreference='Stop'; ${script}`, 'utf16le').toString('base64')
-  return execFileSync('powershell', ['-NoProfile', '-NonInteractive', '-EncodedCommand', encoded], { encoding: 'utf8', windowsHide: true }).trim()
 }
