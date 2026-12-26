@@ -2,6 +2,7 @@ import Foundation
 
 // 把一个场景跑过整条管线，收齐证据。感知一侧（场景世界、正式的采集器、Apple Vision）在本进程里运行；
 // 批次从 `RecordingBatchSink` 出来之后交给被测系统，之后的入库、读取、记忆生成与问答全部经 `SystemUnderTest`。
+// 评价另一个进程里的 Node 时（`SUTDriver.node`），本进程里只有场景世界，采集器、识别与封装在那个进程里。
 
 public enum ScenarioRunner {
     /// 没有选引擎时读主数据库用的访问主体：与本机引擎相同的可见范围（L4 之外的全部）。
@@ -21,7 +22,8 @@ public enum ScenarioRunner {
         let directory = work.appendingPathComponent("store", isDirectory: true)
         // 外部 Agent 问答时，对外 MCP 的"现在"固定在提问的时刻（与助手问答相同，§7.8）。
         let externalNow = options.agentQA != nil && engine != nil ? AgentQARunner.now(scenario) : nil
-        let sut = try await driver(options).createStore(
+        let driver = try driver(options)
+        let sut = try await driver.createStore(
             SUTStoreSpec(directory: directory, storesImages: options.storesImages, writesSyntheticMarker: true, scratch: work, externalNow: externalNow)
         )
         if cloud { try await sut.authorizeCloudEngine("claude-code") }
@@ -30,9 +32,18 @@ public enum ScenarioRunner {
         func probe() async -> HubProbe? { await HubProbe.take(sut, pids: hubPIDs) }
         let range = ScenarioTimeline.range(scenario)
         let content = ScenarioTimeline.activeSeconds(scenario)
-        let feed: any ScenarioFeed = options.mode == "direct"
-            ? DirectSession(scenario, sut: sut)
-            : try PerceptionSession(scenario, sut: sut, work: work, storesImages: options.storesImages)
+        let feed: any ScenarioFeed
+        // 感知所在的另一个进程：入库阶段的资源改读它的。
+        var nodePID: Int32?
+        if options.mode == "direct" {
+            feed = DirectSession(scenario, sut: sut)
+        } else if let node = driver.node {
+            let session = try await NodeProcessSession(scenario, node: node, sut: sut, work: work, storesImages: options.storesImages)
+            nodePID = session.pid
+            feed = session
+        } else {
+            feed = try PerceptionSession(scenario, sut: sut, work: work, storesImages: options.storesImages)
+        }
 
         var resources: [StageResources] = []
         var generation: GenerationArtifacts?
@@ -57,7 +68,7 @@ public enum ScenarioRunner {
         for day in 0...lastDay {
             let dayEnd = calendar.date(byAdding: .day, value: day + 1, to: scenario.day0)!
             log("\(scenario.id)：\(options.mode == "direct" ? "按构造入库" : "采集与入库")（第 \(day + 1)/\(lastDay + 1) 天）")
-            let meter = ResourceMeter("ingest", hub: await probe())
+            let meter = ResourceMeter("ingest", hub: await probe(), node: nodePID)
             try await feed.advance(to: min(dayEnd, range.end.addingTimeInterval(1)))
             ingestMeters.append(meter.stop(hub: await probe()))
             if let loop {
@@ -79,6 +90,7 @@ public enum ScenarioRunner {
             scenario: scenario, datasetId: datasetId, mode: options.mode, directory: directory, sut: sut, trace: trace,
             sightings: ScenarioTimeline.sightings(scenario, excluded: excluded)
         )
+        run.notes += trace.notes.map { "\(datasetId)：\($0)" }
 
         // 主数据库里的感知数据（每个窗口面一条）。
         for batch in trace.batches {
