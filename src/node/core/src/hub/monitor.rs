@@ -179,7 +179,12 @@ mod tests {
     use super::*;
 
     fn handshake(protocol_version: i32, min_client_protocol_version: i32) -> HubHandshake {
-        HubHandshake { hub_version: "0.5.0".into(), protocol_version, min_client_protocol_version }
+        HubHandshake {
+            hub_version: "0.5.0".into(),
+            protocol_version,
+            min_client_protocol_version,
+            needs_update: false,
+        }
     }
 
     /// 按顺序给出结果的假连接，记下每次去看的时刻（从开始起的秒数）。

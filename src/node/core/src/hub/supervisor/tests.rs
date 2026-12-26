@@ -122,7 +122,12 @@ fn hold(path: &Path) -> File {
 }
 
 fn handshake(protocol_version: i32, min_client_protocol_version: i32) -> HubHandshake {
-    HubHandshake { hub_version: "0.5.0".into(), protocol_version, min_client_protocol_version }
+    HubHandshake {
+        hub_version: "0.5.0".into(),
+        protocol_version,
+        min_client_protocol_version,
+        needs_update: false,
+    }
 }
 
 async fn wait(supervisor: &HubSupervisor, wanted: impl Fn(&HubProcessPhase) -> bool) -> HubProcessPhase {

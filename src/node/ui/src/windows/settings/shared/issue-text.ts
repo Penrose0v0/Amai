@@ -91,6 +91,9 @@ export function remoteHubText(hub: HubConnection): string {
       return t('这个地址上的不是配对时的 Amai Hub。如果那台 Mac 重装过 Amai，请重新配对。')
     case HubPhase.INCOMPATIBLE:
       return t('Hub 的版本（{0}）与这个 App 不兼容。', hub.hubVersion)
+    case HubPhase.CONNECTED:
+      // 连着还要说明的只有一种情况：那边太旧（needsUpdate）。
+      return t('「{0}」上的 Amai 版本太旧，还收不下这台 Mac 的记录。记录先保存在这台 Mac 上，那边更新之后自动补传。', hub.name)
     default:
       return t('连不上「{0}」上的 Amai Hub。屏幕记录先保存在这台 Mac 上，连上之后自动补传。', hub.name)
   }

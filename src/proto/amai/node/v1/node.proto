@@ -167,6 +167,8 @@ message HubConnection {
   int32 progress_percent = 6;
   int32 attempt = 7;
   HubFailure failure = 8;
+  // 连着，但 Hub 的 L4 规则比这个应用的旧，收不下这台设备的记录：先留在这台设备上，Hub 更新后补传。其余的照常。
+  bool needs_update = 9;
 }
 
 enum IssueKind {

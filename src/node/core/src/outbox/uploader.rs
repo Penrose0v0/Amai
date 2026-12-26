@@ -277,9 +277,11 @@ impl Uploader {
         }
 
         let UploadOptions { max_records, max_bytes, .. } = self.options;
+        let takes_records = self.transport.takes_records();
         let (stream_id, acknowledged, records) = self
             .on_outbox(move |outbox| {
-                Ok((outbox.stream_id(), outbox.tombstone_ack()?, outbox.due(max_records, max_bytes)?))
+                let records = if takes_records { outbox.due(max_records, max_bytes)? } else { Vec::new() };
+                Ok((outbox.stream_id(), outbox.tombstone_ack()?, records))
             })
             .await?;
         let is_poll_due = state.next_poll.is_none_or(|at| at <= Instant::now());
@@ -328,6 +330,10 @@ impl Uploader {
     /// 没有可以发的：歇到下一次询问墓碑，或最早一条的重试时刻。
     async fn rest(&self, state: &RoundState) -> Result<Round, Failure> {
         let poll = state.next_poll.map_or(Duration::ZERO, |at| at.saturating_duration_since(Instant::now()));
+        if !self.transport.takes_records() {
+            // Hub 更新时连接会断开一次，重新连上时由 `retry_now` 叫醒。
+            return Ok(Round::Idle(poll.max(MIN_REST)));
+        }
         let retry = self.on_outbox(Outbox::next_attempt).await?.map(|at| {
             let left = at.duration_since(self.outbox.now());
             Duration::try_from(left).unwrap_or_default()

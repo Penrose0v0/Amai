@@ -44,6 +44,8 @@ pub(super) struct State {
     pub answers: VecDeque<Answer>,
     /// 除 `Submit` 之外的调用都这样失败。
     pub outage: Option<TransportError>,
+    /// 规则太旧，收不下这台设备的记录。
+    pub is_outdated: bool,
     /// 下一次 `Submit` 收到之后停在那里，到放行为止。
     pub hold: Option<Hold>,
 }
@@ -137,6 +139,10 @@ pub(super) fn unavailable() -> TransportError {
 }
 
 impl IngestTransport for FakeHub {
+    fn takes_records(&self) -> bool {
+        !self.state().is_outdated
+    }
+
     fn has_image<'a>(&'a self, sha256: &'a str, _content_type: &'a str) -> BoxFuture<'a, Reply<bool>> {
         self.simple(Call::HasImage(sha256.to_owned()), |state| state.images.contains(sha256))
     }

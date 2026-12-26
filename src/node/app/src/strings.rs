@@ -72,6 +72,7 @@ pub struct Strings {
     pub hub_incompatible: String,
     pub hub_legacy_data: String,
     pub remote_unreachable: String,
+    pub remote_needs_update: String,
     pub remote_needs_pairing: String,
     pub remote_identity_changed: String,
 

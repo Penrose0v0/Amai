@@ -12,6 +12,7 @@
 //! - 取消：丢弃 future、流或响应体即断开连接，Hub 随之停止处理。
 
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use bytes::{Bytes, BytesMut};
@@ -34,6 +35,7 @@ use super::endpoint::{Dialer, HubEndpoint};
 use super::errors::{HubError, HubTransportError};
 use super::permits::{Permits, Priority};
 use super::{MIN_HUB_PROTOCOL_VERSION, PROTOCOL_VERSION};
+use crate::rules;
 
 const DEFAULT_TIMEOUT: Duration = Duration::from_secs(30);
 
@@ -91,6 +93,8 @@ struct Shared {
     permits: Permits,
     authenticator: Arc<dyn HubAuthenticator>,
     trouble: Arc<Notify>,
+    /// 最近一次握手时，Hub 的规则比这里的旧。
+    needs_update: AtomicBool,
 }
 
 /// 这个 Node 自己，握手时告诉 Hub。
@@ -107,6 +111,8 @@ pub struct HubHandshake {
     pub hub_version: String,
     pub protocol_version: i32,
     pub min_client_protocol_version: i32,
+    /// Hub 的 L4 规则比这里的旧：它收不下这台设备封装的记录，其余的照常。
+    pub needs_update: bool,
 }
 
 impl HubHandshake {
@@ -172,6 +178,7 @@ impl HubClient {
             permits: Permits::default(),
             authenticator,
             trouble: Arc::default(),
+            needs_update: AtomicBool::default(),
         };
         Self { shared: Arc::new(shared), priority: Priority::Normal, timeout: DEFAULT_TIMEOUT }
     }
@@ -221,11 +228,22 @@ impl HubClient {
             ..Default::default()
         };
         let reply = self.service(SessionServiceClient::new).hello(request).await?.into_owned();
+        let needs_update = !rules::is_accepted_with(&reply.l4_rules_version);
+        if needs_update && !self.shared.needs_update.load(Ordering::Relaxed) {
+            tracing::warn!(rules = reply.l4_rules_version, "the hub is too old for this device's records: they stay here");
+        }
+        self.shared.needs_update.store(needs_update, Ordering::Relaxed);
         Ok(HubHandshake {
             hub_version: reply.host_version,
             protocol_version: reply.protocol_version,
             min_client_protocol_version: reply.min_client_protocol_version,
+            needs_update,
         })
+    }
+
+    /// 最近一次握手时，Hub 收不收这台设备封装的记录（见 [`HubHandshake::needs_update`]）。
+    pub fn takes_records(&self) -> bool {
+        !self.shared.needs_update.load(Ordering::Relaxed)
     }
 
     /// 契约之外的 HTTP 请求（图像的读取与上传、管理端点）。

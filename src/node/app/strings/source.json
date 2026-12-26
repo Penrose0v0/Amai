@@ -86,6 +86,16 @@
       "ja": "「{0}」の Amai Hub に接続できません。画面の記録はこの PC に保存し、接続できたら自動的にアップロードします。"
     }
   },
+  "remote_needs_update": {
+    "zh-Hans": "「{0}」上的 Amai 版本太旧，还收不下这台 Mac 的记录。记录先保存在这台 Mac 上，那边更新之后自动补传。",
+    "en": "Amai on “{0}” is too old to take records from this Mac. They are kept on this Mac and uploaded once it is updated.",
+    "ja": "「{0}」の Amai はバージョンが古く、この Mac の記録を受け取れません。記録はこの Mac に保存し、アップデートされたら自動的にアップロードします。",
+    "windows": {
+      "zh-Hans": "「{0}」上的 Amai 版本太旧，还收不下这台电脑的记录。记录先保存在这台电脑上，那边更新之后自动补传。",
+      "en": "Amai on “{0}” is too old to take records from this PC. They are kept on this PC and uploaded once it is updated.",
+      "ja": "「{0}」の Amai はバージョンが古く、この PC の記録を受け取れません。記録はこの PC に保存し、アップデートされたら自動的にアップロードします。"
+    }
+  },
   "remote_needs_pairing": {
     "key": "「%@」上的 Amai Hub 不再接受这台 Mac，需要重新配对。",
     "windows": {
