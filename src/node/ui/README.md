@@ -105,6 +105,7 @@ t('已显示全部 {0} 条结果', count)
 1. 先在 `locales/zh-Hans.json` 里找有没有现成的：它从 macOS 版的译文导出（`npm run strings`），不手改。
 2. 没有时加到 `locales/ui/<页面>.json`，英文、日文都要写：`"重新读取": { "en": "Reload", "ja": "再読み込み" }`。
 3. 提到访达、菜单栏、系统设置、⌘ 这类只属于 macOS 的说法时，在 `locales/windows.json` 里给出 Windows 上的三种语言。测试会列出漏掉的。
+4. 英文里随数量变的词写在 `locales/plural.json`：`{0} {0:file|files}`。
 
 日期、数量、大小、相对时间用 `lib/format.ts`，不自己拼。等级、分类、应用的名称用 `lib/privacy.ts`、`lib/memory-categories.ts`、`lib/apps.ts`。用了 `memo` 的组件要自己调用 `useLocale()`，否则切换语言时不会更新。
 

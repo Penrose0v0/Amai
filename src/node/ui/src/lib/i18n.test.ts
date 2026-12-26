@@ -1,9 +1,10 @@
 import { describe, expect, test } from 'vitest'
 import en from '@/locales/en.json'
 import ja from '@/locales/ja.json'
+import plural from '@/locales/plural.json'
 import windows from '@/locales/windows.json'
 import zhHans from '@/locales/zh-Hans.json'
-import { LOCALES, locale, matchLocale, setLocale, t } from './i18n'
+import { LOCALES, locale, matchLocale, setLocale, t, type MessageKey } from './i18n'
 import { setPlatform } from './platform'
 
 const supplements = import.meta.glob<Record<string, Record<string, string>>>('../locales/ui/*.json', { eager: true, import: 'default' })
@@ -18,6 +19,7 @@ function* everyText(): Generator<{ key: string; locale: string; text: string; fr
       for (const [name, text] of Object.entries(texts)) yield { key, locale: name, text, from }
     }
   }
+  for (const [key, text] of Object.entries(plural)) yield { key, locale: 'en', text, from: 'plural.json' }
 }
 
 const argumentsOf = (text: string) => [...new Set([...text.matchAll(/\{(\d+)\}/g)].map((match) => match[1]))].sort().join()
@@ -115,6 +117,21 @@ describe('t', () => {
     expect(t('已显示全部 {0} 条结果', '12345')).toBe('已显示全部 12345 条结果')
     // 参数里的花括号不会被当成占位符再替换一次。
     expect(t('{0} 小时 {1} 分', '{1}', 5)).toBe('{1} 小时 5 分')
+  })
+
+  test('English follows the number', async () => {
+    await setLocale('en')
+    const written = (key: string, count: number) => (t as (key: MessageKey, ...counts: number[]) => string)(key as MessageKey, count, count, count)
+    for (const key of Object.keys(plural)) {
+      // 多于一个时就是导出的那一句。
+      expect(written(key, 5)).toBe(en[key as keyof typeof en].replace(/\{\d\}/g, '5'))
+      expect(written(key, 0)).toBe(written(key, 5).replaceAll('5', '0'))
+      expect(written(key, 1)).not.toBe(written(key, 5).replaceAll('5', '1'))
+    }
+    expect(t('已删除 {0} 条屏幕记录，以及 {1} 个不再被引用的内容块。', 1, 3)).toBe('Deleted 1 screen record and 3 text blocks that were no longer referenced.')
+    expect(t('新写入或更新 {0} 个文件，{1} 个文件内容没有变化。', 1, 1)).toBe('Wrote or updated 1 file; 1 file was unchanged.')
+    // 已经写成文字的数也一样。
+    expect(t('记录 {0} 条 · 文字 {1} 份', '1', '1,234')).toBe('1 record · 1,234 unique texts')
   })
 
   test('applies a language only after its strings have loaded', async () => {
