@@ -40,7 +40,9 @@ impl ImageEncoder for JpegImages {
 
 /// 解开自己编码的一张；读不出来时为 `None`。
 pub(super) fn decode(jpeg: &[u8]) -> Option<PixelImage> {
-    let options = DecoderOptions::default().jpeg_set_out_colorspace(ColorSpace::BGRA);
+    let side = usize::from(u16::MAX);
+    let options = DecoderOptions::default().set_max_width(side).set_max_height(side);
+    let options = options.jpeg_set_out_colorspace(ColorSpace::BGRA);
     let mut decoder = JpegDecoder::new_with_options(ZCursor::new(jpeg), options);
     let pixels = decoder.decode().ok()?;
     let (width, height) = decoder.dimensions()?;
@@ -99,11 +101,6 @@ impl ImageBuffer for Rows<'_> {
 
 #[cfg(test)]
 mod tests {
-    use zune_jpeg::JpegDecoder;
-    use zune_jpeg::zune_core::bytestream::ZCursor;
-    use zune_jpeg::zune_core::colorspace::ColorSpace;
-    use zune_jpeg::zune_core::options::DecoderOptions;
-
     use super::*;
 
     /// 行尾带填充：编码时不能把它当成像素。

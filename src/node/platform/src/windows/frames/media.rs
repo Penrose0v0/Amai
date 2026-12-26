@@ -4,7 +4,7 @@
 //! `mfplat.dll` 在没有媒体功能的系统（Windows N）上不存在，所以运行时才加载：写进导入表的话，整个程序都启动不了。
 
 use std::ffi::c_void;
-use std::mem::ManuallyDrop;
+use std::mem::{ManuallyDrop, transmute};
 use std::sync::OnceLock;
 
 use amai_node_core::image::PixelImage;
@@ -21,23 +21,28 @@ use super::{Format, Packet, failure};
 /// 一帧的长度，单位 100 纳秒：时间轴只当帧号用，第 N 帧放在第 N 秒。
 const SECOND: i64 = 10_000_000;
 
+type Procedure = unsafe extern "system" fn() -> isize;
+type Start = unsafe extern "system" fn(u32, u32) -> HRESULT;
+type Stop = unsafe extern "system" fn() -> HRESULT;
 type Create = unsafe extern "system" fn(*mut *mut c_void) -> HRESULT;
+type CreateBuffer = unsafe extern "system" fn(u32, *mut *mut c_void) -> HRESULT;
+type Enumerate = unsafe extern "system" fn(
+    GUID,
+    MFT_ENUM_FLAG,
+    *const MFT_REGISTER_TYPE_INFO,
+    *const MFT_REGISTER_TYPE_INFO,
+    *mut *mut Option<IMFActivate>,
+    *mut u32,
+) -> HRESULT;
 
 /// `mfplat.dll` 里用到的函数。
 struct Library {
-    start: unsafe extern "system" fn(u32, u32) -> HRESULT,
-    stop: unsafe extern "system" fn() -> HRESULT,
+    start: Start,
+    stop: Stop,
     create_type: Create,
     create_sample: Create,
-    create_buffer: unsafe extern "system" fn(u32, *mut *mut c_void) -> HRESULT,
-    enumerate: unsafe extern "system" fn(
-        GUID,
-        MFT_ENUM_FLAG,
-        *const MFT_REGISTER_TYPE_INFO,
-        *const MFT_REGISTER_TYPE_INFO,
-        *mut *mut Option<IMFActivate>,
-        *mut u32,
-    ) -> HRESULT,
+    create_buffer: CreateBuffer,
+    enumerate: Enumerate,
 }
 
 impl Library {
@@ -52,12 +57,12 @@ impl Library {
             let library = LoadLibraryExW(w!("mfplat.dll"), None, LOAD_LIBRARY_SEARCH_SYSTEM32).ok()?;
             let find = |name: PCSTR| GetProcAddress(library, name);
             Some(Self {
-                start: std::mem::transmute::<_, _>(find(s!("MFStartup"))?),
-                stop: std::mem::transmute::<_, _>(find(s!("MFShutdown"))?),
-                create_type: std::mem::transmute::<_, _>(find(s!("MFCreateMediaType"))?),
-                create_sample: std::mem::transmute::<_, _>(find(s!("MFCreateSample"))?),
-                create_buffer: std::mem::transmute::<_, _>(find(s!("MFCreateMemoryBuffer"))?),
-                enumerate: std::mem::transmute::<_, _>(find(s!("MFTEnumEx"))?),
+                start: transmute::<Procedure, Start>(find(s!("MFStartup"))?),
+                stop: transmute::<Procedure, Stop>(find(s!("MFShutdown"))?),
+                create_type: transmute::<Procedure, Create>(find(s!("MFCreateMediaType"))?),
+                create_sample: transmute::<Procedure, Create>(find(s!("MFCreateSample"))?),
+                create_buffer: transmute::<Procedure, CreateBuffer>(find(s!("MFCreateMemoryBuffer"))?),
+                enumerate: transmute::<Procedure, Enumerate>(find(s!("MFTEnumEx"))?),
             })
         }
     }
@@ -251,6 +256,10 @@ impl Encoder {
     const THREADS: u32 = 2;
 
     pub fn open(format: Format, width: u32, height: u32, settings: &SegmentSettings) -> Result<Self, FrameCodecError> {
+        // 色度每 2×2 一个，奇数的宽高会丢掉最后一行或一列。
+        if !(width | height).is_multiple_of(2) {
+            return Err(failure("odd size"));
+        }
         let component = Component::open(MFT_CATEGORY_VIDEO_ENCODER, format)?;
         Self::configure(&component, format, width, height, settings).map_err(system("configure"))?;
         component.begin().map_err(system("begin"))?;
@@ -351,32 +360,29 @@ impl Decoder {
                     input.SetUINT64(&MF_MT_FRAME_SIZE, pair(width, height))
                 }
             })?;
-            // SAFETY: 先设输入的类型，再从解码器给出的输出类型里选。
+            // SAFETY: 输入的类型在输出之前设，是解码器要求的次序。
             unsafe { transform.SetInputType(0, &input, 0) }
         };
         configure().map_err(system("configure"))?;
-        let mut decoder = Self { component, width, height };
+        let decoder = Self { component, width, height };
         decoder.choose_output().map_err(system("configure"))?;
         decoder.component.begin().map_err(system("begin"))?;
         Ok(decoder)
     }
 
-    fn choose_output(&mut self) -> windows::core::Result<Layout> {
-        // SAFETY: 都是只读的查询，与设置解码器自己给出的类型。
-        unsafe {
-            let transform = &self.component.transform;
-            for index in 0.. {
+    /// 从解码器给出的类型里选。都不合适时，列到末尾的那次查询会报错。
+    fn choose_output(&self) -> windows::core::Result<()> {
+        let transform = &self.component.transform;
+        let mut index = 0;
+        loop {
+            // SAFETY: 只读的查询，与设置解码器自己给出的类型。
+            unsafe {
                 let output = transform.GetOutputAvailableType(0, index)?;
-                if output.GetGUID(&MF_MT_SUBTYPE)? != MFVideoFormat_NV12 {
-                    continue;
+                if output.GetGUID(&MF_MT_SUBTYPE)? == MFVideoFormat_NV12 {
+                    return transform.SetOutputType(0, &output, 0);
                 }
-                transform.SetOutputType(0, &output, 0)?;
-                let size = output.GetUINT64(&MF_MT_FRAME_SIZE)?;
-                let (width, rows) = ((size >> 32) as usize, size as u32 as usize);
-                let stride = output.GetUINT32(&MF_MT_DEFAULT_STRIDE).map_or(width, |stride| stride as usize);
-                return Ok(Layout { stride, rows });
             }
-            unreachable!("the list of types is finite")
+            index += 1;
         }
     }
 
@@ -410,9 +416,7 @@ impl Decoder {
                 }
                 Ok(None) => return Ok(()),
                 // 读到画面的参数之后才知道真正的尺寸，要重新选一次。
-                Err(error) if error.code() == MF_E_TRANSFORM_STREAM_CHANGE => {
-                    self.choose_output()?;
-                }
+                Err(error) if error.code() == MF_E_TRANSFORM_STREAM_CHANGE => self.choose_output()?,
                 Err(error) => return Err(error),
             }
         }
@@ -468,10 +472,40 @@ fn from_nv12(bytes: &[u8], layout: Layout, width: u32, height: u32) -> Option<Pi
             let (blue, red) = (i32::from(blue) - 128, i32::from(red) - 128);
             let offsets = [121_609 * blue, -12_276 * blue - 30_679 * red, 103_206 * red];
             let pixel =
-                |y: u8| offsets.map(|offset| ((i32::from(y) << 16) + offset + 0x8000 >> 16).clamp(0, 255) as u8);
+                |y: u8| offsets.map(|offset| ((i32::from(y) * 65_536 + offset + 0x8000) >> 16).clamp(0, 255) as u8);
             let ([b0, g0, r0], [b1, g1, r1]) = (pixel(luma[0]), pixel(luma[1]));
             *target = [b0, g0, r0, 255, b1, g1, r1, 255];
         }
     }
     PixelImage::from_bgra(width, height, columns * 4, pixels).ok()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn colours_survive_the_conversion() {
+        // 解码器给出的画面常比要的大，行尾与末尾都有多出来的部分。
+        let layout = Layout { stride: 6, rows: 4 };
+        for color in 0..18 * 18 * 18 {
+            let [b, g, r] = [color % 18, color / 18 % 18, color / 324].map(|step| (step * 15) as u8);
+            let mut tight = [0; 6];
+            to_nv12(&PixelImage::filled(2, 2, [b, g, r]), &mut tight);
+            let mut bytes = vec![0xee; 6 * 4 + 6 * 2];
+            for (row, values) in [(0, &tight[..2]), (1, &tight[2..4]), (4, &tight[4..])] {
+                bytes[row * layout.stride..][..2].copy_from_slice(values);
+            }
+            let image = from_nv12(&bytes, layout, 2, 2).unwrap();
+            for y in 0..2 {
+                for pixel in image.row(y).as_chunks::<4>().0 {
+                    let is_close =
+                        pixel.iter().zip([b, g, r, 255]).all(|(found, expected)| found.abs_diff(expected) <= 2);
+                    assert!(is_close, "{:?} became {pixel:?}", [b, g, r]);
+                }
+            }
+        }
+        assert!(from_nv12(&[0; 35], layout, 2, 6).is_none());
+        assert!(from_nv12(&[0; 24], layout, 2, 2).is_none());
+    }
 }
