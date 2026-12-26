@@ -14,6 +14,7 @@ import (
 
 	"github.com/Penrose0v0/Amai/src/hub/internal/app"
 	"github.com/Penrose0v0/Amai/src/hub/internal/dirlock"
+	"github.com/Penrose0v0/Amai/src/hub/internal/files"
 	"github.com/Penrose0v0/Amai/src/hub/internal/localipc"
 )
 
@@ -151,7 +152,7 @@ func (s *hubStarter) ensure(ctx context.Context, timeout time.Duration) (string,
 }
 
 func (s *hubStarter) launch(ctx context.Context) error {
-	if err := os.MkdirAll(s.opts.dataDir, 0o700); err != nil {
+	if err := files.EnsurePrivateDirectory(s.opts.dataDir); err != nil {
 		return err
 	}
 	if err := localipc.PrepareDirectory(s.opts.socket); err != nil {

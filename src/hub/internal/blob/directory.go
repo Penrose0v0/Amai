@@ -16,6 +16,8 @@ import (
 	"strings"
 	"syscall"
 	"time"
+
+	"github.com/Penrose0v0/Amai/src/hub/internal/files"
 )
 
 // 图像目录的布局：
@@ -310,7 +312,7 @@ func (d *Directory) writeAtomically(data []byte, parent, temporary, final string
 		failure = ioError("close", err)
 	}
 	if failure == nil {
-		if err := os.Rename(temporary, final); err != nil {
+		if err := files.Replace(temporary, final); err != nil {
 			failure = ioError("rename", err)
 		}
 	}
@@ -472,7 +474,7 @@ func (d *Directory) Promote(sha256Hex string, format Format, relativePath string
 			return err
 		}
 		if err = os.Chtimes(staged, now, now); err == nil {
-			err = os.Rename(staged, final)
+			err = files.Replace(staged, final)
 		}
 		if err == nil {
 			return nil
@@ -501,7 +503,7 @@ func (d *Directory) Demote(relativePath, sha256Hex string, format Format) error 
 	if err := ensureDirectory(filepath.Dir(staged)); err != nil {
 		return err
 	}
-	if err := os.Rename(from, staged); err != nil {
+	if err := files.Replace(from, staged); err != nil {
 		return ioError("rename", err)
 	}
 	return nil

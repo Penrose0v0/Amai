@@ -5,8 +5,9 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"runtime"
 	"sync"
+
+	"github.com/Penrose0v0/Amai/src/hub/internal/files"
 )
 
 // File 把每个条目存成目录里的一个文件，权限 0600（目录 0700）。用于没有凭据存储的环境。
@@ -21,9 +22,6 @@ func NewFile(dir string) *File { return &File{dir: dir} }
 
 // ErrInsecurePermissions：条目文件（或它所在的目录）对所有者之外的用户开放了权限。
 var ErrInsecurePermissions = errors.New("secrets: file is accessible to other users")
-
-// Windows 的文件权限位不表达访问控制，不检查。
-var checksPermissions = runtime.GOOS != "windows"
 
 func (f *File) path(name string) (string, error) {
 	if !validName(name) {
@@ -47,7 +45,12 @@ func (f *File) Get(name string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	if !info.Mode().IsRegular() || (checksPermissions && info.Mode().Perm()&0o077 != 0) {
+	if !info.Mode().IsRegular() {
+		return nil, ErrInsecurePermissions
+	}
+	if private, err := files.IsPrivate(path); err != nil {
+		return nil, err
+	} else if !private {
 		return nil, ErrInsecurePermissions
 	}
 	return os.ReadFile(path)
@@ -60,14 +63,12 @@ func (f *File) Set(name string, data []byte) error {
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if err := os.MkdirAll(f.dir, 0o700); err != nil {
+	if err := files.EnsurePrivateDirectory(f.dir); err != nil {
 		return err
 	}
-	if checksPermissions {
-		// 目录可能早就存在、权限更宽：收紧到只有所有者。
-		if err := os.Chmod(f.dir, 0o700); err != nil {
-			return err
-		}
+	// 目录可能早就存在、权限更宽：收紧到只有所有者。
+	if err := files.EnsurePrivate(f.dir); err != nil {
+		return err
 	}
 	// 先写临时文件再改名：不会留下写了一半的条目。CreateTemp 创建的文件就是 0600。
 	temp, err := os.CreateTemp(f.dir, ".tmp-*")
@@ -86,7 +87,7 @@ func (f *File) Set(name string, data []byte) error {
 	if err := temp.Close(); err != nil {
 		return err
 	}
-	return os.Rename(temp.Name(), path)
+	return files.Replace(temp.Name(), path)
 }
 
 func (f *File) Delete(name string) error {
@@ -96,7 +97,7 @@ func (f *File) Delete(name string) error {
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+	if err := files.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
 	return nil

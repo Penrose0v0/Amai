@@ -22,8 +22,9 @@ import (
 	"net"
 	"os"
 	"path/filepath"
-	"runtime"
 	"time"
+
+	"github.com/Penrose0v0/Amai/src/hub/internal/files"
 )
 
 const (
@@ -70,11 +71,9 @@ func LoadOrCreateIdentity(dataDir string, now time.Time) (*HubIdentity, error) {
 }
 
 func loadIdentity(keyPath, certPath string) (*HubIdentity, error) {
-	// 私钥文件的权限被放宽过（复制、恢复备份）时收紧回 0600；收紧不了就不用它。
-	if info, err := os.Stat(keyPath); err == nil && runtime.GOOS != "windows" && info.Mode().Perm()&0o077 != 0 {
-		if err := os.Chmod(keyPath, 0o600); err != nil {
-			return nil, fmt.Errorf("auth: hub key is readable by other users and cannot be restricted: %w", err)
-		}
+	// 私钥文件的访问权限被放宽过（复制、恢复备份）时收紧；收紧不了就不用它。
+	if err := files.EnsurePrivate(keyPath); err != nil {
+		return nil, fmt.Errorf("auth: hub key: %w", err)
 	}
 	keyPEM, err := os.ReadFile(keyPath)
 	if err != nil {
@@ -100,7 +99,7 @@ func loadIdentity(keyPath, certPath string) (*HubIdentity, error) {
 }
 
 func createIdentity(dir, keyPath, certPath string, now time.Time) (*HubIdentity, error) {
-	if err := os.MkdirAll(dir, 0o700); err != nil {
+	if err := files.EnsurePrivateDirectory(dir); err != nil {
 		return nil, fmt.Errorf("auth: identity directory: %w", err)
 	}
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)

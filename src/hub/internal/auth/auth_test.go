@@ -15,12 +15,13 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/Penrose0v0/Amai/src/hub/internal/files"
+	"github.com/Penrose0v0/Amai/src/hub/internal/files/filestest"
 	"github.com/Penrose0v0/Amai/src/hub/internal/localipc"
 	"github.com/Penrose0v0/Amai/src/hub/internal/store"
 )
@@ -173,15 +174,8 @@ func TestIdentity_IsCreatedOnceAndReloadedWithTheSameFingerprint(t *testing.T) {
 	if key, ok := first.Certificate.PrivateKey.(*ecdsa.PrivateKey); !ok || key.Curve != elliptic.P256() {
 		t.Fatal("hub key is not P-256")
 	}
-	if runtime.GOOS != "windows" {
-		info, err := os.Stat(filepath.Join(dir, IdentityDirName, hubKeyFileName))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if info.Mode().Perm() != 0o600 {
-			t.Fatalf("hub key mode %v, want 0600", info.Mode().Perm())
-		}
-	}
+	keyPath := filepath.Join(dir, IdentityDirName, hubKeyFileName)
+	requirePrivate(t, keyPath)
 	second, err := LoadOrCreateIdentity(dir, now.Add(time.Hour))
 	if err != nil {
 		t.Fatal(err)
@@ -189,18 +183,18 @@ func TestIdentity_IsCreatedOnceAndReloadedWithTheSameFingerprint(t *testing.T) {
 	if second.Fingerprint != first.Fingerprint {
 		t.Fatal("reloading produced a different identity")
 	}
-	// 私钥文件的权限被放宽过：载入时收紧回 0600。
-	if runtime.GOOS != "windows" {
-		keyPath := filepath.Join(dir, IdentityDirName, hubKeyFileName)
-		if err := os.Chmod(keyPath, 0o644); err != nil {
-			t.Fatal(err)
-		}
-		if _, err := LoadOrCreateIdentity(dir, now); err != nil {
-			t.Fatal(err)
-		}
-		if info, err := os.Stat(keyPath); err != nil || info.Mode().Perm() != 0o600 {
-			t.Fatalf("hub key mode after reload: %v %v", info.Mode().Perm(), err)
-		}
+	// 私钥文件的访问权限被放宽过：载入时收紧。
+	filestest.OpenToEveryone(t, keyPath)
+	if _, err := LoadOrCreateIdentity(dir, now); err != nil {
+		t.Fatal(err)
+	}
+	requirePrivate(t, keyPath)
+}
+
+func requirePrivate(t *testing.T, path string) {
+	t.Helper()
+	if private, err := files.IsPrivate(path); err != nil || !private {
+		t.Fatalf("%s is accessible to other users (%v)", filepath.Base(path), err)
 	}
 }
 
@@ -558,15 +552,7 @@ func TestLocalToken_IsAcceptedOnlyOnTheLocalChannelFromTheSameUser(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if runtime.GOOS != "windows" {
-		info, err := os.Stat(f.auth.LocalTokenPath())
-		if err != nil {
-			t.Fatal(err)
-		}
-		if info.Mode().Perm() != 0o600 {
-			t.Fatalf("local token mode %v, want 0600", info.Mode().Perm())
-		}
-	}
+	requirePrivate(t, f.auth.LocalTokenPath())
 
 	caller, err := f.auth.Authenticate(token, localPeer())
 	if err != nil {

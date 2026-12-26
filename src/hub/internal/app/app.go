@@ -37,6 +37,7 @@ import (
 	"github.com/Penrose0v0/Amai/src/hub/internal/backup"
 	"github.com/Penrose0v0/Amai/src/hub/internal/dirlock"
 	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/files"
 	"github.com/Penrose0v0/Amai/src/hub/internal/ingest"
 	"github.com/Penrose0v0/Amai/src/hub/internal/jobs"
 	"github.com/Penrose0v0/Amai/src/hub/internal/llm"
@@ -305,7 +306,7 @@ func Start(ctx context.Context, cfg Config) (*Hub, error) {
 		h.log.Info("adoption finished", "outcome", string(report.Outcome), "backup", report.BackupDir, "seconds", report.Seconds)
 	}
 
-	if err := os.MkdirAll(cfg.DataDir, 0o700); err != nil {
+	if err := files.EnsurePrivateDirectory(cfg.DataDir); err != nil {
 		return nil, fmt.Errorf("app: data directory: %w", err)
 	}
 	unlock, err := lockDataDir(filepath.Join(cfg.DataDir, lockFileName))
@@ -785,7 +786,7 @@ func (h *Hub) writeRuntimeFile() error {
 	if err := os.WriteFile(tmp, append(data, '\n'), 0o600); err != nil {
 		return fmt.Errorf("app: write the runtime file: %w", err)
 	}
-	if err := os.Rename(tmp, path); err != nil {
+	if err := files.Replace(tmp, path); err != nil {
 		_ = os.Remove(tmp)
 		return fmt.Errorf("app: write the runtime file: %w", err)
 	}
@@ -889,9 +890,9 @@ func (h *Hub) stop(ctx context.Context) error {
 		h.chat = nil
 	}
 	if h.cfg.DataDir != "" && h.Transport != nil {
-		_ = os.Remove(filepath.Join(h.cfg.DataDir, RuntimeFileName))
+		_ = files.Remove(filepath.Join(h.cfg.DataDir, RuntimeFileName))
 		// 本地令牌只在这次运行里有效：不留一个已经作废的令牌在盘上。
-		_ = os.Remove(filepath.Join(h.cfg.DataDir, auth.LocalTokenFileName))
+		_ = files.Remove(filepath.Join(h.cfg.DataDir, auth.LocalTokenFileName))
 	}
 	h.release()
 	return errors.Join(errs...)
