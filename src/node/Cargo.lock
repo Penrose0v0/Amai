@@ -46,6 +46,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "amai-mcp"
+version = "0.5.0"
+dependencies = [
+ "amai-node-core",
+ "amai-node-platform",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.24",
+ "tokio",
+]
+
+[[package]]
 name = "amai-node-app"
 version = "0.5.0"
 dependencies = [

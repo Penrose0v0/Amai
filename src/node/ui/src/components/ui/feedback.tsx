@@ -28,7 +28,15 @@ export function Tooltip({ content, children, side = 'bottom' }: { content: React
   if (!content) return children
   return (
     <TooltipPrimitive.Root>
-      <TooltipPrimitive.Trigger asChild>{children}</TooltipPrimitive.Trigger>
+      <TooltipPrimitive.Trigger
+        asChild
+        // 菜单、对话框关闭之后，或者切回这个窗口时，焦点是还回来的，之前没有别的控件：不是用户走到了这里，不弹出说明。
+        onFocus={(event) => {
+          if (!event.relatedTarget) event.preventDefault()
+        }}
+      >
+        {children}
+      </TooltipPrimitive.Trigger>
       <TooltipPrimitive.Portal>
         <TooltipPrimitive.Content
           side={side}

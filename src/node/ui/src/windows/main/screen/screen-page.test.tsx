@@ -365,7 +365,7 @@ describe('coming back to the page', () => {
 describe('arriving from another page', () => {
   /** 主窗口里跳转到这一页时给它的那几样。 */
   function Arrived({ at }: { at: Destinations['screen'] }) {
-    const frame = { page: 'screen', keywords: '', active: true, actions: null, inspectorWidth: 400, setInspectorWidth: () => {}, reportInspector: () => {} } as const
+    const frame = { page: 'screen', keywords: '', submission: 0, active: true, actions: null, inspectorWidth: 400, setInspectorWidth: () => {}, reportInspector: () => {} } as const
     return (
       <MainWindowContext value={{ page: 'screen', open: () => {}, beginErase: () => {} }}>
         <PageContext value={{ ...frame, destination: { value: at, sequence: 1 } }}>
