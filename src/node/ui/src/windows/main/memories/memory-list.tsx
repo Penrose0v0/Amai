@@ -61,10 +61,12 @@ function CategoryContent({ category, width, onCreate, onCreatePerson }: Omit<Mem
   const people = useQuery({ ...rpcQuery(PeopleService.method.listPeopleOverview, {}), enabled: social })
 
   const { hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage } = active.query
+  const pages = active.query.data?.pages.length
   const incomplete = social && hasNextPage && active.memories.length < SOCIAL_LIMIT
   useEffect(() => {
     if (incomplete && !isFetchingNextPage && !isFetchNextPageError) void fetchNextPage()
-  }, [incomplete, isFetchingNextPage, isFetchNextPageError, fetchNextPage])
+    // 一页读得很快时，"正在读"可能一次都没有画出来：要按页数再往下读，否则停在第二页。
+  }, [incomplete, pages, isFetchingNextPage, isFetchNextPageError, fetchNextPage])
 
   return (
     // 人物在别的分类里不读，但详情会读同一份：它在读取、读不出来，都与这里无关。

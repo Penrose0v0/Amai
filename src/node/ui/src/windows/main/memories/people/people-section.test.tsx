@@ -5,8 +5,11 @@ import { MemoryService } from '@/gen/amai/v1/memory_pb'
 import { PeopleService, PersonMergeStatus } from '@/gen/amai/v1/people_pb'
 import { MemoryStatus } from '@/gen/amai/v1/records_pb'
 import { call } from '@/lib/rpc'
+import { createMemory } from '@/mock/domain/memories'
 import { linkedMemories } from '@/mock/domain/people'
+import { inherited } from '@/mock/seed'
 import type { MockWorld } from '@/mock/world'
+import { NOW } from '@/test/setup'
 import { BROKEN, cardOf, openSocial, personNamed, settled, shownMemories, type SocialPage } from './test-people'
 
 const socialMemories = ({ store }: MockWorld) => [...store.memories.values()].filter((row) => row.category === 'social' && row.status === MemoryStatus.ACTIVE).map(({ id }) => id)
@@ -65,6 +68,16 @@ describe('memories without a person', () => {
     expect(expected).toHaveLength(4)
     expect(new Set(shownMemories())).toEqual(new Set(expected))
     expect(page.queryByText('佐藤教授是导师，邮件回复通常在当天')).toBeNull()
+  })
+
+  test('are all read, however many pages they take', async () => {
+    const { page } = await openSocial({}, ({ store }) => {
+      for (let index = 0; index < 1700; index += 1) {
+        createMemory(store, { category: 'social', section: '关系', text: `占位的第 ${index} 条`, privacy: inherited(1) }, 'user', NOW.getTime())
+      }
+    })
+    const card = cardOf(await page.findByRole('heading', { name: '尚未关联人物' }))
+    expect(card.getByText('1,704 条记忆')).toBeInTheDocument()
   })
 
   test('are shortened when there are many people, with the full number in sight', async () => {
