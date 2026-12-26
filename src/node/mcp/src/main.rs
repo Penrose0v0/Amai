@@ -23,8 +23,15 @@ fn main() -> ExitCode {
         return CANNOT_FORWARD.into();
     };
     let paths = NodePaths::locate(&instance, &base, Os::CURRENT, &environment);
+    let preferences = match amai_node_platform::preferences(&instance, &paths) {
+        Ok(preferences) => preferences,
+        Err(error) => {
+            eprintln!("amai-mcp: {error}");
+            return CANNOT_FORWARD.into();
+        }
+    };
     let location = HubLocation::find(&LocationInputs {
-        preferences: amai_node_platform::preferences(&instance, &paths),
+        preferences,
         environment: &environment,
         instance: &instance,
         base: &base,

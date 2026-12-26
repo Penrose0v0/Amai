@@ -1,6 +1,9 @@
 {
   "strings": {
     "startup_failed": "Amai couldn't start",
+    "startup_failed_disk_full": "There isn't enough disk space for Amai to write its data. Free up some space, then open Amai again.",
+    "startup_failed_data": "Amai can't use its data folder. Make sure your account can write to it and that its disk is connected, then open Amai again.",
+    "startup_failed_other": "Something went wrong while starting. Open Amai again. If it still doesn't start, restart your computer or reinstall Amai. Your recordings and memories aren't affected.",
     "recording": "Amai is recording",
     "paused": "Amai is paused",
     "permission_missing": "Amai is waiting for screen recording permission",

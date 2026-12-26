@@ -25,7 +25,7 @@ interface Selection {
 type Editor = { activity: ActivityRecord } | { day: string; note?: NoteRecord }
 
 export default function ActivityPage() {
-  const { keywords } = usePage()
+  const { keywords, submission } = usePage()
   const { beginErase } = useMainWindow()
   const today = useToday()
   const [day, setDay] = useState(today)
@@ -104,7 +104,8 @@ export default function ActivityPage() {
           />
         </div>
       </Activity>
-      {isSearching ? <SearchResults keywords={keywords} /> : null}
+      {/* 每次提交都重新开始：从第一条看起；关键词没有改、上一次又没有读出来时，再搜一遍。 */}
+      {isSearching ? <SearchResults key={submission} keywords={keywords} /> : null}
       {editor && 'activity' in editor ? (
         <ActivityEditor
           activity={editor.activity}

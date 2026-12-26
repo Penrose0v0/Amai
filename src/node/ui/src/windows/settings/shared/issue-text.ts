@@ -81,8 +81,8 @@ function hubFailureText(failure: HubFailure): string {
   }
 }
 
-/** 到另一台设备上的 Hub 的连接出了什么事。 */
-function remoteHubText(hub: HubConnection): string {
+/** 到另一台设备上的 Hub 的连接出了什么事。设备页也用它说明。 */
+export function remoteHubText(hub: HubConnection): string {
   switch (hub.phase) {
     case HubPhase.NEEDS_PAIRING:
       return t('「{0}」上的 Amai Hub 不再接受这台 Mac，需要重新配对。', hub.name)
