@@ -1,6 +1,9 @@
 //! 截图与窗口清单在真实桌面上的行为。需要已登录的桌面，所以缺省跳过；SSH 会话里没有桌面，结果无效。
 //!
 //! 在测试机上：`cargo test -p amai-node-platform --test win_screen_desktop -- --ignored --test-threads 1`
+//!
+//! 能用自己窗口的画面核对的就不截整屏。必须截整屏的几项（`whole_display` 开头）要求幕布前面没有别的窗口：
+//! 一直停着不走的系统通知会让它们失败，那时没有截图，结论是“没有验证”。
 #![cfg(windows)]
 
 mod win_screen_fixture;
@@ -60,7 +63,7 @@ fn count(image: &PixelImage, color: Color) -> usize {
 
 #[test]
 #[ignore = "needs a signed-in desktop"]
-fn a_whole_display_is_captured_pixel_for_pixel() {
+fn whole_display_is_captured_pixel_for_pixel() {
     let stage = Stage::set();
     let _window = Window::open(Spec { frame: (300, 200, 701, 503), ..Spec::default() });
     let result = capture(&stage, &GraphicsCapture::new(), ExclusionPlan::default());
@@ -95,8 +98,8 @@ fn excluded_windows_never_reach_the_image() {
     });
     let above = Window::open(Spec { title: "Above", frame: (700, 600, 500, 300), ..Spec::default() });
     let source = GraphicsCapture::new();
-    let before = main_display(&stage, &capture(&stage, &source, ExclusionPlan::default()));
-    assert!(count(&before, RED) > 50_000, "the secret is on screen");
+    let alone = block_on(source.capture_window(secret.id(), FULL)).unwrap().expect("on screen");
+    assert_eq!(count(&alone, RED), 400 * 300, "nothing but the plan keeps it out");
 
     let ours = stage.ours();
     let titles: Vec<_> = ours.iter().map(|window| window.title.as_deref().unwrap()).collect();
@@ -121,16 +124,17 @@ fn excluded_windows_never_reach_the_image() {
     assert_eq!(count(&image, CURTAIN), 0);
 }
 
-#[test]
-#[ignore = "needs a signed-in desktop"]
-fn windows_with_system_frames_line_up_and_maximized_ones_too() {
-    let stage = Stage::set();
+/// 逐个打开带系统边框的几种窗口，`check` 得到拼出来的画面与窗口在里面的范围（左、上、右、下）。
+fn with_framed_windows(
+    stage: &Stage,
+    source: &GraphicsCapture,
+    check: impl Fn(&str, &Window, &PixelImage, (usize, usize, usize, usize)),
+) {
     let kinds = [
         ("Normal", WS_OVERLAPPEDWINDOW, WS_EX_TOPMOST),
         ("Tool", WS_POPUP | WS_CAPTION | WS_SYSMENU, WS_EX_TOPMOST | WS_EX_TOOLWINDOW),
         ("Maximized", WS_OVERLAPPEDWINDOW, WS_EX_TOPMOST),
     ];
-    let source = GraphicsCapture::new();
     for (title, style, ex_style) in kinds {
         let window = Window::open(Spec { title, style, ex_style, frame: (240, 180, 703, 501), ..Spec::default() });
         if title == "Maximized" {
@@ -145,9 +149,8 @@ fn windows_with_system_frames_line_up_and_maximized_ones_too() {
             excluded_regions: vec![Rect::new(0.0, f64::from(stage.height) - 8.0, 8.0, 8.0)],
             allowed: vec![visible(&listed, &[listed.frame])],
         };
-        let whole = main_display(&stage, &capture(&stage, &source, ExclusionPlan::default()));
-        let composed = main_display(&stage, &capture(&stage, &source, plan));
-        // 拼出来的与整屏截到的在窗口内部逐像素相同（四周留几个像素：圆角处透出下面的内容）。
+        let composed = main_display(stage, &capture(stage, source, plan));
+        // 四周留几个像素：圆角处透出下面的内容。
         let frame = listed.frame;
         let inside = (
             frame.x.max(0.0) as usize + 10,
@@ -155,18 +158,41 @@ fn windows_with_system_frames_line_up_and_maximized_ones_too() {
             (frame.max_x() as usize).min(stage.width as usize) - 10,
             (frame.max_y() as usize).min(stage.height as usize) - 10,
         );
-        let different = mismatches(&composed, inside, |x, y| pixel(&whole, x, y));
-        let total = (inside.2 - inside.0) * (inside.3 - inside.1);
-        println!("{title}: frame {frame:?}, {different} of {total} pixels differ");
-        assert!(different * 500 < total, "{title}: {different} of {total} pixels differ");
+        println!("{title}: {frame:?}");
+        check(title, &window, &composed, inside);
     }
 }
 
 #[test]
 #[ignore = "needs a signed-in desktop"]
-fn protected_windows_hide_nothing_and_show_nothing() {
+fn windows_with_system_frames_line_up_and_maximized_ones_too() {
     let stage = Stage::set();
-    let _below = Window::open(Spec { fill: Fill::Solid(GREEN), frame: (300, 300, 600, 400), ..Spec::default() });
+    with_framed_windows(&stage, &GraphicsCapture::new(), |title, window, composed, inside| {
+        // 客户区里每个像素的颜色就是它的坐标。
+        let (left, top) = window.client_origin();
+        let client = (inside.0.max(left), inside.1.max(top), inside.2, inside.3);
+        assert!((client.2 - client.0) * (client.3 - client.1) > 200_000);
+        assert_eq!(mismatches(composed, client, |x, y| coordinate_color(x - left, y - top)), 0, "{title}");
+    });
+}
+
+#[test]
+#[ignore = "needs a signed-in desktop"]
+fn whole_display_and_composed_picture_agree() {
+    let stage = Stage::set();
+    let source = GraphicsCapture::new();
+    with_framed_windows(&stage, &source, |title, _, composed, inside| {
+        let whole = main_display(&stage, &capture(&stage, &source, ExclusionPlan::default()));
+        let different = mismatches(composed, inside, |x, y| pixel(&whole, x, y));
+        let total = (inside.2 - inside.0) * (inside.3 - inside.1);
+        println!("{title}: {different} of {total} pixels differ");
+        assert!(different * 500 < total, "{title}: {different} of {total} pixels differ");
+    });
+}
+
+/// 绿色的窗口前面有两个不让截图的红色窗口：前一个的位置上系统给出的是它后面的内容，后一个是黑色。
+fn protected_windows() -> (Window, Window, Window) {
+    let below = Window::open(Spec { fill: Fill::Solid(GREEN), frame: (300, 300, 600, 400), ..Spec::default() });
     let absent = Window::open(Spec {
         title: "Absent",
         frame: (400, 350, 200, 150),
@@ -183,30 +209,47 @@ fn protected_windows_hide_nothing_and_show_nothing() {
         setup: |hwnd| unsafe { SetWindowDisplayAffinity(hwnd, WDA_MONITOR) }.unwrap(),
         ..Spec::default()
     });
-    let source = GraphicsCapture::new();
-    let bare = main_display(&stage, &capture(&stage, &source, ExclusionPlan::default()));
-    assert_eq!(count(&bare, RED), 0);
-    assert_eq!(pixel(&bare, 450, 400), GREEN, "the system shows what is underneath");
+    (below, absent, blank)
+}
 
+/// 允许截不让截图的那个窗口。
+fn allowing(stage: &Stage, absent: &Window, excluded_regions: Vec<Rect>) -> ExclusionPlan {
+    let allowed = vec![visible(&stage.listed(absent), &[Rect::new(400.0, 350.0, 200.0, 150.0)])];
+    ExclusionPlan { excluded_regions, allowed }
+}
+
+#[test]
+#[ignore = "needs a signed-in desktop"]
+fn protected_windows_hide_nothing_and_show_nothing() {
+    let stage = Stage::set();
+    let (_below, absent, blank) = protected_windows();
     // 清单里它不算不透明：盖不住被排除的窗口。
     let hidden = stage.listed(&absent);
     assert!(hidden.alpha < 0.99 && hidden.alpha >= 0.5);
     assert_eq!(stage.listed(&blank).alpha, 1.0);
 
-    let everything = |region: &[Rect]| ExclusionPlan {
-        excluded_regions: region.to_vec(),
-        allowed: vec![visible(&stage.listed(&absent), &[Rect::new(400.0, 350.0, 200.0, 150.0)])],
-    };
-    let masked = main_display(&stage, &capture(&stage, &source, everything(&[])));
-    assert_eq!(mismatches(&masked, (400, 350, 600, 500), |_, _| BLACK), 0, "not attributed to the wrong window");
-    assert_eq!(pixel(&masked, 390, 400), GREEN);
-    let composed = capture(&stage, &source, everything(&[Rect::new(0.0, 0.0, 10.0, 10.0)]));
-    let composed = main_display(&stage, &composed);
+    let source = GraphicsCapture::new();
+    let plan = allowing(&stage, &absent, vec![Rect::new(0.0, 0.0, 10.0, 10.0)]);
+    let composed = main_display(&stage, &capture(&stage, &source, plan));
     assert_eq!(count(&composed, RED) + count(&composed, GREEN) + count(&composed, CURTAIN), 0);
     for window in [&absent, &blank] {
         let result = block_on(source.capture_window(window.id(), FULL));
         assert!(matches!(result, Err(ScreenCaptureError::Failed(_))));
     }
+}
+
+#[test]
+#[ignore = "needs a signed-in desktop"]
+fn whole_display_leaves_protected_windows_out() {
+    let stage = Stage::set();
+    let (_below, absent, _blank) = protected_windows();
+    let source = GraphicsCapture::new();
+    let bare = main_display(&stage, &capture(&stage, &source, ExclusionPlan::default()));
+    assert_eq!(count(&bare, RED), 0);
+    assert_eq!(pixel(&bare, 450, 400), GREEN, "the system shows what is underneath");
+    let masked = main_display(&stage, &capture(&stage, &source, allowing(&stage, &absent, Vec::new())));
+    assert_eq!(mismatches(&masked, (400, 350, 600, 500), |_, _| BLACK), 0, "not attributed to the wrong window");
+    assert_eq!(pixel(&masked, 390, 400), GREEN);
 }
 
 #[test]
