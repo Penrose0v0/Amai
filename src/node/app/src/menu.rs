@@ -29,13 +29,7 @@ pub enum Command {
 pub(crate) struct Commands(Mutex<HashMap<String, Command>>);
 
 impl Commands {
-    pub fn item(
-        &self,
-        app: &AppHandle,
-        title: &str,
-        command: Command,
-        enabled: bool,
-    ) -> tauri::Result<MenuItem<Wry>> {
+    pub fn item(&self, app: &AppHandle, title: &str, command: Command, enabled: bool) -> tauri::Result<MenuItem<Wry>> {
         let id = format!("{command:?}");
         self.0.lock().unwrap().insert(id.clone(), command);
         MenuItem::with_id(app, id, label(title), enabled, shortcut(command))
@@ -144,7 +138,10 @@ mod tests {
 
     #[test]
     fn labels_are_one_short_line() {
-        assert_eq!(label("Update to v0.6.0 failed: line a\nline b\tcolumn"), "Update to v0.6.0 failed: line a line b column");
+        assert_eq!(
+            label("Update to v0.6.0 failed: line a\nline b\tcolumn"),
+            "Update to v0.6.0 failed: line a line b column"
+        );
         assert_eq!(label("Research & Notes"), "Research && Notes");
         let long = label(&"记".repeat(500));
         assert_eq!(long.chars().count(), 120);
