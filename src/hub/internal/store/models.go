@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/overview"
 )
 
 // 对应 AmaiStore/StoreModels.swift。可空的文本字段用 *string：NULL 与空字符串在库里是两回事
@@ -315,10 +316,10 @@ type ObservationBlock struct {
 	Role   *string
 }
 
-var editableRoles = map[string]bool{"AXTextField": true, "AXTextArea": true, "AXComboBox": true, "AXSearchField": true}
-
-// IsEditable 报告是否是可编辑的文字角色（输入框、文本区）。判断只用标准角色名。
-func (b ObservationBlock) IsEditable() bool { return b.Role != nil && editableRoles[*b.Role] }
+// IsEditable 报告是否是可编辑的文字角色（输入框、文本区）。
+func (b ObservationBlock) IsEditable() bool {
+	return b.Role != nil && overview.IsEditableRole(*b.Role)
+}
 
 // ObservationFocus 是一条感知数据里有键盘焦点的元素（辅助功能报告）。
 type ObservationFocus struct {
@@ -330,7 +331,7 @@ type ObservationFocus struct {
 }
 
 // IsEditable 报告焦点元素是否可编辑。
-func (f ObservationFocus) IsEditable() bool { return editableRoles[f.Role] }
+func (f ObservationFocus) IsEditable() bool { return overview.IsEditableRole(f.Role) }
 
 // ObservationDetail 是一条感知数据的完整读取结果，已按访问主体过滤。
 type ObservationDetail struct {

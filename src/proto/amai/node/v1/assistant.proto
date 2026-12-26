@@ -54,6 +54,8 @@ message PanelFocus {
   bool has_selection = 4;
   // 没有辅助功能权限，读不到选中的文字。
   bool accessibility_missing = 5;
+  // 应用、窗口或选中的文字每变一次加一：界面据此重新调用 PrepareTurn（只看上面几项看不出选中的文字换了）。
+  int64 revision = 6;
 }
 
 message PanelState {

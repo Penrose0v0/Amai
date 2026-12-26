@@ -14,6 +14,7 @@ import (
 	amaiv1 "github.com/Penrose0v0/Amai/src/hub/gen/amai/v1"
 	"github.com/Penrose0v0/Amai/src/hub/internal/blob"
 	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/overview"
 	"github.com/Penrose0v0/Amai/src/hub/internal/store"
 	"github.com/Penrose0v0/Amai/src/hub/internal/textrules"
 )
@@ -380,11 +381,12 @@ func convertSurface(surface *amaiv1.Surface, id, l4Version string, redactionVers
 		}
 		o.AXContentRef = ref
 	}
-	if ax != nil && ax.FocusRole != nil {
-		if !tokenPattern.MatchString(ax.GetFocusRole()) {
+	if ax != nil && (ax.FocusRole != nil || ax.GetFocusEditableRole() != "") {
+		role := storedRole(ax.GetFocusRole(), ax.GetFocusEditableRole())
+		if !tokenPattern.MatchString(role) {
 			return none, nil, 0, reject(reasonAXFocus)
 		}
-		focus := &store.AXFocusWrite{Role: ax.GetFocusRole()}
+		focus := &store.AXFocusWrite{Role: role}
 		if ax.FocusOrdinal != nil {
 			if ax.GetFocusOrdinal() < 0 || int(ax.GetFocusOrdinal()) >= MaxAXBlocks {
 				return none, nil, 0, reject(reasonAXFocus)
@@ -572,13 +574,7 @@ func convertAXBlocks(blocks []*amaiv1.AccessibilityBlock, l4Version string) ([]s
 			resealed += n
 		}
 		write := store.BlockWrite{Kind: "ax_node", Text: text, Box: box, CloudCheck: l4Version}
-		// 存储层的角色一列是平台的标准角色名（macOS 的 AXTextField 等，可编辑性的判断用它）；
-		// 设备没有给平台角色时退到平台无关的类别。
-		role := block.GetPlatformRole()
-		if role == "" {
-			role = block.GetRole()
-		}
-		if role != "" {
+		if role := storedRole(block.GetPlatformRole(), block.GetRole()); role != "" {
 			if !tokenPattern.MatchString(role) {
 				return nil, 0, reject(reasonAXState)
 			}
@@ -590,6 +586,15 @@ func convertAXBlocks(blocks []*amaiv1.AccessibilityBlock, l4Version string) ([]s
 		out = append(out, write)
 	}
 	return out, resealed, nil
+}
+
+// storedRole 是保存下来的角色名：平台原始的角色名，除非只有平台无关的角色看得出它可以编辑。
+// 平台的角色名已经看得出时仍然保存它：同一份 macOS 内容不论由哪个版本的 Node 上报，块哈希都相同，不会存成两份。
+func storedRole(platformRole, neutralRole string) string {
+	if platformRole == "" || (overview.IsEditableRole(neutralRole) && !overview.IsEditableRole(platformRole)) {
+		return neutralRole
+	}
+	return platformRole
 }
 
 // convertImage 校验一个面的图像引用。没有图像、也没有说明原因的返回 nil。
