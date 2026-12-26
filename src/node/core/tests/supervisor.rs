@@ -89,6 +89,11 @@ impl Installation {
         until("the other hub", || self.data("host.json").exists()).await;
         hub
     }
+
+    /// 记下它的进程号，像启动它的应用那样。
+    fn record(&self, hub: &OtherHub) {
+        fs::write(self.config.layout.pid_file(), format!("{}\n", hub.0.id())).unwrap();
+    }
 }
 
 /// 测试结束时（包括失败时）一定退出的 Hub。
@@ -198,7 +203,7 @@ async fn a_hub_left_running_makes_way() {
         installation.config.timing.grace = if frozen { Duration::from_secs(1) } else { SOON };
         let mut other = if left_by_us {
             let hub = installation.serve(&[]).await;
-            fs::write(installation.config.layout.pid_file(), format!("{}\n", hub.0.id())).unwrap();
+            installation.record(&hub);
             hub
         } else {
             installation.serve(&["--exit-when-idle", "10m"]).await
@@ -213,17 +218,24 @@ async fn a_hub_left_running_makes_way() {
     }
 }
 
-/// 用户自己启动的 Hub 不由应用处置。
+/// 用户自己启动的、另一个正在运行的 Amai 启动的 Hub，都不由这里处置。
 #[tokio::test(flavor = "multi_thread")]
 async fn a_hub_of_someone_else_is_left_alone() {
-    let Some(mut installation) = Installation::new() else { return };
-    installation.config.timing.patience = Duration::from_secs(1);
-    let mut other = installation.serve(&[]).await;
-    let supervisor = installation.start();
-    assert_eq!(failure(&supervisor).await, HubProcessFailure::DatabaseInUse);
-    supervisor.stop().await;
-    assert_eq!(other.0.try_wait().unwrap(), None);
-    assert!(installation.data("host.json").exists());
+    for another_application in [false, true] {
+        let Some(mut installation) = Installation::new() else { return };
+        installation.config.timing.patience = Duration::from_secs(1);
+        let mut other = installation.serve(&[]).await;
+        let lock = File::create(installation.config.layout.supervisor_lock_file()).unwrap();
+        if another_application {
+            installation.record(&other);
+            lock.lock().unwrap();
+        }
+        let supervisor = installation.start();
+        assert_eq!(failure(&supervisor).await, HubProcessFailure::DatabaseInUse);
+        supervisor.stop().await;
+        assert_eq!(other.0.try_wait().unwrap(), None);
+        assert_eq!(installation.config.layout.pid_file().exists(), another_application);
+    }
 }
 
 /// 还没有迁移的 v0.2 数据：不启动，也不建立新的数据库。

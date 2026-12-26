@@ -56,8 +56,8 @@ struct RuntimeInfo {
     on_demand: bool,
 }
 
-/// 占着数据目录、可以请它退出的 Hub 的进程号：转发程序启动的，或者应用上一次运行时留下的。
-/// 用户自己启动的、别的应用启动的都不算。
+/// 占着数据目录、可以请它退出的 Hub 的进程号：转发程序启动的，或者应用上一次运行时留下的。用户自己启动的不算。
+/// 拿着监管的锁时才能问：应用记下的那个 Hub 也可能正由另一个 Amai 使用。
 #[cfg(unix)]
 pub(super) async fn retirable(layout: &HubLayout) -> Option<u32> {
     let running: RuntimeInfo = read_json(&layout.data_directory.join("host.json"))?;
