@@ -64,12 +64,13 @@ pub(super) fn merge(readings: Readings) -> Vec<Line> {
             let nearest = known.min_by(|(a, _), (b, _)| row.distance(a).total_cmp(&row.distance(b)));
             nearest.is_some_and(|(_, japanese)| japanese)
         });
-        let words = if (japanese && !row.japanese.is_empty()) || row.chinese.is_empty() {
+        let words = if (japanese && !row.is_latin() && !row.japanese.is_empty()) || row.chinese.is_empty() {
             compose(&row.japanese, &row.latin, &[])
         } else {
             compose(&row.chinese, &row.latin, &row.japanese)
         };
-        lines.extend(split(words).iter().filter_map(|words| Line::new(words)));
+        let monospaced = is_monospaced(row, &rows);
+        lines.extend(split(words).iter().filter_map(|words| Line::new(words, monospaced)));
     }
     in_reading_order(lines)
 }
@@ -80,17 +81,32 @@ struct Row {
     latin: Vec<Word>,
     chinese: Vec<Word>,
     japanese: Vec<Word>,
+    left: f32,
     top: f32,
+    right: f32,
     bottom: f32,
 }
 
 impl Row {
+    /// 左右方向上有没有重叠：并排的两栏不算。
+    fn overlaps(&self, other: &Row) -> bool {
+        self.left < other.right && other.left < self.right
+    }
+
     fn distance(&self, other: &Row) -> f32 {
         ((self.top + self.bottom) - (other.top + other.bottom)).abs()
     }
 
+    /// 整行都是拉丁字母与数字。日文引擎会把长串的代码读成假名；中文引擎遇到真的假名，给出的是汉字与笔画。
+    fn is_latin(&self) -> bool {
+        self.chinese.iter().map(Word::len).sum::<usize>() >= 4 && !self.chinese.iter().any(Word::is_east_asian)
+    }
+
     /// 这一行是不是日文；看不出时为 `None`。
     fn is_japanese(&self) -> Option<bool> {
+        if self.is_latin() {
+            return None;
+        }
         let (mut kana, mut han, mut distinct) = (0, 0, 0);
         for c in chars(&self.japanese) {
             kana += usize::from(is_kana(c));
@@ -147,13 +163,10 @@ fn rows(readings: Readings) -> Vec<Row> {
     let mut rows: Vec<Option<Row>> = Vec::new();
     rows.resize_with(segments.len(), || None);
     for (i, (engine, words, bounds)) in segments.into_iter().enumerate() {
-        let row = rows[root(&mut group, i)].get_or_insert_with(|| Row {
-            top: bounds.top,
-            bottom: bounds.bottom,
-            ..Row::default()
-        });
-        row.top = row.top.min(bounds.top);
-        row.bottom = row.bottom.max(bounds.bottom);
+        let Word { left, top, right, bottom, .. } = bounds;
+        let row = rows[root(&mut group, i)].get_or_insert_with(|| Row { left, top, right, bottom, ..Row::default() });
+        (row.left, row.top) = (row.left.min(left), row.top.min(top));
+        (row.right, row.bottom) = (row.right.max(right), row.bottom.max(bottom));
         [&mut row.latin, &mut row.chinese, &mut row.japanese][engine].extend(words);
     }
     let mut rows: Vec<Row> = rows.into_iter().flatten().collect();
@@ -165,19 +178,50 @@ fn rows(readings: Readings) -> Vec<Row> {
     rows
 }
 
+/// 这一行是不是等宽字体。等宽字体的词里，两个字符之间最多能空出大半个字符（`j`、`.` 的两侧），比例字体的空格也只有这么宽：
+/// 不先分清，前者的长串会被切成几段，或者后者的词会连在一起。
+///
+/// 依据是这一行与它上下的几行：等宽字体里每个词的平均字宽都一样，空格至少有一个字符宽。两样都符合才算，看不出时当作比例字体。
+fn is_monospaced(row: &Row, rows: &[Row]) -> bool {
+    /// 看够这么多个词与间隔就下结论。
+    const ENOUGH: usize = 8;
+    let mut near: Vec<&Row> = rows.iter().filter(|other| other.overlaps(row)).collect();
+    near.sort_by(|a, b| row.distance(a).total_cmp(&row.distance(b)));
+    let (mut pitches, mut gaps) = (Vec::new(), Vec::new());
+    for row in near {
+        let words: Vec<&Word> = row.latin.iter().filter(|word| word.is_printable_ascii()).collect();
+        // 比例字体里的数字通常也一样宽，只看字母多的词。宽度比字符数乘字宽少一点：首尾两侧的空白不在里面。
+        let letters = |word: &Word| word.text.chars().filter(char::is_ascii_alphabetic).count();
+        let long = words.iter().filter(|word| word.len() >= 4 && letters(word) * 2 >= word.len());
+        pitches.extend(long.map(|word| word.width() / (word.len() as f32 - 0.35)));
+        let advance = advance(&words).unwrap_or(1.0);
+        let gap = |pair: &[&Word]| (pair[1].left - pair[0].right) / advance;
+        gaps.extend(words.windows(2).map(gap).filter(|gap| (0.42..1.8).contains(gap)));
+        if pitches.len() >= ENOUGH && gaps.len() >= ENOUGH {
+            break;
+        }
+    }
+    let (Some(pitch), Some(gap)) = (median(&mut pitches), median(&mut gaps)) else { return false };
+    let even = pitches.iter().filter(|other| (*other / pitch - 1.0).abs() <= 0.05).count();
+    pitches.len() >= 3 && even as f32 >= 0.6 * pitches.len() as f32 && gap >= 0.95
+}
+
+/// 平均一个字符有多宽。
+fn advance(words: &[&Word]) -> Option<f32> {
+    let count: usize = words.iter().map(|word| word.len()).sum();
+    (count > 0).then(|| words.iter().map(|word| word.width()).sum::<f32>() / count as f32)
+}
+
+fn median(values: &mut [f32]) -> Option<f32> {
+    values.sort_by(f32::total_cmp);
+    values.get(values.len() / 2).copied()
+}
+
 /// 一行里取哪些词。`east` 是这一行所用语言的引擎，`latin` 是英文引擎，`spare` 是另一个中日文引擎。
 fn compose(east: &[Word], latin: &[Word], spare: &[Word]) -> Vec<Word> {
-    // 等宽字体里带斜线的零会被读成 Ø。
-    let latin: Vec<Word> = latin
-        .iter()
-        .map(|word| match word.text.contains('Ø') && word.text.contains(|c: char| c.is_ascii_digit()) {
-            true => Word { text: word.text.replace('Ø', "0"), ..word.clone() },
-            false => word.clone(),
-        })
-        .collect();
-    let mut words = match longest_run(east, &latin) {
-        0 | 1 => latin_row(latin, east),
-        _ => mixed_row(east, &latin, spare),
+    let mut words = match longest_run(east, latin) {
+        0 | 1 => latin_row(latin.to_vec(), east),
+        _ => mixed_row(east, latin, spare),
     };
     sort_by_left(&mut words);
     words
@@ -187,7 +231,7 @@ fn compose(east: &[Word], latin: &[Word], spare: &[Word]) -> Vec<Word> {
 fn longest_run(east: &[Word], latin: &[Word]) -> usize {
     let east_asian: Vec<&Word> = east.iter().filter(|word| word.is_east_asian()).collect();
     let size = east_asian.iter().map(|word| word.height()).fold(1.0, f32::max);
-    // 落在一个读得像样的长词里面的，是把词里的几个字母读成了汉字。
+    // 落在一个读得像样的长词里面的，是把词里的几个字母读成了汉字。连着三个以上的则是英文引擎把它们与后面的词连在了一起。
     let inside_a_word = |word: &Word| {
         latin.iter().any(|other| {
             word.shared(other) >= 0.5 * word.width()
@@ -196,16 +240,19 @@ fn longest_run(east: &[Word], latin: &[Word]) -> usize {
                 && other.covered(east_asian.iter().copied()) < 0.5
         })
     };
-    let (mut longest, mut run, mut previous) = (0, 0, None::<&Word>);
+    let (mut longest, mut run, mut outside, mut previous) = (0, 0, 0, None::<&Word>);
     for word in east {
-        if !word.is_east_asian() || inside_a_word(word) {
+        if !word.is_east_asian() {
             previous = None;
             continue;
         }
+        if !previous.is_some_and(|previous| word.left - previous.right < 0.6 * size) {
+            (run, outside) = (0, 0);
+        }
         let count = word.text.chars().filter(|&c| is_east_asian(c)).count();
-        let continues = previous.is_some_and(|previous| word.left - previous.right < 0.6 * size);
-        run = if continues { run + count } else { count };
-        longest = longest.max(run);
+        run += count;
+        outside += if inside_a_word(word) { 0 } else { count };
+        longest = longest.max(if run >= 3 { run } else { outside });
         previous = Some(word);
     }
     longest
@@ -223,7 +270,7 @@ fn latin_row(latin: Vec<Word>, east: &[Word]) -> Vec<Word> {
             words.iter().partition(|other| other.shared(word) >= 0.5 * other.width());
         let read: usize = inside.iter().map(|other| other.len()).sum();
         if outside.iter().any(|other| other.shared(word) > 0.2 * other.width())
-            || (read > 0 && !(word.is_printable_ascii() && word.len() > read))
+            || (read > 0 && !(word.text.chars().all(is_code) && word.len() > read))
         {
             continue;
         }
@@ -250,7 +297,7 @@ fn mixed_row(east: &[Word], latin: &[Word], spare: &[Word]) -> Vec<Word> {
         if word.covered(words.iter().filter(|other| other.is_east_asian())) >= 0.5 {
             continue;
         }
-        if let Some(word) = trimmed(word, &mut words) {
+        if let Some(word) = trimmed(word, &mut words, &narrow) {
             kept.push(word);
         }
     }
@@ -273,6 +320,12 @@ fn mixed_row(east: &[Word], latin: &[Word], spare: &[Word]) -> Vec<Word> {
     }
 
     for word in narrow {
+        // 英文引擎只认出这一串里的一部分时，用整串的。
+        let inside = |other: &Word| other.is_printable_ascii() && other.shared(&word) >= 0.5 * other.width();
+        let read: usize = words.iter().filter(|other| inside(other)).map(Word::len).sum();
+        if read > 0 && read * 4 < word.len() * 3 {
+            words.retain(|other| !inside(other));
+        }
         if word.covered(&words) >= 0.5 {
             continue;
         }
@@ -304,33 +357,75 @@ fn mixed_row(east: &[Word], latin: &[Word], spare: &[Word]) -> Vec<Word> {
     words
 }
 
-/// 英文引擎的词两端常连着旁边的中日文字（读成别的符号）：按位置去掉那几个字符。
+/// 英文引擎的词两端常连着旁边的中日文字（读成别的符号）：去掉那几个字符。
 /// 整个落在词中间的汉字则是另一个引擎读错了，从 `east` 里去掉。没有剩下可用的内容时返回 `None`。
-fn trimmed(word: &Word, east: &mut Vec<Word>) -> Option<Word> {
+///
+/// 去掉几个先按宽度估计，再与另一个引擎对这一段的读法（`narrow`）对一对：它把中日文字与拉丁字母分得很清楚。
+fn trimmed(word: &Word, east: &mut Vec<Word>, narrow: &[Word]) -> Option<Word> {
     let advance = word.width() / word.len().max(1) as f32;
     let mut text: Vec<char> = word.text.chars().collect();
     let (mut left, mut right) = (word.left, word.right);
     let inside = |other: &Word| other.shared(word) >= 0.5 * other.width();
     for other in east.iter().filter(|other| inside(other)) {
         if other.left <= left + 0.8 * advance && other.right < right {
-            let count = ((other.right - left) / advance).round().max(1.0) as usize;
-            text.drain(..count.min(text.len()));
             left = other.right;
         }
     }
     for other in east.iter().rev().filter(|other| inside(other)) {
         if other.right >= right - 0.8 * advance && other.left > left {
-            let count = ((right - other.left) / advance).round().max(1.0) as usize;
-            text.truncate(text.len().saturating_sub(count));
             right = other.left;
         }
     }
+    let rest = Word { left, right, ..word.clone() };
+    let reading: Vec<char> = narrow
+        .iter()
+        .filter(|other| other.shared(&rest) >= 0.5 * other.width())
+        .flat_map(|other| other.text.chars())
+        .collect();
+    if left > word.left {
+        let count = ((left - word.left) / advance).round().max(1.0) as usize;
+        text.drain(..aligned(&text, count, &reading));
+    }
+    if right < word.right {
+        let count = ((word.right - right) / advance).round().max(1.0) as usize;
+        text.reverse();
+        text.drain(..aligned(&text, count, &reading.into_iter().rev().collect::<Vec<_>>()));
+        text.reverse();
+    }
     east.retain(|other| !(inside(other) && other.left >= left && other.right <= right));
-    // 带重音的字母、`±` 之类几乎都来自读不出的中日文字。
-    if text.is_empty() || text.iter().any(|c| matches!(c, '±' | 'À'..='ÿ')) {
+    // 带重音的字母、`±` 之类几乎都来自读不出的中日文字；`Ø` 是带斜线的零。
+    if text.is_empty() || text.iter().any(|&c| !is_slashed_zero(c) && matches!(c, '±' | 'À'..='ÿ')) {
         return None;
     }
     Some(Word { text: text.into_iter().collect(), left, right, ..word.clone() })
+}
+
+/// 去掉 `text` 开头的几个字符，剩下的才与 `reading` 从头对得上（六个字符里最多差一处）。
+/// 都对不上时用按宽度估计的 `estimate`：中日文字比拉丁字母宽，这个估计往往偏多。
+fn aligned(text: &[char], estimate: usize, reading: &[char]) -> usize {
+    const HEAD: usize = 6;
+    let estimate = estimate.min(text.len());
+    let head = HEAD.min(reading.len());
+    if head < 2 {
+        return estimate;
+    }
+    let candidates = (1..=(estimate + 2).min(text.len().saturating_sub(head)))
+        .map(|count| (differences(&text[count..count + head], reading), count.abs_diff(estimate), count));
+    candidates.min().filter(|(differences, ..)| *differences <= head / HEAD).map_or(estimate, |(.., count)| count)
+}
+
+/// `head` 要改几处（换、多、少一个字符）才能与 `text` 的开头相同，不分大小写。
+fn differences(head: &[char], text: &[char]) -> usize {
+    let mut row: Vec<usize> = (0..=text.len().min(2 * head.len())).collect();
+    for (i, a) in head.iter().enumerate() {
+        let mut diagonal = std::mem::replace(&mut row[0], i + 1);
+        for (j, b) in text.iter().take(2 * head.len()).enumerate() {
+            let changed = diagonal + usize::from(!a.eq_ignore_ascii_case(b));
+            diagonal = row[j + 1];
+            row[j + 1] = changed.min(diagonal + 1).min(row[j] + 1);
+        }
+    }
+    row.into_iter().min().unwrap_or(0)
 }
 
 /// 相隔很远的几段（表格的列、界面两侧）各成一行。
@@ -355,9 +450,9 @@ fn split(words: Vec<Word>) -> Vec<Vec<Word>> {
 }
 
 impl Line {
-    fn new(words: &[Word]) -> Option<Self> {
+    fn new(words: &[Word], monospaced: bool) -> Option<Self> {
         let bounds = union(words)?;
-        let text = tidy(&join(words, bounds.height()));
+        let text = tidy(&join(words, bounds.height(), monospaced));
         let text = text.trim();
         (!text.is_empty()).then(|| Self {
             text: text.to_owned(),
@@ -372,12 +467,9 @@ impl Line {
 /// 引擎按词返回，丢掉了词之间有没有空格：由间距判断。标点（尤其是等宽字体里的）两侧本来就空，门槛要高一些。
 ///
 /// 中日文字之间一律没有空格，排版特意拉开的（`密　码`）也一样：按关键词认出凭据与敏感内容的规则，以没有空格的文字为准。
-fn join(words: &[Word], height: f32) -> String {
-    let (width, count) = words
-        .iter()
-        .filter(|word| word.text.is_ascii())
-        .fold((0.0, 0), |(width, count), word| (width + word.width(), count + word.len()));
-    let advance = if count > 0 { width / count as f32 } else { 0.5 * height };
+fn join(words: &[Word], height: f32, monospaced: bool) -> String {
+    let ascii: Vec<&Word> = words.iter().filter(|word| word.text.is_ascii()).collect();
+    let advance = advance(&ascii).unwrap_or(0.5 * height);
     let mut text = String::new();
     let mut previous: Option<(&Word, char)> = None;
     for word in words {
@@ -385,7 +477,8 @@ fn join(words: &[Word], height: f32) -> String {
         if let Some((previous, end)) = previous {
             let threshold = match (is_full_width(end), is_full_width(first)) {
                 (true, true) => f32::INFINITY,
-                (false, false) if end.is_alphanumeric() && first.is_alphanumeric() => 0.3 * advance,
+                (false, false) if monospaced => 0.85 * advance,
+                (false, false) if end.is_alphanumeric() && first.is_alphanumeric() => 0.36 * advance,
                 (false, false) => 0.52 * advance,
                 _ => 0.45 * advance,
             };
@@ -399,9 +492,40 @@ fn join(words: &[Word], height: f32) -> String {
     text
 }
 
-/// 数字与字母中间的全角标点改回半角（`3．12`、`4．8％`）：全角是中文引擎加上去的。
+/// 拉丁字母与数字中间，读错的符号改回来：
+/// - 全角标点（`3．12`、`4．8％`）是中文引擎加上去的；
+/// - 连字符会读成破折号、长音或“一”，`x` 会读成乘号；
+/// - 等宽字体里带斜线的零会读成 `Ø`；
+/// - 全是大写的词里，`I` 会读成 `l`。
+///
+/// 破折号、乘号与 `Ø` 在普通文字里也有，只改编号与代码里的。
 fn tidy(text: &str) -> String {
-    let chars: Vec<char> = text.chars().collect();
+    let mut chars: Vec<char> = text.chars().collect();
+    for run in chars.chunk_by_mut(|&a, &b| is_code(a) && is_code(b)) {
+        let mut letters = run.iter().filter(|c| c.is_ascii_alphabetic() && **c != 'l');
+        if letters.clone().count() >= 2 && letters.all(char::is_ascii_uppercase) {
+            run.iter_mut().filter(|c| **c == 'l').for_each(|c| *c = 'I');
+        }
+        let looks_like_code = run.iter().any(|c| c.is_ascii_digit() || *c == '_')
+            || run.windows(2).any(|pair| pair[0].is_ascii_lowercase() && pair[1].is_ascii_uppercase())
+            // 单独的零，例如 `Ø`、`(Ø,Ø)`。
+            || !run.iter().any(|c| c.is_ascii_alphabetic() || DASHES.contains(*c));
+        if !looks_like_code {
+            continue;
+        }
+        run.iter_mut().filter(|c| is_slashed_zero(**c)).for_each(|c| *c = '0');
+        for i in 0..run.len() {
+            let near = |i: Option<usize>, fits: fn(&char) -> bool| i.and_then(|i| run.get(i)).is_some_and(fits);
+            let (before, after) = (i.checked_sub(1), Some(i + 1));
+            let both = near(before, char::is_ascii_alphanumeric) && near(after, char::is_ascii_alphanumeric);
+            let letter = near(before, char::is_ascii_alphabetic) || near(after, char::is_ascii_alphabetic);
+            match run[i] {
+                c if both && DASHES.contains(c) => run[i] = '-',
+                '×' if letter || run[..i] == ['0'] => run[i] = 'x',
+                _ => {}
+            }
+        }
+    }
     let ascii = |i: Option<usize>| i.and_then(|i| chars.get(i)).is_some_and(char::is_ascii_alphanumeric);
     let digit = |i: Option<usize>| i.and_then(|i| chars.get(i)).is_some_and(char::is_ascii_digit);
     let fixed = chars.iter().enumerate().map(|(i, &c)| {
@@ -410,6 +534,15 @@ fn tidy(text: &str) -> String {
         if ('！'..='～').contains(&c) && (between || (c == '％' && digit(before))) { half_width(c) } else { c }
     });
     fixed.collect()
+}
+
+/// 编号与代码里会有的字符，连同它们会被读成的样子。
+fn is_code(c: char) -> bool {
+    c.is_ascii_graphic() || is_slashed_zero(c) || c == '×' || DASHES.contains(c)
+}
+
+fn is_slashed_zero(c: char) -> bool {
+    matches!(c, 'Ø' | 'ø')
 }
 
 /// 从上到下、从左到右。中线相差不多的算同一高度。
@@ -496,6 +629,9 @@ fn union(words: &[Word]) -> Option<Word> {
 
 /// 中日文字的标点。
 const PUNCTUATION: &str = "，。、：；！？（）「」『』【】《》“”‘’…～￥％．·・〔〕［］";
+
+/// 连字符与会被它读成的字符。
+const DASHES: &str = "—–―−ー一";
 
 /// 中文引擎读假名、读零碎笔画时给出的字符，正常的中文里很少见。
 const SHARDS: &str = "℃〈〉亻冫丿刂亍彐仁匕乜丆丨乂厶亠凵匚冖扌讠氵忄纟钅阝卩卜乚乛丅丈丌兯仈礻朰〖〗";
@@ -682,6 +818,84 @@ mod tests {
         // 等宽字体：点号两侧空，但不是空格。
         let code = "local@1-38 .@41-43 revision@46-107 >=@116-130 remote@139-184";
         assert_eq!(texts(&[(0.0, code)], &[], &[]), ["local.revision >= remote"]);
+    }
+
+    #[test]
+    fn long_strings_in_a_monospaced_font_stay_in_one_piece() {
+        // 等宽字体每个字符占 10，`j` 两侧的空隙有大半个字符宽；空格处的间隔是它的两倍。
+        let line = "let@0-26 token@40-86 value@100-146 AKIAj@160-206 9f2QxRjT@213-286 done@300-336";
+        let expected = "let token value AKIAj9f2QxRjT done";
+        assert_eq!(texts(&[(0.0, line)], &[], &[]), [expected]);
+        // 这一行自己看不出来时，看上下几行。
+        let short = "AKIAj@160-206 9f2QxRjT@213-286";
+        assert_eq!(texts(&[(0.0, line), (15.0, short)], &[], &[]), [expected, "AKIAj9f2QxRjT"]);
+        // 比例字体：同样宽的间隔就是空格。
+        let prose = "While@0-30 minimal@36-78 tokens@84-122 AKIAj@128-164 9f2QxRjT@170-226 will@232-248";
+        assert_eq!(texts(&[(0.0, prose)], &[], &[]), ["While minimal tokens AKIAj 9f2QxRjT will"]);
+    }
+
+    #[test]
+    fn symbols_misread_inside_codes_are_restored() {
+        for (read, expected) in [
+            // 斜线零、连字符、`x`、大写词里的 `I`。
+            ("xoxb-24419ø-01Ø9ー762一77A—1b", "xoxb-244190-0109-762-77A-1b"),
+            ("×oxb-1234 (Ø,Ø) 0×1F", "xoxb-1234 (0,0) 0x1F"),
+            ("AKlA9NHKL4KW", "AKIA9NHKL4KW"),
+            // 普通文字里的照旧。
+            ("smørrebrød Øresund", "smørrebrød Øresund"),
+            ("one—two well–known 3 × 4 2×3", "one—two well–known 3 × 4 2×3"),
+            ("All will", "All will"),
+            // 全角标点只在拉丁字母与数字之间改。
+            ("第一，3．12 与 4．8％", "第一，3.12 与 4.8%"),
+        ] {
+            assert_eq!(tidy(read), expected);
+        }
+    }
+
+    #[test]
+    fn the_cut_follows_the_other_engines_reading() {
+        // 中文字比拉丁字母宽一倍，按宽度算会多切掉几个字符。
+        let latin = "eumeÄü7AKlA07DDERL30GRRlRFR@37-436";
+        let chinese =
+            "配@37-55 置@57-74 项@76-94 的@96-113 值改@115-153 成@155-173 了@176-191 AKIA07DDERL30GRRIRFR@194-436";
+        assert_eq!(texts(&[(0.0, latin)], &[(0.0, chinese)], &[]), ["配置项的值改成了AKIA07DDERL30GRRIRFR"]);
+        // 另一个引擎把中间的连字符读成了别的，也对得上。
+        let latin = "emmfiRü75442-8017-0573-2200@37-479";
+        let chinese = "配@37-59 置@60-81 项@84-105 的@107-127 值@130-151 改@153-174 成@176-198 了@201-219 5442@223-279 \
+                       一@281-290 801@292-329 在@332-354 0573@356-410 ．@413-421 2200@424-479";
+        assert_eq!(texts(&[(0.0, latin)], &[(0.0, chinese)], &[]), ["配置项的值改成了5442-8017-0573-2200"]);
+        // 整段读成了可以打印的字符。
+        let latin = "*BRAKIAHU6G6KNTIWCAXKH8@38-469";
+        let chinese = "密@38-63 钥@66-92 是@95-121 AKIAHU6G6KNTIWCAXKH8@123-469";
+        assert_eq!(texts(&[(0.0, latin)], &[(0.0, chinese)], &[]), ["密钥是AKIAHU6G6KNTIWCAXKH8"]);
+        // 末尾带着斜线零的不当成读坏的。
+        let latin = "æü7xoxa-9564237Ø4228@20-240";
+        let chinese = "值@20-39 是@40-59 xoxa@61-101 一@103-112 95642370@114-190 4228@195-240";
+        assert_eq!(texts(&[(0.0, latin)], &[(0.0, chinese)], &[]), ["值是xoxa-956423704228"]);
+    }
+
+    #[test]
+    fn a_string_the_latin_engine_read_only_in_part_comes_whole_from_the_other() {
+        let latin = "rW1w10mZ4jp@612-762";
+        let chinese = "内@132-152 容@155-175 为@178-198 npm_271dD7gHX14Vtzj@202-463 12FqxtQjXUrWIw10mZ4jp@465-762";
+        assert_eq!(texts(&[(0.0, latin)], &[(0.0, chinese)], &[]), ["内容为npm_271dD7gHX14Vtzj12FqxtQjXUrWIw10mZ4jp"]);
+        // 没有中文的行也一样，中间的连字符读成了破折号也不要紧。
+        let latin = "admin@263-331 :@334-338 11kDYNJ@342-442 r.@759-778";
+        let chinese = "admin@263-331 ：@334-338 11kDYNJyoy8NpfnWTedw@db—q01nj@342-750 r@759-769 .@773-778";
+        assert_eq!(texts(&[(0.0, latin)], &[(0.0, chinese)], &[]), ["admin:11kDYNJyoy8NpfnWTedw@db-q01nj r."]);
+    }
+
+    #[test]
+    fn code_the_japanese_engine_reads_as_kana_is_not_japanese() {
+        let chinese = "mysql://app@36-140 :3NOVVBzSa85@144-300 ezllfwDyn@db@304-440";
+        let japanese = "mysqい@36-80 「@82-87 app@90-140 :3NOVV8ZS@144-280 ににw@304-360 んれ@370-440";
+        assert_eq!(texts(&[], &[(0.0, chinese)], &[(0.0, japanese)]), ["mysql://app:3NOVVBzSa85ezllfwDyn@db"]);
+        // 旁边的短标签仍按附近看得出语言的行判断。
+        let label = [(0.0, "横@0-20 索@20-40"), (30.0, chinese)];
+        let known =
+            [(0.0, "検@0-20 索@20-40"), (30.0, japanese), (60.0, "設@0-20 定@20-40 を@40-60 え@60-80 る@80-100")];
+        let known_chinese = [label[0], label[1], (60.0, "設@0-20 定@20-40 〈@60-80")];
+        assert_eq!(texts(&[], &known_chinese, &known)[0], "検索");
     }
 
     #[test]
