@@ -27,6 +27,8 @@ use crate::strings::Strings;
 
 /// 页面迟迟没有加载好时也先把窗口显示出来，不能让点击没有反应。
 const SHOW_ANYWAY: Duration = Duration::from_millis(1500);
+/// Windows 的字体更高，按钮上的字更长：权限那一步放不进 macOS 的高度，会出现滚动条。
+const ONBOARDING_HEIGHT: f64 = if cfg!(windows) { 610.0 } else { 560.0 };
 /// 销毁一个窗口至多等多久。
 const DESTROY_LIMIT: Duration = Duration::from_secs(2);
 
@@ -73,7 +75,7 @@ impl Pages {
         match page {
             Page::Main => Look { title: &self.name, size: (1100.0, 720.0), minimum: Some((760.0, 520.0)) },
             Page::Settings => fixed(&strings.window_settings, (620.0, 560.0)),
-            Page::Onboarding => fixed(&strings.window_onboarding, (600.0, 560.0)),
+            Page::Onboarding => fixed(&strings.window_onboarding, (600.0, ONBOARDING_HEIGHT)),
             Page::Pairing => fixed(&self.name, (380.0, 270.0)),
             Page::Assistant => Look { title: &self.name, size: (460.0, 580.0), minimum: Some((380.0, 400.0)) },
         }

@@ -228,7 +228,7 @@ pub(super) async fn windows(check: &mut Check) {
 
     let expected = [
         (Page::Settings, &english.window_settings, json!([620, 560])),
-        (Page::Onboarding, &english.window_onboarding, json!([600, 560])),
+        (Page::Onboarding, &english.window_onboarding, json!([600, if cfg!(windows) { 610 } else { 560 }])),
     ];
     for (page, title, size) in expected {
         // 连着点几下只有一个窗口。
