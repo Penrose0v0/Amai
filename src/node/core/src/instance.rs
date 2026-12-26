@@ -197,8 +197,9 @@ impl BaseDirectories {
         match path.strip_prefix('~') {
             Some("") => self.home.clone(),
             Some(rest) if rest.starts_with(['/', '\\']) => {
-                let rest = rest.trim_start_matches(['/', '\\']);
-                if rest.is_empty() { self.home.clone() } else { self.home.join(rest) }
+                let rest = Path::new(rest.trim_start_matches(['/', '\\']));
+                // 逐段拼接：Windows 上写 `/` 也认得，但拼出来的路径要用统一的分隔符。
+                self.home.components().chain(rest.components()).collect()
             }
             _ => PathBuf::from(path),
         }
