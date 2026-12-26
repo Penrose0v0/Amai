@@ -82,8 +82,8 @@ export function FormRow({ label, description, children, stacked = false, classNa
             'flex min-w-0 items-center gap-2',
             stacked ? 'w-full' : 'shrink-0 justify-end text-right',
             !interactive && 'text-muted-foreground select-text',
-            // 路径、地址、模型名可以很长：名称至少留下三成的宽度。
-            !interactive && !stacked && 'max-w-[70%]',
+            // 路径、地址、模型名可以很长：给名称至少留下两成的宽度。
+            !interactive && !stacked && 'max-w-4/5',
           )}
         >
           {interactive ? children({ id, ...(describedBy ? { 'aria-describedby': describedBy } : {}) }) : children}
