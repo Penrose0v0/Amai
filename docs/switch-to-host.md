@@ -116,7 +116,8 @@ host-client-architecture.md §8.7、§8.8）。在此之前，从仓库打包的
 ### 升级（`/Applications/Amai.app` 已是 Hub 模式）
 
 把已切换的日常实例换成更新的安装包，数据库不动：新包的 Hub 直接打开已接管的库（不重新接管），回滚只要换回原来的包。
-前提是两个版本之间**没有新的数据库迁移**（`src/hub/internal/store/migrations/`）。`c486d87` → `a95c55b` 没有；`a95c55b` → v0.4.0 有（`0006`），v0.4.0 → 0.5.0 有（`0007`、`0008`），见下面「有新迁移时的回滚」。
+前提是两个版本之间**没有新的数据库迁移**（`src/hub/internal/store/migrations/`）。`c486d87` → `a95c55b` 没有；`a95c55b` → v0.4.0 有（`0006`），v0.4.0 → 0.5.0 有（`0007`、`0008`），
+0.5.0 的 `452baba` → 助手由 Amai Agent 驱动的版本有（`0009`），见下面「有新迁移时的回滚」。
 
 | 步骤 | 命令 | 说明 |
 |---|---|---|
@@ -143,9 +144,10 @@ host-client-architecture.md §8.7、§8.8）。在此之前，从仓库打包的
   旧的 Hub 拒绝打开带未知迁移的库，只换回旧包不够。不要只把备份里的 `support/store` 复制回来：升级之后用户删除的数据会重新出现。
   1. 退出 App，`switch-daily.sh upgrade-rollback --no-launch` 换回旧包（不加 `--no-launch` 会立即启动，旧的 Hub 打不开库）；
   2. 把 `Amai/store` 整个另存一份；
-  3. 撤回新的迁移，升级之后的数据都保留。从 `0007` / `0008` 退回 v0.4.0：`sqlite3 -bail Amai/store/amai.sqlite < eval/experiments/E27-upgrade-rollback/reverse-0008.sql`；
-  4. 去掉 `Amai/store/tombstones.journal` 里带 `"device"` 的行（旧版会把它们当成对全部设备生效，多删数据），其余行保留；
-  5. 启动，`switch-daily.sh verify`。
+  3. 撤回新的迁移，升级之后的数据都保留。从 `0007` / `0008` 退回 v0.4.0：`sqlite3 -bail Amai/store/amai.sqlite < eval/experiments/E27-upgrade-rollback/reverse-0008.sql`。
+     从 `0009` 退回 `452baba`：同样的命令，换成 `eval/experiments/E31-upgrade-to-agent/reverse-0009.sql`（[E31](../eval/experiments/E31-upgrade-to-agent/README.md)）；
+  4. 只在退回 v0.4.0 时：去掉 `Amai/store/tombstones.journal` 里带 `"device"` 的行（旧版会把它们当成对全部设备生效，多删数据），其余行保留；
+  5. 启动，`switch-daily.sh verify`。退回 `452baba` 之后，用命令行签发给另一台机器的 MCP 令牌会在启动时被换掉，要重新签发。
 
   **备用回滚**：数据库本身坏了、不能撤回时才用。升级前的库不知道升级之后做过的事，有删除日志的只有"删除一段时间"。不补的话，升级之后做的这些都会失效：
   单独删掉的记忆、活动、笔记、人物重新出现；手动调高的等级、改过的记忆文字、收回的授权、吊销的令牌、关掉的设置退回原样；整个换回 `store` 时，删掉的助手对话也会回来。
