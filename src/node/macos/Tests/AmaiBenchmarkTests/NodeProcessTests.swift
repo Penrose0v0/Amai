@@ -42,7 +42,8 @@ struct NodeProcessFailureTests {
         }
         try frames.write(to: file)
         var program = NodeProgram(binary: URL(fileURLWithPath: "/bin/sh"))
-        program.arguments = ["-c", "cat \"$0\"; rm \"$0\"; \(script)", file.path]
+        // 先删再写：评测读到不对的内容会立即结束它，写完之后不一定还有机会删。
+        program.arguments = ["-c", "exec 3<\"$0\"; rm \"$0\"; cat <&3; \(script)", file.path]
         program.silenceLimit = silenceLimit
         return program
     }
