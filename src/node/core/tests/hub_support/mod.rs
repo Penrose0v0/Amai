@@ -1,6 +1,8 @@
 //! Hub 连接的测试共用的部分。每个测试文件只用到其中一些。
 #![allow(dead_code)]
 
+pub mod tls;
+
 use std::collections::HashMap;
 use std::io::Write;
 use std::sync::{Arc, Mutex};
@@ -9,9 +11,11 @@ use amai_node_core::hub::remote::PreferenceStore;
 use amai_node_core::platform::{SecretStore, SecretStoreError, Subscription, SystemEvent, SystemEventSource};
 use tracing_subscriber::fmt::MakeWriter;
 
+type SecretItems = HashMap<(String, String), Vec<u8>>;
+
 /// 只在内存里的凭据存储。
 #[derive(Clone, Default)]
-pub struct MemorySecrets(Arc<Mutex<HashMap<(String, String), Vec<u8>>>>);
+pub struct MemorySecrets(Arc<Mutex<SecretItems>>);
 
 impl MemorySecrets {
     pub fn only(&self) -> Option<Vec<u8>> {

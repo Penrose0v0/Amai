@@ -321,7 +321,8 @@ impl HubClient {
                 Credential::Token(token) => Some(token.clone()),
                 Credential::None => None,
             };
-            let response = shared.pool.send(|| outgoing.request(token.as_ref())).await?;
+            // 流不复用连接，也就不会重发：向助手提问做两次，就是调用两次模型。
+            let response = shared.pool.send(!outgoing.is_stream(), || outgoing.request(token.as_ref())).await?;
             let (mut response, refusal) = refusal(response).await?;
             match refusal {
                 Some(Refusal::Unauthenticated) if permit.is_some() && rejected.is_none() => {

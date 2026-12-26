@@ -101,9 +101,9 @@ impl FakeHub {
         let task = tokio::spawn(async move {
             // 连接的任务跟着监听一起结束。
             let mut connections = tokio::task::JoinSet::new();
-            for index in 0.. {
+            loop {
                 let (stream, _) = listener.accept().await.unwrap();
-                let serving = serving.clone();
+                let (serving, index) = (serving.clone(), connections.len());
                 connections.spawn(async move { serving.connection(index, stream).await });
             }
         });
@@ -483,6 +483,17 @@ async fn dropping_a_stream_disconnects() {
     assert!(stream.message().await.unwrap().is_some());
     drop(stream);
     fake.wait_disconnected(1).await;
+}
+
+/// 单次调用在 Hub 关掉的旧连接上会重发一次，流不会：提问做两次就是调用两次模型。
+#[tokio::test]
+async fn a_stream_is_never_sent_twice() {
+    let fake = FakeHub::start([reply(message(&observation("o-1"))), reply(vec![Step::Close])]);
+    let hub = fake.client(Tokens::new(&["t1"]));
+    get_observation(&hub, "o-1").await.unwrap();
+    assert_eq!(watch_changes(&hub).await, (vec![], Err(HubTransportError::Closed.into())));
+    let connections: Vec<_> = fake.received().iter().map(|request| request.connection).collect();
+    assert_eq!(connections, [0, 1]);
 }
 
 /// 流被拒绝时状态是 200，原因在唯一的一帧里。

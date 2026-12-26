@@ -79,15 +79,16 @@ impl Pool {
         Ok(Connection { sender, _driver: AbortOnDropHandle::new(driver) })
     }
 
-    /// 发一个请求，等到响应头。
+    /// 发一个请求，等到响应头。`reuse`：可以用空闲的连接。
     ///
-    /// 空闲的连接可能已经不在了：Hub 按空闲时间关掉了它，或者 Hub 重新启动过。这时在新的连接上再发一次——
-    /// 连接在有任何回答之前就断了，请求没有到达现在的 Hub。新的连接上失败就是失败，不再重试。
+    /// 空闲的连接可能已经不在了：Hub 按空闲时间关掉了它，或者 Hub 重新启动过。这时在新的连接上再发一次。
+    /// 请求多半没有被处理过，但不能完全确定，所以不能承受做两次的请求不要复用连接。新的连接上失败就是失败，不再重试。
     pub(super) async fn send(
         self: &Arc<Self>,
+        reuse: bool,
         request: impl Fn() -> Request<Full<Bytes>>,
     ) -> Result<Response<HubBody>, HubTransportError> {
-        if let Some(mut connection) = self.take_idle() {
+        if reuse && let Some(mut connection) = self.take_idle() {
             match exchange(&mut connection, request()).await {
                 Ok(response) => return Ok(self.attach(response, connection)),
                 Err(HubTransportError::Closed) => self.close_idle(),
