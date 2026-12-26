@@ -160,7 +160,9 @@ async function verify() {
   check(!status.onboardingRequired && status.recording.state === RecordingState.PAUSED, 'it is still set up and paused', RecordingState[status.recording.state])
   check(await isKept(), 'the note is still there')
   const after = await statistics()
-  check(after.captures === before.captures, 'nothing was recorded', `${after.captures - before.captures} captures`)
+  // 暂停时每隔一会儿留下一条"用户暂停"的占位，里面没有屏幕上的内容。
+  const recorded = ({ captures, skippedCaptures, observations }) => captures - skippedCaptures + observations
+  check(recorded(after) <= recorded(before), 'nothing on the screen was recorded', `${recorded(after) - recorded(before)} captures and windows`)
   await quit()
 
   step('the logs')

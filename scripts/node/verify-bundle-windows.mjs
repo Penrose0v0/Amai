@@ -90,7 +90,7 @@ async function verify() {
   check(!existsSync(join(process.env.LOCALAPPDATA, name)), 'nothing was left where the data would go')
   const entry = registry(UNINSTALL) ?? {}
   same('Windows lists it as an installed app', [entry.DisplayName, entry.DisplayVersion, entry.Publisher, entry.UninstallString], [name, version, 'Amai', `"${join(directory, 'uninstall.exe')}"`])
-  same('the Start menu opens it', shortcut(MENU), join(directory, 'Amai.exe'))
+  check(opens(MENU, join(directory, 'Amai.exe')), 'the Start menu opens it')
 
   step('the programs')
   for (const program of ['Amai.exe', 'amai-hub.exe', 'amai-mcp.exe']) inspect(program)
@@ -115,7 +115,7 @@ async function verify() {
     same('the installer finished', install(), 0)
     same('every file is the new one', hashes(), contents)
     same('it still opens at login', registry(RUN)?.[name], `"${join(directory, 'Amai.exe')}" --background`)
-    same('the Start menu opens it', shortcut(MENU), join(directory, 'Amai.exe'))
+    check(opens(MENU, join(directory, 'Amai.exe')), 'the Start menu opens it')
     installed.launch('--background')
     const { status } = await connected(node())
     check(!status.onboardingRequired && status.recording.state === RecordingState.PAUSED, 'the new one starts and continues with the data')
@@ -205,9 +205,10 @@ function registry(key) {
   return JSON.parse(powershell(`if (Test-Path -LiteralPath '${key}') { Get-ItemProperty -LiteralPath '${key}' | Select-Object * -ExcludeProperty PS* | ConvertTo-Json -Compress } else { 'null' }`) || '{}')
 }
 
-/** 快捷方式指向哪里。 */
-function shortcut(path) {
-  return existsSync(path) ? powershell(`(New-Object -ComObject WScript.Shell).CreateShortcut('${path}').TargetPath`) : ''
+/** 快捷方式是不是打开这个程序：文件里原样写着它的路径。 */
+function opens(shortcut, program) {
+  const content = existsSync(shortcut) ? readFileSync(shortcut) : Buffer.alloc(0)
+  return ['latin1', 'utf16le'].some((encoding) => content.includes(Buffer.from(program, encoding)))
 }
 
 function desktop() {

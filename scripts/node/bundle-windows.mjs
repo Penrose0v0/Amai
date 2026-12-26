@@ -205,6 +205,9 @@ function pack(programs) {
           // 系统是其他语言时用第一个。
           languages: ['English', 'SimpChinese', 'Japanese'],
           installerIcon: 'icons/icon.ico',
+          uninstallerIcon: 'icons/icon.ico',
+          // 向导首尾两页左侧的图，164×314 的两倍：缩放过的屏幕上按比例拉伸。
+          sidebarImage: 'bundle/windows/sidebar.bmp',
           installerHooks: 'bundle/windows/hooks.nsh',
           // 界面编译的目标（src/node/ui/vite.config.ts）。关掉了自动更新的电脑上可能更旧。
           minimumWebview2Version: '130.0.0.0',
