@@ -23,6 +23,8 @@ service NodeService {
   rpc WatchStatus(WatchStatusRequest) returns (stream WatchStatusResponse);
   // 外壳要界面打开的位置（从菜单打开设置的某一页、从助手的来源打开一条记忆……）。先发还没有处理的那一个。
   rpc WatchNavigation(WatchNavigationRequest) returns (stream WatchNavigationResponse);
+  // 打开设置窗口的一页，已经打开的带到最前。别的窗口里说"去设置里改"的地方用它。
+  rpc OpenSettings(OpenSettingsRequest) returns (OpenSettingsResponse);
   // 开始或暂停记录。用户的选择跨重启保留。
   rpc SetRecording(SetRecordingRequest) returns (SetRecordingResponse);
   // 设置「运行状态」页的采集指标。只有数量与时刻。
@@ -294,6 +296,12 @@ enum SettingsPage {
   SETTINGS_PAGE_STATUS = 7;
   SETTINGS_PAGE_ADVANCED = 8;
 }
+
+message OpenSettingsRequest {
+  // 没有给出时停在上次的那一页。
+  SettingsPage page = 1;
+}
+message OpenSettingsResponse {}
 
 message SetRecordingRequest {
   bool recording = 1;

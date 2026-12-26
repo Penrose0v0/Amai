@@ -16,6 +16,7 @@ import {
   Platform,
   PowerProfile,
   RecordingState,
+  SettingsPage,
 } from '@/gen/amai/node/v1/node_pb'
 import { HUB_UNREACHABLE } from '@/lib/errors'
 import { matchLocale, type Locale } from '@/lib/i18n'
@@ -200,6 +201,10 @@ export function nodeServices(world: MockWorld) {
     },
     openExternal({ target }) {
       world.opened.push(target.case === 'page' ? (KnownPage[target.value] ?? '') : (target.value ?? ''))
+      return {}
+    },
+    openSettings({ page }) {
+      world.opened.push(`settings:${SettingsPage[page]}`)
       return {}
     },
     installUpdate: () => ({}),

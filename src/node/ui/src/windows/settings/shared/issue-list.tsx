@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Progress } from '@/components/ui/feedback'
 import { Folder, HubPhase, IssueAction, IssueKind, KnownPage, NodeService, PermissionKind, SettingsPage, type Issue, type NodeStatus } from '@/gen/amai/node/v1/node_pb'
 import { call } from '@/lib/rpc'
+import { openSettings } from '@/lib/settings-window'
 import { issueActionName, issueText } from './issue-text'
 import { useShowSettingsPage } from './navigation'
 
@@ -66,8 +67,10 @@ function IssueRow({ issue, status, page: current }: { issue: Issue; status: Node
   )
 }
 
-/** 打开设置某一页的几种不在这里：它们属于显示问题的那个窗口。 */
+/** 设置窗口里换页不经过这里：就在同一个窗口里换。 */
 export function performIssueAction(action: IssueAction): Promise<unknown> {
+  const page = PAGES[action]
+  if (page !== undefined) return openSettings(page)
   switch (action) {
     case IssueAction.GRANT_SCREEN_RECORDING:
       return call(NodeService.method.requestPermission, { kind: PermissionKind.SCREEN_RECORDING })

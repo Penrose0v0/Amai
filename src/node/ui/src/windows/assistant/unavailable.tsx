@@ -3,11 +3,12 @@ import { useMutation } from '@tanstack/react-query'
 import { CircleAlert, Sparkles, Unplug } from 'lucide-react'
 import { Button, type ButtonProps } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/feedback'
-import { KnownPage, NodeService } from '@/gen/amai/node/v1/node_pb'
+import { KnownPage, NodeService, SettingsPage } from '@/gen/amai/node/v1/node_pb'
 import { t } from '@/lib/i18n'
 import { call } from '@/lib/rpc'
+import { openSettings } from '@/lib/settings-window'
 import type { Availability, Remedy } from './availability'
-import { dragsPanel, openAssistantSettings } from './panel'
+import { dragsPanel } from './panel'
 
 type Unusable = Extract<Availability, { state: 'disconnected' | 'setup' }>
 
@@ -61,6 +62,8 @@ function remedyName(remedy: Remedy): string {
       return t('重新启动 Amai')
     case 'downloads':
       return t('打开下载页面…')
+    case 'devices':
+      return t('打开设备设置…')
     case 'settings':
       return t('打开设置…')
   }
@@ -77,7 +80,9 @@ async function apply(remedy: Remedy): Promise<void> {
     case 'downloads':
       await call(NodeService.method.openExternal, { target: { case: 'page', value: KnownPage.RELEASES } })
       return
+    case 'devices':
+      return openSettings(SettingsPage.DEVICES)
     case 'settings':
-      openAssistantSettings()
+      return openSettings(SettingsPage.ASSISTANT)
   }
 }
