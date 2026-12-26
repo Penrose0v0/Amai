@@ -1,1 +1,25 @@
-{}
+{
+  "翻译": { "en": "Translate", "ja": "翻訳" },
+  "润色": { "en": "Polish", "ja": "推敲" },
+  "解释": { "en": "Explain", "ja": "解説" },
+  "概括": { "en": "Summarize", "ja": "要約" },
+  "处理选中的文字": { "en": "Actions for the selected text", "ja": "選択したテキストの操作" },
+  "没有辅助功能权限，读不到选中的文字。": { "en": "Without Accessibility permission, Amai can't read the text you select.", "ja": "アクセシビリティの許可がないため、選択したテキストを読み取れません。" },
+  "固定面板": { "en": "Pin the panel", "ja": "パネルを固定" },
+  "复制代码": { "en": "Copy code", "ja": "コードをコピー" },
+  "已停止": { "en": "Stopped", "ja": "停止しました" },
+  "这个问题还没有回答。": { "en": "This question hasn't been answered.", "ja": "この質問にはまだ回答がありません。" },
+  "你的问题：": { "en": "You asked: ", "ja": "あなたの質問：" },
+  "Amai 的回答：": { "en": "Amai answered: ", "ja": "Amai の回答：" },
+  "删除这个问题和它的回答": { "en": "Delete this question and its answer", "ja": "この質問と回答を削除" },
+  "删除这个问题和它的回答？": { "en": "Delete this question and its answer?", "ja": "この質問と回答を削除しますか？" },
+  "删除这条回答": { "en": "Delete this answer", "ja": "この回答を削除" },
+  "删除这条回答？": { "en": "Delete this answer?", "ja": "この回答を削除しますか？" },
+  "删除「{0}」": { "en": "Delete “{0}”", "ja": "「{0}」を削除" },
+  "回到最新": { "en": "Jump to latest", "ja": "最新の回答へ" },
+  "这段对话没有读出来": { "en": "This conversation couldn't be loaded", "ja": "この会話を読み込めませんでした" },
+  "对话历史没有读出来": { "en": "Your conversations couldn't be loaded", "ja": "会話の履歴を読み込めませんでした" },
+  "助手暂时不能用": { "en": "The assistant isn't available right now", "ja": "アシスタントは現在使えません" },
+  "助手还没有准备好": { "en": "The assistant isn't ready yet", "ja": "アシスタントの準備ができていません" },
+  "模型服务运行在「{0}」上：内容只发送到那台设备。": { "en": "The model service runs on {0}: content is only sent to that device.", "ja": "モデルサービスは「{0}」で動作しています：内容はそのデバイスにのみ送信されます。" }
+}
