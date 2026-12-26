@@ -3,5 +3,6 @@
 pub mod assistant;
 pub mod changes;
 mod hub_link;
+pub mod settings;
 pub mod shell;
 pub mod status;
