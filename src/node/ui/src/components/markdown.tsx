@@ -5,6 +5,7 @@
 import type { ComponentProps } from 'react'
 import ReactMarkdown, { type Components } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
+import { scrollableByKeyboard } from '@/lib/keyboard-scrolling'
 import { cn } from '@/lib/utils'
 import { ExternalLink } from './external-link'
 
@@ -36,12 +37,12 @@ export const markdownComponents = {
   hr: () => <hr className="my-3 border-border" />,
   code: ({ children }) => <code className="rounded-[4px] bg-secondary px-1 py-px font-mono text-[0.92em]">{children}</code>,
   pre: ({ children }) => (
-    <pre className="my-2 overflow-x-auto rounded-compact bg-secondary p-3 font-mono text-callout whitespace-pre [&_code]:bg-transparent [&_code]:p-0 [&_code]:text-[1em]">
+    <pre ref={scrollableByKeyboard} className="my-2 overflow-x-auto rounded-compact bg-secondary p-3 font-mono text-callout whitespace-pre [&_code]:bg-transparent [&_code]:p-0 [&_code]:text-[1em]">
       {children}
     </pre>
   ),
   table: ({ children }) => (
-    <div className="my-2 overflow-x-auto">
+    <div ref={scrollableByKeyboard} className="my-2 overflow-x-auto">
       <table className="text-callout">{children}</table>
     </div>
   ),

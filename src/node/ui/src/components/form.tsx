@@ -3,12 +3,13 @@
  * 引导、加入 Hub 的窗口里需要填写的部分也用它。
  */
 import { useId, type ComponentProps, type ReactNode } from 'react'
+import { scrollableByKeyboard } from '@/lib/keyboard-scrolling'
 import { cn } from '@/lib/utils'
 
 /** 一页设置：可滚动，组与组之间留白。 */
 export function FormPage({ className, children, ...props }: ComponentProps<'div'>) {
   return (
-    <div className={cn('min-h-0 flex-1 overflow-y-auto', className)} {...props}>
+    <div ref={scrollableByKeyboard} className={cn('min-h-0 flex-1 overflow-y-auto focus-visible:-outline-offset-3', className)} {...props}>
       <div className="mx-auto flex w-full max-w-[640px] flex-col gap-5 px-5 pt-4 pb-6">{children}</div>
     </div>
   )
