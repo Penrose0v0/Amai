@@ -14,6 +14,8 @@ import (
 
 	"github.com/zalando/go-keyring"
 
+	"github.com/Penrose0v0/Amai/src/hub/internal/files"
+	"github.com/Penrose0v0/Amai/src/hub/internal/files/filestest"
 	"github.com/Penrose0v0/Amai/src/hub/internal/secrets"
 )
 
@@ -72,7 +74,7 @@ func exerciseStore(t *testing.T, store secrets.Store) {
 
 	// 令牌记录这样大的内容（几 KB 的 JSON，含非 ASCII 字符）；之后换成小的，再删除。
 	large := []byte(`{"email":"测试@example.com","idToken":"` + strings.Repeat("abcdefghij", 450) + `"}`)
-	for _, value := range [][]byte{large, []byte(`{"small":true}`), large[:2000], {}, {0x00, 0xFF, 0xFE, '\n'}, []byte("amai-chunked:v1:2")} {
+	for _, value := range [][]byte{large, []byte(`{"small":true}`), large[:2000], {}, {0x00, 0xFF, 0xFE, '\n'}, []byte("a\x00"), []byte("amai-chunked:v1:2")} {
 		if err := store.Set(secrets.NameChatGPTCredential, value); err != nil {
 			t.Fatalf("setting %d bytes: %v", len(value), err)
 		}
@@ -120,20 +122,14 @@ func TestFile(t *testing.T) {
 	if len(entries) != 1 || entries[0].Name() != secrets.NameAnthropic {
 		t.Errorf("the directory holds %v: temporary files were left behind", entries)
 	}
-	if runtime.GOOS == "windows" {
-		return
-	}
 	path := filepath.Join(dir, secrets.NameAnthropic)
-	if info, _ := os.Stat(path); info.Mode().Perm() != 0o600 {
-		t.Errorf("file mode %v", info.Mode().Perm())
-	}
-	if info, _ := os.Stat(dir); info.Mode().Perm() != 0o700 {
-		t.Errorf("directory mode %v", info.Mode().Perm())
+	for _, p := range []string{dir, path} {
+		if private, err := files.IsPrivate(p); err != nil || !private {
+			t.Errorf("%s is accessible to others (%v)", filepath.Base(p), err)
+		}
 	}
 	// 别人能读的文件不用。
-	if err := os.Chmod(path, 0o644); err != nil {
-		t.Fatal(err)
-	}
+	filestest.OpenToEveryone(t, path)
 	if _, err := store.Get(secrets.NameAnthropic); !errors.Is(err, secrets.ErrInsecurePermissions) {
 		t.Errorf("a world-readable file was used: %v", err)
 	}
@@ -147,21 +143,27 @@ func TestFile(t *testing.T) {
 	if key, ok := secrets.APIKey(store, secrets.NameAnthropic); !ok || key != "sk-ant-test-2" {
 		t.Errorf("key %q", key)
 	}
+	// 已有的、权限更宽的目录被收紧。
+	loose := filepath.Join(t.TempDir(), "loose")
+	_ = os.Mkdir(loose, 0o700)
+	filestest.OpenToEveryone(t, loose)
+	if err := secrets.NewFile(loose).Set("k", []byte("v")); err != nil {
+		t.Fatal(err)
+	}
+	if private, err := files.IsPrivate(loose); err != nil || !private {
+		t.Errorf("the existing directory is still accessible to others (%v)", err)
+	}
 	// 符号链接不跟随。
 	target := filepath.Join(t.TempDir(), "elsewhere")
 	_ = os.WriteFile(target, []byte("other"), 0o600)
 	if err := os.Symlink(target, filepath.Join(dir, secrets.NameOpenAI)); err != nil {
+		if runtime.GOOS == "windows" {
+			t.Skip("creating symbolic links needs a privilege on Windows")
+		}
 		t.Fatal(err)
 	}
 	if _, err := store.Get(secrets.NameOpenAI); !errors.Is(err, secrets.ErrInsecurePermissions) {
 		t.Errorf("a symlink was followed: %v", err)
-	}
-	// 已有的、权限更宽的目录被收紧。
-	loose := filepath.Join(t.TempDir(), "loose")
-	_ = os.Mkdir(loose, 0o755)
-	_ = secrets.NewFile(loose).Set("k", []byte("v"))
-	if info, _ := os.Stat(loose); info.Mode().Perm() != 0o700 {
-		t.Errorf("existing directory mode %v", info.Mode().Perm())
 	}
 }
 
@@ -260,10 +262,10 @@ func TestMasked(t *testing.T) {
 
 // 在操作系统真实的凭据存储上跑一遍，只用随机的测试服务名，结束时删除全部条目。
 // 对应 Swift 的 KeychainStoreTests.roundTrip；另外核对"别的工具原样写入的条目读得到"与大内容的分片。
-// 只在 macOS 上运行；`go test -short` 或设置 AMAI_SKIP_KEYCHAIN_TESTS 时跳过。
+// 在 macOS（钥匙串）与 Windows（凭据管理器）上运行；`go test -short` 或设置 AMAI_SKIP_KEYCHAIN_TESTS 时跳过。
 func TestRealKeychain(t *testing.T) {
-	if runtime.GOOS != "darwin" || testing.Short() || os.Getenv("AMAI_SKIP_KEYCHAIN_TESTS") != "" {
-		t.Skip("the real keychain test runs on macOS without -short")
+	if (runtime.GOOS != "darwin" && runtime.GOOS != "windows") || testing.Short() || os.Getenv("AMAI_SKIP_KEYCHAIN_TESTS") != "" {
+		t.Skip("the real keychain test runs on macOS and Windows without -short")
 	}
 	prefix := testPrefix(t)
 	store := secrets.NewKeyring(prefix)
@@ -281,6 +283,13 @@ func TestRealKeychain(t *testing.T) {
 	}
 	_ = store.Delete(secrets.NameOpenAI)
 	exerciseStore(t, store)
+	if runtime.GOOS == "windows" {
+		// 分片的条目删除之后，各片也不留下。
+		if users, err := keyring.ListUsers(prefix + ".chatgpt.credential"); err != nil || len(users) != 0 {
+			t.Errorf("left in the credential manager: %v (%v)", users, err)
+		}
+		return
+	}
 
 	// Swift 的 KeychainStore 把内容原样存进钥匙串。用 `security` 原样写一个条目来代替它
 	// （同样的 service / account，内容没有任何包装），再经这里读出来。

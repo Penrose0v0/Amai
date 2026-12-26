@@ -6,7 +6,6 @@ import (
 	"context"
 	"database/sql"
 	"iter"
-	"net/url"
 	"path/filepath"
 	"sync/atomic"
 
@@ -110,8 +109,7 @@ func (s *service) SnapshotDatabase(
 
 // readDatabase 在一个只读的连接上读一次主数据库。查询只有评测用得到，不加进正式的存储层；同一个进程里另开的连接，读到的是已提交的内容。
 func (s *service) readDatabase(ctx context.Context, body func(tx *sql.Tx) error) error {
-	u := url.URL{Scheme: "file", Path: filepath.Join(s.dataDir, store.DatabaseFileName)}
-	db, err := sql.Open("sqlite", u.String()+"?mode=ro&_pragma=query_only(ON)&_pragma=busy_timeout(5000)")
+	db, err := sql.Open("sqlite", store.FileURI(filepath.Join(s.dataDir, store.DatabaseFileName))+"?mode=ro&_pragma=query_only(ON)&_pragma=busy_timeout(5000)")
 	if err != nil {
 		return err
 	}
