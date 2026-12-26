@@ -57,6 +57,8 @@ export function Composer({ ref, draft, onDraftChange, canSend, onSend, answering
           ref={ref}
           rows={1}
           autoFocus
+          // 问题里常有人名、项目名，几种语言混着写：不画一片红线。
+          spellCheck={false}
           className="col-start-1 row-start-1 h-full min-h-0 w-full resize-none overflow-y-auto bg-transparent wrap-anywhere focus-visible:outline-none"
           aria-label={t('问点什么…')}
           placeholder={t('问点什么…')}
