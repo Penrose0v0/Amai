@@ -150,6 +150,7 @@ dependencies = [
  "dispatch2",
  "fast_image_resize",
  "futures",
+ "jiff",
  "jpeg-encoder",
  "libc",
  "objc2",

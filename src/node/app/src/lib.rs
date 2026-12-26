@@ -6,6 +6,7 @@
 mod actions;
 mod app;
 pub mod bridge;
+mod core_node;
 #[cfg(any(test, feature = "demo"))]
 pub mod demo;
 mod dialogs;
@@ -15,6 +16,7 @@ mod floating;
 mod follow;
 pub mod hot_key;
 mod lifecycle;
+pub mod logging;
 mod login;
 #[cfg(target_os = "macos")]
 mod macos;
@@ -39,6 +41,7 @@ mod win32;
 mod window_requests;
 
 pub use app::{Options, RunError, run};
+pub use core_node::CoreNode;
 pub use panics::record_only_where;
 
 /// 配置、权限与随应用打包的页面。
