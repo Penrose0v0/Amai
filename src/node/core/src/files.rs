@@ -1,10 +1,12 @@
 //! 写文件的共同做法。
 //!
 //! 先写到同一目录里的临时文件，再换到目标位置：写到一半失败、进程被杀时，原来的文件还是完整的。
-//! 新文件只有当前用户能读写（Unix 上是 0600）；Windows 上由用户目录的访问控制保证，不另设。
+//! 应用自己的新文件只有当前用户能读写（Unix 上是 0600）；Windows 上由用户目录的访问控制保证，不另设。
 
 use std::io::{self, Write};
 use std::path::Path;
+
+use tempfile::NamedTempFile;
 
 /// 换掉（或新建）一个文件。能重新生成的内容用它。
 pub(crate) fn replace(path: &Path, contents: &[u8]) -> io::Result<()> {
@@ -17,14 +19,43 @@ pub(crate) fn replace_durably(path: &Path, contents: &[u8]) -> io::Result<()> {
 }
 
 fn write(path: &Path, contents: &[u8], durable: bool) -> io::Result<()> {
-    let directory = path.parent().ok_or(io::ErrorKind::InvalidInput)?;
-    let mut temporary = tempfile::Builder::new().prefix(".amai-").suffix(".tmp").tempfile_in(directory)?;
+    let mut temporary = temporary_name().tempfile_in(directory(path)?)?;
     temporary.write_all(contents)?;
     if durable {
         temporary.as_file().sync_all()?;
     }
     temporary.persist(path)?;
     Ok(())
+}
+
+/// 换掉（或新建）用户自己的文件夹里的文件（导出）。权限不收紧：原有的保持不变，新文件用系统的缺省权限。
+pub(crate) fn replace_shared(path: &Path, contents: &[u8]) -> io::Result<()> {
+    let mut temporary = shared_temporary(directory(path)?)?;
+    temporary.write_all(contents)?;
+    #[cfg(unix)]
+    if let Ok(existing) = std::fs::metadata(path) {
+        temporary.as_file().set_permissions(existing.permissions())?;
+    }
+    temporary.persist(path)?;
+    Ok(())
+}
+
+/// 用户自己的文件夹里的临时文件，权限是系统的缺省。
+pub(crate) fn shared_temporary(directory: &Path) -> io::Result<NamedTempFile> {
+    let mut builder = temporary_name();
+    #[cfg(unix)]
+    builder.permissions(std::os::unix::fs::PermissionsExt::from_mode(0o666));
+    builder.tempfile_in(directory)
+}
+
+fn temporary_name<'a>() -> tempfile::Builder<'a, 'a> {
+    let mut builder = tempfile::Builder::new();
+    builder.prefix(".amai-").suffix(".tmp");
+    builder
+}
+
+fn directory(path: &Path) -> io::Result<&Path> {
+    path.parent().ok_or_else(|| io::ErrorKind::InvalidInput.into())
 }
 
 /// 建立只有当前用户能进的目录，连同缺少的上级。已经存在的目录不改动。
@@ -63,6 +94,21 @@ mod tests {
         assert!(replace(&target, b"new").is_err());
         assert_eq!(std::fs::read(target.join("inside")).unwrap(), b"kept");
         assert_eq!(std::fs::read_dir(directory.path()).unwrap().count(), 1);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn files_in_the_users_folder_keep_their_permissions() {
+        use std::os::unix::fs::PermissionsExt;
+        let directory = tempfile::tempdir().unwrap();
+        let (new, existing) = (directory.path().join("new.md"), directory.path().join("existing.md"));
+        std::fs::write(&existing, "old").unwrap();
+        std::fs::set_permissions(&existing, PermissionsExt::from_mode(0o640)).unwrap();
+        replace_shared(&new, b"new").unwrap();
+        replace_shared(&existing, b"new").unwrap();
+        let plain = directory.path().join("plain");
+        std::fs::write(&plain, "").unwrap();
+        assert_eq!((mode(&new), mode(&existing)), (mode(&plain), 0o640));
     }
 
     #[cfg(unix)]
