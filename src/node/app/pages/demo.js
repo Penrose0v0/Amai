@@ -195,10 +195,6 @@ const pages = {
     $('#finish').onclick = () => call(`${NODE}/FinishOnboarding`)
   },
 
-  join() {
-    $('#close').onclick = () => window.close()
-  },
-
   async pairing() {
     const { 1: request } = await call('amai.v1.PairingService/ListPairingRequests')
     const { 1: id, 2: name } = nested(request)

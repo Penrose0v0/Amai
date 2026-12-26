@@ -229,8 +229,19 @@ pub(super) async fn pairing(check: &mut Check) {
 
     check.node.ask_for_pairing(Some("request-2"));
     check.shown(Page::Pairing).await;
+    let from = check.node.events().len();
+    check.node.ask_for_pairing(Some("request-3"));
+    let asked = "return new URLSearchParams(location.search).get('request')";
+    let changed = check.within(Duration::from_secs(5), async || {
+        (check.script(Page::Pairing, asked).await == Ok("request-3".into())).then_some(())
+    });
+    let changed = changed.await.is_some();
+    let is_quiet = !check.has_event(from, "pairing dismissed: request-2");
+    check.expect("another request gets a window of its own", changed && is_quiet, "");
+
+    check.shown(Page::Pairing).await;
     check.on_main(|app| system::click_close(app, Page::Pairing)).await;
-    let dismissed = check.until(|check| check.has_event(0, "pairing dismissed: request-2")).await;
+    let dismissed = check.until(|check| check.has_event(from, "pairing dismissed: request-3")).await;
     let closed = check.until(|check| !check.exists(Page::Pairing)).await;
     check.expect("closing it dismisses the request", dismissed && closed, "");
 }

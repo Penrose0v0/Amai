@@ -263,15 +263,19 @@ impl Parts {
         }
     }
 
-    /// 窗口关掉了，网页视图已经销毁。
-    pub fn page_closed(&self, app: &AppHandle, page: Page) {
+    /// 核心正在问用户的配对请求。
+    pub fn asked_request(&self) -> Option<String> {
+        self.node.pairing().borrow().as_ref().map(|prompt| prompt.request_id.clone())
+    }
+
+    /// 窗口关掉了，网页视图已经销毁。`request` 是配对确认问的那一个请求。
+    pub fn page_closed(&self, app: &AppHandle, page: Page, request: Option<&str>) {
         match page {
             Page::Assistant => self.panel.page_closed(app),
             Page::Pairing => {
-                // 核心还在问，说明是用户自己关掉的。
-                let asking = self.node.pairing().borrow().as_ref().map(|prompt| prompt.request_id.clone());
-                if let Some(request_id) = asking {
-                    self.node.pairing_dismissed(&request_id);
+                // 核心还在问同一个，说明是用户自己关掉的。
+                if let Some(request) = request.filter(|request| self.asked_request().as_deref() == Some(*request)) {
+                    self.node.pairing_dismissed(request);
                 }
             }
             Page::Main | Page::Settings | Page::Onboarding => {}
