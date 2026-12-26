@@ -5,8 +5,8 @@ use block2::RcBlock;
 use objc2::MainThreadMarker;
 use objc2::rc::Retained;
 use objc2_app_kit::{
-    NSAlert, NSAlertFirstButtonReturn, NSApplication, NSModalResponse, NSModalResponseOK, NSOpenPanel, NSWindow,
-    NSWindowStyleMask,
+    NSAlert, NSAlertFirstButtonReturn, NSAlertStyle, NSApplication, NSApplicationActivationPolicy, NSModalResponse,
+    NSModalResponseOK, NSOpenPanel, NSWindow, NSWindowStyleMask,
 };
 use objc2_foundation::NSString;
 use tokio::sync::oneshot::Sender;
@@ -27,6 +27,20 @@ pub(super) fn confirm(question: Question, reply: Sender<bool>) {
         NSApplication::sharedApplication(main).activate();
         let _ = reply.send(alert.runModal() == NSAlertFirstButtonReturn);
     });
+}
+
+pub(super) fn tell(title: &str, detail: &str) {
+    let Some(main) = MainThreadMarker::new() else { return };
+    let application = NSApplication::sharedApplication(main);
+    // 不在程序坞里，但窗口可以到前面来：直接运行的程序缺省是不行的。
+    application.setActivationPolicy(NSApplicationActivationPolicy::Accessory);
+    let alert = NSAlert::new(main);
+    alert.setAlertStyle(NSAlertStyle::Critical);
+    alert.setMessageText(&NSString::from_str(title));
+    alert.setInformativeText(&NSString::from_str(detail));
+    application.activate();
+    // 只有一个按钮，由系统给出"好"。
+    alert.runModal();
 }
 
 pub(super) fn choose_folder(reply: Sender<Option<PathBuf>>) {

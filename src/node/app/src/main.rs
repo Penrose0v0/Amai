@@ -3,13 +3,15 @@
 // 从资源管理器启动时不带控制台窗口。
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
-use std::error::Error;
+use std::io::ErrorKind;
+use std::path::PathBuf;
 use std::process::ExitCode;
 use std::sync::Arc;
 
 use amai_node_app::node::Handles;
-use amai_node_app::{CoreNode, Options, logging, record_only_where, run};
+use amai_node_app::{CoreNode, Options, RunError, explain, logging, record_only_where, run};
 use amai_node_core::clock::SystemClock;
+use amai_node_core::config::Language;
 use amai_node_core::hub::supervisor::HubProgram;
 use amai_node_core::instance::{BaseDirectories, Environment, Instance, NodePaths, Os};
 use amai_node_core::node::{Node, NodeOptions};
@@ -19,19 +21,20 @@ const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 fn main() -> ExitCode {
     record_only_where();
-    match start() {
-        Ok(()) => ExitCode::SUCCESS,
-        Err(error) => {
-            tracing::error!(%error, "the app could not run");
-            eprintln!("{error}");
-            ExitCode::FAILURE
-        }
-    }
+    let instance = amai_node_platform::instance(&environment);
+    // 应用内选过的语言在核心里，它起不来时用系统的。
+    let language = Language::for_interface(&amai_node_platform::device().languages);
+    let Err(error) = start(instance, language) else { return ExitCode::SUCCESS };
+    tracing::error!(%error, "the app could not run");
+    eprintln!("{error}");
+    explain(&error, language);
+    ExitCode::FAILURE
 }
 
-fn start() -> Result<(), Box<dyn Error>> {
-    let instance = amai_node_platform::instance(&environment);
-    let base = BaseDirectories::from_environment(Os::CURRENT, &environment).ok_or("the home directory is unknown")?;
+fn start(instance: Instance, language: Language) -> Result<(), RunError> {
+    let Some(base) = BaseDirectories::from_environment(Os::CURRENT, &environment) else {
+        return Err(RunError::DataDirectory { directory: PathBuf::new(), error: ErrorKind::NotFound.into() });
+    };
     let paths = NodePaths::locate(&instance, &base, Os::CURRENT, &environment);
     // 建不出来时外壳也用不了这个目录，由它报告。
     if let Err(error) = paths.create().and_then(|()| logging::start(&paths.logs())) {
@@ -39,12 +42,12 @@ fn start() -> Result<(), Box<dyn Error>> {
     }
     tracing::info!(version = VERSION, instance = instance.id(), "starting");
 
-    // 读不出来时不当作空的继续：连着哪个 Hub、有没有选择暂停都在里面。
-    let preferences = amai_node_platform::preferences(&instance, &paths)?;
     let state_directory = paths.root().to_owned();
-    let options = Options { instance: instance.clone(), state_directory, version: VERSION.into() };
-    run(options, move |handles| Arc::new(node(instance, base, paths, preferences, handles)))?;
-    Ok(())
+    // 读不出来时不当作空的继续：连着哪个 Hub、有没有选择暂停都在里面。
+    let preferences = amai_node_platform::preferences(&instance, &paths)
+        .map_err(|error| RunError::DataDirectory { directory: state_directory.clone(), error: error.0 })?;
+    let options = Options { instance: instance.clone(), state_directory, version: VERSION.into(), language };
+    run(options, move |handles| Arc::new(node(instance, base, paths, preferences, handles)))
 }
 
 fn node(
