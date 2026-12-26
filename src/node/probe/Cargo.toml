@@ -8,6 +8,8 @@ publish.workspace = true
 license-file.workspace = true
 
 [dependencies]
+# 合成的桌面用它把文字画成真的（`serve`）。
+ab_glyph = "0.2"
 amai-contract.workspace = true
 # `testing`：`hub-check` 要隔离启动的 Hub 与合成数据。
 amai-node-core = { workspace = true, features = ["testing"] }
