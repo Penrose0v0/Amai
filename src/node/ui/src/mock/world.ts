@@ -40,7 +40,7 @@ export class MockWorld {
   readonly exports = new ExportScenario()
   readonly node = new Cell<NodeState>({ recording: RecordingState.RUNNING, hub: HubPhase.CONNECTED, remote: false, onboardingRequired: false })
   readonly navigation = new Cell<{ window: Window; destination: Destination } | undefined>(undefined)
-  /** 交给系统打开的地址、页面、文件夹与设置页，以及重新启动：只记下来，不真的做。 */
+  /** 交给系统打开的地址、页面、文件夹与设置页，重新启动，以及不用再问的配对请求：只记下来，不真的做。 */
   readonly opened: string[] = []
   /** 系统里登记的「登录时打开」。用户在系统设置里也能改它；`needsApproval` 是登记之后还要用户允许。 */
   readonly loginItem: { state: OpenAtLogin; needsApproval: boolean } = { state: OpenAtLogin.OFF, needsApproval: false }
