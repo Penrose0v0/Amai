@@ -57,7 +57,8 @@ mod soak {
         let _turn = Turn::take();
         let app = Rc::new(RefCell::new(Fixture::open("Amai Test Soak")));
         assert!(bring_to_front(app.borrow().window()), "the synthetic window must be in front");
-        let mut parts = parts(app);
+        // 只跑一项时，留下的那一项不一定用着合成窗口：由这里留着它。
+        let mut parts = parts(app.clone());
         if let Some(only) = only {
             let names: Vec<_> = parts.iter().map(|part| part.name).collect();
             parts.retain(|part| part.name == only);
