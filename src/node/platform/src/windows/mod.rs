@@ -4,6 +4,7 @@ mod accessibility;
 mod apartment;
 mod d3d;
 mod engine;
+pub mod frames;
 pub mod images;
 pub mod ocr;
 mod process;
