@@ -14,9 +14,7 @@ use std::time::{Duration, Instant};
 use amai_node_core::blocking::BlockingLane;
 use amai_node_core::clock::SystemClock;
 use amai_node_core::perception::privacy::ExcludedApps;
-use amai_node_core::perception::windows::{
-    PrivateWindows, WindowDecision, WindowExclusionReason, WindowPrivacyPolicy,
-};
+use amai_node_core::perception::windows::{PrivateWindows, WindowDecision, WindowExclusionReason, WindowPrivacyPolicy};
 use amai_node_core::platform::{RawWindow, WindowListSnapshot, WindowListSource};
 use amai_node_platform::windows::SystemAccessibilityReader;
 use amai_node_platform::windows::windows::DesktopWindows;
@@ -34,11 +32,17 @@ struct Browser {
 
 fn installed() -> impl Iterator<Item = Browser> {
     let folder = |variable: &str| PathBuf::from(std::env::var_os(variable).unwrap_or_default());
-    let browser = |app_id, folder: PathBuf, path: &str, private| Browser { app_id, program: folder.join(path), private };
+    let browser =
+        |app_id, folder: PathBuf, path: &str, private| Browser { app_id, program: folder.join(path), private };
     [
         browser("chrome.exe", folder("ProgramFiles"), "Google/Chrome/Application/chrome.exe", "--incognito"),
         browser("msedge.exe", folder("ProgramFiles(x86)"), "Microsoft/Edge/Application/msedge.exe", "--inprivate"),
-        browser("brave.exe", folder("ProgramFiles"), "BraveSoftware/Brave-Browser/Application/brave.exe", "--incognito"),
+        browser(
+            "brave.exe",
+            folder("ProgramFiles"),
+            "BraveSoftware/Brave-Browser/Application/brave.exe",
+            "--incognito",
+        ),
         browser("vivaldi.exe", folder("LOCALAPPDATA"), "Vivaldi/Application/vivaldi.exe", "--incognito"),
     ]
     .into_iter()

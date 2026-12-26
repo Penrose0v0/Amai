@@ -93,7 +93,8 @@ impl TriggerDetector {
     }
 
     /// 正在输入或滚动，还没有停下来。
-    pub fn is_busy(&self) -> bool {
+    #[cfg(test)]
+    fn is_busy(&self) -> bool {
         self.typing.is_some() || self.scrolling.is_some()
     }
 

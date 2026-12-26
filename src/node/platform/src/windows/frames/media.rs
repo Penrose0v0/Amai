@@ -13,6 +13,7 @@ use bytes::Bytes;
 use windows::Win32::Media::MediaFoundation::*;
 use windows::Win32::System::Com::CoTaskMemFree;
 use windows::Win32::System::LibraryLoader::{GetProcAddress, LOAD_LIBRARY_SEARCH_SYSTEM32, LoadLibraryExW};
+use windows::Win32::System::Memory::{HeapOptimizeResources, HeapSetInformation};
 use windows::Win32::System::Variant::VARIANT;
 use windows::core::{GUID, HRESULT, Interface, PCSTR, s, w};
 
@@ -419,6 +420,18 @@ impl Decoder {
             Ok(Layout { stride, rows: size as u32 as usize })
         }
     }
+}
+
+/// 把进程的堆里空着的内存还给系统。
+///
+/// 编码器有三十多 MB 是几百 KB 一块的，释放之后常常留在堆里备用，而下一次编码是几分钟以后。
+pub(super) fn return_free_memory() {
+    // 结构的版本是 1，没有标志。
+    let information = [1u32, 0];
+    // SAFETY: 传入的是文档规定的结构（两个 u32），大小照实给出；只整理空着的块。
+    let _ = unsafe {
+        HeapSetInformation(None, HeapOptimizeResources, Some(information.as_ptr().cast()), size_of_val(&information))
+    };
 }
 
 /// 换算成 NV12，逐行交给 `emit`，连同这一行在整幅里的位置。宽高都是偶数。

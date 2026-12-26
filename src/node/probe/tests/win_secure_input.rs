@@ -39,9 +39,8 @@ fn captures(database: &Path) -> Vec<Capture> {
     let query = "SELECT wall_time, skip_reason, (SELECT count(*) FROM observation WHERE capture_id = capture.id) \
                  FROM capture ORDER BY wall_time";
     let mut query = database.prepare(query).unwrap();
-    let rows = query.query_map((), |row| {
-        Ok(Capture { time: row.get(0)?, skip_reason: row.get(1)?, observations: row.get(2)? })
-    });
+    let rows = query
+        .query_map((), |row| Ok(Capture { time: row.get(0)?, skip_reason: row.get(1)?, observations: row.get(2)? }));
     rows.unwrap().map(Result::unwrap).collect()
 }
 

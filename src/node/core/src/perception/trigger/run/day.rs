@@ -131,7 +131,7 @@ fn a_whole_day_matches_the_swift_implementation_and_keeps_its_state_bounded() {
     let power = watch::Sender::new(PowerProfile::Performance);
     let gate = watch::Sender::new(CaptureGate::OpenFrom(time.at(0)));
     let inputs = TriggerInputs { counters: counters.clone(), power: power.subscribe(), gate: gate.subscribe() };
-    let mut driver = Driver::new(TriggerConfig::default(), inputs, false).unwrap();
+    let mut driver = Driver::new(TriggerConfig::default(), inputs).unwrap();
 
     let mut controls = controls.into_iter().peekable();
     let mut random = Random(6);
@@ -159,7 +159,7 @@ fn a_whole_day_matches_the_swift_implementation_and_keeps_its_state_bounded() {
         }
         let action = driver.step(now);
         assert!(driver.scheduler.is_bounded());
-        let Some(Action::Capture(CaptureRequest { trigger, pointer_locations })) = action else { continue };
+        let Some(CaptureRequest { trigger, pointer_locations }) = action else { continue };
         let locations: Vec<String> = pointer_locations.iter().map(|at| format!("{},{}", at.x, at.y)).collect();
         let detail = trigger.detail.as_deref().unwrap_or("-");
         add_to_hash(&mut hash, &format!("{t} {} {detail} {}\n", trigger.kind.as_str(), locations.join(";")));

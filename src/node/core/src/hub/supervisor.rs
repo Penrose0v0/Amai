@@ -36,8 +36,10 @@ use process::RunningHub;
 pub use process::StopMethod;
 
 mod data_directory;
+#[cfg(test)]
+mod fake;
 mod process;
-#[cfg(all(test, unix))]
+#[cfg(test)]
 mod tests;
 
 /// 等 Hub 就绪、等数据目录空出来时，隔多久看一次。

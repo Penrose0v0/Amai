@@ -370,8 +370,7 @@ impl Inner {
         });
         let config = TriggerConfig::with_interval(*self.shared.interval.lock().unwrap());
         let (power, gate) = (self.shared.power.watch(), self.shared.system.watch());
-        match TriggerLoop::spawn(config, TriggerInputs { counters: self.counters.clone(), power, gate }, capture, None)
-        {
+        match TriggerLoop::spawn(config, TriggerInputs { counters: self.counters.clone(), power, gate }, capture) {
             Ok(started) => *triggers = Some(started),
             Err(error) => tracing::error!(%error, "input cannot trigger captures; capturing at the interval instead"),
         }
