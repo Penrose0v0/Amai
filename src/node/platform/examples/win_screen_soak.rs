@@ -6,7 +6,7 @@
 //!
 //! 画面都是合成的：截屏时一块幕布盖住用户的桌面，幕布上面出现别的程序的窗口（通知）时跳过这一轮。
 //! 截屏需要已登录的桌面，其余的不需要（`--without screen`）。
-//! 每 60 轮（一个分段刚写完、没有打开的编码器时）打印一行，最后给出每小时与每一千轮的增长、每一步的平均耗时。
+//! 每隔几秒、在一个分段刚写完时打印一行，最后给出每小时与每一千轮的增长、每一步的平均耗时。
 
 #[cfg(not(windows))]
 fn main() {}
@@ -50,7 +50,7 @@ mod soak {
     };
     use windows::Win32::UI::WindowsAndMessaging::{SetWindowDisplayAffinity, WDA_EXCLUDEFROMCAPTURE};
 
-    use super::win_screen_fixture::{Fill, RED, Spec, Stage, Window, page, visible};
+    use super::win_screen_fixture::{Fill, Intruder, RED, Spec, Stage, Window, page, visible};
 
     /// 与核心使用的参数一致。
     const SETTINGS: SegmentSettings =
@@ -105,6 +105,7 @@ mod soak {
         let mut steps = Steps::default();
         let mut segment: Option<(PathBuf, Box<dyn SegmentWriter>, u32)> = None;
         let mut samples = Vec::new();
+        let mut next_sample = Duration::ZERO;
         let started = Instant::now();
         let mut tick = 0;
         while started.elapsed() < options.length {
@@ -150,8 +151,9 @@ mod soak {
             }
 
             tick += 1;
-            // 编码器打开时多占一百多 MB，要在同一个时候比较。
-            if tick % SEGMENT_FRAMES as usize == 0 {
+            // 编码器打开时多占一百多 MB，要在没有打开的分段时比较。
+            if tick % SEGMENT_FRAMES as usize == 0 && started.elapsed() >= next_sample {
+                next_sample = started.elapsed() + Duration::from_secs(5);
                 let usage = Usage::now();
                 println!("{:6.0}s round {tick:5}  {usage}", started.elapsed().as_secs_f64());
                 samples.push((started.elapsed(), tick, usage));
@@ -168,8 +170,8 @@ mod soak {
         stage: Stage,
         source: GraphicsCapture,
         below: Window,
-        _secret: Window,
-        _absent: Window,
+        secret: Window,
+        absent: Window,
         above: Option<Window>,
     }
 
@@ -186,14 +188,7 @@ mod soak {
                 setup: |hwnd| unsafe { SetWindowDisplayAffinity(hwnd, WDA_EXCLUDEFROMCAPTURE) }.unwrap(),
                 ..solid
             });
-            Self {
-                stage,
-                source: GraphicsCapture::new(),
-                below,
-                _secret: secret,
-                _absent: absent,
-                above: Some(Self::open_above(0)),
-            }
+            Self { stage, source: GraphicsCapture::new(), below, secret, absent, above: Some(Self::open_above(0)) }
         }
 
         fn open_above(round: usize) -> Window {
@@ -206,8 +201,13 @@ mod soak {
                 self.above = None;
                 self.above = Some(Self::open_above(tick));
             }
+            // 通知之类盖在上面时，把自己的窗口按原来的次序提到前面。
             if self.stage.intruder().is_some() {
-                steps.skipped += 1;
+                let windows = [&self.stage.curtain, &self.below, &self.secret, &self.absent];
+                windows.into_iter().chain(&self.above).for_each(Window::raise);
+            }
+            if let Some(intruder) = self.stage.intruder() {
+                *steps.skipped.entry(intruder).or_default() += 1;
                 return;
             }
             let request = |exclusions, target_height| ScreenCaptureRequest {
@@ -235,7 +235,7 @@ mod soak {
     #[derive(Default)]
     struct Steps {
         times: BTreeMap<&'static str, (u32, Duration, Duration)>,
-        skipped: u32,
+        skipped: BTreeMap<Intruder, u32>,
     }
 
     impl Steps {
@@ -312,7 +312,10 @@ mod soak {
     }
 
     fn report(rounds: usize, samples: &[(Duration, usize, Usage)], steps: &Steps) {
-        println!("\n{rounds} rounds, {} without the screen", steps.skipped);
+        println!("\n{rounds} rounds");
+        for (intruder, count) in &steps.skipped {
+            println!("{count} of them without the screen: {intruder:?}");
+        }
         for (name, (count, time, cpu)) in &steps.times {
             let average = |total: &Duration| total.as_secs_f64() * 1000.0 / f64::from(*count);
             println!("{name:>9}: {count:5} times, {:7.2} ms, cpu {:7.2} ms", average(time), average(cpu));
