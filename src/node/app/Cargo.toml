@@ -1,0 +1,58 @@
+[package]
+name = "amai-node-app"
+description = "Amai Node 的外壳：窗口、托盘、快捷键、助手面板、登录启动、升级（Tauri v2）"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license-file.workspace = true
+
+[lib]
+name = "amai_node_app"
+
+# 假的 Node 与静态页面：在没有核心与界面时验证外壳本身。不进入正式构建。
+[[bin]]
+name = "amai-shell-demo"
+path = "demo/main.rs"
+required-features = ["demo"]
+
+[features]
+demo = []
+
+[build-dependencies]
+serde_json.workspace = true
+tauri-build = { version = "2.8", default-features = false }
+
+[dependencies]
+amai-contract.workspace = true
+amai-node-core.workspace = true
+buffa.workspace = true
+bytes.workspace = true
+connectrpc.workspace = true
+futures.workspace = true
+http.workspace = true
+http-body-util.workspace = true
+jiff.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+# custom-protocol：界面总是随应用打包，从不连接开发服务器。common-controls-v6 让 Windows 的对话框用现在的样式。
+# macos-private-api 只用来让网页视图的底透明（助手面板）。
+tauri = { version = "2.13", default-features = false, features = ["wry", "compression", "common-controls-v6", "custom-protocol", "image-png", "macos-private-api", "tray-icon"] }
+thiserror.workspace = true
+tokio.workspace = true
+tokio-util.workspace = true
+tracing.workspace = true
+
+[target.'cfg(target_os = "macos")'.dependencies]
+block2 = "0.6"
+dispatch2 = "0.3"
+objc2 = "0.6"
+objc2-app-kit = "0.3"
+objc2-core-foundation = "0.3"
+objc2-foundation = "0.3"
+objc2-quartz-core = "0.3"
+objc2-web-kit = "0.3"
+
+[dev-dependencies]
+tempfile.workspace = true
+tokio = { workspace = true, features = ["test-util"] }
