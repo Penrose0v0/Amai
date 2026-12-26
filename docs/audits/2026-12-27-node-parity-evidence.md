@@ -8,7 +8,7 @@
 | | 已验证 | 有意不同 | 不适用 | 已实现未验证 | 未开始 |
 |---|---|---|---|---|---|
 | macOS | 205 | 10 | 0 | 39 | 2 |
-| Windows | 209 | 16 | 10 | 19 | 2 |
+| Windows | 211 | 16 | 10 | 17 | 2 |
 
 ## 2.1 感知：触发与调度
 
@@ -67,7 +67,7 @@
 
 | 编号 | macOS | Windows | 依据 | 说明与还缺的 |
 |---|---|---|---|---|
-| B1 | 已验证 | 已实现未验证 | core/src/perception/spool/tests.rs：a_new_segment_starts_when_the_current_one_is_full_too_old_or_of_another_size、displays_write_separate_segments、only_the_user_can_enter_the_directory_even_if_it_was_left_open；platform/tests/mac_screen_frames.rs（9 项）；macOS 磁盘占用：同一组场景 1.27 MB，Swift 1.26 MB（docs/benchmark.md §7.13）；Windows 真机：platform/src/windows/frames.rs 的测试 | Windows 缺每屏幕小时的占用。格式已改为按组的 H.264（085ca195 已合入集成分支）：合成的连续画面每帧 13–15 KB，整页都在变时 80–88 KB，还要在完整的 Node 上量一次 |
+| B1 | 已验证 | 已验证 | core/src/perception/spool/tests.rs：a_new_segment_starts_when_the_current_one_is_full_too_old_or_of_another_size、displays_write_separate_segments、only_the_user_can_enter_the_directory_even_if_it_was_left_open；platform/tests/mac_screen_frames.rs（9 项）；macOS 磁盘占用：同一组场景 1.27 MB，Swift 1.26 MB（docs/benchmark.md §7.13）；Windows 真机：platform/src/windows/frames.rs 的测试；Windows 真机上完整的 Node 连续记录 25 分钟（合成的桌面，release）：原始缓冲 1.18 MB，合每屏幕小时 2.8 MB；同样的桌面在 macOS 上 64 分钟 2.6 MB，合 2.4 MB（12-27） | Windows 的格式是按组的 H.264，见清单 §4.2。整页都在变时每帧 80–88 KB |
 | B2 | 已验证 | 已验证 | core/src/perception/spool/tests.rs：segments_left_by_a_crash_are_recovered_or_marked_broken；platform/tests/mac_screen_frames.rs：an_interrupted_segment_keeps_its_complete_fragments；本次实测：kill -9 正在采集的 Node 再启动，recovered=1、broken=0，36 帧里读得回 30 帧；Windows 真机 a_killed_process_leaves_what_was_written、what_follows_a_damaged_frame_is_cut、an_interrupted_segment_keeps_every_group_that_was_written（集成分支上的新格式） | Windows 是分段一级的强制结束，至多丢掉还没写下的一组（30 帧）；整个 Node 被结束后重启只在 macOS 上做过 |
 | B3 | 已验证 | 已验证 | core/src/perception/spool/tests.rs：whatever_is_older_than_the_limit_is_removed、a_segment_still_being_written_survives_cleaning_up_yesterday、over_capacity_the_oldest_segments_go_first_and_the_index_stays；core/src/perception/coordinator/tests.rs：expired_frames_are_deleted_even_if_nothing_is_recorded | 比 Swift 严：满 72 小时的分段逐个删，不等整天的目录过期 |
 | B4 | 已验证 | 已验证 | core/src/perception/spool/tests.rs：index_lines_keep_the_format_already_on_disk、a_skipped_capture_leaves_only_its_reason、a_half_written_line_does_not_swallow_the_next_one | 损坏的行不影响别的行，但不计数；按时间段删除时，读不出时刻的行一并去掉（Swift 留着） |
@@ -111,7 +111,7 @@
 |---|---|---|---|---|
 | X1 | 已验证 | 已验证 | core/src/config/tests.rs：defaults_exclude_the_password_managers_of_the_platform、new_default_exclusions_are_added_once；core/src/perception/privacy.rs：default_lists_cover_password_managers_on_both_platforms |  |
 | X2 | 已验证 | 已验证 | core/src/perception/privacy.rs：excluded_apps_match_by_id_or_name_without_regard_to_case、packaged_windows_apps_match_by_package_name_whatever_the_publisher_hash_and_entry_point；本次实测：按应用名排除（大小写不同），在前台时整次跳过，在后台时涂黑 | 标识不区分大小写（清单写明的差异） |
-| X3 | 已实现未验证 | 已实现未验证 | core/src/perception/windows/privacy.rs：title_rules_ignore_case_and_width_and_stay_within_their_app；core/src/perception/capturer/tests.rs：excluded_windows_never_leave_the_capture；本次实测（macOS，合成桌面 + 完整的 Node）：标题规则命中的窗口在整屏画面里是黑的，没有单窗口的图与文字 | 缺：经系统的截图与窗口清单、对真实的合成窗口用标题规则跑一次（涂黑机制本身在 Windows 真机上测过） |
+| X3 | 已实现未验证 | 已验证 | core/src/perception/windows/privacy.rs：title_rules_ignore_case_and_width_and_stay_within_their_app；core/src/perception/capturer/tests.rs：excluded_windows_never_leave_the_capture；本次实测（macOS，合成桌面 + 完整的 Node）：标题规则命中的窗口在整屏画面里是黑的，没有单窗口的图与文字；Windows 真机 platform/tests/win_screen_desktop.rs：excluded_windows_never_reach_the_image（真实的三个合成窗口，规则写的是小写半角、标题是全角大写；由规则算出范围，截图里没有一个像素属于它，后面与前面的窗口逐像素正确，12-27） | macOS 缺：屏幕解锁时用真实的截图跑一次。涂黑由核心在前后两次清单之间做，用合成的画面测过 |
 | X4 | 已实现未验证 | 已验证 | core/src/perception/windows/privacy.rs：private_browsing_windows_are_recognized_by_common_wordings、ordinary_browser_windows_and_other_apps_are_kept；core/src/perception/capturer/tests.rs：private_windows_named_only_by_accessibility_are_excluded；core/src/perception/windows/private.rs：a_private_window_stays_private_for_as_long_as_it_exists；界面的说明：ui/src/windows/settings/pages/perception.tsx:138；Windows 真机 platform/tests/win_private_browsing.rs：Chrome 与 Edge，英、中、日三种界面语言，无痕与普通窗口各一，都没有到过前台，第一次就判断正确，每次 2–11 毫秒（12-27）；core/src/perception/windows/private.rs：没有核对到的先排除，至多 60 秒 | macOS 缺：Chrome、Edge、Firefox、Safari 的无痕窗口各开一次。两个平台上 Brave、Vivaldi、Opera、Firefox 的真机都没有看过 |
 | X5 | 已验证 | 已验证 | core/src/perception/coordinator/tests.rs：new_rules_and_a_new_interval_apply_at_once；core/src/perception/live/tests/privacy.rs：new_rules_apply_to_what_was_kept_and_void_reads_in_progress；本次实测（macOS，合成桌面 + 完整的 Node）：改 config.json 后重新启动，新命中的应用与窗口没有新的观察，画面里是黑的；ui/e2e-node/exclusions.spec.ts：在配置里新排除一个应用与一个窗口，重新打开后没有它们的标题与文字（macOS 与 Windows 真机，12-27） | 设置页只读、改配置文件后重启生效，与 Swift 相同（Coordinator::apply 没有正式的调用方）。只排除了一个窗口的应用，仍会记下它当时在前台（只有应用名），与 Swift 相同 |
 | X6 | 已验证 | 已验证 | core/tests/rules_vectors.rs：every_vector_matches、redacting_twice_changes_nothing；core/tests/rules_vectors.rs；core/tests/rules_redaction.rs |  |
