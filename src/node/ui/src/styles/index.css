@@ -6,6 +6,9 @@
 @source not '../locales';
 @source not '../mock';
 
+/* 只在 Windows 上生效的样式：`windows:flex-row-reverse`。能用变量表达的差异放在 theme.css，不用它。 */
+@custom-variant windows (&:where([data-platform='windows'] *));
+
 @layer base {
   * {
     border-color: var(--border);

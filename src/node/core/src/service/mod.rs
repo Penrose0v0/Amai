@@ -9,6 +9,7 @@ use std::convert::Infallible;
 use std::sync::Arc;
 use std::task::{Context, Poll};
 
+use amai_contract::node::{AssistantServiceExt, DeviceServiceExt, ExportServiceExt, NodeServiceExt};
 use bytes::Bytes;
 use connectrpc::{ConnectError, ConnectRpcService, Router};
 use futures::future::BoxFuture;
@@ -17,10 +18,17 @@ use http_body_util::BodyExt;
 use http_body_util::combinators::UnsyncBoxBody;
 use tower::ServiceExt;
 
+pub mod assistant;
+pub mod devices;
+pub mod export;
 pub mod images;
+pub mod intercept;
+pub mod node;
 pub mod routes;
 
-use routes::{Priority, Route};
+use routes::Route;
+
+use crate::hub::{HubError, Priority};
 
 pub type BoxError = Box<dyn std::error::Error + Send + Sync>;
 /// 响应体：单次调用是一整块，流式调用逐块到达。丢弃它即取消调用。
@@ -35,6 +43,26 @@ pub trait HubForward: Send + Sync + 'static {
         request: Request<Bytes>,
         priority: Priority,
     ) -> BoxFuture<'static, Result<Response<Body>, ConnectError>>;
+}
+
+/// 本机实现的全部服务。
+pub struct Services {
+    pub node: node::NodeApi,
+    pub assistant: assistant::AssistantApi,
+    pub devices: devices::DevicesApi,
+    pub export: export::ExportApi,
+    /// 属于 Hub、由本机先做一部分的方法。
+    pub intercepted: intercept::Intercepted,
+}
+
+impl Services {
+    pub fn router(self) -> Router {
+        let router = NodeServiceExt::register(Arc::new(self.node), Router::new());
+        let router = AssistantServiceExt::register(Arc::new(self.assistant), router);
+        let router = DeviceServiceExt::register(Arc::new(self.devices), router);
+        let router = ExportServiceExt::register(Arc::new(self.export), router);
+        Arc::new(self.intercepted).register(router)
+    }
 }
 
 /// 界面调用的入口。复制它只是多一个引用。
@@ -61,7 +89,7 @@ fn is_forwarded_response_header(name: &HeaderName) -> bool {
 }
 
 impl Api {
-    /// `router` 里登记本机实现的服务，以及归类为 [`Route::Intercept`] 的方法。
+    /// `router` 里登记本机实现的服务，以及归类为 [`Route::Intercept`] 的方法（[`Services::router`]）。
     pub fn new(router: Router, hub: Arc<dyn HubForward>) -> Self {
         Self { local: ConnectRpcService::new(router), hub }
     }
@@ -106,6 +134,20 @@ impl tower::Service<Request<Bytes>> for Api {
     fn call(&mut self, request: Request<Bytes>) -> Self::Future {
         let api = self.clone();
         Box::pin(async move { Ok(Api::call(&api, request).await) })
+    }
+}
+
+/// 没有得到 Hub 的结论时给界面的说明：界面按它显示"连不上 Hub"。各种底层的原因只进日志。
+pub const HUB_UNREACHABLE: &str = "hub unreachable";
+
+/// Hub 的失败怎样交给界面：Hub 的结论原样给出；不再接受这台设备是 `unauthenticated`；其余都是没有得到结论。
+pub fn interface_error(error: HubError) -> ConnectError {
+    if error.needs_pairing() {
+        return ConnectError::unauthenticated("this device is not paired with the hub").with_source(error);
+    }
+    match error {
+        HubError::Call(_) => error.into(),
+        HubError::Transport(_) | HubError::Auth(_) => ConnectError::unavailable(HUB_UNREACHABLE).with_source(error),
     }
 }
 
@@ -299,7 +341,7 @@ mod tests {
 
         let seen = hub.seen.lock().unwrap();
         assert_eq!(seen.len(), 1);
-        assert_eq!(seen[0].1, Priority::Background);
+        assert_eq!(seen[0].1, Priority::Image);
         assert_eq!(seen[0].0.uri(), "/v1/observations/obs-1/image?max_height=360");
         assert_eq!(seen[0].0.headers()["accept"], "image/jpeg");
     }

@@ -1,14 +1,48 @@
 /** 对话框（一个小任务）与确认框（一个问题）。 */
 import { AlertDialog as AlertPrimitive, Dialog as DialogPrimitive } from 'radix-ui'
-import type { ComponentProps, ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode, type RefObject } from 'react'
 import { t } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 import { Button } from './button'
 import { Spinner } from './feedback'
 
 const overlay = 'fixed inset-0 z-40 bg-scrim animate-appear'
+/** 主要操作在 macOS 上放最右边，在 Windows 上放在取消的左边；书写的顺序都是先取消、后主要操作。 */
+const actions = 'flex shrink-0 items-center justify-end gap-2 windows:flex-row-reverse windows:justify-start'
 const panel =
   'fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100vh-48px)] max-w-[calc(100vw-48px)] -translate-x-1/2 -translate-y-1/2 flex-col rounded-card bg-popover text-body shadow-dialog animate-appear'
+
+/**
+ * 关闭之后把焦点还给打开对话框的地方。Radix 只还给 `DialogTrigger`，而这里的对话框多半由状态打开、没有触发按钮：
+ * 不处理的话焦点会落到页面上，用键盘的人得从头找起。
+ */
+function useFocusReturn() {
+  const originRef = useRef<HTMLElement | null>(null)
+  const restore = (event: Event) => {
+    event.preventDefault()
+    // 关闭的同时去了别处（打开新建的那一份）：焦点已经在那里，不抢回来。
+    if (document.activeElement === document.body) originRef.current?.focus({ preventScroll: true })
+  }
+  return { originRef, restore }
+}
+
+/** 放在内容里：第一次渲染时记下焦点在哪。提交之后就晚了，焦点可能已经进到对话框里（`autoFocus`）。 */
+function FocusOrigin({ originRef }: { originRef: RefObject<HTMLElement | null> }) {
+  const [origin] = useState(focusedControl)
+  useLayoutEffect(() => {
+    originRef.current = origin
+  }, [originRef, origin])
+  return null
+}
+
+/** 有焦点的控件。在菜单里时是打开菜单的那个按钮：选中一项之后菜单就没有了。 */
+function focusedControl(): HTMLElement | null {
+  let element: Element | null = document.activeElement
+  for (let menu = element?.closest('[role="menu"]'); menu; menu = element?.closest('[role="menu"]')) {
+    element = document.getElementById(menu.getAttribute('aria-labelledby') ?? '')
+  }
+  return element instanceof HTMLElement ? element : null
+}
 
 export const Dialog = DialogPrimitive.Root
 export const DialogTrigger = DialogPrimitive.Trigger
@@ -17,13 +51,14 @@ export const DialogClose = DialogPrimitive.Close
 interface DialogContentProps extends Omit<ComponentProps<typeof DialogPrimitive.Content>, 'title'> {
   title: ReactNode
   description?: ReactNode
-  /** 右下角的按钮：取消在左，主要操作在最右（macOS）；Windows 上顺序相反由样式处理。 */
+  /** 下方的按钮，先取消、后主要操作（两个系统的左右顺序由样式处理）。 */
   footer?: ReactNode
   /** 正在提交、不能中途离开时为 true：Esc 与点击外面都不关闭。 */
   locked?: boolean
 }
 
 export function DialogContent({ title, description, footer, locked = false, className, children, ...props }: DialogContentProps) {
+  const { originRef, restore } = useFocusReturn()
   const keep = (event: Event) => {
     if (locked) event.preventDefault()
   }
@@ -34,9 +69,11 @@ export function DialogContent({ title, description, footer, locked = false, clas
         className={cn(panel, 'w-[460px]', className)}
         onEscapeKeyDown={keep}
         onInteractOutside={keep}
+        onCloseAutoFocus={restore}
         {...(description ? {} : { 'aria-describedby': undefined })}
         {...props}
       >
+        <FocusOrigin originRef={originRef} />
         <header className="px-5 pt-5">
           <DialogPrimitive.Title className="text-title3 font-semibold">{title}</DialogPrimitive.Title>
           {description ? <DialogPrimitive.Description className="mt-1.5 text-body text-muted-foreground">{description}</DialogPrimitive.Description> : null}
@@ -49,7 +86,7 @@ export function DialogContent({ title, description, footer, locked = false, clas
 }
 
 export function DialogFooter({ className, ...props }: ComponentProps<'footer'>) {
-  return <footer className={cn('flex shrink-0 items-center justify-end gap-2 border-t border-border px-5 py-3', className)} {...props} />
+  return <footer className={cn(actions, 'border-t border-border px-5 py-3', className)} {...props} />
 }
 
 interface ConfirmDialogProps {
@@ -84,11 +121,13 @@ export function ConfirmDialog({
   error,
   onConfirm,
 }: ConfirmDialogProps) {
+  const { originRef, restore } = useFocusReturn()
   return (
     <AlertPrimitive.Root open={open} onOpenChange={(next) => (pending ? undefined : onOpenChange(next))}>
       <AlertPrimitive.Portal>
         <AlertPrimitive.Overlay className={overlay} />
-        <AlertPrimitive.Content className={cn(panel, 'w-[400px] p-5')} {...(description ? {} : { 'aria-describedby': undefined })}>
+        <AlertPrimitive.Content className={cn(panel, 'w-[400px] p-5')} onCloseAutoFocus={restore} {...(description ? {} : { 'aria-describedby': undefined })}>
+          <FocusOrigin originRef={originRef} />
           <AlertPrimitive.Title className="text-headline">{title}</AlertPrimitive.Title>
           {description ? <AlertPrimitive.Description className="mt-1.5 text-callout whitespace-pre-line text-muted-foreground">{description}</AlertPrimitive.Description> : null}
           {children ? <div className="mt-3 min-h-0 overflow-y-auto">{children}</div> : null}
@@ -97,7 +136,7 @@ export function ConfirmDialog({
               {error}
             </p>
           ) : null}
-          <div className="mt-5 flex justify-end gap-2">
+          <div className={cn(actions, 'mt-5')}>
             <AlertPrimitive.Cancel asChild>
               <Button size="medium" disabled={pending}>
                 {cancelLabel ?? t('取消')}

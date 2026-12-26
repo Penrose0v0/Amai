@@ -43,7 +43,7 @@ async function load(): Promise<void> {
     try {
       const { apps } = await call(NodeService.method.getAppInfo, { appIds: batch })
       for (const id of batch) known.set(id, 'missing')
-      for (const app of apps) known.set(app.appId, { name: app.name, icon: iconUrl(app.iconPng) })
+      for (const app of apps) known.set(app.appId, { name: app.name === '' ? fallbackAppName(app.appId) : app.name, icon: iconUrl(app.iconPng) })
     } catch {
       // 查不到只影响图标：先用标识里的名称，下次有组件要用时再查。
       for (const id of batch) known.delete(id)

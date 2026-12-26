@@ -16,6 +16,7 @@ import (
 	"time"
 
 	amaiv1 "github.com/Penrose0v0/Amai/src/hub/gen/amai/v1"
+	"github.com/Penrose0v0/Amai/src/hub/internal/app/apptest"
 	"github.com/Penrose0v0/Amai/src/hub/internal/backup"
 	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 	it "github.com/Penrose0v0/Amai/src/hub/internal/ingest/ingesttest"
@@ -384,7 +385,7 @@ func TestRestore_AFailureHalfwayCanBeRetried(t *testing.T) {
 			t.Fatalf("%s: %v", step, err)
 		}
 		// 恢复没有完成：Hub 拒绝启动。
-		if _, err := Start(ctxBg, Config{DataDir: dataDir, SocketPath: filepath.Join(shortDir(t), "h.sock"), Jobs: JobsConfig{Disabled: true}}); !errors.Is(err, backup.ErrRestorePending) {
+		if _, err := Start(ctxBg, Config{DataDir: dataDir, SocketPath: apptest.LocalEndpoint(t), Jobs: JobsConfig{Disabled: true}}); !errors.Is(err, backup.ErrRestorePending) {
 			t.Fatalf("start during an unfinished restore (%s): %v", step, err)
 		}
 	}
@@ -604,16 +605,6 @@ func TestManualBackup_IsAnAsynchronousTask(t *testing.T) {
 	if status, _, _ := th.local.Do(http.MethodGet, "/v1/admin/backups/tasks/unknown", th.localToken, "", nil); status != http.StatusNotFound {
 		t.Fatalf("unknown task: %d", status)
 	}
-}
-
-func shortDir(t *testing.T) string {
-	t.Helper()
-	dir, err := os.MkdirTemp("/tmp", "amh-")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = os.RemoveAll(dir) })
-	return dir
 }
 
 func copyTree(t *testing.T, from, to string) {

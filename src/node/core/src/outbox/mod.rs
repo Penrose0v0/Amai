@@ -18,19 +18,29 @@
 
 mod deferred;
 mod files;
+mod pipeline;
 mod records;
 mod schema;
+mod set_aside;
 mod store;
 #[cfg(test)]
 mod tests;
+mod transport;
+mod uploader;
 
 use std::io;
+use std::sync::Arc;
 
+use futures::future::BoxFuture;
 use jiff::Timestamp;
 
 pub use deferred::{DeferredRecognitionTask, RecognitionTarget};
-pub use store::Limits;
+pub use pipeline::{IngestOptions, IngestPipeline, IngestStatistics, Stopped};
+pub use set_aside::{OutboxLocation, Recovered, SetAsideOutbox};
 use store::Outbox;
+pub use store::{Limits, OutboxStatus};
+pub use transport::{EraseScope, HubIngestTransport, ImageUpload, IngestTransport, TransportError};
+pub use uploader::{UploadOptions, UploadStatistics};
 
 /// 一段设备时间，两端都包含。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -85,6 +95,49 @@ impl From<rusqlite::types::FromSqlError> for OutboxError {
 impl From<io::Error> for OutboxError {
     fn from(error: io::Error) -> Self {
         Self::File(error.kind())
+    }
+}
+
+/// 清掉这台设备上一个时间段的其他副本（原始缓冲、内存里最近的画面）。会重复执行：没有做完的删除之后从头再来。
+pub type PurgeDevice = Arc<dyn Fn(TimeRange) -> BoxFuture<'static, Result<(), PurgeFailed>> + Send + Sync>;
+
+/// 没有清干净。原因由实现记日志。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
+#[error("the device's copies could not be deleted")]
+pub struct PurgeFailed;
+
+/// 删除一个时间段没有做完。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
+pub enum EraseError<E> {
+    /// 这台设备上的副本没有清干净，别处都还没有动。
+    #[error(transparent)]
+    Device(#[from] PurgeFailed),
+    /// 发件箱没有清干净，Hub 上的还没有动。
+    #[error(transparent)]
+    Outbox(OutboxError),
+    /// 这台设备上的已经删了，Hub 上的没有。之后会自动补做，补做完之前不上传。
+    #[error("the hub did not delete the range")]
+    Hub(E),
+    /// 正在停止。这台设备上的已经删了，Hub 上的在下次启动时补做。
+    #[error("stopped before the hub deleted the range")]
+    Stopped,
+}
+
+impl<E> From<OutboxError> for EraseError<E> {
+    fn from(error: OutboxError) -> Self {
+        Self::Outbox(error)
+    }
+}
+
+/// 会阻塞的操作放到阻塞线程池上做。一旦开始就会做完，即使等它的一方已经放弃。
+async fn run_blocking<T: Send + 'static>(
+    work: impl FnOnce() -> Result<T, OutboxError> + Send + 'static,
+) -> Result<T, OutboxError> {
+    match tokio::task::spawn_blocking(work).await {
+        Ok(result) => result,
+        Err(error) if error.is_panic() => std::panic::resume_unwind(error.into_panic()),
+        // 运行时正在关闭，它没有执行。
+        Err(_) => Err(OutboxError::File(io::ErrorKind::Interrupted)),
     }
 }
 

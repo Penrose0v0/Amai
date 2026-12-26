@@ -4,7 +4,7 @@
 
 ## 当前阶段
 
-**跨平台 Node**（2026-12-26 起，分支 `research/cross-platform-node`）：以 Windows 为新增的首个平台。Phase 0（架构审计与技术选型）的[报告](cross-platform-node-plan.md)已完成，**待用户确认，没有进入开发**；Windows 真机的第一轮已做，句柄增加、识别错误率与真实应用的 UIA 未查清。
+**跨平台 Node**（2026-12-26 起，分支 `research/cross-platform-node`）：[ADR-0029](decisions/0029-cross-platform-node.md) 于 2026-12-27 确认，开始完整开发。后端统一用 Rust，macOS 与 Windows 同步，两个平台共用一套网页界面；目标是完整替代现有的 Swift 版，在那之前不合并 `main`，Swift 版照常在 `main` 上开发与发布。架构见 [node-architecture.md](node-architecture.md)，验收依据与进度见[功能对齐清单](node-parity.md)，选型的依据见 Phase 0 的[报告](cross-platform-node-plan.md)。Windows 真机上的句柄增加、识别错误率与真实应用的 UIA 仍未查清。
 
 **收尾**（2026-12-24 – 12-25，已完成，分支 `refactor/project-structure`）：权限的类别授权、已知缺陷与统一验收，见下面的「收尾计划」。2026-12-25 v0.4.0 候选版本部署到日常实例，冒烟测试发现的 `get_evidence` 回归已修复并复验，**v0.4.0 已合并 `main` 并发布**（[验收记录 §8.4](audits/2026-12-24-closeout-acceptance.md)）。收尾结束，下一步见「v0.4.0 之后的优先事项」。
 
@@ -687,3 +687,4 @@ HEVC 分段实测（2026-10-20 中午，同参数，质量 0.55，1662×1080）�
 | 2026-12-26 | `feat/remote-node-poc` 合并到本地 `main`，版本号改为 0.5.0（未发布，[发布说明草稿](releases/v0.5.0.md)）；上面各行写的"未合并"是当时的状态 |
 | 2026-12-26 | 0.5.0（`452baba`，未发布）部署到日常实例：接管、安装包升级与回滚、备用回滚都先在隔离环境里通过（[E27](../eval/experiments/E27-upgrade-rollback/README.md)）；另一台 Mac 上的 `amai-agent` 经 Hub 的 TLS 端口读取记忆，不经 SSH，令牌与授权独立。没有推送、没有发布 |
 | 2026-12-26 | 跨平台 Node 的 Phase 0（分支 `research/cross-platform-node`，未合并）：审计 macOS Node 与界面、研究参考项目、Go 与 Rust 的对照探针（[E29](../eval/experiments/E29-windows-node-bindings/README.md)），推荐见[报告](cross-platform-node-plan.md)与 [ADR-0029](decisions/0029-cross-platform-node.md)（Proposed）。没有改生产代码。同日经用户同意在其 Windows 台式机上运行：Rust 探针全部成功，Go 探针因手写绑定的内存错误崩溃 |
+| 2026-12-27 | 跨平台 Node 开始完整开发（分支 `research/cross-platform-node`，未合并）：[ADR-0029](decisions/0029-cross-platform-node.md) 由 Proposed 改为 Accepted，并建立[功能对齐清单](node-parity.md)（对照 `main` 的 `acf83a1`），作为替代 Swift 版的验收依据 |

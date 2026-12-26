@@ -238,7 +238,7 @@ fn content_type(file: &Path) -> &'static str {
 mod tests {
     use amai_contract::node;
     use amai_node_core::service::HubForward;
-    use amai_node_core::service::routes::Priority;
+    use amai_node_core::hub::Priority;
     use buffa::Message;
     use connectrpc::{ConnectError, Response as RpcResponse, Router, handler_fn};
     use futures::future::BoxFuture;

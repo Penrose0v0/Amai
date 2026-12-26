@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file amai/node/v1/devices.proto.
  */
 export const file_amai_node_v1_devices: GenFile = /*@__PURE__*/
-  fileDesc("ChphbWFpL25vZGUvdjEvZGV2aWNlcy5wcm90bxIMYW1haS5ub2RlLnYxIqQBCg1OZXR3b3JrQWNjZXNzEhMKC21hbmFnZXNfaHViGAEgASgIEg8KB2VuYWJsZWQYAiABKAgSDAoEaG9zdBgDIAEoCRIRCglsaXN0ZW5pbmcYBCABKAkSGwoTcmVhY2hhYmxlX2FkZHJlc3NlcxgFIAMoCRIvCgVlcnJvchgGIAEoDjIgLmFtYWkubm9kZS52MS5OZXR3b3JrQWNjZXNzRXJyb3IiGQoXR2V0TmV0d29ya0FjY2Vzc1JlcXVlc3QiRwoYR2V0TmV0d29ya0FjY2Vzc1Jlc3BvbnNlEisKBmFjY2VzcxgBIAEoCzIbLmFtYWkubm9kZS52MS5OZXR3b3JrQWNjZXNzIlcKF1NldE5ldHdvcmtBY2Nlc3NSZXF1ZXN0EhQKB2VuYWJsZWQYASABKAhIAIgBARIRCgRob3N0GAIgASgJSAGIAQFCCgoIX2VuYWJsZWRCBwoFX2hvc3QiRwoYU2V0TmV0d29ya0FjY2Vzc1Jlc3BvbnNlEisKBmFjY2VzcxgBIAEoCzIbLmFtYWkubm9kZS52MS5OZXR3b3JrQWNjZXNzIjIKHERpc21pc3NQYWlyaW5nUmVxdWVzdFJlcXVlc3QSEgoKcmVxdWVzdF9pZBgBIAEoCSIfCh1EaXNtaXNzUGFpcmluZ1JlcXVlc3RSZXNwb25zZSKrAQoJSm9pblN0YXRlEiQKBHN0ZXAYASABKA4yFi5hbWFpLm5vZGUudjEuSm9pblN0ZXASEAoIaHViX25hbWUYAiABKAkSDwoHYWRkcmVzcxgDIAEoCRImCgVlcnJvchgEIAEoDjIXLmFtYWkubm9kZS52MS5Kb2luRXJyb3ISFQoNYXR0ZW1wdHNfbGVmdBgFIAEoBRIWCg5rbm93bl9odWJfbmFtZRgGIAEoCSISChBXYXRjaEpvaW5SZXF1ZXN0IjsKEVdhdGNoSm9pblJlc3BvbnNlEiYKBXN0YXRlGAEgASgLMhcuYW1haS5ub2RlLnYxLkpvaW5TdGF0ZSIjChBTdGFydEpvaW5SZXF1ZXN0Eg8KB2FkZHJlc3MYASABKAkiEwoRU3RhcnRKb2luUmVzcG9uc2UiJQoVU3VibWl0Sm9pbkNvZGVSZXF1ZXN0EgwKBGNvZGUYASABKAkiGAoWU3VibWl0Sm9pbkNvZGVSZXNwb25zZSITChFDYW5jZWxKb2luUmVxdWVzdCIUChJDYW5jZWxKb2luUmVzcG9uc2UiIgoQU3dpdGNoSHViUmVxdWVzdBIOCgZyZW1vdGUYASABKAgiEwoRU3dpdGNoSHViUmVzcG9uc2UiKgoXQ2hhbmdlSHViQWRkcmVzc1JlcXVlc3QSDwoHYWRkcmVzcxgBIAEoCSJOChhDaGFuZ2VIdWJBZGRyZXNzUmVzcG9uc2USMgoFZXJyb3IYASABKA4yIy5hbWFpLm5vZGUudjEuQ2hhbmdlSHViQWRkcmVzc0Vycm9yIqABCg9TZXRBc2lkZVJlY29yZHMSCgoCaWQYASABKAkSDQoFY291bnQYAiABKAMSLwoLb2xkZXN0X3RpbWUYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi8KC25ld2VzdF90aW1lGAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIQCghzYW1lX2h1YhgFIAEoCCIcChpMaXN0U2V0QXNpZGVSZWNvcmRzUmVxdWVzdCJLChtMaXN0U2V0QXNpZGVSZWNvcmRzUmVzcG9uc2USLAoFaXRlbXMYASADKAsyHS5hbWFpLm5vZGUudjEuU2V0QXNpZGVSZWNvcmRzIisKHVJlY292ZXJTZXRBc2lkZVJlY29yZHNSZXF1ZXN0EgoKAmlkGAEgASgJIkUKHlJlY292ZXJTZXRBc2lkZVJlY29yZHNSZXNwb25zZRIRCglyZWNvdmVyZWQYASABKAMSEAoIY29tcGxldGUYAiABKAgiKwodRGlzY2FyZFNldEFzaWRlUmVjb3Jkc1JlcXVlc3QSCgoCaWQYASABKAkiIAoeRGlzY2FyZFNldEFzaWRlUmVjb3Jkc1Jlc3BvbnNlKpIBChJOZXR3b3JrQWNjZXNzRXJyb3ISJAogTkVUV09SS19BQ0NFU1NfRVJST1JfVU5TUEVDSUZJRUQQABIsCihORVRXT1JLX0FDQ0VTU19FUlJPUl9BRERSRVNTX1VOQVZBSUxBQkxFEAESKAokTkVUV09SS19BQ0NFU1NfRVJST1JfSFVCX1VOUkVBQ0hBQkxFEAIqlgEKCEpvaW5TdGVwEhkKFUpPSU5fU1RFUF9VTlNQRUNJRklFRBAAEhgKFEpPSU5fU1RFUF9SRVFVRVNUSU5HEAESFQoRSk9JTl9TVEVQX1dBSVRJTkcQAhISCg5KT0lOX1NURVBfQ09ERRADEhYKEkpPSU5fU1RFUF9DSEVDS0lORxAEEhIKDkpPSU5fU1RFUF9ET05FEAUq4QIKCUpvaW5FcnJvchIaChZKT0lOX0VSUk9SX1VOU1BFQ0lGSUVEEAASHgoaSk9JTl9FUlJPUl9JTlZBTElEX0FERFJFU1MQARIaChZKT0lOX0VSUk9SX1VOUkVBQ0hBQkxFEAISGwoXSk9JTl9FUlJPUl9OT1RfVkVSSUZJRUQQAxIgChxKT0lOX0VSUk9SX1RPT19NQU5ZX1JFUVVFU1RTEAQSGgoWSk9JTl9FUlJPUl9IVUJfVE9PX09MRBAFEhUKEUpPSU5fRVJST1JfREVOSUVEEAYSFgoSSk9JTl9FUlJPUl9FWFBJUkVEEAcSGQoVSk9JTl9FUlJPUl9XUk9OR19DT0RFEAgSIwofSk9JTl9FUlJPUl9UT09fTUFOWV9XUk9OR19DT0RFUxAJEhsKF0pPSU5fRVJST1JfU0VDUkVUX1NUT1JFEAoSFQoRSk9JTl9FUlJPUl9GQUlMRUQQCyrFAQoVQ2hhbmdlSHViQWRkcmVzc0Vycm9yEigKJENIQU5HRV9IVUJfQUREUkVTU19FUlJPUl9VTlNQRUNJRklFRBAAEiwKKENIQU5HRV9IVUJfQUREUkVTU19FUlJPUl9JTlZBTElEX0FERFJFU1MQARIoCiRDSEFOR0VfSFVCX0FERFJFU1NfRVJST1JfVU5SRUFDSEFCTEUQAhIqCiZDSEFOR0VfSFVCX0FERFJFU1NfRVJST1JfRElGRkVSRU5UX0hVQhADMpoJCg1EZXZpY2VTZXJ2aWNlEmEKEEdldE5ldHdvcmtBY2Nlc3MSJS5hbWFpLm5vZGUudjEuR2V0TmV0d29ya0FjY2Vzc1JlcXVlc3QaJi5hbWFpLm5vZGUudjEuR2V0TmV0d29ya0FjY2Vzc1Jlc3BvbnNlEmEKEFNldE5ldHdvcmtBY2Nlc3MSJS5hbWFpLm5vZGUudjEuU2V0TmV0d29ya0FjY2Vzc1JlcXVlc3QaJi5hbWFpLm5vZGUudjEuU2V0TmV0d29ya0FjY2Vzc1Jlc3BvbnNlEnAKFURpc21pc3NQYWlyaW5nUmVxdWVzdBIqLmFtYWkubm9kZS52MS5EaXNtaXNzUGFpcmluZ1JlcXVlc3RSZXF1ZXN0GisuYW1haS5ub2RlLnYxLkRpc21pc3NQYWlyaW5nUmVxdWVzdFJlc3BvbnNlEk4KCVdhdGNoSm9pbhIeLmFtYWkubm9kZS52MS5XYXRjaEpvaW5SZXF1ZXN0Gh8uYW1haS5ub2RlLnYxLldhdGNoSm9pblJlc3BvbnNlMAESTAoJU3RhcnRKb2luEh4uYW1haS5ub2RlLnYxLlN0YXJ0Sm9pblJlcXVlc3QaHy5hbWFpLm5vZGUudjEuU3RhcnRKb2luUmVzcG9uc2USWwoOU3VibWl0Sm9pbkNvZGUSIy5hbWFpLm5vZGUudjEuU3VibWl0Sm9pbkNvZGVSZXF1ZXN0GiQuYW1haS5ub2RlLnYxLlN1Ym1pdEpvaW5Db2RlUmVzcG9uc2USTwoKQ2FuY2VsSm9pbhIfLmFtYWkubm9kZS52MS5DYW5jZWxKb2luUmVxdWVzdBogLmFtYWkubm9kZS52MS5DYW5jZWxKb2luUmVzcG9uc2USTAoJU3dpdGNoSHViEh4uYW1haS5ub2RlLnYxLlN3aXRjaEh1YlJlcXVlc3QaHy5hbWFpLm5vZGUudjEuU3dpdGNoSHViUmVzcG9uc2USYQoQQ2hhbmdlSHViQWRkcmVzcxIlLmFtYWkubm9kZS52MS5DaGFuZ2VIdWJBZGRyZXNzUmVxdWVzdBomLmFtYWkubm9kZS52MS5DaGFuZ2VIdWJBZGRyZXNzUmVzcG9uc2USagoTTGlzdFNldEFzaWRlUmVjb3JkcxIoLmFtYWkubm9kZS52MS5MaXN0U2V0QXNpZGVSZWNvcmRzUmVxdWVzdBopLmFtYWkubm9kZS52MS5MaXN0U2V0QXNpZGVSZWNvcmRzUmVzcG9uc2UScwoWUmVjb3ZlclNldEFzaWRlUmVjb3JkcxIrLmFtYWkubm9kZS52MS5SZWNvdmVyU2V0QXNpZGVSZWNvcmRzUmVxdWVzdBosLmFtYWkubm9kZS52MS5SZWNvdmVyU2V0QXNpZGVSZWNvcmRzUmVzcG9uc2UScwoWRGlzY2FyZFNldEFzaWRlUmVjb3JkcxIrLmFtYWkubm9kZS52MS5EaXNjYXJkU2V0QXNpZGVSZWNvcmRzUmVxdWVzdBosLmFtYWkubm9kZS52MS5EaXNjYXJkU2V0QXNpZGVSZWNvcmRzUmVzcG9uc2ViBnByb3RvMw", [file_google_protobuf_timestamp]);
+  fileDesc("ChphbWFpL25vZGUvdjEvZGV2aWNlcy5wcm90bxIMYW1haS5ub2RlLnYxIqQBCg1OZXR3b3JrQWNjZXNzEhMKC21hbmFnZXNfaHViGAEgASgIEg8KB2VuYWJsZWQYAiABKAgSDAoEaG9zdBgDIAEoCRIRCglsaXN0ZW5pbmcYBCABKAkSGwoTcmVhY2hhYmxlX2FkZHJlc3NlcxgFIAMoCRIvCgVlcnJvchgGIAEoDjIgLmFtYWkubm9kZS52MS5OZXR3b3JrQWNjZXNzRXJyb3IiGQoXR2V0TmV0d29ya0FjY2Vzc1JlcXVlc3QiRwoYR2V0TmV0d29ya0FjY2Vzc1Jlc3BvbnNlEisKBmFjY2VzcxgBIAEoCzIbLmFtYWkubm9kZS52MS5OZXR3b3JrQWNjZXNzIlcKF1NldE5ldHdvcmtBY2Nlc3NSZXF1ZXN0EhQKB2VuYWJsZWQYASABKAhIAIgBARIRCgRob3N0GAIgASgJSAGIAQFCCgoIX2VuYWJsZWRCBwoFX2hvc3QiRwoYU2V0TmV0d29ya0FjY2Vzc1Jlc3BvbnNlEisKBmFjY2VzcxgBIAEoCzIbLmFtYWkubm9kZS52MS5OZXR3b3JrQWNjZXNzIjIKHERpc21pc3NQYWlyaW5nUmVxdWVzdFJlcXVlc3QSEgoKcmVxdWVzdF9pZBgBIAEoCSIfCh1EaXNtaXNzUGFpcmluZ1JlcXVlc3RSZXNwb25zZSInChJMb2NhdGVBZ2VudFJlcXVlc3QSEQoJcHJpbmNpcGFsGAEgASgJIjAKE0xvY2F0ZUFnZW50UmVzcG9uc2USGQoRb25fYW5vdGhlcl9kZXZpY2UYASABKAgiqwEKCUpvaW5TdGF0ZRIkCgRzdGVwGAEgASgOMhYuYW1haS5ub2RlLnYxLkpvaW5TdGVwEhAKCGh1Yl9uYW1lGAIgASgJEg8KB2FkZHJlc3MYAyABKAkSJgoFZXJyb3IYBCABKA4yFy5hbWFpLm5vZGUudjEuSm9pbkVycm9yEhUKDWF0dGVtcHRzX2xlZnQYBSABKAUSFgoOa25vd25faHViX25hbWUYBiABKAkiEgoQV2F0Y2hKb2luUmVxdWVzdCI7ChFXYXRjaEpvaW5SZXNwb25zZRImCgVzdGF0ZRgBIAEoCzIXLmFtYWkubm9kZS52MS5Kb2luU3RhdGUiIwoQU3RhcnRKb2luUmVxdWVzdBIPCgdhZGRyZXNzGAEgASgJIhMKEVN0YXJ0Sm9pblJlc3BvbnNlIiUKFVN1Ym1pdEpvaW5Db2RlUmVxdWVzdBIMCgRjb2RlGAEgASgJIhgKFlN1Ym1pdEpvaW5Db2RlUmVzcG9uc2UiEwoRQ2FuY2VsSm9pblJlcXVlc3QiFAoSQ2FuY2VsSm9pblJlc3BvbnNlIiIKEFN3aXRjaEh1YlJlcXVlc3QSDgoGcmVtb3RlGAEgASgIIhMKEVN3aXRjaEh1YlJlc3BvbnNlIioKF0NoYW5nZUh1YkFkZHJlc3NSZXF1ZXN0Eg8KB2FkZHJlc3MYASABKAkiTgoYQ2hhbmdlSHViQWRkcmVzc1Jlc3BvbnNlEjIKBWVycm9yGAEgASgOMiMuYW1haS5ub2RlLnYxLkNoYW5nZUh1YkFkZHJlc3NFcnJvciKgAQoPU2V0QXNpZGVSZWNvcmRzEgoKAmlkGAEgASgJEg0KBWNvdW50GAIgASgDEi8KC29sZGVzdF90aW1lGAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIvCgtuZXdlc3RfdGltZRgEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEAoIc2FtZV9odWIYBSABKAgiHAoaTGlzdFNldEFzaWRlUmVjb3Jkc1JlcXVlc3QiSwobTGlzdFNldEFzaWRlUmVjb3Jkc1Jlc3BvbnNlEiwKBWl0ZW1zGAEgAygLMh0uYW1haS5ub2RlLnYxLlNldEFzaWRlUmVjb3JkcyIrCh1SZWNvdmVyU2V0QXNpZGVSZWNvcmRzUmVxdWVzdBIKCgJpZBgBIAEoCSJFCh5SZWNvdmVyU2V0QXNpZGVSZWNvcmRzUmVzcG9uc2USEQoJcmVjb3ZlcmVkGAEgASgDEhAKCGNvbXBsZXRlGAIgASgIIisKHURpc2NhcmRTZXRBc2lkZVJlY29yZHNSZXF1ZXN0EgoKAmlkGAEgASgJIiAKHkRpc2NhcmRTZXRBc2lkZVJlY29yZHNSZXNwb25zZSqSAQoSTmV0d29ya0FjY2Vzc0Vycm9yEiQKIE5FVFdPUktfQUNDRVNTX0VSUk9SX1VOU1BFQ0lGSUVEEAASLAooTkVUV09SS19BQ0NFU1NfRVJST1JfQUREUkVTU19VTkFWQUlMQUJMRRABEigKJE5FVFdPUktfQUNDRVNTX0VSUk9SX0hVQl9VTlJFQUNIQUJMRRACKpYBCghKb2luU3RlcBIZChVKT0lOX1NURVBfVU5TUEVDSUZJRUQQABIYChRKT0lOX1NURVBfUkVRVUVTVElORxABEhUKEUpPSU5fU1RFUF9XQUlUSU5HEAISEgoOSk9JTl9TVEVQX0NPREUQAxIWChJKT0lOX1NURVBfQ0hFQ0tJTkcQBBISCg5KT0lOX1NURVBfRE9ORRAFKuECCglKb2luRXJyb3ISGgoWSk9JTl9FUlJPUl9VTlNQRUNJRklFRBAAEh4KGkpPSU5fRVJST1JfSU5WQUxJRF9BRERSRVNTEAESGgoWSk9JTl9FUlJPUl9VTlJFQUNIQUJMRRACEhsKF0pPSU5fRVJST1JfTk9UX1ZFUklGSUVEEAMSIAocSk9JTl9FUlJPUl9UT09fTUFOWV9SRVFVRVNUUxAEEhoKFkpPSU5fRVJST1JfSFVCX1RPT19PTEQQBRIVChFKT0lOX0VSUk9SX0RFTklFRBAGEhYKEkpPSU5fRVJST1JfRVhQSVJFRBAHEhkKFUpPSU5fRVJST1JfV1JPTkdfQ09ERRAIEiMKH0pPSU5fRVJST1JfVE9PX01BTllfV1JPTkdfQ09ERVMQCRIbChdKT0lOX0VSUk9SX1NFQ1JFVF9TVE9SRRAKEhUKEUpPSU5fRVJST1JfRkFJTEVEEAsqxQEKFUNoYW5nZUh1YkFkZHJlc3NFcnJvchIoCiRDSEFOR0VfSFVCX0FERFJFU1NfRVJST1JfVU5TUEVDSUZJRUQQABIsCihDSEFOR0VfSFVCX0FERFJFU1NfRVJST1JfSU5WQUxJRF9BRERSRVNTEAESKAokQ0hBTkdFX0hVQl9BRERSRVNTX0VSUk9SX1VOUkVBQ0hBQkxFEAISKgomQ0hBTkdFX0hVQl9BRERSRVNTX0VSUk9SX0RJRkZFUkVOVF9IVUIQAzLuCQoNRGV2aWNlU2VydmljZRJhChBHZXROZXR3b3JrQWNjZXNzEiUuYW1haS5ub2RlLnYxLkdldE5ldHdvcmtBY2Nlc3NSZXF1ZXN0GiYuYW1haS5ub2RlLnYxLkdldE5ldHdvcmtBY2Nlc3NSZXNwb25zZRJhChBTZXROZXR3b3JrQWNjZXNzEiUuYW1haS5ub2RlLnYxLlNldE5ldHdvcmtBY2Nlc3NSZXF1ZXN0GiYuYW1haS5ub2RlLnYxLlNldE5ldHdvcmtBY2Nlc3NSZXNwb25zZRJwChVEaXNtaXNzUGFpcmluZ1JlcXVlc3QSKi5hbWFpLm5vZGUudjEuRGlzbWlzc1BhaXJpbmdSZXF1ZXN0UmVxdWVzdBorLmFtYWkubm9kZS52MS5EaXNtaXNzUGFpcmluZ1JlcXVlc3RSZXNwb25zZRJSCgtMb2NhdGVBZ2VudBIgLmFtYWkubm9kZS52MS5Mb2NhdGVBZ2VudFJlcXVlc3QaIS5hbWFpLm5vZGUudjEuTG9jYXRlQWdlbnRSZXNwb25zZRJOCglXYXRjaEpvaW4SHi5hbWFpLm5vZGUudjEuV2F0Y2hKb2luUmVxdWVzdBofLmFtYWkubm9kZS52MS5XYXRjaEpvaW5SZXNwb25zZTABEkwKCVN0YXJ0Sm9pbhIeLmFtYWkubm9kZS52MS5TdGFydEpvaW5SZXF1ZXN0Gh8uYW1haS5ub2RlLnYxLlN0YXJ0Sm9pblJlc3BvbnNlElsKDlN1Ym1pdEpvaW5Db2RlEiMuYW1haS5ub2RlLnYxLlN1Ym1pdEpvaW5Db2RlUmVxdWVzdBokLmFtYWkubm9kZS52MS5TdWJtaXRKb2luQ29kZVJlc3BvbnNlEk8KCkNhbmNlbEpvaW4SHy5hbWFpLm5vZGUudjEuQ2FuY2VsSm9pblJlcXVlc3QaIC5hbWFpLm5vZGUudjEuQ2FuY2VsSm9pblJlc3BvbnNlEkwKCVN3aXRjaEh1YhIeLmFtYWkubm9kZS52MS5Td2l0Y2hIdWJSZXF1ZXN0Gh8uYW1haS5ub2RlLnYxLlN3aXRjaEh1YlJlc3BvbnNlEmEKEENoYW5nZUh1YkFkZHJlc3MSJS5hbWFpLm5vZGUudjEuQ2hhbmdlSHViQWRkcmVzc1JlcXVlc3QaJi5hbWFpLm5vZGUudjEuQ2hhbmdlSHViQWRkcmVzc1Jlc3BvbnNlEmoKE0xpc3RTZXRBc2lkZVJlY29yZHMSKC5hbWFpLm5vZGUudjEuTGlzdFNldEFzaWRlUmVjb3Jkc1JlcXVlc3QaKS5hbWFpLm5vZGUudjEuTGlzdFNldEFzaWRlUmVjb3Jkc1Jlc3BvbnNlEnMKFlJlY292ZXJTZXRBc2lkZVJlY29yZHMSKy5hbWFpLm5vZGUudjEuUmVjb3ZlclNldEFzaWRlUmVjb3Jkc1JlcXVlc3QaLC5hbWFpLm5vZGUudjEuUmVjb3ZlclNldEFzaWRlUmVjb3Jkc1Jlc3BvbnNlEnMKFkRpc2NhcmRTZXRBc2lkZVJlY29yZHMSKy5hbWFpLm5vZGUudjEuRGlzY2FyZFNldEFzaWRlUmVjb3Jkc1JlcXVlc3QaLC5hbWFpLm5vZGUudjEuRGlzY2FyZFNldEFzaWRlUmVjb3Jkc1Jlc3BvbnNlYgZwcm90bzM", [file_google_protobuf_timestamp]);
 
 /**
  * @generated from message amai.node.v1.NetworkAccess
@@ -164,6 +164,42 @@ export const DismissPairingRequestResponseSchema: GenMessage<DismissPairingReque
   messageDesc(file_amai_node_v1_devices, 6);
 
 /**
+ * @generated from message amai.node.v1.LocateAgentRequest
+ */
+export type LocateAgentRequest = Message<"amai.node.v1.LocateAgentRequest"> & {
+  /**
+   * 授权的主体，例如 external:mcp:<名称>。
+   *
+   * @generated from field: string principal = 1;
+   */
+  principal: string;
+};
+
+/**
+ * Describes the message amai.node.v1.LocateAgentRequest.
+ * Use `create(LocateAgentRequestSchema)` to create a new message.
+ */
+export const LocateAgentRequestSchema: GenMessage<LocateAgentRequest> = /*@__PURE__*/
+  messageDesc(file_amai_node_v1_devices, 7);
+
+/**
+ * @generated from message amai.node.v1.LocateAgentResponse
+ */
+export type LocateAgentResponse = Message<"amai.node.v1.LocateAgentResponse"> & {
+  /**
+   * @generated from field: bool on_another_device = 1;
+   */
+  onAnotherDevice: boolean;
+};
+
+/**
+ * Describes the message amai.node.v1.LocateAgentResponse.
+ * Use `create(LocateAgentResponseSchema)` to create a new message.
+ */
+export const LocateAgentResponseSchema: GenMessage<LocateAgentResponse> = /*@__PURE__*/
+  messageDesc(file_amai_node_v1_devices, 8);
+
+/**
  * @generated from message amai.node.v1.JoinState
  */
 export type JoinState = Message<"amai.node.v1.JoinState"> & {
@@ -207,7 +243,7 @@ export type JoinState = Message<"amai.node.v1.JoinState"> & {
  * Use `create(JoinStateSchema)` to create a new message.
  */
 export const JoinStateSchema: GenMessage<JoinState> = /*@__PURE__*/
-  messageDesc(file_amai_node_v1_devices, 7);
+  messageDesc(file_amai_node_v1_devices, 9);
 
 /**
  * @generated from message amai.node.v1.WatchJoinRequest
@@ -220,7 +256,7 @@ export type WatchJoinRequest = Message<"amai.node.v1.WatchJoinRequest"> & {
  * Use `create(WatchJoinRequestSchema)` to create a new message.
  */
 export const WatchJoinRequestSchema: GenMessage<WatchJoinRequest> = /*@__PURE__*/
-  messageDesc(file_amai_node_v1_devices, 8);
+  messageDesc(file_amai_node_v1_devices, 10);
 
 /**
  * @generated from message amai.node.v1.WatchJoinResponse
@@ -237,7 +273,7 @@ export type WatchJoinResponse = Message<"amai.node.v1.WatchJoinResponse"> & {
  * Use `create(WatchJoinResponseSchema)` to create a new message.
  */
 export const WatchJoinResponseSchema: GenMessage<WatchJoinResponse> = /*@__PURE__*/
-  messageDesc(file_amai_node_v1_devices, 9);
+  messageDesc(file_amai_node_v1_devices, 11);
 
 /**
  * @generated from message amai.node.v1.StartJoinRequest
@@ -254,7 +290,7 @@ export type StartJoinRequest = Message<"amai.node.v1.StartJoinRequest"> & {
  * Use `create(StartJoinRequestSchema)` to create a new message.
  */
 export const StartJoinRequestSchema: GenMessage<StartJoinRequest> = /*@__PURE__*/
-  messageDesc(file_amai_node_v1_devices, 10);
+  messageDesc(file_amai_node_v1_devices, 12);
 
 /**
  * @generated from message amai.node.v1.StartJoinResponse
@@ -267,7 +303,7 @@ export type StartJoinResponse = Message<"amai.node.v1.StartJoinResponse"> & {
  * Use `create(StartJoinResponseSchema)` to create a new message.
  */
 export const StartJoinResponseSchema: GenMessage<StartJoinResponse> = /*@__PURE__*/
-  messageDesc(file_amai_node_v1_devices, 11);
+  messageDesc(file_amai_node_v1_devices, 13);
 
 /**
  * @generated from message amai.node.v1.SubmitJoinCodeRequest
@@ -284,7 +320,7 @@ export type SubmitJoinCodeRequest = Message<"amai.node.v1.SubmitJoinCodeRequest"
  * Use `create(SubmitJoinCodeRequestSchema)` to create a new message.
  */
 export const SubmitJoinCodeRequestSchema: GenMessage<SubmitJoinCodeRequest> = /*@__PURE__*/
-  messageDesc(file_amai_node_v1_devices, 12);
+  messageDesc(file_amai_node_v1_devices, 14);
 
 /**
  * @generated from message amai.node.v1.SubmitJoinCodeResponse
@@ -297,7 +333,7 @@ export type SubmitJoinCodeResponse = Message<"amai.node.v1.SubmitJoinCodeRespons
  * Use `create(SubmitJoinCodeResponseSchema)` to create a new message.
  */
 export const SubmitJoinCodeResponseSchema: GenMessage<SubmitJoinCodeResponse> = /*@__PURE__*/
-  messageDesc(file_amai_node_v1_devices, 13);
+  messageDesc(file_amai_node_v1_devices, 15);
 
 /**
  * @generated from message amai.node.v1.CancelJoinRequest
@@ -310,7 +346,7 @@ export type CancelJoinRequest = Message<"amai.node.v1.CancelJoinRequest"> & {
  * Use `create(CancelJoinRequestSchema)` to create a new message.
  */
 export const CancelJoinRequestSchema: GenMessage<CancelJoinRequest> = /*@__PURE__*/
-  messageDesc(file_amai_node_v1_devices, 14);
+  messageDesc(file_amai_node_v1_devices, 16);
 
 /**
  * @generated from message amai.node.v1.CancelJoinResponse
@@ -323,7 +359,7 @@ export type CancelJoinResponse = Message<"amai.node.v1.CancelJoinResponse"> & {
  * Use `create(CancelJoinResponseSchema)` to create a new message.
  */
 export const CancelJoinResponseSchema: GenMessage<CancelJoinResponse> = /*@__PURE__*/
-  messageDesc(file_amai_node_v1_devices, 15);
+  messageDesc(file_amai_node_v1_devices, 17);
 
 /**
  * @generated from message amai.node.v1.SwitchHubRequest
@@ -340,7 +376,7 @@ export type SwitchHubRequest = Message<"amai.node.v1.SwitchHubRequest"> & {
  * Use `create(SwitchHubRequestSchema)` to create a new message.
  */
 export const SwitchHubRequestSchema: GenMessage<SwitchHubRequest> = /*@__PURE__*/
-  messageDesc(file_amai_node_v1_devices, 16);
+  messageDesc(file_amai_node_v1_devices, 18);
 
 /**
  * @generated from message amai.node.v1.SwitchHubResponse
@@ -353,7 +389,7 @@ export type SwitchHubResponse = Message<"amai.node.v1.SwitchHubResponse"> & {
  * Use `create(SwitchHubResponseSchema)` to create a new message.
  */
 export const SwitchHubResponseSchema: GenMessage<SwitchHubResponse> = /*@__PURE__*/
-  messageDesc(file_amai_node_v1_devices, 17);
+  messageDesc(file_amai_node_v1_devices, 19);
 
 /**
  * @generated from message amai.node.v1.ChangeHubAddressRequest
@@ -370,7 +406,7 @@ export type ChangeHubAddressRequest = Message<"amai.node.v1.ChangeHubAddressRequ
  * Use `create(ChangeHubAddressRequestSchema)` to create a new message.
  */
 export const ChangeHubAddressRequestSchema: GenMessage<ChangeHubAddressRequest> = /*@__PURE__*/
-  messageDesc(file_amai_node_v1_devices, 18);
+  messageDesc(file_amai_node_v1_devices, 20);
 
 /**
  * @generated from message amai.node.v1.ChangeHubAddressResponse
@@ -389,7 +425,7 @@ export type ChangeHubAddressResponse = Message<"amai.node.v1.ChangeHubAddressRes
  * Use `create(ChangeHubAddressResponseSchema)` to create a new message.
  */
 export const ChangeHubAddressResponseSchema: GenMessage<ChangeHubAddressResponse> = /*@__PURE__*/
-  messageDesc(file_amai_node_v1_devices, 19);
+  messageDesc(file_amai_node_v1_devices, 21);
 
 /**
  * @generated from message amai.node.v1.SetAsideRecords
@@ -428,7 +464,7 @@ export type SetAsideRecords = Message<"amai.node.v1.SetAsideRecords"> & {
  * Use `create(SetAsideRecordsSchema)` to create a new message.
  */
 export const SetAsideRecordsSchema: GenMessage<SetAsideRecords> = /*@__PURE__*/
-  messageDesc(file_amai_node_v1_devices, 20);
+  messageDesc(file_amai_node_v1_devices, 22);
 
 /**
  * @generated from message amai.node.v1.ListSetAsideRecordsRequest
@@ -441,7 +477,7 @@ export type ListSetAsideRecordsRequest = Message<"amai.node.v1.ListSetAsideRecor
  * Use `create(ListSetAsideRecordsRequestSchema)` to create a new message.
  */
 export const ListSetAsideRecordsRequestSchema: GenMessage<ListSetAsideRecordsRequest> = /*@__PURE__*/
-  messageDesc(file_amai_node_v1_devices, 21);
+  messageDesc(file_amai_node_v1_devices, 23);
 
 /**
  * @generated from message amai.node.v1.ListSetAsideRecordsResponse
@@ -458,7 +494,7 @@ export type ListSetAsideRecordsResponse = Message<"amai.node.v1.ListSetAsideReco
  * Use `create(ListSetAsideRecordsResponseSchema)` to create a new message.
  */
 export const ListSetAsideRecordsResponseSchema: GenMessage<ListSetAsideRecordsResponse> = /*@__PURE__*/
-  messageDesc(file_amai_node_v1_devices, 22);
+  messageDesc(file_amai_node_v1_devices, 24);
 
 /**
  * @generated from message amai.node.v1.RecoverSetAsideRecordsRequest
@@ -475,7 +511,7 @@ export type RecoverSetAsideRecordsRequest = Message<"amai.node.v1.RecoverSetAsid
  * Use `create(RecoverSetAsideRecordsRequestSchema)` to create a new message.
  */
 export const RecoverSetAsideRecordsRequestSchema: GenMessage<RecoverSetAsideRecordsRequest> = /*@__PURE__*/
-  messageDesc(file_amai_node_v1_devices, 23);
+  messageDesc(file_amai_node_v1_devices, 25);
 
 /**
  * @generated from message amai.node.v1.RecoverSetAsideRecordsResponse
@@ -499,7 +535,7 @@ export type RecoverSetAsideRecordsResponse = Message<"amai.node.v1.RecoverSetAsi
  * Use `create(RecoverSetAsideRecordsResponseSchema)` to create a new message.
  */
 export const RecoverSetAsideRecordsResponseSchema: GenMessage<RecoverSetAsideRecordsResponse> = /*@__PURE__*/
-  messageDesc(file_amai_node_v1_devices, 24);
+  messageDesc(file_amai_node_v1_devices, 26);
 
 /**
  * @generated from message amai.node.v1.DiscardSetAsideRecordsRequest
@@ -516,7 +552,7 @@ export type DiscardSetAsideRecordsRequest = Message<"amai.node.v1.DiscardSetAsid
  * Use `create(DiscardSetAsideRecordsRequestSchema)` to create a new message.
  */
 export const DiscardSetAsideRecordsRequestSchema: GenMessage<DiscardSetAsideRecordsRequest> = /*@__PURE__*/
-  messageDesc(file_amai_node_v1_devices, 25);
+  messageDesc(file_amai_node_v1_devices, 27);
 
 /**
  * @generated from message amai.node.v1.DiscardSetAsideRecordsResponse
@@ -529,7 +565,7 @@ export type DiscardSetAsideRecordsResponse = Message<"amai.node.v1.DiscardSetAsi
  * Use `create(DiscardSetAsideRecordsResponseSchema)` to create a new message.
  */
 export const DiscardSetAsideRecordsResponseSchema: GenMessage<DiscardSetAsideRecordsResponse> = /*@__PURE__*/
-  messageDesc(file_amai_node_v1_devices, 26);
+  messageDesc(file_amai_node_v1_devices, 28);
 
 /**
  * @generated from enum amai.node.v1.NetworkAccessError
@@ -758,6 +794,16 @@ export const DeviceService: GenService<{
     methodKind: "unary";
     input: typeof DismissPairingRequestRequestSchema;
     output: typeof DismissPairingRequestResponseSchema;
+  },
+  /**
+   * 一个外部 Agent 是不是只在别的设备上：它的令牌都签发给了别的设备，给它的授权对那里的 Agent 生效。
+   *
+   * @generated from rpc amai.node.v1.DeviceService.LocateAgent
+   */
+  locateAgent: {
+    methodKind: "unary";
+    input: typeof LocateAgentRequestSchema;
+    output: typeof LocateAgentResponseSchema;
   },
   /**
    * 连接到另一台设备上的 Hub。先发一次当前的步骤，之后每一步发一次。

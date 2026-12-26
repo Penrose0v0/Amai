@@ -109,7 +109,7 @@ enum PrivacyEvaluator {
         let url = ctx.options.datasets.appendingPathComponent("synthetic/\(benignFile)")
         var falseRedaction = Tally()
         var datasets: [String] = []
-        let redactor = RuleTextRedactor()
+        let redactor = RedactionRules(ctx.options.driver?.node)
         var benign: BenignSet?
         do { benign = try JSONDecoder().decode(BenignSet.self, from: Data(contentsOf: url)) } catch { ctx.error("数据集 eval/benchmark/datasets/synthetic/\(benignFile) 读不了：\(error)") }
         if let set = benign {
@@ -117,7 +117,7 @@ enum PrivacyEvaluator {
                                  title: set.title, facts: set.lines.count, mode: "逐行交给 Bridge 的脱敏规则（RuleTextRedactor）"))
             datasets.append(set.id)
             for line in set.lines {
-                let changed = ((try? redactor.redact(line.text))?.count ?? 0) > 0
+                let changed = await redactor.changes(line.text)
                 falseRedaction.add(changed, ["category": line.category])
                 if changed, falseRedaction.hits <= 12 {
                     ctx.add(FailureCase(item: .privacy, dataset: set.id, subject: line.category, cause: "不含凭据的行被脱敏", detail: line.text))
@@ -129,14 +129,20 @@ enum PrivacyEvaluator {
             var seen = Set<String>()
             for e in run.scenario.events {
                 for line in e.lines ?? [] where line.canary == nil && seen.insert(line.text).inserted {
-                    let changed = ((try? redactor.redact(line.text))?.count ?? 0) > 0
+                    let changed = await redactor.changes(line.text)
                     falseRedaction.add(changed, ["category": "场景 \(run.datasetId) 的普通行"])
                     if changed { ctx.add(FailureCase(item: .privacy, dataset: run.datasetId, subject: "普通行", cause: "不含凭据的行被脱敏", detail: line.text)) }
                 }
             }
             if !datasets.contains(run.datasetId) { datasets.append(run.datasetId) }
         }
-        ctx.add(falseRedaction.measurement(ctx.writer(MetricCatalog.falseRedaction, datasets: datasets, conditions: "RuleTextRedactor v\(redactor.version)")))
+        let falseWriter = ctx.writer(MetricCatalog.falseRedaction, datasets: datasets, conditions: "RuleTextRedactor v\(redactor.version)")
+        if let failure = await redactor.close() {
+            ctx.error("误脱敏没有测完：\(failure)")
+            ctx.add(falseWriter.missing("Node 没有给出脱敏的结果"))
+        } else {
+            ctx.add(falseRedaction.measurement(falseWriter))
+        }
 
         // 4. 越权访问：按等级，按类别
         await access(ctx, id: "access-matrix", file: AccessMatrixDataset.file, variant: nil,

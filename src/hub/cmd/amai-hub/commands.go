@@ -19,6 +19,7 @@ import (
 
 	"github.com/Penrose0v0/Amai/src/hub/internal/app"
 	"github.com/Penrose0v0/Amai/src/hub/internal/backup"
+	"github.com/Penrose0v0/Amai/src/hub/internal/files"
 	"github.com/Penrose0v0/Amai/src/hub/internal/mcpserver"
 	"github.com/Penrose0v0/Amai/src/hub/internal/secrets"
 )
@@ -272,7 +273,7 @@ func writePrivateFile(path, content string) error {
 	if err := os.WriteFile(tmp, []byte(content), 0o600); err != nil {
 		return err
 	}
-	return os.Rename(tmp, path)
+	return files.Replace(tmp, path)
 }
 
 // MARK: settings（契约里还没有的 Hub 设置）

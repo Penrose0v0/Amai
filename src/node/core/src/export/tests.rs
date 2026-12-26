@@ -16,7 +16,7 @@ use super::*;
 
 /// 记着台账的假 Hub。
 #[derive(Default)]
-struct FakeHub(Mutex<State>);
+pub(crate) struct FakeHub(Mutex<State>);
 
 #[derive(Default)]
 struct State {
@@ -30,7 +30,7 @@ struct State {
 }
 
 impl FakeHub {
-    fn with(files: &[(&str, &str)]) -> Arc<Self> {
+    pub(crate) fn with(files: &[(&str, &str)]) -> Arc<Self> {
         let hub = Arc::new(Self::default());
         files.iter().for_each(|(path, contents)| hub.set(path, contents));
         hub
@@ -38,10 +38,6 @@ impl FakeHub {
 
     fn set(&self, path: &str, contents: &str) {
         self.0.lock().unwrap().files.insert(path.into(), contents.into());
-    }
-
-    fn recorded(&self) -> usize {
-        self.0.lock().unwrap().ledger.len()
     }
 }
 
@@ -230,7 +226,8 @@ async fn files_written_before_a_failure_are_still_recorded() {
     fs::create_dir_all(&locked).unwrap();
     fs::set_permissions(&locked, PermissionsExt::from_mode(0o500)).unwrap();
     assert!(matches!(export(&hub, &folder, &[]).await, Err(ExportError::Io(_))));
-    assert_eq!((listing(&folder), hub.recorded()), (vec!["a.md".to_owned()], 1));
+    assert_eq!(listing(&folder), ["a.md"]);
+    assert_eq!(hub.0.lock().unwrap().ledger.len(), 1);
 
     // 内容随后变了：写下的那个仍然认得出是自己写的。
     fs::set_permissions(&locked, PermissionsExt::from_mode(0o700)).unwrap();

@@ -6,8 +6,7 @@
  */
 import { PrivacyLevel } from '@/gen/amai/v1/common_pb'
 import type { PersonMergeStatus } from '@/gen/amai/v1/people_pb'
-import type { MemoryStatus, PersonStatus } from '@/gen/amai/v1/records_pb';
-import { EvidenceRole, EvidenceState, MatchMode } from '@/gen/amai/v1/records_pb'
+import { EvidenceRole, EvidenceState, MatchMode, type MemoryStatus, type PersonStatus } from '@/gen/amai/v1/records_pb'
 import type { ChangeKind } from '@/gen/amai/v1/status_pb'
 import type { Box } from './screen'
 import type { SeedApp } from './seed/apps'

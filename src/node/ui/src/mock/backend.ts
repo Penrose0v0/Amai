@@ -27,8 +27,10 @@ import { StatusService } from '@/gen/amai/v1/status_pb'
 import type { Backend } from '@/lib/backend'
 import { HUB_UNREACHABLE } from '@/lib/errors'
 import { matchLocale } from '@/lib/i18n'
+import { setPlatform } from '@/lib/platform'
 import { renderScreen } from './screen'
 import type { Scale } from './seed'
+import { assistantServices } from './services/assistant'
 import { activityService, evidenceService, memoryService, noteService, observationService } from './services/content'
 import { hubServices, pause } from './services/hub'
 import { nodeServices } from './services/node'
@@ -40,6 +42,8 @@ const SCALES: readonly Scale[] = ['normal', 'empty', 'large']
 export function createMockBackend(params: URLSearchParams): Backend & { world: MockWorld } {
   const theme = params.get('theme')
   if (theme) document.documentElement.dataset.theme = theme
+  const platform = params.get('platform')
+  if (platform === 'macos' || platform === 'windows') setPlatform(platform)
   const world = new MockWorld({
     locale: matchLocale(params.get('lang') ?? navigator.language),
     scale: SCALES.find((scale) => scale === params.get('scale')) ?? 'normal',
@@ -52,6 +56,7 @@ export function createMockBackend(params: URLSearchParams): Backend & { world: M
 
   const hub = hubServices(world)
   const node = nodeServices(world)
+  const assistant = assistantServices(world)
   const transport = createRouterTransport(
     ({ service }) => {
       service(ObservationService, observationService(world))
@@ -65,24 +70,27 @@ export function createMockBackend(params: URLSearchParams): Backend & { world: M
       service(ModelAccountService, hub.modelAccountService)
       service(PairingService, hub.pairingService)
       service(StatusService, hub.statusService)
-      service(AssistantService, node.assistantService)
+      service(AssistantService, assistant.assistantService)
       service(NodeService, node.nodeService)
       service(DeviceService, node.deviceService)
       service(ExportService, node.exportService)
-      service(NodeAssistantService, node.nodeAssistantService)
+      service(NodeAssistantService, assistant.nodeAssistantService)
     },
     { transport: { interceptors: [network(world)] } },
   )
   return { world, transport, ...images(world) }
 }
 
-/** 等待与断线。变更订阅由 Node 在本机实现，断开 Hub 时它仍然连着。 */
+/** 等待、断线与指定的失败。变更订阅由 Node 在本机实现，断开 Hub 时它仍然连着。 */
 function network(world: MockWorld): Interceptor {
   return (next) => async (request) => {
     if (world.options.delay > 0) await pause(world.options.delay, request.signal)
     const local = request.service.typeName.startsWith('amai.node.') || request.method.name === 'WatchChanges'
     if (!local && !world.reachable) throw new ConnectError(HUB_UNREACHABLE, Code.Unavailable)
-    return next(request)
+    const failure = world.failure(request.method)
+    if (failure) throw failure
+    const response = await next(request)
+    return response.stream ? response : { ...response, message: world.adjusted(request.method, response.message) }
   }
 }
 
