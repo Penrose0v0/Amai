@@ -81,6 +81,10 @@ impl WindowListSource for DesktopWindows {
                 }
                 continue;
             };
+            // 没有面积的什么也没有画：系统与一些程序留着几个这样的窗口。
+            if frame.width < 1.0 || frame.height < 1.0 {
+                continue;
+            }
             let traits = WindowTraits::of(hwnd);
             let owner = self.apps.owner_of(hwnd);
             let (app_id, app_name) = match &owner.app {
@@ -95,7 +99,11 @@ impl WindowListSource for DesktopWindows {
                 app_name,
                 title: title(hwnd),
                 frame,
-                layer: if is_shell { SHELL_LAYER } else { traits.layer() },
+                layer: match traits.layer() {
+                    0 | 3 if is_shell => SHELL_LAYER,
+                    // 开始菜单打开时任务栏也在系统界面之列，它仍是任务栏。
+                    layer => layer,
+                },
                 alpha: opacity(hwnd, traits.ex_style, &frame),
             });
         }
