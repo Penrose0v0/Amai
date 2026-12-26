@@ -77,7 +77,7 @@ interface MainWindow {
   beginErase: (range: EraseRequest) => void
 }
 
-interface PageFrame {
+export interface PageFrame {
   page: MainPage
   /** 顶栏里提交的关键词；空字符串是浏览。 */
   keywords: string

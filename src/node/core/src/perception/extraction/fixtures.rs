@@ -71,6 +71,8 @@ pub(crate) struct RecordingSink {
     batches: Mutex<Vec<CaptureBatch>>,
     pub(crate) rejects: AtomicBool,
     pub(crate) panics: AtomicBool,
+    /// 测试拿着它的时候，交来的批次停在半途。
+    pub(crate) turn: tokio::sync::Mutex<()>,
     received: Notify,
 }
 
@@ -98,6 +100,7 @@ impl RecordingSink {
 impl BatchSink for RecordingSink {
     fn receive(&self, batch: CaptureBatch) -> BoxFuture<'_, Result<(), BatchRejected>> {
         Box::pin(async move {
+            let _turn = self.turn.lock().await;
             assert!(!self.panics.load(Ordering::SeqCst), "a fault in the sink");
             if self.rejects.load(Ordering::SeqCst) {
                 return Err(BatchRejected("full".into()));

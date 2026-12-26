@@ -212,6 +212,23 @@ impl TextView {
         Ok(visible.filter(|text| !text.trim().is_empty()))
     }
 
+    /// 选中的文字，换行统一成 `\n`，每一段最多取 `max` 个 UTF-16 码元。没有选中什么、只有光标、不支持选择的没有。
+    pub fn selected(&self, max: i32) -> Fetched<Option<String>> {
+        /// 按列选择时，有的编辑器一行给一段。
+        const MOST_RANGES: i32 = 200;
+        // SAFETY: 各对象都在当前线程上。
+        let Some(ranges) = optional(unsafe { self.0.GetSelection() })? else { return Ok(None) };
+        // SAFETY: 同上。
+        let count = optional(unsafe { ranges.Length() })?.unwrap_or(0).min(MOST_RANGES);
+        let mut parts = Vec::new();
+        for index in 0..count {
+            // SAFETY: 同上；下标在长度以内。
+            let part = unsafe { ranges.GetElement(index).and_then(|range| range.GetText(max)) };
+            parts.extend(optional(part)?.filter(|units| !units.is_empty()).map(|units| text(&units)));
+        }
+        Ok((!parts.is_empty()).then(|| parts.join("\n")))
+    }
+
     /// 整篇文字是不是只读。说不出来，或者各处不一样的没有。
     pub fn is_read_only(&self) -> Fetched<Option<bool>> {
         // SAFETY: 各对象都在当前线程上。

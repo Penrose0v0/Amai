@@ -326,6 +326,23 @@ async fn a_control_operation_discards_everything_before_it() {
     assert_eq!(texts(&after), [&TextExtraction::Fresh(text(3))]);
 }
 
+/// 没有什么要等的批次，组装到一半时暂停也一样。
+#[tokio::test]
+async fn a_control_operation_discards_a_batch_that_waits_for_nothing() {
+    let generation = Arc::new(Generation::default());
+    let pausing = generation.clone();
+    let gate: RecognitionGate = Arc::new(move || {
+        pausing.advance();
+        false
+    });
+    let sink = Arc::new(RecordingSink::default());
+    let queue = ExtractionQueue::spawn(Arc::new(FakeRecognizer::new()), sink.clone(), gate, &generation);
+    queue.submit(PendingBatch { batch: batch(1), windows: vec![pending(7, A)], generation: 0 });
+    queue.flush().await;
+    assert!(sink.take().is_empty());
+    assert_eq!(queue.stats().discarded_batches, 1);
+}
+
 #[tokio::test]
 async fn the_queue_is_bounded() {
     let rig = Rig::new(FakeRecognizer::held());

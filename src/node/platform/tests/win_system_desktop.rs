@@ -11,12 +11,12 @@ use std::time::{Duration, Instant};
 
 use amai_node_core::capture::{AxSnapshot, AxUnavailable, EditableRole};
 use amai_node_core::platform::{
-    AccessibilityReader, AxReadLimits, EventCounterSource, FrontmostApp, FrontmostAppSource, IdleTimeSource,
-    PowerSource, SecureInput, SecureInputDetector, Subscription, SystemEventSource,
+    AccessibilityReader, AxReadLimits, EventCounterSource, FocusReading, FrontmostApp, FrontmostAppSource,
+    IdleTimeSource, PowerSource, SecureInput, SecureInputDetector, SelectionSource, Subscription, SystemEventSource,
 };
 use amai_node_platform::windows::{
     SystemAccessibilityReader, SystemEventCounterSource, SystemFrontmostAppSource, SystemIdleTimeSource,
-    SystemNotificationSource, SystemPowerSource, SystemSecureInputDetector,
+    SystemNotificationSource, SystemPowerSource, SystemSecureInputDetector, SystemSelectionSource,
 };
 use win_system_fixture::{Fixture, SECRET, Turn, bring_to_front, click, hold, point_in, press, pump, serve, wheel};
 use windows::Win32::UI::Input::KeyboardAndMouse::{
@@ -156,6 +156,79 @@ fn secure_input_is_cheap_while_nothing_happens_and_unknown_when_the_app_hangs() 
     assert_eq!(SystemSecureInputDetector::default().secure_input(), SecureInput::Unknown);
     assert!(started.elapsed() < Duration::from_millis(600), "took {:?}", started.elapsed());
     std::thread::sleep(Duration::from_millis(2600));
+}
+
+// MARK: 选区
+
+/// 不允许复制：这里的控件都读得出来，也不该动用户的剪贴板。
+fn read_selection(source: &SystemSelectionSource, fixture: &Fixture) -> FocusReading {
+    source.read(&FrontmostApp { name: None, app_id: None, pid: fixture.pid() }, false)
+}
+
+#[test]
+#[ignore = "needs a signed-in desktop"]
+fn the_selection_is_read_where_the_focus_is() {
+    let _turn = Turn::take();
+    let mut fixture = Fixture::open("Amai Test Selection");
+    assert!(bring_to_front(fixture.window()));
+    let source = SystemSelectionSource::default();
+    let expected = [
+        ("select area 0 24", Some("area line 0\narea line 1")),
+        ("select area 5 5", None),
+        ("select rich 5 23", Some("line 0\nrich line 1")),
+        ("select name 0 9", Some("Synthetic")),
+        // 选区还留在输入框里，焦点已经不在了。
+        ("focus button", None),
+        ("select secret 0 5", None),
+        ("select rich secret 0 5", None),
+    ];
+    for (command, expected) in expected {
+        fixture.command(command);
+        let reading = read_selection(&source, &fixture);
+        assert_eq!(reading.selected_text.as_deref(), expected, "{command}");
+        assert_eq!(reading.window_title.as_deref(), Some("Amai Test Selection"));
+        assert!(!reading.selection_is_copied);
+    }
+}
+
+/// 助手的面板打开之后，前台就是 Amai 自己了，而面板会定期重读。
+#[test]
+#[ignore = "needs a signed-in desktop"]
+fn a_selection_stays_readable_after_the_app_left_the_front() {
+    let _turn = Turn::take();
+    let mut fixture = Fixture::open("Amai Test Selection");
+    let other = Fixture::open("Amai Test In Front");
+    let source = SystemSelectionSource::default();
+    assert!(bring_to_front(fixture.window()));
+    fixture.command("select area 0 11");
+    assert_eq!(read_selection(&source, &fixture).selected_text.as_deref(), Some("area line 0"));
+
+    assert!(bring_to_front(other.window()));
+    assert_eq!(read_selection(&source, &fixture).selected_text.as_deref(), Some("area line 0"));
+    // 没有在它还在前台时问过，就不知道焦点在哪里。
+    let unknown = read_selection(&SystemSelectionSource::default(), &fixture);
+    assert_eq!((unknown.window_title.as_deref(), unknown.selected_text), (Some("Amai Test Selection"), None));
+}
+
+#[test]
+#[ignore = "needs a signed-in desktop"]
+fn a_hung_app_still_has_a_title() {
+    let _turn = Turn::take();
+    let mut fixture = Fixture::open("Amai Test Hung Selection");
+    assert!(bring_to_front(fixture.window()));
+    let source = SystemSelectionSource::default();
+    fixture.command("select area 0 11");
+    fixture.command("hang 3000");
+    std::thread::sleep(Duration::from_millis(100));
+
+    let started = Instant::now();
+    let reading = read_selection(&source, &fixture);
+    // 核心最多等 1.2 秒，超过就连标题也没有。
+    assert!(started.elapsed() < Duration::from_millis(1100), "took {:?}", started.elapsed());
+    assert_eq!((reading.window_title.as_deref(), reading.selected_text), (Some("Amai Test Hung Selection"), None));
+
+    std::thread::sleep(Duration::from_millis(3200));
+    assert_eq!(read_selection(&source, &fixture).selected_text.as_deref(), Some("area line 0"));
 }
 
 // MARK: 输入

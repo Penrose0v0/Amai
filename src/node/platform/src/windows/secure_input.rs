@@ -26,12 +26,11 @@ use windows::Win32::UI::Accessibility::{
     UIA_BoundingRectanglePropertyId, UIA_ClassNamePropertyId, UIA_ControlTypePropertyId, UIA_DocumentControlTypeId,
     UIA_IsPasswordPropertyId, UIA_PaneControlTypeId,
 };
-use windows::Win32::UI::WindowsAndMessaging::{
-    GUITHREADINFO, GetForegroundWindow, GetGUIThreadInfo, GetWindowThreadProcessId, IsHungAppWindow,
-};
+use windows::Win32::UI::WindowsAndMessaging::IsHungAppWindow;
 
 use super::controls::{is_password_edit, is_standard};
 use super::engine::{OPENED, chromium_process};
+use super::focus::Focus;
 use super::input::{elapsed_seconds, last_input_tick, tick_now};
 use super::process::is_more_privileged;
 use super::uia::{Client, ClientThread, Element, View, cached_text};
@@ -51,16 +50,6 @@ struct Answer {
     input: u32,
     is_password: bool,
 }
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-struct Focus {
-    front: HWND,
-    /// 有焦点的窗口：标准控件各有自己的，其他界面框架往往整个窗口只有一个。
-    control: Option<HWND>,
-}
-
-// SAFETY: 窗口句柄只是编号，可以在任意线程上使用。
-unsafe impl Send for Focus {}
 
 impl Default for SystemSecureInputDetector {
     fn default() -> Self {
@@ -118,22 +107,6 @@ impl SystemSecureInputDetector {
 
     fn last(&self) -> std::sync::MutexGuard<'_, Option<Answer>> {
         self.last.lock().unwrap_or_else(PoisonError::into_inner)
-    }
-}
-
-impl Focus {
-    /// 正在切换窗口时没有。
-    fn now() -> Option<Self> {
-        // SAFETY: 没有前提。
-        let front = unsafe { GetForegroundWindow() };
-        if front.is_invalid() {
-            return None;
-        }
-        let mut info = GUITHREADINFO { cbSize: size_of::<GUITHREADINFO>() as u32, ..GUITHREADINFO::default() };
-        // SAFETY: 结构的大小已经填好。只读取系统记录的状态，不向窗口发消息。
-        let read = unsafe { GetGUIThreadInfo(GetWindowThreadProcessId(front, None), &mut info) };
-        let control = read.is_ok().then_some(info.hwndFocus).filter(|control| !control.is_invalid());
-        Some(Self { front, control })
     }
 }
 

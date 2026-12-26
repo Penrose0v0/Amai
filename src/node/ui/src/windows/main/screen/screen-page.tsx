@@ -24,10 +24,9 @@ import { occurrenceSpan } from './record-text'
 import { useRecords, type Records } from './use-records'
 
 export default function ScreenPage() {
-  const { keywords } = usePage()
   const { beginErase } = useMainWindow()
   const client = useQueryClient()
-  const records = useRecords(keywords)
+  const records = useRecords(usePage())
   useDestination('screen', records.arrive)
 
   const { selection } = records

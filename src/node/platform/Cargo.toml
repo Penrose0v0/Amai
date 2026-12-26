@@ -41,6 +41,7 @@ regex.workspace = true
 [target.'cfg(windows)'.dependencies]
 fast_image_resize.workspace = true
 jpeg-encoder.workspace = true
+regex.workspace = true
 zune-jpeg.workspace = true
 windows = { version = "0.101", features = [
   "Foundation", "Foundation_Collections", "Foundation_Metadata", "Globalization",
