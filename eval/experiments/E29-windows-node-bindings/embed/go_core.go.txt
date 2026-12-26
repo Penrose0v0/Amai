@@ -1,0 +1,19 @@
+package main
+
+/*
+#include <stdint.h>
+*/
+import "C"
+import (
+	"unsafe"
+
+	"github.com/Penrose0v0/Amai/src/hub/internal/textrules"
+)
+
+//export amai_redact_count
+func amai_redact_count(p *C.uint8_t, n C.size_t) C.uint32_t {
+	_, count := textrules.Redact(unsafe.String((*byte)(unsafe.Pointer(p)), int(n)))
+	return C.uint32_t(count)
+}
+
+func main() {}

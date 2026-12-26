@@ -1,0 +1,22 @@
+[package]
+name = "rules-rs"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["rlib", "staticlib"]
+
+[dependencies]
+regex = "1"
+unicode-properties = "0.1"
+
+[[bin]]
+name = "conformance"
+path = "src/bin/conformance.rs"
+
+[dependencies.serde_json]
+version = "1"
+
+[profile.release]
+lto = "thin"
