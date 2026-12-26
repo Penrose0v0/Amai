@@ -1,24 +1,32 @@
 //! 发件箱的测试。内容都是合成的。
 
 mod hub;
+mod pipeline;
+mod set_aside;
 mod store;
 mod uploader;
 
+use std::ops::RangeInclusive;
 use std::sync::Arc;
+
+use amai_contract::hub::Tombstone;
 
 use bytes::Bytes;
 use jiff::Timestamp;
 use sha2::{Digest, Sha256};
+use tokio::time::Instant;
 use uuid::Uuid;
 
+use super::TimeRange;
 use crate::capture::{CaptureTrigger, DeferredRecognition, SurfaceScope, TriggerKind};
-use crate::clock::ManualClock;
+use crate::clock::{Clock, ManualClock};
 use crate::geometry::{Rect, UnitRect};
 use crate::sealed::{
     EncodedImage, ImageDescription, ImageFormat, ImageRedactionState, LocalOnly, RecognitionCompletion,
     SealedAccessibility, SealedAccessibilityState, SealedBatch, SealedImage, SealedSurface, SealedText,
     SealedTextBlock, SealedTextState,
 };
+use crate::wire;
 
 /// 合成的一天从这里开始。
 const BASE: i64 = 1_792_378_800;
@@ -30,6 +38,29 @@ fn at(seconds: i64) -> Timestamp {
 /// 现在是合成的那一天之后一小时。
 fn clock() -> Arc<ManualClock> {
     Arc::new(ManualClock::new(at(3600)))
+}
+
+/// 跟着 tokio 的时间走：测试里暂停时，记录的重试时刻与上传器的等待用的是同一个时间。
+struct TokioClock(Instant);
+
+impl TokioClock {
+    fn new() -> Self {
+        Self(Instant::now())
+    }
+}
+
+impl Clock for TokioClock {
+    fn now(&self) -> Timestamp {
+        at(3600) + self.0.elapsed()
+    }
+
+    fn monotonic_nanos(&self) -> u64 {
+        u64::try_from(self.0.elapsed().as_nanos()).unwrap()
+    }
+}
+
+fn range(start: i64, end: i64) -> TimeRange {
+    TimeRange::new(at(start), at(end))
 }
 
 fn uid(n: u32) -> Uuid {
@@ -144,4 +175,20 @@ fn completion(id: Uuid, line: &str) -> RecognitionCompletion {
         l4_rules_version: Some("rules-2".into()),
         redaction_version: Some(2),
     }
+}
+
+/// 这些批次在契约里的标识。
+fn ids(range: RangeInclusive<u32>) -> Vec<String> {
+    range.map(|n| wire::id_text(uid(n))).collect()
+}
+
+/// [`image`] 的标识。
+fn sha256(seed: u8) -> String {
+    let SealedImage::Encoded(image) = image(seed) else { unreachable!() };
+    image.sha256().to_owned()
+}
+
+fn tombstone(seq: i64, range: TimeRange) -> Tombstone {
+    let time = |time| Some(wire::timestamp(time)).into();
+    Tombstone { seq, start_time: time(range.start()), end_time: time(range.end()), ..Default::default() }
 }

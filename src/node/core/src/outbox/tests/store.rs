@@ -7,9 +7,9 @@ use std::time::Duration;
 use amai_contract::hub::{GapNotice, stream_record::Body};
 use rusqlite::Connection;
 
+use super::super::OutboxError;
 use super::super::records::{Record, RecordKind};
 use super::super::store::{Limits, Outbox, Settlement, Verdict};
-use super::super::{OutboxError, TimeRange};
 use super::*;
 use crate::clock::Clock;
 use crate::wire;
@@ -43,12 +43,13 @@ fn gap(record: &Record) -> &GapNotice {
     }
 }
 
-fn stored_images(directory: &Path) -> usize {
-    std::fs::read_dir(directory.join("blobs")).unwrap().count()
+/// 它占住的最后一个序号。
+fn last_seq(record: &Record) -> i64 {
+    if record.kind == RecordKind::Gap { gap(record).seq_to } else { record.seq }
 }
 
-fn range(start: i64, end: i64) -> TimeRange {
-    TimeRange::new(at(start), at(end))
+fn stored_images(directory: &Path) -> usize {
+    std::fs::read_dir(directory.join("blobs")).unwrap().count()
 }
 
 #[test]
@@ -95,7 +96,7 @@ fn a_restarted_stream_keeps_its_records_and_accounts_for_every_earlier_number() 
     let outbox = open(directory.path());
     assert_eq!(outbox.stream_id(), new);
     let records = due(&outbox);
-    let ranges: Vec<_> = records.iter().map(|record| (record.seq, record.last_seq, record.kind)).collect();
+    let ranges: Vec<_> = records.iter().map(|record| (record.seq, last_seq(record), record.kind)).collect();
     let (batch_, gap_) = (RecordKind::Batch, RecordKind::Gap);
     assert_eq!(ranges, [(1, 1, batch_), (2, 3, gap_), (4, 5, gap_), (6, 6, gap_), (7, 7, batch_), (8, 8, gap_)]);
     assert_eq!(
@@ -119,7 +120,7 @@ fn a_verdict_for_an_older_version_of_a_record_does_nothing() {
     settle(&outbox, &sent, Verdict::Rejected("invalid".into()));
     let now = due(&outbox).remove(0);
     assert_eq!((now.seq, now.kind), (1, RecordKind::Gap));
-    assert_eq!(outbox.counts().unwrap().dead_letters, 0);
+    assert_eq!(outbox.status().unwrap().dead_letters, 0);
 }
 
 #[test]
@@ -132,7 +133,7 @@ fn over_the_record_limit_the_oldest_become_a_gap_in_their_place() {
     }
     let records = due(&outbox);
     let first = gap(&records[0]);
-    assert_eq!((records[0].seq, records[0].last_seq), (1, 2));
+    assert_eq!((records[0].seq, last_seq(&records[0])), (1, 2));
     assert_eq!((first.seq_from, first.seq_to, first.dropped_batches), (1, 2, 2));
     assert_eq!(first.reason, "capacity");
     assert_eq!(first.start_time.as_option().and_then(wire::from_timestamp), Some(at(1)));
@@ -149,10 +150,10 @@ fn over_the_record_limit_the_oldest_become_a_gap_in_their_place() {
     let kept = records.len() - 1;
     assert_eq!(gap(gaps[0]).dropped_batches as usize, 30 - kept);
     assert_eq!(gap(gaps[0]).start_time.as_option().and_then(wire::from_timestamp), Some(at(1)));
-    assert_eq!(gaps[0].last_seq + 1, records[1].seq);
-    let counts = outbox.counts().unwrap();
-    assert_eq!(counts.overflowed as usize, 30 - kept);
-    assert_eq!(counts.pending() as usize, kept);
+    assert_eq!(last_seq(gaps[0]) + 1, records[1].seq);
+    let status = outbox.status().unwrap();
+    assert_eq!(status.overflowed as usize, 30 - kept);
+    assert_eq!(status.pending() as usize, kept);
 }
 
 #[test]
@@ -160,16 +161,16 @@ fn over_the_byte_limit_images_go_first_with_their_own_gap() {
     let directory = tempfile::tempdir().unwrap();
     let probe = open(&directory.path().join("probe"));
     probe.append(&batch_with_image(99, 0, 99)).unwrap();
-    let one = probe.counts().unwrap().bytes;
+    let one = probe.status().unwrap().bytes;
     let limits = Limits { max_bytes: one * 7 / 2, max_age: None, ..Limits::default() };
     let path = directory.path().join("outbox");
     let outbox = open_with(&path, limits, &clock());
     for n in 1..=6 {
         outbox.append(&batch_with_image(n, i64::from(n), u8::try_from(n).unwrap())).unwrap();
     }
-    let counts = outbox.counts().unwrap();
-    assert_eq!((counts.batches, counts.overflowed), (6, 0));
-    assert!(counts.bytes <= limits.max_bytes);
+    let status = outbox.status().unwrap();
+    assert_eq!((status.batches, status.overflowed), (6, 0));
+    assert!(status.bytes <= limits.max_bytes);
     let records = due(&outbox);
     let mut lost = 0;
     for record in records.iter().filter(|record| record.kind == RecordKind::Gap) {
@@ -179,12 +180,12 @@ fn over_the_byte_limit_images_go_first_with_their_own_gap() {
         lost += notice.dropped_images;
     }
     assert!(lost > 0);
-    assert_eq!(counts.images + u64::try_from(lost).unwrap(), 6);
+    assert_eq!(status.images + u64::try_from(lost).unwrap(), 6);
     // 去掉图像的批次里不再引用图像，文字还在，文件也删了。
     let Body::Batch(stripped) = &records[0].body else { panic!("the oldest batch is gone") };
     assert!(records[0].images.is_empty() && stripped.surfaces[0].image.is_unset());
     assert_eq!(stripped.surfaces[0].text.blocks.len(), 2);
-    assert_eq!(stored_images(&path) as u64, counts.images);
+    assert_eq!(stored_images(&path) as u64, status.images);
 }
 
 #[test]
@@ -200,7 +201,7 @@ fn records_past_the_retention_period_become_a_gap_even_without_new_ones() {
     assert_eq!(gap(&records[0]).reason, "retention");
     assert_eq!((gap(&records[0]).dropped_batches, gap(&records[0]).dropped_images), (1, 1));
     assert_eq!(records[1].seq, 2);
-    assert_eq!(outbox.counts().unwrap().overflowed, 1);
+    assert_eq!(outbox.status().unwrap().overflowed, 1);
     assert_eq!(stored_images(directory.path()), 0);
 }
 
@@ -214,7 +215,7 @@ fn erasing_a_range_leaves_gaps_and_keeps_later_records_in_it_out() {
     // 两端都包含；端点颠倒也一样。
     let id = outbox.erase(range(240, 120)).unwrap();
     let records = due(&outbox);
-    let kinds: Vec<_> = records.iter().map(|record| (record.seq, record.last_seq, record.kind)).collect();
+    let kinds: Vec<_> = records.iter().map(|record| (record.seq, last_seq(record), record.kind)).collect();
     let expected =
         [(1, 1, RecordKind::Batch), (2, 4, RecordKind::Gap), (5, 5, RecordKind::Batch), (6, 6, RecordKind::Batch)];
     assert_eq!(kinds, expected);
@@ -224,7 +225,7 @@ fn erasing_a_range_leaves_gaps_and_keeps_later_records_in_it_out() {
     assert!(!outbox.append(&batch(8, 240)).unwrap());
     assert!(outbox.append(&batch(9, 241)).unwrap());
     // 用户自己删除的不算"放弃"。
-    assert_eq!(outbox.counts().unwrap().overflowed, 0);
+    assert_eq!(outbox.status().unwrap().overflowed, 0);
 
     // 重新打开之后仍然记得：删除还没有在 Hub 上执行，时间段也还挡着。
     drop(outbox);
@@ -294,7 +295,7 @@ fn a_write_interrupted_before_its_commit_leaves_no_record_and_no_file() {
     assert!(outbox.append(&batch_with_image(3, 3, 1)).is_err());
     outbox.lock().before_commit = None;
     assert_eq!(stored_images(directory.path()), 1);
-    assert_eq!(outbox.counts().unwrap().images, 1);
+    assert_eq!(outbox.status().unwrap().images, 1);
     assert!(outbox.image(&due(&outbox)[0].images[0].sha256).is_some());
     // 没有提交的那几条从来没有发出去过，序号接着用。
     outbox.append(&batch(4, 4)).unwrap();
@@ -324,8 +325,8 @@ fn a_crash_in_the_middle_of_a_write_keeps_what_was_committed() {
 
     let restarted = open(&crashed);
     assert_eq!(restarted.stream_id(), outbox.stream_id());
-    let counts = restarted.counts().unwrap();
-    assert_eq!((counts.batches, counts.images), (5, 5));
+    let status = restarted.status().unwrap();
+    assert_eq!((status.batches, status.images), (5, 5));
     assert_eq!(stored_images(&crashed), 5);
     restarted.append(&batch_with_image(7, 7, 7)).unwrap();
     assert_eq!(seqs(&restarted), [1, 2, 3, 4, 5, 6]);
@@ -393,11 +394,10 @@ fn an_image_that_does_not_match_its_hash_is_declared_lost_and_the_text_is_kept()
     let id = surface_id(2, 1);
     outbox.append(&batch_of(2, 10, vec![deferred_surface(id, None)])).unwrap();
     let result = RecognitionCompletion { image: damaged.surfaces.remove(0).image, ..completion(id, "hello") };
-    assert_eq!(outbox.complete(std::slice::from_ref(&result)).unwrap(), [id]);
-    assert!(!outbox.attach_image(&result, at(10)).unwrap());
+    assert_eq!(outbox.complete(&[result]).unwrap(), [id]);
     let records = due(&outbox);
     let kinds: Vec<_> = records[2..].iter().map(|record| record.kind).collect();
-    assert_eq!(kinds, [RecordKind::Batch, RecordKind::Recognition, RecordKind::Gap, RecordKind::Gap]);
+    assert_eq!(kinds, [RecordKind::Batch, RecordKind::Recognition, RecordKind::Gap]);
     let Body::Recognition(sent) = &records[3].body else { panic!("no completion") };
     assert!(sent.image.is_unset() && sent.text.blocks.len() == 1);
 }
@@ -420,7 +420,7 @@ fn a_damaged_record_becomes_a_gap_instead_of_blocking_the_rest() {
     outbox.lock().connection.execute("UPDATE record SET digest = x'00' WHERE seq = 1", []).unwrap();
     assert_eq!(seqs(&outbox), [2, 3]);
     let records = due(&outbox);
-    assert_eq!((records[0].seq, records[0].last_seq, gap(&records[0]).seq_to), (1, 1, 1));
+    assert_eq!((records[0].seq, last_seq(&records[0])), (1, 1));
     assert_eq!(gap(&records[0]).reason, "failure");
 }
 
@@ -494,15 +494,15 @@ fn rejected_records_leave_only_metadata_and_only_the_latest_are_kept() {
         })
         .collect();
     outbox.settle(&rejections).unwrap();
-    let counts = outbox.counts().unwrap();
-    assert_eq!((counts.pending(), counts.dead_letters, counts.bytes), (0, 1000, 0));
+    let status = outbox.status().unwrap();
+    assert_eq!((status.pending(), status.dead_letters, status.bytes), (0, 1000, 0));
     // 用户删除那段时间时，连元数据一起去掉。
     outbox.erase(range(60, 60)).unwrap();
-    assert_eq!(outbox.counts().unwrap().dead_letters, 0);
+    assert_eq!(outbox.status().unwrap().dead_letters, 0);
 }
 
 #[test]
-fn counts_agree_with_the_tables_after_every_kind_of_change() {
+fn the_status_agrees_with_the_tables_after_every_kind_of_change() {
     let directory = tempfile::tempdir().unwrap();
     let limits = Limits { max_records: 20, max_bytes: 60_000, max_age: None };
     let outbox = open_with(directory.path(), limits, &clock());
@@ -516,8 +516,8 @@ fn counts_agree_with_the_tables_after_every_kind_of_change() {
             sum("SELECT COALESCE(SUM(bytes), 0) FROM record") + sum("SELECT COALESCE(SUM(bytes), 0) FROM blob"),
         );
         drop(store);
-        let counts = outbox.counts().unwrap();
-        assert_eq!((counts.batches, counts.gaps, counts.images, counts.bytes), expected);
+        let status = outbox.status().unwrap();
+        assert_eq!((status.batches, status.gaps, status.images, status.bytes), expected);
     };
     for n in 1..=40 {
         outbox.append(&batch_with_image(n, i64::from(n), u8::try_from(n % 9).unwrap())).unwrap();
@@ -575,7 +575,7 @@ fn surfaces_with_the_same_picture_wait_for_one_recognition() {
         records[3..].iter().map(|record| record.wall_time).collect::<Vec<_>>().last(),
         Some(&records[0].wall_time)
     );
-    assert_eq!(outbox.counts().unwrap().recognitions, 3);
+    assert_eq!(outbox.status().unwrap().recognitions, 3);
 }
 
 #[test]
@@ -614,21 +614,19 @@ fn a_failed_recognition_waits_and_remembers_its_attempts() {
 }
 
 #[test]
-fn the_picture_of_a_completed_surface_is_a_second_record_with_the_same_text() {
+fn a_completion_brings_its_picture_along() {
     let directory = tempfile::tempdir().unwrap();
     let outbox = open(directory.path());
     let id = surface_id(1, 1);
     outbox.append(&batch_of(1, 10, vec![deferred_surface(id, None)])).unwrap();
-    let mut result = completion(id, "hello");
-    outbox.complete(&[result.clone()]).unwrap();
-    result.image = Some(image(3));
-    assert!(outbox.attach_image(&result, at(10)).unwrap());
+    let result = RecognitionCompletion { image: Some(image(3)), ..completion(id, "hello") };
+    outbox.complete(&[result]).unwrap();
     let records = due(&outbox);
-    let Body::Recognition(with_image) = &records[2].body else { panic!("no second completion") };
-    assert_eq!(with_image.text.blocks[0].text, "hello");
-    assert_eq!(records[2].images.len(), 1);
+    let Body::Recognition(completed) = &records[1].body else { panic!("no completion") };
+    assert_eq!(completed.text.blocks[0].text, "hello");
+    assert_eq!(completed.image.sha256, records[1].images[0].sha256);
+    assert_eq!(stored_images(directory.path()), 1);
     outbox.erase(range(10, 10)).unwrap();
-    assert!(!outbox.attach_image(&result, at(10)).unwrap());
     assert_eq!(stored_images(directory.path()), 0);
 }
 
