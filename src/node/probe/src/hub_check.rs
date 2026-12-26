@@ -8,7 +8,7 @@ mod node;
 mod report;
 
 use amai_node_core::hub::endpoint::HostPort;
-use amai_node_core::hub::testing::{Invitation, IsolatedHub};
+use amai_node_core::hub::testing::{Invitation, IsolatedHub, local_endpoint};
 
 use crate::ProbeError;
 use crate::options::Options;
@@ -50,11 +50,8 @@ pub async fn run(options: &Options) -> Result<(), Failure> {
 async fn check(target: Target, report: &mut Report) -> Result<(), Failure> {
     match target {
         Target::Launch(binary) => {
-            #[cfg(unix)]
-            {
-                let hub = IsolatedHub::launch(&binary).await?;
-                local::check(report, hub.socket(), &hub.data_directory()).await?;
-            }
+            let hub = IsolatedHub::launch(&binary).await?;
+            local::check(report, local_endpoint(&hub.endpoint()), &hub.data_directory()).await?;
             // 另一个空的 Hub：上面那个已经有一台设备了。
             let mut hub = IsolatedHub::launch(&binary).await?;
             let invitation = hub.invite(&["sensor", "owner"]).await?;
@@ -67,7 +64,10 @@ async fn check(target: Target, report: &mut Report) -> Result<(), Failure> {
             network::check(report, invitation, None).await
         }
         #[cfg(unix)]
-        Target::Local { socket, data_directory } => local::check(report, socket.into(), data_directory.as_ref()).await,
+        Target::Local { socket, data_directory } => {
+            let endpoint = amai_node_core::hub::HubEndpoint::UnixSocket(socket.into());
+            local::check(report, endpoint, data_directory.as_ref()).await
+        }
     }
 }
 
@@ -77,9 +77,8 @@ fn refuse_in_use(other_devices: usize) -> Result<(), Failure> {
 }
 
 /// 同一台机器上的 Hub。
-#[cfg(unix)]
 mod local {
-    use std::path::{Path, PathBuf};
+    use std::path::Path;
     use std::sync::Arc;
 
     use amai_node_core::hub::auth::{Enrollment, LocalTokenAuthenticator};
@@ -88,8 +87,7 @@ mod local {
     use super::node::{Node, devices};
     use super::report::{Failure, Report, ensure};
 
-    pub async fn check(report: &mut Report, socket: PathBuf, data_directory: &Path) -> Result<(), Failure> {
-        let endpoint = HubEndpoint::UnixSocket(socket);
+    pub async fn check(report: &mut Report, endpoint: HubEndpoint, data_directory: &Path) -> Result<(), Failure> {
         // 登记之前先用 Hub 本机的管理身份看一眼：它本来就在，不会留下什么。
         let admin = HubClient::new(endpoint.clone(), Arc::new(LocalTokenAuthenticator::new(data_directory)));
         super::refuse_in_use(devices(&admin).await?.len())?;

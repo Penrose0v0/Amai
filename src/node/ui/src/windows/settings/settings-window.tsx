@@ -40,7 +40,8 @@ export function SettingsWindow() {
     localStorage.setItem(STORAGE_KEY, String(id))
   }
   useWatch(NodeService.method.watchNavigation, { window: Window.SETTINGS }, ({ destination }) => {
-    if (destination.case === 'settingsPage') show(destination.value)
+    // 菜单里的「设置…」不指明哪一页：停在上次的那一页。
+    if (destination.case === 'settingsPage' && destination.value !== SettingsPage.UNSPECIFIED) show(destination.value)
   })
   return (
     <Tabs.Root value={String(current)} onValueChange={(value) => show(Number(value))} className="flex h-full flex-col">

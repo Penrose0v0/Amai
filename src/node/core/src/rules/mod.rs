@@ -16,7 +16,7 @@ use std::collections::BTreeSet;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;
 
-pub use l4::{L4_RULES_VERSION, L4Rules, is_credential_text};
+pub use l4::{L4_RULES_VERSION, L4Rules, is_accepted_with, is_credential_text};
 pub use mask::lines_to_mask;
 pub use redact::{PLACEHOLDER, Redaction, redact};
 

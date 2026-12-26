@@ -22,6 +22,7 @@ import (
 	"connectrpc.com/connect"
 
 	amaiv1 "github.com/Penrose0v0/Amai/src/hub/gen/amai/v1"
+	"github.com/Penrose0v0/Amai/src/hub/gen/amai/v1/amaiv1connect"
 	"github.com/Penrose0v0/Amai/src/hub/internal/app/apptest"
 	"github.com/Penrose0v0/Amai/src/hub/internal/auth"
 	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
@@ -889,6 +890,30 @@ func TestEndToEnd_GracefulShutdownFinishesInFlightRequests(t *testing.T) {
 	detail, _ := restarted.Store.Observation(ctxBg, domain.Owner(), it.SurfaceID(1, 0))
 	if detail == nil || detail.Blocks[0].Text != "在途" {
 		t.Fatalf("the in-flight batch is missing after the restart: %+v", detail)
+	}
+}
+
+// 订阅变更的流会一直开着（每台连着的设备都有）：关闭时马上结束它，不等到时限。
+func TestEndToEnd_ShutdownEndsOpenStreams(t *testing.T) {
+	th := startHub(t, nil)
+	_, token := th.pairDevice(auth.RoleSensor, auth.RoleOwner)
+	watch := amaiv1connect.NewStatusServiceClient(th.remote.HTTP, th.remote.BaseURL, connect.WithInterceptors(headerInterceptor{token}))
+	stream, err := watch.WatchChanges(ctxBg, connect.NewRequest(&amaiv1.WatchChangesRequest{}))
+	if err != nil || !stream.Receive() {
+		t.Fatalf("watch: %v %v", err, stream.Err())
+	}
+	ctx, cancel := context.WithTimeout(ctxBg, 10*time.Second)
+	defer cancel()
+	started := time.Now()
+	err = th.hub.Shutdown(ctx)
+	th.hub = nil
+	if elapsed := time.Since(started); err != nil || elapsed > 5*time.Second {
+		t.Fatalf("shutdown with an open stream: %v after %v", err, elapsed)
+	}
+	for stream.Receive() {
+	}
+	if code(stream.Err()) != connect.CodeUnavailable {
+		t.Fatalf("the stream ended with %v", stream.Err())
 	}
 }
 

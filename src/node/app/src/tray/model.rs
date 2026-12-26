@@ -239,6 +239,8 @@ fn hub_connection_message(hub: &pb::HubConnection, strings: &Strings) -> String 
         Phase::NeedsPairing => fill(&strings.remote_needs_pairing, &[&hub.name]),
         Phase::IdentityChanged => strings.remote_identity_changed.clone(),
         Phase::Incompatible => fill(&strings.hub_incompatible, &[&hub.hub_version]),
+        // 连着还要说明的只有一种情况：那边太旧（needs_update）。
+        Phase::Connected => fill(&strings.remote_needs_update, &[&hub.name]),
         _ => fill(&strings.remote_unreachable, &[&hub.name]),
     }
 }
@@ -446,9 +448,13 @@ mod tests {
                 let text = message(IssueKind::HubProcess, hub(HubPhase::Failed, failure, false), language);
                 assert!(!text.contains('{') && !text.is_empty(), "{text}");
             }
-            for phase in
-                [HubPhase::Unreachable, HubPhase::NeedsPairing, HubPhase::IdentityChanged, HubPhase::Incompatible]
-            {
+            for phase in [
+                HubPhase::Unreachable,
+                HubPhase::NeedsPairing,
+                HubPhase::IdentityChanged,
+                HubPhase::Incompatible,
+                HubPhase::Connected,
+            ] {
                 let text = message(IssueKind::HubConnection, hub(phase, HubFailure::Unspecified, true), language);
                 assert!(!text.contains('{'), "{text}");
             }
@@ -462,6 +468,8 @@ mod tests {
         assert!(message(IssueKind::HubProcess, upgrading, Language::En).contains("(40%)"));
         let unreachable = hub(HubPhase::Unreachable, HubFailure::Unspecified, true);
         assert!(message(IssueKind::HubConnection, unreachable, Language::En).contains("“Studio”"));
+        let outdated = hub(HubPhase::Connected, HubFailure::Unspecified, true);
+        assert!(message(IssueKind::HubConnection, outdated, Language::En).contains("“Studio” is too old"));
     }
 
     #[test]

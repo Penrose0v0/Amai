@@ -1,11 +1,11 @@
 /** 启动真的 Node（`amai-node-probe serve`），它自己启动并监管一个真的 Hub。每个测试一份，结束时都停下。 */
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process'
 import { once } from 'node:events'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
-import { expect, test as base, type Page } from '@playwright/test'
+import { expect, test as base, type Locator, type Page } from '@playwright/test'
 
 /** 与 package.json 里的 `e2e:node` 相同。 */
 const PAGES = resolve(import.meta.dirname, '../node_modules/.cache/ui-dev')
@@ -23,6 +23,8 @@ export interface NodeOptions {
   name?: string
   /** 第一次打开之前就在偏好文件里的内容。 */
   preferences?: Record<string, unknown>
+  /** 另外给 Hub 的参数，以空格分开。 */
+  hubArguments?: string
 }
 
 export class RunningNode {
@@ -32,6 +34,8 @@ export class RunningNode {
   private readonly directory = mkdtempSync(join(tmpdir(), 'amai-ui-node-'))
   /** 选择文件夹时系统总是给出它。 */
   readonly documents = join(this.directory, 'home', 'Documents')
+  /** Hub 的主数据库、日志与凭据都在这里。 */
+  readonly store = join(this.directory, 'Amai', 'store')
 
   constructor(
     private readonly page: Page,
@@ -41,8 +45,8 @@ export class RunningNode {
   }
 
   async start(): Promise<void> {
-    const { record, name } = this.options
-    const switches = [...(record ? ['--record'] : []), ...(name ? ['--name', name] : [])]
+    const { record, name, hubArguments } = this.options
+    const switches = [...(record ? ['--record'] : []), ...(name ? ['--name', name] : []), ...(hubArguments ? ['--hub-arguments', hubArguments] : [])]
     this.process = spawn(program('AMAI_NODE_PROBE'), ['serve', '--dir', this.directory, '--hub-bin', program('AMAI_HUB_BIN'), '--assets', PAGES, ...switches], {
       env: { ...process.env, AMAI_HUB_TEST_ASSISTANT_MODEL: 'scripted' },
       stdio: ['ignore', 'pipe', 'inherit'],
@@ -99,6 +103,12 @@ export class RunningNode {
     process.kill(Number(execFileSync(command, options, { encoding: 'utf8' })), 'SIGKILL')
   }
 
+  /** 哪些文件里有这段文字：Node、Hub 与它们的日志写下的一切都在一个目录里。 */
+  filesWith(text: string): string[] {
+    const files = readdirSync(this.directory, { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile())
+    return files.map((file) => join(file.parentPath, file.name)).filter((path) => readFileSync(path).includes(text))
+  }
+
   async dispose(): Promise<void> {
     await this.quit()
     rmSync(this.directory, { recursive: true, force: true })
@@ -140,7 +150,14 @@ export const test = base.extend<Fixtures>({
 
 export { expect }
 
-export const button = (scope: Page | ReturnType<Page['locator']>, name: string) => scope.getByRole('button', { name, exact: true })
+export const button = (scope: Page | Locator, name: string) => scope.getByRole('button', { name, exact: true })
 export const inspector = (page: Page) => page.getByRole('complementary', { name: '详情' })
 export const showPage = (page: Page, name: '活动' | '记忆' | '屏幕记录') => page.getByRole('radio', { name, exact: true }).click()
 export const showTab = (page: Page, name: string) => page.getByRole('tab', { name, exact: true }).click()
+
+/** 从下拉选择里选一项。 */
+export async function choose(scope: Page | Locator, name: string, option: string): Promise<void> {
+  const field = scope.getByRole('combobox', { name, exact: true })
+  await field.click()
+  await field.page().getByRole('option', { name: option, exact: true }).click()
+}

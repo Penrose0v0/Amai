@@ -56,6 +56,7 @@
     "hub_incompatible": "The Hub version ({0}) is not compatible with this app.",
     "hub_legacy_data": "This Mac has Amai v0.2 memory that hasn't been migrated. This version no longer includes the migration tool: install Amai v0.3 first, open it to finish the migration, then upgrade to this version. None of your data has been changed.",
     "remote_unreachable": "Cannot reach Amai Hub on “{0}”. Screen records are kept on this Mac and uploaded once it is reachable.",
+    "remote_needs_update": "Amai on “{0}” is too old to take records from this Mac. They are kept on this Mac and uploaded once it is updated.",
     "remote_needs_pairing": "Amai Hub on “{0}” no longer accepts this Mac. You need to pair again.",
     "remote_identity_changed": "The Amai Hub at this address is not the one you paired with. If Amai was reinstalled on that Mac, pair again.",
     "ago_now": "just now",
@@ -90,6 +91,7 @@
   },
   "windows": {
     "remote_unreachable": "Cannot reach Amai Hub on “{0}”. Screen records are kept on this PC and uploaded once it is reachable.",
+    "remote_needs_update": "Amai on “{0}” is too old to take records from this PC. They are kept on this PC and uploaded once it is updated.",
     "remote_needs_pairing": "Amai Hub on “{0}” no longer accepts this PC. You need to pair again.",
     "remote_identity_changed": "The Amai Hub at this address is not the one you paired with. If Amai was reinstalled on that device, pair again.",
     "update_confirm_detail": "Amai will quit, install the new version, and reopen automatically, usually within a minute. The screen isn't recorded in the meantime; your memory and settings stay as they are."

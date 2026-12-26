@@ -387,6 +387,39 @@ async fn a_revoked_device_rarely_asks_and_only_a_retry_wakes_it() {
     running.await.unwrap();
 }
 
+/// 发了也会一条条退回来：等它更新，其间照常办删除。
+#[tokio::test(start_paused = true)]
+async fn records_wait_for_a_hub_that_is_too_old_but_deletions_do_not() {
+    let fixture = fixture();
+    fixture.hub.state().is_outdated = true;
+    fixture.append((1..=3).map(|n| batch(n, i64::from(n))));
+    let running = tokio::spawn({
+        let uploader = fixture.uploader.clone();
+        async move { uploader.run().await }
+    });
+    tokio::time::sleep(10 * MINUTE).await;
+    fixture.append([batch(4, 4)]);
+    fixture.uploader.notify();
+    tokio::time::sleep(MINUTE).await;
+    let calls = fixture.hub.take_calls();
+    // 只有每分钟一次、不带记录的询问。
+    assert!(calls.iter().all(|call| *call == Call::Submit(vec![])), "{calls:?}");
+    assert!((10..=13).contains(&calls.len()), "{}", calls.len());
+
+    let failed = fixture.uploader.erase(range(2, 3), async { Err::<(), _>("offline") }).await;
+    assert!(failed.is_err());
+    tokio::time::sleep(MINUTE).await;
+    assert!(fixture.hub.take_calls().contains(&Call::Erase(range(2, 3))));
+
+    // 更新之后重新连上。
+    fixture.hub.state().is_outdated = false;
+    fixture.uploader.retry_now();
+    tokio::time::sleep(MINUTE / 60).await;
+    assert_eq!((fixture.pending(), fixture.hub.accepted_ids()), (0, [ids(1..=1), ids(4..=4)].concat()));
+    fixture.stop.cancel();
+    running.await.unwrap();
+}
+
 #[tokio::test(start_paused = true)]
 async fn a_stream_of_an_earlier_identity_continues_as_a_new_one() {
     let fixture = fixture();

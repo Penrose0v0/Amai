@@ -28,8 +28,10 @@
 //! ```text
 //! amai-node-probe serve --dir D --hub-bin <amai-hub 程序> [--hub-arguments "…"] [--record] [--name 设备名]
 //!                       [--language zh-Hans] [--assets <界面的 dist>] [--origin <来源>[,…]] [--port 0] [--jpeg]
-//!                       [--seconds N]
+//!                       [--real secure-input,system] [--seconds N]
 //! ```
+//!
+//! `--real` 点名的问真正的系统：密码框有没有焦点，锁没锁屏。画面仍是合成的。
 //!
 //! 开发工具，不随应用打包。
 
@@ -76,14 +78,9 @@ fn main() -> ExitCode {
     if command.as_deref() == Some("bench-node") {
         return bench::run(arguments);
     }
-    main_with_runtime(command, arguments)
-}
-
-#[tokio::main]
-async fn main_with_runtime(command: Option<String>, arguments: impl Iterator<Item = String>) -> ExitCode {
     // 日志只写标准错误，缺省只有错误；要看过程时设置 RUST_LOG。
     tracing_subscriber::fmt().with_env_filter(EnvFilter::from_default_env()).with_writer(std::io::stderr).init();
-    match run(command, arguments).await {
+    match block_on(run(command, arguments.collect())) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
             eprintln!("amai-node-probe: {error}");
@@ -92,7 +89,18 @@ async fn main_with_runtime(command: Option<String>, arguments: impl Iterator<Ite
     }
 }
 
-async fn run(command: Option<String>, arguments: impl Iterator<Item = String>) -> Result<()> {
+fn block_on(command: impl Future<Output = Result<()>> + Send) -> Result<()> {
+    let runtime = tokio::runtime::Runtime::new()?;
+    // 锁屏与睡眠的通知只经主线程的 run loop 送达。
+    #[cfg(target_os = "macos")]
+    {
+        amai_node_platform::macos::main_loop::block_on(&runtime, command)
+    }
+    #[cfg(not(target_os = "macos"))]
+    runtime.block_on(command)
+}
+
+async fn run(command: Option<String>, arguments: Vec<String>) -> Result<()> {
     let options = Options::parse(arguments, &["no-wait", "json", "jpeg", "record"])?;
     match command.as_deref() {
         Some("pair") => pair(&options).await,

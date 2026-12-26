@@ -56,6 +56,7 @@
     "hub_incompatible": "Hub 的版本（{0}）与这个 App 不兼容。",
     "hub_legacy_data": "这台 Mac 上有 Amai v0.2 的记忆还没有迁移。这个版本不再包含迁移工具：请先安装 Amai v0.3，打开它完成迁移，然后再升级到这个版本。你的数据没有任何改动。",
     "remote_unreachable": "连不上「{0}」上的 Amai Hub。屏幕记录先保存在这台 Mac 上，连上之后自动补传。",
+    "remote_needs_update": "「{0}」上的 Amai 版本太旧，还收不下这台 Mac 的记录。记录先保存在这台 Mac 上，那边更新之后自动补传。",
     "remote_needs_pairing": "「{0}」上的 Amai Hub 不再接受这台 Mac，需要重新配对。",
     "remote_identity_changed": "这个地址上的不是配对时的 Amai Hub。如果那台 Mac 重装过 Amai，请重新配对。",
     "ago_now": "刚刚",
@@ -90,6 +91,7 @@
   },
   "windows": {
     "remote_unreachable": "连不上「{0}」上的 Amai Hub。屏幕记录先保存在这台电脑上，连上之后自动补传。",
+    "remote_needs_update": "「{0}」上的 Amai 版本太旧，还收不下这台电脑的记录。记录先保存在这台电脑上，那边更新之后自动补传。",
     "remote_needs_pairing": "「{0}」上的 Amai Hub 不再接受这台电脑，需要重新配对。",
     "remote_identity_changed": "这个地址上的不是配对时的 Amai Hub。如果那台设备重装过 Amai，请重新配对。",
     "update_confirm_detail": "Amai 会先退出，安装新版本后自动重新打开，通常一分钟内完成。这段时间不会记录屏幕，记忆与设置保持不变。"

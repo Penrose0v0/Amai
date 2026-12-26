@@ -27,7 +27,7 @@ export function RemoteHubSection({ hub, outdated }: RemoteHubSectionProps) {
   const retry = useMutation(rpcMutation(NodeService.method.retryHubConnection))
   const [dialog, setDialog] = useState<'pair' | 'disconnect'>()
   const close = () => setDialog(undefined)
-  const isFine = hub.phase === HubPhase.CONNECTED || hub.phase === HubPhase.CONNECTING
+  const isFine = hub.phase === HubPhase.CONNECTING || (hub.phase === HubPhase.CONNECTED && !hub.needsUpdate)
   return (
     <>
       <FormSection title={t('「{0}」上的 Amai', hub.name)} footer={t('这台 Mac 的屏幕记录存到那台 Mac，记忆也在那里。连不上的时候照常记录，之后自动补传。')}>

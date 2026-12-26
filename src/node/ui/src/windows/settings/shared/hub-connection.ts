@@ -2,10 +2,10 @@ import { HubPhase, type HubConnection } from '@/gen/amai/node/v1/node_pb'
 import { t } from '@/lib/i18n'
 
 /** 与 Hub 的连接此刻怎么样，几个字。原因与怎么办由问题列表说明。 */
-export function hubPhaseName({ phase }: HubConnection): string {
+export function hubPhaseName({ phase, needsUpdate }: HubConnection): string {
   switch (phase) {
     case HubPhase.CONNECTED:
-      return t('已连接')
+      return needsUpdate ? t('已连接（需要更新）') : t('已连接')
     case HubPhase.ADOPTING:
       return t('正在接管现有的数据…')
     case HubPhase.UPGRADING_DATABASE:

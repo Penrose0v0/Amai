@@ -27,6 +27,7 @@ buffa-types = { version = "0.9", default-features = false, features = ["std"] }
 buffa-descriptor = { version = "0.9", default-features = false, features = ["std"] }
 
 bytes = "1"
+flate2 = "1"
 futures = { version = "0.3", default-features = false, features = ["std", "async-await"] }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "net", "fs", "process", "io-util", "signal"] }
 tokio-util = { version = "0.7", features = ["rt"] }

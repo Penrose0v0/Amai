@@ -64,8 +64,11 @@ impl From<HubProcessPhase> for Reading {
 
 impl From<HubConnectionPhase> for Reading {
     fn from(phase: HubConnectionPhase) -> Self {
-        let hub_version = phase.handshake().map(|handshake| handshake.hub_version.clone()).unwrap_or_default();
-        let state = pb::HubConnection { phase: phase.contract().into(), hub_version, ..Default::default() };
+        let mut state = pb::HubConnection { phase: phase.contract().into(), ..Default::default() };
+        if let Some(handshake) = phase.handshake() {
+            state.hub_version.clone_from(&handshake.hub_version);
+            state.needs_update = handshake.needs_update;
+        }
         let process = matches!(phase, HubConnectionPhase::Connected(_)).then_some(0);
         Self { state, process }
     }
@@ -166,7 +169,12 @@ mod tests {
     use crate::hub::supervisor::HubProcessFailure;
 
     fn handshake() -> HubHandshake {
-        HubHandshake { hub_version: "0.6.0".into(), protocol_version: 1, min_client_protocol_version: 1 }
+        HubHandshake {
+            hub_version: "0.6.0".into(),
+            protocol_version: 1,
+            min_client_protocol_version: 1,
+            needs_update: false,
+        }
     }
 
     fn running(process: u32) -> HubProcessPhase {
@@ -257,5 +265,10 @@ mod tests {
         assert_eq!(harness.see(HubConnectionPhase::Connected(handshake())).await, [HubChange::Ready]);
         assert_eq!(place(harness.connection.state().borrow().clone()), expected(pb::HubPhase::Connected));
         assert_eq!(harness.see(HubConnectionPhase::NeedsPairing).await, [HubChange::Gone]);
+
+        assert!(!harness.connection.state().borrow().needs_update);
+        let older = HubHandshake { needs_update: true, ..handshake() };
+        assert_eq!(harness.see(HubConnectionPhase::Connected(older)).await, [HubChange::Ready]);
+        assert!(harness.connection.state().borrow().needs_update);
     }
 }

@@ -111,6 +111,9 @@ type Server struct {
 	serveErrs chan error
 	started   bool
 	stopping  bool
+	// streams 结束时，开着的流随之结束：订阅变更的流会一直开着，关闭时等不到它自己结束。
+	streams    context.Context
+	endStreams context.CancelFunc
 	// tcpServer 服务 tcpLn；tcpRequested 是要求监听的地址（端口可以是 0），与实际的地址不一定相同。
 	tcpServer    *http.Server
 	tcpRequested string
@@ -146,6 +149,7 @@ func New(cfg Config) (*Server, error) {
 		cfg.AnonymousConcurrency = DefaultAnonymousConcurrency
 	}
 	s := &Server{cfg: cfg, log: cfg.Logger, now: cfg.Now, limits: newLimiter(cfg.PerDeviceConcurrency, cfg.AnonymousConcurrency)}
+	s.streams, s.endStreams = context.WithCancel(context.Background())
 	handler, err := s.routes()
 	if err != nil {
 		return nil, err
@@ -368,8 +372,10 @@ func (s *Server) Wait() error {
 	return first
 }
 
-// Shutdown 优雅关闭：停止接收新连接，等在途的请求结束；ctx 到期时强行关闭剩下的连接。最后删掉 socket 文件（有的话）。
+// Shutdown 优雅关闭：停止接收新连接，结束开着的流，等在途的请求做完；ctx 到期时强行关闭剩下的连接。最后删掉 socket 文件
+// （有的话）。
 func (s *Server) Shutdown(ctx context.Context) error {
+	s.endStreams()
 	s.mu.Lock()
 	s.stopping = true
 	servers := append([]*http.Server(nil), s.servers...)

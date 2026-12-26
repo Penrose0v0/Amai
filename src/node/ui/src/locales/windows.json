@@ -359,6 +359,11 @@
   "en": "Screen records from this PC are stored on that computer, and so is the memory. When it cannot be reached, recording continues and records are uploaded later.",
   "ja": "この PC の画面の記録はその PC に保存され、記憶もそこにあります。接続できないときも記録は続き、あとで自動的にアップロードされます。"
  },
+ "「{0}」上的 Amai 版本太旧，还收不下这台 Mac 的记录。记录先保存在这台 Mac 上，那边更新之后自动补传。": {
+  "zh-Hans": "「{0}」上的 Amai 版本太旧，还收不下这台电脑的记录。记录先保存在这台电脑上，那边更新之后自动补传。",
+  "en": "Amai on “{0}” is too old to take records from this PC. They are kept on this PC and uploaded once it is updated.",
+  "ja": "「{0}」の Amai はバージョンが古く、この PC の記録を受け取れません。記録はこの PC に保存し、アップデートされたら自動的にアップロードします。"
+ },
  "连不上「{0}」上的 Amai Hub。屏幕记录先保存在这台 Mac 上，连上之后自动补传。": {
   "zh-Hans": "连不上「{0}」上的 Amai Hub。屏幕记录先保存在这台电脑上，连上之后自动补传。",
   "en": "Cannot reach Amai Hub on “{0}”. Screen records are kept on this PC and uploaded once it is reachable.",

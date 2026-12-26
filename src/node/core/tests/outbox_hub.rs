@@ -1,5 +1,4 @@
 //! 发件箱与真实 Hub：结论都从 Hub 读，不听 Node 自己怎么说。没有设置 `AMAI_HUB_BIN` 时跳过。
-#![cfg(unix)]
 
 mod outbox_support;
 mod seal_fixtures;
@@ -315,6 +314,46 @@ async fn an_erase_made_on_the_hub_reaches_what_a_device_still_holds() {
     // 之后再采到这段时间的（时钟被调回去）也不写。
     node.capture([batch(1, 3, 0)]).await;
     assert_eq!(node.pipeline.statistics().erased, 1);
+}
+
+/// 在 Hub 那台机器上删除时另一台不在线：它还没送到的那部分，回来之后也不再出现。
+#[tokio::test]
+async fn an_erase_on_one_node_covers_what_another_recorded_while_it_was_away() {
+    let Some(hub) = launch().await else { return };
+    let (root, contents) = (tempfile::tempdir().unwrap(), Contents::of(&hub));
+    let (home, laptop) = (Device::local(&hub), Device::remote(&hub, "laptop").await);
+    let [at_home, away] = ["home", "laptop"].map(|name| root.path().join(name));
+    let node = Node::open(&at_home, &home, options(100)).await;
+    node.capture((1..=6).map(|n| batch(1, n, 0))).await;
+    node.upload().await;
+    let other = Node::open(&away, &laptop, options(100)).await;
+    other.capture((1..=2).map(|n| batch(2, n, 0))).await;
+    other.upload().await;
+    other.pipeline.stop().await;
+    let other = Node::open(&away, &laptop, options(1)).await;
+    other.capture((3..=6).map(|n| batch(2, n, 0))).await;
+
+    let erased = during(2, 4);
+    node.erase(erased).await.unwrap();
+    for device in 1..=2 {
+        let kept = contents.stored(surfaces(device, 1..=6)).await;
+        assert!(!kept.iter().any(|id| surfaces(device, 2..=4).contains(id)), "device {device}: {kept:?}");
+    }
+
+    other.upload().await;
+    for device in 1..=2 {
+        assert_eq!(contents.stored(surfaces(device, 1..=6)).await, [1, 5, 6].map(|n| surface_id(device, n)));
+    }
+    // 第一批的回答里带着墓碑，从那以后这段时间的内容不再离开这台设备。
+    assert_eq!(other.line.batches(), [3, 5, 6].map(|n| id_text(batch_id(2, n))));
+    assert_eq!(*other.purged.lock().unwrap(), [erased]);
+    let id = laptop.id().await;
+    soon("the acknowledgement", async {
+        while contents.device(&id).await.behind_tombstones {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    })
+    .await;
 }
 
 /// 两种删除的范围不同：没有权限时不自己换成另一种，那不再是用户要的删除。
