@@ -627,3 +627,5 @@ Claude Code 的变化、驱动不同与波动（[验收记录 §5.1](audits/2026
 | 2026-12-25 | 吊销设备的本机命令 `amai-hub devices list \| revoke`（同一分支）：凭证、登录与开着的流立即失效，其他设备不受影响；还没有界面 |
 | 2026-12-26 | 跨设备的双机验收通过（[E23](../eval/experiments/E23-remote-node/README.md)，同一分支；睡眠唤醒与换网络未测）；授权原则写入 ADR-0026；App 连接远程 Hub 的[方案](remote-app-plan.md) |
 | 2026-12-26 | App 可以连接另一台 Mac 上的 Hub（同一分支，未合并）：设备页、配对确认、远程 MCP、旧发件箱恢复（[ADR-0027](decisions/0027-pairing-confirmed-on-a-paired-device.md)，双机验收 [E24](../eval/experiments/E24-remote-app/README.md)）；多设备的记忆生成未改，先看实际效果 |
+| 2026-12-26 | 活动可以同时进行（同一分支，未合并，[ADR-0028](decisions/0028-parallel-activities.md)）：感知概览按设备分别生成，同设备与跨设备的活动都可以重叠，时长合计取并集；[E25](../eval/experiments/E25-multi-device-memory/README.md) 33 次，不相干的事不再写进同一条，记忆的事实没有减少。长期记忆的生成规则未改 |
+| 2026-12-26 | 设置里可以选择登录时自动打开 Amai（默认关闭，同一分支）；真实屏幕采集、局域网、睡眠唤醒与重启恢复的真机验收（E26）脚本已备好，**尚未执行** |
