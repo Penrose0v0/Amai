@@ -1,0 +1,90 @@
+syntax = "proto3";
+
+package amai.node.v1;
+
+import "amai/v1/assistant.proto";
+
+// 助手面板。会话、检索、模型调用与对话记录在 Hub（amai.v1.AssistantService，界面直接用它读写记录）；
+// 读屏幕、检查能不能发出、截图都在 Node：界面只说"要不要带上屏幕"，不能自己给出屏幕内容，也不能跳过检查。
+service AssistantService {
+  // 面板唤出、换了窗口、上一轮结束时调用：读屏幕交给 Hub 做准备。Hub 正在回答时返回空的摘要。
+  rpc PrepareTurn(PrepareTurnRequest) returns (PrepareTurnResponse);
+  // 发送一条消息，或重新生成最后一条回答。断开这个流就是取消：Hub 撤回这一轮。
+  rpc Ask(AskRequest) returns (stream AskResponse);
+  // 面板的状态：先发一次当前的，之后每次变化发一次完整的。
+  rpc WatchPanel(WatchPanelRequest) returns (stream WatchPanelResponse);
+  rpc SetPanelOptions(SetPanelOptionsRequest) returns (SetPanelOptionsResponse);
+  // 收起面板，焦点还给之前的应用。
+  rpc ClosePanel(ClosePanelRequest) returns (ClosePanelResponse);
+  // 在主窗口里打开回答引用的一条来源。
+  rpc OpenSource(OpenSourceRequest) returns (OpenSourceResponse);
+  // 打开设置的「助手」页。
+  rpc OpenAssistantSettings(OpenAssistantSettingsRequest) returns (OpenAssistantSettingsResponse);
+}
+
+message PrepareTurnRequest {
+  string session_id = 1;
+}
+message PrepareTurnResponse {
+  amai.v1.TurnContextSummary summary = 1;
+}
+
+message AskRequest {
+  string session_id = 1;
+  string question = 2;
+  bool regenerate = 3;
+  // 是否带上实时的屏幕文字与最近状态。翻译、润色这类只处理选中文字的操作不带。
+  bool include_live_context = 4;
+  // 是否检索记忆。
+  bool include_memory = 5;
+  // 带一张当前窗口的截图（发出之前在这台设备上检查并涂黑）。
+  bool attach_screen = 6;
+}
+message AskResponse {
+  // 与 Hub 给出的事件相同。
+  amai.v1.AskResponse event = 1;
+}
+
+// 面板打开时正在看的窗口。只有界面要显示的几项，不含选中的文字本身。
+message PanelFocus {
+  string app_id = 1;
+  string app_name = 2;
+  // 经过检查的窗口标题。
+  string window_title = 3;
+  bool has_selection = 4;
+  // 没有辅助功能权限，读不到选中的文字。
+  bool accessibility_missing = 5;
+}
+
+message PanelState {
+  bool visible = 1;
+  // 每次唤出加一：界面据此决定要不要开始新的对话、把焦点放进输入框。
+  int64 shown_count = 2;
+  // 关上很久之后再次唤出：换成新的对话。
+  bool start_new_session = 3;
+  PanelFocus focus = 4;
+  // 失去焦点时不自动收起。
+  bool pinned = 5;
+  // 每条消息都带上当前窗口的截图。
+  bool attach_screen = 6;
+}
+
+message WatchPanelRequest {}
+message WatchPanelResponse {
+  PanelState state = 1;
+}
+message SetPanelOptionsRequest {
+  optional bool pinned = 1;
+  optional bool attach_screen = 2;
+}
+message SetPanelOptionsResponse {
+  PanelState state = 1;
+}
+message ClosePanelRequest {}
+message ClosePanelResponse {}
+message OpenSourceRequest {
+  amai.v1.AssistantMemorySource source = 1;
+}
+message OpenSourceResponse {}
+message OpenAssistantSettingsRequest {}
+message OpenAssistantSettingsResponse {}

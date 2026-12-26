@@ -1,0 +1,448 @@
+//! 平台适配接口：核心需要系统做的全部事情。每个平台在 `amai-node-platform` 里实现并注入，测试用假实现。
+//!
+//! 约定：
+//!
+//! - 适配层**只取数据，不做决定**。排除、脱敏、是否保存、是否上传一律由核心判断；适配层不得自行放行或丢弃。
+//! - **读不到就报错**，不返回看上去正常的空结果：空的窗口清单会被当成"没有需要排除的窗口"。
+//! - 同步方法可以阻塞，由核心放到专用线程上调用；可能很慢的（控件树、文字识别）由核心加总时限，迟到的结果丢弃。
+//! - 回调可能来自任意线程，必须很快返回。
+//! - 错误与日志里不带窗口标题、文字或路径中的用户内容。
+
+use std::collections::BTreeSet;
+use std::path::Path;
+use std::sync::Arc;
+
+use bytes::Bytes;
+use futures::future::BoxFuture;
+
+use crate::capture::{AxCapture, OcrResult};
+use crate::geometry::{DisplayGeometry, Point, Rect};
+use crate::image::PixelImage;
+use crate::sealed::ImageFormat;
+
+/// 一个平台的全部适配器。
+#[derive(Clone)]
+pub struct Platform {
+    /// 契约里的平台名：`macos`、`windows`。
+    pub name: &'static str,
+    pub screen: Arc<dyn ScreenSource>,
+    pub windows: Arc<dyn WindowListSource>,
+    pub accessibility: Arc<dyn AccessibilityReader>,
+    pub recognizer: Arc<dyn TextRecognizer>,
+    pub images: Arc<dyn ImageEncoder>,
+    pub frames: Arc<dyn FrameCodec>,
+    pub counters: Arc<dyn EventCounterSource>,
+    pub idle: Arc<dyn IdleTimeSource>,
+    pub secure_input: Arc<dyn SecureInputDetector>,
+    pub frontmost: Arc<dyn FrontmostAppSource>,
+    pub system: Arc<dyn SystemEventSource>,
+    pub power: Arc<dyn PowerSource>,
+    pub permissions: Arc<dyn PermissionSource>,
+    pub selection: Arc<dyn SelectionSource>,
+    pub secrets: Arc<dyn SecretStore>,
+    pub apps: Arc<dyn AppCatalog>,
+}
+
+/// 订阅的凭据：释放时取消订阅。
+#[must_use = "dropping the subscription cancels it"]
+pub struct Subscription(Option<Box<dyn FnOnce() + Send + Sync>>);
+
+impl Subscription {
+    pub fn new(cancel: impl FnOnce() + Send + Sync + 'static) -> Self {
+        Self(Some(Box::new(cancel)))
+    }
+}
+
+impl Drop for Subscription {
+    fn drop(&mut self) {
+        if let Some(cancel) = self.0.take() {
+            cancel();
+        }
+    }
+}
+
+// MARK: 窗口清单
+
+/// 系统窗口列表里的一项，尚未过滤。
+#[derive(Clone, PartialEq)]
+pub struct RawWindow {
+    pub window_id: u32,
+    pub pid: u32,
+    /// 所属进程是否解析成了应用。解析不出来时无法确认它不是被排除的应用，窗口按排除处理。
+    pub is_owner_known: bool,
+    /// 平台内的应用标识。macOS 是 bundle id；Windows 是可执行文件名（`chrome.exe`），打包应用是 AUMID。
+    /// 比较时不区分大小写。
+    pub app_id: Option<String>,
+    pub app_name: Option<String>,
+    /// `None` 表示读不到，与空标题不同。
+    pub title: Option<String>,
+    pub frame: Rect,
+    /// 0 是普通窗口；浮动面板、任务栏、菜单在更高的层。
+    pub layer: i32,
+    /// 整体不透明度，0–1。
+    pub alpha: f64,
+}
+
+impl std::fmt::Debug for RawWindow {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "RawWindow({}, pid {}, layer {}, {:?})", self.window_id, self.pid, self.layer, self.frame)
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct WindowListSnapshot {
+    /// 屏幕上的窗口，**从前到后**。
+    pub windows: Vec<RawWindow>,
+    pub displays: Vec<DisplayGeometry>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
+pub enum WindowListError {
+    /// 系统没有给出窗口列表，或列表明显不完整。
+    #[error("window list unavailable")]
+    Unavailable,
+    #[error("no display")]
+    NoDisplay,
+}
+
+pub trait WindowListSource: Send + Sync {
+    /// 读不到、或有条目缺少判断排除所需的字段时必须报错。
+    fn snapshot(&self) -> Result<WindowListSnapshot, WindowListError>;
+}
+
+// MARK: 截图
+
+/// 一个允许采集的窗口在屏幕上露出来的部分。
+#[derive(Clone, Debug, PartialEq)]
+pub struct VisibleWindow {
+    pub window_id: u32,
+    pub frame: Rect,
+    pub visible_region: Vec<Rect>,
+}
+
+/// 截图之前的窗口清单里与排除有关的部分。
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct ExclusionPlan {
+    /// 屏幕上被排除窗口的可见区域。为空表示这一刻没有需要排除的窗口。
+    pub excluded_regions: Vec<Rect>,
+    /// 允许采集的窗口，从前到后。
+    pub allowed: Vec<VisibleWindow>,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct ScreenCaptureRequest {
+    /// 由系统在合成时从画面里去掉的应用（macOS 支持）。其他平台按 `exclusions` 处理。
+    pub excluded_app_ids: BTreeSet<String>,
+    /// 平台没有系统级排除时的依据：有被排除的窗口露在某块屏幕上时，那块屏幕应当只由允许的窗口逐个截取拼成，
+    /// 使被排除窗口的像素不进入本进程。无论平台怎样做，核心都会在截图前后各取一次清单、再涂黑一遍。
+    pub exclusions: ExclusionPlan,
+    /// 像素高度超过它时等比缩小（宽高取偶数）。
+    pub target_height: u32,
+    pub frontmost_pid: Option<u32>,
+}
+
+#[derive(Clone, Debug)]
+pub struct CapturedFrame {
+    pub display_id: u32,
+    pub image: PixelImage,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct ScreenCapture {
+    /// 按显示器编号排序。
+    pub frames: Vec<CapturedFrame>,
+    /// 前台应用主窗口所在的显示器，取不到时为鼠标所在的显示器。只说明用户在哪块屏幕上操作。
+    pub focus_display_id: Option<u32>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
+pub enum ScreenCaptureError {
+    #[error("screen recording permission denied")]
+    PermissionDenied,
+    #[error("no display")]
+    NoDisplay,
+    /// 简短的错误代码，不含内容。
+    #[error("capture failed: {0}")]
+    Failed(String),
+}
+
+pub trait ScreenSource: Send + Sync {
+    /// 截取当前连接的所有显示器。部分失败时返回其余的画面；全部失败才报错。
+    fn capture_displays(
+        &self,
+        request: ScreenCaptureRequest,
+    ) -> BoxFuture<'_, Result<ScreenCapture, ScreenCaptureError>>;
+
+    /// 单独截取一个窗口（不含遮住它的窗口）。屏幕上找不到它时返回 `None`。只按编号截图，截哪个由核心决定。
+    fn capture_window(
+        &self,
+        window_id: u32,
+        max_height: u32,
+    ) -> BoxFuture<'_, Result<Option<PixelImage>, ScreenCaptureError>>;
+}
+
+// MARK: 文字识别
+
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
+#[error("text recognition failed: {0}")]
+pub struct RecognizeError(pub String);
+
+pub trait TextRecognizer: Send + Sync {
+    /// 识别一张 JPEG 里的文字，行按从上到下、从左到右排列。
+    fn recognize(&self, jpeg: Bytes) -> BoxFuture<'_, Result<OcrResult, RecognizeError>>;
+}
+
+// MARK: 辅助功能
+
+/// 一次控件树读取的上限。
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct AxReadLimits {
+    pub max_nodes: u32,
+    pub max_depth: u32,
+    /// 单个节点保留的文字长度（字素簇）。
+    pub max_text_length: u32,
+    pub time_limit: std::time::Duration,
+}
+
+/// 要读的窗口：编号、进程与可见区域。
+#[derive(Clone, Debug, PartialEq)]
+pub struct AxTarget {
+    pub window_id: u32,
+    pub pid: u32,
+    pub title: Option<String>,
+    pub frame: Rect,
+    pub visible_region: Vec<Rect>,
+}
+
+/// 读一个窗口的控件树。阻塞调用。
+///
+/// 必须是**只读**的：不设置属性、不执行动作，也不得为了读到更多而打开目标应用的辅助功能模式。
+/// 密码框不读任何文字，只记录位置；位置不明时标记 `has_unlocated_secure_field`。
+pub trait AccessibilityReader: Send + Sync {
+    fn read(&self, target: &AxTarget, limits: &AxReadLimits) -> AxCapture;
+}
+
+// MARK: 图像编码
+
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
+#[error("image encoding failed: {0}")]
+pub struct EncodeError(pub String);
+
+/// 保存用的图像编码。每个平台选自己最合适的格式（macOS HEIC，其他平台 JPEG）。
+pub trait ImageEncoder: Send + Sync {
+    fn format(&self) -> ImageFormat;
+    /// `image` 已经永久脱敏。编码后的文件不得带任何元数据（时间、设备、色彩之外的标记）。
+    fn encode(&self, image: &PixelImage) -> Result<Bytes, EncodeError>;
+}
+
+// MARK: 原始缓冲的画面分段
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SegmentSettings {
+    /// 0–1。
+    pub quality: f64,
+    /// 关键帧间隔，也是分片间隔：崩溃时最多丢失这么多帧。
+    pub key_frame_interval: u32,
+    /// 编码器不支持质量模式时的码率。
+    pub fallback_bit_rate: u32,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
+#[error("frame segment: {0}")]
+pub struct FrameCodecError(pub String);
+
+/// 原始缓冲里画面分段的读写。设备私有的格式，不进契约；轮换、命名、清理由核心负责。
+pub trait FrameCodec: Send + Sync {
+    /// 分段文件的扩展名（不含点）。
+    fn extension(&self) -> &'static str;
+    fn create(
+        &self,
+        path: &Path,
+        width: u32,
+        height: u32,
+        settings: &SegmentSettings,
+    ) -> Result<Box<dyn SegmentWriter>, FrameCodecError>;
+    /// 取回第 `index` 帧。
+    fn read(&self, path: &Path, index: u32) -> Result<PixelImage, FrameCodecError>;
+    /// 异常退出留下的、没有正常收尾的分段还能不能读；能读时原地修好，返回帧数。
+    fn recover(&self, path: &Path) -> Result<u32, FrameCodecError>;
+}
+
+pub trait SegmentWriter: Send {
+    fn append(&mut self, image: &PixelImage) -> Result<(), FrameCodecError>;
+    fn finish(self: Box<Self>) -> Result<(), FrameCodecError>;
+}
+
+// MARK: 输入
+
+/// 输入事件的累计次数与鼠标位置。没有键值、修饰键或任何内容。
+///
+/// 计数从哪里开始没有意义，只比较相邻两次读数。
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct EventCounterSample {
+    pub key_down: u32,
+    pub left_mouse_down: u32,
+    pub right_mouse_down: u32,
+    pub other_mouse_down: u32,
+    pub scroll_wheel: u32,
+    pub mouse_location: Option<Point>,
+}
+
+/// 平台能拿到键值时（Raw Input），适配器必须在取到的同一处丢掉它，只加计数。
+pub trait EventCounterSource: Send + Sync {
+    fn sample(&self) -> EventCounterSample;
+    /// 计数更新的最长延迟（秒）。"静默了多久"的阈值必须大于它。
+    fn update_interval(&self) -> f64;
+}
+
+pub trait IdleTimeSource: Send + Sync {
+    fn seconds_since_last_input(&self) -> f64;
+    fn seconds_since_last_key_down(&self) -> Option<f64> {
+        None
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SecureInput {
+    Inactive,
+    /// 用户正在密码框里输入。
+    Active,
+    /// 判断不了（读不到焦点控件）。按 `Active` 处理：宁可不采集。
+    Unknown,
+}
+
+pub trait SecureInputDetector: Send + Sync {
+    fn secure_input(&self) -> SecureInput;
+}
+
+// MARK: 应用与系统状态
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FrontmostApp {
+    pub name: Option<String>,
+    pub app_id: Option<String>,
+    pub pid: u32,
+}
+
+pub trait FrontmostAppSource: Send + Sync {
+    fn frontmost_app(&self) -> Option<FrontmostApp>;
+    /// 前台应用（或前台窗口）换了。
+    fn on_activation(&self, handler: Arc<dyn Fn(FrontmostApp) + Send + Sync>) -> Subscription;
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SystemEvent {
+    WillSleep,
+    DidWake,
+    ScreenLocked,
+    ScreenUnlocked,
+    ScreensaverStarted,
+    ScreensaverStopped,
+    /// 网络换了或恢复了：连接马上重试，不等退避。
+    NetworkChanged,
+}
+
+pub trait SystemEventSource: Send + Sync {
+    /// 订阅时已经处在锁屏状态的，立即补发一次 `ScreenLocked`。
+    fn subscribe(&self, handler: Arc<dyn Fn(SystemEvent) + Send + Sync>) -> Subscription;
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum ThermalLevel {
+    Nominal,
+    Fair,
+    Serious,
+    Critical,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PowerSnapshot {
+    pub on_ac_power: bool,
+    /// 没有电池的机器为 `None`。
+    pub battery_percent: Option<u8>,
+    pub low_power_mode: bool,
+    /// 平台没有公开的热状态时恒为 `Nominal`。
+    pub thermal: ThermalLevel,
+}
+
+pub trait PowerSource: Send + Sync {
+    fn snapshot(&self) -> PowerSnapshot;
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Permission {
+    ScreenRecording,
+    Accessibility,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PermissionStatus {
+    Granted,
+    Denied,
+    /// 这个平台没有这项权限。
+    NotRequired,
+}
+
+impl PermissionStatus {
+    pub fn allows(self) -> bool {
+        self != Self::Denied
+    }
+}
+
+pub trait PermissionSource: Send + Sync {
+    /// 只查询，不弹窗。
+    fn status(&self, permission: Permission) -> PermissionStatus;
+    /// 由系统弹出授权提示。返回现在是否已经授权。
+    fn request(&self, permission: Permission) -> bool;
+    fn open_settings(&self, permission: Permission);
+}
+
+// MARK: 选区
+
+/// 用户发起助手时读到的焦点。
+#[derive(Clone, Default, PartialEq)]
+pub struct FocusReading {
+    pub window_title: Option<String>,
+    pub selected_text: Option<String>,
+    /// 经"复制"读到的：控件树看不到这个选区，之后的只读刷新也读不到。
+    pub selection_is_copied: bool,
+}
+
+impl std::fmt::Debug for FocusReading {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "FocusReading(title: {}, selection: {})", self.window_title.is_some(), self.selected_text.is_some())
+    }
+}
+
+/// 读前台应用的窗口标题与选中的文字。阻塞调用，只在用户主动发起时使用。
+pub trait SelectionSource: Send + Sync {
+    /// 密码框里的选区不返回。
+    ///
+    /// `may_copy`：控件树给不出选区时，允许用目标应用自己的"复制"读取并还原剪贴板；只在能确认有选区时才做。
+    fn read(&self, app: &FrontmostApp, may_copy: bool) -> FocusReading;
+}
+
+// MARK: 凭据与应用信息
+
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
+#[error("credential store: {0}")]
+pub struct SecretStoreError(pub String);
+
+/// 系统的凭据存储（钥匙串、Credential Manager）。只供这台设备上的当前用户读取，不同步到别的设备。
+pub trait SecretStore: Send + Sync {
+    fn get(&self, service: &str, account: &str) -> Result<Option<Vec<u8>>, SecretStoreError>;
+    fn set(&self, service: &str, account: &str, value: &[u8]) -> Result<(), SecretStoreError>;
+    fn delete(&self, service: &str, account: &str) -> Result<(), SecretStoreError>;
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AppInfo {
+    pub name: String,
+    /// PNG。
+    pub icon: Option<Bytes>,
+}
+
+pub trait AppCatalog: Send + Sync {
+    /// 这台设备上装着这个应用时，它的显示名与图标。`icon_size` 是边长（像素）。
+    fn info(&self, app_id: &str, icon_size: u32) -> Option<AppInfo>;
+}

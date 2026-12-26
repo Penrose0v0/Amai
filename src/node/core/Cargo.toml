@@ -1,0 +1,56 @@
+[package]
+name = "amai-node-core"
+description = "Amai Node 的共享核心：感知调度、排除、脱敏封装、发件箱、Hub 连接（平台无关）"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license-file.workspace = true
+
+[dependencies]
+amai-contract.workspace = true
+base64.workspace = true
+buffa.workspace = true
+buffa-types.workspace = true
+bytes.workspace = true
+connectrpc.workspace = true
+fast_image_resize.workspace = true
+futures.workspace = true
+hex.workspace = true
+hmac.workspace = true
+http.workspace = true
+http-body.workspace = true
+http-body-util.workspace = true
+hyper.workspace = true
+hyper-util.workspace = true
+jiff.workspace = true
+jpeg-encoder.workspace = true
+p256.workspace = true
+pbkdf2.workspace = true
+rand.workspace = true
+regex.workspace = true
+rusqlite.workspace = true
+rustls.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+subtle.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tokio-rustls.workspace = true
+tokio-stream.workspace = true
+tokio-util.workspace = true
+tower.workspace = true
+tracing.workspace = true
+unicode-normalization.workspace = true
+unicode-properties.workspace = true
+unicode-segmentation.workspace = true
+uuid.workspace = true
+zune-jpeg.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+tokio = { workspace = true, features = ["test-util"] }
+
+[lints.rust]
+unsafe_code = "deny"

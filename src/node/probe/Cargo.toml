@@ -1,0 +1,15 @@
+[package]
+name = "amai-node-probe"
+description = "没有界面的 Node：端到端验证、真机感知检查与界面开发用的本机服务"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license-file.workspace = true
+
+[dependencies]
+amai-node-core.workspace = true
+amai-node-platform.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true

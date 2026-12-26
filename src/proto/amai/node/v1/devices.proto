@@ -1,0 +1,167 @@
+syntax = "proto3";
+
+package amai.node.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// 这台设备用哪一个 Hub，以及它自己是 Hub 时接不接受其他设备（ADR-0026、ADR-0027）。
+// 设备的列表、移除与配对请求的确认在 Hub 上：界面直接用 amai.v1.PairingService。
+service DeviceService {
+  // 这台设备是 Hub 时，其他设备能不能连接。
+  rpc GetNetworkAccess(GetNetworkAccessRequest) returns (GetNetworkAccessResponse);
+  rpc SetNetworkAccess(SetNetworkAccessRequest) returns (SetNetworkAccessResponse);
+  // 关掉配对确认的窗口、没有回答：这个请求不再弹出，让它自己过期。
+  rpc DismissPairingRequest(DismissPairingRequestRequest) returns (DismissPairingRequestResponse);
+
+  // 连接到另一台设备上的 Hub。先发一次当前的步骤，之后每一步发一次。
+  rpc WatchJoin(WatchJoinRequest) returns (stream WatchJoinResponse);
+  rpc StartJoin(StartJoinRequest) returns (StartJoinResponse);
+  rpc SubmitJoinCode(SubmitJoinCodeRequest) returns (SubmitJoinCodeResponse);
+  rpc CancelJoin(CancelJoinRequest) returns (CancelJoinResponse);
+  // 在远程的 Hub 与这台设备自己的 Hub 之间切换，然后重新启动。两边的数据都留在原处，不迁移。
+  rpc SwitchHub(SwitchHubRequest) returns (SwitchHubResponse);
+  // 远程的 Hub 换了地址：证书相同就是同一个 Hub，不用重新配对。成功后重新启动。
+  rpc ChangeHubAddress(ChangeHubAddressRequest) returns (ChangeHubAddressResponse);
+
+  // 换 Hub 时还没有交出的记录：可以恢复，或由用户确认后删除。
+  rpc ListSetAsideRecords(ListSetAsideRecordsRequest) returns (ListSetAsideRecordsResponse);
+  rpc RecoverSetAsideRecords(RecoverSetAsideRecordsRequest) returns (RecoverSetAsideRecordsResponse);
+  rpc DiscardSetAsideRecords(DiscardSetAsideRecordsRequest) returns (DiscardSetAsideRecordsResponse);
+}
+
+enum NetworkAccessError {
+  NETWORK_ACCESS_ERROR_UNSPECIFIED = 0;
+  // 地址现在用不了（网络没有连上，或端口被占用）。会自动重试。
+  NETWORK_ACCESS_ERROR_ADDRESS_UNAVAILABLE = 1;
+  NETWORK_ACCESS_ERROR_HUB_UNREACHABLE = 2;
+}
+
+message NetworkAccess {
+  // 这台设备管理着自己的 Hub；false 时下面几项没有意义，界面不显示这一段。
+  bool manages_hub = 1;
+  bool enabled = 2;
+  // 只在这个地址上监听；空表示所有网络。
+  string host = 3;
+  // Hub 正在监听的地址；空表示没有。
+  string listening = 4;
+  // 在新设备上可以输入的地址。
+  repeated string reachable_addresses = 5;
+  NetworkAccessError error = 6;
+}
+message GetNetworkAccessRequest {}
+message GetNetworkAccessResponse {
+  NetworkAccess access = 1;
+}
+message SetNetworkAccessRequest {
+  optional bool enabled = 1;
+  optional string host = 2;
+}
+message SetNetworkAccessResponse {
+  NetworkAccess access = 1;
+}
+
+message DismissPairingRequestRequest {
+  string request_id = 1;
+}
+message DismissPairingRequestResponse {}
+
+enum JoinStep {
+  // 没有在进行：输入地址。
+  JOIN_STEP_UNSPECIFIED = 0;
+  // 正在连接那台设备。
+  JOIN_STEP_REQUESTING = 1;
+  // 等对方确认。
+  JOIN_STEP_WAITING = 2;
+  // 输入对方显示的验证码。
+  JOIN_STEP_CODE = 3;
+  JOIN_STEP_CHECKING = 4;
+  // 配对完成，等用户点"重新启动"。
+  JOIN_STEP_DONE = 5;
+}
+enum JoinError {
+  JOIN_ERROR_UNSPECIFIED = 0;
+  JOIN_ERROR_INVALID_ADDRESS = 1;
+  JOIN_ERROR_UNREACHABLE = 2;
+  // 确认不了对方就是要连接的设备。
+  JOIN_ERROR_NOT_VERIFIED = 3;
+  // 对方暂时不接受新的请求。
+  JOIN_ERROR_TOO_MANY_REQUESTS = 4;
+  // 对方的版本太旧。
+  JOIN_ERROR_HUB_TOO_OLD = 5;
+  JOIN_ERROR_DENIED = 6;
+  JOIN_ERROR_EXPIRED = 7;
+  // 验证码不对，还可以再试 attempts_left 次。
+  JOIN_ERROR_WRONG_CODE = 8;
+  JOIN_ERROR_TOO_MANY_WRONG_CODES = 9;
+  // 没能把密钥保存到系统的钥匙串或凭据管理器。
+  JOIN_ERROR_SECRET_STORE = 10;
+  JOIN_ERROR_FAILED = 11;
+}
+message JoinState {
+  JoinStep step = 1;
+  string hub_name = 2;
+  // 上次输入的地址，或配对过的 Hub 的地址：输入框的初始值。
+  string address = 3;
+  JoinError error = 4;
+  int32 attempts_left = 5;
+  // 配对过、现在没有在用的 Hub 的名称：可以直接接回去（SwitchHub）。空表示没有。
+  string known_hub_name = 6;
+}
+message WatchJoinRequest {}
+message WatchJoinResponse {
+  JoinState state = 1;
+}
+message StartJoinRequest {
+  string address = 1;
+}
+message StartJoinResponse {}
+message SubmitJoinCodeRequest {
+  string code = 1;
+}
+message SubmitJoinCodeResponse {}
+message CancelJoinRequest {}
+message CancelJoinResponse {}
+message SwitchHubRequest {
+  bool remote = 1;
+}
+message SwitchHubResponse {}
+
+enum ChangeHubAddressError {
+  CHANGE_HUB_ADDRESS_ERROR_UNSPECIFIED = 0;
+  CHANGE_HUB_ADDRESS_ERROR_INVALID_ADDRESS = 1;
+  CHANGE_HUB_ADDRESS_ERROR_UNREACHABLE = 2;
+  // 这个地址上的是另一个 Hub。
+  CHANGE_HUB_ADDRESS_ERROR_DIFFERENT_HUB = 3;
+}
+message ChangeHubAddressRequest {
+  string address = 1;
+}
+message ChangeHubAddressResponse {
+  // 未设置表示成功，应用正在重新启动。
+  ChangeHubAddressError error = 1;
+}
+
+message SetAsideRecords {
+  string id = 1;
+  int64 count = 2;
+  google.protobuf.Timestamp oldest_time = 3;
+  google.protobuf.Timestamp newest_time = 4;
+  // 属于现在连接的这个 Hub：恢复之后直接上传到它。
+  bool same_hub = 5;
+}
+message ListSetAsideRecordsRequest {}
+message ListSetAsideRecordsResponse {
+  repeated SetAsideRecords items = 1;
+}
+message RecoverSetAsideRecordsRequest {
+  string id = 1;
+}
+message RecoverSetAsideRecordsResponse {
+  int64 recovered = 1;
+  // false：没有全部恢复，剩下的还在，可以再试。
+  bool complete = 2;
+}
+message DiscardSetAsideRecordsRequest {
+  string id = 1;
+}
+message DiscardSetAsideRecordsResponse {}

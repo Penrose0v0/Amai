@@ -4,6 +4,8 @@ inputs:
   - directory: src/proto
     exclude_paths:
       - src/proto/amai/v1/testcontrol.proto
+      # 界面与 Rust Node 之间的契约，只生成 Rust 与 TypeScript（scripts/generate-node-protos.sh）。
+      - src/proto/amai/node/v1
 plugins:
   - local: protoc-gen-go
     out: src/hub/gen

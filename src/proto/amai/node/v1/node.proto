@@ -1,0 +1,509 @@
+syntax = "proto3";
+
+package amai.node.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// 界面与本机 Node 之间的契约（docs/node-architecture.md）。只在一台设备的一个进程里使用，不经过网络，界面与 Node 一起发布，
+// 不需要向前兼容；Hub 的契约在 amai.v1，与这里互不影响。
+//
+// 界面要的数据分两种：
+//   - Hub 上的（活动、记忆、人物、屏幕记录、设置……）：界面照 amai.v1 调用，Node 加上令牌转发。需要本机先做一部分的方法
+//    （删除时间段、授权）由 Node 在转发前后补上，方法名与参数不变；界面绕不开本机的那部分。
+//   - 只有本机知道的（采集状态、权限、偏好、文件夹、助手读屏、连接哪个 Hub）：用这个包。
+//
+// 这里只传状态与取值，不传写好的句子：界面文字由界面按语言给出（系统菜单里的由外壳给出，用同一份译文）。
+// 未脱敏的内容、令牌、密钥与缓冲文件的路径不会出现在任何一个响应里。
+
+// 采集、权限、偏好、更新与应用的生命周期。
+service NodeService {
+  // 当前状态。
+  rpc GetStatus(GetStatusRequest) returns (GetStatusResponse);
+  // 先发一次当前状态，之后每次变化发一次完整的新状态（不发差量）。
+  rpc WatchStatus(WatchStatusRequest) returns (stream WatchStatusResponse);
+  // 外壳要界面打开的位置（从菜单打开设置的某一页、从助手的来源打开一条记忆……）。先发还没有处理的那一个。
+  rpc WatchNavigation(WatchNavigationRequest) returns (stream WatchNavigationResponse);
+  // 开始或暂停记录。用户的选择跨重启保留。
+  rpc SetRecording(SetRecordingRequest) returns (SetRecordingResponse);
+  // 设置「运行状态」页的采集指标。只有数量与时刻。
+  rpc GetCaptureMetrics(GetCaptureMetricsRequest) returns (GetCaptureMetricsResponse);
+  // 立刻重试到远程 Hub 的连接，不等下一次退避。
+  rpc RetryHubConnection(RetryHubConnectionRequest) returns (RetryHubConnectionResponse);
+
+  // 请求一项系统权限：系统还会弹出提示时弹出，否则打开系统设置的对应页面。
+  rpc RequestPermission(RequestPermissionRequest) returns (RequestPermissionResponse);
+  // 打开系统设置里这一项权限的页面。
+  rpc OpenPermissionSettings(OpenPermissionSettingsRequest) returns (OpenPermissionSettingsResponse);
+
+  // 这台设备的偏好（界面语言、登录时打开、快捷键）。Hub 上的设置用 amai.v1.SettingsService。
+  rpc GetPreferences(GetPreferencesRequest) returns (GetPreferencesResponse);
+  // 只改请求里给出的项。返回改完之后的全部偏好。
+  rpc UpdatePreferences(UpdatePreferencesRequest) returns (UpdatePreferencesResponse);
+
+  // 屏幕采集的参数与排除名单。在配置文件里修改，这里只读。
+  rpc GetPerceptionSettings(GetPerceptionSettingsRequest) returns (GetPerceptionSettingsResponse);
+
+  // 应用的名称与图标。找不到的应用不在结果里。
+  rpc GetAppInfo(GetAppInfoRequest) returns (GetAppInfoResponse);
+  // 在系统的文件管理器里打开 Amai 自己的一个文件夹。
+  rpc RevealFolder(RevealFolderRequest) returns (RevealFolderResponse);
+  // 用系统的浏览器打开一个链接。只接受 http 与 https，其余 INVALID_ARGUMENT。
+  rpc OpenExternal(OpenExternalRequest) returns (OpenExternalResponse);
+
+  // 安装新版本：收尾、退出、升级、重新打开。不能原地升级的安装打开下载页面。
+  rpc InstallUpdate(InstallUpdateRequest) returns (InstallUpdateResponse);
+  // 不再提示上一次更新失败。
+  rpc DismissUpdateFailure(DismissUpdateFailureRequest) returns (DismissUpdateFailureResponse);
+
+  // 引导完成：开始记录；有权限要重新启动才生效时，先记下"开始记录"再重新启动。
+  rpc FinishOnboarding(FinishOnboardingRequest) returns (FinishOnboardingResponse);
+  // 从设置里重新打开引导。
+  rpc ReopenOnboarding(ReopenOnboardingRequest) returns (ReopenOnboardingResponse);
+  // 收尾并重新启动应用。
+  rpc Relaunch(RelaunchRequest) returns (RelaunchResponse);
+
+  // 升级时留下的旧数据与备份：占多少空间，由用户确认后删除。
+  rpc ListLeftovers(ListLeftoversRequest) returns (ListLeftoversResponse);
+  rpc RemoveLeftovers(RemoveLeftoversRequest) returns (RemoveLeftoversResponse);
+  rpc RevealLeftovers(RevealLeftoversRequest) returns (RevealLeftoversResponse);
+}
+
+message GetStatusRequest {}
+message GetStatusResponse {
+  NodeStatus status = 1;
+}
+message WatchStatusRequest {}
+message WatchStatusResponse {
+  NodeStatus status = 1;
+}
+
+// 这台设备此刻的状态。
+message NodeStatus {
+  Recording recording = 1;
+  HubConnection hub = 2;
+  // 只在异常时有内容；正常运行时为空。菜单与设置页显示同一份。
+  repeated Issue issues = 3;
+  repeated Permission permissions = 4;
+  Outbox outbox = 5;
+  Update update = 6;
+  // 还没有完成引导：不记录，只显示引导。
+  bool onboarding_required = 7;
+  Platform platform = 8;
+  string app_version = 9;
+  // 这台设备在 Hub 上的标识；还没有登录过时为空。
+  string device_id = 10;
+}
+
+enum Platform {
+  PLATFORM_UNSPECIFIED = 0;
+  PLATFORM_MACOS = 1;
+  PLATFORM_WINDOWS = 2;
+}
+
+enum RecordingState {
+  // 还在启动，不下结论。
+  RECORDING_STATE_UNSPECIFIED = 0;
+  RECORDING_STATE_RUNNING = 1;
+  // 用户暂停了，或还没有开始。
+  RECORDING_STATE_PAUSED = 2;
+  // 缺少屏幕录制权限。
+  RECORDING_STATE_PERMISSION_MISSING = 3;
+  // 截图连续失败，正在退避重试。
+  RECORDING_STATE_FAILING = 4;
+}
+
+message Recording {
+  RecordingState state = 1;
+  // 睡眠或锁屏：状态仍是正在记录，但此刻不截图。
+  bool system_blocked = 2;
+}
+
+// 到 Hub 的连接，以及一体形态下 Hub 进程的状态。
+enum HubPhase {
+  HUB_PHASE_UNSPECIFIED = 0;
+  // 正在启动本机的 Hub，或正在连接远程的。
+  HUB_PHASE_CONNECTING = 1;
+  HUB_PHASE_CONNECTED = 2;
+  // 正在把旧版本的数据交给 Hub。
+  HUB_PHASE_ADOPTING = 3;
+  // 正在升级数据库（progress_percent）。中途退出要从头再来。
+  HUB_PHASE_UPGRADING_DATABASE = 4;
+  // 本机的 Hub 退出了，正在重新启动（attempt）。
+  HUB_PHASE_RESTARTING = 5;
+  // 本机的 Hub 起不来（failure）。
+  HUB_PHASE_FAILED = 6;
+  // 远程的 Hub 暂时连不上：记录先留在这台设备上，连上后补传。
+  HUB_PHASE_UNREACHABLE = 7;
+  // 远程的 Hub 不再接受这台设备，需要重新配对。
+  HUB_PHASE_NEEDS_PAIRING = 8;
+  // 这个地址上的不是配对时的那个 Hub。
+  HUB_PHASE_IDENTITY_CHANGED = 9;
+  // Hub 的版本与这个应用不兼容（hub_version）。
+  HUB_PHASE_INCOMPATIBLE = 10;
+}
+
+enum HubFailure {
+  HUB_FAILURE_UNSPECIFIED = 0;
+  HUB_FAILURE_MISSING_EXECUTABLE = 1;
+  HUB_FAILURE_ADOPTION = 2;
+  HUB_FAILURE_DATABASE_IN_USE = 3;
+  // v0.2 的数据还没有迁移：先装 v0.3 完成迁移。
+  HUB_FAILURE_LEGACY_DATA = 4;
+  HUB_FAILURE_DATABASE_UPGRADE = 5;
+  HUB_FAILURE_DISK_SPACE = 6;
+  HUB_FAILURE_REJECTED = 7;
+}
+
+message HubConnection {
+  HubPhase phase = 1;
+  // 连接的是另一台设备上的 Hub；false 是这台设备自己的。
+  bool remote = 2;
+  // 远程 Hub 的名称与地址。
+  string name = 3;
+  string address = 4;
+  string hub_version = 5;
+  int32 progress_percent = 6;
+  int32 attempt = 7;
+  HubFailure failure = 8;
+}
+
+enum IssueKind {
+  ISSUE_KIND_UNSPECIFIED = 0;
+  // Node 没能启动（detail 是错误的类别）。
+  ISSUE_KIND_STARTUP = 1;
+  // 配置文件读不出来或有不合规的值，用了缺省值（detail 是哪一项）。
+  ISSUE_KIND_CONFIG = 2;
+  ISSUE_KIND_SCREEN_RECORDING_PERMISSION = 3;
+  // 截图连续失败（detail 是错误的类别）。
+  ISSUE_KIND_CAPTURE_FAILING = 4;
+  ISSUE_KIND_MODEL_NOT_CONFIGURED = 5;
+  ISSUE_KIND_MODEL_NOT_CONFIRMED = 6;
+  ISSUE_KIND_MODEL_UNAVAILABLE = 7;
+  ISSUE_KIND_GENERATION_FAILING = 8;
+  // 本机的 Hub 有问题：看 NodeStatus.hub。
+  ISSUE_KIND_HUB_PROCESS = 9;
+  // 到远程 Hub 的连接有问题：看 NodeStatus.hub。
+  ISSUE_KIND_HUB_CONNECTION = 10;
+  // 聊天快捷键被其他应用占用（detail 是快捷键的写法）。
+  ISSUE_KIND_HOT_KEY = 11;
+}
+
+enum IssueAction {
+  ISSUE_ACTION_UNSPECIFIED = 0;
+  ISSUE_ACTION_GRANT_SCREEN_RECORDING = 1;
+  ISSUE_ACTION_RELAUNCH = 2;
+  ISSUE_ACTION_OPEN_STATUS = 3;
+  ISSUE_ACTION_OPEN_MODEL_SETTINGS = 4;
+  ISSUE_ACTION_OPEN_DEVICES = 5;
+  ISSUE_ACTION_REVEAL_CONFIG = 6;
+  ISSUE_ACTION_OPEN_DOWNLOADS = 7;
+  ISSUE_ACTION_OPEN_ASSISTANT_SETTINGS = 8;
+}
+
+// 一个需要用户知道的问题与建议的操作。
+message Issue {
+  IssueKind kind = 1;
+  repeated IssueAction actions = 2;
+  // 见各种类的说明；不含采集到的内容。
+  string detail = 3;
+}
+
+enum PermissionKind {
+  PERMISSION_KIND_UNSPECIFIED = 0;
+  PERMISSION_KIND_SCREEN_RECORDING = 1;
+  PERMISSION_KIND_ACCESSIBILITY = 2;
+}
+
+enum PermissionState {
+  PERMISSION_STATE_UNSPECIFIED = 0;
+  PERMISSION_STATE_GRANTED = 1;
+  PERMISSION_STATE_NOT_GRANTED = 2;
+  // 这个平台不需要这一项。
+  PERMISSION_STATE_NOT_REQUIRED = 3;
+}
+
+message Permission {
+  PermissionKind kind = 1;
+  PermissionState state = 2;
+  // 已经授予，但要重新启动应用才生效（macOS 的屏幕录制）。
+  bool needs_relaunch = 3;
+}
+
+// 还没有交给 Hub 的记录。
+message Outbox {
+  int64 pending = 1;
+  int64 pending_bytes = 2;
+  google.protobuf.Timestamp oldest_pending_time = 3;
+  google.protobuf.Timestamp last_accepted_time = 4;
+  // 超出容量或期限而没有交出的记录数（已经作为缺口告诉 Hub）。
+  int64 dropped = 5;
+}
+
+message Update {
+  // 有新版本；空表示没有（或还没有检查过）。
+  string available_version = 1;
+  // 这个安装能原地升级；false 时只能打开下载页面。
+  bool can_install = 2;
+  // 上一次升级没有成功时，要升级到的版本。
+  string failed_version = 3;
+}
+
+message WatchNavigationRequest {
+  Window window = 1;
+}
+
+enum Window {
+  WINDOW_UNSPECIFIED = 0;
+  WINDOW_MAIN = 1;
+  WINDOW_SETTINGS = 2;
+}
+
+message WatchNavigationResponse {
+  oneof destination {
+    // 主窗口回到默认的页面。
+    MainDefault main_default = 1;
+    // 某一天的活动。
+    ActivityDay activity_day = 2;
+    // 一个记忆类别；空表示全部。
+    MemoryCategory memory_category = 3;
+    SettingsPage settings_page = 4;
+  }
+}
+message MainDefault {}
+message ActivityDay {
+  // yyyy-MM-dd
+  string day = 1;
+}
+message MemoryCategory {
+  string category = 1;
+}
+
+enum SettingsPage {
+  SETTINGS_PAGE_UNSPECIFIED = 0;
+  SETTINGS_PAGE_GENERAL = 1;
+  SETTINGS_PAGE_PERCEPTION = 2;
+  SETTINGS_PAGE_MODEL = 3;
+  SETTINGS_PAGE_ASSISTANT = 4;
+  SETTINGS_PAGE_PRIVACY = 5;
+  SETTINGS_PAGE_DEVICES = 6;
+  SETTINGS_PAGE_STATUS = 7;
+  SETTINGS_PAGE_ADVANCED = 8;
+}
+
+message SetRecordingRequest {
+  bool recording = 1;
+}
+message SetRecordingResponse {
+  Recording recording = 1;
+}
+
+message GetCaptureMetricsRequest {}
+message GetCaptureMetricsResponse {
+  CaptureMetrics metrics = 1;
+}
+
+enum PowerProfile {
+  POWER_PROFILE_UNSPECIFIED = 0;
+  POWER_PROFILE_PERFORMANCE = 1;
+  POWER_PROFILE_BALANCED = 2;
+  POWER_PROFILE_SAVER = 3;
+  POWER_PROFILE_PAUSED = 4;
+}
+
+// 采集的计数，从这次启动算起。
+message CaptureMetrics {
+  int64 captured = 1;
+  // 其中画面与上一张相同的。
+  int64 duplicates = 2;
+  // 因暂停、密码输入、被排除的应用等跳过的。
+  int64 skipped = 3;
+  int64 failures = 4;
+  int32 displays = 5;
+  google.protobuf.Timestamp last_capture_time = 6;
+  // 最近一次失败的类别；没有失败过时为空。
+  string last_error = 7;
+  int64 focus_changes = 8;
+  // 原始画面的短期缓冲占用的空间。
+  int64 spool_bytes = 9;
+  PowerProfile power_profile = 10;
+  // 两次截图之间的间隔；暂停时为 0。
+  int32 interval_seconds = 11;
+  // 等待事后识别文字的记录数。
+  int32 pending_recognitions = 12;
+}
+
+message RetryHubConnectionRequest {}
+message RetryHubConnectionResponse {}
+
+message RequestPermissionRequest {
+  PermissionKind kind = 1;
+}
+message RequestPermissionResponse {
+  Permission permission = 1;
+}
+message OpenPermissionSettingsRequest {
+  PermissionKind kind = 1;
+}
+message OpenPermissionSettingsResponse {}
+
+enum InterfaceLanguage {
+  INTERFACE_LANGUAGE_UNSPECIFIED = 0;
+  // 跟随系统。
+  INTERFACE_LANGUAGE_SYSTEM = 1;
+  INTERFACE_LANGUAGE_ZH_HANS = 2;
+  INTERFACE_LANGUAGE_EN = 3;
+  INTERFACE_LANGUAGE_JA = 4;
+}
+
+enum OpenAtLogin {
+  OPEN_AT_LOGIN_UNSPECIFIED = 0;
+  OPEN_AT_LOGIN_OFF = 1;
+  OPEN_AT_LOGIN_ON = 2;
+  // 登记了，但要用户在系统设置里允许。
+  OPEN_AT_LOGIN_REQUIRES_APPROVAL = 3;
+  // 这个副本不能登记（例如没有装在应用程序文件夹里）。
+  OPEN_AT_LOGIN_UNAVAILABLE = 4;
+}
+
+// 一个可选的全局快捷键。
+message HotKey {
+  // 稳定的写法，保存与比较用，例如 "command+shift+space"。
+  string id = 1;
+  // 按平台习惯显示的写法，例如 "⌘⇧Space" 或 "Ctrl+Shift+Space"。
+  string title = 2;
+}
+
+message Preferences {
+  InterfaceLanguage interface_language = 1;
+  // 实际生效的语言：zh-Hans、en 或 ja。
+  string locale = 2;
+  OpenAtLogin open_at_login = 3;
+  HotKey chat_hot_key = 4;
+  // 可以选的快捷键：不提供任意录制，少数几个不与系统冲突的组合足够，也不会误设成常用按键。
+  repeated HotKey hot_key_presets = 5;
+  // 当前的快捷键没有注册成功（被其他应用占用）。
+  bool hot_key_unavailable = 6;
+  // 记忆导出的文件夹，显示用。
+  string memory_folder = 7;
+  // 应用的数据文件夹，显示用。
+  string data_folder = 8;
+  // 记忆导出的文件上次更新的时刻；还没有导出过时不设置。
+  google.protobuf.Timestamp last_export_time = 9;
+}
+
+message GetPreferencesRequest {}
+message GetPreferencesResponse {
+  Preferences preferences = 1;
+}
+message UpdatePreferencesRequest {
+  optional InterfaceLanguage interface_language = 1;
+  optional bool open_at_login = 2;
+  // HotKey.id，必须是 hot_key_presets 里的一个。
+  optional string chat_hot_key = 3;
+}
+message UpdatePreferencesResponse {
+  Preferences preferences = 1;
+}
+
+message GetPerceptionSettingsRequest {}
+message GetPerceptionSettingsResponse {
+  // 两次截图之间的基本间隔。电池供电或低电量时会自动拉长。
+  int32 interval_seconds = 1;
+  // 原始画面的短期缓冲至多保留多久、多大。
+  int32 spool_max_age_seconds = 2;
+  int64 spool_max_bytes = 3;
+  // 不记录的应用，已经换成显示的名称并排好序。
+  repeated string excluded_apps = 4;
+}
+
+message GetAppInfoRequest {
+  // 应用标识（macOS 的 bundle id、Windows 的程序名或 AppUserModelID）。至多 100 个。
+  repeated string app_ids = 1;
+}
+message AppInfo {
+  string app_id = 1;
+  string name = 2;
+  // 64×64 的 PNG；没有图标时为空。
+  bytes icon_png = 3;
+}
+message GetAppInfoResponse {
+  repeated AppInfo apps = 1;
+}
+
+enum Folder {
+  FOLDER_UNSPECIFIED = 0;
+  // 应用的数据文件夹。
+  FOLDER_DATA = 1;
+  // 配置文件所在的位置。
+  FOLDER_CONFIG = 2;
+  // 记忆的 Markdown 导出。
+  FOLDER_MEMORY = 3;
+}
+message RevealFolderRequest {
+  Folder folder = 1;
+}
+message RevealFolderResponse {}
+
+message OpenExternalRequest {
+  oneof target {
+    string url = 1;
+    KnownPage page = 2;
+  }
+}
+// 不由界面拼地址的几个页面。
+enum KnownPage {
+  KNOWN_PAGE_UNSPECIFIED = 0;
+  // 发布页（下载新版本、旧版本）。
+  KNOWN_PAGE_RELEASES = 1;
+  KNOWN_PAGE_CHATGPT_USAGE = 2;
+}
+message OpenExternalResponse {}
+
+message InstallUpdateRequest {}
+message InstallUpdateResponse {}
+message DismissUpdateFailureRequest {}
+message DismissUpdateFailureResponse {}
+
+message FinishOnboardingRequest {}
+message FinishOnboardingResponse {
+  // 应用正在重新启动。
+  bool relaunching = 1;
+}
+message ReopenOnboardingRequest {}
+message ReopenOnboardingResponse {}
+message RelaunchRequest {}
+message RelaunchResponse {}
+
+enum LeftoverKind {
+  LEFTOVER_KIND_UNSPECIFIED = 0;
+  // 旧架构的抽取结果。
+  LEFTOVER_KIND_EXTRACTED = 1;
+  // 旧整理留下的每日快照。
+  LEFTOVER_KIND_SNAPSHOTS = 2;
+  // 迁移前的记忆目录归档。
+  LEFTOVER_KIND_MEMORY_ARCHIVE = 3;
+  // 升级与切换时做的备份。
+  LEFTOVER_KIND_BACKUP = 4;
+  // 旧的检索索引与状态文件（可以重建）。
+  LEFTOVER_KIND_LEGACY_INDEX = 5;
+}
+message Leftover {
+  // 这次列出的结果里的标识，删除时原样传回。
+  string id = 1;
+  LeftoverKind kind = 2;
+  int64 bytes = 3;
+}
+message ListLeftoversRequest {}
+message ListLeftoversResponse {
+  repeated Leftover items = 1;
+}
+message RemoveLeftoversRequest {
+  // 只删这次扫描认得的项目，其余忽略。
+  repeated string ids = 1;
+}
+message RemoveLeftoversResponse {
+  // 没能删掉的。
+  repeated Leftover failed = 1;
+}
+message RevealLeftoversRequest {}
+message RevealLeftoversResponse {}

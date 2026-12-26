@@ -1,0 +1,87 @@
+syntax = "proto3";
+
+package amai.node.v1;
+
+// 把记忆导出成这台设备上的文件：Hub 渲染，Node 落盘（amai/v1/export.proto）。
+//
+// 文件夹只由用户在系统的对话框里选：界面拿到的是一个标识与显示用的路径，不能自己给出路径。
+service ExportService {
+  // 打开系统的文件夹选择框。用户取消时 folder 不设置。
+  rpc ChooseFolder(ChooseFolderRequest) returns (ChooseFolderResponse);
+  // 导出 Markdown。用户改过的文件不覆盖，作为冲突返回；replace 里的文件先另存用户的版本再写。
+  rpc ExportMarkdown(ExportMarkdownRequest) returns (ExportMarkdownResponse);
+  // 导出 JSON：总是写成一个新文件。
+  rpc ExportJson(ExportJsonRequest) returns (ExportJsonResponse);
+  // 在文件管理器里显示导出的结果。
+  rpc RevealExport(RevealExportRequest) returns (RevealExportResponse);
+}
+
+message ExportFolder {
+  // 这次运行期间有效的标识。
+  string id = 1;
+  // 显示用。
+  string path = 2;
+  // 自动导出在用的文件夹：不能选作手动导出的目标。
+  bool reserved = 3;
+}
+
+message ChooseFolderRequest {}
+message ChooseFolderResponse {
+  ExportFolder folder = 1;
+}
+
+message ExportMarkdownRequest {
+  string folder_id = 1;
+  // 用户同意替换的文件（ExportConflict.path）。
+  repeated string replace = 2;
+}
+
+enum ExportConflictReason {
+  EXPORT_CONFLICT_REASON_UNSPECIFIED = 0;
+  // 上一次导出之后被改过。
+  EXPORT_CONFLICT_REASON_MODIFIED = 1;
+  // 原来就有一个不是导出写下的文件。
+  EXPORT_CONFLICT_REASON_NOT_CREATED_BY_EXPORT = 2;
+  EXPORT_CONFLICT_REASON_UNREADABLE = 3;
+}
+message ExportConflict {
+  // 相对导出文件夹，以 "/" 分隔。
+  string path = 1;
+  ExportConflictReason reason = 2;
+  // 这次本来要写的内容放在这里（相对导出文件夹）；读不出原文件时为空。
+  string pending_path = 3;
+}
+message ExportReplacement {
+  string path = 1;
+  // 用户的版本另存在这里（相对导出文件夹）。
+  string user_copy_path = 2;
+}
+message ExportMarkdownResponse {
+  int32 written = 1;
+  int32 unchanged = 2;
+  repeated ExportConflict conflicts = 3;
+  repeated ExportReplacement replaced = 4;
+  // 只写了用户内容、没能加上系统区块的文件（amai.v1.MarkdownExportSummary）。
+  repeated string suppressed_blocks = 5;
+  int32 memories = 6;
+  int32 activities = 7;
+  int32 notes = 8;
+}
+
+message ExportJsonRequest {
+  string folder_id = 1;
+}
+message ExportJsonResponse {
+  string file_name = 1;
+  int64 bytes = 2;
+  int32 memories = 3;
+  int32 activities = 4;
+  int32 notes = 5;
+}
+
+message RevealExportRequest {
+  string folder_id = 1;
+  // 要选中的文件（相对导出文件夹）；空表示只打开文件夹。
+  string path = 2;
+}
+message RevealExportResponse {}
