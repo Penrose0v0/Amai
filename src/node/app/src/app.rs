@@ -227,7 +227,10 @@ fn set_up(
     #[cfg(target_os = "macos")]
     single_instance::listen(app, &state_directory);
     #[cfg(windows)]
-    crate::system_window::install(app, &state_directory).map_err(io::Error::from)?;
+    {
+        crate::system_window::install(app, &state_directory).map_err(io::Error::from)?;
+        crate::webview2::discard_crash_dumps(&crate::webview2::directory(&state_directory));
+    }
     listen_for_hot_key(app);
     follow::start(app);
     if let Some(verification) = verification {
