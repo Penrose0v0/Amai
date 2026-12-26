@@ -85,7 +85,7 @@ const status = useNodeStatus()                                                  
 - **用 TanStack Query，不另设状态库**：要解决的是"同一份内容几处在用、什么时候重读、取消与重试"，它正好做这些；界面自己的状态用 `useState`。
 - **不轮询，也不在写完之后逐个刷新**：Hub 的每次变更（包括自己刚写的）都会经 `StatusService/WatchChanges` 回来，`lib/changes.ts` 按种类让相关的查询失效。记忆生成的状态不在变更里，只在显示它的页面打开时按 10 秒左右读一次。
 - **能调用哪些方法**以 `src/node/core/src/service/routes.rs` 为准。`amai.v1` 的 `Ask`、`PrepareTurn`、`ExportService`、`SessionService` 与配对的设备一侧要用 `amai.node.v1` 的对应方法。
-- **错误**：文字统一用 `errorText(error)`。连不上 Hub 用 `isHubUnreachable(error)` 判断（Hub 自己说"现在不行"是同一个错误码），需要重新配对用 `needsPairing(error)`；具体原因在 `useNodeStatus()?.hub`。一时连不上或超时，查询会先自己再试两次，不到一秒就报错；之后连上 Hub 时全部重读，页面不用管。
+- **错误**：文字统一用 `errorText(error)`。连不上 Hub 用 `isHubUnreachable(error)` 判断（Hub 自己说"现在不行"是同一个错误码），需要重新配对用 `needsPairing(error)`；具体原因在 `useNodeStatus()?.hub`。一时连不上或超时，查询会先自己再试两次，不到一秒就报错；之后连上 Hub 时没读到的会自动补读（`lib/changes.ts`），页面不用管。
 - 契约里的 64 位整数是 `bigint`：消息不能直接 `JSON.stringify`。
 
 **图像**用 `<ObservationImage>`（列表）与 `<Screenshot>`（详情，可放大），高度取 `IMAGE_HEIGHT` 里的一档，让同一张图的地址相同。浏览器负责排队、解码与回收，页面负责不多要：
