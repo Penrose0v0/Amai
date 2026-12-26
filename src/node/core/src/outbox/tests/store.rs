@@ -278,6 +278,33 @@ fn what_is_dated_after_now_is_erased_too() {
     assert_eq!(kinds, [(2, RecordKind::Gap), (3, RecordKind::Batch)]);
 }
 
+/// 白天省下的文字识别晚上才补：要删的那一天散落在后来的批次之间，每一段换成一条缺口。
+/// 删完之前新的内容写不进来，积压再多也要很快。为每一段都把积压扫描一遍的话，这里要十几秒。
+#[test]
+fn a_range_scattered_over_a_large_backlog_is_erased_quickly() {
+    const RECORDS: u64 = 20_000;
+    let directory = tempfile::tempdir().unwrap();
+    let outbox = open(directory.path());
+    let backlog = "WITH RECURSIVE n(seq) AS (SELECT 1 UNION ALL SELECT seq + 1 FROM n WHERE seq < ?1)
+                   INSERT INTO record (seq, last_seq, token, kind, wall_time, body, digest, bytes)
+                   SELECT seq, seq, seq, IIF(seq % 4 = 0, 'recognition', 'batch'), IIF(seq % 4 = 0, ?2, ?3),
+                          zeroblob(1000), x'', 1000 FROM n";
+    let filled = outbox.write(|tx, _| {
+        let next = (RECORDS + 1).to_string();
+        tx.execute(backlog, rusqlite::params![RECORDS, unix_seconds(at(0)), unix_seconds(at(3000))])?;
+        tx.execute("INSERT OR REPLACE INTO meta VALUES ('next_seq', ?1), ('next_token', ?1)", [next])?;
+        Ok(())
+    });
+    filled.unwrap();
+
+    let started = Instant::now();
+    outbox.erase(range(0, 60)).unwrap();
+    let elapsed = started.elapsed();
+    let status = outbox.status().unwrap();
+    assert_eq!((status.batches, status.recognitions, status.gaps), (RECORDS * 3 / 4, 0, RECORDS / 4));
+    assert!(elapsed < Duration::from_secs(3), "{elapsed:?}");
+}
+
 #[test]
 fn erased_text_is_not_left_in_the_files() {
     let directory = tempfile::tempdir().unwrap();

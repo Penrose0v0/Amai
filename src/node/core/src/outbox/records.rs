@@ -437,7 +437,11 @@ fn replace_with_gaps(tx: &Transaction<'_>, victims: &[Victim], reason: Reason, r
 
 /// 占住的最后一个序号是 `last_seq` 的缺口声明。读不出来的当作没有：只是少合并一次。
 fn gap_ending_at(tx: &Transaction<'_>, last_seq: i64) -> Result<Option<(i64, hub::GapNotice)>> {
-    let mut statement = tx.prepare_cached("SELECT seq, body FROM record WHERE kind = 'gap' AND last_seq = ?1")?;
+    // 各条占住的序号不重叠，只可能是最靠近的那一条。`last_seq` 没有索引，直接找要扫描整张表，而一次删除可以找几千次。
+    let mut statement = tx.prepare_cached(
+        "SELECT seq, body FROM record
+         WHERE seq = (SELECT MAX(seq) FROM record WHERE seq <= ?1) AND kind = 'gap' AND last_seq = ?1",
+    )?;
     let found: Option<(i64, Vec<u8>)> =
         statement.query_row([last_seq], |row| Ok((row.get(0)?, row.get(1)?))).optional()?;
     Ok(found.and_then(|(seq, body)| Some((seq, hub::GapNotice::decode_from_slice(&body).ok()?))))
