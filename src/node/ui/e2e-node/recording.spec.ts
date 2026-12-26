@@ -1,12 +1,10 @@
 /** 从第一次打开，到找回、删除屏幕上出现过的内容。合成的桌面见 src/node/probe/src/desktop.rs。 */
 import type { Page } from '@playwright/test'
-import { expect, test } from './node'
+import { button, expect, inspector, showPage, test } from './node'
 
-const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const step = (page: Page, name: string) => page.getByRole('heading', { level: 1, name })
 const records = (page: Page) => page.locator('[data-record]')
 const pictures = (page: Page) => records(page).locator('img[decoding]')
-const inspector = (page: Page) => page.getByRole('complementary', { name: '详情' })
 
 async function search(page: Page, text: string) {
   await page.getByRole('searchbox').fill(text)
@@ -32,7 +30,7 @@ test('a new user records, finds, and erases what was on the screen', async ({ no
 
   // 一直开着这一页：第一条记录到了会自己显示出来。第一次识别文字之前系统要加载模型。
   page = await node.open('index.html')
-  await page.getByRole('radio', { name: '屏幕记录' }).click()
+  await showPage(page, '屏幕记录')
   await expect(records(page).first()).toBeVisible({ timeout: 90_000 })
   await expect
     .poll(() => pictures(page).evaluateAll((images) => images.some((image) => (image as HTMLImageElement).naturalWidth > 0)), { timeout: 30_000 })
@@ -54,7 +52,7 @@ test('a new user records, finds, and erases what was on the screen', async ({ no
   await button(page, '暂停').click()
   await expect(page.getByRole('status').filter({ hasText: '已暂停' })).toBeVisible()
   page = await node.open('index.html')
-  await page.getByRole('radio', { name: '屏幕记录' }).click()
+  await showPage(page, '屏幕记录')
   await expect(records(page).first()).toBeVisible()
   await button(page, '更多').click()
   await page.getByRole('menuitem', { name: '删除时间段…' }).click()
@@ -67,7 +65,7 @@ test('a new user records, finds, and erases what was on the screen', async ({ no
   await node.quit()
   await node.start()
   page = await node.open('index.html')
-  await page.getByRole('radio', { name: '屏幕记录' }).click()
+  await showPage(page, '屏幕记录')
   await expect(page.getByText('这段时间没有屏幕记录')).toBeVisible()
   page = await node.open('settings.html')
   await expect(page.getByRole('status').filter({ hasText: '已暂停' })).toBeVisible()

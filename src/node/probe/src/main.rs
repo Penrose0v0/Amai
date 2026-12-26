@@ -26,8 +26,9 @@
 //! （`src/node/ui/README.md`）：
 //!
 //! ```text
-//! amai-node-probe serve --dir D --hub-bin <amai-hub 程序> [--hub-arguments "…"] [--record] [--language zh-Hans]
-//!                       [--assets <界面的 dist>] [--origin <来源>[,…]] [--port 0] [--jpeg] [--seconds N]
+//! amai-node-probe serve --dir D --hub-bin <amai-hub 程序> [--hub-arguments "…"] [--record] [--name 设备名]
+//!                       [--language zh-Hans] [--assets <界面的 dist>] [--origin <来源>[,…]] [--port 0] [--jpeg]
+//!                       [--seconds N]
 //! ```
 //!
 //! 开发工具，不随应用打包。
