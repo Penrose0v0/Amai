@@ -21,6 +21,7 @@ import { useBoardScroll } from '../board-scroll'
 import { MemorySection, RetiredMemories } from '../memory-section'
 import { sectionIcon } from '../organizer'
 import { GroupedMemories } from './grouped-memories'
+import { focusPersonCard } from './person-card'
 import { personErrorText } from './person-errors'
 import { PersonHeader } from './person-header'
 import { PersonRecords } from './person-records'
@@ -31,7 +32,7 @@ import { UnlinkMemory } from './unlink-memory'
 
 export function PersonInspector({ personId, onClose }: PersonInspectorProps) {
   const { scroller } = useBoardScroll()
-  useEntryFocus(scroller)
+  useEntryFocus(scroller, personId)
   const lookup = useQuery(rpcQuery(PeopleService.method.getPerson, { id: personId }))
   const person = lookup.data?.person
   useFollowMerge(personId, person)
@@ -71,9 +72,11 @@ export function PersonInspector({ personId, onClose }: PersonInspectorProps) {
   )
 }
 
-/** 打开时把焦点放到内容上，关闭之后还给打开它的那张名片：用键盘的人不必从头找起。 */
-function useEntryFocus(regionRef: RefObject<HTMLElement | null>): void {
-  const [origin] = useState(() => document.activeElement)
+/**
+ * 打开时把焦点放到内容上，关闭之后放到列表里这个人的名片上：用键盘的人不必从头找起。
+ * 名片按人找，不是记下打开之前的焦点：在 WebKit 里点一个按钮并不会让它获得焦点。
+ */
+function useEntryFocus(regionRef: RefObject<HTMLElement | null>, personId: string): void {
   const entered = useRef(false)
   useEffect(() => {
     const region = regionRef.current
@@ -83,11 +86,10 @@ function useEntryFocus(regionRef: RefObject<HTMLElement | null>): void {
     return () => {
       // 名片这时还被盖住，等它重新显示出来。只是被隐藏时（切换页面）内容还在，不用管。
       setTimeout(() => {
-        if (region?.isConnected || document.activeElement !== document.body) return
-        if (origin instanceof HTMLElement) origin.focus({ preventScroll: true })
+        if (!region?.isConnected) focusPersonCard(personId)
       })
     }
-  }, [regionRef, origin])
+  }, [regionRef, personId])
 }
 
 /**
