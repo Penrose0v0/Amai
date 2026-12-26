@@ -282,23 +282,21 @@ impl Outbox {
             prepared.push(Prepared { id: completion.surface_id, message, images: first..images.kept.len(), is_kept });
         }
         store.keeping(&images, |tx, released| {
-            // 指向别人的先写，被指向的最后：Hub 按序号处理，同样的内容记在最早出现它的那个面上。
-            let mut followers = Vec::new();
-            let mut leaders = Vec::new();
+            let mut waiting = Vec::with_capacity(prepared.len());
             for item in prepared {
-                let is_follower = deferred::is_follower(tx, &item.message.surface_id)?;
-                if is_follower { followers.push(item) } else { leaders.push(item) }
-            }
-            let mut written = Vec::new();
-            for item in followers.into_iter().chain(leaders) {
-                let surface_id = &item.message.surface_id;
-                let Some(wall_time) = deferred::take(tx, surface_id)? else { continue };
-                if is_erased(tx, wall_time)? {
-                    continue;
+                if let Some(wall_time) = deferred::take(tx, &item.message.surface_id)?
+                    && !is_erased(tx, wall_time)?
+                {
+                    waiting.push((wall_time, item));
                 }
+            }
+            // Hub 按序号处理，而且只与更早的面比较：从早到晚，同一个窗口上相同的画面才只存一份。
+            waiting.sort_by(|(a, _), (b, _)| a.total_cmp(b));
+            let mut written = Vec::with_capacity(waiting.len());
+            for (wall_time, item) in waiting {
                 let record = NewRecord {
                     kind: RecordKind::Recognition,
-                    item_id: Some(surface_id),
+                    item_id: Some(&item.message.surface_id),
                     wall_time: Some(wall_time),
                     body: item.message.encode_to_vec(),
                 };
