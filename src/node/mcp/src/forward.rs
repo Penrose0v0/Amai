@@ -202,7 +202,7 @@ mod tests {
         }
 
         fn path(&self, name: &str) -> PathBuf {
-            self.root.path().join(name)
+            self.root.path().join(name.split('/').collect::<PathBuf>())
         }
 
         fn add(&self, name: &str) -> PathBuf {

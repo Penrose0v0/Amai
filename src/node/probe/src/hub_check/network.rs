@@ -182,31 +182,27 @@ async fn survives_crashes(process: &mut IsolatedHub, owner: &Node, node: &Node) 
     let id = node.id().await?;
     let (uploaded, mut progress) = watch::channel(FIRST - 1);
     let upload = async {
-        let mut failures = 0;
         while *uploaded.borrow() < LAST {
             let next = *uploaded.borrow() + 1;
             match node.submit("upload", next..=next).await {
                 // 崩溃之前已经保存、只是没有收到答复的，重发时判为重复。
                 Ok(_) => _ = uploaded.send_replace(next),
-                Err(error) if error.is_transient() => {
-                    failures += 1;
-                    tokio::time::sleep(Duration::from_millis(100)).await;
-                }
+                Err(error) if error.is_transient() => tokio::time::sleep(Duration::from_millis(100)).await,
                 Err(error) => return Err(Failure::from(error)),
             }
         }
-        Ok(failures)
+        Ok(())
     };
     let crash = async {
         for reached in [15, 30, 45] {
-            progress.wait_for(|uploaded| *uploaded >= reached).await?;
+            let uploaded = *progress.wait_for(|uploaded| *uploaded >= reached).await?;
+            ensure(uploaded < LAST, "崩溃之前已经传完，没有检查到要检查的")?;
             process.kill();
             process.start().await?;
         }
         Ok(())
     };
-    let (failures, ()) = tokio::try_join!(upload, crash)?;
-    ensure(failures > 0, "崩溃没有打断上传，没有检查到要检查的")?;
+    tokio::try_join!(upload, crash)?;
     let (sent, saved) = (LAST - FIRST + 1, i64::from(owner.saved().await?.0 - before));
     ensure(saved == sent, format!("上传了 {sent} 批，保存了 {saved} 批"))?;
     ensure(node.id().await? == id, "身份换了")

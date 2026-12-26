@@ -167,7 +167,8 @@ async fn a_swift_installation_is_adopted_and_survives_a_crash() {
     let journal: serde_json::Value =
         serde_json::from_slice(&fs::read(installation.data("host-adoption.json")).unwrap()).unwrap();
     assert_eq!(journal["state"], "committed");
-    let backups = installation.config.node_directory.join("store-adoption-backups");
+    let mut backups = installation.config.layout.data_directory.clone().into_os_string();
+    backups.push("-adoption-backups");
     assert_eq!(fs::read_dir(backups).unwrap().count(), 1);
 
     let client = installation.client();
