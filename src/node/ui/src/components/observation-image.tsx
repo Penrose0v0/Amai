@@ -5,7 +5,7 @@
  */
 import { useQuery } from '@tanstack/react-query'
 import { AlignLeft, Clock, EyeOff, TriangleAlert, type LucideIcon } from 'lucide-react'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { createContext, use, useEffect, useRef, useState, type ReactNode } from 'react'
 import { t } from '@/lib/i18n'
 import { imageIssue, observationImageUrl, useImageEpoch, type ImageIssue } from '@/lib/images'
 import { cn } from '@/lib/utils'
@@ -19,6 +19,12 @@ const ISSUES: Record<ImageIssue, { icon: LucideIcon; label: () => string; messag
   unreadable: { icon: TriangleAlert, label: () => t('截图已损坏'), message: () => t('截图文件损坏，无法显示。') },
   unavailable: { icon: TriangleAlert, label: () => t('无法显示截图'), message: () => t('无法显示截图。') },
 }
+
+/**
+ * 为真时，里面还没有开始取的图像先等着。列表滚得很快时用：那些图像停下来之前就滚过去了，而 WebKit 里已经发出的请求收不回来，
+ * 全部取完才轮到正在看的那几张。
+ */
+export const HoldImages = createContext(false)
 
 interface ObservationImageProps {
   id: string
@@ -42,12 +48,15 @@ export function ObservationImage({ id, maxHeight, fallback, ...props }: Observat
 }
 
 function LoadingImage({ id, url, maxHeight, alt, className, frame, fallback }: ObservationImageProps & { url: string }) {
+  const hold = use(HoldImages)
+  const [started, setStarted] = useState(!hold)
+  if (!hold && !started) setStarted(true)
   const [state, setState] = useState<'loading' | 'loaded' | 'failed'>('loading')
   const image = useRef<HTMLImageElement>(null)
   useEffect(() => {
     const element = image.current
     return () => {
-      // 很快滚过去的图像不必再取：排着队的话，要等它们都取完才轮到正在看的那几张。所在的页面只是暂时隐藏时（元素还在）保留。
+      // 滚过去了就不必再取：Chromium 会撤回请求（WebKit 不会）。所在的页面只是暂时隐藏时元素还在，保留。
       if (element && !element.isConnected) element.removeAttribute('src')
     }
   }, [])
@@ -56,7 +65,7 @@ function LoadingImage({ id, url, maxHeight, alt, className, frame, fallback }: O
   const picture = (
     <img
       ref={image}
-      src={url}
+      src={started ? url : undefined}
       alt={alt}
       draggable={false}
       decoding="async"
@@ -109,8 +118,8 @@ export function ImageIssueMessage({ issue }: { issue: ImageIssue }) {
   )
 }
 
-/** 详情里的大图：点开放大。没有图像时只有一行说明，不留一个空框。 */
-export function Screenshot({ id, maxHeight, alt }: { id: string; maxHeight: number; alt: string }) {
+/** 详情里的大图：点开放大。没有图像时只有一行说明，不留一个空框。排成一格一格的小图时，放大用更高的一档（`enlargedHeight`）才看得清文字。 */
+export function Screenshot({ id, maxHeight, enlargedHeight = maxHeight, alt }: { id: string; maxHeight: number; enlargedHeight?: number; alt: string }) {
   const [enlarged, setEnlarged] = useState(false)
   return (
     <>
@@ -142,7 +151,7 @@ export function Screenshot({ id, maxHeight, alt }: { id: string; maxHeight: numb
             </DialogClose>
           }
         >
-          <ObservationImage id={id} maxHeight={maxHeight} alt={alt} className="size-full object-contain" fallback={(issue) => <ImageIssueMessage issue={issue} />} />
+          <ObservationImage id={id} maxHeight={enlargedHeight} alt={alt} className="size-full object-contain" fallback={(issue) => <ImageIssueMessage issue={issue} />} />
         </DialogContent>
       </Dialog>
     </>

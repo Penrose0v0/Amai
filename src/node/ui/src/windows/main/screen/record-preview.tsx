@@ -43,14 +43,16 @@ const TAIL_WIDTH = 8
 
 /**
  * 放不下时省略中间：窗口标题的开头是文档，结尾常常是项目或网站，两头都比中间有用。
- * CSS 只会省略末尾，所以分成两段：前一段可以缩短，后一段一直在。
+ * CSS 只会省略末尾，所以分成两段，前一段缩短、后一段一直在。窄到只放得下一段时（最小窗口里的检索结果）按平常的办法省略末尾，留下开头。
  */
 export function WindowTitle({ title, className }: { title: string; className?: string }) {
   const [head, tail] = splitTitle(title)
   return (
-    <span className={cn('flex min-w-0 whitespace-pre', className)} title={title || undefined}>
-      <span className="overflow-hidden text-ellipsis">{head}</span>
-      <span className="shrink-0">{tail}</span>
+    <span className={cn('@container min-w-0 flex-1', className)} title={title || undefined}>
+      <span className="block overflow-hidden text-ellipsis whitespace-pre @min-[150px]:flex">
+        <span className="@min-[150px]:overflow-hidden @min-[150px]:text-ellipsis">{head}</span>
+        <span className="@min-[150px]:shrink-0">{tail}</span>
+      </span>
     </span>
   )
 }

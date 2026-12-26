@@ -42,6 +42,11 @@ impl LocationInputs<'_> {
     }
 }
 
+/// 用本机的引导令牌、不登记设备身份地连接这台设备上的 Hub：只在开发与排查时指定。
+pub fn uses_local_token(inputs: &LocationInputs) -> bool {
+    inputs.setting("AUTH", keys::HUB_AUTH).as_deref() == Some("local")
+}
+
 impl HubLocation {
     pub fn find(inputs: &LocationInputs) -> Self {
         let data_directory = inputs.setting("DATA_DIR", keys::HUB_DATA_DIRECTORY);

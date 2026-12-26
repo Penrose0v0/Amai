@@ -70,14 +70,13 @@ impl Instance {
         }
     }
 
-    /// 应用包里写明的优先，其次是环境变量，都没有或认不出来时是正式安装。
+    /// `package` 是所在的包写明的取值（正式安装也要写明是 `official`），不在包里时为 `None`，由环境变量决定。
     ///
-    /// 包里的取值不能被环境变量改掉：开发构建无论怎样启动都不会碰到正式的数据。
-    pub fn resolve(bundle: Option<&str>, environment: Environment) -> Self {
-        bundle
-            .and_then(Self::parse)
-            .or_else(|| environment(Self::ENVIRONMENT_KEY).and_then(|id| Self::parse(&id.to_ascii_lowercase())))
-            .unwrap_or_else(Self::official)
+    /// 包里的取值不能被环境变量改掉：开发构建无论怎样启动都不会碰到正式的数据。都没有或认不出来时是开发构建，
+    /// 直接运行编译出来的程序时也一样：正式的数据只由正式的包使用。
+    pub fn resolve(package: Option<&str>, environment: Environment) -> Self {
+        let id = package.map(str::to_owned).or_else(|| Some(environment(Self::ENVIRONMENT_KEY)?.to_ascii_lowercase()));
+        id.and_then(|id| Self::parse(&id)).unwrap_or_else(Self::dev)
     }
 
     pub fn is_official(&self) -> bool {
@@ -511,15 +510,15 @@ mod tests {
     }
 
     #[test]
-    fn the_bundle_decides_before_the_environment() {
+    fn the_package_decides_before_the_environment() {
         let environment = |value: &'static str| move |_: &str| Some(value.to_owned());
-        assert_eq!(Instance::resolve(Some("dev"), &no_environment), Instance::dev());
+        assert_eq!(Instance::resolve(Some("official"), &environment("dev")), Instance::official());
         assert_eq!(Instance::resolve(Some("dev"), &environment("official")), Instance::dev());
-        assert_eq!(Instance::resolve(None, &no_environment), Instance::official());
-        assert_eq!(Instance::resolve(None, &environment("DEV")), Instance::dev());
+        assert_eq!(Instance::resolve(None, &environment("Official")), Instance::official());
         assert_eq!(Instance::resolve(None, &environment("test-ci")), Instance::test("ci").unwrap());
-        // 认不出来的取值不会变成别的实例。
-        assert_eq!(Instance::resolve(Some("staging"), &environment("x")), Instance::official());
+        // 没有写明、写错了，都不会碰到正式的数据。
+        assert_eq!(Instance::resolve(None, &no_environment), Instance::dev());
+        assert_eq!(Instance::resolve(Some("staging"), &environment("official")), Instance::dev());
     }
 
     #[test]
@@ -563,46 +562,52 @@ mod tests {
         assert_eq!(paths.root(), Path::new("/Users/someone/verify/amai"));
     }
 
-    fn layout(root: &str, instance: &Instance) -> HubLayout {
-        HubLayout::new(&NodePaths::new(root, Os::MacOs), instance, 501)
-    }
+    /// 期望的路径是 Unix 的写法。
+    #[cfg(unix)]
+    mod macos {
+        use super::*;
 
-    fn socket(path: String) -> LocalEndpoint {
-        LocalEndpoint::Socket(path.into())
-    }
-
-    #[test]
-    fn sockets_live_in_the_data_directory_when_they_fit() {
-        for (instance, name) in [(Instance::official(), "Amai"), (Instance::dev(), "Amai-Dev")] {
-            let root = format!("{SUPPORT}/{name}");
-            let layout = layout(&root, &instance);
-            assert_eq!(layout.data_directory, PathBuf::from(format!("{root}/store")));
-            assert_eq!(layout.endpoint, socket(format!("{root}/store/host.sock")));
-            assert_eq!(layout.device_key_account(), format!("{root}/store/host.sock"));
-            assert_eq!(layout.short_socket_directory, None);
-            assert_eq!(layout.run_directory, PathBuf::from(format!("{root}/host-run")));
-            assert_eq!(layout.config_file(), PathBuf::from(format!("{root}/host-run/host.toml")));
-            assert_eq!(layout.supervisor_lock_file(), PathBuf::from(format!("{root}/host-run/supervisor.lock")));
-            assert_eq!(layout.pid_file(), PathBuf::from(format!("{root}/host-run/host.pid")));
-            assert_eq!(layout.log_file(), PathBuf::from(format!("{root}/logs/host.log")));
+        fn layout(root: &str, instance: &Instance) -> HubLayout {
+            HubLayout::new(&NodePaths::new(root, Os::MacOs), instance, 501)
         }
-    }
 
-    #[test]
-    fn long_homes_fall_back_to_a_short_per_user_directory() {
-        let support = format!("/Users/{}/Library/Application Support", "x".repeat(60));
-        let official = layout(&format!("{support}/Amai"), &Instance::official());
-        assert_eq!(official.data_directory, PathBuf::from(format!("{support}/Amai/store")));
-        // 与已经安装的版本推导出的是同一个目录：外部 MCP 的转发程序可能还是旧的。
-        assert_eq!(official.endpoint, socket("/tmp/amai-501-1e43ee5f/host.sock".into()));
-        assert_eq!(layout(&format!("{support}/Amai"), &Instance::official()), official);
+        fn socket(path: String) -> LocalEndpoint {
+            LocalEndpoint::Socket(path.into())
+        }
 
-        let dev = layout(&format!("{support}/Amai-Dev"), &Instance::dev());
-        assert!(dev.device_key_account().starts_with("/tmp/amai-dev-501-"));
+        #[test]
+        fn sockets_live_in_the_data_directory_when_they_fit() {
+            for (instance, name) in [(Instance::official(), "Amai"), (Instance::dev(), "Amai-Dev")] {
+                let root = format!("{SUPPORT}/{name}");
+                let layout = layout(&root, &instance);
+                assert_eq!(layout.data_directory, PathBuf::from(format!("{root}/store")));
+                assert_eq!(layout.endpoint, socket(format!("{root}/store/host.sock")));
+                assert_eq!(layout.device_key_account(), format!("{root}/store/host.sock"));
+                assert_eq!(layout.short_socket_directory, None);
+                assert_eq!(layout.run_directory, PathBuf::from(format!("{root}/host-run")));
+                assert_eq!(layout.config_file(), PathBuf::from(format!("{root}/host-run/host.toml")));
+                assert_eq!(layout.supervisor_lock_file(), PathBuf::from(format!("{root}/host-run/supervisor.lock")));
+                assert_eq!(layout.pid_file(), PathBuf::from(format!("{root}/host-run/host.pid")));
+                assert_eq!(layout.log_file(), PathBuf::from(format!("{root}/logs/host.log")));
+            }
+        }
 
-        let longest = Instance::test(&"y".repeat(24)).unwrap();
-        let layout = HubLayout::new(&NodePaths::new(format!("{support}/z"), Os::MacOs), &longest, u32::MAX);
-        assert!(HubLayout::fits(layout.short_socket_directory.as_deref().unwrap()));
+        #[test]
+        fn long_homes_fall_back_to_a_short_per_user_directory() {
+            let support = format!("/Users/{}/Library/Application Support", "x".repeat(60));
+            let official = layout(&format!("{support}/Amai"), &Instance::official());
+            assert_eq!(official.data_directory, PathBuf::from(format!("{support}/Amai/store")));
+            // 与已经安装的版本推导出的是同一个目录：外部 MCP 的转发程序可能还是旧的。
+            assert_eq!(official.endpoint, socket("/tmp/amai-501-1e43ee5f/host.sock".into()));
+            assert_eq!(layout(&format!("{support}/Amai"), &Instance::official()), official);
+
+            let dev = layout(&format!("{support}/Amai-Dev"), &Instance::dev());
+            assert!(dev.device_key_account().starts_with("/tmp/amai-dev-501-"));
+
+            let longest = Instance::test(&"y".repeat(24)).unwrap();
+            let layout = HubLayout::new(&NodePaths::new(format!("{support}/z"), Os::MacOs), &longest, u32::MAX);
+            assert!(HubLayout::fits(layout.short_socket_directory.as_deref().unwrap()));
+        }
     }
 
     #[test]

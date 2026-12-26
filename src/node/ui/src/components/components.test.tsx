@@ -74,13 +74,18 @@ describe('search field', () => {
     expect(submit).toHaveBeenLastCalledWith('')
   })
 
-  test('leaves return to the input method while composing', async () => {
+  test.each([
+    ['while composing', { isComposing: true }],
+    ['that ended the composition, as WebKit sends them', { keyCode: 229 }],
+  ])('leaves return and escape to the input method %s', async (_when, composing) => {
     const submit = vi.fn()
-    await renderWithMock(<Field submit={submit} />)
+    const { user } = await renderWithMock(<Field submit={submit} />)
     const field = screen.getByRole('searchbox')
-    fireEvent.compositionStart(field)
-    fireEvent.keyDown(field, { key: 'Enter', isComposing: true })
+    await user.type(field, '设计')
+    fireEvent.keyDown(field, { key: 'Enter', ...composing })
+    fireEvent.keyDown(field, { key: 'Escape', ...composing })
     expect(submit).not.toHaveBeenCalled()
+    expect(field).toHaveValue('设计')
   })
 })
 
@@ -197,7 +202,10 @@ test('tabs move with the arrow keys and stop at the ends', async () => {
     )
   }
   const { user } = await renderWithMock(<Tabs />)
+  // 用鼠标选不拿走焦点：方向键留给下面的内容。
   await user.click(screen.getByRole('radio', { name: '甲' }))
+  expect(document.body).toHaveFocus()
+  screen.getByRole('radio', { name: '甲' }).focus()
   await user.keyboard('{ArrowRight}')
   expect(screen.getByRole('radio', { name: '乙' })).toBeChecked()
   expect(screen.getByRole('radio', { name: '乙' })).toHaveFocus()

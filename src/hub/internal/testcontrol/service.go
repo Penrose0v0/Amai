@@ -8,7 +8,6 @@ import (
 	"io/fs"
 	"log/slog"
 	"path/filepath"
-	"syscall"
 	"time"
 
 	"connectrpc.com/connect"
@@ -342,27 +341,15 @@ func (s *service) GetDataDirectoryBytes(
 	return connect.NewResponse(&tcv1.GetDataDirectoryBytesResponse{Bytes: total}), nil
 }
 
-func cpuSeconds(who int) (float64, error) {
-	var usage syscall.Rusage
-	if err := syscall.Getrusage(who, &usage); err != nil {
-		return 0, err
-	}
-	return time.Duration(usage.Utime.Nano() + usage.Stime.Nano()).Seconds(), nil
-}
-
 func (s *service) GetResourceUsage(
 	ctx context.Context, _ *connect.Request[tcv1.GetResourceUsageRequest],
 ) (*connect.Response[tcv1.GetResourceUsageResponse], error) {
 	if err := requireOwner(ctx); err != nil {
 		return nil, err
 	}
-	self, err := cpuSeconds(syscall.RUSAGE_SELF)
+	self, children, err := cpuSeconds()
 	if err != nil {
-		return nil, connect.NewError(connect.CodeInternal, errors.New("getrusage failed"))
-	}
-	children, err := cpuSeconds(syscall.RUSAGE_CHILDREN)
-	if err != nil {
-		return nil, connect.NewError(connect.CodeInternal, errors.New("getrusage failed"))
+		return nil, connect.NewError(connect.CodeInternal, errors.New("cannot read the processor time"))
 	}
 	return connect.NewResponse(&tcv1.GetResourceUsageResponse{CpuSeconds: self, ChildCpuSeconds: children}), nil
 }

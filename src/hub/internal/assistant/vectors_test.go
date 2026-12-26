@@ -10,7 +10,6 @@ import (
 	"math"
 	"os"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"sort"
 	"strconv"
@@ -30,8 +29,7 @@ import (
 var refSpecFiles = []string{"strings.json", "text.jsonl", "dates.jsonl", "hybrid.jsonl", "context.jsonl", "recall.jsonl", "session.jsonl"}
 
 func refSpecPath(name string) string {
-	_, file, _, _ := runtime.Caller(0)
-	return filepath.Join(filepath.Dir(file), "..", "..", "testdata", "spec", "assistant", name)
+	return filepath.Join("..", "..", "testdata", "spec", "assistant", name)
 }
 
 type refLine = map[string]json.RawMessage

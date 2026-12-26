@@ -5,17 +5,16 @@ import { FormContent, FormPage, FormRow, FormSection } from '@/components/form'
 import { InlineError } from '@/components/states'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/choice'
-import { Select } from '@/components/ui/menu'
-import { Folder, HubFailure, InterfaceLanguage, IssueKind, NodeService, OpenAtLogin, RecordingState, type Preferences } from '@/gen/amai/node/v1/node_pb'
+import { Folder, HubFailure, IssueKind, NodeService, OpenAtLogin, RecordingState, type Preferences } from '@/gen/amai/node/v1/node_pb'
 import { errorText } from '@/lib/errors'
 import { formatDateTime, toDate } from '@/lib/format'
-import { useHubSettings, useUpdateHubSettings } from '@/lib/hub-settings'
 import { t } from '@/lib/i18n'
 import { useNodeStatus } from '@/lib/node-status'
 import { useUpdatePreferences } from '@/lib/preferences'
 import { rpcMutation } from '@/lib/rpc'
 import { FolderRow } from '../shared/folder-row'
 import { IssueList } from '../shared/issue-list'
+import { InterfaceLanguageRow, MemoryLanguageRow } from '../shared/language-rows'
 import { useLivePreferences } from '../shared/live-preferences'
 import { recordingStateName } from '../shared/recording'
 
@@ -86,18 +85,8 @@ function systemReason(error: unknown): string {
   return code === Code.Internal && rawMessage !== '' ? rawMessage : errorText(error)
 }
 
-/** 语言的名称用它自己的写法，不翻译。 */
-const LANGUAGE_NAMES = { 'zh-Hans': '简体中文', en: 'English', ja: '日本語' } as const
-
-const MEMORY_LANGUAGES = Object.entries(LANGUAGE_NAMES).map(([value, label]) => ({ value, label }))
-
 function LanguageSection({ preferences }: { preferences: Preferences | undefined }) {
   const hub = useNodeStatus()?.hub
-  const updatePreferences = useUpdatePreferences()
-  const hubSettings = useHubSettings()
-  const updateSettings = useUpdateHubSettings()
-  const saved = hubSettings.data?.settings?.memoryLanguage ?? ''
-  const shown = updatePreferences.isPending ? updatePreferences.variables.interfaceLanguage : preferences?.interfaceLanguage
   return (
     <FormSection
       title={t('语言')}
@@ -108,37 +97,8 @@ function LanguageSection({ preferences }: { preferences: Preferences | undefined
         </>
       }
     >
-      <FormRow label={t('界面语言')}>
-        {({ id }) => (
-          <Select
-            id={id}
-            value={String(shown ?? '')}
-            disabled={!preferences || updatePreferences.isPending}
-            onValueChange={(value) => updatePreferences.mutate({ interfaceLanguage: Number(value) })}
-            options={[
-              { value: String(InterfaceLanguage.SYSTEM), label: t('跟随系统') },
-              { value: String(InterfaceLanguage.ZH_HANS), label: LANGUAGE_NAMES['zh-Hans'] },
-              { value: String(InterfaceLanguage.EN), label: LANGUAGE_NAMES.en },
-              { value: String(InterfaceLanguage.JA), label: LANGUAGE_NAMES.ja },
-            ]}
-          />
-        )}
-      </FormRow>
-      {updatePreferences.isError ? <Failure text={t('保存配置失败：{0}', errorText(updatePreferences.error))} /> : null}
-      <FormRow label={t('记忆语言')}>
-        {({ id }) => (
-          <Select
-            id={id}
-            value={(updateSettings.isPending && updateSettings.variables.settings.memoryLanguage) || saved}
-            disabled={!hubSettings.data || updateSettings.isPending}
-            placeholder={hubSettings.isPending ? t('正在读取…') : '—'}
-            onValueChange={(memoryLanguage) => updateSettings.mutate({ paths: ['memory_language'], settings: { memoryLanguage } })}
-            options={MEMORY_LANGUAGES}
-          />
-        )}
-      </FormRow>
-      {updateSettings.isError ? <Failure text={t('保存配置失败：{0}', errorText(updateSettings.error))} /> : null}
-      {hubSettings.isError && !hubSettings.data ? <Failure text={errorText(hubSettings.error)} onRetry={() => void hubSettings.refetch()} /> : null}
+      <InterfaceLanguageRow preferences={preferences} />
+      <MemoryLanguageRow />
     </FormSection>
   )
 }
@@ -168,10 +128,10 @@ function Note({ text }: { text: string }) {
   return <FormContent className="text-callout text-muted-foreground">{text}</FormContent>
 }
 
-function Failure({ text, onRetry }: { text: string; onRetry?: () => void }) {
+function Failure({ text }: { text: string }) {
   return (
     <FormContent>
-      <InlineError error={text} onRetry={onRetry} />
+      <InlineError error={text} />
     </FormContent>
   )
 }

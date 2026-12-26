@@ -754,8 +754,8 @@ func timeInputs() []timeInput {
 		}
 	}
 	for i := 0; i < 2000; i++ {
-		// 1971 年到 2037 年。
-		from := 31_536_000 + r.Float64()*2_082_758_400
+		// 1971 年到 2037 年。明确写成融合乘加：有的处理器上编译器会这样合并，有的不会，最后一位不同。
+		from := math.FMA(r.Float64(), 2_082_758_400, 31_536_000)
 		if r.IntN(3) == 0 {
 			from = math.Floor(from)
 		}
@@ -790,7 +790,7 @@ func durationInputs() []string {
 		case 2:
 			values = append(values, float64(r.IntN(400_000))+0.5)
 		default:
-			values = append(values, r.Float64()*1e6-1000)
+			values = append(values, math.FMA(r.Float64(), 1e6, -1000))
 		}
 	}
 	out := make([]string, len(values))

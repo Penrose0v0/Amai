@@ -30,17 +30,19 @@ export function hubServices(world: MockWorld) {
   // 设置
 
   let version = 7n
+  // 真的 Hub 总是带上各个来源的缺省值，不只是选中的那一个。
+  const model = {
+    source: ModelSource.CHATGPT_PLAN,
+    provider: ModelProvider.ANTHROPIC,
+    anthropicModel: 'example-large',
+    anthropicEffort: 'high',
+    openaiBaseUrl: DEFAULT_OPENAI_URL,
+    chatgptModel: 'example-large',
+    chatgptReasoningEffort: 'low',
+    claudeCodeModel: 'sonnet',
+  }
   let settings = create(HostSettingsSchema, {
-    memoryModel: {
-      source: ModelSource.CHATGPT_PLAN,
-      provider: ModelProvider.ANTHROPIC,
-      anthropicModel: 'example-large',
-      anthropicEffort: 'high',
-      openaiBaseUrl: DEFAULT_OPENAI_URL,
-      chatgptModel: 'example-large',
-      chatgptReasoningEffort: 'low',
-      claudeCodeModel: 'sonnet',
-    },
+    memoryModel: model,
     memoryLanguage: world.options.locale,
     primaryTimeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     storesImages: true,
@@ -49,7 +51,7 @@ export function hubServices(world: MockWorld) {
     confirmedCloudEngine: 'chatgpt-plan:example-large',
     initialBackfillHours: 24,
     cloudEngineImages: false,
-    assistant: { model: { source: ModelSource.CHATGPT_PLAN, provider: ModelProvider.ANTHROPIC, chatgptModel: 'example-large' }, cloudAcknowledged: true, screenUserInput: true },
+    assistant: { model, cloudAcknowledged: true, screenUserInput: true },
     backup: {
       enabled: true,
       keep: 7,

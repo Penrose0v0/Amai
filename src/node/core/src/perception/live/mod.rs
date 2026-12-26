@@ -467,18 +467,20 @@ impl LiveContext {
         .await?;
         let fresh =
             |text| LastText { text, fingerprint, scope, read_at: captured_at, window: None, confirmed_at: captured_at };
-        let text = match found {
-            Found::Same(last) => last,
-            Found::Text(text) => fresh(text),
+        let (source, text) = match found {
+            Found::Same(last) => ("the last read", last),
+            Found::Text(text) => ("the control tree", fresh(text)),
             Found::Unread(jpeg) => {
                 let jpeg = jpeg.map_err(|_| LiveContextError::unavailable("encode failed"))?;
                 let text = self.recognize(jpeg, SCREEN_TEXT_LIMIT).await;
-                fresh(text.ok_or_else(|| LiveContextError::unavailable("recognition failed"))?)
+                let text = text.ok_or_else(|| LiveContextError::unavailable("recognition failed"))?;
+                ("recognition", fresh(text))
             }
         };
         self.ensure_current(read)?;
         let last = LastText { window, confirmed_at: captured_at, ..text };
         let text = last.text.clone();
+        tracing::debug!(source, length = text.chars().count(), "read the screen text");
         self.remember(read, |state| state.last_text = Some(last));
         Ok(text)
     }

@@ -65,17 +65,20 @@ struct FakeNode {
 }
 
 impl Node for FakeNode {
-    fn notify(&mut self, notice: Notice) {
-        let kind = match notice {
-            Notice::UserPaused { is_paused } => {
-                self.is_paused = is_paused;
-                return;
-            }
-            Notice::AppActivated { .. } => TriggerKind::AppSwitch,
-            Notice::FocusedWindowChanged { .. } => TriggerKind::WindowFocus,
-        };
-        *self.signals.entry(kind.as_str()).or_default() += 1;
-        self.due.get_or_insert(kind);
+    fn notify(&mut self, notices: Vec<Notice>) -> BoxFuture<'_, ()> {
+        for notice in notices {
+            let kind = match notice {
+                Notice::UserPaused { is_paused } => {
+                    self.is_paused = is_paused;
+                    continue;
+                }
+                Notice::AppActivated { .. } => TriggerKind::AppSwitch,
+                Notice::FocusedWindowChanged { .. } => TriggerKind::WindowFocus,
+            };
+            *self.signals.entry(kind.as_str()).or_default() += 1;
+            self.due.get_or_insert(kind);
+        }
+        async {}.boxed()
     }
 
     fn capture_while_paused(&mut self) -> BoxFuture<'_, ()> {

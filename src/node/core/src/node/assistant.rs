@@ -9,6 +9,7 @@ use std::time::Duration;
 use amai_contract::{hub, node as pb};
 use bytes::Bytes;
 use connectrpc::ConnectError;
+use futures::FutureExt;
 use futures::future::BoxFuture;
 use futures::stream::{BoxStream, StreamExt};
 use tokio::sync::{Notify, watch};
@@ -16,7 +17,9 @@ use tokio::time::Instant;
 use tokio_util::sync::CancellationToken;
 
 use crate::clock::Clock;
-use crate::perception::live::{FocusSnapshot, LiveContextError, RecentTextSource, RecentTextState, ScreenImage, ScreenScope};
+use crate::perception::live::{
+    FocusSnapshot, LiveContext, LiveContextError, RecentTextSource, RecentTextState, ScreenImage, ScreenScope,
+};
 use crate::platform::TextRecognizer;
 use crate::seal::egress::{EgressContext, EgressGate, screen_image};
 use crate::wire::timestamp;
@@ -42,6 +45,29 @@ pub trait LiveScreen: Send + Sync + 'static {
     ) -> BoxFuture<'_, Result<ScreenImage, LiveContextError>>;
     fn screen_text(&self, scope: ScreenScope, max_age: Duration) -> BoxFuture<'_, Result<String, LiveContextError>>;
     fn recent_states(&self) -> BoxFuture<'_, Vec<RecentTextState>>;
+}
+
+impl LiveScreen for LiveContext {
+    fn focus(&self) -> BoxFuture<'_, FocusSnapshot> {
+        self.focus().boxed()
+    }
+    fn focus_for_opening(&self) -> BoxFuture<'_, FocusSnapshot> {
+        self.focus_for_opening().boxed()
+    }
+    fn screen(
+        &self,
+        scope: ScreenScope,
+        max_age: Duration,
+        max_height: u32,
+    ) -> BoxFuture<'_, Result<ScreenImage, LiveContextError>> {
+        self.screen(scope, max_age, max_height).boxed()
+    }
+    fn screen_text(&self, scope: ScreenScope, max_age: Duration) -> BoxFuture<'_, Result<String, LiveContextError>> {
+        self.screen_text(scope, max_age).boxed()
+    }
+    fn recent_states(&self) -> BoxFuture<'_, Vec<RecentTextState>> {
+        self.recent_states().boxed()
+    }
 }
 
 pub type AnswerStream = BoxStream<'static, Result<hub::AskResponse, ConnectError>>;

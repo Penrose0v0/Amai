@@ -7,9 +7,9 @@ use std::time::Duration;
 use amai_contract::hub::{GapNotice, stream_record::Body};
 use rusqlite::Connection;
 
-use super::super::OutboxError;
 use super::super::records::{Record, RecordKind};
 use super::super::store::{Limits, Outbox, Settlement, Verdict};
+use super::super::{OutboxError, unix_seconds};
 use super::*;
 use crate::clock::Clock;
 use crate::wire;
@@ -193,10 +193,14 @@ fn records_past_the_retention_period_become_a_gap_even_without_new_ones() {
     let directory = tempfile::tempdir().unwrap();
     let clock = clock();
     let outbox = open_with(directory.path(), Limits::default(), &clock);
-    outbox.append(&batch_with_image(1, 0, 1)).unwrap();
+    let mut expiring = batch_with_image(1, 0, 1);
+    expiring.surfaces.push(deferred_surface(surface_id(1, 2), None));
+    outbox.append(&expiring).unwrap();
     outbox.append(&batch(2, 7200)).unwrap();
     clock.set_now(at(30 * 86400 + 60));
     outbox.trim().unwrap();
+    // Hub 上不会有这一批了，它的面不必再识别。
+    assert_eq!(outbox.status().unwrap().awaiting_recognition, 0);
     let records = due(&outbox);
     assert_eq!(gap(&records[0]).reason, "retention");
     assert_eq!((gap(&records[0]).dropped_batches, gap(&records[0]).dropped_images), (1, 1));
@@ -213,7 +217,7 @@ fn erasing_a_range_leaves_gaps_and_keeps_later_records_in_it_out() {
         outbox.append(&batch_with_image(n, i64::from(n) * 60, u8::try_from(n).unwrap())).unwrap();
     }
     // 两端都包含；端点颠倒也一样。
-    let id = outbox.erase(range(240, 120)).unwrap();
+    let id = outbox.erase(range(240, 120)).unwrap().unwrap();
     let records = due(&outbox);
     let kinds: Vec<_> = records.iter().map(|record| (record.seq, last_seq(record), record.kind)).collect();
     let expected =
@@ -235,6 +239,43 @@ fn erasing_a_range_leaves_gaps_and_keeps_later_records_in_it_out() {
     assert_eq!(pending.iter().map(|erase| (erase.id, erase.range)).collect::<Vec<_>>(), [(id, range(120, 240))]);
     outbox.mark_hub_erased(id).unwrap();
     assert!(outbox.pending_hub_erases().unwrap().is_empty());
+}
+
+/// 删除"今天"时终点在未来：之后采到的不能被它一直丢掉。
+#[test]
+fn a_range_that_reaches_into_the_future_is_erased_up_to_now() {
+    let directory = tempfile::tempdir().unwrap();
+    let outbox = open(directory.path());
+    let pending = || outbox.pending_hub_erases().unwrap().iter().map(|erase| erase.range).collect::<Vec<_>>();
+    outbox.append(&batch(1, 3000)).unwrap();
+    outbox.erase(range(0, 86_400)).unwrap();
+    assert_eq!(pending(), [range(0, 3600)]);
+    // 删除之前采到、现在才封装好的仍然不写。
+    assert!(!outbox.append(&batch(2, 3600)).unwrap());
+    assert!(outbox.append(&batch(3, 3601)).unwrap());
+
+    // 整段都在未来：没有可删的，也不欠 Hub 什么。
+    assert_eq!(outbox.erase(range(7200, 9000)).unwrap(), None);
+    assert_eq!(pending().len(), 1);
+    assert!(outbox.append(&batch(4, 8000)).unwrap());
+}
+
+/// 系统时间被往回调过：存着的内容可能晚于现在。它们在要删的时间段里，照样要删。
+#[test]
+fn what_is_dated_after_now_is_erased_too() {
+    let directory = tempfile::tempdir().unwrap();
+    let outbox = open(directory.path());
+    // 批次已经上传，面还等着识别。
+    outbox.append(&batch_of(1, 5400, vec![deferred_surface(surface_id(1, 1), None)])).unwrap();
+    settle(&outbox, &due(&outbox)[0], Verdict::Concluded);
+    outbox.append(&batch(2, 5000)).unwrap();
+    outbox.append(&batch(3, 9000)).unwrap();
+
+    outbox.erase(range(0, 6000)).unwrap();
+    assert_eq!(outbox.pending_hub_erases().unwrap()[0].range, range(0, 5400));
+    assert!(outbox.pending_recognitions(10).unwrap().is_empty());
+    let kinds: Vec<_> = due(&outbox).iter().map(|record| (record.seq, record.kind)).collect();
+    assert_eq!(kinds, [(2, RecordKind::Gap), (3, RecordKind::Batch)]);
 }
 
 #[test]
@@ -567,19 +608,13 @@ fn surfaces_with_the_same_picture_wait_for_one_recognition() {
     };
     assert_eq!(waiting(&outbox), (3, 0));
 
-    let results = [completion(a, "hello"), completion(b, "hello"), completion(c, "hello")];
-    let mut written = outbox.complete(&results).unwrap();
-    // 被指向的最后写。
-    assert_eq!(written.last(), Some(&a));
-    written.sort();
-    assert_eq!(written, [a, b, c]);
+    // 从早到晚写，不论交来的先后。
+    let results = [completion(c, "hello"), completion(a, "hello"), completion(b, "hello")];
+    assert_eq!(outbox.complete(&results).unwrap(), [a, b, c]);
+    let written: Vec<_> = due(&outbox)[3..].iter().map(|record| record.wall_time).collect();
+    assert_eq!(written, [at(10), at(20), at(30)].map(|time| Some(unix_seconds(time))));
     assert!(outbox.complete(&results).unwrap().is_empty());
     assert!(outbox.pending_recognitions(10).unwrap().is_empty());
-    let records = due(&outbox);
-    assert_eq!(
-        records[3..].iter().map(|record| record.wall_time).collect::<Vec<_>>().last(),
-        Some(&records[0].wall_time)
-    );
     assert_eq!(waiting(&outbox), (0, 3));
 }
 

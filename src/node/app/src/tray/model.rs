@@ -249,8 +249,8 @@ mod tests {
     use pb::{HubConnection, HubFailure, HubPhase, IssueAction, IssueKind, RecordingState, SettingsPage};
 
     use super::*;
-    use amai_node_core::config::Language;
     use crate::update::UpdateFailure;
+    use amai_node_core::config::Language;
 
     const NOW: &str = "2026-12-27T12:00:00Z";
 
@@ -381,7 +381,10 @@ mod tests {
         let status = with_issue(status, IssueKind::HotKey, &[IssueAction::OpenAssistantSettings], "⌃⌥A");
         let rows = menu(&status, &UpdateState::default());
         assert_eq!(texts(&rows)[0], "Amai is waiting for screen recording permission");
-        assert!(texts(&rows).contains(&"⚠︎ Could not register ⌃⌥A: another app may be using it. Choose a different combination."));
+        assert!(
+            texts(&rows)
+                .contains(&"⚠︎ Could not register ⌃⌥A: another app may be using it. Choose a different combination.")
+        );
         let expected = [
             ("Open Screen Recording Settings…", Command::GrantScreenRecording),
             ("Restart Amai", Command::Relaunch),
@@ -434,7 +437,8 @@ mod tests {
             HubFailure::Rejected,
         ];
         for language in Language::ALL {
-            for phase in [HubPhase::Adopting, HubPhase::UpgradingDatabase, HubPhase::Restarting, HubPhase::Incompatible] {
+            for phase in [HubPhase::Adopting, HubPhase::UpgradingDatabase, HubPhase::Restarting, HubPhase::Incompatible]
+            {
                 let text = message(IssueKind::HubProcess, hub(phase, HubFailure::Unspecified, false), language);
                 assert!(!text.contains('{'), "{text}");
             }
@@ -442,7 +446,9 @@ mod tests {
                 let text = message(IssueKind::HubProcess, hub(HubPhase::Failed, failure, false), language);
                 assert!(!text.contains('{') && !text.is_empty(), "{text}");
             }
-            for phase in [HubPhase::Unreachable, HubPhase::NeedsPairing, HubPhase::IdentityChanged, HubPhase::Incompatible] {
+            for phase in
+                [HubPhase::Unreachable, HubPhase::NeedsPairing, HubPhase::IdentityChanged, HubPhase::Incompatible]
+            {
                 let text = message(IssueKind::HubConnection, hub(phase, HubFailure::Unspecified, true), language);
                 assert!(!text.contains('{'), "{text}");
             }

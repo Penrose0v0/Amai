@@ -43,8 +43,9 @@ describe('data left behind by an upgrade', () => {
     await user.click(question.getByRole('button', { name: '取消' }))
     await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
     expect(leftovers.getByText('1.29 GB')).toBeInTheDocument()
+    expect(leftovers.getByRole('button', { name: '删除…' })).toHaveFocus()
 
-    await user.click(leftovers.getByRole('button', { name: '删除…' }))
+    await user.keyboard('{Enter}')
     await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: '删除' }))
     expect(await leftovers.findByText('已删除。')).toBeInTheDocument()
     expect(leftovers.getByText('没有')).toBeInTheDocument()

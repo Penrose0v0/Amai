@@ -1,12 +1,17 @@
 //! 这台设备此刻的状态，以及需要用户知道的问题（`amai.node.v1.NodeStatus`）。
 //!
-//! 只由各部分的状态算出来，没有自己的状态：菜单、设置页与引导显示的是同一份。只有状态与取值，没有句子
+//! 只由各部分的状态算出来：菜单、设置页与引导显示的是同一份（[`StatusBoard`]）。只有状态与取值，没有句子
 //!（界面与外壳各自按语言给出文字），也不含任何采集到的内容。
+
+use std::sync::Mutex;
 
 use amai_contract::hub as hubpb;
 use amai_contract::node as pb;
+use tokio::sync::watch;
 
+use crate::outbox::OutboxStatus;
 use crate::platform::{Permission, PermissionStatus};
+use crate::wire::timestamp;
 
 /// 连续失败这么多次才提示：偶尔一次会自己恢复。
 const GENERATION_FAILURE_THRESHOLD: i32 = 3;
@@ -50,6 +55,61 @@ pub struct PermissionReading {
     pub status: PermissionStatus,
     /// 启动时还没有、运行中才授予的，且这个系统要重新启动应用才生效。
     pub needs_relaunch: bool,
+}
+
+/// 各部分的状态汇在这里，每变一次重算一遍，真的变了才通知。
+pub struct StatusBoard {
+    inputs: Mutex<StatusInputs>,
+    status: watch::Sender<Status>,
+}
+
+impl StatusBoard {
+    pub fn new(inputs: StatusInputs) -> Self {
+        Self { status: watch::Sender::new(status(&inputs)), inputs: Mutex::new(inputs) }
+    }
+
+    pub fn subscribe(&self) -> watch::Receiver<Status> {
+        self.status.subscribe()
+    }
+
+    pub fn update(&self, change: impl FnOnce(&mut StatusInputs)) {
+        // 拿着锁发布：两处同时改时，后发布的那份一定包含了两处的改动。
+        let mut inputs = self.inputs.lock().unwrap();
+        change(&mut inputs);
+        let status = status(&inputs);
+        self.status.send_if_modified(|current| {
+            let changed = *current != status;
+            *current = status;
+            changed
+        });
+    }
+
+    /// 跟着一个来源，直到它不再变化。
+    pub async fn follow<T: Clone>(&self, mut source: watch::Receiver<T>, apply: impl Fn(&mut StatusInputs, T)) {
+        loop {
+            let value = source.borrow_and_update().clone();
+            self.update(|inputs| apply(inputs, value));
+            if source.changed().await.is_err() {
+                return;
+            }
+        }
+    }
+}
+
+fn status(inputs: &StatusInputs) -> Status {
+    Status { node: node_status(inputs), generation: inputs.generation.clone() }
+}
+
+pub fn outbox_message(outbox: &OutboxStatus) -> pb::Outbox {
+    let count = |count: u64| i64::try_from(count).unwrap_or(i64::MAX);
+    pb::Outbox {
+        pending: count(outbox.pending()),
+        pending_bytes: count(outbox.bytes),
+        oldest_pending_time: outbox.oldest.map(timestamp).into(),
+        last_accepted_time: outbox.last_accepted.map(timestamp).into(),
+        dropped: count(outbox.overflowed),
+        ..Default::default()
+    }
 }
 
 pub fn node_status(inputs: &StatusInputs) -> pb::NodeStatus {
@@ -219,6 +279,29 @@ mod tests {
 
     fn actions(inputs: &StatusInputs) -> Vec<Action> {
         issues(inputs).iter().flat_map(|issue| issue.actions.iter().map(|action| action.as_known().unwrap())).collect()
+    }
+
+    #[tokio::test]
+    async fn the_board_publishes_only_real_changes() {
+        let board = StatusBoard::new(healthy());
+        let mut status = board.subscribe();
+        board.update(|inputs| inputs.recording = recording(RecordingState::Running));
+        assert!(!status.has_changed().unwrap());
+
+        // 界面的状态没有变，菜单要用的变了：照样通知。
+        board.update(|inputs| inputs.generation.as_mut().unwrap().pending_regenerations = 3);
+        assert!(status.has_changed().unwrap());
+        assert_eq!(status.borrow_and_update().generation.as_ref().unwrap().pending_regenerations, 3);
+
+        let source = watch::Sender::new(HubPhase::Connected);
+        let following = board.follow(source.subscribe(), |inputs, phase| inputs.hub = hub(phase, false));
+        let changing = async {
+            source.send_replace(HubPhase::Restarting);
+            status.changed().await.unwrap();
+            assert_eq!(status.borrow_and_update().node.issues.len(), 1);
+            drop(source);
+        };
+        tokio::join!(following, changing);
     }
 
     #[test]
