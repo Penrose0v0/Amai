@@ -1,5 +1,14 @@
-import { Unfinished } from '@/components/unfinished'
+import { FormPage } from '@/components/form'
+import { RemoteHubNotice } from '@/components/remote-hub-notice'
+import { MemoryGenerationSection } from './model/generation'
+import { ModelProviderForm } from './model/provider-form'
 
 export default function ModelSettings() {
-  return <Unfinished file="settings/pages/model.tsx" />
+  return (
+    <FormPage>
+      <RemoteHubNotice />
+      <MemoryGenerationSection />
+      <ModelProviderForm />
+    </FormPage>
+  )
 }

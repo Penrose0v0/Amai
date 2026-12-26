@@ -14,8 +14,7 @@ fn main() {
     let frontend = frontend_dist();
     merge_config(serde_json::json!({ "build": { "frontendDist": frontend } }));
 
-    let attributes =
-        tauri_build::Attributes::new().app_manifest(tauri_build::AppManifest::new().commands(COMMANDS));
+    let attributes = tauri_build::Attributes::new().app_manifest(tauri_build::AppManifest::new().commands(COMMANDS));
     if let Err(error) = tauri_build::try_build(attributes) {
         panic!("tauri build script failed: {error:#}");
     }

@@ -1,1 +1,7 @@
-{}
+{
+  "上个月": { "en": "Previous Month", "ja": "前の月" },
+  "下个月": { "en": "Next Month", "ja": "次の月" },
+  "找到 1 条活动": { "en": "1 activity found", "ja": "アクティビティが 1 件見つかりました" },
+  "没有「{0}」的结果": { "en": "No Results for “{0}”", "ja": "“{0}”の検索結果はありません" },
+  "检查拼写或尝试新的搜索。": { "en": "Check the spelling or try a new search.", "ja": "スペルを確認するか、新しい検索を試してください。" }
+}

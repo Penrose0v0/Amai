@@ -3,6 +3,7 @@
 use std::ptr;
 
 use windows::Win32::Foundation::{ERROR_CLASS_ALREADY_EXISTS, HINSTANCE, HWND, LPARAM, LRESULT, WPARAM};
+use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoInitializeEx, CoUninitialize};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Registry::{HKEY_CURRENT_USER, RRF_RT_REG_DWORD, RegGetValueW};
 use windows::Win32::UI::WindowsAndMessaging::{
@@ -33,6 +34,7 @@ impl MessageWindow {
     /// `class` 是窗口类的名字，在这个进程里每种窗口一个。消息在创建它的线程的消息循环里交给 `handler`。
     pub fn new(
         class: &str,
+        title: &HSTRING,
         kind: Kind,
         handler: impl Fn(HWND, u32, WPARAM, LPARAM) -> Option<LRESULT> + 'static,
     ) -> Result<Self> {
@@ -46,7 +48,7 @@ impl MessageWindow {
             CreateWindowExW(
                 WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
                 &class,
-                &class,
+                title,
                 WS_POPUP,
                 0,
                 0,
@@ -111,6 +113,20 @@ unsafe extern "system" fn window_procedure(hwnd: HWND, message: u32, wparam: WPA
             .and_then(|handler| handler(hwnd, message, wparam, lparam))
             .unwrap_or_else(|| DefWindowProcW(hwnd, message, wparam, lparam))
     }
+}
+
+/// 在一个新的线程上执行，线程有单线程的 COM 环境：资源管理器的函数与对话框要求这样，它们还可能很久才返回。
+pub(crate) fn in_apartment(work: impl FnOnce() + Send + 'static) {
+    std::thread::spawn(move || {
+        // SAFETY: 这个线程只做这一件事，结束之前释放。
+        unsafe {
+            let is_initialized = CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE).is_ok();
+            work();
+            if is_initialized {
+                CoUninitialize();
+            }
+        }
+    });
 }
 
 // MARK: 深色与浅色

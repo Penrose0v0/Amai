@@ -18,8 +18,8 @@ use objc2_core_graphics::{
 use objc2_foundation::{NSFileManager, NSString};
 use objc2_image_io::CGImageDestination;
 
-/// 图标的边长上限（像素）。系统图标最大 1024，再大没有意义，也不该由请求决定要分配多少内存。
-const MAX_ICON_SIZE: u32 = 1024;
+/// 图标的边长上限（像素）。界面用不到更大的，记住的图标也不会因此占用太多内存。
+const MAX_ICON_SIZE: u32 = 256;
 /// 记住的应用个数。图标每个几 KB，画一次要几毫秒；时间线上常见的应用远少于这个数。
 const CACHE_CAPACITY: usize = 256;
 
@@ -70,8 +70,11 @@ fn look_up(app_id: &str, icon_size: u32) -> Option<AppInfo> {
     // 用户在访达里打开了"显示所有文件扩展名"时，显示名带着 `.app`。
     let name = NSFileManager::defaultManager().displayNameAtPath(&path).to_string();
     let name = name.strip_suffix(".app").unwrap_or(&name).to_owned();
+    if icon_size == 0 {
+        return Some(AppInfo { name, icon: None });
+    }
     let icon = icon_png(&workspace.iconForFile(&path), icon_size);
-    if icon.is_none() && icon_size > 0 {
+    if icon.is_none() {
         tracing::warn!("an application icon could not be rendered");
     }
     Some(AppInfo { name, icon })

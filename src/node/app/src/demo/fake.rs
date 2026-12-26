@@ -73,8 +73,7 @@ struct State {
 impl FakeNode {
     pub fn new(handles: Handles, behavior: Behavior) -> Self {
         let hot_key = HotKey::presets(Os::CURRENT)[2].to_message(Os::CURRENT);
-        let mut status = ShellStatus::default();
-        status.node = pb::NodeStatus {
+        let status = pb::NodeStatus {
             recording: Some(pb::Recording { state: pb::RecordingState::Paused.into(), ..Default::default() }).into(),
             onboarding_required: behavior.onboarding_required,
             platform: if cfg!(windows) { pb::Platform::Windows } else { pb::Platform::Macos }.into(),
@@ -92,7 +91,7 @@ impl FakeNode {
             [pb::Window::Main, pb::Window::Settings].map(|window| (window as i32, watch::Sender::new(None)));
         Self(Arc::new(State {
             handles,
-            status: watch::Sender::new(status),
+            status: watch::Sender::new(ShellStatus { node: status, generation: None }),
             language: watch::Sender::new(behavior.language.tag().into()),
             preferences: Mutex::new(preferences),
             hot_key: watch::Sender::new((!behavior.onboarding_required).then_some(hot_key)),
@@ -478,7 +477,11 @@ fn answer(
 struct FakeHub(Arc<State>);
 
 impl HubForward for FakeHub {
-    fn forward(&self, request: Request<Bytes>, _: Priority) -> BoxFuture<'static, Result<Response<Body>, ConnectError>> {
+    fn forward(
+        &self,
+        request: Request<Bytes>,
+        _: Priority,
+    ) -> BoxFuture<'static, Result<Response<Body>, ConnectError>> {
         let state = self.0.clone();
         Box::pin(async move {
             let path = request.uri().path();

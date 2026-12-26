@@ -1,9 +1,10 @@
-/** 保存在 Hub 上的设置（amai.v1.SettingsService）：读取，以及只改其中几项。 */
+/** 保存在 Hub 上的设置与密钥（amai.v1.SettingsService）：读取，以及只改其中几项。 */
 import { create, type MessageInitShape } from '@bufbuild/protobuf'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
-import { GetSettingsResponseSchema, SettingsService, type HostSettingsSchema, type UpdateSettingsResponse } from '@/gen/amai/v1/settings_pb'
-import { call, rpcQuery } from './rpc'
+import { GetSettingsResponseSchema, type HostSettingsSchema, type SecretName, SettingsService, type UpdateSettingsResponse } from '@/gen/amai/v1/settings_pb'
+import { StatusService } from '@/gen/amai/v1/status_pb'
+import { call, invalidate, rpcQuery } from './rpc'
 
 const query = () => rpcQuery(SettingsService.method.getSettings, {})
 
@@ -41,4 +42,16 @@ export async function updateHubSettings(client: QueryClient, { paths, settings }
 export function useUpdateHubSettings() {
   const client = useQueryClient()
   return useMutation({ mutationFn: (change: HubSettingsChange) => updateHubSettings(client, change) })
+}
+
+/** 各个密钥有没有保存，以及掩码。明文只能写入，读不回来。 */
+export function useSecrets() {
+  return useQuery(rpcQuery(SettingsService.method.listSecrets, {}))
+}
+
+/** 保存一个密钥；不给 `value` 就是删除。Hub 不为密钥发变更通知，由这里让取决于它的状态重读。 */
+export async function writeSecret(client: QueryClient, name: SecretName, value?: string): Promise<void> {
+  if (value === undefined) await call(SettingsService.method.deleteSecret, { name })
+  else await call(SettingsService.method.setSecret, { name, value })
+  await invalidate(client, SettingsService, StatusService)
 }

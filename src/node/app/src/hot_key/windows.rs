@@ -5,6 +5,7 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
     HOT_KEY_MODIFIERS, MOD_ALT, MOD_CONTROL, MOD_NOREPEAT, MOD_SHIFT, MOD_WIN, RegisterHotKey, UnregisterHotKey,
 };
 use windows::Win32::UI::WindowsAndMessaging::WM_HOTKEY;
+use windows::core::HSTRING;
 
 use super::{Combination, HotKeyError, Modifiers};
 use crate::win32::{Kind, MessageWindow};
@@ -21,7 +22,7 @@ const ID: i32 = 1;
 impl HotKeys {
     /// `on_press` 在主线程的消息循环里调用。
     pub fn new(on_press: impl Fn() + 'static) -> Result<Self, HotKeyError> {
-        let window = MessageWindow::new("AmaiHotKey", Kind::MessageOnly, move |_, message, _, _| {
+        let window = MessageWindow::new("AmaiHotKey", &HSTRING::new(), Kind::MessageOnly, move |_, message, _, _| {
             (message == WM_HOTKEY).then(|| {
                 on_press();
                 LRESULT(0)

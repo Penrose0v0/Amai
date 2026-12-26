@@ -7,9 +7,9 @@ use std::time::Duration;
 use amai_contract::hub::{GapNotice, stream_record::Body};
 use rusqlite::Connection;
 
-use super::super::OutboxError;
 use super::super::records::{Record, RecordKind};
 use super::super::store::{Limits, Outbox, Settlement, Verdict};
+use super::super::{OutboxError, unix_seconds};
 use super::*;
 use crate::clock::Clock;
 use crate::wire;
@@ -193,10 +193,14 @@ fn records_past_the_retention_period_become_a_gap_even_without_new_ones() {
     let directory = tempfile::tempdir().unwrap();
     let clock = clock();
     let outbox = open_with(directory.path(), Limits::default(), &clock);
-    outbox.append(&batch_with_image(1, 0, 1)).unwrap();
+    let mut expiring = batch_with_image(1, 0, 1);
+    expiring.surfaces.push(deferred_surface(surface_id(1, 2), None));
+    outbox.append(&expiring).unwrap();
     outbox.append(&batch(2, 7200)).unwrap();
     clock.set_now(at(30 * 86400 + 60));
     outbox.trim().unwrap();
+    // Hub 上不会有这一批了，它的面不必再识别。
+    assert_eq!(outbox.status().unwrap().awaiting_recognition, 0);
     let records = due(&outbox);
     assert_eq!(gap(&records[0]).reason, "retention");
     assert_eq!((gap(&records[0]).dropped_batches, gap(&records[0]).dropped_images), (1, 1));
@@ -604,19 +608,13 @@ fn surfaces_with_the_same_picture_wait_for_one_recognition() {
     };
     assert_eq!(waiting(&outbox), (3, 0));
 
-    let results = [completion(a, "hello"), completion(b, "hello"), completion(c, "hello")];
-    let mut written = outbox.complete(&results).unwrap();
-    // 被指向的最后写。
-    assert_eq!(written.last(), Some(&a));
-    written.sort();
-    assert_eq!(written, [a, b, c]);
+    // 从早到晚写，不论交来的先后。
+    let results = [completion(c, "hello"), completion(a, "hello"), completion(b, "hello")];
+    assert_eq!(outbox.complete(&results).unwrap(), [a, b, c]);
+    let written: Vec<_> = due(&outbox)[3..].iter().map(|record| record.wall_time).collect();
+    assert_eq!(written, [at(10), at(20), at(30)].map(|time| Some(unix_seconds(time))));
     assert!(outbox.complete(&results).unwrap().is_empty());
     assert!(outbox.pending_recognitions(10).unwrap().is_empty());
-    let records = due(&outbox);
-    assert_eq!(
-        records[3..].iter().map(|record| record.wall_time).collect::<Vec<_>>().last(),
-        Some(&records[0].wall_time)
-    );
     assert_eq!(waiting(&outbox), (0, 3));
 }
 
