@@ -261,6 +261,8 @@ struct HubMCPForwardingTests {
         #expect(plan([]) == .issue(replacing: []))
         #expect(plan([], device: "laptop") == .leaveToOtherDevice)
         #expect(plan([], device: "laptop", requested: true) == .issue(replacing: []))
+        // 几台设备共用的 Agent：每台各有自己的令牌。
+        #expect(HubMCPTokens.plan(for: "a", records: [here], fileFingerprint: nil, deviceId: "laptop", requested: true, shared: true) == .issue(replacing: []))
         var revoked = here
         revoked.revoked = true
         #expect(plan([revoked], file: "f1") == .issue(replacing: []))

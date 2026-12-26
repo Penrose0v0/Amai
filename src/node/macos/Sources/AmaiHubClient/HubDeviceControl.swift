@@ -106,7 +106,7 @@ public struct HubDeviceApproval: Sendable, Equatable, Identifiable {
 }
 
 /// 用户选过"一段时间内允许"、还没到期的一项。
-public struct HubDeviceLease: Sendable, Equatable {
+public struct HubDeviceLease: Sendable, Hashable {
     public var principal: String
     public var deviceId: String
     public var deviceName: String

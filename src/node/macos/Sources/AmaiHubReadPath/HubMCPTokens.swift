@@ -115,22 +115,28 @@ public struct HubMCPTokens: Sendable {
     }
 
     /// 由 Hub 上的记录与手里的令牌文件决定做什么。`requested`：用户正在这台设备上给它授权（而不是就绪之后的例行补签）。
-    static func plan(for name: String, records: [Record], fileFingerprint: String?, deviceId: String?, requested: Bool) -> Plan {
+    static func plan(
+        for name: String, records: [Record], fileFingerprint: String?, deviceId: String?, requested: Bool, shared: Bool = false
+    ) -> Plan {
         let active = records.filter { $0.client == name && !$0.revoked }
         if let fileFingerprint, active.contains(where: { $0.fingerprint == fileFingerprint }) { return .keep }
         let mine = active.filter { $0.deviceId == deviceId }
         if !mine.isEmpty { return .issue(replacing: mine.map(\.id)) }
-        if !active.isEmpty { return .leaveToOtherDevice }
+        if !active.isEmpty, !shared { return .leaveToOtherDevice }
         // 哪里都没有令牌：从 v0.3.x 接管过来的授权只可能属于 Hub 所在的机器；别的设备等用户在它上面授权时才签发。
         return requested || deviceId == nil ? .issue(replacing: []) : .leaveToOtherDevice
     }
 
     /// 确保这个客户端在这台设备上有可用的令牌文件（`plan`）。用户在这台设备上给它授权时调用。
-    public func ensureToken(for name: String) async throws { try await ensureToken(for: name, requested: true) }
+    /// - Parameter shared: 几台设备都用它（Amai Agent）：别处已经有令牌时，这里照样签发自己的一个。
+    public func ensureToken(for name: String, shared: Bool = false) async throws {
+        try await ensureToken(for: name, requested: true, shared: shared)
+    }
 
-    private func ensureToken(for name: String, requested: Bool) async throws {
+    private func ensureToken(for name: String, requested: Bool, shared: Bool = false) async throws {
         let plan = Self.plan(
-            for: name, records: try await records(), fileFingerprint: fileFingerprint(for: name), deviceId: deviceId, requested: requested
+            for: name, records: try await records(), fileFingerprint: fileFingerprint(for: name), deviceId: deviceId,
+            requested: requested, shared: shared
         )
         guard case .issue(let replaced) = plan else { return }
         try write(try await issue(name), for: name)

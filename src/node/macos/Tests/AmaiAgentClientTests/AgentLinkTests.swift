@@ -139,7 +139,7 @@ struct AgentLinkTests {
         let shown: [Shown] = try await server.client.call("GET", "/v1/pairing")
         let code = try #require(shown.first { $0.name == "测试 Mac" }).code
         #expect(try await pairing.complete(code: "0000-0000") == .wrongCode(attemptsLeft: 2))
-        guard case .paired(let address, let token) = try await pairing.complete(code: code.lowercased().replacing("-", with: " ")) else {
+        guard case .paired(let address, let token, let paired) = try await pairing.complete(code: code.lowercased().replacing("-", with: " ")) else {
             Issue.record("not paired"); return
         }
         #expect(address.port == server.remotePort && pairing.expiresAt > Date())
@@ -154,9 +154,7 @@ struct AgentLinkTests {
         let other = try #require(RemoteHubAddress(address: address.text, fingerprint: String(repeating: "ab", count: 32)))
         await #expect(throws: AgentError.identityMismatch) { try await AgentClient(endpoint: .remote(other, token: token)).settings() }
 
-        struct Client: Decodable { var id: String }
-        let clients: [Client] = try await server.client.call("GET", "/v1/clients")
-        _ = try await server.client.exchange("DELETE", "/v1/clients/\(try #require(clients.first).id)")
+        try await link.client.removeClient(paired)
         await #expect(throws: AgentError.unauthorized) { try await link.client.sessions() }
         await link.stop()
         await local.stop()

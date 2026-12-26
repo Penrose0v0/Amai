@@ -8,8 +8,8 @@ import Foundation
 /// 证明绑着这台设备看到的证书，所以中间有人时会失败；完成之前得到的一切都未经证实，不保存。
 public struct AgentPairing: Sendable {
     public enum Completion: Sendable, Equatable {
-        /// 已配对：由调用方保存地址（带着证书指纹）与令牌。
-        case paired(RemoteHubAddress, token: String)
+        /// 已配对：由调用方保存地址（带着证书指纹）与令牌。`client` 是 Agent 给这台设备的编号，取消配对时用。
+        case paired(RemoteHubAddress, token: String, client: String)
         case wrongCode(attemptsLeft: Int)
     }
 
@@ -57,7 +57,7 @@ public struct AgentPairing: Sendable {
         do {
             let reply: Reply = try await client.call("POST", "/v1/pair/\(id)", body: Request(proof: proof.deviceProof))
             guard proof.verifies(hubProof: reply.proof, deviceId: reply.client) else { throw AgentError.notVerified }
-            return .paired(address, token: token)
+            return .paired(address, token: token, client: reply.client)
         } catch let error as WrongPairingCode {
             return .wrongCode(attemptsLeft: error.attemptsLeft)
         }

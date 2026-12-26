@@ -40,6 +40,11 @@ public struct AgentClient: Sendable {
         try await call("GET", "/v1/amai")
     }
 
+    /// 让 Agent 不再接受一台配对过的设备。
+    public func removeClient(_ id: String) async throws {
+        _ = try await exchange("DELETE", "/v1/clients/\(id)")
+    }
+
     func call<Reply: Decodable>(_ method: String, _ path: String, body: (some Encodable)? = String?.none) async throws -> Reply {
         try AgentJSON.decode(Reply.self, try await exchange(method, path, body: body.map { try AgentJSON.encode($0) } ?? Data()))
     }
