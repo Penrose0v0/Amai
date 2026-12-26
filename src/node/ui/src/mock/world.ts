@@ -7,6 +7,7 @@ import { HubPhase, Platform, RecordingState, type WatchNavigationResponseSchema,
 import type { Locale } from '@/lib/i18n'
 import { platform } from '@/lib/platform'
 import { Cell } from './cell'
+import { ExportScenario } from './exports'
 import { seedStore, type Scale } from './seed'
 import { Store } from './store'
 
@@ -29,6 +30,7 @@ export type Destination = NonNullable<MessageInitShape<typeof WatchNavigationRes
 
 export class MockWorld {
   readonly store = new Store()
+  readonly exports = new ExportScenario()
   readonly node = new Cell<NodeState>({ recording: RecordingState.RUNNING, hub: HubPhase.CONNECTED, remote: false, onboardingRequired: false })
   readonly navigation = new Cell<{ window: Window; destination: Destination } | undefined>(undefined)
   /** 交给系统浏览器打开的地址与页面：只记下来，不真的打开。 */

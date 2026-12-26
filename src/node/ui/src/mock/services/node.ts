@@ -3,7 +3,7 @@ import { create, type MessageInitShape } from '@bufbuild/protobuf'
 import { Code, ConnectError, type ServiceImpl } from '@connectrpc/connect'
 import { type AssistantService as NodeAssistantService, type PanelState, PanelStateSchema } from '@/gen/amai/node/v1/assistant_pb'
 import { type DeviceService, JoinError, type JoinState, type JoinStateSchema, JoinStep } from '@/gen/amai/node/v1/devices_pb'
-import type { ExportService } from '@/gen/amai/node/v1/export_pb'
+import { ExportConflictReason, type ExportService } from '@/gen/amai/node/v1/export_pb'
 import {
   HubPhase,
   InterfaceLanguage,
@@ -245,20 +245,44 @@ export function nodeServices(world: MockWorld) {
 
   // 导出
 
-  const folder = { id: 'folder-1', path: mac ? '/Users/demo/Documents/Amai export' : 'C:\\Users\\demo\\Documents\\Amai export', reserved: false }
+  const { exports } = world
+  const folder = { id: 'folder-1', path: mac ? '/Users/demo/Documents/Amai export' : 'C:\\Users\\demo\\Documents\\Amai export' }
+  const EXPORTED_FILES = 9
+  let exportedBefore = false
   const exportCounts = () => ({ memories: store.memories.size, activities: store.activities.size, notes: store.notes.size })
+  const writing = async (signal: AbortSignal) => {
+    await pause(500, signal)
+    if (exports.choice === 'reserved') throw new ConnectError('the folder is used by the automatic export', Code.FailedPrecondition)
+    if (exports.failing) throw new ConnectError('the export could not be written: storage full', Code.Internal)
+  }
   const exportService: ServiceImpl<typeof ExportService> = {
-    chooseFolder: () => ({ folder }),
-    async exportMarkdown(_, { signal }) {
-      await pause(700, signal)
+    chooseFolder: () => (exports.choice === 'cancel' ? {} : { folder: { ...folder, reserved: exports.choice === 'reserved' } }),
+    async exportMarkdown({ replace }, { signal }) {
+      await writing(signal)
       lastExport = Date.now()
-      return { written: 9, unchanged: 0, ...exportCounts() }
+      // 读不出来的文件不会被替换：没有办法先另存它。
+      const agreed = exports.conflicts.filter(({ path, reason }) => replace.includes(path) && reason !== ExportConflictReason.UNREADABLE)
+      exports.conflicts = exports.conflicts.filter((conflict) => !agreed.includes(conflict))
+      const settled = EXPORTED_FILES - exports.conflicts.length
+      const written = exportedBefore ? agreed.length : settled
+      exportedBefore = true
+      return {
+        written,
+        unchanged: settled - written,
+        conflicts: exports.conflicts.map((conflict) => ({ ...conflict, pendingPath: `.conflicts/${conflict.path}` })),
+        replaced: agreed.map(({ path }) => ({ path, userCopyPath: `.conflicts/${path.replace(/^.*\//, '').replace('.md', '')}.user-20261204-180000.md` })),
+        suppressedBlocks: exports.suppressed,
+        ...exportCounts(),
+      }
     },
     async exportJson(_, { signal }) {
-      await pause(700, signal)
-      return { fileName: 'amai-export.json', bytes: 842_311n, ...exportCounts() }
+      await writing(signal)
+      return { fileName: 'amai-memory-20261204-180000.json', bytes: 842_311n, ...exportCounts() }
     },
-    revealExport: () => ({}),
+    revealExport({ path }) {
+      exports.revealed.push(path)
+      return {}
+    },
   }
 
   // 助手
