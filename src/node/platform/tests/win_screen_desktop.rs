@@ -9,6 +9,8 @@ use std::time::{Duration, Instant};
 
 use amai_node_core::geometry::Rect;
 use amai_node_core::image::PixelImage;
+use amai_node_core::perception::privacy::{ExcludedApps, ExclusionRules};
+use amai_node_core::perception::windows::{WindowFilter, WindowInventory, WindowPrivacyRule};
 use amai_node_core::platform::{
     ExclusionPlan, RawWindow, ScreenCapture, ScreenCaptureError, ScreenCaptureRequest, ScreenSource, VisibleWindow,
 };
@@ -69,14 +71,28 @@ fn a_whole_display_is_captured_pixel_for_pixel() {
     assert_eq!(result.focus_display_id, result.frames.first().map(|frame| frame.display_id));
 }
 
+/// 用户加了一条规则（标题包含 `title`）之后，核心由窗口清单算出的范围。只看自己的窗口：幕布后面用户的窗口也在清单里。
+fn plan_with_a_rule(stage: &Stage, title: &str) -> ExclusionPlan {
+    let rule = WindowPrivacyRule { app_id: None, title_contains: title.into() };
+    let rules = ExclusionRules::new(ExcludedApps::default(), vec![rule], true, ["Amai.exe"]);
+    let (own, filter) = (std::process::id(), WindowFilter::default());
+    let mut snapshot = stage.snapshot();
+    snapshot.windows.retain(|window| window.pid == own);
+    WindowInventory::build(&snapshot, Some(own), &filter, &rules.windows, false).exclusion_plan()
+}
+
 #[test]
 #[ignore = "needs a signed-in desktop"]
 fn excluded_windows_never_reach_the_image() {
     let stage = Stage::set();
     // 从后到前：被遮住一角的允许窗口、被排除的窗口、盖在它上面的允许窗口。
     let below = Window::open(Spec { title: "Below", frame: (200, 200, 400, 300), ..Spec::default() });
-    let secret =
-        Window::open(Spec { title: "Secret", frame: (500, 400, 400, 300), fill: Fill::Solid(RED), ..Spec::default() });
+    let secret = Window::open(Spec {
+        title: "Minutes ＳＥＣＲＥＴ",
+        frame: (500, 400, 400, 300),
+        fill: Fill::Solid(RED),
+        ..Spec::default()
+    });
     let above = Window::open(Spec { title: "Above", frame: (700, 600, 500, 300), ..Spec::default() });
     let source = GraphicsCapture::new();
     let before = main_display(&stage, &capture(&stage, &source, ExclusionPlan::default()));
@@ -84,7 +100,7 @@ fn excluded_windows_never_reach_the_image() {
 
     let ours = stage.ours();
     let titles: Vec<_> = ours.iter().map(|window| window.title.as_deref().unwrap()).collect();
-    assert_eq!(titles, ["Above", "Secret", "Below"], "front to back");
+    assert_eq!(titles, ["Above", "Minutes ＳＥＣＲＥＴ", "Below"], "front to back");
     let listed = |window: &Window| stage.listed(window);
     let plan = ExclusionPlan {
         excluded_regions: vec![Rect::new(500.0, 400.0, 400.0, 200.0), Rect::new(500.0, 600.0, 200.0, 100.0)],
@@ -94,6 +110,7 @@ fn excluded_windows_never_reach_the_image() {
         ],
     };
     assert_eq!(listed(&secret).frame, Rect::new(500.0, 400.0, 400.0, 300.0));
+    assert_eq!(plan_with_a_rule(&stage, "secret"), plan);
     let image = main_display(&stage, &capture(&stage, &source, plan));
     assert_eq!(count(&image, RED), 0);
     assert_eq!(mismatches(&image, (700, 600, 1200, 900), |x, y| coordinate_color(x - 700, y - 600)), 0);
