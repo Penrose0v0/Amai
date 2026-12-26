@@ -6,10 +6,12 @@ import { Segmented } from '@/components/ui/segmented'
 import { NodeService, Window } from '@/gen/amai/node/v1/node_pb'
 import { t } from '@/lib/i18n'
 import { useCommandKey } from '@/lib/list-navigation'
+import { useNodeStatus } from '@/lib/node-status'
 import { platform } from '@/lib/platform'
 import { useWatch } from '@/lib/streams'
 import { cn } from '@/lib/utils'
 import { MainWindowContext, PAGES, PageContext, useInspectorWidth, type Destinations, type EraseRequest, type MainPage } from './frame'
+import { HubStandstill, standstill } from './hub-standstill'
 
 const CONTENT: Record<MainPage, React.LazyExoticComponent<() => ReactNode>> = {
   activity: lazy(() => import('./activity/activity-page')),
@@ -97,12 +99,16 @@ export function MainWindow() {
   useCommandKey('3', () => open('screen'))
   useCommandKey('f', () => searchField.current?.select())
 
+  const status = useNodeStatus()
+  const blocked = status && standstill(status)
   const current = search[page] ?? NO_SEARCH
   const inspectorOpen = inspectors[page] ?? false
   const drag = platform() === 'macos' ? { 'data-tauri-drag-region': true } : {}
   return (
     <MainWindowContext value={mainWindow}>
-      <div className="relative h-full">
+      {/* 各页留在下面：好了之后还是原来的样子。 */}
+      {blocked ? <HubStandstill issue={blocked} status={status} /> : null}
+      <div className="relative h-full" inert={Boolean(blocked)}>
         {/*
           顶栏浮在内容与检查器上面。两侧按同样的比例分掉剩下的宽度，切换页面的控件就在内容区的正中；打开检查器之后右侧多出
           检查器那一段，它跟着内容区移动，搜索框落在检查器上方。放不下时先缩搜索框。
@@ -114,7 +120,11 @@ export function MainWindow() {
             aria-label={t('页面')}
             value={page}
             onValueChange={(next) => open(next)}
-            options={PAGES.map((value) => ({ value, label: pageTitle(value) }))}
+            options={PAGES.map((value) => ({
+              value,
+              label: pageTitle(value),
+              title: t('活动：你做了什么。记忆：Amai 了解到了什么。屏幕记录：Amai 实际看到了什么。'),
+            }))}
           />
           <div className="flex min-w-min shrink grow items-center" style={{ flexBasis: inspectorOpen ? inspectorWidth : 0 }} {...drag}>
             <div className="flex flex-1 items-center justify-end pr-4 pl-2" {...drag}>
@@ -128,7 +138,8 @@ export function MainWindow() {
                 className="w-full max-w-[326px]"
                 label={searchLabel(page)}
                 value={current.text}
-                onValueChange={(text) => setSearch((all) => ({ ...all, [page]: { ...current, text } }))}
+                // 删到一个字也不剩就是不搜了，不用再按回车。
+                onValueChange={(text) => setSearch((all) => ({ ...all, [page]: { ...current, text, submitted: text === '' ? '' : current.submitted } }))}
                 onSubmit={(text) => setSearch((all) => ({ ...all, [page]: { text, submitted: text.trim(), submission: current.submission + 1 } }))}
               />
             </div>
