@@ -10,7 +10,6 @@ use std::time::Duration;
 
 use amai_contract::hub::PrivacyLevel;
 use amai_node_core::capture::{CapturedSurface, TextExtraction};
-use amai_node_core::hub::testing::{HUB_BINARY, IsolatedHub};
 use amai_node_core::outbox::{
     EraseError, EraseScope, HubIngestTransport, IngestOptions, IngestTransport, Limits, OutboxStatus, TimeRange,
 };
@@ -18,14 +17,6 @@ use connectrpc::ErrorCode;
 use outbox_support::*;
 use seal_fixtures::{SECRET, recognized};
 use uuid::Uuid;
-
-async fn launch() -> Option<IsolatedHub> {
-    let Some(binary) = IsolatedHub::binary() else {
-        eprintln!("skipped: {HUB_BINARY} is not set");
-        return None;
-    };
-    Some(IsolatedHub::launch(binary).await.unwrap())
-}
 
 fn surfaces(device: u32, batches: std::ops::RangeInclusive<u32>) -> Vec<Uuid> {
     batches.map(|n| surface_id(device, n)).collect()
@@ -421,13 +412,13 @@ async fn text_that_is_recognized_later_completes_what_was_uploaded_before() {
     assert_eq!(contents.observation(first).await.unwrap().ocr_state, "deferred");
 
     // 识别期间用户删除了第三批的时间：做完的结果不写回去。
-    let tasks = RecognitionQueue::pending(&node.pipeline, 10).await.unwrap();
+    let tasks = RecognitionQueue::pending(&*node.pipeline, 10).await.unwrap();
     assert_eq!(tasks.iter().map(|task| task.targets.len()).collect::<Vec<_>>(), [2, 1]);
     node.erase(during(3, 3)).await.unwrap();
     let recognized = recognized(&format!("Quantum computing\nexport KEY={SECRET}"));
     let completions =
         (1..=3).map(|n| sealer().seal_recognition(surface_id(1, n), Some("com.apple.Notes"), &recognized));
-    RecognitionQueue::complete(&node.pipeline, completions.collect()).await.unwrap();
+    RecognitionQueue::complete(&*node.pipeline, completions.collect()).await.unwrap();
     node.is_drained().await;
     for n in 1..=2 {
         let found = contents.observation(surface_id(1, n)).await.unwrap();

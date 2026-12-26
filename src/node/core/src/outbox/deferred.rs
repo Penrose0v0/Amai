@@ -204,13 +204,6 @@ pub(super) fn insert(
     Ok(())
 }
 
-/// 它指向别的面（画面相同，只识别一次）。
-pub(super) fn is_follower(tx: &Transaction<'_>, id: &str) -> Result<bool> {
-    let mut statement =
-        tx.prepare_cached("SELECT EXISTS(SELECT 1 FROM deferred WHERE observation_id = ?1 AND same_as IS NOT NULL)")?;
-    Ok(statement.query_row([id], |row| row.get(0))?)
-}
-
 /// 结束一个面的等待，返回它所在批次的时间；已经不在等待中时为 `None`。
 pub(super) fn take(tx: &Transaction<'_>, id: &str) -> Result<Option<f64>> {
     let mut statement = tx.prepare_cached("DELETE FROM deferred WHERE observation_id = ?1 RETURNING wall_time")?;

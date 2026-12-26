@@ -19,7 +19,7 @@ use amai_node_core::hub::endpoint::RemoteHubAddress;
 use amai_node_core::hub::errors::HubTransportError;
 use amai_node_core::hub::keys::DeviceKeyStore;
 use amai_node_core::hub::remote::RemoteHub;
-use amai_node_core::hub::testing::{IsolatedHub, MemorySecrets};
+use amai_node_core::hub::testing::{HUB_BINARY, IsolatedHub, MemorySecrets};
 use amai_node_core::hub::{HubClient, HubEndpoint, HubError};
 use amai_node_core::image::PixelImage;
 use amai_node_core::instance::{NodePaths, Os};
@@ -48,6 +48,15 @@ pub const SOON: Duration = Duration::from_secs(60);
 
 pub async fn soon<T>(what: &str, future: impl Future<Output = T>) -> T {
     tokio::time::timeout(SOON, future).await.unwrap_or_else(|_| panic!("{what}: not in time"))
+}
+
+/// 隔离启动的 Hub。没有设置 `AMAI_HUB_BIN` 时为 `None`，测试跳过。
+pub async fn launch() -> Option<IsolatedHub> {
+    let Some(binary) = IsolatedHub::binary() else {
+        eprintln!("skipped: {HUB_BINARY} is not set");
+        return None;
+    };
+    Some(IsolatedHub::launch(binary).await.unwrap())
 }
 
 // MARK: 合成的内容
@@ -101,11 +110,14 @@ pub fn sealer() -> Sealer {
     Sealer::new(PrivacyRules::default(), Arc::new(JpegEncoder), "boot-1")
 }
 
-/// 与正式的路径一样封装：文字与图像都经过脱敏与 L4 判定。
 pub fn seal(id: Uuid, wall_time: Timestamp, surfaces: Vec<CapturedSurface>) -> SealedBatch {
-    let batch = CaptureBatch { surfaces, ..CaptureBatch::new(id, wall_time, 42, TriggerKind::Click.into()) };
+    seal_captured(&CaptureBatch { surfaces, ..CaptureBatch::new(id, wall_time, 42, TriggerKind::Click.into()) })
+}
+
+/// 与正式的路径一样封装：文字与图像都经过脱敏与 L4 判定。
+pub fn seal_captured(batch: &CaptureBatch) -> SealedBatch {
     let sealer = sealer();
-    let mut sealed = sealer.seal(&batch).batch;
+    let mut sealed = sealer.seal(batch).batch;
     for (surface, captured) in sealed.surfaces.iter_mut().zip(&batch.surfaces) {
         surface.image = ImageSource::of(captured).map(|source| sealer.seal_image(&source));
     }
@@ -220,7 +232,7 @@ pub fn options(max_records: usize) -> IngestOptions {
 
 /// 一个 Node 的采集入库，经它与 Hub 之间的 [`Line`] 上传。
 pub struct Node {
-    pub pipeline: IngestPipeline,
+    pub pipeline: Arc<IngestPipeline>,
     pub line: Arc<Line>,
     /// 要求清掉设备上其他副本的时间段。
     pub purged: Arc<Mutex<Vec<TimeRange>>>,
@@ -238,7 +250,7 @@ impl Node {
         });
         let location = device.location(root).await;
         let pipeline = IngestPipeline::open(location, line.clone(), purge, options, Arc::new(SystemClock));
-        Self { pipeline: pipeline.await.unwrap(), line, purged }
+        Self { pipeline: Arc::new(pipeline.await.unwrap()), line, purged }
     }
 
     pub async fn capture(&self, batches: impl IntoIterator<Item = SealedBatch>) {
