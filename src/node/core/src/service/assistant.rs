@@ -95,15 +95,6 @@ impl AssistantService for AssistantApi {
         }
         Response::ok(pb::OpenSourceResponse::default())
     }
-
-    async fn open_assistant_settings(
-        &self,
-        _: RequestContext,
-        _: ServiceRequest<'_, pb::OpenAssistantSettingsRequest>,
-    ) -> ServiceResult<pb::OpenAssistantSettingsResponse> {
-        self.navigator.show_settings(pb::SettingsPage::Assistant);
-        Response::ok(pb::OpenAssistantSettingsResponse::default())
-    }
 }
 
 #[cfg(test)]
@@ -200,7 +191,6 @@ mod tests {
 
         fixture.shell.take_calls();
         fixture.client.close_panel(pb::ClosePanelRequest::default()).await.unwrap();
-        fixture.client.open_assistant_settings(pb::OpenAssistantSettingsRequest::default()).await.unwrap();
-        assert_eq!(fixture.shell.take_calls(), ["hide panel", "show settings"]);
+        assert_eq!(fixture.shell.take_calls(), ["hide panel"]);
     }
 }

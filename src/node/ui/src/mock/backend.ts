@@ -4,6 +4,7 @@
  * 用查询参数选择看什么：
  *
  * - `lang`（zh-Hans、en、ja）、`platform`（macos、windows）、`theme`（light、dark）：界面的样子；
+ * - `region`（例如 GB-u-hc-h23）：系统的地区与时制，缺省按语言的习惯；
  * - `scale`（normal、empty、large）：内容多少；
  * - `delay`（毫秒）：每次调用等多久；`offline=1`：连不上 Hub；`onboarding=1`：第一次运行；`remote=1`：Hub 在另一台设备上。
  */
@@ -46,6 +47,7 @@ export function createMockBackend(params: URLSearchParams): Backend & { world: M
   if (platform === 'macos' || platform === 'windows') setPlatform(platform)
   const world = new MockWorld({
     locale: matchLocale(params.get('lang') ?? navigator.language),
+    region: params.get('region') ?? undefined,
     scale: SCALES.find((scale) => scale === params.get('scale')) ?? 'normal',
     delay: Number(params.get('delay') ?? 0),
     now: new Date(),

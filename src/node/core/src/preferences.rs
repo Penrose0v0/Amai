@@ -24,7 +24,6 @@ pub mod keys {
     pub const HUB_STORES_IMAGES: &str = "amai.hostStoresImages";
     /// 界面语言，数组。只有用户选过时才有；没有时跟随系统。
     pub const INTERFACE_LANGUAGES: &str = "AppleLanguages";
-    pub const SETTINGS_TAB: &str = "settings.tab";
 
     /// 这台设备上的 Hub 是否接受其他设备的连接，以及监听的地址（空是所有网络）与端口（没有或 0 是实例的缺省）。
     pub const NETWORK_ENABLED: &str = "hubNetworkEnabled";

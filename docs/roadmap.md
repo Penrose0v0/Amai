@@ -4,7 +4,7 @@
 
 ## 当前阶段
 
-**跨平台 Node**（2026-12-26 起，分支 `research/cross-platform-node`）：[ADR-0029](decisions/0029-cross-platform-node.md) 于 2026-12-27 确认，开始完整开发。后端统一用 Rust，macOS 与 Windows 同步，两个平台共用一套网页界面；目标是完整替代现有的 Swift 版，在那之前不合并 `main`，Swift 版照常在 `main` 上开发与发布。架构见 [node-architecture.md](node-architecture.md)，验收依据与进度见[功能对齐清单](node-parity.md)，选型的依据见 Phase 0 的[报告](cross-platform-node-plan.md)。Windows 真机上的句柄增加、识别错误率与真实应用的 UIA 仍未查清。
+**跨平台 Node**（2026-12-26 起，分支 `research/cross-platform-node`）：[ADR-0029](decisions/0029-cross-platform-node.md) 于 2026-12-27 确认，开始完整开发。后端统一用 Rust，macOS 与 Windows 同步，两个平台共用一套网页界面；目标是完整替代现有的 Swift 版，在那之前不合并 `main`，Swift 版照常在 `main` 上开发与发布。架构见 [node-architecture.md](node-architecture.md)，验收依据与进度见[功能对齐清单](node-parity.md)，选型的依据见 Phase 0 的[报告](cross-platform-node-plan.md)。替换的条件、次序与退路见 [node-migration.md](node-migration.md)，还没有执行。
 
 **收尾**（2026-12-24 – 12-25，已完成，分支 `refactor/project-structure`）：权限的类别授权、已知缺陷与统一验收，见下面的「收尾计划」。2026-12-25 v0.4.0 候选版本部署到日常实例，冒烟测试发现的 `get_evidence` 回归已修复并复验，**v0.4.0 已合并 `main` 并发布**（[验收记录 §8.4](audits/2026-12-24-closeout-acceptance.md)）。收尾结束，下一步见「v0.4.0 之后的优先事项」。
 

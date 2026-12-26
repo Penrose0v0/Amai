@@ -7,6 +7,7 @@
 use std::process::Command;
 use std::time::Duration;
 
+use amai_node_core::config::Language;
 use amai_node_core::platform::{
     AppCatalog, EventCounterSource, IdleTimeSource, PowerSource, SecretStore, SecureInput, SecureInputDetector,
 };
@@ -93,13 +94,39 @@ fn the_system_languages_are_not_the_one_chosen_in_the_app() {
         return;
     }
     assert!(!languages.is_empty());
-    // 再运行自己一次。启动参数与应用自己的偏好一样排在全局域之前，又不用写任何偏好。
+    let test = "the_system_languages_are_not_the_one_chosen_in_the_app";
+    run_again(test, &["-AppleLanguages", "(fr)"], (EXPECTED, &languages.join(" ")));
+}
+
+#[test]
+fn dates_and_times_follow_the_region_and_clock_of_the_system() {
+    const EXPECTED: &str = "AMAI_TEST_REGIONAL_FORMAT";
+    let tag = device::regional_format().tag(Language::En);
+    if let Ok(expected) = std::env::var(EXPECTED) {
+        assert_eq!(tag, expected);
+        return;
+    }
+    assert!(tag.starts_with("en-") && tag.contains("-hc-h"), "{tag}");
+    // 系统设置里"24 小时制"的开关写成这两项。都不是时按地区的习惯。
+    let test = "dates_and_times_follow_the_region_and_clock_of_the_system";
+    for (locale, [force_12, force_24], expected) in [
+        ("en_US", ["<false/>", "<false/>"], "en-US-u-ca-gregory-hc-h12"),
+        ("en_US", ["<false/>", "<true/>"], "en-US-u-ca-gregory-hc-h23"),
+        ("en_US@rg=gbzzzz", ["<false/>", "<false/>"], "en-GB-u-ca-gregory-hc-h23"),
+        ("zh-Hans_JP", ["<false/>", "<false/>"], "en-JP-u-ca-gregory-hc-h23"),
+        ("ja_JP", ["<true/>", "<false/>"], "en-JP-u-ca-gregory-hc-h11"),
+    ] {
+        let settings =
+            ["-AppleLocale", locale, "-AppleICUForce12HourTime", force_12, "-AppleICUForce24HourTime", force_24];
+        run_again(test, &settings, (EXPECTED, expected));
+    }
+}
+
+/// 换一组系统设置，再运行自己一次。启动参数与应用自己的偏好一样排在全局域之前，又不用写任何偏好。
+fn run_again(test: &str, settings: &[&str], (variable, expected): (&str, &str)) {
     let this = std::env::current_exe().expect("the path of this test");
-    let status = Command::new(this)
-        .args(["--exact", "the_system_languages_are_not_the_one_chosen_in_the_app", "--", "-AppleLanguages", "(fr)"])
-        .env(EXPECTED, languages.join(" "))
-        .status();
-    assert!(status.is_ok_and(|status| status.success()));
+    let status = Command::new(this).args(["--exact", test, "--"]).args(settings).env(variable, expected).status();
+    assert!(status.is_ok_and(|status| status.success()), "{settings:?}");
 }
 
 #[test]

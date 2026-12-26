@@ -5,6 +5,12 @@
     "en": "The configuration file has a value that can't be used; using the default: {0}",
     "ja": "設定ファイルに使えない値があるため、デフォルト値を使っています：{0}"
   },
+  "{0} 字节": { "en": "{0} bytes", "ja": "{0} バイト" },
+  "{0} 只能是 {1}。": { "en": "{0} must be one of {1}.", "ja": "{0} に使える値：{1}" },
+  "{0} 必须在 {1} 到 {2} 之间。": { "en": "{0} must be between {1} and {2}.", "ja": "{0} は {1}〜{2} にしてください。" },
+  "{0} 必须大于 {1} 且不超过 {2}。": { "en": "{0} must be greater than {1} and at most {2}.", "ja": "{0} は {1} より大きく {2} 以下にしてください。" },
+  "{0} 不能小于 {1}。": { "en": "{0} can't be less than {1}.", "ja": "{0} の最小値：{1}" },
+  "{0} 必须是绝对路径或以 ~ 开头。": { "en": "{0} must be an absolute path or start with ~.", "ja": "{0} は絶対パスか ~ で始まるパスにしてください。" },
   "配置文件读不出来，全部使用了默认值。": { "en": "The configuration file can't be read, so every setting uses its default.", "ja": "設定ファイルを読み込めないため、すべての設定でデフォルト値を使っています。" },
   "原文件没有改动。": { "en": "The file itself was not changed.", "ja": "元のファイルは変更していません。" },
   "其余的设置照常使用，原文件没有改动。": { "en": "The other settings still apply, and the file itself was not changed.", "ja": "ほかの設定はそのまま使われます。元のファイルは変更していません。" },

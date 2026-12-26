@@ -1,5 +1,5 @@
 /** 一天的活动，按时间从早到晚。离开与暂停的时段是很轻的一行，说明时间线上的那段空白是什么。 */
-import { Calendar, CirclePause, Clock, Layers2, Lock, MoonStar, Sun, type LucideIcon } from 'lucide-react'
+import { Calendar, CircleAlert, CirclePause, Clock, Layers2, Lock, MoonStar, Sun, type LucideIcon } from 'lucide-react'
 import { useId, type ReactNode } from 'react'
 import { AppList } from '@/components/app-icon'
 import { Card } from '@/components/card'
@@ -10,6 +10,7 @@ import type { ActivityRecord } from '@/gen/amai/v1/records_pb'
 import { formatDuration, formatTime } from '@/lib/format'
 import { t } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
+import { remoteHubText } from '@/windows/settings/shared/issue-text'
 import { useMainWindow } from '../frame'
 import { activityItem, screenRange, type DayContent, type DayItem, type DayReading } from './day'
 import type { DayStatus } from './day-status'
@@ -141,11 +142,13 @@ function ConcurrentMark({ others }: { others: readonly ActivityRecord[] }) {
   )
 }
 
-const STATUS_ICON: Record<DayStatus['kind'], LucideIcon> = { paused: CirclePause, pending: Clock, 'generation-off': MoonStar }
+const STATUS_ICON: Record<DayStatus['kind'], LucideIcon> = { 'hub-outdated': CircleAlert, paused: CirclePause, pending: Clock, 'generation-off': MoonStar }
 
 /** 已有活动时，时间线末尾的一句说明。 */
 function statusNote(status: DayStatus): string {
   switch (status.kind) {
+    case 'hub-outdated':
+      return remoteHubText(status.hub)
     case 'paused':
       return t('记录已暂停。继续记录后，新的活动会出现在这里。')
     case 'pending':
@@ -161,13 +164,15 @@ function DayEmpty({ day, status, isToday }: { day: string; status: DayStatus | u
   const { icon, title, description } = emptyWording(status, isToday)
   return (
     <EmptyState icon={icon} title={title} description={description} className="py-14">
-      {status && status.kind !== 'paused' ? <Button onClick={() => open('screen', screenRange(day))}>{t('查看屏幕记录')}</Button> : null}
+      {status?.kind === 'pending' || status?.kind === 'generation-off' ? <Button onClick={() => open('screen', screenRange(day))}>{t('查看屏幕记录')}</Button> : null}
     </EmptyState>
   )
 }
 
 function emptyWording(status: DayStatus | undefined, isToday: boolean): { icon: LucideIcon; title: string; description: ReactNode } {
   switch (status?.kind) {
+    case 'hub-outdated':
+      return { icon: STATUS_ICON['hub-outdated'], title: t('今天还没有活动'), description: remoteHubText(status.hub) }
     case 'paused':
       return { icon: STATUS_ICON.paused, title: t('记录已暂停'), description: t('今天还没有活动。在菜单栏的 Amai 菜单里继续记录后，新的活动会出现在这里。') }
     case 'pending':

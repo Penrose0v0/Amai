@@ -1,9 +1,9 @@
 //! 认出只在辅助功能里注明的无痕窗口。
 //!
 //! Chromium 系的浏览器不把"无痕"写进系统窗口清单里的标题，只写进给辅助功能用的那一份（`… (Incognito)`）。
-//! 所以清单里看上去正常的浏览器窗口，再用控件树里的标题核对一次。
+//! 所以清单里看上去正常的浏览器窗口，再用辅助功能里的名字核对一次；还没有核对到的先当作判定不了，与读不到标题一样排除。
 //!
-//! 仍然是尽力而为：没有辅助功能权限、浏览器没有回应、标题没有注明时认不出来，只按清单里的标题判定。
+//! 仍然是尽力而为：没有辅助功能权限、一直得不到回答、名字里没有注明时认不出来，只按清单里的标题判定。
 
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
@@ -11,102 +11,133 @@ use std::time::Duration;
 
 use super::privacy::{WindowDecision, WindowPrivacyPolicy};
 use crate::blocking::BlockingLane;
-use crate::capture::{AxCapture, AxNode, AxUnavailable};
+use crate::capture::AxUnavailable;
 use crate::clock::Clock;
-use crate::platform::{AccessibilityReader, AxReadLimits, AxTarget, RawWindow, WindowListSnapshot};
+use crate::platform::{AccessibilityReader, AxTarget, RawWindow, WindowListSnapshot};
 
 pub struct PrivateWindows {
     reader: Arc<dyn AccessibilityReader>,
     lane: Arc<BlockingLane>,
     clock: Arc<dyn Clock>,
-    examined: Mutex<HashMap<u32, Examined>>,
+    known: Mutex<HashMap<u32, Known>>,
 }
 
-/// 核对过的窗口。
-struct Examined {
+/// 问过的窗口。
+struct Known {
     pid: u32,
-    /// 核对时清单里的标题。标题变了要重新核对：窗口刚打开时，辅助功能的标题可能还没有写好。
-    title: Option<String>,
-    /// 注明了无痕的那个标题。一个窗口不会从无痕变回普通，此后一直算数。
-    private_title: Option<String>,
+    answer: Answer,
 }
 
-impl Examined {
+enum Answer {
+    /// `title` 是核对时清单里的标题。标题变了要重新核对：窗口刚打开时，辅助功能里的名字可能还没有写好。
+    Normal { title: Option<String> },
+    /// 注明了无痕的那个名字。一个窗口不会从无痕变回普通，此后一直算数。
+    Private { name: String },
+    /// 还没有得到过回答，从这个时刻开始。
+    Pending { since: u64 },
+}
+
+impl Known {
     fn covers(&self, window: &RawWindow) -> bool {
-        self.pid == window.pid && (self.private_title.is_some() || self.title == window.title)
+        let is_settled = match &self.answer {
+            Answer::Normal { title } => *title == window.title,
+            Answer::Private { .. } => true,
+            Answer::Pending { .. } => false,
+        };
+        self.pid == window.pid && is_settled
     }
 }
 
 impl PrivateWindows {
     /// 一次核对用的时间，平时每个窗口几毫秒。来不及核对的留到下一次，核对过的不重来。
     const TIME_BUDGET: Duration = Duration::from_millis(200);
-    /// 读一个窗口的时限。
+    /// 问一个窗口的时限。
     const READ_LIMIT: Duration = Duration::from_millis(100);
+    /// 一直得不到回答的窗口排除这么久。再往后多半是这个应用答不了，只能看清单里的标题：不能因此再也不采集这个浏览器。
+    const PATIENCE: Duration = Duration::from_secs(60);
 
     /// `lane` 与别处读控件树的共用。
     pub fn new(reader: Arc<dyn AccessibilityReader>, lane: Arc<BlockingLane>, clock: Arc<dyn Clock>) -> Self {
-        Self { reader, lane, clock, examined: Mutex::default() }
+        Self { reader, lane, clock, known: Mutex::default() }
     }
 
-    /// 核对清单里还没有核对过的浏览器窗口，再把认出的无痕窗口的标题换成辅助功能给出的：
-    /// 此后按标题的规则（[`WindowPrivacyPolicy::decide`]）就会排除它们。
+    /// 核对清单里还没有核对过的浏览器窗口，再把结果写进它们的标题：无痕窗口换成辅助功能给出的名字，还没有核对到的
+    /// 当作读不到标题。此后按标题的规则（[`WindowPrivacyPolicy::decide`]）就会排除它们。
     pub async fn reveal(&self, snapshot: &mut WindowListSnapshot, privacy: &WindowPrivacyPolicy) {
-        let unknown = self.unexamined(snapshot, privacy);
+        let unknown = self.unknown(snapshot, privacy);
         if !unknown.is_empty() {
-            let (reader, clock) = (self.reader.clone(), self.clock.clone());
+            let (reader, clock, windows) = (self.reader.clone(), self.clock.clone(), unknown.clone());
             let deadline = clock.monotonic_nanos() + Self::TIME_BUDGET.as_nanos() as u64;
-            let examine = move || examine(&*reader, unknown, || clock.monotonic_nanos() < deadline);
-            // 到时间时可能刚开始读下一个。
+            let ask = move || ask(&*reader, &windows, || clock.monotonic_nanos() < deadline);
+            // 到时间时可能刚开始问下一个。
             let limit = Self::TIME_BUDGET + Self::READ_LIMIT;
-            let answers = self.lane.call(limit, examine).await.unwrap_or_default();
-            let mut examined = self.examined.lock().unwrap();
-            for (window, texts) in answers {
-                let is_private = |text: &String| privacy.marks_private_browsing(window.app_id.as_deref(), text);
-                let private_title = texts.into_iter().find(is_private);
-                examined.insert(window.window_id, Examined { pid: window.pid, title: window.title, private_title });
+            let mut names = self.lane.call(limit, ask).await.unwrap_or_default();
+            let now = self.clock.monotonic_nanos();
+            let mut known = self.known.lock().unwrap();
+            for RawWindow { window_id, pid, app_id, title, .. } in unknown {
+                let answer = match names.remove(&window_id) {
+                    Some(Ok(name)) if privacy.marks_private_browsing(app_id.as_deref(), &name) => {
+                        Answer::Private { name }
+                    }
+                    Some(Ok(_)) => Answer::Normal { title },
+                    // 问多少次都一样，只看清单里的标题。
+                    Some(Err(NotTrusted)) => continue,
+                    // 以前核对过、只是标题又变了的，沿用以前的结论。
+                    None if known.get(&window_id).is_some_and(|known| known.pid == pid) => continue,
+                    None => Answer::Pending { since: now },
+                };
+                known.insert(window_id, Known { pid, answer });
             }
         }
         self.apply(snapshot, privacy);
     }
 
-    /// 只用已经核对过的结果，不读控件树。
+    /// 只用已经知道的，不去问。
     pub fn apply(&self, snapshot: &mut WindowListSnapshot, privacy: &WindowPrivacyPolicy) {
-        let mut examined = self.examined.lock().unwrap();
+        let now = self.clock.monotonic_nanos();
+        let mut known = self.known.lock().unwrap();
         let mut present = HashMap::new();
         for window in &mut snapshot.windows {
-            let Some(known) = examined.remove(&window.window_id) else { continue };
-            if known.pid == window.pid
-                && privacy.checks_private_browsing(window.app_id.as_deref())
-                && let Some(title) = &known.private_title
-            {
-                window.title = Some(title.clone());
+            let Some(found) = known.remove(&window.window_id) else { continue };
+            if found.pid == window.pid && privacy.checks_private_browsing(window.app_id.as_deref()) {
+                match &found.answer {
+                    Answer::Normal { .. } => {}
+                    Answer::Private { name } => window.title = Some(name.clone()),
+                    Answer::Pending { since } if now.saturating_sub(*since) < Self::PATIENCE.as_nanos() as u64 => {
+                        window.title = None;
+                    }
+                    Answer::Pending { .. } => {}
+                }
             }
-            present.insert(window.window_id, known);
+            present.insert(window.window_id, found);
         }
         // 已经不在屏幕上的窗口，连同标题一起忘掉。
-        *examined = present;
+        *known = present;
     }
 
     /// 从前到后。
-    fn unexamined(&self, snapshot: &WindowListSnapshot, privacy: &WindowPrivacyPolicy) -> Vec<RawWindow> {
-        let examined = self.examined.lock().unwrap();
+    fn unknown(&self, snapshot: &WindowListSnapshot, privacy: &WindowPrivacyPolicy) -> Vec<RawWindow> {
+        let known = self.known.lock().unwrap();
         let needs_check = |window: &&RawWindow| {
             privacy.checks_private_browsing(window.app_id.as_deref())
                 && privacy.decide(window) == WindowDecision::Allowed
-                && !examined.get(&window.window_id).is_some_and(|known| known.covers(window))
+                && !known.get(&window.window_id).is_some_and(|known| known.covers(window))
         };
         snapshot.windows.iter().filter(needs_check).cloned().collect()
     }
 }
 
-/// 读不到的与来不及读的不在结果里：下一次再试。
-fn examine(
+/// 没有读控件树的权限。
+struct NotTrusted;
+
+/// 没有回答的与来不及问的不在结果里：下一次再试。
+fn ask(
     reader: &dyn AccessibilityReader,
-    windows: Vec<RawWindow>,
+    windows: &[RawWindow],
     has_time: impl Fn() -> bool,
-) -> Vec<(RawWindow, Vec<String>)> {
+) -> HashMap<u32, Result<String, NotTrusted>> {
     let mut unresponsive = HashSet::new();
-    let mut answers = Vec::new();
+    let mut answers = HashMap::new();
     for window in windows {
         if !has_time() {
             break;
@@ -115,39 +146,24 @@ fn examine(
         if unresponsive.contains(&window.pid) {
             continue;
         }
-        match read_top(reader, &window) {
-            Ok(snapshot) => {
-                let texts: Vec<_> = snapshot.nodes.iter().flat_map(AxNode::texts).map(str::to_owned).collect();
-                if !texts.is_empty() {
-                    answers.push((window, texts));
-                }
-            }
-            Err(AxUnavailable::Unresponsive | AxUnavailable::TimedOut) => {
-                unresponsive.insert(window.pid);
-            }
-            Err(AxUnavailable::NotTrusted | AxUnavailable::WindowNotFound) => {}
+        let target = AxTarget {
+            window_id: window.window_id,
+            pid: window.pid,
+            title: window.title.clone(),
+            frame: window.frame,
+            visible_region: vec![window.frame],
+        };
+        let has_no_title = window.title.as_deref().is_none_or(str::is_empty);
+        match reader.window_name(&target, PrivateWindows::READ_LIMIT) {
+            // 清单里有标题、这里却没有名字：还没有写好。菜单一类的窗口两边都没有。
+            Ok(name) if name.as_deref().is_none_or(str::is_empty) && !has_no_title => {}
+            Ok(name) => _ = answers.insert(window.window_id, Ok(name.unwrap_or_default())),
+            Err(AxUnavailable::NotTrusted) => _ = answers.insert(window.window_id, Err(NotTrusted)),
+            Err(AxUnavailable::Unresponsive | AxUnavailable::TimedOut) => _ = unresponsive.insert(window.pid),
+            Err(AxUnavailable::WindowNotFound) => {}
         }
     }
     answers
-}
-
-/// 窗口自己与它最上面的几个元素：macOS 上写在窗口的标题里，Windows 上写在窗口里的第一个面板上。
-fn read_top(reader: &dyn AccessibilityReader, window: &RawWindow) -> AxCapture {
-    let limits = AxReadLimits {
-        time_limit: PrivateWindows::READ_LIMIT,
-        max_nodes: 3,
-        max_visited: 3,
-        max_depth: 1,
-        ..AxReadLimits::default()
-    };
-    let target = AxTarget {
-        window_id: window.window_id,
-        pid: window.pid,
-        title: window.title.clone(),
-        frame: window.frame,
-        visible_region: vec![window.frame],
-    };
-    reader.read(&target, &limits)
 }
 
 #[cfg(test)]
@@ -237,25 +253,53 @@ mod tests {
         assert_eq!(snapshot.windows, [browser(2, "Weather")]);
     }
 
+    /// 没有核对到的先排除，每次采集再问；一直没有回答时不能永远不采集这个窗口。
     #[tokio::test]
-    async fn a_title_that_cannot_be_read_is_asked_for_again() {
-        let rig = Rig::new();
-        for unreadable in [Err(AxUnavailable::NotTrusted), Err(AxUnavailable::WindowNotFound), Ok(tree(""))] {
-            rig.trees.set(2, unreadable);
-            assert_eq!(rig.check(&[browser(2, "News")]).await, (vec![2], vec![]));
+    async fn a_window_is_left_out_until_it_is_known_not_to_be_private() {
+        let news = [browser(2, "News")];
+        for unanswered in [Err(AxUnavailable::WindowNotFound), Err(AxUnavailable::TimedOut), Ok(tree(""))] {
+            let rig = Rig::new();
+            rig.trees.set(2, unanswered.clone());
+            assert_eq!(rig.check(&news).await, (vec![2], vec![2]));
+            rig.trees.set(2, Ok(tree("News")));
+            assert_eq!(rig.check(&news).await, (vec![2], vec![]));
+            // 换了网页之后没有问到：已经知道它不是无痕的。
+            rig.trees.set(2, unanswered.clone());
+            assert_eq!(rig.check(&[browser(2, "Weather")]).await, (vec![2], vec![]));
+
+            let rig = Rig::new();
+            rig.trees.set(2, unanswered);
+            assert_eq!(rig.check(&news).await, (vec![2], vec![2]));
+            rig.trees.clock.advance(PrivateWindows::PATIENCE);
+            assert_eq!(rig.check(&news).await, (vec![2], vec![]));
+            // 晚到的回答仍然算数。
+            rig.trees.set(2, Ok(tree(INCOGNITO)));
+            assert_eq!(rig.check(&news).await, (vec![2], vec![2]));
         }
-        rig.trees.set(2, Ok(tree(INCOGNITO)));
-        assert_eq!(rig.check(&[browser(2, "News")]).await, (vec![2], vec![2]));
+    }
+
+    #[tokio::test]
+    async fn only_the_listed_title_counts_without_the_permission() {
+        let rig = Rig::new();
+        rig.trees.set(2, Err(AxUnavailable::NotTrusted));
+        assert_eq!(rig.check(&[browser(2, "News"), browser(4, INCOGNITO)]).await, (vec![2], vec![4]));
+    }
+
+    /// 菜单一类的窗口在哪里都没有名字。
+    #[tokio::test]
+    async fn a_window_without_any_title_is_not_left_out() {
+        let rig = Rig::new();
+        assert_eq!(rig.check(&[browser(2, "")]).await, (vec![2], vec![]));
+        assert_eq!(rig.check(&[browser(2, "")]).await, (vec![], vec![]));
     }
 
     #[tokio::test]
     async fn an_app_that_does_not_respond_is_asked_only_once() {
         let rig = Rig::new();
         rig.trees.set(2, Err(AxUnavailable::Unresponsive));
-        rig.trees.set(5, Ok(tree(INCOGNITO)));
         let other = RawWindow { pid: 201, ..browser(5, "News") };
         let windows = [browser(2, "News"), browser(3, "News"), browser(4, "News"), other];
-        assert_eq!(rig.check(&windows).await, (vec![2, 5], vec![5]));
+        assert_eq!(rig.check(&windows).await, (vec![2, 5], vec![2, 3, 4]));
     }
 
     /// 浏览器回应得慢时分几次核对完，每次核对过的都算数。
@@ -264,10 +308,10 @@ mod tests {
         let rig = Rig::new();
         rig.trees.set_cost(Duration::from_millis(90));
         let windows: Vec<_> = (1..=7).map(|window_id| browser(window_id, "News")).collect();
-        (1..=7).for_each(|window_id| rig.trees.set(window_id, Ok(tree(INCOGNITO))));
-        assert_eq!(rig.check(&windows).await, (vec![1, 2, 3], vec![1, 2, 3]));
-        assert_eq!(rig.check(&windows).await, (vec![4, 5, 6], vec![1, 2, 3, 4, 5, 6]));
-        assert_eq!(rig.check(&windows).await, (vec![7], (1..=7).collect()));
+        rig.trees.set(5, Ok(tree(INCOGNITO)));
+        assert_eq!(rig.check(&windows).await, (vec![1, 2, 3], vec![4, 5, 6, 7]));
+        assert_eq!(rig.check(&windows).await, (vec![4, 5, 6], vec![5, 7]));
+        assert_eq!(rig.check(&windows).await, (vec![7], vec![5]));
         assert_eq!(rig.check(&windows).await.0, NONE);
     }
 }

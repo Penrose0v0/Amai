@@ -19,12 +19,13 @@ import { DateTimeInput } from './ui/input'
 import { Select } from './ui/menu'
 
 describe('markdown from models and users', () => {
-  test('renders structure, but no HTML and no images', async () => {
+  test('renders structure, but no HTML, and of a picture only its description', async () => {
     const { container } = await renderWithMock(
-      <Markdown>{'## 标题\n\n- 一\n- **二**\n\n<b>raw</b><script>alert(1)</script>\n\n![x](https://example.com/track.png)\n\n| a | b |\n|---|---|\n| 1 | 2 |'}</Markdown>,
+      <Markdown>{'## 标题\n\n- 一\n- **二**\n\n<b>raw</b><script>alert(1)</script>\n\n![示意图](https://example.com/track.png)\n\n| a | b |\n|---|---|\n| 1 | 2 |'}</Markdown>,
     )
     expect(screen.getAllByRole('listitem')).toHaveLength(2)
     expect(screen.getByRole('table')).toBeInTheDocument()
+    expect(screen.getByText('示意图')).toBeInTheDocument()
     expect(container.querySelector('img, script, b, a')).toBeNull()
   })
 

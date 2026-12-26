@@ -9,7 +9,7 @@ import { ObservationService } from '@/gen/amai/v1/observation_pb'
 import type { ActivityRecord } from '@/gen/amai/v1/records_pb'
 import { StatusService } from '@/gen/amai/v1/status_pb'
 import { addDays, dayString, parseDay, startOfDay, toDate } from '@/lib/format'
-import { useNodeStatus } from '@/lib/node-status'
+import { useNodeStatus, useOutdatedHub } from '@/lib/node-status'
 import { invalidate, rpcQuery } from '@/lib/rpc'
 import { dayStatus, type DayStatus } from './day-status'
 import { byStart, timesOf } from './records'
@@ -95,6 +95,7 @@ export function useDay(day: string, today: string): DayReading {
   // 记忆生成整理到哪里不在变更里，只能隔一会儿问一次；页面不在眼前时不问。
   const generation = useQuery({ ...rpcQuery(StatusService.method.getStatus, {}), staleTime: 30_000, refetchInterval: 60_000 })
   const recording = useNodeStatus()?.recording?.state
+  const outdatedHub = useOutdatedHub()
   const [shownDay, setShownDay] = useState(day)
   const shown = useDayQueries(shownDay)
   const wanted = useDayQueries(day)
@@ -111,6 +112,7 @@ export function useDay(day: string, today: string): DayReading {
     generationEnabled: memoryGeneration?.enabled,
     processedUntil: toDate(memoryGeneration?.processedUntil),
     recordingPaused: recording === RecordingState.PAUSED || recording === RecordingState.PERMISSION_MISSING,
+    outdatedHub,
   })
   return { content, isLoading, status: generation.isPending ? 'unknown' : status, error: isLoading ? undefined : shown.error, retry: shown.retry }
 }

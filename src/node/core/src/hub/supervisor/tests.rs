@@ -1,8 +1,6 @@
-//! 用一段 shell 冒充 `amai-hub`，只看监管本身。真实的 Hub 在 `tests/supervisor.rs`。
+//! 只看监管本身，Hub 是冒充的（见 [`fake`]）。真实的 Hub 在 `tests/supervisor.rs`。
 
-use std::os::unix::fs::PermissionsExt;
-use std::os::unix::net::UnixListener;
-
+use super::fake::{Script, Step, VARIABLE};
 use super::*;
 use crate::hub::errors::HubTransportError;
 use crate::instance::Os;
@@ -16,39 +14,29 @@ struct Fake {
 impl Fake {
     /// 正常的 Hub。
     fn healthy() -> Self {
-        Self::serving("up; exec sleep 60")
+        Self::serving([Step::Up, Step::UntilAsked])
     }
 
-    /// 接管立即成功，`serve` 执行给定的 shell。
-    fn serving(serve: &str) -> Self {
-        Self::new("exit 0", serve)
+    /// 接管立即成功，`serve` 做给定的几步。
+    fn serving(serve: impl Into<Vec<Step>>) -> Self {
+        Self::new([], serve)
     }
 
-    /// 脚本里可以用 `$root` 与 `$data`（数据目录）；执行到 `up` 之后才能握手。每次被调用时在 `calls` 里记一行参数。
-    fn new(adoption: &str, serve: &str) -> Self {
+    fn new(adoption: impl Into<Vec<Step>>, serve: impl Into<Vec<Step>>) -> Self {
         let directory = tempfile::tempdir().unwrap();
         let root = directory.path();
-        let paths = NodePaths::new(root, Os::MacOs);
+        let paths = NodePaths::new(root, Os::CURRENT);
         let instance = Instance::dev();
-        let layout = HubLayout::new(&paths, &instance, rustix::process::geteuid().as_raw());
-        let script = format!(
-            r#"#!/bin/sh
-root='{}'
-data='{}'
-up() {{ echo up >> "$root/ups"; }}
-echo "$*" >> "$root/calls"
-case "$1" in
-adoption) {adoption} ;;
-serve) {serve} ;;
-esac
-"#,
-            root.display(),
-            layout.data_directory.display(),
-        );
-        let executable = root.join("amai-hub");
-        fs::write(&executable, script).unwrap();
-        fs::set_permissions(&executable, fs::Permissions::from_mode(0o755)).unwrap();
-        let mut config = SupervisorConfig::new(executable.into(), layout, &instance, &paths, root.join("memory"));
+        let layout = HubLayout::new(&paths, &instance, user());
+        let script = Script {
+            root: root.to_owned(),
+            data: layout.data_directory.clone(),
+            adoption: adoption.into(),
+            serve: serve.into(),
+        };
+        let mut program = HubProgram::from(std::env::current_exe().unwrap());
+        program.environment = vec![(VARIABLE.into(), serde_json::to_string(&script).unwrap())];
+        let mut config = SupervisorConfig::new(program, layout, &instance, &paths, root.join("memory"));
         config.timing = Timing {
             restart_delays: vec![Duration::from_millis(10)],
             in_use_retry: Duration::from_millis(10),
@@ -122,12 +110,7 @@ fn hold(path: &Path) -> File {
 }
 
 fn handshake(protocol_version: i32, min_client_protocol_version: i32) -> HubHandshake {
-    HubHandshake {
-        hub_version: "0.5.0".into(),
-        protocol_version,
-        min_client_protocol_version,
-        needs_update: false,
-    }
+    HubHandshake { hub_version: "0.5.0".into(), protocol_version, min_client_protocol_version, needs_update: false }
 }
 
 async fn wait(supervisor: &HubSupervisor, wanted: impl Fn(&HubProcessPhase) -> bool) -> HubProcessPhase {
@@ -151,18 +134,39 @@ async fn running(supervisor: &HubSupervisor, except: Option<u32>) -> u32 {
     ready(&phase).unwrap()
 }
 
+#[cfg(unix)]
+fn user() -> u32 {
+    rustix::process::geteuid().as_raw()
+}
+
+#[cfg(windows)]
+fn user() -> u32 {
+    0
+}
+
+#[cfg(unix)]
 fn is_alive(process: u32) -> bool {
     let process = rustix::process::Pid::from_raw(process.try_into().unwrap()).unwrap();
     rustix::process::test_kill_process(process).is_ok()
 }
 
-/// 冒充正在升级数据库：把进度写进数据目录，每步 0.2 秒。`$$` 是子进程自己的进程号。
-fn upgrading(steps: u32, process: &str, then: &str) -> String {
-    format!(
-        r#"i=1; while [ $i -le {steps} ]; do
-            printf '{{"pid":%s,"percent":%s,"updated_at":"%s"}}' "{process}" $i $i > "$data/p.tmp"
-            mv "$data/p.tmp" "$data/host-startup.json"; sleep 0.2; i=$((i+1)); done; {then}"#
-    )
+#[cfg(windows)]
+fn is_alive(process: u32) -> bool {
+    let filter = format!("PID eq {process}");
+    let found = std::process::Command::new("tasklist").args(["/FI", &filter, "/FO", "CSV", "/NH"]).output().unwrap();
+    String::from_utf8_lossy(&found.stdout).contains(&format!("\"{process}\""))
+}
+
+/// 强行结束一个进程，像崩溃那样。
+#[cfg(unix)]
+fn kill(process: u32) {
+    process::signal(process, process::Signal::KILL);
+}
+
+#[cfg(windows)]
+fn kill(process: u32) {
+    let result = std::process::Command::new("taskkill").args(["/F", "/PID", &process.to_string()]).output();
+    assert!(result.unwrap().status.success());
 }
 
 // MARK: 启动
@@ -175,9 +179,11 @@ async fn a_ready_hub_is_announced_with_its_process_and_quits_with_the_supervisor
     let layout = &fake.config.layout;
     let common = format!("--config {} --data-dir {}", layout.config_file().display(), layout.data_directory.display());
     let root = fake.directory.path().display();
+    let memory = fake.file("memory");
+    let with_parent = if cfg!(windows) { " --exit-with-parent" } else { "" };
     let expected = [
-        format!("adoption run {common} --swift-root {root} --memory-dir {root}/memory --json"),
-        format!("serve {common} --socket {} --listen off", layout.endpoint.as_os_str().to_string_lossy()),
+        format!("adoption run {common} --swift-root {root} --memory-dir {} --json", memory.display()),
+        format!("serve {common} --socket {} --listen off{with_parent}", layout.endpoint.as_os_str().to_string_lossy()),
     ];
     assert_eq!(fake.arguments(), expected);
     assert_eq!(fs::read_to_string(layout.pid_file()).unwrap(), format!("{process}\n"));
@@ -194,7 +200,7 @@ async fn a_ready_hub_is_announced_with_its_process_and_quits_with_the_supervisor
 
 #[tokio::test]
 async fn closing_the_input_is_enough_where_there_are_no_signals() {
-    let mut fake = Fake::serving(r#"up; cat > /dev/null; echo quit >> "$root/calls""#);
+    let mut fake = Fake::serving([Step::Up, Step::UntilAsked, Step::Record("quit".into())]);
     fake.config.stop_method = StopMethod::CloseInput;
     fake.config.program.arguments = vec!["--memory-generation=off".into()];
     let supervisor = fake.start();
@@ -208,7 +214,7 @@ async fn closing_the_input_is_enough_where_there_are_no_signals() {
 
 #[tokio::test]
 async fn a_hub_that_ignores_the_request_is_killed_after_the_grace_period() {
-    let mut fake = Fake::serving("trap '' TERM; up; while :; do sleep 0.1; done");
+    let mut fake = Fake::serving([Step::Stubborn, Step::Up, Step::Sleep(60_000)]);
     fake.config.timing.grace = Duration::from_millis(300);
     let supervisor = fake.start();
     let process = running(&supervisor, None).await;
@@ -223,21 +229,23 @@ async fn credentials_go_where_the_instance_keeps_them() {
         (Instance::dev(), "com.amai.host.dev unset"),
         (Instance::test("a").unwrap(), "com.amai.host.test-a file"),
     ] {
-        let mut fake = Fake::serving(
-            r#"echo "${AMAI_HUB_KEYRING_PREFIX-unset} ${AMAI_HUB_SECRETS-unset}" > "$root/environment"; exit 6"#,
-        );
+        let names = ["AMAI_HUB_KEYRING_PREFIX", "AMAI_HUB_SECRETS"].map(str::to_owned);
+        let mut fake = Fake::serving([Step::Environment(names.into()), Step::Exit(DISK_SPACE)]);
         fake.config.environment = instance.hub_environment();
         failure(&fake.start()).await;
-        assert_eq!(fs::read_to_string(fake.file("environment")).unwrap().trim_end(), expected);
+        assert_eq!(fs::read_to_string(fake.file("environment")).unwrap(), expected);
     }
 }
 
+#[cfg(unix)]
 #[tokio::test]
 async fn the_short_socket_directory_belongs_to_this_user_alone() {
+    use std::os::unix::fs::PermissionsExt;
+
     let mut fake = Fake::healthy();
     let long = fake.file(&"y".repeat(90));
     let paths = NodePaths::new(&long, Os::MacOs);
-    fake.config.layout = HubLayout::new(&paths, &Instance::dev(), rustix::process::geteuid().as_raw());
+    fake.config.layout = HubLayout::new(&paths, &Instance::dev(), user());
     let short = fake.config.layout.short_socket_directory.clone().unwrap();
     let mode = |path: &Path| fs::symlink_metadata(path).unwrap().permissions().mode() & 0o777;
 
@@ -261,20 +269,23 @@ async fn the_short_socket_directory_belongs_to_this_user_alone() {
 
 #[tokio::test]
 async fn a_missing_program_is_reported_at_once() {
-    let mut fake = Fake::serving("exit 0");
+    let mut fake = Fake::serving([]);
     fake.config.program.executable = fake.file("nowhere");
     assert_eq!(failure(&fake.start()).await, HubProcessFailure::MissingExecutable);
 }
 
 #[tokio::test]
 async fn the_hub_does_not_start_unless_its_data_is_in_order() {
-    let report = |error: &str, code: i32| format!(r#"echo '{{"error":"{error}","report":{{}}}}'; exit {code}"#);
+    let report = |error: &str, code: i32| {
+        vec![Step::Print(serde_json::json!({ "error": error, "report": {} }).to_string()), Step::Exit(code)]
+    };
+    let status = if cfg!(windows) { "exit code: 7" } else { "exit status: 7" };
     for (adoption, expected) in [
         (report("integrity check failed", 1), HubProcessFailure::Adoption("integrity check failed".into())),
-        (report("data from v0.2 has not been migrated", 4), HubProcessFailure::LegacyData),
-        ("exit 7".into(), HubProcessFailure::Adoption("exit status: 7".into())),
+        (report("data from v0.2 has not been migrated", LEGACY_DATA), HubProcessFailure::LegacyData),
+        (vec![Step::Exit(7)], HubProcessFailure::Adoption(status.into())),
     ] {
-        let fake = Fake::new(&adoption, "exit 0");
+        let fake = Fake::new(adoption, []);
         assert_eq!(failure(&fake.start()).await, expected);
         assert_eq!(fake.calls(), ["adoption"]);
     }
@@ -282,7 +293,7 @@ async fn the_hub_does_not_start_unless_its_data_is_in_order() {
 
 #[tokio::test]
 async fn a_long_adoption_is_shown() {
-    let fake = Fake::new("sleep 2", "up; exec sleep 60");
+    let fake = Fake::new([Step::Sleep(2000)], [Step::Up, Step::UntilAsked]);
     let supervisor = fake.start();
     wait(&supervisor, |phase| *phase == HubProcessPhase::Adopting).await;
     running(&supervisor, None).await;
@@ -291,11 +302,11 @@ async fn a_long_adoption_is_shown() {
 
 #[tokio::test]
 async fn a_database_opened_by_another_program_is_retried_then_reported() {
-    let fake = Fake::new(r#"[ "$(grep -c adoption "$root/calls")" -lt 3 ] && exit 3; exit 0"#, "exit 6");
+    let fake = Fake::new([Step::ExitBefore { calls: 3, code: IN_USE }], [Step::Exit(DISK_SPACE)]);
     assert_eq!(failure(&fake.start()).await, HubProcessFailure::DiskSpace);
     assert_eq!(fake.calls(), ["adoption", "adoption", "adoption", "serve"]);
 
-    let fake = Fake::new("exit 3", "exit 0");
+    let fake = Fake::new([Step::Exit(IN_USE)], []);
     assert_eq!(failure(&fake.start()).await, HubProcessFailure::DatabaseInUse);
     assert_eq!(fake.calls().len(), MAX_IN_USE as usize);
 }
@@ -307,7 +318,7 @@ async fn a_crashed_hub_comes_back_as_another_process() {
     let fake = Fake::healthy();
     let supervisor = fake.start();
     let first = running(&supervisor, None).await;
-    process::signal(first, process::Signal::KILL);
+    kill(first);
     let second = running(&supervisor, Some(first)).await;
     // 每次启动之前都先接管：上一次可能正好在接管的中途被杀。
     assert_eq!(fake.calls(), ["adoption", "serve", "adoption", "serve"]);
@@ -329,7 +340,7 @@ async fn an_urgent_stop_does_not_wait_and_the_hub_returns_if_the_application_sur
 
 #[tokio::test]
 async fn crashes_during_the_start_are_counted_and_stopping_does_not_wait_for_the_next_one() {
-    let mut fake = Fake::serving("exit 1");
+    let mut fake = Fake::serving([Step::Exit(1)]);
     fake.config.timing.restart_delays = vec![Duration::from_millis(1), Duration::from_millis(1), Duration::MAX];
     let supervisor = fake.start();
     wait(&supervisor, |phase| *phase == HubProcessPhase::Restarting { attempt: 3 }).await;
@@ -339,7 +350,7 @@ async fn crashes_during_the_start_are_counted_and_stopping_does_not_wait_for_the
 
 #[tokio::test]
 async fn a_hub_that_never_answers_is_replaced() {
-    let mut fake = Fake::serving("exec sleep 60");
+    let mut fake = Fake::serving([Step::UntilAsked]);
     fake.config.timing.readiness = Duration::from_millis(300);
     fake.config.timing.restart_delays = vec![Duration::MAX];
     let supervisor = fake.start();
@@ -350,7 +361,8 @@ async fn a_hub_that_never_answers_is_replaced() {
 
 #[tokio::test]
 async fn an_incompatible_hub_is_stopped_and_not_restarted() {
-    let fake = Fake::serving(r#"trap 'echo quit >> "$root/calls"; exit' TERM; up; while :; do sleep 0.05; done"#);
+    let mut fake = Fake::serving([Step::Up, Step::UntilAsked, Step::Record("quit".into())]);
+    fake.config.stop_method = StopMethod::CloseInput;
     let supervisor = fake.start_answering(handshake(3, 2));
     assert_eq!(failure(&supervisor).await, HubProcessFailure::Incompatible(handshake(3, 2)));
     assert_eq!(fake.calls(), ["adoption", "serve", "quit"]);
@@ -358,7 +370,7 @@ async fn an_incompatible_hub_is_stopped_and_not_restarted() {
 
 #[tokio::test]
 async fn a_rejected_configuration_is_tried_twice() {
-    let fake = Fake::serving("exit 2");
+    let fake = Fake::serving([Step::Exit(REJECTED)]);
     assert_eq!(failure(&fake.start()).await, HubProcessFailure::Rejected);
     assert_eq!(fake.starts(), 2);
 }
@@ -381,7 +393,7 @@ async fn dropping_the_supervisor_stops_the_hub() {
 
 #[tokio::test]
 async fn an_upgrade_may_take_longer_than_a_start() {
-    let mut fake = Fake::serving(&upgrading(12, "$$", "exit 6"));
+    let mut fake = Fake::serving([Step::Upgrade { steps: 12, process: None }, Step::Exit(DISK_SPACE)]);
     fake.config.timing.readiness = Duration::from_secs(1);
     fake.config.timing.upgrade_stall = Duration::from_secs(5);
     let supervisor = fake.start();
@@ -393,8 +405,11 @@ async fn an_upgrade_may_take_longer_than_a_start() {
 
 #[tokio::test]
 async fn an_upgrade_that_stalls_or_fails_is_given_up_after_a_few_attempts() {
-    for serve in [upgrading(2, "$$", "exec sleep 60"), upgrading(1, "$$", "exit 1"), "exit 5".into()] {
-        let mut fake = Fake::serving(&serve);
+    let upgrade = |steps| Step::Upgrade { steps, process: None };
+    for serve in
+        [vec![upgrade(2), Step::UntilAsked], vec![upgrade(1), Step::Exit(1)], vec![Step::Exit(DATABASE_UPGRADE)]]
+    {
+        let mut fake = Fake::serving(serve);
         fake.config.timing.upgrade_stall = Duration::from_millis(500);
         assert_eq!(failure(&fake.start()).await, HubProcessFailure::DatabaseUpgrade);
         assert_eq!(fake.starts(), 3);
@@ -403,7 +418,7 @@ async fn an_upgrade_that_stalls_or_fails_is_given_up_after_a_few_attempts() {
 
 #[tokio::test]
 async fn progress_left_by_another_process_does_not_count() {
-    let mut fake = Fake::serving(&upgrading(1, "1", "exec sleep 60"));
+    let mut fake = Fake::serving([Step::Upgrade { steps: 1, process: Some(1) }, Step::UntilAsked]);
     fake.config.timing.readiness = Duration::from_millis(500);
     fake.config.timing.restart_delays = vec![Duration::MAX];
     let supervisor = fake.start();
@@ -436,7 +451,7 @@ async fn another_application_in_charge_of_the_data_is_waited_for() {
 
 #[tokio::test]
 async fn an_upgrade_in_another_hub_is_waited_for() {
-    let mut fake = Fake::serving("exit 6");
+    let mut fake = Fake::serving([Step::Exit(DISK_SPACE)]);
     fake.config.timing.patience = Duration::from_millis(500);
     let lock = fake.occupy();
     // 上一个被杀掉的 Hub 留下的进度，不再变化。
@@ -455,15 +470,17 @@ async fn an_upgrade_in_another_hub_is_waited_for() {
     assert_eq!(fake.calls(), ["adoption", "serve"]);
 }
 
+/// Windows 上不给别的进程发信号，只请转发程序启动的那一个退出（`tests/supervisor.rs`）。
+#[cfg(unix)]
 #[tokio::test]
 async fn a_process_that_is_not_the_listening_hub_is_never_signalled() {
-    let mut fake = Fake::serving("exit 0");
+    let mut fake = Fake::serving([]);
     fake.config.timing.patience = Duration::from_millis(500);
     let _lock = fake.occupy();
     let mut stranger = Command::new("/bin/sleep").arg("60").kill_on_drop(true).spawn().unwrap();
     // 运行信息说的是这个进程，在端点上监听的却是另一个（这个测试自己）：那个号码已经换了主人。
     let socket = fake.file("s");
-    let _listener = UnixListener::bind(&socket).unwrap();
+    let _listener = std::os::unix::net::UnixListener::bind(&socket).unwrap();
     let info = serde_json::json!({ "pid": stranger.id(), "socket": socket, "on_demand": true });
     let data = &fake.config.layout.data_directory;
     fs::write(data.join("host.json"), info.to_string()).unwrap();

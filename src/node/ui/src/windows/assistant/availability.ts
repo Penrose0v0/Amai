@@ -16,7 +16,7 @@ export type Availability =
   | { state: 'setup'; title: string; reason: string }
 
 /** 没有连上时用户能做的事。等一会儿就好的没有。 */
-export type Remedy = 'retry' | 'relaunch' | 'downloads' | 'settings'
+export type Remedy = 'retry' | 'relaunch' | 'downloads' | 'devices' | 'settings'
 
 /** 标题下面显示的模型，以及内容会不会离开这台设备。 */
 export interface ModelInUse {
@@ -42,7 +42,11 @@ export function availabilityOf(status: NodeStatus | undefined, response: GetSett
 /** 与 Hub 的连接有没有问题。问题与办法由 Node 给出，和系统菜单里说的一致。 */
 function connectionProblem(status: NodeStatus): Availability | undefined {
   const { hub } = status
-  const issue = status.issues.find(({ kind }) => kind === IssueKind.STARTUP || kind === IssueKind.HUB_PROCESS || kind === IssueKind.HUB_CONNECTION)
+  const issue = status.issues.find(({ kind }) => {
+    // 连着时也可能有一条：那边太旧，收不下这台设备的记录。回答问题不受影响。
+    if (kind === IssueKind.HUB_CONNECTION) return hub?.phase !== HubPhase.CONNECTED
+    return kind === IssueKind.STARTUP || kind === IssueKind.HUB_PROCESS
+  })
   if (issue) {
     const remedies = issue.actions.flatMap((action): Remedy[] => {
       switch (action) {
@@ -51,7 +55,7 @@ function connectionProblem(status: NodeStatus): Availability | undefined {
         case IssueAction.OPEN_DOWNLOADS:
           return ['downloads']
         case IssueAction.OPEN_DEVICES:
-          return ['settings']
+          return ['devices']
         default:
           return []
       }

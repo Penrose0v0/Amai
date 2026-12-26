@@ -2,7 +2,19 @@
  * 需要用户知道的问题写成什么样。Node 只给出种类与细节；同一份问题也显示在系统菜单里，第一句话与那里一致
  * （src/node/app/strings/source.json）。
  */
-import { HubFailure, HubPhase, IssueAction, IssueKind, RecordingState, type HubConnection, type Issue, type NodeStatus } from '@/gen/amai/node/v1/node_pb'
+import {
+  ConfigRule,
+  ConfigUnit,
+  HubFailure,
+  HubPhase,
+  IssueAction,
+  IssueKind,
+  RecordingState,
+  type ConfigProblem,
+  type HubConnection,
+  type Issue,
+  type NodeStatus,
+} from '@/gen/amai/node/v1/node_pb'
 import { t } from '@/lib/i18n'
 
 export interface IssueText {
@@ -114,13 +126,15 @@ export function outdatedSideText({ hub, appVersion }: NodeStatus): string | unde
 const WHOLE_FILE = 'config.json'
 
 /** 读不出来的是不是包括"不记录的内容"。这时 Node 不会自己开始记录：宁可少记，也不记下用户排除过的内容。 */
-export function losesExclusions({ kind, detail }: Issue): boolean {
-  return kind === IssueKind.CONFIG && detail.split(/[\s,，、]+/).some((item) => item === WHOLE_FILE || /^exclusions(\.|$)/.test(item))
+export function losesExclusions({ kind, configProblems }: Issue): boolean {
+  return kind === IssueKind.CONFIG && configProblems.some(({ item }) => item === WHOLE_FILE || /^exclusions(\.|$)/.test(item))
 }
 
 function configText(issue: Issue, status: NodeStatus): IssueText {
-  const wholeFile = issue.detail.split(/[\s,，、]+/).includes(WHOLE_FILE)
-  const notes = [wholeFile ? t('原文件没有改动。') : t('其余的设置照常使用，原文件没有改动。')]
+  const items = issue.configProblems.map(({ item }) => item)
+  const wholeFile = items.includes(WHOLE_FILE)
+  const notes = issue.configProblems.flatMap((problem) => allowedText(problem) ?? [])
+  notes.push(wholeFile ? t('原文件没有改动。') : t('其余的设置照常使用，原文件没有改动。'))
   if (losesExclusions(issue)) {
     notes.push(
       status.recording?.state === RecordingState.PAUSED
@@ -128,7 +142,27 @@ function configText(issue: Issue, status: NodeStatus): IssueText {
         : t('现在按默认的名单排除：你在配置文件里另外排除的应用与窗口仍然会被记录。'),
     )
   }
-  return { message: wholeFile ? t('配置文件读不出来，全部使用了默认值。') : t('配置文件里有不能用的值，已使用默认值：{0}', issue.detail), notes }
+  return { message: wholeFile ? t('配置文件读不出来，全部使用了默认值。') : t('配置文件里有不能用的值，已使用默认值：{0}', items.join(', ')), notes }
+}
+
+/** 这一项可以写什么，数值照配置文件里的写法。 */
+function allowedText({ item, rule, values, unit }: ConfigProblem): string | undefined {
+  const inUnit = (text: string) => (unit === ConfigUnit.SECONDS ? t('{0} 秒', text) : unit === ConfigUnit.BYTES ? t('{0} 字节', text) : text)
+  const [first = '', second = ''] = values
+  switch (rule) {
+    case ConfigRule.ONE_OF:
+      return t('{0} 只能是 {1}。', item, inUnit(values.join(t('、'))))
+    case ConfigRule.BETWEEN:
+      return t('{0} 必须在 {1} 到 {2} 之间。', item, first, inUnit(second))
+    case ConfigRule.ABOVE_UP_TO:
+      return t('{0} 必须大于 {1} 且不超过 {2}。', item, first, inUnit(second))
+    case ConfigRule.AT_LEAST:
+      return t('{0} 不能小于 {1}。', item, inUnit(first))
+    case ConfigRule.ABSOLUTE_PATH:
+      return t('{0} 必须是绝对路径或以 ~ 开头。', item)
+    default:
+      return undefined
+  }
 }
 
 /** 操作的名称，与系统菜单里的一致。 */

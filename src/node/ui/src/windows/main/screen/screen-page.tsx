@@ -5,16 +5,18 @@
  * 读不出来与没有内容是两种不同的画面。
  */
 import { useQueryClient } from '@tanstack/react-query'
-import { AppWindow, CircleEllipsis, RotateCw, Search } from 'lucide-react'
-import { PageScroll } from '@/components/layout'
-import { EmptyState, ErrorState, LoadingState } from '@/components/states'
+import { AppWindow, CircleAlert, CircleEllipsis, RotateCw, Search } from 'lucide-react'
+import { PageBar, PageScroll } from '@/components/layout'
+import { EmptyState, ErrorState, LoadingState, QuietNotice } from '@/components/states'
 import { ToolbarButton } from '@/components/toolbar'
 import { Button } from '@/components/ui/button'
 import { Menu, MenuContent, MenuItem, MenuTrigger } from '@/components/ui/menu'
 import { ObservationService, type ObservationDetail, type ObservationHit } from '@/gen/amai/v1/observation_pb'
 import { toDate } from '@/lib/format'
 import { t } from '@/lib/i18n'
+import { useOutdatedHub } from '@/lib/node-status'
 import { rpcQuery } from '@/lib/rpc'
+import { remoteHubText } from '@/windows/settings/shared/issue-text'
 import { InspectorLayout, PageActions, useDestination, useMainWindow, usePage, type EraseRequest } from '../frame'
 import { FilterBar } from './filter-bar'
 import { RecordGrid } from './record-grid'
@@ -27,6 +29,7 @@ export default function ScreenPage() {
   const { beginErase } = useMainWindow()
   const client = useQueryClient()
   const records = useRecords(usePage())
+  const outdatedHub = useOutdatedHub()
   useDestination('screen', records.arrive)
 
   const { selection } = records
@@ -53,6 +56,11 @@ export default function ScreenPage() {
         </Menu>
       </PageActions>
       <FilterBar filter={records.filter} onChange={records.update} hits={records.hits} searching={records.searching} />
+      {outdatedHub ? (
+        <PageBar>
+          <QuietNotice icon={CircleAlert}>{remoteHubText(outdatedHub)}</QuietNotice>
+        </PageBar>
+      ) : null}
       <Results records={records} />
     </InspectorLayout>
   )

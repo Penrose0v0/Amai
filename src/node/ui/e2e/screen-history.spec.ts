@@ -1,6 +1,6 @@
 /** 屏幕记录页里要有真的排版与滚动才看得出来的部分；其余在 src/windows/main/screen/screen-page.test.tsx。 */
 import type { Page } from '@playwright/test'
-import { expect, test } from './app'
+import { expect, tabTo, test } from './app'
 
 const records = (page: Page) => page.locator('[data-record]')
 const inspector = (page: Page) => page.getByRole('complementary', { name: '详情' })
@@ -178,4 +178,46 @@ test('erasing the last hour takes its records off the page', async ({ open }) =>
   await page.getByRole('dialog').getByRole('button', { name: '完成' }).click()
   await expect(record(page, 'preview-no-image-3')).toBeHidden()
   await expect(records(page).first()).toBeVisible()
+})
+
+test('a period is erased with the keyboard alone, and never by Return on its own', async ({ open }) => {
+  const page = await open('index.html')
+  await expect(page.getByRole('radio', { name: '屏幕记录' })).toBeVisible()
+  const isWindows = (await page.locator('html').getAttribute('data-platform')) === 'windows'
+  await page.keyboard.press(`${isWindows ? 'Control' : 'Meta'}+3`)
+  await expect(record(page, 'preview-no-image-3')).toBeVisible()
+  const more = page.getByRole('button', { name: '更多' })
+  await tabTo(page, more)
+  await page.keyboard.press('Enter')
+  const item = page.getByRole('menuitem', { name: '删除时间段…' })
+  await expect(async () => {
+    await page.keyboard.press('ArrowDown')
+    await expect(item).toBeFocused({ timeout: 100 })
+  }).toPass()
+  await page.keyboard.press('Enter')
+
+  // 刚打开、按钮已经能按时回车什么也不做。
+  const dialog = page.getByRole('dialog')
+  const proceed = dialog.getByRole('button', { name: '删除…' })
+  await expect(proceed).toBeEnabled()
+  await page.keyboard.press('Enter')
+  const confirmation = page.getByRole('alertdialog')
+  await expect(confirmation).toHaveCount(0)
+  await tabTo(page, proceed)
+  await page.keyboard.press('Enter')
+
+  // 最后问的那一次，焦点先在「取消」上。
+  await expect(confirmation.getByRole('button', { name: '取消' })).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(confirmation).toHaveCount(0)
+  await expect(proceed).toBeFocused()
+  await page.keyboard.press('Enter')
+  await tabTo(page, confirmation.getByRole('button', { name: '永久删除' }))
+  await page.keyboard.press('Enter')
+  await expect(dialog.getByRole('status')).toHaveText(/^已删除 \d+ 条屏幕记录/)
+  await expect(dialog.getByRole('button', { name: '完成' })).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(dialog).toHaveCount(0)
+  await expect(more).toBeFocused()
+  await expect(record(page, 'preview-no-image-3')).toBeHidden()
 })

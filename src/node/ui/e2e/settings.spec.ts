@@ -4,7 +4,7 @@
  * 两个窗口的大小都是固定的，测试就用那个大小。
  */
 import type { Page } from '@playwright/test'
-import { HubPhase, IssueAction, IssueKind } from '../src/gen/amai/node/v1/node_pb'
+import { ConfigRule, ConfigUnit, HubPhase, IssueAction, IssueKind } from '../src/gen/amai/node/v1/node_pb'
 import { expect, expectNoHorizontalOverflow, tabKey, tabTo, test, type Parameters } from './app'
 
 const SETTINGS = { width: 620, height: 560 }
@@ -57,11 +57,12 @@ test.describe('settings', () => {
       // 问题的文字最长、按钮最多的时候。
       await page.getByRole('tab').nth(PAGES.status).click()
       await page.evaluate(
-        ([kind, connection, reveal, relaunch, devices, phase]) => {
-          const report = { issues: [{ kind, detail: 'exclusions.windowTitlePatterns', actions: [reveal, relaunch] }, { kind: connection, actions: [devices] }], hub: { phase, remote: true, name: 'Demo Hub on a Mac with a rather long name in the study', address: '[2001:db8:85a3::8a2e:370:7334]:47800' } }
+        ([kind, connection, reveal, relaunch, devices, phase, oneOf, seconds]) => {
+          const configProblems = [{ item: 'exclusions.windowTitlePatterns' }, { item: 'screen.interval', rule: oneOf, values: ['1', '5', '10', '20', '30', '60'], unit: seconds }]
+          const report = { issues: [{ kind, configProblems, actions: [reveal, relaunch] }, { kind: connection, actions: [devices] }], hub: { phase, remote: true, name: 'Demo Hub on a Mac with a rather long name in the study', address: '[2001:db8:85a3::8a2e:370:7334]:47800' } }
           ;(window as unknown as { amaiMock: { report: (status: object) => void } }).amaiMock.report(report)
         },
-        [IssueKind.CONFIG, IssueKind.HUB_CONNECTION, IssueAction.REVEAL_CONFIG, IssueAction.RELAUNCH, IssueAction.OPEN_DEVICES, HubPhase.UNREACHABLE] as const,
+        [IssueKind.CONFIG, IssueKind.HUB_CONNECTION, IssueAction.REVEAL_CONFIG, IssueAction.RELAUNCH, IssueAction.OPEN_DEVICES, HubPhase.UNREACHABLE, ConfigRule.ONE_OF, ConfigUnit.SECONDS] as const,
       )
       await expect(panel(page).getByRole('region').first().getByRole('button')).toHaveCount(3)
       await scroll(page, 'top')
@@ -69,7 +70,7 @@ test.describe('settings', () => {
 
       await page.getByRole('tab').nth(PAGES.privacy).click()
       await panel(page).getByRole('region').first().getByRole('button').click()
-      await expect(page.getByRole('dialog').getByRole('button')).toBeFocused()
+      await expect(page.getByRole('dialog').locator(':focus')).toHaveCount(1)
       await look('privacy-levels')
       await page.keyboard.press('Escape')
       await expect(page.getByRole('dialog')).toHaveCount(0)

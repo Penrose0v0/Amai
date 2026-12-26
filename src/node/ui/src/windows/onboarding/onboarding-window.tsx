@@ -11,6 +11,7 @@ import { NodeService, type NodeStatus } from '@/gen/amai/node/v1/node_pb'
 import { errorText } from '@/lib/errors'
 import { useUpdateHubSettings } from '@/lib/hub-settings'
 import { t } from '@/lib/i18n'
+import { scrollableByKeyboard } from '@/lib/keyboard-scrolling'
 import { hasOpenLayer } from '@/lib/list-navigation'
 import { useNodeStatus } from '@/lib/node-status'
 import { rpcMutation } from '@/lib/rpc'
@@ -82,7 +83,7 @@ function Onboarding({ status }: { status: NodeStatus }) {
       </div>
 
       {/* 换一步就换一个滚动区，从顶上开始。 */}
-      <div key={step} className="min-h-0 flex-1 overflow-y-auto px-8 pt-2 pb-4">
+      <div key={step} ref={scrollableByKeyboard} className="min-h-0 flex-1 overflow-y-auto px-8 pt-2 pb-4 focus-visible:-outline-offset-3">
         {stepContent(step, status, progress, relaunches, () => update({ ...progress, memoryModel: 'applied' }))}
       </div>
 

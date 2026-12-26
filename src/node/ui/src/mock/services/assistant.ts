@@ -151,10 +151,6 @@ export function assistantServices(world: MockWorld) {
       if (source) assistant.openedSources.push(source)
       return {}
     },
-    openAssistantSettings() {
-      assistant.settingsOpened += 1
-      return {}
-    },
   }
 
   const assistantService: Partial<ServiceImpl<typeof AssistantService>> = {

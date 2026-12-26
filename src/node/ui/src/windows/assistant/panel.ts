@@ -1,9 +1,11 @@
 /** 面板此刻的样子：看着哪个窗口、固定没有、带不带屏幕。Node 在变化时给出完整的新状态。 */
 import { useRef, useState } from 'react'
 import { AssistantService, type PanelState } from '@/gen/amai/node/v1/assistant_pb'
+import { SettingsPage } from '@/gen/amai/node/v1/node_pb'
 import type { AssistantMemorySource } from '@/gen/amai/v1/assistant_pb'
 import { platform } from '@/lib/platform'
 import { call } from '@/lib/rpc'
+import { openSettings } from '@/lib/settings-window'
 import { useWatch } from '@/lib/streams'
 
 /** 唤出时这个页面的情况：一直都在、刚刚加载好，或者在这一次唤出期间重新加载过（网页的进程崩溃时外壳会这样做）。 */
@@ -57,7 +59,7 @@ export function openSource(source: AssistantMemorySource): void {
 }
 
 export function openAssistantSettings(): void {
-  quietly(() => call(AssistantService.method.openAssistantSettings, {}))
+  quietly(() => openSettings(SettingsPage.ASSISTANT))
 }
 
 /** 这些操作只经过本机的 Node。它没有应答时整个应用都不能用，不在一个小按钮旁边另外说明。 */

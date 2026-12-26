@@ -79,7 +79,15 @@ impl Page {
                     || matches!(service, "amai.node.v1.AssistantService" | "amai.v1.AssistantService")
                     || matches!(
                         (service, method),
-                        ("amai.node.v1.NodeService", "OpenExternal" | "RequestPermission" | "OpenPermissionSettings")
+                        (
+                            "amai.node.v1.NodeService",
+                            "OpenExternal"
+                                | "OpenSettings"
+                                | "RequestPermission"
+                                | "OpenPermissionSettings"
+                                | "RetryHubConnection"
+                                | "Relaunch"
+                        )
                     )
             }
             Self::Pairing => {

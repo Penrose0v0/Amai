@@ -10,6 +10,7 @@ use amai_contract::hub;
 use buffa::Message;
 use buffa_types::google::protobuf::FieldMask;
 use bytes::Bytes;
+use futures::StreamExt;
 use http::{Request, StatusCode};
 use http_body_util::BodyExt;
 use jiff::Timestamp;
@@ -19,6 +20,7 @@ use tokio::time::{sleep, timeout};
 use super::shell::{NoShell, Reveal, ShellError};
 use super::*;
 use crate::clock::SystemClock;
+use crate::config::RegionalFormat;
 use crate::geometry::Rect;
 use crate::hub::testing::{HUB_BINARY, IsolatedHub, MemorySecrets, local_endpoint};
 use crate::image::PixelImage;
@@ -180,6 +182,7 @@ impl Installation {
             device: Device {
                 name: "Test Device".into(),
                 languages: vec!["en".into()],
+                regional_format: RegionalFormat::default(),
                 time_zone: TimeZone::UTC,
                 uid: 501,
                 local_addresses: Arc::new(Vec::new),
@@ -457,12 +460,16 @@ async fn the_users_choice_survives_a_restart() {
 #[tokio::test(flavor = "multi_thread")]
 async fn recording_is_not_resumed_with_an_unreadable_exclusion_list() {
     let device = Installation::without_hub().has_chosen(CaptureIntent::Running);
-    std::fs::write(device.paths().config(), r#"{"exclusions": {"bundleIds": "com.example.vault"}}"#).unwrap();
+    let config = r#"{"exclusions": {"bundleIds": "com.example.vault"}, "spool": {"maxAge": 60}}"#;
+    std::fs::write(device.paths().config(), config).unwrap();
     let node = device.open().await;
     sleep(Duration::from_millis(300)).await;
     let status = node.status().borrow().node.clone();
     assert_eq!((recording(&status), device.desk.count(Step::Screenshot)), (State::Paused, 0));
-    assert!(!status.issues.is_empty(), "the user is told");
+    // 告诉用户是哪几项，以及可以写什么。
+    let problems = status.issues.iter().flat_map(|issue| &issue.config_problems);
+    let problems: Vec<_> = problems.map(|problem| (problem.item.as_str(), problem.values.concat())).collect();
+    assert_eq!(problems, [("exclusions", String::new()), ("spool.maxAge", "600".into())]);
     // 看过之后可以自己开始。
     assert_eq!(set_recording(&node, true).await, Ok(State::Running));
     node.stop().await;
@@ -485,6 +492,20 @@ async fn a_permission_granted_while_running_takes_a_relaunch() {
     let node = device.open().await;
     until("recording", async || device.desk.count(Step::Screenshot) > 0).await;
     assert_eq!(recording(&node.status().borrow().node), State::Running);
+    node.stop().await;
+}
+
+/// 别的窗口里的"打开设置"：设置窗口的页面取到要去的那一页；没有指明时由它停在上次的那一页。
+#[tokio::test(flavor = "multi_thread")]
+async fn the_settings_open_on_the_page_that_was_asked_for() {
+    let device = Installation::without_hub();
+    let node = device.open().await;
+    let mut opened = node.parts.navigator.watch(pb::Window::Settings).unwrap();
+    for page in [pb::SettingsPage::Devices, pb::SettingsPage::Unspecified] {
+        let request = pb::OpenSettingsRequest { page: page.into(), ..Default::default() };
+        let _: pb::OpenSettingsResponse = call(&node, "amai.node.v1.NodeService/OpenSettings", request).await.unwrap();
+        assert_eq!(opened.next().await, Some(shell::Destination::SettingsPage(page.into())));
+    }
     node.stop().await;
 }
 

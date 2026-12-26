@@ -23,7 +23,7 @@ npm run build         # 发布用的页面，写到 dist/
 | 模拟数据 | 开发构建的缺省。内容全部是合成的，可以修改与删除，刷新后复原 |
 | 真的 Node | 启动 `amai-node-probe serve --origin http://localhost:5173`，再打开 `http://localhost:5173/index.html?node=http://127.0.0.1:<端口>#token=<令牌>`。令牌只存在 sessionStorage，刷新后还能用 |
 
-模拟数据的查询参数：`lang`（zh-Hans、en、ja）、`platform`（macos、windows）、`theme`（light、dark）、`scale`（normal、empty、large）、`delay`（毫秒）、`offline=1`、`onboarding=1`、`remote=1`、`mock`（已有真 Node 的会话时仍用模拟数据）。例如 `http://localhost:5173/settings.html?lang=ja&theme=dark&platform=windows`。
+模拟数据的查询参数：`lang`（zh-Hans、en、ja）、`region`（系统的地区与时制，例如 `GB-u-hc-h23`）、`platform`（macos、windows）、`theme`（light、dark）、`scale`（normal、empty、large）、`delay`（毫秒）、`offline=1`、`onboarding=1`、`remote=1`、`mock`（已有真 Node 的会话时仍用模拟数据）。例如 `http://localhost:5173/settings.html?lang=ja&theme=dark&platform=windows`。
 
 控制台里的 `amaiMock` 用来制造界面自己造不出来的情况：`amaiMock.setReachable(false)` 断开 Hub，`amaiMock.navigate(窗口, 目的地)` 像菜单那样跳转，`amaiMock.report({ … })` 改 Node 报告的状态，`amaiMock.store` 是模拟 Hub 的全部内容。助手面板用 `amaiMock.assistant`：`summon()` 唤出、`look({ … })` 换正在看的窗口与选中的文字、`next({ … })` 决定下一个回答怎样给出（内容、停在哪里、怎样出错）。测试里用同一个对象，见「测试」。
 
@@ -84,8 +84,9 @@ const status = useNodeStatus()                                                  
 
 - **用 TanStack Query，不另设状态库**：要解决的是"同一份内容几处在用、什么时候重读、取消与重试"，它正好做这些；界面自己的状态用 `useState`。
 - **不轮询，也不在写完之后逐个刷新**：Hub 的每次变更（包括自己刚写的）都会经 `StatusService/WatchChanges` 回来，`lib/changes.ts` 按种类让相关的查询失效。记忆生成的状态不在变更里，只在显示它的页面打开时按 10 秒左右读一次。
-- **能调用哪些方法**以 `src/node/core/src/service/routes.rs` 为准。`amai.v1` 的 `Ask`、`PrepareTurn`、`ExportService`、`SessionService` 与配对的设备一侧要用 `amai.node.v1` 的对应方法。
-- **错误**：文字统一用 `errorText(error)`。连不上 Hub 用 `isHubUnreachable(error)` 判断（Hub 自己说"现在不行"是同一个错误码），需要重新配对用 `needsPairing(error)`；具体原因在 `useNodeStatus()?.hub`。一时连不上或超时，查询会先自己再试两次，不到一秒就报错；之后连上 Hub 时没读到的会自动补读（`lib/changes.ts`），页面不用管。
+- **能调用哪些方法**以 `src/node/core/src/service/routes.rs` 为准。`amai.v1` 的 `Ask`、`PrepareTurn`、`ExportService`、`SessionService` 与配对的设备一侧要用 `amai.node.v1` 的对应方法。助手与配对确认两个窗口显示外来的内容，外壳再收紧一层（`src/node/app/src/bridge.rs` 的 `may_call`）；浏览器里的测试不经过它，这两个窗口用到新的方法时要一起加进去。
+- **打开设置的某一页**：`openSettings(page)`（`lib/settings-window.ts`），从哪个窗口都一样。
+- **错误**：文字统一用 `errorText(error)`。连不上 Hub 用 `isHubUnreachable(error)` 判断（Hub 自己说"现在不行"是同一个错误码），需要重新配对用 `needsPairing(error)`；具体原因在 `useNodeStatus()?.hub`。一时连不上或超时，查询会先自己再试两次，不到一秒就报错；之后连上 Hub 时没读到的会自动补读（`lib/changes.ts`），页面不用管。等下去也不会好的几种（Hub 起不来、要重新配对、版本不兼容）由主窗口整个说明（`windows/main/hub-standstill.tsx`），各页也不用管。
 - 契约里的 64 位整数是 `bigint`：消息不能直接 `JSON.stringify`。
 
 **图像**用 `<ObservationImage>`（列表）与 `<Screenshot>`（详情，可放大），高度取 `IMAGE_HEIGHT` 里的一档，让同一张图的地址相同。浏览器负责排队、解码与回收，页面负责不多要：
@@ -105,8 +106,9 @@ t('已显示全部 {0} 条结果', count)
 1. 先在 `locales/zh-Hans.json` 里找有没有现成的：它从 macOS 版的译文导出（`npm run strings`），不手改。
 2. 没有时加到 `locales/ui/<页面>.json`，英文、日文都要写：`"重新读取": { "en": "Reload", "ja": "再読み込み" }`。
 3. 提到访达、菜单栏、系统设置、⌘ 这类只属于 macOS 的说法时，在 `locales/windows.json` 里给出 Windows 上的三种语言。测试会列出漏掉的。
+4. 英文里随数量变的词写在 `locales/plural.json`：`{0} {0:file|files}`。
 
-日期、数量、大小、相对时间用 `lib/format.ts`，不自己拼。等级、分类、应用的名称用 `lib/privacy.ts`、`lib/memory-categories.ts`、`lib/apps.ts`。用了 `memo` 的组件要自己调用 `useLocale()`，否则切换语言时不会更新。
+日期、数量、大小、相对时间用 `lib/format.ts`，不自己拼：语言是界面的，次序、12 或 24 小时制与分组跟随系统的地区（`formatLocale()`）。等级、分类、应用的名称用 `lib/privacy.ts`、`lib/memory-categories.ts`、`lib/apps.ts`。用了 `memo` 的组件要自己调用 `useLocale()`，否则切换语言时不会更新。
 
 ## 样子
 
@@ -129,7 +131,7 @@ t('已显示全部 {0} 条结果', count)
 
 页面里没有 `<a href>` 与原始 HTML：外部链接用 `ExternalLink`（交给 Node 打开），Markdown 用 `<Markdown>`（不渲染 HTML、不加载图片）。这两条由 ESLint 检查。
 
-**键盘与读屏**：所有操作都能用键盘完成，焦点样式不要去掉；只有图标的按钮要有 `aria-label`；`useArrowKeys`、`useCommandKey` 处理窗口级的按键，对话框与菜单打开时自动让开。用鼠标选页面、标签时焦点不动（与 macOS 相同），方向键因此仍然归页面的内容。空、读取中、失败是三种不同的状态，读不出来时不能让用户以为数据没了。
+**键盘与读屏**：所有操作都能用键盘完成，焦点样式不要去掉；只有图标的按钮要有 `aria-label`；`useArrowKeys`、`useCommandKey` 处理窗口级的按键，对话框与菜单打开时自动让开；只有文字、又可能长到要滚动的一块加上 `ref={scrollableByKeyboard}`，方向键才滚得动。用鼠标选页面、标签时焦点不动（与 macOS 相同），方向键因此仍然归页面的内容。空、读取中、失败是三种不同的状态，读不出来时不能让用户以为数据没了。
 
 ## 测试
 
@@ -152,6 +154,7 @@ t('已显示全部 {0} 条结果', count)
 
   - 从 `e2e/app.ts` 引入 `test`，用 `open('index.html', { lang: 'ja' })` 打开窗口：时间已经固定，页面在过程中报的任何错误都算失败。
   - `appearance.spec.ts` 走三种语言、深浅色、两个平台与最小的窗口，检查有没有内容被挤出去（`expectNoHorizontalOverflow`），每一步在 `test-results/` 留一张截图。改了界面之后自己看一遍。
+  - `accessibility.spec.ts` 用 axe 检查每个窗口、每一页与主要的对话框，对比度在浅色与深色里各查一遍：新的一页或对话框加进去。
   - 几个工作目录同时跑时各用各的端口：`AMAI_UI_PORT=5181 npm run e2e`。同一个工作目录里已经开着 `npm run preview` 时先停掉它，Vite 不允许同一个项目开两个。
 - **连着真的 Node 与 Hub 的测试**在 `e2e-node/`：每个测试启动 `amai-node-probe serve`（合成的屏幕，其余都是正式代码），它再启动并监管一个真的 `amai-hub`。
   界面与后端各自的测试都通过、合起来却不对的问题在这里发现：

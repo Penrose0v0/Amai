@@ -32,7 +32,7 @@ describe('recording', () => {
   test('says why it does not start by itself when the exclusions cannot be read, and leaves the decision to the user', async () => {
     const { user, world } = await renderWithMock(<GeneralPage />)
     const config = { kind: IssueKind.CONFIG, actions: [IssueAction.REVEAL_CONFIG] }
-    world.report({ recording: { state: RecordingState.PAUSED }, issues: [{ ...config, detail: 'exclusions' }] })
+    world.report({ recording: { state: RecordingState.PAUSED }, issues: [{ ...config, configProblems: [{ item: 'exclusions' }] }] })
     expect(await screen.findByText('配置文件里有不能用的值，已使用默认值：exclusions')).toBeInTheDocument()
     expect(screen.getByText('其余的设置照常使用，原文件没有改动。')).toBeInTheDocument()
     expect(screen.getByText(/所以 Amai 不会自动开始记录/)).toBeInTheDocument()
@@ -41,12 +41,12 @@ describe('recording', () => {
     await waitFor(() => expect(world.opened).toEqual(['folder:CONFIG']))
 
     // 用户自己开始之后：说清楚哪些排除没有生效。
-    world.report({ recording: { state: RecordingState.RUNNING }, issues: [{ ...config, detail: 'config.json' }] })
+    world.report({ recording: { state: RecordingState.RUNNING }, issues: [{ ...config, configProblems: [{ item: 'config.json' }] }] })
     expect(await screen.findByText('配置文件读不出来，全部使用了默认值。')).toBeInTheDocument()
     expect(screen.getByText('现在按默认的名单排除：你在配置文件里另外排除的应用与窗口仍然会被记录。')).toBeInTheDocument()
 
     // 与排除无关的项：不影响记录，只说明用了默认值。
-    world.report({ issues: [{ ...config, detail: 'screen.interval' }] })
+    world.report({ issues: [{ ...config, configProblems: [{ item: 'screen.interval' }] }] })
     expect(await screen.findByText('配置文件里有不能用的值，已使用默认值：screen.interval')).toBeInTheDocument()
     expect(screen.queryByText(/按默认的名单排除/)).not.toBeInTheDocument()
   })

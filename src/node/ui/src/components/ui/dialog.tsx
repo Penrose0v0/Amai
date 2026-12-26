@@ -2,6 +2,7 @@
 import { AlertDialog as AlertPrimitive, Dialog as DialogPrimitive } from 'radix-ui'
 import { useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode, type RefObject } from 'react'
 import { t } from '@/lib/i18n'
+import { scrollableByKeyboard } from '@/lib/keyboard-scrolling'
 import { isComposing } from '@/lib/platform'
 import { cn } from '@/lib/utils'
 import { Button } from './button'
@@ -90,7 +91,9 @@ export function DialogContent({ title, description, footer, locked = false, clas
           <DialogPrimitive.Title className="text-title3 font-semibold">{title}</DialogPrimitive.Title>
           {description ? <DialogPrimitive.Description className="mt-1.5 text-body text-muted-foreground">{description}</DialogPrimitive.Description> : null}
         </header>
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">{children}</div>
+        <div ref={scrollableByKeyboard} className="min-h-0 flex-1 overflow-y-auto focus-visible:-outline-offset-3">
+          <div className="px-5 py-4">{children}</div>
+        </div>
         {footer ? <DialogFooter>{footer}</DialogFooter> : null}
       </DialogPrimitive.Content>
     </DialogPrimitive.Portal>
@@ -142,7 +145,11 @@ export function ConfirmDialog({
           <FocusOrigin originRef={originRef} />
           <AlertPrimitive.Title className="text-headline">{title}</AlertPrimitive.Title>
           {description ? <AlertPrimitive.Description className="mt-1.5 text-callout whitespace-pre-line text-muted-foreground">{description}</AlertPrimitive.Description> : null}
-          {children ? <div className="mt-3 min-h-0 overflow-y-auto">{children}</div> : null}
+          {children ? (
+            <div ref={scrollableByKeyboard} className="mt-3 min-h-0 overflow-y-auto">
+              {children}
+            </div>
+          ) : null}
           {error ? (
             <p role="alert" className="mt-3 text-callout text-destructive">
               {error}

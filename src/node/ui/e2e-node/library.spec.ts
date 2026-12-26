@@ -215,7 +215,8 @@ test('an activity is changed, classified and deleted', async ({ node }) => {
   await expect(activity('整理旅行相册', '10:00–12:00')).toBeHidden()
 })
 
-test('the interface language is changed in the settings and kept', async ({ node }) => {
+test('the interface language is changed in the settings and kept, with the dates of the region', async ({ startNode }) => {
+  const node = await startNode({ region: ['GB', 'HH:mm'] })
   let page = await node.open('settings.html')
   const language = page.getByRole('combobox', { name: '界面语言' })
   await language.click()
@@ -225,4 +226,6 @@ test('the interface language is changed in the settings and kept', async ({ node
   await node.start()
   page = await node.open('index.html')
   await expect(page.getByRole('radio', { name: 'Memory', exact: true })).toBeVisible()
+  await page.getByRole('radio', { name: 'Activity', exact: true }).click()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^\d{1,2} [A-Z][a-z]+$/)
 })

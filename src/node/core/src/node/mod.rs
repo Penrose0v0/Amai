@@ -9,7 +9,7 @@ use tokio::sync::watch;
 use tokio::task::JoinSet;
 
 use crate::clock::Clock;
-use crate::config::{ConfigFile, Configuration, Language, Loaded};
+use crate::config::{self, ConfigFile, Configuration, Language, Loaded, RegionalFormat};
 use crate::hub::auth::{
     DeviceDescription, DeviceKeyAuthenticator, Enrollment, HubAuthenticator, LocalTokenAuthenticator,
 };
@@ -99,6 +99,8 @@ pub struct Device {
     pub name: String,
     /// 系统的首选语言，从最想要的开始。
     pub languages: Vec<String>,
+    /// 系统的地区与时制，显示日期与数字用。
+    pub regional_format: RegionalFormat,
     pub time_zone: TimeZone,
     /// 当前用户的编号，只在 macOS 上有意义。
     pub uid: u32,
@@ -306,13 +308,14 @@ impl Node {
             shell: shell.clone(),
             apps: platform.apps.clone(),
             system_languages: device.languages.clone(),
+            regional_format: device.regional_format.clone(),
         }));
         if !*recording.needs_onboarding().borrow() {
             settings.enable_hot_key();
         }
         let navigator = Navigator::new(shell.clone());
         let board = Arc::new(StatusBoard::new(StatusInputs {
-            config_warning: (!problems.is_empty()).then(|| problems.join(", ")),
+            config_problems: problems.iter().map(|item| config::problem(item)).collect(),
             hub: connection.state().borrow().clone(),
             recording: pb::Recording { state: pb::RecordingState::Paused.into(), ..Default::default() },
             onboarding_required: *recording.needs_onboarding().borrow(),

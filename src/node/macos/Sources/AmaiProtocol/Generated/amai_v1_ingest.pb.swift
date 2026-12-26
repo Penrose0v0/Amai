@@ -338,7 +338,7 @@ public nonisolated struct Amai_V1_GapNotice: Sendable {
   /// Clears the value of `endTime`. Subsequent reads from it will return its default value.
   public mutating func clearEndTime() {self._endTime = nil}
 
-  /// 原因类别：capacity | retention | failure | reinstall。
+  /// 原因类别：capacity | retention | failure | reinstall | erased（用户删除了这段记录）。
   public var reason: String = String()
 
   public var droppedBatches: Int32 = 0

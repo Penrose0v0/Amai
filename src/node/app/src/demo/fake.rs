@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use amai_contract::{hub, node as pb};
-use amai_node_core::config::{HotKey, Language};
+use amai_node_core::config::{HotKey, Language, RegionalFormat};
 use amai_node_core::hub::Priority;
 use amai_node_core::hub::pairing::PairingPrompt;
 use amai_node_core::instance::Os;
@@ -90,6 +90,7 @@ impl FakeNode {
         let preferences = pb::Preferences {
             interface_language: pb::InterfaceLanguage::System.into(),
             locale: behavior.language.tag().into(),
+            format_locale: format_locale(behavior.language),
             chat_hot_key: Some(hot_key.clone()).into(),
             hot_key_presets: HotKey::presets(Os::CURRENT).iter().map(|key| key.to_message(Os::CURRENT)).collect(),
             ..Default::default()
@@ -171,7 +172,9 @@ impl State {
     }
 
     fn set_language(&self, language: Language) {
-        self.preferences.lock().unwrap().locale = language.tag().into();
+        let mut preferences = self.preferences.lock().unwrap();
+        preferences.locale = language.tag().into();
+        preferences.format_locale = format_locale(language);
         self.language.send_replace(language.tag().into());
     }
 
@@ -298,6 +301,11 @@ impl Node for FakeNode {
     }
 }
 
+/// 日期按语言的习惯写，不随运行检查的电脑变。
+fn format_locale(language: Language) -> String {
+    RegionalFormat::default().tag(language)
+}
+
 fn set_recording(status: &mut ShellStatus, recording: bool) {
     let state = if recording { pb::RecordingState::Running } else { pb::RecordingState::Paused };
     status.node.recording = Some(pb::Recording { state: state.into(), ..Default::default() }).into();
@@ -372,6 +380,10 @@ fn router(state: &Arc<State>) -> Router {
         state.note("open external");
         pb::OpenExternalResponse::default()
     });
+    unary!(router, state, NODE, "OpenSettings", pb::OpenSettingsRequest, |state, request| {
+        state.go(pb::Window::Settings, pb::watch_navigation_response::Destination::SettingsPage(request.page));
+        pb::OpenSettingsResponse::default()
+    });
     unary!(router, state, NODE, "InstallUpdate", pb::InstallUpdateRequest, |state, _request| {
         state.handles.updater.install();
         pb::InstallUpdateResponse::default()
@@ -408,11 +420,6 @@ fn router(state: &Arc<State>) -> Router {
     unary!(router, state, ASSISTANT, "ClosePanel", pb::ClosePanelRequest, |state, _request| {
         state.handles.shell.hide_panel();
         pb::ClosePanelResponse::default()
-    });
-    unary!(router, state, ASSISTANT, "OpenAssistantSettings", pb::OpenAssistantSettingsRequest, |state, _request| {
-        let page = pb::watch_navigation_response::Destination::SettingsPage(pb::SettingsPage::Assistant.into());
-        state.go(pb::Window::Settings, page);
-        pb::OpenAssistantSettingsResponse::default()
     });
     unary!(router, state, DEVICES, "DismissPairingRequest", pb::DismissPairingRequestRequest, |state, request| {
         state.note(format!("pairing dismissed: {}", request.request_id));

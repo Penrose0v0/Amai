@@ -8,6 +8,7 @@ import { lazy, memo, Suspense, useMemo, type ComponentProps } from 'react'
 import { MarkdownContent, markdownComponents } from '@/components/markdown'
 import { Button } from '@/components/ui/button'
 import { t, useLocale } from '@/lib/i18n'
+import { scrollableByKeyboard } from '@/lib/keyboard-scrolling'
 import { MATH, MATH_MARK, markMath, OPEN_MATH, splitBlocks } from './blocks'
 import type { FormulaProps } from './formula'
 import { useCopy } from './use-copy'
@@ -62,7 +63,7 @@ function Formula(props: FormulaProps) {
 /** 比面板宽的公式自己左右滚动，不把整个面板撑宽。 */
 function DisplayFormula({ tex }: { tex: string }) {
   return (
-    <div className="my-2.5 overflow-x-auto overflow-y-hidden py-0.5 text-center">
+    <div ref={scrollableByKeyboard} className="my-2.5 overflow-x-auto overflow-y-hidden py-0.5 text-center">
       <Formula tex={tex} display />
     </div>
   )
@@ -75,7 +76,7 @@ function CodeBlock({ language, children }: { language: string; children: string 
   return (
     <div className="group/code relative my-2 rounded-compact bg-secondary">
       {language ? <p className="px-3 pt-2 font-mono text-caption text-faint-foreground select-none">{language}</p> : null}
-      <pre className="overflow-x-auto px-3 py-2.5 font-mono text-callout leading-[1.5] whitespace-pre">
+      <pre ref={scrollableByKeyboard} className="overflow-x-auto px-3 py-2.5 font-mono text-callout leading-[1.5] whitespace-pre">
         <code>{children}</code>
       </pre>
       <Button

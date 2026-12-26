@@ -1,11 +1,12 @@
 /**
- * 日期、时长、数量与文件大小的写法，按当前界面语言。与 macOS 版的显示一致（对照见 format.test.ts）。
+ * 日期、时长、数量与文件大小的写法：语言是界面的，次序、12 或 24 小时制、分组跟随系统的地区。与 macOS 版的显示一致
+ * （对照见 format.test.ts）。
  *
  * 日期与时刻分开格式化再拼接：整体交给 Intl 时，几个引擎随附的语言数据不同，日文会写成 2026/12/04，时间段的写法也各不相同。
  * "哪一天"按这台设备的时区。
  */
 import { type Timestamp, timestampDate } from '@bufbuild/protobuf/wkt'
-import { locale, t } from './i18n'
+import { formatLocale, locale, t } from './i18n'
 
 type Options = Intl.DateTimeFormatOptions
 
@@ -13,10 +14,16 @@ const formatters = new Map<string, Intl.DateTimeFormat>()
 
 /** 构造一个 Intl 格式化对象要零点几毫秒，列表里每行都要用：按语言与选项复用。 */
 function formatter(options: Options): Intl.DateTimeFormat {
-  const key = `${locale()}|${JSON.stringify(options)}`
+  const key = `${formatLocale()}|${JSON.stringify(options)}`
   let found = formatters.get(key)
   if (!found) {
-    found = new Intl.DateTimeFormat(locale(), options)
+    found = new Intl.DateTimeFormat(formatLocale(), options)
+    // 本来用 24 小时制的地区选了 12 小时制时，WebKit 按样式会把小时补成两位（下午03:48），逐项给出才是 3:48。
+    // 24 小时制只能用样式：逐项给出时，该补的地区也不补（9:05）。
+    if (options.timeStyle && found.resolvedOptions().hour12) {
+      const seconds: Options = options.timeStyle === 'medium' ? { second: '2-digit' } : {}
+      found = new Intl.DateTimeFormat(formatLocale(), { hour: 'numeric', minute: '2-digit', ...seconds })
+    }
     formatters.set(key, found)
   }
   return found
@@ -84,9 +91,14 @@ export function formatMonthDay(day: Date, now = new Date()): string {
   return formatter(day.getFullYear() === now.getFullYear() ? { month: 'short', day: 'numeric' } : DATE).format(day)
 }
 
-/** 星期五 / Friday */
-export function formatWeekday(day: Date): string {
-  return formatter({ weekday: 'long' }).format(day)
+/** 2026年12月 / December 2026 */
+export function formatMonth(day: Date): string {
+  return formatter({ year: 'numeric', month: 'long' }).format(day)
+}
+
+/** 星期五 / Friday；`narrow` 是月历里用的一个字（五 / F）。 */
+export function formatWeekday(day: Date, style: 'long' | 'narrow' = 'long'): string {
+  return formatter({ weekday: style }).format(day)
 }
 
 /** 今天、昨天，其余为 undefined。 */
@@ -102,7 +114,7 @@ const DAY = 24 * HOUR
 
 /** 3 分钟前、昨天、上个月。`short` 是列表里用的紧凑写法（3分钟前 / 3m ago）。 */
 export function formatRelative(date: Date, now = new Date(), short = false): string {
-  const format = new Intl.RelativeTimeFormat(locale(), short ? { numeric: 'always', style: 'narrow' } : { numeric: 'auto' })
+  const format = new Intl.RelativeTimeFormat(formatLocale(), short ? { numeric: 'always', style: 'narrow' } : { numeric: 'auto' })
   const difference = date.getTime() - now.getTime()
   const distance = Math.abs(difference)
   const sign = Math.sign(difference)
@@ -128,12 +140,12 @@ export function formatDuration(milliseconds: number): string {
 }
 
 export function formatNumber(value: number | bigint): string {
-  return new Intl.NumberFormat(locale()).format(value)
+  return new Intl.NumberFormat(formatLocale()).format(value)
 }
 
 /** 88% */
 export function formatPercent(fraction: number): string {
-  return new Intl.NumberFormat(locale(), { style: 'percent', maximumFractionDigits: 0 }).format(fraction)
+  return new Intl.NumberFormat(formatLocale(), { style: 'percent', maximumFractionDigits: 0 }).format(fraction)
 }
 
 /** 按 1000 进位，与访达显示的一致：KB 取整，MB 一位小数，GB 起两位。 */
@@ -157,10 +169,16 @@ function round(value: number, digits: number): number {
 
 /** A、B 和 C */
 export function formatList(items: readonly string[]): string {
-  return new Intl.ListFormat(locale(), { type: 'conjunction' }).format(items)
+  return new Intl.ListFormat(formatLocale(), { type: 'conjunction' }).format(items)
 }
 
 // 日历上的计算
+
+/** 一周从星期几开始（0 是星期日），按系统的地区。引擎不知道时按星期日。 */
+export function firstDayOfWeek(): number {
+  const region: Intl.Locale & { getWeekInfo?: () => { firstDay: number }; weekInfo?: { firstDay: number } } = new Intl.Locale(formatLocale())
+  return ((region.getWeekInfo?.() ?? region.weekInfo)?.firstDay ?? 7) % 7
+}
 
 export function startOfDay(date: Date): Date {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate())

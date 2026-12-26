@@ -10,7 +10,6 @@ use tokio::task::{JoinHandle, JoinSet};
 use tokio::time::Instant;
 
 use super::detector::{DetectorConfig, TriggerDetector, TriggerSignal};
-use super::look::LookCadence;
 use super::scheduler::{CaptureFeedback, CaptureRequest, CaptureScheduler, SchedulerConfig, SchedulerStats};
 use crate::capture::TriggerKind;
 use crate::perception::power::PowerProfile;
@@ -107,9 +106,6 @@ pub struct TriggerStats {
 /// 做一次采集。同一时刻最多只有一次在进行，不必处理重入。
 pub type CaptureHandler = Arc<dyn Fn(CaptureRequest) -> BoxFuture<'static, CaptureFeedback> + Send + Sync>;
 
-/// 看一眼焦点窗口：画面与上一次采集时相比变了没有。看不了（被排除、读不到）时返回 `false`。
-pub type LookHandler = Arc<dyn Fn() -> BoxFuture<'static, bool> + Send + Sync>;
-
 pub struct TriggerInputs {
     pub counters: Arc<dyn EventCounterSource>,
     pub power: watch::Receiver<PowerProfile>,
@@ -136,17 +132,15 @@ impl TriggerLoop {
     /// 停止时等进行中的采集这么久，仍没有结束就取消它。
     const STOP_LIMIT: Duration = Duration::from_secs(10);
 
-    /// `look` 为 `None` 时没有"画面变化"这种触发。
     pub fn spawn(
         config: TriggerConfig,
         inputs: TriggerInputs,
         capture: CaptureHandler,
-        look: Option<LookHandler>,
     ) -> Result<Self, TriggerConfigError> {
         let (power, gate) = (inputs.power.clone(), inputs.gate.clone());
-        let driver = Driver::new(config, inputs, look.is_some())?;
+        let driver = Driver::new(config, inputs)?;
         let shared = Arc::new(Shared { driver: Mutex::new(driver), changed: Notify::new() });
-        let task = tokio::spawn(run(shared.clone(), capture, look, power, gate));
+        let task = tokio::spawn(run(shared.clone(), capture, power, gate));
         Ok(Self { shared, task: Some(task) })
     }
 
@@ -211,13 +205,11 @@ impl Drop for TriggerLoop {
 async fn run(
     shared: Arc<Shared>,
     capture: CaptureHandler,
-    look: Option<LookHandler>,
     mut power: watch::Receiver<PowerProfile>,
     mut gate: watch::Receiver<CaptureGate>,
 ) {
-    // 各自最多一个。
+    // 最多一个。
     let mut captures = JoinSet::new();
-    let mut looks = JoinSet::new();
     loop {
         let wake = {
             let mut driver = shared.driver.lock().unwrap();
@@ -226,17 +218,9 @@ async fn run(
             }
             let now = Instant::now();
             // 在锁里交出去：`set_paused` 返回之后就不会再有采集开始。
-            match driver.step(now) {
-                Some(Action::Capture(request)) => {
-                    let capture = capture.clone();
-                    captures.spawn(async move { capture(request).await });
-                }
-                Some(Action::Look) => {
-                    if let Some(look) = look.clone() {
-                        looks.spawn(async move { look().await });
-                    }
-                }
-                None => {}
+            if let Some(request) = driver.step(now) {
+                let capture = capture.clone();
+                captures.spawn(async move { capture(request).await });
             }
             driver.next_wake(now)
         };
@@ -252,16 +236,8 @@ async fn run(
                 });
                 shared.driver.lock().unwrap().capture_finished(feedback, Instant::now());
             }
-            Some(result) = looks.join_next() => {
-                let has_changed = result.unwrap_or_else(|_| {
-                    tracing::warn!("a look at the screen ended abnormally");
-                    false
-                });
-                shared.driver.lock().unwrap().look_finished(has_changed, Instant::now());
-            }
         }
     }
-    looks.shutdown().await;
     let finish = async { while captures.join_next().await.is_some() {} };
     if tokio::time::timeout(TriggerLoop::STOP_LIMIT, finish).await.is_err() {
         tracing::error!("a capture did not finish while stopping; cancelling it");
@@ -285,13 +261,7 @@ async fn changed<T>(receiver: &mut watch::Receiver<T>) {
 
 // MARK: 一次迭代
 
-enum Action {
-    Capture(CaptureRequest),
-    Look,
-}
-
 struct InFlight {
-    kind: TriggerKind,
     since: Instant,
     is_reported: bool,
 }
@@ -307,9 +277,6 @@ struct Driver {
     is_stopped: bool,
     detector: TriggerDetector,
     scheduler: CaptureScheduler,
-    /// 没有提供"看一眼"时为 `None`。
-    looks: Option<LookCadence>,
-    is_looking: bool,
     in_flight: Option<InFlight>,
     wakeups: u64,
     signals: HashMap<TriggerKind, u64>,
@@ -320,7 +287,7 @@ impl Driver {
     /// 一次采集超过这么久没有结束就记一次错误。只是提示：不会越过它发下一个请求。
     const STALL_WARNING: Duration = Duration::from_secs(30);
 
-    fn new(config: TriggerConfig, inputs: TriggerInputs, can_look: bool) -> Result<Self, TriggerConfigError> {
+    fn new(config: TriggerConfig, inputs: TriggerInputs) -> Result<Self, TriggerConfigError> {
         let TriggerInputs { counters, power, gate } = inputs;
         config.validate(&*counters)?;
         Ok(Self {
@@ -333,8 +300,6 @@ impl Driver {
             is_stopped: false,
             detector: TriggerDetector::new(config.detector),
             scheduler: CaptureScheduler::new(config.scheduler, Instant::now()),
-            looks: can_look.then(LookCadence::default),
-            is_looking: false,
             in_flight: None,
             wakeups: 0,
             signals: HashMap::new(),
@@ -405,9 +370,6 @@ impl Driver {
             (true, false) => self.scheduler.deactivate(),
             _ => {}
         }
-        if let Some(looks) = &mut self.looks {
-            looks.cancel();
-        }
         tracing::info!(?previous, ?next, "trigger mode changed");
         self.mode.send_replace(next);
         next
@@ -440,7 +402,7 @@ impl Driver {
 
     // MARK: 迭代
 
-    fn step(&mut self, now: Instant) -> Option<Action> {
+    fn step(&mut self, now: Instant) -> Option<CaptureRequest> {
         self.wakeups += 1;
         match self.refresh_mode(now) {
             TriggerMode::Inactive | TriggerMode::Suspended => return None,
@@ -458,46 +420,19 @@ impl Driver {
             }
             return None;
         }
-        if let Some(request) = self.scheduler.poll(now, self.profile()) {
-            self.in_flight = Some(InFlight { kind: request.trigger.kind, since: now, is_reported: false });
-            return Some(Action::Capture(request));
-        }
-        self.should_look(now).then(|| {
-            self.is_looking = true;
-            Action::Look
-        })
-    }
-
-    fn should_look(&mut self, now: Instant) -> bool {
-        let Some(looks) = &mut self.looks else { return false };
-        if self.detector.is_busy() || self.scheduler.has_pending() {
-            // 用户又在操作：接下来必有一次采集，从那时重新开始。
-            looks.cancel();
-        }
-        // 上一眼还没有看完时跳过这一次，但照样排好下一次：留着一个已经过去的时刻会让循环空转。
-        looks.take(now, self.config.scheduler.fallback_interval) && !self.is_looking
+        let request = self.scheduler.poll(now, self.profile())?;
+        self.in_flight = Some(InFlight { since: now, is_reported: false });
+        Some(request)
     }
 
     fn capture_finished(&mut self, feedback: CaptureFeedback, now: Instant) {
-        let Some(in_flight) = self.in_flight.take() else { return };
-        self.scheduler.capture_finished(feedback, now);
-        if let Some(looks) = &mut self.looks
-            && feedback == CaptureFeedback::Captured
-        {
-            looks.captured(in_flight.kind, now);
-        }
-    }
-
-    fn look_finished(&mut self, has_changed: bool, now: Instant) {
-        self.is_looking = false;
-        if has_changed && self.refresh_mode(now) == TriggerMode::Events {
-            self.submit([TriggerSignal::new(TriggerKind::VisualChange, now)]);
+        if self.in_flight.take().is_some() {
+            self.scheduler.capture_finished(feedback, now);
         }
     }
 
     /// 下一次迭代最晚在什么时候。`None`：除非状态变化，否则没有事情可做。
     fn next_wake(&self, now: Instant) -> Option<Instant> {
-        let earliest = |a: Option<Instant>, b: Option<Instant>| a.into_iter().chain(b).min();
         let mode = *self.mode.borrow();
         let planned = match mode {
             TriggerMode::Inactive => None,
@@ -508,14 +443,11 @@ impl Driver {
             TriggerMode::TimerOnly | TriggerMode::Events => match &self.in_flight {
                 Some(in_flight) if in_flight.is_reported => None,
                 Some(in_flight) => Some(in_flight.since + Self::STALL_WARNING),
-                None => earliest(
-                    self.scheduler.next_deadline(self.profile()),
-                    self.looks.as_ref().and_then(LookCadence::next),
-                ),
+                None => self.scheduler.next_deadline(self.profile()),
             },
         };
         let poll = (mode == TriggerMode::Events).then(|| now + self.config.poll_interval);
-        earliest(planned, poll)
+        planned.into_iter().chain(poll).min()
     }
 }
 

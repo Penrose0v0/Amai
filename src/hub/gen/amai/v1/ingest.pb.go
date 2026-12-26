@@ -856,7 +856,7 @@ type GapNotice struct {
 	SeqTo     int64                  `protobuf:"varint,2,opt,name=seq_to,json=seqTo,proto3" json:"seq_to,omitempty"`
 	StartTime *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=start_time,json=startTime,proto3" json:"start_time,omitempty"`
 	EndTime   *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=end_time,json=endTime,proto3" json:"end_time,omitempty"`
-	// 原因类别：capacity | retention | failure | reinstall。
+	// 原因类别：capacity | retention | failure | reinstall | erased（用户删除了这段记录）。
 	Reason         string `protobuf:"bytes,5,opt,name=reason,proto3" json:"reason,omitempty"`
 	DroppedBatches int32  `protobuf:"varint,6,opt,name=dropped_batches,json=droppedBatches,proto3" json:"dropped_batches,omitempty"`
 	DroppedImages  int32  `protobuf:"varint,7,opt,name=dropped_images,json=droppedImages,proto3" json:"dropped_images,omitempty"`

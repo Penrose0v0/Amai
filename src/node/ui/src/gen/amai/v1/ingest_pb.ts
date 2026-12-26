@@ -387,7 +387,7 @@ export type GapNotice = Message<"amai.v1.GapNotice"> & {
   endTime?: Timestamp | undefined;
 
   /**
-   * 原因类别：capacity | retention | failure | reinstall。
+   * 原因类别：capacity | retention | failure | reinstall | erased（用户删除了这段记录）。
    *
    * @generated from field: string reason = 5;
    */

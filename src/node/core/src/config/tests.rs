@@ -134,6 +134,60 @@ fn values_are_accepted_up_to_their_limits() {
     }
 }
 
+/// 告诉用户的范围就是检查用的范围：照着写的都接受，过了边上的数就不接受。
+#[test]
+fn what_is_said_to_be_allowed_is_what_is_accepted() {
+    use amai_contract::node::{ConfigRule as Rule, ConfigUnit as Unit};
+    let accepts = |item: &str, value: &str| {
+        let (section, key) = item.split_once('.').unwrap();
+        let loaded = Fixture::with(&format!(r#"{{"{section}": {{"{key}": {value}}}}}"#)).file.load();
+        assert!(loaded.problems.is_empty() || loaded.problems == [item], "{item} = {value}");
+        loaded.problems.is_empty()
+    };
+    for (item, unit) in [
+        ("screen.interval", Unit::Seconds),
+        ("screen.targetHeight", Unit::Unspecified),
+        ("screen.recognitionHeight", Unit::Unspecified),
+        ("screen.encodeQuality", Unit::Unspecified),
+        ("screen.trigger", Unit::Unspecified),
+        ("spool.maxBytes", Unit::Bytes),
+        ("spool.maxAge", Unit::Seconds),
+        ("memory.language", Unit::Unspecified),
+        ("observations.ocrDutyCycle", Unit::Unspecified),
+    ] {
+        let problem = problem(item);
+        assert_eq!((problem.item.as_str(), problem.unit), (item, unit.into()));
+        let rule = problem.rule.as_known().unwrap();
+        let accepted: Vec<bool> = problem.values.iter().map(|value| accepts(item, value)).collect();
+        let beyond = |index: usize, step: f64| {
+            let value: f64 = problem.values[index].parse().unwrap();
+            accepts(item, &(value + step).to_string())
+        };
+        match rule {
+            Rule::OneOf => assert!(accepted.len() > 1 && accepted.iter().all(|accepted| *accepted), "{item}"),
+            Rule::Between => {
+                assert_eq!(accepted, [true, true], "{item}");
+                assert!(!beyond(0, -1.0) && !beyond(1, 1.0), "{item}");
+            }
+            Rule::AboveUpTo => {
+                assert_eq!(accepted, [false, true], "{item}");
+                assert!(!beyond(1, 1.0), "{item}");
+            }
+            Rule::AtLeast => {
+                assert_eq!(accepted, [true], "{item}");
+                assert!(!beyond(0, -1.0), "{item}");
+            }
+            Rule::AbsolutePath | Rule::Unspecified => panic!("{item}"),
+        }
+    }
+    assert_eq!(problem("memory.root").rule, Rule::AbsolutePath);
+    // 读不懂的一整段、整个文件：只有路径。
+    for item in ["screen", "exclusions", "assistant.chatHotKey", "config.json"] {
+        let expected = amai_contract::node::ConfigProblem { item: item.into(), ..Default::default() };
+        assert_eq!(problem(item), expected);
+    }
+}
+
 #[test]
 fn whole_numbers_may_be_written_as_decimals() {
     let fixture = Fixture::with(r#"{"screen": {"interval": 5.0, "targetHeight": 720.0, "recognitionHeight": 1440}}"#);

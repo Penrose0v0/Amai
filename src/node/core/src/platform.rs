@@ -11,11 +11,12 @@
 use std::collections::BTreeSet;
 use std::path::Path;
 use std::sync::Arc;
+use std::time::Duration;
 
 use bytes::Bytes;
 use futures::future::BoxFuture;
 
-use crate::capture::{AxCapture, OcrResult};
+use crate::capture::{AxCapture, AxUnavailable, OcrResult};
 use crate::geometry::{DisplayGeometry, Point, Rect};
 use crate::image::PixelImage;
 use crate::sealed::ImageFormat;
@@ -207,7 +208,7 @@ pub trait TextRecognizer: Send + Sync {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct AxReadLimits {
     /// 整次读取的时限。到时就停，已读到的部分照常返回并标记。
-    pub time_limit: std::time::Duration,
+    pub time_limit: Duration,
     /// 快照里最多保留的节点数。
     pub max_nodes: u32,
     /// 最多访问的元素数（含被可见区域过滤掉的）：屏幕外有几万行的列表时，过滤本身也要逐个询问位置。
@@ -222,7 +223,7 @@ pub struct AxReadLimits {
 impl Default for AxReadLimits {
     fn default() -> Self {
         Self {
-            time_limit: std::time::Duration::from_millis(250),
+            time_limit: Duration::from_millis(250),
             max_nodes: 5000,
             max_visited: 15_000,
             max_depth: 64,
@@ -248,6 +249,12 @@ pub struct AxTarget {
 /// 遍历、裁剪与密码框的保护在 [`crate::ax::read_tree`] 里，平台实现 [`crate::ax::AxTreeSource`] 后调用它。
 pub trait AccessibilityReader: Send + Sync {
     fn read(&self, target: &AxTarget, limits: &AxReadLimits) -> AxCapture;
+
+    /// 窗口自己在辅助功能里的名字：有的浏览器只在这里注明这是无痕窗口。读一个窗口的控件树会打开什么的平台，要用更轻的办法。
+    fn window_name(&self, target: &AxTarget, time_limit: Duration) -> Result<Option<String>, AxUnavailable> {
+        let limits = AxReadLimits { time_limit, max_nodes: 1, max_visited: 1, max_depth: 0, ..AxReadLimits::default() };
+        Ok(self.read(target, &limits)?.nodes.into_iter().next().and_then(|window| window.title))
+    }
 }
 
 // MARK: 图像编码

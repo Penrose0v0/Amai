@@ -34,6 +34,12 @@ test('the menu opens it where it was: it does not say which page', async () => {
   expect(selected()).toBe('隐私')
 })
 
+test('Ctrl+, asks for the window on Windows, also from the window itself', async () => {
+  const { user, world } = await renderWithMock(<SettingsWindow />, { platform: 'windows' })
+  await user.keyboard('{Control>},{/Control}')
+  await waitFor(() => expect(world.opened).toEqual(['settings:UNSPECIFIED']))
+})
+
 test('a page that is not known opens the first one', async () => {
   localStorage.setItem('amai.settings-page', '99')
   await renderWithMock(<SettingsWindow />)
