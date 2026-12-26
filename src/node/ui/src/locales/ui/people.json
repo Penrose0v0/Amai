@@ -1,1 +1,4 @@
-{}
+{
+  "识别完成。": { "en": "Done identifying people.", "ja": "人物の識別が完了しました。" },
+  "无法读取这份档案": { "en": "Can't read this profile", "ja": "このプロフィールを読み込めません" }
+}
