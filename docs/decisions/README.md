@@ -49,4 +49,4 @@
 | [0026](0026-hub-as-authorization-center.md) | Hub 是账户与授权中心：设备与 Agent 各自授权、各自吊销；App 默认两种角色；重新配对后保留发件箱 | Accepted（2026-12-26；重新配对后的恢复未实现） |
 | [0027](0027-pairing-confirmed-on-a-paired-device.md) | 新设备的配对在已配对的设备上确认；远程设备上的 Agent 经 Hub 的 TLS 监听访问 MCP | Accepted（2026-12-26） |
 | [0028](0028-parallel-activities.md) | 活动可以同时进行；感知概览按设备分别生成；时长合计按并集 | Accepted（2026-12-26） |
-| [0029](0029-cross-platform-node.md) | 跨平台 Node：共享核心用 Rust，界面共享一套网页，macOS 感知保留 Swift | Proposed（2026-12-26，待用户确认；Windows 上的运行行为未验证） |
+| [0029](0029-cross-platform-node.md) | 跨平台 Node：共享核心用 Rust，界面共享一套网页，macOS 感知保留 Swift | Proposed（2026-12-26，待用户确认；Windows 上只验证了基本行为） |

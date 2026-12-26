@@ -1,0 +1,153 @@
+{
+  "arch": "x86_64",
+  "capture": {
+    "affinity_magenta_pixels": 0,
+    "border_disabled": true,
+    "first_ms": 24.5387,
+    "one_shot_max_ms": 67.09370000000001,
+    "one_shot_median_ms": 50.4739,
+    "size": [
+      2560,
+      1440
+    ]
+  },
+  "events": {
+    "foreground": 4,
+    "idle_ms": 1797,
+    "raw_keys": 2,
+    "raw_mouse": 1,
+    "sent": 3
+  },
+  "impl": "rust",
+  "ocr": {
+    "en-US": {
+      "lines": 4,
+      "ms": 16.2371,
+      "text": "Amai Probe Public\nQuarterly planning notes for the garden club\nMeeting moved to Thursday 14:30 in room 208\nInvoice 48213 total 1,250.75\n",
+      "words": 22
+    },
+    "ja": {
+      "lines": 8,
+      "ms": 58.903200000000005,
+      "text": "亶 ! Amai probe public\nQuarterly planning notesforthe garden club\nMeeting moved tO Thursday 1430 in 「 00m 208\n季 度 汁 蜊 : 周 四 下 午 襾 点 半 廾 会\n園 芸 ク ラ ブ の 予 定 は 木 曜 日 て す\nk1V0iCe48213 total 1 , 25075\nロ\nX\n",
+      "words": 54
+    },
+    "languages": [
+      "en-US",
+      "ja",
+      "zh-Hans-CN"
+    ],
+    "max_dimension": 10000,
+    "zh-Hans-CN": {
+      "lines": 6,
+      "ms": 64.6695,
+      "text": "〗 Amai Probe PubIic\nQuarterly planning notes for the garden club\nMeeting moved tO Thursday 1430 in room 208\n季 度 计 划 ： 周 四 下 午 两 点 半 开 会\n園 芸 00 丿 予 定 木 曜 日 ℃ 可\nlnvoice 48213 total 1 ， 250 ． 75\n",
+      "words": 52
+    }
+  },
+  "redaction": {
+    "blackout_ms": 0.0461,
+    "fingerprint_ms": 8.3266,
+    "jpeg_bytes": 282830,
+    "jpeg_ms": 34.0286,
+    "secret_readable_after": false,
+    "secret_readable_before": true
+  },
+  "soak": {
+    "cpu_ms_per_loop": 245.9375,
+    "handles_after": 737,
+    "handles_before": 423,
+    "loops": 100,
+    "peak_working_set_mb": 133.28125,
+    "private_mb_after": 136.50390625,
+    "private_mb_before": 111.9921875,
+    "wall_ms_per_loop": 297.545162
+  },
+  "uia": {
+    "hung": {
+      "ms": 254.7473,
+      "outcome": "0x800705b4"
+    },
+    "public": {
+      "chars": 226,
+      "ms": 371.2511,
+      "nodes": 8,
+      "text": "Amai Probe Public\nQuarterly planning notes for the garden club\r\nMeeting moved to Thursday 14:30 in room 208\r\n季度计划：周四下午两点半开会\r\n園芸クラブの予定は木曜日です\r\nInvoice 48213 total 1,250.75\nAmai Probe Public\nSystem\nSystem\nMinimize\nMaximize\nClose\n"
+    }
+  },
+  "window_capture": {
+    "one_shot_max_ms": 278.9067,
+    "one_shot_median_ms": 83.37079999999999,
+    "own_text": true,
+    "secret_leaked": false,
+    "size": [
+      626,
+      373
+    ]
+  },
+  "windows": {
+    "count": 24,
+    "fixtures": [
+      {
+        "cloaked": false,
+        "exe": "fixture.exe",
+        "rect": [
+          47,
+          40,
+          673,
+          413
+        ],
+        "title": "Amai Probe Public",
+        "z": 2
+      },
+      {
+        "cloaked": false,
+        "exe": "fixture.exe",
+        "rect": [
+          427,
+          300,
+          833,
+          493
+        ],
+        "title": "Amai Probe Secret",
+        "z": 1
+      },
+      {
+        "cloaked": false,
+        "exe": "fixture.exe",
+        "rect": [
+          727,
+          40,
+          973,
+          233
+        ],
+        "title": "Amai Probe Affinity",
+        "z": 4
+      },
+      {
+        "cloaked": false,
+        "exe": "fixture.exe",
+        "rect": [
+          727,
+          520,
+          973,
+          673
+        ],
+        "title": "Amai Probe Hung",
+        "z": 3
+      }
+    ],
+    "monitors": [
+      {
+        "dpi": 96,
+        "rect": [
+          0,
+          0,
+          2560,
+          1440
+        ]
+      }
+    ],
+    "ms": 2.8291000000000004
+  }
+}

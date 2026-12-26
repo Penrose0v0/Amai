@@ -21,6 +21,10 @@ var (
 	oleaut32 = windows.NewLazySystemDLL("oleaut32.dll")
 )
 
+// 没有 uintptrescapes 时，参数里的地址指向 Go 的栈；调用途中栈一搬动，系统就写进旧地址。编译器与 vet 都不报。
+// 第一次真机运行就因此偶发失败（unsafe.Slice: len out of range）。
+//
+//go:uintptrescapes
 func call(dll *windows.LazyDLL, name string, a ...uintptr) uintptr {
 	r, _, _ := dll.NewProc(name).Call(a...)
 	return r
@@ -40,6 +44,7 @@ func check(r uintptr) error {
 // com 是没有现成绑定的 COM 对象：按虚表序号调用。序号与参数写错时编译器不会发现。
 type com struct{ vtable *[128]uintptr }
 
+//go:uintptrescapes
 func (c *com) call(index int, a ...uintptr) error {
 	r, _, _ := syscall.SyscallN(c.vtable[index], append([]uintptr{uintptr(unsafe.Pointer(c))}, a...)...)
 	runtime.KeepAlive(c)
