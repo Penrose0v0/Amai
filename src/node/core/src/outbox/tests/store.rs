@@ -725,6 +725,15 @@ fn everything_on_disk_is_private_to_the_user() {
     }
 }
 
+/// 系统自带的 SQLite 缺省让检查点等驱动器写完，随应用编译的不等：少了它，断电可能毁掉整个数据库，连同全部积压。
+#[test]
+fn checkpoints_wait_for_the_drive() {
+    let directory = tempfile::tempdir().unwrap();
+    let outbox = open(directory.path());
+    let setting = |name| outbox.lock().connection.pragma_query_value(None, name, |row| row.get::<_, i64>(0)).unwrap();
+    assert_eq!((setting("checkpoint_fullfsync"), setting("synchronous")), (1, 2));
+}
+
 #[test]
 fn an_unreadable_outbox_is_moved_aside_until_it_expires_or_something_is_erased() {
     let root = tempfile::tempdir().unwrap();
