@@ -12,7 +12,7 @@ mod system;
 #[cfg(all(feature = "demo", target_os = "macos"))]
 pub(crate) use system::FRAME_NAME;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
@@ -27,6 +27,8 @@ use crate::strings::Strings;
 
 /// 页面迟迟没有加载好时也先把窗口显示出来，不能让点击没有反应。
 const SHOW_ANYWAY: Duration = Duration::from_millis(1500);
+/// Windows 的字体更高，按钮上的字更长：权限那一步放不进 macOS 的高度，会出现滚动条。
+const ONBOARDING_HEIGHT: f64 = if cfg!(windows) { 610.0 } else { 560.0 };
 /// 销毁一个窗口至多等多久。
 const DESTROY_LIMIT: Duration = Duration::from_secs(2);
 
@@ -41,6 +43,8 @@ pub(crate) struct Pages {
     /// 创建窗口要等网页视图起来，不能在主线程上等；一次只创建一个，连着点两下不会得到两个。
     opening: Mutex<()>,
     unseen: Mutex<Unseen>,
+    /// 用户关掉了、只是藏着的：页面还在等一件事的结果（见 [`Pages::put_away`]）。
+    put_away: Mutex<HashSet<Page>>,
     crashes: Mutex<HashMap<Page, Crashes>>,
 }
 
@@ -61,6 +65,7 @@ impl Pages {
             allows_inspection,
             opening: Mutex::default(),
             unseen: Mutex::default(),
+            put_away: Mutex::default(),
             crashes: Mutex::default(),
         }
     }
@@ -70,7 +75,7 @@ impl Pages {
         match page {
             Page::Main => Look { title: &self.name, size: (1100.0, 720.0), minimum: Some((760.0, 520.0)) },
             Page::Settings => fixed(&strings.window_settings, (620.0, 560.0)),
-            Page::Onboarding => fixed(&strings.window_onboarding, (600.0, 560.0)),
+            Page::Onboarding => fixed(&strings.window_onboarding, (600.0, ONBOARDING_HEIGHT)),
             Page::Pairing => fixed(&self.name, (380.0, 270.0)),
             Page::Assistant => Look { title: &self.name, size: (460.0, 580.0), minimum: Some((380.0, 400.0)) },
         }
@@ -105,6 +110,7 @@ impl Pages {
     /// 已经有的窗口，没有时创建一个。会等主线程，只在后台线程上调用。
     fn obtain(&self, app: &AppHandle, page: Page) -> tauri::Result<WebviewWindow> {
         let _opening = self.opening.lock().unwrap();
+        self.put_away.lock().unwrap().remove(&page);
         match app.get_webview_window(page.label()) {
             Some(window) => Ok(window),
             None => self.create(app, page),
@@ -119,7 +125,7 @@ impl Pages {
         }
     }
 
-    /// 销毁一个没有显示的页面。`is_unwanted` 在没有别人能创建或取用窗口的时候调用；返回之后再要这个页面，得到的是新的。
+    /// 销毁一个页面，不问它的意思。`is_unwanted` 在没有别人能创建或取用窗口的时候调用；返回之后再要这个页面，得到的是新的。
     pub async fn discard(
         &self,
         app: &AppHandle,
@@ -159,15 +165,32 @@ impl Pages {
         self.unseen.lock().unwrap().loaded(page)
     }
 
-    /// 窗口已经销毁，或者页面的进程没有了：它的调用没有人要。
-    pub fn cancel_calls(&self, page: Page) {
-        self.calls.cancel_all(page);
+    /// 窗口已经销毁，或者页面重新加载、进程没有了：调用的结果没有人收。
+    pub fn page_gone(&self, page: Page) {
+        self.calls.page_gone(page);
+    }
+
+    /// 用户关掉了窗口，页面却还在等结果：识别人物、登录这些要几分钟甚至更久。先藏起来，等到了再销毁；期间再打开，看到的还是
+    /// 原来的页面与它的进度。
+    fn put_away(&self, window: &WebviewWindow, page: Page) {
+        self.put_away.lock().unwrap().insert(page);
+        if let Err(error) = window.hide() {
+            tracing::warn!(page = page.label(), %error, "a window could not be hidden");
+        }
+        let app = window.app_handle().clone();
+        tauri::async_runtime::spawn(async move {
+            let pages = &app.state::<Parts>().pages;
+            pages.calls.answered(page).await;
+            pages.discard(&app, page, move |parts| parts.pages.put_away.lock().unwrap().remove(&page)).await;
+        });
     }
 
     fn create(&self, app: &AppHandle, page: Page) -> tauri::Result<WebviewWindow> {
-        let look = self.look(page, app.state::<Parts>().strings());
+        let parts = app.state::<Parts>();
+        let look = self.look(page, parts.strings());
+        let request = (page == Page::Pairing).then(|| parts.asked_request()).flatten();
         let mut builder = self
-            .webview(app, page)
+            .webview(app, page, request.as_deref())
             .title(look.title)
             .inner_size(look.size.0, look.size.1)
             .resizable(look.minimum.is_some())
@@ -184,7 +207,8 @@ impl Pages {
         let window = system::decorate(builder, app, page).build()?;
 
         let events = window.clone();
-        window.on_window_event(move |event| on_window_event(&events, page, unseen, event));
+        let created = Created { page, unseen, request };
+        window.on_window_event(move |event| on_window_event(&events, &created, event));
         system::prepare(&window, page, &self.state_directory)?;
         if let Some(unseen) = unseen {
             let late = window.clone();
@@ -202,9 +226,13 @@ impl Pages {
     /// 显示某个页面的网页视图，还没有决定窗口的样子。
     ///
     /// 页面只有应用自己打包的内容：不去别的地址，不开新窗口，不下载，不要任何浏览器的权限。
-    fn webview<'a>(&self, app: &'a AppHandle, page: Page) -> WebviewWindowBuilder<'a, Wry, AppHandle> {
-        let file = if page == Page::Main { "index.html".into() } else { format!("{}.html", page.label()) };
-        let mut builder = WebviewWindowBuilder::new(app, page.label(), WebviewUrl::App(file.into()))
+    fn webview<'a>(
+        &self,
+        app: &'a AppHandle,
+        page: Page,
+        request: Option<&str>,
+    ) -> WebviewWindowBuilder<'a, Wry, AppHandle> {
+        let mut builder = WebviewWindowBuilder::new(app, page.label(), WebviewUrl::App(address(page, request).into()))
             .on_navigation(is_page)
             .on_new_window(|_, _| NewWindowResponse::Deny)
             .on_download(|_, _| false)
@@ -212,8 +240,8 @@ impl Pages {
             .on_page_load(move |window, load| {
                 let parts = window.state::<Parts>();
                 match load.event() {
-                    // 重新加载：原来的页面不在了，它的调用没有人要。
-                    PageLoadEvent::Started => parts.pages.cancel_calls(page),
+                    // 重新加载：原来的页面不在了。
+                    PageLoadEvent::Started => parts.pages.page_gone(page),
                     PageLoadEvent::Finished => parts.page_loaded(&window, page),
                 }
             })
@@ -232,7 +260,17 @@ impl Pages {
     }
 }
 
-fn on_window_event(window: &WebviewWindow, page: Page, unseen: Option<u64>, event: &WindowEvent) {
+/// 一个窗口创建时就定下来的事。
+struct Created {
+    page: Page,
+    /// 在 [`Unseen`] 里的编号。面板没有。
+    unseen: Option<u64>,
+    /// 配对确认问的是哪一个请求。
+    request: Option<String>,
+}
+
+fn on_window_event(window: &WebviewWindow, created: &Created, event: &WindowEvent) {
+    let page = created.page;
     let app = window.app_handle();
     let parts = window.state::<Parts>();
     match event {
@@ -241,15 +279,19 @@ fn on_window_event(window: &WebviewWindow, page: Page, unseen: Option<u64>, even
             api.prevent_close();
             parts.panel.close(app);
         }
+        WindowEvent::CloseRequested { api, .. } if page != Page::Pairing && parts.pages.calls.is_waiting(page) => {
+            api.prevent_close();
+            parts.pages.put_away(window, page);
+        }
         // 从面板到了应用的另一个窗口，又从那里离开了应用：面板也该收起。
         WindowEvent::Focused(false) => parts.panel.lost_focus(app),
         WindowEvent::Destroyed => {
-            if let Some(unseen) = unseen {
+            if let Some(unseen) = created.unseen {
                 parts.pages.unseen.lock().unwrap().forget(page, unseen);
             }
-            parts.pages.cancel_calls(page);
+            parts.pages.page_gone(page);
             system::closed(page);
-            parts.page_closed(app, page);
+            parts.page_closed(app, page, created.request.as_deref());
         }
         _ => {}
     }
@@ -274,6 +316,14 @@ fn bring_to_front(window: &WebviewWindow) -> tauri::Result<()> {
 /// 应用要退出了，先从眼前消失。在主线程上调用。
 pub(crate) fn hide_all(app: &AppHandle) {
     system::hide(app.webview_windows().into_values());
+}
+
+/// 页面在应用里的地址。`request` 是配对确认问的那一个请求。
+fn address(page: Page, request: Option<&str>) -> String {
+    let file = if page == Page::Main { "index.html".to_owned() } else { format!("{}.html", page.label()) };
+    let Some(request) = request else { return file };
+    let with_query = Url::parse_with_params("http://localhost", [("request", request)]).expect("the base is valid");
+    format!("{file}?{}", with_query.query().unwrap_or_default())
 }
 
 /// 应用自己打包的页面。
@@ -348,6 +398,15 @@ mod tests {
         ] {
             assert!(!is_page(&url.parse().unwrap()), "{url}");
         }
+    }
+
+    #[test]
+    fn the_pairing_page_is_told_which_request_it_asks_about() {
+        assert_eq!(address(Page::Main, None), "index.html");
+        assert_eq!(address(Page::Pairing, None), "pairing.html");
+        assert_eq!(address(Page::Pairing, Some("01JG-x")), "pairing.html?request=01JG-x");
+        // 编号来自 Hub，不管是什么都只是一个参数。
+        assert_eq!(address(Page::Pairing, Some("a&b=/c#d")), "pairing.html?request=a%26b%3D%2Fc%23d");
     }
 
     #[test]

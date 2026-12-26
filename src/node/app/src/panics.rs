@@ -16,8 +16,8 @@ fn record(panic: &PanicHookInfo) {
     tracing::error!(location, thread = thread.name().unwrap_or_default(), "a thread panicked");
 }
 
-/// 等一个后台任务。它没有正常结束时记下任务的名字，返回 `None`。
-pub(crate) async fn finished<T>(name: &'static str, task: tauri::async_runtime::JoinHandle<T>) -> Option<T> {
+/// 等一个后台任务（它的 `JoinHandle`）。它没有正常结束时记下任务的名字，返回 `None`。
+pub(crate) async fn finished<T, E>(name: &'static str, task: impl Future<Output = Result<T, E>>) -> Option<T> {
     let result = task.await.ok();
     if result.is_none() {
         tracing::error!(task = name, "a background task ended abnormally");
@@ -64,7 +64,7 @@ mod tests {
 
         let result = tauri::async_runtime::block_on(async {
             let task = tauri::async_runtime::spawn_blocking(|| std::panic::panic_any(format!("owned: {SECRET}")));
-            finished::<()>("recognition", task).await
+            finished::<(), _>("recognition", task).await
         });
         assert_eq!(result, None);
     }

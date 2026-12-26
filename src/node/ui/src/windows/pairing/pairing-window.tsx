@@ -1,6 +1,8 @@
 /**
  * 有新设备请求连接时弹出的确认窗口：问用户是否允许，显示验证码，再说明结果。窗口由外壳打开，浮在其他窗口上面、不抢键盘；
  * 页面说一声"不用再问了"（DismissPairingRequest），外壳就把它关掉。用户自己关掉窗口不算拒绝，请求会自己过期。
+ *
+ * 每个请求一个窗口，问的是哪一个写在地址里（`?request=…`）。地址里没有时（在浏览器里单独打开）问最新的。
  */
 import { MonitorDown } from 'lucide-react'
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react'
@@ -113,9 +115,11 @@ function useApproval() {
     call(DeviceService.method.dismissPairingRequest, { requestId }).catch(() => undefined)
   }
 
-  const receive = useEffectEvent((requests: readonly PairingRequest[]) => {
+  const receive = useEffectEvent((all: readonly PairingRequest[]) => {
     // 自己的回答还没有结果：列表里的新状态可能正是它造成的。
     if (isAnswering) return
+    const asked = new URLSearchParams(location.search).get('request')
+    const requests = asked ? all.filter(({ requestId }) => requestId === asked) : all
     const next = follow(approval, requests, answered.current)
     // 在别处回答过的：不为它留着一个空的窗口。
     for (const request of requests) {
@@ -150,7 +154,7 @@ function useApproval() {
   const deny = async () => {
     if (!approval) return
     setAnswering(true)
-    // 没有送到也不要紧：没有人允许，请求会自己过期。先拒绝再关窗口，关掉之后页面的调用就取消了。
+    // 没有送到也不要紧：没有人允许，请求会自己过期。
     await call(PairingService.method.denyPairingRequest, { requestId: approval.request.requestId }).catch(() => undefined)
     setAnswering(false)
     close()

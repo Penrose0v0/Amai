@@ -1,7 +1,7 @@
 import { create } from '@bufbuild/protobuf'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { screen, waitFor } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, onTestFinished } from 'vitest'
 import { type PairingRequest, PairingRequestSchema, PairingService, PairingState } from '@/gen/amai/v1/pairing_pb'
 import type { MockWorld } from '@/mock/world'
 import { renderWithMock } from '@/test/render'
@@ -93,6 +93,20 @@ describe('the pairing window', () => {
     expect(await heading('「Demo Tablet」想要连接到 Amai')).toBeVisible()
     await user.click(await button('不允许'))
     expect(await screen.findByRole('heading', { name: '「Demo Phone」想要连接到 Amai' }, NEXT_POLL)).toBeVisible()
+  })
+
+  it('asks only about the request in its address', async () => {
+    window.history.replaceState(null, '', '?request=mock-request')
+    onTestFinished(() => window.history.replaceState(null, '', '/'))
+    const { user, world } = await renderWithMock(<PairingWindow />, { delay: '20' })
+    world.adjust(listPairingRequests, ({ requests }) => requests.push(create(PairingRequestSchema, { requestId: 'second', deviceName: 'Demo Phone', state: PairingState.PENDING })))
+    // 有更新的请求也不换：外壳会为它另开一个窗口。
+    expect(await heading('「Demo Tablet」想要连接到 Amai')).toBeVisible()
+    await user.click(await button('不允许'))
+    await waitFor(() => expect(world.opened).toEqual(['dismissed:mock-request']))
+    await new Promise((resolve) => setTimeout(resolve, 1700))
+    expect(screen.queryByRole('heading')).not.toBeInTheDocument()
+    expect(world.opened).toEqual(['dismissed:mock-request'])
   })
 
   it('shortens a long name so that the warning stays in view', async () => {

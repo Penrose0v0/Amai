@@ -86,7 +86,32 @@ pub(super) async fn bridge(check: &mut Check) {
     check.expect("closing the window destroys its web view", answering && closed, "");
     let ended = check.until(|check| !check.node.is_answering()).await;
     let active = check.app.state::<Bridge>().calls.active(Page::Main);
-    check.expect("closing the window cancels its calls", ended && active == 0, active);
+    check.expect("closing the window cancels its streams", ended && active == 0, active);
+    closed_while_waiting(check).await;
+}
+
+/// 页面还在等一件要很久的事时关掉窗口：先藏着，等到结果才销毁。
+async fn closed_while_waiting(check: &mut Check) {
+    check.node.show_main();
+    check.shown(Page::Main).await;
+    let identify = "window.isFirst = true
+        demo.call('amai.v1.PeopleService/IdentifyPeople').then(() => { window.isIdentified = true })";
+    let _ = check.script(Page::Main, identify).await;
+    let started = check.until(|check| check.has_event(0, "identifying people")).await;
+    check.parts().pages.close(&check.app, Page::Main);
+    let hidden =
+        check.within(Duration::from_secs(2), async || check.seen(Page::Main).await.filter(|seen| !seen.is_visible));
+    let hidden = hidden.await;
+    check.expect("a window whose page waits for an answer is only hidden", started && hidden.is_some(), hidden);
+
+    check.node.show_main();
+    let shown = check.shown(Page::Main).await.is_some();
+    let page = check.script(Page::Main, "return [window.isFirst, window.isIdentified ?? false]").await;
+    check.expect("opened again it is the same page, still waiting", shown && page == Ok(json!([true, false])), page);
+
+    let closed = check.close(Page::Main).await;
+    let identified = check.has_event(0, "people identified");
+    check.expect("it goes away once the page has its answer", closed && identified, (closed, identified));
 }
 
 pub(super) async fn confinement(check: &mut Check) {
@@ -203,7 +228,7 @@ pub(super) async fn windows(check: &mut Check) {
 
     let expected = [
         (Page::Settings, &english.window_settings, json!([620, 560])),
-        (Page::Onboarding, &english.window_onboarding, json!([600, 560])),
+        (Page::Onboarding, &english.window_onboarding, json!([600, if cfg!(windows) { 610 } else { 560 }])),
     ];
     for (page, title, size) in expected {
         // 连着点几下只有一个窗口。
