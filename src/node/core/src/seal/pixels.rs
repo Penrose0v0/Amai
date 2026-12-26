@@ -67,8 +67,11 @@ pub(super) struct PixelRect {
 }
 
 impl PixelRect {
-    /// 完整包住 `rect`（像素坐标）的整像素，裁到 `image` 之内。没有重叠时为 `None`。
+    /// 完整包住 `rect`（像素坐标）的整像素，裁到 `image` 之内。没有重叠、或 `rect` 不是有限的数时为 `None`。
     pub fn covering(rect: &Rect, image: &PixelImage) -> Option<Self> {
+        if ![rect.x, rect.y, rect.width, rect.height].iter().all(|value| value.is_finite()) {
+            return None;
+        }
         let bounds = Rect::new(0.0, 0.0, f64::from(image.width()), f64::from(image.height()));
         let inside = rect.integral().intersection(&bounds)?;
         Some(Self {
@@ -97,13 +100,12 @@ pub(super) fn black_out(image: &mut PixelImage, rect: PixelRect) {
     }
 }
 
-/// 裁出 `rect`。`visible` 不为空时，只有落在这些范围里的部分有画面，其余是黑的。
+/// 裁出 `rect`。只有落在 `visible` 里的部分有画面，其余是黑的。
 pub(super) fn crop(image: &PixelImage, rect: PixelRect, visible: &[PixelRect]) -> PixelImage {
     let mut cropped = PixelImage::filled(rect.right - rect.left, rect.bottom - rect.top, [0, 0, 0]);
     let stride = cropped.stride();
     let pixels = cropped.make_mut();
-    let whole = [rect];
-    for part in if visible.is_empty() { &whole } else { visible } {
+    for part in visible {
         let (left, right) = (part.left.max(rect.left), part.right.min(rect.right));
         if left >= right {
             continue;
@@ -201,8 +203,8 @@ pub(super) fn pixel_digest(image: &PixelImage) -> [u8; 32] {
     hasher.update(u64::from(image.height()).to_le_bytes());
     let mut row = vec![0; image.width() as usize * BYTES];
     for y in 0..image.height() {
-        for (rgba, bgra) in row.chunks_exact_mut(BYTES).zip(image.row(y).chunks_exact(BYTES)) {
-            rgba.copy_from_slice(&[bgra[2], bgra[1], bgra[0], 255]);
+        for (rgba, [b, g, r, _]) in row.as_chunks_mut::<BYTES>().0.iter_mut().zip(image.row(y).as_chunks::<BYTES>().0) {
+            *rgba = [*r, *g, *b, 255];
         }
         hasher.update(&row);
     }

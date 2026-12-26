@@ -5,6 +5,7 @@
 //! 做不成的部分不保存，其余照常：标题没有了，文字记为 `Failed`，图像记为 `Withheld` 加原因。没有"失败后退回原文"的路径。
 //! 不依赖任何模型，也不依赖存储。
 
+pub mod deferred;
 pub mod egress;
 mod image;
 mod pixels;
@@ -16,6 +17,7 @@ use jiff::Timestamp;
 use jiff::tz::TimeZone;
 use uuid::Uuid;
 
+use image::Picture;
 pub use image::{IMAGE_REDACTION_VERSION, ImageSource};
 
 use crate::capture::{AccessibilityExtraction, CaptureBatch, CapturedSurface, OcrResult, TextExtraction};
@@ -25,6 +27,8 @@ use crate::sealed::{
     ImageWithheldReason, LocalOnly, RecognitionCompletion, SealedAccessibility, SealedAccessibilityState, SealedBatch,
     SealedImage, SealedSurface, SealedText, SealedTextState, SealedWindowGeometry,
 };
+
+const MASKING_FAILED: SealedImage = SealedImage::Withheld(ImageWithheldReason::MaskingFailed);
 
 /// 封装一台设备采到的内容。克隆很便宜，可以交给几个任务。
 #[derive(Clone)]
@@ -89,8 +93,11 @@ impl Sealer {
 
     /// 封装一张窗口画面。占用 CPU 几十毫秒，在阻塞线程上调用。
     pub fn seal_image(&self, source: &ImageSource) -> SealedImage {
-        guarded(|| source.seal(&self.rules, self.encoder.as_ref()))
-            .unwrap_or(SealedImage::Withheld(ImageWithheldReason::MaskingFailed))
+        guarded(|| source.seal(&self.rules, self.encoder.as_ref())).unwrap_or(MASKING_FAILED)
+    }
+
+    fn seal_picture(&self, picture: Picture<'_>, scale: f64) -> SealedImage {
+        guarded(|| picture.seal(&self.rules, self.encoder.as_ref(), scale)).unwrap_or(MASKING_FAILED)
     }
 
     /// 封装事后识别出的文字，与正常批次走同一条路径。坐标须已换成相对窗口完整范围；`app_id` 是那个面所属的应用。

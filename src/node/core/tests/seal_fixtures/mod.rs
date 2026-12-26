@@ -15,6 +15,10 @@ use amai_node_core::seal::Sealer;
 use amai_node_core::sealed::{EncodedImage, ImageFormat};
 use bytes::Bytes;
 use uuid::Uuid;
+use zune_jpeg::JpegDecoder;
+use zune_jpeg::zune_core::bytestream::ZCursor;
+use zune_jpeg::zune_core::colorspace::ColorSpace;
+use zune_jpeg::zune_core::options::DecoderOptions;
 
 pub const SECRET: &str = "sk-ant-api03-AbCdEfGhIjKlMnOpQrStUvWxYz0123456789abcd";
 /// 窗口的完整范围。
@@ -109,6 +113,19 @@ pub fn jpeg(image: &PixelImage) -> Bytes {
         .encode(image.bytes(), width, height, jpeg_encoder::ColorType::Bgra)
         .unwrap();
     data.into()
+}
+
+pub fn decoded(jpeg: &Bytes) -> PixelImage {
+    let options = DecoderOptions::default().jpeg_set_out_colorspace(ColorSpace::BGRA);
+    let mut decoder = JpegDecoder::new_with_options(ZCursor::new(jpeg), options);
+    let pixels = decoder.decode().unwrap();
+    let info = decoder.info().unwrap();
+    PixelImage::from_bgra(info.width.into(), info.height.into(), usize::from(info.width) * 4, pixels).unwrap()
+}
+
+/// (x, y) 处的 B、G、R。
+pub fn color(image: &PixelImage, x: u32, y: u32) -> [u8; 3] {
+    image.row(y)[x as usize * 4..][..3].try_into().unwrap()
 }
 
 /// 带画面的窗口：`image` 覆盖 `coverage`。
