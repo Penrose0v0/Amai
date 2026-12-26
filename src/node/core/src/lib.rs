@@ -30,3 +30,4 @@ pub mod seal;
 pub mod sealed;
 pub mod service;
 pub mod update;
+pub mod wire;

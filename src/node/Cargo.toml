@@ -23,6 +23,8 @@ buffa = { version = "0.9.2", default-features = false, features = ["std", "fast-
 buffa-types = { version = "0.9", default-features = false, features = ["std"] }
 # 只在测试里读描述符集，核对契约的方法都归了类。
 buffa-descriptor = "0.9"
+# 只用于测试：按描述符核对契约的字段都有着落。
+buffa-descriptor = { version = "0.9", default-features = false, features = ["std"] }
 
 bytes = "1"
 futures = { version = "0.3", default-features = false, features = ["std", "async-await"] }
