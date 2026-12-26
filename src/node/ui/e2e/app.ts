@@ -3,7 +3,7 @@
  *
  * 页面在过程中报了错（控制台的错误、没有接住的异常），测试就算失败：界面看上去正常时，这是唯一能发现它们的地方。
  */
-import { expect, test as base, type Page } from '@playwright/test'
+import { expect, test as base, type Locator, type Page } from '@playwright/test'
 
 export const NOW = new Date('2026-12-04T18:00:00+09:00')
 
@@ -51,4 +51,18 @@ export async function expectNoHorizontalOverflow(page: Page) {
       .map((element) => `${element.tagName.toLowerCase()}.${[...element.classList].slice(0, 4).join('.')} «${element.textContent.slice(0, 30)}»`)
   })
   expect(overflowing).toEqual([])
+}
+
+/** WebKit 与 macOS 的其他应用一样，缺省时 Tab 只停在输入框上；按住 Option 才经过每一个控件。 */
+export const tabKey = (page: Page) => (page.context().browser()?.browserType().name() === 'webkit' ? 'Alt+Tab' : 'Tab')
+
+/** 按 Tab 直到焦点落在要找的控件上：不靠鼠标，也不假设中间有几个。 */
+export async function tabTo(page: Page, target: Locator) {
+  // 控件在读到设置之前是停用的，太早按会跳过它。
+  await expect(target).toBeEnabled()
+  for (let presses = 0; presses < 60; presses += 1) {
+    await page.keyboard.press(tabKey(page))
+    if (await target.evaluate((element) => element === document.activeElement)) return
+  }
+  throw new Error(`Tab never reached ${target.toString()}`)
 }

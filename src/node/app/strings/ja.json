@@ -1,6 +1,9 @@
 {
   "strings": {
     "startup_failed": "Amai を起動できません",
+    "startup_failed_disk_full": "ディスクの空き容量が足りないため、Amai のデータを書き込めません。空き容量を増やしてから、もう一度 Amai を開いてください。",
+    "startup_failed_data": "Amai のデータフォルダを読み書きできません。お使いのアカウントで書き込めることと、そのディスクが接続されていることを確認してから、もう一度 Amai を開いてください。",
+    "startup_failed_other": "起動中に問題が発生しました。もう一度 Amai を開いてください。それでも起動しない場合は、コンピュータを再起動するか、Amai を再インストールしてください。これまでの記録と記憶には影響しません。",
     "recording": "Amai は記録中",
     "paused": "Amai は記録を一時停止中",
     "permission_missing": "Amai は画面収録の許可を待っています",
@@ -64,7 +67,6 @@
     "ago_days": "{0} 日前",
     "window_settings": "Amai の設定",
     "window_onboarding": "Amai へようこそ",
-    "window_join": "別の Mac の Amai に接続",
     "update_confirm": "Amai v{0} にアップデートしますか？",
     "update_confirm_detail": "Amai はいったん終了し、Homebrew で新しいバージョンをインストールしたあと自動で再び開きます。通常は 1 分以内に終わります。そのあいだ画面は記録されません。記憶と設定はそのまま残ります。",
     "update": "アップデート",
@@ -90,7 +92,6 @@
     "remote_unreachable": "「{0}」の Amai Hub に接続できません。画面の記録はこの PC に保存し、接続できたら自動的にアップロードします。",
     "remote_needs_pairing": "「{0}」の Amai Hub はこの PC を受け付けなくなりました。もう一度ペアリングしてください。",
     "remote_identity_changed": "このアドレスにあるのは、ペアリングしたときの Amai Hub ではありません。そのデバイスで Amai を再インストールした場合は、もう一度ペアリングしてください。",
-    "window_join": "別のデバイスの Amai に接続",
     "update_confirm_detail": "Amai はいったん終了し、新しいバージョンをインストールしたあと自動で再び開きます。通常は 1 分以内に終わります。そのあいだ画面は記録されません。記憶と設定はそのまま残ります。"
   }
 }

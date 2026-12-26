@@ -166,10 +166,8 @@ pub struct SupervisorConfig {
     /// Node 的数据根目录与记忆的导出目录：Hub 接管时从这里导入设置、备份记忆。
     pub node_directory: PathBuf,
     pub memory_directory: PathBuf,
-    /// 凭据存在 Hub 的数据目录里，不进系统的凭据存储。
-    pub secrets_in_file: bool,
-    /// 凭据在系统凭据存储里的服务名前缀。`None`：Hub 自己的缺省，或者它的启动配置里写的。
-    pub keyring_prefix: Option<String>,
+    /// 见 [`Instance::hub_environment`]。
+    pub environment: Vec<(&'static str, String)>,
     pub stop_method: StopMethod,
     pub timing: Timing,
 }
@@ -202,8 +200,7 @@ impl SupervisorConfig {
             layout,
             node_directory: paths.root().to_owned(),
             memory_directory,
-            secrets_in_file: instance.keeps_hub_secrets_in_file(),
-            keyring_prefix: (!instance.is_official()).then(|| instance.hub_keyring_prefix()),
+            environment: instance.hub_environment(),
             stop_method: StopMethod::default(),
             timing: Timing::default(),
         }
@@ -499,12 +496,7 @@ impl Worker {
         for (variable, _) in std::env::vars_os().filter(|(name, _)| name.to_string_lossy().starts_with("AMAI_HUB_")) {
             command.env_remove(variable);
         }
-        if self.config.secrets_in_file {
-            command.env("AMAI_HUB_SECRETS", "file");
-        }
-        if let Some(prefix) = &self.config.keyring_prefix {
-            command.env("AMAI_HUB_KEYRING_PREFIX", prefix);
-        }
+        command.envs(self.config.environment.iter().map(|(name, value)| (name, value)));
         command.envs(self.config.program.environment.iter().map(|(name, value)| (name, value)));
         #[cfg(windows)]
         command.creation_flags(process::CREATE_NO_WINDOW);

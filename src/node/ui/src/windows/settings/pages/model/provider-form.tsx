@@ -175,9 +175,7 @@ function ProviderForm({ hub, requiresChoice = false, enablesGeneration = false, 
             }
           >
             {requiresChoice ? null : (
-              <FormRow label={t('当前生效')}>
-                <span className="max-w-[400px] [overflow-wrap:anywhere]">{modelLabel(saved)}</span>
-              </FormRow>
+              <FormRow label={t('当前生效')}>{modelLabel(saved)}</FormRow>
             )}
             <ActionRow outcome={outcome()}>
               {/* Claude Code 没有单独的测试：上面的检测已经说明能不能用。 */}
@@ -207,7 +205,8 @@ function ProviderForm({ hub, requiresChoice = false, enablesGeneration = false, 
         title={t('把屏幕文字发给 {0}？', unconfirmed ? serviceName(unconfirmed.config) : '')}
         description={privacyNote(unconfirmed ? serviceName(unconfirmed.config) : '')}
         confirmLabel={t('确认并应用')}
-        pending={save.isPending}
+        // 只算确认之后的那一次：框打开时，问要不要确认的那一次可能还没有收尾，锁住的话焦点进不来，Esc 也不管用。
+        pending={save.isPending && save.variables.confirmedEngine !== undefined}
         error={save.isError ? t('保存配置失败：{0}', errorText(save.error)) : undefined}
         onConfirm={() => unconfirmed && save.mutate(unconfirmed)}
       />

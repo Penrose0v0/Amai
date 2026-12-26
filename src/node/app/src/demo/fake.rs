@@ -38,6 +38,10 @@ pub struct Behavior {
     pub focus_takes: Duration,
     /// 回答的每一段之间隔多久。
     pub answer_pace: Duration,
+    /// 识别人物要多久。
+    pub identify_takes: Duration,
+    /// 每发生一件事就写到标准错误。
+    pub narrates: bool,
 }
 
 impl Default for Behavior {
@@ -48,6 +52,8 @@ impl Default for Behavior {
             stop_takes: Duration::from_millis(200),
             focus_takes: Duration::from_millis(30),
             answer_pace: Duration::from_millis(80),
+            identify_takes: Duration::from_secs(3),
+            narrates: false,
         }
     }
 }
@@ -57,7 +63,7 @@ pub struct FakeNode(Arc<State>);
 
 struct State {
     handles: Handles,
-    behavior: Behavior,
+    behavior: Mutex<Behavior>,
     status: watch::Sender<ShellStatus>,
     language: watch::Sender<String>,
     preferences: Mutex<pb::Preferences>,
@@ -72,7 +78,8 @@ struct State {
 
 impl FakeNode {
     pub fn new(handles: Handles, behavior: Behavior) -> Self {
-        let hot_key = HotKey::presets(Os::CURRENT)[2].to_message(Os::CURRENT);
+        // 正在使用的 Amai 不会用的那一个：演示不抢它的快捷键。
+        let hot_key = HotKey::presets(Os::CURRENT).last().expect("there are presets").to_message(Os::CURRENT);
         let status = pb::NodeStatus {
             recording: Some(pb::Recording { state: pb::RecordingState::Paused.into(), ..Default::default() }).into(),
             onboarding_required: behavior.onboarding_required,
@@ -100,7 +107,7 @@ impl FakeNode {
             destinations: destinations.into(),
             answering: AtomicUsize::default(),
             events: Mutex::default(),
-            behavior,
+            behavior: Mutex::new(behavior),
         }))
     }
 
@@ -110,6 +117,10 @@ impl FakeNode {
 
     pub fn note(&self, event: impl Into<String>) {
         self.0.note(event);
+    }
+
+    pub fn change_behavior(&self, change: impl FnOnce(&mut Behavior)) {
+        change(&mut self.0.behavior.lock().unwrap());
     }
 
     pub fn events(&self) -> Vec<String> {
@@ -148,7 +159,15 @@ impl FakeNode {
 
 impl State {
     fn note(&self, event: impl Into<String>) {
-        self.events.lock().unwrap().push(event.into());
+        let event = event.into();
+        if self.behavior().narrates {
+            eprintln!("node: {event}");
+        }
+        self.events.lock().unwrap().push(event);
+    }
+
+    fn behavior(&self) -> Behavior {
+        self.behavior.lock().unwrap().clone()
     }
 
     fn set_language(&self, language: Language) {
@@ -169,7 +188,7 @@ impl Node for FakeNode {
         Box::pin(async move {
             tokio::time::sleep(Duration::from_millis(100)).await;
             state.note("started");
-            if !state.behavior.onboarding_required {
+            if !state.behavior().onboarding_required {
                 state.status.send_modify(|status| set_recording(status, true));
             }
         })
@@ -179,7 +198,7 @@ impl Node for FakeNode {
         let state = self.0.clone();
         Box::pin(async move {
             state.note("stopping");
-            tokio::time::sleep(state.behavior.stop_takes).await;
+            tokio::time::sleep(state.behavior().stop_takes).await;
             state.note("stopped");
         })
     }
@@ -238,7 +257,7 @@ impl Node for FakeNode {
         let state = self.0.clone();
         Box::pin(async move {
             state.note("panel will open");
-            tokio::time::sleep(state.behavior.focus_takes).await;
+            tokio::time::sleep(state.behavior().focus_takes).await;
         })
     }
 
@@ -320,7 +339,7 @@ fn router(state: &Arc<State>) -> Router {
                 pb::InterfaceLanguage::ZhHans => Language::ZhHans,
                 pb::InterfaceLanguage::Ja => Language::Ja,
                 pb::InterfaceLanguage::En => Language::En,
-                _ => state.behavior.language,
+                _ => state.behavior().language,
             });
         }
         if let Some(hot_key) = request.chat_hot_key.and_then(|id| HotKey::preset(&id, Os::CURRENT)) {
@@ -461,7 +480,7 @@ fn answer(
 ) -> impl futures::Stream<Item = Result<pb::AskResponse, ConnectError>> + Send + 'static {
     state.note(format!("asked: {question}"));
     state.answering.fetch_add(1, Ordering::SeqCst);
-    let pace = state.behavior.answer_pace;
+    let pace = state.behavior().answer_pace;
     let words: Vec<String> = question.chars().cycle().take(40).map(String::from).collect();
     futures::stream::unfold((Answering(state), words.into_iter()), move |(guard, mut words)| async move {
         let word = words.next()?;
@@ -489,6 +508,14 @@ impl HubForward for FakeHub {
                 return image(id);
             }
             match path {
+                // 收到什么就还回什么：检查大的请求与响应。
+                "/amai.v1.ObservationService/ListFrames" => Ok(proto(request.into_body())),
+                "/amai.v1.PeopleService/IdentifyPeople" => {
+                    state.note("identifying people");
+                    tokio::time::sleep(state.behavior().identify_takes).await;
+                    state.note("people identified");
+                    Ok(proto(Bytes::new()))
+                }
                 "/amai.v1.PairingService/ListPairingRequests" => {
                     let requests = state.pairing.borrow().iter().map(pairing_request).collect();
                     reply(&hub::ListPairingRequestsResponse { requests, ..Default::default() })
@@ -523,8 +550,11 @@ fn pairing_request(prompt: &PairingPrompt) -> hub::PairingRequest {
 }
 
 fn reply(message: &impl Message) -> Result<Response<Body>, ConnectError> {
-    let response = Response::builder().header("content-type", "application/proto");
-    Ok(response.body(full_body(message.encode_to_vec())).expect("static headers"))
+    Ok(proto(message.encode_to_vec().into()))
+}
+
+fn proto(body: Bytes) -> Response<Body> {
+    Response::builder().header("content-type", "application/proto").body(full_body(body)).expect("static headers")
 }
 
 /// 一张合成的画面：标识决定颜色。`missing` 没有画面，带着原因。

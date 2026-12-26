@@ -9,6 +9,14 @@ const item =
   'relative flex min-h-[24px] items-center gap-2 rounded-control py-0.5 pr-3 pl-6 outline-none data-disabled:opacity-45 data-highlighted:bg-primary data-highlighted:text-primary-foreground'
 const indicator = 'absolute left-1.5 flex items-center'
 
+/**
+ * 收起时焦点已经去了别处（选中的一项打开了对话框，或用户马上去了下一个输入框），就不还给打开菜单的按钮：对话框会把被要走的焦点
+ * 拉回输入框并选中里面的文字，用户刚打的几个字随之被下一个键盖掉。
+ */
+function leaveFocusElsewhere(event: Event): void {
+  if (document.activeElement !== document.body) event.preventDefault()
+}
+
 export const Menu = DropdownMenu.Root
 export const MenuTrigger = DropdownMenu.Trigger
 export const MenuGroup = DropdownMenu.Group
@@ -23,6 +31,7 @@ export function MenuContent({ className, sideOffset = 4, align = 'start', ...pro
         align={align}
         collisionPadding={8}
         className={cn(surface, 'max-h-(--radix-dropdown-menu-content-available-height) min-w-40 overflow-y-auto p-1', className)}
+        onCloseAutoFocus={leaveFocusElsewhere}
         {...props}
       />
     </DropdownMenu.Portal>
@@ -88,7 +97,7 @@ export const ContextMenuTrigger = ContextMenuPrimitive.Trigger
 export function ContextMenuContent({ className, ...props }: ComponentProps<typeof ContextMenuPrimitive.Content>) {
   return (
     <ContextMenuPrimitive.Portal>
-      <ContextMenuPrimitive.Content collisionPadding={8} className={cn(surface, 'min-w-40 p-1', className)} {...props} />
+      <ContextMenuPrimitive.Content collisionPadding={8} className={cn(surface, 'min-w-40 p-1', className)} onCloseAutoFocus={leaveFocusElsewhere} {...props} />
     </ContextMenuPrimitive.Portal>
   )
 }
@@ -156,6 +165,7 @@ export function Select<Value extends string>({ value, onValueChange, options, cl
           sideOffset={4}
           collisionPadding={8}
           className={cn(surface, 'max-h-(--radix-select-content-available-height) min-w-(--radix-select-trigger-width)')}
+          onCloseAutoFocus={leaveFocusElsewhere}
         >
           <SelectPrimitive.Viewport className="p-1">
             {options.map((option) => (

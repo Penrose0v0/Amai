@@ -13,13 +13,14 @@ import { PrivacyLevel } from '@/gen/amai/v1/common_pb'
 import { PeopleService } from '@/gen/amai/v1/people_pb'
 import type { PersonRecord } from '@/gen/amai/v1/records_pb'
 import { t } from '@/lib/i18n'
+import { isComposing } from '@/lib/platform'
 import { ASSIGNABLE_LEVELS, privacyLevelAudience, privacyLevelName } from '@/lib/privacy'
 import { call, rpcQuery } from '@/lib/rpc'
 import { cn } from '@/lib/utils'
 import { AttributeFields } from '../attribute-fields'
-import { changesFrom, draftOf, readDraft, type AliasRow, type DraftProblem, type PersonDraft, type PersonProfile } from './person-draft'
+import { changesFrom, draftOf, readDraft, rowsNamedAfter, type AliasRow, type DraftProblem, type PersonDraft, type PersonProfile } from './person-draft'
 import { personErrorText } from './person-errors'
-import { attributeLabel, isNameTaken, RECOMMENDED_ATTRIBUTES } from './person-text'
+import { attributeLabel, isNameTaken, listNames, RECOMMENDED_ATTRIBUTES } from './person-text'
 
 interface PersonEditorProps {
   /** 要编辑的档案；没有给出时是新建。 */
@@ -38,6 +39,7 @@ export function PersonEditor({ person, memoryId, onClose }: PersonEditorProps) {
   const [level, setLevel] = useState<PrivacyLevel>(PrivacyLevel.L1)
   const [problem, setProblem] = useState<DraftProblem>()
   const people = useQuery(rpcQuery(PeopleService.method.listPeopleOverview, {}))
+  const absorbed = useQuery({ ...rpcQuery(PeopleService.method.listMergedProfiles, { personId: original?.id ?? '' }), enabled: original !== undefined })
   const save = useMutation({
     mutationFn: async (profile: PersonProfile): Promise<string | undefined> => {
       if (!original) {
@@ -116,7 +118,7 @@ export function PersonEditor({ person, memoryId, onClose }: PersonEditorProps) {
               )}
             </FormRow>
           </FormSection>
-          <Aliases rows={draft.aliases} onChange={(aliases) => change({ aliases })} />
+          <Aliases rows={draft.aliases} fixed={rowsNamedAfter(absorbed.data?.people ?? [], original)} onChange={(aliases) => change({ aliases })} />
           <FormSection title={t('基本信息')}>
             {RECOMMENDED_ATTRIBUTES.map((key) => (
               <FormRow key={key} label={attributeLabel(key)}>
@@ -163,16 +165,25 @@ export function PersonEditor({ person, memoryId, onClose }: PersonEditorProps) {
 /** 右边一列控件的宽度，各行相同。 */
 const FIELD = 'w-72'
 
-function Aliases({ rows, onChange }: { rows: readonly AliasRow[]; onChange: (rows: AliasRow[]) => void }) {
+interface AliasesProps {
+  rows: readonly AliasRow[]
+  /** 改不了也去不掉的那几行。 */
+  fixed: ReadonlySet<number>
+  onChange: (rows: AliasRow[]) => void
+}
+
+function Aliases({ rows, fixed, onChange }: AliasesProps) {
   const addButton = useRef<HTMLButtonElement>(null)
+  const kept = rows.filter(({ id }) => fixed.has(id)).map(({ text }) => text)
   return (
-    <FormSection title={t('别名')}>
+    <FormSection title={t('别名')} footer={kept.length > 0 ? t('并入的档案的名称始终是别名（{0}）。要去掉，请撤销那次合并。', listNames(kept)) : null}>
       {rows.map(({ id, text }) => (
         <FormContent key={id} className="flex items-center gap-2 py-2">
           {/* 只有刚添加的行是空的：焦点直接进去。 */}
           <Input
             aria-label={t('别名')}
             placeholder={t('这个人的另一种称呼')}
+            disabled={fixed.has(id)}
             autoFocus={text === ''}
             value={text}
             onChange={(event) => onChange(rows.map((row) => (row.id === id ? { id, text: event.target.value } : row)))}
@@ -182,6 +193,7 @@ function Aliases({ rows, onChange }: { rows: readonly AliasRow[]; onChange: (row
               variant="ghost"
               size="icon-small"
               aria-label={t('删除这个别名')}
+              disabled={fixed.has(id)}
               onClick={() => {
                 onChange(rows.filter((row) => row.id !== id))
                 addButton.current?.focus()
@@ -211,8 +223,7 @@ function GrowingField({ className, ...props }: ComponentProps<'textarea'>) {
     ref.current.style.height = `${ref.current.scrollHeight + 2}px`
   }, [props.value])
   const submitOnEnter = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    // 用输入法时 Enter 是选定候选的字；WebKit 在选定之后才报告这次按键，只能从 229 认出来。
-    if (event.key !== 'Enter' || event.shiftKey || event.altKey || event.nativeEvent.isComposing || event.keyCode === 229) return
+    if (event.key !== 'Enter' || event.shiftKey || event.altKey || isComposing(event.nativeEvent)) return
     event.preventDefault()
     event.currentTarget.form?.requestSubmit()
   }

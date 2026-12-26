@@ -1,5 +1,20 @@
 {
   "startup_failed": { "key": "Amai 无法启动" },
+  "startup_failed_disk_full": {
+    "zh-Hans": "磁盘空间不足，Amai 写不了自己的数据。请腾出一些空间，然后重新打开 Amai。",
+    "en": "There isn't enough disk space for Amai to write its data. Free up some space, then open Amai again.",
+    "ja": "ディスクの空き容量が足りないため、Amai のデータを書き込めません。空き容量を増やしてから、もう一度 Amai を開いてください。"
+  },
+  "startup_failed_data": {
+    "zh-Hans": "Amai 不能读写它的数据文件夹。请确认你的账户可以写入这个文件夹、所在的磁盘已经连接，然后重新打开 Amai。",
+    "en": "Amai can't use its data folder. Make sure your account can write to it and that its disk is connected, then open Amai again.",
+    "ja": "Amai のデータフォルダを読み書きできません。お使いのアカウントで書き込めることと、そのディスクが接続されていることを確認してから、もう一度 Amai を開いてください。"
+  },
+  "startup_failed_other": {
+    "zh-Hans": "启动时出了问题。请重新打开 Amai；如果仍然不行，请重新启动电脑，或者重新安装 Amai。已有的记录与记忆不受影响。",
+    "en": "Something went wrong while starting. Open Amai again. If it still doesn't start, restart your computer or reinstall Amai. Your recordings and memories aren't affected.",
+    "ja": "起動中に問題が発生しました。もう一度 Amai を開いてください。それでも起動しない場合は、コンピュータを再起動するか、Amai を再インストールしてください。これまでの記録と記憶には影響しません。"
+  },
   "recording": { "key": "Amai 正在记录" },
   "paused": { "key": "Amai 已暂停记录" },
   "permission_missing": { "key": "Amai 等待屏幕录制权限" },
@@ -98,14 +113,6 @@
 
   "window_settings": { "zh-Hans": "Amai 设置", "en": "Amai Settings", "ja": "Amai の設定" },
   "window_onboarding": { "key": "欢迎使用 Amai" },
-  "window_join": {
-    "key": "连接到另一台 Mac 上的 Amai",
-    "windows": {
-      "zh-Hans": "连接到另一台设备上的 Amai",
-      "en": "Connect to Amai on Another Device",
-      "ja": "別のデバイスの Amai に接続"
-    }
-  },
 
   "update_confirm": { "key": "更新到 Amai v%@？" },
   "update_confirm_detail": {

@@ -1,1 +1,8 @@
-{}
+{
+  "第 {0} 步，共 {1} 步": { "en": "Step {0} of {1}", "ja": "ステップ {0} / {1}" },
+  "已经授权，完成设置时 Amai 会重新启动一次。": { "en": "Access granted. Amai restarts once when you finish setup.", "ja": "許可されました。設定を終えると、Amai が一度再起動します。" },
+  "「{0}」上的 Amai 把屏幕记录整理成活动记录和长期记忆。你可以在主窗口查看、修改、删除。": {
+    "en": "Amai on “{0}” turns screen records into activity records and long-term memory. You can view, edit and delete them in the main window.",
+    "ja": "「{0}」の Amai が、画面の記録を活動記録と長期記憶にまとめます。メインウィンドウで表示・編集・削除できます。"
+  }
+}

@@ -13,17 +13,18 @@ type Builder<'a> = WebviewWindowBuilder<'a, Wry, AppHandle>;
 
 pub(super) fn configure<'a>(builder: Builder<'a>, state_directory: &Path) -> Builder<'a> {
     builder
+        .initialization_script(include_str!("../scripts/drag_regions.js"))
         .data_directory(state_directory.join("webview"))
         // 刷新、打印、查找这些是浏览器的快捷键；拷贝、粘贴、全选不受影响。
         .browser_accelerator_keys(false)
 }
 
-pub(super) fn decorate(builder: Builder<'_>, page: Page) -> Builder<'_> {
+pub(super) fn decorate<'a>(builder: Builder<'a>, _: &AppHandle, page: Page) -> Builder<'a> {
     match page {
         Page::Assistant => panel::decorate(builder),
         // 浮在别的窗口之上，但不抢走键盘（见 `reveal`）。
         Page::Pairing => builder.always_on_top(true).minimizable(false).background_color(background()),
-        Page::Main | Page::Settings | Page::Onboarding | Page::Join => builder.background_color(background()),
+        Page::Main | Page::Settings | Page::Onboarding => builder.background_color(background()),
     }
 }
 
@@ -38,7 +39,7 @@ pub(super) fn prepare(window: &WebviewWindow, page: Page, state_directory: &Path
     match page {
         Page::Main => {}
         Page::Assistant => return panel::prepare(window, state_directory),
-        Page::Settings | Page::Onboarding | Page::Join | Page::Pairing => return Ok(()),
+        Page::Settings | Page::Onboarding | Page::Pairing => return Ok(()),
     }
     let file = state_directory.join("main-window.json");
     if let Some(placement) = Placement::read(&file) {

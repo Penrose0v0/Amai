@@ -16,8 +16,8 @@ fn record(panic: &PanicHookInfo) {
     tracing::error!(location, thread = thread.name().unwrap_or_default(), "a thread panicked");
 }
 
-/// 等一个后台任务。它没有正常结束时记下任务的名字，返回 `None`。
-pub(crate) async fn finished<T>(name: &'static str, task: tauri::async_runtime::JoinHandle<T>) -> Option<T> {
+/// 等一个后台任务（它的 `JoinHandle`）。它没有正常结束时记下任务的名字，返回 `None`。
+pub(crate) async fn finished<T, E>(name: &'static str, task: impl Future<Output = Result<T, E>>) -> Option<T> {
     let result = task.await.ok();
     if result.is_none() {
         tracing::error!(task = name, "a background task ended abnormally");
@@ -48,8 +48,8 @@ mod tests {
         let output = format!("{}{}", String::from_utf8_lossy(&child.stdout), String::from_utf8_lossy(&child.stderr));
         assert!(child.status.success(), "{output}");
         assert!(!output.contains(SECRET), "{output}");
-        // 位置里有文件、行与列。
-        let places = output.matches(&format!("location=\"{}:", file!())).count();
+        // 位置里有文件、行与列。日志里的反斜杠是转义过的。
+        let places = output.matches(&format!("location=\"{}:", file!().escape_debug())).count();
         assert_eq!(places, 2, "{output}");
         assert!(output.contains("thread=\"reader\""), "{output}");
         assert!(output.contains("task=\"recognition\""), "{output}");
@@ -64,7 +64,7 @@ mod tests {
 
         let result = tauri::async_runtime::block_on(async {
             let task = tauri::async_runtime::spawn_blocking(|| std::panic::panic_any(format!("owned: {SECRET}")));
-            finished::<()>("recognition", task).await
+            finished::<(), _>("recognition", task).await
         });
         assert_eq!(result, None);
     }

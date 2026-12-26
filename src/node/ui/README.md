@@ -11,7 +11,7 @@ npm run typecheck && npm run lint && npm test      # 或在仓库根目录运行
 npm run build         # 发布用的页面，写到 dist/
 ```
 
-六个窗口各有一个入口：`index.html`（主窗口）、`settings.html`、`onboarding.html`、`assistant.html`、`pairing.html`、`join.html`。
+五个窗口各有一个入口：`index.html`（主窗口）、`settings.html`、`onboarding.html`、`assistant.html`、`pairing.html`。
 
 ### 三种数据来源
 
@@ -25,7 +25,7 @@ npm run build         # 发布用的页面，写到 dist/
 
 模拟数据的查询参数：`lang`（zh-Hans、en、ja）、`platform`（macos、windows）、`theme`（light、dark）、`scale`（normal、empty、large）、`delay`（毫秒）、`offline=1`、`onboarding=1`、`remote=1`、`mock`（已有真 Node 的会话时仍用模拟数据）。例如 `http://localhost:5173/settings.html?lang=ja&theme=dark&platform=windows`。
 
-控制台里的 `amaiMock` 用来制造界面自己造不出来的情况：`amaiMock.setReachable(false)` 断开 Hub，`amaiMock.navigate(窗口, 目的地)` 像菜单那样跳转，`amaiMock.report({ … })` 改 Node 报告的状态，`amaiMock.store` 是模拟 Hub 的全部内容。测试里用同一个对象，见「测试」。
+控制台里的 `amaiMock` 用来制造界面自己造不出来的情况：`amaiMock.setReachable(false)` 断开 Hub，`amaiMock.navigate(窗口, 目的地)` 像菜单那样跳转，`amaiMock.report({ … })` 改 Node 报告的状态，`amaiMock.store` 是模拟 Hub 的全部内容。助手面板用 `amaiMock.assistant`：`summon()` 唤出、`look({ … })` 换正在看的窗口与选中的文字、`next({ … })` 决定下一个回答怎样给出（内容、停在哪里、怎样出错）。测试里用同一个对象，见「测试」。
 
 ## 目录
 
@@ -85,7 +85,7 @@ const status = useNodeStatus()                                                  
 - **用 TanStack Query，不另设状态库**：要解决的是"同一份内容几处在用、什么时候重读、取消与重试"，它正好做这些；界面自己的状态用 `useState`。
 - **不轮询，也不在写完之后逐个刷新**：Hub 的每次变更（包括自己刚写的）都会经 `StatusService/WatchChanges` 回来，`lib/changes.ts` 按种类让相关的查询失效。记忆生成的状态不在变更里，只在显示它的页面打开时按 10 秒左右读一次。
 - **能调用哪些方法**以 `src/node/core/src/service/routes.rs` 为准。`amai.v1` 的 `Ask`、`PrepareTurn`、`ExportService`、`SessionService` 与配对的设备一侧要用 `amai.node.v1` 的对应方法。
-- **错误**：文字统一用 `errorText(error)`。连不上 Hub 用 `isHubUnreachable(error)` 判断（Hub 自己说"现在不行"是同一个错误码），需要重新配对用 `needsPairing(error)`；具体原因在 `useNodeStatus()?.hub`。一时连不上或超时，查询会先自己再试两次，不到一秒就报错；之后连上 Hub 时全部重读，页面不用管。
+- **错误**：文字统一用 `errorText(error)`。连不上 Hub 用 `isHubUnreachable(error)` 判断（Hub 自己说"现在不行"是同一个错误码），需要重新配对用 `needsPairing(error)`；具体原因在 `useNodeStatus()?.hub`。一时连不上或超时，查询会先自己再试两次，不到一秒就报错；之后连上 Hub 时没读到的会自动补读（`lib/changes.ts`），页面不用管。
 - 契约里的 64 位整数是 `bigint`：消息不能直接 `JSON.stringify`。
 
 **图像**用 `<ObservationImage>`（列表）与 `<Screenshot>`（详情，可放大），高度取 `IMAGE_HEIGHT` 里的一档，让同一张图的地址相同。浏览器负责排队、解码与回收，页面负责不多要：
@@ -114,6 +114,7 @@ t('已显示全部 {0} 条结果', count)
 - 两个系统的差异优先用变量表达；非得改排版时用 `windows:` 变体。
 - 观感与 macOS 版一致：克制、紧凑、靠留白分组。卡片不嵌套、不加阴影；一个区域里最多一个 `primary` 按钮。
 - 图标用 lucide，大小写成 `icon-14`。
+- 助手面板例外：总是深色，页面没有不透明的底，后面的材质（玻璃、亚克力或一块底色）由外壳放好。
 
 | 组件 | 内容 |
 |---|---|
@@ -124,7 +125,7 @@ t('已显示全部 {0} 条结果', count)
 | `states` | `LoadingState` `EmptyState` `ErrorState`（整块）；`InlineError` `QuietNotice`（一行） |
 | `inspector`、`toolbar`、`tab-strip` | 主窗口的检查器、顶栏按钮与搜索框、一排文字标签 |
 | `privacy` | `PrivacyBadge` `PrivacyLevelMenu` `PrivacyBasis` `PrivacyLegend` `PrivacyTopicExamples` |
-| `app-icon`、`observation-image`、`external-link`、`markdown` | 应用图标与名称、画面、外部链接、不可信的 Markdown |
+| `app-icon`、`observation-image`、`external-link`、`markdown` | 应用图标与名称、画面、外部链接、不可信的 Markdown（公式只在助手的回答里排版） |
 
 页面里没有 `<a href>` 与原始 HTML：外部链接用 `ExternalLink`（交给 Node 打开），Markdown 用 `<Markdown>`（不渲染 HTML、不加载图片）。这两条由 ESLint 检查。
 

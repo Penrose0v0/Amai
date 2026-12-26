@@ -1,4 +1,3 @@
-use std::sync::mpsc;
 use std::time::Duration;
 
 use amai_contract::{hub, node as pb};
@@ -199,12 +198,16 @@ async fn a_page_that_is_gone_stops_the_stream() {
     assert!(!node.is_answering());
 }
 
+fn begin(calls: &Calls, page: Page, id: &str) -> Result<Call, Rejection> {
+    calls.begin(page, id.into(), false)
+}
+
 #[test]
 fn calls_are_tracked_per_window() {
     let calls = Calls::default();
-    let main = calls.begin(Page::Main, "1".into()).unwrap();
-    let settings = calls.begin(Page::Settings, "1".into()).unwrap();
-    assert_eq!(calls.begin(Page::Main, "1".into()).err(), Some(Rejection::Malformed("call id in use")));
+    let main = begin(&calls, Page::Main, "1").unwrap();
+    let settings = begin(&calls, Page::Settings, "1").unwrap();
+    assert_eq!(begin(&calls, Page::Main, "1").err(), Some(Rejection::Malformed("call id in use")));
 
     calls.cancel(Page::Main, "no such call");
     calls.cancel(Page::Main, "1");
@@ -214,27 +217,67 @@ fn calls_are_tracked_per_window() {
     assert_eq!((calls.active(Page::Main), calls.active(Page::Settings)), (0, 0));
 }
 
+/// 流只对看着它的页面有意义；单次调用可能是要很久的操作，页面不在了也要做完。
+#[test]
+fn a_page_takes_only_its_streams_with_it() {
+    let calls = Calls::default();
+    let stream = calls.begin(Page::Main, "1".into(), true).unwrap();
+    let single = begin(&calls, Page::Main, "2").unwrap();
+    let elsewhere = calls.begin(Page::Settings, "1".into(), true).unwrap();
+    calls.page_gone(Page::Main);
+    assert!(stream.cancelled.is_cancelled());
+    assert!(!single.cancelled.is_cancelled() && single.page_gone.is_cancelled());
+    assert!(!elsewhere.cancelled.is_cancelled());
+    assert_eq!((calls.active(Page::Main), calls.active(Page::Settings)), (0, 1));
+}
+
 /// 页面重新加载之后编号从头开始：上一页还没有退出的调用不能注销掉新的同号调用。
 #[test]
 fn a_reloaded_page_can_use_the_same_ids_again() {
-    let calls = Calls::default();
-    let before = calls.begin(Page::Main, "1".into()).unwrap();
-    calls.cancel_all(Page::Main);
-    assert!(before.cancelled.is_cancelled());
-    let after = calls.begin(Page::Main, "1".into()).unwrap();
-    drop(before);
-    assert_eq!(calls.active(Page::Main), 1);
-    assert!(!after.cancelled.is_cancelled());
+    for is_stream in [false, true] {
+        let calls = Calls::default();
+        let before = calls.begin(Page::Main, "1".into(), is_stream).unwrap();
+        calls.page_gone(Page::Main);
+        let after = calls.begin(Page::Main, "1".into(), is_stream).unwrap();
+        drop(before);
+        assert_eq!(calls.active(Page::Main), 1);
+        assert!(!after.cancelled.is_cancelled() && !after.page_gone.is_cancelled());
+        calls.cancel(Page::Main, "1");
+        assert!(after.cancelled.is_cancelled());
+    }
 }
 
 #[test]
 fn calls_do_not_pile_up_without_limit() {
     let calls = Calls::default();
-    let held: Vec<_> = (0..MAX_CALLS_PER_WINDOW).map(|id| calls.begin(Page::Main, id.to_string()).unwrap()).collect();
-    assert_eq!(calls.begin(Page::Main, "one more".into()).err(), Some(Rejection::TooManyCalls));
-    assert!(calls.begin(Page::Assistant, "1".into()).is_ok());
+    let held: Vec<_> =
+        (0..MAX_CALLS_PER_WINDOW).map(|id| begin(&calls, Page::Main, &id.to_string()).unwrap()).collect();
+    assert_eq!(begin(&calls, Page::Main, "one more").err(), Some(Rejection::TooManyCalls));
+    assert!(begin(&calls, Page::Assistant, "1").is_ok());
     drop(held);
-    assert!(calls.begin(Page::Main, "one more".into()).is_ok());
+    assert!(begin(&calls, Page::Main, "one more").is_ok());
+}
+
+/// 关掉的窗口等到它的单次调用都有了结果才销毁，流不算。
+#[tokio::test]
+async fn a_page_has_its_answers_once_no_single_call_is_left() {
+    let calls = Calls::default();
+    let _stream = calls.begin(Page::Main, "1".into(), true).unwrap();
+    assert!(!calls.is_waiting(Page::Main));
+    calls.answered(Page::Main).await;
+
+    let (first, second) = (begin(&calls, Page::Main, "2").unwrap(), begin(&calls, Page::Main, "3").unwrap());
+    let other = begin(&calls, Page::Settings, "1").unwrap();
+    let waiting = tokio::spawn({
+        let calls = calls.clone();
+        async move { calls.answered(Page::Main).await }
+    });
+    tokio::task::yield_now().await;
+    drop((first, other));
+    tokio::task::yield_now().await;
+    assert!(!waiting.is_finished());
+    drop(second);
+    waiting.await.unwrap();
 }
 
 /// 显示外来内容的两个页面只能读，以及做自己的事。
@@ -335,6 +378,51 @@ fn commands_of_tauri_itself_are_not_available() {
     }
 }
 
+/// 从页面开始识别人物，已经到了核心时做 `then`。返回页面得到的答复。
+fn identify(
+    node: &FakeNode,
+    then: impl FnOnce(&Calls) + Send + 'static,
+) -> Result<InvokeResponseBody, serde_json::Value> {
+    let app = app(node);
+    let calls = app.state::<Bridge>().calls.clone();
+    let started = node.clone();
+    let meanwhile = std::thread::spawn(move || {
+        wait_until(|| started.events() == ["identifying people"]);
+        then(&calls);
+    });
+    let headers = page_headers("/amai.v1.PeopleService/IdentifyPeople", "application/proto");
+    let answer = invoke(&app, "main", "node_call", headers, InvokeBody::Raw(Vec::new()));
+    meanwhile.join().unwrap();
+    answer
+}
+
+fn wait_until(holds: impl Fn() -> bool) {
+    let deadline = std::time::Instant::now() + Duration::from_secs(10);
+    while !holds() {
+        assert!(std::time::Instant::now() < deadline, "it never happened");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}
+
+/// 关掉窗口不能中断识别人物、登录这些要很久的操作；页面自己取消的才停下来。
+#[test]
+fn a_single_call_goes_on_without_its_page_unless_it_is_cancelled() {
+    let slow = || node(Behavior { identify_takes: Duration::from_millis(300), ..Default::default() });
+    let done = ["identifying people", "people identified"];
+
+    let abandoned = slow();
+    let answer = identify(&abandoned, |calls| calls.page_gone(Page::Main));
+    assert_eq!(answer.unwrap_err(), "cancelled");
+    assert_eq!(abandoned.events(), ["identifying people"]);
+    wait_until(|| abandoned.events() == done);
+
+    let cancelled = slow();
+    let answer = identify(&cancelled, |calls| calls.cancel(Page::Main, "1"));
+    assert_eq!(answer.unwrap_err(), "cancelled");
+    std::thread::sleep(Duration::from_millis(600));
+    assert_eq!(cancelled.events(), ["identifying people"]);
+}
+
 /// 图像的响应能被页面的 `fetch` 读到原因，而别的来源读不到。
 #[tokio::test]
 async fn image_failures_keep_their_reason_and_stay_with_the_page() {
@@ -356,14 +444,7 @@ fn streams_are_delivered_through_the_channel_of_the_page() {
     let Ok(InvokeResponseBody::Raw(answer)) = invoke(&app, "assistant", "node_call", headers, body) else { panic!() };
     assert!(answer.is_empty());
 
-    let (done, finished) = mpsc::channel();
-    std::thread::spawn(move || {
-        while node.events().last().map(String::as_str) != Some("answer ended") {
-            std::thread::sleep(Duration::from_millis(5));
-        }
-        done.send(()).unwrap();
-    });
-    finished.recv_timeout(Duration::from_secs(10)).expect("the answer runs to its end");
+    wait_until(|| node.events().last().is_some_and(|event| event == "answer ended"));
     let bridge = app.state::<Bridge>();
     assert_eq!(bridge.calls.active(Page::Assistant), 0);
 }

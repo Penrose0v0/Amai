@@ -1,10 +1,29 @@
 /*
  * 助手面板自己的样子。面板总是深色（assistant.html 里固定）：它浮在各种窗口上面，深色的底最不受后面内容的影响。
+ *
+ * 页面不铺不透明的底：窗口后面是系统的材质（macOS 的玻璃、Windows 的亚克力），由外壳放好；系统不支持时外壳自己铺底色。
  */
 
-/* 后面有毛玻璃时只加深上下两头，标题与输入行的文字在再亮的桌面上也读得清；中间透出一点后面的颜色。 */
-:root[data-material='translucent'] body {
-  background: linear-gradient(to bottom, rgb(0 0 0 / 0.9), transparent 150%), linear-gradient(to top, rgb(0 0 0 / 0.72), transparent 40%);
+/* 玻璃几乎是全透明的，后面常常是一张白色的网页：先整体压暗，标题与输入行所在的上下两头再深一些。 */
+body {
+  background:
+    linear-gradient(to bottom, rgb(0 0 0 / 0.9), transparent 150%),
+    linear-gradient(to top, rgb(0 0 0 / 0.72), transparent 40%),
+    rgb(0 0 0 / 0.35);
+}
+
+/* 亚克力自己就是深色的。 */
+:root[data-platform='windows'] body {
+  background: rgb(0 0 0 / 0.25);
+}
+
+/* 后面全白时底色仍然偏灰：次要的文字与链接比别的窗口亮一些，才不低于 4.5:1。 */
+@media not (prefers-contrast: more) {
+  :root[data-window='assistant'] {
+    --muted-foreground: rgb(255 255 255 / 0.8);
+    --faint-foreground: rgb(255 255 255 / 0.7);
+    --link: #8cc4ff;
+  }
 }
 
 /* 对话在上下边缘淡出，不和标题、输入行撞在一起。 */

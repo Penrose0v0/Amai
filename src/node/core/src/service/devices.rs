@@ -47,6 +47,7 @@ fn records_message(outbox: SetAsideOutbox) -> pb::SetAsideRecords {
         oldest_time: outbox.oldest.map(wire::timestamp).into(),
         newest_time: outbox.newest.map(wire::timestamp).into(),
         same_hub: outbox.is_same_hub,
+        bytes: outbox.bytes.try_into().unwrap_or(i64::MAX),
         ..Default::default()
     }
 }

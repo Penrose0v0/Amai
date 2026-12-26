@@ -140,7 +140,8 @@ impl State {
         if request.method() != Method::GET {
             return status(StatusCode::METHOD_NOT_ALLOWED);
         }
-        if let Some(target) = request.uri().path_and_query().and_then(|target| target.as_str().strip_prefix("/images")) {
+        if let Some(target) = request.uri().path_and_query().and_then(|target| target.as_str().strip_prefix("/images"))
+        {
             // <img> 不能带请求头，图像的令牌放在查询里。
             let token = request.uri().query().into_iter().flat_map(|query| query.split('&'));
             let token = token.filter_map(|pair| pair.strip_prefix("token=")).next();
@@ -237,8 +238,8 @@ fn content_type(file: &Path) -> &'static str {
 #[cfg(test)]
 mod tests {
     use amai_contract::node;
-    use amai_node_core::service::HubForward;
     use amai_node_core::hub::Priority;
+    use amai_node_core::service::HubForward;
     use buffa::Message;
     use connectrpc::{ConnectError, Response as RpcResponse, Router, handler_fn};
     use futures::future::BoxFuture;
@@ -339,9 +340,8 @@ mod tests {
     async fn the_preflight_answers_only_known_origins() {
         let server = start().await;
         let url = format!("http://{}/amai.v1.StatusService/GetStatus", server.address);
-        let ask = |origin: &str| {
-            Request::builder().method(Method::OPTIONS).uri(&url).header("origin", origin.to_owned())
-        };
+        let ask =
+            |origin: &str| Request::builder().method(Method::OPTIONS).uri(&url).header("origin", origin.to_owned());
         let response = server.send(ask("http://localhost:5173"), Vec::new()).await;
         assert_eq!(response.status(), 204);
         assert!(response.headers()["access-control-allow-headers"].to_str().unwrap().contains("authorization"));

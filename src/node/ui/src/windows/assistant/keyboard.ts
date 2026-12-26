@@ -1,10 +1,11 @@
 import { type RefObject, useEffect, useEffectEvent } from 'react'
 import { hasOpenLayer } from '@/lib/list-navigation'
+import { isComposing } from '@/lib/platform'
 
 /** Esc 收起面板。输入法正在组字时它是放弃这次输入；开着菜单、对话框时先关掉它们。 */
 export function useEscape(close: () => void): void {
   const handle = useEffectEvent((event: KeyboardEvent) => {
-    if (event.key !== 'Escape' || event.isComposing || event.keyCode === 229 || event.defaultPrevented || hasOpenLayer()) return
+    if (event.key !== 'Escape' || isComposing(event) || event.defaultPrevented || hasOpenLayer()) return
     event.preventDefault()
     close()
   })
@@ -22,7 +23,12 @@ export function useEscape(close: () => void): void {
  */
 export function useKeyboardStaysIn(input: RefObject<HTMLElement | null>): void {
   useEffect(() => {
-    const isReading = ({ target }: Event) => target instanceof Element && target.closest('input, textarea, .select-text') !== null
+    // 按在输入框或可以选中的文字上。夹在文字里的按钮、链接不算。
+    const isReading = ({ target }: Event) => target instanceof Element && !target.closest('button') && target.closest('input, textarea, .select-text') !== null
+    // 选中过回答里的文字之后焦点不在输入框里：再按别处就回来，选中的随之取消。macOS 上按住空白处是拖动窗口，之后只有这个事件到得了页面。
+    const takeBack = (event: PointerEvent) => {
+      if (event.pointerType !== 'touch' && !isReading(event) && document.activeElement === document.body) input.current?.focus()
+    }
     const keep = (event: MouseEvent) => {
       if (document.activeElement === input.current && !isReading(event)) event.preventDefault()
     }
@@ -30,9 +36,11 @@ export function useKeyboardStaysIn(input: RefObject<HTMLElement | null>): void {
     const giveBack = (event: MouseEvent) => {
       if (isReading(event) && document.activeElement === document.body && window.getSelection()?.isCollapsed !== false) input.current?.focus()
     }
+    document.addEventListener('pointerdown', takeBack)
     document.addEventListener('mousedown', keep)
     document.addEventListener('mouseup', giveBack)
     return () => {
+      document.removeEventListener('pointerdown', takeBack)
       document.removeEventListener('mousedown', keep)
       document.removeEventListener('mouseup', giveBack)
     }

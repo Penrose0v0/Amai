@@ -33,7 +33,7 @@ message AskRequest {
   string session_id = 1;
   string question = 2;
   bool regenerate = 3;
-  // 是否带上实时的屏幕文字与最近状态。翻译、润色这类只处理选中文字的操作不带。
+  // 是否带上现在的焦点（应用、窗口标题、选中的文字）、屏幕文字与最近状态。false 时只带打开面板时经复制读到的选区。
   bool include_live_context = 4;
   // 是否检索记忆。
   bool include_memory = 5;

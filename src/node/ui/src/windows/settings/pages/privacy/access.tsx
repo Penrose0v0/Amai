@@ -158,7 +158,7 @@ function OtherSection({ grants }: { grants: readonly Grant[] }) {
       {grants.map(({ principal, scope, maxLevel }) => (
         <FormRow
           key={`${principal}\n${scope}`}
-          label={<span className="break-all">{`${principal} · ${scopeName(scope) ?? scope}`}</span>}
+          label={`${principal} · ${scopeName(scope) ?? scope}`}
           description={t('上限 {0}', privacyLevelName(maxLevel))}
         />
       ))}

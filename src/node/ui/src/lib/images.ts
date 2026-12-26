@@ -61,10 +61,11 @@ export type ImageIssue =
   /** 不知道原因，或暂时取不到。 */
   | 'unavailable'
 
-/** 图像没有显示出来时问一次原因。Node 没有转交原因时只说明取不到，不猜。 */
-export async function imageIssue(id: string, maxHeight: number, signal: AbortSignal): Promise<ImageIssue> {
+/** 图像没有显示出来时问一次原因；`stored` 是现在取得到了。Node 没有转交原因时只说明取不到，不猜。 */
+export async function imageIssue(id: string, maxHeight: number, signal: AbortSignal): Promise<ImageIssue | 'stored'> {
   const reason = await backend().imageFailure(imageTarget(id, maxHeight), signal)
   switch (reason) {
+    case 'stored':
     case 'none':
     case 'withheld':
     case 'expired':

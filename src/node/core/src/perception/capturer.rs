@@ -14,6 +14,8 @@ mod shot;
 mod store;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod timing;
 
 use std::collections::HashMap;
 use std::fmt;
@@ -340,7 +342,7 @@ impl ScreenCapturer {
             trees: WindowTrees::new(sources.accessibility.clone(), accessibility.clone(), sources.clock.clone()),
         };
         Self {
-            private_windows: PrivateWindows::new(sources.accessibility.clone(), accessibility),
+            private_windows: PrivateWindows::new(sources.accessibility.clone(), accessibility, sources.clock.clone()),
             checks: BlockingLane::new("amai-window-list"),
             control: Mutex::new(Control { is_paused: false, is_stopped: false, rules: Arc::new(rules), settings }),
             progress: tokio::sync::Mutex::new(progress),
@@ -624,7 +626,7 @@ impl ScreenCapturer {
         let Some((pid, mut snapshot)) = self.checks.call(Self::CHECK_LIMIT, look).await.flatten() else {
             return false;
         };
-        self.private_windows.apply(&mut snapshot);
+        self.private_windows.apply(&mut snapshot, policy);
         // 最后一个参数只影响要涂黑的范围，与哪个窗口是焦点无关。
         let now = WindowInventory::build(&snapshot, pid, &WindowFilter::default(), policy, false);
         let focused = |inventory: &WindowInventory| inventory.focused_window().map(|window| window.window_id);

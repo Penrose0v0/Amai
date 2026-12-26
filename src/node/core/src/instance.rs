@@ -125,7 +125,7 @@ impl Instance {
     }
 
     /// Hub 在系统凭据存储里的服务名前缀。正式安装与 Hub 的缺省相同。
-    pub fn hub_keyring_prefix(&self) -> String {
+    fn hub_keyring_prefix(&self) -> String {
         self.name("com.amai.host", "com.amai.host.dev", |name| format!("com.amai.host.test-{name}"))
     }
 
@@ -134,9 +134,15 @@ impl Instance {
         self.name("Amai Host Client", "Amai Dev Host Client", |name| format!("Amai Test {name} Host Client"))
     }
 
-    /// Hub 的凭据存在它自己的数据目录里，不进系统的凭据存储：测试不能在用户的钥匙串里留下条目。
-    pub fn keeps_hub_secrets_in_file(&self) -> bool {
-        matches!(self.0, Variant::Test(_))
+    /// 启动这个实例的 Hub 时给它的环境变量：凭据存在哪里。正式安装用 Hub 自己的缺省，或者它的启动配置里写的。
+    pub fn hub_environment(&self) -> Vec<(&'static str, String)> {
+        let prefix = ("AMAI_HUB_KEYRING_PREFIX", self.hub_keyring_prefix());
+        match self.0 {
+            Variant::Official => Vec::new(),
+            Variant::Dev => vec![prefix],
+            // 存在它自己的数据目录里：测试不能在用户的凭据存储里留下条目。
+            Variant::Test(_) => vec![prefix, ("AMAI_HUB_SECRETS", "file".into())],
+        }
     }
 
     // MARK: 进程间
@@ -475,7 +481,6 @@ mod tests {
         );
         for instance in [Instance::official(), Instance::dev()] {
             assert_eq!(instance.secret_service_prefix(), instance.bundle_identifier());
-            assert!(!instance.keeps_hub_secrets_in_file());
         }
     }
 
@@ -497,7 +502,15 @@ mod tests {
                 assert!(!left.starts_with(&right) && !right.starts_with(&left));
             }
         }
-        assert!(instances[2].keeps_hub_secrets_in_file());
+    }
+
+    #[test]
+    fn only_the_official_hub_uses_the_official_credentials() {
+        let prefix = |value: &str| ("AMAI_HUB_KEYRING_PREFIX", value.to_owned());
+        assert_eq!(Instance::official().hub_environment(), []);
+        assert_eq!(Instance::dev().hub_environment(), [prefix("com.amai.host.dev")]);
+        let test = Instance::test("one").unwrap().hub_environment();
+        assert_eq!(test, [prefix("com.amai.host.test-one"), ("AMAI_HUB_SECRETS", "file".to_owned())]);
     }
 
     #[test]

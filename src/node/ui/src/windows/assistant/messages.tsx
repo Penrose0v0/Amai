@@ -6,6 +6,7 @@ import { ConfirmDialog } from '@/components/ui/dialog'
 import { errorText } from '@/lib/errors'
 import { t } from '@/lib/i18n'
 import { type Conversation, type ConversationState, isAnswering } from './conversation'
+import { dragsPanel } from './panel'
 import { type Removable, TurnView } from './turn'
 import { useFollowing } from './use-following'
 
@@ -37,7 +38,7 @@ export function Messages({ conversation, state, attachScreen, onRemoved }: Messa
   return (
     <div className="relative min-h-0 flex-1">
       <div ref={viewport} onScroll={onScroll} className="assistant-scroll h-full overflow-y-auto overscroll-contain">
-        <div ref={content} role="log" aria-busy={isAnswering(state)} className="flex flex-col gap-4 px-4 py-3.5">
+        <div ref={content} role="log" aria-busy={isAnswering(state)} {...dragsPanel()} className="flex min-h-full flex-col gap-4 px-4 py-3.5">
           {turns.slice(-shown).map((turn) => (
             <TurnView key={turn.key} turn={turn} isLast={turn === last} onRetry={retry} onRegenerate={regenerate} onRemove={askToRemove} />
           ))}

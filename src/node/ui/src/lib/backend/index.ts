@@ -13,7 +13,7 @@ export interface Backend {
   readonly transport: Transport
   /** 一张画面的地址。`target` 是 `<感知数据标识>?max_height=<像素>`，三种环境只是前缀（与令牌）不同。 */
   imageUrl(target: string): string
-  /** 画面没有显示出来时问一次原因：Hub 给出的那个词（"withheld"、"expired"……），问不到时为 null。 */
+  /** 画面没有显示出来时问一次原因：Hub 给出的那个词（"withheld"、"expired"……），现在取得到时是 "stored"，问不到时为 null。 */
   imageFailure(target: string, signal: AbortSignal): Promise<string | null>
 }
 
@@ -22,7 +22,7 @@ export async function readImageFailure(url: string, signal: AbortSignal): Promis
   try {
     const response = await fetch(url, { signal })
     void response.body?.cancel()
-    return response.headers.get('x-amai-image-unavailable')
+    return response.ok ? 'stored' : response.headers.get('x-amai-image-unavailable')
   } catch {
     // 跨源读不到（没有允许的响应头）与取消都走到这里。
     signal.throwIfAborted()

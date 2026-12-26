@@ -4,17 +4,14 @@ import { FormContent, FormRow, FormSection } from '@/components/form'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/choice'
 import { ConfirmDialog } from '@/components/ui/dialog'
-import { MemoryEngineReadiness, StatusService, type MemoryGenerationStatus } from '@/gen/amai/v1/status_pb'
 import { errorText } from '@/lib/errors'
 import { formatDateTime, toDate } from '@/lib/format'
 import { useHubSettings, useUpdateHubSettings } from '@/lib/hub-settings'
 import { t } from '@/lib/i18n'
-import { rpcQuery } from '@/lib/rpc'
+import { generationState } from '../../shared/generation-state'
+import { hubStatus } from '../../shared/live-status'
 import { privacyNote, serviceName } from './config'
 import { OutcomeText, type Outcome } from './form-parts'
-
-/** 整理到哪里了：没有变更通知，页面开着时隔一会儿读一次。 */
-const PROGRESS_INTERVAL = 10_000
 
 /**
  * 「记忆生成」：开关与它现在的状态。
@@ -23,7 +20,7 @@ const PROGRESS_INTERVAL = 10_000
  */
 export function MemoryGenerationSection() {
   const hub = useHubSettings().data
-  const status = useQuery({ ...rpcQuery(StatusService.method.getStatus, {}), refetchInterval: PROGRESS_INTERVAL, refetchOnMount: 'always' })
+  const status = useQuery(hubStatus())
   const toggle = useUpdateHubSettings()
   const confirm = useUpdateHubSettings()
   const [confirming, setConfirming] = useState(false)
@@ -88,18 +85,4 @@ export function MemoryGenerationSection() {
       />
     </FormSection>
   )
-}
-
-function generationState({ enabled, engineReadiness }: MemoryGenerationStatus): string {
-  if (!enabled) return t('未开启')
-  switch (engineReadiness) {
-    case MemoryEngineReadiness.READY:
-      return t('运行中')
-    case MemoryEngineReadiness.NOT_CONFIGURED:
-      return t('还没有选择记忆模型')
-    case MemoryEngineReadiness.CLOUD_NOT_CONFIRMED:
-      return t('等待确认发送范围')
-    default:
-      return t('记忆模型不可用')
-  }
 }

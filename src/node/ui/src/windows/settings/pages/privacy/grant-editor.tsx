@@ -125,7 +125,7 @@ export function GrantEditor({ initial, grants, onClose, onSaved }: GrantEditorPr
               </>
             ) : null}
             <FormRow label={t('标识')}>
-              <span className="font-mono text-callout break-all">{principal ?? '—'}</span>
+              <span className="font-mono text-callout">{principal ?? '—'}</span>
             </FormRow>
             <FormRow label={t('范围')}>
               {isNew
