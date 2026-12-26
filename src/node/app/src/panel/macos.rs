@@ -177,9 +177,9 @@ pub(super) fn come_here() -> bool {
     }
 }
 
-/// 键盘在面板上，或者在应用的另一个窗口上。
-pub(super) fn has_focus() -> bool {
-    MainThreadMarker::new().is_some_and(|main| NSApplication::sharedApplication(main).keyWindow().is_some())
+/// 键盘不在面板上，也不在应用的另一个窗口上。
+pub(super) fn user_has_left() -> bool {
+    MainThreadMarker::new().is_none_or(|main| NSApplication::sharedApplication(main).keyWindow().is_none())
 }
 
 pub(super) fn focus_page() {

@@ -24,15 +24,15 @@ use windows::Win32::System::Threading::{GetCurrentThreadId, OpenProcess, PROCESS
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     INPUT, INPUT_0, INPUT_KEYBOARD, INPUT_MOUSE, KEYBDINPUT, KEYEVENTF_KEYUP, MAPVK_VK_TO_VSC, MOUSE_EVENT_FLAGS,
     MOUSEEVENTF_ABSOLUTE, MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP, MOUSEEVENTF_MOVE, MOUSEINPUT, MapVirtualKeyW,
-    SendInput, VIRTUAL_KEY, VK_CONTROL, VK_MENU,
+    SendInput, VIRTUAL_KEY, VK_CONTROL, VK_LWIN, VK_MENU,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     EndMenu, FindWindowExW, FindWindowW, GA_ROOT, GUI_POPUPMENUMODE, GUITHREADINFO, GWL_EXSTYLE, GetAncestor,
-    GetClientRect, GetForegroundWindow, GetGUIThreadInfo, GetSystemMetrics, GetWindowLongPtrW, GetWindowRect,
-    GetWindowTextW, GetWindowThreadProcessId, IsWindowVisible, MINMAXINFO, PostMessageW, SM_CXSCREEN, SM_CYSCREEN,
-    SMTO_NORMAL, SWP_NOACTIVATE, SWP_NOZORDER, SendMessageTimeoutW, SendMessageW, SendNotifyMessageW, SetWindowPos,
-    WINDOW_EX_STYLE, WM_CLOSE, WM_ENDSESSION, WM_GETMINMAXINFO, WM_QUERYENDSESSION, WM_RBUTTONUP, WS_EX_APPWINDOW,
-    WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WindowFromPoint,
+    GetClassNameW, GetClientRect, GetForegroundWindow, GetGUIThreadInfo, GetSystemMetrics, GetWindowLongPtrW,
+    GetWindowRect, GetWindowTextW, GetWindowThreadProcessId, IsWindowVisible, MINMAXINFO, PostMessageW, SM_CXSCREEN,
+    SM_CYSCREEN, SMTO_NORMAL, SWP_NOACTIVATE, SWP_NOZORDER, SendMessageTimeoutW, SendMessageW, SendNotifyMessageW,
+    SetWindowPos, WINDOW_EX_STYLE, WM_CLOSE, WM_ENDSESSION, WM_GETMINMAXINFO, WM_QUERYENDSESSION, WM_RBUTTONUP,
+    WS_EX_APPWINDOW, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WindowFromPoint,
 };
 use windows::core::{HSTRING, PCWSTR, w};
 
@@ -260,7 +260,36 @@ pub(super) async fn press_hot_key(_: &Check) {
     press(&[VK_CONTROL, VK_MENU, letter]);
 }
 
+/// 点面板的中间，那里什么也没有。
+pub(super) fn click_panel(app: &AppHandle) -> bool {
+    window(app, Page::Assistant).is_some_and(|window| {
+        let RECT { left, top, right, bottom } = rect(window);
+        click(((left + right) / 2, (top + bottom) / 2))
+    })
+}
+
+/// 打开开始菜单，或者关掉它。
+pub(super) async fn toggle_start_menu(check: &Check, opens: bool) -> bool {
+    let is_open = || {
+        let mut class = [0; 64];
+        // SAFETY: 缓冲区可写，长度随它一起给出。
+        let length = unsafe { GetClassNameW(GetForegroundWindow(), &mut class) } as usize;
+        // 系统的这些界面都用这一类窗口。
+        String::from_utf16_lossy(&class[..length]) == "Windows.UI.Core.CoreWindow"
+    };
+    if is_open() != opens {
+        press(&[VK_LWIN]);
+    }
+    check.until(|_| is_open() == opens).await
+}
+
 // MARK: 另一个应用（可以在任意线程上调用）
+
+pub(super) fn is_another_app_in_front() -> bool {
+    // SAFETY: 没有调用条件。
+    let window = unsafe { GetForegroundWindow() };
+    !window.is_invalid() && process_of(window) != std::process::id()
+}
 
 pub(super) fn window_of(process: u32) -> bool {
     other_window(process).is_some()
