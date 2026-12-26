@@ -318,25 +318,29 @@ fn decode_text(text: hub::TextContent) -> Result<SealedText, InvalidMessage> {
 
 // MARK: 辅助功能
 
-/// 可编辑的控件在契约里的角色名。
-///
-/// Hub 按 `platform_role` 判断一段文字能不能编辑（没发出的草稿，还是屏幕上显示的内容），目前认识的是 macOS 的标准角色名。
-/// 其他平台的可编辑控件用同类的 macOS 角色名上报；其余控件用平台原始的角色名。
-/// 契约的中立角色 `role`（取值是 [`EditableRole::as_str`]）留空：Hub 会判断它之后，与 [`editable_role`] 一起改成填它。
-const CONTRACT_EDITABLE_ROLES: [(EditableRole, &str); 4] = [
-    (EditableRole::TextField, "AXTextField"),
-    (EditableRole::TextArea, "AXTextArea"),
-    (EditableRole::ComboBox, "AXComboBox"),
-    (EditableRole::SearchField, "AXSearchField"),
+/// 角色名本身就说明可以编辑的（契约 `AccessibilityBlock.role` 的说明）。它们不另外填中立的角色。
+const EDITABLE_PLATFORM_ROLES: [(&str, EditableRole); 4] = [
+    ("AXTextField", EditableRole::TextField),
+    ("AXTextArea", EditableRole::TextArea),
+    ("AXComboBox", EditableRole::ComboBox),
+    ("AXSearchField", EditableRole::SearchField),
 ];
 
-fn contract_role(platform_role: &str, editable: Option<EditableRole>) -> String {
-    let editable = editable.and_then(|role| CONTRACT_EDITABLE_ROLES.iter().find(|(known, _)| *known == role));
-    editable.map_or_else(|| token(platform_role), |(_, name)| (*name).to_owned())
+const EDITABLE_ROLES: [EditableRole; 4] =
+    [EditableRole::TextField, EditableRole::TextArea, EditableRole::ComboBox, EditableRole::SearchField];
+
+fn implied_role(platform_role: &str) -> Option<EditableRole> {
+    EDITABLE_PLATFORM_ROLES.iter().find(|(name, _)| *name == platform_role).map(|(_, role)| *role)
 }
 
-fn editable_role(contract_role: &str) -> Option<EditableRole> {
-    CONTRACT_EDITABLE_ROLES.iter().find(|(_, name)| *name == contract_role).map(|(role, _)| *role)
+/// 平台原始的角色名与中立的可编辑角色。
+fn encode_role(platform_role: &str, editable: Option<EditableRole>) -> (String, String) {
+    let neutral = editable.filter(|_| implied_role(platform_role).is_none());
+    (token(platform_role), neutral.map(|role| role.as_str().to_owned()).unwrap_or_default())
+}
+
+fn decode_editable(platform_role: &str, neutral: &str) -> Option<EditableRole> {
+    EDITABLE_ROLES.into_iter().find(|role| role.as_str() == neutral).or_else(|| implied_role(platform_role))
 }
 
 const ACCESSIBILITY_STATES: [(SealedAccessibilityState, &str); 6] = [
@@ -349,9 +353,9 @@ const ACCESSIBILITY_STATES: [(SealedAccessibilityState, &str); 6] = [
 ];
 
 fn encode_accessibility(accessibility: &SealedAccessibility) -> hub::AccessibilityContent {
-    // 空的角色名 Hub 不收；没有角色就不知道焦点在什么上面，等于没有。
-    let focus = accessibility.focus.as_ref().map(|focus| (contract_role(&focus.platform_role, focus.editable), focus));
-    let focus = focus.filter(|(role, _)| !role.is_empty());
+    // 两种角色都没有就不知道焦点在什么上面，等于没有；Hub 也不收。
+    let focus = accessibility.focus.as_ref().map(|focus| (encode_role(&focus.platform_role, focus.editable), focus));
+    let focus = focus.filter(|((platform, neutral), _)| !platform.is_empty() || !neutral.is_empty());
     hub::AccessibilityContent {
         state: ACCESSIBILITY_STATES
             .iter()
@@ -362,12 +366,17 @@ fn encode_accessibility(accessibility: &SealedAccessibility) -> hub::Accessibili
         blocks: accessibility
             .blocks
             .iter()
-            .map(|block| hub::AccessibilityBlock {
-                text: block.text.clone(),
-                r#box: normalized_box(block.bounds).into(),
-                platform_role: contract_role(block.platform_role.as_deref().unwrap_or_default(), block.editable),
-                l4: block.l4,
-                ..Default::default()
+            .map(|block| {
+                let (platform_role, role) =
+                    encode_role(block.platform_role.as_deref().unwrap_or_default(), block.editable);
+                hub::AccessibilityBlock {
+                    text: block.text.clone(),
+                    r#box: normalized_box(block.bounds).into(),
+                    role,
+                    platform_role,
+                    l4: block.l4,
+                    ..Default::default()
+                }
             })
             .collect(),
         truncated: accessibility.truncated,
@@ -376,7 +385,8 @@ fn encode_accessibility(accessibility: &SealedAccessibility) -> hub::Accessibili
             .and_then(|(_, focus)| focus.ordinal)
             .filter(|ordinal| *ordinal < MAX_ACCESSIBILITY_BLOCKS)
             .map(int32),
-        focus_role: focus.map(|(role, _)| role),
+        focus_role: focus.as_ref().map(|((platform, _), _)| platform.clone()),
+        focus_editable_role: focus.map(|((_, neutral), _)| neutral).unwrap_or_default(),
         redaction_count: int32(accessibility.redaction_count),
         ..Default::default()
     }
@@ -393,16 +403,16 @@ fn decode_accessibility(accessibility: hub::AccessibilityContent) -> Result<Seal
             .map(|block| SealedAccessibilityBlock {
                 text: block.text,
                 bounds: block.r#box.as_option().map(unit_rect),
-                editable: editable_role(&block.platform_role),
+                editable: decode_editable(&block.platform_role, &block.role),
                 platform_role: present(block.platform_role),
                 l4: block.l4,
             })
             .collect(),
         redaction_count: uint32(accessibility.redaction_count),
         truncated: accessibility.truncated,
-        focus: accessibility.focus_role.map(|role| SealedFocus {
-            editable: editable_role(&role),
-            platform_role: role,
+        focus: accessibility.focus_role.map(|platform_role| SealedFocus {
+            editable: decode_editable(&platform_role, &accessibility.focus_editable_role),
+            platform_role,
             ordinal: accessibility.focus_ordinal.and_then(|ordinal| u32::try_from(ordinal).ok()),
         }),
     })

@@ -206,8 +206,11 @@ async fn join(
                 let account = hub.address.fingerprint.to_string();
                 let keys = DeviceKeyStore::new(context.secrets.clone(), &context.key_service, account);
                 keys.save(&identity).await.map_err(|error| category(&HubError::from(error).into()))?;
-                context.settings.save(&hub);
-                context.settings.set_in_use(true);
+                let saved = context.settings.save(&hub).and_then(|()| context.settings.set_in_use(true));
+                saved.map_err(|error| {
+                    tracing::error!(target: "hub.pairing", %error, "the paired hub could not be remembered");
+                    JoinError::JOIN_ERROR_FAILED
+                })?;
                 tracing::info!(target: "hub.pairing", "joined a remote hub");
                 progress.step(JoinStep::JOIN_STEP_DONE);
                 return Ok(());

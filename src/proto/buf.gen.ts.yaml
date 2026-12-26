@@ -1,0 +1,13 @@
+version: v2
+# 共享界面（src/node/ui）的 TypeScript 类型与服务描述：Hub 的契约 amai.v1（不含测试控制服务）与本机 Node 的 amai.node.v1。
+# 插件 protoc-gen-es 由 src/node/ui 的依赖提供，版本与运行库一致：用 scripts/generate-node-protos.sh 运行，不要直接调用。
+inputs:
+  - directory: src/proto
+    exclude_paths:
+      - src/proto/amai/v1/testcontrol.proto
+plugins:
+  - local: src/node/ui/node_modules/.bin/protoc-gen-es
+    out: src/node/ui/src/gen
+    opt:
+      - target=ts
+      - import_extension=none

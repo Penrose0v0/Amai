@@ -3,60 +3,11 @@
 
 pub mod tls;
 
-use std::collections::HashMap;
 use std::io::Write;
 use std::sync::{Arc, Mutex};
 
-use amai_node_core::hub::remote::PreferenceStore;
-use amai_node_core::platform::{SecretStore, SecretStoreError, Subscription, SystemEvent, SystemEventSource};
+use amai_node_core::platform::{Subscription, SystemEvent, SystemEventSource};
 use tracing_subscriber::fmt::MakeWriter;
-
-type SecretItems = HashMap<(String, String), Vec<u8>>;
-
-/// 只在内存里的凭据存储。
-#[derive(Clone, Default)]
-pub struct MemorySecrets(Arc<Mutex<SecretItems>>);
-
-impl MemorySecrets {
-    pub fn only(&self) -> Option<Vec<u8>> {
-        let items = self.0.lock().unwrap();
-        assert!(items.len() <= 1);
-        items.values().next().cloned()
-    }
-}
-
-impl SecretStore for MemorySecrets {
-    fn get(&self, service: &str, account: &str) -> Result<Option<Vec<u8>>, SecretStoreError> {
-        Ok(self.0.lock().unwrap().get(&(service.into(), account.into())).cloned())
-    }
-
-    fn set(&self, service: &str, account: &str, secret: &[u8]) -> Result<(), SecretStoreError> {
-        self.0.lock().unwrap().insert((service.into(), account.into()), secret.into());
-        Ok(())
-    }
-
-    fn delete(&self, service: &str, account: &str) -> Result<(), SecretStoreError> {
-        self.0.lock().unwrap().remove(&(service.into(), account.into()));
-        Ok(())
-    }
-}
-
-#[derive(Clone, Default)]
-pub struct MemoryPreferences(Arc<Mutex<HashMap<String, String>>>);
-
-impl PreferenceStore for MemoryPreferences {
-    fn string(&self, key: &str) -> Option<String> {
-        self.0.lock().unwrap().get(key).cloned()
-    }
-
-    fn set_string(&self, key: &str, value: Option<&str>) {
-        let mut values = self.0.lock().unwrap();
-        match value {
-            Some(value) => values.insert(key.into(), value.into()),
-            None => values.remove(key),
-        };
-    }
-}
 
 type Handler = Arc<dyn Fn(SystemEvent) + Send + Sync>;
 

@@ -103,13 +103,15 @@ fn executable() -> PathBuf {
     stage
 }
 
+pub const ASLEEP: &str = "the display is asleep";
+
 /// 现在能不能截到合成窗口。锁屏、熄屏或没有权限时返回原因，测试据此跳过。
 pub fn unavailable() -> Option<&'static str> {
     if !CGPreflightScreenCaptureAccess() {
         return Some("no screen recording permission");
     }
     if CGDisplayIsAsleep(CGMainDisplayID()) {
-        return Some("the display is asleep");
+        return Some(ASLEEP);
     }
     if is_locked() {
         return Some("the screen is locked");

@@ -1,0 +1,387 @@
+{
+ "{0} 将能读取「{1}」里标为 L2 的内容，例如医疗信息、证件号、账户和薪资。它读到的内容会离开这台 Mac，发送给它背后的服务；发出去之后无法收回。": {
+  "zh-Hans": "{0} 将能读取「{1}」里标为 L2 的内容，例如医疗信息、证件号、账户和薪资。它读到的内容会离开这台电脑，发送给它背后的服务；发出去之后无法收回。",
+  "en": "{0} will be able to read content marked L2 in “{1}”, such as medical information, ID numbers, accounts and salary. What it reads leaves this PC and is sent to the service behind it; once sent, it can't be taken back.",
+  "ja": "{0} は「{1}」のうち L2 とされた内容（医療の情報、身分証の番号、口座、給与など）を読めるようになります。読み取られた内容はこの PC の外に出て、その背後のサービスに送信されます。送信された内容は取り戻せません。"
+ },
+ "Amai 会先退出，用 Homebrew 安装新版本后自动重新打开，通常一分钟内完成。这段时间不会记录屏幕，记忆与设置保持不变。": {
+  "zh-Hans": "Amai 会先退出，安装新版本后自动重新打开，通常一分钟内完成。这段时间不会记录屏幕，记忆与设置保持不变。",
+  "en": "Amai will quit, install the new version, and reopen automatically, usually within a minute. The screen isn't recorded in the meantime; your memory and settings stay as they are.",
+  "ja": "Amai はいったん終了し、新しいバージョンをインストールしたあと自動で再び開きます。通常は 1 分以内に終わります。そのあいだ画面は記録されません。記憶と設定はそのまま残ります。"
+ },
+ "Amai 住在菜单栏里，开始记录后会在后台安静运行。": {
+  "zh-Hans": "Amai 住在系统托盘里，开始记录后会在后台安静运行。",
+  "en": "Amai lives in the system tray and runs quietly in the background once recording starts.",
+  "ja": "Amai はシステムトレイに常駐し、記録を始めるとバックグラウンドで静かに動作します。"
+ },
+ "Amai 在后台记下你在电脑上做的事，整理成可以随时查看的活动记录和长期记忆。": {
+  "zh-Hans": "Amai 在后台记下你在电脑上做的事，整理成可以随时查看的活动记录和长期记忆。",
+  "en": "Amai notes what you do on your computer in the background and organizes it into activity records and long-term memory you can look at any time.",
+  "ja": "Amai はバックグラウンドで PC での作業を記録し、いつでも見返せる活動記録と長期記憶に整理します。"
+ },
+ "Amai 用记忆生成引擎把感知数据整理成活动记录和记忆。引擎是本机模型，或者你在模型设置里选定的云端模型：选定云端模型，就表示允许它处理除 L4 以外的全部内容，包括未分类的内容。L4 的内容绝不会发送给云端模型。": {
+  "zh-Hans": "Amai 用记忆生成引擎把感知数据整理成活动记录和记忆。引擎是本机模型，或者你在模型设置里选定的云端模型：选定云端模型，就表示允许它处理除 L4 以外的全部内容，包括未分类的内容。L4 的内容绝不会发送给云端模型。",
+  "en": "Amai uses its memory generation engine to turn observations into activity records and memory. The engine is a model on this PC, or the cloud model you chose in the model settings: choosing a cloud model allows it to process everything except L4, including unclassified content. L4 content is never sent to a cloud model.",
+  "ja": "Amai は記憶生成エンジンで観測データを活動記録と記憶に整理します。エンジンはこの PC 上のモデルか、モデル設定で選んだクラウドモデルです。クラウドモデルを選ぶと、未分類の内容も含め、L4 以外のすべての内容の処理を許可したことになります。L4 の内容がクラウドモデルに送信されることはありません。"
+ },
+ "Amai 自己的记忆生成（本机模型，或你选定的云端模型）会处理除 L4 以外的全部内容，包括未分类的内容。": {
+  "zh-Hans": "Amai 自己的记忆生成（本机模型，或你选定的云端模型）会处理除 L4 以外的全部内容，包括未分类的内容。",
+  "en": "Amai's own memory generation (a model on this PC, or the cloud model you chose) processes everything except L4, including unclassified content.",
+  "ja": "Amai 自身の記憶生成（この PC 上のモデル、または選んだクラウドモデル）は、未分類の内容も含め、L4 以外のすべての内容を処理します。"
+ },
+ "Amai 要重新启动一次。之后这台 Mac 的屏幕记录会存到那台 Mac，这台 Mac 上现有的记忆留在原处。": {
+  "zh-Hans": "Amai 要重新启动一次。之后这台电脑的屏幕记录会存到那台电脑，这台电脑上现有的记忆留在原处。",
+  "en": "Amai needs to restart once. After that, screen records from this PC are stored on that computer. The memory already on this PC stays where it is.",
+  "ja": "Amai を一度再起動します。その後、この PC の画面の記録はその PC に保存されます。この PC にある記憶はそのまま残ります。"
+ },
+ "Claude 订阅（本机 Claude Code）": {
+  "zh-Hans": "Claude 订阅（本机 Claude Code）",
+  "en": "Claude subscription (local Claude Code)",
+  "ja": "Claude サブスクリプション（この PC の Claude Code）"
+ },
+ "macOS 还没有允许：请在系统设置的「登录项」里打开 Amai。": {
+  "zh-Hans": "Windows 还没有允许：请在 Windows 设置的「应用 › 启动」里打开 Amai。",
+  "en": "Windows has not allowed it yet: turn on Amai under Apps > Startup in Windows Settings.",
+  "ja": "Windows でまだ許可されていません。Windows の設定の「アプリ › スタートアップ」で Amai をオンにしてください。"
+ },
+ "「{0}」上的 Amai Hub 不再接受这台 Mac，需要重新配对。": {
+  "zh-Hans": "「{0}」上的 Amai Hub 不再接受这台电脑，需要重新配对。",
+  "en": "Amai Hub on “{0}” no longer accepts this PC. You need to pair again.",
+  "ja": "「{0}」の Amai Hub はこの PC を受け付けなくなりました。もう一度ペアリングしてください。"
+ },
+ "「{0}」不在这台 Mac 上。启用后，助手与外部 Agent 检索时，可以读到的记忆、活动记录与你的问题会发给这个服务计算向量。密码、密钥与标为受保护（L4）的内容不会发送。": {
+  "zh-Hans": "「{0}」不在这台电脑上。启用后，助手与外部 Agent 检索时，可以读到的记忆、活动记录与你的问题会发给这个服务计算向量。密码、密钥与标为受保护（L4）的内容不会发送。",
+  "en": "“{0}” is not on this PC. Once enabled, when the assistant and external agents search, the memories and activity records they may read, and your questions, are sent to this service to compute embeddings. Passwords, keys and content marked Protected (L4) are never sent.",
+  "ja": "「{0}」はこの PC 上にありません。有効にすると、アシスタントと外部エージェントが検索するときに、読み取れる記憶と活動記録、そして質問が、ベクトルの計算のためにこのサービスに送信されます。パスワード、キー、保護（L4）とされた内容は送信されません。"
+ },
+ "之后的屏幕记录会上传到那台 Mac。这台 Mac 上现有的记忆留在原处，不会合并过去。": {
+  "zh-Hans": "之后的屏幕记录会上传到那台电脑。这台电脑上现有的记忆留在原处，不会合并过去。",
+  "en": "New screen records will be uploaded to that computer. The memory already on this PC stays where it is and is not merged.",
+  "ja": "これからの画面の記録はその PC にアップロードされます。この PC にある記憶はそのまま残り、統合されません。"
+ },
+ "之后的屏幕记录保存在这台 Mac 上，看到的也是这台 Mac 自己的记忆。那台 Mac 上的内容保持不变，以后可以再连接回去。": {
+  "zh-Hans": "之后的屏幕记录保存在这台电脑上，看到的也是这台电脑自己的记忆。那台电脑上的内容保持不变，以后可以再连接回去。",
+  "en": "New screen records will be kept on this PC, and you will see this PC's own memory. Nothing changes on the other computer, and you can reconnect later.",
+  "ja": "これからの画面の記録はこの PC に保存され、表示されるのもこの PC の記憶になります。もう一方の PC の内容は変わらず、あとで接続し直せます。"
+ },
+ "仅限个人使用：在本机调用你已登录的 Claude Code，只允许它使用 Amai 提供的记忆工具。": {
+  "zh-Hans": "仅限个人使用：在本机调用你已登录的 Claude Code，只允许它使用 Amai 提供的记忆工具。",
+  "en": "Personal use only: calls the Claude Code you're signed in to on this PC, and lets it use only the memory tools Amai provides.",
+  "ja": "個人利用のみ：この PC でログイン済みの Claude Code を呼び出し、Amai が提供する記憶ツールだけを使わせます。"
+ },
+ "今天还没有活动。在菜单栏的 Amai 菜单里继续记录后，新的活动会出现在这里。": {
+  "zh-Hans": "今天还没有活动。在系统托盘的 Amai 菜单里继续记录后，新的活动会出现在这里。",
+  "en": "No activities yet today. Resume recording from the Amai menu in the system tray and new activities will appear here.",
+  "ja": "今日のアクティビティはまだありません。システムトレイの Amai メニューから記録を再開すると、新しいアクティビティがここに表示されます。"
+ },
+ "使用助手时，以下内容会发送给 {0}：你的提问与对话、选中的文字、当前窗口的应用名与屏幕文字、你要求查看屏幕时的截图，以及助手从这些范围读到的内容（括号里是等级上限）：{1}。\n\n只在你使用助手时发送；后台的截图与屏幕理解仍然只在本机进行。之后每次使用不再询问，可以随时在这里换成本机的模型服务。": {
+  "zh-Hans": "使用助手时，以下内容会发送给 {0}：你的提问与对话、选中的文字、当前窗口的应用名与屏幕文字、你要求查看屏幕时的截图，以及助手从这些范围读到的内容（括号里是等级上限）：{1}。\n\n只在你使用助手时发送；后台的截图与屏幕理解仍然只在本机进行。之后每次使用不再询问，可以随时在这里换成本机的模型服务。",
+  "en": "When you use the assistant, the following is sent to {0}: your questions and the conversation, selected text, the current window's app name and on-screen text, screenshots when you ask it to look at the screen, and what the assistant reads from these areas (the level limit is in parentheses): {1}.\n\nThis is sent only while you use the assistant; background capture and screen understanding still stay on this PC. You will not be asked again each time, and you can switch to a model service running on this PC here at any time.",
+  "ja": "アシスタントを使うと、次の内容が {0} に送信されます：質問と会話、選択したテキスト、現在のウインドウのアプリ名と画面のテキスト、画面を見るよう頼んだときのスクリーンショット、そしてアシスタントがこれらの範囲から読み取った内容（かっこ内はレベルの上限）：{1}。\n\n送信されるのはアシスタントを使っているときだけです。バックグラウンドでの画面の記録と理解はこれまでどおりこの PC の中だけで行われます。以後は毎回確認しません。いつでもここでこの PC 上のモデルサービスに切り替えられます。"
+ },
+ "使用另一台 Mac 上的记忆": {
+  "zh-Hans": "使用另一台电脑上的记忆",
+  "en": "Use the memory on another computer",
+  "ja": "別の PC の記憶を使う"
+ },
+ "使用这台 Mac 自己的记忆": {
+  "zh-Hans": "使用这台电脑自己的记忆",
+  "en": "Use this PC's own memory",
+  "ja": "この PC の記憶を使う"
+ },
+ "保存在 Amai Hub 的凭据存储中，不留在这台 Mac 上。": {
+  "zh-Hans": "保存在 Amai Hub 的凭据存储中，不留在这台电脑上。",
+  "en": "Stored in Amai Hub's credential store, not on this PC.",
+  "ja": "Amai Hub の認証情報ストアに保存され、この PC には残りません。"
+ },
+ "允许之后，它可以查看、修改和删除你的全部记忆与屏幕记录，也可以修改设置、移除其他设备。名称是对方自己填的：只有你正在另一台 Mac 上操作时才允许。": {
+  "zh-Hans": "允许之后，它可以查看、修改和删除你的全部记忆与屏幕记录，也可以修改设置、移除其他设备。名称是对方自己填的：只有你正在另一台电脑上操作时才允许。",
+  "en": "It will be able to view, change and delete all of your memory and screen records, change settings, and remove other devices. The name is supplied by that device: allow it only if you are setting up another computer right now.",
+  "ja": "許可すると、すべての記憶と画面の記録の表示・変更・削除、設定の変更、ほかのデバイスの削除ができるようになります。名前は相手が名乗っているものです。いま別の PC を設定している場合だけ許可してください。"
+ },
+ "原始缓冲、还没上传的记录，以及这台 Mac 以前自己的数据都在这里。": {
+  "zh-Hans": "原始缓冲、还没上传的记录，以及这台电脑以前自己的数据都在这里。",
+  "en": "The raw buffer, records not uploaded yet, and the data this PC kept on its own before are all here.",
+  "ja": "元の画面のバッファ、まだアップロードされていない記録、この PC が以前に保存していたデータがここにあります。"
+ },
+ "原来要存到另一台 Mac": {
+  "zh-Hans": "原来要存到另一台电脑",
+  "en": "Was going to a different computer",
+  "ja": "別の PC に保存する予定だったもの"
+ },
+ "发送 (⌘↩)": {
+  "zh-Hans": "发送 (Ctrl+Enter)",
+  "en": "Send (Ctrl+Enter)",
+  "ja": "送信 (Ctrl+Enter)"
+ },
+ "可选。助手与外部 Agent 检索你的记忆时，有了向量服务，问法与记录的措辞不同、或语言不同时也能找到；没有它或服务暂时不可用时只按关键词检索。支持 OpenAI 兼容的 /embeddings 接口，例如本机的 Ollama、llama.cpp、LM Studio，或 OpenAI。换了模型会自动重建索引。": {
+  "zh-Hans": "可选。助手与外部 Agent 检索你的记忆时，有了向量服务，问法与记录的措辞不同、或语言不同时也能找到；没有它或服务暂时不可用时只按关键词检索。支持 OpenAI 兼容的 /embeddings 接口，例如本机的 Ollama、llama.cpp、LM Studio，或 OpenAI。换了模型会自动重建索引。",
+  "en": "Optional. When the assistant and external agents search your memory, an embedding service also finds entries worded differently from the question or written in another language; without it, or while the service is unavailable, search uses keywords only. Any OpenAI-compatible /embeddings API works, such as Ollama, llama.cpp or LM Studio on this PC, or OpenAI. Changing the model rebuilds the index automatically.",
+  "ja": "任意。アシスタントと外部エージェントが記憶を検索するとき、ベクトルサービスがあれば、質問と記録の言い回しや言語が違っていても見つけられます。ない場合やサービスが一時的に使えない場合は、キーワードのみで検索します。この PC 上の Ollama、llama.cpp、LM Studio や OpenAI など、OpenAI 互換の /embeddings API に対応しています。モデルを変更するとインデックスは自動的に再構築されます。"
+ },
+ "图像默认不发给云端引擎，开启后生成记忆时可以附上脱敏后的屏幕画面。引擎使用本机模型时，内容不会离开这台 Mac。": {
+  "zh-Hans": "图像默认不发给云端引擎，开启后生成记忆时可以附上脱敏后的屏幕画面。引擎使用本机模型时，内容不会离开这台电脑。",
+  "en": "Images aren't sent to the cloud engine by default. When on, redacted screen images can be attached when generating memories. When the engine uses a model on this PC, content doesn't leave this PC.",
+  "ja": "既定では、画像はクラウドのエンジンに送信されません。オンにすると、記憶の生成時にマスク処理した画面の画像を添付できます。エンジンがこの PC 上のモデルを使う場合、内容はこの PC の外に出ません。"
+ },
+ "在访达中显示": {
+  "zh-Hans": "在文件资源管理器中显示",
+  "en": "Show in File Explorer",
+  "ja": "エクスプローラーで表示"
+ },
+ "在那台 Mac 上打开 Amai 的设置，在「设备」里打开「允许其他设备连接」，然后在这里输入它显示的地址。": {
+  "zh-Hans": "在那台电脑上打开 Amai 的设置，在「设备」里打开「允许其他设备连接」，然后在这里输入它显示的地址。",
+  "en": "On that computer, open Amai Settings > Devices, turn on “Allow other devices to connect”, then enter the address it shows here.",
+  "ja": "その PC で Amai の設定の「デバイス」を開き、「ほかのデバイスの接続を許可」をオンにして、表示されたアドレスをここに入力してください。"
+ },
+ "对方没有允许这台 Mac 连接。": {
+  "zh-Hans": "对方没有允许这台电脑连接。",
+  "en": "The other computer did not allow this PC to connect.",
+  "ja": "相手の PC で接続が許可されませんでした。"
+ },
+ "对话、记忆问答和对选中文字的翻译润色都用这个模型。接口地址在本机（localhost）的模型服务不联网；其他服务会收到对话内容。": {
+  "zh-Hans": "对话、记忆问答和对选中文字的翻译润色都用这个模型。接口地址在本机（localhost）的模型服务不联网；其他服务会收到对话内容。",
+  "en": "Chat, memory questions and translating or polishing selected text all use this model. A model service at a local address (localhost) stays offline; other services receive the conversation content.",
+  "ja": "会話、記憶への質問、選択テキストの翻訳・推敲はすべてこのモデルを使います。この PC のアドレス（localhost）のモデルサービスはネットワークを使いません。ほかのサービスには会話の内容が送信されます。"
+ },
+ "屏幕记录与记忆都保存在本机。只有当你选择云端模型时，生成记忆所需的屏幕文字才会发送给你选的服务；密码、密钥和密码管理器里的内容不会发送。选择在这台 Mac 上运行的模型服务时，没有内容离开这台 Mac。": {
+  "zh-Hans": "屏幕记录与记忆都保存在本机。只有当你选择云端模型时，生成记忆所需的屏幕文字才会发送给你选的服务；密码、密钥和密码管理器里的内容不会发送。选择在这台电脑上运行的模型服务时，没有内容离开这台电脑。",
+  "en": "Screen records and memories are both stored on this PC. Only if you choose a cloud model is the screen text needed to generate memories sent to the service you chose; passwords, keys and password manager content are not sent. With a model service running on this PC, nothing leaves this PC.",
+  "ja": "画面の記録と記憶は、どちらもこの PC に保存されます。クラウドモデルを選んだ場合にのみ、記憶の生成に必要な画面の文字が、選んだサービスに送信されます。パスワード、キー、パスワードマネージャーの内容は送信されません。この PC 上で動くモデルサービスを選んだ場合、この PC の外に出る内容はありません。"
+ },
+ "屏幕记录涂掉敏感内容之后，经加密的连接直接存到「{0}」，不经过其他服务器；连不上的时候先存在这台 Mac 上。生成记忆用的模型由那台 Mac 上的设置决定。": {
+  "zh-Hans": "屏幕记录涂掉敏感内容之后，经加密的连接直接存到「{0}」，不经过其他服务器；连不上的时候先存在这台电脑上。生成记忆用的模型由那台电脑上的设置决定。",
+  "en": "After sensitive content is redacted, screen records go straight to “{0}” over an encrypted connection, without passing through any other server. When it cannot be reached, they are kept on this PC first. The model used to generate memory is set on that computer.",
+  "ja": "画面の記録は、機密情報を塗りつぶしたあと、暗号化された接続で「{0}」に直接保存され、ほかのサーバーは経由しません。接続できないときは、まずこの PC に保存されます。記憶の生成に使うモデルは、その PC の設定で決まります。"
+ },
+ "已启用 · 本机 · {0}": {
+  "zh-Hans": "已启用 · 本机 · {0}",
+  "en": "On · this PC · {0}",
+  "ja": "有効 · この PC · {0}"
+ },
+ "已经在另一台 Mac 上使用 Amai？": {
+  "zh-Hans": "已经在另一台电脑上使用 Amai？",
+  "en": "Already using Amai on another computer?",
+  "ja": "別の PC ですでに Amai を使っていますか？"
+ },
+ "开启时，你输入给助手的内容也会先在本机检查：密钥、令牌一类会被替换，含有密码、验证码等字样的行不会发给模型。屏幕上的文字和检索到的记忆无论这里怎么设置都会检查。": {
+  "zh-Hans": "开启时，你输入给助手的内容也会先在本机检查：密钥、令牌一类会被替换，含有密码、验证码等字样的行不会发给模型。屏幕上的文字和检索到的记忆无论这里怎么设置都会检查。",
+  "en": "When on, what you type to the assistant is checked on this PC first: keys and tokens are replaced, and lines that mention passwords, verification codes and the like are not sent to the model. Screen text and retrieved memories are always checked, whatever this is set to.",
+  "ja": "オンにすると、アシスタントに入力した内容もまずこの PC でチェックされます。キーやトークンは置き換えられ、パスワードや認証コードなどの語を含む行はモデルに送られません。画面上の文字と検索された記憶は、この設定にかかわらず常にチェックされます。"
+ },
+ "打开后，你的其他 Mac 可以把屏幕记录存到这台 Mac，并查看这里的记忆。每台新设备都要在这里确认一次；连接经过加密。Amai 退出或这台 Mac 睡眠时，其他设备先把记录存在自己那里，之后自动补传。": {
+  "zh-Hans": "打开后，你的其他电脑可以把屏幕记录存到这台电脑，并查看这里的记忆。每台新设备都要在这里确认一次；连接经过加密。Amai 退出或这台电脑睡眠时，其他设备先把记录存在自己那里，之后自动补传。",
+  "en": "When on, your other computers can store their screen records on this PC and view the memory here. Each new device has to be confirmed here once, and connections are encrypted. While Amai is not running or this PC is asleep, other devices keep their records and upload them later.",
+  "ja": "オンにすると、ほかの PC が画面の記録をこの PC に保存し、ここの記憶を表示できます。新しいデバイスは、ここで一度確認する必要があります。接続は暗号化されます。Amai が終了しているときやこの PC がスリープしているとき、ほかのデバイスは記録を手元に保存し、あとで自動的にアップロードします。"
+ },
+ "打开系统设置": {
+  "zh-Hans": "打开 Windows 设置",
+  "en": "Open Windows Settings",
+  "ja": "Windows の設定を開く"
+ },
+ "授权已保存。「{0}」是另一台设备上的 Agent，这项授权对它生效；要在这台 Mac 上使用，请换一个名称另外授权。": {
+  "zh-Hans": "授权已保存。「{0}」是另一台设备上的 Agent，这项授权对它生效；要在这台电脑上使用，请换一个名称另外授权。",
+  "en": "Access saved. “{0}” is an agent on another device, and this access applies to it. To use an agent on this PC, grant access under a different name.",
+  "ja": "アクセス権を保存しました。「{0}」は別のデバイスにあるエージェントで、このアクセス権はそちらに適用されます。この PC で使うには、別の名前でアクセス権を追加してください。"
+ },
+ "接口地址在这台 Mac 上：所有内容都在本机处理，不会发送到其他服务。": {
+  "zh-Hans": "接口地址在这台电脑上：所有内容都在本机处理，不会发送到其他服务。",
+  "en": "The API address is on this PC: everything is processed here and nothing is sent to other services.",
+  "ja": "API のアドレスはこの PC 上にあります。すべての内容はこの PC の中で処理され、ほかのサービスには送信されません。"
+ },
+ "改用这台 Mac 上的 Amai？": {
+  "zh-Hans": "改用这台电脑上的 Amai？",
+  "en": "Switch to Amai on this PC?",
+  "ja": "この PC の Amai に切り替えますか？"
+ },
+ "新建对话 (⌘N)": {
+  "zh-Hans": "新建对话 (Ctrl+N)",
+  "en": "New conversation (Ctrl+N)",
+  "ja": "新しい会話 (Ctrl+N)"
+ },
+ "无法确认对方就是你要连接的 Mac，没有完成配对。请检查地址后重新开始。": {
+  "zh-Hans": "无法确认对方就是你要连接的电脑，没有完成配对。请检查地址后重新开始。",
+  "en": "Could not confirm that this is the computer you want to connect to, so pairing was not completed. Check the address and start again.",
+  "ja": "接続したい PC であることを確認できなかったため、ペアリングは完了していません。アドレスを確認して、もう一度やり直してください。"
+ },
+ "更换连接或重新配对之前留下的屏幕记录。选择恢复，会把它们上传到现在使用的 Amai；不处理就一直留在这台 Mac 上。": {
+  "zh-Hans": "更换连接或重新配对之前留下的屏幕记录。选择恢复，会把它们上传到现在使用的 Amai；不处理就一直留在这台电脑上。",
+  "en": "Screen records left from before you changed the connection or paired again. Restore uploads them to the Amai you use now. If you do nothing, they stay on this PC.",
+  "ja": "接続先の変更や再ペアリングの前に残った画面の記録です。復元すると、現在使っている Amai にアップロードされます。何もしなければ、この PC に残ります。"
+ },
+ "有 {0} 项没能删除，可以在访达中手动处理。": {
+  "zh-Hans": "有 {0} 项没能删除，可以在文件资源管理器中手动处理。",
+  "en": "{0} items couldn't be deleted; you can deal with them manually in File Explorer.",
+  "ja": "{0} 項目を削除できませんでした。エクスプローラーで手動で対応できます。"
+ },
+ "本机": {
+  "zh-Hans": "本机",
+  "en": "This PC",
+  "ja": "この PC"
+ },
+ "本机 Claude Code": {
+  "zh-Hans": "本机 Claude Code",
+  "en": "Claude Code on this PC",
+  "ja": "この PC の Claude Code"
+ },
+ "本机服务通常不需要": {
+  "zh-Hans": "本机服务通常不需要",
+  "en": "Usually not needed for a service on this PC",
+  "ja": "この PC 上のサービスでは通常不要です"
+ },
+ "本机模型": {
+  "zh-Hans": "本机模型",
+  "en": "Model on this PC",
+  "ja": "この PC 上のモデル"
+ },
+ "本机的模型服务：内容不会离开这台 Mac，可以不填 API Key。": {
+  "zh-Hans": "本机的模型服务：内容不会离开这台电脑，可以不填 API Key。",
+  "en": "Model service on this PC: content doesn't leave this PC, and the API key can be left empty.",
+  "ja": "この PC 上のモデルサービス：内容はこの PC の外に出ません。API キーは空欄でもかまいません。"
+ },
+ "本机的模型服务：内容不离开这台 Mac。": {
+  "zh-Hans": "本机的模型服务：内容不离开这台电脑。",
+  "en": "Model service on this PC: nothing leaves this PC.",
+  "ja": "この PC 上のモデルサービス：内容はこの PC の外に出ません。"
+ },
+ "每一项选一个等级上限：助手只读得到不超过上限的内容，选「禁止访问」就完全读不到。L3、L4 和还没有分类的内容助手读不到，这与外部 Agent 的规则相同，由 Amai 的数据库执行。活动记录和屏幕历史里，内容涉及的每个主题都开放了才读得到。还没有分类的内容会在助手用到时先由记忆模型分类（记忆模型是你确认过的云端模型时）。本机与云端模型使用同一份授权，助手只读，不会修改。": {
+  "zh-Hans": "每一项选一个等级上限：助手只读得到不超过上限的内容，选「禁止访问」就完全读不到。L3、L4 和还没有分类的内容助手读不到，这与外部 Agent 的规则相同，由 Amai 的数据库执行。活动记录和屏幕历史里，内容涉及的每个主题都开放了才读得到。还没有分类的内容会在助手用到时先由记忆模型分类（记忆模型是你确认过的云端模型时）。本机与云端模型使用同一份授权，助手只读，不会修改。",
+  "en": "Choose a level limit for each item: the assistant can read only content at or below the limit, and nothing at all with “No access”. The assistant never reads L3, L4 or not-yet-classified content; these are the same rules as for external agents, enforced by Amai's database. In activities and screen history, content can be read only if every category it touches is open. Content that has not been classified yet is first classified by the memory model when the assistant needs it (when the memory model is a cloud model you have confirmed). Models on this PC and cloud models share the same access, and the assistant only reads; it never changes anything.",
+  "ja": "項目ごとにレベルの上限を選んでください。アシスタントは上限以下の内容だけを読み取れ、「アクセスしない」を選ぶとまったく読み取れません。L3、L4、まだ分類されていない内容はアシスタントには読み取れません。これは外部エージェントと同じルールで、Amai のデータベースが適用します。活動と画面の記録では、内容が関わるカテゴリがすべて許可されている場合にだけ読み取れます。まだ分類されていない内容は、アシスタントが必要としたときに記憶モデルが先に分類します（記憶モデルがあなたの確認済みのクラウドモデルの場合）。この PC 上のモデルとクラウドモデルは同じ許可を使い、アシスタントは読み取るだけで変更はしません。"
+ },
+ "没能把这台 Mac 的密钥保存到钥匙串，没有完成配对。": {
+  "zh-Hans": "没能把这台电脑的密钥保存到凭据管理器，没有完成配对。",
+  "en": "This PC's key could not be saved to Credential Manager, so pairing was not completed.",
+  "ja": "この PC の鍵を資格情報マネージャーに保存できなかったため、ペアリングは完了していません。"
+ },
+ "生成记忆时，Amai 会让 {0} 的模型检索并读取这台 Mac 上保存的屏幕记录：屏幕上的文字、窗口标题与应用名，以及已有的活动记录与记忆，都可能发送给它。\n不会发送：密码、密钥、令牌等凭据，以及密码管理器里的内容。截图只有在「隐私」里允许把图像发给云端模型时才会发送。\n数据按该服务的数据政策处理。云端调用失败时不会改用其他模型，稍后自动重试。随时可以在设置里换成本机的模型服务或关闭记忆生成。": {
+  "zh-Hans": "生成记忆时，Amai 会让 {0} 的模型检索并读取这台电脑上保存的屏幕记录：屏幕上的文字、窗口标题与应用名，以及已有的活动记录与记忆，都可能发送给它。\n不会发送：密码、密钥、令牌等凭据，以及密码管理器里的内容。截图只有在「隐私」里允许把图像发给云端模型时才会发送。\n数据按该服务的数据政策处理。云端调用失败时不会改用其他模型，稍后自动重试。随时可以在设置里换成本机的模型服务或关闭记忆生成。",
+  "en": "When generating memories, Amai has {0}'s model search and read the screen records stored on this PC: on-screen text, window titles and app names, as well as existing activity records and memories, may all be sent to it.\nNot sent: credentials such as passwords, keys and tokens, and password manager content. Screenshots are sent only if you allow sending images to the cloud model in Privacy.\nData is handled under that service's data policy. If a cloud call fails, Amai doesn't switch to another model; it retries automatically later. You can switch to a model service running on this PC or turn off memory generation in Settings at any time.",
+  "ja": "記憶を生成するとき、Amai は {0} のモデルに、この PC に保存されている画面の記録を検索して読み取らせます。画面上の文字、ウィンドウタイトル、アプリ名、および既存の活動記録と記憶が、いずれもそのモデルに送信される可能性があります。\n送信されないもの：パスワード、キー、トークンなどの認証情報と、パスワードマネージャーの内容。スクリーンショットは、「プライバシー」でクラウドモデルへの画像の送信を許可した場合にのみ送信されます。\nデータは、そのサービスのデータポリシーに従って扱われます。クラウドの呼び出しに失敗しても、ほかのモデルに切り替えることはなく、あとで自動的に再試行します。設定で、いつでもこの PC 上のモデルサービスに切り替えたり、記憶生成をオフにしたりできます。"
+ },
+ "由「{0}」上的 Amai 整理，在两台 Mac 上都可以查看。": {
+  "zh-Hans": "由「{0}」上的 Amai 整理，在两台电脑上都可以查看。",
+  "en": "Organized by Amai on “{0}”. You can view them on both computers.",
+  "ja": "「{0}」の Amai が整理し、どちらの PC でも表示できます。"
+ },
+ "登录这台 Mac 之后在菜单栏里打开，并恢复上次的记录状态：之前在记录就继续记录，之前暂停着就保持暂停。": {
+  "zh-Hans": "登录 Windows 之后在系统托盘里打开，并恢复上次的记录状态：之前在记录就继续记录，之前暂停着就保持暂停。",
+  "en": "Opens in the system tray after you sign in to Windows and picks up where you left off: it keeps recording if it was recording, and stays paused if it was paused.",
+  "ja": "Windows にサインインするとシステムトレイで開き、前回の記録状態に戻ります。記録中だった場合は記録を続け、一時停止中だった場合は停止したままです。"
+ },
+ "系统设置…": {
+  "zh-Hans": "Windows 设置…",
+  "en": "Windows Settings…",
+  "ja": "Windows の設定…"
+ },
+ "绝不发送给云端模型，也不会开放给助手或任何外部 Agent，只在这台 Mac 上处理。": {
+  "zh-Hans": "绝不发送给云端模型，也不会开放给助手或任何外部 Agent，只在这台电脑上处理。",
+  "en": "Never sent to a cloud model and never available to the assistant or any external agent; processed only on this PC.",
+  "ja": "クラウドモデルには決して送信されず、アシスタントや外部エージェントにも公開されません。この PC の中だけで処理されます。"
+ },
+ "菜单栏": {
+  "zh-Hans": "系统托盘",
+  "en": "System tray",
+  "ja": "システムトレイ"
+ },
+ "记录的内容保存在你连接的那台 Mac 上。你可以随时暂停记录，也可以查看和删除已经记录的内容。": {
+  "zh-Hans": "记录的内容保存在你连接的那台电脑上。你可以随时暂停记录，也可以查看和删除已经记录的内容。",
+  "en": "What is recorded is stored on the computer you connected to. You can pause recording at any time, and view or delete what has been recorded.",
+  "ja": "記録した内容は、接続先の PC に保存されます。記録はいつでも一時停止でき、記録済みの内容の確認や削除もできます。"
+ },
+ "记录的内容保存在这台 Mac 上。你可以随时暂停记录，也可以查看和删除已经记录的内容。": {
+  "zh-Hans": "记录的内容保存在这台电脑上。你可以随时暂停记录，也可以查看和删除已经记录的内容。",
+  "en": "What's recorded is stored on this PC. You can pause recording at any time, and view and delete what has already been recorded.",
+  "ja": "記録した内容はこの PC に保存されます。いつでも記録を一時停止でき、記録済みの内容を表示・削除することもできます。"
+ },
+ "记忆保存在「{0}」的数据库里，在主窗口查看、修改与删除。定时的 Markdown 导出也在那台 Mac 上。": {
+  "zh-Hans": "记忆保存在「{0}」的数据库里，在主窗口查看、修改与删除。定时的 Markdown 导出也在那台电脑上。",
+  "en": "Memory is stored in the database on “{0}”. View, edit and delete it in the main window. The scheduled Markdown export is on that computer too.",
+  "ja": "記憶は「{0}」のデータベースに保存されています。表示・編集・削除はメインウィンドウで行います。定期的な Markdown の書き出しもその PC にあります。"
+ },
+ "记忆保存在这台 Mac 的数据库里，在主窗口查看、修改与删除。这个文件夹是它的 Markdown 导出，每 10 分钟更新一次；直接改这里的文件不会改变记忆。": {
+  "zh-Hans": "记忆保存在这台电脑的数据库里，在主窗口查看、修改与删除。这个文件夹是它的 Markdown 导出，每 10 分钟更新一次；直接改这里的文件不会改变记忆。",
+  "en": "Memories are stored in a database on this PC; view, edit and delete them in the main window. This folder is their Markdown export, updated every 10 minutes; editing the files here directly doesn't change your memories.",
+  "ja": "記憶はこの PC のデータベースに保存され、メインウィンドウで表示・編集・削除します。このフォルダはその Markdown の書き出しで、10 分ごとに更新されます。ここのファイルを直接編集しても、記憶は変わりません。"
+ },
+ "请在「{0}」上允许这台 Mac 连接。允许之后，那边会显示一个验证码。": {
+  "zh-Hans": "请在「{0}」上允许这台电脑连接。允许之后，那边会显示一个验证码。",
+  "en": "Allow this PC to connect on “{0}”. A verification code will then appear there.",
+  "ja": "「{0}」で、この PC の接続を許可してください。許可すると、そちらに確認コードが表示されます。"
+ },
+ "这个地址上的不是配对时的 Amai Hub。如果那台 Mac 重装过 Amai，请重新配对。": {
+  "zh-Hans": "这个地址上的不是配对时的 Amai Hub。如果那台电脑重装过 Amai，请重新配对。",
+  "en": "The Amai Hub at this address is not the one you paired with. If Amai was reinstalled on that computer, pair again.",
+  "ja": "このアドレスにあるのは、ペアリングしたときの Amai Hub ではありません。その PC で Amai を再インストールした場合は、もう一度ペアリングしてください。"
+ },
+ "这个接口地址可以不填 API Key（本机的 Ollama、llama.cpp 等通常不需要）；服务要求时再填。保存在 Amai Hub 的凭据存储中，不留在这台 Mac 上。": {
+  "zh-Hans": "这个接口地址可以不填 API Key（本机的 Ollama、llama.cpp 等通常不需要）；服务要求时再填。保存在 Amai Hub 的凭据存储中，不留在这台电脑上。",
+  "en": "This API address works without an API key (Ollama, llama.cpp and similar services on this PC usually don't need one); enter one if the service asks for it. Stored in Amai Hub's credential store, not on this PC.",
+  "ja": "この API アドレスは API キーなしでも使えます（この PC 上の Ollama、llama.cpp などは通常不要です）。サービスが求める場合に入力してください。Amai Hub の認証情報ストアに保存され、この PC には残りません。"
+ },
+ "这些屏幕记录只在这台 Mac 上，删除后无法恢复。": {
+  "zh-Hans": "这些屏幕记录只在这台电脑上，删除后无法恢复。",
+  "en": "These screen records exist only on this PC. They cannot be recovered after deletion.",
+  "ja": "これらの画面の記録はこの PC にしかありません。削除すると元に戻せません。"
+ },
+ "这些设置保存在「{0}」上，对连接它的所有设备生效。这一页里的「本机」「这台 Mac」指的是「{1}」。": {
+  "zh-Hans": "这些设置保存在「{0}」上，对连接它的所有设备生效。这一页里的「本机」「这台电脑」指的是「{1}」。",
+  "en": "These settings are stored on “{0}” and apply to every device connected to it. On this page, “this PC” means “{1}”.",
+  "ja": "これらの設定は「{0}」に保存され、接続しているすべてのデバイスに適用されます。このページの「この PC」は「{1}」を指します。"
+ },
+ "这台 Mac": {
+  "zh-Hans": "这台电脑",
+  "en": "This PC",
+  "ja": "この PC"
+ },
+ "这台 Mac 的屏幕记录会存到那台 Mac，记忆也在那里。": {
+  "zh-Hans": "这台电脑的屏幕记录会存到那台电脑，记忆也在那里。",
+  "en": "Screen records from this PC will be stored on that computer, and so is the memory.",
+  "ja": "この PC の画面の記録はその PC に保存され、記憶もそこにあります。"
+ },
+ "这台 Mac 的屏幕记录存到那台 Mac，记忆也在那里。连不上的时候照常记录，之后自动补传。": {
+  "zh-Hans": "这台电脑的屏幕记录存到那台电脑，记忆也在那里。连不上的时候照常记录，之后自动补传。",
+  "en": "Screen records from this PC are stored on that computer, and so is the memory. When it cannot be reached, recording continues and records are uploaded later.",
+  "ja": "この PC の画面の記録はその PC に保存され、記憶もそこにあります。接続できないときも記録は続き、あとで自動的にアップロードされます。"
+ },
+ "连不上「{0}」上的 Amai Hub。屏幕记录先保存在这台 Mac 上，连上之后自动补传。": {
+  "zh-Hans": "连不上「{0}」上的 Amai Hub。屏幕记录先保存在这台电脑上，连上之后自动补传。",
+  "en": "Cannot reach Amai Hub on “{0}”. Screen records are kept on this PC and uploaded once it is reachable.",
+  "ja": "「{0}」の Amai Hub に接続できません。画面の記録はこの PC に保存し、接続できたら自動的にアップロードします。"
+ },
+ "连不上这个地址。请确认两台 Mac 在同一个网络、那台 Mac 上的 Amai 正在运行，并且在设置的「设备」里打开了「允许其他设备连接」。如果系统问过是否允许 Amai 查找本地网络上的设备，需要选择允许。": {
+  "zh-Hans": "连不上这个地址。请确认两台电脑在同一个网络、那台电脑上的 Amai 正在运行，并且在设置的「设备」里打开了「允许其他设备连接」。如果那台电脑的系统或防火墙询问过是否允许 Amai 使用网络，需要选择允许。",
+  "en": "Cannot reach this address. Make sure both computers are on the same network, Amai is running on that computer, and “Allow other devices to connect” is on in its Settings > Devices. If its system or firewall asked whether Amai may use the network, you need to allow it.",
+  "ja": "このアドレスに接続できません。2 台の PC が同じネットワークにあり、その PC で Amai が動作していて、設定の「デバイス」で「ほかのデバイスの接続を許可」がオンになっていることを確認してください。その PC のシステムやファイアウォールに Amai のネットワーク使用について尋ねられた場合は、許可する必要があります。"
+ },
+ "连接之后，两台 Mac 共用同一份记忆。也可以之后在设置的「设备」里连接。": {
+  "zh-Hans": "连接之后，两台电脑共用同一份记忆。也可以之后在设置的「设备」里连接。",
+  "en": "Once connected, both computers share the same memory. You can also connect later in Settings > Devices.",
+  "ja": "接続すると、2 台の PC で同じ記憶を共有します。あとで設定の「デバイス」から接続することもできます。"
+ },
+ "连接之后，这台 Mac 的屏幕记录存到那台 Mac，看到的也是那台 Mac 上的记忆。这台 Mac 上现有的记忆留在原处，不会合并过去。": {
+  "zh-Hans": "连接之后，这台电脑的屏幕记录存到那台电脑，看到的也是那台电脑上的记忆。这台电脑上现有的记忆留在原处，不会合并过去。",
+  "en": "Once connected, screen records from this PC are stored on that computer, and you see that computer's memory. The memory already on this PC stays where it is and is not merged.",
+  "ja": "接続すると、この PC の画面の記録はその PC に保存され、表示されるのもその PC の記憶になります。この PC にある記憶はそのまま残り、統合されません。"
+ },
+ "连接到另一台 Mac 上的 Amai": {
+  "zh-Hans": "连接到另一台电脑上的 Amai",
+  "en": "Connect to Amai on Another Computer",
+  "ja": "別の PC の Amai に接続"
+ },
+ "通过本机已登录的 Claude Code 调用，使用订阅额度。": {
+  "zh-Hans": "通过本机已登录的 Claude Code 调用，使用订阅额度。",
+  "en": "Runs through the Claude Code signed in on this PC and uses your subscription.",
+  "ja": "この PC でログイン済みの Claude Code を通じて呼び出し、サブスクリプションの利用枠を使います。"
+ },
+ "那台 Mac 上的 Amai 版本太旧，请先更新。": {
+  "zh-Hans": "那台电脑上的 Amai 版本太旧，请先更新。",
+  "en": "Amai on that computer is too old. Update it first.",
+  "ja": "その PC の Amai のバージョンが古すぎます。先にアップデートしてください。"
+ },
+ "那台 Mac 暂时不接受新的请求（刚拒绝过，或请求太多）。几分钟后再试。": {
+  "zh-Hans": "那台电脑暂时不接受新的请求（刚拒绝过，或请求太多）。几分钟后再试。",
+  "en": "That computer is not accepting new requests for now (it just declined one, or there were too many). Try again in a few minutes.",
+  "ja": "その PC は現在、新しいリクエストを受け付けていません（直前に拒否したか、リクエストが多すぎます）。数分後にもう一度お試しください。"
+ }
+}

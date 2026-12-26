@@ -16,12 +16,13 @@ use amai_node_core::hub::auth::{DeviceDescription, PairingCode};
 use amai_node_core::hub::endpoint::{Fingerprint, RemoteHubAddress};
 use amai_node_core::hub::pairing::{HubJoin, JoinContext};
 use amai_node_core::hub::remote::{RemoteHub, RemoteHubSettings};
+use amai_node_core::hub::testing::MemorySecrets;
 use amai_node_core::platform::{SecretStore, SecretStoreError};
+use amai_node_core::preferences::MemoryPreferences;
 use connectrpc::{ConnectError, ConnectRpcService, ErrorCode, RequestContext, Response, Router, handler_fn};
 use futures::future::BoxFuture;
 use hmac::{Hmac, Mac};
 use hub_support::tls::{Identity, TlsListener};
-use hub_support::{MemoryPreferences, MemorySecrets};
 use hyper_util::rt::TokioIo;
 use sha2::{Digest, Sha256};
 use tokio::sync::watch;
@@ -357,12 +358,12 @@ async fn a_key_that_cannot_be_saved_is_reported() {
 async fn a_hub_joined_before_is_offered_again() {
     let settings = RemoteHubSettings::new(Arc::new(MemoryPreferences::default()));
     let address = RemoteHubAddress::parse("mac.local:47800", &"0a".repeat(32)).unwrap();
-    settings.save(&RemoteHub { address, device_id: "dev-1".into(), name: "Studio".into() });
+    settings.save(&RemoteHub { address, device_id: "dev-1".into(), name: "Studio".into() }).unwrap();
     let joining = Joining::with_settings(MemorySecrets::default(), settings.clone());
     let offered = joining.state.borrow().clone();
     assert_eq!((offered.address.as_str(), offered.known_hub_name.as_str()), ("mac.local", "Studio"));
     // 正在用它时不用再提。
-    settings.set_in_use(true);
+    settings.set_in_use(true).unwrap();
     joining.join.cancel();
     let in_use = joining.state.borrow().clone();
     assert_eq!((in_use.address.as_str(), in_use.known_hub_name.as_str()), ("mac.local", ""));

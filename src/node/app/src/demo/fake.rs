@@ -8,7 +8,7 @@ use std::time::Duration;
 use amai_contract::{hub, node as pb};
 use amai_node_core::config::{HotKey, Language};
 use amai_node_core::instance::Os;
-use amai_node_core::service::routes::Priority;
+use amai_node_core::hub::Priority;
 use amai_node_core::service::{Api, Body, HubForward, full_body};
 use buffa::Message;
 use bytes::Bytes;
