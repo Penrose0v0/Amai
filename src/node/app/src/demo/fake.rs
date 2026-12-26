@@ -203,6 +203,10 @@ impl Node for FakeNode {
         })
     }
 
+    fn terminate_now(&self) {
+        self.0.note("the hub was asked to quit");
+    }
+
     fn api(&self) -> Api {
         Api::new(router(&self.0), Arc::new(FakeHub(self.0.clone())))
     }

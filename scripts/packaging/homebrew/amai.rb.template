@@ -34,7 +34,9 @@ cask "amai" do
     "~/Library/Application Support/Amai",
     "~/Library/Caches/com.amai.app",
     "~/Library/HTTPStorages/com.amai.app",
+    "~/Library/HTTPStorages/com.amai.app.binarycookies",
     "~/Library/Preferences/com.amai.app.plist",
+    "~/Library/WebKit/com.amai.app",
   ]
 
   caveats <<~EOS

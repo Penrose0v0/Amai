@@ -190,12 +190,25 @@ describe('the connection to the hub on another device', () => {
     expect(await screen.findByRole('textbox', { name: '地址' })).toHaveValue('192.0.2.10:7419')
   })
 
+  it('says when the hub is too old to take the records of this device', async () => {
+    const { world } = await renderWithMock(<DevicesPage />, { remote: '1' })
+    expect(await status()).toHaveTextContent('已连接')
+    world.report({ hub: { phase: HubPhase.CONNECTED, remote: true, name: 'Demo Hub', address: '192.0.2.10:7419', needsUpdate: true } })
+    expect(await screen.findByText(/^「Demo Hub」上的 Amai 版本太旧，还收不下这台 Mac 的记录。/)).toBeVisible()
+    expect(await status()).toHaveTextContent('已连接（需要更新）')
+    expect(screen.queryByRole('button', { name: '重试' })).not.toBeInTheDocument()
+  })
+
   it('says when the versions do not fit, which pairing again would not solve', async () => {
     const { world } = await renderWithMock(<DevicesPage />, { remote: '1' })
     world.node.set({ ...world.node.value, hub: HubPhase.INCOMPATIBLE })
     expect(await screen.findByText('Hub 的版本（0.5.0）与这个 App 不兼容。')).toBeVisible()
     expect(await status()).toHaveTextContent('版本不兼容')
     expect(screen.queryByText('重新配对')).not.toBeInTheDocument()
+
+    expect(screen.getByText('那台 Mac 上的 Amai 版本太旧，请先更新。')).toBeVisible()
+    world.report({ appVersion: '0.4.11' })
+    expect(await screen.findByText('这台 Mac 上的 Amai 版本太旧，请先更新。')).toBeVisible()
   })
 })
 

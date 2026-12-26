@@ -9,7 +9,9 @@ import { matchLocale, setLocale } from './i18n'
 import { call, rpcMutation, rpcQuery } from './rpc'
 
 const query = () => rpcQuery(NodeService.method.getPreferences, {})
-const channel = 'amai-preferences'
+
+/** 这个窗口用来通知其他窗口的那一个。一个对象收不到自己发出的消息：刚改了偏好的窗口不会再去读一遍。 */
+let peers: BroadcastChannel | undefined
 
 /** 启动时用：读出语言并换上。读不到时按系统的语言，不挡住窗口。 */
 export async function applyPreferredLocale(): Promise<void> {
@@ -35,18 +37,19 @@ export function useUpdatePreferences() {
       if (!preferences) return
       client.setQueryData(query().queryKey, (current) => current && { ...current, preferences })
       await setLocale(matchLocale(preferences.locale))
-      const peers = new BroadcastChannel(channel)
-      peers.postMessage('changed')
-      peers.close()
+      peers?.postMessage('changed')
     },
   })
 }
 
-/** 别的窗口改了偏好时跟着换。每个窗口启动时调用一次。 */
+/** 别的窗口改了偏好时跟着换；读不到新的就保持现在的样子。每个窗口启动时调用一次。 */
 export function followPreferences(client: QueryClient): void {
-  const reload = async () => {
-    await client.invalidateQueries({ queryKey: query().queryKey })
-    await applyPreferredLocale()
+  const reread = async () => {
+    const { preferences } = await client.fetchQuery({ ...query(), staleTime: 0 })
+    if (preferences) await setLocale(matchLocale(preferences.locale))
   }
-  new BroadcastChannel(channel).addEventListener('message', () => void reload())
+  peers = new BroadcastChannel('amai-preferences')
+  peers.addEventListener('message', () => {
+    reread().catch((error: unknown) => console.warn('could not follow the preferences changed in another window', error))
+  })
 }

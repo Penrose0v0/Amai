@@ -241,6 +241,15 @@ pub(super) async fn windows(check: &mut Check) {
         check.expect("a fixed window has its size and title", has_title && actual == Ok(size), (page, shown, actual));
     }
 
+    // 界面在一个窗口里改了偏好，这样告诉别的窗口。
+    let listen = "new BroadcastChannel('check').onmessage = ({ data }) => { window.heard = data }";
+    let _ = check.script(Page::Onboarding, listen).await;
+    let _ = check.script(Page::Settings, "new BroadcastChannel('check').postMessage('changed')").await;
+    let heard = check.within(Duration::from_secs(2), async || {
+        (check.script(Page::Onboarding, "return window.heard ?? null").await == Ok("changed".into())).then_some(())
+    });
+    check.expect("a page can tell the pages in other windows", heard.await.is_some(), "");
+
     check.node.set_language(Language::Ja);
     let japanese = &Strings::of(Language::Ja).window_settings;
     let renamed = check.within(Duration::from_secs(2), async || {
@@ -282,4 +291,11 @@ pub(super) async fn crash(check: &mut Check) {
     check.node.show_main();
     let again = check.shown(Page::Main).await.is_some();
     check.expect("the window can be opened again after that", again, "");
+    #[cfg(windows)]
+    {
+        let dumps = crate::webview2::crash_dumps(&crate::webview2::directory(&check.state_directory));
+        let written = std::fs::read_dir(&dumps).map_or(0, Iterator::count);
+        let gone = check.within(Duration::from_secs(20), async || (!dumps.exists()).then_some(())).await;
+        check.expect("their memory dumps do not stay on the disk", gone.is_some(), written);
+    }
 }

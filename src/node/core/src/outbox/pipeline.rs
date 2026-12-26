@@ -124,17 +124,22 @@ impl IngestPipeline {
 
     /// 开始上传，直到 [`stop`](Self::stop)。只有第一次调用起作用。
     pub fn start(&self) {
+        self.start_after(std::future::ready(()));
+    }
+
+    /// 与 [`start`](Self::start) 相同，但等到 `hub_ready` 才开始第一轮：在那之前 Hub 还没有启动好，试了也是失败。
+    pub fn start_after(&self, hub_ready: impl Future<Output = ()> + Send + 'static) {
         if self.is_started.swap(true, Ordering::Relaxed) {
             return;
         }
-        let (set_aside, uploader) = (self.set_aside.clone(), self.uploader.clone());
+        let (set_aside, uploader, stop) = (self.set_aside.clone(), self.uploader.clone(), self.stop.clone());
         self.tasks.spawn(async move {
-            // 先整理：以前的身份留下的删除，要在上传任何记录之前交给现在的发件箱。
+            // 先整理：以前的身份留下的删除，要在上传任何记录之前交给现在的发件箱。去掉过期的内容不必等 Hub。
             let tidied = run_blocking(move || {
                 set_aside.tidy();
                 Ok(())
             });
-            if tidied.await.is_ok() {
+            if tidied.await.is_ok() && stop.run_until_cancelled(hub_ready).await.is_some() {
                 uploader.run().await;
             }
         });

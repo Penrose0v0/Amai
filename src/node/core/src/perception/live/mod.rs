@@ -81,6 +81,8 @@ pub enum ScreenScope {
 #[derive(Clone, PartialEq)]
 pub struct ScreenImage {
     pub jpeg: Bytes,
+    /// 截图时在前台的应用。
+    pub app_id: Option<String>,
     /// 画面的版式，用来判断屏幕变没变。
     pub fingerprint: u64,
     /// 实际截到的范围：要的是窗口、前台应用却没有可以单独截的窗口时，给的是整屏。
@@ -390,7 +392,8 @@ impl LiveContext {
         .await?
         .map_err(|_| LiveContextError::unavailable("encode failed"))?;
         self.ensure_current(&read)?;
-        Ok(ScreenImage { jpeg, fingerprint, scope, captured_at, reused_background_frame: reused })
+        let app_id = read.app.and_then(|app| app.app_id);
+        Ok(ScreenImage { jpeg, app_id, fingerprint, scope, captured_at, reused_background_frame: reused })
     }
 
     /// 屏幕上的文字，凭据已经脱敏。

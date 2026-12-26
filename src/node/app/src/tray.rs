@@ -23,6 +23,8 @@ const ID: &str = "amai";
 
 pub(crate) struct Tray {
     icon: TrayIcon,
+    /// 应用的名字：悬停的提示与读屏软件用它，和正式安装同时运行时分得出是哪一个。
+    name: String,
     /// 正显示着的。没有变化时不碰系统的菜单与图标。
     shown: Mutex<Option<Content>>,
 }
@@ -67,9 +69,10 @@ pub(crate) enum Shown {
 }
 
 impl Tray {
-    /// `badge` 是图标旁边的字，用来认出开发构建。
+    /// `badge` 是图标旁边的字，用来认出开发构建。Windows 的图标旁边不能有字。
     pub fn new(
         app: &AppHandle,
+        name: String,
         badge: Option<&str>,
         perform: impl Fn(&AppHandle, Command) + Send + Sync + 'static,
     ) -> tauri::Result<Self> {
@@ -90,7 +93,7 @@ impl Tray {
                 }
             });
         }
-        Ok(Self { icon: builder.build(app)?, shown: Mutex::new(None) })
+        Ok(Self { icon: builder.build(app)?, name, shown: Mutex::new(None) })
     }
 
     /// 按现在的状态应该显示什么；与正显示着的相同时为 `None`。
@@ -111,7 +114,7 @@ impl Tray {
             self.icon.set_menu(Some(menu(app, commands, &next.rows)?))?;
         }
         if shown_differs(|shown, next| shown.look != next.look || shown.status != next.status) {
-            system::set_icon(&self.icon, next.look, &next.status)?;
+            system::set_icon(&self.icon, next.look, format!("{} — {}", self.name, next.status))?;
         }
         *shown = Some(next);
         Ok(Shown::Done)

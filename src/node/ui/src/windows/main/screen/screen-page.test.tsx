@@ -3,6 +3,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { PrivacyLevel } from '@/gen/amai/v1/common_pb'
 import { ObservationService } from '@/gen/amai/v1/observation_pb'
+import { ChangeKind } from '@/gen/amai/v1/status_pb'
 import { writeObservation } from '@/mock/domain/observations'
 import { SEED_APPS } from '@/mock/seed/apps'
 import type { MockWorld } from '@/mock/world'
@@ -105,6 +106,15 @@ describe('what is shown', () => {
     await findRecord('preview-exporter')
   })
 
+  test('pressing return again looks again', async () => {
+    const { page, world, search, user } = await openScreen()
+    await search('刚写下的一句')
+    await page.findByText('没有找到符合条件的屏幕记录')
+    observe(world, 'later', new Date(NOW.getTime() - 1000), '刚写下的一句')
+    await user.keyboard('{Enter}')
+    await findRecord('later')
+  })
+
   test('the app filter offers the apps that were seen, and stays when the range changes', async () => {
     const { page, world, user } = await openScreen()
     await findRecord('preview-exporter')
@@ -139,6 +149,21 @@ describe('nothing to show', () => {
     await user.click(page.getByRole('button', { name: '在最近 7 天里查找' }))
     expect(page.getByRole('radio', { name: '最近 7 天' })).toBeChecked()
     expect(page.queryByRole('button', { name: '在最近 7 天里查找' })).toBeNull()
+  })
+
+  test('the first record shows up by itself; later ones do not move the list', async () => {
+    const { page, world } = await openScreen({ scale: 'empty' })
+    await page.findByText('这段时间没有屏幕记录')
+    const capture = (id: string, secondsAgo: number) => {
+      observe(world, id, new Date(NOW.getTime() - secondsAgo * 1000), id)
+      world.store.changed([ChangeKind.OBSERVATION, id])
+    }
+    capture('first', 5)
+    await findRecord('first')
+    capture('second', 1)
+    // 变更攒 250 ms 才一起处理。
+    await new Promise((resolve) => setTimeout(resolve, 400))
+    expect(recordIds()).toEqual(['first'])
   })
 
   test('a failure is not an empty result: it replaces the old records, closes the record and can be retried', async () => {

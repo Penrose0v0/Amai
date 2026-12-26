@@ -153,31 +153,38 @@ impl Drop for Turn {
 pub fn bring_to_front(window: HWND) -> bool {
     /// 没有它，静态控件会把点击让给下面的窗口。
     const SS_NOTIFY: u32 = 0x100;
+    const WIDTH: i32 = 160;
+    const HEIGHT: i32 = 60;
     // SAFETY: 窗口在这条线程上创建、收发消息、销毁。点击之前确认那一点上是自己的窗口。
     unsafe {
         if GetForegroundWindow() == window {
             return true;
         }
-        let (width, height) = (160, 60);
-        let (x, y) = (GetSystemMetrics(SM_CXSCREEN) - width - 20, GetSystemMetrics(SM_CYSCREEN) - height - 80);
         let handle = CreateWindowExW(
             WS_EX_TOPMOST | WS_EX_TOOLWINDOW,
             w!("STATIC"),
             w!("Amai Test Handle"),
-            WS_POPUP | WS_VISIBLE | WINDOW_STYLE(SS_NOTIFY),
-            x,
-            y,
-            width,
-            height,
+            WS_POPUP | WINDOW_STYLE(SS_NOTIFY),
+            0,
+            0,
+            WIDTH,
+            HEIGHT,
             None,
             None,
             None,
             None,
         )
         .unwrap();
-        pump(Duration::from_millis(100));
-        let center = POINT { x: x + width / 2, y: y + height / 2 };
-        if WindowFromPoint(center) == handle {
+        let right = GetSystemMetrics(SM_CXSCREEN) - WIDTH - 20;
+        let bottom = GetSystemMetrics(SM_CYSCREEN) - HEIGHT - 80;
+        // 角落可能正被通知占着，挨个试。
+        for (x, y) in [(right, bottom), (20, bottom), (right, 60), (20, 60)] {
+            let _ = SetWindowPos(handle, Some(HWND_TOPMOST), x, y, WIDTH, HEIGHT, SWP_SHOWWINDOW | SWP_NOACTIVATE);
+            pump(Duration::from_millis(100));
+            let center = POINT { x: x + WIDTH / 2, y: y + HEIGHT / 2 };
+            if WindowFromPoint(center) != handle {
+                continue;
+            }
             let mut cursor = POINT::default();
             let has_cursor = GetCursorPos(&mut cursor).is_ok();
             let _ = SetCursorPos(center.x, center.y);
@@ -187,6 +194,7 @@ pub fn bring_to_front(window: HWND) -> bool {
             if has_cursor {
                 let _ = SetCursorPos(cursor.x, cursor.y);
             }
+            break;
         }
         let _ = SetForegroundWindow(handle);
         let _ = SetForegroundWindow(window);
@@ -257,6 +265,11 @@ pub fn point_in(frame: Rect, x: f64, y: f64) -> POINT {
 
 thread_local! {
     static CONTROLS: RefCell<HashMap<&'static str, HWND>> = RefCell::new(HashMap::new());
+}
+
+/// 这个进程是作为合成应用启动的。
+pub fn is_requested() -> bool {
+    std::env::var_os(VARIABLE).is_some()
 }
 
 /// 测试程序里名为 [`PROCESS`] 的那个测试调用它。不是作为合成应用启动的，什么都不做。

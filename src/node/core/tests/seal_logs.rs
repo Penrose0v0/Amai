@@ -16,7 +16,7 @@ use amai_node_core::perception::spool::{FrameAvailability, FrameRef};
 use amai_node_core::platform::{EncodeError, ImageEncoder, RecognizeError, TextRecognizer};
 use amai_node_core::rules::PrivacyRules;
 use amai_node_core::seal::deferred::{DeferredDependencies, DeferredRecognizer, RawFrames, RecognitionQueue};
-use amai_node_core::seal::egress::{EgressContext, EgressGate, screen_image};
+use amai_node_core::seal::egress::{EgressGate, screen_image};
 use amai_node_core::seal::{ImageSource, Sealer};
 use amai_node_core::sealed::{ImageFormat, RecognitionCompletion};
 use bytes::Bytes;
@@ -145,9 +145,8 @@ async fn nothing_from_the_screen_reaches_the_log() {
     tracing::info!(sealed = ?sealer.seal(&batch(vec![surface.clone()])).report, captured = ?surface, "sealed");
 
     let recognizer = Arc::new(Recognizer::default());
-    let context = EgressContext { window_title: Some("机密计划"), ..EgressContext::default() };
     let (gate, screenshot) = (EgressGate::default(), jpeg(&picture));
-    assert_eq!(screen_image(&gate, screenshot.clone(), recognizer.as_ref(), &context).await, None);
+    assert_eq!(screen_image(&gate, screenshot.clone(), recognizer.as_ref(), &[]).await, None);
     let crashing = Arc::new(Recognizer::default());
     let deferred = DeferredRecognizer::new(DeferredDependencies {
         queue: Arc::new(Queue),

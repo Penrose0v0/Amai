@@ -27,6 +27,7 @@ use crate::startup::explain;
 use crate::strings::Strings;
 use crate::tray::Tray;
 use crate::update::{SystemInstaller, Updates};
+use crate::verify::Verification;
 use crate::{context, follow};
 
 /// 由系统在登录时启动，或者自己重新打开：不打开窗口。
@@ -196,6 +197,7 @@ fn set_up(
     create: impl FnOnce(Handles) -> Arc<dyn Node>,
 ) -> Result<(), RunError> {
     let Options { instance, state_directory, version, .. } = options;
+    let verification = Verification::requested(&instance, &state_directory);
     let actions = Arc::new(Actions::new(app.clone(), &instance));
     let node = create(Handles { shell: actions.clone(), updater: actions });
 
@@ -209,7 +211,7 @@ fn set_up(
     #[cfg(windows)]
     let installer = SystemInstaller::new(app.clone(), &state_directory, &version);
     app.manage(Parts {
-        tray: Tray::new(app, badge, perform)?,
+        tray: Tray::new(app, name.clone(), badge, perform)?,
         pages: Pages::new(calls, name.clone(), state_directory.clone(), !instance.is_official()),
         panel: Panel::default(),
         commands: Commands::default(),
@@ -222,10 +224,18 @@ fn set_up(
     });
 
     lifecycle::install(app);
+    #[cfg(target_os = "macos")]
+    single_instance::listen(app, &state_directory);
     #[cfg(windows)]
-    crate::system_window::install(app, &state_directory).map_err(io::Error::from)?;
+    {
+        crate::system_window::install(app, &state_directory).map_err(io::Error::from)?;
+        crate::webview2::discard_crash_dumps(&crate::webview2::directory(&state_directory));
+    }
     listen_for_hot_key(app);
     follow::start(app);
+    if let Some(verification) = verification {
+        tauri::async_runtime::spawn(verification.serve(app.clone(), node.clone()));
+    }
     tauri::async_runtime::spawn(node.start());
     // Windows 上用户自己打开应用时要看到窗口：任务栏的角落里多一个图标不算有反应。
     if cfg!(windows) && !arguments.in_background && !node.status().borrow().node.onboarding_required {

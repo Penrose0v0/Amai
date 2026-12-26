@@ -18,6 +18,12 @@ use super::redact::is_alnum_fold;
 /// L4 规则集的版本，随每个批次交给 Hub。比 Hub 认识的新时 Hub 会让设备稍后重试，所以要与 Hub 一起升级。
 pub const L4_RULES_VERSION: &str = "rules-3";
 
+/// 用着规则 `version` 的 Hub 收不收按这里的规则封装的内容。看不出是哪一版时照常交给它，由它逐条回答。
+pub fn is_accepted_with(version: &str) -> bool {
+    let number = |version: &str| version.strip_prefix("rules-")?.parse::<u32>().ok();
+    number(version).is_none_or(|hub| Some(hub) >= number(L4_RULES_VERSION))
+}
+
 /// 内容一律按 L4 处理的应用：密码与密钥管理。以 `.` 结尾的是前缀；其余的匹配应用本身与它名下的组件
 /// （`<条目>.…`）。比较时不分大小写。
 ///
@@ -128,6 +134,16 @@ mod tests {
         }
         // 第一次出现在更长的词里，第二次独立出现。
         assert!(is_credential_text("mypasswords and password"));
+    }
+
+    #[test]
+    fn only_a_hub_with_older_rules_does_not_take_what_is_sealed_here() {
+        assert!(is_accepted_with(L4_RULES_VERSION));
+        assert!(is_accepted_with("rules-10"));
+        assert!(!is_accepted_with("rules-2"));
+        for unknown in ["", "rules-", "3", "rules-x"] {
+            assert!(is_accepted_with(unknown), "{unknown}");
+        }
     }
 
     /// 应用名单与每个用例的结论都与 Hub、Swift 版相同。

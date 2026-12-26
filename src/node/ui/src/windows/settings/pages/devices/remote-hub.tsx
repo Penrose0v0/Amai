@@ -16,12 +16,18 @@ import { hubPhaseName } from '../../shared/hub-connection'
 import { remoteHubText } from '../../shared/issue-text'
 import { SwitchHubDialog } from './switch-hub-dialog'
 
+interface RemoteHubSectionProps {
+  hub: HubConnection
+  /** 版本不兼容时，该更新的是哪一边。 */
+  outdated: string | undefined
+}
+
 /** 用着另一台设备上的 Hub 时：连接怎么样、换地址、重新配对、改回自己的。 */
-export function RemoteHubSection({ hub }: { hub: HubConnection }) {
+export function RemoteHubSection({ hub, outdated }: RemoteHubSectionProps) {
   const retry = useMutation(rpcMutation(NodeService.method.retryHubConnection))
   const [dialog, setDialog] = useState<'pair' | 'disconnect'>()
   const close = () => setDialog(undefined)
-  const isFine = hub.phase === HubPhase.CONNECTED || hub.phase === HubPhase.CONNECTING
+  const isFine = hub.phase === HubPhase.CONNECTING || (hub.phase === HubPhase.CONNECTED && !hub.needsUpdate)
   return (
     <>
       <FormSection title={t('「{0}」上的 Amai', hub.name)} footer={t('这台 Mac 的屏幕记录存到那台 Mac，记忆也在那里。连不上的时候照常记录，之后自动补传。')}>
@@ -36,8 +42,9 @@ export function RemoteHubSection({ hub }: { hub: HubConnection }) {
           ) : null}
         </FormRow>
         {isFine ? null : (
-          <FormContent>
-            <p className="text-callout text-muted-foreground select-text">{remoteHubText(hub)}</p>
+          <FormContent className="flex flex-col gap-1 text-callout text-muted-foreground select-text">
+            <p>{remoteHubText(hub)}</p>
+            {outdated ? <p>{outdated}</p> : null}
           </FormContent>
         )}
         {retry.isError ? (

@@ -125,6 +125,7 @@ impl Navigator {
         self.go(pb::Window::Main, destination.into());
     }
 
+    /// 没有指明哪一页（`Unspecified`）时，页面停在上次的那一页，由它自己记着。
     pub fn show_settings(&self, page: pb::SettingsPage) {
         self.go(pb::Window::Settings, Destination::SettingsPage(page.into()));
     }

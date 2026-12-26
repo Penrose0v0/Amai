@@ -13,7 +13,8 @@ export interface IssueText {
 
 export function issueText(issue: Issue, status: NodeStatus): IssueText {
   if (issue.kind === IssueKind.CONFIG) return configText(issue, status)
-  return { message: issueMessage(issue, status.hub), notes: [] }
+  const outdated = issue.kind === IssueKind.HUB_CONNECTION ? outdatedSideText(status) : undefined
+  return { message: issueMessage(issue, status.hub), notes: outdated ? [outdated] : [] }
 }
 
 function issueMessage({ kind, detail }: Issue, hub: HubConnection | undefined): string {
@@ -90,9 +91,23 @@ export function remoteHubText(hub: HubConnection): string {
       return t('这个地址上的不是配对时的 Amai Hub。如果那台 Mac 重装过 Amai，请重新配对。')
     case HubPhase.INCOMPATIBLE:
       return t('Hub 的版本（{0}）与这个 App 不兼容。', hub.hubVersion)
+    case HubPhase.CONNECTED:
+      // 连着还要说明的只有一种情况：那边太旧（needsUpdate）。
+      return t('「{0}」上的 Amai 版本太旧，还收不下这台 Mac 的记录。记录先保存在这台 Mac 上，那边更新之后自动补传。', hub.name)
     default:
       return t('连不上「{0}」上的 Amai Hub。屏幕记录先保存在这台 Mac 上，连上之后自动补传。', hub.name)
   }
+}
+
+/**
+ * 与另一台设备上的 Hub 版本不兼容时，要更新的是哪一边：两边的版本号一起递增，旧的那一边还不认识新的协议。从版本号看不出来时
+ * 不说，指错了会让人白忙。
+ */
+export function outdatedSideText({ hub, appVersion }: NodeStatus): string | undefined {
+  if (hub?.phase !== HubPhase.INCOMPATIBLE || !hub.hubVersion || !appVersion) return undefined
+  const order = new Intl.Collator('en', { numeric: true }).compare(hub.hubVersion, appVersion)
+  if (order === 0) return undefined
+  return order < 0 ? t('那台 Mac 上的 Amai 版本太旧，请先更新。') : t('这台 Mac 上的 Amai 版本太旧，请先更新。')
 }
 
 /** 整个文件都读不出来时，出问题的那一项写的是文件名。 */

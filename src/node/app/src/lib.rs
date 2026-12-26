@@ -34,6 +34,7 @@ pub mod strings;
 mod system_window;
 pub mod tray;
 pub mod update;
+mod verify;
 #[cfg(windows)]
 mod webview2;
 #[cfg(windows)]
@@ -44,7 +45,10 @@ mod window_requests;
 pub use app::{Options, RunError, run};
 pub use core_node::CoreNode;
 pub use panics::record_only_where;
+#[cfg(windows)]
+pub use single_instance::quit_running;
 pub use startup::explain;
+pub use verify::{Verification, without_screen};
 
 /// 配置、权限与随应用打包的页面。
 pub(crate) fn context<R: tauri::Runtime>() -> tauri::Context<R> {

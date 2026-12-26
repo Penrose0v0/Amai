@@ -1,9 +1,9 @@
 //! 对真实的 Hub 运行 `hub-check`。没有设置 `AMAI_HUB_BIN` 时跳过。
-#![cfg(unix)]
 
 use std::io::Write;
 use std::process::{Command, Output, Stdio};
 
+#[cfg(unix)]
 use amai_contract::hub::{Device, ListDevicesRequest, PairingServiceClient};
 use amai_node_core::hub::testing::{HUB_BINARY, IsolatedHub};
 
@@ -19,6 +19,7 @@ fn text(bytes: &[u8]) -> String {
     String::from_utf8_lossy(bytes).into_owned()
 }
 
+#[cfg(unix)]
 async fn devices(hub: &IsolatedHub) -> Vec<Device> {
     let service = hub.local().service(PairingServiceClient::new);
     let listed = service.list_devices(ListDevicesRequest::default()).await.unwrap().into_owned().devices;
@@ -58,6 +59,7 @@ async fn a_hub_elsewhere_is_checked_with_the_pairing_information_it_printed() {
 }
 
 /// 会登记、吊销设备并写入合成数据：别人在用的实例上不能运行，也不能留下能用的身份。
+#[cfg(unix)]
 #[tokio::test]
 async fn a_hub_in_use_is_left_alone() {
     let Some(binary) = IsolatedHub::binary() else {

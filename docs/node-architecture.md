@@ -13,14 +13,18 @@ src/node/
 ├── contract/   amai-contract        契约的 Rust 类型（由提交的描述符集生成）
 ├── core/       amai-node-core       共享核心：平台无关的全部逻辑，不调用系统 API
 ├── platform/   amai-node-platform   适配层：macos（objc2）、windows（windows crate）
-├── probe/      amai-node-probe      没有界面的 Node：端到端验证、真机检查、界面开发用的本机服务
 ├── app/        amai-node-app        外壳：Tauri v2，窗口、托盘、快捷键、助手面板、登录启动、升级
+├── mcp/        amai-mcp             外部 Agent 以 stdio 启动的只读入口：换成同一个目录里的 `amai-hub mcp`，自己不处理内容
+├── probe/      amai-node-probe      开发工具，不随应用分发：合成桌面上的完整 Node、端到端验证、评测的被测程序
 ├── ui/                              共享界面：React + TypeScript + Vite + Tailwind + shadcn/ui
 ├── macos/                           现有的 Swift Node（冻结在 main 的节奏上，不在这里改）
 └── ios-poc/                         iOS 验证，与这里无关
 ```
 
-依赖方向：`app`、`probe` → `platform` → `core` → `contract`。`core` 不认识具体平台，也不依赖 Tauri；`ui` 只经契约与 Node 说话。
+依赖方向：`app`、`mcp`、`probe` → `platform` → `core` → `contract`。`core` 不认识具体平台，也不依赖 Tauri；`ui` 只经契约与 Node 说话。
+
+`amai_node_platform::platform()` 给出这个平台的一组适配器，`core::node::Node` 是唯一的组合根。应用、`probe serve` 与核心的集成测试
+用的是同一份装配，差别只在交进去的适配器：真的系统、合成的桌面、假的系统。
 
 ## 2. 数据的三段
 
@@ -38,13 +42,14 @@ src/node/
 |---|---|---|
 | `capture` `sealed` `geometry` `image` | 数据类型 | AmaiCore |
 | `platform` | 适配接口（注入） | 散在 AmaiPerception |
-| `rules` | 凭据脱敏、L4 规则。规格是 `src/hub/internal/textrules/testdata` 与 `src/node/macos/Tests` 里的一致性向量 | AmaiCore 的规则、AmaiSealing |
+| `rules` | 凭据脱敏、L4 规则。规格是三种实现（Go、Swift、Rust）共用的一致性向量：`src/proto/conformance/textrules/`；配对的证明在 `src/proto/conformance/pairing/`，上传的线格式在 `src/hub/testdata/spec` | AmaiCore 的规则、AmaiSealing |
 | `seal` | 批次 → 已封装批次；图像遮挡、缩放、编码；助手取屏的出口检查；事后识别 | AmaiSealing、AmaiCore.EgressGate |
-| `perception` | 触发与调度、电源档位、窗口清单与排除、变化检测、裁剪、控件树预算、提取队列、原始缓冲、实时上下文 | AmaiPerception |
+| `perception` | 触发与调度、采集档位、窗口清单与排除、变化检测、裁剪、控件树预算、提取队列、原始缓冲、实时上下文；`coordinator` 管开始、暂停与停止 | AmaiPerception |
 | `outbox` | 发件箱（SQLite）、上传、缺口与墓碑、换下来的发件箱 | AmaiHubIngest |
-| `hub` | 端点与指纹固定、登录、配对、连接监视、本机 Hub 的监管、就绪之后的同步、令牌、导出 | AmaiHubClient、AmaiHubSupervisor、AmaiHubReadPath |
-| `config` `preferences` | 配置文件与设备偏好 | ConfigStore、UserDefaults |
-| `node` | 组合根：启停、暂停、删除的顺序，状态与问题列表 | AppModel |
+| `hub` | 端点与指纹固定、登录、配对、连接监视、本机 Hub 的监管、就绪之后的同步、MCP 令牌 | AmaiHubClient、AmaiHubSupervisor、AmaiHubReadPath |
+| `config` `preferences` `instance` | 配置文件、设备偏好；各个变体的目录与标识 | ConfigStore、UserDefaults、AmaiInstance |
+| `export` `update` | 导出成文件；查有没有新版本（安装由外壳做） | HubMarkdownExport、UpdateChecker |
+| `node` | 组合根：启停、暂停、删除的顺序，状态与问题列表，助手在这台设备上的一半 | AppModel |
 | `service` | `amai.node.v1` 的实现、到 Hub 的转发、图像；一个进程内的 `tower::Service` | AppModel、HubEnvironments |
 
 ### 3.1 约定
@@ -63,6 +68,16 @@ src/node/
 
 采集协调、提取、封装、上传各是一个 tokio 任务，之间用有界通道。识别文字、读控件树、编解码在 `spawn_blocking` 或专用线程上（Windows 的 UIA 与 COM 对象固定在自己的 MTA 线程）。界面线程只归外壳。
 
+macOS 的系统通知要由主线程的 run loop 送达：应用里就是 Tauri 的主循环，没有界面的程序要用 `macos::main_loop::block_on`。收不到这些通知时，锁屏、睡眠的判断是"不知道"，按不许采集处理。
+
+### 3.3 停止
+
+`Node::stop` 有固定的次序：先停采集（已经截到的在至多 2 秒内交给下游），再停上传，最后请自己监管的 Hub 退出；整个收尾由外壳限时。没有做完的由下次启动接着做：没有上传的在发件箱里，没有识别的在原始缓冲里，没有删完的时间段在发件箱的待办里。
+
+### 3.4 到 Hub 的连接
+
+本机的 Hub 由 `hub::supervisor` 看着进程，另一台设备上的由 `hub::monitor` 每 30 秒确认一次。连着的时候，任何一次调用没有得到结论、或 Hub 不再接受这台设备，监视者都马上重看：上传先发现断了，界面不必等到下一次确认。换了一次进程、重新连上一次，都要重新做一遍"就绪之后的同步"（`hub::ready_sync`）。
+
 ## 4. 界面与 Node
 
 ### 4.1 传输
@@ -71,7 +86,7 @@ src/node/
 
 | 环境 | 实现 |
 |---|---|
-| 应用内 | `invoke("node_call", 请求体)`，路径与请求头放在 invoke 的头里。单次调用返回一帧 `[u32 头长][JSON 头：状态、响应头][响应体]`；流式调用（`application/connect+proto`）经 `Channel` 逐块返回。取消用 `invoke("node_cancel", {id})` |
+| 应用内 | `invoke("node_call", 请求体)`，路径与请求头放在 invoke 的头里。单次调用返回一帧 `[u32 头长][JSON 头：状态、响应头][响应体]`；流式调用（`application/connect+proto`）经 `Channel` 逐块返回。取消用 `invoke("node_cancel", {id})`。窗口关闭、重新加载或页面进程崩溃时只取消流式调用：已经发出的写入照常做完 |
 | 开发与端到端测试 | `amai-node-probe serve` 在回环地址上的 HTTP 服务（要令牌、核对 Origin）。**不编译进应用** |
 | 只看界面 | 浏览器里的模拟数据（`createRouterTransport`），全部是合成的内容 |
 
@@ -82,7 +97,7 @@ src/node/
 `core::service` 是进程内的 `tower::Service`，按路径分三类：
 
 1. `/amai.node.v1.*`：本机实现。
-2. `/amai.v1.*` 白名单里的方法：加上令牌与协议版本后转发给 Hub。请求与响应不解码。
+2. `/amai.v1.*` 白名单里的方法：加上令牌与协议版本后转发给 Hub。请求与响应不解码。单次调用的时限由界面给出（`connect-timeout-ms`），没有给出时 30 秒。
 3. 白名单里要本机先做一部分的：`ObservationService/EraseRange`（先删原始缓冲与发件箱）、`PrivacyService/SetGrant` 与 `RemoveGrant`（MCP 令牌文件）、`StatusService/WatchChanges`（到 Hub 只保持一条流，分发给各个窗口与 Node 自己）。界面照常调用，绕不开本机的那部分。
 
 契约里的每个方法都在 `core::service::routes` 里归类，漏了的一律拒绝，测试也会失败。
@@ -110,9 +125,10 @@ Hub 对每台设备限制同时进行的请求数，转发在 Node 里排队：�
 | 常驻 | 菜单栏图标，无 Dock 图标 | 托盘图标 |
 | 助手面板 | 非激活的 `NSPanel`，不打断之前的应用 | 不抢前台的置顶窗口，收起时把焦点还回去 |
 | 权限 | 屏幕录制、辅助功能 | 不需要 |
-| 登录启动 | `SMAppService` | 启动任务或 `Run` 项 |
+| 登录启动 | `SMAppService` | 当前用户的 `Run` 项；用户在系统设置里关掉的，以系统的为准 |
 | 凭据 | 钥匙串 | Credential Manager |
-| 安装与升级 | Homebrew cask，沿用现有的升级流程 | 按用户安装的安装包，应用内升级 |
+| 到本机 Hub 的通道 | 数据目录里的 Unix socket | 命名管道，连接后核对对方属于同一个用户 |
+| 安装与升级 | Homebrew cask，沿用现有的升级流程 | 按用户安装的安装包；应用内下载，用编译进来的公钥核对后安装 |
 
 macOS 版沿用现有的包标识符、数据目录、钥匙串条目与偏好键（`AmaiInstance`），在原来的位置直接接管 Swift 版的数据；开发与测试用自己的标识与目录。
 
@@ -122,11 +138,17 @@ macOS 版沿用现有的包标识符、数据目录、钥匙串条目与偏好�
 |---|---|---|
 | 向量 | 脱敏、L4、配对证明、规范化：与 Swift、Go 读同一份文件 | `core/tests` |
 | 单元 | 假的平台与假的时钟；AmaiPerceptionTests 等逐条移植 | 各模块 |
-| 集成 | 真实的 `amai-hub`（隔离的数据目录）：上传、重放、重启、换 Hub、吊销、删除 | `core/tests`、`probe` |
-| 界面 | 组件测试（Vitest）；Playwright（Chromium 与 WebKit）对模拟数据与 `probe serve` | `ui` |
-| 真机 | 只截测试自己创建的合成窗口；Windows 在交互式桌面会话里运行 | `probe` |
+| 集成 | 真实的 `amai-hub`（隔离的数据目录）：上传、重放、重启、换 Hub、吊销、删除；整个 Node 在假的桌面上 | `core/tests`、`core/src/node/tests.rs`、`probe` |
+| 界面 | 组件测试（Vitest）；浏览器里的测试（Playwright，Chromium 与 WebKit）用模拟数据 | `ui/src`、`ui/e2e` |
+| 端到端 | 真的界面、真的 Node 与真的 Hub，屏幕是合成的 | `ui/e2e-node`，被测的是 `probe serve` |
+| 真机 | 只截测试自己创建的合成窗口；Windows 在交互式桌面会话里运行 | `platform/tests`、`platform/examples`、`app/src/demo` |
+| 与 Swift 版的对照 | 同一组场景逐步驱动两个版本，同一个 Hub、同一套评分 | `probe bench-node`、`amai-bench`（`docs/benchmark.md` §7.13） |
 
-命令：`scripts/test.sh rust [cargo test 的参数]`、`scripts/test.sh ui`。
+命令：`scripts/test.sh rust [cargo test 的参数]`、`scripts/test.sh ui`；浏览器里的与端到端的测试见 `src/node/ui/README.md`。
+
+`amai-node-probe serve` 用合成的桌面（四个应用轮流出现在前台，其中一行是假的凭据，被排除的密码管理器一直露着一角），其余都是正式代码：
+文字识别、脱敏、编码、发件箱、监管 Hub、到界面的服务。在没有解锁的桌面、没有授权的机器上也能走完整个流程，不会碰到用户屏幕上的内容。
+加上 `--real secure-input,system`，"密码框有没有焦点"与"锁没锁屏"改问真正的系统，画面仍是合成的：不看用户的屏幕，就能在真机上核对整个 Node 在这两种时候什么都不留下。
 
 ## 7. 构建
 

@@ -12,6 +12,7 @@
 //! - 取消：丢弃 future、流或响应体即断开连接，Hub 随之停止处理。
 
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use bytes::{Bytes, BytesMut};
@@ -23,6 +24,7 @@ use http::header::{
 use http::uri::PathAndQuery;
 use http::{Method, Request, Response, StatusCode, Uri};
 use http_body_util::{BodyExt, Full, Limited};
+use tokio::sync::Notify;
 use tokio::time::Instant;
 
 use amai_contract::hub::{HelloRequest, SessionServiceClient};
@@ -33,6 +35,7 @@ use super::endpoint::{Dialer, HubEndpoint};
 use super::errors::{HubError, HubTransportError};
 use super::permits::{Permits, Priority};
 use super::{MIN_HUB_PROTOCOL_VERSION, PROTOCOL_VERSION};
+use crate::rules;
 
 const DEFAULT_TIMEOUT: Duration = Duration::from_secs(30);
 
@@ -67,12 +70,10 @@ const ANONYMOUS: [&str; 7] = [
 ];
 
 /// 界面的请求转发给 Hub 时保留的头。其余的（来源、Cookie、浏览器自己加的）与 Hub 无关，不带过去。
-const FORWARDED: [HeaderName; 9] = [
+const FORWARDED: [HeaderName; 7] = [
     http::header::ACCEPT,
-    http::header::ACCEPT_ENCODING,
     http::header::CONTENT_ENCODING,
     http::header::CONTENT_TYPE,
-    http::header::IF_NONE_MATCH,
     TIMEOUT_HEADER,
     HeaderName::from_static("connect-protocol-version"),
     HeaderName::from_static("connect-accept-encoding"),
@@ -91,6 +92,9 @@ struct Shared {
     pool: Arc<Pool>,
     permits: Permits,
     authenticator: Arc<dyn HubAuthenticator>,
+    trouble: Arc<Notify>,
+    /// 最近一次握手时，Hub 的规则比这里的旧。
+    needs_update: AtomicBool,
 }
 
 /// 这个 Node 自己，握手时告诉 Hub。
@@ -107,6 +111,8 @@ pub struct HubHandshake {
     pub hub_version: String,
     pub protocol_version: i32,
     pub min_client_protocol_version: i32,
+    /// Hub 的 L4 规则比这里的旧：它收不下这台设备封装的记录，其余的照常。
+    pub needs_update: bool,
 }
 
 impl HubHandshake {
@@ -167,8 +173,13 @@ fn path(text: &str) -> Result<PathAndQuery, HubTransportError> {
 
 impl HubClient {
     pub fn new(endpoint: HubEndpoint, authenticator: Arc<dyn HubAuthenticator>) -> Self {
-        let shared =
-            Shared { pool: Arc::new(Pool::new(Dialer::new(endpoint))), permits: Permits::default(), authenticator };
+        let shared = Shared {
+            pool: Arc::new(Pool::new(Dialer::new(endpoint))),
+            permits: Permits::default(),
+            authenticator,
+            trouble: Arc::default(),
+            needs_update: AtomicBool::default(),
+        };
         Self { shared: Arc::new(shared), priority: Priority::Normal, timeout: DEFAULT_TIMEOUT }
     }
 
@@ -191,6 +202,12 @@ impl HubClient {
         self.shared.pool.close_idle();
     }
 
+    /// 有调用没有得到结论、或 Hub 不再接受这台设备时，叫醒正在等它的一方（`notify_waiters`）：
+    /// 连接多半已经变了，看着它的一方不必等到下一次确认。
+    pub(super) fn trouble(&self) -> Arc<Notify> {
+        self.shared.trouble.clone()
+    }
+
     /// 生成的客户端：`hub.service(StatusServiceClient::new)`。单次调用与流都可以用，时限见模块说明。
     pub fn service<C>(&self, client: impl FnOnce(Self, ClientConfig) -> C) -> C {
         // 不设缺省时限：connectrpc 的时限管整个调用，会把一直开着的流也断掉。缺省时限由 `send` 加。
@@ -211,11 +228,22 @@ impl HubClient {
             ..Default::default()
         };
         let reply = self.service(SessionServiceClient::new).hello(request).await?.into_owned();
+        let needs_update = !rules::is_accepted_with(&reply.l4_rules_version);
+        if needs_update && !self.shared.needs_update.load(Ordering::Relaxed) {
+            tracing::warn!(rules = reply.l4_rules_version, "the hub is too old for this device's records: they stay here");
+        }
+        self.shared.needs_update.store(needs_update, Ordering::Relaxed);
         Ok(HubHandshake {
             hub_version: reply.host_version,
             protocol_version: reply.protocol_version,
             min_client_protocol_version: reply.min_client_protocol_version,
+            needs_update,
         })
+    }
+
+    /// 最近一次握手时，Hub 收不收这台设备封装的记录（见 [`HubHandshake::needs_update`]）。
+    pub fn takes_records(&self) -> bool {
+        !self.shared.needs_update.load(Ordering::Relaxed)
     }
 
     /// 契约之外的 HTTP 请求（图像的读取与上传、管理端点）。
@@ -299,7 +327,13 @@ impl HubClient {
         deadline: Instant,
     ) -> Result<Response<HubBody>, HubError> {
         let answered = tokio::time::timeout_at(deadline, self.answer(&outgoing, credential)).await;
-        let mut response = answered.map_err(|_| HubTransportError::TimedOut)??;
+        let answered = answered.unwrap_or(Err(HubTransportError::TimedOut.into()));
+        if let Err(error) = &answered
+            && (matches!(error, HubError::Transport(_)) || error.needs_pairing())
+        {
+            self.shared.trouble.notify_waiters();
+        }
+        let mut response = answered?;
         if !outgoing.is_stream() {
             response.body_mut().set_deadline(deadline);
         }

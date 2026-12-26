@@ -61,6 +61,7 @@ rustix.workspace = true
 buffa-descriptor.workspace = true
 # 自己的集成测试也用 `testing` 里的部分。
 amai-node-core = { workspace = true, features = ["testing"] }
+flate2.workspace = true
 rcgen.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ["test-util"] }

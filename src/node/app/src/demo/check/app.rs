@@ -51,13 +51,7 @@ pub(super) async fn single_instance(check: &mut Check) {
 
     let left = start(&[]);
     let shown = check.shown(Page::Main).await.is_some();
-    // 直接运行的程序（不在应用包里）系统叫不醒。
-    let can_be_woken = check.on_main(|_| system::can_be_woken()).await;
-    check.expect(
-        "a second copy brings up the first one's window",
-        left.0 && shown == can_be_woken,
-        (left, can_be_woken),
-    );
+    check.expect("a second copy brings up the first one's window", left.0 && shown, left);
 }
 
 /// 终端或者系统的工具要求结束：先收尾；再催一次就立即结束。
@@ -104,8 +98,11 @@ pub(super) async fn signals(check: &mut Check) {
         }
         // 立即结束的没有正常的退出码。
         let is_right = ended.is_some_and(|status| status.success() != is_impatient);
-        let has_stopped = log.lock().unwrap().iter().any(|line| line == "node: stopped");
-        check.expect(what, started && stopping && is_right && has_stopped != is_impatient, (ended, took));
+        let has = |line: &str| log.lock().unwrap().iter().any(|logged| logged == line);
+        // 不等收尾的，至少要请 Hub 退出。
+        let is_wound_down =
+            has("node: stopped") != is_impatient && has("node: the hub was asked to quit") == is_impatient;
+        check.expect(what, started && stopping && is_right && is_wound_down, (ended, took));
     }
 }
 

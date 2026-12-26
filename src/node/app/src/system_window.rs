@@ -18,6 +18,8 @@ use crate::win32::{Kind, MessageWindow};
 pub(crate) const CLASS: &str = "AmaiNode";
 /// 后来的副本发来：打开主窗口。
 pub(crate) const OPEN_MAIN: u32 = WM_APP + 1;
+/// 安装程序经后来的副本发来：退出，要替换文件了。
+pub(crate) const QUIT: u32 = WM_APP + 2;
 
 /// 窗口的标题是数据目录：后来的副本靠它找到同一个数据目录的那一个。
 pub(crate) fn title(state_directory: &Path) -> HSTRING {
@@ -39,6 +41,7 @@ pub(crate) fn install(app: &AppHandle, state_directory: &Path) -> windows::core:
                 WM_QUERYENDSESSION => return Some(LRESULT(1)),
                 WM_ENDSESSION => end_session(&app, window, wparam, lparam),
                 OPEN_MAIN => crate::app::open_main(&app),
+                QUIT => lifecycle::quit(&app),
                 WM_SETTINGCHANGE | WM_DISPLAYCHANGE => redraw_tray(&app),
                 _ if message == taskbar_created && message != 0 => redraw_tray(&app),
                 _ => return None,

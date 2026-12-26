@@ -1,6 +1,7 @@
 //! 监管真实的 Hub。隔离启动 `AMAI_HUB_BIN` 指向的程序，没有设置时跳过。
 
 use std::fs::{self, File};
+use std::io;
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
 use std::sync::Arc;
@@ -14,6 +15,7 @@ use amai_node_core::hub::supervisor::{
 };
 use amai_node_core::hub::testing::{HUB_BINARY, IsolatedHub, local_endpoint};
 use amai_node_core::instance::{HubLayout, Instance, NodePaths, Os};
+use flate2::read::GzDecoder;
 use tokio::time::{sleep, timeout};
 
 const SOON: Duration = Duration::from_secs(60);
@@ -149,23 +151,24 @@ async fn failure(supervisor: &HubSupervisor) -> HubProcessFailure {
 }
 
 /// 从早先的 Swift 应用（v0.3，数据库里只有合成的内容）升级上来：在原处接管它的数据库；崩溃之后还是同一份数据。
-#[cfg(unix)]
 #[tokio::test(flavor = "multi_thread")]
 async fn a_swift_installation_is_adopted_and_survives_a_crash() {
     use amai_contract::hub;
 
     let Some(installation) = Installation::new() else { return };
     fs::create_dir_all(installation.data("")).unwrap();
-    let archive = "../macos/Tests/AmaiBenchmarkTests/Fixtures/frozen-v0.3-store/amai.sqlite.gz";
-    let database = File::create(installation.data("amai.sqlite")).unwrap();
-    assert!(Command::new("gunzip").arg("-c").arg(archive).stdout(database).status().unwrap().success());
+    let archive = File::open("../macos/Tests/AmaiBenchmarkTests/Fixtures/frozen-v0.3-store/amai.sqlite.gz").unwrap();
+    let mut database = File::create(installation.data("amai.sqlite")).unwrap();
+    io::copy(&mut GzDecoder::new(archive), &mut database).unwrap();
+    drop(database);
 
     let supervisor = installation.start();
     let first = running(&supervisor, None).await;
     let journal: serde_json::Value =
         serde_json::from_slice(&fs::read(installation.data("host-adoption.json")).unwrap()).unwrap();
     assert_eq!(journal["state"], "committed");
-    let backups = installation.config.node_directory.join("store-adoption-backups");
+    let mut backups = installation.config.layout.data_directory.clone().into_os_string();
+    backups.push("-adoption-backups");
     assert_eq!(fs::read_dir(backups).unwrap().count(), 1);
 
     let client = installation.client();

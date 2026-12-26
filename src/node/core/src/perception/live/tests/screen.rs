@@ -87,7 +87,7 @@ async fn the_latest_frame_is_released_soon_after_it_was_captured() {
 async fn the_front_window_is_captured_on_its_own_when_there_is_one() {
     let h = Harness::new(&[front("Report.md"), other("Notes")], rules(vec![]));
     let window = h.live.screen(FocusedWindow, MAX_AGE, 400).await.unwrap();
-    assert_eq!(window.scope, FocusedWindow);
+    assert_eq!((window.scope, window.app_id.as_deref()), (FocusedWindow, Some("com.example.editor")));
     assert_eq!(*h.screen.window_requests.lock().unwrap(), [(FRONT_ID, 400)]);
     let image = decode(&window.jpeg);
     assert_eq!((image.width(), image.height()), (300, 400));
@@ -117,7 +117,7 @@ async fn the_front_window_is_captured_on_its_own_when_there_is_one() {
 async fn the_whole_screen_can_be_read_before_any_app_is_known() {
     let h = Harness::with_app(app("Amai", OWN_PID), &[front("Draft.md")], rules(vec![]));
     let shot = h.read_screen(FocusedWindow).await.unwrap();
-    assert_eq!((shot.scope, shot.reused_background_frame), (Desktop, false));
+    assert_eq!((shot.scope, shot.reused_background_frame, shot.app_id), (Desktop, false, None));
     assert!(h.read_screen(Desktop).await.unwrap().reused_background_frame);
     let focus = h.live.focus_for_opening().await;
     assert_eq!((focus.pid, focus.window_title, focus.selected_text), (None, None, None));

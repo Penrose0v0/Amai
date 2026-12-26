@@ -97,10 +97,6 @@ pub(super) fn minimum_size(app: &AppHandle, page: Page) -> Option<(i32, i32)> {
     ))
 }
 
-pub(super) fn can_be_woken() -> bool {
-    true
-}
-
 // MARK: 面板
 
 /// 面板的样子里不对的地方。

@@ -222,9 +222,11 @@ async fn the_monitor_tells_revoked_unreachable_and_replaced_hubs_apart() {
     events.send(SystemEvent::NetworkChanged);
     wait_for(&mut phase, connected).await;
 
+    // 别的调用（上传）先发现不再被接受：监视者马上重看，不等下一次确认。
     revoke(&owner, &identity.device_id).await;
-    monitor.check_now();
-    wait_for(&mut phase, |phase| *phase == HubConnectionPhase::NeedsPairing).await;
+    assert!(submit(&node, 1..=1).await.unwrap_err().needs_pairing());
+    let noticed = phase.wait_for(|phase| *phase == HubConnectionPhase::NeedsPairing);
+    tokio::time::timeout(Duration::from_secs(5), noticed).await.expect("noticed at once").unwrap();
 
     let elsewhere = RemoteHubAddress { fingerprint: Fingerprint::of(b"another certificate"), ..address.clone() };
     let node = Node::paired(&elsewhere, &identity).await;

@@ -400,10 +400,14 @@ fn a_crash_in_the_middle_of_a_write_keeps_what_was_committed() {
     assert_eq!(seqs(&restarted), [1, 2, 3, 4, 5, 6]);
 }
 
+/// 数据库的共享内存文件不带上：下一个打开它的进程会按预写日志重建，Windows 上用着时也读不了。
 fn copy_directory(from: &Path, to: &Path) {
     std::fs::create_dir_all(to).unwrap();
     for entry in std::fs::read_dir(from).unwrap() {
         let entry = entry.unwrap();
+        if entry.file_name() == "outbox.sqlite-shm" {
+            continue;
+        }
         let target = to.join(entry.file_name());
         if entry.file_type().unwrap().is_dir() {
             copy_directory(&entry.path(), &target);

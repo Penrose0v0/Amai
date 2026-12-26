@@ -197,3 +197,21 @@ test('every search starts at its first result', async ({ open }) => {
   await search('占位', '50+')
   expect(await results.evaluate((element) => element.scrollTop)).toBe(0)
 })
+
+test('evidence leads from a memory to its activity, and on to the screen record, each of them in view', async ({ open }) => {
+  const page = await open('index.html')
+  await page.locator('[data-memory-id]').filter({ hasText: 'Lumen' }).first().click()
+  await details(page).getByRole('button', { name: '查看: 实现 Lumen 的离线同步队列' }).click()
+  await expect(selected(page)).toHaveAccessibleName(/^实现 Lumen 的离线同步队列/)
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('12月3日')
+  await expectInView(page, selected(page))
+
+  await details(page).getByRole('button', { name: /^查看: / }).last().click()
+  const record = page.locator('[data-record][aria-pressed="true"]')
+  await expect(record).toBeInViewport({ ratio: 1 })
+  await expect(details(page).getByRole('heading', { name: '屏幕记录' })).toBeVisible()
+  await expect(page.getByRole('radio', { name: '自定义' })).toBeChecked()
+  // 回去时还是原来那一条。
+  await page.getByRole('radio', { name: '活动' }).click()
+  await expect(selected(page)).toHaveAccessibleName(/^实现 Lumen 的离线同步队列/)
+})

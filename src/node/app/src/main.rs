@@ -9,7 +9,9 @@ use std::process::ExitCode;
 use std::sync::Arc;
 
 use amai_node_app::node::Handles;
-use amai_node_app::{CoreNode, Options, RunError, explain, logging, record_only_where, run};
+use amai_node_app::{
+    CoreNode, Options, RunError, Verification, explain, logging, record_only_where, run, without_screen,
+};
 use amai_node_core::clock::SystemClock;
 use amai_node_core::config::Language;
 use amai_node_core::hub::supervisor::HubProgram;
@@ -24,18 +26,27 @@ fn main() -> ExitCode {
     let instance = amai_node_platform::instance(&environment);
     // 应用内选过的语言在核心里，它起不来时用系统的。
     let language = Language::for_interface(&amai_node_platform::device().languages);
-    let Err(error) = start(instance, language) else { return ExitCode::SUCCESS };
+    let error = match start(instance, language) {
+        Ok(code) => return code,
+        Err(error) => error,
+    };
     tracing::error!(%error, "the app could not run");
     eprintln!("{error}");
     explain(&error, language);
     ExitCode::FAILURE
 }
 
-fn start(instance: Instance, language: Language) -> Result<(), RunError> {
+fn start(instance: Instance, language: Language) -> Result<ExitCode, RunError> {
     let Some(base) = BaseDirectories::from_environment(Os::CURRENT, &environment) else {
         return Err(RunError::DataDirectory { directory: PathBuf::new(), error: ErrorKind::NotFound.into() });
     };
     let paths = NodePaths::locate(&instance, &base, Os::CURRENT, &environment);
+    // 安装程序（src/node/app/bundle/windows/hooks.nsh）替换或删除文件之前这样运行。不建目录：应用可能从来没有打开过。
+    #[cfg(windows)]
+    if std::env::args_os().nth(1).is_some_and(|argument| argument == "--quit") {
+        let has_quit = amai_node_app::quit_running(paths.root());
+        return Ok(if has_quit { ExitCode::SUCCESS } else { ExitCode::FAILURE });
+    }
     // 建不出来时外壳也用不了这个目录，由它报告。
     if let Err(error) = paths.create().and_then(|()| logging::start(&paths.logs())) {
         eprintln!("there will be no log: {error}");
@@ -47,7 +58,8 @@ fn start(instance: Instance, language: Language) -> Result<(), RunError> {
     let preferences = amai_node_platform::preferences(&instance, &paths)
         .map_err(|error| RunError::DataDirectory { directory: state_directory.clone(), error: error.0 })?;
     let options = Options { instance: instance.clone(), state_directory, version: VERSION.into(), language };
-    run(options, move |handles| Arc::new(node(instance, base, paths, preferences, handles)))
+    run(options, move |handles| Arc::new(node(instance, base, paths, preferences, handles)))?;
+    Ok(ExitCode::SUCCESS)
 }
 
 fn node(
@@ -58,9 +70,13 @@ fn node(
     handles: Handles,
 ) -> CoreNode {
     let Handles { shell, updater } = handles;
+    let mut platform = amai_node_platform::platform();
+    if Verification::requested(&instance, paths.root()).is_some() {
+        platform = without_screen(platform);
+    }
     CoreNode::new(Node::new(NodeOptions {
         environment: &environment,
-        platform: amai_node_platform::platform(),
+        platform,
         device: amai_node_platform::device(),
         preferences,
         shell,

@@ -226,7 +226,10 @@ func (i *interceptor) WrapStreamingClient(next connect.StreamingClientFunc) conn
 	return next
 }
 
-// WrapStreamingHandler：流式方法同样先过认证与版本检查；设备在流开着时被吊销，流以"没有认证"结束。
+// errStopping 是流因 Hub 正在关闭而中止的原因。
+var errStopping = errors.New("the hub is shutting down")
+
+// WrapStreamingHandler：流式方法同样先过认证与版本检查；设备在流开着时被吊销，流以"没有认证"结束；Hub 关闭时以"不可用"结束。
 func (i *interceptor) WrapStreamingHandler(next connect.StreamingHandlerFunc) connect.StreamingHandlerFunc {
 	return func(ctx context.Context, conn connect.StreamingHandlerConn) error {
 		procedure := conn.Spec().Procedure
@@ -235,9 +238,15 @@ func (i *interceptor) WrapStreamingHandler(next connect.StreamingHandlerFunc) co
 			return err
 		}
 		defer release()
+		admitted, cancel := context.WithCancelCause(admitted)
+		defer cancel(nil)
+		defer context.AfterFunc(i.server.streams, func() { cancel(errStopping) })()
 		streamErr := next(admitted, conn)
-		if revokedDuring(admitted) {
+		switch {
+		case revokedDuring(admitted):
 			return authError(auth.ErrUnauthenticated)
+		case errors.Is(context.Cause(admitted), errStopping):
+			return connect.NewError(connect.CodeUnavailable, errStopping)
 		}
 		return streamErr
 	}

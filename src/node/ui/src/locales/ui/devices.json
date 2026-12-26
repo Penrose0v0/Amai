@@ -1,3 +1,9 @@
 {
-  "{0} 条屏幕记录": { "en": "Screen records: {0}", "ja": "画面の記録 {0} 件" }
+  "{0} 条屏幕记录": { "en": "Screen records: {0}", "ja": "画面の記録 {0} 件" },
+  "已连接（需要更新）": { "en": "Connected (update needed)", "ja": "接続済み（アップデートが必要）" },
+  "「{0}」上的 Amai 版本太旧，还收不下这台 Mac 的记录。记录先保存在这台 Mac 上，那边更新之后自动补传。": {
+    "en": "Amai on “{0}” is too old to take records from this Mac. They are kept on this Mac and uploaded once it is updated.",
+    "ja": "「{0}」の Amai はバージョンが古く、この Mac の記録を受け取れません。記録はこの Mac に保存し、アップデートされたら自動的にアップロードします。"
+  },
+  "这台 Mac 上的 Amai 版本太旧，请先更新。": { "en": "Amai on this Mac is too old. Update it first.", "ja": "この Mac の Amai のバージョンが古すぎます。先にアップデートしてください。" }
 }

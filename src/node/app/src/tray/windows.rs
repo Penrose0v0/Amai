@@ -34,7 +34,7 @@ pub(super) fn is_menu_open() -> bool {
     read.is_ok() && info.flags.0 & (GUI_INMENUMODE | GUI_POPUPMENUMODE).0 != 0
 }
 
-pub(super) fn set_icon(tray: &TrayIcon, look: super::Look, status: &str) -> tauri::Result<()> {
+pub(super) fn set_icon(tray: &TrayIcon, look: super::Look, description: String) -> tauri::Result<()> {
     let side = look.system.side;
     let color = match (look.has_update, look.system.is_light) {
         // 系统的强调蓝在深浅两种底上的取值。
@@ -49,7 +49,7 @@ pub(super) fn set_icon(tray: &TrayIcon, look: super::Look, status: &str) -> taur
         .collect();
     let side = side as u32;
     tray.set_icon(Some(Image::new_owned(pixels, side, side)))?;
-    tray.set_tooltip(Some(format!("Amai — {status}")))
+    tray.set_tooltip(Some(description))
 }
 
 /// 形状的不透明度，[`SHAPE_SIDE`] 见方。四周的留白是给菜单栏的，任务栏的图标自己留，这里裁掉。

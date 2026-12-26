@@ -1,0 +1,8 @@
+{
+  "name": "amai-node-windows-bundler",
+  "private": true,
+  "description": "Pins the Tauri CLI that scripts/node/bundle-windows.mjs builds the installer with",
+  "devDependencies": {
+    "@tauri-apps/cli": "2.13.1"
+  }
+}

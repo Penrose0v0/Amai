@@ -25,6 +25,11 @@ type Result<T> = std::result::Result<T, TransportError>;
 ///
 /// 每个调用都可以重发，也可以中途放弃（丢弃 future）：Hub 按批次的标识与图像的内容判重，删除可以重复执行。
 pub trait IngestTransport: Send + Sync {
+    /// Hub 现在收不收这台设备的记录。不收时每一条都会退回来，过后还要连同图像再发一遍，所以先不交；删除照常。
+    fn takes_records(&self) -> bool {
+        true
+    }
+
     /// Hub 有没有这张已经上传、还没有被引用的图像。
     fn has_image<'a>(&'a self, sha256: &'a str, content_type: &'a str) -> BoxFuture<'a, Result<bool>>;
 
@@ -127,6 +132,10 @@ impl HubIngestTransport {
 }
 
 impl IngestTransport for HubIngestTransport {
+    fn takes_records(&self) -> bool {
+        self.hub.takes_records()
+    }
+
     fn has_image<'a>(&'a self, sha256: &'a str, content_type: &'a str) -> BoxFuture<'a, Result<bool>> {
         async move {
             let response = self.image_request(Method::HEAD, sha256, (ACCEPT, content_type), Bytes::new()).await?;

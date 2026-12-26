@@ -8,6 +8,7 @@ use std::net::SocketAddr;
 use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
 
+use amai_node_core::node::assistant::Assistant;
 use amai_node_core::service::images::ImageFormats;
 use amai_node_core::service::{Api, Body, full_body};
 use base64::Engine;
@@ -18,7 +19,37 @@ use hyper::body::Incoming;
 use hyper_util::rt::{TokioIo, TokioTimer};
 use subtle::ConstantTimeEq;
 use tokio::net::TcpListener;
+use tokio::sync::Notify;
 use tokio_util::sync::CancellationToken;
+
+/// 请求交给谁。
+#[derive(Clone)]
+pub struct Backend {
+    pub api: Api,
+    pub shell: Option<ShellActions>,
+}
+
+/// 浏览器里没有快捷键与托盘，用请求代替：`POST /panel/open`、`/panel/close` 相当于唤出、收起助手面板，`POST /quit` 相当于退出。
+#[derive(Clone)]
+pub struct ShellActions {
+    pub assistant: Arc<Assistant>,
+    pub quit: Arc<Notify>,
+}
+
+impl ShellActions {
+    async fn act(&self, path: &str) -> StatusCode {
+        match path {
+            "/panel/open" => {
+                self.assistant.will_open().await;
+                self.assistant.did_open();
+            }
+            "/panel/close" => self.assistant.did_close(),
+            "/quit" => self.quit.notify_one(),
+            _ => return StatusCode::NOT_FOUND,
+        }
+        StatusCode::NO_CONTENT
+    }
+}
 
 /// 界面的请求都很小；超过它的一律拒绝。
 const MAX_REQUEST_BYTES: usize = 4 * 1024 * 1024;
@@ -40,7 +71,6 @@ pub struct Server {
 }
 
 struct State {
-    api: Api,
     token: String,
     hosts: [String; 2],
     origins: Vec<String>,
@@ -50,7 +80,7 @@ struct State {
 
 impl Server {
     /// 只在回环地址上监听；`port` 为 0 时由系统选。
-    pub async fn bind(api: Api, port: u16, options: ServeOptions) -> std::io::Result<Self> {
+    pub async fn bind(port: u16, options: ServeOptions) -> std::io::Result<Self> {
         let listener = TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, port)).await?;
         let address = listener.local_addr()?;
         let token = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(rand::random::<[u8; 24]>());
@@ -58,7 +88,6 @@ impl Server {
         let mut origins: Vec<String> = hosts.iter().map(|host| format!("http://{host}")).collect();
         origins.extend(options.origins);
         let state = State {
-            api,
             token: token.clone(),
             hosts,
             origins,
@@ -73,7 +102,8 @@ impl Server {
         format!("http://{}/{page}#token={}", self.address, self.token)
     }
 
-    pub async fn run(self, cancel: CancellationToken) {
+    /// 把请求交给 `backend`，直到取消；已经建立的连接随之断开。之后可以换一个再来：地址与令牌不变。
+    pub async fn run(&self, backend: Backend, cancel: &CancellationToken) {
         loop {
             let stream = tokio::select! {
                 () = cancel.cancelled() => return,
@@ -86,12 +116,11 @@ impl Server {
                     }
                 },
             };
-            let state = self.state.clone();
-            let cancel = cancel.clone();
+            let (state, backend, cancel) = (self.state.clone(), backend.clone(), cancel.clone());
             tokio::spawn(async move {
                 let service = hyper::service::service_fn(move |request| {
-                    let state = state.clone();
-                    async move { Ok::<_, Infallible>(state.handle(request).await) }
+                    let (state, backend) = (state.clone(), backend.clone());
+                    async move { Ok::<_, Infallible>(state.handle(&backend, request).await) }
                 });
                 let connection = hyper::server::conn::http1::Builder::new()
                     .timer(TokioTimer::new())
@@ -107,9 +136,9 @@ impl Server {
 }
 
 impl State {
-    async fn handle(&self, request: Request<Incoming>) -> Response<Body> {
+    async fn handle(&self, backend: &Backend, request: Request<Incoming>) -> Response<Body> {
         let origin = request.headers().get(header::ORIGIN).cloned();
-        let mut response = self.route(request).await;
+        let mut response = self.route(backend, request).await;
         if let Some(origin) = origin.filter(|origin| self.allows_origin(origin)) {
             let headers = response.headers_mut();
             headers.insert(header::ACCESS_CONTROL_ALLOW_ORIGIN, origin);
@@ -119,7 +148,7 @@ impl State {
         response
     }
 
-    async fn route(&self, request: Request<Incoming>) -> Response<Body> {
+    async fn route(&self, backend: &Backend, request: Request<Incoming>) -> Response<Body> {
         let headers = request.headers();
         // 核对 Host：别的域名解析到回环地址（DNS rebinding）时，浏览器会认为是同源的。
         let host_is_ours = headers
@@ -133,12 +162,20 @@ impl State {
         if path.starts_with("/amai.") {
             return match *request.method() {
                 Method::OPTIONS => preflight(),
-                Method::POST => self.call(request).await,
+                Method::POST => self.call(&backend.api, request).await,
                 _ => status(StatusCode::METHOD_NOT_ALLOWED),
             };
         }
-        if request.method() != Method::GET {
-            return status(StatusCode::METHOD_NOT_ALLOWED);
+        match *request.method() {
+            Method::POST if !self.is_token(bearer(headers)) => return status(StatusCode::UNAUTHORIZED),
+            Method::POST => {
+                return status(match &backend.shell {
+                    Some(shell) => shell.act(path).await,
+                    None => StatusCode::NOT_FOUND,
+                });
+            }
+            Method::GET => {}
+            _ => return status(StatusCode::METHOD_NOT_ALLOWED),
         }
         if let Some(target) = request.uri().path_and_query().and_then(|target| target.as_str().strip_prefix("/images"))
         {
@@ -148,12 +185,12 @@ impl State {
             if !self.is_token(token) {
                 return status(StatusCode::UNAUTHORIZED);
             }
-            return self.api.image(target, self.image_formats).await;
+            return backend.api.image(target, self.image_formats).await;
         }
         self.asset(path).await
     }
 
-    async fn call(&self, request: Request<Incoming>) -> Response<Body> {
+    async fn call(&self, api: &Api, request: Request<Incoming>) -> Response<Body> {
         if !self.is_token(bearer(request.headers())) {
             return status(StatusCode::UNAUTHORIZED);
         }
@@ -161,7 +198,7 @@ impl State {
         let Ok(body) = Limited::new(body, MAX_REQUEST_BYTES).collect().await else {
             return status(StatusCode::PAYLOAD_TOO_LARGE);
         };
-        self.api.call(Request::from_parts(parts, body.to_bytes())).await
+        api.call(Request::from_parts(parts, body.to_bytes())).await
     }
 
     /// 静态文件。页面本身不含任何数据，不要令牌。
@@ -289,10 +326,12 @@ mod tests {
             origins: vec!["http://localhost:5173".into()],
             image_formats: ImageFormats::Any,
         };
-        let server = Server::bind(Api::new(router, Arc::new(NoHub)), 0, options).await.unwrap();
+        let server = Server::bind(0, options).await.unwrap();
         let (address, token) = (server.address, server.token.clone());
         let cancel = CancellationToken::new();
-        tokio::spawn(server.run(cancel.clone()));
+        let backend = Backend { api: Api::new(router, Arc::new(NoHub)), shell: None };
+        let stop = cancel.clone();
+        tokio::spawn(async move { server.run(backend, &stop).await });
         Running {
             address,
             token,
@@ -334,6 +373,10 @@ mod tests {
         assert!(!response.headers().contains_key("access-control-allow-origin"));
         let rebound = server.call().header("authorization", &authorization).header("host", "evil.example");
         assert_eq!(server.send(rebound, body).await.status(), 403);
+
+        let quit = || Request::post(format!("http://{}/quit", server.address));
+        assert_eq!(server.send(quit(), Vec::new()).await.status(), 401);
+        assert_eq!(server.send(quit().header("authorization", &authorization), Vec::new()).await.status(), 404);
     }
 
     #[tokio::test]

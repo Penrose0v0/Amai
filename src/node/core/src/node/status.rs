@@ -182,7 +182,7 @@ pub fn issues(inputs: &StatusInputs) -> Vec<pb::Issue> {
     }
 
     if inputs.hub.remote {
-        if is_connection_problem(phase) {
+        if is_connection_problem(phase) || inputs.hub.needs_update {
             list.push(issue(Kind::HubConnection, &[Action::OpenDevices], ""));
         }
     } else {
@@ -381,6 +381,11 @@ mod tests {
             assert_eq!(kinds(&inputs), [Kind::HubConnection], "{phase:?}");
             assert_eq!(actions(&inputs), [Action::OpenDevices]);
         }
+        // 连着，但那边太旧，收不下这台设备的记录。
+        let mut inputs = StatusInputs { hub: hub(HubPhase::Connected, true), ..healthy() };
+        assert_eq!(kinds(&inputs), []);
+        inputs.hub.needs_update = true;
+        assert_eq!((kinds(&inputs), actions(&inputs)), (vec![Kind::HubConnection], vec![Action::OpenDevices]));
     }
 
     #[test]
