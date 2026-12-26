@@ -14,16 +14,19 @@
 //!
 //! 开发工具，不随应用打包。
 
+mod node;
 mod options;
 mod serve;
 mod synthetic;
 
-use std::io::Write;
+use std::io::{Read, Write};
 use std::process::ExitCode;
+use std::time::Duration;
 
 use jiff::Timestamp;
 use serde_json::{Value, json};
 
+use crate::node::Node;
 use crate::options::Options;
 use crate::synthetic::SyntheticCapture;
 
@@ -56,10 +59,23 @@ async fn main() -> ExitCode {
 async fn run(command: Option<String>, arguments: impl Iterator<Item = String>) -> Result<()> {
     let options = Options::parse(arguments, &["no-wait"])?;
     match command.as_deref() {
+        Some("pair") => pair(&options).await,
         Some("expect") => expect(&options),
         Some(unknown) => Err(ProbeError::new(format!("unknown command {unknown}")).into()),
         None => Err(ProbeError::new(USAGE).into()),
     }
+}
+
+async fn pair(options: &Options) -> Result<()> {
+    let node = Node::open(options.path("dir")?)?;
+    let mut invitation = Vec::new();
+    std::io::stdin().read_to_end(&mut invitation)?;
+    let name = options.text("name").unwrap_or("probe");
+    emit(&node.pair(&invitation, options.text("address"), name, call_timeout(options)?).await?)
+}
+
+fn call_timeout(options: &Options) -> Result<Duration> {
+    Ok(Duration::try_from_secs_f64(options.number_or("call-timeout", 30.0)?)?)
 }
 
 /// 每批一行，供核对的一方独立算出 Hub 上应有的内容。
