@@ -160,6 +160,11 @@ async function verify() {
   status = await connected()
   console.log(`    after ${seconds(asked)} s`)
   check(!status.onboardingRequired && status.recording.state === RecordingState.PAUSED, 'it is set up and paused as before', RecordingState[status.recording.state])
+  // 不指明哪一页，与菜单里的「设置…」相同。
+  await node.openSettings({})
+  await shown('settings')
+  await settles(() => app.press('settings', '[role=tab]:last-of-type[aria-selected=true]').then(() => true, () => false), 'the settings are on the page used last')
+  check((await panel()).pinned, 'the assistant is still pinned')
 
   step('quitting')
   await quit()
@@ -239,6 +244,11 @@ async function shown(page, locale) {
 
 function pages(seen) {
   return seen.windows.map(({ page }) => page).join(', ')
+}
+
+/** 助手面板现在的状态。 */
+async function panel() {
+  for await (const { state } of app.client(AssistantService).watchPanel({})) return state
 }
 
 function statistics() {
