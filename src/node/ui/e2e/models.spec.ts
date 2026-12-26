@@ -40,6 +40,8 @@ async function pick(page: Page, index: number, option: number) {
   await select(page, index).click()
   await page.getByRole('option').nth(option).click()
   await expect(page.getByRole('listbox')).toHaveCount(0)
+  // 焦点回到按钮上要再等一会儿：不等的话，接着按的回车会重新打开列表。
+  await expect(select(page, index)).toBeFocused()
 }
 
 /** 从上到下看一遍这一页，或看一眼打开的对话框：没有内容被挤出去，每一屏留一张截图。 */

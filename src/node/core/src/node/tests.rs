@@ -86,6 +86,9 @@ impl Shell for RelaunchCounter {
     fn set_open_at_login(&self, enabled: bool) -> Result<pb::OpenAtLogin, ShellError> {
         NoShell.set_open_at_login(enabled)
     }
+    fn open_login_item_settings(&self) -> Result<(), ShellError> {
+        NoShell.open_login_item_settings()
+    }
     fn relaunch(&self) {
         self.0.fetch_add(1, Ordering::SeqCst);
     }

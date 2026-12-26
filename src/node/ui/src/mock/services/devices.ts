@@ -85,11 +85,13 @@ export function deviceServices(world: MockWorld) {
   // 其他设备能不能连接
 
   const network = { enabled: false, host: '' }
+  const networks = ['192.0.2.10', '198.51.100.7']
   const access = () => ({
     managesHub: !node.value.remote,
     ...network,
+    networks,
     listening: network.enabled ? `${network.host || '[::]'}:${PORT}` : '',
-    reachableAddresses: (network.host ? [network.host] : ['192.0.2.10', '198.51.100.7', 'demo-mac.local']).map((host) => `${host}:${PORT}`),
+    reachableAddresses: (network.host ? [network.host] : [...networks, 'demo-mac.local']).map((host) => `${host}:${PORT}`),
   })
 
   // 换 Hub 时留下的记录：连着自己的 Hub 时不提供恢复
@@ -98,8 +100,8 @@ export function deviceServices(world: MockWorld) {
     options.scale === 'empty'
       ? []
       : [
-          { id: 'set-aside-1', count: 1284n, oldestTime: stamp(now - 5 * DAY), newestTime: stamp(now - 3 * DAY), sameHub: true },
-          { id: 'set-aside-2', count: 37n, oldestTime: stamp(now - 40 * DAY), newestTime: stamp(now - 40 * DAY + 45 * 60_000), sameHub: false },
+          { id: 'set-aside-1', count: 1284n, oldestTime: stamp(now - 5 * DAY), newestTime: stamp(now - 3 * DAY), sameHub: true, bytes: 214_748_364n },
+          { id: 'set-aside-2', count: 37n, oldestTime: stamp(now - 40 * DAY), newestTime: stamp(now - 40 * DAY + 45 * 60_000), sameHub: false, bytes: 5_242_880n },
         ]
 
   const deviceService: ServiceImpl<typeof DeviceService> = {

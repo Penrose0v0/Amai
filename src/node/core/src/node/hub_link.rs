@@ -2,12 +2,13 @@
 //!
 //! 交给界面的错误只有两类要特别处理：没有得到 Hub 的结论，与 Hub 不再接受这台设备（[`interface_error`]）。
 
+use std::sync::Arc;
 use std::time::Duration;
 
 use amai_contract::hub;
 use bytes::Bytes;
-use connectrpc::ConnectError;
 use connectrpc::client::CallOptions;
+use connectrpc::{ConnectError, ErrorCode};
 use futures::future::BoxFuture;
 use futures::stream::{BoxStream, StreamExt, TryStreamExt};
 use http::{Request, Response};
@@ -32,6 +33,29 @@ impl HubForward for HubClient {
         Box::pin(async move {
             let response = hub.forward(request).await.map_err(interface_error)?;
             Ok(response.map(|body| body.map_err(Into::into).boxed_unsync()))
+        })
+    }
+}
+
+/// 界面的调用没有得到 Hub 的结论时，`recheck`：看着连接的一方平时隔半分钟才确认一次，等不到那时再说断了。
+pub struct RecheckedForward<F> {
+    pub hub: Arc<dyn HubForward>,
+    pub recheck: Arc<F>,
+}
+
+impl<F: Fn() + Send + Sync + 'static> HubForward for RecheckedForward<F> {
+    fn forward(
+        &self,
+        request: Request<Bytes>,
+        priority: Priority,
+    ) -> BoxFuture<'static, Result<Response<Body>, ConnectError>> {
+        let (response, recheck) = (self.hub.forward(request, priority), self.recheck.clone());
+        Box::pin(async move {
+            let response = response.await;
+            if response.as_ref().is_err_and(|error| error.code == ErrorCode::Unavailable) {
+                recheck();
+            }
+            response
         })
     }
 }
@@ -113,5 +137,36 @@ impl ExportHub for HubClient {
             let pieces: JsonStream = messages!(stream);
             Ok(pieces)
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Mutex;
+
+    use super::*;
+
+    struct Refusing(ConnectError);
+
+    impl HubForward for Refusing {
+        fn forward(&self, _: Request<Bytes>, _: Priority) -> BoxFuture<'static, Result<Response<Body>, ConnectError>> {
+            let error = ConnectError::new(self.0.code, "refused");
+            Box::pin(std::future::ready(Err(error)))
+        }
+    }
+
+    #[tokio::test]
+    async fn the_connection_is_looked_at_again_when_a_call_gets_no_answer() {
+        let rechecked = |error| async move {
+            let count = Arc::new(Mutex::new(0));
+            let counted = count.clone();
+            let recheck = Arc::new(move || *counted.lock().unwrap() += 1);
+            let forward = RecheckedForward { hub: Arc::new(Refusing(error)), recheck };
+            assert!(forward.forward(Request::default(), Priority::Interactive).await.is_err());
+            *count.lock().unwrap()
+        };
+        assert_eq!(rechecked(ConnectError::unavailable("")).await, 1);
+        // 不再接受这台设备：是 Hub 的结论。
+        assert_eq!(rechecked(ConnectError::unauthenticated("")).await, 0);
     }
 }

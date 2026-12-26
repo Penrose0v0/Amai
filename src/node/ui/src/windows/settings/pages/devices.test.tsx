@@ -47,7 +47,6 @@ describe('letting other devices connect', () => {
     await choose(user, '网络', '192.0.2.10')
     await waitFor(() => expect(screen.queryByText('demo-mac.local:7419')).not.toBeInTheDocument())
     expect(screen.getByText('192.0.2.10:7419')).toBeVisible()
-    // 只听一个地址时 Node 不再给出别的；看到过的还在列表里。
     await choose(user, '网络', '198.51.100.7')
     expect(await screen.findByText('198.51.100.7:7419')).toBeVisible()
     await choose(user, '网络', '所有网络')
@@ -56,10 +55,11 @@ describe('letting other devices connect', () => {
 
   it('offers networks, not host names', async () => {
     const { user, world } = await renderWithMock(<DevicesPage />)
-    world.adjust(getNetworkAccess, ({ access }) => (access!.reachableAddresses = ['192.0.2.10:7419', '[2001:db8::7]:7419', 'demo-mac.local:7419']))
+    // 选过的网络现在没有连上，也还在列表里。
+    world.adjust(getNetworkAccess, ({ access }) => Object.assign(access!, { networks: ['192.0.2.10', '2001:db8::7'], host: '203.0.113.5' }))
     await user.click(await accept())
     await user.click(await screen.findByRole('combobox', { name: '网络' }))
-    expect((await screen.findAllByRole('option')).map((option) => option.textContent)).toEqual(['所有网络', '192.0.2.10', '2001:db8::7'])
+    expect((await screen.findAllByRole('option')).map((option) => option.textContent)).toEqual(['所有网络', '192.0.2.10', '2001:db8::7', '203.0.113.5'])
   })
 
   it.each([
@@ -298,8 +298,8 @@ describe('the records that were set aside', () => {
 
   it('say where they came from', async () => {
     await renderWithMock(<DevicesPage />, { remote: '1' })
-    expect(await records()).toHaveTextContent('1,284 条屏幕记录2026年11月29日 18:00 – 2026年12月1日 18:00上一次配对时留下的')
-    expect(await records()).toHaveTextContent('37 条屏幕记录2026年10月25日 18:00–18:45原来要存到另一台 Mac')
+    expect(await records()).toHaveTextContent('1,284 条屏幕记录 · 214.7 MB2026年11月29日 18:00 – 2026年12月1日 18:00上一次配对时留下的')
+    expect(await records()).toHaveTextContent('37 条屏幕记录 · 5.2 MB2026年10月25日 18:00–18:45原来要存到另一台 Mac')
   })
 
   it('are uploaded when they are recovered', async () => {

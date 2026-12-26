@@ -55,6 +55,11 @@ impl LoginItem {
     }
 }
 
+/// 设置里的"应用 > 启动"。
+pub(crate) fn open_settings() -> Result<(), ShellError> {
+    crate::external::open_url("ms-settings:startupapps")
+}
+
 /// 登录时执行的命令。路径里可能有空格，要加引号。
 fn command() -> Option<String> {
     Some(format!("\"{}\" {}", std::env::current_exe().ok()?.to_str()?, crate::app::IN_BACKGROUND))

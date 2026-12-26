@@ -176,11 +176,17 @@ export function nodeServices(world: MockWorld) {
       chatHotKey = hotKeyPresets.find((preset) => preset.id === request.chatHotKey) ?? chatHotKey
       return { preferences: preferences() }
     },
+    openLoginItemSettings() {
+      world.opened.push('login items')
+      return {}
+    },
     getPerceptionSettings: () => ({
       intervalSeconds: 10,
       spoolMaxAgeSeconds: 259_200,
       spoolMaxBytes: 2_147_483_648n,
       excludedApps: ['1Password', 'Bitwarden', ...(mac ? ['Keychain Access', 'org.keepassxc.keepassxc', 'Passwords'] : ['KeePass.exe'])],
+      excludesPrivateWindows: true,
+      excludedWindows: [{ titleContains: 'Payroll' }],
     }),
     // 不认识的应用不在结果里：界面自己从标识里取一个名称。
     async getAppInfo({ appIds }) {

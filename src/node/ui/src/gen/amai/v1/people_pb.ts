@@ -1210,7 +1210,7 @@ export const PeopleService: GenService<{
   },
   /**
    * owner：把 merging_id 并入 keeping_id；proposal_id 是被确认的那条建议（没有时为 0）。
-   * 两份档案被用户标为不同的人、或其一不是有效档案时 FAILED_PRECONDITION。对应 merge。
+   * 其一不是有效档案时 FAILED_PRECONDITION。被否决过的只是不再提出建议，用户仍然可以自己合并。对应 merge。
    *
    * @generated from rpc amai.v1.PeopleService.MergePeople
    */

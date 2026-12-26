@@ -45,6 +45,7 @@ use crate::service::{Api, Services};
 use assistant::{Assistant, PanelOptions, ScreenReader};
 use changes::ChangeFeed;
 use connection::{HubChange, HubConnection, HubSource};
+use hub_link::RecheckedForward;
 use recording::{Recording, RecordingOptions};
 use settings::{DeviceSettings, DeviceSettingsOptions, Folders};
 use shell::{Navigator, Shell, Updater};
@@ -358,7 +359,15 @@ impl Node {
             export: ExportApi::new(admin.clone(), shell, clock.clone(), memory),
             intercepted: Intercepted { hub: hub.clone(), ingest: ingest.clone(), tokens, changes: changes.clone() },
         };
-        let api = Api::new(services.router(), admin);
+        let recheck = Arc::new({
+            let connection = connection.clone();
+            move || {
+                if *connection.connected().borrow() {
+                    connection.retry();
+                }
+            }
+        });
+        let api = Api::new(services.router(), Arc::new(RecheckedForward { hub: admin, recheck }));
 
         let parts = Parts {
             platform,

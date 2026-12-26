@@ -28,7 +28,8 @@ const AFFECTED: Partial<Record<ChangeKind, readonly QueryScope[]>> = {
   [ChangeKind.OBSERVATION]: [ObservationService.method.getLatestObservationTime],
   [ChangeKind.OBSERVATION_PRIVACY]: [ObservationService.method.getObservation, EvidenceService],
   [ChangeKind.ACTIVITY]: [ActivityService, EvidenceService.method.describeEvidence, ObservationService.method.getLatestObservationTime],
-  [ChangeKind.MEMORY]: [MemoryService, PeopleService.method.listPersonMemories, PeopleService.method.listPeopleOverview],
+  // 人物页里到处引用着记忆：关联的条数、各条的文字与等级。
+  [ChangeKind.MEMORY]: [MemoryService, PeopleService],
   [ChangeKind.NOTE]: [NoteService],
   [ChangeKind.PERSON]: [PeopleService],
   [ChangeKind.PERSON_LINK]: [PeopleService],

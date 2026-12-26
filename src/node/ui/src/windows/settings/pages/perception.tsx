@@ -8,6 +8,7 @@ import {
   NodeService,
   PermissionKind,
   PermissionState,
+  type ExcludedWindows,
   type GetPerceptionSettingsResponse,
   type Permission,
 } from '@/gen/amai/node/v1/node_pb'
@@ -135,13 +136,24 @@ function ExclusionsSection({ settings }: { settings: GetPerceptionSettingsRespon
         {t('自动跳过')}
       </FormRow>
       <FormRow label={t('无痕窗口')} description={t('按窗口标题识别浏览器的无痕窗口，可能认不出来：不想被记录时，请先暂停记录。可以在配置文件里关闭这一项。')}>
-        {t('默认不记录')}
+        {settings ? (settings.excludesPrivateWindows ? t('不记录') : t('会记录')) : null}
       </FormRow>
       {settings?.excludedApps.map((name) => (
         <FormRow key={name} label={name}>
           {t('不记录')}
         </FormRow>
       ))}
+      {settings?.excludedWindows.map((rule) => (
+        <FormRow key={`${rule.app}\n${rule.titleContains}`} label={windowRule(rule)}>
+          {t('不记录')}
+        </FormRow>
+      ))}
     </FormSection>
   )
+}
+
+/** 一条窗口规则说的是哪些窗口。 */
+function windowRule({ app, titleContains }: ExcludedWindows): string {
+  if (titleContains === '') return app || t('全部窗口')
+  return app ? t('{0}：标题里有「{1}」的窗口', app, titleContains) : t('标题里有「{0}」的窗口', titleContains)
 }
