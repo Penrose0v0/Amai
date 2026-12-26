@@ -27,12 +27,13 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
     SendInput, VIRTUAL_KEY, VK_CONTROL, VK_LWIN, VK_MENU,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    EndMenu, FindWindowExW, FindWindowW, GA_ROOT, GUI_POPUPMENUMODE, GUITHREADINFO, GWL_EXSTYLE, GetAncestor,
-    GetClassNameW, GetClientRect, GetForegroundWindow, GetGUIThreadInfo, GetSystemMetrics, GetWindowLongPtrW,
-    GetWindowRect, GetWindowTextW, GetWindowThreadProcessId, IsWindowVisible, MINMAXINFO, PostMessageW, SM_CXSCREEN,
-    SM_CYSCREEN, SMTO_NORMAL, SWP_NOACTIVATE, SWP_NOZORDER, SendMessageTimeoutW, SendMessageW, SendNotifyMessageW,
-    SetWindowPos, WINDOW_EX_STYLE, WM_CLOSE, WM_ENDSESSION, WM_GETMINMAXINFO, WM_QUERYENDSESSION, WM_RBUTTONUP,
-    WS_EX_APPWINDOW, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WindowFromPoint,
+    EndMenu, FindWindowExW, FindWindowW, GA_ROOT, GUI_POPUPMENUMODE, GUITHREADINFO, GW_OWNER, GWL_EXSTYLE, GetAncestor,
+    GetClassNameW, GetClientRect, GetForegroundWindow, GetGUIThreadInfo, GetSystemMetrics, GetWindow,
+    GetWindowLongPtrW, GetWindowRect, GetWindowTextW, GetWindowThreadProcessId, IDCANCEL, IsWindowVisible, MINMAXINFO,
+    PostMessageW, SM_CXSCREEN, SM_CYSCREEN, SMTO_NORMAL, SWP_NOACTIVATE, SWP_NOZORDER, SendMessageTimeoutW,
+    SendMessageW, SendNotifyMessageW, SetWindowPos, WINDOW_EX_STYLE, WM_CLOSE, WM_COMMAND, WM_ENDSESSION,
+    WM_GETMINMAXINFO, WM_QUERYENDSESSION, WM_RBUTTONUP, WS_EX_APPWINDOW, WS_EX_TOOLWINDOW, WS_EX_TOPMOST,
+    WindowFromPoint,
 };
 use windows::core::{HSTRING, PCWSTR, w};
 
@@ -281,6 +282,47 @@ pub(super) async fn toggle_start_menu(check: &Check, opens: bool) -> bool {
         press(&[VK_LWIN]);
     }
     check.until(|_| is_open() == opens).await
+}
+
+// MARK: 系统的窗口
+
+/// 取消应用自己打开的对话框，返回它是不是属于设置窗口。还没有出现时没有。
+pub(super) fn cancel_dialog_of_settings(app: &AppHandle) -> Option<bool> {
+    let dialog = own_window(w!("#32770"))?;
+    // SAFETY: 窗口随时可能没有了，那时各个调用失败。
+    unsafe {
+        if !IsWindowVisible(dialog).as_bool() {
+            return None;
+        }
+        let owner = GetWindow(dialog, GW_OWNER).ok();
+        let _ = PostMessageW(Some(dialog), WM_COMMAND, WPARAM(IDCANCEL.0 as usize), LPARAM(0));
+        Some(owner.is_some() && owner == window(app, Page::Settings))
+    }
+}
+
+/// 资源管理器开着的窗口。
+pub(super) fn explorer_windows() -> Vec<isize> {
+    let (mut found, mut after) = (Vec::new(), None);
+    // SAFETY: 字符串是静态的；窗口在两次调用之间没有了时调用失败，列举到此为止。
+    while let Ok(window) = unsafe { FindWindowExW(None, after, w!("CabinetWClass"), PCWSTR::null()) } {
+        found.push(window.0 as isize);
+        after = Some(window);
+    }
+    found
+}
+
+/// 关掉新打开的、标题以 `name` 开头的那一个。`already_open` 是用户自己开着的，连标题也不读。
+pub(super) fn close_explorer(name: &str, already_open: &[isize]) -> bool {
+    let new = explorer_windows().into_iter().filter(|window| !already_open.contains(window));
+    new.map(|window| HWND(window as *mut c_void)).any(|window| {
+        let mut title = [0; 128];
+        // SAFETY: 缓冲区可写，长度随它一起给出；窗口随时可能没有了，那时调用失败。
+        unsafe {
+            let length = GetWindowTextW(window, &mut title) as usize;
+            String::from_utf16_lossy(&title[..length]).starts_with(name)
+                && PostMessageW(Some(window), WM_CLOSE, WPARAM(0), LPARAM(0)).is_ok()
+        }
+    })
 }
 
 // MARK: 另一个应用（可以在任意线程上调用）
