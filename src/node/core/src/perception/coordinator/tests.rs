@@ -118,6 +118,7 @@ struct Setup {
     power: PowerSnapshot,
     input_delay: f64,
     always_recognizes: bool,
+    warms_up_recognizer: bool,
     recognizer: FakeRecognizer,
 }
 
@@ -128,6 +129,7 @@ impl Default for Setup {
             power: AC,
             input_delay: 0.0,
             always_recognizes: false,
+            warms_up_recognizer: false,
             recognizer: FakeRecognizer::new(),
         }
     }
@@ -202,6 +204,7 @@ impl Rig {
             screen: ScreenConfiguration { trigger: setup.trigger, ..screen() },
             rules: rules([VAULT]),
             always_recognizes: setup.always_recognizes,
+            warms_up_recognizer: setup.warms_up_recognizer,
         })
         .await;
         let state = coordinator.state();
@@ -601,6 +604,14 @@ async fn recognition_waits_while_saving_power() {
         rig.coordinator.start().await;
         assert_eq!(is_deferred(rig.sink.next().await), [deferred; 2]);
     }
+}
+
+/// 没有开始记录、用着电池时也一样：开始的那一刻不必再等。
+#[tokio::test(start_paused = true)]
+async fn the_recognizer_is_loaded_at_launch() {
+    let rig = Rig::with(Setup { power: SAVING, warms_up_recognizer: true, ..Default::default() }).await;
+    pass(1.0).await;
+    assert_eq!((rig.recognizer.calls(), rig.desk.count(Step::WindowList)), (1, 0));
 }
 
 // MARK: 改规则与删除

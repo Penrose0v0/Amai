@@ -81,6 +81,8 @@ pub struct CoordinatorOptions {
     pub rules: ExclusionRules,
     /// 用电池时也立即识别文字：发布前的隔离验证要在任何一台机器上得到同样的结果。
     pub always_recognizes: bool,
+    /// 一建立就让系统加载识别文字的模型，不论什么时候开始记录、现在能不能做重活：那时的第一次识别不必再等它。
+    pub warms_up_recognizer: bool,
 }
 
 /// 给界面的状态。只有种类，没有采到的内容。
@@ -145,7 +147,8 @@ struct Shared {
 impl Coordinator {
     /// 读到电源状态才返回：用电池启动时，第一次采集不能按接电的来。此时还不采集。
     pub async fn new(options: CoordinatorOptions) -> Self {
-        let CoordinatorOptions { sources, spool, sink, live, screen, rules, always_recognizes } = options;
+        let CoordinatorOptions { sources, spool, sink, live, screen, rules, always_recognizes, warms_up_recognizer } =
+            options;
         let CoordinatorSources { capture, counters, power, system } = sources;
         let power = PowerMonitor::start(power).await;
         let system = SystemStateMonitor::start(&*system);
@@ -167,6 +170,9 @@ impl Coordinator {
                 may_recognize: Arc::new(move || may_recognize.allows()),
             },
         );
+        if warms_up_recognizer {
+            capturer.warm_up_recognizer();
+        }
         let shared = Arc::new(Shared {
             capturer,
             live,
