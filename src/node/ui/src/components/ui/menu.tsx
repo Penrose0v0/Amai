@@ -1,6 +1,6 @@
 /** 菜单、下拉选择与弹出层：同一种外观。 */
 import { Check, ChevronsUpDown, ChevronRight } from 'lucide-react'
-import { DropdownMenu, Popover as PopoverPrimitive, Select as SelectPrimitive } from 'radix-ui'
+import { ContextMenu as ContextMenuPrimitive, DropdownMenu, Popover as PopoverPrimitive, Select as SelectPrimitive } from 'radix-ui'
 import type { ComponentProps, ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 
@@ -78,6 +78,23 @@ export function MenuSubContent({ className, ...props }: ComponentProps<typeof Dr
       <DropdownMenu.SubContent collisionPadding={8} className={cn(surface, 'min-w-32 p-1', className)} {...props} />
     </DropdownMenu.Portal>
   )
+}
+
+// 右键菜单：只放在别处也能做的操作，不是唯一的入口。
+
+export const ContextMenu = ContextMenuPrimitive.Root
+export const ContextMenuTrigger = ContextMenuPrimitive.Trigger
+
+export function ContextMenuContent({ className, ...props }: ComponentProps<typeof ContextMenuPrimitive.Content>) {
+  return (
+    <ContextMenuPrimitive.Portal>
+      <ContextMenuPrimitive.Content collisionPadding={8} className={cn(surface, 'min-w-40 p-1', className)} {...props} />
+    </ContextMenuPrimitive.Portal>
+  )
+}
+
+export function ContextMenuItem({ className, ...props }: ComponentProps<typeof ContextMenuPrimitive.Item>) {
+  return <ContextMenuPrimitive.Item className={cn(item, className)} {...props} />
 }
 
 // 弹出层
