@@ -59,3 +59,8 @@ func created(process windows.Handle) int64 {
 func detach(cmd *exec.Cmd) {
 	cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: windows.DETACHED_PROCESS | windows.CREATE_NEW_PROCESS_GROUP}
 }
+
+// withoutWindow：外部客户端启动转发进程时常常没有控制台，不加这个标志，子命令会弹出一个控制台窗口。
+func withoutWindow(cmd *exec.Cmd) {
+	cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: windows.CREATE_NO_WINDOW}
+}

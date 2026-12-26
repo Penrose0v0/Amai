@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/Penrose0v0/Amai/src/hub/internal/localipc"
 )
@@ -19,7 +20,8 @@ import (
 // 读不出来（文件语法错、不认识的键、取值不合法）时拒绝启动并说明原因：不回退默认值，也不重写文件。
 //
 // 文件是 TOML 的一个子集：顶层的 `键 = 值`，值是带引号的字符串、整数或布尔值；`#` 开头的是注释。
-// 没有表、数组与多行字符串——启动配置只有几项，不为它引入一个 TOML 库。
+// 没有表、数组与多行字符串——启动配置只有几项，不为它引入一个 TOML 库。双引号里的反斜杠是转义的开头，
+// 所以 Windows 的路径写在单引号里（原样，不处理转义），例如 data_dir = 'D:\Amai'。
 //
 //	data_dir  = "/path/to/data"      数据目录
 //	socket    = "/path/to/host.sock" 本机通道的端点（internal/localipc）：Unix socket 的路径，不写时是 <数据目录>/host.sock；Windows 上是
@@ -121,6 +123,11 @@ func parseConfigFile(text string) (map[string]string, error) {
 		"secrets": true, "keyring_prefix": true, "inference": true, "inference_token_file": true, "mcp_listen": true,
 		"backup_dir": true, "backup_keep": true, "backup_interval_hours": true, "backup_after_erase": true,
 	}
+	// Windows 上的编辑器与 PowerShell 可能在开头加字节序标记，或者存成 UTF-16。
+	if strings.HasPrefix(text, "\xff\xfe") || strings.HasPrefix(text, "\xfe\xff") {
+		return nil, errors.New("the file is encoded in UTF-16; save it as UTF-8")
+	}
+	text = strings.TrimPrefix(text, "\ufeff")
 	values := map[string]string{}
 	for i, line := range strings.Split(text, "\n") {
 		number := i + 1
@@ -151,6 +158,10 @@ func parseConfigFile(text string) (map[string]string, error) {
 	return values, nil
 }
 
+// errEscape：双引号里的 Windows 路径要么读不出来（\U），要么悄悄变成别的字符（\n、\t）。没有一项配置需要控制字符，
+// 遇到就当成这种写错的路径，不去建一个名字奇怪的目录。
+var errEscape = errors.New(`the string is not valid: a backslash in double quotes starts an escape sequence (put Windows paths in single quotes, such as 'D:\Amai')`)
+
 func parseConfigValue(raw string) (string, error) {
 	if raw == "" {
 		return "", errors.New("the value is missing")
@@ -169,8 +180,8 @@ func parseConfigValue(raw string) (string, error) {
 					return "", errors.New("unexpected text after the string")
 				}
 				value, err := strconv.Unquote(raw[:i+1])
-				if err != nil {
-					return "", errors.New("the string is not valid")
+				if err != nil || strings.ContainsFunc(value, unicode.IsControl) {
+					return "", errEscape
 				}
 				return value, nil
 			}
