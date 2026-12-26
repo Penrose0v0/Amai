@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::Duration;
 
+use amai_contract::hub::stream_record::Body;
 use tokio_util::sync::CancellationToken;
 
 use super::super::OutboxError;
@@ -81,6 +82,18 @@ fn batches(outbox: &Outbox) -> Vec<String> {
     ids
 }
 
+/// 发件箱里的记录占着哪些序号：缺口的原因（批次与补写为空），第一个与最后一个。
+fn accounted(outbox: &Outbox) -> Vec<(&'static str, i64, i64)> {
+    let ranges = outbox.due(1000, 1 << 40).unwrap().into_iter().map(|record| match record.body {
+        Body::Gap(gap) => {
+            let reason = ["erased", "reinstall"].into_iter().find(|reason| *reason == gap.reason);
+            (reason.expect("an expected reason"), gap.seq_from, gap.seq_to)
+        }
+        _ => ("", record.seq, record.seq),
+    });
+    ranges.collect()
+}
+
 fn conclude_everything(outbox: &Outbox) {
     for record in outbox.due(1000, 1 << 40).unwrap() {
         let (seq, token) = (record.seq, record.token);
@@ -111,6 +124,24 @@ async fn recovering_moves_everything_once_and_removes_the_old_outbox() {
     assert!(!device.old.exists());
     // 再点一次：已经没有了，不是失败。
     assert_eq!(device.recover(&item.id).await, Recovered { records: 0, is_complete: true });
+}
+
+/// 原来的 Hub 还欠着一次删除：并完之后也留着它，换回去时接着用。
+#[tokio::test(start_paused = true)]
+async fn an_outbox_that_still_owes_a_deletion_stays_after_it_was_recovered() {
+    let device = device(OTHER_HUB);
+    device.old().erase(range(0, 60)).unwrap();
+    let id = device.others.waiting().unwrap().remove(0).id;
+    assert_eq!(device.recover(&id).await, Recovered { records: 4, is_complete: true });
+    assert_eq!(batches(&device.current), ids(3..=6));
+    assert_eq!(device.current.pending_hub_erases().unwrap(), []);
+    assert_eq!(device.others.waiting().unwrap(), []);
+
+    let old = device.old();
+    let pending: Vec<_> = old.pending_hub_erases().unwrap().iter().map(|erase| erase.range).collect();
+    assert_eq!(pending, [range(0, 60)]);
+    old.append(&batch(7, 300)).unwrap();
+    assert_eq!(accounted(&old), [("erased", 1, 2), ("reinstall", 3, 6), ("", 7, 7)]);
 }
 
 #[tokio::test(start_paused = true)]
@@ -248,9 +279,15 @@ fn a_discarded_outbox_is_gone_but_not_the_deletions_it_still_owes() {
     assert_eq!(device.old().status().unwrap().batches, 6);
     device.old().erase(range(0, 30)).unwrap();
     device.others.discard(&id).unwrap();
-    let old = device.old().status().unwrap();
-    assert_eq!((old.pending(), old.images, old.pending_erases), (0, 0, 1));
+    let old = device.old();
+    let status = old.status().unwrap();
+    assert_eq!((status.pending(), status.images, status.pending_erases), (0, 0, 1));
     assert_eq!(device.others.waiting().unwrap(), []);
+    // 换回那个 Hub 时接着用：只有真正删除过的时间段还挡着，序号也都有交代。
+    assert!(!old.append(&batch(7, 20)).unwrap());
+    assert!(old.append(&batch(8, 60)).unwrap());
+    assert_eq!(accounted(&old), [("erased", 1, 6), ("", 7, 7)]);
+    drop(old);
 
     let device = self::device(HUB);
     device.others.discard(&device.others.waiting().unwrap()[0].id).unwrap();

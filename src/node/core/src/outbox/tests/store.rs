@@ -213,7 +213,7 @@ fn erasing_a_range_leaves_gaps_and_keeps_later_records_in_it_out() {
         outbox.append(&batch_with_image(n, i64::from(n) * 60, u8::try_from(n).unwrap())).unwrap();
     }
     // 两端都包含；端点颠倒也一样。
-    let id = outbox.erase(range(240, 120)).unwrap();
+    let id = outbox.erase(range(240, 120)).unwrap().unwrap();
     let records = due(&outbox);
     let kinds: Vec<_> = records.iter().map(|record| (record.seq, last_seq(record), record.kind)).collect();
     let expected =
@@ -235,6 +235,43 @@ fn erasing_a_range_leaves_gaps_and_keeps_later_records_in_it_out() {
     assert_eq!(pending.iter().map(|erase| (erase.id, erase.range)).collect::<Vec<_>>(), [(id, range(120, 240))]);
     outbox.mark_hub_erased(id).unwrap();
     assert!(outbox.pending_hub_erases().unwrap().is_empty());
+}
+
+/// 删除"今天"时终点在未来：之后采到的不能被它一直丢掉。
+#[test]
+fn a_range_that_reaches_into_the_future_is_erased_up_to_now() {
+    let directory = tempfile::tempdir().unwrap();
+    let outbox = open(directory.path());
+    let pending = || outbox.pending_hub_erases().unwrap().iter().map(|erase| erase.range).collect::<Vec<_>>();
+    outbox.append(&batch(1, 3000)).unwrap();
+    outbox.erase(range(0, 86_400)).unwrap();
+    assert_eq!(pending(), [range(0, 3600)]);
+    // 删除之前采到、现在才封装好的仍然不写。
+    assert!(!outbox.append(&batch(2, 3600)).unwrap());
+    assert!(outbox.append(&batch(3, 3601)).unwrap());
+
+    // 整段都在未来：没有可删的，也不欠 Hub 什么。
+    assert_eq!(outbox.erase(range(7200, 9000)).unwrap(), None);
+    assert_eq!(pending().len(), 1);
+    assert!(outbox.append(&batch(4, 8000)).unwrap());
+}
+
+/// 系统时间被往回调过：存着的内容可能晚于现在。它们在要删的时间段里，照样要删。
+#[test]
+fn what_is_dated_after_now_is_erased_too() {
+    let directory = tempfile::tempdir().unwrap();
+    let outbox = open(directory.path());
+    // 批次已经上传，面还等着识别。
+    outbox.append(&batch_of(1, 5400, vec![deferred_surface(surface_id(1, 1), None)])).unwrap();
+    settle(&outbox, &due(&outbox)[0], Verdict::Concluded);
+    outbox.append(&batch(2, 5000)).unwrap();
+    outbox.append(&batch(3, 9000)).unwrap();
+
+    outbox.erase(range(0, 6000)).unwrap();
+    assert_eq!(outbox.pending_hub_erases().unwrap()[0].range, range(0, 5400));
+    assert!(outbox.pending_recognitions(10).unwrap().is_empty());
+    let kinds: Vec<_> = due(&outbox).iter().map(|record| (record.seq, record.kind)).collect();
+    assert_eq!(kinds, [(2, RecordKind::Gap), (3, RecordKind::Batch)]);
 }
 
 #[test]
