@@ -1,8 +1,14 @@
-//! 这台 Mac 的名字与地址：配对时显示给用户，或让别的设备连过来。
+//! 这台 Mac 的名字与地址：配对时显示给用户，或让别的设备连过来；以及系统的语言。
 
 use std::net::Ipv4Addr;
 
+use amai_node_core::preferences::{Preference, PreferenceStore};
+use objc2::rc::autoreleasepool;
+use objc2_core_foundation::kCFPreferencesAnyApplication;
+use objc2_foundation::NSLocale;
 use objc2_system_configuration::SCDynamicStore;
+
+use super::DefaultsPreferences;
 
 /// 系统设置里的电脑名称。没有设置时为 `Mac`。
 pub fn device_name() -> String {
@@ -11,6 +17,19 @@ pub fn device_name() -> String {
         .map(|name| name.to_string())
         .filter(|name| !name.trim().is_empty())
         .unwrap_or_else(|| "Mac".into())
+}
+
+/// 系统的首选语言，从最想要的开始。
+///
+/// 从全局域读：`NSLocale` 给出的列表先看应用自己的选择。用户在应用里选过语言的话就不知道系统用的是什么了，改回
+/// "跟随系统"要到下次启动才生效。
+pub fn languages() -> Vec<String> {
+    // SAFETY: 读取系统提供的常量。
+    let everyone = DefaultsPreferences::new(unsafe { kCFPreferencesAnyApplication }.to_string());
+    match everyone.get("AppleLanguages") {
+        Some(Preference::List(languages)) if !languages.is_empty() => languages,
+        _ => autoreleasepool(|_| NSLocale::preferredLanguages().iter().map(|tag| tag.to_string()).collect()),
+    }
 }
 
 /// 已连接的网络接口的 IPv4 地址，最后是 Bonjour 名称（`….local`）。
