@@ -6,6 +6,8 @@
 use std::fs::{File, OpenOptions};
 use std::io::{self, Write};
 use std::path::Path;
+use std::thread::sleep;
+use std::time::{Duration, Instant};
 
 use tempfile::NamedTempFile;
 
@@ -25,8 +27,7 @@ fn write(path: &Path, contents: &[u8], durable: bool) -> io::Result<()> {
     if durable {
         temporary.as_file().sync_all()?;
     }
-    temporary.persist(path)?;
-    Ok(())
+    put_in_place(temporary, path)
 }
 
 /// 换掉（或新建）用户自己的文件夹里的文件（导出）。权限不收紧：原有的保持不变，新文件用系统的缺省权限。
@@ -37,8 +38,43 @@ pub(crate) fn replace_shared(path: &Path, contents: &[u8]) -> io::Result<()> {
     if let Ok(existing) = std::fs::metadata(path) {
         temporary.as_file().set_permissions(existing.permissions())?;
     }
-    temporary.persist(path)?;
-    Ok(())
+    put_in_place(temporary, path)
+}
+
+fn put_in_place(temporary: NamedTempFile, path: &Path) -> io::Result<()> {
+    let mut temporary = Some(temporary);
+    when_free(|| match temporary.take().expect("given back after every failure").persist(path) {
+        Ok(_) => Ok(()),
+        Err(failed) => {
+            temporary = Some(failed.file);
+            Err(failed.error)
+        }
+    })
+}
+
+/// 做一次文件操作；文件正被别的程序占着时等它放开，至多两秒，之后把错误交给调用方。
+///
+/// 只在 Windows 上会等：杀毒与索引程序会短暂打开刚写好的文件，这时它换不掉、删不掉，有时也读不了。
+pub(crate) fn when_free<T>(mut attempt: impl FnMut() -> io::Result<T>) -> io::Result<T> {
+    const LONGEST_WAIT: Duration = Duration::from_secs(2);
+    const LONGEST_PAUSE: Duration = Duration::from_millis(100);
+    let started = Instant::now();
+    let mut pause = Duration::from_millis(5);
+    loop {
+        match attempt() {
+            Err(error) if is_occupied(&error) && started.elapsed() < LONGEST_WAIT => {
+                sleep(pause);
+                pause = (pause * 2).min(LONGEST_PAUSE);
+            }
+            result => return result,
+        }
+    }
+}
+
+fn is_occupied(error: &io::Error) -> bool {
+    /// `ERROR_ACCESS_DENIED`、`ERROR_SHARING_VIOLATION`、`ERROR_LOCK_VIOLATION`。
+    const OCCUPIED: [i32; 3] = [5, 32, 33];
+    cfg!(windows) && error.raw_os_error().is_some_and(|code| OCCUPIED.contains(&code))
 }
 
 /// 用户自己的文件夹里的临时文件，权限是系统的缺省。
@@ -104,6 +140,28 @@ mod tests {
         std::fs::write(target.join("inside"), "kept").unwrap();
         assert!(replace(&target, b"new").is_err());
         assert_eq!(std::fs::read(target.join("inside")).unwrap(), b"kept");
+        assert_eq!(std::fs::read_dir(directory.path()).unwrap().count(), 1);
+    }
+
+    #[test]
+    fn a_file_in_use_is_replaced_once_it_is_free() {
+        let directory = tempfile::tempdir().unwrap();
+        let target = directory.path().join("settings.json");
+        std::fs::write(&target, "old").unwrap();
+        let mut reading = File::options();
+        reading.read(true);
+        // 不允许别人改名或删除，与杀毒程序打开文件的方式相同。
+        #[cfg(windows)]
+        std::os::windows::fs::OpenOptionsExt::share_mode(&mut reading, 1);
+        let scanner = reading.open(&target).unwrap();
+        std::thread::scope(|scope| {
+            scope.spawn(|| {
+                sleep(Duration::from_millis(200));
+                drop(scanner);
+            });
+            replace(&target, b"new").unwrap();
+        });
+        assert_eq!(std::fs::read(&target).unwrap(), b"new");
         assert_eq!(std::fs::read_dir(directory.path()).unwrap().count(), 1);
     }
 

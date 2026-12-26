@@ -1,0 +1,442 @@
+//! 从系统那里看实际的样子，像用户那样按键与点击。除了注明的，都在主线程上调用。
+
+use std::collections::HashMap;
+use std::ffi::c_void;
+use std::path::Path;
+use std::thread::sleep;
+use std::time::Duration;
+
+use tauri::{AppHandle, Manager};
+use webview2_com::CallDevToolsProtocolMethodCompletedHandler;
+use windows::Win32::Foundation::{CloseHandle, HANDLE, HWND, LPARAM, POINT, RECT, WPARAM};
+use windows::Win32::Graphics::Dwm::{DWMSBT_TRANSIENTWINDOW, DWMWA_SYSTEMBACKDROP_TYPE, DwmGetWindowAttribute};
+use windows::Win32::Graphics::Gdi::{
+    BI_RGB, BITMAPINFO, BITMAPINFOHEADER, BitBlt, CreateCompatibleBitmap, CreateCompatibleDC, DIB_RGB_COLORS, DeleteDC,
+    DeleteObject, GetDC, GetDIBits, GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromWindow,
+    ReleaseDC, SRCCOPY, SelectObject,
+};
+use windows::Win32::System::Diagnostics::ToolHelp::{
+    CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW, TH32CS_SNAPPROCESS,
+};
+use windows::Win32::System::ProcessStatus::{GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS_EX2};
+use windows::Win32::System::StationsAndDesktops::{CloseDesktop, DESKTOP_READOBJECTS, OpenInputDesktop};
+use windows::Win32::System::Threading::{GetCurrentThreadId, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION};
+use windows::Win32::UI::Input::KeyboardAndMouse::{
+    INPUT, INPUT_0, INPUT_KEYBOARD, INPUT_MOUSE, KEYBDINPUT, KEYEVENTF_KEYUP, MAPVK_VK_TO_VSC, MOUSE_EVENT_FLAGS,
+    MOUSEEVENTF_ABSOLUTE, MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP, MOUSEEVENTF_MOVE, MOUSEINPUT, MapVirtualKeyW,
+    SendInput, VIRTUAL_KEY, VK_CONTROL, VK_MENU,
+};
+use windows::Win32::UI::WindowsAndMessaging::{
+    EndMenu, FindWindowExW, FindWindowW, GA_ROOT, GUI_POPUPMENUMODE, GUITHREADINFO, GWL_EXSTYLE, GetAncestor,
+    GetClientRect, GetForegroundWindow, GetGUIThreadInfo, GetSystemMetrics, GetWindowLongPtrW, GetWindowRect,
+    GetWindowTextW, GetWindowThreadProcessId, IsWindowVisible, MINMAXINFO, PostMessageW, SM_CXSCREEN, SM_CYSCREEN,
+    SMTO_NORMAL, SWP_NOACTIVATE, SWP_NOZORDER, SendMessageTimeoutW, SendMessageW, SetWindowPos, WINDOW_EX_STYLE,
+    WM_CLOSE, WM_ENDSESSION, WM_GETMINMAXINFO, WM_QUERYENDSESSION, WM_RBUTTONUP, WS_EX_APPWINDOW, WS_EX_TOOLWINDOW,
+    WS_EX_TOPMOST, WindowFromPoint,
+};
+use windows::core::{HSTRING, PCWSTR, w};
+
+use super::{Check, Seen, pause};
+use crate::bridge::Page;
+use crate::demo::bystander::{Running, TITLE};
+use crate::system_window;
+
+fn window(app: &AppHandle, page: Page) -> Option<HWND> {
+    app.get_webview_window(page.label())?.hwnd().ok()
+}
+
+fn rect(window: HWND) -> RECT {
+    let mut rect = RECT::default();
+    // SAFETY: `rect` 可写；窗口不在时是空的。
+    let _ = unsafe { GetWindowRect(window, &mut rect) };
+    rect
+}
+
+pub(super) fn look(app: &AppHandle, page: Page) -> Option<Seen> {
+    let window = window(app, page)?;
+    let RECT { left, top, right, bottom } = rect(window);
+    let mut title = [0; 128];
+    // SAFETY: 缓冲区可写；窗口还在。
+    let (is_visible, has_keyboard, length) = unsafe {
+        (IsWindowVisible(window).as_bool(), GetForegroundWindow() == window, GetWindowTextW(window, &mut title))
+    };
+    Some(Seen {
+        is_visible,
+        has_keyboard,
+        x: left.into(),
+        y: top.into(),
+        width: (right - left).into(),
+        height: (bottom - top).into(),
+        title: String::from_utf16_lossy(&title[..length as usize]),
+    })
+}
+
+/// 锁着屏、没有登录时，普通的桌面打不开。
+pub(super) fn is_desktop_usable() -> bool {
+    // SAFETY: 句柄打开之后立即关闭。
+    unsafe {
+        let Ok(desktop) = OpenInputDesktop(Default::default(), false, DESKTOP_READOBJECTS) else { return false };
+        CloseDesktop(desktop).is_ok() && !GetForegroundWindow().is_invalid()
+    }
+}
+
+/// 内容区的最小尺寸，按缩放换算之前。
+pub(super) fn minimum_size(app: &AppHandle, page: Page) -> Option<(i32, i32)> {
+    let scale = app.get_webview_window(page.label())?.scale_factor().ok()?;
+    let window = window(app, page)?;
+    let (outer, mut inner, mut limits) = (rect(window), RECT::default(), MINMAXINFO::default());
+    // SAFETY: 窗口由本线程创建；两个指针在调用期间有效。
+    unsafe {
+        GetClientRect(window, &mut inner).ok()?;
+        SendMessageW(window, WM_GETMINMAXINFO, None, Some(LPARAM(&raw mut limits as isize)));
+    }
+    let content = |minimum: i32, outer: i32, inner: i32| (f64::from(minimum - (outer - inner)) / scale).round() as i32;
+    Some((
+        content(limits.ptMinTrackSize.x, outer.right - outer.left, inner.right),
+        content(limits.ptMinTrackSize.y, outer.bottom - outer.top, inner.bottom),
+    ))
+}
+
+pub(super) fn can_be_woken() -> bool {
+    true
+}
+
+// MARK: 面板
+
+/// 面板的样子里不对的地方。
+pub(super) fn problems_of_panel(app: &AppHandle) -> Vec<String> {
+    let Some(panel) = window(app, Page::Assistant) else { return vec!["no panel".into()] };
+    let mut problems = Vec::new();
+    let mut require = |holds: bool, what: &str| {
+        if !holds {
+            problems.push(what.to_owned());
+        }
+    };
+    let mut backdrop = 0i32;
+    let mut monitor = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() };
+    // SAFETY: 窗口由本线程创建；各个指针可写，大小与它们一致。
+    let style = unsafe {
+        let _ = DwmGetWindowAttribute(panel, DWMWA_SYSTEMBACKDROP_TYPE, (&raw mut backdrop).cast(), 4);
+        let _ = GetMonitorInfoW(MonitorFromWindow(panel, MONITOR_DEFAULTTONEAREST), &mut monitor);
+        WINDOW_EX_STYLE(GetWindowLongPtrW(panel, GWL_EXSTYLE) as u32)
+    };
+    require(style.contains(WS_EX_TOPMOST), "it is not above other windows");
+    require(style.contains(WS_EX_TOOLWINDOW) && !style.contains(WS_EX_APPWINDOW), "it is in the taskbar");
+    require(backdrop == DWMSBT_TRANSIENTWINDOW.0, "it has no acrylic behind it");
+    let (own, work) = (rect(panel), monitor.rcWork);
+    let gap = (work.right - own.right, work.bottom - own.bottom);
+    require(gap == (20, 20), &format!("it is {gap:?} from the corner"));
+    problems
+}
+
+pub(super) fn move_panel(app: &AppHandle) {
+    if let Some(panel) = window(app, Page::Assistant) {
+        // SAFETY: 窗口由本线程创建。
+        let _ = unsafe { SetWindowPos(panel, None, 1100, 300, 520, 640, SWP_NOZORDER | SWP_NOACTIVATE) };
+    }
+}
+
+/// 用鼠标拖顶栏与边缘。
+pub(super) async fn drag_panel(check: &mut Check) {
+    let place = async |check: &Check| check.seen(Page::Assistant).await.expect("the panel is open");
+    let before = place(check).await;
+    let (x, y) = (before.x as i32, before.y as i32);
+    let dragged = drag((x + 200, y + 26), (x + 260, y + 66));
+    pause(300).await;
+    let after = place(check).await;
+    let is_moved = (after.x - before.x, after.y - before.y) == (60.0, 40.0) && after.width == before.width;
+    check.expect("the panel can be dragged by its title bar", dragged && is_moved, (&before, &after));
+
+    let edge = ((after.x + after.width) as i32 - 2, y + 300);
+    let dragged = drag(edge, (edge.0 + 50, edge.1));
+    pause(300).await;
+    let wider = place(check).await;
+    let is_wider = (wider.width - after.width - 50.0).abs() <= 2.0 && wider.x == after.x;
+    check.expect("the panel can be resized by its edge", dragged && is_wider, (&after, &wider));
+
+    for _ in 0..2 {
+        click((x + 260, y + 66));
+    }
+    pause(500).await;
+    let clicked = place(check).await;
+    check.expect("a double click on its title bar does not maximize it", clicked == wider, clicked);
+}
+
+pub(super) fn click_close(app: &AppHandle, page: Page) {
+    if let Some(window) = window(app, page) {
+        // SAFETY: 窗口由本线程创建。
+        let _ = unsafe { PostMessageW(Some(window), WM_CLOSE, WPARAM(0), LPARAM(0)) };
+    }
+}
+
+// MARK: 鼠标与键盘（可以在任意线程上调用）
+
+fn send(input: INPUT_0, kind: windows::Win32::UI::Input::KeyboardAndMouse::INPUT_TYPE) {
+    let input = INPUT { r#type: kind, Anonymous: input };
+    // SAFETY: 大小与类型一致。
+    unsafe { SendInput(&[input], size_of::<INPUT>() as i32) };
+    sleep(Duration::from_millis(15));
+}
+
+fn mouse((x, y): (i32, i32), flags: MOUSE_EVENT_FLAGS) {
+    // SAFETY: 没有调用条件。
+    let (width, height) = unsafe { (GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN)) };
+    let scaled = |value: i32, length: i32| (value * 65536 + 32768) / length;
+    let input = MOUSEINPUT {
+        dx: scaled(x, width),
+        dy: scaled(y, height),
+        dwFlags: flags | MOUSEEVENTF_ABSOLUTE | MOUSEEVENTF_MOVE,
+        ..Default::default()
+    };
+    send(INPUT_0 { mi: input }, INPUT_MOUSE);
+}
+
+/// 这个位置上是不是检查自己的窗口（面板，或者另一个应用）。不是时不点：那里可能是用户的窗口。
+fn is_ours((x, y): (i32, i32)) -> bool {
+    // SAFETY: 没有调用条件；窗口不在时得到空的。
+    unsafe {
+        let root = GetAncestor(WindowFromPoint(POINT { x, y }), GA_ROOT);
+        let mut title = [0; 128];
+        let length = GetWindowTextW(root, &mut title) as usize;
+        let title = String::from_utf16_lossy(&title[..length]);
+        process_of(root) == std::process::id() || title == TITLE
+    }
+}
+
+fn process_of(window: HWND) -> u32 {
+    let mut process = 0;
+    // SAFETY: `process` 可写。
+    unsafe { GetWindowThreadProcessId(window, Some(&mut process)) };
+    process
+}
+
+fn click(at: (i32, i32)) -> bool {
+    if !is_ours(at) {
+        return false;
+    }
+    mouse(at, MOUSE_EVENT_FLAGS(0));
+    mouse(at, MOUSEEVENTF_LEFTDOWN);
+    mouse(at, MOUSEEVENTF_LEFTUP);
+    true
+}
+
+fn drag(from: (i32, i32), to: (i32, i32)) -> bool {
+    const STEPS: i32 = 10;
+    if !is_ours(from) {
+        return false;
+    }
+    mouse(from, MOUSE_EVENT_FLAGS(0));
+    mouse(from, MOUSEEVENTF_LEFTDOWN);
+    sleep(Duration::from_millis(80));
+    for step in 1..=STEPS {
+        let part = |from: i32, to: i32| from + (to - from) * step / STEPS;
+        mouse((part(from.0, to.0), part(from.1, to.1)), MOUSE_EVENT_FLAGS(0));
+    }
+    sleep(Duration::from_millis(80));
+    mouse(to, MOUSEEVENTF_LEFTUP);
+    true
+}
+
+fn key(code: VIRTUAL_KEY, is_down: bool) {
+    // SAFETY: 没有调用条件。
+    let scan = unsafe { MapVirtualKeyW(code.0.into(), MAPVK_VK_TO_VSC) } as u16;
+    let flags = if is_down { Default::default() } else { KEYEVENTF_KEYUP };
+    let input = KEYBDINPUT { wVk: code, wScan: scan, dwFlags: flags, ..Default::default() };
+    send(INPUT_0 { ki: input }, INPUT_KEYBOARD);
+}
+
+/// 依次按下，再倒着松开。
+fn press(keys: &[VIRTUAL_KEY]) {
+    for &code in keys {
+        key(code, true);
+    }
+    for &code in keys.iter().rev() {
+        key(code, false);
+    }
+}
+
+pub(super) async fn press_hot_key(_: &Check) {
+    let letter = VIRTUAL_KEY(u16::from(b'T'));
+    press(&[VK_CONTROL, VK_MENU, letter]);
+}
+
+// MARK: 另一个应用（可以在任意线程上调用）
+
+pub(super) fn window_of(process: u32) -> bool {
+    other_window(process).is_some()
+}
+
+fn other_window(process: u32) -> Option<HWND> {
+    // SAFETY: 字符串在调用期间有效。
+    let window = unsafe { FindWindowW(PCWSTR::null(), &HSTRING::from(TITLE)) }.ok()?;
+    // SAFETY: 窗口不在时是假。
+    (process_of(window) == process && unsafe { IsWindowVisible(window) }.as_bool()).then_some(window)
+}
+
+pub(super) fn switch_to(other: &mut Running) {
+    let Some(window) = other_window(other.id()) else { return };
+    let RECT { left, top, right, bottom } = rect(window);
+    if !click(((left + right) / 2, (top + bottom) / 2)) {
+        println!("      the other app is covered by another window");
+    }
+}
+
+// MARK: 菜单
+
+/// 打开托盘的菜单，做 `change`，看它是不是一直开着，再关掉。菜单的样子存成 `<name>.bmp`。
+pub(super) async fn menu_while(check: &Check, name: &str, change: impl AsyncFn(&Check)) -> bool {
+    /// 托盘图标的库用的消息。
+    const TRAY_ICON: u32 = 6002;
+    // SAFETY: 主线程的编号在主线程上取；`info` 可写，大小已经填好。
+    let main = check.on_main(|_| unsafe { GetCurrentThreadId() }).await;
+    let is_open = || {
+        let mut info = GUITHREADINFO { cbSize: size_of::<GUITHREADINFO>() as u32, ..Default::default() };
+        let read = unsafe { GetGUIThreadInfo(main, &mut info) };
+        read.is_ok() && info.flags.0 & GUI_POPUPMENUMODE.0 != 0
+    };
+    let Some(tray) = own_window(w!("tray_icon_app")) else { return false };
+    // SAFETY: 窗口属于这个进程。
+    let _ = unsafe { PostMessageW(Some(tray), TRAY_ICON, WPARAM(0), LPARAM(WM_RBUTTONUP as isize)) };
+    let opened = check.until(|_| is_open()).await;
+    pause(400).await;
+    if let Some(menu) = own_window(w!("#32768")) {
+        capture(rect(menu), Path::new(&format!("{name}.bmp")));
+    }
+    change(check).await;
+    let stayed = is_open();
+    // SAFETY: 菜单由主线程打开，在主线程上关。
+    let _ = check.on_main(|_| unsafe { EndMenu() }.is_ok()).await;
+    let closed = check.until(|_| !is_open()).await;
+    opened && stayed && closed
+}
+
+/// 这个进程的一个顶层窗口。
+fn own_window(class: PCWSTR) -> Option<HWND> {
+    let mut after = None;
+    loop {
+        // SAFETY: 字符串是静态的；窗口在两次调用之间没有了时，从头开始或失败。
+        after = Some(unsafe { FindWindowExW(None, after, class, PCWSTR::null()) }.ok()?);
+        if after.is_some_and(|window| process_of(window) == std::process::id()) {
+            return after;
+        }
+    }
+}
+
+/// 把屏幕上的一块存成图像。只用来看检查自己的窗口。
+fn capture(area: RECT, file: &Path) {
+    let (width, height) = (area.right - area.left, area.bottom - area.top);
+    let mut pixels = vec![0u8; (width * height * 4) as usize];
+    let header = BITMAPINFOHEADER {
+        biSize: size_of::<BITMAPINFOHEADER>() as u32,
+        biWidth: width,
+        biHeight: height,
+        biPlanes: 1,
+        biBitCount: 32,
+        biCompression: BI_RGB.0,
+        ..Default::default()
+    };
+    // SAFETY: 各个句柄都在这里建立与释放；缓冲区的大小与图像一致。
+    unsafe {
+        let screen = GetDC(None);
+        let memory = CreateCompatibleDC(Some(screen));
+        let bitmap = CreateCompatibleBitmap(screen, width, height);
+        let previous = SelectObject(memory, bitmap.into());
+        let _ = BitBlt(memory, 0, 0, width, height, Some(screen), area.left, area.top, SRCCOPY);
+        SelectObject(memory, previous);
+        let mut info = BITMAPINFO { bmiHeader: header, ..Default::default() };
+        let into: *mut c_void = pixels.as_mut_ptr().cast();
+        GetDIBits(memory, bitmap, 0, height as u32, Some(into), &mut info, DIB_RGB_COLORS);
+        let _ = DeleteObject(bitmap.into());
+        let _ = DeleteDC(memory);
+        ReleaseDC(None, screen);
+    }
+    let offset = 14 + header.biSize;
+    let mut bytes = b"BM".to_vec();
+    bytes.extend((offset + pixels.len() as u32).to_le_bytes());
+    bytes.extend([0; 4]);
+    bytes.extend(offset.to_le_bytes());
+    // SAFETY: 结构体里都是整数，没有空隙。
+    bytes.extend(unsafe { std::slice::from_raw_parts((&raw const header).cast::<u8>(), header.biSize as usize) });
+    bytes.extend(pixels);
+    if let Err(error) = std::fs::write(file, bytes) {
+        println!("      {}: {error}", file.display());
+    }
+}
+
+// MARK: 进程
+
+pub(super) fn crash(app: &AppHandle, page: Page) -> bool {
+    let Some(window) = app.get_webview_window(page.label()) else { return false };
+    let asked = window.with_webview(|webview| {
+        let done = CallDevToolsProtocolMethodCompletedHandler::create(Box::new(|_, _| Ok(())));
+        // SAFETY: 在主线程上，对象由 Tauri 持有。
+        let _ = unsafe {
+            webview
+                .controller()
+                .CoreWebView2()
+                .and_then(|webview| webview.CallDevToolsProtocolMethod(w!("Page.crash"), w!("{}"), &done))
+        };
+    });
+    asked.is_ok()
+}
+
+/// 这个进程与它的全部子孙占用的内存（MB，独占的工作集，与任务管理器的"内存"一列相同）。
+pub(super) fn processes(_: &AppHandle) -> Vec<(String, f64)> {
+    let mut parents = HashMap::new();
+    // SAFETY: 句柄在这里关闭；结构体的大小已经填好。
+    unsafe {
+        let Ok(snapshot) = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) else { return Vec::new() };
+        let mut entry = PROCESSENTRY32W { dwSize: size_of::<PROCESSENTRY32W>() as u32, ..Default::default() };
+        let mut next = Process32FirstW(snapshot, &mut entry);
+        while next.is_ok() {
+            parents.insert(entry.th32ProcessID, entry.th32ParentProcessID);
+            next = Process32NextW(snapshot, &mut entry);
+        }
+        let _ = CloseHandle(snapshot);
+    }
+    let own = std::process::id();
+    let depth = |mut process: u32| {
+        for depth in 0..8 {
+            if process == own {
+                return Some(depth);
+            }
+            process = *parents.get(&process)?;
+        }
+        None
+    };
+    let mut measured: Vec<_> =
+        parents.keys().filter_map(|&process| Some((depth(process)?, memory(process)?))).collect();
+    measured.sort_by(|a, b| a.0.cmp(&b.0).then(b.1.total_cmp(&a.1)));
+    let name = |depth| ["app", "browser"].get(depth as usize).copied().unwrap_or("web").to_owned();
+    measured.into_iter().map(|(depth, megabytes)| (name(depth), megabytes)).collect()
+}
+
+fn memory(process: u32) -> Option<f64> {
+    let mut counters =
+        PROCESS_MEMORY_COUNTERS_EX2 { cb: size_of::<PROCESS_MEMORY_COUNTERS_EX2>() as u32, ..Default::default() };
+    // SAFETY: 句柄在这里关闭；结构体的大小已经填好。
+    unsafe {
+        let handle: HANDLE = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, process).ok()?;
+        let read = GetProcessMemoryInfo(handle, (&raw mut counters).cast(), counters.cb);
+        let _ = CloseHandle(handle);
+        read.ok()?;
+    }
+    Some((counters.PrivateWorkingSetSize as f64 / 1_048_576.0 * 10.0).round() / 10.0)
+}
+
+/// 像系统注销时那样通知应用。在别的线程上调用，返回时应用已经处理完。
+pub(super) fn end_session(state_directory: &Path) -> bool {
+    // SAFETY: 字符串在调用期间有效；窗口属于这个进程。
+    unsafe {
+        let class = HSTRING::from(system_window::CLASS);
+        let Ok(window) = FindWindowW(&class, &system_window::title(state_directory)) else { return false };
+        let send = |message, wparam| {
+            let mut answer = 0;
+            SendMessageTimeoutW(window, message, WPARAM(wparam), LPARAM(0), SMTO_NORMAL, 10_000, Some(&mut answer));
+            answer
+        };
+        let agreed = send(WM_QUERYENDSESSION, 0) == 1;
+        send(WM_ENDSESSION, 1);
+        agreed
+    }
+}

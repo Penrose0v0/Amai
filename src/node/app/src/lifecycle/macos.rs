@@ -1,4 +1,4 @@
-//! 菜单里的退出、注销、关机都走 AppKit 的 `terminate:`：应用的代理说"等一下"，收尾之后再答复。
+//! 菜单里的退出、注销、关机都走 AppKit 的 `terminate:`：应用的代理说"等一下"，收尾之后再答复。SIGINT 与 SIGTERM 也转到那里。
 
 use std::io;
 use std::os::unix::process::CommandExt;
@@ -9,7 +9,9 @@ use objc2::ffi::class_addMethod;
 use objc2::runtime::{AnyObject, Imp, NSObjectProtocol, Sel};
 use objc2::{MainThreadMarker, sel};
 use objc2_app_kit::{NSApplication, NSApplicationTerminateReply};
+use rustix::process::{Signal, getpid, kill_process};
 use tauri::{AppHandle, Manager};
+use tokio::signal::unix::{SignalKind, signal};
 
 use crate::app::Parts;
 use crate::macos::{When, bundle_path, on_main_loop};
@@ -17,8 +19,39 @@ use crate::macos::{When, bundle_path, on_main_loop};
 /// 代理的方法是一个普通函数，要从这里取到应用。
 static APP: OnceLock<AppHandle> = OnceLock::new();
 
-/// 让应用的代理在退出之前先收尾。事件循环的库自己定义了代理，没有实现这个方法，这里给它补上。
+/// 从现在起，无论怎样退出都先收尾。在主线程上、tokio 的运行时里调用一次。
 pub(crate) fn install(app: &AppHandle) {
+    delay_termination(app);
+    if let Err(error) = quit_on_signals(app) {
+        tracing::error!(%error, "signals are not handled; they will end the app without winding down");
+    }
+}
+
+/// 终端或者系统的工具要求结束。第二次就不再等，立即结束。
+fn quit_on_signals(app: &AppHandle) -> io::Result<()> {
+    let mut interrupt = signal(SignalKind::interrupt())?;
+    let mut terminate = signal(SignalKind::terminate())?;
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        let mut next = async || {
+            tokio::select! {
+                _ = interrupt.recv() => "SIGINT",
+                _ = terminate.recv() => "SIGTERM",
+            }
+        };
+        let name = next().await;
+        tracing::info!(signal = name, "asked to quit");
+        quit(&app);
+        let name = next().await;
+        tracing::warn!(signal = name, "asked to quit again; not waiting any longer");
+        // 正常退出时还要做一些清理，没有响应的可能正是它们。
+        let _ = kill_process(getpid(), Signal::KILL);
+    });
+    Ok(())
+}
+
+/// 让应用的代理在退出之前先收尾。事件循环的库自己定义了代理，没有实现这个方法，这里给它补上。
+fn delay_termination(app: &AppHandle) {
     let main = MainThreadMarker::new().expect("the app is set up on the main thread");
     let application = NSApplication::sharedApplication(main);
     let Some(delegate) = application.delegate() else {

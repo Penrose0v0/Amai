@@ -8,10 +8,13 @@ use windows::Win32::UI::Controls::{
     TASKDIALOG_BUTTON, TASKDIALOGCONFIG, TDF_ALLOW_DIALOG_CANCELLATION, TDF_POSITION_RELATIVE_TO_WINDOW,
     TDF_SIZE_TO_CONTENT, TaskDialogIndirect,
 };
+use windows::Win32::UI::HiDpi::{DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetProcessDpiAwarenessContext};
 use windows::Win32::UI::Shell::{
     FOS_FORCEFILESYSTEM, FOS_PICKFOLDERS, FileOpenDialog, IFileOpenDialog, SIGDN_FILESYSPATH,
 };
-use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId, IDCANCEL};
+use windows::Win32::UI::WindowsAndMessaging::{
+    GetForegroundWindow, GetWindowThreadProcessId, IDCANCEL, MB_ICONERROR, MB_SETFOREGROUND, MessageBoxW,
+};
 use windows::core::{HSTRING, PCWSTR, Result, w};
 
 use super::Question;
@@ -25,6 +28,15 @@ pub(super) fn confirm(question: Question, reply: Sender<bool>) {
         });
         let _ = reply.send(answer);
     });
+}
+
+/// 用最简单的那一种：窗口库与它的样式这时可能都还没有起来。
+pub(super) fn tell(title: &str, detail: &str) {
+    // SAFETY: 字符串在调用期间有效，关掉之后才返回。放大率已经定过时第一个调用只是失败，不影响显示。
+    unsafe {
+        let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+        MessageBoxW(None, &HSTRING::from(detail), &HSTRING::from(title), MB_ICONERROR | MB_SETFOREGROUND);
+    }
 }
 
 pub(super) fn choose_folder(reply: Sender<Option<PathBuf>>) {

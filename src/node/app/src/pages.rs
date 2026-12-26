@@ -9,6 +9,9 @@ mod system;
 #[path = "pages/windows.rs"]
 mod system;
 
+#[cfg(all(feature = "demo", target_os = "macos"))]
+pub(crate) use system::FRAME_NAME;
+
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::Mutex;
@@ -182,7 +185,7 @@ impl Pages {
         if page != Page::Assistant {
             self.unseen.lock().unwrap().insert(page);
         }
-        let window = system::decorate(builder, page).build()?;
+        let window = system::decorate(builder, app, page).build()?;
 
         let events = window.clone();
         window.on_window_event(move |event| on_window_event(&events, page, event));
