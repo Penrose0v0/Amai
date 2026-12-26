@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input'
 import { ChangeHubAddressError, DeviceService, JoinError } from '@/gen/amai/node/v1/devices_pb'
 import { HubPhase, NodeService, type HubConnection } from '@/gen/amai/node/v1/node_pb'
 import { t } from '@/lib/i18n'
+import { isComposing } from '@/lib/platform'
 import { rpcMutation } from '@/lib/rpc'
 import { JoinHubDialog } from '@/windows/join/join-dialog'
 import { joinErrorText } from '@/windows/join/join-text'
@@ -108,7 +109,7 @@ function AddressRows({ address }: { address: string }) {
                 readOnly={change.isPending}
                 value={typed}
                 onChange={(event) => setTyped(event.target.value)}
-                onKeyDown={(event) => (event.key === 'Escape' && !change.isPending ? cancel() : undefined)}
+                onKeyDown={(event) => (event.key === 'Escape' && !isComposing(event.nativeEvent) && !change.isPending ? cancel() : undefined)}
               />
               <Button type="submit" disabled={change.isPending || typed.trim() === '' || typed.trim() === address}>
                 {change.isPending ? <Spinner className="icon-12" /> : null}
