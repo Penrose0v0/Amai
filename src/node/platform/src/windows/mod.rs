@@ -34,6 +34,7 @@ use std::sync::Arc;
 
 use amai_node_core::instance::{Environment, Instance, NodePaths};
 use amai_node_core::node::Device;
+use amai_node_core::platform::Platform;
 use amai_node_core::preferences::{JsonPreferences, PreferenceError, PreferenceStore};
 use jiff::tz::TimeZone;
 
@@ -58,6 +59,30 @@ pub fn instance(environment: Environment) -> Instance {
 pub fn own_app_id(_: &Instance) -> String {
     let executable = std::env::current_exe().unwrap_or_default();
     executable.file_name().unwrap_or_default().to_string_lossy().into_owned()
+}
+
+/// 这个系统的全部适配器。
+pub fn platform() -> Platform {
+    Platform {
+        name: "windows",
+        screen: Arc::new(screen::GraphicsCapture::new()),
+        windows: Arc::new(windows::DesktopWindows::new()),
+        accessibility: Arc::new(SystemAccessibilityReader::default()),
+        recognizer: Arc::new(ocr::MediaOcr::new()),
+        images: Arc::new(images::JpegImages),
+        frames: Arc::new(frames::SegmentFiles::new()),
+        counters: Arc::new(SystemEventCounterSource),
+        idle: Arc::new(SystemIdleTimeSource),
+        secure_input: Arc::new(SystemSecureInputDetector::default()),
+        frontmost: Arc::new(SystemFrontmostAppSource::default()),
+        system: Arc::new(SystemNotificationSource),
+        power: Arc::new(SystemPowerSource),
+        permissions: Arc::new(SystemPermissionSource),
+        selection: Arc::new(SystemSelectionSource::default()),
+        secrets: Arc::new(CredentialSecretStore),
+        apps: Arc::new(SystemAppCatalog::default()),
+        pipes: Arc::new(SystemPipeConnector),
+    }
 }
 
 pub fn device() -> Device {
