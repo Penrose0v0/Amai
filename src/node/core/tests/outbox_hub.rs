@@ -1,5 +1,4 @@
 //! 发件箱与真实 Hub：结论都从 Hub 读，不听 Node 自己怎么说。没有设置 `AMAI_HUB_BIN` 时跳过。
-#![cfg(unix)]
 
 mod outbox_support;
 mod seal_fixtures;

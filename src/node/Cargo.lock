@@ -131,6 +131,7 @@ dependencies = [
  "bytes",
  "connectrpc",
  "fast_image_resize",
+ "flate2",
  "futures",
  "hex",
  "hmac",

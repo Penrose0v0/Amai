@@ -10,14 +10,14 @@
 //! - L4 规则的版本号：参照录制之后升过，对这份内容的结论不变。
 //!
 //! 参照里还有没有判定过 L4 的与脱敏失败的两批（第 6、7 批），这里的封装写不出那样的内容，只比较其余各批用到的行。
-#![cfg(unix)]
 
 mod outbox_support;
 mod seal_fixtures;
 
 use std::collections::{BTreeMap, HashMap, HashSet};
+use std::fs::File;
+use std::io::BufReader;
 use std::path::Path;
-use std::process::{Command, Stdio};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -35,6 +35,7 @@ use amai_node_core::platform::{RecognizeError, TextRecognizer};
 use amai_node_core::rules::PrivacyRules;
 use amai_node_core::seal::deferred::{DeferredDependencies, DeferredRecognizer, RawFrames};
 use bytes::Bytes;
+use flate2::read::GzDecoder;
 use futures::FutureExt;
 use futures::future::BoxFuture;
 use outbox_support::*;
@@ -502,8 +503,8 @@ const RECORDED_BASE: f64 = 1_797_469_200.0;
 /// 参照里前五批的行，时刻换到这一次的起点，规则的版本换成现在的。列与 `like` 相同。
 fn reference(like: &Tables) -> Tables {
     let file = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/ingest-equivalence.json.gz");
-    let output = Command::new("/usr/bin/gunzip").arg("-c").arg(file).stderr(Stdio::inherit()).output().unwrap();
-    let mut recorded: HashMap<String, Vec<Row>> = serde_json::from_slice(&output.stdout).unwrap();
+    let recorded = GzDecoder::new(File::open(file).unwrap());
+    let mut recorded: HashMap<String, Vec<Row>> = serde_json::from_reader(BufReader::new(recorded)).unwrap();
     #[expect(clippy::cast_precision_loss, reason = "秒数远小于 2^53")]
     let shift = at(0).as_second() as f64 - RECORDED_BASE;
     let rules = PrivacyRules::default().l4_version();

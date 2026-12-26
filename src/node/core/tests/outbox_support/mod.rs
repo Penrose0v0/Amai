@@ -19,7 +19,7 @@ use amai_node_core::hub::endpoint::RemoteHubAddress;
 use amai_node_core::hub::errors::HubTransportError;
 use amai_node_core::hub::keys::DeviceKeyStore;
 use amai_node_core::hub::remote::RemoteHub;
-use amai_node_core::hub::testing::{HUB_BINARY, IsolatedHub, MemorySecrets};
+use amai_node_core::hub::testing::{HUB_BINARY, IsolatedHub, MemorySecrets, local_endpoint};
 use amai_node_core::hub::{HubClient, HubEndpoint, HubError};
 use amai_node_core::image::PixelImage;
 use amai_node_core::instance::{NodePaths, Os};
@@ -174,10 +174,9 @@ impl Device {
     }
 
     /// Hub 在同一台机器上：自动登记，既上报也是界面。
-    #[cfg(unix)]
     pub fn local(hub: &IsolatedHub) -> Self {
         let token = amai_node_core::hub::auth::LocalTokenAuthenticator::new(&hub.data_directory());
-        Self::new(HubEndpoint::UnixSocket(hub.socket()), Enrollment::Local(token), "local", EraseScope::AllDevices)
+        Self::new(local_endpoint(&hub.endpoint()), Enrollment::Local(token), "local", EraseScope::AllDevices)
     }
 
     fn new(endpoint: HubEndpoint, enrollment: Enrollment, name: &str, scope: EraseScope) -> Self {
@@ -427,7 +426,6 @@ impl IngestTransport for Line {
 pub struct Contents(HubClient);
 
 impl Contents {
-    #[cfg(unix)]
     pub fn of(hub: &IsolatedHub) -> Self {
         Self(hub.local())
     }
