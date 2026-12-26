@@ -252,11 +252,14 @@ class Run:
                        self.same(m.titles("walrusair"), self.air) and self.same(m.titles("walrusboth"), hub_titles))
 
     def settings(self):
-        self.node.do("assistant", topic="work", level=0)
-        s = self.hub.wait(lambda s: s["assistant"].get("memory:work") == 0, "the grant change")
-        self.check("在新设备上改助手授权：Hub 那台跟着变，其余不动", s["assistant"].get("memory:general") == 1, str(s["assistant"]))
-        self.hub.do("assistant", topic="goals", level=0)
-        self.node.wait(lambda s: s["assistant"].get("memory:goals") == 0, "the grant change")
+        # 这里没有 Agent（见 E30）：授权照样写进 Hub，只是没有谁连过来。
+        self.hub.do("access", scopes={f"memory:{topic}": 1 for topic in ("general", "work", "goals", "health")})
+        self.node.wait(lambda s: s["access"]["scopes"].get("memory:work") == 1, "the first grants")
+        self.node.do("access", scopes={"memory:work": 0})
+        s = self.hub.wait(lambda s: s["access"]["scopes"].get("memory:work") == 0, "the grant change")
+        self.check("在新设备上改助手授权：Hub 那台跟着变，其余不动", s["access"]["scopes"].get("memory:general") == 1, str(s["access"]))
+        self.hub.do("access", scopes={"memory:goals": 0})
+        self.node.wait(lambda s: s["access"]["scopes"].get("memory:goals") == 0, "the grant change")
         other = "ja" if self.hub.status()["language"] != "ja" else "en"
         self.hub.do("language", language=other)
         s = self.node.wait(lambda s: s["language"] == other, "the language")
@@ -285,7 +288,7 @@ class Run:
         self.check("第二个 Agent 在新设备上授权不影响别的", notice["error"] == "")
 
     def restarts(self):
-        self.hub.do("assistant", topic="health", level=0)
+        self.hub.do("access", scopes={"memory:health": 0})
         self.hub.quit()
         s = self.node.wait(lambda s: s["remote"]["phase"] == "unreachable", "the hub to be gone", 60)
         self.check("Hub 那台退出：新设备说明连不上", "remote-hub" in s["issues"], str(s["issues"]))
@@ -298,8 +301,8 @@ class Run:
         self.node.wait(self.drained, "the backlog", 90)
         self.timings["reconnect_after_hub_restart_s"] = round(time.time() - started, 1)
         self.check("Hub 重新打开：自动恢复监听，新设备自动连上并补齐", self.same(self.hub.titles("walrusair"), self.air))
-        a, b = self.hub.wait(lambda s: s["assistant"], "grants"), self.node.status()
-        self.check("两边重启之后助手授权保持用户设定的样子", a["assistant"] == b["assistant"] and a["assistant"].get("memory:health") == 0 and a["assistant"].get("memory:work") == 0, str(a["assistant"]))
+        a, b = (s["access"]["scopes"] for s in (self.hub.wait(lambda s: s["access"]["scopes"], "grants"), self.node.status()))
+        self.check("两边重启之后助手授权保持用户设定的样子", a == b and a.get("memory:health") == 0 and a.get("memory:work") == 0, str(a))
         before = self.node.status()["pid"]
         self.node.quit()
         self.node.launch()

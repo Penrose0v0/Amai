@@ -39,10 +39,10 @@ final class ChatWindowController {
     /// `window.isVisible` during animations or transient key-status flicker.
     private var isShowing = false
 
-    /// Deferred-close task. resignKey schedules a close ~300ms in the future;
-    /// a Space transition cancels it (we ride the transition, then silently
-    /// disappear on the new Space).
-    private var pendingCloseTask: Task<Void, Never>?
+    /// 有操作要用户批准时自己出现的，用户还没有碰过它：不拿键盘，都决定了就收起。
+    private var isUninvited = false
+    /// 接下来失去键盘是 Agent 要在用户的应用里输入，不是用户点了别处。
+    private var isYieldingKeyboard = false
 
     /// Static-image window shown during the dismiss animation (see `close()`).
     private var dismissOverlay: NSWindow?
@@ -80,12 +80,11 @@ final class ChatWindowController {
         panel.minSize = Self.minSize
         panel.animationBehavior = .none
 
-        panel.contentView = Self.makeContentView(viewModel: viewModel, onOpenSource: onOpenSource, onOpenSettings: onOpenSettings)
+        self.window = panel
+        panel.contentView = makeContentView(onOpenSource: onOpenSource, onOpenSettings: onOpenSettings)
         // NSGlassEffectView can flip window flags when it installs; re-assert.
         panel.isOpaque = false
         panel.backgroundColor = .clear
-
-        self.window = panel
 
         observers.append(
             NotificationCenter.default.addObserver(
@@ -118,6 +117,18 @@ final class ChatWindowController {
                 MainActor.assumeIsolated { self?.handleResignKey() }
             }
         )
+        observers.append(
+            NotificationCenter.default.addObserver(
+                forName: NSWindow.didBecomeKeyNotification,
+                object: panel,
+                queue: .main
+            ) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    self?.isUninvited = false
+                    self?.isYieldingKeyboard = false
+                }
+            }
+        )
 
         // Refresh the "Watching X" indicator when the user switches to a
         // different app while the popover is open (mainly matters for
@@ -145,14 +156,12 @@ final class ChatWindowController {
     /// two separate cards that each adapt light/dark to their own content. The
     /// rounded clip removes the glass's drop shadow. On older systems ChatView's
     /// `chatCardSurface` draws its own `VisualEffectBlur` background.
-    private static func makeContentView(
-        viewModel: ChatViewModel,
-        onOpenSource: @escaping (MemorySource) -> Void,
-        onOpenSettings: @escaping () -> Void
-    ) -> NSView {
+    private func makeContentView(onOpenSource: @escaping (MemorySource) -> Void, onOpenSettings: @escaping () -> Void) -> NSView {
         let hub = NSHostingView(
-            rootView: ChatView(viewModel: viewModel, onOpenSource: onOpenSource, onOpenSettings: onOpenSettings)
-                .followsInterfaceLanguage()
+            rootView: ChatView(
+                viewModel: viewModel, onOpenSource: onOpenSource, onOpenSettings: onOpenSettings, onClose: { [weak self] in self?.close() }
+            )
+            .followsInterfaceLanguage()
         )
         let content: NSView
         if #available(macOS 26.0, *) {
@@ -172,6 +181,8 @@ final class ChatWindowController {
         guard isShowing, !isAnimating else { return }
         // User has opted into "stay open" mode — only ESC / X dismiss.
         if viewModel.isPinned { return }
+        // 键盘是让给 Agent 的，或者还有操作等着用户决定：留在原处。
+        if isYieldingKeyboard || !viewModel.approvals.isEmpty { return }
         // If anything else inside Eira has key — history popover, an alert, the
         // Settings/onboarding window — the user is still inside the app; don't
         // yank the chat out from under them. `NSApp.keyWindow` is process-scoped,
@@ -182,8 +193,6 @@ final class ChatWindowController {
         // not key — visibly opaque for that whole delay, which read as a stutter
         // before it hid. Hiding right away never shows that inactive frame (the
         // X button was always clean for the same reason: it orderOut while key).
-        pendingCloseTask?.cancel()
-        pendingCloseTask = nil
         close()
     }
 
@@ -192,9 +201,12 @@ final class ChatWindowController {
     var isVisible: Bool { isShowing }
 
     func toggle() {
-        pendingCloseTask?.cancel()
-        pendingCloseTask = nil
         if isShowing {
+            // 自己出现的面板还没有键盘：快捷键是要用它，不是要关掉。
+            if isUninvited {
+                window.makeKeyAndOrderFront(nil)
+                return
+            }
             // Pinned window may live on a Space the user isn't currently in.
             // Treat the shortcut as "bring Eira here" instead of "dismiss" so
             // it takes one press, not two, to summon onto the active Space.
@@ -251,7 +263,23 @@ final class ChatWindowController {
         presentAtCurrentFrame()
     }
 
-    func show() {
+    // MARK: 等待批准的操作
+
+    /// 有操作等着用户决定。面板已经开着就不动它；否则让它出现，键盘留在用户正在用的应用里。
+    func showForApproval() {
+        guard !isShowing else { return }
+        isUninvited = true
+        show(takingKeyboard: false)
+    }
+
+    /// 都决定了（或到时间了）。用户没有碰过的面板不留在屏幕上。
+    func approvalsAreSettled() {
+        if isUninvited { close() }
+    }
+
+    func willYieldKeyboard() { isYieldingKeyboard = true }
+
+    func show(takingKeyboard: Bool = true) {
         guard !isShowing else { return }
         isShowing = true
         // Resolve target frame: prefer saved, fall back to bottom-right default
@@ -264,18 +292,18 @@ final class ChatWindowController {
         }
 
         window.setFrame(target, display: false)
-        presentAtCurrentFrame()
-        viewModel.onPopoverOpened()
+        presentAtCurrentFrame(takingKeyboard: takingKeyboard)
+        viewModel.panelDidOpen()
     }
 
     /// Order the window front at its current frame and play the show
     /// animation (scale pop + fade in). Shared by `show()` and by the
     /// pinned-window "summon to active Space / relocate to current screen"
     /// paths in `toggle()`, so all three feel the same.
-    private func presentAtCurrentFrame() {
+    private func presentAtCurrentFrame(takingKeyboard: Bool = true) {
         isAnimating = true
         window.alphaValue = 0
-        window.makeKeyAndOrderFront(nil)
+        if takingKeyboard { window.makeKeyAndOrderFront(nil) } else { window.orderFrontRegardless() }
         startContextRefreshLoop()
 
         window.contentView?.wantsLayer = true
@@ -310,6 +338,8 @@ final class ChatWindowController {
     func close() {
         guard isShowing else { return }
         isShowing = false
+        isUninvited = false
+        isYieldingKeyboard = false
         contextRefreshTask?.cancel()
         contextRefreshTask = nil
         viewModel.panelDidClose()

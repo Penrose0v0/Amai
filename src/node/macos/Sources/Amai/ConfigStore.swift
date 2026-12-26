@@ -4,7 +4,7 @@ import AmaiPerception
 import Foundation
 
 /// `config.json` 里 App 自己用的部分：感知层字段在顶层（兼容 M1 的文件格式），记忆目录与语言在 `memory` 下，
-/// 助手的访问授权与快捷键在 `assistant` 下。
+/// 助手的快捷键在 `assistant` 下。
 ///
 /// 记忆模型、记忆生成、本地模型（`extraction`）等设置归 Hub（接管时从这个文件导入一次）：App 不再读它们，
 /// 保存时也原样保留文件里的这些段（`ConfigStore.save` 只改写下面这些键），回滚到 v0.3.x 时它们仍然有效。
@@ -13,7 +13,7 @@ struct AppConfiguration: Codable, Equatable {
     var memory: MemoryConfiguration
     /// 只读 MCP Server 的开关与可读分区（ADR-0008）。App 不使用，只负责原样保留。
     var mcp: MCPConfiguration = .default
-    /// 内置助手：访问授权与快捷键（模型与云端确认以 Hub 为准）。
+    /// 助手的快捷键。
     var assistant: AssistantConfiguration = .default
     /// 感知数据：文字识别的占用比例、回填范围与是否保存画面（保留期限等以 Hub 为准）。
     var observations: ObservationConfiguration = .default

@@ -4,7 +4,7 @@ import ApplicationServices
 import Observation
 import SwiftUI
 
-/// 首次启动引导：语言 → 会记录什么、数据去向 → 权限 → 记忆模型 → 助手与检索 → 开始记录。
+/// 首次启动引导：语言 → 会记录什么、数据去向 → 权限 → 记忆模型 → Amai Agent（可选）→ 开始记录。
 ///
 /// - 引导完成前不采集任何内容；最后一页点"开始记录"才开始。
 /// - 在第一页选择界面语言后立即生效，引导与其他窗口一起换成新语言。
@@ -28,7 +28,7 @@ final class OnboardingState {
     var accessibilityGranted = AXIsProcessTrusted()
     var memoryModel: ModelDecision = .undecided
 
-    /// 要走的几步。连着另一台 Mac 上的 Hub 时没有记忆模型与助手两步：它们的设置在那台 Mac 上，已经有了。
+    /// 要走的几步。连着另一台 Mac 上的 Hub 时没有记忆模型这一步：它的设置在那台 Mac 上，已经有了。
     @ObservationIgnored var steps = Step.allCases
 
     var canAdvance: Bool { step != .memoryModel || memoryModel != .undecided }
@@ -120,10 +120,10 @@ struct OnboardingView: View {
                         }
                     }
                 }
-                // 记忆模型页与助手页里回车留给「保存并应用」。
+                // 记忆模型页里回车留给「保存并应用」。
                 Button("下一步") { state.next() }
                     .buttonStyle(.borderedProminent)
-                    .keyboardShortcut(state.step == .memoryModel || state.step == .assistant ? nil : .defaultAction)
+                    .keyboardShortcut(state.step == .memoryModel ? nil : .defaultAction)
                     .disabled(!state.canAdvance)
             }
         }
@@ -358,21 +358,25 @@ private struct MemoryModelPage: View {
     }
 }
 
-/// 助手：选择 Agent 模型，并为每个范围选择等级上限（与外部 Agent 同一套授权）；检索用的向量服务。
-/// 都可以不选直接下一步：助手保持不可用，检索只按关键词，之后在设置里再选。
+/// Amai Agent（可选）：不启用、装在这台 Mac 上，或连接另一台机器上的；连上之后选执行层、登录，并决定它能读哪些个人记忆。
+/// 与设置的「助手」页是同一组组件。直接下一步就是不启用，之后随时可以在设置里启用。
 private struct AssistantPage: View {
     let model: AppModel
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            PageHeader(title: "设置助手（可选）", subtitle: "助手可以回答关于你过去活动的问题，也可以对任意应用里选中的文字做翻译、润色和解释。选一个模型，再为记忆的各个主题、活动记录和屏幕历史选择助手最多能读到哪个隐私等级，点「保存并应用」。展开「各主题的等级示例」可以看到每个等级大致包含什么。检索用的向量服务也是可选的。不想现在决定可以直接下一步，之后在设置的「助手」里选择。")
+            PageHeader(title: "Amai Agent（可选）", subtitle: "Amai Agent 是你的个人助手：能看到你正在看的内容、使用你的记忆，并替你完成任务。现在不想启用可以直接下一步，之后在设置的「助手」里随时启用。")
             Form {
-                // 隔离预览也显示（只能看，保存会提示预览模式不能修改设置），供 `--onboarding-tour` 截图检查排版。
-                if model.assistant == nil, !model.isMemoryPreview {
-                    Section { Text("现在无法设置助手，可以稍后在设置的「助手」里选择。").foregroundStyle(.secondary) }
+                if let assistant = model.assistant {
+                    AgentConnectionSection(agent: assistant.agent, access: assistant.access)
+                    if assistant.agent.isEnabled, let settings = assistant.agent.settings {
+                        AgentBackendSection(agent: assistant.agent, settings: settings)
+                        AgentMemorySection(access: assistant.access, agent: assistant.agent, hub: model.remoteHub?.name)
+                    }
+                } else if model.isMemoryPreview {
+                    AgentConnectionSection(agent: .preview)
                 } else {
-                    AssistantModelSections(model: model)
-                    EmbeddingSettingsSection(model: model)
+                    Section { Text("现在无法设置，可以稍后在设置的「助手」里启用。").foregroundStyle(.secondary) }
                 }
             }
             .formStyle(.grouped)
@@ -396,8 +400,8 @@ private struct DonePage: View {
                 } else {
                     InfoRow("brain", "活动与记忆", "开始记录后，Amai 大约每 20 分钟把新的屏幕记录整理成活动记录，每天结束后整理成长期记忆，分在综合、工作、社交、健康、财务、目标几类里。")
                 }
-                if let assistant = model.assistant, assistant.isReady {
-                    InfoRow("sparkles", "助手", "按 \(assistant.configuration.chatHotKey.title) 打开对话；先选中文字再打开，可以翻译、润色或解释。")
+                if let assistant = model.assistant, assistant.agent.isEnabled {
+                    InfoRow("sparkles", "助手", "按 \(assistant.hotKey.title) 打开对话；先选中文字再打开，可以翻译、润色或解释。它也能替你执行任务，需要批准的操作会在对话里问你。")
                 }
             }
             if !model.onboarding.screenRecordingGranted {

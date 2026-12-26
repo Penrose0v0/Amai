@@ -73,14 +73,13 @@ enum MemoryPreviewTour {
         try? FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
         var log: [String] = []
         for _ in 0..<120 where model.isPreparingPreview { try? await Task.sleep(for: .milliseconds(250)) }
-        await model.previewFixture?.syncAssistantGrants(model.assistantConfiguration.memoryAccess)
+        await model.previewFixture?.syncAssistantGrants(.default)
         let waiting = OpenAtLogin(service: .init(state: { .needsApproval }, register: {}, unregister: {}, openSystemSettings: {}))
         let pages: [(String, AnyView)] = [
             ("general", AnyView(GeneralSettingsView(model: model).frame(width: 620, height: 560))),
             ("general-login-approval", AnyView(Form { OpenAtLoginSection(model: waiting) }.formStyle(.grouped).frame(width: 620, height: 260))),
-            // 设置的「助手」页在预览模式下只显示"不可用"；这里放它的前半部分（模型、可读取的内容与等级示例、隐私、保存），
-            // 与引导里是同一组视图，放在同样的 grouped Form 里。后面的检索模型、快捷键、权限、记录几节与等级无关。
-            ("assistant", AnyView(Form { AssistantModelSections(model: model) }.formStyle(.grouped).frame(width: 620, height: 560))),
+            // 设置的「助手」页在预览模式下只显示"不可用"；这里放还没有启用 Agent 时的样子。连着 Agent 时的在隔离实例里看（`VerifyControl`）。
+            ("assistant", AnyView(Form { AgentConnectionSection(agent: .preview) }.formStyle(.grouped).frame(width: 620, height: 360))),
             ("privacy", AnyView(PrivacySettingsView(model: model.privacySettings).frame(width: 620, height: 560))),
         ] + devicePages()
         for (name, view) in pages {
