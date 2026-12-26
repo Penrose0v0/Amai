@@ -1,4 +1,6 @@
-//! 正式的 Node：触发循环、采集器、文字识别、规则与封装都是产品用的那一份，参数也是产品的缺省值。
+//! 正式的 Node：触发循环、采集器、规则与封装都是产品用的那一份，参数也是产品的缺省值；文字识别与图像、分段的编码是这个
+//! 程序所在平台的。场景里的桌面总是 macOS 的（应用标识是 bundle id），所以在 Windows 上缺省的排除名单与批次里的平台名
+//! 也照 macOS 的来。
 //!
 //! 评测只接在两端：系统由场景给出，封装好的一批交回评测而不是写进发件箱。装配与 Swift 版的 `PerceptionSession` 相同，
 //! 两个版本的差别因此只来自被测的代码：锁屏与档位直接给出（不经过系统状态与电源的监视），识别总是当场做。
@@ -7,6 +9,7 @@
 //! 没有"这一刻的事情都做完了"的出口；暂停期间的占位它按自己的节拍写，评测则由两个版本共用的推进逻辑决定。
 
 use std::collections::BTreeMap;
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
@@ -23,11 +26,10 @@ use amai_node_core::perception::privacy::ExclusionRules;
 use amai_node_core::perception::spool::{RawSpool, SpoolSettings};
 use amai_node_core::perception::system_state::CaptureGate;
 use amai_node_core::perception::trigger::{CaptureHandler, CaptureRequest, TriggerConfig, TriggerInputs, TriggerLoop};
-use amai_node_core::platform::{RecognizeError, TextRecognizer};
+use amai_node_core::platform::{FrameCodec, Platform, RecognizeError, TextRecognizer};
 use amai_node_core::rules::{PrivacyRules, REDACTION_VERSION};
 use amai_node_core::seal::Sealer;
 use amai_node_core::wire;
-use amai_node_platform::macos::{HeicEncoder, HevcFrameCodec, VisionTextRecognizer};
 use buffa::Message;
 use bytes::Bytes;
 use futures::FutureExt;
@@ -45,14 +47,18 @@ use super::system::ScenarioSystem;
 pub struct Product {
     rules: PrivacyRules,
     sealer: Sealer,
-    recognizer: Arc<VisionTextRecognizer>,
+    recognizer: Arc<dyn TextRecognizer>,
+    frames: Arc<dyn FrameCodec>,
+    spool: Option<PathBuf>,
 }
 
 impl Product {
-    pub fn new() -> Self {
+    /// `spool`：原始缓冲放在哪里，不给时放在评测指定的目录。评测在另一台机器上时，它的路径在这里没有意义。
+    pub fn new(spool: Option<PathBuf>) -> Self {
+        let Platform { recognizer, images, frames, .. } = amai_node_platform::platform();
         let rules = PrivacyRules::default();
-        let sealer = Sealer::new(rules.clone(), Arc::new(HeicEncoder), &Uuid::new_v4().to_string());
-        Self { rules, sealer, recognizer: Arc::new(VisionTextRecognizer::new()) }
+        let sealer = Sealer::new(rules.clone(), images, &Uuid::new_v4().to_string());
+        Self { rules, sealer, recognizer, frames, spool }
     }
 
     /// 系统在进程内第一次识别时加载模型，要好几秒。每个场景是一个新的进程，不先做一次的话，每个场景的耗时里都有它。
@@ -141,7 +147,7 @@ impl BatchSink for SealingSink {
 
 /// 量每次识别真实用了多久：场景的时钟在这期间不走。
 struct TimedRecognizer {
-    inner: Arc<VisionTextRecognizer>,
+    inner: Arc<dyn TextRecognizer>,
     milliseconds: Mutex<Vec<f64>>,
 }
 
@@ -184,8 +190,9 @@ impl ProductNode {
     fn start(product: &Product, scene: Scene) -> Result<Self, String> {
         let Scene { settings, interval, clock, system, delivery } = scene;
         let zone = TimeZone::get(&settings.time_zone).map_err(|error| error.to_string())?;
-        let codec = Arc::new(HevcFrameCodec);
-        let spool = RawSpool::open(settings.spool_directory, SpoolSettings::default(), codec, clock.clone(), zone);
+        let directory = product.spool.clone().unwrap_or(settings.spool_directory);
+        let frames = product.frames.clone();
+        let spool = RawSpool::open(directory, SpoolSettings::default(), frames, clock.clone(), zone);
         let spool = Arc::new(spool.map_err(|error| error.to_string())?);
         let sink = Arc::new(SealingSink {
             sealer: product.sealer.clone(),
