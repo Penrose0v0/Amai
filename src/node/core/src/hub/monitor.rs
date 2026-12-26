@@ -70,6 +70,7 @@ impl HubConnectionPhase {
 /// 在后台看着连接，释放即停止。
 ///
 /// 连不上时按 1、2、5、10、30、60 秒重试；唤醒、网络变化与 [`check_now`](Self::check_now) 时马上重看。
+/// 连着的时候，这个客户端的任何一次调用没有得到结论、或不再被接受，也马上重看：上传先发现断了，界面不必等到下一次确认。
 pub struct ConnectionMonitor {
     phase: watch::Receiver<HubConnectionPhase>,
     check: Arc<Notify>,
@@ -92,7 +93,9 @@ impl ConnectionMonitor {
         });
         let (publish, phase) = watch::channel(HubConnectionPhase::Connecting);
         let hub = hub.with_timeout(PROBE_TIMEOUT);
-        let task = tokio::spawn(watch_phase(move || probe(hub.clone(), info.clone()), publish, check.clone()));
+        let trouble = hub.trouble();
+        let look = move || probe(hub.clone(), info.clone());
+        let task = tokio::spawn(watch_phase(look, publish, check.clone(), trouble));
         Self { phase, check, _task: AbortOnDropHandle::new(task), _system: subscription }
     }
 
@@ -110,10 +113,12 @@ async fn watch_phase<F: Future<Output = HubConnectionPhase>>(
     probe: impl Fn() -> F,
     publish: watch::Sender<HubConnectionPhase>,
     check: Arc<Notify>,
+    trouble: Arc<Notify>,
 ) {
     let mut failures = 0;
     loop {
         let found = probe().await;
+        let is_connected = matches!(found, HubConnectionPhase::Connected(_));
         let wait = match &found {
             HubConnectionPhase::Connected(_) => {
                 failures = 0;
@@ -139,6 +144,8 @@ async fn watch_phase<F: Future<Output = HubConnectionPhase>>(
         tokio::select! {
             () = tokio::time::sleep(wait) => {}
             () = check.notified() => failures = 0,
+            // 不记着：自己看的那一次失败时还没有等到这里，不会引出下一次。没连着时按上面的间隔来。
+            () = trouble.notified(), if is_connected => {}
         }
     }
 }
@@ -180,15 +187,22 @@ mod tests {
         started: Instant,
         results: Vec<HubConnectionPhase>,
         looked_at: Mutex<Vec<u64>>,
+        check: Arc<Notify>,
+        trouble: Arc<Notify>,
     }
 
     impl Script {
         fn start(
             results: Vec<HubConnectionPhase>,
-        ) -> (Arc<Self>, watch::Receiver<HubConnectionPhase>, Arc<Notify>, AbortOnDropHandle<()>) {
-            let script = Arc::new(Self { started: Instant::now(), results, looked_at: Mutex::default() });
+        ) -> (Arc<Self>, watch::Receiver<HubConnectionPhase>, AbortOnDropHandle<()>) {
+            let script = Arc::new(Self {
+                started: Instant::now(),
+                results,
+                looked_at: Mutex::default(),
+                check: Arc::default(),
+                trouble: Arc::default(),
+            });
             let (publish, phase) = watch::channel(HubConnectionPhase::Connecting);
-            let check = Arc::new(Notify::new());
             let probed = script.clone();
             let probe = move || {
                 let mut looked_at = probed.looked_at.lock().unwrap();
@@ -196,8 +210,8 @@ mod tests {
                 looked_at.push(probed.started.elapsed().as_secs());
                 std::future::ready(result)
             };
-            let task = tokio::spawn(watch_phase(probe, publish, check.clone()));
-            (script, phase, check, AbortOnDropHandle::new(task))
+            let task = tokio::spawn(watch_phase(probe, publish, script.check.clone(), script.trouble.clone()));
+            (script, phase, AbortOnDropHandle::new(task))
         }
 
         fn looked_at(&self) -> Vec<u64> {
@@ -209,7 +223,7 @@ mod tests {
     async fn retries_back_off_and_a_connection_is_confirmed_every_half_minute() {
         let mut results = vec![HubConnectionPhase::Unreachable; 8];
         results.push(HubConnectionPhase::Connected(handshake(1, 1)));
-        let (script, mut phase, _check, _task) = Script::start(results);
+        let (script, mut phase, _task) = Script::start(results);
         phase.wait_for(|phase| matches!(phase, HubConnectionPhase::Connected(_))).await.unwrap();
         assert_eq!(script.looked_at(), [0, 1, 3, 8, 18, 48, 108, 168, 228]);
         tokio::time::sleep(Duration::from_secs(61)).await;
@@ -218,10 +232,10 @@ mod tests {
 
     #[tokio::test(start_paused = true)]
     async fn a_change_of_network_is_checked_at_once_and_starts_the_delays_over() {
-        let (script, _phase, check, _task) = Script::start(vec![HubConnectionPhase::Unreachable]);
+        let (script, _phase, _task) = Script::start(vec![HubConnectionPhase::Unreachable]);
         tokio::time::sleep(Duration::from_secs(20)).await;
         assert_eq!(script.looked_at(), [0, 1, 3, 8, 18]);
-        check.notify_one();
+        script.check.notify_one();
         tokio::time::sleep(Duration::from_secs(4)).await;
         assert_eq!(script.looked_at()[5..], [20, 21, 23]);
     }
@@ -233,10 +247,24 @@ mod tests {
             HubConnectionPhase::IdentityChanged,
             HubConnectionPhase::Incompatible(handshake(9, 9)),
         ] {
-            let (script, _phase, _check, _task) = Script::start(vec![blocked]);
+            let (script, _phase, _task) = Script::start(vec![blocked]);
             tokio::time::sleep(Duration::from_secs(601)).await;
             assert_eq!(script.looked_at(), [0, 300, 600]);
         }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_call_that_failed_is_looked_into_at_once_but_only_while_connected() {
+        let connected = HubConnectionPhase::Connected(handshake(1, 1));
+        let results = vec![connected.clone(), connected, HubConnectionPhase::NeedsPairing];
+        let (script, phase, _task) = Script::start(results);
+        for _ in 0..4 {
+            tokio::time::sleep(Duration::from_secs(5)).await;
+            script.trouble.notify_waiters();
+        }
+        tokio::time::sleep(Duration::from_secs(1)).await;
+        assert_eq!(script.looked_at(), [0, 5, 10]);
+        assert_eq!(*phase.borrow(), HubConnectionPhase::NeedsPairing);
     }
 
     #[test]

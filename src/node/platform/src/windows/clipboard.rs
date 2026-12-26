@@ -4,8 +4,12 @@
 //!   又会和用户还没有松开的快捷键混在一起。
 //! - 原来的内容**存不全就不复制**：每种格式都要读得出来、写得回去。它只在内存里停留到恢复为止，不落盘、不进日志。
 //! - 只有剪贴板确实变了，而且是那个应用放上去的，上面的文字才算选区；没变的是用户自己的内容。
-//! - 恢复的内容标明不进剪贴板历史与云剪贴板：原来的那一份当时已经记过了。目标应用短暂放上去的那一份没有办法替它标明。
+//! - 恢复的内容标明不进剪贴板历史与云剪贴板：原来的那一份当时已经记过了。
+//!
+//! 避免不了的：目标应用短暂放上去的那一份没有办法替它标明，剪贴板工具可能记下它；原来放上内容的应用会知道剪贴板易了主
+//! （Excel 复制区域外的虚线会消失）。
 
+use std::ops::Deref;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
@@ -128,7 +132,7 @@ impl Drop for Turn {
 
 // MARK: 存下与恢复
 
-#[derive(Debug, PartialEq, Eq)]
+#[cfg_attr(test, derive(Debug, PartialEq, Eq))]
 enum Copied {
     /// 剪贴板没有变，或者内容还没有放好。
     NotYet,
@@ -151,33 +155,42 @@ enum Content {
     Metafile(Vec<u8>),
 }
 
+impl Content {
+    fn bytes(&self) -> &[u8] {
+        let (Self::Memory(bytes) | Self::Metafile(bytes)) = self;
+        bytes
+    }
+}
+
 impl Saved {
-    fn take(window: &HiddenWindow, mut room: usize) -> Result<Self, Reason> {
-        let started = Instant::now();
+    fn take(window: &HiddenWindow, most: usize) -> Result<Self, Reason> {
         let clipboard = Clipboard::open(window, OPEN_LIMIT).ok_or("the clipboard is busy")?;
         if clipboard.owner().is_some_and(|owner| !controls::is_responding(owner)) {
             return Err("the owner of the clipboard is not responding");
         }
         let formats = clipboard.formats().ok_or("the clipboard cannot be listed")?;
         let is_ours = formats.iter().any(|format| name(*format) == RESTORED);
-        let mut contents = Vec::new();
+        // 先看有没有存不了的：取内容可能要让放上来的应用现做，用不上就不去麻烦它。
+        let mut kept = Vec::new();
         for format in formats {
-            let content = match treatment(format, &name(format)) {
-                Treatment::Keep => clipboard.memory(format).map(Content::Memory),
-                Treatment::KeepMetafile => clipboard.metafile().map(Content::Metafile),
-                Treatment::Skip => None,
-                Treatment::Mark if is_ours => None,
+            match treatment(format, &name(format)) {
+                Treatment::Keep => kept.push(format),
+                Treatment::Skip => {}
+                Treatment::Mark if is_ours => {}
                 Treatment::Mark => return Err("the clipboard is marked as not to be recorded"),
                 Treatment::Refuse => return Err("the clipboard cannot be restored"),
-            };
+            }
+        }
+        let (started, mut room, mut contents) = (Instant::now(), most, Vec::new());
+        for format in kept {
+            // 声明了却取不出来（提供它的应用已经退出）：谁都取不出来，不必恢复。
+            if let Some(content) = clipboard.read(format, room)? {
+                room -= content.bytes().len();
+                contents.push((format, content));
+            }
             if started.elapsed() > SAVE_LIMIT {
                 return Err("the clipboard takes too long to save");
             }
-            // 声明了却取不出来（提供它的应用已经退出）：谁都取不出来，不必恢复。
-            let Some(content) = content else { continue };
-            let (Content::Memory(bytes) | Content::Metafile(bytes)) = &content;
-            room = room.checked_sub(bytes.len()).ok_or("the clipboard is too large to save")?;
-            contents.push((format, content));
         }
         // SAFETY: 没有前提。现做的格式也会让它变化，所以最后才读。
         Ok(Self { sequence: unsafe { GetClipboardSequenceNumber() }, contents })
@@ -230,10 +243,8 @@ const MARKS: [&str; 3] =
 const RESTORED: &str = "Amai Restored Clipboard";
 
 /// 一种格式怎样保存。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Treatment {
     Keep,
-    KeepMetafile,
     /// 系统会由别的格式再做出来，或者只对原来的应用有意义。
     Skip,
     /// 不要记录这份内容的标记。本来就有的话，放上来的多半是密码管理器：它靠剪贴板有没有变过来决定到时清不清除，
@@ -247,7 +258,6 @@ fn treatment(format: u32, name: &str) -> Treatment {
     match format {
         // 与设备有关的位图、旧式图元文件：系统会由 DIB 与增强型图元文件再做出来。
         BITMAP | PALETTE | METAFILE_PICTURE => return Treatment::Skip,
-        METAFILE => return Treatment::KeepMetafile,
         // 由放上来的应用自己画的（`CF_OWNERDISPLAY`、`CF_DSP…`）与它私有的（`CF_PRIVATE…`、`CF_GDIOBJ…`）。
         0x80..=0x8F | 0x200..=0x3FF => return Treatment::Refuse,
         _ => {}
@@ -321,23 +331,31 @@ impl Clipboard {
         unsafe { IsClipboardFormatAvailable(format) }.is_ok()
     }
 
+    /// 一种格式的内容，最多 `most` 个字节。取不出来的没有。
+    fn read(&self, format: u32, most: usize) -> Result<Option<Content>, Reason> {
+        const TOO_LARGE: Reason = "the clipboard is too large to save";
+        if format == METAFILE {
+            return match self.metafile() {
+                Some(bytes) if bytes.len() > most => Err(TOO_LARGE),
+                bytes => Ok(bytes.map(Content::Metafile)),
+            };
+        }
+        match self.memory(format) {
+            Some(memory) if memory.len() > most => Err(TOO_LARGE),
+            memory => Ok(memory.map(|memory| Content::Memory(memory.to_vec()))),
+        }
+    }
+
     /// 以一块内存存放的内容。
-    fn memory(&self, format: u32) -> Option<Vec<u8>> {
-        // SAFETY: 句柄归剪贴板所有，在它关上之前有效；锁住期间指针指向 `GlobalSize` 那么大的内存。
+    fn memory(&self, format: u32) -> Option<Locked<'_>> {
+        // SAFETY: 句柄归剪贴板所有，在它关上之前有效——`Locked` 借用着它；锁住期间指针指向 `GlobalSize` 那么大的内存。
         unsafe {
             let memory = HGLOBAL(GetClipboardData(format).ok()?.0);
-            let length = GlobalSize(memory);
-            if length == 0 {
-                return Some(Vec::new());
-            }
-            let start = GlobalLock(memory).cast::<u8>();
+            let (length, start) = (GlobalSize(memory), GlobalLock(memory).cast::<u8>());
             if start.is_null() {
                 return None;
             }
-            let bytes = std::slice::from_raw_parts(start, length).to_vec();
-            // 仍被别处锁着时也返回错误，没有意义。
-            let _ = GlobalUnlock(memory);
-            Some(bytes)
+            Some(Locked { memory, bytes: std::slice::from_raw_parts(start, length) })
         }
     }
 
@@ -352,8 +370,8 @@ impl Clipboard {
     }
 
     fn text(&self) -> Option<String> {
-        let bytes = self.memory(TEXT)?;
-        let units = bytes.as_chunks().0.iter().map(|unit| u16::from_le_bytes(*unit));
+        let memory = self.memory(TEXT)?;
+        let units = memory.as_chunks().0.iter().map(|unit| u16::from_le_bytes(*unit));
         Some(uia::text(&units.take_while(|unit| *unit != 0).collect::<Vec<_>>()))
     }
 
@@ -416,23 +434,35 @@ impl Drop for Clipboard {
     }
 }
 
+/// 剪贴板上的一块内存，离开时解锁。
+struct Locked<'a> {
+    memory: HGLOBAL,
+    bytes: &'a [u8],
+}
+
+impl Deref for Locked<'_> {
+    type Target = [u8];
+
+    fn deref(&self) -> &[u8] {
+        self.bytes
+    }
+}
+
+impl Drop for Locked<'_> {
+    fn drop(&mut self) {
+        // SAFETY: 与 `GlobalLock` 一一对应。仍被别处锁着时也返回错误，没有意义。
+        let _ = unsafe { GlobalUnlock(self.memory) };
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use std::sync::mpsc::channel;
     use std::sync::{Mutex, MutexGuard, PoisonError};
 
-    use windows::Win32::Foundation::{LPARAM, LRESULT, WPARAM};
     use windows::Win32::Graphics::Gdi::{CloseEnhMetaFile, CreateEnhMetaFileW, Rectangle};
     use windows::Win32::System::StationsAndDesktops::{GetProcessWindowStation, GetUserObjectInformationW, UOI_NAME};
-    use windows::Win32::UI::Controls::EM_SETSEL;
-    use windows::Win32::UI::WindowsAndMessaging::{
-        CallWindowProcW, CreateWindowExW, DispatchMessageW, ES_MULTILINE, GCLP_WNDPROC, GWLP_USERDATA, GWLP_WNDPROC,
-        GetClassLongPtrW, GetMessageW, GetWindowLongPtrW, HWND_MESSAGE, MSG, PostMessageW, SendMessageW,
-        SetWindowLongPtrW, WINDOW_EX_STYLE, WINDOW_STYLE, WM_APP, WM_COPY, WM_QUIT, WNDPROC,
-    };
-    use windows::core::w;
 
-    use super::super::windows::{window_handle, window_id};
+    use super::super::controls::tests::Edit;
     use super::*;
 
     /// 剪贴板属于窗口站，SSH 会话有自己的。在用户的桌面上绝不能跑：会读到、改动用户的剪贴板。
@@ -485,8 +515,8 @@ mod tests {
     fn contents_on(formats: &[u32]) -> Vec<Option<Vec<u8>>> {
         let window = hidden();
         let clipboard = Clipboard::open(&window, OPEN_LIMIT).expect("the clipboard");
-        let read = |format: &u32| if *format == METAFILE { clipboard.metafile() } else { clipboard.memory(*format) };
-        formats.iter().map(|format| clipboard.has(*format).then(|| read(format)).flatten()).collect()
+        let read = |format: &u32| clipboard.read(*format, usize::MAX).expect("contents of any size");
+        formats.iter().map(|format| read(format).map(|content| content.bytes().to_vec())).collect()
     }
 
     fn text_on_clipboard() -> Option<String> {
@@ -518,91 +548,6 @@ mod tests {
             let _ = DeleteEnhMetaFile(Some(metafile));
             assert!(!bytes.is_empty());
             (METAFILE, Content::Metafile(bytes))
-        }
-    }
-
-    /// 另一条线程上的一个多行输入框。
-    struct Edit {
-        id: u32,
-        thread: Option<std::thread::JoinHandle<()>>,
-    }
-
-    impl Edit {
-        fn new(text: &'static str, selected: std::ops::Range<usize>) -> Self {
-            Self::slow(text, selected, Duration::ZERO)
-        }
-
-        /// 收到 `WM_COPY` 之后过 `delay` 才去复制。
-        fn slow(text: &'static str, selected: std::ops::Range<usize>, delay: Duration) -> Self {
-            let (report, window) = channel();
-            let thread = std::thread::spawn(move || {
-                let style = WINDOW_STYLE(ES_MULTILINE as u32);
-                // SAFETY: 窗口与消息循环在同一条线程上，用完随线程销毁。
-                unsafe {
-                    let edit = CreateWindowExW(
-                        WINDOW_EX_STYLE(0),
-                        w!("EDIT"),
-                        &HSTRING::from(text),
-                        style,
-                        0,
-                        0,
-                        200,
-                        100,
-                        Some(HWND_MESSAGE),
-                        None,
-                        None,
-                        None,
-                    )
-                    .expect("an edit control");
-                    SendMessageW(edit, EM_SETSEL, Some(WPARAM(selected.start)), Some(LPARAM(selected.end as isize)));
-                    SetWindowLongPtrW(edit, GWLP_USERDATA, delay.as_millis() as isize);
-                    SetWindowLongPtrW(edit, GWLP_WNDPROC, handle_slowly as *const () as isize);
-                    report.send(window_id(edit)).expect("someone is waiting");
-                    let mut message = MSG::default();
-                    while GetMessageW(&mut message, None, 0, 0).as_bool() {
-                        if message.message == WM_APP {
-                            std::thread::sleep(Duration::from_millis(message.wParam.0 as u64));
-                        } else {
-                            DispatchMessageW(&message);
-                        }
-                    }
-                }
-            });
-            Self { id: window.recv().expect("the control"), thread: Some(thread) }
-        }
-
-        fn window(&self) -> HWND {
-            window_handle(self.id)
-        }
-
-        /// 接下来这么久不处理消息。
-        fn stall(&self, duration: Duration) {
-            self.post(WM_APP, duration.as_millis() as usize);
-            // 等它取到这条消息，之后发去的都要等。
-            std::thread::sleep(Duration::from_millis(30));
-        }
-
-        fn post(&self, message: u32, value: usize) {
-            // SAFETY: 参数都是数。
-            unsafe { PostMessageW(Some(self.window()), message, WPARAM(value), LPARAM(0)) }.expect("posted");
-        }
-    }
-
-    unsafe extern "system" fn handle_slowly(window: HWND, message: u32, wide: WPARAM, long: LPARAM) -> LRESULT {
-        // SAFETY: 由系统在窗口的线程上调用；`EDIT` 类登记的过程就是这个窗口原来的过程。
-        unsafe {
-            if message == WM_COPY {
-                std::thread::sleep(Duration::from_millis(GetWindowLongPtrW(window, GWLP_USERDATA) as u64));
-            }
-            let original = std::mem::transmute::<usize, WNDPROC>(GetClassLongPtrW(window, GCLP_WNDPROC));
-            CallWindowProcW(original, window, message, wide, long)
-        }
-    }
-
-    impl Drop for Edit {
-        fn drop(&mut self) {
-            self.post(WM_QUIT, 0);
-            let _ = self.thread.take().map(std::thread::JoinHandle::join);
         }
     }
 
@@ -711,6 +656,7 @@ mod tests {
         let copy = || copy_from(edit.window(), &IN_USE, || Ok(()));
         let cases = [
             (custom("FileContents", b"part"), "the clipboard cannot be restored"),
+            (custom("Amai Test Large", &vec![7; MAX_SAVED_BYTES]), "the clipboard is too large to save"),
             ((0x200, Content::Memory(vec![1])), "the clipboard cannot be restored"),
             (custom("Clipboard Viewer Ignore", &[1]), "the clipboard is marked as not to be recorded"),
             (custom(MARKS[0], &[1]), "the clipboard is marked as not to be recorded"),
@@ -724,7 +670,6 @@ mod tests {
         }
 
         let _user = copied_by_app(&[text("what the user copied")]);
-        assert_eq!(Saved::take(&hidden(), 10).err(), Some("the clipboard is too large to save"));
         let window = hidden();
         let opened = Clipboard::open(&window, OPEN_LIMIT).expect("the clipboard");
         assert_eq!(copy(), Err("the clipboard is busy"));
@@ -738,7 +683,7 @@ mod tests {
         static IN_USE: AtomicBool = AtomicBool::new(false);
         let _clipboard = private_clipboard();
         let edit = Edit::new("not this\r\nselected\r\nwords, nor this", 10..25);
-        assert_eq!(controls::selected_length(edit.window()), Ok(15));
+        assert_eq!(controls::selection(edit.window()), Ok(10..25));
         assert_eq!(controls::has_mask(edit.window()), Ok(false));
 
         let _user = copied_by_app(&[text("what the user copied"), picture()]);
@@ -781,7 +726,7 @@ mod tests {
         // 控件里没有选中什么时，它自己不会去动剪贴板。
         IN_USE.store(false, Ordering::Release);
         let caret = Edit::new("nothing selected", 3..3);
-        assert_eq!(controls::selected_length(caret.window()), Ok(0));
+        assert_eq!(controls::selection(caret.window()), Ok(0..0));
         assert_eq!(copy_from(caret.window(), &IN_USE, || Ok(())), Err("nothing was copied"));
         wait_until_free(&IN_USE);
         assert_eq!(sequence(), before);
@@ -819,7 +764,7 @@ mod tests {
         assert_eq!(copy_from(edit.window(), &IN_USE, || Ok(())), Err("the copy did not arrive in time"));
         wait_until_free(&IN_USE);
 
-        assert_eq!(controls::selected_length(edit.window()), Ok(8), "it is back");
+        assert_eq!(controls::selection(edit.window()), Ok(0..8), "it is back");
         assert_eq!(text_on_clipboard().as_deref(), Some("what the user copied"));
         assert!(!is_marked());
     }

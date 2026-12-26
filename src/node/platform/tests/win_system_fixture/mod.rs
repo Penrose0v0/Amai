@@ -259,6 +259,11 @@ thread_local! {
     static CONTROLS: RefCell<HashMap<&'static str, HWND>> = RefCell::new(HashMap::new());
 }
 
+/// 这个进程是作为合成应用启动的。
+pub fn is_requested() -> bool {
+    std::env::var_os(VARIABLE).is_some()
+}
+
 /// 测试程序里名为 [`PROCESS`] 的那个测试调用它。不是作为合成应用启动的，什么都不做。
 pub fn serve() {
     let Ok(title) = std::env::var(VARIABLE) else { return };

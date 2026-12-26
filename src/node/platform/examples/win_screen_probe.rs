@@ -1,7 +1,8 @@
-//! 在真机上量画面类适配：结果写到当前目录的 JSON，不含任何桌面内容。
+//! 在真机上量画面类适配，不输出任何桌面内容。
 //!
-//! `ocr <JPEG>…`：逐张识别，写出每一行文字与位置（只用于合成图）。
-//! `seal <JPEG>…`：识别之后照封装的做法涂黑、缩小、编码，另写出涂了哪些行与封装好的图像。量图像上漏涂的凭据用（E5）。
+//! - `ocr <JPEG>…`：逐张识别，每一行文字与位置写进当前目录的 `ocr.json`（只用于合成图）。
+//! - `seal <JPEG>…`：识别之后照封装的做法涂黑、缩小、编码，写出涂了哪些行与封装好的图像。量图像上漏涂的凭据用（E5）。
+//! - `identity <应用标识>`：启动一个打包应用，看它的窗口归到谁名下、截不截得到，然后关掉。需要已登录的桌面。
 
 #[cfg(windows)]
 fn main() {
@@ -13,32 +14,41 @@ fn main() {}
 
 #[cfg(windows)]
 mod probe {
+    use std::collections::HashSet;
+    use std::ffi::c_void;
     use std::path::Path;
     use std::sync::Arc;
-    use std::time::Instant;
+    use std::time::{Duration, Instant};
 
     use amai_node_core::capture::{
         CapturedImage, CapturedSurface, ImageState, OcrResult, SurfaceScope, TextExtraction, WindowSurface,
     };
     use amai_node_core::geometry::Rect;
-    use amai_node_core::platform::TextRecognizer;
+    use amai_node_core::platform::{RawWindow, ScreenSource, TextRecognizer, WindowListSource};
     use amai_node_core::rules::PrivacyRules;
     use amai_node_core::seal::{ImageSource, Sealer};
     use amai_node_core::sealed::SealedImage;
     use amai_node_platform::windows::images::JpegImages;
     use amai_node_platform::windows::ocr::MediaOcr;
+    use amai_node_platform::windows::screen::GraphicsCapture;
+    use amai_node_platform::windows::windows::DesktopWindows;
     use bytes::Bytes;
     use futures::executor::block_on;
     use serde_json::{Value, json};
-    use windows::Win32::Foundation::FILETIME;
+    use windows::Win32::Foundation::{FILETIME, HWND, LPARAM, WPARAM};
+    use windows::Win32::System::Com::{CLSCTX_LOCAL_SERVER, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx};
     use windows::Win32::System::Threading::{GetCurrentProcess, GetProcessTimes};
+    use windows::Win32::UI::Shell::{AO_NOERRORUI, ApplicationActivationManager, IApplicationActivationManager};
+    use windows::Win32::UI::WindowsAndMessaging::{PostMessageW, WM_CLOSE};
+    use windows::core::HSTRING;
 
     pub fn main() {
         let arguments: Vec<String> = std::env::args().skip(1).collect();
         match arguments.first().map(String::as_str) {
             Some("ocr") => recognize("ocr.json", &arguments[1..], |_, _, _| Value::Null),
             Some("seal") => seal(&arguments[1..]),
-            _ => eprintln!("usage: ocr <jpeg>... | seal <jpeg>..."),
+            Some("identity") => identity(&arguments[1]),
+            _ => eprintln!("usage: ocr <jpeg>... | seal <jpeg>... | identity <app id>"),
         }
     }
 
@@ -127,5 +137,55 @@ mod probe {
             }
             at += 2 + length;
         }
+    }
+
+    fn identity(app_id: &str) {
+        let list = DesktopWindows::new();
+        let listed = || list.snapshot().expect("window list").windows;
+        let is_its = |window: &RawWindow| window.app_id.as_deref() == Some(app_id);
+        // 已经开着的窗口不碰，只看新出现的。
+        let known: HashSet<u32> = listed().iter().map(|window| window.window_id).collect();
+        // SAFETY: 本线程在这之前没有进入别的套间；应用标识在调用期间有效。
+        let pid = unsafe {
+            CoInitializeEx(None, COINIT_MULTITHREADED).unwrap();
+            let manager: IApplicationActivationManager =
+                CoCreateInstance(&ApplicationActivationManager, None, CLSCTX_LOCAL_SERVER).expect("activation manager");
+            manager.ActivateApplication(&HSTRING::from(app_id), None, AO_NOERRORUI).expect("activate")
+        };
+        let started = Instant::now();
+        let mut last = None;
+        let mut opened = None;
+        while started.elapsed() < Duration::from_secs(6) {
+            let windows = listed();
+            // 别的程序这时打开的窗口不看。
+            let is_host = |window: &RawWindow| window.app_id.as_deref() == Some("ApplicationFrameHost.exe");
+            let new = windows.into_iter().filter(|window| !known.contains(&window.window_id));
+            for window in new.filter(|window| is_its(window) || is_host(window) || window.pid == pid) {
+                let state =
+                    (window.pid == pid, window.is_owner_known, window.app_id.clone(), window.layer, window.frame);
+                if last.as_ref() != Some(&state) {
+                    let (is_app, is_known, app_id, layer, frame) = &state;
+                    println!(
+                        "{:5.2}s the app's process: {is_app}, owner known: {is_known}, {app_id:?} {:?}, layer {layer}, {frame:?}",
+                        started.elapsed().as_secs_f64(),
+                        window.app_name,
+                    );
+                    last = Some(state);
+                }
+                if is_its(&window) {
+                    opened = Some(window);
+                }
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        let Some(window) = opened else { return println!("no new window of {app_id}") };
+        let image = block_on(GraphicsCapture::new().capture_window(window.window_id, 4320)).expect("capture");
+        let size = image.map(|image| (f64::from(image.width()), f64::from(image.height())));
+        println!("captured at its size: {}", size == Some((window.frame.width, window.frame.height)));
+        // SAFETY: 只排队，不等待；是我们刚打开的窗口。
+        let handle = HWND(window.window_id as i32 as isize as *mut c_void);
+        let _ = unsafe { PostMessageW(Some(handle), WM_CLOSE, WPARAM(0), LPARAM(0)) };
+        std::thread::sleep(Duration::from_secs(2));
+        println!("closed: {}", listed().iter().all(|listed| listed.window_id != window.window_id));
     }
 }

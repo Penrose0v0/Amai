@@ -4,6 +4,8 @@
 //! 没有别的进程的窗口（[`Stage::assert_only_ours`]），所以画面里只有合成内容。
 #![allow(dead_code, reason = "测试与探针各用一部分")]
 
+pub mod page;
+
 use std::ffi::c_void;
 use std::sync::mpsc;
 use std::sync::{Mutex, MutexGuard, Once, PoisonError};
@@ -23,10 +25,10 @@ use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::HiDpi::{DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetThreadDpiAwarenessContext};
 use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GWLP_USERDATA, GetClientRect, GetMessageW,
-    GetSystemMetrics, GetWindowLongPtrW, MA_NOACTIVATE, MSG, PostMessageW, PostQuitMessage, RegisterClassW,
-    SM_CXSCREEN, SM_CYSCREEN, SW_SHOWNOACTIVATE, SetWindowLongPtrW, ShowWindow, TranslateMessage, WINDOW_EX_STYLE,
-    WINDOW_STYLE, WM_APP, WM_CLOSE, WM_DESTROY, WM_MOUSEACTIVATE, WM_PAINT, WNDCLASSW, WS_EX_NOACTIVATE,
-    WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
+    GetSystemMetrics, GetWindowLongPtrW, HWND_TOPMOST, MA_NOACTIVATE, MSG, PostMessageW, PostQuitMessage,
+    RegisterClassW, SM_CXSCREEN, SM_CYSCREEN, SW_SHOWNOACTIVATE, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
+    SetWindowLongPtrW, SetWindowPos, ShowWindow, TranslateMessage, WINDOW_EX_STYLE, WINDOW_STYLE, WM_APP, WM_CLOSE,
+    WM_DESTROY, WM_MOUSEACTIVATE, WM_PAINT, WNDCLASSW, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
 };
 use windows::core::{HSTRING, w};
 
@@ -131,6 +133,13 @@ impl Window {
 
     pub fn id(&self) -> u32 {
         self.handle as u32
+    }
+
+    /// 放到所有窗口的最前面，不取得焦点。
+    pub fn raise(&self) {
+        let flags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE;
+        // SAFETY: 自己的窗口。
+        unsafe { SetWindowPos(self.hwnd(), Some(HWND_TOPMOST), 0, 0, 0, 0, flags) }.unwrap();
     }
 
     /// 让窗口在 `seconds` 秒内不处理消息。
@@ -293,16 +302,27 @@ impl Stage {
         listed.next().expect("window is listed")
     }
 
-    /// 幕布上面只有我们自己的窗口，截整屏不会带进用户的内容。点击穿透的浮层（显卡驱动、录屏工具的）没有内容，不算。
-    pub fn assert_only_ours(&self) {
+    /// 幕布上面第一个别的进程的窗口；没有时截整屏不会带进用户的内容。点击穿透的浮层（显卡驱动、录屏工具的）没有内容，
+    /// 不算。
+    pub fn intruder(&self) -> Option<Intruder> {
         let windows = self.snapshot().windows;
-        let above = windows.iter().take_while(|window| window.window_id != self.curtain.id());
-        for window in above {
-            let ours = window.pid == std::process::id() || window.layer >= 1000 || window.frame.area() < 4.0;
-            assert!(ours, "a window of another program is above the curtain (layer {})", window.layer);
-        }
         assert!(windows.iter().any(|window| window.window_id == self.curtain.id()), "the curtain is not visible");
+        let above = windows.into_iter().take_while(|window| window.window_id != self.curtain.id());
+        let mut foreign = above
+            .filter(|window| window.pid != std::process::id() && window.layer < 1000 && window.frame.area() >= 4.0);
+        foreign.next().map(|window| Intruder { layer: window.layer, app_id: window.app_id })
     }
+
+    pub fn assert_only_ours(&self) {
+        assert_eq!(self.intruder(), None, "a window of another program is above the curtain");
+    }
+}
+
+/// 只说明是哪一类窗口，不带标题。
+#[derive(Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Intruder {
+    pub layer: i32,
+    pub app_id: Option<String>,
 }
 
 pub fn visible(window: &RawWindow, region: &[Rect]) -> VisibleWindow {

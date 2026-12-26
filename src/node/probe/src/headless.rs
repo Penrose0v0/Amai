@@ -112,7 +112,8 @@ impl Installation {
             set_capture_intent(&*preferences, CaptureIntent::Running)?;
         }
         let languages = options.text("language").unwrap_or("zh-Hans").split(',').map(str::to_owned).collect();
-        let device = Device { name: "Amai 测试设备".into(), languages, ..amai_node_platform::device() };
+        let name = options.text("name").unwrap_or("Amai 测试设备").to_owned();
+        let device = Device { name, languages, ..amai_node_platform::device() };
         let shell = Arc::new(Browser {
             relaunch: Notify::new(),
             opens_at_login: AtomicBool::new(false),
@@ -173,6 +174,8 @@ fn hub(options: &Options, home: &Path) -> Result<HubProgram> {
         .into_iter()
         .chain([("AMAI_HUB_BACKUP_DIR", "off"), ("AMAI_HUB_SECRETS", "file")])
         .map(|(name, value)| (name.into(), value.into()))
+        // 测试构建的 Hub 由它们选择按脚本回答的模型。监管者不把外面的 AMAI_* 带给 Hub。
+        .chain(std::env::vars().filter(|(name, _)| name.starts_with("AMAI_HUB_TEST_")).map(|(n, v)| (n.into(), v.into())))
         .collect();
     Ok(program)
 }

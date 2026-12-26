@@ -153,4 +153,14 @@ t('已显示全部 {0} 条结果', count)
   - 从 `e2e/app.ts` 引入 `test`，用 `open('index.html', { lang: 'ja' })` 打开窗口：时间已经固定，页面在过程中报的任何错误都算失败。
   - `appearance.spec.ts` 走三种语言、深浅色、两个平台与最小的窗口，检查有没有内容被挤出去（`expectNoHorizontalOverflow`），每一步在 `test-results/` 留一张截图。改了界面之后自己看一遍。
   - 几个工作目录同时跑时各用各的端口：`AMAI_UI_PORT=5181 npm run e2e`。同一个工作目录里已经开着 `npm run preview` 时先停掉它，Vite 不允许同一个项目开两个。
+- **连着真的 Node 与 Hub 的测试**在 `e2e-node/`：每个测试启动 `amai-node-probe serve`（合成的屏幕，其余都是正式代码），它再启动并监管一个真的 `amai-hub`。
+  界面与后端各自的测试都通过、合起来却不对的问题在这里发现：
+
+  ```sh
+  cargo build --manifest-path src/node/Cargo.toml -p amai-node-probe
+  (cd src/hub && go build -tags amai_testcontrol -o <临时目录>/amai-hub ./cmd/amai-hub)   # 助手的回答由脚本给出，不调用模型
+  AMAI_NODE_PROBE=<probe> AMAI_HUB_BIN=<临时目录>/amai-hub PLAYWRIGHT_BROWSERS_PATH=<缓存目录> npm run e2e:node
+  ```
+
+  从 `e2e-node/node.ts` 引入 `test`：`node` 是一个第一次打开的应用，`startNode({ record: true, name })` 再启动一台设备。
 - 测试与截图只用合成数据。

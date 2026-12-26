@@ -23,6 +23,7 @@ use http::header::{
 use http::uri::PathAndQuery;
 use http::{Method, Request, Response, StatusCode, Uri};
 use http_body_util::{BodyExt, Full, Limited};
+use tokio::sync::Notify;
 use tokio::time::Instant;
 
 use amai_contract::hub::{HelloRequest, SessionServiceClient};
@@ -91,6 +92,7 @@ struct Shared {
     pool: Arc<Pool>,
     permits: Permits,
     authenticator: Arc<dyn HubAuthenticator>,
+    trouble: Arc<Notify>,
 }
 
 /// 这个 Node 自己，握手时告诉 Hub。
@@ -167,8 +169,12 @@ fn path(text: &str) -> Result<PathAndQuery, HubTransportError> {
 
 impl HubClient {
     pub fn new(endpoint: HubEndpoint, authenticator: Arc<dyn HubAuthenticator>) -> Self {
-        let shared =
-            Shared { pool: Arc::new(Pool::new(Dialer::new(endpoint))), permits: Permits::default(), authenticator };
+        let shared = Shared {
+            pool: Arc::new(Pool::new(Dialer::new(endpoint))),
+            permits: Permits::default(),
+            authenticator,
+            trouble: Arc::default(),
+        };
         Self { shared: Arc::new(shared), priority: Priority::Normal, timeout: DEFAULT_TIMEOUT }
     }
 
@@ -189,6 +195,12 @@ impl HubClient {
     /// 关掉空闲的连接。睡眠或网络变化之后它们多半已经不通，不值得先失败一次。
     pub fn close_idle(&self) {
         self.shared.pool.close_idle();
+    }
+
+    /// 有调用没有得到结论、或 Hub 不再接受这台设备时，叫醒正在等它的一方（`notify_waiters`）：
+    /// 连接多半已经变了，看着它的一方不必等到下一次确认。
+    pub(super) fn trouble(&self) -> Arc<Notify> {
+        self.shared.trouble.clone()
     }
 
     /// 生成的客户端：`hub.service(StatusServiceClient::new)`。单次调用与流都可以用，时限见模块说明。
@@ -299,7 +311,13 @@ impl HubClient {
         deadline: Instant,
     ) -> Result<Response<HubBody>, HubError> {
         let answered = tokio::time::timeout_at(deadline, self.answer(&outgoing, credential)).await;
-        let mut response = answered.map_err(|_| HubTransportError::TimedOut)??;
+        let answered = answered.unwrap_or(Err(HubTransportError::TimedOut.into()));
+        if let Err(error) = &answered
+            && (matches!(error, HubError::Transport(_)) || error.needs_pairing())
+        {
+            self.shared.trouble.notify_waiters();
+        }
+        let mut response = answered?;
         if !outgoing.is_stream() {
             response.body_mut().set_deadline(deadline);
         }

@@ -7,7 +7,6 @@
 
 mod fake;
 mod link;
-#[cfg(target_os = "macos")]
 mod product;
 mod protocol;
 mod session;
@@ -25,11 +24,11 @@ const PANICKED: i32 = 101;
 pub fn run(arguments: impl Iterator<Item = String>) -> ExitCode {
     let arguments: Vec<String> = arguments.collect();
     let implementation: Box<dyn Implementation> = match arguments.iter().map(String::as_str).collect::<Vec<_>>()[..] {
-        #[cfg(target_os = "macos")]
-        [] => Box::new(product::Product::new()),
+        [] => Box::new(product::Product::new(None)),
+        ["--spool", directory] => Box::new(product::Product::new(Some(directory.into()))),
         ["--fake"] => Box::new(fake::Fake),
         _ => {
-            eprintln!("usage: amai-node-probe bench-node [--fake]");
+            eprintln!("usage: amai-node-probe bench-node [--spool <directory> | --fake]");
             return ExitCode::from(2);
         }
     };
