@@ -8,8 +8,17 @@ publish.workspace = true
 license-file.workspace = true
 
 [dependencies]
-amai-node-core.workspace = true
+amai-contract.workspace = true
+# `testing`：隔离启动的 Hub 与合成数据。
+amai-node-core = { workspace = true, features = ["testing"] }
 amai-node-platform.workspace = true
+bytes.workspace = true
+connectrpc.workspace = true
+futures.workspace = true
+http.workspace = true
+http-body-util.workspace = true
+serde.workspace = true
+serde_json.workspace = true
 tokio.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true

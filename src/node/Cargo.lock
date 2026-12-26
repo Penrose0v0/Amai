@@ -109,8 +109,16 @@ dependencies = [
 name = "amai-node-probe"
 version = "0.5.0"
 dependencies = [
+ "amai-contract",
  "amai-node-core",
  "amai-node-platform",
+ "bytes",
+ "connectrpc",
+ "futures",
+ "http",
+ "http-body-util",
+ "serde",
+ "serde_json",
  "tokio",
  "tracing",
  "tracing-subscriber",
