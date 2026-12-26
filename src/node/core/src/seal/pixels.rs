@@ -178,6 +178,9 @@ pub(super) fn on_window_canvas(image: &PixelImage, coverage: &Rect, frame: &Rect
 }
 
 /// `source` 那一块缩放成 `width` × `height`。大小没变时原样复制，不重新采样。
+///
+/// 这里只会缩小。屏幕上的文字用 Hamming 缩小之后再识别一遍，错字和用 Lanczos3 的一样少，编码出来小 5%，算得也更快
+/// （docs/benchmark.md §7.13）。
 fn resized(image: &PixelImage, source: PixelRect, width: u32, height: u32) -> Option<PixelImage> {
     let pixels = tight(image);
     let view = ImageRef::new(image.width(), image.height(), &pixels, PixelType::U8x4).ok()?;
@@ -186,7 +189,7 @@ fn resized(image: &PixelImage, source: PixelRect, width: u32, height: u32) -> Op
     let options = ResizeOptions::new()
         .crop(area.x, area.y, area.width, area.height)
         .use_alpha(false)
-        .resize_alg(ResizeAlg::Convolution(FilterType::Lanczos3));
+        .resize_alg(ResizeAlg::Convolution(FilterType::Hamming));
     Resizer::new().resize(&view, &mut target, &options).ok()?;
     PixelImage::from_bgra(width, height, width as usize * BYTES, target.into_vec()).ok()
 }
